@@ -134,7 +134,9 @@ void SessionScene::end_held_clip() {
 }
 
 void SessionScene::on_resume() {
-	end_held_clip();
+	// The pads' holds as well: their releases may have gone to the UI over the view.
+	launch_.release_all();
+	grid_end_press();
 }
 
 bool SessionScene::idle() const {

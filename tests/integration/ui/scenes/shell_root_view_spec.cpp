@@ -30,6 +30,7 @@
 #include "hid/led/indicator_leds.h"
 #include "host/chains/params.h"
 #include "storage/flash_storage.h"
+#include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/nodes.h"
@@ -1009,6 +1010,60 @@ describe shell_root_view_session("gui::ui::ShellRootView over the session scene"
 		shellHostUI.uisTakenDown();
 		expect(open_session_root()).to_be_true();
 		expect(active()).to_equal(static_cast<int>(deluge::ui::widgets::grid::GridMode::Edit));
+		FlashStorage::defaultGridActiveMode = saved;
+	});
+
+	it("takes a grid pad's release under the CLIP SETTINGS it opened, and holds no press once it closes", _ {
+		Guard guard;
+		deluge::ui::test::session::Rig r{deluge::ui::test::session::SongKind::EightClips};
+		const GridDefaultActiveMode saved = FlashStorage::defaultGridActiveMode;
+		FlashStorage::defaultGridActiveMode = GridDefaultActiveModeBlue;
+		currentSong->persistentView.sessionLayout = SessionLayoutType::SessionLayoutTypeGrid;
+		expect(open_session_root()).to_be_true();
+		// An Edit-mode press on the grid's first clip (track 0, section 0 at the top row), then SELECT: CLIP SETTINGS opens
+		// over the view on the shared stack (`ClipSettingsMenu`, as `SessionView::selectEncoderAction` opens it).
+		(void)sessionView.padAction(0, 7, 64);
+		(void)sessionView.timerCallback();
+		expect(session_scene().grid_pad_held()).to_be_true();
+		(void)sessionView.buttonAction(deluge::hid::button::SELECT_ENC, true);
+		(void)sessionView.timerCallback();
+		(void)sessionView.buttonAction(deluge::hid::button::SELECT_ENC, false);
+		(void)sessionView.timerCallback();
+		expect(stack().top().kind()).to_equal(deluge::ui::scenes::context_menu::kContextMenuSceneKind);
+		// `ClipSettingsMenu::padAction`: the pad's release goes to the view beneath, at once, and is not handed back to
+		// the menu tick after tick.
+		(void)sessionView.padAction(0, 7, 0);
+		(void)sessionView.timerCallback();
+		(void)sessionView.timerCallback();
+		expect(shellRuntime().shell().input_pending()).to_be_false();
+		expect(session_scene().grid_pad_held()).to_be_false();
+		(void)sessionView.buttonAction(deluge::hid::button::BACK, true);
+		(void)sessionView.timerCallback();
+		(void)sessionView.buttonAction(deluge::hid::button::BACK, false);
+		(void)sessionView.timerCallback();
+		expect(stack().depth()).to_equal(size_t{1});
+		expect(session_scene().idle()).to_be_true();
+		FlashStorage::defaultGridActiveMode = saved;
+	});
+
+	it("holds no grid press once a UI over it closes that took the pad's release", _ {
+		Guard guard;
+		deluge::ui::test::session::Rig r{deluge::ui::test::session::SongKind::EightClips};
+		const GridDefaultActiveMode saved = FlashStorage::defaultGridActiveMode;
+		FlashStorage::defaultGridActiveMode = GridDefaultActiveModeBlue;
+		currentSong->persistentView.sessionLayout = SessionLayoutType::SessionLayoutTypeGrid;
+		expect(open_session_root()).to_be_true();
+		(void)sessionView.padAction(0, 7, 64);
+		(void)sessionView.timerCallback();
+		expect(session_scene().grid_pad_held()).to_be_true();
+		// A UI over the view takes the release (the rename screen Clip Name opens over CLIP SETTINGS): the view never
+		// sees it, and a later Edit-mode press must not read as the second pad of a copy.
+		expect(deluge::gui::ui::openMenu(nullptr, 0, false, true, true, false)).to_be_true();
+		(void)getCurrentUI()->padAction(0, 7, 0);
+		shellHostUI.closeNow();
+		(void)sessionView.timerCallback();
+		expect(session_scene().grid_pad_held()).to_be_false();
+		expect(session_scene().idle()).to_be_true();
 		FlashStorage::defaultGridActiveMode = saved;
 	});
 

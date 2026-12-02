@@ -136,7 +136,8 @@ public:
 	shell::Result handle(const shell::UiEvent& event, const shell::UiContext& ctx) override;
 	bool on_enter(const shell::SceneId& id) override;
 	/// @brief Input back after a UI over the view took it (`SessionView::focusRegained`): a clip held then is held no
-	///        more (`selectedClipYDisplay = 255`, `setCentralLEDStates`), its release having gone to that UI.
+	///        more (`selectedClipYDisplay = 255`, `setCentralLEDStates`), nor a grid press or a status or section pad,
+	///        their releases having gone to that UI.
 	void on_resume() override;
 	[[nodiscard]] bool occludes_grid() const override { return true; }
 	/// @brief Legacy's `getGreyoutColsAndRows`: in the record-arming view every column but the status column, over

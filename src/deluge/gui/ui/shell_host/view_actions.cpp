@@ -1,5 +1,6 @@
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
@@ -34,9 +35,25 @@ public:
 	}
 
 	void release_pad_beneath(uint8_t x, uint8_t y) override {
-		if (RootUI* root = getRootUI(); root != nullptr) {
-			(void)root->padAction(x, y, 0);
+		RootUI* const root = getRootUI();
+		if (root == nullptr) {
+			return;
 		}
+		// A root scene on the shell the menu is on: its own release, at once. Through `RootUI::padAction` it would be
+		// fed to the shell again, whose input top is the menu that hands it here.
+		gui::ui::ShellRuntime& rt = gui::ui::shellRuntime();
+		if (static_cast<const ::UI*>(root) == rt.rootHost()) {
+			const uint32_t now = rt.nowMs();
+			if (!rt.shell().release_live_pad(x, y, now)) {
+				(void)rt.shell().route_to_root(
+				    deluge::ui::shell::UiEvent{
+				        .kind = deluge::ui::shell::UiEvent::Kind::Pad, .x = x, .y = y, .on = false},
+				    now);
+			}
+			gui::ui::ShellRuntime::armTickSoon();
+			return;
+		}
+		(void)root->padAction(x, y, 0);
 	}
 };
 
