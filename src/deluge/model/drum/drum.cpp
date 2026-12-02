@@ -28,9 +28,11 @@
 #include "hid/display/display.h"
 #include "memory/general_memory_allocator.h"
 #include "model/clip/instrument_clip.h"
+#include "model/instrument/kit.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/midi_command.h"
+#include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "modulation/arpeggiator.h"
 #include "modulation/params/param_set.h"
@@ -172,8 +174,11 @@ void Drum::expressionEventPossiblyToRecord(ModelStackWithTimelineCounter* modelS
 		modelStack->getTimelineCounter()->possiblyCloneForArrangementRecording(modelStack);
 
 		ModelStackWithNoteRow* modelStackWithNoteRow =
-		    ((InstrumentClip*)modelStack->getTimelineCounter())->getNoteRowForDrum(modelStack, this);
-		NoteRow* noteRow = modelStackWithNoteRow->getNoteRowAllowNull();
+		    kit != nullptr && lane()
+		        ? deluge::bridge::drum_stack_on(*modelStack, *kit,
+		                                        static_cast<InstrumentClip*>(modelStack->getTimelineCounter()), *lane())
+		        : nullptr;
+		NoteRow* noteRow = modelStackWithNoteRow != nullptr ? modelStackWithNoteRow->getNoteRowAllowNull() : nullptr;
 		if (!noteRow) {
 			goto justSend;
 		}

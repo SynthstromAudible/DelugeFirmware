@@ -28,6 +28,7 @@
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/action/action_logger.h"
+#include "model/channel/instance_copy.h"
 #include "model/clip/keyboard_columns_file.h"
 #include "model/clip/note_regrouper.h"
 #include "model/consequence/consequence_note_row_mute.h"
@@ -191,7 +192,8 @@ void InstrumentClip::copyBasicsFrom(Clip const* otherClip) {
 
 // Will replace the Clip in the modelStack, if success.
 
-Error InstrumentClip::clone(ModelStackWithTimelineCounter* modelStack, bool shouldFlattenReversing) const {
+Error InstrumentClip::clone(ModelStackWithTimelineCounter* modelStack, bool shouldFlattenReversing,
+                            uint32_t clone_id) const {
 
 	void* clipMemory = deluge::memory::alloc_fast(sizeof(InstrumentClip));
 	if (!clipMemory) {
@@ -199,7 +201,7 @@ Error InstrumentClip::clone(ModelStackWithTimelineCounter* modelStack, bool shou
 	}
 
 	auto newClip = new (clipMemory)
-	    InstrumentClip(*modelStack->song, /*initViewFromSong=*/false); // yScroll set in copyBasicsFrom()
+	    InstrumentClip(*modelStack->song, /*initViewFromSong=*/false, clone_id); // yScroll set in copyBasicsFrom()
 
 	newClip->copyBasicsFrom(this);
 
@@ -1162,26 +1164,6 @@ NoteRow* InstrumentClip::getNoteRowForYNote(int32_t yNote, int32_t* getIndex) {
 	}
 
 	return nullptr;
-}
-
-// May set noteRow to NULL, of course.
-// Will correctly do that if we're not a Kit Clip.
-ModelStackWithNoteRow* InstrumentClip::getNoteRowForSelectedDrum(ModelStackWithTimelineCounter* modelStack) {
-	int32_t noteRowId;
-	NoteRow* noteRow = nullptr;
-	if (output->type == OutputType::KIT) {
-		Kit* kit = (Kit*)output;
-		if (kit->selected_drum()) {
-			noteRow = getNoteRowForDrum(kit->selected_drum(), &noteRowId);
-		}
-	}
-	return modelStack->addNoteRow(noteRowId, noteRow);
-}
-
-ModelStackWithNoteRow* InstrumentClip::getNoteRowForDrum(ModelStackWithTimelineCounter* modelStack, Drum* drum) {
-	int32_t noteRowId;
-	NoteRow* noteRow = getNoteRowForDrum(drum, &noteRowId);
-	return modelStack->addNoteRow(noteRowId, noteRow);
 }
 
 NoteRow* InstrumentClip::getNoteRowForDrum(Drum* drum, int32_t* getIndex) {
@@ -3462,10 +3444,18 @@ useRootNote:
 namespace {
 /// Whether any clip of @p clip's kit other than @p clip has a NoteRow for @p drum.
 bool drumIsUsedByAnotherClipOf(Song* song, InstrumentClip* clip, Drum* drum) {
+	const auto uses = [&](Clip* other) {
+		return other != clip && other->output == clip->output
+		       && static_cast<InstrumentClip*>(other)->getNoteRowForDrum(drum) != nullptr;
+	};
 	for (Clip* other : AllClips::everywhere(song)) {
-		if (other != clip && other->output == clip->output
-		    && static_cast<InstrumentClip*>(other)->getNoteRowForDrum(drum) != nullptr) {
+		if (uses(other)) {
 			return true;
+		}
+	}
+	for (Clip* other : deluge::channel::pending_take_clips(*song)) {
+		if (uses(other)) {
+			return true; // a take the render made since the last commit
 		}
 	}
 	return false;
@@ -3567,9 +3557,6 @@ void InstrumentClip::deleteNoteRow(ModelStackWithTimelineCounter* modelStack, in
 	ModelStackWithNoteRow* modelStackWithNoteRow = modelStack->addNoteRow(getNoteRowId(noteRow, noteRowIndex), noteRow);
 
 	noteRow->stopCurrentlyPlayingNote(modelStackWithNoteRow);
-
-	Kit* kit = (Kit*)output;
-	kit->removeDrumFromKitArpeggiator(noteRowIndex);
 
 	noteRow->setDrum(nullptr, (Kit*)output, modelStackWithNoteRow);
 	unbindNoteRowStructure(noteRows[noteRowIndex]);
@@ -3714,17 +3701,16 @@ std::optional<deluge::project::NoteRowId> InstrumentClip::row_id_at(int32_t stac
 	return std::nullopt;
 }
 
-bool InstrumentClip::follow_row_id(int32_t& stack_id, std::optional<deluge::project::NoteRowId> row_id) {
-	if (!row_id) {
-		return true;
-	}
+NoteRow* InstrumentClip::find_row(deluge::project::NoteRowId row_id, int32_t* place) {
 	for (int32_t i = 0; i < std::ssize(noteRows); i++) {
 		if (noteRows[i].row_id() == row_id) {
-			stack_id = getNoteRowId(&noteRows[i], i);
-			return true;
+			if (place != nullptr) {
+				*place = i;
+			}
+			return &noteRows[i];
 		}
 	}
-	return false;
+	return nullptr;
 }
 
 int32_t InstrumentClip::getNoteRowId(NoteRow* noteRow, int32_t noteRowIndex) {
@@ -4454,7 +4440,9 @@ void InstrumentClip::finishLinearRecording(ModelStackWithTimelineCounter* modelS
 				if (newInstrumentClip) {
 					ModelStackWithNoteRow* modelStackWithNoteRow;
 					if (output->type == OutputType::KIT) {
-						modelStackWithNoteRow = newInstrumentClip->getNoteRowForDrum(modelStack, thisNoteRow->drum);
+						int32_t newIndex = 0;
+						NoteRow* newRow = newInstrumentClip->getNoteRowForDrum(thisNoteRow->drum, &newIndex);
+						modelStackWithNoteRow = modelStack->addNoteRow(newRow != nullptr ? newIndex : 0, newRow);
 					}
 					else {
 						modelStackWithNoteRow =

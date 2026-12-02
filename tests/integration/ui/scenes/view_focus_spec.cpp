@@ -41,6 +41,7 @@
 #include "model/note/note_row.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_stack.h"
+#include "model/project_bridge/row_stack.h"
 #include "model/song/reverb_presets.h"
 #include "model/song/song.h"
 #include "modulation/params/param.h"
@@ -56,6 +57,7 @@
 #include "support/popup_capture.h"
 #include "support/printers/knob_focus_printer.h"
 #include "support/printers/param_id_printer.h"
+#include "support/printers/project_address_printer.h"
 #include "support/song_fixture.h"
 #include "support/take_instance.h"
 
@@ -200,7 +202,7 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		const ui::controls::KnobFocus row{.owner = ui::controls::SoundFocus{
 		    .slot = {project::SlotAddress::Kind::DRUM, *drum->id()},
 		    .clip = project::ClipAddress{f.clip->id()},
-		    .row = project::NoteRowAddress{f.clip->id(), true, static_cast<int32_t>(*drum->id())},
+		    .row = *deluge::bridge::address_of(*f.clip, *f.clip->getNoteRowForDrum(drum)),
 		    .kit = *kit->id()}};
 		expect(focus().owner).to_equal(row.owner);
 
@@ -312,7 +314,7 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		spec::SongFixture f = spec::make_synth_song();
 		deluge::ui::scenes::spec::make_current(f.song);
 		view.setActiveModControllableTimelineCounter(f.clip, false);
-		view.setModRegion(96, 48, 0);
+		view.setModRegion(96, 48);
 		view.knobFocus().comp = ui::controls::CompView{.editing = true, .param = 2};
 		view.knobFocus().vu_meter = true;
 		f.song->persistentView.affectEntire = true;
@@ -369,13 +371,19 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		spec::SongFixture b = add_synth_clip(f);
 		deluge::ui::scenes::spec::make_current(f.song);
 		view.setActiveModControllableTimelineCounter(f.clip, false);
-		view.setModRegion(96, 48, 3);
+		alignas(ModelStackWithAutoParam) char rows_memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithTimelineCounter* rows = setupModelStackWithTimelineCounter(rows_memory, f.song, f.clip);
+		NoteRow* held = f.clip->getOrCreateNoteRowForYNote(60, rows)->getNoteRow();
+		NoteRow* other = f.clip->getOrCreateNoteRowForYNote(61, rows)->getNoteRow();
+		held = f.clip->getNoteRowForYNote(60); // the second row may have moved the first
+		view.setModRegion(96, 48, deluge::bridge::address_of(*f.clip, *held));
 		expect(view.modPos()).to_equal(96u);
 		expect(view.modLength()).to_equal(48u);
-		expect(view.modNoteRowId()).to_equal(3);
+		expect(view.knobFocus().region.row).to_equal(deluge::bridge::address_of(*f.clip, *held));
 		expect(view.stepEditRegionHolds(*f.clip)).to_be_true();
-		expect(view.stepEditRegionHolds(*f.clip, 3)).to_be_true();
-		expect(view.stepEditRegionHolds(*f.clip, 4)).to_be_false();
+		expect(view.stepEditRegionHolds(*f.clip, *held)).to_be_true();
+		expect(view.stepEditRegionHolds(*f.clip, *f.clip->getNoteRowForYNote(61))).to_be_false();
+		(void)other;
 		expect(view.stepEditRegionHolds(*b.clip)).to_be_false();
 		view.setModRegion();
 		expect(view.stepEditRegionHolds(*f.clip)).to_be_false();
@@ -389,7 +397,7 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		spec::SongFixture b = add_synth_clip(f);
 		deluge::ui::scenes::spec::make_current(f.song);
 		view.setActiveModControllableTimelineCounter(f.clip, false);
-		view.setModRegion(96, 48, 0);
+		view.setModRegion(96, 48);
 		learnAndSendVolume(b, 100);
 		expect(volumeAutomated(b)).to_be_false();
 		learnAndSendVolume(f, 100);
@@ -808,7 +816,7 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		InstrumentClip* take = spec::detail::make_session_clip(f.song);
 		take->beingRecordedFromClip = f.clip;
 		view.setActiveModControllableTimelineCounter(f.clip, false);
-		view.setModRegion(96, 48, 0);
+		view.setModRegion(96, 48);
 		expect(view.stepEditRegionHolds(*take)).to_be_true();
 		take->beingRecordedFromClip = nullptr;
 		expect(view.stepEditRegionHolds(*take)).to_be_false();
@@ -826,7 +834,7 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		const deluge::modulation::KnobTarget volume = deluge::modulation::knobParam(params::LOCAL_VOLUME);
 		(void)deluge::edits::learnKnobFor(drum, volume, &MIDIDeviceManager::dinMIDIPorts, 75, 1);
 		view.setActiveModControllableTimelineCounter(f.clip, false);
-		view.setModRegion(96, 48, static_cast<int32_t>(*drum->id()));
+		view.setModRegion(96, 48, deluge::bridge::address_of(*f.clip, *f.clip->getNoteRowForDrum(drum)));
 		activate(f);
 		deluge::midi::refreshMappingIndex();
 		deluge::midi::learnedCcToOutput(*f.instrument, MIDIDeviceManager::dinMIDIPorts, 1, 75, 100);
@@ -855,7 +863,7 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		midi->setActiveClip(setupModelStackWithTimelineCounter(memory, f.song, f.clip), PgmChangeSend::NEVER);
 		view.setActiveModControllableTimelineCounter(f.clip, false);
-		view.setModRegion(96, 48, 0);
+		view.setModRegion(96, 48);
 		midi->ccReceivedFromInputMIDIChannel(20, 100, setupModelStackWithTimelineCounter(memory, f.song, f.clip));
 		expect(cc_automated(20)).to_be_true();
 		view.setModRegion();
@@ -868,22 +876,18 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 	it("takes an MPE value as the held note's edit on its row only", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		deluge::ui::scenes::spec::make_current(f.song);
-		int32_t held_index = 0;
-		NoteRow* held = f.clip->noteRows.insertNoteRowAtY(60, &held_index);
-		int32_t other_index = 0;
-		NoteRow* other = f.clip->noteRows.insertNoteRowAtY(61, &other_index);
+		// Rows made as the app makes them, each with its id.
+		alignas(ModelStackWithAutoParam) char rows_memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithTimelineCounter* rows = setupModelStackWithTimelineCounter(rows_memory, f.song, f.clip);
+		NoteRow* held = f.clip->getOrCreateNoteRowForYNote(60, rows)->getNoteRowAllowNull();
+		NoteRow* other = f.clip->getOrCreateNoteRowForYNote(61, rows)->getNoteRowAllowNull();
 		expect(held).not_().to_be_null();
 		expect(other).not_().to_be_null();
 		if (held != nullptr && other != nullptr) {
 			view.setActiveModControllableTimelineCounter(f.clip, false);
 			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-			{
-				// The note editor holds the region with the row's id as its stack names it.
-				int32_t at = 0;
-				NoteRow* row = f.clip->getNoteRowForYNote(60, &at);
-				view.setModRegion(96, 48,
-				                  setupModelStackWithTimelineCounter(memory, f.song, f.clip)->addNoteRow(at, row)->noteRowId);
-			}
+			// The note editor holds the region on the row's address.
+			view.setModRegion(96, 48, deluge::bridge::address_of(*f.clip, *f.clip->getNoteRowForYNote(60)));
 			// Pressure (dimension 2) is what the note editor keeps of a held note's MPE.
 			instrumentClipView.mpeMostRecentPressure = 0;
 			int32_t index = 0;

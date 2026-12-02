@@ -49,7 +49,9 @@ void write_chord_memory(Serializer& writer, const project::ChordMemColumnState& 
 	if (slots == 0) {
 		return;
 	}
-	writer.writeArrayStart("chordMem", true, true);
+	// `chordMem` is a member of the clip's `columnControls` object, so it is not boxed: a box would make it an
+	// unnamed object inside an object, which is no JSON. Each slot is an item of its array, so each is boxed.
+	writer.writeArrayStart("chordMem", true, false);
 	for (size_t y = 0; y < slots; ++y) {
 		writer.writeArrayStart("chordSlot", true, true);
 		const size_t count = std::min<size_t>(memory.note_count[y], memory.notes[y].size());
@@ -60,7 +62,7 @@ void write_chord_memory(Serializer& writer, const project::ChordMemColumnState& 
 		}
 		writer.writeArrayEnding("chordSlot", true, true);
 	}
-	writer.writeArrayEnding("chordMem", true, true);
+	writer.writeArrayEnding("chordMem", true, false);
 }
 
 /// @brief One `chordSlot`'s notes into slot @p y.

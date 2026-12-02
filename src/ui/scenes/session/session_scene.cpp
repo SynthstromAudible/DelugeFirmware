@@ -495,7 +495,7 @@ Result SessionScene::button(const UiEvent& event, const UiContext& ctx) {
 		if (on && held_ && edits() != nullptr) {
 			const project::ClipAddress clip = held_->clip;
 			end_held_clip();
-			(void)edits()->remove_clip(clip);
+			(void)edits()->delete_clip(clip);
 			return repaint();
 		}
 		return Result::unhandled();

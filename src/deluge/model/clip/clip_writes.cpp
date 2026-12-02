@@ -1,0 +1,175 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+#include "model/clip/clip_writes.h"
+
+#include "libdeluge/system.h"
+#include "model/clip/clip.h"
+#include "model/output.h"
+#include "model/song/song.h"
+#include "model/topology/topology_generation.h"
+#include "model/topology/track_table.h"
+#include "project/topology/topology.h"
+
+#include <algorithm>
+#include <optional>
+#include <vector>
+
+namespace deluge::model::clip_writes {
+namespace {
+
+using project::ClipId;
+using project::model_vector;
+using project::Topology;
+using project::TopologyClip;
+using project::TrackId;
+
+[[nodiscard]] TrackId track_of(const ::Clip& clip) {
+	const std::optional<uint32_t> output = clip.output != nullptr ? clip.output->id() : std::nullopt;
+	return TrackId{output.value_or(0)};
+}
+
+/// Puts @p id in @p list at @p index (clamped), on @p track.
+void place(Topology& topology, model_vector<ClipId>& list, ClipId id, TrackId track, int32_t index) {
+	index = std::clamp<int32_t>(index, 0, static_cast<int32_t>(std::ssize(list)));
+	list.insert(list.begin() + index, id);
+	topology.clips.insert_or_assign(id, TopologyClip{.id = id, .track = track});
+}
+
+/// Takes @p id out of both lists, keeping its entry: the caller places it again or erases it.
+void unlist(Topology& topology, ClipId id) {
+	std::erase(topology.session_clips, id);
+	std::erase(topology.arrangement_only_clips, id);
+}
+
+/// Notes a list change, and marks it an Edit's for the clips stage when @p edit.
+void written(::Song& song, bool edit) {
+	note_topology_change();
+	if (edit) {
+		song.live.clip_stage.lists_written = true;
+	}
+}
+
+/// Appends @p clips' ids to @p list, each with its track.
+void read_list(Topology& topology, const ClipArray& clips, model_vector<ClipId>& list) {
+	for (const ::Clip* clip : clips) {
+		const ClipId id{clip->id()};
+		list.push_back(id);
+		topology.clips.insert_or_assign(id, TopologyClip{.id = id, .track = track_of(*clip)});
+	}
+}
+
+} // namespace
+
+void adopt(::Song& song, ::Clip& clip) {
+	RecordOperation operation{song};
+	Topology& topology = song.project.topology;
+	const ClipId id{clip.id()};
+	unlist(topology, id);
+	if (const int32_t at = song.live.clips.session_clips.getIndexForClip(&clip); at >= 0) {
+		place(topology, topology.session_clips, id, track_of(clip), at);
+	}
+	else if (const int32_t at = song.live.clips.arrangement_only_clips.getIndexForClip(&clip); at >= 0) {
+		place(topology, topology.arrangement_only_clips, id, track_of(clip), at);
+	}
+	else {
+		topology.clips.erase(id);
+	}
+	written(song, false);
+}
+
+void forget(::Song& song, ClipId clip) {
+	RecordOperation operation{song};
+	Topology& topology = song.project.topology;
+	unlist(topology, clip);
+	topology.clips.erase(clip);
+	written(song, false);
+}
+
+void adopt_all(::Song& song) {
+	RecordOperation operation{song};
+	Topology& topology = song.project.topology;
+	topology.session_clips.clear();
+	topology.arrangement_only_clips.clear();
+	topology.clips.clear();
+	read_list(topology, song.live.clips.session_clips, topology.session_clips);
+	read_list(topology, song.live.clips.arrangement_only_clips, topology.arrangement_only_clips);
+	for (const auto& [id, entry] : topology.clips) {
+		topology.note_clip_id(id);
+	}
+	written(song, false);
+}
+
+namespace {
+
+/// An Edit's insert of @p clip, on @p track, into @p list at @p index.
+void insert(::Song& song, model_vector<ClipId> Topology::* list, ClipId clip, TrackId track, int32_t index) {
+	RecordOperation operation{song};
+	Topology& topology = song.project.topology;
+	unlist(topology, clip);
+	std::erase(song.live.clip_stage.removed, clip); // re-added before the stage ran: it stays
+	place(topology, topology.*list, clip, track, index);
+	written(song, true);
+}
+
+} // namespace
+
+void insert_session(::Song& song, ClipId clip, TrackId track, int32_t index) {
+	insert(song, &Topology::session_clips, clip, track, index);
+}
+
+void insert_arrangement(::Song& song, ClipId clip, TrackId track, int32_t index) {
+	insert(song, &Topology::arrangement_only_clips, clip, track, index);
+}
+
+void remove(::Song& song, ClipId clip) {
+	RecordOperation operation{song};
+	Topology& topology = song.project.topology;
+	unlist(topology, clip);
+	topology.clips.erase(clip);
+	song.live.clip_stage.removed.push_back(clip);
+	written(song, true);
+}
+
+void move_session(::Song& song, ClipId clip, int32_t index) {
+	RecordOperation operation{song};
+	Topology& topology = song.project.topology;
+	const std::optional<TrackId> track = topology.track_of(clip);
+	std::erase(topology.session_clips, clip);
+	place(topology, topology.session_clips, clip, track.value_or(TrackId{0}), index);
+	written(song, true);
+}
+
+void to_arrangement_only(::Song& song, ClipId clip, int32_t index) {
+	RecordOperation operation{song};
+	Topology& topology = song.project.topology;
+	const std::optional<TrackId> track = topology.track_of(clip);
+	unlist(topology, clip);
+	place(topology, topology.arrangement_only_clips, clip, track.value_or(TrackId{0}), index);
+	written(song, true);
+}
+
+void to_session(::Song& song, ClipId clip, int32_t index) {
+	RecordOperation operation{song};
+	Topology& topology = song.project.topology;
+	const std::optional<TrackId> track = topology.track_of(clip);
+	unlist(topology, clip);
+	place(topology, topology.session_clips, clip, track.value_or(TrackId{0}), index);
+	written(song, true);
+}
+
+} // namespace deluge::model::clip_writes

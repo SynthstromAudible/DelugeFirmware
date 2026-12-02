@@ -40,7 +40,9 @@ using ::deluge::ui::scenes::bind::EditRefusal;
 /// @brief A copy of @p source at session index @p index, in the section after its own; @p above when the copy goes
 ///        above the source (the rows scroll follows it).
 [[nodiscard]] std::expected<Clip*, EditRefusal> clone_rows(Clip& source, int32_t index, bool above);
-[[nodiscard]] std::expected<void, EditRefusal> remove_clip(Clip& clip);
+/// @param gesture The user's delete: one undo step where the song allows one (`Song::removeSessionClip`'s `undoable`),
+///                otherwise the history cleared.
+[[nodiscard]] std::expected<void, EditRefusal> remove_clip(Clip& clip, bool gesture);
 [[nodiscard]] std::expected<Clip*, EditRefusal> convert_to_audio(Clip& clip);
 /// @brief A pending overdub below @p source, at session index @p index.
 [[nodiscard]] std::expected<Clip*, EditRefusal> pending_overdub(Clip& source, int32_t index, OverDubType nature);

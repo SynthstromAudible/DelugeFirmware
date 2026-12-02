@@ -210,11 +210,15 @@ describe setting_groups_owners("the owner setting groups", $ {
 	it("round-trips the note-row group through a melodic row and a kit row", _ {
 		Song song;
 		DocClip& clip = song.clip_structure.getOrCreate(11);
-		clip.note_rows.emplace_back().y = 60;
-		clip.note_rows.emplace_back().kit_row = KitRowId{5};
-		expect(round_trip(song, SettingGroupId::NOTE_ROW, NoteRowAddress{.clip_id = 11, .is_kit = false, .row_key = 60}))
+		DocNoteRow& melodic = clip.note_rows.emplace_back();
+		melodic.y = 60;
+		melodic.row_id = NoteRowId{1};
+		DocNoteRow& kit = clip.note_rows.emplace_back();
+		kit.kit_row = KitRowId{5};
+		kit.row_id = NoteRowId{2};
+		expect(round_trip(song, SettingGroupId::NOTE_ROW, NoteRowAddress{.clip = ClipId{11}, .row = NoteRowId{1}}))
 		    .to_equal(std::string{});
-		expect(round_trip(song, SettingGroupId::NOTE_ROW, NoteRowAddress{.clip_id = 11, .is_kit = true, .row_key = 5}))
+		expect(round_trip(song, SettingGroupId::NOTE_ROW, NoteRowAddress{.clip = ClipId{11}, .row = NoteRowId{2}}))
 		    .to_equal(std::string{});
 	});
 

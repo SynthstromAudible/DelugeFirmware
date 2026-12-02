@@ -191,7 +191,10 @@ private:
 	void auditionPadAction(bool on, int32_t y, UI* ui);
 	void beginAudition(Output* output);
 	void endAudition(Output* output, bool evenIfPlaying = false);
-	ModelStackWithNoteRow* getNoteRowForAudition(ModelStack* modelStack, Kit* kit);
+	/// @brief The drum the arranger auditions for @p kit: with an active clip, its row for a sound drum named SNAR,
+	/// else
+	///        the selected drum's row, else its first row's drum; with none, the drum named SNAR, else the selected
+	///        drum, else the kit's first.
 	Drum* getDrumForAudition(Kit* kit);
 	void drawAuditionSquare(int32_t yDisplay, RGB thisImage[]);
 	void setNoSubMode();
@@ -256,7 +259,9 @@ private:
 	                        int32_t xScroll);
 
 	friend class SongPreviewAcquireProbe;
-	friend class PresetAcquireProbe; // the preset-load gate's AQ legs drive the row audition's navigation
+	friend class PresetAcquireProbe;
+	friend class ArrangerClipsProbe; // the undo gate's legs press the arranger's clip gestures // the preset-load
+	                                 // gate's AQ legs drive the row audition's navigation
 };
 
 extern ArrangerView arrangerView;

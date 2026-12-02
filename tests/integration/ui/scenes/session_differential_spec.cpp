@@ -19,6 +19,7 @@
 #include <format>
 #include <fstream>
 #include <optional>
+#include <regex>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -429,6 +430,37 @@ std::vector<diff::Frame> without_leds(std::vector<diff::Frame> frames) {
 	return frames;
 }
 
+/// @brief @p frames without the undo depth (`ss::g_digest_undo`): frozen before the session's clone, delete and
+///        reorder became undo steps.
+std::vector<diff::Frame> without_undo(std::vector<diff::Frame> frames) {
+	static const std::regex undo{" undo=[0-9]+"};
+	for (diff::Frame& f : frames) {
+		f.model = std::regex_replace(f.model, undo, "");
+	}
+	return frames;
+}
+
+/// @brief D253: a turn of more than one detent with a clip held moves it that many rows, the rows between shifting (as
+///        slow turns move it); legacy's frozen frames swap it with the clip that far away. From that step the two walks
+///        that make such a turn order their clips differently, and a later press lands on another clip, so their pads,
+///        song and screen are left out; their popups are still compared.
+diff::Mask multi_row_drag() {
+	diff::Mask m;
+	for (size_t x = 0; x < diff::Mask::kColumns; ++x) {
+		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
+			m.mask_pad(x, y, 253);
+		}
+	}
+	m.model_d_row = 253;
+	m.oled_d_row = 253;
+	return m;
+}
+
+/// @brief The walk @p seed on @p song, with D253's mask where its steps make a multi-detent drag.
+diff::Mask walk_mask(uint32_t seed, ss::SongKind song) {
+	return song == ss::SongKind::EightClips && (seed == 1 || seed == 5) ? multi_row_drag() : diff::Mask{};
+}
+
 /// @brief A case's name for one run: stopped or playing.
 std::string run_name(std::string_view name, bool playing) {
 	return std::format("{} ({})", name, playing ? "playing" : "stopped");
@@ -537,7 +569,8 @@ std::vector<diff::Step> walk(uint32_t seed, size_t length) {
 diff::Case walk_case(uint32_t seed, ss::SongKind song, bool playing) {
 	return diff::Case{
 	    .name = run_name(std::format("walk {} {}", seed, song == ss::SongKind::Boot ? "boot" : "eight"), playing),
-	    .steps = walk(seed * 2 + (song == ss::SongKind::Boot ? 1 : 0), 60)};
+	    .steps = walk(seed * 2 + (song == ss::SongKind::Boot ? 1 : 0), 60),
+	    .mask = walk_mask(seed, song)};
 }
 
 } // namespace
@@ -627,6 +660,7 @@ describe session_differential("scenes/session SessionScene against SessionView's
 	});
 
 	it("agrees with legacy's frozen frames on every ported case and walk on the scene's own shell", _ {
+		ss::g_digest_undo = false;
 		ss::g_settle_loads = false;
 		ss::Rig rig;
 		g_rig = &rig;
@@ -637,7 +671,7 @@ describe session_differential("scenes/session SessionScene against SessionView's
 			if (!frames) {
 				return; // reported by the example before
 			}
-			diff::FrozenSide legacy{without_leds(*frames)};
+			diff::FrozenSide legacy{without_undo(without_leds(*frames))};
 			expect(diff::report(c, diff::run(c, legacy, scene))).to_equal(std::string{});
 		};
 		for (const bool playing : {false, true}) {
@@ -662,9 +696,11 @@ describe session_differential("scenes/session SessionScene against SessionView's
 		}
 		g_playing = false;
 		g_rig = nullptr;
+		ss::g_digest_undo = true;
 	});
 
 	it("agrees with legacy's frozen frames on every ported case through the root view, LEDs included", _ {
+		ss::g_digest_undo = false;
 		ss::g_settle_loads = false;
 		ss::Rig rig;
 		g_rig = &rig;
@@ -685,7 +721,7 @@ describe session_differential("scenes/session SessionScene against SessionView's
 				g_song = lc.song;
 				ss::g_settle_loads = lc.loads;
 				shim.after_enter = scene_mode(lc.mode);
-				diff::FrozenSide legacy{*frames};
+				diff::FrozenSide legacy{without_undo(*frames)};
 				const diff::Case c{.name = name + " (root view)", .steps = lc.c.steps, .mask = lc.c.mask};
 				expect(diff::report(c, diff::run(c, legacy, shim))).to_equal(std::string{});
 			}
@@ -693,9 +729,11 @@ describe session_differential("scenes/session SessionScene against SessionView's
 		ss::g_digest_leds = false;
 		g_playing = false;
 		g_rig = nullptr;
+		ss::g_digest_undo = true;
 	});
 
 	it("comes back from each kind of clip view in either layout as legacy's frozen frame has it", _ {
+		ss::g_digest_undo = false;
 		ss::g_settle_loads = false;
 		ss::Rig rig;
 		g_rig = &rig;
@@ -704,7 +742,8 @@ describe session_differential("scenes/session SessionScene against SessionView's
 		ss::SceneSide scene{enter_legacy_view, popups};
 		for (const Way& way : back_ways()) {
 			const std::string name = way.name;
-			const std::optional<std::vector<diff::Frame>> frozen_back = frozen("back " + name);
+			const std::optional<std::vector<diff::Frame>> frozen_back =
+			    frozen("back " + name).transform([](auto frames) { return without_undo(std::move(frames)); });
 			expect(frozen_back.has_value()).to_be_true(name + " is frozen");
 			if (!frozen_back || frozen_back->empty()) {
 				continue;
@@ -728,9 +767,11 @@ describe session_differential("scenes/session SessionScene against SessionView's
 		}
 		g_prepare = nullptr;
 		g_rig = nullptr;
+		ss::g_digest_undo = true;
 	});
 
 	it("leaves the song menu's MIDI learn and macros as legacy's frozen frame has it", _ {
+		ss::g_digest_undo = false;
 		ss::g_settle_loads = false;
 		ss::Rig rig;
 		g_rig = &rig;
@@ -739,7 +780,8 @@ describe session_differential("scenes/session SessionScene against SessionView's
 		ss::SceneSide scene{enter_legacy_view, popups};
 		for (const Exit& e : mode_exits()) {
 			const std::string name = e.name;
-			const std::optional<std::vector<diff::Frame>> frozen_exit = frozen("exit " + name);
+			const std::optional<std::vector<diff::Frame>> frozen_exit =
+			    frozen("exit " + name).transform([](auto frames) { return without_undo(std::move(frames)); });
 			expect(frozen_exit.has_value()).to_be_true(name + " is frozen");
 			if (!frozen_exit || frozen_exit->empty()) {
 				continue;
@@ -763,6 +805,7 @@ describe session_differential("scenes/session SessionScene against SessionView's
 		}
 		scene.after_enter = nullptr;
 		g_rig = nullptr;
+		ss::g_digest_undo = true;
 	});
 
 	it("reaches the grid layout when SESSION is held and SELECT turned, on its own shell and through the root view", _ {

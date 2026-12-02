@@ -50,6 +50,8 @@ RS_AUDIO_STRETCH_MARKER and RS_AUDIO_STRETCH_LENGTH each play the percussive sou
 gate that resizes the clip while its voice plays: its end marker dragged in, and its length stretched.
 RS_AUDIO_STRETCH_LATE is RS_AUDIO_STRETCH_ARRANGED under its own name, for a gate that starts playback part-way through
 its instances. These gates switch something mid-render, so each is compared with itself unswitched, not with a twin.
+RS_KIT_ARP plays a kit whose clip's arpeggiator is on (three sample drums and a gate drum, each row holding a note
+over the whole clip), stepping up through the rows in the clip's order; RS_KIT_ARP_DRY is its twin with no arpeggiator.
 RS_LOW_CLIP covers a host chain's saturation below amount 3, which RS_KIT_FX and RS_AUDIO_FX (at 4) leave out: a
 kit at 1 and an audio track at 2.
 RS_BITCRUSH covers the bitcrush paths the FX songs leave out: a kit's bit depth alone at preset 6, an audio track's
@@ -401,6 +403,43 @@ def kit_song(voices: list[tuple[str, str, int]], fx: dict) -> str:
         instruments=KIT.format(drums=drums, **fx),
         clips=KIT_CLIP.format(ticks=CLIP_TICKS, rows=rows, **fx),
     )
+
+
+# The kit clip's arpeggiator, on and stepping up: it plays the clip's rows in their order, one sixteenth each.
+KIT_ARP = '<arpeggiator mode="arp" syncLevel="8" numOctaves="1" syncType="0" arpMode="arp" noteMode="up" octaveMode="up" />'
+GATE_DRUM = """\
+				<gateOutput name="{name}" id="{id}" channel="0" />
+"""
+
+
+def kit_arp_song(voices: list[tuple[str, str, int]], arp: bool = True) -> str:
+    """A kit whose clip's arpeggiator is on: three sample drums and a gate drum, each row holding one note over the
+    whole clip, so the arpeggiator holds all four and steps up through the rows in the clip's order. With @p arp
+    false (its dry twin) the clip has no arpeggiator, and the four play together."""
+    frames = RATE * SAMPLE_SECONDS
+    samples = (
+        ("RSD1", "SAMPLES/RS/A.WAV"),
+        ("RSD2", "SAMPLES/RS/B.WAV"),
+        ("RSD3", "SAMPLES/RS/A.WAV"),
+    )
+    drums = "".join(
+        DRUM.format(name=name, id=i + 1, file=file, frames=frames)
+        for i, (name, file) in enumerate(samples)
+    )
+    drums += GATE_DRUM.format(name="RSG", id=len(samples) + 1)
+    rows = "".join(
+        KIT_ROW.format(
+            drum_id=i + 1,
+            position=0,
+            length=CLIP_TICKS,
+            params=row_params() if i < len(samples) else "",
+        )
+        for i in range(len(samples) + 1)
+    )
+    clip = KIT_CLIP.format(ticks=CLIP_TICKS, rows=rows, **DRY)
+    if arp:
+        clip = clip.replace("\t\t\t<noteRows>", f"\t\t\t{KIT_ARP}\n\t\t\t<noteRows>", 1)
+    return song_xml(voices, instruments=KIT.format(drums=drums, **DRY), clips=clip)
 
 
 def audio_clip(fx: dict) -> str:
@@ -1569,6 +1608,8 @@ SONGS = {
     "RS_ARRANGE_TAKE_AUTOMATED": lambda v: arrange_take_song(v, MASTER_ARRANGER),
     "RS_KIT_FX": lambda v: kit_song(v, FX),
     "RS_KIT_DRY": lambda v: kit_song(v, DRY),
+    "RS_KIT_ARP": lambda v: kit_arp_song(v),
+    "RS_KIT_ARP_DRY": lambda v: kit_arp_song(v, arp=False),
     "RS_AUDIO_FX": lambda v: audio_song(v, FX),
     "RS_AUDIO_DRY": lambda v: audio_song(v, DRY),
     "RS_AUDIO_CENTS": lambda v: audio_song(v, AUDIO_CENTS),

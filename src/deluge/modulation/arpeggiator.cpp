@@ -109,39 +109,30 @@ Arpeggiator::Arpeggiator() {
 	}
 }
 
-void ArpeggiatorForKit::removeDrumIndex(ArpeggiatorSettings* arpSettings, int32_t drumIndex) {
-	int32_t n = searchArpNotes(notes, drumIndex);
-	int32_t numNotes = static_cast<int32_t>(notes.size());
-	if (n < numNotes) {
-		// Delete drumIndex from notes array
-		notes.erase(notes.begin() + n);
-		numNotes = static_cast<int32_t>(notesAsPlayed.size());
-		int32_t nAsPlayed = 0;
-		for (int32_t i = 0; i < numNotes; i++) {
-			ArpJustNoteCode* arpAsPlayedNote = &notesAsPlayed[i];
-			if (arpAsPlayedNote->noteCode == drumIndex) {
-				nAsPlayed = i;
-				notesAsPlayed.erase(notesAsPlayed.begin() + i);
-				break;
-			}
-		}
-		// Now shift all the arpeggiator drumIndexes by 1
-		numNotes = static_cast<int32_t>(notes.size());
-		for (int32_t i = n; i < numNotes; i++) {
-			ArpNote* arpNote = &notes[i];
-			arpNote->inputCharacteristics[util::to_underlying(MIDICharacteristic::NOTE)] =
-			    arpNote->inputCharacteristics[util::to_underlying(MIDICharacteristic::NOTE)] - 1;
-		}
-		numNotes = static_cast<int32_t>(notesAsPlayed.size());
-		for (int32_t i = 0; i < numNotes; i++) {
-			ArpJustNoteCode* arpAsPlayedNote = &notesAsPlayed[i];
-			if (arpAsPlayedNote->noteCode > drumIndex) {
-				arpAsPlayedNote->noteCode = arpAsPlayedNote->noteCode - 1;
-			}
-		}
-		// Rearrange pattern
-		rearrangePatterntArpNotes(arpSettings);
+void ArpeggiatorForKit::hold_lane(int32_t code, deluge::project::KitRowId lane) {
+	const int32_t n = searchArpNotes(notes, code);
+	if (n < std::ssize(notes) && code_of(notes[n]) == code) {
+		notes[n].lane = lane;
 	}
+}
+
+void ArpeggiatorForKit::recode(int16_t from, int16_t to) {
+	for (ArpNote& note : notes) {
+		if (code_of(note) == from) {
+			code_of(note) = to;
+		}
+		std::ranges::replace(note.noteCodeOnPostArp, from, to);
+	}
+	for (ArpJustNoteCode& played : notesAsPlayed) {
+		if (played.noteCode == from) {
+			played.noteCode = to;
+		}
+	}
+	if (code_of(active_note) == from) {
+		code_of(active_note) = to;
+	}
+	std::ranges::replace(active_note.noteCodeOnPostArp, from, to);
+	std::ranges::replace(glideNoteCodeCurrentlyOnPostArp, from, to);
 }
 
 // Both resets must clear the note statuses, not just the note lists / velocity: switchNoteOn() leaves a note PENDING

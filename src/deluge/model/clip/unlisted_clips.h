@@ -1,0 +1,76 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+#pragma once
+
+#include "project/topology/ids.h"
+
+#include <cstddef>
+#include <utility>
+#include <vector>
+
+class Clip;
+class Song;
+
+namespace deluge::model {
+
+/// @brief A clip handed back by UnlistedClips::take.
+struct UnlistedClip {
+	::Clip* clip{nullptr}; ///< The clip; null when none was kept.
+	bool detached{false};  ///< Detached from its output by its removal (an undo re-attaches it); a made clip is not.
+};
+
+/// @brief Clips the song's lists do not hold, kept whole under their ids so an AddClip of the id lists the same object:
+///        clips an Edit removed (their notes, params and automation kept, detached from their output with their links
+///        kept), waiting for an undo; and clips made with their own recipe (a unique clone, a new clip, a take's),
+///        still on their output, waiting to be handed in. One per song; a clip is let go of when nothing can add it
+///        any more, or with the song.
+class UnlistedClips {
+public:
+	UnlistedClips() = default;
+	UnlistedClips(const UnlistedClips&) = delete;
+	UnlistedClips& operator=(const UnlistedClips&) = delete;
+	~UnlistedClips() = default;
+
+	/// @brief Keep @p clip, which an Edit removed, for the id @p id (it is owned here until it is taken or let go
+	///        of). Its keeper has already stopped it, taken it out of its list and detached it from its output.
+	void keep(project::ClipId id, ::Clip* clip);
+	/// @brief Keep @p clip, made with its own recipe and in no list, for its id @p id, until an AddClip lists it. It
+	///        stays on its output.
+	void keep_made(project::ClipId id, ::Clip* clip);
+	/// @brief The clip kept for @p id, handed back to the caller; a null clip when none is kept.
+	[[nodiscard]] UnlistedClip take(project::ClipId id);
+	/// @brief Whether a clip is kept for @p id.
+	[[nodiscard]] bool holds(project::ClipId id) const;
+	/// @brief Let go of the clip kept for @p id: its backed-up params and its mappings go, and it is retired (its
+	///        record goes when it is freed). Nothing when none is kept. Runs outside any record write: the retire may
+	///        wait on the render.
+	void let_go(::Song& song, project::ClipId id);
+	/// @brief Let go of every clip kept: the song goes, and nothing can reach them, so they are freed at once.
+	void let_go_all(::Song& song);
+	/// @brief The memory the clip kept for @p id holds, for the undo budget; 0 when none is kept.
+	[[nodiscard]] std::size_t memory_bytes(project::ClipId id) const noexcept;
+
+private:
+	struct Entry {
+		project::ClipId id;
+		UnlistedClip kept;
+	};
+	std::vector<Entry> clips_;
+};
+
+} // namespace deluge::model

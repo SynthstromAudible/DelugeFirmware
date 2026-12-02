@@ -114,14 +114,15 @@ AudioClip::~AudioClip() {
 }
 
 // Will replace the Clip in the modelStack, if success.
-Error AudioClip::clone(ModelStackWithTimelineCounter* modelStack, bool shouldFlattenReversing) const {
+Error AudioClip::clone(ModelStackWithTimelineCounter* modelStack, bool shouldFlattenReversing,
+                       uint32_t clone_id) const {
 
 	void* clipMemory = deluge::memory::alloc_fast(sizeof(AudioClip));
 	if (!clipMemory) {
 		return Error::INSUFFICIENT_RAM;
 	}
 
-	auto newClip = new (clipMemory) AudioClip(*modelStack->song);
+	auto newClip = new (clipMemory) AudioClip(*modelStack->song, clone_id);
 
 	newClip->copyBasicsFrom(this);
 	Error error = newClip->paramManager.cloneParamCollectionsFrom(&paramManager, true);
@@ -973,7 +974,7 @@ void AudioClip::posReachedEnd(ModelStackWithTimelineCounter* modelStack) {
 		D_PRINTLN("");
 		D_PRINTLN("AudioClip::posReachedEnd, at pos:  %d", playbackHandler.getActualArrangementRecordPos());
 
-		if (!modelStack->song->live.clips.arrangement_only_clips.reserveExtra(1)) {
+		if (!deluge::channel::has_take_clip_room()) {
 			return;
 		}
 		if (!deluge::channel::has_take_room(*output)) {
@@ -997,8 +998,8 @@ void AudioClip::posReachedEnd(ModelStackWithTimelineCounter* modelStack) {
 
 		newClip->setSection(255);
 
-		(void)modelStack->song->live.clips.arrangement_only_clips.insertClipAt(newClip,
-		                                                                       0); // Can't fail - checked above
+		// Pending until the next commit hands it to the model (room checked above)
+		(void)deluge::channel::note_take_clip(*newClip);
 
 		// The next take's instance begins here, closing the one being recorded to (room checked above)
 		(void)deluge::channel::begin_take_instance(*output, *newClip, arrangementRecordPos, loopLength());

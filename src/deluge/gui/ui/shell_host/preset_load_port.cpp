@@ -275,8 +275,8 @@ void bind_preset_load_instrument(OutputType type, Instrument* instrument, Instru
 	presetLoadSession.bindInstrument(type, instrument, clip);
 }
 
-void bind_preset_load_kit_row(Instrument* kit, InstrumentClip* clip, SoundDrum* drum, NoteRow* row, int32_t rowIndex) {
-	presetLoadSession.bindSynthToKitRow(kit, clip, drum, row, rowIndex);
+void bind_preset_load_kit_row(Instrument* kit, InstrumentClip* clip, SoundDrum* drum, const NoteRow& row) {
+	presetLoadSession.bindSynthToKitRow(kit, clip, drum, row);
 }
 
 } // namespace deluge::gui::shell_host

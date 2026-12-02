@@ -110,13 +110,17 @@ operator<<(std::ostream& os,
 	return os;
 }
 
-/// @brief Prints a held region as its position, its length and its note row's id, e.g.
-///        `{pos 4294967295, length 0, note_row 0}`.
+/// @brief Prints a held region as its position, its length and its note row, e.g.
+///        `{pos 4294967295, length 0, note_row none}`.
 /// @param os The stream to print to.
 /// @param r The region.
 /// @return @p os.
 inline std::ostream& operator<<(std::ostream& os, const ModRegion& r) {
-	return os << std::format("{{pos {}, length {}, note_row {}}}", r.pos, r.length, r.note_row_id);
+	return os << std::format("{{pos {}, length {}, note_row ", r.pos, r.length)
+	          << (r.row ? std::format("{{clip {}, row {}}}", std::to_underlying(r.row->clip),
+	                                  std::to_underlying(r.row->row))
+	                    : std::string{"none"})
+	          << "}";
 }
 
 /// @brief Prints the compressor view as its editing flag and its param, e.g. `{editing 1, param 2}`.

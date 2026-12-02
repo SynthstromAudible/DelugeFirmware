@@ -11,8 +11,10 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/load/instrument_load.h"
+#include "project/note_address.h"
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -46,9 +48,9 @@ public:
 	/// @brief Bind a visit for loading @p type over @p instrument, played by @p clip (null from the arranger or
 	///        session).
 	void bindInstrument(OutputType type, Instrument* instrument, InstrumentClip* clip);
-	/// @brief Bind a visit for loading a synth into the kit row @p row (index @p rowIndex) of @p kit, played by
-	///        @p clip; @p drum is the row's sound, or null for a row without one.
-	void bindSynthToKitRow(Instrument* kit, InstrumentClip* clip, SoundDrum* drum, NoteRow* row, int32_t rowIndex);
+	/// @brief Bind a visit for loading a synth into the kit row @p row of @p kit, played by @p clip; @p drum is the
+	///        row's sound, or null for a row without one. The visit keeps the row's address.
+	void bindSynthToKitRow(Instrument* kit, InstrumentClip* clip, SoundDrum* drum, const NoteRow& row);
 	/// @brief The visit begins: remember what it started from, and back up the clip's preset slot, which no load
 	///        stores between steps. A visit is always bound to an instrument first.
 	void begin();
@@ -102,8 +104,7 @@ private:
 	Instrument* instrumentToReplace_{}; ///< What the last load left: the next one replaces it.
 	bool loadingSynthToKitRow_{};
 	SoundDrum* soundDrumToReplace_{};
-	int32_t noteRowIndex_{};
-	NoteRow* noteRow_{};
+	std::optional<deluge::project::NoteRowAddress> row_; ///< The kit row loaded into, by address.
 	Error currentError_ = Error::NONE;
 	int16_t initialChannel_{};
 	int8_t initialChannelSuffix_{};

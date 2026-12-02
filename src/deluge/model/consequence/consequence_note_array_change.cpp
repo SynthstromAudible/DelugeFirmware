@@ -26,8 +26,7 @@ ConsequenceNoteArrayChange::ConsequenceNoteArrayChange(InstrumentClip* newClip, 
                                                        NoteVector* newNoteVector, bool stealData) {
 	type = Consequence::NOTE_ARRAY_CHANGE;
 	clip = newClip;
-	noteRowId = newNoteRowId;
-	rowId = clip->row_id_at(noteRowId);
+	rowId = clip->row_id_at(newNoteRowId);
 
 	// Either steal the data...
 	if (stealData) {
@@ -46,11 +45,11 @@ ConsequenceNoteArrayChange::ConsequenceNoteArrayChange(InstrumentClip* newClip, 
 }
 
 Error ConsequenceNoteArrayChange::revert(TimeType time, ModelStack* modelStack) {
-	if (!clip->follow_row_id(noteRowId, rowId)) {
-		return Error::BUG;
-	}
-	NoteRow* noteRow = clip->getNoteRowFromId(noteRowId);
+	NoteRow* noteRow = rowId ? clip->find_row(*rowId) : nullptr;
 	if (!noteRow) {
+#if ALPHA_OR_BETA_VERSION
+		FREEZE_WITH_ERROR("E480"); // the row this record names is gone: a step that cannot undo exactly
+#endif
 		return Error::BUG;
 	}
 

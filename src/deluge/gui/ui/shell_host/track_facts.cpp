@@ -6,6 +6,7 @@
 #include "model/instrument/non_audio_instrument.h"
 #include "model/output.h"
 #include "model/project_bridge/controls_bridge.h"
+#include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/setting_projection.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/song/song.h"
@@ -50,8 +51,11 @@ public:
 			return expression->bendRanges[range];
 		}
 		// A new set starts at the device's default; a kit row's at its main range (ExpressionParamSet's forDrum).
-		const bool drum =
-		    owner.group == project::SettingGroupId::NOTE_ROW && std::get<project::NoteRowAddress>(owner.owner).is_kit;
+		const ::InstrumentClip* clip =
+		    owner.group == project::SettingGroupId::NOTE_ROW && currentSong != nullptr
+		        ? bridge::instrument_clip_at(*currentSong, std::get<project::NoteRowAddress>(owner.owner).clip)
+		        : nullptr;
+		const bool drum = clip != nullptr && clip->output != nullptr && clip->output->type == OutputType::KIT;
 		return FlashStorage::defaultBendRange[drum ? BEND_RANGE_MAIN : range];
 	}
 

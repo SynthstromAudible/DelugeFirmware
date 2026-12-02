@@ -84,6 +84,7 @@
 #include "model/note/note.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/param_stack.h"
+#include "model/project_bridge/row_stack.h"
 #include "model/scale/utils.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
@@ -1093,8 +1094,7 @@ ramError:
 			drum = nullptr;
 		}
 
-		(void)deluge::gui::ui::openSynthToKitRowBrowser(*kit, *getCurrentInstrumentClip(), drum, *noteRow,
-		                                                noteRowIndex);
+		(void)deluge::gui::ui::openSynthToKitRowBrowser(*kit, *getCurrentInstrumentClip(), drum, *noteRow);
 	}
 
 	else {
@@ -2660,7 +2660,7 @@ void InstrumentClipView::editPadAction(bool state, uint8_t yDisplay, uint8_t xDi
 					view.setModRegion(
 					    firstNote->pos,
 					    std::max((uint32_t)distanceToNextNote + lastNote->pos - firstNote->pos, squareWidth),
-					    modelStackWithNoteRow->noteRowId);
+					    deluge::bridge::address_of(*clip, *noteRow));
 
 					// Now that we're holding a note down, get set up for if the user wants to edit its MPE values.
 					for (int32_t t = 0; t < MPE_RECORD_LENGTH_FOR_NOTE_EDITING; t++) {
@@ -3592,20 +3592,7 @@ Note* InstrumentClipView::get_remembered_note(int32_t selection_index) {
 	// if we're here we're trying to get a specific remembered square
 	// get the remembered square and its corresponding note row id
 	auto& remembered_note = remembered_notes[selection_index];
-	int32_t remembered_note_row_id = remembered_note_row_ids[selection_index];
-
-	auto* clip = getCurrentInstrumentClip();
-	NoteRow* row = nullptr;
-	// get note row for the remembered note
-	if (clip->output->type == OutputType::KIT) {
-		// make sure that the remembered note row id is valid
-		if (remembered_note_row_id >= 0 && remembered_note_row_id < std::ssize(clip->noteRows)) {
-			row = &clip->noteRows[remembered_note_row_id];
-		}
-	}
-	else {
-		row = clip->getNoteRowForYNote(remembered_note_row_id);
-	}
+	NoteRow* row = remembered_row(selection_index);
 
 	// if we don't have a valid note row, return nullptr
 	if (!row) {
@@ -3642,7 +3629,6 @@ std::span<EditPadPress> InstrumentClipView::get_note_edit_targets() {
 		// iterate through all the remember note pad presses
 		for (int32_t selection_index = 0; selection_index < remembered_note_count; ++selection_index) {
 			auto& remembered_note = remembered_notes[selection_index];
-			int32_t remembered_note_row_id = remembered_note_row_ids[selection_index];
 			// try to find a note within the remembered note pad square
 			Note* note = get_remembered_note(selection_index);
 			// if we didn't find a note, mark the remembered ntoe pad square is inactive
@@ -3658,7 +3644,7 @@ std::span<EditPadPress> InstrumentClipView::get_note_edit_targets() {
 			// but if there's more than one note with a square, calculate the average
 			remembered_note.intendedVelocity = note->getVelocity();
 			if (remembered_note.isBlurredSquare) {
-				NoteRow* row = getCurrentInstrumentClip()->getNoteRowFromId(remembered_note_row_id);
+				NoteRow* row = remembered_row(selection_index);
 				int32_t index = row->notes.firstAtOrAfter(remembered_note.intendedPos);
 				uint32_t velocity_sum = 0;
 				uint32_t note_count = 0;
@@ -3685,15 +3671,25 @@ std::span<EditPadPress> InstrumentClipView::get_note_edit_targets() {
 	return editPadPresses;
 }
 
+NoteRow* InstrumentClipView::remembered_row(int32_t selection_index, int32_t* place) {
+	const std::optional<deluge::project::NoteRowAddress>& address = remembered_rows[selection_index];
+	InstrumentClip* clip = getCurrentInstrumentClip();
+	if (!address || clip == nullptr || std::to_underlying(address->clip) != clip->id()) {
+		return nullptr;
+	}
+	return clip->find_row(address->row, place);
+}
+
 ModelStackWithNoteRow* InstrumentClipView::get_note_edit_row(ModelStackWithTimelineCounter* model_stack,
                                                              const EditPadPress& target) {
 	// if we have remembered any note presses, get the note row corresponding to that press
 	// that note row may be off screen now so we need to use the note row index
 	for (int32_t index = 0; index < remembered_note_count; ++index) {
 		if (&target == &remembered_notes[index]) {
-			int32_t remembered_note_row_id = remembered_note_row_ids[index];
-			return model_stack->addNoteRow(remembered_note_row_id,
-			                               getCurrentInstrumentClip()->getNoteRowFromId(remembered_note_row_id));
+			int32_t place = 0;
+			NoteRow* row = remembered_row(index, &place);
+			return model_stack->addNoteRow(row != nullptr ? getCurrentInstrumentClip()->getNoteRowId(row, place) : 0,
+			                               row);
 		}
 	}
 	// no remembered note presses, so we're getting a note row corresponding with an active press
@@ -3787,7 +3783,9 @@ void InstrumentClipView::handleNoteEditorEditPadAction(int32_t x, int32_t y, int
 				// find an existing or unused slot to save this released note pad info into
 				while (selection_index < remembered_note_count) {
 					const auto& target = remembered_notes[selection_index];
-					if (remembered_note_row_ids[selection_index] == row_stack->noteRowId
+					if (remembered_rows[selection_index].has_value()
+					    && remembered_rows[selection_index]
+					           == deluge::bridge::address_of(*getCurrentInstrumentClip(), *row)
 					    && target.intendedPos == press.intendedPos && target.intendedLength == press.intendedLength
 					    && target.isBlurredSquare == press.isBlurredSquare) {
 						break;
@@ -3803,7 +3801,7 @@ void InstrumentClipView::handleNoteEditorEditPadAction(int32_t x, int32_t y, int
 					remembered_note.intendedPos = press.intendedPos;
 					remembered_note.intendedLength = press.intendedLength;
 					remembered_note.isBlurredSquare = press.isBlurredSquare;
-					remembered_note_row_ids[selection_index] = row_stack->noteRowId;
+					remembered_rows[selection_index] = deluge::bridge::address_of(*getCurrentInstrumentClip(), *row);
 					remembered_note_count = std::max(remembered_note_count, selection_index + 1);
 					note_pulse_progress = 1;
 					note_pulse_increasing = true;
@@ -4975,27 +4973,17 @@ void InstrumentClipView::sendAuditionNote(bool on, uint8_t yDisplay, uint8_t vel
 
 			Drum* drum = noteRowOnCurrentClip->drum;
 
-			if (drum) {
-
-				if (getCurrentClip() != instrument->getActiveClip()) {
-					modelStackWithTimelineCounter->setTimelineCounter(instrument->getActiveClip());
-					modelStackWithNoteRow =
-					    ((InstrumentClip*)instrument->getActiveClip())
-					        ->getNoteRowForDrum(modelStackWithTimelineCounter, drum); // On *active* clip!
-					if (!modelStackWithNoteRow->getNoteRowAllowNull()) {
-						return;
-					}
+			if (drum != nullptr && drum->lane()) {
+				// The drum plays on the *active* clip, which needs its own row for it.
+				auto* active = static_cast<InstrumentClip*>(instrument->getActiveClip());
+				if (active == nullptr || (active != getCurrentClip() && active->getNoteRowForDrum(drum) == nullptr)) {
+					return;
 				}
-
 				if (on) {
-					if (drum->type == DrumType::SOUND
-					    && !modelStackWithNoteRow->getNoteRow()->paramManager.containsAnyMainParamCollections()) {
-						FREEZE_WITH_ERROR("E325"); // Trying to catch an E313 that Vinz got
-					}
-					((Kit*)instrument)->beginAuditioningforDrum(modelStackWithNoteRow, drum, velocity, zeroMPEValues);
+					((Kit*)instrument)->audition_on(*currentSong, active, *drum->lane(), velocity, zeroMPEValues);
 				}
 				else {
-					((Kit*)instrument)->endAuditioningForDrum(modelStackWithNoteRow, drum);
+					((Kit*)instrument)->audition_off(*currentSong, active, *drum->lane());
 				}
 			}
 		}
@@ -7382,7 +7370,7 @@ abandonModRegion:
 		// view.setModRegion(newPos, max((uint32_t)distanceToNextNote + lastNote->pos - firstNote->pos,
 		// squareWidth));
 		// // This is what happens with initial press, kinda different...
-		view.setModRegion(newPos, distanceToNextNote, modelStackWithNoteRow->noteRowId);
+		view.setModRegion(newPos, distanceToNextNote, deluge::bridge::address_of(*currentClip, *noteRow));
 	}
 
 	uiNeedsRendering(this, 0xFFFFFFFF, 0);
@@ -7733,24 +7721,15 @@ void InstrumentClipView::modEncoderAction(int32_t whichModEncoder, int32_t offse
 				return;
 			}
 
-			ModelStackWithTimelineCounter* modelStackWithTimelineCounter =
-			    modelStack->addTimelineCounter(kit->getActiveClip());
-			ModelStackWithNoteRow* modelStackWithNoteRow =
-			    ((InstrumentClip*)kit->getActiveClip())
-			        ->getNoteRowForDrum(modelStackWithTimelineCounter,
-			                            kit->selected_drum()); // The NoteRow probably doesn't get referred to...
-
-			NonAudioDrum* drum = (NonAudioDrum*)kit->selected_drum();
-
-			ParamManagerForTimeline* paramManager = nullptr;
-			NoteRow* noteRow = modelStackWithNoteRow->getNoteRowAllowNull();
-			if (noteRow) {
-				paramManager = &noteRow->paramManager; // Should be NULL currently, cos it's a NonAudioDrum.
-			}
+			auto* drum = static_cast<NonAudioDrum*>(kit->selected_drum());
 			ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
-			    modelStackWithNoteRow->addOtherTwoThings(deluge::model::owner_of(*drum), paramManager);
-
-			drum->modEncoderAction(modelStackWithThreeMainThings, offset, whichModEncoder);
+			    drum->lane()
+			        ? deluge::bridge::drum_stack_on(*modelStack->addTimelineCounter(kit->getActiveClip()), *kit,
+			                                        static_cast<InstrumentClip*>(kit->getActiveClip()), *drum->lane())
+			        : nullptr;
+			if (modelStackWithThreeMainThings != nullptr) {
+				drum->modEncoderAction(modelStackWithThreeMainThings, offset, whichModEncoder);
+			}
 		}
 	}
 
@@ -7957,7 +7936,7 @@ void InstrumentClipView::editNoteRowLength(ModelStackWithNoteRow* modelStack, in
 	    && prevAction->currentClip == clip) {
 
 		ConsequenceNoteRowLength* prevCons = (ConsequenceNoteRowLength*)prevAction->firstConsequence;
-		if (prevCons->noteRowId != modelStack->noteRowId) {
+		if (!prevCons->rowId || prevCons->rowId != noteRow->row_id()) {
 			goto editLengthWithNewAction;
 		}
 
@@ -8050,7 +8029,7 @@ void InstrumentClipView::reportMPEInitialValuesForNoteEditing(ModelStackWithNote
 
 	// MPE stuff - if editing note, we need to take note of the initial values which might have been sent before
 	// this note-on.
-	if (noteRow && view.stepEditRegionHolds(*modelStack->getTimelineCounter(), modelStack->noteRowId)) {
+	if (noteRow && view.stepEditRegionHolds(*modelStack->getTimelineCounter(), *noteRow)) {
 
 		noteRow->paramManager.ensureExpressionParamSetExists(); // If this fails, we'll detect that below.
 
@@ -8103,7 +8082,7 @@ void InstrumentClipView::reportNoteOffForMPEEditing(ModelStackWithNoteRow* model
 
 	// MPE stuff for note off - if they're still "editing" a note, they'll want the values from half a second ago,
 	// or the values from when they pressed hardest.
-	if (view.stepEditRegionHolds(*modelStack->getTimelineCounter(), modelStack->noteRowId)) {
+	if (view.stepEditRegionHolds(*modelStack->getTimelineCounter(), *noteRow)) {
 
 		ParamCollectionSummary* mpeParamsSummary = noteRow->paramManager.getExpressionParamSetSummary();
 		ExpressionParamSet* mpeParams = (ExpressionParamSet*)mpeParamsSummary->paramCollection;
@@ -8231,9 +8210,13 @@ void InstrumentClipView::render_selected_square_pulse(int32_t selection_index, u
 		return;
 	}
 
-	// get remembered note and note row id
+	// get remembered note and its row
 	auto& remembered_note = remembered_notes[selection_index];
-	int32_t remembered_note_row_id = remembered_note_row_ids[selection_index];
+	int32_t place = 0;
+	NoteRow* remembered = remembered_row(selection_index, &place);
+	if (remembered == nullptr) {
+		return;
+	}
 
 	// is the remembered note on screen?
 	auto* clip = getCurrentInstrumentClip();
@@ -8241,8 +8224,8 @@ void InstrumentClipView::render_selected_square_pulse(int32_t selection_index, u
 	// calculate y display corresponding with current screen
 	int32_t y_display =
 	    (clip->output->type == OutputType::KIT
-	         ? remembered_note_row_id
-	         : clip->getYVisualFromYNote(clip->getDisplayAnchorYNote(remembered_note_row_id, currentSong), currentSong))
+	         ? place
+	         : clip->getYVisualFromYNote(clip->getDisplayAnchorYNote(remembered->y(), currentSong), currentSong))
 	    - clip->yScroll;
 
 	// if remembered note is off screen, then we don't pulse
@@ -8251,7 +8234,7 @@ void InstrumentClipView::render_selected_square_pulse(int32_t selection_index, u
 	}
 
 	// remembered note is on screen, find it
-	NoteRow* row = clip->getNoteRowFromId(remembered_note_row_id);
+	NoteRow* row = remembered;
 	int32_t index = row->notes.firstAtOrAfter(remembered_note.intendedPos);
 	Note* note = row->notes.tryGet(index);
 	int32_t previous_column = -1;

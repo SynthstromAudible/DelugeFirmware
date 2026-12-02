@@ -87,6 +87,7 @@ builds only `golden-vt-render`.
 | idle-job-rates | integration | scenario | property | gate | an idle app runs each job only as often as it has work | platform, host-app, storage, model, ui, synth, effects | pr | app | ~5s |
 | render-song | integration | scenario | property | gate | a song must play as the device plays it | platform, host-app, storage, model, dsp, synth, effects, ui-browser, render-data | pr | render | ~20s |
 | render-kit-fx | integration | scenario | property | gate | a kit's effect chain renders as recorded | platform, host-app, storage, model, dsp, synth, effects, ui-browser, render-data | pr | render | ~20s |
+| render-kit-arp | integration | scenario | property | gate | a kit whose clip's arpeggiator is on plays its rows in their order, as recorded | platform, host-app, storage, model, dsp, synth, effects, render-data | pr | render | ~20s |
 | render-kit-fx-rebuilt | integration | scenario | property | gate | a kit renders as recorded with every drum rebuilt from its record (model::build_drum) | platform, host-app, storage, model, dsp, synth, effects, render-data | pr | render | ~20s |
 | render-kit-filters | integration | scenario | property | gate | a kit's filter chain renders as recorded | platform, host-app, storage, model, dsp, synth, effects, ui-browser, render-data | pr | render | ~20s |
 | render-audio-track-filters | integration | scenario | property | gate | an audio track's filter chain renders as recorded | platform, host-app, storage, model, dsp, synth, effects, ui-browser, render-data | pr | render | ~20s |
@@ -228,7 +229,7 @@ builds only `golden-vt-render`.
 | make-sample-selftest | unit | script | unit | gate | the sample golden cases' synthetic sources are what their cases assume, and the committed WAVs are their generator's output | tooling | pr | tooling | ~1s |
 | dsp-bench-parser | unit | script | unit | gate | the DSP bench host script's parsing of device captures | tooling | pr | tooling | ~1s |
 | compare-codegen-selftest | unit | script | unit | gate | the machine-code comparison of two images names what an address points at instead of its value | tooling | pr | tooling | ~1s |
-| placement-selftest | unit | script | unit | gate | the post-link placement gate's parse, call walk, boot prefix cuts, late-statics loads, vtable entries, known findings and hot report | tooling | pr | tooling | ~1s |
+| placement-selftest | unit | script | unit | gate | the post-link placement gate's parse, call walk, boot prefix cuts, late-statics loads, vtable entries, frame sizes, known findings and hot report | tooling | pr | tooling | ~1s |
 | relocate-selftest | unit | script | unit | gate | a library move respells the includes resolving into it, rewrites its paths, namespaces and targets, and refuses an ambiguous move | tooling | pr | tooling | ~1s |
 | compare-strings-selftest | unit | script | unit | gate | the string comparison of two images equates strings that differ only by the renamed paths and crates, and reports any other change | tooling | pr | tooling | ~1s |
 | stream-bench-parser | unit | script | unit | gate | the streaming benchmark host script's parsing of device captures | tooling | pr | tooling | ~1s |

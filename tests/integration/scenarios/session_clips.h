@@ -49,7 +49,7 @@ namespace scenario_session {
 /// @brief @p clip deleted from the session, as its delete gesture does.
 inline void remove_clip(Clip* clip) {
 	if (clip != nullptr) {
-		(void)deluge::gui::session_model::remove_clip(*clip);
+		(void)deluge::gui::session_model::remove_clip(*clip, false);
 	}
 }
 

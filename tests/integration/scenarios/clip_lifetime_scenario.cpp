@@ -36,6 +36,7 @@
 ///
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the app's sources).
 
+#include "model/clip/clip_writes.h"
 #include "scenarios/support/render_block.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
@@ -490,6 +491,7 @@ Clip* cloneIntoSession(Clip* source) {
 		setupFailed("no room for a cloned clip");
 		return nullptr;
 	}
+	deluge::model::clip_writes::adopt(*currentSong, *clone);
 	return clone;
 }
 

@@ -100,6 +100,7 @@
 #include "support/printers/fx_chain_printer.h"
 #include "support/printers/knob_focus_printer.h"
 #include "support/printers/param_id_printer.h"
+#include "support/printers/project_address_printer.h"
 #include "support/recorded_knob_indicators.h"
 #include "support/song_fixture.h"
 
@@ -1669,7 +1670,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 
 		spec::SongFixture f = spec::make_synth_song();
 		view.setActiveModControllableTimelineCounter(f.clip, false);
-		view.setModRegion(1234, 56, 7);
+		view.setModRegion(1234, 56);
 
 		KnobRig rig;
 		rig.set_song(f.song);
@@ -2005,8 +2006,10 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 			expect(std::get<Sound*>(owner->owner)).to_equal(sound);
 		}
 		expect(view.knobsOnClipContext()).to_be_true();
-		rig.knobs.set_mod_region(96, 48, 3);
-		expect(view.modNoteRowId()).to_equal(3);
+		const deluge::project::NoteRowAddress held{.clip = deluge::project::ClipId{f.clip->id()},
+		                                           .row = deluge::project::NoteRowId{3}};
+		rig.knobs.set_mod_region(96, 48, held);
+		expect(view.knobFocus().region.row).to_equal(std::optional{held});
 		rig.knobs.set_mod_region();
 		view.releaseActiveModControllable();
 		currentSong = nullptr;
@@ -2111,7 +2114,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 				rig.set_target_with_timeline(f.clip, true);
 				if (region) {
 					clear_stamps();
-					rig.knobs.set_mod_region(96, 48, 0);
+					rig.knobs.set_mod_region(96, 48);
 				}
 				const size_t count = stamped_ccs();
 				currentSong = nullptr;
@@ -2813,12 +2816,12 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 
 		it("grabs a held region's values on a stopped clip, and not while a clock runs", _ {
 			FakeKnobs stopped;
-			stopped.rig.knobs.set_mod_region(0, 96, 0);
+			stopped.rig.knobs.set_mod_region(0, 96);
 			expect(stopped.grabs()).to_equal(size_t{1});
 
 			FakeKnobs running;
 			running.fakes.host.transport.clocks = true;
-			running.rig.knobs.set_mod_region(0, 96, 0);
+			running.rig.knobs.set_mod_region(0, 96);
 			expect(running.grabs()).to_equal(size_t{0});
 		});
 

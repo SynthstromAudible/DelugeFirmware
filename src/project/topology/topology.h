@@ -103,8 +103,16 @@ public:
 	/// @return The id.
 	[[nodiscard]] NoteRowId mint_note_row();
 
-	/// @brief Takes @p other's tracks, clip lists and clips. This topology keeps minting above every instance and note
-	///        row id it has held, @p other's included.
+	/// @brief A new clip id, never handed out before by this topology.
+	/// @return The id.
+	[[nodiscard]] ClipId mint_clip();
+
+	/// @brief Notes @p id as held (a loaded clip's, which keeps its file's id), so mint_clip mints above it.
+	/// @param id A clip's id.
+	void note_clip_id(ClipId id);
+
+	/// @brief Takes @p other's tracks, clip lists and clips. This topology keeps minting above every instance, note row
+	///        and clip id it has held, @p other's included.
 	/// @param other The lists to take.
 	void assign_lists(Topology&& other);
 
@@ -116,6 +124,7 @@ public:
 private:
 	uint32_t next_instance_{1};
 	uint32_t next_note_row_{1};
+	uint32_t next_clip_{1};
 };
 
 } // namespace deluge::project

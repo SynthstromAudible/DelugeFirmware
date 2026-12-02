@@ -115,14 +115,6 @@ int32_t ModelStackWithNoteRow::getRepeatCount() const {
 	}
 }
 
-ModelStackWithThreeMainThings* getModelStackFromSoundDrum(void* memory, SoundDrum* soundDrum) {
-	InstrumentClip* clip = getCurrentInstrumentClip();
-	int32_t noteRowIndex;
-	NoteRow* noteRow = clip->getNoteRowForDrum(soundDrum, &noteRowIndex);
-	return setupModelStackWithThreeMainThingsIncludingNoteRow(memory, currentSong, getCurrentClip(), noteRowIndex,
-	                                                          noteRow, soundDrum, &noteRow->paramManager);
-}
-
 // That's *cut* - as in, cut out abruptly. If it's looping, and the user isn't stopping it, that's not a cut.
 // A cut could be if the Session-Clip is armed to stop, or if we're getting to the end of a instance in Arranger
 int32_t ModelStackWithNoteRow::getPosAtWhichPlaybackWillCut() const {

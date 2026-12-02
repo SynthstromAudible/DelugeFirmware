@@ -1,0 +1,222 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+#include "model/edits/clip_edits.h"
+
+#include "model/clip/clip_reconciler.h"
+#include "model/clip/clip_writes.h"
+#include "model/clip/unlisted_clips.h"
+#include "model/output.h"
+#include "model/song/song.h"
+#include "project/arrangement.h"
+#include "project/clip_address.h"
+#include "project/doc_clip.h"
+#include "project/song.h"
+#include "project/topology/topology.h"
+
+#include <algorithm>
+
+namespace deluge::edits {
+namespace {
+
+using project::ClipId;
+using project::model_vector;
+using project::Topology;
+
+/// The place of @p clip in @p list, or nullopt.
+[[nodiscard]] std::optional<int32_t> place_in(const model_vector<ClipId>& list, ClipId clip) {
+	const auto at = std::ranges::find(list, clip);
+	return at != list.end() ? std::optional{static_cast<int32_t>(at - list.begin())} : std::nullopt;
+}
+
+/// The record of @p clip's structure, whose section a move between the lists writes.
+[[nodiscard]] project::DocClip* record_of(Context& ctx, ClipId clip) {
+	return ctx.model.resolveClip(project::ClipAddress{std::to_underlying(clip)});
+}
+
+/// The session macro slots that launch @p clip, a bit each.
+[[nodiscard]] uint8_t launch_macros_of(const project::Song& model, ClipId clip) {
+	uint8_t slots = 0;
+	for (size_t i = 0; i < model.arrangement.session_macros.size(); i++) {
+		const project::SessionMacro& macro = model.arrangement.session_macros[i];
+		if (macro.kind == project::SessionMacroKind::CLIP_LAUNCH && macro.clip_id == std::to_underlying(clip)) {
+			slots |= static_cast<uint8_t>(1U << i);
+		}
+	}
+	return slots;
+}
+
+/// Points the session macro slots in @p slots (a bit each) at launching @p clip.
+void point_launch_macros(project::Song& model, ClipId clip, uint8_t slots) {
+	for (size_t i = 0; i < model.arrangement.session_macros.size(); i++) {
+		if ((slots & (1U << i)) != 0) {
+			model.arrangement.session_macros[i].kind = project::SessionMacroKind::CLIP_LAUNCH;
+			model.arrangement.session_macros[i].clip_id = std::to_underlying(clip);
+		}
+	}
+}
+
+/// Room in the runtime list @p list for one clip more, made before any record is written so a clip the stage adds
+/// always has a place.
+[[nodiscard]] bool room_in(Context& ctx, model::ClipList list) {
+	ClipArray& array = list == model::ClipList::SESSION ? ctx.song.live.clips.session_clips
+	                                                    : ctx.song.live.clips.arrangement_only_clips;
+	return array.reserveExtra(1).has_value();
+}
+
+/// Keeps @p made unlisted and applies the AddClip that lists it, through @p apply_add; lets go of it on failure.
+template <typename ApplyAdd>
+std::expected<ClipId, Error> hand_in_with(Context& ctx, ::Clip& made, model::ClipList list, int32_t index,
+                                          ApplyAdd apply_add) {
+	const ClipId id{made.id()};
+	const project::TrackId track{made.output != nullptr ? made.output->id().value_or(0) : 0};
+	ctx.song.live.unlisted_clips.keep_made(id, &made);
+	AddClip add{track, list, index, std::nullopt, id};
+	if (const Error error = apply_add(add); error != Error::NONE) {
+		ctx.song.live.unlisted_clips.let_go(ctx.song, id);
+		return std::unexpected(error);
+	}
+	return id;
+}
+
+/// Whether an arrangement instance of any track plays @p clip.
+[[nodiscard]] bool has_instances(const Topology& topology, ClipId clip) {
+	return std::ranges::any_of(topology.tracks, [&](const project::Track& track) {
+		return std::ranges::contains(track.instances, clip, &project::Instance::clip);
+	});
+}
+
+} // namespace
+
+AddClip::~AddClip() {
+	if (!applied_ && song_ != nullptr && id_ && song_->live.unlisted_clips.holds(*id_)) {
+		song_->live.unlisted_clips.let_go(*song_, *id_);
+	}
+}
+
+std::expected<Inverse, Error> AddClip::apply(Context& ctx) {
+	Topology& topology = ctx.model.topology;
+	const bool clones = source_ && topology.clips.contains(*source_);
+	const bool takes_back = !source_ && id_ && ctx.song.live.unlisted_clips.holds(*id_);
+	if ((!clones && !takes_back) || topology.track(track_) == nullptr) {
+		return std::unexpected(Error::BUG);
+	}
+	if (!room_in(ctx, list_)) {
+		return std::unexpected(Error::INSUFFICIENT_RAM);
+	}
+	const ClipId id = id_ ? *id_ : topology.mint_clip();
+	Inverse inverse = make_inverse<RemoveClip>(id);
+	if (clones) {
+		model::clone_source(ctx.song, id, *source_);
+	}
+	if (list_ == model::ClipList::SESSION) {
+		model::clip_writes::insert_session(ctx.song, id, track_, index_);
+	}
+	else {
+		model::clip_writes::insert_arrangement(ctx.song, id, track_, index_);
+	}
+	if (!topology.clips.contains(id)) {
+		return std::unexpected(
+		    Error::INSUFFICIENT_RAM); // the stage had nothing to make it from: the records dropped it
+	}
+	if (list_ == model::ClipList::SESSION) {
+		point_launch_macros(ctx.model, id, launch_macros_);
+	}
+	id_ = id;
+	applied_ = true;
+	return inverse;
+}
+
+std::size_t AddClip::memory_bytes() const noexcept {
+	const std::size_t unlisted =
+	    !applied_ && song_ != nullptr && id_ ? song_->live.unlisted_clips.memory_bytes(*id_) : 0;
+	return sizeof(*this) + unlisted;
+}
+
+std::expected<Inverse, Error> RemoveClip::apply(Context& ctx) {
+	const Topology& topology = ctx.model.topology;
+	const std::optional<int32_t> at = place_in(topology.session_clips, clip_);
+	const std::optional<int32_t> arrangement_at = place_in(topology.arrangement_only_clips, clip_);
+	const std::optional<project::TrackId> track = topology.track_of(clip_);
+	if ((!at && !arrangement_at) || !track) {
+		return std::unexpected(Error::BUG);
+	}
+	if (!at) {
+		Inverse inverse = make_inverse<AddClip>(*track, model::ClipList::ARRANGEMENT_ONLY, *arrangement_at,
+		                                        std::nullopt, std::optional{clip_});
+		if (inverse) {
+			static_cast<AddClip*>(inverse.get())->lets_go_of_unlisted(ctx.song);
+		}
+		model::clip_writes::remove(ctx.song, clip_);
+		return inverse;
+	}
+	const uint8_t launch_macros = launch_macros_of(ctx.model, clip_);
+	if (has_instances(topology, clip_)) {
+		project::DocClip* record = record_of(ctx, clip_);
+		if (record == nullptr) {
+			return std::unexpected(Error::BUG);
+		}
+		Inverse inverse = make_inverse<ClipToSession>(clip_, *at, record->section, launch_macros);
+		record->section = arrangement_section_;
+		model::clip_writes::to_arrangement_only(ctx.song, clip_, arrangement_at_);
+		return inverse;
+	}
+	Inverse inverse =
+	    make_inverse<AddClip>(*track, model::ClipList::SESSION, *at, std::nullopt, std::optional{clip_}, launch_macros);
+	if (inverse) {
+		static_cast<AddClip*>(inverse.get())->lets_go_of_unlisted(ctx.song);
+	}
+	model::clip_writes::remove(ctx.song, clip_);
+	return inverse;
+}
+
+std::expected<ClipId, Error> hand_in(Context& ctx, ::Clip& made, model::ClipList list, int32_t index, Action* step) {
+	return hand_in_with(ctx, made, list, index, [&](AddClip& add) { return apply(ctx, add, step); });
+}
+
+std::expected<ClipId, Error> hand_in(Context& ctx, ::Clip& made, model::ClipList list, int32_t index,
+                                     StepOpening opening, Action** step) {
+	return hand_in_with(ctx, made, list, index, [&](AddClip& add) { return apply(ctx, add, opening, step); });
+}
+
+std::expected<Inverse, Error> MoveClip::apply(Context& ctx) {
+	const std::optional<int32_t> at = place_in(ctx.model.topology.session_clips, clip_);
+	if (!at) {
+		return std::unexpected(Error::BUG);
+	}
+	Inverse inverse = make_inverse<MoveClip>(clip_, *at);
+	model::clip_writes::move_session(ctx.song, clip_, index_);
+	return inverse;
+}
+
+std::expected<Inverse, Error> ClipToSession::apply(Context& ctx) {
+	const std::optional<int32_t> at = place_in(ctx.model.topology.arrangement_only_clips, clip_);
+	project::DocClip* record = record_of(ctx, clip_);
+	if (!at || record == nullptr) {
+		return std::unexpected(Error::BUG);
+	}
+	if (!room_in(ctx, model::ClipList::SESSION)) {
+		return std::unexpected(Error::INSUFFICIENT_RAM);
+	}
+	Inverse inverse = make_inverse<RemoveClip>(clip_, *at, record->section);
+	record->section = section_;
+	model::clip_writes::to_session(ctx.song, clip_, index_);
+	point_launch_macros(ctx.model, clip_, launch_macros_);
+	return inverse;
+}
+
+} // namespace deluge::edits

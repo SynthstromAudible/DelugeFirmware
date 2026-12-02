@@ -14,6 +14,9 @@ Rules, with roots from tools/placement_roots.toml:
 - vtables: a vtable in SRAM with an entry in SDRAM's code is a finding unless its class is allowed. The walk follows
   direct branches and lld's long-branch thunks only, so a virtual call from a hot root is invisible to it; this is
   where such a call shows.
+- frame: no function reserves more stack than `[frame] limit` bytes, counted as the sum of its `sub sp` immediates (an
+  upper bound when it adjusts sp more than once). Not a placement rule, but it reads the same disassembly: the program
+  stack is 32 KB and the interrupt executors nest on it, so one large frame anywhere overruns it.
 
 With --report-hot it also prints the size of the code the hot roots reach, by namespace.
 
@@ -48,6 +51,7 @@ WORD = re.compile(r"^\s*[0-9a-f]+:\s+\.word\s+0x([0-9a-f]+)")
 MOVW = re.compile(r"^\s*[0-9a-f]+:\s+movw\s+(\w+), #0x([0-9a-f]+)")
 MOVT = re.compile(r"^\s*[0-9a-f]+:\s+movt\s+(\w+), #0x([0-9a-f]+)")
 DISAMBIGUATOR = re.compile(r"\[[0-9a-f]+\]")
+SP_RESERVE = re.compile(r"^sub(?:\.w|w)?\s+sp, (?:sp, )?#(0x[0-9a-f]+|\d+)$")
 
 
 class ConfigError(Exception):
@@ -193,6 +197,22 @@ def prefix(
     )
 
 
+def frame_bytes(fn: Function) -> int:
+    """The stack @p fn reserves: the sum of its `sub sp, #imm` instructions. A dynamic reservation (`sub sp, rN`, an
+    alloca) is not counted."""
+    return sum(
+        int(m.group(1), 0) for _, insn in fn.insns_at if (m := SP_RESERVE.match(insn))
+    )
+
+
+def oversized_frames(fns: dict[str, Function], limit: int) -> list[Violation]:
+    return [
+        Violation("frame", name, [f"reserves {n} B of stack (limit {limit} B)"])
+        for name, fn in sorted(fns.items())
+        if (n := frame_bytes(fn)) > limit
+    ]
+
+
 def late_loads(fn: Function, lo: int, hi: int) -> list[int]:
     return sorted(c for c in fn.constants if lo <= c < hi)
 
@@ -333,6 +353,7 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         config = tomllib.loads(Path(args.roots).read_text())
+        frame_limit = config["frame"]["limit"]
         nm_text = _run([args.nm, "-S", "-n", "--defined-only", args.elf])
         syms = _symbols(nm_text)
         fns = parse_functions(
@@ -409,6 +430,8 @@ def main(argv: list[str] | None = None) -> int:
             findings.append(
                 Violation("vtable", cls, [f"{len(hits)} entries in SDRAM code"])
             )
+
+    findings += oversized_frames(fns, frame_limit)
 
     known = config.get("known", [])
     for k in known:

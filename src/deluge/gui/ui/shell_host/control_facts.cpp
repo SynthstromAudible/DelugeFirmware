@@ -6,9 +6,11 @@
 #include "io/midi/midi_engine.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
+#include "model/instrument/kit.h"
 #include "model/model_stack.h"
 #include "model/output.h"
 #include "model/project_bridge/param_stack.h"
+#include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
@@ -85,9 +87,17 @@ bool HostControlFacts::allows_note_tails(deluge::project::SlotAddress slot,
 	}
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	if (slot.kind == deluge::project::SlotAddress::Kind::DRUM) {
+		// As the drum's row in its kit's clip plays it (bridge::lane_clip).
 		auto* drum = static_cast<SoundDrum*>(sound);
-		ModelStackWithSoundFlags* stack = getModelStackFromSoundDrum(memory, drum)->addSoundFlags();
-		return drum->allowNoteTails(stack, /*disregardSampleLoop=*/true);
+		ModelStackWithThreeMainThings* stack =
+		    drum->kit != nullptr && drum->lane()
+		        ? deluge::bridge::drum_stack_at(memory, *currentSong, *drum->kit,
+		                                        deluge::bridge::lane_clip(*currentSong, *drum->kit), *drum->lane())
+		        : nullptr;
+		if (stack == nullptr || stack->paramManager == nullptr) {
+			return true;
+		}
+		return drum->allowNoteTails(stack->addSoundFlags(), /*disregardSampleLoop=*/true);
 	}
 	// A synth's tails read the envelopes in a clip's params: the turn's, as `View::modEncoderAction` asks, or else the
 	// clip its output plays.

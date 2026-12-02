@@ -71,8 +71,8 @@ bool openPresetLoadBrowser(OutputType type, Instrument& instrument, InstrumentCl
 	return open_browser();
 }
 
-bool openSynthToKitRowBrowser(Instrument& kit, InstrumentClip& clip, SoundDrum* drum, NoteRow& row, int32_t rowIndex) {
-	deluge::gui::shell_host::bind_preset_load_kit_row(&kit, &clip, drum, &row, rowIndex);
+bool openSynthToKitRowBrowser(Instrument& kit, InstrumentClip& clip, SoundDrum* drum, const NoteRow& row) {
+	deluge::gui::shell_host::bind_preset_load_kit_row(&kit, &clip, drum, row);
 	return open_browser();
 }
 

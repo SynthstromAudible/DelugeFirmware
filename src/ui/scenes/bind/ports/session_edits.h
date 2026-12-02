@@ -68,7 +68,10 @@ public:
 	/// @brief A new empty clip on track @p output_id in @p section (the grid's empty pad on an existing track).
 	virtual std::expected<project::ClipAddress, EditRefusal> create_clip_in_track(uint32_t output_id,
 	                                                                              uint8_t section) = 0;
+	/// @brief @p clip taken out by the session itself (a pending overdub's pad): no undo step.
 	virtual std::expected<void, EditRefusal> remove_clip(project::ClipAddress clip) = 0;
+	/// @brief @p clip deleted by the user (SAVE with it held): one undo step where the song allows one.
+	virtual std::expected<void, EditRefusal> delete_clip(project::ClipAddress clip) = 0;
 	/// @brief An empty instrument clip, alone on its track, replaced by an audio clip.
 	virtual std::expected<project::ClipAddress, EditRefusal> convert_to_audio(project::ClipAddress clip) = 0;
 	/// @brief A pending overdub below @p above (session index @p row), recording from the clip's next loop.

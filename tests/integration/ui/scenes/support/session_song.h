@@ -146,6 +146,9 @@ inline void build_song(deluge::ui::scenes::spec::SongFixture& f, SongKind kind) 
 	    kind == SongKind::Boot ? 1 - kDisplayHeight : std::ssize(song->live.clips.session_clips) - kDisplayHeight;
 	song->persistentView.songGridScrollX = 0;
 	song->persistentView.songGridScrollY = 0;
+	// The records hold the lists and tracks, as a load leaves them: the session's Edits work on them.
+	deluge::model::clip_writes::adopt_all(*song);
+	deluge::bridge::refresh_topology(*song);
 }
 
 /// @brief How many steps the undo log holds.
@@ -195,6 +198,11 @@ inline std::string launch_log() {
 	return out;
 }
 
+/// @brief Whether `song_digest` carries the undo depth. Legacy's frozen frames predate the session's clone, delete and
+///        reorder becoming undo steps (P5-3b1), so the comparison against them leaves the depth out; `edit-undo-redo`
+///        and `session_edits_spec` hold the steps themselves.
+inline bool g_digest_undo = true;
+
 /// @brief The song as the session view edits it: each session clip's type, output and clip names, colour and section;
 ///        the sections' repeats that are set; the layout and its scroll; the undo depth.
 inline std::string song_digest() {
@@ -228,8 +236,11 @@ inline std::string song_digest() {
 		}
 	}
 	const auto& v = currentSong->persistentView;
-	out += std::format("layout={} yScroll={} grid={},{} undo={}", static_cast<int32_t>(v.sessionLayout),
-	                   v.songViewYScroll, v.songGridScrollX, v.songGridScrollY, undo_steps());
+	out += std::format("layout={} yScroll={} grid={},{}", static_cast<int32_t>(v.sessionLayout), v.songViewYScroll,
+	                   v.songGridScrollX, v.songGridScrollY);
+	if (g_digest_undo) {
+		out += std::format(" undo={}", undo_steps());
+	}
 	return out;
 }
 

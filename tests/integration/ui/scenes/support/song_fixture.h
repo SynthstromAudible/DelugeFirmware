@@ -33,6 +33,7 @@
 #include "io/midi/mapping_index_stale.h"
 #include "memory/general_memory_allocator.h"
 #include "model/clip/audio_clip.h"
+#include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/drum/gate_drum.h"
@@ -44,6 +45,8 @@
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/output.h"
+#include "model/project_bridge/row_stack.h"
+#include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
 #include "modulation/params/param_manager.h"
 #include "processing/sound/sound_drum.h"
@@ -103,6 +106,8 @@ inline void attach(Song* song, InstrumentClip* clip, Instrument* instrument, Par
 	clip->setAudioInstrument(instrument, song, true, &params);
 	song->addOutput(instrument);
 	song->setCurrentClip(clip);
+	deluge::model::clip_writes::adopt_all(*song); // the records hold the lists and tracks, as a load leaves them
+	deluge::bridge::refresh_topology(*song);
 }
 
 inline InstrumentClip* make_session_clip(Song* song) {
@@ -195,6 +200,8 @@ inline AudioSongFixture make_audio_clip_song() {
 	f.output = f.song->createNewAudioOutput();
 	f.clip->output = f.output;
 	f.song->setCurrentClip(f.clip);
+	deluge::model::clip_writes::adopt_all(*f.song);
+	deluge::bridge::refresh_topology(*f.song);
 	return f;
 }
 
@@ -264,16 +271,21 @@ inline T* add_drum(SongFixture& f) {
 	return drum;
 }
 
+/// @brief @p drum's stack in the current clip, built in @p memory through the row bridge: its row there and the row's
+///        params, or the song's backup of them.
+inline ModelStackWithThreeMainThings* drum_stack(void* memory, Drum& drum) {
+	return deluge::bridge::drum_stack_at(memory, *currentSong, *drum.kit, getCurrentInstrumentClip(), *drum.lane());
+}
+
 /// @brief Can @p drum hold note tails, as the kit arp's inclusion asks it: `Sound::allowNoteTails` on its own stack. A
 ///        non-sound drum always can.
 inline bool drum_allows_note_tails(Drum* drum) {
 	if (drum == nullptr || drum->type != DrumType::SOUND) {
 		return true;
 	}
-	auto* sound_drum = static_cast<SoundDrum*>(drum);
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	return sound_drum->allowNoteTails(getModelStackFromSoundDrum(memory, sound_drum)->addSoundFlags(),
-	                                  /*disregardSampleLoop=*/true);
+	return static_cast<SoundDrum*>(drum)->allowNoteTails(drum_stack(memory, *drum)->addSoundFlags(),
+	                                                     /*disregardSampleLoop=*/true);
 }
 
 } // namespace deluge::ui::scenes::spec

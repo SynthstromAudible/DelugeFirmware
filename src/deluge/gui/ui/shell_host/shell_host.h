@@ -103,9 +103,10 @@ void bind_preset_save(const deluge::gui::save::DocumentJob& job);
 /// @brief Bind the preset loader to the visit about to open: loading @p type over @p instrument, played by @p clip
 ///        (null from the arranger or session).
 void bind_preset_load_instrument(OutputType type, Instrument* instrument, InstrumentClip* clip);
-/// @brief Bind the preset loader to loading a synth into the kit row @p row (index @p rowIndex) of @p kit, played by
-///        @p clip; @p drum is the row's sound, or null.
-void bind_preset_load_kit_row(Instrument* kit, InstrumentClip* clip, SoundDrum* drum, NoteRow* row, int32_t rowIndex);
+/// @brief Bind the preset loader to loading a synth into the kit row @p row of @p kit, played by @p clip; @p drum is
+/// the
+///        row's sound, or null.
+void bind_preset_load_kit_row(Instrument* kit, InstrumentClip* clip, SoundDrum* drum, const NoteRow& row);
 
 /// @brief The host's PatternLoad: the pattern load browser's reads, through `patternLoader`.
 [[nodiscard]] deluge::ui::scenes::bind::PatternLoad& pattern_load();

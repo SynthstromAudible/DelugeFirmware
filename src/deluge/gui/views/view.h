@@ -112,17 +112,16 @@ public:
 	/// @brief [interaction] Are the knobs on something of a clip (a track's knobs, a CV track's included), not the
 	///        song's or nothing?
 	[[nodiscard]] bool knobsOnClipContext() const { return knobsOnClipContext_; }
-	/// @brief [interaction] Does a held pad's step-edit region hold on @p counter (and, given one, on the row @p
-	///        noteRowId)? Only a clip of the current song the knobs are on, or the take the arrangement records it
-	///        into, holds one.
-	[[nodiscard]] bool stepEditRegionHolds(const TimelineCounter& counter,
-	                                       std::optional<int32_t> noteRowId = std::nullopt) const;
+	/// @brief [interaction] Does a held pad's step-edit region hold on @p counter? Only a clip of the current song the
+	///        knobs are on, or the take the arrangement records it into, holds one.
+	[[nodiscard]] bool stepEditRegionHolds(const TimelineCounter& counter) const;
+	/// @brief [interaction] As stepEditRegionHolds(counter), and on @p row of that clip: the region's row, or, in a
+	///        take the arrangement records, the take's row at its place.
+	[[nodiscard]] bool stepEditRegionHolds(const TimelineCounter& counter, const NoteRow& row) const;
 	/// @brief [interaction] The held region's start, or 0xFFFFFFFF for none (an AutoParam's "current value" pos).
 	[[nodiscard]] uint32_t modPos() const { return knobFocus_.region.pos; }
 	/// @brief [interaction] The held region's length; 0 for none.
 	[[nodiscard]] uint32_t modLength() const { return knobFocus_.region.length; }
-	/// @brief [interaction] The held note's row id.
-	[[nodiscard]] int32_t modNoteRowId() const { return knobFocus_.region.note_row_id; }
 	/// @brief [interaction] Does the UI mode now let a mod button change the knobs' mode? None does, and those a
 	///        held pad or row or a song load holds.
 	[[nodiscard]] bool modButtonUIModeInRange() const;
@@ -148,7 +147,10 @@ public:
 	void releaseKnobsIfOn(const Clip& clip);
 	/// @brief [interaction] Let go of the knobs if they are on @p song or anything it owns, which is about to go.
 	void releaseKnobsIfOnSong(const Song& song);
-	void setModRegion(uint32_t pos = 0xFFFFFFFF, uint32_t length = 0, int32_t noteRowId = 0);
+	/// @brief [interaction] Holds the region knob turns write at: from @p pos for @p length (none at 0), on @p row's
+	///        expression params when a note is held.
+	void setModRegion(uint32_t pos = 0xFFFFFFFF, uint32_t length = 0,
+	                  std::optional<deluge::project::NoteRowAddress> row = std::nullopt);
 	/// @brief [audio] An automated value of @p paramManager's changed during playback. Only records it, for the UI
 	///        routine to arm the display and MIDI feedback timers (handleParamAutomationNotice()): no UI state is read
 	///        or written on the render tier (main #5362).

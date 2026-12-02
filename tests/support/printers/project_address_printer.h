@@ -78,13 +78,12 @@ inline std::ostream& operator<<(std::ostream& os, const KitRowAddress& a) {
 	return os << std::format("{{kit {}, drum {}}}", a.kit_id, a.drum_id);
 }
 
-/// @brief Prints a note row address as its clip's durable id, whether it is a kit row and its key, e.g.
-///        `{clip 7, kit 0, key 60}`.
+/// @brief Prints a note row address as its clip's id and its row's, e.g. `{clip 7, row 3}`.
 /// @param os The stream to print to.
 /// @param a The address.
 /// @return @p os.
 inline std::ostream& operator<<(std::ostream& os, const NoteRowAddress& a) {
-	return os << std::format("{{clip {}, kit {:d}, key {}}}", a.clip_id, a.is_kit, a.row_key);
+	return os << std::format("{{clip {}, row {}}}", std::to_underlying(a.clip), std::to_underlying(a.row));
 }
 
 /// @brief Prints the song's own address, `{song}`.

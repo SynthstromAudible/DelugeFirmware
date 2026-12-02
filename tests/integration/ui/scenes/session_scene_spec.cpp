@@ -133,6 +133,7 @@ struct PendingEdits final : bind::SessionEdits {
 	Made create_grid_track(TrackKind, uint8_t) override { return std::unexpected(bind::EditRefusal::Pending); }
 	Made create_clip_in_track(uint32_t, uint8_t) override { return std::unexpected(bind::EditRefusal::Pending); }
 	std::expected<void, bind::EditRefusal> remove_clip(ClipAddress) override { return {}; }
+	std::expected<void, bind::EditRefusal> delete_clip(ClipAddress) override { return {}; }
 	Made convert_to_audio(ClipAddress) override { return std::unexpected(bind::EditRefusal::Pending); }
 	Made pending_overdub(ClipAddress, int32_t, bool) override { return std::unexpected(bind::EditRefusal::Pending); }
 	std::expected<bind::ArrangementPlacement, bind::EditRefusal> insert_into_arrangement(ClipAddress, int32_t,

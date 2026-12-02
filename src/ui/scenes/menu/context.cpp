@@ -331,9 +331,12 @@ MenuContext context_for(const project::Song& model, const bind::Ports* ports, co
 		}
 		if (ctx.is_drum && view.selected_row) {
 			ctx.addresses.lane = project::LaneAddress{view.track->output_id, *view.selected_row};
-			if (view.selected_row_type == project::DrumType::SOUND) {
-				ctx.addresses.note_row = project::NoteRowAddress{
-				    .clip_id = view.clip->clip_id, .is_kit = true, .row_key = static_cast<int32_t>(*view.selected_row)};
+			if (view.selected_note_row) {
+				ctx.lane_row = project::NoteRowAddress{.clip = project::ClipId{view.clip->clip_id},
+				                                       .row = *view.selected_note_row};
+				if (view.selected_row_type == project::DrumType::SOUND) {
+					ctx.addresses.note_row = ctx.lane_row;
+				}
 			}
 		}
 	}

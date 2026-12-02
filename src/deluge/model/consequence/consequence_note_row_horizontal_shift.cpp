@@ -27,8 +27,8 @@ ConsequenceNoteRowHorizontalShift::ConsequenceNoteRowHorizontalShift(InstrumentC
                                                                      int32_t newAmount, bool newShiftAutomation,
                                                                      bool newShiftSequenceAndMPE) {
 	amount = newAmount;
-	noteRowId = newNoteRowId;
-	rowId = clip.row_id_at(noteRowId);
+	this->clip = &clip;
+	rowId = clip.row_id_at(newNoteRowId);
 	shiftAutomation = newShiftAutomation;
 	shiftSequenceAndMPE = newShiftSequenceAndMPE;
 }
@@ -41,19 +41,16 @@ Error ConsequenceNoteRowHorizontalShift::revert(TimeType time, ModelStack* model
 		amountNow = -amountNow;
 	}
 
-	if (!static_cast<InstrumentClip*>(modelStack->song->getCurrentClip())->follow_row_id(noteRowId, rowId)) {
-		return Error::BUG;
-	}
-	ModelStackWithNoteRow* modelStackWithNoteRow = modelStack->addTimelineCounter(modelStack->song->getCurrentClip())
-	                                                   ->addNoteRowId(noteRowId)
-	                                                   ->automaticallyAddNoteRowFromId();
-
-	if (!modelStackWithNoteRow->getNoteRowAllowNull()) {
+	int32_t place = 0;
+	NoteRow* noteRow = rowId ? clip->find_row(*rowId, &place) : nullptr;
+	if (!noteRow) {
 #if ALPHA_OR_BETA_VERSION
 		FREEZE_WITH_ERROR("E377");
 #endif
 		return Error::BUG;
 	}
+	ModelStackWithNoteRow* modelStackWithNoteRow =
+	    modelStack->addTimelineCounter(clip)->addNoteRow(clip->getNoteRowId(noteRow, place), noteRow);
 
 	((InstrumentClip*)modelStackWithNoteRow->getTimelineCounter())
 	    ->shiftOnlyOneNoteRowHorizontally(modelStackWithNoteRow, amountNow, shiftAutomation, shiftSequenceAndMPE);

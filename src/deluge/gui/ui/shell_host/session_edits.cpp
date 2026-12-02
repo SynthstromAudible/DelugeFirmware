@@ -23,8 +23,10 @@
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
+#include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/clip_address_for.h"
+#include "model/edits/clip_edits.h"
 #include "model/edits/edit.h"
 #include "model/edits/instance_edits.h"
 #include "model/edits/set_clip_colour.h"
@@ -222,6 +224,7 @@ bool insert_and_resync(Clip& clip, int32_t index) {
 	if (!clips.insertClipAt(&clip, index)) {
 		return false;
 	}
+	deluge::model::clip_writes::adopt(*currentSong, clip);
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	resync_new_clip(clip, setupModelStackWithSong(memory, currentSong)->addTimelineCounter(&clip));
 	return true;
@@ -310,27 +313,30 @@ std::expected<Clip*, EditRefusal> clone_rows(Clip& source, int32_t index, bool a
 		return refuse_with_popup(EditRefusal::RecordingInProgress, l10n::String::STRING_FOR_RECORDING_IN_PROGRESS);
 	}
 	auto& clips = currentSong->live.clips.session_clips;
-	if (!clips.reserveExtra(1).has_value()) {
-		return out_of_ram();
-	}
-	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithTimelineCounter* stack = setupModelStackWithSong(memory, currentSong)->addTimelineCounter(&source);
-	if (source.clone(stack) != Error::NONE) {
-		return out_of_ram();
-	}
-	auto* clip = static_cast<Clip*>(stack->getTimelineCounter());
-	clip->setSection(static_cast<uint8_t>((clip->section() + 1) % kMaxNumSections));
-	copy_clip_name(source, *clip, *source.output);
 	if (above) {
-		currentSong->persistentView.songViewYScroll++;
 		index++;
 	}
 	index = std::clamp<int32_t>(index, 0, static_cast<int32_t>(std::ssize(clips)));
-	(void)clips.insertClipAt(clip, index); // the space was reserved above
+	// One undo step: the clips stage makes the clone, under the id the Edit minted.
+	edits::Context ctx{*currentSong, currentSong->project};
+	edits::AddClip clone{project::TrackId{source.output->id().value_or(0)}, model::ClipList::SESSION, index,
+	                     project::ClipId{source.id()}};
+	const Error error =
+	    edits::apply(ctx, clone, edits::StepOpening{ActionType::CLIP_EDIT, ActionAddition::NOT_ALLOWED});
+	Clip* const clip =
+	    error == Error::NONE && clone.id() ? currentSong->clipForId(std::to_underlying(*clone.id())) : nullptr;
+	if (clip == nullptr) {
+		return out_of_ram();
+	}
+	if (above) {
+		currentSong->persistentView.songViewYScroll++;
+	}
+	clip->setSection(static_cast<uint8_t>((clip->section() + 1) % kMaxNumSections));
+	copy_clip_name(source, *clip, *source.output);
 	return clip;
 }
 
-std::expected<void, EditRefusal> remove_clip(Clip& clip) {
+std::expected<void, EditRefusal> remove_clip(Clip& clip, bool gesture) {
 	currentSong->ensureAllInstrumentsHaveAClipOrBackedUpParamManager("E373", "H373");
 	auto& clips = currentSong->live.clips.session_clips;
 	const int32_t index = clips.getIndexForClip(&clip);
@@ -347,7 +353,7 @@ std::expected<void, EditRefusal> remove_clip(Clip& clip) {
 	}
 	clip.stopAllNotesPlaying(currentSong); // any MIDI-controlled auditioning or stuck notes
 	midiFollow.removeClip(&clip);
-	currentSong->removeSessionClip(&clip, index);
+	currentSong->removeSessionClip(&clip, index, false, gesture);
 	if (playbackHandler.isEitherClockActive() && currentPlaybackMode == &session) {
 		session.launchSchedulingMightNeedCancelling();
 	}
@@ -627,8 +633,12 @@ bool move_clip(Clip& clip, int8_t direction) {
 	if (from < 0 || to < 0 || to >= std::ssize(clips)) {
 		return false;
 	}
-	actionLogger.deleteAllLogs();
-	clips.swapClips(to, from);
+	edits::Context ctx{*currentSong, currentSong->project};
+	edits::MoveClip move{project::ClipId{clip.id()}, to};
+	(void)edits::apply(ctx, move,
+	                   edits::StepOpening{.type = ActionType::CLIP_EDIT,
+	                                      .addition = ActionAddition::NOT_ALLOWED,
+	                                      .break_history_without_step = true});
 	return true;
 }
 
@@ -696,12 +706,14 @@ std::expected<Clip*, EditRefusal> grid_place_new_clip(Clip* clip, uint32_t secti
 		delugeDealloc(clip);
 		return out_of_ram();
 	}
+	deluge::model::clip_writes::adopt(*currentSong, *clip);
 	// A copy that goes to another track (or a new one) moves there once it is in the session.
 	if (source != nullptr && source->type == ClipType::INSTRUMENT) {
 		auto* instrument_clip = static_cast<InstrumentClip*>(clip);
 		if (target_output == nullptr) {
 			if (!new_track_for_instrument_clip(source->output->type, *instrument_clip, false, acquired)) {
 				clips.erase(clips.begin());
+				deluge::model::clip_writes::adopt(*currentSong, *clip);
 				clip->~Clip();
 				delugeDealloc(clip);
 				return std::unexpected{EditRefusal::NothingThere};
@@ -857,7 +869,15 @@ public:
 		if (clip == nullptr) {
 			return std::unexpected{EditRefusal::NothingThere};
 		}
-		return sm::remove_clip(*clip);
+		return sm::remove_clip(*clip, false);
+	}
+
+	std::expected<void, EditRefusal> delete_clip(project::ClipAddress address) override {
+		::Clip* clip = clip_for(address);
+		if (clip == nullptr) {
+			return std::unexpected{EditRefusal::NothingThere};
+		}
+		return sm::remove_clip(*clip, true);
 	}
 
 	std::expected<project::ClipAddress, EditRefusal> convert_to_audio(project::ClipAddress address) override {

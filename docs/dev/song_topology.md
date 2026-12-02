@@ -116,10 +116,33 @@ arrangement-only clip lists, each clip's track, and each track's arrangement ins
 `project::Topology` (`src/project/topology/`), held by `project::Song`. The arrangement's instances live only there:
 `project::Track::instances` is their one store, written by the instance Edits and the model writes with no undo
 (`deluge::edits::writes`, both in `model/edits/instance_edits.h`), and the load writes them as it resolves each
-instance's clip, minting ids in output order, then by position. For the rest the runtime still owns the lists and the
-records mirror them: `bridge::refresh_topology` rebuilds them at load and at each publish point after a structural
-change was marked (`bridge::mark_topology_dirty`), carrying each track's instances over by its id. The records name
-each payload by id in the older stores (`DocOutput`, `DocDrum`, `DocClip`) until its container moves it in.
+instance's clip, minting ids in output order, then by position. The session and arrangement-only clip lists live only
+there too (see below). For the tracks the runtime still owns the list and the records mirror it:
+`bridge::refresh_topology` rebuilds it at load and at each publish point after a structural change was marked
+(`bridge::mark_topology_dirty`), carrying each track's instances over by its id and reading each held clip's track
+from its output, since device replace and the arranger's drag of an audio instance still move a clip to another
+output without an Edit. The records name each payload by id in the older stores (`DocOutput`, `DocDrum`, `DocClip`)
+until its container moves it in.
+
+The clip lists are the records' (`Topology::session_clips`, `arrangement_only_clips` and `clips`), and the topology
+mints clip ids (`Topology::mint_clip`; a loaded clip keeps its file's id, noted so the topology mints above it). They
+are written in two ways (`model/clip/clip_writes.h`). An Edit's writes (`insert_session`, `insert_arrangement`,
+`remove`, `move_session`, `to_arrangement_only`, `to_session`) change the records, and at the outermost end of the
+write the clips stage (`model::reconcile_clips`, `model/clip/clip_reconciler.h`) makes the runtime `ClipArray`s follow:
+a clip the records gained is taken from the song's unlisted clips or cloned from the source its Edit named (notes are
+not records yet, so this is the one place a runtime clip is copied); a clip an Edit removed is stopped, taken out of the
+lists, detached from its output with its links kept and kept unlisted; both lists take the records' order. The unlisted
+clips (`model::UnlistedClips`, one per song, beside the drum hibernation) hold the clips the lists do not: those an Edit
+removed, waiting for an undo, and those made with a recipe of their own (a unique clone, the arranger's new clip for an
+empty instance, a take's clip), still on their output, waiting to be handed in. A made clip reaches the model by id
+(`edits::hand_in`): kept unlisted under its own id, then added by an `AddClip`, the path an undo's re-add takes, so
+the reconciler stays the only writer of the lists. Code that still changes a runtime list itself (a load,
+`ensureAtLeastOneSessionClip`, a pending overdub, the cull, and the gestures that make or drop a track) records what
+it did after (`adopt`, `forget`, `adopt_all` at the end of a load), and the stage acts only after an Edit's write, so it
+never sees a list such code is part way through changing. The script gate `clip-list-writes` holds those writers to a
+shrinking count, and `clip-existence-records` the call sites that still record a whole clip in an undo step (the
+pending overdub's). Each record write ends in one entry point, `model::reconcile(Song&)`
+(`model/topology/reconcile.h`), which runs the clips stage and then the kit stage.
 
 A mark bumps a generation counter. Only an edit of order or contents marks: a reserve that only moves a list's
 storage does not, since the interaction tier reserves on every pass.
@@ -211,6 +234,24 @@ A clip row's drum is found by its link: on the interaction tier `InstrumentClip:
 changes and held to it by the track table's shadow at every block start and job end), since a link is written with the
 render running.
 
+Outside the engine's own row methods a clip row is named by its address, `project::NoteRowAddress` (its clip's id and
+its own `NoteRowId`, for every row whatever drum it plays), and a kit lane by its `KitRowId`. Setting owners, Edits'
+targets, the held step-edit region, the note editor's remembered rows, a preset load into a kit row and undo records
+keep those, never a row's place, so they name the same row across an insert, a move or a drum change. The row bridge
+(`model/project_bridge/row_stack.h`) is the one place an id becomes a note-row or drum stack: `address_of`, `row_at`
+and `row_stack_at` for a row, `row_stack_of` for a row in hand, and `drum_stack_at` / `drum_stack_on` for a lane (its
+row in the clip and the row's params, or the song's backup of a sound drum's with no row). Its stack return is
+transitional, and goes with the engine methods that take a stack; the layer rule `note-row-stacks` counts the
+stack-building calls outside the bridge and may only fall.
+
+The kit is played by lane: `Kit::audition_on` / `audition_off` (a pad, a MIDI note, the arranger's audition) and
+`note_on_pre_arp` / `note_off_pre_arp` (the shell host) take a `KitRowId`; a row's playback passes its own stack. The
+kit arpeggiator holds each note by its lane; its code, the row's place in the kit's active clip that the arpeggiator
+sorts and steps by, is derived. At every use (a note-on or note-off, the render's and the tick's step)
+`Kit::rederive_arp` checks that each held note's row is still at its code, reading the rows' cached drums as the
+render does, and when one is not it derives every code again from its lane, ends a note whose lane has no row and
+re-sorts; no row writer knows the arpeggiator exists. A lane with no row in the active clip does not play, as on main.
+
 A detached drum is not destroyed: `model::DrumHibernation` (one per song) keeps it whole, bound to its record with its
 params backed up and its automation and mappings kept, so an undo that re-adds its row takes the same drum back. It is
 let go of (record, backed-up params, automation owner, mappings, then the drum retired) when nothing can re-add its row:
@@ -251,6 +292,23 @@ the unused rows, reordering rows by audition pad or drag, flipping a row's drum 
 one undo step (`ActionType::KIT_ROW_EDIT`; a drag records one per encoder detent). Adding a sound drum ends in a preset
 load, which clears the history.
 
+The clip lists are edited the same way (`model/edits/clip_edits.h`): `AddClip` (to either list: a clone of a clip, or
+an unlisted clip under its id, an undo's re-add or a made clip handed in), `RemoveClip` (a session clip arrangement
+instances play moves to the arrangement-only list, section 255; any other clip, of either list, leaves the model and is
+kept unlisted), `MoveClip` and `ClipToSession`. Their inverses hold ids, places, sections and the session macro slots
+that launched the clip, which an undo points at it again; an `AddClip` that is the undo of a removal lets go of the
+unlisted clip when it is dropped unapplied, and counts it (its rows and notes) in the undo budget. Each makes room in the runtime list before it writes, and fails with nothing changed when
+there is none. A clip brought back by undo returns stopped. In the session view the row
+layout's clone, the delete of a clip whose track keeps another (that no arrangement instance plays and that is no
+pending overdub), a clip
+dragged up or down a row (one step per row) and the arranger's move of a clip to the session are each one undo step
+(`ActionType::CLIP_EDIT`, `CLIP_DELETE`). So is the delete of a clip arrangement instances play: the merge of an
+instance's back-to-back repeats (`RemoveInstance`, `ResizeInstance`), a unique clone handed in and pointed at by each
+further instance (`SetInstanceClip`), then the `RemoveClip`. In the arranger, make unique (shift and an instance pad),
+a new clip for an instance with none and the delete of an arrangement-only clip's last instance are each one
+`CLIP_INSTANCE_EDIT` step of the same Edits. A create, a type change and the delete of a track's last clip make or drop
+a track, and are not undoable until tracks are edited by Edits; nor yet are the grid layout's clip gestures.
+
 An undo or redo publishes its lanes and topology once its walk over the step is done, before the playback mode
 re-reads the song, and never part-way through the walk.
 
@@ -270,14 +328,19 @@ the written copies into the model, and it releases them once their take ends, fr
 list. Two kinds use it: a lane's automation while a take records it (`modulation/automation/working_copies`), and an
 output's arrangement instances while a take records into the arrangement (`model/channel/instance_copy.h`).
 
-So the render writes no arrangement instance and opens no undo step while a take records. It begins and ends a take's
+So the render writes no arrangement instance, no clip list and no undo step while a take records. A clip it makes for a
+take (a clone taking a session clip's recording over, an audio take's next take, a linear take's clip) is noted pending
+on the channel (`channel::note_take_clip`), in no list; the render's own walks of the lists, and the interaction tier's
+walks of the takes and of the lanes they play, visit the pending clips after the lists (`channel::pending_take_clips`),
+and `Song::clipForId` finds them. The commit hands each one to the model by id before the instances that play it
+(`channel::hand_in_take_clips`); a take a gesture makes is handed in at once. It begins and ends a take's
 instances (a launch while the session records into the arrangement, an audio take's loop end, linear recording's start
 and end) in the take's copy, and reads its own there; the commit before every job brings each into the store with the
 instance Edits, so the arranger shows the take growing within a job. A take's undo is instance Edits by id: the clear at
-its start removes instances before their clips, and its end records, in its step, the arrangement-only clips it made and
-then a removal of each instance it added, so undo and redo keep clips and instances valid both ways. Undoing a take also
-restores the song automation the take trimmed from its start. A linear take records its own clip and instance in its
-RECORD step as the commit applies them.
+its start removes instances before their clips, and its end records, in its step, a `RemoveClip` of each
+arrangement-only clip it made and then a removal of each instance it added, so undo and redo keep clips and instances
+valid both ways. Undoing a take also restores the song automation the take trimmed from its start. A linear take
+records its own clip's addition and its instance in its RECORD step as the commit applies them.
 
 ## Open
 

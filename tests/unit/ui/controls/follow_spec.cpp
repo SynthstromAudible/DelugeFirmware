@@ -55,7 +55,7 @@ std::string name(const std::optional<ParamAddress>& address) {
 const KnobFocus kSynth{.owner = SoundFocus{.slot = {project::SlotAddress::Kind::OUTPUT, 1}, .clip = project::ClipAddress{11}}};
 const KnobFocus kKitRow{.owner = SoundFocus{.slot = {project::SlotAddress::Kind::DRUM, 5},
                                             .clip = project::ClipAddress{12},
-                                            .row = project::NoteRowAddress{12, true, 5},
+                                            .row = project::NoteRowAddress{.clip = project::ClipId{12}, .row = project::NoteRowId{5}},
                                             .kit = 2}};
 const KnobFocus kKitEntire{.owner = ChainFocus{.chain = {project::ChainAddress::Kind::OUTPUT, 2},
                                                .owner = ChainOwner::KIT,

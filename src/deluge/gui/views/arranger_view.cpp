@@ -56,6 +56,7 @@
 #include "model/consequence/consequence_clip_existence.h"
 #include "model/drum/drum.h"
 #include "model/edits/audio_input_for.h"
+#include "model/edits/clip_edits.h"
 #include "model/edits/edit.h"
 #include "model/edits/instance_edits.h"
 #include "model/edits/reversible_edit.h"
@@ -88,6 +89,7 @@
 #include "util/c_string.h"
 #include "util/functions.h"
 #include "util/menu_entry.h"
+#include "util/string.h"
 #include "util/try.h"
 #include <algorithm>
 #include <cstdint>
@@ -220,19 +222,16 @@ void ArrangerView::moveClipToSession() {
 				intendedIndex = std::ssize(currentSong->live.clips.session_clips);
 			}
 
-			clip->setSection(currentSong->getLowestSectionWithNoSessionClipForOutput(output));
-			auto inserted = currentSong->live.clips.session_clips.insertClipAt(clip, intendedIndex);
-			Error error = inserted ? Error::NONE : inserted.error();
+			deluge::edits::Context ctx{*currentSong, currentSong->project};
+			const auto section = static_cast<uint8_t>(currentSong->getLowestSectionWithNoSessionClipForOutput(output));
+			deluge::edits::ClipToSession move{deluge::project::ClipId{clip->id()}, intendedIndex, section};
+			const Error error = deluge::edits::apply(ctx, move,
+			                                         deluge::edits::StepOpening{.type = ActionType::CLIP_EDIT,
+			                                                                    .addition = ActionAddition::NOT_ALLOWED,
+			                                                                    .break_history_without_step = true});
 			if (error != Error::NONE) {
 				display->displayError(error);
 				return;
-			}
-			actionLogger.deleteAllLogs();
-
-			int32_t oldIndex = currentSong->live.clips.arrangement_only_clips.getIndexForClip(clip);
-			if (oldIndex != -1) {
-				currentSong->live.clips.arrangement_only_clips.erase(
-				    currentSong->live.clips.arrangement_only_clips.begin() + oldIndex);
 			}
 		}
 
@@ -747,43 +746,31 @@ drawNormally:
 	}
 }
 
-ModelStackWithNoteRow* ArrangerView::getNoteRowForAudition(ModelStack* modelStack, Kit* kit) {
-
-	ModelStackWithTimelineCounter* modelStackWithTimelineCounter = modelStack->addTimelineCounter(kit->getActiveClip());
-
-	ModelStackWithNoteRow* modelStackWithNoteRow;
-
-	if (kit->getActiveClip()) {
-
-		InstrumentClip* instrumentClip = (InstrumentClip*)kit->getActiveClip();
-		modelStackWithNoteRow = instrumentClip->getNoteRowForDrumName(modelStackWithTimelineCounter, "SNAR");
-		if (!modelStackWithNoteRow->getNoteRowAllowNull()) {
-			if (kit->selected_drum()) {
-				modelStackWithNoteRow =
-				    instrumentClip->getNoteRowForDrum(modelStackWithTimelineCounter, kit->selected_drum());
-			}
-			if (!modelStackWithNoteRow->getNoteRowAllowNull()) {
-				modelStackWithNoteRow = modelStackWithTimelineCounter->addNoteRow(0, &instrumentClip->noteRows[0]);
-			}
-		}
-	}
-	else {
-		modelStackWithNoteRow = modelStackWithTimelineCounter->addNoteRow(0, nullptr);
-	}
-
-	return modelStackWithNoteRow;
-}
-
 Drum* ArrangerView::getDrumForAudition(Kit* kit) {
-	Drum* drum = kit->getDrumFromName("SNAR");
-	if (!drum) {
-		drum = kit->selected_drum();
+	auto* clip = static_cast<InstrumentClip*>(kit->getActiveClip());
+	if (clip == nullptr) {
+		Drum* drum = kit->getDrumFromName("SNAR");
 		if (!drum) {
-			drum = kit->drum_at(0);
+			drum = kit->selected_drum();
+			if (!drum) {
+				drum = kit->drum_at(0);
+			}
+		}
+		return drum;
+	}
+	// The clip's row for a sound drum named SNAR with its params, else the selected drum's row, else the clip's first
+	// row: that row's drum, none for a row with no drum.
+	for (NoteRow& row : clip->noteRows) {
+		if (row.drum != nullptr && row.drum->type == DrumType::SOUND
+		    && row.paramManager.containsAnyMainParamCollections()
+		    && deluge::string::caselessEquals(static_cast<SoundDrum*>(row.drum)->name(), "SNAR")) {
+			return row.drum;
 		}
 	}
-
-	return drum;
+	if (kit->selected_drum() != nullptr && clip->getNoteRowForDrum(kit->selected_drum()) != nullptr) {
+		return kit->selected_drum();
+	}
+	return clip->noteRows.empty() ? nullptr : clip->noteRows[0].drum;
 }
 
 void ArrangerView::beginAudition(Output* output) {
@@ -802,23 +789,10 @@ void ArrangerView::beginAudition(Output* output) {
 		if (instrument->type == OutputType::KIT) {
 
 			Kit* kit = (Kit*)instrument;
-			ModelStackWithNoteRow* modelStackWithNoteRow = getNoteRowForAudition(modelStack, kit);
-
-			Drum* drum;
-			NoteRow* noteRow = modelStackWithNoteRow->getNoteRowAllowNull();
-
-			if (noteRow) {
-				drum = noteRow->drum;
-				if (drum && drum->type == DrumType::SOUND && !noteRow->paramManager.containsAnyMainParamCollections()) {
-					FREEZE_WITH_ERROR("E324"); // Vinz got this! I may have since fixed.
-				}
-			}
-			else {
-				drum = getDrumForAudition(kit);
-			}
-
-			if (drum) {
-				kit->beginAuditioningforDrum(modelStackWithNoteRow, drum, kit->defaultVelocity, zeroMPEValues);
+			Drum* drum = getDrumForAudition(kit);
+			if (drum != nullptr && drum->lane()) {
+				kit->audition_on(*currentSong, static_cast<InstrumentClip*>(kit->getActiveClip()), *drum->lane(),
+				                 kit->defaultVelocity, zeroMPEValues);
 			}
 		}
 		else {
@@ -846,20 +820,9 @@ void ArrangerView::endAudition(Output* output, bool evenIfPlaying) {
 		if (instrument->type == OutputType::KIT) {
 
 			Kit* kit = (Kit*)instrument;
-			ModelStackWithNoteRow* modelStackWithNoteRow = getNoteRowForAudition(modelStack, kit);
-
-			Drum* drum;
-			NoteRow* noteRow = modelStackWithNoteRow->getNoteRowAllowNull();
-
-			if (noteRow) {
-				drum = noteRow->drum;
-			}
-			else {
-				drum = getDrumForAudition(kit);
-			}
-
-			if (drum) {
-				kit->endAuditioningForDrum(modelStackWithNoteRow, drum);
+			Drum* drum = getDrumForAudition(kit);
+			if (drum != nullptr && drum->lane()) {
+				kit->audition_off(*currentSong, static_cast<InstrumentClip*>(kit->getActiveClip()), *drum->lane());
 			}
 		}
 		else {
@@ -1480,10 +1443,13 @@ void ArrangerView::cloneClipInstanceToWhite(Output* output, int32_t x, int32_t y
 		Clip* oldClip = clipInstance->clip;
 
 		if (oldClip && !oldClip->isArrangementOnlyClip() && !oldClip->getCurrentlyRecordingLinearly()) {
-			actionLogger.deleteAllLogs();
-
-			Error error =
-			    arrangement.doUniqueCloneOnClipInstance(*output, clipInstance->id, clipInstance->length, true);
+			// One undo step: the clone handed in, then the instance pointed at it
+			Action* step = nullptr;
+			Error error = arrangement.doUniqueCloneOnClipInstance(
+			    *output, clipInstance->id, clipInstance->length, true, &step,
+			    deluge::edits::StepOpening{.type = ActionType::CLIP_INSTANCE_EDIT,
+			                               .addition = ActionAddition::NOT_ALLOWED,
+			                               .break_history_without_step = true});
 			if (error != Error::NONE) {
 				display->displayError(error);
 			}
@@ -1780,7 +1746,7 @@ void ArrangerView::deleteClipInstance(Output* output, const InstanceView& clipIn
 /// creates a new clip when trying to enter a clip instance that does not have a clip assigned to it
 void ArrangerView::createNewClipForClipInstance(Output* output, deluge::project::InstanceId id) {
 	const std::optional<InstanceView> clipInstance = instance_on(*output, id);
-	if (!clipInstance || !currentSong->live.clips.arrangement_only_clips.reserveExtra(1)) {
+	if (!clipInstance) {
 		return exitSubModeWithoutAction();
 	}
 
@@ -1836,17 +1802,26 @@ void ArrangerView::createNewClipForClipInstance(Output* output, deluge::project:
 		output->setActiveClip(modelStack);
 	}
 
-	(void)currentSong->live.clips.arrangement_only_clips.insertClipAt(newClip, 0);
-
-	Action* action = actionLogger.getNewAction(ActionType::CLIP_INSTANCE_EDIT, ActionAddition::NOT_ALLOWED);
-	if (action) {
-		action->recordClipExistenceChange(currentSong, &currentSong->live.clips.arrangement_only_clips, newClip,
-		                                  ExistenceChangeType::CREATE);
+	// One undo step: the clip handed to the model under its id, then the instance pointed at it
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	Action* action = nullptr;
+	const std::expected<deluge::project::ClipId, Error> handed =
+	    deluge::edits::hand_in(ctx, *newClip, deluge::model::ClipList::ARRANGEMENT_ONLY, 0,
+	                           deluge::edits::StepOpening{.type = ActionType::CLIP_INSTANCE_EDIT,
+	                                                      .addition = ActionAddition::NOT_ALLOWED,
+	                                                      .break_history_without_step = true},
+	                           &action);
+	if (!handed) {
+		display->displayError(handed.error());
+		return exitSubModeWithoutAction();
 	}
 
-	deluge::edits::Context ctx{*currentSong, currentSong->project};
-	deluge::edits::SetInstanceClip edit{track_of(*output), id, clip_id_of(newClip), clipInstance->length};
-	(void)deluge::edits::apply(ctx, edit, action);
+	deluge::edits::SetInstanceClip edit{track_of(*output), id, *handed, clipInstance->length};
+	if (const Error error = deluge::edits::apply(ctx, edit, action); error != Error::NONE) {
+		actionLogger.note_record_failed(); // the clip is in, its instance not: older steps must not replay onto it
+		display->displayError(error);
+		return exitSubModeWithoutAction();
+	}
 
 	if (const std::optional<InstanceView> given = instance_on(*output, id)) {
 		arrangement.rowEdited(output, given->pos, given->pos + given->length, nullptr, &*given);

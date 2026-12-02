@@ -402,7 +402,7 @@ public:
 	// a clip takes one at construction, outputs and drums at load (assignMissingIds) or adoption; loaded ids are kept.
 	// Unlike the transient positional index, the id survives reorders and reloads, so references (e.g. session macros)
 	// can resolve by id instead of position.
-	uint32_t generateNewClipId() { return clipIdCounter_++; }
+	uint32_t generateNewClipId() { return std::to_underlying(project.topology.mint_clip()); }
 	/// A new output id: past every id the counter has seen, and one no output record of the song holds (a hibernating
 	/// instrument's id is not walked when the counter catches up after a load).
 	uint32_t generateNewOutputId() {
@@ -467,7 +467,10 @@ public:
 	void getNoteLengthName(etl::istring& buffer, uint32_t noteLength, char const* notesString = "-notes",
 	                       bool clarifyPerColumn = false) const;
 	void replaceOutputLowLevel(Output* newOutput, Output* oldOutput);
-	void removeSessionClip(Clip* clip, int32_t clipIndex, bool forceClipsAboveToMoveVertically = false);
+	/// @param undoable A gesture's delete: one undo step (a RemoveClip) when the clip has no arrangement instances and
+	///                 its track keeps another clip; otherwise, and for a delete the song makes itself, no undo.
+	void removeSessionClip(Clip* clip, int32_t clipIndex, bool forceClipsAboveToMoveVertically = false,
+	                       bool undoable = false);
 	bool deletePendingOverdubs(Output* onlyWithOutput = nullptr, int32_t* originalClipIndex = nullptr,
 	                           bool createConsequencesForOtherLinearlyRecordingClips = false);
 	Clip* getPendingOverdubWithOutput(Output* output);
@@ -577,9 +580,8 @@ private:
 	void clearTempoAutomation(float tempoBPM);
 	int32_t intBPM{0};
 
-	// Per-song monotonic serial-id counters (see generateNewClipId). First assigned id is 1; the
-	// unassigned state is std::nullopt (Clip/Output::id), not a reserved id value.
-	uint32_t clipIdCounter_{1};
+	// Per-song monotonic serial-id counter (clip ids are the topology's: see generateNewClipId). First assigned id is
+	// 1; the unassigned state is std::nullopt (Output::id), not a reserved id value.
 	uint32_t outputIdCounter_{1};
 	/// While a file is read: outputs added then are adopted once ids are known, not as they are added.
 	bool readingFromFile_{false};

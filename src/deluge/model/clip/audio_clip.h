@@ -50,7 +50,8 @@ public:
 	uint32_t spareAgainst = 0;
 	void processCurrentPos(ModelStackWithTimelineCounter* modelStack, uint32_t ticksSinceLast) override;
 	void expectNoFurtherTicks(Song* song, bool actuallySoundChange = true) override;
-	Error clone(ModelStackWithTimelineCounter* modelStack, bool shouldFlattenReversing = false) const override;
+	Error clone(ModelStackWithTimelineCounter* modelStack, bool shouldFlattenReversing = false,
+	            uint32_t clone_id = 0) const override;
 	void render(ModelStackWithTimelineCounter* modelStack, std::span<deluge::dsp::Q<31>> output, int32_t amplitude,
 	            int32_t amplitudeIncrement, deluge::dsp::Q<24> pitchAdjust);
 	void detachFromOutput(ModelStackWithTimelineCounter* modelStack, bool shouldRememberDrumName,

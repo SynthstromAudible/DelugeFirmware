@@ -1,9 +1,11 @@
 #include "model/edits/set_kit_lane_setting.h"
 
+#include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/edits/set_setting.h"
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
+#include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/setting_projection.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/song/song.h"
@@ -41,15 +43,19 @@ struct LaneReader {
 	}
 };
 
-/// Whether @p drum's sound can hold note tails: a kit row's inclusion in the kit's arp needs them. Not a sound, it can.
-bool allowsNoteTails(::Drum& drum) {
-	if (drum.type != DrumType::SOUND) {
+/// Whether @p drum of @p kit can hold note tails, as its row in the kit's clip plays it (bridge::lane_clip): a kit
+/// row's inclusion in the kit's arp needs them. Not a sound, or a sound with no params to read, it can.
+bool allowsNoteTails(::Song& song, ::Kit& kit, ::Drum& drum) {
+	if (drum.type != DrumType::SOUND || !drum.lane()) {
 		return true;
 	}
-	auto& sound = static_cast<SoundDrum&>(drum);
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithSoundFlags* stack = getModelStackFromSoundDrum(memory, &sound)->addSoundFlags();
-	return sound.allowNoteTails(stack, /*disregardSampleLoop=*/true);
+	ModelStackWithThreeMainThings* stack =
+	    deluge::bridge::drum_stack_at(memory, song, kit, deluge::bridge::lane_clip(song, kit), *drum.lane());
+	if (stack == nullptr || stack->paramManager == nullptr) {
+		return true;
+	}
+	return static_cast<SoundDrum&>(drum).allowNoteTails(stack->addSoundFlags(), /*disregardSampleLoop=*/true);
 }
 
 } // namespace
@@ -69,7 +75,7 @@ Error SetKitLaneSetting::apply(Context& ctx) {
 		                                      project::LaneAddress{kit_id_, *drum->id()}};
 		const LaneReader reader{&ctx.model, address};
 		if (!plugin::setting_applies(*row, laneContext(*drum), reader.reader())
-		    || (needs_note_tails_ && !allowsNoteTails(*drum))) {
+		    || (needs_note_tails_ && !allowsNoteTails(ctx.song, *kit, *drum))) {
 			continue;
 		}
 		deluge::bridge::seedArpRecordAt(ctx.song, address);

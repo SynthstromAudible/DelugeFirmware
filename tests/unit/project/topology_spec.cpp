@@ -36,6 +36,22 @@ describe topology("the song's topology records", ${
 		expect(std::to_underlying(t.mint_note_row()) > 10U).to_equal(true); // above the ten other minted
 	});
 
+	it("mints clip ids above every one it has held, noted or across assign_lists", _ {
+		Topology t;
+		expect(std::to_underlying(t.mint_clip())).to_equal(1U);
+		expect(std::to_underlying(t.mint_clip())).to_equal(2U);
+		t.note_clip_id(ClipId{7});
+		expect(std::to_underlying(t.mint_clip())).to_equal(8U);
+		t.note_clip_id(ClipId{3}); // below the counter: no effect
+		expect(std::to_underlying(t.mint_clip())).to_equal(9U);
+		Topology other;
+		other.session_clips.push_back(ClipId{12});
+		other.clips.emplace(ClipId{12}, TopologyClip{.id = ClipId{12}, .track = TrackId{1}});
+		Topology fresh;
+		fresh.assign_lists(std::move(other));
+		expect(std::to_underlying(fresh.mint_clip())).to_equal(13U);
+	});
+
 	it("compares equal whatever its instance counter, and differs by any list", _ {
 		Topology a;
 		Topology b;

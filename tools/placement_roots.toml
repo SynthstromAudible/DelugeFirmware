@@ -30,6 +30,12 @@ roots = [
   'TaskStorage<deluge_platform_device::storage::streaming_loader::__streaming_fill_task_task::.*>>::poll$',
 ]
 
+[frame]
+# The most stack one function may reserve. The program stack is 32 KB (PROGRAM_STACK_SIZE, linker/memory.x); start's
+# frame holds about 11 KB of it for the whole run and the interrupt executors nest on what is left, so a frame much
+# above this overruns it (deluge_efatfs_remount's 45 KB did, building a 22.5 KB handle table on the stack).
+limit = 8192
+
 [vtables]
 # Classes whose vtables sit in SRAM with entries in SDRAM code, accepted because only the UI tier calls through them:
 # the legacy GUI (src/deluge/gui, whose code runs from SDRAM) — its namespaced classes, and its global-namespace UIs,
@@ -81,3 +87,8 @@ reason = "only its destructor is in SDRAM; the load object is released off the a
 rule = "vtable"
 function = '^deluge::edits::SetKit(Lane)?Setting$'
 reason = "destructors only, run when an edit record is released off the audio tier"
+
+[[known]]
+rule = "frame"
+function = '^deluge_platform_device::runtime::device::start$'
+reason = "the boot entry never returns: its frame stays at the base of the program stack for the whole run"

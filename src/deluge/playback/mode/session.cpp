@@ -24,6 +24,7 @@
 #include "io/debug/log.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
+#include "model/channel/instance_copy.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
 #include "model/drum/drum.h"
@@ -2399,18 +2400,15 @@ bool Session::considerLaunchEvent(int32_t numTicksBeingIncremented) {
 
 	// For each Clip in session and arranger (we include arrangement-only Clips, which might still be left playing after
 	// switching from arrangement to session)
-	ClipArray* clipArray = &currentSong->live.clips.session_clips;
-traverseClips:
-	for (int32_t c = 0; c < std::ssize(*clipArray); c++) {
-		Clip* clip = (*clipArray)[c];
-
+	// (and the takes the render made since the last commit, which are in no list yet)
+	const auto increment = [&](Clip* clip) {
 		if (clip->fillEventAtTickCount > 0) {
 			if (!nextClipWithFillEvent || nextClipWithFillEvent->fillEventAtTickCount > clip->fillEventAtTickCount) {
 				nextClipWithFillEvent = clip;
 			}
 		}
 		else if (!currentSong->isClipActive(clip)) {
-			continue;
+			return;
 		}
 
 		if (clip->output->getActiveClip() && clip->output->getActiveClip()->beingRecordedFromClip == clip) {
@@ -2420,10 +2418,15 @@ traverseClips:
 		ModelStackWithTimelineCounter* modelStackWithTimelineCounter = modelStack->addTimelineCounter(clip);
 
 		clip->incrementPos(modelStackWithTimelineCounter, numTicksBeingIncremented);
+	};
+	for (ClipArray* clipArray :
+	     {&currentSong->live.clips.session_clips, &currentSong->live.clips.arrangement_only_clips}) {
+		for (int32_t c = 0; c < std::ssize(*clipArray); c++) {
+			increment((*clipArray)[c]);
+		}
 	}
-	if (clipArray != &currentSong->live.clips.arrangement_only_clips) {
-		clipArray = &currentSong->live.clips.arrangement_only_clips;
-		goto traverseClips;
+	for (Clip* clip : deluge::channel::pending_take_clips(*currentSong)) {
+		increment(clip);
 	}
 
 	bool enforceSettingUpArming = false;
@@ -2555,15 +2558,14 @@ void Session::doTickForward(int32_t posIncrement) {
 			clipArray = &currentSong->live.clips.arrangement_only_clips;
 		}
 
-		for (int32_t c = 0; c < std::ssize(*clipArray); c++) {
-			Clip* clip = (*clipArray)[c];
+		const auto process = [&](Clip* clip) {
 			if (!(clip->output)) {
 				// possible while swapping songs and render is called between deallocating the output and its clips
-				continue;
+				return;
 			}
 			if (clip->output->needsEarlyPlayback() == (iPass > 1)) {
-				continue; // 1st/2nd time through, skip anything but priority clips, which must take effect first
-				          // 3rd/4th time through, skip the priority clips already actioned.
+				return; // 1st/2nd time through, skip anything but priority clips, which must take effect first
+				        // 3rd/4th time through, skip the priority clips already actioned.
 			}
 
 			if (clip->fillEventAtTickCount > 0) {
@@ -2573,7 +2575,7 @@ void Session::doTickForward(int32_t posIncrement) {
 			}
 
 			if (!currentSong->isClipActive(clip)) {
-				continue;
+				return;
 			}
 
 			if (clip->output->getActiveClip() && clip->output->getActiveClip()->beingRecordedFromClip == clip) {
@@ -2597,6 +2599,14 @@ void Session::doTickForward(int32_t posIncrement) {
 			if (modelStackWithTimelineCounter->getTimelineCounter() != clip) {
 				Clip* newClip = (Clip*)modelStackWithTimelineCounter->getTimelineCounter();
 				newClip->processCurrentPos(modelStackWithTimelineCounter, 0);
+			}
+		};
+		for (int32_t c = 0; c < std::ssize(*clipArray); c++) {
+			process((*clipArray)[c]);
+		}
+		if (iPass % 2 != 0) {
+			for (Clip* clip : deluge::channel::pending_take_clips(*currentSong)) {
+				process(clip); // a take the render made since the last commit, in no list yet
 			}
 		}
 	}

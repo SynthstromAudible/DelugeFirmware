@@ -41,6 +41,7 @@ ModelFixture::ModelFixture() {
 	}
 	project::DocNoteRow& row = song.clip_structure.getOrCreate(kKitClip.clip_id).note_rows.emplace_back();
 	row.kit_row = project::KitRowId{kDrum.id};
+	row.row_id = kSoundRow.row;
 }
 
 void ModelFixture::set_state(project::SlotAddress slot, const instruments::classic::SoundState& state) {

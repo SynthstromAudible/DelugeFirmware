@@ -18,13 +18,16 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
+#include "model/edits/reversible_edit.h"
 #include "playback/mode/playback_mode.h"
 #include "project/topology/ids.h"
+#include <optional>
 
 namespace deluge::model {
 struct InstanceView;
 } // namespace deluge::model
 
+class Action;
 class Output;
 class Song;
 
@@ -62,10 +65,13 @@ public:
 	///        the instance @p added (when given) plays from where the play position is.
 	void rowEdited(Output* output, int32_t startPos, int32_t endPos, Clip* clipRemoved,
 	               const deluge::model::InstanceView* added);
-	/// @brief Gives the instance @p id of @p output a clone of its clip of its own (an arrangement-only clip), with
-	///        @p newLength when given (-1 keeps its length), the clone's repeats made to it when @p shouldCloneRepeats.
-	Error doUniqueCloneOnClipInstance(Output& output, deluge::project::InstanceId id, int32_t newLength = -1,
-	                                  bool shouldCloneRepeats = false);
+	/// @brief Gives the instance @p id of @p output a clone of its clip of its own (an arrangement-only clip, handed to
+	///        the model under its id), with @p newLength when given (-1 keeps its length), the clone's repeats made to
+	///        it when @p shouldCloneRepeats. Its Edits record into @p *step, or, when that is null and @p opening is
+	///        given, into a step @p opening opens, which @p *step is then set to.
+	Error doUniqueCloneOnClipInstance(Output& output, deluge::project::InstanceId id, int32_t newLength,
+	                                  bool shouldCloneRepeats, Action** step,
+	                                  std::optional<deluge::edits::StepOpening> opening = std::nullopt);
 	int32_t getLivePos(uint32_t* timeRemainder = nullptr);
 	void endAnyLinearRecording();
 

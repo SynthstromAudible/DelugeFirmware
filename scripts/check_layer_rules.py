@@ -455,6 +455,56 @@ RULES = [
         "2026-11-25-modelstack-stage1-design.md",
     ),
     (
+        # A clip's row is named by its address (project::NoteRowAddress) and a kit lane by its KitRowId; the row bridge
+        # (model/project_bridge/row_stack) alone turns one into a note-row stack. These calls build one from a place in
+        # the clip or a pointer in hand, the clip's own row lookups that return a stack among them. Counted per file: the count may only fall, and reaches zero as the engine's
+        # own row methods stop taking stacks (P5-3 note editing and clip launch, P5-4 lane timing).
+        "note-row-stacks",
+        (
+            "src/deluge/**",
+            "src/deluge/model/project_bridge/row_stack.*",
+            "src/deluge/model/model_stack.*",
+        ),
+        "symbol",
+        (
+            r"\b(?:addNoteRow|addNoteRowId|addNoteRowAndExtraStuff|setupModelStackWith\w*IncludingNoteRow"
+            r"|getNoteRowForSelectedDrum|getModelStackFromSoundDrum|getOrCreateNoteRowForYNote)\s*\("
+            r"|\bgetNoteRowOnScreen\s*\((?![^)]*\b(?:currentSong|song)\b)"
+        ),
+        "2026-12-01-p5-2d-kit-row-stacks-design.md",
+    ),
+    (
+        # The clip lists are the model's: the clips stage (model/clip/clip_reconciler) writes the runtime lists to
+        # match. The writers counted here still change a runtime list themselves and record it after (a load, a take,
+        # a pending overdub, the gestures that make or drop a track). Counted per file: the count may only fall, and
+        # reaches zero as they become Edits or go through the working-copy channel (P5-3b, P5-5).
+        "clip-list-writes",
+        (
+            "src/deluge/**",
+            "src/deluge/model/clip/clip_reconciler.*",
+            "src/deluge/model/clip/clip_writes.*",
+            "src/deluge/model/clip/clip_array.*",
+        ),
+        "symbol",
+        (
+            r"\b(?:insertClipAt|swapClips)\s*\("
+            r"|\b(?:clips|session_clips|arrangement_only_clips|clipArray|array)\s*(?:\.|->)\s*erase\s*\("
+            r"|\b(?:session_clips|arrangement_only_clips)\s*\[[^\]]*\]\s*=(?!=)"
+        ),
+        "2026-12-01-p5-3-clips-design.md",
+    ),
+    (
+        # A clip made or dropped reaches the model by id, through an Edit or the working-copy channel, so an undo step
+        # holds ids, places and records. The call sites counted here still record a ConsequenceClipExistence, whose
+        # undo holds the clip itself. Counted per file: the count may only fall, and reaches zero with the pending
+        # overdub's (P5-3b2).
+        "clip-existence-records",
+        ("src/deluge/**", "src/deluge/model/action/action.*"),
+        "symbol",
+        r"\brecordClipExistenceChange\s*\(",
+        "2026-12-02-p5-3b1-arrangement-clips-design.md",
+    ),
+    (
         # Outside the runtime and the bridge a param is named by its plugin id; the bridge alone maps it to the
         # runtime's (kind, index). Counted per file: the count may only fall.
         "no-param-kind-outside-runtime",

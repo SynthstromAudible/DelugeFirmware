@@ -57,7 +57,7 @@ Action::Action(ActionType newActionType) {
 	offset = 0;
 }
 
-EnumStringMap<ActionType, 31> actionTypeMap{
+EnumStringMap<ActionType, 32> actionTypeMap{
     {{{ActionType::MISC, "misc"},
       {ActionType::NOTE_EDIT, "note_edit"},
       {ActionType::NOTE_TAIL_EXTEND, "note_tail_extend"},
@@ -88,7 +88,8 @@ EnumStringMap<ActionType, 31> actionTypeMap{
       {ActionType::NOTEROW_HORIZONTAL_SHIFT, "noterow_horizontal_shift"},
       {ActionType::SCALE_CHANGE, "scale_change"},
       {ActionType::MIDI_TRANSPOSE, "midi_transpose"},
-      {ActionType::KIT_ROW_EDIT, "kit_row_edit"}}}};
+      {ActionType::KIT_ROW_EDIT, "kit_row_edit"},
+      {ActionType::CLIP_EDIT, "clip_edit"}}}};
 
 // Call this before the destructor!
 void Action::prepareForDestruction(int32_t whichQueueActionIn, Song* song) {
@@ -206,15 +207,17 @@ void Action::recordParamChange(const deluge::project::ParamAddress& address, Mod
 }
 
 bool Action::containsConsequenceNoteArrayChange(InstrumentClip* clip, int32_t noteRowId, bool moveToFrontIfFound) {
+	// The same row: by its id, which stays true after the rows move. A row with no id has no record to share.
+	const std::optional<deluge::project::NoteRowId> rowId = clip->row_id_at(noteRowId);
+	if (!rowId) {
+		return false;
+	}
 
 	for (Consequence** prevPointer = &firstConsequence; *prevPointer; prevPointer = &(*prevPointer)->next) {
 		Consequence* thisCons = *prevPointer;
 		if (thisCons->type == Consequence::NOTE_ARRAY_CHANGE) {
 			ConsequenceNoteArrayChange* thisNoteArrayChange = (ConsequenceNoteArrayChange*)thisCons;
-			// The same row: by its id where the record holds one, which stays true after the rows move
-			const bool sameRow = thisNoteArrayChange->rowId ? thisNoteArrayChange->rowId == clip->row_id_at(noteRowId)
-			                                                : thisNoteArrayChange->noteRowId == noteRowId;
-			if (thisNoteArrayChange->clip == clip && sameRow) {
+			if (thisNoteArrayChange->clip == clip && thisNoteArrayChange->rowId == rowId) {
 				if (moveToFrontIfFound) {
 					*prevPointer = thisCons->next;
 
