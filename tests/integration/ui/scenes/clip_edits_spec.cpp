@@ -6,6 +6,7 @@
 #include "model/clip/unlisted_clips.h"
 #include "model/edits/clip_edits.h"
 #include "model/edits/instance_edits.h"
+#include "model/model_stack.h"
 #include "model/song/song.h"
 #include "project/topology/topology.h"
 
@@ -64,9 +65,29 @@ Clip* add_clone(spec::SongFixture& f) {
 		spec::add_note(f.clip, 60, pos, 12);
 	}
 	Context ctx{*f.song, f.song->project};
-	AddClip add{track_of(f), 1, ClipId{f.clip->id()}};
+	AddClip add{track_of(f), deluge::model::ClipList::SESSION, 1, ClipId{f.clip->id()}};
 	(void)applied(ctx, add);
 	return f.song->live.clips.session_clips[1];
+}
+
+/// Makes @p clip arrangement-only: an arrangement instance plays it at @p pos, then it leaves the session.
+/// @return The instance's id.
+deluge::project::InstanceId to_arrangement_only(spec::SongFixture& f, Clip* clip, int32_t pos) {
+	Context ctx{*f.song, f.song->project};
+	deluge::edits::AddInstance instance{track_of(f),
+	                                    {.clip = ClipId{clip->id()}, .pos = pos, .length = clip->loopLength()}};
+	(void)applied(ctx, instance);
+	RemoveClip remove{ClipId{clip->id()}, static_cast<int32_t>(f.song->live.clips.arrangement_only_clips.size())};
+	(void)applied(ctx, remove);
+	return instance.added().value_or(deluge::project::InstanceId{0});
+}
+
+/// A clone of @p f's clip built unlisted, as a maker with its own recipe builds one: on the clip's output, in no list.
+Clip* made_clip(spec::SongFixture& f) {
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, f.song, f.clip);
+	(void)f.clip->clone(stack, false);
+	return static_cast<Clip*>(stack->getTimelineCounter());
 }
 
 } // namespace
@@ -79,7 +100,7 @@ describe clip_edits("the clip Edits and their inverses", ${
 		spec::add_note(f.clip, 60, 0, 12);
 		spec::add_note(f.clip, 64, 24, 12);
 		Context ctx{*f.song, f.song->project};
-		AddClip add{track_of(f), 0, ClipId{f.clip->id()}};
+		AddClip add{track_of(f), deluge::model::ClipList::SESSION, 0, ClipId{f.clip->id()}};
 		Inverse undo = applied(ctx, add);
 		expect(undo.get()).not_().to_be_null();
 		expect(add.id().has_value()).to_equal(true);
@@ -184,10 +205,55 @@ describe clip_edits("the clip Edits and their inverses", ${
 		expect(static_cast<int32_t>(first->section())).to_equal(int32_t{RemoveClip::kNoSection});
 	});
 
+	it("removes an arrangement-only clip, and its inverse brings the same clip back at its place", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		Clip* first = add_clone(f);
+		Clip* second = add_clone(f);
+		const deluge::project::InstanceId instance = to_arrangement_only(f, first, 0);
+		to_arrangement_only(f, second, first->loopLength());
+		const ClipId id{first->id()};
+		Context ctx{*f.song, f.song->project};
+		deluge::edits::RemoveInstance last{track_of(f), instance}; // its last instance first, as a gesture removes it
+		(void)applied(ctx, last);
+		RemoveClip remove{id};
+		Inverse undo = applied(ctx, remove);
+		expect(undo.get()).not_().to_be_null();
+		expect(ids_of(f.song->live.clips.arrangement_only_clips)).to_equal(std::vector<uint32_t>{second->id()});
+		expect(f.song->live.unlisted_clips.holds(id)).to_equal(true);
+		Inverse redo = applied(ctx, *undo);
+		expect(ids_of(f.song->live.clips.arrangement_only_clips))
+		    .to_equal(std::vector<uint32_t>{first->id(), second->id()});
+		expect(f.song->live.clips.arrangement_only_clips[0]).to_equal(first);
+		expect(ids_of(f.song->live.clips.session_clips)).to_equal(std::vector<uint32_t>{f.clip->id()});
+		expect(f.song->live.unlisted_clips.holds(id)).to_equal(false);
+		expect(first->output).to_equal(static_cast<Output*>(f.instrument));
+	});
+
+	it("adds a made clip handed in under its id to the arrangement-only list, the same object", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		Clip* made = made_clip(f);
+		const ClipId id{made->id()};
+		f.song->live.unlisted_clips.keep_made(id, made);
+		Context ctx{*f.song, f.song->project};
+		AddClip add{track_of(f), deluge::model::ClipList::ARRANGEMENT_ONLY, 0, std::nullopt, id};
+		Inverse undo = applied(ctx, add);
+		expect(undo.get()).not_().to_be_null();
+		expect(ids_of(f.song->live.clips.arrangement_only_clips)).to_equal(std::vector<uint32_t>{made->id()});
+		expect(f.song->live.clips.arrangement_only_clips[0]).to_equal(made);
+		expect(ids_of(f.song->live.clips.session_clips)).to_equal(std::vector<uint32_t>{f.clip->id()});
+		expect(f.song->live.unlisted_clips.holds(id)).to_equal(false);
+		expect(made->output).to_equal(static_cast<Output*>(f.instrument));
+		Inverse redo = applied(ctx, *undo);
+		expect(f.song->live.clips.arrangement_only_clips.size()).to_equal(std::size_t{0});
+		expect(f.song->live.unlisted_clips.holds(id)).to_equal(true);
+		(void)applied(ctx, *redo);
+		expect(f.song->live.clips.arrangement_only_clips[0]).to_equal(made);
+	});
+
 	it("refuses to add a clip from nothing: no source and no unlisted clip under its id", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		Context ctx{*f.song, f.song->project};
-		AddClip add{track_of(f), 0, std::nullopt, ClipId{0xFFFF}};
+		AddClip add{track_of(f), deluge::model::ClipList::SESSION, 0, std::nullopt, ClipId{0xFFFF}};
 		expect(add.apply(ctx).error()).to_equal(Error::BUG);
 		expect(f.song->live.clips.session_clips.size()).to_equal(std::size_t{1});
 	});

@@ -37,11 +37,13 @@ describe unlisted_clips("the unlisted clips: clips the lists do not hold, kept w
 		deluge::model::UnlistedClips& unlisted = f.song->live.unlisted_clips;
 		unlisted.keep(id, clip);
 		expect(unlisted.holds(id)).to_equal(true);
-		Clip* back = unlisted.take(id);
+		const deluge::model::UnlistedClip back_entry = unlisted.take(id);
+		Clip* back = back_entry.clip;
 		expect(back).to_equal(static_cast<Clip*>(clip));
+		expect(back_entry.detached).to_equal(true);
 		expect(back->loopLength()).to_equal(length);
 		expect(unlisted.holds(id)).to_equal(false);
-		expect(unlisted.take(id)).to_be_null();
+		expect(unlisted.take(id).clip).to_be_null();
 		f.song->deleteClipObject(back, false, InstrumentRemoval::NONE);
 	});
 
@@ -71,6 +73,19 @@ describe unlisted_clips("the unlisted clips: clips the lists do not hold, kept w
 		expect(handed).to_be_greater_than(pending); // the clip, and the params it had parked
 		unlisted.let_go(*f.song, id);            // none kept: nothing happens
 		expect(AudioEngine::retiredPending()).to_equal(handed);
+	});
+
+	it("keeps a made clip, still on its output, and hands it back marked not detached", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		InstrumentClip* clip = unlisted_clip(f);
+		const ClipId id{clip->id()};
+		deluge::model::UnlistedClips& unlisted = f.song->live.unlisted_clips;
+		unlisted.keep_made(id, clip);
+		expect(unlisted.holds(id)).to_equal(true);
+		const deluge::model::UnlistedClip back = unlisted.take(id);
+		expect(back.clip).to_equal(static_cast<Clip*>(clip));
+		expect(back.detached).to_equal(false);
+		f.song->deleteClipObject(back.clip, false, InstrumentRemoval::NONE);
 	});
 });
 // clang-format on

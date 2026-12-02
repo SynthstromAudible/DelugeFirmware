@@ -2125,7 +2125,8 @@ void SessionView::cloneClip(uint8_t yDisplayFrom, uint8_t yDisplayTo) {
 
 	// One undo step; the clips stage makes the clone, under the id the Edit minted
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
-	deluge::edits::AddClip clone{deluge::project::TrackId{clipToClone->output->id().value_or(0)}, newIndex,
+	deluge::edits::AddClip clone{deluge::project::TrackId{clipToClone->output->id().value_or(0)},
+	                             deluge::model::ClipList::SESSION, newIndex,
 	                             deluge::project::ClipId{clipToClone->id()}};
 	const Error error = deluge::edits::apply(
 	    ctx, clone, deluge::edits::StepOpening{ActionType::CLIP_EDIT, ActionAddition::NOT_ALLOWED});

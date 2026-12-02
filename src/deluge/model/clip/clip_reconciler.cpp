@@ -58,14 +58,16 @@ using project::Topology;
 	       || std::ranges::contains(topology.arrangement_only_clips, id);
 }
 
-/// Takes the clip kept for @p id back onto its output, stopped; nullptr when none is kept or it cannot go back.
+/// Takes the clip kept for @p id, back onto its output if its removal detached it, stopped; nullptr when none is kept
+/// or it cannot go back.
 ::Clip* take_back(::Song& song, ClipId id) {
-	::Clip* clip = song.live.unlisted_clips.take(id);
+	const auto [clip, detached] = song.live.unlisted_clips.take(id);
 	if (clip == nullptr) {
 		return nullptr;
 	}
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	if (clip->undoDetachmentFromOutput(setupModelStackWithTimelineCounter(memory, &song, clip)) != Error::NONE) {
+	if (detached
+	    && clip->undoDetachmentFromOutput(setupModelStackWithTimelineCounter(memory, &song, clip)) != Error::NONE) {
 		song.live.unlisted_clips.keep(id, clip);
 		return nullptr;
 	}

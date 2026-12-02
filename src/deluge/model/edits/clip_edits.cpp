@@ -69,10 +69,12 @@ void point_launch_macros(project::Song& model, ClipId clip, uint8_t slots) {
 	}
 }
 
-/// Room in the runtime session list for one clip more, made before any record is written so a clip the stage adds
+/// Room in the runtime list @p list for one clip more, made before any record is written so a clip the stage adds
 /// always has a place.
-[[nodiscard]] bool room_in_session(Context& ctx) {
-	return ctx.song.live.clips.session_clips.reserveExtra(1).has_value();
+[[nodiscard]] bool room_in(Context& ctx, model::ClipList list) {
+	ClipArray& array = list == model::ClipList::SESSION ? ctx.song.live.clips.session_clips
+	                                                    : ctx.song.live.clips.arrangement_only_clips;
+	return array.reserveExtra(1).has_value();
 }
 
 /// Whether an arrangement instance of any track plays @p clip.
@@ -97,7 +99,7 @@ std::expected<Inverse, Error> AddClip::apply(Context& ctx) {
 	if ((!clones && !takes_back) || topology.track(track_) == nullptr) {
 		return std::unexpected(Error::BUG);
 	}
-	if (!room_in_session(ctx)) {
+	if (!room_in(ctx, list_)) {
 		return std::unexpected(Error::INSUFFICIENT_RAM);
 	}
 	const ClipId id = id_ ? *id_ : topology.mint_clip();
@@ -105,12 +107,19 @@ std::expected<Inverse, Error> AddClip::apply(Context& ctx) {
 	if (clones) {
 		model::clone_source(ctx.song, id, *source_);
 	}
-	model::clip_writes::insert_session(ctx.song, id, track_, index_);
+	if (list_ == model::ClipList::SESSION) {
+		model::clip_writes::insert_session(ctx.song, id, track_, index_);
+	}
+	else {
+		model::clip_writes::insert_arrangement(ctx.song, id, track_, index_);
+	}
 	if (!topology.clips.contains(id)) {
 		return std::unexpected(
 		    Error::INSUFFICIENT_RAM); // the stage had nothing to make it from: the records dropped it
 	}
-	point_launch_macros(ctx.model, id, launch_macros_);
+	if (list_ == model::ClipList::SESSION) {
+		point_launch_macros(ctx.model, id, launch_macros_);
+	}
 	id_ = id;
 	applied_ = true;
 	return inverse;
@@ -125,9 +134,19 @@ std::size_t AddClip::memory_bytes() const noexcept {
 std::expected<Inverse, Error> RemoveClip::apply(Context& ctx) {
 	const Topology& topology = ctx.model.topology;
 	const std::optional<int32_t> at = place_in(topology.session_clips, clip_);
+	const std::optional<int32_t> arrangement_at = place_in(topology.arrangement_only_clips, clip_);
 	const std::optional<project::TrackId> track = topology.track_of(clip_);
-	if (!at || !track) {
+	if ((!at && !arrangement_at) || !track) {
 		return std::unexpected(Error::BUG);
+	}
+	if (!at) {
+		Inverse inverse = make_inverse<AddClip>(*track, model::ClipList::ARRANGEMENT_ONLY, *arrangement_at,
+		                                        std::nullopt, std::optional{clip_});
+		if (inverse) {
+			static_cast<AddClip*>(inverse.get())->lets_go_of_unlisted(ctx.song);
+		}
+		model::clip_writes::remove(ctx.song, clip_);
+		return inverse;
 	}
 	const uint8_t launch_macros = launch_macros_of(ctx.model, clip_);
 	if (has_instances(topology, clip_)) {
@@ -140,7 +159,8 @@ std::expected<Inverse, Error> RemoveClip::apply(Context& ctx) {
 		model::clip_writes::to_arrangement_only(ctx.song, clip_, arrangement_at_);
 		return inverse;
 	}
-	Inverse inverse = make_inverse<AddClip>(*track, *at, std::nullopt, std::optional{clip_}, launch_macros);
+	Inverse inverse =
+	    make_inverse<AddClip>(*track, model::ClipList::SESSION, *at, std::nullopt, std::optional{clip_}, launch_macros);
 	if (inverse) {
 		static_cast<AddClip*>(inverse.get())->lets_go_of_unlisted(ctx.song);
 	}
@@ -164,7 +184,7 @@ std::expected<Inverse, Error> ClipToSession::apply(Context& ctx) {
 	if (!at || record == nullptr) {
 		return std::unexpected(Error::BUG);
 	}
-	if (!room_in_session(ctx)) {
+	if (!room_in(ctx, model::ClipList::SESSION)) {
 		return std::unexpected(Error::INSUFFICIENT_RAM);
 	}
 	Inverse inverse = make_inverse<RemoveClip>(clip_, *at, record->section);

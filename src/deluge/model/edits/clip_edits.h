@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "model/clip/clip_writes.h"
 #include "model/edits/reversible_edit.h"
 #include "project/topology/ids.h"
 
@@ -32,19 +33,21 @@ class Song;
 /// the runtime follow, keeping a removed clip whole among the unlisted clips so an undo takes the same clip back.
 namespace deluge::edits {
 
-/// @brief Adds a clip to the session list: a clone of a clip of the song, or (an undo's) a removed clip taken back
-///        from the unlisted clips under its id.
+/// @brief Adds a clip to the session or the arrangement-only list: a clone of a clip of the song, or a clip the
+/// unlisted
+///        clips keep under its id (an undo's removed clip, or a made clip handed in).
 class AddClip final : public ReversibleEdit {
 public:
 	/// @param track  The clip's track.
-	/// @param index  Its place in the session list.
-	/// @param source A clip to clone; none re-adds the unlisted clip @p id.
-	/// @param id     The id to add it under (an undo's: the unlisted clip is taken back); none mints one.
-	/// @param launch_macros The session macro slots (a bit each) to point at the clip once added: an undo's, the slots
-	///                      that launched it before its removal.
-	AddClip(project::TrackId track, int32_t index, std::optional<project::ClipId> source = {},
+	/// @param list   The list it joins.
+	/// @param index  Its place in that list.
+	/// @param source A clip to clone; none adds the unlisted clip @p id.
+	/// @param id     The id to add it under (the unlisted clip kept for it is taken); none mints one.
+	/// @param launch_macros The session macro slots (a bit each) to point at a session clip once added: an undo's, the
+	///                      slots that launched it before its removal.
+	AddClip(project::TrackId track, model::ClipList list, int32_t index, std::optional<project::ClipId> source = {},
 	        std::optional<project::ClipId> id = {}, uint8_t launch_macros = 0)
-	    : track_(track), index_(index), source_(source), id_(id), launch_macros_(launch_macros) {}
+	    : track_(track), list_(list), index_(index), source_(source), id_(id), launch_macros_(launch_macros) {}
 	AddClip(const AddClip&) = delete;
 	AddClip& operator=(const AddClip&) = delete;
 	/// Lets go of the unlisted clip kept for its id when it was never applied and holds that right
@@ -65,6 +68,7 @@ public:
 
 private:
 	project::TrackId track_;
+	model::ClipList list_;
 	int32_t index_;
 	std::optional<project::ClipId> source_;
 	std::optional<project::ClipId> id_;
@@ -73,8 +77,8 @@ private:
 	::Song* song_{nullptr}; ///< The song whose unlisted clip it lets go of when dropped unapplied; null for none.
 };
 
-/// @brief Removes a session clip: one that arrangement instances play moves to the arrangement-only list, any other
-///        leaves the model and is kept unlisted.
+/// @brief Removes a clip. A session clip that arrangement instances play moves to the arrangement-only list; any other
+///        clip, of either list, leaves the model and is kept unlisted.
 class RemoveClip final : public ReversibleEdit {
 public:
 	/// The section a session clip takes when it becomes arrangement-only: none.
@@ -85,9 +89,9 @@ public:
 	explicit RemoveClip(project::ClipId clip, int32_t arrangement_at = 0, uint8_t arrangement_section = kNoSection)
 	    : clip_(clip), arrangement_at_(arrangement_at), arrangement_section_(arrangement_section) {}
 
-	/// @return A ClipToSession of it at its place, for a clip with instances; else an AddClip of it under its id, at
-	///         its place on its track; either restoring the session macros that launched it. Error::BUG for a clip the
-	///         session list does not hold.
+	/// @return For a session clip with instances, a ClipToSession of it at its place; else an AddClip of it under its
+	///         id, at its place in its list on its track; for a session clip, restoring the session macros that
+	///         launched it. Error::BUG for a clip neither list holds.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
 	/// @return Its own bytes: it holds nothing else.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }

@@ -135,13 +135,26 @@ void adopt_unrecorded(::Song& song) {
 	}
 }
 
-void insert_session(::Song& song, ClipId clip, TrackId track, int32_t index) {
+namespace {
+
+/// An Edit's insert of @p clip, on @p track, into @p list at @p index.
+void insert(::Song& song, model_vector<ClipId> Topology::* list, ClipId clip, TrackId track, int32_t index) {
 	RecordOperation operation{song};
 	Topology& topology = song.project.topology;
 	unlist(topology, clip);
 	std::erase(song.live.clip_stage.removed, clip); // re-added before the stage ran: it stays
-	place(topology, topology.session_clips, clip, track, index);
+	place(topology, topology.*list, clip, track, index);
 	written(song, true);
+}
+
+} // namespace
+
+void insert_session(::Song& song, ClipId clip, TrackId track, int32_t index) {
+	insert(song, &Topology::session_clips, clip, track, index);
+}
+
+void insert_arrangement(::Song& song, ClipId clip, TrackId track, int32_t index) {
+	insert(song, &Topology::arrangement_only_clips, clip, track, index);
 }
 
 void remove(::Song& song, ClipId clip) {

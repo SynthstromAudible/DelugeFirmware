@@ -24,6 +24,16 @@
 class Clip;
 class Song;
 
+namespace deluge::model {
+
+/// @brief Which of the song's clip lists.
+enum class ClipList : uint8_t {
+	SESSION,          ///< The session list: clips the grid shows and launches.
+	ARRANGEMENT_ONLY, ///< Clips only arrangement instances play.
+};
+
+} // namespace deluge::model
+
 /// @brief Writes to the song's clip records: its session and arrangement-only lists and each clip's track. Two kinds:
 ///        an Edit's writes, which the clips stage then makes the runtime follow; and the record-only writes of code
 ///        that still changes the runtime lists itself (a load, an arrangement take, a pending overdub), which record
@@ -61,6 +71,14 @@ void adopt_unrecorded(::Song& song);
 /// @param track Its track.
 /// @param index Its place in the session list.
 void insert_session(::Song& song, project::ClipId clip, project::TrackId track, int32_t index);
+
+/// @brief [interaction] An Edit's write: @p clip, on @p track, joins the arrangement-only list at @p index (clamped to
+///        the list). The clips stage makes the runtime follow.
+/// @param song The song.
+/// @param clip The clip's id.
+/// @param track Its track.
+/// @param index Its place in the arrangement-only list.
+void insert_arrangement(::Song& song, project::ClipId clip, project::TrackId track, int32_t index);
 
 /// @brief [interaction] An Edit's write: @p clip leaves whichever list holds it, and the model.
 /// @param song The song.
