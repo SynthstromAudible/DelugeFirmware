@@ -33,6 +33,7 @@
 #include "io/midi/mapping_index_stale.h"
 #include "memory/general_memory_allocator.h"
 #include "model/clip/audio_clip.h"
+#include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/drum/gate_drum.h"
@@ -104,6 +105,7 @@ inline void attach(Song* song, InstrumentClip* clip, Instrument* instrument, Par
 	clip->setAudioInstrument(instrument, song, true, &params);
 	song->addOutput(instrument);
 	song->setCurrentClip(clip);
+	deluge::model::clip_writes::adopt_all(*song); // the records hold the lists, as a load leaves them
 }
 
 inline InstrumentClip* make_session_clip(Song* song) {
@@ -196,6 +198,7 @@ inline AudioSongFixture make_audio_clip_song() {
 	f.output = f.song->createNewAudioOutput();
 	f.clip->output = f.output;
 	f.song->setCurrentClip(f.clip);
+	deluge::model::clip_writes::adopt_all(*f.song);
 	return f;
 }
 

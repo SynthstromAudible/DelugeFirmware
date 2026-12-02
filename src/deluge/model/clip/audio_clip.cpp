@@ -114,14 +114,15 @@ AudioClip::~AudioClip() {
 }
 
 // Will replace the Clip in the modelStack, if success.
-Error AudioClip::clone(ModelStackWithTimelineCounter* modelStack, bool shouldFlattenReversing) const {
+Error AudioClip::clone(ModelStackWithTimelineCounter* modelStack, bool shouldFlattenReversing,
+                       uint32_t clone_id) const {
 
 	void* clipMemory = deluge::memory::alloc_fast(sizeof(AudioClip));
 	if (!clipMemory) {
 		return Error::INSUFFICIENT_RAM;
 	}
 
-	auto newClip = new (clipMemory) AudioClip(*modelStack->song);
+	auto newClip = new (clipMemory) AudioClip(*modelStack->song, clone_id);
 
 	newClip->copyBasicsFrom(this);
 	Error error = newClip->paramManager.cloneParamCollectionsFrom(&paramManager, true);

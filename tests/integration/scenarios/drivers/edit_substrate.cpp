@@ -16,6 +16,7 @@
 //     record's state, so a record freed under it would read freed memory)
 
 #include "definitions_cxx.hpp"
+#include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
 #include "model/fx/chain_params.h"
@@ -1426,6 +1427,7 @@ void testTwoOutputsOneIdInFile() {
 		if (clips.insertClipAt(clips[0], end)) {
 			(void)clips.erase(clips.begin() + end);
 		}
+		deluge::model::clip_writes::adopt_all(*currentSong); // the same lists as before
 		check(deluge::model::topology_generation() != before,
 		      "topology: an edit of the current song's clips marks the topology");
 		// A retire withdraws the snapshot with nothing noted (an object the topology never held): the next publish
@@ -1803,6 +1805,7 @@ int edit_substrate_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 	audioClip->paramManager.setupUnpatched();
 	deluge::model::initAudioClipParams(&audioClip->paramManager);
 	audioClip->output = song->createNewAudioOutput(); // a clip's params are found through its output, as in a song
+	deluge::model::clip_writes::adopt_all(*song);
 	g_audioClip = audioClip;
 
 	deluge::edits::Context ctx{*song, song->project};

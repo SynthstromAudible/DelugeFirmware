@@ -54,6 +54,7 @@
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
+#include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
 #include "model/edits/audio_input_for.h"
@@ -1496,6 +1497,8 @@ ActionResult SessionView::verticalScrollOneSquare(int32_t direction) {
 
 		int32_t newIndex = oldIndex + direction;
 		currentSong->live.clips.session_clips.swapClips(newIndex, oldIndex);
+		deluge::model::clip_writes::adopt(*currentSong, *currentSong->live.clips.session_clips[newIndex]);
+		deluge::model::clip_writes::adopt(*currentSong, *currentSong->live.clips.session_clips[oldIndex]);
 	}
 
 	currentSong->persistentView.songViewYScroll += direction;
@@ -1822,6 +1825,7 @@ bool SessionView::insertAndResyncNewClip(Clip* newClip, int32_t yDisplay) {
 	if (!currentSong->live.clips.session_clips.insertClipAt(newClip, index)) {
 		return false;
 	}
+	deluge::model::clip_writes::adopt(*currentSong, *newClip);
 
 	// resync new clip play pos
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
@@ -2150,6 +2154,7 @@ ramError:
 	(void)currentSong->live.clips.session_clips.insertClipAt(
 	    newClip,
 	    newIndex); // Can't fail - we ensured enough space in advance
+	deluge::model::clip_writes::adopt(*currentSong, *newClip);
 
 	redrawClipsOnScreen();
 }
@@ -3780,6 +3785,7 @@ Clip* SessionView::gridPlaceNewClip(Clip* newClip, uint32_t targetSection, Outpu
 		display->displayError(Error::INSUFFICIENT_RAM);
 		return nullptr;
 	}
+	deluge::model::clip_writes::adopt(*currentSong, *newClip);
 
 	// If we copied from source and the clip should go in another track we need to move it after putting it in the
 	// session Remember this assumes a non Audio clip
@@ -3790,6 +3796,7 @@ Clip* SessionView::gridPlaceNewClip(Clip* newClip, uint32_t targetSection, Outpu
 			if (targetOutput == nullptr) {
 				if (!createNewTrackForInstrumentClip(sourceClip->output->type, newInstrumentClip, false, acquired)) {
 					currentSong->live.clips.session_clips.erase(currentSong->live.clips.session_clips.begin() + 0);
+					deluge::model::clip_writes::adopt(*currentSong, *newClip);
 					newClip->~Clip();
 					delugeDealloc(newClip);
 					return nullptr;

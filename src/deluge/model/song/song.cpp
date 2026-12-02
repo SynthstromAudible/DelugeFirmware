@@ -38,6 +38,7 @@
 #include "model/action/action_logger.h"
 #include "model/channel/instance_copy.h"
 #include "model/clip/audio_clip.h"
+#include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/note_regrouper.h"
 #include "model/consequence/consequence_clip_existence.h"
@@ -593,6 +594,7 @@ bool Song::ensureAtLeastOneSessionClip() {
 	}
 
 	newInstrument->setActiveClip(modelStackWithTimelineCounter);
+	deluge::model::clip_writes::adopt(*this, *firstClip);
 
 	return true;
 }
@@ -2368,6 +2370,7 @@ loadOutput:
 	// Advance the serial-id counters past every id restored from the file, so any object created
 	// after load gets a fresh, non-colliding id.
 	syncSerialIdCountersFromLoaded();
+	deluge::model::clip_writes::adopt_all(*this); // the lists the read built are the records' from here
 
 	return Error::NONE;
 }
@@ -4856,6 +4859,7 @@ void Song::deletingClipInstanceForClip(Output* output, Clip* clip, Action* actio
 				live.clips.arrangement_only_clips.erase(live.clips.arrangement_only_clips.begin()
 				                                        + index); // Shouldn't actually ever not be found
 			}
+			deluge::model::clip_writes::adopt(*this, *clip);
 			deleteClipObject(clip, false, InstrumentRemoval::NONE);
 			if (shouldPickNewActiveClip) {
 				alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
@@ -5586,6 +5590,7 @@ lookAtNextOne:
 	if (foundAtLeastOneInstanceInArranger) {
 
 		(void)live.clips.arrangement_only_clips.insertClipAt((InstrumentClip*)clip, 0);
+		deluge::model::clip_writes::adopt(*this, *clip);
 		clip->setSection(255);
 	}
 
@@ -5618,6 +5623,7 @@ void Song::removeSessionClipLowLevel(Clip* clip, int32_t clipIndex) {
 	}
 
 	live.clips.session_clips.erase(live.clips.session_clips.begin() + clipIndex);
+	deluge::model::clip_writes::adopt(*this, *clip);
 }
 
 // originalClipIndex is optional
@@ -5726,6 +5732,7 @@ Clip* Song::createPendingNextOverdubBelowClip(Clip* clip, int32_t clipIndex, Ove
 				deluge::base::notify::notice(Error::INSUFFICIENT_RAM);
 				return nullptr;
 			}
+			deluge::model::clip_writes::adopt(*this, *newClip);
 			if (clipIndex != persistentView.songViewYScroll) {
 				persistentView.songViewYScroll++;
 			}
@@ -5809,6 +5816,8 @@ void Song::swapClips(Clip* newClip, Clip* oldClip, int32_t clipIndex) {
 	live.clips.session_clips[clipIndex] = newClip;
 	deluge::markMappingIndexStale(); // the index offers the new clip's mute command at this place
 	deluge::bridge::mark_topology_dirty();
+	deluge::model::clip_writes::forget(*this, deluge::project::ClipId{oldClip->id()});
+	deluge::model::clip_writes::adopt(*this, *newClip);
 
 	if (oldClip == getSyncScalingClip()) {
 		setSyncScalingClipRaw(newClip);

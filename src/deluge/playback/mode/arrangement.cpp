@@ -22,6 +22,7 @@
 #include "gui/views/session_view.h"
 #include "gui/views/view.h"
 #include "hid/led/pad_leds.h"
+#include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/instance_edits.h"
 #include "model/instrument/instrument.h"
@@ -573,6 +574,7 @@ Error Arrangement::doUniqueCloneOnClipInstance(Output& output, deluge::project::
 
 	// Add to Song
 	(void)currentSong->live.clips.arrangement_only_clips.insertClipAt(newClip, 0);
+	deluge::model::clip_writes::adopt(*currentSong, *newClip);
 
 	rowEdited(&output, instance->pos, instance->pos + instance->length, oldClip, nullptr);
 

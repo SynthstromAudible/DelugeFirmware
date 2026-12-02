@@ -71,7 +71,10 @@ public:
 	bool cancelAnyArming();
 	int32_t getMaxZoom();
 	virtual int32_t getMaxLength();
-	virtual Error clone(ModelStackWithTimelineCounter* modelStack, bool shouldFlattenReversing = false) const = 0;
+	/// @brief A copy of this clip, put in @p modelStack as its timeline counter.
+	/// @param clone_id The copy's id: an Edit's, already minted by the topology; 0 mints one.
+	virtual Error clone(ModelStackWithTimelineCounter* modelStack, bool shouldFlattenReversing = false,
+	                    uint32_t clone_id = 0) const = 0;
 	void cloneFrom(Clip const* other);
 	void beginInstance(Song* song, int32_t arrangementRecordPos);
 	void endInstance(int32_t arrangementRecordPos, bool evenIfOtherClip = false);

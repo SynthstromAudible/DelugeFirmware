@@ -17,11 +17,13 @@
 
 #include "model/topology/reconcile.h"
 
+#include "model/clip/clip_reconciler.h"
 #include "model/instrument/kit_reconciler.h"
 
 namespace deluge::model {
 
 void reconcile(::Song& song) {
+	reconcile_clips(song);
 	reconcile_kit_rows(song);
 }
 

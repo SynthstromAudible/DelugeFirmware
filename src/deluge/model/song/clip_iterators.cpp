@@ -1,4 +1,5 @@
 #include "model/song/clip_iterators.h"
+#include "model/clip/clip_writes.h"
 #include <iterator>
 
 ClipIteratorBase::ClipIteratorBase(ClipArray* array_, uint32_t index_, ClipArray* nextArray_,
@@ -25,6 +26,7 @@ void ClipIteratorBase::deleteClip(InstrumentRemoval instrumentRemoval) {
 	// Out of the array first, so nothing walking the song reaches the clip once it is handed to the render. This
 	// shifts all others down by one.
 	array->erase(array->begin() + index);
+	deluge::model::clip_writes::adopt(*currentSong, *clip);
 	currentSong->deleteClipObject(clip, false, instrumentRemoval);
 	// By decreementing the index and doing next we force the type filter
 	// to run again. We don't actually need to loop backwards -- only

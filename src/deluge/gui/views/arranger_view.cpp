@@ -50,6 +50,7 @@
 #include "memory/general_memory_allocator.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
+#include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
 #include "model/consequence/consequence_arranger_params_time_inserted.h"
@@ -235,6 +236,7 @@ void ArrangerView::moveClipToSession() {
 				currentSong->live.clips.arrangement_only_clips.erase(
 				    currentSong->live.clips.arrangement_only_clips.begin() + oldIndex);
 			}
+			deluge::model::clip_writes::adopt(*currentSong, *clip);
 		}
 
 		goToSongView();
@@ -1807,6 +1809,7 @@ void ArrangerView::createNewClipForClipInstance(Output* output, deluge::project:
 	}
 
 	(void)currentSong->live.clips.arrangement_only_clips.insertClipAt(newClip, 0);
+	deluge::model::clip_writes::adopt(*currentSong, *newClip);
 
 	Action* action = actionLogger.getNewAction(ActionType::CLIP_INSTANCE_EDIT, ActionAddition::NOT_ALLOWED);
 	if (action) {

@@ -1,0 +1,58 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+#pragma once
+
+#include "project/topology/ids.h"
+
+#include <utility>
+#include <vector>
+
+class Song;
+
+namespace deluge::model {
+
+/// @brief What the clips stage has still to do: whether an Edit wrote the clip lists since it last ran, and the clips
+///        those writes added as clones. Writes that record a change the runtime already made (a load, a take) leave
+///        it alone, so the stage never acts on a list a gesture is part way through changing.
+struct ClipStagePending {
+	bool lists_written{false};
+	/// Each clip an Edit added as a clone, with its source.
+	std::vector<std::pair<project::ClipId, project::ClipId>> clone_sources;
+	/// The clips Edits took out of the model: the only runtime clips the stage stops and hibernates. Any other runtime
+	///        clip the records lack is one the render made since the last commit, which the stage adopts where it
+	///        stands.
+	std::vector<project::ClipId> removed;
+};
+
+/// @brief [interaction] The clips stage is to make @p clip, which the model holds and the runtime lacks, as a clone of
+///        @p source (a clip the runtime holds): notes are not in the records, so this is the one place a clip is
+///        copied from the runtime.
+/// @param song The song.
+/// @param clip The new clip's id.
+/// @param source The clip to clone.
+void clone_source(::Song& song, project::ClipId clip, project::ClipId source);
+
+/// @brief [interaction] The clips stage: after an Edit wrote the clip lists, makes the runtime lists match the
+///        model's. A clip the model holds and the runtime lacks is taken back from the clip hibernation (stopped), or
+///        cloned from its noted source; a clip an Edit removed is stopped, detached from its output with its links
+///        kept, and hibernated; a clip the render made since the last commit is adopted first; both lists take the
+///        model's order.
+/// @param song The song.
+void reconcile_clips(::Song& song);
+
+} // namespace deluge::model

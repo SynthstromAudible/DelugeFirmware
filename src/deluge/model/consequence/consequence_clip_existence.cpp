@@ -22,6 +22,7 @@
 #include "memory/general_memory_allocator.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip_array.h"
+#include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/instrument.h"
 #include "model/model_stack.h"
@@ -84,6 +85,7 @@ Error ConsequenceClipExistence::revert(TimeType time, ModelStack* modelStack) {
 #endif
 
 		(void)clipArray->insertClipAt(clip, clipIndex); // Can't fail; space reserved above
+		deluge::model::clip_writes::adopt(*modelStackWithTimelineCounter->song, *clip);
 
 		clip->activeIfNoSolo = false;   // So we can toggle it back on, below
 		clip->armState = ArmState::OFF; // In case was left on before
@@ -137,6 +139,7 @@ Error ConsequenceClipExistence::revert(TimeType time, ModelStack* modelStack) {
 		else {
 			clipArray->erase(clipArray->begin()
 			                 + clipIndex); // Deletes the array's pointer to the Clip - not the Clip itself.
+			deluge::model::clip_writes::adopt(*modelStackWithTimelineCounter->song, *clip);
 		}
 
 		// This next call will back up all ParamManagers, including for Drums.
