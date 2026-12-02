@@ -4,15 +4,19 @@
 ///        the follow of a linear recording): legacy hands its tick squares to the PIC beside the pad
 ///        image, so the differential's frames never carry it.
 
+#include "support/fake_song_ports.h"
 #include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/ports/session_facts.h"
 #include "ui/scenes/session/session_scene.h"
+#include "ui/shell/profiles/deluge.h"
 #include "ui/widgets/grid/columns.h"
 
 #include "fakes.h"
 
 #include "cppspec.hpp"
 
+#include <expected>
 #include <optional>
 #include <vector>
 
@@ -90,6 +94,61 @@ struct RowsFacts final : bind::SessionFacts {
 	[[nodiscard]] TrackKind new_track_kind(std::optional<TrackKind>) const override { return TrackKind::SYNTH; }
 };
 
+/// @brief A rows session whose clips a spec changes as loads land.
+struct LandingFacts final : bind::SessionFacts {
+	std::vector<bind::SessionClipFact> list;
+	[[nodiscard]] std::vector<bind::SessionClipFact> clips() const override { return list; }
+	[[nodiscard]] std::vector<uint32_t> grid_tracks() const override { return {}; }
+	[[nodiscard]] std::optional<bind::SessionClipFact> clip_at(uint32_t, uint8_t) const override { return {}; }
+	[[nodiscard]] bind::SectionFact section(uint8_t) const override { return {}; }
+	[[nodiscard]] bind::RowImage row_image(ClipAddress) const override { return {}; }
+	[[nodiscard]] bind::SessionScreen screen() const override { return {}; }
+	[[nodiscard]] std::optional<int32_t> launch_countdown() const override { return {}; }
+	[[nodiscard]] bool arrangement_playing() const override { return false; }
+	[[nodiscard]] bool session_playing() const override { return false; }
+	[[nodiscard]] bool any_soloing() const override { return false; }
+	[[nodiscard]] int32_t rows_scroll() const override { return 0; }
+	[[nodiscard]] bool grid_layout() const override { return false; }
+	[[nodiscard]] bind::GridSettings grid_settings() const override { return {}; }
+	[[nodiscard]] int32_t grid_scroll_x() const override { return 0; }
+	[[nodiscard]] int32_t grid_scroll_y() const override { return 0; }
+	[[nodiscard]] bind::SessionNavigation navigation() const override { return {}; }
+	[[nodiscard]] bool transitioning() const override { return false; }
+	[[nodiscard]] bind::RowPlay row_play(ClipAddress) const override { return {}; }
+	[[nodiscard]] bool arm_flash_on() const override { return false; }
+	[[nodiscard]] std::optional<deluge::project::ClipAddress> current_clip() const override { return std::nullopt; }
+	[[nodiscard]] bool frontmost() const override { return true; }
+	[[nodiscard]] TrackKind new_clip_kind(std::optional<TrackKind>) const override { return TrackKind::SYNTH; }
+	[[nodiscard]] TrackKind new_track_kind(std::optional<TrackKind>) const override { return TrackKind::SYNTH; }
+};
+
+/// @brief Session edits whose every new clip waits on a preset read (`EditRefusal::Pending`), as a synth's does.
+struct PendingEdits final : bind::SessionEdits {
+	using Made = std::expected<ClipAddress, bind::EditRefusal>;
+	Made create_clip(TrackKind, bind::ClipPlace) override { return std::unexpected(bind::EditRefusal::Pending); }
+	Made clone_clip(ClipAddress, bind::ClipPlace) override { return std::unexpected(bind::EditRefusal::Pending); }
+	Made create_grid_track(TrackKind, uint8_t) override { return std::unexpected(bind::EditRefusal::Pending); }
+	Made create_clip_in_track(uint32_t, uint8_t) override { return std::unexpected(bind::EditRefusal::Pending); }
+	std::expected<void, bind::EditRefusal> remove_clip(ClipAddress) override { return {}; }
+	Made convert_to_audio(ClipAddress) override { return std::unexpected(bind::EditRefusal::Pending); }
+	Made pending_overdub(ClipAddress, int32_t, bool) override { return std::unexpected(bind::EditRefusal::Pending); }
+	std::expected<bind::ArrangementPlacement, bind::EditRefusal> insert_into_arrangement(ClipAddress, int32_t,
+	                                                                                     int32_t) override {
+		return std::unexpected(bind::EditRefusal::Pending);
+	}
+	void show_layout(bool) override {}
+	void focus_clip(std::optional<ClipAddress>) override {}
+	bool record_arrangement() override { return false; }
+	bool end_arrangement_record() override { return false; }
+	void toggle_affect_entire() override {}
+	void transpose(int8_t) override {}
+	void shift_clip_colour(ClipAddress, int8_t) override {}
+	bool move_clip(ClipAddress, int8_t) override { return false; }
+	void set_layout(bool) override {}
+	void scroll_grid(int32_t, int32_t) override {}
+	void set_rows_scroll(int32_t) override {}
+};
+
 /// @brief Each row's playhead column, bottom row first.
 std::vector<int> columns(const deluge::ui::views::grid::Playhead& d) {
 	std::vector<int> out;
@@ -113,6 +172,37 @@ std::vector<int> colours(const deluge::ui::views::grid::Playhead& d) {
 } // namespace
 
 // clang-format off
+describe session_scene_landing("scenes/session SessionScene's rows new track", $ {
+	it("gives the press up once the load ends with no clip where it was pressed, though another new track's clip exists", _ {
+		LandingFacts facts;
+		facts.list = {bind::SessionClipFact{.clip = ClipAddress{.clip_id = 1}, .output_id = 1},
+		              bind::SessionClipFact{.clip = ClipAddress{.clip_id = 2}, .output_id = 2}};
+		PendingEdits edits;
+		deluge::ui::scenes::spec::FakePresetLoad load;
+		bind::Ports ports{};
+		ports.session = &facts;
+		ports.session_edits = &edits;
+		ports.preset_load = &load;
+		auto& scene = deluge::ui::scenes::session::session_scene();
+		scene.set_ports(&ports);
+		(void)scene.on_enter(deluge::ui::shell::SceneId{});
+		// An empty row (index 2) pressed: a synth whose preset is being read.
+		load.running = bind::PresetLoadOutcome{};
+		const deluge::ui::shell::UiContext ctx{{}, {}, false, false, 100, deluge::ui::shell::deluge_profile()};
+		(void)scene.handle(deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Pad, .x = 0, .y = 2,
+		                                              .velocity = 64, .on = true},
+		                   ctx);
+		expect(scene.next_timer().has_value()).to_be_true(); // it waits on the load
+		// The load over with nothing made where it was pressed (`completeNewTrack`'s refusal), while a clip on another
+		// new track sits higher up: the clip at index 2 is an old track's.
+		load.running.reset();
+		facts.list.insert(facts.list.begin(), bind::SessionClipFact{.clip = ClipAddress{.clip_id = 9}, .output_id = 9});
+		scene.tick(50);
+		expect(scene.next_timer().has_value()).to_be_false(); // nothing left to wait for
+		scene.set_ports(nullptr);
+	});
+});
+
 describe session_scene("scenes/session SessionScene's playheads", $ {
 	it("counts down the top row over a queued launch's last sixteen sixteenths, and nowhere else", _ {
 		CountdownFacts facts;
@@ -178,4 +268,4 @@ describe session_scene("scenes/session SessionScene's playheads", $ {
 });
 // clang-format on
 
-DELUGE_SPEC(session_scene_spec, session_scene)
+DELUGE_SPEC(session_scene_spec, session_scene, session_scene_landing)

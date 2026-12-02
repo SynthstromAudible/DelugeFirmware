@@ -174,34 +174,25 @@ void SessionScene::land_pending_track() {
 	if (!pending_track_) {
 		return;
 	}
-	// The load over and no clip of it: nothing is made, the press forgotten (`completeNewTrack`'s refusal).
-	if (const bind::PresetLoad* const load = ports_ != nullptr ? ports_->preset_load : nullptr;
-	    load == nullptr || !load->in_flight()) {
-		const bind::SessionFacts* const f = facts();
-		const std::vector<bind::SessionClipFact> clips =
-		    f != nullptr ? f->clips() : std::vector<bind::SessionClipFact>{};
-		const bool landed = std::ranges::any_of(clips, [&](const bind::SessionClipFact& c) {
-			return std::ranges::find(pending_track_->tracks_before, c.output_id) == pending_track_->tracks_before.end();
-		});
-		if (!landed) {
-			pending_track_.reset();
-			return;
-		}
-	}
-	// It lands at the session index pressed, clamped into the session (`completeNewTrack`).
+	// It lands at the session index pressed, clamped into the session (`completeNewTrack`): a clip there on a track
+	// that was not there at the press. Until the load is over it may still come; once it is, nothing there means
+	// nothing was made, and the press is forgotten (`completeNewTrack`'s refusal), whatever else the song gained.
+	const bind::PresetLoad* const load = ports_ != nullptr ? ports_->preset_load : nullptr;
+	const bool loading = load != nullptr && load->in_flight();
 	const bind::SessionFacts* const f = facts();
-	if (f == nullptr) {
+	const std::vector<bind::SessionClipFact> clips = f != nullptr ? f->clips() : std::vector<bind::SessionClipFact>{};
+	const size_t at = clips.empty() ? 0
+	                                : std::clamp<size_t>(static_cast<size_t>(std::max(pending_track_->index, 0)), 0,
+	                                                     clips.size() - 1);
+	if (clips.empty()
+	    || std::ranges::find(pending_track_->tracks_before, clips[at].output_id)
+	           != pending_track_->tracks_before.end()) {
+		if (!loading) {
+			pending_track_.reset();
+		}
 		return;
 	}
-	const auto clips = f->clips();
-	if (clips.empty()) {
-		return;
-	}
-	const size_t at = std::clamp<size_t>(static_cast<size_t>(std::max(pending_track_->index, 0)), 0, clips.size() - 1);
 	const bind::SessionClipFact& candidate = clips[at];
-	if (std::ranges::find(pending_track_->tracks_before, candidate.output_id) != pending_track_->tracks_before.end()) {
-		return; // not landed yet
-	}
 	const std::optional<bind::SessionClipFact> clip = candidate;
 	const PendingTrack press = *pending_track_;
 	pending_track_.reset();
