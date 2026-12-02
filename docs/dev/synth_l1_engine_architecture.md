@@ -164,10 +164,36 @@ when every part's sources ended. It derives each engine's controls from its para
 
 ## The float instrument plugin
 
-A float instrument instantiates the same contracts over its own backend (float samples and controls, its phase type,
-its own per-type blocks, voice and controls), with its own voice deriving controls from its own params (no Deluge param
-indices, no legacy format, per-block ramps) and sources built from the DSP library's `float/` backend. The tiers, the source
-lifecycle, the slots, the engine families and the declared hooks carry over. See `TODO.md`.
+The float instrument (`src/instruments/float`, `FloatInstrument<H, Rows...>`) is built from float engine rows, each a
+**whole voice chain**: a pool chain type (a tuple of stages), its `Sound` (the choices that pick code, which become the
+pool's `Shared`), its own params numbered from 0, the per-part block controls it writes each block, and the bank costs
+it books (`engine_row.h`, concept `float_engine_row`). The warp engine is the first row (`rows/warp_row.h`). A
+Deluge-style voice is a generator stage before the shared SVF and amplifier; a drum or modal engine owns its whole
+chain. Delay-line kernels (string, comb, bore, modal resonators) are not pool stages: they are slots after the voices
+are summed, so the pool never holds memory a lane move would leave behind.
+
+**Layers and pools.** The instrument's state is structure: up to four layers, each a row's sound, key and velocity
+ranges, polyphony and table paths. Continuous values are params (a layer's row params are the row's ids plus
+`layer << 16`; its level and pan are `0x100` and `0x101` plus the same). Each layer plays in its own pool, sized by its
+polyphony and allocated through the host. A **generation** is a state with what it holds (its pools and its table
+leases): `set_state` builds the next one on the interaction tier, keeping a layer's pool where its row and polyphony are
+unchanged; the audio tier takes it at a block edge, renders the generation it replaced once more with its voices faded,
+and retires it; the interaction tier frees a retired generation at its next call.
+
+**The boundary.** Inside an instrument everything is C++ and statically dispatched (`plugin/instrument.h`, concept
+`instrument`: CLAP's lifecycle, events, note ids and ports). Between the host and any instrument is **CLAP's ABI**: one
+adapter, `plugin/clap/make_plugin.h`, turns an instrument into a `clap_plugin_t`, and the host holds every instrument as a
+`plugin::clap::Hosted`. The Deluge's own needs are CLAP extensions (`plugin/clap/ext/`): `deluge.budget` (marginal cost,
+cull rating, cull, voice count) and `deluge.budget-host` (admit, CPU pressure, the voice clock); `deluge.memory`
+(allocation with a fast or large placement); `deluge.resources` (leases on files such as wavetables); and
+`deluge.state-tree` (the state as the song file's tree). The voice cull walks budget participants: the legacy sounds as
+one, each hosted instrument as another (`processing/engines/cull_participants.h`). The same instrument builds as a
+desktop `.clap` (`tools/clap`), which clap-validator checks.
+
+What follows: the float mod matrix (F1b); the pool's fused Mono path, note offsets, banks keyed by `Shared`, its own
+fade hooks and the `Shared` crossfade (F2); the sound-level slot chain (F3); the drum engine and note groups (F4); the
+float instrument in a song, which needs P5-4's param state and P5-5's device kinds (F5); and the legacy instrument
+behind the same boundary, after P5-4 and ModelStack stage 2 (F6). See `TODO.md`.
 
 **The voice pool** (`fp::VoicePool`, `src/synth/pool/`) holds a float sound's voice parts, one mono lane each (a voice
 × unison part), in banks shaped from the live part count: a Poly4 bank for every four parts and one bank for the rest
