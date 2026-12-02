@@ -23,6 +23,7 @@ __pycache__
 /tests/RunAllTests
 /tests/_deps/*
 /tests/build
+/tests/unit/build
 *.a
 *.jdebug.user
 .idea
