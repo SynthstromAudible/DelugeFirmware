@@ -44,7 +44,7 @@ namespace deluge::ui::scenes::menu {
 struct NoteBridge {
 	// Note editor -- `gui/menu_item/note/*.h`.
 	bool (*note_selected)();                         // `SelectedNote::shouldEnterSubmenu`'s test, no popup
-	int32_t (*note_velocity)();                      // `gridSquareInfo[y][x].averageVelocity`
+	int32_t (*note_velocity)();                      // the held square's `averageVelocity`
 	void (*adjust_note_velocity)(int32_t offset);    // `adjustVelocity`
 	int32_t (*note_probability)();                   // leftmost pressed note's `getProbability()`
 	void (*adjust_note_probability)(int32_t offset); // `adjustNoteProbabilityWithOffset`

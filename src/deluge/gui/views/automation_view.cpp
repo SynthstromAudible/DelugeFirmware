@@ -21,6 +21,7 @@
 #include "gui/colour/colour.h"
 #include "gui/colour/palette.h"
 #include "gui/l10n/l10n.h"
+#include "gui/ui/note_edit_seam.h"
 #include "gui/ui/pad_shortcut_blink.h"
 #include "gui/ui/rename/rename_midi_cc_ui.h"
 #include "gui/ui/root_knobs.h"
@@ -109,6 +110,7 @@
 using namespace deluge;
 
 namespace params = deluge::modulation::params;
+namespace note_edit = deluge::gui::ui::note_edit;
 using deluge::bridge::OwnerPlugin;
 using deluge::bridge::runtimePairOf;
 using deluge::bridge::RuntimeParam;
@@ -217,20 +219,12 @@ PLACE_SDRAM_BSS AutomationView automationView{};
 
 AutomationView::AutomationView() {
 
-	instrumentClipView.numEditPadPresses = 0;
-
-	for (int32_t i = 0; i < kEditPadPressBufferSize; i++) {
-		instrumentClipView.editPadPresses[i].isActive = false;
-	}
-
 	for (int32_t yDisplay = 0; yDisplay < kDisplayHeight; yDisplay++) {
-		instrumentClipView.numEditPadPressesPerNoteRowOnScreen[yDisplay] = 0;
 		instrumentClipView.lastAuditionedVelocityOnScreen[yDisplay] = 255;
 		instrumentClipView.auditionPadIsPressed[yDisplay] = 0;
 	}
 
 	instrumentClipView.auditioningSilently = false;
-	instrumentClipView.timeLastEditPadPress = 0;
 
 	// initialize automation view specific variables
 	interpolation = true;
@@ -1338,7 +1332,7 @@ bool AutomationView::handleHorizontalEncoderButtonAction(bool on, bool isAudioCl
 	// Always let TimelineView clear the held-encoder mode, regardless of shortcut modifiers.
 	if (!on) {
 		if (isUIModeActive(UI_MODE_AUDITIONING)) {
-			instrumentClipView.timeHorizontalKnobLastReleased = AudioEngine::audioSampleTimer;
+			note_edit::horizontal_released();
 		}
 		return true;
 	}
@@ -1664,9 +1658,9 @@ ActionResult AutomationView::handleEditPadAction(ModelStackWithAutoParam* modelS
 	// A pad can still be held when Shift+Clip / Shift+Song returns to the overview.
 	// Retire its registered press even though there is no longer a parameter to edit.
 	if (!velocity && onAutomationOverview()) {
-		for (int32_t i = 0; i < kEditPadPressBufferSize; i++) {
-			auto& press = instrumentClipView.editPadPresses[i];
-			if (press.isActive && press.xDisplay == x && press.yDisplay == y) {
+		for (uint8_t i = 0; i < note_edit::kSlots; i++) {
+			if (const std::optional<note_edit::Press> press = note_edit::at(i);
+			    press && press->x == x && press->y == y) {
 				instrumentClipView.endEditPadPress(i);
 				instrumentClipView.checkIfAllEditPadPressesEnded();
 				break;
@@ -2178,7 +2172,7 @@ ActionResult AutomationView::horizontalEncoderAction(int32_t offset) {
 	// If holding down notes and nothing else is held down, adjust velocity
 	else if (inNoteEditor() && isUIModeActiveExclusively(UI_MODE_NOTES_PRESSED)) {
 		if (automationParamType == AutomationParamType::NOTE_VELOCITY) {
-			if (!instrumentClipView.shouldIgnoreHorizontalScrollKnobActionIfNotAlsoPressedForThisNotePress) {
+			if (!note_edit::turns_blocked(note_edit::Axis::HORIZONTAL)) {
 				instrumentClipView.adjustVelocity(offset);
 				renderDisplay(getCurrentInstrument()->defaultVelocity);
 				uiNeedsRendering(&automationView, 0xFFFFFFFF, 0);
@@ -2264,7 +2258,7 @@ ActionResult AutomationView::verticalEncoderAction(int32_t offset) {
 	// If neither button is pressed, we'll do vertical scrolling
 	else {
 		if (isUIModeWithinRange(verticalScrollUIModes)) {
-			if ((!instrumentClipView.shouldIgnoreVerticalScrollKnobActionIfNotAlsoPressedForThisNotePress
+			if ((!note_edit::turns_blocked(note_edit::Axis::VERTICAL)
 			     || (!isUIModeActive(UI_MODE_NOTES_PRESSED) && !isUIModeActive(UI_MODE_AUDITIONING)))
 			    && (!(isUIModeActive(UI_MODE_NOTES_PRESSED) && inNoteEditor()))) {
 				instrumentClipView.scrollVertical(offset, false, modelStack);
@@ -2349,10 +2343,7 @@ void AutomationView::modEncoderAction(int32_t whichModEncoder, int32_t offset) {
 	bool is_step_editing = isUIModeActive(UI_MODE_NOTES_PRESSED) || padSelectionOn;
 
 	if (is_step_editing) {
-		if ((instrumentClipView.numEditPadPresses > 0
-		     && ((int32_t)(instrumentClipView.timeLastEditPadPress + kEditPadHoldTime - AudioEngine::audioSampleTimer)
-		         < 0))
-		    || padSelectionOn) {
+		if (note_edit::held_long_enough() || padSelectionOn) {
 
 			if (automationEditorLayoutModControllable.automationModEncoderActionForSelectedPad(
 			        modelStackWithParam, whichModEncoder, offset, effectiveLength)) {
@@ -3001,10 +2992,8 @@ void AutomationView::initParameterSelection(bool updateDisplay) {
 
 void AutomationView::endAutomationEditPadPresses() {
 	// Automation records contain value-pad rows, so do not reassess note audition for these rows.
-	for (int32_t i = 0; i < kEditPadPressBufferSize; i++) {
-		if (instrumentClipView.editPadPresses[i].isActive) {
-			instrumentClipView.endEditPadPress(i);
-		}
+	for (uint8_t i = 0; i < note_edit::kSlots; i++) {
+		(void)instrumentClipView.endEditPadPress(i);
 	}
 	instrumentClipView.checkIfAllEditPadPressesEnded();
 }

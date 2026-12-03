@@ -29,6 +29,7 @@
 #include "project/sequence_direction.h"
 
 #include "definitions_cxx.hpp"
+#include "gui/ui/note_edit_seam.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_view.h"
 #include "model/clip/instrument_clip.h"
@@ -67,25 +68,29 @@ bool note_selected() {
 /// @brief `note::Velocity::readCurrentValue` (`origin/main:src/deluge/gui/menu_item/note/velocity.h`): the leftmost
 ///        held pad's average velocity, else the leftmost remembered edit target's intended velocity.
 int32_t note_velocity() {
-	const EditPadPress* selected_press = nullptr;
-	for (const auto& press : instrumentClipView.editPadPresses) {
-		if (press.isActive && (selected_press == nullptr || press.intendedPos < selected_press->intendedPos)) {
-			selected_press = &press;
+	namespace note_edit = deluge::gui::ui::note_edit;
+	std::optional<note_edit::Press> selected_press;
+	std::optional<uint8_t> selected_slot;
+	for (uint8_t slot = 0; slot < note_edit::kSlots; slot++) {
+		const std::optional<note_edit::Press> press = note_edit::at(slot);
+		if (press && (!selected_press || press->pos < selected_press->pos)) {
+			selected_press = press;
+			selected_slot = slot;
 		}
 	}
-	if (selected_press != nullptr) {
-		const auto& square = instrumentClipView.gridSquareInfo[selected_press->yDisplay][selected_press->xDisplay];
+	if (selected_slot.has_value()) {
+		const SquareInfo& square = instrumentClipView.press_square(*selected_slot);
 		if (square.isValid) {
 			return square.averageVelocity;
 		}
 	}
-	auto edit_targets = instrumentClipView.get_note_edit_targets();
-	for (const auto& target : edit_targets) {
-		if (target.isActive && (selected_press == nullptr || target.intendedPos < selected_press->intendedPos)) {
-			selected_press = &target;
+	const InstrumentClipView::NoteEditTargets targets = instrumentClipView.get_note_edit_targets();
+	for (const auto& target : targets.presses) {
+		if (target && (!selected_press || target->pos < selected_press->pos)) {
+			selected_press = target;
 		}
 	}
-	return selected_press != nullptr ? selected_press->intendedVelocity : 0;
+	return selected_press ? selected_press->velocity : 0;
 }
 
 /// @brief `Velocity::selectEncoderAction`'s write, `instrumentClipView.adjustVelocity(offset, false)`

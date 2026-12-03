@@ -25,6 +25,7 @@
 #include "gui/colour/pad_colour.h"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/load/preset_acquirer.h"
+#include "gui/ui/note_edit_seam.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host/shell_host.h"
@@ -309,7 +310,7 @@ doEndMidiLearnPressSession:
 			}
 
 			// If note(s) pressed, adjust note fill
-			if (on && (currentUIMode == UI_MODE_NOTES_PRESSED || instrumentClipView.numEditPadPresses > 0)) {
+			if (on && (currentUIMode == UI_MODE_NOTES_PRESSED || deluge::gui::ui::note_edit::count() > 0)) {
 				instrumentClipView.adjustNoteFillWithOffset(1);
 				return ActionResult::DEALT_WITH;
 			}

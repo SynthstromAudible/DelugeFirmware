@@ -75,12 +75,13 @@ void wireShellClipCloneViews();
 /// @brief Re-read the facts about the root UI that the open menu and the knobs hold: the menu's greyout arm and
 ///        whether the root is the keyboard screen or the automation view (`MenuScene::set_root_facts`), the two
 ///        `ViewState` blocks, and the song the learn, the global controls and the knobs read (a root view ticks the
-///        shell with no guest open). Called whenever the root, or the automation view's editor, changes under the
-///        menu, and when a root view opens.
+///        shell with no guest open); with no song, the note-edit session lets go of what it holds. Called whenever the
+///        root, or the automation view's editor, changes under the menu, and when a root view opens.
 void refreshShellRootFacts();
 
-/// @brief The learn, the global controls and the knobs let go of the song: the UIs are taken down for another, and the
-///        outgoing song is about to be freed. The next root view's open, or the guest's, gives them the new one.
+/// @brief The learn, the global controls and the knobs let go of the song, and the note-edit session of what it holds:
+///        the UIs are taken down for another, and the outgoing song is about to be freed. The next root view's open,
+///        or the guest's, gives them the new one.
 void forgetShellServicesSong();
 
 /// @brief Tell the shared gold knobs (`sharedModKnobs()`) the song and the root view now, before a root view's gesture

@@ -16,6 +16,7 @@
  */
 
 #include "gui/views/automation/editor_layout/note/velocity.h"
+#include "gui/ui/note_edit_seam.h"
 #include "gui/views/instrument_clip_view.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -26,6 +27,8 @@
 // namespace deluge::gui::views::automation::editor_layout::note {
 
 using namespace deluge::gui;
+
+namespace note_edit = deluge::gui::ui::note_edit;
 
 // colours for the velocity editor
 
@@ -159,12 +162,12 @@ void AutomationEditorLayoutNoteVelocity::velocityEditPadAction(ModelStackWithNot
 	bool showNewVelocity = true;
 
 	// check for middle or multi pad press
-	if (velocity && squareInfo.numNotes != 0 && instrumentClipView.numEditPadPresses == 1) {
+	if (velocity && squareInfo.numNotes != 0 && note_edit::count() == 1) {
 		// Find that original press
-		for (int32_t i = 0; i < kEditPadPressBufferSize; i++) {
-			if (instrumentClipView.editPadPresses[i].isActive) {
+		for (uint8_t i = 0; i < note_edit::kSlots; i++) {
+			if (const std::optional<note_edit::Press> press = note_edit::at(i)) {
 				// if found, calculate middle velocity between two velocity pad presses
-				if (instrumentClipView.editPadPresses[i].xDisplay == x) {
+				if (press->x == x) {
 					// the last pad press will have updated the default velocity
 					// so get it as it will be used to calculate average between previous and new velocity
 					int32_t previousVelocity = getCurrentInstrument()->defaultVelocity;
@@ -179,7 +182,7 @@ void AutomationEditorLayoutNoteVelocity::velocityEditPadAction(ModelStackWithNot
 				}
 				// found a second press that isn't in the same column as the first press
 				else {
-					int32_t firstPadX = instrumentClipView.editPadPresses[i].xDisplay;
+					int32_t firstPadX = press->x;
 
 					// get note info on all the squares in the note row
 					noteRow->getRowSquareInfo(effectiveLength, rowSquareInfo);
@@ -365,29 +368,25 @@ void AutomationEditorLayoutNoteVelocity::setVelocity(ModelStackWithNoteRow* mode
 
 	int32_t velocityValue = 0;
 
-	for (int32_t i = 0; i < kEditPadPressBufferSize; i++) {
-		bool foundPadPress = instrumentClipView.editPadPresses[i].isActive;
+	for (uint8_t i = 0; i < note_edit::kSlots; i++) {
+		std::optional<note_edit::Press> press = note_edit::at(i);
 
 		// if we found an active pad press and we're looking for a pad press with a specific xDisplay
 		// see if the active pad press is the one we are looking for
-		if (foundPadPress && (x != kNoSelection)) {
-			foundPadPress = (instrumentClipView.editPadPresses[i].xDisplay == x);
-		}
+		bool foundPadPress = press.has_value() && (x == kNoSelection || press->x == x);
 
 		if (foundPadPress) {
-			instrumentClipView.editPadPresses[i].deleteOnDepress = false;
+			press->delete_on_release = false;
 
 			// Multiple notes in square
-			if (instrumentClipView.editPadPresses[i].isBlurredSquare) {
+			if (press->blurred) {
 
 				uint32_t velocitySumThisSquare = 0;
 				uint32_t numNotesThisSquare = 0;
 
 				// The square's notes, stopping at the row's last: an index past it names no note
-				for (int32_t noteI = noteRow->notes.firstAtOrAfter(instrumentClipView.editPadPresses[i].intendedPos);
-				     noteI < std::ssize(noteRow->notes)
-				     && noteRow->notes[noteI].pos - instrumentClipView.editPadPresses[i].intendedPos
-				            < instrumentClipView.editPadPresses[i].intendedLength;
+				for (int32_t noteI = noteRow->notes.firstAtOrAfter(press->pos);
+				     noteI < std::ssize(noteRow->notes) && noteRow->notes[noteI].pos - press->pos < press->length;
 				     noteI++) {
 					Note* note = &noteRow->notes[noteI];
 					noteRow->changeNotesAcrossAllScreens(note->pos, modelStackWithNoteRow, action,
@@ -405,23 +404,22 @@ void AutomationEditorLayoutNoteVelocity::setVelocity(ModelStackWithNoteRow* mode
 				// Sean: not sure how getting the average when first selecting the note would help because the
 				// average will change based on the velocity adjustment happening here.
 
-				// We're adjusting the intendedVelocity here because this is the velocity that is used to audition
+				// We're adjusting the press's velocity here because this is the velocity that is used to audition
 				// the pad press note so you can hear the velocity changes as you're holding the note down
-				instrumentClipView.editPadPresses[i].intendedVelocity = velocitySumThisSquare / numNotesThisSquare;
+				press->velocity = velocitySumThisSquare / numNotesThisSquare;
 			}
 
 			// Only one note in square
 			else {
-				// We're adjusting the intendedVelocity here because this is the velocity that is used to audition
+				// We're adjusting the press's velocity here because this is the velocity that is used to audition
 				// the pad press note so you can hear the velocity changes as you're holding the note down
-				instrumentClipView.editPadPresses[i].intendedVelocity = newVelocity;
-				noteRow->changeNotesAcrossAllScreens(instrumentClipView.editPadPresses[i].intendedPos,
-				                                     modelStackWithNoteRow, action, CORRESPONDING_NOTES_SET_VELOCITY,
-				                                     newVelocity);
+				press->velocity = newVelocity;
+				noteRow->changeNotesAcrossAllScreens(press->pos, modelStackWithNoteRow, action,
+				                                     CORRESPONDING_NOTES_SET_VELOCITY, newVelocity);
 
-				instrumentClipView.updateVelocityValue(velocityValue,
-				                                       instrumentClipView.editPadPresses[i].intendedVelocity);
+				instrumentClipView.updateVelocityValue(velocityValue, press->velocity);
 			}
+			note_edit::update(i, *press);
 		}
 	}
 

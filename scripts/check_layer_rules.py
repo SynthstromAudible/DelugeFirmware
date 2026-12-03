@@ -282,6 +282,15 @@ LEGACY_PORT_SEAMS = (
     # The one declaration of the shared `ModKnobs` (`sharedModKnobs()`), defined in `shell_guest_services.cpp`. Its
     # own header because it names the port's type, which `shell_guest_services.h` must not.
     "src/deluge/gui/ui/shell_guest_knobs.h",
+    # The one declaration of the shared `NoteEditSession` (`sharedNoteEditSession()`), defined in
+    # `shell_guest_services.cpp`, on `shell_guest_knobs.h`'s terms: its own header because it names the service's type.
+    "src/deluge/gui/ui/shell_guest_note_session.h",
+    # The legacy clip views' way into that session: the edit pads they hold. It names the session and its `EditPress`
+    # because it converts the views' plain `Press` to and from them, and `shellRuntime()` for the clock the session's
+    # times are on. Its HEADER (`note_edit_seam.h`) is deliberately NOT listed: it names no `ui/scenes/` type -- `Press`
+    # and `Axis` are its own, held equal to the session's by `static_assert`s here -- so `instrument_clip_view.cpp`
+    # and `automation_view.cpp` include it without an exclusion, and this seam too is one translation unit wide.
+    "src/deluge/gui/ui/note_edit_seam.cpp",
     # The ports' host half: one file per port the scenes read or write through (`ui/scenes/bind/ports/`), and the one
     # `host_ports()` built from them. They name the port types because they ARE their implementations on this side of
     # the wall, and the legacy runtime objects the ports answer from (the audio engine, the card's loads, the UI

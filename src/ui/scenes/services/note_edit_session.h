@@ -70,7 +70,7 @@ public:
 	/// @name Presses
 	/// @{
 	/// @brief Hold @p press. The first press of a hold stamps the hold's start and unblocks both axes; any press
-	///        unblocks the vertical axis.
+	///        unblocks the vertical axis. A press refused because every slot is held is still the latest press.
 	/// @return Its slot; none when every slot is held.
 	[[nodiscard]] std::optional<PressSlot> press(const EditPress& press);
 	/// @brief Let go of the press in @p slot. @return What it held; none for an empty slot.

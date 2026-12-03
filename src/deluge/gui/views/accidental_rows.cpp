@@ -17,11 +17,14 @@
 
 #include "gui/views/accidental_rows.h"
 
+#include "gui/ui/note_edit_seam.h"
 #include "gui/views/instrument_clip_view.h"
 #include "model/clip/instrument_clip.h"
 #include "model/note/note_row.h"
 #include "model/output.h"
 #include "model/song/song.h"
+
+namespace note_edit = deluge::gui::ui::note_edit;
 
 namespace {
 
@@ -86,29 +89,29 @@ std::optional<int16_t> AccidentalRows::Layout::pressedHiddenYNote(int32_t yDispl
 	return static_cast<int16_t>(pressed);
 }
 
-NoteRow* AccidentalRows::noteRowForPress(const EditPadPress& press, int32_t* getIndex) {
-	if (press.yNoteOverride) {
-		return getCurrentInstrumentClip()->getNoteRowForYNote(*press.yNoteOverride, getIndex);
+NoteRow* AccidentalRows::noteRowForPress(const note_edit::Press& press, int32_t* getIndex) {
+	if (press.accidental_pitch) {
+		return getCurrentInstrumentClip()->getNoteRowForYNote(*press.accidental_pitch, getIndex);
 	}
-	return getCurrentInstrumentClip()->getNoteRowOnScreen(press.yDisplay, currentSong, getIndex);
+	return getCurrentInstrumentClip()->getNoteRowOnScreen(press.y, currentSong, getIndex);
 }
 
-ModelStackWithNoteRow* AccidentalRows::noteRowForPress(const EditPadPress& press,
+ModelStackWithNoteRow* AccidentalRows::noteRowForPress(const note_edit::Press& press,
                                                        ModelStackWithTimelineCounter* modelStack) {
-	if (press.yNoteOverride) {
-		return getCurrentInstrumentClip()->getNoteRowForYNote(*press.yNoteOverride, modelStack);
+	if (press.accidental_pitch) {
+		return getCurrentInstrumentClip()->getNoteRowForYNote(*press.accidental_pitch, modelStack);
 	}
-	return getCurrentInstrumentClip()->getNoteRowOnScreen(press.yDisplay, modelStack);
+	return getCurrentInstrumentClip()->getNoteRowOnScreen(press.y, modelStack);
 }
 
-int32_t AccidentalRows::auditionYNote(bool on, uint8_t yDisplay, int32_t yNoteOfRow,
-                                      std::span<const EditPadPress> presses) {
+int32_t AccidentalRows::auditionYNote(bool on, uint8_t yDisplay, int32_t yNoteOfRow) {
 	std::optional<int16_t>& auditioned = auditionedHiddenYNote_[yDisplay];
 	if (on) {
 		auditioned.reset();
-		for (const EditPadPress& press : presses) {
-			if (press.isActive && press.yDisplay == yDisplay && press.yNoteOverride) {
-				auditioned = press.yNoteOverride;
+		for (uint8_t slot = 0; slot < note_edit::kSlots; slot++) {
+			const std::optional<note_edit::Press> press = note_edit::at(slot);
+			if (press && press->y == yDisplay && press->accidental_pitch) {
+				auditioned = press->accidental_pitch;
 				break;
 			}
 		}

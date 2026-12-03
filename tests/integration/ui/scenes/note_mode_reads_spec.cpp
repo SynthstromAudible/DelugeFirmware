@@ -19,6 +19,7 @@
 /// arm starts an `initiateXZoom` animation), `notify_drain.cpp`'s playback re-dispatch (it needs a
 /// playback-state edge), and `note_row.cpp`'s render read (it is inside `NoteRow::renderRow`).
 
+#include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_note_mode.h"
 #include "project/iterance.h"
 #include "project/note_probability.h"
@@ -204,7 +205,7 @@ struct LegacyViewGuard {
 
 	~LegacyViewGuard() {
 		for (const Square& sq : pressed) {
-			if (instrumentClipView.numEditPadPresses > 0) {
+			if (deluge::gui::ui::note_edit::count() > 0) {
 				instrumentClipView.editPadAction(false, sq.y, sq.x, currentSong->persistentView.xZoom[NAVIGATION_CLIP]);
 			}
 		}
@@ -369,7 +370,9 @@ describe note_mode_reads_note_editor("the note editor's handlers' own menu calls
 		expect(menu_scene().state().depth).to_equal(uint8_t{1});
 		expect(menu_scene().focused()).to_equal(&nodes::note_editor_probability);
 		expect(menu_on_guest_stack()).to_be_true();
-		expect(std::ranges::any_of(instrumentClipView.get_note_edit_targets(), &EditPadPress::isActive)).to_be_true();
+		expect(std::ranges::any_of(instrumentClipView.get_note_edit_targets().presses,
+		                           [](const auto& p) { return p.has_value(); }))
+		    .to_be_true();
 	});
 
 	it("a vertical turn at the root neither goes up nor closes", _ {
@@ -427,8 +430,8 @@ describe note_mode_reads_note_editor("the note editor's handlers' own menu calls
 		guest::noteModeLegacyCalls().noteEditorEditPad(1, 0, 1);
 		legacy.pressed.push_back({1, 0});
 
-		expect(std::ranges::any_of(instrumentClipView.get_note_edit_targets(),
-		                            [](const EditPadPress& p) { return p.xDisplay == 1; }))
+		expect(std::ranges::any_of(instrumentClipView.get_note_edit_targets().presses,
+		                           [](const auto& p) { return p.has_value() && p->x == 1; }))
 		    .to_be_true();
 		expect(menu_scene().state().edit_int).to_equal(int32_t{10});
 	});
@@ -604,7 +607,9 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 		LegacyViewGuard::audition_row(0);
 		expect(open_note_mode_over_clip_view(fx, Root::NoteRowEditor)).to_be_true();
 		menu_scene().enter_submenu(nodes::note_row_probability);
-		expect(std::ranges::none_of(instrumentClipView.get_note_edit_targets(), &EditPadPress::isActive)).to_be_true();
+		expect(std::ranges::none_of(instrumentClipView.get_note_edit_targets().presses,
+		                            [](const auto& p) { return p.has_value(); }))
+		    .to_be_true();
 		deluge::ui::scenes::spec::PopupCapture popups;
 
 		// The port directly, not through the pad handler: every real press that holds a note also selects it

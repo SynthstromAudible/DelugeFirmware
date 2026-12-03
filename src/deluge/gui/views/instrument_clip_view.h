@@ -18,6 +18,8 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
+#include "gui/ui/note_edit_seam.h"
+#include "gui/ui/shell_clock.h"
 #include "gui/views/accidental_rows.h"
 #include "gui/views/clip_view.h"
 #include "hid/button.h"
@@ -28,6 +30,7 @@
 #include "project/iterance.h"
 #include "project/note_address.h"
 #include "util/c_string.h"
+#include <array>
 #include <optional>
 #include <span>
 
@@ -51,30 +54,8 @@ using deluge::project::ParamNode;
 class ModelStackWithTimelineCounter;
 class ModelStackWithNoteRow;
 
-struct EditPadPress {
-	bool isActive{};
-	uint8_t yDisplay{};
-	uint8_t xDisplay{};
-	bool deleteOnDepress{}; // Can also mean to delete tail
-	uint8_t intendedVelocity{};
-	uint8_t intendedProbability{};
-	deluge::project::Iterance intendedIterance;
-	uint8_t intendedFill{};
-	bool deleteOnScroll{};
-	bool isBlurredSquare{};
-	bool mpeCachedYet{};
-	StolenParamNodes stolenMPE[kNumExpressionDimensions]{};
-	uint32_t intendedPos{};    // For "blurred squares", means start of square
-	uint32_t intendedLength{}; // For "blurred squares", means length of square
-	/// If set, the press is on the NoteRow of this pitch (an accidental hidden behind yDisplay, see AccidentalRows)
-	/// rather than on the NoteRow shown at yDisplay.
-	std::optional<int16_t> yNoteOverride;
-};
-
-/// How long an edit pad must have been down to count as held rather than part of a quick tap or chord: 80 ms, in
-/// samples (about 44 per ms). Only once held does another press to its right on the same row edit the note's length,
-/// and do the mod encoders edit the held step's automation.
-constexpr int32_t kEditPadHoldTime = 80 * 44;
+/// @brief How long after the last press a release still counts as a tap: `kShortPressTime` on the shell's clock.
+inline constexpr uint32_t kEditPadTapMs = kShortPressTime / deluge::gui::ui::SampleClockMs::kSamplesPerMs;
 
 #define MPE_RECORD_LENGTH_FOR_NOTE_EDITING 3
 #define MPE_RECORD_INTERVAL_TIME (kSampleRate >> 2) // 250ms
@@ -187,6 +168,7 @@ public:
 	AccidentalRows accidentalRows{};
 
 	/// OTHER uncategorized (yet)
+	/// @return The column of a press held on pad row @p yDisplay; 0 when none is.
 	uint8_t getEditPadPressXDisplayOnScreen(uint8_t yDisplay);
 	void editPadAction(bool state, uint8_t yDisplay, uint8_t xDisplay, uint32_t xZoom);
 	void mutePadPress(uint8_t yDisplay);
@@ -319,7 +301,12 @@ public:
 	void someAuditioningHasEnded(bool recalculateLastAuditionedNoteOnScreen);
 	bool getAffectEntire() override;
 	void checkIfAllEditPadPressesEnded(bool mayRenderSidebar = true);
-	void endEditPadPress(uint8_t i);
+	/// @brief Hold @p press, its slot's caches emptied for it.
+	/// @return Its slot; none when every slot is held.
+	std::optional<uint8_t> begin_edit_pad_press(const deluge::gui::ui::note_edit::Press& press);
+	/// @brief Let go of the press in @p slot, freeing what its slot's caches hold.
+	/// @return What it held; none for an empty slot.
+	std::optional<deluge::gui::ui::note_edit::Press> endEditPadPress(uint8_t slot);
 	void endAllEditPadPresses();
 	void copyAutomation(int32_t whichModEncoder, int32_t navSysId = NAVIGATION_CLIP);
 	void pasteAutomation(int32_t whichModEncoder, int32_t navSysId = NAVIGATION_CLIP);
@@ -340,19 +327,9 @@ public:
 	uint32_t mpeRecordLastUpdateTime{};
 
 	// made these public so they can be accessed by the automation clip view
-	EditPadPress editPadPresses[kEditPadPressBufferSize];
 	uint8_t lastAuditionedVelocityOnScreen[kDisplayHeight]{}; // 255 seems to mean none
 	uint8_t auditionPadIsPressed[kDisplayHeight]{};
-	uint8_t numEditPadPressesPerNoteRowOnScreen[kDisplayHeight]{};
 	uint8_t lastAuditionedYDisplay{};
-	uint8_t numEditPadPresses;
-	uint32_t timeLastEditPadPress;
-	uint32_t timeFirstEditPadPress{};
-	// Only to be looked at if shouldIgnoreHorizontalScrollKnobActionIfNotAlsoPressedForThisNotePress is true after they
-	// rotated a NoteRow and might now be wanting to instead edit its length after releasing the knob
-	uint32_t timeHorizontalKnobLastReleased{};
-	bool shouldIgnoreVerticalScrollKnobActionIfNotAlsoPressedForThisNotePress{};
-	bool shouldIgnoreHorizontalScrollKnobActionIfNotAlsoPressedForThisNotePress{};
 	// Because in this case we can assume that if they press a main pad while auditioning, they're not intending to do
 	// that shortcut into the SoundEditor!
 	bool editedAnyPerNoteRowStuffSinceAuditioningBegan{};
@@ -362,9 +339,18 @@ public:
 	UIType getUIType() override { return UIType::INSTRUMENT_CLIP; }
 	UIModControllableContext getUIModControllableContext() override { return UIModControllableContext::CLIP; }
 
+	/// @brief The presses a note edit acts on, copied: the held ones, or with none held in the note editor the
+	///        remembered ones (a slot whose note has gone is empty).
+	struct NoteEditTargets {
+		std::array<std::optional<deluge::gui::ui::note_edit::Press>, deluge::gui::ui::note_edit::kSlots> presses{};
+		bool held = true; ///< the held presses; else the remembered ones
+	};
+
 	// note editor
 	bool enterNoteEditor();
-	std::span<EditPadPress> get_note_edit_targets();
+	NoteEditTargets get_note_edit_targets();
+	/// @brief Put @p targets back where `get_note_edit_targets()` copied them from.
+	void store_note_edit_targets(const NoteEditTargets& targets);
 	void exitNoteEditor();
 	void handleNoteEditorEditPadAction(int32_t x, int32_t y, int32_t on);
 	void deselectNoteAndGoUpOneLevel();
@@ -372,7 +358,9 @@ public:
 	ActionResult handleNoteEditorHorizontalEncoderAction(int32_t offset);
 	ActionResult handleNoteEditorButtonAction(deluge::hid::Button b, bool on);
 
-	SquareInfo gridSquareInfo[kDisplayHeight][kDisplayWidth]{};
+	/// @return The square under the press in @p slot, as read when the press or an edit last read its row; not valid
+	///         for an empty slot.
+	[[nodiscard]] const SquareInfo& press_square(uint8_t slot) const { return press_squares_[slot]; }
 
 	// adjust note parameters
 	void adjustVelocity(int32_t velocityChange, bool display_value = true);
@@ -447,6 +435,20 @@ public:
 	SoundDrum* createDrumForRow(ModelStackWithNoteRow* modelStack, bool doRecording);
 
 private:
+	/// @brief A held press's note's MPE, taken up while a vertical scroll carries the note to another row.
+	struct MpeCapture {
+		std::array<StolenParamNodes, kNumExpressionDimensions> stolen{};
+		bool cached = false; ///< the note's MPE has been taken up
+	};
+	/// Per press slot; emptied when the slot's press begins and freed when it ends.
+	std::array<MpeCapture, kEditPadPressBufferSize> mpe_capture_{};
+	/// Per press slot, the square under the press; invalid while the slot is empty.
+	std::array<SquareInfo, kEditPadPressBufferSize> press_squares_{};
+	/// @brief Free what @p slot's MPE capture holds and empty its square.
+	void clear_press_caches(uint8_t slot);
+	/// @brief Read @p noteRow's squares into the square of every press held on pad row @p yDisplay.
+	void read_press_squares(NoteRow& noteRow, int32_t effectiveLength, uint8_t yDisplay);
+
 	bool doneAnyNudgingSinceFirstEditPadPress{};
 	bool offsettingNudgeNumberDisplay{};
 
@@ -474,8 +476,9 @@ private:
 	// note editor functions
 	// note editor selected / remembered note targets
 	Note* get_remembered_note(int32_t selection_index = -1);
-	ModelStackWithNoteRow* get_note_edit_row(ModelStackWithTimelineCounter* model_stack, const EditPadPress& target);
-	EditPadPress remembered_notes[kEditPadPressBufferSize]{};
+	ModelStackWithNoteRow* get_note_edit_row(ModelStackWithTimelineCounter* model_stack, const NoteEditTargets& targets,
+	                                         uint8_t slot);
+	std::array<deluge::gui::ui::note_edit::Press, deluge::gui::ui::note_edit::kSlots> remembered_notes{};
 	/// The rows the remembered presses are on, by address: a row keeps its remembered press across a move.
 	std::optional<deluge::project::NoteRowAddress> remembered_rows[kEditPadPressBufferSize]{};
 	/// @brief The current clip's row the remembered press @p selection_index is on, and its place there; nullptr when

@@ -61,6 +61,18 @@ describe note_edit_presses("services::NoteEditSession presses", ${
 		expect(s.press(note(9, 0, 100)).has_value()).to_be_false();
 	});
 
+	it("takes a refused press as the latest press, holding nothing more", _ {
+		NoteEditSession s;
+		for (uint8_t i = 0; i < kMaxEditPresses; ++i) {
+			(void)s.press(note(i, 0, 100));
+		}
+		(void)s.press(note(9, 0, 150));
+		expect(s.count()).to_equal(size_t{kMaxEditPresses});
+		expect(s.last_press_ms()).to_equal(std::optional<uint32_t>{150});
+		expect(s.first_press_ms()).to_equal(std::optional<uint32_t>{100});
+		expect(s.held_long_enough(150 + kEditPadHoldMs - 1)).to_be_false();
+	});
+
 	it("finds the leftmost press by column, then slot", _ {
 		NoteEditSession s;
 		(void)s.press(note(5, 2, 0));

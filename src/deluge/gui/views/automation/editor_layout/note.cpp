@@ -120,7 +120,7 @@ std::string AutomationEditorLayoutNote::getNoteRowName(NoteRow* noteRow, bool is
 
 // note edit pad action
 // handles single and multi pad presses for note parameter editing (e.g. velocity)
-// stores pad presses in the EditPadPresses struct of the instrument clip view
+// holds pad presses in the note-edit session, through the instrument clip view
 void AutomationEditorLayoutNote::noteEditPadAction(ModelStackWithNoteRow* modelStackWithNoteRow, NoteRow* noteRow,
                                                    InstrumentClip* clip, int32_t x, int32_t y, int32_t velocity,
                                                    int32_t effectiveLength, SquareInfo& squareInfo) {

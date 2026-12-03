@@ -27,6 +27,8 @@ project::NoteSpan span_of(const EditPress& press) {
 std::optional<PressSlot> NoteEditSession::press(const EditPress& press) {
 	const auto free_slot = std::ranges::find_if(presses_, [](const auto& held) { return !held.has_value(); });
 	if (free_slot == presses_.end()) {
+		// Refused for want of a slot, it is still the latest press: the hold and tap tests count from it.
+		last_press_ms_ = press.pressed_ms;
 		return std::nullopt;
 	}
 	const bool first_of_hold = count() == 0;

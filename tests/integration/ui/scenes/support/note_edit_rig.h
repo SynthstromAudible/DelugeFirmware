@@ -19,6 +19,7 @@
 
 #include "base/notify/notice_queue.h"
 #include "gui/ui/pad_shortcut_blink.h"
+#include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_host/session_model.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host_ui.h"
@@ -64,6 +65,7 @@
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/registry.h"
+#include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/session/session_scene.h"
 #include "ui/widgets/core/input.h"
 #include "unit/ui/gfx/support/pbm.h"
@@ -282,8 +284,9 @@ inline constexpr std::array<uint8_t, 3> kKitRows{0, 1, 2};
 		}
 	}
 	return std::format("presses={} held={:02x} sel={} drum={} mode={:x} root={} ui={} auto={} clip={}",
-	                   instrumentClipView.numEditPadPresses, held, instrumentClipView.lastAuditionedYDisplay, drum,
-	                   currentUIMode, ui_letter(getRootUI()), ui_letter(getCurrentUI()), editor, current);
+	                   deluge::gui::ui::sharedNoteEditSession().count(), held,
+	                   instrumentClipView.lastAuditionedYDisplay, drum, currentUIMode, ui_letter(getRootUI()),
+	                   ui_letter(getCurrentUI()), editor, current);
 }
 
 /// @brief The transition store's rows 0-9 (the eight a clip's frame fills and the off-screen row on either side), one a
