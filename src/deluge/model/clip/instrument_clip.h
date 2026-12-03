@@ -232,6 +232,9 @@ public:
 	///        a row that is gone.
 	/// @return The row; null for a kit clip, a y another row holds, or no room.
 	NoteRow* make_row_at(int32_t y, deluge::project::NoteRowId id);
+	/// @brief [interaction] Makes a melodic row at @p y under a new id: a write that needs a row where none is.
+	/// @return The row; null for a kit clip, a y another row holds, or no room.
+	NoteRow* make_row_at(int32_t y);
 	int16_t getTopYNote();
 	int16_t getBottomYNote();
 	uint32_t getWrapEditLevel();

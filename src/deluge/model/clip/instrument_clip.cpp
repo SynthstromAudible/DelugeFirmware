@@ -1398,6 +1398,20 @@ NoteRow* InstrumentClip::attachNoteRow(NoteRow&& row, std::optional<deluge::proj
 	return &noteRows[at];
 }
 
+NoteRow* InstrumentClip::make_row_at(int32_t y) {
+	if (output != nullptr && output->type == OutputType::KIT) {
+		return nullptr;
+	}
+	if (getNoteRowForYNote(y) != nullptr) {
+		return nullptr;
+	}
+	NoteRow* row = noteRows.insertNoteRowAtY(y);
+	if (row != nullptr) {
+		bindNoteRowStructure(*row);
+	}
+	return row;
+}
+
 NoteRow* InstrumentClip::make_row_at(int32_t y, deluge::project::NoteRowId id) {
 	if (output != nullptr && output->type == OutputType::KIT) {
 		return nullptr; // a kit row comes back with its drum, by its own Edit

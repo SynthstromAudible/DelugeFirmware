@@ -1,0 +1,30 @@
+#include "model/edits/row_mute.h"
+
+#include "model/clip/instrument_clip.h"
+#include "model/model_stack.h"
+#include "model/note/note_row.h"
+#include "model/project_bridge/row_stack.h"
+#include "model/project_bridge/row_target.h"
+#include "model/song/song.h"
+#include "playback/playback_handler.h"
+
+namespace deluge::edits {
+
+std::expected<Inverse, Error> SetRowMute::apply(Context& ctx) {
+	const std::optional<bridge::RowTarget> target = bridge::row_target(ctx.song, row_);
+	if (!target) {
+		return std::unexpected(Error::BUG);
+	}
+	const bool was = target->row->muted();
+	if (was != muted_) {
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithNoteRow* stack = bridge::row_stack_of(memory, ctx.song, *target->clip, *target->row);
+		if (stack == nullptr) {
+			return std::unexpected(Error::BUG);
+		}
+		target->row->toggleMute(stack, playbackHandler.isEitherClockActive() && ctx.song.isClipActive(target->clip));
+	}
+	return make_inverse<SetRowMute>(row_, was);
+}
+
+} // namespace deluge::edits

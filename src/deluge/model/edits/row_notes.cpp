@@ -28,6 +28,7 @@
 #include "model/topology/track_table.h"
 #include "util/exceptions.h"
 
+#include <algorithm>
 #include <utility>
 
 namespace deluge::edits {
@@ -73,27 +74,31 @@ SetRowNotes::SetRowNotes(project::NoteRowAddress address, int32_t y, bool kit, N
       run_tag_(run_tag) {
 }
 
-std::expected<Inverse, Error> SetRowNotes::apply(Context& ctx) {
-	::InstrumentClip* clip = bridge::instrument_clip_at(ctx.song, address_.clip);
+std::optional<bridge::RowTarget> row_or_remade(Context& ctx, project::NoteRowAddress address, int32_t y, bool kit) {
+	::InstrumentClip* clip = bridge::instrument_clip_at(ctx.song, address.clip);
 	if (clip == nullptr) {
-		return std::unexpected(Error::BUG);
+		return std::nullopt;
 	}
-	std::optional<bridge::RowTarget> target = bridge::row_target(ctx.song, address_);
+	if (std::optional<bridge::RowTarget> target = bridge::row_target(ctx.song, address)) {
+		return target;
+	}
+	if (kit) {
+		return std::nullopt;
+	}
+	{
+		// A row made is a structural write: the records and the render's table take it at once
+		model::RecordOperation operation{ctx.song};
+		if (clip->make_row_at(y, address.row) == nullptr) {
+			return std::nullopt; // another row holds its y: never two rows at one
+		}
+	}
+	return bridge::row_target(ctx.song, address);
+}
+
+std::expected<Inverse, Error> SetRowNotes::apply(Context& ctx) {
+	std::optional<bridge::RowTarget> target = row_or_remade(ctx, address_, y_, kit_);
 	if (!target) {
-		if (kit_) {
-			return std::unexpected(Error::BUG);
-		}
-		{
-			// A row made is a structural write: the records and the render's table take it at once
-			model::RecordOperation operation{ctx.song};
-			if (clip->make_row_at(y_, address_.row) == nullptr) {
-				return std::unexpected(Error::BUG); // another row holds its y: never two rows at one
-			}
-		}
-		target = bridge::row_target(ctx.song, address_);
-		if (!target) {
-			return std::unexpected(Error::BUG);
-		}
+		return std::unexpected(Error::BUG);
 	}
 	// The row's notes now go to the inverse and these into the row: moved, so an undo never needs room
 	NoteVector before;
@@ -121,6 +126,76 @@ std::expected<Inverse, Error> SetRowNotes::apply(Context& ctx) {
 
 std::size_t SetRowNotes::memory_bytes() const noexcept {
 	return sizeof(*this) + notes_.capacity() * sizeof(Note);
+}
+
+Inverse SetRowsNotes::of(::InstrumentClip& clip, std::span<const project::NoteRowId> ids) {
+	const bool kit = clip.output != nullptr && clip.output->type == OutputType::KIT;
+	std::vector<Row> rows;
+	try {
+		for (const project::NoteRowId id : ids) {
+			if (std::ranges::contains(rows, id, &Row::id)) {
+				continue; // a row both a source and a destination: once
+			}
+			int32_t place = 0;
+			if (NoteRow* row = clip.find_row(id, &place)) {
+				rows.push_back(Row{.id = id, .y = clip.getNoteRowId(row, place), .kit = kit, .notes = row->notes});
+			}
+		}
+	} catch (deluge::exception&) {
+		return Inverse{};
+	}
+	return make_inverse<SetRowsNotes>(project::ClipAddress{clip.id()}, std::move(rows));
+}
+
+Inverse SetRowsNotes::of_all(::InstrumentClip& clip) {
+	std::vector<project::NoteRowId> ids;
+	for (NoteRow& row : clip.noteRows) {
+		if (const std::optional<project::NoteRowId> id = row.row_id()) {
+			ids.push_back(*id);
+		}
+	}
+	return of(clip, ids);
+}
+
+std::expected<Inverse, Error> SetRowsNotes::apply(Context& ctx) {
+	if (rows_.empty()) {
+		return make_inverse<SetRowsNotes>(clip_);
+	}
+	// Every row first: refused, nothing has changed
+	std::vector<bridge::RowTarget> targets;
+	targets.reserve(rows_.size());
+	for (const Row& row : rows_) {
+		std::optional<bridge::RowTarget> target = row_or_remade(
+		    ctx, project::NoteRowAddress{.clip = project::ClipId{clip_.clip_id}, .row = row.id}, row.y, row.kit);
+		if (!target) {
+			return std::unexpected(Error::BUG);
+		}
+		targets.push_back(*target);
+	}
+	// A remade row may have moved the others: resolve again once all are had
+	std::vector<Row> before;
+	before.reserve(rows_.size());
+	for (Row& row : rows_) {
+		std::optional<bridge::RowTarget> target = bridge::row_target(
+		    ctx.song, project::NoteRowAddress{.clip = project::ClipId{clip_.clip_id}, .row = row.id});
+		if (!target) {
+			return std::unexpected(Error::BUG);
+		}
+		Row was{.id = row.id, .y = target->y, .kit = row.kit, .notes = {}};
+		was.notes.swap(target->row->notes);
+		target->row->notes.swap(row.notes);
+		before.push_back(std::move(was));
+		target->clip->expectEvent();
+	}
+	return make_inverse<SetRowsNotes>(clip_, std::move(before));
+}
+
+std::size_t SetRowsNotes::memory_bytes() const noexcept {
+	std::size_t bytes = sizeof(*this) + rows_.capacity() * sizeof(Row);
+	for (const Row& row : rows_) {
+		bytes += row.notes.capacity() * sizeof(Note);
+	}
+	return bytes;
 }
 
 uint64_t SetRowNotes::merge_scope() const noexcept {
