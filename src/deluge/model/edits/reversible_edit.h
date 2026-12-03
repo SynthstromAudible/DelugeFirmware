@@ -32,6 +32,9 @@ using Inverse = std::unique_ptr<ReversibleEdit, InverseDelete>;
 enum class MergeKey : uint8_t {
 	SWING,          ///< The swing amount: a knob turned on and on is one step.
 	MIDI_TRANSPOSE, ///< A run of MIDI transposes: one step, its inverse growing to cover the run (ChangeScale).
+	ROW_NOTES,      ///< A run of edits of one row's notes: the step keeps the oldest snapshot (scoped by row).
+	ROW_SHIFT,      ///< A run of one row's rotations: one inverse, its amount the run's (scoped by row).
+	CLIP_SHIFT,     ///< A run of one clip's shifts: one inverse, its amount the run's (scoped by clip).
 };
 
 /// @brief An Edit that applies and returns its own inverse, as model data.
@@ -60,6 +63,13 @@ public:
 	///        alone still undoes both. The default keeps this one as it is: its state is the oldest, all undo needs.
 	/// @return False when there was no room: the step can then no longer undo exactly.
 	[[nodiscard]] virtual bool absorb(ReversibleEdit& /*newer*/) { return true; }
+	/// @return What the merge key is scoped to (a row or a clip, packed): edits merge only with the same key and scope.
+	[[nodiscard]] virtual uint64_t merge_scope() const noexcept { return 0; }
+	/// @return Whether a run of this edit cancels its step once the run's turns sum to none (a turn and its opposite),
+	///         as the views' turning gestures always have.
+	[[nodiscard]] virtual bool cancels_on_return() const noexcept { return false; }
+	/// @return Whether this inverse, having absorbed a run, undoes a run whose turns sum to none.
+	[[nodiscard]] virtual bool run_returned() const noexcept { return false; }
 };
 
 /// @brief Makes an inverse in SDRAM.
@@ -92,6 +102,9 @@ template <std::derived_from<ReversibleEdit> T, class... Args>
 /// @return The edit's error, with nothing changed; or Error::NONE.
 [[nodiscard]] Error apply(Context& ctx, ReversibleEdit& edit, Action* step);
 
+/// @return The inverse in @p step that edits keyed @p key and scoped @p scope merge into (a run's oldest), or null.
+[[nodiscard]] ReversibleEdit* run_in_step(const Action& step, MergeKey key, uint64_t scope);
+
 /// @brief The undo step a gesture's edit records into: what ActionLogger::getNewAction() is asked for.
 struct StepOpening {
 	ActionType type;         ///< The step's type.
@@ -99,6 +112,9 @@ struct StepOpening {
 	/// When no step can open (a menu is up, the arrangement records), break the history rather than leave the edit
 	/// with no undo while older steps stay: for an edit after which older steps would undo onto the wrong things.
 	bool break_history_without_step = false;
+	/// Join the newest step of this type only when it already holds this edit's run (its merge key and scope); else
+	/// close it and open another: a run of turns on one row or clip is one step, another row's or clip's its own.
+	bool join_same_scope_only = false;
 };
 
 /// @brief As apply(Context&, ReversibleEdit&, Action*), opening the step after the take's values are committed.

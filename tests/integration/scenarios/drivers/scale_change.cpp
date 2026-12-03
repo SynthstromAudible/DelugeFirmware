@@ -328,16 +328,18 @@ void a_merge_detaches_the_merged_away_row_whole() {
 	clip->noteRows[1].notes[0].pos = 48;
 	clip->noteRows[1].setMuted(true);
 	clip->noteRows[1].setLoopLengthIfIndependent(96);
-	std::vector<NoteRow> detached;
+	const std::optional<deluge::project::NoteRowId> merged_id = clip->noteRows[1].row_id();
+	std::vector<DetachedRow> detached;
 	const deluge::music::ScaleChange sharpen = deluge::music::degree_change(kMajor, 3, 1);
 	const auto restructured =
 	    NoteRegrouper{*clip, at.stack}.regroup(sharpen, deluge::music::AccidentalHandling::KeepPitch, 0, &detached);
 	check(restructured.has_value() && *restructured, "sharpening F restructures the rows");
 	check(detached.size() == 1, "one row is merged away");
 	if (detached.size() == 1) {
-		check(detached[0].muted() && detached[0].loopLengthIfIndependent() == 96,
+		check(detached[0].row.muted() && detached[0].row.loopLengthIfIndependent() == 96,
 		      "the merged-away F# row keeps its mute and its own length");
-		check(detached[0].docNoteRow_ == nullptr, "and is unbound from the document");
+		check(detached[0].row.docNoteRow_ == nullptr, "and is unbound from the document");
+		check(merged_id.has_value() && detached[0].id == merged_id, "and keeps the id it held, for its undo");
 	}
 	check(std::ssize(clip->noteRows) == 1, "the F row survives, now on F#");
 }

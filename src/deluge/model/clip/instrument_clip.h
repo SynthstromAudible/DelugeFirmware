@@ -35,6 +35,7 @@
 #include <atomic>
 #include <string>
 
+struct DetachedRow;
 class Song;
 
 class NoteRow;
@@ -99,7 +100,7 @@ public:
 	std::expected<bool, Error> replaceMusicalMode(const ScaleChange& changes, ModelStackWithTimelineCounter* modelStack,
 	                                              deluge::music::AccidentalHandling accidentalHandling,
 	                                              int32_t pendingTranspose = 0,
-	                                              std::vector<NoteRow>* detached = nullptr);
+	                                              std::vector<DetachedRow>* detached = nullptr);
 	/// Adds, as intervals above @p key's root, every pitch this clip has notes on. Changes nothing.
 	void seeWhatNotesWithinOctaveArePresent(NoteSet&, MusicalKey) const;
 	/// @brief Like seeWhatNotesWithinOctaveArePresent(), but adds what each note hangs off rather than its pitch: its
@@ -116,7 +117,7 @@ public:
 	/// A scale clip nudged by scale degrees moves its notes as a scale change does (accidentals follow their anchor,
 	/// rows may merge, the merged-away ones into @p detached when given).
 	bool nudgeNotesVertically(int32_t direction, VerticalNudgeType, ModelStackWithTimelineCounter* modelStack,
-	                          std::vector<NoteRow>* detached = nullptr);
+	                          std::vector<DetachedRow>* detached = nullptr);
 	void expectNoFurtherTicks(Song* song, bool actuallySoundChange = true) override;
 	Error clone(ModelStackWithTimelineCounter* modelStack, bool shouldFlattenReversing = false,
 	            uint32_t clone_id = 0) const override;
@@ -223,7 +224,14 @@ public:
 	[[nodiscard]] NoteRow detachNoteRowAtIndex(int32_t index);
 	/// @brief Puts @p row back into the clip at its pitch's place, bound to the document.
 	/// @return The row in the clip, or null with @p row untouched when there was no room.
-	NoteRow* attachNoteRow(NoteRow&& row);
+	/// @brief Puts @p row back among the clip's rows, at its y.
+	/// @param id The id it held, which it keeps; none for a new id.
+	/// @return The row, or null with no room.
+	NoteRow* attachNoteRow(NoteRow&& row, std::optional<deluge::project::NoteRowId> id = std::nullopt);
+	/// @brief [interaction] Makes a melodic row at @p y again, bound under @p id (not a new one): an undo bringing back
+	///        a row that is gone.
+	/// @return The row; null for a kit clip, a y another row holds, or no room.
+	NoteRow* make_row_at(int32_t y, deluge::project::NoteRowId id);
 	int16_t getTopYNote();
 	int16_t getBottomYNote();
 	uint32_t getWrapEditLevel();

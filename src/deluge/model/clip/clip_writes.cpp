@@ -142,6 +142,7 @@ void remove(::Song& song, ClipId clip) {
 	unlist(topology, clip);
 	topology.clips.erase(clip);
 	song.live.clip_stage.removed.push_back(clip);
+	std::erase(song.live.clip_stage.moved, clip); // kept unlisted where it stands: a move not yet made is dropped
 	written(song, true);
 }
 
@@ -152,6 +153,20 @@ void move_session(::Song& song, ClipId clip, int32_t index) {
 	std::erase(topology.session_clips, clip);
 	place(topology, topology.session_clips, clip, track.value_or(TrackId{0}), index);
 	written(song, true);
+}
+
+void set_track(::Song& song, ClipId clip, TrackId track) {
+	RecordOperation operation{song};
+	Topology& topology = song.project.topology;
+	const auto entry = topology.clips.find(clip);
+	if (entry == topology.clips.end()) {
+		return;
+	}
+	entry->second.track = track;
+	if (!std::ranges::contains(song.live.clip_stage.moved, clip)) {
+		song.live.clip_stage.moved.push_back(clip);
+	}
+	written(song, false); // notes the topology change; not a list write, so the stage's list work stays idle
 }
 
 void to_arrangement_only(::Song& song, ClipId clip, int32_t index) {

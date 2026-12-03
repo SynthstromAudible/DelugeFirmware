@@ -26,15 +26,19 @@ class Song;
 
 namespace deluge::model {
 
-/// @brief What the clips stage has still to do: whether an Edit wrote the clip lists since it last ran, and the clips
-///        those writes added as clones. Writes that record a change the runtime already made (a load, a take) leave
-///        it alone, so the stage never acts on a list a gesture is part way through changing.
+/// @brief What the clips stage has still to do: whether an Edit wrote the clip lists since it last ran, the clips those
+///        writes added as clones or removed, and the clips Edits moved to another track. Writes that record a change
+///        the runtime already made (a load, a take) leave it alone, so the stage never acts on a list a gesture is part
+///        way through changing.
 struct ClipStagePending {
+	/// Whether an Edit wrote the clip lists since the stage last ran.
 	bool lists_written{false};
 	/// Each clip an Edit added as a clone, with its source.
 	std::vector<std::pair<project::ClipId, project::ClipId>> clone_sources;
 	/// The clips Edits took out of the model: the only runtime clips the stage stops and keeps unlisted.
 	std::vector<project::ClipId> removed;
+	/// The clips Edits moved to another track: the stage moves each runtime clip its records' track no longer matches.
+	std::vector<project::ClipId> moved;
 };
 
 /// @brief [interaction] The clips stage is to make @p clip, which the model holds and the runtime lacks, as a clone of
@@ -49,7 +53,7 @@ void clone_source(::Song& song, project::ClipId clip, project::ClipId source);
 ///        model's. A clip the model holds and the runtime lacks is taken from the unlisted clips (a removed one back on
 ///        its output, stopped; a made one as its maker left it), or cloned from its noted source; a clip an Edit
 ///        removed is stopped, detached from its output with its links kept among the unlisted clips; both lists take
-///        the model's order.
+///        the model's order. A clip an Edit moved to another track is moved onto that track's output.
 /// @param song The song.
 void reconcile_clips(::Song& song);
 

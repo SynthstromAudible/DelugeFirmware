@@ -29,6 +29,8 @@ public:
 
 	/// @return The held inverse's merge key, or nullopt.
 	[[nodiscard]] std::optional<deluge::edits::MergeKey> merge_key() const noexcept;
+	/// @return The held inverse's merge scope, or 0.
+	[[nodiscard]] uint64_t merge_scope() const noexcept { return inverse_ ? inverse_->merge_scope() : 0; }
 	/// @return The held inverse, or null.
 	[[nodiscard]] deluge::edits::ReversibleEdit* inverse() noexcept { return inverse_.get(); }
 

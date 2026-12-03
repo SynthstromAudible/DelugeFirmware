@@ -144,6 +144,16 @@ using deluge::model::InstanceView;
 	return index >= 0 && index < instances.size() ? std::optional{instances[index]} : std::nullopt;
 }
 
+/// @return Whether an instance on @p output other than @p except plays @p clip.
+[[nodiscard]] bool other_instances_of(const Output& output, const Clip& clip, deluge::project::InstanceId except) {
+	for (const InstanceView other : instances_on(output)) {
+		if (other.clip == &clip && other.id != except) {
+			return true;
+		}
+	}
+	return false;
+}
+
 /// @return The colour the arranger draws @p instance in: its clip's section's, or grey for a white instance.
 [[nodiscard]] RGB instance_colour(const InstanceView& instance) {
 	if (instance.clip == nullptr || instance.clip->isArrangementOnlyClip()) {
@@ -1994,6 +2004,12 @@ itsInvalid:
 			else if (currentSong->doesOutputHaveActiveClipInSession(newOutputToDragInto)) {
 				goto itsInvalid;
 			}
+
+			// Its track's input feeds a clip recording; instances left behind would play a clip of another track
+			else if (clip->getCurrentlyRecordingLinearly()
+			         || other_instances_of(*pressedClipInstanceOutput, *clip, id)) {
+				goto itsInvalid;
+			}
 		}
 	}
 
@@ -2050,31 +2066,41 @@ itsInvalid:
 	}
 
 	{
-		// One move, in its row or to another: the instance keeps its id
+		// One move, in its row or to another: the instance keeps its id. A clip changing track goes with it in the same
+		// step, so undo puts both back
+		// The render sees the instance and its clip on the same track, before both Edits or after
+		AudioEngine::AudioTickHold hold;
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
 		deluge::edits::MoveInstance edit{track_of(*pressedClipInstanceOutput), id, track_of(*newOutputToDragInto),
 		                                 newStartPos};
 		(void)deluge::edits::apply(ctx, edit, kInstanceStep);
 		clipInstance = instance_on(*newOutputToDragInto, id);
 		if (!clipInstance) {
+			pressedClipInstanceIsInValidPosition = false;
 			return false; // the move failed and changed nothing: the instance is where it was, still held by its id
+		}
+		if (clip != nullptr && newOutputToDragInto != pressedClipInstanceOutput) {
+			deluge::edits::SetClipTrack to_track{deluge::project::ClipId{clip->id()}, track_of(*newOutputToDragInto)};
+			if (deluge::edits::apply(ctx, to_track, kInstanceStep) != Error::NONE) {
+				// The checks above make this a record bug: the instance goes back, and the place shows invalid
+				const int32_t from_pos = clipInstance->pos - xMovement;
+				deluge::edits::MoveInstance back{track_of(*newOutputToDragInto), id,
+				                                 track_of(*pressedClipInstanceOutput), from_pos};
+				(void)deluge::edits::apply(ctx, back, kInstanceStep);
+				if (const std::optional<InstanceView> restored = instance_on(*pressedClipInstanceOutput, id)) {
+					arrangement.rowEdited(pressedClipInstanceOutput, from_pos, from_pos + length, nullptr, &*restored);
+				}
+				pressedClipInstanceIsInValidPosition = false;
+				blinkOn = false;
+				uiTimerManager.setTimer(TimerName::UI_SPECIFIC, kFastFlashTime);
+				return false;
+			}
+			view.setActiveModControllableTimelineCounter(clip);
 		}
 	}
 
 	if (movesInArray) {
-		// And if changing output...
-		if (newOutputToDragInto != pressedClipInstanceOutput && clip) {
-			alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-			ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, currentSong);
-
-			((AudioClip*)clip)->changeOutput(modelStack->addTimelineCounter(clip), newOutputToDragInto);
-
-			pressedClipInstanceOutput->pickAnActiveClipIfPossible(modelStack, true);
-
-			view.setActiveModControllableTimelineCounter(clip);
-		}
-
-		pressedClipInstanceOutput = newOutputToDragInto;
+		pressedClipInstanceOutput = newOutputToDragInto; // the held pad's instance is on its new row
 	}
 
 	if (clip) {

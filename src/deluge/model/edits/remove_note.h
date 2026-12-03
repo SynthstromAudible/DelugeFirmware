@@ -1,32 +1,32 @@
 #pragma once
 
-#include "model/edits/edit.h"
+#include "model/edits/reversible_edit.h"
 #include "project/note_address.h"
-#include <cstdint>
-#include <optional>
 
-class ModelStackWithNoteRow;
+#include <cstdint>
+#include <expected>
+#include <optional>
 
 namespace deluge::edits {
 
-/// @brief Delete the note at `pos` in a melodic note-row (a pad-tap note removal).
-///
-/// apply() opens a NOTE_EDIT Action and calls NoteRow::deleteNoteByPos, which records the note-array undo into it.
-class RemoveNote final : public Edit {
+/// @brief Removes the note at a position from a row (the held-notes vertical drag lifts a note).
+class RemoveNote final : public ReversibleEdit {
 public:
-	/// @param address     Model address of the note-row, if it has one.
-	/// @param pos         Tick position of the note to remove.
-	/// @param engineStack Stack for the note-row (borrowed for the duration of apply()).
-	RemoveNote(std::optional<project::NoteRowAddress> address, int32_t pos, ModelStackWithNoteRow* engineStack)
-	    : address_(address), pos_(pos), engineStack_(engineStack) {}
-
-	/// @copydoc Edit::apply
-	Error apply(Context& ctx) override;
+	/// @param address The row.
+	/// @param pos     Where the note to remove is, in ticks.
+	RemoveNote(project::NoteRowAddress address, int32_t pos) : address_(address), pos_(pos) {}
+	/// @return SetRowNotes of the row's notes before; Error::BUG for a row that is gone.
+	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
+	/// @return Its own bytes: it holds no notes.
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
+	/// @return ROW_NOTES: edits of one row in one step keep the oldest snapshot.
+	[[nodiscard]] std::optional<MergeKey> merge_key() const noexcept override { return MergeKey::ROW_NOTES; }
+	/// @return The row, packed with its clip.
+	[[nodiscard]] uint64_t merge_scope() const noexcept override;
 
 private:
-	std::optional<project::NoteRowAddress> address_;
+	project::NoteRowAddress address_;
 	int32_t pos_;
-	ModelStackWithNoteRow* engineStack_; ///< Borrowed for the duration of apply().
 };
 
 } // namespace deluge::edits

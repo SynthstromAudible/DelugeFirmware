@@ -4,9 +4,9 @@
 #include "definitions_cxx.hpp"
 #include "gui/views/view.h"
 #include "model/clip/instrument_clip.h"
-#include "model/consequence/consequence_note_row_length.h"
 #include "model/edits/edit.h"
 #include "model/edits/kit_row_edits.h"
+#include "model/edits/set_note_row_length.h"
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
@@ -51,17 +51,24 @@ describe stored_rows("rows kept by address", ${
 		SoundDrum* drum = spec::add_drum<SoundDrum>(f);
 		(void)spec::add_session_synth(f, "OTHER");
 		Clip* other = f.song->live.clips.session_clips[0];
-		int32_t place = 0;
-		NoteRow* row = f.clip->getNoteRowForDrum(drum, &place);
+		NoteRow* row = f.clip->getNoteRowForDrum(drum);
 		// Lengths of the row's own, shorter than the clip's (a row as long as its clip follows the clip's length).
 		const int32_t before = f.clip->loopLength() / 2;
 		row->setLoopLengthIfIndependent(before);
-		ConsequenceNoteRowLength record{*f.clip, place, before};
-		row->setLoopLengthIfIndependent(before / 2);
+		const std::optional<deluge::project::NoteRowAddress> address = deluge::bridge::address_of(*f.clip, *row);
+		expect(address.has_value()).to_equal(true);
+		if (!address) {
+			return;
+		}
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		deluge::edits::SetNoteRowLength shorter{*address, before / 2};
+		auto undo = shorter.apply(ctx);
 		f.song->setCurrentClip(other);
 
-		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		expect(record.revert(BEFORE, setupModelStackWithSong(memory, f.song))).to_equal(Error::NONE);
+		expect(undo.has_value()).to_equal(true);
+		if (undo && *undo) {
+			expect((*undo)->apply(ctx).has_value()).to_equal(true);
+		}
 		expect(f.clip->getNoteRowForDrum(drum)->loopLengthIfIndependent()).to_equal(before);
 
 		f.song->setCurrentClip(f.clip);

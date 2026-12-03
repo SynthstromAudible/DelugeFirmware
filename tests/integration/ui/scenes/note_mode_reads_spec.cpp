@@ -13,7 +13,7 @@
 /// pair's port observed through the menu's own state (its depth, its focused node, the value its edit
 /// storage re-read) with `activeNoteMode()` asked at every step of the toggle; and, per edited file a
 /// spec can reach, the legacy arm with the menu closed. The offset gate's note-mode arm is
-/// `note_edits_spec.cpp`'s.
+/// `note_edits_port_spec.cpp`'s.
 ///
 /// **Not reachable here, argued per site instead:** `timeline_view.cpp`'s zoom read (its
 /// arm starts an `initiateXZoom` animation), `notify_drain.cpp`'s playback re-dispatch (it needs a
@@ -214,7 +214,7 @@ struct LegacyViewGuard {
 		instrumentClipView.exitNoteEditor(); // clears the note editor's remembered selection
 		deluge::gui::ui::shared_note_edit_session() = saved_session;
 		currentUIMode = UI_MODE_NONE;
-		// `closeAction`, not `deleteAllLogs()` -- see `note_edits_spec.cpp`'s `ActionLogGuard`.
+		// `closeAction`, not `deleteAllLogs()` -- see `note_edits_port_spec.cpp`'s `ActionLogGuard`.
 		actionLogger.closeAction(ActionType::NOTE_EDIT);
 		actionLogger.closeAction(ActionType::NOTE_NUDGE);
 		deluge::hid::display::OLED::removePopup();
@@ -720,7 +720,7 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 		GlobalGuestGuard guest_guard;
 		LegacyViewGuard legacy;
 		SongFixture fx = deluge::ui::scenes::spec::make_kit_song();
-		fx.clip->yScroll = 0; // the kit row at pad row 0 is `noteRows[0]`, as `note_edits_spec.cpp`'s kit example says
+		fx.clip->yScroll = 0; // the kit row at pad row 0 is `noteRows[0]`, as `note_edits_port_spec.cpp`'s kit example says
 		auto* first = deluge::ui::scenes::spec::add_drum<GateDrum>(fx);
 		auto* second = deluge::ui::scenes::spec::add_drum<GateDrum>(fx);
 		Drum* const row_drum = fx.clip->getNoteRowOnScreen(1, currentSong)->drum;
@@ -741,7 +741,7 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 		GlobalGuestGuard guest_guard;
 		LegacyViewGuard legacy;
 		SongFixture fx = deluge::ui::scenes::spec::make_kit_song();
-		fx.clip->yScroll = 0; // the kit row at pad row 0 is `noteRows[0]`, as `note_edits_spec.cpp`'s kit example says
+		fx.clip->yScroll = 0; // the kit row at pad row 0 is `noteRows[0]`, as `note_edits_port_spec.cpp`'s kit example says
 		auto* drum = deluge::ui::scenes::spec::add_drum<GateDrum>(fx);
 		Kit* const kit = static_cast<Kit*>(fx.clip->output);
 		kit->select_drum(drum);
@@ -811,7 +811,7 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 		// The clip already active on its kit, as a booted session has it: otherwise the audition's
 		// `makeCurrentClipActiveOnInstrumentIfPossible` runs
 		// `Kit::setActiveClip`, which services the audio routine for a SOUND drum (`model/instrument/kit.cpp`)
-		// and faults in a spec process, as `note_edits_spec.cpp`'s `ActionLogGuard` records.
+		// and faults in a spec process, as `note_edits_port_spec.cpp`'s `ActionLogGuard` records.
 		ActiveClipSeed active_clip(*kit, fx.clip);
 		LegacyViewGuard::audition_row(0);
 		expect(open_note_mode_over_clip_view(fx, Root::NoteRowEditor)).to_be_true();

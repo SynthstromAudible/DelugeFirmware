@@ -27,7 +27,6 @@
 #include "memory/general_memory_allocator.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
-#include "model/consequence/consequence_clip_horizontal_shift.h"
 #include "model/edits/clip_address_for.h"
 #include "model/edits/edit.h"
 #include "model/edits/set_clip_length.h"
@@ -207,9 +206,6 @@ ActionResult ClipView::horizontalEncoderAction(int32_t offset) {
 		int32_t shiftAmount = offset * squareSize;
 		Clip* clip = getCurrentClip();
 
-		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
-
 		UI* currentUI = getCurrentUI();
 
 		// Always shift automation when in Automation View
@@ -219,12 +215,18 @@ ActionResult ClipView::horizontalEncoderAction(int32_t offset) {
 		// Always shift Notes and MPE when you're not in Automation View
 		bool shiftSequenceAndMPE = (currentUI != &automationView);
 
-		// ShiftClip does the engine shift then the coalesce/create-Consequence undo. shifted() reports
-		// "nothing moved", in which case we bail without rendering/recording.
+		// One step per run of shifts on this clip; shifted() reports "nothing moved", in which case we bail without
+		// rendering.
+		const std::optional<deluge::project::ClipAddress> address = deluge::edits::clipAddressFor(*clip);
+		if (!address) {
+			return ActionResult::DEALT_WITH;
+		}
 		deluge::edits::Context clipCtx{*currentSong, currentSong->project};
-		deluge::edits::ShiftClip shiftEdit{deluge::edits::clipAddressFor(*clip), shiftAmount, shiftAutomation,
-		                                   shiftSequenceAndMPE, modelStack};
-		deluge::edits::apply(clipCtx, shiftEdit);
+		deluge::edits::ShiftClip shiftEdit{*address, shiftAmount, shiftAutomation, shiftSequenceAndMPE};
+		(void)deluge::edits::apply(clipCtx, shiftEdit,
+		                           deluge::edits::StepOpening{.type = ActionType::CLIP_HORIZONTAL_SHIFT,
+		                                                      .addition = ActionAddition::ALLOWED,
+		                                                      .join_same_scope_only = true});
 		if (!shiftEdit.shifted()) {
 			// No need to show the user why it didnt succeed, usually these cases are fairly trivial
 			return ActionResult::DEALT_WITH;

@@ -689,11 +689,12 @@ void move() {
 		break;
 	case Leg::ClipShift: {
 		// A quarter of the loop moves the volume lane's step under the playhead
-		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		deluge::edits::Context context{*currentSong, currentSong->project};
-		deluge::edits::ShiftClip edit{deluge::edits::clipAddressFor(*g_clip), g_clip->loopLength() / 4, true, true,
-		                              setupModelStackWithTimelineCounter(memory, currentSong, g_clip)};
-		(void)deluge::edits::apply(context, edit);
+		deluge::edits::ShiftClip edit{deluge::edits::clipAddressFor(*g_clip).value_or(deluge::project::ClipAddress{}),
+		                              g_clip->loopLength() / 4, true, true};
+		(void)deluge::edits::apply(
+		    context, edit,
+		    deluge::edits::StepOpening{.type = ActionType::CLIP_HORIZONTAL_SHIFT, .addition = ActionAddition::ALLOWED});
 		// The move positioned the cursor on the shifted lane, not the one published before the shift
 		alignas(ModelStackWithAutoParam) char laneMemory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithAutoParam* volume = volumeLane(laneMemory);
