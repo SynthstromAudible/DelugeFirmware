@@ -7,6 +7,7 @@
 /// pad rows 0 to 2.
 
 #include "gui/ui/note_edit_seam.h"
+#include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "project/clip_address.h"
 #include "project/note_params.h"

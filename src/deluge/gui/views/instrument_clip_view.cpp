@@ -24,6 +24,7 @@
 #include "gui/ui/load_browsers.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/save_browsers.h"
+#include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_drum_creator.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_note_mode.h"

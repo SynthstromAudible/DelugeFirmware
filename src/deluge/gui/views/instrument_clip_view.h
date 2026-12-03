@@ -614,11 +614,3 @@ private:
 };
 
 extern InstrumentClipView instrumentClipView;
-
-namespace deluge::gui::ui {
-/// @brief Let go of row @p y's held audition through @p surface's view, the one that took the press: the automation
-///        view's handler for its surfaces, else the instrument clip view's. Defined with the automation view's other
-///        glue (`shell_automation_glue.cpp`), so neither view names the other.
-/// @return The handler's answer.
-ActionResult audition_release_on(note_edit::Surface surface, uint8_t y);
-} // namespace deluge::gui::ui

@@ -309,6 +309,12 @@ PARAM_KIND_HOMES = (
     "src/plugin/types/param_kind.h",
 )
 
+# Each clip view's object, class and headers, as the other view's files would name them.
+INSTRUMENT_CLIP_VIEW_NAMES = r"\b(?:instrumentClipView|InstrumentClipView)\b|\bgui/views/instrument_clip_view\.h\b"
+AUTOMATION_VIEW_NAMES = (
+    r"\b(?:automationView|AutomationView)\b|\bgui/views/automation(?:_view\.h\b|/)"
+)
+
 RULES = [
     (
         # The symbol half of `legacy-includes-port`, for exactly the reason `scenes-no-root-ui` is
@@ -473,27 +479,27 @@ RULES = [
     ),
     (
         # The two clip views switch to each other through the root views' host (shell_host::open_* over
-        # bind::RootViews) and read the note-edit session and the clip helpers, never each other's object: the
-        # automation and instrument clip lanes each replace one view without touching the other. One row per glob:
-        # the checker matches one glob per row.
+        # bind::RootViews) and read the note-edit session and the clip helpers, never each other's object, class or
+        # header: the automation and instrument clip lanes each replace one view without touching the other. These
+        # rows count the other view's `#include` lines too. One row per glob: the checker matches one glob per row.
         "clip-views-name-each-other",
         "src/deluge/gui/views/automation_view.*",
-        "symbol",
-        r"\binstrumentClipView\b",
+        "symbol-or-include",
+        INSTRUMENT_CLIP_VIEW_NAMES,
         "2026-12-02-note-edit-session-design.md",
     ),
     (
         "clip-views-name-each-other",
         "src/deluge/gui/views/automation/**",
-        "symbol",
-        r"\binstrumentClipView\b",
+        "symbol-or-include",
+        INSTRUMENT_CLIP_VIEW_NAMES,
         "2026-12-02-note-edit-session-design.md",
     ),
     (
         "clip-views-name-each-other",
         "src/deluge/gui/views/instrument_clip_view.*",
-        "symbol",
-        r"\bautomationView\b",
+        "symbol-or-include",
+        AUTOMATION_VIEW_NAMES,
         "2026-12-02-note-edit-session-design.md",
     ),
     (
@@ -802,7 +808,9 @@ RULES = [
     ),
 ]
 # Every row is a symbol row: the include rows live in scripts/layers.toml, which scripts/check_layers.py checks.
-assert all(kind == "symbol" for _, _, kind, _, _ in RULES)
+# A "symbol" row skips `#include` lines (`count_file`); a "symbol-or-include" row counts them too, for a row whose
+# pattern names a header as well as identifiers.
+assert all(kind in ("symbol", "symbol-or-include") for _, _, kind, _, _ in RULES)
 
 # A class declaring itself a `shell::Service`, in any of the spellings the source uses:
 # `: public Service`, `: public deluge::ui::shell::Service`, and as the second base
@@ -894,12 +902,13 @@ def count_file(path: Path) -> dict[str, int]:
         if not rule_covers(rel, frm):
             continue
         r = re.compile(rx)
+        skip_includes = kind == "symbol"
         n = 0
         for line in text:
             if (
                 r.search(line)
                 and not is_comment_line(line)
-                and not INCLUDE_RE.match(line)
+                and not (skip_includes and INCLUDE_RE.match(line))
             ):
                 n += 1
         if n:

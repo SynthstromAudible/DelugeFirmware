@@ -13,6 +13,7 @@
 /// notwithstanding.
 
 #include "gui/ui/note_edit_seam.h"
+#include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_guest_services.h"
 #include "ui/scenes/services/note_edit_session.h"
