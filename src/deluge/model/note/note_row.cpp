@@ -4336,7 +4336,8 @@ needToDoIt:
 			}
 			else {
 				param->setValueForRegion(pos, length, 0,
-				                         deluge::bridge::target_of(*modelStackWithAutoParam, std::nullopt));
+				                         deluge::bridge::target_of(*modelStackWithAutoParam, std::nullopt),
+				                         deluge::project::Interpolation::step());
 			}
 		}
 

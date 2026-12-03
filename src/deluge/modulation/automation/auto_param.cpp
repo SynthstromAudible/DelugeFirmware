@@ -21,7 +21,6 @@
 #include "definitions_cxx.hpp"
 #include "dsp/core/fixed_point.h"
 #include "gui/l10n/l10n.h"
-#include "gui/views/automation_view.h"
 #include "gui/views/view.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
@@ -1344,9 +1343,10 @@ bool AutoParam::tickTicks(int32_t numTicks) {
 }
 
 void AutoParam::setValuePossiblyForRegion(int32_t value, const deluge::bridge::LaneTarget& lane, int32_t pos,
-                                          int32_t length, bool mayDeleteNodesInLinearRun) {
+                                          int32_t length, deluge::project::Interpolation interpolation,
+                                          bool mayDeleteNodesInLinearRun) {
 	if (length && lane.timeline != nullptr) {
-		setValueForRegion(pos, length, value, lane);
+		setValueForRegion(pos, length, value, lane, interpolation);
 	}
 	else {
 		setCurrentValueInResponseToUserInput(value, lane, true, -1, mayDeleteNodesInLinearRun);
@@ -1388,7 +1388,7 @@ int32_t AutoParam::setNodeAtPos(deluge::project::DocAutoParam& doc, int32_t pos,
 }
 
 void AutoParam::setValueForRegion(uint32_t pos, uint32_t length, int32_t value, const deluge::bridge::LaneTarget& lane,
-                                  ActionType actionType) {
+                                  deluge::project::Interpolation interpolation, ActionType actionType) {
 	deluge::modulation::endTake(*lane.collection); // no command the render makes to a working copy
 	// The undo log and the automation delete take an engine stack.
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
@@ -1439,23 +1439,14 @@ void AutoParam::setValueForRegion(uint32_t pos, uint32_t length, int32_t value, 
 		nodesRef.testSequentiality("E441");
 #endif
 
-		// automation interpolation
-		// when this feature is enabled, interpolation is enforced on manual automation editing in the automation
-		// instrument clip view
-
 		const bool clockActive = playbackHandler.isEitherClockActive();
 		bool inRegionNow = false;
 		{
 			// The region's first index is compared with the playhead's below: one section, so a render-side record
 			// write cannot move the nodes between them.
 			AudioExcludedSection section;
-			if (getRootUI() == &automationView) {
-				firstI = homogenizeRegion(lane, pos, length, value, automationView.interpolationBefore,
-				                          automationView.interpolationAfter, effectiveLength, false);
-			}
-			else {
-				firstI = homogenizeRegion(lane, pos, length, value, false, false, effectiveLength, false);
-			}
+			firstI = homogenizeRegion(lane, pos, length, value, interpolation.ramp_in, interpolation.ramp_out,
+			                          effectiveLength, false);
 
 			if (firstI == -1) {
 				return;

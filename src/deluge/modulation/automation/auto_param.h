@@ -19,6 +19,7 @@
 #include "definitions_cxx.hpp"
 #include "modulation/action/action_type.h" // ActionType (used as a default-argument value below)
 #include "modulation/params/param_node_vector.h"
+#include "project/interpolation.h"    // deluge::project::Interpolation (a region write's join)
 #include "project/lane_view.h"        // deluge::project::LaneView (the lane the render plays)
 #include "project/param_automation.h" // deluge::project::DocAutoParam (held by value)
 #include "project/param_edit.h"       // deluge::project::RegionWriteResult (projectRegionFromStore)
@@ -105,10 +106,13 @@ public:
 	                            deluge::project::RegionWriteResult result);
 	int32_t processCurrentPos(ModelStackWithAutoParam const* modelStack, bool reversed, bool didPinpong,
 	                          bool mayInterpolate = true, bool mustUpdateValueAtEveryNode = false);
+	/// @brief Write @p value over [@p pos, @p pos + @p length), joined to the lane around it as @p interpolation says.
 	void setValueForRegion(uint32_t pos, uint32_t length, int32_t value, const deluge::bridge::LaneTarget& lane,
-	                       ActionType actionType = ActionType::NOTE_EDIT);
+	                       deluge::project::Interpolation interpolation, ActionType actionType = ActionType::NOTE_EDIT);
+	/// @brief A region write (setValueForRegion with @p interpolation) where @p length is nonzero and the lane has a
+	/// timeline, else the user's scalar write.
 	void setValuePossiblyForRegion(int32_t value, const deluge::bridge::LaneTarget& lane, int32_t pos, int32_t length,
-	                               bool mayDeleteNodesInLinearRun = true);
+	                               deluge::project::Interpolation interpolation, bool mayDeleteNodesInLinearRun = true);
 	int32_t getValueAtPos(uint32_t pos, ModelStackWithAutoParam const* modelStack, bool reversed = false);
 	/// tick the interolator by a number of samples - used for internal synths
 	bool tickSamples(int32_t numSamples);

@@ -8,6 +8,7 @@
 /// kKnobOffset, the integer the lane's knob takes (-64..64, or -192..64 for a cable). No value here is fractional, and
 /// nothing divides: the two-row mean is an arithmetic shift of a signed sum.
 
+#include "project/interpolation.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/widgets/grid/columns.h"
 
@@ -19,6 +20,8 @@
 namespace deluge::ui::scenes::automation {
 
 using bind::LaneShape;
+/// @brief How a write the scene makes joins the lane around it.
+using Interpolation = project::Interpolation;
 
 /// @brief Display position minus knob position.
 inline constexpr int32_t kKnobOffset = 64;

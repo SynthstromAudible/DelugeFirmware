@@ -391,7 +391,7 @@ describe knob_records("the knob records, by Edit", ${
 			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 			ModelStackWithAutoParam* param = midi->getParamToControlFromInputMIDIChannel(
 			    74, setupModelStackWithThreeMainThingsButNoNoteRow(memory, f.song, midi, f.clip, &f.clip->paramManager));
-			param->autoParam->setValuePossiblyForRegion(1 << 28, deluge::bridge::target_of(*param, std::nullopt), 0, f.clip->loopLength() / 2);
+			param->autoParam->setValuePossiblyForRegion(1 << 28, deluge::bridge::target_of(*param, std::nullopt), 0, f.clip->loopLength() / 2, deluge::project::Interpolation::step());
 		}
 		MIDIParamCollection* second_ccs = second->paramManager.getMIDIParamCollection();
 		MIDIParam* plain = second_ccs->params.getOrCreateParamFromCC(75, 1234);
@@ -453,7 +453,7 @@ describe knob_records("the knob records, by Edit", ${
 				expect(param->autoParam).not_().to_be_null();
 			}
 			if (param != nullptr && param->autoParam != nullptr) {
-				param->autoParam->setValuePossiblyForRegion(1 << 28, deluge::bridge::target_of(*param, std::nullopt), 0, clip->loopLength() / 2);
+				param->autoParam->setValuePossiblyForRegion(1 << 28, deluge::bridge::target_of(*param, std::nullopt), 0, clip->loopLength() / 2, deluge::project::Interpolation::step());
 			}
 			expect(automated(clip, 74)).to_be_true();
 		}

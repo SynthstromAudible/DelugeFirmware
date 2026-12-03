@@ -253,8 +253,6 @@ PLACE_SDRAM_BSS AutomationView automationView{};
 AutomationView::AutomationView() {
 	// initialize automation view specific variables
 	interpolation = true;
-	interpolationBefore = false;
-	interpolationAfter = false;
 	// used to set parameter shortcut blinking
 	parameterShortcutBlinking = false;
 	// used to set interpolation shortcut blinking
@@ -3051,11 +3049,6 @@ void AutomationView::initPadSelection() {
 	lastPadSelectedKnobPos = kNoSelection;
 
 	resetPadSelectionShortcutBlinking();
-}
-
-void AutomationView::initInterpolation() {
-	interpolationBefore = false;
-	interpolationAfter = false;
 }
 
 // get's the modelstack for the parameters that are being edited

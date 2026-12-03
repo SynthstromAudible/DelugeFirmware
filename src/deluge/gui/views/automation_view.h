@@ -147,8 +147,6 @@ public:
 	void notifyPlaybackBegun() override;
 
 	bool interpolation;
-	bool interpolationBefore;
-	bool interpolationAfter;
 
 	// public to midi follow and editor layouts can access it. @p forEdit states that the caller writes the param: a
 	// cable depth's missing cable is then created; a read gets a null autoParam instead.
@@ -190,7 +188,6 @@ public:
 	int32_t getAutomationParameterKnobPos(ModelStackWithAutoParam* modelStack, uint32_t pos);
 	void setAutomationKnobIndicatorLevels(ModelStackWithAutoParam* modelStack, int32_t knobPosLeft,
 	                                      int32_t knobPosRight);
-	void initInterpolation();
 	void resetInterpolationShortcutBlinking();
 	void initPadSelection();
 	void resetPadSelectionShortcutBlinking();
