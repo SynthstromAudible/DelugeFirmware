@@ -4,4 +4,4 @@
 deluge_specs_driver(scenes_specs TREES host
   SOURCES ${DELUGE_REPO_ROOT}/src/ui/scenes/browser/naming.cpp
           ${DELUGE_REPO_ROOT}/src/ui/scenes/services/note_edit_session.cpp
-  LIBRARIES deluge_spec deluge_midi deluge_ui_views_waveform deluge_project)
+  LIBRARIES deluge_spec deluge_midi deluge_ui_views_waveform deluge_ui_widgets_grid deluge_project)
