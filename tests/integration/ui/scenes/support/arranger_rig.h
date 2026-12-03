@@ -50,6 +50,7 @@
 #include "playback/mode/arrangement.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
+#include "playback/render_requests.h"
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
@@ -602,8 +603,11 @@ public:
 
 	void feed(const diff::Step& s, uint32_t at_ms) override {
 		advance(at_ms);
-		// The input is a job: before it, as the app loop runs before every job, what the render recorded goes into the
-		// model the input reads (a take's instances, its recorded values and the RECORD step they belong to)
+		// The input is a job, and the app loop's two steps before every job run before it: what the render asked for
+		// applied, then what it recorded taken into the model the input reads (a take's instances, its recorded values
+		// and the RECORD step they belong to). The loop's steps after a job (the lanes published, the topology
+		// refreshed, the undo log settled) are not run here.
+		deluge::playback::applyRenderRequests();
 		deluge::modulation::commitBeforeJob(*currentSong);
 		switch (s.kind) {
 		case diff::Step::Kind::Button:
