@@ -326,6 +326,7 @@ describe warp_pool_spec_body("warp voice through the pool", ${
 	it("starts notes on their samples bit for bit stage by stage", _ {
 		pool_harness::Twin<Pool, StagedPool, kBlock, decltype(kTwinControls<kWarpShared>)> t{
 		    voice_sound<kWarpShared>(), kTwinControls<kWarpShared>};
+		t.mix_both = true; // the blocks parts run ahead in are compared through the mix
 		grow_and_steal_offset(t);
 		expect(t.compared).to_be_greater_than(std::size_t{10 * kBlock});
 		expect(t.differing).to_equal(std::size_t{0});

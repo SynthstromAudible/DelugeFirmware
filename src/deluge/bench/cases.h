@@ -2637,9 +2637,10 @@ private:
 /// @brief The warp voice through fp::VoicePool with kParts notes starting mid-block every block.
 /// @details **Timed state:** the PLAIN sound of FloatWarpPoolCase; each block chokes the last block's kParts notes
 /// (they fade over the block in their bank) and notes on kParts more at sample 37 (n − 1 for a shorter block), which
-/// run ahead alone from there: against fp_pool_warp_kParts, the cost of starting notes mid-block. Cycles are per
-/// voice-sample of the kParts parts. The pool holds the fading notes beside the new ones, so kParts is at most half its
-/// capacity.
+/// run ahead alone from there: against fp_pool_warp_kParts, the cost of starting notes mid-block. The timed block
+/// includes the chokes and note-ons, the fading notes' render and the run-ahead (`render`, which keeps no block of a
+/// part running ahead). Cycles are per voice-sample of the kParts parts. The pool holds the fading notes beside the new
+/// ones, so kParts is at most half its capacity, and the steady state needs each fade (one block) to end in its block.
 /// @tparam kParts 1 or 2.
 template <std::size_t kParts>
 class FloatWarpEntryCase {

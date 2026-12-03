@@ -108,6 +108,11 @@ struct Harness {
 	using Part = Pool::Part;
 	using Controls = void (*)(const Part&, typename Pool::Blocks&);
 	using Key = std::pair<typename Pool::VoiceId, uint32_t>;
+	/// A hook sent before a voice's Solos started: its sample, and whether it is already the part's own.
+	struct Pending {
+		uint32_t at = 0;
+		bool own = false;
+	};
 
 	Harness(const typename Pool::Shared& s, Controls c) : shared{s}, controls{c} { pool.set_shared(shared); }
 
@@ -116,12 +121,12 @@ struct Harness {
 	Controls controls;
 	std::map<Key, Solo<typename Pool::Chain, kBlock>> solos;
 	std::set<Key> faded;
-	std::map<typename Pool::VoiceId, uint32_t> release_at; ///< Releases sent before a voice's Solos started.
-	std::map<typename Pool::VoiceId, uint32_t> fade_at;    ///< Fades sent before a voice's Solos started.
-	std::size_t mismatches = 0;                            ///< Samples whose bits differ from the Solo's.
-	std::size_t compared = 0;                              ///< Samples compared.
-	f32 worst = 0.f;                                       ///< The largest |pool − solo|.
-	f32 peak = 0.f;                                        ///< The largest |solo|, the scale of a gain error.
+	std::map<typename Pool::VoiceId, Pending> release_at; ///< Releases sent before a voice's Solos started.
+	std::map<typename Pool::VoiceId, Pending> fade_at;    ///< Fades sent before a voice's Solos started.
+	std::size_t mismatches = 0;                           ///< Samples whose bits differ from the Solo's.
+	std::size_t compared = 0;                             ///< Samples compared.
+	f32 worst = 0.f;                                      ///< The largest |pool − solo|.
+	f32 peak = 0.f;                                       ///< The largest |solo|, the scale of a gain error.
 
 	/// Releases @p voice at @p at: its Solos now, or a part not yet started when its Solo starts.
 	void release(typename Pool::VoiceId voice, uint32_t at = 0) {
@@ -134,7 +139,7 @@ struct Harness {
 			}
 		}
 		if (!seen) {
-			release_at.try_emplace(voice, at);
+			release_at.try_emplace(voice, own_offset(voice, at));
 		}
 	}
 	/// Fades @p voice at @p at, its Solos with it (follow_steals then leaves them), or a part not yet started when its
@@ -151,8 +156,20 @@ struct Harness {
 			}
 		}
 		if (!seen) {
-			fade_at.try_emplace(voice, at);
+			fade_at.try_emplace(voice, own_offset(voice, at));
 		}
+	}
+	/// A hook's sample @p at for @p voice before its Solo starts: its own, counted from where it starts, when it is
+	/// live and waiting to run ahead (its `entry` is in this block's frame); else @p at, made its own when its Solo
+	/// starts.
+	[[nodiscard]] Pending own_offset(typename Pool::VoiceId voice, uint32_t at) const {
+		Pending p{.at = at, .own = false};
+		pool.for_each_part([&](std::size_t /*slot*/, const Part& part) {
+			if (part.voice == voice && part.entering) {
+				p = {.at = at > part.entry ? at - part.entry : 0U, .own = true};
+			}
+		});
+		return p;
 	}
 	/// Fades the Solos of the parts the pool marked leaving since the last block.
 	void follow_steals() {
@@ -178,7 +195,7 @@ struct Harness {
 			const Key key{part.voice, part.on.unison_part};
 			auto [entry, fresh] = solos.try_emplace(key, shared, part.on);
 			const uint32_t k = part.on.offset;
-			const auto own = [k](uint32_t at) { return at > k ? at - k : 0U; };
+			const auto own = [k](Pending p) { return p.own ? p.at : (p.at > k ? p.at - k : 0U); };
 			if (fresh) {
 				if (const auto r = release_at.find(part.voice); r != release_at.end()) {
 					entry->second.release(own(r->second));
@@ -322,21 +339,43 @@ struct Twin {
 	std::size_t compared = 0;  ///< Samples compared.
 	std::size_t differing = 0; ///< Samples whose bits differ.
 	bool mix = false;          ///< Compare A's render_into against B's render, bank-order summed.
+	bool mix_both = false;     ///< Compare A's render_into against B's: parts running ahead included.
 	void release(typename A::VoiceId voice, uint32_t at = 0) { pool.release(voice, at); }
 	void block() {
 		if (mix) {
 			mix_block();
 			return;
 		}
+		if (mix_both) {
+			mix_both_block();
+			return;
+		}
 		pool.a->render(block_length, controls);
 		pool.b->render(block_length, controls);
 		pool.layout_differs += pool.a->live_parts() != pool.b->live_parts() ? 1 : 0;
-		pool.a->for_each_part([&](std::size_t slot, const typename A::Part& /*part*/) {
+		pool.a->for_each_part([&](std::size_t slot, const typename A::Part& part) {
+			if (part.at.width == deluge::synth::fp::Width::NONE) {
+				return; // not placed: it keeps no block (mix_both compares a part running ahead)
+			}
 			for (std::size_t i = 0; i < block_length; ++i) {
 				++compared;
 				differing += pool.a->output(slot, i) != pool.b->output(slot, i) ? 1 : 0;
 			}
 		});
+	}
+	void mix_both_block() {
+		std::vector<f32> a_l(block_length, 0.f);
+		std::vector<f32> a_r(block_length, 0.f);
+		std::vector<f32> b_l(block_length, 0.f);
+		std::vector<f32> b_r(block_length, 0.f);
+		const auto gain = [](const auto& part) { return test_gain(part.on); };
+		pool.a->render_into(block_length, controls, gain, a_l, a_r);
+		pool.b->render_into(block_length, controls, gain, b_l, b_r);
+		pool.layout_differs += pool.a->live_parts() != pool.b->live_parts() ? 1 : 0;
+		for (std::size_t i = 0; i < block_length; ++i) {
+			++compared;
+			differing += (a_l[i] != b_l[i] || a_r[i] != b_r[i]) ? 1 : 0;
+		}
 	}
 	void mix_block() {
 		std::vector<f32> got_l(block_length, 0.f);

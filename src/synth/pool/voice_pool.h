@@ -115,7 +115,9 @@ public:
 		uint32_t choke_at = 0;   ///< That fade's sample.
 		bool entering = false;   ///< Live but not started: it runs ahead from sample `entry` of the next block.
 		uint32_t entry = 0;      ///< The sample it starts on, kept until it is placed.
-		bool leaving = false;    ///< Stolen or culled: it fades over one block, then retires.
+		bool leaving = false;    ///< Stolen, culled or choked: it fades from its fade's sample, then retires.
+		bool fades_late = false; ///< Its fade starts after the block's first sample.
+		bool done_ahead = false; ///< It finished sounding while it ran ahead: it retires at the next edge, unplaced.
 		bool faded = false;      ///< Its fade has rendered: it retires at the next edge.
 		uint8_t fade_blocks = 0; ///< Blocks rendered since it began leaving.
 		Address at{};            ///< Its lane.
@@ -139,8 +141,8 @@ public:
 		waiting_ = place<Part>(storage, l.waiting, capacity);
 		live_ = place<bool>(storage, l.live, capacity);
 		moves_ = place<bool>(storage, l.moves, capacity);
-		retired_ = place<VoiceId>(storage, l.retired, 2 * capacity);
-		dropped_ = place<VoiceId>(storage, l.dropped, capacity);
+		retired_ = place<VoiceId>(storage, l.retired, 3 * capacity);
+		dropped_ = place<VoiceId>(storage, l.dropped, 2 * capacity);
 		for (auto& bank : poly4_) {
 			bank.part.fill(kEmpty);
 		}
@@ -242,15 +244,15 @@ public:
 			}
 		}
 		for (std::size_t w = 0; w < waiting_count_; ++w) {
-			if (waiting_[w].voice == voice && !waiting_[w].released) {
+			if (waiting_[w].voice == voice) {
+				waiting_[w].release_at = waiting_[w].released ? std::min(waiting_[w].release_at, at) : at;
 				waiting_[w].released = true;
-				waiting_[w].release_at = at;
 			}
 		}
 	}
 
-	/// @brief Makes @p voice leave from sample @p at of the next block: its live parts fade and then retire; its
-	/// waiting parts never start.
+	/// @brief Makes @p voice leave from sample @p at of the next block: its live parts fade and then retire; a part
+	/// that would start at or after @p at never starts, one that starts before it sounds until then.
 	void fade(VoiceId voice, uint32_t at = 0) { std::ignore = leave(voice, at); }
 
 	/// @brief Makes at least @p parts parts leave: whole voices, released ones first, oldest first.
@@ -265,12 +267,9 @@ public:
 		}
 	}
 
-	/// @return The parts that will sound: live and not leaving, plus waiting and not choked.
+	/// @return The parts that need a slot: live and not leaving, plus waiting (a choked one too, until it starts).
 	[[nodiscard]] std::size_t committed_parts() const {
-		std::size_t n = 0;
-		for (std::size_t w = 0; w < waiting_count_; ++w) {
-			n += waiting_[w].choked ? 0 : 1;
-		}
+		std::size_t n = waiting_count_;
 		for (std::size_t s = 0; s < capacity_; ++s) {
 			if (live_[s] && !parts_[s].leaving) {
 				++n;
@@ -338,6 +337,10 @@ private:
 	static constexpr int16_t kEmpty = -1;
 	/// Whether a stage of the chain says when a part has finished (so a leaving part is held until its fade has).
 	static constexpr bool kChainFinishes = (has_finished<Stages> || ...);
+	static_assert(((!requires { &Stages::release; } || has_release<Stages>) && ...),
+	              "a stage's release hook is release(shared, coefficients, state, at)");
+	static_assert(((!requires { &Stages::fade; } || has_fade<Stages>) && ...),
+	              "a stage's fade hook is fade(shared, state, at)");
 	/// The most blocks a leaving part is held for its fade.
 	static constexpr int kMaxFadeBlocks = 8;
 
@@ -402,9 +405,10 @@ private:
 		l.waiting = take(alignof(Part), sizeof(Part) * capacity);
 		l.live = take(alignof(bool), capacity);
 		l.moves = take(alignof(bool), capacity);
-		// An edge names the voices dropped before they started and those whose parts finished: each up to capacity.
-		l.retired = take(alignof(VoiceId), sizeof(VoiceId) * 2 * capacity);
-		l.dropped = take(alignof(VoiceId), sizeof(VoiceId) * capacity);
+		// An edge names the voices dropped before they started (waiting or not yet run ahead: up to twice capacity)
+		// and those whose parts finished (up to capacity).
+		l.retired = take(alignof(VoiceId), sizeof(VoiceId) * 3 * capacity);
+		l.dropped = take(alignof(VoiceId), sizeof(VoiceId) * 2 * capacity);
 		l.end = at;
 		return l;
 	}
@@ -503,7 +507,15 @@ private:
 		for (std::size_t w = 0; w < waiting_count_; ++w) {
 			const std::size_t slot = free_slot();
 			if (slot == capacity_) {
-				waiting_[kept++] = waiting_[w];
+				// No slot until a fade retires: it starts at a later edge, a block late. A choked one would sound in
+				// the wrong block: it is dropped.
+				if (waiting_[w].choked) {
+					const VoiceId voice = std::exchange(waiting_[w].voice, 0); // not itself "elsewhere"
+					name_dropped(voice);
+				}
+				else {
+					waiting_[kept++] = waiting_[w];
+				}
 				continue;
 			}
 			Part& part = parts_[slot];
@@ -517,6 +529,7 @@ private:
 			}
 			if (part.choked) {
 				part.leaving = true;
+				part.fades_late = lane_offset(part, part.choke_at) > 0;
 				fade_hooks(pending_[slot], lane_offset(part, part.choke_at));
 			}
 			live_[slot] = true;
@@ -675,6 +688,12 @@ private:
 	/// Marks one voice leaving (released voices first, then the oldest; waiting voices too, which never sounded) and
 	/// fades its live parts. @return The parts it takes, 0 if none is left to take.
 	std::size_t steal_one() {
+		// A waiting part already choked costs nothing audible to drop
+		for (std::size_t w = 0; w < waiting_count_; ++w) {
+			if (waiting_[w].choked) {
+				return leave(waiting_[w].voice);
+			}
+		}
 		VoiceId victim = 0;
 		bool victim_released = false;
 		uint32_t victim_order = std::numeric_limits<uint32_t>::max();
@@ -693,9 +712,7 @@ private:
 			}
 		}
 		for (std::size_t w = 0; w < waiting_count_; ++w) {
-			if (!waiting_[w].choked) {
-				consider(waiting_[w]);
-			}
+			consider(waiting_[w]);
 		}
 		if (victim == 0) {
 			return 0;
@@ -721,10 +738,11 @@ private:
 				dropped = true;
 				continue;
 			}
+			const uint32_t lane_at = lane_offset(parts_[s], at);
 			parts_[s].leaving = true;
 			parts_[s].faded = false;
 			parts_[s].fade_blocks = 0;
-			const uint32_t lane_at = lane_offset(parts_[s], at);
+			parts_[s].fades_late = lane_at > 0;
 			apply_to_state(s, [&](Lane& lane) { fade_hooks(lane, lane_at); });
 		}
 		std::size_t kept = 0;
@@ -747,10 +765,24 @@ private:
 		waiting_count_ = kept;
 		// A voice that never started is gone now: the next edge names it retired, as it names a voice whose parts
 		// finished.
-		if (dropped && !voice_sounds_elsewhere(voice, capacity_) && dropped_count_ < capacity_) {
-			dropped_[dropped_count_++] = voice;
+		if (dropped) {
+			name_dropped(voice);
 		}
 		return taken;
+	}
+
+	/// Names @p voice retired at the next edge, once, when no part of it is left.
+	void name_dropped(VoiceId voice) {
+		if (voice_sounds_elsewhere(voice, capacity_)) {
+			return;
+		}
+		for (std::size_t d = 0; d < dropped_count_; ++d) {
+			if (dropped_[d] == voice) {
+				return;
+			}
+		}
+		assert(dropped_count_ < 2 * capacity_);
+		dropped_[dropped_count_++] = voice;
 	}
 
 	/// Whether a live or waiting part other than the one in @p slot belongs to @p voice.
@@ -779,7 +811,7 @@ private:
 			if (!live_[s]) {
 				continue;
 			}
-			bool done = parts_[s].leaving && parts_[s].faded;
+			bool done = (parts_[s].leaving && parts_[s].faded) || parts_[s].done_ahead;
 			if (!done) {
 				with_bank(parts_[s].at, [&](auto& bank) { done = lane_finished(bank, parts_[s].at.lane); });
 			}
@@ -799,8 +831,8 @@ private:
 	template <class Controls>
 	void write_controls(const Controls& controls) {
 		for (std::size_t s = 0; s < capacity_; ++s) {
-			if (!live_[s]) {
-				continue;
+			if (!live_[s] || parts_[s].at.width == Width::NONE) {
+				continue; // a part running ahead gets its controls there
 			}
 			Blocks blocks{};
 			controls(std::as_const(parts_[s]), blocks);
@@ -841,11 +873,14 @@ private:
 	/// After a block: each leaving part's fade blocks counted, and whether it has faded.
 	void count_fades() {
 		for (std::size_t s = 0; s < capacity_; ++s) {
-			if (live_[s] && parts_[s].leaving) {
+			if (live_[s] && parts_[s].leaving && !parts_[s].entering) {
 				// A chain that says when it has finished is held until its fade has (a block shorter than the fade
-				// leaves it sounding); one that cannot say retires after one block. kMaxFadeBlocks bounds the wait.
+				// leaves it sounding); one that cannot say retires after the block its fade started in, or the next
+				// for a fade that started late in it. kMaxFadeBlocks bounds the wait.
 				parts_[s].fade_blocks = static_cast<uint8_t>(std::min<int>(parts_[s].fade_blocks + 1, kMaxFadeBlocks));
-				parts_[s].faded = !kChainFinishes || parts_[s].fade_blocks >= kMaxFadeBlocks;
+				const int blocks = parts_[s].fades_late ? 2 : 1;
+				parts_[s].faded =
+				    kChainFinishes ? parts_[s].fade_blocks >= kMaxFadeBlocks : parts_[s].fade_blocks >= blocks;
 			}
 		}
 	}
@@ -889,6 +924,7 @@ private:
 			entry_.part[0] = static_cast<int16_t>(s);
 			render_bank(entry_, n - part.entry, sink_for(std::as_const(part)));
 			entry_.part[0] = kEmpty;
+			part.done_ahead = lane_finished(entry_, 0);
 			pending_[s] = read_lane(entry_, 0);
 			part.entering = false;
 		}

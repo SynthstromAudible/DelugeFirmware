@@ -292,6 +292,7 @@ describe voice_pool_chain_spec_body("BLEP voice through the pool", ${
 		expect(h.compared).to_be_greater_than(std::size_t{40 * kBlock});
 		expect(h.worst).to_be_less_than(kBound);
 		pool_harness::Twin<Pool, StagedPool, kBlock, decltype(kVoiceControls)> t{voice_sound(), kVoiceControls};
+		t.mix_both = true; // the blocks parts run ahead in are compared through the mix
 		grow_spread_steal_offset(t);
 		expect(t.differing).to_equal(std::size_t{0});
 		expect(t.pool.layout_differs).to_equal(std::size_t{0});

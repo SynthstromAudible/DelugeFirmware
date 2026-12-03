@@ -1146,7 +1146,13 @@ describe float_envelope_spec_body("fp::Envelope", ${
 			two.on<&fp::Envelope::fade_at>(8.f, 5U);
 			two.on<&fp::Envelope::fade_at>(300.f, 90U);
 			one.on<&fp::Envelope::fade_at>(8.f, 5U);
-			expect(std::ranges::equal(run_blocks(two, 400), run_blocks(one, 400))).to_be_true();
+			const auto a = run_blocks(two, 400);
+			const auto b = run_blocks(one, 400);
+			std::size_t differ = 0;
+			for (std::size_t i = 0; i < a.size(); ++i) {
+				differ += a[i] != b[i] ? 1 : 0;
+			}
+			expect(differ).to_equal(std::size_t{0});
 		});
 		it("gates due together fire on, then off, then the fade", _ {
 			Env env = make(adsr);
