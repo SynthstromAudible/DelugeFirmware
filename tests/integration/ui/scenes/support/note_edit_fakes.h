@@ -1,19 +1,24 @@
 #pragma once
 
 /// @file
-/// @brief Recording fakes of the note-editing ports, for the scenes' specs: each records every call as a line and
-///        answers reads from public maps.
+/// @brief Recording fakes of the note-editing and arrangement ports, for the scenes' specs: each records every call as
+///        a line and answers reads from public maps and fields.
 
 #include "project/clip_address.h"
 #include "project/iterance.h"
 #include "project/note_params.h"
 #include "project/note_probability.h"
 #include "project/sequence_direction.h"
+#include "project/topology/ids.h"
+#include "ui/scenes/bind/ports/arrangement_rows.h"
+#include "ui/scenes/bind/ports/arrangement_scroll.h"
 #include "ui/scenes/bind/ports/clip_commands.h"
 #include "ui/scenes/bind/ports/note_edits.h"
 #include "ui/scenes/bind/ports/note_row_edits.h"
 #include "ui/scenes/bind/ports/note_writes.h"
+#include "ui/scenes/bind/ports/track_audition.h"
 
+#include <array>
 #include <cstdint>
 #include <format>
 #include <map>
@@ -247,6 +252,77 @@ struct RecordingClipCommands final : bind::ClipCommands {
 	bool double_length(project::ClipAddress clip) override {
 		calls.push_back(std::format("double_length {}", clip.clip_id));
 		return done;
+	}
+};
+
+/// @brief A fake `bind::ArrangementRows`: every read answers from its public field; `instances` from `instances_by`,
+///        those overlapping the range asked.
+struct FakeArrangementRows final : bind::ArrangementRows {
+	std::vector<bind::ArrangementTrack> track_list;
+	std::map<project::TrackId, std::vector<bind::ArrangementInstance>> instances_by;
+	std::optional<int32_t> position;
+	int32_t length_ticks = 0;
+	uint32_t zoom_limit = 0;
+	bind::ArrangementNavigation nav{};
+	std::array<std::optional<project::TrackId>, 8> rows{};
+	bool soloing = false;
+	bool vu = false;
+
+	[[nodiscard]] std::vector<bind::ArrangementTrack> tracks() const override { return track_list; }
+	[[nodiscard]] std::vector<bind::ArrangementInstance> instances(project::TrackId track, int32_t from,
+	                                                               int32_t to) const override {
+		std::vector<bind::ArrangementInstance> list;
+		if (const auto it = instances_by.find(track); it != instances_by.end()) {
+			for (const bind::ArrangementInstance& instance : it->second) {
+				if (instance.pos < to && instance.pos + instance.length > from) {
+					list.push_back(instance);
+				}
+			}
+		}
+		return list;
+	}
+	[[nodiscard]] std::optional<int32_t> play_position() const override { return position; }
+	[[nodiscard]] int32_t length() const override { return length_ticks; }
+	[[nodiscard]] uint32_t max_zoom() const override { return zoom_limit; }
+	[[nodiscard]] bind::ArrangementNavigation navigation() const override { return nav; }
+	[[nodiscard]] std::array<std::optional<project::TrackId>, 8> rows_on_screen() const override { return rows; }
+	[[nodiscard]] bool any_soloing() const override { return soloing; }
+	[[nodiscard]] bool vu_meter() const override { return vu; }
+};
+
+/// @brief A recording `bind::ArrangementScroll`: every write is a line in `calls`; with `rows` set, a navigation
+///        written is what it reads back.
+struct RecordingArrangementScroll final : bind::ArrangementScroll {
+	std::vector<std::string> calls;
+	bool follow = false;
+	FakeArrangementRows* rows = nullptr; ///< the fake whose navigation a write moves, if any
+
+	void set_navigation(bind::ArrangementNavigation navigation) override {
+		calls.push_back(
+		    std::format("set_navigation {} {} {}", navigation.x_scroll, navigation.x_zoom, navigation.y_scroll));
+		if (rows != nullptr) {
+			rows->nav = navigation;
+		}
+	}
+	[[nodiscard]] bool follow_mode() const override { return follow; }
+	void set_follow_mode(bool on) override {
+		calls.push_back(std::format("set_follow_mode {}", on ? "on" : "off"));
+		follow = on;
+	}
+};
+
+/// @brief A recording `bind::TrackAudition`: every call is a line in `calls`, the track by its id.
+struct RecordingTrackAudition final : bind::TrackAudition {
+	std::vector<std::string> calls;
+
+	void begin_audition(project::TrackId track) override {
+		calls.push_back(std::format("begin_audition {}", std::to_underlying(track)));
+	}
+	void end_audition(project::TrackId track) override {
+		calls.push_back(std::format("end_audition {}", std::to_underlying(track)));
+	}
+	void point_knobs(project::TrackId track) override {
+		calls.push_back(std::format("point_knobs {}", std::to_underlying(track)));
 	}
 };
 

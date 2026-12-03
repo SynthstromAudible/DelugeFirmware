@@ -5,12 +5,15 @@
 ///        (a tap launches or stops it at the next launch point, SHIFT at once, with X_ENC held it solos, with RECORD
 ///        held it record-arms), a section pad (a tap arms the section; SHIFT moves the clip to the next section; held
 ///        past 300 ms it edits the section's repeats with SELECT), RECORD held 500 ms into the record-arming view, the
-///        arming view's blink, and the SELECT turn's next-section command.
+///        arming view's blink, and the SELECT turn's next-section command. An arrangement track's status pad follows
+///        the same grammar over its track: a tap mutes it, with X_ENC held it solos, with RECORD held it record-arms,
+///        and in the arming view it arms.
 ///
 /// One instance per root scene that uses it: the session's and the performance view's hold their own, so a section
 /// held under one is not held under the other. The model's side of every action is `bind::LaunchActions`.
 
 #include "project/clip_address.h"
+#include "project/topology/ids.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/shell/scene.h"
 
@@ -48,6 +51,10 @@ public:
 	/// @brief A clip's status pad pressed or released.
 	/// @return Whether the pad was taken (a press always is; a release only when it ends a status hold).
 	bool status_pad(project::ClipAddress clip, bool on, const shell::UiContext& ctx, Around around);
+	/// @brief A track's status pad in the arrangement pressed or released. The scene keeps its own exception before
+	///        it asks: the status pad of the row whose audition pad is held does nothing.
+	/// @return Whether the pad was taken (a press is; a release, which nothing waits for, is not).
+	bool track_status_pad(project::TrackId track, bool on, const shell::UiContext& ctx, Around around);
 	/// @brief A section pad of a clip in @p section pressed or released.
 	/// @return Whether a repaint is due.
 	bool section_pad(uint8_t section, project::ClipAddress clip, bool on, const shell::UiContext& ctx, Around around);

@@ -69,6 +69,9 @@ const deluge::ui::scenes::bind::Ports& host_ports() {
 	    .note_row_edits = &gui::shell_host::note_row_edits(),
 	    .note_writes = &gui::shell_host::note_writes(),
 	    .clip_commands = &gui::shell_host::clip_commands(),
+	    .arrangement = &gui::shell_host::arrangement_rows(),
+	    .arrangement_scroll = &gui::shell_host::arrangement_scroll(),
+	    .track_audition = &gui::shell_host::track_audition(),
 	    .note_session = &gui::ui::shared_note_edit_session(),
 	};
 	return ports;

@@ -180,6 +180,15 @@ public:
 
 	void requestRendering(UI* ui, uint32_t whichMainRows = 0xFFFFFFFF, uint32_t whichSideRows = 0xFFFFFFFF);
 
+	/// @brief @p output's audition note sounds, as its row's audition pad sounds it (`shell_host::track_audition`).
+	void beginAudition(Output* output);
+	/// @brief @p output's audition note ends; while the song plays only with @p evenIfPlaying.
+	void endAudition(Output* output, bool evenIfPlaying = false);
+	/// @brief @p output's clip resumes where the arrangement plays, as a mute or solo lets it back.
+	void outputActivated(Output* output);
+	/// @brief @p output's auditioning stops, and while the arrangement plays its clip falls silent.
+	void outputDeactivated(Output* output);
+
 private:
 	/// The held pad's instance, by id, in pressedClipInstanceOutput's instances.
 	std::optional<deluge::project::InstanceId> pressed_instance_;
@@ -189,8 +198,6 @@ private:
 	void changeOutputType(OutputType newOutputType);
 	void moveClipToSession();
 	void auditionPadAction(bool on, int32_t y, UI* ui);
-	void beginAudition(Output* output);
-	void endAudition(Output* output, bool evenIfPlaying = false);
 	/// @brief The drum the arranger auditions for @p kit: with an active clip, its row for a sound drum named SNAR,
 	/// else
 	///        the selected drum's row, else its first row's drum; with none, the drum named SNAR, else the selected
@@ -198,8 +205,6 @@ private:
 	Drum* getDrumForAudition(Kit* kit);
 	void drawAuditionSquare(int32_t yDisplay, RGB thisImage[]);
 	void setNoSubMode();
-	void outputActivated(Output* output);
-	void outputDeactivated(Output* output);
 	/// @brief Enters @p clipInstance's clip.
 	void transitionToClipView(const deluge::model::InstanceView& clipInstance);
 	/// @brief Removes the instance @p id from @p output's arrangement, then its arrangement-only clip, recording into

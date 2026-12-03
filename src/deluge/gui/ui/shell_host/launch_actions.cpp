@@ -1,11 +1,13 @@
 /// @file
 /// @brief The host's `LaunchActions`: the session playback mode's launch, solo, record-arm and section actions, which
-///        legacy's session, arranger and clip views' status and section pads reach here too, so each has one copy.
+///        legacy's session, arranger and clip views' status and section pads reach here too, so each has one copy;
+///        and an arrangement track's mute, solo and record arm, which the arranger's own status pads reach here.
 
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
+#include "gui/views/arranger_view.h"
 #include "hid/display/display.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
@@ -15,6 +17,7 @@
 #include "model/edits/set_clip_section.h"
 #include "model/edits/setting_edit.h"
 #include "model/song/song.h"
+#include "playback/mode/arrangement.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "ui/scenes/bind/ports/launch_actions.h"
@@ -172,9 +175,95 @@ public:
 	}
 
 	void switch_to_session() override { playbackHandler.switchToSession(); }
+
+	void mute_in_arrangement(project::TrackId track) override { (void)mute_track_in_arrangement(track); }
+	void solo_in_arrangement(project::TrackId track) override { (void)solo_track_in_arrangement(track); }
+	void arm_track(project::TrackId track) override { shell_host::arm_track(track); }
 };
 
+/// @brief Every other unmuted output's clips stop (@p activate false) or resume while the arrangement plays.
+void every_other_output(const ::Output& except, bool activate) {
+	for (::Output* other = currentSong->live.media.first_output; other != nullptr; other = other->next) {
+		if (other != &except && !other->mutedInArrangementMode) {
+			if (activate) {
+				arrangerView.outputActivated(other);
+			}
+			else {
+				arrangerView.outputDeactivated(other);
+			}
+		}
+	}
+}
+
+/// @brief @p output stops soloing; it falls silent if others still solo or it is muted, and with no solo left the
+///        others resume while the arrangement plays.
+/// @return Whether the song's soloing ended.
+bool unsolo(::Output& output) {
+	output.setSoloingInArrangement(false);
+	currentSong->reassessWhetherAnyOutputsSoloingInArrangement();
+	const bool ended = !currentSong->anyOutputsSoloingInArrangement;
+	if (currentSong->getAnyOutputsSoloingInArrangement() || output.mutedInArrangementMode) {
+		arrangerView.outputDeactivated(&output);
+	}
+	if (arrangement.hasPlaybackActive() && !currentSong->getAnyOutputsSoloingInArrangement()) {
+		every_other_output(output, true);
+	}
+	return ended;
+}
+
 } // namespace
+
+bool mute_track_in_arrangement(project::TrackId track) {
+	::Output* const output = output_for(track);
+	if (output == nullptr) {
+		return false;
+	}
+	if (output->soloingInArrangementMode) {
+		return unsolo(*output);
+	}
+	if (output->mutedInArrangementMode) {
+		output->setMutedInArrangement(false);
+		if (arrangement.hasPlaybackActive() && !currentSong->getAnyOutputsSoloingInArrangement()) {
+			arrangerView.outputActivated(output);
+		}
+	}
+	else {
+		if (!currentSong->getAnyOutputsSoloingInArrangement()) {
+			arrangerView.outputDeactivated(output);
+		}
+		output->setMutedInArrangement(true);
+	}
+	return false;
+}
+
+bool solo_track_in_arrangement(project::TrackId track) {
+	::Output* const output = output_for(track);
+	if (output == nullptr) {
+		return false;
+	}
+	if (output->soloingInArrangementMode) {
+		return unsolo(*output);
+	}
+	// It plays now if others were soloing (it was silent) or it was muted.
+	if (arrangement.hasPlaybackActive()
+	    && (currentSong->getAnyOutputsSoloingInArrangement() || output->mutedInArrangementMode)) {
+		arrangerView.outputActivated(output);
+	}
+	// The first to solo silences every other unmuted track.
+	if (!currentSong->getAnyOutputsSoloingInArrangement()) {
+		every_other_output(*output, false);
+	}
+	const bool began = !currentSong->anyOutputsSoloingInArrangement;
+	currentSong->anyOutputsSoloingInArrangement = true;
+	output->setSoloingInArrangement(true);
+	return began;
+}
+
+void arm_track(project::TrackId track) {
+	if (::Output* output = output_for(track)) {
+		output->setArmedForRecording(!output->armedForRecording);
+	}
+}
 
 ui::scenes::bind::LaunchActions& launch_actions() {
 	static constinit HostLaunchActions actions;

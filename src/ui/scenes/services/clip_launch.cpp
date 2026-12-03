@@ -58,6 +58,29 @@ bool ClipLaunch::status_pad(project::ClipAddress clip, bool on, const shell::UiC
 	return true;
 }
 
+bool ClipLaunch::track_status_pad(project::TrackId track, bool on, const shell::UiContext& ctx, Around around) {
+	bind::LaunchActions* const launch = actions();
+	if (launch == nullptr || around.learning || !on) {
+		return false;
+	}
+	if (arming_view_) {
+		launch->arm_track(track);
+		return true;
+	}
+	if (held(ctx, shell::ButtonId::XEnc)) {
+		launch->solo_in_arrangement(track);
+		return true;
+	}
+	// RECORD held but the arming view not open yet: the press arms the track and opens the view at once.
+	if (held(ctx, shell::ButtonId::Record)) {
+		launch->arm_track(track);
+		open_arming_view(ctx.now_ms);
+		return true;
+	}
+	launch->mute_in_arrangement(track);
+	return true;
+}
+
 bool ClipLaunch::section_pad(uint8_t section, project::ClipAddress clip, bool on, const shell::UiContext& ctx,
                              Around around) {
 	bind::LaunchActions* const launch = actions();

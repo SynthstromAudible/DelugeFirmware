@@ -12,11 +12,13 @@
 #include "cppspec.hpp"
 
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "support/spec_main.h"
 
 using deluge::project::ClipAddress;
+using deluge::project::TrackId;
 using deluge::project::TrackKind;
 using deluge::ui::scenes::services::ClipLaunch;
 using deluge::ui::shell::ButtonId;
@@ -56,6 +58,13 @@ struct RecordingLaunch final : bind::LaunchActions {
 	void loop_command(bool layering) override { calls.push_back(layering ? "layering" : "loop"); }
 	void disarm(ClipAddress c) override { calls.push_back("disarm " + std::to_string(c.clip_id)); }
 	void switch_to_session() override { calls.push_back("to_session"); }
+	void mute_in_arrangement(TrackId t) override {
+		calls.push_back("mute_track " + std::to_string(std::to_underlying(t)));
+	}
+	void solo_in_arrangement(TrackId t) override {
+		calls.push_back("solo_track " + std::to_string(std::to_underlying(t)));
+	}
+	void arm_track(TrackId t) override { calls.push_back("arm_track " + std::to_string(std::to_underlying(t))); }
 };
 
 /// @brief Section 2 repeats twice; nothing else is read.
@@ -99,6 +108,10 @@ struct Rig {
 	}
 	[[nodiscard]] UiContext at(uint32_t now_ms, bool shift = false) const {
 		return UiContext{held, pads, shift, false, now_ms, deluge::ui::scenes::deluge_profile()};
+	}
+	void tap_track(uint32_t track, uint32_t now_ms) {
+		(void)service.track_status_pad(TrackId{track}, true, at(now_ms), {});
+		(void)service.track_status_pad(TrackId{track}, false, at(now_ms + 50), {});
 	}
 	void tap_status(uint32_t clip, uint32_t now_ms, bool shift = false) {
 		(void)service.status_pad(ClipAddress{clip}, true, at(now_ms, shift), {});
@@ -198,6 +211,44 @@ describe clip_launch_service("scenes/services ClipLaunch's grammar", $ {
 		expect(r.launch.calls).to_equal(std::vector<std::string>{"toggle 3"});
 	});
 });
+
+describe track_status_pad("scenes/services ClipLaunch's grammar over an arrangement track's status pad", $ {
+	it("mutes on a tap, solos with X_ENC held and record-arms with RECORD held, opening the arming view", _ {
+		Rig r;
+		r.tap_track(7, 1000);
+		r.held.set(ButtonId::XEnc, true);
+		r.tap_track(8, 2000);
+		r.held.set(ButtonId::XEnc, false);
+		r.held.set(ButtonId::Record, true);
+		r.tap_track(9, 3000);
+		expect(r.launch.calls).to_equal(std::vector<std::string>{"mute_track 7", "solo_track 8", "arm_track 9"});
+		expect(r.service.arming_view()).to_equal(true);
+	});
+
+	it("arms in the arming view, X_ENC held or not, and takes the press but not the release", _ {
+		Rig r;
+		r.held.set(ButtonId::Record, true);
+		(void)r.service.record_button(true, r.at(1000));
+		(void)r.service.tick(1500, true);
+		r.held.set(ButtonId::XEnc, true);
+		expect(r.service.track_status_pad(TrackId{4}, true, r.at(1600), {})).to_equal(true);
+		expect(r.service.track_status_pad(TrackId{4}, false, r.at(1650), {})).to_equal(false);
+		expect(r.launch.calls).to_equal(std::vector<std::string>{"arm_track 4"});
+	});
+
+	it("does nothing while MIDI learn is on", _ {
+		Rig r;
+		expect(r.service.track_status_pad(TrackId{2}, true, r.at(1000), {.learning = true})).to_equal(false);
+		expect(r.launch.calls.empty()).to_be_true();
+	});
+
+	it("launches no clip and holds no status: a clip's status hold is not begun by a track's pad", _ {
+		Rig r;
+		(void)r.service.track_status_pad(TrackId{3}, true, r.at(1000), {});
+		expect(r.service.status_held()).to_equal(false);
+		expect(r.service.held_status_clip().has_value()).to_be_false();
+	});
+});
 // clang-format on
 
-DELUGE_SPEC(clip_launch_service_spec, clip_launch_service)
+DELUGE_SPEC(clip_launch_service_spec, clip_launch_service, track_status_pad)

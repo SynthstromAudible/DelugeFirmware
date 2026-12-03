@@ -268,6 +268,43 @@ bool double_clip_length(project::ClipAddress clip);
 [[nodiscard]] deluge::ui::scenes::bind::SessionEdits& session_edits();
 /// @brief The session's launch actions (`shell_host/launch_actions.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::LaunchActions& launch_actions();
+/// @name The arranger's status-pad arms, through `launch_actions()`' track members
+/// @{
+/// @brief @p track's arrangement mute toggled (a soloing track unsoloed instead).
+/// @return Whether every status pad redraws: the song's soloing ended.
+bool mute_track_in_arrangement(project::TrackId track);
+/// @brief @p track's arrangement solo toggled.
+/// @return Whether every status pad redraws: the song's soloing began or ended.
+bool solo_track_in_arrangement(project::TrackId track);
+/// @brief @p track's record arm toggled.
+void arm_track(project::TrackId track);
+/// @}
+/// @brief A track's audition from its arrangement row (`shell_host/track_audition.cpp`).
+[[nodiscard]] deluge::ui::scenes::bind::TrackAudition& track_audition();
+/// @name The arranger's audition pad, through `track_audition()`
+/// @{
+void begin_track_audition(project::TrackId track);
+void end_track_audition(project::TrackId track);
+void point_knobs_at_track(project::TrackId track);
+/// @}
+/// @brief The arrangement's tracks, instances and navigation (`shell_host/arrangement_rows.cpp`).
+[[nodiscard]] const deluge::ui::scenes::bind::ArrangementRows& arrangement_rows();
+/// @brief The arrangement's navigation and follow mode, written (`shell_host/arrangement_scroll.cpp`).
+[[nodiscard]] deluge::ui::scenes::bind::ArrangementScroll& arrangement_scroll();
+/// @name The arranger's scroll and CROSS_SCREEN arms, through `arrangement_scroll()`
+/// @{
+/// @brief The arrangement scrolled to @p x_scroll ticks, zoomed to @p x_zoom ticks a column and scrolled vertically to
+///        @p y_scroll; the arranger's rows follow a changed y scroll.
+void set_arrangement_navigation(int32_t x_scroll, uint32_t x_zoom, int32_t y_scroll);
+/// @brief The arrangement's follow mode set to @p on, its LED lit to match; on, the screen follows the cursor now
+///        when the cursor is on it, off, it stops following.
+void set_arrangement_follow_mode(bool on);
+/// @}
+/// @brief The output @p track names in the current song, or null.
+[[nodiscard]] ::Output* output_for(project::TrackId track);
+/// @brief @p output's name as its held row's screen shows it: its own, else a MIDI track's channel (or "Lower",
+///        "Upper", "Transpose"), a CV track's ("1 and 2" for both), else empty.
+[[nodiscard]] std::string output_display_name(::Output& output);
 /// @brief The session view's reads (`shell_host/session_facts.cpp`).
 [[nodiscard]] const deluge::ui::scenes::bind::SessionFacts& session_facts();
 /// @brief The keyboard's reads (`shell_host/keyboard_facts.cpp`).

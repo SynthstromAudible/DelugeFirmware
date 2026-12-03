@@ -6,6 +6,8 @@
 
 #include "ui/controls/facts.h"
 #include "ui/controls/sink.h"
+#include "ui/scenes/bind/ports/arrangement_rows.h"
+#include "ui/scenes/bind/ports/arrangement_scroll.h"
 #include "ui/scenes/bind/ports/audio_facts.h"
 #include "ui/scenes/bind/ports/card_actions.h"
 #include "ui/scenes/bind/ports/card_facts.h"
@@ -47,6 +49,7 @@
 #include "ui/scenes/bind/ports/sound_facts.h"
 #include "ui/scenes/bind/ports/sound_writes.h"
 #include "ui/scenes/bind/ports/take_actions.h"
+#include "ui/scenes/bind/ports/track_audition.h"
 #include "ui/scenes/bind/ports/track_edits.h"
 #include "ui/scenes/bind/ports/track_facts.h"
 #include "ui/scenes/bind/ports/transport.h"
@@ -117,6 +120,9 @@ struct Ports {
 	NoteRowEdits* note_row_edits{nullptr};            ///< the held-audition row edits
 	NoteWrites* note_writes{nullptr};                 ///< note placement: place, remove, tail and length, nudge, moves
 	ClipCommands* clip_commands{nullptr};             ///< the clip screen's commands beyond ClipEdits
+	const ArrangementRows* arrangement{nullptr};      ///< the arrangement's tracks and instances
+	ArrangementScroll* arrangement_scroll{nullptr};   ///< the arrangement's navigation and follow mode, written
+	TrackAudition* track_audition{nullptr};           ///< a track's audition from its arrangement row
 	/// @brief The shell's one note-edit session. Not a port: the shared state every note surface reads and writes,
 	///        which the host owns and hands every scene with the ports.
 	services::NoteEditSession* note_session{nullptr};

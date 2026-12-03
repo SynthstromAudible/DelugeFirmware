@@ -26,6 +26,7 @@
 #include "gui/ui/load_browsers.h"
 #include "gui/ui/rename/rename_output_ui.h"
 #include "gui/ui/shell_host/clip_frames.h"
+#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
@@ -146,15 +147,12 @@ using deluge::model::InstanceView;
 	return defaultClipSectionColours[instance.clip->section()];
 }
 
-/// Point the gold knobs at a held row's output: its active clip, or, with none, its backed-up params.
-void pointKnobsAtRow(Output& output) {
-	if (output.getActiveClip()) {
-		view.setActiveModControllableTimelineCounter(output.getActiveClip());
-	}
-	else {
-		view.setActiveModControllableWithoutTimelineCounter(deluge::model::owner_of(output),
-		                                                    output.getParamManager(currentSong));
-	}
+/// The arrangement scrolled @p rows rows vertically, as the arrangement scroll's host writes it.
+void scroll_rows_by(int32_t rows) {
+	const auto& persistent = currentSong->persistentView;
+	deluge::gui::shell_host::set_arrangement_navigation(persistent.xScroll[NAVIGATION_ARRANGEMENT],
+	                                                    persistent.xZoom[NAVIGATION_ARRANGEMENT],
+	                                                    persistent.arrangementYScroll + rows);
 }
 
 } // namespace
@@ -300,17 +298,8 @@ ActionResult ArrangerView::buttonAction(deluge::hid::Button b, bool on) {
 		if (!on && currentUIMode == UI_MODE_NONE) {
 			// if another button wasn't pressed while cross screen was held
 			if (Buttons::considerCrossScreenReleaseForCrossScreenMode) {
-				currentSong->persistentView.arrangerAutoScrollModeActive =
-				    !currentSong->persistentView.arrangerAutoScrollModeActive;
-				indicator_leds::setLedState(IndicatorLED::CROSS_SCREEN_EDIT,
-				                            currentSong->persistentView.arrangerAutoScrollModeActive);
-
-				if (currentSong->persistentView.arrangerAutoScrollModeActive) {
-					reassessWhetherDoingAutoScroll();
-				}
-				else {
-					doingAutoScrollNow = false;
-				}
+				deluge::gui::shell_host::set_arrangement_follow_mode(
+				    !currentSong->persistentView.arrangerAutoScrollModeActive);
 			}
 		}
 	}
@@ -927,9 +916,9 @@ void ArrangerView::completeNewInstrument(int32_t yPressed, int32_t yPressedRaw, 
 
 	view.displayOutputName(output);
 
-	beginAudition(output);
+	deluge::gui::shell_host::begin_track_audition(track_of(*output));
 
-	pointKnobsAtRow(*output);
+	deluge::gui::shell_host::point_knobs_at_track(track_of(*output));
 
 	uiNeedsRendering(ui, 0, 1 << yPressed);
 }
@@ -943,7 +932,7 @@ void ArrangerView::auditionPadAction(bool on, int32_t y, UI* ui) {
 	if (on) {
 
 		if (currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION) {
-			endAudition(outputsOnScreen[yPressedEffective]);
+			deluge::gui::shell_host::end_track_audition(track_of(*outputsOnScreen[yPressedEffective]));
 			indicator_leds::setLedState(IndicatorLED::SYNTH, false);
 			indicator_leds::setLedState(IndicatorLED::KIT, false);
 			indicator_leds::setLedState(IndicatorLED::MIDI, false);
@@ -978,9 +967,9 @@ doNewPress:
 
 			view.displayOutputName(output);
 
-			beginAudition(output);
+			deluge::gui::shell_host::begin_track_audition(track_of(*output));
 
-			pointKnobsAtRow(*output);
+			deluge::gui::shell_host::point_knobs_at_track(track_of(*output));
 
 			uiNeedsRendering(ui, 0, 1 << yPressedEffective);
 		}
@@ -1065,134 +1054,60 @@ ActionResult ArrangerView::handleEditPadAction(int32_t x, int32_t y, int32_t vel
 ActionResult ArrangerView::handleStatusPadAction(int32_t y, int32_t velocity, UI* ui) {
 	Output* output = outputsOnScreen[y];
 
-	if (!output) {
+	if (!output || velocity == 0) {
 		return ActionResult::DEALT_WITH;
 	}
 
-	if (velocity != 0) {
-		uint32_t rowsToRedraw = 1 << y;
+	const deluge::project::TrackId track = track_of(*output);
+	uint32_t rowsToRedraw = 1 << y;
+	// A mute or solo that begins or ends the song's soloing redraws every status pad.
+	const auto redraw_all_if = [&](bool all) {
+		if (all) {
+			rowsToRedraw = 0xFFFFFFFF;
+		}
+	};
 
-		switch (currentUIMode) {
-		case UI_MODE_VIEWING_RECORD_ARMING:
-			output->setArmedForRecording(!output->armedForRecording);
-			PadLEDs::reassessGreyout(true);
-			return ActionResult::DEALT_WITH; // No need to draw anything
+	switch (currentUIMode) {
+	case UI_MODE_VIEWING_RECORD_ARMING:
+		deluge::gui::shell_host::arm_track(track);
+		PadLEDs::reassessGreyout(true);
+		return ActionResult::DEALT_WITH; // No need to draw anything
 
 #ifdef soloButtonX
-		case UI_MODE_SOLO_BUTTON_HELD:
+	case UI_MODE_SOLO_BUTTON_HELD:
 #else
-		case UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON:
-#endif // Soloing
-			if (!output->soloingInArrangementMode) {
+	case UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON:
+#endif
+		redraw_all_if(deluge::gui::shell_host::solo_track_in_arrangement(track));
+		break;
 
-				if (arrangement.hasPlaybackActive()) {
-
-					// If other Instruments were already soloing, or if they weren't but this instrument was muted,
-					// we'll need to tell it to start playing
-					if (currentSong->getAnyOutputsSoloingInArrangement() || output->mutedInArrangementMode) {
-						outputActivated(output);
-					}
-				}
-
-				// If we're the first Instrument to be soloing, need to tell others they've been inadvertedly
-				// deactivated
-				if (!currentSong->getAnyOutputsSoloingInArrangement()) {
-					for (Output* thisOutput = currentSong->live.media.first_output; thisOutput;
-					     thisOutput = thisOutput->next) {
-						if (thisOutput != output && !thisOutput->mutedInArrangementMode) {
-							outputDeactivated(thisOutput);
-						}
-					}
-				}
-
-				// If no other soloing previously...
-				if (!currentSong->anyOutputsSoloingInArrangement) {
-					currentSong->anyOutputsSoloingInArrangement = true;
-					rowsToRedraw = 0xFFFFFFFF; // Redraw other mute pads
-				}
-
-				output->setSoloingInArrangement(true);
-			}
-
-			// Unsoloing
-			else {
-doUnsolo:
-				output->setSoloingInArrangement(false);
-				currentSong->reassessWhetherAnyOutputsSoloingInArrangement();
-
-				// If no more soloing, redraw other mute pads
-				if (!currentSong->anyOutputsSoloingInArrangement) {
-					rowsToRedraw = 0xFFFFFFFF;
-				}
-
-				// If any other Instruments still soloing, or if we're "muted", deactivate us
-				if (currentSong->getAnyOutputsSoloingInArrangement() || output->mutedInArrangementMode) {
-					outputDeactivated(output);
-				}
-
-				if (arrangement.hasPlaybackActive()) {
-
-					// If no other Instruments still soloing, re-activate all the other ones
-					if (!currentSong->getAnyOutputsSoloingInArrangement()) {
-						for (Output* thisOutput = currentSong->live.media.first_output; thisOutput;
-						     thisOutput = thisOutput->next) {
-							if (thisOutput != output && !thisOutput->mutedInArrangementMode) {
-								outputActivated(thisOutput);
-							}
-						}
-					}
-				}
-			}
-			break;
-
-		case UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION:
-			// If it's the mute pad for the same row we're auditioning, don't do anything. User might be subconsciously
-			// repeating the "drag row" action for Kits in InstrumentClipView.
-			if (y == yPressedEffective) {
-				break;
-			}
-			goto regularMutePadPress; // Otherwise, do normal.
-
-		case UI_MODE_NONE:
-			// If the user was just quick and is actually holding the record button but the submode just hasn't changed
-			// yet...
-			if (velocity && Buttons::isButtonPressed(deluge::hid::button::RECORD)) {
-				output->setArmedForRecording(!output->armedForRecording);
-				timerCallback();                 // Get into UI_MODE_VIEWING_RECORD_ARMING
-				return ActionResult::DEALT_WITH; // No need to draw anything
-			}
-			// No break
-
-		case UI_MODE_HOLDING_ARRANGEMENT_ROW:
-regularMutePadPress:
-			// If it's soloing, unsolo.
-			if (output->soloingInArrangementMode) {
-				goto doUnsolo;
-			}
-
-			// Unmuting
-			if (output->mutedInArrangementMode) {
-				output->setMutedInArrangement(false);
-				if (arrangement.hasPlaybackActive() && !currentSong->getAnyOutputsSoloingInArrangement()) {
-					outputActivated(output);
-				}
-			}
-
-			// Muting
-			else {
-				if (!currentSong->getAnyOutputsSoloingInArrangement()) {
-					outputDeactivated(output);
-				}
-				output->setMutedInArrangement(true);
-			}
-			break;
-		default:
-			break;
+	case UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION:
+		// The mute pad of the row being auditioned does nothing: the user might be repeating the "drag row" action
+		// for kits in InstrumentClipView.
+		if (y != yPressedEffective) {
+			redraw_all_if(deluge::gui::shell_host::mute_track_in_arrangement(track));
 		}
+		break;
 
-		uiNeedsRendering(ui, 0, rowsToRedraw);
-		mustRedrawTickSquares = true;
+	case UI_MODE_NONE:
+		// RECORD held before its hold has opened the arming view: arm, and open the view now.
+		if (Buttons::isButtonPressed(deluge::hid::button::RECORD)) {
+			deluge::gui::shell_host::arm_track(track);
+			timerCallback();                 // Get into UI_MODE_VIEWING_RECORD_ARMING
+			return ActionResult::DEALT_WITH; // No need to draw anything
+		}
+		[[fallthrough]];
+
+	case UI_MODE_HOLDING_ARRANGEMENT_ROW:
+		redraw_all_if(deluge::gui::shell_host::mute_track_in_arrangement(track));
+		break;
+
+	default:
+		break;
 	}
+
+	uiNeedsRendering(ui, 0, rowsToRedraw);
+	mustRedrawTickSquares = true;
 	return ActionResult::DEALT_WITH;
 }
 
@@ -1863,7 +1778,7 @@ void ArrangerView::exitSubModeWithoutAction(UI* ui) {
 	if (isUIModeActive(UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION)) {
 		Output* output = outputsOnScreen[yPressedEffective];
 		if (output) {
-			endAudition(output);
+			deluge::gui::shell_host::end_track_audition(track_of(*output));
 			auditionEnded();
 			uiNeedsRendering(ui, 0, 1 << yPressedEffective);
 		}
@@ -3083,7 +2998,8 @@ ActionResult ArrangerView::horizontalScrollOneSquare(int32_t direction) {
 
 	if (new_x_scroll != currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT]) {
 
-		currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT] = new_x_scroll;
+		deluge::gui::shell_host::set_arrangement_navigation(new_x_scroll, xZoom,
+		                                                    currentSong->persistentView.arrangementYScroll);
 
 		if (dragging_clip_instance) {
 			// might have to get shifted left or right to a valid position
@@ -3166,13 +3082,13 @@ ActionResult ArrangerView::verticalScrollOneSquare(int32_t direction) {
 
 		actionLogger.deleteAllLogs();
 
-		currentSong->persistentView.arrangementYScroll += direction;
+		scroll_rows_by(direction);
 
 		// Drag selected output against the scroll
 		currentSong->moveOutput(output, direction);
 	}
 	else {
-		currentSong->persistentView.arrangementYScroll += direction;
+		scroll_rows_by(direction);
 	}
 
 	repopulateOutputsOnScreen();
@@ -3318,7 +3234,7 @@ void ArrangerView::refresh_held_row_mod_target() {
 	if (currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION && yPressedEffective >= 0
 	    && yPressedEffective < kDisplayHeight) {
 		if (Output* output = outputsOnScreen[yPressedEffective]) {
-			pointKnobsAtRow(*output);
+			deluge::gui::shell_host::point_knobs_at_track(track_of(*output));
 		}
 	}
 }

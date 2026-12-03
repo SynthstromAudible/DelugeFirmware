@@ -1265,17 +1265,8 @@ void AutomationView::handleCrossScreenButtonAction(bool on) {
 		// if another button wasn't pressed while cross screen was held
 		if (Buttons::considerCrossScreenReleaseForCrossScreenMode) {
 			if (onArrangerView) {
-				currentSong->persistentView.arrangerAutoScrollModeActive =
-				    !currentSong->persistentView.arrangerAutoScrollModeActive;
-				indicator_leds::setLedState(IndicatorLED::CROSS_SCREEN_EDIT,
-				                            currentSong->persistentView.arrangerAutoScrollModeActive);
-
-				if (currentSong->persistentView.arrangerAutoScrollModeActive) {
-					arrangerView.reassessWhetherDoingAutoScroll();
-				}
-				else {
-					arrangerView.doingAutoScrollNow = false;
-				}
+				deluge::gui::shell_host::set_arrangement_follow_mode(
+				    !currentSong->persistentView.arrangerAutoScrollModeActive);
 			}
 			else {
 				InstrumentClip* clip = getCurrentInstrumentClip();
