@@ -39,8 +39,8 @@ using deluge::dsp::f32;
 using deluge::synth::fp::NoStep;
 using deluge::synth::fp::NoteOn;
 
-/// A generator: value += step each sample; out = (value + offset) · scale + bias; ticks counts samples (a u32
-/// field). A bias renders in a parked lane too: only the mix specs set one.
+/// A generator: value (from 0, or 1 when scale is negative) += step each sample; out = (value + offset) · scale + bias;
+/// ticks counts samples (a u32 field). A bias renders in a parked lane too: only the mix specs set one.
 struct Ramp {
 	struct Shared {
 		f32 scale = 1.f;
@@ -72,7 +72,10 @@ struct Ramp {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		return {.offset = (on.note * 0.01f) + (static_cast<f32>(on.unison_part) * 0.1f)};
 	}
-	static StateT<f32> start(const Shared& /*shared*/, const NoteOn& /*on*/) { return {}; }
+	/// From 0, or from 1 for a falling ramp (negative scale): a code path that shows in a part's start.
+	static StateT<f32> start(const Shared& shared, const NoteOn& /*on*/) {
+		return {.value = shared.scale < 0.f ? 1.f : 0.f};
+	}
 	template <class V>
 	static NoStep begin(const Shared& /*shared*/, const CoefficientsT<V>& /*c*/, const BlockT<V>& /*b*/,
 	                    const StateT<V>& /*st*/, std::size_t /*n*/) {

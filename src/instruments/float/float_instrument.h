@@ -436,8 +436,15 @@ private:
 				const uint32_t voice = pool.note_on(
 				    synth::fp::NoteOn{.note = static_cast<float>(e.key), .velocity = e.velocity, .offset = offset},
 				    host_->clock());
-				note.voices[l] = {.pool = &pool, .voice = voice};
+				if (voice != 0) { // 0: the pool refused it
+					note.voices[l] = {.pool = &pool, .voice = voice};
+				}
 			});
+		}
+		if (note.silent()) {
+			// Every pool refused it: it ends as it starts
+			report(note);
+			note.live = false;
 		}
 	}
 	void on(const plugin::NoteOff& e, uint32_t offset) {

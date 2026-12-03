@@ -451,6 +451,46 @@ describe voice_pool_spec_body("float voice pool", ${
 			expect(heap.pool.live_parts()).to_equal(std::size_t{2});
 			expect(heap.pool.retired_voices().size()).to_equal(std::size_t{1});
 		});
+		it("refuses a note only when it could not name every voice dropped before it started", _ {
+			HeapPool heap{1};
+			heap.pool.set_shared(kShared);
+			std::vector<uint32_t> voices;
+			for (uint32_t k = 0; k < 12; ++k) { // a twelve-note chord into one voice, in one block
+				voices.push_back(heap.pool.note_on({.note = 50.f + static_cast<f32>(k)}, k + 1));
+			}
+			const auto refused = static_cast<std::size_t>(std::ranges::count(voices, 0U));
+			expect(refused).to_equal(std::size_t{2}); // each note drops the last; the room for naming them runs out
+			heap.pool.render(kBlock, fake_controls);
+			expect(heap.pool.retired_voices().size()).to_equal(std::size_t{12} - refused - 1);
+			expect(heap.pool.live_parts()).to_equal(std::size_t{1});
+		});
+		it("drops a waiting note left with no slot when it is faded, or when its choke lands before a slot does", _ {
+			for (const bool choke : {false, true}) {
+				HeapPool heap{5};
+				heap.pool.set_shared(kShared);
+				for (uint32_t k = 0; k < 5; ++k) {
+					std::ignore = heap.pool.note_on({.note = 60.f + static_cast<f32>(k)}, k + 1);
+				}
+				heap.pool.render(kBlock, fake_controls);
+				std::array<uint32_t, 5> fresh{};
+				for (uint32_t k = 0; k < 5; ++k) {
+					fresh[k] = heap.pool.note_on({.note = 70.f + static_cast<f32>(k), .offset = choke ? 10U : 0U}, k + 6);
+				}
+				if (choke) {
+					heap.pool.fade(fresh[4], 20); // after it would start: it waits choked, finds no slot, is dropped
+				}
+				heap.pool.render(kBlock, fake_controls); // five fading, four started
+				if (!choke) {
+					heap.pool.fade(fresh[4]); // still waiting for a slot: dropped
+				}
+				heap.pool.render(kBlock, fake_controls);
+				const auto retired = heap.pool.retired_voices();
+				expect(std::ranges::count(retired, fresh[4])).to_equal(std::ptrdiff_t{1});
+				bool fifth_live = false;
+				heap.pool.for_each_part([&](std::size_t, const HeapPool::Pool::Part& p) { fifth_live = fifth_live || p.voice == fresh[4]; });
+				expect(fifth_live).to_equal(false);
+			}
+		});
 		it("starts a note a block late when every fade slot is taken", _ {
 			HeapPool heap{5};
 			heap.pool.set_shared(kShared);
@@ -783,6 +823,57 @@ describe voice_pool_spec_body("float voice pool", ${
 				differ += pool->output(0, i) != b[i] + a[i] ? 1 : 0;
 			}
 			expect(differ).to_equal(std::size_t{0});
+		});
+		it("starts a part still to run ahead under the new Shared, its changed stages afresh", _ {
+			auto pool = std::make_unique<Pool>();
+			pool->set_shared(kShared);
+			const NoteOn on{.note = 60.f, .velocity = 0.8f, .offset = kBlock + 8};
+			const auto v = pool->note_on(on, 1);
+			pool->render(kBlock, fake_controls); // admitted, waiting for sample 8 of the next block
+			pool->release(v, 20);                // its own sample 12, armed under the old Shared
+			pool->set_shared(kFlipped);
+			pool->render(kBlock, fake_controls); // runs ahead under the new one
+			pool->render(kBlock, fake_controls); // placed
+			Solo solo{kFlipped, on};
+			solo.release(12);
+			Pool::Blocks blocks{};
+			fake_controls(Pool::Part{.on = on}, blocks);
+			std::ignore = solo.block(blocks, kBlock - 8);
+			const auto want = solo.block(blocks);
+			std::size_t differ = 0;
+			for (std::size_t i = 0; i < kBlock; ++i) {
+				differ += pool->output(0, i) != want[i] ? 1 : 0;
+			}
+			expect(differ).to_equal(std::size_t{0});
+			expect(want[0]).not_().to_equal(0.f);
+		});
+		it("releases a restarted stage again on its own sample when its note is off", _ {
+			auto changed = kFlipped;
+			std::get<1>(changed).release_samples = 25.f; // the Gate's code path changes too
+			for (const uint32_t at : {0U, 4U}) {
+				auto pool = std::make_unique<Pool>();
+				pool->set_shared(kShared);
+				const NoteOn on{.note = 60.f, .velocity = 0.8f};
+				const auto v = pool->note_on(on, 1);
+				Solo solo{kShared, on};
+				Pool::Blocks blocks{};
+				fake_controls(Pool::Part{.on = on}, blocks);
+				pool->render(kBlock, fake_controls);
+				std::ignore = solo.block(blocks);
+				pool->release(v, at);
+				solo.release(at);
+				pool->set_shared(changed);
+				pool->render(kBlock, fake_controls);
+				const auto a = solo.crossing_out(static_cast<f32>(kBlock)).block(blocks);
+				const auto b = solo.crossed(changed, {}, on, static_cast<f32>(kBlock), at).block(blocks);
+				std::size_t differ = 0;
+				for (std::size_t i = 0; i < kBlock; ++i) {
+					differ += pool->output(0, i) != b[i] + a[i] ? 1 : 0;
+				}
+				expect(differ).to_equal(std::size_t{0});
+				expect(b[at + 24]).not_().to_equal(0.f); // the new release, 25 samples from its sample
+				expect(b[at + 25]).to_equal(0.f);
+			}
 		});
 		it("switches in place for a change the budget makes, as a Shared once switched", _ {
 			auto pool = std::make_unique<Pool>();

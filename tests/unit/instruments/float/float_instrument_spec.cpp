@@ -246,6 +246,16 @@ describe float_instrument("the float instrument", ${
 		expect(slow_peak).to_be_less_than(0.05f);
 	});
 
+	it("ends at once a note every pool refuses, and the rest as their voices go", _ {
+		Script s;
+		for (int16_t k = 0; k < 12; ++k) { // a twelve-note chord into a one-voice layer, in one block
+			s[0].push_back(note_on(0, static_cast<plugin::NoteId>(k + 1), static_cast<int16_t>(48 + k)));
+		}
+		DirectRig rig{state_of(routed_sound(), 1)};
+		const Run r = run(rig, s, 3);
+		expect(r.ends.size()).to_equal(std::size_t{11}); // two refused, nine dropped; the last plays on
+	});
+
 	it("lands a state at a block edge, fading the pool it replaces", _ {
 		DirectRig rig{state_of(routed_sound(), 8)};
 		Script s;

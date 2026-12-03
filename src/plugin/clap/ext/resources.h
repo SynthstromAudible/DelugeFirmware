@@ -33,7 +33,8 @@ struct DelugeResources {
 	uint32_t (*request)(const clap_host_t* host, uint8_t kind, const char* path);
 	/// Ends a lease request() gave.
 	void (*release)(const clap_host_t* host, uint32_t handle);
-	/// What the lease reads (by kind); null until the resource is ready.
+	/// What the lease reads (by kind); null until the resource is ready, then the same view, valid while the lease is
+	/// held (an instrument's crossfade reads the view its old sound held for a block after a newer one arrives).
 	const void* (*view)(const clap_host_t* host, uint32_t handle);
 };
 

@@ -221,9 +221,12 @@ sound exceed the polyphony, and the stolen part fades in a slot of its own, so t
 changes it marks each part that sounded and is not leaving, and each bank holding one renders twice: a copy, with last
 block's controls, under the old `Shared`, its crossing lanes falling 1 → 0 over the block, then the bank itself with
 those lanes' changed stages started afresh for their notes, rising 0 → 1 (stages whose `Shared` is equal carry on).
-Parts admitted at that edge, parts still to run ahead and leaving parts switch in place, as every part does for a
-change the budget makes (`Change::IN_PLACE`). A new state that changes only a layer's sound keeps its pool and crosses
-its notes over. The float instrument passes each event's offset. Lanes move between banks (`get_lane` → `set_lane`, exact copies) only at block edges and
+Parts admitted at that edge start under the new `Shared`; a part still to run ahead has its changed stages started
+afresh under it; leaving parts switch in place. `Change::IN_PLACE` switches every part in place, for a change the
+budget would make (none is wired yet: the warp row's dire rate is not set by the instrument). A new state that changes
+only a layer's sound keeps its pool and crosses its notes over; one whose new table is not ready yet crosses to silence
+and back when it is. A pool refuses a note (`note_on` returns 0) only when the voices it has dropped before they
+started, with those that still may be, would outnumber what it can name at the next edge. The float instrument passes each event's offset. Lanes move between banks (`get_lane` → `set_lane`, exact copies) only at block edges and
 only when the shapes change, so a part's output never depends on where it sits: `voice_pool_spec` holds every pooled
 part to its solo Mono render bit for bit, across growth, unison spread, release, steals, culls, fades and crossfades.
 A steal or cull takes whole voices (released voices first, then the oldest). The pool's

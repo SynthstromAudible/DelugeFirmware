@@ -33,6 +33,7 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <span>
 #include <tuple>
@@ -82,9 +83,9 @@ public:
 		return out;
 	}
 	/// The Solo a crossing part becomes under @p next: each stage whose Shared changed started afresh for @p on (and
-	/// released at once if @p released), the rest carried, rising 0 → 1 over @p samples.
+	/// released on sample @p release_at when it is given), the rest carried, rising 0 → 1 over @p samples.
 	[[nodiscard]] Solo crossed(const Shared& next, const Settings& settings, const NoteOn& on, f32 samples,
-	                           bool released = false) const {
+	                           std::optional<uint32_t> release_at = std::nullopt) const {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		Solo out = *this;
 		each([&]<std::size_t I, class S>() {
@@ -95,8 +96,8 @@ public:
 			    deluge::synth::fp::coefficients_for<S>(std::get<I>(next), std::get<I>(settings), on);
 			std::get<I>(out.state_) = deluge::synth::fp::start_for<S>(std::get<I>(next), std::get<I>(settings), on);
 			if constexpr (deluge::synth::fp::has_release<S>) {
-				if (released) {
-					S::release(std::get<I>(next), std::get<I>(out.coefficients_), std::get<I>(out.state_), 0);
+				if (release_at) {
+					S::release(std::get<I>(next), std::get<I>(out.coefficients_), std::get<I>(out.state_), *release_at);
 				}
 			}
 		});
@@ -342,7 +343,8 @@ inline deluge::synth::fp::StereoGain test_gain(const NoteOn& on) {
 }
 
 /// Adds @p pool's last kept block into @p left and @p right as render_into promises to: bank by bank (Poly4 banks in
-/// order, then the remainder), each bank's live lanes times test_gain summed in lane order, then added in.
+/// order, then the remainder), each bank's live lanes times test_gain summed in lane order, then added in. Not across a
+/// crossing block: render_into mixes a crossing bank's old side and new side apart, render keeps their per-lane sum.
 template <class P>
 void bank_order_mix(const P& pool, std::size_t n, std::span<f32> left, std::span<f32> right) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)

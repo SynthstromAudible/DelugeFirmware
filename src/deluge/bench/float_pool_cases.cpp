@@ -29,6 +29,7 @@
 #include "memory/heaps.h"
 
 #include <array>
+#include <cassert>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -135,7 +136,9 @@ public:
 	/// @brief A fresh pool, the last one freed.
 	P& emplace() {
 		reset();
-		pool_ = std::construct_at(static_cast<P*>(memory::alloc_fast(sizeof(P), alignof(P))));
+		void* memory = memory::alloc_fast(sizeof(P), alignof(P));
+		assert(memory != nullptr && "the bench image's heap holds the pool");
+		pool_ = std::construct_at(static_cast<P*>(memory));
 		return *pool_;
 	}
 	P& operator*() const { return *pool_; }
