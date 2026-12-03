@@ -154,7 +154,9 @@ struct LayerRun {
 	LayerMod* layer_mod = nullptr; ///< The layer LFOs and envelopes, in the pool's allocation.
 	/// The layer pass's values (audio tier).
 	std::array<float, mf::kMaxDestinations> layer_values{};
-	dsp::fp::Program amp_base{}; ///< The amp program new parts start from, last set in the pool (audio tier).
+	/// What the amp program new parts start from was last built from: ENV 1's base params and settings (audio tier).
+	std::array<float, 5> amp_base_params{};
+	mf::EnvSettings amp_base_kind{};
 	AmpMode amp_base_mode = AmpMode::NONE;
 	/// A block's voices with a part whose gain envelopes rested, and with one still sounding (audio tier): a voice
 	/// none of whose parts still sounds fades after the block renders.
@@ -307,10 +309,16 @@ struct LayerRun {
 				    const Pass pass = layer_pass(n, values, l, context, clock, p.pool->held_parts());
 				    // New parts start from the amp program the layer's own values make
 				    const AmpMode base_mode = amp_mode_at(program.pooled >= 0 ? pass.depths[program.pooled_slot] : 0.f);
-				    const dsp::fp::Program base = amp_program(base_mode, pass.bases, context);
-				    if (amp_base_mode != base_mode || std::memcmp(&base, &amp_base, sizeof base) != 0) {
-					    p.pool->set_settings(R::settings_for(base, context));
-					    amp_base = base;
+				    std::array<float, 5> base_params{};
+				    std::copy_n(pass.bases.begin() + static_cast<std::ptrdiff_t>(row_count + 7), 5,
+				                base_params.begin());
+				    if (amp_base_mode != base_mode
+				        || std::bit_cast<std::array<uint32_t, 5>>(base_params)
+				               != std::bit_cast<std::array<uint32_t, 5>>(amp_base_params)
+				        || !(amp_base_kind == envelopes[0])) {
+					    p.pool->set_settings(R::settings_for(amp_program(base_mode, pass.bases, context), context));
+					    amp_base_params = base_params;
+					    amp_base_kind = envelopes[0];
 					    amp_base_mode = base_mode;
 				    }
 				    std::size_t num_resting = 0;
@@ -439,6 +447,10 @@ struct LayerRun {
 	[[nodiscard]] bool reads_lfo(std::size_t k) const {
 		return program.reads(static_cast<mf::Source>(std::to_underlying(mf::Source::LFO_1) + k));
 	}
+	/// Whether layer envelope @p k runs: a layer-wide one a cable reads.
+	[[nodiscard]] bool layer_envelope_runs(std::size_t k) const {
+		return envelopes[k].scope == mf::ModScope::LAYER && reads_env(k);
+	}
 	/// Whether a cable reads envelope @p k: one no cable reads is neither started nor moved on.
 	[[nodiscard]] bool reads_env(std::size_t k) const {
 		return program.reads(static_cast<mf::Source>(std::to_underlying(mf::Source::ENV_1) + k));
@@ -533,15 +545,17 @@ struct LayerRun {
 	/// the layer's first held note, and with each new note unless legato, and releases when no note is held. Their
 	/// levels at the block's end are their sources.
 	void layer_envelopes(LayerMod& mod, Pass& pass, uint32_t n, std::size_t held, const RowContext& context) {
+		if (!layer_envelope_runs(0) && !layer_envelope_runs(1) && !layer_envelope_runs(2) && !layer_envelope_runs(3)) {
+			mod.held = held;
+			return;
+		}
 		std::array<dsp::fp::Program, 4> programs{};
 		std::array<int32_t, 4> release_at{-1, -1, -1, -1};
-		bool any = false;
 		for (std::size_t k = 0; k < 4; ++k) {
-			const mf::EnvSettings& env = envelopes[k];
-			if (env.scope != mf::ModScope::LAYER || !reads_env(k)) {
+			if (!layer_envelope_runs(k)) {
 				continue;
 			}
-			any = true;
+			const mf::EnvSettings& env = envelopes[k];
 			// The last pass's params, kept with the pool (a new state that keeps it keeps them); the bases at first
 			programs[k] = mod.env_values_known
 			                  ? env_program_from(k, std::span<const float>{mod.env_values}.subspan(5 * k, 5), context)
@@ -559,12 +573,9 @@ struct LayerRun {
 			}
 		}
 		mod.held = held;
-		if (!any) {
-			return;
-		}
 		dsp::fp::env_advance<dsp::Pack<float, 4>>(programs, mod.envs, n, release_at);
 		for (std::size_t k = 0; k < 4; ++k) {
-			if (envelopes[k].scope == mf::ModScope::LAYER && reads_env(k)) {
+			if (layer_envelope_runs(k)) {
 				pass.sources[std::to_underlying(mf::Source::ENV_1) + k] = mod.envs.level.get(k);
 			}
 		}
@@ -627,16 +638,20 @@ struct LayerRun {
 	/// with its part, and releases on its note-off's sample. Their levels at the block's end are their sources.
 	void part_envelopes(SlotMod& slot, const PartInput& input, std::span<const float> params, uint32_t n,
 	                    const RowContext& context, mf::Sources& sources, bool pass_depth_one) const {
-		std::array<dsp::fp::Program, 4> programs{};
-		std::array<int32_t, 4> release_at{-1, -1, -1, -1};
-		bool any = false;
 		// While the pool applies ENV 1 alone (its cable at depth 1, no other reader), its block copy is not needed
 		const bool env1_pooled = program.pooled_alone && pass_depth_one;
+		const auto runs = [&](std::size_t k) {
+			return envelopes[k].scope == mf::ModScope::PART && reads_env(k) && (k != 0 || !env1_pooled);
+		};
+		if (!runs(0) && !runs(1) && !runs(2) && !runs(3)) {
+			return;
+		}
+		std::array<dsp::fp::Program, 4> programs{};
+		std::array<int32_t, 4> release_at{-1, -1, -1, -1};
 		for (std::size_t k = 0; k < 4; ++k) {
-			if (envelopes[k].scope != mf::ModScope::PART || !reads_env(k) || (k == 0 && env1_pooled)) {
+			if (!runs(k)) {
 				continue;
 			}
-			any = true;
 			programs[k] = env_program_of(k, params, context);
 			// A new kind runs on from the stage and phase there are, as the amp envelope does in the pool
 			if (!slot.env_started[k]) {
@@ -646,9 +661,6 @@ struct LayerRun {
 			if (input.released && !slot.envs.released[k]) {
 				release_at[k] = static_cast<int32_t>(input.release_at);
 			}
-		}
-		if (!any) {
-			return;
 		}
 		dsp::fp::env_advance<dsp::Pack<float, 4>>(programs, slot.envs, n, release_at);
 		for (std::size_t k = 0; k < 4; ++k) {

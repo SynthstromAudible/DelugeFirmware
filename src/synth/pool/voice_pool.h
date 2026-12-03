@@ -231,7 +231,8 @@ public:
 	/// @brief A part's own settings, which a controls callable that takes a third argument may set each block: when
 	/// `changed`, the part's stages with settings take `settings` before the block renders (an envelope from its stage
 	/// and phase); with `release` too, their release hooks run again at once (a released part whose new program has a
-	/// release of its own).
+	/// release of its own). The pool hands one scratch to every part, its flags cleared: `settings` holds what the last
+	/// part set, so a callable that changes them sets them whole.
 	struct PartSettings {
 		Settings settings{};
 		bool changed = false;
@@ -990,7 +991,9 @@ private:
 	void take_controls(B& bank, std::size_t k, const Part& part, const Controls& controls) {
 		Blocks blocks{};
 		if constexpr (std::invocable<const Controls&, const Part&, Blocks&, PartSettings&>) {
-			PartSettings mine{.settings = settings_};
+			PartSettings& mine = part_settings_;
+			mine.changed = false;
+			mine.release = false;
 			controls(part, blocks, mine);
 			if (mine.changed) {
 				Lane lane = read_lane(bank, k);
@@ -1507,6 +1510,7 @@ private:
 	bool crossfading_ = false;  ///< A part crosses over this block.
 	bool releases_due_ = false; ///< A part's release_due is set.
 	Settings settings_{};
+	PartSettings part_settings_{}; ///< The controls' scratch for a part's own settings: no copy a block.
 	std::span<Part> parts_;
 	std::span<bool> live_;
 	std::span<Lane> pending_; ///< An admitted part's started lane until layout places it.
