@@ -120,22 +120,13 @@ NoteModeKind modeForRoot(MenuContext::Root root) {
 } // namespace
 
 NoteModeKind activeNoteMode() {
-	// **On the guest's stack, not frontmost.** `menuCurrent` (`gui/ui/shell_guest_services.cpp`)
-	// asks `input_top()`, which is the port of `getCurrentUI() == &soundEditor`. The note mode is not
-	// that question: `inNoteEditor()` reads the navigation record, not the current UI, so it stays true
-	// while a popup or another UI sits over the sound editor. So this walks every stacked scene, and a
-	// scene over the menu -- input-taking or not -- leaves the answer alone.
-	//
-	// Identity against `menu_scene()`, for `menuCurrent`'s own reason: the registry maps several
-	// application kinds, and only one object is the menu.
-	const deluge::ui::shell::Scene* const menu = &deluge::ui::scenes::menu_scene();
-	for (const deluge::ui::shell::Scene* scene : deluge::gui::ui::shellRuntime().shell().stack().scenes()) {
-		if (scene == menu) {
-			// `MenuScene::menu_context()` is replaced only by `MenuScene::open`
-			// and by a song swap (`MenuScene::on_model_changed`, which resets the
-			// root to `Settings`), so while the menu is stacked this is the root it was opened at.
-			return modeForRoot(deluge::ui::scenes::menu_scene().menu_context().root);
-		}
+	// The menu lays its note surface over the root while it is stacked at a note root, a scene over it or not
+	// (`MenuScene::on_enter` to `on_exit`), and lifts it with any change of root: the owner is the one answer.
+	if (noteEditorOpen()) {
+		return NoteModeKind::NoteEditor;
+	}
+	if (noteRowEditorOpen()) {
+		return NoteModeKind::NoteRowEditor;
 	}
 	return NoteModeKind::None;
 }

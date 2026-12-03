@@ -34,7 +34,7 @@
 ///
 /// `shell_pad_forward.h`'s two reasons. **In `gui/ui/`** because the half that forwards gets to name
 /// `instrumentClipView`, which `src/ui/scenes` may not. **Its own translation unit** because
-/// `activeNoteMode` reads `deluge::ui::scenes::menu_scene()` -- the `deluge_ui_scenes` closure the host
+/// `exitNoteModeBeforeClose` reads `deluge::ui::scenes::menu_scene()` -- the `deluge_ui_scenes` closure the host
 /// spec suite never builds (`tests/trees/host/CMakeLists.txt`) -- so `shell_host_ui.cpp` names only the
 /// four functions, and `tests/unit/deluge/gui/support/fake_legacy_ui.cpp` fakes them. This header names no
 /// `ui/scenes/` or `ui/shell/` type, so it is not a `LEGACY_PORT_SEAMS` entry; its `.cpp` is.
@@ -58,8 +58,9 @@ enum class NoteModeKind : uint8_t {
 	NoteRowEditor,
 };
 
-/// @brief The port of `inNoteEditor()` / `inNoteRowEditor()` for input: the menu's root, while
-///        the menu is on the guest's scene stack.
+/// @brief The port of `inNoteEditor()` / `inNoteRowEditor()` for input: the note-edit owner's menu surface
+///        (`noteEditorOpen()`, `noteRowEditorOpen()`), which the menu lays while it is on the guest's scene stack at
+///        a note root.
 ///
 /// On the stack, not frontmost: main reads its navigation record's first entry, not the current
 /// UI, so a popup or an input-taking scene over the menu leaves the mode on. Off the stack it is
