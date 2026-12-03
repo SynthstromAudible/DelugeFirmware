@@ -30,6 +30,12 @@ FetchContent_Declare(simde
 FetchContent_MakeAvailable(simde)
 
 add_compile_options(-Wno-unknown-warning-option)
+# Undefined behaviour stops the test which reaches it. CI runs the unit, instrument and parameter tests built so.
+option(TESTS_UBSAN "Build the tests with UBSan, stopping at the first undefined behaviour" OFF)
+if (TESTS_UBSAN)
+    add_compile_options(-fsanitize=undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
+    add_link_options(-fsanitize=undefined)
+endif ()
 #needs to support -m32 since the memory tests assume a 32 bit architecture
 if (UNIX AND NOT APPLE)
     add_compile_options(-m32 -Og -ggdb3)

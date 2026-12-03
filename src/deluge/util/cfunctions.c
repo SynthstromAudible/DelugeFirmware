@@ -36,12 +36,10 @@ int32_t getNumDecimalDigits(uint32_t number) {
 void intToString(int32_t number, char* __restrict__ buffer, int32_t minNumDigits) {
 
 	int32_t isNegative = (number < 0);
-	if (isNegative) {
-		number = (uint32_t)0
-		         - (uint32_t)number; // Can't just go "-number", cos somehow that doesn't work for negative 2 billion!
-	}
+	// Written from its magnitude, unsigned: the most negative number has no positive counterpart in 32 bits.
+	uint32_t magnitude = isNegative ? (uint32_t)0 - (uint32_t)number : (uint32_t)number;
 
-	int32_t totalNumDigits = getNumDecimalDigits(number);
+	int32_t totalNumDigits = getNumDecimalDigits(magnitude);
 
 	if (totalNumDigits < minNumDigits) {
 		totalNumDigits = minNumDigits;
@@ -56,12 +54,12 @@ void intToString(int32_t number, char* __restrict__ buffer, int32_t minNumDigits
 	int32_t charPos = totalNumDigits - 1;
 	while (1) {
 		if (charPos == isNegative) {
-			buffer[charPos] = '0' + number;
+			buffer[charPos] = (char)('0' + magnitude);
 			break;
 		}
-		int32_t divided = (uint32_t)number / 10;
-		buffer[charPos--] = '0' + (number - (divided * 10));
-		number = divided;
+		uint32_t divided = magnitude / 10;
+		buffer[charPos--] = (char)('0' + (magnitude - (divided * 10)));
+		magnitude = divided;
 	}
 }
 

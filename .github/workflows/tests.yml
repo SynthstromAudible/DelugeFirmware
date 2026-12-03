@@ -77,6 +77,51 @@ jobs:
             build/spec/results/**/*.xml
             build/spec/results/*.xml
 
+  # The tests built to check more as they run, each on a runner of its own, as each builds the firmware again.
+  test-build-x86-checked:
+    name: Run tests (x86, ${{ matrix.name }})
+    needs: changes
+    if: needs.changes.outputs.firmware == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Undefined behaviour stops the test which reaches it (TESTS_UBSAN in tests/CMakeLists.txt).
+          - name: UBSan
+            option: -DTESTS_UBSAN=ON
+            tests: unit/UnitTests unit/instruments/InstrumentTests unit/parameters/ParameterTests
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install GCC multilib
+        uses: ./.github/actions/apt-install
+        with:
+          cache-name: x86
+          packages: gcc-14 gcc-14-multilib g++-14-multilib
+
+      - name: Use GCC 14
+        run: |
+          echo "CC=gcc-14" >> "$GITHUB_ENV"
+          echo "CXX=g++-14" >> "$GITHUB_ENV"
+
+      - name: Install CMake
+        uses: lukka/get-cmake@latest
+
+      - name: Configure
+        run: cmake -B build -S tests -G Ninja ${{ matrix.option }}
+
+      - name: Run build
+        run: cmake --build build --target $(for test in ${{ matrix.tests }}; do basename "$test"; done)
+
+      - name: Run tests
+        run: |
+          for test in ${{ matrix.tests }}; do
+            "build/$test"
+          done
+
   test-build-qemu:
     name: Run tests for ARMv7 via QEMU
     needs: changes
