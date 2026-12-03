@@ -1182,10 +1182,10 @@ void View::setModLedStates() {
 		case UIType::ARRANGER: {
 			Output* output = arrangerView.outputsOnScreen[arrangerView.yPressedEffective];
 
-			if (output) {
-				if (currentSong->getClipWithOutput(output)->onAutomationClipView) {
-					onAutomationClipView = true;
-				}
+			// The held row's track may have no clip (a track made in the arranger), while the knobs are on another's.
+			const Clip* clip = output != nullptr ? currentSong->getClipWithOutput(output) : nullptr;
+			if (clip != nullptr && clip->onAutomationClipView) {
+				onAutomationClipView = true;
 			}
 			break;
 		}

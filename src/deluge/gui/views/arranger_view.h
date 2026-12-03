@@ -101,7 +101,9 @@ public:
 	uint32_t getMaxZoom() override;
 	void graphicsRoutine() override;
 	[[nodiscard]] int32_t getNavSysId() const override { return NAVIGATION_ARRANGEMENT; }
-	void navigateThroughPresets(int32_t offset);
+	/// @brief @p output stepped @p offset presets; @p row is the screen row it shows on, or -1 off screen, which the
+	///        completion writes and re-auditions only when that row is held.
+	void navigateThroughPresets(Output* output, int32_t offset, int32_t row);
 	/// @brief Refresh the mod-target display for the currently-held audition row's output.
 	///
 	/// Re-reads the held row's own output rather than being passed one, so it follows the drain's
@@ -131,8 +133,9 @@ public:
 	/// UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION in the first place. A track made by its place, with no
 	/// press, takes only the row placement.
 	/// @param place The place in the song's track order the track takes (see PresetRequest::track_place).
-	/// @param yPressed The screen row the track shows on, captured at dispatch (see PresetRequest); off
-	///        the screen for a track made by its place out of view.
+	/// @param yPressed The screen row the track showed on at dispatch (see PresetRequest). The row it
+	///        is drawn on is read again here from @p place and the scroll; the press goes on to audition it
+	///        only when the two agree.
 	/// @param yPressedRaw The audition-pad row the press landed on, before that clamp -- what the pad
 	///        matrix is asked about; negative with no press.
 	/// @param ui The UI the press came through, whose rows the repaint marks; null falls back to this
@@ -220,7 +223,8 @@ private:
 	/// The instance last touched, by id, in the output lastInteractedOutputIndex names.
 	std::optional<deluge::project::InstanceId> last_interacted_instance_;
 
-	void changeOutputType(OutputType newOutputType);
+	/// @brief @p output's type changed to @p newOutputType; @p row as navigateThroughPresets()'s.
+	void changeOutputType(Output* output, OutputType newOutputType, int32_t row);
 	void moveClipToSession();
 	void auditionPadAction(bool on, int32_t y, UI* ui);
 	void beginAudition(Output* output);

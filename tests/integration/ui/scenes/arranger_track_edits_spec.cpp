@@ -178,6 +178,21 @@ constexpr const char* kNewAtEnd = "m5 m0 k1 s0 sBASS ";
 constexpr const char* kNewAtStart = "sBASS m5 m0 k1 s0 ";
 constexpr const char* kNewAtTwo = "m5 m0 sBASS k1 s0 ";
 
+/// @brief The arrangement scrolled to @p y_scroll, its rows refilled, as the vertical encoder leaves them.
+void scroll_to(FourTracks& song, int32_t y_scroll) {
+	song.f.song->persistentView.arrangementYScroll = y_scroll;
+	arrangerView.repopulateOutputsOnScreen(false);
+}
+
+/// @return How many of the arranger's screen rows show a track.
+int32_t rows_showing() {
+	int32_t n = 0;
+	for (const Output* output : arrangerView.outputsOnScreen) {
+		n += output != nullptr ? 1 : 0;
+	}
+	return n;
+}
+
 /// @return -1 for done, else the refusal's value.
 int refusal_of(const std::expected<void, EditRefusal>& r) {
 	return r ? -1 : static_cast<int>(r.error());
@@ -337,6 +352,87 @@ describe arranger_track_edits("scenes/arranger TrackEdits' track members over th
 		expect(first.order()).to_equal(std::string{kNewAtStart});
 		expect(refusal_of(deluge::gui::shell_host::track_edits().create_track(7)))
 		    .to_equal(static_cast<int>(EditRefusal::NothingThere));
+	});
+
+	it("changes and steps a track scrolled off the arranger's screen, writing no row", _ {
+		FourTracks song;
+		scroll_to(song, -kDisplayHeight);
+		expect(rows_showing()).to_equal(0);
+		expect(refusal_of(deluge::gui::shell_host::track_edits().change_track_type(song.track(3), TrackKind::MIDI_OUT)))
+		    .to_equal(kDone);
+		expect(song.order()).to_equal(std::string{kSynthToMidi});
+		expect(rows_showing()).to_equal(0);
+		FourTracks again;
+		scroll_to(again, -kDisplayHeight);
+		deluge::gui::shell_host::track_edits().step_track_preset(again.track(1), 1);
+		expect(again.order()).to_equal(std::string{kMidiStepped});
+		expect(rows_showing()).to_equal(0);
+	});
+
+	it("leaves the row the user holds held, and its track on it, through another track's change and step", _ {
+		FourTracks song;
+		bind::TrackEdits& tracks = deluge::gui::shell_host::track_edits();
+		press_audition(0);
+		expect(refusal_of(tracks.change_track_type(song.track(3), TrackKind::MIDI_OUT))).to_equal(kDone);
+		expect(song.order()).to_equal(std::string{kSynthToMidi});
+		expect(currentUIMode).to_equal(uint32_t{UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION});
+		expect(static_cast<int32_t>(arrangerView.yPressedEffective)).to_equal(0);
+		expect(arrangerView.outputsOnScreen[0]).to_equal(song.at(0));
+		expect(arrangerView.outputsOnScreen[3]).to_equal(song.at(3));
+		// A synth's preset lands later: the held row and its track are still the user's when it does.
+		expect(refusal_of(tracks.change_track_type(song.track(1), TrackKind::SYNTH)))
+		    .to_equal(static_cast<int>(EditRefusal::Pending));
+		run_out();
+		expect(static_cast<int>(song.at(1)->type)).to_equal(static_cast<int>(OutputType::SYNTH));
+		expect(arrangerView.outputsOnScreen[1]).to_equal(song.at(1));
+		expect(static_cast<int32_t>(arrangerView.yPressedEffective)).to_equal(0);
+		expect(arrangerView.outputsOnScreen[0]).to_equal(song.at(0));
+		release_audition(0);
+		FourTracks again;
+		press_audition(0);
+		deluge::gui::shell_host::track_edits().step_track_preset(again.track(1), 1);
+		expect(again.order()).to_equal(std::string{kMidiStepped});
+		expect(static_cast<int32_t>(arrangerView.yPressedEffective)).to_equal(0);
+		expect(arrangerView.outputsOnScreen[0]).to_equal(again.at(0));
+		release_audition(0);
+	});
+
+	it("refuses a type change to audio before it looks at the kit's notes", _ {
+		FourTracks song;
+		expect(refusal_of(deluge::gui::shell_host::track_edits().change_track_type(song.track(2), TrackKind::AUDIO)))
+		    .to_equal(static_cast<int>(EditRefusal::CantConvertType));
+		expect(song.order()).to_equal(std::string{kFour});
+	});
+
+	it("refuses a move of more than one place, keeping the undo log", _ {
+		FourTracks song;
+		expect(with_an_undo_step(song)).to_equal(1);
+		expect(deluge::gui::shell_host::track_edits().move_track(song.track(0), 2)).to_equal(false);
+		expect(deluge::gui::shell_host::track_edits().move_track(song.track(1), 0)).to_equal(false);
+		expect(song.order()).to_equal(std::string{kFour});
+		expect(ss::undo_steps()).to_equal(1);
+	});
+
+	it("draws a new track on the row its place has when the preset lands, after a scroll in between", _ {
+		FourTracks song;
+		expect(refusal_of(deluge::gui::shell_host::track_edits().create_track(4)))
+		    .to_equal(static_cast<int>(EditRefusal::Pending));
+		scroll_to(song, 2);
+		run_out();
+		expect(song.order()).to_equal(std::string{kNewAtEnd});
+		expect(arrangerView.outputsOnScreen[2]).to_equal(song.at(4));
+		expect(arrangerView.outputsOnScreen[4]).to_be_null();
+		FourTracks first;
+		scroll_to(first, -1);
+		expect(refusal_of(deluge::gui::shell_host::track_edits().create_track(0)))
+		    .to_equal(static_cast<int>(EditRefusal::Pending));
+		scroll_to(first, -3);
+		run_out();
+		expect(first.order()).to_equal(std::string{kNewAtStart});
+		expect(first.f.song->persistentView.arrangementYScroll).to_equal(-2);
+		expect(arrangerView.outputsOnScreen[1]).to_be_null();
+		expect(arrangerView.outputsOnScreen[2]).to_equal(first.at(0));
+		expect(arrangerView.outputsOnScreen[3]).to_equal(first.at(1));
 	});
 });
 // clang-format on

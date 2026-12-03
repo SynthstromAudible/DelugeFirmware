@@ -39,7 +39,7 @@ public:
 	/// @brief @p track becomes @p kind (a kit only from or to an empty track; never an audio track's).
 	/// @return Done (a MIDI or CV track, or the kind it already is), `Pending` (a synth or kit acquiring its preset),
 	///         or why not: `CantConvertType` (an audio track, or @p kind audio), `NotEmpty` (a kit to or from a track
-	///         with notes), `NothingThere` (no such track on the arrangement's screen).
+	///         with notes), `NothingThere` (no such track).
 	virtual std::expected<void, EditRefusal> change_track_type(project::TrackId track, project::TrackKind kind) = 0;
 	/// @brief The preset browser opened on @p track for @p kind (LOAD held with a type button), the undo history
 	///        wiped. Nothing for an audio track, a kit to or from a track with notes, or a @p kind with no presets.
@@ -54,7 +54,7 @@ public:
 	/// @brief @p track moved one place in the song's order: @p direction +1 swaps it with the next track in the
 	///        song's order (up the screen), -1 with the previous (down), as the vertical encoder turns it. A move
 	///        wipes the undo history.
-	/// @return Whether it moved.
+	/// @return Whether it moved: not past either end, nor for a @p direction other than +1 or -1.
 	virtual bool move_track(project::TrackId track, int8_t direction) = 0;
 	/// @brief @p track deleted, the undo history wiped, as deleting a track wipes it.
 	/// @return Done, or why not: `FinalClip` (the song's last track), `InstrumentHasClips` (a clip on it in the

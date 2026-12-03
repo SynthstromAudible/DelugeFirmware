@@ -814,12 +814,14 @@ void ArrangerView::completeNewInstrument(int32_t place, int32_t yPressed, int32_
 		}
 	}
 
-	const bool on_screen = yPressed >= 0 && yPressed < kDisplayHeight;
+	// The row it shows on now, read after the insertion's scroll: the arrangement may have scrolled since the press.
+	const int32_t row = place - currentSong->persistentView.arrangementYScroll;
+	const bool on_screen = row >= 0 && row < kDisplayHeight;
 	if (between) {
 		repopulateOutputsOnScreen(false);
 	}
 	else if (on_screen) {
-		outputsOnScreen[yPressed] = output;
+		outputsOnScreen[row] = output;
 	}
 
 	// Everything from here down is the rest of the pad press (auditionPadAction()'s shared tail),
@@ -834,7 +836,7 @@ void ArrangerView::completeNewInstrument(int32_t place, int32_t yPressed, int32_
 	// the only witness, and an unguarded deferred beginAudition() here is a note nothing will ever end.
 	// currentUIMode is still checked as well, so a gesture that took the UI somewhere else meanwhile
 	// does not get an audition dropped underneath it.
-	const bool stillHeld = yPressedRaw >= 0 && on_screen && currentUIMode == UI_MODE_NONE
+	const bool stillHeld = yPressedRaw >= 0 && on_screen && row == yPressed && currentUIMode == UI_MODE_NONE
 	                       && matrixDriver.isPadPressed(kDisplayWidth + 1, yPressedRaw);
 	if (!stillHeld) {
 		// The row was still populated, so it still has to be repainted -- just without the audition.
@@ -842,7 +844,7 @@ void ArrangerView::completeNewInstrument(int32_t place, int32_t yPressed, int32_
 			uiNeedsRendering(ui);
 		}
 		else if (on_screen) {
-			uiNeedsRendering(ui, 0, 1 << yPressed);
+			uiNeedsRendering(ui, 0, 1 << row);
 		}
 		return;
 	}
@@ -2510,8 +2512,7 @@ void ArrangerView::modEncoderAction(int32_t whichModEncoder, int32_t offset) {
 	TimelineView::modEncoderAction(whichModEncoder, offset);
 }
 
-void ArrangerView::navigateThroughPresets(int32_t offset) {
-	Output* output = outputsOnScreen[yPressedEffective];
+void ArrangerView::navigateThroughPresets(Output* output, int32_t offset, int32_t row) {
 	if (output->type == OutputType::AUDIO) {
 		auto ao = (AudioOutput*)output;
 		deluge::edits::scrollAudioModeFor(*ao, offset);
@@ -2523,7 +2524,7 @@ void ArrangerView::navigateThroughPresets(int32_t offset) {
 	// Song::navigateThroughPresetsForInstrument() branches internally: MIDI/CV just re-channels the
 	// existing Instrument and reads no card, so it stays synchronous.
 	if (output->type == OutputType::MIDI_OUT || output->type == OutputType::CV) {
-		completeNavigateThroughPresets(offset, output, yPressedEffective);
+		completeNavigateThroughPresets(offset, output, row);
 		return;
 	}
 
@@ -2533,7 +2534,7 @@ void ArrangerView::navigateThroughPresets(int32_t offset) {
 	    .availability = Availability::INSTRUMENT_UNUSED,
 	    .offset = offset,
 	    .doBlink = true,
-	    .yPressed = yPressedEffective,
+	    .yPressed = row,
 	    .oldInstrument = (Instrument*)output,
 	};
 	// A dropped gesture leaves the row on the preset it already had; nothing to undo, and the next
@@ -2549,7 +2550,9 @@ void ArrangerView::completeNavigateThroughPresets(int32_t offset, Output* output
 	             ? currentSong->applyNavigateThroughPresets(static_cast<Instrument*>(output), *acquired)
 	             : currentSong->navigateThroughPresetsForInstrument(output, offset);
 
-	outputsOnScreen[yPressed] = output;
+	if (yPressed >= 0 && yPressed < kDisplayHeight) {
+		outputsOnScreen[yPressed] = output;
+	}
 
 	view.setActiveModControllableTimelineCounter(output->getActiveClip());
 
@@ -2558,14 +2561,12 @@ void ArrangerView::completeNavigateThroughPresets(int32_t offset, Output* output
 	// here. Same if a later press moved the audition to a different row: currentUIMode matches again,
 	// but this snapshot's row is stale. Both are re-checked here, not at dispatch, because either can
 	// change while the acquisition is out.
-	if (currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION && yPressedEffective == yPressed) {
+	if (currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION && yPressed >= 0 && yPressedEffective == yPressed) {
 		beginAudition(output);
 	}
 }
 
-void ArrangerView::changeOutputType(OutputType newOutputType) {
-
-	Output* output = outputsOnScreen[yPressedEffective];
+void ArrangerView::changeOutputType(Output* output, OutputType newOutputType, int32_t row) {
 	Instrument* oldInstrument = (Instrument*)output;
 	OutputType oldOutputType = oldInstrument->type;
 
@@ -2581,7 +2582,7 @@ void ArrangerView::changeOutputType(OutputType newOutputType) {
 	// dispatching them would defer this gesture behind a storage round-trip for nothing.
 	// Only Synth/Kit reaches the directory.
 	if (newOutputType == OutputType::MIDI_OUT || newOutputType == OutputType::CV) {
-		completeChangeOutputType(newOutputType, oldInstrument, yPressedEffective);
+		completeChangeOutputType(newOutputType, oldInstrument, row);
 		return;
 	}
 
@@ -2589,7 +2590,7 @@ void ArrangerView::changeOutputType(OutputType newOutputType) {
 	    .consumer = deluge::storage::PresetConsumer::ArrangerChangeType,
 	    .outputType = newOutputType,
 	    .availability = Availability::INSTRUMENT_UNUSED,
-	    .yPressed = yPressedEffective,
+	    .yPressed = row,
 	    .oldInstrument = oldInstrument,
 	};
 	// A dropped gesture leaves the row on its existing Instrument -- endAudition() above already ran,
@@ -2607,7 +2608,9 @@ void ArrangerView::completeChangeOutputType(OutputType newOutputType, Instrument
 		return;
 	}
 
-	outputsOnScreen[yPressed] = newInstrument;
+	if (yPressed >= 0 && yPressed < kDisplayHeight) {
+		outputsOnScreen[yPressed] = newInstrument;
+	}
 
 	indicator_leds::setLedState(IndicatorLED::SYNTH, false);
 	indicator_leds::setLedState(IndicatorLED::KIT, false);
@@ -2619,7 +2622,7 @@ void ArrangerView::completeChangeOutputType(OutputType newOutputType, Instrument
 	// See completeNavigateThroughPresets() for why both checks are needed: a release before this
 	// completed already ran endAudition() and cleared currentUIMode, and a later press could have
 	// moved the audition to a different row -- either way, starting a note here would never be ended.
-	if (currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION && yPressedEffective == yPressed) {
+	if (currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION && yPressed >= 0 && yPressedEffective == yPressed) {
 		beginAudition(newInstrument);
 	}
 }

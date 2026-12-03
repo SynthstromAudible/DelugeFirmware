@@ -267,24 +267,19 @@ std::expected<void, EditRefusal> change_track_type(project::TrackId track, proje
 	if (output == nullptr) {
 		return std::unexpected{EditRefusal::NothingThere};
 	}
+	// An audio track is made by converting one (convert_track_to_audio), not by a type button, so the audio kind is
+	// refused before anything about the track. The arranger's buttons never ask for it.
 	const OutputType type = output_type_of(kind);
-	if (const std::optional<EditRefusal> refused = type_change_refused(*output, type)) {
-		return std::unexpected{*refused};
-	}
-	// An audio track is made by converting one (convert_track_to_audio), not by a type button.
 	if (type == OutputType::AUDIO) {
 		return std::unexpected{EditRefusal::CantConvertType};
+	}
+	if (const std::optional<EditRefusal> refused = type_change_refused(*output, type)) {
+		return std::unexpected{*refused};
 	}
 	if (output->type == type) {
 		return {};
 	}
-	const std::optional<int32_t> row = row_of(*output);
-	if (!row) {
-		return std::unexpected{EditRefusal::NothingThere};
-	}
-	// The arranger changes the held row's track, and its completion re-auditions the row while it is held.
-	arrangerView.yPressedEffective = static_cast<int8_t>(*row);
-	arrangerView.changeOutputType(type);
+	arrangerView.changeOutputType(output, type, row_of(*output).value_or(-1));
 	if (type == OutputType::MIDI_OUT || type == OutputType::CV) {
 		return {};
 	}
@@ -307,17 +302,9 @@ void open_track_preset_browser(project::TrackId track, project::TrackKind kind) 
 }
 
 void step_track_preset(project::TrackId track, int8_t offset) {
-	::Output* const output = output_for(track);
-	if (output == nullptr) {
-		return;
+	if (::Output* const output = output_for(track)) {
+		arrangerView.navigateThroughPresets(output, offset, row_of(*output).value_or(-1));
 	}
-	const std::optional<int32_t> row = row_of(*output);
-	if (!row) {
-		return;
-	}
-	// The arranger steps the held row's track, and its completion re-auditions the row while it is held.
-	arrangerView.yPressedEffective = static_cast<int8_t>(*row);
-	arrangerView.navigateThroughPresets(offset);
 }
 
 std::expected<void, EditRefusal> convert_track_to_audio(project::TrackId track) {
@@ -387,10 +374,10 @@ std::expected<void, EditRefusal> convert_track_to_audio(project::TrackId track) 
 
 bool move_track(project::TrackId track, int8_t direction) {
 	::Output* const output = output_for(track);
-	if (output == nullptr) {
+	if (output == nullptr || (direction != 1 && direction != -1)) {
 		return false;
 	}
-	if (direction >= 0 ? output->next == nullptr : currentSong->live.media.first_output == output) {
+	if (direction > 0 ? output->next == nullptr : currentSong->live.media.first_output == output) {
 		return false;
 	}
 	actionLogger.deleteAllLogs();

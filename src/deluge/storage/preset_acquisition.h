@@ -18,6 +18,7 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -216,6 +217,11 @@ struct PresetRequest {
 	///       stable across the op's yields as a Song-owned one.
 	UI* renderUi{};
 };
+
+// The place rides in the padding after the two flags: the flags and the place share the one word after `offset`, as
+// the flags alone did, so a request is no larger for it on any target.
+static_assert(offsetof(PresetRequest, doBlink) < offsetof(PresetRequest, track_place));
+static_assert(offsetof(PresetRequest, yPressed) == offsetof(PresetRequest, offset) + 2 * sizeof(int32_t));
 
 /// @brief Which walker an acquisition's walk runs. InstrumentLoad ticks it on the interaction tier.
 enum class AcquireWalk : uint8_t {
