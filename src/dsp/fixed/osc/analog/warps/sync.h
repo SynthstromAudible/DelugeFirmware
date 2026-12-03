@@ -102,6 +102,11 @@ public:
 		phases = phases - widen<Phases>(correction_);
 	}
 
+	/// Where sample n − 1 was read: its ramp less the last restart's correction (all of them are in the block, so the
+	/// passes have taken them all)
+	uint32_t last_read(uint32_t ramp_end, int32_t /*n*/) const {
+		return count_ > 0 ? ramp_end - restarts_[count_ - 1].correction : ramp_end;
+	}
 	/// Where its last sample was read, restarts and all: its running phase carries on from there
 	static uint32_t phase_after(uint32_t /*ramp_end*/, uint32_t last_read) { return last_read; }
 

@@ -77,27 +77,22 @@ struct FmWarp {
 	static auto fuse(const Fusing& fusing) {
 		const Core::Coeffs coeffs = Core::coeffs(fusing.params); // once, for the stream and the slew
 		return StreamedOffsets<Core, decltype(modulation(fusing.params, fusing.per_n))>{
-		    coeffs,
-		    fusing.increment,
-		    fusing.params,
-		    fusing.per_n,
-		    fusing.state,
-		    modulation(fusing.params, fusing.per_n),
-		    fusing.record,
-		    fusing.record != nullptr ? slew(fusing.params, coeffs, fusing.increment, fusing.per_n) : 0u,
+		    coeffs,        fusing.increment,
+		    fusing.params, fusing.per_n,
+		    fusing.state,  modulation(fusing.params, fusing.per_n),
+		    fusing.record, fusing.record != nullptr ? slew(fusing.params, coeffs, fusing.increment, fusing.per_n) : 0u,
 		};
 	}
 
 	/// The most the offsets change from one sample to the next, UQ32, rounded up: depth · the sine moves at most
 	/// depth · 2π · its steepest (FeedbackSineCore::steepest(): 1 for the plain sine, more fed back) · its step, plus
-	/// the depth's own ramp, plus the polynomials' error and phase_of()'s rounding. Saturates past half a cycle (then
-	/// every step is tested)
+	/// the depth's own ramp, plus rounding (the sine's polynomial is never steeper than the sine itself) and
+	/// phase_of()'s. Saturates past half a cycle (then every step is tested)
 	static uint32_t slew(const BlockParams& params, const Core::Coeffs& coeffs, uint32_t increment, float per_n) {
 		const float start = std::min(std::abs(params.colour.start) * kMaxDepth, kMaxCycles);
 		const float end = std::min(std::abs(params.colour.end) * kMaxDepth, kMaxCycles);
 		const float depth = std::max(start, end);
-		const float sine_step =
-		    static_cast<float>(increment) * 0x1p-32f * 6.2831853f * Core::steepest(coeffs) * 1.01f;
+		const float sine_step = static_cast<float>(increment) * 0x1p-32f * 6.2831853f * Core::steepest(coeffs) * 1.01f;
 		const float cycles = (depth * (sine_step + 2e-6f)) + (std::abs(end - start) * per_n * 1.01f) + 0x1p-24f;
 		return static_cast<uint32_t>(std::min(cycles * 0x1p32f, 0x1p31f)) + 2u;
 	}
@@ -119,14 +114,15 @@ private:
 		/// splat_here(): this runs in the fused FM loop, short of registers)
 		template <class V>
 		[[gnu::always_inline]] V next() {
+			const Argon<float> by = splat_here(step); // once: each splat_here() is an instruction
 			if constexpr (std::is_same_v<V, Argon<float>>) {
 				const V now = lanes;
-				lanes = lanes + splat_here(step);
+				lanes = lanes + by;
 				return now;
 			}
 			else {
-				const V now{lanes, lanes + splat_here(step)};
-				lanes = now.b + splat_here(step);
+				const V now{lanes, lanes + by};
+				lanes = now.b + by;
 				return now;
 			}
 		}

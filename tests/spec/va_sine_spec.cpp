@@ -122,9 +122,10 @@ describe va_sine("Virtual analog sine cores", $ {
 		for (int j = 0; j < 4096; j++) {
 			sine.push_back(std::sin(kTau * j / 4096));
 		}
-		// The cores' cosine polynomial is good to 8e-6 (sine_internal::kCosine)
+		// The oscillator's cosine polynomial is good to 2e-8 (sine_internal::kCosine1). The warpers' is shorter, good to
+		// 9.2e-4 (sine_internal::kCosine): it's only modulation, and a degree less is cheaper every sample
 		expect(worst_difference(render<analog::SineCore>(0.f, 0.f), sine)).to_be_less_than(1e-4);
-		expect(worst_difference(render<analog::FeedbackSineCore>(0.f, 0.f), sine)).to_be_less_than(1e-4);
+		expect(worst_difference(render<analog::FeedbackSineCore>(0.f, 0.f), sine)).to_be_less_than(1e-3);
 	});
 
 	it("sound like the zero-lag feedback equation across the knob", _ {
