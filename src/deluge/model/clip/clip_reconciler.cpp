@@ -257,6 +257,14 @@ void move_clips(::Song& song, const std::vector<ClipId>& moved) {
 			deluge::base::notify::notice(error); // on its new track with no params of its own, as the move left it
 		}
 		left->pickAnActiveClipIfPossible(stack, true);
+		// An undo moves the clip back while its instance is still on the row it leaves, so the pick can take the clip
+		// that is no longer the output's: it takes a session clip of its own instead, or none
+		if (Clip* active = left->getActiveClip(); active != nullptr && active->output != left) {
+			left->detachActiveClip(&song);
+			if (Clip* own = song.getSessionClipWithOutput(left); own != nullptr) {
+				left->setActiveClip(stack->addTimelineCounter(own));
+			}
+		}
 	}
 }
 
