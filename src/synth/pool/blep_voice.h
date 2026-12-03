@@ -100,8 +100,11 @@ struct BlepStage {
 	};
 	/// @brief Calls @p f with the stepper of the sound's waveform.
 	template <class F>
-	static void with_stepper(const Shared& shared, const F& f) {
-		dsp::with_mode<Kernel::Modes>(shared.mode, [&]<Kernel::Mode M> { f(Stepper<M>{}); });
+	[[gnu::always_inline]] static void with_stepper(const Shared& shared, const F& f) {
+		dsp::with_mode<Kernel::Modes>(
+		    shared.mode,
+		    // NOLINTNEXTLINE(readability-redundant-lambda-parameter-list): the attribute needs the list
+		    [&]<Kernel::Mode M>() __attribute__((always_inline)) { f(Stepper<M>{}); });
 	}
 	/// @brief One block of the waveform into @p io.
 	template <class V>
@@ -172,8 +175,11 @@ struct SvfStage {
 	};
 	/// @brief Calls @p f with the stepper of the sound's response.
 	template <class F>
-	static void with_stepper(const Shared& shared, const F& f) {
-		dsp::with_mode<Kernel::Modes>(shared.mode, [&]<Kernel::Mode M> { f(Stepper<M>{}); });
+	[[gnu::always_inline]] static void with_stepper(const Shared& shared, const F& f) {
+		dsp::with_mode<Kernel::Modes>(
+		    shared.mode,
+		    // NOLINTNEXTLINE(readability-redundant-lambda-parameter-list): the attribute needs the list
+		    [&]<Kernel::Mode M>() __attribute__((always_inline)) { f(Stepper<M>{}); });
 	}
 	/// @brief @p io filtered in place.
 	template <class V>
@@ -272,7 +278,7 @@ struct AmpStage {
 	};
 	/// @brief Calls @p f with the stepper.
 	template <class F>
-	static void with_stepper(const Shared& /*shared*/, const F& f) {
+	[[gnu::always_inline]] static void with_stepper(const Shared& /*shared*/, const F& f) {
 		f(Stepper{});
 	}
 	/// @brief @p io times the envelope, times the gain: begin, then the runs, each stepping a loop copy of what the

@@ -1124,11 +1124,12 @@ private:
 	/// block).
 	template <class B, class Sink>
 	[[gnu::noinline]] void render_old(B& old, std::size_t n, const Sink& sink) {
+		// The copy always ramps (its crossing lanes fall, the rest are silent)
 		if constexpr (Sink::kKeepsBuffer) {
-			render_bank(old, n, ToBuffer<B>{&old}, old_shared_, false);
+			render_ramped(old, n, ToBuffer<B>{&old}, old_shared_, false);
 		}
 		else {
-			render_bank(old, n, sink, old_shared_, false);
+			render_ramped(old, n, sink, old_shared_, false);
 		}
 	}
 
@@ -1308,21 +1309,46 @@ private:
 	/// One bank's block: the stages before kFusedFrom a whole block each into the buffer, then the steppable tail
 	/// fused, each sample through every tail stage in order and into @p sink (`sink(i, x)`); with no tail, the buffer
 	/// into @p sink.
-	/// @p advance false renders a scratch copy: its ramps, and its parts, are not the pool's.
+	/// One function per bank width and sink: render_plain, or render_ramped for a bank with a lane ramping. Each takes
+	/// its sink by value, so its loop holds the sink's pointers and gains in registers, and has the fused render
+	/// inlined in it.
 	template <class B, class Sink>
-	[[gnu::always_inline]] void render_bank(B& bank, std::size_t n, const Sink& sink, const Shared& shared,
-	                                        bool advance = true) {
-		if (bank.ramping) {
-#ifndef NDEBUG
-			ramped_ = true;
-#endif
-			render_bank_into(bank, n, Ramped<B, Sink>{.bank = &bank, .sink = sink}, shared);
-			if (advance) {
-				advance_ramps(bank, n);
-			}
+	[[gnu::always_inline]] void render_bank(B& bank, std::size_t n, const Sink& sink, const Shared& shared) {
+		if (bank.ramping) [[unlikely]] {
+			render_ramped(bank, n, sink, shared, true);
+		}
+		else {
+			render_plain(bank, n, sink, shared);
+		}
+	}
+
+	/// @p bank's block into @p sink. A sink that keeps the block is made here from @p bank, so the compiler sees its
+	/// stores land in the bank's buffer and nowhere else: the loop keeps the coefficients and state in registers.
+	template <class B, class Sink>
+	[[gnu::noinline]] void render_plain(B& bank, std::size_t n, Sink sink, const Shared& shared) {
+		if constexpr (Sink::kKeepsBuffer) {
+			render_bank_into(bank, n, ToBuffer<B>{&bank}, shared);
 		}
 		else {
 			render_bank_into(bank, n, sink, shared);
+		}
+	}
+
+	/// @p bank's block through its ramps into @p sink; @p advance false renders a scratch copy, whose ramps and parts
+	/// are not the pool's.
+	template <class B, class Sink>
+	[[gnu::noinline]] void render_ramped(B& bank, std::size_t n, Sink sink, const Shared& shared, bool advance) {
+#ifndef NDEBUG
+		ramped_ = true;
+#endif
+		if constexpr (Sink::kKeepsBuffer) {
+			render_bank_into(bank, n, Ramped<B, ToBuffer<B>>{.bank = &bank, .sink = ToBuffer<B>{&bank}}, shared);
+		}
+		else {
+			render_bank_into(bank, n, Ramped<B, Sink>{.bank = &bank, .sink = sink}, shared);
+		}
+		if (advance) {
+			advance_ramps(bank, n);
 		}
 	}
 
@@ -1342,7 +1368,7 @@ private:
 
 	/// render_bank's block, into @p sink.
 	template <class B, class Sink>
-	void render_bank_into(B& bank, std::size_t n, const Sink& sink, const Shared& shared) {
+	[[gnu::always_inline]] void render_bank_into(B& bank, std::size_t n, const Sink& sink, const Shared& shared) {
 		auto io = std::span{bank.buffer.data(), n};
 		[&]<std::size_t... I>(std::index_sequence<I...>) {
 			(Stage<I>::render_block(std::get<I>(shared), std::get<I>(bank.coefficients), std::get<I>(bank.block),
@@ -1364,52 +1390,54 @@ private:
 	/// it does rendering its block alone; a piece ends where any stage's run does. In a piece each stage's state is
 	/// stepped as a loop copy (what its step touches), as Poly steps a kernel, and written back after.
 	template <class B, class Sink, std::size_t... J>
-	void render_tail(B& bank, std::size_t n, const Sink& sink, const Shared& shared,
-	                 std::index_sequence<J...> /*tail*/) {
+	[[gnu::always_inline]] void render_tail(B& bank, std::size_t n, const Sink& sink, const Shared& shared,
+	                                        std::index_sequence<J...> /*tail*/) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		using V = std::remove_cvref_t<decltype(bank.buffer[0])>;
 		constexpr std::size_t kF = kFusedFrom;
 		const auto prepared =
 		    std::tuple{Stage<kF + J>::begin(std::get<kF + J>(shared), std::get<kF + J>(bank.coefficients),
 		                                    std::get<kF + J>(bank.block), std::get<kF + J>(bank.state), n)...};
-		with_steppers(shared, std::index_sequence<kF + J...>{}, [&](const auto&... steppers) {
-			std::array<std::size_t, sizeof...(J)> run_left{}; // Each stage's samples left in its run; 0 at its end.
-			std::size_t i = 0;
-			const auto enter = [&]<std::size_t K> {
-				if (run_left[K] == 0) {
-					run_left[K] =
-					    Stage<kF + K>::run_length(std::get<kF + K>(shared), std::get<kF + K>(bank.coefficients),
-					                              std::get<kF + K>(bank.state), n - i);
-					Stage<kF + K>::prepare_run(std::get<kF + K>(shared), std::get<kF + K>(bank.coefficients),
-					                           std::get<kF + K>(bank.state), run_left[K]);
-				}
-			};
-			while (i < n) {
-				(enter.template operator()<J>(), ...);
-				const std::size_t m = std::min({run_left[J]...});
-				assert(m > 0);
-				auto looped = std::tuple{dsp::detail::looped(std::get<kF + J>(bank.state))...};
-				for (const std::size_t end = i + m; i < end; ++i) {
-					V x{0.f};
-					if constexpr (kF > 0) {
-						x = bank.buffer[i];
-					}
-					((x = steppers.template step<V>(std::get<kF + J>(bank.coefficients), std::get<kF + J>(bank.block),
-					                                std::get<J>(prepared), std::get<J>(looped), x)),
-					 ...);
-					sink(i, x);
-				}
-				(dsp::detail::copy_stepped(std::get<kF + J>(bank.state), std::get<J>(looped)), ...);
-				((run_left[J] -= m), ...);
-			}
-		});
+		with_steppers(
+		    shared, std::index_sequence<kF + J...>{}, [&](const auto&... steppers) __attribute__((always_inline)) {
+			    std::array<std::size_t, sizeof...(J)> run_left{}; // Each stage's samples left in its run; 0 at its end.
+			    std::size_t i = 0;
+			    const auto enter = [&]<std::size_t K> {
+				    if (run_left[K] == 0) {
+					    run_left[K] =
+					        Stage<kF + K>::run_length(std::get<kF + K>(shared), std::get<kF + K>(bank.coefficients),
+					                                  std::get<kF + K>(bank.state), n - i);
+					    Stage<kF + K>::prepare_run(std::get<kF + K>(shared), std::get<kF + K>(bank.coefficients),
+					                               std::get<kF + K>(bank.state), run_left[K]);
+				    }
+			    };
+			    while (i < n) {
+				    (enter.template operator()<J>(), ...);
+				    const std::size_t m = std::min({run_left[J]...});
+				    assert(m > 0);
+				    auto looped = std::tuple{dsp::detail::looped(std::get<kF + J>(bank.state))...};
+				    for (const std::size_t end = i + m; i < end; ++i) {
+					    V x{0.f};
+					    if constexpr (kF > 0) {
+						    x = bank.buffer[i];
+					    }
+					    ((x = steppers.template step<V>(std::get<kF + J>(bank.coefficients),
+					                                    std::get<kF + J>(bank.block), std::get<J>(prepared),
+					                                    std::get<J>(looped), x)),
+					     ...);
+					    sink(i, x);
+				    }
+				    (dsp::detail::copy_stepped(std::get<kF + J>(bank.state), std::get<J>(looped)), ...);
+				    ((run_left[J] -= m), ...);
+			    }
+		    });
 	}
 
 	/// Calls @p f with the steppers of stages K..., each stage's mode fixed by its with_stepper.
 	template <std::size_t K, std::size_t... Rest, class F, class... Got>
-	void with_steppers(const Shared& shared, std::index_sequence<K, Rest...> /*stages*/, const F& f,
-	                   const Got&... got) const {
-		Stage<K>::with_stepper(std::get<K>(shared), [&](const auto& stepper) {
+	[[gnu::always_inline]] void with_steppers(const Shared& shared, std::index_sequence<K, Rest...> /*stages*/,
+	                                          const F& f, const Got&... got) const {
+		Stage<K>::with_stepper(std::get<K>(shared), [&](const auto& stepper) __attribute__((always_inline)) {
 			if constexpr (sizeof...(Rest) == 0) {
 				f(got..., stepper);
 			}
