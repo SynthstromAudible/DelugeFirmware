@@ -23,6 +23,7 @@
 #include "dsp/fixed/osc/sine_table.h"
 #include "gui/colour/colour.h"
 #include "gui/colour/pad_colour.h"
+#include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_view.h"

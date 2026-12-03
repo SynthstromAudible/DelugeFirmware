@@ -11,6 +11,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/load/preset_acquirer.h"
+#include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/session_root.h"

@@ -25,6 +25,7 @@
 #include "gui/ui/load/preset_acquirer.h"
 #include "gui/ui/load_browsers.h"
 #include "gui/ui/rename/rename_output_ui.h"
+#include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/shell_host/clip_frames.h"
 #include "gui/ui/shell_host/instance_lookup.h"
 #include "gui/ui/shell_host/shell_host.h"
@@ -2245,9 +2246,9 @@ void ArrangerView::graphicsRoutine() {
 			// If doing auto scroll...
 			if (follow().following() && isUIModeWithinRange(autoScrollUIModes)) {
 				// If now is the time to scroll to a different position (usually one square)...
-				if (const std::optional<int32_t> newScrollPos = follow().scroll_for(
+				if (const std::optional<int32_t> new_scroll = follow().scroll_for(
 				        actualCurrentPos, deluge::gui::shell_host::arrangement_rows().navigation())) {
-					scroll_to(*newScrollPos);
+					scroll_to(*new_scroll);
 
 					if (PadLEDs::flashCursor == FLASH_CURSOR_FAST) {
 						PadLEDs::clearTickSquares();  // Make sure new fast flashes get sent out
@@ -2338,10 +2339,10 @@ void ArrangerView::autoScrollOnPlaybackEnd() {
 		// Actually it seems that in that situation, undoing (probably due to other mechanics that get enacted) won't
 		// let it take you further than 1 screen back from the play-cursor
 		// - which just means that this is "extra" effective I guess.
-		const int32_t xScrollWhenPlaybackStarted = cursor_follow.start_scroll();
-		if (newScrollPos > xScrollWhenPlaybackStarted - (xZoom >> kDisplayWidthMagnitude)
-		    || newScrollPos < xScrollWhenPlaybackStarted + (xZoom >> kDisplayWidthMagnitude)) {
-			newScrollPos = xScrollWhenPlaybackStarted;
+		const int32_t start_scroll = cursor_follow.start_scroll();
+		if (newScrollPos > start_scroll - (xZoom >> kDisplayWidthMagnitude)
+		    || newScrollPos < start_scroll + (xZoom >> kDisplayWidthMagnitude)) {
+			newScrollPos = start_scroll;
 		}
 
 		int32_t scrollDifference = newScrollPos - currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT];
@@ -2487,4 +2488,8 @@ void ArrangerView::requestRendering(UI* ui, uint32_t whichMainRows, uint32_t whi
 	else if (ui == &arrangerView) {
 		uiNeedsRendering(ui, whichMainRows, whichSideRows);
 	}
+}
+
+void arrangerPlaybackStartedWithScroll(int32_t x_scroll) {
+	follow().playback_started(x_scroll);
 }

@@ -5,6 +5,7 @@
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "definitions_cxx.hpp"
+#include "gui/ui/shell_guest_follow.h"
 #include "gui/views/arranger_view.h"
 #include "hid/led/indicator_leds.h"
 #include "model/song/song.h"

@@ -21,10 +21,11 @@
 /// @brief The shell's one arrangement follow, for the arranger, the playback side and the scenes to share.
 ///
 /// Its own header, not `shell_guest_services.h`'s, because it names a service type. Unlike
-/// `shell_guest_note_session.h` it includes the type whole: the legacy arranger and the playback side read and write
-/// the follow itself, and `Follow` is a pure value with no seam of its own to stand between them. They reach it through
-/// `arranger_view.h`, so the accessor is in `deluge::gui`: a `deluge::gui::ui` opened there would capture every
-/// `ui::scenes` spelled inside `deluge::gui`.
+/// `shell_guest_note_session.h` it includes the type whole: the legacy arranger and the shell host read and write the
+/// follow itself, and `Follow` is a pure value with no seam of its own to stand between them. The playback side, which
+/// may not include it, writes the start scroll through `arrangerPlaybackStartedWithScroll` (`arranger_view.h`). The
+/// accessor is in `deluge::gui`: a `deluge::gui::ui` opened here would capture every `ui::scenes` spelled inside
+/// `deluge::gui` in a file that includes it.
 
 #include "ui/scenes/services/follow.h"
 

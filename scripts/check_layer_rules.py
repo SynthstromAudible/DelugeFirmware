@@ -274,7 +274,7 @@ LEGACY_PORT_SEAMS = (
     # `shell_guest_services.cpp`, on `shell_guest_knobs.h`'s terms: its own header because it names the service's type.
     "src/deluge/gui/ui/shell_guest_note_session.h",
     # The one declaration of the shared `Follow` (`shared_arrangement_follow()`), defined in `shell_guest_services.cpp`,
-    # on `shell_guest_knobs.h`'s terms. It includes the service's header whole: the legacy arranger, the playback side
+    # on `shell_guest_knobs.h`'s terms. It includes the service's header whole: the legacy arranger, the LED driver
     # and the shell host read and write the follow itself, and a pure value with no seam of its own needs none.
     "src/deluge/gui/ui/shell_guest_follow.h",
     # The legacy clip views' way into that session: the edit pads they hold. It names the session and its `EditPress`

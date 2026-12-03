@@ -19,6 +19,7 @@
 
 #include "base/notify/notice_queue.h"
 #include "gui/ui/pad_shortcut_blink.h"
+#include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_host/session_model.h"
 #include "gui/ui/shell_host/shell_host.h"

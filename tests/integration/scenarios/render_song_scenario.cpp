@@ -111,6 +111,7 @@
 #include "effects/reverb.h"
 #include "effects/words.h"
 #include "gui/ui/load/song_loader.h"
+#include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/session_root.h"

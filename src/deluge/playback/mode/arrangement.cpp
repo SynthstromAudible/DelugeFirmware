@@ -378,8 +378,7 @@ void Arrangement::moveToPos(int32_t newPos, bool doingComplete) {
 
 	playbackStartedAtPos = newPos;
 	lastProcessedPos = newPos;
-	deluge::gui::shared_arrangement_follow().playback_started(
-	    currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT]);
+	arrangerPlaybackStartedWithScroll(currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT]);
 	// if you were holding a clip pad and doing a reset,
 	// it can be easy to accidentally delete or enter the clip
 	// setting this to false prevents that
