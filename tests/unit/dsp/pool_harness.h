@@ -78,12 +78,12 @@ public:
 			}
 		});
 	}
-	/// One block, stage by stage, with @p blocks as the block values.
-	[[nodiscard]] std::array<f32, kBlock> block(const Blocks& blocks) {
+	/// One block of @p length samples (kBlock by default), stage by stage, with @p blocks as the block values.
+	[[nodiscard]] std::array<f32, kBlock> block(const Blocks& blocks, std::size_t length = kBlock) {
 		std::array<f32, kBlock> io{};
 		each([&]<std::size_t I, class S>() {
 			S::render_block(std::get<I>(shared_), std::get<I>(coefficients_), std::get<I>(blocks), std::get<I>(state_),
-			                std::span<f32>{io});
+			                std::span<f32>{io}.first(length));
 		});
 		return io;
 	}
@@ -116,26 +116,42 @@ struct Harness {
 	Controls controls;
 	std::map<Key, Solo<typename Pool::Chain, kBlock>> solos;
 	std::set<Key> faded;
-	std::size_t mismatches = 0; ///< Samples whose bits differ from the Solo's.
-	std::size_t compared = 0;   ///< Samples compared.
-	f32 worst = 0.f;            ///< The largest |pool − solo|.
-	f32 peak = 0.f;             ///< The largest |solo|, the scale of a gain error.
+	std::map<typename Pool::VoiceId, uint32_t> release_at; ///< Releases sent before a voice's Solos started.
+	std::map<typename Pool::VoiceId, uint32_t> fade_at;    ///< Fades sent before a voice's Solos started.
+	std::size_t mismatches = 0;                            ///< Samples whose bits differ from the Solo's.
+	std::size_t compared = 0;                              ///< Samples compared.
+	f32 worst = 0.f;                                       ///< The largest |pool − solo|.
+	f32 peak = 0.f;                                        ///< The largest |solo|, the scale of a gain error.
 
+	/// Releases @p voice at @p at: its Solos now, or a part not yet started when its Solo starts.
 	void release(typename Pool::VoiceId voice, uint32_t at = 0) {
 		pool.release(voice, at);
+		bool seen = false;
 		for (auto& [key, solo] : solos) {
 			if (key.first == voice) {
 				solo.release(at);
+				seen = true;
 			}
 		}
+		if (!seen) {
+			release_at.try_emplace(voice, at);
+		}
 	}
-	/// Fades @p voice at @p at, its live parts' Solos with it (follow_steals then leaves them).
+	/// Fades @p voice at @p at, its Solos with it (follow_steals then leaves them), or a part not yet started when its
+	/// Solo starts.
 	void fade(typename Pool::VoiceId voice, uint32_t at = 0) {
 		pool.fade(voice, at);
+		bool seen = false;
 		for (auto& [key, solo] : solos) {
-			if (key.first == voice && faded.insert(key).second) {
-				solo.fade(at);
+			if (key.first == voice) {
+				seen = true;
+				if (faded.insert(key).second) {
+					solo.fade(at);
+				}
 			}
+		}
+		if (!seen) {
+			fade_at.try_emplace(voice, at);
 		}
 	}
 	/// Fades the Solos of the parts the pool marked leaving since the last block.
@@ -149,13 +165,34 @@ struct Harness {
 			}
 		});
 	}
+	/// One block of the pool and every started part's Solo. A part noted on at sample k starts its Solo then, with the
+	/// hooks sent before it started (at their samples less k): its first block is n − k samples, which the pool keeps
+	/// no block of, so comparing starts with the next.
 	void block() {
 		follow_steals();
 		pool.render(kBlock, controls);
 		pool.for_each_part([&](std::size_t slot, const Part& part) {
-			auto entry = solos.try_emplace(Key{part.voice, part.on.unison_part}, shared, part.on).first;
+			if (part.entering) {
+				return; // not started
+			}
+			const Key key{part.voice, part.on.unison_part};
+			auto [entry, fresh] = solos.try_emplace(key, shared, part.on);
+			const uint32_t k = part.on.offset;
+			const auto own = [k](uint32_t at) { return at > k ? at - k : 0U; };
+			if (fresh) {
+				if (const auto r = release_at.find(part.voice); r != release_at.end()) {
+					entry->second.release(own(r->second));
+				}
+				if (const auto f = fade_at.find(part.voice); f != fade_at.end() && faded.insert(key).second) {
+					entry->second.fade(own(f->second));
+				}
+			}
 			typename Pool::Blocks blocks{};
 			controls(part, blocks);
+			if (part.at.width == deluge::synth::fp::Width::NONE) {
+				std::ignore = entry->second.block(blocks, kBlock - part.entry); // ran ahead from part.entry
+				return;
+			}
 			const std::array<f32, kBlock> want = entry->second.block(blocks);
 			for (std::size_t i = 0; i < kBlock; ++i) {
 				const f32 got = pool.output(slot, i);

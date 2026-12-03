@@ -68,9 +68,10 @@ class VoicePool;
 /// @details **Tiers.** note_on, release and cull edit the pool between renders, under the host's exclusion; render is
 /// their only reader. **Block edge.** render first retires the parts that finished or faded, admits the parts noted on
 /// since, lays the banks out for the live count (moving lanes only when the shapes change, counted by moved_lanes()),
-/// writes every live part's block controls, then renders each live bank: the stages before kFusedFrom a whole block
-/// each, then the steppable rest fused, one sample at a time through every stage (render keeps each bank's block for
-/// output(); render_into adds it into a stereo mix as it goes, and never stores it).
+/// writes every live part's block controls, then renders each live bank (a part noted on at a later sample of the block
+/// runs ahead after the banks, alone, from that sample, and is placed at the next edge): the stages before kFusedFrom a
+/// whole block each, then the steppable rest fused, one sample at a time through every stage (render keeps each bank's
+/// block for output(); render_into adds it into a stereo mix as it goes, and never stores it).
 /// **Capacity** is given at construction with the storage that holds the Poly4 banks and the parts' records
 /// (storage_bytes(capacity) bytes, aligned to kStorageAlign); the pool never allocates or frees it, so its owner sizes
 /// each pool by its polyphony and places it. A pool is neither copied nor moved: its spans point into its storage.
@@ -110,6 +111,10 @@ public:
 		uint32_t order = 0;      ///< When its note started, across every sound (the steal order).
 		bool released = false;   ///< Its note is off.
 		uint32_t release_at = 0; ///< While it waits: the sample of the block its release lands on.
+		bool choked = false;     ///< While it waits: faded after it starts, from choke_at.
+		uint32_t choke_at = 0;   ///< That fade's sample.
+		bool entering = false;   ///< Live but not started: it runs ahead from sample `entry` of the next block.
+		uint32_t entry = 0;      ///< The sample it starts on, kept until it is placed.
 		bool leaving = false;    ///< Stolen or culled: it fades over one block, then retires.
 		bool faded = false;      ///< Its fade has rendered: it retires at the next edge.
 		uint8_t fade_blocks = 0; ///< Blocks rendered since it began leaving.
@@ -141,6 +146,7 @@ public:
 		}
 		poly2_.part.fill(kEmpty);
 		mono_.part.fill(kEmpty);
+		entry_.part.fill(kEmpty);
 	}
 	VoicePool(const VoicePool&) = delete;
 	VoicePool& operator=(const VoicePool&) = delete;
@@ -184,6 +190,7 @@ public:
 		assert(n <= kMaxBlock);
 		edge(controls);
 		for_each_live_bank([&](auto& bank) { render_bank(bank, n, ToBuffer{&bank}); });
+		run_entries(n, controls, [](const Part& /*part*/) { return Discard{}; });
 		count_fades();
 #ifndef NDEBUG
 		outputs_current_ = true;
@@ -211,6 +218,13 @@ public:
 			}
 			render_bank(bank, n, sink);
 		});
+		run_entries(n, controls, [&](const Part& part) {
+			const StereoGain g = gain(part);
+			return ToStereo<dsp::f32>{.left_gain = g.left,
+			                          .right_gain = g.right,
+			                          .left = left.data() + part.entry,
+			                          .right = right.data() + part.entry};
+		});
 		count_fades();
 #ifndef NDEBUG
 		outputs_current_ = kFusedFrom == sizeof...(Stages); // only a chain with no fused tail keeps its block
@@ -223,7 +237,8 @@ public:
 		for (std::size_t s = 0; s < capacity_; ++s) {
 			if (live_[s] && parts_[s].voice == voice && !parts_[s].released) {
 				parts_[s].released = true;
-				apply_to_state(s, [&](Lane& lane) { release_hooks(lane, at); });
+				const uint32_t lane_at = lane_offset(parts_[s], at);
+				apply_to_state(s, [&](Lane& lane) { release_hooks(lane, lane_at); });
 			}
 		}
 		for (std::size_t w = 0; w < waiting_count_; ++w) {
@@ -250,9 +265,12 @@ public:
 		}
 	}
 
-	/// @return The parts that will sound: live and not leaving, plus waiting.
+	/// @return The parts that will sound: live and not leaving, plus waiting and not choked.
 	[[nodiscard]] std::size_t committed_parts() const {
-		std::size_t n = waiting_count_;
+		std::size_t n = 0;
+		for (std::size_t w = 0; w < waiting_count_; ++w) {
+			n += waiting_[w].choked ? 0 : 1;
+		}
 		for (std::size_t s = 0; s < capacity_; ++s) {
 			if (live_[s] && !parts_[s].leaving) {
 				++n;
@@ -487,11 +505,18 @@ private:
 				waiting_[kept++] = waiting_[w];
 				continue;
 			}
-			parts_[slot] = waiting_[w];
-			parts_[slot].at = {};
-			pending_[slot] = started(parts_[slot]);
-			if (parts_[slot].released) {
-				release_hooks(pending_[slot], parts_[slot].release_at);
+			Part& part = parts_[slot];
+			part = waiting_[w];
+			part.at = {};
+			part.entry = part.on.offset;
+			part.entering = part.entry > 0;
+			pending_[slot] = started(part);
+			if (part.released) {
+				release_hooks(pending_[slot], lane_offset(part, part.release_at));
+			}
+			if (part.choked) {
+				part.leaving = true;
+				fade_hooks(pending_[slot], lane_offset(part, part.choke_at));
 			}
 			live_[slot] = true;
 			++live_count_;
@@ -551,10 +576,14 @@ private:
 	/// are placed; a bank that is not rendered keeps no part. A moving lane waits in its slot's pending_, where a new
 	/// part's started lane already is.
 	void layout() {
-		const Shapes target = shapes_for(live_count_);
+		std::size_t placing = 0;
+		for (std::size_t s = 0; s < capacity_; ++s) {
+			placing += live_[s] && !parts_[s].entering ? 1 : 0;
+		}
+		const Shapes target = shapes_for(placing);
 		std::ranges::fill(moves_, false);
 		for (std::size_t s = 0; s < capacity_; ++s) {
-			if (!live_[s]) {
+			if (!live_[s] || parts_[s].entering) {
 				continue;
 			}
 			Part& part = parts_[s];
@@ -579,6 +608,7 @@ private:
 				bank.part[at.lane] = static_cast<int16_t>(s);
 			});
 			parts_[s].at = at;
+			parts_[s].entry = 0;
 		}
 		shapes_ = target;
 	}
@@ -662,7 +692,9 @@ private:
 			}
 		}
 		for (std::size_t w = 0; w < waiting_count_; ++w) {
-			consider(waiting_[w]);
+			if (!waiting_[w].choked) {
+				consider(waiting_[w]);
+			}
 		}
 		if (victim == 0) {
 			return 0;
@@ -674,25 +706,42 @@ private:
 	/// parts it takes.
 	std::size_t leave(VoiceId voice, uint32_t at = 0) {
 		std::size_t taken = 0;
+		bool dropped = false;
 		for (std::size_t s = 0; s < capacity_; ++s) {
-			if (live_[s] && !parts_[s].leaving && parts_[s].voice == voice) {
-				parts_[s].leaving = true;
-				parts_[s].faded = false;
-				parts_[s].fade_blocks = 0;
-				apply_to_state(s, [&](Lane& lane) { fade_hooks(lane, at); });
-				++taken;
+			if (!live_[s] || parts_[s].leaving || parts_[s].voice != voice) {
+				continue;
 			}
+			++taken;
+			if (parts_[s].entering && at <= parts_[s].entry) {
+				// Faded before it starts: it never sounds
+				parts_[s] = Part{};
+				live_[s] = false;
+				--live_count_;
+				dropped = true;
+				continue;
+			}
+			parts_[s].leaving = true;
+			parts_[s].faded = false;
+			parts_[s].fade_blocks = 0;
+			const uint32_t lane_at = lane_offset(parts_[s], at);
+			apply_to_state(s, [&](Lane& lane) { fade_hooks(lane, lane_at); });
 		}
 		std::size_t kept = 0;
-		bool dropped = false;
 		for (std::size_t w = 0; w < waiting_count_; ++w) {
-			if (waiting_[w].voice == voice) {
-				++taken;
-				dropped = true;
+			Part& part = waiting_[w];
+			if (part.voice != voice) {
+				waiting_[kept++] = part;
+				continue;
 			}
-			else {
-				waiting_[kept++] = waiting_[w];
+			++taken;
+			if (at > part.on.offset) {
+				// It starts before the fade: it sounds until then
+				part.choke_at = part.choked ? std::min(part.choke_at, at) : at;
+				part.choked = true;
+				waiting_[kept++] = part;
+				continue;
 			}
+			dropped = true; // it never sounds
 		}
 		waiting_count_ = kept;
 		// A voice that never started is gone now: the next edge names it retired, as it names a voice whose parts
@@ -797,6 +846,50 @@ private:
 				parts_[s].fade_blocks = static_cast<uint8_t>(std::min<int>(parts_[s].fade_blocks + 1, kMaxFadeBlocks));
 				parts_[s].faded = !kChainFinishes || parts_[s].fade_blocks >= kMaxFadeBlocks;
 			}
+		}
+	}
+
+	/// The sink for a part running ahead under render: it keeps no block (output() is 0 for a part not placed).
+	struct Discard {
+		static constexpr bool kKeepsBuffer = false;
+		template <class V>
+		void operator()(std::size_t /*i*/, const V& /*x*/) const {}
+	};
+
+	/// @p at, a sample of the next block, as @p part's own: a part not started yet starts on `entry`, so its hooks
+	/// count from there (0 for one due before it starts).
+	[[nodiscard]] static uint32_t lane_offset(const Part& part, uint32_t at) {
+		if (!part.entering) {
+			return at;
+		}
+		return at > part.entry ? at - part.entry : 0;
+	}
+
+	/// Each part noted on at a later sample k of this block (in slot order): from its started lane, alone in the entry
+	/// bank, samples k..n into `sink_for(part)`'s sink; its stepped lane is placed at the next edge. One whose sample
+	/// is past the block waits n less.
+	template <class Controls, class SinkFor>
+	void run_entries(std::size_t n, const Controls& controls, const SinkFor& sink_for) {
+		for (std::size_t s = 0; s < capacity_; ++s) {
+			Part& part = parts_[s];
+			if (!live_[s] || !part.entering) {
+				continue;
+			}
+			if (part.entry >= n) {
+				part.entry -= static_cast<uint32_t>(n);
+				continue;
+			}
+			write_lane(entry_, 0, pending_[s]);
+			Blocks blocks{};
+			controls(std::as_const(part), blocks);
+			[&]<std::size_t... I>(std::index_sequence<I...>) {
+				(put(std::get<I>(entry_.block), 0, std::get<I>(blocks)), ...);
+			}(std::index_sequence_for<Stages...>{});
+			entry_.part[0] = static_cast<int16_t>(s);
+			render_bank(entry_, n - part.entry, sink_for(std::as_const(part)));
+			entry_.part[0] = kEmpty;
+			pending_[s] = read_lane(entry_, 0);
+			part.entering = false;
 		}
 	}
 
@@ -930,6 +1023,7 @@ private:
 	std::span<Poly4Bank> poly4_;
 	Bank<dsp::Pack<dsp::f32, 2>, 2> poly2_{};
 	Bank<dsp::f32, 1> mono_{};
+	Bank<dsp::f32, 1> entry_{}; ///< Where a part noted on mid-block runs ahead, alone.
 #ifndef NDEBUG
 	bool outputs_current_ = true; ///< Whether the banks hold the last block, for output().
 #endif

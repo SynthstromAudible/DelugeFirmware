@@ -195,6 +195,29 @@ void grow_and_steal(H& h) {
 	h.block();
 }
 
+/// grow_and_steal with every note at sample (order · 13) mod kBlock of its block.
+template <class H>
+void grow_and_steal_offset(H& h) {
+	uint32_t order = 1;
+	const auto on = [&](NoteOn note) {
+		note.offset = (order * 13) % kBlock;
+		return h.pool.note_on(note, order++);
+	};
+	for (int b = 0; b < 10; ++b) {
+		if (b % 2 == 0) {
+			std::ignore = on({.note = 45.f + static_cast<f32>(4 * b), .velocity = 0.7f});
+		}
+		h.block();
+	}
+	std::ignore = on({.note = 62.f, .unison_count = 2});
+	h.block();
+	for (int v = 0; v < 3; ++v) {
+		std::ignore = on({.note = 50.f + static_cast<f32>(v)});
+		h.block();
+	}
+	h.block();
+}
+
 } // namespace
 
 // clang-format off
@@ -293,6 +316,19 @@ describe warp_pool_spec_body("warp voice through the pool", ${
 		grow_and_steal(h);
 		expect(h.compared).to_be_greater_than(std::size_t{10 * kBlock});
 		expect(h.differing).to_equal(std::size_t{0});
+	});
+	it("starts notes on their samples: without the envelope every part its solo bit for bit", _ {
+		DryHarness<kWarpShared> h;
+		grow_and_steal_offset(h);
+		expect(h.compared).to_be_greater_than(std::size_t{10 * kBlock});
+		expect(h.mismatches).to_equal(std::size_t{0});
+	});
+	it("starts notes on their samples bit for bit stage by stage", _ {
+		pool_harness::Twin<Pool, StagedPool, kBlock, decltype(kTwinControls<kWarpShared>)> t{
+		    voice_sound<kWarpShared>(), kTwinControls<kWarpShared>};
+		grow_and_steal_offset(t);
+		expect(t.compared).to_be_greater_than(std::size_t{10 * kBlock});
+		expect(t.differing).to_equal(std::size_t{0});
 	});
 	it("orders its measured bank costs as lanes should", _ {
 		expect(kWarpVoiceCosts.mono).to_be_less_than(kWarpVoiceCosts.poly2);

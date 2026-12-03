@@ -578,6 +578,124 @@ describe voice_pool_spec_body("float voice pool", ${
 		});
 	});
 
+	context("note offsets", _ {
+		it("starts a part on its sample, from its first block", _ {
+			for (const uint32_t k : {1U, 17U, 31U}) {
+				auto pool = std::make_unique<Pool>();
+				pool->set_shared(kShared);
+				const NoteOn on{.note = 60.f, .velocity = 0.8f, .offset = k};
+				std::ignore = pool->note_on(on, 1);
+				std::vector<f32> left(kBlock, 0.f);
+				std::vector<f32> right(kBlock, 0.f);
+				pool->render_into(kBlock, fake_controls, [](const Pool::Part&) { return StereoGain{.left = 1.f, .right = 0.f}; },
+				                  left, right);
+				pool_harness::Solo<pool_fake::Chain, kBlock> solo{kShared, on};
+				Pool::Blocks blocks{};
+				fake_controls(Pool::Part{.on = on}, blocks);
+				const auto want = solo.block(blocks, kBlock - k);
+				std::size_t differ = 0;
+				for (std::size_t i = 0; i < kBlock; ++i) {
+					differ += left[i] != (i < k ? 0.f : want[i - k]) ? 1 : 0;
+				}
+				expect(differ).to_equal(std::size_t{0});
+				expect(left[k]).not_().to_equal(0.f);
+			}
+		});
+		it("plays on from its sample, every block after equal to the part alone", _ {
+			for (const uint32_t k : {1U, 17U, 31U}) {
+				Harness h;
+				std::ignore = h.pool.note_on({.note = 60.f, .velocity = 0.8f, .offset = k}, 1);
+				for (int b = 0; b < 4; ++b) {
+					h.block();
+				}
+				expect(h.compared).to_equal(std::size_t{3 * kBlock});
+				expect(h.mismatches).to_equal(std::size_t{0});
+			}
+		});
+		it("renders a lone mid-block note once, in no bank until the next edge", _ {
+			Pool pool;
+			pool.set_shared(kShared);
+			std::ignore = pool.note_on({.note = 60.f, .offset = 10}, 1);
+			pool.render(kBlock, fake_controls);
+			expect(pool.shapes() == shapes_for(0)).to_equal(true);
+			expect(pool.live_parts()).to_equal(std::size_t{1});
+			pool.render(kBlock, fake_controls);
+			expect(pool.shapes() == shapes_for(1)).to_equal(true);
+		});
+		it("starts a chord at mixed offsets, each part as itself alone", _ {
+			Harness h;
+			const std::array<uint32_t, 4> offsets{0, 5, 17, 29};
+			for (uint32_t k = 0; k < 4; ++k) {
+				std::ignore = h.pool.note_on({.note = 60.f + static_cast<f32>(k), .offset = offsets[k]}, k + 1);
+			}
+			for (int b = 0; b < 4; ++b) {
+				h.block();
+			}
+			expect(h.compared).to_be_greater_than(std::size_t{10 * kBlock});
+			expect(h.mismatches).to_equal(std::size_t{0});
+		});
+		it("leaves held parts exact beside a start", _ {
+			Harness h;
+			for (uint32_t k = 0; k < 3; ++k) {
+				std::ignore = h.pool.note_on({.note = 50.f + static_cast<f32>(k)}, k + 1);
+			}
+			h.block();
+			std::ignore = h.pool.note_on({.note = 70.f, .offset = 13}, 4);
+			for (int b = 0; b < 3; ++b) {
+				h.block();
+			}
+			expect(h.compared).to_be_greater_than(std::size_t{10 * kBlock});
+			expect(h.mismatches).to_equal(std::size_t{0});
+		});
+		it("releases and fades a part in the block it starts", _ {
+			Harness released;
+			const auto r = released.pool.note_on({.note = 60.f, .offset = 10}, 1);
+			released.release(r, 20);
+			Harness faded;
+			const auto f = faded.pool.note_on({.note = 60.f, .offset = 10}, 1);
+			faded.fade(f, 20);
+			for (int b = 0; b < 4; ++b) {
+				released.block();
+				faded.block();
+			}
+			expect(released.mismatches).to_equal(std::size_t{0});
+			expect(faded.mismatches).to_equal(std::size_t{0});
+			expect(released.pool.live_parts()).to_equal(std::size_t{0}); // its 40-sample release ran out
+			expect(faded.pool.live_parts()).to_equal(std::size_t{0});
+		});
+		it("waits a block for an offset past it", _ {
+			auto pool = std::make_unique<Pool>();
+			pool->set_shared(kShared);
+			std::ignore = pool->note_on({.note = 60.f, .offset = kBlock + 8}, 1);
+			const auto gain = [](const Pool::Part&) { return StereoGain{.left = 1.f, .right = 0.f}; };
+			std::vector<f32> left(kBlock, 0.f);
+			std::vector<f32> right(kBlock, 0.f);
+			pool->render_into(kBlock, fake_controls, gain, left, right);
+			expect(std::ranges::all_of(left, [](f32 v) { return v == 0.f; })).to_equal(true);
+			std::ranges::fill(left, 0.f);
+			pool->render_into(kBlock, fake_controls, gain, left, right);
+			expect(left[7]).to_equal(0.f);
+			expect(left[8]).not_().to_equal(0.f);
+		});
+		it("drops a part choked before it starts, and plays one choked after until its fade", _ {
+			Pool pool;
+			pool.set_shared(kShared);
+			const auto early = pool.note_on({.note = 60.f, .offset = 10}, 1);
+			pool.fade(early, 5);
+			pool.render(kBlock, fake_controls);
+			expect(pool.live_parts()).to_equal(std::size_t{0});
+			expect(pool.retired_voices().size()).to_equal(std::size_t{1});
+			Harness h;
+			const auto late = h.pool.note_on({.note = 60.f, .offset = 10}, 1);
+			h.fade(late, 20);
+			for (int b = 0; b < 3; ++b) {
+				h.block();
+			}
+			expect(h.mismatches).to_equal(std::size_t{0});
+			expect(h.pool.live_parts()).to_equal(std::size_t{0});
+		});
+	});
+
 	context("steppable stages", _ {
 		it("knows which stages step and which render only whole blocks", _ {
 			expect(steppable_stage<pool_fake::Ramp>).to_equal(true);

@@ -37,6 +37,7 @@ struct NoteOn {
 	dsp::f32 velocity = 1.f;   ///< 0 to 1.
 	uint32_t unison_part = 0;  ///< This part's index in its voice.
 	uint32_t unison_count = 1; ///< The voice's parts.
+	uint32_t offset = 0;       ///< The sample of the next block it starts on.
 };
 
 /// @brief One stage of a pool's chain.

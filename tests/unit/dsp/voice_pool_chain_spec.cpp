@@ -131,6 +131,29 @@ void grow_spread_steal(H& h) {
 	}
 }
 
+/// grow_spread_steal with every note at sample (order · 13) mod kBlock of its block.
+template <class H>
+void grow_spread_steal_offset(H& h) {
+	uint32_t order = 1;
+	const auto on = [&](NoteOn note) {
+		note.offset = (order * 13) % kBlock;
+		return h.pool.note_on(note, order++);
+	};
+	for (int b = 0; b < 12; ++b) {
+		if (b % 2 == 0) {
+			std::ignore = on({.note = 40.f + static_cast<f32>(3 * b), .velocity = 0.7f});
+		}
+		h.block();
+	}
+	std::ignore = on({.note = 66.f, .unison_count = 3});
+	h.block();
+	for (int v = 0; v < 8; ++v) {
+		std::ignore = on({.note = 50.f + static_cast<f32>(v)});
+		h.block();
+	}
+	h.block();
+}
+
 } // namespace
 
 // clang-format off
@@ -256,6 +279,22 @@ describe voice_pool_chain_spec_body("BLEP voice through the pool", ${
 		expect(h.compared).to_be_greater_than(std::size_t{20 * kBlock});
 		expect(h.worst).to_be_less_than(kBound);
 		expect(t.differing).to_equal(std::size_t{0});
+	});
+	it("starts notes on their samples: without the envelope every part its solo bit for bit", _ {
+		DryHarness h;
+		grow_spread_steal_offset(h);
+		expect(h.compared).to_be_greater_than(std::size_t{40 * kBlock});
+		expect(h.mismatches).to_equal(std::size_t{0});
+	});
+	it("starts notes on their samples: with the envelope within the bound, and bit for bit stage by stage", _ {
+		VoiceHarness h;
+		grow_spread_steal_offset(h);
+		expect(h.compared).to_be_greater_than(std::size_t{40 * kBlock});
+		expect(h.worst).to_be_less_than(kBound);
+		pool_harness::Twin<Pool, StagedPool, kBlock, decltype(kVoiceControls)> t{voice_sound(), kVoiceControls};
+		grow_spread_steal_offset(t);
+		expect(t.differing).to_equal(std::size_t{0});
+		expect(t.pool.layout_differs).to_equal(std::size_t{0});
 	});
 	it("costs the BLEP voice from its measured bank table", _ {
 		Pool pool{kBlepVoiceCosts};
