@@ -13,6 +13,9 @@
 #include "support/note_edit_rig.h"
 #include "support/session_rig.h"
 
+#include "base/notify/dirty_set.h"
+#include "gui/ui/notify_drain.h"
+#include "gui/ui/root_ui.h"
 #include "gui/ui/ui.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -195,8 +198,15 @@ inline const diff::Step kUndoWalk = diff::Step::turn(EncoderRole::Count, 1);
 }
 
 /// @brief The rows the views asked to repaint since the last call (`uiNeedsRendering`'s masks, main and sidebar, one
-///        bit a row from the bottom), taken as a render pass takes them.
+///        bit a row from the bottom), taken as a render pass takes them. The pass first drains the legacy consumer's
+///        dirty facts (`drain_notifications`): an undo's or a note write's raise asks for the whole grid there
+///        (`legacy_redraw_for`), so those rows are asked for too.
 [[nodiscard]] inline std::pair<uint32_t, uint32_t> take_repaint_masks() {
+	const LegacyRedraw redraw =
+	    legacy_redraw_for(deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Legacy));
+	if (RootUI* const root = getRootUI(); root != nullptr && (redraw.main_rows || redraw.sidebar_rows)) {
+		uiNeedsRendering(root, redraw.main_rows ? 0xFFFFFFFF : 0, redraw.sidebar_rows ? 0xFFFFFFFF : 0);
+	}
 	const std::pair<uint32_t, uint32_t> masks{whichMainRowsNeedRendering, whichSideRowsNeedRendering};
 	clearPendingUIRendering();
 	return masks;
@@ -239,7 +249,7 @@ public:
 	void enter() override {
 		inner_.enter();
 		deluge_seed_noise(kNoiseSeed);
-		clearPendingUIRendering();
+		(void)take_repaint_masks();
 		before_.reset();
 		undo_log_.clear();
 	}
@@ -268,7 +278,17 @@ public:
 			}
 			return;
 		}
+		const auto& view = currentSong->persistentView;
+		const std::pair<uint32_t, int32_t> before{view.xZoom[NAVIGATION_CLIP], view.xScroll[NAVIGATION_CLIP]};
 		inner_.feed(s, at_ms);
+		// The note-editing rig ends a zoom or scroll slide at once; on the device its last frame asks for the whole
+		// grid
+		// (`PadLEDs::renderZoom`, `TimelineView::scrollFinished`).
+		const auto& after = currentSong->persistentView;
+		if (before != std::pair<uint32_t, int32_t>{after.xZoom[NAVIGATION_CLIP], after.xScroll[NAVIGATION_CLIP]}
+		    && getRootUI() != nullptr) {
+			uiNeedsRendering(getRootUI(), 0xFFFFFFFF, 0);
+		}
 	}
 
 	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {

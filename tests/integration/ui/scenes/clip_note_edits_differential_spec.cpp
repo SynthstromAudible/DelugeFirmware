@@ -23,6 +23,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdlib>
 #include <filesystem>
 #include <format>
@@ -409,8 +410,10 @@ void add_clip_groups(std::vector<LedgerCase>& out, cn::SongKind k) {
 }
 
 /// @brief The kit's own rows: a MIDI drum or a gate drum made on the empty row above the drums, the bottom row dragged
-///        up, a drum flipped (SELECT pressed with the audition held, which opens the note-row editor), the kit-row save
-///        browser opened and left, a row deleted; BACK after each.
+///        up, SELECT pressed with one audition held (which opens the note-row editor) or before any (which opens the
+///        sound menu), a drum flipped (SELECT pressed with two auditions held, which cuts them to one, then turned) and
+///        a new row's drum chosen (SELECT held over the empty row's audition), the kit-row save browser opened and
+///        left, a row deleted; BACK after each.
 void add_kit_rows(std::vector<LedgerCase>& out, cn::SongKind k) {
 	const cn::Rows r = cn::rows_of(k);
 	const std::string n{song_name(k)};
@@ -430,15 +433,43 @@ void add_kit_rows(std::vector<LedgerCase>& out, cn::SongKind k) {
 	                    .up(kMute, r.r0)
 	                    .up(kAudition, r.r0)
 	                    .back());
+	add("kit_select_opens_row_editor", Steps{}
+	                                       .down(kAudition, r.r1)
+	                                       .hold(ButtonId::SelectEnc)
+	                                       .turn(EncoderRole::Select, 1)
+	                                       .turn(EncoderRole::Select, 1)
+	                                       .turn(EncoderRole::Select, -2)
+	                                       .release(ButtonId::SelectEnc)
+	                                       .up(kAudition, r.r1)
+	                                       .back());
+	add("kit_select_first_opens_sound_menu", Steps{}
+	                                             .hold(ButtonId::SelectEnc)
+	                                             .down(kAudition, r.r1)
+	                                             .turn(EncoderRole::Select, 1)
+	                                             .turn(EncoderRole::Select, -1)
+	                                             .up(kAudition, r.r1)
+	                                             .release(ButtonId::SelectEnc)
+	                                             .back());
 	add("kit_flip", Steps{}
 	                    .down(kAudition, r.r1)
+	                    .down(kAudition, r.r2)
 	                    .hold(ButtonId::SelectEnc)
 	                    .turn(EncoderRole::Select, 1)
 	                    .turn(EncoderRole::Select, 1)
-	                    .turn(EncoderRole::Select, -2)
+	                    .turn(EncoderRole::Select, -1)
 	                    .release(ButtonId::SelectEnc)
+	                    .up(kAudition, r.r2)
 	                    .up(kAudition, r.r1)
-	                    .back());
+	                    .back()
+	                    .redo());
+	add("kit_flip_new_row", Steps{}
+	                            .down(kAudition, above)
+	                            .hold(ButtonId::SelectEnc)
+	                            .turn(EncoderRole::Select, 1)
+	                            .turn(EncoderRole::Select, 1)
+	                            .release(ButtonId::SelectEnc)
+	                            .up(kAudition, above)
+	                            .back());
 	add("kit_save_browser", Steps{}.down(kAudition, r.r0).tap(ButtonId::Save).back().up(kAudition, r.r0));
 	add("kit_delete_row", Steps{}.down(9, r.r2).tap(ButtonId::Save).up(9, r.r2).back());
 }
@@ -803,8 +834,8 @@ std::vector<LedgerCase> all_cases() {
 	return out;
 }
 
-/// @brief Whether @p name's undo walk may end with the song not where it began: legacy's own redo puts back a note
-///        the walk's start did not have (a NOTE_EDIT step's redo, the third from the oldest), not the rig.
+/// @brief Whether @p name's undo walk may end with the song not where it began: a held note's scroll ride joins its
+///        row's older snapshot past a pad's note record of that row in the same step, so redo puts that note back.
 bool walk_may_not_return(std::string_view name) {
 	return name.starts_with("walk 3 midi");
 }
@@ -865,10 +896,18 @@ describe clip_note_edits_differential("scenes/clip note edits: the live clip vie
 				configure(rig, lc, playing);
 				const std::vector<diff::Frame> frames = diff::record(c, live);
 				const std::string text = diff::frozen_encode(frames);
-				std::ofstream{path} << text;
+				{
+					std::ofstream file{path};
+					file << text;
+					file.close();
+					expect(file.good()).to_be_true(c.name + " is written");
+				}
 				expect(undo_walk_returns(c.name, frames)).to_be_true(c.name + "'s undo walk returns where it began");
-				// Read back as the comparison reads it: every frame decodes to what was recorded.
-				const std::optional<std::vector<diff::Frame>> read = diff::frozen_decode(text);
+				// The file read back as the comparison reads it: every frame decodes to what was recorded.
+				const std::optional<std::string> written = diff::read_file(path);
+				expect(written.has_value()).to_be_true(c.name + " reads back");
+				const std::optional<std::vector<diff::Frame>> read =
+				    written ? diff::frozen_decode(*written) : std::nullopt;
 				expect(read.has_value()).to_be_true(c.name + " decodes");
 				if (read) {
 					expect(read->size()).to_equal(frames.size());
@@ -878,6 +917,15 @@ describe clip_note_edits_differential("scenes/clip note edits: the live clip vie
 					}
 				}
 			}
+		}
+	});
+
+	it("covers every group with at least one case", _ {
+		const std::vector<LedgerCase> all = all_cases();
+		for (uint8_t g = 0; g <= std::to_underlying(Group::WALK); ++g) {
+			const auto covered =
+			    std::ranges::count_if(all, [g](const LedgerCase& lc) { return std::to_underlying(lc.group) == g; });
+			expect(covered).to_be_greater_than(std::ptrdiff_t{0}, std::format("group {} has a case", g));
 		}
 	});
 
