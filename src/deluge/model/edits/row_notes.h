@@ -68,8 +68,6 @@ public:
 	[[nodiscard]] uint64_t merge_scope() const noexcept override;
 	/// @brief Keeps the oldest notes, summing the run's turns.
 	[[nodiscard]] bool absorb(ReversibleEdit& newer) override;
-	/// @return Whether the run's turns sum to none.
-	[[nodiscard]] bool run_returned() const noexcept override { return run_offset_ && *run_offset_ == 0; }
 	/// @return The turns this undoes, if any.
 	[[nodiscard]] std::optional<int32_t> run_offset() const noexcept { return run_offset_; }
 	/// @return The row's length this restores, when held.

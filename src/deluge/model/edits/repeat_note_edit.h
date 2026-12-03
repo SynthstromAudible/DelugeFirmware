@@ -10,6 +10,8 @@
 namespace deluge::edits {
 
 /// @brief Sets how many times a held square's note repeats within the square, in every screen of a width.
+///
+/// A run of turns is one undo step; which turns take the step's earlier ones back is the gesture's to decide.
 class RepeatNoteEdit final : public ReversibleEdit {
 public:
 	/// @param address       The row.
@@ -30,8 +32,6 @@ public:
 	[[nodiscard]] std::optional<MergeKey> merge_key() const noexcept override { return MergeKey::ROW_NOTES; }
 	/// @return The row and the held square: a run is one square's turns.
 	[[nodiscard]] uint64_t merge_scope() const noexcept override;
-	/// @return True: a turn and its opposite cancel the step, as the gesture always has.
-	[[nodiscard]] bool cancels_on_return() const noexcept override { return true; }
 
 private:
 	/// @return The tag that scopes a run to the held square (never 0).

@@ -2,21 +2,23 @@
 /// @brief The host's NoteRowEdits: each held-audition row edit resolved from the row's address and written through its
 ///        Edit. Both clip views' encoder arms call these, so each edit has this one body.
 ///
-/// The clip screen's own facts a gesture shows itself through stay the screen's: the pad row a row is drawn on, where
-/// its squares fall and its horizontal scroll (`views::clip_timeline`, whose scroll animates as the encoder's other
-/// scrolls do), the selection redrawn after a row is made, and the rows' scroll with the held auditions following.
+/// The clip screen's own facts a gesture shows itself through stay the screen's (`instrument_clip_helpers.h`): the pad
+/// row a row is drawn on, where its squares fall and its horizontal scroll (which animates as the encoder's other
+/// scrolls do), whether the automation view takes the edit, the selection redrawn after a row is made, and the rows'
+/// scroll with the held auditions following.
 
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "base/divide.h"
+#include "base/fixed_vector.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_host/clip_lookup.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_helpers.h"
 #include "gui/views/instrument_clip_view.h"
-#include "gui/views/timeline_view.h"
 #include "hid/display/display.h"
+#include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
@@ -37,8 +39,10 @@
 #include "util/c_string.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <limits>
 #include <optional>
 #include <utility>
 #include <variant>
@@ -90,8 +94,98 @@ constexpr uint32_t kRowLengthAfterRotateMs = 250;
 
 /// @return Ticks from square @p square's start to the next square's, held within @p effective_length, at the clip
 ///         screen's zoom and scroll.
-[[nodiscard]] int32_t square_width(const TimelineView& timeline, int32_t square, int32_t effective_length) {
-	return std::min(effective_length, timeline.getPosFromSquare(square + 1)) - timeline.getPosFromSquare(square);
+[[nodiscard]] int32_t square_width(int32_t square, int32_t effective_length) {
+	return std::min(effective_length, views::clip_pos_from_square(square + 1)) - views::clip_pos_from_square(square);
+}
+
+/// @return How many notes @p row has: the index past its last, found by the notes' binary search, as the vector's size
+///         would divide by a note's size.
+[[nodiscard]] int32_t note_count(const ::NoteRow& row) {
+	return row.notes.firstAtOrAfter(std::numeric_limits<int32_t>::max());
+}
+
+/// @brief A held run of Euclidean or repeat turns on one row (and for repeats, one square), as its undo step records
+///        them. A turn of exactly the opposite size to the last turn the step recorded takes the step's newest turn
+///        back instead of recording itself, and taking back its only turn undoes the step; so a run back at its start
+///        by turns of other sizes keeps its step.
+class TurnRun {
+public:
+	/// @brief A turn that takes the newest recorded one back: the count before that one, and whether it was the run's
+	///        only one.
+	struct Reversal {
+		int32_t count;
+		bool undoes_step;
+	};
+	/// @return What a turn of @p offset on @p row at @p square takes back of the run in @p newest (the log's newest
+	///         step); none for a turn the step records.
+	[[nodiscard]] std::optional<Reversal> reversal(const ::Action* newest, project::NoteRowAddress row, int32_t square,
+	                                               int32_t offset) const {
+		if (!holds(newest) || row != row_ || square != square_ || offset != -last_offset_ || counts_before_.empty()) {
+			return std::nullopt;
+		}
+		return Reversal{.count = counts_before_[counts_before_.size() - 1],
+		                .undoes_step = counts_before_.size() == 1 && !forgot_oldest_};
+	}
+	/// @brief The newest recorded turn taken back.
+	void take_back() { counts_before_.pop_back(); }
+	/// @brief A turn of @p offset recorded into @p step, the count @p count_before before it; a step other than the
+	///        run's starts a new run.
+	void record(const ::Action* step, project::NoteRowAddress row, int32_t square, int32_t offset,
+	            int32_t count_before) {
+		if (step == nullptr) {
+			forget();
+			return;
+		}
+		if (!holds(step) || row != row_ || square != square_) {
+			forget();
+			step_ = step;
+			step_type_ = step->type;
+			step_made_ = step->creationTime;
+			row_ = row;
+			square_ = square;
+		}
+		if (counts_before_.size() == kTurns) {
+			// the oldest turn's count goes: the run can no longer be taken back to its start
+			for (size_t i = 1; i < kTurns; i++) {
+				counts_before_[i - 1] = counts_before_[i];
+			}
+			counts_before_.pop_back();
+			forgot_oldest_ = true;
+		}
+		(void)counts_before_.push_back(count_before);
+		last_offset_ = offset;
+	}
+	/// @brief No run.
+	void forget() {
+		step_ = nullptr;
+		counts_before_.clear();
+		forgot_oldest_ = false;
+		last_offset_ = 0;
+	}
+
+private:
+	/// @return Whether @p step is the run's own, still open: the same step, not another made since where it was.
+	[[nodiscard]] bool holds(const ::Action* step) const {
+		return step != nullptr && step == step_ && step->type == step_type_ && step->creationTime == step_made_
+		       && step->openForAdditions;
+	}
+
+	static constexpr size_t kTurns = 64;
+	const ::Action* step_ = nullptr;
+	ActionType step_type_{};
+	uint32_t step_made_ = 0;
+	project::NoteRowAddress row_{};
+	int32_t square_ = 0;
+	int32_t last_offset_ = 0;
+	base::FixedVector<int32_t, kTurns> counts_before_{};
+	bool forgot_oldest_ = false;
+};
+
+/// @brief The log's newest step undone and dropped, with nothing to redo: a run taken back to its start.
+void undo_run_step() {
+	if (actionLogger.revert(BEFORE, true, false)) {
+		actionLogger.deleteLog(AFTER);
+	}
 }
 
 /// @return How many squares of @p width cover @p length ticks, the last one partly.
@@ -114,13 +208,6 @@ void popup_number(const char* label, int32_t number) {
 	display->popupTextTemporary(buffer);
 }
 
-/// @brief Whether the automation view is the current UI and takes the note edits (its note editor or its params).
-[[nodiscard]] bool automation_current() {
-	const std::optional<note_edit::Surface> owner = note_edit::owner();
-	return getCurrentUI() == getRootUI()
-	       && (owner == note_edit::Surface::AUTOMATION_NOTES || owner == note_edit::Surface::AUTOMATION_PARAMS);
-}
-
 /// @brief @p row's playback resumed from its new length while a clock runs and its clip is active, as a length change
 ///        resumes it.
 void resume_row(::InstrumentClip& clip, ::NoteRow& row, ModelStackWithNoteRow* stack) {
@@ -137,13 +224,12 @@ void turn_length(const deluge::bridge::RowTarget& target, int32_t offset, int32_
 	if (stack == nullptr) {
 		return;
 	}
-	TimelineView& timeline = views::clip_timeline();
 	const int32_t old_length = stack->getLoopLength();
 	// A screen that does not show the row's end scrolls there first, and that is the turn
-	if (timeline.scrollRightToEndOfLengthIfNecessary(old_length)) {
+	if (views::clip_scroll_right_to_end(old_length)) {
 		return;
 	}
-	const int32_t width = square_width(timeline, 0, kMaxSequenceLength);
+	const int32_t width = square_width(0, kMaxSequenceLength);
 	const int32_t new_steps = squares_covering(old_length, width) + offset;
 	if (new_steps <= 0) {
 		return;
@@ -178,8 +264,8 @@ void turn_length(const deluge::bridge::RowTarget& target, int32_t offset, int32_
 	}
 
 	// The screen follows the row's end: right when it grew past the screen, else left when the screen is past it
-	const bool scrolled = (offset > 0 && timeline.scrollRightToEndOfLengthIfNecessary(new_length))
-	                      || timeline.scrollLeftIfTooFarRight(new_length);
+	const bool scrolled =
+	    (offset > 0 && views::clip_scroll_right_to_end(new_length)) || views::clip_scroll_left_if_past_end(new_length);
 	popup_number("Steps: ", new_steps);
 	target.clip->expectEvent();
 	if (!scrolled) {
@@ -191,11 +277,11 @@ void turn_length(const deluge::bridge::RowTarget& target, int32_t offset, int32_
 ///        it is drawn on.
 void turn_rotation(const std::optional<deluge::bridge::RowTarget>& target, int32_t offset, int32_t y) {
 	if (target.has_value()) {
-		const int32_t width = square_width(views::clip_timeline(), 0, kMaxSequenceLength);
+		const int32_t width = square_width(0, kMaxSequenceLength);
 		// The automation view's note editor rotates the notes and MPE, its params their automation; the clip view
 		// rotates the notes and MPE, and the automation too unless the device keeps that to the automation view
-		const bool in_automation = automation_current();
-		const bool in_note_editor = note_edit::root_surface() == note_edit::Surface::AUTOMATION_NOTES;
+		const bool in_automation = views::clip_automation_current();
+		const bool in_note_editor = in_automation && views::clip_automation_notes_root();
 		const bool rotate_automation = in_automation ? !in_note_editor : !FlashStorage::automationShift;
 		const bool rotate_notes = !in_automation || in_note_editor;
 		edits::Context ctx{*currentSong, currentSong->project};
@@ -215,13 +301,13 @@ void turn_rotation(const std::optional<deluge::bridge::RowTarget>& target, int32
 
 /// @brief @p target's Euclidean events by @p offset (0, or no row, shows the count); @p y is the pad row it is drawn
 ///        on.
-void turn_euclidean(const std::optional<deluge::bridge::RowTarget>& target, int32_t offset, int32_t y) {
+void turn_euclidean(TurnRun& run, const std::optional<deluge::bridge::RowTarget>& target, int32_t offset, int32_t y) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithNoteRow* stack =
 	    target.has_value() ? deluge::bridge::row_stack_of(memory, *currentSong, *target->clip, *target->row) : nullptr;
 	// No row is a pitch's, whose length would be the clip's
 	const int32_t length = stack != nullptr ? stack->getLoopLength() : getCurrentInstrumentClip()->loopLength();
-	const int32_t width = square_width(views::clip_timeline(), 0, kMaxSequenceLength);
+	const int32_t width = square_width(0, kMaxSequenceLength);
 	const int32_t available = squares_covering(length, width);
 
 	int32_t count = 0;
@@ -231,7 +317,7 @@ void turn_euclidean(const std::optional<deluge::bridge::RowTarget>& target, int3
 		}
 	}
 	else {
-		const auto old_count = static_cast<int32_t>(std::ssize(target->row->notes));
+		const int32_t old_count = note_count(*target->row);
 		count = old_count + offset;
 		// Below none, or above what the row has room for on a turn up, the count stays; a turn down from above the
 		// room comes down to it
@@ -242,17 +328,33 @@ void turn_euclidean(const std::optional<deluge::bridge::RowTarget>& target, int3
 			count = available;
 		}
 		if (offset != 0 && count != old_count) {
-			edits::Context ctx{*currentSong, currentSong->project};
-			// The run's turns sum the real change in count: a held turn changes less than its offset
-			edits::SetEuclideanEvents edit{target->address, count - old_count,           count, available,
-			                               length,          static_cast<uint32_t>(width)};
-			const Error error = edits::apply(ctx, edit,
-			                                 edits::StepOpening{.type = ActionType::EUCLIDEAN_NUM_EVENTS_EDIT,
-			                                                    .addition = ActionAddition::ALLOWED,
-			                                                    .join_same_scope_only = true});
-			if (error != Error::NONE) {
-				display->displayError(error);
-				return;
+			const std::optional<TurnRun::Reversal> back =
+			    run.reversal(actionLogger.firstAction[BEFORE], target->address, 0, offset);
+			if (back.has_value() && back->undoes_step) {
+				run.forget();
+				undo_run_step();
+			}
+			else {
+				const int32_t to = back.has_value() ? back->count : count;
+				edits::Context ctx{*currentSong, currentSong->project};
+				edits::SetEuclideanEvents edit{target->address, to - old_count, to,
+				                               available,       length,         static_cast<uint32_t>(width)};
+				::Action* step = nullptr;
+				const Error error = edits::apply(ctx, edit,
+				                                 edits::StepOpening{.type = ActionType::EUCLIDEAN_NUM_EVENTS_EDIT,
+				                                                    .addition = ActionAddition::ALLOWED,
+				                                                    .join_same_scope_only = true},
+				                                 &step);
+				if (error != Error::NONE) {
+					display->displayError(error);
+					return;
+				}
+				if (back.has_value()) {
+					run.take_back();
+				}
+				else {
+					run.record(step, target->address, 0, offset, old_count);
+				}
 			}
 		}
 	}
@@ -298,12 +400,12 @@ public:
 		// a press of the vertical encoder shows the count; a turn changes it
 		if (offset == 0) {
 			if (const std::optional<int32_t> y = views::clip_row_display_y(row)) {
-				turn_euclidean(row_for_edit(row, /*create=*/false), 0, *y);
+				turn_euclidean(euclidean_run_, row_for_edit(row, /*create=*/false), 0, *y);
 			}
 			return;
 		}
 		if (const std::optional<deluge::bridge::RowTarget> target = row_for_edit(row, /*create=*/true)) {
-			turn_euclidean(target, offset, views::clip_row_display_y(row).value_or(-1));
+			turn_euclidean(euclidean_run_, target, offset, views::clip_row_display_y(row).value_or(-1));
 		}
 		note_edit::block_turns(note_edit::Axis::VERTICAL);
 		note_edit::mark_row_edited();
@@ -334,9 +436,8 @@ public:
 			return;
 		}
 
-		const TimelineView& timeline = views::clip_timeline();
-		const int32_t square_start = timeline.getPosFromSquare(press->x);
-		const int32_t width = square_width(timeline, press->x, stack->getLoopLength());
+		const int32_t square_start = views::clip_pos_from_square(press->x);
+		const int32_t width = square_width(press->x, stack->getLoopLength());
 		int32_t search[2]{square_start, square_start + width};
 		int32_t found[2];
 		target->row->notes.searchDual(search, found);
@@ -350,16 +451,33 @@ public:
 		else {
 			press->blurred = true; // the square now holds several notes
 			note_edit::update(*slot, *press);
-			edits::Context ctx{*currentSong, currentSong->project};
-			edits::RepeatNoteEdit edit{target->address, offset, square_start,
-			                           width,           count,  target->clip->getWrapEditLevel()};
-			const Error error = edits::apply(ctx, edit,
-			                                 edits::StepOpening{.type = ActionType::NOTE_REPEAT_EDIT,
-			                                                    .addition = ActionAddition::ALLOWED,
-			                                                    .join_same_scope_only = true});
-			if (error != Error::NONE) {
-				display->displayError(error);
-				return;
+			const std::optional<TurnRun::Reversal> back =
+			    repeat_run_.reversal(actionLogger.firstAction[BEFORE], target->address, square_start, offset);
+			if (back.has_value() && back->undoes_step) {
+				repeat_run_.forget();
+				undo_run_step();
+			}
+			else {
+				const int32_t to = back.has_value() ? back->count : count;
+				edits::Context ctx{*currentSong, currentSong->project};
+				edits::RepeatNoteEdit edit{
+				    target->address, to - old_count, square_start, width, to, target->clip->getWrapEditLevel()};
+				::Action* step = nullptr;
+				const Error error = edits::apply(ctx, edit,
+				                                 edits::StepOpening{.type = ActionType::NOTE_REPEAT_EDIT,
+				                                                    .addition = ActionAddition::ALLOWED,
+				                                                    .join_same_scope_only = true},
+				                                 &step);
+				if (error != Error::NONE) {
+					display->displayError(error);
+					return;
+				}
+				if (back.has_value()) {
+					repeat_run_.take_back();
+				}
+				else {
+					repeat_run_.record(step, target->address, square_start, offset, old_count);
+				}
 			}
 			// the automation view's note editor shows the notes too
 			uiNeedsRendering(getCurrentUI(), 0xFFFFFFFF, 0);
@@ -405,6 +523,10 @@ public:
 		}
 		(void)views::clip_scroll_rows(rows);
 	}
+
+private:
+	TurnRun euclidean_run_{};
+	TurnRun repeat_run_{};
 };
 
 } // namespace

@@ -1,8 +1,7 @@
 /// @file
-/// @brief `bind::NoteRowEdits`: the host's port on the live instrument clip view's songs, each edit's result asserted
-/// on
-///        its rows' notes, lengths, undo steps and popups. The view's own encoder arms call this port, so the
-///        comparison with legacy is the frozen oracle's (`clip_note_edits_differential_spec`).
+/// @brief `bind::NoteRowEdits`: the host's port on the live instrument clip view's songs, each edit's result
+///        asserted on its rows' notes, lengths, undo steps and popups. The view's own encoder arms call this port, so
+///        the comparison with legacy is the frozen oracle's (`clip_note_edits_differential_spec`).
 ///
 /// The synth song's rows with notes are on pad rows 1, 3 and 5 (`ne::kNoteRows`); pad row 2 shows a pitch with no row.
 /// The kit song's three drums are on pad rows 0 to 2.
@@ -625,8 +624,7 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 	});
 
 	// The host builds each row edit from the row's address and its Edit, so its object names no instrument clip view
-	// member but the mute pad's: the mute toggle's Edit is the note gestures' next step, and until it lands the pad
-	// stays the view's own `mute_row`.
+	// member but the mute pad's, which is the view's own `mute_row`.
 	it("links against no instrument clip view member but the mute pad's", _ {
 		const std::string object = std::string{DELUGE_APP_OBJECT_DIR} + "/gui/ui/shell_host/note_row_edits.cpp.o";
 		expect(std::filesystem::exists(object)).to_be_true(object + " is built");
@@ -642,6 +640,78 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 			pclose(nm);
 		}
 		expect(members).to_equal(std::vector<std::string>{"InstrumentClipView::mute_row"});
+	});
+
+	// A held run of Euclidean or repeat turns cancels its step only where a turn reverses the last turn the step
+	// recorded, one recorded turn at a time; a run that comes back to its start by turns of other sizes keeps it.
+	it("keeps the Euclidean step of a run back at its start by turns of other sizes", _ {
+		for (const std::vector<int8_t>& turns : {std::vector<int8_t>{1, 1, -2}, std::vector<int8_t>{2, -1, -1}}) {
+			ne::TwinRun run{ne::SongKind::SYNTH};
+			run.begin({Step::pad(kAudition, kRow, true), Step::press(ButtonId::YEnc, true)});
+			const NoteRow* row = deluge::bridge::row_at(*currentSong, address_at(kRow));
+			for (const int8_t turn : turns) {
+				run.feed({Step::turn(EncoderRole::Vertical, turn)});
+			}
+
+			expect(ne::undo_steps()).to_equal(1);
+			expect(newest_step_type())
+			    .to_equal(std::optional{static_cast<int32_t>(ActionType::EUCLIDEAN_NUM_EVENTS_EDIT)});
+			expect(std::ssize(row->notes)).to_equal(3);
+		}
+	});
+
+	it("cancels the Euclidean step where turns reverse the turns it recorded", _ {
+		// +2 then -2 reverses the one recorded turn; +1, +2, -2, -2 reverses the +2 and then, the step still taking
+		// its last recorded turn for +2, the +1
+		for (const std::vector<int8_t>& turns : {std::vector<int8_t>{2, -2}, std::vector<int8_t>{1, 2, -2, -2}}) {
+			ne::TwinRun run{ne::SongKind::SYNTH};
+			run.begin({Step::pad(kAudition, kRow, true), Step::press(ButtonId::YEnc, true)});
+			const NoteRow* row = deluge::bridge::row_at(*currentSong, address_at(kRow));
+			for (const int8_t turn : turns) {
+				run.feed({Step::turn(EncoderRole::Vertical, turn)});
+			}
+
+			expect(ne::undo_steps()).to_equal(0);
+			expect(positions(row)).to_equal(squares({2, 3, 14}));
+		}
+	});
+
+	it("keeps the note-repeat step of a run back at its start by turns of other sizes, and cancels on a reverse", _ {
+		for (const auto& [turns, steps] : {std::pair{std::vector<int8_t>{1, 1, -2}, 1},
+		                                   std::pair{std::vector<int8_t>{2, -1, -1}, 1},
+		                                   std::pair{std::vector<int8_t>{2, -2}, 0}}) {
+			ne::TwinRun run{ne::SongKind::SYNTH};
+			run.begin({Step::pad(2, kRow, true), Step::press(ButtonId::YEnc, true)});
+			const NoteRow* row = deluge::bridge::row_at(*currentSong, address_at(kRow));
+			const int32_t before = ne::undo_steps(); // the press's own
+			for (const int8_t turn : turns) {
+				run.feed({Step::turn(EncoderRole::Vertical, turn)});
+			}
+
+			expect(ne::undo_steps()).to_equal(before + steps);
+			expect(positions(row)).to_equal(squares({2, 3, 14}));
+		}
+	});
+
+	// Each square's repeat turns are a run of their own: a turn on another square never reverses this one's.
+	it("keeps each square's repeat runs apart", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin();
+		const NoteRow* row = deluge::bridge::row_at(*currentSong, address_at(kRow));
+		const auto repeat_turn = [&](uint8_t x, int8_t turn) {
+			// held past a tap, so the release keeps the note
+			run.feed({Step::pad(x, kRow, true), Step::press(ButtonId::YEnc, true),
+			          Step::turn(EncoderRole::Vertical, turn).then_wait(600), Step::press(ButtonId::YEnc, false),
+			          Step::pad(x, kRow, false)});
+		};
+
+		repeat_turn(3, 1);
+		repeat_turn(2, 1);
+		repeat_turn(3, -1);
+
+		// square 3 back to its one note, square 2's repeats kept
+		expect(positions(row)).to_equal(std::vector<int32_t>{2 * square(), 2 * square() + square() / 2, 3 * square(),
+		                                                     14 * square()});
 	});
 
 	it("records each call as a line on the recording fake", _ {

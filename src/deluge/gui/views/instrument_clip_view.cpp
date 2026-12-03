@@ -8180,8 +8180,24 @@ ActionResult clip_scroll_rows(int32_t rows) {
 	                                         currentSong->setupModelStackWithCurrentClip(memory));
 }
 
-TimelineView& clip_timeline() {
-	return instrumentClipView;
+int32_t clip_pos_from_square(int32_t square) {
+	return instrumentClipView.getPosFromSquare(square);
+}
+
+bool clip_scroll_right_to_end(int32_t length) {
+	return instrumentClipView.scrollRightToEndOfLengthIfNecessary(length);
+}
+
+bool clip_scroll_left_if_past_end(int32_t length) {
+	return instrumentClipView.scrollLeftIfTooFarRight(length);
+}
+
+bool clip_automation_current() {
+	return automation_current();
+}
+
+bool clip_automation_notes_root() {
+	return automation_notes_root();
 }
 
 uint32_t clip_shift_auditioned_row_colours(int32_t offset) {

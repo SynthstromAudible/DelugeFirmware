@@ -10,6 +10,8 @@
 namespace deluge::edits {
 
 /// @brief Spreads a number of notes evenly over a row (the euclidean turn).
+///
+/// A run of turns is one undo step; which turns take the step's earlier ones back is the gesture's to decide.
 class SetEuclideanEvents final : public ReversibleEdit {
 public:
 	/// @param address           The row.
@@ -30,8 +32,6 @@ public:
 	[[nodiscard]] std::optional<MergeKey> merge_key() const noexcept override { return MergeKey::ROW_NOTES; }
 	/// @return The row, packed with its clip.
 	[[nodiscard]] uint64_t merge_scope() const noexcept override;
-	/// @return True: a turn and its opposite cancel the step, as the gesture always has.
-	[[nodiscard]] bool cancels_on_return() const noexcept override { return true; }
 
 private:
 	project::NoteRowAddress address_;

@@ -1315,9 +1315,9 @@ int32_t undo_steps() {
 	return steps;
 }
 
-/// A run of turns on one row is one undo step, which undoes the whole run; a Euclidean turn back to where the run began
-/// cancels it, while a rotation or length run back at its start keeps its step; another row's turn is a step of its
-/// own; a length run lengthened again brings back the notes it trimmed.
+/// A run of turns on one row is one undo step, which undoes the whole run; a run back at its start keeps its step (a
+/// gesture may take its turns back itself); another row's turn is a step of its own; a length run lengthened again
+/// brings back the notes it trimmed.
 void noteRunTarget(Song* song) {
 	InstrumentClip* clip = nullptr;
 	int32_t first = -1;
@@ -1366,15 +1366,17 @@ void noteRunTarget(Song* song) {
 	revert_checked(AFTER, false, false);
 	check(notePositions(row) == after, "euclidean run: redo returns it to the run's end");
 
-	// A turn and its opposite: no step left, the row as it was
+	// A turn and its opposite: one step, whose undo leaves the row as it was (which turns take earlier ones back is
+	// the gesture's)
 	actionLogger.deleteAllLogs();
 	revert_checked(BEFORE, false, false); // nothing to undo: the logs are empty
 	const std::vector<int32_t> start = notePositions(row);
 	turn_euclidean(song, clip, row, first, std::ssize(row->notes) + 1, 1);
 	turn_euclidean(song, clip, row, first, std::ssize(row->notes) - 1, -1);
-	check(undo_steps() == 0, "euclidean run: a turn and its opposite leave no step");
-	check(actionLogger.firstAction[AFTER] == nullptr, "euclidean run: and nothing to redo");
+	check(undo_steps() == 1, "euclidean run: a turn and its opposite keep their step");
 	check(notePositions(row) == start, "euclidean run: and the row as it was");
+	revert_checked(BEFORE, false, false);
+	check(undo_steps() == 0 && notePositions(row) == start, "euclidean run: whose undo leaves the row as it was");
 
 	// Another row's turn is a step of its own
 	if (second >= 0) {

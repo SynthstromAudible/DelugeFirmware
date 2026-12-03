@@ -25,7 +25,6 @@ class Kit;
 class ModelStackWithNoteRow;
 class ModelStackWithTimelineCounter;
 class NoteRow;
-class TimelineView;
 
 /// @brief How long after the last press a release still counts as a tap: `kShortPressTime` on the shell's clock.
 inline constexpr uint32_t kEditPadTapMs = kShortPressTime / deluge::gui::ui::SampleClockMs::kSamplesPerMs;
@@ -99,9 +98,18 @@ void clip_reselect_display_row();
 /// @brief The clip screen's rows scrolled by @p rows as the vertical encoder scrolls them, the held auditions and a
 ///        kit's selected drum following.
 ActionResult clip_scroll_rows(int32_t rows);
-/// @brief The clip screen's timeline: where its squares fall at its zoom and scroll, and its horizontal scroll, which
-///        animates as the encoder's own scrolls do.
-[[nodiscard]] TimelineView& clip_timeline();
+/// @return Where square @p square of the clip screen starts, in ticks, at its zoom and scroll.
+[[nodiscard]] int32_t clip_pos_from_square(int32_t square);
+/// @brief The clip screen scrolled right, animated as the encoder's own scrolls, to show the end of @p length ticks,
+///        unless it already shows it or lies past it. @return Whether it scrolls.
+bool clip_scroll_right_to_end(int32_t length);
+/// @brief The clip screen scrolled a screen left, animated, when it starts at or past @p length ticks.
+/// @return Whether it scrolls.
+bool clip_scroll_left_if_past_end(int32_t length);
+/// @return Whether the automation view is the current UI and takes the note edits (its note editor or its params).
+[[nodiscard]] bool clip_automation_current();
+/// @return Whether the automation view's note editor is the root, whatever lies over it.
+[[nodiscard]] bool clip_automation_notes_root();
 /// @brief Each auditioned row's colour offset moved by @p offset (SHIFT and the vertical encoder on a kit).
 /// @return The pad rows to redraw, a bit each.
 uint32_t clip_shift_auditioned_row_colours(int32_t offset);
