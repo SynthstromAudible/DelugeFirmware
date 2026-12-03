@@ -1511,6 +1511,22 @@ void clipShiftTarget(Song* song) {
 	checkLanesPublished(__LINE__);
 	check(notePositions(noteRow) != before, "clip-shift: redo re-applies");
 
+	// A run shifted and shifted back keeps its step, whose undo leaves the clip as it was
+	actionLogger.deleteAllLogs();
+	const std::vector<int32_t> start = notePositions(noteRow);
+	for (const int32_t amount : {3, -3}) {
+		deluge::edits::ShiftClip turn{*deluge::edits::clipAddressFor(*clip), amount, false, true};
+		(void)apply_checked(ctx, turn,
+		                    deluge::edits::StepOpening{.type = ActionType::CLIP_HORIZONTAL_SHIFT,
+		                                               .addition = ActionAddition::ALLOWED,
+		                                               .join_same_scope_only = true});
+	}
+	check(undo_steps() == 1, "clip-shift run: a shift and its opposite keep their step");
+	check(notePositions(noteRow) == start, "clip-shift run: and the clip as it was");
+	revert_checked(BEFORE, false, false);
+	check(undo_steps() == 0 && notePositions(noteRow) == start, "clip-shift run: whose undo leaves the clip as it was");
+	actionLogger.deleteAllLogs();
+
 	song->setCurrentClip(nullptr);
 }
 

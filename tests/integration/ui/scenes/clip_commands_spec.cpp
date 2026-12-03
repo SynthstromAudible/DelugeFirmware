@@ -18,6 +18,8 @@
 #include "gui/ui/shell_host_ui.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/view.h"
+#include "model/action/action.h"
+#include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/note/note_row.h"
@@ -33,6 +35,7 @@
 
 #include <format>
 #include <initializer_list>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -139,6 +142,12 @@ std::string quantize_and_song() {
 	                   deluge::gui::ui::note_edit::auditioned_count(), ne::model_digest());
 }
 
+/// @return The newest undo step's type, none with an empty log.
+std::optional<int32_t> newest_step_type() {
+	const Action* newest = actionLogger.firstAction[BEFORE];
+	return newest != nullptr ? std::optional{static_cast<int32_t>(newest->type)} : std::nullopt;
+}
+
 /// @brief The velocity shortcut pad: the automation view's note editor, from an audition.
 constexpr uint8_t kShortcutX = 15;
 constexpr uint8_t kShortcutY = 1;
@@ -185,6 +194,22 @@ describe clip_commands_group("scenes::bind ClipCommands, the host's port over th
 		          Step::press(ButtonId::Back, false), Step::press(ButtonId::Shift, false)});
 		expect(ne::model_digest()).to_equal(nudged);
 		expect(getCurrentInstrumentClip()->yScroll).to_equal(42);
+	});
+
+	// A run of whole-clip shifts that comes back to its start keeps its step, as main's shift adds each turn to the
+	// open step and never drops it.
+	it("keeps the step of a whole-clip shift run back at its start", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin();
+		const std::string before = ne::clip_digest(*getCurrentInstrumentClip());
+
+		run.feed({Step::press(ButtonId::YEnc, true), Step::turn(EncoderRole::Horizontal, 1)});
+		expect(ne::clip_digest(*getCurrentInstrumentClip())).not_().to_equal(before);
+		run.feed({Step::turn(EncoderRole::Horizontal, -1), Step::press(ButtonId::YEnc, false)});
+
+		expect(ne::undo_steps()).to_equal(1);
+		expect(newest_step_type()).to_equal(std::optional{static_cast<int32_t>(ActionType::CLIP_HORIZONTAL_SHIFT)});
+		expect(ne::clip_digest(*getCurrentInstrumentClip())).to_equal(before);
 	});
 
 	it("leaves another clip's key alone", _ {
