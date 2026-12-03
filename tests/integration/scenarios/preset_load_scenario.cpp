@@ -39,6 +39,7 @@
 #include "gui/ui/load_browsers.h"
 #include "gui/ui/notify_drain.h"
 #include "gui/ui/shell_host/host_lister.h"
+#include "gui/ui/shell_host/instance_lookup.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host/walks/preset_navigation.h"
 #include "gui/ui/shell_host/walks/preset_walk.h"
@@ -190,7 +191,7 @@ public:
 		Output* output = arrangerView.outputsOnScreen[0];
 		currentUIMode = UI_MODE_NONE;
 		if (output != nullptr) {
-			arrangerView.endAudition(output);
+			deluge::gui::shell_host::end_track_audition(deluge::gui::shell_host::track_of(*output));
 		}
 		arrangerView.outputsOnScreen[0] = nullptr;
 	}

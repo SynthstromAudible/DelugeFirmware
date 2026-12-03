@@ -8,7 +8,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/shell_host/clip_lookup.h"
-#include "gui/views/arranger_view.h"
+#include "gui/ui/shell_host/instance_lookup.h"
 #include "hid/display/display.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
@@ -17,14 +17,20 @@
 #include "model/edits/set_clip_launch_style.h"
 #include "model/edits/set_clip_section.h"
 #include "model/edits/setting_edit.h"
+#include "model/model_stack.h"
+#include "model/output.h"
 #include "model/song/song.h"
+#include "model/topology/instance_list.h"
+#include "model/topology/render_instances.h"
 #include "playback/mode/arrangement.h"
 #include "playback/mode/session.h"
+#include "playback/move_section.h"
 #include "playback/playback_handler.h"
 #include "ui/scenes/bind/ports/launch_actions.h"
 
 #include <algorithm>
 #include <array>
+#include <optional>
 
 namespace deluge::gui::shell_host {
 
@@ -178,15 +184,39 @@ public:
 	void arm_track(project::TrackId track) override { shell_host::arm_track(track); }
 };
 
-/// @brief An arranger step on one output: `ArrangerView::outputActivated` or `outputDeactivated`, named by the
-///        arranger's friends, which pass it here.
-using OutputStep = void (ArrangerView::*)(::Output*);
+/// @brief @p output plays again in the arrangement, now: the instance under the playhead resumes from where the
+///        render's tick has reached, unless the track is recording into the arrangement.
+void output_activated(::Output& output) {
+	if (output.recordingInArrangement) {
+		return;
+	}
+	// Where the render's tick has reached and the clip's move to it, with the render held off between them
+	playback::MoveSection section{"shell_host::output_activated"};
+	const int32_t live_pos = arrangement.getLivePos();
+	const std::optional<model::InstanceView> instance =
+	    instance_at(output, model::instances_of(*currentSong, output).first_at_or_after(live_pos + 1) - 1);
+	if (instance && instance->pos + instance->length > live_pos) {
+		arrangement.resumeClipInstancePlayback(*instance);
+	}
+	playbackHandler.expectEvent(); // in case the resume did not ask for it
+}
 
-/// @brief @p step run on every unmuted output but @p except.
-void every_other_output(const ::Output& except, OutputStep step) {
+/// @brief @p output falls silent in the arrangement: its auditioning ends, and while the arrangement plays its active
+///        clip expects no further ticks and stops (unless the track is recording into the arrangement).
+void output_deactivated(::Output& output) {
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	output.stopAnyAuditioning(setupModelStackWithSong(memory, currentSong));
+	if (arrangement.hasPlaybackActive() && output.getActiveClip() != nullptr && !output.recordingInArrangement) {
+		output.getActiveClip()->expectNoFurtherTicks(currentSong);
+		output.getActiveClip()->activeIfNoSolo = false;
+	}
+}
+
+/// @brief @p step run on every unmuted output but @p except, in the song's order.
+void every_other_output(const ::Output& except, void (*step)(::Output&)) {
 	for (::Output* other = currentSong->live.media.first_output; other != nullptr; other = other->next) {
 		if (other != &except && !other->mutedInArrangementMode) {
-			(arrangerView.*step)(other);
+			step(*other);
 		}
 	}
 }
@@ -205,22 +235,22 @@ bool mute_track_in_arrangement(project::TrackId track) {
 		currentSong->reassessWhetherAnyOutputsSoloingInArrangement();
 		const bool ended = !currentSong->anyOutputsSoloingInArrangement;
 		if (currentSong->getAnyOutputsSoloingInArrangement() || output->mutedInArrangementMode) {
-			arrangerView.outputDeactivated(output);
+			output_deactivated(*output);
 		}
 		if (arrangement.hasPlaybackActive() && !currentSong->getAnyOutputsSoloingInArrangement()) {
-			every_other_output(*output, &ArrangerView::outputActivated);
+			every_other_output(*output, output_activated);
 		}
 		return ended;
 	}
 	if (output->mutedInArrangementMode) {
 		output->setMutedInArrangement(false);
 		if (arrangement.hasPlaybackActive() && !currentSong->getAnyOutputsSoloingInArrangement()) {
-			arrangerView.outputActivated(output);
+			output_activated(*output);
 		}
 	}
 	else {
 		if (!currentSong->getAnyOutputsSoloingInArrangement()) {
-			arrangerView.outputDeactivated(output);
+			output_deactivated(*output);
 		}
 		output->setMutedInArrangement(true);
 	}
@@ -238,11 +268,11 @@ bool solo_track_in_arrangement(project::TrackId track) {
 	// It plays now if others were soloing (it was silent) or it was muted.
 	if (arrangement.hasPlaybackActive()
 	    && (currentSong->getAnyOutputsSoloingInArrangement() || output->mutedInArrangementMode)) {
-		arrangerView.outputActivated(output);
+		output_activated(*output);
 	}
 	// The first to solo silences every other unmuted track.
 	if (!currentSong->getAnyOutputsSoloingInArrangement()) {
-		every_other_output(*output, &ArrangerView::outputDeactivated);
+		every_other_output(*output, output_deactivated);
 	}
 	const bool began = !currentSong->anyOutputsSoloingInArrangement;
 	currentSong->anyOutputsSoloingInArrangement = true;

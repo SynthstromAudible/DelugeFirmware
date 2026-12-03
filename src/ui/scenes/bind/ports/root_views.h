@@ -6,6 +6,7 @@
 
 #include "project/clip_address.h"
 #include "project/param_address.h"
+#include "project/topology/ids.h"
 
 #include <array>
 #include <cstddef>
@@ -119,6 +120,17 @@ public:
 	virtual void open_song_menu() = 0;
 	/// @brief From the session to the performance view, opened by KEYBOARD (`performanceViewOpenedByKeyboard`).
 	virtual void to_performance() = 0;
+	/// @brief From the arranger to the session (`goToSongView`): the clip view's zoom and scroll kept for the way back.
+	virtual void to_session() = 0;
+	/// @brief From the arranger to the session with @p clip, just moved there, held by the pad (@p x, @p y) as the
+	///        rows layout's held clip (`moveClipToSession`'s hand-over).
+	virtual void to_session_holding(project::ClipAddress clip, uint8_t x, uint8_t y) = 0;
+	/// @brief Into @p clip's view from the arranger's instance at pad (@p x, @p y), the host driving the explode with
+	///        the destination's frame (`clip_frames.h`) and the arranger's from the scene; @p instance_start is where
+	///        the clip was entered from, kept for the way back.
+	virtual void into_clip(project::ClipAddress clip, uint8_t x, uint8_t y, int32_t instance_start) = 0;
+	/// @brief The rename scene on @p track's name (its `Output` target), the context built on the host.
+	virtual void open_track_name(project::TrackId track) = 0;
 };
 
 } // namespace deluge::ui::scenes::bind

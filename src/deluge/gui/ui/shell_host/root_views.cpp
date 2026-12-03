@@ -1,6 +1,9 @@
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_automation_glue.h"
+#include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host_ui.h"
+#include "gui/ui/shell_runtime.h"
 #include "gui/ui/song_browsers.h"
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
@@ -11,6 +14,7 @@
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
 #include "gui/views/view.h"
+#include "hid/display/display.h"
 #include "hid/led/indicator_leds.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
@@ -20,6 +24,9 @@
 #include "model/song/song.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 #include "ui/scenes/bind/ports/session_edits.h"
+#include "ui/scenes/menu/context.h"
+#include "ui/scenes/rename/rename_scene.h"
+#include "ui/scenes/session/session_scene.h"
 #include "util/menu_entry.h"
 #include "util/sound_menu_open.h"
 
@@ -139,6 +146,22 @@ public:
 	}
 	void to_performance() override { pending = Open::PERFORMANCE; }
 	void open_song_menu() override { pending = Open::SONG_MENU; }
+	void to_session() override { pending = Open::SESSION; }
+	void to_session_holding(deluge::project::ClipAddress clip, uint8_t x, uint8_t y) override {
+		pending = Open::SESSION_HOLDING;
+		pending_clip = clip;
+		held = Held{.x = x, .y = y};
+	}
+	void into_clip(deluge::project::ClipAddress clip, uint8_t x, uint8_t y, int32_t instance_start) override {
+		pending = Open::INTO_CLIP;
+		pending_clip = clip;
+		held = Held{.x = x, .y = y};
+		pending_instance_start = instance_start;
+	}
+	void open_track_name(deluge::project::TrackId track) override {
+		pending = Open::TRACK_NAME;
+		pending_track = track;
+	}
 
 	void open_song_saver() override { pending = Open::SAVER; }
 	void open_song_loader() override { pending = Open::LOADER; }
@@ -158,14 +181,24 @@ public:
 		ARRANGER,
 		ARRANGER_HOLDING,
 		PERFORMANCE,
-		SONG_MENU
+		SONG_MENU,
+		SESSION,
+		SESSION_HOLDING,
+		INTO_CLIP,
+		TRACK_NAME
 	};
 	Open pending = Open::NONE;
 	/// How `AUTOMATION` opens the view.
 	AutomationEntry pending_entry{};
-	/// The clip `CLIP_VIEW` enters (none: the current clip) and `ARRANGER_HOLDING` holds.
+	/// The clip `CLIP_VIEW` and `INTO_CLIP` enter (none: the current clip) and `ARRANGER_HOLDING` and
+	/// `SESSION_HOLDING` hold.
 	std::optional<deluge::project::ClipAddress> pending_clip{};
-	/// Where `ARRANGER_HOLDING`'s instance was placed and is held.
+	/// Where `INTO_CLIP`'s instance starts.
+	int32_t pending_instance_start = 0;
+	/// The track whose name `TRACK_NAME` opens.
+	std::optional<deluge::project::TrackId> pending_track{};
+	/// The pad `ARRANGER_HOLDING`, `SESSION_HOLDING` and `INTO_CLIP` act from, and where `ARRANGER_HOLDING`'s instance
+	/// was placed.
 	struct Held {
 		uint8_t x = 0;
 		uint8_t y = 0;
@@ -273,10 +306,76 @@ void sessionToArrangerHolding(::Output& output, const deluge::ui::scenes::bind::
 	sessionToArranger();
 }
 
+void arranger_to_session() {
+	currentSong->persistentView.xScroll[NAVIGATION_CLIP] = currentSong->persistentView.xScrollForReturnToSongView;
+	currentSong->persistentView.xZoom[NAVIGATION_CLIP] = currentSong->persistentView.xZoomForReturnToSongView;
+	changeRootUI(&sessionView);
+}
+
+void arranger_to_session_holding(deluge::project::ClipAddress address, uint8_t x, uint8_t y) {
+	::Clip* const clip = currentSong->clipForId(address.clip_id);
+	if (clip == nullptr) {
+		return;
+	}
+	// The row the clip shows on, read before the session opens: the move scrolled the session to show it there.
+	const int32_t index = currentSong->live.clips.session_clips.getIndexForClip(clip);
+	const int32_t row = index - currentSong->persistentView.songViewYScroll;
+	arranger_to_session();
+	// The rows hold the clip under the pad still pressed, its release doing nothing; the grid holds none.
+	currentUIMode = UI_MODE_NONE;
+	if (currentSong->persistentView.sessionLayout == SessionLayoutType::SessionLayoutTypeRows && index >= 0) {
+		deluge::ui::scenes::session::session_scene().take_held_clip(address, x, y, row);
+	}
+	view.setActiveModControllableTimelineCounter(clip);
+}
+
+void arranger_into_clip(deluge::project::ClipAddress address, uint8_t x, uint8_t y, int32_t instance_start) {
+	if (::Clip* const clip = currentSong->clipForId(address.clip_id); clip != nullptr) {
+		arrangerView.transitionToClipView(*clip, x, y, instance_start);
+	}
+}
+
+void open_automation_from_arranger() {
+	open_automation({.from = AutomationEntry::From::ARRANGEMENT});
+}
+
+void open_performance_from_keyboard() {
+	performanceViewOpenedByKeyboard();
+	changeRootUI(&performanceView);
+}
+
+void open_track_name_scene(deluge::project::TrackId track) {
+	namespace rename = deluge::ui::scenes::rename;
+	::Output* const output = output_for(track);
+	if (output == nullptr) {
+		return;
+	}
+	deluge::ui::scenes::menu::MenuContext ctx{};
+	ctx.ports = host_ports();
+	ctx.model = &currentSong->project;
+	ctx.addresses.track = deluge::project::TrackAddress{.output_id = std::to_underlying(track)};
+	rename::rename_scene().open(ctx);
+	const deluge::ui::shell::SceneId scene{.kind = rename::kRenameSceneKind,
+	                                       .arg = std::to_underlying(rename::TargetId::Output)};
+	if (isUIOpen(&shellHostUI)) {
+		(void)shellHostUI.shell().stack().push(scene);
+		deluge::gui::ui::ShellRuntime::armTickSoon();
+		return;
+	}
+	shellHostUI.setInitialScene(scene);
+	// As every guest opens: whatever popup legacy's display holds does not stay over the editor.
+	display->cancelPopup();
+	if (openUI(&shellHostUI)) {
+		// Legacy opens the editor over the view with no sound editor: its close saves no settings.
+		shellHostUI.markVisitWithoutEditor();
+	}
+}
+
 void forgetRootViewOpens() {
 	HostRootViews& host = host_root_views();
 	host.pending = HostRootViews::Open::NONE;
 	host.pending_clip.reset();
+	host.pending_track.reset();
 	host.pending_entry = AutomationEntry{};
 }
 
@@ -336,8 +435,25 @@ void dispatchRootViewOpens() {
 		                                /*kitGlobalFx=*/false);
 		break;
 	case HostRootViews::Open::PERFORMANCE:
-		performanceViewOpenedByKeyboard();
-		changeRootUI(&performanceView);
+		open_performance_from_keyboard();
+		break;
+	case HostRootViews::Open::SESSION:
+		arranger_to_session();
+		break;
+	case HostRootViews::Open::SESSION_HOLDING:
+		if (host.pending_clip) {
+			arranger_to_session_holding(*host.pending_clip, host.held.x, host.held.y);
+		}
+		break;
+	case HostRootViews::Open::INTO_CLIP:
+		if (host.pending_clip) {
+			arranger_into_clip(*host.pending_clip, host.held.x, host.held.y, host.pending_instance_start);
+		}
+		break;
+	case HostRootViews::Open::TRACK_NAME:
+		if (host.pending_track) {
+			open_track_name_scene(*host.pending_track);
+		}
 		break;
 	case HostRootViews::Open::NONE:
 		break;

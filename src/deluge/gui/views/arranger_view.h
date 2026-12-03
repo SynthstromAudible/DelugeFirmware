@@ -27,6 +27,7 @@
 #include <expected>
 #include <optional>
 
+class Clip;
 class InstrumentClip;
 class Instrument;
 class ParamManagerForTimeline;
@@ -41,11 +42,11 @@ class ModelStackWithNoteRow;
 namespace deluge::ui::scenes::bind {
 enum class EditRefusal : uint8_t;
 }
+namespace deluge::project {
+struct ClipAddress;
+}
 namespace deluge::gui::shell_host {
-bool mute_track_in_arrangement(deluge::project::TrackId track);
-bool solo_track_in_arrangement(deluge::project::TrackId track);
-void begin_track_audition(deluge::project::TrackId track);
-void end_track_audition(deluge::project::TrackId track);
+void arranger_into_clip(deluge::project::ClipAddress clip, uint8_t x, uint8_t y, int32_t instance_start);
 std::expected<void, deluge::ui::scenes::bind::EditRefusal> delete_track(deluge::project::TrackId track);
 } // namespace deluge::gui::shell_host
 
@@ -189,12 +190,10 @@ public:
 	void requestRendering(UI* ui, uint32_t whichMainRows = 0xFFFFFFFF, uint32_t whichSideRows = 0xFFFFFFFF);
 
 private:
-	// The hosts of the status pad's mute and solo, of the audition pad and of the held row's deletion, which the pads
-	// and buttons call (shell_host.h).
-	friend bool deluge::gui::shell_host::mute_track_in_arrangement(deluge::project::TrackId track);
-	friend bool deluge::gui::shell_host::solo_track_in_arrangement(deluge::project::TrackId track);
-	friend void deluge::gui::shell_host::begin_track_audition(deluge::project::TrackId track);
-	friend void deluge::gui::shell_host::end_track_audition(deluge::project::TrackId track);
+	// The hosts of the way into a clip and of the held row's deletion, which the pads and buttons call
+	// (shell_host.h).
+	friend void deluge::gui::shell_host::arranger_into_clip(deluge::project::ClipAddress clip, uint8_t x, uint8_t y,
+	                                                        int32_t instance_start);
 	friend std::expected<void, deluge::ui::scenes::bind::EditRefusal>
 	deluge::gui::shell_host::delete_track(deluge::project::TrackId track);
 
@@ -205,26 +204,17 @@ private:
 
 	void moveClipToSession();
 	void auditionPadAction(bool on, int32_t y, UI* ui);
-	void beginAudition(Output* output);
-	void endAudition(Output* output, bool evenIfPlaying = false);
-	/// @brief The drum the arranger auditions for @p kit: with an active clip, its row for a sound drum named SNAR,
-	/// else
-	///        the selected drum's row, else its first row's drum; with none, the drum named SNAR, else the selected
-	///        drum, else the kit's first.
-	Drum* getDrumForAudition(Kit* kit);
 	void drawAuditionSquare(int32_t yDisplay, RGB thisImage[]);
 	void setNoSubMode();
-	void outputActivated(Output* output);
-	void outputDeactivated(Output* output);
-	/// @brief Enters @p clipInstance's clip.
-	void transitionToClipView(const deluge::model::InstanceView& clipInstance);
+	/// @brief Enters @p clip from its instance at pad (@p x, @p y), which starts at @p instance_start: the clip
+	///        current, the explode (or an audio clip's expand) begun from that pad.
+	void transitionToClipView(Clip& clip, int32_t x, int32_t y, int32_t instance_start);
 	void clearArrangement();
 	/// @brief The pad of @p clipInstance on row @p yDisplay was touched: its clip current, the touch remembered.
 	void interactWithClipInstance(Output* output, int32_t yDisplay, const deluge::model::InstanceView& clipInstance);
 	/// @brief Remembers @p clipInstance on row @p yDisplay as the instance last touched, by its id.
 	void rememberInteractionWithClipInstance(int32_t yDisplay, const deluge::model::InstanceView& clipInstance);
 	void auditionEnded();
-	void goToSongView();
 	bool renderRowForOutput(ModelStack* modelStack, Output* output, int32_t xScroll, uint32_t xZoom, RGB* image,
 	                        uint8_t occupancyMask[], int32_t renderWidth, int32_t ignoreI);
 	/// @brief The new-instrument acquisition gesture: the empty row at `yPressed` named as a place in

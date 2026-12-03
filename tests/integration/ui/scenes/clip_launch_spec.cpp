@@ -1,12 +1,16 @@
 /// @file
 /// @brief The host's `LaunchActions` against legacy's session view: each call leaves the launch log the legacy press it
-///        stands for leaves, on the eight-clip song, stopped and playing.
+///        stands for leaves, on the eight-clip song, stopped and playing. Its track members against the arranger's
+///        frozen frames: the status pads' mutes and solos made through the port leave the frames legacy's presses left.
 
+#include "support/arranger_rig.h"
 #include "support/differential/differential.h"
+#include "support/differential/frozen.h"
 #include "support/session_rig.h"
 
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
+#include "gui/views/arranger_view.h"
 #include "gui/views/session_root.h"
 #include "hid/matrix/matrix_driver.h"
 #include "model/clip/clip.h"
@@ -15,14 +19,19 @@
 
 #include "cppspec.hpp"
 
+#include <filesystem>
+#include <format>
 #include <functional>
+#include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "support/spec_main.h"
 
 namespace diff = deluge::ui::test::differential;
 namespace ss = deluge::ui::test::session;
+namespace ar = deluge::ui::test::arranger;
 using deluge::project::ClipAddress;
 using deluge::ui::shell::ButtonId;
 
@@ -93,6 +102,76 @@ std::string legacy_after(ss::ShimSide& legacy, const std::vector<diff::Step>& st
 		(void)legacy.frame(at); // a frame after each step, as the differential reads them
 	}
 	return ss::song_digest() + " | " + ss::launch_log();
+}
+
+/// @brief The arranger's status column.
+constexpr uint8_t kStatus = 16;
+
+/// @brief The live arranger with its status pads' presses made through the host's track members instead: X_ENC held,
+///        a press solos the row's track, otherwise it mutes it. The press's time and the app loop's steps around it
+///        run as for any input, with the pad's release fed in its place, which the arranger takes as nothing; the
+///        view's part of the arm, the status column and the tick squares drawn again, follows the port's call.
+class StatusPortSide final : public diff::Side {
+public:
+	explicit StatusPortSide(ar::LegacySide& live) : live_(live) {}
+
+	void enter() override {
+		x_held_ = false;
+		live_.enter();
+	}
+
+	void feed(const diff::Step& s, uint32_t at_ms) override {
+		if (s.kind == diff::Step::Kind::Button && s.button == ButtonId::XEnc) {
+			x_held_ = s.down;
+		}
+		if (s.kind != diff::Step::Kind::Pad || s.x != kStatus) {
+			live_.feed(s, at_ms);
+			return;
+		}
+		live_.feed(diff::Step::pad(s.x, s.y, false), at_ms);
+		if (s.down) {
+			auto& launch = deluge::gui::shell_host::launch_actions();
+			if (x_held_) {
+				launch.solo_in_arrangement(ar::track(s.y));
+			}
+			else {
+				launch.mute_in_arrangement(ar::track(s.y));
+			}
+			uiNeedsRendering(&arrangerView, 0, 0xFFFFFFFF);
+			arrangerView.mustRedrawTickSquares = true;
+		}
+	}
+
+	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override { return live_.frame(at_ms); }
+
+private:
+	ar::LegacySide& live_;
+	bool x_held_ = false;
+};
+
+/// @brief The arranger's frozen frames for @p name (`tests/golden/ui/arranger_oracle/`).
+std::optional<std::vector<diff::Frame>> arranger_frozen(std::string_view name) {
+	const std::optional<std::string> text =
+	    diff::read_file(std::filesystem::path{GOLDEN_ROOT} / "ui" / "arranger_oracle" / diff::frozen_file_name(name));
+	return text ? diff::frozen_decode(*text) : std::nullopt;
+}
+
+/// @brief Which tracks mute and solo in the arrangement, by index: "M1 S0" and the like, "none" for none; and whether
+///        the song is soloing.
+std::string arrangement_mutes() {
+	std::string out;
+	int32_t index = 0;
+	for (const Output* output = currentSong->live.media.first_output; output != nullptr;
+	     output = output->next, ++index) {
+		if (output->mutedInArrangementMode) {
+			out += std::format("M{} ", index);
+		}
+		if (output->soloingInArrangementMode) {
+			out += std::format("S{} ", index);
+		}
+	}
+	return (out.empty() ? std::string{"none "} : out)
+	       + (currentSong->anyOutputsSoloingInArrangement ? "soloing" : "not soloing");
 }
 
 } // namespace
@@ -167,6 +246,105 @@ describe clip_launch("scenes/session the host's LaunchActions against the sessio
 				expect(behind).to_equal(at_once);
 			}
 		}
+	});
+
+	it("mutes and solos the arrangement's tracks on the tick legacy's status pads did, by the frozen frames", _ {
+		// Each case's frames, playing, hold the tracks' flags, the transport and the tick squares the render's
+		// playback leaves: the kit and the audio track muted (`mute_two`), the synth muted and back
+		// (`mute_unmute`), and solos begun, ended by a mute and ended twice (`solo`).
+		ar::Rig rig;
+		ar::LegacySide live{rig};
+		StatusPortSide port{live};
+		const std::vector<std::pair<std::string, std::vector<diff::Step>>> cases{
+		    {"mute_two", {diff::Step::pad(kStatus, 1, true), diff::Step::pad(kStatus, 1, false),
+		                  diff::Step::pad(kStatus, 4, true), diff::Step::pad(kStatus, 4, false)}},
+		    {"mute_unmute", {diff::Step::pad(kStatus, 0, true), diff::Step::pad(kStatus, 0, false),
+		                     diff::Step::pad(kStatus, 0, true), diff::Step::pad(kStatus, 0, false)}},
+		    {"solo", {diff::Step::press(ButtonId::XEnc, true), diff::Step::pad(kStatus, 0, true),
+		              diff::Step::pad(kStatus, 0, false), diff::Step::pad(kStatus, 1, true),
+		              diff::Step::pad(kStatus, 1, false), diff::Step::press(ButtonId::XEnc, false),
+		              diff::Step::pad(kStatus, 0, true), diff::Step::pad(kStatus, 0, false),
+		              diff::Step::press(ButtonId::XEnc, true), diff::Step::pad(kStatus, 1, true),
+		              diff::Step::pad(kStatus, 1, false), diff::Step::pad(kStatus, 0, true),
+		              diff::Step::pad(kStatus, 0, false), diff::Step::press(ButtonId::XEnc, false)}},
+		};
+		for (const bool playing : {false, true}) {
+			for (const auto& [name, steps] : cases) {
+				const diff::Case c{.name = std::format("{} ({})", name, playing ? "playing" : "stopped"), .steps = steps};
+				const std::optional<std::vector<diff::Frame>> frames = arranger_frozen(c.name);
+				expect(std::format("{} frozen: {}", c.name, frames ? frames->size() : 0))
+				    .to_equal(std::format("{} frozen: {}", c.name, steps.size() + 1));
+				if (!frames) {
+					continue;
+				}
+				live.playing = playing;
+				live.song = ar::SongKind::ARRANGED;
+				diff::FrozenSide oracle{*frames};
+				expect(diff::report(c, diff::run(c, oracle, port))).to_equal(std::string{});
+			}
+		}
+	});
+
+	it("stops and resumes the arrangement's clips as the mutes and solos change while it plays", _ {
+		// Per track, its active clip's play state while the arrangement plays: `p` playing (active if no solo), `s`
+		// stopped, `-` no clip. The literals are what the arranger's status pads left (checked against the base's
+		// arranger once, as written): the kit stops and resumes; the synth's solo stops every other track, and its
+		// end resumes each one whose instance is under the playhead.
+		ar::Rig rig;
+		ar::LegacySide live{rig};
+		live.playing = true;
+		live.enter();
+		(void)live.frame(diff::kFirstFrameMs + 200);
+		const auto clips = [] {
+			std::string out;
+			for (const Output* output = currentSong->live.media.first_output; output != nullptr;
+			     output = output->next) {
+				const Clip* const clip = output->getActiveClip();
+				out += clip == nullptr ? '-' : clip->activeIfNoSolo ? 'p' : 's';
+			}
+			return out;
+		};
+		auto& launch = deluge::gui::shell_host::launch_actions();
+		std::vector<std::string> got{clips()};
+		launch.mute_in_arrangement(ar::track(1));
+		got.push_back(clips());
+		launch.mute_in_arrangement(ar::track(1));
+		got.push_back(clips());
+		launch.solo_in_arrangement(ar::track(0));
+		got.push_back(clips());
+		launch.solo_in_arrangement(ar::track(0));
+		got.push_back(clips());
+		std::string text;
+		for (const std::string& g : got) {
+			text += g + ' ';
+		}
+		expect(text).to_equal(std::string{"ppssps psssps ppssps psssss ppssps "});
+	});
+
+	it("leaves no track soloing after a solo twice, stopped and playing", _ {
+		ar::Rig rig;
+		ar::LegacySide live{rig};
+		auto& launch = deluge::gui::shell_host::launch_actions();
+		for (const bool playing : {false, true}) {
+			live.playing = playing;
+			live.enter();
+			launch.solo_in_arrangement(ar::track(1));
+			expect(arrangement_mutes()).to_equal(std::string{"S1 soloing"});
+			launch.solo_in_arrangement(ar::track(1));
+			expect(arrangement_mutes()).to_equal(std::string{"none not soloing"});
+		}
+	});
+
+	it("arms a track and disarms it", _ {
+		ar::Rig rig;
+		auto& launch = deluge::gui::shell_host::launch_actions();
+		const auto armed = [] {
+			return std::format("{}", currentSong->getOutputFromIndex(2)->armedForRecording ? "armed" : "not armed");
+		};
+		launch.arm_track(ar::track(2));
+		expect(armed()).to_equal(std::string{"armed"});
+		launch.arm_track(ar::track(2));
+		expect(armed()).to_equal(std::string{"not armed"});
 	});
 
 	it("clamps a section's repeats to legacy's range", _ {

@@ -188,23 +188,9 @@ void ArrangerView::moveClipToSession() {
 	                                                                  static_cast<uint8_t>(yPressedEffective))) {
 		return;
 	}
-	Clip* clip = clipInstance->clip;
-
-	goToSongView();
-
-	// The rows hold the clip under the pad still pressed, its release doing nothing; the grid holds none.
-	currentUIMode = UI_MODE_NONE;
-	if (currentSong->persistentView.sessionLayout == SessionLayoutType::SessionLayoutTypeRows) {
-		sessionHoldClipFromArranger(clip, static_cast<uint8_t>(xPressed), static_cast<uint8_t>(yPressedActual),
-		                            yPressedEffective);
-	}
-	view.setActiveModControllableTimelineCounter(clip);
-}
-
-void ArrangerView::goToSongView() {
-	currentSong->persistentView.xScroll[NAVIGATION_CLIP] = currentSong->persistentView.xScrollForReturnToSongView;
-	currentSong->persistentView.xZoom[NAVIGATION_CLIP] = currentSong->persistentView.xZoomForReturnToSongView;
-	changeRootUI(&sessionView);
+	deluge::gui::shell_host::arranger_to_session_holding(
+	    deluge::project::ClipAddress{.clip_id = clipInstance->clip->id()}, static_cast<uint8_t>(xPressed),
+	    static_cast<uint8_t>(yPressedActual));
 }
 
 ActionResult ArrangerView::buttonAction(deluge::hid::Button b, bool on) {
@@ -222,7 +208,7 @@ ActionResult ArrangerView::buttonAction(deluge::hid::Button b, bool on) {
 	if (b == SESSION_VIEW) {
 		if (on) {
 			if (currentUIMode == UI_MODE_NONE) {
-				goToSongView();
+				deluge::gui::shell_host::arranger_to_session();
 			}
 			else if (currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW) {
 				moveClipToSession();
@@ -234,8 +220,7 @@ ActionResult ArrangerView::buttonAction(deluge::hid::Button b, bool on) {
 	else if (b == CLIP_VIEW) {
 		if (on) {
 			if (currentUIMode == UI_MODE_NONE) {
-				automationView.onArrangerView = true;
-				changeRootUI(&automationView);
+				deluge::gui::shell_host::open_automation_from_arranger();
 			}
 		}
 	}
@@ -373,8 +358,7 @@ doChangeOutputType:
 
 	else if (b == KEYBOARD) {
 		if (on && currentUIMode == UI_MODE_NONE) {
-			performanceViewOpenedByKeyboard();
-			changeRootUI(&performanceView);
+			deluge::gui::shell_host::open_performance_from_keyboard();
 		}
 	}
 
@@ -584,93 +568,6 @@ drawNormally:
 	}
 }
 
-Drum* ArrangerView::getDrumForAudition(Kit* kit) {
-	auto* clip = static_cast<InstrumentClip*>(kit->getActiveClip());
-	if (clip == nullptr) {
-		Drum* drum = kit->getDrumFromName("SNAR");
-		if (!drum) {
-			drum = kit->selected_drum();
-			if (!drum) {
-				drum = kit->drum_at(0);
-			}
-		}
-		return drum;
-	}
-	// The clip's row for a sound drum named SNAR with its params, else the selected drum's row, else the clip's first
-	// row: that row's drum, none for a row with no drum.
-	for (NoteRow& row : clip->noteRows) {
-		if (row.drum != nullptr && row.drum->type == DrumType::SOUND
-		    && row.paramManager.containsAnyMainParamCollections()
-		    && deluge::string::caselessEquals(static_cast<SoundDrum*>(row.drum)->name(), "SNAR")) {
-			return row.drum;
-		}
-	}
-	if (kit->selected_drum() != nullptr && clip->getNoteRowForDrum(kit->selected_drum()) != nullptr) {
-		return kit->selected_drum();
-	}
-	return clip->noteRows.empty() ? nullptr : clip->noteRows[0].drum;
-}
-
-void ArrangerView::beginAudition(Output* output) {
-
-	if (output->type == OutputType::AUDIO) {
-		return;
-	}
-
-	Instrument* instrument = (Instrument*)output;
-
-	if (!playbackHandler.playbackState && !Buttons::isShiftButtonPressed()) {
-
-		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-		ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, currentSong);
-
-		if (instrument->type == OutputType::KIT) {
-
-			Kit* kit = (Kit*)instrument;
-			Drum* drum = getDrumForAudition(kit);
-			if (drum != nullptr && drum->lane()) {
-				kit->audition_on(*currentSong, static_cast<InstrumentClip*>(kit->getActiveClip()), *drum->lane(),
-				                 kit->defaultVelocity, zeroMPEValues);
-			}
-		}
-		else {
-			int32_t note = (currentSong->project.scale.key.rootNote + 120) % 12;
-			note += 60;
-			((MelodicInstrument*)instrument)
-			    ->beginAuditioningForNote(modelStack, note, instrument->defaultVelocity, zeroMPEValues);
-		}
-	}
-}
-
-void ArrangerView::endAudition(Output* output, bool evenIfPlaying) {
-
-	if (output->type == OutputType::AUDIO) {
-		return;
-	}
-
-	Instrument* instrument = (Instrument*)output;
-
-	if (!playbackHandler.playbackState || evenIfPlaying) {
-
-		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-		ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, currentSong);
-
-		if (instrument->type == OutputType::KIT) {
-
-			Kit* kit = (Kit*)instrument;
-			Drum* drum = getDrumForAudition(kit);
-			if (drum != nullptr && drum->lane()) {
-				kit->audition_off(*currentSong, static_cast<InstrumentClip*>(kit->getActiveClip()), *drum->lane());
-			}
-		}
-		else {
-			int32_t note = (currentSong->project.scale.key.rootNote + 120) % 12;
-			note += 60;
-			((MelodicInstrument*)instrument)->endAuditioningForNote(modelStack, note);
-		}
-	}
-}
-
 // See the header doc. The acquisition reads the card, so InstrumentLoad runs it and hands its result
 // to the host, whose landing calls new_track_landed(). Snapshot yPressedEffective here -- the landing must not read it
 // back.
@@ -843,7 +740,7 @@ ActionResult ArrangerView::handleEditPadAction(int32_t x, int32_t y, int32_t vel
 			if (x == 11 && y == 5) {
 				Output* output = outputsOnScreen[yPressedEffective];
 				if (output && output->type != OutputType::CV) {
-					endAudition(output);
+					deluge::gui::shell_host::end_track_audition(track_of(*output));
 					currentUIMode = UI_MODE_NONE;
 					renameOutputUI.output = output;
 					openUI(&renameOutputUI);
@@ -945,40 +842,6 @@ ActionResult ArrangerView::handleAuditionPadAction(int32_t y, int32_t velocity, 
 		break;
 	}
 	return ActionResult::DEALT_WITH;
-}
-
-void ArrangerView::outputActivated(Output* output) {
-
-	if (output->recordingInArrangement) {
-		return;
-	}
-
-	// Where the render's tick has reached and the clip's move to it, with the render held off between them
-	deluge::playback::MoveSection section{"ArrangerView::outputActivated"};
-	int32_t actualPos = arrangement.getLivePos();
-
-	const std::optional<InstanceView> clipInstance =
-	    instance_at(*output, instances_on(*output).first_at_or_after(actualPos + 1) - 1);
-	if (clipInstance && clipInstance->pos + clipInstance->length > actualPos) {
-		arrangement.resumeClipInstancePlayback(*clipInstance);
-	}
-
-	playbackHandler.expectEvent(); // In case it doesn't get called by the above call instead
-}
-
-void ArrangerView::outputDeactivated(Output* output) {
-
-	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, currentSong);
-
-	output->stopAnyAuditioning(modelStack);
-
-	if (arrangement.hasPlaybackActive()) {
-		if (output->getActiveClip() && !output->recordingInArrangement) {
-			output->getActiveClip()->expectNoFurtherTicks(currentSong);
-			output->getActiveClip()->activeIfNoSolo = false;
-		}
-	}
 }
 
 void ArrangerView::interactWithClipInstance(Output* output, int32_t yDisplay, const InstanceView& clipInstance) {
@@ -1127,7 +990,10 @@ void ArrangerView::editPadAction(int32_t x, int32_t y, bool on) {
 							}
 
 							if (clipInstance && clipInstance->clip) {
-								transitionToClipView(*clipInstance);
+								deluge::gui::shell_host::arranger_into_clip(
+								    deluge::project::ClipAddress{.clip_id = clipInstance->clip->id()},
+								    static_cast<uint8_t>(xPressed), static_cast<uint8_t>(yPressedEffective),
+								    clipInstance->pos);
 							}
 						}
 					}
@@ -1441,13 +1307,13 @@ void ArrangerView::renderDisplay() {
 }
 
 /// enter clip view
-void ArrangerView::transitionToClipView(const InstanceView& clipInstance) {
+void ArrangerView::transitionToClipView(Clip& clip_ref, int32_t x, int32_t y, int32_t instance_start) {
 
-	Clip* clip = clipInstance.clip;
+	Clip* clip = &clip_ref;
 	// it should already be this clip, but if it ever isn't it would be a disaster
 	currentSong->setCurrentClip(clip);
 
-	currentSong->persistentView.lastClipInstanceEnteredStartPos = clipInstance.pos;
+	currentSong->persistentView.lastClipInstanceEnteredStartPos = instance_start;
 
 	uint32_t xZoom = currentSong->persistentView.xZoom[NAVIGATION_ARRANGEMENT];
 	while ((xZoom >> 1) * kDisplayWidth >= clip->loopLength()) {
@@ -1462,7 +1328,7 @@ void ArrangerView::transitionToClipView(const InstanceView& clipInstance) {
 
 	// Otherwise...
 	else {
-		int32_t newScroll = currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT] - clipInstance.pos;
+		int32_t newScroll = currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT] - instance_start;
 		if (newScroll < 0) {
 			newScroll = 0;
 		}
@@ -1486,12 +1352,12 @@ void ArrangerView::transitionToClipView(const InstanceView& clipInstance) {
 
 			return;
 		}
-		waveformRenderer.collapseAnimationToWhichRow = yPressedEffective;
+		waveformRenderer.collapseAnimationToWhichRow = y;
 
 		PadLEDs::setupAudioClipCollapseOrExplodeAnimation((AudioClip*)clip);
 	}
 	else {
-		PadLEDs::explodeAnimationYOriginBig = yPressedEffective << 16;
+		PadLEDs::explodeAnimationYOriginBig = y << 16;
 	}
 
 	// Always a frame: the clip is the instance's, so the song has it, and it was made current above, which is all
@@ -1500,7 +1366,7 @@ void ArrangerView::transitionToClipView(const InstanceView& clipInstance) {
 	const int32_t start = frame.window.start;
 	const int32_t end = frame.window.end;
 
-	int64_t xStartBig = getSquareFromPos(clipInstance.pos + start) << 16;
+	int64_t xStartBig = getSquareFromPos(instance_start + start) << 16;
 
 	int64_t clipLengthBig =
 	    ((uint64_t)clip->loopLength() << 16) / currentSong->persistentView.xZoom[NAVIGATION_ARRANGEMENT];
@@ -1508,7 +1374,7 @@ void ArrangerView::transitionToClipView(const InstanceView& clipInstance) {
 	if (clipLengthBig) {
 		while (true) {
 			int64_t nextPotentialStart = xStartBig + clipLengthBig;
-			if ((nextPotentialStart >> 16) > xPressed) {
+			if ((nextPotentialStart >> 16) > x) {
 				break;
 			}
 			xStartBig = nextPotentialStart;
@@ -2085,7 +1951,7 @@ void ArrangerView::track_preset_stepped(const Output* old, Output& now) {
 	// another row: either way a note started here would never end.
 	if (currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION && yPressedEffective >= 0
 	    && yPressedEffective < kDisplayHeight && outputsOnScreen[yPressedEffective] == &now) {
-		beginAudition(&now);
+		deluge::gui::shell_host::begin_track_audition(track_of(now));
 	}
 }
 
@@ -2100,7 +1966,7 @@ void ArrangerView::track_type_changed(const Output* old, Output& now) {
 	// As track_preset_stepped(): only a press still holding the track's row auditions it.
 	if (currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION && yPressedEffective >= 0
 	    && yPressedEffective < kDisplayHeight && outputsOnScreen[yPressedEffective] == &now) {
-		beginAudition(&now);
+		deluge::gui::shell_host::begin_track_audition(track_of(now));
 	}
 }
 
@@ -2556,7 +2422,7 @@ void ArrangerView::scrollFinished() {
 void ArrangerView::notifyPlaybackBegun() {
 	mustRedrawTickSquares = true;
 	if (currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION) {
-		endAudition(outputsOnScreen[yPressedEffective], true);
+		deluge::gui::shell_host::end_track_audition_even_while_playing(track_of(*outputsOnScreen[yPressedEffective]));
 	}
 }
 

@@ -205,6 +205,26 @@ void sessionToArranger();
 ///        the arranger's pressed instance at its column @p x, row @p y, ready to be dragged.
 void sessionToArrangerHolding(::Output& output, const deluge::ui::scenes::bind::ArrangementPlacement& placed, uint8_t x,
                               uint8_t y);
+/// @name The arranger's switches to the other roots, performed now as `root_views()` performs them after a tick
+/// @{
+/// @brief The arranger's SESSION arm (`goToSongView`): the clip view's zoom and scroll put back, the session the root.
+void arranger_to_session();
+/// @brief The arranger's SESSION arm with an instance held, its clip moved to the session (`moveClipToSession`): the
+///        session the root, the rows layout holding @p clip by the pad (@p x, @p y) on the row it shows on, its release
+///        doing nothing more; the gold knobs on @p clip.
+void arranger_to_session_holding(project::ClipAddress clip, uint8_t x, uint8_t y);
+/// @brief Into @p clip's view from the arranger's instance at pad (@p x, @p y), which starts at @p instance_start: the
+///        clip current, the explode (or an audio clip's expand) begun from that pad.
+void arranger_into_clip(project::ClipAddress clip, uint8_t x, uint8_t y, int32_t instance_start);
+/// @brief The arranger's CLIP arm: the automation view on the arrangement, as `to_automation({.from =
+///        AutomationEntry::From::ARRANGEMENT})` opens it.
+void open_automation_from_arranger();
+/// @brief A root's KEYBOARD arm: the performance view, opened by KEYBOARD (`performanceViewOpenedByKeyboard`).
+void open_performance_from_keyboard();
+/// @brief The rename scene on @p track's name, over the view, in the guest (open already, or opened for it); nothing
+///        for a track the song does not hold.
+void open_track_name_scene(project::TrackId track);
+/// @}
 
 /// @brief Open the view or UI a root scene's press asked for during the shell's tick (SESSION, CLIP, SELECT, SAVE,
 ///        LOAD), now that the tick has drawn and sent its frame: opened inside it, the new root or UI would be drawn
@@ -322,6 +342,8 @@ void arm_track(project::TrackId track);
 /// @{
 void begin_track_audition(project::TrackId track);
 void end_track_audition(project::TrackId track);
+/// @brief @p track's audition note ended even while the song plays: the playback has begun under a held audition pad.
+void end_track_audition_even_while_playing(project::TrackId track);
 void point_knobs_at_track(project::TrackId track);
 /// @}
 /// @brief The arrangement's tracks, instances and navigation (`shell_host/arrangement_rows.cpp`).

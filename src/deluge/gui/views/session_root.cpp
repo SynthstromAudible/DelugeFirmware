@@ -251,13 +251,6 @@ bool sessionShowRootNoteAndScale() {
 	return true;
 }
 
-void sessionHoldClipFromArranger(Clip* clip, uint8_t x, uint8_t y, int32_t row) {
-	if (clip == nullptr || currentSong->live.clips.session_clips.getIndexForClip(clip) < 0) {
-		return;
-	}
-	session_scene().take_held_clip(deluge::project::ClipAddress{.clip_id = clip->id()}, x, y, row);
-}
-
 void sessionEditNumRepeatsTilLaunch(int32_t offset) {
 	// Legacy redraws the screen only when the count stays inside its range; the clamp is the host's.
 	const int32_t wanted = session.numRepeatsTilLaunch + offset;
