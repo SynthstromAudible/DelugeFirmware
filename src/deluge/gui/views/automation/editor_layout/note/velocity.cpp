@@ -406,7 +406,7 @@ void AutomationEditorLayoutNoteVelocity::setVelocity(ModelStackWithNoteRow* mode
 
 				// We're adjusting the press's velocity here because this is the velocity that is used to audition
 				// the pad press note so you can hear the velocity changes as you're holding the note down
-				press->velocity = velocitySumThisSquare / numNotesThisSquare;
+				press->velocity = note_edit::mean_velocity(velocitySumThisSquare, numNotesThisSquare);
 			}
 
 			// Only one note in square
