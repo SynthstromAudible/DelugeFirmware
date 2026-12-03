@@ -20,6 +20,7 @@
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/session_root.h"
 #include "gui/views/view.h"
+#include "hid/display/display.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
@@ -90,6 +91,7 @@
 #include "processing/sound/sound_drum.h"
 #include "project/doc_audio_clip.h"
 #include "project/iterance.h"
+#include "project/note_params.h"
 #include "project/note_probability.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
@@ -279,6 +281,20 @@ bool newest_step_by_edits() {
 	}
 	for (const Consequence* c = step->firstConsequence; c != nullptr; c = c->next) {
 		if (c->type != Consequence::CONSEQUENCE_EDIT && c->type != Consequence::PARAM_CHANGE) {
+			return false;
+		}
+	}
+	return true;
+}
+
+/// As newest_step_by_edits(), allowing an audio clip's own sample record (untyped), which a clear of its sample keeps.
+bool newest_step_by_edits_or_audio() {
+	const Action* step = actionLogger.firstAction[BEFORE];
+	if (step == nullptr) {
+		return false;
+	}
+	for (const Consequence* c = step->firstConsequence; c != nullptr; c = c->next) {
+		if (c->type != Consequence::CONSEQUENCE_EDIT && c->type != Consequence::PARAM_CHANGE && c->type != 0) {
 			return false;
 		}
 	}
@@ -961,7 +977,7 @@ void euclideanTarget(Song* song) {
 		return;
 	}
 	std::fprintf(io.out, "# target noterow-euclidean\n");
-	song->setCurrentClip(clip); // undoJustOneConsequencePerNoteRow / note-array revert resolve via getCurrentClip()
+	song->setCurrentClip(clip); // a note-array revert resolves via getCurrentClip()
 
 	alignas(ModelStackWithAutoParam) char mem[MODEL_STACK_MAX_SIZE]{};
 	ModelStackWithNoteRow* ms =
@@ -1315,6 +1331,325 @@ int32_t undo_steps() {
 	return steps;
 }
 
+/// A melodic, addressable clip with a row of at least two notes: its row's index, or -1.
+InstrumentClip* melodic_clip_with_notes(Song* song, int32_t* row_index) {
+	for (Clip* cl : song->live.clips.session_clips) {
+		if (cl->type != ClipType::INSTRUMENT || cl->output == nullptr || cl->output->type == OutputType::KIT
+		    || cl->output->type == OutputType::AUDIO || !clipIsAddressable(static_cast<InstrumentClip*>(cl))) {
+			continue;
+		}
+		auto* ic = static_cast<InstrumentClip*>(cl);
+		for (int32_t r = 0; r < std::ssize(ic->noteRows); r++) {
+			if (ic->noteRows[r].notes.size() >= 2) {
+				*row_index = r;
+				return ic;
+			}
+		}
+	}
+	return nullptr;
+}
+
+/// The value encoders, through the view's ports: a held note's velocity and probability, a row's probability (its
+/// default with its notes), and a row value on a pitch with no row (the row made in the same step). A turn's first
+/// detent only shows the value, the next changes it. Each is one step of Edits' inverses, undone and redone exactly.
+void noteValueTarget(Song* song) {
+	int32_t index = -1;
+	InstrumentClip* clip = melodic_clip_with_notes(song, &index);
+	if (clip == nullptr) {
+		std::fprintf(io.out, "# no-note-values\n");
+		return;
+	}
+	std::fprintf(io.out, "# target note-values\n");
+	song->setCurrentClip(clip);
+	const std::optional<deluge::project::NoteRowAddress> address =
+	    deluge::bridge::address_of(*clip, clip->noteRows[index]);
+	if (!address) {
+		check(false, "note-values: the row has an address");
+		return;
+	}
+	const auto row = [&] { return clip->find_row(address->row); };
+	const deluge::project::NoteSpan span{.row = *address, .pos = static_cast<uint32_t>(row()->notes[0].pos)};
+	const auto turn_notes = [&](deluge::project::NoteParam param, int32_t offset, int32_t detents = 2) {
+		display->cancelPopup();
+		for (int32_t detent = 0; detent < detents; detent++) {
+			instrumentClipView.change_notes({&span, 1},
+			                                deluge::project::NoteParamChange{.param = param, .offset = offset});
+		}
+		display->cancelPopup();
+	};
+
+	// A velocity turn on the held note
+	actionLogger.deleteAllLogs();
+	const int32_t velocity = row()->notes[0].getVelocity();
+	const int32_t delta = velocity > 100 ? -5 : 5;
+	turn_notes(deluge::project::NoteParam::VELOCITY, delta);
+	check(row()->notes[0].getVelocity() == velocity + delta, "note velocity: the held note's velocity changes");
+	check(newest_step_by_edits(), "note velocity: the step holds the Edit's inverse, no note snapshot of the engine's");
+	revert_checked(BEFORE, false, false);
+	check(row()->notes[0].getVelocity() == velocity, "note velocity: undone");
+	revert_checked(AFTER, false, false);
+	check(row()->notes[0].getVelocity() == velocity + delta, "note velocity: redone");
+
+	revert_checked(BEFORE, false, false);
+
+	// A held turn of several changing detents: one step, its inverse merged, one undo back to before the turn
+	actionLogger.deleteAllLogs();
+	turn_notes(deluge::project::NoteParam::VELOCITY, delta / 5, 4);
+	check(row()->notes[0].getVelocity() == velocity + 3 * (delta / 5), "note velocity run: three detents change it");
+	check(undo_steps() == 1, "note velocity run: one step");
+	const Action* run = actionLogger.firstAction[BEFORE];
+	int32_t records = 0;
+	for (const Consequence* c = run != nullptr ? run->firstConsequence : nullptr; c != nullptr; c = c->next) {
+		records++;
+	}
+	check(records == 1, "note velocity run: the turns' inverses merged into one");
+	revert_checked(BEFORE, false, false);
+	check(row()->notes[0].getVelocity() == velocity, "note velocity run: one undo back to before the turn");
+
+	// No step can open (the arrangement records): the turn is refused, nothing changed
+	actionLogger.deleteAllLogs();
+	const RecordingMode recording = playbackHandler.recording;
+	playbackHandler.recording = RecordingMode::ARRANGEMENT;
+	turn_notes(deluge::project::NoteParam::VELOCITY, delta);
+	playbackHandler.recording = recording;
+	check(row()->notes[0].getVelocity() == velocity, "note velocity: refused when no step can open");
+
+	// A probability turn on the held note
+	actionLogger.deleteAllLogs();
+	const int32_t probability = row()->notes[0].getProbability();
+	turn_notes(deluge::project::NoteParam::PROBABILITY, (probability & 127) > 10 ? -1 : 1);
+	const int32_t turned = row()->notes[0].getProbability();
+	check(turned != probability, "note probability: the held note's probability changes");
+	check(newest_step_by_edits(),
+	      "note probability: the step holds the Edit's inverse, no note snapshot of the engine's");
+	revert_checked(BEFORE, false, false);
+	check(row()->notes[0].getProbability() == probability, "note probability: undone");
+	revert_checked(AFTER, false, false);
+	check(row()->notes[0].getProbability() == turned, "note probability: redone");
+
+	// A row's probability: the default and every note; undo brings both back
+	actionLogger.deleteAllLogs();
+	const uint8_t row_default = row()->probabilityValue;
+	const std::vector<int32_t> note_probabilities = [&] {
+		std::vector<int32_t> values;
+		for (Note& note : row()->notes) {
+			values.push_back(note.getProbability());
+		}
+		return values;
+	}();
+	const deluge::project::RowParamChange row_turn{.param = deluge::project::RowParam::PROBABILITY,
+	                                               .offset = (row_default & 127) > 10 ? -1 : 1};
+	display->cancelPopup();
+	(void)instrumentClipView.change_row(*address, row_turn);
+	(void)instrumentClipView.change_row(*address, row_turn);
+	display->cancelPopup();
+	const uint8_t row_turned = row()->probabilityValue;
+	check(row_turned != row_default, "row probability: the row's default changes");
+	bool every = true;
+	for (Note& note : row()->notes) {
+		every = every && note.getProbability() == row_turned;
+	}
+	check(every, "row probability: every note takes the row's value");
+	check(newest_step_by_edits(),
+	      "row probability: the step holds the Edit's inverse, no note snapshot of the engine's");
+	revert_checked(BEFORE, false, false);
+	check(row()->probabilityValue == row_default, "row probability: undo restores the row's default");
+	bool restored = std::ssize(row()->notes) == std::ssize(note_probabilities);
+	for (int32_t i = 0; restored && i < std::ssize(note_probabilities); i++) {
+		restored = row()->notes[i].getProbability() == note_probabilities[i];
+	}
+	check(restored, "row probability: undo restores its notes");
+	revert_checked(AFTER, false, false);
+	check(row()->probabilityValue == row_turned, "row probability: redone");
+
+	// A row value on a pitch with no row: the row is made in the step, and undo takes it away
+	int16_t pitch = -1;
+	for (int16_t y = 0; y < 128; y++) {
+		if (clip->getNoteRowForYNote(y) == nullptr) {
+			pitch = y;
+			break;
+		}
+	}
+	if (pitch >= 0) {
+		actionLogger.deleteAllLogs();
+		const deluge::project::PitchRow at{.clip = address->clip, .pitch = pitch};
+		const deluge::project::RowParamChange up{.param = deluge::project::RowParam::PROBABILITY, .offset = -1};
+		display->cancelPopup();
+		(void)instrumentClipView.change_row(at, up);
+		(void)instrumentClipView.change_row(at, up);
+		(void)instrumentClipView.change_row(at, up); // a further turn, on the row the last one made
+		display->cancelPopup();
+		check(clip->getNoteRowForYNote(pitch) != nullptr, "pitch row value: the row is made");
+		check(undo_steps() == 1, "pitch row value: the run is one step");
+		check(newest_step_by_edits(), "pitch row value: the step holds the Edit's inverse, no record of the engine's");
+		revert_checked(BEFORE, false, false);
+		check(clip->getNoteRowForYNote(pitch) == nullptr, "pitch row value: undo takes the made row away");
+		revert_checked(AFTER, false, false);
+		check(clip->getNoteRowForYNote(pitch) != nullptr, "pitch row value: redo makes it again");
+		revert_checked(BEFORE, false, false);
+	}
+	actionLogger.deleteAllLogs();
+}
+
+/// The mute pad, through the view's port, on a melodic row and on a kit row: one step of an Edit's inverse, undone and
+/// redone exactly.
+void rowMuteTarget(Song* song) {
+	bool any = false;
+	for (Clip* cl : song->live.clips.session_clips) {
+		if (cl->type != ClipType::INSTRUMENT || cl->output == nullptr || cl->output->type == OutputType::AUDIO
+		    || !clipIsAddressable(static_cast<InstrumentClip*>(cl))) {
+			continue;
+		}
+		auto* clip = static_cast<InstrumentClip*>(cl);
+		const bool kit = clip->output->type == OutputType::KIT;
+		NoteRow* found = nullptr;
+		for (NoteRow& row : clip->noteRows) {
+			if (!row.notes.empty() && (!kit || row.drum != nullptr)) {
+				found = &row;
+				break;
+			}
+		}
+		const std::optional<deluge::project::NoteRowAddress> address =
+		    found != nullptr ? deluge::bridge::address_of(*clip, *found) : std::nullopt;
+		if (!address) {
+			continue;
+		}
+		any = true;
+		const char* const what = kit ? "kit row mute" : "row mute";
+		std::fprintf(io.out, "# target %s\n", what);
+		song->setCurrentClip(clip);
+		const auto muted = [&] { return clip->find_row(address->row)->muted(); };
+		const bool was = muted();
+		actionLogger.deleteAllLogs();
+		instrumentClipView.mute_row(*address);
+		check(muted() != was, (std::string{what} + ": the row's mute flips").c_str());
+		check(newest_step_by_edits(),
+		      (std::string{what} + ": the step holds the Edit's inverse, no mute record of the engine's").c_str());
+		revert_checked(BEFORE, false, false);
+		check(muted() == was, (std::string{what} + ": undone").c_str());
+		revert_checked(AFTER, false, false);
+		check(muted() != was, (std::string{what} + ": redone").c_str());
+		revert_checked(BEFORE, false, false);
+		actionLogger.deleteAllLogs();
+		if (kit) {
+			break;
+		}
+	}
+	if (!any) {
+		std::fprintf(io.out, "# no-row-mute\n");
+	}
+}
+
+/// Quantize turns as the device drives them (the tempo encoder, pressed, in the quantize mode): two turns are one step,
+/// each from the run's oldest notes, so +3 then +3 lands where one +6 does; one undo goes back to before the run.
+void quantizeRunTarget(Song* song) {
+	int32_t index = -1;
+	InstrumentClip* clip = melodic_clip_with_notes(song, &index);
+	if (clip == nullptr) {
+		std::fprintf(io.out, "# no-quantize-run\n");
+		return;
+	}
+	const std::optional<deluge::project::NoteRowAddress> address =
+	    deluge::bridge::address_of(*clip, clip->noteRows[index]);
+	NoteRow* first = &clip->noteRows[index];
+	if (!address || first->notes[1].pos - first->notes[0].pos <= 40) {
+		std::fprintf(io.out, "# no-quantize-run\n");
+		return;
+	}
+	std::fprintf(io.out, "# target quantize-run\n");
+	song->setCurrentClip(clip);
+	const auto row = [&] { return clip->find_row(address->row); };
+	first->notes[0].pos += 20; // a note off the grid
+	const auto turns = [&](std::initializer_list<int8_t> offsets) {
+		instrumentClipView.checkIfAllEditPadPressesEnded(false); // the quantize amount back at none
+		enterUIMode(UI_MODE_QUANTIZE);
+		for (const int8_t offset : offsets) {
+			instrumentClipView.tempoEncoderAction(offset, /*encoderButtonPressed=*/true, false);
+		}
+		exitUIMode(UI_MODE_QUANTIZE);
+		display->cancelPopup();
+	};
+
+	actionLogger.deleteAllLogs();
+	const std::vector<int32_t> original = notePositions(row());
+	turns({3, 3});
+	const std::vector<int32_t> after = notePositions(row());
+	check(after != original, "quantize run: the notes move");
+	check(undo_steps() == 1, "quantize run: two turns are one step");
+	check(newest_step_by_edits(), "quantize run: the step holds Edits' inverses, no note snapshot of the engine's");
+	revert_checked(BEFORE, false, false);
+	check(notePositions(row()) == original, "quantize run: one undo goes back to before the run");
+	revert_checked(AFTER, false, false);
+	check(notePositions(row()) == after, "quantize run: redo to its end");
+	revert_checked(BEFORE, false, false);
+
+	actionLogger.deleteAllLogs();
+	turns({6});
+	check(notePositions(row()) == after, "quantize run: +3 then +3 lands where one +6 does");
+	revert_checked(BEFORE, false, false);
+	actionLogger.deleteAllLogs();
+	instrumentClipView.checkIfAllEditPadPressesEnded(false);
+}
+
+/// Every row's notes by y, for comparing a clip before and after an edit across its rows.
+std::map<int32_t, std::vector<int32_t>> notes_by_y(InstrumentClip* clip) {
+	std::map<int32_t, std::vector<int32_t>> out;
+	for (NoteRow& row : clip->noteRows) {
+		if (!row.notes.empty()) {
+			out[row.y()] = notePositions(&row);
+		}
+	}
+	return out;
+}
+
+/// The screen transpose: the notes on screen move one step up into other rows, as one step of an Edit's inverse; undo
+/// puts every row back, redo moves them again. A destination row holding a note off screen keeps it through both.
+void transposeScreenTarget(Song* song) {
+	int32_t index = -1;
+	InstrumentClip* clip = melodic_clip_with_notes(song, &index);
+	if (clip == nullptr) {
+		std::fprintf(io.out, "# no-transpose-screen\n");
+		return;
+	}
+	std::fprintf(io.out, "# target transpose-screen\n");
+	song->setCurrentClip(clip);
+	// A note off screen on the row the first row's notes go to: a destination that is not also a source
+	const int32_t width = static_cast<int32_t>(song->persistentView.xZoom[NAVIGATION_CLIP]) * kDisplayWidth;
+	const int32_t start = song->persistentView.xScroll[NAVIGATION_CLIP];
+	const int32_t off_screen = start + width;
+	if (off_screen + 24 < clip->loopLength()) {
+		const int32_t y = clip->noteRows[index].y();
+		const int32_t to = song->project.scale.key.incrementYNoteInKey(clip->getDisplayAnchorYNote(y, song), 1, false,
+		                                                               clip->inScaleMode)
+		                   + (y - clip->getDisplayAnchorYNote(y, song));
+		if (NoteRow* dest = clip->getNoteRowForYNote(to); dest == nullptr || dest->notes.empty()) {
+			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+			ModelStackWithTimelineCounter* stack = song->setupModelStackWithCurrentClip(memory);
+			ModelStackWithNoteRow* with_row = clip->getOrCreateNoteRowForYNote(to, stack);
+			if (with_row != nullptr && with_row->getNoteRowAllowNull() != nullptr) {
+				with_row->getNoteRowAllowNull()->attemptNoteAdd(off_screen, 12, 64, 20, deluge::project::kIteranceOff,
+				                                                0, with_row, nullptr);
+			}
+		}
+	}
+	actionLogger.deleteAllLogs();
+	const auto before = notes_by_y(clip);
+	instrumentClipView.commandTransposeScreen(1, false);
+	const auto after = notes_by_y(clip);
+	if (after == before) {
+		std::fprintf(io.out, "# no-transpose-screen: nothing on screen moves\n"); // no note on screen, or out of range
+		return;
+	}
+	check(newest_step_by_edits(),
+	      "transpose screen: the step holds the Edit's inverse, no note record of the engine's");
+	revert_checked(BEFORE, false, false);
+	check(notes_by_y(clip) == before, "transpose screen: undo puts every row back");
+	revert_checked(AFTER, false, false);
+	check(notes_by_y(clip) == after, "transpose screen: redo moves them again");
+	revert_checked(BEFORE, false, false);
+	actionLogger.deleteAllLogs();
+}
+
 /// A run of turns on one row is one undo step, which undoes the whole run; a turn back to where the run began cancels
 /// it; another row's turn is a step of its own; a length run lengthened again brings back the notes it trimmed.
 void noteRunTarget(Song* song) {
@@ -1509,6 +1844,9 @@ int32_t totalNotes(InstrumentClip* ic) {
 	return total;
 }
 
+constexpr deluge::edits::StepOpening kClearStep{.type = ActionType::CLIP_CLEAR,
+                                                .addition = ActionAddition::NOT_ALLOWED};
+
 // Clear a whole clip via ClearClip, undo/redo (note count 0 after clear, restored after undo).
 void clipClearTarget(Song* song) {
 	InstrumentClip* clip = nullptr;
@@ -1539,15 +1877,90 @@ void clipClearTarget(Song* song) {
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
 	deluge::edits::ClearClip edit{*deluge::edits::clipAddressFor(*clip), /*clearAutomation=*/true,
 	                              /*clearSequenceAndMPE=*/true};
-	check(apply_checked(ctx, edit) == Error::NONE, "clip-clear: apply succeeds");
+	check(apply_checked(ctx, edit, kClearStep) == Error::NONE, "clip-clear: apply succeeds");
 	checkLanesPublished(__LINE__);
 	check(totalNotes(clip) == 0, "clip-clear: all notes cleared");
+	check(newest_step_by_edits(), "clip-clear: the step holds the Edit's inverse and param records, no note record");
 	revert_checked(BEFORE, false, false);
 	checkLanesPublished(__LINE__);
 	check(totalNotes(clip) == before, "clip-clear: undo restores the notes");
 	revert_checked(AFTER, false, false);
 	checkLanesPublished(__LINE__);
 	check(totalNotes(clip) == 0, "clip-clear: redo re-clears");
+	revert_checked(BEFORE, false, false);
+
+	// An overwriting paste's area clear and its paste: one step, one undo back
+	actionLogger.deleteAllLogs();
+	const int32_t width = clip->loopLength() / 2;
+	Action* step = actionLogger.getNewAction(ActionType::NOTES_PASTE, ActionAddition::NOT_ALLOWED);
+	deluge::edits::ClearArea area{*deluge::edits::clipAddressFor(*clip), 0, width};
+	check(apply_checked(ctx, area, step) == Error::NONE, "paste-clear: the area clear applies");
+	const int32_t cleared = totalNotes(clip);
+	check(cleared < before || before == 0, "paste-clear: notes in the area go");
+	check(newest_step_by_edits(), "paste-clear: the step holds the Edit's inverse, no note record");
+	revert_checked(BEFORE, false, false);
+	check(totalNotes(clip) == before, "paste-clear: undo restores the notes the clear removed");
+	revert_checked(AFTER, false, false);
+	check(totalNotes(clip) == cleared, "paste-clear: redo clears them again");
+	revert_checked(BEFORE, false, false);
+	actionLogger.deleteAllLogs();
+
+	// A drum's overwriting paste: its row's area cleared, then the paste into the cleared area, one step; one undo back
+	{
+		NoteRow* row = nullptr;
+		for (NoteRow& r : clip->noteRows) {
+			if (r.notes.size() >= 2) {
+				row = &r;
+				break;
+			}
+		}
+		const std::optional<deluge::project::NoteRowAddress> address =
+		    row != nullptr ? deluge::bridge::address_of(*clip, *row) : std::nullopt;
+		if (address) {
+			const std::vector<int32_t> original = notePositions(row);
+			actionLogger.deleteAllLogs();
+			Action* paste_step = actionLogger.getNewAction(ActionType::NOTES_PASTE, ActionAddition::NOT_ALLOWED);
+			deluge::edits::ClearRowArea clear_row{*address, 0, clip->loopLength()};
+			check(apply_checked(ctx, clear_row, paste_step) == Error::NONE,
+			      "drum paste-clear: the row's area clear applies");
+			check(clip->find_row(address->row)->notes.empty(), "drum paste-clear: the row's notes in the area go");
+			CopiedNoteRow copied;
+			copied.numNotes = 1;
+			copied.notes = (Note*)deluge::memory::alloc_sdram(sizeof(Note));
+			new (copied.notes) Note();
+			copied.notes[0].pos = 0;
+			copied.notes[0].setLength(1);
+			copied.notes[0].setVelocity(64);
+			copied.notes[0].setProbability(deluge::project::kProbabilityValueCount);
+			deluge::edits::PasteNoteRow paste{*address, copied, 1.0f, clip->loopLength()};
+			check(apply_checked(ctx, paste, paste_step) == Error::NONE, "drum paste-clear: the paste applies");
+			check(newest_step_by_edits(), "drum paste-clear: the step holds Edits' inverses, no note record");
+			revert_checked(BEFORE, false, false);
+			check(notePositions(clip->find_row(address->row)) == original,
+			      "drum paste-clear: one undo restores the row as it was");
+			actionLogger.deleteAllLogs();
+		}
+	}
+
+	// An audio clip's clear: its sample goes, and undo brings it back
+	for (Clip* cl : song->live.clips.session_clips) {
+		if (cl->type != ClipType::AUDIO) {
+			continue;
+		}
+		auto* audio = static_cast<AudioClip*>(cl);
+		std::fprintf(io.out, "# target audio-clip-clear\n");
+		const AudioFile* file = audio->sampleHolder.audioFile; // the harness's songs load none: then no sample check
+		deluge::edits::ClearClip clear{*deluge::edits::clipAddressFor(*audio), /*clearAutomation=*/true,
+		                               /*clearSequenceAndMPE=*/true};
+		check(apply_checked(ctx, clear, kClearStep) == Error::NONE, "audio-clip-clear: apply succeeds");
+		check(audio->sampleHolder.audioFile == nullptr, "audio-clip-clear: the sample goes");
+		check(actionLogger.firstAction[BEFORE] != nullptr, "audio-clip-clear: an undo step, its inverse never null");
+		check(newest_step_by_edits_or_audio(), "audio-clip-clear: the step holds Edits and the clip's own records");
+		revert_checked(BEFORE, false, false);
+		check(audio->sampleHolder.audioFile == file, "audio-clip-clear: undo brings the sample back");
+		actionLogger.deleteAllLogs();
+		break;
+	}
 
 	song->setCurrentClip(nullptr);
 }
@@ -2307,13 +2720,10 @@ void history_marks_target(Song* song) {
 	actionLogger.settle();
 	check(actionLogger.firstAction[BEFORE] != nullptr, "history-marks: deleting the logs cleared the mark");
 
-	// The partial undo drops a broken history and reports no undo.
+	// Settling drops a broken history.
 	actionLogger.note_record_failed();
-	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	ModelStack* stack = setupModelStackWithSong(memory, song);
-	check(!actionLogger.undoJustOneConsequencePerNoteRow(stack), "history-marks: the partial undo undid nothing");
+	actionLogger.settle();
 	check(actionLogger.firstAction[BEFORE] == nullptr, "history-marks: the broken history is gone");
-	check(!actionLogger.undoJustOneConsequencePerNoteRow(stack), "history-marks: the partial undo of no history");
 	song->project.groove.swing_amount = swing;
 
 	// An edit that fails leaves no step behind.
@@ -4697,6 +5107,10 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	nudgeTarget(song);
 	noteRowGoneTarget(song);
 	noteRunTarget(song);
+	noteValueTarget(song);
+	rowMuteTarget(song);
+	quantizeRunTarget(song);
+	transposeScreenTarget(song);
 	clipShiftByIdTarget(song);
 	clipShiftTarget(song);
 	clipClearTarget(song);

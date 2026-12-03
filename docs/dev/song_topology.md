@@ -322,8 +322,20 @@ applies, the engine's own note records are held off (`NoteRecordsByEdit`); the a
 step it reaches through `Context::step`. Turns of one row (euclidean, repeat, length, rotation) are one step per run:
 the step joins only its own row's run (`StepOpening::join_same_scope_only`), a run keeps its oldest snapshot, and a
 turn back to where the run began cancels the step. `MultiplyClip` and `ShiftClip` name their clip: undo acts on it,
-never on the current clip. The other note-editing gestures and live recording still record `ConsequenceNoteArrayChange`
-and `ConsequenceNoteExistence` (P5-3d2, P5-3d3).
+never on the current clip.
+
+The value gestures, row mute, quantize, the screen transpose and the clears are Edits too (P5-3d2a), with model-shaped
+parameters: the view decides which notes and what change, and the Edit carries notes by row id and position, never an
+engine change type or a screen width. `SetNoteParams` and `SetRowParams` (`model/edits/note_params.h`, the note-edit
+service's contract) turn a note's or a row's value by detents: the probability latch, the iterance presets and the
+fill wrap are model logic (`note_param_turn`, `row_param_turn`). A row change on a pitch with no row makes the row in
+the same step; its inverse (`SetRowState`) takes it away, and undo of a row-wide value restores the row's default with
+its notes. `SetNoteVelocities` is the velocity editor's; `SetRowMute` the mute pad's and a kit's learned mute;
+`QuantizeRow` starts each turn of a run from the run's oldest notes, its humanize drawn from a seed so a turn is
+reproducible; `MoveNotes` moves the transposed notes with their MPE, a row it makes emptied by its undo; `ClearClip`,
+`ClearArea` and `ClearRowArea` clear a clip, an overwriting paste's area, and a drum's area. Pad entry, the clip
+length gestures and live recording still record `ConsequenceNoteArrayChange` and `ConsequenceNoteExistence` (P5-3d2b,
+P5-3d3).
 
 An audio clip moves to another audio track by `SetClipTrack`: its records name the new track, and the clips stage moves
 the runtime clip (`AudioClip::changeOutput`, which takes its params with it; the output it left picks another active
@@ -381,9 +393,10 @@ records its own clip's addition and its instance in its RECORD step as the commi
 
 ## Open
 
-- **Note editing and recording records** (P5-3d2, P5-3d3): pad entry, velocity, probability, quantize, transpose, clip
-  clear, the pattern loader and row mute still record `ConsequenceNoteArrayChange` / `ConsequenceNoteExistence` /
-  `ConsequenceNoteRowMute` (each holding an `InstrumentClip*`); live recording too, partly on the render tier.
+- **Note editing and recording records** (P5-3d2b, P5-3d3): pad entry and the clip length gestures still record
+  `ConsequenceNoteArrayChange` / `ConsequenceNoteExistence` (each holding an `InstrumentClip*`); live recording too,
+  partly on the render tier. `NudgeNote` still carries the screen width (`wrapEditLevel`): to be reshaped in P5-3d2b
+  or with notes as records.
 
 - **The clip → track mirror** (`refresh_topology` reads each clip's track from its output) goes once P5-5 makes the
   last moves outside Edits into Edits: device replace, preset navigation, the overdub that clones its output. Device

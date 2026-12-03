@@ -1,30 +1,72 @@
 #pragma once
 
-#include "model/edits/edit.h"
+#include "model/edits/reversible_edit.h"
 #include "project/clip_address.h"
+#include "project/note_address.h"
+
+#include <expected>
 
 namespace deluge::edits {
 
-/// @brief Clear a whole clip's contents (the CLIP_CLEAR gesture), for instrument and audio clips alike (clear() is
-///        virtual).
-///
-/// apply() opens the Action and calls clip->clear(), which self-records the undo. The view decides the
-/// clearAutomation/clearSequenceAndMPE flags and handles the popup and the render.
-class ClearClip final : public Edit {
+/// @brief Clears a whole clip's contents (the CLIP_CLEAR gesture), for instrument and audio clips alike: its notes and
+///        MPE, or an audio clip's sample, and its automation, as the flags say.
+class ClearClip final : public ReversibleEdit {
 public:
 	/// @param address             The clip to clear.
 	/// @param clearAutomation     Whether its param automation goes too.
 	/// @param clearSequenceAndMPE Whether its notes and MPE (an audio clip: its sample) go too.
 	ClearClip(project::ClipAddress address, bool clearAutomation, bool clearSequenceAndMPE)
 	    : address_(address), clearAutomation_(clearAutomation), clearSequenceAndMPE_(clearSequenceAndMPE) {}
-	/// @copydoc Edit::apply
-	/// @return Error::UNSPECIFIED where the song holds no such clip.
-	Error apply(Context& ctx) override;
+
+	/// @return An instrument clip's notes before, as SetRowsNotes (empty when they stay, or for an audio clip, whose
+	///         sample, automation and MPE record into the step); Error::BUG where the song holds no such clip.
+	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
+	/// @return Its own bytes.
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
 
 private:
 	project::ClipAddress address_;
 	bool clearAutomation_;
 	bool clearSequenceAndMPE_;
+};
+
+/// @brief Clears an instrument clip's notes in [start, end) on every row (an overwriting paste's area).
+class ClearArea final : public ReversibleEdit {
+public:
+	/// @param address The clip.
+	/// @param start   The area's start, in ticks.
+	/// @param end     Its end.
+	ClearArea(project::ClipAddress address, int32_t start, int32_t end) : address_(address), start_(start), end_(end) {}
+
+	/// @return Every row's notes before, as SetRowsNotes; Error::BUG for a gone or audio clip.
+	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
+	/// @return Its own bytes.
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
+
+private:
+	project::ClipAddress address_;
+	int32_t start_;
+	int32_t end_;
+};
+
+/// @brief Clears one row's notes in [start, start + length) (an overwriting paste into the selected drum's row).
+class ClearRowArea final : public ReversibleEdit {
+public:
+	/// @param row    The row.
+	/// @param start  The area's start, in ticks.
+	/// @param length Its length.
+	ClearRowArea(project::NoteRowAddress row, int32_t start, int32_t length)
+	    : row_(row), start_(start), length_(length) {}
+
+	/// @return The row's notes before, as SetRowNotes; Error::BUG for a gone row.
+	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
+	/// @return Its own bytes.
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
+
+private:
+	project::NoteRowAddress row_;
+	int32_t start_;
+	int32_t length_;
 };
 
 } // namespace deluge::edits

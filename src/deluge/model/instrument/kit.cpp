@@ -37,6 +37,7 @@
 #include "model/drum/midi_drum.h"
 #include "model/drum/non_audio_drum.h"
 #include "model/edits/bend_range_for.h"
+#include "model/edits/row_mute.h"
 #include "model/fx/chain_codec.h"
 #include "model/fx/chain_inputs.h"
 #include "model/fx/stutter_gesture.h"
@@ -1665,7 +1666,7 @@ void Kit::offerReceivedNote(ModelStackWithTimelineCounter* modelStack, MIDICable
 			    modelStackWithNoteRow != nullptr ? modelStackWithNoteRow->getNoteRowAllowNull() : nullptr;
 
 			if (thisNoteRow) {
-				instrumentClip->toggleNoteRowMute(modelStackWithNoteRow);
+				deluge::edits::toggle_row_mute(*instrumentClip, *thisNoteRow, *modelStack->song);
 
 				UI* currentUI = getCurrentUI();
 				if (currentUI->getUIContextType() == UIType::INSTRUMENT_CLIP) {

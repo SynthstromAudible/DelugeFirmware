@@ -35,6 +35,8 @@ class Sample;
 
 namespace deluge::edits {
 class Edit;
+class ReversibleEdit;
+struct StepOpening;
 } // namespace deluge::edits
 
 namespace deluge::gui::shell_host {
@@ -438,6 +440,9 @@ private:
 /// @param edit The edit. The caller has checked that a song is loaded.
 /// @return Whether the edit applied (`Error::NONE`).
 [[nodiscard]] bool applied(edits::Edit& edit);
+/// @brief Applies @p edit to the current song in the step @p opening opens or joins.
+/// @return Whether it applied.
+[[nodiscard]] bool applied(edits::ReversibleEdit& edit, edits::StepOpening opening);
 
 /// @brief The audio clip @p clip addresses in the current song, or null: shared by the clip port and the waveforms.
 [[nodiscard]] ::AudioClip* audio_clip_at(project::ClipAddress clip);
