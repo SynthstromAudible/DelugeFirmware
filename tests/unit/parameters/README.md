@@ -44,6 +44,15 @@ ctest --test-dir build/tests -R '^ParameterTests$' --output-on-failure
 
 Run a specific group directly with `build/tests/unit/parameters/ParameterTests -g ParamManagerTests -v`.
 
+Undefined behaviour stops the test which reaches it in a build with `-DTESTS_UBSAN=ON`, which the x86 PR workflow
+runs too:
+
+```sh
+cmake -S tests -B build/tests-ubsan -G Ninja -DTESTS_UBSAN=ON
+cmake --build build/tests-ubsan --target ParameterTests
+build/tests-ubsan/unit/parameters/ParameterTests
+```
+
 For AddressSanitizer, use a separate build directory. The runner checks for leaks itself after every test, and the
 firmware's global objects are never destroyed, so LeakSanitizer is off:
 

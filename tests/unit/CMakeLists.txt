@@ -34,6 +34,11 @@ else ()
 endif ()
 
 FetchContent_MakeAvailable(CppUTest)
+if (TESTS_UBSAN)
+    # The test framework's own undefined behaviour, e.g. its 32-bit timer overflowing, is its to fix.
+    target_compile_options(CppUTest PRIVATE -fno-sanitize=all)
+    target_compile_options(CppUTestExt PRIVATE -fno-sanitize=all)
+endif ()
 
 file(GLOB_RECURSE deluge_SOURCES
         # Mock implementations
@@ -74,6 +79,8 @@ file(GLOB_RECURSE deluge_SOURCES
         # For MIDI message / queue tests
         ../../src/deluge/model/midi/message.cpp
         ../../src/deluge/io/midi/midi_queue.cpp
+        # For integer formatting tests
+        ../../src/deluge/util/cfunctions.c
         # For FFT magnitude tests
         ../../src/deluge/util/fast_pythag.cpp
         # For note parameter lock tests
@@ -95,6 +102,7 @@ add_executable(UnitTests
         value_scaling_tests.cpp
         clip_iterator_tests.cpp
         function_tests.cpp
+        int_to_string_tests.cpp
         volume_param_gain_tests.cpp
         db_shift_tests.cpp
         sync_tests.cpp
