@@ -127,12 +127,13 @@ public:
 		}
 		// `ClipView::horizontalEncoderAction`'s shift arm, from a clip view that is not the automation view: the
 		// sequence and MPE always move, and the automation unless the device keeps that to the automation view.
-		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithTimelineCounter* model_stack = currentSong->setupModelStackWithCurrentClip(memory);
 		edits::ShiftClip edit{clip, amount, /*shiftAutomation=*/!FlashStorage::automationShift,
-		                      /*shiftSequenceAndMPE=*/true, model_stack};
+		                      /*shiftSequenceAndMPE=*/true};
 		edits::Context ctx{*currentSong, currentSong->project};
-		(void)edits::apply(ctx, edit);
+		(void)edits::apply(ctx, edit,
+		                   edits::StepOpening{.type = ActionType::CLIP_HORIZONTAL_SHIFT,
+		                                      .addition = ActionAddition::ALLOWED,
+		                                      .join_same_scope_only = true});
 		return edit.shifted();
 	}
 

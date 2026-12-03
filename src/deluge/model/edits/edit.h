@@ -2,6 +2,7 @@
 
 #include "definitions_cxx.hpp" // Error
 
+class Action;
 class Song;
 namespace deluge::project {
 class Song;
@@ -15,6 +16,9 @@ namespace deluge::edits {
 struct Context {
 	::Song& song;                 ///< Engine-side song controller.
 	deluge::project::Song& model; ///< The authoritative project model.
+	/// The undo step the Edit being applied records into (null when none): an Edit driving engine functions passes it
+	/// for their automation records.
+	Action* step = nullptr;
 };
 
 /// @brief A reified forward mutation of persistent state.

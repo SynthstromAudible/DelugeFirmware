@@ -50,10 +50,7 @@
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
-#include "model/consequence/consequence_instrument_clip_multiply.h"
 #include "model/consequence/consequence_note_array_change.h"
-#include "model/consequence/consequence_note_row_horizontal_shift.h"
-#include "model/consequence/consequence_note_row_length.h"
 #include "model/drum/drum.h"
 #include "model/drum/midi_drum.h"
 #include "model/edits/add_note.h"
@@ -1527,15 +1524,13 @@ ramError:
 				                       getCurrentInstrumentClip()->loopLength()); // No cross-screen
 			}
 
-			deluge::edits::Context pasteCtx{*currentSong, currentSong->project};
-			deluge::edits::PasteNoteRow pasteEdit{deluge::edits::noteRowAddressFor(*modelStackWithNoteRow),
-			                                      thisCopiedNoteRow,
-			                                      scaleFactor,
-			                                      endPos,
-			                                      action,
-			                                      modelStackWithNoteRow};
-			if (deluge::edits::apply(pasteCtx, pasteEdit) != Error::NONE) {
-				goto ramError;
+			if (const std::optional<deluge::project::NoteRowAddress> address =
+			        deluge::edits::noteRowAddressFor(*modelStackWithNoteRow)) {
+				deluge::edits::Context pasteCtx{*currentSong, currentSong->project};
+				deluge::edits::PasteNoteRow pasteEdit{*address, *thisCopiedNoteRow, scaleFactor, endPos};
+				if (deluge::edits::apply(pasteCtx, pasteEdit, action) != Error::NONE) {
+					goto ramError;
+				}
 			}
 		}
 	}
@@ -1567,15 +1562,13 @@ ramError:
 				goto ramError;
 			}
 
-			deluge::edits::Context pasteCtx{*currentSong, currentSong->project};
-			deluge::edits::PasteNoteRow pasteEdit{deluge::edits::noteRowAddressFor(*modelStackWithNoteRow),
-			                                      thisCopiedNoteRow,
-			                                      scaleFactor,
-			                                      endPos,
-			                                      action,
-			                                      modelStackWithNoteRow};
-			if (deluge::edits::apply(pasteCtx, pasteEdit) != Error::NONE) {
-				goto ramError;
+			if (const std::optional<deluge::project::NoteRowAddress> address =
+			        deluge::edits::noteRowAddressFor(*modelStackWithNoteRow)) {
+				deluge::edits::Context pasteCtx{*currentSong, currentSong->project};
+				deluge::edits::PasteNoteRow pasteEdit{*address, *thisCopiedNoteRow, scaleFactor, endPos};
+				if (deluge::edits::apply(pasteCtx, pasteEdit, action) != Error::NONE) {
+					goto ramError;
+				}
 			}
 		}
 	}
@@ -1791,15 +1784,22 @@ void InstrumentClipView::doubleClipLengthAction() {
 		return;
 	}
 
-	// MultiplyClip opens the Action, records the ConsequenceInstrumentClipMultiply before the mutation, and
-	// doubles the clip. action() gives us the Action back to stamp its AFTER zoom/scroll (Action view-state).
-	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithTimelineCounter* modelStack =
-	    setupModelStackWithTimelineCounter(modelStackMemory, currentSong, getCurrentClip());
+	// One step, which the view stamps with its zoom and scroll after (the step's view state)
+	const std::optional<deluge::project::ClipAddress> address = deluge::edits::clipAddressFor(*getCurrentClip());
+	if (!address) {
+		return;
+	}
+	Action* action = nullptr;
 	deluge::edits::Context clipCtx{*currentSong, currentSong->project};
-	deluge::edits::MultiplyClip multiplyEdit{deluge::edits::clipAddressFor(*getCurrentClip()), modelStack};
-	deluge::edits::apply(clipCtx, multiplyEdit);
-	Action* action = multiplyEdit.action();
+	deluge::edits::MultiplyClip multiplyEdit{*address};
+	const Error error = deluge::edits::apply(
+	    clipCtx, multiplyEdit,
+	    deluge::edits::StepOpening{.type = ActionType::CLIP_MULTIPLY, .addition = ActionAddition::NOT_ALLOWED},
+	    &action);
+	if (error != Error::NONE) {
+		display->displayError(error);
+		return;
+	}
 
 	zoomToMax(false);
 
@@ -4680,10 +4680,12 @@ void InstrumentClipView::scrollVertical_grabNotesPressed(ModelStackWithTimelineC
 						reassessAuditionStatus(editPadPresses[i].yDisplay);
 						continue;
 					}
-					deluge::edits::Context noteCtx{*currentSong, currentSong->project};
-					deluge::edits::RemoveNote remEdit{deluge::edits::noteRowAddressFor(*modelStackWithNoteRow), pos,
-					                                  modelStackWithNoteRow};
-					deluge::edits::apply(noteCtx, remEdit);
+					if (const std::optional<deluge::project::NoteRowAddress> address =
+					        deluge::edits::noteRowAddressFor(*modelStackWithNoteRow)) {
+						deluge::edits::Context noteCtx{*currentSong, currentSong->project};
+						deluge::edits::RemoveNote remEdit{*address, pos};
+						(void)deluge::edits::apply(noteCtx, remEdit, action);
+					}
 
 					ParamCollectionSummary* mpeParamsSummary = thisNoteRow->paramManager.getExpressionParamSetSummary();
 					ExpressionParamSet* mpeParams = (ExpressionParamSet*)mpeParamsSummary->paramCollection;
@@ -4871,17 +4873,20 @@ cancelPress:
 
 			int32_t pos = editPadPresses[i].intendedPos;
 
-			deluge::edits::Context noteCtx{*currentSong, currentSong->project};
-			deluge::edits::AddNote addEdit{deluge::edits::noteRowAddressFor(*modelStackWithNoteRow),
-			                               pos,
-			                               static_cast<int32_t>(editPadPresses[i].intendedLength),
-			                               editPadPresses[i].intendedVelocity,
-			                               editPadPresses[i].intendedProbability,
-			                               editPadPresses[i].intendedIterance,
-			                               editPadPresses[i].intendedFill,
-			                               modelStackWithNoteRow};
-			deluge::edits::apply(noteCtx, addEdit);
-			bool success = addEdit.added();
+			bool success = false;
+			if (const std::optional<deluge::project::NoteRowAddress> address =
+			        deluge::edits::noteRowAddressFor(*modelStackWithNoteRow)) {
+				deluge::edits::Context noteCtx{*currentSong, currentSong->project};
+				deluge::edits::AddNote addEdit{*address,
+				                               pos,
+				                               static_cast<int32_t>(editPadPresses[i].intendedLength),
+				                               editPadPresses[i].intendedVelocity,
+				                               editPadPresses[i].intendedProbability,
+				                               editPadPresses[i].intendedIterance,
+				                               editPadPresses[i].intendedFill};
+				(void)deluge::edits::apply(noteCtx, addEdit, action);
+				success = addEdit.added();
+			}
 
 			editPadPresses[i].deleteOnDepress = false;
 			editPadPresses[i].deleteOnScroll = success;
@@ -6972,11 +6977,6 @@ void InstrumentClipView::commandQuantizeNotes(int8_t offset, NudgeMode nudgeMode
 
 	// Get the action in to which we should back up the current state
 	Action* action = actionLogger.getNewAction(ActionType::NOTE_NUDGE, ActionAddition::ALLOWED);
-	if (action) {
-		// XXX(sapphire): the old QUANTIZE_ALL code used quantizeAmount here instead, but I don't think anything
-		// reads this so it's probably fine?
-		action->offset = offset;
-	}
 
 	bool quantizeAll{false};
 	uint32_t nRows{0};
@@ -7100,16 +7100,24 @@ void InstrumentClipView::editNoteRepeat(int32_t offset) {
 	else {
 		editPadPresses[i].isBlurredSquare = true; // It's (probably) blurred now - better remember that.
 
-		// RepeatNoteEdit covers both the secret-undo and new-action paths (offset is non-zero here).
+		// One step per run of turns on this square; a turn back to where the run began cancels it (offset is
+		// non-zero). A row that cannot be named has nothing to edit, and says nothing.
+		const std::optional<deluge::project::NoteRowAddress> address =
+		    deluge::edits::noteRowAddressFor(*modelStackWithNoteRow);
+		if (!address) {
+			return;
+		}
 		deluge::edits::Context noteCtx{*currentSong, currentSong->project};
-		deluge::edits::RepeatNoteEdit repeatEdit{deluge::edits::noteRowAddressFor(*modelStackWithNoteRow),
-		                                         offset,
-		                                         squareStart,
-		                                         squareWidth,
-		                                         newNumNotes,
-		                                         currentClip->getWrapEditLevel(),
-		                                         modelStackWithNoteRow};
-		deluge::edits::apply(noteCtx, repeatEdit);
+		deluge::edits::RepeatNoteEdit repeatEdit{*address,    offset,      squareStart,
+		                                         squareWidth, newNumNotes, currentClip->getWrapEditLevel()};
+		const Error error = deluge::edits::apply(noteCtx, repeatEdit,
+		                                         deluge::edits::StepOpening{.type = ActionType::NOTE_REPEAT_EDIT,
+		                                                                    .addition = ActionAddition::ALLOWED,
+		                                                                    .join_same_scope_only = true});
+		if (error != Error::NONE) {
+			display->displayError(error);
+			return;
+		}
 
 		// use current UI because this might be called from automation view note editor
 		uiNeedsRendering(getCurrentUI(), 0xFFFFFFFF, 0);
@@ -7245,20 +7253,25 @@ doCompareNote:
 			}
 
 			if (!gotCollision) {
-				// NudgeNote nudges the notes across all screens then drags automation +
-				// MPE with them (note-row + clip level) under the shared NOTE_NUDGE Action; held pads coalesce into
-				// one Action via getNewAction(NOTE_NUDGE, ALLOWED). nudgeAutomation follows the flash setting, MPE
-				// always nudges. The Edit builds its own clip stack, so modelStackWithNoteRow stays valid after
-				// apply() for the note-row-editor square-info update below.
+				// NudgeNote nudges the notes across all screens then drags automation + MPE with them (note-row and
+				// clip level) in the shared NOTE_NUDGE step, which every held pad joins. nudgeAutomation follows the
+				// flash setting, MPE always nudges. The Edit builds its own stacks, so modelStackWithNoteRow stays
+				// valid after apply() for the note-row-editor square-info update below.
 				deluge::edits::Context noteCtx{*currentSong, currentSong->project};
-				deluge::edits::NudgeNote nudgeEdit{deluge::edits::noteRowAddressFor(*modelStackWithNoteRow),
+				const std::optional<deluge::project::NoteRowAddress> address =
+				    deluge::edits::noteRowAddressFor(*modelStackWithNoteRow);
+				if (!address) {
+					continue; // a row with no address cannot be named: nothing to nudge
+				}
+				deluge::edits::NudgeNote nudgeEdit{*address,
 				                                   static_cast<int32_t>(editPadPresses[i].intendedPos),
 				                                   offset,
 				                                   currentClip->getWrapEditLevel(),
 				                                   /*nudgeAutomation=*/!FlashStorage::automationNudgeNote,
-				                                   /*nudgeMPE=*/true,
-				                                   modelStackWithNoteRow};
-				Error error = deluge::edits::apply(noteCtx, nudgeEdit);
+				                                   /*nudgeMPE=*/true};
+				Error error = deluge::edits::apply(
+				    noteCtx, nudgeEdit,
+				    deluge::edits::StepOpening{.type = ActionType::NOTE_NUDGE, .addition = ActionAddition::ALLOWED});
 				if (error != Error::NONE) {
 					display->displayError(error);
 					return;
@@ -7809,17 +7822,21 @@ justDisplayOldNumNotes:
 				}
 			}
 
-			// SetEuclideanEvents covers both the partial-undo and rebuild paths (the view keeps the
-			// clamp/display logic above; newNumNotes arrives already clamped).
+			// One step per run of turns on this row; a turn back to where the run began cancels it. The view keeps
+			// the clamp and display logic above; newNumNotes arrives already clamped.
+			const std::optional<deluge::project::NoteRowAddress> address =
+			    deluge::edits::noteRowAddressFor(*modelStack);
+			if (!address) {
+				return;
+			}
 			deluge::edits::Context noteCtx{*currentSong, currentSong->project};
-			deluge::edits::SetEuclideanEvents euclideanEdit{deluge::edits::noteRowAddressFor(*modelStack),
-			                                                offset,
-			                                                newNumNotes,
-			                                                numStepsAvailable,
-			                                                effectiveLength,
-			                                                squareWidth,
-			                                                modelStack};
-			Error error = deluge::edits::apply(noteCtx, euclideanEdit);
+			// The run's turns sum the real change in count: a clamped turn changes less than its offset
+			deluge::edits::SetEuclideanEvents euclideanEdit{*address,          newNumNotes - oldNumNotes, newNumNotes,
+			                                                numStepsAvailable, effectiveLength,           squareWidth};
+			Error error = deluge::edits::apply(noteCtx, euclideanEdit,
+			                                   deluge::edits::StepOpening{.type = ActionType::EUCLIDEAN_NUM_EVENTS_EDIT,
+			                                                              .addition = ActionAddition::ALLOWED,
+			                                                              .join_same_scope_only = true});
 			if (error != Error::NONE) {
 				display->displayError(error);
 				return;
@@ -7876,10 +7893,22 @@ void InstrumentClipView::rotateNoteRowHorizontally(ModelStackWithNoteRow* modelS
 		bool shiftSequenceAndMPE =
 		    ((currentUI != &automationView) || (currentUI == &automationView && automationView.inNoteEditor()));
 
+		// A row that cannot be named has nothing to rotate, and says nothing
+		const std::optional<deluge::project::NoteRowAddress> address = deluge::edits::noteRowAddressFor(*modelStack);
+		if (!address) {
+			return;
+		}
 		deluge::edits::Context noteCtx{*currentSong, currentSong->project};
-		deluge::edits::ShiftNoteRow shiftEdit{deluge::edits::noteRowAddressFor(*modelStack), shiftAmount,
-		                                      shiftAutomation, shiftSequenceAndMPE, modelStack};
-		deluge::edits::apply(noteCtx, shiftEdit);
+		deluge::edits::ShiftNoteRow shiftEdit{*address, shiftAmount, shiftAutomation, shiftSequenceAndMPE};
+		const Error error =
+		    deluge::edits::apply(noteCtx, shiftEdit,
+		                         deluge::edits::StepOpening{.type = ActionType::NOTEROW_HORIZONTAL_SHIFT,
+		                                                    .addition = ActionAddition::ALLOWED,
+		                                                    .join_same_scope_only = true});
+		if (error != Error::NONE) {
+			display->displayError(error);
+			return;
+		}
 
 		// Render change
 		if (yDisplay >= 0 && yDisplay < kDisplayHeight) {
@@ -7892,8 +7921,6 @@ displayMessage:
 	char const* message = (offset > 0) ? "Rotated right" : "Rotated left";
 	display->popupTextTemporary(message);
 }
-
-extern bool shouldResumePlaybackOnNoteRowLengthSet;
 
 // Check UI mode is appropriate before calling this.
 // Can handle being given a NULL NoteRow, in which case it'll do nothing.
@@ -7925,67 +7952,33 @@ void InstrumentClipView::editNoteRowLength(ModelStackWithNoteRow* modelStack, in
 		return;
 	}
 
-	int32_t oldPos = modelStack->getLastProcessedPos(); // We have to grab and remember this before an initial revert()
-	                                                    // ("secret UNDO") potentially stuffs it up
-	bool hadIndependentPlayPosBefore = noteRow->hasIndependentPlayPos();
-	bool didSecretUndo = false;
-
-	// See if we can do a secret undo
-	Action* prevAction = actionLogger.firstAction[BEFORE];
-	if (prevAction && prevAction->openForAdditions && prevAction->type == ActionType::NOTEROW_LENGTH_EDIT
-	    && prevAction->currentClip == clip) {
-
-		ConsequenceNoteRowLength* prevCons = (ConsequenceNoteRowLength*)prevAction->firstConsequence;
-		if (!prevCons->rowId || prevCons->rowId != noteRow->row_id()) {
-			goto editLengthWithNewAction;
-		}
-
-		// If we're recovering a bit that previously got chopped off, do secret undo to recover any chopped-off
-		// notes and automation
-		if (offset > 0 && prevCons->backedUpLength > oldLength) {
-			shouldResumePlaybackOnNoteRowLengthSet = false; // Ugly hack, kinda
-			actionLogger.revert(BEFORE, false, false);
-			shouldResumePlaybackOnNoteRowLengthSet = true;
-			didSecretUndo = true;
-
-			// If that got us to the intended length, all is good...
-			if (noteRow->loopLengthIfIndependent() == newLength
-			    || (!noteRow->loopLengthIfIndependent() && clip->loopLength() == newLength)) {
-possiblyDoResumePlaybackOnNoteRow:
-				// Need to do the resumePlayback that we blocked happening during the revert()
-				if (playbackHandler.isEitherClockActive() && modelStack->song->isClipActive(clip)) {
-					noteRow->resumePlayback(modelStack, true);
-				}
-			}
-
-			// Otherwise, go make a new Action and get to correct length
-			else {
-				goto editLengthWithNewAction;
-			}
-		}
-
-		// Otherwise, the Action / Consequence is still fine for doing a future UNDO, so just edit length as needed.
-		// But we'll still pass the prevAction in, so that anything which wasn't snapshotted yet (because no Notes
-		// happened to get trimmed last time) can get snapshotted now.
-		else {
-			noteRow->setLength(modelStack, newLength, prevAction, oldPos,
-			                   hadIndependentPlayPosBefore); // Might call resumePlayback() too.
+	const std::optional<deluge::project::NoteRowAddress> address = deluge::edits::noteRowAddressFor(*modelStack);
+	if (!address) {
+		return;
+	}
+	deluge::edits::Context noteCtx{*currentSong, currentSong->project};
+	// Read before a revert below can move them
+	const std::pair<int32_t, bool> played{modelStack->getLastProcessedPos(), noteRow->hasIndependentPlayPos()};
+	// Lengthening into what this run of turns trimmed: the run is undone first, chopped notes and automation back
+	const bool resumed = deluge::edits::resume_trimmed_run(noteCtx, *address, newLength);
+	if (resumed
+	    && (noteRow->loopLengthIfIndependent() == newLength
+	        || (!noteRow->loopLengthIfIndependent() && clip->loopLength() == newLength))) {
+		// The revert reached the length: play the row on, as its length changes otherwise do
+		if (playbackHandler.isEitherClockActive() && modelStack->song->isClipActive(clip)) {
+			noteRow->resumePlayback(modelStack, true);
 		}
 	}
-
 	else {
-editLengthWithNewAction:
-		deluge::edits::Context noteCtx{*currentSong, currentSong->project};
-		deluge::edits::SetNoteRowLength lengthEdit{deluge::edits::noteRowAddressFor(*modelStack), newLength, oldPos,
-		                                           hadIndependentPlayPosBefore, modelStack};
-		if (deluge::edits::apply(noteCtx, lengthEdit) != Error::NONE) {
-ramError:
-			display->displayError(Error::INSUFFICIENT_RAM);
-			if (didSecretUndo) {
-				// Need to do the resumePlayback that we blocked happening during the revert()
-				if (playbackHandler.isEitherClockActive() && modelStack->song->isClipActive(clip)) {
-					noteRow->resumePlayback(modelStack, true);
-				}
+		deluge::edits::SetNoteRowLength lengthEdit{*address, newLength, played};
+		const Error error = deluge::edits::apply(noteCtx, lengthEdit,
+		                                         deluge::edits::StepOpening{.type = ActionType::NOTEROW_LENGTH_EDIT,
+		                                                                    .addition = ActionAddition::ALLOWED,
+		                                                                    .join_same_scope_only = true});
+		if (error != Error::NONE) {
+			display->displayError(error);
+			if (resumed && playbackHandler.isEitherClockActive() && modelStack->song->isClipActive(clip)) {
+				noteRow->resumePlayback(modelStack, true);
 			}
 			return;
 		}

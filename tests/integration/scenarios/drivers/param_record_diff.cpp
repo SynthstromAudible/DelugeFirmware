@@ -514,10 +514,12 @@ void shiftWhileRecordingCase(InstrumentClip* clip, ModelStackWithAutoParam* lane
 	const int32_t len = clip->loopLength();
 	recordAt(lane, 300000000, len / 8);
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
-	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	deluge::edits::ShiftClip shift{deluge::edits::clipAddressFor(*clip), len / 4, true, true,
-	                               setupModelStackWithTimelineCounter(memory, currentSong, clip)};
-	const bool applied = deluge::edits::apply(ctx, shift) == Error::NONE;
+	deluge::edits::ShiftClip shift{deluge::edits::clipAddressFor(*clip).value_or(deluge::project::ClipAddress{}),
+	                               len / 4, true, true};
+	const bool applied = deluge::edits::apply(ctx, shift,
+	                                          deluge::edits::StepOpening{.type = ActionType::CLIP_HORIZONTAL_SHIFT,
+	                                                                     .addition = ActionAddition::ALLOWED})
+	                     == Error::NONE;
 	renderBlockStart();
 	recordAt(lane, 600000000, len * 7 / 8);
 	const bool kept =

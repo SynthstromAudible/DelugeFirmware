@@ -1,5 +1,5 @@
 /*
- * Copyright © 2020-2023 Synthstrom Audible Limited
+ * Copyright © 2026 Synthstrom Audible Limited
  *
  * This file is part of The Synthstrom Audible Deluge Firmware.
  *
@@ -15,19 +15,22 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+#include "model/project_bridge/row_target.h"
 
-#include "model/consequence/consequence.h"
-#include <cstdint>
+#include "model/clip/instrument_clip.h"
+#include "model/note/note_row.h"
+#include "model/project_bridge/row_stack.h"
 
-class ConsequenceClipHorizontalShift final : public Consequence {
-public:
-	ConsequenceClipHorizontalShift(int32_t newAmount, bool newShiftAutomation, bool newShiftSequenceAndMPE);
-	Error revert(TimeType time, ModelStack* modelStack) override;
-	/// @return Its own bytes: it holds nothing else.
-	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
+namespace deluge::bridge {
 
-	int32_t amount;
-	bool shiftAutomation;
-	bool shiftSequenceAndMPE;
-};
+std::optional<RowTarget> row_target(::Song& song, project::NoteRowAddress address) {
+	::InstrumentClip* clip = instrument_clip_at(song, address.clip);
+	int32_t index = 0;
+	::NoteRow* row = clip != nullptr ? clip->find_row(address.row, &index) : nullptr;
+	if (row == nullptr) {
+		return std::nullopt;
+	}
+	return RowTarget{.clip = clip, .row = row, .index = index, .y = clip->getNoteRowId(row, index), .address = address};
+}
+
+} // namespace deluge::bridge

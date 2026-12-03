@@ -54,10 +54,7 @@
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
-#include "model/consequence/consequence_instrument_clip_multiply.h"
 #include "model/consequence/consequence_note_array_change.h"
-#include "model/consequence/consequence_note_row_horizontal_shift.h"
-#include "model/consequence/consequence_note_row_length.h"
 #include "model/consequence/consequence_note_row_mute.h"
 #include "model/drum/drum.h"
 #include "model/drum/midi_drum.h"
@@ -1491,11 +1488,15 @@ bool AutomationView::handleBackAndHorizontalEncoderButtonComboAction(Clip* clip,
 
 		if (modelStackWithNoteRow->getNoteRowAllowNull()) {
 			// don't clear automation, do clear notes and mpe
-			deluge::edits::Context clearCtx{*currentSong, currentSong->project};
-			deluge::edits::ClearNoteRow clearEdit{deluge::edits::noteRowAddressFor(*modelStackWithNoteRow),
-			                                      /*clearAutomation=*/false, /*clearSequenceAndMPE=*/true,
-			                                      modelStackWithNoteRow};
-			deluge::edits::apply(clearCtx, clearEdit);
+			if (const std::optional<deluge::project::NoteRowAddress> address =
+			        deluge::edits::noteRowAddressFor(*modelStackWithNoteRow)) {
+				deluge::edits::Context clearCtx{*currentSong, currentSong->project};
+				deluge::edits::ClearNoteRow clearEdit{*address, /*clearAutomation=*/false,
+				                                      /*clearSequenceAndMPE=*/true};
+				(void)deluge::edits::apply(clearCtx, clearEdit,
+				                           deluge::edits::StepOpening{.type = ActionType::CLIP_CLEAR,
+				                                                      .addition = ActionAddition::NOT_ALLOWED});
+			}
 
 			display->displayPopup(l10n::get(l10n::String::STRING_FOR_NOTES_CLEARED));
 		}

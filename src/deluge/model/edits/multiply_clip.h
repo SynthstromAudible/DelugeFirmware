@@ -1,37 +1,55 @@
 #pragma once
 
-#include "model/edits/edit.h"
+#include "model/edits/reversible_edit.h"
+#include "model/note/note_vector.h"
 #include "project/clip_address.h"
-#include <optional>
+#include "project/topology/ids.h"
 
-class ModelStackWithTimelineCounter;
-class Action;
+#include <cstdint>
+#include <expected>
+#include <optional>
+#include <vector>
 
 namespace deluge::edits {
 
-/// @brief Double an instrument clip's length, duplicating its content (CLIP_MULTIPLY).
-///
-/// apply() opens the Action, records the ConsequenceInstrumentClipMultiply BEFORE the mutation (redo ordering),
-/// then doubles the clip. The caller owns the max-length guard, the zoom, and the popup; action() exposes the
-/// created Action so the view can stamp the Action's AFTER zoom/scroll view-state.
-class MultiplyClip final : public Edit {
+/// @brief Doubles an instrument clip's length, its notes and automation repeated into the new half.
+class MultiplyClip final : public ReversibleEdit {
 public:
-	/// @param address     Durable clip address (nullopt if unaddressable).
-	/// @param engineStack Borrowed stack naming the clip to double; must outlive apply().
-	MultiplyClip(std::optional<project::ClipAddress> address, ModelStackWithTimelineCounter* engineStack)
-	    : address_(address), engineStack_(engineStack) {}
+	/// @param clip The clip.
+	explicit MultiplyClip(project::ClipAddress clip) : clip_(clip) {}
 
-	/// @copydoc Edit::apply
-	Error apply(Context& ctx) override;
-
-	/// @brief The Action this Edit opened, so the caller can stamp its AFTER view-state.
-	/// @return The Action, or nullptr if none was opened (before apply(), or on failure to open).
-	[[nodiscard]] Action* action() const { return action_; }
+	/// @return UnmultiplyClip of the clip's rows' notes before; Error::BUG for a clip that is gone or not an
+	///         instrument clip.
+	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
+	/// @return Its own bytes.
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
 
 private:
-	std::optional<project::ClipAddress> address_;
-	ModelStackWithTimelineCounter* engineStack_; ///< Engine borrow.
-	Action* action_ = nullptr;
+	project::ClipAddress clip_;
+};
+
+/// @brief Undoes a MultiplyClip: each row's notes as they were, then the clip and its rows of their own length halved.
+///        Its inverse doubles the clip again, repeating its automation as the multiply did.
+class UnmultiplyClip final : public ReversibleEdit {
+public:
+	/// @brief One row's notes before the multiply.
+	struct RowNotes {
+		project::NoteRowId row; ///< The row.
+		NoteVector notes;       ///< Its notes.
+	};
+
+	/// @param clip The clip.
+	/// @param rows Its rows' notes before the multiply, taken.
+	UnmultiplyClip(project::ClipAddress clip, std::vector<RowNotes>&& rows) : clip_(clip), rows_(std::move(rows)) {}
+
+	/// @return MultiplyClip of the clip; Error::BUG for a clip that is gone.
+	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
+	/// @return Its own bytes and its notes'.
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override;
+
+private:
+	project::ClipAddress clip_;
+	std::vector<RowNotes> rows_;
 };
 
 } // namespace deluge::edits

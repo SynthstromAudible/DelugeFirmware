@@ -1385,14 +1385,35 @@ NoteRow InstrumentClip::detachNoteRowAtIndex(int32_t index) {
 	return row;
 }
 
-NoteRow* InstrumentClip::attachNoteRow(NoteRow&& row) {
+NoteRow* InstrumentClip::attachNoteRow(NoteRow&& row, std::optional<deluge::project::NoteRowId> id) {
 	const auto at = static_cast<int32_t>(std::distance(noteRows.begin(), noteRows.lower_bound(row.y())));
 	if (!noteRows.insertAt(at)) {
 		return nullptr;
 	}
 	noteRows[at] = std::move(row);
 	bindNoteRowStructure(noteRows[at]);
+	if (id && noteRows[at].docNoteRow_ != nullptr) {
+		noteRows[at].docNoteRow_->row_id = *id; // the row it was: undo records naming it find it again
+	}
 	return &noteRows[at];
+}
+
+NoteRow* InstrumentClip::make_row_at(int32_t y, deluge::project::NoteRowId id) {
+	if (output != nullptr && output->type == OutputType::KIT) {
+		return nullptr; // a kit row comes back with its drum, by its own Edit
+	}
+	if (getNoteRowForYNote(y) != nullptr) {
+		return nullptr; // another row holds the y: never two rows at one
+	}
+	NoteRow* row = noteRows.insertNoteRowAtY(y);
+	if (row == nullptr) {
+		return nullptr;
+	}
+	bindNoteRowStructure(*row);
+	if (row->docNoteRow_ != nullptr) {
+		row->docNoteRow_->row_id = id; // the id the undo record names
+	}
+	return row;
 }
 
 // Returns false in rare case that there wasn't enough ram to do this
@@ -1446,7 +1467,7 @@ std::expected<bool, Error> InstrumentClip::replaceMusicalMode(const ScaleChange&
                                                               ModelStackWithTimelineCounter* modelStack,
                                                               deluge::music::AccidentalHandling accidentalHandling,
                                                               int32_t pendingTranspose,
-                                                              std::vector<NoteRow>* detached) {
+                                                              std::vector<DetachedRow>* detached) {
 	if (!isScaleModeClip()) {
 		return false;
 	}
@@ -1526,7 +1547,8 @@ void InstrumentClip::transpose(int32_t semitones, ModelStackWithTimelineCounter*
 }
 
 bool InstrumentClip::nudgeNotesVertically(int32_t direction, VerticalNudgeType type,
-                                          ModelStackWithTimelineCounter* modelStack, std::vector<NoteRow>* detached) {
+                                          ModelStackWithTimelineCounter* modelStack,
+                                          std::vector<DetachedRow>* detached) {
 	// This method transposes every note row by up to an octave per call, currently
 	// used by the "hold and turn vertical encoder" and "shift + hold and turn
 	// vertical encoder" shortcuts. Returns false, changing nothing, if the clip holds no
@@ -1660,9 +1682,10 @@ bool InstrumentClip::nudgeNotesVertically(int32_t direction, VerticalNudgeType t
 		// again, whatever the output type, so drop it rather than let it drift further
 		// out. That's what drains the stale rows described above.
 		if (thisNoteRow->hasNoNotes() && (newYNote < 0 || newYNote > kMaxMIDIValue)) {
+			const std::optional<deluge::project::NoteRowId> id = thisNoteRow->row_id();
 			NoteRow taken = detachNoteRowAtIndex(i);
 			if (detached != nullptr) {
-				detached->push_back(std::move(taken)); // undo brings it back
+				detached->push_back(DetachedRow{.row = std::move(taken), .id = id}); // undo brings it back, as it was
 			}
 			continue;
 		}
