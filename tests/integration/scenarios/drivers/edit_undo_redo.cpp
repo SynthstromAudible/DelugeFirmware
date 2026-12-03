@@ -13,6 +13,7 @@
 // NOT doc()->current_value (undo does not restore the store scalar).
 
 #include "gui/ui/shell_host/session_model.h"
+#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/audio_clip_root.h"
@@ -1429,7 +1430,7 @@ void clipShiftTarget(Song* song) {
 		return;
 	}
 	std::fprintf(io.out, "# target clip-shift\n");
-	song->setCurrentClip(clip); // ConsequenceClipHorizontalShift::revert resolves the clip via getCurrentClip()
+	song->setCurrentClip(clip);
 
 	alignas(ModelStackWithAutoParam) char mem[MODEL_STACK_MAX_SIZE]{};
 	ModelStackWithTimelineCounter* ms = setupModelStackWithTimelineCounter(mem, song, clip);
@@ -1438,9 +1439,14 @@ void clipShiftTarget(Song* song) {
 	actionLogger.firstAction[BEFORE] = nullptr;
 	actionLogger.firstAction[AFTER] = nullptr;
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
-	deluge::edits::ShiftClip edit{deluge::edits::clipAddressFor(*clip), /*shiftAmount=*/3,
-	                              /*shiftAutomation=*/false, /*shiftSequenceAndMPE=*/true, ms};
-	check(apply_checked(ctx, edit) == Error::NONE, "clip-shift: apply succeeds");
+	deluge::edits::ShiftClip edit{deluge::edits::clipAddressFor(*clip).value_or(deluge::project::ClipAddress{}),
+	                              /*shiftAmount=*/3, /*shiftAutomation=*/false, /*shiftSequenceAndMPE=*/true};
+	check(apply_checked(ctx, edit,
+	                    deluge::edits::StepOpening{.type = ActionType::CLIP_HORIZONTAL_SHIFT,
+	                                               .addition = ActionAddition::ALLOWED,
+	                                               .join_same_scope_only = true})
+	          == Error::NONE,
+	      "clip-shift: apply succeeds");
 	checkLanesPublished(__LINE__);
 	check(edit.shifted(), "clip-shift: the engine reported a shift");
 	check(notePositions(noteRow) != before, "clip-shift: note positions changed");
@@ -1539,13 +1545,18 @@ void clipMultiplyTarget(Song* song) {
 	actionLogger.firstAction[BEFORE] = nullptr;
 	actionLogger.firstAction[AFTER] = nullptr;
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
-	deluge::edits::MultiplyClip edit{deluge::edits::clipAddressFor(*clip), ms};
-	check(apply_checked(ctx, edit) == Error::NONE, "clip-multiply: apply succeeds");
+	deluge::edits::MultiplyClip edit{deluge::edits::clipAddressFor(*clip).value_or(deluge::project::ClipAddress{})};
+	check(apply_checked(
+	          ctx, edit,
+	          deluge::edits::StepOpening{.type = ActionType::CLIP_MULTIPLY, .addition = ActionAddition::NOT_ALLOWED})
+	          == Error::NONE,
+	      "clip-multiply: apply succeeds");
 	checkLanesPublished(__LINE__);
 	check(clip->loopLength() == lenBefore * 2, "clip-multiply: length doubled");
 	// Content is duplicated into the new second half; exact doubling isn't guaranteed (boundary notes /
 	// independent-length rows), so assert it grew and rely on undo for the exact-restoration invariant.
 	check(totalNotes(clip) >= notesBefore, "clip-multiply: content duplicated (grew)");
+	const int32_t notesAfter = totalNotes(clip);
 	revert_checked(BEFORE, false, false);
 	checkLanesPublished(__LINE__);
 	check(clip->loopLength() == lenBefore, "clip-multiply: undo restores length");
@@ -1553,7 +1564,72 @@ void clipMultiplyTarget(Song* song) {
 	revert_checked(AFTER, false, false);
 	checkLanesPublished(__LINE__);
 	check(clip->loopLength() == lenBefore * 2, "clip-multiply: redo re-doubles");
+	check(totalNotes(clip) == notesAfter, "clip-multiply: redo repeats the notes again");
+	revert_checked(BEFORE, false, false);
 
+	song->setCurrentClip(nullptr);
+}
+
+/// A clip shift names its clip: undone while another clip is current, the clip it was made on shifts back and the
+/// current one is untouched; the shell host's shift of a clip that is not current shifts that clip.
+void clipShiftByIdTarget(Song* song) {
+	InstrumentClip* shifted = nullptr;
+	InstrumentClip* other = nullptr;
+	for (Clip* cl : song->live.clips.session_clips) {
+		if (cl->type != ClipType::INSTRUMENT || cl->output == nullptr || cl->output->type == OutputType::AUDIO
+		    || !deluge::edits::clipAddressFor(*cl).has_value()) {
+			continue;
+		}
+		auto* ic = static_cast<InstrumentClip*>(cl);
+		if (totalNotes(ic) == 0) {
+			continue;
+		}
+		(shifted == nullptr ? shifted : other) = ic;
+		if (other != nullptr) {
+			break;
+		}
+	}
+	if (other == nullptr) {
+		std::fprintf(io.out, "# no-two-clips-for-shift-by-id\n");
+		return;
+	}
+	std::fprintf(io.out, "# target clip-shift-by-id\n");
+	const auto positions = [](InstrumentClip* clip) {
+		std::vector<int32_t> all;
+		for (NoteRow& row : clip->noteRows) {
+			for (const Note& note : row.notes) {
+				all.push_back(note.pos);
+			}
+		}
+		return all;
+	};
+	const std::vector<int32_t> shiftedBefore = positions(shifted);
+	const std::vector<int32_t> otherBefore = positions(other);
+	const deluge::project::ClipAddress address{shifted->id()};
+
+	// The gesture's shift, then another clip current, then undo
+	actionLogger.deleteAllLogs();
+	song->setCurrentClip(shifted);
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	deluge::edits::ShiftClip edit{address, 3, false, true};
+	(void)apply_checked(ctx, edit,
+	                    deluge::edits::StepOpening{.type = ActionType::CLIP_HORIZONTAL_SHIFT,
+	                                               .addition = ActionAddition::ALLOWED,
+	                                               .join_same_scope_only = true});
+	song->setCurrentClip(other);
+	revert_checked(BEFORE, false, false);
+	check(positions(shifted) == shiftedBefore, "clip shift by id: undo shifts back the clip it was made on");
+	check(positions(other) == otherBefore, "clip shift by id: and leaves the current clip untouched");
+
+	// The shell host's shift of a clip that is not current
+	actionLogger.deleteAllLogs();
+	song->setCurrentClip(other);
+	(void)deluge::gui::shell_host::clip_writes().shift_clip_horizontally(address, 3);
+	check(positions(shifted) != shiftedBefore, "clip shift by id: the shell host shifts the clip it names");
+	check(positions(other) == otherBefore, "clip shift by id: not the current one");
+	revert_checked(BEFORE, false, false);
+	check(positions(shifted) == shiftedBefore, "clip shift by id: and its undo shifts it back");
+	actionLogger.deleteAllLogs();
 	song->setCurrentClip(nullptr);
 }
 
@@ -4581,6 +4657,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	nudgeTarget(song);
 	noteRowGoneTarget(song);
 	noteRunTarget(song);
+	clipShiftByIdTarget(song);
 	clipShiftTarget(song);
 	clipClearTarget(song);
 	clipMultiplyTarget(song);

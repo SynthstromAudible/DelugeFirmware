@@ -50,7 +50,6 @@
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
-#include "model/consequence/consequence_instrument_clip_multiply.h"
 #include "model/consequence/consequence_note_array_change.h"
 #include "model/drum/drum.h"
 #include "model/drum/midi_drum.h"
@@ -1785,15 +1784,16 @@ void InstrumentClipView::doubleClipLengthAction() {
 		return;
 	}
 
-	// MultiplyClip opens the Action, records the ConsequenceInstrumentClipMultiply before the mutation, and
-	// doubles the clip. action() gives us the Action back to stamp its AFTER zoom/scroll (Action view-state).
-	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithTimelineCounter* modelStack =
-	    setupModelStackWithTimelineCounter(modelStackMemory, currentSong, getCurrentClip());
-	deluge::edits::Context clipCtx{*currentSong, currentSong->project};
-	deluge::edits::MultiplyClip multiplyEdit{deluge::edits::clipAddressFor(*getCurrentClip()), modelStack};
-	deluge::edits::apply(clipCtx, multiplyEdit);
-	Action* action = multiplyEdit.action();
+	// One step, which the view stamps with its zoom and scroll after (the step's view state)
+	Action* action = nullptr;
+	if (const std::optional<deluge::project::ClipAddress> address = deluge::edits::clipAddressFor(*getCurrentClip())) {
+		deluge::edits::Context clipCtx{*currentSong, currentSong->project};
+		deluge::edits::MultiplyClip multiplyEdit{*address};
+		(void)deluge::edits::apply(
+		    clipCtx, multiplyEdit,
+		    deluge::edits::StepOpening{.type = ActionType::CLIP_MULTIPLY, .addition = ActionAddition::NOT_ALLOWED},
+		    &action);
+	}
 
 	zoomToMax(false);
 

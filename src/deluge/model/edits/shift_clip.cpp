@@ -1,48 +1,28 @@
 #include "model/edits/shift_clip.h"
 
-#include "memory/heaps.h" // alloc_sdram
-#include "model/action/action.h"
-#include "model/action/action_logger.h"
 #include "model/clip/clip.h"
-#include "model/consequence/consequence_clip_horizontal_shift.h"
 #include "model/model_stack.h"
+#include "model/song/song.h"
 
 namespace deluge::edits {
 
-Error ShiftClip::apply(Context& /*ctx*/) {
-	auto* clip = static_cast<Clip*>(engineStack_->getTimelineCounter());
-
-	shifted_ = clip->shiftHorizontally(engineStack_, shiftAmount_, shiftAutomation_, shiftSequenceAndMPE_);
+std::expected<Inverse, Error> ShiftClip::apply(Context& ctx) {
+	::Clip* clip = ctx.song.clipForId(clip_.clip_id);
+	if (clip == nullptr) {
+		return std::unexpected(Error::BUG);
+	}
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, &ctx.song, clip);
+	shifted_ = clip->shiftHorizontally(stack, shiftAmount_, shiftAutomation_, shiftSequenceAndMPE_);
 	if (!shifted_) {
-		return Error::NONE; // Nothing moved; the caller bails without rendering or recording.
+		return std::unexpected(Error::UNSPECIFIED); // nothing moved: no step
 	}
+	return make_inverse<ShiftClip>(clip_, -shiftAmount_, shiftAutomation_, shiftSequenceAndMPE_);
+}
 
-	// Undo record: extend a matching open Action's Consequence amount; else reuse a matching consequence-less Action or
-	// open a new one, and add a fresh Consequence.
-	Action* action = actionLogger.firstAction[BEFORE];
-	const bool matchingAction = action != nullptr && action->type == ActionType::CLIP_HORIZONTAL_SHIFT
-	                            && action->openForAdditions && action->currentClip == clip;
-
-	if (matchingAction && action->firstConsequence != nullptr) {
-		static_cast<ConsequenceClipHorizontalShift*>(action->firstConsequence)->amount += shiftAmount_;
-		return Error::NONE;
-	}
-	// Need a fresh Consequence: reuse the matching (consequence-less) Action, else open a new one.
-	if (!matchingAction) {
-		action = actionLogger.getNewAction(ActionType::CLIP_HORIZONTAL_SHIFT, ActionAddition::NOT_ALLOWED);
-	}
-	if (action != nullptr) {
-		void* consMemory = deluge::memory::alloc_sdram(sizeof(ConsequenceClipHorizontalShift));
-		if (consMemory != nullptr) {
-			auto* consequence =
-			    new (consMemory) ConsequenceClipHorizontalShift(shiftAmount_, shiftAutomation_, shiftSequenceAndMPE_);
-			action->addConsequence(consequence);
-		}
-		else {
-			actionLogger.note_record_failed();
-		}
-	}
-	return Error::NONE;
+bool ShiftClip::absorb(ReversibleEdit& newer) {
+	shiftAmount_ += static_cast<ShiftClip&>(newer).shiftAmount_;
+	return true;
 }
 
 } // namespace deluge::edits
