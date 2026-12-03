@@ -93,8 +93,9 @@ using deluge::ui::shell::ButtonId;
 using deluge::ui::widgets::core::EncoderRole;
 
 /// @brief Which song a case plays on. Each has notes on three rows of its one instrument clip, and an audio clip after
-///        it in the session for the transition cases. `KIT_AFFECT_ENTIRE` is the kit with its clip's affect-entire on.
-enum class SongKind : uint8_t { SYNTH, KIT, KIT_AFFECT_ENTIRE, MIDI };
+///        it in the session for the transition cases. `KIT_AFFECT_ENTIRE` is the kit with its clip's affect-entire on;
+///        `CV` drives a CV instrument.
+enum class SongKind : uint8_t { SYNTH, KIT, KIT_AFFECT_ENTIRE, MIDI, CV };
 
 /// @brief Where a case begins: in the instrument clip view, in the automation view's overview of the clip, in the
 ///        session (either layout), or in the arranger with the instrument clip (`ARRANGER`) or the audio clip
@@ -408,7 +409,10 @@ struct Rig {
 		deluge::gui::session_model::restart_track_hues();
 		Song* const previous = f.song;
 		const bool kit = kind == SongKind::KIT || kind == SongKind::KIT_AFFECT_ENTIRE;
-		f = kind == SongKind::MIDI ? spec::make_midi_song() : kit ? spec::make_kit_song() : spec::make_synth_song();
+		f = kind == SongKind::MIDI ? spec::make_midi_song()
+		    : kind == SongKind::CV ? spec::make_cv_song()
+		    : kit                  ? spec::make_kit_song()
+		                           : spec::make_synth_song();
 		if (kit) {
 			for (int32_t i = 0; i < 3; ++i) {
 				(void)spec::add_drum<SoundDrum>(f);
