@@ -1274,11 +1274,12 @@ std::span<const Case> float_pool_warp_list() {
 /// @brief The float instrument list.
 std::span<const Case> float_instrument_list() {
 	static const auto float_instrument = [] {
-		CaseArray<8> list;
+		CaseArray<9> list;
 		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
 		DELUGE_BENCH_CASE(list, fp_instrument_warp_1, (FloatInstrumentCase<1, true>{}));
 		DELUGE_BENCH_CASE(list, fp_instrument_warp_4, (FloatInstrumentCase<4, true>{}));
 		DELUGE_BENCH_CASE(list, fp_instrument_direct_4, (FloatInstrumentCase<4, false>{}));
+		DELUGE_BENCH_CASE(list, fp_instrument_direct_4_matrix, (FloatInstrumentCase<4, false, true>{}));
 		DELUGE_BENCH_CASE(list, fp_pool_warp_1, FloatWarpPoolCase<1>{});
 		DELUGE_BENCH_CASE(list, fp_pool_warp_4, FloatWarpPoolCase<4>{});
 		DELUGE_BENCH_CASE(list, delay_feedback_chain_analog, DelayFeedbackChainAnalogCase{});

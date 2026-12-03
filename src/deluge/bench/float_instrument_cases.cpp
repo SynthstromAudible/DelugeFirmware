@@ -111,6 +111,50 @@ using Direct = WarpInstrument<BenchHost>;
 	return state;
 }
 
+/// The plain state with 16 cables: every kind of source, a depth cable, an LFO on level.
+[[nodiscard]] Direct::State matrix_state() {
+	namespace mf = synth::matrix_float;
+	using ifp::WarpParam;
+	const auto param = [](WarpParam p) { return static_cast<uint16_t>(p); };
+	Direct::State state = plain_state();
+	auto& layer = state.layers[0];
+	const std::array<mf::Cable, 15> cables{{
+	    {.source = mf::Source::LFO_1, .target = param(WarpParam::CUTOFF), .slot = 1},
+	    {.source = mf::Source::LFO_2, .target = static_cast<uint16_t>(ifp::kLevelParam), .slot = 2},
+	    {.source = mf::Source::LFO_3, .target = param(WarpParam::SLOT1A_DEPTH), .slot = 3},
+	    {.source = mf::Source::LFO_4, .target = static_cast<uint16_t>(ifp::kPanParam), .slot = 4},
+	    {.source = mf::Source::MACRO_1, .to_depth = true, .target = 1, .slot = 5},
+	    {.source = mf::Source::NOTE, .target = param(WarpParam::CUTOFF), .slot = 6},
+	    {.source = mf::Source::MPE_X, .target = param(WarpParam::OSC2_TRANSPOSE), .slot = 7},
+	    {.source = mf::Source::RANDOM, .target = param(WarpParam::SLOT1B_DEPTH), .slot = 8},
+	    {.source = mf::Source::MACRO_2, .target = static_cast<uint16_t>(ifp::kLfoRateParam), .slot = 9},
+	    {.source = mf::Source::VELOCITY, .target = param(WarpParam::RESONANCE), .slot = 10},
+	    {.source = mf::Source::MPE_Z, .target = static_cast<uint16_t>(ifp::kLevelParam), .slot = 11},
+	    {.source = mf::Source::UNISON, .target = static_cast<uint16_t>(ifp::kPanParam), .slot = 12},
+	    {.source = mf::Source::MACRO_3, .target = param(WarpParam::NOISE_LEVEL), .slot = 13},
+	    {.source = mf::Source::LFO_1, .target = param(WarpParam::OSC1_LEVEL), .slot = 14, .curve = 0.5f},
+	    {.source = mf::Source::MACRO_4, .to_depth = true, .target = 2, .slot = 15},
+	}};
+	for (const mf::Cable& c : cables) {
+		layer.cables[layer.cable_count++] = c;
+	}
+	return state;
+}
+
+/// The matrix state's depth and macro params: every slot a little, every macro half way.
+[[nodiscard]] std::array<plugin::Event, 19> matrix_params() {
+	std::array<plugin::Event, 19> out{};
+	for (uint32_t k = 0; k < 15; ++k) {
+		out[k] = {.offset = 0,
+		          .body = plugin::ParamValue{.id = plugin::ParamId{ifp::kDepthParam + 1 + k}, .value = 0.1f}};
+	}
+	for (uint32_t k = 0; k < 4; ++k) {
+		out[15 + k] = {.offset = 0,
+		               .body = plugin::ParamValue{.id = plugin::ParamId{ifp::kMacroParam + k}, .value = 0.5f}};
+	}
+	return out;
+}
+
 /// The params set as the pool cases' controls set theirs: the slots' depths and the oscillators' levels.
 [[nodiscard]] std::array<plugin::Event, 4> params() {
 	const auto value = [](ifp::WarpParam p, float v) {
@@ -144,12 +188,17 @@ std::optional<plugin::clap::Hosted> hosted_storage;
 alignas(16) std::array<float, kMaxBlock> out_left{};
 alignas(16) std::array<float, kMaxBlock> out_right{};
 
-/// The setup's events: the params, then kParts notes (keys 60 …).
-template <std::size_t kParts>
-[[nodiscard]] plugin::EventList<8> setup_events() {
-	plugin::EventList<8> list;
+/// The setup's events: the params (and the matrix's with kMatrix), then kParts notes (keys 60 …).
+template <std::size_t kParts, bool kMatrix>
+[[nodiscard]] plugin::EventList<32> setup_events() {
+	plugin::EventList<32> list;
 	for (const plugin::Event& e : params()) {
 		std::ignore = list.push(e);
+	}
+	if constexpr (kMatrix) {
+		for (const plugin::Event& e : matrix_params()) {
+			std::ignore = list.push(e);
+		}
 	}
 	for (std::size_t p = 0; p < kParts; ++p) {
 		std::ignore = list.push(
@@ -161,17 +210,18 @@ template <std::size_t kParts>
 
 } // namespace
 
-template <std::size_t kParts, bool kViaClap>
-void FloatInstrumentCase<kParts, kViaClap>::setup(std::size_t n) {
+template <std::size_t kParts, bool kViaClap, bool kMatrix>
+void FloatInstrumentCase<kParts, kViaClap, kMatrix>::setup(std::size_t n) {
 	flush_.enable();
 	[[maybe_unused]] const auto flush = FloatBenchFlush::scope();
-	const plugin::EventList<8> events = setup_events<kParts>();
+	const plugin::EventList<32> events = setup_events<kParts, kMatrix>();
+	const Direct::State state = kMatrix ? matrix_state() : plain_state();
 	if constexpr (kViaClap) {
 		drop_direct();
 		hosted_storage.reset();
 		hosted_storage.emplace(
 		    *plugin::clap::Hosted::adopt(plugin::clap::make_plugin<WarpInstrument>(&kBenchClapHost, &kDescriptor)));
-		plugin::clap::ClapPlugin<WarpInstrument>::of(hosted_storage->plugin()).instrument().set_state(plain_state());
+		plugin::clap::ClapPlugin<WarpInstrument>::of(hosted_storage->plugin()).instrument().set_state(state);
 		std::ignore = hosted_storage->activate(44100.0, 1, static_cast<uint32_t>(n));
 		std::ignore = hosted_storage->start();
 		std::ignore = hosted_storage->process(static_cast<uint32_t>(n), events.events(), std::span{out_left}.first(n),
@@ -184,7 +234,7 @@ void FloatInstrumentCase<kParts, kViaClap>::setup(std::size_t n) {
 	else {
 		hosted_storage.reset();
 		Direct& inst = make_direct();
-		std::ignore = inst.set_state(plain_state());
+		std::ignore = inst.set_state(state);
 		std::ignore = inst.activate({.sample_rate = 44100.f, .max_block = static_cast<uint32_t>(n)}, bench_host);
 		inst.start_processing();
 		plugin::ProcessOut out{.left = std::span{out_left}.first(n), .right = std::span{out_right}.first(n)};
@@ -195,8 +245,8 @@ void FloatInstrumentCase<kParts, kViaClap>::setup(std::size_t n) {
 	}
 }
 
-template <std::size_t kParts, bool kViaClap>
-void FloatInstrumentCase<kParts, kViaClap>::block(std::size_t n) {
+template <std::size_t kParts, bool kViaClap, bool kMatrix>
+void FloatInstrumentCase<kParts, kViaClap, kMatrix>::block(std::size_t n) {
 	[[maybe_unused]] const auto flush = flush_.scope();
 	if constexpr (kViaClap) {
 		std::ignore = hosted_storage->process(static_cast<uint32_t>(n), {}, std::span{out_left}.first(n),
@@ -211,5 +261,6 @@ void FloatInstrumentCase<kParts, kViaClap>::block(std::size_t n) {
 template class FloatInstrumentCase<1, true>;
 template class FloatInstrumentCase<4, true>;
 template class FloatInstrumentCase<4, false>;
+template class FloatInstrumentCase<4, false, true>;
 
 } // namespace deluge::bench

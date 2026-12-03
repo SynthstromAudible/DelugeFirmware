@@ -191,7 +191,21 @@ cull rating, cull, voice count) and `deluge.budget-host` (admit, CPU pressure, t
 one, each hosted instrument as another (`processing/engines/cull_participants.h`). The same instrument builds as a
 desktop `.clap` (`tools/clap`), which clap-validator checks.
 
-What follows: the float mod matrix (F1b); the sound-level slot chain (F3); the drum engine and note groups (F4); the
+**The mod matrix** (`src/synth/matrix_float`, wired in `instruments/float/matrix.h` and `generation.h`): each layer
+routes sources onto any of its params by up to 16 cables, held in its state; their depths are params (16 depth slots,
+−1 to 1, a fraction of the destination's span). One rule: a param declares its mod space (`LINEAR` plain units, `LOG`
+octaves, `LEVEL` a level's square root) and scope (per part, or one for the layer); a cable adds depth × span ×
+its shaped source (polarity, invert, a power curve) in that space, then the value is clamped; a depth cable adds to
+another cable's depth, one level; an uncabled param is its value exactly. The host's `ParamMod` adds to a param's value
+as a knob moved. Sources: the note's own (velocity, note, MPE X/Y/Z, a random value fixed for the part, its place in
+its unison), four macros, and four LFOs, each its own kind (per layer or per part, free or restarted by a note, at its
+rate or a tempo division locked to the host's beat, seven computed shapes including the warbler). A layer pass each
+block evaluates the layer destinations (the LFO rates, later F3's slots) and the layer LFOs; a part pass, as the pool
+asks for a part's controls, evaluates the part's into a per-slot table the row's controls and the mix gains read
+(the mix gains glide across the block). The compiler (interaction tier) refuses routings it cannot make, and the
+codec refuses them. A new layer's one cable is velocity onto level (level · velocity²).
+
+What follows: the mod envelopes (F1b-2); the sound-level slot chain (F3); the drum engine and note groups (F4); the
 float instrument in a song, which needs P5-4's param state and P5-5's device kinds (F5); and the legacy instrument
 behind the same boundary, after P5-4 and ModelStack stage 2 (F6). See `TODO.md`.
 

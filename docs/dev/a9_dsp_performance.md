@@ -1224,6 +1224,39 @@ three rounds alternating with F2b's image (`74b7121d9`), n = 128, 2026-12-02:
 - **Room.** Four fade slots and one crossfade scratch bank (one width at a time, every width sharing it) double a
   four-voice warp pool's storage (22.7 KB → 45.4 KB).
 
+### The float mod matrix (F1b-1)
+
+Each layer evaluates its matrix once a block: a layer pass, then a part pass for each part as the pool asks for its
+controls; a part's modulated level and pan are its mix gains, which glide across the block. Medians of three rounds
+alternating with F2c's image (`6f3e0f41b`), n = 128, 2026-12-03:
+
+| case | F2c | F1b-1 | |
+|---|---|---|---|
+| fp_instrument_warp_1 (CLAP) | 660.76 | 672.73 | +1.8 % |
+| fp_instrument_direct_4 | 281.04 | 303.22 | +7.9 % |
+| fp_instrument_warp_4 (CLAP) | 282.48 | 305.67 | +8.2 % |
+| fp_instrument_direct_4_matrix (16 cables) | — | 318.62 | +5.1 % on direct_4 |
+| fp_pool_blep_1 | 91.66 | 90.12 | −1.7 % |
+| fp_pool_blep_4 | 40.53 | 43.29 | +6.8 % |
+| fp_voice_blep_sustain_poly4 | 47.97 | 46.13 | −3.8 % |
+| fp_pool_warp_4 | 264.96 | 264.35 | −0.2 % |
+
+- **The matrix's cost** at four voices with only the default cable (velocity onto level) is about 19 instructions a
+  voice-sample, some 2,400 a part a block: the part pass (its sources, its cabled destinations, the slot's values),
+  the row's values remapped, the mix gains read and stepped. Sixteen cables (the four LFOs, the note's sources,
+  macros, a depth cable, an LFO on level) add 5 %. Evaluating parts four to a NEON op, the spike's plan, would cut the
+  part pass; the per-part pass was kept for its simpler seam (the pool's one controls call per part).
+- **Three code-generation traps on the way**, each caught on the rig: the bank render left to the inliner went out of
+  line as the render paths grew, and its loop then reloaded its coefficients and spilled its state every sample (BLEP
+  Mono +22 %); a sink made outside the render function could not be proven to miss the bank (one render per width and
+  sink now, its loop forced inline, a buffer sink made there from the bank); and `copy_stepped`'s `std::apply` stayed out
+  of line, taking the loop's state copy by address, so every store in the loop could alias it (expanded by index now:
+  the BLEP voice slice 4 % faster, the pool's mix loops a third shorter). The mix glide steps a running gain (one add a
+  channel), 0 while the gains hold, so a steady gain stays exact.
+- **BLEP Poly4** (+7 %) runs fewer instructions than F2c's; the extra cycles are issue stalls of the loop's schedule.
+- **Room.** The `float_instrument` image has about 10 KB of on-chip room left; a second mix loop per width (a gliding
+  copy beside the steady one) did not fit.
+
 ## Float warp voice through the pool
 
 `float_pool_warp` list (`docs/dev/device_benchmarking.md`): the warp voice (`synth::fp::WarpStage`: osc 1 a saw with
