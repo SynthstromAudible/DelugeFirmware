@@ -41,9 +41,12 @@ void evaluate(const Program& program, ModScope scope, const Sources& sources, st
 		const uint8_t d = pass.cabled[k];
 		m[d] = program.dests[d].space.to_mod(bases[d]);
 	}
-	const int pooled = scope == ModScope::PART ? program.pooled : -1;
+	// The pool applies its cable only at a depth of exactly 1, where the envelope alone ends the part; else it is the
+	// evaluator's, like any cable
+	const int pooled =
+	    scope == ModScope::PART && program.pooled >= 0 && depth[program.pooled_slot] == 1.f ? program.pooled : -1;
 	if (pooled_depth != nullptr) {
-		*pooled_depth = pooled >= 0 ? depth[program.pooled_slot] : 0.f;
+		*pooled_depth = program.pooled >= 0 ? depth[program.pooled_slot] : 0.f;
 	}
 	for (std::size_t c = pass.num_depth; c < pass.num_depth + pass.num_param; ++c) {
 		if (static_cast<int>(c) == pooled) {

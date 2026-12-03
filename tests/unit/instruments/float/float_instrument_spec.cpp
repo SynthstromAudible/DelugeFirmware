@@ -889,6 +889,72 @@ describe float_instrument("the float instrument", ${
 		expect(peak(n.left, 2 * kBlock, 8 * kBlock)).to_be_greater_than(0.f);
 	});
 
+	it("keeps a layer-wide envelope running, at its params, through a new state that keeps its pool", _ {
+		namespace mf = deluge::synth::matrix_float;
+		auto st = with_cables({{.source = mf::Source::ENV_2, .target = static_cast<uint16_t>(kLevelParam), .slot = 1}});
+		st.layers[0].envelopes[1].scope = deluge::plugin::ModScope::LAYER;
+		Script s;
+		s[0] = {own(kDepthParam + 1, 1.f), own(kEnvParam + 5, 0.02f), own(kEnvParam + 7, 0.05f), own(kEnvParam + 8, 0.4f),
+		        note_on(0, 1, 60)};
+		DirectRig plain{st};
+		DirectRig edited{st};
+		const Run a = run(plain, s, 60);
+		Run b = run(edited, s, 30);
+		expect(edited.inst.set_state(st)).to_equal(true); // in its sustain: kept there, not dropped for a block
+		const Run rest = run(edited, {}, 30);
+		b.left.insert(b.left.end(), rest.left.begin(), rest.left.end());
+		expect(differing(b, a.left)).to_equal(std::size_t{0});
+	});
+
+	it("takes ENV 1's new kind into a held note from its stage: an AD has no sustain, so the note ends", _ {
+		DirectRig rig{state_of(routed_sound())};
+		Script s;
+		s[0] = {own(kEnvParam + 2, 0.01f), note_on(0, 1, 60)};
+		const Run before = run(rig, s, 20);
+		expect(before.ends.size()).to_equal(std::size_t{0});
+		Direct::State ad = state_of(routed_sound());
+		ad.layers[0].envelopes[0].kind = deluge::synth::matrix_float::EnvKind::AD;
+		expect(rig.inst.set_state(ad)).to_equal(true);
+		const Run after = run(rig, {}, 10);
+		expect(after.ends.size()).to_equal(std::size_t{1});
+	});
+
+	it("releases a note whose amp moves from a block envelope's hold to ENV 1's, after its note-off", _ {
+		Direct::State shaped = state_of(routed_sound());
+		shaped.layers[0].cables[1].curve = 0.001f; // ENV 1 per block: the amp holds, ignoring the gate-off
+		DirectRig rig{shaped};
+		Script s;
+		s[0] = {own(kEnvParam + 4, 0.5f), note_on(0, 1, 60)};
+		s[5] = {note_off(0, 1)};
+		const Run before = run(rig, s, 6);
+		expect(rig.inst.set_state(state_of(routed_sound()))).to_equal(true); // ENV 1 the pool's again, mid-release
+		const Run after = run(rig, {}, 400);
+		expect(before.ends.size() + after.ends.size()).to_equal(std::size_t{1}); // released in its new program, not stuck
+	});
+
+	it("ends a note with ENV 1's cable below depth 1 by a fade once ENV 1 rests, the block applying it", _ {
+		Script s;
+		s[0] = {own(kDepthParam + 15, 0.5f), own(kEnvParam + 4, 0.02f), note_on(0, 1, 60)};
+		s[10] = {note_off(0, 1)};
+		const Run r = both(state_of(routed_sound()), s, 40);
+		expect(r.paths_differ).to_equal(std::size_t{0});
+		expect(r.ends.size()).to_equal(std::size_t{1});
+		const std::size_t ended = r.end_blocks.empty() ? 0 : r.end_blocks[0];
+		expect(ended).to_be_greater_than(std::size_t{10 + 10}); // its 0.02 s release is 14 blocks
+		expect(ended).to_be_less_than(std::size_t{10 + 20});
+		// Half its gain does not follow the envelope: it holds there until ENV 1 rests, then fades out (the pool's fade),
+		// never cut: its last sounding samples are near 0
+		std::size_t last = 0;
+		for (std::size_t i = 0; i < r.left.size(); ++i) {
+			last = std::abs(r.left[i]) > 1e-6f ? i : last;
+		}
+		expect(last).to_be_greater_than(std::size_t{8});
+		expect(peak(r.left, last - 8, last + 1)).to_be_less_than(0.05f);
+		// Late in its release the block applies half the envelope: about half the sustained level is left
+		// (over windows of blocks: one block is shorter than the waveform's cycle)
+		expect(peak(r.left, 20 * kBlock, 24 * kBlock) / peak(r.left, 5 * kBlock, 9 * kBlock)).to_be_within(0.1f).of(0.5f);
+	});
+
 	it("keeps a layer LFO running through a new state that keeps its pool", _ {
 		namespace mf = deluge::synth::matrix_float;
 		const auto st = with_cables({{.source = mf::Source::LFO_1, .target = static_cast<uint16_t>(WarpParam::CUTOFF), .slot = 1}});

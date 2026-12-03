@@ -229,11 +229,13 @@ public:
 		shared_due_ = true;
 	}
 	/// @brief A part's own settings, which a controls callable that takes a third argument may set each block: when
-	/// `changed`, the part's stages with settings take `settings` before the block renders (an envelope from its
-	/// phase).
+	/// `changed`, the part's stages with settings take `settings` before the block renders (an envelope from its stage
+	/// and phase); with `release` too, their release hooks run again at once (a released part whose new program has a
+	/// release of its own).
 	struct PartSettings {
 		Settings settings{};
 		bool changed = false;
+		bool release = false;
 	};
 
 	/// @brief The sound's settings: a part takes the settings in effect at the edge that admits it (a note waiting for
@@ -991,17 +993,21 @@ private:
 			PartSettings mine{.settings = settings_};
 			controls(part, blocks, mine);
 			if (mine.changed) {
+				Lane lane = read_lane(bank, k);
 				[&]<std::size_t... I>(std::index_sequence<I...>) {
 					(
 					    [&] {
 						    if constexpr (has_settings<Stages>) {
-							    put(std::get<I>(bank.coefficients), k,
-							        coefficients_for<Stages>(std::get<I>(shared_), std::get<I>(mine.settings),
-							                                 part.on));
+							    std::get<I>(lane.coefficients) =
+							        coefficients_for<Stages>(std::get<I>(shared_), std::get<I>(mine.settings), part.on);
 						    }
 					    }(),
 					    ...);
 				}(std::index_sequence_for<Stages...>{});
+				if (mine.release) {
+					release_hooks(lane, 0);
+				}
+				write_lane(bank, k, lane);
 			}
 		}
 		else {

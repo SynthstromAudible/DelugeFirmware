@@ -145,6 +145,15 @@ void mark_pooled(const ModulatorScopes& scopes, Program& out) {
 	if (env1_cables == 1 && candidate >= 0) {
 		out.pooled = static_cast<int8_t>(candidate);
 		out.pooled_slot = pass.slot[static_cast<std::size_t>(candidate)];
+		int env1_reads = 0;
+		bool slot_reached = false;
+		for (const Program::Pass& p : out.pass) {
+			for (std::size_t c = 0; c < p.num_depth + p.num_param; ++c) {
+				env1_reads += static_cast<Source>(p.source[c]) == Source::ENV_1 ? 1 : 0;
+				slot_reached = slot_reached || (c < p.num_depth && p.target[c] == out.pooled_slot);
+			}
+		}
+		out.pooled_alone = env1_reads == 1 && !slot_reached;
 	}
 	for (const Program::Pass& p : out.pass) {
 		for (std::size_t c = p.num_depth; c < p.num_depth + p.num_param; ++c) {

@@ -29,8 +29,8 @@
 #include <tuple>
 
 /// @file
-/// @brief The warp engine as a float engine row: the warp source, an SVF and an envelope amplifier (its program the
-/// layer's ENV 1, per part).
+/// @brief The warp engine as a float engine row: the warp source, an SVF and an envelope amplifier (the program the
+/// instrument hands it: ENV 1's, or a gate).
 namespace deluge::instruments::fp {
 
 /// @brief The warp row's params, by id.

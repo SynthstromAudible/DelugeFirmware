@@ -14,7 +14,6 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
 
 // dsp::fp::EnvBank, the block stepper of an envelope's Program: against fp::Envelope at every block edge for each kind,
 // four lanes at once against four scalars, stages ending inside a block, retriggers, live changes, rest, and the
@@ -132,6 +131,50 @@ describe block_envelope_spec_body("the block envelope", ${
 			}
 		}
 		expect(worst).to_be_less_than(2e-5f);
+	});
+
+	it("matches fp::Envelope with curves either way, a retrigger, a stage ending mid-block and a live change", _ {
+		// Lane by lane against its own fp::Envelope: steep, gentle and inverted curves; a 30-sample decay (ending inside a
+		// block); a retrigger from 0 at block 50; at block 80 a new program (a longer decay, a lower sustain)
+		const auto with = [](mf::EnvSettings s, mf::EnvParams p) { return mf::env_program(s, p, kRate); };
+		const std::array<fp::Program, 4> first{
+		    with({.attack_curve = 8.f, .decay_curve = -3.f, .release_curve = 2.f}, kParams),
+		    with({.attack_curve = -6.f, .decay_curve = 0.f}, {.attack = 0.003f, .decay = 30.f / kRate, .sustain = 0.6f}),
+		    with({.retrigger = mf::EnvRetrigger::FROM_ZERO}, kParams),
+		    with({.kind = mf::EnvKind::AHD, .decay_curve = 12.f}, {.attack = 0.004f, .hold = 0.01f, .decay = 0.08f})};
+		std::array<fp::Program, 4> second = first;
+		second[0] = with({.attack_curve = 8.f, .decay_curve = -3.f, .release_curve = 2.f},
+		                 {.attack = 0.01f, .decay = 0.2f, .sustain = 0.2f, .release = 0.03f});
+		std::array<Mono<fp::Envelope>, 4> refs{};
+		Bank4 bank;
+		for (std::size_t l = 0; l < 4; ++l) {
+			refs[l].configure({.program = first[l]});
+			refs[l].on<&fp::Envelope::gate_on>();
+			fp::env_start(first[l], bank, l);
+		}
+		f32 worst = 0.f;
+		for (int32_t b = 0; b < 160; ++b) {
+			const bool changed = b >= 80;
+			if (b == 50) {
+				refs[2].on<&fp::Envelope::gate_on>();
+				fp::env_start(first[2], bank, 2);
+			}
+			if (b == 80) {
+				refs[0].configure({.program = second[0]});
+			}
+			for (std::size_t l = 0; l < 4; ++l) {
+				std::ignore = last_of(refs[l], 64);
+			}
+			fp::env_advance<Pack<f32, 4>>(changed ? second : first, bank, 64, kNoRelease);
+			for (std::size_t l = 0; l < 4; ++l) {
+				// After the live change, the per-sample envelope closes its gap over a few blocks
+				if (l == 0 && b >= 80 && b < 90) {
+					continue;
+				}
+				worst = std::max(worst, std::abs(bank.level.get(l) - refs[l].state().v));
+			}
+		}
+		expect(worst).to_be_less_than(5e-5f);
 	});
 
 	it("gives the scalar and the four-lane stepper the same bits", _ {

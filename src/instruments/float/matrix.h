@@ -132,6 +132,8 @@ inline constexpr std::array<plugin::FloatParam, kLayerParamCount> kLayerParams =
 /// @brief A layer's mod-matrix destinations for row @p R: the row's modulatable params (row_count of them), then
 /// level, pan, the four LFO rates (each the scope of its LFO in @p lfos), the parts' gain, and the envelopes' params
 /// (row_count + 7 + 5·envelope + stage, each the scope of its envelope in @p envelopes).
+static_assert(kMaxRowParams + 7 + 20 <= mf::kMaxDestinations, "a row's params and the layer's own fit");
+
 template <class R>
 struct LayerDestinations {
 	std::array<mf::Destination, mf::kMaxDestinations> dests{};

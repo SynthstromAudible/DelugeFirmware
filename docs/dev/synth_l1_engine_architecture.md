@@ -194,22 +194,33 @@ desktop `.clap` (`tools/clap`), which clap-validator checks.
 **The mod matrix** (`src/synth/matrix_float`, wired in `instruments/float/matrix.h` and `generation.h`): each layer
 routes sources onto any of its params by up to 16 cables, held in its state; their depths are params (16 depth slots,
 −1 to 1, a fraction of the destination's span). One rule: a param declares its mod space (`LINEAR` plain units, `LOG`
-octaves, `LEVEL` a level's square root) and scope (per part, or one for the layer); a cable adds depth × span ×
-its shaped source (polarity, invert, a power curve) in that space, then the value is clamped; a depth cable adds to
-another cable's depth, one level; an uncabled param is its value exactly. The host's `ParamMod` adds to a param's value
+octaves, `LEVEL` a level's square root, `SCALE` a factor) and scope (per part, or one for the layer); a cable adds
+depth × span × its shaped source (polarity, invert, a power curve) in that space, then the value is clamped; on a
+`SCALE` param (the layer's level, the parts' gain) each cable multiplies instead, by 1 + depth·(s − 1) (1 + depth·s
+for a bipolar reading), so two cables on a loudness never cancel; a depth cable adds to another cable's depth, one
+level; an uncabled param is its value exactly. The host's `ParamMod` adds to a param's value
 as a knob moved. Sources: the note's own (velocity, note, MPE X/Y/Z, a random value fixed for the part, its place in
-its unison), four macros, and four LFOs, each its own kind (per layer or per part, free or restarted by a note, at its
-rate or a tempo division locked to the host's beat, seven computed shapes including the warbler). A layer pass each
+its unison), four macros, four LFOs, each its own kind (per layer or per part, free or restarted by a note, at its
+rate or a tempo division locked to the host's beat, seven computed shapes including the warbler), and four envelopes
+(ADSR, AD, AHD or ASR, their curves, per part, opened by its note, or per layer, by its first held note, legato or
+not), whose times and levels are layer params like any other. A part's or a layer's four LFOs and four envelopes are
+each one NEON bank, a lane each: `dsp::fp::EnvBank` steps an envelope's `Program` a block at a time in closed form,
+sharing its curve and its stage rules (`stages.h`) with the per-sample `fp::Envelope`. A layer pass each
 block evaluates the layer destinations (the LFO rates, later F3's slots) and the layer LFOs; a part pass, as the pool
 asks for a part's controls, evaluates the part's into a per-slot table the row's controls and the mix gains read
 (the mix gains glide across the block). The compiler (interaction tier) refuses routings it cannot make, and the
-codec refuses them, as `set_state` does before it changes anything. A new layer's one cable is velocity onto its
-parts' gain (1 unmodulated; the mix multiplies it by the layer's level), so a part sounds at level · velocity² at any
-level. A row marks params a part takes only at its start (the warp row's envelope) `NO_MODULATION`: no cable reaches
-them. The layer LFOs live with the layer's pool, so a new state that keeps the pool keeps them running; an LFO
-restarts when its kind changes. A part LFO that runs free starts at its phase plus one drawn for the part.
+codec refuses them, as `set_state` does before it changes anything. A new layer's two cables are velocity (squared by
+its curve) and ENV 1 onto its parts' gain, so a part sounds at level · velocity² · ENV 1. Loudness is an ordinary
+target: the plain ENV 1 cable (a per-note ENV 1, unipolar, not inverted, uncurved, at depth 1) is applied by the pool's
+amp stage sample by sample, so attacks do not depend on the host's block; each part rebuilds its amp
+program from its own modulated ENV 1 params when they change (`PartSettings` in the pool's controls), so a knob, an
+LFO or velocity reach a held note; a part moves between ENV 1's program, a hold and a gate from the stage it is in. A
+shaped ENV 1 cable or one below depth 1, or another envelope on the gain, is applied per block like any cable; the instrument then ends a part when those envelopes rest, and with none on the gain a part ends a block
+after its note-off. The layer LFOs and envelopes live with the layer's pool, so a new state that keeps the pool keeps
+them running; one restarts when its kind changes. A part LFO that runs free starts at its phase plus one drawn for the
+part.
 
-What follows: the mod envelopes (F1b-2); the sound-level slot chain (F3); the drum engine and note groups (F4); the
+What follows: the sound-level slot chain (F3); the drum engine and note groups (F4); the
 float instrument in a song, which needs P5-4's param state and P5-5's device kinds (F5); and the legacy instrument
 behind the same boundary, after P5-4 and ModelStack stage 2 (F6). See `TODO.md`.
 

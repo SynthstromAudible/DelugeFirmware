@@ -43,7 +43,6 @@ struct PartInput {
 	float brightness = 0.f;  ///< 0 to 1 (MPE Y).
 	float pressure = 0.f;    ///< 0 to 1 (MPE Z).
 	bool released = false;   ///< Its note is off.
-	float amp_depth = 1.f;   ///< The amp envelope's depth (its matrix cable's): 1 shapes by it, 0 passes the gain.
 	uint32_t release_at = 0; ///< In the block its note goes off: the sample it goes off on.
 };
 
@@ -56,7 +55,7 @@ struct RowContext {
 /// @brief A float engine row.
 /// @details Chain is the pool's stages; Sound the code-path choices; Shared the pool's per-stage code paths, built from
 /// the sound and the params that live in it (shared_param); Settings what a part runs its amp envelope by, built from
-/// a program (the layer's ENV 1, per part); Blocks one part's block controls. params() are the
+/// the program the instrument hands it; Blocks one part's block controls. params() are the
 /// row's own, numbered from 0; values holds them by id. encode_sound and decode_sound write and read the sound in
 /// the instrument's state (decode keeps what the value lacks; false on a value it cannot read). prepare() builds what
 /// the row's voices read and no one else does yet (tables), once, off the audio tier; a second call does nothing.

@@ -28,7 +28,7 @@
 /// first. Immutable once compiled; it lives inline in the layer, no allocation.
 namespace deluge::synth::matrix_float {
 
-inline constexpr std::size_t kMaxDestinations = 48; ///< A layer's modulatable params.
+inline constexpr std::size_t kMaxDestinations = 64; ///< A layer's modulatable params: a row's and the layer's own.
 
 /// @brief One modulatable param of a layer.
 struct Destination {
@@ -72,11 +72,14 @@ struct Program {
 	std::array<f32, kMaxDestinations> span{};    ///< Its space's span.
 	uint8_t num_dests = 0;
 	uint32_t sources_read = 0; ///< Bit s for each source a cable reads.
-	/// The PART pass's cable applied in the pool, sample by sample, not in the evaluator: a per-note ENV 1 onto the
+	/// The PART pass's cable the pool applies, sample by sample, at a depth of exactly 1: a per-note ENV 1 onto the
 	/// pool's gain, unipolar, not inverted, uncurved, the only ENV 1 cable there; −1 for none. Its slot.
 	int8_t pooled = -1;
 	uint8_t pooled_slot = 0;
 	uint8_t gain_envs = 0; ///< Bit k for each envelope a cable the evaluator applies brings onto the pool's gain.
+	/// The pool's cable is ENV 1's only reader and no depth cable reaches its slot: while its depth is 1, nothing
+	/// reads ENV 1's block copy.
+	bool pooled_alone = false;
 
 	/// @brief Whether a cable reads @p s.
 	[[nodiscard]] bool reads(Source s) const { return (sources_read & (1U << static_cast<uint32_t>(s))) != 0; }

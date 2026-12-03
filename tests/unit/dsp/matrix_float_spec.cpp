@@ -189,7 +189,7 @@ describe matrix_float_spec_body("float mod matrix", ${
 		expect(part.values[0]).to_equal(12.f);
 		expect(part.values[3]).to_equal(kBases[3]);
 	});
-	it("pools a plain per-note ENV 1 cable on the pool's gain, not a shaped one, and reports its depth", _ {
+	it("pools a plain per-note ENV 1 cable on the pool's gain at depth 1, not a shaped one, and reports its depth", _ {
 		const std::array<mf::Destination, 2> dests{{
 		    {.id = 0x11A, .space = {.kind = ModSpace::SCALE, .min = 0.f, .max = 1.f}, .scope = ModScope::PART, .pool_gain = true},
 		    {.id = kCutoff, .space = {.kind = ModSpace::LOG, .min = 20.f, .max = 20000.f}, .scope = ModScope::PART},
@@ -223,8 +223,14 @@ describe matrix_float_spec_body("float mod matrix", ${
 		std::array<f32, 2> values = bases;
 		f32 depth = -1.f;
 		mf::evaluate(p, ModScope::PART, s, depths, bases, values, &depth);
-		expect(values[0]).to_equal(0.5f);
+		expect(values[0]).to_equal(0.5f * ((0.75f * 0.25f) + (1.f - 0.75f))); // below 1, the evaluator's
 		expect(depth).to_equal(0.75f);
+		depths[5] = 1.f;
+		values = bases;
+		mf::evaluate(p, ModScope::PART, s, depths, bases, values, &depth);
+		expect(values[0]).to_equal(0.5f); // at 1, the pool's: left out
+		expect(depth).to_equal(1.f);
+		expect(p.pooled_alone).to_equal(true);
 		expect(static_cast<int>(p.gain_envs)).to_equal(0);
 		// An ENV 2 cable on the gain is the evaluator's, and names its envelope
 		mf::Program q;
