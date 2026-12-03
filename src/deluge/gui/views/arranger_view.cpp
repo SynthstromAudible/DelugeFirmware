@@ -171,6 +171,13 @@ void scroll_rows_by(int32_t rows) {
 	                                                    persistent.arrangementYScroll + rows);
 }
 
+/// The arrangement scrolled horizontally to @p x_scroll ticks, as the arrangement scroll's host writes it.
+void scroll_to(int32_t x_scroll) {
+	const auto& persistent = currentSong->persistentView;
+	deluge::gui::shell_host::set_arrangement_navigation(x_scroll, persistent.xZoom[NAVIGATION_ARRANGEMENT],
+	                                                    persistent.arrangementYScroll);
+}
+
 } // namespace
 
 ArrangerView::ArrangerView() {
@@ -549,20 +556,10 @@ void ArrangerView::focusRegained() {
 }
 
 void ArrangerView::repopulateOutputsOnScreen(bool doRender) {
-	// First, clear out the Outputs onscreen
-	memset(outputsOnScreen, 0, sizeof(outputsOnScreen));
-
-	Output* output = currentSong->live.media.first_output;
-	int32_t row = 0 - currentSong->persistentView.arrangementYScroll;
-	while (output) {
-		if (row >= kDisplayHeight) {
-			break;
-		}
-		if (row >= 0) {
-			outputsOnScreen[row] = output;
-		}
-		row++;
-		output = output->next;
+	const auto rows = deluge::gui::shell_host::arrangement_rows().rows_on_screen();
+	for (int32_t y = 0; y < kDisplayHeight; ++y) {
+		const std::optional<deluge::project::TrackId> track = rows[static_cast<std::size_t>(y)];
+		outputsOnScreen[y] = track ? deluge::gui::shell_host::output_for(*track) : nullptr;
 	}
 
 	mustRedrawTickSquares = true;
@@ -1888,11 +1885,11 @@ bool ArrangerView::transitionToArrangementEditor() {
 	int32_t outputIndex = currentSong->getOutputIndex(output);
 	int32_t yDisplay = outputIndex - currentSong->persistentView.arrangementYScroll;
 	if (yDisplay < 0) {
-		currentSong->persistentView.arrangementYScroll += yDisplay;
+		scroll_rows_by(yDisplay);
 		yDisplay = 0;
 	}
 	else if (yDisplay >= kDisplayHeight) {
-		currentSong->persistentView.arrangementYScroll += (yDisplay - kDisplayHeight + 1);
+		scroll_rows_by(yDisplay - kDisplayHeight + 1);
 		yDisplay = kDisplayHeight - 1;
 	}
 
@@ -2667,20 +2664,14 @@ ActionResult ArrangerView::horizontalEncoderAction(int32_t offset) {
 			int32_t zoomMagnitude = -offset;
 
 			// Constrain to zoom limits
-			if (zoomMagnitude < 0) {
-				if (oldXZoom <= 3) {
-					return ActionResult::DEALT_WITH;
-				}
-				currentSong->persistentView.xZoom[NAVIGATION_ARRANGEMENT] >>= 1;
-			}
-			else {
-				if (oldXZoom >= getMaxZoom()) {
-					return ActionResult::DEALT_WITH;
-				}
-				currentSong->persistentView.xZoom[NAVIGATION_ARRANGEMENT] <<= 1;
+			if (zoomMagnitude < 0 ? oldXZoom <= 3 : oldXZoom >= getMaxZoom()) {
+				return ActionResult::DEALT_WITH;
 			}
 
 			int32_t oldScroll = currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT];
+			deluge::gui::shell_host::set_arrangement_navigation(
+			    oldScroll, static_cast<uint32_t>(zoomMagnitude < 0 ? oldXZoom >> 1 : oldXZoom << 1),
+			    currentSong->persistentView.arrangementYScroll);
 
 			int32_t newScroll;
 			uint32_t newZoom = currentSong->persistentView.xZoom[NAVIGATION_ARRANGEMENT];
@@ -2987,7 +2978,7 @@ void ArrangerView::setNoSubMode() {
 	// If we were dragging a clip instance left and have a negative scroll position, snap back to 0
 	if (currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW
 	    && currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT] < 0) {
-		currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT] = 0;
+		scroll_to(0);
 		uiNeedsRendering(this, 0xFFFFFFFF, 0);
 	}
 
@@ -3036,7 +3027,7 @@ void ArrangerView::graphicsRoutine() {
 						newScrollPos = 0;
 					}
 
-					currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT] = newScrollPos;
+					scroll_to(newScrollPos);
 					if (wasLessThanZero) {
 						autoScrollNumSquaresBehind = getSquareFromPos(actualCurrentPos);
 					}
@@ -3148,7 +3139,7 @@ void ArrangerView::autoScrollOnPlaybackEnd() {
 			// Otherwise, just jump sharply
 			else {
 sharpJump:
-				currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT] = newScrollPos;
+				scroll_to(newScrollPos);
 				uiNeedsRendering(this, 0xFFFFFFFF, 0);
 			}
 		}
@@ -3174,48 +3165,11 @@ bool ArrangerView::initiateXScroll(int32_t newScrollPos) {
 }
 
 uint32_t ArrangerView::getMaxLength() {
-
-	uint32_t maxEndPos = 0;
-	for (Output* thisOutput = currentSong->live.media.first_output; thisOutput; thisOutput = thisOutput->next) {
-
-		if (thisOutput->recordingInArrangement) {
-			int32_t livePos = arrangement.getLivePos();
-			if (livePos > 0) { // Only consider positive positions
-				maxEndPos = std::max(maxEndPos, static_cast<uint32_t>(livePos));
-			}
-		}
-
-		const InstanceList instances = instances_on(*thisOutput);
-		if (!instances.empty()) {
-			const InstanceView lastInstance = instances[instances.size() - 1];
-			uint32_t endPos = static_cast<uint32_t>(lastInstance.pos + lastInstance.length);
-			maxEndPos = std::max(maxEndPos, endPos);
-		}
-	}
-
-	return maxEndPos;
+	return static_cast<uint32_t>(deluge::gui::shell_host::arrangement_rows().length());
 }
 
 uint32_t ArrangerView::getMaxZoom() {
-	uint32_t max_length = getMaxLength();
-
-	if (max_length
-	    < (kDefaultArrangerZoom << currentSong->project.transport.inside_world_tick_magnitude) * kDisplayWidth) {
-		return (kDefaultArrangerZoom << currentSong->project.transport.inside_world_tick_magnitude);
-	}
-
-	uint32_t this_length = kDisplayWidth * 3;
-	while (this_length < max_length) {
-		this_length <<= 1;
-	}
-
-	if (this_length < (kMaxSequenceLength >> 1)) {
-		this_length <<= 1;
-	}
-
-	int32_t max_zoom = this_length >> kDisplayWidthMagnitude;
-
-	return max_zoom;
+	return deluge::gui::shell_host::arrangement_rows().max_zoom();
 }
 
 void ArrangerView::tellMatrixDriverWhichRowsContainSomethingZoomable() {

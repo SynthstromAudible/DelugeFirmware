@@ -1,12 +1,12 @@
 /// @file
 /// @brief The host's `ArrangementRows`: the arrangement read from the current song, its tracks by their outputs' ids
-///        and their instances as the arranger's render reads them, the extent from the arranger's own limits.
+///        and their instances as the arranger's render reads them, the extent and the zoom limit from the song's
+///        instances.
 
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "base/string_format.h"
 #include "definitions_cxx.hpp"
-#include "gui/views/arranger_view.h"
 #include "gui/views/view.h"
 #include "model/clip/clip.h"
 #include "model/instrument/cv_instrument.h"
@@ -45,6 +45,42 @@ namespace bind = deluge::ui::scenes::bind;
 		return bind::InstanceClip::EMPTY;
 	}
 	return clip->isArrangementOnlyClip() ? bind::InstanceClip::ARRANGEMENT_ONLY : bind::InstanceClip::SESSION;
+}
+
+/// @return Where @p song's arrangement ends, in ticks: the latest end of any track's last instance, or the play
+///         position where a track records into the arrangement and it lies past them.
+[[nodiscard]] int32_t arrangement_end(const ::Song& song) {
+	int32_t end = 0;
+	for (const ::Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
+		if (output->recordingInArrangement) {
+			end = std::max(end, arrangement.getLivePos());
+		}
+		const model::InstanceList instances = model::instances_of(song, *output);
+		if (!instances.empty()) {
+			const model::InstanceView last = instances[instances.size() - 1];
+			end = std::max(end, last.pos + last.length);
+		}
+	}
+	return end;
+}
+
+/// @return The widest zoom, in ticks a column, for an arrangement @p length ticks long whose song counts ticks at
+///         @p tick_magnitude: the default zoom while the arrangement fits a screen of it; otherwise three squares a
+///         column doubled until a screen holds the arrangement, doubled once more short of the sequence limit.
+[[nodiscard]] uint32_t widest_zoom(int32_t length, int32_t tick_magnitude) {
+	const uint32_t default_zoom = static_cast<uint32_t>(kDefaultArrangerZoom) << tick_magnitude;
+	const auto reach = static_cast<uint32_t>(length);
+	if (reach < default_zoom * kDisplayWidth) {
+		return default_zoom;
+	}
+	uint32_t screen = kDisplayWidth * 3;
+	while (screen < reach) {
+		screen <<= 1;
+	}
+	if (screen < static_cast<uint32_t>(kMaxSequenceLength >> 1)) {
+		screen <<= 1;
+	}
+	return screen >> kDisplayWidthMagnitude;
 }
 
 class HostArrangementRows final : public bind::ArrangementRows {
@@ -112,11 +148,13 @@ public:
 		return arrangement.hasPlaybackActive() ? std::optional{arrangement.getLivePos()} : std::nullopt;
 	}
 
-	[[nodiscard]] int32_t length() const override {
-		return currentSong != nullptr ? static_cast<int32_t>(arrangerView.getMaxLength()) : 0;
-	}
+	[[nodiscard]] int32_t length() const override { return currentSong != nullptr ? arrangement_end(*currentSong) : 0; }
 
-	[[nodiscard]] uint32_t max_zoom() const override { return currentSong != nullptr ? arrangerView.getMaxZoom() : 0; }
+	[[nodiscard]] uint32_t max_zoom() const override {
+		return currentSong != nullptr ? widest_zoom(arrangement_end(*currentSong),
+		                                            currentSong->project.transport.inside_world_tick_magnitude)
+		                              : 0;
+	}
 
 	[[nodiscard]] bind::ArrangementNavigation navigation() const override {
 		if (currentSong == nullptr) {

@@ -25,6 +25,7 @@
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/arrangement_scroll.h"
 
+#include "support/arranger_rig.h"
 #include "support/song_fixture.h"
 
 #include "cppspec.hpp"
@@ -42,6 +43,7 @@ namespace Buttons {
 extern bool buttonStates[NUM_BUTTON_COLS + 1][NUM_BUTTON_ROWS];
 } // namespace Buttons
 
+namespace ar = deluge::ui::test::arranger;
 namespace bind = deluge::ui::scenes::bind;
 namespace spec = deluge::ui::scenes::spec;
 namespace shell_host = deluge::gui::shell_host;
@@ -459,6 +461,38 @@ describe arrangement_rows("scenes/arranger ArrangementRows and ArrangementScroll
 		expect(shell_host::arrangement_rows().play_position().has_value()).to_be_false();
 	});
 });
+describe arrangement_rows_rehosted("scenes/arranger ArrangementRows over the song, by id", $ {
+	it("maps the rows from the song's y scroll, without the arranger's own row table", _ {
+		ar::Rig rig{ar::SongKind::ARRANGED};
+		currentSong->persistentView.arrangementYScroll = 2;
+		arrangerView.outputsOnScreen[0] = nullptr; // legacy's table is not what the host reads
+		const auto rows = shell_host::arrangement_rows().rows_on_screen();
+		expect(rows[0]).to_equal(std::optional{ar::track(2)});
+		expect(rows[3]).to_equal(std::optional{ar::track(5)});
+		expect(rows[4].has_value()).to_be_false();
+	});
+
+	it("answers the length and zoom limit legacy's arranger answers", _ {
+		ar::Rig rig{ar::SongKind::ARRANGED};
+		const bind::ArrangementRows& rows = shell_host::arrangement_rows();
+		expect(rows.length()).to_equal(13 * ar::bar()); // the empty instance at bar 12, a bar long
+		// Longer than a screen at the default zoom (1536 ticks): three squares a column (48) doubled until it holds the
+		// 4992 ticks (6144), doubled once more, over the 16 columns.
+		expect(ar::bar()).to_equal(384);
+		expect(rows.max_zoom()).to_equal(768u);
+	});
+
+	it("writes the navigation and the follow mode to the song", _ {
+		ar::Rig rig{ar::SongKind::ARRANGED};
+		bind::ArrangementScroll& scroll = shell_host::arrangement_scroll();
+		scroll.set_navigation({.x_scroll = 4 * ar::bar(), .x_zoom = 96, .y_scroll = 1});
+		expect(shell_host::arrangement_rows().navigation())
+		    .to_equal(bind::ArrangementNavigation{.x_scroll = 4 * ar::bar(), .x_zoom = 96, .y_scroll = 1});
+		scroll.set_follow_mode(true);
+		expect(currentSong->persistentView.arrangerAutoScrollModeActive).to_be_true();
+	});
+});
 // clang-format on
 
-DELUGE_SPEC(arrangement_rows_spec, arranger_status_pad, arrangement_launch_actions, arrangement_rows)
+DELUGE_SPEC(arrangement_rows_spec, arranger_status_pad, arrangement_launch_actions, arrangement_rows,
+            arrangement_rows_rehosted)
