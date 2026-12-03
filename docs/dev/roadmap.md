@@ -235,13 +235,13 @@ a later migration.
 | --- | --- | --- | --- |
 | 1 | The session view | `ClipLaunch`, `TrackOps`, `track_sidebar`, `section_pad`, the session grid widgets, the clip transitions through the host, Clip Settings, Launch Style and New Clip Type as context-menu descriptors, rename `Clip`; the performance view's sidebar off `sessionView` | Done: `SessionScene` is the root, the legacy `SessionView` deleted (D251, D252) |
 | 2 | The arranger | `instance_row`, `Follow`, rename `Output` | Unblocked: branches from the base; `FirstApp + 17`, D260-D279, QA |
-| 3 | The note editing service (the shared base) | `NoteEditSession` behind a port; the legacy instrument clip and automation views and the menu's note editors use it; no view moves; declares the interfaces the three lanes code against | Done on `feat/note-edit-session` (D254; QN6, QN7 and QN8 proposed to Kate); the three lanes branch from it |
+| 3 | The note editing service (the shared base) | `NoteEditSession` behind a port; the legacy instrument clip and automation views and the menu's note editors use it; no view moves; declares the interfaces the three lanes code against | Done on `feat/note-edit-session` (D254; QN6 and QN8 accepted, QN7 fixed: Kate, 2026-12-03); the three lanes branch from it |
 | 4 | The instrument clip's edits behind ports | the note-param engine, nudge, quantize, copy/paste and patterns, Euclidean, kit row edits as Edits the legacy view calls | Unblocked: `feat/clip-note-edits`, D280-D289, QI1-QI19 |
 | 5 | The instrument clip view | `note_grid`, `accidental_rows`, `selection_pulse`, `row_blink`; the scene | Unblocked after 4: `feat/root-instrument-clip`, `FirstApp + 18`, D290-D299, QI20 on |
 | 6 | The automation view | `param_shortcut_overview`, the value editor, the context strategy, rename `MidiCc` | Unblocked: `FirstApp + 19`, D300-D319, QM |
 | 7 | Shell as root | `ShellHostUI` and the legacy root-view glue deleted | |
 
-Reserved numbers: the base takes D254-D259 (D254 used) and QN1-QN8 (QN6, QN7 and QN8 awaiting Kate). The lanes (scene kinds from `FirstApp + 17`): arranger `+ 17`, D260-D279, QA; instrument clip `+ 18`, clip-note-edits D280-D289 / QI1-QI19, then root-instrument-clip D290-D299 / QI20+; automation `+ 19`, D300-D319, QM.
+Reserved numbers: the base takes D254-D259 (D254 used) and QN1-QN8 (all settled by Kate). The lanes (scene kinds from `FirstApp + 17`): arranger `+ 17`, D260-D279, QA; instrument clip `+ 18`, clip-note-edits D280-D289 / QI1-QI19, then root-instrument-clip D290-D299 / QI20+; automation `+ 19`, D300-D319, QM.
 
 ## Synth line
 

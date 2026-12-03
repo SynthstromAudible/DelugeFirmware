@@ -118,7 +118,7 @@ uint32_t default_quantize() {
 	return setting;
 }
 
-/// @brief The song's audio clip opening in the automation view (QN7's driver).
+/// @brief The song's audio clip opening in the automation view.
 void audio_on_automation() {
 	for (Clip* clip : currentSong->live.clips.session_clips) {
 		if (clip->type == ClipType::AUDIO) {
@@ -620,9 +620,8 @@ std::vector<LedgerCase> cases() {
 		               .start = s});
 	}
 
-	// QN7 (candidate): the audio clip opening in the automation view, from the grid. The grid's explode draws the
-	// automation view's pads into the store, then renders its first frame as a waveform explode (by clip type) with
-	// no waveform set up; the frames after it are the store's. The store rows show the automation frame.
+	// The audio clip opening in the automation view, from the grid: the automation view's pads drawn into the store
+	// and every explode frame, the first included, drawn from it.
 	out.push_back(
 	    {.c = {.name = "qn7_grid_audio_on_automation", .steps = back(Steps{}.pad(17, 6).pad(1, 7).idle(600)).s},
 	     .group = G::TRANSITIONS,
@@ -867,10 +866,9 @@ describe note_edit_differential("scenes/note editing: the live clip and automati
 		}
 	});
 
-	// Recorded on the legacy callers: the first frame is the waveform's one-square explode, a bar in the audio clip's
-	// colour at the foot of its grid column, where the store's explode would show the automation view's pads gathered
-	// into the clip's grid square. It stays on the LEDs until the next animation frame (35 ms on the device).
-	it("QN7 candidate: shows the grid's first explode frame into an audio clip on the automation view", _ {
+	// The explode is the destination's: the automation view's pads gathered into the clip's grid square, not the
+	// one-square waveform explode a waveform left set up by an earlier open of the clip in its own view would draw.
+	it("draws the grid's first explode frame into an audio clip on the automation view from the store", _ {
 		// The main pads, top row first, every pad dark but one.
 		const auto one_lit = [](int32_t lit_x, int32_t lit_y, std::string_view colour) {
 			std::string out;
@@ -895,8 +893,7 @@ describe note_edit_differential("scenes/note editing: the live clip and automati
 			at += 1;
 			live.feed(step, at);
 		}
-		// What the explode's first frame left on the LEDs, then that frame drawn from the store as the frames after it
-		// are drawn.
+		// What the explode's first frame left on the LEDs: that frame as the store draws it.
 		const auto image_text = [] {
 			std::string out;
 			for (int32_t y = kDisplayHeight - 1; y >= 0; --y) {
@@ -908,8 +905,6 @@ describe note_edit_differential("scenes/note editing: the live clip and automati
 			}
 			return out;
 		};
-		expect(image_text()).to_equal(one_lit(1, 0, "651265"));
-		PadLEDs::renderExplodeAnimation(0, false);
 		expect(image_text()).to_equal(one_lit(1, 7, "070707"));
 	});
 

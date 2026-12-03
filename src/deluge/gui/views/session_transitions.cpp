@@ -42,6 +42,7 @@ namespace {
 using deluge::gui::shell_host::clip_destination;
 using deluge::gui::shell_host::clip_transition_frame;
 using deluge::gui::shell_host::ClipDestination;
+using deluge::gui::shell_host::ClipFrame;
 using deluge::gui::shell_host::FrameUse;
 using deluge::project::ClipAddress;
 using deluge::ui::scenes::session::session_scene;
@@ -128,12 +129,13 @@ void gridToClip(Clip* clip) {
 	else {
 		PadLEDs::explodeAnimationYOriginBig = clipY << 16;
 	}
-	(void)clip_transition_frame(address, FrameUse::EXPLODE);
+	// The destination's frame picks the explode: an audio clip shown on the automation view explodes its pads.
+	const bool waveform = !clip_transition_frame(address, FrameUse::EXPLODE).value_or(ClipFrame{}).pads_drawn;
 	PadLEDs::explodeAnimationXStartBig = clipX << 16;
 	PadLEDs::explodeAnimationXWidthBig = 1 << 16;
 	PadLEDs::recordTransitionBegin(kClipCollapseSpeed);
 	PadLEDs::explodeAnimationDirection = 1;
-	if (clip->type == ClipType::AUDIO) {
+	if (waveform) {
 		PadLEDs::renderAudioClipExplodeAnimation(0);
 	}
 	else {
