@@ -197,6 +197,10 @@ Error apply_request(::Song& song, const ScaleChangeRequest& request, DetachedRow
 struct ScaleSnapshot::Held {
 	music::MusicalKey key;
 	music::NoteSet user_scale;
+	/// The key and user scale the change left. Undo's step puts the key's mode notes back before this is restored, so
+	/// the inverse takes them from here rather than from the song.
+	music::MusicalKey key_after;
+	music::NoteSet user_scale_after;
 	std::vector<ClipState> clips;
 
 	/// The key and the clips a scale change can touch: the given ones when @p only is set, else every melodic clip in
@@ -207,6 +211,8 @@ struct ScaleSnapshot::Held {
 		auto held = std::make_unique<Held>();
 		held->key = song.project.scale.key;
 		held->user_scale = song.project.scale.user_scale_notes;
+		held->key_after = held->key;
+		held->user_scale_after = held->user_scale;
 		for (InstrumentClip* clip : InstrumentClips::everywhere(&song)) {
 			if (!is_melodic(*clip)) {
 				continue;
@@ -276,6 +282,8 @@ std::expected<std::optional<ScaleSnapshot>, Error> ScaleSnapshot::record(Context
 	if (!held) {
 		return std::optional<ScaleSnapshot>{};
 	}
+	held->key_after = ctx.song.project.scale.key;
+	held->user_scale_after = ctx.song.project.scale.user_scale_notes;
 	for (ClipState& state : held->clips) {
 		if (const InstrumentClip* clip = clip_with_id(ctx.song, state.clip_id)) {
 			state.y_scroll_after = clip->yScroll;
@@ -359,7 +367,12 @@ std::optional<ScaleSnapshot> ScaleSnapshot::restore(Context& ctx) && {
 	if (!inverse) {
 		return std::nullopt;
 	}
-	// Restoring the inverse puts back the scroll this snapshot's change left, and records the one it restored
+	// Restoring the inverse puts back the key and the scrolls this snapshot's change left, and records the ones it
+	// restored
+	inverse->key = held_->key_after;
+	inverse->user_scale = held_->user_scale_after;
+	inverse->key_after = held_->key;
+	inverse->user_scale_after = held_->user_scale;
 	for (ClipState& back : inverse->clips) {
 		if (const auto was = std::ranges::find(held_->clips, back.clip_id, &ClipState::clip_id);
 		    was != held_->clips.end()) {
@@ -402,6 +415,8 @@ bool ScaleSnapshot::absorb(ScaleSnapshot&& later) {
 	} catch (deluge::exception&) {
 		return false;
 	}
+	held_->key_after = later.held_->key_after;
+	held_->user_scale_after = later.held_->user_scale_after;
 	return true;
 }
 

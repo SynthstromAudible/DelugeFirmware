@@ -23,6 +23,7 @@
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
+#include "model/edits/change_scale.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/settings/runtime_feature_settings.h"
@@ -217,6 +218,46 @@ describe clip_commands_group("scenes::bind ClipCommands, the host's port over th
 		expect(ne::undo_steps()).to_equal(1);
 		expect(newest_step_type()).to_equal(std::optional{static_cast<int32_t>(ActionType::CLIP_HORIZONTAL_SHIFT)});
 		expect(ne::clip_digest(*getCurrentInstrumentClip())).to_equal(before);
+	});
+
+	// Every scale change's step puts back, on redo, the key and the scroll the change left, so the rows show where they
+	// did after the change.
+	it("redoes a root change with the rows where the change left them", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin();
+		expect(deluge::edits::change_scale(*currentSong, deluge::edits::scale::ChangeRoot{
+		                                                     .root = 2, .clip_keeping_scroll = current_clip()}))
+		    .to_equal(Error::NONE);
+		const std::string changed = ne::model_digest();
+		expect(changed).to_contain(std::string{"[r1 y=2 p62 "});
+		expect(changed).to_contain(std::string{"[r2 y=4 p65 "});
+		expect(changed).to_contain(std::string{"[r3 y=6 p69 "});
+
+		actionLogger.revert(BEFORE);
+		expect(ne::model_digest()).to_contain(std::string{"[r2 y=3 p65 "});
+		actionLogger.revert(AFTER);
+
+		expect(ne::model_digest()).to_equal(changed);
+		expect(getCurrentInstrumentClip()->yScroll).to_equal(35);
+	});
+
+	it("redoes a scale change with the rows and the scroll where the change left them", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin();
+		expect(deluge::edits::change_scale(*currentSong,
+		                                   deluge::edits::scale::SetPresetScale{.scale = PENTATONIC_MINOR_SCALE}))
+		    .to_equal(Error::NONE);
+		const std::string changed = ne::model_digest();
+		expect(changed).to_contain(std::string{"[r1 y=0 p62 "});
+		expect(changed).to_contain(std::string{"[r3 y=3 p69 "});
+		expect(getCurrentInstrumentClip()->yScroll).to_equal(25);
+
+		actionLogger.revert(BEFORE);
+		expect(getCurrentInstrumentClip()->yScroll).to_equal(35);
+		actionLogger.revert(AFTER);
+
+		expect(ne::model_digest()).to_equal(changed);
+		expect(getCurrentInstrumentClip()->yScroll).to_equal(25);
 	});
 
 	it("leaves another clip's key alone", _ {
