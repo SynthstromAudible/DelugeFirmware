@@ -30,6 +30,7 @@
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "project/topology/topology.h"
+#include "util/notify.h"
 
 #include <algorithm>
 #include <span>
@@ -232,22 +233,28 @@ void match_lists(::Song& song, ClipStagePending& pending) {
 	}
 }
 
-/// Moves each of @p moved whose runtime output is not its records' track onto that track's output, as a gesture moved
-/// an audio clip: its params go with it, and the output it left picks another active clip.
+/// Moves each of @p moved whose runtime output is not its records' track onto that track's output: its params go with
+/// it, and the output it left picks another active clip.
 void move_clips(::Song& song, const std::vector<ClipId>& moved) {
 	for (const ClipId id : moved) {
 		::Clip* clip = song.clipForId(std::to_underlying(id));
 		const std::optional<project::TrackId> track = song.project.topology.track_of(id);
 		Output* target = track ? song.outputForId(std::to_underlying(*track)) : nullptr;
-		if (clip == nullptr || target == nullptr || clip->output == target || clip->type != ClipType::AUDIO) {
+		Output* left = clip != nullptr ? clip->output : nullptr;
+		if (left == nullptr || target == nullptr || left == target || clip->type != ClipType::AUDIO) {
 			continue;
 		}
-		Output* left = clip->output;
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStack* stack = setupModelStackWithSong(memory, &song);
+		Error error = Error::NONE;
 		{
-			AudioExcludedSection section; // the render reads the clip's output and its voice sample
-			(void)static_cast<AudioClip*>(clip)->changeOutput(stack->addTimelineCounter(clip), target);
+			// The whole move, its param clone included: between the detach and setOutput the clip has no output, and
+			// the render reads the clip's output and its voice sample
+			AudioExcludedSection section;
+			error = static_cast<AudioClip*>(clip)->changeOutput(stack->addTimelineCounter(clip), target);
+		}
+		if (error != Error::NONE) {
+			deluge::base::notify::notice(error); // on its new track with no params of its own, as the move left it
 		}
 		left->pickAnActiveClipIfPossible(stack, true);
 	}

@@ -85,8 +85,11 @@ void remove(::Song& song, project::ClipId clip);
 /// @param index Its new place.
 void move_session(::Song& song, project::ClipId clip, int32_t index);
 
-/// @brief An Edit's move of @p clip to @p track: the clip's records name the track, and the clips stage moves the
-///        runtime clip.
+/// @brief [interaction] An Edit's move of @p clip to @p track: the clip's records name the track, and the clips stage
+///        moves the runtime clip.
+/// @param song  The song.
+/// @param clip  A clip of either list.
+/// @param track Its new track.
 void set_track(::Song& song, project::ClipId clip, project::TrackId track);
 
 /// @brief [interaction] An Edit's write: session clip @p clip moves to @p index (clamped) in the arrangement-only list

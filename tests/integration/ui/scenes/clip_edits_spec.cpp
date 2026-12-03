@@ -332,8 +332,10 @@ describe clip_edits("the clip Edits and their inverses", ${
 		AudioOutput* other = second_audio_output(f);
 		Context ctx{*f.song, f.song->project};
 		const ParamSet* params = f.clip->paramManager.getUnpatchedParamSet();
-		const int32_t volume =
-		    f.clip->paramManager.getUnpatchedParamSet()->getValue(deluge::modulation::params::UNPATCHED_VOLUME);
+		constexpr int32_t kVolume = 123456789; // not the default: one the clip's own params hold
+		f.clip->paramManager.getUnpatchedParamSet()->params[deluge::modulation::params::UNPATCHED_VOLUME].setPlayed(
+		    kVolume);
+		const int32_t volume = kVolume;
 		SetClipTrack move{ClipId{f.clip->id()}, track_of(*other)};
 		Inverse undo = applied(ctx, move);
 		expect(f.clip->output).to_equal(static_cast<Output*>(other));
@@ -347,26 +349,48 @@ describe clip_edits("the clip Edits and their inverses", ${
 		    .to_equal(volume);
 	});
 
+	it("gives the output a moved clip left its other clip as its active clip, and the clip's new output it", _ {
+		spec::AudioSongFixture f = spec::make_audio_clip_song();
+		AudioOutput* other = second_audio_output(f);
+		Context ctx{*f.song, f.song->project};
+		AddClip copy{track_of(*f.output), deluge::model::ClipList::SESSION, 1, ClipId{f.clip->id()}};
+		(void)applied(ctx, copy);
+		Clip* stays = f.song->live.clips.session_clips[1];
+		SetClipTrack move{ClipId{f.clip->id()}, track_of(*other)};
+		Inverse undo = applied(ctx, move);
+		expect(f.output->getActiveClip()).to_equal(stays);
+		expect(other->getActiveClip()).to_equal(static_cast<Clip*>(f.clip));
+		Inverse redo = applied(ctx, *undo);
+		expect(f.clip->output).to_equal(static_cast<Output*>(f.output));
+		expect(other->getActiveClip()).to_be_null();
+	});
+
 	it("refuses an unknown clip, an unknown track, a non-audio track and a non-audio clip, changing nothing", _ {
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
 		AudioOutput* other = second_audio_output(f);
 		Context ctx{*f.song, f.song->project};
+		const auto refusal = [&](SetClipTrack& edit) {
+			auto result = edit.apply(ctx);
+			return result.has_value() ? Error::NONE : result.error();
+		};
 		SetClipTrack unknown_clip{ClipId{f.clip->id() + 1000}, track_of(*other)};
-		expect(unknown_clip.apply(ctx).has_value()).to_equal(false);
+		expect(refusal(unknown_clip)).to_equal(Error::BUG);
 		SetClipTrack unknown_track{ClipId{f.clip->id()}, TrackId{999999}};
-		expect(unknown_track.apply(ctx).has_value()).to_equal(false);
+		expect(refusal(unknown_track)).to_equal(Error::BUG);
+		expect(f.song->project.topology.track_of(ClipId{f.clip->id()})).to_equal(std::optional{track_of(*f.output)});
 		spec::SongFixture synth_song{.song = f.song};
 		SoundInstrument* synth = spec::add_session_synth(synth_song, "S"); // a synth track with a clip of its own
 		f.song->setCurrentClip(f.clip);
 		deluge::model::clip_writes::adopt_all(*f.song);
 		deluge::bridge::refresh_topology(*f.song);
 		SetClipTrack to_synth{ClipId{f.clip->id()}, track_of(*synth)};
-		expect(to_synth.apply(ctx).has_value()).to_equal(false);
+		expect(refusal(to_synth)).to_equal(Error::UNSPECIFIED);
+		expect(f.song->project.topology.track_of(ClipId{f.clip->id()})).to_equal(std::optional{track_of(*f.output)});
 		Clip* synth_clip = session_clip_on(*f.song, *synth);
 		expect(synth_clip).not_().to_be_null();
 		if (synth_clip != nullptr) {
 			SetClipTrack not_audio{ClipId{synth_clip->id()}, track_of(*other)};
-			expect(not_audio.apply(ctx).has_value()).to_equal(false);
+			expect(refusal(not_audio)).to_equal(Error::UNSPECIFIED);
 			expect(synth_clip->output).to_equal(static_cast<Output*>(synth));
 		}
 		expect(f.clip->output).to_equal(static_cast<Output*>(f.output));

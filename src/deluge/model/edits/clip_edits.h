@@ -129,9 +129,9 @@ public:
 	/// @param track An audio track.
 	SetClipTrack(project::ClipId clip, project::TrackId track) : clip_(clip), track_(track) {}
 
-	/// @return A SetClipTrack back to the track it was on (the same track for a move to where it is); Error::BUG for a
-	///         clip or track the records lack, Error::UNSPECIFIED for a clip or track that is not audio or a clip
-	///         recording linearly, each with nothing changed.
+	/// @return A SetClipTrack back to the track it was on; for a move to where it is, the same move, so the step it
+	///         records undoes nothing. Error::BUG for a clip or track the records lack, Error::UNSPECIFIED for a clip
+	///         or track that is not audio or a clip recording linearly, each with nothing changed.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
 	/// @return Its own bytes: it holds nothing else.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }

@@ -1869,6 +1869,10 @@ void View::navigateThroughAudioOutputsForAudioClip(int32_t offset, AudioClip* cl
 
 	Output* newOutput = currentSong->getNextAudioOutput(offset, clip->output, availabilityRequirement);
 
+	if (newOutput != clip->output && clip->getCurrentlyRecordingLinearly()) {
+		display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_CLIP_IS_RECORDING));
+		return; // its track's input feeds it
+	}
 	if (newOutput != clip->output) {
 		// One undo step per turn: the clip's track is the records'; the clips stage moves it, its params with it
 		deluge::edits::Context ctx{*currentSong, currentSong->project};

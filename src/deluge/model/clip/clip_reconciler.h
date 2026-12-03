@@ -26,10 +26,12 @@ class Song;
 
 namespace deluge::model {
 
-/// @brief What the clips stage has still to do: whether an Edit wrote the clip lists since it last ran, and the clips
-///        those writes added as clones. Writes that record a change the runtime already made (a load, a take) leave
-///        it alone, so the stage never acts on a list a gesture is part way through changing.
+/// @brief What the clips stage has still to do: whether an Edit wrote the clip lists since it last ran, the clips those
+///        writes added as clones or removed, and the clips Edits moved to another track. Writes that record a change
+///        the runtime already made (a load, a take) leave it alone, so the stage never acts on a list a gesture is part
+///        way through changing.
 struct ClipStagePending {
+	/// Whether an Edit wrote the clip lists since the stage last ran.
 	bool lists_written{false};
 	/// Each clip an Edit added as a clone, with its source.
 	std::vector<std::pair<project::ClipId, project::ClipId>> clone_sources;

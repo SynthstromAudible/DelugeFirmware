@@ -169,9 +169,10 @@ void Output::pickAnActiveClipIfPossible(ModelStack* modelStack, bool searchSessi
 
 	if (!activeClip) {
 
-		// First, search instances in this Output.
+		// First, search instances in this Output. A clip moving to another track in the same step as its instance is on
+		// that track already: an output's active clip is always one of its own
 		for (const deluge::model::InstanceView instance : deluge::model::instances_of(*modelStack->song, *this)) {
-			if (instance.clip) {
+			if (instance.clip && instance.clip->output == this) {
 				setActiveClip(modelStack->addTimelineCounter(instance.clip), maySendMIDIPGMs);
 				return;
 			}

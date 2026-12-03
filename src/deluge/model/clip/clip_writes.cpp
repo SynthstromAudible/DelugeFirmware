@@ -142,6 +142,7 @@ void remove(::Song& song, ClipId clip) {
 	unlist(topology, clip);
 	topology.clips.erase(clip);
 	song.live.clip_stage.removed.push_back(clip);
+	std::erase(song.live.clip_stage.moved, clip); // kept unlisted where it stands: a move not yet made is dropped
 	written(song, true);
 }
 
