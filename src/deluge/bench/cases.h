@@ -2683,20 +2683,28 @@ private:
 	bool folded_ = true;  ///< The sound has osc 1's fold.
 };
 
+/// @brief What a float instrument case's layer carries in its mod matrix.
+enum class InstrumentLoad : uint8_t {
+	PLAIN,     ///< A new layer's two cables.
+	MATRIX,    ///< 16 cables.
+	ENVELOPES, ///< Its two and four envelope cables.
+};
+
 /// @brief The float instrument (FloatInstrument over the warp row) playing kParts notes of the float_pool_warp list's
 /// PLAIN sound, one block at a time.
 /// @details **Timed state:** the instrument activated at the block size, its params set as the pool cases' controls set
 /// theirs (slot depths 0.6 and 0.3, levels 0.6 and 0.4), kParts notes (keys 60 …) rendered into sustain; while timed it
 /// processes one block with no events: its pool, its controls, its mixdown, and with kViaClap the CLAP boundary
 /// (Hosted → clap_plugin_t → the adapter) around them. Cycles are per voice-sample, as the pool cases'.
-/// With kMatrix the layer carries 16 cables (velocity and ENV 1 onto the gain, the four LFOs, the note's sources,
-/// macros, a depth cable on another's depth, an LFO on level so the mix gains glide every block) and its depth and
-/// macro params set:
-/// against the case without, the mod matrix's cost.
+/// With InstrumentLoad::MATRIX the layer carries 16 cables (velocity and ENV 1 onto the gain, the four LFOs, the
+/// note's sources, macros, a depth cable on another's depth, an LFO on level so the mix gains glide every block) and
+/// its depth and macro params set: against the plain case, the mod matrix's cost. With ENVELOPES it carries its two
+/// and ENV 2 to 4, per note, on the cutoff, a slot's depth and the pan, and velocity onto ENV 1's attack: the block
+/// envelopes' cost.
 /// @tparam kParts 1 or 4.
 /// @tparam kViaClap Through CLAP's ABI, as the host calls an instrument; else the C++ instrument directly.
-/// @tparam kMatrix With 16 cables.
-template <std::size_t kParts, bool kViaClap, bool kMatrix = false>
+/// @tparam kLoad What the layer's matrix carries.
+template <std::size_t kParts, bool kViaClap, InstrumentLoad kLoad = InstrumentLoad::PLAIN>
 class FloatInstrumentCase {
 public:
 	static constexpr std::size_t kLanes = kParts; ///< The voices per block.

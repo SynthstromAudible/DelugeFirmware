@@ -765,9 +765,16 @@ const std::vector<std::string_view> kFloatPoolWarpCaseNames{
 
 /// The effect chain list's names, in order.
 const std::vector<std::string_view> kFloatInstrumentCaseNames{
-    "calibration_loop",       "fp_instrument_warp_1",          "fp_instrument_warp_4",
-    "fp_instrument_direct_4", "fp_instrument_direct_4_matrix", "fp_pool_warp_1",
-    "fp_pool_warp_4",         "delay_feedback_chain_analog",   "delay_feedback_chain_digital",
+    "calibration_loop",
+    "fp_instrument_warp_1",
+    "fp_instrument_warp_4",
+    "fp_instrument_direct_4",
+    "fp_instrument_direct_4_matrix",
+    "fp_instrument_direct_4_envelopes",
+    "fp_pool_warp_1",
+    "fp_pool_warp_4",
+    "delay_feedback_chain_analog",
+    "delay_feedback_chain_digital",
 };
 
 const std::vector<std::string_view> kFxChainCaseNames{

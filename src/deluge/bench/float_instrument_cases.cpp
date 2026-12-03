@@ -142,6 +142,35 @@ using Direct = WarpInstrument<BenchHost>;
 	return state;
 }
 
+/// The plain state with ENV 2 to 4 (per note) on the cutoff, a slot's depth and the pan, and velocity onto ENV 1's
+/// attack.
+[[nodiscard]] Direct::State envelope_state() {
+	namespace mf = synth::matrix_float;
+	using ifp::WarpParam;
+	Direct::State state = plain_state();
+	auto& layer = state.layers[0];
+	const std::array<mf::Cable, 4> cables{{
+	    {.source = mf::Source::ENV_2, .target = static_cast<uint16_t>(WarpParam::CUTOFF), .slot = 1},
+	    {.source = mf::Source::ENV_3, .target = static_cast<uint16_t>(WarpParam::SLOT1A_DEPTH), .slot = 2},
+	    {.source = mf::Source::ENV_4, .target = static_cast<uint16_t>(ifp::kPanParam), .slot = 3},
+	    {.source = mf::Source::VELOCITY, .target = static_cast<uint16_t>(ifp::kEnvParam), .slot = 4},
+	}};
+	for (const mf::Cable& c : cables) {
+		layer.cables[layer.cable_count++] = c;
+	}
+	return state;
+}
+
+/// The envelope state's depths: each cable's a little.
+[[nodiscard]] std::array<plugin::Event, 4> envelope_params() {
+	std::array<plugin::Event, 4> out{};
+	for (uint32_t k = 0; k < 4; ++k) {
+		out[k] = {.offset = 0,
+		          .body = plugin::ParamValue{.id = plugin::ParamId{ifp::kDepthParam + 1 + k}, .value = 0.1f}};
+	}
+	return out;
+}
+
 /// The matrix state's depth and macro params: its cables' slots a little, every macro half way.
 [[nodiscard]] std::array<plugin::Event, 18> matrix_params() {
 	std::array<plugin::Event, 18> out{};
@@ -189,15 +218,20 @@ std::optional<plugin::clap::Hosted> hosted_storage;
 alignas(16) std::array<float, kMaxBlock> out_left{};
 alignas(16) std::array<float, kMaxBlock> out_right{};
 
-/// The setup's events: the params (and the matrix's with kMatrix), then kParts notes (keys 60 …).
-template <std::size_t kParts, bool kMatrix>
+/// The setup's events: the params (and the matrix's or the envelopes'), then kParts notes (keys 60 …).
+template <std::size_t kParts, InstrumentLoad kLoad>
 [[nodiscard]] plugin::EventList<32> setup_events() {
 	plugin::EventList<32> list;
 	for (const plugin::Event& e : params()) {
 		std::ignore = list.push(e);
 	}
-	if constexpr (kMatrix) {
+	if constexpr (kLoad == InstrumentLoad::MATRIX) {
 		for (const plugin::Event& e : matrix_params()) {
+			std::ignore = list.push(e);
+		}
+	}
+	if constexpr (kLoad == InstrumentLoad::ENVELOPES) {
+		for (const plugin::Event& e : envelope_params()) {
 			std::ignore = list.push(e);
 		}
 	}
@@ -211,12 +245,14 @@ template <std::size_t kParts, bool kMatrix>
 
 } // namespace
 
-template <std::size_t kParts, bool kViaClap, bool kMatrix>
-void FloatInstrumentCase<kParts, kViaClap, kMatrix>::setup(std::size_t n) {
+template <std::size_t kParts, bool kViaClap, InstrumentLoad kLoad>
+void FloatInstrumentCase<kParts, kViaClap, kLoad>::setup(std::size_t n) {
 	flush_.enable();
 	[[maybe_unused]] const auto flush = FloatBenchFlush::scope();
-	const plugin::EventList<32> events = setup_events<kParts, kMatrix>();
-	const Direct::State state = kMatrix ? matrix_state() : plain_state();
+	const plugin::EventList<32> events = setup_events<kParts, kLoad>();
+	const Direct::State state = kLoad == InstrumentLoad::MATRIX      ? matrix_state()
+	                            : kLoad == InstrumentLoad::ENVELOPES ? envelope_state()
+	                                                                 : plain_state();
 	if constexpr (kViaClap) {
 		drop_direct();
 		hosted_storage.reset();
@@ -249,8 +285,8 @@ void FloatInstrumentCase<kParts, kViaClap, kMatrix>::setup(std::size_t n) {
 	}
 }
 
-template <std::size_t kParts, bool kViaClap, bool kMatrix>
-void FloatInstrumentCase<kParts, kViaClap, kMatrix>::block(std::size_t n) {
+template <std::size_t kParts, bool kViaClap, InstrumentLoad kLoad>
+void FloatInstrumentCase<kParts, kViaClap, kLoad>::block(std::size_t n) {
 	[[maybe_unused]] const auto flush = flush_.scope();
 	if constexpr (kViaClap) {
 		std::ignore = hosted_storage->process(static_cast<uint32_t>(n), {}, std::span{out_left}.first(n),
@@ -265,6 +301,7 @@ void FloatInstrumentCase<kParts, kViaClap, kMatrix>::block(std::size_t n) {
 template class FloatInstrumentCase<1, true>;
 template class FloatInstrumentCase<4, true>;
 template class FloatInstrumentCase<4, false>;
-template class FloatInstrumentCase<4, false, true>;
+template class FloatInstrumentCase<4, false, InstrumentLoad::MATRIX>;
+template class FloatInstrumentCase<4, false, InstrumentLoad::ENVELOPES>;
 
 } // namespace deluge::bench

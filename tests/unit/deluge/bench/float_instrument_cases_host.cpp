@@ -29,17 +29,18 @@ namespace deluge::bench {
 
 // These cover the list, not the case's behaviour.
 
-template <std::size_t kParts, bool kViaClap, bool kMatrix>
-void FloatInstrumentCase<kParts, kViaClap, kMatrix>::setup(std::size_t /*n*/) {
+template <std::size_t kParts, bool kViaClap, InstrumentLoad kLoad>
+void FloatInstrumentCase<kParts, kViaClap, kLoad>::setup(std::size_t /*n*/) {
 }
 
-template <std::size_t kParts, bool kViaClap, bool kMatrix>
-void FloatInstrumentCase<kParts, kViaClap, kMatrix>::block(std::size_t /*n*/) {
+template <std::size_t kParts, bool kViaClap, InstrumentLoad kLoad>
+void FloatInstrumentCase<kParts, kViaClap, kLoad>::block(std::size_t /*n*/) {
 }
 
 template class FloatInstrumentCase<1, true>;
 template class FloatInstrumentCase<4, true>;
 template class FloatInstrumentCase<4, false>;
-template class FloatInstrumentCase<4, false, true>;
+template class FloatInstrumentCase<4, false, InstrumentLoad::MATRIX>;
+template class FloatInstrumentCase<4, false, InstrumentLoad::ENVELOPES>;
 
 } // namespace deluge::bench
