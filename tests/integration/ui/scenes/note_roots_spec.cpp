@@ -70,7 +70,7 @@ void closeGuest() {
 	nullifyUIs();
 }
 
-using deluge::project::RowTarget;
+using deluge::project::RowAddress;
 
 /// @brief The auditioned row the port examples select.
 constexpr deluge::project::NoteRowAddress kRow{.clip = deluge::project::ClipId{1},
@@ -80,7 +80,7 @@ constexpr deluge::project::NoteRowAddress kRow{.clip = deluge::project::ClipId{1
 struct RowPort {
 	spec::RecordingNoteEdits edits;
 	services::NoteEditSession session;
-	RowPort(MenuContext& ctx, std::optional<RowTarget> row) {
+	RowPort(MenuContext& ctx, std::optional<RowAddress> row) {
 		if (row.has_value()) {
 			session.audition_press(2, *row);
 		}
@@ -172,7 +172,7 @@ describe note_roots_sequence_direction("scenes::menu bindings::read/write_sequen
 		expect(ctx.is_kit).to_be_false();
 		ctx.root = MenuContext::Root::NoteRowEditor;
 		RowPort port{ctx, kRow};
-		port.edits.row_directions[RowTarget{kRow}] = SequenceDirection::PINGPONG;
+		port.edits.row_directions[RowAddress{kRow}] = SequenceDirection::PINGPONG;
 
 		bool from_note_row = false;
 		const int32_t read = menu::bindings::read_sequence_direction(ctx, &from_note_row);
@@ -238,7 +238,7 @@ describe note_roots_sequence_direction("scenes::menu bindings::read/write_sequen
 		}
 
 		RowPort port{ctx, kRow};
-		port.edits.row_directions[RowTarget{kRow}] = SequenceDirection::REVERSE; // would answer wrongly if consulted
+		port.edits.row_directions[RowAddress{kRow}] = SequenceDirection::REVERSE; // would answer wrongly if consulted
 
 		bool from_note_row = false;
 		const int32_t read = menu::bindings::read_sequence_direction(ctx, &from_note_row);
@@ -258,7 +258,7 @@ describe note_roots_sequence_direction("scenes::menu bindings::read/write_sequen
 		deluge::edits::clipSettingFor(*fx.clip, "sequenceDirection", deluge::serialization::Value::makeScalar(std::string{deluge::project::to_string(SequenceDirection::REVERSE)}));
 
 		RowPort port{ctx, kRow};
-		port.edits.row_directions[RowTarget{kRow}] = SequenceDirection::PINGPONG;
+		port.edits.row_directions[RowAddress{kRow}] = SequenceDirection::PINGPONG;
 
 		const int32_t read = menu::bindings::read_sequence_direction(ctx, nullptr);
 		expect(read).to_equal(static_cast<int32_t>(SequenceDirection::REVERSE));
@@ -288,7 +288,7 @@ describe note_roots_sequence_direction("scenes::menu bindings::read/write_sequen
 		std::string_view out[5]{};
 
 		RowPort port{ctx, kRow};
-		port.edits.row_directions[RowTarget{kRow}] = SequenceDirection::FORWARD;
+		port.edits.row_directions[RowAddress{kRow}] = SequenceDirection::FORWARD;
 		expect(nodes::sequence_direction_names(ctx, out)).to_equal(size_t{3});
 		for (size_t i = 0; i < 3; ++i) {
 			expect(std::string(out[i])).to_equal(expected(i));

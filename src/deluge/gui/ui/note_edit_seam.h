@@ -127,7 +127,7 @@ void end_auditions();
 /// @brief The selected row's pad row; none before a row is selected.
 [[nodiscard]] std::optional<uint8_t> selected_y();
 /// @brief The selected row: its row, or a melodic pitch with no row yet; none before a row is selected.
-[[nodiscard]] std::optional<project::RowTarget> selected_row();
+[[nodiscard]] std::optional<project::RowAddress> selected_row();
 /// @brief Select a row without an audition; the arguments are `audition_press`'s.
 void select_row(uint8_t y, project::ClipId clip, std::optional<project::NoteRowId> row, std::optional<int16_t> pitch);
 /// @brief The velocity row @p y's audition sounds at; none while it is silent.

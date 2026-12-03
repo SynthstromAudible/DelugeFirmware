@@ -27,15 +27,15 @@ namespace note_edit = deluge::gui::ui::note_edit;
 
 class HostNoteRowEdits final : public bind::NoteRowEdits {
 public:
-	void change_length(project::RowTarget row, int32_t offset) override {
+	void change_length(project::RowAddress row, int32_t offset) override {
 		instrumentClipView.editNoteRowLength(row, offset);
 	}
 
-	void rotate(project::RowTarget row, int32_t offset) override {
+	void rotate(project::RowAddress row, int32_t offset) override {
 		instrumentClipView.rotateNoteRowHorizontally(row, offset);
 	}
 
-	void change_euclidean_events(project::RowTarget row, int32_t offset) override {
+	void change_euclidean_events(project::RowAddress row, int32_t offset) override {
 		// a press of the vertical encoder shows the count; a turn changes it
 		if (offset == 0) {
 			instrumentClipView.show_euclidean_events(row);
@@ -45,12 +45,12 @@ public:
 		}
 	}
 
-	void change_note_repeat(project::RowTarget row, int32_t offset) override {
+	void change_note_repeat(project::RowAddress row, int32_t offset) override {
 		// The repeats are the one held note's; a single press held on another row is not this row's note.
 		if (note_edit::count() == 1) {
 			for (uint8_t slot = 0; slot < note_edit::kSlots; slot++) {
 				if (const std::optional<note_edit::Press> press = note_edit::at(slot);
-				    press.has_value() && project::RowTarget{press->row} != row) {
+				    press.has_value() && project::RowAddress{press->row} != row) {
 					return;
 				}
 			}
@@ -68,7 +68,7 @@ public:
 		return deluge::bridge::address_of(*static_cast<::InstrumentClip*>(stack->getTimelineCounter()), *row);
 	}
 
-	void mute_pad(project::RowTarget row) override { instrumentClipView.mute_row(row); }
+	void mute_pad(project::RowAddress row) override { instrumentClipView.mute_row(row); }
 
 	void scroll_rows(project::ClipAddress clip, int32_t rows) override {
 		// every row edit acts on the instrument clip the view shows
@@ -90,19 +90,19 @@ bind::NoteRowEdits& note_row_edits() {
 	return host;
 }
 
-void change_note_row_length(project::RowTarget row, int32_t offset) {
+void change_note_row_length(project::RowAddress row, int32_t offset) {
 	note_row_edits().change_length(row, offset);
 }
 
-void rotate_note_row(project::RowTarget row, int32_t offset) {
+void rotate_note_row(project::RowAddress row, int32_t offset) {
 	note_row_edits().rotate(row, offset);
 }
 
-void change_euclidean_events(project::RowTarget row, int32_t offset) {
+void change_euclidean_events(project::RowAddress row, int32_t offset) {
 	note_row_edits().change_euclidean_events(row, offset);
 }
 
-void change_note_repeat(project::RowTarget row, int32_t offset) {
+void change_note_repeat(project::RowAddress row, int32_t offset) {
 	note_row_edits().change_note_repeat(row, offset);
 }
 
@@ -110,7 +110,7 @@ std::optional<project::NoteRowAddress> create_note_row(project::PitchRow at) {
 	return note_row_edits().create_row(at);
 }
 
-void press_row_mute_pad(project::RowTarget row) {
+void press_row_mute_pad(project::RowAddress row) {
 	note_row_edits().mute_pad(row);
 }
 

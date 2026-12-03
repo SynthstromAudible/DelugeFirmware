@@ -42,7 +42,7 @@ namespace deluge::ui::scenes::spec {
 }
 
 /// @brief @p row as a call line writes it: `clip.row`, or `clip:pitch` for a pitch with no row.
-[[nodiscard]] inline std::string describe(const project::RowTarget& row) {
+[[nodiscard]] inline std::string describe(const project::RowAddress& row) {
 	if (const auto* pitch = std::get_if<project::PitchRow>(&row)) {
 		return std::format("{}:p{}", std::to_underlying(pitch->clip), pitch->pitch);
 	}
@@ -75,10 +75,10 @@ struct RecordingNoteEdits final : bind::NoteEdits {
 	std::map<project::NoteSpan, uint8_t> probabilities;
 	std::map<project::NoteSpan, project::Iterance> iterances;
 	std::map<project::NoteSpan, project::FillMode> fills;
-	std::map<project::RowTarget, uint8_t> row_probabilities;
-	std::map<project::RowTarget, project::Iterance> row_iterances;
-	std::map<project::RowTarget, project::FillMode> row_fills;
-	std::map<project::RowTarget, project::SequenceDirection> row_directions;
+	std::map<project::RowAddress, uint8_t> row_probabilities;
+	std::map<project::RowAddress, project::Iterance> row_iterances;
+	std::map<project::RowAddress, project::FillMode> row_fills;
+	std::map<project::RowAddress, project::SequenceDirection> row_directions;
 
 	[[nodiscard]] std::optional<uint8_t> velocity(project::NoteSpan notes) const override {
 		calls.push_back("velocity " + describe(notes));
@@ -103,27 +103,27 @@ struct RecordingNoteEdits final : bind::NoteEdits {
 		}
 		calls.push_back(line + " " + describe_change(change));
 	}
-	[[nodiscard]] std::optional<uint8_t> row_probability(project::RowTarget row) const override {
+	[[nodiscard]] std::optional<uint8_t> row_probability(project::RowAddress row) const override {
 		calls.push_back("row_probability " + describe(row));
 		return find(row_probabilities, row);
 	}
-	[[nodiscard]] std::optional<project::Iterance> row_iterance(project::RowTarget row) const override {
+	[[nodiscard]] std::optional<project::Iterance> row_iterance(project::RowAddress row) const override {
 		calls.push_back("row_iterance " + describe(row));
 		return find(row_iterances, row);
 	}
-	[[nodiscard]] std::optional<project::FillMode> row_fill(project::RowTarget row) const override {
+	[[nodiscard]] std::optional<project::FillMode> row_fill(project::RowAddress row) const override {
 		calls.push_back("row_fill " + describe(row));
 		return find(row_fills, row);
 	}
-	[[nodiscard]] std::optional<project::SequenceDirection> row_direction(project::RowTarget row) const override {
+	[[nodiscard]] std::optional<project::SequenceDirection> row_direction(project::RowAddress row) const override {
 		calls.push_back("row_direction " + describe(row));
 		return find(row_directions, row);
 	}
-	void change_row(project::RowTarget row, project::RowParamChange change) override {
+	void change_row(project::RowAddress row, project::RowParamChange change) override {
 		calls.push_back(
 		    std::format("change_row {} {} {}", row_param_name(change.param), describe(row), describe_change(change)));
 	}
-	void set_row_direction(project::RowTarget row, project::SequenceDirection direction) override {
+	void set_row_direction(project::RowAddress row, project::SequenceDirection direction) override {
 		calls.push_back(std::format("set_row_direction {} {}", describe(row), project::to_string(direction)));
 	}
 
@@ -164,24 +164,24 @@ struct RecordingNoteRowEdits final : bind::NoteRowEdits {
 	std::vector<std::string> calls;
 	std::map<project::PitchRow, project::NoteRowAddress> made_rows;
 
-	void change_length(project::RowTarget row, int32_t offset) override {
+	void change_length(project::RowAddress row, int32_t offset) override {
 		calls.push_back(std::format("change_length {} {:+}", describe(row), offset));
 	}
-	void rotate(project::RowTarget row, int32_t offset) override {
+	void rotate(project::RowAddress row, int32_t offset) override {
 		calls.push_back(std::format("rotate {} {:+}", describe(row), offset));
 	}
-	void change_euclidean_events(project::RowTarget row, int32_t offset) override {
+	void change_euclidean_events(project::RowAddress row, int32_t offset) override {
 		calls.push_back(std::format("change_euclidean_events {} {:+}", describe(row), offset));
 	}
-	void change_note_repeat(project::RowTarget row, int32_t offset) override {
+	void change_note_repeat(project::RowAddress row, int32_t offset) override {
 		calls.push_back(std::format("change_note_repeat {} {:+}", describe(row), offset));
 	}
 	std::optional<project::NoteRowAddress> create_row(project::PitchRow at) override {
-		calls.push_back("create_row " + describe(project::RowTarget{at}));
+		calls.push_back("create_row " + describe(project::RowAddress{at}));
 		const auto it = made_rows.find(at);
 		return it != made_rows.end() ? std::optional{it->second} : std::nullopt;
 	}
-	void mute_pad(project::RowTarget row) override { calls.push_back("mute_pad " + describe(row)); }
+	void mute_pad(project::RowAddress row) override { calls.push_back("mute_pad " + describe(row)); }
 	void scroll_rows(project::ClipAddress clip, int32_t rows) override {
 		calls.push_back(std::format("scroll_rows {} {:+}", clip.clip_id, rows));
 	}
@@ -194,7 +194,7 @@ struct RecordingNoteWrites final : bind::NoteWrites {
 	bool written = true;                    ///< what `remove`, `set_tail`, `change_lengths` and `nudge` answer
 	std::optional<bind::MovedNotes> moved;  ///< what `move_by_semitone` and `ride_scroll` answer
 
-	std::optional<bind::PlacedNote> place(project::RowTarget row, uint32_t pos, uint32_t length,
+	std::optional<bind::PlacedNote> place(project::RowAddress row, uint32_t pos, uint32_t length,
 	                                      std::optional<uint8_t> velocity) override {
 		calls.push_back(std::format("place {}@{}+{} v{}", describe(row), pos, length,
 		                            velocity.has_value() ? std::format("{}", *velocity) : std::string{"-"}));
@@ -237,13 +237,13 @@ struct RecordingClipCommands final : bind::ClipCommands {
 		return done;
 	}
 	bool save_kit_row(project::NoteRowAddress row) override {
-		calls.push_back("save_kit_row " + describe(project::RowTarget{row}));
+		calls.push_back("save_kit_row " + describe(project::RowAddress{row}));
 		return done;
 	}
-	void learn_mute_pad(project::RowTarget row, bool on) override {
+	void learn_mute_pad(project::RowAddress row, bool on) override {
 		calls.push_back(std::format("learn_mute_pad {} {}", describe(row), on ? "on" : "off"));
 	}
-	void learn_audition_pad(project::RowTarget row, bool on) override {
+	void learn_audition_pad(project::RowAddress row, bool on) override {
 		calls.push_back(std::format("learn_audition_pad {} {}", describe(row), on ? "on" : "off"));
 	}
 	void stop_quantize(project::ClipAddress clip) override {

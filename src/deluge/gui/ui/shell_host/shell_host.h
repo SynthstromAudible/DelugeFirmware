@@ -228,7 +228,7 @@ void forgetRootViewOpens();
 void change_notes(std::span<const project::NoteSpan> notes, project::NoteParamChange change);
 /// @brief Change @p change's param on @p row through the clip view's row engine: the automation view's held-audition
 ///        turns and the fill button. Unlike the menu's write through `note_edits()`, it repaints nothing.
-void change_row(project::RowTarget row, project::RowParamChange change);
+void change_row(project::RowAddress row, project::RowParamChange change);
 /// @brief The param a Select turn over held notes or a held audition edits, as both clip views take it: the one whose
 ///        popup is up, else probability for a turn down and iterance for a turn up; none for no turn with neither up.
 [[nodiscard]] std::optional<project::NoteParam> probability_or_iterance_turn(int32_t offset);
@@ -238,13 +238,13 @@ void change_row(project::RowTarget row, project::RowParamChange change);
 [[nodiscard]] deluge::ui::scenes::bind::NoteRowEdits& note_row_edits();
 /// @name The automation view's held-audition row edits, through `note_row_edits()`
 /// @{
-void change_note_row_length(project::RowTarget row, int32_t offset);
-void rotate_note_row(project::RowTarget row, int32_t offset);
-void change_euclidean_events(project::RowTarget row, int32_t offset);
-void change_note_repeat(project::RowTarget row, int32_t offset);
+void change_note_row_length(project::RowAddress row, int32_t offset);
+void rotate_note_row(project::RowAddress row, int32_t offset);
+void change_euclidean_events(project::RowAddress row, int32_t offset);
+void change_note_repeat(project::RowAddress row, int32_t offset);
 /// @return The row made at @p at, or the one there; none when refused.
 std::optional<project::NoteRowAddress> create_note_row(project::PitchRow at);
-void press_row_mute_pad(project::RowTarget row);
+void press_row_mute_pad(project::RowAddress row);
 void scroll_note_rows(project::ClipAddress clip, int32_t rows);
 /// @}
 /// @brief Note placement (`shell_host/note_writes.cpp`).
@@ -259,8 +259,8 @@ void route_clip_commands(deluge::ui::scenes::bind::ClipCommands* commands);
 /// @{
 bool transpose_clip_key(project::ClipAddress clip, int32_t offset);
 bool save_kit_row(project::NoteRowAddress row);
-void learn_mute_pad(project::RowTarget row, bool on);
-void learn_audition_pad(project::RowTarget row, bool on);
+void learn_mute_pad(project::RowAddress row, bool on);
+void learn_audition_pad(project::RowAddress row, bool on);
 void stop_quantize(project::ClipAddress clip);
 bool double_clip_length(project::ClipAddress clip);
 /// @}

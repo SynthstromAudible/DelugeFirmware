@@ -33,7 +33,7 @@ namespace note_edit = deluge::gui::ui::note_edit;
 /// @brief The host's NoteWrites; a friend of the instrument clip view, whose placement members it runs.
 class HostNoteWrites final : public bind::NoteWrites {
 public:
-	std::optional<bind::PlacedNote> place(project::RowTarget row, uint32_t pos, uint32_t length,
+	std::optional<bind::PlacedNote> place(project::RowAddress row, uint32_t pos, uint32_t length,
 	                                      std::optional<uint8_t> velocity) override {
 		if (length == 0) {
 			return std::nullopt;

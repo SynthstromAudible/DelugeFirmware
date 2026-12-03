@@ -62,7 +62,7 @@ struct SpanNotes {
 }
 
 /// @brief The row @p row names, when it has one: a `PitchRow` has none.
-[[nodiscard]] const ::NoteRow* existing_row(const project::RowTarget& row) {
+[[nodiscard]] const ::NoteRow* existing_row(const project::RowAddress& row) {
 	const auto* address = std::get_if<project::NoteRowAddress>(&row);
 	if (address == nullptr || currentSong == nullptr) {
 		return nullptr;
@@ -125,27 +125,27 @@ public:
 		instrumentClipView.change_notes(notes, change);
 	}
 
-	[[nodiscard]] std::optional<uint8_t> row_probability(project::RowTarget row) const override {
+	[[nodiscard]] std::optional<uint8_t> row_probability(project::RowAddress row) const override {
 		const ::NoteRow* found = existing_row(row);
 		return found != nullptr ? std::optional{found->probabilityValue} : std::nullopt;
 	}
 
-	[[nodiscard]] std::optional<project::Iterance> row_iterance(project::RowTarget row) const override {
+	[[nodiscard]] std::optional<project::Iterance> row_iterance(project::RowAddress row) const override {
 		const ::NoteRow* found = existing_row(row);
 		return found != nullptr ? std::optional{found->iteranceValue} : std::nullopt;
 	}
 
-	[[nodiscard]] std::optional<project::FillMode> row_fill(project::RowTarget row) const override {
+	[[nodiscard]] std::optional<project::FillMode> row_fill(project::RowAddress row) const override {
 		const ::NoteRow* found = existing_row(row);
 		return found != nullptr ? std::optional{static_cast<project::FillMode>(found->fillValue)} : std::nullopt;
 	}
 
-	[[nodiscard]] std::optional<project::SequenceDirection> row_direction(project::RowTarget row) const override {
+	[[nodiscard]] std::optional<project::SequenceDirection> row_direction(project::RowAddress row) const override {
 		const ::NoteRow* found = existing_row(row);
 		return found != nullptr ? std::optional{found->sequenceDirectionMode()} : std::nullopt;
 	}
 
-	void change_row(project::RowTarget row, project::RowParamChange change) override {
+	void change_row(project::RowAddress row, project::RowParamChange change) override {
 		// the row editor's fill: a row's fill changes which of its notes fill mode plays, which the grid shows
 		if (instrumentClipView.change_row(row, change) && change.param == project::RowParam::FILL
 		    && currentSong->isFillModeActive()) {
@@ -153,7 +153,7 @@ public:
 		}
 	}
 
-	void set_row_direction(project::RowTarget row, project::SequenceDirection direction) override {
+	void set_row_direction(project::RowAddress row, project::SequenceDirection direction) override {
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithNoteRow* stack = instrumentClipView.note_edit_row(memory, row, /*create=*/true);
 		::NoteRow* found = stack != nullptr ? stack->getNoteRowAllowNull() : nullptr;
@@ -178,7 +178,7 @@ void change_notes(std::span<const project::NoteSpan> notes, project::NoteParamCh
 	note_edits().change_notes(notes, change);
 }
 
-void change_row(project::RowTarget row, project::RowParamChange change) {
+void change_row(project::RowAddress row, project::RowParamChange change) {
 	(void)instrumentClipView.change_row(row, change);
 }
 

@@ -123,9 +123,9 @@ using namespace deluge::gui;
 namespace {
 
 /// @brief The row of the note a note-repeat edit acts on: the held note's (the edit wants exactly one held).
-[[nodiscard]] std::optional<project::RowTarget> held_note_row() {
+[[nodiscard]] std::optional<project::RowAddress> held_note_row() {
 	const auto targets = note_edit::note_targets();
-	return targets.empty() ? std::nullopt : std::optional<project::RowTarget>{targets[0].row};
+	return targets.empty() ? std::nullopt : std::optional<project::RowAddress>{targets[0].row};
 }
 
 /// @brief SHIFT and the vertical encoder: with an audition held, a kit's auditioned rows' colours (a melodic clip's
@@ -1525,13 +1525,13 @@ void AutomationView::handleVerticalEncoderButtonAction(bool on) {
 		if (inNoteEditor()) {
 			if (isUIModeActiveExclusively(UI_MODE_NOTES_PRESSED)) {
 				// Just pop up number - don't do anything
-				if (const std::optional<project::RowTarget> row = held_note_row()) {
+				if (const std::optional<project::RowAddress> row = held_note_row()) {
 					deluge::gui::shell_host::change_note_repeat(*row, 0);
 				}
 			}
 			else if (isUIModeActiveExclusively(UI_MODE_AUDITIONING)) {
 				// Just pop up number - don't do anything
-				if (const std::optional<project::RowTarget> row = note_edit::selected_row()) {
+				if (const std::optional<project::RowAddress> row = note_edit::selected_row()) {
 					deluge::gui::shell_host::change_euclidean_events(*row, 0);
 				}
 			}
@@ -1925,7 +1925,7 @@ ActionResult AutomationView::handleMutePadAction(ModelStackWithTimelineCounter* 
 	}
 	else {
 		if (currentUIMode == UI_MODE_MIDI_LEARN) [[unlikely]] {
-			deluge::gui::shell_host::learn_mute_pad(views::clip_row_target_at(y), velocity != 0);
+			deluge::gui::shell_host::learn_mute_pad(views::clip_row_address_at(y), velocity != 0);
 			return ActionResult::DEALT_WITH;
 		}
 		else if (isUIModeWithinRange(mutePadActionUIModes) && velocity) {
@@ -1948,7 +1948,7 @@ ActionResult AutomationView::handleMutePadAction(ModelStackWithTimelineCounter* 
 				}
 			}
 
-			deluge::gui::shell_host::press_row_mute_pad(views::clip_row_target_at(y));
+			deluge::gui::shell_host::press_row_mute_pad(views::clip_row_address_at(y));
 		}
 	}
 	return ActionResult::DEALT_WITH;
@@ -1966,14 +1966,14 @@ ActionResult AutomationView::handleAuditionPadAction(InstrumentClip* instrumentC
 		// "Learning" to this audition pad:
 		if (isUIModeActiveExclusively(UI_MODE_MIDI_LEARN)) [[unlikely]] {
 			if (getCurrentUI() == &automationView) {
-				deluge::gui::shell_host::learn_audition_pad(views::clip_row_target_at(y), velocity != 0);
+				deluge::gui::shell_host::learn_audition_pad(views::clip_row_address_at(y), velocity != 0);
 				return ActionResult::DEALT_WITH;
 			}
 		}
 
 		else if (currentUIMode == UI_MODE_HOLDING_SAVE_BUTTON && velocity) [[unlikely]] {
 			// a pitch row (a melodic clip) has no kit row to save
-			if (const project::RowTarget row = views::clip_row_target_at(y);
+			if (const project::RowAddress row = views::clip_row_address_at(y);
 			    std::holds_alternative<project::NoteRowAddress>(row)) {
 				(void)deluge::gui::shell_host::save_kit_row(std::get<project::NoteRowAddress>(row));
 			}
@@ -2183,7 +2183,7 @@ ActionResult AutomationView::horizontalEncoderAction(int32_t offset) {
 			}
 		}
 		else if (inNoteEditor()) {
-			if (const std::optional<project::RowTarget> row = note_edit::selected_row()) {
+			if (const std::optional<project::RowAddress> row = note_edit::selected_row()) {
 				deluge::gui::shell_host::rotate_note_row(*row, offset);
 			}
 		}
@@ -2198,7 +2198,7 @@ ActionResult AutomationView::horizontalEncoderAction(int32_t offset) {
 
 	// Auditioning but not holding down <> encoder - edit length of just one row
 	else if (isUIModeActiveExclusively(UI_MODE_AUDITIONING)) {
-		if (const std::optional<project::RowTarget> row = note_edit::selected_row()) {
+		if (const std::optional<project::RowAddress> row = note_edit::selected_row()) {
 			deluge::gui::shell_host::change_note_row_length(*row, offset);
 		}
 		return ActionResult::DEALT_WITH;
@@ -2266,13 +2266,13 @@ ActionResult AutomationView::verticalEncoderAction(int32_t offset) {
 		if (inNoteEditor() && currentUIMode != UI_MODE_NONE) {
 			// only allow editing note repeats when selecting a note
 			if (isUIModeActiveExclusively(UI_MODE_NOTES_PRESSED)) {
-				if (const std::optional<project::RowTarget> row = held_note_row()) {
+				if (const std::optional<project::RowAddress> row = held_note_row()) {
 					deluge::gui::shell_host::change_note_repeat(*row, offset);
 				}
 			}
 			// only allow euclidean while holding audition pad
 			else if (isUIModeActiveExclusively(UI_MODE_AUDITIONING)) {
-				if (const std::optional<project::RowTarget> row = note_edit::selected_row()) {
+				if (const std::optional<project::RowAddress> row = note_edit::selected_row()) {
 					deluge::gui::shell_host::change_euclidean_events(*row, offset);
 				}
 			}
@@ -2535,7 +2535,7 @@ void AutomationView::selectEncoderAction(int8_t offset) {
 		else if (isUIModeActiveExclusively(UI_MODE_AUDITIONING)) {
 			const std::optional<project::RowParam> param =
 			    deluge::gui::shell_host::probability_or_iterance_row_turn(offset);
-			if (const std::optional<project::RowTarget> row = note_edit::selected_row(); param && row) {
+			if (const std::optional<project::RowAddress> row = note_edit::selected_row(); param && row) {
 				deluge::gui::shell_host::change_row(*row, {.param = *param, .offset = offset, .through_custom = false});
 			}
 			timeSelectKnobLastReleased = AudioEngine::audioSampleTimer;

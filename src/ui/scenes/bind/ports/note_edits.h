@@ -41,15 +41,15 @@ public:
 
 	/// @name Rows; a read of a `PitchRow` answers none
 	/// @{
-	[[nodiscard]] virtual std::optional<uint8_t> row_probability(project::RowTarget row) const = 0;
-	[[nodiscard]] virtual std::optional<project::Iterance> row_iterance(project::RowTarget row) const = 0;
-	[[nodiscard]] virtual std::optional<project::FillMode> row_fill(project::RowTarget row) const = 0;
-	[[nodiscard]] virtual std::optional<project::SequenceDirection> row_direction(project::RowTarget row) const = 0;
+	[[nodiscard]] virtual std::optional<uint8_t> row_probability(project::RowAddress row) const = 0;
+	[[nodiscard]] virtual std::optional<project::Iterance> row_iterance(project::RowAddress row) const = 0;
+	[[nodiscard]] virtual std::optional<project::FillMode> row_fill(project::RowAddress row) const = 0;
+	[[nodiscard]] virtual std::optional<project::SequenceDirection> row_direction(project::RowAddress row) const = 0;
 	/// @brief Change @p change's param on @p row and every note on it, as one undo step; a `PitchRow` gets its row
 	///        first.
-	virtual void change_row(project::RowTarget row, project::RowParamChange change) = 0;
+	virtual void change_row(project::RowAddress row, project::RowParamChange change) = 0;
 	/// @brief Set @p row's play direction; a `PitchRow` gets its row first.
-	virtual void set_row_direction(project::RowTarget row, project::SequenceDirection direction) = 0;
+	virtual void set_row_direction(project::RowAddress row, project::SequenceDirection direction) = 0;
 	/// @}
 };
 

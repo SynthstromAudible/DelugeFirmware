@@ -301,7 +301,7 @@ describe clip_commands_group("scenes::bind ClipCommands, the host's port over th
 		run.feed({Step::press(ButtonId::Save, true), Step::pad(kAudition, 1, true)});
 
 		expect(fake.calls).to_equal(std::vector<std::string>{
-		    "save_kit_row " + deluge::ui::scenes::spec::describe(project::RowTarget{row})});
+		    "save_kit_row " + deluge::ui::scenes::spec::describe(project::RowAddress{row})});
 		expect(guest_top()).to_equal(std::string{"closed"});
 	});
 

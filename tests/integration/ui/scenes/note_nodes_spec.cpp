@@ -101,7 +101,7 @@ struct Leaves {
 	menu::MenuContext ctx{};
 
 	/// @param note Whether the session holds the note. @param row The row the session's audition selects, if any.
-	explicit Leaves(bool note = true, std::optional<project::RowTarget> row = project::RowTarget{kRow}) {
+	explicit Leaves(bool note = true, std::optional<project::RowAddress> row = project::RowAddress{kRow}) {
 		if (note) {
 			(void)session.press(EditPress{.x = 3, .y = 1, .row = kNoteRow, .pos = kNote.pos});
 			edits.probabilities[kNote] = project::kProbabilityValueCount; // a note is under the press
@@ -116,7 +116,7 @@ struct Leaves {
 	Leaves& operator=(const Leaves&) = delete;
 
 	void note_iterance(Iterance iterance) { edits.iterances[kNote] = iterance; }
-	void row_iterance(Iterance iterance) { edits.row_iterances[project::RowTarget{kRow}] = iterance; }
+	void row_iterance(Iterance iterance) { edits.row_iterances[project::RowAddress{kRow}] = iterance; }
 	/// @return The last call the port took.
 	[[nodiscard]] std::string last() const { return edits.calls.empty() ? std::string{} : edits.calls.back(); }
 };
@@ -170,7 +170,7 @@ describe note_nodes_port("scenes::menu note editor/note-row editor: the port's r
 
 	it("reads and adjusts the note-row leaves on the selected row", _ {
 		Leaves l;
-		l.edits.row_probabilities[project::RowTarget{kRow}] = 11;
+		l.edits.row_probabilities[project::RowAddress{kRow}] = 11;
 		expect(bindings::read(nodes::note_row_probability, l.ctx)).to_equal(int32_t(11));
 		bindings::adjust(nodes::note_row_probability, l.ctx, 6);
 		expect(l.last()).to_equal(std::string{"change_row PROBABILITY 1.3 +6"});
@@ -180,14 +180,14 @@ describe note_nodes_port("scenes::menu note editor/note-row editor: the port's r
 		bindings::adjust(nodes::note_row_iterance, l.ctx, -2);
 		expect(l.last()).to_equal(std::string{"change_row ITERANCE 1.3 -2"});
 
-		l.edits.row_fills[project::RowTarget{kRow}] = project::FillMode::FILL;
+		l.edits.row_fills[project::RowAddress{kRow}] = project::FillMode::FILL;
 		expect(bindings::read(nodes::note_row_fill, l.ctx)).to_equal(int32_t(std::to_underlying(project::FillMode::FILL)));
 		bindings::adjust(nodes::note_row_fill, l.ctx, 1);
 		expect(l.last()).to_equal(std::string{"change_row FILL 1.3 +1"});
 	});
 
 	it("shows a pitch with no row as the row a write would make, asking the port nothing", _ {
-		Leaves l{true, project::RowTarget{project::PitchRow{.clip = project::ClipId{1}, .pitch = 64}}};
+		Leaves l{true, project::RowAddress{project::PitchRow{.clip = project::ClipId{1}, .pitch = 64}}};
 		expect(bindings::read(nodes::note_row_probability, l.ctx)).to_equal(int32_t(project::kProbabilityValueCount));
 		expect(bindings::read(nodes::note_row_iterance, l.ctx)).to_equal(int32_t(project::kIterancePresetOff));
 		expect(bindings::read(nodes::note_row_fill, l.ctx)).to_equal(int32_t(std::to_underlying(project::FillMode::OFF)));

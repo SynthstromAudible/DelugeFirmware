@@ -46,13 +46,13 @@ public:
 		return y.has_value() && instrumentClipView.save_kit_row(*y);
 	}
 
-	void learn_mute_pad(project::RowTarget row, bool on) override {
+	void learn_mute_pad(project::RowAddress row, bool on) override {
 		if (const std::optional<int32_t> y = instrumentClipView.row_display_y(row); y.has_value()) {
 			(void)instrumentClipView.commandLearnMutePad(*y, on ? 1 : 0);
 		}
 	}
 
-	void learn_audition_pad(project::RowTarget row, bool on) override {
+	void learn_audition_pad(project::RowAddress row, bool on) override {
 		::InstrumentClip* clip = current_instrument_clip();
 		if (clip == nullptr) {
 			return;
@@ -112,11 +112,11 @@ bool save_kit_row(project::NoteRowAddress row) {
 	return commands().save_kit_row(row);
 }
 
-void learn_mute_pad(project::RowTarget row, bool on) {
+void learn_mute_pad(project::RowAddress row, bool on) {
 	commands().learn_mute_pad(row, on);
 }
 
-void learn_audition_pad(project::RowTarget row, bool on) {
+void learn_audition_pad(project::RowAddress row, bool on) {
 	commands().learn_audition_pad(row, on);
 }
 

@@ -30,8 +30,8 @@ public:
 	/// @param row The row the pad shows; a kit row's mute and input are its drum's, a melodic row's audition pad
 	///        learns its instrument's input.
 	/// @param on Whether the pad is pressed.
-	virtual void learn_mute_pad(project::RowTarget row, bool on) = 0;
-	virtual void learn_audition_pad(project::RowTarget row, bool on) = 0;
+	virtual void learn_mute_pad(project::RowAddress row, bool on) = 0;
+	virtual void learn_audition_pad(project::RowAddress row, bool on) = 0;
 	/// @brief The tempo encoder's quantize ended (its audition pad let go). The audition's own release is the caller's.
 	///        Quantize stays while another audition is held.
 	virtual void stop_quantize(project::ClipAddress clip) = 0;

@@ -28,8 +28,10 @@ struct PitchRow {
 };
 
 /// @brief The row a row read or write reaches: the row itself, or a melodic pitch with none yet. A read of a
-///        `PitchRow` answers nothing; only a write creates the row, in the same undo step as the change.
-using RowTarget = std::variant<NoteRowAddress, PitchRow>;
+///        `PitchRow` answers nothing; only a write creates the row, in the same undo step as the change. A write
+///        resolves the row, once it exists, to the row bridge's `RowTarget`, as a `ParamAddress` resolves to a
+///        `LaneTarget`.
+using RowAddress = std::variant<NoteRowAddress, PitchRow>;
 
 /// @brief A note's own params, as the note editor and the held-note encoders change them.
 enum class NoteParam : uint8_t { VELOCITY, PROBABILITY, ITERANCE, FILL };

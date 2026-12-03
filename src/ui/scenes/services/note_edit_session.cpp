@@ -129,7 +129,7 @@ std::optional<uint32_t> NoteEditSession::horizontal_released_ms() const {
 	return horizontal_released_ms_;
 }
 
-void NoteEditSession::audition_press(uint8_t y, project::RowTarget row) {
+void NoteEditSession::audition_press(uint8_t y, project::RowAddress row) {
 	if (y >= kNoteRowsOnScreen) {
 		return;
 	}
@@ -168,7 +168,7 @@ bool NoteEditSession::auditioning() const {
 	return auditioned_.any();
 }
 
-void NoteEditSession::select_row(uint8_t y, project::RowTarget row) {
+void NoteEditSession::select_row(uint8_t y, project::RowAddress row) {
 	if (y < kNoteRowsOnScreen) {
 		selected_ = SelectedRow{.y = y, .row = row};
 	}

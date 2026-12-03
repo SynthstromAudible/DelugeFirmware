@@ -239,7 +239,7 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		}
 		expect(static_cast<int32_t>(made->probabilityValue)).to_equal(project::kProbabilityValueCount);
 		// the selection now names the row, so a turn down finds it and lands in the same action
-		const std::optional<project::RowTarget> selected = deluge::gui::ui::note_edit::selected_row();
+		const std::optional<project::RowAddress> selected = deluge::gui::ui::note_edit::selected_row();
 		expect(selected.has_value()).to_be_true();
 		if (!selected.has_value()) {
 			return;
@@ -294,7 +294,7 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		session.audition_press(2, selected);
 		const project::NoteSpan target{.row = held, .pos = 48, .length = 0};
 		edits.velocities[target] = 77;
-		edits.row_iterances[project::RowTarget{selected}] = project::Iterance{2, 0b01};
+		edits.row_iterances[project::RowAddress{selected}] = project::Iterance{2, 0b01};
 		menu::MenuContext ctx{};
 		ctx.root = menu::MenuContext::Root::NoteRowEditor;
 		ctx.ports.note_edits = &edits;

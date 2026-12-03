@@ -75,7 +75,7 @@ std::optional<project::NoteSpan> note_target(const MenuContext& ctx) {
 }
 
 /// @brief The selected row, which the row editor reads and writes.
-std::optional<project::RowTarget> row_target(const MenuContext& ctx) {
+std::optional<project::RowAddress> row_address(const MenuContext& ctx) {
 	if (ctx.ports.note_session == nullptr) {
 		return std::nullopt;
 	}
@@ -101,7 +101,7 @@ int32_t note_read(const MenuContext& ctx, Read read) {
 // not).
 template <typename Read>
 int32_t row_read(const MenuContext& ctx, Read read, int32_t new_row) {
-	const std::optional<project::RowTarget> target = row_target(ctx);
+	const std::optional<project::RowAddress> target = row_address(ctx);
 	if (!target.has_value() || ctx.ports.note_edits == nullptr) {
 		return 0;
 	}
@@ -122,7 +122,7 @@ void change_notes(const MenuContext& ctx, project::NoteParamChange change) {
 
 /// @brief Change the selected row as @p change says.
 void change_row(const MenuContext& ctx, project::RowParamChange change) {
-	const std::optional<project::RowTarget> target = row_target(ctx);
+	const std::optional<project::RowAddress> target = row_address(ctx);
 	if (target.has_value() && ctx.ports.note_edits != nullptr) {
 		ctx.ports.note_edits->change_row(*target, change);
 	}
@@ -140,7 +140,7 @@ bool has_note_target(const MenuContext& ctx) {
 }
 
 /// @brief Whether there is a row to edit: an audition held.
-bool has_row_target(const MenuContext& ctx) {
+bool has_row_address(const MenuContext& ctx) {
 	return ctx.ports.note_session != nullptr && ctx.ports.note_session->auditioning();
 }
 
@@ -163,7 +163,7 @@ void note_iterance_write(const MenuContext& ctx, Iterance value) {
 Iterance row_iterance_value(const MenuContext& ctx) {
 	return Iterance::from_packed(row_read(
 	    ctx,
-	    [](const bind::NoteEdits& edits, project::RowTarget target) {
+	    [](const bind::NoteEdits& edits, project::RowAddress target) {
 		    const std::optional<Iterance> iterance = edits.row_iterance(target);
 		    return iterance.has_value() ? std::optional{static_cast<int32_t>(iterance->packed())} : std::nullopt;
 	    },
@@ -174,7 +174,7 @@ void row_iterance_write(const MenuContext& ctx, Iterance value) {
 }
 
 constexpr IteranceFamily kNoteFamily{&note_iterance_value, &note_iterance_write, &has_note_target};
-constexpr IteranceFamily kRowFamily{&row_iterance_value, &row_iterance_write, &has_row_target};
+constexpr IteranceFamily kRowFamily{&row_iterance_value, &row_iterance_write, &has_row_address};
 
 /// `IterancePreset::readCurrentValue` (`origin/main:src/deluge/gui/menu_item/note/iterance_preset.h`,
 /// `origin/main:src/deluge/gui/menu_item/note_row/iterance_preset.h`): the target's iterance as a preset index.
@@ -261,7 +261,7 @@ bool permitted_note(const MenuContext& ctx) {
 }
 
 bool permitted_row(const MenuContext& ctx) {
-	if (has_row_target(ctx)) {
+	if (has_row_address(ctx)) {
 		return true;
 	}
 	deluge::base::notify::notice_text(
@@ -464,7 +464,7 @@ DELUGE_ITERANCE_STEP_HOOKS(note, kNoteFamily, 8, 7)
 int32_t get_note_row_probability(const MenuContext& ctx) {
 	// `origin/main:src/deluge/gui/menu_item/note_row/probability.h` `Probability::readCurrentValue`
 	return row_read(
-	    ctx, [](const bind::NoteEdits& edits, project::RowTarget target) { return edits.row_probability(target); },
+	    ctx, [](const bind::NoteEdits& edits, project::RowAddress target) { return edits.row_probability(target); },
 	    kNewRowProbability);
 }
 void adjust_note_row_probability(const MenuContext& ctx, int32_t offset) {
@@ -487,7 +487,7 @@ int32_t get_note_row_fill(const MenuContext& ctx) {
 	// `origin/main:src/deluge/gui/menu_item/note_row/fill.h` `Fill::readCurrentValue`
 	return row_read(
 	    ctx,
-	    [](const bind::NoteEdits& edits, project::RowTarget target) {
+	    [](const bind::NoteEdits& edits, project::RowAddress target) {
 		    const std::optional<project::FillMode> fill = edits.row_fill(target);
 		    return fill.has_value() ? std::optional{static_cast<int32_t>(std::to_underlying(*fill))} : std::nullopt;
 	    },

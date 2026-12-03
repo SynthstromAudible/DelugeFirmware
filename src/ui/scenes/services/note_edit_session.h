@@ -62,7 +62,7 @@ struct EditPress {
 /// @brief The selected row: its display row and the row itself (or, on a melodic clip, the pitch with no row yet).
 struct SelectedRow {
 	uint8_t y = 0;
-	project::RowTarget row{};
+	project::RowAddress row{};
 	bool operator==(const SelectedRow&) const = default;
 };
 
@@ -112,7 +112,7 @@ public:
 	/// @brief Row @p y's audition pad held, selecting @p row. The first audition of a hold unblocks both axes and
 	///        clears `row_edited`. The press keeps `root_surface()` at this moment: a menu surface lying over the root
 	///        does not take it.
-	void audition_press(uint8_t y, project::RowTarget row);
+	void audition_press(uint8_t y, project::RowAddress row);
 	void audition_release(uint8_t y);
 	/// @brief The root surface when row @p y's held audition began: its release goes to that surface's handler.
 	[[nodiscard]] std::optional<NoteSurface> audition_owner(uint8_t y) const;
@@ -120,7 +120,7 @@ public:
 	[[nodiscard]] std::bitset<kNoteRowsOnScreen> auditioned_rows() const;
 	[[nodiscard]] bool auditioning() const;
 	/// @brief Select @p row at @p y without an audition (a scroll that follows the drum, a drum change).
-	void select_row(uint8_t y, project::RowTarget row);
+	void select_row(uint8_t y, project::RowAddress row);
 	[[nodiscard]] std::optional<SelectedRow> selected_row() const;
 	void set_row_velocity(uint8_t y, std::optional<uint8_t> velocity);
 	[[nodiscard]] std::optional<uint8_t> row_velocity(uint8_t y) const;

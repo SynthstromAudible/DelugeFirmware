@@ -124,8 +124,8 @@ constexpr std::optional<Surface> from_session(std::optional<services::NoteSurfac
 }
 
 /// @brief The row a selection names: @p row on @p clip, else @p pitch on it, else the clip's row with the default id.
-project::RowTarget row_target(project::ClipId clip, std::optional<project::NoteRowId> row,
-                              std::optional<int16_t> pitch) {
+project::RowAddress row_address(project::ClipId clip, std::optional<project::NoteRowId> row,
+                                std::optional<int16_t> pitch) {
 	if (!row.has_value() && pitch.has_value()) {
 		return project::PitchRow{.clip = clip, .pitch = *pitch};
 	}
@@ -227,7 +227,7 @@ bool horizontal_quiet_for(uint32_t ms) {
 
 void audition_press(uint8_t y, project::ClipId clip, std::optional<project::NoteRowId> row,
                     std::optional<int16_t> pitch) {
-	session().audition_press(y, row_target(clip, row, pitch));
+	session().audition_press(y, row_address(clip, row, pitch));
 }
 
 void audition_resume(uint8_t y, project::ClipId clip, std::optional<project::NoteRowId> row,
@@ -275,7 +275,7 @@ std::optional<uint8_t> selected_y() {
 	return selected->y;
 }
 
-std::optional<project::RowTarget> selected_row() {
+std::optional<project::RowAddress> selected_row() {
 	const std::optional<services::SelectedRow> selected = session().selected_row();
 	if (!selected.has_value()) {
 		return std::nullopt;
@@ -284,7 +284,7 @@ std::optional<project::RowTarget> selected_row() {
 }
 
 void select_row(uint8_t y, project::ClipId clip, std::optional<project::NoteRowId> row, std::optional<int16_t> pitch) {
-	session().select_row(y, row_target(clip, row, pitch));
+	session().select_row(y, row_address(clip, row, pitch));
 }
 
 std::optional<uint8_t> row_velocity(uint8_t y) {

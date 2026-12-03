@@ -61,8 +61,8 @@ constexpr uint8_t kRow = 1;
 constexpr uint8_t kEmptyPitch = 2;
 
 /// @brief The selected row, which the audition held on its pad row named.
-project::RowTarget selected() {
-	return deluge::gui::ui::note_edit::selected_row().value_or(project::RowTarget{});
+project::RowAddress selected() {
+	return deluge::gui::ui::note_edit::selected_row().value_or(project::RowAddress{});
 }
 
 /// @brief The row on pad row @p y of the current clip, by its address.
@@ -326,7 +326,7 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 		const std::string legacy = ne::ui_digest();
 
 		run.begin({Step::pad(kAudition, 1, true), Step::pad(kAudition, 1, false)});
-		deluge::gui::shell_host::note_row_edits().mute_pad(instrumentClipView.row_target_at(5));
+		deluge::gui::shell_host::note_row_edits().mute_pad(instrumentClipView.row_address_at(5));
 
 		expect(legacy).not_().to_equal(selected_before);
 		expect(ne::ui_digest()).to_equal(legacy);

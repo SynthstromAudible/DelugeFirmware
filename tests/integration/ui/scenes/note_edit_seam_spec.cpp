@@ -145,7 +145,7 @@ constexpr uint8_t kRowY = 3;
 using Surface = note_edit::Surface;
 
 /// @brief The selected row the session holds; none before one is selected.
-std::optional<deluge::project::RowTarget> selected_target() {
+std::optional<deluge::project::RowAddress> selected_target() {
 	const std::optional<services::SelectedRow> selected = shared_note_edit_session().selected_row();
 	return selected.has_value() ? std::optional{selected->row} : std::nullopt;
 }
@@ -300,7 +300,7 @@ describe note_edit_seam_group("gui::ui::note_edit, the clip views' seam to the s
 		expect(note_edit::row_auditioned(0)).to_be_true();
 		expect(note_edit::auditioned_count()).to_equal(uint8_t{1});
 		expect(note_edit::selected_y()).to_equal(std::optional<uint8_t>{0});
-		expect(selected_target()).to_equal(std::optional<deluge::project::RowTarget>{*address});
+		expect(selected_target()).to_equal(std::optional<deluge::project::RowAddress>{*address});
 		expect(note_edit::silent()).to_be_true();
 
 		note_edit::set_row_velocity(0, uint8_t{90}); // as a sounding audition leaves it
@@ -313,7 +313,7 @@ describe note_edit_seam_group("gui::ui::note_edit, the clip views' seam to the s
 		expect(note_edit::selected_y()).to_equal(std::optional<uint8_t>{2});
 		const deluge::project::PitchRow pitch{.clip = deluge::project::ClipId{clip->id()},
 		                                      .pitch = static_cast<int16_t>(clip->getYNoteFromYDisplay(2, currentSong))};
-		expect(selected_target()).to_equal(std::optional<deluge::project::RowTarget>{pitch});
+		expect(selected_target()).to_equal(std::optional<deluge::project::RowAddress>{pitch});
 		(void)instrumentClipView.auditionPadAction(0, 2, false);
 		expect(note_edit::auditioned_count()).to_equal(uint8_t{0});
 		expect(InstrumentClipView::selected_row_y()).to_equal(uint8_t{2}); // the selection outlives the audition
@@ -329,7 +329,7 @@ describe note_edit_seam_group("gui::ui::note_edit, the clip views' seam to the s
 		f.clip->yScroll = 0; // the drums' rows from the bottom of the screen
 		setRootUILowLevel(&instrumentClipView);
 		const auto address_at = [&f](int32_t index) {
-			return std::optional<deluge::project::RowTarget>{deluge::bridge::address_of(*f.clip, f.clip->noteRows[index])};
+			return std::optional<deluge::project::RowAddress>{deluge::bridge::address_of(*f.clip, f.clip->noteRows[index])};
 		};
 		instrumentClipView.select_display_row(1);
 		expect(selected_target()).to_equal(address_at(1));
@@ -347,7 +347,7 @@ describe note_edit_seam_group("gui::ui::note_edit, the clip views' seam to the s
 		ModelStackWithTimelineCounter* synth_stack = currentSong->setupModelStackWithCurrentClip(memory);
 		(void)instrumentClipView.createNoteRowForYDisplay(synth_stack, 2);
 		expect(selected_target())
-		    .to_equal(std::optional<deluge::project::RowTarget>{deluge::bridge::address_of(
+		    .to_equal(std::optional<deluge::project::RowAddress>{deluge::bridge::address_of(
 		        *synth.clip, *synth.clip->getNoteRowOnScreen(2, currentSong))});
 	});
 

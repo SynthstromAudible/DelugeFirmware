@@ -38,7 +38,7 @@ class SetRowParams final : public ReversibleEdit {
 public:
 	/// @param row    The row, or the pitch whose row the edit makes.
 	/// @param change The param or direction and how it changes.
-	SetRowParams(project::RowTarget row, RowChange change);
+	SetRowParams(project::RowAddress row, RowChange change);
 	/// @return The edit that puts the row back, removing a row this edit made.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
 	/// @return The bytes it holds, itself included.

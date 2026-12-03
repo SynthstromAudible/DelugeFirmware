@@ -88,7 +88,7 @@ void clip_blink_selected_row(int32_t which_main_rows = 0);
 /// @brief The selected row's blink stopped, its timer with it.
 void clip_reset_selected_row_blinking();
 /// @return The row pad row @p y shows on the current clip: its address, or the pitch of a melodic pad row with none.
-[[nodiscard]] deluge::project::RowTarget clip_row_target_at(uint8_t y);
+[[nodiscard]] deluge::project::RowAddress clip_row_address_at(uint8_t y);
 /// @brief Each auditioned row's colour offset moved by @p offset (SHIFT and the vertical encoder on a kit).
 /// @return The pad rows to redraw, a bit each.
 uint32_t clip_shift_auditioned_row_colours(int32_t offset);

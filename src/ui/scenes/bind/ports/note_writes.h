@@ -43,7 +43,7 @@ public:
 	///        the instrument's default, as the note editor's add sets it. A refused place changes nothing, a pitch's
 	///        row included.
 	/// @return The note placed; none when the placement is refused (an overlap, a full row, no room).
-	virtual std::optional<PlacedNote> place(project::RowTarget row, uint32_t pos, uint32_t length,
+	virtual std::optional<PlacedNote> place(project::RowAddress row, uint32_t pos, uint32_t length,
 	                                        std::optional<uint8_t> velocity = std::nullopt) = 0;
 	/// @brief @p notes removed (a note, or a blurred square's notes), on every screen when the clip wrap-edits.
 	/// @return Whether a note was there to remove.

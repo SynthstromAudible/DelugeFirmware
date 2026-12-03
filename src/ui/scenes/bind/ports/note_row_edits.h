@@ -22,18 +22,18 @@ public:
 	virtual ~NoteRowEdits() = default;
 	/// @brief The row's length by @p offset squares (creating a `PitchRow`'s row), the screen scrolled to its end
 	/// first.
-	virtual void change_length(project::RowTarget row, int32_t offset) = 0;
+	virtual void change_length(project::RowAddress row, int32_t offset) = 0;
 	/// @brief The row's notes rotated by @p offset squares; a `PitchRow` shows the direction popup only.
-	virtual void rotate(project::RowTarget row, int32_t offset) = 0;
+	virtual void rotate(project::RowAddress row, int32_t offset) = 0;
 	/// @brief Euclidean events by @p offset (0 shows the count).
-	virtual void change_euclidean_events(project::RowTarget row, int32_t offset) = 0;
+	virtual void change_euclidean_events(project::RowAddress row, int32_t offset) = 0;
 	/// @brief Note repeats by @p offset (0 shows the count), on the one note held on @p row.
-	virtual void change_note_repeat(project::RowTarget row, int32_t offset) = 0;
+	virtual void change_note_repeat(project::RowAddress row, int32_t offset) = 0;
 	/// @brief A melodic pitch's row made, as a press on an empty pitch makes it. @return Its address; none when
 	/// refused.
 	virtual std::optional<project::NoteRowAddress> create_row(project::PitchRow at) = 0;
 	/// @brief The row's mute pad pressed (a kit row selects its drum unless the note editor holds it).
-	virtual void mute_pad(project::RowTarget row) = 0;
+	virtual void mute_pad(project::RowAddress row) = 0;
 	/// @brief The clip's rows scrolled by @p rows, the selected row following its drum.
 	virtual void scroll_rows(project::ClipAddress clip, int32_t rows) = 0;
 };

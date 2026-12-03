@@ -319,7 +319,7 @@ doEndMidiLearnPressSession:
 			}
 			// If audition pad pressed, adjust note row fill
 			else if (on && (currentUIMode == UI_MODE_AUDITIONING)) {
-				if (const std::optional<deluge::project::RowTarget> row = deluge::gui::ui::note_edit::selected_row()) {
+				if (const std::optional<deluge::project::RowAddress> row = deluge::gui::ui::note_edit::selected_row()) {
 					deluge::gui::shell_host::change_row(*row, {.param = deluge::project::RowParam::FILL, .offset = 1});
 				}
 				return ActionResult::DEALT_WITH;

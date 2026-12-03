@@ -984,7 +984,7 @@ doCancelPopup:
 
 				// Just pop up number - don't do anything
 				// Wait, why?
-				if (const std::optional<project::RowTarget> row = note_edit::selected_row()) {
+				if (const std::optional<project::RowAddress> row = note_edit::selected_row()) {
 					show_euclidean_events(*row);
 				}
 				goto passToOthers;
@@ -2035,7 +2035,7 @@ void InstrumentClipView::handleProbabilityOrIteranceEditing(int8_t offset, bool 
 	if (!editNoteRow) {
 		change_notes(note_edit::note_targets(), {.param = *param, .offset = offset, .through_custom = false});
 	}
-	else if (const std::optional<project::RowTarget> row = note_edit::selected_row()) {
+	else if (const std::optional<project::RowAddress> row = note_edit::selected_row()) {
 		(void)change_row(*row, {.param = *deluge::gui::shell_host::probability_or_iterance_row_turn(offset),
 		                        .offset = offset,
 		                        .through_custom = false});
@@ -4151,7 +4151,7 @@ ActionResult InstrumentClipView::handleNoteRowEditorHorizontalEncoderAction(int3
 		}
 		// rotate row
 		else if (!matrixDriver.isPadPressed(kDisplayWidth + 1, selected_row_y())) {
-			if (const std::optional<project::RowTarget> row = note_edit::selected_row()) {
+			if (const std::optional<project::RowAddress> row = note_edit::selected_row()) {
 				rotateNoteRowHorizontally(*row, offset);
 			}
 			return ActionResult::DEALT_WITH;
@@ -4165,7 +4165,7 @@ ActionResult InstrumentClipView::handleNoteRowEditorHorizontalEncoderAction(int3
 		}
 		// edit note row length
 		else if (matrixDriver.isPadPressed(kDisplayWidth + 1, selected_row_y())) {
-			if (const std::optional<project::RowTarget> row = note_edit::selected_row()) {
+			if (const std::optional<project::RowAddress> row = note_edit::selected_row()) {
 				editNoteRowLength(*row, offset);
 			}
 			return ActionResult::DEALT_WITH;
@@ -4202,7 +4202,7 @@ ActionResult InstrumentClipView::handleNoteRowEditorButtonAction(deluge::hid::Bu
 	return ActionResult::DEALT_WITH;
 }
 
-bool InstrumentClipView::change_row(project::RowTarget row, project::RowParamChange change) {
+bool InstrumentClipView::change_row(project::RowAddress row, project::RowParamChange change) {
 	switch (change.param) {
 	case project::RowParam::PROBABILITY:
 		return setNoteRowParameterValue(row, change.offset, -1, CORRESPONDING_NOTES_SET_PROBABILITY, 1,
@@ -4227,11 +4227,11 @@ bool InstrumentClipView::change_row(project::RowTarget row, project::RowParamCha
 }
 
 ModelStackWithNoteRow* InstrumentClipView::selected_row_for_write(void* memory) {
-	const std::optional<project::RowTarget> row = note_edit::selected_row();
+	const std::optional<project::RowAddress> row = note_edit::selected_row();
 	return row.has_value() ? note_edit_row(memory, *row, /*create=*/true) : nullptr;
 }
 
-project::RowTarget InstrumentClipView::row_target_at(uint8_t y) {
+project::RowAddress InstrumentClipView::row_address_at(uint8_t y) {
 	const project::ClipId clip = clip_id(*getCurrentInstrumentClip());
 	const auto [row, pitch] = shown_row(y);
 	if (pitch.has_value()) {
@@ -4240,7 +4240,7 @@ project::RowTarget InstrumentClipView::row_target_at(uint8_t y) {
 	return project::NoteRowAddress{.clip = clip, .row = row.value_or(project::NoteRowId{})};
 }
 
-std::optional<int32_t> InstrumentClipView::row_display_y(const project::RowTarget& row) {
+std::optional<int32_t> InstrumentClipView::row_display_y(const project::RowAddress& row) {
 	InstrumentClip* clip = getCurrentInstrumentClip();
 	if (clip == nullptr) {
 		return std::nullopt;
@@ -4270,7 +4270,7 @@ std::optional<int32_t> InstrumentClipView::row_display_y(const project::RowTarge
 	return pitch_display_y(*clip, pitch.pitch);
 }
 
-void InstrumentClipView::mute_row(project::RowTarget row) {
+void InstrumentClipView::mute_row(project::RowAddress row) {
 	// the pad row only repaints, so it is read before a pitch's row is made
 	const std::optional<int32_t> y = row_display_y(row);
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
@@ -4290,7 +4290,7 @@ bool InstrumentClipView::editable_row_at(uint8_t y) {
 	return clip->getNoteRowOnScreen(y, currentSong) != nullptr || clip->output->type != OutputType::KIT;
 }
 
-ModelStackWithNoteRow* InstrumentClipView::note_edit_row(void* memory, project::RowTarget row, bool create) {
+ModelStackWithNoteRow* InstrumentClipView::note_edit_row(void* memory, project::RowAddress row, bool create) {
 	InstrumentClip* clip = getCurrentInstrumentClip();
 	if (clip == nullptr) {
 		return nullptr;
@@ -4314,7 +4314,7 @@ ModelStackWithNoteRow* InstrumentClipView::note_edit_row(void* memory, project::
 		display->displayError(Error::INSUFFICIENT_RAM);
 		return nullptr;
 	}
-	if (note_edit::selected_row() == project::RowTarget{pitch}) {
+	if (note_edit::selected_row() == project::RowAddress{pitch}) {
 		// the selection named this pitch, which now has a row: name that row, on the pad row the selection shows
 		note_edit::select_row(selected_row_y(), pitch.clip, made->row_id(), std::nullopt);
 	}
@@ -4327,9 +4327,9 @@ ModelStackWithNoteRow* InstrumentClipView::note_edit_row(void* memory, project::
 // adjusts note probability, iterance, fill for note rows
 //  - either via offset, providing values -1 or 1 (provide 0 if you don't want to use this parameter)
 //  - or via finalValue, providing value 0 or up (provide -1 if you don't want to use this parameter)
-int32_t InstrumentClipView::setNoteRowParameterValue(project::RowTarget row, int32_t withOffset, int32_t withFinalValue,
-                                                     int32_t changeType, int32_t parameterMinValue,
-                                                     int32_t parameterMaxValue,
+int32_t InstrumentClipView::setNoteRowParameterValue(project::RowAddress row, int32_t withOffset,
+                                                     int32_t withFinalValue, int32_t changeType,
+                                                     int32_t parameterMinValue, int32_t parameterMaxValue,
                                                      bool allowTogglingBetweenPresetsAndCustom) {
 	// ensure offset is valid (offset acceleration not permitted here)
 	if (withOffset < 0) {
@@ -6567,7 +6567,7 @@ ActionResult InstrumentClipView::verticalEncoderAction(int32_t offset) {
 	else if (Buttons::isButtonPressed(deluge::hid::button::Y_ENC)) {
 		// User may be trying to move a noteCode...
 		if (isUIModeActiveExclusively(UI_MODE_AUDITIONING)) {
-			if (const std::optional<project::RowTarget> row = note_edit::selected_row()) {
+			if (const std::optional<project::RowAddress> row = note_edit::selected_row()) {
 				commandEuclidean(*row, offset);
 			}
 		}
@@ -7007,7 +7007,7 @@ ActionResult InstrumentClipView::horizontalEncoderAction(int32_t offset) {
 
 	// Auditioning but not holding down <> encoder - edit length of just one row
 	else if (isUIModeActiveExclusively(UI_MODE_AUDITIONING)) {
-		if (const std::optional<project::RowTarget> row = note_edit::selected_row()) {
+		if (const std::optional<project::RowAddress> row = note_edit::selected_row()) {
 			editNoteRowLength(*row, offset);
 		}
 		return ActionResult::DEALT_WITH;
@@ -7015,7 +7015,7 @@ ActionResult InstrumentClipView::horizontalEncoderAction(int32_t offset) {
 
 	// Auditioning *and* holding down <> encoder - rotate/shift just one row
 	else if (isUIModeActiveExclusively(UI_MODE_AUDITIONING | UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON)) {
-		if (const std::optional<project::RowTarget> row = note_edit::selected_row()) {
+		if (const std::optional<project::RowAddress> row = note_edit::selected_row()) {
 			rotateNoteRowHorizontally(*row, offset);
 		}
 		return ActionResult::DEALT_WITH;
@@ -7027,7 +7027,7 @@ ActionResult InstrumentClipView::horizontalEncoderAction(int32_t offset) {
 	}
 }
 
-void InstrumentClipView::editNoteRowLength(project::RowTarget row, int32_t offset) {
+void InstrumentClipView::editNoteRowLength(project::RowAddress row, int32_t offset) {
 	if (!note_edit::turns_blocked(note_edit::Axis::HORIZONTAL)) {
 wantToEditNoteRowLength:
 		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
@@ -7047,7 +7047,7 @@ wantToEditNoteRowLength:
 	}
 }
 
-void InstrumentClipView::rotateNoteRowHorizontally(project::RowTarget row, int32_t offset) {
+void InstrumentClipView::rotateNoteRowHorizontally(project::RowAddress row, int32_t offset) {
 	const std::optional<int32_t> y = row_display_y(row);
 	if (!y.has_value()) {
 		return; // a row the current clip does not hold
@@ -7931,7 +7931,7 @@ void InstrumentClipView::modEncoderAction(int32_t whichModEncoder, int32_t offse
 	ClipNavigationTimelineView::modEncoderAction(whichModEncoder, offset);
 }
 
-void InstrumentClipView::commandEuclidean(project::RowTarget row, int32_t offset) {
+void InstrumentClipView::commandEuclidean(project::RowAddress row, int32_t offset) {
 	/*
 	if (!Buttons::isShiftButtonPressed()) { // Why'd I mandate that shift not be pressed?
 	    // If in kit mode, then we can do it
@@ -7958,7 +7958,7 @@ void InstrumentClipView::commandEuclidean(project::RowTarget row, int32_t offset
 	note_edit::mark_row_edited();
 }
 
-void InstrumentClipView::show_euclidean_events(project::RowTarget row) {
+void InstrumentClipView::show_euclidean_events(project::RowAddress row) {
 	const std::optional<int32_t> y = row_display_y(row);
 	if (!y.has_value()) {
 		return; // a row the current clip does not hold
@@ -8561,8 +8561,8 @@ void clip_reset_selected_row_blinking() {
 	instrumentClipView.resetSelectedNoteRowBlinking();
 }
 
-project::RowTarget clip_row_target_at(uint8_t y) {
-	return instrumentClipView.row_target_at(y);
+project::RowAddress clip_row_address_at(uint8_t y) {
+	return instrumentClipView.row_address_at(y);
 }
 
 uint32_t clip_shift_auditioned_row_colours(int32_t offset) {
