@@ -2,6 +2,7 @@
 # ui/widgets/grid, ui/widgets/core, ui/gfx/grid and the standard library (scripts/layers.toml).
 add_library(deluge_ui_views_grid STATIC
   audio_clip.cpp
+  automation.cpp
   blink.cpp
   clip_sidebar.cpp
   session_grid.cpp

@@ -45,5 +45,6 @@ these differences.
 | `audio_clip` | `clip_markers` (`ClipMarkers`: the start and end markers, lit or dim, and the grey past the end) | the audio clip view |
 | `clip_sidebar` | `clip_sidebar` (`ClipSidebar`: both sidebar columns black, and the session macros in the first while SESSION is held) | the audio clip view |
 | `favourites` | `favourites` (`FavouritePads`: the favourites row's colours, the bank row's beneath it or none, and the favourite and bank to flash; returns each row's `Response`) | the file browser |
+| `automation` | `automation` (`AutomationGrid`: the overview's marks, the param editor's value bars, the note editor's velocity bars or its fold's pads, each editor's undefined area, and the context's clip or track sidebar) |  |
 
 Specs: `tests/unit/ui/views/grid/`.

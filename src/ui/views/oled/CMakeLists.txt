@@ -17,6 +17,7 @@ add_library(deluge_ui_views_oled STATIC
   rename.cpp
   browser.cpp
   slicer_count.cpp
+  value_editor.cpp
   menu.cpp
   menu_cables.cpp
   menu_dx.cpp
