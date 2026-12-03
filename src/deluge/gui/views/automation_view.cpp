@@ -1491,11 +1491,15 @@ bool AutomationView::handleBackAndHorizontalEncoderButtonComboAction(Clip* clip,
 
 		if (modelStackWithNoteRow->getNoteRowAllowNull()) {
 			// don't clear automation, do clear notes and mpe
-			deluge::edits::Context clearCtx{*currentSong, currentSong->project};
-			deluge::edits::ClearNoteRow clearEdit{deluge::edits::noteRowAddressFor(*modelStackWithNoteRow),
-			                                      /*clearAutomation=*/false, /*clearSequenceAndMPE=*/true,
-			                                      modelStackWithNoteRow};
-			deluge::edits::apply(clearCtx, clearEdit);
+			if (const std::optional<deluge::project::NoteRowAddress> address =
+			        deluge::edits::noteRowAddressFor(*modelStackWithNoteRow)) {
+				deluge::edits::Context clearCtx{*currentSong, currentSong->project};
+				deluge::edits::ClearNoteRow clearEdit{*address, /*clearAutomation=*/false,
+				                                      /*clearSequenceAndMPE=*/true};
+				(void)deluge::edits::apply(clearCtx, clearEdit,
+				                           deluge::edits::StepOpening{.type = ActionType::CLIP_CLEAR,
+				                                                      .addition = ActionAddition::NOT_ALLOWED});
+			}
 
 			display->displayPopup(l10n::get(l10n::String::STRING_FOR_NOTES_CLEARED));
 		}

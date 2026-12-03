@@ -1,57 +1,67 @@
 #include "model/edits/nudge_note.h"
 
 #include "model/action/action.h"
-#include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/row_notes.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/output.h"
+#include "model/project_bridge/row_stack.h"
+#include "model/project_bridge/row_target.h"
 #include "modulation/params/param_manager.h"
 
 namespace deluge::edits {
 
-Error NudgeNote::apply(Context& /*ctx*/) {
-	NoteRow* noteRow = engineStack_->getNoteRow();
-	auto* clip = static_cast<InstrumentClip*>(engineStack_->getTimelineCounter());
+uint64_t NudgeNote::merge_scope() const noexcept {
+	return row_scope(address_);
+}
 
-	// Shared NOTE_NUDGE Action: the first held pad's Edit opens it, subsequent pads coalesce into it via ALLOWED
-	// (the caller applies one Edit per held pad).
-	Action* action = actionLogger.getNewAction(ActionType::NOTE_NUDGE, ActionAddition::ALLOWED);
-	if (action) {
-		action->offset = offset_;
+std::expected<Inverse, Error> NudgeNote::apply(Context& ctx) {
+	const std::optional<bridge::RowTarget> target = bridge::row_target(ctx.song, address_);
+	if (!target) {
+		return std::unexpected(Error::BUG);
+	}
+	Inverse inverse = SetRowNotes::of(*target);
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithNoteRow* stack = bridge::row_stack_of(memory, ctx.song, *target->clip, *target->row);
+	if (stack == nullptr) {
+		return std::unexpected(Error::BUG);
+	}
+	NoteRecordsByEdit quiet; // the snapshot above restores the notes; automation still records into ctx.step
+	NoteRow* row = target->row;
+	InstrumentClip* clip = target->clip;
+	if (ctx.step != nullptr) {
+		ctx.step->offset = offset_;
 	}
 
 	// Distance to the next note must be read BEFORE the nudge (it feeds the note-row MPE move below).
-	int32_t distanceTilNext = noteRow->getDistanceToNextNote(intendedPos_, engineStack_);
+	const int32_t distanceTilNext = row->getDistanceToNextNote(intendedPos_, stack);
 
-	Error error = noteRow->nudgeNotesAcrossAllScreens(intendedPos_, engineStack_, action, wrapEditLevel_, offset_);
+	const Error error = row->nudgeNotesAcrossAllScreens(intendedPos_, stack, ctx.step, wrapEditLevel_, offset_);
 	if (error != Error::NONE) {
-		return error;
+		return std::unexpected(error);
 	}
 
-	// Nudge automation + MPE at the NoteRow level (extends engineStack_ in place).
+	// Nudge automation + MPE at the NoteRow level (extends the row's stack in place).
 	{
-		ModelStackWithThreeMainThings* modelStackForNoteRow =
-		    engineStack_->addOtherTwoThingsAutomaticallyGivenNoteRow();
-		noteRow->paramManager.nudgeAutomationHorizontallyAtPos(
-		    intendedPos_, offset_, modelStackForNoteRow->getLoopLength(), action, modelStackForNoteRow,
-		    nudgeAutomation_, nudgeMPE_, distanceTilNext);
+		ModelStackWithThreeMainThings* modelStackForNoteRow = stack->addOtherTwoThingsAutomaticallyGivenNoteRow();
+		row->paramManager.nudgeAutomationHorizontallyAtPos(intendedPos_, offset_, modelStackForNoteRow->getLoopLength(),
+		                                                   ctx.step, modelStackForNoteRow, nudgeAutomation_, nudgeMPE_,
+		                                                   distanceTilNext);
 	}
 
-	// Nudge automation + MPE at the Clip level. Build a fresh stack rather than reusing the caller's parent
-	// ModelStack, which would invalidate the caller's ModelStackWithNoteRow; the caller's stacks survive apply()
-	// unchanged.
+	// Nudge automation + MPE at the Clip level, on a stack of its own.
 	{
 		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithTimelineCounter* modelStack =
-		    setupModelStackWithTimelineCounter(modelStackMemory, engineStack_->song, clip);
-		int32_t lengthBeforeLoop = clip->getLoopLength();
+		    setupModelStackWithTimelineCounter(modelStackMemory, &ctx.song, clip);
+		const int32_t lengthBeforeLoop = clip->getLoopLength();
 		ModelStackWithThreeMainThings* modelStackForClip =
 		    modelStack->addOtherTwoThingsButNoNoteRow(deluge::model::owner_of(*clip->output), &clip->paramManager);
-		clip->paramManager.nudgeAutomationHorizontallyAtPos(intendedPos_, offset_, lengthBeforeLoop, action,
+		clip->paramManager.nudgeAutomationHorizontallyAtPos(intendedPos_, offset_, lengthBeforeLoop, ctx.step,
 		                                                    modelStackForClip, nudgeAutomation_, nudgeMPE_);
 	}
-	return Error::NONE;
+	return inverse;
 }
 
 } // namespace deluge::edits

@@ -1,32 +1,35 @@
 #pragma once
 
-#include "model/edits/edit.h"
+#include "model/edits/reversible_edit.h"
 #include "project/note_address.h"
-#include <optional>
 
-class ModelStackWithNoteRow;
+#include <cstdint>
+#include <expected>
+#include <optional>
 
 namespace deluge::edits {
 
-/// @brief Clear a single note-row's contents (the note-row-scoped variant of the CLIP_CLEAR gesture: the
-///        automation-view note-editor "clear" acts on one row, not the whole clip).
-///
-/// apply() opens the Action and calls noteRow->clear(), which self-records the undo. The view decides the clear
-/// flags and the note-row-exists guard, and handles the popup.
-class ClearNoteRow final : public Edit {
+/// @brief Clears a row's notes and MPE, and its automation, as asked.
+class ClearNoteRow final : public ReversibleEdit {
 public:
-	ClearNoteRow(std::optional<project::NoteRowAddress> address, bool clearAutomation, bool clearSequenceAndMPE,
-	             ModelStackWithNoteRow* engineStack)
-	    : address_(address), clearAutomation_(clearAutomation), clearSequenceAndMPE_(clearSequenceAndMPE),
-	      engineStack_(engineStack) {}
-
-	Error apply(Context& ctx) override;
+	/// @param address             The row.
+	/// @param clearAutomation     Whether its automation goes too.
+	/// @param clearSequenceAndMPE Whether its notes and MPE go.
+	ClearNoteRow(project::NoteRowAddress address, bool clearAutomation, bool clearSequenceAndMPE)
+	    : address_(address), clearAutomation_(clearAutomation), clearSequenceAndMPE_(clearSequenceAndMPE) {}
+	/// @return SetRowNotes of the row's notes before; Error::BUG for a row that is gone.
+	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
+	/// @return Its own bytes: it holds no notes.
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
+	/// @return ROW_NOTES: edits of one row in one step keep the oldest snapshot.
+	[[nodiscard]] std::optional<MergeKey> merge_key() const noexcept override { return MergeKey::ROW_NOTES; }
+	/// @return The row, packed with its clip.
+	[[nodiscard]] uint64_t merge_scope() const noexcept override;
 
 private:
-	std::optional<project::NoteRowAddress> address_;
+	project::NoteRowAddress address_;
 	bool clearAutomation_;
 	bool clearSequenceAndMPE_;
-	ModelStackWithNoteRow* engineStack_; ///< Funnel-phase borrow.
 };
 
 } // namespace deluge::edits

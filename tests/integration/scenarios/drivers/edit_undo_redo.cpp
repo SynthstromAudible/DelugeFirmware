@@ -243,6 +243,47 @@ Error apply_checked(deluge::edits::Context& ctx, deluge::edits::Edit& edit) {
 	return error;
 }
 
+/// A ReversibleEdit applied as the gesture applies it, in the step @p opening opens or joins, then the topology
+/// checked.
+Error apply_checked(deluge::edits::Context& ctx, deluge::edits::ReversibleEdit& edit,
+                    deluge::edits::StepOpening opening) {
+	const Error error = deluge::edits::apply(ctx, edit, opening);
+	check_topology("an apply");
+	return error;
+}
+
+/// A ReversibleEdit applied into @p step, as a gesture holding its step applies it, then the topology checked.
+Error apply_checked(deluge::edits::Context& ctx, deluge::edits::ReversibleEdit& edit, Action* step) {
+	const Error error = deluge::edits::apply(ctx, edit, step);
+	check_topology("an apply");
+	return error;
+}
+
+/// The step a note gesture opens: NOTE_EDIT, joining.
+constexpr deluge::edits::StepOpening kNoteStep{.type = ActionType::NOTE_EDIT, .addition = ActionAddition::ALLOWED};
+
+/// The step a nudge opens: NOTE_NUDGE, joining.
+constexpr deluge::edits::StepOpening kNudgeStep{.type = ActionType::NOTE_NUDGE, .addition = ActionAddition::ALLOWED};
+
+/// @p stack's row's address (an unaddressed row gives a null address, which every Edit refuses).
+deluge::project::NoteRowAddress address_or_none(ModelStackWithNoteRow& stack) {
+	return deluge::edits::noteRowAddressFor(stack).value_or(deluge::project::NoteRowAddress{});
+}
+
+/// Whether the newest step holds only Edits' inverses and param records: no note snapshot of the engine's own.
+bool newest_step_by_edits() {
+	const Action* step = actionLogger.firstAction[BEFORE];
+	if (step == nullptr) {
+		return false;
+	}
+	for (const Consequence* c = step->firstConsequence; c != nullptr; c = c->next) {
+		if (c->type != Consequence::CONSEQUENCE_EDIT && c->type != Consequence::PARAM_CHANGE) {
+			return false;
+		}
+	}
+	return true;
+}
+
 /// An undo or redo, then the topology checked.
 /// The undo probes' counts before the next revert: each revert must leave them where they were.
 int32_t g_publishes_mid_revert = 0;
@@ -498,8 +539,9 @@ void driveNoteEdits(Song* song, InstrumentClip* clip, NoteRow* noteRow, int32_t 
 	// A. RemoveNote the real note -> undo restores -> redo removes.
 	actionLogger.firstAction[BEFORE] = nullptr;
 	actionLogger.firstAction[AFTER] = nullptr;
-	deluge::edits::RemoveNote rem{deluge::edits::noteRowAddressFor(*ms), pos0, ms};
-	check(apply_checked(ctx, rem) == Error::NONE, "note-remove: apply succeeds");
+	deluge::edits::RemoveNote rem{address_or_none(*ms), pos0};
+	check(apply_checked(ctx, rem, kNoteStep) == Error::NONE, "note-remove: apply succeeds");
+	check(newest_step_by_edits(), "note-remove: the step holds the Edit's inverse, no note record of the engine's");
 	checkLanesPublished(__LINE__);
 	check(!noteAtPos(noteRow, pos0), "note-remove: note absent after remove");
 	revert_checked(BEFORE, false, false);
@@ -512,8 +554,8 @@ void driveNoteEdits(Song* song, InstrumentClip* clip, NoteRow* noteRow, int32_t 
 	// B. AddNote it back into the now-clear slot (same length -> no overlap) -> undo -> redo.
 	actionLogger.firstAction[BEFORE] = nullptr;
 	actionLogger.firstAction[AFTER] = nullptr;
-	deluge::edits::AddNote add{deluge::edits::noteRowAddressFor(*ms), pos0, len0, vel0, prob0, iter0, /*fill=*/0, ms};
-	check(apply_checked(ctx, add) == Error::NONE, "note-add: apply succeeds");
+	deluge::edits::AddNote add{address_or_none(*ms), pos0, len0, vel0, prob0, iter0, /*fill=*/0};
+	check(apply_checked(ctx, add, kNoteStep) == Error::NONE, "note-add: apply succeeds");
 	checkLanesPublished(__LINE__);
 	check(noteAtPos(noteRow, pos0), "note-add: note present after add");
 	revert_checked(BEFORE, false, false);
@@ -1078,14 +1120,14 @@ void nudgeTarget(Song* song) {
 	actionLogger.firstAction[BEFORE] = nullptr;
 	actionLogger.firstAction[AFTER] = nullptr;
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
-	deluge::edits::NudgeNote edit{deluge::edits::noteRowAddressFor(*ms),
+	deluge::edits::NudgeNote edit{address_or_none(*ms),
 	                              notePos,
 	                              /*offset=*/1,
 	                              wrapEditLevel,
 	                              /*nudgeAutomation=*/false,
-	                              /*nudgeMPE=*/true,
-	                              ms};
-	check(apply_checked(ctx, edit) == Error::NONE, "nudge: apply succeeds");
+	                              /*nudgeMPE=*/true};
+	check(apply_checked(ctx, edit, kNudgeStep) == Error::NONE, "nudge: apply succeeds");
+	check(newest_step_by_edits(), "nudge: the step holds the Edit's inverse, no note snapshot of the engine's");
 	checkLanesPublished(__LINE__);
 	check(noteAtPos(noteRow, notePos + 1), "nudge: note moved right by 1");
 	check(!noteAtPos(noteRow, notePos), "nudge: original slot now empty");
@@ -1107,14 +1149,9 @@ bool nudge_first_note(Song* song, InstrumentClip* clip, NoteRow* row, int32_t in
 	ModelStackWithNoteRow* ms =
 	    setupModelStackWithTimelineCounter(mem, song, clip)->addNoteRow(clip->getNoteRowId(row, index), row);
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
-	deluge::edits::NudgeNote edit{deluge::edits::noteRowAddressFor(*ms),
-	                              row->notes[0].pos,
-	                              1,
-	                              static_cast<uint32_t>(ms->getLoopLength()),
-	                              false,
-	                              false,
-	                              ms};
-	return apply_checked(ctx, edit) == Error::NONE;
+	deluge::edits::NudgeNote edit{
+	    address_or_none(*ms), row->notes[0].pos, 1, static_cast<uint32_t>(ms->getLoopLength()), false, false};
+	return apply_checked(ctx, edit, kNudgeStep) == Error::NONE;
 }
 
 /// A note edit whose row a later scale change merges away: undoing the scale change brings the row back under the id
@@ -2417,9 +2454,9 @@ void pasteTarget(Song* song) {
 	Action* action = actionLogger.getNewAction(ActionType::NOTES_PASTE, ActionAddition::NOT_ALLOWED);
 	check(action != nullptr, "paste: harness opened an Action");
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
-	deluge::edits::PasteNoteRow edit{deluge::edits::noteRowAddressFor(*ms), &copied, /*scaleFactor=*/1.0f,
-	                                 /*screenEndPos=*/clip->loopLength(),   action,  ms};
-	check(apply_checked(ctx, edit) == Error::NONE, "paste: apply succeeds");
+	deluge::edits::PasteNoteRow edit{address_or_none(*ms), copied, /*scaleFactor=*/1.0f,
+	                                 /*screenEndPos=*/clip->loopLength()};
+	check(apply_checked(ctx, edit, action) == Error::NONE, "paste: apply succeeds");
 	checkLanesPublished(__LINE__);
 	check(std::ssize(noteRow->notes) == before + 1, "paste: one note pasted");
 	revert_checked(BEFORE, false, false);
@@ -3490,8 +3527,8 @@ void kitNoteAcrossMoveTarget(Song* song) {
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
 	actionLogger.firstAction[BEFORE] = nullptr;
 	actionLogger.firstAction[AFTER] = nullptr;
-	deluge::edits::RemoveNote rem{deluge::edits::noteRowAddressFor(*ms), pos, ms};
-	check(apply_checked(ctx, rem) == Error::NONE, "note-across-move: the note is removed");
+	deluge::edits::RemoveNote rem{address_or_none(*ms), pos};
+	check(apply_checked(ctx, rem, kNoteStep) == Error::NONE, "note-across-move: the note is removed");
 	{
 		AudioExcludedSection section;
 		clip->noteRows.swapRows(0, 1);

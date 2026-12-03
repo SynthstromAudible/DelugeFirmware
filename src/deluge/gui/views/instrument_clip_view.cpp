@@ -1527,15 +1527,13 @@ ramError:
 				                       getCurrentInstrumentClip()->loopLength()); // No cross-screen
 			}
 
-			deluge::edits::Context pasteCtx{*currentSong, currentSong->project};
-			deluge::edits::PasteNoteRow pasteEdit{deluge::edits::noteRowAddressFor(*modelStackWithNoteRow),
-			                                      thisCopiedNoteRow,
-			                                      scaleFactor,
-			                                      endPos,
-			                                      action,
-			                                      modelStackWithNoteRow};
-			if (deluge::edits::apply(pasteCtx, pasteEdit) != Error::NONE) {
-				goto ramError;
+			if (const std::optional<deluge::project::NoteRowAddress> address =
+			        deluge::edits::noteRowAddressFor(*modelStackWithNoteRow)) {
+				deluge::edits::Context pasteCtx{*currentSong, currentSong->project};
+				deluge::edits::PasteNoteRow pasteEdit{*address, *thisCopiedNoteRow, scaleFactor, endPos};
+				if (deluge::edits::apply(pasteCtx, pasteEdit, action) != Error::NONE) {
+					goto ramError;
+				}
 			}
 		}
 	}
@@ -1567,15 +1565,13 @@ ramError:
 				goto ramError;
 			}
 
-			deluge::edits::Context pasteCtx{*currentSong, currentSong->project};
-			deluge::edits::PasteNoteRow pasteEdit{deluge::edits::noteRowAddressFor(*modelStackWithNoteRow),
-			                                      thisCopiedNoteRow,
-			                                      scaleFactor,
-			                                      endPos,
-			                                      action,
-			                                      modelStackWithNoteRow};
-			if (deluge::edits::apply(pasteCtx, pasteEdit) != Error::NONE) {
-				goto ramError;
+			if (const std::optional<deluge::project::NoteRowAddress> address =
+			        deluge::edits::noteRowAddressFor(*modelStackWithNoteRow)) {
+				deluge::edits::Context pasteCtx{*currentSong, currentSong->project};
+				deluge::edits::PasteNoteRow pasteEdit{*address, *thisCopiedNoteRow, scaleFactor, endPos};
+				if (deluge::edits::apply(pasteCtx, pasteEdit, action) != Error::NONE) {
+					goto ramError;
+				}
 			}
 		}
 	}
@@ -4680,10 +4676,12 @@ void InstrumentClipView::scrollVertical_grabNotesPressed(ModelStackWithTimelineC
 						reassessAuditionStatus(editPadPresses[i].yDisplay);
 						continue;
 					}
-					deluge::edits::Context noteCtx{*currentSong, currentSong->project};
-					deluge::edits::RemoveNote remEdit{deluge::edits::noteRowAddressFor(*modelStackWithNoteRow), pos,
-					                                  modelStackWithNoteRow};
-					deluge::edits::apply(noteCtx, remEdit);
+					if (const std::optional<deluge::project::NoteRowAddress> address =
+					        deluge::edits::noteRowAddressFor(*modelStackWithNoteRow)) {
+						deluge::edits::Context noteCtx{*currentSong, currentSong->project};
+						deluge::edits::RemoveNote remEdit{*address, pos};
+						(void)deluge::edits::apply(noteCtx, remEdit, action);
+					}
 
 					ParamCollectionSummary* mpeParamsSummary = thisNoteRow->paramManager.getExpressionParamSetSummary();
 					ExpressionParamSet* mpeParams = (ExpressionParamSet*)mpeParamsSummary->paramCollection;
@@ -4871,17 +4869,20 @@ cancelPress:
 
 			int32_t pos = editPadPresses[i].intendedPos;
 
-			deluge::edits::Context noteCtx{*currentSong, currentSong->project};
-			deluge::edits::AddNote addEdit{deluge::edits::noteRowAddressFor(*modelStackWithNoteRow),
-			                               pos,
-			                               static_cast<int32_t>(editPadPresses[i].intendedLength),
-			                               editPadPresses[i].intendedVelocity,
-			                               editPadPresses[i].intendedProbability,
-			                               editPadPresses[i].intendedIterance,
-			                               editPadPresses[i].intendedFill,
-			                               modelStackWithNoteRow};
-			deluge::edits::apply(noteCtx, addEdit);
-			bool success = addEdit.added();
+			bool success = false;
+			if (const std::optional<deluge::project::NoteRowAddress> address =
+			        deluge::edits::noteRowAddressFor(*modelStackWithNoteRow)) {
+				deluge::edits::Context noteCtx{*currentSong, currentSong->project};
+				deluge::edits::AddNote addEdit{*address,
+				                               pos,
+				                               static_cast<int32_t>(editPadPresses[i].intendedLength),
+				                               editPadPresses[i].intendedVelocity,
+				                               editPadPresses[i].intendedProbability,
+				                               editPadPresses[i].intendedIterance,
+				                               editPadPresses[i].intendedFill};
+				(void)deluge::edits::apply(noteCtx, addEdit, action);
+				success = addEdit.added();
+			}
 
 			editPadPresses[i].deleteOnDepress = false;
 			editPadPresses[i].deleteOnScroll = success;
@@ -7245,20 +7246,25 @@ doCompareNote:
 			}
 
 			if (!gotCollision) {
-				// NudgeNote nudges the notes across all screens then drags automation +
-				// MPE with them (note-row + clip level) under the shared NOTE_NUDGE Action; held pads coalesce into
-				// one Action via getNewAction(NOTE_NUDGE, ALLOWED). nudgeAutomation follows the flash setting, MPE
-				// always nudges. The Edit builds its own clip stack, so modelStackWithNoteRow stays valid after
-				// apply() for the note-row-editor square-info update below.
+				// NudgeNote nudges the notes across all screens then drags automation + MPE with them (note-row and
+				// clip level) in the shared NOTE_NUDGE step, which every held pad joins. nudgeAutomation follows the
+				// flash setting, MPE always nudges. The Edit builds its own stacks, so modelStackWithNoteRow stays
+				// valid after apply() for the note-row-editor square-info update below.
 				deluge::edits::Context noteCtx{*currentSong, currentSong->project};
-				deluge::edits::NudgeNote nudgeEdit{deluge::edits::noteRowAddressFor(*modelStackWithNoteRow),
+				const std::optional<deluge::project::NoteRowAddress> address =
+				    deluge::edits::noteRowAddressFor(*modelStackWithNoteRow);
+				if (!address) {
+					continue; // a row with no address cannot be named: nothing to nudge
+				}
+				deluge::edits::NudgeNote nudgeEdit{*address,
 				                                   static_cast<int32_t>(editPadPresses[i].intendedPos),
 				                                   offset,
 				                                   currentClip->getWrapEditLevel(),
 				                                   /*nudgeAutomation=*/!FlashStorage::automationNudgeNote,
-				                                   /*nudgeMPE=*/true,
-				                                   modelStackWithNoteRow};
-				Error error = deluge::edits::apply(noteCtx, nudgeEdit);
+				                                   /*nudgeMPE=*/true};
+				Error error = deluge::edits::apply(
+				    noteCtx, nudgeEdit,
+				    deluge::edits::StepOpening{.type = ActionType::NOTE_NUDGE, .addition = ActionAddition::ALLOWED});
 				if (error != Error::NONE) {
 					display->displayError(error);
 					return;
