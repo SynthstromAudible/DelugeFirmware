@@ -244,6 +244,7 @@ struct Recorder {
 	void on_main_thread() { ++main_thread_calls; }
 	Status process(const ProcessIn& in, ProcessOut& out) {
 		calls.push_back(in.frames);
+		transports.push_back(in.transport);
 		for (const Event& e : in.events) {
 			seen.push_back({in.frames, e});
 			if (const auto* p = std::get_if<ParamValue>(&e.body); p != nullptr && p->id.value == 9) {
@@ -271,6 +272,7 @@ struct Recorder {
 	void* memory = nullptr;
 	float nine = 2.f;
 	std::vector<uint32_t> calls;
+	std::vector<Transport> transports; ///< Each block's.
 	std::vector<Seen> seen;
 	std::optional<NoteId> end_next;
 	std::optional<uint32_t> rating;

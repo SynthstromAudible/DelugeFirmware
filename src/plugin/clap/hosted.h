@@ -106,9 +106,10 @@ public:
 	}
 
 	/// @brief One block: @p events (offset order, below @p frames) in, @p left and @p right written, the plugin's
-	/// note ends into @p ends when given. Audio thread.
+	/// note ends into @p ends when given, the host's @p transport when valid. Audio thread.
 	clap_process_status process(uint32_t frames, std::span<const Event> events, std::span<float> left,
-	                            std::span<float> right, NoteEnds<64>* ends) {
+	                            std::span<float> right, NoteEnds<64>* ends, const Transport& transport = {}) {
+		const clap_event_transport_t clap_transport = to_clap(transport);
 		InEvents in{.count = std::min(events.size(), in_.size())};
 		for (std::size_t i = 0; i < in.count; ++i) {
 			in_[i] = to_clap(events[i]);
@@ -122,7 +123,7 @@ public:
 		    .data32 = channels.data(), .data64 = nullptr, .channel_count = 2, .latency = 0, .constant_mask = 0};
 		const clap_process_t process{.steady_time = -1,
 		                             .frames_count = frames,
-		                             .transport = nullptr,
+		                             .transport = transport.valid ? &clap_transport : nullptr,
 		                             .audio_inputs = nullptr,
 		                             .audio_outputs = &output,
 		                             .audio_inputs_count = 0,

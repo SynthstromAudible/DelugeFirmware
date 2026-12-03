@@ -93,7 +93,8 @@ struct Rig {
 	}
 	Recorder<ClapHost>& recorder() { return Adapter::of(plugin).instrument(); }
 
-	clap_process_status run(uint32_t frames, ClapList& in, ClapOut& out) {
+	clap_process_status run(uint32_t frames, ClapList& in, ClapOut& out,
+	                        const clap_event_transport_t* transport = nullptr) {
 		left.assign(frames, 99.f);
 		right.assign(frames, 99.f);
 		std::array<float*, 2> channels{left.data(), right.data()};
@@ -101,7 +102,7 @@ struct Rig {
 		    .data32 = channels.data(), .data64 = nullptr, .channel_count = 2, .latency = 0, .constant_mask = 0};
 		const clap_process_t process{.steady_time = -1,
 		                             .frames_count = frames,
-		                             .transport = nullptr,
+		                             .transport = transport,
 		                             .audio_inputs = nullptr,
 		                             .audio_outputs = &buffer,
 		                             .audio_inputs_count = 0,
@@ -177,6 +178,28 @@ describe clap_adapter("an instrument behind CLAP's ABI", ${
 		expect(rig.left[64]).to_equal(0.f);
 		expect(rig.left[149]).to_equal(21.f);
 		expect(rig.right[149]).to_equal(-21.f);
+	});
+
+	it("hands the host's transport to the instrument, moved on to each piece's first sample", _ {
+		Rig rig{64};
+		ClapList in;
+		ClapOut out;
+		std::ignore = rig.run(64, in, out);
+		expect(rig.recorder().transports.back().valid).to_equal(false); // no transport
+		const clap_event_transport_t t = to_clap(Transport{.tempo = 120.f, .beat = 3.0, .playing = true, .valid = true});
+		std::ignore = rig.run(150, in, out, &t);
+		const auto& got = rig.recorder().transports;
+		expect(got.size()).to_equal(std::size_t{4});
+		expect(got[1].valid).to_equal(true);
+		expect(got[1].playing).to_equal(true);
+		expect(got[1].tempo).to_equal(120.f);
+		expect(got[1].beat).to_equal(3.0);
+		// 64 samples at 44.1 kHz and 120 BPM: 64 · 2 / 44100 beats on
+		expect(got[2].beat).to_be_within(1e-9).of(3.0 + (64.0 * 2.0 / 44100.0));
+		const clap_event_transport_t stopped = to_clap(Transport{.tempo = 90.f, .beat = 1.5, .playing = false, .valid = true});
+		std::ignore = rig.run(150, in, out, &stopped);
+		expect(got.back().beat).to_equal(1.5); // stopped: every piece at the song's place
+		expect(got.back().playing).to_equal(false);
 	});
 
 	it("reports note ends as CLAP note-end events", _ {

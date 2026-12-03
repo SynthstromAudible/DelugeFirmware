@@ -100,6 +100,21 @@ describe warp_row("the warp engine row", ${
 		}
 	});
 
+	it("declares each param's mod space: times and the cutoff in octaves, levels as a square law", _ {
+		for (const auto& p : WarpRow::params()) {
+			const std::string_view n = p.name;
+			const bool log = n == "cutoff" || n == "attack" || n == "decay" || n == "release";
+			const bool level = n == "osc1Level" || n == "osc2Level" || n == "noiseLevel" || n == "sustain";
+			const auto want = log ? deluge::plugin::ModSpace::LOG
+			                      : (level ? deluge::plugin::ModSpace::LEVEL : deluge::plugin::ModSpace::LINEAR);
+			expect(static_cast<int>(p.space)).to_equal(static_cast<int>(want));
+			expect(static_cast<int>(p.scope)).to_equal(static_cast<int>(deluge::plugin::ModScope::PART));
+			if (log) {
+				expect(p.min).to_be_greater_than(0.f);
+			}
+		}
+	});
+
 	it("books the warp sound's costs", _ {
 		const sfp::CostTable got = WarpRow::costs_for(sound());
 		const sfp::CostTable want = sfp::warp_costs_for(sound());

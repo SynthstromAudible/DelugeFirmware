@@ -115,6 +115,7 @@ private:
 	}
 	bool activate(double rate, uint32_t max_frames) {
 		piece_ = std::clamp<uint32_t>(max_frames, 1, kMaxPiece);
+		sample_rate_ = rate;
 		active_ = inst_.activate({.sample_rate = static_cast<float>(rate), .max_block = piece_}, host_);
 		return active_;
 	}
@@ -162,10 +163,11 @@ private:
 		}
 		gather(process.in_events);
 		take_loaded();
+		const Transport transport = to_ours(process.transport);
 		if (process.frames_count == 0) {
 			// No audio, only events: the params are applied, as a flush would.
 			ProcessOut out{};
-			std::ignore = inst_.process({.frames = 0, .events = events_.events()}, out);
+			std::ignore = inst_.process({.frames = 0, .events = events_.events(), .transport = transport}, out);
 			return CLAP_PROCESS_CONTINUE;
 		}
 		float* left = process.audio_outputs[0].data32[0];
@@ -187,7 +189,13 @@ private:
 			               .aux_left = {},
 			               .aux_right = {},
 			               .note_ends = &ends_};
-			status = inst_.process({.frames = n, .events = piece_events_.events()}, out);
+			// Each piece's transport is the block's, moved on to the piece's first sample
+			Transport piece_transport = transport;
+			if (transport.valid && transport.playing) {
+				piece_transport.beat +=
+				    static_cast<double>(start) * static_cast<double>(transport.tempo) / (60.0 * sample_rate_);
+			}
+			status = inst_.process({.frames = n, .events = piece_events_.events(), .transport = piece_transport}, out);
 			report(process.out_events, start);
 		}
 		switch (status) {
@@ -537,6 +545,7 @@ private:
 	bool active_ = false;
 	bool processing_ = false;
 	uint32_t piece_ = kMaxPiece;
+	double sample_rate_ = 44100.0; ///< The activated rate, to move a transport on through a block's pieces.
 	EventList<kMaxBlockEvents> events_;
 	EventList<kMaxBlockEvents> piece_events_;
 	/// A load's values while active: the main thread posts a list, the audio thread takes it at a block's start and

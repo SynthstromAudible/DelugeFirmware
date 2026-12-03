@@ -94,6 +94,14 @@ struct NoteEnd {
 	int16_t key = 0;           ///< Its key.
 };
 
+/// @brief The host's transport at a block's first sample.
+struct Transport {
+	float tempo = 120.f;  ///< Beats per minute.
+	double beat = 0.0;    ///< Beats from the song's start.
+	bool playing = false; ///< The song plays.
+	bool valid = false;   ///< The host gave a transport; without one, 120 BPM and no beat to lock to.
+};
+
 /// @brief What an event carries; the order is the variant index.
 using EventBody = std::variant<NoteOn, NoteOff, NoteChoke, NoteExpression, ParamValue, ParamMod>;
 
