@@ -97,6 +97,19 @@ Steps range() {
 	    .up(kRangeFirstX, kRangeFirstY);
 }
 
+/// @brief The clip doubled and the view zoomed back in, so the clip spans two windows; a pad written in the second,
+///        and the view back on the first.
+Steps two_windows() {
+	return Steps{}
+	    .chord(ButtonId::Shift, ButtonId::XEnc)
+	    .hold(ButtonId::XEnc)
+	    .turn(EncoderRole::Horizontal, 1)
+	    .release(ButtonId::XEnc)
+	    .turn(EncoderRole::Horizontal, 1)
+	    .pad(9, 6)
+	    .turn(EncoderRole::Horizontal, -1);
+}
+
 /// @brief A live run of steps into the legacy view, from its context's start, a frame after each; the popups its
 ///        frames show since the last `forget_popups`.
 struct LegacyRun {
@@ -167,8 +180,7 @@ const std::vector<OracleCase>& oracle_cases() {
 	    {"clear_all_kit_affect_entire", K::KIT_AFFECT_ENTIRE,
 	     editor().pad(4, 3).then(Steps{}.chord(ButtonId::Shift, ButtonId::Clip)),
 	     [](LegacyRun& run) { run.feed(Steps{}.chord(ButtonId::XEnc, ButtonId::Back)); }},
-	    {"copy_then_paste_one_window_right", K::SYNTH,
-	     editor().pad(4, 3).then(Steps{}.chord(ButtonId::Shift, ButtonId::XEnc)),
+	    {"copy_then_paste_one_window_right", K::SYNTH, editor().pad(4, 3).then(two_windows()),
 	     [](LegacyRun& run) {
 		     run.feed(Steps{}
 		                  .chord(ButtonId::Learn, ButtonId::XEnc)

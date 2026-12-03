@@ -1,4 +1,4 @@
-lanes: [c0 p1 k24 n=7: 0/268435456 93/268435456 96/-301989888 120/268435456 477/268435456 480/-301989888 504/268435456] | sel song=- c0=0:0:24@8,7 c1=- | type=P undo=3 redo=0 last=15
+lanes: [c0 p1 k24 n=7: 93/268435456 96/-301989888 120/268435456 384/268435456 477/268435456 480/-301989888 504/268435456] | sel song=- c0=0:0:24@8,7 c1=- | type=P undo=4 redo=0 last=15
 popup Automation copied
-popup 1 : 1 : 1
+popup 2 : 1 : 1
 popup Automation pasted
