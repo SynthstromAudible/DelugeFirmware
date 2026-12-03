@@ -1,0 +1,1075 @@
+/// @file
+/// @brief `AutomationScene` against legacy `AutomationView`, case by case, through the differential driver.
+///
+/// Each case names the completeness-ledger row it closes (the ledger is kept beside the branch, not in the tree), the
+/// task that ports it, and the context it plays in, and runs with the song stopped and again playing. A case still
+/// pending its task plays into legacy alone, which shows its steps reach the view; the task that ports its row runs
+/// it against the scene. A case `main` decides (the velocity fold, and where `next`'s legacy draws what `main` does
+/// not) names the parity-script snapshot recorded on `main` that it is compared with on the emulator, not with legacy.
+///
+/// The examples after the cases pin `main`'s behaviour where a fix was proposed: a learned CC and the menu writing a
+/// lane under the param editor, a single pad's write and its undo. With `AUTOMATION_FIXES_OUT` naming a file they write
+/// the digests they read there.
+
+#include "support/automation_rig.h"
+#include "support/differential/differential.h"
+#include "support/differential/frozen.h"
+
+#include "io/midi/mapping_index.h"
+#include "io/midi/midi_device_manager.h"
+#include "model/edits/edit.h"
+#include "model/edits/learn_mapping.h"
+#include "model/edits/param_address_for.h"
+#include "model/edits/set_param_value.h"
+#include "model/model_stack.h"
+#include "modulation/params/param_targets.h"
+#include "playback/playback_handler.h"
+#include "project/controller_mapping.h"
+#include "project/mapping_table.h"
+#include "project/midi_command.h"
+#include "project/owner_plugin.h"
+#include "project/param_node.h"
+#include "project/song.h"
+
+#include "cppspec.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <cstdlib>
+#include <filesystem>
+#include <format>
+#include <fstream>
+#include <iterator>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "support/spec_main.h"
+
+namespace diff = deluge::ui::test::differential;
+namespace am = deluge::ui::test::automation;
+namespace ne = deluge::ui::test::note_edit;
+namespace project = deluge::project;
+using deluge::ui::shell::ButtonId;
+using deluge::ui::widgets::core::EncoderRole;
+
+namespace {
+
+using K = am::SongKind;
+
+/// @brief A case, the context it plays in, the completeness-ledger row it closes and the task that ports it; for a
+///        case `main` decides, the parity script (and snapshot, after a colon) recorded on `main` it is compared with.
+struct LedgerCase {
+	diff::Case c;
+	K song = K::SYNTH;
+	int ledger_row = 0;
+	uint8_t task = 0;
+	std::string_view emulator{};
+	[[nodiscard]] bool main_decides() const { return !emulator.empty(); }
+};
+
+/// @brief What a case waits on before it runs against the scene: its ledger row and the task that ports it.
+std::string pending(const LedgerCase& lc) {
+	return std::format("ledger row {} (Task {})", lc.ledger_row, lc.task);
+}
+
+/// @brief Builds a case's steps as a parity script writes them.
+struct Steps {
+	std::vector<diff::Step> s;
+	Steps& tap(ButtonId b) { return hold(b).release(b); }
+	Steps& hold(ButtonId b) {
+		s.push_back(diff::Step::press(b, true));
+		return *this;
+	}
+	Steps& release(ButtonId b) {
+		s.push_back(diff::Step::press(b, false));
+		return *this;
+	}
+	/// @brief @p held down, @p b tapped, @p held up.
+	Steps& chord(ButtonId held, ButtonId b) { return hold(held).tap(b).release(held); }
+	Steps& pad(uint8_t x, uint8_t y) { return down(x, y).up(x, y); }
+	Steps& down(uint8_t x, uint8_t y) {
+		s.push_back(diff::Step::pad(x, y, true));
+		return *this;
+	}
+	Steps& up(uint8_t x, uint8_t y) {
+		s.push_back(diff::Step::pad(x, y, false));
+		return *this;
+	}
+	/// @brief SHIFT held while pad (@p x, @p y) is tapped.
+	Steps& shift_pad(uint8_t x, uint8_t y) { return hold(ButtonId::Shift).pad(x, y).release(ButtonId::Shift); }
+	Steps& turn(EncoderRole role, int8_t detents) {
+		s.push_back(diff::Step::turn(role, detents));
+		return *this;
+	}
+	/// @brief The last step's frame read @p ms later: a hold's timer, an animation's end.
+	Steps& wait(uint16_t ms) {
+		s.back() = s.back().then_wait(ms);
+		return *this;
+	}
+	/// @brief A step that presses nothing (`note_edit::kIdle`), its frame read @p ms later.
+	Steps& idle(uint16_t ms) {
+		s.push_back(diff::Step::turn(ne::kIdle, 0).then_wait(ms));
+		return *this;
+	}
+	Steps& then(const Steps& more) {
+		s.insert(s.end(), more.s.begin(), more.s.end());
+		return *this;
+	}
+};
+
+/// @brief The sidebar's columns.
+constexpr uint8_t kMute = 16;
+constexpr uint8_t kAudition = 17;
+/// @brief The low-pass filter's frequency: a sound's and a global effectable's shortcut, and CC 119 in a MIDI clip's
+///        overview.
+constexpr uint8_t kLpfX = 8;
+constexpr uint8_t kLpfY = 7;
+/// @brief Pan: a bipolar param, a sound's and a global effectable's shortcut.
+constexpr uint8_t kPanX = 6;
+constexpr uint8_t kPanY = 3;
+/// @brief The shortcut cable from the first global LFO onto pitch, a sound's.
+constexpr uint8_t kCableX = 6;
+constexpr uint8_t kCableY = 2;
+/// @brief Pitch bend's expression shortcut.
+constexpr uint8_t kBendX = 14;
+constexpr uint8_t kBendY = 7;
+/// @brief The velocity shortcut: the note editor, from an audition.
+constexpr uint8_t kVelocityX = 15;
+constexpr uint8_t kVelocityY = 1;
+/// @brief SHIFT + these: interpolation, and pad-selection mode.
+constexpr uint8_t kInterpolationX = 0;
+constexpr uint8_t kInterpolationY = 6;
+constexpr uint8_t kPadSelectionX = 0;
+constexpr uint8_t kPadSelectionY = 7;
+
+/// @brief A bit per context, and the sets of contexts the gestures apply to.
+constexpr uint8_t bit(K k) {
+	return static_cast<uint8_t>(1u << std::to_underlying(k));
+}
+constexpr uint8_t kAll = 0x7F;
+constexpr uint8_t kClips = kAll & ~bit(K::ARRANGEMENT);
+constexpr uint8_t kInstrument = bit(K::SYNTH) | bit(K::KIT) | bit(K::KIT_AFFECT_ENTIRE) | bit(K::MIDI) | bit(K::CV);
+constexpr uint8_t kNoteEditor = bit(K::SYNTH) | bit(K::KIT) | bit(K::MIDI) | bit(K::CV);
+constexpr uint8_t kSound = bit(K::SYNTH) | bit(K::KIT);
+constexpr uint8_t kGlobal = bit(K::KIT_AFFECT_ENTIRE) | bit(K::AUDIO) | bit(K::ARRANGEMENT);
+constexpr uint8_t kBipolar = kAll & ~bit(K::CV);
+
+constexpr std::array kContexts{K::SYNTH, K::KIT, K::KIT_AFFECT_ENTIRE, K::MIDI, K::CV, K::AUDIO, K::ARRANGEMENT};
+
+std::string_view context_name(K k) {
+	switch (k) {
+	case K::SYNTH:
+		return "synth";
+	case K::KIT:
+		return "kit_row";
+	case K::KIT_AFFECT_ENTIRE:
+		return "kit_entire";
+	case K::MIDI:
+		return "midi";
+	case K::CV:
+		return "cv";
+	case K::AUDIO:
+		return "audio";
+	case K::ARRANGEMENT:
+		return "arrangement";
+	}
+	return "";
+}
+
+/// @brief The rows the clip's notes are on: the kit's drums from the bottom, or the melodic rows.
+uint8_t note_row(K k, size_t i) {
+	return k == K::KIT || k == K::KIT_AFFECT_ENTIRE ? ne::kKitRows[i] : ne::kNoteRows[i];
+}
+
+/// @brief Into the param editor from the overview: the low-pass filter's shortcut, or on a CV clip (whose expression
+///        shortcut's first press selects nothing on legacy) the select encoder's first expression param.
+Steps editor(K k) {
+	return k == K::CV ? Steps{}.turn(EncoderRole::Select, 1) : Steps{}.pad(kLpfX, kLpfY);
+}
+
+/// @brief Into the note editor: the clip's first note row auditioned, the velocity shortcut, the audition let go.
+Steps note_editor(K k) {
+	const uint8_t row = note_row(k, 0);
+	return Steps{}.down(kAudition, row).pad(kVelocityX, kVelocityY).up(kAudition, row);
+}
+
+/// @brief SHIFT + CLIP: back to the overview.
+Steps to_overview() {
+	return Steps{}.chord(ButtonId::Shift, ButtonId::Clip);
+}
+
+/// @brief A range: a pad held, a second in another column, both let go.
+Steps range() {
+	return Steps{}.down(2, 1).down(10, 6).up(10, 6).up(2, 1);
+}
+
+/// @brief SHIFT + the interpolation shortcut.
+Steps interpolation_toggle() {
+	return Steps{}.shift_pad(kInterpolationX, kInterpolationY);
+}
+
+/// @brief The menu over the param editor (the "menu view"): CLIP back to the clip view, SHIFT + the low-pass
+///        filter's shortcut there opens its menu page, CLIP on the page puts the automation view's editor under it.
+Steps menu_view() {
+	return Steps{}.tap(ButtonId::Clip).shift_pad(kLpfX, kLpfY).tap(ButtonId::Clip);
+}
+
+/// @brief The task a gesture of task @p t is ported in for context @p k: the arrangement context's own task for the
+///        overview's, the editor's and the walk's.
+uint8_t task_for(K k, uint8_t t) {
+	return k == K::ARRANGEMENT && t >= 11 && t <= 13 ? 14 : t;
+}
+
+/// @brief One gesture of the context × mode cells: its name, the ledger row and task, the contexts it applies to, and
+///        its steps in a context.
+struct Gesture {
+	std::string_view name;
+	int row;
+	uint8_t task;
+	uint8_t contexts;
+	Steps (*steps)(K);
+};
+
+/// @brief The cells' gestures: the overview, the param editor, the walk and the menu, the note editor, the entries
+///        and exits.
+const std::vector<Gesture>& gestures() {
+	static const std::vector<Gesture> g{
+	    // The overview.
+	    {"overview", 1, 11, kAll, [](K) { return Steps{}.idle(100); }},
+	    {"overview_shortcut_in_and_out", 59, 11, kAll, [](K k) { return editor(k).then(to_overview()); }},
+	    {"overview_absent_shortcut", 66, 11, kAll, [](K) { return Steps{}.pad(1, 0); }},
+	    {"overview_refused_global", 63, 11, bit(K::AUDIO) | bit(K::ARRANGEMENT),
+	     [](K k) { return k == K::AUDIO ? Steps{}.pad(11, 0) : Steps{}.pad(6, 1); }},
+	    {"expression_shortcut", 65, 11, bit(K::SYNTH) | bit(K::KIT) | bit(K::MIDI) | bit(K::CV),
+	     [](K) { return Steps{}.pad(kBendX, kBendY).then(to_overview()); }},
+	    {"overview_audition", 74, 11, kAll,
+	     [](K k) { return Steps{}.pad(kAudition, k == K::AUDIO || k == K::ARRANGEMENT ? 0 : note_row(k, 1)); }},
+	    {"overview_mute", 70, 11, kAll,
+	     [](K k) { return Steps{}.pad(kMute, k == K::AUDIO || k == K::ARRANGEMENT ? 0 : note_row(k, 1)); }},
+	    {"overview_knob_turn", 95, 11, kAll,
+	     [](K) { return Steps{}.turn(EncoderRole::GoldUpper, 3).turn(EncoderRole::GoldLower, -2); }},
+	    {"overview_gold_push", 99, 11, kAll, [](K) { return Steps{}.tap(ButtonId::ModEnc1); }},
+	    {"overview_gold_push_select", 103, 11, kAll,
+	     [](K) { return Steps{}.hold(ButtonId::ModEnc1).turn(EncoderRole::Select, 1).release(ButtonId::ModEnc1); }},
+	    {"overview_horizontal", 83, 11, kAll, [](K) { return Steps{}.turn(EncoderRole::Horizontal, 1); }},
+	    {"refused_buttons", 20, 11, bit(K::AUDIO) | bit(K::ARRANGEMENT),
+	     [](K) {
+		     return Steps{}
+		         .tap(ButtonId::Scale)
+		         .tap(ButtonId::Kit)
+		         .tap(ButtonId::Synth)
+		         .tap(ButtonId::Midi)
+		         .tap(ButtonId::Cv);
+	     }},
+	    {"type_buttons", 30, 11, kInstrument, [](K) { return Steps{}.tap(ButtonId::Midi).tap(ButtonId::Cv); }},
+	    {"scale_toggle", 21, 11, kInstrument, [](K) { return Steps{}.tap(ButtonId::Scale).tap(ButtonId::Scale); }},
+	    {"affect_entire_toggle", 43, 11, kInstrument,
+	     [](K k) { return editor(k).tap(ButtonId::AffectEntire).tap(ButtonId::AffectEntire); }},
+	    {"vertical_scroll", 93, 11, kAll,
+	     [](K) { return Steps{}.turn(EncoderRole::Vertical, 1).turn(EncoderRole::Vertical, -2); }},
+	    {"transpose", 91, 11, kAll,
+	     [](K) { return Steps{}.hold(ButtonId::YEnc).turn(EncoderRole::Vertical, 1).release(ButtonId::YEnc); }},
+	    {"colour", 92, 11, kInstrument,
+	     [](K) { return Steps{}.hold(ButtonId::Shift).turn(EncoderRole::Vertical, 2).release(ButtonId::Shift); }},
+	    // The param editor.
+	    {"single_write", 153, 12, kAll, [](K k) { return editor(k).pad(4, 3); }},
+	    {"single_write_interp_off", 57, 12, kAll,
+	     [](K k) { return editor(k).then(interpolation_toggle()).pad(4, 3).then(interpolation_toggle()); }},
+	    {"range_write", 154, 12, kAll, [](K k) { return editor(k).then(range()); }},
+	    {"range_write_interp_off", 154, 12, kAll,
+	     [](K k) { return editor(k).then(interpolation_toggle()).then(range()).then(interpolation_toggle()); }},
+	    {"middle_press", 155, 12, kAll, [](K k) { return editor(k).down(5, 2).down(5, 6).up(5, 6).up(5, 2); }},
+	    {"range_then_knobs", 97, 12, kAll,
+	     [](K k) {
+		     return editor(k)
+		         .down(2, 1)
+		         .down(10, 6)
+		         .turn(EncoderRole::GoldLower, 3)
+		         .turn(EncoderRole::GoldUpper, -2)
+		         .up(10, 6)
+		         .up(2, 1);
+	     }},
+	    {"range_then_scroll", 80, 12, kAll,
+	     [](K k) { return editor(k).down(2, 1).down(10, 6).turn(EncoderRole::Horizontal, 1).up(10, 6).up(2, 1); }},
+	    {"held_pad_knob", 162, 12, kAll,
+	     [](K k) { return editor(k).down(6, 4).wait(600).turn(EncoderRole::GoldUpper, 2).up(6, 4); }},
+	    {"knob_no_pad", 163, 12, kAll, [](K k) { return editor(k).turn(EncoderRole::GoldUpper, 3); }},
+	    {"pad_selection_mode", 156, 12, kAll,
+	     [](K k) {
+		     return editor(k)
+		         .shift_pad(kPadSelectionX, kPadSelectionY)
+		         .pad(5, 3)
+		         .turn(EncoderRole::GoldUpper, 2)
+		         .pad(9, 5)
+		         .shift_pad(kPadSelectionX, kPadSelectionY);
+	     }},
+	    {"bipolar_write", 158, 12, kBipolar, [](K) { return Steps{}.pad(kPanX, kPanY).pad(4, 5).pad(9, 1); }},
+	    {"cable_lane", 62, 12, kSound, [](K) { return Steps{}.pad(kCableX, kCableY).pad(4, 5).then(to_overview()); }},
+	    {"shift_lane", 81, 12, kAll,
+	     [](K k) {
+		     return editor(k)
+		         .pad(4, 3)
+		         .hold(ButtonId::YEnc)
+		         .turn(EncoderRole::Horizontal, 1)
+		         .turn(EncoderRole::Horizontal, -2)
+		         .release(ButtonId::YEnc);
+	     }},
+	    {"clear_lane", 37, 12, kAll, [](K k) { return editor(k).pad(4, 3).chord(ButtonId::XEnc, ButtonId::Back); }},
+	    {"clear_all_from_overview", 36, 12, kAll,
+	     [](K k) { return editor(k).pad(4, 3).then(to_overview()).chord(ButtonId::XEnc, ButtonId::Back); }},
+	    {"copy_paste_x_enc", 32, 12, kAll,
+	     [](K k) {
+		     return editor(k)
+		         .pad(4, 3)
+		         .chord(ButtonId::Learn, ButtonId::XEnc)
+		         .turn(EncoderRole::Select, 1)
+		         .hold(ButtonId::Learn)
+		         .chord(ButtonId::Shift, ButtonId::XEnc)
+		         .release(ButtonId::Learn);
+	     }},
+	    {"copy_paste_gold", 101, 12, kAll,
+	     [](K k) {
+		     return editor(k)
+		         .pad(4, 3)
+		         .chord(ButtonId::Learn, ButtonId::ModEnc1)
+		         .turn(EncoderRole::Select, 1)
+		         .hold(ButtonId::Learn)
+		         .chord(ButtonId::Shift, ButtonId::ModEnc1)
+		         .release(ButtonId::Learn);
+	     }},
+	    {"delete_gold", 101, 12, kAll,
+	     [](K k) { return editor(k).pad(4, 3).chord(ButtonId::Shift, ButtonId::ModEnc1); }},
+	    {"gold_push_release", 100, 12, kAll,
+	     [](K k) { return editor(k).hold(ButtonId::ModEnc0).wait(300).release(ButtonId::ModEnc0); }},
+	    {"scroll_zoom", 87, 12, kAll,
+	     [](K k) {
+		     return editor(k)
+		         .pad(4, 3)
+		         .turn(EncoderRole::Horizontal, 1)
+		         .turn(EncoderRole::Horizontal, -1)
+		         .hold(ButtonId::XEnc)
+		         .turn(EncoderRole::Horizontal, 1)
+		         .turn(EncoderRole::Horizontal, -2)
+		         .release(ButtonId::XEnc);
+	     }},
+	    {"shift_x_enc_double", 35, 12, kInstrument,
+	     [](K k) { return editor(k).pad(4, 3).chord(ButtonId::Shift, ButtonId::XEnc); }},
+	    {"cross_screen", 29, 12, kAll, [](K k) { return editor(k).tap(ButtonId::CrossScreen); }},
+	    {"audio_length_arms", 34, 12, bit(K::AUDIO),
+	     [](K k) {
+		     return editor(k)
+		         .hold(ButtonId::Shift)
+		         .hold(ButtonId::XEnc)
+		         .turn(EncoderRole::Horizontal, 1)
+		         .release(ButtonId::XEnc)
+		         .release(ButtonId::Shift)
+		         .hold(ButtonId::YEnc)
+		         .tap(ButtonId::XEnc)
+		         .release(ButtonId::YEnc);
+	     }},
+	    {"held_pad_through_select", 110, 12, kAll,
+	     [](K k) { return editor(k).down(4, 3).turn(EncoderRole::Select, 1).up(4, 3); }},
+	    {"range_held_through_select", 110, 12, kAll,
+	     [](K k) {
+		     return editor(k)
+		         .down(2, 1)
+		         .down(10, 6)
+		         .turn(EncoderRole::Select, 1)
+		         .up(10, 6)
+		         .up(2, 1)
+		         .turn(EncoderRole::GoldUpper, 1);
+	     }},
+	    // The walk and the menu.
+	    {"walk_forward", 106, 13, kAll,
+	     [](K) {
+		     Steps s;
+		     for (int i = 0; i < 8; ++i) {
+			     s.turn(EncoderRole::Select, 1);
+		     }
+		     return s;
+	     }},
+	    {"walk_backward", 111, 13, kAll,
+	     [](K k) {
+		     Steps s = editor(k);
+		     for (int i = 0; i < 6; ++i) {
+			     s.turn(EncoderRole::Select, -1);
+		     }
+		     return s;
+	     }},
+	    {"walk_shift_accelerated", 102, 13, kAll,
+	     [](K k) { return editor(k).hold(ButtonId::Shift).turn(EncoderRole::Select, 2).release(ButtonId::Shift); }},
+	    {"walk_cables", 108, 13, kSound,
+	     [](K) {
+		     Steps s = Steps{}.pad(kCableX, kCableY);
+		     for (int i = 0; i < 4; ++i) {
+			     s.turn(EncoderRole::Select, 1);
+		     }
+		     return s;
+	     }},
+	    {"walk_over_range", 110, 13, kAll,
+	     [](K k) {
+		     return editor(k)
+		         .shift_pad(kPadSelectionX, kPadSelectionY)
+		         .down(2, 1)
+		         .down(10, 6)
+		         .up(10, 6)
+		         .up(2, 1)
+		         .turn(EncoderRole::Select, 1);
+	     }},
+	    {"select_push_menu", 40, 13, kAll, [](K k) { return editor(k).tap(ButtonId::SelectEnc).tap(ButtonId::Back); }},
+	    {"shift_select_push", 41, 13, kAll,
+	     [](K k) { return editor(k).chord(ButtonId::Shift, ButtonId::SelectEnc).tap(ButtonId::Back); }},
+	    {"menu_view", 11, 13, kSound,
+	     [](K) { return menu_view().turn(EncoderRole::Select, 2).pad(4, 3).tap(ButtonId::Back); }},
+	    {"cable_lane_reentry", 8, 13, kSound,
+	     [](K) { return Steps{}.pad(kCableX, kCableY).tap(ButtonId::Clip).tap(ButtonId::Clip); }},
+	    {"rename_midi_cc", 180, 10, bit(K::MIDI), [](K k) { return editor(k).shift_pad(11, 5).tap(ButtonId::Back); }},
+	    // The note editor.
+	    {"note_entry", 56, 15, kNoteEditor, [](K k) { return note_editor(k); }},
+	    {"note_velocity_set", 166, 15, kNoteEditor, [](K k) { return note_editor(k).pad(2, 6); }},
+	    {"note_add_empty", 172, 15, kNoteEditor, [](K k) { return note_editor(k).pad(7, 4); }},
+	    {"note_short_release_delete", 173, 15, kNoteEditor, [](K k) { return note_editor(k).pad(2, 3); }},
+	    {"note_held_audition_encoders", 84, 15, kNoteEditor,
+	     [](K k) {
+		     const uint8_t row = note_row(k, 0);
+		     return note_editor(k)
+		         .down(kAudition, row)
+		         .turn(EncoderRole::Horizontal, 1)
+		         .hold(ButtonId::XEnc)
+		         .turn(EncoderRole::Horizontal, 1)
+		         .release(ButtonId::XEnc)
+		         .hold(ButtonId::YEnc)
+		         .turn(EncoderRole::Vertical, 1)
+		         .release(ButtonId::YEnc)
+		         .up(kAudition, row)
+		         .down(2, 6)
+		         .hold(ButtonId::YEnc)
+		         .turn(EncoderRole::Vertical, 1)
+		         .release(ButtonId::YEnc)
+		         .up(2, 6);
+	     }},
+	    {"note_velocity_nudge", 85, 15, kNoteEditor,
+	     [](K k) { return note_editor(k).down(2, 6).turn(EncoderRole::Horizontal, 1).up(2, 6); }},
+	    {"note_probability", 105, 15, kNoteEditor,
+	     [](K k) {
+		     const uint8_t row = note_row(k, 0);
+		     return note_editor(k)
+		         .down(2, 6)
+		         .turn(EncoderRole::Select, 1)
+		         .up(2, 6)
+		         .down(kAudition, row)
+		         .turn(EncoderRole::Select, -1)
+		         .up(kAudition, row)
+		         .idle(600);
+	     }},
+	    {"note_to_param_editor", 67, 15, kNoteEditor, [](K k) { return note_editor(k).shift_pad(kLpfX, kLpfY); }},
+	    {"note_cross_screen", 28, 15, kNoteEditor, [](K k) { return note_editor(k).tap(ButtonId::CrossScreen); }},
+	    {"note_clear_row", 38, 15, kNoteEditor,
+	     [](K k) { return note_editor(k).chord(ButtonId::XEnc, ButtonId::Back); }},
+	    {"note_empty_row", 53, 15, kNoteEditor,
+	     [](K) { return Steps{}.down(kAudition, 4).pad(kVelocityX, kVelocityY).up(kAudition, 4).pad(4, 5); }},
+	    {"note_audition_other_row", 74, 15, kNoteEditor,
+	     [](K k) { return note_editor(k).pad(kAudition, note_row(k, 1)); }},
+	    {"note_held_audition_switch", 73, 15, kNoteEditor,
+	     [](K k) {
+		     const uint8_t row = note_row(k, 1);
+		     return note_editor(k).down(2, 6).down(kAudition, row).up(kAudition, row).up(2, 6);
+	     }},
+	    {"note_pad_held_through_clip", 54, 15, kNoteEditor,
+	     [](K k) { return note_editor(k).down(2, 6).tap(ButtonId::Clip).up(2, 6); }},
+	    {"note_scale", 21, 15, kNoteEditor,
+	     [](K k) { return note_editor(k).tap(ButtonId::Scale).tap(ButtonId::Scale); }},
+	    {"learn_mute_and_audition", 69, 15, kNoteEditor & ~bit(K::KIT),
+	     [](K k) {
+		     const uint8_t row = note_row(k, 1);
+		     return Steps{}.hold(ButtonId::Learn).pad(kMute, row).pad(kAudition, row).release(ButtonId::Learn);
+	     }},
+	    // A kit's audition pad held under LEARN is left out: the clip view's learn flash reads the drum of each row on
+	    // screen, and the kit's rows above its drums have none (`InstrumentClipView::drawAuditionSquare`).
+	    {"learn_mute", 69, 15, bit(K::KIT),
+	     [](K k) { return Steps{}.hold(ButtonId::Learn).pad(kMute, note_row(k, 1)).release(ButtonId::Learn); }},
+	    {"save_kit_row", 72, 15, bit(K::KIT),
+	     [](K k) { return Steps{}.hold(ButtonId::Save).pad(kAudition, note_row(k, 1)).release(ButtonId::Save); }},
+	    // Entries, exits and undo.
+	    {"exit_clip", 26, 17, kAll, [](K) { return Steps{}.tap(ButtonId::Clip).idle(600); }},
+	    {"exit_session", 23, 17, kAll, [](K) { return Steps{}.tap(ButtonId::Session).idle(600); }},
+	    {"exit_session_and_back", 10, 17, kClips,
+	     [](K) { return Steps{}.tap(ButtonId::Session).idle(600).tap(ButtonId::Clip).idle(600); }},
+	    {"exit_keyboard", 24, 17, kAll & ~bit(K::AUDIO), [](K) { return Steps{}.tap(ButtonId::Keyboard).idle(100); }},
+	    {"shift_clip_to_overview", 25, 17, kAll, [](K k) { return editor(k).then(to_overview()); }},
+	    {"shift_session_to_overview", 22, 17, kAll,
+	     [](K k) { return editor(k).chord(ButtonId::Shift, ButtonId::Session); }},
+	    {"held_pad_through_exit", 23, 17, kAll,
+	     [](K k) { return editor(k).down(4, 3).tap(ButtonId::Clip).tap(ButtonId::Session).up(4, 3); }},
+	    {"held_pad_to_overview", 54, 17, kAll, [](K k) { return editor(k).down(4, 3).then(to_overview()).up(4, 3); }},
+	    {"undo_reentry", 42, 17, kClips,
+	     [](K k) { return editor(k).pad(4, 3).tap(ButtonId::Clip).idle(600).tap(ButtonId::Back).idle(600); }},
+	    {"undo_from_overview", 42, 17, kAll,
+	     [](K k) { return editor(k).pad(4, 3).then(to_overview()).tap(ButtonId::Back); }},
+	    {"type_changed_away", 2, 17, bit(K::SYNTH),
+	     [](K k) { return editor(k).tap(ButtonId::Clip).tap(ButtonId::Midi).tap(ButtonId::Clip); }},
+	    {"kit_selection_sets_affect_entire", 3, 11, bit(K::KIT_AFFECT_ENTIRE),
+	     [](K k) { return editor(k).tap(ButtonId::Clip).tap(ButtonId::AffectEntire).tap(ButtonId::Clip); }},
+	    {"playback_begun", 16, 15, kNoteEditor,
+	     [](K k) { return note_editor(k).tap(ButtonId::Play).idle(300).tap(ButtonId::Play); }},
+	};
+	return g;
+}
+
+/// @brief Every gesture in every context it applies to, named `<gesture> <context>`.
+std::vector<LedgerCase> cell_cases() {
+	std::vector<LedgerCase> out;
+	for (const Gesture& g : gestures()) {
+		for (const K k : kContexts) {
+			if ((g.contexts & bit(k)) == 0) {
+				continue;
+			}
+			out.push_back({.c = {.name = std::format("{} {}", g.name, context_name(k)), .steps = g.steps(k).s},
+			               .song = k,
+			               .ledger_row = g.row,
+			               .task = task_for(k, g.task)});
+		}
+	}
+	return out;
+}
+
+/// @brief The cases pinned for the fixes the lane proposed, by behaviour; the completeness ledger maps each to its
+///        Q-row.
+std::vector<LedgerCase> fix_cases() {
+	std::vector<LedgerCase> out;
+	auto add = [&](std::string name, K song, int row, uint8_t task, Steps steps) {
+		out.push_back({.c = {.name = std::move(name), .steps = std::move(steps.s)},
+		               .song = song,
+		               .ledger_row = row,
+		               .task = task});
+	};
+	// The menu's value write over the param editor after a ramped range: the lane's nodes after each write.
+	add("menu_write_over_editor_steps", K::SYNTH, 300, 12,
+	    editor(K::SYNTH)
+	        .then(range())
+	        .then(menu_view())
+	        .turn(EncoderRole::Select, 3)
+	        .down(5, 3)
+	        .turn(EncoderRole::Select, -2)
+	        .up(5, 3)
+	        .down(8, 5)
+	        .down(12, 5)
+	        .turn(EncoderRole::Select, 2)
+	        .up(12, 5)
+	        .up(8, 5)
+	        .tap(ButtonId::Back));
+	// A gold knob over a held note in the note editor: a region write while the automation view is the root.
+	add("knob_write_in_note_editor_over_held_note_steps", K::SYNTH, 300, 15,
+	    note_editor(K::SYNTH).down(2, 6).wait(600).turn(EncoderRole::GoldUpper, 3).up(2, 6));
+	// One pad's write, then two undos: the undo depth and the lane after each.
+	add("single_pad_write_undoes_in_one_step", K::SYNTH, 301, 12,
+	    editor(K::SYNTH).pad(4, 3).tap(ButtonId::Back).tap(ButtonId::Back));
+	// A range held past the hold time, its second pad let go, the knobs turned: no stale end edited.
+	add("range_release_then_knob_leaves_no_stale_end", K::SYNTH, 302, 12,
+	    editor(K::SYNTH)
+	        .down(2, 1)
+	        .wait(600)
+	        .down(10, 6)
+	        .up(10, 6)
+	        .turn(EncoderRole::GoldUpper, 2)
+	        .turn(EncoderRole::GoldLower, -2)
+	        .up(2, 1)
+	        .turn(EncoderRole::GoldUpper, 1));
+	return out;
+}
+
+/// @brief The cases `main` decides, each tied to the snapshot recorded on `main` that decides it: the velocity fold
+///        and the unfolded note editor's changes, and where `next`'s legacy draws what `main` does not.
+std::vector<LedgerCase> main_cases() {
+	std::vector<LedgerCase> out;
+	auto add = [&](std::string name, K song, int row, uint8_t task, std::string_view emulator, Steps steps) {
+		out.push_back({.c = {.name = std::move(name), .steps = std::move(steps.s)},
+		               .song = song,
+		               .ledger_row = row,
+		               .task = task,
+		               .emulator = emulator});
+	};
+	const Steps fold = note_editor(K::KIT_AFFECT_ENTIRE);
+	// The unfolded note editor where `main` changed it.
+	add("note_ramp", K::SYNTH, 171, 15, "a01-automation-notes:ramp",
+	    note_editor(K::SYNTH).down(2, 2).down(14, 6).up(14, 6).up(2, 2));
+	add("note_midpoint_stale_default", K::SYNTH, 170, 15, "a01-automation-notes:midpoint",
+	    note_editor(K::SYNTH).down(2, 7).down(2, 6).up(2, 6).up(2, 7));
+	add("note_blurred_adjust", K::SYNTH, 174, 15, "a01-automation-notes",
+	    note_editor(K::SYNTH).hold(ButtonId::XEnc).turn(EncoderRole::Horizontal, 1).release(ButtonId::XEnc).pad(1, 6));
+	add("note_square_highest_velocity", K::KIT, 177, 15, "a01-automation-notes:editor", note_editor(K::KIT));
+	// The fold.
+	add("fold_toggle_synth", K::SYNTH, 191, 16, "a01-automation-fold:synth_toggled",
+	    note_editor(K::SYNTH).tap(ButtonId::AffectEntire).tap(ButtonId::AffectEntire));
+	add("fold_toggle_with_audition", K::SYNTH, 191, 16, "a01-automation-fold",
+	    note_editor(K::SYNTH)
+	        .down(kAudition, note_row(K::SYNTH, 0))
+	        .tap(ButtonId::AffectEntire)
+	        .up(kAudition, note_row(K::SYNTH, 0)));
+	add("fold_entry_kit", K::KIT_AFFECT_ENTIRE, 192, 16, "a01-automation-fold:folded_editor", fold);
+	add("fold_step_press", K::KIT_AFFECT_ENTIRE, 200, 16, "a01-automation-fold:step_press", Steps{fold}.pad(2, 5));
+	add("fold_empty_column", K::KIT_AFFECT_ENTIRE, 197, 16, "a01-automation-fold", Steps{fold}.pad(7, 5));
+	add("fold_column_midpoint", K::KIT_AFFECT_ENTIRE, 199, 16, "a01-automation-fold:midpoint",
+	    Steps{fold}.down(2, 7).down(2, 5).up(2, 5).up(2, 7));
+	add("fold_ramp", K::KIT_AFFECT_ENTIRE, 198, 16, "a01-automation-fold:ramp",
+	    Steps{fold}.down(2, 2).down(14, 6).up(14, 6).up(2, 2));
+	add("fold_ramp_rounding", K::KIT_AFFECT_ENTIRE, 205, 16, "a01-automation-fold",
+	    Steps{fold}.down(2, 0).down(14, 3).up(14, 3).up(2, 0));
+	add("fold_fine_tune", K::KIT_AFFECT_ENTIRE, 202, 16, "a01-automation-fold:fine_right",
+	    Steps{fold}.down(2, 5).turn(EncoderRole::Horizontal, 1).turn(EncoderRole::Horizontal, -2).up(2, 5));
+	add("fold_two_pads_one_column_fine_tune", K::KIT_AFFECT_ENTIRE, 202, 16, "a01-automation-fold",
+	    Steps{fold}.down(2, 5).down(2, 6).turn(EncoderRole::Horizontal, 1).up(2, 6).up(2, 5));
+	add("fold_unfold_in_editor", K::KIT_AFFECT_ENTIRE, 191, 16, "a01-automation-fold:unfolded",
+	    Steps{fold}.tap(ButtonId::AffectEntire).pad(2, 5).tap(ButtonId::AffectEntire));
+	// Where `next`'s legacy draws what `main` does not.
+	add("cv_first_expression_press_selects_lane", K::CV, 210, 11, "a01-automation-cv:shortcut_14_7",
+	    Steps{}.pad(kBendX, kBendY));
+	add("cv_lane_range_value_line", K::CV, 211, 12, "a01-automation-cv:lane0_range", editor(K::CV).then(range()));
+	add("cv_select_push_opens_cv_menu", K::CV, 212, 13, "a01-automation-cv:menu",
+	    Steps{}.tap(ButtonId::SelectEnc).tap(ButtonId::Back));
+	add("cleared_lane_draws_nothing", K::SYNTH, 213, 12, "a01-automation-synth:cleared",
+	    editor(K::SYNTH).pad(4, 3).chord(ButtonId::XEnc, ButtonId::Back));
+	add("kit_entire_unautomated_param_bars", K::KIT_AFFECT_ENTIRE, 214, 11, "a01-automation-kit-entire:entire_res",
+	    Steps{}.pad(kLpfX, 6));
+	add("arrangement_cross_screen_led", K::ARRANGEMENT, 215, 14, "a01-automation-arrangement:cleared",
+	    editor(K::ARRANGEMENT).tap(ButtonId::CrossScreen).then(to_overview()));
+	add("note_editor_title_and_leds", K::SYNTH, 216, 15, "sm31-automation-note-editor:note_editor",
+	    note_editor(K::SYNTH));
+	add("audio_first_windows", K::AUDIO, 217, 11, "a01-automation-audio:song", Steps{}.idle(900));
+	return out;
+}
+
+/// @brief A seeded walk's gestures, each the task that ports it: a walk runs over the gestures of every task up to
+///        the one it is run for, so its alphabet grows as the tasks land.
+struct WalkGesture {
+	uint8_t task;
+	diff::Gesture steps;
+};
+
+std::vector<WalkGesture> walk_alphabet(K k) {
+	std::vector<WalkGesture> out;
+	auto add = [&](uint8_t task, Steps s) { out.push_back({task_for(k, task), std::move(s.s)}); };
+	add(11, Steps{}.pad(kLpfX, kLpfY));
+	add(11, Steps{}.pad(kPanX, kPanY));
+	add(11, to_overview());
+	add(11, Steps{}.turn(EncoderRole::GoldUpper, 1));
+	add(11, Steps{}.turn(EncoderRole::Vertical, 1));
+	add(12, Steps{}.pad(3, 2));
+	add(12, Steps{}.pad(11, 6));
+	add(12, range());
+	add(12, Steps{}.down(7, 4).wait(600).turn(EncoderRole::GoldLower, -2).up(7, 4));
+	add(12, interpolation_toggle());
+	add(12, Steps{}.shift_pad(kPadSelectionX, kPadSelectionY));
+	add(12, Steps{}.turn(EncoderRole::Horizontal, 1));
+	add(12, Steps{}.turn(EncoderRole::Horizontal, -1));
+	add(12, Steps{}.hold(ButtonId::YEnc).turn(EncoderRole::Horizontal, 1).release(ButtonId::YEnc));
+	add(13, Steps{}.turn(EncoderRole::Select, 1));
+	add(13, Steps{}.turn(EncoderRole::Select, -1));
+	if (k != K::AUDIO && k != K::ARRANGEMENT && k != K::KIT_AFFECT_ENTIRE) {
+		add(15, note_editor(k));
+		add(15, Steps{}.pad(2, 5));
+	}
+	add(17, Steps{}.tap(ButtonId::Back));
+	add(17, Steps{}.tap(ButtonId::Clip).idle(600));
+	return out;
+}
+
+/// @brief The seeded walks: seeds 1-8, 200 gestures each, the contexts in turn, over the gestures of every task up to
+///        @p through_task.
+std::vector<LedgerCase> walks(uint8_t through_task) {
+	std::vector<LedgerCase> out;
+	for (uint64_t seed = 1; seed <= 8; ++seed) {
+		const K k = kContexts[(seed - 1) % kContexts.size()];
+		std::vector<diff::Gesture> alphabet;
+		for (WalkGesture& g : walk_alphabet(k)) {
+			if (g.task <= through_task) {
+				alphabet.push_back(std::move(g.steps));
+			}
+		}
+		diff::Case c = diff::random_walk(std::format("walk {}", context_name(k)), seed, alphabet, 200);
+		out.push_back({.c = std::move(c), .song = k, .ledger_row = 400, .task = 17});
+	}
+	return out;
+}
+
+/// @brief Every case: the cells, the fixes' cases, the cases `main` decides, and the walks over every gesture.
+std::vector<LedgerCase> all_cases() {
+	std::vector<LedgerCase> out = cell_cases();
+	std::ranges::move(fix_cases(), std::back_inserter(out));
+	std::ranges::move(main_cases(), std::back_inserter(out));
+	std::ranges::move(walks(17), std::back_inserter(out));
+	return out;
+}
+
+/// @brief The context `automation::context_text` reads for a case of @p k.
+std::string_view expected_context(K k) {
+	switch (k) {
+	case K::SYNTH:
+		return "synth";
+	case K::KIT:
+		return "kit";
+	case K::KIT_AFFECT_ENTIRE:
+		return "kit_entire";
+	case K::MIDI:
+		return "midi";
+	case K::CV:
+		return "cv";
+	case K::AUDIO:
+		return "audio";
+	case K::ARRANGEMENT:
+		return "arr";
+	}
+	return "";
+}
+
+/// @brief The ledger's rows for the fixes' cases.
+constexpr int kFirstFixRow = 300;
+constexpr int kLastFixRow = 305;
+
+/// @brief A case's name for one run: stopped or playing.
+std::string run_name(std::string_view name, bool playing) {
+	return std::format("{} ({})", name, playing ? "playing" : "stopped");
+}
+
+/// @brief Whether the parity script @p emulator names (`<script>` or `<script>:<snapshot>`) exists and, when it names
+///        a snapshot, takes it.
+bool emulator_snapshot_exists(std::string_view emulator) {
+	const size_t colon = emulator.find(':');
+	const std::string script{emulator.substr(0, colon)};
+	const std::optional<std::string> text = diff::read_file(std::filesystem::path{DELUGE_REPO_ROOT} / "tests"
+	                                                        / "ui-scripts" / "parity" / (script + ".txt"));
+	if (!text) {
+		return false;
+	}
+	if (colon == std::string_view::npos) {
+		return true;
+	}
+	const std::string snapshot = std::format("snapshot {}\n", emulator.substr(colon + 1));
+	return text->find(snapshot) != std::string::npos;
+}
+
+// ---- The fixes' examples: what `main`'s behaviour is where a fix was proposed ----
+
+/// @brief The file the fixes' examples write their digests to, when `AUTOMATION_FIXES_OUT` names one.
+void note_digest(std::string_view label, const std::string& digest) {
+	const char* const out = std::getenv("AUTOMATION_FIXES_OUT");
+	if (out == nullptr || *out == '\0') {
+		return;
+	}
+	std::ofstream{out, std::ios::app} << label << '\n' << digest << "\n\n";
+}
+
+/// @brief A live run of steps into the legacy view, from the case's start, a frame after each.
+struct LegacyRun {
+	am::Rig rig;
+	am::LegacySide side{rig};
+	uint32_t at_ms = diff::kFirstFrameMs;
+	diff::Frame last;
+
+	explicit LegacyRun(K kind) : rig(kind) {
+		side.enter();
+		last = side.frame(at_ms);
+	}
+	void feed(const Steps& steps) {
+		for (const diff::Step& step : steps.s) {
+			at_ms += 1;
+			side.feed(step, at_ms);
+			at_ms += step.wait_ms;
+			last = side.frame(at_ms);
+		}
+	}
+	/// @brief Time passing with no input, then a frame.
+	void settle(uint16_t ms) { feed(Steps{}.idle(ms)); }
+};
+
+/// @brief The low-pass filter's lane on the current clip's instrument, as the param editor writes it.
+std::optional<project::ParamAddress> lpf_address() {
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithTimelineCounter* const stack = currentSong->setupModelStackWithCurrentClip(memory);
+	const std::optional<project::ParamTarget> target = deluge::modulation::params::kSoundParamShortcuts[kLpfX][kLpfY];
+	if (!target) {
+		return std::nullopt;
+	}
+	ModelStackWithAutoParam* const param = automationView.getModelStackWithParamForClip(
+	    stack, getCurrentClip(), false,
+	    project::PluginParam{.plugin = project::OwnerPlugin::INSTRUMENT, .target = *target});
+	return param != nullptr && param->autoParam != nullptr ? deluge::edits::addressFor(*param) : std::nullopt;
+}
+
+/// @brief The nodes of the lane @p address names.
+std::vector<project::ParamNode> nodes_of(const project::ParamAddress& address) {
+	std::vector<project::ParamNode> out;
+	if (const project::DocAutoParam* lane = currentSong->project.resolveParam(address)) {
+		for (const project::ParamNode& node : lane->nodes) {
+			out.push_back(node);
+		}
+	}
+	return out;
+}
+
+/// @brief The nodes in @p after that @p before does not hold, as `pos/value` with `~` for a ramped one.
+std::string new_nodes(const std::vector<project::ParamNode>& before, const std::vector<project::ParamNode>& after) {
+	std::string out;
+	for (const project::ParamNode& node : after) {
+		if (std::ranges::find(before, node) == before.end()) {
+			out += std::format(" {}/{}{}", node.pos, node.value, node.interpolated ? "~" : "");
+		}
+	}
+	return out;
+}
+
+/// @brief Every node of @p nodes, as `new_nodes` writes them.
+std::string nodes_text(const std::vector<project::ParamNode>& nodes) {
+	return new_nodes({}, nodes);
+}
+
+/// @brief Whether any of @p after's nodes that @p before does not hold is ramped to.
+bool any_new_ramp(const std::vector<project::ParamNode>& before, const std::vector<project::ParamNode>& after) {
+	return std::ranges::any_of(after, [&](const project::ParamNode& node) {
+		return node.interpolated && std::ranges::find(before, node) == before.end();
+	});
+}
+
+/// @brief The CC the examples learn onto the low-pass filter, and its channel.
+constexpr uint8_t kLearnedCc = 21;
+constexpr uint8_t kLearnedChannel = 0;
+
+/// @brief The low-pass filter of the current clip's instrument learned to `kLearnedCc`, as a knob's learn makes it.
+void learn_lpf() {
+	const Output* const output = getCurrentClip()->output;
+	deluge::edits::learnMappingFor(
+	    project::MidiCommand{.channel_or_zone = kLearnedChannel, .note_or_cc = kLearnedCc},
+	    project::OwnerParamTarget{
+	        .owner = {.kind = project::ControlsAddress::Kind::OUTPUT, .id = output->id().value_or(0)},
+	        .param = *deluge::modulation::params::kSoundParamShortcuts[kLpfX][kLpfY]});
+}
+
+/// @brief `kLearnedCc` at @p value on DIN, as the app's MIDI input hands it over.
+void send_learned_cc(uint8_t value) {
+	deluge::midi::refreshMappingIndex();
+	bool thru = false;
+	playbackHandler.midiCCReceived(MIDIDeviceManager::dinMIDIPorts, kLearnedChannel, kLearnedCc, value, &thru);
+}
+
+} // namespace
+
+// clang-format off
+describe automation_differential("scenes/automation AutomationScene against AutomationView's frames", $ {
+	it("plays every case into legacy, stopped and playing, each opening on the view in its context", _ {
+		am::Rig rig{K::SYNTH};
+		am::LegacySide legacy{rig};
+		for (const bool playing : {false, true}) {
+			for (const LedgerCase& lc : all_cases()) {
+				const diff::Case c{.name = run_name(lc.c.name, playing), .steps = lc.c.steps};
+				rig.kind = lc.song;
+				rig.playing = playing;
+				const std::vector<diff::Frame> frames = diff::record(c, legacy);
+				expect(frames.size()).to_equal(c.steps.size() + 1);
+				if (lc.ledger_row >= kFirstFixRow && lc.ledger_row <= kLastFixRow && !playing) {
+					for (size_t i = 0; i < frames.size(); ++i) {
+						note_digest(std::format("{} frame {}{}", c.name, i,
+						                        i == 0 ? std::string{} : " after " + diff::describe(c.steps[i - 1])),
+						            frames[i].model);
+					}
+				}
+				// The case starts on the automation view's overview, in its context, as the root.
+				const std::string& first = frames.front().model;
+				expect(first).to_contain(std::format(" mode=o ctx={} ", expected_context(lc.song)), c.name);
+				expect(first).to_contain(std::string{" root=t "}, c.name);
+			}
+		}
+		rig.playing = false;
+	});
+
+	it("names the ledger row and the task each case waits on", _ {
+		for (const LedgerCase& lc : all_cases()) {
+			expect(lc.ledger_row).to_be_greater_than(0);
+			expect(static_cast<int>(lc.task)).to_be_greater_than(9, lc.c.name + " waits on " + pending(lc));
+			expect(static_cast<int>(lc.task)).to_be_less_than(18, lc.c.name + " waits on " + pending(lc));
+		}
+	});
+
+	it("ties every case main decides to a snapshot recorded on main", _ {
+		size_t decided = 0;
+		for (const LedgerCase& lc : all_cases()) {
+			if (lc.main_decides()) {
+				++decided;
+				expect(emulator_snapshot_exists(lc.emulator)).to_be_true(lc.c.name + " -> " + std::string{lc.emulator});
+			}
+		}
+		expect(decided).to_equal(main_cases().size());
+	});
+
+	// A learned CC over the param editor, with nothing held and with pads held, after a ramped range: `main` writes no
+	// ramped node for it. The view's interpolation flags are reset after each of the editor's own writes, so the
+	// region write the model reads them in sees them off.
+	it("writes a learned CC over the param editor without a ramp, as main does", _ {
+		LegacyRun run{K::SYNTH};
+		run.feed(editor(K::SYNTH));
+		expect(automationView.interpolation).to_be_true("interpolation starts on");
+		run.feed(range());
+		const std::optional<project::ParamAddress> lpf = lpf_address();
+		expect(lpf.has_value()).to_be_true("the low-pass filter's lane");
+		if (!lpf) {
+			return;
+		}
+		const std::vector<project::ParamNode> ranged = nodes_of(*lpf);
+		note_digest("learned: after the range", run.last.model);
+		expect(std::ranges::any_of(ranged, [](const project::ParamNode& n) { return n.interpolated; }))
+		    .to_be_true("the editor's range ramps");
+		learn_lpf();
+		for (const uint8_t value : {0, 127, 64}) {
+			send_learned_cc(value);
+		}
+		run.settle(10);
+		const std::vector<project::ParamNode> unheld = nodes_of(*lpf);
+		note_digest("learned: CC 0, 127, 64 with nothing held", run.last.model);
+		// Each held pad writes its own square (the editor's write) before the CC: compare from there.
+		run.feed(Steps{}.down(10, 6));
+		const std::vector<project::ParamNode> pad = nodes_of(*lpf);
+		send_learned_cc(100);
+		run.settle(10);
+		const std::vector<project::ParamNode> pad_cc = nodes_of(*lpf);
+		note_digest("learned: CC 100 with (10,6) held", run.last.model);
+		run.feed(Steps{}.down(12, 2).down(15, 2));
+		const std::vector<project::ParamNode> pads = nodes_of(*lpf);
+		send_learned_cc(20);
+		run.settle(10);
+		const std::vector<project::ParamNode> pads_cc = nodes_of(*lpf);
+		note_digest("learned: CC 20 with (10,6), (12,2) and (15,2) held", run.last.model);
+		run.feed(Steps{}.up(15, 2).up(12, 2).up(10, 6));
+		note_digest("learned: the CC's new nodes, nothing held:" + new_nodes(ranged, unheld) + " | a pad held:" +
+		                new_nodes(pad, pad_cc) + " | three held:" + new_nodes(pads, pads_cc),
+		            "");
+		expect(any_new_ramp(ranged, unheld)).to_be_false(new_nodes(ranged, unheld));
+		expect(any_new_ramp(pad, pad_cc)).to_be_false(new_nodes(pad, pad_cc));
+		expect(any_new_ramp(pads, pads_cc)).to_be_false(new_nodes(pads, pads_cc));
+	});
+
+	// The same learned CC in the note editor over a held note: the note's region is the knobs' region, so the write
+	// reaches the region path while the automation view is the root. It steps.
+	it("writes a learned CC over a held note in the note editor as a step, as main does", _ {
+		LegacyRun run{K::SYNTH};
+		run.feed(editor(K::SYNTH).then(range()));
+		const std::optional<project::ParamAddress> lpf = lpf_address();
+		expect(lpf.has_value()).to_be_true("the low-pass filter's lane");
+		if (!lpf) {
+			return;
+		}
+		const std::vector<project::ParamNode> ranged = nodes_of(*lpf);
+		learn_lpf();
+		run.feed(to_overview().then(note_editor(K::SYNTH)).down(2, 6).wait(600));
+		expect(run.last.model).to_contain(std::string{" mode=n "});
+		send_learned_cc(110);
+		run.settle(10);
+		const std::vector<project::ParamNode> after = nodes_of(*lpf);
+		run.feed(Steps{}.up(2, 6));
+		note_digest("learned in the note editor: CC 110 over the held note at square 2", run.last.model);
+		note_digest("learned in the note editor: new nodes:" + new_nodes(ranged, after), "");
+		expect(new_nodes(ranged, after).empty()).to_be_false("the held note's region is written");
+		expect(any_new_ramp(ranged, after)).to_be_false(new_nodes(ranged, after));
+	});
+
+	// The menu's value over the param editor (the menu view), with nothing held, a pad held and a range held, after
+	// a ramped range: `main` writes no ramped node for it.
+	it("writes the menu's value over the param editor without a ramp, as main does", _ {
+		LegacyRun run{K::SYNTH};
+		run.feed(editor(K::SYNTH).then(range()));
+		const std::optional<project::ParamAddress> lpf = lpf_address();
+		expect(lpf.has_value()).to_be_true("the low-pass filter's lane");
+		if (!lpf) {
+			return;
+		}
+		const std::vector<project::ParamNode> ranged = nodes_of(*lpf);
+		run.feed(menu_view());
+		expect(automationView.onMenuView).to_be_true(run.last.model);
+		run.feed(Steps{}.turn(EncoderRole::Select, 3));
+		const std::vector<project::ParamNode> unheld = nodes_of(*lpf);
+		note_digest("menu: Select +3 with nothing held", run.last.model);
+		// Each held pad writes its own square (the editor's write) before the turn: compare from there.
+		run.feed(Steps{}.down(5, 3));
+		const std::vector<project::ParamNode> pad = nodes_of(*lpf);
+		run.feed(Steps{}.turn(EncoderRole::Select, -2));
+		const std::vector<project::ParamNode> pad_turned = nodes_of(*lpf);
+		note_digest("menu: Select -2 with (5,3) held", run.last.model);
+		run.feed(Steps{}.up(5, 3).down(8, 5).down(12, 5));
+		const std::vector<project::ParamNode> range_held = nodes_of(*lpf);
+		run.feed(Steps{}.turn(EncoderRole::Select, 2));
+		const std::vector<project::ParamNode> range_turned = nodes_of(*lpf);
+		note_digest("menu: Select +2 with (8,5) and (12,5) held", run.last.model);
+		run.feed(Steps{}.up(12, 5).up(8, 5));
+		note_digest("menu: the turns' new nodes, nothing held:" + new_nodes(ranged, unheld) + " | a pad held:" +
+		                new_nodes(pad, pad_turned) + " | a range held:" + new_nodes(range_held, range_turned),
+		            "");
+		expect(any_new_ramp(ranged, unheld)).to_be_false(new_nodes(ranged, unheld));
+		expect(any_new_ramp(pad, pad_turned)).to_be_false(new_nodes(pad, pad_turned));
+		expect(any_new_ramp(range_held, range_turned)).to_be_false(new_nodes(range_held, range_turned));
+		run.feed(Steps{}.tap(ButtonId::Back));
+	});
+
+	// One pad's write is one undo step, and its lane is what one write of the same region makes: `main` writes the
+	// region twice, and the second write changes nothing.
+	it("files a single pad's write as one undo step, its lane as one write makes it, as main does", _ {
+		LegacyRun run{K::SYNTH};
+		run.feed(editor(K::SYNTH));
+		const std::optional<project::ParamAddress> lpf = lpf_address();
+		expect(lpf.has_value()).to_be_true("the low-pass filter's lane");
+		if (!lpf) {
+			return;
+		}
+		const int32_t undo_before = ne::undo_steps();
+		const std::vector<project::ParamNode> before = nodes_of(*lpf);
+		note_digest("single pad: before", run.last.model);
+		run.feed(Steps{}.pad(4, 3));
+		const std::vector<project::ParamNode> written = nodes_of(*lpf);
+		const int32_t undo_written = ne::undo_steps();
+		note_digest("single pad: after (4,3)", run.last.model);
+		run.feed(Steps{}.tap(ButtonId::Back));
+		const std::vector<project::ParamNode> undone = nodes_of(*lpf);
+		const int32_t undo_undone = ne::undo_steps();
+		note_digest("single pad: after BACK 1", run.last.model);
+		run.feed(Steps{}.tap(ButtonId::Back));
+		const std::vector<project::ParamNode> undone_twice = nodes_of(*lpf);
+		note_digest("single pad: after BACK 2", run.last.model);
+		expect(undo_written).to_equal(undo_before + 1);
+		expect(undo_undone).to_equal(undo_before);
+		expect(nodes_text(undone)).to_equal(nodes_text(before));
+		expect(nodes_text(undone_twice)).to_equal(nodes_text(before));
+
+		// The same region written once, as the editor's single press writes it: a node on each side at the lane's
+		// value there, then the pad's square.
+		const auto zoom = static_cast<int32_t>(currentSong->persistentView.xZoom[NAVIGATION_CLIP]);
+		const int32_t start = 4 * zoom;
+		const auto centre = std::ranges::find_if(written, [&](const project::ParamNode& n) { return n.pos == start; });
+		expect(nodes_text(written)).to_contain(std::format(" {}/", start), "the pad's square starts a node");
+		if (centre == written.end()) {
+			return;
+		}
+		constexpr int32_t kNodeWidth = 3;
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithTimelineCounter* const stack = currentSong->setupModelStackWithCurrentClip(memory);
+		ModelStackWithAutoParam* const param =
+		    automationView.getModelStackWithParamForClip(stack, getCurrentClip(), true);
+		const int32_t left = param->autoParam->getValuePossiblyAtPos(start - kNodeWidth, param);
+		const int32_t right = param->autoParam->getValuePossiblyAtPos(start + kNodeWidth, param);
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		using Resolve = deluge::edits::SetParamValue::Resolve;
+		deluge::edits::SetParamValue left_edit{*lpf, left, start - kNodeWidth, kNodeWidth, Resolve::EXACT};
+		deluge::edits::SetParamValue right_edit{*lpf, right, start + kNodeWidth, kNodeWidth, Resolve::EXACT};
+		deluge::edits::SetParamValue pad_edit{*lpf, centre->value, start, zoom, Resolve::EXACT};
+		(void)deluge::edits::apply(ctx, left_edit);
+		(void)deluge::edits::apply(ctx, right_edit);
+		(void)deluge::edits::apply(ctx, pad_edit);
+		const std::vector<project::ParamNode> once = nodes_of(*lpf);
+		run.settle(10);
+		note_digest("single pad: the same region written once", run.last.model);
+		expect(nodes_text(once)).to_equal(nodes_text(written));
+	});
+});
+// clang-format on
+
+DELUGE_SPEC(automation_differential_spec, automation_differential)
