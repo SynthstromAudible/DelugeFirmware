@@ -62,9 +62,8 @@ public:
 		std::optional<deluge::music::SpelledKey> key_;
 	};
 
-	/// @return The current clip's NoteRow a held press is on: the hidden one it was routed to (`accidental_pitch`),
-	/// else
-	///         the one shown at its row on screen; null if there is none.
+	/// @return The current clip's NoteRow a held press is on: the hidden one its `accidental_pitch` routed it to, else
+	///         the one shown at its pad row; null if there is none.
 	static NoteRow* noteRowForPress(const deluge::gui::ui::note_edit::Press& press, int32_t* getIndex = nullptr);
 	static ModelStackWithNoteRow* noteRowForPress(const deluge::gui::ui::note_edit::Press& press,
 	                                              ModelStackWithTimelineCounter* modelStack);

@@ -305,8 +305,8 @@ public:
 	/// @return Its slot; none when every slot is held.
 	std::optional<uint8_t> begin_edit_pad_press(const deluge::gui::ui::note_edit::Press& press);
 	/// @brief Let go of the press in @p slot, freeing what its slot's caches hold.
-	/// @return What it held; none for an empty slot.
-	std::optional<deluge::gui::ui::note_edit::Press> endEditPadPress(uint8_t slot);
+	/// @return What it held, for the callers that act on the released press; none for an empty slot.
+	std::optional<deluge::gui::ui::note_edit::Press> end_edit_pad_press(uint8_t slot);
 	void endAllEditPadPresses();
 	void copyAutomation(int32_t whichModEncoder, int32_t navSysId = NAVIGATION_CLIP);
 	void pasteAutomation(int32_t whichModEncoder, int32_t navSysId = NAVIGATION_CLIP);

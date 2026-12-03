@@ -1,6 +1,6 @@
 /// @file
 /// @brief The legacy clip views' seam to the shell's one note-edit session (`gui/ui/note_edit_seam.h`), against the
-///        real session (`sharedNoteEditSession()`) and the real `instrumentClipView`.
+///        real session (`shared_note_edit_session()`) and the real `instrumentClipView`.
 ///
 /// **Covered:** a `Press` written through the seam reads back field for field from the session and from `at`;
 /// `count_on_row` and `leftmost` are the session's; `end_all` empties both; an `editPadAction` press on the real view
@@ -40,7 +40,7 @@
 
 namespace note_edit = deluge::gui::ui::note_edit;
 namespace services = deluge::ui::scenes::services;
-using deluge::gui::ui::sharedNoteEditSession;
+using deluge::gui::ui::shared_note_edit_session;
 using deluge::ui::test::note_edit::RealNoteSelectionGuard;
 
 namespace {
@@ -83,7 +83,7 @@ describe note_edit_seam_group("gui::ui::note_edit, the clip views' seam to the s
 		const std::optional<uint8_t> slot = note_edit::press(written);
 		expect(slot.has_value()).to_be_true();
 
-		const services::EditPress& held = *sharedNoteEditSession().presses()[*slot];
+		const services::EditPress& held = *shared_note_edit_session().presses()[*slot];
 		expect(held.x).to_equal(written.x);
 		expect(held.y).to_equal(written.y);
 		expect(held.row).to_equal(written.row);
@@ -105,7 +105,7 @@ describe note_edit_seam_group("gui::ui::note_edit, the clip views' seam to the s
 		changed.blurred = false;
 		changed.velocity = 20;
 		note_edit::update(*slot, changed);
-		expect(sharedNoteEditSession().presses()[*slot]->kind).to_equal(services::PressKind::NOTE);
+		expect(shared_note_edit_session().presses()[*slot]->kind).to_equal(services::PressKind::NOTE);
 		expect(note_edit::at(*slot)).to_equal(changed);
 	});
 
@@ -116,13 +116,13 @@ describe note_edit_seam_group("gui::ui::note_edit, the clip views' seam to the s
 		(void)note_edit::press(sample_press(6, 5));
 
 		expect(note_edit::count()).to_equal(uint8_t{3});
-		expect(static_cast<size_t>(note_edit::count())).to_equal(sharedNoteEditSession().count());
+		expect(static_cast<size_t>(note_edit::count())).to_equal(shared_note_edit_session().count());
 		expect(note_edit::count_on_row(2)).to_equal(uint8_t{2});
-		expect(static_cast<size_t>(note_edit::count_on_row(2))).to_equal(sharedNoteEditSession().count_on_row(2));
-		expect(static_cast<size_t>(note_edit::count_on_row(5))).to_equal(sharedNoteEditSession().count_on_row(5));
+		expect(static_cast<size_t>(note_edit::count_on_row(2))).to_equal(shared_note_edit_session().count_on_row(2));
+		expect(static_cast<size_t>(note_edit::count_on_row(5))).to_equal(shared_note_edit_session().count_on_row(5));
 		expect(note_edit::leftmost()).to_equal(std::optional<uint8_t>{1});
 		expect(static_cast<size_t>(*note_edit::leftmost()))
-		    .to_equal(static_cast<size_t>(*sharedNoteEditSession().leftmost()));
+		    .to_equal(static_cast<size_t>(*shared_note_edit_session().leftmost()));
 	});
 
 	it("empties the seam and the session with end_all", _ {
@@ -132,7 +132,7 @@ describe note_edit_seam_group("gui::ui::note_edit, the clip views' seam to the s
 		note_edit::end_all();
 
 		expect(note_edit::count()).to_equal(uint8_t{0});
-		expect(sharedNoteEditSession().count()).to_equal(size_t{0});
+		expect(shared_note_edit_session().count()).to_equal(size_t{0});
 		expect(note_edit::at(0).has_value()).to_be_false();
 		expect(note_edit::first_press_ms().has_value()).to_be_false();
 	});
@@ -143,7 +143,7 @@ describe note_edit_seam_group("gui::ui::note_edit, the clip views' seam to the s
 		auto f = deluge::ui::scenes::spec::make_synth_song();
 		guard.select_note(80);
 
-		expect(sharedNoteEditSession().count()).to_equal(size_t{1});
+		expect(shared_note_edit_session().count()).to_equal(size_t{1});
 		const std::optional<uint8_t> slot = note_edit::leftmost();
 		expect(slot.has_value()).to_be_true();
 		const note_edit::Press held = *note_edit::at(*slot);
@@ -160,7 +160,7 @@ describe note_edit_seam_group("gui::ui::note_edit, the clip views' seam to the s
 		instrumentClipView.editPadAction(/*state=*/false, /*yDisplay=*/0, /*xDisplay=*/0,
 		                                 currentSong->persistentView.xZoom[NAVIGATION_CLIP]);
 		guard.pressed = false;
-		expect(sharedNoteEditSession().count()).to_equal(size_t{0});
+		expect(shared_note_edit_session().count()).to_equal(size_t{0});
 	});
 
 	it("starts empty over memory that is not zero: no press, no audition, no blink, no owner", _ {
@@ -196,10 +196,10 @@ describe note_edit_seam_group("gui::ui::note_edit, the clip views' seam to the s
 		(void)note_edit::press(sample_press(3, 4));
 
 		deluge::gui::ui::refreshShellRootFacts();
-		expect(sharedNoteEditSession().count()).to_equal(size_t{1});
+		expect(shared_note_edit_session().count()).to_equal(size_t{1});
 
 		deluge::gui::ui::forgetShellServicesSong();
-		expect(sharedNoteEditSession().count()).to_equal(size_t{0});
+		expect(shared_note_edit_session().count()).to_equal(size_t{0});
 		deluge::gui::ui::refreshShellRootFacts();
 	});
 });

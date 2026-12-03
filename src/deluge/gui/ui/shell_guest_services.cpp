@@ -19,6 +19,7 @@
 #include "gui/ui/song_menus.h"
 #include "processing/stem_export/stem_export.h"
 
+#include "board_config.h"
 #include "board_controls.hpp"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_guest_note_session.h"
@@ -94,8 +95,6 @@ struct GuestServices {
 	deluge::ui::scenes::services::MidiLearn learn;
 	deluge::ui::scenes::services::ModKnobs knobs;
 	deluge::ui::scenes::services::GlobalControls controls;
-	/// Who holds what for note editing: the clip views' edit pads, through `note_edit_seam.h`.
-	deluge::ui::scenes::services::NoteEditSession note_session;
 
 	explicit GuestServices(deluge::ui::shell::Shell& shell)
 	    : learn(shell.stack()),
@@ -189,8 +188,11 @@ deluge::ui::scenes::services::ModKnobs& sharedModKnobs() {
 	return guestServices().knobs;
 }
 
-deluge::ui::scenes::services::NoteEditSession& sharedNoteEditSession() {
-	return guestServices().note_session;
+deluge::ui::scenes::services::NoteEditSession& shared_note_edit_session() {
+	// Who holds what for note editing: the clip views' edit pads, through `note_edit_seam.h`. Only the UI tier reads
+	// it, so it sits in SDRAM, off the audio tier's SRAM budget; it is constant-initialised to all zeros there.
+	PLACE_SDRAM_BSS static deluge::ui::scenes::services::NoteEditSession session;
+	return session;
 }
 
 void refreshKnobsForRoot() {
@@ -210,7 +212,7 @@ void setServicesSong(const deluge::project::Song* song) {
 	// The holds name the song's rows, so they go with it. A refresh on a song (a root switch, a menu opening over the
 	// clip) keeps them: a pad held through it is still held.
 	if (song == nullptr) {
-		services.note_session.reset();
+		shared_note_edit_session().reset();
 	}
 }
 } // namespace

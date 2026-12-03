@@ -548,7 +548,7 @@ singlePadPressAction:
 
 		// If we found it...
 		if (i < note_edit::kSlots) {
-			instrumentClipView.endEditPadPress(i);
+			instrumentClipView.end_edit_pad_press(i);
 
 			instrumentClipView.checkIfAllEditPadPressesEnded();
 		}

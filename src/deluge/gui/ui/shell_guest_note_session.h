@@ -30,8 +30,8 @@ class NoteEditSession;
 
 namespace deluge::gui::ui {
 
-/// @brief The one `NoteEditSession`: a guest service, emptied when the services let go of the song
-///        (`forgetShellServicesSong`). Built over `shellHostUI`'s `Shell` on first use.
-deluge::ui::scenes::services::NoteEditSession& sharedNoteEditSession();
+/// @brief The one `NoteEditSession`, beside the guest's services and emptied when they let go of the song
+///        (`forgetShellServicesSong`). It holds no reference into the shell, so it lives in SDRAM from boot.
+deluge::ui::scenes::services::NoteEditSession& shared_note_edit_session();
 
 } // namespace deluge::gui::ui

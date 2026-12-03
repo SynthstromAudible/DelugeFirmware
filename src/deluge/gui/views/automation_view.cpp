@@ -1661,7 +1661,7 @@ ActionResult AutomationView::handleEditPadAction(ModelStackWithAutoParam* modelS
 		for (uint8_t i = 0; i < note_edit::kSlots; i++) {
 			if (const std::optional<note_edit::Press> press = note_edit::at(i);
 			    press && press->x == x && press->y == y) {
-				instrumentClipView.endEditPadPress(i);
+				instrumentClipView.end_edit_pad_press(i);
 				instrumentClipView.checkIfAllEditPadPressesEnded();
 				break;
 			}
@@ -2993,7 +2993,7 @@ void AutomationView::initParameterSelection(bool updateDisplay) {
 void AutomationView::endAutomationEditPadPresses() {
 	// Automation records contain value-pad rows, so do not reassess note audition for these rows.
 	for (uint8_t i = 0; i < note_edit::kSlots; i++) {
-		(void)instrumentClipView.endEditPadPress(i);
+		instrumentClipView.end_edit_pad_press(i);
 	}
 	instrumentClipView.checkIfAllEditPadPressesEnded();
 }

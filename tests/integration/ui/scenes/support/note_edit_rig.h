@@ -284,7 +284,7 @@ inline constexpr std::array<uint8_t, 3> kKitRows{0, 1, 2};
 		}
 	}
 	return std::format("presses={} held={:02x} sel={} drum={} mode={:x} root={} ui={} auto={} clip={}",
-	                   deluge::gui::ui::sharedNoteEditSession().count(), held,
+	                   deluge::gui::ui::shared_note_edit_session().count(), held,
 	                   instrumentClipView.lastAuditionedYDisplay, drum, currentUIMode, ui_letter(getRootUI()),
 	                   ui_letter(getCurrentUI()), editor, current);
 }

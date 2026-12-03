@@ -54,7 +54,7 @@ static_assert(std::to_underlying(Axis::HORIZONTAL) == std::to_underlying(service
 static_assert(std::to_underlying(Axis::VERTICAL) == std::to_underlying(services::TurnAxis::VERTICAL));
 
 services::NoteEditSession& session() {
-	return sharedNoteEditSession();
+	return shared_note_edit_session();
 }
 
 services::EditPress to_session(const Press& press) {

@@ -282,7 +282,7 @@ LEGACY_PORT_SEAMS = (
     # The one declaration of the shared `ModKnobs` (`sharedModKnobs()`), defined in `shell_guest_services.cpp`. Its
     # own header because it names the port's type, which `shell_guest_services.h` must not.
     "src/deluge/gui/ui/shell_guest_knobs.h",
-    # The one declaration of the shared `NoteEditSession` (`sharedNoteEditSession()`), defined in
+    # The one declaration of the shared `NoteEditSession` (`shared_note_edit_session()`), defined in
     # `shell_guest_services.cpp`, on `shell_guest_knobs.h`'s terms: its own header because it names the service's type.
     "src/deluge/gui/ui/shell_guest_note_session.h",
     # The legacy clip views' way into that session: the edit pads they hold. It names the session and its `EditPress`

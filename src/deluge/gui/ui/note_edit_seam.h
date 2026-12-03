@@ -18,7 +18,7 @@
 #pragma once
 
 /// @file
-/// @brief The legacy clip views' way into the shell's one note-edit session (`sharedNoteEditSession()`).
+/// @brief The legacy clip views' way into the shell's one note-edit session (`shared_note_edit_session()`).
 ///
 /// The instrument clip view, the automation view and their editor layouts hold edit pads through these functions.
 /// The header names no `ui/scenes/` type, so the legacy views include it as they include any legacy header: `Press`

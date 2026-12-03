@@ -134,12 +134,10 @@ using namespace deluge::gui;
 namespace note_edit = deluge::gui::ui::note_edit;
 
 namespace {
+
 /// How long the horizontal encoder's button must have been up before a turn while auditioning edits the row's length
 /// rather than going on with the rotate the button was held for.
 constexpr uint32_t kRowLengthAfterRotateMs = 250;
-} // namespace
-
-namespace {
 
 /// One gesture's kit-row Edits on a clip, recorded as one undo step: the first opens it, the rest record into it. The
 /// step records the clip's scroll as the gesture leaves it (at the gesture's end), which a redo restores.
@@ -681,7 +679,7 @@ ActionResult InstrumentClipView::buttonAction(deluge::hid::Button b, bool on) {
 
 					int32_t yDisplay = press->y;
 
-					endEditPadPress(i);
+					end_edit_pad_press(i);
 					checkIfAllEditPadPressesEnded(false);
 					reassessAuditionStatus(yDisplay);
 
@@ -2691,7 +2689,7 @@ void InstrumentClipView::editPadAction(bool state, uint8_t yDisplay, uint8_t xDi
 
 			// Must mark it as inactive first, otherwise, the note-deletion code may do so and then we'd do it again
 			// here
-			const note_edit::Press released = *endEditPadPress(i);
+			const note_edit::Press released = *end_edit_pad_press(i);
 			uint8_t velocity = released.velocity;
 
 			// if you're holding multiple notes across multiple rows, we don't want to delete any of them
@@ -2767,7 +2765,7 @@ std::optional<uint8_t> InstrumentClipView::begin_edit_pad_press(const note_edit:
 	return slot;
 }
 
-std::optional<note_edit::Press> InstrumentClipView::endEditPadPress(uint8_t slot) {
+std::optional<note_edit::Press> InstrumentClipView::end_edit_pad_press(uint8_t slot) {
 	std::optional<note_edit::Press> released = note_edit::release(slot);
 	if (released.has_value()) {
 		clear_press_caches(slot);
@@ -2800,7 +2798,7 @@ void InstrumentClipView::read_press_squares(NoteRow& noteRow, int32_t effectiveL
 
 void InstrumentClipView::endAllEditPadPresses() {
 	for (uint8_t i = 0; i < note_edit::kSlots; i++) {
-		if (const std::optional<note_edit::Press> released = endEditPadPress(i)) {
+		if (const std::optional<note_edit::Press> released = end_edit_pad_press(i)) {
 			checkIfAllEditPadPressesEnded(false);
 			// don't reassess audition status if clock is active
 			if (!playbackHandler.isEitherClockActive()) {
@@ -4690,7 +4688,7 @@ void InstrumentClipView::scrollVertical_grabNotesPressed(ModelStackWithTimelineC
 	for (uint8_t i = 0; i < note_edit::kSlots; i++) {
 		if (const std::optional<note_edit::Press> press = note_edit::at(i)) {
 			if (press->blurred) {
-				endEditPadPress(i); // We can't deal with multiple notes per square
+				end_edit_pad_press(i); // We can't deal with multiple notes per square
 				checkIfAllEditPadPressesEnded(false);
 				reassessAuditionStatus(press->y);
 			}
@@ -4701,7 +4699,7 @@ void InstrumentClipView::scrollVertical_grabNotesPressed(ModelStackWithTimelineC
 					NoteRow* thisNoteRow = modelStackWithNoteRow->getNoteRowAllowNull();
 					// If the row has gone from under the press, there's no note to carry along - let go of it
 					if (thisNoteRow == nullptr) {
-						endEditPadPress(i);
+						end_edit_pad_press(i);
 						checkIfAllEditPadPressesEnded(false);
 						reassessAuditionStatus(press->y);
 						continue;
@@ -4887,7 +4885,7 @@ void InstrumentClipView::scrollVertical_placeNotesPressed(ModelStackWithTimeline
 				if (!modelStackWithNoteRow->getNoteRowAllowNull()) {
 					display->displayError(Error::INSUFFICIENT_RAM);
 cancelPress:
-					endEditPadPress(i);
+					end_edit_pad_press(i);
 					continue;
 				}
 			}
