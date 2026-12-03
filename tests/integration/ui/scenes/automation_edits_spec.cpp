@@ -409,8 +409,6 @@ MIDIInstrument* current_midi() {
 	           : nullptr;
 }
 
-/// @brief What an oracle case keeps: the lanes, the popups the gesture raised, and on a MIDI clip the renamed CC's
-///        label and whether its instrument is marked edited.
 /// @brief Whether the current clip's instrument is marked edited; none for an audio clip.
 std::string edited_mark() {
 	Clip* const clip = getCurrentClip();
@@ -420,6 +418,8 @@ std::string edited_mark() {
 	return static_cast<Instrument*>(clip->output)->editedByUser ? "1" : "0";
 }
 
+/// @brief What an oracle case keeps: the lanes, the popups the gesture raised, and on a MIDI clip the renamed CC's
+///        label and whether its instrument is marked edited.
 std::string oracle_text(LegacyRun& run) {
 	std::string out = am::lane_digest() + "\n" + run.popups;
 	if (MIDIInstrument* const midi = current_midi()) {
@@ -479,7 +479,9 @@ describe automation_edits("scenes/automation the lane edits against legacy's ges
 			const std::string edited_before = edited_mark();
 			c.gesture(run);
 			run.settle();
-			std::ofstream{path} << oracle_text(run) << (c.edited ? "edited: " + edited_before + " -> " + edited_mark() + "\n" : "");
+			const std::string edited =
+			    c.edited ? "edited: " + edited_before + " -> " + edited_mark() + "\n" : std::string{};
+			std::ofstream{path} << oracle_text(run) << edited;
 			expect(std::filesystem::exists(path)).to_be_true(std::string{c.name});
 		}
 	});

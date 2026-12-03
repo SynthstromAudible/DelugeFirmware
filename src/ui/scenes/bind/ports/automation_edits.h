@@ -24,10 +24,10 @@ struct LaneRegion {
 	bool operator==(const LaneRegion&) const = default;
 };
 
-/// @brief A point of a linear fill: its tick and knob position (`ValueScale`'s units; not fixed point).
+/// @brief A point of a linear fill: a pad, by its column, and its knob position.
 struct LanePoint {
-	int32_t pos = 0;
-	int32_t knob = 0;
+	int32_t pos = 0;  ///< the tick of the pad's column's left edge
+	int32_t knob = 0; ///< knob position (`ValueScale`'s units; not fixed point)
 	bool operator==(const LanePoint&) const = default;
 };
 
