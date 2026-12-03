@@ -22,6 +22,9 @@
 
 namespace deluge::gui::shell_host::automation {
 
+/// The ticks one automation node spans: a range's ends are written one node wide.
+inline constexpr int32_t kParamNodeWidth = 3;
+
 /// The display position of knob position 0.
 inline constexpr int32_t kKnobOffset = 64;
 
@@ -89,16 +92,16 @@ inline constexpr int32_t kKnobOffset = 64;
 struct Columns {
 	int32_t scroll = 0;
 	uint32_t zoom = 0;
-	bool triplets = false; ///< the song's triplets view, which the automation view always supports
+	bool triplets = false; ///< the triplets view, which the automation view always supports
 	uint32_t level = 0;    ///< ticks in one of three triplets
 
-	/// The columns over @p window in the current song's triplets view.
-	[[nodiscard]] static Columns over(deluge::ui::scenes::bind::LaneWindow window) {
+	/// The columns over @p window.
+	[[nodiscard]] static constexpr Columns over(deluge::ui::scenes::bind::LaneWindow window) {
 		return {
 		    .scroll = window.x_scroll,
 		    .zoom = window.x_zoom,
-		    .triplets = currentSong->persistentView.tripletsOn,
-		    .level = currentSong->persistentView.tripletsLevel,
+		    .triplets = window.triplets_on,
+		    .level = window.triplets_level,
 		};
 	}
 

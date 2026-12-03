@@ -127,9 +127,9 @@ struct RecordingAutomationEdits final : bind::AutomationEdits {
 		                            text(interpolation)));
 	}
 	void fill_linear(const project::ParamAddress& address, bind::LanePoint from, bind::LanePoint to,
-	                 project::Interpolation interpolation) override {
-		calls.push_back(std::format("fill {} {}@{} -> {}@{} {}", text(address), from.knob, from.pos, to.knob, to.pos,
-		                            text(interpolation)));
+	                 bind::LaneWindow window, project::Interpolation interpolation) override {
+		calls.push_back(std::format("fill {} {}@{} -> {}@{} {}/{} {}", text(address), from.knob, from.pos, to.knob,
+		                            to.pos, window.x_scroll, window.x_zoom, text(interpolation)));
 	}
 	void shift(const project::ParamAddress& address, int32_t ticks) override {
 		calls.push_back(std::format("shift {} {}", text(address), ticks));

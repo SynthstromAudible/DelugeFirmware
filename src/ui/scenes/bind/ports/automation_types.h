@@ -39,10 +39,13 @@ enum class ShortcutMark : uint8_t {
 	AUTOMATED, ///< the owner's lane for the pad's param holds automation
 };
 
-/// @brief The part of a timeline a lane is read over: the scroll and zoom of the view's navigation, in ticks.
+/// @brief The part of a timeline a lane is read over: the scroll and zoom of the view's navigation, in ticks, and its
+///        triplets view.
 struct LaneWindow {
-	int32_t x_scroll = 0; ///< the tick at the left edge of column 0
-	uint32_t x_zoom = 0;  ///< ticks a column
+	int32_t x_scroll = 0;        ///< the tick at the left edge of column 0
+	uint32_t x_zoom = 0;         ///< ticks a column
+	bool triplets_on = false;    ///< the triplets view, whose columns are a triplet's width
+	uint32_t triplets_level = 0; ///< ticks in one of three triplets, in the triplets view
 	bool operator==(const LaneWindow&) const = default;
 };
 

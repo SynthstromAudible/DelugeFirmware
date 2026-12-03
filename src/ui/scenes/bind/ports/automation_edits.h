@@ -40,13 +40,18 @@ public:
 	///        interpolation; the region itself joins by @p interpolation.
 	virtual void write_region(const project::ParamAddress& address, LaneRegion region, int32_t knob,
 	                          project::Interpolation interpolation) = 0;
-	/// @brief A straight line from @p from to @p to, both ends pinned (a two-pad range).
-	virtual void fill_linear(const project::ParamAddress& address, LanePoint from, LanePoint to,
+	/// @brief A straight line between two pads of @p window's columns, both ends pinned (a two-pad range): @p from
+	///        and @p to each name a pad by its column's left edge and its knob position; the line runs from the first
+	///        column's first node to the second column's last, the columns between keyed on it and joined by
+	///        @p interpolation. Nothing is written when the second column starts past the effective length.
+	virtual void fill_linear(const project::ParamAddress& address, LanePoint from, LanePoint to, LaneWindow window,
 	                         project::Interpolation interpolation) = 0;
 	/// @brief The lane shifted by @p ticks (SHIFT + a horizontal turn), wrapping at the effective length.
 	virtual void shift(const project::ParamAddress& address, int32_t ticks) = 0;
+	/// @brief The lane's automation cleared, its current value kept (BACK + X_ENC in the editor, SHIFT + a gold
+	///        knob's push); "Automation deleted".
 	virtual void clear(const project::ParamAddress& address) = 0;
-	/// @brief Every lane @p owner has, cleared (BACK + X_ENC on the overview).
+	/// @brief Every lane @p owner has, cleared (BACK + X_ENC on the overview); "Automation cleared".
 	virtual void clear_all(const LaneOwner& owner) = 0;
 	/// @return Whether anything was copied ("Automation copied" / "No automation to copy").
 	virtual bool copy(const project::ParamAddress& address, LaneWindow window) = 0;

@@ -84,14 +84,14 @@ describe automation_fakes_group("the automation fakes the lane's specs reuse", $
 		RecordingAutomationEdits edits;
 		const project::ParamAddress lane = project::ParamAddress::of(project::OwnerId::instrument(4), kTarget, 9);
 		edits.write_region(lane, {.pos = 72, .length = 24}, 9, project::Interpolation::step());
-		edits.fill_linear(lane, {.pos = 48, .knob = -46}, {.pos = 237, .knob = 46},
+		edits.fill_linear(lane, {.pos = 48, .knob = -46}, {.pos = 216, .knob = 46}, {.x_scroll = 0, .x_zoom = 24},
 		                  project::Interpolation::from_toggle(true));
 		edits.pastes = false;
 		expect(edits.copy(lane, {.x_scroll = 0, .x_zoom = 24})).to_be_true();
 		expect(edits.paste(lane, {.x_scroll = 384, .x_zoom = 24})).to_be_false();
 		expect(edits.calls).to_equal(std::vector<std::string>{
 		    "write 2:4/0:105 72+24 knob=9 in=0 out=0",
-		    "fill 2:4/0:105 -46@48 -> 46@237 in=1 out=1",
+		    "fill 2:4/0:105 -46@48 -> 46@216 0/24 in=1 out=1",
 		    "copy 2:4/0:105 0/24",
 		    "paste 2:4/0:105 384/24",
 		});

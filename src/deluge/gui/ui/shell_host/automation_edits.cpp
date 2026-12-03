@@ -65,9 +65,6 @@ using project::OwnerId;
 using project::ParamAddress;
 using project::ParamSpace;
 
-/// The ticks one node spans: a range's ends are written one node wide.
-constexpr int32_t kNodeWidth = 3;
-
 /// The lane an edit of @p address writes, by its address exactly; a cable its sound does not hold yet is made first,
 /// through the mod matrix, recorded into the open step. None where the song holds no such param.
 std::optional<bridge::LaneTarget> lane_for_edit(const ParamAddress& address) {
@@ -105,16 +102,7 @@ std::optional<bridge::LaneTarget> lane_as_is(const ParamAddress& address) {
 	return lane && lane->auto_param != nullptr ? lane : std::nullopt;
 }
 
-/// The view's window over @p address's timeline as the song keeps it: the arrangement's for the song's own lanes,
-/// else the clips'.
-bind::LaneWindow window_of(const ParamAddress& address) {
-	const int32_t nav = address.owner.kind == OwnerId::Kind::SONG ? NAVIGATION_ARRANGEMENT : NAVIGATION_CLIP;
-	return {.x_scroll = currentSong->persistentView.xScroll[nav],
-	        .x_zoom = static_cast<uint32_t>(currentSong->persistentView.xZoom[nav])};
-}
-
-/// The undo step a write of @p address goes into is the gesture's; its owner's instrument marked edited, as a gold knob
-/// marks it (the song's own lanes mark nothing).
+/// @p address's owner's instrument marked edited, as a gold knob marks it (the song's own lanes mark nothing).
 void mark_edited(const ParamAddress& address) {
 	if (address.owner.kind == OwnerId::Kind::SONG) {
 		return;
@@ -149,11 +137,13 @@ public:
 	/// own nodes around the region join, the region as @p interpolation says.
 	void write_pinned(bind::LaneRegion region, int32_t value, Interpolation interpolation) {
 		const Interpolation pins{.ramp_in = node_ramps(region.pos, true), .ramp_out = node_ramps(region.pos, false)};
-		if (const int32_t left = region.pos - kNodeWidth; left >= 0) {
-			write({.pos = left, .length = kNodeWidth}, lane_.auto_param->getValuePossiblyAtPos(left, stack_), pins);
+		if (const int32_t left = region.pos - kParamNodeWidth; left >= 0) {
+			write({.pos = left, .length = kParamNodeWidth}, lane_.auto_param->getValuePossiblyAtPos(left, stack_),
+			      pins);
 		}
-		if (const int32_t right = region.pos + kNodeWidth; right < length()) {
-			write({.pos = right, .length = kNodeWidth}, lane_.auto_param->getValuePossiblyAtPos(right, stack_), pins);
+		if (const int32_t right = region.pos + kParamNodeWidth; right < length()) {
+			write({.pos = right, .length = kParamNodeWidth}, lane_.auto_param->getValuePossiblyAtPos(right, stack_),
+			      pins);
 		}
 		write(region, value, interpolation);
 	}
@@ -194,8 +184,9 @@ private:
 	::ModelStackWithAutoParam* stack_;
 };
 
-/// The square of @p columns whose ticks hold @p pos, among the grid's columns; none past them.
-std::optional<int32_t> square_holding(const Columns& columns, int32_t pos) {
+/// The column of @p columns starting at or holding @p pos, among the grid's columns; none past them. A column a
+/// triplets view leaves undefined holds no tick.
+std::optional<int32_t> column_at(const Columns& columns, int32_t pos) {
 	for (int32_t x = 0; x < static_cast<int32_t>(bind::kLaneColumns); ++x) {
 		if (columns.pos(x) <= pos && pos < columns.pos(x + 1)) {
 			return x;
@@ -222,7 +213,7 @@ public:
 		mark_edited(at);
 	}
 
-	void fill_linear(const ParamAddress& address, bind::LanePoint from, bind::LanePoint to,
+	void fill_linear(const ParamAddress& address, bind::LanePoint from, bind::LanePoint to, bind::LaneWindow window,
 	                 Interpolation interpolation) override {
 		const ParamAddress at = lane_address(address);
 		const std::optional<bridge::LaneTarget> lane = lane_for_edit(at);
@@ -231,36 +222,38 @@ public:
 		}
 		LaneWriter writer{at, *lane};
 		const int32_t length = writer.length();
-		const Columns columns = Columns::over(window_of(at));
-		const std::optional<int32_t> first = square_holding(columns, from.pos);
-		const std::optional<int32_t> last = square_holding(columns, to.pos);
-		if (length <= 0 || !first || !last || *last <= *first) {
+		const Columns columns = Columns::over(window);
+		const std::optional<int32_t> first = column_at(columns, from.pos);
+		const std::optional<int32_t> last = column_at(columns, to.pos);
+		if (length <= 0 || to.pos > length || !first || !last || *last <= *first) {
 			return;
 		}
-		// The ends, one node wide each, pinned as a single pad's region is.
-		writer.write_pinned({.pos = from.pos, .length = kNodeWidth}, writer.value_of_knob(from.knob),
+		// The ends, one node wide each and pinned as a single pad's region is: the first column's first node and the
+		// second column's last (the effective length's last, for a column it cuts or starts at).
+		const int32_t end = std::min(length, columns.pos(*last + 1)) - kParamNodeWidth;
+		writer.write_pinned({.pos = from.pos, .length = kParamNodeWidth}, writer.value_of_knob(from.knob),
 		                    Interpolation::step());
-		writer.write_pinned({.pos = to.pos, .length = kNodeWidth}, writer.value_of_knob(to.knob),
+		writer.write_pinned({.pos = end, .length = kParamNodeWidth}, writer.value_of_knob(to.knob),
 		                    Interpolation::step());
-		// Each square from the first to the last keyed on the line between the ends, in display positions: the ends'
-		// own squares past and before their nodes.
+		// Each column from the first to the last keyed on the line between the ends, in display positions, the ends'
+		// own columns past and before their nodes. A second column starting at the effective length writes nothing.
 		const auto from_display = static_cast<float>(from.knob + kKnobOffset);
 		const auto to_display = static_cast<float>(to.knob + kKnobOffset);
 		const auto from_pos = static_cast<float>(from.pos);
-		const auto to_pos = static_cast<float>(to.pos);
-		const float slope = (to_display - from_display) / ((to_pos - from_pos) / kNodeWidth);
+		const auto end_pos = static_cast<float>(end);
+		const float slope = (to_display - from_display) / ((end_pos - from_pos) / kParamNodeWidth);
 		for (int32_t x = *first; x <= *last; ++x) {
 			int32_t start = columns.pos(x);
 			int32_t width = columns.width(x, length);
 			if (x == *first) {
-				start += kNodeWidth;
-				width -= kNodeWidth;
+				start += kParamNodeWidth;
+				width -= kParamNodeWidth;
 			}
 			else if (x == *last) {
-				width -= kNodeWidth;
+				width -= kParamNodeWidth;
 			}
 			const float display =
-			    std::round(from_display + (((static_cast<float>(start) - from_pos) / kNodeWidth) * slope));
+			    std::round(from_display + (((static_cast<float>(start) - from_pos) / kParamNodeWidth) * slope));
 			const int32_t knob = static_cast<int32_t>(display) - kKnobOffset;
 			writer.write({.pos = start, .length = width}, writer.value_of_knob(knob), interpolation);
 		}
@@ -326,9 +319,9 @@ public:
 		if (const std::optional<bridge::LaneTarget> lane = lane_as_is(lane_address(address))) {
 			alignas(::ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 			::ModelStackWithAutoParam* const stack = bridge::stack_of(*lane, memory);
-			// A lane copies as a cable's depth when its collection sits in the param manager's cable slot, as main
-			// tells them: a CV clip keeps its expression set there, so its expression lanes copy as depths and paste
-			// at twice their value.
+			// A lane copies as a cable's depth when its collection sits in the param manager's cable slot. This test
+			// is kept to match main: a CV clip keeps its expression set in that slot, so on main its expression lanes
+			// copy as depths and paste at twice their value.
 			const bool as_cable = static_cast<void*>(lane->collection)
 			                      == static_cast<void*>(lane->manager->getPatchCableSetAllowJibberish());
 			lane->auto_param->copy(start, end, &copied_, as_cable, stack);
@@ -401,7 +394,7 @@ private:
 namespace deluge::gui::shell_host {
 
 deluge::ui::scenes::bind::AutomationEdits& automation_edits() {
-	static automation::HostAutomationEdits edits;
+	static constinit automation::HostAutomationEdits edits;
 	return edits;
 }
 

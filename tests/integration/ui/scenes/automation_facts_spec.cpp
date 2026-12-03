@@ -147,11 +147,13 @@ std::optional<project::ParamAddress> legacy_address(const project::PluginParam& 
 	return owner ? std::optional{project::ParamAddress::of(owner->owner, param.target, owner->clip_id)} : std::nullopt;
 }
 
-/// @brief The view's navigation window.
+/// @brief The view's navigation window, in the song's triplets view.
 bind::LaneWindow view_window() {
 	const int32_t nav = automationView.onArrangerView ? NAVIGATION_ARRANGEMENT : NAVIGATION_CLIP;
 	return {.x_scroll = currentSong->persistentView.xScroll[nav],
-	        .x_zoom = static_cast<uint32_t>(currentSong->persistentView.xZoom[nav])};
+	        .x_zoom = static_cast<uint32_t>(currentSong->persistentView.xZoom[nav]),
+	        .triplets_on = currentSong->persistentView.tripletsOn,
+	        .triplets_level = currentSong->persistentView.tripletsLevel};
 }
 
 /// @brief A lane as text: shape, automated, MIDI range, effective length, then each column's display or `-`.
@@ -337,7 +339,9 @@ describe automation_facts("scenes/automation the host's AutomationFacts against 
 			// The same in a triplets view, whose undefined columns read none.
 			currentSong->persistentView.tripletsOn = true;
 			currentSong->persistentView.tripletsLevel = window.x_zoom * 4 / 3;
-			for (const bind::LaneWindow& w : windows) {
+			for (bind::LaneWindow w : windows) {
+				w.triplets_on = true;
+				w.triplets_level = currentSong->persistentView.tripletsLevel;
 				expect(text(facts().lane(*address, w)))
 				    .to_equal(legacy_lane_text(*selected, w, midi),
 				              std::format("{} in triplets at scroll {} zoom {}", name_of(kind), w.x_scroll, w.x_zoom));

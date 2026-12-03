@@ -18,6 +18,7 @@
 #include "gui/views/automation/editor_layout/mod_controllable.h"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/note_edit_seam.h"
+#include "gui/ui/shell_host/automation_lanes.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/views/instrument_clip_helpers.h"
 #include "gui/views/view.h"
@@ -58,9 +59,21 @@ std::optional<deluge::model::EffectsOwner> knobOwner() {
 	return stack != nullptr ? deluge::model::effects_owner_of(stack->owner) : std::nullopt;
 }
 
+/// The editor's window over its timeline, as the lane edits take it.
+deluge::ui::scenes::bind::LaneWindow laneWindow(int32_t xScroll, int32_t xZoom) {
+	return {.x_scroll = xScroll,
+	        .x_zoom = static_cast<uint32_t>(xZoom),
+	        .triplets_on = currentSong->persistentView.tripletsOn,
+	        .triplets_level = currentSong->persistentView.tripletsLevel};
+}
+
+/// An address naming no lane, for an edit with no param selected: the edits answer it as main answers a missing lane.
+constexpr deluge::project::ParamAddress kNoLane =
+    deluge::project::ParamAddress::of(deluge::project::OwnerId::clip(UINT32_MAX), {});
+
 } // namespace
 
-constexpr int32_t kParamNodeWidth = 3;
+using deluge::gui::shell_host::automation::kParamNodeWidth;
 
 // VU meter style colours for the automation editor
 
@@ -717,21 +730,14 @@ void AutomationEditorLayoutModControllable::automationModEncoderActionForUnselec
 
 void AutomationEditorLayoutModControllable::copyAutomation(ModelStackWithAutoParam* modelStackWithParam, Clip* clip,
                                                            int32_t xScroll, int32_t xZoom) {
-	if (const std::optional<deluge::project::ParamAddress> address = editAddress(modelStackWithParam)) {
-		(void)deluge::gui::shell_host::automation_edits().copy(
-		    *address, {.x_scroll = xScroll, .x_zoom = static_cast<uint32_t>(xZoom)});
-	}
+	(void)deluge::gui::shell_host::automation_edits().copy(editAddress(modelStackWithParam).value_or(kNoLane),
+	                                                       laneWindow(xScroll, xZoom));
 }
 
 void AutomationEditorLayoutModControllable::pasteAutomation(ModelStackWithAutoParam* modelStackWithParam, Clip* clip,
                                                             int32_t effectiveLength, int32_t xScroll, int32_t xZoom) {
-	const std::optional<deluge::project::ParamAddress> address = editAddress(modelStackWithParam);
-	if (!address) {
-		display->displayPopup(l10n::get(l10n::String::STRING_FOR_CANT_PASTE_AUTOMATION));
-		return;
-	}
-	if (!deluge::gui::shell_host::automation_edits().paste(
-	        *address, {.x_scroll = xScroll, .x_zoom = static_cast<uint32_t>(xZoom)})) {
+	if (!deluge::gui::shell_host::automation_edits().paste(editAddress(modelStackWithParam).value_or(kNoLane),
+	                                                       laneWindow(xScroll, xZoom))) {
 		return;
 	}
 	if (playbackHandler.isEitherClockActive()) {
@@ -1055,12 +1061,11 @@ void AutomationEditorLayoutModControllable::handleAutomationMultiPadPress(
 
 		// the two pads' ends, one node each (the first pad's first node, the second pad's last), and the squares
 		// between keyed on the line through them
-		const int32_t secondPadLastNode = std::min(effectiveLength, secondPadRightEdge) - kParamNodeWidth;
 		if (const std::optional<deluge::project::ParamAddress> address =
 		        deluge::edits::addressFor(*modelStackWithParam)) {
 			deluge::gui::shell_host::automation_edits().fill_linear(
 			    *address, {.pos = firstPadLeftEdge, .knob = firstPadValue - kKnobPosOffset},
-			    {.pos = secondPadLastNode, .knob = secondPadValue - kKnobPosOffset},
+			    {.pos = secondPadLeftEdge, .knob = secondPadValue - kKnobPosOffset}, laneWindow(xScroll, xZoom),
 			    deluge::project::Interpolation::from_toggle(getInterpolation()));
 		}
 

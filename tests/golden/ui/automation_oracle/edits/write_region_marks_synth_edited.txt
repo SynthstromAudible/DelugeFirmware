@@ -1,0 +1,2 @@
+lanes: [c0 p1 k24 n=3: 69/268435456 72/905969664 96/268435456] | sel song=- c0=0:0:24@8,7 c1=- | type=P undo=1 redo=0 last=1
+edited: 0 -> 1
