@@ -662,7 +662,9 @@ private:
 		const std::optional<ParamTarget>& global = params::kGlobalParamShortcuts[x][y];
 		switch (owner.source) {
 		case ParamSource::SONG:
-			return target.space == ParamSpace::ENGINE && !song_overview_excludes(target) && global == target;
+			// Every global pad, the overview's left-out ones included: a song param selected another way (the menu
+			// over the arranger) blinks its pad, as main's getLastSelectedParamShortcut finds it.
+			return target.space == ParamSpace::ENGINE && global == target;
 		case ParamSource::MIDI:
 			return target.space == ParamSpace::MIDI_CC && midi_cc_on(x, y) == target.id.value;
 		default:

@@ -9,6 +9,7 @@
 #include "support/automation_fakes.h"
 #include "support/automation_rig.h"
 
+#include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/views/automation/editor_layout/mod_controllable.h"
@@ -671,7 +672,9 @@ describe automation_facts("scenes/automation the host's AutomationFacts against 
 		    .to_equal(static_cast<const void*>(&deluge::gui::shell_host::automation_selection()));
 	});
 
-	it("gives the song's params its overview leaves out no shortcut", _ {
+	// `main`'s `AutomationView::getLastSelectedParamShortcut` finds a song param's pad on the global grid whether or not
+	// the arrangement's overview shows it: a param the overview leaves out, selected from the menu, blinks its pad.
+	it("gives the song's params its overview leaves out their pad, as main finds it for a menu's selection", _ {
 		LegacyRun run{K::ARRANGEMENT};
 		const bind::LaneOwner owner = owner_in(K::ARRANGEMENT);
 		const bind::ShortcutMarks marks = facts().overview(owner);
@@ -679,11 +682,17 @@ describe automation_facts("scenes/automation the host's AutomationFacts against 
 		for (uint8_t x = 0; x < kDisplayWidth; ++x) {
 			for (uint8_t y = 0; y < kDisplayHeight; ++y) {
 				const std::optional<project::ParamTarget> cell = params::kGlobalParamShortcuts[x][y];
-				if (!cell || marks[x][y] != bind::ShortcutMark::ABSENT) {
+				if (!cell || cell->space != project::ParamSpace::ENGINE || marks[x][y] != bind::ShortcutMark::ABSENT) {
 					continue;
 				}
 				++excluded;
-				expect(text(facts().shortcut_of(owner, *cell))).to_equal(std::string{"-"}, std::format("({},{})", x, y));
+				// The menu over the arranger selects it on the song.
+				deluge::gui::ui::select_automation_param(
+				    {.plugin = project::OwnerPlugin::GLOBAL_EFFECTABLE, .target = *cell}, false);
+				expect(text(facts().shortcut_of(owner, *cell))).to_equal(text(legacy_shortcut()),
+				                                                          std::format("({},{})", x, y));
+				expect(text(facts().shortcut_of(owner, *cell)))
+				    .to_equal(std::format("({},{})", x, y), std::format("({},{}) is its own pad", x, y));
 			}
 		}
 		expect(excluded).to_be_greater_than(size_t{0});
