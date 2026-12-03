@@ -56,7 +56,9 @@
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
 #include "model/drum/drum.h"
+#include "model/edits/clip_edits.h"
 #include "model/edits/learn_mapping.h"
+#include "model/edits/reversible_edit.h"
 #include "model/edits/setting_edit.h"
 #include "model/instrument/cv_instrument.h"
 #include "model/instrument/instrument.h"
@@ -1855,8 +1857,6 @@ void View::navigateThroughAudioOutputsForAudioClip(int32_t offset, AudioClip* cl
 		return;
 	}
 
-	actionLogger.deleteAllLogs(); // Can't undo past this!
-
 	// Work out availabilityRequirement. But we don't in this case need to think about whether the Output can be
 	// "replaced" - that's for InstrumentClips
 	Availability availabilityRequirement;
@@ -1869,16 +1869,20 @@ void View::navigateThroughAudioOutputsForAudioClip(int32_t offset, AudioClip* cl
 
 	Output* newOutput = currentSong->getNextAudioOutput(offset, clip->output, availabilityRequirement);
 
+	if (newOutput != clip->output && clip->getCurrentlyRecordingLinearly()) {
+		display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_CLIP_IS_RECORDING));
+		return; // its track's input feeds it
+	}
 	if (newOutput != clip->output) {
-
-		Output* oldOutput = clip->output;
-
-		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-		ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, currentSong);
-
-		clip->changeOutput(modelStack->addTimelineCounter(clip), newOutput);
-
-		oldOutput->pickAnActiveClipIfPossible(modelStack, true);
+		// One undo step per turn: the clip's track is the records'; the clips stage moves it, its params with it
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		deluge::edits::SetClipTrack move{deluge::project::ClipId{clip->id()},
+		                                 deluge::project::TrackId{newOutput->id().value_or(0)}};
+		(void)deluge::edits::apply(ctx, move,
+		                           deluge::edits::StepOpening{.type = ActionType::CLIP_EDIT,
+		                                                      .addition = ActionAddition::NOT_ALLOWED,
+		                                                      .break_history_without_step = true});
+		newOutput = clip->output; // where it is: a refused move leaves it on its track
 	}
 
 	displayOutputName(newOutput, doBlink);

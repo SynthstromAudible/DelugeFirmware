@@ -13,9 +13,12 @@
 // NOT doc()->current_value (undo does not restore the store scalar).
 
 #include "gui/ui/shell_host/session_model.h"
+#include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
+#include "gui/views/audio_clip_root.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/session_root.h"
+#include "gui/views/view.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
@@ -148,6 +151,30 @@ public:
 	/// An instance with no clip entered: a new clip is made for it.
 	static void new_clip(Output& output, deluge::project::InstanceId id) {
 		arrangerView.createNewClipForClipInstance(&output, id);
+	}
+	/// The pad of @p instance on @p from held and dragged to @p to's row at the same place, then released.
+	/// @return Whether the arranger took the place as valid.
+	static bool drag(Output& from, deluge::project::InstanceId instance, Output& to) {
+		return drag_along(from, instance, {&to});
+	}
+	/// The pad of @p instance on @p from held and dragged over each row of @p path in turn at the same place, then
+	/// released: one hold.
+	/// @return Whether the arranger took every place as valid.
+	static bool drag_along(Output& from, deluge::project::InstanceId instance, std::initializer_list<Output*> path) {
+		// The arranger is the root while its pads are pressed: the drag's mod LEDs read the root's affect-entire. The
+		// driver always has a root to put back
+		RootUI* const root = getRootUI();
+		setRootUILowLevel(&arrangerView);
+		arrangerView.press_instance(from, instance);
+		bool valid = true;
+		for (Output* to : path) {
+			arrangerView.pressedClipInstanceXScrollWhenLastInValidPosition =
+			    currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT];
+			valid = arrangerView.putDraggedClipInstanceInNewPosition(to) && valid;
+		}
+		arrangerView.release_pressed_instance();
+		setRootUILowLevel(root);
+		return valid;
 	}
 };
 
@@ -2559,6 +2586,168 @@ void sessionDeleteWithInstancesTarget(Song* song) {
 /// Recording begun by a launch, as one RECORD step by id: a pending overdub's (undo removes it and turns its source
 /// back on; redo brings back the same object) and an empty clip's (undo aborts it and turns it off; redo turns it on).
 /// The recordings begin as playback starts with recording on (Session::afterMoveToPos, the one start the interaction
+/// The audio tracks of @p song, in output order.
+std::vector<Output*> audio_tracks(Song* song) {
+	std::vector<Output*> tracks;
+	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+		if (output->type == OutputType::AUDIO && output->id()) {
+			tracks.push_back(output);
+		}
+	}
+	return tracks;
+}
+
+/// Whether each of @p outputs has no active clip or one on itself: a clip is active only on its own output.
+bool active_clips_own(std::initializer_list<Output*> outputs) {
+	return std::ranges::all_of(outputs, [](Output* output) {
+		return output->getActiveClip() == nullptr || output->getActiveClip()->output == output;
+	});
+}
+
+/// The audio rows @p instance could be dragged onto in @p song: another audio track with nothing over its span and no
+/// active session clip.
+std::vector<Output*> drag_targets(Song* song, const std::vector<Output*>& tracks, Output* from,
+                                  const deluge::model::InstanceView& instance) {
+	std::vector<Output*> targets;
+	for (Output* to : tracks) {
+		bool overlaps = false; // the target row has something over [pos, pos + length)
+		for (const deluge::model::InstanceView other : deluge::model::instances_of(*song, *to)) {
+			overlaps =
+			    overlaps || (other.pos < instance.pos + instance.length && instance.pos < other.pos + other.length);
+		}
+		if (to != from && !overlaps && !song->doesOutputHaveActiveClipInSession(to)) {
+			targets.push_back(to);
+		}
+	}
+	return targets;
+}
+
+/// The instances on @p output, copied out of the list that reads them.
+std::vector<deluge::model::InstanceView> instances_on(Song* song, Output& output) {
+	std::vector<deluge::model::InstanceView> instances;
+	for (const deluge::model::InstanceView instance : deluge::model::instances_of(*song, output)) {
+		instances.push_back(instance);
+	}
+	return instances;
+}
+
+/// The arranger's drag of an audio instance to another audio row is one step that moves the instance and its clip
+/// together: undone, both are back on their track; redone, both move again, the same clip and instance; each output's
+/// active clip is its own throughout. A hold that drags over three rows is one step too. A clip with another instance
+/// on its row is refused, nothing moving.
+void audioDragTarget(Song* song) {
+	const std::vector<Output*> tracks = audio_tracks(song);
+	bool dragged = false;
+	bool refused = false;
+	for (Output* from : tracks) {
+		const std::vector<deluge::model::InstanceView> instances = instances_on(song, *from);
+		for (const deluge::model::InstanceView& instance : instances) {
+			if (instance.clip == nullptr || instance.clip->getCurrentlyRecordingLinearly()) {
+				continue;
+			}
+			const std::vector<Output*> targets = drag_targets(song, tracks, from, instance);
+			if (targets.empty()) {
+				continue;
+			}
+			Clip* clip = instance.clip;
+			Output* to = targets[0];
+			const bool shared = std::ranges::count(instances, clip, &deluge::model::InstanceView::clip) != 1;
+			if (shared && !refused) {
+				refused = true;
+				std::fprintf(io.out, "# target audio-drag-refused\n");
+				actionLogger.deleteAllLogs();
+				check(!ArrangerClipsProbe::drag(*from, instance.id, *to),
+				      "audio drag of a clip with another instance on its row: refused");
+				check(clip->output == from && deluge::model::instance_view(*song, *from, instance.id).has_value()
+				          && actionLogger.firstAction[BEFORE] == nullptr,
+				      "audio drag refused: nothing moved, no step");
+				continue;
+			}
+			if (shared || dragged) {
+				continue;
+			}
+			dragged = true;
+			std::fprintf(io.out, "# target audio-drag\n");
+			actionLogger.deleteAllLogs();
+			check(ArrangerClipsProbe::drag(*from, instance.id, *to), "audio drag: the place is valid");
+			check(clip->output == to && deluge::model::instance_view(*song, *to, instance.id).has_value(),
+			      "audio drag: the instance and its clip on the new track");
+			check(active_clips_own({from, to}), "audio drag: each output's active clip its own");
+			check_topology("an audio drag");
+			revert_checked(BEFORE, false, false);
+			check(clip->output == from && deluge::model::instance_view(*song, *from, instance.id).has_value(),
+			      "audio drag undone: the instance and its clip back on their track");
+			check(active_clips_own({from, to}), "audio drag undone: each output's active clip its own");
+			revert_checked(AFTER, false, false);
+			check(clip->output == to && deluge::model::instance_view(*song, *to, instance.id).has_value(),
+			      "audio drag redone: both moved again, the same clip and instance");
+			check(active_clips_own({from, to}), "audio drag redone: each output's active clip its own");
+			revert_checked(BEFORE, false, false);
+			if (targets.size() >= 2) {
+				Output* last = targets[1];
+				std::fprintf(io.out, "# target audio-drag-hold\n");
+				actionLogger.deleteAllLogs();
+				check(ArrangerClipsProbe::drag_along(*from, instance.id, {to, last}),
+				      "audio drag over two rows: every place valid");
+				check(clip->output == last && deluge::model::instance_view(*song, *last, instance.id).has_value(),
+				      "audio drag over two rows: on the last");
+				check(actionLogger.firstAction[BEFORE] != nullptr
+				          && actionLogger.firstAction[BEFORE]->nextAction == nullptr,
+				      "audio drag over two rows: one undo step");
+				revert_checked(BEFORE, false, false);
+				check(clip->output == from && deluge::model::instance_view(*song, *from, instance.id).has_value(),
+				      "audio drag over two rows undone: back where the hold began");
+				check(active_clips_own({from, to, last}), "audio drag over two rows undone: active clips their own");
+			}
+			actionLogger.deleteAllLogs();
+		}
+	}
+	if (!dragged) {
+		std::fprintf(io.out, "# no-audio-drag\n");
+	}
+}
+
+/// Audio-output navigation on an audio clip with no instances is one step per turn: undone, the clip is back on its
+/// track; redone, on the next one again.
+void audioOutputNavTarget(Song* song) {
+	if (audio_tracks(song).size() < 2) {
+		std::fprintf(io.out, "# no-audio-nav\n");
+		return;
+	}
+	for (Clip* clip : song->live.clips.session_clips) {
+		if (clip->type != ClipType::AUDIO || clip->output->clipHasInstance(*song, clip)
+		    || clip->getCurrentlyRecordingLinearly()) {
+			continue;
+		}
+		Output* from = clip->output;
+		actionLogger.deleteAllLogs();
+		// The audio clip's own view is the root while SHIFT and the select encoder move it (in the session view the
+		// turn moves nothing): the turn's availability and mod LEDs read it
+		RootUI* const root = getRootUI();
+		Clip* const current = getCurrentClip();
+		song->setCurrentClip(clip);
+		setRootUILowLevel(&audioClipView);
+		view.navigateThroughAudioOutputsForAudioClip(1, static_cast<AudioClip*>(clip));
+		setRootUILowLevel(root); // the driver always has a root to put back
+		song->setCurrentClip(current);
+		Output* to = clip->output;
+		if (to == from) {
+			continue; // every other audio track has an active session clip
+		}
+		std::fprintf(io.out, "# target audio-nav\n");
+		check(actionLogger.firstAction[BEFORE] != nullptr, "audio nav: one undo step");
+		check_topology("an audio-output turn");
+		revert_checked(BEFORE, false, false);
+		check(clip->output == from, "audio nav undone: back on its track");
+		revert_checked(AFTER, false, false);
+		check(clip->output == to, "audio nav redone: on the next track again");
+		revert_checked(BEFORE, false, false);
+		actionLogger.deleteAllLogs();
+		return;
+	}
+	std::fprintf(io.out, "# no-audio-nav\n");
+}
+
 /// tier makes: this driver has no render to reach a launch event).
 void recordingStartTarget(Song* song) {
 	Clip* source = nullptr;
@@ -4137,6 +4326,8 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	sessionDeleteWithInstancesTarget(song);
 	recordingStartTarget(song);
 	gridClipsTarget(song);
+	audioDragTarget(song);
+	audioOutputNavTarget(song);
 	kitRowsHomeTarget(song);        // late: it moves a kit to the front of the output list
 	instance_cascades_target(song); // last: it removes a session clip
 	std::free(xml);

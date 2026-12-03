@@ -20,6 +20,7 @@
 #include "base/panic.h"
 #include "definitions_cxx.hpp"
 #include "io/midi/midi_follow.h"
+#include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
 #include "model/clip/clip_array.h"
 #include "model/clip/clip_writes.h"
@@ -29,6 +30,7 @@
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "project/topology/topology.h"
+#include "util/notify.h"
 
 #include <algorithm>
 #include <span>
@@ -146,12 +148,10 @@ void clone_source(::Song& song, ClipId clip, ClipId source) {
 	song.live.clip_stage.clone_sources.emplace_back(clip, source);
 }
 
-void reconcile_clips(::Song& song) {
-	ClipStagePending& pending = song.live.clip_stage;
-	if (!pending.lists_written) {
-		return;
-	}
-	pending.lists_written = false;
+namespace {
+
+/// Makes the runtime lists match the model's, after an Edit wrote them.
+void match_lists(::Song& song, ClipStagePending& pending) {
 	const auto sources = std::exchange(pending.clone_sources, {});
 	const auto removed = std::exchange(pending.removed, {});
 	Topology& topology = song.project.topology;
@@ -231,6 +231,53 @@ void reconcile_clips(::Song& song) {
 			clip->output->setActiveClip(setupModelStackWithTimelineCounter(memory, &song, clip));
 		}
 	}
+}
+
+/// Moves each of @p moved whose runtime output is not its records' track onto that track's output: its params go with
+/// it, and the output it left picks another active clip.
+void move_clips(::Song& song, const std::vector<ClipId>& moved) {
+	for (const ClipId id : moved) {
+		::Clip* clip = song.clipForId(std::to_underlying(id));
+		const std::optional<project::TrackId> track = song.project.topology.track_of(id);
+		Output* target = track ? song.outputForId(std::to_underlying(*track)) : nullptr;
+		Output* left = clip != nullptr ? clip->output : nullptr;
+		if (left == nullptr || target == nullptr || left == target || clip->type != ClipType::AUDIO) {
+			continue;
+		}
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStack* stack = setupModelStackWithSong(memory, &song);
+		Error error = Error::NONE;
+		{
+			// The whole move, its param clone included: between the detach and setOutput the clip has no output, and
+			// the render reads the clip's output and its voice sample
+			AudioExcludedSection section;
+			error = static_cast<AudioClip*>(clip)->changeOutput(stack->addTimelineCounter(clip), target);
+		}
+		if (error != Error::NONE) {
+			deluge::base::notify::notice(error); // on its new track with no params of its own, as the move left it
+		}
+		left->pickAnActiveClipIfPossible(stack, true);
+		// An undo moves the clip back while its instance is still on the row it leaves, so the pick can take the clip
+		// that is no longer the output's: it takes a session clip of its own instead, or none
+		if (Clip* active = left->getActiveClip(); active != nullptr && active->output != left) {
+			left->detachActiveClip(&song);
+			if (Clip* own = song.getSessionClipWithOutput(left); own != nullptr) {
+				left->setActiveClip(stack->addTimelineCounter(own));
+			}
+		}
+	}
+}
+
+} // namespace
+
+void reconcile_clips(::Song& song) {
+	ClipStagePending& pending = song.live.clip_stage;
+	const std::vector<ClipId> moved = std::exchange(pending.moved, {});
+	if (pending.lists_written) {
+		pending.lists_written = false;
+		match_lists(song, pending);
+	}
+	move_clips(song, moved);
 }
 
 } // namespace deluge::model
