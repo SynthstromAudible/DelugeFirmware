@@ -260,6 +260,34 @@ describe clip_commands_group("scenes::bind ClipCommands, the host's port over th
 		expect(getCurrentInstrumentClip()->yScroll).to_equal(25);
 	});
 
+	// A held run sums its shifts into one step: +2 then −1 leaves the clip a square on, and one undo takes it back;
+	// +2, −1, −1 comes back to the start and keeps the step.
+	it("sums a multi-detent whole-clip shift run into one step, kept at its start", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin();
+		const std::string before = ne::clip_digest(*getCurrentInstrumentClip());
+		run.feed({Step::press(ButtonId::YEnc, true), Step::turn(EncoderRole::Horizontal, 1),
+		          Step::press(ButtonId::YEnc, false)});
+		const std::string one_on = ne::clip_digest(*getCurrentInstrumentClip());
+		actionLogger.revert(BEFORE);
+		actionLogger.deleteAllLogs();
+
+		run.feed({Step::press(ButtonId::YEnc, true), Step::turn(EncoderRole::Horizontal, 2),
+		          Step::turn(EncoderRole::Horizontal, -1)});
+		expect(ne::clip_digest(*getCurrentInstrumentClip())).to_equal(one_on);
+		expect(ne::undo_steps()).to_equal(1);
+		run.feed({Step::turn(EncoderRole::Horizontal, -1), Step::press(ButtonId::YEnc, false)});
+
+		expect(ne::undo_steps()).to_equal(1);
+		expect(newest_step_type()).to_equal(std::optional{static_cast<int32_t>(ActionType::CLIP_HORIZONTAL_SHIFT)});
+		expect(ne::clip_digest(*getCurrentInstrumentClip())).to_equal(before);
+
+		run.feed({Step::press(ButtonId::YEnc, true), Step::turn(EncoderRole::Horizontal, 2),
+		          Step::turn(EncoderRole::Horizontal, -1), Step::press(ButtonId::YEnc, false)});
+		actionLogger.revert(BEFORE);
+		expect(ne::clip_digest(*getCurrentInstrumentClip())).to_equal(before);
+	});
+
 	it("leaves another clip's key alone", _ {
 		ne::TwinRun run{ne::SongKind::SYNTH};
 		run.begin();

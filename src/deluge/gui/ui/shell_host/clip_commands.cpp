@@ -66,16 +66,16 @@ namespace bind = deluge::ui::scenes::bind;
 	return std::visit([](const auto& address) { return address.clip; }, row);
 }
 
-/// @return The drum of the kit row @p row names on the current clip; null for a melodic clip's row, a pitch, another
-///         clip's row or a row with no drum.
-[[nodiscard]] ::Drum* current_kit_row_drum(const project::RowAddress& row) {
+/// @return The kit row @p row names on the current clip, with its drum; null for a melodic clip's row, a pitch,
+///         another clip's row or a row with no drum.
+[[nodiscard]] ::NoteRow* current_kit_row(const project::RowAddress& row) {
 	const auto* address = std::get_if<project::NoteRowAddress>(&row);
 	const ::InstrumentClip* clip = current_instrument_clip_at(clip_of(row));
 	if (address == nullptr || clip == nullptr || clip->output->type != OutputType::KIT) {
 		return nullptr;
 	}
-	const ::NoteRow* found = current_row_at(*address);
-	return found != nullptr ? found->drum : nullptr;
+	::NoteRow* found = current_row_at(*address);
+	return found != nullptr && found->drum != nullptr ? found : nullptr;
 }
 
 class HostClipCommands final : public bind::ClipCommands {
@@ -97,20 +97,19 @@ public:
 	}
 
 	bool save_kit_row(project::NoteRowAddress row) override {
-		::Drum* drum = current_kit_row_drum(row);
-		if (drum == nullptr || drum->type != DrumType::SOUND) {
+		::NoteRow* kit_row = current_kit_row(row);
+		if (kit_row == nullptr || kit_row->drum->type != DrumType::SOUND) {
 			return false;
 		}
 		currentUIMode = UI_MODE_NONE;
 		indicator_leds::setLedState(IndicatorLED::SAVE, false);
-		return deluge::gui::ui::openKitRowSaveBrowser(*static_cast<SoundDrum*>(drum),
-		                                              deluge::bridge::row_at(*currentSong, row)->paramManager);
+		return deluge::gui::ui::openKitRowSaveBrowser(*static_cast<SoundDrum*>(kit_row->drum), kit_row->paramManager);
 	}
 
 	void learn_mute_pad(project::RowAddress row, bool on) override {
 		// A kit row's mute is its drum's; a melodic row's mute pad learns nothing
-		if (current_kit_row_drum(row) != nullptr) {
-			view.noteRowMuteMidiLearnPadPressed(on, current_row_at(std::get<project::NoteRowAddress>(row)));
+		if (::NoteRow* kit_row = current_kit_row(row)) {
+			view.noteRowMuteMidiLearnPadPressed(on, kit_row);
 		}
 	}
 
@@ -124,8 +123,8 @@ public:
 		if (clip->output->type != OutputType::KIT) {
 			view.instrumentMidiLearnPadPressed(on, static_cast<::MelodicInstrument*>(clip->output));
 		}
-		else if (::Drum* drum = current_kit_row_drum(row)) {
-			view.drumMidiLearnPadPressed(on, drum, static_cast<::Kit*>(clip->output));
+		else if (::NoteRow* kit_row = current_kit_row(row)) {
+			view.drumMidiLearnPadPressed(on, kit_row->drum, static_cast<::Kit*>(clip->output));
 		}
 	}
 

@@ -20,6 +20,7 @@
 #include "modulation/automation/auto_param.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
+#include "processing/engines/audio_engine.h"
 
 #include "support/differential/differential.h"
 #include "support/note_edit_rig.h"
@@ -196,6 +197,30 @@ describe mpe_capture_group("model MPE capture: MPE input written into the notes 
 
 		expect(expression_at(row, kY, kNoteStart)).to_equal(stored(700));
 		expect(expression_at(row, kPressure, kNoteStart)).to_equal(stored(3000));
+	});
+
+	// Each quarter of a second starts a new reading; the note-off writes the oldest kept, three quarters at most.
+	it("rolls its readings each quarter of a second, the note-off writing the oldest kept", _ {
+		constexpr uint32_t kQuarter = kSampleRate >> 2;
+		for (const int32_t quarters : {1, 3}) {
+			ne::TwinRun run{ne::SongKind::SYNTH};
+			run.begin({Step::pad(kSquare, kRow, true)});
+			const project::NoteRowAddress row = address_at(kRow);
+			deluge::model::mpe_note_on(row, std::array<int16_t, kNumExpressionDimensions>{0, 0, 0});
+			(void)deluge::model::mpe_value(row, kPressure, stored(3000));
+			(void)deluge::model::mpe_value(row, kY, stored(700));
+			for (int32_t quarter = 1; quarter <= quarters; quarter++) {
+				AudioEngine::audioSampleTimer += kQuarter;
+				(void)deluge::model::mpe_value(row, kPressure, stored(100 * quarter));
+				(void)deluge::model::mpe_value(row, kY, stored(10 * quarter));
+			}
+
+			deluge::model::mpe_note_off(row);
+
+			// one quarter on, the first reading is still kept; three on, it has gone and the second is the oldest
+			expect(expression_at(row, kY, kNoteStart)).to_equal(quarters == 1 ? stored(700) : stored(10));
+			expect(expression_at(row, kPressure, kNoteStart)).to_equal(quarters == 1 ? stored(3000) : stored(100));
+		}
 	});
 
 	// A second press takes the step-edit region to its note, and its readings start empty: the first press's note-on
