@@ -5,9 +5,11 @@
 ///        on the legacy arranger and its outcomes are the literals below, which the base's arranger (before its status
 ///        pad called the host) answers alike.
 
+#include "board_config.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
+#include "hid/button.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/clip_edits.h"
 #include "model/edits/edit.h"
@@ -33,6 +35,12 @@
 #include <vector>
 
 #include "support/spec_main.h"
+
+/// Legacy's held-button state, which `Buttons::isButtonPressed` reads (see audio_clip_rig.h for why a spec sets it
+/// directly rather than through `Buttons::buttonAction`).
+namespace Buttons {
+extern bool buttonStates[NUM_BUTTON_COLS + 1][NUM_BUTTON_ROWS];
+} // namespace Buttons
 
 namespace bind = deluge::ui::scenes::bind;
 namespace spec = deluge::ui::scenes::spec;
@@ -107,10 +115,52 @@ struct ArrangedSong {
 	}
 };
 
+/// @brief The arrangement playing at @p pos on the internal clock for the scope, its first tick not yet scheduled, so
+///        the live position is the last processed one; everything put back on scope exit.
+struct ArrangementPlaying {
+	PlaybackMode* mode = currentPlaybackMode;
+	uint8_t state = playbackHandler.playbackState;
+	int64_t scheduled = playbackHandler.nextTimerTickScheduled;
+	int64_t actioned = playbackHandler.lastSwungTickActioned;
+	int32_t processed = arrangement.lastProcessedPos;
+
+	explicit ArrangementPlaying(int32_t pos) {
+		currentPlaybackMode = &arrangement;
+		playbackHandler.playbackState = PLAYBACK_CLOCK_INTERNAL_ACTIVE;
+		playbackHandler.nextTimerTickScheduled = 0;
+		playbackHandler.lastSwungTickActioned = 0;
+		arrangement.lastProcessedPos = pos;
+	}
+	ArrangementPlaying(const ArrangementPlaying&) = delete;
+	ArrangementPlaying& operator=(const ArrangementPlaying&) = delete;
+	~ArrangementPlaying() {
+		currentPlaybackMode = mode;
+		playbackHandler.playbackState = state;
+		playbackHandler.nextTimerTickScheduled = scheduled;
+		playbackHandler.lastSwungTickActioned = actioned;
+		arrangement.lastProcessedPos = processed;
+	}
+};
+
 /// @brief The arranger's status pad on row @p y pressed and released with nothing else held, as a tap.
 void tap_status(int32_t y) {
 	(void)arrangerView.handleStatusPadAction(y, 1, &arrangerView);
 	(void)arrangerView.handleStatusPadAction(y, 0, &arrangerView);
+}
+
+/// @brief Hold or release @p button on legacy's side, as `Buttons::isButtonPressed` reads it.
+void legacy_hold(deluge::hid::Button button, bool on) {
+	const auto xy = deluge::hid::button::toXY(button);
+	::Buttons::buttonStates[xy.x][xy.y] = on;
+}
+
+/// @brief The arranger's status pad on row @p y tapped in UI mode @p mode with @p button held, both put back after.
+void tap_status_in(int32_t y, uint32_t mode, deluge::hid::Button button) {
+	currentUIMode = mode;
+	legacy_hold(button, true);
+	tap_status(y);
+	legacy_hold(button, false);
+	currentUIMode = UI_MODE_NONE;
 }
 
 /// @brief The arranger's status pad on row @p y tapped with X_ENC held (its UI mode).
@@ -153,6 +203,30 @@ describe arranger_status_pad("scenes/arranger the legacy arranger's status pad o
 		expect(song.mute_solo()).to_equal(std::string{kAfterUnsolo3});
 	});
 
+	it("mutes with an instance held whatever X_ENC or RECORD does, arming nothing", _ {
+		ArrangedSong song;
+		tap_status_in(1, UI_MODE_HOLDING_ARRANGEMENT_ROW, deluge::hid::button::X_ENC);
+		expect(song.mute_solo()).to_equal(std::string{kAfterMute});
+		tap_status_in(1, UI_MODE_HOLDING_ARRANGEMENT_ROW, deluge::hid::button::RECORD);
+		expect(song.mute_solo()).to_equal(std::string{kAfterUnmute});
+		expect(song.outputs[1]->armedForRecording).to_be_false();
+		expect(currentUIMode).to_equal(uint32_t{UI_MODE_NONE});
+	});
+
+	it("mutes with another row's audition held, and changes nothing for its own row's or in another mode", _ {
+		ArrangedSong song;
+		arrangerView.yPressedEffective = 3;
+		tap_status_in(3, UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION, deluge::hid::button::RECORD);
+		expect(song.mute_solo()).to_equal(std::string{kAfterUnmute});
+		tap_status_in(1, UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION, deluge::hid::button::RECORD);
+		expect(song.mute_solo()).to_equal(std::string{kAfterMute});
+		tap_status_in(1, UI_MODE_STUTTERING, deluge::hid::button::X_ENC);
+		tap_status_in(2, UI_MODE_STUTTERING, deluge::hid::button::RECORD);
+		expect(song.mute_solo()).to_equal(std::string{kAfterMute});
+		expect(song.outputs[2]->armedForRecording).to_be_false();
+		arrangerView.yPressedEffective = 0;
+	});
+
 	it("keeps a muted track's mute when another solos", _ {
 		ArrangedSong song;
 		tap_status(0);
@@ -193,6 +267,7 @@ describe arrangement_launch_actions("scenes/arranger LaunchActions' track member
 		expect(song.outputs[2]->armedForRecording).to_be_true();
 		shell_host::launch_actions().arm_track(song.track(2));
 		expect(song.outputs[2]->armedForRecording).to_be_false();
+		arrangerView.yPressedEffective = 0;
 	});
 
 	it("tells the arranger's status pad whether every row redraws: when the soloing begins or ends", _ {
@@ -299,6 +374,34 @@ describe arrangement_rows("scenes/arranger ArrangementRows and ArrangementScroll
 		song.f.clip->output->recordingInArrangement = false;
 	});
 
+	it("lists a recording instance while its live end reaches a range past its own end, beyond both ends", _ {
+		ArrangedSong song;
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, song.f.song, song.f.clip);
+		(void)song.f.clip->beginLinearRecording(stack, 0);
+		song.f.clip->output->recordingInArrangement = true;
+		const TrackId track = ArrangedSong::track_of(*song.f.clip->output);
+		// The session instance is [0, loop); the range [1.25, 1.75) loops lies past its end and before the empty one.
+		const int32_t from = song.loop + song.loop / 4;
+		const int32_t to = song.loop + 3 * song.loop / 4;
+		expect(shell_host::arrangement_rows().instances(track, from, to).empty()).to_be_true(); // stopped
+		{
+			const ArrangementPlaying playing{2 * song.loop}; // the live end past both from and to
+			const auto got = shell_host::arrangement_rows().instances(track, from, to);
+			expect(got.size()).to_equal(std::size_t{1});
+			if (!got.empty()) {
+				expect(got[0].instance).to_equal(song.session_instance);
+				expect(got[0].recording).to_be_true();
+				expect(got[0].length).to_equal(song.loop); // its own length; only the range test reaches further
+			}
+		}
+		{
+			const ArrangementPlaying playing{from}; // the live end at from: not past it
+			expect(shell_host::arrangement_rows().instances(track, from, to).empty()).to_be_true();
+		}
+		song.f.clip->output->recordingInArrangement = false;
+	});
+
 	it("round-trips the navigation, and the follow mode is the song's", _ {
 		ArrangedSong song;
 		bind::ArrangementScroll& scroll = shell_host::arrangement_scroll();
@@ -347,25 +450,13 @@ describe arrangement_rows("scenes/arranger ArrangementRows and ArrangementScroll
 	it("has no play position stopped, and the arrangement's while it plays", _ {
 		ArrangedSong song;
 		expect(shell_host::arrangement_rows().play_position().has_value()).to_be_false();
-		PlaybackMode* const mode = currentPlaybackMode;
-		const uint8_t state = playbackHandler.playbackState;
-		const int64_t scheduled = playbackHandler.nextTimerTickScheduled;
-		const int64_t actioned = playbackHandler.lastSwungTickActioned;
-		const int32_t processed = arrangement.lastProcessedPos;
-		// Internal clock on, its first tick not yet scheduled: the live position is the last processed one.
-		currentPlaybackMode = &arrangement;
-		playbackHandler.playbackState = PLAYBACK_CLOCK_INTERNAL_ACTIVE;
-		playbackHandler.nextTimerTickScheduled = 0;
-		playbackHandler.lastSwungTickActioned = 0;
-		arrangement.lastProcessedPos = 96;
-		expect(shell_host::arrangement_rows().play_position()).to_equal(std::optional{96});
-		currentPlaybackMode = &session;
+		{
+			const ArrangementPlaying playing{96};
+			expect(shell_host::arrangement_rows().play_position()).to_equal(std::optional{96});
+			currentPlaybackMode = &session;
+			expect(shell_host::arrangement_rows().play_position().has_value()).to_be_false();
+		}
 		expect(shell_host::arrangement_rows().play_position().has_value()).to_be_false();
-		currentPlaybackMode = mode;
-		playbackHandler.playbackState = state;
-		playbackHandler.nextTimerTickScheduled = scheduled;
-		playbackHandler.lastSwungTickActioned = actioned;
-		arrangement.lastProcessedPos = processed;
 	});
 });
 // clang-format on

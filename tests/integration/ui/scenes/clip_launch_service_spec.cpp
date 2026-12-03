@@ -109,9 +109,9 @@ struct Rig {
 	[[nodiscard]] UiContext at(uint32_t now_ms, bool shift = false) const {
 		return UiContext{held, pads, shift, false, now_ms, deluge::ui::scenes::deluge_profile()};
 	}
-	void tap_track(uint32_t track, uint32_t now_ms) {
-		(void)service.track_status_pad(TrackId{track}, true, at(now_ms), {});
-		(void)service.track_status_pad(TrackId{track}, false, at(now_ms + 50), {});
+	void tap_track(uint32_t track, uint32_t now_ms, ClipLaunch::ArrangerHold hold = ClipLaunch::ArrangerHold::NOTHING) {
+		(void)service.track_status_pad(TrackId{track}, true, at(now_ms), {.arranger = hold});
+		(void)service.track_status_pad(TrackId{track}, false, at(now_ms + 50), {.arranger = hold});
 	}
 	void tap_status(uint32_t clip, uint32_t now_ms, bool shift = false) {
 		(void)service.status_pad(ClipAddress{clip}, true, at(now_ms, shift), {});
@@ -213,11 +213,11 @@ describe clip_launch_service("scenes/services ClipLaunch's grammar", $ {
 });
 
 describe track_status_pad("scenes/services ClipLaunch's grammar over an arrangement track's status pad", $ {
-	it("mutes on a tap, solos with X_ENC held and record-arms with RECORD held, opening the arming view", _ {
+	it("mutes on a tap, solos under X_ENC's solo hold and record-arms with RECORD held, opening the arming view", _ {
 		Rig r;
 		r.tap_track(7, 1000);
 		r.held.set(ButtonId::XEnc, true);
-		r.tap_track(8, 2000);
+		r.tap_track(8, 2000, ClipLaunch::ArrangerHold::SOLO_BUTTON);
 		r.held.set(ButtonId::XEnc, false);
 		r.held.set(ButtonId::Record, true);
 		r.tap_track(9, 3000);
@@ -234,6 +234,32 @@ describe track_status_pad("scenes/services ClipLaunch's grammar over an arrangem
 		expect(r.service.track_status_pad(TrackId{4}, true, r.at(1600), {})).to_equal(true);
 		expect(r.service.track_status_pad(TrackId{4}, false, r.at(1650), {})).to_equal(false);
 		expect(r.launch.calls).to_equal(std::vector<std::string>{"arm_track 4"});
+	});
+
+	// The legacy arranger's answers to the same holds are pinned by arrangement_rows_spec's "the legacy arranger's
+	// status pad" group, driven on the arranger: a held instance or another row's audition mutes whatever X_ENC or
+	// RECORD does, and this row's audition or another mode changes nothing.
+	it("mutes with an instance held, X_ENC or RECORD held too, and arms nothing", _ {
+		Rig r;
+		r.held.set(ButtonId::XEnc, true);
+		r.tap_track(5, 1000, ClipLaunch::ArrangerHold::INSTANCE);
+		r.held.set(ButtonId::XEnc, false);
+		r.held.set(ButtonId::Record, true);
+		r.tap_track(6, 2000, ClipLaunch::ArrangerHold::INSTANCE);
+		expect(r.launch.calls).to_equal(std::vector<std::string>{"mute_track 5", "mute_track 6"});
+		expect(r.service.arming_view()).to_equal(false);
+	});
+
+	it("mutes with another row's audition held, and does nothing for its own row's or another mode, taking the press", _ {
+		Rig r;
+		r.held.set(ButtonId::Record, true);
+		r.tap_track(1, 1000, ClipLaunch::ArrangerHold::AUDITION);
+		expect(r.service.track_status_pad(TrackId{2}, true, r.at(2000), {.arranger = ClipLaunch::ArrangerHold::OWN_AUDITION}))
+		    .to_equal(true);
+		expect(r.service.track_status_pad(TrackId{3}, true, r.at(3000), {.arranger = ClipLaunch::ArrangerHold::OTHER}))
+		    .to_equal(true);
+		expect(r.launch.calls).to_equal(std::vector<std::string>{"mute_track 1"});
+		expect(r.service.arming_view()).to_equal(false);
 	});
 
 	it("does nothing while MIDI learn is on", _ {

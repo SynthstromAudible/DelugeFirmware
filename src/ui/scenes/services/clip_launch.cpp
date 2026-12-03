@@ -67,17 +67,28 @@ bool ClipLaunch::track_status_pad(project::TrackId track, bool on, const shell::
 		launch->arm_track(track);
 		return true;
 	}
-	if (held(ctx, shell::ButtonId::XEnc)) {
+	switch (around.arranger) {
+	case ArrangerHold::SOLO_BUTTON:
 		launch->solo_in_arrangement(track);
-		return true;
+		break;
+	case ArrangerHold::INSTANCE:
+	case ArrangerHold::AUDITION:
+		launch->mute_in_arrangement(track);
+		break;
+	case ArrangerHold::OWN_AUDITION:
+	case ArrangerHold::OTHER:
+		break;
+	case ArrangerHold::NOTHING:
+		// RECORD held but the arming view not open yet: the press arms the track and opens the view at once.
+		if (held(ctx, shell::ButtonId::Record)) {
+			launch->arm_track(track);
+			open_arming_view(ctx.now_ms);
+		}
+		else {
+			launch->mute_in_arrangement(track);
+		}
+		break;
 	}
-	// RECORD held but the arming view not open yet: the press arms the track and opens the view at once.
-	if (held(ctx, shell::ButtonId::Record)) {
-		launch->arm_track(track);
-		open_arming_view(ctx.now_ms);
-		return true;
-	}
-	launch->mute_in_arrangement(track);
 	return true;
 }
 

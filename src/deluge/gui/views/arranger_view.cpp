@@ -93,6 +93,7 @@
 #include "util/string.h"
 #include "util/try.h"
 #include <algorithm>
+#include <cassert>
 #include <cstdint>
 #include <iterator>
 #include <new>
@@ -106,8 +107,12 @@ PLACE_SDRAM_BSS ArrangerView arrangerView{};
 
 namespace {
 
-/// @return The track @p output plays.
+/// @return The track @p output plays. Every output on the current song's list has its id: `Song::addOutput`,
+///         `Song::replaceInstrument` and `Song::replaceOutputLowLevel` give an output its id as it joins the list
+///         (`Song::adoptOutput`, or a minted id), and a song being read gets its ids (`Song::assignMissingIds`, in
+///         `Song::readFromFile`) before it is current.
 [[nodiscard]] deluge::project::TrackId track_of(const Output& output) {
+	assert(output.id().has_value() && "an output on the song's list has its id");
 	return deluge::project::TrackId{output.id().value_or(0)};
 }
 
@@ -147,7 +152,8 @@ using deluge::model::InstanceView;
 	return defaultClipSectionColours[instance.clip->section()];
 }
 
-/// The arrangement scrolled @p rows rows vertically, as the arrangement scroll's host writes it.
+/// The arrangement scrolled @p rows rows vertically, as the arrangement scroll's host writes it: the arranger's rows
+/// refilled, not repainted.
 void scroll_rows_by(int32_t rows) {
 	const auto& persistent = currentSong->persistentView;
 	deluge::gui::shell_host::set_arrangement_navigation(persistent.xScroll[NAVIGATION_ARRANGEMENT],
@@ -3082,16 +3088,12 @@ ActionResult ArrangerView::verticalScrollOneSquare(int32_t direction) {
 
 		actionLogger.deleteAllLogs();
 
-		scroll_rows_by(direction);
-
-		// Drag selected output against the scroll
+		// Drag selected output against the scroll, before the scroll refills the rows in the new order
 		currentSong->moveOutput(output, direction);
 	}
-	else {
-		scroll_rows_by(direction);
-	}
 
-	repopulateOutputsOnScreen();
+	scroll_rows_by(direction); // refills the rows
+	requestRendering(getRootUI());
 
 	if (isUIModeActive(UI_MODE_VIEWING_RECORD_ARMING)) {
 		PadLEDs::reassessGreyout(true);

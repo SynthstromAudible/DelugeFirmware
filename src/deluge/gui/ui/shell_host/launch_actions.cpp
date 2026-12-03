@@ -181,34 +181,17 @@ public:
 	void arm_track(project::TrackId track) override { shell_host::arm_track(track); }
 };
 
-/// @brief Every other unmuted output's clips stop (@p activate false) or resume while the arrangement plays.
-void every_other_output(const ::Output& except, bool activate) {
+/// @brief An arranger step on one output: `ArrangerView::outputActivated` or `outputDeactivated`, named by the
+///        arranger's friends, which pass it here.
+using OutputStep = void (ArrangerView::*)(::Output*);
+
+/// @brief @p step run on every unmuted output but @p except.
+void every_other_output(const ::Output& except, OutputStep step) {
 	for (::Output* other = currentSong->live.media.first_output; other != nullptr; other = other->next) {
 		if (other != &except && !other->mutedInArrangementMode) {
-			if (activate) {
-				arrangerView.outputActivated(other);
-			}
-			else {
-				arrangerView.outputDeactivated(other);
-			}
+			(arrangerView.*step)(other);
 		}
 	}
-}
-
-/// @brief @p output stops soloing; it falls silent if others still solo or it is muted, and with no solo left the
-///        others resume while the arrangement plays.
-/// @return Whether the song's soloing ended.
-bool unsolo(::Output& output) {
-	output.setSoloingInArrangement(false);
-	currentSong->reassessWhetherAnyOutputsSoloingInArrangement();
-	const bool ended = !currentSong->anyOutputsSoloingInArrangement;
-	if (currentSong->getAnyOutputsSoloingInArrangement() || output.mutedInArrangementMode) {
-		arrangerView.outputDeactivated(&output);
-	}
-	if (arrangement.hasPlaybackActive() && !currentSong->getAnyOutputsSoloingInArrangement()) {
-		every_other_output(output, true);
-	}
-	return ended;
 }
 
 } // namespace
@@ -219,7 +202,18 @@ bool mute_track_in_arrangement(project::TrackId track) {
 		return false;
 	}
 	if (output->soloingInArrangementMode) {
-		return unsolo(*output);
+		// Unsolo: it falls silent if others still solo or it is muted, and with no solo left the others resume
+		// while the arrangement plays.
+		output->setSoloingInArrangement(false);
+		currentSong->reassessWhetherAnyOutputsSoloingInArrangement();
+		const bool ended = !currentSong->anyOutputsSoloingInArrangement;
+		if (currentSong->getAnyOutputsSoloingInArrangement() || output->mutedInArrangementMode) {
+			arrangerView.outputDeactivated(output);
+		}
+		if (arrangement.hasPlaybackActive() && !currentSong->getAnyOutputsSoloingInArrangement()) {
+			every_other_output(*output, &ArrangerView::outputActivated);
+		}
+		return ended;
 	}
 	if (output->mutedInArrangementMode) {
 		output->setMutedInArrangement(false);
@@ -242,7 +236,7 @@ bool solo_track_in_arrangement(project::TrackId track) {
 		return false;
 	}
 	if (output->soloingInArrangementMode) {
-		return unsolo(*output);
+		return mute_track_in_arrangement(track); // a soloing track's mute pad unsolos it, as this pad does
 	}
 	// It plays now if others were soloing (it was silent) or it was muted.
 	if (arrangement.hasPlaybackActive()
@@ -251,7 +245,7 @@ bool solo_track_in_arrangement(project::TrackId track) {
 	}
 	// The first to solo silences every other unmuted track.
 	if (!currentSong->getAnyOutputsSoloingInArrangement()) {
-		every_other_output(*output, false);
+		every_other_output(*output, &ArrangerView::outputDeactivated);
 	}
 	const bool began = !currentSong->anyOutputsSoloingInArrangement;
 	currentSong->anyOutputsSoloingInArrangement = true;
