@@ -52,27 +52,24 @@
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
-#include "project/track_kind.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/session/session_scene.h"
-#include "ui/views/oled/session_main.h"
 #include "ui/widgets/core/input.h"
 #include "unit/ui/gfx/support/pbm.h"
-#include "unit/ui/widgets/support/frames.h"
-#include "util/functions.h"
 
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <format>
 #include <optional>
 #include <span>
 #include <string>
-#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -116,10 +113,19 @@ inline constexpr std::array<const char*, 6> kTrackNames{"SYNT001", "KIT000", "",
 	return static_cast<int32_t>(currentSong->getBarLength());
 }
 
+/// @brief Stop the spec: the rig was asked for a song it cannot make or does not hold, which no case can go on from.
+[[noreturn]] inline void fixture_failure(const std::string& what) {
+	std::fprintf(stderr, "arranger rig: %s\n", what.c_str());
+	std::abort();
+}
+
 /// @brief The track at @p index in the song's order (row @p index at the arranged song's scroll).
 [[nodiscard]] inline deluge::project::TrackId track(int32_t index) {
 	const Output* const output = currentSong->getOutputFromIndex(index);
-	return deluge::project::TrackId{output != nullptr ? output->id().value_or(0) : 0};
+	if (output == nullptr || !output->id()) {
+		fixture_failure(std::format("the song has no track {}", index));
+	}
+	return deluge::project::TrackId{*output->id()};
 }
 
 /// @brief The instances of the track at @p index, as the arranger reads them.
@@ -251,16 +257,18 @@ namespace detail {
 
 /// @brief @p clip arranged on its track at @p pos for @p length, filed with no undo step.
 /// @return The instance's id.
-inline std::optional<deluge::project::InstanceId> arrange(Song& song, Output& output, Clip* clip, int32_t pos,
-                                                          int32_t length) {
+inline deluge::project::InstanceId arrange(Song& song, Output& output, Clip* clip, int32_t pos, int32_t length) {
 	deluge::edits::Context ctx{song, song.project};
 	deluge::edits::AddInstance add{
 	    deluge::project::TrackId{output.id().value_or(0)},
 	    {.clip = clip != nullptr ? std::optional{deluge::project::ClipId{clip->id()}} : std::nullopt,
 	     .pos = pos,
 	     .length = length}};
-	(void)deluge::edits::apply(ctx, add, nullptr);
-	return add.added();
+	const Error error = deluge::edits::apply(ctx, add, nullptr);
+	if (error != Error::NONE || !add.added()) {
+		fixture_failure(std::format("the instance at {} on track {} was refused", pos, output.id().value_or(0)));
+	}
+	return *add.added();
 }
 
 /// @brief @p outputs as the song's track order, first to last, each with its hue.
@@ -411,10 +419,11 @@ private:
 		note_edit::detail::add_notes(synth_b_fixture, false);
 		const int32_t one_bar = static_cast<int32_t>(song->getBarLength());
 		(void)detail::arrange(*song, *synth, f.clip, 0, 2 * f.clip->loopLength());
-		if (const std::optional<deluge::project::InstanceId> white =
-		        detail::arrange(*song, *synth, f.clip, 8 * one_bar, f.clip->loopLength())) {
-			Action* step = nullptr;
-			(void)::arrangement.doUniqueCloneOnClipInstance(*synth, *white, -1, true, &step);
+		const deluge::project::InstanceId white =
+		    detail::arrange(*song, *synth, f.clip, 8 * one_bar, f.clip->loopLength());
+		Action* step = nullptr;
+		if (::arrangement.doUniqueCloneOnClipInstance(*synth, white, -1, true, &step) != Error::NONE) {
+			fixture_failure("bar 8's instance was not made arrangement-only");
 		}
 		(void)detail::arrange(*song, *synth, nullptr, 12 * one_bar, one_bar);
 		(void)detail::arrange(*song, *kit->output, kit, 0, kit->loopLength());
@@ -478,51 +487,15 @@ inline void run_timers_until(uint32_t now) {
 	Rig::run_ticks_until(now);
 }
 
-/// @brief The arranger's main panel drawn by the screen views the session draws it with, on a panel of @p R's height:
-///        the held track's type and name (no clip line: the audition press names no clip) while a track is held,
-///        otherwise the resting screen from the session's facts.
-/// @tparam R The panel's rig (`Rig48`, `Rig64`).
-/// @return The panel as a PBM.
-template <class R>
-[[nodiscard]] std::string arranger_screen_pbm() {
-	R rig;
-	deluge::ui::widgets::core::ScrollText name_scroll;
-	deluge::ui::widgets::core::ScrollText info_scroll;
-	if (currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION) {
-		const Output* const output = arrangerView.outputsOnScreen[arrangerView.yPressedEffective];
-		const deluge::project::TrackKind kind = trackKindOf(output->type).value_or(deluge::project::TrackKind::SYNTH);
-		const int32_t channel =
-		    output->type == OutputType::AUDIO ? static_cast<int32_t>(static_cast<const AudioOutput*>(output)->mode) : 0;
-		const std::string_view type_text = deluge::project::track_kind_name(kind, channel);
-		const std::string name = output->name;
-		deluge::ui::views::oled::session_main(
-		    rig.frame, deluge::ui::views::oled::ClipNameScreen{.type_text = type_text, .name = name, .info = {}},
-		    name_scroll, info_scroll);
-		return rig.pbm();
-	}
-	const deluge::ui::scenes::bind::SessionScreen screen = deluge::gui::shell_host::host_ports().session->screen();
-	deluge::ui::views::oled::session_main(
-	    rig.frame,
-	    deluge::ui::views::oled::SessionResting{
-	        .tempo = screen.tempo, .song_name = screen.song_name, .root_and_scale = screen.root_and_scale},
-	    name_scroll, info_scroll);
-	return rig.pbm();
-}
-
-/// @brief The main panel as a 64-row board shows it, for the two screens the scene is checked on at both heights
-/// (resting, and a
-///        track held): legacy's 64-row branches are compiled out of this build, so the panel is drawn by the views the
-///        session draws those screens with (`arranger_screen_pbm`), whose 48-row form the spec checks equals legacy's
-///        own 48 rows.
-[[nodiscard]] inline std::string oled_64() {
-	return arranger_screen_pbm<deluge::ui::test::Rig64>();
-}
-
 /// @brief The live legacy arranger, driven as the device's input reaches it (buttons through `Buttons::buttonAction`,
 ///        pads through `MatrixDriver::padAction`, encoders to the current UI as legacy's encoder routine routes them),
 ///        ticked through its UI timers and its graphics routine, and read back through the root's render hooks: its
 ///        pads and sidebar under `PadLEDs`' greyout, and the current UI's OLED (the shell's, for the guest or a hosted
 ///        root).
+///
+/// A button runs `Buttons::buttonAction`'s global section before the view (the held state, sticky shift, the cross
+/// screen release's use, BACK's long-press timer, and PLAY, RECORD and SHIFT when the view leaves them), so a scene
+/// side compared with these frames sends its buttons through that same section, not straight to the scene.
 class LegacySide final : public diff::Side {
 public:
 	explicit LegacySide(Rig& rig)
@@ -552,8 +525,6 @@ public:
 	bool record_store = false;
 	/// @brief Whether the loads a case asks for land across its waits (a type change, a new track, a preset step).
 	bool settle = false;
-	/// @brief The panel's height the frame's OLED is read at: 48 (legacy's own) or 64 (`oled_64`).
-	int32_t oled_rows = 48;
 	/// @brief Run on the fresh song before the case begins, when a case sets it.
 	void (*prepare)() = nullptr;
 	/// @brief Whether a step that leaves the arranger (a clip entered, another root opened, a UI opened over it) is
@@ -669,9 +640,6 @@ public:
 			::doAnyPendingOLEDRendering();
 		}
 		out.oled = page_major_to_pbm(deluge::hid::display::OLED::main.bytes().data(), 128, 48);
-		if (oled_rows == 64 && ui == &arrangerView) {
-			out.oled = oled_64();
-		}
 		std::memset(PadLEDs::image, 0, sizeof(PadLEDs::image));
 		if (root != nullptr) {
 			uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
@@ -746,6 +714,11 @@ private:
 			break;
 		case EncoderRole::GoldUpper:
 			ui.modEncoderAction(1, detents);
+			break;
+		case EncoderRole::Tempo:
+			// The tempo encoder goes to the transport, not the view, in the arranger.
+			playbackHandler.tempoEncoderAction(detents, ::Buttons::isButtonPressed(deluge::hid::button::TEMPO_ENC),
+			                                   ::Buttons::isShiftButtonPressed());
 			break;
 		default:
 			break;

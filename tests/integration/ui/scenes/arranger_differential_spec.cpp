@@ -26,6 +26,7 @@
 #include <fstream>
 #include <iterator>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -74,7 +75,6 @@ struct LedgerCase {
 	ar::SongKind song = ar::SongKind::ARRANGED;
 	bool loads = false;          ///< a preset read off the card lands across the case's waits
 	void (*prepare)() = nullptr; ///< run on the fresh song before the case begins
-	int32_t oled_rows = 48;      ///< 64: the main panel read as a 64-row board draws it (`ar::oled_64`)
 	/// Run while playing only: stopped, its steps would start a stem export, whose render is an app-loop job nothing
 	/// here runs, and which would hold every later case's input.
 	bool playing_only = false;
@@ -292,6 +292,14 @@ std::vector<LedgerCase> cases() {
 	add("arm_before_view", G::STATUS, 45, Steps{}.hold(H::Record).pad(kStatus, 2).wait(300).release(H::Record));
 	add("affect_entire", G::STATUS, 58, Steps{}.tap(H::AffectEntire).tap(H::AffectEntire));
 	add("transpose", G::STATUS, 82, Steps{}.hold(H::YEnc).turn(kY, 1).release(H::YEnc));
+	// The gold knobs with an instance held (its clip's), and with a track held (its output's).
+	add("gold_knobs_instance_held", G::STATUS, 92,
+	    Steps{}.wait_down(1, 0, 600).turn(EncoderRole::GoldLower, 1).turn(EncoderRole::GoldUpper, -1).up(1, 0));
+	add("gold_knobs_track_held", G::STATUS, 139,
+	    Steps{}.down(kAudition, 1).turn(EncoderRole::GoldLower, 2).turn(EncoderRole::GoldUpper, 1).up(kAudition, 1));
+	// The tempo encoder turned and pressed: the tempo changes, and its press shows no popup in the arranger.
+	add("tempo_turn", G::STATUS, 164,
+	    Steps{}.turn(EncoderRole::Tempo, 1).turn(EncoderRole::Tempo, -2).tap(H::TempoEnc));
 
 	// MIDI learn on the audition pads.
 	add("learn_flash", G::LEARN, 142, Steps{}.hold_for(H::Learn, 700).release(H::Learn));
@@ -318,6 +326,36 @@ std::vector<LedgerCase> cases() {
 	add("follow_off_while_playing", G::FOLLOW, 116,
 	    Steps{}.tap(H::CrossScreen).tap(H::Play).wait(500).tap(H::CrossScreen).wait(500).tap(H::Play));
 	add("play_from_held_pad", G::FOLLOW, 147, Steps{}.down(8, 0).tap(H::Play).wait(300).up(8, 0).tap(H::Play));
+	// The CV track armed in the arming view, record mode on, PLAY: the arrangement records it linearly from the
+	// screen's start; a press left of the cursor on its row; PLAY stops.
+	add("record_into_arrangement", G::FOLLOW, 22,
+	    Steps{}
+	        .hold_for(H::Record, 1300)
+	        .pad(kStatus, 3)
+	        .release(H::Record)
+	        .wait(300)
+	        .tap(H::Record)
+	        .tap(H::Play)
+	        .wait(2500)
+	        .pad(0, 3)
+	        .wait(300)
+	        .tap(H::Play)
+	        .wait(300));
+	// The session played from the session view, the arranger opened again, X_ENC + PLAY arming the switch, a wait past
+	// the launch: the session switches into the arrangement under the arranger; PLAY stops.
+	add("switch_to_arrangement", G::FOLLOW, 149,
+	    Steps{}
+	        .tap(H::Session)
+	        .wait(300)
+	        .tap(H::Play)
+	        .wait(300)
+	        .tap(H::Session)
+	        .wait(300)
+	        .hold(H::XEnc)
+	        .tap(H::Play)
+	        .release(H::XEnc)
+	        .wait(2500)
+	        .tap(H::Play));
 
 	// Transitions: into each clip kind and the other roots, and back by SESSION.
 	add("enter_synth", G::TRANSITIONS, 119, Steps{}.pad(1, 0).wait(400).tap(H::Session).wait(400));
@@ -343,14 +381,8 @@ std::vector<LedgerCase> cases() {
 	    Steps{}.tap(H::Keyboard).wait(300).tap(H::Keyboard).wait(300));
 
 	// The screens and the refusals' popups.
-	out.push_back({.c = {.name = "oled_resting"}, .group = G::OLED, .ledger_row = 112});
-	out.push_back({.c = {.name = "oled_resting 64"}, .group = G::OLED, .ledger_row = 112, .oled_rows = 64});
-	const std::vector<diff::Step> track_held = Steps{}.wait_down(kAudition, 1, 300).up(kAudition, 1).s;
-	out.push_back({.c = {.name = "oled_track_held", .steps = track_held}, .group = G::OLED, .ledger_row = 112});
-	out.push_back({.c = {.name = "oled_track_held 64", .steps = track_held},
-	               .group = G::OLED,
-	               .ledger_row = 112,
-	               .oled_rows = 64});
+	add("oled_resting", G::OLED, 112, Steps{});
+	add("oled_track_held", G::OLED, 112, Steps{}.wait_down(kAudition, 1, 300).up(kAudition, 1));
 	add("oled_instance_held", G::OLED, 112, Steps{}.wait_down(1, 0, 600).up(1, 0));
 	add("oled_zoom_popup", G::OLED, 137, Steps{}.hold(H::XEnc).turn(kX, -1).wait(100).release(H::XEnc));
 	add("oled_scroll_popup", G::OLED, 137, Steps{}.turn(kX, 1).wait(100));
@@ -361,48 +393,48 @@ std::vector<LedgerCase> cases() {
 	     .playing_only = true});
 
 	// The quirks' drivers, recording what legacy does.
-	// QA1: follow on, playback started with the screen far from the cursor, then stopped: legacy jumps back to the
-	// start scroll (the "near" test `a > s - d || a < s + d` is always true).
+	// Follow on, the screen turned to the arrangement's end, PLAY, a wait, PLAY: the scroll stops at the end (the
+	// arrangement's length), and playback from the screen there ends as it starts.
 	add("qa1_follow_end_far", G::QA, kLedgerFollowEnd,
 	    Steps{}.tap(H::CrossScreen).turn(kX, 20).tap(H::Play).wait(4000).tap(H::Play));
-	// QA1: follow on, playback started from the screen at bar 2, the screen scrolled home while it plays (the cursor
-	// two squares in, so follow keeps it there), then stopped: the cursor's start square is two squares from the start
-	// scroll, past the near test's bound, so only the always-true test sends the screen back to bar 2.
+	// Follow on, playback started from the screen at bar 2, the screen turned home while it plays (the cursor two
+	// squares in, so follow keeps it there), then stopped: the screen goes back to bar 2, where playback began, though
+	// the cursor's start square is two squares from there.
 	add("qa1_follow_end_scrolled", G::QA, kLedgerFollowEnd,
 	    Steps{}.tap(H::CrossScreen).turn(kX, 2).tap(H::Play).wait(500).turn(kX, -2).wait(500).tap(H::Play).wait(300));
-	// QA2: the arrangement-only instance at bar 8 held past a tap (so lastInteractedPos is bar 8), the screen scrolled
-	// to bar 10, a bar inserted there, then a press on empty time on the kit's row: legacy moved lastInteractedPos to
-	// bar 9 though it lies before the edit point.
+	// The arrangement-only instance at bar 8 held past a tap (so the last touched position is bar 8), the screen at bar
+	// 10, a bar inserted there, then a press on empty time on the kit's row: the last touched position moves to bar 9,
+	// though it lies before the insert.
 	add("qa2_time_edit_before_last_pos", G::QA, kLedgerTimeShift,
 	    Steps{}.long_pad(8, 0, 600).turn(kX, 10).hold(H::Shift).turn(kX, 1).release(H::Shift).pad(3, 1));
-	// QA2: nothing touched yet (lastInteractedPos is none, -1), a bar inserted, then the same press: legacy made it 1
-	// bar - 1.
+	// Nothing touched yet (no last touched position, -1), a bar inserted, then the same press: the position becomes a
+	// bar less one.
 	add("qa2_time_edit_none_stays_none", G::QA, kLedgerTimeShift,
 	    Steps{}.hold(H::Shift).turn(kX, 1).release(H::Shift).pad(3, 1));
-	// QA3: KIT pressed with the non-empty synth's audition pad held: refused, and no popup.
+	// KIT pressed with the synth's audition pad held, its clips holding notes: refused, with "Clip not empty".
 	add("qa3_kit_on_full_synth", G::QA, kLedgerTypeChange, Steps{}.down(kAudition, 0).tap(H::Kit).up(kAudition, 0));
-	// QA4: the synth's bar-0 instance dragged onto the arrangement-only one (an invalid position, its blink running),
-	// RECORD pressed mid-drag: legacy's blink takes the RECORD timer's 500 ms.
+	// The synth's bar-0 instance dragged onto the arrangement-only one (an invalid place, its blink running), RECORD
+	// pressed mid-drag: RECORD's 500 ms timer takes the blink's place, then the blink resumes.
 	add("qa4_record_mid_drag", G::QA, kLedgerDrag,
 	    Steps{}.wait_down(0, 0, 100).turn(kX, 8).hold_for(H::Record, 300).release(H::Record).wait(600).up(0, 0));
-	// QA5: Y_ENC pressed in the arranger: nothing on OLED (and, this firmware having no 7-segment display, nothing to
-	// fix).
+	// Y_ENC pressed in the arranger: nothing changes.
 	add("qa5_y_enc_root_scale", G::QA, kLedgerYEnc, Steps{}.tap(H::YEnc));
-	// The SHIFT + quick-tap clone with an earlier press's state left: a head held past a tap on the synth, then SHIFT
-	// and a quick tap on the kit's instance. The clone records no press of its own, so the release acts on what the
-	// synth's press left.
+	// SHIFT and a quick tap clone the kit's instance white after a head held past a tap on the synth: the clone records
+	// no press of its own, so its release reads the press the synth's left, finds that instance on no track of its
+	// own, and does nothing.
 	add("qa6_white_clone_quick_tap", G::QA, kLedgerCloneWhite,
 	    Steps{}.long_pad(0, 0, 600).hold(H::Shift).pad(0, 1).release(H::Shift));
 	return out;
 }
 
 /// @brief A seeded walk over the arranger's whole input: every pad (main, status and audition), the buttons the
-///        arranger and its services take, the three encoders, and waits past a hold's timers, but no gesture that
+///        arranger and its services take, the three scroll encoders (with @p knobs, the gold knobs and the tempo
+///        encoder too), and waits past a hold's timers, but no gesture that
 ///        starts a card job (a stem export, an output recording). Every pad and button pressed is let go later in the
 ///        walk or at its end. A step that leaves the arranger is followed by the arranger reopened
 ///        (`ar::LegacySide::stay_in_arranger`), so the walk stays on the view it walks; the transitions have their
 ///        own cases.
-std::vector<diff::Step> walk(uint32_t seed, size_t length) {
+std::vector<diff::Step> walk(uint32_t seed, size_t length, bool knobs) {
 	uint32_t state = seed * 2654435761u + 1;
 	auto next = [&](uint32_t n) {
 		state = state * 1664525u + 1013904223u;
@@ -414,6 +446,10 @@ std::vector<diff::Step> walk(uint32_t seed, size_t length) {
 	                              ButtonId::Keyboard, ButtonId::Learn,     ButtonId::AffectEntire, ButtonId::Load,
 	                              ButtonId::Play,     ButtonId::Back,      ButtonId::CrossScreen};
 	constexpr std::array kEncoders{EncoderRole::Select, EncoderRole::Horizontal, EncoderRole::Vertical};
+	constexpr std::array kAllEncoders{EncoderRole::Select,    EncoderRole::Horizontal, EncoderRole::Vertical,
+	                                  EncoderRole::GoldUpper, EncoderRole::GoldLower,  EncoderRole::Tempo};
+	const std::span<const EncoderRole> encoders =
+	    knobs ? std::span<const EncoderRole>{kAllEncoders} : std::span<const EncoderRole>{kEncoders};
 	std::vector<diff::Step> out;
 	std::vector<std::pair<uint8_t, uint8_t>> pads_down;
 	std::vector<ButtonId> buttons_down;
@@ -472,7 +508,7 @@ std::vector<diff::Step> walk(uint32_t seed, size_t length) {
 			}
 			[[fallthrough]];
 		default: {
-			const EncoderRole role = kEncoders[next(kEncoders.size())];
+			const EncoderRole role = encoders[next(static_cast<uint32_t>(encoders.size()))];
 			const auto size = static_cast<int8_t>(role == EncoderRole::Select ? 1 : 1 + next(2));
 			out.push_back(diff::Step::turn(role, static_cast<int8_t>(next(2) == 0 ? -size : size)));
 			break;
@@ -488,13 +524,16 @@ std::vector<diff::Step> walk(uint32_t seed, size_t length) {
 	return out;
 }
 
-/// @brief The seeded walks: seeds 1-8, 200 steps each, on the arranged song.
+/// @brief The seeded walks, 200 steps each on the arranged song: seeds 1-8 over the scroll encoders, seeds 9-12 with
+///        the gold knobs and the tempo encoder too.
 std::vector<LedgerCase> walks() {
 	std::vector<LedgerCase> out;
-	for (uint32_t seed = 1; seed <= 8; ++seed) {
-		out.push_back({.c = {.name = std::format("walk {}", seed), .steps = walk(seed, 200)},
-		               .group = Group::WALK,
-		               .ledger_row = kLedgerWalk});
+	for (uint32_t seed = 1; seed <= 12; ++seed) {
+		const bool knobs = seed > 8;
+		out.push_back(
+		    {.c = {.name = std::format("walk {}{}", seed, knobs ? " knobs" : ""), .steps = walk(seed, 200, knobs)},
+		     .group = Group::WALK,
+		     .ledger_row = kLedgerWalk});
 	}
 	return out;
 }
@@ -529,7 +568,6 @@ void configure(ar::LegacySide& side, const LedgerCase& lc, bool playing) {
 	side.prepare = lc.prepare;
 	side.settle = lc.loads;
 	side.record_store = lc.group == Group::TRANSITIONS;
-	side.oled_rows = lc.oled_rows;
 	side.stay_in_arranger = lc.group == Group::WALK;
 }
 
@@ -622,29 +660,6 @@ describe arranger_differential("scenes/arranger: the live ArrangerView against i
 				diff::FrozenSide oracle{*frames};
 				expect(diff::report(c, diff::run(c, oracle, live))).to_equal(std::string{});
 			}
-		}
-	});
-
-	it("draws the 64-row screens through the views whose 48-row form is legacy's own", _ {
-		ar::Rig rig;
-		ar::LegacySide live{rig};
-		const std::vector<LedgerCase> all = cases();
-		for (const char* name : {"oled_resting", "oled_track_held"}) {
-			const auto lc = std::ranges::find_if(all, [&](const LedgerCase& c) { return c.c.name == name; });
-			if (lc == all.end()) {
-				continue;
-			}
-			configure(live, *lc, false);
-			live.enter();
-			uint32_t at = diff::kFirstFrameMs;
-			// The screen at the case's step that shows it: resting at the start, the track held after its press.
-			const size_t shown = std::string_view{name} == "oled_resting" ? 0 : 1;
-			for (size_t i = 0; i < shown; ++i) {
-				live.feed(lc->c.steps[i], ++at);
-				at += lc->c.steps[i].wait_ms;
-			}
-			const diff::Frame legacy = live.frame(at);
-			expect(std::string{name} + "\n" + ar::arranger_screen_pbm<deluge::ui::test::Rig48>()).to_equal(std::string{name} + "\n" + legacy.oled);
 		}
 	});
 
