@@ -2,10 +2,12 @@
 
 /// @file
 /// @brief What a session clip's and a section's pads ask of the session playback: launch, stop, solo, record-arm,
-///        sections and their repeats. Every launch carries the button press's latency, as legacy's pads do.
+///        sections and their repeats. Every launch carries the button press's latency, as legacy's pads do. An
+///        arrangement row's status pad asks the same of its track: mute, solo and record-arm in the arrangement.
 
 #include "project/clip_address.h"
 #include "project/launch_style.h"
+#include "project/topology/ids.h"
 
 #include <cstdint>
 
@@ -46,6 +48,14 @@ public:
 	virtual void disarm(project::ClipAddress clip) = 0;
 	/// @brief Hand playback from the arrangement to the session, as a sidebar pad does while the arrangement plays.
 	virtual void switch_to_session() = 0;
+	/// @brief @p track's arrangement mute toggled; a soloing track stops soloing instead. While the arrangement plays,
+	///        the track's clips stop or resume with it.
+	virtual void mute_in_arrangement(project::TrackId track) = 0;
+	/// @brief @p track's arrangement solo toggled. While the arrangement plays, the tracks the solo silences or lets
+	///        back stop or resume.
+	virtual void solo_in_arrangement(project::TrackId track) = 0;
+	/// @brief @p track's record arm toggled.
+	virtual void arm_track(project::TrackId track) = 0;
 };
 
 } // namespace deluge::ui::scenes::bind

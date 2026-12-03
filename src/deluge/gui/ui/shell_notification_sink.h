@@ -21,10 +21,9 @@
 /// @brief Installs `deluge::ui::shell::NotificationSink` -- the shell's `Notice::Kind::Notification`
 ///        consumer, pointed at legacy's own display popup slot.
 ///
-/// This header names no `ui/shell/` type, only the one no-arguments function that installs the sink --
-/// the same one-symbol-wide seam `shell_note_bridge.h` draws (`scripts/check_layer_rules.py`'s
-/// `LEGACY_PORT_SEAMS` comment on each). `shell_notification_sink.cpp` is where the `ui/shell/`
-/// include happens.
+/// This header names no `ui/shell/` type, only the one no-arguments function that installs the sink, so the seam is
+/// one translation unit wide (`scripts/check_layer_rules.py`'s `LEGACY_PORT_SEAMS` comment on it).
+/// `shell_notification_sink.cpp` is where the `ui/shell/` include happens.
 
 namespace deluge::gui::ui {
 
@@ -32,8 +31,8 @@ namespace deluge::gui::ui {
 ///        `cancelNoticeNotification`, `cancelNoticePopup` and `removeNoticeWorking`
 ///        (`gui/ui/notify_drain.h`), via `deluge::ui::shell::set_notification_sink`.
 ///
-/// Like `wireShellNoteBridge()` it holds function pointers and no `Song`, so it has no ordering
-/// constraint of its own; nothing calls through it until a notice is drained.
+/// It holds function pointers and no `Song`, so it has no ordering constraint of its own; nothing calls through it
+/// until a notice is drained.
 void wireShellNotificationSink();
 
 } // namespace deluge::gui::ui

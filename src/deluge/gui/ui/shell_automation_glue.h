@@ -29,12 +29,18 @@
 /// forwarded ahead of the menu. `src/ui/scenes` may not name the view; this file may.
 
 #include "definitions_cxx.hpp" // ActionResult
+#include "gui/ui/note_edit_seam.h"
 #include "hid/button.h"
+#include "project/owner_plugin.h"
 
 #include <cstdint>
 #include <optional>
 
 namespace deluge::gui::ui {
+
+/// @brief Select @p param in the automation view as a menu on it does (`AutomationView::selectParam`): read on the
+///        current clip with @p clip_minder, else on the song.
+void select_automation_param(const project::PluginParam& param, bool clip_minder);
 
 /// @brief Collect the menu's transition from the last tick, if any, and act on it as legacy's sound editor does.
 ///
@@ -74,6 +80,12 @@ void forwardAutomationGoldTurn(int32_t whichModEncoder, int32_t offset);
 
 /// @brief A gold knob's push into the automation view's editor, then the menu re-reads its value.
 void forwardAutomationGoldPush(uint8_t whichModEncoder, bool on);
+
+/// @brief Let go of row @p y's held audition through @p surface's view, the one that took the press: the automation
+///        view's handler for its surfaces, else the instrument clip view's. Both views call it, so neither names the
+///        other.
+/// @return The handler's answer.
+ActionResult audition_release_on(note_edit::Surface surface, uint8_t y);
 
 /// @brief `SoundEditor::selectEncoderAction`'s forward: with a note held in the automation view's editor, on the menu's
 ///        own param and not a multi-pad press, a select turn fine-tunes that step, five times as far with SHIFT.

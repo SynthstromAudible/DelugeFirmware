@@ -4,11 +4,13 @@
 /// @brief The app's implementations of the scenes' ports, one per file in this directory, and the one set of ports
 ///        built from them. Only these files name the legacy runtime objects the scenes read.
 
+#include "project/note_params.h"
 #include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/menu/context.h"
 
 #include <cstdint>
+#include <expected>
 #include <optional>
 #include <span>
 #include <string>
@@ -27,6 +29,7 @@ class InstrumentClip;
 class NoteRow;
 class SampleRecorder;
 class SoundDrum;
+class UI;
 enum class OutputType : uint8_t;
 class Sample;
 
@@ -164,6 +167,24 @@ void forgetPendingSongActions();
 
 /// @brief The host's RootViews: each the call the audio clip view's own arm makes to leave the clip or open a menu.
 [[nodiscard]] deluge::ui::scenes::bind::RootViews& root_views();
+/// @name The legacy clip views' switches to each other, performed now as `root_views()` performs them after a tick
+/// @{
+/// @brief The instrument clip view's CLIP arm: the automation view as `to_automation(AutomationEntry{})` opens it.
+void open_automation_from_clip();
+/// @brief The instrument clip view's velocity-editor shortcut at (@p x, @p y) with an audition held: the automation
+///        view's `NOTE_VELOCITY` entry, refused for a kit under affect-entire.
+void open_automation_note_velocity(uint8_t x, uint8_t y);
+/// @brief Whether (@p x, @p y) is the velocity-editor shortcut, which with an audition held opens the automation
+///        view's note editor on velocity.
+///        Takes the int32 a saved shortcut is held in, so a value no pad has is no shortcut.
+[[nodiscard]] bool velocity_shortcut_at(int32_t x, int32_t y);
+/// @brief The automation view's CLIP back to the instrument clip view, as `to_instrument_clip()` opens it.
+void open_instrument_clip();
+/// @brief The kit's selected drum changed while the automation view is the current UI on its params (or overview)
+///        with affect-entire off: its selection goes back to the overview, now, inside the drum change, as the
+///        view's own audition and mute pads reset it.
+void automation_params_drum_changed();
+/// @}
 
 /// @brief The session the root view (from the performance view).
 void sessionAsRoot();
@@ -200,12 +221,112 @@ void forgetRootViewOpens();
 [[nodiscard]] deluge::ui::scenes::bind::ClipScreen& clip_screen();
 /// @brief The session's clip menus' actions (`shell_host/session_edits.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::SessionMenus& session_menus();
+/// @brief A note's and a row's own params (`shell_host/note_edits.cpp`).
+[[nodiscard]] deluge::ui::scenes::bind::NoteEdits& note_edits();
+/// @brief Change @p change's param on the notes @p notes reach: the automation view's held-note turns and the fill
+///        button, through `note_edits()`.
+void change_notes(std::span<const project::NoteSpan> notes, project::NoteParamChange change);
+/// @brief Change @p change's param on @p row through the clip view's row engine: the automation view's held-audition
+///        turns and the fill button. Unlike the menu's write through `note_edits()`, it repaints nothing.
+void change_row(project::RowAddress row, project::RowParamChange change);
+/// @brief The param a Select turn over held notes or a held audition edits, as both clip views take it: the one whose
+///        popup is up, else probability for a turn down and iterance for a turn up; none for no turn with neither up.
+[[nodiscard]] std::optional<project::NoteParam> probability_or_iterance_turn(int32_t offset);
+/// @brief `probability_or_iterance_turn` for a held audition: the row's probability or iterance.
+[[nodiscard]] std::optional<project::RowParam> probability_or_iterance_row_turn(int32_t offset);
+/// @brief The held-audition row edits (`shell_host/note_row_edits.cpp`).
+[[nodiscard]] deluge::ui::scenes::bind::NoteRowEdits& note_row_edits();
+/// @name The automation view's held-audition row edits, through `note_row_edits()`
+/// @{
+void change_note_row_length(project::RowAddress row, int32_t offset);
+void rotate_note_row(project::RowAddress row, int32_t offset);
+void change_euclidean_events(project::RowAddress row, int32_t offset);
+void change_note_repeat(project::RowAddress row, int32_t offset);
+/// @return The row made at @p at, or the one there; none when refused.
+std::optional<project::NoteRowAddress> create_note_row(project::PitchRow at);
+void press_row_mute_pad(project::RowAddress row);
+void scroll_note_rows(project::ClipAddress clip, int32_t rows);
+/// @}
+/// @brief Note placement (`shell_host/note_writes.cpp`).
+[[nodiscard]] deluge::ui::scenes::bind::NoteWrites& note_writes();
+/// @brief The clip screen's commands beyond the clip edits (`shell_host/clip_commands.cpp`).
+[[nodiscard]] deluge::ui::scenes::bind::ClipCommands& clip_commands();
+/// @brief Send the functions below to @p commands instead of `clip_commands()`, for specs, which record what the
+///        automation view asks. Nothing outside a spec calls this.
+/// @param commands The commands, or null to put the host's back.
+void route_clip_commands(deluge::ui::scenes::bind::ClipCommands* commands);
+/// @name The automation view's clip-screen commands, through `clip_commands()`
+/// @{
+bool transpose_clip_key(project::ClipAddress clip, int32_t offset);
+bool save_kit_row(project::NoteRowAddress row);
+void learn_mute_pad(project::RowAddress row, bool on);
+void learn_audition_pad(project::RowAddress row, bool on);
+void stop_quantize(project::ClipAddress clip);
+bool double_clip_length(project::ClipAddress clip);
+/// @}
 /// @brief A track's type, preset and colour (`shell_host/track_edits.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::TrackEdits& track_edits();
+/// @brief The arranger's pad press a new track continues when its preset lands: the audition-pad row the press
+///        landed on, asked whether it is still held, and the UI whose rows the new track repaints.
+struct NewTrackPress {
+	int32_t pad_row;
+	::UI* ui;
+};
+/// @name The arranger's held-row arms, through `track_edits()`' track members
+/// @{
+/// @brief A new synth track at @p place in the song's order, its preset acquired first. With @p press, the press
+///        goes on to audition it once it lands, as the arranger's pad does.
+std::expected<void, deluge::ui::scenes::bind::EditRefusal> create_track(int32_t place,
+                                                                        std::optional<NewTrackPress> press = {});
+std::expected<void, deluge::ui::scenes::bind::EditRefusal> change_track_type(project::TrackId track,
+                                                                             project::TrackKind kind);
+void open_track_preset_browser(project::TrackId track, project::TrackKind kind);
+void step_track_preset(project::TrackId track, int8_t offset);
+std::expected<void, deluge::ui::scenes::bind::EditRefusal> convert_track_to_audio(project::TrackId track);
+bool move_track(project::TrackId track, int8_t direction);
+std::expected<void, deluge::ui::scenes::bind::EditRefusal> delete_track(project::TrackId track);
+/// @}
 /// @brief The session's clip edits (`shell_host/session_edits.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::SessionEdits& session_edits();
 /// @brief The session's launch actions (`shell_host/launch_actions.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::LaunchActions& launch_actions();
+/// @name The arranger's status-pad arms, through `launch_actions()`' track members
+/// @{
+/// @brief @p track's arrangement mute toggled (a soloing track unsoloed instead).
+/// @return Whether every status pad redraws: the song's soloing ended.
+bool mute_track_in_arrangement(project::TrackId track);
+/// @brief @p track's arrangement solo toggled.
+/// @return Whether every status pad redraws: the song's soloing began or ended.
+bool solo_track_in_arrangement(project::TrackId track);
+/// @brief @p track's record arm toggled.
+void arm_track(project::TrackId track);
+/// @}
+/// @brief A track's audition from its arrangement row (`shell_host/track_audition.cpp`).
+[[nodiscard]] deluge::ui::scenes::bind::TrackAudition& track_audition();
+/// @name The arranger's audition pad, through `track_audition()`
+/// @{
+void begin_track_audition(project::TrackId track);
+void end_track_audition(project::TrackId track);
+void point_knobs_at_track(project::TrackId track);
+/// @}
+/// @brief The arrangement's tracks, instances and navigation (`shell_host/arrangement_rows.cpp`).
+[[nodiscard]] const deluge::ui::scenes::bind::ArrangementRows& arrangement_rows();
+/// @brief The arrangement's navigation and follow mode, written (`shell_host/arrangement_scroll.cpp`).
+[[nodiscard]] deluge::ui::scenes::bind::ArrangementScroll& arrangement_scroll();
+/// @name The arranger's scroll and CROSS_SCREEN arms, through `arrangement_scroll()`
+/// @{
+/// @brief The arrangement scrolled to @p x_scroll ticks, zoomed to @p x_zoom ticks a column and scrolled vertically to
+///        @p y_scroll; the arranger's rows follow a changed y scroll.
+void set_arrangement_navigation(int32_t x_scroll, uint32_t x_zoom, int32_t y_scroll);
+/// @brief The arrangement's follow mode set to @p on, its LED lit to match; on, the screen follows the cursor now
+///        when the cursor is on it, off, it stops following.
+void set_arrangement_follow_mode(bool on);
+/// @}
+/// @brief The output @p track names in the current song, or null.
+[[nodiscard]] ::Output* output_for(project::TrackId track);
+/// @brief @p output's name as its held row's screen shows it: its own, else a MIDI track's channel (or "Lower",
+///        "Upper", "Transpose"), a CV track's ("1 and 2" for both), else empty.
+[[nodiscard]] std::string output_display_name(::Output& output);
 /// @brief The session view's reads (`shell_host/session_facts.cpp`).
 [[nodiscard]] const deluge::ui::scenes::bind::SessionFacts& session_facts();
 /// @brief The keyboard's reads (`shell_host/keyboard_facts.cpp`).

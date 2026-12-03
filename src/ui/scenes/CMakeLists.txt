@@ -23,7 +23,6 @@ add_library(deluge_ui_scenes STATIC
     menu/voice_usage.cpp
     menu/walk.cpp
     menu/node_id.cpp
-    menu/note_bridge.cpp
     menu/page_buttons.cpp
     menu/pads.cpp
     menu/relevance.cpp
@@ -122,6 +121,8 @@ add_library(deluge_ui_scenes STATIC
     # The instrument clip screen's minder buttons, for the keyboard and the clip scene. See `services/clip_controls.h`.
     services/clip_controls.cpp
     services/clip_launch.cpp
+    # Who holds what for note editing: presses, auditions, the selected row and which surface owns note edits.
+    services/note_edit_session.cpp
     services/track_ops.cpp
     # The session view, a root scene. See `ui/scenes/session/session_scene.h`.
     session/session_scene.cpp

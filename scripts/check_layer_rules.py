@@ -232,18 +232,6 @@ LEGACY_PORT_SEAMS = (
     "src/deluge/gui/ui/menu_view_of.h",
     "src/deluge/gui/ui/menu_view_of.cpp",
     "src/deluge/gui/ui/menu_entry.cpp",
-    # The note bridge's installer. `src/ui/scenes` may include `model/**`
-    # (`src/ui/scenes/CMakeLists.txt`), so `Note`/`NoteRow` are not what earns this file its place
-    # here -- it is `gui/views/instrument_clip_view.h`, which `src/ui/scenes` may NOT include. This is the
-    # side of the wall that gets to name `instrumentClipView` itself, the same reason `shell_pad_forward.cpp`
-    # above gets to name `instrumentClipView`/`keyboardScreen`/`performanceView`. It names
-    # `deluge::ui::scenes::menu::NoteBridge` and `deluge::ui::scenes::menu::set_note_bridge`
-    # (`ui/scenes/menu/note_bridge.h`) to install the function pointers those legacy names sit behind.
-    # Its HEADER (`shell_note_bridge.h`) is deliberately NOT listed: it names no `ui/scenes/` type,
-    # only the no-arguments `wireShellNoteBridge()` that installs the bridge, so this seam too is
-    # one translation unit wide -- exactly the line `browser_host.h` and
-    # `shell_pad_forward.h` draw above.
-    "src/deluge/gui/ui/shell_note_bridge.cpp",
     # The note modes' routing through the guest. It names
     # `deluge::ui::scenes::menu_scene()` (`ui/scenes/registry.h`) and reads its `menu_context().root`
     # (`ui/scenes/menu/menu_scene.h`), and walks `shellHostUI`'s `deluge::ui::shell::SceneStack` for the
@@ -272,7 +260,7 @@ LEGACY_PORT_SEAMS = (
     # in `notify_drain.cpp` (not a seam, and it should stay one). Its HEADER
     # (`shell_notification_sink.h`) is deliberately NOT listed: it names no `ui/shell/` type, only the
     # no-arguments `wireShellNotificationSink()`, so this seam too is one translation unit wide --
-    # exactly the line `shell_note_bridge.h` draws above.
+    # exactly the line `browser_host.h` draws above.
     "src/deluge/gui/ui/shell_notification_sink.cpp",
     # The root views' gold knobs: the root's `KnobPresentation` over the legacy display, `indicator_leds` and `view`,
     # and the three `UI` hooks' forward into the shell's `ModKnobs`. It names the knobs and their port because it
@@ -282,6 +270,15 @@ LEGACY_PORT_SEAMS = (
     # The one declaration of the shared `ModKnobs` (`sharedModKnobs()`), defined in `shell_guest_services.cpp`. Its
     # own header because it names the port's type, which `shell_guest_services.h` must not.
     "src/deluge/gui/ui/shell_guest_knobs.h",
+    # The one declaration of the shared `NoteEditSession` (`shared_note_edit_session()`), defined in
+    # `shell_guest_services.cpp`, on `shell_guest_knobs.h`'s terms: its own header because it names the service's type.
+    "src/deluge/gui/ui/shell_guest_note_session.h",
+    # The legacy clip views' way into that session: the edit pads they hold. It names the session and its `EditPress`
+    # because it converts the views' plain `Press` to and from them, and `shellRuntime()` for the clock the session's
+    # times are on. Its HEADER (`note_edit_seam.h`) is deliberately NOT listed: it names no `ui/scenes/` type -- `Press`
+    # and `Axis` are its own, held equal to the session's by `static_assert`s here -- so `instrument_clip_view.cpp`
+    # and `automation_view.cpp` include it without an exclusion, and this seam too is one translation unit wide.
+    "src/deluge/gui/ui/note_edit_seam.cpp",
     # The ports' host half: one file per port the scenes read or write through (`ui/scenes/bind/ports/`), and the one
     # `host_ports()` built from them. They name the port types because they ARE their implementations on this side of
     # the wall, and the legacy runtime objects the ports answer from (the audio engine, the card's loads, the UI
@@ -310,6 +307,12 @@ PARAM_KIND_HOMES = (
     "src/deluge/model/mod_controllable/delay_type.*",
     "src/synth/**",
     "src/plugin/types/param_kind.h",
+)
+
+# Each clip view's object, class and headers, as the other view's files would name them.
+INSTRUMENT_CLIP_VIEW_NAMES = r"\b(?:instrumentClipView|InstrumentClipView)\b|\bgui/views/instrument_clip_view\.h\b"
+AUTOMATION_VIEW_NAMES = (
+    r"\b(?:automationView|AutomationView)\b|\bgui/views/automation(?:_view\.h\b|/)"
 )
 
 RULES = [
@@ -469,9 +472,35 @@ RULES = [
         (
             r"\b(?:addNoteRow|addNoteRowId|addNoteRowAndExtraStuff|setupModelStackWith\w*IncludingNoteRow"
             r"|getNoteRowForSelectedDrum|getModelStackFromSoundDrum|getOrCreateNoteRowForYNote)\s*\("
-            r"|\bgetNoteRowOnScreen\s*\((?![^)]*\b(?:currentSong|song)\b)"
+            # an argument holding its own call (`selected_row_y()`) is read whole, so its `)` does not end the list
+            r"|\bgetNoteRowOnScreen\s*\((?!(?:[^()]|\([^()]*\))*\b(?:currentSong|song)\b)"
         ),
         "2026-12-01-p5-2d-kit-row-stacks-design.md",
+    ),
+    (
+        # The two clip views switch to each other through the root views' host (shell_host::open_* over
+        # bind::RootViews) and read the note-edit session and the clip helpers, never each other's object, class or
+        # header: the automation and instrument clip lanes each replace one view without touching the other. These
+        # rows count the other view's `#include` lines too. One row per glob: the checker matches one glob per row.
+        "clip-views-name-each-other",
+        "src/deluge/gui/views/automation_view.*",
+        "symbol-or-include",
+        INSTRUMENT_CLIP_VIEW_NAMES,
+        "2026-12-02-note-edit-session-design.md",
+    ),
+    (
+        "clip-views-name-each-other",
+        "src/deluge/gui/views/automation/**",
+        "symbol-or-include",
+        INSTRUMENT_CLIP_VIEW_NAMES,
+        "2026-12-02-note-edit-session-design.md",
+    ),
+    (
+        "clip-views-name-each-other",
+        "src/deluge/gui/views/instrument_clip_view.*",
+        "symbol-or-include",
+        AUTOMATION_VIEW_NAMES,
+        "2026-12-02-note-edit-session-design.md",
     ),
     (
         # The clip lists are the model's: the clips stage (model/clip/clip_reconciler) writes the runtime lists to
@@ -779,7 +808,9 @@ RULES = [
     ),
 ]
 # Every row is a symbol row: the include rows live in scripts/layers.toml, which scripts/check_layers.py checks.
-assert all(kind == "symbol" for _, _, kind, _, _ in RULES)
+# A "symbol" row skips `#include` lines (`count_file`); a "symbol-or-include" row counts them too, for a row whose
+# pattern names a header as well as identifiers.
+assert all(kind in ("symbol", "symbol-or-include") for _, _, kind, _, _ in RULES)
 
 # A class declaring itself a `shell::Service`, in any of the spellings the source uses:
 # `: public Service`, `: public deluge::ui::shell::Service`, and as the second base
@@ -871,12 +902,13 @@ def count_file(path: Path) -> dict[str, int]:
         if not rule_covers(rel, frm):
             continue
         r = re.compile(rx)
+        skip_includes = kind == "symbol"
         n = 0
         for line in text:
             if (
                 r.search(line)
                 and not is_comment_line(line)
-                and not INCLUDE_RE.match(line)
+                and not (skip_includes and INCLUDE_RE.match(line))
             ):
                 n += 1
         if n:

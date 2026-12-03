@@ -3,9 +3,11 @@
 /// @file
 /// @brief What a held clip's type buttons, SELECT and the grid's colour turn do to its track: change the track's type
 ///        (a synth or kit acquiring its preset first), open the preset browser on it, step its preset, move its
-///        colour.
+///        colour. And the same by the track's id, with a new track, an audio conversion, a move in the song's order
+///        and a deletion, as a held arrangement row does them.
 
 #include "project/clip_address.h"
+#include "project/topology/ids.h"
 #include "project/track_kind.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 
@@ -27,6 +29,37 @@ public:
 	/// @brief Track @p output_id's colour moved @p offset steps: a hue step each (@p fine, Y_ENC held), or an eighth
 	///        of the wheel each.
 	virtual void shift_track_colour(uint32_t output_id, int8_t offset, bool fine) = 0;
+
+	/// @brief A new synth track at @p place in the song's track order, its preset acquired first: `Pending`; the
+	///        acquirer's completion makes it.
+	/// @param place 0 puts it first in the song's order (the bottom of the arrangement), the song's track count last;
+	///        between, the tracks from @p place on move up one.
+	/// @return `Pending`, or `NothingThere` for a place outside the song's order.
+	virtual std::expected<void, EditRefusal> create_track(int32_t place) = 0;
+	/// @brief @p track becomes @p kind (a kit only from or to an empty track; never an audio track's).
+	/// @return Done (a MIDI or CV track, or the kind it already is), `Pending` (a synth or kit acquiring its preset),
+	///         or why not: `CantConvertType` (an audio track, or @p kind audio), `NotEmpty` (a kit to or from a track
+	///         with notes), `NothingThere` (no such track).
+	virtual std::expected<void, EditRefusal> change_track_type(project::TrackId track, project::TrackKind kind) = 0;
+	/// @brief The preset browser opened on @p track for @p kind (LOAD held with a type button), the undo history
+	///        wiped. Nothing for an audio track, a kit to or from a track with notes, or a @p kind with no presets.
+	virtual void open_track_preset_browser(project::TrackId track, project::TrackKind kind) = 0;
+	/// @brief @p track stepped @p offset presets: a synth or kit acquires the next, a MIDI or CV track re-channels,
+	///        an audio track steps its monitoring mode.
+	virtual void step_track_preset(project::TrackId track, int8_t offset) = 0;
+	/// @brief An empty instrument track replaced by an audio track, the undo history wiped.
+	/// @return Done, or why not: `InstrumentHasClips` (arrangement instances, or more than its one session clip),
+	///         `NotEmpty` (its clip has notes), `InsufficientRam`, `NothingThere` (no such track, or already audio).
+	virtual std::expected<void, EditRefusal> convert_track_to_audio(project::TrackId track) = 0;
+	/// @brief @p track moved one place in the song's order: @p direction +1 swaps it with the next track in the
+	///        song's order (up the screen), -1 with the previous (down), as the vertical encoder turns it. A move
+	///        wipes the undo history.
+	/// @return Whether it moved: not past either end, nor for a @p direction other than +1 or -1.
+	virtual bool move_track(project::TrackId track, int8_t direction) = 0;
+	/// @brief @p track deleted, the undo history wiped, as deleting a track wipes it.
+	/// @return Done, or why not: `FinalClip` (the song's last track), `InstrumentHasClips` (a clip on it in the
+	///         arrangement or the session), `NothingThere`.
+	virtual std::expected<void, EditRefusal> delete_track(project::TrackId track) = 0;
 };
 
 } // namespace deluge::ui::scenes::bind

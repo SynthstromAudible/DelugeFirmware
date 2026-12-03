@@ -16,10 +16,12 @@
  */
 
 #include "gui/views/automation/editor_layout/note.h"
+#include "gui/ui/shell_host/shell_host.h"
 #include "gui/views/automation/editor_layout/note/velocity.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_helpers.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
+#include "model/project_bridge/row_stack.h"
 #include "model/song/note_spelling.h"
 #include "model/song/song.h"
 #include "util/etl_string.h"
@@ -73,12 +75,19 @@ void AutomationEditorLayoutNote::renderNoteEditorDisplay(deluge::hid::display::o
 	ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
 	bool isKit = outputType == OutputType::KIT;
 
-	ModelStackWithNoteRow* modelStackWithNoteRow = clip->getNoteRowOnScreen(instrumentClipView.lastAuditionedYDisplay,
+	alignas(ModelStackWithAutoParam) char madeMemory[MODEL_STACK_MAX_SIZE]; // a made row's stack
+	ModelStackWithNoteRow* modelStackWithNoteRow = clip->getNoteRowOnScreen(views::clip_selected_row_y(),
 	                                                                        modelStack); // don't create
 	if (!modelStackWithNoteRow->getNoteRowAllowNull()) {
 		if (!isKit) {
-			modelStackWithNoteRow =
-			    instrumentClipView.createNoteRowForYDisplay(modelStack, instrumentClipView.lastAuditionedYDisplay);
+			const std::optional<deluge::project::NoteRowAddress> made = deluge::gui::shell_host::create_note_row(
+			    {.clip = deluge::project::ClipId{clip->id()},
+			     .pitch = static_cast<int16_t>(clip->getYNoteFromYDisplay(views::clip_selected_row_y(), currentSong))});
+			if (made.has_value()) {
+				if (ModelStackWithNoteRow* madeStack = deluge::bridge::row_stack_at(madeMemory, *currentSong, *made)) {
+					modelStackWithNoteRow = madeStack;
+				}
+			}
 		}
 	}
 
@@ -120,7 +129,7 @@ std::string AutomationEditorLayoutNote::getNoteRowName(NoteRow* noteRow, bool is
 
 // note edit pad action
 // handles single and multi pad presses for note parameter editing (e.g. velocity)
-// stores pad presses in the EditPadPresses struct of the instrument clip view
+// holds pad presses in the note-edit session, through the instrument clip view
 void AutomationEditorLayoutNote::noteEditPadAction(ModelStackWithNoteRow* modelStackWithNoteRow, NoteRow* noteRow,
                                                    InstrumentClip* clip, int32_t x, int32_t y, int32_t velocity,
                                                    int32_t effectiveLength, SquareInfo& squareInfo) {
@@ -132,8 +141,8 @@ void AutomationEditorLayoutNote::noteEditPadAction(ModelStackWithNoteRow* modelS
 
 // call instrument clip view edit pad action function to process pad press actions
 void AutomationEditorLayoutNote::recordNoteEditPadAction(int32_t x, int32_t velocity) {
-	instrumentClipView.editPadAction(velocity, instrumentClipView.lastAuditionedYDisplay, x,
-	                                 currentSong->persistentView.xZoom[NAVIGATION_CLIP]);
+	views::clip_edit_pad_action(velocity, views::clip_selected_row_y(), x,
+	                            currentSong->persistentView.xZoom[NAVIGATION_CLIP]);
 }
 
 // }; // namespace deluge::gui::views::automation::editor_layout

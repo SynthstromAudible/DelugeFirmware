@@ -21,6 +21,7 @@
 
 #include "gui/ui/shell_note_mode.h"
 
+#include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_action_dispatch.h" // closePortedMenu()
 #include "gui/ui/shell_host_ui.h"         // shellHostUI
 #include "gui/ui/shell_runtime.h"
@@ -119,32 +120,23 @@ NoteModeKind modeForRoot(MenuContext::Root root) {
 } // namespace
 
 NoteModeKind activeNoteMode() {
-	// **On the guest's stack, not frontmost.** `menuCurrent` (`gui/ui/shell_guest_services.cpp`)
-	// asks `input_top()`, which is the port of `getCurrentUI() == &soundEditor`. The note mode is not
-	// that question: `inNoteEditor()` reads the navigation record, not the current UI, so it stays true
-	// while a popup or another UI sits over the sound editor. So this walks every stacked scene, and a
-	// scene over the menu -- input-taking or not -- leaves the answer alone.
-	//
-	// Identity against `menu_scene()`, for `menuCurrent`'s own reason: the registry maps several
-	// application kinds, and only one object is the menu.
-	const deluge::ui::shell::Scene* const menu = &deluge::ui::scenes::menu_scene();
-	for (const deluge::ui::shell::Scene* scene : deluge::gui::ui::shellRuntime().shell().stack().scenes()) {
-		if (scene == menu) {
-			// `MenuScene::menu_context()` is replaced only by `MenuScene::open`
-			// and by a song swap (`MenuScene::on_model_changed`, which resets the
-			// root to `Settings`), so while the menu is stacked this is the root it was opened at.
-			return modeForRoot(deluge::ui::scenes::menu_scene().menu_context().root);
-		}
+	// The menu lays its note surface over the root while it is stacked at a note root, a scene over it or not
+	// (`MenuScene::on_enter` to `on_exit`), and lifts it with any change of root: the owner is the one answer.
+	if (noteEditorOpen()) {
+		return NoteModeKind::NoteEditor;
+	}
+	if (noteRowEditorOpen()) {
+		return NoteModeKind::NoteRowEditor;
 	}
 	return NoteModeKind::None;
 }
 
 bool noteEditorOpen() {
-	return activeNoteMode() == NoteModeKind::NoteEditor;
+	return note_edit::owner() == note_edit::Surface::MENU_NOTE;
 }
 
 bool noteRowEditorOpen() {
-	return activeNoteMode() == NoteModeKind::NoteRowEditor;
+	return note_edit::owner() == note_edit::Surface::MENU_NOTE_ROW;
 }
 
 std::optional<ActionResult> forwardNoteButton(deluge::hid::Button b, bool on) {
@@ -242,12 +234,12 @@ void exitNoteModeBeforeClose() {
 	//     install `GlobalControls` (`gui/ui/shell_guest_services.cpp`). It cannot run during a
 	//     guest session today: its arm is reached only when the input-taking scene is a root scene,
 	//     `stack_.input_top().is_root()` (`GlobalControls::handle`). `Scene::is_root` defaults to false,
-	//     and neither `MenuScene` nor `LoadingScene` overrides it. The one
-	//     override that answers true, `AudioClipScene`, is
-	//     in the guest's registry but no production path pushes it onto the guest's stack. **A future
-	//     `is_root()` override on a scene the guest hosts would break this key**: Shift+Select over
-	//     that scene would re-root a note-mode session at `Settings`, and this function would skip the
-	//     note exit on close.
+	//     and no scene the guest pushes overrides it. The overrides that answer true are the root views'
+	//     scenes (audio clip, performance, keyboard, session), each hosted by its own root shell
+	//     (`gui/views/*_root.cpp`); no `Action::Kind::Push` names their kinds, so none reaches the guest's
+	//     stack. **A future `is_root()` override on a scene the guest hosts would break this key**:
+	//     Shift+Select over that scene would re-root a note-mode session at `Settings`, and this function
+	//     would skip the note exit on close, leaving the note editor's remembered notes in the session.
 	//   * A song swap resets the root to `Settings` (`MenuScene::on_model_changed`).
 	switch (modeForRoot(deluge::ui::scenes::menu_scene().menu_context().root)) {
 	case NoteModeKind::NoteEditor:

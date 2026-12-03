@@ -1,7 +1,7 @@
 /// @file
 /// @brief `MenuContext::Root::NoteEditor`/`NoteRowEditor`, everything indexed by `Root`
 ///        that they wire (`MenuScene::roots()`, the two shortcut tables, `greyout_mask()`),
-///        the note-row sequence-direction bridge arm, and `openMenu`'s `NoteMode`.
+///        the play direction's note-row arm over the note-edit port, and `openMenu`'s `NoteMode`.
 ///
 /// `MenuScene::grid_pad_claim()` for these two roots is `menu_grid_claim_spec.cpp`'s (extended,
 /// not here) -- it already owns every other root's row of that same table.
@@ -17,6 +17,7 @@
 #include "ui/scenes/menu/nodes/sound_actions.h"
 #include "ui/scenes/menu/shortcuts.h"
 #include "ui/scenes/registry.h"
+#include "ui/scenes/services/note_edit_session.h"
 
 #include "gui/ui/ui.h"
 #include "util/menu_entry.h"
@@ -30,7 +31,7 @@
 #include "processing/sound/sound_drum.h"
 #include "project/sequence_direction.h"
 
-#include "support/fake_note_bridge.h"
+#include "support/note_edit_fakes.h"
 #include "support/song_fixture.h"
 
 #include "unit/ui/widgets/support/frames.h"
@@ -38,6 +39,9 @@
 #include "cppspec.hpp"
 
 #include <cstdint>
+#include <optional>
+#include <string>
+#include <vector>
 
 #include "support/menu_context.h"
 #include "support/spec_main.h"
@@ -65,6 +69,27 @@ bool all_null(std::span<const menu::Node* const> layer) {
 void closeGuest() {
 	nullifyUIs();
 }
+
+using deluge::project::RowAddress;
+
+/// @brief The auditioned row the port examples select.
+constexpr deluge::project::NoteRowAddress kRow{.clip = deluge::project::ClipId{1},
+                                               .row = deluge::project::NoteRowId{3}};
+
+/// @brief A recording note port and a session selecting @p row (none: nothing auditioned), bound into a context.
+struct RowPort {
+	spec::RecordingNoteEdits edits;
+	services::NoteEditSession session;
+	RowPort(MenuContext& ctx, std::optional<RowAddress> row) {
+		if (row.has_value()) {
+			session.audition_press(2, *row);
+		}
+		ctx.ports.note_edits = &edits;
+		ctx.ports.note_session = &session;
+	}
+	RowPort(const RowPort&) = delete;
+	RowPort& operator=(const RowPort&) = delete;
+};
 
 } // namespace
 
@@ -141,50 +166,60 @@ describe note_roots_table("scenes::menu MenuContext::Root::NoteEditor / NoteRowE
 });
 
 describe note_roots_sequence_direction("scenes::menu bindings::read/write_sequence_direction under Root::NoteRowEditor", $ {
-	it("on a non-kit clip, reads and writes the auditioned row through the bridge, and offers NONE", _ {
+	it("on a non-kit clip, reads and writes the selected row through the port, and offers NONE", _ {
 		spec::SongFixture fx = spec::make_synth_song();
 		MenuContext ctx = spec::ctx_of(*fx.song, deluge::gui::menuViewOf(fx.clip), 0, false, false, false, false);
 		expect(ctx.is_kit).to_be_false();
 		ctx.root = MenuContext::Root::NoteRowEditor;
-
-		spec::FakeNoteBridgeGuard bridge;
-		bridge.fake.row_sequence_direction_value = true;
-		bridge.fake.row_sequence_direction_out_value = static_cast<int32_t>(SequenceDirection::PINGPONG);
+		RowPort port{ctx, kRow};
+		port.edits.row_directions[RowAddress{kRow}] = SequenceDirection::PINGPONG;
 
 		bool from_note_row = false;
 		const int32_t read = menu::bindings::read_sequence_direction(ctx, &from_note_row);
 		expect(read).to_equal(static_cast<int32_t>(SequenceDirection::PINGPONG));
 		expect(from_note_row).to_be_true();
-		expect(bridge.fake.row_sequence_direction_calls).to_be_greater_than(0);
 
 		menu::bindings::write_sequence_direction(ctx, static_cast<int32_t>(SequenceDirection::REVERSE));
-		expect(bridge.fake.set_row_sequence_direction_calls).to_equal(1);
-		expect(bridge.fake.set_row_sequence_direction_last_value)
-		    .to_equal(static_cast<int32_t>(SequenceDirection::REVERSE));
+		expect(port.edits.calls)
+		    .to_equal(std::vector<std::string>{"row_direction 1.3", "set_row_direction 1.3 reverse"});
 	});
 
-	it("falls back to the clip's own mode when the bridge answers false (no auditioned row)", _ {
+	it("shows a pitch with no row yet as a new row's NONE, and makes the row only on a write", _ {
+		spec::SongFixture fx = spec::make_synth_song();
+		MenuContext ctx = spec::ctx_of(*fx.song, deluge::gui::menuViewOf(fx.clip), 0, false, false, false, false);
+		ctx.root = MenuContext::Root::NoteRowEditor;
+		const deluge::project::PitchRow pitch{.clip = deluge::project::ClipId{1}, .pitch = 64};
+		RowPort port{ctx, pitch};
+
+		bool from_note_row = false;
+		expect(menu::bindings::read_sequence_direction(ctx, &from_note_row))
+		    .to_equal(static_cast<int32_t>(SequenceDirection::OBEY_PARENT));
+		expect(from_note_row).to_be_true();
+		expect(port.edits.calls.empty()).to_be_true();
+
+		menu::bindings::write_sequence_direction(ctx, static_cast<int32_t>(SequenceDirection::REVERSE));
+		expect(port.edits.calls).to_equal(std::vector<std::string>{"set_row_direction 1:p64 reverse"});
+	});
+
+	it("falls back to the clip's own mode with no row selected", _ {
 		spec::SongFixture fx = spec::make_synth_song();
 		MenuContext ctx = spec::ctx_of(*fx.song, deluge::gui::menuViewOf(fx.clip), 0, false, false, false, false);
 		ctx.root = MenuContext::Root::NoteRowEditor;
 		deluge::edits::clipSettingFor(*fx.clip, "sequenceDirection", deluge::serialization::Value::makeScalar(std::string{deluge::project::to_string(SequenceDirection::REVERSE)}));
-
-		spec::FakeNoteBridgeGuard bridge;
-		bridge.fake.row_sequence_direction_value = false;
+		RowPort port{ctx, std::nullopt};
 
 		bool from_note_row = true; // seeded true so the fallback's `false` is asserted, not assumed
 		const int32_t read = menu::bindings::read_sequence_direction(ctx, &from_note_row);
 		expect(read).to_equal(static_cast<int32_t>(SequenceDirection::REVERSE));
 		expect(from_note_row).to_be_false();
-		expect(bridge.fake.row_sequence_direction_calls).to_be_greater_than(0);
 
 		menu::bindings::write_sequence_direction(ctx, static_cast<int32_t>(SequenceDirection::PINGPONG));
-		expect(bridge.fake.set_row_sequence_direction_calls).to_equal(0);
+		expect(port.edits.calls.empty()).to_be_true();
 		expect(static_cast<int32_t>(fx.clip->sequenceDirectionMode))
 		    .to_equal(static_cast<int32_t>(SequenceDirection::PINGPONG));
 	});
 
-	it("on a kit clip, never asks the bridge, and keeps the kit-row arm unchanged", _ {
+	it("on a kit clip, never asks the port, and keeps the kit-row arm unchanged", _ {
 		// `Root::NoteRowEditor` on a kit keeps its kit arms -- `selectedNoteRow` is only ever latched by main's OWN
 		// non-kit else-if (`sequence::Direction::checkPermissionToBeginSession` in
 		// `origin/main:src/deluge/gui/menu_item/sequence/direction.h`), so a kit clip has no equivalent to model here
@@ -202,37 +237,34 @@ describe note_roots_sequence_direction("scenes::menu bindings::read/write_sequen
 			return; // a broken fixture must fail loudly, not skip silently
 		}
 
-		spec::FakeNoteBridgeGuard bridge;
-		bridge.fake.row_sequence_direction_value = true; // would answer wrongly if ever consulted
+		RowPort port{ctx, kRow};
+		port.edits.row_directions[RowAddress{kRow}] = SequenceDirection::REVERSE; // would answer wrongly if consulted
 
 		bool from_note_row = false;
 		const int32_t read = menu::bindings::read_sequence_direction(ctx, &from_note_row);
 		expect(read).to_equal(static_cast<int32_t>(row->sequenceDirectionMode()));
-		expect(from_note_row).to_be_true(); // the kit-row arm's own note row, not the bridge's
-		expect(bridge.fake.row_sequence_direction_calls).to_equal(0);
+		expect(from_note_row).to_be_true(); // the kit-row arm's own note row, not the port's
 
 		menu::bindings::write_sequence_direction(ctx, static_cast<int32_t>(SequenceDirection::PINGPONG));
-		expect(bridge.fake.set_row_sequence_direction_calls).to_equal(0);
+		expect(port.edits.calls.empty()).to_be_true();
 		expect(static_cast<int32_t>(row->sequenceDirectionMode()))
 		    .to_equal(static_cast<int32_t>(SequenceDirection::PINGPONG));
 	});
 
-	it("under any other root, is unchanged: the bridge is never consulted", _ {
+	it("under any other root, is unchanged: the port is never consulted", _ {
 		spec::SongFixture fx = spec::make_synth_song();
 		MenuContext ctx = spec::ctx_of(*fx.song, deluge::gui::menuViewOf(fx.clip), 0, false, false, false, false);
 		expect(ctx.root).not_().to_equal(MenuContext::Root::NoteRowEditor);
 		deluge::edits::clipSettingFor(*fx.clip, "sequenceDirection", deluge::serialization::Value::makeScalar(std::string{deluge::project::to_string(SequenceDirection::REVERSE)}));
 
-		spec::FakeNoteBridgeGuard bridge;
-		bridge.fake.row_sequence_direction_value = true;
-		bridge.fake.row_sequence_direction_out_value = static_cast<int32_t>(SequenceDirection::PINGPONG);
+		RowPort port{ctx, kRow};
+		port.edits.row_directions[RowAddress{kRow}] = SequenceDirection::PINGPONG;
 
 		const int32_t read = menu::bindings::read_sequence_direction(ctx, nullptr);
 		expect(read).to_equal(static_cast<int32_t>(SequenceDirection::REVERSE));
-		expect(bridge.fake.row_sequence_direction_calls).to_equal(0);
 
 		menu::bindings::write_sequence_direction(ctx, static_cast<int32_t>(SequenceDirection::PINGPONG));
-		expect(bridge.fake.set_row_sequence_direction_calls).to_equal(0);
+		expect(port.edits.calls.empty()).to_be_true();
 		expect(static_cast<int32_t>(fx.clip->sequenceDirectionMode))
 		    .to_equal(static_cast<int32_t>(SequenceDirection::PINGPONG));
 	});
@@ -255,15 +287,14 @@ describe note_roots_sequence_direction("scenes::menu bindings::read/write_sequen
 		MenuContext ctx = spec::ctx_of(*fx.song, deluge::gui::menuViewOf(fx.clip), 0, false, false, false, false);
 		std::string_view out[5]{};
 
-		spec::FakeNoteBridgeGuard bridge;
-		bridge.fake.row_sequence_direction_value = false;
+		RowPort port{ctx, kRow};
+		port.edits.row_directions[RowAddress{kRow}] = SequenceDirection::FORWARD;
 		expect(nodes::sequence_direction_names(ctx, out)).to_equal(size_t{3});
 		for (size_t i = 0; i < 3; ++i) {
 			expect(std::string(out[i])).to_equal(expected(i));
 		}
 
 		ctx.root = MenuContext::Root::NoteRowEditor;
-		bridge.fake.row_sequence_direction_value = true;
 		expect(nodes::sequence_direction_names(ctx, out)).to_equal(size_t{4});
 		for (size_t i = 0; i < 4; ++i) {
 			expect(std::string(out[i])).to_equal(expected(i));

@@ -1,11 +1,14 @@
 /// @file
 /// @brief The host's `LaunchActions`: the session playback mode's launch, solo, record-arm and section actions, which
-///        legacy's session, arranger and clip views' status and section pads reach here too, so each has one copy.
+///        legacy's session, arranger and clip views' status and section pads reach here too, so each has one copy;
+///        and an arrangement track's mute, solo and record arm, which the arranger's own status pads reach here.
 
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
+#include "gui/ui/shell_host/clip_lookup.h"
+#include "gui/views/arranger_view.h"
 #include "hid/display/display.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
@@ -15,6 +18,7 @@
 #include "model/edits/set_clip_section.h"
 #include "model/edits/setting_edit.h"
 #include "model/song/song.h"
+#include "playback/mode/arrangement.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "ui/scenes/bind/ports/launch_actions.h"
@@ -25,10 +29,6 @@
 namespace deluge::gui::shell_host {
 
 namespace {
-
-::Clip* clip_for(project::ClipAddress address) {
-	return currentSong != nullptr ? currentSong->clipForId(address.clip_id) : nullptr;
-}
 
 /// @brief Whether the song records to the arrangement, which refuses a section change (legacy's popup).
 bool refused_while_recording_arrangement() {
@@ -42,25 +42,25 @@ bool refused_while_recording_arrangement() {
 class HostLaunchActions final : public ui::scenes::bind::LaunchActions {
 public:
 	void toggle(project::ClipAddress address, bool immediate) override {
-		if (::Clip* clip = clip_for(address)) {
+		if (::Clip* clip = clip_at(address)) {
 			session.toggleClipStatus(clip, nullptr, immediate, kInternalButtonPressLatency);
 		}
 	}
 
 	void solo(project::ClipAddress address, bool immediate) override {
-		if (::Clip* clip = clip_for(address)) {
+		if (::Clip* clip = clip_at(address)) {
 			session.soloClipAction(clip, immediate, kInternalButtonPressLatency);
 		}
 	}
 
 	void toggle_record_arm(project::ClipAddress address) override {
-		if (::Clip* clip = clip_for(address)) {
+		if (::Clip* clip = clip_at(address)) {
 			clip->armedForRecording = !clip->armedForRecording;
 		}
 	}
 
 	bool arming_view_press(project::ClipAddress address) override {
-		::Clip* clip = clip_for(address);
+		::Clip* clip = clip_at(address);
 		if (clip == nullptr) {
 			return false;
 		}
@@ -104,7 +104,7 @@ public:
 	}
 
 	void cycle_clip_section(project::ClipAddress address) override {
-		::Clip* clip = clip_for(address);
+		::Clip* clip = clip_at(address);
 		if (clip == nullptr || refused_while_recording_arrangement()) {
 			return;
 		}
@@ -153,7 +153,7 @@ public:
 	}
 
 	void set_launch_style(project::ClipAddress address, project::LaunchStyle style) override {
-		if (::Clip* clip = clip_for(address)) {
+		if (::Clip* clip = clip_at(address)) {
 			edits::Context ctx{*currentSong, currentSong->project};
 			edits::SetClipLaunchStyle edit{clip, style};
 			edits::apply(ctx, edit);
@@ -166,15 +166,95 @@ public:
 	}
 
 	void disarm(project::ClipAddress address) override {
-		if (::Clip* clip = clip_for(address)) {
+		if (::Clip* clip = clip_at(address)) {
 			clip->armState = ArmState::OFF;
 		}
 	}
 
 	void switch_to_session() override { playbackHandler.switchToSession(); }
+
+	void mute_in_arrangement(project::TrackId track) override { (void)mute_track_in_arrangement(track); }
+	void solo_in_arrangement(project::TrackId track) override { (void)solo_track_in_arrangement(track); }
+	void arm_track(project::TrackId track) override { shell_host::arm_track(track); }
 };
 
+/// @brief An arranger step on one output: `ArrangerView::outputActivated` or `outputDeactivated`, named by the
+///        arranger's friends, which pass it here.
+using OutputStep = void (ArrangerView::*)(::Output*);
+
+/// @brief @p step run on every unmuted output but @p except.
+void every_other_output(const ::Output& except, OutputStep step) {
+	for (::Output* other = currentSong->live.media.first_output; other != nullptr; other = other->next) {
+		if (other != &except && !other->mutedInArrangementMode) {
+			(arrangerView.*step)(other);
+		}
+	}
+}
+
 } // namespace
+
+bool mute_track_in_arrangement(project::TrackId track) {
+	::Output* const output = output_for(track);
+	if (output == nullptr) {
+		return false;
+	}
+	if (output->soloingInArrangementMode) {
+		// Unsolo: it falls silent if others still solo or it is muted, and with no solo left the others resume
+		// while the arrangement plays.
+		output->setSoloingInArrangement(false);
+		currentSong->reassessWhetherAnyOutputsSoloingInArrangement();
+		const bool ended = !currentSong->anyOutputsSoloingInArrangement;
+		if (currentSong->getAnyOutputsSoloingInArrangement() || output->mutedInArrangementMode) {
+			arrangerView.outputDeactivated(output);
+		}
+		if (arrangement.hasPlaybackActive() && !currentSong->getAnyOutputsSoloingInArrangement()) {
+			every_other_output(*output, &ArrangerView::outputActivated);
+		}
+		return ended;
+	}
+	if (output->mutedInArrangementMode) {
+		output->setMutedInArrangement(false);
+		if (arrangement.hasPlaybackActive() && !currentSong->getAnyOutputsSoloingInArrangement()) {
+			arrangerView.outputActivated(output);
+		}
+	}
+	else {
+		if (!currentSong->getAnyOutputsSoloingInArrangement()) {
+			arrangerView.outputDeactivated(output);
+		}
+		output->setMutedInArrangement(true);
+	}
+	return false;
+}
+
+bool solo_track_in_arrangement(project::TrackId track) {
+	::Output* const output = output_for(track);
+	if (output == nullptr) {
+		return false;
+	}
+	if (output->soloingInArrangementMode) {
+		return mute_track_in_arrangement(track); // a soloing track's mute pad unsolos it, as this pad does
+	}
+	// It plays now if others were soloing (it was silent) or it was muted.
+	if (arrangement.hasPlaybackActive()
+	    && (currentSong->getAnyOutputsSoloingInArrangement() || output->mutedInArrangementMode)) {
+		arrangerView.outputActivated(output);
+	}
+	// The first to solo silences every other unmuted track.
+	if (!currentSong->getAnyOutputsSoloingInArrangement()) {
+		every_other_output(*output, &ArrangerView::outputDeactivated);
+	}
+	const bool began = !currentSong->anyOutputsSoloingInArrangement;
+	currentSong->anyOutputsSoloingInArrangement = true;
+	output->setSoloingInArrangement(true);
+	return began;
+}
+
+void arm_track(project::TrackId track) {
+	if (::Output* output = output_for(track)) {
+		output->setArmedForRecording(!output->armedForRecording);
+	}
+}
 
 ui::scenes::bind::LaunchActions& launch_actions() {
 	static constinit HostLaunchActions actions;

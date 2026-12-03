@@ -21,6 +21,7 @@
 #include "gui/l10n/l10n.h"
 #include "gui/ui/browser_host.h" // publishMenuTarget
 #include "gui/ui/menu_view_of.h"
+#include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_drum_creator.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host_ui.h"
@@ -467,7 +468,7 @@ ActionResult menuShortcutPadAction(int32_t x, int32_t y, bool on) {
 	// of the table above).
 	if (clip->type == ClipType::INSTRUMENT && padNode == &menu::nodes::sequence_direction
 	    && runtimeFeatureSettings.get(RuntimeFeatureSettingType::HorizontalMenus) == RuntimeFeatureStateToggle::On
-	    && instrumentClipView.getNumNoteRowsAuditioning() == 1) {
+	    && deluge::gui::ui::note_edit::auditioned_count() == 1) {
 		(void)instrumentClipView.enterNoteRowEditor(/*onPlayDirection=*/true);
 		return ActionResult::DEALT_WITH;
 	}

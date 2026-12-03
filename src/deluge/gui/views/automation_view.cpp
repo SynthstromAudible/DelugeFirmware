@@ -21,16 +21,19 @@
 #include "gui/colour/colour.h"
 #include "gui/colour/palette.h"
 #include "gui/l10n/l10n.h"
+#include "gui/ui/note_edit_seam.h"
 #include "gui/ui/pad_shortcut_blink.h"
 #include "gui/ui/rename/rename_midi_cc_ui.h"
 #include "gui/ui/root_knobs.h"
+#include "gui/ui/shell_automation_glue.h"
+#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/audio_clip_root.h"
 #include "gui/views/automation/editor_layout/mod_controllable.h"
 #include "gui/views/automation/editor_layout/note.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_helpers.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
@@ -106,6 +109,7 @@
 using namespace deluge;
 
 namespace params = deluge::modulation::params;
+namespace note_edit = deluge::gui::ui::note_edit;
 using deluge::bridge::OwnerPlugin;
 using deluge::bridge::runtimePairOf;
 using deluge::bridge::RuntimeParam;
@@ -115,6 +119,42 @@ using deluge::project::ParamTarget;
 using deluge::project::PluginParam;
 
 using namespace deluge::gui;
+
+namespace {
+
+/// @brief The row of the note a note-repeat edit acts on: the held note's (the edit wants exactly one held).
+[[nodiscard]] std::optional<project::RowAddress> held_note_row() {
+	const auto targets = note_edit::note_targets();
+	return targets.empty() ? std::nullopt : std::optional<project::RowAddress>{targets[0].row};
+}
+
+/// @brief SHIFT and the vertical encoder: with an audition held, a kit's auditioned rows' colours (a melodic clip's
+///        whole clip), once the turn is not blocked; with no UI mode, the whole clip's colour.
+void shift_colour(InstrumentClip& clip, int32_t offset) {
+	bool whole_clip = currentUIMode == UI_MODE_NONE;
+	uint32_t rows = 0;
+	if (isUIModeActive(UI_MODE_AUDITIONING)) {
+		note_edit::mark_row_edited();
+		if (!note_edit::turns_blocked(note_edit::Axis::VERTICAL)) {
+			if (clip.output->type == OutputType::KIT) {
+				rows = views::clip_shift_auditioned_row_colours(offset);
+			}
+			else {
+				whole_clip = true;
+			}
+		}
+	}
+	if (whole_clip) {
+		deluge::gui::shell_host::clip_edits().shift_colour({.clip_id = clip.id()}, offset);
+		views::clip_recalculate_colours();
+		rows = 0xFFFFFFFF;
+	}
+	if (rows != 0) {
+		uiNeedsRendering(getRootUI(), rows, rows);
+	}
+}
+
+} // namespace
 
 // Set true to use the MIDI Follow shortcut layout instead of the sequential CC overview.
 constexpr bool kUseMIDIFollowAutomationOverview = false;
@@ -207,28 +247,10 @@ constexpr uint8_t kInterpolationShortcutX = 0;
 constexpr uint8_t kInterpolationShortcutY = 6;
 constexpr uint8_t kPadSelectionShortcutX = 0;
 constexpr uint8_t kPadSelectionShortcutY = 7;
-constexpr uint8_t kVelocityShortcutX = 15;
-constexpr uint8_t kVelocityShortcutY = 1;
 
 PLACE_SDRAM_BSS AutomationView automationView{};
 
 AutomationView::AutomationView() {
-
-	instrumentClipView.numEditPadPresses = 0;
-
-	for (int32_t i = 0; i < kEditPadPressBufferSize; i++) {
-		instrumentClipView.editPadPresses[i].isActive = false;
-	}
-
-	for (int32_t yDisplay = 0; yDisplay < kDisplayHeight; yDisplay++) {
-		instrumentClipView.numEditPadPressesPerNoteRowOnScreen[yDisplay] = 0;
-		instrumentClipView.lastAuditionedVelocityOnScreen[yDisplay] = 255;
-		instrumentClipView.auditionPadIsPressed[yDisplay] = 0;
-	}
-
-	instrumentClipView.auditioningSilently = false;
-	instrumentClipView.timeLastEditPadPress = 0;
-
 	// initialize automation view specific variables
 	interpolation = true;
 	interpolationBefore = false;
@@ -376,7 +398,7 @@ void AutomationView::initializeView() {
 			}
 
 			// if we're in the note editor and we're in a kit,
-			// check that the lastAuditionedYDisplay is in sync with the selected drum
+			// check that the selected row is in sync with the selected drum
 			if (inNoteEditor() && outputType == OutputType::KIT) {
 				potentiallyVerticalScrollToSelectedDrum(clip, output);
 			}
@@ -386,6 +408,7 @@ void AutomationView::initializeView() {
 
 // Initializes some stuff to begin a new editing session
 void AutomationView::focusRegained() {
+	take_note_edits();
 	if (onArrangerView) {
 		indicator_leds::setLedState(IndicatorLED::BACK, false);
 		indicator_leds::setLedState(IndicatorLED::KEYBOARD, false);
@@ -426,9 +449,9 @@ void AutomationView::focusRegained() {
 					initParameterSelection();
 				}
 			}
-			instrumentClipView.auditioningSilently = false; // Necessary?
+			note_edit::set_silent(false); // Necessary?
 			InstrumentClipMinder::focusRegained();
-			instrumentClipView.setLedStates();
+			views::clip_set_led_states();
 		}
 	}
 
@@ -438,7 +461,7 @@ void AutomationView::focusRegained() {
 		parameterShortcutBlinking = false;
 		interpolationShortcutBlinking = false;
 		padSelectionShortcutBlinking = false;
-		instrumentClipView.noteRowBlinking = false;
+		note_edit::stop_blink();
 		// remove patch cable blink frequencies
 		padShortcutBlink.resetSources();
 		// possibly restablish parameter shortcut blinking (if parameter is selected)
@@ -447,6 +470,7 @@ void AutomationView::focusRegained() {
 }
 
 void AutomationView::openedInBackground() {
+	take_note_edits();
 	Clip* clip = getCurrentClip();
 
 	if (!onArrangerView) {
@@ -457,7 +481,7 @@ void AutomationView::openedInBackground() {
 		if (clip->type == ClipType::INSTRUMENT) {
 			((InstrumentClip*)clip)->onKeyboardScreen = false;
 
-			instrumentClipView.recalculateColours();
+			views::clip_recalculate_colours();
 		}
 	}
 
@@ -497,7 +521,7 @@ void AutomationView::graphicsRoutine() {
 			audioClipGraphicsRoutine();
 		}
 		else {
-			instrumentClipView.graphicsRoutine();
+			views::clip_graphics_routine();
 		}
 	}
 	// if we changed probability, then a pop-up may be currently stuck on display
@@ -569,7 +593,7 @@ bool AutomationView::renderMainPads(uint32_t whichRows, RGB image[][kDisplayWidt
 
 	Clip* clip = getCurrentClip();
 	if (!onArrangerView && clip->type == ClipType::INSTRUMENT) {
-		instrumentClipView.recalculateColours();
+		views::clip_recalculate_colours();
 	}
 
 	// erase current occupancy mask as it will be refreshed
@@ -611,7 +635,7 @@ void AutomationView::performActualRender(RGB image[][kDisplayWidth + kSideBarWid
 		modelStackWithParam = getModelStackWithParamForClip(modelStackWithTimelineCounter, clip, false);
 		if (inNoteEditor()) {
 			modelStackWithNoteRow = ((InstrumentClip*)clip)
-			                            ->getNoteRowOnScreen(instrumentClipView.lastAuditionedYDisplay,
+			                            ->getNoteRowOnScreen(views::clip_selected_row_y(),
 			                                                 modelStackWithTimelineCounter); // don't create
 			effectiveLength = modelStackWithNoteRow->getLoopLength();
 			if (modelStackWithNoteRow->getNoteRowAllowNull()) {
@@ -1014,7 +1038,7 @@ ActionResult AutomationView::buttonAction(hid::Button b, bool on) {
 
 	// Scale mode button
 	if (b == SCALE_MODE) {
-		return instrumentClipView.handleScaleButtonAction(on);
+		return views::clip_scale_button(on);
 	}
 
 	// Song view button
@@ -1128,7 +1152,7 @@ passToOthers:
 		if (on && b == AFFECT_ENTIRE) {
 			// Overview releases use physical pad rows, not the note rows stored by Velocity Editor.
 			if (inNoteEditor()) {
-				instrumentClipView.endAllEditPadPresses();
+				views::clip_end_all_edit_pad_presses();
 			}
 			initParameterSelection();
 			blinkShortcuts();
@@ -1151,7 +1175,7 @@ void AutomationView::handleSessionButtonAction(Clip* clip, bool on) {
 		// Note edits store the selected note row, not the physical pad row used by overview releases.
 		// End them while leaving the editor, before discarding that context.
 		if (inNoteEditor()) {
-			instrumentClipView.endAllEditPadPresses();
+			views::clip_end_all_edit_pad_presses();
 		}
 		initParameterSelection();
 		blinkShortcuts();
@@ -1204,7 +1228,7 @@ void AutomationView::handleClipButtonAction(bool on, bool isAudioClip) {
 		// Note edits store the selected note row, not the physical pad row used by overview releases.
 		// End them while leaving the editor, before discarding that context.
 		if (inNoteEditor()) {
-			instrumentClipView.endAllEditPadPresses();
+			views::clip_end_all_edit_pad_presses();
 		}
 		initParameterSelection();
 		blinkShortcuts();
@@ -1226,7 +1250,7 @@ void AutomationView::handleClipButtonAction(bool on, bool isAudioClip) {
 		}
 		// automation instrument clip view transitioning back to instrument clip view
 		else {
-			changeRootUI(&instrumentClipView);
+			deluge::gui::shell_host::open_instrument_clip();
 		}
 		resetShortcutBlinking();
 	}
@@ -1238,17 +1262,8 @@ void AutomationView::handleCrossScreenButtonAction(bool on) {
 		// if another button wasn't pressed while cross screen was held
 		if (Buttons::considerCrossScreenReleaseForCrossScreenMode) {
 			if (onArrangerView) {
-				currentSong->persistentView.arrangerAutoScrollModeActive =
-				    !currentSong->persistentView.arrangerAutoScrollModeActive;
-				indicator_leds::setLedState(IndicatorLED::CROSS_SCREEN_EDIT,
-				                            currentSong->persistentView.arrangerAutoScrollModeActive);
-
-				if (currentSong->persistentView.arrangerAutoScrollModeActive) {
-					arrangerView.reassessWhetherDoingAutoScroll();
-				}
-				else {
-					arrangerView.doingAutoScrollNow = false;
-				}
+				deluge::gui::shell_host::set_arrangement_follow_mode(
+				    !currentSong->persistentView.arrangerAutoScrollModeActive);
 			}
 			else {
 				InstrumentClip* clip = getCurrentInstrumentClip();
@@ -1268,7 +1283,7 @@ void AutomationView::handleCrossScreenButtonAction(bool on) {
 							ModelStackWithTimelineCounter* modelStack =
 							    currentSong->setupModelStackWithCurrentClip(modelStackMemory);
 							ModelStackWithNoteRow* modelStackWithNoteRow =
-							    clip->getNoteRowOnScreen(instrumentClipView.lastAuditionedYDisplay,
+							    clip->getNoteRowOnScreen(views::clip_selected_row_y(),
 							                             modelStack); // don't create
 							if (clip->wrapEditLevel < modelStackWithNoteRow->getLoopLength()) {
 								clip->wrapEditing = true;
@@ -1291,7 +1306,7 @@ void AutomationView::handleKitButtonAction(OutputType outputType, bool on) {
 		initParameterSelection();
 		blinkShortcuts();
 
-		instrumentClipView.handleInstrumentChange(OutputType::KIT);
+		views::clip_instrument_change(OutputType::KIT);
 	}
 }
 
@@ -1303,7 +1318,7 @@ void AutomationView::handleSynthButtonAction(OutputType outputType, bool on) {
 		initParameterSelection();
 		blinkShortcuts();
 
-		instrumentClipView.handleInstrumentChange(OutputType::SYNTH);
+		views::clip_instrument_change(OutputType::SYNTH);
 	}
 }
 
@@ -1315,7 +1330,7 @@ void AutomationView::handleMidiButtonAction(OutputType outputType, bool on) {
 		initParameterSelection();
 		blinkShortcuts();
 
-		instrumentClipView.changeOutputType(OutputType::MIDI_OUT);
+		views::clip_change_output_type(OutputType::MIDI_OUT);
 	}
 }
 
@@ -1327,7 +1342,7 @@ void AutomationView::handleCVButtonAction(OutputType outputType, bool on) {
 		initParameterSelection();
 		blinkShortcuts();
 
-		instrumentClipView.changeOutputType(OutputType::CV);
+		views::clip_change_output_type(OutputType::CV);
 	}
 }
 // called by button action if b == X_ENC
@@ -1335,7 +1350,7 @@ bool AutomationView::handleHorizontalEncoderButtonAction(bool on, bool isAudioCl
 	// Always let TimelineView clear the held-encoder mode, regardless of shortcut modifiers.
 	if (!on) {
 		if (isUIModeActive(UI_MODE_AUDITIONING)) {
-			instrumentClipView.timeHorizontalKnobLastReleased = AudioEngine::audioSampleTimer;
+			note_edit::horizontal_released();
 		}
 		return true;
 	}
@@ -1400,7 +1415,7 @@ bool AutomationView::handleHorizontalEncoderButtonAction(bool on, bool isAudioCl
 			// Zoom to max if we weren't already there...
 			if (!zoomToMax()) {
 				// Or if we didn't need to do that, double Clip length
-				instrumentClipView.doubleClipLengthAction();
+				(void)deluge::gui::shell_host::double_clip_length({.clip_id = getCurrentClip()->id()});
 			}
 			else {
 				displayZoomLevel();
@@ -1484,7 +1499,7 @@ bool AutomationView::handleBackAndHorizontalEncoderButtonComboAction(Clip* clip,
 
 		// don't create note row if it doesn't exist
 		ModelStackWithNoteRow* modelStackWithNoteRow =
-		    ((InstrumentClip*)clip)->getNoteRowOnScreen(instrumentClipView.lastAuditionedYDisplay, modelStack);
+		    ((InstrumentClip*)clip)->getNoteRowOnScreen(views::clip_selected_row_y(), modelStack);
 
 		if (modelStackWithNoteRow->getNoteRowAllowNull()) {
 			// don't clear automation, do clear notes and mpe
@@ -1510,19 +1525,15 @@ void AutomationView::handleVerticalEncoderButtonAction(bool on) {
 		if (inNoteEditor()) {
 			if (isUIModeActiveExclusively(UI_MODE_NOTES_PRESSED)) {
 				// Just pop up number - don't do anything
-				instrumentClipView.editNoteRepeat(0);
+				if (const std::optional<project::RowAddress> row = held_note_row()) {
+					deluge::gui::shell_host::change_note_repeat(*row, 0);
+				}
 			}
 			else if (isUIModeActiveExclusively(UI_MODE_AUDITIONING)) {
-				alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-				ModelStackWithTimelineCounter* modelStack =
-				    currentSong->setupModelStackWithCurrentClip(modelStackMemory);
-				ModelStackWithNoteRow* modelStackWithNoteRow =
-				    ((InstrumentClip*)modelStack->getTimelineCounter())
-				        ->getNoteRowOnScreen(instrumentClipView.lastAuditionedYDisplay, modelStack);
-
 				// Just pop up number - don't do anything
-				instrumentClipView.editNumEuclideanEvents(modelStackWithNoteRow, 0,
-				                                          instrumentClipView.lastAuditionedYDisplay);
+				if (const std::optional<project::RowAddress> row = note_edit::selected_row()) {
+					deluge::gui::shell_host::change_euclidean_events(*row, 0);
+				}
 			}
 		}
 	}
@@ -1611,15 +1622,19 @@ ActionResult AutomationView::padAction(int32_t x, int32_t y, int32_t velocity) {
 		modelStackWithParam = getModelStackWithParamForClip(modelStackWithTimelineCounter, clip, true);
 		if (inNoteEditor()) {
 			modelStackWithNoteRow = ((InstrumentClip*)clip)
-			                            ->getNoteRowOnScreen(instrumentClipView.lastAuditionedYDisplay,
+			                            ->getNoteRowOnScreen(views::clip_selected_row_y(),
 			                                                 modelStackWithTimelineCounter); // don't create
 			// does note row exist?
 			if (!modelStackWithNoteRow->getNoteRowAllowNull()) {
 				// if you're in note editor and note row doesn't exist, create it
 				// don't create note rows that don't exist in kits because those are empty kit rows
 				if (outputType != OutputType::KIT) {
-					modelStackWithNoteRow = instrumentClipView.createNoteRowForYDisplay(
-					    modelStackWithTimelineCounter, instrumentClipView.lastAuditionedYDisplay);
+					(void)deluge::gui::shell_host::create_note_row(
+					    {.clip = project::ClipId{clip->id()},
+					     .pitch = static_cast<int16_t>(static_cast<InstrumentClip*>(clip)->getYNoteFromYDisplay(
+					         views::clip_selected_row_y(), currentSong))});
+					modelStackWithNoteRow = static_cast<InstrumentClip*>(clip)->getNoteRowOnScreen(
+					    views::clip_selected_row_y(), modelStackWithTimelineCounter);
 				}
 			}
 
@@ -1665,11 +1680,11 @@ ActionResult AutomationView::handleEditPadAction(ModelStackWithAutoParam* modelS
 	// A pad can still be held when Shift+Clip / Shift+Song returns to the overview.
 	// Retire its registered press even though there is no longer a parameter to edit.
 	if (!velocity && onAutomationOverview()) {
-		for (int32_t i = 0; i < kEditPadPressBufferSize; i++) {
-			auto& press = instrumentClipView.editPadPresses[i];
-			if (press.isActive && press.xDisplay == x && press.yDisplay == y) {
-				instrumentClipView.endEditPadPress(i);
-				instrumentClipView.checkIfAllEditPadPressesEnded();
+		for (uint8_t i = 0; i < note_edit::kSlots; i++) {
+			if (const std::optional<note_edit::Press> press = note_edit::at(i);
+			    press && press->x == x && press->y == y) {
+				views::clip_end_edit_pad_press(i);
+				views::clip_check_all_edit_pad_presses_ended();
 				break;
 			}
 		}
@@ -1683,7 +1698,7 @@ ActionResult AutomationView::handleEditPadAction(ModelStackWithAutoParam* modelS
 	// potentially enter or refresh note velocity editor if you're in an instrument clip, holding audition pad and
 	// pressing PatchSource::Velocity shortcut
 	if (velocity && !onArrangerView && clip->type == ClipType::INSTRUMENT && isUIModeActive(UI_MODE_AUDITIONING)
-	    && isNoteVelocityEditorShortcut(x, y)) {
+	    && deluge::gui::shell_host::velocity_shortcut_at(x, y)) {
 		// don't enter if we're in a kit with affect entire enabled
 		if (!(outputType == OutputType::KIT && getAffectEntire())) {
 			// Automation edits store physical pad rows, which note-editor releases cannot match.
@@ -1694,7 +1709,7 @@ ActionResult AutomationView::handleEditPadAction(ModelStackWithAutoParam* modelS
 				potentiallyVerticalScrollToSelectedDrum((InstrumentClip*)clip, output);
 			}
 			initParameterSelection(false);
-			automationParamType = AutomationParamType::NOTE_VELOCITY;
+			set_param_type(AutomationParamType::NOTE_VELOCITY);
 			clip->lastSelectedParamShortcutX = x;
 			clip->lastSelectedParamShortcutY = y;
 			blinkShortcuts();
@@ -1737,10 +1752,6 @@ ActionResult AutomationView::handleEditPadAction(ModelStackWithAutoParam* modelS
 		}
 	}
 	return ActionResult::DEALT_WITH;
-}
-
-bool AutomationView::isNoteVelocityEditorShortcut(int32_t x, int32_t y) {
-	return (x == kVelocityShortcutX && y == kVelocityShortcutY);
 }
 
 /// handles shortcut pad actions, including:
@@ -1891,9 +1902,9 @@ void AutomationView::handleParameterSelection(Clip* clip, Output* output, Output
 	if (inNoteEditor()) {
 		// Note edits use the selected note row; parameter edits release by physical pad row.
 		// Finish held note edits before switching to the parameter editor.
-		instrumentClipView.endAllEditPadPresses();
-		automationParamType = AutomationParamType::PER_SOUND;
-		instrumentClipView.resetSelectedNoteRowBlinking();
+		views::clip_end_all_edit_pad_presses();
+		set_param_type(AutomationParamType::PER_SOUND);
+		views::clip_reset_selected_row_blinking();
 	}
 	blinkShortcuts();
 	displayAutomation(true);
@@ -1914,7 +1925,8 @@ ActionResult AutomationView::handleMutePadAction(ModelStackWithTimelineCounter* 
 	}
 	else {
 		if (currentUIMode == UI_MODE_MIDI_LEARN) [[unlikely]] {
-			return instrumentClipView.commandLearnMutePad(y, velocity);
+			deluge::gui::shell_host::learn_mute_pad(views::clip_row_address_at(y), velocity != 0);
+			return ActionResult::DEALT_WITH;
 		}
 		else if (isUIModeWithinRange(mutePadActionUIModes) && velocity) {
 			if (inAutomationEditor()) {
@@ -1936,7 +1948,7 @@ ActionResult AutomationView::handleMutePadAction(ModelStackWithTimelineCounter* 
 				}
 			}
 
-			instrumentClipView.mutePadPress(y);
+			deluge::gui::shell_host::press_row_mute_pad(views::clip_row_address_at(y));
 		}
 	}
 	return ActionResult::DEALT_WITH;
@@ -1954,31 +1966,45 @@ ActionResult AutomationView::handleAuditionPadAction(InstrumentClip* instrumentC
 		// "Learning" to this audition pad:
 		if (isUIModeActiveExclusively(UI_MODE_MIDI_LEARN)) [[unlikely]] {
 			if (getCurrentUI() == &automationView) {
-				return instrumentClipView.commandLearnAuditionPad(instrumentClip, output, outputType, y, velocity);
+				deluge::gui::shell_host::learn_audition_pad(views::clip_row_address_at(y), velocity != 0);
+				return ActionResult::DEALT_WITH;
 			}
 		}
 
 		else if (currentUIMode == UI_MODE_HOLDING_SAVE_BUTTON && velocity) [[unlikely]] {
-			return instrumentClipView.commandSaveKitRow(instrumentClip, output, outputType, y);
+			// a pitch row (a melodic clip) has no kit row to save
+			if (const project::RowAddress row = views::clip_row_address_at(y);
+			    std::holds_alternative<project::NoteRowAddress>(row)) {
+				(void)deluge::gui::shell_host::save_kit_row(std::get<project::NoteRowAddress>(row));
+			}
+			return ActionResult::DEALT_WITH;
 		}
 
 		// Actual basic audition pad press:
 		else if (!velocity || isUIModeWithinRange(auditionPadActionUIModes)) {
-			bool auditioningSilently = Buttons::isShiftButtonPressed();
+			bool silent = Buttons::isShiftButtonPressed();
 			if (inNoteEditor() && isUIModeActive(UI_MODE_NOTES_PRESSED)) {
 				// Don't change row selection while holding a note, but always release held audition pads.
-				if (velocity && instrumentClipView.lastAuditionedYDisplay != y) {
+				if (velocity && views::clip_selected_row_y() != y) {
 					return ActionResult::DEALT_WITH;
 				}
 			}
 			// Finish quantizing on release even with a note edit held or after changing editors.
 			if (isUIModeActive(UI_MODE_QUANTIZE)) {
 				if (velocity == 0) {
-					return instrumentClipView.commandStopQuantize(y);
+					// The release goes to the view that took the press, whichever is the root now.
+					const ActionResult released = deluge::gui::ui::audition_release_on(
+					    note_edit::audition_owner(static_cast<uint8_t>(y)).value_or(note_edit::Surface::CLIP_GRID),
+					    static_cast<uint8_t>(y));
+					if (released != ActionResult::DEALT_WITH) {
+						return released;
+					}
+					deluge::gui::shell_host::stop_quantize({.clip_id = instrumentClip->id()});
+					return ActionResult::DEALT_WITH;
 				}
-				auditioningSilently = true;
+				silent = true;
 			}
-			return auditionPadAction(instrumentClip, output, outputType, y, velocity, auditioningSilently);
+			return auditionPadAction(instrumentClip, output, outputType, y, velocity, silent);
 		}
 	}
 	return ActionResult::DEALT_WITH;
@@ -1988,7 +2014,7 @@ ActionResult AutomationView::handleAuditionPadAction(InstrumentClip* instrumentC
 // not used with Audio Clip Automation View or Arranger Automation View
 ActionResult AutomationView::auditionPadAction(InstrumentClip* clip, Output* output, OutputType outputType,
                                                int32_t yDisplay, int32_t velocity, bool shiftButtonDown) {
-	if (instrumentClipView.editedAnyPerNoteRowStuffSinceAuditioningBegan && !velocity) {
+	if (note_edit::row_edited() && !velocity) {
 		// in case we were editing quantize/humanize
 		actionLogger.closeAction(ActionType::NOTE_NUDGE);
 	}
@@ -2035,29 +2061,28 @@ ActionResult AutomationView::auditionPadAction(InstrumentClip* clip, Output* out
 
 	// Or if synth
 	else if (outputType == OutputType::SYNTH) {
-		instrumentClipView.potentiallyUpdateMultiRangeMenu(velocity, yDisplay, (Instrument*)output);
+		views::clip_update_multi_range_menu(velocity, yDisplay, (Instrument*)output);
 	}
 
-	instrumentClipView.potentiallyRecordAuditionPadAction(clipIsActiveOnInstrument, velocity, yDisplay,
-	                                                      (Instrument*)output, isKit, modelStackWithTimelineCounter,
-	                                                      modelStackWithNoteRowOnCurrentClip, drum);
+	views::clip_record_audition_pad(clipIsActiveOnInstrument, velocity, yDisplay, (Instrument*)output, isKit,
+	                                modelStackWithTimelineCounter, modelStackWithNoteRowOnCurrentClip, drum);
 
-	NoteRow* noteRowOnActiveClip = instrumentClipView.getNoteRowOnActiveClip(
+	NoteRow* noteRowOnActiveClip = views::clip_note_row_on_active_clip(
 	    yDisplay, (Instrument*)output, clipIsActiveOnInstrument, modelStackWithNoteRowOnCurrentClip, drum);
 
 	bool doRender = true;
 
 	// If note on...
 	if (velocity != 0) {
-		int32_t lastAuditionedYDisplay = instrumentClipView.lastAuditionedYDisplay;
+		const uint8_t selected_y_before = views::clip_selected_row_y();
 
 		// don't draw if you're in note editor because note code is already on the display
 		drawNoteCode = !inNoteEditor();
 
-		doRender = instrumentClipView.startAuditioningRow(velocity, yDisplay, shiftButtonDown, isKit,
-		                                                  noteRowOnActiveClip, drum, drawNoteCode);
+		doRender = views::clip_start_auditioning_row(velocity, yDisplay, shiftButtonDown, isKit, noteRowOnActiveClip,
+		                                             drum, drawNoteCode);
 
-		if (!isKit && (instrumentClipView.lastAuditionedYDisplay != lastAuditionedYDisplay)) {
+		if (!isKit && views::clip_selected_row_y() != selected_y_before) {
 			selectedRowChanged = true;
 		}
 	}
@@ -2066,15 +2091,15 @@ ActionResult AutomationView::auditionPadAction(InstrumentClip* clip, Output* out
 	else {
 		// Keep the held note edit attached to its row even if other audition pads remain held.
 		bool changeRowSelection = !inNoteEditor() || !isUIModeActive(UI_MODE_NOTES_PRESSED);
-		instrumentClipView.finishAuditioningRow(yDisplay, modelStackWithNoteRowOnCurrentClip, noteRowOnActiveClip,
-		                                        changeRowSelection);
+		views::clip_finish_auditioning_row(yDisplay, modelStackWithNoteRowOnCurrentClip, noteRowOnActiveClip,
+		                                   changeRowSelection);
 	}
 
 	if (selectedRowChanged || (selectedDrumChanged && (!getAffectEntire() || inNoteEditor()))) {
 		if (inNoteEditor()) {
 			renderDisplay();
-			instrumentClipView.resetSelectedNoteRowBlinking();
-			instrumentClipView.blinkSelectedNoteRow(0xFFFFFFFF);
+			views::clip_reset_selected_row_blinking();
+			views::clip_blink_selected_row(0xFFFFFFFF);
 			doRender = false;
 		}
 		else if (selectedDrumChanged) {
@@ -2090,10 +2115,10 @@ ActionResult AutomationView::auditionPadAction(InstrumentClip* clip, Output* out
 
 	// draw note code on top of the automation view display which may have just been refreshed
 	if (drawNoteCode) {
-		instrumentClipView.drawNoteCode(yDisplay);
+		views::clip_draw_note_code(yDisplay);
 	}
 
-	// This has to happen after instrumentClipView.setSelectedDrum is called, cos that resets LEDs
+	// This has to happen after the selected drum is set, cos that resets LEDs
 	if (!clipIsActiveOnInstrument && velocity) {
 		indicator_leds::indicateAlertOnLed(IndicatorLED::SESSION_VIEW);
 	}
@@ -2158,7 +2183,9 @@ ActionResult AutomationView::horizontalEncoderAction(int32_t offset) {
 			}
 		}
 		else if (inNoteEditor()) {
-			instrumentClipView.rotateNoteRowHorizontally(offset);
+			if (const std::optional<project::RowAddress> row = note_edit::selected_row()) {
+				deluge::gui::shell_host::rotate_note_row(*row, offset);
+			}
 		}
 
 		return ActionResult::DEALT_WITH;
@@ -2171,7 +2198,9 @@ ActionResult AutomationView::horizontalEncoderAction(int32_t offset) {
 
 	// Auditioning but not holding down <> encoder - edit length of just one row
 	else if (isUIModeActiveExclusively(UI_MODE_AUDITIONING)) {
-		instrumentClipView.editNoteRowLength(offset);
+		if (const std::optional<project::RowAddress> row = note_edit::selected_row()) {
+			deluge::gui::shell_host::change_note_row_length(*row, offset);
+		}
 		return ActionResult::DEALT_WITH;
 	}
 
@@ -2179,8 +2208,9 @@ ActionResult AutomationView::horizontalEncoderAction(int32_t offset) {
 	// If holding down notes and nothing else is held down, adjust velocity
 	else if (inNoteEditor() && isUIModeActiveExclusively(UI_MODE_NOTES_PRESSED)) {
 		if (automationParamType == AutomationParamType::NOTE_VELOCITY) {
-			if (!instrumentClipView.shouldIgnoreHorizontalScrollKnobActionIfNotAlsoPressedForThisNotePress) {
-				instrumentClipView.adjustVelocity(offset);
+			if (!note_edit::turns_blocked(note_edit::Axis::HORIZONTAL)) {
+				deluge::gui::shell_host::change_notes(note_edit::note_targets(),
+				                                      {.param = project::NoteParam::VELOCITY, .offset = offset});
 				renderDisplay(getCurrentInstrument()->defaultVelocity);
 				uiNeedsRendering(&automationView, 0xFFFFFFFF, 0);
 			}
@@ -2231,24 +2261,25 @@ ActionResult AutomationView::verticalEncoderAction(int32_t offset) {
 	InstrumentClip* clip = getCurrentInstrumentClip();
 	OutputType outputType = clip->output->type;
 
-	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
-
 	// If encoder button pressed
 	if (Buttons::isButtonPressed(hid::button::Y_ENC)) {
 		if (inNoteEditor() && currentUIMode != UI_MODE_NONE) {
 			// only allow editing note repeats when selecting a note
 			if (isUIModeActiveExclusively(UI_MODE_NOTES_PRESSED)) {
-				instrumentClipView.editNoteRepeat(offset);
+				if (const std::optional<project::RowAddress> row = held_note_row()) {
+					deluge::gui::shell_host::change_note_repeat(*row, offset);
+				}
 			}
 			// only allow euclidean while holding audition pad
 			else if (isUIModeActiveExclusively(UI_MODE_AUDITIONING)) {
-				instrumentClipView.commandEuclidean(offset);
+				if (const std::optional<project::RowAddress> row = note_edit::selected_row()) {
+					deluge::gui::shell_host::change_euclidean_events(*row, offset);
+				}
 			}
 		}
 		// If user not wanting to move a noteCode, they want to transpose the key
 		else if (!currentUIMode && outputType != OutputType::KIT) {
-			ActionResult result = instrumentClipView.commandTransposeKey(offset);
+			(void)deluge::gui::shell_host::transpose_clip_key({.clip_id = clip->id()}, offset);
 			// if we're in note editor transposing will the change note selected
 			// so we want to re-render the display to show the updated note
 			if (inNoteEditor()) {
@@ -2259,16 +2290,16 @@ ActionResult AutomationView::verticalEncoderAction(int32_t offset) {
 
 	// Or, if shift key is pressed
 	else if (Buttons::isShiftButtonPressed()) {
-		instrumentClipView.commandShiftColour(offset);
+		shift_colour(*clip, offset);
 	}
 
 	// If neither button is pressed, we'll do vertical scrolling
 	else {
 		if (isUIModeWithinRange(verticalScrollUIModes)) {
-			if ((!instrumentClipView.shouldIgnoreVerticalScrollKnobActionIfNotAlsoPressedForThisNotePress
+			if ((!note_edit::turns_blocked(note_edit::Axis::VERTICAL)
 			     || (!isUIModeActive(UI_MODE_NOTES_PRESSED) && !isUIModeActive(UI_MODE_AUDITIONING)))
 			    && (!(isUIModeActive(UI_MODE_NOTES_PRESSED) && inNoteEditor()))) {
-				instrumentClipView.scrollVertical(offset, false, modelStack);
+				deluge::gui::shell_host::scroll_note_rows({.clip_id = clip->id()}, offset);
 
 				// if we're in note editor scrolling vertically will change note selected
 				// so we want to re-render the display to show the updated note
@@ -2282,8 +2313,8 @@ ActionResult AutomationView::verticalEncoderAction(int32_t offset) {
 	return ActionResult::DEALT_WITH;
 }
 
-/// if we're entering note editor, we want the selected drum to be visible and in sync with lastAuditionedYDisplay
-/// so we'll check if the yDisplay of the selectedDrum is in sync with the lastAuditionedYDisplay
+/// if we're entering note editor, we want the selected drum to be visible and in sync with the selected row
+/// so we'll check if the yDisplay of the selectedDrum is in sync with the selected row
 /// if they're not in sync, we'll sync them up by performing a vertical scroll
 void AutomationView::potentiallyVerticalScrollToSelectedDrum(InstrumentClip* clip, Output* output) {
 	int32_t noteRowIndex;
@@ -2291,15 +2322,11 @@ void AutomationView::potentiallyVerticalScrollToSelectedDrum(InstrumentClip* cli
 	if (selectedDrum) {
 		NoteRow* noteRow = clip->getNoteRowForDrum(selectedDrum, &noteRowIndex);
 		if (noteRow) {
-			int32_t lastAuditionedYDisplayScrolled = instrumentClipView.lastAuditionedYDisplay + clip->yScroll;
-			if (noteRowIndex != lastAuditionedYDisplayScrolled) {
-				alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-				ModelStackWithTimelineCounter* modelStack =
-				    currentSong->setupModelStackWithCurrentClip(modelStackMemory);
+			int32_t selected_y_scrolled = views::clip_selected_row_y() + clip->yScroll;
+			if (noteRowIndex != selected_y_scrolled) {
+				int32_t yScrollAdjustment = noteRowIndex - selected_y_scrolled;
 
-				int32_t yScrollAdjustment = noteRowIndex - lastAuditionedYDisplayScrolled;
-
-				instrumentClipView.scrollVertical(yScrollAdjustment, false, modelStack);
+				deluge::gui::shell_host::scroll_note_rows({.clip_id = clip->id()}, yScrollAdjustment);
 			}
 		}
 	}
@@ -2350,10 +2377,7 @@ void AutomationView::modEncoderAction(int32_t whichModEncoder, int32_t offset) {
 	bool is_step_editing = isUIModeActive(UI_MODE_NOTES_PRESSED) || padSelectionOn;
 
 	if (is_step_editing) {
-		if ((instrumentClipView.numEditPadPresses > 0
-		     && ((int32_t)(instrumentClipView.timeLastEditPadPress + kEditPadHoldTime - AudioEngine::audioSampleTimer)
-		         < 0))
-		    || padSelectionOn) {
+		if (note_edit::held_long_enough() || padSelectionOn) {
 
 			if (automationEditorLayoutModControllable.automationModEncoderActionForSelectedPad(
 			        modelStackWithParam, whichModEncoder, offset, effectiveLength)) {
@@ -2379,7 +2403,7 @@ void AutomationView::modEncoderButtonAction(uint8_t whichModEncoder, bool on) {
 	// then we want to allow toggling with mod encoder buttons to change
 	// mod encoder selections or copy / paste
 	if (!inAutomationEditor()) {
-		instrumentClipView.modEncoderButtonAction(whichModEncoder, on);
+		views::clip_mod_encoder_button(whichModEncoder, on);
 		// if we're on automation overview, re-render because we want to show automated params
 		if (onAutomationOverview()) {
 			uiNeedsRendering(&automationView);
@@ -2499,13 +2523,21 @@ void AutomationView::selectEncoderAction(int8_t offset) {
 	else if (inNoteEditor()) {
 		// only allow adjusting probability / iterance while holding note
 		if (isUIModeActiveExclusively(UI_MODE_NOTES_PRESSED)) {
-			instrumentClipView.handleProbabilityOrIteranceEditing(offset, false);
+			if (const std::optional<project::NoteParam> param =
+			        deluge::gui::shell_host::probability_or_iterance_turn(offset)) {
+				deluge::gui::shell_host::change_notes(note_edit::note_targets(),
+				                                      {.param = *param, .offset = offset, .through_custom = false});
+			}
 			timeSelectKnobLastReleased = AudioEngine::audioSampleTimer;
 			probabilityChanged = true;
 		}
 		// only allow adjusting row probability / iterance while holding audition
 		else if (isUIModeActiveExclusively(UI_MODE_AUDITIONING)) {
-			instrumentClipView.handleProbabilityOrIteranceEditing(offset, true);
+			const std::optional<project::RowParam> param =
+			    deluge::gui::shell_host::probability_or_iterance_row_turn(offset);
+			if (const std::optional<project::RowAddress> row = note_edit::selected_row(); param && row) {
+				deluge::gui::shell_host::change_row(*row, {.param = *param, .offset = offset, .through_custom = false});
+			}
 			timeSelectKnobLastReleased = AudioEngine::audioSampleTimer;
 			probabilityChanged = true;
 		}
@@ -2636,7 +2668,7 @@ void AutomationView::selectGlobalParam(int32_t offset, Clip* clip) {
 		clip->selectedParam = deluge::bridge::pluginParamOf(kind, id);
 		clip->lastSelectedParamArrayPosition = idx;
 	}
-	automationParamType = AutomationParamType::PER_SOUND;
+	set_param_type(AutomationParamType::PER_SOUND);
 }
 
 // used with SelectEncoderAction to get the next synth or kit non-affect entire param
@@ -2708,7 +2740,7 @@ void AutomationView::selectNonGlobalParam(int32_t offset, Clip* clip) {
 			clip->lastSelectedParamArrayPosition = idx;
 		}
 	}
-	automationParamType = AutomationParamType::PER_SOUND;
+	set_param_type(AutomationParamType::PER_SOUND);
 }
 
 // iterate through the patch cable list to select the previous or next patch cable
@@ -2803,7 +2835,7 @@ void AutomationView::selectExpressionParam(int32_t offset, Clip* clip) {
 		id += kNumExpressionDimensions;
 	}
 	clip->selectedParam = deluge::bridge::pluginParamOf(params::Kind::EXPRESSION, id);
-	automationParamType = AutomationParamType::PER_SOUND;
+	set_param_type(AutomationParamType::PER_SOUND);
 }
 
 // used with SelectEncoderAction to get the next midi CC
@@ -2813,7 +2845,7 @@ void AutomationView::selectMIDICC(int32_t offset, Clip* clip) {
 	    onAutomationOverview() ? (offset > 0 ? kNumCCExpression - 1 : 0) : runtimePairOf(clip->selectedParam).index;
 	clip->selectedParam =
 	    deluge::project::midi_cc_param(((MIDIInstrument*)clip->output)->getNextSelectableCC(from, offset));
-	automationParamType = AutomationParamType::PER_SOUND;
+	set_param_type(AutomationParamType::PER_SOUND);
 }
 
 // used with SelectEncoderAction to get the next parameter in the list of parameters
@@ -2952,13 +2984,13 @@ void AutomationView::getLastSelectedGlobalParamArrayPosition(Clip* clip) {
 
 // called by melodic_instrument.cpp or kit.cpp
 void AutomationView::noteRowChanged(InstrumentClip* clip, NoteRow* noteRow) {
-	instrumentClipView.noteRowChanged(clip, noteRow);
+	views::clip_note_row_changed(clip, noteRow);
 }
 
 // called by playback_handler.cpp
 void AutomationView::notifyPlaybackBegun() {
 	if (!onArrangerView && getCurrentClip()->type != ClipType::AUDIO) {
-		instrumentClipView.reassessAllAuditionStatus();
+		views::clip_reassess_all_audition_status();
 	}
 }
 
@@ -2988,7 +3020,7 @@ void AutomationView::initParameterSelection(bool updateDisplay) {
 		}
 	}
 
-	automationParamType = AutomationParamType::PER_SOUND;
+	set_param_type(AutomationParamType::PER_SOUND);
 
 	// if we're going back to the Automation Overview, set the display to show "Automation Overview"
 	// and update the knob indicator levels to match the master FX button selected
@@ -3002,12 +3034,10 @@ void AutomationView::initParameterSelection(bool updateDisplay) {
 
 void AutomationView::endAutomationEditPadPresses() {
 	// Automation records contain value-pad rows, so do not reassess note audition for these rows.
-	for (int32_t i = 0; i < kEditPadPressBufferSize; i++) {
-		if (instrumentClipView.editPadPresses[i].isActive) {
-			instrumentClipView.endEditPadPress(i);
-		}
+	for (uint8_t i = 0; i < note_edit::kSlots; i++) {
+		views::clip_end_edit_pad_press(i);
 	}
-	instrumentClipView.checkIfAllEditPadPressesEnded();
+	views::clip_check_all_edit_pad_presses_ended();
 }
 
 // exit pad selection mode, reset pad press statuses
@@ -3087,7 +3117,7 @@ void AutomationView::selectParam(ModelStackWithAutoParam* modelStack, bool clipM
 		getLastSelectedParamArrayPosition(clip);
 	}
 
-	automationParamType = AutomationParamType::PER_SOUND;
+	set_param_type(AutomationParamType::PER_SOUND);
 }
 
 bool AutomationView::laneAwaitsCable(const ModelStackWithAutoParam* modelStack) {
@@ -3192,12 +3222,25 @@ bool AutomationView::inAutomationEditor() {
 }
 
 void AutomationView::setAutomationParamType() {
-	automationParamType = AutomationParamType::PER_SOUND;
+	AutomationParamType type = AutomationParamType::PER_SOUND;
 	if (!onArrangerView && !inAutomationEditor()) {
 		Clip* clip = getCurrentClip();
-		if (isNoteVelocityEditorShortcut(clip->lastSelectedParamShortcutX, clip->lastSelectedParamShortcutY)) {
-			automationParamType = AutomationParamType::NOTE_VELOCITY;
+		if (deluge::gui::shell_host::velocity_shortcut_at(clip->lastSelectedParamShortcutX,
+		                                                  clip->lastSelectedParamShortcutY)) {
+			type = AutomationParamType::NOTE_VELOCITY;
 		}
+	}
+	set_param_type(type);
+}
+
+void AutomationView::set_param_type(AutomationParamType type) {
+	automationParamType = type;
+	take_note_edits();
+}
+
+void AutomationView::take_note_edits() {
+	if (getRootUI() == this) {
+		note_edit::take(inNoteEditor() ? note_edit::Surface::AUTOMATION_NOTES : note_edit::Surface::AUTOMATION_PARAMS);
 	}
 }
 
@@ -3272,12 +3315,12 @@ void AutomationView::blinkShortcuts() {
 		resetPadSelectionShortcutBlinking();
 	}
 	if (inNoteEditor()) {
-		if (!instrumentClipView.noteRowBlinking) {
-			instrumentClipView.blinkSelectedNoteRow();
+		if (!note_edit::blinking()) {
+			views::clip_blink_selected_row();
 		}
 	}
 	else {
-		instrumentClipView.resetSelectedNoteRowBlinking();
+		views::clip_reset_selected_row_blinking();
 	}
 }
 
@@ -3286,7 +3329,7 @@ void AutomationView::resetShortcutBlinking() {
 	resetParameterShortcutBlinking();
 	resetInterpolationShortcutBlinking();
 	resetPadSelectionShortcutBlinking();
-	instrumentClipView.resetSelectedNoteRowBlinking();
+	views::clip_reset_selected_row_blinking();
 }
 
 // created this function to undo any existing parameter shortcut blinking so that it doesn't get

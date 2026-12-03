@@ -1,0 +1,71 @@
+# The automation note-velocity editor entered from the instrument clip view: an audition pad held and the velocity
+# shortcut pad (15,1) pressed. On the synth clip (notes on three rows, (2,1), (5,3) and (9,5)) with the audition pad
+# (17,3) held, then released in the editor, then CLIP from the editor back to the clip view; CLIP from the clip view
+# opens the automation overview and CLIP again returns. Then KIT makes the boot clip a kit (the select encoder loads
+# kit 001) with notes on its first three rows, and the same entry runs with drum row 1 auditioned with AFFECT ENTIRE
+# off and with it on. Every snapshot has a 1 s window (blinks).
+# card: content/bare.img
+100   snapshot boot
+1200  pad 2 1 down
+1240  pad 2 1 up
+1500  pad 5 3 down
+1540  pad 5 3 up
+1800  pad 9 5 down
+1840  pad 9 5 up
+3100  snapshot notes
+4200  pad 17 3 down
+4500  pad 15 1 down
+4540  pad 15 1 up
+5800  snapshot synth_editor
+6900  pad 17 3 up
+8200  snapshot synth_audition_released
+9300  button Clip down
+9320  button Clip up
+10600 snapshot synth_back
+11700 button Clip down
+11720 button Clip up
+13000 snapshot synth_overview
+14100 button Clip down
+14120 button Clip up
+15400 snapshot synth_clip_view
+16500 button Kit down
+16520 button Kit up
+18800 encoder Select +1
+24100 snapshot kit
+25200 pad 3 0 down
+25240 pad 3 0 up
+25500 pad 3 1 down
+25540 pad 3 1 up
+25800 pad 3 2 down
+25840 pad 3 2 up
+27100 snapshot kit_notes
+28200 pad 17 1 down
+28500 pad 15 1 down
+28540 pad 15 1 up
+29800 snapshot kit_editor
+30900 pad 17 1 up
+32200 snapshot kit_audition_released
+33300 button Clip down
+33320 button Clip up
+34600 snapshot kit_back
+35700 button AffectEntire down
+35720 button AffectEntire up
+37000 snapshot entire_on
+38100 pad 17 1 down
+38400 pad 15 1 down
+38440 pad 15 1 up
+39700 snapshot entire_editor
+40800 pad 17 1 up
+42100 snapshot entire_audition_released
+43200 button Clip down
+43220 button Clip up
+44500 snapshot entire_back
+45600 button AffectEntire down
+45620 button AffectEntire up
+46900 snapshot entire_off
+48000 button Clip down
+48020 button Clip up
+49300 snapshot kit_overview
+50400 button Clip down
+50420 button Clip up
+51700 snapshot kit_clip_view

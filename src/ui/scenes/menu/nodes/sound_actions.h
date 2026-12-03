@@ -36,7 +36,7 @@
 /// @note **`sequence::Direction` is transcribed as far as this layer reaches.** Legacy resolves an *individual note
 ///       row* first (`Direction::getIndividualNoteRow` in `origin/main:src/deluge/gui/menu_item/sequence/direction.h`):
 ///       on a kit row it asks the clip for the selected drum's note row, which is model work this context can do; off a
-///       kit it consults `soundEditor.selectedNoteRow` and `instrumentClipView.lastAuditionedYDisplay`, both UI state
+///       kit it consults `soundEditor.selectedNoteRow` and the clip views' selected row, both UI state
 ///       `src/ui/scenes` may not read, and creates a note row if none exists. The hooks below do the kit arm and
 ///       legacy's own no-note-row fallback (the clip's `sequenceDirectionMode`, as `Direction::readCurrentValue` and
 ///       `Direction::writeCurrentValue` do), and the audition arm belongs to the `NoteClipScene`. The option list is

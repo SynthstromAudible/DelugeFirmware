@@ -469,7 +469,7 @@ Result KeyboardScene::button(const UiEvent& event, const UiContext& ctx) {
 		// Released unused, with nothing else going on: back to the clip's own view.
 		if (!event.on && !keyboard_used_ && !auditioning() && !scale_held_ && ports_->root_views != nullptr) {
 			if (ctx_.clip.on_automation) {
-				ports_->root_views->to_automation();
+				ports_->root_views->to_automation(deluge::ui::scenes::bind::AutomationEntry{});
 			}
 			else {
 				ports_->root_views->to_instrument_clip();

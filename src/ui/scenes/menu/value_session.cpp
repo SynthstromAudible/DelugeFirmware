@@ -21,7 +21,7 @@
 #include "ui/scenes/menu/value_session.h"
 
 #include "ui/scenes/menu/nodes/nodes.h"
-#include "ui/scenes/menu/note_bridge.h"
+#include "ui/scenes/services/note_edit_session.h"
 
 #include "base/notify/dirty_set.h"
 #include "ui/scenes/menu/bindings.h"
@@ -65,7 +65,8 @@ void read_value_again(MenuContext& ctx, MenuState& st, const Node& node) {
 void ValueSession::begin(MenuCore core, const Node* value) {
 	value_ = value;
 	if (value == &nodes::sequence_direction && !core.ctx.is_kit) {
-		core.ctx.selected_note_row = note_bridge() != nullptr && note_bridge()->row_auditioning();
+		core.ctx.selected_note_row =
+		    core.ctx.ports.note_session != nullptr && core.ctx.ports.note_session->auditioning();
 	}
 }
 

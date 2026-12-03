@@ -122,6 +122,10 @@ public:
 	Error clone(ModelStackWithTimelineCounter* modelStack, bool shouldFlattenReversing = false,
 	            uint32_t clone_id = 0) const override;
 	NoteRow* createNewNoteRowForYVisual(int32_t, Song* song);
+	/// @brief A new row for @p pitch, which has none: in a scale-mode clip a pitch outside the scale gets a row of its
+	///        own, an accidental, never the in-scale row it is drawn on.
+	/// @return The new row; null when RAM is short.
+	NoteRow* create_note_row_for_pitch(int32_t pitch);
 	int32_t getYVisualFromYNote(int32_t, Song* song);
 	int32_t getYNoteFromYVisual(int32_t, Song* song);
 	int32_t getYNoteFromYDisplay(int32_t yDisplay, Song* song);

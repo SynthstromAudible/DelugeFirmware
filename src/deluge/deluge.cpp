@@ -97,7 +97,6 @@
 #include <stdlib.h>
 
 #include "gui/ui/shell_guest_services.h"
-#include "gui/ui/shell_note_bridge.h"
 #include "gui/ui/shell_notification_sink.h"
 #include "gui/ui/shell_slice_ops.h"
 #include "model/project_bridge/topology_bridge.h"
@@ -693,11 +692,6 @@ static void deluge_boot(const DelugeBoard* board) {
 	// static-initialisation order rather than a guarantee, and `MenuScene::save_state`,
 	// `restore_state` and the shortcut-pad jump silently do nothing on an unnumbered tree.
 	(void)deluge::ui::scenes::assigned_node_ids();
-
-	// Install the note bridge: function pointers onto `instrumentClipView`'s note and note-row
-	// state, so `src/ui/scenes` reaches it without an include. It holds no `Song`, so it has no
-	// ordering constraint of its own (see `shell_note_bridge.h`).
-	deluge::gui::ui::wireShellNoteBridge();
 
 	// Install the slicer's host: `SlicerScene`'s slices, performed with `SliceCore`.
 	deluge::gui::ui::wireShellSliceOps();

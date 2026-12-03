@@ -1,0 +1,63 @@
+/// @file
+/// @brief Which view a clip opens in, its transition frame drawn by that destination's body, and the clip
+///        navigation's time window every body answers.
+
+#include "gui/ui/shell_host/clip_frames.h"
+
+#include "definitions_cxx.hpp"
+#include "gui/views/instrument_clip_view.h"
+#include "hid/led/pad_leds.h"
+#include "model/clip/clip.h"
+#include "model/clip/instrument_clip.h"
+#include "model/song/song.h"
+
+#include <cstring>
+
+namespace deluge::gui::shell_host {
+
+ClipDestination clip_destination(project::ClipAddress clip) {
+	const ::Clip* const found = currentSong != nullptr ? currentSong->clipForId(clip.clip_id) : nullptr;
+	if (found == nullptr) {
+		return ClipDestination::INSTRUMENT_CLIP;
+	}
+	if (found->type == ClipType::INSTRUMENT && static_cast<const ::InstrumentClip*>(found)->onKeyboardScreen) {
+		return ClipDestination::KEYBOARD;
+	}
+	if (found->onAutomationClipView) {
+		return ClipDestination::AUTOMATION;
+	}
+	return found->type == ClipType::AUDIO ? ClipDestination::AUDIO_CLIP : ClipDestination::INSTRUMENT_CLIP;
+}
+
+std::optional<ClipFrame> clip_transition_frame(project::ClipAddress clip, FrameUse use) {
+	if (currentSong == nullptr) {
+		return std::nullopt;
+	}
+	const ::Clip* const found = currentSong->clipForId(clip.clip_id);
+	if (found == nullptr || found != currentSong->getCurrentClip()) {
+		return std::nullopt;
+	}
+	switch (clip_destination(clip)) {
+	case ClipDestination::KEYBOARD:
+		return keyboard_frame(clip, use);
+	case ClipDestination::AUTOMATION:
+		return automation_frame(clip, use);
+	case ClipDestination::AUDIO_CLIP:
+		return audio_clip_frame(clip, use);
+	case ClipDestination::INSTRUMENT_CLIP:
+		break;
+	}
+	return instrument_clip_frame(clip, use);
+}
+
+void copy_image_into_store() {
+	std::memcpy(PadLEDs::imageStore[1], PadLEDs::image, sizeof(PadLEDs::image));
+	std::memcpy(PadLEDs::occupancyMaskStore[1], PadLEDs::occupancyMask, sizeof(PadLEDs::occupancyMask));
+}
+
+ClipTimeWindow clip_time_window() {
+	// The instrument clip view's columns are the clip navigation's: its scroll and zoom, triplets included.
+	return {.start = instrumentClipView.getPosFromSquare(0), .end = instrumentClipView.getPosFromSquare(kDisplayWidth)};
+}
+
+} // namespace deluge::gui::shell_host

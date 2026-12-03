@@ -15,6 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include "gui/ui/note_edit_seam.h"
 #include "gui/ui/notify_drain.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/root_ui.h"
@@ -110,6 +111,15 @@ public:
 };
 
 EmptyStackUI emptyStackUI;
+
+/// @brief The root is about to change: the outgoing root's note surface goes with it, and the incoming clip view takes
+///        its own as it opens.
+void give_up_root_surface() {
+	namespace note_edit = deluge::gui::ui::note_edit;
+	if (const std::optional<note_edit::Surface> root = note_edit::root_surface()) {
+		note_edit::give_up(*root);
+	}
+}
 } // namespace
 
 /**
@@ -133,6 +143,11 @@ bool changeUIAtLevel(UI* newUI, int32_t level) {
 	UI* oldUI = getCurrentUI();
 	UI* oldRootUI = uiNavigationHierarchy[level];
 	int32_t oldNumUIs = numUIsOpen;
+	const std::optional<deluge::gui::ui::note_edit::Surface> oldRootSurface =
+	    deluge::gui::ui::note_edit::root_surface();
+	if (level == 0) {
+		give_up_root_surface();
+	}
 	uiNavigationHierarchy[level] = newUI;
 	numUIsOpen = level + 1;
 
@@ -143,6 +158,9 @@ bool changeUIAtLevel(UI* newUI, int32_t level) {
 	if (!success) {
 		numUIsOpen = oldNumUIs;
 		uiNavigationHierarchy[level] = oldRootUI;
+		if (level == 0 && oldRootSurface.has_value()) {
+			deluge::gui::ui::note_edit::take(*oldRootSurface); // the old root is back, with its note surface
+		}
 		PadLEDs::reassessGreyout();
 		oldUI->focusRegained();
 	}
@@ -153,6 +171,7 @@ bool changeUIAtLevel(UI* newUI, int32_t level) {
 // performanceView, etc.
 void changeRootUI(UI* newUI) {
 	newUI = newUI->getUI();
+	give_up_root_surface();
 	uiNavigationHierarchy[0] = newUI;
 	numUIsOpen = 1;
 
@@ -168,6 +187,7 @@ void changeRootUI(UI* newUI) {
 // Only called when setting up blank song, so don't worry about this
 void setRootUILowLevel(UI* newUI) {
 	newUI = newUI->getUI();
+	give_up_root_surface();
 	uiNavigationHierarchy[0] = newUI;
 	numUIsOpen = 1;
 	PadLEDs::reassessGreyout();
@@ -212,6 +232,7 @@ bool rootUIIsClipMinderScreen() {
 
 void swapOutRootUILowLevel(UI* newUI) {
 	newUI = newUI->getUI();
+	give_up_root_surface();
 	uiNavigationHierarchy[0] = newUI;
 }
 
@@ -326,6 +347,7 @@ void nullifyUIs() {
 		uiTeardownHook();
 	}
 	numUIsOpen = 0;
+	give_up_root_surface();
 	doesOLEDNeedRendering = false;
 }
 

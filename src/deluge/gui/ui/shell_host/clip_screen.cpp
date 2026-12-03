@@ -193,36 +193,11 @@ public:
 			return {};
 		}
 		Output& output = *clip->output;
-		int32_t channel = 0;
-		int32_t suffix = -1;
-		if (output.type == OutputType::MIDI_OUT) {
-			suffix = static_cast<MIDIInstrument&>(output).channelSuffix;
-		}
-		if (output.type == OutputType::MIDI_OUT || output.type == OutputType::CV) {
-			channel = static_cast<NonAudioInstrument&>(output).getChannel();
-		}
+		const int32_t channel = output.type == OutputType::MIDI_OUT || output.type == OutputType::CV
+		                            ? static_cast<NonAudioInstrument&>(output).getChannel()
+		                            : 0;
 		type_ = getOutputTypeName(output.type, channel);
-		if (!output.name.empty()) {
-			name_ = output.name.c_str();
-		}
-		else if (output.type == OutputType::MIDI_OUT) {
-			char buffer[12];
-			if (channel < 16) {
-				slotToString(channel + 1, suffix, buffer, 1);
-				name_ = buffer;
-			}
-			else {
-				name_ = channel == MIDI_CHANNEL_MPE_LOWER_ZONE   ? "Lower"
-				        : channel == MIDI_CHANNEL_MPE_UPPER_ZONE ? "Upper"
-				                                                 : "Transpose";
-			}
-		}
-		else if (output.type == OutputType::CV) {
-			name_ = channel < both ? std::to_string(channel + 1) : std::string{"1 and 2"};
-		}
-		else {
-			name_.clear();
-		}
+		name_ = output_display_name(output);
 		info_ = clip->name.empty() ? "Section " + std::to_string(clip->section() + 1)
 		                           : std::to_string(clip->section() + 1) + ": " + clip->name.c_str();
 		return {.type_text = type_, .name = name_, .info = info_};

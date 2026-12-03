@@ -18,6 +18,7 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -166,8 +167,12 @@ struct PresetRequest {
 	///        `doPresetNavigation` moves by the detents that piled up while it read and loaded. Set by
 	///        `InstrumentLoad::request`.
 	bool behindLoad{};
-	bool doBlink{};     ///< Navigate and ViewChangeType/SessionRowsChangeType: whether the redrawn name
-	                    ///< should blink.
+	bool doBlink{}; ///< Navigate and ViewChangeType/SessionRowsChangeType: whether the redrawn name
+	                ///< should blink.
+	/// @brief ArrangerNewInstrument only: the place in the song's track order the new track takes, 0 first (it then
+	///        shows on the row below the first track, the arrangement scrolling one row to keep the others still),
+	///        the song's track count last. 16 bits, so it sits in the padding after the flags.
+	int16_t track_place{};
 	int32_t yPressed{}; ///< The view row the gesture was made on, captured before any yield.
 	int32_t xPressed{}; ///< SessionNewTrack only: the pad column the gesture was made on.
 	/// @brief ArrangerNewInstrument only: the audition-pad row the press physically landed on, BEFORE
@@ -212,6 +217,11 @@ struct PresetRequest {
 	///       stable across the op's yields as a Song-owned one.
 	UI* renderUi{};
 };
+
+// The place rides in the padding after the two flags: the flags and the place share the one word after `offset`, as
+// the flags alone did, so a request is no larger for it on any target.
+static_assert(offsetof(PresetRequest, doBlink) < offsetof(PresetRequest, track_place));
+static_assert(offsetof(PresetRequest, yPressed) == offsetof(PresetRequest, offset) + 2 * sizeof(int32_t));
 
 /// @brief Which walker an acquisition's walk runs. InstrumentLoad ticks it on the interaction tier.
 enum class AcquireWalk : uint8_t {

@@ -122,8 +122,13 @@ public:
 	/// @param event A widget-owned shape.
 	/// @return True when the render will consume it.
 	bool owns(const deluge::ui::shell::UiEvent& event) const override;
+	/// @brief Enter at @p id; a menu stacked at the note editor's or note-row editor's root lays that editor's note
+	///        surface over the root from the start of the entry (`ctx.ports.note_session`), and lifts it if the entry
+	///        is refused.
 	bool on_enter(const deluge::ui::shell::SceneId& id) override;
 	void on_resume() override;
+	/// @brief Off the stack: the note surface the menu laid lifts.
+	void on_exit() override;
 	/// @brief Select acts on its release, as `SoundEditor::buttonAction` does
 	/// (`origin/main:src/deluge/gui/ui/sound_editor.cpp`).
 	/// @return True.
@@ -541,6 +546,12 @@ public:
 	std::string_view page_title(NodeText& scratch) const { return menu::page_title(ctx_, st_, scratch); }
 
 private:
+	/// @brief `on_enter`'s landing on @p id, with the note surface already laid.
+	bool enter(const deluge::ui::shell::SceneId& id);
+	/// @brief While stacked at the note editor's or note-row editor's root, that editor takes note edits over the root.
+	void lay_note_surface();
+	/// @brief The surface `lay_note_surface` laid for the context now installed gives note edits up.
+	void lift_note_surface();
 	/// @brief Whether the SHIFT shortcut overlay shows (`shortcut_overlay.h`).
 	bool overlay_up() const { return overlay_shown(ctx_, visit_.shift_held); }
 	/// @brief `after_render`'s navigation and its other arms, before the tick's transition is filed.
@@ -648,6 +659,8 @@ private:
 	KitGlobalShortcutFn kit_global_shortcut_source_ = nullptr;
 	/// @brief The host's hook, run on every change of the context (`set_context_adopted_hook`).
 	void (*context_adopted_hook_)() = nullptr;
+	/// @brief On a scene stack: from an accepted `on_enter` (or a resume) to `on_exit`.
+	bool stacked_ = false;
 	/// @brief The host's write after a jump from a scene over the menu (`set_reentry_hook`).
 	void (*reentry_hook_)() = nullptr;
 	/// @brief The host's UI-mode gates (`set_host_mode_gates`); unset, the menu's own learn mode alone gates.

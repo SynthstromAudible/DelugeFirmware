@@ -4,10 +4,9 @@
 ///        leaves apiece (minus the row family's velocity, which legacy never gave a row), and the
 ///        two custom-iterance pages a select press on either family's iterance leaf can chain to.
 ///
-/// Each row cites its legacy object in `origin/main:src/deluge/gui/ui/menus.cpp`. All state
-/// lives behind `instrumentClipView`, reached through `NoteBridge` (`ui/scenes/menu/note_bridge.h`)
-/// rather than any model read here -- every hook below calls `note_bridge()` and nothing
-/// else.
+/// Each row cites its legacy object in `origin/main:src/deluge/gui/ui/menus.cpp`. Every hook below reads what it
+/// edits from the shell's note-edit session (`ctx.ports.note_session`: the leftmost note target, the selected row) and
+/// reads and writes it through the note-edit port (`ctx.ports.note_edits`), and nothing else.
 ///
 // clang-format off
 /// | node | legacy global | legacy class | kind |
@@ -39,12 +38,12 @@
 /// @note **The two guards.** `permitted_note`/`permitted_row` port
 ///       `note::SelectedNote::selectEncoderActionIsPermitted()`
 ///       (`origin/main:src/deluge/gui/menu_item/note/selected_note.h`) and `note_row::SelectedNoteRow`'s twin
-///       (`origin/main:src/deluge/gui/menu_item/note_row/selected_note_row.h`): each tests the bridge's own selection
-///       predicate and, on refusal, raises legacy's own popup text -- `"Select Note"` / `"Select Row"`, literally
-///       legacy's (`origin/main:src/deluge/gui/menu_item/note/selected_note.h`, `SelectedNoteRow::shouldEnterSubmenu`
-///       in `origin/main:src/deluge/gui/menu_item/note_row/selected_note_row.h`). Every leaf of its family carries the
-///       guard **except** the step toggles: `IteranceStepToggle` derives from `Toggle`, not
-///       `SelectedNote`/`SelectedNoteRow`, and overrides no permission hook
+///       (`origin/main:src/deluge/gui/menu_item/note_row/selected_note_row.h`): each tests the session for something to
+///       edit (a note target, a held audition) and, on refusal, raises legacy's own popup text -- `"Select Note"` /
+///       `"Select Row"`, literally legacy's (`origin/main:src/deluge/gui/menu_item/note/selected_note.h`,
+///       `SelectedNoteRow::shouldEnterSubmenu` in `origin/main:src/deluge/gui/menu_item/note_row/selected_note_row.h`).
+///       Every leaf of its family carries the guard **except** the step toggles: `IteranceStepToggle` derives from
+///       `Toggle`, not `SelectedNote`/`SelectedNoteRow`, and overrides no permission hook
 ///       (`origin/main:src/deluge/gui/menu_item/note/iterance_step_toggle.h`,
 ///       `origin/main:src/deluge/gui/menu_item/note_row/iterance_step_toggle.h`).
 ///
@@ -81,8 +80,8 @@
 ///       `noteRowEditorRootMenu` (`origin/main:src/deluge/gui/ui/menus.cpp`) lists `sequenceDirectionMenu`,
 ///       `noteRowProbabilityMenu`, `noteRowIteranceMenu`, `noteRowFillMenu` -- four children, no
 ///       row-velocity item exists anywhere in `gui/menu_item/note_row/`. `sequence_direction` is
-///       `nodes/sound_actions.h`'s existing node, reused here unchanged: its own note-row bridge
-///       path is not this file's to edit.
+///       `nodes/sound_actions.h`'s existing node, reused here unchanged: its note-row arm
+///       (`bindings.cpp`'s `read_sequence_direction`) reads the selected row through the same port.
 
 #include "project/iterance.h"
 #include "project/note_probability.h"
@@ -102,7 +101,7 @@ bool permitted_row(const MenuContext& ctx);
 /// @}
 
 /// @name The three bespoke value texts, shared by the note and note-row families:
-///       neither depends on which bridge half produced the value, only on the value and which
+///       neither depends on which family produced the value, only on the value and which
 ///       caller is asking. Bodies in the `.cpp`.
 /// @{
 ValueText value_text_probability(const MenuContext& ctx, int32_t value, ValueTextUse use, std::span<char> out);
@@ -121,7 +120,7 @@ ValueText leaf_text_iterance(const MenuContext& ctx, int32_t value, ValueTextUse
 // -------------------------------------------------------------------------------------------
 // The note editor. Hook bodies in the `.cpp`, except the two select-chain functions (see the
 // file-level note). `.cpp` shares one body per hook kind between the note and note-row families
-// (a small `NoteBridge` member-pointer accessor); only the sixteen distinct exported symbols below
+// (a small per-family table of read, write and target test); only the sixteen distinct exported symbols below
 // -- one address per step, for `Node`'s function-pointer fields -- are per-family.
 // -------------------------------------------------------------------------------------------
 
@@ -132,14 +131,13 @@ void adjust_note_probability(const MenuContext& ctx, int32_t offset);
 int32_t get_note_iterance(const MenuContext& ctx);
 void adjust_note_iterance(const MenuContext& ctx, int32_t offset);
 
-/// @brief `get_note_iterance(ctx) == deluge::project::kCustomIterancePreset`, null-bridge-safe -- what
+/// @brief `get_note_iterance(ctx) == deluge::project::kCustomIterancePreset`, false with no port -- what
 ///        `chain_note_iterance` needs. A thin wrapper rather than inlining the check in
 ///        `chain_note_iterance` itself (see that function's own note on why it is declared in this
-///        header rather than the `.cpp`): `note_bridge()` is only reachable from the `.cpp`, and it
-///        has to be null-safe there because `tables_3_spec.cpp`'s whole-tree "never lets a
-///        select_chain hook name a node outside its own chain_targets" sweep calls every reachable
-///        node's `select_chain` -- this one included -- with no bridge installed at all (that spec
-///        validates the whole sound tree; it never touches the note family).
+///        header rather than the `.cpp`): the reads live in the `.cpp`, and they answer nothing without a port
+///        because `tables_3_spec.cpp`'s whole-tree "never lets a select_chain hook name a node outside its own
+///        chain_targets" sweep calls every reachable node's `select_chain` -- this one included -- with no note
+///        port in its contexts (that spec validates the whole sound tree; it never touches the note family).
 bool note_iterance_is_custom(const MenuContext& ctx);
 int32_t get_note_fill(const MenuContext& ctx);
 void adjust_note_fill(const MenuContext& ctx, int32_t offset);
@@ -151,7 +149,7 @@ int32_t get_note_row_probability(const MenuContext& ctx);
 void adjust_note_row_probability(const MenuContext& ctx, int32_t offset);
 int32_t get_note_row_iterance(const MenuContext& ctx);
 
-/// @brief `get_note_row_iterance(ctx) == deluge::project::kCustomIterancePreset`, null-bridge-safe. See
+/// @brief `get_note_row_iterance(ctx) == deluge::project::kCustomIterancePreset`, false with no port. See
 ///        `note_iterance_is_custom`'s own doc.
 bool note_row_iterance_is_custom(const MenuContext& ctx);
 void adjust_note_row_iterance(const MenuContext& ctx, int32_t offset);
@@ -279,7 +277,7 @@ inline constexpr Node note_editor_root =
     submenu(sid(deluge::l10n::String::STRING_FOR_NOTE_EDITOR), kNoteEditorChildren, Layout::Horizontal);
 
 // -------------------------------------------------------------------------------------------
-// The note-row editor. Same shape, through the row half of the bridge.
+// The note-row editor. Same shape, on the selected row.
 // -------------------------------------------------------------------------------------------
 
 inline constexpr Node note_row_iterance_divisor =

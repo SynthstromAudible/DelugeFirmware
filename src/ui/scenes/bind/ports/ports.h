@@ -6,9 +6,12 @@
 
 #include "ui/controls/facts.h"
 #include "ui/controls/sink.h"
+#include "ui/scenes/bind/ports/arrangement_rows.h"
+#include "ui/scenes/bind/ports/arrangement_scroll.h"
 #include "ui/scenes/bind/ports/audio_facts.h"
 #include "ui/scenes/bind/ports/card_actions.h"
 #include "ui/scenes/bind/ports/card_facts.h"
+#include "ui/scenes/bind/ports/clip_commands.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/bind/ports/clip_notes.h"
@@ -25,6 +28,9 @@
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/midi_devices.h"
 #include "ui/scenes/bind/ports/midi_feedback.h"
+#include "ui/scenes/bind/ports/note_edits.h"
+#include "ui/scenes/bind/ports/note_row_edits.h"
+#include "ui/scenes/bind/ports/note_writes.h"
 #include "ui/scenes/bind/ports/pattern_load.h"
 #include "ui/scenes/bind/ports/performance_layouts.h"
 #include "ui/scenes/bind/ports/performance_params.h"
@@ -43,6 +49,7 @@
 #include "ui/scenes/bind/ports/sound_facts.h"
 #include "ui/scenes/bind/ports/sound_writes.h"
 #include "ui/scenes/bind/ports/take_actions.h"
+#include "ui/scenes/bind/ports/track_audition.h"
 #include "ui/scenes/bind/ports/track_edits.h"
 #include "ui/scenes/bind/ports/track_facts.h"
 #include "ui/scenes/bind/ports/transport.h"
@@ -51,6 +58,10 @@
 #include "ui/scenes/bind/ports/view_actions.h"
 #include "ui/scenes/bind/ports/waveforms.h"
 #include "ui/scenes/bind/ports/write_sink.h"
+
+namespace deluge::ui::scenes::services {
+class NoteEditSession;
+}
 
 namespace deluge::ui::scenes::bind {
 
@@ -105,6 +116,16 @@ struct Ports {
 	SessionEdits* session_edits{nullptr};             ///< the session's clip creation, cloning, removal and conversion
 	TrackEdits* track_edits{nullptr};                 ///< a track's type, preset and colour
 	SessionMenus* session_menus{nullptr};             ///< the session's clip menus' actions
+	NoteEdits* note_edits{nullptr};                   ///< a note's and a row's own params
+	NoteRowEdits* note_row_edits{nullptr};            ///< the held-audition row edits
+	NoteWrites* note_writes{nullptr};                 ///< note placement: place, remove, tail and length, nudge, moves
+	ClipCommands* clip_commands{nullptr};             ///< the clip screen's commands beyond ClipEdits
+	const ArrangementRows* arrangement{nullptr};      ///< the arrangement's tracks and instances
+	ArrangementScroll* arrangement_scroll{nullptr};   ///< the arrangement's navigation and follow mode, written
+	TrackAudition* track_audition{nullptr};           ///< a track's audition from its arrangement row
+	/// @brief The shell's one note-edit session. Not a port: the shared state every note surface reads and writes,
+	///        which the host owns and hands every scene with the ports.
+	services::NoteEditSession* note_session{nullptr};
 	/// @brief Whether every port the bind dispatch reads (audio, sound, tracks and controls) is present.
 	/// @return True when all four are non-null.
 	[[nodiscard]] bool has_bind_ports() const {

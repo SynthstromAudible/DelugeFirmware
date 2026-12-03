@@ -14,7 +14,9 @@
 
 #include "cppspec.hpp"
 
+#include <expected>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "support/spec_main.h"
@@ -22,6 +24,7 @@
 namespace ss = deluge::ui::test::session;
 namespace bind = deluge::ui::scenes::bind;
 using deluge::project::ClipAddress;
+using deluge::project::TrackId;
 using deluge::project::TrackKind;
 using deluge::ui::scenes::bind::EditRefusal;
 using deluge::ui::scenes::services::TrackOps;
@@ -36,7 +39,7 @@ int refusal_of(const std::expected<void, EditRefusal>& r) {
 	return r ? -1 : static_cast<int>(r.error());
 }
 
-/// @brief Records every call as a line.
+/// @brief Records every call as a line; the track-addressed members answer as the host does when nothing refuses.
 struct RecordingTracks final : bind::TrackEdits {
 	std::vector<std::string> calls;
 	std::expected<void, EditRefusal> change_type(ClipAddress c, TrackKind k) override {
@@ -52,6 +55,35 @@ struct RecordingTracks final : bind::TrackEdits {
 	void shift_track_colour(uint32_t output, int8_t offset, bool fine) override {
 		calls.push_back("colour " + std::to_string(output) + " " + std::to_string(offset) + (fine ? " fine" : ""));
 	}
+	std::expected<void, EditRefusal> create_track(int32_t place) override {
+		calls.push_back("create " + std::to_string(place));
+		return std::unexpected{EditRefusal::Pending};
+	}
+	std::expected<void, EditRefusal> change_track_type(TrackId t, TrackKind k) override {
+		calls.push_back("track type " + id(t) + " " + std::to_string(static_cast<int>(k)));
+		return {};
+	}
+	void open_track_preset_browser(TrackId t, TrackKind k) override {
+		calls.push_back("track browser " + id(t) + " " + std::to_string(static_cast<int>(k)));
+	}
+	void step_track_preset(TrackId t, int8_t offset) override {
+		calls.push_back("track preset " + id(t) + " " + std::to_string(offset));
+	}
+	std::expected<void, EditRefusal> convert_track_to_audio(TrackId t) override {
+		calls.push_back("audio " + id(t));
+		return {};
+	}
+	bool move_track(TrackId t, int8_t direction) override {
+		calls.push_back("move " + id(t) + " " + std::to_string(direction));
+		return true;
+	}
+	std::expected<void, EditRefusal> delete_track(TrackId t) override {
+		calls.push_back("delete " + id(t));
+		return {};
+	}
+
+private:
+	static std::string id(TrackId t) { return std::to_string(std::to_underlying(t)); }
 };
 
 } // namespace
@@ -106,6 +138,21 @@ describe track_ops("scenes/session the host's TrackEdits and TrackOps", $ {
 		ops.colour_turn(9, 2, false);
 		expect(recording.calls)
 		    .to_equal(std::vector<std::string>{"type 4 1", "browser 4 1", "type 4 2", "preset 4 -1", "colour 9 2"});
+	});
+
+	it("records the track-addressed members through the port, as a lane's spec reads them", _ {
+		RecordingTracks recording;
+		bind::TrackEdits& tracks = recording;
+		expect(refusal_of(tracks.create_track(2))).to_equal(static_cast<int>(EditRefusal::Pending));
+		(void)tracks.change_track_type(TrackId{7}, TrackKind::KIT);
+		tracks.open_track_preset_browser(TrackId{7}, TrackKind::SYNTH);
+		tracks.step_track_preset(TrackId{7}, 1);
+		(void)tracks.convert_track_to_audio(TrackId{7});
+		expect(tracks.move_track(TrackId{7}, -1)).to_equal(true);
+		(void)tracks.delete_track(TrackId{7});
+		expect(recording.calls)
+		    .to_equal(std::vector<std::string>{"create 2", "track type 7 1", "track browser 7 0", "track preset 7 1",
+		                                       "audio 7", "move 7 -1", "delete 7"});
 	});
 });
 // clang-format on

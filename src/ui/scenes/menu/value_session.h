@@ -48,7 +48,7 @@ public:
 	/// Taken where the item begins: a re-root, a row press, and a horizontal column gaining focus. Legacy's horizontal
 	/// page also re-takes it on the way back from the item and after each column move (`HorizontalMenu::beginSession`
 	/// and `selectEncoderAction` -> `focusChild`); Play Direction is a column only in the note-row editor, whose root
-	/// answers for the latch (`bindings.cpp`'s `note_row_bridge_direction`), so those re-takes change nothing.
+	/// answers for the latch (`bindings.cpp`'s `direction_row`), so those re-takes change nothing.
 	void begin(MenuCore core, const Node* value);
 	/// @brief The value the last render's session began on (`focused_value`); a change is a new session.
 	const Node* value() const { return value_; }

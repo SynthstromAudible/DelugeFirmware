@@ -25,6 +25,8 @@
 #include "gui/ui/load/preset_acquirer.h"
 #include "gui/ui/load_browsers.h"
 #include "gui/ui/rename/rename_output_ui.h"
+#include "gui/ui/shell_host/clip_frames.h"
+#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
@@ -91,6 +93,7 @@
 #include "util/string.h"
 #include "util/try.h"
 #include <algorithm>
+#include <cassert>
 #include <cstdint>
 #include <iterator>
 #include <new>
@@ -104,8 +107,12 @@ PLACE_SDRAM_BSS ArrangerView arrangerView{};
 
 namespace {
 
-/// @return The track @p output plays.
+/// @return The track @p output plays. Every output on the current song's list has its id: `Song::addOutput`,
+///         `Song::replaceInstrument` and `Song::replaceOutputLowLevel` give an output its id as it joins the list
+///         (`Song::adoptOutput`, or a minted id), and a song being read gets its ids (`Song::assignMissingIds`, in
+///         `Song::readFromFile`) before it is current.
 [[nodiscard]] deluge::project::TrackId track_of(const Output& output) {
+	assert(output.id().has_value() && "an output on the song's list has its id");
 	return deluge::project::TrackId{output.id().value_or(0)};
 }
 
@@ -155,15 +162,13 @@ using deluge::model::InstanceView;
 	return defaultClipSectionColours[instance.clip->section()];
 }
 
-/// Point the gold knobs at a held row's output: its active clip, or, with none, its backed-up params.
-void pointKnobsAtRow(Output& output) {
-	if (output.getActiveClip()) {
-		view.setActiveModControllableTimelineCounter(output.getActiveClip());
-	}
-	else {
-		view.setActiveModControllableWithoutTimelineCounter(deluge::model::owner_of(output),
-		                                                    output.getParamManager(currentSong));
-	}
+/// The arrangement scrolled @p rows rows vertically, as the arrangement scroll's host writes it: the arranger's rows
+/// refilled, not repainted.
+void scroll_rows_by(int32_t rows) {
+	const auto& persistent = currentSong->persistentView;
+	deluge::gui::shell_host::set_arrangement_navigation(persistent.xScroll[NAVIGATION_ARRANGEMENT],
+	                                                    persistent.xZoom[NAVIGATION_ARRANGEMENT],
+	                                                    persistent.arrangementYScroll + rows);
 }
 
 } // namespace
@@ -309,17 +314,8 @@ ActionResult ArrangerView::buttonAction(deluge::hid::Button b, bool on) {
 		if (!on && currentUIMode == UI_MODE_NONE) {
 			// if another button wasn't pressed while cross screen was held
 			if (Buttons::considerCrossScreenReleaseForCrossScreenMode) {
-				currentSong->persistentView.arrangerAutoScrollModeActive =
-				    !currentSong->persistentView.arrangerAutoScrollModeActive;
-				indicator_leds::setLedState(IndicatorLED::CROSS_SCREEN_EDIT,
-				                            currentSong->persistentView.arrangerAutoScrollModeActive);
-
-				if (currentSong->persistentView.arrangerAutoScrollModeActive) {
-					reassessWhetherDoingAutoScroll();
-				}
-				else {
-					doingAutoScrollNow = false;
-				}
+				deluge::gui::shell_host::set_arrangement_follow_mode(
+				    !currentSong->persistentView.arrangerAutoScrollModeActive);
 			}
 		}
 	}
@@ -369,15 +365,15 @@ ActionResult ArrangerView::buttonAction(deluge::hid::Button b, bool on) {
 	else if (b == SAVE
 	         && (currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION
 	             || currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW)) {
-		if (on) {
-			deleteOutput();
+		if (Output* const output = outputsOnScreen[yPressedEffective]; on && output != nullptr) {
+			(void)deluge::gui::shell_host::delete_track(track_of(*output));
 		}
 	}
 
 	// Select encoder button
 	else if (b == SELECT_ENC && !Buttons::isShiftButtonPressed()) {
 		if (on && currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION) {
-			changeOutputToAudio();
+			(void)deluge::gui::shell_host::convert_track_to_audio(track_of(*outputsOnScreen[yPressedEffective]));
 		}
 		// open Song FX menu
 		else if (on && currentUIMode == UI_MODE_NONE) {
@@ -399,49 +395,16 @@ ActionResult ArrangerView::buttonAction(deluge::hid::Button b, bool on) {
 
 doChangeOutputType:
 		if (on && currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION && !Buttons::isShiftButtonPressed()) {
-
-			Output* output = outputsOnScreen[yPressedEffective];
-
-			// Don't allow converting audio output to instrument
-			if (output->type == OutputType::AUDIO) {
-				display->displayPopup(l10n::get(l10n::String::STRING_FOR_CANT_CONVERT_TYPE));
+			const deluge::project::TrackId track = track_of(*outputsOnScreen[yPressedEffective]);
+			const deluge::project::TrackKind kind =
+			    trackKindOf(newOutputType).value_or(deluge::project::TrackKind::SYNTH);
+			// LOAD held opens the preset browser for the types that have presets; MIDI and CV change the type.
+			if (Buttons::isButtonPressed(deluge::hid::button::LOAD) && newOutputType != OutputType::MIDI_OUT
+			    && newOutputType != OutputType::CV) {
+				deluge::gui::shell_host::open_track_preset_browser(track, kind);
 			}
-
-			// Instruments - just change type
 			else {
-				// don't allow clip type change if any clip instances belong to this
-				// output are not empty
-				// only impose this restriction if switching to/from kit clip
-				if (((output->type == OutputType::KIT) || (newOutputType == OutputType::KIT)) && !output->isEmpty()) {
-					return ActionResult::DEALT_WITH;
-				}
-
-				// If load button held, open the preset load browser
-				if (Buttons::isButtonPressed(deluge::hid::button::LOAD)) {
-
-					// Can't do that for MIDI or CV tracks though
-					if (newOutputType == OutputType::MIDI_OUT || newOutputType == OutputType::CV) {
-						goto doActualSimpleChange;
-					}
-
-					if (!output) {
-						return ActionResult::DEALT_WITH;
-					}
-
-					actionLogger.deleteAllLogs();
-
-					currentUIMode = UI_MODE_NONE;
-					endAudition(output);
-
-					(void)deluge::gui::ui::openPresetLoadBrowser(newOutputType, *static_cast<Instrument*>(output),
-					                                             nullptr);
-				}
-
-				// Otherwise, just change the instrument type
-				else {
-doActualSimpleChange:
-					changeOutputType(newOutputType);
-				}
+				(void)deluge::gui::shell_host::change_track_type(track, kind);
 			}
 		}
 	}
@@ -491,48 +454,6 @@ doActualSimpleChange:
 	}
 
 	return ActionResult::DEALT_WITH;
-}
-
-void ArrangerView::deleteOutput() {
-
-	Output* output = outputsOnScreen[yPressedEffective];
-	if (!output) {
-		return;
-	}
-
-	char const* errorMessage;
-
-	if (currentSong->getNumOutputs() <= 1) {
-		display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_CANT_DELETE_FINAL_CLIP));
-		return;
-	}
-
-	for (const InstanceView instance : instances_on(*output)) {
-		if (instance.clip) {
-			display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_DELETE_ALL_TRACKS_CLIPS_FIRST));
-			return;
-		}
-	}
-
-	if (currentSong->getSessionClipWithOutput(output)) {
-		display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_TRACK_STILL_HAS_CLIPS_IN_SESSION));
-		return;
-	}
-
-	// Undo records can still point at this Output (the deletion of a clip instance, or of an arrangement-only clip,
-	// that was on it), so they can't outlive it. As with the other track deletions, this isn't undoable.
-	actionLogger.deleteAllLogs();
-
-	{
-		deluge::edits::Context ctx{*currentSong, currentSong->project};
-		deluge::edits::writes::clear(ctx, *output); // Because none of these have Clips, this is ok
-	}
-	output->cutAllSound();
-	currentSong->deleteOrHibernateOutput(output);
-
-	auditionEnded();
-
-	repopulateOutputsOnScreen(true);
 }
 
 void ArrangerView::clearArrangement() {
@@ -868,29 +789,20 @@ Instrument* ArrangerView::createNewInstrument(bool* instrumentAlreadyInSong,
 // See the header doc. The acquisition reads the card, so InstrumentLoad runs it and hands its result
 // to completeNewInstrument(). Snapshot yPressedEffective here -- the completion must not read it back.
 void ArrangerView::beginNewInstrumentAcquisition(int32_t yPressed, UI* ui) {
-
-	int32_t minY = -currentSong->persistentView.arrangementYScroll - 1;
-	int32_t maxY = -currentSong->persistentView.arrangementYScroll + currentSong->getNumOutputs();
-
-	yPressedEffective = std::max((int32_t)yPressed, minY);
-	yPressedEffective = std::min((int32_t)yPressedEffective, maxY);
-
-	deluge::storage::PresetRequest request{
-	    .consumer = deluge::storage::PresetConsumer::ArrangerNewInstrument,
-	    .outputType = OutputType::SYNTH,
-	    .availability = Availability::INSTRUMENT_UNUSED,
-	    .yPressed = yPressedEffective,
-	    .yPressedRaw = yPressed,
-	    .renderUi = (ui != nullptr) ? ui : this,
-	};
+	const int32_t yScroll = currentSong->persistentView.arrangementYScroll;
+	yPressedEffective =
+	    static_cast<int8_t>(std::clamp(yPressed, -yScroll - 1, -yScroll + currentSong->getNumOutputs()));
+	// The row below the first track is the first place, the row above the last the last.
+	const int32_t place = std::max(yPressedEffective + yScroll, 0);
 	// Nothing here can act on a dropped gesture: the press is over either way, and the row simply
 	// stays empty, which is what it already showed. See PresetAcquirer::dispatch()'s doc.
-	(void)deluge::gui::presetAcquirer.dispatch(request);
+	(void)deluge::gui::shell_host::create_track(
+	    place, deluge::gui::shell_host::NewTrackPress{.pad_row = yPressed, .ui = (ui != nullptr) ? ui : this});
 }
 
 // The new-instrument pad gesture's follow-up, run by InstrumentLoad on the interaction tier once the
 // acquisition has landed. createNewInstrument() only takes what the acquisition found; it reads no card.
-void ArrangerView::completeNewInstrument(int32_t yPressed, int32_t yPressedRaw, UI* ui,
+void ArrangerView::completeNewInstrument(int32_t place, int32_t yPressed, int32_t yPressedRaw, UI* ui,
                                          const deluge::storage::AcquireResult& acquired) {
 	if (ui == nullptr) {
 		ui = this;
@@ -902,11 +814,25 @@ void ArrangerView::completeNewInstrument(int32_t yPressed, int32_t yPressedRaw, 
 		return;
 	}
 
+	// A place between two tracks moves every track from it on up a row; first or last, only the new row changes.
+	const int32_t count = currentSong->getNumOutputs();
+	const bool between = place > 0 && place < count;
 	if (!instrumentAlreadyInSong) {
-		currentSong->addOutput(output, (yPressed == -currentSong->persistentView.arrangementYScroll - 1));
+		currentSong->addOutput(output, place <= 0);
+		for (int32_t at = count; between && at > place; --at) {
+			currentSong->moveOutput(output, -1);
+		}
 	}
 
-	outputsOnScreen[yPressed] = output;
+	// The row it shows on now, read after the insertion's scroll: the arrangement may have scrolled since the press.
+	const int32_t row = place - currentSong->persistentView.arrangementYScroll;
+	const bool on_screen = row >= 0 && row < kDisplayHeight;
+	if (between) {
+		repopulateOutputsOnScreen(false);
+	}
+	else if (on_screen) {
+		outputsOnScreen[row] = output;
+	}
 
 	// Everything from here down is the rest of the pad press (auditionPadAction()'s shared tail),
 	// which the handler cannot run itself: it returns the moment it dispatches, and on the Embassy
@@ -920,10 +846,16 @@ void ArrangerView::completeNewInstrument(int32_t yPressed, int32_t yPressedRaw, 
 	// the only witness, and an unguarded deferred beginAudition() here is a note nothing will ever end.
 	// currentUIMode is still checked as well, so a gesture that took the UI somewhere else meanwhile
 	// does not get an audition dropped underneath it.
-	const bool stillHeld = currentUIMode == UI_MODE_NONE && matrixDriver.isPadPressed(kDisplayWidth + 1, yPressedRaw);
+	const bool stillHeld = yPressedRaw >= 0 && on_screen && row == yPressed && currentUIMode == UI_MODE_NONE
+	                       && matrixDriver.isPadPressed(kDisplayWidth + 1, yPressedRaw);
 	if (!stillHeld) {
 		// The row was still populated, so it still has to be repainted -- just without the audition.
-		uiNeedsRendering(ui, 0, 1 << yPressed);
+		if (between) {
+			uiNeedsRendering(ui);
+		}
+		else if (on_screen) {
+			uiNeedsRendering(ui, 0, 1 << row);
+		}
 		return;
 	}
 
@@ -936,9 +868,9 @@ void ArrangerView::completeNewInstrument(int32_t yPressed, int32_t yPressedRaw, 
 
 	view.displayOutputName(output);
 
-	beginAudition(output);
+	deluge::gui::shell_host::begin_track_audition(track_of(*output));
 
-	pointKnobsAtRow(*output);
+	deluge::gui::shell_host::point_knobs_at_track(track_of(*output));
 
 	uiNeedsRendering(ui, 0, 1 << yPressed);
 }
@@ -952,7 +884,7 @@ void ArrangerView::auditionPadAction(bool on, int32_t y, UI* ui) {
 	if (on) {
 
 		if (currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION) {
-			endAudition(outputsOnScreen[yPressedEffective]);
+			deluge::gui::shell_host::end_track_audition(track_of(*outputsOnScreen[yPressedEffective]));
 			indicator_leds::setLedState(IndicatorLED::SYNTH, false);
 			indicator_leds::setLedState(IndicatorLED::KIT, false);
 			indicator_leds::setLedState(IndicatorLED::MIDI, false);
@@ -987,9 +919,9 @@ doNewPress:
 
 			view.displayOutputName(output);
 
-			beginAudition(output);
+			deluge::gui::shell_host::begin_track_audition(track_of(*output));
 
-			pointKnobsAtRow(*output);
+			deluge::gui::shell_host::point_knobs_at_track(track_of(*output));
 
 			uiNeedsRendering(ui, 0, 1 << yPressedEffective);
 		}
@@ -1074,134 +1006,60 @@ ActionResult ArrangerView::handleEditPadAction(int32_t x, int32_t y, int32_t vel
 ActionResult ArrangerView::handleStatusPadAction(int32_t y, int32_t velocity, UI* ui) {
 	Output* output = outputsOnScreen[y];
 
-	if (!output) {
+	if (!output || velocity == 0) {
 		return ActionResult::DEALT_WITH;
 	}
 
-	if (velocity != 0) {
-		uint32_t rowsToRedraw = 1 << y;
+	const deluge::project::TrackId track = track_of(*output);
+	uint32_t rowsToRedraw = 1 << y;
+	// A mute or solo that begins or ends the song's soloing redraws every status pad.
+	const auto redraw_all_if = [&](bool all) {
+		if (all) {
+			rowsToRedraw = 0xFFFFFFFF;
+		}
+	};
 
-		switch (currentUIMode) {
-		case UI_MODE_VIEWING_RECORD_ARMING:
-			output->setArmedForRecording(!output->armedForRecording);
-			PadLEDs::reassessGreyout(true);
-			return ActionResult::DEALT_WITH; // No need to draw anything
+	switch (currentUIMode) {
+	case UI_MODE_VIEWING_RECORD_ARMING:
+		deluge::gui::shell_host::arm_track(track);
+		PadLEDs::reassessGreyout(true);
+		return ActionResult::DEALT_WITH; // No need to draw anything
 
 #ifdef soloButtonX
-		case UI_MODE_SOLO_BUTTON_HELD:
+	case UI_MODE_SOLO_BUTTON_HELD:
 #else
-		case UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON:
-#endif // Soloing
-			if (!output->soloingInArrangementMode) {
+	case UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON:
+#endif
+		redraw_all_if(deluge::gui::shell_host::solo_track_in_arrangement(track));
+		break;
 
-				if (arrangement.hasPlaybackActive()) {
-
-					// If other Instruments were already soloing, or if they weren't but this instrument was muted,
-					// we'll need to tell it to start playing
-					if (currentSong->getAnyOutputsSoloingInArrangement() || output->mutedInArrangementMode) {
-						outputActivated(output);
-					}
-				}
-
-				// If we're the first Instrument to be soloing, need to tell others they've been inadvertedly
-				// deactivated
-				if (!currentSong->getAnyOutputsSoloingInArrangement()) {
-					for (Output* thisOutput = currentSong->live.media.first_output; thisOutput;
-					     thisOutput = thisOutput->next) {
-						if (thisOutput != output && !thisOutput->mutedInArrangementMode) {
-							outputDeactivated(thisOutput);
-						}
-					}
-				}
-
-				// If no other soloing previously...
-				if (!currentSong->anyOutputsSoloingInArrangement) {
-					currentSong->anyOutputsSoloingInArrangement = true;
-					rowsToRedraw = 0xFFFFFFFF; // Redraw other mute pads
-				}
-
-				output->setSoloingInArrangement(true);
-			}
-
-			// Unsoloing
-			else {
-doUnsolo:
-				output->setSoloingInArrangement(false);
-				currentSong->reassessWhetherAnyOutputsSoloingInArrangement();
-
-				// If no more soloing, redraw other mute pads
-				if (!currentSong->anyOutputsSoloingInArrangement) {
-					rowsToRedraw = 0xFFFFFFFF;
-				}
-
-				// If any other Instruments still soloing, or if we're "muted", deactivate us
-				if (currentSong->getAnyOutputsSoloingInArrangement() || output->mutedInArrangementMode) {
-					outputDeactivated(output);
-				}
-
-				if (arrangement.hasPlaybackActive()) {
-
-					// If no other Instruments still soloing, re-activate all the other ones
-					if (!currentSong->getAnyOutputsSoloingInArrangement()) {
-						for (Output* thisOutput = currentSong->live.media.first_output; thisOutput;
-						     thisOutput = thisOutput->next) {
-							if (thisOutput != output && !thisOutput->mutedInArrangementMode) {
-								outputActivated(thisOutput);
-							}
-						}
-					}
-				}
-			}
-			break;
-
-		case UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION:
-			// If it's the mute pad for the same row we're auditioning, don't do anything. User might be subconsciously
-			// repeating the "drag row" action for Kits in InstrumentClipView.
-			if (y == yPressedEffective) {
-				break;
-			}
-			goto regularMutePadPress; // Otherwise, do normal.
-
-		case UI_MODE_NONE:
-			// If the user was just quick and is actually holding the record button but the submode just hasn't changed
-			// yet...
-			if (velocity && Buttons::isButtonPressed(deluge::hid::button::RECORD)) {
-				output->setArmedForRecording(!output->armedForRecording);
-				timerCallback();                 // Get into UI_MODE_VIEWING_RECORD_ARMING
-				return ActionResult::DEALT_WITH; // No need to draw anything
-			}
-			// No break
-
-		case UI_MODE_HOLDING_ARRANGEMENT_ROW:
-regularMutePadPress:
-			// If it's soloing, unsolo.
-			if (output->soloingInArrangementMode) {
-				goto doUnsolo;
-			}
-
-			// Unmuting
-			if (output->mutedInArrangementMode) {
-				output->setMutedInArrangement(false);
-				if (arrangement.hasPlaybackActive() && !currentSong->getAnyOutputsSoloingInArrangement()) {
-					outputActivated(output);
-				}
-			}
-
-			// Muting
-			else {
-				if (!currentSong->getAnyOutputsSoloingInArrangement()) {
-					outputDeactivated(output);
-				}
-				output->setMutedInArrangement(true);
-			}
-			break;
-		default:
-			break;
+	case UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION:
+		// The mute pad of the row being auditioned does nothing: the user might be repeating the "drag row" action
+		// for kits in InstrumentClipView.
+		if (y != yPressedEffective) {
+			redraw_all_if(deluge::gui::shell_host::mute_track_in_arrangement(track));
 		}
+		break;
 
-		uiNeedsRendering(ui, 0, rowsToRedraw);
-		mustRedrawTickSquares = true;
+	case UI_MODE_NONE:
+		// RECORD held before its hold has opened the arming view: arm, and open the view now.
+		if (Buttons::isButtonPressed(deluge::hid::button::RECORD)) {
+			deluge::gui::shell_host::arm_track(track);
+			timerCallback();                 // Get into UI_MODE_VIEWING_RECORD_ARMING
+			return ActionResult::DEALT_WITH; // No need to draw anything
+		}
+		[[fallthrough]];
+
+	case UI_MODE_HOLDING_ARRANGEMENT_ROW:
+		redraw_all_if(deluge::gui::shell_host::mute_track_in_arrangement(track));
+		break;
+
+	default:
+		break;
 	}
+
+	uiNeedsRendering(ui, 0, rowsToRedraw);
+	mustRedrawTickSquares = true;
 	return ActionResult::DEALT_WITH;
 }
 
@@ -1872,7 +1730,7 @@ void ArrangerView::exitSubModeWithoutAction(UI* ui) {
 	if (isUIModeActive(UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION)) {
 		Output* output = outputsOnScreen[yPressedEffective];
 		if (output) {
-			endAudition(output);
+			deluge::gui::shell_host::end_track_audition(track_of(*output));
 			auditionEnded();
 			uiNeedsRendering(ui, 0, 1 << yPressedEffective);
 		}
@@ -1942,31 +1800,9 @@ void ArrangerView::transitionToClipView(const InstanceView& clipInstance) {
 
 	currentUIMode = UI_MODE_EXPLODE_ANIMATION;
 
-	bool onKeyboardScreen = ((clip->type == ClipType::INSTRUMENT) && ((InstrumentClip*)clip)->onKeyboardScreen);
-
-	// when transitioning back to clip, if keyboard view is enabled, it takes precedent
-	// over automation and instrument clip views.
-	if (clip->onAutomationClipView && !onKeyboardScreen) {
-		PadLEDs::explodeAnimationYOriginBig = yPressedEffective << 16;
-
-		// Transition pre-render can happen before AutomationView::opened(). Force clip context so we don't
-		// accidentally render stale arranger automation state into the animation store.
-		automationView.onArrangerView = false;
-		automationView.navSysId = automationView.getNavSysId();
-		automationView.setAutomationParamType();
-
-		if (clip->type == ClipType::INSTRUMENT) {
-			instrumentClipView.recalculateColours();
-			// Automation view reuses instrument clip offscreen rows during explode animations.
-			instrumentClipView.fillOffScreenImageStores();
-		}
-		else {
-			PadLEDs::clearTransitionStoreOffScreenRows();
-		}
-
-		automationView.renderMainPads(0xFFFFFFFF, &PadLEDs::imageStore[1], &PadLEDs::occupancyMaskStore[1], false);
-	}
-	else if (clip->type == ClipType::AUDIO) {
+	namespace host = deluge::gui::shell_host;
+	const deluge::project::ClipAddress address{clip->id()};
+	if (host::clip_destination(address) == host::ClipDestination::AUDIO_CLIP) {
 		// If no sample, just skip directly there
 		if (!((AudioClip*)clip)->sampleHolder.audioFile) {
 			currentUIMode = UI_MODE_NONE;
@@ -1974,33 +1810,19 @@ void ArrangerView::transitionToClipView(const InstanceView& clipInstance) {
 
 			return;
 		}
-		else {
-			waveformRenderer.collapseAnimationToWhichRow = yPressedEffective;
+		waveformRenderer.collapseAnimationToWhichRow = yPressedEffective;
 
-			PadLEDs::setupAudioClipCollapseOrExplodeAnimation((AudioClip*)clip);
-		}
+		PadLEDs::setupAudioClipCollapseOrExplodeAnimation((AudioClip*)clip);
 	}
 	else {
 		PadLEDs::explodeAnimationYOriginBig = yPressedEffective << 16;
-
-		// If going to KeyboardView...
-		if (onKeyboardScreen) {
-			keyboardTransitionPads(&PadLEDs::imageStore[1], &PadLEDs::occupancyMaskStore[1], false);
-			memset(PadLEDs::occupancyMaskStore[0], 0, kDisplayWidth + kSideBarWidth);
-			memset(PadLEDs::occupancyMaskStore[kDisplayHeight + 1], 0, kDisplayWidth + kSideBarWidth);
-		}
-
-		// Or if just regular old InstrumentClipView
-		else {
-			instrumentClipView.recalculateColours();
-			instrumentClipView.renderMainPads(0xFFFFFFFF, &PadLEDs::imageStore[1], &PadLEDs::occupancyMaskStore[1],
-			                                  false);
-			instrumentClipView.fillOffScreenImageStores();
-		}
 	}
 
-	int32_t start = instrumentClipView.getPosFromSquare(0);
-	int32_t end = instrumentClipView.getPosFromSquare(kDisplayWidth);
+	// Always a frame: the clip is the instance's, so the song has it, and it was made current above, which is all
+	// `clip_transition_frame` asks.
+	const host::ClipFrame frame = *host::clip_transition_frame(address, host::FrameUse::EXPLODE);
+	const int32_t start = frame.window.start;
+	const int32_t end = frame.window.end;
 
 	int64_t xStartBig = getSquareFromPos(clipInstance.pos + start) << 16;
 
@@ -2023,7 +1845,7 @@ void ArrangerView::transitionToClipView(const InstanceView& clipInstance) {
 
 	PadLEDs::recordTransitionBegin(kClipCollapseSpeed);
 	PadLEDs::explodeAnimationDirection = 1;
-	if ((clip->type == ClipType::AUDIO) && !clip->onAutomationClipView) {
+	if (!frame.pads_drawn) {
 		PadLEDs::renderAudioClipExplodeAnimation(0);
 	}
 	else {
@@ -2037,16 +1859,14 @@ void ArrangerView::transitionToClipView(const InstanceView& clipInstance) {
 
 // Returns false if error
 bool ArrangerView::transitionToArrangementEditor() {
+	namespace host = deluge::gui::shell_host;
+	const deluge::project::ClipAddress address{getCurrentClip()->id()};
+	const bool audio = host::clip_destination(address) == host::ClipDestination::AUDIO_CLIP;
 
-	Sample* sample;
-
-	if (getCurrentClip()->type == ClipType::AUDIO && getCurrentUI() != &automationView) {
-
-		// If no sample, just skip directly there
-		if (!getCurrentAudioClip()->sampleHolder.audioFile) {
-			changeRootUI(&arrangerView);
-			return true;
-		}
+	// If no sample, just skip directly there
+	if (audio && !getCurrentAudioClip()->sampleHolder.audioFile) {
+		changeRootUI(&arrangerView);
+		return true;
 	}
 
 	Output* output = getCurrentOutput();
@@ -2056,18 +1876,14 @@ bool ArrangerView::transitionToArrangementEditor() {
 		return false;
 	}
 
-	int32_t start = instrumentClipView.getPosFromSquare(0);
-	int32_t end = instrumentClipView.getPosFromSquare(kDisplayWidth);
+	const std::optional<host::ClipFrame> frame = host::clip_transition_frame(address, host::FrameUse::IMPLODE);
+	if (!frame) {
+		return false;
+	}
+	const int32_t start = frame->window.start;
+	const int32_t end = frame->window.end;
 
 	currentUIMode = UI_MODE_IMPLODE_ANIMATION;
-
-	memcpy(PadLEDs::imageStore[1], PadLEDs::image, (kDisplayWidth + kSideBarWidth) * kDisplayHeight * sizeof(RGB));
-	memcpy(PadLEDs::occupancyMaskStore[1], PadLEDs::occupancyMask, (kDisplayWidth + kSideBarWidth) * kDisplayHeight);
-	// Both instrument and automation views need the offscreen instrument rows for a complete collapse into Arranger.
-	if (getCurrentClip()->type == ClipType::INSTRUMENT
-	    && (getCurrentUI() == &instrumentClipView || getCurrentUI() == &automationView)) {
-		instrumentClipView.fillOffScreenImageStores();
-	}
 
 	int32_t outputIndex = currentSong->getOutputIndex(output);
 	int32_t yDisplay = outputIndex - currentSong->persistentView.arrangementYScroll;
@@ -2080,7 +1896,7 @@ bool ArrangerView::transitionToArrangementEditor() {
 		yDisplay = kDisplayHeight - 1;
 	}
 
-	if (getCurrentClip()->type == ClipType::AUDIO && getCurrentUI() != &automationView) {
+	if (audio) {
 		waveformRenderer.collapseAnimationToWhichRow = yDisplay;
 
 		PadLEDs::setupAudioClipCollapseOrExplodeAnimation(getCurrentAudioClip());
@@ -2695,7 +2511,7 @@ void ArrangerView::selectEncoderAction(int8_t offset) {
 	}
 
 	else if (currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION) {
-		navigateThroughPresets(offset);
+		deluge::gui::shell_host::step_track_preset(track_of(*output), offset);
 	}
 
 	else if (currentUIMode == UI_MODE_NONE) {
@@ -2722,8 +2538,7 @@ void ArrangerView::modEncoderAction(int32_t whichModEncoder, int32_t offset) {
 	TimelineView::modEncoderAction(whichModEncoder, offset);
 }
 
-void ArrangerView::navigateThroughPresets(int32_t offset) {
-	Output* output = outputsOnScreen[yPressedEffective];
+void ArrangerView::navigateThroughPresets(Output* output, int32_t offset, int32_t row) {
 	if (output->type == OutputType::AUDIO) {
 		auto ao = (AudioOutput*)output;
 		deluge::edits::scrollAudioModeFor(*ao, offset);
@@ -2735,7 +2550,7 @@ void ArrangerView::navigateThroughPresets(int32_t offset) {
 	// Song::navigateThroughPresetsForInstrument() branches internally: MIDI/CV just re-channels the
 	// existing Instrument and reads no card, so it stays synchronous.
 	if (output->type == OutputType::MIDI_OUT || output->type == OutputType::CV) {
-		completeNavigateThroughPresets(offset, output, yPressedEffective);
+		completeNavigateThroughPresets(offset, output, row);
 		return;
 	}
 
@@ -2745,7 +2560,7 @@ void ArrangerView::navigateThroughPresets(int32_t offset) {
 	    .availability = Availability::INSTRUMENT_UNUSED,
 	    .offset = offset,
 	    .doBlink = true,
-	    .yPressed = yPressedEffective,
+	    .yPressed = row,
 	    .oldInstrument = (Instrument*)output,
 	};
 	// A dropped gesture leaves the row on the preset it already had; nothing to undo, and the next
@@ -2761,7 +2576,9 @@ void ArrangerView::completeNavigateThroughPresets(int32_t offset, Output* output
 	             ? currentSong->applyNavigateThroughPresets(static_cast<Instrument*>(output), *acquired)
 	             : currentSong->navigateThroughPresetsForInstrument(output, offset);
 
-	outputsOnScreen[yPressed] = output;
+	if (yPressed >= 0 && yPressed < kDisplayHeight) {
+		outputsOnScreen[yPressed] = output;
+	}
 
 	view.setActiveModControllableTimelineCounter(output->getActiveClip());
 
@@ -2770,14 +2587,12 @@ void ArrangerView::completeNavigateThroughPresets(int32_t offset, Output* output
 	// here. Same if a later press moved the audition to a different row: currentUIMode matches again,
 	// but this snapshot's row is stale. Both are re-checked here, not at dispatch, because either can
 	// change while the acquisition is out.
-	if (currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION && yPressedEffective == yPressed) {
+	if (currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION && yPressed >= 0 && yPressedEffective == yPressed) {
 		beginAudition(output);
 	}
 }
 
-void ArrangerView::changeOutputType(OutputType newOutputType) {
-
-	Output* output = outputsOnScreen[yPressedEffective];
+void ArrangerView::changeOutputType(Output* output, OutputType newOutputType, int32_t row) {
 	Instrument* oldInstrument = (Instrument*)output;
 	OutputType oldOutputType = oldInstrument->type;
 
@@ -2793,7 +2608,7 @@ void ArrangerView::changeOutputType(OutputType newOutputType) {
 	// dispatching them would defer this gesture behind a storage round-trip for nothing.
 	// Only Synth/Kit reaches the directory.
 	if (newOutputType == OutputType::MIDI_OUT || newOutputType == OutputType::CV) {
-		completeChangeOutputType(newOutputType, oldInstrument, yPressedEffective);
+		completeChangeOutputType(newOutputType, oldInstrument, row);
 		return;
 	}
 
@@ -2801,7 +2616,7 @@ void ArrangerView::changeOutputType(OutputType newOutputType) {
 	    .consumer = deluge::storage::PresetConsumer::ArrangerChangeType,
 	    .outputType = newOutputType,
 	    .availability = Availability::INSTRUMENT_UNUSED,
-	    .yPressed = yPressedEffective,
+	    .yPressed = row,
 	    .oldInstrument = oldInstrument,
 	};
 	// A dropped gesture leaves the row on its existing Instrument -- endAudition() above already ran,
@@ -2819,7 +2634,9 @@ void ArrangerView::completeChangeOutputType(OutputType newOutputType, Instrument
 		return;
 	}
 
-	outputsOnScreen[yPressed] = newInstrument;
+	if (yPressed >= 0 && yPressed < kDisplayHeight) {
+		outputsOnScreen[yPressed] = newInstrument;
+	}
 
 	indicator_leds::setLedState(IndicatorLED::SYNTH, false);
 	indicator_leds::setLedState(IndicatorLED::KIT, false);
@@ -2831,94 +2648,9 @@ void ArrangerView::completeChangeOutputType(OutputType newOutputType, Instrument
 	// See completeNavigateThroughPresets() for why both checks are needed: a release before this
 	// completed already ran endAudition() and cleared currentUIMode, and a later press could have
 	// moved the audition to a different row -- either way, starting a note here would never be ended.
-	if (currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION && yPressedEffective == yPressed) {
+	if (currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION && yPressed >= 0 && yPressedEffective == yPressed) {
 		beginAudition(newInstrument);
 	}
-}
-
-void ArrangerView::changeOutputToAudio() {
-
-	Output* oldOutput = outputsOnScreen[yPressedEffective];
-	if (oldOutput->type == OutputType::AUDIO) {
-		return;
-	}
-
-	if (!instances_on(*oldOutput).empty()) {
-cant:
-		display->displayPopup(deluge::l10n::get(
-		    deluge::l10n::String::STRING_FOR_INSTRUMENTS_WITH_CLIPS_CANT_BE_TURNED_INTO_AUDIO_TRACKS));
-		return;
-	}
-
-	InstrumentClip* instrumentClip = (InstrumentClip*)currentSong->getClipWithOutput(oldOutput);
-	int32_t clipIndex = -1;
-
-	if (instrumentClip) {
-		if (instrumentClip->containsAnyNotes()) {
-			goto cant;
-		}
-		if (currentSong->getClipWithOutput(oldOutput, false, instrumentClip)) {
-			goto cant; // Make sure not more than 1 Clip
-		}
-
-		// replaceInstrumentClipWithAudioClip() swaps it in place in sessionClips, so it has to be in there. An
-		// arrangement-only Clip isn't, and would otherwise be written to index -1.
-		clipIndex = currentSong->live.clips.session_clips.getIndexForClip(instrumentClip);
-		if (clipIndex == -1) {
-			if (ALPHA_OR_BETA_VERSION) {
-				FREEZE_WITH_ERROR("E266");
-			}
-			goto cant;
-		}
-
-		// We'll do some other specific stuff below
-	}
-
-	actionLogger.deleteAllLogs(); // Can't undo past this!
-
-	endAudition(oldOutput);
-	oldOutput->cutAllSound();
-
-	AudioOutput* newOutput;
-	Clip* newClip = nullptr;
-
-	// If the old Output had a Clip that we're going to replace too...
-	if (instrumentClip) {
-		newClip = currentSong->replaceInstrumentClipWithAudioClip(instrumentClip, clipIndex);
-
-		if (!newClip) {
-			display->displayError(Error::INSUFFICIENT_RAM);
-			return;
-		}
-
-		newOutput = (AudioOutput*)newClip->output;
-		currentSong->persistentView.arrangementYScroll--;
-	}
-
-	// Or if no old Clip, we just simply make a new Output here and don't worry about Clips
-	else {
-
-		// Suss output
-		newOutput = currentSong->createNewAudioOutput(oldOutput);
-		if (!newOutput) {
-			display->displayError(Error::INSUFFICIENT_RAM);
-			return;
-		}
-
-		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-		ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, currentSong);
-
-		newOutput->setupWithoutActiveClip(modelStack);
-	}
-
-	outputsOnScreen[yPressedEffective] = newOutput;
-
-	indicator_leds::setLedState(IndicatorLED::SYNTH, false);
-	indicator_leds::setLedState(IndicatorLED::KIT, false);
-	indicator_leds::setLedState(IndicatorLED::MIDI, false);
-	indicator_leds::setLedState(IndicatorLED::CV, false);
-	view.displayOutputName(newOutput);
-	view.setActiveModControllableTimelineCounter(newClip);
 }
 
 static const uint32_t horizontalEncoderScrollUIModes[] = {UI_MODE_HOLDING_ARRANGEMENT_ROW, 0};
@@ -3150,7 +2882,8 @@ ActionResult ArrangerView::horizontalScrollOneSquare(int32_t direction) {
 
 	if (new_x_scroll != currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT]) {
 
-		currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT] = new_x_scroll;
+		deluge::gui::shell_host::set_arrangement_navigation(new_x_scroll, xZoom,
+		                                                    currentSong->persistentView.arrangementYScroll);
 
 		if (dragging_clip_instance) {
 			// might have to get shifted left or right to a valid position
@@ -3204,8 +2937,6 @@ ActionResult ArrangerView::verticalScrollOneSquare(int32_t direction) {
 		}
 	}
 
-	Output* output;
-
 	// prevent dragging clip instance vertically, since it won't work anyways
 	if (isUIModeActive(UI_MODE_HOLDING_ARRANGEMENT_ROW)) {
 		return ActionResult::DEALT_WITH;
@@ -3218,31 +2949,15 @@ ActionResult ArrangerView::verticalScrollOneSquare(int32_t direction) {
 			return ActionResult::DEALT_WITH;
 		}
 
-		output = outputsOnScreen[yPressedEffective];
-
-		if (direction >= 0) { // Up
-			if (output->next == nullptr) {
-				return ActionResult::DEALT_WITH;
-			}
+		// Drag selected output against the scroll, before the scroll refills the rows in the new order
+		const auto step = static_cast<int8_t>(direction >= 0 ? 1 : -1);
+		if (!deluge::gui::shell_host::move_track(track_of(*outputsOnScreen[yPressedEffective]), step)) {
+			return ActionResult::DEALT_WITH;
 		}
-		else { // Down
-			if (currentSong->live.media.first_output == output) {
-				return ActionResult::DEALT_WITH;
-			}
-		}
-
-		actionLogger.deleteAllLogs();
-
-		currentSong->persistentView.arrangementYScroll += direction;
-
-		// Drag selected output against the scroll
-		currentSong->moveOutput(output, direction);
-	}
-	else {
-		currentSong->persistentView.arrangementYScroll += direction;
 	}
 
-	repopulateOutputsOnScreen();
+	scroll_rows_by(direction); // refills the rows
+	requestRendering(getRootUI());
 
 	if (isUIModeActive(UI_MODE_VIEWING_RECORD_ARMING)) {
 		PadLEDs::reassessGreyout(true);
@@ -3385,7 +3100,7 @@ void ArrangerView::refresh_held_row_mod_target() {
 	if (currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION && yPressedEffective >= 0
 	    && yPressedEffective < kDisplayHeight) {
 		if (Output* output = outputsOnScreen[yPressedEffective]) {
-			pointKnobsAtRow(*output);
+			deluge::gui::shell_host::point_knobs_at_track(track_of(*output));
 		}
 	}
 }

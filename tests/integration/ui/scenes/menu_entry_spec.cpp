@@ -23,6 +23,8 @@
 ///       and, unlike `closeUI`, it is well defined when the guest is the only thing on the stack.
 
 #include "gui/ui/menu_view_of.h"
+#include "gui/ui/note_edit_seam.h"
+#include "gui/ui/shell_guest_note_session.h"
 #include "instruments/classic/params.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
@@ -42,6 +44,7 @@
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/rename/rename_scene.h"
+#include "ui/scenes/services/note_edit_session.h"
 
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
@@ -51,7 +54,6 @@
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host_ui.h"
-#include "gui/ui/shell_note_bridge.h"
 #include "gui/ui/ui.h"
 #include "util/menu_entry.h"
 #include "util/sound_menu_open.h"
@@ -1079,9 +1081,6 @@ struct HeldPadInAutomation {
 } // namespace
 
 describe menu_entry_automation_notes("site 7 under UI_MODE_NOTES_PRESSED: what setup(clip) infers", $ {
-	// The note leaves read through the note bridge, which boot wires (`deluge/deluge.cpp`) and this binary does not.
-	before_all([] { deluge::gui::ui::wireShellNoteBridge(); });
-
 	it("opens the note editor on an instrument clip, wiping the undo log as setup() does with no item", _ {
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		HeldPadInAutomation held;
@@ -1780,23 +1779,16 @@ struct HorizontalMenusGuard {
 /// @brief One audition pad held on the instrument clip view, silently, and the state put back.
 struct HeldAudition {
 	uint32_t saved_mode = currentUIMode;
-	uint8_t saved_pressed[kDisplayHeight];
-	uint8_t saved_y = instrumentClipView.lastAuditionedYDisplay;
-	bool saved_silent = instrumentClipView.auditioningSilently;
-	explicit HeldAudition(int32_t y) {
-		std::copy(std::begin(instrumentClipView.auditionPadIsPressed), std::end(instrumentClipView.auditionPadIsPressed),
-		          saved_pressed);
-		std::fill(std::begin(instrumentClipView.auditionPadIsPressed), std::end(instrumentClipView.auditionPadIsPressed),
-		          uint8_t{0});
-		instrumentClipView.auditionPadIsPressed[y] = 1;
-		instrumentClipView.lastAuditionedYDisplay = y;
-		instrumentClipView.auditioningSilently = true;
+	deluge::ui::scenes::services::NoteEditSession saved_session = deluge::gui::ui::shared_note_edit_session();
+	explicit HeldAudition(uint8_t y) {
+		auto& session = deluge::gui::ui::shared_note_edit_session();
+		session.end_auditions();
+		session.audition_press(y, deluge::project::NoteRowAddress{});
+		session.set_silent(true);
 		currentUIMode = UI_MODE_AUDITIONING;
 	}
 	~HeldAudition() {
-		std::copy(std::begin(saved_pressed), std::end(saved_pressed), instrumentClipView.auditionPadIsPressed);
-		instrumentClipView.lastAuditionedYDisplay = saved_y;
-		instrumentClipView.auditioningSilently = saved_silent;
+		deluge::gui::ui::shared_note_edit_session() = saved_session;
 		currentUIMode = saved_mode;
 	}
 	HeldAudition(const HeldAudition&) = delete;
@@ -1891,7 +1883,6 @@ describe menu_entry_shortcut_whole("site 9: the port answers the press whole, an
 	it("an audition pad and the sequence-direction pad open the note-row editor on PLAY DIRECTION from a closed menu", _ {
 		const spec::ShortcutLayout pinned_v3{deluge::project::ShortcutsVersion::V3}; // the layout the lookups name
 		// `noteRowEditorRootMenu.focusChild(&sequenceDirectionMenu)`, then `enterNoteRowEditor`.
-		deluge::gui::ui::wireShellNoteBridge();
 		HorizontalMenusGuard horizontal{RuntimeFeatureStateToggle::On};
 		RootUIGuard root_guard;
 		deluge::ui::scenes::spec::UiModeGuard mode;
@@ -1911,7 +1902,6 @@ describe menu_entry_shortcut_whole("site 9: the port answers the press whole, an
 	});
 
 	it("lands on PLAY DIRECTION even when the note-row editor last sat on another row", _ {
-		deluge::gui::ui::wireShellNoteBridge();
 		HorizontalMenusGuard horizontal{RuntimeFeatureStateToggle::On};
 		RootUIGuard root_guard;
 		deluge::ui::scenes::spec::UiModeGuard mode;
@@ -1941,7 +1931,6 @@ describe menu_entry_shortcut_whole("site 9: the port answers the press whole, an
 	it("re-roots the open note-row editor on PLAY DIRECTION's page and takes the popup down, as setup() does", _ {
 		// `enterNoteRowEditor` with the sound editor open: `focusChild(&sequenceDirectionMenu)`, then `setup()`, which
 		// ends with `display->cancelPopup()`.
-		deluge::gui::ui::wireShellNoteBridge();
 		HorizontalMenusGuard horizontal{RuntimeFeatureStateToggle::On};
 		RootUIGuard root_guard;
 		deluge::ui::scenes::spec::UiModeGuard mode;
@@ -1989,7 +1978,6 @@ describe menu_entry_shortcut_whole("site 9: the port answers the press whole, an
 	it("takes the sequence-direction pad whole over the automation view with the menu current, as main swallows it", _ {
 		// `getCurrentUI() == &soundEditor` with the automation view as root and a kind-NONE item: DEALT_WITH, before
 		// the sequence-direction arm.
-		deluge::gui::ui::wireShellNoteBridge();
 		HorizontalMenusGuard horizontal{RuntimeFeatureStateToggle::On};
 		RootUIGuard root_guard;
 		deluge::ui::scenes::spec::UiModeGuard mode;
@@ -2240,12 +2228,13 @@ describe menu_entry_audition_end("a scene opened over an audition ends it, as ma
 		deluge::ui::scenes::spec::SongFixture kit = deluge::ui::scenes::spec::make_kit_song();
 		(void)deluge::ui::scenes::spec::add_drum<SoundDrum>(kit);
 		setRootUILowLevel(&instrumentClipView);
-		instrumentClipView.auditionPadIsPressed[0] = 1; // `cancelAllAuditioning` clears it only in the mode
+		// `cancelAllAuditioning` lets go of the auditions only in the mode
+		deluge::gui::ui::note_edit::audition_press(0, deluge::project::ClipId{kit.clip->id()}, std::nullopt, std::nullopt);
 		expect(entry::openMenuAtShortcut(kit.clip, 11, 5, false, false, false, false)).to_be_true();
 		(void)shellHostUI.timerCallback();
 		expect(currentUIMode).to_equal(uint32_t{UI_MODE_NONE});
-		expect(instrumentClipView.auditionPadIsPressed[0]).to_equal(uint8_t{1});
-		instrumentClipView.auditionPadIsPressed[0] = 0;
+		expect(deluge::gui::ui::note_edit::row_auditioned(0)).to_be_true();
+		deluge::gui::ui::note_edit::audition_release(0);
 	});
 
 	it("leaves an audition alone as the clip rename opens on an audio clip", _ {

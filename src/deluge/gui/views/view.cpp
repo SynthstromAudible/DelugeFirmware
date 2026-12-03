@@ -25,6 +25,7 @@
 #include "gui/colour/pad_colour.h"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/load/preset_acquirer.h"
+#include "gui/ui/note_edit_seam.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host/shell_host.h"
@@ -311,13 +312,16 @@ doEndMidiLearnPressSession:
 			}
 
 			// If note(s) pressed, adjust note fill
-			if (on && (currentUIMode == UI_MODE_NOTES_PRESSED || instrumentClipView.numEditPadPresses > 0)) {
-				instrumentClipView.adjustNoteFillWithOffset(1);
+			if (on && (currentUIMode == UI_MODE_NOTES_PRESSED || deluge::gui::ui::note_edit::count() > 0)) {
+				deluge::gui::shell_host::change_notes(deluge::gui::ui::note_edit::note_targets(),
+				                                      {.param = deluge::project::NoteParam::FILL, .offset = 1});
 				return ActionResult::DEALT_WITH;
 			}
 			// If audition pad pressed, adjust note row fill
 			else if (on && (currentUIMode == UI_MODE_AUDITIONING)) {
-				instrumentClipView.setNoteRowFillWithOffset(1);
+				if (const std::optional<deluge::project::RowAddress> row = deluge::gui::ui::note_edit::selected_row()) {
+					deluge::gui::shell_host::change_row(*row, {.param = deluge::project::RowParam::FILL, .offset = 1});
+				}
 				return ActionResult::DEALT_WITH;
 			}
 			// Otherwise toggle fill mode
@@ -1180,10 +1184,10 @@ void View::setModLedStates() {
 		case UIType::ARRANGER: {
 			Output* output = arrangerView.outputsOnScreen[arrangerView.yPressedEffective];
 
-			if (output) {
-				if (currentSong->getClipWithOutput(output)->onAutomationClipView) {
-					onAutomationClipView = true;
-				}
+			// The held row's track may have no clip (a track made in the arranger), while the knobs are on another's.
+			const Clip* clip = output != nullptr ? currentSong->getClipWithOutput(output) : nullptr;
+			if (clip != nullptr && clip->onAutomationClipView) {
+				onAutomationClipView = true;
 			}
 			break;
 		}

@@ -32,7 +32,9 @@ class NoteRow;
 class ModelStackWithTimelineCounter;
 class ModelStackWithNoteRow;
 class TimelineView;
-struct EditPadPress;
+namespace deluge::gui::ui::note_edit {
+struct Press;
+}
 
 /// @brief How the legacy instrument clip view draws and routes accidentals (music/accidental_display.h decides).
 ///
@@ -60,15 +62,15 @@ public:
 		std::optional<deluge::music::SpelledKey> key_;
 	};
 
-	/// @return The current clip's NoteRow a held press is on: the hidden one it was routed to (yNoteOverride), else the
-	///         one shown at its yDisplay; null if there is none.
-	static NoteRow* noteRowForPress(const EditPadPress& press, int32_t* getIndex = nullptr);
-	static ModelStackWithNoteRow* noteRowForPress(const EditPadPress& press, ModelStackWithTimelineCounter* modelStack);
+	/// @return The current clip's NoteRow a held press is on: the hidden one its `accidental_pitch` routed it to, else
+	///         the one shown at its pad row; null if there is none.
+	static NoteRow* noteRowForPress(const deluge::gui::ui::note_edit::Press& press, int32_t* getIndex = nullptr);
+	static ModelStackWithNoteRow* noteRowForPress(const deluge::gui::ui::note_edit::Press& press,
+	                                              ModelStackWithTimelineCounter* modelStack);
 
 	/// @return The pitch to audition for the pad row at @p yDisplay, whose own pitch is @p yNoteOfRow: on a note-on,
-	/// the
-	///         hidden pitch a press on the row is on, if any, kept so that the note-off goes to it too.
-	int32_t auditionYNote(bool on, uint8_t yDisplay, int32_t yNoteOfRow, std::span<const EditPadPress> presses);
+	///         the hidden pitch a press held on the row is on, if any, kept so that the note-off goes to it too.
+	int32_t auditionYNote(bool on, uint8_t yDisplay, int32_t yNoteOfRow);
 
 	/// @brief Draws the notes of the current clip's hidden rows @p hidden onto the pad row's @p image, washed out; the
 	///        row's own notes, already drawn and marked in @p occupancyMask (not null), keep any square they share.

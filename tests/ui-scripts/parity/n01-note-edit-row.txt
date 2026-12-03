@@ -1,0 +1,89 @@
+# The note-row editor in the instrument clip view, on a synth clip with notes on three rows (pads (2,1), (5,3) and
+# (9,5)). With the audition pad (17,3) held, SELECT opens the note-row editor (NOTE ROW EDITOR's DIRECTION PROB ITER
+# FILL page; SYNTH, KIT, MIDI and CV pick the item). Direction, probability and fill are turned with the Select
+# encoder; a second row's audition pad pressed inside the editor makes it read that row; iterance goes through its
+# presets into CUSTOM, where SELECT leaves the editor (the press that would enter the custom page). Last, an empty pitch
+# (17,6) is auditioned, the editor opened on it and BACK pressed. Every snapshot has a 1 s window.
+# card: content/bare.img
+100   snapshot boot
+1200  pad 2 1 down
+1240  pad 2 1 up
+1500  pad 5 3 down
+1540  pad 5 3 up
+1800  pad 9 5 down
+1840  pad 9 5 up
+3100  snapshot notes
+4200  pad 17 3 down
+5500  snapshot audition_held
+6600  button SelectEnc down
+6620  button SelectEnc up
+7900  snapshot row_editor
+9000  button Synth down
+9020  button Synth up
+10300 snapshot direction
+11400 encoder Select +2
+12700 snapshot direction_turn
+13800 encoder Select +1
+15100 snapshot direction_turn_more
+16200 encoder Select -3
+17500 snapshot direction_back
+18600 button Kit down
+18620 button Kit up
+19900 snapshot probability
+21000 encoder Select +2
+22300 snapshot probability_up
+23400 encoder Select +3
+24700 snapshot probability_more
+25800 button Cv down
+25820 button Cv up
+27100 snapshot fill
+28200 encoder Select +1
+29500 snapshot fill_on
+30600 encoder Select -1
+31900 snapshot fill_off
+33000 pad 17 5 down
+34300 snapshot second_row
+35400 pad 17 5 up
+36700 snapshot second_row_released
+37800 button Midi down
+37820 button Midi up
+39100 snapshot iterance
+40200 encoder Select +3
+41500 snapshot iterance_presets
+42600 encoder Select +10
+42900 encoder Select +10
+43200 encoder Select +10
+44500 snapshot iterance_presets_more
+45600 encoder Select +10
+45900 encoder Select +10
+47200 snapshot iterance_custom
+48300 encoder Select -10
+48600 encoder Select -10
+48900 encoder Select -10
+50200 snapshot iterance_down
+51300 encoder Select -10
+51600 encoder Select -10
+51900 encoder Select -10
+53200 snapshot iterance_off
+54300 encoder Select +10
+54600 encoder Select +10
+54900 encoder Select +10
+55200 encoder Select +10
+55500 encoder Select +10
+55800 encoder Select +10
+57100 snapshot iterance_custom_again
+58200 button SelectEnc down
+58220 button SelectEnc up
+59500 snapshot custom_select
+60600 pad 17 3 up
+61900 snapshot audition_released
+63000 pad 17 6 down
+64300 snapshot empty_held
+65400 button SelectEnc down
+65420 button SelectEnc up
+66700 snapshot empty_editor
+67800 button Back down
+67820 button Back up
+69100 snapshot empty_back
+70200 pad 17 6 up
+71500 snapshot empty_released

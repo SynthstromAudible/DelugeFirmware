@@ -28,3 +28,4 @@ host_lister_spec tests/fixtures/card-pattern.card
 song_instruments_lister_spec tests/fixtures/card-preset-load.card
 preset_walks_spec tests/fixtures/card-preset-load.card
 session_differential_spec tests/fixtures/card-preset-load.card
+arranger_track_edits_spec tests/fixtures/card-preset-load.card

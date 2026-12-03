@@ -226,7 +226,7 @@ using DynamicNamesFn = size_t (*)(const MenuContext&, std::span<std::string_view
 ///
 /// The port of `instrumentClipView.adjustVelocity(offset)` and its three siblings (probability,
 /// iterance, fill, in both the note and note-row families): each moves every note under a
-/// zoomed-out square *relative to itself* (`gridSquareInfo[y][x].averageVelocity` is an average
+/// zoomed-out square *relative to itself* (a held square's `averageVelocity` is an average
 /// for that reason), so a value `set` would flatten several notes to one and there is no absolute
 /// value to write. `bindings::adjust` calls this with the turn the interpreter accumulated;
 /// `read` (`get`) stays the ordinary read, so the column still shows a real value between turns.

@@ -35,6 +35,7 @@
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
 #include "model/clip/clip.h"
+#include "model/clip/instrument_clip.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/settings/runtime_feature_settings.h"
@@ -86,6 +87,8 @@ void leaveMenuView() {
 	automationView.resetInterpolationShortcutBlinking();
 	automationView.resetPadSelectionShortcutBlinking();
 	swapOutRootUILowLevel(automationView.previousUI);
+	// The swap gives the automation surface up; the clip view takes its own when it is the root it went back to.
+	instrumentClipView.take_note_edits();
 	uiNeedsRendering(automationView.previousUI);
 	view.setKnobIndicatorLevels();
 }
@@ -308,6 +311,15 @@ std::optional<ActionResult> forwardMenuViewButton(deluge::hid::Button b, bool on
 	return ActionResult::DEALT_WITH;
 }
 
+ActionResult audition_release_on(note_edit::Surface surface, uint8_t y) {
+	if (surface == note_edit::Surface::AUTOMATION_NOTES || surface == note_edit::Surface::AUTOMATION_PARAMS) {
+		InstrumentClip* clip = getCurrentInstrumentClip();
+		Output* output = clip->output;
+		return automationView.auditionPadAction(clip, output, output->type, y, 0, true);
+	}
+	return instrumentClipView.auditionPadAction(0, y, true);
+}
+
 bool automationEditorTakesKnobs() {
 	return getRootUI() == &automationView && automationView.inAutomationEditor();
 }
@@ -425,6 +437,10 @@ std::optional<ActionResult> forwardMarkerVertical(int32_t offset) {
 		uiNeedsRendering(&shellHostUI, 0, 0xFFFFFFFF);
 	}
 	return result;
+}
+
+void select_automation_param(const project::PluginParam& param, bool clip_minder) {
+	selectParam(param, clip_minder);
 }
 
 } // namespace deluge::gui::ui

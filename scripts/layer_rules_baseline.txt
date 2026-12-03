@@ -8,7 +8,6 @@ src/deluge/gui/ui/browser/sample_preview.cpp	no-param-kind-outside-runtime	5
 src/deluge/gui/ui/shell_automation_glue.cpp	no-param-kind-outside-runtime	1
 src/deluge/gui/ui/shell_host/learn_sink.cpp	no-param-kind-outside-runtime	1
 src/deluge/gui/ui/shell_host/session_edits.cpp	clip-list-writes	3
-src/deluge/gui/ui/shell_note_bridge.cpp	note-row-stacks	3
 src/deluge/gui/ui/slice_core.cpp	no-param-kind-outside-runtime	8
 src/deluge/gui/ui/sound_target.cpp	no-param-kind-outside-runtime	1
 src/deluge/gui/views/accidental_rows.cpp	note-row-stacks	1
@@ -19,7 +18,7 @@ src/deluge/gui/views/automation/editor_layout/note.cpp	note-row-stacks	1
 src/deluge/gui/views/automation_view.cpp	no-param-kind-outside-runtime	47
 src/deluge/gui/views/automation_view.cpp	note-row-stacks	7
 src/deluge/gui/views/automation_view.h	no-param-kind-outside-runtime	2
-src/deluge/gui/views/instrument_clip_view.cpp	note-row-stacks	38
+src/deluge/gui/views/instrument_clip_view.cpp	note-row-stacks	34
 src/deluge/gui/views/view.cpp	no-param-kind-outside-runtime	17
 src/deluge/gui/views/view.h	no-param-kind-outside-runtime	5
 src/deluge/io/midi/device_specific/midi_device_lumi_keys.cpp	model-calls-ui	2

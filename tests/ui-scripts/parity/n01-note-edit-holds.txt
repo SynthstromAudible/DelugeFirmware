@@ -1,0 +1,61 @@
+# Pads held across a root-view switch. On the synth clip (notes on three rows, (2,1), (5,3) and (9,5)): CLIP opens the
+# automation overview and a pad selects LPF FREQUENCY; SELECT opens the sound menu over the param editor, and with an
+# edit pad (5,3) held a Select turn and a Horizontal turn are read, then a Select turn after the pad's release.
+# BACK leaves the menu and CLIP the view. Then an edit pad is held while an audition pad and the velocity shortcut
+# (15,1) switch to the velocity editor, and released there; an audition pad is held through the shortcut and through
+# CLIP back to the clip view, and released there. Every snapshot has a 1 s window.
+# card: content/bare.img
+100   snapshot boot
+1200  pad 2 1 down
+1240  pad 2 1 up
+1500  pad 5 3 down
+1540  pad 5 3 up
+1800  pad 9 5 down
+1840  pad 9 5 up
+3100  snapshot notes
+4200  button Clip down
+4220  button Clip up
+5500  snapshot overview
+6600  pad 8 7 down
+6640  pad 8 7 up
+7900  snapshot lpf_selected
+9000  button SelectEnc down
+9020  button SelectEnc up
+10300 snapshot menu_over_param
+11400 pad 5 3 down
+12700 snapshot menu_pad_held
+13800 encoder Select +2
+15100 snapshot menu_velocity_select
+16200 encoder Horizontal +1
+17500 snapshot menu_velocity_horizontal
+18600 pad 5 3 up
+19900 snapshot menu_pad_released
+21000 encoder Select +2
+22300 snapshot menu_remembered_turn
+23400 button Back down
+23420 button Back up
+24700 snapshot menu_closed
+25800 button Clip down
+25820 button Clip up
+27100 snapshot clip_view
+28200 pad 5 3 down
+28500 pad 17 3 down
+28800 pad 15 1 down
+28840 pad 15 1 up
+30100 snapshot edit_held_switched
+31200 pad 5 3 up
+32500 snapshot edit_released_in_editor
+33600 pad 17 3 up
+34900 snapshot audition_released_in_editor
+36000 button Clip down
+36020 button Clip up
+37300 snapshot back_to_clip_view
+38400 pad 17 3 down
+38700 pad 15 1 down
+38740 pad 15 1 up
+40000 snapshot audition_held_editor
+41100 button Clip down
+41120 button Clip up
+42400 snapshot audition_held_clip
+43500 pad 17 3 up
+44800 snapshot audition_released

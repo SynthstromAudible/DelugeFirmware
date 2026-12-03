@@ -19,8 +19,8 @@
 
 /// @file
 /// @brief "Is a note editor open?", asked by the functions the note mode forwards into and writes through. The
-///        answer is the note mode's, `gui::ui::activeNoteMode()` (`gui/ui/shell_note_mode.h`), which is `None`
-///        with the menu off the guest's stack.
+///        answer is the note-edit session's owner (`gui/ui/note_edit_seam.h`): the menu lays its note editor's or
+///        note-row editor's surface over the root while it is stacked at that root, and lifts it as it leaves.
 ///
 /// @par Why the header is in `util/` and the implementation in `gui/ui/`
 ///
@@ -28,15 +28,15 @@
 /// `model/action/action_logger.cpp` and `model/note/note_row.cpp` ask this question, and both are
 /// inside the `model-includes-ui` rule's glob (`scripts/layers.toml`), each already at its baseline.
 /// A `gui/ui/` header there would raise a ratchet that may only shrink. This header includes nothing,
-/// so it passes that rule on its own terms, and the definitions -- which read the menu -- are
+/// so it passes that rule on its own terms, and the definitions -- which read the session through the seam -- are
 /// `activeNoteMode()`'s neighbours in `gui/ui/shell_note_mode.cpp`.
 
 namespace deluge::gui::ui {
 
-/// @brief The menu on the guest's stack at `MenuContext::Root::NoteEditor`.
+/// @brief The menu's note editor owns note edits (`MENU_NOTE`).
 bool noteEditorOpen();
 
-/// @brief The menu on the guest's stack at `MenuContext::Root::NoteRowEditor`.
+/// @brief The menu's note-row editor owns note edits (`MENU_NOTE_ROW`).
 bool noteRowEditorOpen();
 
 } // namespace deluge::gui::ui

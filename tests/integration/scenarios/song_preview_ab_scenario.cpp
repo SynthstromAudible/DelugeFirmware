@@ -248,7 +248,10 @@ public:
 	/// Song::getNonAudioInstrumentToSwitchTo directly: that helper isn't what changeOutputType()
 	/// calls for MIDI/CV, so a probe built on it would prove nothing about ArrangerView's own
 	/// synchronous/dispatch split (AcquireStep::NonAudio).
-	static void changeOutputType(OutputType newOutputType) { arrangerView.changeOutputType(newOutputType); }
+	static void changeOutputType(OutputType newOutputType) {
+		arrangerView.changeOutputType(arrangerView.outputsOnScreen[arrangerView.yPressedEffective], newOutputType,
+		                              arrangerView.yPressedEffective);
+	}
 
 	/// Drives View's REAL preset-navigation gesture on the boot song's session InstrumentClip,
 	/// rather than calling the navigation walk (PresetNavigation) directly --

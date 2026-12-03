@@ -17,7 +17,8 @@
 
 #include "gui/views/automation/editor_layout/mod_controllable.h"
 #include "gui/l10n/l10n.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/ui/note_edit_seam.h"
+#include "gui/views/instrument_clip_helpers.h"
 #include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "hid/led/indicator_leds.h"
@@ -44,6 +45,7 @@ using namespace deluge;
 // namespace deluge::gui::views::automation::editor_layout {
 
 namespace params = deluge::modulation::params;
+namespace note_edit = deluge::gui::ui::note_edit;
 
 using namespace deluge::gui;
 
@@ -458,7 +460,7 @@ bool AutomationEditorLayoutModControllable::toggleAutomationPadSelectionMode(
 
 // automation edit pad action
 // handles single and multi pad presses for automation editing
-// stores pad presses in the EditPadPresses struct of the instrument clip view
+// holds pad presses in the note-edit session, through the instrument clip view
 void AutomationEditorLayoutModControllable::automationEditPadAction(ModelStackWithAutoParam* modelStackWithParam,
                                                                     Clip* clip, int32_t xDisplay, int32_t yDisplay,
                                                                     int32_t velocity, int32_t effectiveLength,
@@ -467,18 +469,17 @@ void AutomationEditorLayoutModControllable::automationEditPadAction(ModelStackWi
 	if (velocity) {
 		// If this is a automation-length-edit press...
 		// needed for Automation
-		if (instrumentClipView.numEditPadPresses == 1) {
+		if (note_edit::count() == 1) {
 
 			int32_t firstPadX = 255;
 			int32_t firstPadY = 255;
 
 			// Find that original press
-			int32_t i;
-			for (i = 0; i < kEditPadPressBufferSize; i++) {
-				if (instrumentClipView.editPadPresses[i].isActive) {
+			for (uint8_t i = 0; i < note_edit::kSlots; i++) {
+				if (const std::optional<note_edit::Press> press = note_edit::at(i)) {
 
-					firstPadX = instrumentClipView.editPadPresses[i].xDisplay;
-					firstPadY = instrumentClipView.editPadPresses[i].yDisplay;
+					firstPadX = press->x;
+					firstPadY = press->y;
 
 					break;
 				}
@@ -537,20 +538,19 @@ singlePadPressAction:
 	// Or if pad press ended...
 	else {
 		// Find the corresponding press, if there is one
-		int32_t i;
-		for (i = 0; i < kEditPadPressBufferSize; i++) {
-			if (instrumentClipView.editPadPresses[i].isActive
-			    && instrumentClipView.editPadPresses[i].yDisplay == yDisplay
-			    && instrumentClipView.editPadPresses[i].xDisplay == xDisplay) {
+		uint8_t i;
+		for (i = 0; i < note_edit::kSlots; i++) {
+			if (const std::optional<note_edit::Press> press = note_edit::at(i);
+			    press && press->y == yDisplay && press->x == xDisplay) {
 				break;
 			}
 		}
 
 		// If we found it...
-		if (i < kEditPadPressBufferSize) {
-			instrumentClipView.endEditPadPress(i);
+		if (i < note_edit::kSlots) {
+			views::clip_end_edit_pad_press(i);
 
-			instrumentClipView.checkIfAllEditPadPressesEnded();
+			views::clip_check_all_edit_pad_presses_ended();
 		}
 
 		// outside pad selection mode, exit multi pad press once you've let go of the first pad in the
@@ -561,7 +561,7 @@ singlePadPressAction:
 		// switch from long press selection to short press selection in pad selection mode
 		else if (getPadSelectionOn() && getMultiPadPressSelected() && !getMultiPadPressActive()
 		         && (currentUIMode != UI_MODE_NOTES_PRESSED)
-		         && ((AudioEngine::audioSampleTimer - instrumentClipView.timeLastEditPadPress) < kShortPressTime)) {
+		         && note_edit::now_ms() - note_edit::last_press_ms().value_or(0) < kEditPadTapMs) {
 
 			getMultiPadPressSelected() = false;
 
@@ -587,31 +587,11 @@ singlePadPressAction:
 }
 
 bool AutomationEditorLayoutModControllable::recordAutomationSinglePadPress(int32_t xDisplay, int32_t yDisplay) {
-	instrumentClipView.timeLastEditPadPress = AudioEngine::audioSampleTimer;
-	// Find an empty space in the press buffer, if there is one
-	int32_t i;
-	for (i = 0; i < kEditPadPressBufferSize; i++) {
-		if (!instrumentClipView.editPadPresses[i].isActive) {
-			break;
-		}
-	}
-	if (i < kEditPadPressBufferSize) {
-		instrumentClipView.shouldIgnoreVerticalScrollKnobActionIfNotAlsoPressedForThisNotePress = false;
-
-		// If this is the first press, record the time
-		if (instrumentClipView.numEditPadPresses == 0) {
-			instrumentClipView.timeFirstEditPadPress = AudioEngine::audioSampleTimer;
-			instrumentClipView.shouldIgnoreHorizontalScrollKnobActionIfNotAlsoPressedForThisNotePress = false;
-		}
-
-		instrumentClipView.editPadPresses[i].isActive = true;
-		instrumentClipView.editPadPresses[i].yDisplay = yDisplay;
-		instrumentClipView.editPadPresses[i].xDisplay = xDisplay;
-		instrumentClipView.editPadPresses[i].yNoteOverride.reset();
-		instrumentClipView.numEditPadPresses++;
-		instrumentClipView.numEditPadPressesPerNoteRowOnScreen[yDisplay]++;
+	// A param pad holds a step of the param's automation, not a note: the press is its place and its time only
+	const note_edit::Press press{
+	    .x = static_cast<uint8_t>(xDisplay), .y = static_cast<uint8_t>(yDisplay), .pressed_ms = note_edit::now_ms()};
+	if (views::clip_begin_edit_pad_press(press).has_value()) {
 		enterUIMode(UI_MODE_NOTES_PRESSED);
-
 		return true;
 	}
 	return false;
@@ -643,10 +623,9 @@ bool AutomationEditorLayoutModControllable::automationModEncoderActionForSelecte
 		// otherwise if not in pad selection mode, adjust the value of the pad currently being held
 		else {
 			// find pads that are currently pressed
-			int32_t i;
-			for (i = 0; i < kEditPadPressBufferSize; i++) {
-				if (instrumentClipView.editPadPresses[i].isActive) {
-					xDisplay = instrumentClipView.editPadPresses[i].xDisplay;
+			for (uint8_t i = 0; i < note_edit::kSlots; i++) {
+				if (const std::optional<note_edit::Press> press = note_edit::at(i)) {
+					xDisplay = press->x;
 				}
 			}
 		}
