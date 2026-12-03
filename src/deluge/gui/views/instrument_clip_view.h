@@ -395,9 +395,10 @@ public:
 
 	void handleProbabilityOrIteranceEditing(int8_t offset, bool editNoteRow);
 	Note* getLeftMostNotePressed();
-	void adjustNoteParameterValue(std::span<const deluge::project::NoteSpan> notes, int32_t withOffset,
-	                              int32_t withFinalValue, int32_t changeType, int32_t parameterMinValue,
-	                              int32_t parameterMaxValue, bool allowTogglingBetweenPresetsAndCustom = true);
+	/// @brief A probability, iterance or fill turn on the notes @p notes reach: shown on its first detent, changed
+	/// while
+	///        its popup shows or in the menu's editor (one SetNoteParams).
+	void adjust_note_params(std::span<const deluge::project::NoteSpan> notes, deluge::project::NoteParamChange change);
 
 	// other note functions
 	void editNoteRepeat(int32_t offset);
@@ -434,9 +435,12 @@ public:
 	/// @brief Whether pad row @p y can be edited as a row: it shows one, or a melodic pitch, whose row the first change
 	///        makes.
 	bool editable_row_at(uint8_t y);
-	int32_t setNoteRowParameterValue(deluge::project::RowAddress row, int32_t withOffset, int32_t withFinalValue,
-	                                 int32_t changeType, int32_t parameterMinValue, int32_t parameterMaxValue,
-	                                 bool allowTogglingBetweenPresetsAndCustom = true);
+	/// @brief A row param turn on @p row: shown on its first detent, changed (one SetRowParams, which makes a pitch's
+	///        row) while its popup shows or in the menu's row editor.
+	/// @return The row's value after it, or nullopt for a row the clip does not hold or cannot make.
+	std::optional<int32_t> adjust_row_param(deluge::project::RowAddress row, deluge::project::RowParamChange change);
+	/// @brief The note editor's selection after a write made @p made for @p pitch: a selected pitch selects its row.
+	void follow_made_row(const deluge::project::PitchRow& pitch, NoteRow& made);
 	// other note row functions
 	ModelStackWithNoteRow* createNoteRowForYDisplay(ModelStackWithTimelineCounter* modelStack, int32_t yDisplay);
 	ModelStackWithNoteRow* getOrCreateNoteRowForYDisplay(ModelStackWithTimelineCounter* modelStack, int32_t yDisplay);

@@ -62,6 +62,7 @@
 #include "model/edits/kit_row_edits.h"
 #include "model/edits/multiply_clip.h"
 #include "model/edits/note_address_for.h"
+#include "model/edits/note_params.h"
 #include "model/edits/nudge_note.h"
 #include "model/edits/param_address_for.h"
 #include "model/edits/paste_note_row.h"
@@ -2927,11 +2928,14 @@ void InstrumentClipView::adjustVelocity(std::span<const project::NoteSpan> notes
 	// otherwise the first turn only shows it. No action is needed for a turn that changes nothing.
 	const bool changes_velocity = display->hasPopup() || velocity_shown_live();
 
-	Action* action;
 	if (changes_velocity) {
-		action = actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED);
-		if (!action) {
-			return; // Necessary why?
+		deluge::edits::SetNoteParams edit{notes, {.param = project::NoteParam::VELOCITY, .offset = velocityChange}};
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		if (deluge::edits::apply(
+		        ctx, edit,
+		        deluge::edits::StepOpening{.type = ActionType::NOTE_EDIT, .addition = ActionAddition::ALLOWED})
+		    != Error::NONE) {
+			return;
 		}
 	}
 
@@ -2954,14 +2958,6 @@ void InstrumentClipView::adjustVelocity(std::span<const project::NoteSpan> notes
 				int32_t noteI = noteRow->notes.firstAtOrAfter(edit_targets[i]->pos);
 				Note* note = noteRow->notes.tryGet(noteI);
 				while (note && note->pos - edit_targets[i]->pos < edit_targets[i]->length) {
-					// Sean: check for pop-up so that you don't change encoder turn (cause you may just want to see the
-					// value) in automation view we change it right away because you see the value on the display when
-					// pressing pad
-					if (changes_velocity) {
-						noteRow->changeNotesAcrossAllScreens(note->pos, modelStackWithNoteRow, action,
-						                                     CORRESPONDING_NOTES_ADJUST_VELOCITY, velocityChange);
-					}
-
 					updateVelocityValue(velocityValue, note->getVelocity());
 
 					numNotesThisSquare++;
@@ -2985,8 +2981,6 @@ void InstrumentClipView::adjustVelocity(std::span<const project::NoteSpan> notes
 					// audition the pad press note so you can hear the velocity changes as you're holding the note down
 					edit_targets[i]->velocity =
 					    std::clamp<int32_t>((int32_t)edit_targets[i]->velocity + velocityChange, 1, 127);
-					noteRow->changeNotesAcrossAllScreens(edit_targets[i]->pos, modelStackWithNoteRow, action,
-					                                     CORRESPONDING_NOTES_ADJUST_VELOCITY, velocityChange);
 				}
 
 				updateVelocityValue(velocityValue, edit_targets[i]->velocity);
@@ -3090,29 +3084,12 @@ void InstrumentClipView::popupVelocity(char const* displayString) {
 }
 
 void InstrumentClipView::change_notes(std::span<const project::NoteSpan> notes, project::NoteParamChange change) {
-	switch (change.param) {
-	case project::NoteParam::VELOCITY:
+	if (change.param == project::NoteParam::VELOCITY) {
 		adjustVelocity(notes, change.offset);
-		break;
-	case project::NoteParam::PROBABILITY:
-		adjustNoteParameterValue(notes, change.offset, -1, CORRESPONDING_NOTES_SET_PROBABILITY, 1,
-		                         deluge::project::kProbabilityValueCount);
-		break;
-	case project::NoteParam::ITERANCE:
-		if (change.iterance.has_value()) {
-			adjustNoteParameterValue(notes, 0, change.iterance->packed(), CORRESPONDING_NOTES_SET_ITERANCE, 0,
-			                         deluge::project::kIterancePresetCount + 1);
-		}
-		else {
-			adjustNoteParameterValue(notes, change.offset, -1, CORRESPONDING_NOTES_SET_ITERANCE, 0,
-			                         deluge::project::kIterancePresetCount + 1, change.through_custom);
-		}
-		break;
-	case project::NoteParam::FILL:
-		adjustNoteParameterValue(notes, change.offset, -1, CORRESPONDING_NOTES_SET_FILL,
-		                         std::to_underlying(deluge::project::FillMode::OFF), deluge::project::kFillModeCount);
-		break;
+		return;
 	}
+	change.wraps = !menu_note_editor_owns(); // the menu's editor stops at the last fill mode
+	adjust_note_params(notes, change);
 }
 
 // used with the note probability, iterance and fill note editing menu
@@ -3151,482 +3128,72 @@ Note* InstrumentClipView::getLeftMostNotePressed() {
 // adjusts note probability, iterance, fill for notes
 //  - either via offset, providing values -1 or 1 (provide 0 if you don't want to use this parameter)
 //  - or via finalValue, providing value 0 or up (provide -1 if you don't want to use this parameter)
-void InstrumentClipView::adjustNoteParameterValue(std::span<const project::NoteSpan> notes, int32_t withOffset,
-                                                  int32_t withFinalValue, int32_t changeType, int32_t parameterMinValue,
-                                                  int32_t parameterMaxValue,
-                                                  bool allowTogglingBetweenPresetsAndCustom) {
+void InstrumentClipView::adjust_note_params(std::span<const project::NoteSpan> notes, project::NoteParamChange change) {
 	// the pressed or remembered notes the edit acts on
 	NoteEditTargets targets = note_edit_targets(notes);
 	auto& edit_targets = targets.presses;
-	int32_t num_edit_targets = 0;
-	// count the number of active presses (either physical or remembered)
-	for (const auto& target : edit_targets) {
-		num_edit_targets += target.has_value();
-	}
-	// if we don't have any active targets, then return early
-	if (!num_edit_targets) {
+	if (std::ranges::none_of(edit_targets, [](const auto& target) { return target.has_value(); })) {
 		return;
 	}
-	// the edits below change the targets in place: put them back however this returns
+	// the presses' values follow their notes: put them back however this returns
 	auto store_targets = util::finally([&] { store_note_edit_targets(targets); });
-	// ensure offset is valid (offset acceleration not permitted here)
-	if (withOffset < 0) {
-		withOffset = -1;
-	}
-	else if (withOffset > 0) {
-		withOffset = 1;
-	}
-	int32_t parameterValue = -1;
-
-	bool prevBase = false; // only used by probability parameter for latching states
-
-	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
-
-	bool inNoteEditor = menu_note_editor_owns();
-
-	bool hasPopup = display->hasPopupOfType(PopupType::PROBABILITY) || display->hasPopupOfType(PopupType::ITERANCE)
-	                || display->hasPopupOfType(PopupType::FILL);
-
-	// If just one press...
-	if (num_edit_targets == 1) {
-		// Find it
-		for (uint8_t i = 0; i < edit_targets.size(); i++) {
-			if (edit_targets[i].has_value()) {
-				edit_targets[i]->delete_on_release = false;
-
-				if (edit_targets[i]->blurred) {
-					goto multiplePresses;
-				}
-
-				int32_t originalParameter = 0;
-				bool parameterHasBeenEdited = false;
-
-				if (withOffset != 0) {
-					if (changeType == CORRESPONDING_NOTES_SET_PROBABILITY) {
-						originalParameter = edit_targets[i]->probability;
-						parameterValue = originalParameter & 127; // probability param is 8 bits
-						prevBase = (originalParameter & 128);
-					}
-					else if (changeType == CORRESPONDING_NOTES_SET_ITERANCE) {
-						originalParameter = edit_targets[i]->iterance.packed();
-						parameterValue = originalParameter; // iterance param is 16 bits
-						// transform into preset index temporarily, to inc/dec offset
-						parameterValue = deluge::project::Iterance::from_packed(parameterValue).preset_index();
-					}
-					else if (changeType == CORRESPONDING_NOTES_SET_FILL) {
-						originalParameter = std::to_underlying(edit_targets[i]->fill);
-						parameterValue = originalParameter & 127; // fill param is 8 bits
-					}
-				}
-				else if (withFinalValue >= 0) {
-					if (changeType == CORRESPONDING_NOTES_SET_PROBABILITY) {
-						originalParameter = edit_targets[i]->probability;
-					}
-					else if (changeType == CORRESPONDING_NOTES_SET_ITERANCE) {
-						originalParameter = edit_targets[i]->iterance.packed();
-					}
-					else if (changeType == CORRESPONDING_NOTES_SET_FILL) {
-						originalParameter = std::to_underlying(edit_targets[i]->fill);
-					}
-					parameterValue = withFinalValue;
-					parameterHasBeenEdited = originalParameter != withFinalValue;
-				}
-
-				// If editing, continue edit
-				if (hasPopup || inNoteEditor) {
-					Action* action = actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED);
-					if (!action) {
-						return;
-					}
-
-					// Covers probabily, iterance, and fill (set based on offset)
-					if (withOffset != 0) {
-						// Incrementing
-						if (withOffset == 1) {
-							if (parameterValue < parameterMaxValue) {
-								if (changeType == CORRESPONDING_NOTES_SET_PROBABILITY) {
-									if (prevBase) {
-										parameterValue++;
-										prevBase = false;
-										parameterHasBeenEdited = true;
-									}
-									else {
-										// For percentage-probabilities we set prevBase if there are
-										// previous notes with the same probability
-										if (parameterValue < parameterMaxValue
-										    && getCurrentInstrumentClip()->doesProbabilityExist(
-										        edit_targets[i]->pos, parameterValue,
-										        parameterMaxValue - parameterValue)) {
-											prevBase = true;
-											parameterHasBeenEdited = true;
-										}
-										else {
-											parameterValue++;
-											parameterHasBeenEdited = true;
-										}
-									}
-								}
-								else if (changeType == CORRESPONDING_NOTES_SET_ITERANCE) {
-									bool isLastPreset = parameterValue == deluge::project::kIterancePresetCount;
-									if (!isLastPreset || allowTogglingBetweenPresetsAndCustom) {
-										parameterValue++;
-										parameterHasBeenEdited = true;
-									}
-								}
-								else {
-									parameterValue++;
-									parameterHasBeenEdited = true;
-								}
-							}
-							// Wrap around for FILL when at max value
-							else if (parameterValue == parameterMaxValue && changeType == CORRESPONDING_NOTES_SET_FILL
-							         && !inNoteEditor) {
-								parameterValue = parameterMinValue;
-								parameterHasBeenEdited = true;
-							}
-						}
-						// Decrementing
-						else {
-							if (parameterValue > parameterMinValue || prevBase) {
-								if (changeType == CORRESPONDING_NOTES_SET_PROBABILITY) {
-									if (prevBase) {
-										prevBase = false;
-										parameterHasBeenEdited = true;
-									}
-									else {
-										parameterValue--;
-										// From any other percentage-probability we set prevBase if there are
-										// previous notes with the same probability
-										prevBase = (parameterValue < parameterMaxValue
-										            && getCurrentInstrumentClip()->doesProbabilityExist(
-										                edit_targets[i]->pos, parameterValue,
-										                parameterMaxValue - parameterValue));
-										parameterHasBeenEdited = true;
-									}
-								}
-								else if (changeType == CORRESPONDING_NOTES_SET_ITERANCE) {
-									bool isCustom = parameterValue == deluge::project::kCustomIterancePreset;
-									if (!isCustom || allowTogglingBetweenPresetsAndCustom) {
-										parameterValue--;
-										parameterHasBeenEdited = true;
-									}
-								}
-								else {
-									parameterValue--;
-									parameterHasBeenEdited = true;
-								}
-							}
-						}
-
-						if (changeType == CORRESPONDING_NOTES_SET_PROBABILITY) {
-							if (prevBase) {
-								parameterValue |= 128;
-							}
-							edit_targets[i]->probability = parameterValue;
-						}
-						else if (changeType == CORRESPONDING_NOTES_SET_ITERANCE) {
-							// transform back from preset to real value (only if not CUSTOM)
-							if (parameterHasBeenEdited) {
-								parameterValue = deluge::project::Iterance::from_preset_index(parameterValue).packed();
-							}
-							else {
-								// Respect the original iterance (could be a Custom one)
-								parameterValue = originalParameter;
-							}
-							edit_targets[i]->iterance = deluge::project::Iterance::from_packed(parameterValue);
-						}
-						else if (changeType == CORRESPONDING_NOTES_SET_FILL) {
-							edit_targets[i]->fill = static_cast<project::FillMode>(parameterValue);
-						}
-					}
-					// Covers probability, iterance, and fill (set based on final value)
-					else if (withFinalValue >= 0) {
-						if (changeType == CORRESPONDING_NOTES_SET_PROBABILITY) {
-							if (prevBase) {
-								parameterValue |= 128;
-							}
-							edit_targets[i]->probability = parameterValue;
-						}
-						else if (changeType == CORRESPONDING_NOTES_SET_ITERANCE) {
-							edit_targets[i]->iterance = deluge::project::Iterance::from_packed(parameterValue);
-						}
-						else if (changeType == CORRESPONDING_NOTES_SET_FILL) {
-							edit_targets[i]->fill = static_cast<project::FillMode>(parameterValue);
-						}
-					}
-
-					ModelStackWithNoteRow* modelStackWithNoteRow = get_note_edit_row(modelStack, targets, i);
-					NoteRow* noteRow = modelStackWithNoteRow->getNoteRow();
-
-					noteRow->changeNotesAcrossAllScreens(edit_targets[i]->pos, modelStackWithNoteRow, action,
-					                                     changeType, parameterValue);
-
-					// if we're in the note editor, refresh grid to show edited note(s)
-					if (deluge::gui::ui::noteEditorOpen()) {
-						// we may have edited multiple notes across multiple rows, so refresh the whole grid
-						uiNeedsRendering(this, 0xFFFFFFFF, 0);
-					}
-				}
-				else {
-					// In the case the operation didn't change anything, we need to transform Iterance back from preset
-					// to real value anyway, for the Popup code at the end of this method
-					if (changeType == CORRESPONDING_NOTES_SET_ITERANCE) {
-						parameterValue = deluge::project::Iterance::from_preset_index(parameterValue).packed();
-					}
-				}
-				break;
-			}
+	for (auto& target : edit_targets) {
+		if (target.has_value()) {
+			target->delete_on_release = false;
 		}
 	}
-
-	// Or if multiple presses...
-	else {
-multiplePresses:
-
-		int32_t leftMostPos = 2147483647;
-		int32_t leftMostIndex = -1;
-		// Find the leftmost one. There may be more than one...
-		for (uint8_t i = 0; i < edit_targets.size(); i++) {
-			if (edit_targets[i].has_value()) {
-				edit_targets[i]->delete_on_release = false;
-
-				// "blurred square" with multiple notes
-				if (edit_targets[i]->blurred) {
-					NoteRow* noteRow = get_note_edit_row(modelStack, targets, i)->getNoteRow();
-					int32_t noteI = noteRow->notes.firstAtOrAfter(edit_targets[i]->pos);
-					Note* note = noteRow->notes.tryGet(noteI);
-					if (note) {
-						// re-get parameters as they might not have been grabbed properly initially
-						if (changeType == CORRESPONDING_NOTES_SET_PROBABILITY) {
-							edit_targets[i]->probability = note->getProbability();
-						}
-						else if (changeType == CORRESPONDING_NOTES_SET_ITERANCE) {
-							edit_targets[i]->iterance = note->getIterance();
-						}
-						else if (changeType == CORRESPONDING_NOTES_SET_FILL) {
-							edit_targets[i]->fill = static_cast<project::FillMode>(note->getFill());
-						}
-
-						if (note->pos < leftMostPos) {
-							leftMostPos = note->pos;
-							leftMostIndex = i;
-						}
-					}
-				}
-
-				// Or, just 1 note in square
-				else {
-
-					if (edit_targets[i]->pos < leftMostPos) {
-						leftMostPos = edit_targets[i]->pos;
-						leftMostIndex = i;
-					}
-				}
-			}
-		}
-
-		// A blurred square whose notes can't be found sets no index; with no leftmost note there's nothing to base the
-		// edit on
-		if (leftMostIndex < 0) {
+	InstrumentClip* clip = getCurrentInstrumentClip();
+	const bool in_note_editor = menu_note_editor_owns();
+	// a turn changes the notes while its popup shows, or in the menu's editor; otherwise it only shows the value
+	const bool changes = in_note_editor || display->hasPopupOfType(PopupType::PROBABILITY)
+	                     || display->hasPopupOfType(PopupType::ITERANCE) || display->hasPopupOfType(PopupType::FILL);
+	const std::optional<deluge::edits::NoteParamTurn> turn =
+	    deluge::edits::note_param_turn(*clip, notes, change, changes);
+	if (!turn) {
+		return;
+	}
+	if (changes) {
+		deluge::edits::SetNoteParams edit{notes, change};
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		if (deluge::edits::apply(
+		        ctx, edit,
+		        deluge::edits::StepOpening{.type = ActionType::NOTE_EDIT, .addition = ActionAddition::ALLOWED})
+		    != Error::NONE) {
 			return;
 		}
-
-		int32_t originalParameter = 0;
-		bool parameterHasBeenEdited = false;
-
-		// decide the parameter value, based on the existing parameter value of the leftmost note
-		if (withOffset != 0) {
-			if (changeType == CORRESPONDING_NOTES_SET_PROBABILITY) {
-				originalParameter = edit_targets[leftMostIndex]->probability;
-				parameterValue = originalParameter & 127; // probability param is 8 bits
-				prevBase = (originalParameter & 128);
+		for (auto& target : edit_targets) {
+			NoteRow* row = target.has_value() ? clip->find_row(target->row.row) : nullptr;
+			Note* note = row != nullptr ? row->notes.tryGet(row->notes.firstAtOrAfter(target->pos)) : nullptr;
+			if (note == nullptr) {
+				continue;
 			}
-			else if (changeType == CORRESPONDING_NOTES_SET_ITERANCE) {
-				originalParameter = edit_targets[leftMostIndex]->iterance.packed();
-				parameterValue = originalParameter; // iterance param is 16 bits
-				// transform into preset index temporarily, to inc/dec offset
-				parameterValue = deluge::project::Iterance::from_packed(parameterValue).preset_index();
-			}
-			else if (changeType == CORRESPONDING_NOTES_SET_FILL) {
-				originalParameter = std::to_underlying(edit_targets[leftMostIndex]->fill);
-				parameterValue = originalParameter & 127; // fill param is 8 bits
-			}
+			target->probability = note->getProbability();
+			target->iterance = note->getIterance();
+			target->fill = static_cast<project::FillMode>(note->getFill());
 		}
-		else if (withFinalValue >= 0) {
-			if (changeType == CORRESPONDING_NOTES_SET_PROBABILITY) {
-				originalParameter = edit_targets[leftMostIndex]->probability;
-			}
-			else if (changeType == CORRESPONDING_NOTES_SET_ITERANCE) {
-				originalParameter = edit_targets[leftMostIndex]->iterance.packed();
-			}
-			else if (changeType == CORRESPONDING_NOTES_SET_FILL) {
-				originalParameter = std::to_underlying(edit_targets[leftMostIndex]->fill);
-			}
-			parameterValue = withFinalValue;
-			parameterHasBeenEdited = originalParameter != withFinalValue;
-		}
-
-		// If editing, continue edit
-		if (hasPopup || inNoteEditor) {
-			Action* action = actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED);
-			if (!action) {
-				return;
-			}
-
-			// Covers probabily, iterance, and fill (set based on offset)
-			if (withOffset != 0) {
-				// Incrementing
-				if (withOffset == 1) {
-					// increment parameter value
-					if (parameterValue < parameterMaxValue) {
-						if (changeType == CORRESPONDING_NOTES_SET_ITERANCE) {
-							bool isLastPreset = parameterValue == deluge::project::kIterancePresetCount;
-							if (!isLastPreset || allowTogglingBetweenPresetsAndCustom) {
-								parameterValue++;
-								parameterHasBeenEdited = true;
-							}
-						}
-						else {
-							parameterValue++;
-							parameterHasBeenEdited = true;
-							if (changeType == CORRESPONDING_NOTES_SET_PROBABILITY) {
-								// As we are treating multiple notes, we need to reset prevBase and remove the
-								// "latching" state for leftMostNote
-								prevBase = false;
-							}
-						}
-					}
-					// Wrap around for FILL when at max value
-					else if (parameterValue == parameterMaxValue && changeType == CORRESPONDING_NOTES_SET_FILL
-					         && !inNoteEditor) {
-						parameterValue = parameterMinValue;
-						parameterHasBeenEdited = true;
-					}
-				}
-				// Decrementing
-				else {
-					// decrement parameter value
-					if (parameterValue > parameterMinValue) {
-						if (changeType == CORRESPONDING_NOTES_SET_ITERANCE) {
-							bool isCustom = parameterValue == deluge::project::kCustomIterancePreset;
-							if (!isCustom || allowTogglingBetweenPresetsAndCustom) {
-								parameterValue--;
-								parameterHasBeenEdited = true;
-							}
-						}
-						else {
-							parameterValue--;
-							parameterHasBeenEdited = true;
-							if (changeType == CORRESPONDING_NOTES_SET_PROBABILITY) {
-								// As we are treating multiple notes, we need to reset prevBase and remove the
-								// "latching" state for leftMostNote
-								prevBase = false;
-							}
-						}
-					}
-				}
-			}
-
-			int32_t parameterValueForMultipleNotes = parameterValue;
-			if (withOffset != 0) {
-				if (changeType == CORRESPONDING_NOTES_SET_PROBABILITY) {
-					if (prevBase) {
-						parameterValueForMultipleNotes |= 128;
-					}
-				}
-				else if (changeType == CORRESPONDING_NOTES_SET_ITERANCE) {
-					// transform back from preset to real value (only if not CUSTOM)
-					if (parameterHasBeenEdited) {
-						parameterValue = deluge::project::Iterance::from_preset_index(parameterValue).packed();
-					}
-					else {
-						// Respect the original iterance (could be a Custom one)
-						parameterValue = originalParameter;
-					}
-					parameterValueForMultipleNotes = parameterValue;
-				}
-			}
-
-			// Set the parameter value of the other presses, and update all parameter values with the actual notes
-			for (uint8_t i = 0; i < edit_targets.size(); i++) {
-				if (edit_targets[i].has_value()) {
-					if (changeType == CORRESPONDING_NOTES_SET_PROBABILITY) {
-						edit_targets[i]->probability = parameterValueForMultipleNotes;
-					}
-					else if (changeType == CORRESPONDING_NOTES_SET_ITERANCE) {
-						edit_targets[i]->iterance =
-						    deluge::project::Iterance::from_packed(parameterValueForMultipleNotes);
-					}
-					else if (changeType == CORRESPONDING_NOTES_SET_FILL) {
-						edit_targets[i]->fill = static_cast<project::FillMode>(parameterValueForMultipleNotes);
-					}
-
-					ModelStackWithNoteRow* modelStackWithNoteRow = get_note_edit_row(modelStack, targets, i);
-					NoteRow* noteRow = modelStackWithNoteRow->getNoteRow();
-
-					// "blurred square" with multiple notes
-					if (edit_targets[i]->blurred) {
-
-						int32_t noteI = noteRow->notes.firstAtOrAfter(edit_targets[i]->pos);
-						Note* note = noteRow->notes.tryGet(noteI);
-						while (note && note->pos - edit_targets[i]->pos < edit_targets[i]->length) {
-							int32_t changeValue = parameterValueForMultipleNotes;
-							if (changeType == CORRESPONDING_NOTES_SET_PROBABILITY) {
-								// And if not one of the leftmost notes, make it a prev-base one - if we're doing actual
-								// percentage probabilities
-								if (parameterValue < parameterMaxValue && note->pos != leftMostPos) {
-									edit_targets[i]->probability |= 128;
-									changeValue = edit_targets[i]->probability;
-								}
-							}
-							noteRow->changeNotesAcrossAllScreens(note->pos, modelStackWithNoteRow, action, changeType,
-							                                     changeValue);
-
-							noteI++;
-							note = noteRow->notes.tryGet(noteI);
-						}
-					}
-					// Or, just 1 note in square
-					else {
-						int32_t changeValue = parameterValueForMultipleNotes;
-						if (changeType == CORRESPONDING_NOTES_SET_PROBABILITY) {
-							// And if not one of the leftmost notes, make it a prev-base one - if we're doing actual
-							// percentage probabilities
-							if (parameterValue < parameterMaxValue && edit_targets[i]->pos != leftMostPos) {
-								edit_targets[i]->probability |= 128;
-								changeValue = edit_targets[i]->probability;
-							}
-						}
-						noteRow->changeNotesAcrossAllScreens(edit_targets[i]->pos, modelStackWithNoteRow, action,
-						                                     changeType, changeValue);
-					}
-				}
-			}
-		}
-		else {
-			// In the case the operation didn't change anything, we need to transform Iterance back from preset to real
-			// value anyway, for the Popup code at the end of this method
-			if (changeType == CORRESPONDING_NOTES_SET_ITERANCE) {
-				parameterValue = deluge::project::Iterance::from_preset_index(parameterValue).packed();
-			}
+		// the menu's editor may have edited notes across rows: the whole grid shows them
+		if (deluge::gui::ui::noteEditorOpen()) {
+			uiNeedsRendering(this, 0xFFFFFFFF, 0);
 		}
 	}
-
-	if (!inNoteEditor && parameterValue != -1) {
-		if (changeType == CORRESPONDING_NOTES_SET_PROBABILITY) {
-			displayProbability(parameterValue, prevBase);
-		}
-		else if (changeType == CORRESPONDING_NOTES_SET_ITERANCE) {
-			displayIterance(deluge::project::Iterance::from_packed(parameterValue));
-		}
-		else if (changeType == CORRESPONDING_NOTES_SET_FILL) {
-			displayFill(parameterValue);
-		}
+	if (in_note_editor) {
+		return;
+	}
+	switch (change.param) {
+	case project::NoteParam::PROBABILITY:
+		displayProbability(turn->shown, turn->latched);
+		break;
+	case project::NoteParam::ITERANCE:
+		displayIterance(deluge::project::Iterance::from_packed(turn->shown));
+		break;
+	case project::NoteParam::FILL:
+		displayFill(turn->shown);
+		break;
+	case project::NoteParam::VELOCITY:
+		break;
 	}
 }
 
-// GCC is fine with 29 or 5 for the size, but does not like that it could be either
 #pragma GCC push
 #pragma GCC diagnostic ignored "-Wstack-usage="
 
@@ -4203,27 +3770,76 @@ ActionResult InstrumentClipView::handleNoteRowEditorButtonAction(deluge::hid::Bu
 }
 
 bool InstrumentClipView::change_row(project::RowAddress row, project::RowParamChange change) {
-	switch (change.param) {
-	case project::RowParam::PROBABILITY:
-		return setNoteRowParameterValue(row, change.offset, -1, CORRESPONDING_NOTES_SET_PROBABILITY, 1,
-		                                deluge::project::kProbabilityValueCount)
-		       != -1;
-	case project::RowParam::ITERANCE:
-		if (change.iterance.has_value()) {
-			return setNoteRowParameterValue(row, 0, change.iterance->packed(), CORRESPONDING_NOTES_SET_ITERANCE, 0,
-			                                deluge::project::kIterancePresetCount + 1)
-			       != -1;
-		}
-		return setNoteRowParameterValue(row, change.offset, -1, CORRESPONDING_NOTES_SET_ITERANCE, 0,
-		                                deluge::project::kIterancePresetCount + 1, change.through_custom)
-		       != -1;
-	case project::RowParam::FILL:
-		return setNoteRowParameterValue(row, change.offset, -1, CORRESPONDING_NOTES_SET_FILL,
-		                                std::to_underlying(deluge::project::FillMode::OFF),
-		                                std::to_underlying(deluge::project::FillMode::FILL))
-		       != -1;
+	change.wraps = note_edit::owner() != note_edit::Surface::MENU_NOTE_ROW; // the menu's editor stops at the ends
+	return adjust_row_param(row, change).has_value();
+}
+
+std::optional<int32_t> InstrumentClipView::adjust_row_param(project::RowAddress row, project::RowParamChange change) {
+	const bool in_row_editor = note_edit::owner() == note_edit::Surface::MENU_NOTE_ROW;
+	// a turn changes the row while its popup shows, or in the menu's editor; otherwise it only shows the value
+	const bool changes = in_row_editor || display->hasPopupOfType(PopupType::PROBABILITY)
+	                     || display->hasPopupOfType(PopupType::ITERANCE) || display->hasPopupOfType(PopupType::FILL);
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithNoteRow* stack = note_edit_row(memory, row, /*create=*/false);
+	NoteRow* existing = stack != nullptr ? stack->getNoteRowAllowNull() : nullptr;
+	const auto* pitch = std::get_if<project::PitchRow>(&row);
+	InstrumentClip* clip = getCurrentInstrumentClip();
+	const bool makes =
+	    pitch != nullptr && clip != nullptr && pitch->clip == clip_id(*clip) && clip->output->type != OutputType::KIT;
+	if (existing == nullptr && !makes) {
+		return std::nullopt; // a row the clip does not hold, and cannot make
 	}
-	return false;
+	int32_t value = 0;
+	if (changes) {
+		deluge::edits::SetRowParams edit{row, change};
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		const deluge::edits::StepOpening opening{
+		    .type = ActionType::NOTE_EDIT,
+		    .addition = in_row_editor ? ActionAddition::ALLOWED : ActionAddition::ALLOWED_ONLY_IF_NO_TIME_PASSED};
+		if (const Error error = deluge::edits::apply(ctx, edit, opening); error != Error::NONE) {
+			if (error == Error::INSUFFICIENT_RAM) {
+				display->displayError(error);
+			}
+			return std::nullopt;
+		}
+		stack = note_edit_row(memory, row, /*create=*/false);
+		NoteRow* changed = stack != nullptr ? stack->getNoteRowAllowNull() : nullptr;
+		if (changed == nullptr) {
+			return std::nullopt;
+		}
+		if (existing == nullptr) {
+			follow_made_row(*pitch, *changed);
+		}
+		value = deluge::edits::row_param_value(*changed, change.param);
+	}
+	else {
+		// a pitch with no row yet shows the values its row would start with
+		int32_t current = std::to_underlying(deluge::project::FillMode::OFF);
+		if (existing != nullptr) {
+			current = deluge::edits::row_param_value(*existing, change.param);
+		}
+		else if (change.param == project::RowParam::PROBABILITY) {
+			current = deluge::project::kProbabilityValueCount;
+		}
+		else if (change.param == project::RowParam::ITERANCE) {
+			current = static_cast<int32_t>(deluge::project::kIteranceOff.packed());
+		}
+		value = deluge::edits::row_param_turn(current, change, /*changes=*/false);
+	}
+	if (!in_row_editor) {
+		switch (change.param) {
+		case project::RowParam::PROBABILITY:
+			displayProbability(value, false);
+			break;
+		case project::RowParam::ITERANCE:
+			displayIterance(deluge::project::Iterance::from_packed(value));
+			break;
+		case project::RowParam::FILL:
+			displayFill(value);
+			break;
+		}
+	}
+	return value;
 }
 
 ModelStackWithNoteRow* InstrumentClipView::selected_row_for_write(void* memory) {
@@ -4314,198 +3930,23 @@ ModelStackWithNoteRow* InstrumentClipView::note_edit_row(void* memory, project::
 		display->displayError(Error::INSUFFICIENT_RAM);
 		return nullptr;
 	}
+	follow_made_row(pitch, *made);
+	return deluge::bridge::row_stack_of(memory, *currentSong, *clip, *made);
+}
+
+void InstrumentClipView::follow_made_row(const project::PitchRow& pitch, NoteRow& made) {
 	if (note_edit::selected_row() == project::RowAddress{pitch}) {
 		// the selection named this pitch, which now has a row: name that row, on the pad row the selection shows
-		note_edit::select_row(selected_row_y(), pitch.clip, made->row_id(), std::nullopt);
+		note_edit::select_row(selected_row_y(), pitch.clip, made.row_id(), std::nullopt);
 	}
 	else {
 		reselect_display_row(); // the selected pad row's pitch may now have its row
 	}
-	return deluge::bridge::row_stack_of(memory, *currentSong, *clip, *made);
 }
 
 // adjusts note probability, iterance, fill for note rows
 //  - either via offset, providing values -1 or 1 (provide 0 if you don't want to use this parameter)
 //  - or via finalValue, providing value 0 or up (provide -1 if you don't want to use this parameter)
-int32_t InstrumentClipView::setNoteRowParameterValue(project::RowAddress row, int32_t withOffset,
-                                                     int32_t withFinalValue, int32_t changeType,
-                                                     int32_t parameterMinValue, int32_t parameterMaxValue,
-                                                     bool allowTogglingBetweenPresetsAndCustom) {
-	// ensure offset is valid (offset acceleration not permitted here)
-	if (withOffset < 0) {
-		withOffset = -1;
-	}
-	else if (withOffset > 0) {
-		withOffset = 1;
-	}
-	// a melodic pitch with no row yet gets one, before the edit's undo step opens
-	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithNoteRow* modelStackWithNoteRow = note_edit_row(modelStackMemory, row, /*create=*/true);
-	NoteRow* noteRow = modelStackWithNoteRow != nullptr ? modelStackWithNoteRow->getNoteRowAllowNull() : nullptr;
-	if (!noteRow) {
-		return -1; // Get out if NoteRow doesn't exist and can't be created
-	}
-
-	bool hasPopup = display->hasPopupOfType(PopupType::PROBABILITY) || display->hasPopupOfType(PopupType::ITERANCE)
-	                || display->hasPopupOfType(PopupType::FILL);
-
-	uint16_t original_parameter{0};
-	bool parameter_has_been_edited = false;
-	int32_t parameter_value{0};
-
-	if (withOffset != 0) {
-		if (changeType == CORRESPONDING_NOTES_SET_PROBABILITY) {
-			original_parameter = noteRow->probabilityValue;
-			parameter_value = original_parameter & 127; // probability param is 8 bits
-		}
-		else if (changeType == CORRESPONDING_NOTES_SET_ITERANCE) {
-			original_parameter = noteRow->iteranceValue.packed();
-			parameter_value = original_parameter; // iterance param is 16 bits
-			// transform into preset index temporarily, to inc/dec offset
-			parameter_value = deluge::project::Iterance::from_packed(parameter_value).preset_index();
-		}
-		else if (changeType == CORRESPONDING_NOTES_SET_FILL) {
-			original_parameter = noteRow->fillValue;
-			parameter_value = original_parameter & 127; // fill param is 8 bits
-		}
-	}
-	else if (withFinalValue >= 0) {
-		if (changeType == CORRESPONDING_NOTES_SET_PROBABILITY) {
-			original_parameter = noteRow->probabilityValue;
-		}
-		else if (changeType == CORRESPONDING_NOTES_SET_ITERANCE) {
-			original_parameter = noteRow->iteranceValue.packed();
-		}
-		else if (changeType == CORRESPONDING_NOTES_SET_FILL) {
-			original_parameter = noteRow->fillValue;
-		}
-		parameter_value = withFinalValue;
-		parameter_has_been_edited = original_parameter != withFinalValue;
-	}
-
-	bool inNoteRowEditor = note_edit::owner() == note_edit::Surface::MENU_NOTE_ROW;
-
-	// If editing, continue edit
-	if (hasPopup || inNoteRowEditor) {
-		ActionAddition actionAddition =
-		    inNoteRowEditor ? ActionAddition::ALLOWED : ActionAddition::ALLOWED_ONLY_IF_NO_TIME_PASSED;
-		Action* action = actionLogger.getNewAction(ActionType::NOTE_EDIT, actionAddition);
-		if (!action) {
-			return -1;
-		}
-
-		action->recordNoteArrayChangeIfNotAlreadySnapshotted(
-		    static_cast<InstrumentClip*>(modelStackWithNoteRow->getTimelineCounter()), modelStackWithNoteRow->noteRowId,
-		    &noteRow->notes, false); // Snapshot for undoability. Don't steal data.
-
-		// Covers probabily, iterance, and fill (set based on offset)
-		if (withOffset != 0) {
-			// Incrementing
-			if (withOffset == 1) {
-				if (parameter_value < parameterMaxValue) {
-					if (changeType == CORRESPONDING_NOTES_SET_ITERANCE) {
-						bool isLastPreset = parameter_value == deluge::project::kIterancePresetCount;
-						if (!isLastPreset || allowTogglingBetweenPresetsAndCustom) {
-							parameter_value++;
-							parameter_has_been_edited = true;
-						}
-					}
-					else {
-						parameter_value++;
-						parameter_has_been_edited = true;
-					}
-				}
-				// Wrap around for FILL when at max value
-				else if (parameter_value == parameterMaxValue && changeType == CORRESPONDING_NOTES_SET_FILL
-				         && !inNoteRowEditor) {
-					parameter_value = parameterMinValue;
-					parameter_has_been_edited = true;
-				}
-			}
-			// Decrementing
-			else {
-				if (parameter_value > parameterMinValue) {
-					if (changeType == CORRESPONDING_NOTES_SET_ITERANCE) {
-						bool isCustom = parameter_value == deluge::project::kCustomIterancePreset;
-						if (!isCustom || allowTogglingBetweenPresetsAndCustom) {
-							parameter_value--;
-							parameter_has_been_edited = true;
-						}
-					}
-					else {
-						parameter_value--;
-						parameter_has_been_edited = true;
-					}
-				}
-			}
-			if (changeType == CORRESPONDING_NOTES_SET_PROBABILITY) {
-				noteRow->probabilityValue = parameter_value;
-			}
-			else if (changeType == CORRESPONDING_NOTES_SET_ITERANCE) {
-				// transform back from preset to real value (only if not CUSTOM)
-				if (parameter_has_been_edited) {
-					parameter_value = deluge::project::Iterance::from_preset_index(parameter_value).packed();
-				}
-				else {
-					// Respect the original iterance (could be a Custom one)
-					parameter_value = original_parameter;
-				}
-				noteRow->iteranceValue = deluge::project::Iterance::from_packed(parameter_value);
-			}
-			else if (changeType == CORRESPONDING_NOTES_SET_FILL) {
-				noteRow->fillValue = parameter_value;
-			}
-		}
-		// Covers probability, iterance, and fill (set based on final value)
-		else if (withFinalValue >= 0) {
-			if (changeType == CORRESPONDING_NOTES_SET_PROBABILITY) {
-				noteRow->probabilityValue = parameter_value;
-			}
-			else if (changeType == CORRESPONDING_NOTES_SET_ITERANCE) {
-				noteRow->iteranceValue = deluge::project::Iterance::from_packed(parameter_value);
-			}
-			else if (changeType == CORRESPONDING_NOTES_SET_FILL) {
-				noteRow->fillValue = parameter_value;
-			}
-		}
-
-		uint32_t numNotes = std::ssize(noteRow->notes);
-		for (int i = 0; i < numNotes; i++) {
-			Note* note = &noteRow->notes[i];
-			if (changeType == CORRESPONDING_NOTES_SET_PROBABILITY) {
-				note->setProbability(parameter_value);
-			}
-			else if (changeType == CORRESPONDING_NOTES_SET_ITERANCE) {
-				note->setIterance(deluge::project::Iterance::from_packed(parameter_value));
-			}
-			else if (changeType == CORRESPONDING_NOTES_SET_FILL) {
-				note->setFill(parameter_value);
-			}
-		}
-	}
-	else {
-		// In the case the operation didn't change anything, we need to transform Iterance back from preset
-		// to real value anyway, for the Popup code at the end of this method
-		if (changeType == CORRESPONDING_NOTES_SET_ITERANCE) {
-			parameter_value = deluge::project::Iterance::from_preset_index(parameter_value).packed();
-		}
-	}
-
-	if (!inNoteRowEditor) {
-		if (changeType == CORRESPONDING_NOTES_SET_PROBABILITY) {
-			displayProbability(parameter_value, false);
-		}
-		else if (changeType == CORRESPONDING_NOTES_SET_ITERANCE) {
-			displayIterance(deluge::project::Iterance::from_packed(parameter_value));
-		}
-		else if (changeType == CORRESPONDING_NOTES_SET_FILL) {
-			displayFill(parameter_value);
-		}
-	}
-
-	return parameter_value;
-}
-
 void InstrumentClipView::mutePadPress(uint8_t yDisplay) {
 
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];

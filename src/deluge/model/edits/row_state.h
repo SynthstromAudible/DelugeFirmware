@@ -8,6 +8,7 @@
 
 #include <cstdint>
 #include <expected>
+#include <optional>
 
 namespace deluge::bridge {
 struct RowTarget;
@@ -39,10 +40,20 @@ public:
 	    : row_(row), y_(y), exists_(exists), probability_(probability), iterance_(iterance), fill_(fill),
 	      direction_(direction), notes_(std::move(notes)) {}
 
+	/// @brief Merges, as an inverse in a step, under @p key and @p scope: the run of edits that made it keeps it.
+	void merges_as(MergeKey key, uint64_t scope) {
+		key_ = key;
+		scope_ = scope;
+	}
+
 	/// @return The row's state before, as SetRowState; Error::BUG when the row cannot be had or taken away.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
 	/// @return Its own bytes and its notes'.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override;
+	/// @return The key it was given to merge under, if any.
+	[[nodiscard]] std::optional<MergeKey> merge_key() const noexcept override { return key_; }
+	/// @return Its scope under that key.
+	[[nodiscard]] uint64_t merge_scope() const noexcept override { return scope_; }
 
 private:
 	project::NoteRowAddress row_;
@@ -53,6 +64,8 @@ private:
 	uint8_t fill_;
 	SequenceDirection direction_;
 	NoteVector notes_;
+	std::optional<MergeKey> key_;
+	uint64_t scope_ = 0;
 };
 
 } // namespace deluge::edits

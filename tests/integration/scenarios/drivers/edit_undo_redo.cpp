@@ -20,6 +20,7 @@
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/session_root.h"
 #include "gui/views/view.h"
+#include "hid/display/display.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
@@ -90,6 +91,7 @@
 #include "processing/sound/sound_drum.h"
 #include "project/doc_audio_clip.h"
 #include "project/iterance.h"
+#include "project/note_params.h"
 #include "project/note_probability.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
@@ -1313,6 +1315,140 @@ int32_t undo_steps() {
 		steps++;
 	}
 	return steps;
+}
+
+/// A melodic, addressable clip with a row of at least two notes: its row's index, or -1.
+InstrumentClip* melodic_clip_with_notes(Song* song, int32_t* row_index) {
+	for (Clip* cl : song->live.clips.session_clips) {
+		if (cl->type != ClipType::INSTRUMENT || cl->output == nullptr || cl->output->type == OutputType::KIT
+		    || cl->output->type == OutputType::AUDIO || !clipIsAddressable(static_cast<InstrumentClip*>(cl))) {
+			continue;
+		}
+		auto* ic = static_cast<InstrumentClip*>(cl);
+		for (int32_t r = 0; r < std::ssize(ic->noteRows); r++) {
+			if (ic->noteRows[r].notes.size() >= 2) {
+				*row_index = r;
+				return ic;
+			}
+		}
+	}
+	return nullptr;
+}
+
+/// The value encoders, through the view's ports: a held note's velocity and probability, a row's probability (its
+/// default with its notes), and a row value on a pitch with no row (the row made in the same step). A turn's first
+/// detent only shows the value, the next changes it. Each is one step of Edits' inverses, undone and redone exactly.
+void noteValueTarget(Song* song) {
+	int32_t index = -1;
+	InstrumentClip* clip = melodic_clip_with_notes(song, &index);
+	if (clip == nullptr) {
+		std::fprintf(io.out, "# no-note-values\n");
+		return;
+	}
+	std::fprintf(io.out, "# target note-values\n");
+	song->setCurrentClip(clip);
+	const std::optional<deluge::project::NoteRowAddress> address =
+	    deluge::bridge::address_of(*clip, clip->noteRows[index]);
+	if (!address) {
+		check(false, "note-values: the row has an address");
+		return;
+	}
+	const auto row = [&] { return clip->find_row(address->row); };
+	const deluge::project::NoteSpan span{.row = *address, .pos = static_cast<uint32_t>(row()->notes[0].pos)};
+	const auto turn_notes = [&](deluge::project::NoteParam param, int32_t offset) {
+		display->cancelPopup();
+		for (int32_t detent = 0; detent < 2; detent++) {
+			instrumentClipView.change_notes({&span, 1},
+			                                deluge::project::NoteParamChange{.param = param, .offset = offset});
+		}
+		display->cancelPopup();
+	};
+
+	// A velocity turn on the held note
+	actionLogger.deleteAllLogs();
+	const int32_t velocity = row()->notes[0].getVelocity();
+	const int32_t delta = velocity > 100 ? -5 : 5;
+	turn_notes(deluge::project::NoteParam::VELOCITY, delta);
+	check(row()->notes[0].getVelocity() == velocity + delta, "note velocity: the held note's velocity changes");
+	check(newest_step_by_edits(), "note velocity: the step holds the Edit's inverse, no note snapshot of the engine's");
+	revert_checked(BEFORE, false, false);
+	check(row()->notes[0].getVelocity() == velocity, "note velocity: undone");
+	revert_checked(AFTER, false, false);
+	check(row()->notes[0].getVelocity() == velocity + delta, "note velocity: redone");
+
+	// A probability turn on the held note
+	actionLogger.deleteAllLogs();
+	const int32_t probability = row()->notes[0].getProbability();
+	turn_notes(deluge::project::NoteParam::PROBABILITY, (probability & 127) > 10 ? -1 : 1);
+	const int32_t turned = row()->notes[0].getProbability();
+	check(turned != probability, "note probability: the held note's probability changes");
+	check(newest_step_by_edits(),
+	      "note probability: the step holds the Edit's inverse, no note snapshot of the engine's");
+	revert_checked(BEFORE, false, false);
+	check(row()->notes[0].getProbability() == probability, "note probability: undone");
+	revert_checked(AFTER, false, false);
+	check(row()->notes[0].getProbability() == turned, "note probability: redone");
+
+	// A row's probability: the default and every note; undo brings both back
+	actionLogger.deleteAllLogs();
+	const uint8_t row_default = row()->probabilityValue;
+	const std::vector<int32_t> note_probabilities = [&] {
+		std::vector<int32_t> values;
+		for (Note& note : row()->notes) {
+			values.push_back(note.getProbability());
+		}
+		return values;
+	}();
+	const deluge::project::RowParamChange row_turn{.param = deluge::project::RowParam::PROBABILITY,
+	                                               .offset = (row_default & 127) > 10 ? -1 : 1};
+	display->cancelPopup();
+	(void)instrumentClipView.change_row(*address, row_turn);
+	(void)instrumentClipView.change_row(*address, row_turn);
+	display->cancelPopup();
+	const uint8_t row_turned = row()->probabilityValue;
+	check(row_turned != row_default, "row probability: the row's default changes");
+	bool every = true;
+	for (Note& note : row()->notes) {
+		every = every && note.getProbability() == row_turned;
+	}
+	check(every, "row probability: every note takes the row's value");
+	check(newest_step_by_edits(),
+	      "row probability: the step holds the Edit's inverse, no note snapshot of the engine's");
+	revert_checked(BEFORE, false, false);
+	check(row()->probabilityValue == row_default, "row probability: undo restores the row's default");
+	bool restored = std::ssize(row()->notes) == std::ssize(note_probabilities);
+	for (int32_t i = 0; restored && i < std::ssize(note_probabilities); i++) {
+		restored = row()->notes[i].getProbability() == note_probabilities[i];
+	}
+	check(restored, "row probability: undo restores its notes");
+	revert_checked(AFTER, false, false);
+	check(row()->probabilityValue == row_turned, "row probability: redone");
+
+	// A row value on a pitch with no row: the row is made in the step, and undo takes it away
+	int16_t pitch = -1;
+	for (int16_t y = 0; y < 128; y++) {
+		if (clip->getNoteRowForYNote(y) == nullptr) {
+			pitch = y;
+			break;
+		}
+	}
+	if (pitch >= 0) {
+		actionLogger.deleteAllLogs();
+		const deluge::project::PitchRow at{.clip = address->clip, .pitch = pitch};
+		const deluge::project::RowParamChange up{.param = deluge::project::RowParam::PROBABILITY, .offset = -1};
+		display->cancelPopup();
+		(void)instrumentClipView.change_row(at, up);
+		(void)instrumentClipView.change_row(at, up);
+		display->cancelPopup();
+		check(clip->getNoteRowForYNote(pitch) != nullptr, "pitch row value: the row is made");
+		check(newest_step_by_edits(), "pitch row value: the step holds the Edit's inverse, no record of the engine's");
+		revert_checked(BEFORE, false, false);
+		check(clip->getNoteRowForYNote(pitch) == nullptr, "pitch row value: undo takes the made row away");
+		revert_checked(AFTER, false, false);
+		check(clip->getNoteRowForYNote(pitch) != nullptr, "pitch row value: redo makes it again");
+		revert_checked(BEFORE, false, false);
+	}
+	actionLogger.deleteAllLogs();
 }
 
 /// A run of turns on one row is one undo step, which undoes the whole run; a turn back to where the run began cancels
@@ -4697,6 +4833,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	nudgeTarget(song);
 	noteRowGoneTarget(song);
 	noteRunTarget(song);
+	noteValueTarget(song);
 	clipShiftByIdTarget(song);
 	clipShiftTarget(song);
 	clipClearTarget(song);

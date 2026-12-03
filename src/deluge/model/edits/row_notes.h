@@ -119,17 +119,26 @@ public:
 	[[nodiscard]] static Inverse of(::InstrumentClip& clip, std::span<const project::NoteRowId> ids);
 	/// @brief A snapshot of every row of @p clip.
 	[[nodiscard]] static Inverse of_all(::InstrumentClip& clip);
-	/// @brief Adds a row with @p notes to the snapshot (a row the edit made, which undo empties).
-	void add(Row&& row) { rows_.push_back(std::move(row)); }
+	/// @brief Merges, as an inverse in a step, under @p key and @p scope: the run of edits that made it keeps it.
+	void merges_as(MergeKey key, uint64_t scope) {
+		key_ = key;
+		scope_ = scope;
+	}
 
 	/// @return The rows' notes before, as SetRowsNotes; Error::BUG when a row cannot be had, with nothing changed.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
 	/// @return Its own bytes and its notes'.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override;
+	/// @return The key it was given to merge under, if any.
+	[[nodiscard]] std::optional<MergeKey> merge_key() const noexcept override { return key_; }
+	/// @return Its scope under that key.
+	[[nodiscard]] uint64_t merge_scope() const noexcept override { return scope_; }
 
 private:
 	project::ClipAddress clip_;
 	std::vector<Row> rows_;
+	std::optional<MergeKey> key_;
+	uint64_t scope_ = 0;
 };
 
 /// @return The merge scope of the row @p address names, further scoped by @p run_tag when not 0.

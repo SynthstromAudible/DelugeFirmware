@@ -1405,11 +1405,7 @@ NoteRow* InstrumentClip::make_row_at(int32_t y) {
 	if (getNoteRowForYNote(y) != nullptr) {
 		return nullptr;
 	}
-	NoteRow* row = noteRows.insertNoteRowAtY(y);
-	if (row != nullptr) {
-		bindNoteRowStructure(*row);
-	}
-	return row;
+	return create_note_row_for_pitch(y);
 }
 
 NoteRow* InstrumentClip::make_row_at(int32_t y, deluge::project::NoteRowId id) {

@@ -37,12 +37,6 @@
 #define SQUARE_NO_NOTE 6
 #define SQUARE_NOTE_TAIL 7
 
-#define CORRESPONDING_NOTES_ADJUST_VELOCITY 0
-#define CORRESPONDING_NOTES_SET_PROBABILITY 1
-#define CORRESPONDING_NOTES_SET_VELOCITY 2
-#define CORRESPONDING_NOTES_SET_ITERANCE 3
-#define CORRESPONDING_NOTES_SET_FILL 4
-
 class InstrumentClip;
 class Song;
 class PlaybackHandler;
@@ -364,8 +358,6 @@ public:
 	void trimParamManager(ModelStackWithNoteRow* modelStack);
 	void deleteNoteByIndex(int32_t index, Action* action, int32_t noteRowId, InstrumentClip* clip);
 	void complexSetNoteLength(Note* thisNote, uint32_t newLength, ModelStackWithNoteRow* modelStack, Action* action);
-	Error changeNotesAcrossAllScreens(int32_t editPos, ModelStackWithNoteRow* modelStack, Action* action,
-	                                  int32_t changeType, int32_t changeValue);
 	/// Nudge the note at editPos by either +1 (if nudgeOffset > 0) or -1 (if nudgeOffset < 0)
 	///
 	/// The caller must call Clip::expectEvent on the clip containing this `NoteRow` after this.

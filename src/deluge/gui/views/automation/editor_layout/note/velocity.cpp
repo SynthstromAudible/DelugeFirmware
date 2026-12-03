@@ -20,6 +20,8 @@
 #include "gui/views/instrument_clip_helpers.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/note_address_for.h"
+#include "model/edits/note_params.h"
 #include "model/note/note.h"
 #include "model/song/song.h"
 #include "util/etl_string.h"
@@ -361,8 +363,23 @@ void AutomationEditorLayoutNoteVelocity::adjustNoteVelocity(ModelStackWithNoteRo
 // set velocity of notes within pressed pad square
 void AutomationEditorLayoutNoteVelocity::setVelocity(ModelStackWithNoteRow* modelStackWithNoteRow, NoteRow* noteRow,
                                                      int32_t x, int32_t newVelocity) {
-	Action* action = actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED);
-	if (!action) {
+	// The held squares' notes take the velocity, as one edit
+	std::vector<deluge::edits::SetNoteVelocities::Entry> entries;
+	for (uint8_t i = 0; i < note_edit::kSlots; i++) {
+		const std::optional<note_edit::Press> press = note_edit::at(i);
+		if (!press.has_value() || (x != kNoSelection && press->x != x)) {
+			continue;
+		}
+		if (!press->blurred) {
+			entries.push_back({.pos = static_cast<int32_t>(press->pos), .velocity = static_cast<uint8_t>(newVelocity)});
+			continue;
+		}
+		for (int32_t noteI = noteRow->notes.firstAtOrAfter(press->pos);
+		     noteI < std::ssize(noteRow->notes) && noteRow->notes[noteI].pos - press->pos < press->length; noteI++) {
+			entries.push_back({.pos = noteRow->notes[noteI].pos, .velocity = static_cast<uint8_t>(newVelocity)});
+		}
+	}
+	if (!apply_velocities(*modelStackWithNoteRow, std::move(entries))) {
 		return;
 	}
 
@@ -389,8 +406,6 @@ void AutomationEditorLayoutNoteVelocity::setVelocity(ModelStackWithNoteRow* mode
 				     noteI < std::ssize(noteRow->notes) && noteRow->notes[noteI].pos - press->pos < press->length;
 				     noteI++) {
 					Note* note = &noteRow->notes[noteI];
-					noteRow->changeNotesAcrossAllScreens(note->pos, modelStackWithNoteRow, action,
-					                                     CORRESPONDING_NOTES_SET_VELOCITY, newVelocity);
 
 					views::clip_update_velocity_value(velocityValue, note->getVelocity());
 
@@ -414,8 +429,6 @@ void AutomationEditorLayoutNoteVelocity::setVelocity(ModelStackWithNoteRow* mode
 				// We're adjusting the press's velocity here because this is the velocity that is used to audition
 				// the pad press note so you can hear the velocity changes as you're holding the note down
 				press->velocity = newVelocity;
-				noteRow->changeNotesAcrossAllScreens(press->pos, modelStackWithNoteRow, action,
-				                                     CORRESPONDING_NOTES_SET_VELOCITY, newVelocity);
 
 				views::clip_update_velocity_value(velocityValue, press->velocity);
 			}
@@ -432,13 +445,8 @@ void AutomationEditorLayoutNoteVelocity::setVelocity(ModelStackWithNoteRow* mode
 void AutomationEditorLayoutNoteVelocity::setVelocityRamp(ModelStackWithNoteRow* modelStackWithNoteRow, NoteRow* noteRow,
                                                          SquareInfo rowSquareInfo[kDisplayWidth],
                                                          int32_t velocityIncrement) {
-	Action* action = actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED);
-	if (!action) {
-		return;
-	}
-
 	int32_t startVelocity = getVelocityFromY(getLeftPadSelectedY());
-	int32_t velocityValue = 0;
+	std::vector<deluge::edits::SetNoteVelocities::Entry> entries;
 	int32_t squaresProcessed = 0;
 
 	for (int32_t i = getLeftPadSelectedX(); i <= getRightPadSelectedX(); i++) {
@@ -457,17 +465,14 @@ void AutomationEditorLayoutNoteVelocity::setVelocityRamp(ModelStackWithNoteRow* 
 					int32_t intendedVelocity =
 					    std::clamp<int32_t>(startVelocity + (velocityIncrement * squaresProcessed), 1, 127);
 
-					noteRow->changeNotesAcrossAllScreens(note->pos, modelStackWithNoteRow, action,
-					                                     CORRESPONDING_NOTES_SET_VELOCITY, intendedVelocity);
+					entries.push_back({.pos = note->pos, .velocity = static_cast<uint8_t>(intendedVelocity)});
 				}
 			}
 			// one note in square
 			else {
 				int32_t intendedVelocity =
 				    std::clamp<int32_t>(startVelocity + (velocityIncrement * squaresProcessed), 1, 127);
-
-				noteRow->changeNotesAcrossAllScreens(intendedPos, modelStackWithNoteRow, action,
-				                                     CORRESPONDING_NOTES_SET_VELOCITY, intendedVelocity);
+				entries.push_back({.pos = intendedPos, .velocity = static_cast<uint8_t>(intendedVelocity)});
 			}
 
 			// don't include note tails in note count
@@ -476,6 +481,21 @@ void AutomationEditorLayoutNoteVelocity::setVelocityRamp(ModelStackWithNoteRow* 
 			}
 		}
 	}
+	(void)apply_velocities(*modelStackWithNoteRow, std::move(entries));
+}
+
+bool AutomationEditorLayoutNoteVelocity::apply_velocities(
+    ModelStackWithNoteRow& stack, std::vector<deluge::edits::SetNoteVelocities::Entry>&& entries) {
+	const std::optional<deluge::project::NoteRowAddress> row = deluge::edits::noteRowAddressFor(stack);
+	if (!row) {
+		return false;
+	}
+	deluge::edits::SetNoteVelocities edit{*row, std::move(entries)};
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	return deluge::edits::apply(
+	           ctx, edit,
+	           deluge::edits::StepOpening{.type = ActionType::NOTE_EDIT, .addition = ActionAddition::ALLOWED})
+	       == Error::NONE;
 }
 
 // }; // namespace deluge::gui::views::automation::editor_layout::note

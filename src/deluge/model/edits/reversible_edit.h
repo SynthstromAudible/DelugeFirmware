@@ -35,6 +35,8 @@ enum class MergeKey : uint8_t {
 	ROW_NOTES,      ///< A run of edits of one row's notes: the step keeps the oldest snapshot (scoped by row).
 	ROW_SHIFT,      ///< A run of one row's rotations: one inverse, its amount the run's (scoped by row).
 	CLIP_SHIFT,     ///< A run of one clip's shifts: one inverse, its amount the run's (scoped by clip).
+	NOTE_PARAMS,    ///< A held turn on a set of notes: the step keeps the oldest snapshot (scoped by their rows).
+	ROW_PARAMS,     ///< A run of turns on one row's params: the step keeps the oldest state (scoped by the row).
 };
 
 /// @brief An Edit that applies and returns its own inverse, as model data.
