@@ -1,0 +1,154 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+// The float mod matrix's LFOs: each shape, free and synced rates, the beat lock, the random shapes' draws, and the
+// warbler's smooth curve; a digest pins every bit, the same on the host, the A9 and under the firmware's float flags.
+
+#include "synth/matrix_float/lfo.h"
+
+#include <bit>
+#include <cmath>
+#include <cppspec.hpp>
+#include <cstdint>
+
+#include "support/spec_main.h"
+
+namespace {
+
+using deluge::dsp::f32;
+namespace mf = deluge::synth::matrix_float;
+using mf::LfoShape;
+using mf::LfoSync;
+
+constexpr f32 kRate = 44100.f;
+
+f32 at(LfoShape shape, f32 phase) {
+	const mf::LfoSettings s{.shape = shape};
+	mf::LfoState state;
+	mf::lfo_start(s, state, 7, {});
+	state.phase = phase;
+	return mf::lfo_value(s, state);
+}
+
+uint32_t digest() {
+	uint32_t h = 2166136261U;
+	for (int shape = 0; shape < 7; ++shape) {
+		const mf::LfoSettings s{.shape = static_cast<LfoShape>(shape)};
+		mf::LfoState state;
+		mf::lfo_start(s, state, 1234, {});
+		for (int b = 0; b < 2000; ++b) {
+			h = (h ^ std::bit_cast<uint32_t>(mf::lfo_value(s, state))) * 16777619U;
+			mf::lfo_advance(s, state, 3.7f, 128, kRate, {});
+		}
+	}
+	return h;
+}
+
+} // namespace
+
+// clang-format off
+describe matrix_float_lfo_spec_body("float mod matrix LFOs", ${
+	it("draws each periodic shape from its phase", _ {
+		expect(at(LfoShape::SINE, 0.f)).to_equal(0.f);
+		expect(at(LfoShape::SINE, 0.25f)).to_be_within(1e-6f).of(1.f);
+		expect(at(LfoShape::TRIANGLE, 0.f)).to_equal(0.f);
+		expect(at(LfoShape::TRIANGLE, 0.25f)).to_equal(1.f);
+		expect(at(LfoShape::TRIANGLE, 0.5f)).to_equal(0.f);
+		expect(at(LfoShape::TRIANGLE, 0.75f)).to_equal(-1.f);
+		expect(at(LfoShape::SQUARE, 0.25f)).to_equal(1.f);
+		expect(at(LfoShape::SQUARE, 0.75f)).to_equal(-1.f);
+		expect(at(LfoShape::SAW, 0.f)).to_equal(-1.f);
+		expect(at(LfoShape::SAW, 0.5f)).to_equal(0.f);
+	});
+	it("runs a free LFO at its rate", _ {
+		const mf::LfoSettings s{};
+		mf::LfoState state;
+		mf::lfo_start(s, state, 1, {});
+		for (int b = 0; b < 172; ++b) {
+			mf::lfo_advance(s, state, 2.f, 128, kRate, {});
+		}
+		mf::lfo_advance(s, state, 2.f, 22050 - (172 * 128), kRate, {}); // half a second: a whole cycle at 2 Hz
+		expect(std::fmin(state.phase, 1.f - state.phase)).to_be_less_than(1e-4f);
+	});
+	it("takes a synced rate from the tempo, straight, triplet or dotted", _ {
+		const mf::Clock clock{.tempo = 120.f, .valid = true};
+		expect(mf::lfo_hz({.sync = LfoSync::D4}, 0.1f, clock)).to_equal(2.f);
+		expect(mf::lfo_hz({.sync = LfoSync::D4, .feel = mf::LfoFeel::TRIPLET}, 0.1f, clock)).to_be_within(1e-6f).of(3.f);
+		expect(mf::lfo_hz({.sync = LfoSync::D4, .feel = mf::LfoFeel::DOTTED}, 0.1f, clock)).to_be_within(1e-6f).of(4.f / 3.f);
+		expect(mf::lfo_hz({.sync = LfoSync::D1}, 0.1f, clock)).to_equal(0.5f);
+		expect(mf::lfo_hz({.sync = LfoSync::D4}, 0.1f, {})).to_equal(2.f); // no clock: 120 BPM
+		expect(mf::lfo_hz({}, 0.3f, clock)).to_equal(0.3f);
+	});
+	it("locks a synced free-running LFO to the beat while the song plays", _ {
+		const mf::LfoSettings s{.sync = LfoSync::D4, .phase = 0.25f};
+		mf::LfoState state;
+		mf::lfo_start(s, state, 1, {.tempo = 120.f, .beat = 1.5, .playing = true, .valid = true});
+		expect(state.phase).to_equal(0.75f);
+		mf::lfo_advance(s, state, 2.f, 128, kRate, {.tempo = 120.f, .beat = 3.0, .playing = true, .valid = true});
+		expect(state.phase).to_equal(0.25f);
+		// Stopped: it runs on from where it was
+		mf::lfo_advance(s, state, 2.f, 11025, kRate, {.tempo = 120.f, .beat = 3.0, .playing = false, .valid = true});
+		expect(state.phase).to_be_within(1e-6f).of(0.75f);
+		// A note-triggered LFO never locks
+		expect(mf::locks_to_beat({.trigger = mf::LfoTrigger::NOTE, .sync = LfoSync::D4},
+		                         {.playing = true, .valid = true})).to_equal(false);
+	});
+	it("holds a sample through its cycle and takes a new one at the next", _ {
+		const mf::LfoSettings s{.shape = LfoShape::SAMPLE_AND_HOLD};
+		mf::LfoState state;
+		mf::lfo_start(s, state, 99, {});
+		const f32 first = mf::lfo_value(s, state);
+		for (int b = 0; b < 10; ++b) {
+			mf::lfo_advance(s, state, 1.f, 128, kRate, {}); // 0.03 of a cycle each
+		}
+		expect(mf::lfo_value(s, state)).to_equal(first);
+		mf::lfo_advance(s, state, 1.f, 44100, kRate, {});
+		expect(mf::lfo_value(s, state)).not_().to_equal(first);
+		expect(mf::lfo_value(s, state)).to_be_greater_than(-1.0001f);
+		expect(mf::lfo_value(s, state)).to_be_less_than(1.f);
+	});
+	it("eases the warbler into each target, the same at any block length", _ {
+		const mf::LfoSettings s{.shape = LfoShape::WARBLER};
+		mf::LfoState state;
+		mf::lfo_start(s, state, 5, {});
+		mf::lfo_advance(s, state, 1.f, 22050 - 4, kRate, {}); // just short of a half cycle
+		const f32 before = mf::lfo_value(s, state);
+		const f32 target = state.to;
+		mf::lfo_advance(s, state, 1.f, 8, kRate, {}); // just past it
+		expect(state.from).to_equal(target);
+		expect(std::fabs(before - target)).to_be_less_than(1e-6f);
+		expect(std::fabs(mf::lfo_value(s, state) - target)).to_be_less_than(1e-6f);
+		mf::LfoState short_blocks;
+		mf::LfoState long_blocks;
+		mf::lfo_start(s, short_blocks, 5, {});
+		mf::lfo_start(s, long_blocks, 5, {});
+		f32 worst = 0.f;
+		for (int b = 0; b < 400; ++b) {
+			for (int k = 0; k < 4; ++k) {
+				mf::lfo_advance(s, short_blocks, 3.f, 32, kRate, {});
+			}
+			mf::lfo_advance(s, long_blocks, 3.f, 128, kRate, {});
+			worst = std::fmax(worst, std::fabs(mf::lfo_value(s, short_blocks) - mf::lfo_value(s, long_blocks)));
+		}
+		expect(worst).to_be_less_than(1e-4f);
+	});
+	it("computes the same bits everywhere", _ {
+		expect(digest()).to_equal(1138568155U);
+	});
+});
+// clang-format on
+DELUGE_SPEC(matrix_float_lfo_spec, matrix_float_lfo_spec_body)
