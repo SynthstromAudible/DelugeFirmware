@@ -1,0 +1,38 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+#pragma once
+
+#include <cstdint>
+
+/// @file
+/// @brief Where a float param's modulation adds, and how many values of it there are at once.
+namespace deluge::plugin {
+
+/// @brief The space modulation adds in, for a param: what a cable's depth means on it.
+enum class ModSpace : uint8_t {
+	LINEAR, ///< Plain units.
+	LOG,    ///< Octaves of the value (min > 0): a frequency or a time.
+	LEVEL,  ///< The value's square root (min >= 0): a level, heard as a square law.
+};
+
+/// @brief How many values of a param there are at once: one per voice part, or one for the layer.
+enum class ModScope : uint8_t {
+	PART,  ///< Each part has its own: it may read the note's sources.
+	LAYER, ///< One for the layer: it reads the layer's sources alone.
+};
+
+} // namespace deluge::plugin

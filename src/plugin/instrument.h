@@ -20,6 +20,7 @@
 #include "plugin/events.h"
 #include "plugin/plugin.h"
 #include "plugin/types/cull_kind.h"
+#include "plugin/types/mod_space.h"
 #include "plugin/types/param.h"
 #include "plugin/types/param_mapping.h"
 
@@ -36,19 +37,6 @@
 namespace deluge::plugin {
 
 /// @brief One published param; values are in [min, max] in the param's own units.
-/// @brief The space modulation adds in, for a param: what a cable's depth means on it.
-enum class ModSpace : uint8_t {
-	LINEAR, ///< Plain units.
-	LOG,    ///< Octaves of the value (min > 0): a frequency or a time.
-	LEVEL,  ///< The value's square root (min >= 0): a level, heard as a square law.
-};
-
-/// @brief How many values of a param there are at once: one per voice part, or one for the layer.
-enum class ModScope : uint8_t {
-	PART,  ///< Each part has its own: it may read the note's sources.
-	LAYER, ///< One for the layer: it reads the layer's sources alone.
-};
-
 struct FloatParam {
 	ParamId id;                ///< Stable across versions (CLAP's clap_id).
 	std::string_view name;     ///< Shown to users and written to files.
