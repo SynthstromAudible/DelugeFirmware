@@ -38,13 +38,13 @@
 ///   pitch is the one heard, and the warper's ratio sets the pitch the oscillator itself runs at (analog::SyncWarp).
 /// - A warper's level gives the same phase swing as that FM mode modulator's.
 
-#include "arm_neon_shim.h"
 #include "definitions_cxx.hpp"
 #include "dsp/core/buffer_view.h"
 #include "dsp/core/fast_math.h"
 #include "dsp/fixed/osc/analog/part.h"
 #include "dsp/oscillators/basic_waves.h"
 #include "dsp/stereo_pan.h"
+#include "model/voice/virtual_analog_setup.h"
 #include "model/voice/voice.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
@@ -56,6 +56,7 @@ namespace params = deluge::modulation::params;
 // Named rather than anonymous, in case this file joins a unity build
 namespace virtual_analog_internal {
 using namespace deluge::dsp::fixed::analog;
+using namespace virtual_analog_setup;
 
 /// The core an osc type plays as (the osc type menu only offers these three in this mode)
 Model modelFor(OscType type) {
@@ -70,168 +71,106 @@ Model modelFor(OscType type) {
 	}
 }
 
-/// A shape menu's value (an oscillator's or a modulator's feedback, linear params) at its top: twice the neutral value
-constexpr float kFullShape = 2.f * 5931642.f;
-
-/// A shape menu's value, 0 to 1 across its range
-[[gnu::always_inline]] inline float shapeOf(int32_t value) {
-	return std::min(static_cast<float>(value) / kFullShape, 1.f);
-}
-
-/// Oscillator @p s's controls into @p controls, for its core @p model
-[[gnu::always_inline]] inline void readOscillatorControls(VirtualAnalogControls& controls, int32_t s, Model model,
-                                                          const std::array<int32_t, params::LOCAL_LAST>& values) {
-	// The saw takes its shape menu as its bend, the sine as its feedback; the square doesn't use it (its menu isn't
-	// offered), so neither, whatever it was left at
-	const bool shaped = model != Model::SQUARE;
-	controls.oscillators[s] = {
-	    // PW's and wave index's final values are hybrid params', ±2^30 at their menus' ends. In this mode their menus
-	    // are the bipolar timbre and colour (osc::PulseWidth, osc::source::WaveIndex), so −1 to 1 with 0 in the
-	    // middle: where a pulse width or wave index of 0, the usual, lands
-	    .timbre = static_cast<float>(values[params::LOCAL_OSC_A_PHASE_WIDTH + s]) * 0x1p-30f,
-	    .colour = static_cast<float>(values[params::LOCAL_OSC_A_WAVE_INDEX + s]) * 0x1p-30f,
-	    .shape = shaped ? shapeOf(values[params::LOCAL_CARRIER_0_FEEDBACK + s]) : 0.f,
-	};
-}
-
-/// The warpers' controls into @p controls, from their ratios in @p block
-void readWarperControls(VirtualAnalogControls& controls, const VirtualAnalogBlock& block,
-                        const std::array<int32_t, params::LOCAL_LAST>& values) {
-	for (int32_t m = 0; m < kNumModulators; m++) {
-		controls.warpers[m] = {
-		    // The ratio, times its pitch's patching (a factor, 2^24 for none)
-		    .timbre =
-		        block.ratios[m] * static_cast<float>(values[params::LOCAL_MODULATOR_0_PITCH_ADJUST + m]) * 0x1p-24f,
-		    // The FM mode's modulator swings the phase ±level / 2^25 cycles: colour is that over FmWarp::kMaxDepth
-		    .colour = static_cast<float>(values[params::LOCAL_MODULATOR_0_VOLUME + m]) * 0x1p-26f,
-		    // Its sine's feedback, 0 to 1 across the menu
-		    .shape = shapeOf(values[params::LOCAL_MODULATOR_0_FEEDBACK + m]),
-		};
+/// A warper's type for a voice whose modulator's level is down, then up: FM and ring only while it's up, sync whenever
+/// it's chosen
+constexpr std::array<WarpType, 2> warpTypesFor(AnalogWarpType type) {
+	switch (type) {
+	case AnalogWarpType::FM:
+		return {WarpType::OFF, WarpType::FM};
+	case AnalogWarpType::RING:
+		return {WarpType::OFF, WarpType::RING};
+	case AnalogWarpType::SYNC:
+		return {WarpType::SYNC, WarpType::SYNC};
+	case AnalogWarpType::OFF:
+		break;
 	}
+	return {WarpType::OFF, WarpType::OFF};
 }
 
-/// @p params ramped from @p from to @p to. Written in place, field by field: building a BlockParams and copying it
-/// over costs a copy every block, for every unit
-[[gnu::always_inline]] inline void rampBetween(BlockParams& params, const VirtualAnalogControls::Unit& from,
-                                               const VirtualAnalogControls::Unit& to) {
-	params.timbre = {.start = from.timbre, .end = to.timbre};
-	params.colour = {.start = from.colour, .end = to.colour};
-	params.shape = {.start = from.shape, .end = to.shape};
-}
+// rampParams() reads each of these runs of params' final values as one vector
+static_assert(params::LOCAL_OSC_B_PHASE_WIDTH == params::LOCAL_OSC_A_PHASE_WIDTH + 1
+              && params::LOCAL_OSC_A_WAVE_INDEX == params::LOCAL_OSC_A_PHASE_WIDTH + 2
+              && params::LOCAL_OSC_B_WAVE_INDEX == params::LOCAL_OSC_A_PHASE_WIDTH + 3);
+static_assert(params::LOCAL_MODULATOR_1_FEEDBACK == params::LOCAL_MODULATOR_0_FEEDBACK + 1
+              && params::LOCAL_CARRIER_0_FEEDBACK == params::LOCAL_MODULATOR_0_FEEDBACK + 2
+              && params::LOCAL_CARRIER_1_FEEDBACK == params::LOCAL_MODULATOR_0_FEEDBACK + 3);
+static_assert(params::LOCAL_MODULATOR_1_PITCH_ADJUST == params::LOCAL_MODULATOR_0_PITCH_ADJUST + 1);
+static_assert(params::LOCAL_MODULATOR_1_VOLUME == params::LOCAL_MODULATOR_0_VOLUME + 1);
+static_assert(kNumSources == 2 && kNumModulators == 2);
 
 /// One part's working memory, shared by every part of every voice: they render one after another
 Scratch scratch;
-
-/// Both warpers off, for the blocks (nearly all, in many sounds) that have none
-constexpr std::array<WarperSetup, 2> kNoWarpers{};
 
 } // namespace virtual_analog_internal
 
 VirtualAnalogBlock virtualAnalogBlock(const Sound& sound) {
 	using namespace virtual_analog_internal;
+	const std::array<Model, kNumSources> models{modelFor(sound.sources[0].oscType), modelFor(sound.sources[1].oscType)};
 	VirtualAnalogBlock block{
-	    .models = {util::to_underlying(modelFor(sound.sources[0].oscType)),
-	               util::to_underlying(modelFor(sound.sources[1].oscType))},
-	    .ratios = {},
+	    .models = {util::to_underlying(models[0]), util::to_underlying(models[1])},
+	    .warpTypes = {},
 	    // The subtractive mode's rule for band limiting: low notes, and more of them the busier the CPU, go without.
 	    // Its table number must be at least cpuDireness + 6, so the increment must be past the bound of the table below
 	    .bandLimitAbove = deluge::dsp::detail::kTableNumberBounds[std::min<int32_t>(AudioEngine::cpuDireness + 5, 19)],
+	    // The saw takes its shape menu as its bend, the sine as its feedback; the square doesn't use it (its menu isn't
+	    // offered), so neither, whatever it was left at
+	    .shapeScales = {kShapeScale, kShapeScale, models[0] != Model::SQUARE ? kShapeScale : 0.f,
+	                    models[1] != Model::SQUARE ? kShapeScale : 0.f},
+	    .warperScales = {0.f, 0.f, 0x1p-26f, 0x1p-26f},
 	};
 	for (int32_t m = 0; m < kNumModulators; m++) {
+		const std::array<WarpType, 2> types = warpTypesFor(sound.analogWarpTypes[m]);
+		block.warpTypes[0][m] = util::to_underlying(types[0]);
+		block.warpTypes[1][m] = util::to_underlying(types[1]);
 		const int32_t hundredths =
 		    warpRatioHundredths(sound.analogWarpRatios[m], sound.modulatorTranspose[m], sound.modulatorCents[m]);
-		block.ratios[m] = static_cast<float>(hundredths) * 0.01f;
+		// With the 2^-24 its pitch's patching (a factor, 2^24 for none) is scaled by
+		block.warperScales[m] = static_cast<float>(hundredths) * 0.01f * 0x1p-24f;
 	}
 	return block;
 }
 
 void Voice::renderVirtualAnalog(const Sound& sound, int32_t* oscBuffer, int32_t numSamples, bool stereoUnison,
-                                int32_t overallPitchAdjust, const int32_t* amplitudes,
-                                const int32_t* amplitudeIncrements, const bool* modulatorsActive, bool firstRender) {
+                                bool overwrite, int32_t overallPitchAdjust, const int32_t* amplitudes,
+                                const int32_t* amplitudesAtEnd, const bool* modulatorsActive, bool firstRender) {
 	using namespace virtual_analog_internal;
 	const VirtualAnalogBlock& block = sound.analogBlock; // set up once for all the sound's voices
 
-	// A source at 0 all block (osc 2, in most sounds) is left out entirely: its controls aren't even read
-	const std::array<bool, kNumSources> sounding{amplitudes[0] != 0 || amplitudeIncrements[0] != 0,
-	                                             amplitudes[1] != 0 || amplitudeIncrements[1] != 0};
-	// Each warper's type this block: FM and ring only while its level is up, sync whenever it's chosen
-	auto warpType = [&](int32_t m) {
-		switch (sound.analogWarpTypes[m]) {
-		case AnalogWarpType::FM:
-			return modulatorsActive[m] ? WarpType::FM : WarpType::OFF;
-		case AnalogWarpType::RING:
-			return modulatorsActive[m] ? WarpType::RING : WarpType::OFF;
-		case AnalogWarpType::SYNC:
-			return WarpType::SYNC;
-		case AnalogWarpType::OFF:
-			break;
-		}
-		return WarpType::OFF;
-	};
-	const std::array<WarpType, kNumModulators> warpTypes{warpType(0), warpType(1)};
-	const bool warped = warpTypes[0] != WarpType::OFF || warpTypes[1] != WarpType::OFF;
-
-	// This block's controls. Only what's used is read. Something that wasn't in use last block starts from this block's
-	// controls, not from whatever it had when it was last in use
-	VirtualAnalogControls& last = virtualAnalogLastTime;
-	VirtualAnalogControls now; // read below, for what's used
-	for (int32_t s = 0; s < kNumSources; s++) {
-		if (sounding[s] || firstRender) {
-			readOscillatorControls(now, s, static_cast<Model>(block.models[s]), paramFinalValues);
-			if (firstRender || !last.oscillatorsRead[s]) {
-				last.oscillators[s] = now.oscillators[s];
-			}
-		}
-	}
-	if (warped || firstRender) {
-		readWarperControls(now, block, paramFinalValues);
-		if (firstRender || !last.warpersRead) {
-			last.warpers = now.warpers;
-		}
-	}
-
-	// What's the same for every unison part. Filled in only for the sources that sound, field by field (as
-	// rampBetween()); the pitch, band limiting and state come per part, below
+	// What's the same for every unison part: each unit's params and gain, ramped across the block, and its type. The
+	// pitch, band limiting and state come per part, below
 	std::array<OscillatorSetup, 2> setups;
-	for (int32_t s = 0; s < kNumSources; s++) {
-		if (!sounding[s]) {
-			continue;
-		}
-		OscillatorSetup& setup = setups[s];
-		setup.model = static_cast<Model>(block.models[s]);
-		rampBetween(setup.params, last.oscillators[s], now.oscillators[s]);
-		// Its amplitude as the gain the engine mixes it at: a wave at full scale (±1) comes out at half the amplitude,
-		// the level the subtractive mode's saw has
-		setup.gain = {.start = static_cast<float>(amplitudes[s]) * 0.5f,
-		              .end = static_cast<float>(amplitudes[s] + (amplitudeIncrements[s] * numSamples)) * 0.5f};
-	}
-
-	// The warpers, the same for every part but their state
 	std::array<WarperSetup, 2> warpers;
-	if (warped) [[unlikely]] {
-		for (int32_t m = 0; m < kNumModulators; m++) {
-			WarperSetup& setup = warpers[m];
-			setup.type = warpTypes[m];
-			rampBetween(setup.params, last.warpers[m], now.warpers[m]);
-		}
+	rampParams({.oscillators = &paramFinalValues[params::LOCAL_OSC_A_PHASE_WIDTH],
+	            .shapes = &paramFinalValues[params::LOCAL_MODULATOR_0_FEEDBACK],
+	            .warperPitches = &paramFinalValues[params::LOCAL_MODULATOR_0_PITCH_ADJUST],
+	            .warperLevels = &paramFinalValues[params::LOCAL_MODULATOR_0_VOLUME]},
+	           block, virtualAnalogLastTime, firstRender, setups, warpers);
+	rampGains(amplitudes, amplitudesAtEnd, setups);
+	for (int32_t i = 0; i < 2; i++) {
+		setups[i].model = static_cast<Model>(block.models[i]);
+		warpers[i].type = static_cast<WarpType>(block.warpTypes[modulatorsActive[i] ? 1 : 0][i]);
 	}
 
-	// Mono, each part adds straight into oscBuffer. With stereo unison each part goes to a spare row (oscBuffer has
-	// rows 0 and 1), then is panned in
+	// A source at 0 all block (osc 2, in most sounds) is left out
+	const std::array<bool, kNumSources> sounding{(amplitudes[0] | amplitudesAtEnd[0]) != 0,
+	                                             (amplitudes[1] | amplitudesAtEnd[1]) != 0};
+
+	// Mono, each part goes straight into oscBuffer: added to it, but for the first if it's to be overwritten. With
+	// stereo unison each part goes to a spare row (oscBuffer has rows 0 and 1), then is panned in
 	int32_t* const partRow = stereoUnison ? spareRenderingBuffer[2] : oscBuffer;
 	const deluge::dsp::fixed::Buffer out =
 	    deluge::dsp::typed_view(std::span<int32_t>{partRow, static_cast<size_t>(numSamples)});
 	using deluge::dsp::fixed::analog::Output;
-	const Output output = stereoUnison ? Output::REPLACE : Output::ADD;
+	Output output = (stereoUnison || overwrite) ? Output::REPLACE : Output::ADD;
 
 	for (int32_t u = 0; u < sound.numUnison; u++) {
 		VoiceUnisonPart& part = unisonParts[u];
 
-		// Each part's own pitch and state
-		std::array<const OscillatorSetup*, 2> oscillators{nullptr, nullptr};
-		for (int32_t s = 0; s < kNumSources; s++) {
+		// Each part's own pitch and state. (Called for each source rather than looped over them: as a loop it keeps
+		// five counters going for its two passes)
+		const auto setUp = [&](int32_t s) __attribute__((always_inline)) -> const OscillatorSetup* {
 			if (!sounding[s]) {
-				continue;
+				return nullptr;
 			}
 			VoiceUnisonPartSource& source = part.sources[s];
 			uint32_t increment = source.phaseIncrementStoredValue;
@@ -244,18 +183,17 @@ void Voice::renderVirtualAnalog(const Sound& sound, int32_t* oscBuffer, int32_t 
 			OscillatorSetup& setup = setups[s];
 			setup.increment = inRange ? increment : 0;
 			// A warped oscillator always: sync and FM can put its edges far above its own pitch
-			setup.band_limit = warpTypes[s] != WarpType::OFF || increment > block.bandLimitAbove;
+			setup.band_limit = warpers[s].type != WarpType::OFF || increment > block.bandLimitAbove;
 			setup.state = (inRange && source.active) ? &source.oscAux.analog.oscillator : nullptr;
-			oscillators[s] = &setup;
-		}
+			return &setup;
+		};
+		const std::array<const OscillatorSetup*, 2> oscillators{setUp(0), setUp(1)};
+		warpers[0].state = &part.sources[0].oscAux.analog.warper;
+		warpers[1].state = &part.sources[1].oscAux.analog.warper;
 
-		if (warped) [[unlikely]] {
-			warpers[0].state = &part.sources[0].oscAux.analog.warper;
-			warpers[1].state = &part.sources[1].oscAux.analog.warper;
-			render_part(oscillators, warpers, out, output, scratch);
-		}
-		else {
-			render_part(oscillators, kNoWarpers, out, output, scratch);
+		render_part(oscillators, warpers, out, output, scratch);
+		if (!stereoUnison) {
+			output = Output::ADD; // onto the part before
 		}
 
 		// Keep the phases the rest of the voice reads (retriggering, unison changes) in step
@@ -269,15 +207,4 @@ void Voice::renderVirtualAnalog(const Sound& sound, int32_t* oscBuffer, int32_t 
 			                                   sound.unisonAmplitudeR[u]);
 		}
 	}
-
-	for (int32_t s = 0; s < kNumSources; s++) {
-		if (sounding[s]) {
-			last.oscillators[s] = now.oscillators[s];
-		}
-		last.oscillatorsRead[s] = sounding[s];
-	}
-	if (warped) {
-		last.warpers = now.warpers;
-	}
-	last.warpersRead = warped;
 }

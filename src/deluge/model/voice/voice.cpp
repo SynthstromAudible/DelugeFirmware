@@ -1180,6 +1180,8 @@ skipAutoRelease: {}
 	int32_t amplitudeL, amplitudeR;
 	bool doPanning;
 
+	bool analogOverwritesOscBuffer = false;
+
 	// two first indicies are reserved in case we need stereo for unison spread
 	oscBuffer = spareRenderingBuffer[0];
 	int32_t channels = stereoUnison ? 2 : 1;
@@ -1211,9 +1213,13 @@ skipAutoRelease: {}
 		anythingInOscBuffer = true;
 	}
 
-	// Otherwise, clear the buffer
-	else {
+	// Otherwise, clear the buffer. Not for the virtual analog engine, whose first part writes over it instead (but with
+	// stereo unison, when its parts are panned into it): a clear of a short block is mostly memset's own overhead
+	else if (!synth_mode::usesAnalogOscillators(synthMode) || stereoUnison) {
 		memset(oscBuffer, 0, channels * numSamples * sizeof(int32_t));
+	}
+	else {
+		analogOverwritesOscBuffer = true;
 	}
 
 	// Even if first rendering into a local Voice buffer, we'll very often still just do panning at the Sound level
@@ -1572,8 +1578,8 @@ skipUnisonPart: { } break; }
 		if (stereoUnison) {
 			didStereoTempBuffer = true; // oscBuffer is always a stereo temp buffer
 		}
-		renderVirtualAnalog(sound, oscBuffer, numSamples, stereoUnison, overallPitchAdjust, sourceAmplitudesNow,
-		                    sourceAmplitudeIncrements, modulatorsActive, firstRender);
+		renderVirtualAnalog(sound, oscBuffer, numSamples, stereoUnison, analogOverwritesOscBuffer, overallPitchAdjust,
+		                    sourceAmplitudesNow, sourceAmplitudes, modulatorsActive, firstRender);
 		break;
 	}
 

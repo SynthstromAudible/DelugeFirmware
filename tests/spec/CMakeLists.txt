@@ -63,7 +63,7 @@ set(va_float_options -ffp-contract=off)
 if (CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64|i[3-6]86")
   list(APPEND va_float_options -msse2 -mfpmath=sse)
 endif ()
-set_source_files_properties(va_part_spec.cpp ../../src/dsp/fixed/osc/analog/part.cpp
+set_source_files_properties(va_part_spec.cpp va_glue_spec.cpp ../../src/dsp/fixed/osc/analog/part.cpp
   PROPERTIES COMPILE_OPTIONS "${va_float_options}"
 )
 

@@ -75,30 +75,33 @@ inline int32_t warpRatioHundredths(int32_t stored, int32_t transpose, int32_t ce
 	return std::clamp<int32_t>(ratio, 1, kMaxWarpRatio);
 }
 
-/// What the virtual analog engine reads from a voice's params for a block (see voice_virtual_analog.cpp). A voice keeps
-/// the last block's, so each block ramps from them. Not initialised: it's filled in whole every block, and a voice's
-/// copy at its first block.
+/// What the virtual analog engine reads from a voice's params for a block (see virtual_analog_setup.h). A voice keeps
+/// the last block's, so each block ramps from them. Four to a row, in the order their params come in, so a row is one
+/// vector from the params to here and on to the engine: a voice reads these every block, for every unit, and a float
+/// at a time that was most of what the mode cost a voice beyond its oscillators. Not initialised: a voice's copy is
+/// filled in whole at its first block.
 struct VirtualAnalogControls {
-	/// A unit's three params, about ±1
-	struct Unit {
-		float timbre;
-		float colour;
-		float shape;
-	};
-	std::array<Unit, kNumSources> oscillators;
-	std::array<Unit, kNumModulators> warpers;
-	/// Which were read for the block these are from (a voice's copy): one that wasn't starts its next block from that
-	/// block's controls, not from these
-	std::array<bool, kNumSources> oscillatorsRead;
-	bool warpersRead;
+	/// Osc 1's timbre, osc 2's, osc 1's colour, osc 2's: about ±1
+	std::array<float, 4> oscillators;
+	/// Warper 1's shape, warper 2's, osc 1's, osc 2's: 0 to 1
+	std::array<float, 4> shapes;
+	/// Warper 1's timbre (its ratio), warper 2's, warper 1's colour (its level), warper 2's
+	std::array<float, 4> warpers;
 };
 
 /// What every voice of a virtual analog sound shares for a block: worked out once a block, before its voices render
 /// (Sound::render), rather than by each voice
 struct VirtualAnalogBlock {
-	std::array<uint8_t, kNumSources> models;  ///< Each oscillator's core (analog::Model, as its value)
-	std::array<float, kNumModulators> ratios; ///< Each warper's pitch as a ratio of its target's
-	uint32_t bandLimitAbove;                  ///< Band limit an oscillator whose increment is above this
+	std::array<uint8_t, kNumSources> models; ///< Each oscillator's core (analog::Model, as its value)
+	/// Each warper's type (analog::WarpType, as its value) for a voice whose modulator's level is down, [0], and up,
+	/// [1]: FM and ring only warp while it's up
+	std::array<std::array<uint8_t, kNumModulators>, 2> warpTypes;
+	uint32_t bandLimitAbove; ///< Band limit an oscillator whose increment is above this
+	/// What a shape param's final value is multiplied by for VirtualAnalogControls::shapes, in its order. 0 for an
+	/// oscillator whose core doesn't use its shape
+	std::array<float, 4> shapeScales;
+	/// The same for VirtualAnalogControls::warpers: a warper's ratio is in its timbre's
+	std::array<float, 4> warperScales;
 };
 
 /// @p sound's VirtualAnalogBlock for the block about to render (voice_virtual_analog.cpp)
