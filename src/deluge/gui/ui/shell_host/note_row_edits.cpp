@@ -108,6 +108,10 @@ constexpr uint32_t kRowLengthAfterRotateMs = 250;
 ///        them. A turn of exactly the opposite size to the last turn the step recorded takes the step's newest turn
 ///        back instead of recording itself, and taking back its only turn undoes the step; so a run back at its start
 ///        by turns of other sizes keeps its step.
+///
+/// The recorded turns are kept as stretches of turns that each changed the count by the same amount, one slot a
+/// stretch: a run of any length with at most `kStretches` changes of turn size is taken back exactly. Past that the
+/// oldest stretch goes, and the run can no longer be taken back to its start (its step then stays).
 class TurnRun {
 public:
 	/// @brief A turn that takes the newest recorded one back: the count before that one, and whether it was the run's
@@ -120,18 +124,24 @@ public:
 	///         step); none for a turn the step records.
 	[[nodiscard]] std::optional<Reversal> reversal(const ::Action* newest, project::NoteRowAddress row, int32_t square,
 	                                               int32_t offset) const {
-		if (!holds(newest) || row != row_ || square != square_ || offset != -last_offset_ || counts_before_.empty()) {
+		if (!holds(newest) || row != row_ || square != square_ || offset != -last_offset_ || stretches_.empty()) {
 			return std::nullopt;
 		}
-		return Reversal{.count = counts_before_[counts_before_.size() - 1],
-		                .undoes_step = counts_before_.size() == 1 && !forgot_oldest_};
+		const Stretch& newest_stretch = stretches_[stretches_.size() - 1];
+		return Reversal{.count = newest_stretch.first + (newest_stretch.turns - 1) * newest_stretch.change,
+		                .undoes_step = stretches_.size() == 1 && newest_stretch.turns == 1 && !forgot_oldest_};
 	}
 	/// @brief The newest recorded turn taken back.
-	void take_back() { counts_before_.pop_back(); }
-	/// @brief A turn of @p offset recorded into @p step, the count @p count_before before it; a step other than the
-	///        run's starts a new run.
-	void record(const ::Action* step, project::NoteRowAddress row, int32_t square, int32_t offset,
-	            int32_t count_before) {
+	void take_back() {
+		Stretch& newest_stretch = stretches_[stretches_.size() - 1];
+		if (--newest_stretch.turns == 0) {
+			stretches_.pop_back();
+		}
+	}
+	/// @brief A turn of @p offset recorded into @p step, taking the count from @p count_before to @p count_after; a
+	///        step other than the run's starts a new run.
+	void record(const ::Action* step, project::NoteRowAddress row, int32_t square, int32_t offset, int32_t count_before,
+	            int32_t count_after) {
 		if (step == nullptr) {
 			forget();
 			return;
@@ -144,40 +154,56 @@ public:
 			row_ = row;
 			square_ = square;
 		}
-		if (counts_before_.size() == kTurns) {
-			// the oldest turn's count goes: the run can no longer be taken back to its start
-			for (size_t i = 1; i < kTurns; i++) {
-				counts_before_[i - 1] = counts_before_[i];
+		last_offset_ = offset;
+		const int32_t change = count_after - count_before;
+		if (!stretches_.empty()) {
+			Stretch& newest_stretch = stretches_[stretches_.size() - 1];
+			if (newest_stretch.change == change
+			    && newest_stretch.first + newest_stretch.turns * newest_stretch.change == count_before) {
+				newest_stretch.turns++;
+				return;
 			}
-			counts_before_.pop_back();
+		}
+		if (stretches_.size() == kStretches) {
+			// the oldest stretch goes: the run can no longer be taken back to its start
+			for (size_t i = 1; i < kStretches; i++) {
+				stretches_[i - 1] = stretches_[i];
+			}
+			stretches_.pop_back();
 			forgot_oldest_ = true;
 		}
-		(void)counts_before_.push_back(count_before);
-		last_offset_ = offset;
+		(void)stretches_.push_back(Stretch{.first = count_before, .change = change, .turns = 1});
 	}
 	/// @brief No run.
 	void forget() {
 		step_ = nullptr;
-		counts_before_.clear();
+		stretches_.clear();
 		forgot_oldest_ = false;
 		last_offset_ = 0;
 	}
 
 private:
+	/// @brief Recorded turns that each changed the count by `change`, the first from `first`.
+	struct Stretch {
+		int32_t first = 0;
+		int32_t change = 0;
+		int32_t turns = 0;
+	};
+
 	/// @return Whether @p step is the run's own, still open: the same step, not another made since where it was.
 	[[nodiscard]] bool holds(const ::Action* step) const {
 		return step != nullptr && step == step_ && step->type == step_type_ && step->creationTime == step_made_
 		       && step->openForAdditions;
 	}
 
-	static constexpr size_t kTurns = 64;
+	static constexpr size_t kStretches = 64;
 	const ::Action* step_ = nullptr;
 	ActionType step_type_{};
 	uint32_t step_made_ = 0;
 	project::NoteRowAddress row_{};
 	int32_t square_ = 0;
 	int32_t last_offset_ = 0;
-	base::FixedVector<int32_t, kTurns> counts_before_{};
+	base::FixedVector<Stretch, kStretches> stretches_{};
 	bool forgot_oldest_ = false;
 };
 
@@ -353,7 +379,7 @@ void turn_euclidean(TurnRun& run, const std::optional<deluge::bridge::RowTarget>
 					run.take_back();
 				}
 				else {
-					run.record(step, target->address, 0, offset, old_count);
+					run.record(step, target->address, 0, offset, old_count, to);
 				}
 			}
 		}
@@ -476,7 +502,7 @@ public:
 					repeat_run_.take_back();
 				}
 				else {
-					repeat_run_.record(step, target->address, square_start, offset, old_count);
+					repeat_run_.record(step, target->address, square_start, offset, old_count, to);
 				}
 			}
 			// the automation view's note editor shows the notes too

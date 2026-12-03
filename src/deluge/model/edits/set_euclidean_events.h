@@ -15,7 +15,8 @@ namespace deluge::edits {
 class SetEuclideanEvents final : public ReversibleEdit {
 public:
 	/// @param address           The row.
-	/// @param offset            The turn (+1 or -1): a run's turns sum to say when it is back where it began.
+	/// @param offset            The change in count this turn makes (the new count less the row's): the run's
+	///                          inverse sums it over the run's turns.
 	/// @param newNumNotes       The notes to spread, already clamped.
 	/// @param numStepsAvailable The steps they spread over.
 	/// @param effectiveLength   The row's length, in ticks.

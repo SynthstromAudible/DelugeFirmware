@@ -15,7 +15,8 @@ namespace deluge::edits {
 class RepeatNoteEdit final : public ReversibleEdit {
 public:
 	/// @param address       The row.
-	/// @param offset        The turn (+1 or -1).
+	/// @param offset        The change in the square's count this turn makes (@p newNumNotes less the count before):
+	///                      the run's inverse sums it over the run's turns.
 	/// @param squareStart   The square's start, in ticks.
 	/// @param squareWidth   Its width, in ticks.
 	/// @param newNumNotes   The notes the square holds after.
