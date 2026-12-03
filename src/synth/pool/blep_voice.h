@@ -219,13 +219,25 @@ struct AmpStage {
 		Envelope::gate_on(shared.program, state);
 		return state;
 	}
-	/// @brief Gated off: into the program's release.
-	static void release(const Shared& /*shared*/, const CoefficientsT<dsp::f32>& coefficients,
-	                    StateT<dsp::f32>& state) {
-		Envelope::gate_off(coefficients, state);
+	/// @brief Gated off: into the program's release, at once for @p at 0, else on sample @p at of the next block.
+	static void release(const Shared& /*shared*/, const CoefficientsT<dsp::f32>& coefficients, StateT<dsp::f32>& state,
+	                    uint32_t at) {
+		if (at == 0) {
+			Envelope::gate_off(coefficients, state);
+		}
+		else {
+			Envelope::gate_off_at(coefficients, state, at);
+		}
 	}
-	/// @brief A raised-cosine fade to 0 over the sound's fade length.
-	static void fade(const Shared& shared, StateT<dsp::f32>& state) { Envelope::fade(state, shared.fade_samples); }
+	/// @brief A raised-cosine fade to 0 over the sound's fade length, from sample @p at of the next block.
+	static void fade(const Shared& shared, StateT<dsp::f32>& state, uint32_t at) {
+		if (at == 0) {
+			Envelope::fade(state, shared.fade_samples);
+		}
+		else {
+			Envelope::fade_at(state, shared.fade_samples, at);
+		}
+	}
 	/// @brief At rest, with no gap left to close.
 	[[nodiscard]] static bool finished(const StateT<dsp::f32>& state) {
 		return state.index < 0.f && !(state.gap_left > 0.f);

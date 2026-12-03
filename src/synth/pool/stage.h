@@ -59,13 +59,17 @@ concept pool_stage =
     && dsp::detail::declares_fields<typename S::template StateT<dsp::f32>>
     && dsp::detail::declares_fields<typename S::template StateT<dsp::Pack<dsp::f32, 4>>>;
 
-/// @brief A stage that reacts to its part's release (an envelope, whose program says where a release goes).
+/// @brief A stage that reacts to its part's release (an envelope, whose program says where a release goes), @p at
+/// samples into the next block: at once for 0, else on that sample (a countdown that ends a run).
 template <class S>
-concept has_release = requires(const S::Shared& shared, const S::template CoefficientsT<dsp::f32>& coefficients,
-                               S::template StateT<dsp::f32>& state) { S::release(shared, coefficients, state); };
-/// @brief A stage that fades its part out over one block when the pool steals or culls it.
+concept has_release =
+    requires(const S::Shared& shared, const S::template CoefficientsT<dsp::f32>& coefficients,
+             S::template StateT<dsp::f32>& state, uint32_t at) { S::release(shared, coefficients, state, at); };
+/// @brief A stage that fades its part out when the pool steals or culls it, or a choke ends it, @p at samples into the
+/// next block as has_release's.
 template <class S>
-concept has_fade = requires(const S::Shared& shared, S::template StateT<dsp::f32>& state) { S::fade(shared, state); };
+concept has_fade =
+    requires(const S::Shared& shared, S::template StateT<dsp::f32>& state, uint32_t at) { S::fade(shared, state, at); };
 /// @brief A stage that says when its part has finished sounding.
 template <class S>
 concept has_finished = requires(const S::template StateT<dsp::f32>& state) {

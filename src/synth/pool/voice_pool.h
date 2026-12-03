@@ -109,6 +109,7 @@ public:
 		VoiceId voice = 0;       ///< Its voice.
 		uint32_t order = 0;      ///< When its note started, across every sound (the steal order).
 		bool released = false;   ///< Its note is off.
+		uint32_t release_at = 0; ///< While it waits: the sample of the block its release lands on.
 		bool leaving = false;    ///< Stolen or culled: it fades over one block, then retires.
 		bool faded = false;      ///< Its fade has rendered: it retires at the next edge.
 		uint8_t fade_blocks = 0; ///< Blocks rendered since it began leaving.
@@ -216,25 +217,26 @@ public:
 #endif
 	}
 
-	/// @brief Releases @p voice's parts: each stage's release hook, at once for a live part, at admission for a
-	/// waiting one.
-	void release(VoiceId voice) {
+	/// @brief Releases @p voice's parts on sample @p at of the next block: each stage's release hook, at once for a
+	/// live part, at admission for a waiting one.
+	void release(VoiceId voice, uint32_t at = 0) {
 		for (std::size_t s = 0; s < capacity_; ++s) {
 			if (live_[s] && parts_[s].voice == voice && !parts_[s].released) {
 				parts_[s].released = true;
-				apply_to_state(s, [&](Lane& lane) { release_hooks(lane); });
+				apply_to_state(s, [&](Lane& lane) { release_hooks(lane, at); });
 			}
 		}
 		for (std::size_t w = 0; w < waiting_count_; ++w) {
-			if (waiting_[w].voice == voice) {
+			if (waiting_[w].voice == voice && !waiting_[w].released) {
 				waiting_[w].released = true;
+				waiting_[w].release_at = at;
 			}
 		}
 	}
 
-	/// @brief Makes @p voice leave: its live parts fade over the next block and then retire; its waiting parts never
-	/// start.
-	void fade(VoiceId voice) { std::ignore = leave(voice); }
+	/// @brief Makes @p voice leave from sample @p at of the next block: its live parts fade and then retire; its
+	/// waiting parts never start.
+	void fade(VoiceId voice, uint32_t at = 0) { std::ignore = leave(voice, at); }
 
 	/// @brief Makes at least @p parts parts leave: whole voices, released ones first, oldest first.
 	void cull(std::size_t parts) {
@@ -489,7 +491,7 @@ private:
 			parts_[slot].at = {};
 			pending_[slot] = started(parts_[slot]);
 			if (parts_[slot].released) {
-				release_hooks(pending_[slot]);
+				release_hooks(pending_[slot], parts_[slot].release_at);
 			}
 			live_[slot] = true;
 			++live_count_;
@@ -596,25 +598,26 @@ private:
 		});
 	}
 
-	/// Every stage's release hook on @p lane.
-	void release_hooks(Lane& lane) const {
+	/// Every stage's release hook on @p lane, @p at samples into the next block.
+	void release_hooks(Lane& lane, uint32_t at) const {
 		[&]<std::size_t... I>(std::index_sequence<I...>) {
 			(
 			    [&] {
 				    if constexpr (has_release<Stages>) {
-					    Stages::release(std::get<I>(shared_), std::get<I>(lane.coefficients), std::get<I>(lane.state));
+					    Stages::release(std::get<I>(shared_), std::get<I>(lane.coefficients), std::get<I>(lane.state),
+					                    at);
 				    }
 			    }(),
 			    ...);
 		}(std::index_sequence_for<Stages...>{});
 	}
-	/// Every stage's fade hook on @p lane.
-	void fade_hooks(Lane& lane) const {
+	/// Every stage's fade hook on @p lane, @p at samples into the next block.
+	void fade_hooks(Lane& lane, uint32_t at) const {
 		[&]<std::size_t... I>(std::index_sequence<I...>) {
 			(
 			    [&] {
 				    if constexpr (has_fade<Stages>) {
-					    Stages::fade(std::get<I>(shared_), std::get<I>(lane.state));
+					    Stages::fade(std::get<I>(shared_), std::get<I>(lane.state), at);
 				    }
 			    }(),
 			    ...);
@@ -667,15 +670,16 @@ private:
 		return leave(victim);
 	}
 
-	/// Marks @p voice's live parts leaving and fades them, and drops its waiting parts. @return The parts it takes.
-	std::size_t leave(VoiceId voice) {
+	/// Marks @p voice's live parts leaving and fades them from sample @p at, and drops its waiting parts. @return The
+	/// parts it takes.
+	std::size_t leave(VoiceId voice, uint32_t at = 0) {
 		std::size_t taken = 0;
 		for (std::size_t s = 0; s < capacity_; ++s) {
 			if (live_[s] && !parts_[s].leaving && parts_[s].voice == voice) {
 				parts_[s].leaving = true;
 				parts_[s].faded = false;
 				parts_[s].fade_blocks = 0;
-				apply_to_state(s, [&](Lane& lane) { fade_hooks(lane); });
+				apply_to_state(s, [&](Lane& lane) { fade_hooks(lane, at); });
 				++taken;
 			}
 		}

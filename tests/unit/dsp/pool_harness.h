@@ -62,19 +62,19 @@ public:
 		});
 	}
 
-	/// Every stage's release hook.
-	void release() {
+	/// Every stage's release hook, @p at samples into the next block.
+	void release(uint32_t at = 0) {
 		each([&]<std::size_t I, class S>() {
 			if constexpr (deluge::synth::fp::has_release<S>) {
-				S::release(std::get<I>(shared_), std::get<I>(coefficients_), std::get<I>(state_));
+				S::release(std::get<I>(shared_), std::get<I>(coefficients_), std::get<I>(state_), at);
 			}
 		});
 	}
-	/// Every stage's fade hook.
-	void fade() {
+	/// Every stage's fade hook, @p at samples into the next block.
+	void fade(uint32_t at = 0) {
 		each([&]<std::size_t I, class S>() {
 			if constexpr (deluge::synth::fp::has_fade<S>) {
-				S::fade(std::get<I>(shared_), std::get<I>(state_));
+				S::fade(std::get<I>(shared_), std::get<I>(state_), at);
 			}
 		});
 	}
@@ -121,11 +121,20 @@ struct Harness {
 	f32 worst = 0.f;            ///< The largest |pool − solo|.
 	f32 peak = 0.f;             ///< The largest |solo|, the scale of a gain error.
 
-	void release(typename Pool::VoiceId voice) {
-		pool.release(voice);
+	void release(typename Pool::VoiceId voice, uint32_t at = 0) {
+		pool.release(voice, at);
 		for (auto& [key, solo] : solos) {
 			if (key.first == voice) {
-				solo.release();
+				solo.release(at);
+			}
+		}
+	}
+	/// Fades @p voice at @p at, its live parts' Solos with it (follow_steals then leaves them).
+	void fade(typename Pool::VoiceId voice, uint32_t at = 0) {
+		pool.fade(voice, at);
+		for (auto& [key, solo] : solos) {
+			if (key.first == voice && faded.insert(key).second) {
+				solo.fade(at);
 			}
 		}
 	}
@@ -180,15 +189,15 @@ struct BlockOnly {
 	                         std::span<V> io) {
 		S::render_block(shared, c, b, st, io);
 	}
-	static void release(const Shared& shared, const CoefficientsT<f32>& c, StateT<f32>& st)
+	static void release(const Shared& shared, const CoefficientsT<f32>& c, StateT<f32>& st, uint32_t at)
 	requires deluge::synth::fp::has_release<S>
 	{
-		S::release(shared, c, st);
+		S::release(shared, c, st, at);
 	}
-	static void fade(const Shared& shared, StateT<f32>& st)
+	static void fade(const Shared& shared, StateT<f32>& st, uint32_t at)
 	requires deluge::synth::fp::has_fade<S>
 	{
-		S::fade(shared, st);
+		S::fade(shared, st, at);
 	}
 	static bool finished(const StateT<f32>& st)
 	requires deluge::synth::fp::has_finished<S>
@@ -252,9 +261,13 @@ struct Twin {
 			layout_differs += va != b->note_on(on, order) ? 1 : 0;
 			return va;
 		}
-		void release(typename A::VoiceId voice) {
-			a->release(voice);
-			b->release(voice);
+		void release(typename A::VoiceId voice, uint32_t at = 0) {
+			a->release(voice, at);
+			b->release(voice, at);
+		}
+		void fade(typename A::VoiceId voice, uint32_t at = 0) {
+			a->fade(voice, at);
+			b->fade(voice, at);
 		}
 		template <class F>
 		void for_each_part(const F& f) const {
@@ -272,7 +285,7 @@ struct Twin {
 	std::size_t compared = 0;  ///< Samples compared.
 	std::size_t differing = 0; ///< Samples whose bits differ.
 	bool mix = false;          ///< Compare A's render_into against B's render, bank-order summed.
-	void release(typename A::VoiceId voice) { pool.release(voice); }
+	void release(typename A::VoiceId voice, uint32_t at = 0) { pool.release(voice, at); }
 	void block() {
 		if (mix) {
 			mix_block();

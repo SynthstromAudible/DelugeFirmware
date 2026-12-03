@@ -237,6 +237,26 @@ describe voice_pool_chain_spec_body("BLEP voice through the pool", ${
 			}
 		}
 	});
+	it("releases and fades parts on their samples, within the bound of each solo and bit for bit stage by stage", _ {
+		VoiceHarness h;
+		pool_harness::Twin<Pool, StagedPool, kBlock, decltype(kVoiceControls)> t{voice_sound(), kVoiceControls};
+		std::array<Pool::VoiceId, 5> v{};
+		for (uint32_t k = 0; k < 5; ++k) {
+			v[k] = h.pool.note_on({.note = 50.f + static_cast<f32>(3 * k), .velocity = 0.8f}, k + 1);
+			std::ignore = t.pool.note_on({.note = 50.f + static_cast<f32>(3 * k), .velocity = 0.8f}, k + 1);
+		}
+		for (int b = 0; b < 4; ++b) { h.block(); t.block(); }
+		h.release(v[0], 7);
+		t.pool.release(v[0], 7);
+		h.release(v[3], 25);
+		t.pool.release(v[3], 25);
+		h.fade(v[1], 13);
+		t.pool.fade(v[1], 13);
+		for (int b = 0; b < 8; ++b) { h.block(); t.block(); }
+		expect(h.compared).to_be_greater_than(std::size_t{20 * kBlock});
+		expect(h.worst).to_be_less_than(kBound);
+		expect(t.differing).to_equal(std::size_t{0});
+	});
 	it("costs the BLEP voice from its measured bank table", _ {
 		Pool pool{kBlepVoiceCosts};
 		pool.set_shared(voice_sound());

@@ -213,7 +213,7 @@ describe voice_pool_spec_body("float voice pool", ${
 			expect(io[3]).to_be_within(1e-6f).of(4.6f);
 			expect(rs.ticks).to_equal(uint32_t{4});
 			expect(Gate::finished(gs)).to_equal(false);
-			Gate::release(gate_shared, gc, gs);
+			Gate::release(gate_shared, gc, gs, 0);
 			Gate::render_block(gate_shared, gc, Gate::BlockT<deluge::dsp::f32>{.gain = 2.f}, gs, std::span<deluge::dsp::f32>{io});
 			expect(io[2]).not_().to_equal(0.f); // the third sample still sounds
 			expect(io[3]).to_equal(0.f);        // three samples after the release it is silent
@@ -514,6 +514,67 @@ describe voice_pool_spec_body("float voice pool", ${
 			expect(pool.cost()).to_equal(295.f);         // Poly4 + Mono
 			expect(pool.saving(1)).to_equal(95.f);        // → Poly4
 			expect(pool.marginal_cost(1)).to_equal(25.f); // → Poly4 + Poly2
+		});
+	});
+
+	context("events on their sample", _ {
+		it("releases a part on its sample", _ {
+			Harness h;
+			const auto voice = h.pool.note_on({.note = 60.f}, 1);
+			h.block();
+			h.block();
+			h.release(voice, 20); // the Gate's 40-sample release from sample 20: silent from 60, the next block's 28
+			h.block();
+			h.block();
+			expect(h.pool.output(0, 27)).not_().to_equal(0.f);
+			expect(h.pool.output(0, 28)).to_equal(0.f);
+			expect(h.compared).to_be_greater_than(std::size_t{100});
+			expect(h.mismatches).to_equal(std::size_t{0});
+		});
+		it("fades a part on its sample", _ {
+			Harness h;
+			const auto voice = h.pool.note_on({.note = 60.f}, 1);
+			h.block();
+			h.fade(voice, 20); // the Gate's 8-sample fade from sample 20: silent from 28
+			h.block();
+			expect(h.pool.output(0, 27)).not_().to_equal(0.f);
+			expect(h.pool.output(0, 28)).to_equal(0.f);
+			expect(h.mismatches).to_equal(std::size_t{0});
+			h.block();
+			expect(h.pool.live_parts()).to_equal(std::size_t{0});
+		});
+		it("releases and fades each lane of a bank on its own sample", _ {
+			Harness h;
+			std::array<Pool::VoiceId, 4> v{};
+			for (uint32_t k = 0; k < 4; ++k) {
+				v[k] = h.pool.note_on({.note = 60.f + static_cast<f32>(k)}, k + 1);
+			}
+			h.block();
+			h.release(v[0], 3);
+			h.release(v[1], 17);
+			h.fade(v[2], 9);
+			for (int b = 0; b < 4; ++b) {
+				h.block();
+			}
+			expect(h.compared).to_be_greater_than(std::size_t{300});
+			expect(h.mismatches).to_equal(std::size_t{0});
+		});
+		it("fuses releases and fades at an offset as it renders them stage by stage", _ {
+			pool_harness::Twin<FakePool<Ramp, Gate>, FakePool<BlockOnly<Ramp>, BlockOnly<Gate>>, kBlock,
+			                   decltype(kAnyControls)>
+			    h{kFakeShared, kAnyControls};
+			std::array<uint32_t, 4> v{};
+			for (uint32_t k = 0; k < 4; ++k) {
+				v[k] = h.pool.note_on({.note = 60.f + static_cast<f32>(k)}, k + 1);
+			}
+			h.block();
+			h.pool.release(v[0], 3);
+			h.pool.fade(v[2], 9);
+			for (int b = 0; b < 4; ++b) {
+				h.block();
+			}
+			expect(h.differing).to_equal(std::size_t{0});
+			expect(h.compared).to_be_greater_than(std::size_t{300});
 		});
 	});
 

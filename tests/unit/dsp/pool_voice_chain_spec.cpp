@@ -147,14 +147,14 @@ describe pool_voice_chain_spec_body("BLEP voice pool stages", ${
 		AmpStage::StateT<f32> released = AmpStage::start(shared, {});
 		render(released);
 		expect(AmpStage::finished(released)).to_equal(false);
-		AmpStage::release(shared, c, released);
+		AmpStage::release(shared, c, released, 0);
 		render(released); // 32 of the release's 50 samples
 		expect(AmpStage::finished(released)).to_equal(false);
 		render(released);
 		expect(AmpStage::finished(released)).to_equal(true);
 		AmpStage::StateT<f32> faded = AmpStage::start(shared, {});
 		render(faded);
-		AmpStage::fade(shared, faded);
+		AmpStage::fade(shared, faded, 0);
 		render(faded); // a 24-sample fade inside one 32-sample block
 		expect(AmpStage::finished(faded)).to_equal(true);
 		expect(io[kBlock - 1]).to_equal(0.f);
