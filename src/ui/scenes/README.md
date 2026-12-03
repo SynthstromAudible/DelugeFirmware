@@ -49,9 +49,9 @@ in `website/src/data/generated/menu-tree.json`.
 | `FirstApp + 14` | `performance::PerformanceScene` (root) |
 | `FirstApp + 15` | `keyboard::KeyboardScene` (root) |
 | `FirstApp + 16` | `session::SessionScene` (root) |
-| `FirstApp + 17` | (reserved: arranger lane) |
-| `FirstApp + 18` | (reserved: instrument clip lane) |
-| `FirstApp + 19` | (reserved: automation lane) |
+| `FirstApp + 17` | (reserved: the arranger lane's `arranger::kArrangerSceneKind`) |
+| `FirstApp + 18` | (reserved: the instrument clip lane's `instrument_clip::kInstrumentClipSceneKind`) |
+| `FirstApp + 19` | (reserved: the automation lane's `automation::kAutomationSceneKind`) |
 | `Screensaver` | `overlay::ScreensaverScene` — the one shell-owned kind the application fills in, because `shell::Screensaver` pushes it by name and the shell leaves that slot alone |
 
 `registry.h`'s file comment is the authority for the numbering. Every scene is a function-local
@@ -883,6 +883,15 @@ The keyboard scene is its first caller.
 scene that shows session clips holds its own. `ClipLaunch` is the status and section pads' launch grammar over
 `bind::LaunchActions`; `TrackOps` is a held clip's track operations over `bind::TrackEdits`.
 
+`NoteEditSession` (`services/note_edit_session.h`) is not a router service: it is the one note-editing state every
+note surface shares, which the host owns (`shared_note_edit_session()`, reset with the song) and hands every scene as
+`Ports::note_session`. It holds the edit pads held (up to `kMaxEditPresses`) and the hold test, the held encoders'
+blocked turns, the auditioned rows and the surface each audition was taken on, the selected row and its blink, the
+notes the note editor remembers after their pads are let go, and which surface owns note edits now (`NoteSurface`:
+the clip grid, the automation view's note editor or param editor, or the menu's note or note-row editor over one).
+Every surface asks the owner, never which view is current. Model edits do not happen here: they leave through the
+note ports below. The legacy clip views reach it through `gui/ui/note_edit_seam.h`, which names no scene type.
+
 **They live here, not in `src/ui/shell/`**, because they touch the model, and `shell-includes-outside`
 keeps the shell driveable by a fake surface set with no model linked. The `Service` interface is the
 shell's; every model-aware implementation is here, as with `Scene`.
@@ -971,6 +980,20 @@ which the host's registry (`io/midi/device_registry.h`) maps to its cable.
   clocks; neither scene's `next_timer` reads live.
 * **A menu context binds exactly the ports it is given.** A caller that wants the device port passes it.
 
+* **The note and arrangement ports** are the interfaces the instrument clip, automation and arranger scenes share,
+  each with a host body over the legacy views until a lane re-points it. `NoteEdits` is a note's and a row's own
+  params by address (the menu's note and note-row editors and the held-note encoders; one undo step per write, a
+  missing melodic row answering nothing until a write makes it); `NoteRowEdits` the held-audition row edits (length,
+  rotation, Euclidean events, repeats, mute, the rows' scroll); `NoteWrites` note placement (place, remove, tail and
+  length, nudge, the held notes' moves); `ClipCommands` the clip screen's commands beyond `ClipEdits` (the key, a
+  kit row's save, a row's MIDI learns, quantize's end, the clip doubled). `ArrangementRows` reads the arrangement's
+  tracks, instances, play position and extent, `ArrangementScroll` writes its navigation and follow mode, and
+  `TrackAudition` sounds a track from its row; `TrackEdits`' track-addressed members (a new track, a type change, a
+  preset step, a move, a deletion) and `LaunchActions`' arrangement mute, solo and arm serve a held arrangement row.
+  `RootViews` takes the clip views' switches to each other (`to_automation` with an `AutomationEntry`, the instrument
+  clip view's return), so neither clip view names the other. The transition frames a clip's open draws into the
+  transition store are legacy-side, one body per destination (`gui/ui/shell_host/clip_frames.h`).
+  `tests/integration/ui/scenes/support/note_edit_fakes.h` holds a fake of each for the lanes' specs.
 * **The host side** is `src/deluge/gui/ui/shell_host/`, one file per port, built into `deluge::gui::shell_host::host_ports()` by
   `ports.cpp`. It is the only code that names legacy objects for the scenes.
 * **Every scene reads and writes only through the ports.** No scene file outside `bind/` includes a legacy runtime
