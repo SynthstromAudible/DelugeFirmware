@@ -525,7 +525,6 @@ public:
 			return {.owner = OwnerId::song(), .plugin = OwnerPlugin::GLOBAL_EFFECTABLE, .source = ParamSource::SONG};
 		}
 		::Output& output = *at->output;
-		const uint32_t output_id = output.id().value_or(0);
 		if (at->type == ClipType::AUDIO) {
 			return {.owner = OwnerId::clip(at->id()),
 			        .plugin = OwnerPlugin::GLOBAL_EFFECTABLE,
@@ -536,6 +535,15 @@ public:
 			return {.owner = OwnerId::clip(at->id()), .source = ParamSource::MIDI};
 		case OutputType::CV:
 			return {.owner = OwnerId::clip(at->id()), .source = ParamSource::CV};
+		default:
+			break;
+		}
+		if (!output.id()) {
+			// An output no song has adopted names no owner's lanes: an owner with no params here.
+			return {.owner = OwnerId::clip(at->id()), .clip_id = at->id(), .source = ParamSource::KIT_ROW};
+		}
+		const uint32_t output_id = *output.id();
+		switch (output.type) {
 		case OutputType::KIT: {
 			if (affect_entire(*at)) {
 				return {.owner = OwnerId::instrument(output_id),
@@ -598,8 +606,8 @@ public:
 		return {.name = std::move(name)};
 	}
 
-	[[nodiscard]] std::string value_text(const ParamAddress& address, int32_t knob,
-	                                     std::optional<int32_t> right_knob) const override {
+	[[nodiscard]] bind::ValueText value_text(const ParamAddress& address, int32_t knob,
+	                                         std::optional<int32_t> right_knob) const override {
 		const bool midi = midi_of(address.owner) != nullptr;
 		const plugin::ParamInfo* const info = bind::info_of({.plugin = plugin_of(address), .target = address.target()});
 		const auto number = [&](int32_t k) {
@@ -608,9 +616,9 @@ public:
 			            : plugin::knob_display_number(info != nullptr ? info->flags : plugin::ParamFlags{}, display);
 		};
 		if (right_knob) {
-			return "L: " + std::to_string(number(knob)) + " R: " + std::to_string(number(*right_knob));
+			return {.left = "L: " + std::to_string(number(knob)), .right = "R: " + std::to_string(number(*right_knob))};
 		}
-		return std::to_string(number(knob));
+		return {.left = std::to_string(number(knob))};
 	}
 
 	[[nodiscard]] std::string cc_name(const LaneOwner& owner, uint8_t cc) const override {
@@ -654,7 +662,7 @@ private:
 		const std::optional<ParamTarget>& global = params::kGlobalParamShortcuts[x][y];
 		switch (owner.source) {
 		case ParamSource::SONG:
-			return target.space == ParamSpace::ENGINE && global == target;
+			return target.space == ParamSpace::ENGINE && !song_overview_excludes(target) && global == target;
 		case ParamSource::MIDI:
 			return target.space == ParamSpace::MIDI_CC && midi_cc_on(x, y) == target.id.value;
 		default:

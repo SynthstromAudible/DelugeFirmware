@@ -71,9 +71,12 @@ struct FakeAutomationFacts final : bind::AutomationFacts {
 	[[nodiscard]] bind::ParamLabel label(const project::ParamAddress& address) const override {
 		return {.name = find(labels, address).value_or(std::string{})};
 	}
-	[[nodiscard]] std::string value_text(const project::ParamAddress& /*address*/, int32_t knob,
-	                                     std::optional<int32_t> right_knob) const override {
-		return right_knob ? std::format("L: {} R: {}", knob, *right_knob) : std::format("{}", knob);
+	[[nodiscard]] bind::ValueText value_text(const project::ParamAddress& /*address*/, int32_t knob,
+	                                         std::optional<int32_t> right_knob) const override {
+		if (right_knob) {
+			return {.left = std::format("L: {}", knob), .right = std::format("R: {}", *right_knob)};
+		}
+		return {.left = std::format("{}", knob)};
 	}
 	[[nodiscard]] std::string cc_name(const bind::LaneOwner& /*owner*/, uint8_t cc) const override {
 		return std::format("CC {}", cc);

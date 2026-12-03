@@ -11,7 +11,9 @@
 /// Owners, as `owner_of` answers them: the song (`SONG`, its own params); an audio clip, a MIDI clip and a CV clip
 /// (`CLIP` owners, no `clip_id`); a synth (`SOUND`), a kit under affect-entire (`KIT_AFFECT_ENTIRE`) and a kit's
 /// selected row (`KIT_ROW`, a `DRUM` owner), each with the clip whose lanes they are as `clip_id`. A kit with no row
-/// selected and affect-entire off is a `KIT_ROW` owner naming the kit itself: it has no params here.
+/// selected and affect-entire off is a `KIT_ROW` owner naming the kit itself, and an instrument clip whose output no
+/// song has adopted (it has no id) a `KIT_ROW` owner naming the clip: a `KIT_ROW` owner that is not a `DRUM` has no
+/// params here.
 
 #include "project/clip_address.h"
 #include "project/param_address.h"
@@ -53,6 +55,14 @@ struct ParamLabel {
 	bool operator==(const ParamLabel&) const = default;
 };
 
+/// @brief A value as the editor's screen draws it: one number centred, or a range's two ends, `L: <left>` at the
+///        left edge and `R: <right>` at the right (`main`'s `renderAutomationEditorDisplayOLED`).
+struct ValueText {
+	std::string left;                 ///< the number alone, or the range's `L: <left>`
+	std::optional<std::string> right; ///< the range's `R: <right>`; none for one value
+	bool operator==(const ValueText&) const = default;
+};
+
 /// @brief The overview's marks, `[x][y]`.
 using ShortcutMarks = std::array<std::array<ShortcutMark, kShortcutRows>, kLaneColumns>;
 
@@ -76,8 +86,9 @@ public:
 	/// @brief The shortcut pad of @p target for @p owner, which blinks while it is selected; none for a cable.
 	[[nodiscard]] virtual std::optional<ShortcutPad> shortcut_of(const LaneOwner& owner,
 	                                                             project::ParamTarget target) const = 0;
-	/// @brief The params the select encoder walks for @p owner, in legacy's order (globals or non-globals, the
-	///        owner's cables interleaved, MIDI CCs, expression): a right turn steps forward, wrapping at the end.
+	/// @brief The params the select encoder walks for @p owner, in legacy's order: the globals or the non-globals with
+	///        the owner's cables after them, a MIDI owner's CCs, a CV owner's expression params. A right turn steps
+	///        forward, wrapping at the end.
 	[[nodiscard]] virtual std::vector<project::ParamTarget> walk(const LaneOwner& owner) const = 0;
 	/// @brief The owner the current clip's selection names (a kit's selected row, or the kit under affect-entire).
 	/// @param clip        The clip; none for the current clip.
@@ -86,10 +97,10 @@ public:
 	/// @brief The clip's (or the song's) last selected param, which the scene opens on.
 	[[nodiscard]] virtual std::optional<project::ParamTarget> selected(const LaneOwner& owner) const = 0;
 	[[nodiscard]] virtual ParamLabel label(const project::ParamAddress& address) const = 0;
-	/// @brief The value text for one knob position, or `L:R` for a range, through the param's descriptor mapping: the
-	///        number alone, or `L: <left> R: <right>`. A MIDI owner's number is its display position.
-	[[nodiscard]] virtual std::string value_text(const project::ParamAddress& address, int32_t knob,
-	                                             std::optional<int32_t> right_knob) const = 0;
+	/// @brief The value text for one knob position, or for a range's two, through the param's descriptor mapping. A
+	///        MIDI owner's number is its display position.
+	[[nodiscard]] virtual ValueText value_text(const project::ParamAddress& address, int32_t knob,
+	                                           std::optional<int32_t> right_knob) const = 0;
 	/// @brief A MIDI owner's name for @p cc (its label, or the number).
 	[[nodiscard]] virtual std::string cc_name(const LaneOwner& owner, uint8_t cc) const = 0;
 };

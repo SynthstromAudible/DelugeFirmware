@@ -223,6 +223,11 @@ std::string text(const project::ParamAddress& address) {
 	                   address.clip_id ? std::format("{}", *address.clip_id) : std::string{"-"});
 }
 
+/// @brief A value text as text: its left part, then ` | ` and its right part for a range.
+std::string text(const bind::ValueText& value) {
+	return value.right ? value.left + " | " + *value.right : value.left;
+}
+
 /// @brief A target as text.
 std::string text(const std::optional<project::ParamTarget>& target) {
 	return target ? std::format("{}:{}", std::to_underlying(target->space), target->id.value) : std::string{"-"};
@@ -550,8 +555,8 @@ describe automation_facts("scenes/automation the host's AutomationFacts against 
 		expect(facts().midi_cc_at(9, 7).has_value()).to_be_false();
 		// A CC's value is its display position, as the editor's screen shows a MIDI clip's.
 		const project::ParamAddress cc20 = project::ParamAddress::of(owner.owner, project::midi_cc_param(20).target);
-		expect(facts().value_text(cc20, -64, std::nullopt)).to_equal(std::string{"0"});
-		expect(facts().value_text(cc20, 0, 63)).to_equal(std::string{"L: 64 R: 127"});
+		expect(text(facts().value_text(cc20, -64, std::nullopt))).to_equal(std::string{"0"});
+		expect(text(facts().value_text(cc20, 0, 63))).to_equal(std::string{"L: 64 | R: 127"});
 		expect(facts().lane(cc20, view_window())->midi_range).to_be_true();
 	});
 
@@ -569,17 +574,17 @@ describe automation_facts("scenes/automation the host's AutomationFacts against 
 			const auto shown = [&](int32_t knob) {
 				return view.calculateKnobPosForDisplay(runtime.kind, runtime.index, knob + kKnobPosOffset);
 			};
-			// `renderAutomationEditorDisplay`: the number, or `L: ` and `R: ` either side.
-			expect(facts().value_text(*address, -64, 64))
-			    .to_equal(std::format("L: {} R: {}", shown(-64), shown(64)), std::format("({},{})", x, y));
+			// `renderAutomationEditorDisplay`: the number centred, or `L: ` at the left edge and `R: ` at the right.
+			expect(text(facts().value_text(*address, -64, 64)))
+			    .to_equal(std::format("L: {} | R: {}", shown(-64), shown(64)), std::format("({},{})", x, y));
 			for (const int32_t knob : {-64, -20, 0, 1, 64}) {
-				expect(facts().value_text(*address, knob, std::nullopt))
+				expect(text(facts().value_text(*address, knob, std::nullopt)))
 				    .to_equal(std::format("{}", shown(knob)), std::format("({},{}) at {}", x, y, knob));
 			}
 		}
 		const project::PluginParam pan{.plugin = project::OwnerPlugin::INSTRUMENT,
 		                               .target = *params::kSoundParamShortcuts[kPanX][kPanY]};
-		expect(facts().value_text(*legacy_address(pan), -64, 64)).to_equal(std::string{"L: -25 R: 25"});
+		expect(text(facts().value_text(*legacy_address(pan), -64, 64))).to_equal(std::string{"L: -25 | R: 25"});
 	});
 
 	it("answers a kit with no row selected as the kit's own params only under affect-entire", _ {
@@ -623,12 +628,24 @@ describe automation_facts("scenes/automation the host's AutomationFacts against 
 			return;
 		}
 		expect(lane->automated).to_be_false();
-		const std::optional<int32_t> knob = facts().knob_at(address, 0);
-		expect(knob.has_value()).to_be_true();
-		for (const std::optional<bind::LaneColumn>& column : lane->columns) {
-			expect(column.has_value()).to_be_true();
-			if (column && knob) {
-				expect(column->display).to_equal(*knob + kKnobPosOffset);
+		// The lane's value, as legacy reads the kit's own lane for its knob.
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithAutoParam* const stack =
+		    legacy_lane(memory, {.plugin = project::OwnerPlugin::GLOBAL_EFFECTABLE, .target = lpf});
+		expect(stack).not_().to_be_null();
+		if (stack == nullptr) {
+			return;
+		}
+		expect(stack->autoParam).not_().to_be_null("legacy reads the kit's own lane");
+		if (stack->autoParam == nullptr) {
+			return;
+		}
+		const int32_t display =
+		    automationEditorLayoutModControllable.getAutomationParameterKnobPos(stack, 0) + kKnobPosOffset;
+		for (size_t x = 0; x < lane->columns.size(); ++x) {
+			expect(lane->columns[x].has_value()).to_be_true(std::format("column {}", x));
+			if (lane->columns[x]) {
+				expect(lane->columns[x]->display).to_equal(display, std::format("column {}", x));
 			}
 		}
 	});
@@ -654,13 +671,22 @@ describe automation_facts("scenes/automation the host's AutomationFacts against 
 		    .to_equal(static_cast<const void*>(&deluge::gui::shell_host::automation_selection()));
 	});
 
-	it("keeps the fake's selection as its recording selection writes it", _ {
-		deluge::ui::scenes::spec::FakeAutomationFacts fake;
-		deluge::ui::scenes::spec::RecordingAutomationSelection selection{fake};
-		const project::ParamTarget pan = *params::kSoundParamShortcuts[kPanX][kPanY];
-		selection.select_param(fake.owner, pan);
-		expect(text(fake.selected(fake.owner))).to_equal(text(std::optional{pan}));
-		expect(selection.calls.size()).to_equal(size_t{1});
+	it("gives the song's params its overview leaves out no shortcut", _ {
+		LegacyRun run{K::ARRANGEMENT};
+		const bind::LaneOwner owner = owner_in(K::ARRANGEMENT);
+		const bind::ShortcutMarks marks = facts().overview(owner);
+		size_t excluded = 0;
+		for (uint8_t x = 0; x < kDisplayWidth; ++x) {
+			for (uint8_t y = 0; y < kDisplayHeight; ++y) {
+				const std::optional<project::ParamTarget> cell = params::kGlobalParamShortcuts[x][y];
+				if (!cell || marks[x][y] != bind::ShortcutMark::ABSENT) {
+					continue;
+				}
+				++excluded;
+				expect(text(facts().shortcut_of(owner, *cell))).to_equal(std::string{"-"}, std::format("({},{})", x, y));
+			}
+		}
+		expect(excluded).to_be_greater_than(size_t{0});
 	});
 });
 // clang-format on
