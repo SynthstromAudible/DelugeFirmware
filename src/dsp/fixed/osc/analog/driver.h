@@ -18,6 +18,8 @@
 
 #include "dsp/fixed/osc/analog/core.h"
 #include "dsp/fixed/osc/analog/state.h"
+#include "util/fixedpoint.h"
+
 #include <algorithm>
 #include <argon.hpp>
 #include <array>
@@ -117,7 +119,8 @@ struct Crossing {
 }
 
 /// The reciprocal for_each_crossing() estimates with: 2^32 / @p increment, rounded down a little so its estimates never
-/// overshoot. One float-to-integer move, so once a block, not per crossing
+/// overshoot: by 1e-5, where its float arithmetic (four roundings, each within 6e-8) could raise it by less than 3e-7.
+/// One float-to-integer move, so once a block, not per crossing
 [[gnu::always_inline]] inline uint32_t per_increment_estimate(uint32_t increment) {
 	const float reciprocal = 1.f / static_cast<float>(increment);
 	return static_cast<uint32_t>(std::min(reciprocal * 0x1p32f * 0.99999f, 0x1p32f - 256.f));
@@ -136,18 +139,15 @@ template <typename F>
 	uint32_t x = phase - edge; // the phase measured from the edge
 	int32_t k = -1;
 	while (true) {
-		// The next crossing is floor(y / increment) + 1 samples on. The estimate from the reciprocal is a little under
-		// that, and the remainder fixes it up exactly
+		// The next crossing is floor(y / increment) + 1 samples on. The estimate from the reciprocal is never over
+		// that (per_increment_estimate()) and, for a crossing in the block, at most a couple under: the remainder fixes
+		// it up exactly. In 32 bits: the estimate times the increment is no more than y
 		const uint32_t y = ~x;
-		auto quotient = static_cast<uint32_t>((static_cast<uint64_t>(y) * per_increment) >> 32);
+		uint32_t quotient = multiply_u32xu32_rshift32(y, per_increment);
 		if (quotient >= static_cast<uint32_t>(n - k + 1)) {
 			return;
 		}
-		int64_t remainder = static_cast<int64_t>(y) - static_cast<int64_t>(static_cast<uint64_t>(quotient) * increment);
-		while (remainder < 0) {
-			quotient--;
-			remainder += increment;
-		}
+		uint32_t remainder = y - (quotient * increment);
 		while (remainder >= increment) {
 			quotient++;
 			remainder -= increment;
@@ -156,7 +156,7 @@ template <typename F>
 		if (k >= n) {
 			return;
 		}
-		x = increment - 1 - static_cast<uint32_t>(remainder);
+		x = increment - 1 - remainder;
 		f(k, x);
 	}
 }
@@ -243,9 +243,7 @@ template <typename F>
 	        .ConvertTo<uint32_t>();
 	const uint32_t per_forward = pers.GetLane<0>();
 	const uint32_t per_backward = backward > 0 ? pers.GetLane<1>() : 0u;
-	auto steps_for = [](uint32_t distance, uint32_t per_step) {
-		return static_cast<uint32_t>((static_cast<uint64_t>(distance) * per_step) >> 32);
-	};
+	auto steps_for = [](uint32_t distance, uint32_t per_step) { return multiply_u32xu32_rshift32(distance, per_step); };
 
 	for (const Edge& edge : edges) {
 		uint32_t before = previous; // where sample k − 1 was read

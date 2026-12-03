@@ -12,6 +12,7 @@
 #include <cstdlib>
 #include <random>
 #include <span>
+#include <utility>
 #include <vector>
 
 // The virtual analog engine renders a part as two pairs, each an oscillator and its warper (part.cpp): a vector of 4 or
@@ -511,6 +512,48 @@ double level(float timbre, float colour, float shape) {
 	return std::sqrt(sum * static_cast<double>(kStep) * 0x1p-32);
 }
 
+/// Whether for_each_crossing() finds just the samples at which a ramp passes an edge, and how far past it each is,
+/// as stepping the ramp a sample at a time does: for increments from 1 to just under Nyquist, over random phases and
+/// edges. Also whether its estimate of the steps to the next crossing is ever over (it has no way back from that)
+bool crossings_match() {
+	std::mt19937 rng(11);
+	std::vector<uint32_t> increments{1u,          2u,          3u,          255u,        65537u,      0x00FFFFFFu,
+	                                 0x01000001u, 0x15555555u, 0x2AAAAAABu, 0x40000000u, 0x7FFFFFFEu, 0x7FFFFFFFu};
+	for (int i = 0; i < 3000; i++) {
+		increments.push_back((rng() >> (rng() % 31)) | 1u);
+	}
+	bool good = true;
+	for (const uint32_t increment : increments) {
+		if (increment >= 0x80000000u) {
+			continue;
+		}
+		const uint32_t per_increment = analog::driver_internal::per_increment_estimate(increment);
+		for (const uint32_t y : {0u, 1u, increment - 1u, increment, increment + 1u, 0x7FFFFFFFu, 0x80000000u, ~0u,
+		                         static_cast<uint32_t>(rng())}) {
+			const uint64_t estimate = (static_cast<uint64_t>(y) * per_increment) >> 32;
+			good = good && estimate * increment <= y;
+		}
+		for (int trial = 0; trial < 4; trial++) {
+			const uint32_t phase = rng();
+			const uint32_t edge = trial == 0 ? 0u : rng();
+			const int n = 1 + static_cast<int>(rng() % 128);
+			std::vector<std::pair<int32_t, uint32_t>> found;
+			analog::driver_internal::for_each_crossing(n, phase, edge, increment, per_increment,
+			                                           [&](int32_t k, uint32_t past) { found.emplace_back(k, past); });
+			std::vector<std::pair<int32_t, uint32_t>> stepped;
+			uint32_t from_edge = phase - edge;
+			for (int32_t k = 0; k < n; k++) {
+				from_edge += increment;
+				if (from_edge < increment) { // it wrapped past the edge in this step
+					stepped.emplace_back(k, from_edge);
+				}
+			}
+			good = good && found == stepped;
+		}
+	}
+	return good;
+}
+
 constexpr std::array kModels{Model::SINE, Model::SAW, Model::SQUARE};
 constexpr std::array kWarps{WarpType::OFF, WarpType::FM, WarpType::SYNC, WarpType::RING};
 
@@ -614,6 +657,12 @@ describe va_part("Virtual analog part", $ {
 			expect(ring_level(0.f)).to_be_between(0.9999, 1.0001);
 			// Halfway, the multiplier ½ + ½ sine: power ½ · (¼ + ⅛) against ½
 			expect(ring_level(0.5f)).to_be_between(0.60, 0.625);
+		});
+	});
+
+	context("crossings", _ {
+		it("are found on a ramp exactly, at any pitch", _ {
+			expect(crossings_match()).to_be_true();
 		});
 	});
 
