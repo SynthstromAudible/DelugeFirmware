@@ -1122,6 +1122,59 @@ describe float_envelope_spec_body("fp::Envelope", ${
 			expect(y[99]).to_equal(0.f);
 			expect(y[100]).to_be_greater_than(0.f);
 		});
+		it("fade_at offset k fades from sample k", _ {
+			Env late = make(adsr);
+			late.on<&fp::Envelope::gate_on>();
+			static_cast<void>(run_blocks(late, 512));
+			Env now = late;
+			late.on<&fp::Envelope::fade_at>(64.f, 37U);
+			const auto y = run_blocks(late, 256);
+			const auto held = run_blocks(now, 37);
+			now.on<&fp::Envelope::fade>(64.f);
+			const auto faded = run_blocks(now, 256 - 37);
+			to_be_at_most(expect(worst_from(std::span{y}.first(37), held, 0)), kTolerance);
+			to_be_at_most(expect(worst_from(y, faded, 37)), kTolerance);
+			expect(y[36]).to_be_greater_than(0.4f);
+			expect(y[37 + 64]).to_equal(0.f);
+		});
+		it("of two pending fades the earlier is kept, with its length", _ {
+			Env two = make(adsr);
+			two.on<&fp::Envelope::gate_on>();
+			static_cast<void>(run_blocks(two, 300));
+			Env one = two;
+			two.on<&fp::Envelope::fade_at>(200.f, 50U);
+			two.on<&fp::Envelope::fade_at>(8.f, 5U);
+			two.on<&fp::Envelope::fade_at>(300.f, 90U);
+			one.on<&fp::Envelope::fade_at>(8.f, 5U);
+			expect(std::ranges::equal(run_blocks(two, 400), run_blocks(one, 400))).to_be_true();
+		});
+		it("gates due together fire on, then off, then the fade", _ {
+			Env env = make(adsr);
+			env.on<&fp::Envelope::gate_on>();
+			static_cast<void>(run_blocks(env, 300));
+			Env ref = env;
+			env.on<&fp::Envelope::gate_on_at>(10U);
+			env.on<&fp::Envelope::gate_off_at>(10U);
+			env.on<&fp::Envelope::fade_at>(16.f, 10U);
+			const auto y = run_blocks(env, 200);
+			const auto before = run_blocks(ref, 10);
+			ref.on<&fp::Envelope::gate_on>();
+			ref.on<&fp::Envelope::gate_off>();
+			ref.on<&fp::Envelope::fade>(16.f);
+			const auto after = run_blocks(ref, 190);
+			to_be_at_most(expect(worst_from(std::span{y}.first(10), before, 0)), kTolerance);
+			to_be_at_most(expect(worst_from(y, after, 10)), kTolerance);
+			expect(y[10 + 16]).to_equal(0.f);
+		});
+		it("a fade due at 0 fires before the block's first sample", _ {
+			Env env = make(adsr);
+			env.on<&fp::Envelope::gate_on>();
+			static_cast<void>(run_blocks(env, 300));
+			Env ref = env;
+			env.on<&fp::Envelope::fade_at>(32.f, 0U);
+			ref.on<&fp::Envelope::fade>(32.f);
+			to_be_at_most(expect(worst_from(run_blocks(env, 100), run_blocks(ref, 100), 0)), kTolerance);
+		});
 		it("a gate_on and a gate_off due together enter the release", _ {
 			Env env = make(adsr);
 			env.on<&fp::Envelope::gate_on_at>(10U);

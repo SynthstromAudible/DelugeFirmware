@@ -283,17 +283,20 @@ struct Envelope {
 		V at{std::bit_cast<f32>(kNowhere)}; ///< The bits of that segment's number, or kNowhere at rest or in a fade.
 		V gate{kIdle};                      ///< The samples to a pending gate-on (@ref gate_on_at), or kIdle.
 		V release_gate{kIdle};              ///< The samples to a pending gate-off (@ref gate_off_at), or kIdle.
+		V fade_gate{kIdle};                 ///< The samples to a pending fade (@ref fade_at), or kIdle.
+		V fade_length{};                    ///< That fade's length in samples.
 		// NOLINTNEXTLINE(readability-identifier-naming): `step_fields` is the name poly_kernel reads.
 		static constexpr auto step_fields = std::tuple{&StateT::v, &StateT::a, &StateT::b, &StateT::c};
 		// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name poly_kernel requires.
-		static constexpr auto fields = std::tuple{&StateT::v,         &StateT::a,      &StateT::b,
-		                                          &StateT::c,         &StateT::hi,     &StateT::lo,
-		                                          &StateT::from,      &StateT::target, &StateT::length,
-		                                          &StateT::inverse,   &StateT::curve,  &StateT::scale,
-		                                          &StateT::decrement, &StateT::rate,   &StateT::most,
-		                                          &StateT::gap_left,  &StateT::slew,   &StateT::slew_inverse,
-		                                          &StateT::under,     &StateT::fades,  &StateT::index,
-		                                          &StateT::at,        &StateT::gate,   &StateT::release_gate};
+		static constexpr auto fields = std::tuple{&StateT::v,         &StateT::a,          &StateT::b,
+		                                          &StateT::c,         &StateT::hi,         &StateT::lo,
+		                                          &StateT::from,      &StateT::target,     &StateT::length,
+		                                          &StateT::inverse,   &StateT::curve,      &StateT::scale,
+		                                          &StateT::decrement, &StateT::rate,       &StateT::most,
+		                                          &StateT::gap_left,  &StateT::slew,       &StateT::slew_inverse,
+		                                          &StateT::under,     &StateT::fades,      &StateT::index,
+		                                          &StateT::at,        &StateT::gate,       &StateT::release_gate,
+		                                          &StateT::fade_gate, &StateT::fade_length};
 	};
 	using State = StateT<f32>;
 
@@ -340,21 +343,16 @@ struct Envelope {
 
 	/// @brief Fades to 0 along a raised cosine in @p length samples, from any stage; a fade already running keeps the
 	/// shorter of what is left of it and @p length, and an envelope at rest ignores it.
-	static void fade(State& s, f32 length) {
-#pragma clang fp contract(off) reassociate(off) reciprocal(off)
-		length = std::min(at_least_a_sample(length), kLongest);
-		if (s.index < 0.f || (s.fades > 0.f && ((1.f - s.hi) - s.lo) * s.length <= length)) {
-			return;
+	static void fade(State& s, f32 length) { enter_fade(s, 0, s.v, length); }
+	/// @brief A fade @p offset samples into the next block: as @ref fade, where @ref gate_on_at fires (its own
+	/// countdown). Of this and a pending one, the earlier is kept, with its length. Gates due together fire on, off,
+	/// then the fade.
+	static void fade_at(State& s, f32 length, uint32_t offset) {
+		const f32 before = s.fade_gate;
+		arm(s.fade_gate, offset);
+		if (s.fade_gate != before) {
+			s.fade_length = length;
 		}
-		const f32 level = s.v;
-		rest(s, 0);
-		s.gap_left = 0.f;
-		s.index = kFading;
-		s.fades = 1.f;
-		s.from = level;
-		s.length = length;
-		s.inverse = 1.f / length;
-		s.most = length < kFadePieces ? 1.f : trunc_nonnegative(length * (1.f / kFadePieces));
 	}
 
 	/// @brief Takes up each lane's running stage's settings where they changed, then fires the gates due before the
@@ -363,7 +361,8 @@ struct Envelope {
 	[[gnu::noinline]] static EmptyBlock prepare(const CoefficientsT<V>& c, StateT<V>& s, std::size_t /*n*/) {
 		follow_settings(c, s);
 		for (std::size_t l = 0; l < detail::kLanes<V>; ++l) {
-			if (detail::lane(s.gate, l) == 0.f || detail::lane(s.release_gate, l) == 0.f) [[unlikely]] {
+			if (detail::lane(s.gate, l) == 0.f || detail::lane(s.release_gate, l) == 0.f
+			    || detail::lane(s.fade_gate, l) == 0.f) [[unlikely]] {
 				fire_due(c, s, l, detail::lane(s.v, l));
 			}
 		}
@@ -378,8 +377,9 @@ struct Envelope {
 		const V left = ((V{1.f} - s.hi) - s.lo) * s.length;
 		const V most = min(s.most, select(s.gap_left > V{0.f}, s.gap_left, V{kForever}));
 		// A pending gate is a run's end; one is never due at a run's start, where it has fired
-		const V gates = min(select(s.gate > V{0.f}, s.gate, V{kForever}),
-		                    select(s.release_gate > V{0.f}, s.release_gate, V{kForever}));
+		const V gates = min(min(select(s.gate > V{0.f}, s.gate, V{kForever}),
+		                        select(s.release_gate > V{0.f}, s.release_gate, V{kForever})),
+		                    select(s.fade_gate > V{0.f}, s.fade_gate, V{kForever}));
 		const f32 samples = detail::least(min(left, min(most, gates)));
 		return samples < static_cast<f32>(n) ? static_cast<std::size_t>(samples) : n;
 	}
@@ -419,7 +419,7 @@ struct Envelope {
 		if (any(ended)) [[unlikely]] {
 			go_on(c, s, ended);
 		}
-		if (any(max(s.gate, s.release_gate) >= V{0.f})) [[unlikely]] {
+		if (any(max(max(s.gate, s.release_gate), s.fade_gate) >= V{0.f})) [[unlikely]] {
 			count_gates(c, s, m);
 		}
 	}
@@ -468,6 +468,7 @@ private:
 	[[gnu::noinline]] static void fire_due(const CoefficientsT<V>& c, StateT<V>& s, std::size_t l, f32 level) {
 		const bool on = detail::lane(s.gate, l) == 0.f;
 		const bool off = detail::lane(s.release_gate, l) == 0.f;
+		const bool fading = detail::lane(s.fade_gate, l) == 0.f;
 		if (on) {
 			detail::set_lane_of(s.gate, l, kIdle);
 			const f32 restart = detail::lane(c.restart, l);
@@ -478,7 +479,11 @@ private:
 			detail::set_lane_of(s.release_gate, l, kIdle);
 			release(c, s, l, level);
 		}
-		if (on || off) {
+		if (fading) {
+			detail::set_lane_of(s.fade_gate, l, kIdle);
+			enter_fade(s, l, level, detail::lane(s.fade_length, l));
+		}
+		if (on || off || fading) {
 			detail::set_lane_of(s.v, l, level); // the level the next run starts from, until it anchors its own
 		}
 	}
@@ -490,7 +495,7 @@ private:
 		const auto samples = static_cast<f32>(m);
 		for (std::size_t l = 0; l < detail::kLanes<V>; ++l) {
 			bool due = false;
-			for (V* countdown : {&s.gate, &s.release_gate}) {
+			for (V* countdown : {&s.gate, &s.release_gate, &s.fade_gate}) {
 				if (const f32 left = detail::lane(*countdown, l); left >= 0.f) {
 					detail::set_lane_of(*countdown, l, left - samples);
 					due = due || left - samples == 0.f;
@@ -840,6 +845,25 @@ private:
 		detail::set_lane_of(s.fades, l, resting.fades);
 		detail::set_lane_of(s.index, l, resting.index);
 		detail::set_lane_of(s.at, l, resting.at);
+	}
+
+	/// Lane @p l fades to 0 from @p level over @p length samples, as @ref fade says; at rest it is left alone.
+	template <class V>
+	static void enter_fade(StateT<V>& s, std::size_t l, f32 level, f32 length) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		length = std::min(at_least_a_sample(length), kLongest);
+		const f32 left = ((1.f - detail::lane(s.hi, l)) - detail::lane(s.lo, l)) * detail::lane(s.length, l);
+		if (detail::lane(s.index, l) < 0.f || (detail::lane(s.fades, l) > 0.f && left <= length)) {
+			return;
+		}
+		rest(s, l);
+		detail::set_lane_of(s.gap_left, l, 0.f);
+		detail::set_lane_of(s.index, l, kFading);
+		detail::set_lane_of(s.fades, l, 1.f);
+		detail::set_lane_of(s.from, l, level);
+		detail::set_lane_of(s.length, l, length);
+		detail::set_lane_of(s.inverse, l, 1.f / length);
+		detail::set_lane_of(s.most, l, length < kFadePieces ? 1.f : trunc_nonnegative(length * (1.f / kFadePieces)));
 	}
 
 	/// Each lane whose stage ends with this run enters its next.
