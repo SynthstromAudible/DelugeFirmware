@@ -1263,18 +1263,21 @@ Against F1b-1 (4b77ab9c4), 3 rounds each, 2026-12-03, cycles per voice-sample at
 
 | case | F1b-1 | F1b-2 | |
 |---|---|---|---|
-| `fp_instrument_direct_4` (a new layer: velocity and ENV 1 onto the gain) | 304.5 | 325.2 | +6.8 % |
-| `fp_instrument_direct_4_matrix` (16 cables) | 323.1 | 347.4 | +7.5 % |
-| `fp_instrument_direct_4_envelopes` (ENV 2 to 4 cabled, velocity onto ENV 1's attack) | | 350.9 | +7.9 % on direct_4 |
-| `fp_instrument_warp_1` (through CLAP) | 671.3 | 715.1 | +6.5 % |
-| `fp_instrument_warp_4` (through CLAP) | 305.0 | 328.3 | +7.6 % |
+| `fp_instrument_direct_4` (a new layer: velocity and ENV 1 onto the gain) | 304.6 | 311.4 | +2.2 % |
+| `fp_instrument_direct_4_matrix` (16 cables) | 323.1 | 333.0 | +3.1 % |
+| `fp_instrument_direct_4_envelopes` (ENV 2 to 4 cabled, velocity onto ENV 1's attack) | | 345.3 | +10.9 % on direct_4 |
+| `fp_instrument_warp_1` (through CLAP) | 671.3 | 688.9 | +2.6 % |
+| `fp_instrument_warp_4` (through CLAP) | 305.3 | 315.8 | +3.4 % |
 | BLEP pool, 1 to 8 parts | | | +0.5 % at most |
 
-- **The default patch costs 7 % more** with ENV 1's block copy skipped (the pool applies it alone): the part pass's
-  other new work (the amp program's per-part check and the pool's per-part settings path, 64 destinations where there
-  were 48, the SCALE product, the layer's base amp program each block) is what is left. Not yet split; the next
-  lever with batching the part pass on NEON.
-- **Three block envelopes per part** cost about 26 cycles per voice-sample: a four-lane `EnvBank` step per part per
+- **The default patch costs 2.2 % more** (311.4; 16 cables 333.0, +3.1 %; through CLAP 315.8, +3.4 %). A host
+  profile (`perf stat` on four sustained notes, a variant per suspect) found most of a first 6.8 % was waste: the
+  envelope passes zeroing four programs a part a block before asking whether any envelope runs (40 % of the extra
+  instructions), the layer's base amp program built and compared every block, and the pool copying the layer's settings
+  into each part's `PartSettings` every block. 64 destinations against 48 cost 2 % of it. What is left is the features':
+  the SCALE product, velocity squared by its curve, the per-part amp check, the layer pass's 20 envelope params. The
+  next lever is the part pass across four parts on NEON.
+- **Three block envelopes per part** cost about 34 cycles per voice-sample: a four-lane `EnvBank` step per part per
   block, plus their cables.
 - **The BLEP pool** is unchanged: the amp stage has no depth (a depth multiply per sample cost it 4 to 6.5 % at 3 to
   8 parts before it went).
