@@ -9,6 +9,7 @@
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/note_params.h"
+#include "model/edits/quantize_row.h"
 #include "model/edits/row_mute.h"
 #include "model/edits/row_notes.h"
 #include "model/edits/row_state.h"
@@ -31,6 +32,7 @@
 using namespace deluge::ui::scenes;
 using deluge::edits::Context;
 using deluge::edits::Inverse;
+using deluge::edits::QuantizeRow;
 using deluge::edits::SetNoteParams;
 using deluge::edits::SetNoteVelocities;
 using deluge::edits::SetRowMute;
@@ -360,6 +362,30 @@ describe note_edits("the note Edits and their inverses", ${
 		    .to_equal(std::to_underlying(deluge::project::FillMode::OFF) + 1);
 		Inverse remade = applied(ctx, *unmade);
 		expect(rows_at(f, 64)).to_equal(std::size_t{0});
+	});
+	it("humanizes the same way twice from the same seed, and undoes back", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		for (int32_t pos = 0; pos < 8 * 24; pos += 24) {
+			spec::add_note(f.clip, 60, pos, 12);
+		}
+		const auto positions = [&] {
+			std::vector<int32_t> out;
+			for (const Note& note : f.clip->getNoteRowForYNote(60)->notes) {
+				out.push_back(note.pos);
+			}
+			return out;
+		};
+		const std::vector<int32_t> original = positions();
+		Context ctx{*f.song, f.song->project};
+		QuantizeRow first{row_address(f, 60), 96, -10, 12345};
+		Inverse undo = applied(ctx, first);
+		const std::vector<int32_t> humanized = positions();
+		expect(humanized).not_().to_equal(original);
+		Inverse redo = applied(ctx, *undo);
+		expect(positions()).to_equal(original);
+		QuantizeRow again{row_address(f, 60), 96, -10, 12345};
+		Inverse undo_again = applied(ctx, again);
+		expect(positions()).to_equal(humanized);
 	});
 });
 // clang-format on

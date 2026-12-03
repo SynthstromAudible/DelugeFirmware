@@ -67,6 +67,7 @@
 #include "model/edits/param_address_for.h"
 #include "model/edits/paste_note_row.h"
 #include "model/edits/paste_param_automation.h"
+#include "model/edits/quantize_row.h"
 #include "model/edits/remove_note.h"
 #include "model/edits/repeat_note_edit.h"
 #include "model/edits/reversible_edit.h"
@@ -118,6 +119,7 @@
 #include "util/lookuptables/preset_tables.h"
 #include "util/menu_entry.h"
 #include "util/sound_menu_open.h"
+#include "util/synth_noise.h"
 #include "util/try.h"
 #include <bitset>
 #include <new>
@@ -6603,16 +6605,6 @@ void InstrumentClipView::commandQuantizeNotes(int8_t offset, NudgeMode nudgeMode
 	ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
 	InstrumentClip* currentClip = getCurrentInstrumentClip();
 
-	// If the previous action was a note nudge, it was probably a previous quantization iteration. Replace it with
-	// this quantization operation by first reverting it and then re-quantizing.
-	Action* lastAction = actionLogger.firstAction[BEFORE];
-	if (lastAction && lastAction->type == ActionType::NOTE_NUDGE && lastAction->openForAdditions) {
-		actionLogger.undoJustOneConsequencePerNoteRow(modelStack->toWithSong());
-	}
-
-	// Get the action in to which we should back up the current state
-	Action* action = actionLogger.getNewAction(ActionType::NOTE_NUDGE, ActionAddition::ALLOWED);
-
 	bool quantizeAll{false};
 	uint32_t nRows{0};
 
@@ -6630,6 +6622,8 @@ void InstrumentClipView::commandQuantizeNotes(int8_t offset, NudgeMode nudgeMode
 	}
 
 	uint32_t rowUpdateMask = 0;
+	// The rows this turn quantizes: the held audition rows, or every row
+	std::vector<deluge::project::NoteRowAddress> rows;
 
 	for (int32_t i = 0; i < nRows; ++i) {
 		ModelStackWithNoteRow* modelStackWithNoteRow;
@@ -6672,12 +6666,23 @@ void InstrumentClipView::commandQuantizeNotes(int8_t offset, NudgeMode nudgeMode
 			continue;
 		}
 
-		if (action != nullptr) {
-			action->recordNoteArrayChangeDefinitely(currentClip, modelStackWithNoteRow->noteRowId, &thisNoteRow->notes,
-			                                        false);
+		if (const std::optional<deluge::project::NoteRowAddress> address =
+		        deluge::edits::noteRowAddressFor(*modelStackWithNoteRow)) {
+			rows.push_back(*address);
 		}
+	}
 
-		thisNoteRow->quantize(modelStackWithNoteRow, squareSize, quantizeAmount);
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	// A further turn of the run starts from its oldest notes: a row this turn no longer reaches goes back to them
+	if (const Action* open = actionLogger.firstAction[BEFORE];
+	    open != nullptr && open->type == ActionType::NOTE_NUDGE && open->openForAdditions) {
+		deluge::edits::restore_runs_except(ctx, *open, rows);
+	}
+	const uint32_t seed = static_cast<uint32_t>(deluge::synth_noise.next()); // one per turn, shared by its rows
+	for (const deluge::project::NoteRowAddress& row : rows) {
+		deluge::edits::QuantizeRow edit{row, squareSize, quantizeAmount, seed};
+		(void)deluge::edits::apply(
+		    ctx, edit, deluge::edits::StepOpening{.type = ActionType::NOTE_NUDGE, .addition = ActionAddition::ALLOWED});
 	}
 
 	// root UI in case called from automation note editor

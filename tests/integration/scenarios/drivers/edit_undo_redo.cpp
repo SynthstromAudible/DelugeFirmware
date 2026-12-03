@@ -963,7 +963,7 @@ void euclideanTarget(Song* song) {
 		return;
 	}
 	std::fprintf(io.out, "# target noterow-euclidean\n");
-	song->setCurrentClip(clip); // undoJustOneConsequencePerNoteRow / note-array revert resolve via getCurrentClip()
+	song->setCurrentClip(clip); // a note-array revert resolves via getCurrentClip()
 
 	alignas(ModelStackWithAutoParam) char mem[MODEL_STACK_MAX_SIZE]{};
 	ModelStackWithNoteRow* ms =
@@ -1498,6 +1498,57 @@ void rowMuteTarget(Song* song) {
 	if (!any) {
 		std::fprintf(io.out, "# no-row-mute\n");
 	}
+}
+
+/// Quantize turns as the device drives them (the tempo encoder, pressed, in the quantize mode): two turns are one step,
+/// each from the run's oldest notes, so +3 then +3 lands where one +6 does; one undo goes back to before the run.
+void quantizeRunTarget(Song* song) {
+	int32_t index = -1;
+	InstrumentClip* clip = melodic_clip_with_notes(song, &index);
+	if (clip == nullptr) {
+		std::fprintf(io.out, "# no-quantize-run\n");
+		return;
+	}
+	const std::optional<deluge::project::NoteRowAddress> address =
+	    deluge::bridge::address_of(*clip, clip->noteRows[index]);
+	NoteRow* first = &clip->noteRows[index];
+	if (!address || first->notes[1].pos - first->notes[0].pos <= 40) {
+		std::fprintf(io.out, "# no-quantize-run\n");
+		return;
+	}
+	std::fprintf(io.out, "# target quantize-run\n");
+	song->setCurrentClip(clip);
+	const auto row = [&] { return clip->find_row(address->row); };
+	first->notes[0].pos += 20; // a note off the grid
+	const auto turns = [&](std::initializer_list<int8_t> offsets) {
+		instrumentClipView.checkIfAllEditPadPressesEnded(false); // the quantize amount back at none
+		enterUIMode(UI_MODE_QUANTIZE);
+		for (const int8_t offset : offsets) {
+			instrumentClipView.tempoEncoderAction(offset, /*encoderButtonPressed=*/true, false);
+		}
+		exitUIMode(UI_MODE_QUANTIZE);
+		display->cancelPopup();
+	};
+
+	actionLogger.deleteAllLogs();
+	const std::vector<int32_t> original = notePositions(row());
+	turns({3, 3});
+	const std::vector<int32_t> after = notePositions(row());
+	check(after != original, "quantize run: the notes move");
+	check(undo_steps() == 1, "quantize run: two turns are one step");
+	check(newest_step_by_edits(), "quantize run: the step holds Edits' inverses, no note snapshot of the engine's");
+	revert_checked(BEFORE, false, false);
+	check(notePositions(row()) == original, "quantize run: one undo goes back to before the run");
+	revert_checked(AFTER, false, false);
+	check(notePositions(row()) == after, "quantize run: redo to its end");
+	revert_checked(BEFORE, false, false);
+
+	actionLogger.deleteAllLogs();
+	turns({6});
+	check(notePositions(row()) == after, "quantize run: +3 then +3 lands where one +6 does");
+	revert_checked(BEFORE, false, false);
+	actionLogger.deleteAllLogs();
+	instrumentClipView.checkIfAllEditPadPressesEnded(false);
 }
 
 /// A run of turns on one row is one undo step, which undoes the whole run; a turn back to where the run began cancels
@@ -2492,13 +2543,10 @@ void history_marks_target(Song* song) {
 	actionLogger.settle();
 	check(actionLogger.firstAction[BEFORE] != nullptr, "history-marks: deleting the logs cleared the mark");
 
-	// The partial undo drops a broken history and reports no undo.
+	// Settling drops a broken history.
 	actionLogger.note_record_failed();
-	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	ModelStack* stack = setupModelStackWithSong(memory, song);
-	check(!actionLogger.undoJustOneConsequencePerNoteRow(stack), "history-marks: the partial undo undid nothing");
+	actionLogger.settle();
 	check(actionLogger.firstAction[BEFORE] == nullptr, "history-marks: the broken history is gone");
-	check(!actionLogger.undoJustOneConsequencePerNoteRow(stack), "history-marks: the partial undo of no history");
 	song->project.groove.swing_amount = swing;
 
 	// An edit that fails leaves no step behind.
@@ -4884,6 +4932,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	noteRunTarget(song);
 	noteValueTarget(song);
 	rowMuteTarget(song);
+	quantizeRunTarget(song);
 	clipShiftByIdTarget(song);
 	clipShiftTarget(song);
 	clipClearTarget(song);

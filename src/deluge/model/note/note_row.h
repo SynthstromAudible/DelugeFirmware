@@ -369,7 +369,9 @@ public:
 	/// ticks of the `n * increment` grid.
 	///
 	/// The caller must call Clip::expectEvent on the clip containing this `NoteRow` after this.
-	Error quantize(ModelStackWithNoteRow* modelStack, int32_t increment, int32_t amount);
+	/// @brief Moves the notes toward the grid of @p increment by @p amount tenths, or (a negative amount) away from it
+	///        at random, the draws from @p seed: the same seed humanizes the same way.
+	Error quantize(ModelStackWithNoteRow* modelStack, int32_t increment, int32_t amount, uint32_t seed);
 	Error editNoteRepeatAcrossAllScreens(int32_t editPos, int32_t squareWidth, ModelStackWithNoteRow* modelStack,
 	                                     Action* action, uint32_t wrapEditLevel, int32_t newNumNotes);
 	void setLength(ModelStackWithNoteRow* modelStack, int32_t newLength, Action* actionToRecordTo, int32_t oldPos,

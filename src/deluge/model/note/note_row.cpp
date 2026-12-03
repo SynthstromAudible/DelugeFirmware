@@ -1686,7 +1686,7 @@ Error NoteRow::nudgeNotesAcrossAllScreens(int32_t editPos, ModelStackWithNoteRow
 	return Error::NONE;
 }
 
-Error NoteRow::quantize(ModelStackWithNoteRow* modelStack, int32_t increment, int32_t amount) {
+Error NoteRow::quantize(ModelStackWithNoteRow* modelStack, int32_t increment, int32_t amount, uint32_t seed) {
 	if (notes.empty()) {
 		// Nothing to do, and checking this now makes some later logic simpler
 		return Error::NONE;
@@ -1702,7 +1702,7 @@ Error NoteRow::quantize(ModelStackWithNoteRow* modelStack, int32_t increment, in
 		Note* note = &notes[i];
 		int32_t destination = ((note->pos - 1 + halfIncrement) / increment) * increment;
 		if (amount < 0) { // Humanize
-			int32_t hmAmout = trunc(random(halfIncrement / 2) - (increment / float{kQuantizationPrecision}));
+			int32_t hmAmout = trunc(random_from(seed, halfIncrement / 2) - (increment / float{kQuantizationPrecision}));
 			destination = note->pos + hmAmout;
 		}
 		int32_t distance = destination - note->pos;

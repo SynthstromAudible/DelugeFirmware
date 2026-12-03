@@ -79,6 +79,10 @@ public:
 	[[nodiscard]] std::optional<int32_t> run_offset() const noexcept { return run_offset_; }
 	/// @return The row's length this restores, when held.
 	[[nodiscard]] std::optional<int32_t> length() const noexcept { return length_; }
+	/// @return The notes this restores: a run's oldest.
+	[[nodiscard]] const NoteVector& notes() const noexcept { return notes_; }
+	/// @return The row it restores.
+	[[nodiscard]] project::NoteRowAddress address() const noexcept { return address_; }
 
 private:
 	project::NoteRowAddress address_;
