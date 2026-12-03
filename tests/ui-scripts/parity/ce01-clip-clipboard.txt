@@ -1,8 +1,8 @@
 # Copy and paste in the instrument clip view, on the notes script's synth clip. LEARN + the Horizontal encoder's push
 # copies the screen's notes and SHIFT + LEARN + the push pastes them after a scroll; LEARN + a gold knob's push copies
-# that knob's automation (painted with a held pad in the LPF frequency's editor) and SHIFT + LEARN + a knob's push
-# pastes it; SHIFT + the Horizontal push doubles the clip; BACK undoes. SAVE + the Horizontal push saves the pattern and
-# LOAD + the push loads it. Every snapshot has a 1 s window.
+# that knob's automation (painted first: CLIP, MOD 1, the LPF frequency pad and three pads of its editor, then back to
+# the clip view) and SHIFT + LEARN + a knob's push pastes it; SHIFT + the Horizontal push doubles the clip; BACK undoes.
+# SAVE + the Horizontal push saves the pattern and LOAD + the push loads it. Every snapshot has a 1 s window.
 # card: content/bare.img
 100   snapshot boot
 1200  pad 2 1 down
@@ -50,38 +50,68 @@
 15200 button Back down
 15320 button Back up
 15450 snapshot doubled_undone
-16450 button Learn down
-16700 button ModEnc0 down
-16950 button ModEnc0 up
-17200 button Learn up
-17450 snapshot automation_copied
-18450 button Mod1 down
-18570 button Mod1 up
-18700 encoder GoldLower +4
-18950 snapshot knob_turned
-19950 button Shift down
-20200 button Learn down
-20450 button ModEnc1 down
-20700 button ModEnc1 up
-20950 button Learn up
-21200 button Shift up
-21450 snapshot automation_pasted
-22450 button Back down
-22570 button Back up
-22700 snapshot automation_undone
-23700 button Save down
-23950 button XEnc down
-24200 button XEnc up
-24450 button Save up
-24700 snapshot save_pattern
-25700 button SelectEnc down
-25820 button SelectEnc up
-26950 snapshot pattern_saved
-27950 button Load down
-28200 button XEnc down
-28450 button XEnc up
-28700 button Load up
-28950 snapshot load_pattern
-29950 button SelectEnc down
-30070 button SelectEnc up
-31200 snapshot pattern_loaded
+16450 button Clip down
+16570 button Clip up
+16700 snapshot overview
+17700 button Mod1 down
+17820 button Mod1 up
+17950 pad 8 7 down
+18070 pad 8 7 up
+18200 snapshot lpf_editor
+19200 pad 2 5 down
+19320 pad 2 5 up
+19450 pad 6 2 down
+19570 pad 6 2 up
+19700 pad 10 6 down
+19820 pad 10 6 up
+19950 snapshot lpf_painted
+20950 button Shift down
+21200 button Clip down
+21320 button Clip up
+21450 button Shift up
+21700 snapshot lpf_overview
+22700 button Clip down
+22820 button Clip up
+22950 snapshot clip_view_again
+23950 button Mod1 down
+24070 button Mod1 up
+24200 snapshot mod1
+25200 button Learn down
+25450 button ModEnc0 down
+25700 button ModEnc0 up
+25950 button Learn up
+26200 snapshot automation_copied
+27200 button Shift down
+27450 button Learn down
+27700 button ModEnc1 down
+27950 button ModEnc1 up
+28200 button Learn up
+28450 button Shift up
+28700 snapshot automation_pasted
+29700 button Back down
+29820 button Back up
+29950 snapshot automation_undone
+30950 button Clip down
+31070 button Clip up
+31200 pad 8 7 down
+31320 pad 8 7 up
+31450 snapshot pasted_overview
+32450 button Clip down
+32570 button Clip up
+32700 snapshot pasted_clip_view
+33700 button Save down
+33950 button XEnc down
+34200 button XEnc up
+34450 button Save up
+34700 snapshot save_pattern
+35700 button SelectEnc down
+35820 button SelectEnc up
+36950 snapshot pattern_saved
+37950 button Load down
+38200 button XEnc down
+38450 button XEnc up
+38700 button Load up
+38950 snapshot load_pattern
+39950 button SelectEnc down
+40070 button SelectEnc up
+41200 snapshot pattern_loaded

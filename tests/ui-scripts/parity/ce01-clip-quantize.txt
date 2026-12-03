@@ -1,9 +1,10 @@
 # Quantize and humanize in the instrument clip view with the runtime Quantize feature on (its default), on the notes
 # script's synth clip with notes nudged off the grid (a note held, X pressed and Horizontal turned). An audition pad
-# held and the tempo encoder turned quantizes that row (to 100%, back through 0 into humanize), and releasing the pad
-# ends it; with the tempo encoder pressed the turn quantizes every row. BACK undoes and SHIFT + BACK redoes. The last
-# section scrolls the scale-mode clip so rows' pitches differ from their screen rows and quantizes all, reading the
-# screen right after (the rows the quantize touched). Every snapshot has a 1 s window.
+# held and the tempo encoder turned quantizes that row (to 100% and back to 0), and releasing the pad ends it; with the
+# tempo encoder pressed the turn quantizes every row. BACK undoes and SHIFT + BACK redoes. Humanize runs last (its
+# random offsets reach no later snapshot). The last section before it scrolls the scale-mode clip so rows' pitches
+# differ from their screen rows and quantizes all, reading the screen right after (the rows the quantize touched). Every
+# snapshot has a 1 s window.
 # card: content/bare.img
 100   snapshot boot
 1200  pad 2 1 down
@@ -45,61 +46,87 @@
 12450 snapshot quantize_full
 13450 encoder Tempo -10
 13700 snapshot quantize_zero
-14700 encoder Tempo -6
-14950 snapshot humanize
-15950 pad 17 3 up
-16200 snapshot released
-17200 button Back down
-17320 button Back up
-17450 snapshot undone
-18450 button Shift down
-18700 button Back down
-18820 button Back up
-18950 button Shift up
-19200 snapshot redone
-20200 pad 17 1 down
-20450 button TempoEnc down
-20700 encoder Tempo +2
-20950 snapshot all_first
-21950 encoder Tempo +10
-22200 snapshot all_full
-23200 encoder Tempo -20
-23450 snapshot all_humanize
-24450 button TempoEnc up
-24700 pad 17 1 up
-24950 snapshot all_released
-25950 button Back down
-26070 button Back up
-26200 snapshot all_undone
-27200 button Shift down
-27450 button Back down
-27570 button Back up
-27700 button Shift up
-27950 snapshot all_redone
-28950 encoder Vertical +3
-29200 snapshot scrolled
-30200 pad 12 0 down
-30450 button XEnc down
-30700 encoder Horizontal +3
-30950 button XEnc up
-31200 pad 12 0 up
-31450 pad 8 3 down
-31700 button XEnc down
-31950 encoder Horizontal -2
-32200 button XEnc up
-32450 pad 8 3 up
-32700 snapshot scrolled_nudged
-33700 pad 17 2 down
-33950 button TempoEnc down
-34200 encoder Tempo +2
-34450 encoder Tempo +10
-34700 snapshot scrolled_all_full
-35700 button TempoEnc up
-35950 pad 17 2 up
-36200 snapshot scrolled_all_released
-37200 encoder Vertical +1
-37450 encoder Vertical -1
-37700 snapshot scrolled_rerendered
-38700 button Back down
-38820 button Back up
-38950 snapshot scrolled_undone
+14700 pad 17 3 up
+14950 snapshot released
+15950 button Back down
+16070 button Back up
+16200 snapshot undone
+17200 button Shift down
+17450 button Back down
+17570 button Back up
+17700 button Shift up
+17950 snapshot redone
+18950 pad 17 1 down
+19200 button TempoEnc down
+19450 encoder Tempo +2
+19700 snapshot all_first
+20700 encoder Tempo +10
+20950 snapshot all_full
+21950 button TempoEnc up
+22200 pad 17 1 up
+22450 snapshot all_released
+23450 button Back down
+23570 button Back up
+23700 snapshot all_undone
+24700 button Shift down
+24950 button Back down
+25070 button Back up
+25200 button Shift up
+25450 snapshot all_redone
+26450 encoder Vertical +3
+26700 snapshot scrolled
+27700 pad 12 0 down
+27950 button XEnc down
+28200 encoder Horizontal +3
+28450 button XEnc up
+28700 pad 12 0 up
+28950 pad 8 3 down
+29200 button XEnc down
+29450 encoder Horizontal -2
+29700 button XEnc up
+29950 pad 8 3 up
+30200 snapshot scrolled_nudged
+31200 pad 17 2 down
+31450 button TempoEnc down
+31700 encoder Tempo +2
+31950 encoder Tempo +10
+32200 snapshot scrolled_all_full
+33200 button TempoEnc up
+33450 pad 17 2 up
+33700 snapshot scrolled_all_released
+34700 encoder Vertical +1
+34950 encoder Vertical -1
+35200 snapshot scrolled_rerendered
+36200 button Back down
+36320 button Back up
+36450 snapshot scrolled_undone
+37450 pad 17 3 down
+37700 encoder Tempo +2
+37950 encoder Tempo -8
+38200 snapshot humanize
+39200 pad 17 3 up
+39450 snapshot humanize_released
+40450 button Back down
+40570 button Back up
+40700 snapshot humanize_undone
+41700 button Shift down
+41950 button Back down
+42070 button Back up
+42200 button Shift up
+42450 snapshot humanize_redone
+43450 pad 17 1 down
+43700 button TempoEnc down
+43950 encoder Tempo +2
+44200 encoder Tempo -10
+44450 snapshot all_humanize
+45450 button TempoEnc up
+45700 pad 17 1 up
+45950 snapshot all_humanize_released
+46950 button Back down
+47070 button Back up
+47200 snapshot all_humanize_undone
+48200 button Shift down
+48450 button Back down
+48570 button Back up
+48700 button Shift up
+48950 snapshot all_humanize_redone

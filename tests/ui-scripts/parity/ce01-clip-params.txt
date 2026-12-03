@@ -1,8 +1,9 @@
 # Per-note and per-row parameters in the instrument clip view, on the notes script's synth clip. With a note held,
 # Horizontal turns its velocity and SELECT turns probability (left first) or iterance (right first) through their
 # popups, iterance through its presets into custom and back; two notes of different velocities held show the increased
-# popup; an audition pad held and SELECT turns the row's probability and iterance. BACK undoes each edit and SHIFT +
-# BACK redoes. Every snapshot has a 1 s window.
+# popup; an audition pad held and SELECT turns the row's probability and iterance. Fill goes through the note editor (a
+# note held and SELECT pushed, CV picks FILL) and the note-row editor (an audition pad held, the same). BACK undoes each
+# edit and SHIFT + BACK redoes. Every snapshot has a 1 s window.
 # card: content/bare.img
 100   snapshot boot
 1200  pad 2 1 down
@@ -103,38 +104,85 @@
 45200 button Back down
 45320 button Back up
 45450 snapshot two_undone
-46450 pad 17 3 down
-46700 snapshot audition_held
-47700 encoder Select -1
-47950 snapshot row_probability
-48950 encoder Select -2
-49200 snapshot row_probability_down
-50200 encoder Select +6
-50450 snapshot row_probability_up
-51450 pad 17 3 up
-51700 snapshot row_probability_released
-52700 button Back down
-52820 button Back up
-52950 snapshot row_probability_undone
-53950 button Shift down
-54200 button Back down
-54320 button Back up
-54450 button Shift up
-54700 snapshot row_probability_redone
-55700 pad 17 3 down
-55950 encoder Select +1
-56200 snapshot row_iterance
-57200 encoder Select +3
-57450 snapshot row_iterance_up
-58450 encoder Select +30
-58700 snapshot row_iterance_custom
-59700 pad 17 3 up
-59950 snapshot row_iterance_released
-60950 button Back down
-61070 button Back up
-61200 snapshot row_iterance_undone
-62200 button Shift down
-62450 button Back down
-62570 button Back up
-62700 button Shift up
-62950 snapshot row_iterance_redone
+46450 button Shift down
+46700 button Back down
+46820 button Back up
+46950 button Shift up
+47200 snapshot two_redone
+48200 pad 17 3 down
+48450 snapshot audition_held
+49450 encoder Select -1
+49700 snapshot row_probability
+50700 encoder Select -2
+50950 snapshot row_probability_down
+51950 encoder Select +6
+52200 snapshot row_probability_up
+53200 pad 17 3 up
+53450 snapshot row_probability_released
+54450 button Back down
+54570 button Back up
+54700 snapshot row_probability_undone
+55700 button Shift down
+55950 button Back down
+56070 button Back up
+56200 button Shift up
+56450 snapshot row_probability_redone
+57450 pad 17 3 down
+57700 encoder Select +1
+57950 snapshot row_iterance
+58950 encoder Select +3
+59200 snapshot row_iterance_up
+60200 encoder Select +30
+60450 snapshot row_iterance_custom
+61450 pad 17 3 up
+61700 snapshot row_iterance_released
+62700 button Back down
+62820 button Back up
+62950 snapshot row_iterance_undone
+63950 button Shift down
+64200 button Back down
+64320 button Back up
+64450 button Shift up
+64700 snapshot row_iterance_redone
+65700 pad 5 3 down
+65950 button SelectEnc down
+66070 button SelectEnc up
+66200 snapshot note_editor
+67200 button Cv down
+67320 button Cv up
+67450 snapshot note_fill
+68450 encoder Select +1
+68700 snapshot note_fill_on
+69700 encoder Select -1
+69950 snapshot note_fill_off
+70950 encoder Select +1
+71200 snapshot note_fill_on_again
+72200 pad 5 3 up
+72450 snapshot note_fill_released
+73450 button Back down
+73570 button Back up
+73700 snapshot note_fill_back
+74700 button Back down
+74820 button Back up
+74950 snapshot note_fill_undone
+75950 pad 17 3 down
+76200 button SelectEnc down
+76320 button SelectEnc up
+76450 snapshot row_editor
+77450 button Cv down
+77570 button Cv up
+77700 snapshot row_fill
+78700 encoder Select +1
+78950 snapshot row_fill_on
+79950 encoder Select -1
+80200 snapshot row_fill_off
+81200 encoder Select +1
+81450 snapshot row_fill_on_again
+82450 pad 17 3 up
+82700 snapshot row_fill_released
+83700 button Back down
+83820 button Back up
+83950 snapshot row_fill_back
+84950 button Back down
+85070 button Back up
+85200 snapshot row_fill_undone

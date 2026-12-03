@@ -1,8 +1,10 @@
-# Kit rows in the instrument clip view, on a kit clip with notes on its first three rows (pads (3,0), (3,1) and (3,2)).
-# MIDI with an empty row's audition pad held makes a MIDI drum on the row; CV with the pad held makes a gate drum. A
-# row's audition pad held with its mute pad pressed and Vertical turned drags the row; SELECT pressed and turned flips
-# the row's drum; SAVE + audition pad opens the kit-row save browser (BACK leaves); a row's note held + SAVE deletes the
-# row. BACK undoes where `main` keeps history. Every snapshot has a 1 s window.
+# Kit rows in the instrument clip view, on a kit clip with notes on its first three rows (pads (3,0), (3,1) and (3,2);
+# the rows' hues are random on both images). MIDI with an empty row's audition pad held makes a MIDI drum on the row; CV
+# with the pad held makes a gate drum. A row's audition pad held with its mute pad pressed and Vertical turned drags the
+# row; SELECT pressed and turned flips the row's drum; SAVE + audition pad opens the kit-row save browser (BACK leaves);
+# a row's note held + SAVE deletes the row. BACK undoes where `main` keeps history. Creating a sound drum (SYNTH with an
+# empty row's pad held, which opens a preset browser) is a deliberate gap: its result depends on the card's synth
+# presets, not on the clip edits. Every snapshot has a 1 s window.
 # card: content/bare.img
 100   snapshot boot
 1200  button Kit down

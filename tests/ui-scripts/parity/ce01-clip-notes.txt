@@ -3,7 +3,8 @@
 # it is held draws a tail; a press and release on a note deletes it. X held + Horizontal zooms out so the two side-by-
 # side notes share one blurred square: a press on it deletes both. With a note held, Horizontal turns its velocity,
 # SHIFT + Vertical moves it a semitone (in scale mode onto an accidental) and a plain Vertical turn scrolls with the
-# note riding. Every snapshot has a 1 s window.
+# note riding. The boot clip is a scale-mode clip (its SCALE LED is lit in the `notes` snapshot). Every snapshot has a 1
+# s window.
 # card: content/bare.img
 100   snapshot boot
 1200  pad 2 1 down
