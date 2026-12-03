@@ -58,7 +58,7 @@ inline constexpr std::array<plugin::FloatParam, kLayerParamCount> kLayerParams =
 	        .min = 0.f,
 	        .max = 1.f,
 	        .default_value = 1.f,
-	        .space = plugin::ModSpace::LEVEL};
+	        .space = plugin::ModSpace::SCALE};
 	p[1] = {.id = plugin::ParamId{kPanParam},
 	        .name = "pan",
 	        .min = -1.f,
@@ -70,7 +70,7 @@ inline constexpr std::array<plugin::FloatParam, kLayerParamCount> kLayerParams =
 		            .name = detail::kDepthNames[k],
 		            .min = -1.f,
 		            .max = 1.f,
-		            .default_value = k == 0 ? -1.f : 0.f, // slot 1 carries a new layer's velocity cable
+		            .default_value = k == 0 ? 1.f : 0.f, // slot 1 carries a new layer's velocity cable
 		            .flags = plugin::ParamFlag::CENTRED,
 		            .scope = plugin::ModScope::LAYER};
 	}
@@ -94,7 +94,7 @@ inline constexpr std::array<plugin::FloatParam, kLayerParamCount> kLayerParams =
 	         .min = 0.f,
 	         .max = 1.f,
 	         .default_value = 1.f,
-	         .space = plugin::ModSpace::LEVEL};
+	         .space = plugin::ModSpace::SCALE};
 	return p;
 }();
 

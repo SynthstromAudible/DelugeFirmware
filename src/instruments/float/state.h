@@ -46,12 +46,12 @@ inline constexpr uint32_t kLfoRateParam = 0x116; ///< A layer's 4 LFO rates in H
 inline constexpr uint32_t kGainParam = 0x11A;    ///< A part's gain, 0 to 1, times the layer's level (plus the layer's).
 inline constexpr std::size_t kLayerParamCount = 27; ///< A layer's own: level, pan, slots, macros, LFO rates, gain.
 
-/// @brief A new layer's cable: velocity onto its parts' gain (1 unmodulated), inverted on depth slot 1 (−1 by
-/// default): a gain of velocity², times the layer's level.
+/// @brief A new layer's cable: velocity onto its parts' gain (a SCALE param, 1 unmodulated) on depth slot 1 (1 by
+/// default), squared by its curve of a half: a factor of velocity², times the layer's level.
 inline constexpr synth::matrix_float::Cable kVelocityCable{.source = synth::matrix_float::Source::VELOCITY,
                                                            .target = static_cast<uint16_t>(kGainParam),
                                                            .slot = 0,
-                                                           .invert = true};
+                                                           .curve = 0.5f};
 
 /// @brief A new layer's LFOs: 1 and 3 one for the layer, free-running sines; 2 and 4 one per part, restarted by
 /// its note, triangles.
@@ -105,7 +105,7 @@ struct State {
 		VelocityRange velocities{};
 		uint8_t polyphony = 8;            ///< Voices, 1 to kMaxPolyphony.
 		std::array<Path, 2> wavetables{}; ///< Each oscillator's table, where its row reads one.
-		/// Its mod matrix's cables, the first cable_count: velocity onto level, for a new layer.
+		/// Its mod matrix's cables, the first cable_count: velocity onto the parts' gain, for a new layer.
 		std::array<synth::matrix_float::Cable, synth::matrix_float::kMaxCables> cables{kVelocityCable};
 		uint8_t cable_count = 1;
 		std::array<synth::matrix_float::LfoSettings, 4> lfos = kDefaultLfos; ///< Its LFOs' kinds.

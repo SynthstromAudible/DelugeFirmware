@@ -558,6 +558,43 @@ describe float_instrument("the float instrument", ${
 		expect(differing(q, bare(defaults(), 0.5f, 0.25f * 0.25f, 6))).to_equal(std::size_t{0});
 	});
 
+	it("sounds a default patch as before loudness multiplied, within a rounding", _ {
+		for (const float v : {0.3f, 0.7f, 1.f}) {
+			Script s;
+			s[0] = {note_on(0, 1, 60, v)};
+			const Run r = both(state_of(routed_sound()), s, 6);
+			expect(r.paths_differ).to_equal(std::size_t{0});
+			const float was = 1.f - (1.f - v); // the root-space arithmetic it replaced
+			const std::vector<float> want = bare(defaults(), v, was * was, 6);
+			expect(relative_gap(r.left, want, want.size())).to_be_less_than(1e-6f);
+		}
+	});
+
+	it("lets a layer-wide LFO on level shape it, the knob its peak", _ {
+		namespace mf = deluge::synth::matrix_float;
+		const auto st =
+		    with_cables({{.source = mf::Source::LFO_1,
+		                  .target = static_cast<uint16_t>(kLevelParam),
+		                  .slot = 1,
+		                  .polarity = mf::Polarity::UNIPOLAR}});
+		Script s;
+		s[0] = {own(kLevelParam, 0.5f), own(kDepthParam + 1, 1.f), own(kLfoRateParam, 20.f), note_on(0, 1, 60)};
+		Script plain;
+		plain[0] = {own(kLevelParam, 0.5f), note_on(0, 1, 60)};
+		const Run r = both(st, s, 80);
+		const Run base = both(st, plain, 80);
+		expect(r.paths_differ).to_equal(std::size_t{0});
+		expect(peak(r.left, 0, r.left.size())).to_be_less_than(peak(base.left, 0, base.left.size()) * 1.0001f);
+		float quietest = 1.f;
+		for (std::size_t b = 10; b < 80; ++b) {
+			const float there = peak(base.left, b * kBlock, (b + 1) * kBlock);
+			if (there > 0.f) {
+				quietest = std::min(quietest, peak(r.left, b * kBlock, (b + 1) * kBlock) / there);
+			}
+		}
+		expect(quietest).to_be_less_than(0.5f);
+	});
+
 	it("opens the cutoff by velocity in octaves, exactly as the param set there", _ {
 		namespace mf = deluge::synth::matrix_float;
 		const uint16_t cutoff = static_cast<uint16_t>(WarpParam::CUTOFF);
@@ -796,7 +833,7 @@ describe float_instrument("the float instrument", ${
 		expect(st.layers[0].lfos == kDefaultLfos).to_equal(true);
 		expect(static_cast<int>(st.layers[0].lfos[0].scope)).to_equal(static_cast<int>(deluge::plugin::ModScope::LAYER));
 		expect(static_cast<int>(st.layers[0].lfos[1].scope)).to_equal(static_cast<int>(deluge::plugin::ModScope::PART));
-		expect(kLayerParams[2].default_value).to_equal(-1.f); // depth slot 1, the velocity cable's
+		expect(kLayerParams[2].default_value).to_equal(1.f); // depth slot 1, the velocity cable's
 	});
 
 	it("round-trips a layer's cables and LFOs by name", _ {
@@ -872,7 +909,7 @@ describe float_instrument("the float instrument", ${
 				++found;
 			}
 			if (p.id.value == kLevelParam) {
-				expect(static_cast<int>(p.space)).to_equal(static_cast<int>(deluge::plugin::ModSpace::LEVEL));
+				expect(static_cast<int>(p.space)).to_equal(static_cast<int>(deluge::plugin::ModSpace::SCALE));
 			}
 			if (p.id.value == kDepthParam + 15) {
 				expect(p.name).to_equal(std::string_view{"depth16"});
@@ -886,7 +923,7 @@ describe float_instrument("the float instrument", ${
 		expect(found).to_equal(kLayerParamCount);
 		Direct inst;
 		expect(inst.value(deluge::plugin::ParamId{kMacroParam + 2})).to_equal(0.f);
-		expect(inst.value(deluge::plugin::ParamId{kDepthParam})).to_equal(-1.f);
+		expect(inst.value(deluge::plugin::ParamId{kDepthParam})).to_equal(1.f);
 	});
 });
 // clang-format on
