@@ -56,7 +56,7 @@ struct LayerValues {
 /// with the kind it was started as.
 struct SlotMod {
 	std::array<float, mf::kMaxDestinations> values{};
-	std::array<mf::LfoState, 4> lfos{};
+	mf::LfoBank<dsp::Pack<float, 4>> lfos{}; ///< Its four part LFOs, one per lane.
 	std::array<mf::LfoSettings, 4> lfo_kinds{};
 	std::array<bool, 4> lfo_started{};
 	uint32_t voice = 0; ///< The part it belongs to: its voice and unison part.
@@ -67,7 +67,7 @@ struct SlotMod {
 /// @brief A layer's LFOs, kept with its pool (in the pool's allocation) so a new state that keeps the pool keeps them
 /// running: each with the kind it was started as, and the restarts so far (each restart draws anew).
 struct LayerMod {
-	std::array<mf::LfoState, 4> lfos{};
+	mf::LfoBank<dsp::Pack<float, 4>> lfos{}; ///< Its four layer LFOs, one per lane.
 	std::array<mf::LfoSettings, 4> kinds{};
 	std::array<bool, 4> started{};
 	uint32_t restarts = 0;
@@ -355,18 +355,27 @@ struct LayerRun {
 			    std::clamp(values.own[l][18 + k] + values.own_mod[l][18 + k], 0.f, 1.f);
 		}
 		LayerMod& mod = *layer_mod;
+		bool any_layer_lfo = false;
 		for (std::size_t k = 0; k < 4; ++k) {
 			const mf::LfoSettings& lfo = lfos[k];
 			if (lfo.scope != mf::ModScope::LAYER || !reads_lfo(k)) {
 				continue;
 			}
+			any_layer_lfo = true;
 			if (!mod.started[k] || !(mod.kinds[k] == lfo) || (note_started && lfo.trigger == mf::LfoTrigger::NOTE)) {
 				const uint32_t seed = mf::hash32(static_cast<uint32_t>((l << 8U) | k) ^ (++mod.restarts * 0x9E3779B9U));
-				mf::lfo_start(lfo, mod.lfos[k], seed, clock);
+				mf::lfo_start(lfo, mod.lfos, seed, clock, k);
 				mod.kinds[k] = lfo;
 				mod.started[k] = true;
 			}
-			pass.sources[std::to_underlying(mf::Source::LFO_1) + k] = mf::lfo_value(lfo, mod.lfos[k]);
+		}
+		if (any_layer_lfo) {
+			const std::array<float, 4> v = mf::lfo_values(lfos, mod.lfos);
+			for (std::size_t k = 0; k < 4; ++k) {
+				if (lfos[k].scope == mf::ModScope::LAYER && reads_lfo(k)) {
+					pass.sources[std::to_underlying(mf::Source::LFO_1) + k] = v[k];
+				}
+			}
 		}
 		note_started = false;
 		layer_values = pass.bases;
@@ -379,7 +388,7 @@ struct LayerRun {
 		for (std::size_t k = 0; k < 4; ++k) {
 			if (lfos[k].scope == mf::ModScope::LAYER && reads_lfo(k)) {
 				const float hz = mf::lfo_hz(lfos[k], layer_values[row_count + 2 + k], clock);
-				mf::lfo_advance(lfos[k], mod.lfos[k], hz, n, context.sample_rate, pass.next);
+				mf::lfo_advance(lfos[k], mod.lfos, hz, n, context.sample_rate, pass.next, k);
 			}
 		}
 		return pass;
@@ -394,12 +403,14 @@ struct LayerRun {
 			slot = SlotMod{.voice = voice, .unison = on.unison_part, .started = true};
 		}
 		// A part LFO starts the first block a cable reads it, and again when its kind changes
+		bool reads_part_lfo = false;
 		for (std::size_t k = 0; k < 4; ++k) {
+			reads_part_lfo = reads_part_lfo || (lfos[k].scope == mf::ModScope::PART && reads_lfo(k));
 			if (lfos[k].scope == mf::ModScope::PART && reads_lfo(k)
 			    && (!slot.lfo_started[k] || !(slot.lfo_kinds[k] == lfos[k]))) {
 				const uint32_t seed =
 				    mf::hash32((voice * 0x9E3779B9U) ^ (on.unison_part << 16U) ^ (0x1F3D5B79U * (k + 1)));
-				mf::lfo_start(lfos[k], slot.lfos[k], seed, clock);
+				mf::lfo_start(lfos[k], slot.lfos, seed, clock, k);
 				slot.lfo_kinds[k] = lfos[k];
 				slot.lfo_started[k] = true;
 			}
@@ -416,9 +427,12 @@ struct LayerRun {
 		    on.unison_count > 1
 		        ? ((2.f * static_cast<float>(on.unison_part)) / static_cast<float>(on.unison_count - 1)) - 1.f
 		        : 0.f;
-		for (std::size_t k = 0; k < 4; ++k) {
-			if (lfos[k].scope == mf::ModScope::PART && reads_lfo(k)) {
-				sources[std::to_underlying(mf::Source::LFO_1) + k] = mf::lfo_value(lfos[k], slot.lfos[k]);
+		if (reads_part_lfo) {
+			const std::array<float, 4> v = mf::lfo_values(lfos, slot.lfos);
+			for (std::size_t k = 0; k < 4; ++k) {
+				if (lfos[k].scope == mf::ModScope::PART && reads_lfo(k)) {
+					sources[std::to_underlying(mf::Source::LFO_1) + k] = v[k];
+				}
 			}
 		}
 		slot.values = layer_values;
@@ -426,7 +440,7 @@ struct LayerRun {
 		for (std::size_t k = 0; k < 4; ++k) {
 			if (lfos[k].scope == mf::ModScope::PART && reads_lfo(k)) {
 				const float hz = mf::lfo_hz(lfos[k], slot.values[row_count + 2 + k], clock);
-				mf::lfo_advance(lfos[k], slot.lfos[k], hz, n, context.sample_rate, pass.next);
+				mf::lfo_advance(lfos[k], slot.lfos, hz, n, context.sample_rate, pass.next, k);
 			}
 		}
 	}

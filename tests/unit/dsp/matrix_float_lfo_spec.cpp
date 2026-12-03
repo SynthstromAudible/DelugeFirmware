@@ -20,6 +20,7 @@
 
 #include "synth/matrix_float/lfo.h"
 
+#include <array>
 #include <bit>
 #include <cmath>
 #include <cppspec.hpp>
@@ -62,6 +63,38 @@ uint32_t digest() {
 
 // clang-format off
 describe matrix_float_lfo_spec_body("float mod matrix LFOs", ${
+	it("gives each lane of a bank of four what it gives alone, every shape, bit for bit", _ {
+		const std::array<mf::LfoSettings, 4> first{{{.shape = LfoShape::SINE},
+		                                            {.shape = LfoShape::TRIANGLE, .phase = 0.3f},
+		                                            {.shape = LfoShape::WARBLER},
+		                                            {.shape = LfoShape::SAMPLE_AND_HOLD, .phase = 0.9f}}};
+		const std::array<mf::LfoSettings, 4> second{{{.shape = LfoShape::SQUARE, .phase = 0.1f},
+		                                             {.shape = LfoShape::SAW},
+		                                             {.shape = LfoShape::RANDOM_WALK},
+		                                             {.shape = LfoShape::SINE, .phase = 0.7f}}};
+		std::size_t differ = 0;
+		for (const auto& set : {first, second}) {
+			mf::LfoBank<deluge::dsp::Pack<f32, 4>> bank;
+			std::array<mf::LfoState, 4> alone{};
+			for (std::size_t k = 0; k < 4; ++k) {
+				mf::lfo_start(set[k], bank, 11 + static_cast<uint32_t>(k), {}, k);
+				mf::lfo_start(set[k], alone[k], 11 + static_cast<uint32_t>(k), {});
+			}
+			for (int b = 0; b < 400; ++b) {
+				const std::array<f32, 4> v = mf::lfo_values(set, bank);
+				for (std::size_t k = 0; k < 4; ++k) {
+					const f32 hz = 0.7f + (2.3f * static_cast<f32>(k));
+					differ += std::bit_cast<uint32_t>(v[k]) != std::bit_cast<uint32_t>(mf::lfo_value(set[k], alone[k]))
+					              ? 1
+					              : 0;
+					mf::lfo_advance(set[k], bank, hz, 128, kRate, {}, k);
+					mf::lfo_advance(set[k], alone[k], hz, 128, kRate, {});
+				}
+			}
+		}
+		expect(differ).to_equal(std::size_t{0});
+	});
+
 	it("draws each periodic shape from its phase", _ {
 		expect(at(LfoShape::SINE, 0.f)).to_equal(0.f);
 		expect(at(LfoShape::SINE, 0.25f)).to_be_within(1e-6f).of(1.f);

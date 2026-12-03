@@ -16,6 +16,8 @@
  */
 #pragma once
 
+#include "dsp/core/pack.h"
+#include "dsp/core/pack_f32.h"
 #include "dsp/core/sample.h"
 
 #include <algorithm>
@@ -90,26 +92,24 @@ using dsp::f32;
 	return exp2(e * log2(x));
 }
 
-/// @brief sin(2π @p phase) for @p phase in [0, 1): folded to [−¼, ¼] of a turn, then the odd series to y¹³.
-[[nodiscard]] inline f32 sine(f32 phase) {
+/// @brief sin(2π @p phase) for @p phase in [0, 1), in each lane of @p V (f32 or a Pack): folded to [−¼, ¼] of a turn,
+/// then the odd series to y¹³.
+template <class V>
+[[nodiscard]] inline V sine(V phase) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-	f32 x = phase < 0.5f ? phase : phase - 1.f; // −½ … ½
-	if (x > 0.25f) {
-		x = 0.5f - x;
-	}
-	else if (x < -0.25f) {
-		x = -0.5f - x;
-	}
+	using dsp::select;
+	V x = select(phase < V{0.5f}, phase, phase - V{1.f}); // −½ … ½
+	x = select(x > V{0.25f}, V{0.5f} - x, select(x < V{-0.25f}, V{-0.5f} - x, x));
 	constexpr f32 kTwoPi = 6.28318530717959f;
-	const f32 y = kTwoPi * x;
-	const f32 y2 = y * y;
-	f32 p = 1.f / 6227020800.f;
-	p = (-1.f / 39916800.f) + (y2 * p);
-	p = (1.f / 362880.f) + (y2 * p);
-	p = (-1.f / 5040.f) + (y2 * p);
-	p = (1.f / 120.f) + (y2 * p);
-	p = (-1.f / 6.f) + (y2 * p);
-	p = 1.f + (y2 * p);
+	const V y = V{kTwoPi} * x;
+	const V y2 = y * y;
+	V p{1.f / 6227020800.f};
+	p = V{-1.f / 39916800.f} + (y2 * p);
+	p = V{1.f / 362880.f} + (y2 * p);
+	p = V{-1.f / 5040.f} + (y2 * p);
+	p = V{1.f / 120.f} + (y2 * p);
+	p = V{-1.f / 6.f} + (y2 * p);
+	p = V{1.f} + (y2 * p);
 	return y * p;
 }
 
