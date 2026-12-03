@@ -20,6 +20,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <cstring>
 #include <limits>
 
 namespace deluge::gui::waveform {
@@ -43,7 +44,10 @@ Peak scanPeak(const char* data, int32_t start, int32_t end, int32_t byte_depth, 
 
 	Peak peak{std::numeric_limits<int32_t>::max(), std::numeric_limits<int32_t>::min()};
 	for (int32_t pos = start + offset; pos < end + offset; pos += stride) {
-		int32_t value = *reinterpret_cast<const int32_t*>(&data[pos]);
+		// The read isn't aligned, e.g. two bytes before a 16-bit sample, so it's copied out. That compiles to the
+		// same single load.
+		int32_t value = 0;
+		std::memcpy(&value, &data[pos], sizeof(value));
 		peak.min = std::min(peak.min, value);
 		peak.max = std::max(peak.max, value);
 	}
