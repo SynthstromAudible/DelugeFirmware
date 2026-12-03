@@ -137,8 +137,9 @@ PIC and parity with main.
 
 - **Legacy's `MarkerType`** (11 files, with its `NOT_AVAILABLE` and `NONE` sentinels) moves onto
   `project::SampleMarker` when the legacy marker code is rewritten; the scenes already name their markers by it.
-- **The note editor's bridge** (`ui/scenes/menu/note_bridge.h`), a struct of function pointers the app fills, becomes a
-  port with the notes' records (R3).
+- **Done: the note editor's bridge is a port.** `bind::NoteEdits` reads and changes a note's and a row's params by
+  address; its host still runs the instrument clip view's engines, which the instrument clip lane moves onto
+  `edits::SetNoteParams` / `SetRowParams`.
 
 **The waveforms:**
 

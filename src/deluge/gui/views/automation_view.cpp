@@ -2166,8 +2166,8 @@ ActionResult AutomationView::horizontalEncoderAction(int32_t offset) {
 	else if (inNoteEditor() && isUIModeActiveExclusively(UI_MODE_NOTES_PRESSED)) {
 		if (automationParamType == AutomationParamType::NOTE_VELOCITY) {
 			if (!note_edit::turns_blocked(note_edit::Axis::HORIZONTAL)) {
-				deluge::gui::shell_host::changeNotes(note_edit::note_targets(),
-				                                     {.param = project::NoteParam::VELOCITY, .offset = offset});
+				deluge::gui::shell_host::change_notes(note_edit::note_targets(),
+				                                      {.param = project::NoteParam::VELOCITY, .offset = offset});
 				renderDisplay(getCurrentInstrument()->defaultVelocity);
 				uiNeedsRendering(&automationView, 0xFFFFFFFF, 0);
 			}
@@ -2484,22 +2484,19 @@ void AutomationView::selectEncoderAction(int8_t offset) {
 		// only allow adjusting probability / iterance while holding note
 		if (isUIModeActiveExclusively(UI_MODE_NOTES_PRESSED)) {
 			if (const std::optional<project::NoteParam> param =
-			        deluge::gui::shell_host::probabilityOrIteranceTurn(offset)) {
-				deluge::gui::shell_host::changeNotes(note_edit::note_targets(),
-				                                     {.param = *param, .offset = offset, .through_custom = false});
+			        deluge::gui::shell_host::probability_or_iterance_turn(offset)) {
+				deluge::gui::shell_host::change_notes(note_edit::note_targets(),
+				                                      {.param = *param, .offset = offset, .through_custom = false});
 			}
 			timeSelectKnobLastReleased = AudioEngine::audioSampleTimer;
 			probabilityChanged = true;
 		}
 		// only allow adjusting row probability / iterance while holding audition
 		else if (isUIModeActiveExclusively(UI_MODE_AUDITIONING)) {
-			const std::optional<project::NoteParam> param = deluge::gui::shell_host::probabilityOrIteranceTurn(offset);
+			const std::optional<project::RowParam> param =
+			    deluge::gui::shell_host::probability_or_iterance_row_turn(offset);
 			if (const std::optional<project::RowTarget> row = note_edit::selected_row(); param && row) {
-				deluge::gui::shell_host::changeRow(*row, {.param = *param == project::NoteParam::PROBABILITY
-				                                                       ? project::RowParam::PROBABILITY
-				                                                       : project::RowParam::ITERANCE,
-				                                          .offset = offset,
-				                                          .through_custom = false});
+				deluge::gui::shell_host::change_row(*row, {.param = *param, .offset = offset, .through_custom = false});
 			}
 			timeSelectKnobLastReleased = AudioEngine::audioSampleTimer;
 			probabilityChanged = true;

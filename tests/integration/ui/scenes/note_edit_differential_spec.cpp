@@ -265,6 +265,15 @@ std::vector<LedgerCase> cases() {
 			        .tap(ButtonId::Back));
 		}
 
+		// The note editor on two held pads: the second row's note given a tail first (held past the hold time, a pad
+		// to its right pressed), then a pad on that tail and the third row's note left of it. The tail's note starts
+		// first, so its velocity is the one the editor shows.
+		add("note_editor_tail_leftmost " + n, G::NOTE_EDITOR, k,
+		    select(Steps{}.down(5, r.r1).wait(300).down(11, r.r1).up(11, r.r1).up(5, r.r1).down(10, r.r1).down(9, r.r2))
+		        .up(9, r.r2)
+		        .up(10, r.r1)
+		        .tap(ButtonId::Back));
+
 		// The menu's note-row editor, as `n01-note-edit-row` plays it, and the selected row's blink there.
 		add("row_editor_direction " + n, G::ROW_EDITOR, k,
 		    select(Steps{}.down(kAudition, r.r0))

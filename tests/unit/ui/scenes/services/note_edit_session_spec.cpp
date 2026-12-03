@@ -208,6 +208,17 @@ describe note_edit_audition("services::NoteEditSession audition and targets", ${
 		expect(s.remembered().back().x).not_().to_equal(uint8_t{15});
 	});
 
+	it("shows the target that starts first in the clip, a tail press counting from its note's start", _ {
+		NoteEditSession s;
+		auto head = note(5, 0, 0);
+		head.pos = 120;
+		auto tail = note(7, 1, 0);
+		tail.pos = 72; // the press is on the tail of a note that starts left of the head
+		(void)s.press(head);
+		(void)s.press(tail);
+		expect(s.leftmost_target()->pos).to_equal(uint32_t{72});
+	});
+
 	it("targets every note of a blurred square", _ {
 		NoteEditSession s;
 		auto p = note(0, 0, 0);

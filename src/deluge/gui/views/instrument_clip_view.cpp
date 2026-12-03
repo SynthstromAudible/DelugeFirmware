@@ -229,24 +229,6 @@ void hold_display_row(uint8_t y, RowHold how) {
 	return drum != nullptr && drum->id() ? std::optional{project::KitRowId{*drum->id()}} : std::nullopt;
 }
 
-/// @brief The notes @p press reaches: its note, or a blurred square's notes.
-[[nodiscard]] project::NoteSpan span_of(const note_edit::Press& press) {
-	return {.row = press.row, .pos = press.pos, .length = press.blurred ? press.length : 0u};
-}
-
-/// @brief Whether @p note is one @p span reaches: starting in a square's ticks, or at a note's own.
-[[nodiscard]] bool in_span(const Note& note, const project::NoteSpan& span) {
-	const auto from = static_cast<int32_t>(span.pos);
-	return span.length > 0 ? note.pos >= from && static_cast<uint32_t>(note.pos - from) < span.length
-	                       : note.pos == from;
-}
-
-/// @brief The mean of @p count velocities summing to @p sum, truncated, divided on the FPU (the A9 has no integer
-///        divide); 0 for no velocities.
-[[nodiscard]] uint8_t mean_velocity(uint32_t sum, uint32_t count) {
-	return count == 0 ? 0 : static_cast<uint8_t>(static_cast<double>(sum) / static_cast<double>(count));
-}
-
 } // namespace
 
 PLACE_SDRAM_DATA InstrumentClipView instrumentClipView{};
@@ -1986,7 +1968,7 @@ void InstrumentClipView::selectEncoderAction(int8_t offset) {
 }
 
 void InstrumentClipView::handleProbabilityOrIteranceEditing(int8_t offset, bool editNoteRow) {
-	const std::optional<project::NoteParam> param = deluge::gui::shell_host::probabilityOrIteranceTurn(offset);
+	const std::optional<project::NoteParam> param = deluge::gui::shell_host::probability_or_iterance_turn(offset);
 	if (!param.has_value()) {
 		return;
 	}
@@ -1994,10 +1976,9 @@ void InstrumentClipView::handleProbabilityOrIteranceEditing(int8_t offset, bool 
 		change_notes(note_edit::note_targets(), {.param = *param, .offset = offset, .through_custom = false});
 	}
 	else if (const std::optional<project::RowTarget> row = note_edit::selected_row()) {
-		change_row(*row, {.param = *param == project::NoteParam::PROBABILITY ? project::RowParam::PROBABILITY
-		                                                                     : project::RowParam::ITERANCE,
-		                  .offset = offset,
-		                  .through_custom = false});
+		(void)change_row(*row, {.param = *deluge::gui::shell_host::probability_or_iterance_row_turn(offset),
+		                        .offset = offset,
+		                        .through_custom = false});
 	}
 }
 
@@ -2930,7 +2911,7 @@ void InstrumentClipView::adjustVelocity(std::span<const project::NoteSpan> notes
 				// Sean: We're adjusting the press's velocity here because this is the velocity that is used to audition
 				// the pad press note so you can hear the velocity changes as you're holding the note down
 				if (numNotesThisSquare != 0) {
-					edit_targets[i]->velocity = mean_velocity(velocitySumThisSquare, numNotesThisSquare);
+					edit_targets[i]->velocity = note_edit::mean_velocity(velocitySumThisSquare, numNotesThisSquare);
 				}
 			}
 
@@ -3702,7 +3683,7 @@ InstrumentClipView::NoteEditTargets InstrumentClipView::note_edit_targets(std::s
 		// a held press that reaches the span: its copy, put back after the edit
 		for (uint8_t slot = 0; slot < note_edit::kSlots && !targets.slots[i].has_value(); slot++) {
 			const std::optional<note_edit::Press> press = note_edit::at(slot);
-			if (press && !copied[slot] && span_of(*press) == span) {
+			if (press && !copied[slot] && note_edit::span_of(*press) == span) {
 				targets.presses[i] = press;
 				targets.slots[i] = slot;
 				copied.set(slot);
@@ -3718,12 +3699,13 @@ InstrumentClipView::NoteEditTargets InstrumentClipView::note_edit_targets(std::s
 		}
 		int32_t index = row->notes.firstAtOrAfter(static_cast<int32_t>(span.pos));
 		Note* first = row->notes.tryGet(index);
-		if (first == nullptr || !in_span(*first, span)) {
+		if (first == nullptr || !note_edit::in_span(first->pos, span)) {
 			continue;
 		}
 		uint32_t velocity_sum = 0;
 		uint32_t note_count = 0;
-		for (Note* note = first; note != nullptr && in_span(*note, span); note = row->notes.tryGet(++index)) {
+		for (Note* note = first; note != nullptr && note_edit::in_span(note->pos, span);
+		     note = row->notes.tryGet(++index)) {
 			velocity_sum += note->getVelocity();
 			++note_count;
 		}
@@ -3732,7 +3714,7 @@ InstrumentClipView::NoteEditTargets InstrumentClipView::note_edit_targets(std::s
 		    .blurred = span.length > 0,
 		    .pos = span.pos,
 		    .length = span.length > 0 ? span.length : static_cast<uint32_t>(first->getLength()),
-		    .velocity = mean_velocity(velocity_sum, note_count),
+		    .velocity = note_edit::mean_velocity(velocity_sum, note_count),
 		    .probability = static_cast<uint8_t>(first->getProbability()),
 		    .iterance = first->getIterance(),
 		    .fill = static_cast<project::FillMode>(first->getFill()),
@@ -3940,23 +3922,8 @@ bool InstrumentClipView::enterNoteRowEditor(bool onPlayDirection) {
 	if (note_edit::auditioned_count() == 1) {
 		InstrumentClip* clip = getCurrentInstrumentClip();
 
-		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithTimelineCounter* modelStackWithTimelineCounter =
-		    currentSong->setupModelStackWithCurrentClip(modelStackMemory);
-		ModelStackWithNoteRow* modelStackWithNoteRow =
-		    clip->getNoteRowOnScreen(selected_row_y(),
-		                             modelStackWithTimelineCounter); // don't create
-
-		// if note row does not exist and we're not in a kit, create it
-		if (!modelStackWithNoteRow->getNoteRowAllowNull()) {
-			if (clip->output->type != OutputType::KIT) {
-				modelStackWithNoteRow = createNoteRowForYDisplay(modelStackWithTimelineCounter, selected_row_y());
-			}
-		}
-
-		// does note row exist?
-		if (modelStackWithNoteRow->getNoteRowAllowNull()) {
-			InstrumentClip* clip = getCurrentInstrumentClip();
+		// a melodic pitch with no row yet is edited as it is: its first change makes the row
+		if (editable_row_at(selected_row_y())) {
 			// Site 13 of `gui/ui/menu_entry.cpp`'s table. The open names the note row editor as
 			// `NoteMode::NoteRowEditor` (the root `setup()` picks under `UI_MODE_AUDITIONING`). With the guest open it
 			// re-roots the open menu (`openShellNoteRowEditor`). What follows is what follows legacy's open.
@@ -4057,24 +4024,8 @@ void InstrumentClipView::handleNoteRowEditorAuditionPadAction(int32_t y) {
 	// did you press a different pad?
 	// if no, ignore press
 	if (!isUIModeActive(UI_MODE_AUDITIONING) || y != selected_row_y()) {
-		InstrumentClip* clip = getCurrentInstrumentClip();
-
-		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithTimelineCounter* modelStackWithTimelineCounter =
-		    currentSong->setupModelStackWithCurrentClip(modelStackMemory);
-		ModelStackWithNoteRow* modelStackWithNoteRow =
-		    clip->getNoteRowOnScreen(y,
-		                             modelStackWithTimelineCounter); // don't create
-
-		// if note row does not exist and we're not in a kit, create it
-		if (!modelStackWithNoteRow->getNoteRowAllowNull()) {
-			if (clip->output->type != OutputType::KIT) {
-				modelStackWithNoteRow = createNoteRowForYDisplay(modelStackWithTimelineCounter, y);
-			}
-		}
-
-		// does note row exist?
-		if (modelStackWithNoteRow->getNoteRowAllowNull()) {
+		// a melodic pitch with no row yet is edited as it is: its first change makes the row
+		if (editable_row_at(y)) {
 			// update note row selection and refresh menu
 			// but first, release previous press and make new press
 			exitNoteRowEditor();
@@ -4183,33 +4134,38 @@ ActionResult InstrumentClipView::handleNoteRowEditorButtonAction(deluge::hid::Bu
 	return ActionResult::DEALT_WITH;
 }
 
-void InstrumentClipView::change_row(project::RowTarget row, project::RowParamChange change) {
+bool InstrumentClipView::change_row(project::RowTarget row, project::RowParamChange change) {
 	switch (change.param) {
 	case project::RowParam::PROBABILITY:
-		(void)setNoteRowParameterValue(row, change.offset, -1, CORRESPONDING_NOTES_SET_PROBABILITY, 1,
-		                               deluge::project::kProbabilityValueCount);
-		break;
+		return setNoteRowParameterValue(row, change.offset, -1, CORRESPONDING_NOTES_SET_PROBABILITY, 1,
+		                                deluge::project::kProbabilityValueCount)
+		       != -1;
 	case project::RowParam::ITERANCE:
 		if (change.iterance.has_value()) {
-			(void)setNoteRowParameterValue(row, 0, change.iterance->packed(), CORRESPONDING_NOTES_SET_ITERANCE, 0,
-			                               deluge::project::kIterancePresetCount + 1);
+			return setNoteRowParameterValue(row, 0, change.iterance->packed(), CORRESPONDING_NOTES_SET_ITERANCE, 0,
+			                                deluge::project::kIterancePresetCount + 1)
+			       != -1;
 		}
-		else {
-			(void)setNoteRowParameterValue(row, change.offset, -1, CORRESPONDING_NOTES_SET_ITERANCE, 0,
-			                               deluge::project::kIterancePresetCount + 1, change.through_custom);
-		}
-		break;
+		return setNoteRowParameterValue(row, change.offset, -1, CORRESPONDING_NOTES_SET_ITERANCE, 0,
+		                                deluge::project::kIterancePresetCount + 1, change.through_custom)
+		       != -1;
 	case project::RowParam::FILL:
-		// a row's fill changes which of its notes fill mode plays, which the grid shows
-		if (setNoteRowParameterValue(row, change.offset, -1, CORRESPONDING_NOTES_SET_FILL,
-		                             std::to_underlying(deluge::project::FillMode::OFF),
-		                             std::to_underlying(deluge::project::FillMode::FILL))
-		        != -1
-		    && currentSong->isFillModeActive()) {
-			uiNeedsRendering(this);
-		}
-		break;
+		return setNoteRowParameterValue(row, change.offset, -1, CORRESPONDING_NOTES_SET_FILL,
+		                                std::to_underlying(deluge::project::FillMode::OFF),
+		                                std::to_underlying(deluge::project::FillMode::FILL))
+		       != -1;
 	}
+	return false;
+}
+
+ModelStackWithNoteRow* InstrumentClipView::selected_row_for_write(void* memory) {
+	const std::optional<project::RowTarget> row = note_edit::selected_row();
+	return row.has_value() ? note_edit_row(memory, *row, /*create=*/true) : nullptr;
+}
+
+bool InstrumentClipView::editable_row_at(uint8_t y) {
+	InstrumentClip* clip = getCurrentInstrumentClip();
+	return clip->getNoteRowOnScreen(y, currentSong) != nullptr || clip->output->type != OutputType::KIT;
 }
 
 ModelStackWithNoteRow* InstrumentClipView::note_edit_row(void* memory, project::RowTarget row, bool create) {
@@ -4227,8 +4183,11 @@ ModelStackWithNoteRow* InstrumentClipView::note_edit_row(void* memory, project::
 	if (NoteRow* existing = clip->getNoteRowForYNote(pitch.pitch); existing != nullptr) {
 		return deluge::bridge::row_stack_of(memory, *currentSong, *clip, *existing);
 	}
-	// the pitch's pad row, as the selection named it
-	const int32_t y = clip->getYVisualFromYNote(pitch.pitch, currentSong) - clip->yScroll;
+	// the selected row's pad row when it is this pitch, else the pad row the pitch shows on
+	const std::optional<project::RowTarget> selected = note_edit::selected_row();
+	const int32_t y = selected == project::RowTarget{pitch}
+	                      ? selected_row_y()
+	                      : clip->getYVisualFromYNote(pitch.pitch, currentSong) - clip->yScroll;
 	ModelStackWithNoteRow* made = createNoteRowForYDisplay(currentSong->setupModelStackWithCurrentClip(memory), y);
 	return made != nullptr && made->getNoteRowAllowNull() != nullptr ? made : nullptr;
 }
@@ -4971,7 +4930,8 @@ cancelPress:
 			deluge::edits::apply(noteCtx, addEdit);
 			bool success = addEdit.added();
 
-			// the press now holds the note on the row it moved to
+			// The press now holds the note on the row it moved to. A row has no address only in a clip bound to no
+			// records, whose presses never had one either, so the empty address loses nothing.
 			press->row = deluge::bridge::address_of(*clip, *noteRow).value_or(project::NoteRowAddress{});
 			press->delete_on_release = false;
 			press->delete_on_scroll = success;
@@ -5154,11 +5114,9 @@ void InstrumentClipView::offsetNoteCodeAction(int32_t newOffset) {
 	}
 
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
+	ModelStackWithNoteRow* modelStackWithNoteRow = selected_row_for_write(modelStackMemory);
 
-	ModelStackWithNoteRow* modelStackWithNoteRow = getOrCreateNoteRowForYDisplay(modelStack, selected_row_y());
-
-	NoteRow* noteRow = modelStackWithNoteRow->getNoteRowAllowNull();
+	NoteRow* noteRow = modelStackWithNoteRow != nullptr ? modelStackWithNoteRow->getNoteRowAllowNull() : nullptr;
 
 	// If we're in Kit mode, the NoteRow will exist, or else we wouldn't be auditioning it. But if in other mode, we
 	// need to do this
@@ -6915,10 +6873,9 @@ void InstrumentClipView::editNoteRowLength(int32_t offset) {
 	if (!note_edit::turns_blocked(note_edit::Axis::HORIZONTAL)) {
 wantToEditNoteRowLength:
 		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
-		ModelStackWithNoteRow* modelStackWithNoteRow = getOrCreateNoteRowForYDisplay(modelStack, selected_row_y());
-
-		editNoteRowLength(modelStackWithNoteRow, offset, selected_row_y());
+		if (ModelStackWithNoteRow* modelStackWithNoteRow = selected_row_for_write(modelStackMemory)) {
+			editNoteRowLength(modelStackWithNoteRow, offset, selected_row_y());
+		}
 		note_edit::mark_row_edited();
 	}
 
@@ -7842,10 +7799,9 @@ void InstrumentClipView::commandEuclidean(int32_t offset) {
 	}*/
 
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
-	ModelStackWithNoteRow* modelStackWithNoteRow = getOrCreateNoteRowForYDisplay(modelStack, selected_row_y());
-
-	editNumEuclideanEvents(modelStackWithNoteRow, offset, selected_row_y());
+	if (ModelStackWithNoteRow* modelStackWithNoteRow = selected_row_for_write(modelStackMemory)) {
+		editNumEuclideanEvents(modelStackWithNoteRow, offset, selected_row_y());
+	}
 	note_edit::block_turns(note_edit::Axis::VERTICAL);
 	note_edit::mark_row_edited();
 }

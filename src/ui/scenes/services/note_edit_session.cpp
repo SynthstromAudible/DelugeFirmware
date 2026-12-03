@@ -263,14 +263,14 @@ std::optional<project::NoteSpan> NoteEditSession::leftmost_target() const {
 	const EditPress* best = nullptr;
 	if (count() > 0) {
 		for (const auto& held : presses_) {
-			if (held.has_value() && (best == nullptr || held->x < best->x)) {
+			if (held.has_value() && (best == nullptr || held->pos < best->pos)) {
 				best = &*held;
 			}
 		}
 	}
 	else {
 		for (const auto& kept : remembered()) {
-			if (best == nullptr || kept.x < best->x) {
+			if (best == nullptr || kept.pos < best->pos) {
 				best = &kept;
 			}
 		}

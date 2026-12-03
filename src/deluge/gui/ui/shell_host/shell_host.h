@@ -205,13 +205,15 @@ void forgetRootViewOpens();
 [[nodiscard]] deluge::ui::scenes::bind::NoteEdits& note_edits();
 /// @brief Change @p change's param on the notes @p notes reach: the automation view's held-note turns and the fill
 ///        button, through `note_edits()`.
-void changeNotes(std::span<const project::NoteSpan> notes, project::NoteParamChange change);
-/// @brief Change @p change's param on @p row: the automation view's held-audition turns and the fill button, through
-///        `note_edits()`.
-void changeRow(project::RowTarget row, project::RowParamChange change);
+void change_notes(std::span<const project::NoteSpan> notes, project::NoteParamChange change);
+/// @brief Change @p change's param on @p row through the clip view's row engine: the automation view's held-audition
+///        turns and the fill button. Unlike the menu's write through `note_edits()`, it repaints nothing.
+void change_row(project::RowTarget row, project::RowParamChange change);
 /// @brief The param a Select turn over held notes or a held audition edits, as both clip views take it: the one whose
 ///        popup is up, else probability for a turn down and iterance for a turn up; none for no turn with neither up.
-[[nodiscard]] std::optional<project::NoteParam> probabilityOrIteranceTurn(int32_t offset);
+[[nodiscard]] std::optional<project::NoteParam> probability_or_iterance_turn(int32_t offset);
+/// @brief `probability_or_iterance_turn` for a held audition: the row's probability or iterance.
+[[nodiscard]] std::optional<project::RowParam> probability_or_iterance_row_turn(int32_t offset);
 /// @brief A track's type, preset and colour (`shell_host/track_edits.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::TrackEdits& track_edits();
 /// @brief The session's clip edits (`shell_host/session_edits.cpp`).

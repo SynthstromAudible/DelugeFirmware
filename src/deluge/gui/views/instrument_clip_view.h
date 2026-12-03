@@ -410,10 +410,17 @@ public:
 	// adjust note row parameters
 	/// @brief The row-param engine: change @p change's param on @p row and every note on it, with legacy's popups and
 	///        undo filing; a `PitchRow` gets its row first.
-	void change_row(deluge::project::RowTarget row, deluge::project::RowParamChange change);
+	/// @return Whether the row was there, or made, to edit.
+	bool change_row(deluge::project::RowTarget row, deluge::project::RowParamChange change);
 	/// @brief The row @p row names on the current clip, its stack built in @p memory (`MODEL_STACK_MAX_SIZE` bytes):
 	///        with @p create, a `PitchRow`'s row is made. Null for a row the current clip does not hold.
 	ModelStackWithNoteRow* note_edit_row(void* memory, deluge::project::RowTarget row, bool create);
+	/// @brief The selected row, for a write to it: its stack built in @p memory, its row made first for a melodic pitch
+	///        with none yet. Null with no row selected or none the clip can hold.
+	ModelStackWithNoteRow* selected_row_for_write(void* memory);
+	/// @brief Whether pad row @p y can be edited as a row: it shows one, or a melodic pitch, whose row the first change
+	///        makes.
+	bool editable_row_at(uint8_t y);
 	int32_t setNoteRowParameterValue(deluge::project::RowTarget row, int32_t withOffset, int32_t withFinalValue,
 	                                 int32_t changeType, int32_t parameterMinValue, int32_t parameterMaxValue,
 	                                 bool allowTogglingBetweenPresetsAndCustom = true);

@@ -146,7 +146,8 @@ public:
 	[[nodiscard]] std::span<const EditPress> remembered() const;
 	/// @brief The held presses' notes, or the remembered ones when none is held.
 	[[nodiscard]] base::FixedVector<project::NoteSpan, kMaxEditPresses> note_targets() const;
-	/// @brief The leftmost of `note_targets()`, which a read shows.
+	/// @brief The leftmost of `note_targets()` in the clip, which a read shows: the lowest `pos` (a press on a note's
+	///        tail counts from the note's start), the first held or kept on a tie.
 	[[nodiscard]] std::optional<project::NoteSpan> leftmost_target() const;
 	/// @}
 

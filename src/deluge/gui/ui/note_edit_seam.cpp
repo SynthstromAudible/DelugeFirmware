@@ -334,6 +334,19 @@ base::FixedVector<project::NoteSpan, kSlots> note_targets() {
 	return session().note_targets();
 }
 
+project::NoteSpan span_of(const Press& press) {
+	return {.row = press.row, .pos = press.pos, .length = press.blurred ? press.length : 0u};
+}
+
+bool in_span(int32_t pos, const project::NoteSpan& span) {
+	const auto from = static_cast<int32_t>(span.pos);
+	return span.length > 0 ? pos >= from && static_cast<uint32_t>(pos - from) < span.length : pos == from;
+}
+
+uint8_t mean_velocity(uint32_t sum, uint32_t count) {
+	return count == 0 ? 0 : static_cast<uint8_t>(static_cast<double>(sum) / static_cast<double>(count));
+}
+
 uint32_t now_ms() {
 	return shellRuntime().nowMs();
 }

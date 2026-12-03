@@ -156,6 +156,14 @@ void forget_remembered();
 /// @brief The notes a note edit acts on: the held presses', in slot order, or the kept targets' with none held.
 [[nodiscard]] base::FixedVector<project::NoteSpan, kSlots> note_targets();
 
+/// @brief The notes @p press reaches: its note, or a blurred square's notes.
+[[nodiscard]] project::NoteSpan span_of(const Press& press);
+/// @brief Whether a note starting at tick @p pos is one @p span reaches: in a square's ticks, or at a note's own.
+[[nodiscard]] bool in_span(int32_t pos, const project::NoteSpan& span);
+/// @brief The mean of @p count velocities summing to @p sum, truncated, divided on the FPU (the A9 has no integer
+///        divide); 0 for no velocities.
+[[nodiscard]] uint8_t mean_velocity(uint32_t sum, uint32_t count);
+
 /// @brief The shell's clock, in milliseconds (`shellRuntime().nowMs()`).
 [[nodiscard]] uint32_t now_ms();
 
