@@ -41,6 +41,20 @@ constexpr bool hasModulators(SynthMode mode) {
 	return false; // not a SynthMode: answer as the compare this replaced did
 }
 
+/// Modulator 2 can be sent to modulator 1 rather than the carriers ("Mod2 dest"). Otherwise each modulator stays on
+/// its own source.
+constexpr bool allowsModulatorRouting(SynthMode mode) {
+	switch (mode) {
+	case SynthMode::SUBTRACTIVE:
+	case SynthMode::RINGMOD:
+	case SynthMode::VIRTUAL_ANALOG:
+		return false;
+	case SynthMode::FM:
+		return true;
+	}
+	return false; // not a SynthMode: answer as the compare this replaced did
+}
+
 /// The sources' carrier feedback params are patchable, editable and rendered.
 constexpr bool hasCarrierFeedback(SynthMode mode) {
 	switch (mode) {
@@ -210,6 +224,8 @@ constexpr SynthMode F = SynthMode::FM;
 constexpr SynthMode R = SynthMode::RINGMOD;
 constexpr SynthMode V = SynthMode::VIRTUAL_ANALOG;
 static_assert(!hasModulators(S) && hasModulators(F) && !hasModulators(R) && hasModulators(V));
+static_assert(!allowsModulatorRouting(S) && allowsModulatorRouting(F) && !allowsModulatorRouting(R)
+              && !allowsModulatorRouting(V));
 static_assert(!hasCarrierFeedback(S) && hasCarrierFeedback(F) && !hasCarrierFeedback(R) && hasCarrierFeedback(V));
 static_assert(oscTypeApplies(S) && !oscTypeApplies(F) && oscTypeApplies(R) && oscTypeApplies(V));
 static_assert(mayHaveResourceOscillators(S) && !mayHaveResourceOscillators(F) && mayHaveResourceOscillators(R)

@@ -28,8 +28,8 @@
 /// @brief What an oscillator core is: a wave written as a pure function of its phase and three params.
 ///
 /// A core only describes its wave. It never sees a warp, a block, a voice or a buffer: the driver (driver.h) hands it
-/// lanes of phases and params and does everything else, the band limiting included. So a core works under every warp,
-/// and a new core needs no change anywhere but its row (rows.h).
+/// the block's params once and then lanes of phases, and does everything else, the band limiting included. So a core
+/// works under every warp, and a new core needs no change anywhere but its case in models.h.
 ///
 /// Everything inside the oscillators is float, a full-scale wave peaking at ±1. Phases are UQ32: one cycle is 2^32.
 ///
@@ -40,11 +40,10 @@
 ///  - Keep the chain short where it's free: work out per block what can be (Coeffs), and broadcast constants with
 ///    V{...} or from a loaded vector's lanes (load_here()) rather than holding many vector constants.
 ///  - Don't name bundles of vectors (a struct of them, or a returned pair) in the hot path: GCC keeps them in memory,
-///    a store or two every pass. Lanes is a phase and a pointer for that reason.
+///    a store or two every pass.
 ///  - Check with llvm-mca's Cortex-A9 model, not the emulator: delugemu counts instructions at a flat rate and can't
-///  see
-///    the waits. (llvm-mca -mtriple=armv7a-none-eabi -mcpu=cortex-a9 -mattr=+neon on the loop's instructions; the
-///    numbers in these comments come from it.) tests/spec/va_fusion_spec.cpp checks the fused paths' output.
+///    see the waits. (llvm-mca -mtriple=armv7a-none-eabi -mcpu=cortex-a9 -mattr=+neon on the loop's instructions; the
+///    numbers in these comments come from it.) tests/spec/va_part_spec.cpp checks the engine's output.
 namespace deluge::dsp::fixed::analog {
 
 /// The longest block the oscillators render
@@ -172,7 +171,8 @@ using VecLike = typename core_internal::Rebind<V, T>::type;
 template <class V>
 using UintOf = VecLike<V, uint32_t>;
 
-/// One block's params, each as where it starts and where it ends: the driver ramps them linearly across the block
+/// One block's params, each as where it starts and where it ends. A core takes each at the block's middle (its
+/// Coeffs); a warp may ramp one across the block (its depth)
 struct BlockParams {
 	struct Ramp {
 		float start;
@@ -189,121 +189,21 @@ struct BlockParams {
 	Ramp shape;
 };
 
-/// One param ramped across a block: sample k's value is start + (k + 1) · per_sample
-class ParamRamp {
-public:
-	/// @param per_n 1 / the block's length
-	ParamRamp(BlockParams::Ramp ramp, float per_n) : start_{ramp.start}, per_sample_{(ramp.end - ramp.start) * per_n} {}
-
-	/// Sample @p k's value
-	[[nodiscard]] float at(int32_t k) const { return start_ + (per_sample_ * static_cast<float>(k + 1)); }
-
-	/// Lanes of values: sample @p first's, then each lane @p stride samples on (1, consecutive samples; 0, every lane
-	/// at @p first's)
-	template <class V>
-	[[nodiscard]] V lanes(int32_t first, int32_t stride) const {
-		const float step = per_sample_ * static_cast<float>(stride);
-		const Argon<float> four = Argon<float>{at(first)}.MultiplyAdd(Argon<float>{0.f, 1.f, 2.f, 3.f}, step);
-		if constexpr (std::is_same_v<V, Argon<float>>) {
-			return four;
-		}
-		else {
-			return V{four, four + Argon<float>{step * 4.f}};
-		}
-	}
-
-	/// The same ramp from sample @p first on, as if that were sample 0
-	[[nodiscard]] ParamRamp from(int32_t first) const {
-		ParamRamp later = *this;
-		later.start_ = at(first - 1);
-		return later;
-	}
-
-private:
-	float start_;
-	float per_sample_;
-};
-
+/// What a core reads for 4 consecutive samples (@p V Vec4<float>) or 8 (Vec8<float>): the phase each is read at. (The
+/// params aren't here: a core takes them once a block, as its Coeffs)
 template <class V = Vec4<float>>
-struct Lanes;
-
-/// The three params' ramps across a block
-class ParamRamps {
-public:
-	/// @param per_n 1 / the block's length
-	ParamRamps(const BlockParams& params, float per_n)
-	    : timbre{params.timbre, per_n}, colour{params.colour, per_n}, shape{params.shape, per_n}, per_n_{per_n} {}
-
-	/// 1 / the block's length
-	[[nodiscard]] float per_n() const { return per_n_; }
-
-	/// The ramps over samples @p first to @p end − 1 only, as if they were a block of their own (a synced unit's
-	/// stretch between restarts)
-	[[nodiscard]] ParamRamps part(int32_t first, int32_t end) const {
-		ParamRamps part = *this;
-		part.timbre = timbre.from(first);
-		part.colour = colour.from(first);
-		part.shape = shape.from(first);
-		part.per_n_ = 1.f / static_cast<float>(end - first);
-		return part;
-	}
-
-	/// Lanes for the samples from @p first on, read at @p phase
-	template <class V = Vec4<float>>
-	[[nodiscard]] Lanes<V> lanes(UintOf<V> phase, int32_t first) const;
-	/// Lanes all at sample @p k's params, each read at its lane of @p phase (the driver measuring an edge)
-	[[nodiscard]] Lanes<> lanes_at(Argon<uint32_t> phase, int32_t k) const;
-
-	ParamRamp timbre;
-	ParamRamp colour;
-	ParamRamp shape;
-
-private:
-	float per_n_;
-};
-
-/// What a core reads for 4 consecutive samples (@p V Vec4<float>) or 8 (Vec8<float>): the phase each is read at, and
-/// the params, worked out only if the core asks for them. (Not as vectors of their own: a bundle of vectors gets kept
-/// in memory by GCC, a store or two every pass, read or not.)
-template <class V>
 struct Lanes {
 	UintOf<V> phase; ///< Where each sample's read, after any warp: UQ32
-	const ParamRamps* ramps;
-	int32_t first;  ///< The block's sample in lane 0
-	int32_t stride; ///< 1: the lanes are consecutive samples; 0: every lane has sample `first`'s params
-
-	/// The three params at each lane's sample, about ±1
-	[[nodiscard]] V timbre() const { return ramps->timbre.template lanes<V>(first, stride); }
-	[[nodiscard]] V colour() const { return ramps->colour.template lanes<V>(first, stride); }
-	[[nodiscard]] V shape() const { return ramps->shape.template lanes<V>(first, stride); }
 };
 
-template <class V>
-Lanes<V> ParamRamps::lanes(UintOf<V> phase, int32_t first) const {
-	return {.phase = phase, .ramps = this, .first = first, .stride = 1};
-}
-inline Lanes<> ParamRamps::lanes_at(Argon<uint32_t> phase, int32_t k) const {
-	return {.phase = phase, .ramps = this, .first = k, .stride = 0};
-}
-
-/// A point in a cycle where a core's wave isn't smooth, for the band limiting
-/// An edge's size, read forwards: the value's jump, and the slope's change per cycle
-struct EdgeSize {
-	float jump;
-	float slope_change;
-};
-
+/// A point in a cycle where a core's wave jumps, for the band limiting, which corrects it with a polyBLEP. (A core
+/// whose slope jumped, a triangle's peak, would need a polyBLAMP as well: none does yet)
 struct Edge {
-	enum class Kind : uint8_t {
-		JUMP,   ///< The value jumps (a saw's drop): corrected with a polyBLEP
-		CORNER, ///< The slope jumps (a triangle's peak): corrected with a polyBLAMP
-	};
 	uint32_t phase; ///< Where, UQ32. The wave's value at exactly this phase is the value after the edge
-	Kind kind;
+	float jump;     ///< By how much, read forwards: the value after less the value before
 };
 
-/// A core's edges in one cycle. Only where they are: the driver finds each edge's size by evaluating the core on
-/// either side of it, so the band limiting always agrees with evaluate()
+/// A core's edges in one cycle
 struct EdgeList {
 	static constexpr size_t kMax = 4;
 	std::array<Edge, kMax> edges; ///< Only the first `count` are set: not zeroed, as it's made every block
@@ -321,25 +221,19 @@ struct EdgeList {
 ///    Written once for both widths, as a template on the float vector V:
 ///    `template <class V> static V evaluate(const Coeffs&, const Lanes<V>&)`, with V's constants written V{0.5f},
 ///    phases as UintOf<V>, and unit_phase() / signed_turns() for the phase as a float. The driver then renders it 8
-///    samples at a time where it can (see Pair: about twice as fast on the A9). One that only takes Lanes<> (4) still
-///    works, evaluated twice for 8, without the gain
-///    It reads only the coeffs and the phase, so the wave (and its edges' sizes) are the same all block but for the
-///    phase: the driver measures an edge once a block
-///  - `edges(coeffs)`: where in a cycle the wave jumps or bends, at the block's params
-///  - optionally `edge_size(coeffs, edge)`: one of those edges' size (EdgeSize), worked out from the coeffs, for the
-///    driver to use rather than evaluating the core either side of it. Asked only for an edge a block crosses
+///    samples at a time (see Pair: about twice as fast on the A9).
+///    It reads only the coeffs and the phase, so the wave (and its edges) are the same all block but for the phase
+///  - `edges(coeffs)`: where in a cycle the wave jumps, and by how much, at the block's params. They must be the jumps
+///    evaluate() makes, all of them (tests/spec/va_part_spec.cpp checks)
 template <class C>
-concept OscillatorCore = requires(const typename C::Coeffs& coeffs, const Lanes<>& lanes, const BlockParams& params) {
+concept OscillatorCore = requires(const typename C::Coeffs& coeffs, const Lanes<Vec4<float>>& four,
+                                  const Lanes<Vec8<float>>& eight, const BlockParams& params) {
 	typename C::Coeffs;
 	{ C::coeffs(params) } -> std::same_as<typename C::Coeffs>;
-	{ C::evaluate(coeffs, lanes) } -> std::same_as<Argon<float>>;
+	{ C::evaluate(coeffs, four) } -> std::same_as<Vec4<float>>;
+	{ C::evaluate(coeffs, eight) } -> std::same_as<Vec8<float>>;
 	{ C::edges(coeffs) } -> std::same_as<EdgeList>;
 };
-
-/// Whether core @p C is written for 8 samples too (evaluate() takes Lanes<Vec8<float>>)
-template <class C>
-inline constexpr bool kEightWide =
-    requires(const typename C::Coeffs& coeffs, const Lanes<Vec8<float>>& lanes) { C::evaluate(coeffs, lanes); };
 
 /// Whether core @p C is smooth: it says so with `static constexpr bool kSmooth = true` (a sine). A smooth core has no
 /// edges whatever its params, so the driver skips its band limiting altogether, at compile time, and can render it
@@ -351,6 +245,14 @@ inline constexpr bool kSmoothCore = requires { requires C::kSmooth; };
 template <class U>
 [[gnu::always_inline]] inline auto unit_phase(U phase) {
 	return phase.template ConvertTo<float, 32>();
+}
+
+/// 1 / √@p x, by NEON's estimate (good to 8 bits) and a Newton step: within about 2e-5, a level 0.0002 dB out. For a
+/// core's coeffs(), every block for every oscillator: the VFP's own divide and square root take about 15 cycles each
+/// and hold up whatever comes after
+[[gnu::always_inline]] inline float reciprocal_root(float x) {
+	Argon<float> root = Argon<float>{x}.ReciprocalSqrtEstimateRefine(1);
+	return root.GetLane<0>();
 }
 
 /// @p four as a vector as wide as @p V: itself, or in both halves
@@ -372,7 +274,7 @@ template <class U>
 
 /// @p value in every lane, broadcast right here rather than wherever the compiler likes. For loops short of
 /// registers: GCC hoists any vector that doesn't change out of a loop, and where the loop needs more than NEON's 16
-/// (the fused FM pass, part.cpp) it then spills them to the stack and reloads each with two loads every pass. This
+/// it then spills them to the stack and reloads each with two loads every pass. This
 /// keeps @p value in a core register (a float as its bits, so it's never moved over from a VFP register, which stalls
 /// the A9) and makes it a vdup in the loop: one instruction, no vector register held
 template <class T>
@@ -394,7 +296,7 @@ requires(sizeof(T) == 4)
 	float32x4_t lanes;
 	asm volatile("vld1.32 {%e0-%f0}, [%1:128]"
 	             : "=w"(lanes)
-	             : "r"(four), "m"(*reinterpret_cast<const float (*)[4]>(four)));
+	             : "r"(four), "m"(*reinterpret_cast<const float(*)[4]>(four)));
 	return lanes;
 #else
 	return Argon<float>::Load(four);
@@ -404,7 +306,7 @@ requires(sizeof(T) == 4)
 /// A core's per-block constants, 4 to a row, for evaluate() to load where it uses them (load_row_here()) and take
 /// as lanes (V{row.GetLane<n>()}, MultiplyAdd(x, row.GetLane<n>()), Multiply(row.GetLane<n>())): one register for
 /// a moment per 4 of them, where each as its own vector would be held all through the render loop, which hasn't the
-/// registers (the fused FM pass, part.cpp, spills them to the stack and reloads them every pass)
+/// registers to spare (past NEON's 16 they're spilled to the stack and reloaded every pass)
 template <size_t kRows>
 using ConstantRows = std::array<float, 4 * kRows>;
 
@@ -415,7 +317,7 @@ template <class Rows>
 	const float* four = rows.data() + (4 * row);
 #if defined(__arm__)
 	float32x4_t lanes;
-	asm volatile("vld1.32 {%e0-%f0}, [%1]" : "=w"(lanes) : "r"(four), "m"(*reinterpret_cast<const float (*)[4]>(four)));
+	asm volatile("vld1.32 {%e0-%f0}, [%1]" : "=w"(lanes) : "r"(four), "m"(*reinterpret_cast<const float(*)[4]>(four)));
 	return lanes;
 #else
 	return Argon<float>::Load(four);

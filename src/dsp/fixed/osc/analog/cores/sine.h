@@ -51,13 +51,19 @@ namespace sine_internal {
 /// first, and a multiply-add takes 10 cycles on the A9 where a multiply takes 6. Here {¼, c, −4, 0}
 alignas(16) inline constexpr std::array<float, 4> kCosine{0.25f, 3.584131002f, -4.f, 0.f};
 
-/// cos(πw) and cos(3πw) for w in [−½, ½], each the minimax even polynomial of degree 10 (least worst absolute
-/// error): coefficients of w⁰, w² ... w¹⁰. Within 2e-8 and 8e-5. SineCore blends the two (colour: cos³ x = (3 cos x +
-/// cos 3x) / 4). Each padded to two rows of 4, so the blend is two vector multiply-adds a row
-alignas(16) inline constexpr std::array<float, 8> kCosine1{1.f,           -4.934802055f,   4.058709145f, -1.335212111f,
-                                                           0.2349375486f, -0.02439669892f, 0.f,          0.f};
-alignas(16) inline constexpr std::array<float, 8> kCosine3{0.9999206662f, -44.38987732f, 327.6402283f, -953.7862549f,
-                                                           1385.611938f,  -911.0340576f, 0.f,          0.f};
+/// cos(πw) and cos(3πw) for w in [−½, ½], each as (z − ¼) · (q0 + q1 z + q2 z²) in z = w²: an even polynomial of
+/// degree 6, exactly 0 at w = ±½, the zero crossings, with the q's the minimax fit (least worst absolute error). Here
+/// {q0, q1, q2, 0}. SineCore blends the two (colour: cos³ x = (3 cos x + cos 3x) / 4).
+///
+/// The first is within 8e-6 (−102 dB), so the plain sine is clean. The second only within 2.9e-2: a cosine through
+/// three quarters of a cycle is a lot for a cubic in z. It comes in with colour, at most about 0.3 of it, so at full
+/// colour the wave is within 9e-3 of the sine and its cube's blend, as a little more of the fifth and seventh
+/// harmonics (tests/spec/va_sine_spec.cpp). Two more terms would bring that to 6e-4, for 10 to 15 more cycles per 8
+/// samples of every sine oscillator (llvm-mca): the shape's a matter of taste, and the cycles aren't
+alignas(16) inline constexpr std::array<float, 4> kCosine1{-3.9999687671661377f, 3.735456705093384f,
+                                                           -1.2178009748458862f, 0.f};
+alignas(16) inline constexpr std::array<float, 4> kCosine3{-3.884941816329956f, 146.91464233398438f,
+                                                           -409.2262268066406f, 0.f};
 
 /// β for a block: its shape's mean, 0 to 1 across the knob
 [[gnu::always_inline]] inline float beta_of(BlockParams::Ramp shape) {
@@ -169,9 +175,9 @@ struct SineCore {
 	static constexpr bool kSmooth = true; ///< No edges at any setting: nothing to band limit
 
 	struct Coeffs {
-		/// What evaluate() reads: the warp (sine_internal::store_warp_row()), then the blend's coefficients, in the
-		/// order evaluate() takes them: {c0, c1, c2, c3}, {c4, c5, 0, 0}
-		ConstantRows<3> rows;
+		/// What evaluate() reads: the warp (sine_internal::store_warp_row()), then the blend's {q0, q1, q2} and the ¼
+		/// of its (z − ¼)
+		ConstantRows<2> rows;
 	};
 
 	/// Once a block, for every carrier of every voice, so without a divide or a square root: the VFP's take about 15
@@ -188,31 +194,26 @@ struct SineCore {
 		const float first = scale - third;
 		Coeffs coeffs; // all written
 		store_warp_row(coeffs.rows.data(), beta_of(params.shape));
-		for (size_t row = 0; row < 2; row++) {
-			(Argon<float>::Load(kCosine1.data() + (4 * row)) * first)
-			    .MultiplyAdd(Argon<float>::Load(kCosine3.data() + (4 * row)), third)
-			    .StoreTo(coeffs.rows.data() + 4 + (4 * row));
-		}
+		(Argon<float>::Load(kCosine1.data()) * first)
+		    .MultiplyAdd(Argon<float>::Load(kCosine3.data()), third)
+		    .StoreTo(coeffs.rows.data() + 4);
+		coeffs.rows[7] = 0.25f;
 		return coeffs;
 	}
 
-	/// The sign of t on the blend at w (sine_internal::warp_offset()), by Horner's rule in z = w²: one running sum, as
-	/// the loops holding a carrier (which also load its phase offsets and mix it into the output) are short of
-	/// registers (Estrin's shorter chain spills there: llvm-mca, 147 cycles per 8 samples to 153)
+	/// The sign of t on the blend at w (sine_internal::warp_offset()): (z − ¼) times its other factor, in z = w². The
+	/// factor by Horner's rule, one running sum: the loops holding a carrier (which also load its phase offsets and mix
+	/// it into the output) are short of registers, and Estrin's shorter chain spills there (llvm-mca: 124 to 129 cycles
+	/// per 8 samples like this, 135 to 160 by Estrin's)
 	template <class V>
 	[[gnu::always_inline]] static V evaluate(const Coeffs& coeffs, const Lanes<V>& x) {
 		using namespace sine_internal;
 		const V turns = signed_turns(x.phase);
 		const V w = warp_offset(load_row_here(coeffs.rows, 0), turns.Absolute());
 		const V z = w * w;
-		Argon<float> high = load_row_here(coeffs.rows, 2);
-		V sum = V{high.GetLane<0>()}.MultiplyAdd(z, high.GetLane<1>()); // c4 + c5 z
-		Argon<float> low = load_row_here(coeffs.rows, 1);
-		sum = V{low.GetLane<3>()}.MultiplyAdd(z, sum);
-		sum = V{low.GetLane<2>()}.MultiplyAdd(z, sum);
-		sum = V{low.GetLane<1>()}.MultiplyAdd(z, sum);
-		sum = V{low.GetLane<0>()}.MultiplyAdd(z, sum);
-		return signed_size(turns, sum);
+		Argon<float> q = load_row_here(coeffs.rows, 1);
+		const V factor = V{q.GetLane<0>()}.MultiplyAdd(z, V{q.GetLane<1>()}.MultiplyAdd(z, q.GetLane<2>()));
+		return signed_size(turns, (z - V{q.GetLane<3>()}) * factor);
 	}
 
 	static EdgeList edges(const Coeffs& /*coeffs*/) {
