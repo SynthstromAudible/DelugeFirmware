@@ -14,18 +14,41 @@
 #include "support/spec_main.h"
 #include <array>
 #include <cstdint>
+#include <optional>
 
 using namespace deluge::ui::views::grid;
+using deluge::ui::widgets::grid::AuditionPad;
 using deluge::ui::widgets::grid::GridFrame;
 using deluge::ui::widgets::grid::MacroCell;
 using deluge::ui::widgets::grid::MacroKind;
 using deluge::ui::widgets::grid::ScrollTransition;
+using deluge::ui::widgets::grid::StatusPad;
 namespace colours = deluge::gui::colours;
 namespace uitest = deluge::ui::test;
 
 namespace {
 
 constexpr deluge::ui::gfx::grid::Rect kMain{0, 0, 16, 8};
+constexpr RGB kRowColour{30, 160, 90};
+
+/// @brief An instrument clip's sidebar: every row active with an idle audition pad of `kRowColour`, row 2 muted,
+///        row 3's audition held, row 5 the root, and row 7 a kit row with no drum.
+ClipSidebar instrument_sidebar() {
+	ClipSidebar d{.macros = false, .cells = {}};
+	d.status.active = colours::enabled;
+	d.status.stopped = colours::muted;
+	std::array<ClipSidebarRow, 8> rows{};
+	for (ClipSidebarRow& row : rows) {
+		row.mute = StatusPad{.active = true};
+		row.audition = AuditionPad{.row_colour = kRowColour};
+	}
+	rows[2].mute = StatusPad{.active = false};
+	rows[3].audition.pressed = true;
+	rows[5].audition.root_note = true;
+	rows[7].mute = std::nullopt;
+	d.rows = rows;
+	return d;
+}
 
 void draw(uitest::GridRig& r, const ClipMarkers& d) {
 	r.frame.region(kMain, [&](GridFrame& main) { clip_markers(main, d); });
@@ -113,6 +136,51 @@ describe clip_sidebar_v("ui::views::grid::clip_sidebar", $ {
 		deluge::ui::widgets::grid::macros(want.frame, 16, d.cells, -1);
 		expect(r.state()).to_equal(want.state());
 		expect(r.grid.at(16, 3)).not_().to_equal(RGB{});
+	});
+
+	it("draws each row's mute pad and audition pad: active, muted, a kit row with no drum, held, the root", _ {
+		ClipSidebar d = instrument_sidebar();
+		uitest::GridRig r;
+		clip_sidebar(r.frame, 16, d);
+		// `drawMuteSquare`: the active colour, the muted colour on a muted row, black on a kit's row with no drum.
+		expect(r.grid.at(16, 0)).to_equal(RGB{colours::enabled});
+		expect(r.grid.at(16, 2)).to_equal(RGB{colours::muted});
+		expect(r.grid.at(16, 7)).to_equal(RGB{});
+		// `drawAuditionSquare`: the row colour while held, the row colour on the root row, black otherwise.
+		expect(r.grid.at(17, 3)).to_equal(kRowColour);
+		expect(r.grid.at(17, 5)).to_equal(kRowColour);
+		expect(r.grid.at(17, 0)).to_equal(RGB{});
+		expect_golden(self, "ui/views/grid/clip_sidebar_rows.state", r.state());
+	});
+
+	it("blinks the edited row's audition pad in its blur colour on the on phase, and draws it normally on the off", _ {
+		for (const bool on : {true, false}) {
+			ClipSidebar d = instrument_sidebar();
+			(*d.rows)[1].blink = true;
+			(*d.rows)[1].flash_on = on;
+			(*d.rows)[5].blink = true;
+			(*d.rows)[5].flash_on = on;
+			uitest::GridRig r;
+			clip_sidebar(r.frame, 16, d);
+			expect(r.grid.at(17, 1)).to_equal(on ? kRowColour.forBlur() : RGB{});
+			expect(r.grid.at(17, 5)).to_equal(on ? kRowColour.forBlur() : kRowColour);
+			expect(r.grid.at(16, 1)).to_equal(RGB{colours::enabled});
+			expect_golden(self, on ? "ui/views/grid/clip_sidebar_blink_on.state" : "ui/views/grid/clip_sidebar_blink_off.state",
+			              r.state());
+		}
+	});
+
+	it("puts the macros over the mute column while SESSION is held, and keeps the audition column", _ {
+		ClipSidebar d = instrument_sidebar();
+		d.macros = true;
+		d.cells[2].kind = MacroKind::Section;
+		uitest::GridRig r;
+		clip_sidebar(r.frame, 16, d);
+		// `View::renderMacros`: a Section macro is {255, 0, 128} at an eighth at rest; no macro is black.
+		expect(r.grid.at(16, 2)).to_equal(RGB{31, 0, 16});
+		expect(r.grid.at(16, 0)).to_equal(RGB{});
+		expect(r.grid.at(17, 3)).to_equal(kRowColour);
+		expect_golden(self, "ui/views/grid/clip_sidebar_macros.state", r.state());
 	});
 });
 // clang-format on
