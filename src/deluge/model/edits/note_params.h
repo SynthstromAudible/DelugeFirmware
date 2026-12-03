@@ -119,7 +119,7 @@ public:
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override;
 	/// @return The key a held turn's edits merge under.
 	[[nodiscard]] std::optional<MergeKey> merge_key() const noexcept override;
-	/// @return The scope of the row (once applied, a made row's own).
+	/// @return The scope of the row: a named row's from construction, a pitch's once applied (its row's own).
 	[[nodiscard]] uint64_t merge_scope() const noexcept override;
 
 private:

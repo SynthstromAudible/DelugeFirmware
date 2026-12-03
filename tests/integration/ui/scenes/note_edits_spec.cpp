@@ -387,6 +387,23 @@ describe note_edits("the note Edits and their inverses", ${
 		Inverse undo_again = applied(ctx, again);
 		expect(positions()).to_equal(humanized);
 	});
+	it("refuses rows it cannot have before making any, nothing changed", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		spec::add_note(f.clip, 60, 0, 12);
+		spec::add_note(f.clip, 62, 0, 12);
+		const NoteRowAddress low = row_address(f, 60);
+		const NoteRowAddress high = row_address(f, 62);
+		std::vector<SetRowsNotes::Row> rows;
+		rows.push_back({.id = low.row, .y = 64, .kit = false, .notes = {}});
+		rows.push_back({.id = high.row, .y = 64, .kit = false, .notes = {}});
+		remove_row(f, 60);
+		remove_row(f, 62);
+		SetRowsNotes both{deluge::project::ClipAddress{f.clip->id()}, std::move(rows)};
+		Context ctx{*f.song, f.song->project};
+		const auto result = both.apply(ctx);
+		expect(result.has_value()).to_be_false();
+		expect(rows_at(f, 64)).to_equal(std::size_t{0});
+	});
 });
 // clang-format on
 

@@ -492,9 +492,10 @@ bool AutomationEditorLayoutNoteVelocity::apply_velocities(
 	}
 	deluge::edits::SetNoteVelocities edit{*row, std::move(entries)};
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
-	return deluge::edits::apply(
-	           ctx, edit,
-	           deluge::edits::StepOpening{.type = ActionType::NOTE_EDIT, .addition = ActionAddition::ALLOWED})
+	return deluge::edits::apply(ctx, edit,
+	                            deluge::edits::StepOpening{.type = ActionType::NOTE_EDIT,
+	                                                       .addition = ActionAddition::ALLOWED,
+	                                                       .require_step = true})
 	       == Error::NONE;
 }
 

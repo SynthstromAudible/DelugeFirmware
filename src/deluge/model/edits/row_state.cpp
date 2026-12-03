@@ -44,7 +44,15 @@ std::expected<Inverse, Error> SetRowState::apply(Context& ctx) {
 		if (row == nullptr) {
 			return std::unexpected(Error::BUG);
 		}
-		Inverse inverse = of(*bridge::row_target(ctx.song, row_));
+		// Its state goes to the inverse, its notes moved: an undo or redo never needs room for them
+		NoteVector notes;
+		notes.swap(row->notes);
+		Inverse inverse = make_inverse<SetRowState>(row_, row->y(), true, row->probabilityValue, row->iteranceValue,
+		                                            row->fillValue, row->sequenceDirectionMode(), std::move(notes));
+		if (!inverse) {
+			row->notes.swap(notes); // no room for the inverse: the row stays as it was
+			return std::unexpected(Error::INSUFFICIENT_RAM);
+		}
 		{
 			model::RecordOperation operation{ctx.song};
 			(void)clip->detachNoteRowAtIndex(place);
@@ -58,8 +66,14 @@ std::expected<Inverse, Error> SetRowState::apply(Context& ctx) {
 	if (!target) {
 		return std::unexpected(Error::BUG);
 	}
-	Inverse inverse = was_there ? of(*target) : absent(row_, y_);
 	NoteRow& row = *target->row;
+	// The row's state goes to the inverse, its notes moved and these moved in: an undo or redo never needs room
+	NoteVector before;
+	before.swap(row.notes);
+	Inverse inverse = was_there
+	                      ? make_inverse<SetRowState>(row_, target->y, true, row.probabilityValue, row.iteranceValue,
+	                                                  row.fillValue, row.sequenceDirectionMode(), std::move(before))
+	                      : absent(row_, y_);
 	row.notes.swap(notes_);
 	row.probabilityValue = probability_;
 	row.iteranceValue = iterance_;

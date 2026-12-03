@@ -17,13 +17,11 @@ std::expected<Inverse, Error> ClearClip::apply(Context& ctx) {
 	if (clip == nullptr) {
 		return std::unexpected(Error::BUG);
 	}
-	Inverse inverse;
-	if (clip->type == ClipType::INSTRUMENT && clearSequenceAndMPE_) {
-		inverse = SetRowsNotes::of_all(*static_cast<::InstrumentClip*>(clip));
-	}
-	if (!inverse) {
-		inverse = make_inverse<SetRowsNotes>(address_); // nothing of the notes to restore: never a null inverse
-	}
+	// No room for the notes' snapshot leaves the inverse empty: the clear goes ahead and the history is marked broken.
+	// With the notes kept, there is nothing of them to restore: an empty snapshot, never a null inverse
+	Inverse inverse = clip->type == ClipType::INSTRUMENT && clearSequenceAndMPE_
+	                      ? SetRowsNotes::of_all(*static_cast<::InstrumentClip*>(clip))
+	                      : make_inverse<SetRowsNotes>(address_);
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, &ctx.song, clip);
 	NoteRecordsByEdit

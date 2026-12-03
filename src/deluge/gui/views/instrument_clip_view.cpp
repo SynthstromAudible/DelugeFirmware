@@ -2947,9 +2947,10 @@ void InstrumentClipView::adjustVelocity(std::span<const project::NoteSpan> notes
 	if (changes_velocity) {
 		deluge::edits::SetNoteParams edit{notes, {.param = project::NoteParam::VELOCITY, .offset = velocityChange}};
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
-		if (deluge::edits::apply(
-		        ctx, edit,
-		        deluge::edits::StepOpening{.type = ActionType::NOTE_EDIT, .addition = ActionAddition::ALLOWED})
+		if (deluge::edits::apply(ctx, edit,
+		                         deluge::edits::StepOpening{.type = ActionType::NOTE_EDIT,
+		                                                    .addition = ActionAddition::ALLOWED,
+		                                                    .require_step = true})
 		    != Error::NONE) {
 			return;
 		}
@@ -3171,9 +3172,10 @@ void InstrumentClipView::adjust_note_params(std::span<const project::NoteSpan> n
 	if (changes) {
 		deluge::edits::SetNoteParams edit{notes, change};
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
-		if (deluge::edits::apply(
-		        ctx, edit,
-		        deluge::edits::StepOpening{.type = ActionType::NOTE_EDIT, .addition = ActionAddition::ALLOWED})
+		if (deluge::edits::apply(ctx, edit,
+		                         deluge::edits::StepOpening{.type = ActionType::NOTE_EDIT,
+		                                                    .addition = ActionAddition::ALLOWED,
+		                                                    .require_step = true})
 		    != Error::NONE) {
 			return;
 		}
@@ -3811,7 +3813,8 @@ std::optional<int32_t> InstrumentClipView::adjust_row_param(project::RowAddress 
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
 		const deluge::edits::StepOpening opening{
 		    .type = ActionType::NOTE_EDIT,
-		    .addition = in_row_editor ? ActionAddition::ALLOWED : ActionAddition::ALLOWED_ONLY_IF_NO_TIME_PASSED};
+		    .addition = in_row_editor ? ActionAddition::ALLOWED : ActionAddition::ALLOWED_ONLY_IF_NO_TIME_PASSED,
+		    .require_step = true};
 		if (const Error error = deluge::edits::apply(ctx, edit, opening); error != Error::NONE) {
 			if (error == Error::INSUFFICIENT_RAM) {
 				display->displayError(error);

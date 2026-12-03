@@ -161,7 +161,22 @@ std::expected<Inverse, Error> SetRowsNotes::apply(Context& ctx) {
 	if (rows_.empty()) {
 		return make_inverse<SetRowsNotes>(clip_);
 	}
-	// Every row first: refused, nothing has changed
+	// Every row first, before any is made: a gone kit row, or a gone row whose y is held, refuses with nothing changed
+	::InstrumentClip* clip = bridge::instrument_clip_at(ctx.song, project::ClipId{clip_.clip_id});
+	if (clip == nullptr) {
+		return std::unexpected(Error::BUG);
+	}
+	for (const Row& row : rows_) {
+		if (bridge::row_target(ctx.song,
+		                       project::NoteRowAddress{.clip = project::ClipId{clip_.clip_id}, .row = row.id})) {
+			continue;
+		}
+		const bool y_taken = clip->getNoteRowForYNote(row.y) != nullptr
+		                     || std::ranges::count(rows_, row.y, &Row::y) > 1; // two gone rows made at one y
+		if (row.kit || y_taken) {
+			return std::unexpected(Error::BUG);
+		}
+	}
 	std::vector<bridge::RowTarget> targets;
 	targets.reserve(rows_.size());
 	for (const Row& row : rows_) {

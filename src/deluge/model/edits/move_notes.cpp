@@ -70,10 +70,9 @@ std::expected<Inverse, Error> MoveNotes::apply(Context& ctx) {
 			}
 		}
 	}
+	// No room for the snapshot leaves the inverse empty: the move goes ahead and the history is marked broken
 	Inverse inverse = SetRowsNotes::of(*clip, ids);
-	if (!inverse) {
-		inverse = make_inverse<SetRowsNotes>(clip_); // no room: the move goes ahead with nothing to undo it
-	}
+	auto* rows = inverse ? static_cast<SetRowsNotes*>(inverse.get()) : nullptr;
 
 	NoteRecordsByEdit quiet; // the snapshot restores the notes; their MPE records into ctx.step
 	std::vector<Moving> moving;
@@ -110,7 +109,6 @@ std::expected<Inverse, Error> MoveNotes::apply(Context& ctx) {
 		}
 	}
 	// Then onto the destination rows, made where the clip has none
-	auto& rows = static_cast<SetRowsNotes&>(*inverse);
 	for (Moving& taken : moving) {
 		NoteRow* to = clip->getNoteRowForYNote(taken.to_y);
 		if (to == nullptr) {
@@ -121,8 +119,8 @@ std::expected<Inverse, Error> MoveNotes::apply(Context& ctx) {
 			if (to == nullptr) {
 				continue;
 			}
-			if (const std::optional<project::NoteRowId> id = to->row_id()) {
-				rows.add({.id = *id, .y = taken.to_y, .kit = false, .notes = {}}); // undo empties the row it made
+			if (const std::optional<project::NoteRowId> id = to->row_id(); id && rows != nullptr) {
+				rows->add({.id = *id, .y = taken.to_y, .kit = false, .notes = {}}); // undo empties the row it made
 			}
 		}
 		alignas(ModelStackWithNoteRow) char memory[MODEL_STACK_MAX_SIZE];

@@ -40,7 +40,8 @@ private:
 };
 
 /// @brief Puts back the oldest notes of every row run in @p step except those of @p rows, the records kept: a quantize
-///        turn that no longer reaches a row an earlier turn of its run did leaves that row as it was.
+///        turn that no longer reaches a row an earlier turn of its run did leaves that row as it was. A nudge's run in
+///        the same NOTE_NUDGE step goes back too, as the whole step's partial undo before it did.
 void restore_runs_except(Context& ctx, const Action& step, std::span<const project::NoteRowAddress> rows);
 
 } // namespace deluge::edits

@@ -1369,9 +1369,9 @@ void noteValueTarget(Song* song) {
 	}
 	const auto row = [&] { return clip->find_row(address->row); };
 	const deluge::project::NoteSpan span{.row = *address, .pos = static_cast<uint32_t>(row()->notes[0].pos)};
-	const auto turn_notes = [&](deluge::project::NoteParam param, int32_t offset) {
+	const auto turn_notes = [&](deluge::project::NoteParam param, int32_t offset, int32_t detents = 2) {
 		display->cancelPopup();
-		for (int32_t detent = 0; detent < 2; detent++) {
+		for (int32_t detent = 0; detent < detents; detent++) {
 			instrumentClipView.change_notes({&span, 1},
 			                                deluge::project::NoteParamChange{.param = param, .offset = offset});
 		}
@@ -1389,6 +1389,30 @@ void noteValueTarget(Song* song) {
 	check(row()->notes[0].getVelocity() == velocity, "note velocity: undone");
 	revert_checked(AFTER, false, false);
 	check(row()->notes[0].getVelocity() == velocity + delta, "note velocity: redone");
+
+	revert_checked(BEFORE, false, false);
+
+	// A held turn of several changing detents: one step, its inverse merged, one undo back to before the turn
+	actionLogger.deleteAllLogs();
+	turn_notes(deluge::project::NoteParam::VELOCITY, delta / 5, 4);
+	check(row()->notes[0].getVelocity() == velocity + 3 * (delta / 5), "note velocity run: three detents change it");
+	check(undo_steps() == 1, "note velocity run: one step");
+	const Action* run = actionLogger.firstAction[BEFORE];
+	int32_t records = 0;
+	for (const Consequence* c = run != nullptr ? run->firstConsequence : nullptr; c != nullptr; c = c->next) {
+		records++;
+	}
+	check(records == 1, "note velocity run: the turns' inverses merged into one");
+	revert_checked(BEFORE, false, false);
+	check(row()->notes[0].getVelocity() == velocity, "note velocity run: one undo back to before the turn");
+
+	// No step can open (the arrangement records): the turn is refused, nothing changed
+	actionLogger.deleteAllLogs();
+	const RecordingMode recording = playbackHandler.recording;
+	playbackHandler.recording = RecordingMode::ARRANGEMENT;
+	turn_notes(deluge::project::NoteParam::VELOCITY, delta);
+	playbackHandler.recording = recording;
+	check(row()->notes[0].getVelocity() == velocity, "note velocity: refused when no step can open");
 
 	// A probability turn on the held note
 	actionLogger.deleteAllLogs();
@@ -1453,8 +1477,10 @@ void noteValueTarget(Song* song) {
 		display->cancelPopup();
 		(void)instrumentClipView.change_row(at, up);
 		(void)instrumentClipView.change_row(at, up);
+		(void)instrumentClipView.change_row(at, up); // a further turn, on the row the last one made
 		display->cancelPopup();
 		check(clip->getNoteRowForYNote(pitch) != nullptr, "pitch row value: the row is made");
+		check(undo_steps() == 1, "pitch row value: the run is one step");
 		check(newest_step_by_edits(), "pitch row value: the step holds the Edit's inverse, no record of the engine's");
 		revert_checked(BEFORE, false, false);
 		check(clip->getNoteRowForYNote(pitch) == nullptr, "pitch row value: undo takes the made row away");
@@ -1878,6 +1904,43 @@ void clipClearTarget(Song* song) {
 	check(totalNotes(clip) == cleared, "paste-clear: redo clears them again");
 	revert_checked(BEFORE, false, false);
 	actionLogger.deleteAllLogs();
+
+	// A drum's overwriting paste: its row's area cleared, then the paste into the cleared area, one step; one undo back
+	{
+		NoteRow* row = nullptr;
+		for (NoteRow& r : clip->noteRows) {
+			if (r.notes.size() >= 2) {
+				row = &r;
+				break;
+			}
+		}
+		const std::optional<deluge::project::NoteRowAddress> address =
+		    row != nullptr ? deluge::bridge::address_of(*clip, *row) : std::nullopt;
+		if (address) {
+			const std::vector<int32_t> original = notePositions(row);
+			actionLogger.deleteAllLogs();
+			Action* paste_step = actionLogger.getNewAction(ActionType::NOTES_PASTE, ActionAddition::NOT_ALLOWED);
+			deluge::edits::ClearRowArea clear_row{*address, 0, clip->loopLength()};
+			check(apply_checked(ctx, clear_row, paste_step) == Error::NONE,
+			      "drum paste-clear: the row's area clear applies");
+			check(clip->find_row(address->row)->notes.empty(), "drum paste-clear: the row's notes in the area go");
+			CopiedNoteRow copied;
+			copied.numNotes = 1;
+			copied.notes = (Note*)deluge::memory::alloc_sdram(sizeof(Note));
+			new (copied.notes) Note();
+			copied.notes[0].pos = 0;
+			copied.notes[0].setLength(1);
+			copied.notes[0].setVelocity(64);
+			copied.notes[0].setProbability(deluge::project::kProbabilityValueCount);
+			deluge::edits::PasteNoteRow paste{*address, copied, 1.0f, clip->loopLength()};
+			check(apply_checked(ctx, paste, paste_step) == Error::NONE, "drum paste-clear: the paste applies");
+			check(newest_step_by_edits(), "drum paste-clear: the step holds Edits' inverses, no note record");
+			revert_checked(BEFORE, false, false);
+			check(notePositions(clip->find_row(address->row)) == original,
+			      "drum paste-clear: one undo restores the row as it was");
+			actionLogger.deleteAllLogs();
+		}
+	}
 
 	// An audio clip's clear: its sample goes, and undo brings it back
 	for (Clip* cl : song->live.clips.session_clips) {

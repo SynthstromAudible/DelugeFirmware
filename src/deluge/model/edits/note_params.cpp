@@ -197,6 +197,20 @@ void for_each_copy(NoteRow& row, int32_t loop_length, uint32_t wrap, int32_t pos
 	}
 }
 
+/// @brief The inverse of a turn that joins a run already in @p step under @p key and @p scope: the run keeps its
+///        oldest state, so this turn needs no snapshot of its own (the step discards it as it merges).
+/// @return That stand-in, or an empty Inverse when no such run is open.
+Inverse merging_stub(const Context& ctx, project::ClipId clip, MergeKey key, uint64_t scope) {
+	if (ctx.step == nullptr || run_in_step(*ctx.step, key, scope) == nullptr) {
+		return Inverse{};
+	}
+	Inverse stub = make_inverse<SetRowsNotes>(project::ClipAddress{std::to_underlying(clip)});
+	if (stub) {
+		static_cast<SetRowsNotes&>(*stub).merges_as(key, scope);
+	}
+	return stub;
+}
+
 uint64_t mix(uint64_t hash, uint64_t value) {
 	return (hash ^ value) * 1099511628211ULL;
 }
@@ -334,13 +348,16 @@ std::expected<Inverse, Error> SetNoteParams::apply(Context& ctx) {
 			return std::unexpected(Error::BUG); // no note to turn
 		}
 	}
-	std::vector<project::NoteRowId> rows;
-	for (const project::NoteSpan& span : notes_) {
-		rows.push_back(span.row.row);
-	}
-	Inverse inverse = SetRowsNotes::of(*clip, rows);
-	if (inverse) {
-		static_cast<SetRowsNotes&>(*inverse).merges_as(MergeKey::NOTE_PARAMS, merge_scope());
+	Inverse inverse = merging_stub(ctx, clip_id, MergeKey::NOTE_PARAMS, merge_scope());
+	if (!inverse) {
+		std::vector<project::NoteRowId> rows;
+		for (const project::NoteSpan& span : notes_) {
+			rows.push_back(span.row.row);
+		}
+		inverse = SetRowsNotes::of(*clip, rows);
+		if (inverse) {
+			static_cast<SetRowsNotes&>(*inverse).merges_as(MergeKey::NOTE_PARAMS, merge_scope());
+		}
 	}
 
 	const uint32_t wrap = clip->getWrapEditLevel();
@@ -397,10 +414,13 @@ std::expected<Inverse, Error> SetNoteVelocities::apply(Context& ctx) {
 	if (!target) {
 		return std::unexpected(Error::BUG);
 	}
-	const project::NoteRowId ids[] = {row_.row};
-	Inverse inverse = SetRowsNotes::of(*target->clip, ids);
-	if (inverse) {
-		static_cast<SetRowsNotes&>(*inverse).merges_as(MergeKey::NOTE_PARAMS, merge_scope());
+	Inverse inverse = merging_stub(ctx, row_.clip, MergeKey::NOTE_PARAMS, merge_scope());
+	if (!inverse) {
+		const project::NoteRowId ids[] = {row_.row};
+		inverse = SetRowsNotes::of(*target->clip, ids);
+		if (inverse) {
+			static_cast<SetRowsNotes&>(*inverse).merges_as(MergeKey::NOTE_PARAMS, merge_scope());
+		}
 	}
 	alignas(ModelStackWithNoteRow) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithNoteRow* stack = bridge::row_stack_of(memory, ctx.song, *target->clip, *target->row);
@@ -425,6 +445,9 @@ uint64_t SetNoteVelocities::merge_scope() const noexcept {
 }
 
 SetRowParams::SetRowParams(project::RowAddress row, RowChange change) : row_(row), change_(change) {
+	if (const auto* named = std::get_if<project::NoteRowAddress>(&row_)) {
+		scope_ = rows_scope(named->clip, {std::to_underlying(named->row)});
+	}
 }
 
 std::expected<Inverse, Error> SetRowParams::apply(Context& ctx) {
@@ -434,6 +457,7 @@ std::expected<Inverse, Error> SetRowParams::apply(Context& ctx) {
 		return std::unexpected(Error::BUG);
 	}
 	Inverse inverse;
+	bool made = false;
 	std::optional<project::NoteRowAddress> address;
 	if (const auto* named = std::get_if<project::NoteRowAddress>(&row_)) {
 		address = *named;
@@ -450,9 +474,10 @@ std::expected<Inverse, Error> SetRowParams::apply(Context& ctx) {
 			if (row == nullptr) {
 				return std::unexpected(Error::INSUFFICIENT_RAM);
 			}
+			made = true;
 			address = bridge::address_of(*clip, *row);
 			if (address) {
-				inverse = SetRowState::absent(*address, pitch);
+				inverse = SetRowState::absent(*address, pitch); // no room: empty, the history marked broken
 			}
 		}
 		else {
@@ -463,12 +488,19 @@ std::expected<Inverse, Error> SetRowParams::apply(Context& ctx) {
 	if (!target) {
 		return std::unexpected(Error::BUG);
 	}
-	if (!inverse) {
-		inverse = SetRowState::of(*target);
-	}
 	scope_ = rows_scope(address->clip, {std::to_underlying(address->row)});
-	if (inverse) {
-		static_cast<SetRowState&>(*inverse).merges_as(MergeKey::ROW_PARAMS, scope_);
+	if (!made) {
+		// A row that was there: a run on it already open keeps its oldest state; otherwise this turn's state is it
+		inverse = merging_stub(ctx, address->clip, MergeKey::ROW_PARAMS, scope_);
+		if (!inverse) {
+			inverse = SetRowState::of(*target);
+			if (inverse) {
+				static_cast<SetRowState&>(*inverse).merges_as(MergeKey::ROW_PARAMS, scope_);
+			}
+		}
+	}
+	else if (inverse) {
+		static_cast<SetRowState&>(*inverse).merges_as(MergeKey::ROW_PARAMS, scope_); // the made row's absence
 	}
 
 	NoteRow& row = *target->row;

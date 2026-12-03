@@ -117,6 +117,9 @@ struct StepOpening {
 	/// Join the newest step of this type only when it already holds this edit's run (its merge key and scope); else
 	/// close it and open another: a run of turns on one row or clip is one step, another row's or clip's its own.
 	bool join_same_scope_only = false;
+	/// Refuse the edit, with nothing changed, when no step can open (a menu is up, the arrangement records, no room): a
+	/// gesture that was never made without its undo.
+	bool require_step = false;
 };
 
 /// @brief As apply(Context&, ReversibleEdit&, Action*), opening the step after the take's values are committed.
