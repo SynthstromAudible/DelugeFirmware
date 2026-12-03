@@ -1,8 +1,9 @@
 # Pads held across a root-view switch. On the synth clip (notes on three rows, (2,1), (5,3) and (9,5)): CLIP opens the
 # automation overview and a pad selects LPF FREQUENCY; SELECT opens the sound menu over the param editor, and with an
 # edit pad (5,3) held a Select turn and a Horizontal turn are read, then a Select turn after the pad's release.
-# BACK leaves the menu and CLIP the view. Then an edit pad is held while an audition pad and the velocity shortcut (15,1) switch to the velocity editor, and released there; an audition pad is held through the shortcut and
-# through CLIP back to the clip view, and released there. Every snapshot has a 1 s window.
+# BACK leaves the menu and CLIP the view. Then an edit pad is held while an audition pad and the velocity shortcut
+# (15,1) switch to the velocity editor, and released there; an audition pad is held through the shortcut and through
+# CLIP back to the clip view, and released there. Every snapshot has a 1 s window.
 # card: content/bare.img
 100   snapshot boot
 1200  pad 2 1 down

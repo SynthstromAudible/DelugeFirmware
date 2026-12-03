@@ -1,11 +1,11 @@
 # The note editor in the instrument clip view, on a synth clip with notes on three rows (pads (2,1), (5,3) and (9,5)),
-# two notes side by side at (8,6) and (9,6), and one at (12,3). With the note at (5,3) held, SELECT opens the note editor
-# (NOTE EDITOR's VELO PROB ITER FILL page; SYNTH, KIT, MIDI and CV pick the item). Velocity, probability and iterance
-# are turned with the Select encoder, iterance through its presets into CUSTOM (SELECT enters the custom page, BACK
-# leaves it) and back to OFF, and fill toggled. The pad's release leaves the editor on the remembered note, which a turn
-# then edits. After BACK, X held + Horizontal zooms out so the two side-by-side notes share one square: held, the
-# blurred square opens the editor too; it holds its row's last notes, so the velocity turn there walks to the row's
-# end. Every snapshot has a 1 s window.
+# two notes side by side at (8,6) and (9,6), and one at (12,3). With the note at (5,3) held, SELECT opens the note
+# editor (NOTE EDITOR's VELO PROB ITER FILL page; SYNTH, KIT, MIDI and CV pick the item). Velocity, probability and
+# iterance are turned with the Select encoder, iterance through its presets into CUSTOM (SELECT enters the custom page,
+# BACK leaves it) and back to OFF, and fill toggled. The pad's release leaves the editor on the remembered note, which a
+# turn then edits. After BACK, X held + Horizontal zooms out so the two side-by-side notes share one square: held, the
+# blurred square opens the editor too; it holds its row's last notes, so the velocity turn there walks to the row's end.
+# Every snapshot has a 1 s window.
 # card: content/bare.img
 100   snapshot boot
 1200  pad 2 1 down
