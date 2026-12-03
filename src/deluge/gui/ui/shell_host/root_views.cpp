@@ -2,8 +2,6 @@
 #include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/shell_host.h"
-#include "gui/ui/shell_host_ui.h"
-#include "gui/ui/shell_runtime.h"
 #include "gui/ui/song_browsers.h"
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
@@ -14,7 +12,6 @@
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
 #include "gui/views/view.h"
-#include "hid/display/display.h"
 #include "hid/led/indicator_leds.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
@@ -346,8 +343,9 @@ void open_performance_from_keyboard() {
 
 void open_track_name_scene(deluge::project::TrackId track) {
 	namespace rename = deluge::ui::scenes::rename;
+	// A CV track has no name to edit: the arranger's NAME shortcut passes it by.
 	::Output* const output = output_for(track);
-	if (output == nullptr) {
+	if (output == nullptr || output->type == OutputType::CV) {
 		return;
 	}
 	deluge::ui::scenes::menu::MenuContext ctx{};
@@ -357,18 +355,7 @@ void open_track_name_scene(deluge::project::TrackId track) {
 	rename::rename_scene().open(ctx);
 	const deluge::ui::shell::SceneId scene{.kind = rename::kRenameSceneKind,
 	                                       .arg = std::to_underlying(rename::TargetId::Output)};
-	if (isUIOpen(&shellHostUI)) {
-		(void)shellHostUI.shell().stack().push(scene);
-		deluge::gui::ui::ShellRuntime::armTickSoon();
-		return;
-	}
-	shellHostUI.setInitialScene(scene);
-	// As every guest opens: whatever popup legacy's display holds does not stay over the editor.
-	display->cancelPopup();
-	if (openUI(&shellHostUI)) {
-		// Legacy opens the editor over the view with no sound editor: its close saves no settings.
-		shellHostUI.markVisitWithoutEditor();
-	}
+	(void)open_guest_scene(scene);
 }
 
 void forgetRootViewOpens() {
@@ -376,6 +363,8 @@ void forgetRootViewOpens() {
 	host.pending = HostRootViews::Open::NONE;
 	host.pending_clip.reset();
 	host.pending_track.reset();
+	host.pending_instance_start = 0;
+	host.held = HostRootViews::Held{};
 	host.pending_entry = AutomationEntry{};
 }
 

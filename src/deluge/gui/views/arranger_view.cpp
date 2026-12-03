@@ -1307,22 +1307,21 @@ void ArrangerView::renderDisplay() {
 }
 
 /// enter clip view
-void ArrangerView::transitionToClipView(Clip& clip_ref, int32_t x, int32_t y, int32_t instance_start) {
+void ArrangerView::transitionToClipView(Clip& clip, int32_t x, int32_t y, int32_t instance_start) {
 
-	Clip* clip = &clip_ref;
 	// it should already be this clip, but if it ever isn't it would be a disaster
-	currentSong->setCurrentClip(clip);
+	currentSong->setCurrentClip(&clip);
 
 	currentSong->persistentView.lastClipInstanceEnteredStartPos = instance_start;
 
 	uint32_t xZoom = currentSong->persistentView.xZoom[NAVIGATION_ARRANGEMENT];
-	while ((xZoom >> 1) * kDisplayWidth >= clip->loopLength()) {
+	while ((xZoom >> 1) * kDisplayWidth >= clip.loopLength()) {
 		xZoom >>= 1;
 	}
 	currentSong->persistentView.xZoom[NAVIGATION_CLIP] = xZoom;
 
 	// If can see whole Clip at zoom level, set scroll to 0
-	if (xZoom * kDisplayWidth >= clip->loopLength()) {
+	if (xZoom * kDisplayWidth >= clip.loopLength()) {
 		currentSong->persistentView.xScroll[NAVIGATION_CLIP] = 0;
 	}
 
@@ -1333,7 +1332,7 @@ void ArrangerView::transitionToClipView(Clip& clip_ref, int32_t x, int32_t y, in
 			newScroll = 0;
 		}
 		else {
-			newScroll = (uint32_t)newScroll % (uint32_t)clip->loopLength();
+			newScroll = (uint32_t)newScroll % (uint32_t)clip.loopLength();
 			newScroll = (uint32_t)newScroll / (xZoom * kDisplayWidth) * (xZoom * kDisplayWidth);
 		}
 
@@ -1343,10 +1342,10 @@ void ArrangerView::transitionToClipView(Clip& clip_ref, int32_t x, int32_t y, in
 	currentUIMode = UI_MODE_EXPLODE_ANIMATION;
 
 	namespace host = deluge::gui::shell_host;
-	const deluge::project::ClipAddress address{clip->id()};
+	const deluge::project::ClipAddress address{clip.id()};
 	if (host::clip_destination(address) == host::ClipDestination::AUDIO_CLIP) {
 		// If no sample, just skip directly there
-		if (!((AudioClip*)clip)->sampleHolder.audioFile) {
+		if (!static_cast<AudioClip&>(clip).sampleHolder.audioFile) {
 			currentUIMode = UI_MODE_NONE;
 			changeRootUI(&audioClipView);
 
@@ -1354,7 +1353,7 @@ void ArrangerView::transitionToClipView(Clip& clip_ref, int32_t x, int32_t y, in
 		}
 		waveformRenderer.collapseAnimationToWhichRow = y;
 
-		PadLEDs::setupAudioClipCollapseOrExplodeAnimation((AudioClip*)clip);
+		PadLEDs::setupAudioClipCollapseOrExplodeAnimation(&static_cast<AudioClip&>(clip));
 	}
 	else {
 		PadLEDs::explodeAnimationYOriginBig = y << 16;
@@ -1369,7 +1368,7 @@ void ArrangerView::transitionToClipView(Clip& clip_ref, int32_t x, int32_t y, in
 	int64_t xStartBig = getSquareFromPos(instance_start + start) << 16;
 
 	int64_t clipLengthBig =
-	    ((uint64_t)clip->loopLength() << 16) / currentSong->persistentView.xZoom[NAVIGATION_ARRANGEMENT];
+	    ((uint64_t)clip.loopLength() << 16) / currentSong->persistentView.xZoom[NAVIGATION_ARRANGEMENT];
 
 	if (clipLengthBig) {
 		while (true) {
@@ -2421,7 +2420,8 @@ void ArrangerView::scrollFinished() {
 
 void ArrangerView::notifyPlaybackBegun() {
 	mustRedrawTickSquares = true;
-	if (currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION) {
+	if (currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION && yPressedEffective >= 0
+	    && yPressedEffective < kDisplayHeight && outputsOnScreen[yPressedEffective] != nullptr) {
 		deluge::gui::shell_host::end_track_audition_even_while_playing(track_of(*outputsOnScreen[yPressedEffective]));
 	}
 }

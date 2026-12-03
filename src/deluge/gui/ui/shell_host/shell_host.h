@@ -40,7 +40,10 @@ struct AcquireResult;
 
 namespace deluge::edits {
 class Edit;
-} // namespace deluge::edits
+}
+namespace deluge::ui::shell {
+struct SceneId;
+} // namespace deluge::ui::shell
 
 namespace deluge::gui::shell_host {
 
@@ -169,6 +172,12 @@ void forgetPendingSongActions();
 
 /// @brief The host's ViewActions: each the call the legacy opener it names makes on the root view.
 [[nodiscard]] deluge::ui::scenes::bind::ViewActions& view_actions();
+
+/// @brief Open @p scene, its context bound already: pushed over the open guest, or in a new guest over the view, as
+///        legacy opens a UI with no editor (its close saves no settings and leaves the UI mode alone); whatever popup
+///        legacy's display holds does not stay over it.
+/// @return Whether the scene came up; on false the caller unbinds what it bound for it.
+[[nodiscard]] bool open_guest_scene(const deluge::ui::shell::SceneId& scene);
 
 /// @brief The host's RootViews: each the call the audio clip view's own arm makes to leave the clip or open a menu.
 [[nodiscard]] deluge::ui::scenes::bind::RootViews& root_views();

@@ -131,6 +131,15 @@ describe arranger_root_views("scenes/arranger the arranger's audition and root s
 		                          static_cast<int32_t>(rename::TargetId::Output), "LEAD"));
 	});
 
+	it("opens no rename on a CV track, which has no name to edit", _ {
+		ar::Rig rig;
+		ar::LegacySide live{rig};
+		enter_arranger(live);
+		deluge::gui::shell_host::root_views().open_track_name(ar::track(3));
+		deluge::gui::shell_host::dispatchRootViewOpens();
+		expect(roots()).to_equal(std::string{"root a ui a"});
+	});
+
 	it("makes the session the root, holding the clip handed over at the pad pressed", _ {
 		ar::Rig rig;
 		ar::LegacySide live{rig};
