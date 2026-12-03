@@ -101,6 +101,11 @@ struct Steps {
 		s.push_back(diff::Step::turn(ne::kIdle, 0).then_wait(ms));
 		return *this;
 	}
+	/// @brief The song taken down for a fresh one (`ne::kSongSwap`).
+	Steps& swap_song() {
+		s.push_back(diff::Step::press(ne::kSongSwap, true));
+		return *this;
+	}
 };
 
 /// @brief The audition column and the mute column.
@@ -551,6 +556,13 @@ std::vector<LedgerCase> cases() {
 	               .group = G::QN,
 	               .song = K::SYNTH,
 	               .pending = true});
+	// QN6 (candidate): what the selection carries into the next song. Row 3 auditioned and let go selects it; the song
+	// is taken down for a fresh one; the digest's `sel` says which row the new song starts with selected.
+	out.push_back(
+	    {.c = {.name = "qn6_selection_into_next_song", .steps = Steps{}.pad(kAudition, 3).swap_song().idle(200).s},
+	     .group = G::QN,
+	     .song = K::SYNTH,
+	     .pending = true});
 	// QN4: the tempo encoder's quantize over an audition, the velocity shortcut into the automation view, and the
 	// audition released there.
 	out.push_back({.c = {.name = "qn4_quantize_audition_released_in_automation",

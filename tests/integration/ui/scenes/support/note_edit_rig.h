@@ -496,6 +496,10 @@ struct Rig {
 ///        passed with it.
 inline constexpr EncoderRole kIdle = EncoderRole::Count;
 
+/// @brief The song-swap step: a button no board has (`ButtonId::None`), pressed; the live side takes the song down
+///        and opens the case's first view on a fresh song of its kind.
+inline constexpr ButtonId kSongSwap = ButtonId::None;
+
 /// @brief Seconds pass between visits on the device, so whatever an earlier case armed has expired by the next.
 inline constexpr uint32_t kGapBetweenCasesMs = 10'000;
 
@@ -795,6 +799,13 @@ public:
 		UI* const ui = getCurrentUI();
 		switch (s.kind) {
 		case diff::Step::Kind::Button:
+			if (s.button == ButtonId::None) {
+				// No board has it (`kSongSwap`): the song is taken down for a fresh one, as a load or a clear does.
+				if (s.down) {
+					swap_song();
+				}
+				break;
+			}
 			session::legacy_hold(s.button, s.down);
 			if (s.button == ButtonId::Play) {
 				// The transport's own button, as the session rig's sides run it.
@@ -863,6 +874,15 @@ private:
 	static constexpr uint32_t kSamplesPerMs = 44;
 
 	void advance(uint32_t at_ms) const { AudioEngine::audioSampleTimer = base_samples_ + at_ms * kSamplesPerMs; }
+
+	/// @brief The song taken down as a song load takes it down (`ShellHostUI::uisTakenDown`), a fresh one of the
+	///        case's kind made current, and the case's first view opened on it.
+	void swap_song() {
+		shellHostUI.uisTakenDown();
+		rig_.reseed();
+		deluge::gui::ui::wireShellGuestServices();
+		open_start();
+	}
 
 	/// @brief The case's first view, opened as the app opens a root.
 	void open_start() {
