@@ -22,12 +22,10 @@
 #include "gui/views/session_root.h"
 #include "ui/scenes/session/session_scene.h"
 
+#include "gui/ui/shell_host/clip_frames.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/audio_clip_root.h"
-#include "gui/views/automation_view.h"
-#include "gui/views/instrument_clip_view.h"
-#include "gui/views/keyboard_root.h"
 #include "gui/waveform/waveform_renderer.h"
 #include "hid/led/pad_leds.h"
 #include "io/midi/device_specific/specific_midi_device.h"
@@ -41,6 +39,11 @@
 
 namespace {
 
+using deluge::gui::shell_host::clip_destination;
+using deluge::gui::shell_host::clip_transition_frame;
+using deluge::gui::shell_host::ClipDestination;
+using deluge::gui::shell_host::FrameUse;
+using deluge::project::ClipAddress;
 using deluge::ui::scenes::session::session_scene;
 
 /// @brief The clip's row on the rows layout's screen (`getClipPlaceOnScreen`): above or below it when off it.
@@ -112,24 +115,8 @@ void gridToClip(Clip* clip) {
 	currentUIMode = UI_MODE_EXPLODE_ANIMATION;
 	const int32_t clipX = std::clamp<int32_t>(gridColumn(clip->output), 0, kDisplayWidth);
 	const int32_t clipY = std::clamp<int32_t>(gridRow(clip->section()), 0, kDisplayHeight);
-	const bool onKeyboardScreen =
-	    clip->type == ClipType::INSTRUMENT && static_cast<InstrumentClip*>(clip)->onKeyboardScreen;
-	if (clip->onAutomationClipView && !onKeyboardScreen) {
-		PadLEDs::explodeAnimationYOriginBig = clipY << 16;
-		// The store is drawn before `AutomationView::opened`: the clip's context, not stale arranger automation.
-		automationView.onArrangerView = false;
-		automationView.navSysId = automationView.getNavSysId();
-		automationView.setAutomationParamType();
-		if (clip->type == ClipType::INSTRUMENT) {
-			instrumentClipView.recalculateColours();
-			instrumentClipView.fillOffScreenImageStores();
-		}
-		else {
-			PadLEDs::clearTransitionStoreOffScreenRows();
-		}
-		automationView.renderMainPads(0xFFFFFFFF, &PadLEDs::imageStore[1], &PadLEDs::occupancyMaskStore[1], false);
-	}
-	else if (clip->type == ClipType::AUDIO) {
+	const ClipAddress address{clip->id()};
+	if (clip_destination(address) == ClipDestination::AUDIO_CLIP) {
 		if (static_cast<AudioClip*>(clip)->sampleHolder.audioFile == nullptr) {
 			currentUIMode = UI_MODE_NONE; // no sample: straight there
 			changeRootUI(&audioClipView);
@@ -140,18 +127,8 @@ void gridToClip(Clip* clip) {
 	}
 	else {
 		PadLEDs::explodeAnimationYOriginBig = clipY << 16;
-		if (onKeyboardScreen) {
-			keyboardTransitionPads(&PadLEDs::imageStore[1], &PadLEDs::occupancyMaskStore[1], false);
-			std::memset(PadLEDs::occupancyMaskStore[0], 0, kDisplayWidth + kSideBarWidth);
-			std::memset(PadLEDs::occupancyMaskStore[kDisplayHeight + 1], 0, kDisplayWidth + kSideBarWidth);
-		}
-		else {
-			instrumentClipView.recalculateColours();
-			instrumentClipView.renderMainPads(0xFFFFFFFF, &PadLEDs::imageStore[1], &PadLEDs::occupancyMaskStore[1],
-			                                  false);
-			instrumentClipView.fillOffScreenImageStores();
-		}
 	}
+	(void)clip_transition_frame(address, FrameUse::EXPLODE);
 	PadLEDs::explodeAnimationXStartBig = clipX << 16;
 	PadLEDs::explodeAnimationXWidthBig = 1 << 16;
 	PadLEDs::recordTransitionBegin(kClipCollapseSpeed);
@@ -169,7 +146,8 @@ void gridToClip(Clip* clip) {
 /// @brief The grid's implode back from the current clip's view (`gridTransitionToSessionView`).
 void gridBack() {
 	Clip* const clip = getCurrentClip();
-	const bool audio = clip->type == ClipType::AUDIO && getCurrentUI() != &automationView;
+	const ClipAddress address{clip->id()};
+	const bool audio = clip_destination(address) == ClipDestination::AUDIO_CLIP;
 	if (audio && getCurrentAudioClip()->sampleHolder.audioFile == nullptr) {
 		changeRootUI(&sessionView); // no sample: straight back
 		std::memcpy(PadLEDs::imageStore, PadLEDs::image, sizeof(PadLEDs::image));
@@ -177,13 +155,7 @@ void gridBack() {
 		return;
 	}
 	currentUIMode = UI_MODE_IMPLODE_ANIMATION;
-	std::memcpy(PadLEDs::imageStore[1], PadLEDs::image, (kDisplayWidth + kSideBarWidth) * kDisplayHeight * sizeof(RGB));
-	std::memcpy(PadLEDs::occupancyMaskStore[1], PadLEDs::occupancyMask,
-	            (kDisplayWidth + kSideBarWidth) * kDisplayHeight);
-	if (clip->type == ClipType::INSTRUMENT
-	    && (getCurrentUI() == &instrumentClipView || getCurrentUI() == &automationView)) {
-		instrumentClipView.fillOffScreenImageStores();
-	}
+	(void)clip_transition_frame(address, FrameUse::IMPLODE);
 	const int32_t clipX = std::clamp<int32_t>(gridColumn(clip->output), 0, kDisplayWidth);
 	const int32_t clipY = std::clamp<int32_t>(gridRow(clip->section()), 0, kDisplayHeight);
 	if (audio) {
@@ -227,67 +199,28 @@ void sessionTransitionToViewForClip(Clip* clip) {
 		gridToClip(clip);
 		return;
 	}
-	const bool onKeyboardScreen =
-	    clip->type == ClipType::INSTRUMENT && static_cast<InstrumentClip*>(clip)->onKeyboardScreen;
-	// The keyboard comes first: a clip on it opens there, over its automation view.
-	if (clip->onAutomationClipView && !onKeyboardScreen) {
+	const ClipAddress address{clip->id()};
+	const ClipDestination destination = clip_destination(address);
+	if (destination != ClipDestination::AUDIO_CLIP) {
 		currentUIMode = UI_MODE_INSTRUMENT_CLIP_EXPANDING;
-		automationView.onArrangerView = false;
-		automationView.navSysId = automationView.getNavSysId();
-		automationView.setAutomationParamType();
-		// Store rows 1..kDisplayHeight are the clip's visible rows; rows 0 and kDisplayHeight + 1 the off-screen ones.
-		automationView.renderMainPads(0xFFFFFFFF, &PadLEDs::imageStore[1], &PadLEDs::occupancyMaskStore[1], false);
-		clip->renderSidebar(0xFFFFFFFF, &PadLEDs::imageStore[1], &PadLEDs::occupancyMaskStore[1]);
-		if (clip->type == ClipType::INSTRUMENT) {
-			instrumentClipView.fillOffScreenImageStores();
-		}
-		else {
-			PadLEDs::clearTransitionStoreOffScreenRows();
-		}
-		PadLEDs::numAnimatedRows = kDisplayHeight + 2;
+		(void)clip_transition_frame(address, FrameUse::EXPAND);
+		// The keyboard animates only its visible rows, from store row 0; the other views their off-screen rows too.
+		const bool keyboard = destination == ClipDestination::KEYBOARD;
+		PadLEDs::numAnimatedRows = keyboard ? kDisplayHeight : kDisplayHeight + 2;
 		for (int32_t y = 0; y < PadLEDs::numAnimatedRows; y++) {
 			PadLEDs::animatedRowGoingTo[y] = clipPlaceOnScreen;
-			PadLEDs::animatedRowGoingFrom[y] = y - 1;
+			PadLEDs::animatedRowGoingFrom[y] = keyboard ? y : y - 1;
 		}
 		PadLEDs::setupInstrumentClipCollapseAnimation(true);
+		if (keyboard) {
+			keyboardSidebarMorph(clipPlaceOnScreen);
+		}
 		// The clock starts once the stores are ready, so their setup does not eat into the animation.
 		PadLEDs::recordTransitionBegin(kClipCollapseSpeed);
 		PadLEDs::renderClipExpandOrCollapse();
 		if (clip->type == ClipType::INSTRUMENT) {
 			iterateAndCallSpecificDeviceHook(MIDICableUSBHosted::Hook::HOOK_ON_TRANSITION_TO_SESSION_VIEW);
 		}
-		return;
-	}
-	if (clip->type == ClipType::INSTRUMENT) {
-		currentUIMode = UI_MODE_INSTRUMENT_CLIP_EXPANDING;
-		if (onKeyboardScreen) {
-			// The keyboard animates only its visible rows, from store row 0.
-			keyboardTransitionPads(PadLEDs::imageStore, PadLEDs::occupancyMaskStore, true);
-			PadLEDs::numAnimatedRows = kDisplayHeight;
-			for (int32_t y = 0; y < PadLEDs::numAnimatedRows; y++) {
-				PadLEDs::animatedRowGoingTo[y] = clipPlaceOnScreen;
-				PadLEDs::animatedRowGoingFrom[y] = y;
-			}
-		}
-		else {
-			instrumentClipView.recalculateColours();
-			instrumentClipView.renderMainPads(0xFFFFFFFF, &PadLEDs::imageStore[1], &PadLEDs::occupancyMaskStore[1],
-			                                  false);
-			instrumentClipView.renderSidebar(0xFFFFFFFF, &PadLEDs::imageStore[1], &PadLEDs::occupancyMaskStore[1]);
-			instrumentClipView.fillOffScreenImageStores(); // after the scroll set above
-			PadLEDs::numAnimatedRows = kDisplayHeight + 2;
-			for (int32_t y = 0; y < PadLEDs::numAnimatedRows; y++) {
-				PadLEDs::animatedRowGoingTo[y] = clipPlaceOnScreen;
-				PadLEDs::animatedRowGoingFrom[y] = y - 1;
-			}
-		}
-		PadLEDs::setupInstrumentClipCollapseAnimation(true);
-		if (onKeyboardScreen) {
-			keyboardSidebarMorph(clipPlaceOnScreen);
-		}
-		PadLEDs::recordTransitionBegin(kClipCollapseSpeed);
-		PadLEDs::renderClipExpandOrCollapse();
-		iterateAndCallSpecificDeviceHook(MIDICableUSBHosted::Hook::HOOK_ON_TRANSITION_TO_SESSION_VIEW);
 		return;
 	}
 	AudioClip* const audio = getCurrentAudioClip();
@@ -310,7 +243,9 @@ void sessionTransitionToSessionView() {
 		return;
 	}
 	Clip* const clip = getCurrentClip();
-	if (clip->type == ClipType::AUDIO && getCurrentUI() != &automationView) {
+	const ClipAddress address{clip->id()};
+	const ClipDestination destination = clip_destination(address);
+	if (destination == ClipDestination::AUDIO_CLIP) {
 		AudioClip* const audio = getCurrentAudioClip();
 		if (audio == nullptr || audio->sampleHolder.audioFile == nullptr) {
 			std::memcpy(PadLEDs::imageStore, PadLEDs::image, sizeof(PadLEDs::image));
@@ -327,51 +262,18 @@ void sessionTransitionToSessionView() {
 		return;
 	}
 	const int32_t toRow = rowOnScreen(clip);
-	bool fromKeyboard = false;
-	if (getCurrentUI() == &automationView) {
-		// The automation collapse uses the instrument clip view's store: off-screen row, visible rows, off-screen row.
-		automationView.renderMainPads(0xFFFFFFFF, &PadLEDs::imageStore[1], &PadLEDs::occupancyMaskStore[1], false);
-		clip->renderSidebar(0xFFFFFFFF, &PadLEDs::imageStore[1], &PadLEDs::occupancyMaskStore[1]);
-		if (clip->type == ClipType::INSTRUMENT) {
-			instrumentClipView.fillOffScreenImageStores();
-		}
-		else {
-			PadLEDs::clearTransitionStoreOffScreenRows();
-		}
-		PadLEDs::numAnimatedRows = kDisplayHeight + 2;
-		for (int32_t y = 0; y < PadLEDs::numAnimatedRows; y++) {
-			PadLEDs::animatedRowGoingTo[y] = toRow;
-			PadLEDs::animatedRowGoingFrom[y] = y - 1;
-		}
+	// Drawn before the collapse's mode is set: the views draw nothing in it.
+	(void)clip_transition_frame(address, FrameUse::COLLAPSE);
+	const bool keyboard = destination == ClipDestination::KEYBOARD;
+	PadLEDs::numAnimatedRows = keyboard ? kDisplayHeight : kDisplayHeight + 2;
+	for (int32_t y = 0; y < PadLEDs::numAnimatedRows; y++) {
+		PadLEDs::animatedRowGoingTo[y] = toRow;
+		PadLEDs::animatedRowGoingFrom[y] = keyboard ? y : y - 1;
 	}
-	else if (getCurrentInstrumentClip()->onKeyboardScreen) {
-		fromKeyboard = true;
-		// The keyboard's collapse starts from the frame on the LEDs: drawing it again could change a sidebar colour.
-		std::memcpy(PadLEDs::imageStore, PadLEDs::image, sizeof(PadLEDs::image));
-		std::memcpy(PadLEDs::occupancyMaskStore, PadLEDs::occupancyMask, sizeof(PadLEDs::occupancyMask));
-		PadLEDs::numAnimatedRows = kDisplayHeight;
-		for (int32_t y = 0; y < kDisplayHeight; y++) {
-			PadLEDs::animatedRowGoingTo[y] = toRow;
-			PadLEDs::animatedRowGoingFrom[y] = y;
-		}
-	}
-	else {
-		instrumentClipView.renderMainPads(0xFFFFFFFF, &PadLEDs::imageStore[1], &PadLEDs::occupancyMaskStore[1], false);
-		instrumentClipView.renderSidebar(0xFFFFFFFF, &PadLEDs::imageStore[1], &PadLEDs::occupancyMaskStore[1]);
-		PadLEDs::numAnimatedRows = kDisplayHeight + 2;
-		for (int32_t y = 0; y < PadLEDs::numAnimatedRows; y++) {
-			PadLEDs::animatedRowGoingTo[y] = toRow;
-			PadLEDs::animatedRowGoingFrom[y] = y - 1;
-		}
-	}
-	// After the renders above, which draw nothing in this mode.
 	currentUIMode = UI_MODE_INSTRUMENT_CLIP_COLLAPSING;
 	PadLEDs::setupInstrumentClipCollapseAnimation(true);
-	if (fromKeyboard) {
+	if (keyboard) {
 		keyboardSidebarMorph(toRow);
-	}
-	if (getCurrentUI() == &instrumentClipView) {
-		instrumentClipView.fillOffScreenImageStores();
 	}
 	PadLEDs::recordTransitionBegin(kClipCollapseSpeed);
 	PadLEDs::renderClipExpandOrCollapse();

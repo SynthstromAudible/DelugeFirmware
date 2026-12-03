@@ -25,6 +25,7 @@
 #include "gui/ui/load/preset_acquirer.h"
 #include "gui/ui/load_browsers.h"
 #include "gui/ui/rename/rename_output_ui.h"
+#include "gui/ui/shell_host/clip_frames.h"
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
@@ -1932,31 +1933,9 @@ void ArrangerView::transitionToClipView(const InstanceView& clipInstance) {
 
 	currentUIMode = UI_MODE_EXPLODE_ANIMATION;
 
-	bool onKeyboardScreen = ((clip->type == ClipType::INSTRUMENT) && ((InstrumentClip*)clip)->onKeyboardScreen);
-
-	// when transitioning back to clip, if keyboard view is enabled, it takes precedent
-	// over automation and instrument clip views.
-	if (clip->onAutomationClipView && !onKeyboardScreen) {
-		PadLEDs::explodeAnimationYOriginBig = yPressedEffective << 16;
-
-		// Transition pre-render can happen before AutomationView::opened(). Force clip context so we don't
-		// accidentally render stale arranger automation state into the animation store.
-		automationView.onArrangerView = false;
-		automationView.navSysId = automationView.getNavSysId();
-		automationView.setAutomationParamType();
-
-		if (clip->type == ClipType::INSTRUMENT) {
-			instrumentClipView.recalculateColours();
-			// Automation view reuses instrument clip offscreen rows during explode animations.
-			instrumentClipView.fillOffScreenImageStores();
-		}
-		else {
-			PadLEDs::clearTransitionStoreOffScreenRows();
-		}
-
-		automationView.renderMainPads(0xFFFFFFFF, &PadLEDs::imageStore[1], &PadLEDs::occupancyMaskStore[1], false);
-	}
-	else if (clip->type == ClipType::AUDIO) {
+	namespace host = deluge::gui::shell_host;
+	const deluge::project::ClipAddress address{clip->id()};
+	if (host::clip_destination(address) == host::ClipDestination::AUDIO_CLIP) {
 		// If no sample, just skip directly there
 		if (!((AudioClip*)clip)->sampleHolder.audioFile) {
 			currentUIMode = UI_MODE_NONE;
@@ -1964,33 +1943,22 @@ void ArrangerView::transitionToClipView(const InstanceView& clipInstance) {
 
 			return;
 		}
-		else {
-			waveformRenderer.collapseAnimationToWhichRow = yPressedEffective;
+		waveformRenderer.collapseAnimationToWhichRow = yPressedEffective;
 
-			PadLEDs::setupAudioClipCollapseOrExplodeAnimation((AudioClip*)clip);
-		}
+		PadLEDs::setupAudioClipCollapseOrExplodeAnimation((AudioClip*)clip);
 	}
 	else {
 		PadLEDs::explodeAnimationYOriginBig = yPressedEffective << 16;
-
-		// If going to KeyboardView...
-		if (onKeyboardScreen) {
-			keyboardTransitionPads(&PadLEDs::imageStore[1], &PadLEDs::occupancyMaskStore[1], false);
-			memset(PadLEDs::occupancyMaskStore[0], 0, kDisplayWidth + kSideBarWidth);
-			memset(PadLEDs::occupancyMaskStore[kDisplayHeight + 1], 0, kDisplayWidth + kSideBarWidth);
-		}
-
-		// Or if just regular old InstrumentClipView
-		else {
-			instrumentClipView.recalculateColours();
-			instrumentClipView.renderMainPads(0xFFFFFFFF, &PadLEDs::imageStore[1], &PadLEDs::occupancyMaskStore[1],
-			                                  false);
-			instrumentClipView.fillOffScreenImageStores();
-		}
 	}
 
-	int32_t start = instrumentClipView.getPosFromSquare(0);
-	int32_t end = instrumentClipView.getPosFromSquare(kDisplayWidth);
+	// The clip was made current above, so it has a frame.
+	const std::optional<host::ClipFrame> frame = host::clip_transition_frame(address, host::FrameUse::EXPLODE);
+	if (!frame) {
+		currentUIMode = UI_MODE_NONE;
+		return;
+	}
+	const int32_t start = frame->window.start;
+	const int32_t end = frame->window.end;
 
 	int64_t xStartBig = getSquareFromPos(clipInstance.pos + start) << 16;
 
@@ -2013,7 +1981,7 @@ void ArrangerView::transitionToClipView(const InstanceView& clipInstance) {
 
 	PadLEDs::recordTransitionBegin(kClipCollapseSpeed);
 	PadLEDs::explodeAnimationDirection = 1;
-	if ((clip->type == ClipType::AUDIO) && !clip->onAutomationClipView) {
+	if (!frame->pads_drawn) {
 		PadLEDs::renderAudioClipExplodeAnimation(0);
 	}
 	else {
@@ -2027,16 +1995,14 @@ void ArrangerView::transitionToClipView(const InstanceView& clipInstance) {
 
 // Returns false if error
 bool ArrangerView::transitionToArrangementEditor() {
+	namespace host = deluge::gui::shell_host;
+	const deluge::project::ClipAddress address{getCurrentClip()->id()};
+	const bool audio = host::clip_destination(address) == host::ClipDestination::AUDIO_CLIP;
 
-	Sample* sample;
-
-	if (getCurrentClip()->type == ClipType::AUDIO && getCurrentUI() != &automationView) {
-
-		// If no sample, just skip directly there
-		if (!getCurrentAudioClip()->sampleHolder.audioFile) {
-			changeRootUI(&arrangerView);
-			return true;
-		}
+	// If no sample, just skip directly there
+	if (audio && !getCurrentAudioClip()->sampleHolder.audioFile) {
+		changeRootUI(&arrangerView);
+		return true;
 	}
 
 	Output* output = getCurrentOutput();
@@ -2046,18 +2012,14 @@ bool ArrangerView::transitionToArrangementEditor() {
 		return false;
 	}
 
-	int32_t start = instrumentClipView.getPosFromSquare(0);
-	int32_t end = instrumentClipView.getPosFromSquare(kDisplayWidth);
+	const std::optional<host::ClipFrame> frame = host::clip_transition_frame(address, host::FrameUse::IMPLODE);
+	if (!frame) {
+		return false;
+	}
+	const int32_t start = frame->window.start;
+	const int32_t end = frame->window.end;
 
 	currentUIMode = UI_MODE_IMPLODE_ANIMATION;
-
-	memcpy(PadLEDs::imageStore[1], PadLEDs::image, (kDisplayWidth + kSideBarWidth) * kDisplayHeight * sizeof(RGB));
-	memcpy(PadLEDs::occupancyMaskStore[1], PadLEDs::occupancyMask, (kDisplayWidth + kSideBarWidth) * kDisplayHeight);
-	// Both instrument and automation views need the offscreen instrument rows for a complete collapse into Arranger.
-	if (getCurrentClip()->type == ClipType::INSTRUMENT
-	    && (getCurrentUI() == &instrumentClipView || getCurrentUI() == &automationView)) {
-		instrumentClipView.fillOffScreenImageStores();
-	}
 
 	int32_t outputIndex = currentSong->getOutputIndex(output);
 	int32_t yDisplay = outputIndex - currentSong->persistentView.arrangementYScroll;
@@ -2070,7 +2032,7 @@ bool ArrangerView::transitionToArrangementEditor() {
 		yDisplay = kDisplayHeight - 1;
 	}
 
-	if (getCurrentClip()->type == ClipType::AUDIO && getCurrentUI() != &automationView) {
+	if (audio) {
 		waveformRenderer.collapseAnimationToWhichRow = yDisplay;
 
 		PadLEDs::setupAudioClipCollapseOrExplodeAnimation(getCurrentAudioClip());
