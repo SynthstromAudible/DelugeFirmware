@@ -243,12 +243,12 @@ void exitNoteModeBeforeClose() {
 	//     install `GlobalControls` (`gui/ui/shell_guest_services.cpp`). It cannot run during a
 	//     guest session today: its arm is reached only when the input-taking scene is a root scene,
 	//     `stack_.input_top().is_root()` (`GlobalControls::handle`). `Scene::is_root` defaults to false,
-	//     and neither `MenuScene` nor `LoadingScene` overrides it. The one
-	//     override that answers true, `AudioClipScene`, is
-	//     in the guest's registry but no production path pushes it onto the guest's stack. **A future
-	//     `is_root()` override on a scene the guest hosts would break this key**: Shift+Select over
-	//     that scene would re-root a note-mode session at `Settings`, and this function would skip the
-	//     note exit on close.
+	//     and no scene the guest pushes overrides it. The overrides that answer true are the root views'
+	//     scenes (audio clip, performance, keyboard, session), each hosted by its own root shell
+	//     (`gui/views/*_root.cpp`); no `Action::Kind::Push` names their kinds, so none reaches the guest's
+	//     stack. **A future `is_root()` override on a scene the guest hosts would break this key**:
+	//     Shift+Select over that scene would re-root a note-mode session at `Settings`, and this function
+	//     would skip the note exit on close, leaving the note editor's remembered notes in the session.
 	//   * A song swap resets the root to `Settings` (`MenuScene::on_model_changed`).
 	switch (modeForRoot(deluge::ui::scenes::menu_scene().menu_context().root)) {
 	case NoteModeKind::NoteEditor:
