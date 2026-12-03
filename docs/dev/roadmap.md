@@ -238,7 +238,7 @@ a later migration.
 | 3 | The note editing service (the shared base) | `NoteEditSession` behind a port; the legacy instrument clip and automation views and the menu's note editors use it; no view moves; declares the interfaces the three lanes code against | Done on `feat/note-edit-session` (D254; QN6 and QN8 accepted, QN7 fixed: Kate, 2026-12-03); the three lanes branch from it |
 | 4 | The instrument clip's edits behind ports | the note-param engine, nudge, quantize, copy/paste and patterns, Euclidean, kit row edits as Edits the legacy view calls | Unblocked: `feat/clip-note-edits`, D280-D289, QI1-QI19 |
 | 5 | The instrument clip view | `note_grid`, `accidental_rows`, `selection_pulse`, `row_blink`; the scene | Unblocked after 4: `feat/root-instrument-clip`, `FirstApp + 18`, D290-D299, QI20 on |
-| 6 | The automation view | `param_shortcut_overview`, the value editor, the context strategy, rename `MidiCc` | Unblocked: `FirstApp + 19`, D300-D319, QM |
+| 6 | The automation view | `param_shortcut_overview`, the value editor, the context strategy, rename `MidiCc` | In progress on `feat/root-automation` (branched from the note-edit session's merge; `FirstApp + 19`, D300-D319, QM1-QM3) |
 | 7 | Shell as root | `ShellHostUI` and the legacy root-view glue deleted | |
 
 Reserved numbers: the base takes D254-D259 (D254 used) and QN1-QN8 (all settled by Kate). The lanes (scene kinds from `FirstApp + 17`): arranger `+ 17`, D260-D279, QA; instrument clip `+ 18`, clip-note-edits D280-D289 / QI1-QI19, then root-instrument-clip D290-D299 / QI20+; automation `+ 19`, D300-D319, QM.
