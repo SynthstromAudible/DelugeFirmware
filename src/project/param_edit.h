@@ -235,10 +235,8 @@ struct RegionWriteResult {
 /// @param length                 Region length, in ticks.
 /// @param value                  The value to write.
 /// @param effectiveLength        Loop length (2147483647 for infinite/non-looping).
-/// @param interpolateLeftNode    The automation view's interpolation-before setting (false when not on the automation
-///                               view), already resolved by the caller.
-/// @param interpolateRightNode   The automation view's interpolation-after setting (false when not on the automation
-///                               view), already resolved by the caller.
+/// @param interpolateLeftNode    The write's ramp in: whether the node before the region ramps into it.
+/// @param interpolateRightNode   The write's ramp out: whether the region ramps out to the node after it.
 /// @param recordingLinearly      The Clip's getCurrentlyRecordingLinearly(); only consulted, inside homogenizeRegion,
 ///                               on an unlimited forward loop-wrap.
 /// @param clockActive            playbackHandler.isEitherClockActive().

@@ -237,6 +237,64 @@ describe region_interpolation("A lane's region write and the interpolation it is
 			    .to_equal(toggle, label);
 		}
 	});
+
+	it("keeps a ramp's joins around a pad pressed inside it, and steps the pad's own square", _ {
+		Run run;
+		run.tap(kLpfX, kLpfY);
+		expect(automationView.interpolation).to_be_true("the toggle is on");
+		const std::optional<project::ParamAddress> lpf = lpf_address();
+		expect(lpf.has_value()).to_be_true("the low-pass filter's lane");
+		if (!lpf) {
+			return;
+		}
+		run.feed(diff::Step::pad(2, 1, true));
+		run.feed(diff::Step::pad(10, 6, true));
+		run.feed(diff::Step::pad(10, 6, false));
+		run.feed(diff::Step::pad(2, 1, false));
+		const std::vector<project::ParamNode> ranged = nodes_of(*lpf);
+		const auto zoom = static_cast<int32_t>(currentSong->persistentView.xZoom[NAVIGATION_CLIP]);
+		constexpr int32_t kPressX = 6;
+		constexpr int32_t kNodeWidth = 3;
+		const int32_t square = kPressX * zoom;
+		// The ramp the range left over the pressed column: the last node before the square ramps into what follows.
+		std::optional<project::ParamNode> join_before;
+		for (const project::ParamNode& node : ranged) {
+			if (node.pos < square) {
+				join_before = node;
+			}
+		}
+		expect(join_before.has_value()).to_be_true("a node before the square:" + text_of(ranged));
+		if (!join_before) {
+			return;
+		}
+		expect(join_before->interpolated).to_be_true("the range ramps before the square:" + text_of(ranged));
+		run.tap(static_cast<uint8_t>(kPressX), 3);
+		const std::vector<project::ParamNode> pressed = nodes_of(*lpf);
+		const std::string label = std::format("ranged:{} pressed:{}", text_of(ranged), text_of(pressed));
+		// The pin before the square keeps the lane's join there.
+		const std::optional<project::ParamNode> pin = node_at(pressed, square - kNodeWidth);
+		expect(pin.has_value()).to_be_true(label);
+		if (pin) {
+			expect(pin->interpolated).to_equal(join_before->interpolated, label);
+		}
+		// The square's own nodes step: none from its start to its end ramps.
+		size_t in_square = 0;
+		for (const project::ParamNode& node : pressed) {
+			if (node.pos >= square && node.pos <= square + zoom) {
+				++in_square;
+				expect(node.interpolated).to_be_false(std::format("node at {}: {}", node.pos, label));
+			}
+		}
+		expect(in_square).to_be_greater_than(size_t{0}, label);
+		// Past the square, the lane keeps the ramp it had beyond the pressed column.
+		for (const project::ParamNode& node : pressed) {
+			if (node.pos > square + zoom && node.pos <= (kPressX + 2) * zoom) {
+				if (const std::optional<project::ParamNode> had = node_at(ranged, node.pos)) {
+					expect(node.interpolated).to_equal(had->interpolated, std::format("node at {}: {}", node.pos, label));
+				}
+			}
+		}
+	});
 });
 // clang-format on
 
