@@ -3,8 +3,8 @@
 ///
 /// Each case names the completeness-ledger row it closes (the ledger is kept beside the branch, not in the tree), the
 /// task that ports it, and the context it plays in, and runs with the song stopped and again playing. A case still
-/// pending its task plays into legacy alone, which shows its steps reach the view; the task that ports its row runs
-/// it against the scene. A case `main` decides (the velocity fold, and where `next`'s legacy draws what `main` does
+/// pending its task plays into legacy alone, opening on the view in its context; the task that ports its row runs it
+/// against the scene. A case `main` decides (the velocity fold, and where `next`'s legacy draws what `main` does
 /// not) names the parity-script snapshot recorded on `main` that it is compared with on the emulator, not with legacy.
 ///
 /// The examples after the cases pin `main`'s behaviour where a fix was proposed: a learned CC and the menu writing a
@@ -22,6 +22,7 @@
 #include "model/edits/param_address_for.h"
 #include "model/edits/set_param_value.h"
 #include "model/model_stack.h"
+#include "model/project_bridge/param_stack.h"
 #include "modulation/params/param_targets.h"
 #include "playback/playback_handler.h"
 #include "project/controller_mapping.h"
@@ -298,6 +299,32 @@ const std::vector<Gesture>& gestures() {
 	    {"held_pad_knob", 162, 12, kAll,
 	     [](K k) { return editor(k).down(6, 4).wait(600).turn(EncoderRole::GoldUpper, 2).up(6, 4); }},
 	    {"knob_no_pad", 163, 12, kAll, [](K k) { return editor(k).turn(EncoderRole::GoldUpper, 3); }},
+	    {"knob_no_pad_interp_off", 163, 12, kAll,
+	     [](K k) {
+		     return editor(k).then(interpolation_toggle()).turn(EncoderRole::GoldUpper, 3).then(interpolation_toggle());
+	     }},
+	    {"held_pad_knob_interp_off", 162, 12, kAll,
+	     [](K k) {
+		     return editor(k)
+		         .then(interpolation_toggle())
+		         .down(6, 4)
+		         .wait(600)
+		         .turn(EncoderRole::GoldUpper, 2)
+		         .up(6, 4)
+		         .then(interpolation_toggle());
+	     }},
+	    {"range_then_knobs_interp_off", 97, 12, kAll,
+	     [](K k) {
+		     return editor(k)
+		         .then(interpolation_toggle())
+		         .down(2, 1)
+		         .down(10, 6)
+		         .turn(EncoderRole::GoldLower, 3)
+		         .turn(EncoderRole::GoldUpper, -2)
+		         .up(10, 6)
+		         .up(2, 1)
+		         .then(interpolation_toggle());
+	     }},
 	    {"pad_selection_mode", 156, 12, kAll,
 	     [](K k) {
 		     return editor(k)
@@ -423,7 +450,7 @@ const std::vector<Gesture>& gestures() {
 	    {"select_push_menu", 40, 13, kAll, [](K k) { return editor(k).tap(ButtonId::SelectEnc).tap(ButtonId::Back); }},
 	    {"shift_select_push", 41, 13, kAll,
 	     [](K k) { return editor(k).chord(ButtonId::Shift, ButtonId::SelectEnc).tap(ButtonId::Back); }},
-	    {"menu_view", 11, 13, kSound,
+	    {"menu_view", 11, 13, kClips,
 	     [](K) { return menu_view().turn(EncoderRole::Select, 2).pad(4, 3).tap(ButtonId::Back); }},
 	    {"cable_lane_reentry", 8, 13, kSound,
 	     [](K) { return Steps{}.pad(kCableX, kCableY).tap(ButtonId::Clip).tap(ButtonId::Clip); }},
@@ -510,6 +537,10 @@ const std::vector<Gesture>& gestures() {
 	     [](K k) { return editor(k).pad(4, 3).tap(ButtonId::Clip).idle(600).tap(ButtonId::Back).idle(600); }},
 	    {"undo_from_overview", 42, 17, kAll,
 	     [](K k) { return editor(k).pad(4, 3).then(to_overview()).tap(ButtonId::Back); }},
+	    {"entry_from_clip_view", 18, 17, kClips,
+	     [](K) { return Steps{}.tap(ButtonId::Clip).idle(600).tap(ButtonId::Clip).idle(600); }},
+	    {"entry_from_keyboard", 18, 17, kAll & ~bit(K::AUDIO),
+	     [](K) { return Steps{}.tap(ButtonId::Keyboard).idle(100).tap(ButtonId::Keyboard).idle(600); }},
 	    {"type_changed_away", 2, 17, bit(K::SYNTH),
 	     [](K k) { return editor(k).tap(ButtonId::Clip).tap(ButtonId::Midi).tap(ButtonId::Clip); }},
 	    {"kit_selection_sets_affect_entire", 3, 11, bit(K::KIT_AFFECT_ENTIRE),
@@ -735,6 +766,13 @@ std::string run_name(std::string_view name, bool playing) {
 	return std::format("{} ({})", name, playing ? "playing" : "stopped");
 }
 
+/// @brief The cases `main` decides whose snapshot the parity scripts do not take yet: the note editor's and the
+///        fold's tasks add each one, and any other case must name its snapshot.
+constexpr std::array kAwaitingSnapshot{
+    std::string_view{"note_blurred_adjust"}, std::string_view{"fold_toggle_with_audition"},
+    std::string_view{"fold_empty_column"}, std::string_view{"fold_two_pads_one_column_fine_tune"},
+    std::string_view{"fold_ramp_rounding"}};
+
 /// @brief Whether the parity script @p emulator names (`<script>` or `<script>:<snapshot>`) exists and, when it names
 ///        a snapshot, takes it.
 bool emulator_snapshot_exists(std::string_view emulator) {
@@ -834,6 +872,32 @@ bool any_new_ramp(const std::vector<project::ParamNode>& before, const std::vect
 	});
 }
 
+/// @brief What a write changes: the lane's nodes and current value, the undo depth and the last step's type.
+struct Probe {
+	std::vector<project::ParamNode> nodes;
+	int32_t value = 0;
+	int32_t undo = 0;
+	int32_t last = -1;
+	[[nodiscard]] std::string log() const { return std::format("undo={} last={}", undo, last); }
+	[[nodiscard]] std::string text() const {
+		return std::format("value={} {} nodes:{}", value, log(), nodes_text(nodes));
+	}
+};
+
+/// @brief The lane @p address names, and the undo log, as they stand.
+Probe probe(const project::ParamAddress& address) {
+	Probe out{.nodes = nodes_of(address), .undo = ne::undo_steps()};
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	if (ModelStackWithAutoParam* stack = deluge::bridge::paramStackExact(*currentSong, address, memory);
+	    stack != nullptr && stack->autoParam != nullptr) {
+		out.value = stack->autoParam->getCurrentValue();
+	}
+	if (const Action* last = actionLogger.firstAction[BEFORE]) {
+		out.last = static_cast<int32_t>(last->type);
+	}
+	return out;
+}
+
 /// @brief The CC the examples learn onto the low-pass filter, and its channel.
 constexpr uint8_t kLearnedCc = 21;
 constexpr uint8_t kLearnedChannel = 0;
@@ -895,18 +959,25 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 
 	it("ties every case main decides to a snapshot recorded on main", _ {
 		size_t decided = 0;
+		size_t awaiting_seen = 0;
 		for (const LedgerCase& lc : all_cases()) {
 			if (lc.main_decides()) {
 				++decided;
 				expect(emulator_snapshot_exists(lc.emulator)).to_be_true(lc.c.name + " -> " + std::string{lc.emulator});
+				const bool awaiting = std::ranges::find(kAwaitingSnapshot, lc.c.name) != kAwaitingSnapshot.end();
+				const bool names_snapshot = lc.emulator.find(':') != std::string_view::npos;
+				expect(names_snapshot).not_().to_equal(awaiting, lc.c.name + " names a snapshot unless it awaits one");
+				awaiting_seen += awaiting ? 1 : 0;
 			}
 		}
 		expect(decided).to_equal(main_cases().size());
+		expect(awaiting_seen).to_equal(kAwaitingSnapshot.size());
 	});
 
 	// A learned CC over the param editor, with nothing held and with pads held, after a ramped range: `main` writes no
 	// ramped node for it. The view's interpolation flags are reset after each of the editor's own writes, so the
-	// region write the model reads them in sees them off.
+	// region write the model reads them in sees them off. Each CC is checked to have written: the lane's value moves
+	// and the undo log takes a step or a different last step.
 	it("writes a learned CC over the param editor without a ramp, as main does", _ {
 		LegacyRun run{K::SYNTH};
 		run.feed(editor(K::SYNTH));
@@ -917,37 +988,34 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 		if (!lpf) {
 			return;
 		}
-		const std::vector<project::ParamNode> ranged = nodes_of(*lpf);
 		note_digest("learned: after the range", run.last.model);
+		const std::vector<project::ParamNode> ranged = nodes_of(*lpf);
 		expect(std::ranges::any_of(ranged, [](const project::ParamNode& n) { return n.interpolated; }))
 		    .to_be_true("the editor's range ramps");
 		learn_lpf();
-		for (const uint8_t value : {0, 127, 64}) {
+		// One CC, its write checked: the lane's nodes, value and the undo log before and after.
+		const auto cc = [&](std::string_view label, uint8_t value) {
+			const Probe before = probe(*lpf);
 			send_learned_cc(value);
-		}
+			run.settle(10);
+			const Probe after = probe(*lpf);
+			note_digest(std::format("learned: {}: {} -> {}", label, before.text(), after.text()), run.last.model);
+			expect(after.value).not_().to_equal(before.value, std::string{label} + ": the value moves");
+			expect(after.log()).not_().to_equal(before.log(), std::string{label} + ": the undo log takes it");
+			expect(any_new_ramp(before.nodes, after.nodes)).to_be_false(new_nodes(before.nodes, after.nodes));
+		};
+		// The knob's first CC places it and writes nothing; the next ones write, each after a step of another kind
+		// (a further CC with nothing between would join the open step).
+		send_learned_cc(0);
 		run.settle(10);
-		const std::vector<project::ParamNode> unheld = nodes_of(*lpf);
-		note_digest("learned: CC 0, 127, 64 with nothing held", run.last.model);
+		note_digest("learned: CC 0, nothing held, the knob placed", run.last.model);
+		cc("CC 127, nothing held", 127);
 		// Each held pad writes its own square (the editor's write) before the CC: compare from there.
 		run.feed(Steps{}.down(10, 6));
-		const std::vector<project::ParamNode> pad = nodes_of(*lpf);
-		send_learned_cc(100);
-		run.settle(10);
-		const std::vector<project::ParamNode> pad_cc = nodes_of(*lpf);
-		note_digest("learned: CC 100 with (10,6) held", run.last.model);
+		cc("CC 20 with (10,6) held", 20);
 		run.feed(Steps{}.down(12, 2).down(15, 2));
-		const std::vector<project::ParamNode> pads = nodes_of(*lpf);
-		send_learned_cc(20);
-		run.settle(10);
-		const std::vector<project::ParamNode> pads_cc = nodes_of(*lpf);
-		note_digest("learned: CC 20 with (10,6), (12,2) and (15,2) held", run.last.model);
+		cc("CC 100 with (10,6), (12,2) and (15,2) held", 100);
 		run.feed(Steps{}.up(15, 2).up(12, 2).up(10, 6));
-		note_digest("learned: the CC's new nodes, nothing held:" + new_nodes(ranged, unheld) + " | a pad held:" +
-		                new_nodes(pad, pad_cc) + " | three held:" + new_nodes(pads, pads_cc),
-		            "");
-		expect(any_new_ramp(ranged, unheld)).to_be_false(new_nodes(ranged, unheld));
-		expect(any_new_ramp(pad, pad_cc)).to_be_false(new_nodes(pad, pad_cc));
-		expect(any_new_ramp(pads, pads_cc)).to_be_false(new_nodes(pads, pads_cc));
 	});
 
 	// The same learned CC in the note editor over a held note: the note's region is the knobs' region, so the write
@@ -975,7 +1043,8 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 	});
 
 	// The menu's value over the param editor (the menu view), with nothing held, a pad held and a range held, after
-	// a ramped range: `main` writes no ramped node for it.
+	// a ramped range: `main` writes no ramped node for it. Each turn is checked to have written (the lane's value
+	// moves); the turns go down from the filter's open default, three detents at a time, clear of its floor.
 	it("writes the menu's value over the param editor without a ramp, as main does", _ {
 		LegacyRun run{K::SYNTH};
 		run.feed(editor(K::SYNTH).then(range()));
@@ -984,31 +1053,23 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 		if (!lpf) {
 			return;
 		}
-		const std::vector<project::ParamNode> ranged = nodes_of(*lpf);
 		run.feed(menu_view());
 		expect(automationView.onMenuView).to_be_true(run.last.model);
-		run.feed(Steps{}.turn(EncoderRole::Select, 3));
-		const std::vector<project::ParamNode> unheld = nodes_of(*lpf);
-		note_digest("menu: Select +3 with nothing held", run.last.model);
+		const auto turn = [&](std::string_view label) {
+			const Probe before = probe(*lpf);
+			run.feed(Steps{}.turn(EncoderRole::Select, -3));
+			const Probe after = probe(*lpf);
+			note_digest(std::format("menu: {}: {} -> {}", label, before.text(), after.text()), run.last.model);
+			expect(after.value).not_().to_equal(before.value, std::string{label} + ": the value moves");
+			expect(any_new_ramp(before.nodes, after.nodes)).to_be_false(new_nodes(before.nodes, after.nodes));
+		};
+		turn("Select -3, nothing held");
 		// Each held pad writes its own square (the editor's write) before the turn: compare from there.
-		run.feed(Steps{}.down(5, 3));
-		const std::vector<project::ParamNode> pad = nodes_of(*lpf);
-		run.feed(Steps{}.turn(EncoderRole::Select, -2));
-		const std::vector<project::ParamNode> pad_turned = nodes_of(*lpf);
-		note_digest("menu: Select -2 with (5,3) held", run.last.model);
+		run.feed(Steps{}.down(5, 3).wait(600));
+		turn("Select -3 with (5,3) held past the hold time");
 		run.feed(Steps{}.up(5, 3).down(8, 5).down(12, 5));
-		const std::vector<project::ParamNode> range_held = nodes_of(*lpf);
-		run.feed(Steps{}.turn(EncoderRole::Select, 2));
-		const std::vector<project::ParamNode> range_turned = nodes_of(*lpf);
-		note_digest("menu: Select +2 with (8,5) and (12,5) held", run.last.model);
-		run.feed(Steps{}.up(12, 5).up(8, 5));
-		note_digest("menu: the turns' new nodes, nothing held:" + new_nodes(ranged, unheld) + " | a pad held:" +
-		                new_nodes(pad, pad_turned) + " | a range held:" + new_nodes(range_held, range_turned),
-		            "");
-		expect(any_new_ramp(ranged, unheld)).to_be_false(new_nodes(ranged, unheld));
-		expect(any_new_ramp(pad, pad_turned)).to_be_false(new_nodes(pad, pad_turned));
-		expect(any_new_ramp(range_held, range_turned)).to_be_false(new_nodes(range_held, range_turned));
-		run.feed(Steps{}.tap(ButtonId::Back));
+		turn("Select -3 with (8,5) and (12,5) held");
+		run.feed(Steps{}.up(12, 5).up(8, 5).tap(ButtonId::Back));
 	});
 
 	// One pad's write is one undo step, and its lane is what one write of the same region makes: `main` writes the

@@ -94,18 +94,21 @@ struct Rig {
 	/// Whether the case's run plays from its start.
 	bool playing = false;
 
-	explicit Rig(SongKind k) : base(song_of(k)), kind(k) { configure(); }
+	explicit Rig(SongKind k) : base(song_of(k)), kind(k) { reseed(k); }
 
-	/// @brief A fresh song of @p k in place of the last, set up as the context opens on it.
+	/// @brief A fresh song of @p k in place of the last, set up as the context opens on it, in the order the live
+	///        side's entry sets it up: the song, the clip opening in the view, the arrangement, the audio clip made
+	///        current.
 	void reseed(SongKind k) {
 		kind = k;
 		configure();
 		base.reseed();
-		if (base.prepare != nullptr) {
-			base.prepare();
-		}
+		base.f.clip->onAutomationClipView = true;
 		if (base.start == ne::Start::ARRANGER) {
 			base.arrange_clip(*base.f.clip);
+		}
+		if (base.prepare != nullptr) {
+			base.prepare();
 		}
 	}
 
