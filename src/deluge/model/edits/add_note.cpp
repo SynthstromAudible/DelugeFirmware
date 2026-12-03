@@ -19,7 +19,7 @@ std::expected<Inverse, Error> AddNote::apply(Context& ctx) {
 	if (!target) {
 		return std::unexpected(Error::BUG);
 	}
-	Inverse inverse = SetRowNotes::of(*target);
+	Inverse inverse = SetRowNotes::for_run(ctx, *target);
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithNoteRow* stack = bridge::row_stack_of(memory, ctx.song, *target->clip, *target->row);
 	if (stack == nullptr) {

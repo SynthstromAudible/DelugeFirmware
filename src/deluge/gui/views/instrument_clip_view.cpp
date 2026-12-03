@@ -1785,14 +1785,20 @@ void InstrumentClipView::doubleClipLengthAction() {
 	}
 
 	// One step, which the view stamps with its zoom and scroll after (the step's view state)
+	const std::optional<deluge::project::ClipAddress> address = deluge::edits::clipAddressFor(*getCurrentClip());
+	if (!address) {
+		return;
+	}
 	Action* action = nullptr;
-	if (const std::optional<deluge::project::ClipAddress> address = deluge::edits::clipAddressFor(*getCurrentClip())) {
-		deluge::edits::Context clipCtx{*currentSong, currentSong->project};
-		deluge::edits::MultiplyClip multiplyEdit{*address};
-		(void)deluge::edits::apply(
-		    clipCtx, multiplyEdit,
-		    deluge::edits::StepOpening{.type = ActionType::CLIP_MULTIPLY, .addition = ActionAddition::NOT_ALLOWED},
-		    &action);
+	deluge::edits::Context clipCtx{*currentSong, currentSong->project};
+	deluge::edits::MultiplyClip multiplyEdit{*address};
+	const Error error = deluge::edits::apply(
+	    clipCtx, multiplyEdit,
+	    deluge::edits::StepOpening{.type = ActionType::CLIP_MULTIPLY, .addition = ActionAddition::NOT_ALLOWED},
+	    &action);
+	if (error != Error::NONE) {
+		display->displayError(error);
+		return;
 	}
 
 	zoomToMax(false);
@@ -6971,11 +6977,6 @@ void InstrumentClipView::commandQuantizeNotes(int8_t offset, NudgeMode nudgeMode
 
 	// Get the action in to which we should back up the current state
 	Action* action = actionLogger.getNewAction(ActionType::NOTE_NUDGE, ActionAddition::ALLOWED);
-	if (action) {
-		// XXX(sapphire): the old QUANTIZE_ALL code used quantizeAmount here instead, but I don't think anything
-		// reads this so it's probably fine?
-		action->offset = offset;
-	}
 
 	bool quantizeAll{false};
 	uint32_t nRows{0};
@@ -7099,16 +7100,23 @@ void InstrumentClipView::editNoteRepeat(int32_t offset) {
 	else {
 		editPadPresses[i].isBlurredSquare = true; // It's (probably) blurred now - better remember that.
 
-		// One step per run of turns on this row; a turn back to where the run began cancels it (offset is non-zero).
-		if (const std::optional<deluge::project::NoteRowAddress> address =
-		        deluge::edits::noteRowAddressFor(*modelStackWithNoteRow)) {
-			deluge::edits::Context noteCtx{*currentSong, currentSong->project};
-			deluge::edits::RepeatNoteEdit repeatEdit{*address,    offset,      squareStart,
-			                                         squareWidth, newNumNotes, currentClip->getWrapEditLevel()};
-			(void)deluge::edits::apply(noteCtx, repeatEdit,
-			                           deluge::edits::StepOpening{.type = ActionType::NOTE_REPEAT_EDIT,
-			                                                      .addition = ActionAddition::ALLOWED,
-			                                                      .join_same_scope_only = true});
+		// One step per run of turns on this square; a turn back to where the run began cancels it (offset is
+		// non-zero). A row that cannot be named has nothing to edit, and says nothing.
+		const std::optional<deluge::project::NoteRowAddress> address =
+		    deluge::edits::noteRowAddressFor(*modelStackWithNoteRow);
+		if (!address) {
+			return;
+		}
+		deluge::edits::Context noteCtx{*currentSong, currentSong->project};
+		deluge::edits::RepeatNoteEdit repeatEdit{*address,    offset,      squareStart,
+		                                         squareWidth, newNumNotes, currentClip->getWrapEditLevel()};
+		const Error error = deluge::edits::apply(noteCtx, repeatEdit,
+		                                         deluge::edits::StepOpening{.type = ActionType::NOTE_REPEAT_EDIT,
+		                                                                    .addition = ActionAddition::ALLOWED,
+		                                                                    .join_same_scope_only = true});
+		if (error != Error::NONE) {
+			display->displayError(error);
+			return;
 		}
 
 		// use current UI because this might be called from automation view note editor
@@ -7822,8 +7830,9 @@ justDisplayOldNumNotes:
 				return;
 			}
 			deluge::edits::Context noteCtx{*currentSong, currentSong->project};
-			deluge::edits::SetEuclideanEvents euclideanEdit{*address,          offset,          newNumNotes,
-			                                                numStepsAvailable, effectiveLength, squareWidth};
+			// The run's turns sum the real change in count: a clamped turn changes less than its offset
+			deluge::edits::SetEuclideanEvents euclideanEdit{*address,          newNumNotes - oldNumNotes, newNumNotes,
+			                                                numStepsAvailable, effectiveLength,           squareWidth};
 			Error error = deluge::edits::apply(noteCtx, euclideanEdit,
 			                                   deluge::edits::StepOpening{.type = ActionType::EUCLIDEAN_NUM_EVENTS_EDIT,
 			                                                              .addition = ActionAddition::ALLOWED,
@@ -7884,14 +7893,21 @@ void InstrumentClipView::rotateNoteRowHorizontally(ModelStackWithNoteRow* modelS
 		bool shiftSequenceAndMPE =
 		    ((currentUI != &automationView) || (currentUI == &automationView && automationView.inNoteEditor()));
 
-		if (const std::optional<deluge::project::NoteRowAddress> address =
-		        deluge::edits::noteRowAddressFor(*modelStack)) {
-			deluge::edits::Context noteCtx{*currentSong, currentSong->project};
-			deluge::edits::ShiftNoteRow shiftEdit{*address, shiftAmount, shiftAutomation, shiftSequenceAndMPE};
-			(void)deluge::edits::apply(noteCtx, shiftEdit,
-			                           deluge::edits::StepOpening{.type = ActionType::NOTEROW_HORIZONTAL_SHIFT,
-			                                                      .addition = ActionAddition::ALLOWED,
-			                                                      .join_same_scope_only = true});
+		// A row that cannot be named has nothing to rotate, and says nothing
+		const std::optional<deluge::project::NoteRowAddress> address = deluge::edits::noteRowAddressFor(*modelStack);
+		if (!address) {
+			return;
+		}
+		deluge::edits::Context noteCtx{*currentSong, currentSong->project};
+		deluge::edits::ShiftNoteRow shiftEdit{*address, shiftAmount, shiftAutomation, shiftSequenceAndMPE};
+		const Error error =
+		    deluge::edits::apply(noteCtx, shiftEdit,
+		                         deluge::edits::StepOpening{.type = ActionType::NOTEROW_HORIZONTAL_SHIFT,
+		                                                    .addition = ActionAddition::ALLOWED,
+		                                                    .join_same_scope_only = true});
+		if (error != Error::NONE) {
+			display->displayError(error);
+			return;
 		}
 
 		// Render change
@@ -7941,6 +7957,8 @@ void InstrumentClipView::editNoteRowLength(ModelStackWithNoteRow* modelStack, in
 		return;
 	}
 	deluge::edits::Context noteCtx{*currentSong, currentSong->project};
+	// Read before a revert below can move them
+	const std::pair<int32_t, bool> played{modelStack->getLastProcessedPos(), noteRow->hasIndependentPlayPos()};
 	// Lengthening into what this run of turns trimmed: the run is undone first, chopped notes and automation back
 	const bool resumed = deluge::edits::resume_trimmed_run(noteCtx, *address, newLength);
 	if (resumed
@@ -7952,13 +7970,13 @@ void InstrumentClipView::editNoteRowLength(ModelStackWithNoteRow* modelStack, in
 		}
 	}
 	else {
-		deluge::edits::SetNoteRowLength lengthEdit{*address, newLength};
-		if (deluge::edits::apply(noteCtx, lengthEdit,
-		                         deluge::edits::StepOpening{.type = ActionType::NOTEROW_LENGTH_EDIT,
-		                                                    .addition = ActionAddition::ALLOWED,
-		                                                    .join_same_scope_only = true})
-		    != Error::NONE) {
-			display->displayError(Error::INSUFFICIENT_RAM);
+		deluge::edits::SetNoteRowLength lengthEdit{*address, newLength, played};
+		const Error error = deluge::edits::apply(noteCtx, lengthEdit,
+		                                         deluge::edits::StepOpening{.type = ActionType::NOTEROW_LENGTH_EDIT,
+		                                                                    .addition = ActionAddition::ALLOWED,
+		                                                                    .join_same_scope_only = true});
+		if (error != Error::NONE) {
+			display->displayError(error);
 			if (resumed && playbackHandler.isEitherClockActive() && modelStack->song->isClipActive(clip)) {
 				noteRow->resumePlayback(modelStack, true);
 			}

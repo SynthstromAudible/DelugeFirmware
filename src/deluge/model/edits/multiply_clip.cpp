@@ -69,7 +69,7 @@ std::expected<Inverse, Error> UnmultiplyClip::apply(Context& ctx) {
 std::size_t UnmultiplyClip::memory_bytes() const noexcept {
 	std::size_t bytes = sizeof(*this) + rows_.capacity() * sizeof(RowNotes);
 	for (const RowNotes& row : rows_) {
-		bytes += row.notes.size() * sizeof(Note);
+		bytes += row.notes.capacity() * sizeof(Note);
 	}
 	return bytes;
 }

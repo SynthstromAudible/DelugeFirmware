@@ -32,11 +32,25 @@
 
 namespace deluge::edits {
 
-uint64_t row_scope(project::NoteRowAddress address) noexcept {
-	return (static_cast<uint64_t>(std::to_underlying(address.clip)) << 32) | std::to_underlying(address.row);
+uint64_t row_scope(project::NoteRowAddress address, uint32_t run_tag) noexcept {
+	const uint64_t row =
+	    (static_cast<uint64_t>(std::to_underlying(address.clip)) << 32) | std::to_underlying(address.row);
+	return run_tag == 0 ? row : (row * 0x9E3779B97F4A7C15ULL) ^ run_tag;
 }
 
-Inverse SetRowNotes::of(const bridge::RowTarget& target, bool with_length, std::optional<int32_t> run_offset) {
+Inverse SetRowNotes::for_run(Context& ctx, const bridge::RowTarget& target, bool with_length,
+                             std::optional<int32_t> run_offset, uint32_t run_tag) {
+	if (ctx.step != nullptr
+	    && run_in_step(*ctx.step, MergeKey::ROW_NOTES, row_scope(target.address, run_tag)) != nullptr) {
+		const bool kit = target.clip->output != nullptr && target.clip->output->type == OutputType::KIT;
+		return make_inverse<SetRowNotes>(target.address, target.y, kit, NoteVector{}, std::nullopt, run_offset,
+		                                 run_tag);
+	}
+	return of(target, with_length, run_offset, run_tag);
+}
+
+Inverse SetRowNotes::of(const bridge::RowTarget& target, bool with_length, std::optional<int32_t> run_offset,
+                        uint32_t run_tag) {
 	NoteVector notes;
 	try {
 		notes = target.row->notes;
@@ -50,12 +64,13 @@ Inverse SetRowNotes::of(const bridge::RowTarget& target, bool with_length, std::
 		ModelStackWithNoteRow* stack = bridge::row_stack_of(memory, *currentSong, *target.clip, *target.row);
 		length = stack != nullptr ? std::optional{stack->getLoopLength()} : std::nullopt;
 	}
-	return make_inverse<SetRowNotes>(target.address, target.y, kit, std::move(notes), length, run_offset);
+	return make_inverse<SetRowNotes>(target.address, target.y, kit, std::move(notes), length, run_offset, run_tag);
 }
 
 SetRowNotes::SetRowNotes(project::NoteRowAddress address, int32_t y, bool kit, NoteVector&& notes,
-                         std::optional<int32_t> length, std::optional<int32_t> run_offset)
-    : address_(address), y_(y), kit_(kit), notes_(std::move(notes)), length_(length), run_offset_(run_offset) {
+                         std::optional<int32_t> length, std::optional<int32_t> run_offset, uint32_t run_tag)
+    : address_(address), y_(y), kit_(kit), notes_(std::move(notes)), length_(length), run_offset_(run_offset),
+      run_tag_(run_tag) {
 }
 
 std::expected<Inverse, Error> SetRowNotes::apply(Context& ctx) {
@@ -100,15 +115,16 @@ std::expected<Inverse, Error> SetRowNotes::apply(Context& ctx) {
 	if (run_offset_) {
 		undone_offset = -*run_offset_;
 	}
-	return make_inverse<SetRowNotes>(address_, target->y, kit_, std::move(before), length_before, undone_offset);
+	return make_inverse<SetRowNotes>(address_, target->y, kit_, std::move(before), length_before, undone_offset,
+	                                 run_tag_);
 }
 
 std::size_t SetRowNotes::memory_bytes() const noexcept {
-	return sizeof(*this) + notes_.size() * sizeof(Note);
+	return sizeof(*this) + notes_.capacity() * sizeof(Note);
 }
 
 uint64_t SetRowNotes::merge_scope() const noexcept {
-	return row_scope(address_);
+	return row_scope(address_, run_tag_);
 }
 
 bool SetRowNotes::absorb(ReversibleEdit& newer) {

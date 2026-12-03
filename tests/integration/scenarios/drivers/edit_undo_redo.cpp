@@ -1285,6 +1285,27 @@ void turn_shift(Song* song, InstrumentClip* clip, NoteRow* row, int32_t index, i
 	(void)apply_checked(ctx, edit, turn_step(ActionType::NOTEROW_HORIZONTAL_SHIFT));
 }
 
+/// A repeat turn on the square [@p start, @p start + @p width) of @p row to @p count notes, as the gesture applies it.
+void turn_repeat(Song* song, InstrumentClip* clip, NoteRow* row, int32_t index, int32_t start, int32_t width,
+                 int32_t count, int32_t offset) {
+	alignas(ModelStackWithAutoParam) char mem[MODEL_STACK_MAX_SIZE]{};
+	ModelStackWithNoteRow* ms =
+	    setupModelStackWithTimelineCounter(mem, song, clip)->addNoteRow(clip->getNoteRowId(row, index), row);
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	deluge::edits::RepeatNoteEdit edit{
+	    address_or_none(*ms), offset, start, width, count, static_cast<uint32_t>(ms->getLoopLength())};
+	(void)apply_checked(ctx, edit, turn_step(ActionType::NOTE_REPEAT_EDIT));
+}
+
+/// The notes of @p row in [@p start, @p start + @p width).
+int32_t notes_in(NoteRow* row, int32_t start, int32_t width) {
+	int32_t count = 0;
+	for (const Note& note : row->notes) {
+		count += note.pos >= start && note.pos < start + width ? 1 : 0;
+	}
+	return count;
+}
+
 /// The number of undo steps.
 int32_t undo_steps() {
 	int32_t steps = 0;
@@ -1351,6 +1372,7 @@ void noteRunTarget(Song* song) {
 	turn_euclidean(song, clip, row, first, std::ssize(row->notes) + 1, 1);
 	turn_euclidean(song, clip, row, first, std::ssize(row->notes) - 1, -1);
 	check(undo_steps() == 0, "euclidean run: a turn and its opposite leave no step");
+	check(actionLogger.firstAction[AFTER] == nullptr, "euclidean run: and nothing to redo");
 	check(notePositions(row) == start, "euclidean run: and the row as it was");
 
 	// Another row's turn is a step of its own
@@ -1376,7 +1398,25 @@ void noteRunTarget(Song* song) {
 	turn_shift(song, clip, row, first, 3);
 	turn_shift(song, clip, row, first, -3);
 	check(undo_steps() == 0, "rotation run: a rotation and its opposite leave no step");
+	check(actionLogger.firstAction[AFTER] == nullptr, "rotation run: and nothing to redo");
 	check(notePositions(row) == unrotated, "rotation run: and the row as it was");
+
+	// Repeat runs are one square's: square A up, then square B (made 2 first, as setup) down is not A's run back
+	{
+		const int32_t a = row->notes[0].pos;
+		const int32_t b = row->notes[1].pos;
+		const int32_t width = (b - a) / 2;
+		const int32_t widthB = 8;
+		if (width >= 4) {
+			turn_repeat(song, clip, row, first, b, widthB, 2, 1);
+			actionLogger.deleteAllLogs();
+			turn_repeat(song, clip, row, first, a, width, 2, 1);
+			turn_repeat(song, clip, row, first, b, widthB, 1, -1);
+			check(notes_in(row, a, width) == 2, "repeat run: a turn on another square does not undo this square's");
+			check(undo_steps() == 2, "repeat run: each square's turns are a step of their own");
+			actionLogger.deleteAllLogs();
+		}
+	}
 
 	// A length run: shorter twice (trimming), then longer once, brings back what the second turn trimmed
 	actionLogger.deleteAllLogs();
@@ -1395,7 +1435,7 @@ void noteRunTarget(Song* song) {
 		}
 	}
 	check(notePositions(row) == expected, "length run: lengthening again brings back the notes the run trimmed");
-	check(undo_steps() <= 1, "length run: one step");
+	check(undo_steps() == 1, "length run: one step");
 	revert_checked(BEFORE, false, false);
 	check(notePositions(row) == whole, "length run: one undo returns the row whole");
 	actionLogger.deleteAllLogs();

@@ -78,9 +78,9 @@ Error apply_and_record(Context& ctx, ReversibleEdit& edit, Action* step, bool ma
 			    && actionLogger.firstAction[BEFORE] == step && holds_only(*step, target)) {
 				if (actionLogger.revert(BEFORE, true, false)) {
 					actionLogger.deleteLog(AFTER);
-				}
-				if (cancelled != nullptr) {
-					*cancelled = true;
+					if (cancelled != nullptr) {
+						*cancelled = true;
+					}
 				}
 			}
 			return Error::NONE;

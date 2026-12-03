@@ -21,7 +21,7 @@ std::expected<Inverse, Error> NudgeNote::apply(Context& ctx) {
 	if (!target) {
 		return std::unexpected(Error::BUG);
 	}
-	Inverse inverse = SetRowNotes::of(*target);
+	Inverse inverse = SetRowNotes::for_run(ctx, *target);
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithNoteRow* stack = bridge::row_stack_of(memory, ctx.song, *target->clip, *target->row);
 	if (stack == nullptr) {
@@ -30,9 +30,6 @@ std::expected<Inverse, Error> NudgeNote::apply(Context& ctx) {
 	NoteRecordsByEdit quiet; // the snapshot above restores the notes; automation still records into ctx.step
 	NoteRow* row = target->row;
 	InstrumentClip* clip = target->clip;
-	if (ctx.step != nullptr) {
-		ctx.step->offset = offset_;
-	}
 
 	// Distance to the next note must be read BEFORE the nudge (it feeds the note-row MPE move below).
 	const int32_t distanceTilNext = row->getDistanceToNextNote(intendedPos_, stack);

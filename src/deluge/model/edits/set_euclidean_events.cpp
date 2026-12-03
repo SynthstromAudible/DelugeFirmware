@@ -59,10 +59,7 @@ std::expected<Inverse, Error> SetEuclideanEvents::apply(Context& ctx) {
 		}
 	}
 
-	Inverse inverse = SetRowNotes::of(*target, false, offset_);
-	if (ctx.step != nullptr) {
-		ctx.step->offset = offset_;
-	}
+	Inverse inverse = SetRowNotes::for_run(ctx, *target, false, offset_);
 	NoteRecordsByEdit quiet;
 	// The MPE goes with the old notes; its records land in the step
 	ParamCollectionSummary* mpeParamsSummary = row->paramManager.getExpressionParamSetSummary();

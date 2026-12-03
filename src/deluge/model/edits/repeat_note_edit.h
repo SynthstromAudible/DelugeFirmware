@@ -28,12 +28,15 @@ public:
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
 	/// @return ROW_NOTES: a run of turns on one row keeps its oldest snapshot.
 	[[nodiscard]] std::optional<MergeKey> merge_key() const noexcept override { return MergeKey::ROW_NOTES; }
-	/// @return The row, packed with its clip.
+	/// @return The row and the held square: a run is one square's turns.
 	[[nodiscard]] uint64_t merge_scope() const noexcept override;
 	/// @return True: a turn and its opposite cancel the step, as the gesture always has.
 	[[nodiscard]] bool cancels_on_return() const noexcept override { return true; }
 
 private:
+	/// @return The tag that scopes a run to the held square (never 0).
+	[[nodiscard]] uint32_t square_tag() const noexcept { return static_cast<uint32_t>(squareStart_) + 1; }
+
 	project::NoteRowAddress address_;
 	int32_t offset_;
 	int32_t squareStart_;

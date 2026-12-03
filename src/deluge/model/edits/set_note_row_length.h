@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <expected>
 #include <optional>
+#include <utility>
 
 namespace deluge::edits {
 
@@ -14,7 +15,11 @@ class SetNoteRowLength final : public ReversibleEdit {
 public:
 	/// @param address   The row.
 	/// @param newLength Its new length, in ticks.
-	SetNoteRowLength(project::NoteRowAddress address, int32_t newLength) : address_(address), newLength_(newLength) {}
+	/// @param played    The row's play position and whether it had one of its own, as the gesture read them before
+	///                  resume_trimmed_run's revert could move them (none: read at apply).
+	SetNoteRowLength(project::NoteRowAddress address, int32_t newLength,
+	                 std::optional<std::pair<int32_t, bool>> played = std::nullopt)
+	    : address_(address), newLength_(newLength), played_(played) {}
 	/// @return SetRowNotes of the row's notes before, carrying the turn; Error::BUG for a row that is gone.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
 	/// @return Its own bytes: it holds no notes.
@@ -29,6 +34,7 @@ public:
 private:
 	project::NoteRowAddress address_;
 	int32_t newLength_;
+	std::optional<std::pair<int32_t, bool>> played_;
 };
 
 /// @brief [interaction] Lengthening into what an open run of length turns on this row trimmed: the run is undone,

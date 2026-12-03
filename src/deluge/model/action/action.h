@@ -143,8 +143,6 @@ public:
 
 	int32_t numClipStates;
 
-	int8_t offset; // Recorded for the purpose of knowing when we can do those "partial undos"
-
 private:
 	void recordParamChange(const deluge::project::ParamAddress& address, ModelStackWithAutoParam const* modelStack,
 	                       bool stealData);

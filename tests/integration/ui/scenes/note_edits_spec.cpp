@@ -96,6 +96,7 @@ describe note_edits("the note Edits and their inverses", ${
 		spec::add_note(f.clip, 62, 0, 12);
 		const NoteRowAddress address = row_address(f, 62);
 		const std::optional<deluge::bridge::RowTarget> target = deluge::bridge::row_target(*f.song, address);
+		expect(target.has_value()).to_equal(true);
 		if (!target) {
 			return;
 		}
@@ -118,6 +119,7 @@ describe note_edits("the note Edits and their inverses", ${
 		spec::add_note(f.clip, 62, 0, 12);
 		const NoteRowAddress address = row_address(f, 62);
 		const std::optional<deluge::bridge::RowTarget> target = deluge::bridge::row_target(*f.song, address);
+		expect(target.has_value()).to_equal(true);
 		if (!target) {
 			return;
 		}

@@ -53,8 +53,6 @@ Action::Action(ActionType newActionType) {
 	clipStates = nullptr;
 	numClipStates = 0;
 	creationTime = AudioEngine::audioSampleTimer;
-
-	offset = 0;
 }
 
 EnumStringMap<ActionType, 32> actionTypeMap{

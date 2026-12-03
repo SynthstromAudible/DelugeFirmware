@@ -31,9 +31,9 @@ std::expected<Inverse, Error> SetNoteRowLength::apply(Context& ctx) {
 	}
 	NoteRow* row = target->row;
 	const int32_t oldLength = stack->getLoopLength();
-	const int32_t oldPos = stack->getLastProcessedPos();
-	const bool hadIndependentPlayPosBefore = row->hasIndependentPlayPos();
-	Inverse inverse = SetRowNotes::of(*target, true, newLength_ - oldLength);
+	const int32_t oldPos = played_ ? played_->first : stack->getLastProcessedPos();
+	const bool hadIndependentPlayPosBefore = played_ ? played_->second : row->hasIndependentPlayPos();
+	Inverse inverse = SetRowNotes::for_run(ctx, *target, true, newLength_ - oldLength);
 	NoteRecordsByEdit quiet; // trimmed notes are in the snapshot; trimmed automation records into ctx.step
 	row->setLength(stack, newLength_, ctx.step, oldPos, hadIndependentPlayPosBefore); // might resume playback
 	return inverse;
@@ -59,9 +59,9 @@ bool resume_trimmed_run(Context& ctx, project::NoteRowAddress address, int32_t n
 		return false; // not lengthening into what the run trimmed
 	}
 	shouldResumePlaybackOnNoteRowLengthSet = false; // the revert's length changes resume nothing; the caller does
-	actionLogger.revert(BEFORE, false, false);
+	const bool reverted = actionLogger.revert(BEFORE, false, false);
 	shouldResumePlaybackOnNoteRowLengthSet = true;
-	return true;
+	return reverted;
 }
 
 } // namespace deluge::edits

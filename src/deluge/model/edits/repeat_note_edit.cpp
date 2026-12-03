@@ -11,7 +11,7 @@
 namespace deluge::edits {
 
 uint64_t RepeatNoteEdit::merge_scope() const noexcept {
-	return row_scope(address_);
+	return row_scope(address_, square_tag());
 }
 
 std::expected<Inverse, Error> RepeatNoteEdit::apply(Context& ctx) {
@@ -25,10 +25,7 @@ std::expected<Inverse, Error> RepeatNoteEdit::apply(Context& ctx) {
 		return std::unexpected(Error::BUG);
 	}
 	NoteRow* row = target->row;
-	Inverse inverse = SetRowNotes::of(*target, false, offset_);
-	if (ctx.step != nullptr) {
-		ctx.step->offset = offset_;
-	}
+	Inverse inverse = SetRowNotes::for_run(ctx, *target, false, offset_, square_tag());
 	NoteRecordsByEdit quiet;
 	row->editNoteRepeatAcrossAllScreens(squareStart_, squareWidth_, stack, ctx.step, wrapEditLevel_, newNumNotes_);
 	return inverse;
