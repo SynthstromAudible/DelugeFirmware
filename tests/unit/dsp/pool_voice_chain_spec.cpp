@@ -28,14 +28,18 @@
 #include "dsp/float/osc/blep_oscillator.h"
 #include "dsp/float/vca/vca.h"
 #include "synth/pool/blep_voice.h"
+#include "synth/pool/owned_pool.h"
 
 #include "pool_harness.h"
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <cppspec.hpp>
 #include <cstddef>
 #include <span>
 #include <tuple>
+#include <vector>
 
 #include "support/spec_main.h"
 
@@ -70,11 +74,83 @@ using Solo = pool_harness::Solo<BlepVoiceChain, kBlock>;
 	}
 }
 
+using Owned = OwnedPool<BlepVoiceChain, 8, kBlock>;
+using Voices = VoicePool<BlepVoiceChain, kBlock>;
+
+/// A saw at a steady pitch through one pool part, @p blocks blocks: @p hand(block, settings) may hand the part its own
+/// settings (true when it did), @p depth is the envelope's.
+template <class Hand>
+[[nodiscard]] std::vector<f32> owned_render(std::size_t blocks, const Hand& hand, f32 depth = 1.f) {
+	Owned pool{kBlepVoiceCosts};
+	pool.set_settings({NoSettings{}, NoSettings{},
+	                   AmpStage::SettingsT{.program = dsp::fp::Envelope::coefficients({.program = program(0)})}});
+	std::ignore = pool.note_on({.note = 60.f}, 1);
+	std::vector<f32> left(blocks * kBlock, 0.f);
+	std::vector<f32> right(blocks * kBlock, 0.f);
+	for (std::size_t b = 0; b < blocks; ++b) {
+		pool.render_into(
+		    kBlock,
+		    [&](const Voices::Part& /*part*/, Voices::Blocks& out, Voices::PartSettings& settings) {
+			    write_blocks(BlepVoiceControls{.frequency = 0.01f, .cutoff = 0.4f}, out);
+			    std::get<2>(out).depth = depth;
+			    settings.changed = hand(b, settings.settings);
+		    },
+		    [](const auto&) { return StereoGain{.left = 1.f, .right = 1.f}; },
+		    std::span{left}.subspan(b * kBlock, kBlock), std::span{right}.subspan(b * kBlock, kBlock));
+	}
+	return left;
+}
+/// The peak of @p y over block @p b.
+[[nodiscard]] f32 block_peak(const std::vector<f32>& y, std::size_t b) {
+	f32 top = 0.f;
+	for (std::size_t i = b * kBlock; i < (b + 1) * kBlock; ++i) {
+		top = std::max(top, std::abs(y[i]));
+	}
+	return top;
+}
+
 } // namespace
 
 // clang-format off
 describe pool_voice_chain_spec_body("BLEP voice pool stages", ${
 	dsp::fp::FlushToZero ftz;
+	it("lets a part take its own settings mid-note, from its phase", _ {
+		const auto keep = [](std::size_t, auto&) { return false; };
+		const auto lower = [](std::size_t b, auto& settings) {
+			if (b != 20) {
+				return false;
+			}
+			std::get<2>(settings).program = dsp::fp::Envelope::coefficients(
+			    {.program = dsp::fp::adsr(40.f, 300.f, 0.2f, 200.f, dsp::fp::Curves{})});
+			return true;
+		};
+		const std::vector<f32> a = owned_render(40, keep);
+		const std::vector<f32> b = owned_render(40, lower);
+		std::size_t differ = 0;
+		for (std::size_t i = 0; i < 20 * kBlock; ++i) {
+			differ += a[i] != b[i] ? 1 : 0;
+		}
+		expect(differ).to_equal(std::size_t{0});
+		// 300 samples of decay: sustain from block 11 on, 0.5 against 0.2
+		expect(block_peak(b, 35) / block_peak(a, 35)).to_be_within(0.02f).of(0.4f);
+	});
+
+	it("shapes by the envelope at depth 1 and passes the gain alone at depth 0", _ {
+		const auto keep = [](std::size_t, auto&) { return false; };
+		const std::vector<f32> deep = owned_render(30, keep, 1.f);
+		const std::vector<f32> flat = owned_render(30, keep, 0.f);
+		// Over windows a saw's cycle fits in: at depth 1 the sustain's half, at depth 0 the same level throughout
+		const auto window = [](const std::vector<f32>& y, std::size_t from) {
+			f32 top = 0.f;
+			for (std::size_t b = from; b < from + 5; ++b) {
+				top = std::max(top, block_peak(y, b));
+			}
+			return top;
+		};
+		expect(window(deep, 25) / window(flat, 25)).to_be_within(0.01f).of(0.5f);
+		expect(window(flat, 25) / window(flat, 15)).to_be_within(0.01f).of(1.f);
+	});
+
 	it("renders a part through the stages as the voice slice's Mono chain, bit for bit", _ {
 		const BlepVoiceControls controls{.frequency = 0.0137f, .width = 0.3f, .cutoff = 0.08f, .q = 1.8f, .gain = 0.7f};
 		for (std::size_t which = 0; which < 3; ++which) {

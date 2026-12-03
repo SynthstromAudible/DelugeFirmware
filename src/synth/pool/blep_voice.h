@@ -193,7 +193,8 @@ struct SvfStage {
 	}
 };
 
-/// @brief dsp::fp::Envelope into a gain as a pool stage: y = (x · e) · gain, as dsp::fp::Vca computes it.
+/// @brief dsp::fp::Envelope into a gain as a pool stage: y = (x · f) · gain, f = depth·e + (1 − depth): the envelope
+/// e exactly at depth 1 (as dsp::fp::Vca computes it), the gain alone at depth 0.
 /// @details The program is the sound's settings, copied into each part at note on, so a part keeps the program it
 /// started with; the gain (velocity folded in by the controls) is per block. The envelope runs through its runs as Poly
 /// runs it: split at the least run of the bank's lanes, so a lane is a scalar copy at the bank's split, and a part
@@ -210,12 +211,13 @@ struct AmpStage {
 	};
 	template <class V>
 	using CoefficientsT = Envelope::CoefficientsT<V>;
-	/// @brief The level after the envelope.
+	/// @brief The level after the envelope, and how deep the envelope shapes it.
 	template <class V>
 	struct BlockT {
-		V gain{}; ///< Linear.
+		V gain{};     ///< Linear.
+		V depth{1.f}; ///< 0 to 1: the envelope's share of the gain (an envelope matrix cable's depth).
 		// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name set_lane requires.
-		static constexpr auto fields = std::tuple{&BlockT::gain};
+		static constexpr auto fields = std::tuple{&BlockT::gain, &BlockT::depth};
 	};
 	template <class V>
 	using StateT = Envelope::StateT<V>;
@@ -267,13 +269,14 @@ struct AmpStage {
 	                        std::size_t m) {
 		dsp::kernel_ops::prepare_run<Envelope>(coefficients, state, m);
 	}
-	/// @brief One sample times the envelope, times the gain.
+	/// @brief One sample times the envelope at its depth, times the gain.
 	struct Stepper {
 		template <class V>
 		[[nodiscard, gnu::always_inline]] static V step(const CoefficientsT<V>& coefficients, const BlockT<V>& block,
 		                                                const dsp::EmptyBlock& prepared, StateT<V>& state, V x) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-			return (x * Envelope::template step<V>(coefficients, prepared, state)) * block.gain;
+			const V e = Envelope::template step<V>(coefficients, prepared, state);
+			return (x * ((block.depth * e) + (V{1.f} - block.depth))) * block.gain;
 		}
 	};
 	/// @brief Calls @p f with the stepper.

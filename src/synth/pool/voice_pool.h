@@ -228,6 +228,14 @@ public:
 		next_change_ = shared_due_ && next_change_ == Change::CROSSFADE ? Change::CROSSFADE : change;
 		shared_due_ = true;
 	}
+	/// @brief A part's own settings, which a controls callable that takes a third argument may set each block: when
+	/// `changed`, the part's stages with settings take `settings` before the block renders (an envelope from its
+	/// phase).
+	struct PartSettings {
+		Settings settings{};
+		bool changed = false;
+	};
+
 	/// @brief The sound's settings: a part takes the settings in effect at the edge that admits it (a note waiting for
 	/// that edge takes these); a held part keeps its own.
 	void set_settings(const Settings& settings) { settings_ = settings; }
@@ -266,7 +274,8 @@ public:
 	}
 
 	/// @brief Renders one block of @p n samples. See the class description for the edge's steps.
-	/// @param controls `controls(const Part&, Blocks&)`: fills a part's block controls.
+	/// @param controls `controls(const Part&, Blocks&)`: fills a part's block controls; or `controls(const Part&,
+	/// Blocks&, PartSettings&)`, which may also hand the part its own settings (PartSettings).
 	template <class Controls>
 	void render(std::size_t n, const Controls& controls) {
 		assert(n > 0 && n <= kMaxBlock);
@@ -970,12 +979,37 @@ private:
 			if (bank.part[k] == kEmpty) {
 				continue;
 			}
-			Blocks blocks{};
-			controls(std::as_const(parts_[bank.part[k]]), blocks);
-			[&]<std::size_t... I>(std::index_sequence<I...>) {
-				(put(std::get<I>(bank.block), k, std::get<I>(blocks)), ...);
-			}(std::index_sequence_for<Stages...>{});
+			take_controls(bank, k, std::as_const(parts_[bank.part[k]]), controls);
 		}
+	}
+
+	/// Lane @p k of @p bank, @p part 's, takes its block controls, and its own settings when the controls hand some.
+	template <class B, class Controls>
+	void take_controls(B& bank, std::size_t k, const Part& part, const Controls& controls) {
+		Blocks blocks{};
+		if constexpr (std::invocable<const Controls&, const Part&, Blocks&, PartSettings&>) {
+			PartSettings mine{.settings = settings_};
+			controls(part, blocks, mine);
+			if (mine.changed) {
+				[&]<std::size_t... I>(std::index_sequence<I...>) {
+					(
+					    [&] {
+						    if constexpr (has_settings<Stages>) {
+							    put(std::get<I>(bank.coefficients), k,
+							        coefficients_for<Stages>(std::get<I>(shared_), std::get<I>(mine.settings),
+							                                 part.on));
+						    }
+					    }(),
+					    ...);
+				}(std::index_sequence_for<Stages...>{});
+			}
+		}
+		else {
+			controls(part, blocks);
+		}
+		[&]<std::size_t... I>(std::index_sequence<I...>) {
+			(put(std::get<I>(bank.block), k, std::get<I>(blocks)), ...);
+		}(std::index_sequence_for<Stages...>{});
 	}
 
 	template <std::size_t I>
@@ -1261,11 +1295,7 @@ private:
 			}
 			entry_.ramping = false;
 			write_lane(entry_, 0, pending_[s]);
-			Blocks blocks{};
-			controls(std::as_const(part), blocks);
-			[&]<std::size_t... I>(std::index_sequence<I...>) {
-				(put(std::get<I>(entry_.block), 0, std::get<I>(blocks)), ...);
-			}(std::index_sequence_for<Stages...>{});
+			take_controls(entry_, 0, std::as_const(part), controls);
 			entry_.part[0] = static_cast<int16_t>(s);
 			const auto sink = sink_for(std::as_const(part));
 			render_bank(entry_, n - part.entry, sink, shared_);
