@@ -1213,9 +1213,11 @@ three rounds alternating with F2b's image (`74b7121d9`), n = 128, 2026-12-02:
   fused loop ran 17 to 23 more instructions a sample (Mono +22 %, Poly2 +40 %), so the hot render is forced inline
   and the old render is a function of its own. Inlined per width, the BLEP Poly4 bank runs 18 % faster than before.
 - **The warp Poly4 cases' +2 to +4 %** (`fp_pool_warp_4`, `_dire_4`, `_wt_4`) run fewer instructions; the cycles are
-  data-cache stalls (`fp_pool_warp_4`: 1,764 → 6,302 a block), from the bench pool's new place in the app's heap (the
-  `float_instrument` image has no room for it as a static beside the instrument), as an instrument's pools are. The
-  same code in the `float_instrument` image measures −4.6 %.
+  data-cache stalls (`fp_pool_warp_4`: 1,764 → 6,302 a block) from the image's layout, not the pool's code or place.
+  In an image of `fp_pool_warp_4` alone, with the pool moved through one cache way in 512-byte steps (a throwaway
+  sweep), it measured 253.9 to 256.2 (888 to 1,994 stalls a block) at every offset, at or below F2b's 256.23; the same
+  code in the `float_instrument` image measures −4.6 %. Choosing the pool's alignment would buy at most 1 %, and only
+  for one image's layout.
 - **A crossfade** (`fp_pool_warp_crossfade_{1,4}`: the sound edited every 8th block, PLAIN ↔ PLAIN_NO_FOLD, against
   the mean of the two steady cases, 521.67 and 240.08) costs 1.2 blocks of the steady sound with one part (79,000
   cycles) and 1.5 with four (185,000): the old render, the bank's copy and the restarted stages.
