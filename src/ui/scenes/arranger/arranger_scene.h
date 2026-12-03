@@ -23,8 +23,7 @@
 #include "ui/widgets/grid/columns.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/instance_row.h"
-#include "ui/widgets/grid/scroll_transition.h"
-#include "ui/widgets/grid/zoom_transition.h"
+#include "ui/widgets/grid/slides.h"
 #include "ui/widgets/oled/frame.h"
 
 #include <array>
@@ -120,8 +119,9 @@ public:
 	///        play cursor while it should, then the tick squares to send beside the frame (`present_ticks`).
 	[[nodiscard]] std::array<widgets::grid::TickSquare, kRows> frame_ticks();
 	/// @brief Playback has stopped: a followed arrangement's screen goes back to where its playback began, or to the
-	///        cursor's screen there when that lies further than the near bound from it.
-	void playback_ended();
+	///        cursor's screen there when that lies further than the near bound from it; sliding only while the view
+	///        is @p shown (the current UI).
+	void playback_ended(bool shown);
 	/// @brief The zoom and scroll slides end at once, the view drawn settled.
 	void finish_slides();
 	/// @brief The held instance's release does nothing more: the press has been used (a PLAY, a gold knob).
@@ -229,7 +229,7 @@ private:
 	                   bool on_head, bool release_acts, const shell::UiContext& ctx);
 	/// @brief @p instance, on row @p y, is the last touched: what the next new instance takes its clip from.
 	void touch(uint8_t y, const bind::ArrangementInstance& instance);
-	/// @brief The track at @p index in the song's order, or none past its end.
+	/// @brief The track at @p index in the song's order, every track counted; the first track past either end.
 	[[nodiscard]] std::optional<project::TrackId> track_at(int32_t index) const;
 	/// @brief The song's tracks, fetched once a tick and read from there until the next tick or event.
 	[[nodiscard]] const std::vector<bind::ArrangementTrack>& tracks_now() const;
@@ -286,18 +286,8 @@ private:
 	bool cross_screen_toggles_ = false;    ///< CROSS SCREEN pressed, and no other button since: its release toggles
 	bool blink_lit_ = false;               ///< the invalid drag's ghost lit
 	std::optional<uint32_t> blink_due_ms_; ///< the drag's blink's next step, on its own clock
-	/// The slide the next frame starts, and the slides running from the pads as they last settled.
-	struct PendingSlide {
-		enum class Kind : uint8_t { NONE, SCROLL, ZOOM };
-		Kind kind = Kind::NONE;
-		int8_t direction = 1; ///< SCROLL: +1 when the view moved right
-		uint8_t squares = 0;  ///< SCROLL: the squares it moved
-		gfx::grid::ZoomParams zoom{};
-	} pending_slide_;
-	bool scrolling_ = false; ///< a scroll's slide runs: following is judged again at its end
-	std::optional<gfx::grid::PadGrid> shown_;
-	widgets::grid::ScrollTransition scroll_;
-	widgets::grid::ZoomTransition zoom_;
+	bool scrolling_ = false; ///< a scroll's slide asked for or running: following is judged again at its end
+	widgets::grid::Slides slides_;
 	/// The tracks `tracks_now()` fetched, until a tick, an event or a change to the model drops them.
 	mutable std::optional<std::vector<bind::ArrangementTrack>> tracks_now_;
 

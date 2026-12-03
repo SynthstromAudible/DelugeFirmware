@@ -214,13 +214,6 @@ public:
 		}
 		runtime_().feed(ev);
 		ShellRuntime::armTickSoon();
-		// RECORD's release toggles recording in the tail only from the modes the transport allows it in: a scene's
-		// hold is not a mode the tail can see, so the scene answers for it.
-		if constexpr (requires(const SceneT& s) { s.refuses_record_toggle(); }) {
-			if (b == deluge::hid::button::RECORD && !on && scene().refuses_record_toggle()) {
-				return ActionResult::DEALT_WITH;
-			}
-		}
 		// As the guest: the transport and SHIFT arms after the current UI's are legacy's tail, which the shell does
 		// not take.
 		return ActionResult::NOT_DEALT_WITH;
@@ -367,14 +360,22 @@ public:
 			return false;
 		}
 	}
+	[[nodiscard]] bool refuses_record_toggle() const override {
+		if constexpr (requires(const SceneT& s) { s.refuses_record_toggle(); }) {
+			return scene().refuses_record_toggle();
+		}
+		else {
+			return false;
+		}
+	}
 	UIModControllableContext getUIModControllableContext() override { return traits_.knobs; }
 
 	/// @brief Redraw requests: the scene takes the model's changes itself (`Shell::apply_dirty`), so each only
 	///        wakes the shell.
 	/// @{
 	void playbackEnded() override {
-		if constexpr (requires(SceneT& s) { s.playback_ended(); }) {
-			scene().playback_ended();
+		if constexpr (requires(SceneT& s) { s.playback_ended(true); }) {
+			scene().playback_ended(current());
 		}
 		ShellRuntime::armTickSoon();
 	}

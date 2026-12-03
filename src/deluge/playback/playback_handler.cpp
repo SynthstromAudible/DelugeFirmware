@@ -332,7 +332,8 @@ static const uint32_t recordButtonUIModes[] = {UI_MODE_HORIZONTAL_ZOOM, UI_MODE_
 
 void PlaybackHandler::recordButtonPressed() {
 
-	if (isUIModeWithinRange(recordButtonUIModes)) {
+	// A root whose own hold is not a UI mode answers for it.
+	if (isUIModeWithinRange(recordButtonUIModes) && !rootUIRefusesRecordToggle()) {
 
 		if (recording == RecordingMode::OFF) {
 			actionLogger.closeAction(ActionType::RECORD);

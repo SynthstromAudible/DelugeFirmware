@@ -120,6 +120,9 @@ public:
 	/// @brief Whether the UI's own state refuses an undo or redo now, beyond the UI modes the action log reads (a
 	///        hosted scene's hold, which the legacy mode word does not carry).
 	[[nodiscard]] virtual bool refuses_reversion() const { return false; }
+	/// @brief Whether the UI's own state refuses RECORD's toggle of recording now, beyond the UI modes the transport
+	///        reads (a hosted scene's hold).
+	[[nodiscard]] virtual bool refuses_record_toggle() const { return false; }
 
 	virtual bool opened() {
 		focusRegained();
@@ -283,6 +286,8 @@ void renderUIsForOled();
 bool isUIModeActive(uint32_t uiMode);
 bool isUIModeActiveExclusively(uint32_t uiMode);
 bool isUIModeWithinRange(const uint32_t* modes);
+/// @brief Whether the root UI's own state refuses RECORD's toggle of recording (`UI::refuses_record_toggle`).
+bool rootUIRefusesRecordToggle();
 /// @brief The UI modes in which the menu's select encoder edits, zero-terminated. The guest's menu gates its
 ///        select turns on it.
 extern const uint32_t selectEncoderUIModes[];

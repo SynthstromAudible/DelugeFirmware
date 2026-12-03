@@ -53,8 +53,7 @@
 #include "ui/views/oled/clip_name.h"
 #include "ui/widgets/core/state.h"
 #include "ui/widgets/grid/columns.h"
-#include "ui/widgets/grid/scroll_transition.h"
-#include "ui/widgets/grid/zoom_transition.h"
+#include "ui/widgets/grid/slides.h"
 
 #include <array>
 #include <cstdint>
@@ -171,9 +170,7 @@ public:
 	///        taken again. A host that does not run the slide's frames (a spec comparing settled frames) calls it.
 	void finish_slides();
 	/// @return Whether a scroll or zoom is sliding, or starts on the next frame.
-	[[nodiscard]] bool sliding() const {
-		return pending_slide_.kind != PendingSlide::Kind::NONE || scroll_.active || zoom_.active;
-	}
+	[[nodiscard]] bool sliding() const { return slides_.running(); }
 
 	/// @brief The play cursor's column, as this scene last computed it.
 	/// @return The column, or `ui::widgets::grid::kNoTickSquare` for no cursor.
@@ -440,17 +437,8 @@ private:
 	const deluge::project::Song* model_ = nullptr;
 	const deluge::ui::scenes::bind::Ports* ports_ = nullptr;
 	deluge::ui::scenes::services::GlobalControls* global_controls_ = nullptr;
-	/// The slide the next frame starts, if the view moved.
-	struct PendingSlide {
-		enum class Kind : uint8_t { NONE, SCROLL, ZOOM };
-		Kind kind = Kind::NONE;
-		int8_t direction = 1;                     ///< SCROLL: +1 when the view moved right
-		deluge::ui::gfx::grid::ZoomParams zoom{}; ///< ZOOM: the two levels and the pin square
-	} pending_slide_;
-	/// The main columns as last settled (what a slide starts from), and the two slides.
-	std::optional<deluge::ui::gfx::grid::PadGrid> shown_;
-	deluge::ui::widgets::grid::ScrollTransition scroll_;
-	deluge::ui::widgets::grid::ZoomTransition zoom_;
+	/// The scroll and zoom slides, from the main columns as they last settled.
+	deluge::ui::widgets::grid::Slides slides_;
 	/// The two side-scrollers' state: the output's name, and the clip's section-and-name line.
 	deluge::ui::widgets::core::ScrollText name_scroll_{};
 	deluge::ui::widgets::core::ScrollText info_scroll_{};

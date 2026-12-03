@@ -517,6 +517,11 @@ const uint32_t selectEncoderUIModes[] = {UI_MODE_HOLDING_AFFECT_ENTIRE_IN_SOUND_
 // Checks that all of the currently active UI modes are within the list of modes provided. As well as making things
 // tidy, the main point of this is to still return true when more than one of the modes on the list provided is active.
 // Terminate the list with a 0.
+bool rootUIRefusesRecordToggle() {
+	const RootUI* const root = getRootUI();
+	return root != nullptr && root->refuses_record_toggle();
+}
+
 bool isUIModeWithinRange(const uint32_t* modes) {
 	uint32_t exclusivesOnly = currentUIMode & EXCLUSIVE_UI_MODES_MASK;
 	uint32_t nonExclusivesOnly = currentUIMode & ~EXCLUSIVE_UI_MODES_MASK;

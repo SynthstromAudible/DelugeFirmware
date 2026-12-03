@@ -160,13 +160,6 @@ Result ArrangerScene::button(const UiEvent& event, const UiContext& /*ctx*/) {
 	if (event.on) {
 		cross_screen_toggles_ = event.button == ButtonId::CrossScreen;
 	}
-	if (event.button == ButtonId::AffectEntire) {
-		// From no mode: the song's affect-entire flips, and the knobs take the song again.
-		if (event.on && mode() == Mode::NONE && !x_enc_mode_ && ports_ != nullptr && ports_->session_edits != nullptr) {
-			ports_->session_edits->toggle_affect_entire();
-		}
-		return handled();
-	}
 	// BACK's undo is the global controls', refused while an instance is held (`refuses_reversion`).
 	return time_button(event);
 }

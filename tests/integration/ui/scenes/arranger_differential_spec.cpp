@@ -402,6 +402,18 @@ std::vector<LedgerCase> cases() {
 	        .release(H::XEnc)
 	        .wait(1000)
 	        .tap(H::Play));
+	// The synth soloing and the kit muted, follow on, PLAY: the tick squares only on the soloing row, the muted
+	// row's colour sent with it.
+	add("follow_ticks_solo_mute", G::FOLLOW, 115,
+	    Steps{}
+	        .hold(H::XEnc)
+	        .pad(kStatus, 0)
+	        .release(H::XEnc)
+	        .pad(kStatus, 1)
+	        .tap(H::CrossScreen)
+	        .tap(H::Play)
+	        .wait(1500)
+	        .tap(H::Play));
 	add("follow_on_while_playing", G::FOLLOW, 116,
 	    Steps{}.tap(H::Play).wait(500).tap(H::CrossScreen).wait(1500).tap(H::Play));
 	add("play_from_held_pad", G::FOLLOW, 147, Steps{}.down(8, 0).tap(H::Play).wait(300).up(8, 0).tap(H::Play));
@@ -510,9 +522,12 @@ std::vector<LedgerCase> cases() {
 	// The fixed quirks, on every case whose frozen frames show them.
 	const auto fix = [&](std::string_view name, std::vector<Fix> fixes) {
 		const auto c = std::ranges::find(out, name, [](const LedgerCase& lc) { return std::string_view{lc.c.name}; });
+		if (c == out.end()) {
+			ar::fixture_failure(std::format("no case {} to fix", name));
+		}
 		c->fixes = std::move(fixes);
 	};
-	// QA2: a time edit moves the last touched position only when it lies at or after the edit point; none stays none.
+	// A time edit moves the last touched position only when it lies at or after the edit point; none stays none.
 	const auto none_moved = [](size_t from, size_t to, std::string legacy) {
 		return Fix{.q = "QA2", .from = from, .to = to, .was = std::move(legacy), .now = "last=0/-1/0"};
 	};
@@ -523,14 +538,14 @@ std::vector<LedgerCase> cases() {
 	fix("qa2_time_edit_none_stays_none", {none_moved(2, 4, "last=0/383/0")});
 	fix("qa2_time_edit_before_last_pos",
 	    {{.q = "QA2", .from = 5, .to = 7, .was = "last=0/3456/255", .now = "last=0/3072/255"}});
-	// QA1: playback's end goes back to the start scroll only from near it; from two squares off, the screen follows
+	// Playback's end goes back to the start scroll only from near it; from two squares off, the screen follows
 	// to the cursor's start square, where it already is (the pads as the stopped frame at that scroll shows them).
 	fix("qa1_follow_end_scrolled",
 	    {{.q = "QA1", .from = 7, .to = 9, .was = "x=768 zoom", .now = "x=0 zoom", .pads_from = 2}});
-	// QA4: RECORD's press leaves the drag's blink on its own clock: after the release and 600 ms it is lit, as at
-	// RECORD's frame (stopped and playing).
-	fix("qa4_record_mid_drag", {{.q = "QA4", .from = 4, .to = 5, .pads_from = 3},
-	                            {.q = "QA4", .playing = true, .from = 4, .to = 5, .pads_from = 3}});
+	// RECORD's press leaves the drag's blink on its own clock: at RECORD's frame, 300 ms on, the ghost is in its dark
+	// phase, as at the turn's frame, where legacy's RECORD lit it (stopped and playing).
+	fix("qa4_record_mid_drag", {{.q = "QA4", .from = 3, .to = 4, .pads_from = 2},
+	                            {.q = "QA4", .playing = true, .from = 3, .to = 4, .pads_from = 2}});
 	return out;
 }
 
@@ -726,6 +741,8 @@ constexpr std::array kPorted = std::to_array<std::string_view>({
     "follow_scroll_by_hand",
     "follow_zoom_while_following",
     "follow_on_while_playing",
+    "follow_ticks_solo_mute",
+    "affect_entire",
     "oled_zoom_popup",
     "oled_scroll_popup",
     "qa1_follow_end_far",

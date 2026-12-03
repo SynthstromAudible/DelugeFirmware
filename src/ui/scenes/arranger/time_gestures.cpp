@@ -16,11 +16,10 @@
 #include "ui/gfx/grid/exp_table.h"
 #include "ui/scenes/services/follow.h"
 #include "ui/scenes/services/global_controls.h"
-#include "ui/views/grid/scroll_slide.h"
-#include "ui/views/grid/zoom_slide.h"
 #include "ui/widgets/core/metrics.h"
 
 #include <algorithm>
+#include <charconv>
 #include <utility>
 
 namespace deluge::ui::scenes::arranger {
@@ -28,7 +27,6 @@ namespace deluge::ui::scenes::arranger {
 namespace {
 
 using detail::handled;
-using detail::number_text;
 using detail::repaint;
 using shell::ButtonId;
 using shell::Result;
@@ -44,7 +42,7 @@ constexpr int32_t kBarTicks = 96;
 } // namespace
 
 bool ArrangerScene::slide_running() const {
-	return pending_slide_.kind != PendingSlide::Kind::NONE || scroll_.active || zoom_.active;
+	return slides_.running();
 }
 
 bool ArrangerScene::no_mode() const {
@@ -92,9 +90,16 @@ void ArrangerScene::show_bars_and_beats(int32_t ticks) const {
 	const base::Quotient bars = base::divide(ticks, bar);
 	const base::Quotient beats = base::divide(bars.remainder, bar >> 2);
 	const int64_t sixteenths = base::trunc_div(beats.remainder, bar >> 4);
-	base::notify::notice_text(number_text(static_cast<int32_t>(bars.quotient + 1)) + " : "
-	                          + number_text(static_cast<int32_t>(beats.quotient + 1)) + " : "
-	                          + number_text(static_cast<int32_t>(sixteenths + 1)));
+	base::notify::Notice n{};
+	char* at = n.text;
+	char* const end = n.text + sizeof(n.text) - 1;
+	for (const int64_t part : {bars.quotient + 1, beats.quotient + 1, sixteenths + 1}) {
+		if (at != n.text && end - at >= 3) {
+			at = std::copy_n(" : ", 3, at);
+		}
+		at = std::to_chars(at, end, part).ptr;
+	}
+	(void)base::notify::notices().push(n);
 }
 
 void ArrangerScene::show_zoom() const {
@@ -126,6 +131,12 @@ Result ArrangerScene::time_button(const UiEvent& event) {
 			base::notify::notice_kind(base::notify::Notice::Kind::CancelPopup);
 		}
 		return Result::unhandled();
+	case ButtonId::AffectEntire:
+		// From no mode: the song's affect-entire flips, and the knobs take the song again.
+		if (on && no_mode() && ports_ != nullptr && ports_->session_edits != nullptr) {
+			ports_->session_edits->toggle_affect_entire();
+		}
+		return handled();
 	case ButtonId::CrossScreen:
 		// Its release toggles the follow mode, unless another button was pressed while it was held.
 		if (!on && mode() == Mode::NONE && !x_enc_mode_ && !slide_running() && cross_screen_toggles_
@@ -296,12 +307,11 @@ void ArrangerScene::zoom(int8_t offset) {
 	const int32_t pin =
 	    static_cast<int32_t>(base::trunc_div(int64_t{before.x_scroll - after.x_scroll} << 16,
 	                                         static_cast<int64_t>(zoom) - static_cast<int64_t>(before.x_zoom)));
-	pending_slide_ = PendingSlide{.kind = PendingSlide::Kind::ZOOM,
-	                              .zoom = gfx::grid::ZoomParams{.old_zoom = static_cast<int32_t>(before.x_zoom),
-	                                                            .new_zoom = static_cast<int32_t>(zoom),
-	                                                            .pin_square_from = pin,
-	                                                            .pin_square_to = pin,
-	                                                            .t = 0}};
+	slides_.ask_zoom(gfx::grid::ZoomParams{.old_zoom = static_cast<int32_t>(before.x_zoom),
+	                                       .new_zoom = static_cast<int32_t>(zoom),
+	                                       .pin_square_from = pin,
+	                                       .pin_square_to = pin,
+	                                       .t = 0});
 	show_zoom();
 }
 
@@ -309,10 +319,8 @@ void ArrangerScene::finish_slides() {
 	if (!slide_running()) {
 		return;
 	}
-	const bool scrolled = std::exchange(scrolling_, false) || pending_slide_.kind == PendingSlide::Kind::SCROLL;
-	pending_slide_ = PendingSlide{};
-	scroll_.active = false;
-	zoom_.active = false;
+	const bool scrolled = std::exchange(scrolling_, false);
+	slides_.finish();
 	base::notify::raise(base::notify::Dirty::GridMain); // the settled view drawn in the slide's place
 	if (scrolled) {
 		reassess_follow(); // following judged again where the scroll ends
@@ -329,8 +337,7 @@ void ArrangerScene::follow_frame() {
 	}
 	// The screen keeps the cursor on its square while nothing but a track's audition, X or a zoom is held.
 	const Mode m = mode();
-	if (follow->following() && (m == Mode::NONE || m == Mode::HOLDING_TRACK) && !scroll_.active
-	    && pending_slide_.kind != PendingSlide::Kind::SCROLL) {
+	if (follow->following() && (m == Mode::NONE || m == Mode::HOLDING_TRACK) && !scrolling_) {
 		if (const std::optional<int32_t> scroll = follow->scroll_for(*play, r->navigation())) {
 			set_scroll(*scroll);
 		}
@@ -349,7 +356,7 @@ std::array<widgets::grid::TickSquare, kRows> ArrangerScene::frame_ticks() {
 	return present_ticks();
 }
 
-void ArrangerScene::playback_ended() {
+void ArrangerScene::playback_ended(bool shown) {
 	const bind::ArrangementRows* const r = rows_port();
 	services::Follow* const follow = ports_ != nullptr ? ports_->follow : nullptr;
 	const std::optional<int32_t> started = r != nullptr ? r->arrangement_playback_start() : std::nullopt;
@@ -365,24 +372,24 @@ void ArrangerScene::playback_ended() {
 		return;
 	}
 	set_scroll(scroll);
-	// Slid when nothing is held and it moves more than a square; otherwise it jumps.
+	// Slid when the view is shown with nothing held and it moves more than a square; otherwise it jumps.
 	const int64_t squares = base::trunc_div(scroll > nav.x_scroll ? scroll - nav.x_scroll : nav.x_scroll - scroll,
 	                                        static_cast<int32_t>(nav.x_zoom));
-	if (m == Mode::NONE && squares > 1) {
-		pending_slide_ = PendingSlide{.kind = PendingSlide::Kind::SCROLL,
-		                              .direction = static_cast<int8_t>(scroll > nav.x_scroll ? 1 : -1),
-		                              .squares = static_cast<uint8_t>(std::min<int64_t>(squares, kMainColumns))};
+	if (shown && m == Mode::NONE && squares > 1) {
+		slides_.ask_scroll(static_cast<int8_t>(scroll > nav.x_scroll ? 1 : -1),
+		                   static_cast<uint8_t>(std::min<int64_t>(squares, kMainColumns)));
+		scrolling_ = true;
 	}
 }
 
 void ArrangerScene::advance_blink(uint32_t now_ms) {
-	// Each step once its time has passed, the next a period on from it, so a late tick does not slow the blink.
+	// Each step once its time has passed, the next a period on from the step.
 	if (!blink_due_ms_ || static_cast<int32_t>(now_ms - *blink_due_ms_) <= 0) {
 		return;
 	}
 	if (held_instance_ && !held_instance_->valid) {
 		blink_lit_ = !blink_lit_;
-		*blink_due_ms_ += widgets::core::kFastFlashTime;
+		blink_due_ms_ = now_ms + widgets::core::kFastFlashTime;
 	}
 	else {
 		blink_due_ms_.reset();
@@ -391,45 +398,16 @@ void ArrangerScene::advance_blink(uint32_t now_ms) {
 
 void ArrangerScene::render_grid(widgets::grid::GridFrame& frame) {
 	const views::grid::Arrangement d = present_grid();
-	const gfx::grid::Rect main_rect{0, 0, kMainColumns, kRows};
-	const gfx::grid::GridDimensions main_dims{.main_cols = kMainColumns, .sidebar_cols = 0, .rows = kRows};
-	// A slide the last input asked for starts from the pads as they last settled, to the new view.
-	if (const PendingSlide p = std::exchange(pending_slide_, PendingSlide{}); p.kind != PendingSlide::Kind::NONE) {
-		if (shown_ && shown_->dims() == main_dims) {
-			gfx::grid::PadGrid& to =
-			    p.kind == PendingSlide::Kind::SCROLL
-			        ? widgets::grid::begin_scroll(scroll_, *shown_, p.direction, frame.now_ms(), p.squares)
-			        : widgets::grid::begin_zoom(zoom_, *shown_, p.zoom, frame.now_ms());
-			widgets::grid::GridFrame bare =
-			    widgets::grid::root_grid_frame(to, frame.ctx, widgets::core::InputMask::none(), nullptr, nullptr, true);
-			views::grid::arrangement(bare, d);
-			scrolling_ = p.kind == PendingSlide::Kind::SCROLL;
-		}
-		else if (p.kind == PendingSlide::Kind::SCROLL) {
-			reassess_follow();
-		}
-	}
+	constexpr gfx::grid::Rect kMain{0, 0, kMainColumns, kRows};
 	views::grid::arrangement(frame, d);
-	bool slid = false;
-	if (scroll_.active || zoom_.active) {
-		frame.region(main_rect, [&](widgets::grid::GridFrame& main) {
-			slid = scroll_.active ? views::grid::scroll_slide(main, scroll_) : views::grid::zoom_slide(main, zoom_);
-		});
-	}
-	if (slid) {
+	const auto paint = [&](widgets::grid::GridFrame& main) { views::grid::arrangement(main, d); };
+	if (slides_.step(frame, kMain, paint)) {
 		return;
 	}
 	if (std::exchange(scrolling_, false)) {
 		reassess_follow(); // the scroll's slide over: following judged again where it ended
 	}
-	frame.region(main_rect, [&](widgets::grid::GridFrame& main) {
-		shown_.emplace(main_dims);
-		for (uint8_t y = 0; y < kRows; ++y) {
-			for (uint8_t x = 0; x < kMainColumns; ++x) {
-				shown_->set(x, y, main.peek(x, y));
-			}
-		}
-	});
+	slides_.settle(frame, kMain, paint);
 }
 
 } // namespace deluge::ui::scenes::arranger
