@@ -436,6 +436,7 @@ private:
 	using MonoBank = Bank<dsp::f32, 1>;
 	static_assert(std::is_trivially_destructible_v<Poly4Bank> && std::is_trivially_destructible_v<Lane>
 	              && std::is_trivially_destructible_v<Part>);
+	static_assert(std::is_trivially_destructible_v<Poly2Bank> && std::is_trivially_destructible_v<MonoBank>);
 
 public:
 	/// @brief The alignment a pool's storage needs.
@@ -965,17 +966,17 @@ private:
 		return std::ranges::any_of(bank.part, [&](int16_t s) { return s != kEmpty && parts_[s].crossfading; });
 	}
 
-	/// The scratch bank of @p B's width.
+	/// The scratch made a copy of @p bank: one bank crosses over at a time, so every width shares it.
 	template <class B>
-	[[nodiscard]] B& scratch_for() {
+	[[nodiscard]] B* copy_to_scratch(const B& bank) {
 		if constexpr (std::same_as<B, Poly4Bank>) {
-			return scratch4_;
+			return std::construct_at(&scratch_.poly4, bank);
 		}
 		else if constexpr (std::same_as<B, Poly2Bank>) {
-			return scratch2_;
+			return std::construct_at(&scratch_.poly2, bank);
 		}
 		else {
-			return scratch1_;
+			return std::construct_at(&scratch_.mono, bank);
 		}
 	}
 
@@ -984,29 +985,13 @@ private:
 	/// 1 → 0 over the block (every other lane silent), into the sink first; then the bank, its crossing lanes' changed
 	/// stages started afresh for their notes, rising 0 → 1. A sink that keeps the block adds the copy's crossing lanes
 	/// in.
+	/// The bank render is inlined here, its one hot call per width (out of line, a fused loop runs slower); the
+	/// crossing render, rare, is a function of its own.
 	template <class B, class Controls, class Sink>
-	void render_live_bank(B& bank, std::size_t n, const Controls& controls, const Sink& sink) {
+	[[gnu::always_inline]] void render_live_bank(B& bank, std::size_t n, const Controls& controls, const Sink& sink) {
 		B* old = nullptr;
-		if (crossfading_ && holds_crossfading(bank)) {
-			old = &scratch_for<B>();
-			*old = bank;
-			const auto samples = static_cast<dsp::f32>(n);
-			for (std::size_t k = 0; k < bank.part.size(); ++k) {
-				const bool crossing = bank.part[k] != kEmpty && parts_[bank.part[k]].crossfading;
-				const GainRamp out =
-				    crossing ? GainRamp::falling(read_ramp(bank, k), samples, 0) : GainRamp{.from = 0.f};
-				write_ramp(*old, k, out);
-				if (crossing) {
-					restart_changed(bank, k, samples);
-				}
-			}
-			old->ramping = true;
-			if constexpr (Sink::kKeepsBuffer) {
-				render_bank(*old, n, ToBuffer<B>{old}, old_shared_, false);
-			}
-			else {
-				render_bank(*old, n, sink, old_shared_, false);
-			}
+		if (crossfading_ && holds_crossfading(bank)) [[unlikely]] {
+			old = render_old(bank, n, sink);
 		}
 		write_controls(bank, controls);
 		render_bank(bank, n, sink, shared_);
@@ -1015,6 +1000,31 @@ private:
 				add_crossing(bank, *old, n);
 			}
 		}
+	}
+
+	/// The old side of a crossing @p bank: a copy of it, each crossing lane falling 1 → 0 over the block (every other
+	/// lane silent), rendered under the old Shared into @p sink (into its own buffer for a sink that keeps the block);
+	/// the bank's crossing lanes restart and rise. @return The copy.
+	template <class B, class Sink>
+	[[gnu::noinline]] B* render_old(B& bank, std::size_t n, const Sink& sink) {
+		B* old = copy_to_scratch(bank);
+		const auto samples = static_cast<dsp::f32>(n);
+		for (std::size_t k = 0; k < bank.part.size(); ++k) {
+			const bool crossing = bank.part[k] != kEmpty && parts_[bank.part[k]].crossfading;
+			const GainRamp out = crossing ? GainRamp::falling(read_ramp(bank, k), samples, 0) : GainRamp{.from = 0.f};
+			write_ramp(*old, k, out);
+			if (crossing) {
+				restart_changed(bank, k, samples);
+			}
+		}
+		old->ramping = true;
+		if constexpr (Sink::kKeepsBuffer) {
+			render_bank(*old, n, ToBuffer<B>{old}, old_shared_, false);
+		}
+		else {
+			render_bank(*old, n, sink, old_shared_, false);
+		}
+		return old;
 	}
 
 	/// In lane @p k of @p bank: each stage whose Shared changed starts afresh for the part's note, under the new Shared
@@ -1189,7 +1199,8 @@ private:
 	/// into @p sink.
 	/// @p advance false renders a scratch copy: its ramps, and its parts, are not the pool's.
 	template <class B, class Sink>
-	void render_bank(B& bank, std::size_t n, const Sink& sink, const Shared& shared, bool advance = true) {
+	[[gnu::always_inline]] void render_bank(B& bank, std::size_t n, const Sink& sink, const Shared& shared,
+	                                        bool advance = true) {
 		if (bank.ramping) {
 			render_bank_into(bank, n, Ramped<B, Sink>{.bank = &bank, .sink = sink}, shared);
 			if (advance) {
@@ -1323,10 +1334,12 @@ private:
 	Poly2Bank poly2_{};
 	MonoBank mono_{};
 	MonoBank entry_{}; ///< Where a part noted on mid-block runs ahead, alone.
-	// A crossing bank's copy, rendered under the old Shared: one of each width.
-	Poly4Bank scratch4_{};
-	Poly2Bank scratch2_{};
-	MonoBank scratch1_{};
+	/// A crossing bank's copy, rendered under the old Shared: the bank's own width.
+	union Scratch {
+		Poly4Bank poly4;
+		Poly2Bank poly2;
+		MonoBank mono;
+	} scratch_{.poly4 = {}};
 #ifndef NDEBUG
 	bool outputs_current_ = true; ///< Whether the banks hold the last block, for output().
 #endif
