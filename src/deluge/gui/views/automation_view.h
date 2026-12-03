@@ -176,7 +176,7 @@ public:
 	/// view treats it as an unautomated lane at zero, which an edit makes through the mod matrix.
 	static bool laneAwaitsCable(const ModelStackWithAutoParam* modelStack);
 
-	// public so instrument clip view can access it
+	// public so the root views' host and the menu can reset it
 	void initParameterSelection(bool updateDisplay = true);
 	bool onArrangerView;
 
@@ -216,8 +216,6 @@ public:
 	int32_t rightPadSelectedX;
 	int32_t rightPadSelectedY;
 	int32_t lastPadSelectedKnobPos;
-
-	bool isNoteVelocityEditorShortcut(int32_t x, int32_t y);
 
 private:
 	void endAutomationEditPadPresses();

@@ -165,6 +165,23 @@ void forgetPendingSongActions();
 
 /// @brief The host's RootViews: each the call the audio clip view's own arm makes to leave the clip or open a menu.
 [[nodiscard]] deluge::ui::scenes::bind::RootViews& root_views();
+/// @name The legacy clip views' switches to each other, performed now as `root_views()` performs them after a tick
+/// @{
+/// @brief The instrument clip view's CLIP arm: the automation view as `to_automation(AutomationEntry{})` opens it.
+void open_automation_from_clip();
+/// @brief The instrument clip view's velocity-editor shortcut at (@p x, @p y) with an audition held: the automation
+///        view's `NOTE_VELOCITY` entry, refused for a kit under affect-entire.
+void open_automation_note_velocity(uint8_t x, uint8_t y);
+/// @brief Whether (@p x, @p y) is the velocity-editor shortcut, which with an audition held opens the automation
+///        view's note editor on velocity.
+[[nodiscard]] bool velocity_shortcut_at(uint8_t x, uint8_t y);
+/// @brief The automation view's CLIP back to the instrument clip view, as `to_instrument_clip()` opens it.
+void open_instrument_clip();
+/// @brief The kit's selected drum changed while the automation view is the current UI on its params (or overview)
+///        with affect-entire off: its selection goes back to the overview, now, inside the drum change, as the
+///        view's own audition and mute pads reset it.
+void automation_params_drum_changed();
+/// @}
 
 /// @brief The session the root view (from the performance view).
 void sessionAsRoot();

@@ -660,13 +660,43 @@ struct RecordingViewActions final : ViewActions {
 
 /// @brief RootViews that records every request, and answers the two that answer as a spec sets them.
 struct RecordingRootViews final : RootViews {
-	std::vector<std::string> calls; ///< every request, in order: "session", "automation", "shortcut x y on|off",
+	std::vector<std::string> calls; ///< every request, in order: "session", "automation …", "shortcut x y on|off",
 	                                ///< "output +n", "clip menu", "song saver", "song loader", "clear song",
 	                                ///< "clip view <id>|current", "arranger", "arranger holding <id> x y",
 	                                ///< "performance", "song menu"
 	bool takes_shortcuts = false;   ///< what `menu_shortcut_pad` answers
 	void to_session_or_arranger() override { calls.emplace_back("session"); }
-	void to_automation() override { calls.emplace_back("automation"); }
+	/// @brief "automation" for CLIP's arm (`AutomationEntry{}`); otherwise "automation" then the entry's departures
+	/// from
+	///        it: "arrangement", "overview", "param <owner kind>:<owner id>/<space>:<id>", "velocity x y".
+	void to_automation(deluge::ui::scenes::bind::AutomationEntry entry) override {
+		using Entry = deluge::ui::scenes::bind::AutomationEntry;
+		std::string call = "automation";
+		if (entry.from == Entry::From::ARRANGEMENT) {
+			call += " arrangement";
+		}
+		switch (entry.mode) {
+		case Entry::Mode::RESUME:
+			break;
+		case Entry::Mode::OVERVIEW:
+			call += " overview";
+			break;
+		case Entry::Mode::PARAM:
+			call += " param";
+			break;
+		case Entry::Mode::NOTE_VELOCITY:
+			call += " velocity";
+			break;
+		}
+		if (entry.param) {
+			call += std::format(" {}:{}/{}:{}", std::to_underlying(entry.param->owner.kind), entry.param->owner.id,
+			                    std::to_underlying(entry.param->space), entry.param->id.value);
+		}
+		if (entry.velocity_shortcut) {
+			call += std::format(" {} {}", entry.velocity_shortcut->x, entry.velocity_shortcut->y);
+		}
+		calls.push_back(std::move(call));
+	}
 	void to_instrument_clip() override { calls.emplace_back("instrument clip"); }
 	[[nodiscard]] bool menu_shortcut_pad(uint8_t x, uint8_t y, bool on) override {
 		calls.push_back(std::format("shortcut {} {} {}", x, y, on ? "on" : "off"));

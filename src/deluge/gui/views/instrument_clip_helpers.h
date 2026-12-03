@@ -77,6 +77,8 @@ void clip_note_row_changed(InstrumentClip* clip, NoteRow* note_row);
 /// @brief @p drum selected on the current kit.
 void clip_set_selected_drum(Drum* drum, bool should_redraw_stuff = true, Kit* selected_kit = nullptr,
                             bool should_send_midi_feedback = true);
+/// @brief The selected row's pad row; the bottom row before a row is selected.
+[[nodiscard]] uint8_t clip_selected_row_y();
 /// @brief The selected row's blink started, its pad rows in @p which_main_rows redrawn.
 void clip_blink_selected_row(int32_t which_main_rows = 0);
 /// @brief The selected row's blink stopped, its timer with it.

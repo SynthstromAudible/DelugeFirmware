@@ -5,6 +5,7 @@
 ///        opens. The host performs each as the legacy view's arm does.
 
 #include "project/clip_address.h"
+#include "project/param_address.h"
 
 #include <array>
 #include <cstddef>
@@ -32,6 +33,32 @@ inline constexpr size_t kOverviewRows = 8;
 /// @brief The overview's pads, `[y][x]` with y = 0 the bottom row.
 using OverviewPads = std::array<std::array<OverviewPad, kOverviewColumns>, kOverviewRows>;
 
+/// @brief A main pad, by column and row.
+struct ShortcutPad {
+	uint8_t x = 0;
+	uint8_t y = 0;
+	bool operator==(const ShortcutPad&) const = default;
+};
+
+/// @brief How the automation view opens.
+struct AutomationEntry {
+	/// @brief Where the view opens: on the current clip, or on the song's arrangement.
+	enum class From : uint8_t { CLIP, ARRANGEMENT };
+	/// @brief What the view opens on.
+	enum class Mode : uint8_t {
+		RESUME,        ///< as the clip (or the song) last left it: CLIP's arm
+		OVERVIEW,      ///< the overview, the clip's (or the song's) selection cleared
+		PARAM,         ///< on `param`
+		NOTE_VELOCITY, ///< the note editor on velocity, from `velocity_shortcut` (refused for a kit under
+		               ///< affect-entire)
+	};
+	From from = From::CLIP;
+	Mode mode = Mode::RESUME;
+	std::optional<project::ParamAddress> param{};   ///< the param `PARAM` opens on
+	std::optional<ShortcutPad> velocity_shortcut{}; ///< kept as the clip's last selected shortcut
+	bool operator==(const AutomationEntry&) const = default;
+};
+
 /// @brief What a root scene asks of the other root views; the host performs each as the legacy view does. Each acts
 ///        on the current clip, which is the clip the root scene shows. A request that changes the root view or opens a
 ///        UI is performed after the shell's tick.
@@ -41,9 +68,12 @@ public:
 	/// @brief Leave the clip for the song: the arranger when the clip was entered from it (or lives only there) and
 	///        the arranger will take it, otherwise the session (`ClipMinder::transitionToArrangerOrSession`).
 	virtual void to_session_or_arranger() = 0;
-	/// @brief Open the current clip in the automation view (the CLIP button's arm).
-	virtual void to_automation() = 0;
-	/// @brief The instrument clip view, its colours worked out again (the keyboard's KEYBOARD release).
+	/// @brief Open the automation view as @p entry says: `AutomationEntry{}` is the CLIP button's arm on the current
+	///        clip, `{.from = From::ARRANGEMENT}` the arranger's. The root it opens is whichever is live for the view;
+	///        the note-edit session carries held presses and auditions across.
+	virtual void to_automation(AutomationEntry entry) = 0;
+	/// @brief The instrument clip view, its colours worked out again (the keyboard's KEYBOARD release, the automation
+	///        view's CLIP back).
 	virtual void to_instrument_clip() = 0;
 	/// @brief Offer a main pad to the menu's shortcuts, as `menuShortcutPadAction` does, press and release alike: the
 	///        host decides from the shortcut settings and the menu's tables whether the pad is a shortcut.

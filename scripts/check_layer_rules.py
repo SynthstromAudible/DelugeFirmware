@@ -472,6 +472,31 @@ RULES = [
         "2026-12-01-p5-2d-kit-row-stacks-design.md",
     ),
     (
+        # The two clip views switch to each other through the root views' host (shell_host::open_* over
+        # bind::RootViews) and read the note-edit session and the clip helpers, never each other's object: the
+        # automation and instrument clip lanes each replace one view without touching the other. One row per glob:
+        # the checker matches one glob per row.
+        "clip-views-name-each-other",
+        "src/deluge/gui/views/automation_view.*",
+        "symbol",
+        r"\binstrumentClipView\b",
+        "2026-12-02-note-edit-session-design.md",
+    ),
+    (
+        "clip-views-name-each-other",
+        "src/deluge/gui/views/automation/**",
+        "symbol",
+        r"\binstrumentClipView\b",
+        "2026-12-02-note-edit-session-design.md",
+    ),
+    (
+        "clip-views-name-each-other",
+        "src/deluge/gui/views/instrument_clip_view.*",
+        "symbol",
+        r"\bautomationView\b",
+        "2026-12-02-note-edit-session-design.md",
+    ),
+    (
         # The clip lists are the model's: the clips stage (model/clip/clip_reconciler) writes the runtime lists to
         # match. The writers counted here still change a runtime list themselves and record it after (a load, a take,
         # a pending overdub, the gestures that make or drop a track). Counted per file: the count may only fall, and

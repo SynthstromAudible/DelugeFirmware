@@ -30,7 +30,6 @@
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
-#include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_helpers.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/randomize_drums.h"
@@ -516,7 +515,7 @@ ActionResult InstrumentClipView::buttonAction(deluge::hid::Button b, bool on) {
 		D_PRINTLN("InstrumentClipView::buttonAction(CLIP_VIEW) %d", (int)b);
 		if (on && currentUIMode == UI_MODE_NONE) {
 			D_PRINTLN("- yes");
-			changeRootUI(&automationView);
+			deluge::gui::shell_host::open_automation_from_clip();
 		}
 		else {
 			D_PRINTLN("- no");
@@ -2068,7 +2067,8 @@ ActionResult InstrumentClipView::padAction(int32_t x, int32_t y, int32_t velocit
 		if (velocity && (!isUIModeActive(UI_MODE_AUDITIONING) || !note_edit::row_edited())) {
 			// are we trying to enter the automation view velocity note editor
 			// by pressing audition pad + velocity shortcut?
-			if (isUIModeActive(UI_MODE_AUDITIONING) && automationView.isNoteVelocityEditorShortcut(x, y)) {
+			if (isUIModeActive(UI_MODE_AUDITIONING)
+			    && deluge::gui::shell_host::velocity_shortcut_at(static_cast<uint8_t>(x), static_cast<uint8_t>(y))) {
 				return commandEnterNoteVelocityEditor(x, y);
 			}
 			// otherwise let's check for another shortcut pad action
@@ -2267,17 +2267,7 @@ ActionResult InstrumentClipView::potentiallyRandomizeDrumSamples() {
 }
 
 ActionResult InstrumentClipView::commandEnterNoteVelocityEditor(int32_t x, int32_t y) {
-	Clip* clip = getCurrentClip();
-	// don't enter if you're in a kit with affect entire on
-	if (!(clip->output->type == OutputType::KIT && automationView.getAffectEntire())) {
-		if (automationView.inAutomationEditor()) {
-			automationView.initParameterSelection(false);
-		}
-		automationView.automationParamType = AutomationParamType::NOTE_VELOCITY;
-		clip->lastSelectedParamShortcutX = x;
-		clip->lastSelectedParamShortcutY = y;
-		changeRootUI(&automationView);
-	}
+	deluge::gui::shell_host::open_automation_note_velocity(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
 	return ActionResult::DEALT_WITH;
 }
 
@@ -5442,7 +5432,7 @@ void InstrumentClipView::setSelectedDrum(Drum* drum, bool shouldRedrawStuff, Kit
 					// redraw main pads (go back to overview) + sidebar
 					if (automation_current() && !affectEntire && drumSelectionChanged) {
 						if (!automation_notes_root()) {
-							automationView.initParameterSelection();
+							deluge::gui::shell_host::automation_params_drum_changed();
 						}
 						uiNeedsRendering(getRootUI());
 					}
@@ -8544,6 +8534,10 @@ void clip_note_row_changed(InstrumentClip* clip, NoteRow* note_row) {
 
 void clip_set_selected_drum(Drum* drum, bool should_redraw_stuff, Kit* selected_kit, bool should_send_midi_feedback) {
 	instrumentClipView.setSelectedDrum(drum, should_redraw_stuff, selected_kit, should_send_midi_feedback);
+}
+
+uint8_t clip_selected_row_y() {
+	return InstrumentClipView::selected_row_y();
 }
 
 void clip_blink_selected_row(int32_t which_main_rows) {

@@ -516,6 +516,37 @@ std::vector<LedgerCase> cases() {
 	add("holds_audition_through_clip kit", G::HOLDS, K::KIT,
 	    Steps{}.down(kAudition, 1).pad(kShortcutX, kShortcutY).tap(ButtonId::Clip).up(kAudition, 1));
 
+	// Another drum selected under the automation view's param editor and on its overview, by an audition pad (one of
+	// them held while its shortcut picks the param) and by a mute pad, with affect-entire off and on: with it off the
+	// selection goes back to the overview inside the drum change.
+	for (const K k : {K::KIT, K::KIT_AFFECT_ENTIRE}) {
+		const std::string n = k == K::KIT ? "kit" : "kit_affect_entire";
+		add("drum_change_param_audition " + n, G::AUTOMATION_NOTES, k,
+		    Steps{}
+		        .pad(kAudition, 0)
+		        .pad(kLpfX, kLpfY)
+		        .pad(kAudition, 2)
+		        .pad(kLpfX, kLpfY)
+		        .down(kAudition, 1)
+		        .pad(kLpfX, kLpfY)
+		        .up(kAudition, 1)
+		        .tap(ButtonId::Clip),
+		    S::AUTOMATION);
+		add("drum_change_param_mute " + n, G::AUTOMATION_NOTES, k,
+		    Steps{}
+		        .pad(kAudition, 0)
+		        .pad(kLpfX, kLpfY)
+		        .pad(kMute, 2)
+		        .pad(kMute, 2)
+		        .pad(kLpfX, kLpfY)
+		        .pad(kMute, 0)
+		        .pad(kMute, 0)
+		        .tap(ButtonId::Clip),
+		    S::AUTOMATION);
+		add("drum_change_overview_mute " + n, G::AUTOMATION_NOTES, k,
+		    Steps{}.pad(kAudition, 0).pad(kMute, 1).pad(kMute, 1).pad(kAudition, 2).tap(ButtonId::Clip), S::AUTOMATION);
+	}
+
 	// Into each clip kind and out again, from the session's rows and grid and from the arranger: the store rows are
 	// recorded at every frame (what a clip's transition frame is compared with), the animations run out across the
 	// waits.

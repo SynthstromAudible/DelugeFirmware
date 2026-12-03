@@ -22,6 +22,8 @@
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
+#include "gui/views/automation_view.h"
+#include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
@@ -75,6 +77,11 @@ struct Guard {
 		uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
 	}
 };
+
+/// @brief The address of @p ui, so two UIs compare by value.
+const void* address(const UI* ui) {
+	return ui;
+}
 
 /// @brief Seat the spec's root view as legacy's root and open it.
 bool open_root(Rig& r) {
@@ -737,6 +744,29 @@ describe shell_root_view_keyboard("gui::ui::ShellRootView over the keyboard scen
 		expect(deluge::ui::test::keyboard::sounding()).to_equal(std::string{"sounding="});
 	});
 
+	it("goes back to the automation view on KEYBOARD's release when the clip was there, as CLIP's arm opens it", _ {
+		Guard guard;
+		deluge::ui::test::keyboard::Rig r;
+		expect(open_keyboard_root(r)).to_be_true();
+		static_cast<InstrumentClip*>(currentSong->getCurrentClip())->onAutomationClipView = true;
+		(void)keyboardScreen.timerCallback(); // the scene reads the clip's facts again
+		keyboard_button(deluge::ui::shell::ButtonId::Keyboard, true);
+		keyboard_button(deluge::ui::shell::ButtonId::Keyboard, false);
+		// The root's tick dispatches the open it asked for.
+		expect(address(getRootUI())).to_equal(address(&automationView));
+		expect(automationView.onArrangerView).to_be_false();
+		expect(automationView.inNoteEditor()).to_be_false();
+	});
+
+	it("goes back to the instrument clip view on KEYBOARD's release otherwise, its colours worked out again", _ {
+		Guard guard;
+		deluge::ui::test::keyboard::Rig r;
+		expect(open_keyboard_root(r)).to_be_true();
+		keyboard_button(deluge::ui::shell::ButtonId::Keyboard, true);
+		keyboard_button(deluge::ui::shell::ButtonId::Keyboard, false);
+		expect(address(getRootUI())).to_equal(address(&instrumentClipView));
+	});
+
 	it("refuses a preset step while ten pads are held, as legacy's audition mode does, and leaves nothing sounding", _ {
 		Guard guard;
 		deluge::ui::test::keyboard::Rig r;
@@ -782,11 +812,6 @@ bool open_session_root() {
 /// @brief Whether the eight-clip song's audio clip (row 7) plays when nothing solos.
 bool audio_clip_plays() {
 	return currentSong->live.clips.session_clips[7]->activeIfNoSolo;
-}
-
-/// @brief The address of @p ui, so two UIs compare by value.
-const void* address(const UI* ui) {
-	return ui;
 }
 
 } // namespace

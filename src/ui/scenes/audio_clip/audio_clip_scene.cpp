@@ -594,7 +594,7 @@ Result AudioClipScene::button_action(const UiEvent& event, const UiContext& ctx)
 		r.handled = true;
 		if (on && no_ui_mode_active()) {
 			if (deluge::ui::scenes::bind::RootViews* v = root_views()) {
-				v->to_automation();
+				v->to_automation(deluge::ui::scenes::bind::AutomationEntry{});
 			}
 		}
 		return r;

@@ -439,4 +439,8 @@ std::optional<ActionResult> forwardMarkerVertical(int32_t offset) {
 	return result;
 }
 
+void select_automation_param(const project::PluginParam& param, bool clip_minder) {
+	selectParam(param, clip_minder);
+}
+
 } // namespace deluge::gui::ui

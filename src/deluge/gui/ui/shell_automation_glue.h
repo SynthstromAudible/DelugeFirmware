@@ -30,11 +30,16 @@
 
 #include "definitions_cxx.hpp" // ActionResult
 #include "hid/button.h"
+#include "project/owner_plugin.h"
 
 #include <cstdint>
 #include <optional>
 
 namespace deluge::gui::ui {
+
+/// @brief Select @p param in the automation view as a menu on it does (`AutomationView::selectParam`): read on the
+///        current clip with @p clip_minder, else on the song.
+void select_automation_param(const project::PluginParam& param, bool clip_minder);
 
 /// @brief Collect the menu's transition from the last tick, if any, and act on it as legacy's sound editor does.
 ///

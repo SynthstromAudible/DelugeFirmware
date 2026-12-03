@@ -77,14 +77,13 @@ void AutomationEditorLayoutNote::renderNoteEditorDisplay(deluge::hid::display::o
 	bool isKit = outputType == OutputType::KIT;
 
 	alignas(ModelStackWithAutoParam) char madeMemory[MODEL_STACK_MAX_SIZE]; // a made row's stack
-	ModelStackWithNoteRow* modelStackWithNoteRow = clip->getNoteRowOnScreen(InstrumentClipView::selected_row_y(),
+	ModelStackWithNoteRow* modelStackWithNoteRow = clip->getNoteRowOnScreen(views::clip_selected_row_y(),
 	                                                                        modelStack); // don't create
 	if (!modelStackWithNoteRow->getNoteRowAllowNull()) {
 		if (!isKit) {
-			const std::optional<deluge::project::NoteRowAddress> made =
-			    deluge::gui::shell_host::create_note_row({.clip = deluge::project::ClipId{clip->id()},
-			                                              .pitch = static_cast<int16_t>(clip->getYNoteFromYDisplay(
-			                                                  InstrumentClipView::selected_row_y(), currentSong))});
+			const std::optional<deluge::project::NoteRowAddress> made = deluge::gui::shell_host::create_note_row(
+			    {.clip = deluge::project::ClipId{clip->id()},
+			     .pitch = static_cast<int16_t>(clip->getYNoteFromYDisplay(views::clip_selected_row_y(), currentSong))});
 			if (made.has_value()) {
 				if (ModelStackWithNoteRow* madeStack = deluge::bridge::row_stack_at(madeMemory, *currentSong, *made)) {
 					modelStackWithNoteRow = madeStack;
@@ -143,7 +142,7 @@ void AutomationEditorLayoutNote::noteEditPadAction(ModelStackWithNoteRow* modelS
 
 // call instrument clip view edit pad action function to process pad press actions
 void AutomationEditorLayoutNote::recordNoteEditPadAction(int32_t x, int32_t velocity) {
-	views::clip_edit_pad_action(velocity, InstrumentClipView::selected_row_y(), x,
+	views::clip_edit_pad_action(velocity, views::clip_selected_row_y(), x,
 	                            currentSong->persistentView.xZoom[NAVIGATION_CLIP]);
 }
 
