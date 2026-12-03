@@ -176,6 +176,10 @@ public:
 
 	// public so the root views' host and the menu can reset it
 	void initParameterSelection(bool updateDisplay = true);
+
+	// public so the automation facts port's spec reads the lane length and the MIDI overview as the view does
+	int32_t getEffectiveLength(ModelStackWithTimelineCounter* modelStack);
+	uint32_t getMIDICCForAutomation(int32_t x, int32_t y) const;
 	bool onArrangerView;
 
 	// public so uiTimerManager and editor layouts can access it
@@ -284,13 +288,10 @@ private:
 	bool interpolationShortcutBlinking;
 	bool padSelectionShortcutBlinking;
 
-	int32_t getEffectiveLength(ModelStackWithTimelineCounter* modelStack);
-
 	// grid sized array to assign midi cc values to each pad on the grid
 	void initMIDICCShortcutsForAutomation();
 	uint32_t midiCCShortcutsForAutomation[kDisplayWidth][kDisplayHeight]{};
 	bool midiCCShortcutsLoaded;
-	uint32_t getMIDICCForAutomation(int32_t x, int32_t y) const;
 
 	bool probabilityChanged;
 	uint32_t timeSelectKnobLastReleased;

@@ -9,6 +9,7 @@
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/arrangement_scroll.h"
 #include "ui/scenes/bind/ports/audio_facts.h"
+#include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/card_actions.h"
 #include "ui/scenes/bind/ports/card_facts.h"
 #include "ui/scenes/bind/ports/clip_commands.h"
@@ -126,6 +127,8 @@ struct Ports {
 	/// @brief The shell's one note-edit session. Not a port: the shared state every note surface reads and writes,
 	///        which the host owns and hands every scene with the ports.
 	services::NoteEditSession* note_session{nullptr};
+	const AutomationFacts* automation{nullptr};         ///< what the automation view shows, read by address
+	AutomationSelection* automation_selection{nullptr}; ///< where the automation view's param selection goes
 	/// @brief Whether every port the bind dispatch reads (audio, sound, tracks and controls) is present.
 	/// @return True when all four are non-null.
 	[[nodiscard]] bool has_bind_ports() const {

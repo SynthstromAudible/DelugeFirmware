@@ -1,0 +1,107 @@
+#pragma once
+
+/// @file
+/// @brief What the automation scene shows, read by address: a lane over a window, the overview's shortcut pads, the
+///        params the select encoder walks, and the editor's screen text; and where the scene's param selection goes.
+///
+/// Q-format: a lane's column holds a display position, a plain integer on the pad grid's scale (0..128 for a unipolar
+/// or bipolar lane, -128..128 for a cable's depth); a knob position is the display position less 64. Neither is fixed
+/// point (`automation::ValueScale`'s units). The lane's stored word (Q31, Q30 for a cable's depth) stays in the host.
+///
+/// Owners, as `owner_of` answers them: the song (`SONG`, its own params); an audio clip, a MIDI clip and a CV clip
+/// (`CLIP` owners, no `clip_id`); a synth (`SOUND`), a kit under affect-entire (`KIT_AFFECT_ENTIRE`) and a kit's
+/// selected row (`KIT_ROW`, a `DRUM` owner), each with the clip whose lanes they are as `clip_id`. A kit with no row
+/// selected and affect-entire off is a `KIT_ROW` owner naming the kit itself: it has no params here.
+
+#include "project/clip_address.h"
+#include "project/param_address.h"
+#include "ui/scenes/bind/ports/automation_types.h"
+
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace deluge::ui::scenes::bind {
+
+/// @brief The pad grid the overview and a lane span.
+/// @{
+inline constexpr size_t kLaneColumns = 16;
+inline constexpr size_t kShortcutRows = 8;
+/// @}
+
+/// @brief One column of a lane: its value at the column's middle.
+struct LaneColumn {
+	int32_t display = 0; ///< display position (not fixed point; `automation::ValueScale`'s units)
+	bool operator==(const LaneColumn&) const = default;
+};
+
+/// @brief A lane over the 16 columns of a window.
+struct LaneFacts {
+	LaneShape shape = LaneShape::UNIPOLAR;
+	bool automated = false;
+	bool midi_range = false;                                       ///< the owner sends MIDI
+	std::array<std::optional<LaneColumn>, kLaneColumns> columns{}; ///< none past the effective length
+	int32_t effective_length = 0;                                  ///< ticks
+	bool operator==(const LaneFacts&) const = default;
+};
+
+/// @brief A param's name and value as the editor's screen shows them.
+struct ParamLabel {
+	std::string name; ///< the param's name, or a cable's "source -> destination" path
+	bool operator==(const ParamLabel&) const = default;
+};
+
+/// @brief The overview's marks, `[x][y]`.
+using ShortcutMarks = std::array<std::array<ShortcutMark, kShortcutRows>, kLaneColumns>;
+
+class AutomationFacts {
+public:
+	virtual ~AutomationFacts() = default;
+	/// @brief The lane @p address names over @p window; none when the owner has no such param. An unautomated lane
+	///        answers its current value in every column; a cable the sound does not hold yet answers as an unautomated
+	///        depth of zero. A column is none past the effective length, and in a triplets view where it is undefined.
+	[[nodiscard]] virtual std::optional<LaneFacts> lane(const project::ParamAddress& address,
+	                                                    LaneWindow window) const = 0;
+	/// @brief The lane's knob position at @p pos (ticks), for the knob edits and the OLED.
+	[[nodiscard]] virtual std::optional<int32_t> knob_at(const project::ParamAddress& address, int32_t pos) const = 0;
+	/// @brief The overview: each shortcut pad's mark for @p owner, `[x][y]`.
+	[[nodiscard]] virtual ShortcutMarks overview(const LaneOwner& owner) const = 0;
+	/// @brief A MIDI owner's CC on pad (@p x, @p y), as `main`'s overview lays them out; none for an empty pad.
+	[[nodiscard]] virtual std::optional<uint8_t> midi_cc_at(uint8_t x, uint8_t y) const = 0;
+	/// @brief The param on shortcut pad (@p x, @p y) for @p owner; none for a pad that names none here.
+	[[nodiscard]] virtual std::optional<project::ParamTarget> param_at(const LaneOwner& owner, uint8_t x,
+	                                                                   uint8_t y) const = 0;
+	/// @brief The shortcut pad of @p target for @p owner, which blinks while it is selected; none for a cable.
+	[[nodiscard]] virtual std::optional<ShortcutPad> shortcut_of(const LaneOwner& owner,
+	                                                             project::ParamTarget target) const = 0;
+	/// @brief The params the select encoder walks for @p owner, in legacy's order (globals or non-globals, the
+	///        owner's cables interleaved, MIDI CCs, expression): a right turn steps forward, wrapping at the end.
+	[[nodiscard]] virtual std::vector<project::ParamTarget> walk(const LaneOwner& owner) const = 0;
+	/// @brief The owner the current clip's selection names (a kit's selected row, or the kit under affect-entire).
+	/// @param clip        The clip; none for the current clip.
+	/// @param arrangement The song's own params, whatever @p clip names.
+	[[nodiscard]] virtual LaneOwner owner_of(std::optional<project::ClipAddress> clip, bool arrangement) const = 0;
+	/// @brief The clip's (or the song's) last selected param, which the scene opens on.
+	[[nodiscard]] virtual std::optional<project::ParamTarget> selected(const LaneOwner& owner) const = 0;
+	[[nodiscard]] virtual ParamLabel label(const project::ParamAddress& address) const = 0;
+	/// @brief The value text for one knob position, or `L:R` for a range, through the param's descriptor mapping: the
+	///        number alone, or `L: <left> R: <right>`. A MIDI owner's number is its display position.
+	[[nodiscard]] virtual std::string value_text(const project::ParamAddress& address, int32_t knob,
+	                                             std::optional<int32_t> right_knob) const = 0;
+	/// @brief A MIDI owner's name for @p cc (its label, or the number).
+	[[nodiscard]] virtual std::string cc_name(const LaneOwner& owner, uint8_t cc) const = 0;
+};
+
+/// @brief Where the scene's param selection goes: the clip's (or the song's) last selected param, which
+///        `AutomationFacts::selected` reads back.
+class AutomationSelection {
+public:
+	virtual ~AutomationSelection() = default;
+	/// @brief Select @p target on @p owner's clip (on the song for the song's owner), as a menu on it selects it in
+	///        the view: the knob indicators on its value, its shortcut pad remembered.
+	virtual void select_param(const LaneOwner& owner, project::ParamTarget target) = 0;
+};
+
+} // namespace deluge::ui::scenes::bind

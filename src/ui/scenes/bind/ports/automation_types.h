@@ -6,6 +6,7 @@
 #include "project/clip_address.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
+#include "ui/scenes/bind/ports/root_views.h" // ShortcutPad
 
 #include <cstdint>
 #include <optional>
@@ -29,6 +30,20 @@ struct LaneOwner {
 	std::optional<uint32_t> clip_id{}; ///< the clip whose override an instrument or drum owner's lane is
 	ParamSource source = ParamSource::SOUND;
 	bool operator==(const LaneOwner&) const = default;
+};
+
+/// @brief What the overview shows on one shortcut pad.
+enum class ShortcutMark : uint8_t {
+	ABSENT,    ///< the pad names no param of this owner here
+	PRESENT,   ///< the owner has the pad's param, unautomated
+	AUTOMATED, ///< the owner's lane for the pad's param holds automation
+};
+
+/// @brief The part of a timeline a lane is read over: the scroll and zoom of the view's navigation, in ticks.
+struct LaneWindow {
+	int32_t x_scroll = 0; ///< the tick at the left edge of column 0
+	uint32_t x_zoom = 0;  ///< ticks a column
+	bool operator==(const LaneWindow&) const = default;
 };
 
 } // namespace deluge::ui::scenes::bind

@@ -72,10 +72,9 @@ public:
 	                                             int32_t effectiveLength, int32_t xScroll, int32_t xZoom,
 	                                             int32_t xDisplay = kNoSelection, bool modEncoderAction = false);
 
-private:
+	// public so the automation facts port's spec reads the name as the editor's screen shows it
 	void getAutomationParameterName(Clip* clip, OutputType outputType, etl::istring& parameterName);
 
-public:
 	// Mod Encoder Action
 	bool automationModEncoderActionForSelectedPad(ModelStackWithAutoParam* modelStackWithParam, int32_t whichModEncoder,
 	                                              int32_t offset, int32_t effectiveLength);
@@ -90,9 +89,11 @@ public:
 	// Automation Lanes Functions
 	int32_t getAutomationParameterKnobPos(ModelStackWithAutoParam* modelStack, uint32_t pos);
 
+	// public so the automation facts port's spec reads a column's middle as the editor's render does
+	uint32_t getMiddlePosFromSquare(int32_t xDisplay, int32_t effectiveLength, int32_t xScroll, int32_t xZoom);
+
 private:
 	uint32_t getSquareWidth(int32_t square, int32_t effectiveLength, int32_t xScroll, int32_t xZoom);
-	uint32_t getMiddlePosFromSquare(int32_t xDisplay, int32_t effectiveLength, int32_t xScroll, int32_t xZoom);
 	bool getAutomationNodeInterpolation(ModelStackWithAutoParam* modelStack, int32_t pos, bool reversed);
 	void setAutomationParameterValue(ModelStackWithAutoParam* modelStack, int32_t knobPos, int32_t squareStart,
 	                                 int32_t xDisplay, int32_t effectiveLength, int32_t xScroll, int32_t xZoom,

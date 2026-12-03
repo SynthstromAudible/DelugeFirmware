@@ -322,6 +322,10 @@ void set_arrangement_navigation(int32_t x_scroll, uint32_t x_zoom, int32_t y_scr
 ///        when the cursor is on it, off, it stops following.
 void set_arrangement_follow_mode(bool on);
 /// @}
+/// @brief The automation view's reads by address (`shell_host/automation_facts.cpp`).
+[[nodiscard]] const deluge::ui::scenes::bind::AutomationFacts& automation_facts();
+/// @brief The automation view's param selection, through the menu glue's (`shell_host/automation_facts.cpp`).
+[[nodiscard]] deluge::ui::scenes::bind::AutomationSelection& automation_selection();
 /// @brief The output @p track names in the current song, or null.
 [[nodiscard]] ::Output* output_for(project::TrackId track);
 /// @brief @p output's name as its held row's screen shows it: its own, else a MIDI track's channel (or "Lower",
