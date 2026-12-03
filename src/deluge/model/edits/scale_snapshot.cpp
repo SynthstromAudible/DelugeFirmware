@@ -50,7 +50,7 @@ struct ClipState {
 	int32_t y_scroll;
 	int32_t colour_offset; ///< A transpose shifts it with the notes.
 	std::vector<RowState> rows;
-	std::vector<NoteRow> detached; ///< Rows the change took out, whole.
+	std::vector<DetachedRow> detached; ///< Rows the change took out, whole, with the ids they held.
 };
 
 template <class... Ts>
@@ -102,7 +102,7 @@ ClipState capture_clip(InstrumentClip& clip) {
 class Keeper final : public DetachedRowsSink {
 public:
 	explicit Keeper(std::vector<ClipState>& clips) : clips_(clips) {}
-	std::vector<NoteRow>* rows_for(InstrumentClip& clip) override {
+	std::vector<DetachedRow>* rows_for(InstrumentClip& clip) override {
 		const auto state = std::ranges::find(clips_, clip.id(), &ClipState::clip_id);
 		return state != clips_.end() ? &state->detached : nullptr;
 	}
@@ -307,9 +307,10 @@ std::optional<ScaleSnapshot> ScaleSnapshot::restore(Context& ctx) && {
 			if (row_state(state, clip->noteRows[i].serial()) != nullptr) {
 				continue;
 			}
+			const std::optional<deluge::project::NoteRowId> id = clip->noteRows[i].row_id();
 			NoteRow taken = clip->detachNoteRowAtIndex(i);
 			if (back != nullptr) {
-				back->detached.push_back(std::move(taken)); // within what was reserved
+				back->detached.push_back(DetachedRow{.row = std::move(taken), .id = id}); // within what was reserved
 			}
 		}
 		// Rows it kept go back to their pitch and notes
@@ -326,14 +327,14 @@ std::optional<ScaleSnapshot> ScaleSnapshot::restore(Context& ctx) && {
 			}
 		}
 		// Rows it took out come back, whole, as they were
-		for (NoteRow& gone : state.detached) {
-			if (RowState* was = row_state(state, gone.serial())) {
-				gone.setY(was->y);
+		for (DetachedRow& gone : state.detached) {
+			if (RowState* was = row_state(state, gone.row.serial())) {
+				gone.row.setY(was->y);
 				if (was->notes) {
-					gone.notes = std::move(*was->notes);
+					gone.row.notes = std::move(*was->notes);
 				}
 			}
-			if (clip->attachNoteRow(std::move(gone)) == nullptr) {
+			if (clip->attachNoteRow(std::move(gone.row), gone.id) == nullptr) {
 				inverse.reset(); // the row is lost: the state this would undo to never existed
 				back = nullptr;
 			}
@@ -373,9 +374,9 @@ bool ScaleSnapshot::absorb(ScaleSnapshot&& later) {
 					kept->notes = std::move(row.notes);
 				}
 			}
-			for (NoteRow& gone : theirs.detached) {
+			for (DetachedRow& gone : theirs.detached) {
 				// A row there when this snapshot was taken comes back; one made since goes with `later`
-				if (row_state(*mine, gone.serial()) != nullptr) {
+				if (row_state(*mine, gone.row.serial()) != nullptr) {
 					mine->detached.push_back(std::move(gone));
 				}
 			}
@@ -393,12 +394,12 @@ std::size_t ScaleSnapshot::memory_bytes() const noexcept {
 	}
 	bytes += sizeof(Held) + held_->clips.capacity() * sizeof(ClipState);
 	for (const ClipState& state : held_->clips) {
-		bytes += state.rows.capacity() * sizeof(RowState) + state.detached.capacity() * sizeof(NoteRow);
+		bytes += state.rows.capacity() * sizeof(RowState) + state.detached.capacity() * sizeof(DetachedRow);
 		for (const RowState& row : state.rows) {
 			bytes += row.notes ? row.notes->capacity() * sizeof(Note) : 0;
 		}
-		for (const NoteRow& gone : state.detached) {
-			bytes += gone.notes.capacity() * sizeof(Note);
+		for (const DetachedRow& gone : state.detached) {
+			bytes += gone.row.notes.capacity() * sizeof(Note);
 		}
 	}
 	return bytes;

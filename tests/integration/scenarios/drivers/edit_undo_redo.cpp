@@ -70,6 +70,8 @@
 #include "model/output.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_stack.h"
+#include "model/project_bridge/row_stack.h"
+#include "model/project_bridge/row_target.h"
 #include "model/project_bridge/song_serialization.h"
 #include "model/sample/sample.h"
 #include "model/song/clip_iterators.h"
@@ -1096,6 +1098,100 @@ void nudgeTarget(Song* song) {
 	check(noteAtPos(noteRow, notePos + 1), "nudge: redo re-applies the nudge");
 
 	song->setCurrentClip(nullptr);
+}
+
+/// Nudges the first note of @p clip's row @p row (at @p index) right by one, as the gesture applies the Edit.
+/// @return Whether the nudge applied.
+bool nudge_first_note(Song* song, InstrumentClip* clip, NoteRow* row, int32_t index) {
+	alignas(ModelStackWithAutoParam) char mem[MODEL_STACK_MAX_SIZE]{};
+	ModelStackWithNoteRow* ms =
+	    setupModelStackWithTimelineCounter(mem, song, clip)->addNoteRow(clip->getNoteRowId(row, index), row);
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	deluge::edits::NudgeNote edit{deluge::edits::noteRowAddressFor(*ms),
+	                              row->notes[0].pos,
+	                              1,
+	                              static_cast<uint32_t>(ms->getLoopLength()),
+	                              false,
+	                              false,
+	                              ms};
+	return apply_checked(ctx, edit) == Error::NONE;
+}
+
+/// A note edit whose row a later scale change merges away: undoing the scale change brings the row back under the id
+/// the note edit's undo names, so undoing the note edit then finds it. Exactly one row at its y, and every melodic row,
+/// note and marker as before the note edit. A merge needs an accidental, so the leg makes one beside a row with notes
+/// and tries scales until one merges it away.
+void noteRowGoneTarget(Song* song) {
+	const deluge::music::NoteSet scales[] = {deluge::music::NoteSet{0, 2, 4, 5, 7, 9, 11},
+	                                         deluge::music::NoteSet{0, 3, 5, 7, 10}, deluge::music::NoteSet{0, 7},
+	                                         deluge::music::NoteSet{0, 2, 3, 5, 7, 8, 10}};
+	for (Clip* cl : song->live.clips.session_clips) {
+		if (cl->type != ClipType::INSTRUMENT || cl->output == nullptr || cl->output->type == OutputType::KIT
+		    || cl->output->type == OutputType::AUDIO || !static_cast<InstrumentClip*>(cl)->inScaleMode) {
+			continue;
+		}
+		auto* clip = static_cast<InstrumentClip*>(cl);
+		if (!clipIsAddressable(clip)) {
+			continue;
+		}
+		for (int32_t r = 0; r < std::ssize(clip->noteRows); r++) {
+			NoteRow& source = clip->noteRows[r];
+			const int32_t y = source.y() + 1;
+			if (source.notes.empty() || clip->getNoteRowForYNote(y) != nullptr) {
+				continue;
+			}
+			const Note seed = source.notes[0];
+			song->setCurrentClip(clip);
+			// The accidental, made as setup: no undo
+			alignas(ModelStackWithAutoParam) char mem[MODEL_STACK_MAX_SIZE]{};
+			ModelStackWithNoteRow* made =
+			    clip->getOrCreateNoteRowForYNote(y, setupModelStackWithTimelineCounter(mem, song, clip));
+			NoteRow* accidental = made->getNoteRowAllowNull();
+			if (accidental == nullptr) {
+				return;
+			}
+			(void)accidental->attemptNoteAdd(seed.pos, seed.length, seed.velocity, seed.probability, seed.iterance,
+			                                 seed.fill, made, nullptr);
+			int32_t index = 0;
+			accidental = clip->getNoteRowForYNote(y, &index);
+			const std::optional<deluge::project::NoteRowAddress> address =
+			    accidental != nullptr ? deluge::bridge::address_of(*clip, *accidental) : std::nullopt;
+			actionLogger.deleteAllLogs();
+			const std::vector<int32_t> before = melodicShape(song);
+			if (!address || !nudge_first_note(song, clip, accidental, index)) {
+				return;
+			}
+			for (const deluge::music::NoteSet& scale : scales) {
+				if (deluge::edits::change_scale(*song, deluge::edits::scale::SetScale{scale}) != Error::NONE) {
+					continue;
+				}
+				if (deluge::bridge::row_target(*song, *address).has_value()) {
+					revert_checked(BEFORE, false, false); // not merged by this one: back, and try the next
+					continue;
+				}
+				std::fprintf(io.out, "# target note-row-gone\n");
+				revert_checked(BEFORE, false, false); // the scale change
+				check(deluge::bridge::row_target(*song, *address).has_value(),
+				      "note row gone: the scale change's undo brings the row back under its id");
+				revert_checked(BEFORE, false, false); // the nudge
+				int32_t at_y = 0;
+				for (NoteRow& other : clip->noteRows) {
+					at_y += other.y() == y ? 1 : 0;
+				}
+				check(at_y == 1, "note row gone: one row at its y");
+				check(melodicShape(song) == before,
+				      "note row gone: every melodic row, note and marker as before the edit");
+				actionLogger.deleteAllLogs();
+				song->setCurrentClip(nullptr);
+				return;
+			}
+			actionLogger.deleteAllLogs();
+			song->setCurrentClip(nullptr);
+			std::fprintf(io.out, "# no-note-row-gone (no scale merged the accidental)\n");
+			return;
+		}
+	}
+	std::fprintf(io.out, "# no-note-row-gone\n");
 }
 
 // Shift a whole clip horizontally via ShiftClip, undo/redo (position restoration is the invariant). The
@@ -4276,6 +4372,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	euclideanTarget(song);
 	repeatTarget(song);
 	nudgeTarget(song);
+	noteRowGoneTarget(song);
 	clipShiftTarget(song);
 	clipClearTarget(song);
 	clipMultiplyTarget(song);
