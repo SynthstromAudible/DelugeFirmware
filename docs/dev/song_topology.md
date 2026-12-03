@@ -311,6 +311,20 @@ track hand their clip in, one `CLIP_EDIT` step each. A create, a type change, th
 grid's copy into another track or a new one make, drop or move to a track, and are not undoable until tracks are
 edited by Edits.
 
+The note Edits (`AddNote`, `RemoveNote`, `NudgeNote`, `PasteNoteRow`, `ClearNoteRow`, `SetEuclideanEvents`,
+`RepeatNoteEdit`, `SetNoteRowLength`, `ShiftNoteRow`) name their row by `NoteRowAddress` and resolve it through the row
+bridge's flat `RowTarget` (`model/project_bridge/row_target.h`), as a param resolves through `LaneTarget`; none borrows
+a ModelStack or an undo step. Each records an inverse holding ids and values: the row's notes as they were
+(`SetRowNotes`), or for a rotation the opposite rotation. A clip's notes are still engine data, so the inverse holds a
+copy, shaped like the record write it becomes once notes are records. A gone melodic row is made again at its y under
+its id where no row holds that y; undoing a scale change brings merged-away rows back under their ids. While an Edit
+applies, the engine's own note records are held off (`NoteRecordsByEdit`); the automation it moves records into the
+step it reaches through `Context::step`. Turns of one row (euclidean, repeat, length, rotation) are one step per run:
+the step joins only its own row's run (`StepOpening::join_same_scope_only`), a run keeps its oldest snapshot, and a
+turn back to where the run began cancels the step. `MultiplyClip` and `ShiftClip` name their clip: undo acts on it,
+never on the current clip. The other note-editing gestures and live recording still record `ConsequenceNoteArrayChange`
+and `ConsequenceNoteExistence` (P5-3d2, P5-3d3).
+
 An audio clip moves to another audio track by `SetClipTrack`: its records name the new track, and the clips stage moves
 the runtime clip (`AudioClip::changeOutput`, which takes its params with it; the output it left picks another active
 clip). The arranger's drag of an audio instance to another row is one `CLIP_INSTANCE_EDIT` step of `MoveInstance` then
@@ -366,6 +380,10 @@ valid both ways. Undoing a take also restores the song automation the take trimm
 records its own clip's addition and its instance in its RECORD step as the commit applies them.
 
 ## Open
+
+- **Note editing and recording records** (P5-3d2, P5-3d3): pad entry, velocity, probability, quantize, transpose, clip
+  clear, the pattern loader and row mute still record `ConsequenceNoteArrayChange` / `ConsequenceNoteExistence` /
+  `ConsequenceNoteRowMute` (each holding an `InstrumentClip*`); live recording too, partly on the render tier.
 
 - **The clip → track mirror** (`refresh_topology` reads each clip's track from its output) goes once P5-5 makes the
   last moves outside Edits into Edits: device replace, preset navigation, the overdub that clones its output. Device
