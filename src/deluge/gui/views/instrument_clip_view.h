@@ -166,10 +166,6 @@ public:
 	                                                        ModelStackWithTimelineCounter* modelStack,
 	                                                        InstrumentClip* clip, bool currentClipIsActive);
 	void scrollVertical_grabNotesPressed(ModelStackWithTimelineCounter* modelStack, InstrumentClip* clip);
-	/// @brief Moves the dragged row to its neighbour's place; in a kit, as an undo step of its own.
-	/// @return The step (its scroll to be recorded once the view has scrolled), or null.
-	Action* scrollVertical_dragSelectedNoteRow(InstrumentClip* clip, Output* output, bool isKit,
-	                                           int32_t noteRowToShiftI, int32_t noteRowToSwapWithI);
 	void scrollVertical_potentiallySwitchOnAuditionedNotes(bool draggingNoteRow,
 	                                                       ModelStackWithTimelineCounter* modelStack,
 	                                                       InstrumentClip* clip, Output* output, OutputType outputType,
@@ -235,7 +231,6 @@ public:
 	int32_t setupForEnteringScaleMode(int32_t newRootNote = 2147483647, int32_t yDisplay = (kDisplayHeight / 2));
 	int32_t setupForExitingScaleMode();
 	void setupChangingOfRootNote(int32_t newRootNote, int32_t yDisplay = (kDisplayHeight / 2));
-	void deleteDrum(SoundDrum* drum);
 	void cancelAllAuditioning();
 	void modEncoderButtonAction(uint8_t whichModEncoder, bool on) override;
 
@@ -574,8 +569,6 @@ private:
 	ScaleType copiedScaleType{};
 	int16_t copiedYNoteOfBottomRow{};
 
-	Drum* getNextDrum(Drum* oldDrum, bool mayBeNone = false);
-	Drum* flipThroughAvailableDrums(int32_t newOffset, Drum* drum, bool mayBeNone = false);
 	NoteRow* getOrCreateEmptyNoteRowForKit(ModelStackWithTimelineCounter* modelStack, int32_t yDisplay,
 	                                       int32_t* getIndex = nullptr);
 	void createDrumForAuditionedNoteRow(DrumType drumType);

@@ -24,7 +24,7 @@ kinds=<kind=n,...>`:
     CG-DRUM                  a drum added to a playing kit (Kit::addDrum()) and removed (Kit::removeDrum())
     CG-REPLACE               a playing clip's synth replaced (Song::replaceInstrument())
     CG-UNDO                  a logged note delete, undone
-    CG-ROWDRAG               the clip view's note-row drag (scrollVertical_dragSelectedNoteRow(): two rows swapped)
+    CG-ROWDRAG               the swap a note-row drag makes (NoteRowVector::swapRows(): two rows swapped)
     CG-CLIPMOVE              the session view's clip drag (ClipArray::swapClips())
     CG-OUTPUTMOVE            the arranger's output drag (Song::moveOutput(): a three-pointer splice)
     CG-QUANTIZE              a row quantized (NoteRow::quantize(), which rotates its notes in place)
@@ -127,8 +127,8 @@ Gate container-guard:
     (src/deluge/util/structural_edit_probe.h) that counts those made outside a section. With playback on the internal
     clock, each leg makes one edit through the model's own entry point and reports CG-<LEG> unguarded=<n>
     kinds=<kind=n,...>: NOTEADD, NOTEDEL, ROWADD, ROWDEL, CLIPNEW, CLIPDEL, CLIPDUP, ARRANGE, AUTOMATE, PATCHCABLE,
-    DRUM, REPLACE, UNDO, BIGROW (a row inserted below 128 others, with CG-MASK its host wall time), ROWDRAG (the clip
-    view's note-row drag), CLIPMOVE (the session view's clip drag), OUTPUTMOVE (the arranger's output drag) and QUANTIZE
+    DRUM, REPLACE, UNDO, BIGROW (a row inserted below 128 others, with CG-MASK its host wall time), ROWDRAG (the swap
+    a note-row drag makes), CLIPMOVE (the session view's clip drag), OUTPUTMOVE (the arranger's output drag) and QUANTIZE
     (a row's notes rotated in place), plus the automation stores: RECORDKNOB (a knob recorded into automation, each
     param_edit kernel and the live-record block one section, kind nodekernel), RELOCATE (an owner's own store the render
     reaches first: it must read it in place and move nothing into the song's param stores, renderStoreEdits=0), CCLEARN,

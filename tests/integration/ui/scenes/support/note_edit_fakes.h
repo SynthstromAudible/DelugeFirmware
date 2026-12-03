@@ -13,6 +13,7 @@
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/arrangement_scroll.h"
 #include "ui/scenes/bind/ports/clip_commands.h"
+#include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/note_edits.h"
 #include "ui/scenes/bind/ports/note_row_edits.h"
 #include "ui/scenes/bind/ports/note_writes.h"
@@ -252,6 +253,106 @@ struct RecordingClipCommands final : bind::ClipCommands {
 	bool double_length(project::ClipAddress clip) override {
 		calls.push_back(std::format("double_length {}", clip.clip_id));
 		return done;
+	}
+};
+
+/// @brief A recording `bind::ClipEdits`: every call is a line in `calls`; each answers `done`, a made row `made` and a
+///        flip `flipped`.
+struct RecordingClipEdits final : bind::ClipEdits {
+	std::vector<std::string> calls;
+	bool done = true;                           ///< what the calls that say whether they did it answer
+	project::NoteRowAddress made{};             ///< the row `create_drum_row` answers it made, when `done`
+	std::optional<project::KitRowId> flipped{}; ///< the kit row `flip_drum` answers
+
+	bool enter_scale_mode(project::ClipAddress clip, std::optional<int8_t> root) override {
+		calls.push_back(std::format("enter_scale_mode {} {}", clip.clip_id, root ? std::to_string(*root) : "-"));
+		return done;
+	}
+	bool exit_scale_mode(project::ClipAddress clip) override {
+		calls.push_back(std::format("exit_scale_mode {}", clip.clip_id));
+		return done;
+	}
+	bool change_root_note(project::ClipAddress clip, int8_t root) override {
+		calls.push_back(std::format("change_root_note {} {}", clip.clip_id, root));
+		return done;
+	}
+	bool cycle_scale() override {
+		calls.push_back("cycle_scale");
+		return done;
+	}
+	bool set_scale(music::Scale scale) override {
+		calls.push_back(std::format("set_scale {}", static_cast<int32_t>(scale)));
+		return done;
+	}
+	bool change_device(project::ClipAddress clip, project::TrackKind kind) override {
+		calls.push_back(std::format("change_device {} {}", clip.clip_id, static_cast<int32_t>(kind)));
+		return done;
+	}
+	bool add_kit_row(project::ClipAddress clip) override {
+		calls.push_back(std::format("add_kit_row {}", clip.clip_id));
+		return done;
+	}
+	void set_affect_entire(project::ClipAddress clip, bool on) override {
+		calls.push_back(std::format("set_affect_entire {} {}", clip.clip_id, on ? "on" : "off"));
+	}
+	void set_on_keyboard(project::ClipAddress clip, bool on) override {
+		calls.push_back(std::format("set_on_keyboard {} {}", clip.clip_id, on ? "on" : "off"));
+	}
+	void set_on_automation(project::ClipAddress clip, bool on) override {
+		calls.push_back(std::format("set_on_automation {} {}", clip.clip_id, on ? "on" : "off"));
+	}
+	void shift_colour(project::ClipAddress clip, int32_t offset) override {
+		calls.push_back(std::format("shift_colour {} {:+}", clip.clip_id, offset));
+	}
+	void set_keyboard_state(project::ClipAddress clip, const project::KeyboardState&) override {
+		calls.push_back(std::format("set_keyboard_state {}", clip.clip_id));
+	}
+	bool create_drum(project::NoteRowAddress row, project::DrumType type) override {
+		calls.push_back(std::format("create_drum {} {}", describe(project::RowAddress{row}), drum_type_name(type)));
+		return done;
+	}
+	std::optional<project::NoteRowAddress> create_drum_row(project::ClipAddress clip, bind::KitRowEnd end,
+	                                                       project::DrumType type) override {
+		calls.push_back(std::format("create_drum_row {} {} {}", clip.clip_id,
+		                            end == bind::KitRowEnd::LOWEST ? "lowest" : "highest", drum_type_name(type)));
+		return done ? std::optional{made} : std::nullopt;
+	}
+	bool delete_kit_row(project::NoteRowAddress row) override {
+		calls.push_back("delete_kit_row " + describe(project::RowAddress{row}));
+		return done;
+	}
+	bool delete_unused_kit_rows(project::ClipAddress clip) override {
+		calls.push_back(std::format("delete_unused_kit_rows {}", clip.clip_id));
+		return done;
+	}
+	bool move_kit_row(project::NoteRowAddress row, int32_t rows) override {
+		calls.push_back(std::format("move_kit_row {} {:+}", describe(project::RowAddress{row}), rows));
+		return done;
+	}
+	bool reorder_kit_row(project::NoteRowAddress row, project::NoteRowAddress onto) override {
+		calls.push_back(std::format("reorder_kit_row {} {}", describe(project::RowAddress{row}),
+		                            describe(project::RowAddress{onto})));
+		return done;
+	}
+	std::optional<project::KitRowId> flip_drum(project::NoteRowAddress row, int8_t offset) override {
+		calls.push_back(std::format("flip_drum {} {:+}", describe(project::RowAddress{row}), offset));
+		return flipped;
+	}
+	void remove_drum(project::ClipAddress clip, project::KitRowId drum) override {
+		calls.push_back(std::format("remove_drum {} k{}", clip.clip_id, std::to_underlying(drum)));
+	}
+
+private:
+	[[nodiscard]] static const char* drum_type_name(project::DrumType type) {
+		switch (type) {
+		case project::DrumType::SOUND:
+			return "sound";
+		case project::DrumType::MIDI:
+			return "midi";
+		case project::DrumType::GATE:
+			return "gate";
+		}
+		return "?";
 	}
 };
 

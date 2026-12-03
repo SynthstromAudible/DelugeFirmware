@@ -23,9 +23,11 @@ struct DocumentJob;
 
 class AudioClip;
 class Clip;
+class Drum;
 class Output;
 class Instrument;
 class InstrumentClip;
+class Kit;
 class NoteRow;
 class SampleRecorder;
 class SoundDrum;
@@ -215,6 +217,26 @@ void forgetRootViewOpens();
 [[nodiscard]] deluge::ui::scenes::bind::ClipNotes& clip_notes();
 /// @brief The clip-screen edits (`shell_host/clip_edits.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::ClipEdits& clip_edits();
+/// @brief Send the kit-row functions below to @p edits instead of `clip_edits()`, for specs, which record what the
+///        clip view's gestures ask. Nothing outside a spec calls this.
+/// @param edits The edits, or null to put the host's back.
+void route_clip_edits(deluge::ui::scenes::bind::ClipEdits* edits);
+/// @name The clip view's kit-row gestures, through `clip_edits()`
+/// @{
+bool create_drum(project::NoteRowAddress row, project::DrumType type);
+std::optional<project::NoteRowAddress> create_drum_row(project::ClipAddress clip,
+                                                       deluge::ui::scenes::bind::KitRowEnd end, project::DrumType type);
+bool delete_kit_row(project::NoteRowAddress row);
+bool delete_unused_kit_rows(project::ClipAddress clip);
+bool move_kit_row(project::NoteRowAddress row, int32_t rows);
+bool reorder_kit_row(project::NoteRowAddress row, project::NoteRowAddress onto);
+std::optional<project::KitRowId> flip_drum(project::NoteRowAddress row, int8_t offset);
+void remove_drum(project::ClipAddress clip, project::KitRowId drum);
+/// @}
+/// @brief The drum a flip of @p offset (forward when >= 0) from @p from (null: no drum) lands on in @p kit: the next
+///        (or previous) of the kit's drums, in its rows' order and with no drum between its last and its first, that
+///        is no drum or one no row of @p clip plays; @p from itself when there is none.
+[[nodiscard]] ::Drum* next_unused_drum(::Kit& kit, ::InstrumentClip& clip, ::Drum* from, int8_t offset);
 /// @brief The keyboard's sidebar columns' actions (`shell_host/keyboard_columns.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::KeyboardColumns& keyboard_columns();
 /// @brief A clip screen's arm bodies (`shell_host/clip_screen.cpp`).

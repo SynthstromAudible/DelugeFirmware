@@ -1,19 +1,29 @@
 #pragma once
 
 /// @file
-/// @brief The clip-screen edits a scene asks for: scale mode, the key, the instrument, a new kit row, the knobs' reach
-///        and the keyboard's state. Named as the model's gestures; the host applies each as legacy's clip screens do,
-///        until the P5 Edits for kit rows (P5-2), note editing (P5-3) and devices (P5-5) take them over.
+/// @brief The clip-screen edits a scene asks for: scale mode, the key, the instrument, a new kit row, the knobs' reach,
+///        the keyboard's state, and a kit's rows (a drum made, a row deleted, dragged or re-ordered, a drum flipped).
+///        Named as the model's gestures; the host applies each as legacy's clip screens do, the kit rows through
+///        their Edits.
 
 #include "music/preset_scales.h"
 #include "project/clip_address.h"
+#include "project/drum_type.h"
 #include "project/keyboard_state.h"
+#include "project/note_address.h"
+#include "project/topology/ids.h"
 #include "project/track_kind.h"
 
 #include <cstdint>
 #include <optional>
 
 namespace deluge::ui::scenes::bind {
+
+/// @brief Which end of a kit clip's rows a new row goes at.
+enum class KitRowEnd : uint8_t {
+	LOWEST,  ///< below its lowest row, the other rows keeping their colours
+	HIGHEST, ///< above its highest row
+};
 
 /// @brief Applies a scene's clip-screen edits. The app applies each; a spec records them.
 class ClipEdits {
@@ -48,6 +58,37 @@ public:
 	virtual void shift_colour(project::ClipAddress clip, int32_t offset) = 0;
 	/// @brief Keep @p state as @p clip's keyboard state. Saved with the clip; no undo step.
 	virtual void set_keyboard_state(project::ClipAddress clip, const project::KeyboardState& state) = 0;
+
+	/// @brief The drum creator's result on @p row, a kit clip's row: a new drum of @p type, selected and named on the
+	///        display. A MIDI or gate drum and its kit row are one undo step, and a row already playing a drum of that
+	///        type is refused; a sound drum ends in the synth preset browser for the row, which clears the history.
+	///        The row's old drum is the caller's to silence first, as its audition ends before the drum changes.
+	/// @return Whether the drum was made or the browser opened.
+	virtual bool create_drum(project::NoteRowAddress row, project::DrumType type) = 0;
+	/// @brief The drum creator's result for a new row at @p end of @p clip, a kit clip: the row made, then its drum as
+	///        `create_drum` makes it, the row in the drum's undo step.
+	/// @return The row made; none when refused.
+	virtual std::optional<project::NoteRowAddress> create_drum_row(project::ClipAddress clip, KitRowEnd end,
+	                                                               project::DrumType type) = 0;
+	/// @brief A kit row deleted (a held note's SAVE): one undo step, its drum staying in the kit; the rows' scroll
+	///        kept on the rows that stay, no drum selected.
+	virtual bool delete_kit_row(project::NoteRowAddress row) = 0;
+	/// @brief @p clip's rows with no notes deleted, one kept (SHIFT + KIT + SAVE): one undo step, the rows scrolled to
+	///        the lowest; a popup says so, or that a row needs notes when none has any.
+	virtual bool delete_unused_kit_rows(project::ClipAddress clip) = 0;
+	/// @brief A kit row dragged one place up (@p rows > 0) or down, the clip's rows scrolled by @p rows with it (the
+	///        whole turn, so the row stays under the finger): one undo step a turn, which a redo scrolls back to.
+	virtual bool move_kit_row(project::NoteRowAddress row, int32_t rows) = 0;
+	/// @brief @p row moved to @p onto's place (two auditions held and the vertical encoder pressed): one undo step.
+	virtual bool reorder_kit_row(project::NoteRowAddress row, project::NoteRowAddress onto) = 0;
+	/// @brief @p row's drum changed to the kit's next (@p offset >= 0) or previous drum no row of the clip plays, or to
+	///        none, wrapping back to its own when there is no other: one undo step; the drum it plays selected.
+	/// @return The kit row it now plays; none for no drum, or when refused.
+	virtual std::optional<project::KitRowId> flip_drum(project::NoteRowAddress row, int8_t offset) = 0;
+	/// @brief The kit row @p drum of @p clip's kit removed with its drum (the drum creator's discarded drum): the row
+	///        that played it plays the kit's first drum no row plays, and goes when that leaves it with no drum and
+	///        no notes (the clip keeping a row). Recorded in no undo step.
+	virtual void remove_drum(project::ClipAddress clip, project::KitRowId drum) = 0;
 };
 
 } // namespace deluge::ui::scenes::bind

@@ -2777,8 +2777,8 @@ int32_t drumCount(Kit* kit) {
 	return n;
 }
 
-/// The clip view's kit-row gestures, each one undo step: a row's drag and a row's drum flip, each applied, undone and
-/// redone.
+/// The clip view's kit-row gestures through the clip edits port, each one undo step: a row's drag, a row's drum flip
+/// and a MIDI drum made on a new row, each applied, undone and redone.
 void kitRowGesturesTarget(Song* song) {
 	InstrumentClip* clip = nullptr;
 	for (int32_t c = 0; c < std::ssize(song->live.clips.session_clips) && clip == nullptr; c++) {
@@ -2802,7 +2802,9 @@ void kitRowGesturesTarget(Song* song) {
 		return clip->noteRows[0].row_id() == a && clip->noteRows[1].row_id() == b;
 	};
 
-	instrumentClipView.scrollVertical_dragSelectedNoteRow(clip, clip->output, true, 0, 1);
+	const deluge::project::ClipId clip_id{clip->id()};
+	check(deluge::gui::shell_host::clip_edits().move_kit_row({.clip = clip_id, .row = first}, 1),
+	      "row-drag: the port moves the row");
 	check(actionLogger.firstAction[BEFORE] != nullptr, "row-drag: an undo step");
 	check(in_order(second, first), "row-drag: the rows swap");
 	check_topology("row-drag");
@@ -2820,9 +2822,8 @@ void kitRowGesturesTarget(Song* song) {
 	                               deluge::project::DocDrum{.drum_type = DrumType::GATE, .channel = 3}};
 	check(deluge::edits::apply(ctx, spare, nullptr) == Error::NONE && spare.id(), "row-flip: a spare drum");
 	const Drum* before = clip->noteRows[0].drum;
-	instrumentClipView.select_display_row(static_cast<uint8_t>(-clip->yScroll));
-	if (clip->yScroll <= 0 && spare.id()) {
-		instrumentClipView.offsetNoteCodeAction(1);
+	if (spare.id()) {
+		(void)deluge::gui::shell_host::clip_edits().flip_drum({.clip = clip_id, .row = first}, 1);
 		const Drum* after = clip->noteRows[0].drum;
 		check(after != before, "row-flip: the row plays another drum");
 		check(actionLogger.firstAction[BEFORE] != nullptr, "row-flip: an undo step");
@@ -2838,6 +2839,26 @@ void kitRowGesturesTarget(Song* song) {
 		deluge::edits::RemoveKitRow drop{deluge::project::TrackId{kit->id().value_or(0)}, *spare.id()};
 		check(deluge::edits::apply(ctx, drop, nullptr) == Error::NONE, "row-flip: the spare drum goes");
 	}
+
+	// A MIDI drum on a new row above the others: the row and its kit row one step
+	const auto rows = std::ssize(clip->noteRows);
+	const auto drums = std::ranges::distance(kit->drums());
+	const std::optional<deluge::project::NoteRowAddress> made = deluge::gui::shell_host::clip_edits().create_drum_row(
+	    deluge::project::ClipAddress{.clip_id = clip->id()}, deluge::ui::scenes::bind::KitRowEnd::HIGHEST,
+	    DrumType::MIDI);
+	check(made.has_value() && std::ssize(clip->noteRows) == rows + 1
+	          && std::ranges::distance(kit->drums()) == drums + 1,
+	      "drum-row: a row and its drum");
+	check(actionLogger.firstAction[BEFORE] != nullptr && actionLogger.firstAction[BEFORE]->nextAction == nullptr,
+	      "drum-row: one undo step");
+	check_topology("drum-row");
+	revert_checked(BEFORE, false, false);
+	check(std::ssize(clip->noteRows) == rows && std::ranges::distance(kit->drums()) == drums, "drum-row: undone");
+	revert_checked(AFTER, false, false);
+	check(std::ssize(clip->noteRows) == rows + 1 && std::ranges::distance(kit->drums()) == drums + 1,
+	      "drum-row: redone");
+	revert_checked(BEFORE, false, false);
+	actionLogger.deleteAllLogs();
 	song->setCurrentClip(nullptr);
 }
 

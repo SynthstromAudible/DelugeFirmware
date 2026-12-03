@@ -17,6 +17,7 @@
 
 #include "gui/ui/shell_drum_creator.h"
 #include "gui/ui/browser_host.h"
+#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host_ui.h"
 
 #include "gui/ui/ui.h" // uiNeedsRendering
@@ -107,8 +108,8 @@ void discardShellDrumCreatorBeforeClose() {
 	InstrumentClip* clip = getCurrentInstrumentClip();
 	// `SampleBrowser::exitAction` (`origin/main:src/deluge/gui/ui/browser/sample_browser.cpp`): only with no file
 	// chosen, and only while the kit holds a drum no row uses.
-	if (kit->getFirstUnassignedDrum(clip) != nullptr && !fileChosen(*drum)) {
-		instrumentClipView.deleteDrum(drum);
+	if (kit->getFirstUnassignedDrum(clip) != nullptr && !fileChosen(*drum) && drum->id()) {
+		shell_host::remove_drum(project::ClipAddress{.clip_id = clip->id()}, project::KitRowId{*drum->id()});
 		uiNeedsRendering(&instrumentClipView);
 	}
 }

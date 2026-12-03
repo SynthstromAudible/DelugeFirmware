@@ -59,7 +59,6 @@
 #include "model/edits/change_scale.h"
 #include "model/edits/clip_address_for.h"
 #include "model/edits/edit.h"
-#include "model/edits/kit_row_edits.h"
 #include "model/edits/multiply_clip.h"
 #include "model/edits/note_address_for.h"
 #include "model/edits/nudge_note.h"
@@ -132,54 +131,14 @@ namespace note_edit = deluge::gui::ui::note_edit;
 
 namespace {
 
-/// One gesture's kit-row Edits on a clip, recorded as one undo step: the first opens it, the rest record into it. The
-/// step records the clip's scroll as the gesture leaves it (at the gesture's end), which a redo restores.
-class KitRowGesture {
-public:
-	/// @param clip The clip the gesture edits and scrolls.
-	explicit KitRowGesture(InstrumentClip* clip) : clip_(clip) {}
-	KitRowGesture(const KitRowGesture&) = delete;
-	KitRowGesture& operator=(const KitRowGesture&) = delete;
-	~KitRowGesture() { record_scroll(); }
-
-	/// @brief Applies @p edit as the gesture's next part.
-	/// @return The edit's error, with nothing changed; or Error::NONE.
-	Error apply(edits::ReversibleEdit& edit) {
-		edits::Context ctx{*currentSong, currentSong->project};
-		if (opened_) {
-			return edits::apply(ctx, edit, step_);
-		}
-		// No step opens outside a root view: the gesture is then not undoable
-		const Error error =
-		    edits::apply(ctx, edit, edits::StepOpening{ActionType::KIT_ROW_EDIT, ActionAddition::NOT_ALLOWED}, &step_);
-		opened_ = error == Error::NONE;
-		return error;
-	}
-	/// @brief Applies @p edit, a temporary, as the gesture's next part.
-	/// @return The edit's error, with nothing changed; or Error::NONE.
-	template <std::derived_from<edits::ReversibleEdit> E>
-	Error apply(E&& edit) {
-		return apply(static_cast<edits::ReversibleEdit&>(edit));
-	}
-
-	/// @brief The step records the clip's scroll as it is now.
-	void record_scroll() {
-		if (step_ != nullptr) {
-			step_->updateYScrollClipViewAfter(clip_);
-		}
-	}
-	/// @return The gesture's undo step, or null when it opened none.
-	[[nodiscard]] Action* step() const { return step_; }
-
-private:
-	InstrumentClip* clip_;
-	Action* step_{nullptr};
-	bool opened_{false};
-};
-
 /// The clip's id as the Edits name it.
 [[nodiscard]] project::ClipId clip_id(const Clip& clip) {
 	return project::ClipId{clip.id()};
+}
+
+/// The clip's address as the ports name it.
+[[nodiscard]] project::ClipAddress clip_address(const Clip& clip) {
+	return project::ClipAddress{.clip_id = clip.id()};
 }
 
 /// @return The row the first held edit-pad press is on; none with no press held.
@@ -244,11 +203,6 @@ void hold_display_row(uint8_t y, RowHold how) {
 	return clip.getYVisualFromYNote(shown, currentSong) - clip.yScroll;
 }
 
-/// The kit row @p drum is, or none.
-[[nodiscard]] std::optional<project::KitRowId> kit_row_of(const Drum* drum) {
-	return drum != nullptr && drum->id() ? std::optional{project::KitRowId{*drum->id()}} : std::nullopt;
-}
-
 /// @brief Whether the automation view is the root, in its note editor or on its params, whatever lies over it.
 [[nodiscard]] bool automation_root() {
 	const std::optional<note_edit::Surface> root = note_edit::root_surface();
@@ -287,39 +241,6 @@ void hold_display_row(uint8_t y, RowHold how) {
 } // namespace
 
 PLACE_SDRAM_DATA InstrumentClipView instrumentClipView{};
-
-namespace {
-
-/// As InstrumentClipView::getOrCreateEmptyNoteRowForKit, a new row added by @p gesture's AddNoteRow.
-NoteRow* addEmptyKitNoteRow(KitRowGesture& gesture, int32_t yDisplay, int32_t* getIndex) {
-	InstrumentClip* clip = getCurrentInstrumentClip();
-
-	// An existing row with no drum at the y first, as getOrCreateEmptyNoteRowForKit
-	NoteRow* row = clip->getNoteRowOnScreen(yDisplay, currentSong, getIndex);
-	if (row != nullptr && row->drum == nullptr) {
-		instrumentClipView.recalculateColour(yDisplay);
-		return row;
-	}
-	// Below the lowest row: a new lowest row, which keeps the others' colours
-	const bool atStart = yDisplay < -clip->yScroll;
-	const int32_t index = atStart ? 0 : static_cast<int32_t>(std::ssize(clip->noteRows));
-	edits::AddNoteRow add{clip_id(*clip), index, std::nullopt, std::nullopt,
-	                      atStart ? std::optional{static_cast<int16_t>(clip->colourOffset() - 1)} : std::nullopt};
-	if (gesture.apply(add) != Error::NONE) {
-		return nullptr;
-	}
-	if (atStart) {
-		clip->yScroll++;
-	}
-	if (getIndex) {
-		*getIndex = index;
-	}
-	instrumentClipView.recalculateColour(yDisplay);
-	instrumentClipView.reselect_display_row(); // a new lowest row moves every row up
-	return &clip->noteRows[index];
-}
-
-} // namespace
 
 InstrumentClipView::InstrumentClipView() {
 	// newDrumOptionSelected = false;
@@ -786,57 +707,15 @@ ActionResult InstrumentClipView::buttonAction(deluge::hid::Button b, bool on) {
 					checkIfAllEditPadPressesEnded(false);
 					reassessAuditionStatus(yDisplay);
 
-					int32_t noteRowIndex = yDisplay + clip->yScroll;
-
-					// Deleting a NoteRow outside the array would corrupt memory - skip this press instead
-					if (noteRowIndex < 0 || noteRowIndex >= std::ssize(clip->noteRows)) {
-						if (ALPHA_OR_BETA_VERSION) {
-							FREEZE_WITH_ERROR("E323");
-						}
-						continue;
-					}
-
-					if (clip->isActiveOnOutput()) {
-						NoteRow* noteRow = &clip->noteRows[noteRowIndex];
-						if (noteRow->drum) {
-							noteRow->drum->drumWontBeRenderedForAWhile();
-						}
-					}
-
-					// One undo step; its drum stays in the kit (a save prunes it)
-					KitRowGesture gesture{clip};
-					const std::optional<project::NoteRowId> rowId = clip->noteRows[noteRowIndex].row_id();
-					if (!rowId || gesture.apply(edits::RemoveNoteRow{clip_id(*clip), *rowId}) != Error::NONE) {
+					// The press's row goes, in one undo step; its drum stays in the kit (a save prunes it)
+					if (!deluge::gui::shell_host::delete_kit_row(press->row)) {
 						break;
 					}
 
 					// Note: I should fix this - if deleting a NoteRow of a MIDI drum that we're auditioning via MIDI,
 					// this will leave a stuck note...
 
-					// If NoteRow was bottom half of screen...
-					if (yDisplay < (kDisplayHeight >> 1)) {
-						if (!noteRowIndex || std::ssize(clip->noteRows) >= (kDisplayHeight >> 1)) {
-							clip->yScroll--;
-						}
-					}
-
-					// Or top half of screen...
-					else {
-						if (!noteRowIndex && std::ssize(clip->noteRows) < (kDisplayHeight >> 1)) {
-							clip->yScroll--;
-						}
-					}
-
-					setSelectedDrum(nullptr, true);
-
-					recalculateColours();
-					uiNeedsRendering(this);
-
-					// Can't remember why repopulateNoteRowsOnScreen() doesn't do the sidebar automatically?
-
 					currentUIMode = UI_MODE_NONE;
-
-					AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
 
 					break;
 				}
@@ -851,33 +730,7 @@ ActionResult InstrumentClipView::buttonAction(deluge::hid::Button b, bool on) {
 	         && (runtimeFeatureSettings.get(RuntimeFeatureSettingType::DeleteUnusedKitRows)
 	             == RuntimeFeatureStateToggle::On)) {
 		if (on) {
-			InstrumentClip* clip = getCurrentInstrumentClip();
-
-			if (!clip->containsAnyNotes()) {
-				display->displayPopup(
-				    deluge::l10n::get(deluge::l10n::String::STRING_FOR_AT_LEAST_ONE_ROW_NEEDS_TO_HAVE_NOTES));
-			}
-			else {
-				// One undo step, from the end down, keeping one row
-				KitRowGesture gesture{clip};
-				for (int32_t i = std::ssize(clip->noteRows) - 1; i >= 0; i--) {
-					NoteRow* noteRow = &clip->noteRows[i];
-					if (noteRow->hasNoNotes() && std::ssize(clip->noteRows) > 1 && noteRow->row_id()) {
-						(void)gesture.apply(edits::RemoveNoteRow{clip_id(*clip), *noteRow->row_id()});
-					}
-				}
-
-				clip->yScroll = 0; // Reset scroll position
-				gesture.record_scroll();
-
-				setSelectedDrum(nullptr, true);
-
-				recalculateColours();
-				uiNeedsRendering(this);
-
-				// Show popup to make it clear what just happened
-				display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_DELETED_UNUSED_ROWS));
-			}
+			(void)deluge::gui::shell_host::delete_unused_kit_rows(clip_address(*getCurrentInstrumentClip()));
 		}
 	}
 
@@ -969,14 +822,15 @@ doCancelPopup:
 					const uint8_t selected_y = selected_row_y();
 					for (int32_t yDisplay = 0; yDisplay < kDisplayHeight; yDisplay++) {
 						if (yDisplay != selected_y && note_edit::row_auditioned(yDisplay)) {
+							// The other held row moves onto the selected row's place
+							const project::RowAddress moved = row_address_at(yDisplay);
+							const std::optional<project::RowAddress> onto = note_edit::selected_row();
 							cancelAllAuditioning();
-							InstrumentClip* clip = getCurrentInstrumentClip();
-							const int32_t from = yDisplay + clip->yScroll;
-							if (from >= 0 && from < std::ssize(clip->noteRows) && clip->noteRows[from].row_id()) {
-								KitRowGesture gesture{clip};
-								(void)gesture.apply(edits::MoveNoteRow{clip_id(*clip), *clip->noteRows[from].row_id(),
-								                                       selected_y + clip->yScroll});
-								reselect_display_row();
+							if (const auto* row = std::get_if<project::NoteRowAddress>(&moved);
+							    row != nullptr && onto.has_value()
+							    && std::holds_alternative<project::NoteRowAddress>(*onto)) {
+								(void)deluge::gui::shell_host::reorder_kit_row(
+								    *row, std::get<project::NoteRowAddress>(*onto));
 							}
 							recalculateColours();
 							uiNeedsRendering(this);
@@ -1133,49 +987,51 @@ void InstrumentClipView::createDrumForAuditionedNoteRow(DrumType drumType) {
 		return;
 	}
 
-	Error error;
-	NoteRow* noteRow;
-	int32_t noteRowIndex;
-
-	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
-
-	// A MIDI or gate drum's row and kit row are one undo step; a sound drum ends in a preset load, which clears the
-	// history
 	Kit* kit = getCurrentKit();
 	if (drumType != DrumType::SOUND && !kit->id()) {
 		return; // the records hold no rows for a kit with no id
 	}
-	KitRowGesture gesture{getCurrentInstrumentClip()};
-	if (drumType == DrumType::SOUND) {
-		actionLogger.deleteAllLogs();
-	}
+	InstrumentClip* clip = getCurrentInstrumentClip();
 
 	// The row auditioned again once it has its drum: the new row, which may lie off the screen, or the selected one
 	bool resume_audition = true;
 	if (currentUIMode == UI_MODE_ADDING_DRUM_NOTEROW) {
 		currentUIMode = UI_MODE_AUDITIONING;
 
-		// Make a new NoteRow
-		noteRow = drumType == DrumType::SOUND
-		              ? getOrCreateEmptyNoteRowForKit(modelStack, yDisplayOfNewNoteRow, &noteRowIndex)
-		              : addEmptyKitNoteRow(gesture, yDisplayOfNewNoteRow, &noteRowIndex);
-		if (!noteRow) {
-ramError:
-			error = Error::INSUFFICIENT_RAM;
-			display->displayError(Error::INSUFFICIENT_RAM);
-			return;
+		// The row with no drum the pad shows, or a new one at that end of the rows
+		const int32_t y = yDisplayOfNewNoteRow;
+		const NoteRow* shown = clip->getNoteRowOnScreen(y, currentSong);
+		const std::optional<project::NoteRowAddress> empty =
+		    shown != nullptr && shown->drum == nullptr ? deluge::bridge::address_of(*clip, *shown) : std::nullopt;
+		if (empty.has_value()) {
+			if (!deluge::gui::shell_host::create_drum(*empty, drumType)) {
+				return;
+			}
 		}
-
-		uiNeedsRendering(this, 0, 1 << yDisplayOfNewNoteRow);
-
-		select_display_row(yDisplayOfNewNoteRow);
-		resume_audition = yDisplayOfNewNoteRow < kDisplayHeight;
+		else {
+			const deluge::ui::scenes::bind::KitRowEnd end = y < -clip->yScroll
+			                                                    ? deluge::ui::scenes::bind::KitRowEnd::LOWEST
+			                                                    : deluge::ui::scenes::bind::KitRowEnd::HIGHEST;
+			if (!deluge::gui::shell_host::create_drum_row(clip_address(*clip), end, drumType).has_value()) {
+				return;
+			}
+			reselect_display_row(); // a new lowest row moves every row up
+		}
+		recalculateColour(y);
+		uiNeedsRendering(this, 0, 1 << y);
+		select_display_row(y);
+		resume_audition = y < kDisplayHeight;
 	}
 
 	else {
 		cutAuditionedNotesToOne();
-		noteRow = getCurrentInstrumentClip()->getNoteRowOnScreen(selected_row_y(), currentSong, &noteRowIndex);
+		// The held audition's row: none when an undo has taken it away under the audition
+		const std::optional<project::RowAddress> selected = note_edit::selected_row();
+		const auto* row = selected.has_value() ? std::get_if<project::NoteRowAddress>(&*selected) : nullptr;
+		NoteRow* noteRow = row != nullptr ? deluge::bridge::row_at(*currentSong, *row) : nullptr;
+		if (noteRow == nullptr) {
+			return;
+		}
 		if (noteRow->drum) {
 			if (drumType != DrumType::SOUND && noteRow->drum->type == drumType) {
 				// If it's already that kind of Drum, well, no need to do it again
@@ -1186,41 +1042,10 @@ ramError:
 
 		note_edit::audition_release(selected_row_y());
 		reassessAuditionStatus(selected_row_y());
-	}
 
-	if (drumType == DrumType::SOUND) {
-		SoundDrum* drum;
-		if (noteRow->drum && noteRow->drum->type == DrumType::SOUND) {
-			drum = (SoundDrum*)noteRow->drum;
+		if (!deluge::gui::shell_host::create_drum(*row, drumType)) {
+			return;
 		}
-		else {
-			drum = nullptr;
-		}
-
-		(void)deluge::gui::ui::openSynthToKitRowBrowser(*kit, *getCurrentInstrumentClip(), drum, *noteRow);
-	}
-
-	else {
-
-		// A kit row of the drum's kind, and the row playing it
-		edits::AddKitRow addEdit{project::TrackId{*kit->id()}, INT32_MAX,
-		                         project::DocDrum{.drum_type = drumType,
-		                                          .channel = static_cast<uint8_t>(drumType == DrumType::GATE ? 2 : 0)}};
-		if (gesture.apply(addEdit) != Error::NONE || !addEdit.id() || !noteRow->row_id()) {
-			goto ramError;
-		}
-		// A failure leaves what was done in the gesture's step, which undoes it
-		if (gesture.apply(
-		        edits::SetNoteRowKitRow{clip_id(*getCurrentInstrumentClip()), *noteRow->row_id(), addEdit.id()})
-		    != Error::NONE) {
-			goto ramError;
-		}
-		Drum* newDrum = kit->drumWithId(std::to_underlying(*addEdit.id()));
-		if (newDrum == nullptr) {
-			goto ramError; // its drum could not be built
-		}
-		drawDrumName(newDrum);
-		setSelectedDrum(newDrum, true);
 	}
 
 	if (resume_audition) {
@@ -2005,7 +1830,8 @@ void InstrumentClipView::selectEncoderAction(int8_t offset) {
 	// Or set / create a new Drum
 	else if (currentUIMode == UI_MODE_ADDING_DRUM_NOTEROW) {
 		if (Buttons::isButtonPressed(deluge::hid::button::SELECT_ENC)) {
-			drumForNewNoteRow = flipThroughAvailableDrums(offset, drumForNewNoteRow, true);
+			drumForNewNoteRow = deluge::gui::shell_host::next_unused_drum(*getCurrentKit(), *getCurrentInstrumentClip(),
+			                                                              drumForNewNoteRow, offset);
 			// setSelectedDrum(drumForNewNoteRow); // Can't - it doesn't have a NoteRow, and so we don't really know
 			// where its ParamManager is!
 			drawDrumName(drumForNewNoteRow);
@@ -4680,7 +4506,6 @@ ActionResult InstrumentClipView::scrollVertical(int32_t scrollAmount, bool dragg
 
 	bool currentClipIsActive = currentSong->isClipActive(clip);
 
-	Action* dragStep = nullptr;
 	// Switch off any auditioned notes. But leave on the one whose NoteRow we're moving, if we are
 	scrollVertical_potentiallySwitchOffAuditionedNotes(draggingNoteRow, modelStack, clip, currentClipIsActive);
 
@@ -4699,19 +4524,16 @@ ActionResult InstrumentClipView::scrollVertical(int32_t scrollAmount, bool dragg
 				}
 			}
 		}
-
-		// Shift the selected NoteRow, if that's what we're doing. We know we're in Kit mode then
-		if (draggingNoteRow) {
-			dragStep = scrollVertical_dragSelectedNoteRow(clip, output, isKit, noteRowToShiftI, noteRowToSwapWithI);
-		}
 	}
 
-	// Do actual scroll
-	clip->yScroll += scrollAmount;
+	// Do actual scroll. A dragged kit row moves a place with it, the scroll part of the drag's undo step
+	const std::optional<project::NoteRowAddress> dragged =
+	    draggingNoteRow && !inAutomationView ? deluge::bridge::address_of(*clip, clip->noteRows[noteRowToShiftI])
+	                                         : std::nullopt;
+	if (!dragged.has_value() || !deluge::gui::shell_host::move_kit_row(*dragged, scrollAmount)) {
+		clip->yScroll += scrollAmount;
+	}
 	reselect_display_row();
-	if (dragStep != nullptr) {
-		dragStep->updateYScrollClipViewAfter(clip); // a redo of the drag scrolls with it
-	}
 
 	// Don't render - we'll do that after we've dealt with presses (potentially creating Notes)
 	recalculateColours();
@@ -4890,36 +4712,6 @@ void InstrumentClipView::scrollVertical_grabNotesPressed(ModelStackWithTimelineC
 			}
 		}
 	}
-}
-
-Action* InstrumentClipView::scrollVertical_dragSelectedNoteRow(InstrumentClip* clip, Output* output, bool isKit,
-                                                               int32_t noteRowToShiftI, int32_t noteRowToSwapWithI) {
-	Action* step = nullptr;
-	clip->noteRows[noteRowToShiftI].setY(-32768); // Need to remember not to try and use the yNote value
-	                                              // of this NoteRow if we switch back out of Kit mode
-	if (const std::optional<project::NoteRowId> rowId = clip->noteRows[noteRowToShiftI].row_id(); isKit && rowId) {
-		KitRowGesture gesture{clip}; // each step of the drag is one undo step
-		(void)gesture.apply(edits::MoveNoteRow{clip_id(*clip), *rowId, noteRowToSwapWithI});
-		step = gesture.step();
-	}
-	else {
-		actionLogger.deleteAllLogs(); // Can't undo past this!
-		clip->noteRows.swapRows(noteRowToShiftI, noteRowToSwapWithI);
-	}
-
-	// If the Kit arpeggiator is active and playback is stopped, we must reset it so notes are reassigned
-	// If playback is active, the rendering will take care of it
-	if (isKit && !playbackHandler.isEitherClockActive()) {
-		// Kit NoteRows can have no Drum
-		for (int32_t i : {noteRowToShiftI, noteRowToSwapWithI}) {
-			Drum* drum = clip->noteRows[i].drum;
-			if (drum != nullptr) {
-				drum->arpeggiator.reset();
-			}
-		}
-		((Kit*)output)->arpeggiator.reset();
-	}
-	return step;
 }
 
 void InstrumentClipView::scrollVertical_potentiallySwitchOnAuditionedNotes(
@@ -5293,24 +5085,10 @@ doRenderRow:
 
 	// Switch Drums, if we're in Kit mode
 	else {
-		Drum* oldDrum = noteRow->drum;
-		Drum* newDrum = flipThroughAvailableDrums(newOffset, oldDrum);
-
-		if (oldDrum) {
-			oldDrum->drumWontBeRenderedForAWhile();
+		if (const std::optional<project::NoteRowAddress> row =
+		        deluge::bridge::address_of(*getCurrentInstrumentClip(), *noteRow)) {
+			(void)deluge::gui::shell_host::flip_drum(*row, static_cast<int8_t>(std::clamp<int32_t>(newOffset, -1, 1)));
 		}
-
-		if (newDrum != oldDrum && noteRow->row_id()) {
-			KitRowGesture gesture{getCurrentInstrumentClip()};
-			if (gesture.apply(edits::SetNoteRowKitRow{clip_id(*getCurrentInstrumentClip()), *noteRow->row_id(),
-			                                          kit_row_of(newDrum)})
-			    != Error::NONE) {
-				display->displayError(Error::BUG);
-				goto doRenderRow;
-			}
-		}
-		AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
-		setSelectedDrum(noteRow->drum, true);
 		goto doRenderRow;
 	}
 
@@ -5322,51 +5100,6 @@ doRenderRow:
 	drawNoteCode(selected_row_y());
 
 	uiNeedsRendering(this, 0, 1 << selected_row_y());
-}
-
-Drum* InstrumentClipView::flipThroughAvailableDrums(int32_t newOffset, Drum* drum, bool mayBeNone) {
-
-	Drum* startedAtDrum = drum;
-	Drum* newDrum = startedAtDrum;
-
-	if (newOffset >= 0) {
-		while (true) {
-			newDrum = getNextDrum(newDrum, mayBeNone);
-			// Keep going until we get back to where we started, or we're on "none" or "new", or we find an unused
-			// Drum.
-			if (newDrum == startedAtDrum || newDrum == nullptr || newDrum == (Drum*)0xFFFFFFFF
-			    || !getCurrentInstrumentClip()->getNoteRowForDrum(newDrum)) {
-				break;
-			}
-		}
-	}
-	else {
-		Drum* lookAheadDrum = startedAtDrum;
-
-		while (true) {
-			lookAheadDrum = getNextDrum(lookAheadDrum, mayBeNone);
-			// Keep going until we get back to where we started
-			if (lookAheadDrum == startedAtDrum) {
-				break;
-			}
-
-			if (lookAheadDrum == nullptr || lookAheadDrum == (Drum*)0xFFFFFFFF
-			    || !getCurrentInstrumentClip()->getNoteRowForDrum(lookAheadDrum)) {
-				newDrum = lookAheadDrum;
-			}
-		}
-	}
-	return newDrum;
-}
-
-Drum* InstrumentClipView::getNextDrum(Drum* oldDrum, bool mayBeNone) {
-	// The drum after @p oldDrum in the kit's rows, the first after none, none after the last
-	Kit* kit = getCurrentKit();
-	if (oldDrum == nullptr) {
-		return kit->drum_at(0);
-	}
-	const std::optional<int32_t> at = kit->index_of(oldDrum);
-	return at ? kit->drum_at(*at + 1) : nullptr;
 }
 
 int32_t InstrumentClipView::getYVisualFromYDisplay(int32_t yDisplay) {
@@ -5957,45 +5690,6 @@ void InstrumentClipView::enterDrumCreator(ModelStackWithNoteRow* modelStack, boo
 	                  : deluge::gui::ui::openShellDrumCreator(clip, newDrum))) {
 		display->displayError(Error::UNSPECIFIED);
 	}
-}
-
-void InstrumentClipView::deleteDrum(SoundDrum* drum) {
-
-	// The row that played the drum plays the kit's first drum no row plays (and goes when that leaves it empty and
-	// silent, the clip keeping a row), then the kit row goes and its drum is let go of. Not undoable (the caller's
-	// deleteAllLogs clears the undo history): each applied with no step, which lets go of the drum at once.
-	Kit* kit = getCurrentKit();
-	InstrumentClip* clip = getCurrentInstrumentClip();
-	if (kit == nullptr || clip == nullptr || !kit->id() || !drum->id()) {
-		return;
-	}
-	deluge::edits::Context kitCtx{*currentSong, currentSong->project};
-	const deluge::project::ClipId clipId{clip->id()};
-	int32_t noteRowIndex = 0;
-	if (NoteRow* noteRow = clip->getNoteRowForDrum(drum, &noteRowIndex); noteRow != nullptr && noteRow->row_id()) {
-		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
-		noteRow->stopCurrentlyPlayingNote(modelStack->addNoteRow(noteRowIndex, noteRow));
-		const deluge::project::NoteRowId rowId = *noteRow->row_id();
-		Drum* next = kit->getFirstUnassignedDrum(clip);
-		const std::optional<deluge::project::KitRowId> nextRow =
-		    next != nullptr && next->id() ? std::optional{deluge::project::KitRowId{*next->id()}} : std::nullopt;
-		deluge::edits::SetNoteRowKitRow relink{clipId, rowId, nextRow};
-		(void)deluge::edits::apply(kitCtx, relink, nullptr);
-		if (noteRow->drum == nullptr && noteRow->hasNoNotes() && clip->getNumNoteRows() > 1) {
-			if (noteRowIndex == 0) {
-				clip->yScroll--;
-			}
-			deluge::edits::RemoveNoteRow removeRow{clipId, rowId};
-			(void)deluge::edits::apply(kitCtx, removeRow, nullptr);
-		}
-	}
-	deluge::edits::RemoveKitRow removeEdit{deluge::project::TrackId{*kit->id()},
-	                                       deluge::project::KitRowId{*drum->id()}};
-	(void)deluge::edits::apply(kitCtx, removeEdit, nullptr);
-
-	// We should repopulateNoteRowsOnscreen() and everything, but this will only be called just before the UI
-	// sessions starts again anyway
 }
 
 void InstrumentClipView::someAuditioningHasEnded(bool recalculateLastAuditionedNoteOnScreen) {
@@ -8089,6 +7783,14 @@ void clip_graphics_routine() {
 
 void clip_draw_note_code(uint8_t y_display) {
 	instrumentClipView.drawNoteCode(y_display);
+}
+
+void clip_draw_drum_name(Drum* drum) {
+	instrumentClipView.drawDrumName(drum);
+}
+
+void clip_needs_rendering(uint32_t main_rows, uint32_t side_rows) {
+	uiNeedsRendering(&instrumentClipView, main_rows, side_rows);
 }
 
 void clip_mod_encoder_button(uint8_t which_mod_encoder, bool on) {

@@ -41,6 +41,10 @@ void clip_set_led_states();
 void clip_graphics_routine();
 /// @brief Pad row @p y_display's note or drum name on the display.
 void clip_draw_note_code(uint8_t y_display);
+/// @brief @p drum's name on the display (none: the new-row choice's).
+void clip_draw_drum_name(Drum* drum);
+/// @brief The clip screen's pad rows in @p main_rows and sidebar rows in @p side_rows redrawn, a bit each.
+void clip_needs_rendering(uint32_t main_rows = 0xFFFFFFFF, uint32_t side_rows = 0xFFFFFFFF);
 /// @brief A mod encoder's button: its knob selection, or the copy and paste of its automation.
 void clip_mod_encoder_button(uint8_t which_mod_encoder, bool on);
 /// @brief The SCALE button.
