@@ -91,7 +91,7 @@ describe note_edit_fakes_group("the arrangement fakes the lanes' specs reuse", $
 
 		const auto added = edits.add_instance({.track = project::TrackId{2}, .pos = 96}, project::ClipId{3}, 48);
 		(void)edits.set_instance_clip(project::TrackId{2}, project::InstanceId{7}, std::nullopt);
-		edits.shift_time(96, -48);
+		(void)edits.shift_time(96, -48);
 		edits.refusal = deluge::ui::scenes::bind::EditRefusal::Overlaps;
 		const auto moved = edits.move_instance(project::TrackId{2}, project::InstanceId{7},
 		                                       {.track = project::TrackId{5}, .pos = 0});

@@ -5,6 +5,8 @@
 
 #include "gui/ui/shell_host/shell_host.h"
 
+#include "gui/ui/shell_host/instance_lookup.h"
+
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
 #include "hid/display/display.h"
@@ -54,22 +56,6 @@ constexpr edits::StepOpening kHeldInstanceStep{.type = ActionType::CLIP_INSTANCE
 [[nodiscard]] std::unexpected<EditRefusal> refuse_error(Error error) {
 	display->displayError(error);
 	return std::unexpected{error == Error::INSUFFICIENT_RAM ? EditRefusal::InsufficientRam : EditRefusal::NothingThere};
-}
-
-/// @return @p clip's id, or nullopt for none.
-[[nodiscard]] std::optional<project::ClipId> clip_id_of(const ::Clip* clip) {
-	return clip != nullptr ? std::optional{project::ClipId{clip->id()}} : std::nullopt;
-}
-
-/// @return @p output's track. Every output on the current song's list has its id.
-[[nodiscard]] project::TrackId track_of(const ::Output& output) {
-	return project::TrackId{output.id().value_or(0)};
-}
-
-/// @return The instance at @p index of @p output's instances, or nullopt when out of range.
-[[nodiscard]] std::optional<InstanceView> instance_at(const ::Output& output, int32_t index) {
-	const model::InstanceList instances = model::instances_of(*currentSong, output);
-	return index >= 0 && index < instances.size() ? std::optional{instances[index]} : std::nullopt;
 }
 
 /// @return The instance after @p id on @p output, or nullopt for the last.
@@ -139,7 +125,8 @@ void shift_instances(int32_t from, int32_t amount, Action* action) {
 			     going = instance_at(*output, i)) {
 				(void)edits::remove_instance_and_its_clip(ctx, *output, going->id, action);
 			}
-			// The previous instance's tail goes only if the moved ones would eat into it, as pre-V4 firmware left it
+			// The previous instance's tail is cut only as far as the moved ones would overlap it; a tail they leave
+			// room for stays
 			const model::InstanceList instances = model::instances_of(*currentSong, *output);
 			if (i > 0 && i < instances.size()) {
 				const InstanceView previous = instances[i - 1];
@@ -477,7 +464,10 @@ public:
 		return project::ClipAddress{.clip_id = clip->id()};
 	}
 
-	void shift_time(int32_t from, int32_t amount) override {
+	std::expected<void, EditRefusal> shift_time(int32_t from, int32_t amount) override {
+		if (amount >= 0 && arrangement_rows().length() > kMaxSequenceLength - amount) {
+			return std::unexpected{EditRefusal::BreachesMaxLength};
+		}
 		const ActionType type =
 		    amount >= 0 ? ActionType::ARRANGEMENT_TIME_EXPAND : ActionType::ARRANGEMENT_TIME_CONTRACT;
 		const auto& view = currentSong->persistentView;
@@ -490,6 +480,7 @@ public:
 		}
 		shift_song_automation(from, amount, action);
 		shift_instances(from, amount, action);
+		return {};
 	}
 
 	void clear_arrangement() override {

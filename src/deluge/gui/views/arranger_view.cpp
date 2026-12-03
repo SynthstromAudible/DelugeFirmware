@@ -26,6 +26,7 @@
 #include "gui/ui/load_browsers.h"
 #include "gui/ui/rename/rename_output_ui.h"
 #include "gui/ui/shell_host/clip_frames.h"
+#include "gui/ui/shell_host/instance_lookup.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
@@ -107,20 +108,9 @@ PLACE_SDRAM_BSS ArrangerView arrangerView{};
 
 namespace {
 
-/// @return The track @p output plays. Every output on the current song's list has its id: `Song::addOutput`,
-///         `Song::replaceInstrument` and `Song::replaceOutputLowLevel` give an output its id as it joins the list
-///         (`Song::adoptOutput`, or a minted id), and a song being read gets its ids (`Song::assignMissingIds`, in
-///         `Song::readFromFile`) before it is current.
-[[nodiscard]] deluge::project::TrackId track_of(const Output& output) {
-	assert(output.id().has_value() && "an output on the song's list has its id");
-	return deluge::project::TrackId{output.id().value_or(0)};
-}
-
-/// @return @p clip's id, or nullopt for none.
-[[nodiscard]] std::optional<deluge::project::ClipId> clip_id_of(const Clip* clip) {
-	return clip != nullptr ? std::optional{deluge::project::ClipId{clip->id()}} : std::nullopt;
-}
-
+using deluge::gui::shell_host::clip_id_of;
+using deluge::gui::shell_host::instance_at;
+using deluge::gui::shell_host::track_of;
 using deluge::model::InstanceList;
 using deluge::model::InstanceView;
 
@@ -132,12 +122,6 @@ using deluge::model::InstanceView;
 /// @return The instance @p id of @p output, read now (after an Edit, read again: the view is the one before it).
 [[nodiscard]] std::optional<InstanceView> instance_on(const Output& output, deluge::project::InstanceId id) {
 	return deluge::model::instance_view(*currentSong, output, id);
-}
-
-/// @return The instance at @p index of @p output's instances, or nullopt when out of range.
-[[nodiscard]] std::optional<InstanceView> instance_at(const Output& output, int32_t index) {
-	const InstanceList instances = instances_on(output);
-	return index >= 0 && index < instances.size() ? std::optional{instances[index]} : std::nullopt;
 }
 
 /// @return The colour the arranger draws @p instance in: its clip's section's, or grey for a white instance.
@@ -2319,13 +2303,11 @@ ActionResult ArrangerView::horizontalEncoderAction(int32_t offset) {
 
 				int32_t scroll_amount = offset * currentSong->persistentView.xZoom[NAVIGATION_ARRANGEMENT];
 
-				// If expanding, make sure we don't exceed length limit
-				if (offset >= 0 && static_cast<int32_t>(getMaxLength()) > kMaxSequenceLength - scroll_amount) {
+				// An insert past the arrangement's limit is refused, silently
+				if (!deluge::gui::shell_host::arrangement_edits().shift_time(
+				        currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT], scroll_amount)) {
 					return ActionResult::DEALT_WITH;
 				}
-
-				deluge::gui::shell_host::arrangement_edits().shift_time(
-				    currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT], scroll_amount);
 
 				lastInteractedPos += scroll_amount;
 

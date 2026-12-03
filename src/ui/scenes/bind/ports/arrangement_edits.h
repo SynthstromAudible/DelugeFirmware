@@ -23,7 +23,8 @@ struct InstancePlace {
 };
 
 /// @brief The arrangement's edits, by id. Each is one undo step as `main` files it (a hold's drag and resize extend
-///        their open step); a refusal names the popup the host showed.
+///        their open step). A refusal names why; the host has shown its popup or error where `main` shows one, and
+///        shows nothing for one `main` takes silently.
 class ArrangementEdits {
 public:
 	virtual ~ArrangementEdits() = default;
@@ -55,8 +56,9 @@ public:
 	virtual std::expected<project::ClipAddress, EditRefusal> move_to_session(project::TrackId track,
 	                                                                         project::InstanceId id, uint8_t row) = 0;
 	/// @brief Time inserted (@p amount > 0) or deleted at @p from, over every track's instances and the song's
-	///        automation.
-	virtual void shift_time(int32_t from, int32_t amount) = 0;
+	///        automation; an insert that would carry the arrangement past its limit is refused silently
+	///        (`BreachesMaxLength`), nothing changed.
+	virtual std::expected<void, EditRefusal> shift_time(int32_t from, int32_t amount) = 0;
 	/// @brief Every track's instances removed, their arrangement-only clips with them.
 	virtual void clear_arrangement() = 0;
 };

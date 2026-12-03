@@ -369,8 +369,9 @@ struct RecordingArrangementEdits final : bind::ArrangementEdits {
 		    std::format("move_to_session {}.{} row {}", std::to_underlying(track), std::to_underlying(id), row));
 		return answer(project::ClipAddress{.clip_id = static_cast<uint32_t>(next_clip)});
 	}
-	void shift_time(int32_t from, int32_t amount) override {
+	std::expected<void, bind::EditRefusal> shift_time(int32_t from, int32_t amount) override {
 		calls.push_back(std::format("shift_time {} {:+}", from, amount));
+		return answer();
 	}
 	void clear_arrangement() override { calls.push_back("clear_arrangement"); }
 

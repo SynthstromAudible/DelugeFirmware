@@ -38,6 +38,7 @@
 #include "hid/matrix/matrix_driver.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
+#include "model/channel/instance_copy.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
@@ -601,6 +602,9 @@ public:
 
 	void feed(const diff::Step& s, uint32_t at_ms) override {
 		advance(at_ms);
+		// The input is a job: before it, as the app loop's commit before every job does, a take's instances go from the
+		// render's copies into the store the input reads
+		deluge::channel::commit_instance_copies(*currentSong);
 		switch (s.kind) {
 		case diff::Step::Kind::Button:
 			(void)::Buttons::buttonAction(session::legacy_button(s.button), s.down);

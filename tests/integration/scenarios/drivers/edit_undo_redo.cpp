@@ -3470,7 +3470,7 @@ void arrangementEditsTarget(Song* song) {
 
 	const deluge::project::InstanceId instance = place(source_id, 2 * loop);
 
-	// Resize: shortened, then a lengthening cut short of nothing but the arrangement's limit
+	// Resize: shortened, then lengthened past the arrangement's limit, which cuts it short
 	{
 		check(edits.resize_instance(track, instance, loop).has_value() && view_of(instance)->length == loop,
 		      "resize: shortened");
@@ -3479,6 +3479,18 @@ void arrangementEditsTarget(Song* song) {
 		check(view_of(instance) && view_of(instance)->length == 2 * loop, "resize: undone, its length back");
 		revert_checked(AFTER, false, false);
 		check(view_of(instance) && view_of(instance)->length == loop, "resize: redone");
+		revert_checked(BEFORE, false, false);
+		actionLogger.deleteAllLogs();
+		// Lengthened past the arrangement's limit: cut short of it (the instance is its track's last)
+		check(edits.resize_instance(track, instance, kMaxSequenceLength).has_value()
+		          && view_of(instance)->length == kMaxSequenceLength - free_pos,
+		      "resize: lengthened, cut short of the arrangement's limit");
+		one_step_of_edits("resize lengthen: one step of Edit inverses");
+		revert_checked(BEFORE, false, false);
+		check(view_of(instance) && view_of(instance)->length == 2 * loop, "resize lengthen: undone, its length back");
+		revert_checked(AFTER, false, false);
+		check(view_of(instance) && view_of(instance)->length == kMaxSequenceLength - free_pos,
+		      "resize lengthen: redone, the same cut");
 		revert_checked(BEFORE, false, false);
 		actionLogger.deleteAllLogs();
 	}
@@ -3612,7 +3624,7 @@ void arrangementEditsTarget(Song* song) {
 	if (from > 0 && end <= kMaxSequenceLength - bar) {
 		for (const int32_t amount : {bar, -std::min(bar, from)}) {
 			const char* const what = amount > 0 ? "shift-time insert" : "shift-time delete";
-			edits.shift_time(from, amount);
+			check(edits.shift_time(from, amount).has_value(), what);
 			const ArrangementByIds shifted = arrangement_by_ids(song);
 			const StepKinds kinds = newest_step_kinds();
 			check(actionLogger.firstAction[BEFORE] != nullptr && actionLogger.firstAction[BEFORE]->nextAction == nullptr
@@ -4589,13 +4601,18 @@ void undoAcrossClipDeleteTarget(Song* song) {
 			if (actionLogger.firstAction[BEFORE] != nullptr) {
 				actionLogger.firstAction[BEFORE]->openForAdditions = false;
 			}
-			Action* action = actionLogger.getNewAction(ActionType::CLIP_INSTANCE_EDIT, ActionAddition::NOT_ALLOWED);
-			check(action != nullptr, "undo-across-delete: the delete opens an Action");
+			// The arranger's delete of a clip instance, through its host: the instance, then its clip, in a step of its
+			// own
+			check(deluge::gui::shell_host::arrangement_edits()
+			          .remove_instance(deluge::project::TrackId{output->id().value_or(0)}, inst->id)
+			          .has_value(),
+			      "undo-across-delete: the delete removes the instance");
+			Action* const action = actionLogger.firstAction[BEFORE];
+			check(action != nullptr && action->type == ActionType::CLIP_INSTANCE_EDIT,
+			      "undo-across-delete: the delete opens an Action");
 			if (action == nullptr) {
 				return;
 			}
-			// The arranger's delete of a clip instance (ArrangerView::deleteClipInstance): the instance, then its clip
-			(void)deluge::edits::remove_instance_and_its_clip(ctx, *output, inst->id, action);
 			action->openForAdditions = false;
 			check(song->clipForId(clipId) == nullptr, "undo-across-delete: the clip is gone");
 			revert_checked(BEFORE, false, false);

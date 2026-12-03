@@ -62,8 +62,10 @@ describe arrangement_edits("scenes/arranger the host's ArrangementEdits", $ {
 		ArrangerRig rig;
 		const auto only = ar::instances(0)[1];
 		const uint32_t clip_id = only.clip->id();
+		const int32_t depth = ar::undo_depth();
 		expect(refusal_of(deluge::gui::shell_host::arrangement_edits().remove_instance(ar::track(0), only.id)))
 		    .to_equal(-1);
+		expect(ar::undo_depth()).to_equal(depth + 1);
 		expect(currentSong->clipForId(clip_id)).to_be_null();
 		expect(ar::instances(0).size()).to_equal(size_t{2});
 	});
@@ -106,12 +108,30 @@ describe arrangement_edits("scenes/arranger the host's ArrangementEdits", $ {
 		ArrangerRig rig;
 		auto& edits = deluge::gui::shell_host::arrangement_edits();
 		const auto empty = ar::instances(0)[2];
+		const int32_t depth = ar::undo_depth();
 		expect(refusal_of(edits.set_instance_clip(ar::track(0), empty.id, ar::session_clip(0)))).to_equal(-1);
+		expect(ar::undo_depth()).to_equal(depth + 1);
 		expect(ar::instances(0)[2].clip).to_equal(currentSong->live.clips.session_clips[0]);
 		expect(ar::instances(0)[2].length).to_equal(currentSong->live.clips.session_clips[0]->loopLength());
 		const auto first = ar::instances(0)[0];
 		expect(refusal_of(edits.set_instance_clip(ar::track(0), first.id, std::nullopt))).to_equal(-1);
+		expect(ar::undo_depth()).to_equal(depth + 1); // the held instance's step, joined
 		expect(ar::instances(0)[0].clip).to_be_null();
+		expect(ar::instances(0)[0].length).to_equal(first.length);
+	});
+
+	it("empties an instance and sets the length the hold asks for in one step, which one undo takes back", _ {
+		ArrangerRig rig;
+		auto& edits = deluge::gui::shell_host::arrangement_edits();
+		const auto first = ar::instances(0)[0];
+		const int32_t depth = ar::undo_depth();
+		expect(refusal_of(edits.set_instance_clip(ar::track(0), first.id, std::nullopt))).to_equal(-1);
+		expect(refusal_of(edits.resize_instance(ar::track(0), first.id, 3 * ar::bar()))).to_equal(-1);
+		expect(ar::undo_depth()).to_equal(depth + 1);
+		expect(ar::instances(0)[0].clip).to_be_null();
+		expect(ar::instances(0)[0].length).to_equal(3 * ar::bar());
+		deluge::gui::shell_host::transport_actions().undo(false);
+		expect(ar::instances(0)[0].clip).to_equal(first.clip);
 		expect(ar::instances(0)[0].length).to_equal(first.length);
 	});
 
@@ -148,7 +168,8 @@ describe arrangement_edits("scenes/arranger the host's ArrangementEdits", $ {
 	it("inserts time after a position on every track, as one undo step", _ {
 		ArrangerRig rig;
 		const int32_t depth = ar::undo_depth();
-		deluge::gui::shell_host::arrangement_edits().shift_time(4 * ar::bar(), ar::bar());
+		expect(refusal_of(deluge::gui::shell_host::arrangement_edits().shift_time(4 * ar::bar(), ar::bar())))
+		    .to_equal(-1);
 		expect(ar::instances(0)[1].pos).to_equal(9 * ar::bar());
 		expect(ar::instances(0)[0].pos).to_equal(0);
 		expect(ar::undo_depth()).to_equal(depth + 1);
@@ -156,10 +177,24 @@ describe arrangement_edits("scenes/arranger the host's ArrangementEdits", $ {
 
 	it("deletes time, the instances it would move before the position removed", _ {
 		ArrangerRig rig;
-		deluge::gui::shell_host::arrangement_edits().shift_time(8 * ar::bar(), -4 * ar::bar());
+		expect(refusal_of(deluge::gui::shell_host::arrangement_edits().shift_time(8 * ar::bar(), -4 * ar::bar())))
+		    .to_equal(-1);
 		const auto after = ar::instances(0);
 		expect(after.size()).to_equal(size_t{2});
 		expect(after[1].pos).to_equal(8 * ar::bar()); // bar 12's instance
+	});
+
+	it("refuses an insert that would carry the arrangement past its limit, changing nothing", _ {
+		ArrangerRig rig;
+		const int32_t depth = ar::undo_depth();
+		// The arrangement ends at bar 13: room for an insert up to the limit less that
+		expect(refusal_of(deluge::gui::shell_host::arrangement_edits().shift_time(0, kMaxSequenceLength)))
+		    .to_equal(static_cast<int>(EditRefusal::BreachesMaxLength));
+		expect(ar::instances(0)[1].pos).to_equal(8 * ar::bar());
+		expect(ar::undo_depth()).to_equal(depth);
+		expect(refusal_of(
+		           deluge::gui::shell_host::arrangement_edits().shift_time(0, kMaxSequenceLength - 13 * ar::bar())))
+		    .to_equal(-1);
 	});
 
 	it("clears the arrangement, and one undo brings every instance back under its id", _ {
