@@ -49,6 +49,15 @@ describe warp_row("the warp engine row", ${
 		expect(expected).to_equal(kWarpParamCount);
 	});
 
+	it("builds the envelope into the settings new notes start with, never into Shared", _ {
+		auto slow = defaults();
+		set(slow, WarpParam::ATTACK, 1.f);
+		const RowContext rc{};
+		expect(WarpRow::shared_for(sound(), slow, rc) == WarpRow::shared_for(sound(), defaults(), rc)).to_equal(true);
+		const auto a = std::get<2>(WarpRow::settings_for(slow, rc)).program;
+		const auto b = std::get<2>(WarpRow::settings_for(defaults(), rc)).program;
+		expect(std::memcmp(&a, &b, sizeof a)).not_().to_equal(0);
+	});
 	it("builds the warp stage's block from its params and the note, and the gain from the velocity", _ {
 		auto values = defaults();
 		set(values, WarpParam::OSC1_LEVEL, 0.25f);
@@ -83,10 +92,11 @@ describe warp_row("the warp engine row", ${
 		expect(c.osc[1].frequency).to_be_within(c.osc[0].frequency * 1e-6f).of(c.osc[0].frequency * 2.f);
 	});
 
-	it("marks only the envelope's params as Shared's", _ {
+	it("marks only the envelope's params as the settings', and none as Shared's", _ {
 		for (const auto& p : WarpRow::params()) {
 			const bool envelope = p.id.value >= static_cast<uint32_t>(WarpParam::ATTACK);
-			expect(WarpRow::shared_param(p.id)).to_equal(envelope);
+			expect(WarpRow::settings_param(p.id)).to_equal(envelope);
+			expect(WarpRow::shared_param(p.id)).to_equal(false);
 		}
 	});
 

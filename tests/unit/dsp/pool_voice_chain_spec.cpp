@@ -79,7 +79,8 @@ describe pool_voice_chain_spec_body("BLEP voice pool stages", ${
 		const BlepVoiceControls controls{.frequency = 0.0137f, .width = 0.3f, .cutoff = 0.08f, .q = 1.8f, .gain = 0.7f};
 		for (std::size_t which = 0; which < 3; ++which) {
 			for (const auto mode : {dsp::fp::BlepOscillator::Mode::SAW, dsp::fp::BlepOscillator::Mode::PULSE}) {
-				Solo solo{shared_for({.oscillator = mode, .envelope = {.program = program(which)}}), NoteOn{}};
+				const BlepVoiceSound sound{.oscillator = mode, .envelope = {.program = program(which)}};
+				Solo solo{shared_for(sound), settings_for(sound), NoteOn{}};
 				Solo::Blocks blocks{};
 				write_blocks(controls, blocks);
 				dsp::Mono<SliceVoice> mono;
@@ -135,15 +136,16 @@ describe pool_voice_chain_spec_body("BLEP voice pool stages", ${
 		expect(AmpStage::finished(dsp::get_lane<AmpStage::StateT<f32>>(amp_state, 2))).to_equal(true);
 	});
 	it("finishes after its release, and not before", _ {
-		const AmpStage::Shared shared{
+		const AmpStage::Shared shared{};
+		const AmpStage::SettingsT settings{
 		    .program = dsp::fp::Envelope::coefficients({.program = dsp::fp::adsr(10.f, 10.f, 0.5f, 50.f, {})})};
-		const AmpStage::CoefficientsT<f32> c = AmpStage::coefficients(shared, {});
+		const AmpStage::CoefficientsT<f32> c = AmpStage::coefficients(shared, settings, {});
 		std::array<f32, kBlock> io{};
 		auto render = [&](AmpStage::StateT<f32>& s) {
 			io.fill(1.f);
 			AmpStage::render_block(shared, c, AmpStage::BlockT<f32>{.gain = 1.f}, s, std::span<f32>{io});
 		};
-		AmpStage::StateT<f32> released = AmpStage::start(shared, {});
+		AmpStage::StateT<f32> released = AmpStage::start(shared, settings, {});
 		render(released);
 		expect(AmpStage::finished(released)).to_equal(false);
 		AmpStage::release(shared, c, released, 0);

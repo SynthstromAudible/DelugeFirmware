@@ -72,13 +72,21 @@ void dry_controls(const DryPool::Part& part, DryPool::Blocks& blocks) {
 	std::get<1>(blocks) = SvfStage::block({.cutoff = c.cutoff, .q = c.q});
 }
 
-/// The voice's sound: an ADSR whose release ends within four blocks.
+/// The voice's sound: a saw through a low-pass, and an ADSR whose release ends within four blocks.
+[[nodiscard]] BlepVoiceSound voice() {
+	return {.envelope = {.program = dsp::fp::adsr(40.f, 300.f, 0.5f, 120.f, {})}};
+}
 [[nodiscard]] Pool::Shared voice_sound() {
-	return shared_for({.envelope = {.program = dsp::fp::adsr(40.f, 300.f, 0.5f, 120.f, {})}});
+	return shared_for(voice());
+}
+[[nodiscard]] Pool::Settings voice_settings() {
+	return settings_for(voice());
 }
 
 struct VoiceHarness : pool_harness::Harness<Pool, kBlock> {
-	VoiceHarness() : pool_harness::Harness<Pool, kBlock>{voice_sound(), voice_controls, static_cast<f32>(kBlock)} {}
+	VoiceHarness() : pool_harness::Harness<Pool, kBlock>{voice_sound(), voice_controls, static_cast<f32>(kBlock)} {
+		set_settings(voice_settings());
+	}
 };
 struct DryHarness : pool_harness::Harness<DryPool, kBlock> {
 	DryHarness() : pool_harness::Harness<DryPool, kBlock>{DryPool::Shared{}, dry_controls} {}
@@ -107,8 +115,12 @@ constexpr auto kEventControls = [](const auto& part, EventPool::Blocks& blocks) 
 	std::get<3>(blocks).gain = c.gain;
 };
 [[nodiscard]] EventPool::Shared event_sound() {
-	const Pool::Shared voice = voice_sound();
-	return {std::get<0>(voice), pool_fake::Countdown::Shared{}, std::get<1>(voice), std::get<2>(voice)};
+	const Pool::Shared shared = voice_sound();
+	return {std::get<0>(shared), pool_fake::Countdown::Shared{}, std::get<1>(shared), std::get<2>(shared)};
+}
+[[nodiscard]] EventPool::Settings event_settings() {
+	const Pool::Settings settings = voice_settings();
+	return {std::get<0>(settings), NoSettings{}, std::get<1>(settings), std::get<2>(settings)};
 }
 
 /// Grows to six parts one every other block, spreads a three-part voice, then fills the pool and steals: every
@@ -194,6 +206,7 @@ describe voice_pool_chain_spec_body("BLEP voice through the pool", ${
 	});
 	it("fuses as it renders stage by stage, through growth, steals and releases", _ {
 		pool_harness::Twin<Pool, StagedPool, kBlock, decltype(kVoiceControls)> h{voice_sound(), kVoiceControls};
+		h.set_settings(voice_settings());
 		grow_spread_steal(h);
 		h.block();
 		std::vector<Pool::VoiceId> held;
@@ -206,12 +219,14 @@ describe voice_pool_chain_spec_body("BLEP voice through the pool", ${
 	});
 	it("fuses as it renders stage by stage in short blocks", _ {
 		pool_harness::Twin<Pool, StagedPool, kBlock, decltype(kVoiceControls)> h{voice_sound(), kVoiceControls, 7};
+		h.set_settings(voice_settings());
 		grow_spread_steal(h);
 		expect(h.compared).to_be_greater_than(std::size_t{500});
 		expect(h.differing).to_equal(std::size_t{0});
 	});
 	it("keeps the envelope's runs its own beside a stage whose lane events split the loop", _ {
 		pool_harness::Twin<EventPool, StagedEventPool, kBlock, decltype(kEventControls)> h{event_sound(), kEventControls};
+		h.set_settings(event_settings());
 		grow_spread_steal(h);
 		expect(h.compared).to_be_greater_than(std::size_t{2000});
 		expect(h.differing).to_equal(std::size_t{0});
@@ -219,6 +234,7 @@ describe voice_pool_chain_spec_body("BLEP voice through the pool", ${
 	});
 	it("renders into stereo as its banks' blocks summed bank by bank, through growth, steals and releases", _ {
 		pool_harness::Twin<Pool, Pool, kBlock, decltype(kVoiceControls)> h{voice_sound(), kVoiceControls};
+		h.set_settings(voice_settings());
 		h.mix = true;
 		grow_spread_steal(h);
 		std::vector<Pool::VoiceId> held;
@@ -262,6 +278,7 @@ describe voice_pool_chain_spec_body("BLEP voice through the pool", ${
 	it("releases and fades parts on their samples, within the bound of each solo and bit for bit stage by stage", _ {
 		VoiceHarness h;
 		pool_harness::Twin<Pool, StagedPool, kBlock, decltype(kVoiceControls)> t{voice_sound(), kVoiceControls};
+		t.set_settings(voice_settings());
 		std::array<Pool::VoiceId, 5> v{};
 		for (uint32_t k = 0; k < 5; ++k) {
 			v[k] = h.pool.note_on({.note = 50.f + static_cast<f32>(3 * k), .velocity = 0.8f}, k + 1);
@@ -291,14 +308,30 @@ describe voice_pool_chain_spec_body("BLEP voice through the pool", ${
 		expect(h.compared).to_be_greater_than(std::size_t{40 * kBlock});
 		expect(h.worst).to_be_less_than(kBound);
 		pool_harness::Twin<Pool, StagedPool, kBlock, decltype(kVoiceControls)> t{voice_sound(), kVoiceControls};
+		t.set_settings(voice_settings());
 		t.mix_both = true; // the blocks parts run ahead in are compared through the mix
 		grow_spread_steal_offset(t);
 		expect(t.differing).to_equal(std::size_t{0});
 		expect(t.pool.layout_differs).to_equal(std::size_t{0});
 	});
+	it("starts each part with the settings set before it, a held part keeping its own", _ {
+		VoiceHarness h;
+		const auto first = h.pool.note_on({.note = 50.f, .velocity = 0.8f}, 1);
+		h.block();
+		const BlepVoiceSound quick{.envelope = {.program = dsp::fp::adsr(4.f, 30.f, 0.2f, 20.f, {})}};
+		expect(shared_for(quick) == voice_sound()).to_equal(true); // a program is no code path
+		h.set_settings(settings_for(quick));
+		std::ignore = h.pool.note_on({.note = 50.f, .velocity = 0.8f}, 2);
+		for (int b = 0; b < 4; ++b) { h.block(); }
+		h.release(first);
+		for (int b = 0; b < 4; ++b) { h.block(); }
+		expect(h.compared).to_be_greater_than(std::size_t{12 * kBlock});
+		expect(h.worst).to_be_less_than(kBound);
+	});
 	it("costs the BLEP voice from its measured bank table", _ {
 		Pool pool{kBlepVoiceCosts};
 		pool.set_shared(voice_sound());
+		pool.set_settings(voice_settings());
 		std::ignore = pool.note_on({.note = 57.f}, 1);
 		pool.render(kBlock, voice_controls);
 		expect(pool.cost()).to_equal(kBlepVoiceCosts.mono);

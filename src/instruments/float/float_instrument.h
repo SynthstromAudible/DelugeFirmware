@@ -370,7 +370,7 @@ private:
 
 	/// A generation starts playing: a layer whose values belong to another row takes its row's defaults (values set
 	/// for the same row, before activation or by a load, are kept), and every pool gets its Shared and costs from the
-	/// generation's sound (a kept pool's sound may have changed).
+	/// generation's sound (a kept pool's sound may have changed) and its settings from the values.
 	void start_layers(Gen& g) {
 		for (std::size_t l = 0; l < g.layer_count; ++l) {
 			LayerRun<Rows...>& run = g.layers[l];
@@ -380,6 +380,7 @@ private:
 				values_row_[l] = row;
 			}
 			run.rebuild_shared(g.state.layers[l], values_.row[l], context_);
+			run.rebuild_settings(values_.row[l], context_);
 		}
 	}
 

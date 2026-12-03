@@ -151,18 +151,24 @@ struct DryHarness : pool_harness::Harness<DryPool, kBlock> {
 	DryHarness()
 	    : pool_harness::Harness<DryPool, kBlock>{DryPool::Shared{kShared, SvfStage::Shared{}}, dry_controls<kShared>} {}
 };
-/// The voice's sound over @p kShared: an ADSR.
+/// The voice's sound over @p kShared.
 template <const WarpStage::Shared& kShared>
 Pool::Shared voice_sound() {
-	return {kShared, SvfStage::Shared{},
-	        AmpStage::Shared{
+	return {kShared, SvfStage::Shared{}, AmpStage::Shared{}};
+}
+/// The voice's settings: an ADSR.
+Pool::Settings voice_settings() {
+	return {NoSettings{}, NoSettings{},
+	        AmpStage::SettingsT{
 	            .program = dsp::fp::Envelope::coefficients({.program = dsp::fp::adsr(40.f, 300.f, 0.5f, 120.f, {})})}};
 }
 template <const WarpStage::Shared& kShared>
 struct VoiceHarness : pool_harness::Harness<Pool, kBlock> {
 	VoiceHarness()
 	    : pool_harness::Harness<Pool, kBlock>{voice_sound<kShared>(), voice_controls<kShared>,
-	                                          static_cast<f32>(kBlock)} {}
+	                                          static_cast<f32>(kBlock)} {
+		set_settings(voice_settings());
+	}
 };
 
 /// The warp voice stage by stage.
@@ -305,6 +311,7 @@ describe warp_pool_spec_body("warp voice through the pool", ${
 	it("fuses as it renders stage by stage, through growth and steals", _ {
 		pool_harness::Twin<Pool, StagedPool, kBlock, decltype(kTwinControls<kWarpShared>)> h{
 		    voice_sound<kWarpShared>(), kTwinControls<kWarpShared>};
+		h.set_settings(voice_settings());
 		grow_and_steal(h);
 		expect(h.compared).to_be_greater_than(std::size_t{1000});
 		expect(h.differing).to_equal(std::size_t{0});
@@ -313,6 +320,7 @@ describe warp_pool_spec_body("warp voice through the pool", ${
 	it("renders into stereo after the block-only warp stage as its banks' blocks summed bank by bank", _ {
 		pool_harness::Twin<Pool, Pool, kBlock, decltype(kTwinControls<kWarpShared>)> h{voice_sound<kWarpShared>(),
 		                                                                                kTwinControls<kWarpShared>};
+		h.set_settings(voice_settings());
 		h.mix = true;
 		grow_and_steal(h);
 		expect(h.compared).to_be_greater_than(std::size_t{10 * kBlock});
@@ -327,6 +335,7 @@ describe warp_pool_spec_body("warp voice through the pool", ${
 	it("starts notes on their samples bit for bit stage by stage", _ {
 		pool_harness::Twin<Pool, StagedPool, kBlock, decltype(kTwinControls<kWarpShared>)> t{
 		    voice_sound<kWarpShared>(), kTwinControls<kWarpShared>};
+		t.set_settings(voice_settings());
 		t.mix_both = true; // the blocks parts run ahead in are compared through the mix
 		grow_and_steal_offset(t);
 		expect(t.compared).to_be_greater_than(std::size_t{10 * kBlock});

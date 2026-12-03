@@ -44,25 +44,82 @@ struct NoteOn {
 	uint32_t offset = 0;       ///< The sample of the next block it starts on.
 };
 
-/// @brief One stage of a pool's chain.
-/// @details `Shared` is the sound's, the same for every lane; `CoefficientsT` is built at the part's note on;
-/// `BlockT` is written by the pool every block; `StateT` carries from block to block. The three templates declare
-/// `fields` (f32 and u32 members) so a lane moves between banks of any width. A value-initialised lane renders
-/// silence stably: that is a parked lane.
+/// @brief A stage with sound values a part takes at its start (an envelope's program): its `SettingsT`.
 template <class S>
-concept pool_stage =
-    requires(const S::Shared& shared, const NoteOn& on, const S::template CoefficientsT<dsp::f32>& coefficients,
-             const S::template BlockT<dsp::f32>& block, S::template StateT<dsp::f32>& state, std::span<dsp::f32> io) {
+concept has_settings = requires { typename S::SettingsT; };
+
+/// @brief No settings: a stage without SettingsT has this in the pool's settings tuple.
+struct NoSettings {
+	bool operator==(const NoSettings&) const = default;
+};
+
+namespace detail {
+template <class S>
+struct SettingsOf {
+	using Type = NoSettings;
+};
+template <has_settings S>
+struct SettingsOf<S> {
+	using Type = S::SettingsT;
+};
+} // namespace detail
+
+/// @brief A stage's settings: its SettingsT, or NoSettings.
+template <class S>
+using settings_t = detail::SettingsOf<S>::Type;
+
+/// @brief A stage that starts a part from its note: `coefficients` and `start` take the sound's settings between
+/// the Shared and the note when the stage has them.
+template <class S>
+concept starts_parts =
+    (!has_settings<S> && requires(const S::Shared& shared, const NoteOn& on) {
 	    { S::coefficients(shared, on) } -> std::same_as<typename S::template CoefficientsT<dsp::f32>>;
 	    { S::start(shared, on) } -> std::same_as<typename S::template StateT<dsp::f32>>;
-	    S::render_block(shared, coefficients, block, state, io);
-    }
-    && dsp::detail::declares_fields<typename S::template CoefficientsT<dsp::f32>>
-    && dsp::detail::declares_fields<typename S::template CoefficientsT<dsp::Pack<dsp::f32, 4>>>
-    && dsp::detail::declares_fields<typename S::template BlockT<dsp::f32>>
-    && dsp::detail::declares_fields<typename S::template BlockT<dsp::Pack<dsp::f32, 4>>>
-    && dsp::detail::declares_fields<typename S::template StateT<dsp::f32>>
-    && dsp::detail::declares_fields<typename S::template StateT<dsp::Pack<dsp::f32, 4>>>;
+    }) || (has_settings<S> && requires(const S::Shared& shared, const settings_t<S>& settings, const NoteOn& on) {
+	    { S::coefficients(shared, settings, on) } -> std::same_as<typename S::template CoefficientsT<dsp::f32>>;
+	    { S::start(shared, settings, on) } -> std::same_as<typename S::template StateT<dsp::f32>>;
+    });
+
+/// @brief One stage of a pool's chain.
+/// @details `Shared` is the sound's code-path choices (modes, shapes, the rate, table views), the same for every lane
+/// and compared (`==`) so the pool knows which stages an edit changes; `SettingsT`, when a stage has one, is the
+/// sound's values a part takes at its start; `CoefficientsT` is built at the part's note on; `BlockT` is written by the
+/// pool every block; `StateT` carries from block to block. The three templates declare `fields` (f32 and u32 members)
+/// so a lane moves between banks of any width. A value-initialised lane renders silence stably: that is a parked lane.
+template <class S>
+concept pool_stage = std::equality_comparable<typename S::Shared> && starts_parts<S>
+                     && requires(const S::Shared& shared, const S::template CoefficientsT<dsp::f32>& coefficients,
+                                 const S::template BlockT<dsp::f32>& block, S::template StateT<dsp::f32>& state,
+                                 std::span<dsp::f32> io) { S::render_block(shared, coefficients, block, state, io); }
+                     && dsp::detail::declares_fields<typename S::template CoefficientsT<dsp::f32>>
+                     && dsp::detail::declares_fields<typename S::template CoefficientsT<dsp::Pack<dsp::f32, 4>>>
+                     && dsp::detail::declares_fields<typename S::template BlockT<dsp::f32>>
+                     && dsp::detail::declares_fields<typename S::template BlockT<dsp::Pack<dsp::f32, 4>>>
+                     && dsp::detail::declares_fields<typename S::template StateT<dsp::f32>>
+                     && dsp::detail::declares_fields<typename S::template StateT<dsp::Pack<dsp::f32, 4>>>;
+
+/// @return A part's coefficients for @p on, under @p shared and @p settings.
+template <class S>
+[[nodiscard]] S::template CoefficientsT<dsp::f32> coefficients_for(const typename S::Shared& shared,
+                                                                   const settings_t<S>& settings, const NoteOn& on) {
+	if constexpr (has_settings<S>) {
+		return S::coefficients(shared, settings, on);
+	}
+	else {
+		return S::coefficients(shared, on);
+	}
+}
+/// @return A part's start state for @p on, under @p shared and @p settings.
+template <class S>
+[[nodiscard]] S::template StateT<dsp::f32> start_for(const typename S::Shared& shared, const settings_t<S>& settings,
+                                                     const NoteOn& on) {
+	if constexpr (has_settings<S>) {
+		return S::start(shared, settings, on);
+	}
+	else {
+		return S::start(shared, on);
+	}
+}
 
 /// @brief A stage that reacts to its part's release (an envelope, whose program says where a release goes), @p at
 /// samples into the next block: at once for 0, else on that sample (a countdown that ends a run).

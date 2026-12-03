@@ -67,6 +67,7 @@ struct WarpRow {
 	using Sound = synth::fp::WarpSound;
 	using Chain = synth::fp::WarpVoiceChain;
 	using Shared = std::tuple<synth::fp::WarpStage::Shared, synth::fp::SvfStage::Shared, synth::fp::AmpStage::Shared>;
+	using Settings = std::tuple<synth::fp::NoSettings, synth::fp::NoSettings, synth::fp::AmpStage::SettingsT>;
 	using Blocks = std::tuple<synth::fp::WarpStage::BlockT<dsp::f32>, synth::fp::SvfStage::BlockT<dsp::f32>,
 	                          synth::fp::AmpStage::BlockT<dsp::f32>>;
 
@@ -74,9 +75,11 @@ struct WarpRow {
 	static void prepare();
 	/// @return The row's params, ids 0 to kWarpParamCount − 1.
 	[[nodiscard]] static std::span<const plugin::FloatParam> params();
-	/// @return The pool's Shared for @p sound, the envelope from @p values.
+	/// @return The pool's Shared for @p sound: its code paths.
 	[[nodiscard]] static Shared shared_for(const Sound& sound, std::span<const float> values,
 	                                       const RowContext& context);
+	/// @return The pool's settings: the envelope from @p values.
+	[[nodiscard]] static Settings settings_for(std::span<const float> values, const RowContext& context);
 	/// @return The bank costs a pool for @p sound books.
 	[[nodiscard]] static synth::fp::CostTable costs_for(const Sound& sound);
 	/// @brief A part's block controls.
@@ -95,8 +98,10 @@ struct WarpRow {
 	static void set_table(Sound& sound, std::size_t k, const void* view) {
 		sound.osc[k].table = static_cast<const dsp::fp::wavetable::View*>(view);
 	}
-	/// @return Whether a change to @p id rebuilds Shared (the envelope's params).
-	[[nodiscard]] static bool shared_param(plugin::ParamId id) {
+	/// @return Whether a change to @p id rebuilds Shared: none of the row's params is a code path.
+	[[nodiscard]] static bool shared_param(plugin::ParamId /*id*/) { return false; }
+	/// @return Whether a change to @p id rebuilds the settings new notes take (the envelope's params).
+	[[nodiscard]] static bool settings_param(plugin::ParamId id) {
 		return id.value >= static_cast<uint32_t>(WarpParam::ATTACK) && id.value < kWarpParamCount;
 	}
 };

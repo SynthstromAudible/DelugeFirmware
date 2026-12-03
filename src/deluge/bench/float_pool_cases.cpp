@@ -55,7 +55,9 @@ void pool_controls(const FloatPool::Part& part, FloatPool::Blocks& blocks) {
 /// @brief The pool, made afresh for blocks of @p n with @p parts parts noted on and rendered into sustain.
 FloatPool& fresh_pool(std::size_t n, std::size_t parts) {
 	FloatPool& pool = float_pool_storage.emplace();
-	pool.set_shared(synth::fp::shared_for({.envelope = {.program = float_voice_program(0)}}));
+	const synth::fp::BlepVoiceSound sound{.envelope = {.program = float_voice_program(0)}};
+	pool.set_shared(synth::fp::shared_for(sound));
+	pool.set_settings(synth::fp::settings_for(sound));
 	pool.set_fade_samples(static_cast<dsp::f32>(n));
 	for (std::size_t p = 0; p < parts; ++p) {
 		std::ignore = pool.note_on({.note = 60.f + static_cast<dsp::f32>(p)}, static_cast<uint32_t>(p + 1));
@@ -231,9 +233,10 @@ void FloatWarpPoolCase<kParts, kDire, kSound>::setup(std::size_t n) {
 	const bool blend = kSound == WarpPoolSound::WT || kSound == WarpPoolSound::WT2D;
 	warp_wets = {blend ? 0.5f : 1.f, blend || kSound == WarpPoolSound::WT_SUPER_WARPED ? 0.5f : 1.f};
 	FloatWarpPool& pool = float_warp_pool_storage.emplace();
-	pool.set_shared(
-	    {warp_shared, synth::fp::SvfStage::Shared{},
-	     synth::fp::AmpStage::Shared{.program = dsp::fp::Envelope::coefficients({.program = float_voice_program(0)})}});
+	pool.set_shared({warp_shared, synth::fp::SvfStage::Shared{}, synth::fp::AmpStage::Shared{}});
+	pool.set_settings({synth::fp::NoSettings{}, synth::fp::NoSettings{},
+	                   synth::fp::AmpStage::SettingsT{
+	                       .program = dsp::fp::Envelope::coefficients({.program = float_voice_program(0)})}});
 	pool.set_fade_samples(static_cast<dsp::f32>(n));
 	for (std::size_t p = 0; p < kParts; ++p) {
 		std::ignore = pool.note_on({.note = 60.f + static_cast<dsp::f32>(p)}, static_cast<uint32_t>(p + 1));
@@ -258,9 +261,10 @@ void FloatWarpEntryCase<kParts>::setup(std::size_t n) {
 	warp_shared = synth::fp::warp_shared_for(warp_sound(WarpPoolSound::PLAIN, false));
 	warp_wets = {1.f, 1.f};
 	FloatWarpPool& pool = float_warp_pool_storage.emplace();
-	pool.set_shared(
-	    {warp_shared, synth::fp::SvfStage::Shared{},
-	     synth::fp::AmpStage::Shared{.program = dsp::fp::Envelope::coefficients({.program = float_voice_program(0)})}});
+	pool.set_shared({warp_shared, synth::fp::SvfStage::Shared{}, synth::fp::AmpStage::Shared{}});
+	pool.set_settings({synth::fp::NoSettings{}, synth::fp::NoSettings{},
+	                   synth::fp::AmpStage::SettingsT{
+	                       .program = dsp::fp::Envelope::coefficients({.program = float_voice_program(0)})}});
 	pool.set_fade_samples(static_cast<dsp::f32>(n));
 	voices_ = {};
 	order_ = 0;

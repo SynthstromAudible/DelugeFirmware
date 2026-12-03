@@ -127,6 +127,7 @@ struct WarpStage {
 		std::array<bool, 2> own_is_dry{}; ///< Osc k has no slots and the other reads it: render it first.
 		bool noise = false;               ///< Noise rendered.
 		warp::Rate rate = warp::Rate::X1; ///< 2× when a slot other than SUPER is on, unless dire.
+		bool operator==(const Shared&) const = default;
 	};
 	template <class V>
 	using CoefficientsT = NoCoefficients<V>;

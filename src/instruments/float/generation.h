@@ -71,6 +71,7 @@ struct RowPool {
 	using Pool = synth::fp::VoicePool<typename R::Chain>;
 	static_assert(std::same_as<typename R::Blocks, typename Pool::Blocks>);
 	static_assert(std::same_as<typename R::Shared, typename Pool::Shared>);
+	static_assert(std::same_as<typename R::Settings, typename Pool::Settings>);
 	Pool* pool = nullptr;
 	R::Shared shared{};
 };
@@ -88,10 +89,11 @@ struct LayerRun {
 	std::variant<std::monostate, RowPool<Rows>...> pool{};
 	/// The pool's allocation. The generation that plays the pool last frees it: one whose layer is handed on does not.
 	void* memory = nullptr;
-	uint8_t polyphony = 0;  ///< The pool's polyphony.
-	bool handed_on = false; ///< A newer generation plays this pool: this one must not fade or free it.
-	bool inherited = false; ///< The pool came from the generation this one was built from (its `source`).
-	bool dirty = false;     ///< A param its Shared holds changed.
+	uint8_t polyphony = 0;       ///< The pool's polyphony.
+	bool handed_on = false;      ///< A newer generation plays this pool: this one must not fade or free it.
+	bool inherited = false;      ///< The pool came from the generation this one was built from (its `source`).
+	bool dirty = false;          ///< A param its Shared holds changed.
+	bool settings_dirty = false; ///< A param its settings hold changed.
 	/// The generation's leases on each oscillator's table, and the views last read through them (audio tier).
 	std::array<plugin::ResourceHandle, 2> leases{plugin::kNoResource, plugin::kNoResource};
 	std::array<const void*, 2> views{};
@@ -185,15 +187,27 @@ struct LayerRun {
 			}
 		});
 	}
-	/// @brief Notes a param change: one its Shared holds marks it dirty.
+	/// @brief Notes a param change: one its Shared holds marks it dirty, one its settings hold settings-dirty.
 	void mark_param(plugin::ParamId local) {
 		std::visit(
 		    [&]<class P>(const P& /*p*/) {
 			    if constexpr (!std::same_as<P, std::monostate>) {
 				    dirty = dirty || P::Row::shared_param(local);
+				    settings_dirty = settings_dirty || P::Row::settings_param(local);
 			    }
 		    },
 		    pool);
+	}
+	/// @brief Sets the pool's settings from @p values (audio tier): notes from now take them.
+	void rebuild_settings(std::span<const float> values, const RowContext& context) {
+		std::visit(
+		    [&]<class P>(P& p) {
+			    if constexpr (!std::same_as<P, std::monostate>) {
+				    p.pool->set_settings(P::Row::settings_for(values, context));
+			    }
+		    },
+		    pool);
+		settings_dirty = false;
 	}
 	/// @brief Rebuilds and sets the pool's Shared and its bank costs from @p layer's sound and @p values (audio tier):
 	/// a kept pool's sound may have changed, and with it what its banks cost.
@@ -217,6 +231,9 @@ struct LayerRun {
 	void rebuild_if_dirty(const Layer& layer, std::span<const float> values, const RowContext& context) {
 		if (dirty) {
 			rebuild_shared(layer, values, context);
+		}
+		if (settings_dirty) {
+			rebuild_settings(values, context);
 		}
 	}
 	/// @brief Renders a block and adds every part into @p left and @p right by the layer's @p gain, as it renders.

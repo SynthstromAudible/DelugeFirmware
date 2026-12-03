@@ -125,7 +125,8 @@ template <pool_stage... Stages, std::size_t kMaxBlock>
 class VoicePool<std::tuple<Stages...>, kMaxBlock> {
 public:
 	using VoiceId = uint32_t;                                                 ///< A note's voice.
-	using Shared = std::tuple<typename Stages::Shared...>;                    ///< The sound's, per stage.
+	using Shared = std::tuple<typename Stages::Shared...>;                    ///< The sound's code paths, per stage.
+	using Settings = std::tuple<settings_t<Stages>...>;                       ///< What a part takes at its start.
 	using Blocks = std::tuple<typename Stages::template BlockT<dsp::f32>...>; ///< One part's block controls.
 	using Chain = std::tuple<Stages...>;                                      ///< The stages, in order.
 
@@ -208,8 +209,10 @@ public:
 	/// @brief The chain's cycles per sample per bank width, for a sound whose costs changed.
 	void set_costs(CostTable costs) { costs_ = costs; }
 
-	/// @brief The sound's settings for every stage, which every bank reads.
+	/// @brief The sound's code-path choices for every stage, which every bank reads.
 	void set_shared(const Shared& shared) { shared_ = shared; }
+	/// @brief The sound's settings: each part noted on from now takes them at its start; a held part keeps its own.
+	void set_settings(const Settings& settings) { settings_ = settings; }
 	/// @brief A fade's length in samples (the host's block): a fade started from now on falls to 0 over it.
 	void set_fade_samples(dsp::f32 samples) {
 		assert(samples >= 1.f);
@@ -558,8 +561,10 @@ private:
 	[[nodiscard]] Lane started(const Part& part) const {
 		Lane lane;
 		[&]<std::size_t... I>(std::index_sequence<I...>) {
-			((std::get<I>(lane.coefficients) = Stages::coefficients(std::get<I>(shared_), part.on)), ...);
-			((std::get<I>(lane.state) = Stages::start(std::get<I>(shared_), part.on)), ...);
+			((std::get<I>(lane.coefficients) =
+			      coefficients_for<Stages>(std::get<I>(shared_), std::get<I>(settings_), part.on)),
+			 ...);
+			((std::get<I>(lane.state) = start_for<Stages>(std::get<I>(shared_), std::get<I>(settings_), part.on)), ...);
 		}(std::index_sequence_for<Stages...>{});
 		return lane;
 	}
@@ -1130,6 +1135,7 @@ private:
 	std::size_t capacity_; ///< polyphony_ + kFadeSlots.
 	dsp::f32 fade_samples_ = static_cast<dsp::f32>(kMaxBlock);
 	Shared shared_{};
+	Settings settings_{};
 	std::span<Part> parts_;
 	std::span<bool> live_;
 	std::span<Lane> pending_; ///< An admitted part's started lane until layout places it.

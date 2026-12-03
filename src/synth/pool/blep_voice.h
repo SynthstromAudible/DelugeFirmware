@@ -49,6 +49,7 @@ struct BlepStage {
 	/// @brief The sound's waveform.
 	struct Shared {
 		Kernel::Mode mode = Kernel::Mode::SAW; ///< Every part's waveform.
+		bool operator==(const Shared&) const = default;
 	};
 	template <class V>
 	using CoefficientsT = NoCoefficients<V>;
@@ -120,6 +121,7 @@ struct SvfStage {
 	/// @brief The sound's response.
 	struct Shared {
 		Kernel::Mode mode = Kernel::Mode::LOW_PASS; ///< Every part's response.
+		bool operator==(const Shared&) const = default;
 	};
 	template <class V>
 	using CoefficientsT = NoCoefficients<V>;
@@ -186,14 +188,18 @@ struct SvfStage {
 };
 
 /// @brief dsp::fp::Envelope into a gain as a pool stage: y = (x · e) · gain, as dsp::fp::Vca computes it.
-/// @details The program is the sound's, copied into each part at note on, so a part keeps the program it started
-/// with; the gain (velocity folded in by the controls) is per block. The envelope runs through its runs as Poly runs
-/// it: split at the least run of the bank's lanes, so a lane is a scalar copy at the bank's split, and a part alone in
-/// a Mono bank takes its own runs.
+/// @details The program is the sound's settings, copied into each part at note on, so a part keeps the program it
+/// started with; the gain (velocity folded in by the controls) is per block. The envelope runs through its runs as Poly
+/// runs it: split at the least run of the bank's lanes, so a lane is a scalar copy at the bank's split, and a part
+/// alone in a Mono bank takes its own runs.
 struct AmpStage {
 	using Envelope = dsp::fp::Envelope; ///< The kernel stepped.
-	/// @brief The sound's program.
+	/// @brief No code-path choice: one envelope.
 	struct Shared {
+		bool operator==(const Shared&) const = default;
+	};
+	/// @brief The sound's program, which a part takes at its start.
+	struct SettingsT {
 		Envelope::Coefficients program{}; ///< The program, made safe (Envelope::coefficients).
 	};
 	template <class V>
@@ -209,13 +215,15 @@ struct AmpStage {
 	using StateT = Envelope::StateT<V>;
 
 	/// @brief The sound's program, for this part to keep.
-	[[nodiscard]] static CoefficientsT<dsp::f32> coefficients(const Shared& shared, const NoteOn& /*on*/) {
-		return shared.program;
+	[[nodiscard]] static CoefficientsT<dsp::f32> coefficients(const Shared& /*shared*/, const SettingsT& settings,
+	                                                          const NoteOn& /*on*/) {
+		return settings.program;
 	}
 	/// @brief From rest, gated on.
-	[[nodiscard]] static StateT<dsp::f32> start(const Shared& shared, const NoteOn& /*on*/) {
+	[[nodiscard]] static StateT<dsp::f32> start(const Shared& /*shared*/, const SettingsT& settings,
+	                                            const NoteOn& /*on*/) {
 		StateT<dsp::f32> state{};
-		Envelope::gate_on(shared.program, state);
+		Envelope::gate_on(settings.program, state);
 		return state;
 	}
 	/// @brief Gated off: into the program's release, at once for @p at 0, else on sample @p at of the next block.
@@ -297,11 +305,15 @@ struct BlepVoiceSound {
 	dsp::fp::Envelope::Settings envelope{};                                        ///< The program.
 };
 
-/// @brief The pool's Shared for @p sound.
+/// @brief The pool's Shared for @p sound: its waveform and response.
 [[nodiscard]] inline std::tuple<BlepStage::Shared, SvfStage::Shared, AmpStage::Shared>
 shared_for(const BlepVoiceSound& sound) {
-	return {BlepStage::Shared{.mode = sound.oscillator}, SvfStage::Shared{.mode = sound.filter},
-	        AmpStage::Shared{.program = dsp::fp::Envelope::coefficients(sound.envelope)}};
+	return {BlepStage::Shared{.mode = sound.oscillator}, SvfStage::Shared{.mode = sound.filter}, AmpStage::Shared{}};
+}
+/// @brief The pool's settings for @p sound: its envelope program.
+[[nodiscard]] inline std::tuple<NoSettings, NoSettings, AmpStage::SettingsT> settings_for(const BlepVoiceSound& sound) {
+	return {NoSettings{}, NoSettings{},
+	        AmpStage::SettingsT{.program = dsp::fp::Envelope::coefficients(sound.envelope)}};
 }
 
 /// @brief One part's block values for the BLEP voice: what the matrix gives it each block.

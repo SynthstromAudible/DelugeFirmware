@@ -54,14 +54,18 @@ template <class... Stages, std::size_t kBlock>
 class Solo<std::tuple<Stages...>, kBlock> {
 public:
 	using Shared = std::tuple<typename Stages::Shared...>;
+	using Settings = std::tuple<deluge::synth::fp::settings_t<Stages>...>;
 	using Blocks = std::tuple<typename Stages::template BlockT<f32>...>;
 
-	Solo(const Shared& shared, const NoteOn& on) : shared_{shared} {
+	Solo(const Shared& shared, const Settings& settings, const NoteOn& on) : shared_{shared} {
 		each([&]<std::size_t I, class S>() {
-			std::get<I>(coefficients_) = S::coefficients(std::get<I>(shared_), on);
-			std::get<I>(state_) = S::start(std::get<I>(shared_), on);
+			std::get<I>(coefficients_) =
+			    deluge::synth::fp::coefficients_for<S>(std::get<I>(shared_), std::get<I>(settings), on);
+			std::get<I>(state_) = deluge::synth::fp::start_for<S>(std::get<I>(shared_), std::get<I>(settings), on);
 		});
 	}
+	/// A chain with no settings: Settings{}.
+	Solo(const Shared& shared, const NoteOn& on) : Solo{shared, Settings{}, on} {}
 
 	/// Every stage's release hook, @p at samples into the next block.
 	void release(uint32_t at = 0) {
@@ -128,7 +132,8 @@ struct Harness {
 	Pool pool;
 	typename Pool::Shared shared;
 	Controls controls;
-	f32 fade_samples; ///< The pool's fade length.
+	f32 fade_samples;                   ///< The pool's fade length.
+	typename Pool::Settings settings{}; ///< What each part takes at its start.
 	std::map<Key, Solo<typename Pool::Chain, kBlock>> solos;
 	std::set<Key> faded;
 	std::map<typename Pool::VoiceId, Pending> release_at; ///< Releases sent before a voice's Solos started.
@@ -138,6 +143,11 @@ struct Harness {
 	f32 worst = 0.f;                                      ///< The largest |pool − solo|.
 	f32 peak = 0.f;                                       ///< The largest |solo|, the scale of a gain error.
 
+	/// The settings the pool's parts and their Solos start with from now.
+	void set_settings(const typename Pool::Settings& s) {
+		settings = s;
+		pool.set_settings(settings);
+	}
 	/// Releases @p voice at @p at: its Solos now, or a part not yet started when its Solo starts.
 	void release(typename Pool::VoiceId voice, uint32_t at = 0) {
 		pool.release(voice, at);
@@ -203,7 +213,7 @@ struct Harness {
 				return; // not started
 			}
 			const Key key{part.voice, part.on.unison_part};
-			auto [entry, fresh] = solos.try_emplace(key, shared, part.on);
+			auto [entry, fresh] = solos.try_emplace(key, shared, settings, part.on);
 			const uint32_t k = part.on.offset;
 			const auto own = [k](Pending p) { return p.own ? p.at : (p.at > k ? p.at - k : 0U); };
 			if (fresh) {
@@ -234,20 +244,45 @@ struct Harness {
 	}
 };
 
+/// A stage's SettingsT, declared again by a wrapper of it when it has one.
+template <class S>
+struct SettingsOf {};
+template <deluge::synth::fp::has_settings S>
+struct SettingsOf<S> {
+	using SettingsT = S::SettingsT;
+};
+
 /// @p S without its step form: the same stage rendered only a whole block at a time, the fused render's reference.
 template <class S>
-struct BlockOnly {
+struct BlockOnly : SettingsOf<S> {
 	using Shared = S::Shared;
+	using Settings = deluge::synth::fp::settings_t<S>;
 	template <class V>
 	using CoefficientsT = S::template CoefficientsT<V>;
 	template <class V>
 	using BlockT = S::template BlockT<V>;
 	template <class V>
 	using StateT = S::template StateT<V>;
-	static CoefficientsT<f32> coefficients(const Shared& shared, const NoteOn& on) {
+	static CoefficientsT<f32> coefficients(const Shared& shared, const NoteOn& on)
+	requires(!deluge::synth::fp::has_settings<S>)
+	{
 		return S::coefficients(shared, on);
 	}
-	static StateT<f32> start(const Shared& shared, const NoteOn& on) { return S::start(shared, on); }
+	static StateT<f32> start(const Shared& shared, const NoteOn& on)
+	requires(!deluge::synth::fp::has_settings<S>)
+	{
+		return S::start(shared, on);
+	}
+	static CoefficientsT<f32> coefficients(const Shared& shared, const Settings& settings, const NoteOn& on)
+	requires deluge::synth::fp::has_settings<S>
+	{
+		return S::coefficients(shared, settings, on);
+	}
+	static StateT<f32> start(const Shared& shared, const Settings& settings, const NoteOn& on)
+	requires deluge::synth::fp::has_settings<S>
+	{
+		return S::start(shared, settings, on);
+	}
 	template <class V>
 	static void render_block(const Shared& shared, const CoefficientsT<V>& c, const BlockT<V>& b, StateT<V>& st,
 	                         std::span<V> io) {
@@ -337,6 +372,11 @@ struct Twin {
 	Twin(const typename A::Shared& shared, Controls c, std::size_t n = kBlock) : controls{c}, block_length{n} {
 		pool.a->set_shared(shared);
 		pool.b->set_shared(shared);
+	}
+	/// Both pools' settings.
+	void set_settings(const typename A::Settings& settings) {
+		pool.a->set_settings(settings);
+		pool.b->set_settings(settings);
 	}
 	Both pool;
 	Controls controls;

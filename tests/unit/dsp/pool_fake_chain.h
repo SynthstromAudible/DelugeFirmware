@@ -45,6 +45,7 @@ struct Ramp {
 	struct Shared {
 		f32 scale = 1.f;
 		f32 bias = 0.f;
+		bool operator==(const Shared&) const = default;
 	};
 	template <class V>
 	struct CoefficientsT {
@@ -143,6 +144,7 @@ void set_lane_value(V& v, std::size_t l, f32 x) {
 struct Gate {
 	struct Shared {
 		f32 release_samples = 40.f;
+		bool operator==(const Shared&) const = default;
 	};
 	static constexpr f32 kHeld = 1e30f;
 	static constexpr f32 kIdle = -1.f;
@@ -255,7 +257,9 @@ private:
 /// lane is open is fixed for a run by prepare_run, and a run ends where any lane's wait does, so a loop that ignored
 /// the runs would keep a lane closed too long. The wait is the note mod 7, in samples.
 struct Countdown {
-	struct Shared {};
+	struct Shared {
+		bool operator==(const Shared&) const = default;
+	};
 	template <class V>
 	struct CoefficientsT {
 		// NOLINTNEXTLINE(readability-identifier-naming)

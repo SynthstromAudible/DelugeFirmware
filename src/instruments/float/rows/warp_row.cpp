@@ -138,13 +138,18 @@ std::span<const FloatParam> WarpRow::params() {
 	return kParams;
 }
 
-WarpRow::Shared WarpRow::shared_for(const Sound& sound, std::span<const float> values, const RowContext& context) {
+WarpRow::Shared WarpRow::shared_for(const Sound& sound, std::span<const float> /*values*/,
+                                    const RowContext& /*context*/) {
+	return {synth::fp::warp_shared_for(sound), synth::fp::SvfStage::Shared{}, synth::fp::AmpStage::Shared{}};
+}
+
+WarpRow::Settings WarpRow::settings_for(std::span<const float> values, const RowContext& context) {
 	const float rate = context.sample_rate;
 	const dsp::fp::Program program =
 	    dsp::fp::adsr(at(values, WarpParam::ATTACK) * rate, at(values, WarpParam::DECAY) * rate,
 	                  at(values, WarpParam::SUSTAIN), at(values, WarpParam::RELEASE) * rate, {});
-	return {synth::fp::warp_shared_for(sound), synth::fp::SvfStage::Shared{},
-	        synth::fp::AmpStage::Shared{.program = dsp::fp::Envelope::coefficients({.program = program})}};
+	return {synth::fp::NoSettings{}, synth::fp::NoSettings{},
+	        synth::fp::AmpStage::SettingsT{.program = dsp::fp::Envelope::coefficients({.program = program})}};
 }
 
 serialization::Value WarpRow::encode_sound(const Sound& sound) {
