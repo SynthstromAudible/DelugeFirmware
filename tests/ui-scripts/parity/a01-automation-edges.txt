@@ -2,9 +2,8 @@
 # LEARN held, the CC played) and the menu's value turned over the editor (the LPF page's menu view, a Select turn),
 # with interpolation on and off, after a range write has left the editor's interpolation flags set: with nothing held,
 # with a pad held and with two held, the CC and the menu write the param's value, and the editor's grid shows whether
-# the write ramps. Then a single pad's write and undo (BACK), the undo depth
-# read through a second and a third undo, and a redo (SHIFT + BACK); a range write undone and redone. Every snapshot has
-# a 1 s window.
+# the write ramps. Then a single pad's write and undo (BACK), the undo depth read through a second and a third undo,
+# and a redo (SHIFT + BACK); a range write undone and redone. Every snapshot has a 1 s window.
 # card: content/bare.img
 100    snapshot boot
 300    button Shift down

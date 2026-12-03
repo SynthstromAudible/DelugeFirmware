@@ -1,8 +1,8 @@
-# The automation view on an audio clip, on the card whose song holds three audio clips. After LOAD the first clip's pad
-# opens the audio clip view; CLIP opens its automation overview; a shortcut selects a lane, a single pad, a range and a
-# gold knob write it with interpolation on and off; the horizontal encoder with SHIFT held lengthens the clip, which moves
-# the arms (the undefined area past its length) and the pads a held pad reaches; the select walk; SHIFT + CLIP the
-# overview, the overview cleared; CLIP returns to the audio clip view. Every snapshot has a 1 s window.
+# The automation view on an audio clip, on the card whose song holds three audio clips. After LOAD the first clip's
+# pad opens the audio clip view; CLIP opens its automation overview; a shortcut selects a lane, a single pad, a range
+# and a gold knob write it with interpolation on and off; the horizontal encoder with SHIFT held lengthens the clip,
+# which moves the arms (the undefined area past its length) and the pads a held pad reaches; the select walk; SHIFT +
+# CLIP the overview, the overview cleared; CLIP returns to the audio clip view. Every snapshot has a 1 s window.
 # card: tests/fixtures/card-audio-clips.card
 100    snapshot boot
 8200   button Session down

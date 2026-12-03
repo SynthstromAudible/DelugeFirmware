@@ -1,9 +1,9 @@
-# The automation view on a kit under AFFECT ENTIRE. KIT makes the boot clip a kit (the select encoder loads kit 001) with
-# notes on its first three rows. With no row selected CLIP opens the overview with the permanent popup SELECT A ROW OR
-# AFFECT ENTIRE; AFFECT ENTIRE turned on shows the kit's own params, a shortcut selects the kit LPF frequency, and a
-# single pad, a range and a gold knob write, with interpolation on and off; the select walk and the select push into
-# the kit's global menu and BACK; AFFECT ENTIRE turned off in the editor returns to the popup. Every snapshot has a 1 s
-# window.
+# The automation view on a kit under AFFECT ENTIRE. KIT makes the boot clip a kit (the select encoder loads kit 001)
+# with notes on its first three rows. With no row selected CLIP opens the overview with the permanent popup SELECT A
+# ROW OR AFFECT ENTIRE; AFFECT ENTIRE turned on shows the kit's own params, a shortcut selects the kit LPF frequency,
+# and a single pad, a range and a gold knob write, with interpolation on and off; the select walk and the select push
+# into the kit's global menu and BACK; AFFECT ENTIRE turned off in the editor returns to the popup. Every snapshot has
+# a 1 s window.
 # card: content/bare.img
 100    snapshot boot
 400    random_colour 17 0

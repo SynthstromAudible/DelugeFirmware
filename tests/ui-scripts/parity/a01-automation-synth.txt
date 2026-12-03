@@ -1,11 +1,11 @@
-# The automation view on a synth clip (boot: synth clip, preset 000 RICH SAW BASS), by gesture. CLIP opens the overview
-# and a shortcut pad the editor; a single pad, a range (two pads held) and a gold knob write, with interpolation on and
-# off (SHIFT + (0,6)); pad selection mode (SHIFT + (0,7)) with a pad held and its knob; SHIFT held; copy and paste (LEARN
-# + the horizontal encoder's button, with SHIFT to paste); the overview and the editor cleared (the horizontal
-# encoder's button + BACK); the select walk through the globals, the patch cables and the expression params; the
-# select push into the sound menu and BACK. Writes take effect on the param in view, so two params are automated before
-# the walk. Every snapshot has a 1 s window (the interpolation and shortcut blinks); the black encoders' first turn
-# after a change of direction drops a detent.
+# The automation view on a synth clip (boot: synth clip, preset 000 RICH SAW BASS), by gesture. CLIP opens the
+# overview and a shortcut pad the editor; a single pad, a range (two pads held) and a gold knob write, with
+# interpolation on and off (SHIFT + (0,6)); pad selection mode (SHIFT + (0,7)) with a pad held and its knob; SHIFT
+# held; copy and paste (LEARN + the horizontal encoder's button, with SHIFT to paste); the overview and the editor
+# cleared (the horizontal encoder's button + BACK); the select walk through the globals, the patch cables and the
+# expression params; the select push into the sound menu and BACK. Writes take effect on the param in view, so two
+# params are automated before the walk. Every snapshot has a 1 s window (the interpolation and shortcut blinks); the
+# black encoders' first turn after a change of direction drops a detent.
 # card: content/bare.img
 # card: content/card.img
 100    snapshot boot

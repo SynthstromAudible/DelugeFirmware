@@ -1,11 +1,11 @@
 # The note velocity editor in the automation view, entered from the instrument clip view by holding an audition pad
 # (17,3) and pressing the velocity shortcut (15,1), on the synth clip with notes on row 3 at x 2, 5, 9 and 13 and on
-# rows 1 and 5. In the editor: a pad press sets that column's velocity, a pad on a column with no note adds one, two pads
-# held in different columns ramp across the notes between, the same column's two pads give the midpoint. With the
+# rows 1 and 5. In the editor: a pad press sets that column's velocity, a pad on a column with no note adds one, two
+# pads held in different columns ramp across the notes between, the same column's two pads give the midpoint. With the
 # audition pad held: the horizontal encoder (rotate), the horizontal encoder with its button held (row length), the
 # vertical encoder (Euclidean) and its button, the select encoder (transpose); with a note pad held: the vertical
-# encoder (note repeat) and the select encoder (the velocity nudge); SCALE; SHIFT + a pad. CLIP leaves the editor. Every
-# snapshot has a 1 s window (blinks).
+# encoder (note repeat) and the select encoder (the velocity nudge); SCALE; SHIFT + a pad. CLIP leaves the editor.
+# Every snapshot has a 1 s window (blinks).
 # card: content/bare.img
 100    snapshot boot
 1200   pad 2 3 down

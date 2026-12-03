@@ -1,10 +1,10 @@
-# The velocity editor's fold (main's velocity fold). On the synth clip (notes on row 3 at x 2, 5, 9 and 13 and on rows 1
-# and 5) the editor is opened as in the notes script; AFFECT ENTIRE toggled in it pops Fold or Unfold on a synth too. Then
-# KIT makes the clip a kit (the select encoder loads kit 001) with notes in columns 3, 5 and 8 of its first three rows:
-# with a row auditioned and AFFECT ENTIRE off the editor shows one row, with AFFECT ENTIRE on it opens folded (the
-# shortest bar wins where bars overlap) and shows All notes or All drums; a step press, a column midpoint (two pads in
-# one column), a cross-column ramp (two pads in different columns), the horizontal encoder's fine-tune of a held step,
-# AFFECT ENTIRE toggled in the editor (Unfold and Fold), and CLIP back. Every snapshot has a 1 s window.
+# The velocity editor's fold (main's velocity fold). On the synth clip (notes on row 3 at x 2, 5, 9 and 13 and on rows
+# 1 and 5) the editor is opened as in the notes script; AFFECT ENTIRE toggled in it pops Fold or Unfold on a synth
+# too. Then KIT makes the clip a kit (the select encoder loads kit 001) with notes in columns 3, 5 and 8 of its first
+# three rows: with a row auditioned and AFFECT ENTIRE off the editor shows one row, with AFFECT ENTIRE on it opens
+# folded (the shortest bar wins where bars overlap) and shows All notes or All drums; a step press, a column midpoint
+# (two pads in one column), a cross-column ramp (two pads in different columns), the horizontal encoder's fine-tune of
+# a held step, AFFECT ENTIRE toggled in the editor (Unfold and Fold), and CLIP back. Every snapshot has a 1 s window.
 # card: content/bare.img
 100    snapshot boot
 1200   pad 2 3 down

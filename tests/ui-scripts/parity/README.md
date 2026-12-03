@@ -55,19 +55,19 @@ moves are several turns; the sound menu reopens on the row it last showed; BACK 
 the menu.
 
 `a01-automation-*` cover the automation view by context and mode, each script on `content/bare.img` (the synth also on
-`content/card.img`): `synth` (the overview, the editor, a single pad, a range and a gold knob with interpolation on and
-off, pad selection mode, SHIFT held, copy and paste, the clears, the select walk and the push into the menu), `kit-row`
-and `kit-entire` (a kit's row and its AFFECT ENTIRE lane, the drum change by another audition pad, the permanent popup
-with no row selected), `midi` (the CC overview, a lane, the CC's name and its rename, the walk through the CCs), `cv`
-(the expression lanes), `audio` (on `tests/fixtures/card-audio-clips.card`: the overview, a lane, the arms past the clip's
-length), `arrangement` (the song's own lanes from the arranger on 241217 Midi To Deluge Test 9, the sidebar, scroll and
-zoom, follow with playback, the refused type buttons and KEYBOARD), `notes` (the velocity editor entered from the clip
-view and the held-audition and held-note encoders), `fold` (`main`'s velocity fold: the kit under AFFECT ENTIRE in the
-velocity editor, a step press, a column midpoint, a cross-column ramp, the fine-tune, Fold and Unfold) and `edges` (a
-learned CC and the menu's value written over the editor with interpolation on and off, and a single pad's write read
-through the undo steps). They build their content in the script, with the snapshots a second apart (1 s windows).
-`next`'s legacy lacks the velocity fold, so `fold`, and the velocity-editor snapshots of `sm18` and `p16`, differ from
-`main` there until the fold is ported.
+`content/card.img`): `synth` (the overview, the editor, a single pad, a range and a gold knob with interpolation on
+and off, pad selection mode, SHIFT held, copy and paste, the clears, the select walk and the push into the menu),
+`kit-row` and `kit-entire` (a kit's row and its AFFECT ENTIRE lane, the drum change by another audition pad, the
+permanent popup with no row selected), `midi` (the CC overview, a lane, the CC's name and its rename, the walk through
+the CCs), `cv` (the expression lanes), `audio` (on `tests/fixtures/card-audio-clips.card`: the overview, a lane, the
+arms past the clip's length), `arrangement` (the song's own lanes from the arranger, on three tracks and instances the
+script builds itself, the sidebar, scroll and zoom, follow with playback, the refused type buttons and KEYBOARD),
+`notes` (the velocity editor entered from the clip view and the held-audition and held-note encoders), `fold`
+(`main`'s velocity fold: the kit under AFFECT ENTIRE in the velocity editor, a step press, a column midpoint, a cross-
+column ramp, the fine-tune, Fold and Unfold) and `edges` (a learned CC and the menu's value written over the editor
+with interpolation on and off, and a single pad's write read through the undo steps). They build their content in the
+script, with the snapshots a second apart (1 s windows). `next`'s legacy lacks the velocity fold, so `fold`, and the
+velocity-editor snapshots of `sm18` and `p16`, differ from `main` there until the fold is ported.
 
 `sm28-menu-view-buttons` covers the sound editor's view buttons under the menu: KEYBOARD over the clip view, the
 keyboard screen and the automation view, SESSION, and SYNC-SCALING. On `content/fill` (`syncScalingAction` 1,
