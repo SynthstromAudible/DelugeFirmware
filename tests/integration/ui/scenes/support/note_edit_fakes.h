@@ -263,6 +263,7 @@ struct FakeArrangementRows final : bind::ArrangementRows {
 	std::vector<bind::ArrangementTrack> track_list;
 	std::map<project::TrackId, std::vector<bind::ArrangementInstance>> instances_by;
 	std::optional<int32_t> position;
+	std::optional<int32_t> playback_start;
 	int32_t length_ticks = 0;
 	uint32_t zoom_limit = 0;
 	bind::ArrangementNavigation nav{};
@@ -284,6 +285,15 @@ struct FakeArrangementRows final : bind::ArrangementRows {
 		return list;
 	}
 	[[nodiscard]] std::optional<int32_t> play_position() const override { return position; }
+	[[nodiscard]] std::optional<int32_t> arrangement_playback_start() const override { return playback_start; }
+	[[nodiscard]] std::optional<project::TrackId> track_at(int32_t place) const override {
+		if (track_list.empty()) {
+			return std::nullopt;
+		}
+		return place >= 0 && static_cast<size_t>(place) < track_list.size()
+		           ? track_list[static_cast<size_t>(place)].track
+		           : track_list.front().track;
+	}
 	[[nodiscard]] int32_t length() const override { return length_ticks; }
 	[[nodiscard]] uint32_t max_zoom() const override { return zoom_limit; }
 	[[nodiscard]] bind::ArrangementNavigation navigation() const override { return nav; }

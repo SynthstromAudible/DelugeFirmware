@@ -75,6 +75,12 @@ public:
 	                                                                 int32_t to) const = 0;
 	/// @brief The arrangement's play position; none when it does not play.
 	[[nodiscard]] virtual std::optional<int32_t> play_position() const = 0;
+	/// @brief Where the last playback started, while that playback is the arrangement's (also once it has stopped);
+	///        none when the song plays or last played the session.
+	[[nodiscard]] virtual std::optional<int32_t> arrangement_playback_start() const = 0;
+	/// @brief The track at @p place in the song's order, counting every track, one with no id too; a place past
+	///        either end names the first track. None for a track with no id, or a song with no tracks.
+	[[nodiscard]] virtual std::optional<project::TrackId> track_at(int32_t place) const = 0;
 	/// @brief How far the arrangement reaches, in ticks: where the horizontal scroll stops.
 	[[nodiscard]] virtual int32_t length() const = 0;
 	/// @brief The widest zoom, in ticks a column.

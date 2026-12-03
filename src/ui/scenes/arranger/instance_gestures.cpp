@@ -127,6 +127,7 @@ void ArrangerScene::hold_instance(project::TrackId track, const bind::Arrangemen
 	                              .on_head = on_head,
 	                              .release_acts = release_acts};
 	touch(y, instance);
+	x_enc_mode_ = false;
 	blink_restart_ = true;
 	if (edits() != nullptr) {
 		edits()->focus_instance(track, instance.instance);
@@ -278,6 +279,7 @@ void ArrangerScene::release_held(const UiContext& ctx) {
 		// Into the clip: the knobs stay on it, and the hold's screen and blink stay up through the transition, until
 		// the view opens again.
 		entering_ = true;
+		entering_ticks_ = 0;
 		ports_->root_views->into_clip(project::ClipAddress{.clip_id = std::to_underlying(*instance->clip)}, held.x,
 		                              held.y, instance->pos);
 		return;

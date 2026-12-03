@@ -24,6 +24,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdlib>
+#include <expected>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -72,6 +73,20 @@ constexpr int kLedgerFollowEnd = 117;
 constexpr int kLedgerWalk = 0; ///< a walk pins no one row
 /// @}
 
+/// @brief A fixed quirk's mark on a case's frozen frames: in frames [@p from, @p to) of one run, the model's @p was
+///        reads @p now on the scene's side, and with @p pads_from the pads are that frame's. The scene is checked
+///        against legacy's frames so changed, and each change must still find legacy's text where it says, so a frozen
+///        frame that moves shows.
+struct Fix {
+	std::string_view q; ///< the Q row it fixes (the spec's "Fixed quirks")
+	bool playing = false;
+	size_t from = 0;
+	size_t to = 0;
+	std::string was{};
+	std::string now{};
+	std::optional<size_t> pads_from{};
+};
+
 /// @brief A case, the song it plays on and the completeness-ledger row it pins; pending on the scene side until that
 ///        row's task ports it.
 struct LedgerCase {
@@ -84,6 +99,7 @@ struct LedgerCase {
 	/// Run while playing only: stopped, its steps would start a stem export, whose render is an app-loop job nothing
 	/// here runs, and which would hold every later case's input.
 	bool playing_only = false;
+	std::vector<Fix> fixes{}; ///< the fixed quirks the scene's frames carry over legacy's
 };
 
 /// @brief Builds a case's steps as a parity script writes them.
@@ -200,6 +216,32 @@ std::vector<LedgerCase> cases() {
 	    Steps{}.wait_down(0, 4, 100).turn(kX, 2).turn(kX, -1).turn(kX, -1).turn(kX, -1).up(0, 4));
 	add("drag_onto_next_invalid", G::INSTANCES, 97, Steps{}.wait_down(0, 0, 100).turn(kX, 7).wait(300).up(0, 0));
 	add("drag_vertical_nothing", G::INSTANCES, 85, Steps{}.wait_down(0, 1, 100).turn(kY, 1).turn(kY, -1).up(0, 1));
+	// The synth's two-square instance dragged onto the next (refused), its ghost read through its blink by vertical
+	// turns (which move nothing while it is held): lit, the ghost's tail shade also lands a square past its end.
+	add("drag_ghost_blink", G::INSTANCES, 107,
+	    Steps{}.wait_down(0, 0, 100).turn(kX, 7).wait(30).turn(kY, 1).wait(60).turn(kY, -1).wait(60).up(0, 0));
+	// An instance made off the squares (at an eighth with the screen zoomed in), held at the zoom back out and dragged
+	// left of the start: the screen scrolls before it, the instance refused there (its ghost blinking over the grey
+	// negative time), then dragged back where it sat, left again, and let go there, the screen back at 0.
+	add("drag_negative_and_back", G::INSTANCES, 173,
+	    Steps{}
+	        .hold(H::XEnc)
+	        .turn(kX, -1)
+	        .release(H::XEnc)
+	        .pad(1, 2)
+	        .hold(H::XEnc)
+	        .turn(kX, 1)
+	        .release(H::XEnc)
+	        .wait_down(0, 2, 100)
+	        .turn(kX, -1)
+	        .wait(200)
+	        .turn(kX, 1)
+	        .turn(kX, -1)
+	        .up(0, 2));
+	// The audio track's instance dragged through a second one made after it (refused there, blinking) and past it,
+	// where it lands; a tap on its head there then deletes the moved instance, found by its id.
+	add("drag_audio_through_invalid", G::INSTANCES, 97,
+	    Steps{}.pad(2, 4).wait_down(0, 4, 100).turn(kX, 1).turn(kX, 1).wait(200).turn(kX, 1).up(0, 4).pad(3, 4));
 	// An instance held while BACK is pressed for the undo of another track's new instance, then its head let go
 	// within a tap; and the same with a body held past a tap.
 	add("held_through_undo", G::INSTANCES, 15, Steps{}.pad(5, 1).down(0, 0).tap(H::Back).up(0, 0));
@@ -347,6 +389,21 @@ std::vector<LedgerCase> cases() {
 	        .tap(H::Play));
 	add("follow_off_while_playing", G::FOLLOW, 116,
 	    Steps{}.tap(H::CrossScreen).tap(H::Play).wait(500).tap(H::CrossScreen).wait(500).tap(H::Play));
+	// A scroll by hand while following, a zoom while following, and follow turned on mid-play.
+	add("follow_scroll_by_hand", G::FOLLOW, 114,
+	    Steps{}.tap(H::CrossScreen).tap(H::Play).wait(500).turn(kX, 2).wait(1000).tap(H::Play));
+	add("follow_zoom_while_following", G::FOLLOW, 75,
+	    Steps{}
+	        .tap(H::CrossScreen)
+	        .tap(H::Play)
+	        .wait(1000)
+	        .hold(H::XEnc)
+	        .turn(kX, -1)
+	        .release(H::XEnc)
+	        .wait(1000)
+	        .tap(H::Play));
+	add("follow_on_while_playing", G::FOLLOW, 116,
+	    Steps{}.tap(H::Play).wait(500).tap(H::CrossScreen).wait(1500).tap(H::Play));
 	add("play_from_held_pad", G::FOLLOW, 147, Steps{}.down(8, 0).tap(H::Play).wait(300).up(8, 0).tap(H::Play));
 	// The CV track armed in the arming view, record mode on, PLAY: the arrangement records it linearly from the
 	// screen's start; two presses left of the cursor on its row, each finding the recording's instance and doing
@@ -449,6 +506,31 @@ std::vector<LedgerCase> cases() {
 	// own, and does nothing.
 	add("qa6_white_clone_quick_tap", G::QA, kLedgerCloneWhite,
 	    Steps{}.long_pad(0, 0, 600).hold(H::Shift).pad(0, 1).release(H::Shift));
+
+	// The fixed quirks, on every case whose frozen frames show them.
+	const auto fix = [&](std::string_view name, std::vector<Fix> fixes) {
+		const auto c = std::ranges::find(out, name, [](const LedgerCase& lc) { return std::string_view{lc.c.name}; });
+		c->fixes = std::move(fixes);
+	};
+	// QA2: a time edit moves the last touched position only when it lies at or after the edit point; none stays none.
+	const auto none_moved = [](size_t from, size_t to, std::string legacy) {
+		return Fix{.q = "QA2", .from = from, .to = to, .was = std::move(legacy), .now = "last=0/-1/0"};
+	};
+	fix("insert_time", {none_moved(3, 4, "last=0/383/0"), none_moved(4, 6, "last=0/767/0")});
+	fix("delete_time", {none_moved(3, 5, "last=0/-385/0")});
+	fix("delete_time_eats_tail", {none_moved(3, 4, "last=0/-385/0"), none_moved(4, 6, "last=0/-769/0")});
+	fix("time_edit_undo", {none_moved(3, 8, "last=0/383/0")});
+	fix("qa2_time_edit_none_stays_none", {none_moved(2, 4, "last=0/383/0")});
+	fix("qa2_time_edit_before_last_pos",
+	    {{.q = "QA2", .from = 5, .to = 7, .was = "last=0/3456/255", .now = "last=0/3072/255"}});
+	// QA1: playback's end goes back to the start scroll only from near it; from two squares off, the screen follows
+	// to the cursor's start square, where it already is (the pads as the stopped frame at that scroll shows them).
+	fix("qa1_follow_end_scrolled",
+	    {{.q = "QA1", .from = 7, .to = 9, .was = "x=768 zoom", .now = "x=0 zoom", .pads_from = 2}});
+	// QA4: RECORD's press leaves the drag's blink on its own clock: after the release and 600 ms it is lit, as at
+	// RECORD's frame (stopped and playing).
+	fix("qa4_record_mid_drag", {{.q = "QA4", .from = 4, .to = 5, .pads_from = 3},
+	                            {.q = "QA4", .playing = true, .from = 4, .to = 5, .pads_from = 3}});
 	return out;
 }
 
@@ -587,7 +669,7 @@ std::optional<std::vector<diff::Frame>> frozen(std::string_view name) {
 }
 
 /// @brief The cases the scene is checked on: its task has ported their ledger rows.
-constexpr std::array<std::string_view, 30> kPorted{
+constexpr std::array kPorted = std::to_array<std::string_view>({
     "create_after_instance",
     "create_from_last_touched",
     "create_from_last_section",
@@ -618,11 +700,73 @@ constexpr std::array<std::string_view, 30> kPorted{
     "oled_track_held",
     "oled_instance_held",
     "qa6_white_clone_quick_tap",
-};
+    "drag_right",
+    "drag_left_into_negative",
+    "drag_onto_next_invalid",
+    "drag_vertical_nothing",
+    "drag_negative_and_back",
+    "drag_ghost_blink",
+    "drag_audio_through_invalid",
+    "scroll_right",
+    "scroll_home",
+    "scroll_to_end",
+    "insert_time",
+    "delete_time",
+    "delete_time_eats_tail",
+    "zoom",
+    "zoom_in_far",
+    "clear_arrangement",
+    "clear_undo_redo",
+    "time_edit_undo",
+    "follow_toggle",
+    "follow_used_up",
+    "follow_play_stop",
+    "follow_zoomed_in",
+    "follow_off_while_playing",
+    "follow_scroll_by_hand",
+    "follow_zoom_while_following",
+    "follow_on_while_playing",
+    "oled_zoom_popup",
+    "oled_scroll_popup",
+    "qa1_follow_end_far",
+    "qa1_follow_end_scrolled",
+    "qa2_time_edit_before_last_pos",
+    "qa2_time_edit_none_stays_none",
+    "qa4_record_mid_drag",
+});
 
 /// @brief Whether the scene is checked on @p lc.
 bool ported(const LedgerCase& lc) {
 	return std::ranges::find(kPorted, std::string_view{lc.c.name}) != kPorted.end();
+}
+
+/// @brief @p lc's frozen frames for the @p playing run as the scene must show them: legacy's, with each fixed quirk's
+///        change.
+/// @return The frames, or the first change that no longer finds legacy's text.
+std::expected<std::vector<diff::Frame>, std::string> fixed(const LedgerCase& lc, bool playing,
+                                                           std::vector<diff::Frame> frames) {
+	for (const Fix& f : lc.fixes) {
+		if (f.playing != playing) {
+			continue;
+		}
+		for (size_t i = f.from; i < f.to; ++i) {
+			if (i >= frames.size() || (f.pads_from && *f.pads_from >= frames.size())) {
+				return std::unexpected(std::format("{}: no frame {}", f.q, i));
+			}
+			if (f.pads_from) {
+				frames[i].pads = frames[*f.pads_from].pads;
+			}
+			if (f.was.empty()) {
+				continue;
+			}
+			const size_t at = frames[i].model.find(f.was);
+			if (at == std::string::npos) {
+				return std::unexpected(std::format("{}: frame {} lacks '{}'", f.q, i, f.was));
+			}
+			frames[i].model.replace(at, f.was.size(), f.now);
+		}
+	}
+	return frames;
 }
 
 /// @brief Set @p side up for @p lc's run.
@@ -744,8 +888,13 @@ describe arranger_differential("scenes/arranger: the live ArrangerView against i
 				if (!frames) {
 					continue; // reported by the frozen-frames example
 				}
+				const std::expected<std::vector<diff::Frame>, std::string> expected = fixed(lc, playing, *frames);
+				expect(expected.has_value() ? std::string{} : c.name + " " + expected.error()).to_equal(std::string{});
+				if (!expected) {
+					continue;
+				}
 				configure(scene, lc, playing);
-				diff::FrozenSide oracle{*frames};
+				diff::FrozenSide oracle{*expected};
 				expect(diff::report(c, diff::run(c, oracle, scene))).to_equal(std::string{});
 			}
 		}

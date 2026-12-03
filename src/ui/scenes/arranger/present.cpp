@@ -61,7 +61,26 @@ constexpr RGB kWhiteInstance = RGB::monochrome(128);
 	return span;
 }
 
+/// @brief The column a position @p rel ticks right of the screen's left edge falls in, @p zoom ticks a column, and
+///        whether it starts exactly there (never left of the screen).
+struct Square {
+	int32_t column;
+	bool exact;
+};
+[[nodiscard]] Square square_of(int32_t rel, int32_t zoom) {
+	const auto column = static_cast<int32_t>(base::floor_div(rel, zoom));
+	return {.column = column, .exact = rel >= 0 && rel == column * zoom};
+}
+
 } // namespace
+
+RGB ArrangerScene::instance_colour(const bind::ArrangementInstance& instance) const {
+	if (instance.clip_kind == bind::InstanceClip::SESSION && session() != nullptr) {
+		const bind::PadColour c = session()->section(instance.section).colour;
+		return RGB{c.r, c.g, c.b};
+	}
+	return kWhiteInstance;
+}
 
 views::grid::Arrangement ArrangerScene::present_grid() const {
 	views::grid::Arrangement d{};
@@ -75,6 +94,12 @@ views::grid::Arrangement ArrangerScene::present_grid() const {
 	const std::optional<int32_t> play = r->play_position();
 	const bool any_soloing = r->any_soloing();
 	const int32_t to = nav.x_scroll + kMainColumns * zoom;
+	// An instance dragged where it may not go: drawn at the drag's place over its pressed row, blinking, and not at
+	// its own; the time before the start greyed while a drag has scrolled into it.
+	const HeldInstance* const dragged = held_instance_ && !held_instance_->valid ? &*held_instance_ : nullptr;
+	if (held_instance_ && nav.x_scroll < 0 && zoom > 0) {
+		d.negative_columns = square_of(-nav.x_scroll, zoom).column;
+	}
 	for (uint8_t y = 0; y < kRows; ++y) {
 		auto& spans = spans_[y];
 		spans.clear();
@@ -86,12 +111,10 @@ views::grid::Arrangement ArrangerScene::present_grid() const {
 		}
 		if (zoom > 0) {
 			for (const bind::ArrangementInstance& i : r->instances(track->track, nav.x_scroll, to)) {
-				RGB colour = kWhiteInstance;
-				if (i.clip_kind == bind::InstanceClip::SESSION && session() != nullptr) {
-					const bind::PadColour c = session()->section(i.section).colour;
-					colour = RGB{c.r, c.g, c.b};
+				if (dragged != nullptr && dragged->track == track->track && dragged->instance == i.instance) {
+					continue;
 				}
-				const InstanceSpan span = span_of(i, nav.x_scroll, zoom, play, colour);
+				const InstanceSpan span = span_of(i, nav.x_scroll, zoom, play, instance_colour(i));
 				// One that starts later in the same columns covers it: a row holds at most one span a column.
 				if (!spans.empty() && std::max(spans[spans.size() - 1].head, 0) >= std::max(span.head, 0)) {
 					spans.pop_back();
@@ -100,6 +123,19 @@ views::grid::Arrangement ArrangerScene::present_grid() const {
 			}
 		}
 		d.rows[y].spans = std::span<const InstanceSpan>{spans.begin(), spans.end()};
+		if (dragged != nullptr && dragged->y_pressed == y && zoom > 0) {
+			if (const std::optional<bind::ArrangementInstance> i = instance_now(dragged->track, dragged->instance)) {
+				// Moved by the scroll since it last sat validly: from the screen's left edge, where it last sat.
+				const int32_t start = i->pos - dragged->valid_scroll;
+				const Square head = square_of(start, zoom);
+				const Square end = square_of(start + i->length, zoom);
+				d.rows[y].dragged = widgets::grid::DraggedSpan{.head = head.column,
+				                                               .end = end.column + (end.exact ? 0 : 1),
+				                                               .colour = instance_colour(*i),
+				                                               .on_square = head.exact,
+				                                               .lit = blink_lit_};
+			}
+		}
 		d.sidebar.left[y] = widgets::grid::TrackStatusPad{
 		    .soloing = track->soloing,
 		    .muted = track->muted,
@@ -225,15 +261,11 @@ gfx::grid::PadGrid ArrangerScene::transition_pads() {
 	widgets::core::InputSnapshot input{};
 	widgets::core::RepaintGate gate{};
 	widgets::core::FrameContext ctx{input, gate};
-	// A frame of its own, taking no input: the scene draws as its tick would.
+	// A frame of its own, taking no input: the scene draws as its tick would, with no slide.
 	widgets::grid::GridFrame frame =
 	    widgets::grid::root_grid_frame(grid, ctx, widgets::core::InputMask::none(), nullptr, nullptr, true);
-	render_grid(frame);
-	return grid;
-}
-
-void ArrangerScene::render_grid(widgets::grid::GridFrame& frame) {
 	views::grid::arrangement(frame, present_grid());
+	return grid;
 }
 
 void ArrangerScene::render_oled(shell::SurfaceRole role, widgets::oled::OledFrame& frame) {

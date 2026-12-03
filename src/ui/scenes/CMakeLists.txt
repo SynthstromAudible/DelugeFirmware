@@ -134,6 +134,7 @@ add_library(deluge_ui_scenes STATIC
     # The arranger, a root scene. See `ui/scenes/arranger/arranger_scene.h`.
     arranger/arranger_scene.cpp
     arranger/instance_gestures.cpp
+    arranger/time_gestures.cpp
     arranger/present.cpp
     # The keyboard view's layouts. See `ui/scenes/keyboard/layout.h`.
     keyboard/keyboard_scene.cpp

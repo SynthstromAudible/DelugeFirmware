@@ -23,6 +23,8 @@
 #include "ui/widgets/grid/columns.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/instance_row.h"
+#include "ui/widgets/grid/scroll_transition.h"
+#include "ui/widgets/grid/zoom_transition.h"
 #include "ui/widgets/oled/frame.h"
 
 #include <array>
@@ -114,6 +116,14 @@ public:
 	[[nodiscard]] std::optional<uint8_t> pressed_x() const;
 	/// @brief Every hold ends as a release that does nothing ends it: the playback and the transitions end them so.
 	void exit_sub_mode();
+	/// @brief Each frame while the scene's view is shown (the root view's graphics routine): the screen follows the
+	///        play cursor while it should, then the tick squares to send beside the frame (`present_ticks`).
+	[[nodiscard]] std::array<widgets::grid::TickSquare, kRows> frame_ticks();
+	/// @brief Playback has stopped: a followed arrangement's screen goes back to where its playback began, or to the
+	///        cursor's screen there when that lies further than the near bound from it.
+	void playback_ended();
+	/// @brief The zoom and scroll slides end at once, the view drawn settled.
+	void finish_slides();
 	/// @brief The held instance's release does nothing more: the press has been used (a PLAY, a gold knob).
 	void keep_press_from_acting() {
 		if (held_instance_) {
@@ -126,6 +136,9 @@ public:
 	/// @brief Whether an undo or redo must wait: an instance held, the record-arming view up, or the way into a clip
 	///        under way. A track's audition held allows one. The root view answers the reversion's gate with it.
 	[[nodiscard]] bool refuses_reversion() const;
+	/// @brief Whether RECORD's release may not toggle recording: a hold, the record-arming view or X held. The root
+	///        view answers the transport's record arm with it.
+	[[nodiscard]] bool refuses_record_toggle() const { return mode() != Mode::NONE || x_enc_mode_; }
 	[[nodiscard]] const std::optional<HeldInstance>& held_instance() const { return held_instance_; }
 	[[nodiscard]] const std::optional<HeldTrack>& held_track() const { return held_track_; }
 	/// @brief The track each row shows, bottom up.
@@ -151,6 +164,42 @@ private:
 	shell::Result turn(const shell::UiEvent& event, const shell::UiContext& ctx);
 	shell::Result status_pad(uint8_t y, bool on, const shell::UiContext& ctx);
 	shell::Result audition_pad(uint8_t y, bool on);
+
+	/// @name Time and navigation (`arranger/time_gestures.cpp`)
+	/// @{
+	/// @brief X held (the zoom popup), CROSS SCREEN let go (the follow mode), BACK with X held (the clear).
+	shell::Result time_button(const shell::UiEvent& event);
+	/// @brief The horizontal turn: with X held a zoom, with SHIFT a time insert or delete, else a scroll or a drag.
+	shell::Result horizontal_turn(int8_t offset, const shell::UiContext& ctx);
+	/// @brief Zoomed one step in (@p offset < 0) or out, within the limits, the play cursor kept on its square while
+	///        following; the zoom's slide and popup.
+	void zoom(int8_t offset);
+	/// @brief Scrolled @p squares within the arrangement's limits, the held instance dragged with it; the position
+	///        popup.
+	void scroll_by(int32_t squares);
+	/// @brief The held instance moved by the scroll since it last sat validly, onto its pressed row's track, or left
+	///        where it was and marked invalid, blinking where it may not go.
+	void place_dragged();
+	/// @brief The screen at @p x_scroll, the zoom and rows kept.
+	void set_scroll(int32_t x_scroll);
+	/// @brief Following judged again at the play position.
+	void reassess_follow();
+	/// @brief The follow's step each frame while the arrangement plays.
+	void follow_frame();
+	/// @brief A hold has ended (@p instance: an instance's): a drag's negative scroll back to 0, X's mode over, the
+	///        follow judged again while it follows.
+	void after_hold(bool instance);
+	/// @brief The drag's blink stepped at @p now_ms.
+	void advance_blink(uint32_t now_ms);
+	/// @brief @p ticks as bars, beats and sixteenths, counted from one, in a popup.
+	void show_bars_and_beats(int32_t ticks) const;
+	/// @brief The zoom as a note length a column, in a popup that stays up.
+	void show_zoom() const;
+	/// @brief Whether a slide is asked for or running: no horizontal turn is taken meanwhile.
+	[[nodiscard]] bool slide_running() const;
+	/// @brief No mode, no X held, no slide.
+	[[nodiscard]] bool no_mode() const;
+	/// @}
 
 	/// @name The instance gestures (`arranger/instance_gestures.cpp`)
 	/// @{
@@ -188,6 +237,8 @@ private:
 	[[nodiscard]] const bind::ArrangementTrack* track_facts(project::TrackId track) const;
 	/// @brief The instance hold ends: its step closed, the knobs back on the song.
 	void end_held_instance();
+	/// @brief The way into the held instance's clip is over without its view opening: the hold ends.
+	void end_entering();
 	/// @brief The track hold ends: its audition note off, the knobs back on the song.
 	void end_held_track();
 	/// @}
@@ -199,6 +250,8 @@ private:
 	[[nodiscard]] std::optional<bind::ArrangementInstance> instance_before(project::TrackId track, int32_t end) const;
 	/// @brief Where column @p x starts, in ticks, at the arrangement's scroll and zoom.
 	[[nodiscard]] int32_t column_pos(int32_t x) const;
+	/// @brief The colour @p instance is drawn in: its section's, or white for an arrangement-only or empty one.
+	[[nodiscard]] RGB instance_colour(const bind::ArrangementInstance& instance) const;
 	/// @brief The clip's loop length from its record, or none for a clip the record does not hold.
 	[[nodiscard]] std::optional<int32_t> clip_length(project::ClipId clip) const;
 	/// @brief What is held around a status pad on row @p y, which decides its mute, solo or arm.
@@ -225,8 +278,26 @@ private:
 	std::optional<HeldTrack> held_track_;
 	LastInteraction last_{};
 	bool entering_ = false;      ///< the held instance's tap went into its clip: its screen and blink stay up meanwhile
+	uint8_t entering_ticks_ = 0; ///< ticks since `entering_` was set: a second one with no transition under way ends it
 	bool blink_restart_ = false; ///< a hold began: the LEDs' shared blink restarts
 	uint32_t now_ms_ = 0;
+	bool x_enc_mode_ = false;              ///< X's held mode: set at its press, ended at its release or by a hold
+	bool x_enc_down_ = false;              ///< X physically down
+	bool cross_screen_toggles_ = false;    ///< CROSS SCREEN pressed, and no other button since: its release toggles
+	bool blink_lit_ = false;               ///< the invalid drag's ghost lit
+	std::optional<uint32_t> blink_due_ms_; ///< the drag's blink's next step, on its own clock
+	/// The slide the next frame starts, and the slides running from the pads as they last settled.
+	struct PendingSlide {
+		enum class Kind : uint8_t { NONE, SCROLL, ZOOM };
+		Kind kind = Kind::NONE;
+		int8_t direction = 1; ///< SCROLL: +1 when the view moved right
+		uint8_t squares = 0;  ///< SCROLL: the squares it moved
+		gfx::grid::ZoomParams zoom{};
+	} pending_slide_;
+	bool scrolling_ = false; ///< a scroll's slide runs: following is judged again at its end
+	std::optional<gfx::grid::PadGrid> shown_;
+	widgets::grid::ScrollTransition scroll_;
+	widgets::grid::ZoomTransition zoom_;
 	/// The tracks `tracks_now()` fetched, until a tick, an event or a change to the model drops them.
 	mutable std::optional<std::vector<bind::ArrangementTrack>> tracks_now_;
 

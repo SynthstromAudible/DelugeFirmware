@@ -332,6 +332,8 @@ void complete_track_preset(const storage::PresetRequest& request, const storage:
 /// @}
 /// @brief The session's clip edits (`shell_host/session_edits.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::SessionEdits& session_edits();
+/// @brief The song's affect-entire flipped, the knobs on the song (`SessionEdits::toggle_affect_entire`).
+void toggle_affect_entire();
 /// @brief The session's launch actions (`shell_host/launch_actions.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::LaunchActions& launch_actions();
 /// @name The arranger's status-pad arms, through `launch_actions()`' track members

@@ -667,6 +667,8 @@ public:
 		if (getRootUI() == &root()) {
 			root().graphicsRoutine();
 			if (root_ == Root::SCENE && getCurrentUI() == &root()) {
+				// A slide ends at once, as `settle_ui` ends legacy's: legacy's frames are drawn settled.
+				deluge::ui::scenes::arranger::arranger_scene().finish_slides();
 				(void)root().timerCallback(); // the shell's frame drawn now, as its tick draws it
 			}
 		}
@@ -856,7 +858,7 @@ inline void scene_root_graphics() {
 	deluge::gui::shell_host::updateCompressorLeds();
 	view.potentiallyRenderAndSendVUMeter();
 	if (PadLEDs::flashCursor != FLASH_CURSOR_OFF) {
-		const auto ticks = deluge::ui::scenes::arranger::arranger_scene().present_ticks();
+		const auto ticks = deluge::ui::scenes::arranger::arranger_scene().frame_ticks();
 		std::array<uint8_t, kDisplayHeight> squares{};
 		std::array<uint8_t, kDisplayHeight> colours{};
 		for (size_t y = 0; y < squares.size(); ++y) {

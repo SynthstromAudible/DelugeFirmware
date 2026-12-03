@@ -37,7 +37,10 @@ void ArrangerScene::reset() {
 	launch_.release_all();
 	held_instance_.reset();
 	entering_ = false;
+	entering_ticks_ = 0;
 	held_track_.reset();
+	x_enc_mode_ = false;
+	blink_due_ms_.reset();
 }
 
 void ArrangerScene::refresh_rows() {
@@ -61,13 +64,7 @@ const bind::ArrangementTrack* ArrangerScene::track_facts(project::TrackId track)
 }
 
 std::optional<project::TrackId> ArrangerScene::track_at(int32_t index) const {
-	int32_t i = 0;
-	for (const bind::ArrangementTrack& t : tracks_now()) {
-		if (i++ == index) {
-			return t.track;
-		}
-	}
-	return std::nullopt;
+	return rows_port() != nullptr ? rows_port()->track_at(index) : std::nullopt;
 }
 
 void ArrangerScene::on_model_changed(const base::notify::DirtySet& /*dirty*/) {
@@ -132,8 +129,7 @@ Result ArrangerScene::dispatch(const UiEvent& event, const UiContext& ctx) {
 			return handled(); // on the way into the held instance's clip: the transition takes no input
 		}
 		// The way into the clip never began (its clip went before the root view could open it): the hold ends.
-		entering_ = false;
-		end_held_instance();
+		end_entering();
 	}
 	if (learn_ != nullptr) {
 		learn_->set_other_mode_active(mode() != Mode::NONE);
@@ -160,12 +156,22 @@ Result ArrangerScene::dispatch(const UiEvent& event, const UiContext& ctx) {
 	}
 }
 
-Result ArrangerScene::button(const UiEvent& /*event*/, const UiContext& /*ctx*/) {
+Result ArrangerScene::button(const UiEvent& event, const UiContext& /*ctx*/) {
+	if (event.on) {
+		cross_screen_toggles_ = event.button == ButtonId::CrossScreen;
+	}
+	if (event.button == ButtonId::AffectEntire) {
+		// From no mode: the song's affect-entire flips, and the knobs take the song again.
+		if (event.on && mode() == Mode::NONE && !x_enc_mode_ && ports_ != nullptr && ports_->session_edits != nullptr) {
+			ports_->session_edits->toggle_affect_entire();
+		}
+		return handled();
+	}
 	// BACK's undo is the global controls', refused while an instance is held (`refuses_reversion`).
-	return Result::unhandled();
+	return time_button(event);
 }
 
-Result ArrangerScene::turn(const UiEvent& event, const UiContext& /*ctx*/) {
+Result ArrangerScene::turn(const UiEvent& event, const UiContext& ctx) {
 	switch (event.encoder) {
 	case widgets::core::EncoderRole::Select:
 		if (held_instance_) {
@@ -174,6 +180,7 @@ Result ArrangerScene::turn(const UiEvent& event, const UiContext& /*ctx*/) {
 		}
 		return handled();
 	case widgets::core::EncoderRole::Horizontal:
+		return horizontal_turn(event.delta, ctx);
 	case widgets::core::EncoderRole::Vertical:
 		return handled();
 	default:
@@ -224,6 +231,7 @@ Result ArrangerScene::audition_pad(uint8_t y, bool on) {
 		return repaint();
 	}
 	held_track_ = HeldTrack{.y = y, .track = rows_[y]};
+	x_enc_mode_ = false;
 	blink_restart_ = true;
 	if (bind::TrackAudition* audition = ports_ != nullptr ? ports_->track_audition : nullptr) {
 		audition->begin_audition(*rows_[y]);
@@ -238,6 +246,7 @@ void ArrangerScene::end_held_track() {
 	}
 	const std::optional<project::TrackId> track = held_track_->track;
 	held_track_.reset();
+	after_hold(false);
 	if (bind::TrackAudition* audition = ports_ != nullptr ? ports_->track_audition : nullptr; audition && track) {
 		audition->end_audition(*track);
 	}
@@ -251,12 +260,19 @@ void ArrangerScene::end_held_instance() {
 		return;
 	}
 	held_instance_.reset();
+	after_hold(true);
 	if (bind::SessionEdits* session_edits = ports_ != nullptr ? ports_->session_edits : nullptr) {
 		session_edits->focus_clip(std::nullopt);
 	}
 	if (edits() != nullptr) {
 		edits()->end_hold();
 	}
+}
+
+void ArrangerScene::end_entering() {
+	entering_ = false;
+	entering_ticks_ = 0;
+	end_held_instance();
 }
 
 void ArrangerScene::exit_sub_mode() {
@@ -322,7 +338,11 @@ widgets::grid::GreyoutMask ArrangerScene::greyout_mask() const {
 }
 
 std::optional<uint32_t> ArrangerScene::next_timer() const {
-	const std::optional<uint32_t> due = launch_.next_due_ms();
+	std::optional<uint32_t> due = launch_.next_due_ms();
+	// The drag's blink steps once its time has passed: woken a millisecond after it.
+	if (blink_due_ms_ && (!due || static_cast<int32_t>(*blink_due_ms_ + 1 - *due) < 0)) {
+		due = *blink_due_ms_ + 1;
+	}
 	if (!due) {
 		return std::nullopt;
 	}
@@ -337,12 +357,16 @@ void ArrangerScene::tick_at(uint32_t now_ms, uint32_t /*dt_ms*/) {
 	now_ms_ = now_ms;
 	tracks_now_.reset();
 	(void)launch_.tick(now_ms_, false);
+	advance_blink(now_ms_);
+	// The way into the held instance's clip opens after the tick that asked for it: by the second tick a transition
+	// is under way, or none will be (its clip went first), and the hold ends.
+	if (entering_ && ++entering_ticks_ >= 2 && (session() == nullptr || !session()->transitioning())) {
+		end_entering();
+	}
 }
 
 void ArrangerScene::tick(uint32_t dt_ms) {
-	now_ms_ += dt_ms;
-	tracks_now_.reset();
-	(void)launch_.tick(now_ms_, false);
+	tick_at(now_ms_ + dt_ms, dt_ms);
 }
 
 void ArrangerScene::leds(widgets::core::LedFrame& frame) {

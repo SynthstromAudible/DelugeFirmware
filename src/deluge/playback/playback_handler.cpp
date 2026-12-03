@@ -388,6 +388,8 @@ void PlaybackHandler::setupPlaybackUsingInternalClock(int32_t buttonPressLatency
 	int32_t newPos = 0;
 
 	RootUI* rootUI = getRootUI();
+	// The arranger as the root, whichever view hosts it.
+	const bool arrangerRoot = rootUI != nullptr && rootUI->getUIType() == UIType::ARRANGER;
 
 	// here we will figure out if we should start playback from the current screen or arrangement pad pressed
 	bool startFromCurrentScreen = false;
@@ -396,7 +398,7 @@ void PlaybackHandler::setupPlaybackUsingInternalClock(int32_t buttonPressLatency
 	// if we're restarting playback from beginning, do that
 	if (!restartingPlaybackAtBeginning) {
 		bool isArrangerView =
-		    (rootUI == &arrangerView)
+		    arrangerRoot
 		    || (rootUI == &performanceView && currentSong->persistentView.lastClipInstanceEnteredStartPos != -1)
 		    || (rootUI == &automationView && automationView.onArrangerView);
 
@@ -439,7 +441,10 @@ void PlaybackHandler::setupPlaybackUsingInternalClock(int32_t buttonPressLatency
 
 	int32_t navSys;
 	// we might not need this but just always grab it for simplicity
-	if (rootUI && rootUI->toTimelineView()) {
+	if (arrangerRoot) {
+		navSys = NAVIGATION_ARRANGEMENT;
+	}
+	else if (rootUI && rootUI->toTimelineView()) {
 		navSys = ((TimelineView*)rootUI)->getNavSysId();
 	}
 	else {

@@ -788,6 +788,11 @@ std::expected<Clip*, EditRefusal> grid_place_new_clip(Clip* clip, uint32_t secti
 
 namespace deluge::gui::shell_host {
 
+void toggle_affect_entire() {
+	currentSong->persistentView.affectEntire = !currentSong->persistentView.affectEntire;
+	view.setActiveModControllableTimelineCounter(currentSong);
+}
+
 namespace {
 
 namespace sm = session_model;
@@ -971,10 +976,7 @@ public:
 
 	void transpose(int8_t offset) override { currentSong->commandTranspose(offset); }
 
-	void toggle_affect_entire() override {
-		currentSong->persistentView.affectEntire = !currentSong->persistentView.affectEntire;
-		view.setActiveModControllableTimelineCounter(currentSong);
-	}
+	void toggle_affect_entire() override { shell_host::toggle_affect_entire(); }
 
 	bool end_arrangement_record() override { return sm::end_arrangement_record(); }
 

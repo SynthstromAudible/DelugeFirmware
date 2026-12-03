@@ -333,6 +333,10 @@ public:
 	/// @name The clip-arm flash -- `View::flashPlay*`
 	/// @{
 
+	/// @brief PLAY's alert blink: a gesture the playing arrangement refuses. See `kAlertMs`.
+	/// @param now_ms The clock the alert starts at.
+	void alert_play(uint32_t now_ms) { play_alert_until_ms_ = now_ms + kAlertMs; }
+
 	/// @brief Arm the flash -- `View::flashPlayEnable`.
 	///
 	/// Legacy sets `TimerName::PLAY_ENABLE_FLASH` to `kFastFlashTime` when it is not already set; here that is a
@@ -557,6 +561,8 @@ private:
 	/// `indicator_leds::indicateAlertOnLed(IndicatorLED::CLIP_VIEW)` (`View::buttonAction`), as a
 	/// deadline rather than a blink countdown.
 	std::optional<uint32_t> clip_view_alert_until_ms_;
+	/// PLAY's, likewise (`alert_play`).
+	std::optional<uint32_t> play_alert_until_ms_;
 
 	/// The last clock `tick()` saw, for `leds()` and `next_timer()`, neither of which is given one.
 	uint32_t now_ms_ = 0;
