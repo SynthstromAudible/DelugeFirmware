@@ -35,6 +35,10 @@ namespace deluge::synth::fp {
 /// while the part it stole fades.
 inline constexpr std::size_t kFadeSlots = 4;
 
+/// @brief How a pool takes a new Shared: an edit crosses held parts over to it in one block; a change the budget makes
+/// switches them where they are.
+enum class Change : uint8_t { CROSSFADE, IN_PLACE };
+
 /// @brief What a stage starts a part from.
 struct NoteOn {
 	dsp::f32 note = 60.f;      ///< MIDI note, fractional.

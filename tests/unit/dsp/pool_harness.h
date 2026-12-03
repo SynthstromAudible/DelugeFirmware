@@ -75,6 +75,41 @@ public:
 			}
 		});
 	}
+	/// The Solo after an IN_PLACE change to @p next: every stage carries on under it.
+	[[nodiscard]] Solo switched(const Shared& next) const {
+		Solo out = *this;
+		out.shared_ = next;
+		return out;
+	}
+	/// The Solo a crossing part becomes under @p next: each stage whose Shared changed started afresh for @p on (and
+	/// released at once if @p released), the rest carried, rising 0 → 1 over @p samples.
+	[[nodiscard]] Solo crossed(const Shared& next, const Settings& settings, const NoteOn& on, f32 samples,
+	                           bool released = false) const {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		Solo out = *this;
+		each([&]<std::size_t I, class S>() {
+			if (std::get<I>(shared_) == std::get<I>(next)) {
+				return;
+			}
+			std::get<I>(out.coefficients_) =
+			    deluge::synth::fp::coefficients_for<S>(std::get<I>(next), std::get<I>(settings), on);
+			std::get<I>(out.state_) = deluge::synth::fp::start_for<S>(std::get<I>(next), std::get<I>(settings), on);
+			if constexpr (deluge::synth::fp::has_release<S>) {
+				if (released) {
+					S::release(std::get<I>(next), std::get<I>(out.coefficients_), std::get<I>(out.state_), 0);
+				}
+			}
+		});
+		out.shared_ = next;
+		out.ramp_ = {.from = 0.f, .step = 1.f / samples, .start = 0.f};
+		return out;
+	}
+	/// The old side of a crossing part: falling 1 → 0 over @p samples.
+	[[nodiscard]] Solo crossing_out(f32 samples) const {
+		Solo out = *this;
+		out.ramp_ = GainRamp::falling(ramp_, samples, 0);
+		return out;
+	}
 	/// A fade as the pool's: a gain ramp falling to 0 over @p samples from sample @p at of the next block.
 	void fade(f32 samples, uint32_t at = 0) { ramp_ = GainRamp::falling(ramp_, samples, at); }
 	/// The gain ramp, as the pool's lane would hold it.
@@ -372,6 +407,12 @@ struct Twin {
 	Twin(const typename A::Shared& shared, Controls c, std::size_t n = kBlock) : controls{c}, block_length{n} {
 		pool.a->set_shared(shared);
 		pool.b->set_shared(shared);
+	}
+	/// Both pools' Shared from the next block.
+	void set_shared(const typename A::Shared& shared,
+	                deluge::synth::fp::Change change = deluge::synth::fp::Change::CROSSFADE) {
+		pool.a->set_shared(shared, change);
+		pool.b->set_shared(shared, change);
 	}
 	/// Both pools' settings.
 	void set_settings(const typename A::Settings& settings) {

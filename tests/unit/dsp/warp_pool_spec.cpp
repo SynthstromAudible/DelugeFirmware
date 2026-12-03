@@ -326,6 +326,27 @@ describe warp_pool_spec_body("warp voice through the pool", ${
 		expect(h.compared).to_be_greater_than(std::size_t{10 * kBlock});
 		expect(h.differing).to_equal(std::size_t{0});
 	});
+	it("crosses held parts over to a new warp sound bit for bit stage by stage, into stereo too", _ {
+		for (const bool both : {false, true}) {
+			pool_harness::Twin<Pool, StagedPool, kBlock, decltype(kTwinControls<kWarpShared>)> h{
+			    voice_sound<kWarpShared>(), kTwinControls<kWarpShared>};
+			h.set_settings(voice_settings());
+			h.mix_both = both;
+			uint32_t order = 1;
+			for (int b = 0; b < 12; ++b) {
+				if (b < 7) {
+					std::ignore = h.pool.note_on({.note = 45.f + static_cast<f32>(3 * b), .velocity = 0.7f}, order++);
+				}
+				if (b % 4 == 3) {
+					h.set_shared(b % 8 == 3 ? voice_sound<kFlatShared>() : voice_sound<kWarpShared>());
+				}
+				h.block();
+			}
+			expect(h.compared).to_be_greater_than(std::size_t{both ? 10 * kBlock : 20 * kBlock});
+			expect(h.differing).to_equal(std::size_t{0});
+			expect(h.pool.layout_differs).to_equal(std::size_t{0});
+		}
+	});
 	it("starts notes on their samples: without the envelope every part its solo bit for bit", _ {
 		DryHarness<kWarpShared> h;
 		grow_and_steal_offset(h);

@@ -157,6 +157,9 @@ std::size_t first_block_differs(const NoteOn& on, const Hooks& hooks) {
 
 const std::tuple<Ramp::Shared, Gate::Shared> kFakeShared{Ramp::Shared{.scale = 0.5f},
                                                          Gate::Shared{.release_samples = 40.f}};
+/// kShared with the Ramp's code path changed: its slope flipped.
+const Pool::Shared kFlipped{Ramp::Shared{.scale = -0.25f}, Gate::Shared{.release_samples = 40.f}};
+using Solo = pool_harness::Solo<pool_fake::Chain, kBlock>;
 const std::tuple<Ramp::Shared, Countdown::Shared, Gate::Shared> kCountdownShared{
     Ramp::Shared{.scale = 0.5f}, Countdown::Shared{}, Gate::Shared{.release_samples = 40.f}};
 
@@ -684,6 +687,159 @@ describe voice_pool_spec_body("float voice pool", ${
 					h.block();
 				}
 				expect(h.compared).to_be_greater_than(std::size_t{100});
+				expect(h.differing).to_equal(std::size_t{0});
+				expect(h.pool.layout_differs).to_equal(std::size_t{0});
+			}
+		});
+	});
+
+	context("crossfade", _ {
+		it("crosses a held part over one block from the old Shared to the new, its changed stage started afresh", _ {
+			auto pool = std::make_unique<Pool>();
+			pool->set_shared(kShared);
+			const NoteOn on{.note = 60.f, .velocity = 0.8f};
+			std::ignore = pool->note_on(on, 1);
+			Solo solo{kShared, on};
+			Pool::Blocks blocks{};
+			fake_controls(Pool::Part{.on = on}, blocks);
+			for (int b = 0; b < 2; ++b) {
+				pool->render(kBlock, fake_controls);
+				std::ignore = solo.block(blocks);
+			}
+			pool->set_shared(kFlipped);
+			pool->render(kBlock, fake_controls);
+			auto old = solo.crossing_out(static_cast<f32>(kBlock));
+			auto fresh = solo.crossed(kFlipped, {}, on, static_cast<f32>(kBlock));
+			const auto a = old.block(blocks);
+			const auto b = fresh.block(blocks);
+			std::size_t differ = 0;
+			std::size_t apart = 0;
+			for (std::size_t i = 0; i < kBlock; ++i) {
+				differ += pool->output(0, i) != b[i] + a[i] ? 1 : 0;
+				apart += a[i] != b[i] ? 1 : 0;
+			}
+			expect(differ).to_equal(std::size_t{0});
+			expect(apart).to_be_greater_than(kBlock / 2); // the two sides differ
+			// The next block is the new side alone, its Gate carried from before the change
+			pool->render(kBlock, fake_controls);
+			const auto c = fresh.block(blocks);
+			differ = 0;
+			for (std::size_t i = 0; i < kBlock; ++i) {
+				differ += pool->output(0, i) != c[i] ? 1 : 0;
+			}
+			expect(differ).to_equal(std::size_t{0});
+		});
+		it("starts a part admitted at the change's edge under the new Shared without a ramp, in a crossing bank or its own", _ {
+			for (const uint32_t held : {3U, 4U}) { // the new part joins the crossing Poly4 bank, or a Mono bank alone
+				auto pool = std::make_unique<Pool>();
+				pool->set_shared(kShared);
+				for (uint32_t k = 0; k < held; ++k) {
+					std::ignore = pool->note_on({.note = 50.f + static_cast<f32>(k)}, k + 1);
+				}
+				pool->render(kBlock, fake_controls);
+				pool->set_shared(kFlipped);
+				const NoteOn on{.note = 70.f, .velocity = 0.6f};
+				const auto fresh = pool->note_on(on, held + 1);
+				pool->render(kBlock, fake_controls);
+				Solo solo{kFlipped, on};
+				Pool::Blocks blocks{};
+				fake_controls(Pool::Part{.on = on}, blocks);
+				const auto want = solo.block(blocks);
+				std::size_t differ = 0;
+				pool->for_each_part([&](std::size_t slot, const Pool::Part& p) {
+					if (p.voice == fresh) {
+						for (std::size_t i = 0; i < kBlock; ++i) {
+							differ += pool->output(slot, i) != want[i] ? 1 : 0;
+						}
+					}
+				});
+				expect(differ).to_equal(std::size_t{0});
+				expect(want[kBlock - 1]).not_().to_equal(0.f);
+			}
+		});
+		it("crosses over again when the Shared changes the next block too", _ {
+			auto pool = std::make_unique<Pool>();
+			pool->set_shared(kShared);
+			const NoteOn on{.note = 62.f, .velocity = 0.7f};
+			std::ignore = pool->note_on(on, 1);
+			Solo solo{kShared, on};
+			Pool::Blocks blocks{};
+			fake_controls(Pool::Part{.on = on}, blocks);
+			pool->render(kBlock, fake_controls);
+			std::ignore = solo.block(blocks);
+			pool->set_shared(kFlipped);
+			pool->render(kBlock, fake_controls);
+			auto first = solo.crossed(kFlipped, {}, on, static_cast<f32>(kBlock));
+			std::ignore = solo.crossing_out(static_cast<f32>(kBlock)).block(blocks);
+			std::ignore = first.block(blocks);
+			auto again = kShared;
+			std::get<0>(again).scale = 2.f;
+			pool->set_shared(again);
+			pool->render(kBlock, fake_controls);
+			const auto a = first.crossing_out(static_cast<f32>(kBlock)).block(blocks);
+			const auto b = first.crossed(again, {}, on, static_cast<f32>(kBlock)).block(blocks);
+			std::size_t differ = 0;
+			for (std::size_t i = 0; i < kBlock; ++i) {
+				differ += pool->output(0, i) != b[i] + a[i] ? 1 : 0;
+			}
+			expect(differ).to_equal(std::size_t{0});
+		});
+		it("switches in place for a change the budget makes, as a Shared once switched", _ {
+			auto pool = std::make_unique<Pool>();
+			pool->set_shared(kShared);
+			const NoteOn on{.note = 60.f, .velocity = 0.8f};
+			std::ignore = pool->note_on(on, 1);
+			Solo solo{kShared, on};
+			Pool::Blocks blocks{};
+			fake_controls(Pool::Part{.on = on}, blocks);
+			pool->render(kBlock, fake_controls);
+			std::ignore = solo.block(blocks);
+			pool->set_shared(kFlipped, Change::IN_PLACE);
+			pool->render(kBlock, fake_controls);
+			const auto want = solo.switched(kFlipped).block(blocks);
+			std::size_t differ = 0;
+			for (std::size_t i = 0; i < kBlock; ++i) {
+				differ += pool->output(0, i) != want[i] ? 1 : 0;
+			}
+			expect(differ).to_equal(std::size_t{0});
+		});
+		it("switches a leaving part in place, its fade going on", _ {
+			Harness h;
+			const auto v = h.pool.note_on({.note = 60.f}, 1);
+			h.block();
+			h.fade(v, 4);
+			Solo leaving = h.solos.begin()->second; // faded from sample 4 by the harness
+			h.pool.set_shared(kFlipped);
+			h.pool.render(kBlock, fake_controls);
+			Pool::Blocks blocks{};
+			fake_controls(Pool::Part{.on = {.note = 60.f}}, blocks);
+			const auto want = leaving.switched(kFlipped).block(blocks);
+			std::size_t differ = 0;
+			for (std::size_t i = 0; i < kBlock; ++i) {
+				differ += h.pool.output(0, i) != want[i] ? 1 : 0;
+			}
+			expect(differ).to_equal(std::size_t{0});
+		});
+		it("crosses over bit for bit fused and stage by stage, into its banks and into stereo", _ {
+			for (const bool both : {false, true}) {
+				pool_harness::Twin<FakePool<Ramp, Countdown, Gate>,
+				                   FakePool<BlockOnly<Ramp>, BlockOnly<Countdown>, BlockOnly<Gate>>, kBlock,
+				                   decltype(kAnyControls)>
+				    h{kCountdownShared, kAnyControls};
+				h.mix_both = both;
+				auto flipped = kCountdownShared;
+				std::get<0>(flipped).scale = -0.25f;
+				uint32_t order = 0;
+				for (int b = 0; b < 12; ++b) {
+					if (b < 7) {
+						std::ignore = h.pool.note_on({.note = 55.f + static_cast<f32>(b), .offset = b % 2 == 0 ? 0U : 9U}, ++order);
+					}
+					if (b % 3 == 2) {
+						h.set_shared(b % 2 == 0 ? flipped : kCountdownShared);
+					}
+					h.block();
+				}
+				expect(h.compared).to_be_greater_than(std::size_t{200});
 				expect(h.differing).to_equal(std::size_t{0});
 				expect(h.pool.layout_differs).to_equal(std::size_t{0});
 			}

@@ -314,6 +314,31 @@ describe voice_pool_chain_spec_body("BLEP voice through the pool", ${
 		expect(t.differing).to_equal(std::size_t{0});
 		expect(t.pool.layout_differs).to_equal(std::size_t{0});
 	});
+	it("crosses held parts over to a new waveform and response bit for bit stage by stage, into stereo too", _ {
+		for (const bool both : {false, true}) {
+			pool_harness::Twin<Pool, StagedPool, kBlock, decltype(kVoiceControls)> h{voice_sound(), kVoiceControls};
+			h.set_settings(voice_settings());
+			h.mix_both = both;
+			BlepVoiceSound pulse = voice();
+			pulse.oscillator = dsp::fp::BlepOscillator::Mode::PULSE;
+			pulse.filter = dsp::fp::Svf::Mode::BAND_PASS;
+			uint32_t order = 1;
+			for (int b = 0; b < 14; ++b) {
+				if (b < 9) {
+					std::ignore = h.pool.note_on({.note = 45.f + static_cast<f32>(2 * b), .velocity = 0.7f,
+					                              .offset = b % 3 == 1 ? 11U : 0U},
+					                             order++);
+				}
+				if (b % 4 == 3) {
+					h.set_shared(b % 8 == 3 ? shared_for(pulse) : voice_sound());
+				}
+				h.block();
+			}
+			expect(h.compared).to_be_greater_than(std::size_t{both ? 10 * kBlock : 30 * kBlock});
+			expect(h.differing).to_equal(std::size_t{0});
+			expect(h.pool.layout_differs).to_equal(std::size_t{0});
+		}
+	});
 	it("starts each part with the settings set before it, a held part keeping its own", _ {
 		VoiceHarness h;
 		const auto first = h.pool.note_on({.note = 50.f, .velocity = 0.8f}, 1);

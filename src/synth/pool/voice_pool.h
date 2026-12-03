@@ -79,16 +79,22 @@ struct GainRamp {
 	/// @brief The gain at sample @p i.
 	[[nodiscard]] dsp::f32 at(dsp::f32 i) const { return gain(from, step, start, i); }
 	/// @brief The ramp the next block continues after @p n samples of this one: its gain there, from there. A ramp
-	/// that has risen to 1 stops.
+	/// within kSnap of its end has ended (1/n · n need not round to 1): a rising one stops at 1, a falling one stays at
+	/// 0.
 	[[nodiscard]] GainRamp after(std::size_t n) const {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		const auto samples = static_cast<dsp::f32>(n);
 		GainRamp next{.from = at(samples), .step = step, .start = start > samples ? start - samples : 0.f};
-		if (next.step > 0.f && next.from >= 1.f) {
+		if (next.step > 0.f && next.from >= 1.f - kSnap) {
 			next = {};
+		}
+		else if (next.step < 0.f && next.from <= kSnap) {
+			next.from = 0.f;
 		}
 		return next;
 	}
+	/// @brief How near its end a ramp has ended: far below a step of any fade, far above a rounding error.
+	static constexpr dsp::f32 kSnap = 0x1p-16f;
 	/// @brief Whether it has fallen to 0, to stay.
 	[[nodiscard]] bool ended() const { return step < 0.f && from <= 0.f; }
 	/// @brief A fall to 0 over @p samples from sample @p at, from where @p now is there.
@@ -151,19 +157,20 @@ public:
 
 	/// @brief One voice part.
 	struct Part {
-		NoteOn on{};             ///< What it started from.
-		VoiceId voice = 0;       ///< Its voice.
-		uint32_t order = 0;      ///< When its note started, across every sound (the steal order).
-		bool released = false;   ///< Its note is off.
-		uint32_t release_at = 0; ///< While it waits: the sample of the block its release lands on.
-		bool choked = false;     ///< While it waits: faded after it starts, from choke_at.
-		uint32_t choke_at = 0;   ///< That fade's sample.
-		bool entering = false;   ///< Live but not started: it runs ahead from sample `entry` of the next block.
-		uint32_t entry = 0;      ///< The sample it starts on, kept until it is placed.
-		bool leaving = false;    ///< Stolen, culled or choked: it fades from its fade's sample, then retires.
-		bool done_ahead = false; ///< It finished sounding while it ran ahead: it retires at the next edge, unplaced.
-		bool faded = false;      ///< Its fade's ramp has ended: it retires at the next edge.
-		Address at{};            ///< Its lane.
+		NoteOn on{};              ///< What it started from.
+		VoiceId voice = 0;        ///< Its voice.
+		uint32_t order = 0;       ///< When its note started, across every sound (the steal order).
+		bool released = false;    ///< Its note is off.
+		uint32_t release_at = 0;  ///< While it waits: the sample of the block its release lands on.
+		bool choked = false;      ///< While it waits: faded after it starts, from choke_at.
+		uint32_t choke_at = 0;    ///< That fade's sample.
+		bool entering = false;    ///< Live but not started: it runs ahead from sample `entry` of the next block.
+		uint32_t entry = 0;       ///< The sample it starts on, kept until it is placed.
+		bool leaving = false;     ///< Stolen, culled or choked: it fades from its fade's sample, then retires.
+		bool done_ahead = false;  ///< It finished sounding while it ran ahead: it retires at the next edge, unplaced.
+		bool faded = false;       ///< Its fade's ramp has ended: it retires at the next edge.
+		bool crossfading = false; ///< This block it crosses over from the Shared before an edit to the one after.
+		Address at{};             ///< Its lane.
 	};
 
 	/// @return The bytes a pool of @p polyphony needs.
@@ -209,8 +216,15 @@ public:
 	/// @brief The chain's cycles per sample per bank width, for a sound whose costs changed.
 	void set_costs(CostTable costs) { costs_ = costs; }
 
-	/// @brief The sound's code-path choices for every stage, which every bank reads.
-	void set_shared(const Shared& shared) { shared_ = shared; }
+	/// @brief The sound's code-path choices for every stage, which every bank reads, from the next edge (the last
+	/// call before it wins).
+	/// @param change CROSSFADE (an edit): each held part that sounded crosses over the next block from the old Shared
+	/// to this one, its changed stages started afresh; IN_PLACE (a change the budget makes): every part switches.
+	void set_shared(const Shared& shared, Change change = Change::CROSSFADE) {
+		next_shared_ = shared;
+		next_change_ = change;
+		shared_due_ = true;
+	}
 	/// @brief The sound's settings: each part noted on from now takes them at its start; a held part keeps its own.
 	void set_settings(const Settings& settings) { settings_ = settings; }
 	/// @brief A fade's length in samples (the host's block): a fade started from now on falls to 0 over it.
@@ -245,9 +259,10 @@ public:
 	template <class Controls>
 	void render(std::size_t n, const Controls& controls) {
 		assert(n <= kMaxBlock);
-		edge(controls);
-		for_each_live_bank([&](auto& bank) { render_bank(bank, n, ToBuffer{&bank}); });
+		edge();
+		for_each_live_bank([&](auto& bank) { render_live_bank(bank, n, controls, ToBuffer{&bank}); });
 		run_entries(n, controls, [](const Part& /*part*/) { return Discard{}; });
+		end_crossfade();
 #ifndef NDEBUG
 		outputs_current_ = true;
 #endif
@@ -258,11 +273,12 @@ public:
 	/// fused bank never stores its block, so output() does not read this block.
 	/// @param controls As render's.
 	/// @param gain `gain(const Part&) -> StereoGain`, called once per live part, before its bank renders.
+	/// A bank crossing over from an old Shared adds its old render first, then its new one.
 	template <class Controls, class Gain>
 	void render_into(std::size_t n, const Controls& controls, const Gain& gain, std::span<dsp::f32> left,
 	                 std::span<dsp::f32> right) {
 		assert(n <= kMaxBlock && left.size() >= n && right.size() >= n);
-		edge(controls);
+		edge();
 		for_each_live_bank([&](auto& bank) {
 			using V = std::remove_cvref_t<decltype(bank.buffer[0])>;
 			ToStereo<V> sink{.left = left.data(), .right = right.data()};
@@ -272,7 +288,7 @@ public:
 				set_lane_value(sink.left_gain, k, g.left);
 				set_lane_value(sink.right_gain, k, g.right);
 			}
-			render_bank(bank, n, sink);
+			render_live_bank(bank, n, controls, sink);
 		});
 		run_entries(n, controls, [&](const Part& part) {
 			const StereoGain g = gain(part);
@@ -281,6 +297,7 @@ public:
 			                          .left = left.data() + part.entry,
 			                          .right = right.data() + part.entry};
 		});
+		end_crossfade();
 #ifndef NDEBUG
 		outputs_current_ = kFusedFrom == sizeof...(Stages); // only a chain with no fused tail keeps its block
 #endif
@@ -415,6 +432,8 @@ private:
 	};
 
 	using Poly4Bank = Bank<dsp::Pack<dsp::f32, 4>, 4>;
+	using Poly2Bank = Bank<dsp::Pack<dsp::f32, 2>, 2>;
+	using MonoBank = Bank<dsp::f32, 1>;
 	static_assert(std::is_trivially_destructible_v<Poly4Bank> && std::is_trivially_destructible_v<Lane>
 	              && std::is_trivially_destructible_v<Part>);
 
@@ -882,32 +901,177 @@ private:
 		}
 	}
 
-	template <class Controls>
-	void write_controls(const Controls& controls) {
-		for (std::size_t s = 0; s < capacity_; ++s) {
-			if (!live_[s] || parts_[s].at.width == Width::NONE) {
-				continue; // a part running ahead gets its controls there
+	/// Each part in @p bank gets its block controls (a part running ahead gets its own there).
+	template <class B, class Controls>
+	void write_controls(B& bank, const Controls& controls) {
+		for (std::size_t k = 0; k < bank.part.size(); ++k) {
+			if (bank.part[k] == kEmpty) {
+				continue;
 			}
 			Blocks blocks{};
-			controls(std::as_const(parts_[s]), blocks);
-			with_bank(parts_[s].at, [&](auto& bank) {
-				[&]<std::size_t... I>(std::index_sequence<I...>) {
-					(put(std::get<I>(bank.block), parts_[s].at.lane, std::get<I>(blocks)), ...);
-				}(std::index_sequence_for<Stages...>{});
-			});
+			controls(std::as_const(parts_[bank.part[k]]), blocks);
+			[&]<std::size_t... I>(std::index_sequence<I...>) {
+				(put(std::get<I>(bank.block), k, std::get<I>(blocks)), ...);
+			}(std::index_sequence_for<Stages...>{});
 		}
 	}
 
 	template <std::size_t I>
 	using Stage = std::tuple_element_t<I, Chain>;
 
-	/// The block edge: retire, admit, lay out, write the controls.
-	template <class Controls>
-	void edge(const Controls& controls) {
+	/// The block edge: retire, take a due Shared, admit, lay out.
+	void edge() {
 		retire();
+		take_shared();
 		admit();
 		layout();
-		write_controls(controls);
+	}
+
+	/// Takes a Shared set since the last edge. An edit that changes it marks the parts that cross over this block:
+	/// those that sounded and are not leaving (a part admitted now, or still to run ahead, starts under the new one;
+	/// a leaving part switches, already fading).
+	void take_shared() {
+		if (!shared_due_) {
+			return;
+		}
+		shared_due_ = false;
+		old_shared_ = shared_;
+		shared_ = next_shared_;
+		if (next_change_ == Change::IN_PLACE || old_shared_ == shared_) {
+			return;
+		}
+		for (std::size_t s = 0; s < capacity_; ++s) {
+			if (live_[s] && !parts_[s].leaving && !parts_[s].entering) {
+				parts_[s].crossfading = true;
+				crossfading_ = true;
+			}
+		}
+	}
+
+	/// After a block: no part crosses over any longer.
+	void end_crossfade() {
+		if (!crossfading_) {
+			return;
+		}
+		for (std::size_t s = 0; s < capacity_; ++s) {
+			parts_[s].crossfading = false;
+		}
+		crossfading_ = false;
+	}
+
+	/// Whether a lane of @p bank crosses over this block.
+	template <class B>
+	[[nodiscard]] bool holds_crossfading(const B& bank) const {
+		return std::ranges::any_of(bank.part, [&](int16_t s) { return s != kEmpty && parts_[s].crossfading; });
+	}
+
+	/// The scratch bank of @p B's width.
+	template <class B>
+	[[nodiscard]] B& scratch_for() {
+		if constexpr (std::same_as<B, Poly4Bank>) {
+			return scratch4_;
+		}
+		else if constexpr (std::same_as<B, Poly2Bank>) {
+			return scratch2_;
+		}
+		else {
+			return scratch1_;
+		}
+	}
+
+	/// One live bank's block into @p sink: its controls written, then rendered. A bank holding a part that crosses
+	/// over renders twice: a copy, holding last block's controls, under the old Shared with each crossing lane falling
+	/// 1 → 0 over the block (every other lane silent), into the sink first; then the bank, its crossing lanes' changed
+	/// stages started afresh for their notes, rising 0 → 1. A sink that keeps the block adds the copy's crossing lanes
+	/// in.
+	template <class B, class Controls, class Sink>
+	void render_live_bank(B& bank, std::size_t n, const Controls& controls, const Sink& sink) {
+		B* old = nullptr;
+		if (crossfading_ && holds_crossfading(bank)) {
+			old = &scratch_for<B>();
+			*old = bank;
+			const auto samples = static_cast<dsp::f32>(n);
+			for (std::size_t k = 0; k < bank.part.size(); ++k) {
+				const bool crossing = bank.part[k] != kEmpty && parts_[bank.part[k]].crossfading;
+				const GainRamp out =
+				    crossing ? GainRamp::falling(read_ramp(bank, k), samples, 0) : GainRamp{.from = 0.f};
+				write_ramp(*old, k, out);
+				if (crossing) {
+					restart_changed(bank, k, samples);
+				}
+			}
+			old->ramping = true;
+			if constexpr (Sink::kKeepsBuffer) {
+				render_bank(*old, n, ToBuffer<B>{old}, old_shared_, false);
+			}
+			else {
+				render_bank(*old, n, sink, old_shared_, false);
+			}
+		}
+		write_controls(bank, controls);
+		render_bank(bank, n, sink, shared_);
+		if constexpr (Sink::kKeepsBuffer) {
+			if (old != nullptr) {
+				add_crossing(bank, *old, n);
+			}
+		}
+	}
+
+	/// In lane @p k of @p bank: each stage whose Shared changed starts afresh for the part's note, under the new Shared
+	/// and the current settings (released again, at once, if its note is off); the rest carry on. The lane rises
+	/// 0 → 1 over @p samples.
+	template <class B>
+	void restart_changed(B& bank, std::size_t k, dsp::f32 samples) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		const Part& part = parts_[bank.part[k]];
+		Lane lane = read_lane(bank, k);
+		[&]<std::size_t... I>(std::index_sequence<I...>) {
+			(
+			    [&] {
+				    if (std::get<I>(old_shared_) == std::get<I>(shared_)) {
+					    return;
+				    }
+				    std::get<I>(lane.coefficients) =
+				        coefficients_for<Stages>(std::get<I>(shared_), std::get<I>(settings_), part.on);
+				    std::get<I>(lane.state) = start_for<Stages>(std::get<I>(shared_), std::get<I>(settings_), part.on);
+				    if constexpr (has_release<Stages>) {
+					    if (part.released) {
+						    Stages::release(std::get<I>(shared_), std::get<I>(lane.coefficients),
+						                    std::get<I>(lane.state), 0);
+					    }
+				    }
+			    }(),
+			    ...);
+		}(std::index_sequence_for<Stages...>{});
+		lane.ramp = {.from = 0.f, .step = 1.f / samples, .start = 0.f};
+		write_lane(bank, k, lane);
+	}
+
+	/// @p bank's kept block, each crossing lane plus @p old's.
+	template <class B>
+	void add_crossing(B& bank, const B& old, std::size_t n) const {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		for (std::size_t k = 0; k < bank.part.size(); ++k) {
+			if (bank.part[k] == kEmpty || !parts_[bank.part[k]].crossfading) {
+				continue;
+			}
+			for (std::size_t i = 0; i < n; ++i) {
+				put(bank.buffer[i], k, take<dsp::f32>(bank.buffer[i], k) + take<dsp::f32>(old.buffer[i], k));
+			}
+		}
+	}
+
+	template <class B>
+	[[nodiscard]] static GainRamp read_ramp(const B& bank, std::size_t k) {
+		return {.from = take<dsp::f32>(bank.ramp_from, k),
+		        .step = take<dsp::f32>(bank.ramp_step, k),
+		        .start = take<dsp::f32>(bank.ramp_start, k)};
+	}
+	template <class B>
+	static void write_ramp(B& bank, std::size_t k, const GainRamp& r) {
+		put(bank.ramp_from, k, r.from);
+		put(bank.ramp_step, k, r.step);
+		put(bank.ramp_start, k, r.start);
 	}
 
 	/// @p f(bank) for each bank the layout uses, Poly4 banks first.
@@ -933,13 +1097,8 @@ private:
 		}
 		bool ramping = false;
 		for (std::size_t k = 0; k < bank.part.size(); ++k) {
-			const GainRamp next = GainRamp{.from = take<dsp::f32>(bank.ramp_from, k),
-			                               .step = take<dsp::f32>(bank.ramp_step, k),
-			                               .start = take<dsp::f32>(bank.ramp_start, k)}
-			                          .after(n);
-			put(bank.ramp_from, k, next.from);
-			put(bank.ramp_step, k, next.step);
-			put(bank.ramp_start, k, next.start);
+			const GainRamp next = read_ramp(bank, k).after(n);
+			write_ramp(bank, k, next);
 			if (next.ended() && bank.part[k] != kEmpty) {
 				parts_[bank.part[k]].faded = true;
 			}
@@ -986,7 +1145,7 @@ private:
 				(put(std::get<I>(entry_.block), 0, std::get<I>(blocks)), ...);
 			}(std::index_sequence_for<Stages...>{});
 			entry_.part[0] = static_cast<int16_t>(s);
-			render_bank(entry_, n - part.entry, sink_for(std::as_const(part)));
+			render_bank(entry_, n - part.entry, sink_for(std::as_const(part)), shared_);
 			entry_.part[0] = kEmpty;
 			part.done_ahead = lane_finished(entry_, 0);
 			pending_[s] = read_lane(entry_, 0);
@@ -1028,14 +1187,17 @@ private:
 	/// One bank's block: the stages before kFusedFrom a whole block each into the buffer, then the steppable tail
 	/// fused, each sample through every tail stage in order and into @p sink (`sink(i, x)`); with no tail, the buffer
 	/// into @p sink.
+	/// @p advance false renders a scratch copy: its ramps, and its parts, are not the pool's.
 	template <class B, class Sink>
-	void render_bank(B& bank, std::size_t n, const Sink& sink) {
+	void render_bank(B& bank, std::size_t n, const Sink& sink, const Shared& shared, bool advance = true) {
 		if (bank.ramping) {
-			render_bank_into(bank, n, Ramped<B, Sink>{.bank = &bank, .sink = sink});
-			advance_ramps(bank, n);
+			render_bank_into(bank, n, Ramped<B, Sink>{.bank = &bank, .sink = sink}, shared);
+			if (advance) {
+				advance_ramps(bank, n);
+			}
 		}
 		else {
-			render_bank_into(bank, n, sink);
+			render_bank_into(bank, n, sink, shared);
 		}
 	}
 
@@ -1055,15 +1217,15 @@ private:
 
 	/// render_bank's block, into @p sink.
 	template <class B, class Sink>
-	void render_bank_into(B& bank, std::size_t n, const Sink& sink) {
+	void render_bank_into(B& bank, std::size_t n, const Sink& sink, const Shared& shared) {
 		auto io = std::span{bank.buffer.data(), n};
 		[&]<std::size_t... I>(std::index_sequence<I...>) {
-			(Stage<I>::render_block(std::get<I>(shared_), std::get<I>(bank.coefficients), std::get<I>(bank.block),
+			(Stage<I>::render_block(std::get<I>(shared), std::get<I>(bank.coefficients), std::get<I>(bank.block),
 			                        std::get<I>(bank.state), io),
 			 ...);
 		}(std::make_index_sequence<kFusedFrom>{});
 		if constexpr (kFusedFrom < sizeof...(Stages)) {
-			render_tail(bank, n, sink, std::make_index_sequence<sizeof...(Stages) - kFusedFrom>{});
+			render_tail(bank, n, sink, shared, std::make_index_sequence<sizeof...(Stages) - kFusedFrom>{});
 		}
 		else if constexpr (!Sink::kKeepsBuffer) {
 			for (std::size_t i = 0; i < n; ++i) {
@@ -1077,22 +1239,23 @@ private:
 	/// it does rendering its block alone; a piece ends where any stage's run does. In a piece each stage's state is
 	/// stepped as a loop copy (what its step touches), as Poly steps a kernel, and written back after.
 	template <class B, class Sink, std::size_t... J>
-	void render_tail(B& bank, std::size_t n, const Sink& sink, std::index_sequence<J...> /*tail*/) {
+	void render_tail(B& bank, std::size_t n, const Sink& sink, const Shared& shared,
+	                 std::index_sequence<J...> /*tail*/) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		using V = std::remove_cvref_t<decltype(bank.buffer[0])>;
 		constexpr std::size_t kF = kFusedFrom;
 		const auto prepared =
-		    std::tuple{Stage<kF + J>::begin(std::get<kF + J>(shared_), std::get<kF + J>(bank.coefficients),
+		    std::tuple{Stage<kF + J>::begin(std::get<kF + J>(shared), std::get<kF + J>(bank.coefficients),
 		                                    std::get<kF + J>(bank.block), std::get<kF + J>(bank.state), n)...};
-		with_steppers(std::index_sequence<kF + J...>{}, [&](const auto&... steppers) {
+		with_steppers(shared, std::index_sequence<kF + J...>{}, [&](const auto&... steppers) {
 			std::array<std::size_t, sizeof...(J)> run_left{}; // Each stage's samples left in its run; 0 at its end.
 			std::size_t i = 0;
 			const auto enter = [&]<std::size_t K> {
 				if (run_left[K] == 0) {
 					run_left[K] =
-					    Stage<kF + K>::run_length(std::get<kF + K>(shared_), std::get<kF + K>(bank.coefficients),
+					    Stage<kF + K>::run_length(std::get<kF + K>(shared), std::get<kF + K>(bank.coefficients),
 					                              std::get<kF + K>(bank.state), n - i);
-					Stage<kF + K>::prepare_run(std::get<kF + K>(shared_), std::get<kF + K>(bank.coefficients),
+					Stage<kF + K>::prepare_run(std::get<kF + K>(shared), std::get<kF + K>(bank.coefficients),
 					                           std::get<kF + K>(bank.state), run_left[K]);
 				}
 			};
@@ -1119,13 +1282,14 @@ private:
 
 	/// Calls @p f with the steppers of stages K..., each stage's mode fixed by its with_stepper.
 	template <std::size_t K, std::size_t... Rest, class F, class... Got>
-	void with_steppers(std::index_sequence<K, Rest...> /*stages*/, const F& f, const Got&... got) const {
-		Stage<K>::with_stepper(std::get<K>(shared_), [&](const auto& stepper) {
+	void with_steppers(const Shared& shared, std::index_sequence<K, Rest...> /*stages*/, const F& f,
+	                   const Got&... got) const {
+		Stage<K>::with_stepper(std::get<K>(shared), [&](const auto& stepper) {
 			if constexpr (sizeof...(Rest) == 0) {
 				f(got..., stepper);
 			}
 			else {
-				with_steppers(std::index_sequence<Rest...>{}, f, got..., stepper);
+				with_steppers(shared, std::index_sequence<Rest...>{}, f, got..., stepper);
 			}
 		});
 	}
@@ -1135,6 +1299,11 @@ private:
 	std::size_t capacity_; ///< polyphony_ + kFadeSlots.
 	dsp::f32 fade_samples_ = static_cast<dsp::f32>(kMaxBlock);
 	Shared shared_{};
+	Shared old_shared_{};  ///< The Shared before the last edge's change: a crossing bank's old render reads it.
+	Shared next_shared_{}; ///< set_shared's, taken at the next edge.
+	Change next_change_ = Change::IN_PLACE;
+	bool shared_due_ = false;  ///< set_shared since the last edge.
+	bool crossfading_ = false; ///< A part crosses over this block.
 	Settings settings_{};
 	std::span<Part> parts_;
 	std::span<bool> live_;
@@ -1151,9 +1320,13 @@ private:
 	Shapes shapes_{};
 	std::size_t moved_lanes_ = 0; ///< Lanes moved between banks.
 	std::span<Poly4Bank> poly4_;
-	Bank<dsp::Pack<dsp::f32, 2>, 2> poly2_{};
-	Bank<dsp::f32, 1> mono_{};
-	Bank<dsp::f32, 1> entry_{}; ///< Where a part noted on mid-block runs ahead, alone.
+	Poly2Bank poly2_{};
+	MonoBank mono_{};
+	MonoBank entry_{}; ///< Where a part noted on mid-block runs ahead, alone.
+	// A crossing bank's copy, rendered under the old Shared: one of each width.
+	Poly4Bank scratch4_{};
+	Poly2Bank scratch2_{};
+	MonoBank scratch1_{};
 #ifndef NDEBUG
 	bool outputs_current_ = true; ///< Whether the banks hold the last block, for output().
 #endif
