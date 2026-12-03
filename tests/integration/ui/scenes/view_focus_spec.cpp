@@ -888,18 +888,34 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 			// The note editor holds the region on the row's address.
 			view.setModRegion(96, 48, deluge::bridge::address_of(*f.clip, *f.clip->getNoteRowForYNote(60)));
-			// Pressure (dimension 2) is what the note editor keeps of a held note's MPE.
-			instrumentClipView.mpeMostRecentPressure = 0;
+			// The held note's pressure (dimension 2) is written over its region, ticks 96 to 144; another row's is
+			// recorded as the song plays, which while stopped writes nothing at the region.
+			const auto pressure_at = [&](int32_t note, int32_t pos) {
+				alignas(ModelStackWithAutoParam) char lane_memory[MODEL_STACK_MAX_SIZE];
+				int32_t at = 0;
+				NoteRow* lane_row = f.clip->getNoteRowForYNote(note, &at);
+				ParamCollectionSummary* summary = lane_row->paramManager.getExpressionParamSetSummary();
+				auto* params = static_cast<ExpressionParamSet*>(summary->paramCollection);
+				if (params == nullptr) {
+					return 0;
+				}
+				ModelStackWithAutoParam* lane = setupModelStackWithTimelineCounter(lane_memory, f.song, f.clip)
+				                                    ->addNoteRow(at, lane_row)
+				                                    ->addOtherTwoThingsAutomaticallyGivenNoteRow()
+				                                    ->addParam(params, summary, 2, &params->params[2]);
+				return lane->autoParam->getValuePossiblyAtPos(pos, lane);
+			};
 			int32_t index = 0;
 			NoteRow* row = f.clip->getNoteRowForYNote(61, &index);
 			(void)row->recordPolyphonicExpressionEvent(
 			    setupModelStackWithTimelineCounter(memory, f.song, f.clip)->addNoteRow(index, row), 1 << 28, 2, false);
-			expect(instrumentClipView.mpeMostRecentPressure).to_equal(int16_t{0});
+			expect(pressure_at(61, 96)).to_equal(0);
 			row = f.clip->getNoteRowForYNote(60, &index);
 			(void)row->recordPolyphonicExpressionEvent(
 			    setupModelStackWithTimelineCounter(memory, f.song, f.clip)->addNoteRow(index, row), 1 << 28, 2, false);
-			expect(instrumentClipView.mpeMostRecentPressure).to_equal(int16_t{(1 << 28) >> 16});
-			instrumentClipView.mpeMostRecentPressure = 0;
+			expect(pressure_at(60, 96)).to_equal(1 << 28);
+			expect(pressure_at(60, 0)).to_equal(0);
+			expect(pressure_at(60, 144)).to_equal(0);
 			view.setModRegion();
 			view.releaseActiveModControllable();
 		}

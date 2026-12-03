@@ -1,76 +1,143 @@
 /// @file
-/// @brief The host's ClipCommands: each command is the instrument clip view's own, the one its pad, button or encoder
-///        arm runs, on the pad row the address shows.
+/// @brief The host's ClipCommands: each command resolved from its clip's or row's address and run on the song, so both
+///        clip views' pad, button and encoder arms run this one body.
+///
+/// The clip screen's display facts a command shows itself through stay the screen's (`instrument_clip_helpers.h`): its
+/// colours and its zoom.
 
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "board_config.h"
 #include "definitions_cxx.hpp"
+#include "gui/l10n/l10n.h"
+#include "gui/ui/note_edit_seam.h"
+#include "gui/ui/save_browsers.h"
 #include "gui/ui/shell_host/clip_lookup.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/ui/ui.h"
+#include "gui/views/instrument_clip_helpers.h"
+#include "gui/views/view.h"
+#include "hid/buttons.h"
+#include "hid/display/display.h"
+#include "hid/led/indicator_leds.h"
+#include "model/action/action.h"
+#include "model/action/action_logger.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
+#include "model/drum/drum.h"
+#include "model/edits/change_scale.h"
+#include "model/edits/edit.h"
+#include "model/edits/multiply_clip.h"
+#include "model/edits/reversible_edit.h"
+#include "model/instrument/kit.h"
+#include "model/instrument/melodic_instrument.h"
+#include "model/note/note_row.h"
 #include "model/output.h"
+#include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
+#include "processing/sound/sound_drum.h"
 #include "project/clip_address.h"
 #include "project/note_address.h"
 #include "project/note_params.h"
 
 #include <cstdint>
 #include <optional>
+#include <utility>
+#include <variant>
 
 namespace deluge::gui::shell_host {
 namespace {
 
 namespace bind = deluge::ui::scenes::bind;
 
-/// @return The current clip when it is an instrument clip, else null.
-[[nodiscard]] ::InstrumentClip* current_instrument_clip() {
-	::Clip* current = currentSong != nullptr ? currentSong->getCurrentClip() : nullptr;
+/// @return The current clip when it is an instrument clip @p clip names, else null.
+[[nodiscard]] ::InstrumentClip* current_instrument_clip_at(project::ClipId clip) {
+	::Clip* current = current_clip_at({.clip_id = std::to_underlying(clip)});
 	return current != nullptr && current->type == ClipType::INSTRUMENT ? static_cast<::InstrumentClip*>(current)
 	                                                                   : nullptr;
+}
+
+/// @return The row @p row names on the current instrument clip; null for another clip's row or a row that is gone.
+[[nodiscard]] ::NoteRow* current_row_at(project::NoteRowAddress row) {
+	return current_instrument_clip_at(row.clip) != nullptr ? deluge::bridge::row_at(*currentSong, row) : nullptr;
+}
+
+/// @return The clip a row address of either kind is on.
+[[nodiscard]] project::ClipId clip_of(const project::RowAddress& row) {
+	return std::visit([](const auto& address) { return address.clip; }, row);
+}
+
+/// @return The drum of the kit row @p row names on the current clip; null for a melodic clip's row, a pitch, another
+///         clip's row or a row with no drum.
+[[nodiscard]] ::Drum* current_kit_row_drum(const project::RowAddress& row) {
+	const auto* address = std::get_if<project::NoteRowAddress>(&row);
+	const ::InstrumentClip* clip = current_instrument_clip_at(clip_of(row));
+	if (address == nullptr || clip == nullptr || clip->output->type != OutputType::KIT) {
+		return nullptr;
+	}
+	const ::NoteRow* found = current_row_at(*address);
+	return found != nullptr ? found->drum : nullptr;
 }
 
 class HostClipCommands final : public bind::ClipCommands {
 public:
 	bool transpose_key(project::ClipAddress clip, int32_t offset) override {
-		::Clip* current = current_clip_at(clip);
-		if (current == nullptr || current->type != ClipType::INSTRUMENT) {
+		if (current_instrument_clip_at(project::ClipId{clip.clip_id}) == nullptr) {
 			return false;
 		}
-		return instrumentClipView.transpose_key(offset);
+		// By octaves; SHIFT held, by a row
+		const bool by_octave = !Buttons::isShiftButtonPressed();
+		if (edits::change_scale(*currentSong,
+		                        edits::scale::NudgeRows{.clip = clip, .direction = offset, .by_octave = by_octave})
+		    != Error::NONE) {
+			return false; // out of range: nothing changed and no undo step was made
+		}
+		views::clip_recalculate_colours();
+		uiNeedsRendering(getRootUI(), 0xFFFFFFFF, 0xFFFFFFFF);
+		return true;
 	}
 
 	bool save_kit_row(project::NoteRowAddress row) override {
-		const std::optional<int32_t> y = instrumentClipView.row_display_y(row);
-		return y.has_value() && instrumentClipView.save_kit_row(*y);
+		::Drum* drum = current_kit_row_drum(row);
+		if (drum == nullptr || drum->type != DrumType::SOUND) {
+			return false;
+		}
+		currentUIMode = UI_MODE_NONE;
+		indicator_leds::setLedState(IndicatorLED::SAVE, false);
+		return deluge::gui::ui::openKitRowSaveBrowser(*static_cast<SoundDrum*>(drum),
+		                                              deluge::bridge::row_at(*currentSong, row)->paramManager);
 	}
 
 	void learn_mute_pad(project::RowAddress row, bool on) override {
-		if (const std::optional<int32_t> y = instrumentClipView.row_display_y(row); y.has_value()) {
-			(void)instrumentClipView.commandLearnMutePad(*y, on ? 1 : 0);
+		// A kit row's mute is its drum's; a melodic row's mute pad learns nothing
+		if (current_kit_row_drum(row) != nullptr) {
+			view.noteRowMuteMidiLearnPadPressed(on, current_row_at(std::get<project::NoteRowAddress>(row)));
 		}
 	}
 
 	void learn_audition_pad(project::RowAddress row, bool on) override {
-		::InstrumentClip* clip = current_instrument_clip();
+		::InstrumentClip* clip = current_instrument_clip_at(clip_of(row));
 		if (clip == nullptr) {
 			return;
 		}
-		const OutputType type = clip->output->type;
-		const std::optional<int32_t> y = instrumentClipView.row_display_y(row);
-		// a kit learns the row's drum, which a row the clip does not hold has none of; a melodic clip learns its
+		// A kit learns the row's drum, which a row the clip does not hold has none of; a melodic clip learns its
 		// instrument whatever the row
-		if (type == OutputType::KIT && !y.has_value()) {
-			return;
+		if (clip->output->type != OutputType::KIT) {
+			view.instrumentMidiLearnPadPressed(on, static_cast<::MelodicInstrument*>(clip->output));
 		}
-		(void)instrumentClipView.commandLearnAuditionPad(clip, clip->output, type, y.value_or(0), on ? 1 : 0);
+		else if (::Drum* drum = current_kit_row_drum(row)) {
+			view.drumMidiLearnPadPressed(on, drum, static_cast<::Kit*>(clip->output));
+		}
 	}
 
 	void stop_quantize(project::ClipAddress clip) override {
-		if (current_clip_at(clip) != nullptr) {
-			instrumentClipView.end_quantize();
+		// Quantize stays while another audition is held
+		if (current_clip_at(clip) == nullptr || deluge::gui::ui::note_edit::auditioned_count() != 0) {
+			return;
 		}
+		if (display->hasPopupOfType(PopupType::QUANTIZE)) {
+			display->cancelPopup();
+		}
+		exitUIMode(UI_MODE_QUANTIZE);
 	}
 
 	bool double_length(project::ClipAddress clip) override {
@@ -78,9 +145,29 @@ public:
 		if (current == nullptr) {
 			return false;
 		}
-		const int32_t before = current->loopLength();
-		instrumentClipView.doubleClipLengthAction();
-		return current->loopLength() != before;
+		if (current->loopLength() > (kMaxSequenceLength >> 1)) {
+			display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_MAXIMUM_LENGTH_REACHED));
+			return false;
+		}
+		// One step, stamped with the zoom and scroll the doubled clip is shown at
+		Action* step = nullptr;
+		edits::Context ctx{*currentSong, currentSong->project};
+		edits::MultiplyClip edit{clip};
+		const Error error = edits::apply(
+		    ctx, edit, edits::StepOpening{.type = ActionType::CLIP_MULTIPLY, .addition = ActionAddition::NOT_ALLOWED},
+		    &step);
+		if (error != Error::NONE) {
+			display->displayError(error);
+			return false;
+		}
+		(void)views::clip_zoom_to_max(false);
+		if (step != nullptr) {
+			step->xZoomClip[AFTER] = currentSong->persistentView.xZoom[NAVIGATION_CLIP];
+			step->xScrollClip[AFTER] = currentSong->persistentView.xScroll[NAVIGATION_CLIP];
+		}
+		views::clip_display_zoom_level();
+		display->consoleText("Clip multiplied");
+		return true;
 	}
 };
 

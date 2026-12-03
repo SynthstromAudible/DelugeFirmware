@@ -29,11 +29,13 @@
 #include "model/drum/drum_name.h"
 #include "model/drum/gate_drum.h"
 #include "model/edits/edit.h"
+#include "model/edits/note_address_for.h"
 #include "model/edits/param_address_for.h"
 #include "model/edits/record_expression_value.h"
 #include "model/edits/set_param_value.h"
 #include "model/instrument/kit.h"
 #include "model/note/copied_note_row.h"
+#include "model/note/mpe_capture.h"
 #include "model/note/note.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/settings/runtime_feature_settings.h"
@@ -4366,26 +4368,9 @@ bool NoteRow::recordPolyphonicExpressionEvent(ModelStackWithNoteRow* modelStack,
 	    modelStack->addOtherTwoThingsAutomaticallyGivenNoteRow()->addParam(mpeParams, mpeParamsSummary,
 	                                                                       expressionDimension, param);
 
-	// Only if this exact TimelineCounter and NoteRow is having automation step-edited, we can set the value for
-	// just a region.
-	if (view.stepEditRegionHolds(*modelStackWithAutoParam->getTimelineCounter(), *this)) {
-
-		// As well as just setting values now, InstrumentClipView keeps a record, for in case the user then
-		// releases the note, in which case we'll want the values from when they pressed hardest etc.
-		instrumentClipView.reportMPEValueForNoteEditing(expressionDimension, newValueBig);
-
-		// And also, set the values now, for in case they're instead gonna stop editing the note before
-		// releasing this MIDI note.
-		deluge::edits::Context editCtx{*currentSong, currentSong->project};
-		if (const std::optional<deluge::project::ParamAddress> editAddress =
-		        deluge::edits::addressFor(*modelStackWithAutoParam)) {
-			deluge::edits::SetParamValue edit{*editAddress, newValueBig, static_cast<int32_t>(view.modPos()),
-			                                  static_cast<int32_t>(view.modLength()),
-			                                  deluge::edits::SetParamValue::Resolve::EXACT};
-			deluge::edits::apply(editCtx, edit);
-		}
-	}
-	else {
+	// Notes held for editing on this row take the value over their span; else it is recorded as the song plays
+	const std::optional<deluge::project::NoteRowAddress> row = deluge::edits::noteRowAddressFor(*modelStack);
+	if (!row.has_value() || !deluge::model::mpe_value(*row, expressionDimension, newValueBig)) {
 		int32_t distanceToNextNote =
 		    getDistanceToNextNote(livePos, modelStackWithAutoParam, modelStack->isCurrentlyPlayingReversed());
 		int32_t distanceToNextNode = param->getDistanceToNextNode(

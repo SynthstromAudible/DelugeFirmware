@@ -37,11 +37,13 @@
 #include "model/drum/midi_drum.h"
 #include "model/drum/non_audio_drum.h"
 #include "model/edits/bend_range_for.h"
+#include "model/edits/note_address_for.h"
 #include "model/fx/chain_codec.h"
 #include "model/fx/chain_inputs.h"
 #include "model/fx/stutter_gesture.h"
 #include "model/instrument/kit_reconciler.h"
 #include "model/instrument/live_note.h"
+#include "model/note/mpe_capture.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/midi_command.h"
@@ -1603,14 +1605,18 @@ void Kit::receivedNoteForDrum(ModelStackWithTimelineCounter* modelStack, MIDICab
 		// MPE stuff - if editing note, we need to take note of the initial values which might have been sent before
 		// this note-on (on the row it played: the arrangement's clone's, if recording cloned the clip).
 		if (ModelStackWithNoteRow* withRow = noteRowFor(); withRow != nullptr) {
-			instrumentClipView.reportMPEInitialValuesForNoteEditing(withRow, noteOn.mpe.data());
+			if (const std::optional<deluge::project::NoteRowAddress> row = deluge::edits::noteRowAddressFor(*withRow)) {
+				deluge::model::mpe_note_on(*row, noteOn.mpe);
+			}
 		}
 	}
 
 	// Note-off
 	else {
-		if (ModelStackWithNoteRow* withRow = noteRowFor(); withRow != nullptr && withRow->getNoteRowAllowNull()) {
-			instrumentClipView.reportNoteOffForMPEEditing(withRow);
+		if (ModelStackWithNoteRow* withRow = noteRowFor(); withRow != nullptr) {
+			if (const std::optional<deluge::project::NoteRowAddress> row = deluge::edits::noteRowAddressFor(*withRow)) {
+				deluge::model::mpe_note_off(*row);
+			}
 		}
 		deluge::model::live_note::drum_off(*modelStack, *this, *thisDrum, velocity, shouldRecordNotes);
 	}

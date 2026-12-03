@@ -286,6 +286,9 @@ void learn_audition_pad(project::RowAddress row, bool on);
 void stop_quantize(project::ClipAddress clip);
 bool double_clip_length(project::ClipAddress clip);
 /// @}
+/// @brief The edit pad held in @p slot is the newest press: the MPE played while it is held starts its readings afresh
+///        (`shell_host/mpe_capture.cpp`).
+void mpe_capture_begin(uint8_t slot);
 /// @brief A track's type, preset and colour (`shell_host/track_edits.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::TrackEdits& track_edits();
 /// @brief The arranger's pad press a new track continues when its preset lands: the audition-pad row the press

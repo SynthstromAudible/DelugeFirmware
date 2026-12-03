@@ -110,6 +110,11 @@ bool clip_scroll_right_to_end(int32_t length);
 /// @brief The clip screen scrolled a screen left, animated, when it starts at or past @p length ticks.
 /// @return Whether it scrolls.
 bool clip_scroll_left_if_past_end(int32_t length);
+/// @brief The clip screen zoomed out to show the whole clip, or only in (@p in_only) when it shows more.
+/// @return Whether it zoomed.
+bool clip_zoom_to_max(bool in_only = false);
+/// @brief The clip screen's zoom level on the display.
+void clip_display_zoom_level();
 /// @return Whether the automation view is the current UI and takes the note edits (its note editor or its params).
 [[nodiscard]] bool clip_automation_current();
 /// @return Whether the automation view's note editor is the root, whatever lies over it.

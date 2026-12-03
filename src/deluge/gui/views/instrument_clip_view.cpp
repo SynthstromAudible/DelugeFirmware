@@ -59,7 +59,6 @@
 #include "model/edits/change_scale.h"
 #include "model/edits/clip_address_for.h"
 #include "model/edits/edit.h"
-#include "model/edits/multiply_clip.h"
 #include "model/edits/note_address_for.h"
 #include "model/edits/nudge_note.h"
 #include "model/edits/param_address_for.h"
@@ -763,7 +762,7 @@ ActionResult InstrumentClipView::buttonAction(deluge::hid::Button b, bool on) {
 
 					if (!zoomToMax()) {
 						// Or if we didn't need to do that, double Clip length
-						doubleClipLengthAction();
+						(void)deluge::gui::shell_host::double_clip_length({.clip_id = getCurrentClip()->id()});
 					}
 					else {
 						displayZoomLevel();
@@ -1707,43 +1706,6 @@ getOut: {}
 	return Error::NONE;
 }
 
-void InstrumentClipView::doubleClipLengthAction() {
-
-	// If too big...
-	if (getCurrentClip()->loopLength() > (kMaxSequenceLength >> 1)) {
-		display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_MAXIMUM_LENGTH_REACHED));
-		return;
-	}
-
-	// One step, which the view stamps with its zoom and scroll after (the step's view state)
-	const std::optional<deluge::project::ClipAddress> address = deluge::edits::clipAddressFor(*getCurrentClip());
-	if (!address) {
-		return;
-	}
-	Action* action = nullptr;
-	deluge::edits::Context clipCtx{*currentSong, currentSong->project};
-	deluge::edits::MultiplyClip multiplyEdit{*address};
-	const Error error = deluge::edits::apply(
-	    clipCtx, multiplyEdit,
-	    deluge::edits::StepOpening{.type = ActionType::CLIP_MULTIPLY, .addition = ActionAddition::NOT_ALLOWED},
-	    &action);
-	if (error != Error::NONE) {
-		display->displayError(error);
-		return;
-	}
-
-	zoomToMax(false);
-
-	if (action) {
-		action->xZoomClip[AFTER] = currentSong->persistentView.xZoom[NAVIGATION_CLIP];
-		action->xScrollClip[AFTER] = currentSong->persistentView.xScroll[NAVIGATION_CLIP];
-	}
-
-	displayZoomLevel();
-
-	display->consoleText("Clip multiplied");
-}
-
 // The acquisition reads the card (InstrumentLoad's walk finds an unused slot name), so InstrumentLoad
 // runs it; the follow-up runs in completeNewInstrument() instead -- see this function's declaration
 // for why the return is always false.
@@ -2111,59 +2073,24 @@ ActionResult InstrumentClipView::commandEnterNoteVelocityEditor(int32_t x, int32
 }
 
 ActionResult InstrumentClipView::commandLearnMutePad(int32_t y, int32_t velocity) {
-	if (getCurrentOutputType() != OutputType::KIT) {
-		return ActionResult::DEALT_WITH;
-	}
-
-	NoteRow* noteRow = getCurrentInstrumentClip()->getNoteRowOnScreen(y, currentSong);
-	if (!noteRow || !noteRow->drum) {
-		return ActionResult::DEALT_WITH;
-	}
-
-	view.noteRowMuteMidiLearnPadPressed(velocity, noteRow);
-
+	deluge::gui::shell_host::learn_mute_pad(row_address_at(static_cast<uint8_t>(y)), velocity != 0);
 	return ActionResult::DEALT_WITH;
 }
 
 ActionResult InstrumentClipView::commandLearnAuditionPad(InstrumentClip* clip, Output* output, OutputType outputType,
                                                          int32_t y, int32_t velocity) {
-	if (outputType == OutputType::KIT) {
-		NoteRow* thisNoteRow = clip->getNoteRowOnScreen(y, currentSong);
-		if (!thisNoteRow || !thisNoteRow->drum) {
-			return ActionResult::DEALT_WITH;
-		}
-		view.drumMidiLearnPadPressed(velocity, thisNoteRow->drum, (Kit*)output);
-	}
-	else {
-		view.instrumentMidiLearnPadPressed(velocity, (MelodicInstrument*)output);
-	}
+	deluge::gui::shell_host::learn_audition_pad(row_address_at(static_cast<uint8_t>(y)), velocity != 0);
 	return ActionResult::DEALT_WITH;
 }
 
 ActionResult InstrumentClipView::commandSaveKitRow(InstrumentClip* clip, Output* output, OutputType outputType,
                                                    int32_t y) {
-	(void)save_kit_row(y);
-	return ActionResult::DEALT_WITH;
-}
-
-bool InstrumentClipView::save_kit_row(int32_t y) {
-	Instrument* instrument = getCurrentInstrument();
-
-	bool isKit = (instrument->type == OutputType::KIT);
-	if (isKit) {
-		// this is fine - since it's a kit we don't need the song, it's only used to check scale for
-		// instrument clips
-		NoteRow* noteRow = getCurrentInstrumentClip()->getNoteRowOnScreen(y, nullptr, nullptr); // On *current* clip!
-
-		if (noteRow && noteRow->drum && noteRow->drum->type == DrumType::SOUND) {
-			auto* drum = static_cast<SoundDrum*>(noteRow->drum);
-			currentUIMode = UI_MODE_NONE;
-			indicator_leds::setLedState(IndicatorLED::SAVE, false);
-			return deluge::gui::ui::openKitRowSaveBrowser(*static_cast<SoundDrum*>(drum), noteRow->paramManager);
-		}
+	// A kit's pad rows are its rows; a melodic clip's save no row
+	const project::RowAddress row = row_address_at(static_cast<uint8_t>(y));
+	if (const auto* address = std::get_if<project::NoteRowAddress>(&row)) {
+		(void)deluge::gui::shell_host::save_kit_row(*address);
 	}
-
-	return false;
+	return ActionResult::DEALT_WITH;
 }
 
 ActionResult InstrumentClipView::commandActivateSongMacro(int32_t y, int32_t velocity) {
@@ -2503,7 +2430,7 @@ void InstrumentClipView::editPadAction(bool state, uint8_t yDisplay, uint8_t xDi
 					    .delete_on_scroll = true,
 					    .pressed_ms = note_edit::now_ms(),
 					};
-					(void)begin_edit_pad_press(press);
+					const std::optional<uint8_t> slot = begin_edit_pad_press(press);
 					enterUIMode(UI_MODE_NOTES_PRESSED);
 
 					// Edit mod knob values for this Note's region
@@ -2520,14 +2447,10 @@ void InstrumentClipView::editPadAction(bool state, uint8_t yDisplay, uint8_t xDi
 					    std::max((uint32_t)distanceToNextNote + lastNote->pos - firstNote->pos, squareWidth),
 					    deluge::bridge::address_of(*clip, *noteRow));
 
-					// Now that we're holding a note down, get set up for if the user wants to edit its MPE values.
-					for (int32_t t = 0; t < MPE_RECORD_LENGTH_FOR_NOTE_EDITING; t++) {
-						mpeValuesAtHighestPressure[t][0] = 0;
-						mpeValuesAtHighestPressure[t][1] = 0;
-						mpeValuesAtHighestPressure[t][2] = -1; // -1 means not valid yet
+					// The MPE played while the note is held edits it
+					if (slot.has_value()) {
+						deluge::gui::shell_host::mpe_capture_begin(*slot);
 					}
-					mpeMostRecentPressure = 0;
-					mpeRecordLastUpdateTime = AudioEngine::audioSampleTimer;
 
 					reassessAuditionStatus(yDisplay);
 
@@ -6387,25 +6310,8 @@ void InstrumentClipView::nudgeHeldNotesBySemitone(int32_t offset) {
 }
 
 ActionResult InstrumentClipView::commandTransposeKey(int32_t offset) {
-	(void)transpose_key(offset);
+	(void)deluge::gui::shell_host::transpose_clip_key({.clip_id = getCurrentClip()->id()}, offset);
 	return ActionResult::DEALT_WITH;
-}
-
-bool InstrumentClipView::transpose_key(int32_t offset) {
-	InstrumentClip* clip = getCurrentInstrumentClip();
-	const bool byOctave = !Buttons::isShiftButtonPressed();
-	if (deluge::edits::change_scale(*currentSong, deluge::edits::scale::NudgeRows{.clip = {.clip_id = clip->id()},
-	                                                                              .direction = offset,
-	                                                                              .by_octave = byOctave})
-	    != Error::NONE) {
-		// Out of range, so nothing changed and no undo step was made
-		return false;
-	}
-
-	recalculateColours();
-	uiNeedsRendering(getRootUI(), 0xFFFFFFFF, 0xFFFFFFFF);
-
-	return true;
 }
 
 void InstrumentClipView::commandTransposeScreen(int32_t offset, bool inOctave) {
@@ -6767,18 +6673,8 @@ ActionResult InstrumentClipView::commandStopQuantize(int32_t y) {
 	if (res != ActionResult::DEALT_WITH) {
 		return res;
 	}
-	end_quantize();
+	deluge::gui::shell_host::stop_quantize({.clip_id = getCurrentClip()->id()});
 	return ActionResult::DEALT_WITH;
-}
-
-void InstrumentClipView::end_quantize() {
-	if (!note_edit::auditioned_count()) {
-		// No pads pressed, can actually stop quantizing
-		if (display->hasPopupOfType(PopupType::QUANTIZE)) {
-			display->cancelPopup();
-		}
-		exitUIMode(UI_MODE_QUANTIZE);
-	}
 }
 
 void InstrumentClipView::commandQuantizeNotes(int8_t offset, NudgeMode nudgeMode) {
@@ -7504,107 +7400,6 @@ void InstrumentClipView::modEncoderAction(int32_t whichModEncoder, int32_t offse
 	ClipNavigationTimelineView::modEncoderAction(whichModEncoder, offset);
 }
 
-void InstrumentClipView::reportMPEInitialValuesForNoteEditing(ModelStackWithNoteRow* modelStack,
-                                                              int16_t const* mpeValues) {
-
-	NoteRow* noteRow = modelStack->getNoteRowAllowNull();
-
-	// MPE stuff - if editing note, we need to take note of the initial values which might have been sent before
-	// this note-on.
-	if (noteRow && view.stepEditRegionHolds(*modelStack->getTimelineCounter(), *noteRow)) {
-
-		noteRow->paramManager.ensureExpressionParamSetExists(); // If this fails, we'll detect that below.
-
-		ParamCollectionSummary* mpeParamsSummary = noteRow->paramManager.getExpressionParamSetSummary();
-		ExpressionParamSet* mpeParams = (ExpressionParamSet*)mpeParamsSummary->paramCollection;
-
-		if (mpeParams) {
-
-			ModelStackWithParamCollection* modelStackWithParamCollection =
-			    modelStack->addOtherTwoThingsAutomaticallyGivenNoteRow()->addParamCollection(mpeParams,
-			                                                                                 mpeParamsSummary);
-
-			for (int32_t expressionDimension = 0; expressionDimension < kNumExpressionDimensions;
-			     expressionDimension++) {
-				mpeValuesAtHighestPressure[0][expressionDimension] = mpeValues[expressionDimension];
-			}
-		}
-	}
-}
-
-void InstrumentClipView::reportMPEValueForNoteEditing(int32_t expressionDimension, int32_t value) {
-
-	// If time to move record along...
-	uint32_t timeSince = AudioEngine::audioSampleTimer - mpeRecordLastUpdateTime;
-	if (timeSince >= MPE_RECORD_INTERVAL_TIME) {
-		mpeRecordLastUpdateTime += MPE_RECORD_INTERVAL_TIME;
-		memmove(mpeValuesAtHighestPressure[1], mpeValuesAtHighestPressure[0],
-		        sizeof(uint16_t) * kNumExpressionDimensions * (MPE_RECORD_LENGTH_FOR_NOTE_EDITING - 1));
-		mpeValuesAtHighestPressure[0][2] = 0; // Yes only reset the "pressure" of the new/first record
-		mpeMostRecentPressure = 0;
-	}
-
-	// Always keep track of the "current" pressure value, so we can decide whether to be recording the other values.
-	if (expressionDimension == 2) {
-		mpeMostRecentPressure = value >> 16;
-	}
-
-	// And if we're still at max pressure, then yeah, record those other values.
-	if (mpeMostRecentPressure >= mpeValuesAtHighestPressure[0][2]) {
-		mpeValuesAtHighestPressure[0][expressionDimension] = value >> 16;
-	}
-
-	dontDeleteNotesOnDepress(); // We know the caller is also manually editing the AutoParam now too - this counts
-	                            // as an edit, so we don't want the note deleted on press-release.
-}
-
-void InstrumentClipView::reportNoteOffForMPEEditing(ModelStackWithNoteRow* modelStack) {
-
-	NoteRow* noteRow = modelStack->getNoteRow();
-
-	// MPE stuff for note off - if they're still "editing" a note, they'll want the values from half a second ago,
-	// or the values from when they pressed hardest.
-	if (view.stepEditRegionHolds(*modelStack->getTimelineCounter(), *noteRow)) {
-
-		ParamCollectionSummary* mpeParamsSummary = noteRow->paramManager.getExpressionParamSetSummary();
-		ExpressionParamSet* mpeParams = (ExpressionParamSet*)mpeParamsSummary->paramCollection;
-		if (!mpeParams) {
-			return;
-		}
-
-		int32_t t = MPE_RECORD_LENGTH_FOR_NOTE_EDITING - 1;
-		while (mpeValuesAtHighestPressure[t][2] == -1) {
-			if (!t) {
-				return; // No data has been recorded
-			}
-			t--;
-		}
-
-		ModelStackWithParamCollection* modelStackWithParamCollection =
-		    modelStack->addOtherTwoThingsAutomaticallyGivenNoteRow()->addParamCollection(mpeParams, mpeParamsSummary);
-
-		for (int32_t expressionDimension = 0; expressionDimension < kNumExpressionDimensions; expressionDimension++) {
-			AutoParam* param = &mpeParams->params[expressionDimension];
-
-			ModelStackWithAutoParam* modelStackWithAutoParam =
-			    modelStackWithParamCollection->addAutoParam(expressionDimension, param);
-
-			int32_t newValue = (int32_t)mpeValuesAtHighestPressure[t][expressionDimension] << 16;
-
-			deluge::edits::Context editCtx{*currentSong, currentSong->project};
-			if (const std::optional<deluge::project::ParamAddress> editAddress =
-			        deluge::edits::addressFor(*modelStackWithAutoParam)) {
-				deluge::edits::SetParamValue edit{*editAddress, newValue, static_cast<int32_t>(view.modPos()),
-				                                  static_cast<int32_t>(view.modLength()),
-				                                  deluge::edits::SetParamValue::Resolve::EXACT};
-				deluge::edits::apply(editCtx, edit);
-			}
-		}
-
-		dontDeleteNotesOnDepress();
-	}
-}
-
 // used to blink selected noted row when using the note row view or the note row menu
 void InstrumentClipView::resetSelectedNoteRowBlinking() {
 	uiTimerManager.unsetTimer(TimerName::NOTE_ROW_BLINK);
@@ -7892,6 +7687,14 @@ bool clip_scroll_right_to_end(int32_t length) {
 
 bool clip_scroll_left_if_past_end(int32_t length) {
 	return instrumentClipView.scrollLeftIfTooFarRight(length);
+}
+
+bool clip_zoom_to_max(bool in_only) {
+	return instrumentClipView.zoomToMax(in_only);
+}
+
+void clip_display_zoom_level() {
+	instrumentClipView.displayZoomLevel();
 }
 
 bool clip_automation_current() {

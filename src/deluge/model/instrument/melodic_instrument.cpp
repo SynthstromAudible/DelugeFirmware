@@ -19,7 +19,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/views/automation_view.h"
-#include "gui/views/instrument_clip_view.h"
 #include "gui/views/view.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_follow.h"
@@ -27,10 +26,12 @@
 #include "model/clip/instrument_clip.h"
 #include "model/edits/bend_range_for.h"
 #include "model/edits/edit.h"
+#include "model/edits/note_address_for.h"
 #include "model/edits/param_address_for.h"
 #include "model/edits/set_param_value.h"
 #include "model/instrument/live_note.h"
 #include "model/instrument/midi_instrument.h"
+#include "model/note/mpe_capture.h"
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/midi_command.h"
 #include "model/project_bridge/param_selection.h"
@@ -146,11 +147,13 @@ void MelodicInstrument::receivedNote(ModelStackWithTimelineCounter* modelStack, 
 			if (showsHighlights) {
 				highlightNoteValue = velocity;
 			}
-			// MPE stuff - if editing note, we need to record the initial values which might have been sent before this
-			// note-on.
-			instrumentClipView.reportMPEInitialValuesForNoteEditing(
-			    modelStackWithNoteRow,
-			    mpeValues); // Hmm, should we really be going in here even when it's not MPE input?
+			// Notes held for editing on the row take the expression values sent before this note-on (zero for
+			// input that is not MPE)
+			if (const std::optional<deluge::project::NoteRowAddress> row =
+			        deluge::edits::noteRowAddressFor(*modelStackWithNoteRow)) {
+				deluge::model::mpe_note_on(*row, std::span<const int16_t, kNumExpressionDimensions>{
+				                                     mpeValues, static_cast<size_t>(kNumExpressionDimensions)});
+			}
 
 			deluge::model::live_note::NoteOn noteOn{.velocity = velocity,
 			                                        .record_mpe = mpeValuesOrNull != nullptr,
@@ -163,8 +166,11 @@ void MelodicInstrument::receivedNote(ModelStackWithTimelineCounter* modelStack, 
 			if (showsHighlights) {
 				highlightNoteValue = 0;
 			}
-			if (notesAuditioned.contains(note) && modelStackWithNoteRow->getNoteRowAllowNull() != nullptr) {
-				instrumentClipView.reportNoteOffForMPEEditing(modelStackWithNoteRow);
+			if (notesAuditioned.contains(note)) {
+				if (const std::optional<deluge::project::NoteRowAddress> row =
+				        deluge::edits::noteRowAddressFor(*modelStackWithNoteRow)) {
+					deluge::model::mpe_note_off(*row);
+				}
 			}
 			deluge::model::live_note::melodic_off(*modelStack, *this, note, velocity, shouldRecordNotes);
 		}
