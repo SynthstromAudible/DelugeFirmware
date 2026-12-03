@@ -92,7 +92,8 @@ with an instance held in both layouts), time (insert, delete, zoom, scroll, clea
 track, type changes, presets, the preset browser, the audio convert, delete, rename, moves), the status pads (mute,
 solo, the arming view, stem export), MIDI learn, the follow mode, the transitions out and back, and the screens.
 No card holds an arrangement, so each script builds the same song from the boot song first (its header describes
-it). A tap on an instance's head deletes it, so entries tap its body; an instance made empty takes an
+it). The scripts are hand-maintained: the song-building prefix (up to the `arranged` snapshot) is the same lines in all
+eight, so a change to it is made in every one, and the later steps' times move with it. A tap on an instance's head deletes it, so entries tap its body; an instance made empty takes an
 arrangement-only clip when its press is released.
 
 `sm26-follow-channel` covers a MIDI follow channel's own screen: the differentiation line, the device and the channel,

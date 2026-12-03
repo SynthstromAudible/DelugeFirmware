@@ -1,7 +1,7 @@
 # The arranger's screens: resting, an instance held (its track and clip), a track auditioned (its name), the zoom
-# popup in and out, the scroll popup, and the refusals: SESSION with an empty instance held, SYNTH on an audio
-# track, SELECT on a synth with instances, SAVE on a track with instances and on one with only session clips, and
-# SAVE + RECORD while playing.
+# popup in and out (each read 100 ms after the turn and again settled), the scroll popup, and the refusals: SESSION
+# with an empty instance held, SYNTH on an audio track, SELECT on a synth with instances, SAVE on a track with
+# instances and on one with only session clips, and SAVE + RECORD while playing.
 # The song is built in the script from the boot song (no card holds an arrangement): in the session view the boot
 # clip is cloned to the row below (the synth's second clip, in another section), five new clips are made and turned
 # into a kit, a MIDI and a CV track and two audio tracks; SESSION opens the arranger and two vertical turns bring the
@@ -89,50 +89,52 @@
 34160   button XEnc down
 34410   encoder Horizontal +1
 34510   snapshot zoom_popup
-34760   encoder Horizontal -1
-34860   snapshot zoom_back_popup
-35110   button XEnc up
-35410   encoder Horizontal +1
-35510   snapshot scroll_popup
-35760   encoder Horizontal -1
-35860   snapshot scroll_home_popup
-36860   pad 8 7 down
-37560   pad 8 7 up
-37860   pad 12 7 down
-38110   button Session down
-38130   button Session up
-38230   snapshot empty_to_session_refused
-38480   pad 12 7 up
-39480   snapshot empty_released
-39780   pad 17 3 down
-40030   button Synth down
-40150   button Synth up
-40250   snapshot audio_convert_refused
-40500   pad 17 3 up
-41500   pad 17 7 down
-41750   button SelectEnc down
-41870   button SelectEnc up
-41970   snapshot to_audio_refused
-42220   pad 17 7 up
-43220   pad 17 6 down
-43470   button Save down
-43590   button Save up
-43690   snapshot delete_clips_first
-43940   pad 17 6 up
-44940   pad 0 5 down
-45060   pad 0 5 up
-45360   pad 17 5 down
-45610   button Save down
-45730   button Save up
-45830   snapshot delete_session_clips_first
-46080   pad 17 5 up
-47080   button Play down
-47200   button Play up
-47700   button Save down
-47900   button Record down
-47920   button Record up
-48020   snapshot export_refused
-48270   button Save up
-48570   button Play down
-48690   button Play up
-49690   snapshot stopped
+35160   snapshot zoomed
+35460   encoder Horizontal -1
+35560   snapshot zoom_back_popup
+36210   snapshot zoomed_back
+36510   button XEnc up
+36810   encoder Horizontal +1
+36910   snapshot scroll_popup
+37160   encoder Horizontal -1
+37260   snapshot scroll_home_popup
+38260   pad 8 7 down
+38960   pad 8 7 up
+39260   pad 12 7 down
+39510   button Session down
+39530   button Session up
+39630   snapshot empty_to_session_refused
+39880   pad 12 7 up
+40880   snapshot empty_released
+41180   pad 17 3 down
+41430   button Synth down
+41550   button Synth up
+41650   snapshot audio_convert_refused
+41900   pad 17 3 up
+42900   pad 17 7 down
+43150   button SelectEnc down
+43270   button SelectEnc up
+43370   snapshot to_audio_refused
+43620   pad 17 7 up
+44620   pad 17 6 down
+44870   button Save down
+44990   button Save up
+45090   snapshot delete_clips_first
+45340   pad 17 6 up
+46340   pad 0 5 down
+46460   pad 0 5 up
+46760   pad 17 5 down
+47010   button Save down
+47130   button Save up
+47230   snapshot delete_session_clips_first
+47480   pad 17 5 up
+48480   button Play down
+48600   button Play up
+49100   button Save down
+49300   button Record down
+49320   button Record up
+49420   snapshot export_refused
+49670   button Save up
+49970   button Play down
+50090   button Play up
+51090   snapshot stopped

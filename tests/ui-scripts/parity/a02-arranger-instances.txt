@@ -4,11 +4,12 @@
 # the synth clip and SESSION back, SHIFT + a held press cloning the CV instance white, SELECT turned with the synth's
 # second instance held (to the empty instance and back; the release makes the empty instance an arrangement-only
 # clip), drags: AUDIO 2's instance right two squares, then from square 2 left to 0 and on into negative time (drawn
-# grey; the release snaps the scroll back), AUDIO 1's instance with a vertical turn (nothing moves) and right onto its
-# second instance (the invalid position blinks; the release keeps the last valid one), SESSION with an instance held
-# in the rows layout (a session clip) and, after SESSION + SELECT, in the grid layout (the kit's arrangement-only
-# clip), and last SHIFT + a quick tap cloning the MIDI instance, whose release acts on the press state an earlier
-# press left (main's clone does not record one), then SESSION.
+# grey; the release snaps the scroll back), AUDIO 1's instance with the vertical encoder turned down and up (nothing
+# moves) and right onto its second instance (the invalid position blinks; the release keeps the last valid one), AUDIO
+# 2's instance held with the vertical encoder turned up and down, SESSION with an instance held in the rows layout (a
+# session clip) and, after SESSION + SELECT, in the grid layout (the kit's arrangement-only clip), and last SHIFT + a
+# quick tap cloning the MIDI instance, whose release acts on the press state an earlier press left (main's clone does
+# not record one), then SESSION.
 # The song is built in the script from the boot song (no card holds an arrangement): in the session view the boot
 # clip is cloned to the row below (the synth's second clip, in another section), five new clips are made and turned
 # into a kit, a MIDI and a CV track and two audio tracks; SESSION opens the arranger and two vertical turns bring the
@@ -151,50 +152,59 @@
 50820   snapshot audio_second
 51120   pad 0 3 down
 51420   encoder Vertical -1
-51720   snapshot drag_vertical
-52020   encoder Horizontal +1
-52320   encoder Horizontal +1
-52620   snapshot drag_valid
+51720   snapshot drag_vertical_down
+52020   encoder Vertical +1
+52320   snapshot drag_vertical_up
+52620   encoder Horizontal +1
 52920   encoder Horizontal +1
-53220   snapshot drag_invalid
-54220   pad 0 3 up
-54520   snapshot drag_invalid_released
-54820   encoder Horizontal -1
-55120   encoder Horizontal -1
+53220   snapshot drag_valid
+53520   encoder Horizontal +1
+53820   snapshot drag_invalid
+54820   pad 0 3 up
+55120   snapshot drag_invalid_released
 55420   encoder Horizontal -1
-55720   snapshot scrolled_home_again
-56020   pad 0 7 down
-56270   button Session down
-56290   button Session up
-56590   snapshot session_held_rows
-57590   pad 0 7 up
-57890   snapshot session_released_rows
-58890   button Session down
-58910   button Session up
-59910   snapshot back_from_rows
-60910   button Session down
-60930   button Session up
-61930   button Session down
-62180   encoder Select +1
-62430   button Session up
-63430   snapshot grid
-64430   button Session down
-64450   button Session up
-65450   snapshot arranger_from_grid
-66450   pad 4 6 down
-66700   button Session down
-66720   button Session up
-67020   snapshot session_held_grid
-68020   pad 4 6 up
-68320   snapshot session_released_grid
-69320   button Session down
-69340   button Session up
-70340   snapshot back_from_grid
-71340   button Shift down
-71590   pad 10 5 down
-71710   pad 10 5 up
-71960   button Shift up
-72960   snapshot cloned_tap
-73960   button Session down
-73980   button Session up
-74980   snapshot cloned_tap_session
+55720   encoder Horizontal -1
+56020   encoder Horizontal -1
+56320   snapshot scrolled_home_again
+56620   pad 0 2 down
+56920   encoder Vertical +1
+57220   snapshot audio2_vertical_up
+57520   encoder Vertical -1
+57820   snapshot audio2_vertical_down
+58120   pad 0 2 up
+58420   snapshot audio2_released
+58720   pad 0 7 down
+58970   button Session down
+58990   button Session up
+59290   snapshot session_held_rows
+60290   pad 0 7 up
+60590   snapshot session_released_rows
+61590   button Session down
+61610   button Session up
+62610   snapshot back_from_rows
+63610   button Session down
+63630   button Session up
+64630   button Session down
+64880   encoder Select +1
+65130   button Session up
+66130   snapshot grid
+67130   button Session down
+67150   button Session up
+68150   snapshot arranger_from_grid
+69150   pad 4 6 down
+69400   button Session down
+69420   button Session up
+69720   snapshot session_held_grid
+70720   pad 4 6 up
+71020   snapshot session_released_grid
+72020   button Session down
+72040   button Session up
+73040   snapshot back_from_grid
+74040   button Shift down
+74290   pad 10 5 down
+74410   pad 10 5 up
+74660   button Shift up
+75660   snapshot cloned_tap
+76660   button Session down
+76680   button Session up
+77680   snapshot cloned_tap_session
