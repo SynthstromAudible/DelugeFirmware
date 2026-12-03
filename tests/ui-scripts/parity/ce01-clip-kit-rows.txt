@@ -1,0 +1,80 @@
+# Kit rows in the instrument clip view, on a kit clip with notes on its first three rows (pads (3,0), (3,1) and (3,2)).
+# MIDI with an empty row's audition pad held makes a MIDI drum on the row; CV with the pad held makes a gate drum. A
+# row's audition pad held with its mute pad pressed and Vertical turned drags the row; SELECT pressed and turned flips
+# the row's drum; SAVE + audition pad opens the kit-row save browser (BACK leaves); a row's note held + SAVE deletes the
+# row. BACK undoes where `main` keeps history. Every snapshot has a 1 s window.
+# card: content/bare.img
+100   snapshot boot
+1200  button Kit down
+1320  button Kit up
+2450  encoder Select +1
+7200  snapshot kit
+8200  pad 3 0 down
+8320  pad 3 0 up
+8450  pad 3 1 down
+8570  pad 3 1 up
+8700  pad 3 2 down
+8820  pad 3 2 up
+8950  snapshot kit_notes
+9950  pad 17 5 down
+10200 button Midi down
+10320 button Midi up
+10450 snapshot midi_drum_made
+11450 pad 17 5 up
+11700 snapshot midi_drum_released
+12700 button Back down
+12820 button Back up
+12950 snapshot midi_drum_undone
+13950 pad 17 6 down
+14200 button Cv down
+14320 button Cv up
+14450 snapshot gate_drum_made
+15450 pad 17 6 up
+15700 snapshot gate_drum_released
+16700 button Back down
+16820 button Back up
+16950 snapshot gate_drum_undone
+17950 pad 17 2 down
+18200 pad 16 2 down
+18450 encoder Vertical +1
+18700 snapshot drag_one
+19700 encoder Vertical +1
+19950 snapshot drag_two
+20950 pad 16 2 up
+21200 pad 17 2 up
+21450 snapshot drag_released
+22450 button Back down
+22570 button Back up
+22700 snapshot drag_undone
+23700 pad 17 1 down
+23950 button SelectEnc down
+24200 encoder Select +1
+24450 snapshot flip_up
+25450 encoder Select +1
+25700 snapshot flip_up2
+26700 encoder Select -2
+26950 snapshot flip_down
+27950 button SelectEnc up
+28200 pad 17 1 up
+28450 snapshot flip_released
+29450 button Back down
+29570 button Back up
+29700 snapshot flip_undone
+30700 pad 17 0 down
+30950 button Save down
+31070 button Save up
+31200 snapshot save_browser
+32200 button Back down
+32320 button Back up
+32450 snapshot save_back
+33450 pad 17 0 up
+33700 snapshot save_released
+34700 pad 3 2 down
+34950 button Save down
+35070 button Save up
+35200 snapshot row_deleted
+36200 pad 3 2 up
+36450 snapshot row_delete_released
+37450 button Back down
+37570 button Back up
+37700 snapshot row_delete_undone

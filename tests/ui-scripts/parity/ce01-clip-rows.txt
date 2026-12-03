@@ -1,0 +1,87 @@
+# Per-row edits in the instrument clip view, on the notes script's synth clip. An audition pad held: Horizontal sets the
+# row's length, X pressed + Horizontal rotates it (a turn within 250 ms of the X release is ignored, one after the guard
+# sets the length), Y pressed + Vertical sets its Euclidean events, SELECT turns its probability and iterance; a note
+# held + Y pressed + Vertical sets the note repeat; the mute pad mutes the row; on an empty pitch Horizontal makes the
+# row. BACK undoes. Every snapshot has a 1 s window.
+# card: content/bare.img
+100   snapshot boot
+1200  pad 2 1 down
+1320  pad 2 1 up
+1450  pad 5 3 down
+1570  pad 5 3 up
+1700  pad 9 5 down
+1820  pad 9 5 up
+1950  pad 12 3 down
+2070  pad 12 3 up
+2200  pad 8 6 down
+2320  pad 8 6 up
+2450  pad 9 6 down
+2570  pad 9 6 up
+2700  snapshot notes
+3700  pad 17 3 down
+3950  encoder Horizontal +2
+4200  snapshot length_up
+5200  encoder Horizontal -3
+5450  snapshot length_down
+6450  pad 17 3 up
+6700  snapshot length_released
+7700  button Back down
+7820  button Back up
+7950  snapshot length_undone
+8950  pad 17 3 down
+9200  button XEnc down
+9450  encoder Horizontal +2
+9700  snapshot rotate_up
+10700 encoder Horizontal -1
+10950 snapshot rotate_down
+11950 button XEnc up
+12200 encoder Horizontal +1
+12450 snapshot guard_ignored
+14050 encoder Horizontal -1
+14300 snapshot after_guard
+15300 pad 17 3 up
+15550 snapshot rotate_released
+16550 button Back down
+16670 button Back up
+16800 snapshot rotate_undone
+17800 pad 17 3 down
+18050 button YEnc down
+18300 encoder Vertical +2
+18550 snapshot euclid_up
+19550 encoder Vertical +2
+19800 snapshot euclid_more
+20800 encoder Vertical -3
+21050 snapshot euclid_down
+22050 button YEnc up
+22300 pad 17 3 up
+22550 snapshot euclid_released
+23550 button Back down
+23670 button Back up
+23800 snapshot euclid_undone
+24800 pad 5 3 down
+25050 button YEnc down
+25300 encoder Vertical +2
+25550 snapshot repeat_up
+26550 encoder Vertical +1
+26800 snapshot repeat_more
+27800 button YEnc up
+28050 pad 5 3 up
+28300 snapshot repeat_released
+29300 button Back down
+29420 button Back up
+29550 snapshot repeat_undone
+30550 pad 16 3 down
+30670 pad 16 3 up
+30800 snapshot muted
+31800 pad 16 3 down
+31920 pad 16 3 up
+32050 snapshot unmuted
+33050 pad 17 6 down
+33300 snapshot empty_held
+34300 encoder Horizontal +2
+34550 snapshot empty_length
+35550 pad 17 6 up
+35800 snapshot empty_released
+36800 button Back down
+36920 button Back up
+37050 snapshot empty_undone

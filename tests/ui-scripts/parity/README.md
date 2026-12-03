@@ -79,6 +79,23 @@ audio.
 INPUT toggle flip on their list, and a choice column (POLYPHONY on the VOICE page, set to MONO) stays on its page. Its
 turns count the dropped first detent after boot (`+3` to ARPEGGIATOR) and none after (`+5` to USB AUDIO).
 
+`ce01-clip-*` cover the instrument clip's note editing, recorded on `main` (the reference the clip-edit work compares
+against). Each starts from a fresh boot on `content/bare.img` with the notes `n01` places (a synth clip with notes on
+three rows, two side by side and one apart; the kit script's kit clip has notes on its first three rows), makes an input
+every 250 ms (a press held 120 ms) and reads each result in a 1 s window. `ce01-clip-notes` places, tails and deletes
+notes, deletes through a blurred square at a wide zoom, turns a held note's velocity, moves it a semitone and rides it
+through a vertical scroll; `ce01-clip-params` turns a held note's velocity, probability and iterance and an audition
+pad's row probability and iterance, with BACK and SHIFT + BACK after each; `ce01-clip-quantize` quantizes and
+humanizes a row (an audition pad held) and every row (the tempo encoder pressed), then does the same on a scrolled
+scale-mode clip and re-renders to show the quantized rows are the ones on screen; `ce01-clip-transpose` is X, Y and
+SHIFT with Vertical; `ce01-clip-rows` is an audition pad's row length, rotation (inside and after the 250 ms guard),
+Euclidean events, probability, iterance, the note repeat, the mute pad and the row an empty pitch makes;
+`ce01-clip-kit-rows` is the drum creators (MIDI and CV with an empty row's pad held), a held row dragged with its mute
+pad, a drum flipped with SELECT pressed, SAVE + an audition pad and SAVE + a held note's row delete; and
+`ce01-clip-clipboard` is LEARN + the Horizontal push (copy), SHIFT + LEARN + the push (paste), SHIFT + the push
+(double), the gold knobs' automation copy and paste, and a pattern saved with SAVE + the push and loaded with LOAD +
+the push. A horizontal turn with a note held is velocity, not length, on `main`.
+
 `s01-session-*` cover the session view, recorded on `main`: the rows layout's status, section and main pads (launch,
 SHIFT, solo, the arming view, a pending overdub, colour, clone, delete, Clip Settings and its convert and Clip Mode),
 sections and repeats, the grid layout's modes and scroll, track creation and type changes, MIDI learn, song macros,

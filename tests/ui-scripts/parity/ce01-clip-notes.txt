@@ -1,0 +1,68 @@
+# Note editing in the instrument clip view, on a synth clip with notes on three rows (pads (2,1), (5,3) and (9,5)), two
+# notes side by side at (8,6) and (9,6), and one at (12,3). A pad press places a note; a second press on its row while
+# it is held draws a tail; a press and release on a note deletes it. X held + Horizontal zooms out so the two side-by-
+# side notes share one blurred square: a press on it deletes both. With a note held, Horizontal turns its velocity,
+# SHIFT + Vertical moves it a semitone (in scale mode onto an accidental) and a plain Vertical turn scrolls with the
+# note riding. Every snapshot has a 1 s window.
+# card: content/bare.img
+100   snapshot boot
+1200  pad 2 1 down
+1320  pad 2 1 up
+1450  pad 5 3 down
+1570  pad 5 3 up
+1700  pad 9 5 down
+1820  pad 9 5 up
+1950  pad 12 3 down
+2070  pad 12 3 up
+2200  pad 8 6 down
+2320  pad 8 6 up
+2450  pad 9 6 down
+2570  pad 9 6 up
+2700  snapshot notes
+3700  pad 4 2 down
+3820  pad 4 2 up
+3950  snapshot placed
+4950  pad 4 4 down
+5200  pad 8 4 down
+5450  snapshot tail_held
+6450  pad 8 4 up
+6700  pad 4 4 up
+6950  snapshot tail
+7950  pad 4 4 down
+8070  pad 4 4 up
+8200  snapshot tail_deleted
+9200  pad 4 2 down
+9320  pad 4 2 up
+9450  snapshot placed_deleted
+10450 pad 5 3 down
+10700 encoder Horizontal +2
+10950 snapshot velocity_up
+11950 encoder Horizontal -3
+12200 snapshot velocity_down
+13200 pad 5 3 up
+13450 snapshot velocity_released
+14450 pad 5 3 down
+14700 button Shift down
+14950 encoder Vertical +2
+15200 snapshot semitone_up
+16200 encoder Vertical +1
+16450 snapshot semitone_up2
+17450 encoder Vertical -2
+17700 snapshot semitone_down
+18700 button Shift up
+18950 pad 5 3 up
+19200 snapshot semitone_released
+20200 pad 9 5 down
+20450 encoder Vertical +2
+20700 snapshot ride_up
+21700 encoder Vertical -2
+21950 snapshot ride_down
+22950 pad 9 5 up
+23200 snapshot ride_released
+24200 button XEnc down
+24450 encoder Horizontal -1
+24700 button XEnc up
+24950 snapshot zoomed_out
+25950 pad 4 6 down
+26070 pad 4 6 up
+26200 snapshot blurred_deleted
