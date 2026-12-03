@@ -218,14 +218,6 @@ constexpr uint8_t kVelocityShortcutY = 1;
 PLACE_SDRAM_BSS AutomationView automationView{};
 
 AutomationView::AutomationView() {
-
-	for (int32_t yDisplay = 0; yDisplay < kDisplayHeight; yDisplay++) {
-		instrumentClipView.lastAuditionedVelocityOnScreen[yDisplay] = 255;
-		instrumentClipView.auditionPadIsPressed[yDisplay] = 0;
-	}
-
-	instrumentClipView.auditioningSilently = false;
-
 	// initialize automation view specific variables
 	interpolation = true;
 	interpolationBefore = false;
@@ -373,7 +365,7 @@ void AutomationView::initializeView() {
 			}
 
 			// if we're in the note editor and we're in a kit,
-			// check that the lastAuditionedYDisplay is in sync with the selected drum
+			// check that the selected row is in sync with the selected drum
 			if (inNoteEditor() && outputType == OutputType::KIT) {
 				potentiallyVerticalScrollToSelectedDrum(clip, output);
 			}
@@ -423,7 +415,7 @@ void AutomationView::focusRegained() {
 					initParameterSelection();
 				}
 			}
-			instrumentClipView.auditioningSilently = false; // Necessary?
+			note_edit::set_silent(false); // Necessary?
 			InstrumentClipMinder::focusRegained();
 			instrumentClipView.setLedStates();
 		}
@@ -435,7 +427,7 @@ void AutomationView::focusRegained() {
 		parameterShortcutBlinking = false;
 		interpolationShortcutBlinking = false;
 		padSelectionShortcutBlinking = false;
-		instrumentClipView.noteRowBlinking = false;
+		note_edit::stop_blink();
 		// remove patch cable blink frequencies
 		padShortcutBlink.resetSources();
 		// possibly restablish parameter shortcut blinking (if parameter is selected)
@@ -608,7 +600,7 @@ void AutomationView::performActualRender(RGB image[][kDisplayWidth + kSideBarWid
 		modelStackWithParam = getModelStackWithParamForClip(modelStackWithTimelineCounter, clip, false);
 		if (inNoteEditor()) {
 			modelStackWithNoteRow = ((InstrumentClip*)clip)
-			                            ->getNoteRowOnScreen(instrumentClipView.lastAuditionedYDisplay,
+			                            ->getNoteRowOnScreen(InstrumentClipView::selected_row_y(),
 			                                                 modelStackWithTimelineCounter); // don't create
 			effectiveLength = modelStackWithNoteRow->getLoopLength();
 			if (modelStackWithNoteRow->getNoteRowAllowNull()) {
@@ -1265,7 +1257,7 @@ void AutomationView::handleCrossScreenButtonAction(bool on) {
 							ModelStackWithTimelineCounter* modelStack =
 							    currentSong->setupModelStackWithCurrentClip(modelStackMemory);
 							ModelStackWithNoteRow* modelStackWithNoteRow =
-							    clip->getNoteRowOnScreen(instrumentClipView.lastAuditionedYDisplay,
+							    clip->getNoteRowOnScreen(InstrumentClipView::selected_row_y(),
 							                             modelStack); // don't create
 							if (clip->wrapEditLevel < modelStackWithNoteRow->getLoopLength()) {
 								clip->wrapEditing = true;
@@ -1481,7 +1473,7 @@ bool AutomationView::handleBackAndHorizontalEncoderButtonComboAction(Clip* clip,
 
 		// don't create note row if it doesn't exist
 		ModelStackWithNoteRow* modelStackWithNoteRow =
-		    ((InstrumentClip*)clip)->getNoteRowOnScreen(instrumentClipView.lastAuditionedYDisplay, modelStack);
+		    ((InstrumentClip*)clip)->getNoteRowOnScreen(InstrumentClipView::selected_row_y(), modelStack);
 
 		if (modelStackWithNoteRow->getNoteRowAllowNull()) {
 			// don't clear automation, do clear notes and mpe
@@ -1511,11 +1503,11 @@ void AutomationView::handleVerticalEncoderButtonAction(bool on) {
 				    currentSong->setupModelStackWithCurrentClip(modelStackMemory);
 				ModelStackWithNoteRow* modelStackWithNoteRow =
 				    ((InstrumentClip*)modelStack->getTimelineCounter())
-				        ->getNoteRowOnScreen(instrumentClipView.lastAuditionedYDisplay, modelStack);
+				        ->getNoteRowOnScreen(InstrumentClipView::selected_row_y(), modelStack);
 
 				// Just pop up number - don't do anything
 				instrumentClipView.editNumEuclideanEvents(modelStackWithNoteRow, 0,
-				                                          instrumentClipView.lastAuditionedYDisplay);
+				                                          InstrumentClipView::selected_row_y());
 			}
 		}
 	}
@@ -1604,7 +1596,7 @@ ActionResult AutomationView::padAction(int32_t x, int32_t y, int32_t velocity) {
 		modelStackWithParam = getModelStackWithParamForClip(modelStackWithTimelineCounter, clip, true);
 		if (inNoteEditor()) {
 			modelStackWithNoteRow = ((InstrumentClip*)clip)
-			                            ->getNoteRowOnScreen(instrumentClipView.lastAuditionedYDisplay,
+			                            ->getNoteRowOnScreen(InstrumentClipView::selected_row_y(),
 			                                                 modelStackWithTimelineCounter); // don't create
 			// does note row exist?
 			if (!modelStackWithNoteRow->getNoteRowAllowNull()) {
@@ -1612,7 +1604,7 @@ ActionResult AutomationView::padAction(int32_t x, int32_t y, int32_t velocity) {
 				// don't create note rows that don't exist in kits because those are empty kit rows
 				if (outputType != OutputType::KIT) {
 					modelStackWithNoteRow = instrumentClipView.createNoteRowForYDisplay(
-					    modelStackWithTimelineCounter, instrumentClipView.lastAuditionedYDisplay);
+					    modelStackWithTimelineCounter, InstrumentClipView::selected_row_y());
 				}
 			}
 
@@ -1957,10 +1949,10 @@ ActionResult AutomationView::handleAuditionPadAction(InstrumentClip* instrumentC
 
 		// Actual basic audition pad press:
 		else if (!velocity || isUIModeWithinRange(auditionPadActionUIModes)) {
-			bool auditioningSilently = Buttons::isShiftButtonPressed();
+			bool silent = Buttons::isShiftButtonPressed();
 			if (inNoteEditor() && isUIModeActive(UI_MODE_NOTES_PRESSED)) {
 				// Don't change row selection while holding a note, but always release held audition pads.
-				if (velocity && instrumentClipView.lastAuditionedYDisplay != y) {
+				if (velocity && InstrumentClipView::selected_row_y() != y) {
 					return ActionResult::DEALT_WITH;
 				}
 			}
@@ -1969,9 +1961,9 @@ ActionResult AutomationView::handleAuditionPadAction(InstrumentClip* instrumentC
 				if (velocity == 0) {
 					return instrumentClipView.commandStopQuantize(y);
 				}
-				auditioningSilently = true;
+				silent = true;
 			}
-			return auditionPadAction(instrumentClip, output, outputType, y, velocity, auditioningSilently);
+			return auditionPadAction(instrumentClip, output, outputType, y, velocity, silent);
 		}
 	}
 	return ActionResult::DEALT_WITH;
@@ -1981,7 +1973,7 @@ ActionResult AutomationView::handleAuditionPadAction(InstrumentClip* instrumentC
 // not used with Audio Clip Automation View or Arranger Automation View
 ActionResult AutomationView::auditionPadAction(InstrumentClip* clip, Output* output, OutputType outputType,
                                                int32_t yDisplay, int32_t velocity, bool shiftButtonDown) {
-	if (instrumentClipView.editedAnyPerNoteRowStuffSinceAuditioningBegan && !velocity) {
+	if (note_edit::row_edited() && !velocity) {
 		// in case we were editing quantize/humanize
 		actionLogger.closeAction(ActionType::NOTE_NUDGE);
 	}
@@ -2042,7 +2034,7 @@ ActionResult AutomationView::auditionPadAction(InstrumentClip* clip, Output* out
 
 	// If note on...
 	if (velocity != 0) {
-		int32_t lastAuditionedYDisplay = instrumentClipView.lastAuditionedYDisplay;
+		const uint8_t selected_y_before = InstrumentClipView::selected_row_y();
 
 		// don't draw if you're in note editor because note code is already on the display
 		drawNoteCode = !inNoteEditor();
@@ -2050,7 +2042,7 @@ ActionResult AutomationView::auditionPadAction(InstrumentClip* clip, Output* out
 		doRender = instrumentClipView.startAuditioningRow(velocity, yDisplay, shiftButtonDown, isKit,
 		                                                  noteRowOnActiveClip, drum, drawNoteCode);
 
-		if (!isKit && (instrumentClipView.lastAuditionedYDisplay != lastAuditionedYDisplay)) {
+		if (!isKit && InstrumentClipView::selected_row_y() != selected_y_before) {
 			selectedRowChanged = true;
 		}
 	}
@@ -2275,8 +2267,8 @@ ActionResult AutomationView::verticalEncoderAction(int32_t offset) {
 	return ActionResult::DEALT_WITH;
 }
 
-/// if we're entering note editor, we want the selected drum to be visible and in sync with lastAuditionedYDisplay
-/// so we'll check if the yDisplay of the selectedDrum is in sync with the lastAuditionedYDisplay
+/// if we're entering note editor, we want the selected drum to be visible and in sync with the selected row
+/// so we'll check if the yDisplay of the selectedDrum is in sync with the selected row
 /// if they're not in sync, we'll sync them up by performing a vertical scroll
 void AutomationView::potentiallyVerticalScrollToSelectedDrum(InstrumentClip* clip, Output* output) {
 	int32_t noteRowIndex;
@@ -2284,13 +2276,13 @@ void AutomationView::potentiallyVerticalScrollToSelectedDrum(InstrumentClip* cli
 	if (selectedDrum) {
 		NoteRow* noteRow = clip->getNoteRowForDrum(selectedDrum, &noteRowIndex);
 		if (noteRow) {
-			int32_t lastAuditionedYDisplayScrolled = instrumentClipView.lastAuditionedYDisplay + clip->yScroll;
-			if (noteRowIndex != lastAuditionedYDisplayScrolled) {
+			int32_t selected_y_scrolled = InstrumentClipView::selected_row_y() + clip->yScroll;
+			if (noteRowIndex != selected_y_scrolled) {
 				alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 				ModelStackWithTimelineCounter* modelStack =
 				    currentSong->setupModelStackWithCurrentClip(modelStackMemory);
 
-				int32_t yScrollAdjustment = noteRowIndex - lastAuditionedYDisplayScrolled;
+				int32_t yScrollAdjustment = noteRowIndex - selected_y_scrolled;
 
 				instrumentClipView.scrollVertical(yScrollAdjustment, false, modelStack);
 			}
@@ -3260,7 +3252,7 @@ void AutomationView::blinkShortcuts() {
 		resetPadSelectionShortcutBlinking();
 	}
 	if (inNoteEditor()) {
-		if (!instrumentClipView.noteRowBlinking) {
+		if (!note_edit::blinking()) {
 			instrumentClipView.blinkSelectedNoteRow();
 		}
 	}

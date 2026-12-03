@@ -252,7 +252,7 @@ uint32_t menu_to_unsigned(int32_t menu_value);
 ///
 /// @note On a non-kit clip with `MenuContext::selected_note_row` latched (always so under `Root::NoteRowEditor`),
 ///       the value is the auditioned row's -- `getIndividualNoteRow`'s third arm, which reads
-///       the row at `instrumentClipView.lastAuditionedYDisplay` through `note_bridge()` and creates it if none
+///       the selected row through `note_bridge()` and creates it if none
 ///       exists. Otherwise, or with no bridge answer, the kit-row arm and then the clip's own mode.
 int32_t read_sequence_direction(const MenuContext& ctx, bool* from_note_row = nullptr);
 

@@ -15,28 +15,44 @@
 #include "ui/scenes/services/note_edit_session.h"
 
 #include "definitions_cxx.hpp"
+#include "gui/ui/shell_note_mode.h"
+#include "gui/ui/ui.h"
+#include "gui/ui_timer_manager.h"
 #include "gui/views/instrument_clip_view.h"
+#include "gui/views/randomize_drums.h"
+#include "hid/button.h"
+#include "hid/buttons.h"
 #include "model/clip/instrument_clip.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
+#include "processing/sound/sound_drum.h"
 #include "project/iterance.h"
 #include "project/note_address.h"
 #include "project/note_probability.h"
 
+#include "support/global_guest_menu.h"
 #include "support/note_edit_rig.h"
 #include "support/song_fixture.h"
+#include "support/ui_mode_guard.h"
 
 #include "cppspec.hpp"
 
 #include <array>
+#include <bitset>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <new>
 #include <optional>
+#include <variant>
 
 #include "support/spec_main.h"
+
+/// `Buttons::isButtonPressed` reads `buttonStates` (`hid/buttons.cpp`), which the header does not export.
+namespace Buttons {
+extern bool buttonStates[NUM_BUTTON_COLS + 1][NUM_BUTTON_ROWS];
+} // namespace Buttons
 
 namespace note_edit = deluge::gui::ui::note_edit;
 namespace services = deluge::ui::scenes::services;
@@ -72,6 +88,31 @@ struct EndAllPresses {
 	EndAllPresses(const EndAllPresses&) = delete;
 	EndAllPresses& operator=(const EndAllPresses&) = delete;
 };
+
+/// @brief Hold one legacy button for an example's lifetime, writing only what `isButtonPressed` reads.
+struct HeldButton {
+	deluge::hid::Button b;
+	explicit HeldButton(deluge::hid::Button button) : b(button) { set(true); }
+	~HeldButton() { set(false); }
+	HeldButton(const HeldButton&) = delete;
+	HeldButton& operator=(const HeldButton&) = delete;
+	void set(bool on) const {
+		const auto xy = deluge::hid::button::toXY(b);
+		::Buttons::buttonStates[xy.x][xy.y] = on;
+	}
+};
+
+/// @brief The shell's session put back however the example ends: every example shares it.
+struct RestoreSession {
+	services::NoteEditSession saved = shared_note_edit_session();
+	~RestoreSession() { shared_note_edit_session() = saved; }
+};
+
+/// @brief The selected row the session holds; none before one is selected.
+std::optional<deluge::project::RowTarget> selected_target() {
+	const std::optional<services::SelectedRow> selected = shared_note_edit_session().selected_row();
+	return selected.has_value() ? std::optional{selected->row} : std::nullopt;
+}
 
 } // namespace
 
@@ -201,6 +242,110 @@ describe note_edit_seam_group("gui::ui::note_edit, the clip views' seam to the s
 		deluge::gui::ui::forgetShellServicesSong();
 		expect(shared_note_edit_session().count()).to_equal(size_t{0});
 		deluge::gui::ui::refreshShellRootFacts();
+	});
+
+	it("holds a real audition pad's row and selects it: the row's address on a row, the pitch on an empty one", _ {
+		RestoreSession restore;
+		deluge::ui::scenes::spec::UiModeGuard mode;
+		RealNoteSelectionGuard guard;
+		auto f = deluge::ui::scenes::spec::make_synth_song();
+		setRootUILowLevel(&instrumentClipView);
+		guard.select_note(80); // a row at pad row 0
+		instrumentClipView.editPadAction(/*state=*/false, /*yDisplay=*/0, /*xDisplay=*/0,
+		                                 currentSong->persistentView.xZoom[NAVIGATION_CLIP]);
+		guard.pressed = false;
+		InstrumentClip* clip = getCurrentInstrumentClip();
+		const std::optional<deluge::project::NoteRowAddress> address =
+		    deluge::bridge::address_of(*clip, *clip->getNoteRowOnScreen(0, currentSong));
+		expect(address.has_value()).to_be_true();
+
+		HeldButton y_encoder{deluge::hid::button::Y_ENC}; // a silent audition: no synth voice
+		(void)instrumentClipView.auditionPadAction(64, 0, false);
+		expect(note_edit::row_auditioned(0)).to_be_true();
+		expect(note_edit::auditioned_count()).to_equal(uint8_t{1});
+		expect(note_edit::selected_y()).to_equal(std::optional<uint8_t>{0});
+		expect(selected_target()).to_equal(std::optional<deluge::project::RowTarget>{*address});
+		expect(note_edit::silent()).to_be_true();
+
+		note_edit::set_row_velocity(0, uint8_t{90}); // as a sounding audition leaves it
+		(void)instrumentClipView.auditionPadAction(0, 0, false);
+		expect(note_edit::row_auditioned(0)).to_be_false();
+		expect(note_edit::row_velocity(0).has_value()).to_be_false();
+		expect(note_edit::silent()).to_be_false();
+
+		(void)instrumentClipView.auditionPadAction(64, 2, false);
+		expect(note_edit::selected_y()).to_equal(std::optional<uint8_t>{2});
+		const deluge::project::PitchRow pitch{.clip = deluge::project::ClipId{clip->id()},
+		                                      .pitch = static_cast<int16_t>(clip->getYNoteFromYDisplay(2, currentSong))};
+		expect(selected_target()).to_equal(std::optional<deluge::project::RowTarget>{pitch});
+		(void)instrumentClipView.auditionPadAction(0, 2, false);
+		expect(note_edit::auditioned_count()).to_equal(uint8_t{0});
+		expect(InstrumentClipView::selected_row_y()).to_equal(uint8_t{2}); // the selection outlives the audition
+	});
+
+	it("toggles the session's flash each beat of the view's row-blink timer and stops it with the flash off", _ {
+		RestoreSession restore;
+		auto f = deluge::ui::scenes::spec::make_synth_song();
+		setRootUILowLevel(&instrumentClipView);
+		instrumentClipView.blinkSelectedNoteRow();
+		expect(note_edit::blinking()).to_be_true();
+		expect(note_edit::flash_on()).to_be_true();
+		expect(uiTimerManager.isTimerSet(TimerName::NOTE_ROW_BLINK)).to_be_true();
+		deluge::ui::test::note_edit::run_timer(TimerName::NOTE_ROW_BLINK);
+		expect(note_edit::flash_on()).to_be_false();
+		expect(note_edit::blinking()).to_be_true();
+
+		instrumentClipView.resetSelectedNoteRowBlinking();
+		expect(note_edit::blinking()).to_be_false();
+		expect(note_edit::flash_on()).to_be_false();
+		expect(uiTimerManager.isTimerSet(TimerName::NOTE_ROW_BLINK)).to_be_false();
+	});
+
+	it("keeps one remembered target when a note held into the note editor is let go", _ {
+		RestoreSession restore;
+		deluge::ui::scenes::spec::UiStackGuard ui_guard;
+		deluge::ui::scenes::spec::GlobalGuestGuard guest_guard;
+		RealNoteSelectionGuard guard;
+		auto f = deluge::ui::scenes::spec::make_synth_song();
+		guard.select_note(80);
+		expect(deluge::ui::scenes::spec::open_note_mode_over_clip_view(
+		           f, deluge::ui::scenes::menu::MenuContext::Root::NoteEditor))
+		    .to_be_true();
+		expect(note_edit::remembered_count()).to_equal(uint8_t{0});
+
+		deluge::gui::ui::noteModeLegacyCalls().noteEditorEditPad(0, 0, 0);
+		guard.pressed = false;
+		expect(note_edit::count()).to_equal(uint8_t{0});
+		expect(note_edit::remembered_count()).to_equal(uint8_t{1});
+		InstrumentClip* clip = getCurrentInstrumentClip();
+		expect(note_edit::remembered(0).has_value()).to_be_true();
+		const note_edit::Press kept = note_edit::remembered(0).value_or(note_edit::Press{.pos = 1});
+		expect(std::optional{kept.row})
+		    .to_equal(deluge::bridge::address_of(*clip, *clip->getNoteRowOnScreen(0, currentSong)));
+		expect(kept.pos).to_equal(uint32_t{0});
+		expect(instrumentClipView.get_note_edit_targets().held).to_be_false();
+
+		instrumentClipView.exitNoteEditor();
+		expect(note_edit::remembered_count()).to_equal(uint8_t{0});
+	});
+
+	it("names the held audition rows in the randomizer's request", _ {
+		RestoreSession restore;
+		deluge::ui::scenes::spec::UiModeGuard mode;
+		auto f = deluge::ui::scenes::spec::make_kit_song();
+		for (int32_t i = 0; i < 3; ++i) {
+			(void)deluge::ui::scenes::spec::add_drum<SoundDrum>(f);
+		}
+		const deluge::project::ClipId clip{f.clip->id()};
+		note_edit::end_auditions();
+		note_edit::audition_press(0, clip, std::nullopt, std::nullopt);
+		note_edit::audition_press(2, clip, std::nullopt, std::nullopt);
+		enterUIMode(UI_MODE_AUDITIONING);
+
+		const deluge::gui::RandomizeRequest request = instrumentClipView.randomize_request();
+		expect(request.auditioning).to_be_true();
+		expect(request.auditioned).to_equal(std::bitset<kDisplayHeight>{0b101});
+		note_edit::end_auditions();
 	});
 });
 // clang-format on

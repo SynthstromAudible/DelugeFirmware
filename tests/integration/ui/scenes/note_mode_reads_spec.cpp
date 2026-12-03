@@ -20,6 +20,7 @@
 /// playback-state edge), and `note_row.cpp`'s render read (it is inside `NoteRow::renderRow`).
 
 #include "gui/ui/note_edit_seam.h"
+#include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_note_mode.h"
 #include "project/iterance.h"
 #include "project/note_probability.h"
@@ -57,6 +58,7 @@
 #include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/menu/note_bridge.h"
 #include "ui/scenes/registry.h"
+#include "ui/scenes/services/note_edit_session.h"
 #include "ui/shell/scene.h"
 
 #include "support/feature_setting.h"
@@ -188,7 +190,7 @@ struct LegacyViewGuard {
 	deluge::hid::display::OLED oled_display;
 	PlaybackMode* saved_playback_mode = currentPlaybackMode;
 	deluge::hid::Display* saved_display = display;
-	uint8_t saved_last_auditioned_y = instrumentClipView.lastAuditionedYDisplay;
+	deluge::ui::scenes::services::NoteEditSession saved_session = deluge::gui::ui::shared_note_edit_session();
 	struct Square {
 		int32_t x;
 		int32_t y;
@@ -210,7 +212,7 @@ struct LegacyViewGuard {
 			}
 		}
 		instrumentClipView.exitNoteEditor(); // clears the note editor's remembered selection
-		instrumentClipView.lastAuditionedYDisplay = saved_last_auditioned_y;
+		deluge::gui::ui::shared_note_edit_session() = saved_session;
 		currentUIMode = UI_MODE_NONE;
 		// `closeAction`, not `deleteAllLogs()` -- see `note_bridge_spec.cpp`'s `ActionLogGuard`.
 		actionLogger.closeAction(ActionType::NOTE_EDIT);
@@ -264,7 +266,7 @@ struct LegacyViewGuard {
 	/// @brief Row @p y auditioning, the state the note-row editor's own entry guarantees -- set
 	///        directly, because a real audition press would sound the synth.
 	static void audition_row(int32_t y) {
-		instrumentClipView.lastAuditionedYDisplay = y;
+		instrumentClipView.select_display_row(static_cast<uint8_t>(y));
 		enterUIMode(UI_MODE_AUDITIONING);
 	}
 
@@ -663,7 +665,7 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 
 		expect(guest::noteModeLegacyCalls().noteRowEditorPad(kDisplayWidth + 1, 1, 1)).to_be_true();
 
-		expect(instrumentClipView.lastAuditionedYDisplay).to_equal(uint8_t{1});
+		expect(InstrumentClipView::selected_row_y()).to_equal(uint8_t{1});
 		expect(menu_scene().state().edit_int).to_equal(int32_t{legacy.row_at(1)->probabilityValue});
 		expect(menu_scene().state().edit_int).not_().to_equal(5);
 	});
@@ -990,7 +992,7 @@ describe note_mode_reads_sound_direction("Play Direction under the sound menu --
 		SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
 		set_clip_direction(fx, SequenceDirection::REVERSE);
 		set_row_direction(legacy, 0, SequenceDirection::PINGPONG);
-		instrumentClipView.lastAuditionedYDisplay = 0;
+		instrumentClipView.select_display_row(0);
 		expect(open_note_mode_over_clip_view(fx, Root::Sound)).to_be_true();
 		menu_scene().enter_submenu(nodes::sequence_direction);
 		expect(menu_scene().state().enum_index).to_equal(static_cast<int32_t>(SequenceDirection::REVERSE));
@@ -1038,7 +1040,7 @@ describe note_mode_reads_sound_direction("Play Direction under the sound menu --
 		expect(menu_scene().state().enum_index).to_equal(static_cast<int32_t>(SequenceDirection::PINGPONG));
 
 		(void)deluge::base::notify::dirty().drain();
-		instrumentClipView.lastAuditionedYDisplay = 1;
+		instrumentClipView.select_display_row(1);
 		instrumentClipView.potentiallyRefreshNoteRowMenu();
 		expect(menu_scene().state().enum_index).to_equal(static_cast<int32_t>(SequenceDirection::FORWARD));
 		// `Value::readValueAgain`'s `renderUIsForOled()` (`origin/main:src/deluge/gui/menu_item/value.h`): a re-read
@@ -1061,7 +1063,7 @@ describe note_mode_reads_sound_direction("Play Direction under the sound menu --
 		set_clip_direction(fx, SequenceDirection::REVERSE);
 		set_row_direction(legacy, 4, SequenceDirection::PINGPONG);
 		set_row_direction(legacy, 5, SequenceDirection::FORWARD);
-		instrumentClipView.lastAuditionedYDisplay = 0;
+		instrumentClipView.select_display_row(0);
 		expect(open_note_mode_over_clip_view(fx, Root::Sound)).to_be_true();
 		(void)deluge::gui::ui::forwardGridPad(kDisplayWidth + 1, 4, 64);
 		menu_scene().enter_submenu(nodes::sequence_direction);
@@ -1080,7 +1082,7 @@ describe note_mode_reads_sound_direction("Play Direction under the sound menu --
 		SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
 		set_clip_direction(fx, SequenceDirection::REVERSE);
 		set_row_direction(legacy, 1, SequenceDirection::FORWARD);
-		instrumentClipView.lastAuditionedYDisplay = 0;
+		instrumentClipView.select_display_row(0);
 		expect(open_note_mode_over_clip_view(fx, Root::Sound)).to_be_true();
 		menu_scene().enter_submenu(nodes::sequence_direction);
 		LegacyViewGuard::audition_row(1);

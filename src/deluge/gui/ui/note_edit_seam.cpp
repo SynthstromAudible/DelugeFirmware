@@ -22,6 +22,7 @@
 #include "gui/ui/shell_runtime.h"
 #include "ui/scenes/services/note_edit_session.h"
 
+#include <span>
 #include <type_traits>
 #include <utility>
 
@@ -32,6 +33,8 @@ namespace {
 namespace services = deluge::ui::scenes::services;
 
 static_assert(kSlots == services::kMaxEditPresses);
+static_assert(kRows == services::kNoteRowsOnScreen);
+static_assert(kRows == kDisplayHeight);
 static_assert(kEditPadPressBufferSize == kSlots);
 
 // `Press` is `EditPress` field for field, with `blurred` for `PressKind`: a field added to one is added to the other.
@@ -97,6 +100,15 @@ Press from_session(const services::EditPress& press) {
 
 constexpr services::TurnAxis to_session(Axis axis) {
 	return static_cast<services::TurnAxis>(std::to_underlying(axis));
+}
+
+/// @brief The row a selection names: @p row on @p clip, else @p pitch on it, else the clip's row with the default id.
+project::RowTarget row_target(project::ClipId clip, std::optional<project::NoteRowId> row,
+                              std::optional<int16_t> pitch) {
+	if (!row.has_value() && pitch.has_value()) {
+		return project::PitchRow{.clip = clip, .pitch = *pitch};
+	}
+	return project::NoteRowAddress{.clip = clip, .row = row.value_or(project::NoteRowId{})};
 }
 
 /// @brief Whether @p slot names a held press.
@@ -190,6 +202,120 @@ void horizontal_released() {
 bool horizontal_quiet_for(uint32_t ms) {
 	const std::optional<uint32_t> released = session().horizontal_released_ms();
 	return !released.has_value() || now_ms() - *released >= ms;
+}
+
+void audition_press(uint8_t y, project::ClipId clip, std::optional<project::NoteRowId> row,
+                    std::optional<int16_t> pitch) {
+	session().audition_press(y, row_target(clip, row, pitch));
+}
+
+void audition_resume(uint8_t y, project::ClipId clip, std::optional<project::NoteRowId> row,
+                     std::optional<int16_t> pitch) {
+	const bool edited = session().row_edited();
+	const bool horizontal_blocked = session().turns_blocked(services::TurnAxis::HORIZONTAL);
+	const bool vertical_blocked = session().turns_blocked(services::TurnAxis::VERTICAL);
+	session().audition_press(y, row_target(clip, row, pitch));
+	if (edited) {
+		session().mark_row_edited();
+	}
+	if (horizontal_blocked) {
+		session().block_turns(services::TurnAxis::HORIZONTAL);
+	}
+	if (vertical_blocked) {
+		session().block_turns(services::TurnAxis::VERTICAL);
+	}
+}
+
+void audition_release(uint8_t y) {
+	session().audition_release(y);
+}
+
+void end_auditions() {
+	session().end_auditions();
+}
+
+bool row_auditioned(uint8_t y) {
+	return y < kRows && session().auditioned_rows().test(y);
+}
+
+uint8_t auditioned_count() {
+	return static_cast<uint8_t>(session().auditioned_rows().count());
+}
+
+std::optional<uint8_t> selected_y() {
+	const std::optional<services::SelectedRow> selected = session().selected_row();
+	if (!selected.has_value()) {
+		return std::nullopt;
+	}
+	return selected->y;
+}
+
+void select_row(uint8_t y, project::ClipId clip, std::optional<project::NoteRowId> row, std::optional<int16_t> pitch) {
+	session().select_row(y, row_target(clip, row, pitch));
+}
+
+std::optional<uint8_t> row_velocity(uint8_t y) {
+	return session().row_velocity(y);
+}
+
+void set_row_velocity(uint8_t y, std::optional<uint8_t> velocity) {
+	session().set_row_velocity(y, velocity);
+}
+
+bool silent() {
+	return session().silent();
+}
+
+void set_silent(bool silent) {
+	session().set_silent(silent);
+}
+
+bool row_edited() {
+	return session().row_edited();
+}
+
+void mark_row_edited() {
+	session().mark_row_edited();
+}
+
+void start_blink() {
+	session().start_blink();
+}
+
+void stop_blink() {
+	session().stop_blink();
+}
+
+void toggle_flash() {
+	session().toggle_flash();
+}
+
+bool blinking() {
+	return session().blinking();
+}
+
+bool flash_on() {
+	return session().flash_on();
+}
+
+bool remember(const Press& press) {
+	return session().remember(to_session(press));
+}
+
+void forget_remembered() {
+	session().forget_remembered();
+}
+
+uint8_t remembered_count() {
+	return static_cast<uint8_t>(session().remembered().size());
+}
+
+std::optional<Press> remembered(uint8_t i) {
+	const std::span<const services::EditPress> kept = session().remembered();
+	if (i >= kept.size()) {
+		return std::nullopt;
+	}
+	return from_session(kept[i]);
 }
 
 uint32_t now_ms() {

@@ -99,11 +99,11 @@ using deluge::ui::test::note_edit::RealNoteSelectionGuard;
 
 namespace {
 
-/// @brief `instrumentClipView.lastAuditionedYDisplay` is real UI state a spec borrows and must give
+/// @brief The shell's note-edit session (the selected row among it) is real UI state a spec borrows and must give
 ///        back.
-struct RestoreLastAuditionedY {
-	int32_t saved = instrumentClipView.lastAuditionedYDisplay;
-	~RestoreLastAuditionedY() { instrumentClipView.lastAuditionedYDisplay = saved; }
+struct RestoreNoteEditSession {
+	deluge::ui::scenes::services::NoteEditSession saved = deluge::gui::ui::shared_note_edit_session();
+	~RestoreNoteEditSession() { deluge::gui::ui::shared_note_edit_session() = saved; }
 };
 
 /// @brief Close the undo action an example's committed edit opened, however it ends.
@@ -222,10 +222,10 @@ describe note_bridge_group("scenes::menu note bridge, installed via wireShellNot
 		deluge::ui::scenes::spec::UiStackGuard ui_guard;
 		deluge::ui::scenes::spec::GlobalGuestGuard guest_guard;
 		ActionLogGuard logs;
-		RestoreLastAuditionedY restore_y;
+		RestoreNoteEditSession restore_session;
 		RealNoteSelectionGuard guard; // the `display` and `currentPlaybackMode` seeds; no note is pressed
 		auto f = deluge::ui::scenes::spec::make_synth_song();
-		instrumentClipView.lastAuditionedYDisplay = 1;
+		instrumentClipView.select_display_row(1);
 		expect(open_note_mode_over_clip_view(f, menu::MenuContext::Root::NoteRowEditor)).to_be_true();
 
 		const menu::NoteBridge* bridge = menu::note_bridge();
@@ -239,11 +239,11 @@ describe note_bridge_group("scenes::menu note bridge, installed via wireShellNot
 	});
 
 	it("row_probability creates a note row on a non-kit clip at an auditioned y with none yet", _ {
-		RestoreLastAuditionedY restore_y;
+		RestoreNoteEditSession restore_session;
 		auto f = deluge::ui::scenes::spec::make_synth_song();
 		// A y with no row: `make_synth_song` places none at all, and nothing above this example has
 		// touched y 1.
-		instrumentClipView.lastAuditionedYDisplay = 1;
+		instrumentClipView.select_display_row(1);
 
 		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
@@ -265,10 +265,10 @@ describe note_bridge_group("scenes::menu note bridge, installed via wireShellNot
 	it("row_sequence_direction answers false on a KIT clip even though a drum's own row exists at "
 	   "that same y: without sequence::Direction::getIndividualNoteRow's "
 	   "non-kit test, this would read that DISPLAYED DRUM's row instead", _ {
-		RestoreLastAuditionedY restore_y;
+		RestoreNoteEditSession restore_session;
 		auto f = deluge::ui::scenes::spec::make_kit_song();
 		// `InstrumentClip::getNoteRowOnScreen`'s kit arm indexes `noteRows` at `yDisplay + yScroll`; `yScroll` is
-		// `uint8_t lastAuditionedYDisplay` (`gui/views/ instrument_clip_view.h`) added to a signed offset the
+		// the selected row's `uint8_t` pad row added to a signed offset the
 		// constructor derives from the song's root note (`InstrumentClip::InstrumentClip` in `instrument_clip.cpp`),
 		// which is not 0 and not something a `uint8_t` can cancel out (measured: 35 on this fixture's default song).
 		// Pinned to 0 instead, same as `song_fixture.h`'s own fixtures leave every other field it does not itself seed
@@ -277,7 +277,7 @@ describe note_bridge_group("scenes::menu note bridge, installed via wireShellNot
 		f.clip->yScroll = 0;
 		auto* drum = deluge::ui::scenes::spec::add_drum<GateDrum>(f);
 		(void)drum;
-		instrumentClipView.lastAuditionedYDisplay = 0;
+		instrumentClipView.select_display_row(0);
 
 		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);

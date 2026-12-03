@@ -259,12 +259,8 @@ inline constexpr std::array<uint8_t, 3> kKitRows{0, 1, 2};
 ///        (`ui_letter`), the automation view's editor while it is the root (`n` note, `p` param, `o` overview) and the
 ///        current clip by session index.
 [[nodiscard]] inline std::string ui_digest() {
-	uint32_t held = 0;
-	for (int32_t y = 0; y < kDisplayHeight; ++y) {
-		if (instrumentClipView.auditionPadIsPressed[y] != 0) {
-			held |= 1u << y;
-		}
-	}
+	const auto& session = deluge::gui::ui::shared_note_edit_session();
+	const uint32_t held = static_cast<uint32_t>(session.auditioned_rows().to_ulong());
 	char editor = '-';
 	if (getRootUI() == &automationView) {
 		editor = automationView.inNoteEditor() ? 'n' : automationView.inAutomationEditor() ? 'p' : 'o';
@@ -283,9 +279,8 @@ inline constexpr std::array<uint8_t, 3> kKitRows{0, 1, 2};
 			drum = std::format("{}", *selected->id());
 		}
 	}
-	return std::format("presses={} held={:02x} sel={} drum={} mode={:x} root={} ui={} auto={} clip={}",
-	                   deluge::gui::ui::shared_note_edit_session().count(), held,
-	                   instrumentClipView.lastAuditionedYDisplay, drum, currentUIMode, ui_letter(getRootUI()),
+	return std::format("presses={} held={:02x} sel={} drum={} mode={:x} root={} ui={} auto={} clip={}", session.count(),
+	                   held, InstrumentClipView::selected_row_y(), drum, currentUIMode, ui_letter(getRootUI()),
 	                   ui_letter(getCurrentUI()), editor, current);
 }
 
@@ -760,8 +755,10 @@ public:
 		deluge::gui::ui::clearMenuKitGlobalFx();
 		base_samples_ = AudioEngine::audioSampleTimer + kGapBetweenCasesMs * kSamplesPerMs;
 		AudioEngine::audioSampleTimer = base_samples_;
-		// The views' own latches (the press buffer, the auditions, the remembered targets, the automation view's
-		// selection and editor): fresh views, the automation view last, as static initialisation constructs them.
+		// The views' latches (the note-edit session's presses, auditions, selected row, blink and remembered targets,
+		// the automation view's selection and editor): a fresh session and fresh views, the automation view last, as
+		// static initialisation constructs them.
+		deluge::gui::ui::shared_note_edit_session().reset();
 		std::destroy_at(&instrumentClipView);
 		std::construct_at(&instrumentClipView);
 		std::destroy_at(&automationView);

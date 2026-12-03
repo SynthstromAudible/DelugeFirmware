@@ -20,7 +20,8 @@
 /// @file
 /// @brief The legacy clip views' way into the shell's one note-edit session (`shared_note_edit_session()`).
 ///
-/// The instrument clip view, the automation view and their editor layouts hold edit pads through these functions.
+/// The instrument clip view, the automation view and their editor layouts hold edit pads, audition rows, select a row
+/// and blink it, and keep the note editor's targets through these functions.
 /// The header names no `ui/scenes/` type, so the legacy views include it as they include any legacy header: `Press`
 /// and `Axis` mirror the session's `EditPress` and `TurnAxis`, and `note_edit_seam.cpp` holds them equal with
 /// `static_assert`s. Times are milliseconds on the shell's clock (`now_ms()`).
@@ -28,6 +29,7 @@
 #include "project/iterance.h"
 #include "project/note_address.h"
 #include "project/note_probability.h"
+#include "project/topology/ids.h"
 
 #include <cstdint>
 #include <optional>
@@ -94,6 +96,56 @@ void unblock_turns(Axis axis);
 void horizontal_released();
 /// @brief Whether the horizontal encoder's button has been up for @p ms; true when it has not been let go yet.
 [[nodiscard]] bool horizontal_quiet_for(uint32_t ms);
+
+/// @brief How many pad rows a clip shows: the rows auditions, row velocities and the selected row are kept over.
+inline constexpr uint8_t kRows = 8;
+
+/// @brief Row @p y's audition pad held, selecting the row on @p clip. Pass @p row for a row that has an id, or
+///        @p pitch for a melodic clip's pitch with no row; with neither (a row not bound to a record), the selection
+///        names the clip's row with the default id, which addresses no row. The first audition of a hold unblocks both
+///        axes and clears `row_edited()`.
+void audition_press(uint8_t y, project::ClipId clip, std::optional<project::NoteRowId> row,
+                    std::optional<int16_t> pitch);
+/// @brief Row @p y's audition pad held again after the view stopped it to change its drum or pitch: as
+///        `audition_press`, but the hold's turn blocks and `row_edited()` are as they were.
+void audition_resume(uint8_t y, project::ClipId clip, std::optional<project::NoteRowId> row,
+                     std::optional<int16_t> pitch);
+/// @brief Row @p y's audition pad let go. Its velocity is the caller's to clear (`set_row_velocity`).
+void audition_release(uint8_t y);
+/// @brief Let go of every audition pad.
+void end_auditions();
+[[nodiscard]] bool row_auditioned(uint8_t y);
+[[nodiscard]] uint8_t auditioned_count();
+/// @brief The selected row's pad row; none before a row is selected.
+[[nodiscard]] std::optional<uint8_t> selected_y();
+/// @brief Select a row without an audition; the arguments are `audition_press`'s.
+void select_row(uint8_t y, project::ClipId clip, std::optional<project::NoteRowId> row, std::optional<int16_t> pitch);
+/// @brief The velocity row @p y's audition sounds at; none while it is silent.
+[[nodiscard]] std::optional<uint8_t> row_velocity(uint8_t y);
+void set_row_velocity(uint8_t y, std::optional<uint8_t> velocity);
+/// @brief Whether the held auditions are silent (a shortcut or a sequenced row holds the pad without sounding it).
+[[nodiscard]] bool silent();
+void set_silent(bool silent);
+/// @brief Whether a row setting was edited since the auditions began (the sound editor's pad shortcuts then yield).
+[[nodiscard]] bool row_edited();
+void mark_row_edited();
+
+/// @brief The selected row's blink, on the note-row editors' timer: `start_blink` and `toggle_flash` each beat,
+///        `stop_blink` to end it with the flash off.
+void start_blink();
+void stop_blink();
+void toggle_flash();
+[[nodiscard]] bool blinking();
+[[nodiscard]] bool flash_on();
+
+/// @brief Keep @p press as a note-editor target once it is let go: one on the same row, place and kind replaces it,
+///        and with every slot kept and none matching it is not kept.
+/// @return Whether @p press is kept.
+bool remember(const Press& press);
+void forget_remembered();
+[[nodiscard]] uint8_t remembered_count();
+/// @brief The target kept at @p i; none past `remembered_count()`.
+[[nodiscard]] std::optional<Press> remembered(uint8_t i);
 
 /// @brief The shell's clock, in milliseconds (`shellRuntime().nowMs()`).
 [[nodiscard]] uint32_t now_ms();

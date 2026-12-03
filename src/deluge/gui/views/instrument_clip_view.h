@@ -51,6 +51,9 @@ namespace deluge::project {
 struct ParamNode;
 }
 using deluge::project::ParamNode;
+namespace deluge::gui {
+struct RandomizeRequest;
+}
 class ModelStackWithTimelineCounter;
 class ModelStackWithNoteRow;
 
@@ -102,6 +105,9 @@ public:
 	/// @return `DEALT_WITH` once the walk is asked for, or `NOT_DEALT_WITH` if no candidate row is eligible, which
 	///         falls through to a regular edit pad press, as when this gesture does not apply.
 	ActionResult potentiallyRandomizeDrumSamples();
+	/// @brief The Drum Randomizer's rows as the gesture snapshots them now on the current kit clip: AFFECT_ENTIRE, the
+	///        held auditions (from the note-edit session) and the selected drum.
+	[[nodiscard]] deluge::gui::RandomizeRequest randomize_request();
 	/// @brief Whether @p drum can be randomized at all: a SoundDrum whose first range has a holder naming a file.
 	///
 	/// Card-free, so the gesture can decide before any scan whether it will do anything; the walk asks it again of
@@ -177,8 +183,8 @@ public:
 	void recalculateColour(uint8_t yDisplay);
 	void reassessAllAuditionStatus();
 	void reassessAuditionStatus(uint8_t yDisplay);
-	uint8_t getVelocityForAudition(uint8_t yDisplay, uint32_t* sampleSyncLength);
-	uint8_t getNumNoteRowsAuditioning();
+	/// @return The velocity row @p yDisplay's audition should sound at; none for silence.
+	std::optional<uint8_t> getVelocityForAudition(uint8_t yDisplay, uint32_t* sampleSyncLength);
 	uint8_t oneNoteAuditioning();
 	void offsetNoteCodeAction(int32_t newOffset);
 	int32_t getYVisualFromYDisplay(int32_t yDisplay);
@@ -317,8 +323,6 @@ public:
 	}
 
 	CopiedParamAutomation copiedParamAutomation{};
-	// Sometimes the user will want to hold an audition pad without actually sounding the note, by holding an encoder
-	bool auditioningSilently{};
 	// Archaic leftover feature that users wouldn't let me get rid of
 	bool fileBrowserShouldNotPreview{};
 
@@ -326,14 +330,10 @@ public:
 	int16_t mpeMostRecentPressure{};
 	uint32_t mpeRecordLastUpdateTime{};
 
-	// made these public so they can be accessed by the automation clip view
-	uint8_t lastAuditionedVelocityOnScreen[kDisplayHeight]{}; // 255 seems to mean none
-	uint8_t auditionPadIsPressed[kDisplayHeight]{};
-	uint8_t lastAuditionedYDisplay{};
-	// Because in this case we can assume that if they press a main pad while auditioning, they're not intending to do
-	// that shortcut into the SoundEditor!
-	bool editedAnyPerNoteRowStuffSinceAuditioningBegan{};
-	// made these public so they can be accessed by the automation clip view
+	/// @brief The selected row's pad row: row 0 before any row is selected.
+	[[nodiscard]] static uint8_t selected_row_y();
+	/// @brief Select pad row @p y of the current clip without auditioning it.
+	void select_display_row(uint8_t y);
 
 	// ui
 	UIType getUIType() override { return UIType::INSTRUMENT_CLIP; }
@@ -349,7 +349,8 @@ public:
 	// note editor
 	bool enterNoteEditor();
 	NoteEditTargets get_note_edit_targets();
-	/// @brief Put @p targets back where `get_note_edit_targets()` copied them from.
+	/// @brief Put the held presses in @p targets back where `get_note_edit_targets()` copied them from; a remembered
+	///        target is read from its notes each time.
 	void store_note_edit_targets(const NoteEditTargets& targets);
 	void exitNoteEditor();
 	void handleNoteEditorEditPadAction(int32_t x, int32_t y, int32_t on);
@@ -420,8 +421,6 @@ public:
 	// blink selected note row
 	void blinkSelectedNoteRow(int32_t whichMainRows = 0);
 	void resetSelectedNoteRowBlinking();
-	bool noteRowFlashOn;
-	bool noteRowBlinking;
 
 	const char* getFillString(uint8_t fill);
 
@@ -478,13 +477,9 @@ private:
 	Note* get_remembered_note(int32_t selection_index = -1);
 	ModelStackWithNoteRow* get_note_edit_row(ModelStackWithTimelineCounter* model_stack, const NoteEditTargets& targets,
 	                                         uint8_t slot);
-	std::array<deluge::gui::ui::note_edit::Press, deluge::gui::ui::note_edit::kSlots> remembered_notes{};
-	/// The rows the remembered presses are on, by address: a row keeps its remembered press across a move.
-	std::optional<deluge::project::NoteRowAddress> remembered_rows[kEditPadPressBufferSize]{};
 	/// @brief The current clip's row the remembered press @p selection_index is on, and its place there; nullptr when
 	///        the clip no longer holds it.
 	NoteRow* remembered_row(int32_t selection_index, int32_t* place = nullptr);
-	int32_t remembered_note_count = 0;
 
 	// note editor selected note pulsing
 	void render_selected_note_pulse(uint32_t which_rows, RGB image[][kDisplayWidth + kSideBarWidth]);

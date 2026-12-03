@@ -168,7 +168,7 @@ Drum* RandomizeDrums::nextRow() {
 	if (r.auditioning) {
 		while (cursor_ < kDisplayHeight) {
 			const int32_t y = cursor_++;
-			if (!r.auditionPadIsPressed[y]) {
+			if (!r.auditioned[y]) {
 				continue;
 			}
 			NoteRow* row = r.instrumentClip->getNoteRowOnScreen(y, currentSong);

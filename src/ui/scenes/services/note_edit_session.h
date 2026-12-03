@@ -140,6 +140,10 @@ public:
 	/// @{
 	/// @brief Keep the held presses as the note editor's targets.
 	void remember_presses();
+	/// @brief Keep @p press as a target too. A kept target on the same row, at the same place and of the same kind is
+	///        replaced by it; with every slot kept and none matching, @p press is not kept.
+	/// @return Whether @p press is kept.
+	bool remember(const EditPress& press);
 	void forget_remembered();
 	[[nodiscard]] std::span<const EditPress> remembered() const;
 	/// @brief The held presses' notes, or the remembered ones when none is held.

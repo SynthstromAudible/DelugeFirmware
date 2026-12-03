@@ -22,8 +22,9 @@
 #include "gui/ui/shell_pad_forward.h"
 
 #include "base/notify/notice_queue.h"
-#include "definitions_cxx.hpp"            // kDisplayWidth, the same include sound_editor.cpp itself uses
-#include "extern.h"                       // picFirmwareVersion
+#include "definitions_cxx.hpp" // kDisplayWidth, the same include sound_editor.cpp itself uses
+#include "extern.h"            // picFirmwareVersion
+#include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_action_dispatch.h" // closePortedMenu()
 #include "gui/ui/shell_note_mode.h"       // activeNoteMode(), noteModeLegacyCalls()
 #include "gui/ui/ui.h"                    // getRootUI(), currentUIMode, UI_MODE_NONE
@@ -239,7 +240,7 @@ bool takeSequenceDirectionShortcut(int32_t x, int32_t y) {
 	const Clip* clip = getCurrentClip();
 	if (clip == nullptr || clip->type != ClipType::INSTRUMENT || getRootUI() == &automationView
 	    || runtimeFeatureSettings.get(RuntimeFeatureSettingType::HorizontalMenus) != RuntimeFeatureStateToggle::On
-	    || instrumentClipView.getNumNoteRowsAuditioning() != 1) {
+	    || deluge::gui::ui::note_edit::auditioned_count() != 1) {
 		return false;
 	}
 	const deluge::ui::scenes::menu::MenuContext& ctx = scene.menu_context();

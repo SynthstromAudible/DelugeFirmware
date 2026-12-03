@@ -232,6 +232,17 @@ void NoteEditSession::remember_presses() {
 	}
 }
 
+bool NoteEditSession::remember(const EditPress& press) {
+	const auto same_target = [&press](const EditPress& kept) {
+		return kept.row == press.row && kept.pos == press.pos && kept.length == press.length && kept.kind == press.kind;
+	};
+	if (const auto kept = std::ranges::find_if(remembered_, same_target); kept != remembered_.end()) {
+		*kept = press;
+		return true;
+	}
+	return remembered_.push_back(press); // refused when every slot is kept
+}
+
 void NoteEditSession::forget_remembered() {
 	remembered_.clear();
 }

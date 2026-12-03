@@ -186,6 +186,28 @@ describe note_edit_audition("services::NoteEditSession audition and targets", ${
 		expect(s.note_targets().empty()).to_be_true();
 	});
 
+	it("remembers one press at a time, a press on the same target replacing its own, none past the slots", _ {
+		NoteEditSession s;
+		expect(s.remember(note(2, 1, 0))).to_be_true();
+		expect(s.remember(note(5, 3, 0))).to_be_true();
+		auto again = note(2, 1, 0);
+		again.velocity = 40;
+		expect(s.remember(again)).to_be_true();
+		expect(s.remembered().size()).to_equal(size_t{2});
+		expect(s.remembered()[0].velocity).to_equal(uint8_t{40});
+		auto square = note(2, 1, 0);
+		square.kind = PressKind::BLURRED_SQUARE;
+		expect(s.remember(square)).to_be_true();
+		expect(s.remembered().size()).to_equal(size_t{3});
+		for (uint8_t x = 8; s.remembered().size() < kMaxEditPresses; ++x) {
+			expect(s.remember(note(x, 0, 0))).to_be_true();
+		}
+		expect(s.remember(note(15, 7, 0))).to_be_false();
+		expect(s.remember(again)).to_be_true();
+		expect(s.remembered().size()).to_equal(kMaxEditPresses);
+		expect(s.remembered().back().x).not_().to_equal(uint8_t{15});
+	});
+
 	it("targets every note of a blurred square", _ {
 		NoteEditSession s;
 		auto p = note(0, 0, 0);

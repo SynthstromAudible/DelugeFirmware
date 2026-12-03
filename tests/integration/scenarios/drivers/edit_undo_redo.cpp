@@ -2360,7 +2360,7 @@ void kitRowGesturesTarget(Song* song) {
 	                               deluge::project::DocDrum{.drum_type = DrumType::GATE, .channel = 3}};
 	check(deluge::edits::apply(ctx, spare, nullptr) == Error::NONE && spare.id(), "row-flip: a spare drum");
 	const Drum* before = clip->noteRows[0].drum;
-	instrumentClipView.lastAuditionedYDisplay = static_cast<uint8_t>(-clip->yScroll);
+	instrumentClipView.select_display_row(static_cast<uint8_t>(-clip->yScroll));
 	if (clip->yScroll <= 0 && spare.id()) {
 		instrumentClipView.offsetNoteCodeAction(1);
 		const Drum* after = clip->noteRows[0].drum;

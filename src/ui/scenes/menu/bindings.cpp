@@ -650,7 +650,7 @@ void write_sequence_direction(const MenuContext& ctx, int32_t value) {
 	// `set_row_sequence_direction` resolve the row a second time (rather than threading the first
 	// resolution through) is safe because `NoteBridge`'s row resolution is idempotent: on a non-kit
 	// clip with no row yet, both calls reach the identical `createNoteRowForYDisplay` at the same
-	// `lastAuditionedYDisplay` (`shell_note_bridge.cpp`'s `noteRowForSequenceDirection`), and the
+	// selected row (`shell_note_bridge.cpp`'s `noteRowForSequenceDirection`), and the
 	// second call finds the row the first one already created rather than making another.
 	int32_t existing = 0;
 	if (note_row_bridge_direction(ctx,

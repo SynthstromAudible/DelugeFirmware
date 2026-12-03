@@ -73,12 +73,12 @@ void AutomationEditorLayoutNote::renderNoteEditorDisplay(deluge::hid::display::o
 	ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
 	bool isKit = outputType == OutputType::KIT;
 
-	ModelStackWithNoteRow* modelStackWithNoteRow = clip->getNoteRowOnScreen(instrumentClipView.lastAuditionedYDisplay,
+	ModelStackWithNoteRow* modelStackWithNoteRow = clip->getNoteRowOnScreen(InstrumentClipView::selected_row_y(),
 	                                                                        modelStack); // don't create
 	if (!modelStackWithNoteRow->getNoteRowAllowNull()) {
 		if (!isKit) {
 			modelStackWithNoteRow =
-			    instrumentClipView.createNoteRowForYDisplay(modelStack, instrumentClipView.lastAuditionedYDisplay);
+			    instrumentClipView.createNoteRowForYDisplay(modelStack, InstrumentClipView::selected_row_y());
 		}
 	}
 
@@ -132,7 +132,7 @@ void AutomationEditorLayoutNote::noteEditPadAction(ModelStackWithNoteRow* modelS
 
 // call instrument clip view edit pad action function to process pad press actions
 void AutomationEditorLayoutNote::recordNoteEditPadAction(int32_t x, int32_t velocity) {
-	instrumentClipView.editPadAction(velocity, instrumentClipView.lastAuditionedYDisplay, x,
+	instrumentClipView.editPadAction(velocity, InstrumentClipView::selected_row_y(), x,
 	                                 currentSong->persistentView.xZoom[NAVIGATION_CLIP]);
 }
 

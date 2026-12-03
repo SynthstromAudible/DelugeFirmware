@@ -23,6 +23,7 @@
 #include "storage/audio/latest_sample_load.h"
 
 #include <array>
+#include <bitset>
 #include <cstdint>
 #include <string>
 
@@ -42,10 +43,10 @@ namespace deluge::gui {
 struct RandomizeRequest {
 	Kit* kit = nullptr;
 	InstrumentClip* instrumentClip = nullptr;
-	bool randomizeAll = false; ///< AFFECT_ENTIRE held: every unmuted row that has notes.
-	bool auditioning = false;  ///< Audition pads held: the rows under them.
-	std::array<uint8_t, kDisplayHeight> auditionPadIsPressed{};
-	Drum* selectedDrum = nullptr; ///< Neither: just this drum.
+	bool randomizeAll = false;                ///< AFFECT_ENTIRE held: every unmuted row that has notes.
+	bool auditioning = false;                 ///< Audition pads held: the rows under them.
+	std::bitset<kDisplayHeight> auditioned{}; ///< The pad rows whose audition is held, from the note-edit session.
+	Drum* selectedDrum = nullptr;             ///< Neither: just this drum.
 };
 
 /// @brief The Drum Randomizer: each chosen row's drum lands on a random audio file from the folder its sample sits in.

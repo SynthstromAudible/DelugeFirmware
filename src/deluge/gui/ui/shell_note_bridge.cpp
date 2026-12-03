@@ -175,7 +175,7 @@ bool row_auditioning() {
 ///        row on a non-kit clip when none exists yet.
 ModelStackWithNoteRow* individualNoteRow(ModelStackWithTimelineCounter* modelStack) {
 	auto* clip = static_cast<InstrumentClip*>(modelStack->getTimelineCounter());
-	ModelStackWithNoteRow* modelStackWithNoteRow = clip->getNoteRowOnScreen(instrumentClipView.lastAuditionedYDisplay,
+	ModelStackWithNoteRow* modelStackWithNoteRow = clip->getNoteRowOnScreen(InstrumentClipView::selected_row_y(),
 	                                                                        modelStack); // don't create
 
 	bool isKit = clip->output->type == OutputType::KIT;
@@ -183,7 +183,7 @@ ModelStackWithNoteRow* individualNoteRow(ModelStackWithTimelineCounter* modelSta
 	if (!isKit) {
 		if (!modelStackWithNoteRow->getNoteRowAllowNull()) { // if note row doesn't exist yet, create it
 			modelStackWithNoteRow =
-			    instrumentClipView.createNoteRowForYDisplay(modelStack, instrumentClipView.lastAuditionedYDisplay);
+			    instrumentClipView.createNoteRowForYDisplay(modelStack, InstrumentClipView::selected_row_y());
 		}
 	}
 
@@ -265,7 +265,7 @@ void adjust_row_fill(int32_t offset) {
 ///        purpose:
 ///          * Its `else if` test, `clip->output->type != OutputType::KIT`, IS transcribed below --
 ///            without it a kit clip would fall into this arm and read/create whatever DRUM's row
-///            happens to be displayed at `lastAuditionedYDisplay`, which is not what legacy's kit
+///            happens to be displayed at the selected row, which is not what legacy's kit
 ///            arm (keyed on `kit->selected_drum()`) or its final fallback (`return modelStack->addNoteRow(0, nullptr)`)
 ///            do. Both of those are `bindings.h`'s `read_sequence_direction`/`write_sequence_direction`'s concern, not
 ///            this bridge's -- a kit clip here answers "no row".
@@ -280,10 +280,10 @@ ModelStackWithNoteRow* noteRowForSequenceDirection(ModelStackWithTimelineCounter
 		return modelStack->addNoteRow(0, nullptr); // no row -- legacy's kit arm is not this bridge's concern
 	}
 	ModelStackWithNoteRow* modelStackWithNoteRow =
-	    clip->getNoteRowOnScreen(instrumentClipView.lastAuditionedYDisplay, modelStack);
+	    clip->getNoteRowOnScreen(InstrumentClipView::selected_row_y(), modelStack);
 	if (!modelStackWithNoteRow->getNoteRowAllowNull()) { // if note row doesn't exist yet, create it
 		modelStackWithNoteRow =
-		    instrumentClipView.createNoteRowForYDisplay(modelStack, instrumentClipView.lastAuditionedYDisplay);
+		    instrumentClipView.createNoteRowForYDisplay(modelStack, InstrumentClipView::selected_row_y());
 	}
 	return modelStackWithNoteRow;
 }
