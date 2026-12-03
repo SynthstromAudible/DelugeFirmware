@@ -252,6 +252,18 @@ std::vector<LedgerCase> cases() {
 			add("note_editor_blurred " + n, G::NOTE_EDITOR, k,
 			    select(zoom_out(s).down(1, r.r0)).turn(EncoderRole::Select, 2).up(1, r.r0).tap(ButtonId::Back));
 		}
+		{
+			// A blurred square holding its row's last notes: a note placed beside the third row's one note, zoomed out
+			// so the two share a square. Two Select turns on it held (the second edits their probability), then their
+			// velocity turned in the note editor.
+			Steps s;
+			add("note_editor_blurred_last_notes " + n, G::NOTE_EDITOR, k,
+			    select(
+			        zoom_out(s.pad(8, r.r2)).down(4, r.r2).turn(EncoderRole::Select, -1).turn(EncoderRole::Select, -1))
+			        .turn(EncoderRole::Select, 2)
+			        .up(4, r.r2)
+			        .tap(ButtonId::Back));
+		}
 
 		// The menu's note-row editor, as `n01-note-edit-row` plays it, and the selected row's blink there.
 		add("row_editor_direction " + n, G::ROW_EDITOR, k,
@@ -530,8 +542,8 @@ std::vector<LedgerCase> cases() {
 		               .start = s});
 	}
 
-	// QN2: an empty pitch's note-row editor opened, each leaf read, and left with BACK; the digest's row count says
-	// whether the read made the row.
+	// An empty pitch's note-row editor opened, each leaf read, and left with BACK. The editor's entry makes the pitch's
+	// row, as main's does; the digest's row count shows the reads make no other.
 	add("qn2_empty_pitch_row_editor", G::QN, K::SYNTH,
 	    select(Steps{}.down(kAudition, 7))
 	        .tap(ButtonId::Kit)
@@ -582,9 +594,9 @@ std::vector<LedgerCase> cases() {
 
 /// @brief A seeded walk over the clip view's note editing: edit and audition pads, the mute column, the three
 ///        encoders with and without Y held, SELECT, BACK, CLIP (into the automation view and back), SHIFT, AFFECT
-///        ENTIRE and PLAY, and waits past the hold time. Zoom is left out: a Select turn on a blurred square holding
-///        its row's last notes indexes past the row's notes in `adjustVelocity`. Every pad and button pressed is let go
-///        later in the walk or at its end.
+///        ENTIRE and PLAY, and waits past the hold time. Zoom is left out: the walks were frozen without it, and the
+///        zoomed-out squares have their own cases. Every pad and button pressed is let go later in the walk or at its
+///        end.
 std::vector<diff::Step> walk(uint32_t seed, size_t length, const Rows& rows) {
 	uint32_t state = seed * 2654435761u + 1;
 	auto next = [&](uint32_t n) {

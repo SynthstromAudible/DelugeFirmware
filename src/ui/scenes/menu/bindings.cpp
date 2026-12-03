@@ -67,8 +67,8 @@
 #include "ui/scenes/bind/slot_reader.h"
 
 #include "ui/scenes/menu/context.h"
-#include "ui/scenes/menu/note_bridge.h"
 #include "ui/scenes/profile.h"
+#include "ui/scenes/services/note_edit_session.h"
 
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h" // a device setting's "restart to apply"
@@ -79,6 +79,8 @@
 #include <array>
 #include <cstdint>
 #include <cstdio>
+#include <optional>
+#include <variant>
 
 namespace deluge::ui::scenes::menu::bindings {
 
@@ -610,10 +612,25 @@ bool has_instrument_clip(const MenuContext& ctx) {
 // gated as legacy gates it by `soundEditor.selectedNoteRow` -- `MenuContext::selected_note_row`. Under
 // `Root::NoteRowEditor` the latch is always true: `InstrumentClipView::enterNoteRowEditor` (`instrument_clip_view.cpp`)
 // opens only with one row auditioning, and the editor's sidebar arm never ends that mode while it stays open
-// (`InstrumentClipView::handleNoteRowEditorPadAction`), so the root answers for it.
-bool note_row_bridge_direction(const MenuContext& ctx, int32_t* value) {
-	return (ctx.root == MenuContext::Root::NoteRowEditor || ctx.selected_note_row) && !ctx.is_kit
-	       && note_bridge() != nullptr && note_bridge()->row_sequence_direction(value);
+// (`InstrumentClipView::handleNoteRowEditorPadAction`), so the root answers for it. The row is the session's selected
+// row; none outside the arm.
+std::optional<deluge::project::RowTarget> direction_row(const MenuContext& ctx) {
+	if (!(ctx.root == MenuContext::Root::NoteRowEditor || ctx.selected_note_row) || ctx.is_kit
+	    || ctx.ports.note_session == nullptr || ctx.ports.note_edits == nullptr) {
+		return std::nullopt;
+	}
+	const std::optional<deluge::ui::scenes::services::SelectedRow> selected = ctx.ports.note_session->selected_row();
+	return selected.has_value() ? std::optional{selected->row} : std::nullopt;
+}
+
+/// @brief @p row's play direction: a melodic pitch with no row yet shows the one its row will start with; none for a
+///        row the song does not hold.
+std::optional<deluge::project::SequenceDirection> direction_of(const MenuContext& ctx,
+                                                               const deluge::project::RowTarget& row) {
+	if (std::holds_alternative<deluge::project::PitchRow>(row)) {
+		return deluge::project::SequenceDirection::OBEY_PARENT;
+	}
+	return ctx.ports.note_edits->row_direction(row);
 }
 
 } // namespace
@@ -622,13 +639,14 @@ int32_t read_sequence_direction(const MenuContext& ctx, bool* from_note_row) {
 	if (from_note_row != nullptr) {
 		*from_note_row = false;
 	}
-	int32_t bridged = 0;
-	if (note_row_bridge_direction(ctx,
-	                              &bridged)) { // `Direction::readCurrentValue`'s note-row arm, through `NoteBridge`
-		if (from_note_row != nullptr) {
-			*from_note_row = true;
+	// `Direction::readCurrentValue`'s note-row arm
+	if (const std::optional<deluge::project::RowTarget> row = direction_row(ctx)) {
+		if (const std::optional<deluge::project::SequenceDirection> direction = direction_of(ctx, *row)) {
+			if (from_note_row != nullptr) {
+				*from_note_row = true;
+			}
+			return static_cast<int32_t>(*direction);
 		}
-		return bridged;
 	}
 	if (!has_instrument_clip(ctx)) {
 		return 0;
@@ -643,19 +661,9 @@ int32_t read_sequence_direction(const MenuContext& ctx, bool* from_note_row) {
 }
 
 void write_sequence_direction(const MenuContext& ctx, int32_t value) {
-	// This call is the GATE, not a redundant resolve-then-resolve-again --
-	// `note_row_bridge_direction` answering `false` (no row, or not this root/clip shape) is exactly
-	// what sends the write down to the kit-row arm and clip fallback below instead, so the value it
-	// reads back is never used, only whether it answered at all. Calling it here and then having
-	// `set_row_sequence_direction` resolve the row a second time (rather than threading the first
-	// resolution through) is safe because `NoteBridge`'s row resolution is idempotent: on a non-kit
-	// clip with no row yet, both calls reach the identical `createNoteRowForYDisplay` at the same
-	// selected row (`shell_note_bridge.cpp`'s `noteRowForSequenceDirection`), and the
-	// second call finds the row the first one already created rather than making another.
-	int32_t existing = 0;
-	if (note_row_bridge_direction(ctx,
-	                              &existing)) { // `Direction::writeCurrentValue`'s note-row arm, through `NoteBridge`
-		note_bridge()->set_row_sequence_direction(value);
+	// `Direction::writeCurrentValue`'s note-row arm: the selected row, made first for a pitch with none yet.
+	if (const std::optional<deluge::project::RowTarget> row = direction_row(ctx)) {
+		ctx.ports.note_edits->set_row_direction(*row, static_cast<deluge::project::SequenceDirection>(value));
 		deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
 		return;
 	}

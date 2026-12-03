@@ -79,7 +79,6 @@
 #include "storage/storage_manager.h"
 #include "util/menu_entry.h"
 
-#include "support/fake_note_bridge.h"
 #include "support/host_flash.h"
 #include "support/known_differences.h"
 #include "support/menu_engine.h"
@@ -1411,9 +1410,8 @@ describe tables_3_chaining("scenes::menu settings and other roots tables: select
 		// under every one of the ten root fixtures' contexts (plus the CV one), which between them
 		// vary kit-row-ness, output type and `source_index` -- the three facts the shipped hooks
 		// actually branch on. Cheap enough to be whole-tree rather than per-example.
-		// The note-row hooks ask the note bridge, and the real one reads the current clip, which these
-		// contexts do not install; without a bridge they answer their defaults.
-		const spec::NoNoteBridge no_bridge;
+		// The note leaves' hooks read the note-edit session through the note port, and the app's reads the current
+		// clip, which these contexts do not install; without either they answer their defaults.
 		std::vector<const Node*> stack(nodes::kAllRoots.begin(), nodes::kAllRoots.end());
 		std::set<const Node*> seen;
 		std::vector<MenuContext> contexts;
@@ -1428,6 +1426,11 @@ describe tables_3_chaining("scenes::menu settings and other roots tables: select
 			MenuContext ctx = roots().back().ctx;
 			ctx.source_index = static_cast<int8_t>(which);
 			contexts.push_back(ctx);
+		}
+
+		for (MenuContext& ctx : contexts) {
+			ctx.ports.note_edits = nullptr;
+			ctx.ports.note_session = nullptr;
 		}
 
 		size_t chaining_nodes = 0;

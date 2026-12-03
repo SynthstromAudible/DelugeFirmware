@@ -232,18 +232,6 @@ LEGACY_PORT_SEAMS = (
     "src/deluge/gui/ui/menu_view_of.h",
     "src/deluge/gui/ui/menu_view_of.cpp",
     "src/deluge/gui/ui/menu_entry.cpp",
-    # The note bridge's installer. `src/ui/scenes` may include `model/**`
-    # (`src/ui/scenes/CMakeLists.txt`), so `Note`/`NoteRow` are not what earns this file its place
-    # here -- it is `gui/views/instrument_clip_view.h`, which `src/ui/scenes` may NOT include. This is the
-    # side of the wall that gets to name `instrumentClipView` itself, the same reason `shell_pad_forward.cpp`
-    # above gets to name `instrumentClipView`/`keyboardScreen`/`performanceView`. It names
-    # `deluge::ui::scenes::menu::NoteBridge` and `deluge::ui::scenes::menu::set_note_bridge`
-    # (`ui/scenes/menu/note_bridge.h`) to install the function pointers those legacy names sit behind.
-    # Its HEADER (`shell_note_bridge.h`) is deliberately NOT listed: it names no `ui/scenes/` type,
-    # only the no-arguments `wireShellNoteBridge()` that installs the bridge, so this seam too is
-    # one translation unit wide -- exactly the line `browser_host.h` and
-    # `shell_pad_forward.h` draw above.
-    "src/deluge/gui/ui/shell_note_bridge.cpp",
     # The note modes' routing through the guest. It names
     # `deluge::ui::scenes::menu_scene()` (`ui/scenes/registry.h`) and reads its `menu_context().root`
     # (`ui/scenes/menu/menu_scene.h`), and walks `shellHostUI`'s `deluge::ui::shell::SceneStack` for the
@@ -272,7 +260,7 @@ LEGACY_PORT_SEAMS = (
     # in `notify_drain.cpp` (not a seam, and it should stay one). Its HEADER
     # (`shell_notification_sink.h`) is deliberately NOT listed: it names no `ui/shell/` type, only the
     # no-arguments `wireShellNotificationSink()`, so this seam too is one translation unit wide --
-    # exactly the line `shell_note_bridge.h` draws above.
+    # exactly the line `browser_host.h` draws above.
     "src/deluge/gui/ui/shell_notification_sink.cpp",
     # The root views' gold knobs: the root's `KnobPresentation` over the legacy display, `indicator_leds` and `view`,
     # and the three `UI` hooks' forward into the shell's `ModKnobs`. It names the knobs and their port because it

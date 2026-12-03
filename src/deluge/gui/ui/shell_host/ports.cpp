@@ -1,6 +1,7 @@
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "board_config.h"
+#include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "model/edits/edit.h"
 #include "model/song/song.h"
@@ -14,9 +15,9 @@
 
 namespace deluge::gui::shell_host {
 
-const ui::scenes::bind::Ports& host_ports() {
+const deluge::ui::scenes::bind::Ports& host_ports() {
 	// Only the UI tier reads it, so it sits in SDRAM, off the audio tier's SRAM budget.
-	PLACE_SDRAM_BSS static const ui::scenes::bind::Ports ports{
+	PLACE_SDRAM_BSS static const deluge::ui::scenes::bind::Ports ports{
 	    .audio = &gui::shell_host::audio_facts(),
 	    .card = &gui::shell_host::card_facts(),
 	    .ui = &gui::shell_host::ui_facts(),
@@ -64,6 +65,8 @@ const ui::scenes::bind::Ports& host_ports() {
 	    .session_edits = &gui::shell_host::session_edits(),
 	    .track_edits = &gui::shell_host::track_edits(),
 	    .session_menus = &gui::shell_host::session_menus(),
+	    .note_edits = &gui::shell_host::note_edits(),
+	    .note_session = &gui::ui::shared_note_edit_session(),
 	};
 	return ports;
 }

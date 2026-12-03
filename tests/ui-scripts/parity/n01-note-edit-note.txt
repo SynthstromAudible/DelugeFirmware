@@ -4,7 +4,8 @@
 # are turned with the Select encoder, iterance through its presets into CUSTOM (SELECT enters the custom page, BACK
 # leaves it) and back to OFF, and fill toggled. The pad's release leaves the editor on the remembered note, which a turn
 # then edits. After BACK, X held + Horizontal zooms out so the two side-by-side notes share one square: held, the
-# blurred square opens the editor too. Every snapshot has a 1 s window.
+# blurred square opens the editor too; it holds its row's last notes, so the velocity turn there walks to the row's
+# end. Every snapshot has a 1 s window.
 # card: content/bare.img
 100   snapshot boot
 1200  pad 2 1 down
@@ -19,8 +20,6 @@
 2440  pad 8 6 up
 2700  pad 9 6 down
 2740  pad 9 6 up
-3000  pad 14 6 down
-3040  pad 14 6 up
 4300  snapshot notes
 5400  pad 5 3 down
 6700  snapshot held

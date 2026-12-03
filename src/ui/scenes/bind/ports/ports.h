@@ -25,6 +25,7 @@
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/midi_devices.h"
 #include "ui/scenes/bind/ports/midi_feedback.h"
+#include "ui/scenes/bind/ports/note_edits.h"
 #include "ui/scenes/bind/ports/pattern_load.h"
 #include "ui/scenes/bind/ports/performance_layouts.h"
 #include "ui/scenes/bind/ports/performance_params.h"
@@ -51,6 +52,10 @@
 #include "ui/scenes/bind/ports/view_actions.h"
 #include "ui/scenes/bind/ports/waveforms.h"
 #include "ui/scenes/bind/ports/write_sink.h"
+
+namespace deluge::ui::scenes::services {
+class NoteEditSession;
+}
 
 namespace deluge::ui::scenes::bind {
 
@@ -105,6 +110,10 @@ struct Ports {
 	SessionEdits* session_edits{nullptr};             ///< the session's clip creation, cloning, removal and conversion
 	TrackEdits* track_edits{nullptr};                 ///< a track's type, preset and colour
 	SessionMenus* session_menus{nullptr};             ///< the session's clip menus' actions
+	NoteEdits* note_edits{nullptr};                   ///< a note's and a row's own params
+	/// @brief The shell's one note-edit session. Not a port: the shared state every note surface reads and writes,
+	///        which the host owns and hands every scene with the ports.
+	services::NoteEditSession* note_session{nullptr};
 	/// @brief Whether every port the bind dispatch reads (audio, sound, tracks and controls) is present.
 	/// @return True when all four are non-null.
 	[[nodiscard]] bool has_bind_ports() const {

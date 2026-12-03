@@ -311,12 +311,15 @@ doEndMidiLearnPressSession:
 
 			// If note(s) pressed, adjust note fill
 			if (on && (currentUIMode == UI_MODE_NOTES_PRESSED || deluge::gui::ui::note_edit::count() > 0)) {
-				instrumentClipView.adjustNoteFillWithOffset(1);
+				deluge::gui::shell_host::changeNotes(deluge::gui::ui::note_edit::note_targets(),
+				                                     {.param = deluge::project::NoteParam::FILL, .offset = 1});
 				return ActionResult::DEALT_WITH;
 			}
 			// If audition pad pressed, adjust note row fill
 			else if (on && (currentUIMode == UI_MODE_AUDITIONING)) {
-				instrumentClipView.setNoteRowFillWithOffset(1);
+				if (const std::optional<deluge::project::RowTarget> row = deluge::gui::ui::note_edit::selected_row()) {
+					deluge::gui::shell_host::changeRow(*row, {.param = deluge::project::RowParam::FILL, .offset = 1});
+				}
 				return ActionResult::DEALT_WITH;
 			}
 			// Otherwise toggle fill mode

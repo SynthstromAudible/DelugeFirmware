@@ -26,8 +26,10 @@
 /// and `Axis` mirror the session's `EditPress` and `TurnAxis`, and `note_edit_seam.cpp` holds them equal with
 /// `static_assert`s. Times are milliseconds on the shell's clock (`now_ms()`).
 
+#include "base/fixed_vector.h"
 #include "project/iterance.h"
 #include "project/note_address.h"
+#include "project/note_params.h"
 #include "project/note_probability.h"
 #include "project/topology/ids.h"
 
@@ -121,6 +123,8 @@ void end_auditions();
 [[nodiscard]] uint8_t auditioned_count();
 /// @brief The selected row's pad row; none before a row is selected.
 [[nodiscard]] std::optional<uint8_t> selected_y();
+/// @brief The selected row: its row, or a melodic pitch with no row yet; none before a row is selected.
+[[nodiscard]] std::optional<project::RowTarget> selected_row();
 /// @brief Select a row without an audition; the arguments are `audition_press`'s.
 void select_row(uint8_t y, project::ClipId clip, std::optional<project::NoteRowId> row, std::optional<int16_t> pitch);
 /// @brief The velocity row @p y's audition sounds at; none while it is silent.
@@ -149,6 +153,8 @@ void forget_remembered();
 [[nodiscard]] uint8_t remembered_count();
 /// @brief The target kept at @p i; none past `remembered_count()`.
 [[nodiscard]] std::optional<Press> remembered(uint8_t i);
+/// @brief The notes a note edit acts on: the held presses', in slot order, or the kept targets' with none held.
+[[nodiscard]] base::FixedVector<project::NoteSpan, kSlots> note_targets();
 
 /// @brief The shell's clock, in milliseconds (`shellRuntime().nowMs()`).
 [[nodiscard]] uint32_t now_ms();

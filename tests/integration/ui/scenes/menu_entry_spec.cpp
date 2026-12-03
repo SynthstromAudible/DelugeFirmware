@@ -54,7 +54,6 @@
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host_ui.h"
-#include "gui/ui/shell_note_bridge.h"
 #include "gui/ui/ui.h"
 #include "util/menu_entry.h"
 #include "util/sound_menu_open.h"
@@ -1082,9 +1081,6 @@ struct HeldPadInAutomation {
 } // namespace
 
 describe menu_entry_automation_notes("site 7 under UI_MODE_NOTES_PRESSED: what setup(clip) infers", $ {
-	// The note leaves read through the note bridge, which boot wires (`deluge/deluge.cpp`) and this binary does not.
-	before_all([] { deluge::gui::ui::wireShellNoteBridge(); });
-
 	it("opens the note editor on an instrument clip, wiping the undo log as setup() does with no item", _ {
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		HeldPadInAutomation held;
@@ -1887,7 +1883,6 @@ describe menu_entry_shortcut_whole("site 9: the port answers the press whole, an
 	it("an audition pad and the sequence-direction pad open the note-row editor on PLAY DIRECTION from a closed menu", _ {
 		const spec::ShortcutLayout pinned_v3{deluge::project::ShortcutsVersion::V3}; // the layout the lookups name
 		// `noteRowEditorRootMenu.focusChild(&sequenceDirectionMenu)`, then `enterNoteRowEditor`.
-		deluge::gui::ui::wireShellNoteBridge();
 		HorizontalMenusGuard horizontal{RuntimeFeatureStateToggle::On};
 		RootUIGuard root_guard;
 		deluge::ui::scenes::spec::UiModeGuard mode;
@@ -1907,7 +1902,6 @@ describe menu_entry_shortcut_whole("site 9: the port answers the press whole, an
 	});
 
 	it("lands on PLAY DIRECTION even when the note-row editor last sat on another row", _ {
-		deluge::gui::ui::wireShellNoteBridge();
 		HorizontalMenusGuard horizontal{RuntimeFeatureStateToggle::On};
 		RootUIGuard root_guard;
 		deluge::ui::scenes::spec::UiModeGuard mode;
@@ -1937,7 +1931,6 @@ describe menu_entry_shortcut_whole("site 9: the port answers the press whole, an
 	it("re-roots the open note-row editor on PLAY DIRECTION's page and takes the popup down, as setup() does", _ {
 		// `enterNoteRowEditor` with the sound editor open: `focusChild(&sequenceDirectionMenu)`, then `setup()`, which
 		// ends with `display->cancelPopup()`.
-		deluge::gui::ui::wireShellNoteBridge();
 		HorizontalMenusGuard horizontal{RuntimeFeatureStateToggle::On};
 		RootUIGuard root_guard;
 		deluge::ui::scenes::spec::UiModeGuard mode;
@@ -1985,7 +1978,6 @@ describe menu_entry_shortcut_whole("site 9: the port answers the press whole, an
 	it("takes the sequence-direction pad whole over the automation view with the menu current, as main swallows it", _ {
 		// `getCurrentUI() == &soundEditor` with the automation view as root and a kind-NONE item: DEALT_WITH, before
 		// the sequence-direction arm.
-		deluge::gui::ui::wireShellNoteBridge();
 		HorizontalMenusGuard horizontal{RuntimeFeatureStateToggle::On};
 		RootUIGuard root_guard;
 		deluge::ui::scenes::spec::UiModeGuard mode;

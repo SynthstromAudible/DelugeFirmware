@@ -23,7 +23,6 @@ add_library(deluge_ui_scenes STATIC
     menu/voice_usage.cpp
     menu/walk.cpp
     menu/node_id.cpp
-    menu/note_bridge.cpp
     menu/page_buttons.cpp
     menu/pads.cpp
     menu/relevance.cpp

@@ -251,9 +251,9 @@ uint32_t menu_to_unsigned(int32_t menu_value);
 /// @return The `SequenceDirection` as an `int32_t`.
 ///
 /// @note On a non-kit clip with `MenuContext::selected_note_row` latched (always so under `Root::NoteRowEditor`),
-///       the value is the auditioned row's -- `getIndividualNoteRow`'s third arm, which reads
-///       the selected row through `note_bridge()` and creates it if none
-///       exists. Otherwise, or with no bridge answer, the kit-row arm and then the clip's own mode.
+///       the value is the selected row's -- `getIndividualNoteRow`'s third arm -- read through the note-edit port; a
+///       melodic pitch with no row yet shows the direction its row will start with, and only a write makes the row.
+///       Otherwise, or for a row the song does not hold, the kit-row arm and then the clip's own mode.
 int32_t read_sequence_direction(const MenuContext& ctx, bool* from_note_row = nullptr);
 
 /// @brief Commit a play-direction change (`sequence::Direction::writeCurrentValue`,

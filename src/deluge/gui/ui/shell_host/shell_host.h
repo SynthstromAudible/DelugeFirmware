@@ -4,6 +4,7 @@
 /// @brief The app's implementations of the scenes' ports, one per file in this directory, and the one set of ports
 ///        built from them. Only these files name the legacy runtime objects the scenes read.
 
+#include "project/note_params.h"
 #include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/menu/context.h"
@@ -200,6 +201,17 @@ void forgetRootViewOpens();
 [[nodiscard]] deluge::ui::scenes::bind::ClipScreen& clip_screen();
 /// @brief The session's clip menus' actions (`shell_host/session_edits.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::SessionMenus& session_menus();
+/// @brief A note's and a row's own params (`shell_host/note_edits.cpp`).
+[[nodiscard]] deluge::ui::scenes::bind::NoteEdits& note_edits();
+/// @brief Change @p change's param on the notes @p notes reach: the automation view's held-note turns and the fill
+///        button, through `note_edits()`.
+void changeNotes(std::span<const project::NoteSpan> notes, project::NoteParamChange change);
+/// @brief Change @p change's param on @p row: the automation view's held-audition turns and the fill button, through
+///        `note_edits()`.
+void changeRow(project::RowTarget row, project::RowParamChange change);
+/// @brief The param a Select turn over held notes or a held audition edits, as both clip views take it: the one whose
+///        popup is up, else probability for a turn down and iterance for a turn up; none for no turn with neither up.
+[[nodiscard]] std::optional<project::NoteParam> probabilityOrIteranceTurn(int32_t offset);
 /// @brief A track's type, preset and colour (`shell_host/track_edits.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::TrackEdits& track_edits();
 /// @brief The session's clip edits (`shell_host/session_edits.cpp`).

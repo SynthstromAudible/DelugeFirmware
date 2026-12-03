@@ -51,7 +51,6 @@
 #include "synth/modulation/cable.h"
 #include "synth/modulation/patch_source.h"
 
-#include "support/fake_note_bridge.h"
 #include "support/fake_ports.h"
 #include "support/song_fixture.h"
 
@@ -558,15 +557,14 @@ describe leaf_texts("scenes::menu full-screen value texts", $ {
 		}
 	});
 
-	it("spells every iterance preset on the full screen as the long 'n of m' label, from the bridge", _ {
+	it("spells every iterance preset on the full screen as the long 'n of m' label", _ {
 		Rig r;
-		spec::FakeNoteBridgeGuard bridge;
-		bridge.fake.iterance_preset_label_text = "3 of 4";
 		for (const Node* n : {&nodes::note_iterance, &nodes::note_row_iterance}) {
 			for (int32_t preset = deluge::project::kIterancePresetOff + 1; preset < deluge::project::kCustomIterancePreset; preset++) {
-				expect(screen_text(*n, r.ctx, preset)).to_equal(std::string{"3 of 4"});
-				expect(bridge.fake.iterance_preset_label_last_preset).to_equal(preset);
-				expect(bridge.fake.iterance_preset_label_last_compact).to_be_false();
+				std::array<char, 20> label{};
+				const size_t length = deluge::project::format_preset(preset, label, "", " of ",
+				                                                     deluge::project::Iterance::Label::LONG);
+				expect(screen_text(*n, r.ctx, preset)).to_equal(std::string{label.data(), length});
 			}
 		}
 	});

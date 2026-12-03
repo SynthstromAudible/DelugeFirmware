@@ -29,6 +29,7 @@
 #include "modulation/params/param_node.h"
 #include "project/iterance.h"
 #include "project/note_address.h"
+#include "project/note_params.h"
 #include "util/c_string.h"
 #include <array>
 #include <optional>
@@ -342,18 +343,20 @@ public:
 	UIType getUIType() override { return UIType::INSTRUMENT_CLIP; }
 	UIModControllableContext getUIModControllableContext() override { return UIModControllableContext::CLIP; }
 
-	/// @brief The presses a note edit acts on, copied: the held ones, or with none held in the note editor the
-	///        remembered ones (a slot whose note has gone is empty).
+	/// @brief What a note edit acts on, one entry per span it was given: a copy of the held press that reaches the
+	///        span, or the span's notes as the current clip holds them (an entry whose notes have gone is empty).
 	struct NoteEditTargets {
 		std::array<std::optional<deluge::gui::ui::note_edit::Press>, deluge::gui::ui::note_edit::kSlots> presses{};
-		bool held = true; ///< the held presses; else the remembered ones
+		/// The slot of the held press each entry copies; none for an entry read from the clip.
+		std::array<std::optional<uint8_t>, deluge::gui::ui::note_edit::kSlots> slots{};
 	};
 
 	// note editor
 	bool enterNoteEditor();
-	NoteEditTargets get_note_edit_targets();
-	/// @brief Put the held presses in @p targets back where `get_note_edit_targets()` copied them from; a remembered
-	///        target is read from its notes each time.
+	/// @brief The targets for @p notes, at most `note_edit::kSlots` of them.
+	NoteEditTargets note_edit_targets(std::span<const deluge::project::NoteSpan> notes);
+	/// @brief Put the held presses' copies in @p targets back in their slots; an entry read from the clip is read
+	///        again by each edit.
 	void store_note_edit_targets(const NoteEditTargets& targets);
 	void exitNoteEditor();
 	void handleNoteEditorEditPadAction(int32_t x, int32_t y, int32_t on);
@@ -367,20 +370,21 @@ public:
 	[[nodiscard]] const SquareInfo& press_square(uint8_t slot) const { return press_squares_[slot]; }
 
 	// adjust note parameters
-	void adjustVelocity(int32_t velocityChange, bool display_value = true);
+	/// @brief The note-param engine: change @p change's param on every note @p notes reach, with legacy's popups and
+	///        undo filing. Every caller (the held-note encoders, the fill button, the menu's note editor through the
+	///        host) comes here.
+	void change_notes(std::span<const deluge::project::NoteSpan> notes, deluge::project::NoteParamChange change);
+	void adjustVelocity(std::span<const deluge::project::NoteSpan> notes, int32_t velocityChange,
+	                    bool display_value = true);
 	void updateVelocityValue(int32_t& velocityValue, int32_t newVelocity);
 	void displayVelocity(int32_t velocityValue, int32_t velocityChange);
 	void popupVelocity(char const* displayString);
 
 	void handleProbabilityOrIteranceEditing(int8_t offset, bool editNoteRow);
-	void adjustNoteProbabilityWithOffset(int32_t offset);
-	void adjustNoteIteranceWithOffset(int32_t offset, bool allowTogglingBetweenPresetsAndCustom = true);
-	void adjustNoteIteranceWithFinalValue(deluge::project::Iterance finalValue);
-	void adjustNoteFillWithOffset(int32_t offset);
 	Note* getLeftMostNotePressed();
-	void adjustNoteParameterValue(int32_t withOffset, int32_t withFinalValue, int32_t changeType,
-	                              int32_t parameterMinValue, int32_t parameterMaxValue,
-	                              bool allowTogglingBetweenPresetsAndCustom = true);
+	void adjustNoteParameterValue(std::span<const deluge::project::NoteSpan> notes, int32_t withOffset,
+	                              int32_t withFinalValue, int32_t changeType, int32_t parameterMinValue,
+	                              int32_t parameterMaxValue, bool allowTogglingBetweenPresetsAndCustom = true);
 
 	// other note functions
 	void editNoteRepeat(int32_t offset);
@@ -404,12 +408,14 @@ public:
 	ActionResult handleNoteRowEditorButtonAction(deluge::hid::Button b, bool on);
 
 	// adjust note row parameters
-	int32_t setNoteRowProbabilityWithOffset(int32_t offset);
-	int32_t setNoteRowIteranceWithOffset(int32_t offset, bool allowTogglingBetweenPresetsAndCustom = true);
-	int32_t setNoteRowIteranceWithFinalValue(deluge::project::Iterance finalValue);
-	int32_t setNoteRowFillWithOffset(int32_t offset);
-	int32_t setNoteRowParameterValue(int32_t withOffset, int32_t withFinalValue, int32_t changeType,
-	                                 int32_t parameterMinValue, int32_t parameterMaxValue,
+	/// @brief The row-param engine: change @p change's param on @p row and every note on it, with legacy's popups and
+	///        undo filing; a `PitchRow` gets its row first.
+	void change_row(deluge::project::RowTarget row, deluge::project::RowParamChange change);
+	/// @brief The row @p row names on the current clip, its stack built in @p memory (`MODEL_STACK_MAX_SIZE` bytes):
+	///        with @p create, a `PitchRow`'s row is made. Null for a row the current clip does not hold.
+	ModelStackWithNoteRow* note_edit_row(void* memory, deluge::project::RowTarget row, bool create);
+	int32_t setNoteRowParameterValue(deluge::project::RowTarget row, int32_t withOffset, int32_t withFinalValue,
+	                                 int32_t changeType, int32_t parameterMinValue, int32_t parameterMaxValue,
 	                                 bool allowTogglingBetweenPresetsAndCustom = true);
 	// other note row functions
 	ModelStackWithNoteRow* createNoteRowForYDisplay(ModelStackWithTimelineCounter* modelStack, int32_t yDisplay);
@@ -479,7 +485,7 @@ private:
 	// note editor selected / remembered note targets
 	Note* get_remembered_note(int32_t selection_index = -1);
 	ModelStackWithNoteRow* get_note_edit_row(ModelStackWithTimelineCounter* model_stack, const NoteEditTargets& targets,
-	                                         uint8_t slot);
+	                                         uint8_t i);
 	/// @brief The current clip's row the remembered press @p selection_index is on, and its place there; nullptr when
 	///        the clip no longer holds it.
 	NoteRow* remembered_row(int32_t selection_index, int32_t* place = nullptr);

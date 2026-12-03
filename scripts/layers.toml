@@ -332,7 +332,6 @@ exclude = [
     "src/deluge/gui/ui/menu_view_of.h",
     "src/deluge/gui/ui/menu_view_of.cpp",
     "src/deluge/gui/ui/menu_entry.cpp",
-    "src/deluge/gui/ui/shell_note_bridge.cpp",
     "src/deluge/gui/ui/shell_note_mode.cpp",
     "src/deluge/gui/ui/shell_notification_sink.cpp",
     "src/deluge/gui/ui/root_knobs.cpp",

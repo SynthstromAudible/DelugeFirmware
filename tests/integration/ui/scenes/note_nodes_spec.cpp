@@ -1,15 +1,17 @@
 /// @file
 /// @brief The note editor and note-row editor menu trees
-///        (`ui/scenes/menu/nodes/note.h`), tested against `FakeNoteBridgeGuard`
-///        (`support/fake_note_bridge.h`), and their shape against main's note editors.
+///        (`ui/scenes/menu/nodes/note.h`), tested over a recording note-edit port (`RecordingNoteEdits`,
+///        `support/note_edit_fakes.h`) and a note-edit session holding one note and one audition, and their shape
+///        against main's note editors.
 ///
 /// Covered:
 ///
-///   * every leaf's `bindings::read` calls its bridge entry;
-///   * every `adjust` passes its offset through to the bridge unchanged;
+///   * every leaf's `bindings::read` reads the session's leftmost note target or selected row through the port;
+///   * every `adjust` passes its offset through to the port unchanged, onto the session's targets;
 ///   * every value `set` (the two divisors, the sixteen step toggles) computes legacy's own mask;
 ///   * each guard (`permitted_note`/`permitted_row`) refuses and raises its literal popup;
 ///   * each step toggle's `relevant` follows the divisor, including the "OFF, index 0" case;
+///   * a melodic pitch with no row shows the row a write would make, and asks the port nothing;
 ///   * `note_iterance`/`note_row_iterance`'s `select_chain` resolves only on
 ///     `deluge::project::kCustomIterancePreset`;
 ///   * the three `value_text` hooks produce legacy's strings, including
@@ -18,6 +20,7 @@
 ///   * `validate_tree` over `kAllRoots` reports nothing about any node this file declares.
 ///
 #include "gui/ui/menu_view_of.h"
+#include "project/note_params.h"
 #include "project/note_probability.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
@@ -26,13 +29,14 @@
 #include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/menu/nodes/note.h"
 #include "ui/scenes/menu/validate.h"
+#include "ui/scenes/services/note_edit_session.h"
 
 #include "base/notify/notice_queue.h"
 
 #include "definitions_cxx.hpp"
 #include "project/iterance.h"
 
-#include "support/fake_note_bridge.h"
+#include "support/note_edit_fakes.h"
 #include "support/popup_capture.h"
 #include "support/song_fixture.h"
 
@@ -45,6 +49,7 @@
 
 #include <algorithm>
 #include <iterator>
+#include <optional>
 #include <set>
 #include <span>
 #include <string>
@@ -61,11 +66,12 @@ namespace menu = deluge::ui::scenes::menu;
 namespace nodes = deluge::ui::scenes::menu::nodes;
 namespace bindings = deluge::ui::scenes::menu::bindings;
 namespace spec = deluge::ui::scenes::spec;
+namespace project = deluge::project;
 using deluge::ui::scenes::menu::Node;
 using deluge::ui::scenes::menu::ValueText;
 using deluge::ui::scenes::menu::ValueTextUse;
-using deluge::ui::scenes::spec::FakeNoteBridge;
-using deluge::ui::scenes::spec::FakeNoteBridgeGuard;
+using deluge::ui::scenes::services::EditPress;
+using deluge::ui::scenes::services::NoteEditSession;
 using String = deluge::l10n::String;
 using deluge::test::matchers::address_of;
 
@@ -82,114 +88,163 @@ std::string value_text_string(const menu::ValueTextFn fn, const menu::MenuContex
 	return std::string(buffer, t.length);
 }
 
+/// @brief The held note's row and the auditioned row.
+constexpr project::NoteRowAddress kNoteRow{.clip = project::ClipId{1}, .row = project::NoteRowId{2}};
+constexpr project::NoteRowAddress kRow{.clip = project::ClipId{1}, .row = project::NoteRowId{3}};
+/// @brief The held note.
+constexpr project::NoteSpan kNote{.row = kNoteRow, .pos = 48, .length = 0};
+
+/// @brief A recording port and a session holding a note (`kNote`) and an audition (`kRow`), and a context over them.
+struct Leaves {
+	spec::RecordingNoteEdits edits;
+	NoteEditSession session;
+	menu::MenuContext ctx{};
+
+	/// @param note Whether the session holds the note. @param row The row the session's audition selects, if any.
+	explicit Leaves(bool note = true, std::optional<project::RowTarget> row = project::RowTarget{kRow}) {
+		if (note) {
+			(void)session.press(EditPress{.x = 3, .y = 1, .row = kNoteRow, .pos = kNote.pos});
+			edits.probabilities[kNote] = project::kProbabilityValueCount; // a note is under the press
+		}
+		if (row.has_value()) {
+			session.audition_press(2, *row);
+		}
+		ctx.ports.note_edits = &edits;
+		ctx.ports.note_session = &session;
+	}
+	Leaves(const Leaves&) = delete;
+	Leaves& operator=(const Leaves&) = delete;
+
+	void note_iterance(Iterance iterance) { edits.iterances[kNote] = iterance; }
+	void row_iterance(Iterance iterance) { edits.row_iterances[project::RowTarget{kRow}] = iterance; }
+	/// @return The last call the port took.
+	[[nodiscard]] std::string last() const { return edits.calls.empty() ? std::string{} : edits.calls.back(); }
+};
+
 } // namespace
 
 // clang-format off
-describe note_nodes_bridge("scenes::menu note editor/note-row editor: bridge wiring", $ {
-	it("reads and adjusts note_velocity through the bridge, offset unchanged", _ {
-		FakeNoteBridgeGuard guard;
-		menu::MenuContext ctx{};
-		guard.fake.note_velocity_value = 42;
-		expect(bindings::read(nodes::note_velocity, ctx)).to_equal(int32_t(42));
-		expect(guard.fake.note_velocity_calls).to_equal(int32_t(1));
+describe note_nodes_port("scenes::menu note editor/note-row editor: the port's reads and writes", $ {
+	it("reads and adjusts note_velocity on the held note, offset unchanged", _ {
+		Leaves l;
+		l.edits.velocities[kNote] = 42;
+		expect(bindings::read(nodes::note_velocity, l.ctx)).to_equal(int32_t(42));
+		expect(l.edits.calls).to_equal(std::vector<std::string>{"velocity 1.2@48"});
 
-		bindings::adjust(nodes::note_velocity, ctx, 7);
-		expect(guard.fake.adjust_note_velocity_calls).to_equal(int32_t(1));
-		expect(guard.fake.adjust_note_velocity_last_offset).to_equal(int32_t(7));
-
-		bindings::adjust(nodes::note_velocity, ctx, -3);
-		expect(guard.fake.adjust_note_velocity_last_offset).to_equal(int32_t(-3));
+		bindings::adjust(nodes::note_velocity, l.ctx, 7);
+		expect(l.last()).to_equal(std::string{"change_notes VELOCITY 1.2@48 +7"});
+		bindings::adjust(nodes::note_velocity, l.ctx, -3);
+		expect(l.last()).to_equal(std::string{"change_notes VELOCITY 1.2@48 -3"});
 	});
 
-	it("reads and adjusts note_editor_probability through the bridge, offset unchanged", _ {
-		FakeNoteBridgeGuard guard;
-		menu::MenuContext ctx{};
-		guard.fake.note_probability_value = 15;
-		expect(bindings::read(nodes::note_editor_probability, ctx)).to_equal(int32_t(15));
-		expect(guard.fake.note_probability_calls).to_equal(int32_t(1));
-
-		bindings::adjust(nodes::note_editor_probability, ctx, 2);
-		expect(guard.fake.adjust_note_probability_last_offset).to_equal(int32_t(2));
+	it("reads and adjusts note_editor_probability on the held note, offset unchanged", _ {
+		Leaves l;
+		l.edits.probabilities[kNote] = 15;
+		expect(bindings::read(nodes::note_editor_probability, l.ctx)).to_equal(int32_t(15));
+		bindings::adjust(nodes::note_editor_probability, l.ctx, 2);
+		expect(l.last()).to_equal(std::string{"change_notes PROBABILITY 1.2@48 +2"});
 	});
 
-	it("reads note_iterance as a preset index, converting the bridge's raw int itself", _ {
-		FakeNoteBridgeGuard guard;
-		menu::MenuContext ctx{};
+	it("reads note_iterance as a preset index", _ {
+		Leaves l;
+		l.note_iterance(project::kIteranceOff);
+		expect(bindings::read(nodes::note_iterance, l.ctx)).to_equal(int32_t(0));
 
-		guard.fake.note_iterance_value = 0; // OFF
-		expect(bindings::read(nodes::note_iterance, ctx)).to_equal(int32_t(0));
+		l.note_iterance(Iterance{2, 0b1}); // preset 3, "1of2" (after FIRST and LAST)
+		expect(bindings::read(nodes::note_iterance, l.ctx)).to_equal(int32_t(3));
 
-		guard.fake.note_iterance_value = Iterance{2, 0b1}.packed(); // preset 3, "1of2" (after FIRST and LAST)
-		expect(bindings::read(nodes::note_iterance, ctx)).to_equal(int32_t(3));
+		l.note_iterance(Iterance{1, 1}); // "1of1" is not itself a preset row
+		expect(bindings::read(nodes::note_iterance, l.ctx)).to_equal(int32_t(deluge::project::kCustomIterancePreset));
 
-		guard.fake.note_iterance_value = Iterance{1, 1}.packed(); // "1of1" is not itself a preset row
-		expect(bindings::read(nodes::note_iterance, ctx)).to_equal(int32_t(deluge::project::kCustomIterancePreset));
-
-		bindings::adjust(nodes::note_iterance, ctx, 4);
-		expect(guard.fake.adjust_note_iterance_calls).to_equal(int32_t(1));
-		expect(guard.fake.adjust_note_iterance_last_offset).to_equal(int32_t(4));
+		bindings::adjust(nodes::note_iterance, l.ctx, 4);
+		expect(l.last()).to_equal(std::string{"change_notes ITERANCE 1.2@48 +4"});
 	});
 
-	it("reads and adjusts note_fill through the bridge, offset unchanged", _ {
-		FakeNoteBridgeGuard guard;
-		menu::MenuContext ctx{};
-		guard.fake.note_fill_value = std::to_underlying(deluge::project::FillMode::NOT_FILL);
-		expect(bindings::read(nodes::note_fill, ctx)).to_equal(int32_t(std::to_underlying(deluge::project::FillMode::NOT_FILL)));
-		bindings::adjust(nodes::note_fill, ctx, 1);
-		expect(guard.fake.adjust_note_fill_last_offset).to_equal(int32_t(1));
+	it("reads and adjusts note_fill on the held note, offset unchanged", _ {
+		Leaves l;
+		l.edits.fills[kNote] = project::FillMode::NOT_FILL;
+		expect(bindings::read(nodes::note_fill, l.ctx)).to_equal(int32_t(std::to_underlying(project::FillMode::NOT_FILL)));
+		bindings::adjust(nodes::note_fill, l.ctx, 1);
+		expect(l.last()).to_equal(std::string{"change_notes FILL 1.2@48 +1"});
 	});
 
-	it("reads and adjusts the note-row leaves through the row half of the bridge", _ {
-		FakeNoteBridgeGuard guard;
-		menu::MenuContext ctx{};
+	it("reads and adjusts the note-row leaves on the selected row", _ {
+		Leaves l;
+		l.edits.row_probabilities[project::RowTarget{kRow}] = 11;
+		expect(bindings::read(nodes::note_row_probability, l.ctx)).to_equal(int32_t(11));
+		bindings::adjust(nodes::note_row_probability, l.ctx, 6);
+		expect(l.last()).to_equal(std::string{"change_row PROBABILITY 1.3 +6"});
 
-		guard.fake.row_probability_value = 11;
-		expect(bindings::read(nodes::note_row_probability, ctx)).to_equal(int32_t(11));
-		bindings::adjust(nodes::note_row_probability, ctx, 6);
-		expect(guard.fake.adjust_row_probability_last_offset).to_equal(int32_t(6));
+		l.row_iterance(Iterance{3, 0b100}); // preset 7, "3of3"
+		expect(bindings::read(nodes::note_row_iterance, l.ctx)).to_equal(int32_t(7));
+		bindings::adjust(nodes::note_row_iterance, l.ctx, -2);
+		expect(l.last()).to_equal(std::string{"change_row ITERANCE 1.3 -2"});
 
-		guard.fake.row_iterance_value = Iterance{3, 0b100}.packed(); // preset 7, "3of3"
-		expect(bindings::read(nodes::note_row_iterance, ctx)).to_equal(int32_t(7));
-		bindings::adjust(nodes::note_row_iterance, ctx, -2);
-		expect(guard.fake.adjust_row_iterance_last_offset).to_equal(int32_t(-2));
+		l.edits.row_fills[project::RowTarget{kRow}] = project::FillMode::FILL;
+		expect(bindings::read(nodes::note_row_fill, l.ctx)).to_equal(int32_t(std::to_underlying(project::FillMode::FILL)));
+		bindings::adjust(nodes::note_row_fill, l.ctx, 1);
+		expect(l.last()).to_equal(std::string{"change_row FILL 1.3 +1"});
+	});
 
-		guard.fake.row_fill_value = std::to_underlying(deluge::project::FillMode::FILL);
-		expect(bindings::read(nodes::note_row_fill, ctx)).to_equal(int32_t(std::to_underlying(deluge::project::FillMode::FILL)));
-		bindings::adjust(nodes::note_row_fill, ctx, 1);
-		expect(guard.fake.adjust_row_fill_last_offset).to_equal(int32_t(1));
+	it("shows a pitch with no row as the row a write would make, asking the port nothing", _ {
+		Leaves l{true, project::RowTarget{project::PitchRow{.clip = project::ClipId{1}, .pitch = 64}}};
+		expect(bindings::read(nodes::note_row_probability, l.ctx)).to_equal(int32_t(project::kProbabilityValueCount));
+		expect(bindings::read(nodes::note_row_iterance, l.ctx)).to_equal(int32_t(project::kIterancePresetOff));
+		expect(bindings::read(nodes::note_row_fill, l.ctx)).to_equal(int32_t(std::to_underlying(project::FillMode::OFF)));
+		expect(l.edits.calls.empty()).to_be_true();
+
+		bindings::adjust(nodes::note_row_probability, l.ctx, -1);
+		expect(l.last()).to_equal(std::string{"change_row PROBABILITY 1:p64 -1"});
+	});
+
+	it("turns every held note and marks them turned, so none deletes on its release", _ {
+		Leaves l{false};
+		(void)l.session.press(EditPress{.x = 3, .y = 1, .row = kNoteRow, .pos = 48, .delete_on_release = true});
+		(void)l.session.press(EditPress{.x = 9, .y = 4, .row = kRow, .pos = 144, .delete_on_release = true});
+		bindings::adjust(nodes::note_velocity, l.ctx, 1);
+		expect(l.last()).to_equal(std::string{"change_notes VELOCITY 1.2@48 1.3@144 +1"});
+		expect(l.session.count()).to_equal(size_t{2});
+		for (const auto& press : l.session.presses()) {
+			if (press.has_value()) {
+				expect(press->delete_on_release).to_be_false();
+			}
+		}
 	});
 });
 
 describe note_nodes_guards("scenes::menu note editor/note-row editor: the two guards", $ {
-	it("permitted_note refuses and raises \"Select Note\" with nothing selected", _ {
+	it("permitted_note refuses and raises \"Select Note\" with no note target, or none with a note on it", _ {
 		select_language();
-		FakeNoteBridgeGuard guard;
-		menu::MenuContext ctx{};
 		deluge::ui::scenes::spec::PopupCapture popups;
-
-		guard.fake.note_selected_value = false;
-		expect(nodes::note_velocity.bind.permitted(ctx)).to_be_false();
-		expect(popups.seen()).to_equal(std::vector<std::string>{"popup: Select Note"});
-		popups.clear();
-
-		guard.fake.note_selected_value = true;
-		expect(nodes::note_velocity.bind.permitted(ctx)).to_be_true();
+		{
+			Leaves l{false};
+			expect(nodes::note_velocity.bind.permitted(l.ctx)).to_be_false();
+			expect(popups.seen()).to_equal(std::vector<std::string>{"popup: Select Note"});
+			popups.clear();
+		}
+		{
+			Leaves l;
+			l.edits.probabilities.clear(); // the pad is held where there is no note
+			expect(nodes::note_velocity.bind.permitted(l.ctx)).to_be_false();
+			expect(popups.seen()).to_equal(std::vector<std::string>{"popup: Select Note"});
+			popups.clear();
+		}
+		Leaves l;
+		expect(nodes::note_velocity.bind.permitted(l.ctx)).to_be_true();
 		expect(popups.seen()).to_equal(std::vector<std::string>{}); // no popup on success
 	});
 
 	it("permitted_row refuses and raises \"Select Row\" while not auditioning", _ {
 		select_language();
-		FakeNoteBridgeGuard guard;
-		menu::MenuContext ctx{};
 		deluge::ui::scenes::spec::PopupCapture popups;
-
-		guard.fake.row_auditioning_value = false;
-		expect(nodes::note_row_probability.bind.permitted(ctx)).to_be_false();
-		expect(popups.seen()).to_equal(std::vector<std::string>{"popup: Select Row"});
-		popups.clear();
-
-		guard.fake.row_auditioning_value = true;
-		expect(nodes::note_row_probability.bind.permitted(ctx)).to_be_true();
+		{
+			Leaves l{true, std::nullopt};
+			expect(nodes::note_row_probability.bind.permitted(l.ctx)).to_be_false();
+			expect(popups.seen()).to_equal(std::vector<std::string>{"popup: Select Row"});
+			popups.clear();
+		}
+		Leaves l;
+		expect(nodes::note_row_probability.bind.permitted(l.ctx)).to_be_true();
 		expect(popups.seen()).to_equal(std::vector<std::string>{});
 	});
 
@@ -216,7 +271,6 @@ describe note_nodes_guards("scenes::menu note editor/note-row editor: the two gu
 
 describe note_nodes_value_text("scenes::menu note editor/note-row editor: value_text", $ {
 	it("spells probability with the latching mask, column vs notification", _ {
-		FakeNoteBridgeGuard guard;
 		menu::MenuContext ctx{};
 		const auto fn = nodes::note_editor_probability.bind.value_text;
 
@@ -229,8 +283,7 @@ describe note_nodes_value_text("scenes::menu note editor/note-row editor: value_
 		expect(value_text_string(fn, ctx, 25, ValueTextUse::Notification)).to_equal(std::string{"125% ltch"});
 	});
 
-	it("spells iterance's OFF and CUSTOM literals, and the bridge's own label otherwise", _ {
-		FakeNoteBridgeGuard guard;
+	it("spells iterance's OFF and CUSTOM literals, and the preset's own label otherwise", _ {
 		menu::MenuContext ctx{};
 		const auto fn = nodes::note_iterance.bind.value_text;
 
@@ -238,18 +291,17 @@ describe note_nodes_value_text("scenes::menu note editor/note-row editor: value_
 		expect(value_text_string(fn, ctx, deluge::project::kCustomIterancePreset, ValueTextUse::Notification))
 		    .to_equal(std::string{"CUSTOM"});
 
-		guard.fake.iterance_preset_label_text = "2:3";
-		expect(value_text_string(fn, ctx, 5, ValueTextUse::Column)).to_equal(std::string{"2:3"});
-		expect(guard.fake.iterance_preset_label_last_preset).to_equal(int32_t(5));
-		expect(guard.fake.iterance_preset_label_last_compact).to_be_true();
-
-		guard.fake.iterance_preset_label_text = "2 of 3";
-		expect(value_text_string(fn, ctx, 5, ValueTextUse::Notification)).to_equal(std::string{"2 of 3"});
-		expect(guard.fake.iterance_preset_label_last_compact).to_be_false();
+		// Preset 3 is `Iterance{2, 0b1}` (after FIRST and LAST): legacy's `"%d:%d"` and `"%d of %d"` give "1:2" and
+		// "1 of 2"; the first preset takes the short label in the column and the long one elsewhere.
+		expect(value_text_string(fn, ctx, 3, ValueTextUse::Column)).to_equal(std::string{"1:2"});
+		expect(value_text_string(fn, ctx, 3, ValueTextUse::Notification)).to_equal(std::string{"1 of 2"});
+		expect(value_text_string(fn, ctx, deluge::project::kIterancePresetFirst, ValueTextUse::Column))
+		    .to_equal(std::string{"1ST"});
+		expect(value_text_string(fn, ctx, deluge::project::kIterancePresetFirst, ValueTextUse::Notification))
+		    .to_equal(std::string{"FIRST"});
 	});
 
 	it("spells fill's column pair and notification triple, striking NOT_FILL only in the column", _ {
-		FakeNoteBridgeGuard guard;
 		menu::MenuContext ctx{};
 		const auto fn = nodes::note_fill.bind.value_text;
 		char buffer[32];
@@ -284,130 +336,122 @@ describe note_nodes_value_text("scenes::menu note editor/note-row editor: value_
 
 describe note_nodes_custom_iterance("scenes::menu note editor/note-row editor: custom iterance", $ {
 	it("reads the divisor clamped 1..8, converting OFF to 1of1 first", _ {
-		FakeNoteBridgeGuard guard;
-		menu::MenuContext ctx{};
+		Leaves l;
+		const menu::MenuContext& ctx = l.ctx;
 
-		guard.fake.note_iterance_value = Iterance{5, 0b10101}.packed();
+		l.note_iterance(Iterance{5, 0b10101});
 		expect(bindings::read(nodes::note_iterance_divisor, ctx)).to_equal(int32_t(5));
 
-		guard.fake.note_iterance_value = 0; // OFF -> 1of1 -> divisor 1
+		l.note_iterance(project::kIteranceOff); // OFF -> 1of1 -> divisor 1
 		expect(bindings::read(nodes::note_iterance_divisor, ctx)).to_equal(int32_t(1));
 	});
 
 	it("writes the divisor with legacy's own mask, converting OFF to 1of1 first", _ {
-		FakeNoteBridgeGuard guard;
-		menu::MenuContext ctx{};
+		Leaves l;
+		const menu::MenuContext& ctx = l.ctx;
 
 		// divisor 5, steps 0b10101 (bits 0, 2, 4). Narrowing to divisor 3 masks to bits 0..2: 0b101.
-		guard.fake.note_iterance_value = Iterance{5, 0b10101}.packed();
+		l.note_iterance(Iterance{5, 0b10101});
 		bindings::write(nodes::note_iterance_divisor, ctx, 3);
-		expect(guard.fake.set_note_iterance_calls).to_equal(int32_t(1));
-		expect(guard.fake.set_note_iterance_last_value).to_equal(int32_t(Iterance{3, 0b101}.packed()));
+		expect(l.last()).to_equal(std::string{"change_notes ITERANCE 1.2@48 =3/5"});
 
 		// OFF -> 1of1 (divisor 1, steps 0b1) before the mask is computed.
-		guard.fake.note_iterance_value = 0;
+		l.note_iterance(project::kIteranceOff);
 		bindings::write(nodes::note_iterance_divisor, ctx, 1);
-		expect(guard.fake.set_note_iterance_last_value).to_equal(int32_t(Iterance{1, 0b1}.packed()));
+		expect(l.last()).to_equal(std::string{"change_notes ITERANCE 1.2@48 =1/1"});
 	});
 
 	it("reads each step's bit, converting OFF to 1of1 first", _ {
-		FakeNoteBridgeGuard guard;
-		menu::MenuContext ctx{};
+		Leaves l;
+		const menu::MenuContext& ctx = l.ctx;
 
-		guard.fake.note_iterance_value = Iterance{5, 0b10101}.packed(); // bits 0, 2, 4 set
+		l.note_iterance(Iterance{5, 0b10101}); // bits 0, 2, 4 set
 		expect(bindings::read(nodes::note_iterance_step_1, ctx)).to_equal(int32_t(1)); // index 0
 		expect(bindings::read(nodes::note_iterance_step_2, ctx)).to_equal(int32_t(0)); // index 1
 		expect(bindings::read(nodes::note_iterance_step_3, ctx)).to_equal(int32_t(1)); // index 2
 
-		guard.fake.note_iterance_value = 0; // OFF -> 1of1: divisor 1, step bit 0 only
+		l.note_iterance(project::kIteranceOff); // OFF -> 1of1: divisor 1, step bit 0 only
 		expect(bindings::read(nodes::note_iterance_step_1, ctx)).to_equal(int32_t(1));
 	});
 
 	it("writes each step's bit with an OR or an AND-NOT, keeping the current divisor", _ {
-		FakeNoteBridgeGuard guard;
-		menu::MenuContext ctx{};
+		Leaves l;
+		const menu::MenuContext& ctx = l.ctx;
 
 		// divisor 5, steps 0b10101; index 1 (bit 2) is currently clear -- set it.
-		guard.fake.note_iterance_value = Iterance{5, 0b10101}.packed();
+		l.note_iterance(Iterance{5, 0b10101});
 		bindings::write(nodes::note_iterance_step_2, ctx, 1);
-		expect(guard.fake.set_note_iterance_last_value).to_equal(int32_t(Iterance{5, 0b10111}.packed()));
+		expect(l.last()).to_equal(std::string{"change_notes ITERANCE 1.2@48 =5/23"});
 
 		// Same starting value; index 0 (bit 1) is currently set -- clear it.
-		guard.fake.note_iterance_value = Iterance{5, 0b10101}.packed();
+		l.note_iterance(Iterance{5, 0b10101});
 		bindings::write(nodes::note_iterance_step_1, ctx, 0);
-		expect(guard.fake.set_note_iterance_last_value).to_equal(int32_t(Iterance{5, 0b10100}.packed()));
+		expect(l.last()).to_equal(std::string{"change_notes ITERANCE 1.2@48 =5/20"});
 	});
 
 	it("shows a step relevant only under the divisor, or index 0 while iterance is off", _ {
-		FakeNoteBridgeGuard guard;
-		menu::MenuContext ctx{};
+		Leaves l;
+		const menu::MenuContext& ctx = l.ctx;
 
-		guard.fake.note_iterance_value = Iterance{3, 0b101}.packed(); // divisor 3
+		l.note_iterance(Iterance{3, 0b101}); // divisor 3
 		expect(nodes::note_iterance_step_1.relevant(ctx)).to_be_true();  // index 0: 3 > 0
 		expect(nodes::note_iterance_step_2.relevant(ctx)).to_be_true();  // index 1: 3 > 1
 		expect(nodes::note_iterance_step_3.relevant(ctx)).to_be_true();  // index 2: 3 > 2
 		expect(nodes::note_iterance_step_4.relevant(ctx)).to_be_false(); // index 3: 3 > 3 is false
 
-		guard.fake.note_iterance_value = 0; // OFF, unconverted for this test
+		l.note_iterance(project::kIteranceOff); // OFF, unconverted for this test
 		expect(nodes::note_iterance_step_1.relevant(ctx)).to_be_true();  // index 0, OFF
 		expect(nodes::note_iterance_step_2.relevant(ctx)).to_be_false(); // index 1, OFF
 	});
 
-	it("mirrors every one of the above through the row half of the bridge", _ {
-		FakeNoteBridgeGuard guard;
-		guard.fake.row_auditioning_value = true; // "a row is selected" -- see the OFF-only example below
-		menu::MenuContext ctx{};
+	it("mirrors every one of the above on the selected row", _ {
+		Leaves l;
+		const menu::MenuContext& ctx = l.ctx;
 
-		guard.fake.row_iterance_value = Iterance{4, 0b1010}.packed();
+		l.row_iterance(Iterance{4, 0b1010});
 		expect(bindings::read(nodes::note_row_iterance_divisor, ctx)).to_equal(int32_t(4));
 		expect(bindings::read(nodes::note_row_iterance_step_2, ctx)).to_equal(int32_t(1)); // bit 1 set
 		expect(bindings::read(nodes::note_row_iterance_step_1, ctx)).to_equal(int32_t(0)); // bit 0 clear
 
 		bindings::write(nodes::note_row_iterance_divisor, ctx, 2);
-		expect(guard.fake.set_row_iterance_last_value).to_equal(int32_t(Iterance{2, 0b10}.packed()));
+		expect(l.last()).to_equal(std::string{"change_row ITERANCE 1.3 =2/2"});
 
 		bindings::write(nodes::note_row_iterance_step_1, ctx, 1);
-		expect(guard.fake.set_row_iterance_last_value).to_equal(int32_t(Iterance{4, 0b1011}.packed()));
+		expect(l.last()).to_equal(std::string{"change_row ITERANCE 1.3 =4/11"});
 
 		// Beyond the OFF case: an ordinary divisor, same as the note family's own check above.
-		guard.fake.row_iterance_value = Iterance{3, 0b101}.packed(); // divisor 3
+		l.row_iterance(Iterance{3, 0b101}); // divisor 3
 		expect(nodes::note_row_iterance_step_1.relevant(ctx)).to_be_true();  // index 0: 3 > 0
 		expect(nodes::note_row_iterance_step_3.relevant(ctx)).to_be_true();  // index 2: 3 > 2
 		expect(nodes::note_row_iterance_step_4.relevant(ctx)).to_be_false(); // index 3: 3 > 3 is false
 
-		guard.fake.row_iterance_value = 0;
+		l.row_iterance(project::kIteranceOff);
 		expect(nodes::note_row_iterance_step_1.relevant(ctx)).to_be_true();
 		expect(nodes::note_row_iterance_step_2.relevant(ctx)).to_be_false();
 	});
 
-	it("returns false for every step with a bridge installed but nothing selected, both families", _ {
+	it("returns false for every step with a port but nothing selected, both families", _ {
 		// Main's own no-note (`note::IteranceStepToggle::isRelevant` in
 		// `origin/main:src/deluge/gui/menu_item/note/iterance_step_toggle.h`) / no-row
 		// (`note_row::IteranceStepToggle::isRelevant` in
-		// `origin/main:src/deluge/gui/menu_item/note_row/iterance_step_toggle.h`) arm: a bridge that answers "nothing
-		// selected" must report every step not relevant, not just index 0's "OFF, divisor 0" case (a raw iterance of 0
-		// is indistinguishable, on its own, from "no note"/"no row", so index 0 would read as relevant).
-		FakeNoteBridgeGuard guard;
-		guard.fake.note_selected_value = false;
-		guard.fake.row_auditioning_value = false;
-		menu::MenuContext ctx{};
+		// `origin/main:src/deluge/gui/menu_item/note_row/iterance_step_toggle.h`) arm: with nothing selected every step
+		// is not relevant, not just index 0's "OFF, divisor 0" case (an OFF iterance is indistinguishable, on its own,
+		// from "no note"/"no row", so index 0 would read as relevant).
+		Leaves l{false, std::nullopt};
 
-		expect(nodes::note_iterance_step_1.relevant(ctx)).to_be_false();
-		expect(nodes::note_iterance_step_2.relevant(ctx)).to_be_false();
-		expect(nodes::note_row_iterance_step_1.relevant(ctx)).to_be_false();
-		expect(nodes::note_row_iterance_step_2.relevant(ctx)).to_be_false();
+		expect(nodes::note_iterance_step_1.relevant(l.ctx)).to_be_false();
+		expect(nodes::note_iterance_step_2.relevant(l.ctx)).to_be_false();
+		expect(nodes::note_row_iterance_step_1.relevant(l.ctx)).to_be_false();
+		expect(nodes::note_row_iterance_step_2.relevant(l.ctx)).to_be_false();
 	});
 });
 
-describe note_nodes_no_bridge("scenes::menu note editor/note-row editor: no bridge installed at all", $ {
+describe note_nodes_no_port("scenes::menu note editor/note-row editor: no port at all", $ {
 	it("answers false/nullptr rather than crashing, for relevant and select_chain", _ {
 		// The whole-tree sweeps this guards against: `tables_2_spec.cpp`'s/`tables_3_spec.cpp`'s
 		// own `EmptySubmenu`/`DuplicateName` checks and its "never lets a select_chain hook name a
 		// node outside its own chain_targets" sweep (`tables_3_spec.cpp`) call these hooks
-		// over the whole tree, including this one, with no bridge installed at all -- boot's real one
-		// taken down for the scope, and no fake put up.
-		const deluge::ui::scenes::spec::NoNoteBridge no_bridge;
-		expect(menu::note_bridge()).to_be_null();
+		// over the whole tree, including this one, with contexts that carry no note port and no session.
 		menu::MenuContext ctx{};
 		menu::MenuState state{};
 
@@ -417,10 +461,9 @@ describe note_nodes_no_bridge("scenes::menu note editor/note-row editor: no brid
 		expect(nodes::note_row_iterance.select_chain(ctx, state)).to_be_null();
 	});
 	it("reads zero and refuses every edit on the note leaves", _ {
-		// A harness that opens a note root without `wireShellNoteBridge()`: every read through the bridge answers as if
-		// nothing were selected, both guards refuse, and the iterance label falls back.
+		// A context with no note port and no session: every read answers as if nothing were selected and both guards
+		// refuse. The iterance label needs neither.
 		select_language();
-		const deluge::ui::scenes::spec::NoNoteBridge no_bridge;
 		menu::MenuContext ctx{};
 		deluge::ui::scenes::spec::PopupCapture popups;
 
@@ -437,24 +480,21 @@ describe note_nodes_no_bridge("scenes::menu note editor/note-row editor: no brid
 		popups.clear();
 		expect(nodes::note_row_probability.bind.permitted(ctx)).to_be_false();
 		expect(popups.seen()).to_equal(std::vector<std::string>{"popup: Select Row"});
-		expect(value_text_string(nodes::note_iterance.bind.value_text, ctx, 5, ValueTextUse::Column))
-		    .to_equal(std::string{});
+		expect(value_text_string(nodes::note_iterance.bind.value_text, ctx, 3, ValueTextUse::Column))
+		    .to_equal(std::string{"1:2"});
 	});
-	// Each write below has its own guard on the bridge: it goes nowhere, and the value it would change reads the same.
+	// Each write below goes nowhere without a port, and the value it would change reads the same.
 	it("leaves the note velocity as it was on a turn", _ {
-		const deluge::ui::scenes::spec::NoNoteBridge no_bridge;
 		menu::MenuContext ctx{};
 		nodes::adjust_note_velocity(ctx, 1);
 		expect(nodes::get_note_velocity(ctx)).to_equal(int32_t(0));
 	});
 	it("leaves the note probability as it was on a turn", _ {
-		const deluge::ui::scenes::spec::NoNoteBridge no_bridge;
 		menu::MenuContext ctx{};
 		nodes::adjust_note_probability(ctx, 1);
 		expect(nodes::get_note_probability(ctx)).to_equal(int32_t(0));
 	});
 	it("leaves the note iterance, its divisor and its steps as they were on a turn or a set", _ {
-		const deluge::ui::scenes::spec::NoNoteBridge no_bridge;
 		menu::MenuContext ctx{};
 		const int32_t divisor = nodes::get_note_iterance_divisor(ctx);
 		const int32_t step = nodes::get_note_iterance_step_1(ctx);
@@ -466,19 +506,16 @@ describe note_nodes_no_bridge("scenes::menu note editor/note-row editor: no brid
 		expect(nodes::get_note_iterance_step_1(ctx)).to_equal(step);
 	});
 	it("leaves the note fill as it was on a turn", _ {
-		const deluge::ui::scenes::spec::NoNoteBridge no_bridge;
 		menu::MenuContext ctx{};
 		nodes::adjust_note_fill(ctx, 1);
 		expect(nodes::get_note_fill(ctx)).to_equal(int32_t(0));
 	});
 	it("leaves the row probability as it was on a turn", _ {
-		const deluge::ui::scenes::spec::NoNoteBridge no_bridge;
 		menu::MenuContext ctx{};
 		nodes::adjust_note_row_probability(ctx, 1);
 		expect(nodes::get_note_row_probability(ctx)).to_equal(int32_t(0));
 	});
 	it("leaves the row iterance, its divisor and its steps as they were on a turn or a set", _ {
-		const deluge::ui::scenes::spec::NoNoteBridge no_bridge;
 		menu::MenuContext ctx{};
 		const int32_t divisor = nodes::get_note_row_iterance_divisor(ctx);
 		const int32_t step = nodes::get_note_row_iterance_step_1(ctx);
@@ -490,7 +527,6 @@ describe note_nodes_no_bridge("scenes::menu note editor/note-row editor: no brid
 		expect(nodes::get_note_row_iterance_step_1(ctx)).to_equal(step);
 	});
 	it("leaves the row fill as it was on a turn", _ {
-		const deluge::ui::scenes::spec::NoNoteBridge no_bridge;
 		menu::MenuContext ctx{};
 		nodes::adjust_note_row_fill(ctx, 1);
 		expect(nodes::get_note_row_fill(ctx)).to_equal(int32_t(0));
@@ -499,20 +535,20 @@ describe note_nodes_no_bridge("scenes::menu note editor/note-row editor: no brid
 
 describe note_nodes_select_chain("scenes::menu note editor/note-row editor: the iterance chain", $ {
 	it("chains to the custom-iterance root only on deluge::project::kCustomIterancePreset", _ {
-		FakeNoteBridgeGuard guard;
-		menu::MenuContext ctx{};
+		Leaves l;
+		const menu::MenuContext& ctx = l.ctx;
 		menu::MenuState state{};
 
-		guard.fake.note_iterance_value = Iterance{2, 0b1}.packed(); // preset 1, not CUSTOM
+		l.note_iterance(Iterance{2, 0b1}); // preset 3, not CUSTOM
 		expect(nodes::note_iterance.select_chain(ctx, state)).to_be_null();
 
-		guard.fake.note_iterance_value = Iterance{1, 1}.packed(); // maps to CUSTOM (36)
+		l.note_iterance(Iterance{1, 1}); // maps to CUSTOM
 		expect(nodes::note_iterance.select_chain(ctx, state)).to_equal(&nodes::note_custom_iterance_root);
 
-		guard.fake.row_iterance_value = Iterance{2, 0b1}.packed();
+		l.row_iterance(Iterance{2, 0b1});
 		expect(nodes::note_row_iterance.select_chain(ctx, state)).to_be_null();
 
-		guard.fake.row_iterance_value = Iterance{1, 1}.packed();
+		l.row_iterance(Iterance{1, 1});
 		expect(nodes::note_row_iterance.select_chain(ctx, state)).to_equal(&nodes::note_row_custom_iterance_root);
 	});
 
@@ -568,15 +604,15 @@ describe note_nodes_validation("scenes::menu note editor/note-row editor: valida
 		// A real context, the way `tables_2_spec.cpp`'s own whole-tree `validate_tree` calls do
 		// (`fixture().ctx`), rather than an empty span -- so the `EmptySubmenu`/`DuplicateName`
 		// sweeps actually call `relevant()` on these nodes instead of skipping relevance filtering
-		// entirely. A `FakeNoteBridgeGuard`, with both families' "something is selected" answer set
-		// true, so the two custom-iterance roots' `EmptySubmenu` check finds a visible step (the
-		// same reason `note_selected_value`/`row_auditioning_value` matter to `iterance_has_target`).
-		FakeNoteBridgeGuard guard;
-		guard.fake.note_selected_value = true;
-		guard.fake.row_auditioning_value = true;
+		// entirely. Over a recording port and a session holding a note and an audition, so the two custom-iterance
+		// roots' `EmptySubmenu` check finds a visible step (each family's step toggles are relevant only with
+		// something to edit).
+		Leaves l;
 		spec::SongFixture song = spec::make_synth_song();
-		const menu::MenuContext ctx =
+		menu::MenuContext ctx =
 		    spec::ctx_of(*song.song, deluge::gui::menuViewOf(song.clip), 0, false, false, false, false);
+		ctx.ports.note_edits = l.ctx.ports.note_edits;
+		ctx.ports.note_session = l.ctx.ports.note_session;
 		const menu::MenuContext contexts[] = {ctx};
 		const auto issues = menu::validate_tree(nodes::kAllRoots, contexts, nodes::kRangeSpecificNodes,
 		                                        nodes::kHalfPrecisionNodes, menu::ValidateOptions{});
@@ -624,5 +660,5 @@ describe note_nodes_validation("scenes::menu note editor/note-row editor: valida
 });
 // clang-format on
 
-DELUGE_SPEC(note_nodes_spec, note_nodes_bridge, note_nodes_guards, note_nodes_value_text, note_nodes_custom_iterance,
-            note_nodes_no_bridge, note_nodes_select_chain, note_nodes_shape, note_nodes_validation)
+DELUGE_SPEC(note_nodes_spec, note_nodes_port, note_nodes_guards, note_nodes_value_text, note_nodes_custom_iterance,
+            note_nodes_no_port, note_nodes_select_chain, note_nodes_shape, note_nodes_validation)

@@ -1,0 +1,319 @@
+/// @file
+/// @brief `bind::NoteEdits`: the host's port against the real `instrumentClipView` and a real `Song`/clip, and the
+///        menu's note leaves over a recording port.
+///
+/// **Reads** resolve a span or a row by its address: a note's own velocity, a square's mean over its notes, a row's
+/// params; a melodic pitch with no row answers nothing and makes no row.
+///
+/// **Writes** run the instrument clip view's engines, which keep legacy's gate: a note or row edit commits only with
+/// its popup up or its editor open. The examples that write open the editor over the clip view, as production does,
+/// which is also what makes `ActionLogger::getNewAction`'s current-UI gate (`model/action/action_logger.cpp`) a real
+/// question rather than one an empty UI stack answers for free. One example pins the gate's other side.
+///
+/// **The kit example** pins the clip's `yScroll` to 0: `InstrumentClip::getNoteRowOnScreen`'s kit arm indexes
+/// `noteRows` at `yDisplay + yScroll`, and the constructor derives a non-zero `yScroll` from the song's root note
+/// (`InstrumentClip::InstrumentClip` in `instrument_clip.cpp`), so with it at 0 pad row 0 is `noteRows[0]`, where
+/// `add_drum`'s one drum row goes.
+
+#include "gui/ui/note_edit_seam.h"
+#include "gui/ui/shell_guest_note_session.h"
+#include "gui/ui/shell_host/shell_host.h"
+#include "project/iterance.h"
+#include "project/note_params.h"
+#include "project/note_probability.h"
+#include "project/sequence_direction.h"
+#include "ui/scenes/bind/ports/note_edits.h"
+#include "ui/scenes/menu/bindings.h"
+#include "ui/scenes/menu/context.h"
+#include "ui/scenes/menu/nodes/note.h"
+#include "ui/scenes/services/note_edit_session.h"
+
+#include "definitions_cxx.hpp"
+#include "gui/ui/shell_host_ui.h" // shellHostUI
+#include "gui/ui/ui.h"            // setRootUILowLevel, openUI
+#include "gui/views/instrument_clip_view.h"
+#include "hid/display/display.h"
+#include "model/action/action_logger.h"
+#include "model/clip/instrument_clip.h"
+#include "model/drum/gate_drum.h"
+#include "model/model_stack.h"
+#include "model/note/note.h"
+#include "model/note/note_row.h"
+#include "model/project_bridge/row_stack.h"
+#include "model/song/song.h"
+
+#include "support/global_guest_menu.h"
+#include "support/note_edit_fakes.h"
+#include "support/note_edit_rig.h"
+#include "support/song_fixture.h"
+
+#include "cppspec.hpp"
+
+#include <array>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "support/spec_main.h"
+
+namespace menu = deluge::ui::scenes::menu;
+namespace nodes = deluge::ui::scenes::menu::nodes;
+namespace project = deluge::project;
+using deluge::ui::scenes::services::EditPress;
+using deluge::ui::scenes::services::NoteEditSession;
+using deluge::ui::scenes::spec::open_note_mode_over_clip_view;
+using deluge::ui::scenes::spec::RecordingNoteEdits;
+using deluge::ui::test::note_edit::RealNoteSelectionGuard;
+using deluge::ui::test::note_edit::undo_steps;
+
+namespace {
+
+/// @brief The shell's note-edit session is real UI state a spec borrows and must give back.
+struct RestoreNoteEditSession {
+	NoteEditSession saved = deluge::gui::ui::shared_note_edit_session();
+	~RestoreNoteEditSession() { deluge::gui::ui::shared_note_edit_session() = saved; }
+};
+
+/// @brief Close the undo action an example's committed edit opened, however it ends.
+///
+/// `actionLogger` is a process singleton, and `ActionAddition::ALLOWED` lets a later example's edit
+/// join a still-open action whose clip belongs to this example's song. `closeAction` is legacy's own
+/// way to end one. **Not `deleteAllLogs()`**: it frees every action in both logs, every earlier example's included,
+/// where `closeAction` frees nothing.
+struct ActionLogGuard {
+	ActionLogGuard(const ActionLogGuard&) = delete;
+	ActionLogGuard& operator=(const ActionLogGuard&) = delete;
+	ActionLogGuard() = default;
+	~ActionLogGuard() { actionLogger.closeAction(ActionType::NOTE_EDIT); }
+};
+
+/// @brief The clip's square width in ticks.
+uint32_t square() {
+	return currentSong->persistentView.xZoom[NAVIGATION_CLIP];
+}
+
+/// @brief A row made at pad row @p y of the current synth clip, with a square-long note at each square in @p squares at
+///        the velocity beside it.
+/// @return The row's address.
+project::NoteRowAddress row_with_notes(uint8_t y, std::initializer_list<std::pair<uint32_t, int32_t>> squares) {
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithTimelineCounter* stack = currentSong->setupModelStackWithCurrentClip(memory);
+	ModelStackWithNoteRow* row = instrumentClipView.createNoteRowForYDisplay(stack, y);
+	for (const auto& [x, velocity] : squares) {
+		(void)row->getNoteRow()->attemptNoteAdd(static_cast<int32_t>(x * square()), static_cast<int32_t>(square()),
+		                                        velocity, project::kProbabilityValueCount, project::Iterance{},
+		                                        std::to_underlying(project::FillMode::OFF), row, nullptr);
+	}
+	InstrumentClip* clip = getCurrentInstrumentClip();
+	return deluge::bridge::address_of(*clip, *row->getNoteRow()).value_or(project::NoteRowAddress{});
+}
+
+/// @brief The note on @p row at square @p x.
+Note* note_at(project::NoteRowAddress row, uint32_t x) {
+	NoteRow* found = deluge::bridge::row_at(*currentSong, row);
+	return found != nullptr ? found->notes.tryGet(found->notes.firstAtOrAfter(static_cast<int32_t>(x * square())))
+	                        : nullptr;
+}
+
+/// @brief The melodic pitch pad row @p y of the current clip shows, as a row target with no row.
+project::PitchRow pitch_at(uint8_t y) {
+	InstrumentClip* clip = getCurrentInstrumentClip();
+	return {.clip = project::ClipId{clip->id()},
+	        .pitch = static_cast<int16_t>(clip->getYNoteFromYDisplay(y, currentSong))};
+}
+
+} // namespace
+
+// clang-format off
+describe note_edits_group("scenes::bind NoteEdits, the host's port over the instrument clip view's engines", $ {
+	it("reads a note's velocity, and a blurred square's mean velocity over its notes", _ {
+		RestoreNoteEditSession restore;
+		RealNoteSelectionGuard guard; // the `display` and `currentPlaybackMode` seeds; no note is pressed
+		auto f = deluge::ui::scenes::spec::make_synth_song();
+		const project::NoteRowAddress one = row_with_notes(0, {{0, 90}});
+		const project::NoteRowAddress two = row_with_notes(1, {{0, 80}, {1, 100}});
+		deluge::ui::scenes::bind::NoteEdits& edits = deluge::gui::shell_host::note_edits();
+
+		expect(edits.velocity({.row = one, .pos = 0, .length = 0})).to_equal(std::optional<uint8_t>{90});
+		expect(edits.velocity({.row = two, .pos = 0, .length = 2 * square()})).to_equal(std::optional<uint8_t>{90});
+		expect(edits.velocity({.row = one, .pos = square(), .length = 0}).has_value()).to_be_false();
+	});
+
+	it("changes both notes of a blurred square's velocity through the note editor's root, as one NOTE_EDIT action", _ {
+		deluge::ui::scenes::spec::UiStackGuard ui_guard;
+		deluge::ui::scenes::spec::GlobalGuestGuard guest_guard;
+		ActionLogGuard logs;
+		RestoreNoteEditSession restore;
+		RealNoteSelectionGuard guard;
+		auto f = deluge::ui::scenes::spec::make_synth_song();
+		const project::NoteRowAddress two = row_with_notes(1, {{0, 80}, {1, 100}});
+		expect(open_note_mode_over_clip_view(f, menu::MenuContext::Root::NoteEditor)).to_be_true();
+		const int32_t steps = undo_steps();
+		const std::array spans{project::NoteSpan{.row = two, .pos = 0, .length = 2 * square()}};
+
+		deluge::gui::shell_host::note_edits().change_notes(spans, {.param = project::NoteParam::VELOCITY, .offset = 1});
+
+		expect(note_at(two, 0)->getVelocity()).to_equal(81);
+		expect(note_at(two, 1)->getVelocity()).to_equal(101);
+		expect(undo_steps()).to_equal(steps + 1);
+		const Action* filed = actionLogger.firstAction[BEFORE];
+		expect(filed).not_().to_be_null();
+		if (filed != nullptr) {
+			expect(static_cast<int32_t>(filed->type)).to_equal(static_cast<int32_t>(ActionType::NOTE_EDIT));
+		}
+		expect(display->hasPopup()).to_be_false(); // the editor shows the value; no popup covers it
+	});
+
+	it("writes an iterance outright", _ {
+		deluge::ui::scenes::spec::UiStackGuard ui_guard;
+		deluge::ui::scenes::spec::GlobalGuestGuard guest_guard;
+		ActionLogGuard logs;
+		RestoreNoteEditSession restore;
+		RealNoteSelectionGuard guard;
+		auto f = deluge::ui::scenes::spec::make_synth_song();
+		const project::NoteRowAddress one = row_with_notes(0, {{0, 90}});
+		expect(open_note_mode_over_clip_view(f, menu::MenuContext::Root::NoteEditor)).to_be_true();
+		const std::array spans{project::NoteSpan{.row = one, .pos = 0, .length = 0}};
+
+		deluge::gui::shell_host::note_edits().change_notes(
+		    spans, {.param = project::NoteParam::ITERANCE, .iterance = project::Iterance{2, 0b01}});
+
+		expect(note_at(one, 0)->getIterance().packed()).to_equal(project::Iterance{2, 0b01}.packed());
+	});
+
+	it("changes nothing on a first turn with no popup and no editor open, and raises the popup", _ {
+		RestoreNoteEditSession restore;
+		RealNoteSelectionGuard guard;
+		auto f = deluge::ui::scenes::spec::make_synth_song();
+		guard.select_note(80);
+		const std::optional<project::NoteSpan> target = deluge::gui::ui::shared_note_edit_session().leftmost_target();
+		expect(target.has_value()).to_be_true();
+		expect(display->hasPopup()).to_be_false();
+
+		deluge::gui::shell_host::note_edits().change_notes(deluge::gui::ui::note_edit::note_targets(),
+		                                                   {.param = project::NoteParam::VELOCITY, .offset = 1});
+
+		expect(deluge::gui::shell_host::note_edits().velocity(*target)).to_equal(std::optional<uint8_t>{80});
+		expect(display->hasPopup()).to_be_true(); // "Velocity: 80"
+	});
+
+	it("reads an existing row's probability, and nothing for a pitch with no row, making no row", _ {
+		RestoreNoteEditSession restore;
+		RealNoteSelectionGuard guard;
+		auto f = deluge::ui::scenes::spec::make_synth_song();
+		const project::NoteRowAddress one = row_with_notes(0, {{0, 90}});
+		deluge::bridge::row_at(*currentSong, one)->probabilityValue = 15;
+		const auto rows = std::ssize(f.clip->noteRows);
+		deluge::ui::scenes::bind::NoteEdits& edits = deluge::gui::shell_host::note_edits();
+
+		expect(edits.row_probability(one)).to_equal(std::optional<uint8_t>{15});
+		expect(edits.row_probability(pitch_at(3)).has_value()).to_be_false();
+		expect(edits.row_iterance(pitch_at(3)).has_value()).to_be_false();
+		expect(edits.row_fill(pitch_at(3)).has_value()).to_be_false();
+		expect(edits.row_direction(pitch_at(3)).has_value()).to_be_false();
+		expect(std::ssize(f.clip->noteRows)).to_equal(rows);
+	});
+
+	it("makes a pitch's row on a row write and sets it, in one action", _ {
+		deluge::ui::scenes::spec::UiStackGuard ui_guard;
+		deluge::ui::scenes::spec::GlobalGuestGuard guest_guard;
+		ActionLogGuard logs;
+		RestoreNoteEditSession restore;
+		RealNoteSelectionGuard guard;
+		auto f = deluge::ui::scenes::spec::make_synth_song();
+		instrumentClipView.select_display_row(3);
+		expect(open_note_mode_over_clip_view(f, menu::MenuContext::Root::NoteRowEditor)).to_be_true();
+		const project::PitchRow pitch = pitch_at(3);
+		const auto rows = std::ssize(f.clip->noteRows);
+		const int32_t steps = undo_steps();
+		deluge::ui::scenes::bind::NoteEdits& edits = deluge::gui::shell_host::note_edits();
+
+		edits.change_row(pitch, {.param = project::RowParam::PROBABILITY, .offset = 1});
+
+		expect(std::ssize(f.clip->noteRows)).to_equal(rows + 1);
+		NoteRow* made = f.clip->getNoteRowForYNote(pitch.pitch);
+		expect(made).not_().to_be_null();
+		if (made == nullptr) {
+			return;
+		}
+		expect(static_cast<int32_t>(made->probabilityValue)).to_equal(project::kProbabilityValueCount);
+		// the selection now names the row, so a turn down finds it and lands in the same action
+		const std::optional<project::RowTarget> selected = deluge::gui::ui::note_edit::selected_row();
+		expect(selected.has_value()).to_be_true();
+		if (!selected.has_value()) {
+			return;
+		}
+		expect(std::holds_alternative<project::NoteRowAddress>(*selected)).to_be_true();
+		edits.change_row(*selected, {.param = project::RowParam::PROBABILITY, .offset = -1});
+		expect(static_cast<int32_t>(made->probabilityValue)).to_equal(project::kProbabilityValueCount - 1);
+		expect(undo_steps()).to_equal(steps + 1);
+		expect(display->hasPopup()).to_be_false();
+	});
+
+	it("writes a row's play direction", _ {
+		RestoreNoteEditSession restore;
+		RealNoteSelectionGuard guard;
+		auto f = deluge::ui::scenes::spec::make_synth_song();
+		const project::NoteRowAddress one = row_with_notes(0, {{0, 90}});
+		deluge::ui::scenes::bind::NoteEdits& edits = deluge::gui::shell_host::note_edits();
+
+		edits.set_row_direction(one, project::SequenceDirection::REVERSE);
+
+		expect(deluge::bridge::row_at(*currentSong, one)->sequenceDirectionMode())
+		    .to_equal(project::SequenceDirection::REVERSE);
+		expect(edits.row_direction(one)).to_equal(std::optional{project::SequenceDirection::REVERSE});
+	});
+
+	it("reads a kit row's direction by its address", _ {
+		RestoreNoteEditSession restore;
+		auto f = deluge::ui::scenes::spec::make_kit_song();
+		f.clip->yScroll = 0;
+		(void)deluge::ui::scenes::spec::add_drum<GateDrum>(f);
+		NoteRow* row = f.clip->getNoteRowOnScreen(0, currentSong);
+		expect(row).not_().to_be_null();
+		if (row == nullptr) {
+			return;
+		}
+		const std::optional<project::NoteRowAddress> address = deluge::bridge::address_of(*f.clip, *row);
+		expect(address.has_value()).to_be_true();
+		if (!address.has_value()) {
+			return;
+		}
+
+		expect(deluge::gui::shell_host::note_edits().row_direction(*address))
+		    .to_equal(std::optional{row->sequenceDirectionMode()});
+	});
+
+	it("takes the leaves' reads and writes to the session's targets, and no other call", _ {
+		RecordingNoteEdits edits;
+		NoteEditSession session;
+		const project::NoteRowAddress held{.clip = project::ClipId{1}, .row = project::NoteRowId{2}};
+		const project::NoteRowAddress selected{.clip = project::ClipId{1}, .row = project::NoteRowId{3}};
+		(void)session.press(EditPress{.x = 3, .y = 1, .row = held, .pos = 48, .delete_on_release = true});
+		session.audition_press(2, selected);
+		const project::NoteSpan target{.row = held, .pos = 48, .length = 0};
+		edits.velocities[target] = 77;
+		edits.row_iterances[project::RowTarget{selected}] = project::Iterance{2, 0b01};
+		menu::MenuContext ctx{};
+		ctx.root = menu::MenuContext::Root::NoteRowEditor;
+		ctx.ports.note_edits = &edits;
+		ctx.ports.note_session = &session;
+
+		expect(nodes::get_note_velocity(ctx)).to_equal(77);
+		nodes::adjust_note_velocity(ctx, 2);
+		expect(nodes::get_note_row_iterance(ctx)).to_equal(project::Iterance{2, 0b01}.preset_index());
+		menu::bindings::write_sequence_direction(ctx, static_cast<int32_t>(project::SequenceDirection::REVERSE));
+
+		expect(edits.calls).to_equal(std::vector<std::string>{
+		    "velocity 1.2@48", "change_notes VELOCITY 1.2@48 +2", "row_iterance 1.3", "set_row_direction 1.3 reverse"});
+		// the turn marked the held note turned, so its release keeps it
+		expect(session.presses()[0].has_value()).to_be_true();
+		if (session.presses()[0].has_value()) {
+			expect(session.presses()[0]->delete_on_release).to_be_false();
+		}
+	});
+});
+// clang-format on
+
+DELUGE_SPEC(note_edits_spec, note_edits_group)

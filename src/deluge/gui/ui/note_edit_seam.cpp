@@ -254,6 +254,14 @@ std::optional<uint8_t> selected_y() {
 	return selected->y;
 }
 
+std::optional<project::RowTarget> selected_row() {
+	const std::optional<services::SelectedRow> selected = session().selected_row();
+	if (!selected.has_value()) {
+		return std::nullopt;
+	}
+	return selected->row;
+}
+
 void select_row(uint8_t y, project::ClipId clip, std::optional<project::NoteRowId> row, std::optional<int16_t> pitch) {
 	session().select_row(y, row_target(clip, row, pitch));
 }
@@ -320,6 +328,10 @@ std::optional<Press> remembered(uint8_t i) {
 		return std::nullopt;
 	}
 	return from_session(kept[i]);
+}
+
+base::FixedVector<project::NoteSpan, kSlots> note_targets() {
+	return session().note_targets();
 }
 
 uint32_t now_ms() {
