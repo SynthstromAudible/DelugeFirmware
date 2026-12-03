@@ -17,6 +17,8 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/views/instrument_clip_view.h"
+#include "model/action/action.h"
+#include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/model_stack.h"
 #include "model/note/note.h"
@@ -71,6 +73,12 @@ project::NoteRowAddress address_at(uint8_t y) {
 	const NoteRow* row = clip->getNoteRowOnScreen(y, currentSong);
 	return row != nullptr ? deluge::bridge::address_of(*clip, *row).value_or(project::NoteRowAddress{})
 	                      : project::NoteRowAddress{};
+}
+
+/// @return The newest undo step's type, as a number; none for an empty log.
+std::optional<int32_t> newest_step_type() {
+	const Action* newest = actionLogger.firstAction[BEFORE];
+	return newest != nullptr ? std::optional{static_cast<int32_t>(newest->type)} : std::nullopt;
 }
 
 /// @brief The current clip.
@@ -502,6 +510,35 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 			expect(instrumentClipView.row_display_y(own)).to_equal(expected);
 		}
 		key.rootNote = root;
+	});
+
+	// A run of turns that comes back to where it began keeps its step, whose undo changes nothing: BACK then undoes
+	// that step, not the edit made before it.
+	it("keeps the length step of a run that returns to its start, the row as it was", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin();
+		const std::string before = ne::clip_digest(*getCurrentInstrumentClip());
+
+		run.feed({Step::pad(kAudition, kRow, true), Step::turn(EncoderRole::Horizontal, 1),
+		          Step::turn(EncoderRole::Horizontal, -1), Step::pad(kAudition, kRow, false)});
+
+		expect(ne::undo_steps()).to_equal(1);
+		expect(newest_step_type()).to_equal(std::optional{static_cast<int32_t>(ActionType::NOTEROW_LENGTH_EDIT)});
+		expect(ne::clip_digest(*getCurrentInstrumentClip())).to_equal(before);
+	});
+
+	it("keeps the rotation step of a run that returns to its start, the row as it was", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin();
+		const std::string before = ne::clip_digest(*getCurrentInstrumentClip());
+
+		run.feed({Step::pad(kAudition, kRow, true), Step::press(ButtonId::XEnc, true),
+		          Step::turn(EncoderRole::Horizontal, 1), Step::turn(EncoderRole::Horizontal, -1),
+		          Step::press(ButtonId::XEnc, false), Step::pad(kAudition, kRow, false)});
+
+		expect(ne::undo_steps()).to_equal(1);
+		expect(newest_step_type()).to_equal(std::optional{static_cast<int32_t>(ActionType::NOTEROW_HORIZONTAL_SHIFT)});
+		expect(ne::clip_digest(*getCurrentInstrumentClip())).to_equal(before);
 	});
 
 	it("records each call as a line on the recording fake", _ {

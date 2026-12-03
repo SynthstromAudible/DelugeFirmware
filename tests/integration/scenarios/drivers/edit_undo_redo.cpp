@@ -1315,8 +1315,9 @@ int32_t undo_steps() {
 	return steps;
 }
 
-/// A run of turns on one row is one undo step, which undoes the whole run; a turn back to where the run began cancels
-/// it; another row's turn is a step of its own; a length run lengthened again brings back the notes it trimmed.
+/// A run of turns on one row is one undo step, which undoes the whole run; a Euclidean turn back to where the run began
+/// cancels it, while a rotation or length run back at its start keeps its step; another row's turn is a step of its
+/// own; a length run lengthened again brings back the notes it trimmed.
 void noteRunTarget(Song* song) {
 	InstrumentClip* clip = nullptr;
 	int32_t first = -1;
@@ -1386,7 +1387,8 @@ void noteRunTarget(Song* song) {
 		revert_checked(BEFORE, false, false);
 	}
 
-	// A rotation run: two rotations one step, undone together; a rotation and its opposite leave no step
+	// A rotation run: two rotations one step, undone together; a rotation and its opposite keep their step, whose undo
+	// changes nothing
 	actionLogger.deleteAllLogs();
 	const std::vector<int32_t> unrotated = notePositions(row);
 	turn_shift(song, clip, row, first, 3);
@@ -1397,9 +1399,10 @@ void noteRunTarget(Song* song) {
 	actionLogger.deleteAllLogs();
 	turn_shift(song, clip, row, first, 3);
 	turn_shift(song, clip, row, first, -3);
-	check(undo_steps() == 0, "rotation run: a rotation and its opposite leave no step");
-	check(actionLogger.firstAction[AFTER] == nullptr, "rotation run: and nothing to redo");
+	check(undo_steps() == 1, "rotation run: a rotation and its opposite keep their step");
 	check(notePositions(row) == unrotated, "rotation run: and the row as it was");
+	revert_checked(BEFORE, false, false);
+	check(undo_steps() == 0 && notePositions(row) == unrotated, "rotation run: whose undo leaves the row as it was");
 
 	// Repeat runs are one square's: square A up, then square B (made 2 first, as setup) down is not A's run back
 	{
@@ -1438,6 +1441,15 @@ void noteRunTarget(Song* song) {
 	check(undo_steps() == 1, "length run: one step");
 	revert_checked(BEFORE, false, false);
 	check(notePositions(row) == whole, "length run: one undo returns the row whole");
+	actionLogger.deleteAllLogs();
+
+	// A length run lengthened and turned back to its start keeps its step, whose undo changes nothing
+	turn_length(song, clip, row, first, length + length / 4);
+	turn_length(song, clip, row, first, length);
+	check(undo_steps() == 1, "length run: a turn and its opposite keep their step");
+	check(notePositions(row) == whole, "length run: and the row as it was");
+	revert_checked(BEFORE, false, false);
+	check(undo_steps() == 0 && notePositions(row) == whole, "length run: whose undo leaves the row as it was");
 	actionLogger.deleteAllLogs();
 	song->setCurrentClip(nullptr);
 }

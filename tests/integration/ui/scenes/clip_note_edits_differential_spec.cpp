@@ -17,6 +17,7 @@
 #include "support/differential/frozen.h"
 #include "support/note_edit_rig.h"
 
+#include "definitions_cxx.hpp"
 #include "model/settings/runtime_feature_settings.h"
 
 #include "cppspec.hpp"
@@ -708,6 +709,7 @@ std::vector<LedgerCase> cases() {
 		        .back());
 	}
 	// A row-length run that returns to its start, then BACK: a note placed first, so BACK shows which step it takes.
+	// Main keeps the run's step, which BACK then takes; the frozen legacy cancelled it (`kMainFixes`).
 	{
 		const cn::Rows r = cn::rows_of(K::SYNTH);
 		add("rows_length_run_returns_then_back", G::KNOWN, K::SYNTH,
@@ -845,6 +847,38 @@ bool undo_walk_returns(std::string_view name, const std::vector<diff::Frame>& fr
 	return walk_may_not_return(name) || frames.back().model.find("RIG ERROR") == std::string::npos;
 }
 
+/// @brief A case whose frozen legacy differs from main where the live views now do as main does: the live frames agree
+///        with the frozen ones up to @p step, where the model first differs, legacy's showing @p legacy and the live
+///        one @p live.
+struct MainFix {
+	std::string_view name;
+	size_t step;
+	std::string legacy;
+	std::string live;
+};
+
+/// @brief The cases the live views fix toward main.
+std::vector<MainFix> main_fixes() {
+	return {
+	    // The length run's return (step 5) keeps its step: two steps, the newest the length edit, where legacy had
+	    // cancelled it back to the placed note's one.
+	    MainFix{.name = "rows_length_run_returns_then_back",
+	            .step = 5,
+	            .legacy = "undo=1 last=",
+	            .live = std::format("undo=2 last={}", static_cast<int32_t>(ActionType::NOTEROW_LENGTH_EDIT))},
+	};
+}
+
+/// @return The fix toward main @p name (a case's name) has, or none.
+std::optional<MainFix> main_fix_for(std::string_view name) {
+	for (MainFix& fix : main_fixes()) {
+		if (fix.name == name) {
+			return std::move(fix);
+		}
+	}
+	return std::nullopt;
+}
+
 /// @brief Where legacy's frozen frames are (`tests/golden/README.md`).
 std::filesystem::path oracle_dir() {
 	return std::filesystem::path{GOLDEN_ROOT} / "ui" / "clip_note_edits_oracle";
@@ -944,7 +978,7 @@ describe clip_note_edits_differential("scenes/clip note edits: the live clip vie
 		}
 	});
 
-	it("agrees with the frozen frames and undo logs on every case, stopped and playing", _ {
+	it("agrees with the frozen frames and undo logs on every case, stopped and playing, but where it fixes legacy toward main", _ {
 		const QuantizeSettingGuard quantize;
 		ne::Rig rig{ne::SongKind::SYNTH};
 		cn::LiveSide live{rig};
@@ -957,7 +991,18 @@ describe clip_note_edits_differential("scenes/clip note edits: the live clip vie
 				}
 				configure(rig, lc, playing);
 				diff::FrozenSide oracle{*frames};
-				expect(diff::report(c, diff::run(c, oracle, live))).to_equal(std::string{});
+				const std::optional<diff::Divergence> d = diff::run(c, oracle, live);
+				if (const std::optional<MainFix> fix = main_fix_for(lc.c.name)) {
+					expect(d.has_value()).to_be_true(c.name + " differs from its frozen legacy as main does");
+					if (d) {
+						expect(d->step).to_equal(fix->step, c.name + " first differs at the fixed step");
+						expect(d->field).to_equal(std::string{"model"}, c.name + " first differs in its model");
+						expect(d->legacy_model).to_contain(fix->legacy, c.name + "'s legacy model");
+						expect(d->scene_model).to_contain(fix->live, c.name + "'s live model, as main's");
+					}
+					continue;
+				}
+				expect(diff::report(c, d)).to_equal(std::string{});
 			}
 		}
 	});

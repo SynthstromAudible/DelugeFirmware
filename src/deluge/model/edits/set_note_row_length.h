@@ -11,6 +11,8 @@
 namespace deluge::edits {
 
 /// @brief Sets a row's own length, trimming what falls past it.
+///
+/// A run of length turns that comes back to where it began keeps its undo step, whose undo then changes nothing.
 class SetNoteRowLength final : public ReversibleEdit {
 public:
 	/// @param address   The row.
@@ -28,8 +30,6 @@ public:
 	[[nodiscard]] std::optional<MergeKey> merge_key() const noexcept override { return MergeKey::ROW_NOTES; }
 	/// @return The row, packed with its clip.
 	[[nodiscard]] uint64_t merge_scope() const noexcept override;
-	/// @return True: a turn and its opposite cancel the step, as the gesture always has.
-	[[nodiscard]] bool cancels_on_return() const noexcept override { return true; }
 
 private:
 	project::NoteRowAddress address_;
