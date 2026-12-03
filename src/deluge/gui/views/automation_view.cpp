@@ -122,6 +122,16 @@ using deluge::project::PluginParam;
 
 using namespace deluge::gui;
 
+namespace {
+
+/// @brief The row of the note a note-repeat edit acts on: the held note's (the edit wants exactly one held).
+[[nodiscard]] std::optional<project::RowTarget> held_note_row() {
+	const auto targets = note_edit::note_targets();
+	return targets.empty() ? std::nullopt : std::optional<project::RowTarget>{targets[0].row};
+}
+
+} // namespace
+
 // Set true to use the MIDI Follow shortcut layout instead of the sequential CC overview.
 constexpr bool kUseMIDIFollowAutomationOverview = false;
 
@@ -1498,19 +1508,15 @@ void AutomationView::handleVerticalEncoderButtonAction(bool on) {
 		if (inNoteEditor()) {
 			if (isUIModeActiveExclusively(UI_MODE_NOTES_PRESSED)) {
 				// Just pop up number - don't do anything
-				instrumentClipView.editNoteRepeat(0);
+				if (const std::optional<project::RowTarget> row = held_note_row()) {
+					deluge::gui::shell_host::change_note_repeat(*row, 0);
+				}
 			}
 			else if (isUIModeActiveExclusively(UI_MODE_AUDITIONING)) {
-				alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-				ModelStackWithTimelineCounter* modelStack =
-				    currentSong->setupModelStackWithCurrentClip(modelStackMemory);
-				ModelStackWithNoteRow* modelStackWithNoteRow =
-				    ((InstrumentClip*)modelStack->getTimelineCounter())
-				        ->getNoteRowOnScreen(InstrumentClipView::selected_row_y(), modelStack);
-
 				// Just pop up number - don't do anything
-				instrumentClipView.editNumEuclideanEvents(modelStackWithNoteRow, 0,
-				                                          InstrumentClipView::selected_row_y());
+				if (const std::optional<project::RowTarget> row = note_edit::selected_row()) {
+					deluge::gui::shell_host::change_euclidean_events(*row, 0);
+				}
 			}
 		}
 	}
@@ -1606,8 +1612,12 @@ ActionResult AutomationView::padAction(int32_t x, int32_t y, int32_t velocity) {
 				// if you're in note editor and note row doesn't exist, create it
 				// don't create note rows that don't exist in kits because those are empty kit rows
 				if (outputType != OutputType::KIT) {
-					modelStackWithNoteRow = instrumentClipView.createNoteRowForYDisplay(
-					    modelStackWithTimelineCounter, InstrumentClipView::selected_row_y());
+					(void)deluge::gui::shell_host::create_note_row(
+					    {.clip = project::ClipId{clip->id()},
+					     .pitch = static_cast<int16_t>(static_cast<InstrumentClip*>(clip)->getYNoteFromYDisplay(
+					         InstrumentClipView::selected_row_y(), currentSong))});
+					modelStackWithNoteRow = static_cast<InstrumentClip*>(clip)->getNoteRowOnScreen(
+					    InstrumentClipView::selected_row_y(), modelStackWithTimelineCounter);
 				}
 			}
 
@@ -1924,7 +1934,7 @@ ActionResult AutomationView::handleMutePadAction(ModelStackWithTimelineCounter* 
 				}
 			}
 
-			instrumentClipView.mutePadPress(y);
+			deluge::gui::shell_host::press_row_mute_pad(instrumentClipView.row_target_at(y));
 		}
 	}
 	return ActionResult::DEALT_WITH;
@@ -2146,7 +2156,9 @@ ActionResult AutomationView::horizontalEncoderAction(int32_t offset) {
 			}
 		}
 		else if (inNoteEditor()) {
-			instrumentClipView.rotateNoteRowHorizontally(offset);
+			if (const std::optional<project::RowTarget> row = note_edit::selected_row()) {
+				deluge::gui::shell_host::rotate_note_row(*row, offset);
+			}
 		}
 
 		return ActionResult::DEALT_WITH;
@@ -2159,7 +2171,9 @@ ActionResult AutomationView::horizontalEncoderAction(int32_t offset) {
 
 	// Auditioning but not holding down <> encoder - edit length of just one row
 	else if (isUIModeActiveExclusively(UI_MODE_AUDITIONING)) {
-		instrumentClipView.editNoteRowLength(offset);
+		if (const std::optional<project::RowTarget> row = note_edit::selected_row()) {
+			deluge::gui::shell_host::change_note_row_length(*row, offset);
+		}
 		return ActionResult::DEALT_WITH;
 	}
 
@@ -2220,19 +2234,20 @@ ActionResult AutomationView::verticalEncoderAction(int32_t offset) {
 	InstrumentClip* clip = getCurrentInstrumentClip();
 	OutputType outputType = clip->output->type;
 
-	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
-
 	// If encoder button pressed
 	if (Buttons::isButtonPressed(hid::button::Y_ENC)) {
 		if (inNoteEditor() && currentUIMode != UI_MODE_NONE) {
 			// only allow editing note repeats when selecting a note
 			if (isUIModeActiveExclusively(UI_MODE_NOTES_PRESSED)) {
-				instrumentClipView.editNoteRepeat(offset);
+				if (const std::optional<project::RowTarget> row = held_note_row()) {
+					deluge::gui::shell_host::change_note_repeat(*row, offset);
+				}
 			}
 			// only allow euclidean while holding audition pad
 			else if (isUIModeActiveExclusively(UI_MODE_AUDITIONING)) {
-				instrumentClipView.commandEuclidean(offset);
+				if (const std::optional<project::RowTarget> row = note_edit::selected_row()) {
+					deluge::gui::shell_host::change_euclidean_events(*row, offset);
+				}
 			}
 		}
 		// If user not wanting to move a noteCode, they want to transpose the key
@@ -2257,7 +2272,7 @@ ActionResult AutomationView::verticalEncoderAction(int32_t offset) {
 			if ((!note_edit::turns_blocked(note_edit::Axis::VERTICAL)
 			     || (!isUIModeActive(UI_MODE_NOTES_PRESSED) && !isUIModeActive(UI_MODE_AUDITIONING)))
 			    && (!(isUIModeActive(UI_MODE_NOTES_PRESSED) && inNoteEditor()))) {
-				instrumentClipView.scrollVertical(offset, false, modelStack);
+				deluge::gui::shell_host::scroll_note_rows({.clip_id = clip->id()}, offset);
 
 				// if we're in note editor scrolling vertically will change note selected
 				// so we want to re-render the display to show the updated note
@@ -2282,13 +2297,9 @@ void AutomationView::potentiallyVerticalScrollToSelectedDrum(InstrumentClip* cli
 		if (noteRow) {
 			int32_t selected_y_scrolled = InstrumentClipView::selected_row_y() + clip->yScroll;
 			if (noteRowIndex != selected_y_scrolled) {
-				alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-				ModelStackWithTimelineCounter* modelStack =
-				    currentSong->setupModelStackWithCurrentClip(modelStackMemory);
-
 				int32_t yScrollAdjustment = noteRowIndex - selected_y_scrolled;
 
-				instrumentClipView.scrollVertical(yScrollAdjustment, false, modelStack);
+				deluge::gui::shell_host::scroll_note_rows({.clip_id = clip->id()}, yScrollAdjustment);
 			}
 		}
 	}

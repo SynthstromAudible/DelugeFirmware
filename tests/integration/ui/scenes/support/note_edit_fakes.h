@@ -4,11 +4,14 @@
 /// @brief Recording fakes of the note-editing ports, for the scenes' specs: each records every call as a line and
 ///        answers reads from public maps.
 
+#include "project/clip_address.h"
 #include "project/iterance.h"
 #include "project/note_params.h"
 #include "project/note_probability.h"
 #include "project/sequence_direction.h"
 #include "ui/scenes/bind/ports/note_edits.h"
+#include "ui/scenes/bind/ports/note_row_edits.h"
+#include "ui/scenes/bind/ports/note_writes.h"
 
 #include <cstdint>
 #include <format>
@@ -39,6 +42,15 @@ namespace deluge::ui::scenes::spec {
 	}
 	const auto& address = std::get<project::NoteRowAddress>(row);
 	return std::format("{}.{}", std::to_underlying(address.clip), std::to_underlying(address.row));
+}
+
+/// @brief @p notes as a call line writes them: each span, space-separated.
+[[nodiscard]] inline std::string describe(std::span<const project::NoteSpan> notes) {
+	std::string text;
+	for (const project::NoteSpan& span : notes) {
+		text += (text.empty() ? "" : " ") + describe(span);
+	}
+	return text;
 }
 
 /// @brief How a change moves its param, as a call line writes it: `+n`, or `=divisor/steps` outright.
@@ -138,6 +150,74 @@ private:
 			return "FILL";
 		}
 		return "?";
+	}
+};
+
+/// @brief A recording `bind::NoteRowEdits`: every call is a line in `calls`; `create_row` answers from `made_rows`.
+struct RecordingNoteRowEdits final : bind::NoteRowEdits {
+	std::vector<std::string> calls;
+	std::map<project::PitchRow, project::NoteRowAddress> made_rows;
+
+	void change_length(project::RowTarget row, int32_t offset) override {
+		calls.push_back(std::format("change_length {} {:+}", describe(row), offset));
+	}
+	void rotate(project::RowTarget row, int32_t offset) override {
+		calls.push_back(std::format("rotate {} {:+}", describe(row), offset));
+	}
+	void change_euclidean_events(project::RowTarget row, int32_t offset) override {
+		calls.push_back(std::format("change_euclidean_events {} {:+}", describe(row), offset));
+	}
+	void change_note_repeat(project::RowTarget row, int32_t offset) override {
+		calls.push_back(std::format("change_note_repeat {} {:+}", describe(row), offset));
+	}
+	std::optional<project::NoteRowAddress> create_row(project::PitchRow at) override {
+		calls.push_back("create_row " + describe(project::RowTarget{at}));
+		const auto it = made_rows.find(at);
+		return it != made_rows.end() ? std::optional{it->second} : std::nullopt;
+	}
+	void mute_pad(project::RowTarget row) override { calls.push_back("mute_pad " + describe(row)); }
+	void scroll_rows(project::ClipAddress clip, int32_t rows) override {
+		calls.push_back(std::format("scroll_rows {} {:+}", clip.clip_id, rows));
+	}
+};
+
+/// @brief A recording `bind::NoteWrites`: every call is a line in `calls`; each answers from its public field.
+struct RecordingNoteWrites final : bind::NoteWrites {
+	std::vector<std::string> calls;
+	std::optional<bind::PlacedNote> placed; ///< what `place` answers
+	bool written = true;                    ///< what `remove`, `set_tail`, `change_lengths` and `nudge` answer
+	std::optional<bind::MovedNotes> moved;  ///< what `move_by_semitone` and `ride_scroll` answer
+
+	std::optional<bind::PlacedNote> place(project::RowTarget row, uint32_t pos, uint32_t length,
+	                                      std::optional<uint8_t> velocity) override {
+		calls.push_back(std::format("place {}@{}+{} v{}", describe(row), pos, length,
+		                            velocity.has_value() ? std::format("{}", *velocity) : std::string{"-"}));
+		return placed;
+	}
+	bool remove(project::NoteSpan notes) override {
+		calls.push_back("remove " + describe(notes));
+		return written;
+	}
+	bool set_tail(project::NoteSpan note, uint32_t end) override {
+		calls.push_back(std::format("set_tail {} {}", describe(note), end));
+		return written;
+	}
+	bool change_lengths(std::span<const project::NoteSpan> notes, int32_t squares) override {
+		calls.push_back(std::format("change_lengths {} {:+}", describe(notes), squares));
+		return written;
+	}
+	bool nudge(std::span<const project::NoteSpan> notes, int32_t offset) override {
+		calls.push_back(std::format("nudge {} {:+}", describe(notes), offset));
+		return written;
+	}
+	std::optional<bind::MovedNotes> move_by_semitone(std::span<const project::NoteSpan> notes, int8_t offset) override {
+		calls.push_back(std::format("move_by_semitone {} {:+}", describe(notes), offset));
+		return moved;
+	}
+	std::optional<bind::MovedNotes> ride_scroll(std::span<const project::NoteSpan> notes, project::ClipAddress clip,
+	                                            int32_t rows) override {
+		calls.push_back(std::format("ride_scroll {} {} {:+}", describe(notes), clip.clip_id, rows));
+		return moved;
 	}
 };
 

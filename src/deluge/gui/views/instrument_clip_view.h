@@ -54,7 +54,10 @@ struct ParamNode;
 using deluge::project::ParamNode;
 namespace deluge::gui {
 struct RandomizeRequest;
+namespace shell_host {
+class HostNoteWrites;
 }
+} // namespace deluge::gui
 class ModelStackWithTimelineCounter;
 class ModelStackWithNoteRow;
 
@@ -429,10 +432,28 @@ public:
 	// other note row functions
 	ModelStackWithNoteRow* createNoteRowForYDisplay(ModelStackWithTimelineCounter* modelStack, int32_t yDisplay);
 	ModelStackWithNoteRow* getOrCreateNoteRowForYDisplay(ModelStackWithTimelineCounter* modelStack, int32_t yDisplay);
-	void commandEuclidean(int32_t offset);
+	/// @brief A held audition's Euclidean turn: @p row's events changed by @p offset (its row made first for a melodic
+	///        pitch with none), the vertical turns blocked until the next press.
+	void commandEuclidean(deluge::project::RowTarget row, int32_t offset);
+	/// @brief The count of @p row's Euclidean events shown, nothing changed.
+	void show_euclidean_events(deluge::project::RowTarget row);
 	void editNumEuclideanEvents(ModelStackWithNoteRow* modelStack, int32_t offset, int32_t yDisplay);
-	void editNoteRowLength(int32_t offset);
-	void rotateNoteRowHorizontally(int32_t offset);
+	/// @brief A held audition's horizontal turn: @p row's length changed by @p offset squares (its row made first for a
+	///        melodic pitch with none), unless a rotate just blocked the turns.
+	void editNoteRowLength(deluge::project::RowTarget row, int32_t offset);
+	/// @brief A held audition's turn with the horizontal encoder pressed: @p row's notes rotated by @p offset squares;
+	///        a pitch with no row shows the direction only.
+	void rotateNoteRowHorizontally(deluge::project::RowTarget row, int32_t offset);
+	/// @brief The row pad row @p y of the current clip shows: its address; on a melodic clip with no bound row there,
+	///        the pitch it shows; on a kit's pad row with no row, an address that names none.
+	[[nodiscard]] deluge::project::RowTarget row_target_at(uint8_t y);
+	/// @brief The pad row @p row shows on the current clip, which may be off screen: the selected row's own; a kit
+	///        row's place less the clip's scroll; a melodic row or pitch through the clip's pitch-to-row mapping. None
+	///        for a row the current clip does not hold.
+	[[nodiscard]] std::optional<int32_t> row_display_y(const deluge::project::RowTarget& row);
+	/// @brief @p row's mute pad pressed, as on the pad, when the row shows on screen; on a kit, an address that names
+	///        no row is the press on a pad row with none.
+	void mute_row(deluge::project::RowTarget row);
 	void editNoteRowLength(ModelStackWithNoteRow* modelStack, int32_t offset, int32_t yDisplay);
 	void noteRowChanged(InstrumentClip* clip, NoteRow* noteRow) override;
 
@@ -483,6 +504,45 @@ private:
 	std::array<RGB, kDisplayHeight> rowColour{};
 	std::array<RGB, kDisplayHeight> rowTailColour{};
 	std::array<RGB, kDisplayHeight> rowBlurColour{};
+
+	friend class deluge::gui::shell_host::HostNoteWrites;
+
+	/// @brief Whether a mute pad's press may select its kit row's drum: not while stuttering, nor while the automation
+	///        view's note editor or the note-row editor holds the selected row.
+	[[nodiscard]] bool may_select_drum_on_mute();
+	/// @brief A kit's mute pad pressed on a pad row with no row: the drum deselected, as `may_select_drum_on_mute`
+	///        allows.
+	void mute_pad_with_no_row();
+
+	/// @brief What a press on a square found or made there: the square's type (`SQUARE_NEW_NOTE` for a note made, 0
+	///        when memory ran out) and its first and last notes.
+	struct SquarePlacement {
+		uint8_t type = 0;
+		Note* first = nullptr;
+		Note* last = nullptr;
+	};
+	/// @brief The placement of a press: a note @p length long made at @p squareStart when the square from there,
+	///        @p squareWidth wide, holds none (the other screens' too when the clip wrap-edits), else the notes it
+	///        holds. @p extendPrevious lengthens the note before an empty square into it instead.
+	SquarePlacement place_square(ModelStackWithNoteRow* modelStack, int32_t squareStart, int32_t squareWidth,
+	                             int32_t length, Action* action, bool extendPrevious);
+	/// @brief The tail: the note at @p noteStartPos, @p oldLength long, made @p newLength long, no further than the
+	///        next note, on every screen when the clip wrap-edits. @return The length it now has.
+	int32_t set_note_length(ModelStackWithNoteRow* modelStack, int32_t noteStartPos, int32_t oldLength,
+	                        int32_t newLength, Action* action);
+	/// @brief The removal of a tapped square: its notes cleared from @p squareStart, @p squareWidth wide, with their
+	/// MPE,
+	///        on every screen when the clip wrap-edits, as one NOTE_EDIT step.
+	void clear_square(ModelStackWithNoteRow* modelStack, int32_t squareStart, int32_t squareWidth);
+	/// @brief Where a nudged note went: its new position, or its old one when it did not move.
+	struct NoteNudge {
+		int32_t pos = 0;
+		bool moved = false;
+		Error error = Error::NONE; ///< the nudge's own failure, which the caller shows
+	};
+	/// @brief The held-note horizontal turn on one note: the note at @p pos nudged by @p offset ticks (wrapping in the
+	///        row) unless a note sits where it would land; an @p offset of 0 only answers where it is.
+	NoteNudge nudge_note(ModelStackWithNoteRow* modelStack, int32_t pos, int32_t offset);
 
 	// note functions
 	void nudgeNotes(int32_t offset);

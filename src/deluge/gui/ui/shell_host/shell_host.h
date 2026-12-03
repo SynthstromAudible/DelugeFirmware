@@ -214,6 +214,21 @@ void change_row(project::RowTarget row, project::RowParamChange change);
 [[nodiscard]] std::optional<project::NoteParam> probability_or_iterance_turn(int32_t offset);
 /// @brief `probability_or_iterance_turn` for a held audition: the row's probability or iterance.
 [[nodiscard]] std::optional<project::RowParam> probability_or_iterance_row_turn(int32_t offset);
+/// @brief The held-audition row edits (`shell_host/note_row_edits.cpp`).
+[[nodiscard]] deluge::ui::scenes::bind::NoteRowEdits& note_row_edits();
+/// @name The automation view's held-audition row edits, through `note_row_edits()`
+/// @{
+void change_note_row_length(project::RowTarget row, int32_t offset);
+void rotate_note_row(project::RowTarget row, int32_t offset);
+void change_euclidean_events(project::RowTarget row, int32_t offset);
+void change_note_repeat(project::RowTarget row, int32_t offset);
+/// @return The row made at @p at, or the one there; none when refused.
+std::optional<project::NoteRowAddress> create_note_row(project::PitchRow at);
+void press_row_mute_pad(project::RowTarget row);
+void scroll_note_rows(project::ClipAddress clip, int32_t rows);
+/// @}
+/// @brief Note placement (`shell_host/note_writes.cpp`).
+[[nodiscard]] deluge::ui::scenes::bind::NoteWrites& note_writes();
 /// @brief A track's type, preset and colour (`shell_host/track_edits.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::TrackEdits& track_edits();
 /// @brief The session's clip edits (`shell_host/session_edits.cpp`).

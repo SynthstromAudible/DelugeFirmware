@@ -1,0 +1,301 @@
+/// @file
+/// @brief `bind::NoteRowEdits`: the host's port against the live instrument clip view, each edit compared with the
+///        same edit made through the view's own pads and encoders on a copy of the song (`ne::TwinRun`).
+///
+/// The synth song's rows with notes are on pad rows 1, 3 and 5 (`ne::kNoteRows`); pad row 2 shows a pitch with no row.
+/// The kit song's three drums are on pad rows 0 to 2.
+
+#include "gui/ui/note_edit_seam.h"
+#include "gui/ui/shell_host/shell_host.h"
+#include "project/clip_address.h"
+#include "project/note_params.h"
+#include "ui/scenes/bind/ports/note_row_edits.h"
+
+#include "definitions_cxx.hpp"
+#include "gui/views/instrument_clip_view.h"
+#include "model/clip/instrument_clip.h"
+#include "model/note/note_row.h"
+#include "model/project_bridge/row_stack.h"
+#include "model/song/song.h"
+
+#include "support/differential/differential.h"
+#include "support/note_edit_fakes.h"
+#include "support/note_edit_rig.h"
+
+#include "cppspec.hpp"
+
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "support/spec_main.h"
+
+namespace diff = deluge::ui::test::differential;
+namespace ne = deluge::ui::test::note_edit;
+namespace project = deluge::project;
+using deluge::ui::scenes::spec::RecordingNoteRowEdits;
+using deluge::ui::shell::ButtonId;
+using deluge::ui::widgets::core::EncoderRole;
+using diff::Step;
+
+namespace {
+
+/// @brief The audition column.
+constexpr uint8_t kAudition = kDisplayWidth + 1;
+/// @brief The mute column.
+constexpr uint8_t kMute = kDisplayWidth;
+/// @brief The synth song's pad row whose row has notes at squares 2, 3 and 14.
+constexpr uint8_t kRow = 1;
+/// @brief The synth song's pad row that shows a pitch with no row.
+constexpr uint8_t kEmptyPitch = 2;
+
+/// @brief The selected row, which the audition held on its pad row named.
+project::RowTarget selected() {
+	return deluge::gui::ui::note_edit::selected_row().value_or(project::RowTarget{});
+}
+
+/// @brief The row on pad row @p y of the current clip, by its address.
+project::NoteRowAddress address_at(uint8_t y) {
+	InstrumentClip* clip = getCurrentInstrumentClip();
+	const NoteRow* row = clip->getNoteRowOnScreen(y, currentSong);
+	return row != nullptr ? deluge::bridge::address_of(*clip, *row).value_or(project::NoteRowAddress{})
+	                      : project::NoteRowAddress{};
+}
+
+/// @brief The current clip.
+project::ClipAddress current_clip() {
+	return {.clip_id = getCurrentInstrumentClip()->id()};
+}
+
+} // namespace
+
+// clang-format off
+describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over the instrument clip view's row edits", $ {
+	it("shortens the auditioned row by a square as the view's horizontal turn does", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin({Step::pad(kAudition, kRow, true)});
+		const std::string before = ne::model_digest();
+		run.feed({Step::turn(EncoderRole::Horizontal, -1), Step::turn(EncoderRole::Horizontal, -1)});
+		const std::string legacy = ne::model_digest();
+
+		run.begin({Step::pad(kAudition, kRow, true)});
+		deluge::gui::shell_host::note_row_edits().change_length(selected(), -1);
+		deluge::gui::shell_host::note_row_edits().change_length(selected(), -1);
+
+		expect(legacy).not_().to_equal(before);
+		expect(ne::model_digest()).to_equal(legacy);
+	});
+
+	it("makes a pitch's row to change its length", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin({Step::pad(kAudition, kEmptyPitch, true)});
+		const std::string before = ne::model_digest();
+		run.feed({Step::turn(EncoderRole::Horizontal, -1), Step::turn(EncoderRole::Horizontal, -1)});
+		const std::string legacy = ne::model_digest();
+
+		run.begin({Step::pad(kAudition, kEmptyPitch, true)});
+		expect(std::holds_alternative<project::PitchRow>(selected())).to_be_true();
+		deluge::gui::shell_host::note_row_edits().change_length(selected(), -1);
+		deluge::gui::shell_host::note_row_edits().change_length(selected(), -1);
+
+		expect(legacy).not_().to_equal(before);
+		expect(ne::model_digest()).to_equal(legacy);
+	});
+
+	it("rotates the auditioned row's notes a square as the view's turn with the encoder pressed does", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin({Step::pad(kAudition, kRow, true), Step::press(ButtonId::XEnc, true)});
+		(void)run.popups();
+		const std::string before = ne::model_digest();
+		run.feed({Step::turn(EncoderRole::Horizontal, 1)});
+		const std::string legacy = ne::model_digest();
+		const std::vector<std::string> legacy_popups = run.popups();
+
+		run.begin({Step::pad(kAudition, kRow, true), Step::press(ButtonId::XEnc, true)});
+		(void)run.popups();
+		deluge::gui::shell_host::note_row_edits().rotate(selected(), 1);
+
+		expect(legacy).not_().to_equal(before);
+		expect(ne::model_digest()).to_equal(legacy);
+		expect(run.popups()).to_equal(legacy_popups);
+	});
+
+	it("changes the auditioned row's Euclidean events as the view's vertical turn with the encoder pressed does", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin({Step::pad(kAudition, kRow, true), Step::press(ButtonId::YEnc, true)});
+		const std::string before = ne::model_digest();
+		run.feed({Step::turn(EncoderRole::Vertical, 3)});
+		const std::string legacy = ne::model_digest();
+
+		run.begin({Step::pad(kAudition, kRow, true), Step::press(ButtonId::YEnc, true)});
+		deluge::gui::shell_host::note_row_edits().change_euclidean_events(selected(), 3);
+
+		expect(legacy).not_().to_equal(before);
+		expect(ne::model_digest()).to_equal(legacy);
+	});
+
+	it("shows the auditioned row's Euclidean count for no change, as the encoder's press does", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin({Step::pad(kAudition, kRow, true)});
+		(void)run.popups();
+		const std::string before = ne::model_digest();
+		run.feed({Step::press(ButtonId::YEnc, true)});
+		const std::vector<std::string> legacy_popups = run.popups();
+
+		run.begin({Step::pad(kAudition, kRow, true)});
+		(void)run.popups();
+		deluge::gui::shell_host::note_row_edits().change_euclidean_events(selected(), 0);
+
+		expect(ne::model_digest()).to_equal(before);
+		expect(legacy_popups.empty()).to_be_false();
+		expect(run.popups()).to_equal(legacy_popups);
+	});
+
+	it("shows the held note's repeat count for no change, as the encoder's press does", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin({Step::pad(2, kRow, true)});
+		(void)run.popups();
+		const std::string before = ne::model_digest();
+		run.feed({Step::press(ButtonId::YEnc, true)});
+		const std::vector<std::string> legacy_popups = run.popups();
+
+		run.begin({Step::pad(2, kRow, true)});
+		(void)run.popups();
+		deluge::gui::shell_host::note_row_edits().change_note_repeat(address_at(kRow), 0);
+
+		expect(ne::model_digest()).to_equal(before);
+		expect(legacy_popups).to_equal(std::vector<std::string>{"popup: Note repeats: 1"});
+		expect(run.popups()).to_equal(legacy_popups);
+	});
+
+	it("changes the held note's repeats as the view's vertical turn with the encoder pressed does", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin({Step::pad(2, kRow, true), Step::press(ButtonId::YEnc, true)});
+		const std::string before = ne::model_digest();
+		run.feed({Step::turn(EncoderRole::Vertical, 1)});
+		const std::string legacy = ne::model_digest();
+
+		run.begin({Step::pad(2, kRow, true), Step::press(ButtonId::YEnc, true)});
+		deluge::gui::shell_host::note_row_edits().change_note_repeat(address_at(kRow), 1);
+
+		expect(legacy).not_().to_equal(before);
+		expect(ne::model_digest()).to_equal(legacy);
+	});
+
+	it("leaves a note held on another row alone", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin({Step::pad(2, kRow, true), Step::press(ButtonId::YEnc, true)});
+		const std::string before = ne::model_digest();
+
+		deluge::gui::shell_host::note_row_edits().change_note_repeat(address_at(3), 1);
+
+		expect(ne::model_digest()).to_equal(before);
+	});
+
+	it("makes a melodic pitch's row, as the note editor's empty pitch makes it, and answers its address", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin();
+		InstrumentClip* clip = getCurrentInstrumentClip();
+		const auto pitch = static_cast<int16_t>(clip->getYNoteFromYDisplay(kEmptyPitch, currentSong));
+		const auto rows = std::ssize(clip->noteRows);
+		{
+			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+			(void)instrumentClipView.createNoteRowForYDisplay(currentSong->setupModelStackWithCurrentClip(memory),
+			                                                  kEmptyPitch);
+		}
+		const std::string legacy = ne::model_digest();
+
+		run.begin();
+		clip = getCurrentInstrumentClip();
+		const std::optional<project::NoteRowAddress> made = deluge::gui::shell_host::note_row_edits().create_row(
+		    {.clip = project::ClipId{clip->id()}, .pitch = pitch});
+
+		expect(made.has_value()).to_be_true();
+		expect(std::ssize(clip->noteRows)).to_equal(rows + 1);
+		if (made.has_value()) {
+			const NoteRow* row = deluge::bridge::row_at(*currentSong, *made);
+			expect(row).not_().to_be_null();
+			if (row != nullptr) {
+				expect(static_cast<int32_t>(row->y())).to_equal(static_cast<int32_t>(pitch));
+			}
+		}
+		expect(ne::model_digest()).to_equal(legacy);
+	});
+
+	it("refuses a row for a pitch of another clip", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin();
+		InstrumentClip* clip = getCurrentInstrumentClip();
+		const std::string before = ne::model_digest();
+
+		expect(deluge::gui::shell_host::note_row_edits()
+		           .create_row({.clip = project::ClipId{clip->id() + 1000}, .pitch = 64})
+		           .has_value())
+		    .to_be_false();
+		expect(ne::model_digest()).to_equal(before);
+	});
+
+	it("toggles a row's mute as its mute pad does", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin();
+		const std::string before = ne::model_digest();
+		run.feed({Step::pad(kMute, kRow, true), Step::pad(kMute, kRow, false)});
+		const std::string legacy = ne::model_digest();
+
+		run.begin();
+		deluge::gui::shell_host::note_row_edits().mute_pad(address_at(kRow));
+
+		expect(legacy).not_().to_equal(before);
+		expect(ne::model_digest()).to_equal(legacy);
+	});
+
+	it("deselects a kit's drum for a pad row with no row, as its mute pad does", _ {
+		ne::TwinRun run{ne::SongKind::KIT};
+		run.begin({Step::pad(kAudition, 1, true), Step::pad(kAudition, 1, false)});
+		const std::string selected_before = ne::ui_digest();
+		run.feed({Step::pad(kMute, 5, true), Step::pad(kMute, 5, false)});
+		const std::string legacy = ne::ui_digest();
+
+		run.begin({Step::pad(kAudition, 1, true), Step::pad(kAudition, 1, false)});
+		deluge::gui::shell_host::note_row_edits().mute_pad(instrumentClipView.row_target_at(5));
+
+		expect(legacy).not_().to_equal(selected_before);
+		expect(ne::ui_digest()).to_equal(legacy);
+	});
+
+	it("scrolls the clip's rows as the view's vertical turn does", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin();
+		const std::string before = ne::model_digest();
+		run.feed({Step::turn(EncoderRole::Vertical, 1)});
+		const std::string legacy = ne::model_digest() + " | " + ne::ui_digest();
+
+		run.begin();
+		deluge::gui::shell_host::note_row_edits().scroll_rows(current_clip(), 1);
+
+		expect(legacy).not_().to_equal(before);
+		expect(ne::model_digest() + " | " + ne::ui_digest()).to_equal(legacy);
+	});
+
+	it("records each call as a line on the recording fake", _ {
+		RecordingNoteRowEdits edits;
+		const project::NoteRowAddress row{.clip = project::ClipId{1}, .row = project::NoteRowId{2}};
+		const project::PitchRow pitch{.clip = project::ClipId{1}, .pitch = 64};
+		edits.made_rows[pitch] = row;
+
+		edits.change_length(row, -1);
+		edits.rotate(pitch, 2);
+		edits.change_euclidean_events(row, 0);
+		edits.change_note_repeat(row, 1);
+		expect(edits.create_row(pitch)).to_equal(std::optional{row});
+		edits.mute_pad(row);
+		edits.scroll_rows({.clip_id = 1}, -1);
+
+		expect(edits.calls).to_equal(std::vector<std::string>{
+		    "change_length 1.2 -1", "rotate 1:p64 +2", "change_euclidean_events 1.2 +0", "change_note_repeat 1.2 +1",
+		    "create_row 1:p64", "mute_pad 1.2", "scroll_rows 1 -1"});
+	});
+});
+// clang-format on
+
+DELUGE_SPEC(note_row_edits_spec, note_row_edits_group)

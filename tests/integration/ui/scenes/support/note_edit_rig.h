@@ -77,10 +77,13 @@
 #include <cstdint>
 #include <cstring>
 #include <format>
+#include <initializer_list>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace deluge::ui::test::note_edit {
 
@@ -977,6 +980,43 @@ private:
 	uint32_t idle_ms_;
 	uint32_t saved_samples_ = AudioEngine::audioSampleTimer;
 	uint32_t base_samples_ = 0;
+};
+
+/// @brief One case run twice from the same start, so a port's write is compared with the legacy view's own gesture
+///        on a copy of the song: each `begin` gives a fresh song of the kind and fresh views, then the setup steps.
+struct TwinRun {
+	Rig rig;
+	LiveSide live{rig};
+	uint32_t at_ms = 0;
+
+	explicit TwinRun(SongKind kind) : rig(kind) {}
+
+	/// @brief A fresh start: the kind's song, the views as a boot makes them, the instrument clip view the root, then
+	///        @p steps.
+	void begin(std::span<const diff::Step> steps = {}) {
+		live.enter();
+		at_ms = 0;
+		feed(steps);
+	}
+	void begin(std::initializer_list<diff::Step> steps) { begin(std::span{steps.begin(), steps.size()}); }
+	/// @brief @p steps fed to the live views, each 20 ms after the one before plus its own wait.
+	void feed(std::span<const diff::Step> steps) {
+		for (const diff::Step& step : steps) {
+			at_ms += 20;
+			live.feed(step, at_ms);
+			at_ms += step.wait_ms;
+		}
+	}
+	void feed(std::initializer_list<diff::Step> steps) { feed(std::span{steps.begin(), steps.size()}); }
+	/// @brief The popups seen since the last call, as the user sees them.
+	[[nodiscard]] std::vector<std::string> popups() {
+		std::vector<std::string> seen;
+		for (const spec::PopupEvent& event : live.popups().events()) {
+			seen.push_back(event.seen());
+		}
+		live.popups().clear();
+		return seen;
+	}
 };
 
 } // namespace deluge::ui::test::note_edit

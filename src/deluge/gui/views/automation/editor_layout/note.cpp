@@ -16,10 +16,12 @@
  */
 
 #include "gui/views/automation/editor_layout/note.h"
+#include "gui/ui/shell_host/shell_host.h"
 #include "gui/views/automation/editor_layout/note/velocity.h"
 #include "gui/views/instrument_clip_view.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
+#include "model/project_bridge/row_stack.h"
 #include "model/song/note_spelling.h"
 #include "model/song/song.h"
 #include "util/etl_string.h"
@@ -73,12 +75,20 @@ void AutomationEditorLayoutNote::renderNoteEditorDisplay(deluge::hid::display::o
 	ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
 	bool isKit = outputType == OutputType::KIT;
 
+	alignas(ModelStackWithAutoParam) char madeMemory[MODEL_STACK_MAX_SIZE]; // a made row's stack
 	ModelStackWithNoteRow* modelStackWithNoteRow = clip->getNoteRowOnScreen(InstrumentClipView::selected_row_y(),
 	                                                                        modelStack); // don't create
 	if (!modelStackWithNoteRow->getNoteRowAllowNull()) {
 		if (!isKit) {
-			modelStackWithNoteRow =
-			    instrumentClipView.createNoteRowForYDisplay(modelStack, InstrumentClipView::selected_row_y());
+			const std::optional<deluge::project::NoteRowAddress> made =
+			    deluge::gui::shell_host::create_note_row({.clip = deluge::project::ClipId{clip->id()},
+			                                              .pitch = static_cast<int16_t>(clip->getYNoteFromYDisplay(
+			                                                  InstrumentClipView::selected_row_y(), currentSong))});
+			if (made.has_value()) {
+				if (ModelStackWithNoteRow* madeStack = deluge::bridge::row_stack_at(madeMemory, *currentSong, *made)) {
+					modelStackWithNoteRow = madeStack;
+				}
+			}
 		}
 	}
 

@@ -284,6 +284,8 @@ may_include = [
     # a waveform's columns and peaks, the Waveforms port's vocabulary (header-only)
     "ui/views/waveform/peaks.h",
     "base/panic.h",
+    # the moved-notes list `note_writes.h` answers with (header-only)
+    "base/fixed_vector.h",
     "gui/l10n/setting_names.h",
     "gui/l10n/strings.h",
 ]

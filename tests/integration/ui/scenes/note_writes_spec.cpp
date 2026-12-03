@@ -1,0 +1,309 @@
+/// @file
+/// @brief `bind::NoteWrites`: the host's port against the live instrument clip view, each write compared with the same
+///        gesture through the view's own pads and encoders on a copy of the song (`ne::TwinRun`).
+///
+/// The synth song's rows with notes are on pad rows 1 (squares 2, 3 and 14), 3 (squares 5 and 12) and 5 (square 9),
+/// each note a square long at the clip's zoom; pad row 2 shows a pitch with no row.
+
+#include "gui/ui/note_edit_seam.h"
+#include "gui/ui/shell_host/shell_host.h"
+#include "project/note_params.h"
+#include "ui/scenes/bind/ports/note_writes.h"
+#include "ui/scenes/services/note_edit_session.h"
+
+#include "definitions_cxx.hpp"
+#include "gui/views/instrument_clip_view.h"
+#include "model/action/action.h"
+#include "model/action/action_logger.h"
+#include "model/clip/instrument_clip.h"
+#include "model/instrument/instrument.h"
+#include "model/note/note.h"
+#include "model/note/note_row.h"
+#include "model/project_bridge/row_stack.h"
+#include "model/song/song.h"
+
+#include "support/differential/differential.h"
+#include "support/note_edit_fakes.h"
+#include "support/note_edit_rig.h"
+
+#include "cppspec.hpp"
+
+#include <array>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "support/spec_main.h"
+
+namespace bind = deluge::ui::scenes::bind;
+namespace diff = deluge::ui::test::differential;
+namespace ne = deluge::ui::test::note_edit;
+namespace project = deluge::project;
+using deluge::ui::scenes::spec::RecordingNoteWrites;
+using deluge::ui::shell::ButtonId;
+using deluge::ui::widgets::core::EncoderRole;
+using diff::Step;
+
+static_assert(bind::kMaxMovedNotes == deluge::ui::scenes::services::kMaxEditPresses,
+              "a move answers as many notes as edit pads can be held");
+
+namespace {
+
+/// @brief The synth song's pad rows: one with notes at squares 2, 3 and 14, one with notes at 5 and 12, and one that
+///        shows a pitch with no row.
+constexpr uint8_t kRowA = 1;
+constexpr uint8_t kRowB = 3;
+constexpr uint8_t kEmptyPitch = 2;
+/// @brief Longer than a tap, so a release keeps the note it pressed.
+constexpr uint16_t kHeldMs = 1000;
+
+/// @brief The clip's square width in ticks.
+uint32_t square() {
+	return currentSong->persistentView.xZoom[NAVIGATION_CLIP];
+}
+
+/// @brief The row on pad row @p y of the current clip, by its address.
+project::NoteRowAddress address_at(uint8_t y) {
+	InstrumentClip* clip = getCurrentInstrumentClip();
+	const NoteRow* row = clip->getNoteRowOnScreen(y, currentSong);
+	return row != nullptr ? deluge::bridge::address_of(*clip, *row).value_or(project::NoteRowAddress{})
+	                      : project::NoteRowAddress{};
+}
+
+/// @brief The melodic pitch pad row @p y shows, as a row target with no row.
+project::PitchRow pitch_at(uint8_t y) {
+	InstrumentClip* clip = getCurrentInstrumentClip();
+	return {.clip = project::ClipId{clip->id()},
+	        .pitch = static_cast<int16_t>(clip->getYNoteFromYDisplay(y, currentSong))};
+}
+
+/// @brief The type of the newest undo step; -1 with none.
+int32_t last_step_type() {
+	const Action* last = actionLogger.firstAction[BEFORE];
+	return last != nullptr ? static_cast<int32_t>(last->type) : -1;
+}
+
+/// @brief A tap on pad (@p x, @p y): its press, and its release held past a tap.
+std::array<Step, 2> held_tap(uint8_t x, uint8_t y) {
+	return {Step::pad(x, y, true).then_wait(kHeldMs), Step::pad(x, y, false)};
+}
+
+} // namespace
+
+// clang-format off
+describe note_writes_group("scenes::bind NoteWrites, the host's port over the instrument clip view's placement", $ {
+	it("places a note at the instrument's default velocity as a press on an empty square does, in one NOTE_EDIT step", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin(held_tap(7, kRowB));
+		const std::string legacy = ne::model_digest();
+
+		run.begin();
+		const int32_t steps = ne::undo_steps();
+		const uint8_t velocity = getCurrentInstrument()->defaultVelocity;
+		const std::optional<bind::PlacedNote> placed =
+		    deluge::gui::shell_host::note_writes().place(address_at(kRowB), 7 * square(), square());
+
+		expect(placed.has_value()).to_be_true();
+		if (placed.has_value()) {
+			expect(placed->note).to_equal(project::NoteSpan{.row = address_at(kRowB), .pos = 7 * square()});
+			expect(placed->velocity).to_equal(velocity);
+		}
+		expect(ne::undo_steps()).to_equal(steps + 1);
+		expect(last_step_type()).to_equal(static_cast<int32_t>(ActionType::NOTE_EDIT));
+		expect(ne::model_digest()).to_equal(legacy);
+	});
+
+	it("places a note at a given velocity as the note editor's add does", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin();
+		getCurrentInstrument()->setDefaultVelocity(90);
+		run.feed(held_tap(8, kRowB));
+		const std::string legacy = ne::model_digest();
+
+		run.begin();
+		const std::optional<bind::PlacedNote> placed =
+		    deluge::gui::shell_host::note_writes().place(address_at(kRowB), 8 * square(), square(), 90);
+
+		expect(placed.has_value()).to_be_true();
+		if (placed.has_value()) {
+			expect(placed->velocity).to_equal(static_cast<uint8_t>(90));
+		}
+		expect(ne::model_digest()).to_equal(legacy);
+	});
+
+	it("makes a pitch's row to place a note on it, as a press on an empty pitch does", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin(held_tap(4, kEmptyPitch));
+		const std::string legacy = ne::model_digest();
+
+		run.begin();
+		const std::optional<bind::PlacedNote> placed =
+		    deluge::gui::shell_host::note_writes().place(pitch_at(kEmptyPitch), 4 * square(), square());
+
+		expect(placed.has_value()).to_be_true();
+		expect(ne::model_digest()).to_equal(legacy);
+	});
+
+	it("answers none for a place over a note, changing nothing", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin();
+		const std::string before = ne::model_digest();
+
+		expect(deluge::gui::shell_host::note_writes().place(address_at(kRowB), 5 * square(), square()).has_value())
+		    .to_be_false();
+		expect(ne::model_digest()).to_equal(before);
+	});
+
+	it("removes a blurred square's notes as a tap on it does", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin();
+		currentSong->persistentView.xZoom[NAVIGATION_CLIP] *= 2;
+		const std::string before = ne::model_digest();
+		run.feed({Step::pad(1, kRowA, true), Step::pad(1, kRowA, false)});
+		const std::string legacy = ne::model_digest();
+
+		run.begin();
+		currentSong->persistentView.xZoom[NAVIGATION_CLIP] *= 2;
+		expect(deluge::gui::shell_host::note_writes().remove(
+		           {.row = address_at(kRowA), .pos = square(), .length = square()}))
+		    .to_be_true();
+
+		expect(legacy).not_().to_equal(before);
+		expect(ne::model_digest()).to_equal(legacy);
+	});
+
+	it("removes one note, and answers false where there is none", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin();
+		const project::NoteSpan note{.row = address_at(kRowB), .pos = 5 * square()};
+		NoteRow* row = deluge::bridge::row_at(*currentSong, note.row);
+		const auto notes = std::ssize(row->notes);
+
+		expect(deluge::gui::shell_host::note_writes().remove(note)).to_be_true();
+		expect(std::ssize(row->notes)).to_equal(notes - 1);
+		expect(deluge::gui::shell_host::note_writes().remove(note)).to_be_false();
+	});
+
+	it("sets a note's tail to an end, as a second press to its right does", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin({Step::pad(5, kRowB, true).then_wait(kHeldMs), Step::pad(8, kRowB, true),
+		           Step::pad(8, kRowB, false), Step::pad(5, kRowB, false)});
+		const std::string legacy = ne::model_digest();
+
+		run.begin();
+		const project::NoteSpan note{.row = address_at(kRowB), .pos = 5 * square()};
+		expect(deluge::gui::shell_host::note_writes().set_tail(note, 9 * square())).to_be_true();
+
+		NoteRow* row = deluge::bridge::row_at(*currentSong, note.row);
+		Note* tailed = row->notes.tryGet(row->notes.firstAtOrAfter(static_cast<int32_t>(note.pos)));
+		expect(tailed->getLength()).to_equal(static_cast<int32_t>(4 * square()));
+		expect(ne::model_digest()).to_equal(legacy);
+	});
+
+	it("lengthens notes by squares", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin();
+		const project::NoteSpan note{.row = address_at(kRowB), .pos = 5 * square()};
+		const std::array notes{note};
+
+		expect(deluge::gui::shell_host::note_writes().change_lengths(notes, 2)).to_be_true();
+
+		NoteRow* row = deluge::bridge::row_at(*currentSong, note.row);
+		Note* lengthened = row->notes.tryGet(row->notes.firstAtOrAfter(static_cast<int32_t>(note.pos)));
+		expect(lengthened->getLength()).to_equal(static_cast<int32_t>(3 * square()));
+	});
+
+	it("nudges a note a tick as the held note's turn with the encoder pressed does", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin({Step::pad(5, kRowB, true), Step::press(ButtonId::XEnc, true),
+		           Step::turn(EncoderRole::Horizontal, 1), Step::press(ButtonId::XEnc, false),
+		           Step::pad(5, kRowB, false)});
+		const std::string legacy = ne::model_digest();
+
+		// the held pad's step, which the turn joins; a caller that turns held notes marks them turned
+		run.begin({Step::pad(5, kRowB, true), Step::press(ButtonId::XEnc, true)});
+		deluge::gui::ui::note_edit::mark_turned();
+		const std::array notes{project::NoteSpan{.row = address_at(kRowB), .pos = 5 * square()}};
+		expect(deluge::gui::shell_host::note_writes().nudge(notes, 1)).to_be_true();
+		run.feed({Step::press(ButtonId::XEnc, false), Step::pad(5, kRowB, false)});
+
+		expect(ne::model_digest()).to_equal(legacy);
+	});
+
+	it("moves a held note a semitone up as the view's semitone move does, and answers its new place", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin({Step::pad(5, kRowB, true)});
+		instrumentClipView.nudgeHeldNotesBySemitone(1);
+		run.feed({Step::pad(5, kRowB, false)});
+		const std::string legacy = ne::model_digest();
+
+		run.begin({Step::pad(5, kRowB, true)});
+		const auto held = deluge::gui::ui::note_edit::note_targets();
+		const std::array notes{held[0]};
+		const int32_t pitch = deluge::bridge::row_at(*currentSong, held[0].row)->y();
+		const std::optional<bind::MovedNotes> moved = deluge::gui::shell_host::note_writes().move_by_semitone(notes, 1);
+		expect(moved.has_value()).to_be_true();
+		if (moved.has_value() && moved->size() == 1) {
+			const NoteRow* row = deluge::bridge::row_at(*currentSong, (*moved)[0].row);
+			expect(row).not_().to_be_null();
+			if (row != nullptr) {
+				expect(static_cast<int32_t>(row->y())).to_equal(pitch + 1);
+			}
+			expect((*moved)[0].pos).to_equal(5 * square());
+		}
+		run.feed({Step::pad(5, kRowB, false)});
+
+		expect(ne::model_digest()).to_equal(legacy);
+	});
+
+	it("answers none for a move of notes no pad holds", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin();
+		const std::string before = ne::model_digest();
+		const std::array notes{project::NoteSpan{.row = address_at(kRowB), .pos = 5 * square()}};
+
+		expect(deluge::gui::shell_host::note_writes().move_by_semitone(notes, 1).has_value()).to_be_false();
+		expect(ne::model_digest()).to_equal(before);
+	});
+
+	it("carries a held note along a scroll as the view's vertical turn does", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin({Step::pad(5, kRowB, true), Step::turn(EncoderRole::Vertical, 1), Step::pad(5, kRowB, false)});
+		const std::string legacy = ne::model_digest();
+
+		run.begin({Step::pad(5, kRowB, true)});
+		const auto held = deluge::gui::ui::note_edit::note_targets();
+		const std::array notes{held[0]};
+		const std::optional<bind::MovedNotes> moved = deluge::gui::shell_host::note_writes().ride_scroll(
+		    notes, {.clip_id = getCurrentInstrumentClip()->id()}, 1);
+		expect(moved.has_value()).to_be_true();
+		run.feed({Step::pad(5, kRowB, false)});
+
+		expect(ne::model_digest()).to_equal(legacy);
+	});
+
+	it("records each call as a line on the recording fake", _ {
+		RecordingNoteWrites recording;
+		bind::NoteWrites& writes = recording; // the port's own default velocity
+		const project::NoteRowAddress row{.clip = project::ClipId{1}, .row = project::NoteRowId{2}};
+		const project::NoteSpan note{.row = row, .pos = 48};
+		const std::array notes{note};
+		recording.placed = bind::PlacedNote{.note = note, .velocity = 90};
+
+		expect(writes.place(row, 48, 24, 90)).to_equal(recording.placed);
+		(void)writes.place(row, 96, 24);
+		(void)writes.remove({.row = row, .pos = 0, .length = 48});
+		(void)writes.set_tail(note, 72);
+		(void)writes.change_lengths(notes, 1);
+		(void)writes.nudge(notes, -1);
+		(void)writes.move_by_semitone(notes, 1);
+		(void)writes.ride_scroll(notes, {.clip_id = 1}, 2);
+
+		expect(recording.calls).to_equal(std::vector<std::string>{
+		    "place 1.2@48+24 v90", "place 1.2@96+24 v-", "remove 1.2@0+48", "set_tail 1.2@48 72",
+		    "change_lengths 1.2@48 +1", "nudge 1.2@48 -1", "move_by_semitone 1.2@48 +1", "ride_scroll 1.2@48 1 +2"});
+	});
+});
+// clang-format on
+
+DELUGE_SPEC(note_writes_spec, note_writes_group)

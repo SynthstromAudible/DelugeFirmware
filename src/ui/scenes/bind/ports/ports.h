@@ -26,6 +26,8 @@
 #include "ui/scenes/bind/ports/midi_devices.h"
 #include "ui/scenes/bind/ports/midi_feedback.h"
 #include "ui/scenes/bind/ports/note_edits.h"
+#include "ui/scenes/bind/ports/note_row_edits.h"
+#include "ui/scenes/bind/ports/note_writes.h"
 #include "ui/scenes/bind/ports/pattern_load.h"
 #include "ui/scenes/bind/ports/performance_layouts.h"
 #include "ui/scenes/bind/ports/performance_params.h"
@@ -111,6 +113,8 @@ struct Ports {
 	TrackEdits* track_edits{nullptr};                 ///< a track's type, preset and colour
 	SessionMenus* session_menus{nullptr};             ///< the session's clip menus' actions
 	NoteEdits* note_edits{nullptr};                   ///< a note's and a row's own params
+	NoteRowEdits* note_row_edits{nullptr};            ///< the held-audition row edits
+	NoteWrites* note_writes{nullptr};                 ///< note placement: place, remove, tail and length, nudge, moves
 	/// @brief The shell's one note-edit session. Not a port: the shared state every note surface reads and writes,
 	///        which the host owns and hands every scene with the ports.
 	services::NoteEditSession* note_session{nullptr};
