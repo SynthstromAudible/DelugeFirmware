@@ -35,23 +35,39 @@ class HostNoteWrites final : public bind::NoteWrites {
 public:
 	std::optional<bind::PlacedNote> place(project::RowTarget row, uint32_t pos, uint32_t length,
 	                                      std::optional<uint8_t> velocity) override {
+		if (length == 0) {
+			return std::nullopt;
+		}
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithNoteRow* stack = instrumentClipView.note_edit_row(memory, row, /*create=*/true);
-		if (stack == nullptr || stack->getNoteRowAllowNull() == nullptr || length == 0
+		ModelStackWithNoteRow* stack = instrumentClipView.note_edit_row(memory, row, /*create=*/false);
+		// A pitch's new row is as long as the clip and empty, so a place on it succeeds once its start is in the clip:
+		// the row is made only then, and a refused place leaves the song as it was.
+		if (stack == nullptr && std::holds_alternative<project::PitchRow>(row) && currentSong != nullptr
+		    && currentSong->getCurrentClip() != nullptr
+		    && pos < static_cast<uint32_t>(currentSong->getCurrentClip()->loopLength())) {
+			stack = instrumentClipView.note_edit_row(memory, row, /*create=*/true);
+		}
+		if (stack == nullptr || stack->getNoteRowAllowNull() == nullptr
 		    || pos >= static_cast<uint32_t>(stack->getLoopLength())) {
 			return std::nullopt;
 		}
 		auto* clip = static_cast<::InstrumentClip*>(stack->getTimelineCounter());
-		// A velocity becomes the instrument's default, which a new note takes, as the note editor's add sets it.
+		// A new note takes the instrument's default velocity, so a given one becomes the default, as the note editor's
+		// add sets it; a refused place puts the old default back.
+		auto* instrument = static_cast<Instrument*>(clip->output);
+		const uint8_t old_default = instrument->defaultVelocity;
 		if (velocity.has_value()) {
-			static_cast<Instrument*>(clip->output)->setDefaultVelocity(*velocity);
+			instrument->setDefaultVelocity(*velocity);
 		}
 		Action* action = actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED);
 		const auto width = static_cast<int32_t>(std::min<uint32_t>(length, clip->getWrapEditLevel()));
 		const InstrumentClipView::SquarePlacement placed = instrumentClipView.place_square(
-		    stack, static_cast<int32_t>(pos), width, width, action, /*extendPrevious=*/false);
+		    stack, static_cast<int32_t>(pos), width, width, action, /*extend_previous=*/false);
 		if (placed.type == 0) {
 			display->displayError(Error::INSUFFICIENT_RAM);
+		}
+		if (placed.type != SQUARE_NEW_NOTE) {
+			instrument->setDefaultVelocity(old_default);
 		}
 		std::optional<bind::PlacedNote> out;
 		if (placed.type == SQUARE_NEW_NOTE && placed.last != nullptr) {
@@ -92,17 +108,17 @@ public:
 			return false;
 		}
 		Note& tailed = *last_note(*stack->getNoteRow(), note);
-		int32_t newLength = static_cast<int32_t>(end) - tailed.pos;
-		if (newLength < 0) {
-			newLength += stack->getLoopLength(); // a wrapped note
+		int32_t new_length = static_cast<int32_t>(end) - tailed.pos;
+		if (new_length < 0) {
+			new_length += stack->getLoopLength(); // a wrapped note
 		}
-		if (newLength == 0) {
+		if (new_length == 0) {
 			return false;
 		}
 		Action* action = actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED);
-		const int32_t oldLength = tailed.getLength();
+		const int32_t old_length = tailed.getLength();
 		const bool changed =
-		    instrumentClipView.set_note_length(stack, tailed.pos, oldLength, newLength, action) != oldLength;
+		    instrumentClipView.set_note_length(stack, tailed.pos, old_length, new_length, action) != old_length;
 		end_step(ActionType::NOTE_EDIT);
 		return changed;
 	}
@@ -117,18 +133,18 @@ public:
 				continue;
 			}
 			Note& lengthened = *last_note(*stack->getNoteRow(), span);
-			const int32_t oldLength = lengthened.getLength();
-			const int32_t newLength =
-			    oldLength
+			const int32_t old_length = lengthened.getLength();
+			const int32_t new_length =
+			    old_length
 			    + squares * static_cast<int32_t>(instrumentClipView.getSquareWidth(0, stack->getLoopLength()));
-			if (newLength <= 0 || newLength == oldLength) {
+			if (new_length <= 0 || new_length == old_length) {
 				continue;
 			}
 			if (action == nullptr) {
 				action = actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED);
 			}
 			changed |=
-			    instrumentClipView.set_note_length(stack, lengthened.pos, oldLength, newLength, action) != oldLength;
+			    instrumentClipView.set_note_length(stack, lengthened.pos, old_length, new_length, action) != old_length;
 		}
 		end_step(ActionType::NOTE_EDIT);
 		return changed;
@@ -151,6 +167,7 @@ public:
 				break;
 			}
 			moved |= nudged.moved;
+			carry_presses(span, offset, nudged);
 		}
 		end_step(ActionType::NOTE_NUDGE);
 		return moved;
@@ -159,20 +176,20 @@ public:
 	std::optional<bind::MovedNotes> move_by_semitone(std::span<const project::NoteSpan> notes, int8_t offset) override {
 		const ::Clip* clip = currentSong != nullptr ? currentSong->getCurrentClip() : nullptr;
 		if (clip == nullptr || clip->type != ClipType::INSTRUMENT || clip->output->type == OutputType::KIT
-		    || !held_are(notes)) {
+		    || !held_slots(notes).has_value()) {
 			return std::nullopt;
 		}
-		return moved_by([&] { instrumentClipView.nudgeHeldNotesBySemitone(offset); });
+		return moved_by(*held_slots(notes), [&] { instrumentClipView.nudgeHeldNotesBySemitone(offset); });
 	}
 
 	std::optional<bind::MovedNotes> ride_scroll(std::span<const project::NoteSpan> notes, project::ClipAddress clip,
 	                                            int32_t rows) override {
 		const ::Clip* current = currentSong != nullptr ? currentSong->getCurrentClip() : nullptr;
 		if (current == nullptr || current->type != ClipType::INSTRUMENT || current->id() != clip.clip_id
-		    || !held_are(notes)) {
+		    || !held_slots(notes).has_value()) {
 			return std::nullopt;
 		}
-		return moved_by([&] {
+		return moved_by(*held_slots(notes), [&] {
 			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 			(void)instrumentClipView.scrollVertical(rows, /*draggingNoteRow=*/false,
 			                                        currentSong->setupModelStackWithCurrentClip(memory));
@@ -203,35 +220,75 @@ private:
 		return row.notes.tryGet(row.notes.firstAtOrAfter(static_cast<int32_t>(span.pos + span.length)) - 1);
 	}
 
-	/// @brief The held presses' notes, in slot order.
-	[[nodiscard]] static bind::MovedNotes held_notes() {
-		bind::MovedNotes held;
-		for (uint8_t slot = 0; slot < note_edit::kSlots; slot++) {
-			if (const std::optional<note_edit::Press> press = note_edit::at(slot)) {
-				(void)held.push_back(note_edit::span_of(*press));
+	/// @brief The press slots holding @p notes, one each and in the order given; none unless @p notes are every held
+	///        press's note, each once.
+	[[nodiscard]] static std::optional<base::FixedVector<uint8_t, bind::kMaxMovedNotes>>
+	held_slots(std::span<const project::NoteSpan> notes) {
+		if (notes.empty() || notes.size() != note_edit::count()) {
+			return std::nullopt;
+		}
+		base::FixedVector<uint8_t, bind::kMaxMovedNotes> slots;
+		for (const project::NoteSpan& span : notes) {
+			std::optional<uint8_t> found;
+			for (uint8_t slot = 0; slot < note_edit::kSlots && !found.has_value(); slot++) {
+				const std::optional<note_edit::Press> press = note_edit::at(slot);
+				if (press.has_value() && note_edit::span_of(*press) == span
+				    && std::ranges::find(slots, slot) == slots.end()) {
+					found = slot;
+				}
+			}
+			if (!found.has_value() || !slots.push_back(*found)) {
+				return std::nullopt;
 			}
 		}
-		return held;
+		return slots;
 	}
 
-	/// @brief Whether @p notes are the held presses' notes, in slot order: the moves carry the presses with them.
-	[[nodiscard]] static bool held_are(std::span<const project::NoteSpan> notes) {
-		const bind::MovedNotes held = held_notes();
-		return !notes.empty() && std::ranges::equal(held, notes);
+	/// @brief The notes the presses in @p slots hold, in that order.
+	[[nodiscard]] static bind::MovedNotes notes_in(const base::FixedVector<uint8_t, bind::kMaxMovedNotes>& slots) {
+		bind::MovedNotes notes;
+		for (const uint8_t slot : slots) {
+			if (const std::optional<note_edit::Press> press = note_edit::at(slot)) {
+				(void)notes.push_back(note_edit::span_of(*press));
+			}
+		}
+		return notes;
 	}
 
-	/// @brief Run @p move on the held presses. @return Where they are after it; none when nothing moved.
+	/// @brief Run @p move on the held presses. @return Where the presses in @p slots are after it, in that order; none
+	///        when nothing moved.
 	// TODO(c++26): take std::function_ref<void()> once the device's libstdc++ provides it (arm-none-eabi GCC 16; 15.2.1
 	// does not).
 	template <typename Move>
-	[[nodiscard]] static std::optional<bind::MovedNotes> moved_by(Move&& move) {
-		const bind::MovedNotes before = held_notes();
+	[[nodiscard]] static std::optional<bind::MovedNotes>
+	moved_by(const base::FixedVector<uint8_t, bind::kMaxMovedNotes>& slots, Move&& move) {
+		const bind::MovedNotes before = notes_in(slots);
 		move();
-		const bind::MovedNotes after = held_notes();
+		const bind::MovedNotes after = notes_in(slots);
 		if (std::ranges::equal(before, after)) {
 			return std::nullopt;
 		}
 		return after;
+	}
+
+	/// @brief The held presses on @p span carried with its note, as the held-note turn carries them: turned (no delete
+	///        on release), a square from now on so a scroll leaves it, and at the note's new place when it moved.
+	static void carry_presses(const project::NoteSpan& span, int32_t offset,
+	                          const InstrumentClipView::NoteNudge& nudged) {
+		for (uint8_t slot = 0; slot < note_edit::kSlots; slot++) {
+			std::optional<note_edit::Press> press = note_edit::at(slot);
+			if (!press.has_value() || note_edit::span_of(*press) != span) {
+				continue;
+			}
+			press->delete_on_release = false;
+			if (offset != 0) {
+				press->blurred = true;
+			}
+			if (nudged.moved) {
+				press->pos = static_cast<uint32_t>(nudged.pos);
+			}
+			note_edit::update(slot, *press);
+		}
 	}
 
 	/// @brief End the write's undo step: an empty step is dropped, and with no edit pad held the step closes, so the

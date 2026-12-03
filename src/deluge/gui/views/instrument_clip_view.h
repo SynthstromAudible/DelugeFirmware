@@ -513,6 +513,9 @@ private:
 	/// @brief A kit's mute pad pressed on a pad row with no row: the drum deselected, as `may_select_drum_on_mute`
 	///        allows.
 	void mute_pad_with_no_row();
+	/// @brief The mute pad's press on @p model_stack's row: its mute toggled, a kit row's drum selected as
+	///        `may_select_drum_on_mute` allows, its pad row @p y_display repainted when on screen.
+	void toggle_row_mute(ModelStackWithNoteRow* model_stack, int32_t y_display);
 
 	/// @brief What a press on a square found or made there: the square's type (`SQUARE_NEW_NOTE` for a note made, 0
 	///        when memory ran out) and its first and last notes.
@@ -521,19 +524,19 @@ private:
 		Note* first = nullptr;
 		Note* last = nullptr;
 	};
-	/// @brief The placement of a press: a note @p length long made at @p squareStart when the square from there,
-	///        @p squareWidth wide, holds none (the other screens' too when the clip wrap-edits), else the notes it
-	///        holds. @p extendPrevious lengthens the note before an empty square into it instead.
-	SquarePlacement place_square(ModelStackWithNoteRow* modelStack, int32_t squareStart, int32_t squareWidth,
-	                             int32_t length, Action* action, bool extendPrevious);
-	/// @brief The tail: the note at @p noteStartPos, @p oldLength long, made @p newLength long, no further than the
+	/// @brief The placement of a press: a note @p length long made at @p square_start when the square from there,
+	///        @p square_width wide, holds none (the other screens' too when the clip wrap-edits), else the notes it
+	///        holds. @p extend_previous lengthens the note before an empty square into it instead.
+	SquarePlacement place_square(ModelStackWithNoteRow* model_stack, int32_t square_start, int32_t square_width,
+	                             int32_t length, Action* action, bool extend_previous);
+	/// @brief The tail: the note at @p note_start_pos, @p old_length long, made @p new_length long, no further than the
 	///        next note, on every screen when the clip wrap-edits. @return The length it now has.
-	int32_t set_note_length(ModelStackWithNoteRow* modelStack, int32_t noteStartPos, int32_t oldLength,
-	                        int32_t newLength, Action* action);
-	/// @brief The removal of a tapped square: its notes cleared from @p squareStart, @p squareWidth wide, with their
+	int32_t set_note_length(ModelStackWithNoteRow* model_stack, int32_t note_start_pos, int32_t old_length,
+	                        int32_t new_length, Action* action);
+	/// @brief The removal of a tapped square: its notes cleared from @p square_start, @p square_width wide, with their
 	/// MPE,
 	///        on every screen when the clip wrap-edits, as one NOTE_EDIT step.
-	void clear_square(ModelStackWithNoteRow* modelStack, int32_t squareStart, int32_t squareWidth);
+	void clear_square(ModelStackWithNoteRow* model_stack, int32_t square_start, int32_t square_width);
 	/// @brief Where a nudged note went: its new position, or its old one when it did not move.
 	struct NoteNudge {
 		int32_t pos = 0;
@@ -542,7 +545,7 @@ private:
 	};
 	/// @brief The held-note horizontal turn on one note: the note at @p pos nudged by @p offset ticks (wrapping in the
 	///        row) unless a note sits where it would land; an @p offset of 0 only answers where it is.
-	NoteNudge nudge_note(ModelStackWithNoteRow* modelStack, int32_t pos, int32_t offset);
+	NoteNudge nudge_note(ModelStackWithNoteRow* model_stack, int32_t pos, int32_t offset);
 
 	// note functions
 	void nudgeNotes(int32_t offset);

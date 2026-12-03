@@ -2769,64 +2769,63 @@ void InstrumentClipView::editPadAction(bool state, uint8_t yDisplay, uint8_t xDi
 	}
 }
 
-InstrumentClipView::SquarePlacement InstrumentClipView::place_square(ModelStackWithNoteRow* modelStack,
-                                                                     int32_t squareStart, int32_t squareWidth,
+InstrumentClipView::SquarePlacement InstrumentClipView::place_square(ModelStackWithNoteRow* model_stack,
+                                                                     int32_t square_start, int32_t square_width,
                                                                      int32_t length, Action* action,
-                                                                     bool extendPrevious) {
-	auto* clip = static_cast<InstrumentClip*>(modelStack->getTimelineCounter());
-	NoteRow* noteRow = modelStack->getNoteRow();
+                                                                     bool extend_previous) {
+	auto* clip = static_cast<InstrumentClip*>(model_stack->getTimelineCounter());
+	NoteRow* note_row = model_stack->getNoteRow();
 	SquarePlacement placed{};
-	placed.type = noteRow->getSquareType(
-	    squareStart, squareWidth, &placed.first, &placed.last, modelStack, clip->allowNoteTails(modelStack), length,
-	    action, playbackHandler.isEitherClockActive() && currentSong->isClipActive(clip), extendPrevious);
+	placed.type = note_row->getSquareType(
+	    square_start, square_width, &placed.first, &placed.last, model_stack, clip->allowNoteTails(model_stack), length,
+	    action, playbackHandler.isEitherClockActive() && currentSong->isClipActive(clip), extend_previous);
 
 	// A new note while cross-screen editing makes the other screens' corresponding notes too
 	if (placed.type == SQUARE_NEW_NOTE && clip->wrapEditing) {
-		Error error = noteRow->addCorrespondingNotes(squareStart, length, placed.first->getVelocity(), modelStack,
-		                                             clip->allowNoteTails(modelStack), action);
+		Error error = note_row->addCorrespondingNotes(square_start, length, placed.first->getVelocity(), model_stack,
+		                                              clip->allowNoteTails(model_stack), action);
 		if (error != Error::NONE) {
 			display->displayError(Error::INSUFFICIENT_RAM);
 		}
-		// addCorrespondingNotes() rebuilds the note array and can free the old one, so the new note at squareStart
+		// addCorrespondingNotes() rebuilds the note array and can free the old one, so the new note at square_start
 		// must be found again in the new array
-		placed.first = placed.last = noteRow->notes.tryGet(noteRow->notes.firstAtOrAfter(squareStart));
+		placed.first = placed.last = note_row->notes.tryGet(note_row->notes.firstAtOrAfter(square_start));
 	}
 	return placed;
 }
 
-int32_t InstrumentClipView::set_note_length(ModelStackWithNoteRow* modelStack, int32_t noteStartPos, int32_t oldLength,
-                                            int32_t newLength, Action* action) {
-	auto* clip = static_cast<InstrumentClip*>(modelStack->getTimelineCounter());
-	NoteRow* noteRow = modelStack->getNoteRow();
-	int32_t areaStart = 0;
-	int32_t areaWidth = 0;
-	const bool actuallyExtendNoteAtStartOfArea = (newLength > oldLength);
+int32_t InstrumentClipView::set_note_length(ModelStackWithNoteRow* model_stack, int32_t note_start_pos,
+                                            int32_t old_length, int32_t new_length, Action* action) {
+	auto* clip = static_cast<InstrumentClip*>(model_stack->getTimelineCounter());
+	NoteRow* note_row = model_stack->getNoteRow();
+	int32_t area_start = 0;
+	int32_t area_width = 0;
+	const bool extend_at_start = (new_length > old_length);
 
-	if (actuallyExtendNoteAtStartOfArea) { // Increasing length
+	if (extend_at_start) { // Increasing length
 		// Make sure it doesn't eat into the next note
-		int32_t maxLength = noteRow->getDistanceToNextNote(noteStartPos, modelStack);
-		newLength = std::min(newLength, maxLength);
+		int32_t max_length = note_row->getDistanceToNextNote(note_start_pos, model_stack);
+		new_length = std::min(new_length, max_length);
 
-		areaStart = noteStartPos;
-		areaWidth = newLength;
+		area_start = note_start_pos;
+		area_width = new_length;
 	}
 	else { // Decreasing length
-		areaStart = noteStartPos + newLength;
-		areaWidth = oldLength - newLength;
+		area_start = note_start_pos + new_length;
+		area_width = old_length - new_length;
 	}
 
-	noteRow->clearArea(areaStart, areaWidth, modelStack, action, clip->getWrapEditLevel(),
-	                   actuallyExtendNoteAtStartOfArea);
-	return newLength;
+	note_row->clearArea(area_start, area_width, model_stack, action, clip->getWrapEditLevel(), extend_at_start);
+	return new_length;
 }
 
-void InstrumentClipView::clear_square(ModelStackWithNoteRow* modelStack, int32_t squareStart, int32_t squareWidth) {
-	auto* clip = static_cast<InstrumentClip*>(modelStack->getTimelineCounter());
+void InstrumentClipView::clear_square(ModelStackWithNoteRow* model_stack, int32_t square_start, int32_t square_width) {
+	auto* clip = static_cast<InstrumentClip*>(model_stack->getTimelineCounter());
 	Action* action = actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED);
-	NoteRow* noteRow = modelStack->getNoteRow();
-	const int32_t wrapEditLevel = clip->getWrapEditLevel();
-	noteRow->clearArea(squareStart, squareWidth, modelStack, action, wrapEditLevel);
-	noteRow->clearMPEUpUntilNextNote(modelStack, squareStart, wrapEditLevel, true);
+	NoteRow* note_row = model_stack->getNoteRow();
+	const int32_t wrap_edit_level = clip->getWrapEditLevel();
+	note_row->clearArea(square_start, square_width, model_stack, action, wrap_edit_level);
+	note_row->clearMPEUpUntilNextNote(model_stack, square_start, wrap_edit_level, true);
 }
 
 Sound* InstrumentClipView::getSoundForNoteRow(NoteRow* noteRow, ParamManagerForTimeline** getParamManager) {
@@ -4264,11 +4263,12 @@ std::optional<int32_t> InstrumentClipView::row_display_y(const project::RowTarge
 }
 
 void InstrumentClipView::mute_row(project::RowTarget row) {
+	// the pad row only repaints, so it is read before a pitch's row is made
 	const std::optional<int32_t> y = row_display_y(row);
-	if (y.has_value()) {
-		if (*y >= 0 && *y < kDisplayHeight) {
-			mutePadPress(static_cast<uint8_t>(*y));
-		}
+	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
+	if (ModelStackWithNoteRow* modelStackWithNoteRow = note_edit_row(modelStackMemory, row, /*create=*/true);
+	    modelStackWithNoteRow != nullptr && modelStackWithNoteRow->getNoteRowAllowNull() != nullptr) {
+		toggle_row_mute(modelStackWithNoteRow, y.value_or(-1));
 	}
 	// a kit's pad row with no row: the press deselects the drum as it does on the pad itself
 	else if (getCurrentOutputType() == OutputType::KIT && std::holds_alternative<project::NoteRowAddress>(row)
@@ -4291,11 +4291,14 @@ ModelStackWithNoteRow* InstrumentClipView::note_edit_row(void* memory, project::
 		return address->clip == clip_id(*clip) ? deluge::bridge::row_stack_at(memory, *currentSong, *address) : nullptr;
 	}
 	const auto& pitch = std::get<project::PitchRow>(row);
-	if (!create || pitch.clip != clip_id(*clip) || clip->output->type == OutputType::KIT) {
+	if (pitch.clip != clip_id(*clip) || clip->output->type == OutputType::KIT) {
 		return nullptr;
 	}
 	if (NoteRow* existing = clip->getNoteRowForYNote(pitch.pitch); existing != nullptr) {
 		return deluge::bridge::row_stack_of(memory, *currentSong, *clip, *existing);
+	}
+	if (!create) {
+		return nullptr;
 	}
 	// the selected row's pad row when it is this pitch, else the pad row the pitch shows on
 	const std::optional<project::RowTarget> selected = note_edit::selected_row();
@@ -4514,16 +4517,23 @@ void InstrumentClipView::mutePadPress(uint8_t yDisplay) {
 		}
 	}
 
-	NoteRow* noteRow = modelStackWithNoteRow->getNoteRow();
+	toggle_row_mute(modelStackWithNoteRow, yDisplay);
+}
 
-	clip->toggleNoteRowMute(modelStackWithNoteRow);
+void InstrumentClipView::toggle_row_mute(ModelStackWithNoteRow* model_stack, int32_t y_display) {
+	auto* clip = static_cast<InstrumentClip*>(model_stack->getTimelineCounter());
+	NoteRow* note_row = model_stack->getNoteRow();
+
+	clip->toggleNoteRowMute(model_stack);
 
 	if (may_select_drum_on_mute() && clip->output->type == OutputType::KIT) {
-		setSelectedDrum(noteRow->drum);
+		setSelectedDrum(note_row->drum);
 	}
 
 	// getRootUI() in case called from automation view
-	uiNeedsRendering(getRootUI(), 0, 1 << yDisplay);
+	if (y_display >= 0 && y_display < kDisplayHeight) {
+		uiNeedsRendering(getRootUI(), 0, 1 << y_display);
+	}
 }
 
 bool InstrumentClipView::may_select_drum_on_mute() {
@@ -6990,11 +7000,9 @@ ActionResult InstrumentClipView::horizontalEncoderAction(int32_t offset) {
 void InstrumentClipView::editNoteRowLength(project::RowTarget row, int32_t offset) {
 	if (!note_edit::turns_blocked(note_edit::Axis::HORIZONTAL)) {
 wantToEditNoteRowLength:
-		// the pad row before a pitch's row is made, which moves the selection onto the new row
-		const int32_t y = row_display_y(row).value_or(-1);
 		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 		if (ModelStackWithNoteRow* modelStackWithNoteRow = note_edit_row(modelStackMemory, row, /*create=*/true)) {
-			editNoteRowLength(modelStackWithNoteRow, offset, y);
+			editNoteRowLength(modelStackWithNoteRow, offset, row_display_y(row).value_or(-1));
 		}
 		note_edit::mark_row_edited();
 	}
@@ -7014,10 +7022,9 @@ void InstrumentClipView::rotateNoteRowHorizontally(project::RowTarget row, int32
 	if (!y.has_value()) {
 		return; // a row the current clip does not hold
 	}
+	// A pitch with no row has nothing to rotate: no stack, and the direction shows
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
-	ModelStackWithNoteRow* modelStackWithNoteRow =
-	    ((InstrumentClip*)modelStack->getTimelineCounter())->getNoteRowOnScreen(*y, modelStack); // Don't create
+	ModelStackWithNoteRow* modelStackWithNoteRow = note_edit_row(modelStackMemory, row, /*create=*/false);
 
 	rotateNoteRowHorizontally(modelStackWithNoteRow, offset, *y, true);
 	// So don't accidentally shorten row after
@@ -7287,32 +7294,32 @@ void InstrumentClipView::editNoteRepeat(int32_t offset) {
 #pragma GCC push
 #pragma GCC diagnostic ignored "-Wstack-usage="
 
-InstrumentClipView::NoteNudge InstrumentClipView::nudge_note(ModelStackWithNoteRow* modelStack, int32_t pos,
+InstrumentClipView::NoteNudge InstrumentClipView::nudge_note(ModelStackWithNoteRow* model_stack, int32_t pos,
                                                              int32_t offset) {
-	NoteRow* noteRow = modelStack->getNoteRow();
-	const int32_t noteRowEffectiveLength = modelStack->getLoopLength();
+	NoteRow* note_row = model_stack->getNoteRow();
+	const int32_t row_length = model_stack->getLoopLength();
 
-	int32_t newPos = pos + offset;
-	if (newPos < 0) {
-		newPos += noteRowEffectiveLength;
+	int32_t new_pos = pos + offset;
+	if (new_pos < 0) {
+		new_pos += row_length;
 	}
-	else if (newPos >= noteRowEffectiveLength) {
-		newPos -= noteRowEffectiveLength;
+	else if (new_pos >= row_length) {
+		new_pos -= row_length;
 	}
 	if (offset == 0) {
-		return {.pos = newPos};
+		return {.pos = new_pos};
 	}
 
 	// Before nudging across all screens, check whether a note already sits where this one would land. Nudging left
 	// from the row's start compares past the last note, so it never finds one.
 	int32_t n = 0;
 	if (offset > 0) {
-		n = newPos == 0 ? 0 : noteRow->notes.firstAtOrAfter(newPos);
+		n = new_pos == 0 ? 0 : note_row->notes.firstAtOrAfter(new_pos);
 	}
 	else {
-		n = pos == 0 ? static_cast<int32_t>(std::ssize(noteRow->notes)) : noteRow->notes.firstAtOrAfter(pos) - 1;
+		n = pos == 0 ? static_cast<int32_t>(std::ssize(note_row->notes)) : note_row->notes.firstAtOrAfter(pos) - 1;
 	}
-	if (const Note* note = noteRow->notes.tryGet(n); note != nullptr && note->pos == newPos) {
+	if (const Note* note = note_row->notes.tryGet(n); note != nullptr && note->pos == new_pos) {
 		return {.pos = pos}; // nothing moves
 	}
 
@@ -7320,20 +7327,20 @@ InstrumentClipView::NoteNudge InstrumentClipView::nudge_note(ModelStackWithNoteR
 	// the shared NOTE_NUDGE Action; held pads coalesce into one Action via getNewAction(NOTE_NUDGE, ALLOWED).
 	// nudgeAutomation follows the flash setting, MPE always nudges. The Edit builds its own clip stack, so the caller's
 	// stack stays valid after apply().
-	auto* clip = static_cast<InstrumentClip*>(modelStack->getTimelineCounter());
-	deluge::edits::Context noteCtx{*currentSong, currentSong->project};
-	deluge::edits::NudgeNote nudgeEdit{deluge::edits::noteRowAddressFor(*modelStack),
-	                                   pos,
-	                                   offset,
-	                                   clip->getWrapEditLevel(),
-	                                   /*nudgeAutomation=*/!FlashStorage::automationNudgeNote,
-	                                   /*nudgeMPE=*/true,
-	                                   modelStack};
-	const Error error = deluge::edits::apply(noteCtx, nudgeEdit);
+	auto* clip = static_cast<InstrumentClip*>(model_stack->getTimelineCounter());
+	deluge::edits::Context note_ctx{*currentSong, currentSong->project};
+	deluge::edits::NudgeNote nudge_edit{deluge::edits::noteRowAddressFor(*model_stack),
+	                                    pos,
+	                                    offset,
+	                                    clip->getWrapEditLevel(),
+	                                    /*nudgeAutomation=*/!FlashStorage::automationNudgeNote,
+	                                    /*nudgeMPE=*/true,
+	                                    model_stack};
+	const Error error = deluge::edits::apply(note_ctx, nudge_edit);
 	if (error != Error::NONE) {
 		return {.pos = pos, .error = error};
 	}
-	return {.pos = newPos, .moved = true};
+	return {.pos = new_pos, .moved = true};
 }
 
 // Supply offset as 0 to just popup number, not change anything
@@ -7901,11 +7908,9 @@ void InstrumentClipView::commandEuclidean(project::RowTarget row, int32_t offset
 	    }
 	}*/
 
-	// the pad row before a pitch's row is made, which moves the selection onto the new row
-	const int32_t y = row_display_y(row).value_or(-1);
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	if (ModelStackWithNoteRow* modelStackWithNoteRow = note_edit_row(modelStackMemory, row, /*create=*/true)) {
-		editNumEuclideanEvents(modelStackWithNoteRow, offset, y);
+		editNumEuclideanEvents(modelStackWithNoteRow, offset, row_display_y(row).value_or(-1));
 	}
 	note_edit::block_turns(note_edit::Axis::VERTICAL);
 	note_edit::mark_row_edited();
@@ -7914,13 +7919,11 @@ void InstrumentClipView::commandEuclidean(project::RowTarget row, int32_t offset
 void InstrumentClipView::show_euclidean_events(project::RowTarget row) {
 	const std::optional<int32_t> y = row_display_y(row);
 	if (!y.has_value()) {
-		return;
+		return; // a row the current clip does not hold
 	}
+	// A pitch with no row has no events: no stack, and the count shows 0
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
-	ModelStackWithNoteRow* modelStackWithNoteRow =
-	    ((InstrumentClip*)modelStack->getTimelineCounter())->getNoteRowOnScreen(*y, modelStack); // Don't create
-	editNumEuclideanEvents(modelStackWithNoteRow, 0, *y);
+	editNumEuclideanEvents(note_edit_row(modelStackMemory, row, /*create=*/false), 0, *y);
 }
 
 // Check UI mode is appropriate before calling this
@@ -7928,12 +7931,14 @@ void InstrumentClipView::editNumEuclideanEvents(ModelStackWithNoteRow* modelStac
 
 	int32_t newNumNotes = 0;
 
-	int32_t effectiveLength = modelStack->getLoopLength();
+	// No stack is a pitch with no row, whose length would be the clip's
+	int32_t effectiveLength =
+	    modelStack != nullptr ? modelStack->getLoopLength() : getCurrentInstrumentClip()->loopLength();
 
 	uint32_t squareWidth = getSquareWidth(0, kMaxSequenceLength);
 	int32_t numStepsAvailable = (uint32_t)(effectiveLength - 1) / squareWidth + 1; // Round up
 
-	NoteRow* noteRow = modelStack->getNoteRowAllowNull();
+	NoteRow* noteRow = modelStack != nullptr ? modelStack->getNoteRowAllowNull() : nullptr;
 	if (!noteRow) {
 		if (!offset) {
 			goto displayNewNumNotes;
@@ -8009,7 +8014,7 @@ displayNewNumNotes:
 void InstrumentClipView::rotateNoteRowHorizontally(ModelStackWithNoteRow* modelStack, int32_t offset, int32_t yDisplay,
                                                    bool shouldDisplayDirectionEvenIfNoNoteRow) {
 
-	NoteRow* noteRow = modelStack->getNoteRowAllowNull();
+	NoteRow* noteRow = modelStack != nullptr ? modelStack->getNoteRowAllowNull() : nullptr;
 	if (!noteRow) {
 		if (shouldDisplayDirectionEvenIfNoNoteRow) {
 			goto displayMessage;

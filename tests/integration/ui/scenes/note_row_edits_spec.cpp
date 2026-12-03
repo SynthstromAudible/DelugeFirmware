@@ -8,12 +8,16 @@
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "project/clip_address.h"
+#include "project/iterance.h"
 #include "project/note_params.h"
+#include "project/note_probability.h"
 #include "ui/scenes/bind/ports/note_row_edits.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/views/instrument_clip_view.h"
 #include "model/clip/instrument_clip.h"
+#include "model/model_stack.h"
+#include "model/note/note.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
@@ -24,8 +28,10 @@
 
 #include "cppspec.hpp"
 
+#include <initializer_list>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "support/spec_main.h"
@@ -275,6 +281,74 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 
 		expect(legacy).not_().to_equal(before);
 		expect(ne::model_digest() + " | " + ne::ui_digest()).to_equal(legacy);
+	});
+
+	it("rotates, mutes and counts a row scrolled off screen", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin();
+		const project::NoteRowAddress off = address_at(kRow);
+		deluge::gui::shell_host::note_row_edits().scroll_rows(current_clip(), 4); // the row is now below the screen
+		NoteRow* row = deluge::bridge::row_at(*currentSong, off);
+		const int32_t first = row->notes.tryGet(0)->pos;
+		const uint32_t square = currentSong->persistentView.xZoom[NAVIGATION_CLIP];
+		(void)run.popups();
+
+		deluge::gui::shell_host::note_row_edits().rotate(off, 1);
+		deluge::gui::shell_host::note_row_edits().mute_pad(off);
+		deluge::gui::shell_host::note_row_edits().change_euclidean_events(off, 0);
+
+		expect(row->notes.tryGet(0)->pos).to_equal(first + static_cast<int32_t>(square));
+		expect(row->muted()).to_be_true();
+		const std::vector<std::string> popups = run.popups();
+		expect(popups.empty()).to_be_false();
+		if (!popups.empty()) {
+			expect(popups.back().starts_with("popup: Events: 3 of")).to_be_true();
+		}
+	});
+
+	it("rotates, mutes and counts a hidden accidental's own row, not the row in the scale it hides behind", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin();
+		InstrumentClip* clip = getCurrentInstrumentClip();
+		expect(clip->isScaleModeClip()).to_be_true();
+		// a pad row whose pitch has an out-of-scale pitch a semitone above it
+		uint8_t y = 0;
+		while (y < kDisplayHeight - 1
+		       && clip->getYNoteFromYDisplay(y + 1, currentSong) - clip->getYNoteFromYDisplay(y, currentSong) != 2) {
+			++y;
+		}
+		const int32_t in_scale = clip->getYNoteFromYDisplay(y, currentSong);
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithTimelineCounter* stack = currentSong->setupModelStackWithCurrentClip(memory);
+		const uint32_t square = currentSong->persistentView.xZoom[NAVIGATION_CLIP];
+		const auto add = [&](int32_t pitch, std::initializer_list<int32_t> squares) {
+			ModelStackWithNoteRow* made = clip->getOrCreateNoteRowForYNote(pitch, stack);
+			for (const int32_t x : squares) {
+				(void)made->getNoteRow()->attemptNoteAdd(x * static_cast<int32_t>(square), static_cast<int32_t>(square),
+				                                         64, project::kProbabilityValueCount, project::Iterance{},
+				                                         std::to_underlying(project::FillMode::OFF), made, nullptr);
+			}
+			return deluge::bridge::address_of(*clip, *made->getNoteRow()).value_or(project::NoteRowAddress{});
+		};
+		const project::NoteRowAddress scale_row = add(in_scale, {4, 6});
+		const project::NoteRowAddress accidental = add(in_scale + 1, {8});
+		NoteRow* hidden = deluge::bridge::row_at(*currentSong, accidental);
+		NoteRow* shown = deluge::bridge::row_at(*currentSong, scale_row);
+		(void)run.popups();
+
+		deluge::gui::shell_host::note_row_edits().rotate(accidental, 1);
+		deluge::gui::shell_host::note_row_edits().mute_pad(accidental);
+		deluge::gui::shell_host::note_row_edits().change_euclidean_events(accidental, 0);
+
+		expect(hidden->notes.tryGet(0)->pos).to_equal(9 * static_cast<int32_t>(square));
+		expect(shown->notes.tryGet(0)->pos).to_equal(4 * static_cast<int32_t>(square));
+		expect(hidden->muted()).to_be_true();
+		expect(shown->muted()).to_be_false();
+		const std::vector<std::string> popups = run.popups();
+		expect(popups.empty()).to_be_false();
+		if (!popups.empty()) {
+			expect(popups.back().starts_with("popup: Events: 1 of")).to_be_true();
+		}
 	});
 
 	it("records each call as a line on the recording fake", _ {

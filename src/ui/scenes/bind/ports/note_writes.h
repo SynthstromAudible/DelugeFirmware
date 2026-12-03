@@ -39,7 +39,8 @@ class NoteWrites {
 public:
 	virtual ~NoteWrites() = default;
 	/// @brief A note placed at @p pos on @p row (a `PitchRow`'s row made first, in the same step), @p length long, at
-	///        @p velocity (none: the instrument's default).
+	///        @p velocity (none: the instrument's default). A given velocity becomes the instrument's default, as the
+	///        note editor's add sets it. A refused place changes nothing, a pitch's row included.
 	/// @return The note placed; none when the placement is refused (an overlap, a full row, no room).
 	virtual std::optional<PlacedNote> place(project::RowTarget row, uint32_t pos, uint32_t length,
 	                                        std::optional<uint8_t> velocity = std::nullopt) = 0;
@@ -50,12 +51,15 @@ public:
 	/// @return Whether a note's length changed.
 	virtual bool set_tail(project::NoteSpan note, uint32_t end) = 0;
 	virtual bool change_lengths(std::span<const project::NoteSpan> notes, int32_t squares) = 0;
-	/// @brief The held notes nudged by @p offset ticks (horizontal pressed).
+	/// @brief The held notes nudged by @p offset ticks (horizontal pressed), a tick a turn: @p offset is clamped to
+	///        ±1, as the automation the nudge drags moves a tick at a time. A held pad on a nudged note moves with it.
 	/// @return Whether a note moved.
 	virtual bool nudge(std::span<const project::NoteSpan> notes, int32_t offset) = 0;
 	/// @brief The held notes moved @p offset semitones (vertical pressed), or riding a scroll by @p offset display
-	/// rows.
-	/// @return Their new places, in the order given; none when any cannot move (nothing moves).
+	///        rows.
+	/// @pre @p notes are the held notes: every held pad's note, each once, in any order. The move carries the pads.
+	/// @return Their new places, in the order given; none when any cannot move (nothing moves), and none, changing
+	///         nothing, when @p notes are not the held notes.
 	virtual std::optional<MovedNotes> move_by_semitone(std::span<const project::NoteSpan> notes, int8_t offset) = 0;
 	virtual std::optional<MovedNotes> ride_scroll(std::span<const project::NoteSpan> notes, project::ClipAddress clip,
 	                                              int32_t rows) = 0;
