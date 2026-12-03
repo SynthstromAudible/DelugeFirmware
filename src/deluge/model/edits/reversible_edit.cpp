@@ -31,6 +31,14 @@ ReversibleEdit* merge_target(const Action& step, MergeKey key, uint64_t scope) {
 	return nullptr;
 }
 
+} // namespace
+
+ReversibleEdit* run_in_step(const Action& step, MergeKey key, uint64_t scope) {
+	return merge_target(step, key, scope);
+}
+
+namespace {
+
 /// @return Whether @p step holds no Edit's inverse but @p only.
 bool holds_only(const Action& step, const ReversibleEdit* only) {
 	for (Consequence* consequence = step.firstConsequence; consequence != nullptr; consequence = consequence->next) {

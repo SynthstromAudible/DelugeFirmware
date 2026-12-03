@@ -102,6 +102,9 @@ template <std::derived_from<ReversibleEdit> T, class... Args>
 /// @return The edit's error, with nothing changed; or Error::NONE.
 [[nodiscard]] Error apply(Context& ctx, ReversibleEdit& edit, Action* step);
 
+/// @return The inverse in @p step that edits keyed @p key and scoped @p scope merge into (a run's oldest), or null.
+[[nodiscard]] ReversibleEdit* run_in_step(const Action& step, MergeKey key, uint64_t scope);
+
 /// @brief The undo step a gesture's edit records into: what ActionLogger::getNewAction() is asked for.
 struct StepOpening {
 	ActionType type;         ///< The step's type.

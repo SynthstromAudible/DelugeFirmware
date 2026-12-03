@@ -66,6 +66,8 @@ public:
 	[[nodiscard]] bool run_returned() const noexcept override { return run_offset_ && *run_offset_ == 0; }
 	/// @return The turns this undoes, if any.
 	[[nodiscard]] std::optional<int32_t> run_offset() const noexcept { return run_offset_; }
+	/// @return The row's length this restores, when held.
+	[[nodiscard]] std::optional<int32_t> length() const noexcept { return length_; }
 
 private:
 	project::NoteRowAddress address_;

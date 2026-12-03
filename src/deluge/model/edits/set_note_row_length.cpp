@@ -1,30 +1,67 @@
 #include "model/edits/set_note_row_length.h"
-#include "model/clip/instrument_clip.h"
 
-#include "memory/heaps.h" // alloc_sdram
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
-#include "model/consequence/consequence_note_row_length.h"
+#include "model/clip/instrument_clip.h"
+#include "model/edits/row_notes.h"
 #include "model/model_stack.h"
+#include "model/note/note_row.h"
+#include "model/project_bridge/row_stack.h"
+#include "model/project_bridge/row_target.h"
+#include "model/song/song.h"
+#include "playback/playback_handler.h"
+
+extern bool shouldResumePlaybackOnNoteRowLengthSet; // note_row.cpp: set false while a revert changes lengths
 
 namespace deluge::edits {
 
-Error SetNoteRowLength::apply(Context& /*ctx*/) {
-	// Open the Action, build a ConsequenceNoteRowLength keyed by the note-row id, and let performChange apply the
-	// change + record undo.
-	Action* action = actionLogger.getNewAction(ActionType::NOTEROW_LENGTH_EDIT, ActionAddition::NOT_ALLOWED);
-	if (action == nullptr) {
-		return Error::INSUFFICIENT_RAM;
+uint64_t SetNoteRowLength::merge_scope() const noexcept {
+	return row_scope(address_);
+}
+
+std::expected<Inverse, Error> SetNoteRowLength::apply(Context& ctx) {
+	const std::optional<bridge::RowTarget> target = bridge::row_target(ctx.song, address_);
+	if (!target) {
+		return std::unexpected(Error::BUG);
 	}
-	void* consMemory = deluge::memory::alloc_sdram(sizeof(ConsequenceNoteRowLength));
-	if (consMemory == nullptr) {
-		return Error::INSUFFICIENT_RAM;
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithNoteRow* stack = bridge::row_stack_of(memory, ctx.song, *target->clip, *target->row);
+	if (stack == nullptr) {
+		return std::unexpected(Error::BUG);
 	}
-	auto* consequence = new (consMemory) ConsequenceNoteRowLength(
-	    *static_cast<InstrumentClip*>(engineStack_->getTimelineCounter()), engineStack_->noteRowId, newLength_);
-	action->addConsequence(consequence);
-	consequence->performChange(engineStack_, action, oldPos_, hadIndependentPlayPosBefore_);
-	return Error::NONE;
+	NoteRow* row = target->row;
+	const int32_t oldLength = stack->getLoopLength();
+	const int32_t oldPos = stack->getLastProcessedPos();
+	const bool hadIndependentPlayPosBefore = row->hasIndependentPlayPos();
+	Inverse inverse = SetRowNotes::of(*target, true, newLength_ - oldLength);
+	NoteRecordsByEdit quiet; // trimmed notes are in the snapshot; trimmed automation records into ctx.step
+	row->setLength(stack, newLength_, ctx.step, oldPos, hadIndependentPlayPosBefore); // might resume playback
+	return inverse;
+}
+
+bool resume_trimmed_run(Context& ctx, project::NoteRowAddress address, int32_t new_length) {
+	Action* step = actionLogger.firstAction[BEFORE];
+	if (step == nullptr || !step->openForAdditions || step->type != ActionType::NOTEROW_LENGTH_EDIT) {
+		return false;
+	}
+	auto* run = static_cast<SetRowNotes*>(run_in_step(*step, MergeKey::ROW_NOTES, row_scope(address)));
+	const std::optional<bridge::RowTarget> target = bridge::row_target(ctx.song, address);
+	if (run == nullptr || !run->length() || !target) {
+		return false;
+	}
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithNoteRow* stack = bridge::row_stack_of(memory, ctx.song, *target->clip, *target->row);
+	if (stack == nullptr) {
+		return false;
+	}
+	const int32_t length = stack->getLoopLength();
+	if (new_length <= length || *run->length() <= length) {
+		return false; // not lengthening into what the run trimmed
+	}
+	shouldResumePlaybackOnNoteRowLengthSet = false; // the revert's length changes resume nothing; the caller does
+	actionLogger.revert(BEFORE, false, false);
+	shouldResumePlaybackOnNoteRowLengthSet = true;
+	return true;
 }
 
 } // namespace deluge::edits

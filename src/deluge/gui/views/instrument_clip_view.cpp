@@ -52,8 +52,6 @@
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence_instrument_clip_multiply.h"
 #include "model/consequence/consequence_note_array_change.h"
-#include "model/consequence/consequence_note_row_horizontal_shift.h"
-#include "model/consequence/consequence_note_row_length.h"
 #include "model/drum/drum.h"
 #include "model/drum/midi_drum.h"
 #include "model/edits/add_note.h"
@@ -7101,16 +7099,17 @@ void InstrumentClipView::editNoteRepeat(int32_t offset) {
 	else {
 		editPadPresses[i].isBlurredSquare = true; // It's (probably) blurred now - better remember that.
 
-		// RepeatNoteEdit covers both the secret-undo and new-action paths (offset is non-zero here).
-		deluge::edits::Context noteCtx{*currentSong, currentSong->project};
-		deluge::edits::RepeatNoteEdit repeatEdit{deluge::edits::noteRowAddressFor(*modelStackWithNoteRow),
-		                                         offset,
-		                                         squareStart,
-		                                         squareWidth,
-		                                         newNumNotes,
-		                                         currentClip->getWrapEditLevel(),
-		                                         modelStackWithNoteRow};
-		deluge::edits::apply(noteCtx, repeatEdit);
+		// One step per run of turns on this row; a turn back to where the run began cancels it (offset is non-zero).
+		if (const std::optional<deluge::project::NoteRowAddress> address =
+		        deluge::edits::noteRowAddressFor(*modelStackWithNoteRow)) {
+			deluge::edits::Context noteCtx{*currentSong, currentSong->project};
+			deluge::edits::RepeatNoteEdit repeatEdit{*address,    offset,      squareStart,
+			                                         squareWidth, newNumNotes, currentClip->getWrapEditLevel()};
+			(void)deluge::edits::apply(noteCtx, repeatEdit,
+			                           deluge::edits::StepOpening{.type = ActionType::NOTE_REPEAT_EDIT,
+			                                                      .addition = ActionAddition::ALLOWED,
+			                                                      .join_same_scope_only = true});
+		}
 
 		// use current UI because this might be called from automation view note editor
 		uiNeedsRendering(getCurrentUI(), 0xFFFFFFFF, 0);
@@ -7815,17 +7814,20 @@ justDisplayOldNumNotes:
 				}
 			}
 
-			// SetEuclideanEvents covers both the partial-undo and rebuild paths (the view keeps the
-			// clamp/display logic above; newNumNotes arrives already clamped).
+			// One step per run of turns on this row; a turn back to where the run began cancels it. The view keeps
+			// the clamp and display logic above; newNumNotes arrives already clamped.
+			const std::optional<deluge::project::NoteRowAddress> address =
+			    deluge::edits::noteRowAddressFor(*modelStack);
+			if (!address) {
+				return;
+			}
 			deluge::edits::Context noteCtx{*currentSong, currentSong->project};
-			deluge::edits::SetEuclideanEvents euclideanEdit{deluge::edits::noteRowAddressFor(*modelStack),
-			                                                offset,
-			                                                newNumNotes,
-			                                                numStepsAvailable,
-			                                                effectiveLength,
-			                                                squareWidth,
-			                                                modelStack};
-			Error error = deluge::edits::apply(noteCtx, euclideanEdit);
+			deluge::edits::SetEuclideanEvents euclideanEdit{*address,          offset,          newNumNotes,
+			                                                numStepsAvailable, effectiveLength, squareWidth};
+			Error error = deluge::edits::apply(noteCtx, euclideanEdit,
+			                                   deluge::edits::StepOpening{.type = ActionType::EUCLIDEAN_NUM_EVENTS_EDIT,
+			                                                              .addition = ActionAddition::ALLOWED,
+			                                                              .join_same_scope_only = true});
 			if (error != Error::NONE) {
 				display->displayError(error);
 				return;
@@ -7882,10 +7884,15 @@ void InstrumentClipView::rotateNoteRowHorizontally(ModelStackWithNoteRow* modelS
 		bool shiftSequenceAndMPE =
 		    ((currentUI != &automationView) || (currentUI == &automationView && automationView.inNoteEditor()));
 
-		deluge::edits::Context noteCtx{*currentSong, currentSong->project};
-		deluge::edits::ShiftNoteRow shiftEdit{deluge::edits::noteRowAddressFor(*modelStack), shiftAmount,
-		                                      shiftAutomation, shiftSequenceAndMPE, modelStack};
-		deluge::edits::apply(noteCtx, shiftEdit);
+		if (const std::optional<deluge::project::NoteRowAddress> address =
+		        deluge::edits::noteRowAddressFor(*modelStack)) {
+			deluge::edits::Context noteCtx{*currentSong, currentSong->project};
+			deluge::edits::ShiftNoteRow shiftEdit{*address, shiftAmount, shiftAutomation, shiftSequenceAndMPE};
+			(void)deluge::edits::apply(noteCtx, shiftEdit,
+			                           deluge::edits::StepOpening{.type = ActionType::NOTEROW_HORIZONTAL_SHIFT,
+			                                                      .addition = ActionAddition::ALLOWED,
+			                                                      .join_same_scope_only = true});
+		}
 
 		// Render change
 		if (yDisplay >= 0 && yDisplay < kDisplayHeight) {
@@ -7898,8 +7905,6 @@ displayMessage:
 	char const* message = (offset > 0) ? "Rotated right" : "Rotated left";
 	display->popupTextTemporary(message);
 }
-
-extern bool shouldResumePlaybackOnNoteRowLengthSet;
 
 // Check UI mode is appropriate before calling this.
 // Can handle being given a NULL NoteRow, in which case it'll do nothing.
@@ -7931,67 +7936,31 @@ void InstrumentClipView::editNoteRowLength(ModelStackWithNoteRow* modelStack, in
 		return;
 	}
 
-	int32_t oldPos = modelStack->getLastProcessedPos(); // We have to grab and remember this before an initial revert()
-	                                                    // ("secret UNDO") potentially stuffs it up
-	bool hadIndependentPlayPosBefore = noteRow->hasIndependentPlayPos();
-	bool didSecretUndo = false;
-
-	// See if we can do a secret undo
-	Action* prevAction = actionLogger.firstAction[BEFORE];
-	if (prevAction && prevAction->openForAdditions && prevAction->type == ActionType::NOTEROW_LENGTH_EDIT
-	    && prevAction->currentClip == clip) {
-
-		ConsequenceNoteRowLength* prevCons = (ConsequenceNoteRowLength*)prevAction->firstConsequence;
-		if (!prevCons->rowId || prevCons->rowId != noteRow->row_id()) {
-			goto editLengthWithNewAction;
-		}
-
-		// If we're recovering a bit that previously got chopped off, do secret undo to recover any chopped-off
-		// notes and automation
-		if (offset > 0 && prevCons->backedUpLength > oldLength) {
-			shouldResumePlaybackOnNoteRowLengthSet = false; // Ugly hack, kinda
-			actionLogger.revert(BEFORE, false, false);
-			shouldResumePlaybackOnNoteRowLengthSet = true;
-			didSecretUndo = true;
-
-			// If that got us to the intended length, all is good...
-			if (noteRow->loopLengthIfIndependent() == newLength
-			    || (!noteRow->loopLengthIfIndependent() && clip->loopLength() == newLength)) {
-possiblyDoResumePlaybackOnNoteRow:
-				// Need to do the resumePlayback that we blocked happening during the revert()
-				if (playbackHandler.isEitherClockActive() && modelStack->song->isClipActive(clip)) {
-					noteRow->resumePlayback(modelStack, true);
-				}
-			}
-
-			// Otherwise, go make a new Action and get to correct length
-			else {
-				goto editLengthWithNewAction;
-			}
-		}
-
-		// Otherwise, the Action / Consequence is still fine for doing a future UNDO, so just edit length as needed.
-		// But we'll still pass the prevAction in, so that anything which wasn't snapshotted yet (because no Notes
-		// happened to get trimmed last time) can get snapshotted now.
-		else {
-			noteRow->setLength(modelStack, newLength, prevAction, oldPos,
-			                   hadIndependentPlayPosBefore); // Might call resumePlayback() too.
+	const std::optional<deluge::project::NoteRowAddress> address = deluge::edits::noteRowAddressFor(*modelStack);
+	if (!address) {
+		return;
+	}
+	deluge::edits::Context noteCtx{*currentSong, currentSong->project};
+	// Lengthening into what this run of turns trimmed: the run is undone first, chopped notes and automation back
+	const bool resumed = deluge::edits::resume_trimmed_run(noteCtx, *address, newLength);
+	if (resumed
+	    && (noteRow->loopLengthIfIndependent() == newLength
+	        || (!noteRow->loopLengthIfIndependent() && clip->loopLength() == newLength))) {
+		// The revert reached the length: play the row on, as its length changes otherwise do
+		if (playbackHandler.isEitherClockActive() && modelStack->song->isClipActive(clip)) {
+			noteRow->resumePlayback(modelStack, true);
 		}
 	}
-
 	else {
-editLengthWithNewAction:
-		deluge::edits::Context noteCtx{*currentSong, currentSong->project};
-		deluge::edits::SetNoteRowLength lengthEdit{deluge::edits::noteRowAddressFor(*modelStack), newLength, oldPos,
-		                                           hadIndependentPlayPosBefore, modelStack};
-		if (deluge::edits::apply(noteCtx, lengthEdit) != Error::NONE) {
-ramError:
+		deluge::edits::SetNoteRowLength lengthEdit{*address, newLength};
+		if (deluge::edits::apply(noteCtx, lengthEdit,
+		                         deluge::edits::StepOpening{.type = ActionType::NOTEROW_LENGTH_EDIT,
+		                                                    .addition = ActionAddition::ALLOWED,
+		                                                    .join_same_scope_only = true})
+		    != Error::NONE) {
 			display->displayError(Error::INSUFFICIENT_RAM);
-			if (didSecretUndo) {
-				// Need to do the resumePlayback that we blocked happening during the revert()
-				if (playbackHandler.isEitherClockActive() && modelStack->song->isClipActive(clip)) {
-					noteRow->resumePlayback(modelStack, true);
-				}
+			if (resumed && playbackHandler.isEitherClockActive() && modelStack->song->isClipActive(clip)) {
+				noteRow->resumePlayback(modelStack, true);
 			}
 			return;
 		}
