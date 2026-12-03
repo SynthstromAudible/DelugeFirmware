@@ -164,7 +164,8 @@ void PresetAcquirer::runFollowUp(const deluge::storage::PresetRequest& request,
 		break;
 	}
 	case PresetConsumer::ArrangerNewInstrument:
-		arrangerView.completeNewInstrument(request.yPressed, request.yPressedRaw, request.renderUi, acquired);
+		arrangerView.completeNewInstrument(request.track_place, request.yPressed, request.yPressedRaw, request.renderUi,
+		                                   acquired);
 		break;
 	case PresetConsumer::ArrangerChangeType:
 		arrangerView.completeChangeOutputType(request.outputType, request.oldInstrument, request.yPressed, &acquired);

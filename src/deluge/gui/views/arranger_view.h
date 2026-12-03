@@ -22,7 +22,9 @@
 #include "gui/views/timeline_view.h"
 #include "model/topology/topology_snapshot.h"
 #include "project/topology/ids.h"
+#include "project/track_kind.h"
 
+#include <expected>
 #include <optional>
 
 class InstrumentClip;
@@ -39,11 +41,19 @@ class ModelStackWithNoteRow;
 namespace deluge::storage {
 struct AcquireResult;
 }
+namespace deluge::ui::scenes::bind {
+enum class EditRefusal : uint8_t;
+}
 namespace deluge::gui::shell_host {
 bool mute_track_in_arrangement(deluge::project::TrackId track);
 bool solo_track_in_arrangement(deluge::project::TrackId track);
 void begin_track_audition(deluge::project::TrackId track);
 void end_track_audition(deluge::project::TrackId track);
+std::expected<void, deluge::ui::scenes::bind::EditRefusal> change_track_type(deluge::project::TrackId track,
+                                                                             deluge::project::TrackKind kind);
+void open_track_preset_browser(deluge::project::TrackId track, deluge::project::TrackKind kind);
+std::expected<void, deluge::ui::scenes::bind::EditRefusal> convert_track_to_audio(deluge::project::TrackId track);
+std::expected<void, deluge::ui::scenes::bind::EditRefusal> delete_track(deluge::project::TrackId track);
 } // namespace deluge::gui::shell_host
 
 class ArrangerView final : public TimelineView {
@@ -118,14 +128,17 @@ public:
 	/// returns the instant it dispatches and on the Embassy backing there is no Output on the row yet
 	/// for it to act on. The audition half is gated on the finger still being down on the same pad --
 	/// nothing else records a release for this gesture, since the press never entered
-	/// UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION in the first place.
-	/// @param yPressed yPressedEffective captured at dispatch (see PresetRequest).
+	/// UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION in the first place. A track made by its place, with no
+	/// press, takes only the row placement.
+	/// @param place The place in the song's track order the track takes (see PresetRequest::track_place).
+	/// @param yPressed The screen row the track shows on, captured at dispatch (see PresetRequest); off
+	///        the screen for a track made by its place out of view.
 	/// @param yPressedRaw The audition-pad row the press landed on, before that clamp -- what the pad
-	///        matrix is asked about.
+	///        matrix is asked about; negative with no press.
 	/// @param ui The UI the press came through, whose rows the repaint marks; null falls back to this
 	///        view, matching exitSubModeWithoutAction().
 	/// @param acquired The Synth InstrumentLoad acquired, or why there is none.
-	void completeNewInstrument(int32_t yPressed, int32_t yPressedRaw, UI* ui,
+	void completeNewInstrument(int32_t place, int32_t yPressed, int32_t yPressedRaw, UI* ui,
 	                           const deluge::storage::AcquireResult& acquired);
 	/// @brief changeOutputType()'s follow-up: inline for MIDI/CV, which read no card; for Synth/Kit, on the interaction
 	///        tier once InstrumentLoad has acquired the Instrument.
@@ -187,11 +200,20 @@ public:
 	void requestRendering(UI* ui, uint32_t whichMainRows = 0xFFFFFFFF, uint32_t whichSideRows = 0xFFFFFFFF);
 
 private:
-	// The hosts of the status pad's mute and solo and of the audition pad, which the pads call (shell_host.h).
+	// The hosts of the status pad's mute and solo, of the audition pad and of the held row's type, preset browser,
+	// conversion and deletion, which the pads and buttons call (shell_host.h).
 	friend bool deluge::gui::shell_host::mute_track_in_arrangement(deluge::project::TrackId track);
 	friend bool deluge::gui::shell_host::solo_track_in_arrangement(deluge::project::TrackId track);
 	friend void deluge::gui::shell_host::begin_track_audition(deluge::project::TrackId track);
 	friend void deluge::gui::shell_host::end_track_audition(deluge::project::TrackId track);
+	friend std::expected<void, deluge::ui::scenes::bind::EditRefusal>
+	deluge::gui::shell_host::change_track_type(deluge::project::TrackId track, deluge::project::TrackKind kind);
+	friend void deluge::gui::shell_host::open_track_preset_browser(deluge::project::TrackId track,
+	                                                               deluge::project::TrackKind kind);
+	friend std::expected<void, deluge::ui::scenes::bind::EditRefusal>
+	deluge::gui::shell_host::convert_track_to_audio(deluge::project::TrackId track);
+	friend std::expected<void, deluge::ui::scenes::bind::EditRefusal>
+	deluge::gui::shell_host::delete_track(deluge::project::TrackId track);
 
 	/// The held pad's instance, by id, in pressedClipInstanceOutput's instances.
 	std::optional<deluge::project::InstanceId> pressed_instance_;
@@ -223,17 +245,16 @@ private:
 	void interactWithClipInstance(Output* output, int32_t yDisplay, const deluge::model::InstanceView& clipInstance);
 	/// @brief Remembers @p clipInstance on row @p yDisplay as the instance last touched, by its id.
 	void rememberInteractionWithClipInstance(int32_t yDisplay, const deluge::model::InstanceView& clipInstance);
-	void deleteOutput();
 	void auditionEnded();
 	void goToSongView();
-	void changeOutputToAudio();
 	bool renderRowForOutput(ModelStack* modelStack, Output* output, int32_t xScroll, uint32_t xZoom, RGB* image,
 	                        uint8_t occupancyMask[], int32_t renderWidth, int32_t ignoreI);
 	/// @brief Take the Synth a new-instrument gesture acquired: off the hibernation list, and set up without a clip.
 	/// @return The Instrument, or nullptr when the acquisition failed (its error shown).
 	Instrument* createNewInstrument(bool* instrumentAlreadyInSong, const deluge::storage::AcquireResult& acquired);
-	/// @brief The new-instrument acquisition gesture: ask InstrumentLoad for an acquisition to
-	///        create a SYNTH Instrument for the empty row at `yPressed` and place it on screen (see
+	/// @brief The new-instrument acquisition gesture: the empty row at `yPressed` named as a place in
+	///        the song's order (first below the tracks, last above them) and a SYNTH track made there
+	///        through `shell_host::create_track`, which asks InstrumentLoad for the acquisition (see
 	///        completeNewInstrument(), which applies what it acquired).
 	///
 	/// This is the pad press's own `if (!output)` branch (auditionPadAction), factored out so the

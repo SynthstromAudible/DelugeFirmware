@@ -166,8 +166,12 @@ struct PresetRequest {
 	///        `doPresetNavigation` moves by the detents that piled up while it read and loaded. Set by
 	///        `InstrumentLoad::request`.
 	bool behindLoad{};
-	bool doBlink{};     ///< Navigate and ViewChangeType/SessionRowsChangeType: whether the redrawn name
-	                    ///< should blink.
+	bool doBlink{}; ///< Navigate and ViewChangeType/SessionRowsChangeType: whether the redrawn name
+	                ///< should blink.
+	/// @brief ArrangerNewInstrument only: the place in the song's track order the new track takes, 0 first (it then
+	///        shows on the row below the first track, the arrangement scrolling one row to keep the others still),
+	///        the song's track count last. 16 bits, so it sits in the padding after the flags.
+	int16_t track_place{};
 	int32_t yPressed{}; ///< The view row the gesture was made on, captured before any yield.
 	int32_t xPressed{}; ///< SessionNewTrack only: the pad column the gesture was made on.
 	/// @brief ArrangerNewInstrument only: the audition-pad row the press physically landed on, BEFORE
