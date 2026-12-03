@@ -61,17 +61,59 @@ template <std::size_t N>
 	return sum;
 }
 
+/// @brief A lane's gain over a block: `clamp(from + step · max(i − start, 0), 0, 1)` at sample i. The pool fades a
+/// part by one (falling from where it starts) and crossfades by them; a lane that is not ramping has step 0, gain 1.
+struct GainRamp {
+	dsp::f32 from = 1.f;  ///< The gain at the block's start.
+	dsp::f32 step = 0.f;  ///< Per sample from `start`: negative falling, positive rising, 0 still.
+	dsp::f32 start = 0.f; ///< The sample it starts moving on.
+
+	/// @brief The gain at sample @p i of lanes over @p V.
+	template <class V>
+	[[nodiscard, gnu::always_inline]] static V gain(const V& from, const V& step, const V& start, const V& i) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		using dsp::max;
+		using dsp::min;
+		return min(max(from + (step * max(i - start, V{0.f})), V{0.f}), V{1.f});
+	}
+	/// @brief The gain at sample @p i.
+	[[nodiscard]] dsp::f32 at(dsp::f32 i) const { return gain(from, step, start, i); }
+	/// @brief The ramp the next block continues after @p n samples of this one: its gain there, from there. A ramp
+	/// that has risen to 1 stops.
+	[[nodiscard]] GainRamp after(std::size_t n) const {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		const auto samples = static_cast<dsp::f32>(n);
+		GainRamp next{.from = at(samples), .step = step, .start = start > samples ? start - samples : 0.f};
+		if (next.step > 0.f && next.from >= 1.f) {
+			next = {};
+		}
+		return next;
+	}
+	/// @brief Whether it has fallen to 0, to stay.
+	[[nodiscard]] bool ended() const { return step < 0.f && from <= 0.f; }
+	/// @brief A fall to 0 over @p samples from sample @p at, from where @p now is there.
+	[[nodiscard]] static GainRamp falling(const GainRamp& now, dsp::f32 samples, uint32_t at) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		const auto start = static_cast<dsp::f32>(at);
+		return {.from = now.at(start), .step = -1.f / samples, .start = start};
+	}
+};
+
 template <class Chain, std::size_t kMaxBlock = 128>
 class VoicePool;
 
 /// @brief A float sound's voice parts: one mono lane each, in Poly4 banks plus one remainder bank.
 /// @details **Tiers.** note_on, release and cull edit the pool between renders, under the host's exclusion; render is
-/// their only reader. **Block edge.** render first retires the parts that finished or faded, admits the parts noted on
-/// since, lays the banks out for the live count (moving lanes only when the shapes change, counted by moved_lanes()),
-/// writes every live part's block controls, then renders each live bank (a part noted on at a later sample of the block
-/// runs ahead after the banks, alone, from that sample, and is placed at the next edge): the stages before kFusedFrom a
-/// whole block each, then the steppable rest fused, one sample at a time through every stage (render keeps each bank's
-/// block for output(); render_into adds it into a stereo mix as it goes, and never stores it).
+/// their only reader. **Block edge.** render first retires the parts that finished or whose fade ended, admits the
+/// parts noted on since, lays the banks out for the live count (moving lanes only when the shapes change, counted by
+/// moved_lanes()), writes every live part's block controls, then renders each live bank (a part noted on at a later
+/// sample of the block runs ahead after the banks, alone, from that sample, and is placed at the next edge): the stages
+/// before kFusedFrom a whole block each, then the steppable rest fused, one sample at a time through every stage
+/// (render keeps each bank's block for output(); render_into adds it into a stereo mix as it goes, and never stores
+/// it).
+/// **Fades.** A stolen, culled or choked part fades by its lane's gain ramp (GainRamp), falling to 0 over the pool's
+/// fade length from its sample, applied as its bank's block leaves it (only in a bank with a lane ramping), and retires
+/// at the edge after its ramp ends.
 /// **Capacity** is given at construction with the storage that holds the Poly4 banks and the parts' records
 /// (storage_bytes(capacity) bytes, aligned to kStorageAlign); the pool never allocates or frees it, so its owner sizes
 /// each pool by its polyphony and places it. A pool is neither copied nor moved: its spans point into its storage.
@@ -116,10 +158,8 @@ public:
 		bool entering = false;   ///< Live but not started: it runs ahead from sample `entry` of the next block.
 		uint32_t entry = 0;      ///< The sample it starts on, kept until it is placed.
 		bool leaving = false;    ///< Stolen, culled or choked: it fades from its fade's sample, then retires.
-		bool fades_late = false; ///< Its fade starts after the block's first sample.
 		bool done_ahead = false; ///< It finished sounding while it ran ahead: it retires at the next edge, unplaced.
-		bool faded = false;      ///< Its fade has rendered: it retires at the next edge.
-		uint8_t fade_blocks = 0; ///< Blocks rendered since it began leaving.
+		bool faded = false;      ///< Its fade's ramp has ended: it retires at the next edge.
 		Address at{};            ///< Its lane.
 	};
 
@@ -163,6 +203,11 @@ public:
 
 	/// @brief The sound's settings for every stage, which every bank reads.
 	void set_shared(const Shared& shared) { shared_ = shared; }
+	/// @brief A fade's length in samples (the host's block): a fade started from now on falls to 0 over it.
+	void set_fade_samples(dsp::f32 samples) {
+		assert(samples >= 1.f);
+		fade_samples_ = samples;
+	}
 
 	/// @brief Starts a voice of @p on.unison_count parts, admitted at the next block edge.
 	/// @param on The note; each part gets its own unison_part.
@@ -193,7 +238,6 @@ public:
 		edge(controls);
 		for_each_live_bank([&](auto& bank) { render_bank(bank, n, ToBuffer{&bank}); });
 		run_entries(n, controls, [](const Part& /*part*/) { return Discard{}; });
-		count_fades();
 #ifndef NDEBUG
 		outputs_current_ = true;
 #endif
@@ -227,7 +271,6 @@ public:
 			                          .left = left.data() + part.entry,
 			                          .right = right.data() + part.entry};
 		});
-		count_fades();
 #ifndef NDEBUG
 		outputs_current_ = kFusedFrom == sizeof...(Stages); // only a chain with no fused tail keeps its block
 #endif
@@ -335,20 +378,16 @@ public:
 
 private:
 	static constexpr int16_t kEmpty = -1;
-	/// Whether a stage of the chain says when a part has finished (so a leaving part is held until its fade has).
-	static constexpr bool kChainFinishes = (has_finished<Stages> || ...);
 	static_assert(((!requires { &Stages::release; } || has_release<Stages>) && ...),
 	              "a stage's release hook is release(shared, coefficients, state, at)");
-	static_assert(((!requires { &Stages::fade; } || has_fade<Stages>) && ...),
-	              "a stage's fade hook is fade(shared, state, at)");
-	/// The most blocks a leaving part is held for its fade.
-	static constexpr int kMaxFadeBlocks = 8;
+	static_assert((!requires { &Stages::fade; } && ...), "the pool fades its parts itself: a stage has no fade hook");
 
 	/// One lane's every stage part, as scalars: what a lane move copies.
 	struct Lane {
 		std::tuple<typename Stages::template CoefficientsT<dsp::f32>...> coefficients{};
 		std::tuple<typename Stages::template BlockT<dsp::f32>...> block{};
 		std::tuple<typename Stages::template StateT<dsp::f32>...> state{};
+		GainRamp ramp{};
 	};
 
 	/// A bank of kLanes lanes over V.
@@ -358,7 +397,11 @@ private:
 		std::tuple<typename Stages::template BlockT<V>...> block{};
 		std::tuple<typename Stages::template StateT<V>...> state{};
 		std::array<V, kMaxBlock> buffer{};
+		V ramp_from{1.f}; ///< Each lane's GainRamp, packed.
+		V ramp_step{0.f};
+		V ramp_start{0.f};
 		std::array<int16_t, kLanes> part{}; ///< The slot in each lane, or kEmpty.
+		bool ramping = false;               ///< Whether a lane may be ramping: its block leaves through the ramps.
 	};
 
 	using Poly4Bank = Bank<dsp::Pack<dsp::f32, 4>, 4>;
@@ -434,6 +477,9 @@ private:
 			assert(lane == 0);
 			packed = scalar;
 		}
+		else if constexpr (std::same_as<S, dsp::f32>) {
+			packed.set(lane, scalar);
+		}
 		else {
 			dsp::set_lane(packed, lane, scalar);
 		}
@@ -444,6 +490,9 @@ private:
 		if constexpr (std::same_as<P, S>) {
 			assert(lane == 0);
 			return packed;
+		}
+		else if constexpr (std::same_as<S, dsp::f32>) {
+			return packed.get(lane);
 		}
 		else {
 			return dsp::get_lane<S>(packed, lane);
@@ -457,6 +506,10 @@ private:
 			(put(std::get<I>(bank.block), lane, std::get<I>(from.block)), ...);
 			(put(std::get<I>(bank.state), lane, std::get<I>(from.state)), ...);
 		}(std::index_sequence_for<Stages...>{});
+		put(bank.ramp_from, lane, from.ramp.from);
+		put(bank.ramp_step, lane, from.ramp.step);
+		put(bank.ramp_start, lane, from.ramp.start);
+		bank.ramping = bank.ramping || from.ramp.step != 0.f;
 	}
 	template <class B>
 	[[nodiscard]] static Lane read_lane(const B& bank, std::size_t lane) {
@@ -470,6 +523,9 @@ private:
 			((std::get<I>(to.state) = take<std::tuple_element_t<I, decltype(to.state)>>(std::get<I>(bank.state), lane)),
 			 ...);
 		}(std::index_sequence_for<Stages...>{});
+		to.ramp = {.from = take<dsp::f32>(bank.ramp_from, lane),
+		           .step = take<dsp::f32>(bank.ramp_step, lane),
+		           .start = take<dsp::f32>(bank.ramp_start, lane)};
 		return to;
 	}
 
@@ -529,8 +585,8 @@ private:
 			}
 			if (part.choked) {
 				part.leaving = true;
-				part.fades_late = lane_offset(part, part.choke_at) > 0;
-				fade_hooks(pending_[slot], lane_offset(part, part.choke_at));
+				pending_[slot].ramp =
+				    GainRamp::falling(pending_[slot].ramp, fade_samples_, lane_offset(part, part.choke_at));
 			}
 			live_[slot] = true;
 			++live_count_;
@@ -655,18 +711,6 @@ private:
 			    ...);
 		}(std::index_sequence_for<Stages...>{});
 	}
-	/// Every stage's fade hook on @p lane, @p at samples into the next block.
-	void fade_hooks(Lane& lane, uint32_t at) const {
-		[&]<std::size_t... I>(std::index_sequence<I...>) {
-			(
-			    [&] {
-				    if constexpr (has_fade<Stages>) {
-					    Stages::fade(std::get<I>(shared_), std::get<I>(lane.state), at);
-				    }
-			    }(),
-			    ...);
-		}(std::index_sequence_for<Stages...>{});
-	}
 	/// Whether any stage says the part in lane @p lane of @p bank has finished sounding; reads its states alone.
 	template <class B>
 	[[nodiscard]] static bool lane_finished(const B& bank, std::size_t lane) {
@@ -741,9 +785,7 @@ private:
 			const uint32_t lane_at = lane_offset(parts_[s], at);
 			parts_[s].leaving = true;
 			parts_[s].faded = false;
-			parts_[s].fade_blocks = 0;
-			parts_[s].fades_late = lane_at > 0;
-			apply_to_state(s, [&](Lane& lane) { fade_hooks(lane, lane_at); });
+			apply_to_state(s, [&](Lane& lane) { lane.ramp = GainRamp::falling(lane.ramp, fade_samples_, lane_at); });
 		}
 		std::size_t kept = 0;
 		for (std::size_t w = 0; w < waiting_count_; ++w) {
@@ -800,7 +842,7 @@ private:
 		return false;
 	}
 
-	/// Frees the parts that finished in the last block, and the leaving parts whose fade has rendered.
+	/// Frees the parts that finished in the last block, and the leaving parts whose ramp has ended.
 	void retire() {
 		retired_count_ = 0;
 		for (std::size_t d = 0; d < dropped_count_; ++d) {
@@ -870,19 +912,28 @@ private:
 		}
 	}
 
-	/// After a block: each leaving part's fade blocks counted, and whether it has faded.
-	void count_fades() {
-		for (std::size_t s = 0; s < capacity_; ++s) {
-			if (live_[s] && parts_[s].leaving && !parts_[s].entering) {
-				// A chain that says when it has finished is held until its fade has (a block shorter than the fade
-				// leaves it sounding); one that cannot say retires after the block its fade started in, or the next
-				// for a fade that started late in it. kMaxFadeBlocks bounds the wait.
-				parts_[s].fade_blocks = static_cast<uint8_t>(std::min<int>(parts_[s].fade_blocks + 1, kMaxFadeBlocks));
-				const int blocks = parts_[s].fades_late ? 2 : 1;
-				parts_[s].faded =
-				    kChainFinishes ? parts_[s].fade_blocks >= kMaxFadeBlocks : parts_[s].fade_blocks >= blocks;
-			}
+	/// After @p bank's block of @p n samples: each lane's ramp continued from sample @p n, a part whose ramp ended
+	/// marked faded, and whether any lane still ramps.
+	template <class B>
+	void advance_ramps(B& bank, std::size_t n) {
+		if (!bank.ramping) {
+			return;
 		}
+		bool ramping = false;
+		for (std::size_t k = 0; k < bank.part.size(); ++k) {
+			const GainRamp next = GainRamp{.from = take<dsp::f32>(bank.ramp_from, k),
+			                               .step = take<dsp::f32>(bank.ramp_step, k),
+			                               .start = take<dsp::f32>(bank.ramp_start, k)}
+			                          .after(n);
+			put(bank.ramp_from, k, next.from);
+			put(bank.ramp_step, k, next.step);
+			put(bank.ramp_start, k, next.start);
+			if (next.ended() && bank.part[k] != kEmpty) {
+				parts_[bank.part[k]].faded = true;
+			}
+			ramping = ramping || next.step != 0.f;
+		}
+		bank.ramping = ramping;
 	}
 
 	/// The sink for a part running ahead under render: it keeps no block (output() is 0 for a part not placed).
@@ -915,6 +966,7 @@ private:
 				part.entry -= static_cast<uint32_t>(n);
 				continue;
 			}
+			entry_.ramping = false;
 			write_lane(entry_, 0, pending_[s]);
 			Blocks blocks{};
 			controls(std::as_const(part), blocks);
@@ -966,6 +1018,32 @@ private:
 	/// into @p sink.
 	template <class B, class Sink>
 	void render_bank(B& bank, std::size_t n, const Sink& sink) {
+		if (bank.ramping) {
+			render_bank_into(bank, n, Ramped<B, Sink>{.bank = &bank, .sink = sink});
+			advance_ramps(bank, n);
+		}
+		else {
+			render_bank_into(bank, n, sink);
+		}
+	}
+
+	/// The sink @p Sink with each lane's block times its ramp first: a ramping bank's.
+	template <class B, class Sink>
+	struct Ramped {
+		static constexpr bool kKeepsBuffer = false; // the buffer is ramped as it leaves: a block-only chain's too
+		const B* bank;
+		Sink sink;
+		template <class V>
+		[[gnu::always_inline]] void operator()(std::size_t i, const V& x) const {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+			sink(i,
+			     x * GainRamp::gain(bank->ramp_from, bank->ramp_step, bank->ramp_start, V{static_cast<dsp::f32>(i)}));
+		}
+	};
+
+	/// render_bank's block, into @p sink.
+	template <class B, class Sink>
+	void render_bank_into(B& bank, std::size_t n, const Sink& sink) {
 		auto io = std::span{bank.buffer.data(), n};
 		[&]<std::size_t... I>(std::index_sequence<I...>) {
 			(Stage<I>::render_block(std::get<I>(shared_), std::get<I>(bank.coefficients), std::get<I>(bank.block),
@@ -1042,6 +1120,7 @@ private:
 
 	CostTable costs_;
 	std::size_t capacity_;
+	dsp::f32 fade_samples_ = static_cast<dsp::f32>(kMaxBlock);
 	Shared shared_{};
 	std::span<Part> parts_;
 	std::span<bool> live_;

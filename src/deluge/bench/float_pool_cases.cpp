@@ -55,8 +55,8 @@ void pool_controls(const FloatPool::Part& part, FloatPool::Blocks& blocks) {
 /// @brief The pool, made afresh for blocks of @p n with @p parts parts noted on and rendered into sustain.
 FloatPool& fresh_pool(std::size_t n, std::size_t parts) {
 	FloatPool& pool = float_pool_storage.emplace();
-	pool.set_shared(synth::fp::shared_for(
-	    {.envelope = {.program = float_voice_program(0)}, .fade_samples = static_cast<dsp::f32>(n)}));
+	pool.set_shared(synth::fp::shared_for({.envelope = {.program = float_voice_program(0)}}));
+	pool.set_fade_samples(static_cast<dsp::f32>(n));
 	for (std::size_t p = 0; p < parts; ++p) {
 		std::ignore = pool.note_on({.note = 60.f + static_cast<dsp::f32>(p)}, static_cast<uint32_t>(p + 1));
 	}
@@ -233,8 +233,8 @@ void FloatWarpPoolCase<kParts, kDire, kSound>::setup(std::size_t n) {
 	FloatWarpPool& pool = float_warp_pool_storage.emplace();
 	pool.set_shared(
 	    {warp_shared, synth::fp::SvfStage::Shared{},
-	     synth::fp::AmpStage::Shared{.program = dsp::fp::Envelope::coefficients({.program = float_voice_program(0)}),
-	                                 .fade_samples = static_cast<dsp::f32>(n)}});
+	     synth::fp::AmpStage::Shared{.program = dsp::fp::Envelope::coefficients({.program = float_voice_program(0)})}});
+	pool.set_fade_samples(static_cast<dsp::f32>(n));
 	for (std::size_t p = 0; p < kParts; ++p) {
 		std::ignore = pool.note_on({.note = 60.f + static_cast<dsp::f32>(p)}, static_cast<uint32_t>(p + 1));
 	}
@@ -260,8 +260,8 @@ void FloatWarpEntryCase<kParts>::setup(std::size_t n) {
 	FloatWarpPool& pool = float_warp_pool_storage.emplace();
 	pool.set_shared(
 	    {warp_shared, synth::fp::SvfStage::Shared{},
-	     synth::fp::AmpStage::Shared{.program = dsp::fp::Envelope::coefficients({.program = float_voice_program(0)}),
-	                                 .fade_samples = static_cast<dsp::f32>(n)}});
+	     synth::fp::AmpStage::Shared{.program = dsp::fp::Envelope::coefficients({.program = float_voice_program(0)})}});
+	pool.set_fade_samples(static_cast<dsp::f32>(n));
 	voices_ = {};
 	order_ = 0;
 	[[maybe_unused]] const auto flush = FloatBenchFlush::scope();

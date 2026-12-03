@@ -192,10 +192,9 @@ struct SvfStage {
 /// a Mono bank takes its own runs.
 struct AmpStage {
 	using Envelope = dsp::fp::Envelope; ///< The kernel stepped.
-	/// @brief The sound's program and its steal fade.
+	/// @brief The sound's program.
 	struct Shared {
 		Envelope::Coefficients program{}; ///< The program, made safe (Envelope::coefficients).
-		dsp::f32 fade_samples = 128.f;    ///< A steal's or cull's fade, in samples: the host's block.
 	};
 	template <class V>
 	using CoefficientsT = Envelope::CoefficientsT<V>;
@@ -227,15 +226,6 @@ struct AmpStage {
 		}
 		else {
 			Envelope::gate_off_at(coefficients, state, at);
-		}
-	}
-	/// @brief A raised-cosine fade to 0 over the sound's fade length, from sample @p at of the next block.
-	static void fade(const Shared& shared, StateT<dsp::f32>& state, uint32_t at) {
-		if (at == 0) {
-			Envelope::fade(state, shared.fade_samples);
-		}
-		else {
-			Envelope::fade_at(state, shared.fade_samples, at);
 		}
 	}
 	/// @brief At rest, with no gap left to close.
@@ -305,15 +295,13 @@ struct BlepVoiceSound {
 	dsp::fp::BlepOscillator::Mode oscillator = dsp::fp::BlepOscillator::Mode::SAW; ///< The waveform.
 	dsp::fp::Svf::Mode filter = dsp::fp::Svf::Mode::LOW_PASS;                      ///< The response.
 	dsp::fp::Envelope::Settings envelope{};                                        ///< The program.
-	dsp::f32 fade_samples = 128.f; ///< A steal's or cull's fade: the host's block.
 };
 
 /// @brief The pool's Shared for @p sound.
 [[nodiscard]] inline std::tuple<BlepStage::Shared, SvfStage::Shared, AmpStage::Shared>
 shared_for(const BlepVoiceSound& sound) {
 	return {BlepStage::Shared{.mode = sound.oscillator}, SvfStage::Shared{.mode = sound.filter},
-	        AmpStage::Shared{.program = dsp::fp::Envelope::coefficients(sound.envelope),
-	                         .fade_samples = sound.fade_samples}};
+	        AmpStage::Shared{.program = dsp::fp::Envelope::coefficients(sound.envelope)}};
 }
 
 /// @brief One part's block values for the BLEP voice: what the matrix gives it each block.

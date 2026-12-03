@@ -46,7 +46,7 @@ namespace dsp = deluge::dsp;
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 
 static_assert(pool_stage<BlepStage> && pool_stage<SvfStage> && pool_stage<AmpStage>);
-static_assert(has_release<AmpStage> && has_fade<AmpStage> && has_finished<AmpStage>);
+static_assert(has_release<AmpStage> && has_finished<AmpStage>);
 static_assert(!has_release<BlepStage> && !has_finished<SvfStage>);
 
 namespace {
@@ -134,10 +134,9 @@ describe pool_voice_chain_spec_body("BLEP voice pool stages", ${
 		expect(loud).to_equal(std::size_t{0});
 		expect(AmpStage::finished(dsp::get_lane<AmpStage::StateT<f32>>(amp_state, 2))).to_equal(true);
 	});
-	it("finishes after its release, and after a fade, and not before", _ {
+	it("finishes after its release, and not before", _ {
 		const AmpStage::Shared shared{
-		    .program = dsp::fp::Envelope::coefficients({.program = dsp::fp::adsr(10.f, 10.f, 0.5f, 50.f, {})}),
-		    .fade_samples = 24.f};
+		    .program = dsp::fp::Envelope::coefficients({.program = dsp::fp::adsr(10.f, 10.f, 0.5f, 50.f, {})})};
 		const AmpStage::CoefficientsT<f32> c = AmpStage::coefficients(shared, {});
 		std::array<f32, kBlock> io{};
 		auto render = [&](AmpStage::StateT<f32>& s) {
@@ -152,12 +151,6 @@ describe pool_voice_chain_spec_body("BLEP voice pool stages", ${
 		expect(AmpStage::finished(released)).to_equal(false);
 		render(released);
 		expect(AmpStage::finished(released)).to_equal(true);
-		AmpStage::StateT<f32> faded = AmpStage::start(shared, {});
-		render(faded);
-		AmpStage::fade(shared, faded, 0);
-		render(faded); // a 24-sample fade inside one 32-sample block
-		expect(AmpStage::finished(faded)).to_equal(true);
-		expect(io[kBlock - 1]).to_equal(0.f);
 	});
 });
 // clang-format on

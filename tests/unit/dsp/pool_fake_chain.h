@@ -138,12 +138,11 @@ void set_lane_value(V& v, std::size_t l, f32 x) {
 }
 
 /// A gate: out = in · level · gain while remaining > 0; a held part's remaining is huge, a release sets it to the
-/// release length, a fade to the fade length; remaining falls by one each sample. A release or fade at an offset is a
-/// countdown that ends a run, as the envelope's gates are.
+/// release length; remaining falls by one each sample. A release at an offset is a countdown that ends a run, as the
+/// envelope's gates are.
 struct Gate {
 	struct Shared {
 		f32 release_samples = 40.f;
-		f32 fade_samples = 8.f;
 	};
 	static constexpr f32 kHeld = 1e30f;
 	static constexpr f32 kIdle = -1.f;
@@ -163,9 +162,8 @@ struct Gate {
 	struct StateT {
 		V remaining{};
 		V release_in{kIdle}; ///< Samples to a pending release, or kIdle.
-		V fade_in{kIdle};    ///< Samples to a pending fade, or kIdle.
 		// NOLINTNEXTLINE(readability-identifier-naming)
-		static constexpr auto fields = std::tuple{&StateT::remaining, &StateT::release_in, &StateT::fade_in};
+		static constexpr auto fields = std::tuple{&StateT::remaining, &StateT::release_in};
 	};
 	template <class V>
 	using StepT = NoStep;
@@ -178,36 +176,31 @@ struct Gate {
 	                    const StateT<V>& /*st*/, std::size_t /*n*/) {
 		return {};
 	}
-	/// The samples to the first pending release or fade of any lane; n when none is pending.
+	/// The samples to the first pending release of any lane; n when none is pending.
 	template <class V>
 	static std::size_t run_length(const Shared& /*shared*/, const CoefficientsT<V>& /*c*/, const StateT<V>& st,
 	                              std::size_t n) {
 		std::size_t m = n;
-		for (const auto* countdown : {&st.release_in, &st.fade_in}) {
-			for (const f32 left : lanes_of(*countdown)) {
-				if (left > 0.f) {
-					m = std::min(m, static_cast<std::size_t>(left));
-				}
+		for (const f32 left : lanes_of(st.release_in)) {
+			if (left > 0.f) {
+				m = std::min(m, static_cast<std::size_t>(left));
 			}
 		}
 		return m;
 	}
-	/// Fires each lane's countdown due here, then counts the pending ones down by the run's @p m samples.
+	/// Fires each lane's release due here, then counts the pending ones down by the run's @p m samples.
 	template <class V>
 	static void prepare_run(const Shared& shared, const CoefficientsT<V>& /*c*/, StateT<V>& st, std::size_t m) {
 		for (std::size_t l = 0; l < lanes_of(st.remaining).size(); ++l) {
-			for (auto [countdown, samples] :
-			     {std::pair{&st.release_in, shared.release_samples}, std::pair{&st.fade_in, shared.fade_samples}}) {
-				f32 left = lanes_of(*countdown)[l];
-				if (left == 0.f) {
-					set_lane_value(st.remaining, l, std::min(lanes_of(st.remaining)[l], samples));
-					left = kIdle;
-				}
-				else if (left > 0.f) {
-					left -= static_cast<f32>(m);
-				}
-				set_lane_value(*countdown, l, left);
+			f32 left = lanes_of(st.release_in)[l];
+			if (left == 0.f) {
+				set_lane_value(st.remaining, l, std::min(lanes_of(st.remaining)[l], shared.release_samples));
+				left = kIdle;
 			}
+			else if (left > 0.f) {
+				left -= static_cast<f32>(m);
+			}
+			set_lane_value(st.release_in, l, left);
 		}
 	}
 	struct Stepper {
@@ -244,14 +237,6 @@ struct Gate {
 		}
 		else {
 			arm(st.release_in, at);
-		}
-	}
-	static void fade(const Shared& shared, StateT<f32>& st, uint32_t at) {
-		if (at == 0) {
-			st.remaining = std::min(st.remaining, shared.fade_samples);
-		}
-		else {
-			arm(st.fade_in, at);
 		}
 	}
 	static bool finished(const StateT<f32>& st) { return st.remaining <= 0.f; }

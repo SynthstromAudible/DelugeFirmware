@@ -207,6 +207,7 @@ struct LayerRun {
 				    p.shared = R::shared_for(sound, values, context);
 				    p.pool->set_shared(p.shared);
 				    p.pool->set_costs(R::costs_for(sound));
+				    p.pool->set_fade_samples(static_cast<float>(context.max_block)); // a fade is the host's block
 			    }
 		    },
 		    pool);

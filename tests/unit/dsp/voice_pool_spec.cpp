@@ -45,7 +45,7 @@ using namespace deluge::synth::fp;
 static_assert(pool_stage<pool_fake::Ramp>);
 static_assert(pool_stage<pool_fake::Gate>);
 static_assert(!has_finished<pool_fake::Ramp>);
-static_assert(has_release<pool_fake::Gate> && has_fade<pool_fake::Gate> && has_finished<pool_fake::Gate>);
+static_assert(has_release<pool_fake::Gate> && has_finished<pool_fake::Gate>);
 
 namespace {
 
@@ -61,8 +61,7 @@ void fake_controls(const Pool::Part& part, Pool::Blocks& blocks) {
 }
 
 /// The fake chain's sound.
-const Pool::Shared kShared{pool_fake::Ramp::Shared{.scale = 0.5f},
-                           pool_fake::Gate::Shared{.release_samples = 40.f, .fade_samples = 8.f}};
+const Pool::Shared kShared{pool_fake::Ramp::Shared{.scale = 0.5f}, pool_fake::Gate::Shared{.release_samples = 40.f}};
 
 /// The shared harness on the fake chain.
 struct Harness : pool_harness::Harness<Pool, kBlock> {
@@ -157,9 +156,9 @@ std::size_t first_block_differs(const NoteOn& on, const Hooks& hooks) {
 }
 
 const std::tuple<Ramp::Shared, Gate::Shared> kFakeShared{Ramp::Shared{.scale = 0.5f},
-                                                         Gate::Shared{.release_samples = 40.f, .fade_samples = 8.f}};
+                                                         Gate::Shared{.release_samples = 40.f}};
 const std::tuple<Ramp::Shared, Countdown::Shared, Gate::Shared> kCountdownShared{
-    Ramp::Shared{.scale = 0.5f}, Countdown::Shared{}, Gate::Shared{.release_samples = 40.f, .fade_samples = 8.f}};
+    Ramp::Shared{.scale = 0.5f}, Countdown::Shared{}, Gate::Shared{.release_samples = 40.f}};
 
 /// What render_into gave for @p parts parts, against references from the same notes rendered to buffers.
 struct Mixed {
@@ -222,7 +221,7 @@ describe voice_pool_spec_body("float voice pool", ${
 			using pool_fake::Gate;
 			using pool_fake::Ramp;
 			const Ramp::Shared ramp_shared{};
-			const Gate::Shared gate_shared{.release_samples = 3.f, .fade_samples = 2.f};
+			const Gate::Shared gate_shared{.release_samples = 3.f};
 			const NoteOn on{.note = 60.f, .velocity = 0.5f};
 			const auto rc = Ramp::coefficients(ramp_shared, on);
 			auto rs = Ramp::start(ramp_shared, on);
@@ -467,7 +466,7 @@ describe voice_pool_spec_body("float voice pool", ${
 		});
 		it("names every voice gone at one edge, dropped and finished alike, in a full pool", _ {
 			HeapPool heap{4};
-			heap.pool.set_shared(kShared); // the Gate fades over 8 samples
+			heap.pool.set_shared(kShared); // a fade is the block
 			std::array<uint32_t, 4> held{};
 			for (uint32_t k = 0; k < 4; ++k) {
 				held[k] = heap.pool.note_on({.note = 60.f + static_cast<f32>(k)}, k + 1);
@@ -503,7 +502,8 @@ describe voice_pool_spec_body("float voice pool", ${
 		});
 		it("holds a leaving part until its fade has finished, however short the blocks", _ {
 			Pool pool;
-			pool.set_shared(kShared); // the Gate fades over 8 samples
+			pool.set_shared(kShared);
+			pool.set_fade_samples(8.f);
 			const auto a = pool.note_on({.note = 60.f}, 1);
 			pool.render(kBlock, fake_controls);
 			pool.fade(a);
@@ -562,6 +562,89 @@ describe voice_pool_spec_body("float voice pool", ${
 		});
 	});
 
+	context("pool-owned fades", _ {
+		it("fades a part out by its ramp, on its sample", _ {
+			pool_harness::Harness<Pool, kBlock> h{kShared, fake_controls, 16.f};
+			auto plain = std::make_unique<Pool>();
+			plain->set_shared(kShared);
+			const auto v = h.pool.note_on({.note = 60.f}, 1);
+			std::ignore = plain->note_on({.note = 60.f}, 1);
+			h.block();
+			plain->render(kBlock, fake_controls);
+			h.fade(v, 20);
+			h.block();
+			plain->render(kBlock, fake_controls);
+			std::size_t differ = 0;
+			for (std::size_t i = 0; i < kBlock; ++i) {
+				const f32 r = i < 20 ? 1.f : std::max(1.f - (static_cast<f32>(i - 20) / 16.f), 0.f);
+				differ += h.pool.output(0, i) != plain->output(0, i) * r ? 1 : 0;
+			}
+			expect(differ).to_equal(std::size_t{0});
+			h.block(); // 16 samples from 20 end at the next block's sample 4
+			expect(h.pool.output(0, 3)).not_().to_equal(0.f);
+			expect(h.pool.output(0, 4)).to_equal(0.f);
+			expect(h.pool.live_parts()).to_equal(std::size_t{1});
+			h.block();
+			expect(h.pool.live_parts()).to_equal(std::size_t{0});
+			expect(h.mismatches).to_equal(std::size_t{0});
+		});
+		it("fades across blocks shorter than the fade", _ {
+			pool_harness::Harness<Pool, 5> h{kShared, fake_controls, 16.f};
+			const auto v = h.pool.note_on({.note = 60.f}, 1);
+			h.block();
+			h.fade(v);
+			for (int b = 0; b < 4; ++b) { // 20 samples: the fade ends in the fourth
+				h.block();
+				expect(h.pool.live_parts()).to_equal(std::size_t{1});
+			}
+			h.block();
+			expect(h.pool.live_parts()).to_equal(std::size_t{0});
+			expect(h.compared).to_equal(std::size_t{25});
+			expect(h.mismatches).to_equal(std::size_t{0});
+		});
+		it("fades a chain with no amplifier stage, and retires it", _ {
+			using Bare = FakePool<Ramp>;
+			pool_harness::Harness<Bare, kBlock> h{Bare::Shared{Ramp::Shared{.scale = 0.5f}}, any_controls<Bare::Part, Bare::Blocks>};
+			for (uint32_t k = 0; k < 16; ++k) {
+				std::ignore = h.pool.note_on({.note = 60.f + static_cast<f32>(k)}, k + 1);
+			}
+			h.block();
+			const auto last = h.pool.note_on({.note = 40.f}, 17); // steals the oldest, which fades over this block
+			h.block();
+			h.block();
+			expect(h.pool.retired_voices().size()).to_equal(std::size_t{1});
+			expect(h.pool.live_parts()).to_equal(std::size_t{16});
+			bool last_live = false;
+			h.pool.for_each_part([&](std::size_t, const Bare::Part& p) { last_live = last_live || p.voice == last; });
+			expect(last_live).to_equal(true);
+			expect(h.mismatches).to_equal(std::size_t{0});
+		});
+		it("ramps bit for bit fused and stage by stage, into its banks and into stereo", _ {
+			for (const bool both : {false, true}) {
+				pool_harness::Twin<FakePool<Ramp, Gate>, FakePool<BlockOnly<Ramp>, BlockOnly<Gate>>, kBlock,
+				                   decltype(kAnyControls)>
+				    h{kFakeShared, kAnyControls};
+				h.mix_both = both;
+				h.pool.a->set_fade_samples(12.f);
+				h.pool.b->set_fade_samples(12.f);
+				std::array<uint32_t, 16> v{};
+				for (uint32_t k = 0; k < 16; ++k) {
+					v[k] = h.pool.note_on({.note = 60.f + static_cast<f32>(k)}, k + 1);
+				}
+				h.block();
+				h.pool.fade(v[5], 3);
+				h.pool.fade(v[9], 9);
+				std::ignore = h.pool.note_on({.note = 40.f}, 17); // steals v[0]
+				for (int b = 0; b < 4; ++b) {
+					h.block();
+				}
+				expect(h.compared).to_be_greater_than(std::size_t{100});
+				expect(h.differing).to_equal(std::size_t{0});
+				expect(h.pool.layout_differs).to_equal(std::size_t{0});
+			}
+		});
+	});
+
 	context("events on their sample", _ {
 		it("releases a part on its sample", _ {
 			Harness h;
@@ -580,7 +663,7 @@ describe voice_pool_spec_body("float voice pool", ${
 			Harness h;
 			const auto voice = h.pool.note_on({.note = 60.f}, 1);
 			h.block();
-			h.fade(voice, 20); // the Gate's 8-sample fade from sample 20: silent from 28
+			h.fade(voice, 20); // the pool's 8-sample fade from sample 20: silent from 28
 			h.block();
 			expect(h.pool.output(0, 27)).not_().to_equal(0.f);
 			expect(h.pool.output(0, 28)).to_equal(0.f);
@@ -714,7 +797,7 @@ describe voice_pool_spec_body("float voice pool", ${
 			})).to_equal(std::size_t{0});
 			expect(first_block_differs(on, [](Pool& p, Pool::VoiceId v, auto& solo) {
 				p.fade(v, 20);
-				solo.fade(10);
+				solo.fade(32.f, 10);
 			})).to_equal(std::size_t{0});
 			expect(released.pool.live_parts()).to_equal(std::size_t{0}); // its 40-sample release ran out
 			expect(faded.pool.live_parts()).to_equal(std::size_t{0});
@@ -799,7 +882,8 @@ describe voice_pool_spec_body("float voice pool", ${
 			pool.set_shared(kShared);
 			const auto v = pool.note_on({.note = 60.f, .offset = kBlock + 8}, 1);
 			pool.render(kBlock, fake_controls);
-			pool.fade(v, 20); // its own sample 12: the Gate's 8-sample fade ends inside its run ahead
+			pool.set_fade_samples(8.f);
+			pool.fade(v, 20); // its own sample 12: the 8-sample fade ends inside its run ahead
 			pool.render(kBlock, fake_controls);
 			expect(pool.live_parts()).to_equal(std::size_t{1});
 			pool.render(kBlock, fake_controls);
@@ -880,7 +964,6 @@ describe voice_pool_spec_body("float voice pool", ${
 			expect(steppable_stage<pool_fake::Countdown>).to_equal(true);
 			expect(steppable_stage<pool_harness::BlockOnly<pool_fake::Gate>>).to_equal(false);
 			expect(pool_stage<pool_harness::BlockOnly<pool_fake::Gate>>).to_equal(true);
-			expect(has_fade<pool_harness::BlockOnly<pool_fake::Gate>>).to_equal(true);
 			expect(has_release<pool_harness::BlockOnly<pool_fake::Ramp>>).to_equal(false);
 		});
 		it("fuses a fully steppable chain, equal to the chain stage by stage", _ {

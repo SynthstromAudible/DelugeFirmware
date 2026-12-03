@@ -144,8 +144,7 @@ WarpRow::Shared WarpRow::shared_for(const Sound& sound, std::span<const float> v
 	    dsp::fp::adsr(at(values, WarpParam::ATTACK) * rate, at(values, WarpParam::DECAY) * rate,
 	                  at(values, WarpParam::SUSTAIN), at(values, WarpParam::RELEASE) * rate, {});
 	return {synth::fp::warp_shared_for(sound), synth::fp::SvfStage::Shared{},
-	        synth::fp::AmpStage::Shared{.program = dsp::fp::Envelope::coefficients({.program = program}),
-	                                    .fade_samples = static_cast<float>(context.max_block)}};
+	        synth::fp::AmpStage::Shared{.program = dsp::fp::Envelope::coefficients({.program = program})}};
 }
 
 serialization::Value WarpRow::encode_sound(const Sound& sound) {

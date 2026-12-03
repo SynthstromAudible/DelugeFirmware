@@ -42,6 +42,7 @@
 namespace pool_harness {
 
 using deluge::dsp::f32;
+using deluge::synth::fp::GainRamp;
 using deluge::synth::fp::NoteOn;
 
 template <class Chain, std::size_t kBlock>
@@ -70,21 +71,25 @@ public:
 			}
 		});
 	}
-	/// Every stage's fade hook, @p at samples into the next block.
-	void fade(uint32_t at = 0) {
-		each([&]<std::size_t I, class S>() {
-			if constexpr (deluge::synth::fp::has_fade<S>) {
-				S::fade(std::get<I>(shared_), std::get<I>(state_), at);
-			}
-		});
-	}
-	/// One block of @p length samples (kBlock by default), stage by stage, with @p blocks as the block values.
+	/// A fade as the pool's: a gain ramp falling to 0 over @p samples from sample @p at of the next block.
+	void fade(f32 samples, uint32_t at = 0) { ramp_ = GainRamp::falling(ramp_, samples, at); }
+	/// The gain ramp, as the pool's lane would hold it.
+	[[nodiscard]] const GainRamp& ramp() const { return ramp_; }
+	/// One block of @p length samples (kBlock by default), stage by stage, with @p blocks as the block values, times
+	/// the gain ramp while it moves.
 	[[nodiscard]] std::array<f32, kBlock> block(const Blocks& blocks, std::size_t length = kBlock) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		std::array<f32, kBlock> io{};
 		each([&]<std::size_t I, class S>() {
 			S::render_block(std::get<I>(shared_), std::get<I>(coefficients_), std::get<I>(blocks), std::get<I>(state_),
 			                std::span<f32>{io}.first(length));
 		});
+		if (ramp_.step != 0.f) {
+			for (std::size_t i = 0; i < length; ++i) {
+				io[i] = io[i] * GainRamp::gain(ramp_.from, ramp_.step, ramp_.start, static_cast<f32>(i));
+			}
+			ramp_ = ramp_.after(length);
+		}
 		return io;
 	}
 
@@ -99,6 +104,7 @@ private:
 	Shared shared_;
 	std::tuple<typename Stages::template CoefficientsT<f32>...> coefficients_{};
 	std::tuple<typename Stages::template StateT<f32>...> state_{};
+	GainRamp ramp_{};
 };
 
 /// A pool and a Solo per part side by side: each block, every live part's output against its Solo's. A Solo starts at
@@ -114,11 +120,15 @@ struct Harness {
 		bool own = false;
 	};
 
-	Harness(const typename Pool::Shared& s, Controls c) : shared{s}, controls{c} { pool.set_shared(shared); }
+	Harness(const typename Pool::Shared& s, Controls c, f32 fade = 8.f) : shared{s}, controls{c}, fade_samples{fade} {
+		pool.set_shared(shared);
+		pool.set_fade_samples(fade_samples);
+	}
 
 	Pool pool;
 	typename Pool::Shared shared;
 	Controls controls;
+	f32 fade_samples; ///< The pool's fade length.
 	std::map<Key, Solo<typename Pool::Chain, kBlock>> solos;
 	std::set<Key> faded;
 	std::map<typename Pool::VoiceId, Pending> release_at; ///< Releases sent before a voice's Solos started.
@@ -151,7 +161,7 @@ struct Harness {
 			if (key.first == voice) {
 				seen = true;
 				if (faded.insert(key).second) {
-					solo.fade(at);
+					solo.fade(fade_samples, at);
 				}
 			}
 		}
@@ -177,7 +187,7 @@ struct Harness {
 			if (part.leaving && !part.faded) {
 				auto entry = solos.find({part.voice, part.on.unison_part});
 				if (entry != solos.end() && faded.insert(entry->first).second) {
-					entry->second.fade();
+					entry->second.fade(fade_samples);
 				}
 			}
 		});
@@ -201,7 +211,7 @@ struct Harness {
 					entry->second.release(own(r->second));
 				}
 				if (const auto f = fade_at.find(part.voice); f != fade_at.end() && faded.insert(key).second) {
-					entry->second.fade(own(f->second));
+					entry->second.fade(fade_samples, own(f->second));
 				}
 			}
 			typename Pool::Blocks blocks{};
@@ -247,11 +257,6 @@ struct BlockOnly {
 	requires deluge::synth::fp::has_release<S>
 	{
 		S::release(shared, c, st, at);
-	}
-	static void fade(const Shared& shared, StateT<f32>& st, uint32_t at)
-	requires deluge::synth::fp::has_fade<S>
-	{
-		S::fade(shared, st, at);
 	}
 	static bool finished(const StateT<f32>& st)
 	requires deluge::synth::fp::has_finished<S>

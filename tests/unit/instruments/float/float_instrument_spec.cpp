@@ -207,7 +207,8 @@ describe float_instrument("the float instrument", ${
 		expect(rig.host.allocations.size()).to_equal(allocated + 1); // the new pool
 		Run after = run(rig, {}, 2);
 		const float held = peak(before.left, 3 * kBlock, 4 * kBlock);
-		expect(std::abs(after.left[kBlock - 1])).to_be_less_than(held * 0.01f); // faded within the block
+		// A linear fade over the block: its last sample at 1/kBlock of full gain
+		expect(std::abs(after.left[kBlock - 1])).to_be_less_than(held * 2.f / static_cast<float>(kBlock));
 		expect(peak(after.left, kBlock, 2 * kBlock)).to_equal(0.f);              // the note was the old pool's
 		expect(after.ends.size()).to_equal(std::size_t{1});
 		expect(rig.inst.set_state(state_of(routed_sound(), 4))).to_equal(true); // frees the retired generation

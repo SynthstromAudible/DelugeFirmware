@@ -151,17 +151,18 @@ struct DryHarness : pool_harness::Harness<DryPool, kBlock> {
 	DryHarness()
 	    : pool_harness::Harness<DryPool, kBlock>{DryPool::Shared{kShared, SvfStage::Shared{}}, dry_controls<kShared>} {}
 };
-/// The voice's sound over @p kShared: an ADSR and a one-block steal fade.
+/// The voice's sound over @p kShared: an ADSR.
 template <const WarpStage::Shared& kShared>
 Pool::Shared voice_sound() {
 	return {kShared, SvfStage::Shared{},
 	        AmpStage::Shared{
-	            .program = dsp::fp::Envelope::coefficients({.program = dsp::fp::adsr(40.f, 300.f, 0.5f, 120.f, {})}),
-	            .fade_samples = static_cast<f32>(kBlock)}};
+	            .program = dsp::fp::Envelope::coefficients({.program = dsp::fp::adsr(40.f, 300.f, 0.5f, 120.f, {})})}};
 }
 template <const WarpStage::Shared& kShared>
 struct VoiceHarness : pool_harness::Harness<Pool, kBlock> {
-	VoiceHarness() : pool_harness::Harness<Pool, kBlock>{voice_sound<kShared>(), voice_controls<kShared>} {}
+	VoiceHarness()
+	    : pool_harness::Harness<Pool, kBlock>{voice_sound<kShared>(), voice_controls<kShared>,
+	                                          static_cast<f32>(kBlock)} {}
 };
 
 /// The warp voice stage by stage.

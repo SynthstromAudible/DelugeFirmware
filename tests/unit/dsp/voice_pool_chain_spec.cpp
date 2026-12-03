@@ -72,14 +72,13 @@ void dry_controls(const DryPool::Part& part, DryPool::Blocks& blocks) {
 	std::get<1>(blocks) = SvfStage::block({.cutoff = c.cutoff, .q = c.q});
 }
 
-/// The voice's sound: an ADSR whose release ends within four blocks, and a one-block steal fade.
+/// The voice's sound: an ADSR whose release ends within four blocks.
 [[nodiscard]] Pool::Shared voice_sound() {
-	return shared_for({.envelope = {.program = dsp::fp::adsr(40.f, 300.f, 0.5f, 120.f, {})},
-	                   .fade_samples = static_cast<f32>(kBlock)});
+	return shared_for({.envelope = {.program = dsp::fp::adsr(40.f, 300.f, 0.5f, 120.f, {})}});
 }
 
 struct VoiceHarness : pool_harness::Harness<Pool, kBlock> {
-	VoiceHarness() : pool_harness::Harness<Pool, kBlock>{voice_sound(), voice_controls} {}
+	VoiceHarness() : pool_harness::Harness<Pool, kBlock>{voice_sound(), voice_controls, static_cast<f32>(kBlock)} {}
 };
 struct DryHarness : pool_harness::Harness<DryPool, kBlock> {
 	DryHarness() : pool_harness::Harness<DryPool, kBlock>{DryPool::Shared{}, dry_controls} {}
