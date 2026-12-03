@@ -164,6 +164,29 @@ describe clip_commands_group("scenes::bind ClipCommands, the host's port over th
 		expect(song_and_scroll()).to_equal(legacy);
 	});
 
+	// The nudge's step restores the scroll with the rows both ways: undone, the rows and the scroll as before; redone,
+	// the rows and the scroll as the nudge left them, so the notes stay on pad rows 1, 3 and 5.
+	it("keeps the notes on screen when a key nudge is undone and redone", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin();
+		expect(getCurrentInstrumentClip()->yScroll).to_equal(35);
+		const std::string before = ne::model_digest();
+		run.feed({Step::press(ButtonId::YEnc, true), Step::turn(EncoderRole::Vertical, 1),
+		          Step::press(ButtonId::YEnc, false)});
+		const std::string nudged = ne::model_digest();
+		expect(nudged).to_contain(std::string{"[r1 y=1 p74 "});
+		expect(getCurrentInstrumentClip()->yScroll).to_equal(42);
+
+		run.feed({Step::press(ButtonId::Back, true), Step::press(ButtonId::Back, false)});
+		expect(ne::model_digest()).to_equal(before);
+		expect(getCurrentInstrumentClip()->yScroll).to_equal(35);
+
+		run.feed({Step::press(ButtonId::Shift, true), Step::press(ButtonId::Back, true),
+		          Step::press(ButtonId::Back, false), Step::press(ButtonId::Shift, false)});
+		expect(ne::model_digest()).to_equal(nudged);
+		expect(getCurrentInstrumentClip()->yScroll).to_equal(42);
+	});
+
 	it("leaves another clip's key alone", _ {
 		ne::TwinRun run{ne::SongKind::SYNTH};
 		run.begin();

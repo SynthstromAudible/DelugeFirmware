@@ -847,14 +847,15 @@ bool undo_walk_returns(std::string_view name, const std::vector<diff::Frame>& fr
 	return walk_may_not_return(name) || frames.back().model.find("RIG ERROR") == std::string::npos;
 }
 
-/// @brief A case whose frozen legacy differs from main where the live views now do as main does: the live frames agree
-///        with the frozen ones up to @p step, where the model first differs, legacy's showing @p legacy and the live
-///        one @p live.
+/// @brief A case whose frozen legacy the live views fix (toward main, or to show what main shows): the live frames
+///        agree with the frozen ones up to @p step, where @p field first differs, legacy's model showing @p legacy and
+///        the live one @p live.
 struct MainFix {
 	std::string_view name;
 	size_t step;
 	std::string legacy;
 	std::string live;
+	std::string_view field = "model";
 };
 
 /// @brief The cases the live views fix toward main.
@@ -866,6 +867,13 @@ std::vector<MainFix> main_fixes() {
 	            .step = 5,
 	            .legacy = "undo=1 last=",
 	            .live = std::format("undo=2 last={}", static_cast<int32_t>(ActionType::NOTEROW_LENGTH_EDIT))},
+	    // The key nudge's redo (step 7) puts the scroll back with the rows, so the notes are on screen where the nudge
+	    // left them (pad rows 3, 5 and 7); legacy left the scroll where undo had put it, every note off the screen.
+	    MainFix{.name = "transpose_key_undo_redo scale_synth",
+	            .step = 7,
+	            .legacy = "[r1 y=10 p74 ",
+	            .live = "[r1 y=3 p74 ",
+	            .field = "pads"},
 	};
 }
 
@@ -996,7 +1004,8 @@ describe clip_note_edits_differential("scenes/clip note edits: the live clip vie
 					expect(d.has_value()).to_be_true(c.name + " differs from its frozen legacy as main does");
 					if (d) {
 						expect(d->step).to_equal(fix->step, c.name + " first differs at the fixed step");
-						expect(d->field).to_equal(std::string{"model"}, c.name + " first differs in its model");
+						expect(d->field).to_equal(std::string{fix->field}, c.name + " first differs in its " +
+						                                                       std::string{fix->field});
 						expect(d->legacy_model).to_contain(fix->legacy, c.name + "'s legacy model");
 						expect(d->scene_model).to_contain(fix->live, c.name + "'s live model, as main's");
 					}

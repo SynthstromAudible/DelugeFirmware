@@ -48,6 +48,9 @@ struct ClipState {
 	uint32_t clip_id;
 	bool in_scale_mode;
 	int32_t y_scroll;
+	/// The scroll the change left. Undo's step puts the clip's scroll back before this is restored, so the inverse
+	/// takes its scroll from here rather than from the clip.
+	int32_t y_scroll_after;
 	int32_t colour_offset; ///< A transpose shifts it with the notes.
 	std::vector<RowState> rows;
 	std::vector<DetachedRow> detached; ///< Rows the change took out, whole, with the ids they held.
@@ -87,6 +90,7 @@ ClipState capture_clip(InstrumentClip& clip) {
 	    .clip_id = clip.id(),
 	    .in_scale_mode = clip.inScaleMode,
 	    .y_scroll = clip.yScroll,
+	    .y_scroll_after = clip.yScroll,
 	    .colour_offset = clip.colourOffset(),
 	    .rows = {},
 	    .detached = {},
@@ -272,6 +276,11 @@ std::expected<std::optional<ScaleSnapshot>, Error> ScaleSnapshot::record(Context
 	if (!held) {
 		return std::optional<ScaleSnapshot>{};
 	}
+	for (ClipState& state : held->clips) {
+		if (const InstrumentClip* clip = clip_with_id(ctx.song, state.clip_id)) {
+			state.y_scroll_after = clip->yScroll;
+		}
+	}
 	held->prune(ctx.song);
 	return std::optional<ScaleSnapshot>{ScaleSnapshot{std::move(held)}};
 }
@@ -350,6 +359,14 @@ std::optional<ScaleSnapshot> ScaleSnapshot::restore(Context& ctx) && {
 	if (!inverse) {
 		return std::nullopt;
 	}
+	// Restoring the inverse puts back the scroll this snapshot's change left, and records the one it restored
+	for (ClipState& back : inverse->clips) {
+		if (const auto was = std::ranges::find(held_->clips, back.clip_id, &ClipState::clip_id);
+		    was != held_->clips.end()) {
+			back.y_scroll = was->y_scroll_after;
+			back.y_scroll_after = was->y_scroll;
+		}
+	}
 	inverse->prune(song);
 	return ScaleSnapshot{std::move(inverse)};
 }
@@ -366,6 +383,7 @@ bool ScaleSnapshot::absorb(ScaleSnapshot&& later) {
 				held_->clips.push_back(std::move(theirs));
 				continue;
 			}
+			mine->y_scroll_after = theirs.y_scroll_after;
 			for (RowState& row : theirs.rows) {
 				RowState* kept = row_state(*mine, row.serial);
 				// A row made since this snapshot is removed by restoring it; one whose notes this one did not need
