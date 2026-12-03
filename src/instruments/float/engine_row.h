@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "dsp/float/envelope/envelope.h"
 #include "plugin/instrument.h"
 #include "plugin/types/param.h"
 #include "serialization/value.h"
@@ -42,6 +43,7 @@ struct PartInput {
 	float brightness = 0.f;  ///< 0 to 1 (MPE Y).
 	float pressure = 0.f;    ///< 0 to 1 (MPE Z).
 	bool released = false;   ///< Its note is off.
+	float amp_depth = 1.f;   ///< The amp envelope's depth (its matrix cable's): 1 shapes by it, 0 passes the gain.
 	uint32_t release_at = 0; ///< In the block its note goes off: the sample it goes off on.
 };
 
@@ -53,8 +55,8 @@ struct RowContext {
 
 /// @brief A float engine row.
 /// @details Chain is the pool's stages; Sound the code-path choices; Shared the pool's per-stage code paths, built from
-/// the sound and the params that live in it (shared_param); Settings what a part takes at its start, built from the
-/// params that live in it (settings_param); Blocks one part's block controls. params() are the
+/// the sound and the params that live in it (shared_param); Settings what a part runs its amp envelope by, built from
+/// a program (the layer's ENV 1, per part); Blocks one part's block controls. params() are the
 /// row's own, numbered from 0; values holds them by id. encode_sound and decode_sound write and read the sound in
 /// the instrument's state (decode keeps what the value lacks; false on a value it cannot read). prepare() builds what
 /// the row's voices read and no one else does yet (tables), once, off the audio tier; a second call does nothing.
@@ -63,16 +65,15 @@ struct RowContext {
 template <class R>
 concept float_engine_row =
     requires(const R::Sound& sound, const R::Shared& shared, std::span<const float> values, const PartInput& part,
-             const RowContext& context, R::Blocks& blocks, plugin::ParamId id) {
+             const RowContext& context, R::Blocks& blocks, plugin::ParamId id, const dsp::fp::Program& amp) {
 	    typename R::Chain;
 	    { R::kName } -> std::convertible_to<std::string_view>;
 	    { R::params() } -> std::same_as<std::span<const plugin::FloatParam>>;
 	    { R::shared_for(sound, values, context) } -> std::same_as<typename R::Shared>;
-	    { R::settings_for(values, context) } -> std::same_as<typename R::Settings>;
+	    { R::settings_for(amp, context) } -> std::same_as<typename R::Settings>;
 	    { R::costs_for(sound) } -> std::same_as<synth::fp::CostTable>;
 	    R::controls(shared, values, part, context, blocks);
 	    { R::shared_param(id) } -> std::same_as<bool>;
-	    { R::settings_param(id) } -> std::same_as<bool>;
 	    { R::reads_table(sound, std::size_t{}) } -> std::same_as<bool>;
 	    R::set_table(std::declval<typename R::Sound&>(), std::size_t{}, static_cast<const void*>(nullptr));
 	    { R::encode_sound(sound) } -> std::same_as<serialization::Value>;

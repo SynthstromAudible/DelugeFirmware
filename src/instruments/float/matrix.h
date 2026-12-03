@@ -87,7 +87,7 @@ inline constexpr std::array<plugin::FloatParam, kLayerParamCount> kLayerParams =
 		            .name = detail::kDepthNames[k],
 		            .min = -1.f,
 		            .max = 1.f,
-		            .default_value = k == 0 ? 1.f : 0.f, // slot 1 carries a new layer's velocity cable
+		            .default_value = k == 0 || k == 15 ? 1.f : 0.f, // slots 1 and 16 carry a new layer's two cables
 		            .flags = plugin::ParamFlag::CENTRED,
 		            .scope = plugin::ModScope::LAYER};
 	}
@@ -146,9 +146,7 @@ struct LayerDestinations {
 			                  .scope = scope};
 		};
 		for (const plugin::FloatParam& p : R::params()) {
-			if (!p.flags.has(plugin::ParamFlag::NO_MODULATION)) {
-				add(p, p.scope);
-			}
+			add(p, p.scope);
 		}
 		row_count = count; // NOLINT(cppcoreguidelines-prefer-member-initializer): the row's params counted
 		add(kLayerParams[0], plugin::ModScope::PART);
@@ -157,6 +155,7 @@ struct LayerDestinations {
 			add(kLayerParams[22 + k], lfos[k].scope);
 		}
 		add(kLayerParams[26], plugin::ModScope::PART);
+		dests[count - 1].pool_gain = true;
 		for (std::size_t k = 0; k < 20; ++k) {
 			add(kLayerParams[27 + k], envelopes[k / 5].scope);
 		}

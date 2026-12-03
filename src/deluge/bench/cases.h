@@ -2689,8 +2689,9 @@ private:
 /// theirs (slot depths 0.6 and 0.3, levels 0.6 and 0.4), kParts notes (keys 60 …) rendered into sustain; while timed it
 /// processes one block with no events: its pool, its controls, its mixdown, and with kViaClap the CLAP boundary
 /// (Hosted → clap_plugin_t → the adapter) around them. Cycles are per voice-sample, as the pool cases'.
-/// With kMatrix the layer carries 16 cables (velocity onto level, the four LFOs, the note's sources, macros, a depth
-/// cable on another's depth, an LFO on level so the mix gains glide every block) and its depth and macro params set:
+/// With kMatrix the layer carries 16 cables (velocity and ENV 1 onto the gain, the four LFOs, the note's sources,
+/// macros, a depth cable on another's depth, an LFO on level so the mix gains glide every block) and its depth and
+/// macro params set:
 /// against the case without, the mod matrix's cost.
 /// @tparam kParts 1 or 4.
 /// @tparam kViaClap Through CLAP's ABI, as the host calls an instrument; else the C++ instrument directly.

@@ -23,7 +23,7 @@
 namespace deluge::synth::matrix_float {
 
 void evaluate(const Program& program, ModScope scope, const Sources& sources, std::span<const f32, kDepthSlots> depths,
-              std::span<const f32> bases, std::span<f32> values) {
+              std::span<const f32> bases, std::span<f32> values, f32* pooled_depth) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 	assert(bases.size() >= program.num_dests && values.size() >= program.num_dests);
 	const Program::Pass& pass = program.pass[std::to_underlying(scope)];
@@ -41,7 +41,14 @@ void evaluate(const Program& program, ModScope scope, const Sources& sources, st
 		const uint8_t d = pass.cabled[k];
 		m[d] = program.dests[d].space.to_mod(bases[d]);
 	}
+	const int pooled = scope == ModScope::PART ? program.pooled : -1;
+	if (pooled_depth != nullptr) {
+		*pooled_depth = pooled >= 0 ? depth[program.pooled_slot] : 0.f;
+	}
 	for (std::size_t c = pass.num_depth; c < pass.num_depth + pass.num_param; ++c) {
+		if (static_cast<int>(c) == pooled) {
+			continue; // the pool applies it, sample by sample
+		}
 		const uint8_t d = pass.target[c];
 		const f32 s = shaped(c);
 		const f32 dc = depth[pass.slot[c]];

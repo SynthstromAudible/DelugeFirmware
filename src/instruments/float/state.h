@@ -57,6 +57,11 @@ inline constexpr synth::matrix_float::Cable kVelocityCable{.source = synth::matr
                                                            .slot = 0,
                                                            .curve = 0.5f};
 
+/// @brief A new layer's second cable: ENV 1 onto its parts' gain on the last depth slot, 16 (1 by default), which
+/// the pool applies sample by sample: the amp envelope. Slots 2 to 15 stay free for a layer's own cables.
+inline constexpr synth::matrix_float::Cable kEnvelopeCable{
+    .source = synth::matrix_float::Source::ENV_1, .target = static_cast<uint16_t>(kGainParam), .slot = 15};
+
 /// @brief A new layer's envelopes: four ADSRs, one per part.
 inline constexpr std::array<synth::matrix_float::EnvSettings, 4> kDefaultEnvelopes{};
 
@@ -112,9 +117,9 @@ struct State {
 		VelocityRange velocities{};
 		uint8_t polyphony = 8;            ///< Voices, 1 to kMaxPolyphony.
 		std::array<Path, 2> wavetables{}; ///< Each oscillator's table, where its row reads one.
-		/// Its mod matrix's cables, the first cable_count: velocity onto the parts' gain, for a new layer.
-		std::array<synth::matrix_float::Cable, synth::matrix_float::kMaxCables> cables{kVelocityCable};
-		uint8_t cable_count = 1;
+		/// Its mod matrix's cables, the first cable_count: velocity and ENV 1 onto the parts' gain, for a new layer.
+		std::array<synth::matrix_float::Cable, synth::matrix_float::kMaxCables> cables{kVelocityCable, kEnvelopeCable};
+		uint8_t cable_count = 2;
 		std::array<synth::matrix_float::LfoSettings, 4> lfos = kDefaultLfos;           ///< Its LFOs' kinds.
 		std::array<synth::matrix_float::EnvSettings, 4> envelopes = kDefaultEnvelopes; ///< Its envelopes' kinds.
 	};

@@ -125,6 +125,39 @@ void place(const Layer& layer, Program& out) {
 	}
 }
 
+/// The PART pass's cable a per-note ENV 1 brings plainly onto the pool's gain, if it is the only ENV 1 cable there;
+/// and the envelopes every other cable onto that gain brings.
+void mark_pooled(const ModulatorScopes& scopes, Program& out) {
+	const Program::Pass& pass = out.pass[std::to_underlying(ModScope::PART)];
+	int candidate = -1;
+	int env1_cables = 0;
+	for (std::size_t c = pass.num_depth; c < pass.num_depth + pass.num_param; ++c) {
+		const auto s = static_cast<Source>(pass.source[c]);
+		if (!out.dests[pass.target[c]].pool_gain || s != Source::ENV_1) {
+			continue;
+		}
+		++env1_cables;
+		const bool plain = pass.polarity[c] != Polarity::BIPOLAR && !pass.invert[c] && pass.exponent[c] == 1.f;
+		if (plain && scopes.envs[0] == ModScope::PART) {
+			candidate = static_cast<int>(c);
+		}
+	}
+	if (env1_cables == 1 && candidate >= 0) {
+		out.pooled = static_cast<int8_t>(candidate);
+		out.pooled_slot = pass.slot[static_cast<std::size_t>(candidate)];
+	}
+	for (const Program::Pass& p : out.pass) {
+		for (std::size_t c = p.num_depth; c < p.num_depth + p.num_param; ++c) {
+			const auto s = std::to_underlying(static_cast<Source>(p.source[c]));
+			const bool pooled = &p == &pass && static_cast<int>(c) == out.pooled;
+			if (out.dests[p.target[c]].pool_gain && !pooled && s >= std::to_underlying(Source::ENV_1)
+			    && s <= std::to_underlying(Source::ENV_4)) {
+				out.gain_envs |= static_cast<uint8_t>(1U << (s - std::to_underlying(Source::ENV_1)));
+			}
+		}
+	}
+}
+
 } // namespace
 
 bool is_part_source(Source source, const ModulatorScopes& scopes) {
@@ -158,6 +191,7 @@ CompileError compile(std::span<const Cable> cables, std::span<const Destination>
 		out.span[d] = dests[d].space.span();
 	}
 	place(layer, out);
+	mark_pooled(scopes, out);
 	return CompileError::NONE;
 }
 

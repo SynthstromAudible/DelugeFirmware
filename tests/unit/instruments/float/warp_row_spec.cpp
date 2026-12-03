@@ -1,5 +1,6 @@
 // The warp engine row: its params are numbered from 0 with defaults in range; its controls are the warp stage's,
-// SVF's and amplifier's blocks for the params and the note; the envelope's params are the only ones in Shared.
+// SVF's and amplifier's blocks for the params and the note; none is in Shared, and the amp
+// program it is given (the layer's ENV 1) becomes its settings.
 
 #include "instruments/float/engine_row.h"
 #include "instruments/float/rows/warp_row.h"
@@ -49,14 +50,12 @@ describe warp_row("the warp engine row", ${
 		expect(expected).to_equal(kWarpParamCount);
 	});
 
-	it("builds the envelope into the settings new notes start with, never into Shared", _ {
-		auto slow = defaults();
-		set(slow, WarpParam::ATTACK, 1.f);
+	it("builds the amp program it is given into the settings, as fp::Envelope's coefficients", _ {
 		const RowContext rc{};
-		expect(WarpRow::shared_for(sound(), slow, rc) == WarpRow::shared_for(sound(), defaults(), rc)).to_equal(true);
-		const auto a = std::get<2>(WarpRow::settings_for(slow, rc)).program;
-		const auto b = std::get<2>(WarpRow::settings_for(defaults(), rc)).program;
-		expect(std::memcmp(&a, &b, sizeof a)).not_().to_equal(0);
+		const auto program = deluge::dsp::fp::adsr(4410.f, 300.f, 0.5f, 900.f, {});
+		const auto a = std::get<2>(WarpRow::settings_for(program, rc)).program;
+		const auto b = deluge::dsp::fp::Envelope::coefficients({.program = program});
+		expect(std::memcmp(&a, &b, sizeof a)).to_equal(0);
 	});
 	it("builds the warp stage's block from its params and the note, at unit gain (velocity comes by the matrix)", _ {
 		auto values = defaults();
@@ -92,19 +91,17 @@ describe warp_row("the warp engine row", ${
 		expect(c.osc[1].frequency).to_be_within(c.osc[0].frequency * 1e-6f).of(c.osc[0].frequency * 2.f);
 	});
 
-	it("marks only the envelope's params as the settings', and none as Shared's", _ {
+	it("marks none of its params as Shared's", _ {
 		for (const auto& p : WarpRow::params()) {
-			const bool envelope = p.id.value >= static_cast<uint32_t>(WarpParam::ATTACK);
-			expect(WarpRow::settings_param(p.id)).to_equal(envelope);
 			expect(WarpRow::shared_param(p.id)).to_equal(false);
 		}
 	});
 
-	it("declares each param's mod space: times and the cutoff in octaves, levels as a square law", _ {
+	it("declares each param's mod space: the cutoff in octaves, levels as a square law", _ {
 		for (const auto& p : WarpRow::params()) {
 			const std::string_view n = p.name;
-			const bool log = n == "cutoff" || n == "attack" || n == "decay" || n == "release";
-			const bool level = n == "osc1Level" || n == "osc2Level" || n == "noiseLevel" || n == "sustain";
+			const bool log = n == "cutoff";
+			const bool level = n == "osc1Level" || n == "osc2Level" || n == "noiseLevel";
 			const auto want = log ? deluge::plugin::ModSpace::LOG
 			                      : (level ? deluge::plugin::ModSpace::LEVEL : deluge::plugin::ModSpace::LINEAR);
 			expect(static_cast<int>(p.space)).to_equal(static_cast<int>(want));

@@ -51,7 +51,6 @@ enum class ParamFlag : uint16_t {
 	SETTING = 1 << 8,             ///< a setting the host stores at its file name's path, not automated and not undone
 	DESTINATION_ONLY = 1 << 9, ///< a cable destination only: its base value lives in another store, so its name alone
 	                           ///< names that store's param, and only a cable's ref names this row
-	NO_MODULATION = 1 << 10,   ///< no mod-matrix cable may reach it (a value a part takes only at its start)
 };
 
 /// @brief A set of ParamFlag.

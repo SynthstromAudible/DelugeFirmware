@@ -112,14 +112,15 @@ using Direct = WarpInstrument<BenchHost>;
 	return state;
 }
 
-/// The plain state with 16 cables: every kind of source, a depth cable, an LFO on level.
+/// The plain state with 16 cables (its two, ENV 1 and velocity onto the gain, and 14): every kind of source, a depth
+/// cable, an LFO on level.
 [[nodiscard]] Direct::State matrix_state() {
 	namespace mf = synth::matrix_float;
 	using ifp::WarpParam;
 	const auto param = [](WarpParam p) { return static_cast<uint16_t>(p); };
 	Direct::State state = plain_state();
 	auto& layer = state.layers[0];
-	const std::array<mf::Cable, 15> cables{{
+	const std::array<mf::Cable, 14> cables{{
 	    {.source = mf::Source::LFO_1, .target = param(WarpParam::CUTOFF), .slot = 1},
 	    {.source = mf::Source::LFO_2, .target = static_cast<uint16_t>(ifp::kLevelParam), .slot = 2},
 	    {.source = mf::Source::LFO_3, .target = param(WarpParam::SLOT1A_DEPTH), .slot = 3},
@@ -134,7 +135,6 @@ using Direct = WarpInstrument<BenchHost>;
 	    {.source = mf::Source::UNISON, .target = static_cast<uint16_t>(ifp::kPanParam), .slot = 12},
 	    {.source = mf::Source::MACRO_3, .target = param(WarpParam::NOISE_LEVEL), .slot = 13},
 	    {.source = mf::Source::LFO_1, .target = param(WarpParam::OSC1_LEVEL), .slot = 14, .curve = 0.5f},
-	    {.source = mf::Source::MACRO_4, .to_depth = true, .target = 2, .slot = 15},
 	}};
 	for (const mf::Cable& c : cables) {
 		layer.cables[layer.cable_count++] = c;
@@ -142,15 +142,15 @@ using Direct = WarpInstrument<BenchHost>;
 	return state;
 }
 
-/// The matrix state's depth and macro params: every slot a little, every macro half way.
-[[nodiscard]] std::array<plugin::Event, 19> matrix_params() {
-	std::array<plugin::Event, 19> out{};
-	for (uint32_t k = 0; k < 15; ++k) {
+/// The matrix state's depth and macro params: its cables' slots a little, every macro half way.
+[[nodiscard]] std::array<plugin::Event, 18> matrix_params() {
+	std::array<plugin::Event, 18> out{};
+	for (uint32_t k = 0; k < 14; ++k) {
 		out[k] = {.offset = 0,
 		          .body = plugin::ParamValue{.id = plugin::ParamId{ifp::kDepthParam + 1 + k}, .value = 0.1f}};
 	}
 	for (uint32_t k = 0; k < 4; ++k) {
-		out[15 + k] = {.offset = 0,
+		out[14 + k] = {.offset = 0,
 		               .body = plugin::ParamValue{.id = plugin::ParamId{ifp::kMacroParam + k}, .value = 0.5f}};
 	}
 	return out;

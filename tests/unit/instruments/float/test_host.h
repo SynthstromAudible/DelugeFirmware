@@ -28,6 +28,11 @@ namespace spec_float {
 using namespace deluge::instruments::fp;
 namespace plugin = deluge::plugin;
 
+/// The amp program a new layer's ENV 1 makes at 44.1 kHz: the pool's settings the instrument sets.
+[[nodiscard]] inline deluge::dsp::fp::Program default_amp() {
+	return deluge::synth::matrix_float::env_program({}, {}, 44100.f);
+}
+
 /// @brief The direct path's host.
 struct TestHost {
 	spec_clap::BudgetMode mode = spec_clap::BudgetMode::ALWAYS;

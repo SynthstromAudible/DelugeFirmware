@@ -35,6 +35,7 @@ struct Destination {
 	uint16_t id = 0; ///< Its local id (the row's id, or the layer's own).
 	Space space{};
 	ModScope scope = ModScope::PART;
+	bool pool_gain = false; ///< The parts' gain: a plain cable from a per-note ENV 1 onto it is applied in the pool.
 };
 
 /// @brief Why compile refused a layer's cables.
@@ -71,6 +72,11 @@ struct Program {
 	std::array<f32, kMaxDestinations> span{};    ///< Its space's span.
 	uint8_t num_dests = 0;
 	uint32_t sources_read = 0; ///< Bit s for each source a cable reads.
+	/// The PART pass's cable applied in the pool, sample by sample, not in the evaluator: a per-note ENV 1 onto the
+	/// pool's gain, unipolar, not inverted, uncurved, the only ENV 1 cable there; −1 for none. Its slot.
+	int8_t pooled = -1;
+	uint8_t pooled_slot = 0;
+	uint8_t gain_envs = 0; ///< Bit k for each envelope a cable the evaluator applies brings onto the pool's gain.
 
 	/// @brief Whether a cable reads @p s.
 	[[nodiscard]] bool reads(Source s) const { return (sources_read & (1U << static_cast<uint32_t>(s))) != 0; }

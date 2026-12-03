@@ -32,6 +32,7 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <memory>
 #include <new>
 #include <span>
@@ -63,7 +64,10 @@ struct SlotMod {
 	dsp::fp::EnvBank<dsp::Pack<float, 4>> envs{}; ///< Its four part envelopes, one per lane.
 	std::array<mf::EnvSettings, 4> env_kinds{};
 	std::array<bool, 4> env_started{};
-	uint32_t voice = 0; ///< The part it belongs to: its voice and unison part.
+	std::array<float, 5> amp_params{}; ///< The ENV 1 params its amp program was last built from.
+	bool amp_known = false;            ///< It has handed its pool lane a program of its own.
+	float amp_depth = 0.f;             ///< The pooled ENV 1 cable's depth this block (0: none).
+	uint32_t voice = 0;                ///< The part it belongs to: its voice and unison part.
 	uint32_t unison = 0;
 	bool started = false; ///< A part has taken the slot since the pool was made.
 };
@@ -123,11 +127,10 @@ struct LayerRun {
 	std::variant<std::monostate, RowPool<Rows>...> pool{};
 	/// The pool's allocation. The generation that plays the pool last frees it: one whose layer is handed on does not.
 	void* memory = nullptr;
-	uint8_t polyphony = 0;       ///< The pool's polyphony.
-	bool handed_on = false;      ///< A newer generation plays this pool: this one must not fade or free it.
-	bool inherited = false;      ///< The pool came from the generation this one was built from (its `source`).
-	bool dirty = false;          ///< A param its Shared holds changed.
-	bool settings_dirty = false; ///< A param its settings hold changed.
+	uint8_t polyphony = 0;  ///< The pool's polyphony.
+	bool handed_on = false; ///< A newer generation plays this pool: this one must not fade or free it.
+	bool inherited = false; ///< The pool came from the generation this one was built from (its `source`).
+	bool dirty = false;     ///< A param its Shared holds changed.
 	/// The generation's leases on each oscillator's table, and the views last read through them (audio tier).
 	std::array<plugin::ResourceHandle, 2> leases{plugin::kNoResource, plugin::kNoResource};
 	std::array<const void*, 2> views{};
@@ -141,6 +144,9 @@ struct LayerRun {
 	LayerMod* layer_mod = nullptr; ///< The layer LFOs, in the pool's allocation.
 	/// The layer pass's values (audio tier).
 	std::array<float, mf::kMaxDestinations> layer_values{};
+	dsp::fp::Program amp_base{}; ///< The amp program new parts start from, last set in the pool (audio tier).
+	bool amp_base_known = false;
+	std::array<uint32_t, 64> fading{}; ///< The voices a block found done (audio tier): faded after it renders.
 	bool note_started = false; ///< A note started since the last block: a layer LFO triggered by notes restarts.
 
 	/// @brief The matrix for @p layer under row R (interaction tier). @return false when the matrix refuses its cables.
@@ -241,27 +247,15 @@ struct LayerRun {
 			}
 		});
 	}
-	/// @brief Notes a param change: one its Shared holds marks it dirty, one its settings hold settings-dirty.
+	/// @brief Notes a param change: one its Shared holds marks it dirty.
 	void mark_param(plugin::ParamId local) {
 		std::visit(
 		    [&]<class P>(const P& /*p*/) {
 			    if constexpr (!std::same_as<P, std::monostate>) {
 				    dirty = dirty || P::Row::shared_param(local);
-				    settings_dirty = settings_dirty || P::Row::settings_param(local);
 			    }
 		    },
 		    pool);
-	}
-	/// @brief Sets the pool's settings from @p values (audio tier): notes from now take them.
-	void rebuild_settings(std::span<const float> values, const RowContext& context) {
-		std::visit(
-		    [&]<class P>(P& p) {
-			    if constexpr (!std::same_as<P, std::monostate>) {
-				    p.pool->set_settings(P::Row::settings_for(values, context));
-			    }
-		    },
-		    pool);
-		settings_dirty = false;
 	}
 	/// @brief Rebuilds and sets the pool's Shared and its bank costs from @p layer's sound and @p values (audio tier):
 	/// a kept pool's sound may have changed, and with it what its banks cost. A changed Shared is an edit: the pool
@@ -287,9 +281,6 @@ struct LayerRun {
 		if (dirty) {
 			rebuild_shared(layer, values, context);
 		}
-		if (settings_dirty) {
-			rebuild_settings(values, context);
-		}
 	}
 	/// @brief Renders a block of layer @p l and adds every part into @p left and @p right, as it renders: the matrix's
 	/// layer pass and layer LFOs first, then each part's pass as the pool asks for its controls; a part's level and
@@ -301,9 +292,17 @@ struct LayerRun {
 			    if constexpr (!std::same_as<P, std::monostate>) {
 				    using R = P::Row;
 				    const Pass pass = layer_pass(n, values, l, context, clock, p.pool->held_parts());
+				    // New parts start from the amp program the layer's own values make
+				    const dsp::fp::Program base = amp_program(pass.bases, context);
+				    if (!amp_base_known || std::memcmp(&base, &amp_base, sizeof base) != 0) {
+					    p.pool->set_settings(R::settings_for(base, context));
+					    amp_base = base;
+					    amp_base_known = true;
+				    }
+				    std::size_t ending = 0;
 				    p.pool->render_into(
 				        n,
-				        [&](const P::Pool::Part& part, P::Pool::Blocks& blocks) {
+				        [&](const P::Pool::Part& part, P::Pool::Blocks& blocks, P::Pool::PartSettings& settings) {
 					        PartInput input{.on = part.on,
 					                        .released = part.released,
 					                        .release_at = part.release_due ? part.release_at : 0};
@@ -318,6 +317,25 @@ struct LayerRun {
 					        for (std::size_t d = 0; d < row_count; ++d) {
 						        row[program.dests[d].id] = slot.values[d];
 					        }
+					        if (program.pooled >= 0) {
+						        // ENV 1 is the amp envelope: the part's own, live (velocity onto attack acts from the
+						        // start)
+						        input.amp_depth = slot.amp_depth;
+						        std::array<float, 5> params{};
+						        std::copy_n(slot.values.begin() + static_cast<std::ptrdiff_t>(row_count + 7), 5,
+						                    params.begin());
+						        if (!slot.amp_known || std::memcmp(&params, &slot.amp_params, sizeof params) != 0) {
+							        settings.settings =
+							            R::settings_for(env_program_of(0, slot.values, context), context);
+							        settings.changed = true;
+							        slot.amp_params = params;
+							        slot.amp_known = true;
+						        }
+					        }
+					        else if (program.gain_envs != 0 && gain_envelopes_rest(slot) && part.released
+					                 && ending < fading.size()) {
+						        fading[ending++] = part.voice; // the envelopes on its gain have come to rest
+					        }
 					        R::controls(p.shared, row, input, context, blocks);
 				        },
 				        [&](const P::Pool::Part& part) {
@@ -328,9 +346,42 @@ struct LayerRun {
 					                                     .right = level * std::min(1.f, 1.f + pan)};
 				        },
 				        left, right);
+				    for (std::size_t i = 0; i < ending; ++i) {
+					    p.pool->fade(fading[i]);
+				    }
 			    }
 		    },
 		    pool);
+	}
+
+	/// The amp stage's program from @p values (by destination): ENV 1's when its plain cable onto the gain is applied
+	/// in the pool; held at 1 (a gate-off ignored) while block-rate envelopes on the gain say when the part ends; else
+	/// a gate that ends a block after the note does.
+	[[nodiscard]] dsp::fp::Program amp_program(std::span<const float> values, const RowContext& context) const {
+		if (program.pooled >= 0) {
+			return env_program_of(0, values, context);
+		}
+		if (program.gain_envs != 0) {
+			dsp::fp::Program held;
+			held.segments[0] = dsp::fp::detail::hold_segment(1.f);
+			held.restart = 1.f;
+			return held;
+		}
+		return dsp::fp::asr(1.f, static_cast<float>(context.max_block), dsp::fp::Curves{});
+	}
+	/// Whether every envelope a cable brings onto @p slot 's gain rests: a part one released and done, a layer one
+	/// done.
+	[[nodiscard]] bool gain_envelopes_rest(const SlotMod& slot) const {
+		for (std::size_t k = 0; k < 4; ++k) {
+			if ((program.gain_envs & (1U << k)) == 0) {
+				continue;
+			}
+			const bool part = envelopes[k].scope == mf::ModScope::PART;
+			if (!dsp::fp::env_resting(part ? slot.envs : layer_mod->envs, k)) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/// Whether a cable reads LFO @p k: one no cable reads is neither started nor moved on.
@@ -508,7 +559,7 @@ struct LayerRun {
 		part_envelopes(slot, input, fresh ? std::span<const float>{layer_values} : std::span<const float>{slot.values},
 		               n, context, sources);
 		slot.values = layer_values;
-		mf::evaluate(program, mf::ModScope::PART, sources, pass.depths, pass.bases, slot.values);
+		mf::evaluate(program, mf::ModScope::PART, sources, pass.depths, pass.bases, slot.values, &slot.amp_depth);
 		for (std::size_t k = 0; k < 4; ++k) {
 			if (lfos[k].scope == mf::ModScope::PART && reads_lfo(k)) {
 				const float hz = mf::lfo_hz(lfos[k], slot.values[row_count + 2 + k], clock);

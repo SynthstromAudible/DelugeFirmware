@@ -29,7 +29,8 @@
 #include <tuple>
 
 /// @file
-/// @brief The warp engine as a float engine row: the warp source, an SVF and an envelope amplifier.
+/// @brief The warp engine as a float engine row: the warp source, an SVF and an envelope amplifier (its program the
+/// layer's ENV 1, per part).
 namespace deluge::instruments::fp {
 
 /// @brief The warp row's params, by id.
@@ -48,12 +49,8 @@ enum class WarpParam : uint32_t {
 	SLOT2B_WET,     ///< Osc 2 slot B's dry/wet, 0 to 1.
 	CUTOFF,         ///< The SVF's cutoff, Hz, 20 to 20000.
 	RESONANCE,      ///< The SVF's Q, 0.5 to 40.
-	ATTACK,         ///< The amp envelope's attack, seconds, 0.0005 to 10.
-	DECAY,          ///< Its decay, seconds, 0.0005 to 10.
-	SUSTAIN,        ///< Its sustain level, 0 to 1.
-	RELEASE,        ///< Its release, seconds, 0.0005 to 10.
 };
-inline constexpr uint32_t kWarpParamCount = static_cast<uint32_t>(WarpParam::RELEASE) + 1;
+inline constexpr uint32_t kWarpParamCount = static_cast<uint32_t>(WarpParam::RESONANCE) + 1;
 
 namespace detail {
 /// @brief A part's warp controls from the row's @p values and its note.
@@ -78,8 +75,8 @@ struct WarpRow {
 	/// @return The pool's Shared for @p sound: its code paths.
 	[[nodiscard]] static Shared shared_for(const Sound& sound, std::span<const float> values,
 	                                       const RowContext& context);
-	/// @return The pool's settings: the envelope from @p values.
-	[[nodiscard]] static Settings settings_for(std::span<const float> values, const RowContext& context);
+	/// @return The pool's settings: @p amp, the amp envelope's program.
+	[[nodiscard]] static Settings settings_for(const dsp::fp::Program& amp, const RowContext& context);
 	/// @return The bank costs a pool for @p sound books.
 	[[nodiscard]] static synth::fp::CostTable costs_for(const Sound& sound);
 	/// @brief A part's block controls.
@@ -100,10 +97,6 @@ struct WarpRow {
 	}
 	/// @return Whether a change to @p id rebuilds Shared: none of the row's params is a code path.
 	[[nodiscard]] static bool shared_param(plugin::ParamId /*id*/) { return false; }
-	/// @return Whether a change to @p id rebuilds the settings new notes take (the envelope's params).
-	[[nodiscard]] static bool settings_param(plugin::ParamId id) {
-		return id.value >= static_cast<uint32_t>(WarpParam::ATTACK) && id.value < kWarpParamCount;
-	}
 };
 
 static_assert(float_engine_row<WarpRow>);

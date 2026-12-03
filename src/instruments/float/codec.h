@@ -121,8 +121,8 @@ template <class... Rows, class Layer>
 		               || ...);
 		// Another row's cables name its params: a layer that changes row starts from the default cable
 		if (layer.engine.index() != was) {
-			layer.cables = {kVelocityCable};
-			layer.cable_count = 1;
+			layer.cables = {kVelocityCable, kEnvelopeCable};
+			layer.cable_count = 2;
 		}
 	}
 	if (const auto keys = detail::read_pair(v.find("keys"))) {

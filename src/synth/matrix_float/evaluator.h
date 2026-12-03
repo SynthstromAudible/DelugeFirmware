@@ -35,7 +35,9 @@ using Sources = std::array<f32, kSourceCount>;
 /// fills it with the bases (an uncabled destination is its base exactly).
 /// @param depths The layer's depth-slot params.
 /// @param bases Each destination's value before modulation (the host's modulation already added).
+/// @param pooled_depth When given, in the PART pass: the depth of the cable applied in the pool (Program::pooled),
+/// depth cables included, which the evaluator leaves out; 0 when there is none.
 void evaluate(const Program& program, ModScope scope, const Sources& sources, std::span<const f32, kDepthSlots> depths,
-              std::span<const f32> bases, std::span<f32> values);
+              std::span<const f32> bases, std::span<f32> values, f32* pooled_depth = nullptr);
 
 } // namespace deluge::synth::matrix_float

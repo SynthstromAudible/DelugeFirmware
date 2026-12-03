@@ -58,7 +58,7 @@ namespace warp = deluge::dsp::fp::warp;
 	sfp::OwnedPool<sfp::WarpVoiceChain, 8, kBlock> pool{WarpRow::costs_for(sound)};
 	WarpRow::Shared shared = WarpRow::shared_for(sound, values, rc);
 	pool.set_shared(shared);
-	pool.set_settings(WarpRow::settings_for(values, rc));
+	pool.set_settings(WarpRow::settings_for(default_amp(), rc));
 	std::ignore = pool.note_on({.note = 60.f, .velocity = 1.f}, 1);
 	std::vector<float> out(blocks * kBlock, 0.f);
 	for (std::size_t b = 0; b < blocks; ++b) {

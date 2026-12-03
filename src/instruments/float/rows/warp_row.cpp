@@ -82,34 +82,6 @@ constexpr std::array<FloatParam, kWarpParamCount> kParams{{
      .default_value = 20000.f,
      .space = plugin::ModSpace::LOG},
     {.id = id_of(WarpParam::RESONANCE), .name = "resonance", .min = 0.5f, .max = 40.f, .default_value = 0.70710678f},
-    {.id = id_of(WarpParam::ATTACK),
-     .name = "attack",
-     .min = 0.0005f,
-     .max = 10.f,
-     .default_value = 0.002f,
-     .flags = plugin::ParamFlag::NO_MODULATION,
-     .space = plugin::ModSpace::LOG},
-    {.id = id_of(WarpParam::DECAY),
-     .name = "decay",
-     .min = 0.0005f,
-     .max = 10.f,
-     .default_value = 0.3f,
-     .flags = plugin::ParamFlag::NO_MODULATION,
-     .space = plugin::ModSpace::LOG},
-    {.id = id_of(WarpParam::SUSTAIN),
-     .name = "sustain",
-     .min = 0.f,
-     .max = 1.f,
-     .default_value = 1.f,
-     .flags = plugin::ParamFlag::NO_MODULATION,
-     .space = plugin::ModSpace::LEVEL},
-    {.id = id_of(WarpParam::RELEASE),
-     .name = "release",
-     .min = 0.0005f,
-     .max = 10.f,
-     .default_value = 0.1f,
-     .flags = plugin::ParamFlag::NO_MODULATION,
-     .space = plugin::ModSpace::LOG},
 }};
 
 [[nodiscard]] float at(std::span<const float> values, WarpParam p) {
@@ -187,13 +159,9 @@ WarpRow::Shared WarpRow::shared_for(const Sound& sound, std::span<const float> /
 	return {synth::fp::warp_shared_for(sound), synth::fp::SvfStage::Shared{}, synth::fp::AmpStage::Shared{}};
 }
 
-WarpRow::Settings WarpRow::settings_for(std::span<const float> values, const RowContext& context) {
-	const float rate = context.sample_rate;
-	const dsp::fp::Program program =
-	    dsp::fp::adsr(at(values, WarpParam::ATTACK) * rate, at(values, WarpParam::DECAY) * rate,
-	                  at(values, WarpParam::SUSTAIN), at(values, WarpParam::RELEASE) * rate, {});
+WarpRow::Settings WarpRow::settings_for(const dsp::fp::Program& amp, const RowContext& /*context*/) {
 	return {synth::fp::NoSettings{}, synth::fp::NoSettings{},
-	        synth::fp::AmpStage::SettingsT{.program = dsp::fp::Envelope::coefficients({.program = program})}};
+	        synth::fp::AmpStage::SettingsT{.program = dsp::fp::Envelope::coefficients({.program = amp})}};
 }
 
 serialization::Value WarpRow::encode_sound(const Sound& sound) {
@@ -267,6 +235,7 @@ void WarpRow::controls(const Shared& shared, std::span<const float> values, cons
 	std::get<1>(blocks) = synth::fp::SvfStage::block(
 	    {.cutoff = at(values, WarpParam::CUTOFF) / context.sample_rate, .q = at(values, WarpParam::RESONANCE)});
 	std::get<2>(blocks).gain = 1.f; // velocity reaches the level by the layer's mod matrix (its default cable)
+	std::get<2>(blocks).depth = part.amp_depth;
 }
 
 } // namespace deluge::instruments::fp

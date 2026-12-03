@@ -189,6 +189,50 @@ describe matrix_float_spec_body("float mod matrix", ${
 		expect(part.values[0]).to_equal(12.f);
 		expect(part.values[3]).to_equal(kBases[3]);
 	});
+	it("pools a plain per-note ENV 1 cable on the pool's gain, not a shaped one, and reports its depth", _ {
+		const std::array<mf::Destination, 2> dests{{
+		    {.id = 0x11A, .space = {.kind = ModSpace::SCALE, .min = 0.f, .max = 1.f}, .scope = ModScope::PART, .pool_gain = true},
+		    {.id = kCutoff, .space = {.kind = ModSpace::LOG, .min = 20.f, .max = 20000.f}, .scope = ModScope::PART},
+		}};
+		const auto pooled = [&](Cable env1) {
+			mf::Program p;
+			const std::vector<Cable> cables{{.source = Source::VELOCITY, .target = 0x11A, .slot = 0}, env1};
+			std::ignore = mf::compile(cables, dests, kLfoScopes, p);
+			return static_cast<int>(p.pooled);
+		};
+		const Cable plain{.source = Source::ENV_1, .target = 0x11A, .slot = 5};
+		expect(pooled(plain)).to_equal(1); // after the velocity cable in the part pass
+		Cable inverted = plain;
+		inverted.invert = true;
+		expect(pooled(inverted)).to_equal(-1);
+		Cable curved = plain;
+		curved.curve = 0.2f;
+		expect(pooled(curved)).to_equal(-1);
+		Cable bipolar = plain;
+		bipolar.polarity = Polarity::BIPOLAR;
+		expect(pooled(bipolar)).to_equal(-1);
+		// Left out of the product, its depth reported
+		mf::Program p;
+		const std::vector<Cable> cables{plain};
+		std::ignore = mf::compile(cables, dests, kLfoScopes, p);
+		mf::Sources s{};
+		s[static_cast<std::size_t>(Source::ENV_1)] = 0.25f;
+		std::array<f32, 16> depths{};
+		depths[5] = 0.75f;
+		const std::array<f32, 2> bases{0.5f, 1000.f};
+		std::array<f32, 2> values = bases;
+		f32 depth = -1.f;
+		mf::evaluate(p, ModScope::PART, s, depths, bases, values, &depth);
+		expect(values[0]).to_equal(0.5f);
+		expect(depth).to_equal(0.75f);
+		expect(static_cast<int>(p.gain_envs)).to_equal(0);
+		// An ENV 2 cable on the gain is the evaluator's, and names its envelope
+		mf::Program q;
+		const std::vector<Cable> two{{.source = Source::ENV_2, .target = 0x11A, .slot = 1}};
+		std::ignore = mf::compile(two, dests, kLfoScopes, q);
+		expect(static_cast<int>(q.gain_envs)).to_equal(2);
+	});
+
 	it("refuses what it cannot compile", _ {
 		const auto error = [](std::vector<Cable> cables) {
 			mf::Program p;
