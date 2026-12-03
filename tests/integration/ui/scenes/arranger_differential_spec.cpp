@@ -327,7 +327,8 @@ std::vector<LedgerCase> cases() {
 	    Steps{}.tap(H::CrossScreen).tap(H::Play).wait(500).tap(H::CrossScreen).wait(500).tap(H::Play));
 	add("play_from_held_pad", G::FOLLOW, 147, Steps{}.down(8, 0).tap(H::Play).wait(300).up(8, 0).tap(H::Play));
 	// The CV track armed in the arming view, record mode on, PLAY: the arrangement records it linearly from the
-	// screen's start; a press left of the cursor on its row; PLAY stops.
+	// screen's start; a press left of the cursor on its row; PLAY stops. One press only: a second trips E117 in the
+	// debug build.
 	add("record_into_arrangement", G::FOLLOW, 22,
 	    Steps{}
 	        .hold_for(H::Record, 1300)

@@ -258,15 +258,19 @@ namespace detail {
 /// @brief @p clip arranged on its track at @p pos for @p length, filed with no undo step.
 /// @return The instance's id.
 inline deluge::project::InstanceId arrange(Song& song, Output& output, Clip* clip, int32_t pos, int32_t length) {
+	if (!output.id()) {
+		fixture_failure(std::format("the track for the instance at {} has no id", pos));
+	}
+	const deluge::project::TrackId track{*output.id()};
 	deluge::edits::Context ctx{song, song.project};
 	deluge::edits::AddInstance add{
-	    deluge::project::TrackId{output.id().value_or(0)},
+	    track,
 	    {.clip = clip != nullptr ? std::optional{deluge::project::ClipId{clip->id()}} : std::nullopt,
 	     .pos = pos,
 	     .length = length}};
 	const Error error = deluge::edits::apply(ctx, add, nullptr);
 	if (error != Error::NONE || !add.added()) {
-		fixture_failure(std::format("the instance at {} on track {} was refused", pos, output.id().value_or(0)));
+		fixture_failure(std::format("the instance at {} on track {} was refused", pos, std::to_underlying(track)));
 	}
 	return *add.added();
 }
