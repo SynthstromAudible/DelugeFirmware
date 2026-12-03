@@ -60,7 +60,7 @@ void set_arrangement_follow_mode(bool on) {
 		arrangerView.reassessWhetherDoingAutoScroll();
 	}
 	else {
-		arrangerView.doingAutoScrollNow = false;
+		gui::shared_arrangement_follow().stop();
 	}
 }
 

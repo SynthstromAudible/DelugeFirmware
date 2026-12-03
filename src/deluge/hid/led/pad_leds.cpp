@@ -970,7 +970,7 @@ void timerRoutine() {
 
 					changeRootUI(nextUI);
 
-					if (nextUI == &arrangerView && arrangerView.doingAutoScrollNow) {
+					if (nextUI == &arrangerView && deluge::gui::shared_arrangement_follow().following()) {
 						goto stopFade; // If we suddenly just started doing an auto-scroll, there's no time to fade
 					}
 					else if (nextUI == &sessionView) {

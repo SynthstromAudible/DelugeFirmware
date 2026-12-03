@@ -1,6 +1,7 @@
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "board_config.h"
+#include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "model/edits/edit.h"
@@ -74,6 +75,7 @@ const deluge::ui::scenes::bind::Ports& host_ports() {
 	    .arrangement_edits = &gui::shell_host::arrangement_edits(),
 	    .track_audition = &gui::shell_host::track_audition(),
 	    .note_session = &gui::ui::shared_note_edit_session(),
+	    .follow = &gui::shared_arrangement_follow(),
 	};
 	return ports;
 }

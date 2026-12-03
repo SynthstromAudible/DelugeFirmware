@@ -21,6 +21,7 @@
 
 #include "board_config.h"
 #include "board_controls.hpp"
+#include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_guest_note_session.h"
 
@@ -213,6 +214,7 @@ void setServicesSong(const deluge::project::Song* song) {
 	// clip) keeps them: a pad held through it is still held.
 	if (song == nullptr) {
 		shared_note_edit_session().reset();
+		shared_arrangement_follow().reset();
 	}
 }
 } // namespace
@@ -562,3 +564,15 @@ void wireShellClipCloneViews() {
 }
 
 } // namespace deluge::gui::ui
+
+namespace deluge::gui {
+
+deluge::ui::scenes::services::Follow& shared_arrangement_follow() {
+	// The arrangement's play-cursor follow, read by the arranger's frames and the playback side's hooks. Only the UI
+	// tier reads it, so it sits in SDRAM, off the audio tier's SRAM budget; it is constant-initialised to all zeros
+	// there, which is its first state.
+	PLACE_SDRAM_BSS static deluge::ui::scenes::services::Follow follow;
+	return follow;
+}
+
+} // namespace deluge::gui

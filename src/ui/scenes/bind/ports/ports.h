@@ -61,8 +61,9 @@
 #include "ui/scenes/bind/ports/write_sink.h"
 
 namespace deluge::ui::scenes::services {
+class Follow;
 class NoteEditSession;
-}
+} // namespace deluge::ui::scenes::services
 
 namespace deluge::ui::scenes::bind {
 
@@ -128,6 +129,9 @@ struct Ports {
 	/// @brief The shell's one note-edit session. Not a port: the shared state every note surface reads and writes,
 	///        which the host owns and hands every scene with the ports.
 	services::NoteEditSession* note_session{nullptr};
+	/// @brief The shell's one arrangement follow. Not a port: the play-cursor follow the arranger and the automation
+	///        view's arranger context share, which the host owns and hands every scene with the ports.
+	services::Follow* follow{nullptr};
 	/// @brief Whether every port the bind dispatch reads (audio, sound, tracks and controls) is present.
 	/// @return True when all four are non-null.
 	[[nodiscard]] bool has_bind_ports() const {

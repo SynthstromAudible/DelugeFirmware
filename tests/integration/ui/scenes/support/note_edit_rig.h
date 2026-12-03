@@ -568,7 +568,7 @@ inline void explode_frame() {
 			PadLEDs::explodeAnimationTargetUI = nullptr;
 		}
 		changeRootUI(next);
-		if (next == &arrangerView && arrangerView.doingAutoScrollNow) {
+		if (next == &arrangerView && deluge::gui::shared_arrangement_follow().following()) {
 			currentUIMode = UI_MODE_NONE; // an auto-scroll just began: no time to fade
 			renderingNeededRegardlessOfUI();
 			return;

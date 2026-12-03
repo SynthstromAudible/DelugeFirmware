@@ -19,6 +19,7 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/colour/colour.h"
+#include "gui/ui/shell_guest_follow.h"
 #include "gui/views/timeline_view.h"
 #include "model/topology/topology_snapshot.h"
 #include "project/topology/ids.h"
@@ -164,10 +165,7 @@ public:
 
 	bool blinkOn{};
 
-	bool doingAutoScrollNow;
 	bool mustRedrawTickSquares{};
-
-	int32_t autoScrollNumSquaresBehind{};
 
 	int32_t lastInteractedOutputIndex;
 	int32_t lastInteractedPos;
@@ -176,8 +174,6 @@ public:
 	int32_t lastInteractedArrangementPos;
 
 	int32_t lastTickSquare{};
-
-	int32_t xScrollWhenPlaybackStarted{};
 
 	// ui
 	UIType getUIType() override { return UIType::ARRANGER; }

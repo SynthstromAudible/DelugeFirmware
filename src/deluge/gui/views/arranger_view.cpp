@@ -141,6 +141,11 @@ void scroll_rows_by(int32_t rows) {
 	                                                    persistent.arrangementYScroll + rows);
 }
 
+/// The arrangement's one play-cursor follow, which the playback side and the scenes share.
+deluge::ui::scenes::services::Follow& follow() {
+	return deluge::gui::shared_arrangement_follow();
+}
+
 /// The arrangement scrolled horizontally to @p x_scroll ticks, as the arrangement scroll's host writes it.
 void scroll_to(int32_t x_scroll) {
 	const auto& persistent = currentSong->persistentView;
@@ -151,7 +156,6 @@ void scroll_to(int32_t x_scroll) {
 } // namespace
 
 ArrangerView::ArrangerView() {
-	doingAutoScrollNow = false;
 	lastInteractedOutputIndex = 0;
 	lastInteractedPos = -1;
 	lastInteractedSection = 0;
@@ -439,7 +443,7 @@ void ArrangerView::focusRegained() {
 
 	currentSong->persistentView.lastClipInstanceEnteredStartPos = 0;
 
-	if (!doingAutoScrollNow) {
+	if (!follow().following()) {
 		reassessWhetherDoingAutoScroll(); // Can start, but can't stop
 	}
 }
@@ -1494,7 +1498,7 @@ bool ArrangerView::transitionToArrangementEditor() {
 	PadLEDs::explodeAnimationTargetUI = this;
 	uiTimerManager.setTimer(TimerName::MATRIX_DRIVER, 35);
 
-	doingAutoScrollNow = false; // May get changed back at new scroll pos soon
+	follow().stop(); // May get changed back at new scroll pos soon
 
 	// Hook point for specificMidiDevice
 	iterateAndCallSpecificDeviceHook(MIDICableUSBHosted::Hook::HOOK_ON_TRANSITION_TO_ARRANGER_VIEW);
@@ -1995,7 +1999,7 @@ ActionResult ArrangerView::horizontalEncoderAction(int32_t offset) {
 			int32_t newScroll;
 			uint32_t newZoom = currentSong->persistentView.xZoom[NAVIGATION_ARRANGEMENT];
 
-			if (arrangement.hasPlaybackActive() && doingAutoScrollNow) {
+			if (arrangement.hasPlaybackActive() && follow().following()) {
 				int32_t actualCurrentPos = arrangement.getLivePos();
 				int32_t howFarIn = actualCurrentPos - oldScroll;
 				newScroll = actualCurrentPos - increaseMagnitude(howFarIn, zoomMagnitude);
@@ -2133,21 +2137,12 @@ ActionResult ArrangerView::horizontalScrollOneSquare(int32_t direction) {
 
 // No need to check whether playback active before calling - we check for that here.
 void ArrangerView::reassessWhetherDoingAutoScroll(int32_t pos) {
-
-	doingAutoScrollNow = false;
-
-	if (!currentSong->persistentView.arrangerAutoScrollModeActive || !arrangement.hasPlaybackActive()) {
-		return;
+	const bool mode_on = currentSong->persistentView.arrangerAutoScrollModeActive;
+	std::optional<int32_t> at;
+	if (mode_on && arrangement.hasPlaybackActive()) {
+		at = pos == -1 ? arrangement.getLivePos() : pos;
 	}
-
-	if (pos == -1) {
-		pos = arrangement.getLivePos();
-	}
-	doingAutoScrollNow = (pos >= getPosFromSquare(0) && pos < getPosFromSquare(kDisplayWidth));
-
-	if (doingAutoScrollNow) {
-		autoScrollNumSquaresBehind = getSquareFromPos(pos);
-	}
+	follow().reassess(mode_on, at, deluge::gui::shell_host::arrangement_rows().navigation());
 }
 
 ActionResult ArrangerView::verticalScrollOneSquare(int32_t direction) {
@@ -2217,7 +2212,7 @@ void ArrangerView::setNoSubMode() {
 	}
 
 	currentUIMode = UI_MODE_NONE;
-	if (doingAutoScrollNow) {
+	if (follow().following()) {
 		reassessWhetherDoingAutoScroll(); // Maybe stop auto-scrolling. But don't start.
 	}
 	setLedStates();
@@ -2248,23 +2243,11 @@ void ArrangerView::graphicsRoutine() {
 			int32_t actualCurrentPos = arrangement.getLivePos();
 
 			// If doing auto scroll...
-			if (doingAutoScrollNow && isUIModeWithinRange(autoScrollUIModes)) {
-
-				int32_t newScrollPos = (actualCurrentPos / currentSong->persistentView.xZoom[NAVIGATION_ARRANGEMENT]
-				                        - autoScrollNumSquaresBehind)
-				                       * currentSong->persistentView.xZoom[NAVIGATION_ARRANGEMENT];
-
+			if (follow().following() && isUIModeWithinRange(autoScrollUIModes)) {
 				// If now is the time to scroll to a different position (usually one square)...
-				if (newScrollPos != currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT]) {
-					bool wasLessThanZero = (newScrollPos < 0);
-					if (wasLessThanZero) {
-						newScrollPos = 0;
-					}
-
-					scroll_to(newScrollPos);
-					if (wasLessThanZero) {
-						autoScrollNumSquaresBehind = getSquareFromPos(actualCurrentPos);
-					}
+				if (const std::optional<int32_t> newScrollPos = follow().scroll_for(
+				        actualCurrentPos, deluge::gui::shell_host::arrangement_rows().navigation())) {
+					scroll_to(*newScrollPos);
 
 					if (PadLEDs::flashCursor == FLASH_CURSOR_FAST) {
 						PadLEDs::clearTickSquares();  // Make sure new fast flashes get sent out
@@ -2280,7 +2263,7 @@ void ArrangerView::graphicsRoutine() {
 
 			if (newTickSquare < 0 || newTickSquare >= kDisplayWidth) {
 				newTickSquare = 255;
-				doingAutoScrollNow = false;
+				follow().stop();
 			}
 		}
 
@@ -2335,13 +2318,15 @@ static const uint32_t autoScrollPlaybackEndUIModes[] = {UI_MODE_HOLDING_ARRANGEM
 
 void ArrangerView::autoScrollOnPlaybackEnd() {
 
-	if (doingAutoScrollNow && isUIModeWithinRange(autoScrollPlaybackEndUIModes)
+	const deluge::ui::scenes::services::Follow& cursor_follow = follow();
+	if (cursor_follow.following() && isUIModeWithinRange(autoScrollPlaybackEndUIModes)
 	    && !Buttons::isButtonPressed(deluge::hid::button::X_ENC)) {
 		// Don't do it if they're instantly restarting playback again
 
 		uint32_t xZoom = currentSong->persistentView.xZoom[NAVIGATION_ARRANGEMENT];
 		int32_t newScrollPos =
-		    ((uint32_t)(arrangement.playbackStartedAtPos + (xZoom >> 1)) / xZoom - autoScrollNumSquaresBehind) * xZoom;
+		    ((uint32_t)(arrangement.playbackStartedAtPos + (xZoom >> 1)) / xZoom - cursor_follow.squares_behind())
+		    * xZoom;
 
 		if (newScrollPos < 0) {
 			newScrollPos = 0;
@@ -2353,6 +2338,7 @@ void ArrangerView::autoScrollOnPlaybackEnd() {
 		// Actually it seems that in that situation, undoing (probably due to other mechanics that get enacted) won't
 		// let it take you further than 1 screen back from the play-cursor
 		// - which just means that this is "extra" effective I guess.
+		const int32_t xScrollWhenPlaybackStarted = cursor_follow.start_scroll();
 		if (newScrollPos > xScrollWhenPlaybackStarted - (xZoom >> kDisplayWidthMagnitude)
 		    || newScrollPos < xScrollWhenPlaybackStarted + (xZoom >> kDisplayWidthMagnitude)) {
 			newScrollPos = xScrollWhenPlaybackStarted;

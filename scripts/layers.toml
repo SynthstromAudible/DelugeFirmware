@@ -339,6 +339,7 @@ exclude = [
     "src/deluge/gui/ui/root_knobs.cpp",
     "src/deluge/gui/ui/shell_guest_knobs.h",
     "src/deluge/gui/ui/shell_guest_note_session.h",
+    "src/deluge/gui/ui/shell_guest_follow.h",
     "src/deluge/gui/ui/note_edit_seam.cpp",
     "src/deluge/gui/ui/shell_host/*",
     "src/deluge/gui/views/audio_clip_root.cpp",

@@ -937,15 +937,16 @@ void stepOverdub(uint64_t block) {
 /// session button pressed while stopped.
 void beginArrangementRecording() {
 	Action* action = actionLogger.getNewAction(ActionType::ARRANGEMENT_RECORD, ActionAddition::NOT_ALLOWED);
-	arrangerView.xScrollWhenPlaybackStarted = currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT];
-	currentSong->clearArrangementBeyondPos(arrangerView.xScrollWhenPlaybackStarted, action);
-	if (currentSong->placeFirstInstancesOfActiveClips(arrangerView.xScrollWhenPlaybackStarted) != Error::NONE) {
+	deluge::ui::scenes::services::Follow& follow = deluge::gui::shared_arrangement_follow();
+	follow.playback_started(currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT]);
+	currentSong->clearArrangementBeyondPos(follow.start_scroll(), action);
+	if (currentSong->placeFirstInstancesOfActiveClips(follow.start_scroll()) != Error::NONE) {
 		g_report.fail("ARRANGE the session clips' first instances could not be placed");
 		return;
 	}
 	playbackHandler.recording = RecordingMode::ARRANGEMENT;
 	playbackHandler.setupPlaybackUsingInternalClock();
-	arrangement.playbackStartedAtPos = arrangerView.xScrollWhenPlaybackStarted;
+	arrangement.playbackStartedAtPos = follow.start_scroll();
 }
 
 /// The first session clip of an output of @p type.

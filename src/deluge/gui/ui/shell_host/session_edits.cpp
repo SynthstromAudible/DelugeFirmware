@@ -549,17 +549,18 @@ bool record_arrangement() {
 		return false;
 	}
 	Action* action = actionLogger.getNewAction(ActionType::ARRANGEMENT_RECORD, ActionAddition::NOT_ALLOWED);
-	arrangerView.xScrollWhenPlaybackStarted = currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT];
+	deluge::ui::scenes::services::Follow& follow = gui::shared_arrangement_follow();
+	follow.playback_started(currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT]);
 	// Cleared before playback is set up or the new instances are placed.
-	currentSong->clearArrangementBeyondPos(arrangerView.xScrollWhenPlaybackStarted, action);
-	if (const Error error = currentSong->placeFirstInstancesOfActiveClips(arrangerView.xScrollWhenPlaybackStarted);
+	currentSong->clearArrangementBeyondPos(follow.start_scroll(), action);
+	if (const Error error = currentSong->placeFirstInstancesOfActiveClips(follow.start_scroll());
 	    error != Error::NONE) {
 		display->displayError(error);
 		return false;
 	}
 	playbackHandler.recording = RecordingMode::ARRANGEMENT;
 	playbackHandler.setupPlaybackUsingInternalClock();
-	arrangement.playbackStartedAtPos = arrangerView.xScrollWhenPlaybackStarted; // after playback is set up
+	arrangement.playbackStartedAtPos = follow.start_scroll(); // after playback is set up
 	indicator_leds::blinkLed(IndicatorLED::RECORD, 255, 1);
 	indicator_leds::blinkLed(IndicatorLED::SESSION_VIEW, 255, 1);
 	return true;
