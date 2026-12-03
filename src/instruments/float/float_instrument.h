@@ -200,7 +200,7 @@ public:
 		if (in.frames == 0) {
 			for (const plugin::Event& e : in.events) {
 				if (const auto* p = std::get_if<plugin::ParamValue>(&e.body)) {
-					on(*p);
+					on(*p, 0);
 				}
 			}
 			return status();
@@ -215,7 +215,7 @@ public:
 		}
 		frames_ = in.frames;
 		for (const plugin::Event& e : in.events) {
-			std::visit([&](const auto& body) { on(body); }, e.body);
+			std::visit([&](const auto& body) { on(body, e.offset); }, e.body);
 		}
 		std::ranges::fill(out.left.first(in.frames), 0.f);
 		std::ranges::fill(out.right.first(in.frames), 0.f);
@@ -400,7 +400,8 @@ private:
 		return -1;
 	}
 
-	void on(const plugin::NoteOn& e) {
+	/// Each event on sample @p offset of the block: notes start, release and choke there; the rest apply to the block.
+	void on(const plugin::NoteOn& e, uint32_t offset) {
 		if (current_ < 0) {
 			return;
 		}
@@ -432,18 +433,21 @@ private:
 			}
 			g.layers[l].with_pool([&](auto& pool) {
 				const uint32_t voice = pool.note_on(
-				    synth::fp::NoteOn{.note = static_cast<float>(e.key), .velocity = e.velocity}, host_->clock());
+				    synth::fp::NoteOn{.note = static_cast<float>(e.key), .velocity = e.velocity, .offset = offset},
+				    host_->clock());
 				note.voices[l] = {.pool = &pool, .voice = voice};
 			});
 		}
 	}
-	void on(const plugin::NoteOff& e) {
-		for_layer_voices(e.note_id, e.port, e.channel, e.key, [](auto& pool, uint32_t voice) { pool.release(voice); });
+	void on(const plugin::NoteOff& e, uint32_t offset) {
+		for_layer_voices(e.note_id, e.port, e.channel, e.key,
+		                 [offset](auto& pool, uint32_t voice) { pool.release(voice, offset); });
 	}
-	void on(const plugin::NoteChoke& e) {
-		for_layer_voices(e.note_id, e.port, e.channel, e.key, [](auto& pool, uint32_t voice) { pool.fade(voice); });
+	void on(const plugin::NoteChoke& e, uint32_t offset) {
+		for_layer_voices(e.note_id, e.port, e.channel, e.key,
+		                 [offset](auto& pool, uint32_t voice) { pool.fade(voice, offset); });
 	}
-	void on(const plugin::NoteExpression& e) {
+	void on(const plugin::NoteExpression& e, uint32_t /*offset*/) {
 		notes_.for_each_match(e.note_id, e.port, e.channel, e.key, [&](Note& n) {
 			switch (e.dim) {
 			case plugin::ExpressionDim::TUNING:
@@ -458,7 +462,7 @@ private:
 			}
 		});
 	}
-	void on(const plugin::ParamValue& e) {
+	void on(const plugin::ParamValue& e, uint32_t /*offset*/) {
 		const uint32_t layer = e.id.value >> kLayerShift;
 		const uint32_t local = e.id.value & ((1U << kLayerShift) - 1);
 		if (layer >= kMaxLayers) {
@@ -484,7 +488,7 @@ private:
 			gens_[static_cast<std::size_t>(current_)].layers[layer].mark_param(plugin::ParamId{local});
 		}
 	}
-	void on(const plugin::ParamMod& /*e*/) {}
+	void on(const plugin::ParamMod& /*e*/, uint32_t /*offset*/) {}
 
 	/// @p v held to the range of row param @p local of the row whose values layer @p layer holds.
 	[[nodiscard]] float clamp_row_value(uint32_t layer, uint32_t local, float v) const {

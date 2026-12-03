@@ -72,6 +72,41 @@ Run both(const Direct::State& state, const Script& script, std::size_t blocks) {
 	return v;
 }
 
+/// The bare warp pool fed one note on and then @p edit before block @p at: the instrument's centred mix (gain 1 on
+/// both sides), @p blocks blocks.
+template <class Edit>
+std::vector<float> pool_mix(uint32_t offset, std::size_t at, const Edit& edit, std::size_t blocks) {
+	const auto values = defaults();
+	const RowContext rc{.sample_rate = 44100.f, .max_block = kBlock};
+	sfp::OwnedPool<sfp::WarpVoiceChain, 8, kBlock> pool{WarpRow::costs_for(routed_sound())};
+	const WarpRow::Shared shared = WarpRow::shared_for(routed_sound(), values, rc);
+	pool.set_shared(shared);
+	const uint32_t voice = pool.note_on({.note = 60.f, .velocity = 1.f, .offset = offset}, 1);
+	std::vector<float> left(blocks * kBlock, 0.f);
+	std::vector<float> right(blocks * kBlock, 0.f);
+	for (std::size_t b = 0; b < blocks; ++b) {
+		if (b == at) {
+			edit(pool, voice);
+		}
+		pool.render_into(
+		    kBlock,
+		    [&](const auto& part, auto& blocks_of) {
+			    WarpRow::controls(shared, values, PartInput{.on = part.on}, rc, blocks_of);
+		    },
+		    [](const auto&) { return sfp::StereoGain{.left = 1.f, .right = 1.f}; },
+		    std::span{left}.subspan(b * kBlock, kBlock), std::span{right}.subspan(b * kBlock, kBlock));
+	}
+	return left;
+}
+/// Samples where @p r's left differs from @p want.
+std::size_t differing(const Run& r, const std::vector<float>& want) {
+	std::size_t n = 0;
+	for (std::size_t i = 0; i < want.size(); ++i) {
+		n += r.left[i] != want[i] ? 1 : 0;
+	}
+	return n;
+}
+
 } // namespace
 
 // clang-format off
@@ -291,6 +326,33 @@ describe float_instrument("the float instrument", ${
 		expect(r.ends.size()).to_equal(std::size_t{1});
 		expect(r.ends[0].note_id).to_equal(4);
 		expect(rig.host.admitted.size()).to_equal(std::size_t{0});
+	});
+
+	it("starts a note on its sample, as the pool alone", _ {
+		Script s;
+		s[0] = {note_on(37, 1, 60)};
+		const Run r = both(state_of(routed_sound()), s, 6);
+		expect(r.paths_differ).to_equal(std::size_t{0});
+		expect(peak(r.left, 0, 37)).to_equal(0.f);
+		expect(peak(r.left, 37, 64)).to_be_greater_than(0.f);
+		expect(differing(r, pool_mix(37, 99, [](auto&, uint32_t) {}, 6))).to_equal(std::size_t{0});
+	});
+	it("releases and chokes a note on its sample, as the pool alone", _ {
+		Script off;
+		off[0] = {note_on(0, 1, 60)};
+		off[3] = {note_off(50, 1)};
+		const Run released = both(state_of(routed_sound()), off, 8);
+		expect(released.paths_differ).to_equal(std::size_t{0});
+		expect(differing(released, pool_mix(0, 3, [](auto& pool, uint32_t v) { pool.release(v, 50); }, 8)))
+		    .to_equal(std::size_t{0});
+		Script choke;
+		choke[0] = {note_on(0, 1, 60)};
+		choke[3] = {{.offset = 50, .body = plugin::NoteChoke{.note_id = 1}}};
+		const Run choked = both(state_of(routed_sound()), choke, 8);
+		expect(choked.paths_differ).to_equal(std::size_t{0});
+		expect(differing(choked, pool_mix(0, 3, [](auto& pool, uint32_t v) { pool.fade(v, 50); }, 8)))
+		    .to_equal(std::size_t{0});
+		expect(choked.left[(3 * kBlock) + 49]).not_().to_equal(0.f); // still sounding just before the choke
 	});
 
 	it("ends a note choked in its own block", _ {
