@@ -537,8 +537,9 @@ void band_limit_smooth(Sink&& add, int32_t n, uint32_t previous, const uint32_t*
 
 } // namespace driver_internal
 
-/// Render one block of the core @p C, read at its phase plus @p effects' phase effects, band limited if @p band_limit. One sample late: the block's output is the sample held from the last block and the first
-/// n − 1 of this one, and this one's last is held for the next.
+/// Render one block of the core @p C, read at its phase plus @p effects' phase effects, band limited if @p band_limit.
+/// One sample late: the block's output is the sample held from the last block and the first n − 1 of this one, and this
+/// one's last is held for the next.
 /// @param work Working memory: room for n rounded up to 4, plus 1
 /// @param n The block's length
 /// @param increment The per-sample phase increment, UQ32, below 2^31 (Nyquist)
@@ -549,8 +550,8 @@ void band_limit_smooth(Sink&& add, int32_t n, uint32_t previous, const uint32_t*
 /// @return The block's n output samples, float ±1: the start of @p work
 template <OscillatorCore C>
 std::span<const float> render_unit(std::span<float> work, int32_t n, uint32_t increment, const BlockParams& params,
-                                   const Effects& effects, bool band_limit, UnitState& state, std::span<uint32_t> phase_scratch,
-                                   float per_n = 0.f, UnitTrack* track = nullptr) {
+                                   const Effects& effects, bool band_limit, UnitState& state,
+                                   std::span<uint32_t> phase_scratch, float per_n = 0.f, UnitTrack* track = nullptr) {
 	using namespace driver_internal;
 	if (n == 0) {
 		return {};
@@ -635,7 +636,8 @@ std::span<const float> render_unit(std::span<float> work, int32_t n, uint32_t in
 	}
 	state.phase = next_phase;
 	state.held = samples[n - 1];
-	// The output effects, after the band limiting (and after the held sample, which is the core's own: the held one gets the next block's multiplier, as it goes out then)
+	// The output effects, after the band limiting (and after the held sample, which is the core's own: the held one
+	// gets the next block's multiplier, as it goes out then)
 	if (!effects.output_multiply.empty()) {
 		const float* multipliers = effects.output_multiply.data();
 		for (int32_t i = 0; i < n; i += 4) {
@@ -678,7 +680,7 @@ public:
 	           const UnitState& state)
 	    : coeffs_{coeffs}, ramps_{params, per_n},
 	      ramp_{Argon<uint32_t>{state.phase}.MultiplyAdd(Argon<uint32_t>::Iota(1), increment)}, step_{increment * 4},
-	      step_scalar_{increment * 4}, increment_{increment}, before_{state.held}, last_read_{0u} {}
+	      step_scalar_{increment * 4}, increment_{increment}, before_{state.held} {}
 
 	/// The block's samples i to i + 3 (@p V Vec4<float>) or i + 7 (Vec8<float>) out, read where @p source says: the
 	/// sample before, then all but the last of those rendered now (one sample late)
@@ -693,14 +695,12 @@ public:
 		if constexpr (std::is_same_v<V, Vec4<float>>) {
 			const V out = before_.Extract<3>(now); // {before[3], now[0], now[1], now[2]}
 			before_ = now;
-			last_read_ = read;
 			advance(1);
 			return out;
 		}
 		else {
 			const V out{before_.Extract<3>(now.a), now.a.template Extract<3>(now.b)};
 			before_ = now.b;
-			last_read_ = read.b;
 			advance(2);
 			return out;
 		}
@@ -709,9 +709,9 @@ public:
 	template <class V>
 	[[gnu::always_inline]] V next(int32_t i);
 
-	/// After @p n samples read as @p source said: moves @p state's read phase to where sample n − 1 was read, and its
-	/// running phase to where @p source leaves it. Returns the block's last sample, for the caller to hold once it's
-	/// done with it
+	/// After @p n samples read as @p source said: moves @p state's read phase to where sample n − 1 was read (the
+	/// source says, after the block: the stream doesn't track it), and its running phase to where @p source leaves it.
+	/// Returns the block's last sample, for the caller to hold once it's done with it
 	template <class Source>
 	float finish(int32_t n, const Source& source, UnitState& state) const {
 		// The block's last sample, from the last vector through memory: its lane picked at run time, once a block. Not
@@ -719,12 +719,7 @@ public:
 		alignas(16) std::array<float, 4> last;
 		before_.StoreTo(last.data());
 		const uint32_t ramp_end = state.phase + (increment_ * static_cast<uint32_t>(n));
-		uint32_t last_read = ramp_end; // on the ramp, unless the source read it elsewhere
-		if constexpr (!Source::kPlain) {
-			alignas(16) std::array<uint32_t, 4> lanes;
-			last_read_.StoreTo(lanes.data());
-			last_read = lanes[(n - 1) & 3];
-		}
+		const uint32_t last_read = source.last_read(ramp_end, n);
 		state.read_phase = last_read;
 		state.phase = source.phase_after(ramp_end, last_read);
 		return last[(n - 1) & 3];
@@ -772,13 +767,14 @@ private:
 	Argon<uint32_t> step_;
 	uint32_t step_scalar_; ///< step_, for kTight
 	uint32_t increment_;
-	Argon<float> before_;       ///< The last vector rendered (before the block, only lane 3 is read: the held sample)
-	Argon<uint32_t> last_read_; ///< Where the last vector was read (unused, so dropped, for a plain ramp)
+	Argon<float> before_; ///< The last vector rendered (before the block, only lane 3 is read: the held sample)
 };
 
 /// Where a unit's samples are read in stream_unit(), its phase source:
 ///  - read(i, phases): moves @p phases (4 or 8: Argon<uint32_t> or Vec8<uint32_t>) from the unit's own ramp for
 ///    samples i on to where they're read
+///  - last_read(ramp_end, n): where sample n − 1 of an n sample block was read, given where the unit's own ramp ends:
+///    worked out once the block's done, so the loop doesn't carry it (a register, or a store to the stack every pass)
 ///  - phase_after(ramp_end, last_read): the unit's running phase after the block (UnitState::phase), given where its
 ///    own ramp ends and where its last sample was read
 ///  - kPlain: it's the ramp itself (read() is never called), which render_unit_into() band limits
@@ -794,17 +790,24 @@ struct PlainRamp {
 	static constexpr bool kBandLimits = false;
 	template <class Phases>
 	static void read(int32_t /*i*/, Phases& /*phases*/) {}
+	static uint32_t last_read(uint32_t ramp_end, int32_t /*n*/) { return ramp_end; }
 	static uint32_t phase_after(uint32_t ramp_end, uint32_t /*last_read*/) { return ramp_end; }
 };
+
+/// No phase offsets, a block's worth: StoredOffsets for a unit nothing warps (part.cpp renders a smooth oscillator
+/// through StoredOffsets warped or not, so it has one loop)
+alignas(16) inline constexpr std::array<uint32_t, kMaxBlock> kNoOffsets{};
+
 struct StoredOffsets {
 	static constexpr bool kPlain = false;
 	static constexpr bool kTight = false;
 	static constexpr bool kBandLimits = false;
-	const uint32_t* offsets;
+	const uint32_t* offsets; ///< Room for the block rounded up to 4: Effects::phase_offset, or kNoOffsets
 	template <class Phases>
 	[[gnu::always_inline]] void read(int32_t i, Phases& phases) const {
 		phases = phases + Phases::Load(offsets + i);
 	}
+	uint32_t last_read(uint32_t ramp_end, int32_t n) const { return ramp_end + offsets[n - 1]; }
 	static uint32_t phase_after(uint32_t ramp_end, uint32_t /*last_read*/) { return ramp_end; }
 };
 
@@ -844,8 +847,9 @@ struct StreamedOffsets {
 	typename Core::Coeffs coeffs; ///< Before `unit`, which keeps a reference to it
 	UnitStream<Core, true> unit;
 	Modulate modulate;
-	uint32_t* record; ///< Null, or where to write each sample's read phase (room for n rounded up to 4)
-	uint32_t slew;    ///< The most the offsets change from one sample to the next, UQ32
+	uint32_t* record;         ///< Null, or where to write each sample's read phase (room for n rounded up to 4)
+	uint32_t slew;            ///< The most the offsets change from one sample to the next, UQ32
+	Argon<uint32_t> last{0u}; ///< The last vector of read phases, for last_read()
 
 	template <class Phases>
 	[[gnu::always_inline]] void read(int32_t i, Phases& phases) {
@@ -853,6 +857,18 @@ struct StreamedOffsets {
 		if (record != nullptr) {
 			phases.StoreTo(record + i);
 		}
+		if constexpr (std::is_same_v<Phases, Argon<uint32_t>>) {
+			last = phases;
+		}
+		else {
+			last = phases.b;
+		}
+	}
+	/// From the last vector it read: with no record, the read phases aren't kept anywhere else
+	uint32_t last_read(uint32_t /*ramp_end*/, int32_t n) const {
+		alignas(16) std::array<uint32_t, 4> lanes; // not zeroed: it's all written
+		last.StoreTo(lanes.data());
+		return lanes[(n - 1) & 3];
 	}
 	static uint32_t phase_after(uint32_t ramp_end, uint32_t /*last_read*/) { return ramp_end; }
 
@@ -925,9 +941,10 @@ template <OscillatorCore C, bool kAdd, class Source>
 	};
 	auto to_out = [&]<class V>(int32_t i, V samples) __attribute__((always_inline)) {
 		using Q = VecLike<V, int32_t>;
+		const Argon<float> scale_step = scale_step_here(); // once a pass: each splat_here() is an instruction
 		V level = widen<V>(scale);
 		if constexpr (!std::is_same_v<V, Argon<float>>) {
-			level.b = scale + scale_step_here();
+			level.b = scale + scale_step;
 		}
 		Q q = (samples * level).template ConvertTo<int32_t>();
 		if constexpr (kAdd) {
@@ -935,10 +952,10 @@ template <OscillatorCore C, bool kAdd, class Source>
 		}
 		q.StoreTo(out + i);
 		if constexpr (std::is_same_v<V, Argon<float>>) {
-			scale = scale + scale_step_here();
+			scale = scale + scale_step;
 		}
 		else {
-			scale = level.b + scale_step_here();
+			scale = level.b + scale_step;
 		}
 	};
 	float held = stream_unit<C>(coeffs, n, increment, params, per_n, source, state, to_out);

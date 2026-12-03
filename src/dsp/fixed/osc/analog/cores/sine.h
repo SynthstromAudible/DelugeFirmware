@@ -32,24 +32,32 @@
 ///
 ///   W(a) = a (1 + m + 2m·a) / (1 + 4m·a)
 ///
-/// with m fitted to β (store_warp_row()) so the harmonics match the exact wave's: within 1.2 dB above −30 dB, across the
-/// knob (tests/spec/va_sine_spec.cpp). Per sample: a reciprocal, a few multiply-adds and a short cosine polynomial,
+/// with m fitted to β (store_warp_row()) so the harmonics match the exact wave's: within 1.2 dB above −30 dB, across
+/// the knob (tests/spec/va_sine_spec.cpp). Per sample: a reciprocal, a few multiply-adds and a short cosine polynomial,
 /// the same work at any setting.
 namespace deluge::dsp::fixed::analog {
 
 namespace sine_internal {
 
-/// cos(2πv) for v in [−¼, ¼], the minimax even polynomial of degree 6 with its constant term 1 (least worst absolute
-/// error): its coefficients of v², v⁴, v⁶. Within 8e-6, which is far closer than the warp is to the exact wave anyway
-alignas(16) inline constexpr std::array<float, 4> kCosine{-19.73666763f, 64.69063568f, -78.49544525f, 0.f};
+/// cos(πw) for w in [−½, ½] (warp_offset()), an even polynomial of degree 4: (z − ¼) (c z − 4) in z = w². Its
+/// factors pin it to 1 at w = 0 and to exactly 0 at w = ±½, the zero crossings, so the wave stays continuous there
+/// and is never negative before signed_size() puts t's sign on; c = 3.584131 is then the minimax fit (least worst
+/// absolute error). Within 9.2e-4 (−61 dB), its worst harmonic −64 dB below the fundamental: it's the warpers'
+/// modulation, which the warp's own distance from the exact wave (about a dB in its harmonics) swamps, and a shorter
+/// polynomial is a shorter chain every sample. Never steeper than the cosine (its steepest is 0.992 of it), so a bound
+/// on how fast the wave moves (FmWarp::slew()) needs no allowance for it.
+///
+/// Read as its two factors side by side, then a multiply: by Horner's rule the second multiply-add would wait on the
+/// first, and a multiply-add takes 10 cycles on the A9 where a multiply takes 6. Here {¼, c, −4, 0}
+alignas(16) inline constexpr std::array<float, 4> kCosine{0.25f, 3.584131002f, -4.f, 0.f};
 
-/// cos(2πv) and cos(6πv) for v in [−¼, ¼], each the minimax even polynomial of degree 10 (least worst absolute
-/// error): coefficients of v⁰, v² ... v¹⁰. Within 2e-8 and 8e-5. SineCore blends the two (colour: cos³ x = (3 cos x +
+/// cos(πw) and cos(3πw) for w in [−½, ½], each the minimax even polynomial of degree 10 (least worst absolute
+/// error): coefficients of w⁰, w² ... w¹⁰. Within 2e-8 and 8e-5. SineCore blends the two (colour: cos³ x = (3 cos x +
 /// cos 3x) / 4). Each padded to two rows of 4, so the blend is two vector multiply-adds a row
-alignas(16) inline constexpr std::array<float, 8> kCosine1{1.f,          -19.73920822f, 64.93934631f, -85.45357513f,
-                                                           60.14401245f, -24.98221970f, 0.f,          0.f};
-alignas(16) inline constexpr std::array<float, 8> kCosine3{0.9999206662f, -177.5595093f, 5242.243652f, -61042.32031f,
-                                                           354716.6563f,  -932898.875f, 0.f,          0.f};
+alignas(16) inline constexpr std::array<float, 8> kCosine1{1.f,           -4.934802055f,   4.058709145f, -1.335212111f,
+                                                           0.2349375486f, -0.02439669892f, 0.f,          0.f};
+alignas(16) inline constexpr std::array<float, 8> kCosine3{0.9999206662f, -44.38987732f, 327.6402283f, -953.7862549f,
+                                                           1385.611938f,  -911.0340576f, 0.f,          0.f};
 
 /// β for a block: its shape's mean, 0 to 1 across the knob
 [[gnu::always_inline]] inline float beta_of(BlockParams::Ramp shape) {
@@ -77,24 +85,23 @@ alignas(16) inline constexpr std::array<float, 4> kWarpRow{2.f * kWarpScale, 4.f
 	(Argon<float>::Load(kWarpRow.data()) * (inverse * beta)).StoreTo(row);
 }
 
-/// Where a sample reads its sine, as cos 2πv: v = W(@p a) − ¼, in [−¼, ¼], for a = |t| (t the phase in [−½, ½)) and
-/// the warp in @p k (its row, store_warp_row(), loaded). The ¼ taken into the warp: v = (a (1 + 2m·a) − ¼) / (1 + 4m·a),
-/// its numerator and its reciprocal side by side.
+/// Where a sample reads its sine, as cos πw: w = 2 W(@p a) − ½, in [−½, ½], for a = |t| (t the phase in [−½, ½)) and
+/// the warp in @p k (its row, store_warp_row(), loaded). With d = 1 + 4m·a, 2W − ½ = (2a (1 + 2m·a) − ½) / d, whose
+/// numerator is a·d + (a − ½): a multiply-add on d, done while d's reciprocal is.
 ///
-/// sin 2πW is then cos 2πv, read where the cosine needs no folding and is never negative, so t's sign goes on with one
+/// sin 2πW is then cos πw, read where the cosine needs no folding and is never negative, so t's sign goes on with one
 /// bitwise select (signed_size()). Each step here waits on the one before (a multiply-accumulate takes 9 or 10 cycles
-/// on the A9), so the chain's kept short
+/// on the A9, a multiply 6), so the chain's kept short: after the reciprocal's estimate e, its Newton step r = 2 − d·e
+/// and the numerator times e are side by side, and w is a multiply on from them
 template <class V>
 [[gnu::always_inline]] inline V warp_offset(Argon<float> k, V a) {
-	const V denominator = V{1.f}.MultiplyAdd(a, k.GetLane<1>());                         // 1 + 4m·a
-	const V numerator = V{-0.25f}.MultiplyAdd(a, V{1.f}.MultiplyAdd(a, k.GetLane<0>())); // a (1 + 2m·a) − ¼
-	// 1 / denominator: NEON's estimate is good to about 1 part in 256 (and a staircase: it's a table lookup), and one
-	// Newton step squares that relative error, to about 2e-5. v = W − ¼ is at most ¼, so its error is at most about 5e-6
-	// of a cycle, which moves the cosine (slope 2π) by about 3e-5: −90 dB, and far inside the warp's own distance from
-	// the exact wave
-	V inverse = denominator.ReciprocalEstimate();
-	inverse = inverse * denominator.ReciprocalStep(inverse);
-	return numerator * inverse;
+	const V denominator = V{1.f}.MultiplyAdd(a, k.GetLane<1>());   // 1 + 4m·a
+	const V numerator = (a - V{0.5f}).MultiplyAdd(a, denominator); // a·d + a − ½
+	// 1 / d: NEON's estimate is good to about 1 part in 256 (and a staircase: it's a table lookup), and one Newton step
+	// squares that relative error, to about 2e-5. w is at most ½, so its error is at most about 1e-5 (5e-6 of a cycle),
+	// which moves the cosine (slope π) by about 3e-5: −90 dB, far inside the warp's own distance from the exact wave
+	const V estimate = denominator.ReciprocalEstimate();
+	return (numerator * estimate) * denominator.ReciprocalStep(estimate);
 }
 
 /// @p size with the sign of @p turns
@@ -121,17 +128,17 @@ struct FeedbackSineCore {
 		return coeffs;
 	}
 
-	/// The sign of t on cos 2πv (sine_internal::warp_offset()), the cosine in Estrin's form
+	/// The sign of t on cos πw (sine_internal::warp_offset()), the cosine as its two factors in z = w² (kCosine)
 	template <class V>
 	[[gnu::always_inline]] static V evaluate(const Coeffs& coeffs, const Lanes<V>& x) {
 		using namespace sine_internal;
 		const V turns = signed_turns(x.phase);
-		const V v = warp_offset(load_row_here(coeffs.rows, 0), turns.Absolute());
-		const V v2 = v * v;
-		const V v4 = v2 * v2;
+		const V w = warp_offset(load_row_here(coeffs.rows, 0), turns.Absolute());
+		const V z = w * w;
 		Argon<float> c = load_here(kCosine.data());
-		const V low = V{1.f}.MultiplyAdd(v2, c.GetLane<0>());
-		return signed_size(turns, low.MultiplyAdd(v4, V{c.GetLane<1>()}.MultiplyAdd(v2, c.GetLane<2>())));
+		const V near = z - V{c.GetLane<0>()};                           // z − ¼
+		const V far = V{c.GetLane<2>()}.MultiplyAdd(z, c.GetLane<1>()); // c z − 4
+		return signed_size(turns, near * far);
 	}
 
 	static EdgeList edges(const Coeffs& /*coeffs*/) {
@@ -154,9 +161,9 @@ static_assert(OscillatorCore<FeedbackSineCore>);
 /// Scaled back to the plain sine's loudness (RMS), so colour changes the tone, not the level: exactly at no feedback,
 /// near enough with it.
 ///
-/// In one polynomial, worked out once a block: the warped sine's size is cos 2πv (sine_internal::warp_offset()), and
-/// keep · cos + cube · cos³ = (keep + ¾ cube) cos 2πv + ¼ cube cos 6πv, a blend of two polynomials in v² (kCosine1,
-/// kCosine3) that's one polynomial in v², its coefficients blended. So colour costs nothing per sample, and is the
+/// In one polynomial, worked out once a block: the warped sine's size is cos πw (sine_internal::warp_offset()), and
+/// keep · cos + cube · cos³ = (keep + ¾ cube) cos πw + ¼ cube cos 3πw, a blend of two polynomials in w² (kCosine1,
+/// kCosine3) that's one polynomial in w², its coefficients blended. So colour costs nothing per sample, and is the
 /// same work at any setting.
 struct SineCore {
 	static constexpr bool kSmooth = true; ///< No edges at any setting: nothing to band limit
@@ -189,14 +196,15 @@ struct SineCore {
 		return coeffs;
 	}
 
-	/// The sign of t on the blend at v (sine_internal::warp_offset()), by Horner's rule in z = v²: one running sum, as
-	/// the loops holding a carrier (which also load its phase offsets and mix it into the output) are short of registers
+	/// The sign of t on the blend at w (sine_internal::warp_offset()), by Horner's rule in z = w²: one running sum, as
+	/// the loops holding a carrier (which also load its phase offsets and mix it into the output) are short of
+	/// registers (Estrin's shorter chain spills there: llvm-mca, 147 cycles per 8 samples to 153)
 	template <class V>
 	[[gnu::always_inline]] static V evaluate(const Coeffs& coeffs, const Lanes<V>& x) {
 		using namespace sine_internal;
 		const V turns = signed_turns(x.phase);
-		const V v = warp_offset(load_row_here(coeffs.rows, 0), turns.Absolute());
-		const V z = v * v;
+		const V w = warp_offset(load_row_here(coeffs.rows, 0), turns.Absolute());
+		const V z = w * w;
 		Argon<float> high = load_row_here(coeffs.rows, 2);
 		V sum = V{high.GetLane<0>()}.MultiplyAdd(z, high.GetLane<1>()); // c4 + c5 z
 		Argon<float> low = load_row_here(coeffs.rows, 1);

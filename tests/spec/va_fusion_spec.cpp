@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <random>
+#include <span>
 #include <vector>
 
 // The virtual analog engine renders a warper inside its target's own pass where it can (fused: FM's sine straight into
@@ -248,6 +249,47 @@ double synced_period_error(float ratio) {
 /// round differently, more so on a host that fuses multiply-adds (the A9 doesn't). 2^12 steps is −114 dB of full scale
 constexpr int64_t kRounding = 1 << 12;
 
+/// A sine with no warper on (render_part(), which renders it through the same loop as a warped one, reading no
+/// offsets) against render_unit()'s own path on its plain ramp, then each sample at its gain: the largest difference,
+/// in Q31 steps, over blocks of random lengths with its shape and colour moving
+int64_t unwarped_sine_error() {
+	static analog::Scratch scratch;
+	UnitState part_state = UnitState::starting_at(0x12345678);
+	UnitState unit_state = part_state;
+	std::vector<int32_t> block(analog::kMaxBlock + 4);
+	std::vector<float> work(analog::kMaxBlock + 4);
+	std::vector<uint32_t> phases(analog::kMaxBlock);
+	uint32_t random = 7;
+	int64_t worst = 0;
+	for (int b = 0; b < 200; b++) {
+		random = (random * 1664525u) + 1013904223u;
+		const int n = 16 + static_cast<int>((random >> 8) % 100);
+		const float t = static_cast<float>(b) / 200.f;
+		const BlockParams params{.timbre = {0.f, 0.f}, .colour = {t, t + 0.005f}, .shape = {1.f - t, 0.995f - t}};
+		const BlockParams::Ramp gain{.start = (0.3f + (0.2f * t)) * 0x1p30f,
+		                             .end = (0.3f + (0.2f * t) + 0.001f) * 0x1p30f};
+		const OscillatorSetup setup{.model = Model::SINE,
+		                            .increment = 0x00800000u + (static_cast<uint32_t>(b) * 30011u),
+		                            .params = params,
+		                            .gain = gain,
+		                            .band_limit = true,
+		                            .state = &part_state};
+		analog::render_part(
+		    {&setup, nullptr}, {WarperSetup{}, WarperSetup{}}, true,
+		    {reinterpret_cast<deluge::dsp::fixed::Buffer::element_type*>(block.data()), static_cast<size_t>(n)},
+		    analog::Output::REPLACE, scratch);
+		const std::span<const float> samples = analog::render_unit<analog::SineCore>(
+		    work, n, setup.increment, params, analog::Effects{}, true, unit_state, phases);
+		const float per_sample = (gain.end - gain.start) / static_cast<float>(n);
+		for (int k = 0; k < n; k++) {
+			const float level = gain.start + (per_sample * static_cast<float>(k + 1));
+			const auto expected = static_cast<int64_t>(samples[k] * level);
+			worst = std::max(worst, std::abs(expected - static_cast<int64_t>(block[k])));
+		}
+	}
+	return worst;
+}
+
 /// Synced, a pulse narrower or wider than a square comes out up to 2^12 steps apart (about 3000 at timbre 0.3, against
 /// 150 at 0): fused, its edges between restarts are band limited on the ramp, each crossing's fraction from the
 /// increment's reciprocal; unfused, from each step's refined reciprocal estimate, which is good to about 1e−5. On a
@@ -290,6 +332,12 @@ describe va_fusion("Virtual analog fused warpers", $ {
 			    .to_be_less_than(kRounding);
 			expect(worst_difference({.model = Model::SQUARE, .band_limited = true, .light = true}))
 			    .to_be_less_than(kRounding);
+		});
+	});
+
+	context("unwarped", _ {
+		it("renders a sine through the warped loop as render_unit() renders it, within rounding", _ {
+			expect(unwarped_sine_error()).to_be_less_than(kRounding);
 		});
 	});
 

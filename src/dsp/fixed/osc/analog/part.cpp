@@ -278,9 +278,9 @@ warper_increments(const std::array<const OscillatorSetup*, 2>& oscillators, cons
 				}
 			}
 			UnitOutput rendered{};
-			rendered.samples = render_unit<Core>(scratch.warpers[w], static_cast<int32_t>(n), increments[w],
-			                                     setup.params, warps, band_limit, *setup.state, scratch.phases, per_n,
-			                                     &rendered.track);
+			rendered.samples =
+			    render_unit<Core>(scratch.warpers[w], static_cast<int32_t>(n), increments[w], setup.params, warps,
+			                      band_limit, *setup.state, scratch.phases, per_n, &rendered.track);
 			W::publish(rendered, setup.params, effects[static_cast<size_t>(setup.target)]);
 		});
 	};
@@ -305,10 +305,9 @@ warper_increments(const std::array<const OscillatorSetup*, 2>& oscillators, cons
 			continue;
 		}
 		with_row<CoreRows>(setup->model, [&]<class C>() {
-			rendered[o] =
-			    render_unit<C>(scratch.oscillators[o], n, setup->increment, setup->params, effects, setup->band_limit,
-			                   *setup->state, scratch.phases, per_n)
-			        .data();
+			rendered[o] = render_unit<C>(scratch.oscillators[o], n, setup->increment, setup->params, effects,
+			                             setup->band_limit, *setup->state, scratch.phases, per_n)
+			                  .data();
 		});
 		gains[o] = OutputGain::from(setup->gain, per_n);
 	}
@@ -375,6 +374,14 @@ template <OscillatorCore C, bool kAdd>
 				if (fused != nullptr) {
 					render_fused<C, kAdd>(raw, length, setup, level, *fused, warped->fused_increment[o], per_n,
 					                      scratch.phases.data());
+				}
+				else if constexpr (kSmoothCore<C>) {
+					// A smooth core (a sine) has the one loop, warped or not: unwarped it reads zeros for offsets. On
+					// the plain ramp it'd be a loop of its own that's no quicker (llvm-mca), and a part with one sine
+					// warped and the other not would carry both
+					const uint32_t* read = offsets.empty() ? kNoOffsets.data() : offsets.data();
+					render_unit_into<C, kAdd>(raw, length, setup.increment, setup.params, per_n, level,
+					                          setup.band_limit, StoredOffsets{read}, *setup.state);
 				}
 				else if (!offsets.empty()) {
 					render_unit_into<C, kAdd>(raw, length, setup.increment, setup.params, per_n, level,
