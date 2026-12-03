@@ -55,8 +55,10 @@ struct RingWarp {
 	/// @param per_n 1 / @p n
 	[[gnu::noinline]] static void render(const BlockParams& params, uint32_t increment, int32_t n, float per_n,
 	                                     UnitState& state, float* multipliers) {
-		StreamedRamp depth{std::min(std::abs(params.colour.start), 1.f), std::min(std::abs(params.colour.end), 1.f),
-		                   per_n};
+		// The depth, |colour| to 1, at the block's start and end (lanes 0 and 1, the shape after it in the others): as
+		// a vector, as std::min would wait on the VFP's flags (vmrs)
+		const Argon<float> ends = Argon<float>::Load(&params.colour.start).Absolute().Min(Argon<float>{1.f});
+		StreamedRamp depth{ends, per_n};
 		const Core::Coeffs coeffs = Core::coeffs(params);
 		PlainRamp ramp;
 		state.held = stream_unit<Core>(coeffs, n, increment, ramp, state, [&]<class V>(int32_t i, V samples) {

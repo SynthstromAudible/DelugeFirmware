@@ -40,9 +40,16 @@ public:
 	            uint32_t slave_increment)
 	    : master_increment_{master_increment} {
 		if (master_increment != 0) { // (a master that isn't moving never wraps)
-			const float per_increment = 1.f / static_cast<float>(master_increment);
+			// The master's reciprocal, for where each restart lands in its sample, and the slave's, for band_limit(),
+			// together: NEON's estimate and two Newton steps (driver_internal::reciprocals()), not two VFP divides. Its
+			// error, within about 3e-7, moves each restart, and so the slave's phase and the restart's polyBLEP, by
+			// that much of a jump the size of the wave: well inside a rounding. (One Newton step, about 1.5e-5, isn't:
+			// the specs that sync at whole-number ratios fail from about 8e-6)
+			const Argon<float> per = driver_internal::reciprocals(master_increment, slave_increment);
+			const float per_increment = scalar_lane<0>(per);
+			per_slave_ = slave_increment != 0 ? scalar_lane<1>(per) : 0.f;
 			driver_internal::for_each_crossing(
-			    n, master.phase, 0u, master_increment, driver_internal::per_increment_estimate(master_increment),
+			    n, master.phase, 0u, master_increment, driver_internal::per_increment_estimate(per),
 			    [&](int32_t k, uint32_t past) {
 				    if (count_ == restarts_.size()) {
 					    return; // (only a master past Nyquist, which the caller doesn't send)
@@ -101,10 +108,9 @@ public:
 	void band_limit(driver_internal::Corrections& to, int32_t n, uint32_t previous, uint32_t phase, uint32_t increment,
 	                const typename C::Coeffs& coeffs) const {
 		const EdgeList edges = C::edges(coeffs);
-		// For an edge's place in a restart's step (only a core with edges has any: GCC doesn't see that a smooth one's
-		// list is empty)
-		const float per_increment =
-		    !kSmoothCore<C> && count_ > 0 && increment != 0 ? 1.f / static_cast<float>(increment) : 0.f;
+		// For an edge's place in a restart's step: 1 / increment, worked out with the master's (the increment is the
+		// slave's the constructor was given)
+		const float per_increment = per_slave_;
 		int32_t from = 0;                // the stretch starts at this sample,
 		uint32_t before = phase;         // its ramp from this phase before it,
 		uint32_t read_before = previous; // and the sample before it was read here
@@ -170,6 +176,7 @@ private:
 	int32_t next_;     ///< The next restart's sample, or kNone
 	Argon<uint32_t> correction_{0u};
 	uint32_t master_increment_;
+	float per_slave_ = 0.f; ///< 1 / the slave's increment (0 if it's 0), for band_limit(): set only if it'll restart
 };
 
 /// Hard sync: every time the warper's phase wraps, its oscillator's phase restarts from 0.

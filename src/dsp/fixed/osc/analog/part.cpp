@@ -28,6 +28,16 @@ namespace deluge::dsp::fixed::analog {
 // Named rather than anonymous: the DSP library is a unity build
 namespace part_internal {
 
+/// 1 / n for each block length n up to kMaxBlock, the same as dividing (a constant expression divides exactly as the
+/// VFP does): a load, where the VFP's divide takes about 15 cycles and holds up whatever comes after it. (0 for n = 0)
+constexpr std::array<float, kMaxBlock + 1> kPerN = [] {
+	std::array<float, kMaxBlock + 1> per_n{};
+	for (size_t n = 1; n <= kMaxBlock; n++) {
+		per_n[n] = 1.f / static_cast<float>(n);
+	}
+	return per_n;
+}();
+
 /// Whether @p setup is to be rendered at all this block
 [[gnu::always_inline]] inline bool sounding(const OscillatorSetup* setup) {
 	return setup != nullptr && setup->state != nullptr && !setup->gain.is_zero();
@@ -84,7 +94,9 @@ template <OscillatorCore C, bool kAdd>
 	case WarpType::FM: {
 		const FmWarp::Core::Coeffs sine = FmWarp::Core::coeffs(warper.params); // once, for the sine and its slew
 		const uint32_t increment = FmWarp::increment(setup.increment, warper.params);
-		FmWarp::render(sine, warper.params, increment, n, per_n, *warper.state, scratch.offsets.data());
+		const Argon<float> depths = FmWarp::depths(warper.params);
+		FmWarp::render(sine, scalar_lane<0>(depths), scalar_lane<1>(depths), increment, n, per_n, *warper.state,
+		               scratch.offsets.data());
 		with_core(setup.model, [&]<class C>() {
 			if constexpr (kSmoothCore<C>) {
 				write.template operator()<C>(StoredOffsets{scratch.offsets.data()});
@@ -141,7 +153,7 @@ void render_part(const std::array<const OscillatorSetup*, 2>& oscillators, const
                  Buffer out, Output output, Scratch& scratch) {
 	using namespace part_internal;
 	const auto n = static_cast<int32_t>(out.size());
-	const float per_n = 1.f / static_cast<float>(n);
+	const float per_n = kPerN[n];
 	int32_t* raw = raw_view(out).data();
 	bool add = output == Output::ADD; // the first pair to write overwrites, unless the output's to be added to
 	for (const size_t pair : {size_t{0}, size_t{1}}) {
