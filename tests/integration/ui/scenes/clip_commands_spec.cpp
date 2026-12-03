@@ -31,6 +31,7 @@
 #include "cppspec.hpp"
 
 #include <format>
+#include <initializer_list>
 #include <string>
 #include <vector>
 
@@ -113,6 +114,36 @@ struct Routed {
 	Routed(const Routed&) = delete;
 	Routed& operator=(const Routed&) = delete;
 };
+
+/// @brief The horizontal encoder pressed and let go until the clip is longer than @p length, at most three times: the
+///        first press zooms to the whole clip when it is not shown whole; the next doubles it.
+void press_until_doubled(ne::TwinRun& run, int32_t length) {
+	for (int32_t i = 0; i < 3 && getCurrentInstrumentClip()->loopLength() == length; ++i) {
+		run.feed({Step::press(ButtonId::XEnc, true), Step::press(ButtonId::XEnc, false)});
+	}
+}
+
+/// @brief The kit's rows' colour offsets, bottom to top, then the song.
+std::string row_colours_and_song() {
+	std::string out = "colours=";
+	for (const NoteRow& row : getCurrentInstrumentClip()->noteRows) {
+		out += std::format("{} ", row.colourOffset());
+	}
+	return out + "| " + ne::model_digest();
+}
+
+/// @brief What the quantize release leaves: quantize's bit, the held auditions and the song.
+std::string quantize_and_song() {
+	return std::format("quantize={} held={} | {}", (currentUIMode & UI_MODE_QUANTIZE) != 0,
+	                   deluge::gui::ui::note_edit::auditioned_count(), ne::model_digest());
+}
+
+/// @brief The velocity shortcut pad: the automation view's note editor, from an audition.
+constexpr uint8_t kShortcutX = 15;
+constexpr uint8_t kShortcutY = 1;
+/// @brief The automation overview's pad for the low-pass filter's frequency, a synth's param.
+constexpr uint8_t kLpfX = 8;
+constexpr uint8_t kLpfY = 7;
 
 } // namespace
 
@@ -203,9 +234,7 @@ describe clip_commands_group("scenes::bind ClipCommands, the host's port over th
 		const int32_t length = getCurrentInstrumentClip()->loopLength();
 		const int32_t steps = ne::undo_steps();
 		// the first press zooms to the whole clip when it is not shown whole; the next doubles it
-		while (getCurrentInstrumentClip()->loopLength() == length) {
-			run.feed({Step::press(ButtonId::XEnc, true), Step::press(ButtonId::XEnc, false)});
-		}
+		press_until_doubled(run, length);
 		const std::string legacy = ne::model_digest();
 
 		run.begin({Step::press(ButtonId::Shift, true)});
@@ -273,6 +302,92 @@ describe clip_commands_group("scenes::bind ClipCommands, the host's port over th
 		expect(fake.calls).to_equal(std::vector<std::string>{
 		    "save_kit_row " + deluge::ui::scenes::spec::describe(project::RowTarget{row})});
 		expect(guest_top()).to_equal(std::string{"closed"});
+	});
+
+	it("shifts a held kit row's colour from the automation view as the clip view's SHIFT turn does", _ {
+		ne::TwinRun run{ne::SongKind::KIT};
+		const std::initializer_list<Step> gesture{Step::pad(kAudition, 1, true), Step::press(ButtonId::Shift, true),
+		                                          Step::turn(EncoderRole::Vertical, 5)};
+		run.begin();
+		const std::string before = row_colours_and_song();
+		run.feed(gesture);
+		const std::string legacy = row_colours_and_song();
+
+		run.rig.start = ne::Start::AUTOMATION;
+		run.begin(gesture);
+
+		expect(legacy).not_().to_equal(before);
+		expect(row_colours_and_song()).to_equal(legacy);
+	});
+
+	it("arms and lets go a kit row's mute learn from the automation view as the clip view's mute pad does", _ {
+		ne::TwinRun run{ne::SongKind::KIT};
+		run.begin({Step::press(ButtonId::Learn, true), Step::pad(kMute, 2, true)});
+		const std::string legacy_on = learning_mute_of(2);
+		run.feed({Step::pad(kMute, 2, false)});
+		const std::string legacy_off = learning_mute_of(2);
+
+		run.rig.start = ne::Start::AUTOMATION;
+		run.begin({Step::press(ButtonId::Learn, true), Step::pad(kMute, 2, true)});
+		const std::string automation_on = learning_mute_of(2);
+		run.feed({Step::pad(kMute, 2, false)});
+
+		expect(legacy_on).to_contain(std::string{"mute_of_row=true"});
+		expect(automation_on).to_equal(legacy_on);
+		expect(learning_mute_of(2)).to_equal(legacy_off);
+	});
+
+	it("arms and lets go a kit row's input learn from the automation view as the clip view's audition pad does", _ {
+		ne::TwinRun run{ne::SongKind::KIT};
+		run.begin({Step::press(ButtonId::Learn, true), Step::pad(kAudition, 1, true)});
+		const std::string legacy_on = learning_input_of(1);
+		run.feed({Step::pad(kAudition, 1, false)});
+		const std::string legacy_off = learning_input_of(1);
+
+		run.rig.start = ne::Start::AUTOMATION;
+		run.begin({Step::press(ButtonId::Learn, true), Step::pad(kAudition, 1, true)});
+		const std::string automation_on = learning_input_of(1);
+		run.feed({Step::pad(kAudition, 1, false)});
+
+		expect(legacy_on).to_contain(std::string{"input_of_row=true"});
+		expect(automation_on).to_equal(legacy_on);
+		expect(learning_input_of(1)).to_equal(legacy_off);
+	});
+
+	it("ends quantize when the audition is let go in the automation note editor as in the clip view", _ {
+		const QuantizeOn quantize;
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin({Step::pad(kAudition, kRow, true), Step::turn(EncoderRole::Tempo, 1)});
+		run.feed({Step::pad(kAudition, kRow, false)});
+		const std::string legacy = quantize_and_song();
+
+		// the velocity shortcut takes the held audition into the automation view's note editor
+		run.begin({Step::pad(kAudition, kRow, true), Step::turn(EncoderRole::Tempo, 1),
+		           Step::pad(kShortcutX, kShortcutY, true), Step::pad(kShortcutX, kShortcutY, false)});
+		expect(ne::ui_letter(getRootUI())).to_equal('t');
+		expect(automationView.inNoteEditor()).to_be_true();
+		expect(currentUIMode & UI_MODE_QUANTIZE).not_().to_equal(0u);
+		run.feed({Step::pad(kAudition, kRow, false)});
+
+		expect(legacy).to_contain(std::string{"quantize=false held=0"});
+		expect(quantize_and_song()).to_equal(legacy);
+	});
+
+	it("doubles the clip from the automation param editor as the clip view's SHIFT with the encoder's press does", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin({Step::press(ButtonId::Shift, true)});
+		const int32_t length = getCurrentInstrumentClip()->loopLength();
+		press_until_doubled(run, length);
+		const std::string legacy = ne::model_digest();
+
+		run.rig.start = ne::Start::AUTOMATION;
+		run.begin({Step::pad(kLpfX, kLpfY, true), Step::pad(kLpfX, kLpfY, false)});
+		expect(automationView.inAutomationEditor()).to_be_true();
+		run.feed({Step::press(ButtonId::Shift, true)});
+		press_until_doubled(run, length);
+
+		expect(getCurrentInstrumentClip()->loopLength()).to_equal(length * 2);
+		expect(ne::model_digest()).to_equal(legacy);
 	});
 
 	it("records each call as a line on the recording fake", _ {

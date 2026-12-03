@@ -1986,7 +1986,7 @@ ActionResult AutomationView::handleAuditionPadAction(InstrumentClip* instrumentC
 		}
 
 		else if (currentUIMode == UI_MODE_HOLDING_SAVE_BUTTON && velocity) [[unlikely]] {
-			// a kit's pad row with no row has nothing to save
+			// a pitch row (a melodic clip) has no kit row to save
 			if (const project::RowTarget row = views::clip_row_target_at(y);
 			    std::holds_alternative<project::NoteRowAddress>(row)) {
 				(void)deluge::gui::shell_host::save_kit_row(std::get<project::NoteRowAddress>(row));
