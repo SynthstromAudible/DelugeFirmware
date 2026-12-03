@@ -65,9 +65,13 @@ alignas(16) inline constexpr std::array<float, 4> kCosine1{-3.9999687671661377f,
 alignas(16) inline constexpr std::array<float, 4> kCosine3{-3.884941816329956f, 146.91464233398438f,
                                                            -409.2262268066406f, 0.f};
 
-/// β for a block: its shape's mean, 0 to 1 across the knob
-[[gnu::always_inline]] inline float beta_of(BlockParams::Ramp shape) {
-	return std::min(std::abs((shape.start + shape.end) * 0.5f), 1.f);
+/// A block's middles (BlockParams::middles()) as the sines take them, each to 0 to 1: lane 2 is β, its shape's size,
+/// and lane 1 SineCore's colour, which goes one way (below 0 the plain sine), so clamped rather than its size. As a
+/// vector, not by std::min or std::clamp, which wait on the VFP's flags (vmrs)
+[[gnu::always_inline]] inline Argon<float> magnitudes(const BlockParams& params) {
+	const Argon<float> middles = params.middles();
+	const Argon<uint32_t> colour{0u, ~0u, 0u, 0u};
+	return colour.BitwiseSelect(middles, middles.Absolute()).Max(Argon<float>{0.f}).Min(Argon<float>{1.f});
 }
 
 /// The warp's m for feedback β is kWarpScale · β / (1 − kWarpPole · β), fitted to Kepler's solution (see the file's
@@ -86,8 +90,8 @@ alignas(16) inline constexpr std::array<float, 4> kWarpRow{2.f * kWarpScale, 4.f
 /// 15 cycles, and holds up whatever comes after it, every block, for every unit
 [[gnu::always_inline]] inline void store_warp_row(float* row, float beta) {
 	const Argon<float> denominator{1.f - (kWarpPole * beta)};
-	Argon<float> inverse = denominator.ReciprocalEstimate();
-	inverse = inverse * denominator.ReciprocalStep(inverse);
+	Argon<float> inverse = reciprocal_estimate(denominator);
+	inverse = inverse * reciprocal_step(denominator, inverse);
 	(Argon<float>::Load(kWarpRow.data()) * (inverse * beta)).StoreTo(row);
 }
 
@@ -106,8 +110,8 @@ template <class V>
 	// 1 / d: NEON's estimate is good to about 1 part in 256 (and a staircase: it's a table lookup), and one Newton step
 	// squares that relative error, to about 2e-5. w is at most ½, so its error is at most about 1e-5 (5e-6 of a cycle),
 	// which moves the cosine (slope π) by about 3e-5: −90 dB, far inside the warp's own distance from the exact wave
-	const V estimate = denominator.ReciprocalEstimate();
-	return (numerator * estimate) * denominator.ReciprocalStep(estimate);
+	const V estimate = reciprocal_estimate(denominator);
+	return (numerator * estimate) * reciprocal_step(denominator, estimate);
 }
 
 /// @p size with the sign of @p turns
@@ -125,12 +129,18 @@ struct FeedbackSineCore {
 
 	struct Coeffs {
 		ConstantRows<1> rows; ///< What evaluate() reads: the warp (sine_internal::store_warp_row())
+		/// steepest(), for a warp that bounds how fast it moves its target. (Also what keeps a Coeffs past 16 bytes:
+		/// GCC copies one of exactly 16 through the core registers, twice over, every time one's worked out)
+		float steepest;
 	};
 
 	static Coeffs coeffs(const BlockParams& params) {
 		using namespace sine_internal;
 		Coeffs coeffs; // all written
-		store_warp_row(coeffs.rows.data(), beta_of(params.shape));
+		store_warp_row(coeffs.rows.data(), scalar_lane<2>(magnitudes(params)));
+		// The warp's slope at the zero crossing, 1 + m, where it's steepest: m read back from its row ({2m, 4m, ...}),
+		// so the division isn't done again
+		coeffs.steepest = 1.f + (0.5f * coeffs.rows[0]);
 		return coeffs;
 	}
 
@@ -152,10 +162,9 @@ struct FeedbackSineCore {
 		return none;
 	}
 
-	/// The steepest the wave gets with @p coeffs, as its slope over the plain sine's steepest (2π a cycle): the warp's
-	/// slope at the zero crossing, 1 + m, where it's steepest. m read back from the warp's row ({2m, 4m, ...}), so the
-	/// division isn't done again. For a warp that bounds how fast it moves its target (FmWarp::slew())
-	static float steepest(const Coeffs& coeffs) { return 1.f + (0.5f * coeffs.rows[0]); }
+	/// The steepest the wave gets with @p coeffs, as its slope over the plain sine's steepest (2π a cycle). For a warp
+	/// that bounds how fast it moves its target (FmWarp::slew())
+	static float steepest(const Coeffs& coeffs) { return coeffs.steepest; }
 };
 static_assert(OscillatorCore<FeedbackSineCore>);
 
@@ -185,7 +194,8 @@ struct SineCore {
 	/// cycles each and hold up what comes after
 	static Coeffs coeffs(const BlockParams& params) {
 		using namespace sine_internal;
-		const float c = std::clamp((params.colour.start + params.colour.end) * 0.5f, 0.f, 1.f);
+		const Argon<float> magnitude = magnitudes(params);
+		const float c = scalar_lane<1>(magnitude);
 		// The level, back to the plain sine's RMS: E[((1 − c) sin + c sin³)²] is ½ − c/4 + c²/16 (from the ½, ⅜ and
 		// 5/16 of sin², sin⁴ and sin⁶), so the scale is (1 − c/2 + c²/8)^−½: here as 1 + c·S(c), S fitted (within
 		// 1e-4, and exact at c = 0)
@@ -194,7 +204,7 @@ struct SineCore {
 		const float third = 0.25f * c * scale;
 		const float first = scale - third;
 		Coeffs coeffs; // all written
-		store_warp_row(coeffs.rows.data(), beta_of(params.shape));
+		store_warp_row(coeffs.rows.data(), scalar_lane<2>(magnitude));
 		(Argon<float>::Load(kCosine1.data()) * first)
 		    .MultiplyAdd(Argon<float>::Load(kCosine3.data()), third)
 		    .StoreTo(coeffs.rows.data() + 4);

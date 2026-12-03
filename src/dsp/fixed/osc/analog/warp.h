@@ -16,7 +16,7 @@
  */
 #pragma once
 
-#include <algorithm>
+#include <argon.hpp>
 #include <cstdint>
 
 /// @file
@@ -37,13 +37,20 @@
 namespace deluge::dsp::fixed::analog {
 
 /// @p increment times @p ratio (a warper's timbre: a pitch as a ratio of its oscillator's). Kept below Nyquist an
-/// octave at a time, so it stays in tune with what it follows
+/// octave at a time, so it stays in tune with what it follows.
+///
+/// In NEON, with no float compares: each would wait on the VFP's flags (vmrs), which holds the A9 up, and this is
+/// worked out every block for every warper. Halving the product until it's below 2^31 is exact, so it's the same as
+/// capping its exponent at 2^30's, done on its bits
 [[gnu::always_inline]] inline uint32_t ratio_increment(uint32_t increment, float ratio) {
-	float ratioed = static_cast<float>(increment) * std::max(ratio, 0.f);
-	while (ratioed >= 0x1p31f) {
-		ratioed *= 0.5f;
-	}
-	return static_cast<uint32_t>(ratioed);
+	const Argon<float> ratioed =
+	    Argon<uint32_t>{increment}.ConvertTo<float>() * Argon<float>{ratio}.Max(Argon<float>{0.f});
+	const Argon<uint32_t> bits = ratioed.As<uint32_t>();
+	constexpr uint32_t kHalfNyquist = 127 + 30; // 2^30's biased exponent
+	const Argon<uint32_t> octaves = bits.ShiftRight<23>().SubtractSaturate(Argon<uint32_t>{kHalfNyquist});
+	Argon<uint32_t> kept = // (not const: GetLane() needs it so)
+	    (bits - octaves.ShiftLeft<23>()).As<float>().ConvertTo<uint32_t>();
+	return kept.GetLane<0>();
 }
 
 } // namespace deluge::dsp::fixed::analog

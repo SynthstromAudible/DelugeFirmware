@@ -73,10 +73,15 @@ struct SquareCore {
 	/// Once a block, for every square of every voice: so without a divide, a square root (reciprocal_root()) or a
 	/// floor, which is a library call
 	static Coeffs coeffs(const BlockParams& params) {
-		const float width =
-		    0.5f + (std::clamp((params.timbre.start + params.timbre.end) * 0.5f, -1.f, 1.f) * kMaxSwing);
+		// The block's timbre and colour at its middle, to ±1, as a vector, not by float compares, which wait on the
+		// VFP's flags (vmrs). Only the two it uses (BlockParams::middles() less shape): with all three, GCC's registers
+		// in the synced square's loop come out an instruction worse
+		const Argon<float> ramps = Argon<float>::Load(&params.timbre.start); // timbre's start and end, colour's
+		const ArgonHalf<float> middles =
+		    (ramps.GetLow().PairwiseAdd(ramps.GetHigh()) * 0.5f).Max(ArgonHalf<float>{-1.f}).Min(ArgonHalf<float>{1.f});
+		const float width = 0.5f + (scalar_lane<0>(middles) * kMaxSwing);
 		const float dc = (2.f * width) - 1.f;
-		const float body = std::clamp((params.colour.start + params.colour.end) * 0.5f, -1.f, 1.f) * kMaxBody;
+		const float body = scalar_lane<1>(middles) * kMaxBody;
 		// The bump's own phase, s = 2 · wrap(φ + kPeak − width / 2) − 1: its fundamental peaks where the pulse's high
 		// part is halfway. At φ = 0 it's `start` of the way through its cycle: between 0.275 and 0.725
 		const float start = kPeak - (0.5f * width);
@@ -94,7 +99,8 @@ struct SquareCore {
 		const float pulse = 1.f - (dc * dc);
 		const float power = pulse + (2.f * body * cross) + (body * body * kBumpPower);
 		// √(pulse / power), as pulse / √(pulse · power)
-		const float scale = std::min(pulse * reciprocal_root(pulse * power), kMaxBoost);
+		const float scale =
+		    scalar_lane<0>(Argon<float>{pulse * reciprocal_root(pulse * power)}.Min(Argon<float>{kMaxBoost}));
 		return {.width = static_cast<uint32_t>(width * 0x1p32f),
 		        // start + ½, wrapped: in integers, where the wrap is free
 		        .bump_offset = static_cast<uint32_t>(start * 0x1p32f) + 0x80000000u,

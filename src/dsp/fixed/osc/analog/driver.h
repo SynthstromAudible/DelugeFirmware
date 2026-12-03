@@ -16,6 +16,7 @@
  */
 #pragma once
 
+#include "dsp/core/neon_estimates.h"
 #include "dsp/fixed/osc/analog/core.h"
 #include "dsp/fixed/osc/analog/state.h"
 #include "util/fixedpoint.h"
@@ -23,6 +24,7 @@
 #include <algorithm>
 #include <argon.hpp>
 #include <array>
+#include <bit>
 #include <cstdint>
 #include <type_traits>
 
@@ -108,23 +110,37 @@ struct Crossing {
 };
 
 /// The step from @p prev to @p now, tested for @p edge. Forward the edge is crossed if it's in (prev, now], backward
-/// if it's in (now, prev]
-[[gnu::always_inline]] inline Crossing crossing(uint32_t prev, uint32_t now, uint32_t edge) {
+/// if it's in (now, prev]. @p per_distance is 1 / the step's size (reciprocals())
+[[gnu::always_inline]] inline Crossing crossing(uint32_t prev, uint32_t now, uint32_t edge, float per_distance) {
 	const auto step = static_cast<int32_t>(now - prev);
 	const bool forward = step > 0;
 	const uint32_t distance = forward ? static_cast<uint32_t>(step) : 0u - static_cast<uint32_t>(step);
 	const uint32_t gate = forward ? now - edge : prev - edge;
 	const uint32_t past = forward ? now - edge : edge - now;
-	const float t = distance != 0 ? std::min(static_cast<float>(past) / static_cast<float>(distance), 1.f) : 0.f;
+	const float t = distance != 0 ? std::min(static_cast<float>(past) * per_distance, 1.f) : 0.f;
 	return {.crossed = distance != 0 && gate < distance, .forward = forward, .t = t, .distance = distance};
 }
 
-/// The reciprocal for_each_crossing() estimates with: 2^32 / @p increment, rounded down a little so its estimates never
-/// overshoot: by 1e-5, where its float arithmetic (four roundings, each within 6e-8) could raise it by less than 3e-7.
-/// One float-to-integer move, so once a block, not per crossing
-[[gnu::always_inline]] inline uint32_t per_increment_estimate(uint32_t increment) {
-	const float reciprocal = 1.f / static_cast<float>(increment);
-	return static_cast<uint32_t>(std::min(reciprocal * 0x1p32f * 0.99999f, 0x1p32f - 256.f));
+/// 1 / @p a and 1 / @p b, in lanes 0 and 1, each within about 3e-7: NEON's estimate and two Newton steps, side by
+/// side. The VFP's divide takes about 15 cycles and holds up whatever comes after it
+[[gnu::always_inline]] inline Argon<float> reciprocals(uint32_t a, uint32_t b) {
+	Argon<uint32_t> values{a}; // (b set as a lane: built from 4 scalars, it goes through the stack)
+	values.GetLane<1>() = b;
+	return neon::reciprocal<2>(values.ConvertTo<float>());
+}
+
+/// The reciprocal for_each_crossing() estimates with: 2^32 / increment, from @p reciprocal's lane 0, 1 / increment,
+/// rounded down a little so its estimates never overshoot: by 1e-5, where the reciprocal (reciprocals(), within 3e-7)
+/// and the arithmetic here (two roundings, each within 6e-8) could raise it by less than 5e-7. In NEON, with one move
+/// to the core registers at the end (which stalls the A9), so once a block, not per crossing
+[[gnu::always_inline]] inline uint32_t per_increment_estimate(Argon<float> reciprocal) {
+	Argon<uint32_t> estimate = // (not const: GetLane() needs it so)
+	    (reciprocal * (0x1p32f * 0.99999f)).Min(Argon<float>{0x1p32f - 256.f}).ConvertTo<uint32_t>();
+	return estimate.GetLane<0>();
+}
+/// The same for @p increment
+inline uint32_t per_increment_estimate(uint32_t increment) {
+	return per_increment_estimate(reciprocals(increment, 1u));
 }
 
 /// Call @p f(k, past) for each sample k of an @p n sample block whose phase is the first past a crossing of @p edge,
@@ -172,11 +188,17 @@ template <typename F>
 	if (increment == 0) {
 		return;
 	}
-	const float reciprocal = 1.f / static_cast<float>(increment);
-	// 2^32 / increment, rounded down a little so the integer estimates in for_each_crossing never overshoot
-	const uint32_t per_increment = per_increment_estimate(increment);
+	// Sample 0's step, its size for its crossings' place in it (crossing()), and the increment's for the rest's
+	// (and for_each_crossing()'s estimate): the two reciprocals together
+	const uint32_t now = phase + increment;
+	const auto first_step = static_cast<int32_t>(now - previous);
+	const Argon<float> per = reciprocals(increment, first_step > 0 ? static_cast<uint32_t>(first_step)
+	                                                               : 0u - static_cast<uint32_t>(first_step));
+	const float reciprocal = scalar_lane<0>(per);
+	const float per_distance = scalar_lane<1>(per);
+	const uint32_t per_increment = per_increment_estimate(per);
 	for (const Edge& edge : edges) {
-		const Crossing step = crossing(previous, phase + increment, edge.phase);
+		const Crossing step = crossing(previous, now, edge.phase, per_distance);
 		if (step.crossed) {
 			// Going backwards the sample before the crossing has the value after the edge
 			to.blep(first - 1, step.t, step.forward ? edge.jump : -edge.jump);
@@ -203,7 +225,7 @@ template <typename F>
 	}
 	const uint32_t past = is_forward ? now - edge.phase : edge.phase - now;
 	// How far past the edge, as a share of the step: by a refined reciprocal estimate, not a divide
-	Argon<float> per_distance = Argon<float>{static_cast<float>(distance)}.ReciprocalEstimateRefine(1);
+	Argon<float> per_distance = neon::reciprocal<1>(Argon<float>{static_cast<float>(distance)});
 	const float t = std::min(static_cast<float>(past) * per_distance.GetLane<0>(), 1.f);
 	// Going backwards the sample before the crossing has the value after the edge
 	to.blep(k - 1, t, is_forward ? edge.jump : -edge.jump);
@@ -239,9 +261,7 @@ template <typename F>
 	};
 	const Argon<float> speeds{speed32(forward), speed32(backward), 1.f, 1.f};
 	Argon<uint32_t> pers = // (not const: GetLane() needs it so)
-	    (speeds.ReciprocalEstimateRefine(2) * (0.999f * 0x1p32f))
-	        .Min(Argon<float>{0x1p32f - 256.f})
-	        .ConvertTo<uint32_t>();
+	    (neon::reciprocal<2>(speeds) * (0.999f * 0x1p32f)).Min(Argon<float>{0x1p32f - 256.f}).ConvertTo<uint32_t>();
 	const uint32_t per_forward = pers.GetLane<0>();
 	const uint32_t per_backward = backward > 0 ? pers.GetLane<1>() : 0u;
 	auto steps_for = [](uint32_t distance, uint32_t per_step) { return multiply_u32xu32_rshift32(distance, per_step); };
@@ -281,17 +301,31 @@ template <typename F>
 /// A value ramped across a block, handed out a vector at a time as a unit streams (a warper's depth): sample k's is
 /// start + (k + 1) · (end − start) / n
 struct StreamedRamp {
+	/// From where it starts and ends, @p ends' lanes 0 and 1 (RingWarp's: worked out in NEON, so the ramp is too)
+	/// @param per_n 1 / the block's length
+	StreamedRamp(Argon<float> ends, float per_n) {
+		const Argon<float> start{ends.GetLane<0>()};
+		const Argon<float> per_sample = (Argon<float>{ends.GetLane<1>()} - start) * per_n;
+		lanes = start.MultiplyAdd(Argon<float>{1.f, 2.f, 3.f, 4.f}, per_sample);
+		Argon<uint32_t> bits = (per_sample * 4.f).As<uint32_t>(); // (not const: GetLane() needs it so)
+		step = bits.GetLane<0>();
+	}
+	/// From where it starts and ends as floats (FmWarp's: see FmWarp::render())
 	/// @param per_n 1 / the block's length
 	StreamedRamp(float start, float end, float per_n) {
 		const float per_sample = (end - start) * per_n;
 		lanes = Argon<float>{start}.MultiplyAdd(Argon<float>{1.f, 2.f, 3.f, 4.f}, per_sample);
-		step = per_sample * 4.f;
+		uint32_t bits = std::bit_cast<uint32_t>(per_sample * 4.f);
+#if defined(__arm__)
+		asm("" : "+r"(bits)); // bits from here on, in a core register (see `step`)
+#endif
+		step = bits;
 	}
 	/// The values for the next 4 or 8 samples (@p V), and on past them. (The step broadcast where it's used,
 	/// splat_here(), so the loop holds no register for it)
 	template <class V>
 	[[gnu::always_inline]] V next() {
-		const Argon<float> by = splat_here(step); // once: each splat_here() is an instruction
+		const Argon<float> by = splat_here(step).As<float>(); // once: each splat_here() is an instruction
 		if constexpr (std::is_same_v<V, Argon<float>>) {
 			const V now = lanes;
 			lanes = lanes + by;
@@ -304,7 +338,10 @@ struct StreamedRamp {
 		}
 	}
 	Argon<float> lanes;
-	float step;
+	/// The step a vector, as its bits in a core register for splat_here(), moved there once: each move from a VFP or
+	/// NEON register stalls the A9. Held as a float, GCC kept it in a VFP register as well and moved it again after the
+	/// loop. (Either constructor's way in the other's warp costs that warp's loop a register copy or more: llvm-mca)
+	uint32_t step;
 };
 
 /// A unit rendered a vector at a time, one sample late: next() renders the next 4 or 8 output samples, the held one

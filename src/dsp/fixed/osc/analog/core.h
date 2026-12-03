@@ -16,6 +16,7 @@
  */
 #pragma once
 
+#include "dsp/core/neon_estimates.h"
 #include <argon.hpp>
 #include <array>
 #include <bit>
@@ -110,9 +111,13 @@ struct Pair {
 	}
 	[[nodiscard]] Pair Absolute() const { return {a.Absolute(), b.Absolute()}; }
 	/// 1 / this, to about 8 bits (refine with ReciprocalStep())
-	[[nodiscard]] Pair ReciprocalEstimate() const { return {a.ReciprocalEstimate(), b.ReciprocalEstimate()}; }
+	[[nodiscard]] Pair ReciprocalEstimate() const {
+		return {neon::reciprocal_estimate(a), neon::reciprocal_estimate(b)};
+	}
 	/// 2 − this · y: a Newton step for a reciprocal estimate y of this, as estimate · ReciprocalStep(estimate)
-	[[nodiscard]] Pair ReciprocalStep(Pair y) const { return {a.ReciprocalStep(y.a), b.ReciprocalStep(y.b)}; }
+	[[nodiscard]] Pair ReciprocalStep(Pair y) const {
+		return {neon::reciprocal_step(a, y.a), neon::reciprocal_step(b, y.b)};
+	}
 	[[nodiscard]] Pair Min(Pair y) const { return {a.Min(y.a), b.Min(y.b)}; }
 	[[nodiscard]] Pair Max(Pair y) const { return {a.Max(y.a), b.Max(y.b)}; }
 
@@ -151,6 +156,19 @@ using Vec4 = Argon<T>;
 template <class T>
 using Vec8 = Pair<Argon<T>>;
 
+/// NEON's reciprocal estimate and its Newton step (dsp/core/neon_estimates.h: the A9's in a host build too) on 4
+/// samples or 8, for a core's code written for either
+using neon::reciprocal_estimate;
+using neon::reciprocal_step;
+template <class A>
+[[gnu::always_inline]] inline Pair<A> reciprocal_estimate(const Pair<A>& x) {
+	return x.ReciprocalEstimate();
+}
+template <class A>
+[[gnu::always_inline]] inline Pair<A> reciprocal_step(const Pair<A>& x, const Pair<A>& y) {
+	return x.ReciprocalStep(y);
+}
+
 namespace core_internal {
 template <class V, class T>
 struct Rebind;
@@ -187,7 +205,21 @@ struct BlockParams {
 	Ramp timbre;
 	Ramp colour;
 	Ramp shape;
+
+	/// The block's params at its middle, where a core takes them: {timbre, colour, shape, shape}, as one vector, so a
+	/// core's coeffs() clamps them with NEON's min and max. A float compare (std::min, std::clamp) has to wait for the
+	/// VFP's flags (vmrs), which holds the A9 up, and a core would have several every block
+	[[nodiscard]] Argon<float> middles() const {
+		const Argon<float> timbre_colour = Argon<float>::Load(&timbre.start);
+		const ArgonHalf<float> shapes = ArgonHalf<float>::Load(&shape.start);
+		const Argon<float> sums{timbre_colour.GetLow().PairwiseAdd(timbre_colour.GetHigh()),
+		                        shapes.PairwiseAdd(shapes)};
+		return sums * 0.5f;
+	}
 };
+// middles() reads the ramps as consecutive floats, each its start then its end
+static_assert(sizeof(BlockParams) == 6 * sizeof(float) && offsetof(BlockParams, colour) == 2 * sizeof(float)
+              && offsetof(BlockParams, shape) == 4 * sizeof(float));
 
 /// What a core reads for 4 consecutive samples (@p V Vec4<float>) or 8 (Vec8<float>): the phase each is read at. (The
 /// params aren't here: a core takes them once a block, as its Coeffs)
@@ -251,8 +283,36 @@ template <class U>
 /// core's coeffs(), every block for every oscillator: the VFP's own divide and square root take about 15 cycles each
 /// and hold up whatever comes after
 [[gnu::always_inline]] inline float reciprocal_root(float x) {
-	Argon<float> root = Argon<float>{x}.ReciprocalSqrtEstimateRefine(1);
+	Argon<float> root = neon::reciprocal_sqrt<1>(Argon<float>{x});
 	return root.GetLane<0>();
+}
+
+/// Lane @p kLane of @p half as a float: for per-block arithmetic on floats that starts as a vector (a core's params,
+/// BlockParams::middles(), clamped with NEON's min and max). GCC takes an odd lane through a core register, which
+/// stalls the A9 (a value moving from the NEON registers to the core ones); an even lane it takes for free, as it's a
+/// VFP register too. So an odd lane is moved to an even one first, by an instruction GCC can't fold back into its own
+/// lane move
+template <size_t kLane>
+requires(kLane < 2)
+[[gnu::always_inline]] inline float scalar_lane(ArgonHalf<float> half) {
+#if defined(__arm__)
+	if constexpr (kLane % 2 != 0) {
+		float32x2_t spread;
+		asm("vdup.32 %P0, %P1[1]" : "=t"(spread) : "w"(static_cast<float32x2_t>(half))); // "t": d0 to d15
+		half = spread;
+	}
+	return half.GetLane<0>();
+#else
+	return half.GetLane<kLane % 2>();
+#endif
+}
+/// The same for a whole vector, lane @p kLane of 4
+/// Pulls a scalar out of the VFP without going through the CPU core.
+/// GCC otherwise uses vmov to and from a core register to go from VFP to NEON
+template <size_t kLane>
+requires(kLane < 4)
+[[gnu::always_inline]] inline float scalar_lane(Argon<float> four) {
+	return scalar_lane<kLane % 2>(kLane < 2 ? four.GetLow() : four.GetHigh());
 }
 
 /// @p four as a vector as wide as @p V: itself, or in both halves

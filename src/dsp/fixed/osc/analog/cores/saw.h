@@ -72,14 +72,18 @@ struct SawCore {
 	};
 
 	static Coeffs coeffs(const BlockParams& params) {
-		const float timbre = timbre_of(params);
+		// The block's timbre to ±1 and shape to 0 to 1, as a vector (BlockParams::middles()), not by float compares,
+		// which wait on the VFP's flags (vmrs). Each is tested for 0 as its ramp's bits (is_zero()), for the same
+		// reason: one that's 0 at its middle but not all block takes the general way, which gives the same there
+		const Argon<float> middles = params.middles().Max(Argon<float>{-1.f, -1.f, 0.f, 0.f}).Min(Argon<float>{1.f});
+		const float timbre = scalar_lane<0>(middles);
 		const float amount = std::abs(timbre);
-		const float bend = shape_of(params);
+		const float bend = scalar_lane<2>(middles);
 		// Worked out as values, the Coeffs made in one go at the end: one made first and filled in has its row zeroed
 		// (a memset) only to be written over
 		float linear = 1.f;
 		float cubic = 0.f;
-		if (bend != 0.f) {
+		if (!params.shape.is_zero()) {
 			// The bent ramp's power over the straight one's (⅓): 3 · E[(b s + c s³)²] = b² + (6/5) bc + (3/7) c²
 			const float b = 1.f + bend;
 			const float c = -bend;
@@ -87,13 +91,14 @@ struct SawCore {
 			linear = b * scale;
 			cubic = c * scale;
 		}
-		const bool copied = amount != 0.f;
+		const bool copied = !params.timbre.is_zero();
 		float copy = 0.f;
 		float scale = 1.f;
 		uint32_t shift = 0;
 		if (copied) {
-			const float size = kSecondSize * std::min(1.f, 4.f * amount);
-			copy = timbre > 0.f ? size : -size;
+			// Its size, given timbre's sign: + for a second drop, − for a second rise
+			const Argon<float> size = (middles.Absolute() * 4.f).Min(Argon<float>{1.f}) * kSecondSize;
+			copy = scalar_lane<0>(Argon<uint32_t>{0x80000000u}.BitwiseSelect(middles, size));
 			const float second = 1.f - (kSweep * amount); // how far through the cycle the second jump is
 			// A saw shifted by w of a cycle correlates with itself 1 − 6w(1 − w), so the sum's power is (1 + c² + 2cρ)
 			// times the saw's (near enough for a bent one too)
@@ -143,15 +148,6 @@ struct SawCore {
 			edges.add({.phase = 0, .jump = drop * (1.f + coeffs.copy)}); // (the copy's drop, if any, on the main one)
 		}
 		return edges;
-	}
-
-private:
-	/// The block's timbre and shape (at its middle), as coeffs() takes them
-	static float timbre_of(const BlockParams& params) {
-		return std::clamp((params.timbre.start + params.timbre.end) * 0.5f, -1.f, 1.f);
-	}
-	static float shape_of(const BlockParams& params) {
-		return std::clamp((params.shape.start + params.shape.end) * 0.5f, 0.f, 1.f);
 	}
 };
 static_assert(OscillatorCore<SawCore>);
