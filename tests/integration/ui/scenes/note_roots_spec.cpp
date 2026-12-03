@@ -330,7 +330,7 @@ describe note_roots_open_menu("openMenu's NoteMode", $ {
 		// `InstrumentClipView::handleNoteEditorEditPadAction` (`instrument_clip_view.cpp`): a note is selected on a kit
 		// row (so `context_for` resolves through the drum arm, not the kit-global-fx one -- `kitGlobalFx` here is
 		// false, exactly as the kit-row shortcut path's own call is), while the clip's OWN `affectEntire` is
-		// independently true. Both facts at once is the case `context.h`'s own note on `affect_entire` names.
+		// independently true. Both facts at once is the case `menu/context.h`'s own note on `affect_entire` names.
 		//
 		// `ctx.affect_entire` must follow the clear, not merely the clip's
 		// own member -- `sequence::Direction::getIndividualNoteRow` reads `clip->affectEntire` LIVE

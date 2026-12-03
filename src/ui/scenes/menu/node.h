@@ -7,7 +7,7 @@
 ///       libraries' param ids and kinds and the UI toolkit's. Nothing here reaches into `gui/`: l10n string ids
 ///       are carried as plain `uint16_t` rather than `l10n::String`, so a caller resolves them
 ///       through whatever string table it likes. `MenuContext` and `MenuState` are forward
-///       declared only -- their definitions belong to later tasks (`context.h`, the interpreter's
+///       declared only -- their definitions belong to later tasks (`menu/context.h`, the interpreter's
 ///       own state) and are never needed to lay out a `Node` tree as data.
 ///
 /// @note `OledFrame`, `UiEvent`, `UiContext` and `Result` are likewise forward declared rather than
@@ -175,7 +175,7 @@ constexpr uint8_t patched_byte(ParamRef p) {
 	return static_cast<uint8_t>(deluge::instruments::classic::flat_index(*p.id));
 }
 
-/// @brief Forward declared only -- see the file-level note. Defined in `context.h` (a later task).
+/// @brief Forward declared only -- see the file-level note. Defined in `menu/context.h` (a later task).
 struct MenuContext;
 } // namespace deluge::ui::scenes::menu
 

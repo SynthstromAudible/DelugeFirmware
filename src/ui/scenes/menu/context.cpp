@@ -17,7 +17,7 @@
 
 /// @file
 /// @brief The port of `SoundEditor::setup`'s context resolution and the common `checkPermissionToBeginSession` rule,
-///        over the song's records and what the view says it opened over (`services::MenuView`). See `context.h`.
+///        over the song's records and what the view says it opened over (`services::MenuView`). See `menu/context.h`.
 ///
 /// **What did NOT come across** (`setup()` is half context resolution, half UI
 /// choreography, and only the first half belongs in `src/ui/scenes`). UI side, not ported:

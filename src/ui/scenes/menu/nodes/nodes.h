@@ -142,12 +142,12 @@ inline constexpr std::span<const Node* const> kHalfPrecisionNodes{kHalfPrecision
 ///
 /// **`note_editor_root` and
 /// `note_row_editor_root` are the thirteenth and fourteenth** (`nodes/note.h`): legacy opens both from a
-/// `currentUIMode` this layer may not read (`context.h`'s own note on `MenuContext::Root`), so -- like `multi_range` --
-/// neither has a `Root` enumerator and neither is named by any submenu literal. Appended after `multi_range` rather
-/// than inserted anywhere earlier so every pre-existing node keeps the id `assign_node_ids`'s pre-order walk already
-/// gave it. The two custom-iterance roots underneath them are reached only through `chain_targets` (their own
-/// `IterancePreset::selectButtonPress()` port) and so do not appear here themselves, exactly as
-/// `arpOctaveModeToNoteModeMenu` and its three relatives do not.
+/// `currentUIMode` this layer may not read (`menu/context.h`'s own note on `MenuContext::Root`), so -- like
+/// `multi_range` -- neither has a `Root` enumerator and neither is named by any submenu literal. Appended after
+/// `multi_range` rather than inserted anywhere earlier so every pre-existing node keeps the id `assign_node_ids`'s
+/// pre-order walk already gave it. The two custom-iterance roots underneath them are reached only through
+/// `chain_targets` (their own `IterancePreset::selectButtonPress()` port) and so do not appear here themselves, exactly
+/// as `arpOctaveModeToNoteModeMenu` and its three relatives do not.
 ///
 /// The menu groups (`groups.h`) follow, for the same reason as `multi_range`: only the horizontal-menu chains reach
 /// them, so without a place here a shortcut could not land on one.

@@ -3,7 +3,12 @@
 /// @file
 /// @brief The automation scene's shared vocabulary: the types its ports and its scene both speak.
 
+#include "project/clip_address.h"
+#include "project/owner_plugin.h"
+#include "project/param_address.h"
+
 #include <cstdint>
+#include <optional>
 
 namespace deluge::ui::scenes::bind {
 
@@ -12,6 +17,18 @@ enum class LaneShape : uint8_t {
 	UNIPOLAR,    ///< 0..128 display, a bar rising from the bottom row
 	BIPOLAR,     ///< 0..128 display, a bar outward from the middle (64)
 	CABLE_DEPTH, ///< -128..128 display, a bar outward from the middle (0)
+};
+
+/// @brief Where a lane owner's params come from.
+enum class ParamSource : uint8_t { SOUND, KIT_ROW, KIT_AFFECT_ENTIRE, MIDI, CV, AUDIO_CLIP, SONG };
+
+/// @brief Whose lanes the scene edits, by model address.
+struct LaneOwner {
+	project::OwnerId owner{};
+	project::OwnerPlugin plugin{project::OwnerPlugin::INSTRUMENT};
+	std::optional<uint32_t> clip_id{}; ///< the clip whose override an instrument or drum owner's lane is
+	ParamSource source = ParamSource::SOUND;
+	bool operator==(const LaneOwner&) const = default;
 };
 
 } // namespace deluge::ui::scenes::bind

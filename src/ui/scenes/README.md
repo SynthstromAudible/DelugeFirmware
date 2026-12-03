@@ -19,7 +19,7 @@ in `website/src/data/generated/menu-tree.json`.
 |---|---|
 | `registry.{h,cpp}` | the application's `SceneRegistry` (`scene_registry()`), the menu singleton (`menu_scene()`), `assigned_node_ids()`, and the boot-wiring record |
 | `l10n_bridge.{h,cpp}`, `ui/scenes/profile.{h,cpp}` | the l10n lookups the shell's profile leaves null, and `scenes::deluge_profile()` that fills them in |
-| `menu/` | the `Node` data model (`node.h`), `MenuContext` (`context.h`), `bindings`, the ten root tables (`menu/nodes/`), the shortcut tables, the validator, the node-id registry, and `MenuScene` with its units |
+| `menu/` | the `Node` data model (`node.h`), `MenuContext` (`menu/context.h`), `bindings`, the ten root tables (`menu/nodes/`), the shortcut tables, the validator, the node-id registry, and `MenuScene` with its units |
 | `bind/` | `deluge_ui_scenes_bind`, its own library: what a node edits (`bind::Target`), read from the model's records and the engines' descriptors; the ports (`bind/ports/`, collected in `bind::Ports`) a scene reads and writes the host through; writes leave as requests |
 | `rename/`, `context_menu/`, `browser/`, `marker/`, `recorder/` | the scenes a menu item opens; each holds its present step beside it: `rename/present.cpp`, `browser/present.cpp`, `marker/present.cpp`, `recorder/present.cpp` and `context_menu/present_window.cpp` |
 | `song_load/`, `save/` | the song load and save browsers, which the views' LOAD and SAVE open over the root, and the save browser's preset, pattern and MIDI device rows (synth, kit, MIDI preset, kit row; melodic, kit and drum pattern; MIDI device definition), which the clip view, the sound menu and the kit rows open; both browse through `browser/core/` (`FileBrowse`, and `FavouritesRow` beside the sample browser's) and hand their work to the `SongLoad`, `SongSave`, `SongPreview` and `PresetSave` ports |
@@ -182,7 +182,7 @@ other field stays identical to the shell's copy.
 `MenuScene::roots()` and indexed by `MenuContext::Root`. Each table carries a
 `| node | legacy global | legacy class | kind |` comment naming where every node came from.
 
-`MenuContext` (`context.h`) is everything a node needs to know about what it edits; `context_for`
+`MenuContext` (`menu/context.h`) is everything a node needs to know about what it edits; `context_for`
 resolves one from the song and the view, so UI facts arrive as arguments (`is_session_view`,
 `session_or_arranger_root`, …) rather than as reads of `getRootUI()`. `menu::bindings` is the only
 place the menu reads and writes: a node's `Binding` is a `bind::Target` or a `get`/`set` pair, and
