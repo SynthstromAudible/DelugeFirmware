@@ -237,8 +237,7 @@ void hold_display_row(uint8_t y, RowHold how) {
 }
 
 /// @return The pad row melodic @p clip draws @p pitch on, scrolled: its own, or for an accidental hidden in a
-/// scale-mode
-///         clip, the in-scale row it is drawn on (below it in a sharp key, above it in a flat one).
+///         scale-mode clip, the in-scale row it is drawn on (below it in a sharp key, above it in a flat one).
 [[nodiscard]] int32_t pitch_display_y(InstrumentClip& clip, int32_t pitch) {
 	const int32_t shown = clip.isScaleModeClip()
 	                          ? deluge::music::SpelledKey{currentSong->project.scale.key}.display_anchor(pitch)
