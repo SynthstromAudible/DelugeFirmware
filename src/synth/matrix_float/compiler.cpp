@@ -94,6 +94,8 @@ void put(Program::Pass& pass, std::size_t at, const Cable& cable, uint8_t target
 	pass.polarity[at] = cable.polarity;
 	pass.invert[at] = cable.invert;
 	pass.bipolar[at] = native_bipolar(cable.source);
+	pass.bipolar_shaped[at] =
+	    cable.polarity == Polarity::BIPOLAR || (cable.polarity == Polarity::AS_IS && native_bipolar(cable.source));
 	pass.exponent[at] = curve_exponent(cable.curve);
 }
 

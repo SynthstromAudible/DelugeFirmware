@@ -43,7 +43,15 @@ void evaluate(const Program& program, ModScope scope, const Sources& sources, st
 	}
 	for (std::size_t c = pass.num_depth; c < pass.num_depth + pass.num_param; ++c) {
 		const uint8_t d = pass.target[c];
-		m[d] = m[d] + ((depth[pass.slot[c]] * program.span[d]) * shaped(c));
+		const f32 s = shaped(c);
+		const f32 dc = depth[pass.slot[c]];
+		if (program.dests[d].space.kind == ModSpace::SCALE) {
+			// A factor; (depth·s) + (1 − depth) is s exactly at depth 1
+			m[d] = m[d] * (pass.bipolar_shaped[c] ? 1.f + (dc * s) : (dc * s) + (1.f - dc));
+		}
+		else {
+			m[d] = m[d] + ((dc * program.span[d]) * s);
+		}
 	}
 	for (std::size_t k = 0; k < pass.num_cabled; ++k) {
 		const uint8_t d = pass.cabled[k];

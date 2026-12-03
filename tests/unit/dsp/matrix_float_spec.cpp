@@ -82,6 +82,43 @@ std::array<f32, 16> depth_at(std::size_t slot, f32 d) {
 
 } // namespace
 
+namespace {
+/// One cable onto a SCALE destination: its source, its depth, the source's value, its curve, its polarity.
+struct ScaleCable {
+	Source source;
+	f32 depth;
+	f32 value;
+	f32 curve = 0.f;
+	Polarity polarity = Polarity::AS_IS;
+};
+/// A SCALE destination (0 to 1) at @p base with @p cables, each on its own slot.
+f32 eval_scale(f32 base, std::vector<ScaleCable> cables) {
+	const std::array<mf::Destination, 1> dests{
+	    {{.id = 0x11A, .space = {.kind = ModSpace::SCALE, .min = 0.f, .max = 1.f}, .scope = ModScope::PART}}};
+	std::vector<Cable> cs;
+	mf::Sources sources{};
+	std::array<f32, 16> depths{};
+	for (std::size_t k = 0; k < cables.size(); ++k) {
+		const ScaleCable& c = cables[k];
+		cs.push_back({.source = c.source,
+		              .target = 0x11A,
+		              .slot = static_cast<uint8_t>(k),
+		              .polarity = c.polarity,
+		              .curve = c.curve});
+		sources[static_cast<std::size_t>(c.source)] = c.value;
+		depths[k] = c.depth;
+	}
+	mf::Program program;
+	if (mf::compile(cs, dests, kLfoScopes, program) != CompileError::NONE) {
+		return -1.f; // no factor gives it: a refusal fails the spec
+	}
+	const std::array<f32, 1> bases{base};
+	std::array<f32, 1> values{base};
+	mf::evaluate(program, ModScope::PART, sources, depths, bases, values);
+	return values[0];
+}
+} // namespace
+
 // clang-format off
 describe matrix_float_spec_body("float mod matrix", ${
 	it("writes no destination it has no cable for: the caller's bases stand, exactly", _ {
@@ -171,6 +208,24 @@ describe matrix_float_spec_body("float mod matrix", ${
 		expect(error({{.source = Source::NOTE, .target = kCutoff, .slot = 0},
 		              {.source = Source::VELOCITY, .to_depth = true, .target = 0, .slot = 1}}))
 		    .to_equal(static_cast<int>(CompileError::NONE)); // a part source on a part cable's depth
+	});
+	it("multiplies its base by 1 + depth·(s − 1) for each unipolar cable", _ {
+		expect(eval_scale(0.8f, {{Source::VELOCITY, 1.f, 0.5f}, {Source::MACRO_1, 0.5f, 0.25f}}))
+		    .to_equal((0.8f * 0.5f) * ((0.5f * 0.25f) + (1.f - 0.5f)));
+	});
+	it("multiplies by 1 + depth·s for a bipolar reading: tremolo", _ {
+		expect(eval_scale(0.5f, {{Source::LFO_1, 0.5f, -1.f}})).to_equal(0.25f);
+		expect(eval_scale(0.5f, {{Source::VELOCITY, 0.5f, 0.f, 0.f, Polarity::BIPOLAR}})).to_equal(0.25f);
+	});
+	it("boosts with a negative depth, clamped to the range", _ {
+		expect(eval_scale(0.8f, {{Source::VELOCITY, -1.f, 0.f}})).to_equal(1.f);
+	});
+	it("never cancels: velocity 0.5 squared by its curve and a 0.5 factor give an eighth", _ {
+		expect(eval_scale(1.f, {{Source::VELOCITY, 1.f, 0.5f, 0.5f}, {Source::MACRO_1, 1.f, 0.5f}})).to_equal(0.125f);
+	});
+	it("squares exactly at a curve of a half", _ {
+		expect(mf::curve_exponent(0.5f)).to_equal(2.f);
+		expect(mf::shape(0.3f, false, Polarity::AS_IS, false, 2.f)).to_equal(0.3f * 0.3f);
 	});
 });
 // clang-format on

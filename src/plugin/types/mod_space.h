@@ -19,7 +19,7 @@
 #include <cstdint>
 
 /// @file
-/// @brief Where a float param's modulation adds, and how many values of it there are at once.
+/// @brief How a float param's modulation combines, and how many values of it there are at once.
 namespace deluge::plugin {
 
 /// @brief The space modulation adds in, for a param: what a cable's depth means on it.
@@ -27,6 +27,8 @@ enum class ModSpace : uint8_t {
 	LINEAR, ///< Plain units.
 	LOG,    ///< Octaves of the value (min > 0): a frequency or a time.
 	LEVEL,  ///< The value's square root (min >= 0): a level, heard as a square law.
+	SCALE,  ///< A factor: each cable multiplies the value by 1 + depth·(s − 1), a bipolar s by 1 + depth·s; so two
+	        ///< cables on a loudness never cancel.
 };
 
 /// @brief How many values of a param there are at once: one per voice part, or one for the layer.

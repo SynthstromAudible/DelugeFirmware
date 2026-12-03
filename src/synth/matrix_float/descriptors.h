@@ -51,6 +51,7 @@ struct Space {
 		case ModSpace::LEVEL:
 			return root(v);
 		case ModSpace::LINEAR:
+		case ModSpace::SCALE:
 			break;
 		}
 		return v;
@@ -75,6 +76,8 @@ struct Space {
 			return log2(max) - log2(min);
 		case ModSpace::LEVEL:
 			return root(max) - root(min);
+		case ModSpace::SCALE:
+			return 1.f; // a factor's depth is its own
 		case ModSpace::LINEAR:
 			break;
 		}
@@ -167,6 +170,9 @@ struct Cable {
 	}
 	if (exponent == 1.f) {
 		return x;
+	}
+	if (exponent == 2.f) { // a square, exactly (velocity's default curve)
+		return x < 0.f ? -(x * x) : x * x;
 	}
 	return x < 0.f ? -power(-x, exponent) : power(x, exponent);
 }

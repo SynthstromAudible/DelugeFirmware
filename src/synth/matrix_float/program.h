@@ -57,8 +57,9 @@ struct Program {
 		std::array<uint8_t, kMaxCables> target{}; ///< A depth cable's slot; a param cable's destination index.
 		std::array<Polarity, kMaxCables> polarity{};
 		std::array<bool, kMaxCables> invert{};
-		std::array<bool, kMaxCables> bipolar{}; ///< Its source comes bipolar.
-		std::array<f32, kMaxCables> exponent{}; ///< 4^curve.
+		std::array<bool, kMaxCables> bipolar{};        ///< Its source comes bipolar.
+		std::array<bool, kMaxCables> bipolar_shaped{}; ///< Its reading is bipolar, after its polarity.
+		std::array<f32, kMaxCables> exponent{};        ///< 4^curve.
 		uint8_t num_depth = 0;
 		uint8_t num_param = 0;
 		std::array<uint8_t, kMaxDestinations> cabled{}; ///< The destinations its param cables reach, each once.
