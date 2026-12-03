@@ -1188,6 +1188,40 @@ placement at the next edge and its retire), about 2 % of a block's cycles at 44.
 path. The plain cases moved −0.4 % to +1.1 % (the lone warp voice +1.1 % in every round: the edge's extra checks or the
 image's layout).
 
+### Fades, fade slots and the Shared crossfade (F2c)
+
+The pool fades a stolen, culled or choked part by its lane's linear gain ramp, applied in the sink only for a bank with
+a lane ramping; it holds its polyphony plus four fading parts; an edit to `Shared` crosses held parts over in one
+block (a copy of each crossing bank rendered under the old `Shared`, then the bank under the new one). Medians of
+three rounds alternating with F2b's image (`74b7121d9`), n = 128, 2026-12-02:
+
+| case | F2b | F2c | |
+|---|---|---|---|
+| fp_pool_blep_1 | 91.26 | 92.13 | +1.0 % |
+| fp_pool_blep_2 | 54.09 | 54.34 | +0.5 % |
+| fp_pool_blep_3 | 63.09 | 51.15 | −18.9 % |
+| fp_pool_blep_4 | 49.43 | 40.45 | −18.2 % |
+| fp_pool_blep_8 | 48.64 | 39.63 | −18.5 % |
+| fp_pool_blep_churn | 288.00 | 271.29 | −5.8 % |
+| fp_pool_warp_1 | 607.89 | 608.03 | 0.0 % |
+| fp_pool_warp_2 | 399.40 | 399.48 | 0.0 % |
+| fp_pool_warp_4 | 256.23 | 263.51 | +2.8 % |
+| fp_pool_warp_entry_1 | 1221.35 | 1178.83 | −3.5 % |
+| fp_instrument_warp_4 (CLAP) | 281.10 | 284.81 | +1.3 % |
+
+- **The bank render is inlined once per width.** The crossfade's old render is a second call of it; out of line, the
+  fused loop ran 17 to 23 more instructions a sample (Mono +22 %, Poly2 +40 %), so the hot render is forced inline
+  and the old render is a function of its own. Inlined per width, the BLEP Poly4 bank runs 18 % faster than before.
+- **The warp Poly4 cases' +2 to +4 %** (`fp_pool_warp_4`, `_dire_4`, `_wt_4`) run fewer instructions; the cycles are
+  data-cache stalls (`fp_pool_warp_4`: 1,764 → 6,302 a block), from the bench pool's new place in the app's heap (the
+  `float_instrument` image has no room for it as a static beside the instrument), as an instrument's pools are. The
+  same code in the `float_instrument` image measures −4.6 %.
+- **A crossfade** (`fp_pool_warp_crossfade_{1,4}`: the sound edited every 8th block, PLAIN ↔ PLAIN_NO_FOLD, against
+  the mean of the two steady cases, 521.67 and 240.08) costs 1.2 blocks of the steady sound with one part (79,000
+  cycles) and 1.5 with four (185,000): the old render, the bank's copy and the restarted stages.
+- **Room.** Four fade slots and one crossfade scratch bank (one width at a time, every width sharing it) double a
+  four-voice warp pool's storage (22.7 KB → 45.4 KB).
+
 ## Float warp voice through the pool
 
 `float_pool_warp` list (`docs/dev/device_benchmarking.md`): the warp voice (`synth::fp::WarpStage`: osc 1 a saw with

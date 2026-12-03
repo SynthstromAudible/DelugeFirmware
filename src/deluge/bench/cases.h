@@ -2600,9 +2600,10 @@ using FloatWarpPool = synth::fp::OwnedPool<synth::fp::WarpVoiceChain, 4, kMaxBlo
 
 /// @brief The sound a float_pool_warp case plays.
 enum class WarpPoolSound : uint8_t {
-	PLAIN,    ///< Osc 1 a saw with FM phase from osc 2 and a fold, osc 2 a triangle: 2×.
-	SUPER,    ///< Osc 1 a saw with SUPER (seven copies) alone, osc 2 a triangle: 1×.
-	SUPER_PM, ///< Osc 1 a saw with SUPER (seven copies) and FM phase from osc 2, osc 2 a triangle: 2×.
+	PLAIN,         ///< Osc 1 a saw with FM phase from osc 2 and a fold, osc 2 a triangle: 2×.
+	PLAIN_NO_FOLD, ///< PLAIN without osc 1's fold: 2×; fp_pool_warp_crossfade_kParts alternates the two.
+	SUPER,         ///< Osc 1 a saw with SUPER (seven copies) alone, osc 2 a triangle: 1×.
+	SUPER_PM,      ///< Osc 1 a saw with SUPER (seven copies) and FM phase from osc 2, osc 2 a triangle: 2×.
 	/// Osc 1 the WAVETABLE shape (64 frames, position 0.5) with FM linear from osc 2 at wet 0.5 and SCAN from osc 2
 	/// (a dry read beside a moving position, the shape's costliest), osc 2 a triangle: 2×.
 	WT,
@@ -2639,8 +2640,8 @@ private:
 /// (they fade over the block in their bank) and notes on kParts more at sample 37 (n − 1 for a shorter block), which
 /// run ahead alone from there: against fp_pool_warp_kParts, the cost of starting notes mid-block. The timed block
 /// includes the chokes and note-ons, the fading notes' render and the run-ahead (`render`, which keeps no block of a
-/// part running ahead). Cycles are per voice-sample of the kParts parts. The pool holds the fading notes beside the new
-/// ones, so kParts is at most half its capacity, and the steady state needs each fade (one block) to end in its block.
+/// part running ahead). Cycles are per voice-sample of the kParts parts. The fading notes take the pool's fade slots
+/// beside the new ones, and the steady state needs each fade (one block) to end in its block.
 /// @tparam kParts 1 or 2.
 template <std::size_t kParts>
 class FloatWarpEntryCase {
@@ -2657,6 +2658,29 @@ private:
 	FloatBenchFlush flush_;
 	std::array<uint32_t, kParts> voices_{}; ///< The notes started last block.
 	uint32_t order_ = 0;                    ///< The last note's order.
+};
+
+/// @brief The warp voice through fp::VoicePool with kParts parts held and its Shared edited every 8th block.
+/// @details **Timed state:** FloatWarpPoolCase's PLAIN sound and parts; every 8th block the sound alternates between
+/// PLAIN and PLAIN_NO_FOLD (the same rate), set as an edit, so that block crosses every part over: each bank renders a
+/// copy under the old Shared, then itself under the new. Against the mean of fp_pool_warp_kParts and
+/// fp_pool_warp_no_fold_kParts, eight times the difference is one crossfade's cost. Cycles are per voice-sample.
+/// @tparam kParts 1 or 4.
+template <std::size_t kParts>
+class FloatWarpCrossfadeCase {
+public:
+	static constexpr std::size_t kLanes = kParts; ///< The parts per block.
+	/// @brief Sets the shared warp pool up afresh and renders its parts into sustain.
+	/// @param n Block size, in samples.
+	void setup(std::size_t n);
+	/// @brief Renders one block, after editing the sound every 8th.
+	/// @param n Block size, in samples; the size passed to setup().
+	void block(std::size_t n);
+
+private:
+	FloatBenchFlush flush_;
+	uint32_t blocks_ = 0; ///< Blocks rendered since setup.
+	bool folded_ = true;  ///< The sound has osc 1's fold.
 };
 
 /// @brief The float instrument (FloatInstrument over the warp row) playing kParts notes of the float_pool_warp list's

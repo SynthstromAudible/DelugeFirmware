@@ -26,10 +26,12 @@
 
 #include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/osc/tri_bands.h"
+#include "memory/heaps.h"
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <tuple>
 
@@ -118,8 +120,40 @@ void FloatPoolChurnCase::block(std::size_t n) {
 
 namespace {
 
+/// @brief A pool made in the app's on-chip heap, as a host makes one, not in static storage: a warp pool with its fade
+/// slots and crossfade scratch is more than the float_instrument image's on-chip RAM has room for beside the
+/// instrument.
+template <class P>
+class HeapPool {
+public:
+	HeapPool() = default;
+	HeapPool(const HeapPool&) = delete;
+	HeapPool& operator=(const HeapPool&) = delete;
+	HeapPool(HeapPool&&) = delete;
+	HeapPool& operator=(HeapPool&&) = delete;
+	~HeapPool() { reset(); }
+	/// @brief A fresh pool, the last one freed.
+	P& emplace() {
+		reset();
+		pool_ = std::construct_at(static_cast<P*>(memory::alloc_fast(sizeof(P), alignof(P))));
+		return *pool_;
+	}
+	P& operator*() const { return *pool_; }
+	P* operator->() const { return pool_; }
+
+private:
+	void reset() {
+		if (pool_ != nullptr) {
+			std::destroy_at(pool_);
+			memory::dealloc(pool_);
+			pool_ = nullptr;
+		}
+	}
+	P* pool_ = nullptr;
+};
+
 /// @brief The warp pool every warp case sets up afresh.
-std::optional<FloatWarpPool> float_warp_pool_storage;
+HeapPool<FloatWarpPool> float_warp_pool_storage;
 
 namespace wt = dsp::fp::wavetable;
 
@@ -166,6 +200,10 @@ alignas(16) PLACE_SDRAM_BSS std::array<int16_t, wt::table_samples(256)> pool_tab
 	case WarpPoolSound::PLAIN:
 		s.osc[0] = {.shape = dsp::fp::warp::Shape::SAW,
 		            .slots = {WarpSlotSound{.mode = Mode::FM_PHASE}, WarpSlotSound{.mode = Mode::FOLD}}};
+		break;
+	case WarpPoolSound::PLAIN_NO_FOLD:
+		s.osc[0] = {.shape = dsp::fp::warp::Shape::SAW,
+		            .slots = {WarpSlotSound{.mode = Mode::FM_PHASE}, WarpSlotSound{}}};
 		break;
 	case WarpPoolSound::SUPER:
 		s.osc[0] = {.shape = dsp::fp::warp::Shape::SAW, .slots = {WarpSlotSound{.mode = Mode::SUPER}, WarpSlotSound{}}};
@@ -291,10 +329,61 @@ void FloatWarpEntryCase<kParts>::block(std::size_t n) {
 template class FloatWarpEntryCase<1>;
 template class FloatWarpEntryCase<2>;
 
+namespace {
+/// @brief The PLAIN sound, or PLAIN_NO_FOLD.
+[[nodiscard]] FloatWarpPool::Shared plain_shared(bool folded) {
+	const synth::fp::WarpSound sound = warp_sound(folded ? WarpPoolSound::PLAIN : WarpPoolSound::PLAIN_NO_FOLD, false);
+	return {synth::fp::warp_shared_for(sound), synth::fp::SvfStage::Shared{}, synth::fp::AmpStage::Shared{}};
+}
+} // namespace
+
+template <std::size_t kParts>
+void FloatWarpCrossfadeCase<kParts>::setup(std::size_t n) {
+	flush_.enable();
+	dsp::fp::build_saw_bands();
+	dsp::fp::build_tri_bands();
+	folded_ = true;
+	blocks_ = 0;
+	const FloatWarpPool::Shared shared = plain_shared(folded_);
+	warp_shared = std::get<0>(shared);
+	warp_wets = {1.f, 1.f};
+	FloatWarpPool& pool = float_warp_pool_storage.emplace();
+	pool.set_shared(shared);
+	pool.set_settings({synth::fp::NoSettings{}, synth::fp::NoSettings{},
+	                   synth::fp::AmpStage::SettingsT{
+	                       .program = dsp::fp::Envelope::coefficients({.program = float_voice_program(0)})}});
+	pool.set_fade_samples(static_cast<dsp::f32>(n));
+	for (std::size_t p = 0; p < kParts; ++p) {
+		std::ignore = pool.note_on({.note = 60.f + static_cast<dsp::f32>(p)}, static_cast<uint32_t>(p + 1));
+	}
+	[[maybe_unused]] const auto flush = FloatBenchFlush::scope();
+	for (std::size_t done = 0; done < kSustainSamples; done += n) {
+		pool.render(n, warp_pool_controls);
+	}
+}
+
+template <std::size_t kParts>
+void FloatWarpCrossfadeCase<kParts>::block(std::size_t n) {
+	[[maybe_unused]] const auto flush = flush_.scope();
+	FloatWarpPool& pool = *float_warp_pool_storage;
+	if (++blocks_ % 8 == 0) {
+		folded_ = !folded_;
+		const FloatWarpPool::Shared shared = plain_shared(folded_);
+		warp_shared = std::get<0>(shared);
+		pool.set_shared(shared);
+	}
+	pool.render(n, warp_pool_controls);
+}
+
+template class FloatWarpCrossfadeCase<1>;
+template class FloatWarpCrossfadeCase<4>;
+
 template class FloatWarpPoolCase<1>;
 template class FloatWarpPoolCase<2>;
 template class FloatWarpPoolCase<4>;
 template class FloatWarpPoolCase<4, true>;
+template class FloatWarpPoolCase<1, false, WarpPoolSound::PLAIN_NO_FOLD>;
+template class FloatWarpPoolCase<4, false, WarpPoolSound::PLAIN_NO_FOLD>;
 template class FloatWarpPoolCase<1, false, WarpPoolSound::SUPER>;
 template class FloatWarpPoolCase<2, false, WarpPoolSound::SUPER>;
 template class FloatWarpPoolCase<4, false, WarpPoolSound::SUPER>;
