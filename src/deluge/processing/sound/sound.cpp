@@ -3397,9 +3397,18 @@ void Sound::setSynthMode(SynthMode value, Song* song) {
 			lpfMode = FilterMode::OFF;
 			hpfMode = FilterMode::OFF;
 			break;
+		case SynthMode::VIRTUAL_ANALOG:
+			// saw oscillators, each FM'd by its warper at ratio 1.00, through SVF band filters
+			for (Source& source : sources) {
+				source.setOscType(OscType::SAW);
+			}
+			analogWarpTypes.fill(AnalogWarpType::FM);
+			analogWarpRatios.fill(100); // 1.00
+			lpfMode = FilterMode::SVF_BAND;
+			hpfMode = FilterMode::SVF_BAND;
+			break;
 		case SynthMode::SUBTRACTIVE:
 		case SynthMode::RINGMOD:
-		case SynthMode::VIRTUAL_ANALOG:
 			break;
 		}
 	}
