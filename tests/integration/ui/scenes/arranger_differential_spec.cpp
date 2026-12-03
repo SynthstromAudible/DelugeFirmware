@@ -1,0 +1,667 @@
+/// @file
+/// @brief The live legacy arranger against its frozen frames, case by case through the differential driver, and the
+///        scene's side of each case, pending until the task that ports its ledger row.
+///
+/// Each case names its group (the eight `a02-arranger-*` parity scripts, a fixed quirk's driver, a seeded walk), the
+/// completeness-ledger row it pins (the ledger is kept beside the branch, not in the tree) and the song it plays on,
+/// and runs with the song stopped and again playing from the arrangement's start. The frozen frames
+/// (`tests/golden/ui/arranger_oracle/`) carry each step's pads, OLED and popups, and as the model the arrangement, the
+/// arranger's interaction memory, the view, the tick squares and the LEDs. A case with no file yet is recorded from
+/// the live view when `ARRANGER_ORACLE_OUT` names a directory; with it unset the spec only compares.
+
+#include "support/arranger_rig.h"
+#include "support/differential/differential.h"
+#include "support/differential/frozen.h"
+#include "support/preset_card.h"
+
+#include "processing/stem_export/stem_export.h"
+
+#include "cppspec.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cstdlib>
+#include <filesystem>
+#include <format>
+#include <fstream>
+#include <iterator>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "support/spec_main.h"
+
+namespace diff = deluge::ui::test::differential;
+namespace ar = deluge::ui::test::arranger;
+using deluge::ui::shell::ButtonId;
+using deluge::ui::widgets::core::EncoderRole;
+
+namespace {
+
+/// @brief What a case covers.
+enum class Group : uint8_t {
+	INSTANCES,   ///< `a02-arranger-instances`: create, hold, resize, delete, enter, clone, the section cycle, drags
+	TIME,        ///< `a02-arranger-time`: scroll, time insert and delete, zoom, clear, undo
+	TRACKS,      ///< `a02-arranger-tracks`: auditions, new tracks, type, preset, conversion, deletion, rename, moves
+	STATUS,      ///< `a02-arranger-status`: mute, solo, the arming view, stem export
+	LEARN,       ///< `a02-arranger-learn`: MIDI learn on the audition pads
+	FOLLOW,      ///< `a02-arranger-follow`: the play cursor's follow
+	TRANSITIONS, ///< `a02-arranger-transitions`: into each clip kind and the other roots, and back
+	OLED,        ///< `a02-arranger-oled`: the screens and the refusals' popups
+	QA,          ///< a quirk's driver case, recording what legacy does
+	WALK,        ///< a seeded walk over the whole input
+};
+
+/// @name The completeness-ledger rows the quirk cases pin.
+/// @{
+constexpr int kLedgerCloneWhite = 34;
+constexpr int kLedgerTypeChange = 66;
+constexpr int kLedgerYEnc = 69;
+constexpr int kLedgerTimeShift = 77;
+constexpr int kLedgerDrag = 93;
+constexpr int kLedgerFollowEnd = 117;
+constexpr int kLedgerWalk = 0; ///< a walk pins no one row
+/// @}
+
+/// @brief A case, the song it plays on and the completeness-ledger row it pins; pending on the scene side until that
+///        row's task ports it.
+struct LedgerCase {
+	diff::Case c;
+	Group group;
+	int ledger_row;
+	ar::SongKind song = ar::SongKind::ARRANGED;
+	bool loads = false;          ///< a preset read off the card lands across the case's waits
+	void (*prepare)() = nullptr; ///< run on the fresh song before the case begins
+	int32_t oled_rows = 48;      ///< 64: the main panel read as a 64-row board draws it (`ar::oled_64`)
+	/// Run while playing only: stopped, its steps would start a stem export, whose render is an app-loop job nothing
+	/// here runs, and which would hold every later case's input.
+	bool playing_only = false;
+};
+
+/// @brief Builds a case's steps as a parity script writes them.
+struct Steps {
+	std::vector<diff::Step> s;
+	Steps& tap(ButtonId b) { return hold(b).release(b); }
+	Steps& hold(ButtonId b) {
+		s.push_back(diff::Step::press(b, true));
+		return *this;
+	}
+	Steps& release(ButtonId b) {
+		s.push_back(diff::Step::press(b, false));
+		return *this;
+	}
+	Steps& pad(uint8_t x, uint8_t y) { return down(x, y).up(x, y); }
+	Steps& down(uint8_t x, uint8_t y) {
+		s.push_back(diff::Step::pad(x, y, true));
+		return *this;
+	}
+	Steps& up(uint8_t x, uint8_t y) {
+		s.push_back(diff::Step::pad(x, y, false));
+		return *this;
+	}
+	/// @brief A pad pressed and held @p ms before it is let go: past a tap.
+	Steps& long_pad(uint8_t x, uint8_t y, uint16_t ms) { return wait_down(x, y, ms).up(x, y); }
+	/// @brief A pad pressed and still held @p ms later.
+	Steps& wait_down(uint8_t x, uint8_t y, uint16_t ms) {
+		s.push_back(diff::Step::pad(x, y, true).then_wait(ms));
+		return *this;
+	}
+	/// @brief A button pressed and held @p ms: RECORD's arming view.
+	Steps& hold_for(ButtonId b, uint16_t ms) {
+		s.push_back(diff::Step::press(b, true).then_wait(ms));
+		return *this;
+	}
+	Steps& turn(EncoderRole role, int8_t detents) {
+		s.push_back(diff::Step::turn(role, detents));
+		return *this;
+	}
+	/// @brief The last step's frame read @p ms later: a hold's timer, a blink, an animation's end, a load.
+	Steps& wait(uint16_t ms) {
+		s.back() = s.back().then_wait(ms);
+		return *this;
+	}
+};
+
+/// @brief The pad columns: the status pads and the audition pads.
+constexpr uint8_t kStatus = 16;
+constexpr uint8_t kAudition = 17;
+
+/// @brief The synth's first clip opening in the keyboard, or in the automation view.
+void synth_on_keyboard() {
+	static_cast<InstrumentClip*>(currentSong->live.clips.session_clips[0])->onKeyboardScreen = true;
+}
+void synth_on_automation() {
+	currentSong->live.clips.session_clips[0]->onAutomationClipView = true;
+}
+/// @brief The session in its grid layout.
+void session_grid() {
+	currentSong->persistentView.sessionLayout = SessionLayoutType::SessionLayoutTypeGrid;
+}
+
+std::vector<LedgerCase> cases() {
+	using G = Group;
+	using H = ButtonId;
+	constexpr EncoderRole kX = EncoderRole::Horizontal;
+	constexpr EncoderRole kY = EncoderRole::Vertical;
+	constexpr EncoderRole kSel = EncoderRole::Select;
+	std::vector<LedgerCase> out;
+	auto add = [&](std::string name, Group g, int row, Steps steps) {
+		out.push_back({.c = {.name = std::move(name), .steps = std::move(steps.s)}, .group = g, .ledger_row = row});
+	};
+	auto add_with = [&](std::string name, Group g, int row, Steps steps, void (*prepare)()) {
+		out.push_back({.c = {.name = std::move(name), .steps = std::move(steps.s)},
+		               .group = g,
+		               .ledger_row = row,
+		               .prepare = prepare});
+	};
+	auto add_loading = [&](std::string name, Group g, int row, Steps steps) {
+		out.push_back({.c = {.name = std::move(name), .steps = std::move(steps.s)},
+		               .group = g,
+		               .ledger_row = row,
+		               .loads = true});
+	};
+
+	// Instances: create, the clip a new instance takes, hold, resize, delete, enter, clone, the section cycle, drags.
+	add("create_after_instance", G::INSTANCES, 20, Steps{}.pad(5, 0));
+	add("create_from_last_touched", G::INSTANCES, 25, Steps{}.long_pad(1, 0, 600).pad(5, 0));
+	add("create_from_last_section", G::INSTANCES, 27, Steps{}.long_pad(0, 0, 600).pad(4, 1));
+	add("create_from_white", G::INSTANCES, 26, Steps{}.long_pad(8, 0, 600).pad(4, 0).pad(3, 1));
+	add("create_on_empty_tracks", G::INSTANCES, 21, Steps{}.pad(2, 2).pad(2, 3).pad(3, 5));
+	add("create_on_empty_row", G::INSTANCES, 8, Steps{}.pad(2, 7));
+	add("hold_instance", G::INSTANCES, 19, Steps{}.long_pad(0, 0, 600));
+	add("resize_lengthen", G::INSTANCES, 32, Steps{}.down(0, 1).pad(3, 1).up(0, 1));
+	add("resize_shorten", G::INSTANCES, 31, Steps{}.down(0, 0).pad(1, 0).up(0, 0));
+	add("resize_lengthen_then_shorten", G::INSTANCES, 31, Steps{}.down(0, 1).pad(3, 1).pad(1, 1).up(0, 1));
+	add("resize_capped_by_next", G::INSTANCES, 32, Steps{}.down(0, 0).pad(10, 0).up(0, 0));
+	add("resize_left_of_held", G::INSTANCES, 12, Steps{}.down(1, 0).pad(0, 0).pad(5, 1).up(1, 0));
+	add("head_tap_deletes", G::INSTANCES, 15, Steps{}.pad(0, 1));
+	add("head_tap_deletes_white", G::INSTANCES, 15, Steps{}.pad(8, 0));
+	add("body_tap_enters", G::INSTANCES, 16, Steps{}.pad(1, 0).wait(400));
+	add("empty_release_gives_clip", G::INSTANCES, 13, Steps{}.long_pad(12, 0, 600));
+	add("empty_tap_deletes", G::INSTANCES, 15, Steps{}.pad(12, 0));
+	add("shift_clone_white", G::INSTANCES, 33, Steps{}.hold(H::Shift).wait_down(0, 0, 600).up(0, 0).release(H::Shift));
+	add("shift_clone_kit", G::INSTANCES, 33, Steps{}.hold(H::Shift).down(0, 1).release(H::Shift).up(0, 1));
+	add("shift_on_white_nothing", G::INSTANCES, 34, Steps{}.hold(H::Shift).pad(8, 0).pad(12, 0).release(H::Shift));
+	add("section_cycle", G::INSTANCES, 88,
+	    Steps{}.wait_down(0, 0, 100).turn(kSel, 1).turn(kSel, 1).turn(kSel, -1).turn(kSel, -1).up(0, 0));
+	add("section_cycle_white_refused", G::INSTANCES, 88, Steps{}.wait_down(8, 0, 100).turn(kSel, 1).up(8, 0));
+	add("section_cycle_empty", G::INSTANCES, 88,
+	    Steps{}.wait_down(12, 0, 100).turn(kSel, 1).turn(kSel, -1).turn(kSel, -1).up(12, 0));
+	add("drag_right", G::INSTANCES, 98, Steps{}.wait_down(0, 1, 100).turn(kX, 2).up(0, 1));
+	add("drag_left_into_negative", G::INSTANCES, 78,
+	    Steps{}.wait_down(0, 4, 100).turn(kX, 2).turn(kX, -1).turn(kX, -1).turn(kX, -1).up(0, 4));
+	add("drag_onto_next_invalid", G::INSTANCES, 97, Steps{}.wait_down(0, 0, 100).turn(kX, 7).wait(300).up(0, 0));
+	add("drag_vertical_nothing", G::INSTANCES, 85, Steps{}.wait_down(0, 1, 100).turn(kY, 1).turn(kY, -1).up(0, 1));
+	add("session_with_clip_held", G::INSTANCES, 72, Steps{}.down(0, 1).tap(H::Session).up(0, 1));
+	add("session_with_white_held", G::INSTANCES, 73, Steps{}.down(8, 0).tap(H::Session).up(8, 0));
+	add_with("session_with_white_held_grid", G::INSTANCES, 74, Steps{}.down(8, 0).tap(H::Session).up(8, 0),
+	         session_grid);
+	add("session_with_empty_held", G::INSTANCES, 71, Steps{}.down(12, 0).tap(H::Session).up(12, 0));
+
+	// Time: scroll, time insert and delete, zoom, clear, undo.
+	add("scroll_right", G::TIME, 79, Steps{}.turn(kX, 1).turn(kX, 1));
+	add("scroll_home", G::TIME, 79, Steps{}.turn(kX, 3).turn(kX, -3).turn(kX, -1));
+	add("scroll_to_end", G::TIME, 79, Steps{}.turn(kX, 16).turn(kX, 1));
+	add("insert_time", G::TIME, 77, Steps{}.turn(kX, 1).hold(H::Shift).turn(kX, 1).turn(kX, 1).release(H::Shift));
+	add("delete_time", G::TIME, 77, Steps{}.turn(kX, 1).hold(H::Shift).turn(kX, -1).release(H::Shift));
+	add("delete_time_eats_tail", G::TIME, 81,
+	    Steps{}.turn(kX, 1).hold(H::Shift).turn(kX, -1).turn(kX, -1).release(H::Shift));
+	add("zoom", G::TIME, 75, Steps{}.hold(H::XEnc).turn(kX, 1).turn(kX, -1).turn(kX, -1).turn(kX, 1).release(H::XEnc));
+	add("zoom_in_far", G::TIME, 75,
+	    Steps{}.hold(H::XEnc).turn(kX, -1).turn(kX, -1).turn(kX, -1).turn(kX, -1).turn(kX, -1).release(H::XEnc));
+	add("clear_arrangement", G::TIME, 99, Steps{}.hold(H::XEnc).tap(H::Back).release(H::XEnc));
+	add("clear_undo_redo", G::TIME, 146,
+	    Steps{}.hold(H::XEnc).tap(H::Back).release(H::XEnc).tap(H::Back).hold(H::Shift).tap(H::Back).release(H::Shift));
+	add("time_edit_undo", G::TIME, 146,
+	    Steps{}.turn(kX, 2).hold(H::Shift).turn(kX, 1).release(H::Shift).turn(kX, -2).tap(H::Back));
+
+	// Tracks: auditions, new tracks, type, preset, conversion, deletion, rename, moves.
+	for (uint8_t y = 0; y < 6; ++y) {
+		add(std::format("audition_{}", y), G::TRACKS, 52, Steps{}.wait_down(kAudition, y, 300).up(kAudition, y));
+	}
+	add("audition_two_rows", G::TRACKS, 50,
+	    Steps{}.down(kAudition, 0).down(kAudition, 1).up(kAudition, 1).up(kAudition, 0));
+	add_loading("new_track_above", G::TRACKS, 105, Steps{}.down(kAudition, 7).wait(400).up(kAudition, 7));
+	add_loading("new_track_below", G::TRACKS, 105,
+	            Steps{}.turn(kY, -1).down(kAudition, 0).wait(400).up(kAudition, 0).pad(kAudition, 1));
+	add_loading("new_track_let_go", G::TRACKS, 105, Steps{}.pad(kAudition, 6).wait(400));
+	add("type_midi_cv", G::TRACKS, 100, Steps{}.down(kAudition, 1).tap(H::Midi).tap(H::Cv).up(kAudition, 1));
+	add_loading("type_synth_on_kit", G::TRACKS, 100,
+	            Steps{}.down(kAudition, 1).tap(H::Synth).wait(400).up(kAudition, 1));
+	add_loading("type_kit_on_cv", G::TRACKS, 100, Steps{}.down(kAudition, 3).tap(H::Kit).wait(400).up(kAudition, 3));
+	add("type_same_nothing", G::TRACKS, 66, Steps{}.down(kAudition, 2).tap(H::Midi).up(kAudition, 2));
+	add("type_on_audio_refused", G::TRACKS, 66, Steps{}.down(kAudition, 4).tap(H::Synth).up(kAudition, 4));
+	add("type_shift_nothing", G::TRACKS, 66,
+	    Steps{}.down(kAudition, 2).hold(H::Shift).tap(H::Cv).release(H::Shift).up(kAudition, 2));
+	add_loading("preset_step_kit", G::TRACKS, 102,
+	            Steps{}.down(kAudition, 1).turn(kSel, 1).wait(400).turn(kSel, -1).wait(400).up(kAudition, 1));
+	add_loading("preset_step_synth", G::TRACKS, 102,
+	            Steps{}.down(kAudition, 0).turn(kSel, 1).wait(400).up(kAudition, 0));
+	add("preset_step_midi", G::TRACKS, 102, Steps{}.down(kAudition, 2).turn(kSel, 1).turn(kSel, 1).up(kAudition, 2));
+	add("preset_step_audio", G::TRACKS, 102, Steps{}.down(kAudition, 5).turn(kSel, 1).up(kAudition, 5));
+	add_loading("load_synth_browser", G::TRACKS, 66,
+	            Steps{}
+	                .down(kAudition, 0)
+	                .hold(H::Load)
+	                .tap(H::Synth)
+	                .wait(400)
+	                .release(H::Load)
+	                .tap(H::Back)
+	                .wait(300)
+	                .up(kAudition, 0));
+	add("convert_cv_to_audio", G::TRACKS, 101, Steps{}.down(kAudition, 3).tap(H::SelectEnc).up(kAudition, 3));
+	add("convert_synth_refused", G::TRACKS, 101, Steps{}.down(kAudition, 0).tap(H::SelectEnc).up(kAudition, 0));
+	add_loading("new_track_convert_delete", G::TRACKS, 103,
+	            Steps{}.down(kAudition, 7).wait(400).tap(H::SelectEnc).tap(H::Save).up(kAudition, 7));
+	add("delete_refused_instances", G::TRACKS, 103, Steps{}.down(kAudition, 0).tap(H::Save).up(kAudition, 0));
+	add("delete_refused_session_clips", G::TRACKS, 103, Steps{}.down(kAudition, 2).tap(H::Save).up(kAudition, 2));
+	add("delete_with_instance_held", G::TRACKS, 63, Steps{}.down(0, 1).tap(H::Save).up(0, 1));
+	add("rename", G::TRACKS, 5, Steps{}.down(kAudition, 1).pad(11, 5).up(kAudition, 1).tap(H::Back));
+	add("rename_cv_nothing", G::TRACKS, 6, Steps{}.down(kAudition, 3).pad(11, 5).pad(4, 4).up(kAudition, 3));
+	add("move_track", G::TRACKS, 86, Steps{}.down(kAudition, 5).turn(kY, 1).turn(kY, 1).turn(kY, -1).up(kAudition, 5));
+	add("row_scroll", G::TRACKS, 87, Steps{}.turn(kY, 1).turn(kY, 1).turn(kY, -3).turn(kY, -8));
+
+	// Status pads: mute, solo, the arming view.
+	add("mute_unmute", G::STATUS, 46, Steps{}.pad(kStatus, 0).pad(kStatus, 0));
+	add("mute_two", G::STATUS, 46, Steps{}.pad(kStatus, 1).pad(kStatus, 4));
+	add("mute_empty_row", G::STATUS, 41, Steps{}.pad(kStatus, 7));
+	add("solo", G::STATUS, 43,
+	    Steps{}
+	        .hold(H::XEnc)
+	        .pad(kStatus, 0)
+	        .pad(kStatus, 1)
+	        .release(H::XEnc)
+	        .pad(kStatus, 0)
+	        .hold(H::XEnc)
+	        .pad(kStatus, 1)
+	        .pad(kStatus, 0)
+	        .release(H::XEnc));
+	add("mute_with_audition_held", G::STATUS, 44,
+	    Steps{}.down(kAudition, 0).pad(kStatus, 0).pad(kStatus, 1).up(kAudition, 0));
+	add("mute_with_instance_held", G::STATUS, 46, Steps{}.down(0, 1).pad(kStatus, 1).up(0, 1));
+	add("arming_view", G::STATUS, 42,
+	    Steps{}
+	        .hold_for(H::Record, 1300)
+	        .pad(kStatus, 0)
+	        .pad(kStatus, 1)
+	        .pad(kStatus, 0)
+	        .release(H::Record)
+	        .wait(1000));
+	add("arm_before_view", G::STATUS, 45, Steps{}.hold(H::Record).pad(kStatus, 2).wait(300).release(H::Record));
+	add("affect_entire", G::STATUS, 58, Steps{}.tap(H::AffectEntire).tap(H::AffectEntire));
+	add("transpose", G::STATUS, 82, Steps{}.hold(H::YEnc).turn(kY, 1).release(H::YEnc));
+
+	// MIDI learn on the audition pads.
+	add("learn_flash", G::LEARN, 142, Steps{}.hold_for(H::Learn, 700).release(H::Learn));
+	add("learn_hold_synth", G::LEARN, 49,
+	    Steps{}.hold(H::Learn).wait_down(kAudition, 0, 300).up(kAudition, 0).release(H::Learn));
+	add("learn_midi_cv", G::LEARN, 49, Steps{}.hold(H::Learn).pad(kAudition, 2).pad(kAudition, 3).release(H::Learn));
+	add("learn_audio_selector", G::LEARN, 48,
+	    Steps{}.hold(H::Learn).pad(kAudition, 4).release(H::Learn).turn(kSel, 1).tap(H::Back));
+
+	// Follow.
+	add("follow_toggle", G::FOLLOW, 59, Steps{}.tap(H::CrossScreen).tap(H::CrossScreen));
+	add("follow_used_up", G::FOLLOW, 59, Steps{}.hold(H::CrossScreen).tap(H::AffectEntire).release(H::CrossScreen));
+	add("follow_play_stop", G::FOLLOW, 114, Steps{}.tap(H::CrossScreen).tap(H::Play).wait(1000).tap(H::Play));
+	add("follow_zoomed_in", G::FOLLOW, 114,
+	    Steps{}
+	        .tap(H::CrossScreen)
+	        .hold(H::XEnc)
+	        .turn(EncoderRole::Horizontal, -1)
+	        .turn(EncoderRole::Horizontal, -1)
+	        .release(H::XEnc)
+	        .tap(H::Play)
+	        .wait(3000)
+	        .tap(H::Play));
+	add("follow_off_while_playing", G::FOLLOW, 116,
+	    Steps{}.tap(H::CrossScreen).tap(H::Play).wait(500).tap(H::CrossScreen).wait(500).tap(H::Play));
+	add("play_from_held_pad", G::FOLLOW, 147, Steps{}.down(8, 0).tap(H::Play).wait(300).up(8, 0).tap(H::Play));
+
+	// Transitions: into each clip kind and the other roots, and back by SESSION.
+	add("enter_synth", G::TRANSITIONS, 119, Steps{}.pad(1, 0).wait(400).tap(H::Session).wait(400));
+	add("enter_kit", G::TRANSITIONS, 119,
+	    Steps{}.down(0, 1).pad(2, 1).up(0, 1).pad(1, 1).wait(400).tap(H::Session).wait(400));
+	add("enter_midi", G::TRANSITIONS, 119,
+	    Steps{}.down(0, 2).pad(2, 2).up(0, 2).pad(1, 2).wait(400).tap(H::Session).wait(400));
+	add("enter_cv", G::TRANSITIONS, 119,
+	    Steps{}.down(0, 3).pad(2, 3).up(0, 3).pad(1, 3).wait(400).tap(H::Session).wait(400));
+	add("enter_audio", G::TRANSITIONS, 119,
+	    Steps{}.down(0, 4).pad(2, 4).up(0, 4).pad(1, 4).wait(400).tap(H::Session).wait(400));
+	add("enter_white", G::TRANSITIONS, 119,
+	    Steps{}.down(8, 0).pad(9, 0).up(8, 0).pad(9, 0).wait(400).tap(H::Session).wait(400));
+	add("enter_empty", G::TRANSITIONS, 16,
+	    Steps{}.down(12, 0).pad(13, 0).up(12, 0).pad(13, 0).wait(400).tap(H::Session).wait(400));
+	add_with("enter_keyboard", G::TRANSITIONS, 119, Steps{}.pad(1, 0).wait(400).tap(H::Session).wait(400),
+	         synth_on_keyboard);
+	add_with("enter_automation", G::TRANSITIONS, 119, Steps{}.pad(1, 0).wait(400).tap(H::Session).wait(400),
+	         synth_on_automation);
+	add("session_and_back", G::TRANSITIONS, 55, Steps{}.tap(H::Session).wait(400).tap(H::Session).wait(400));
+	add("clip_automation_and_back", G::TRANSITIONS, 57, Steps{}.tap(H::Clip).wait(300).tap(H::Session).wait(300));
+	add("keyboard_performance_and_back", G::TRANSITIONS, 68,
+	    Steps{}.tap(H::Keyboard).wait(300).tap(H::Keyboard).wait(300));
+
+	// The screens and the refusals' popups.
+	out.push_back({.c = {.name = "oled_resting"}, .group = G::OLED, .ledger_row = 112});
+	out.push_back({.c = {.name = "oled_resting 64"}, .group = G::OLED, .ledger_row = 112, .oled_rows = 64});
+	const std::vector<diff::Step> track_held = Steps{}.wait_down(kAudition, 1, 300).up(kAudition, 1).s;
+	out.push_back({.c = {.name = "oled_track_held", .steps = track_held}, .group = G::OLED, .ledger_row = 112});
+	out.push_back({.c = {.name = "oled_track_held 64", .steps = track_held},
+	               .group = G::OLED,
+	               .ledger_row = 112,
+	               .oled_rows = 64});
+	add("oled_instance_held", G::OLED, 112, Steps{}.wait_down(1, 0, 600).up(1, 0));
+	add("oled_zoom_popup", G::OLED, 137, Steps{}.hold(H::XEnc).turn(kX, -1).wait(100).release(H::XEnc));
+	add("oled_scroll_popup", G::OLED, 137, Steps{}.turn(kX, 1).wait(100));
+	out.push_back(
+	    {.c = {.name = "oled_save_record", .steps = Steps{}.hold(H::Save).tap(H::Record).release(H::Save).wait(300).s},
+	     .group = G::OLED,
+	     .ledger_row = 60,
+	     .playing_only = true});
+
+	// The quirks' drivers, recording what legacy does.
+	// QA1: follow on, playback started with the screen far from the cursor, then stopped: legacy jumps back to the
+	// start scroll (the "near" test `a > s - d || a < s + d` is always true).
+	add("qa1_follow_end_far", G::QA, kLedgerFollowEnd,
+	    Steps{}.tap(H::CrossScreen).turn(kX, 20).tap(H::Play).wait(4000).tap(H::Play));
+	// QA1: follow on, playback started from the screen at bar 2, the screen scrolled home while it plays (the cursor
+	// two squares in, so follow keeps it there), then stopped: the cursor's start square is two squares from the start
+	// scroll, past the near test's bound, so only the always-true test sends the screen back to bar 2.
+	add("qa1_follow_end_scrolled", G::QA, kLedgerFollowEnd,
+	    Steps{}.tap(H::CrossScreen).turn(kX, 2).tap(H::Play).wait(500).turn(kX, -2).wait(500).tap(H::Play).wait(300));
+	// QA2: the arrangement-only instance at bar 8 held past a tap (so lastInteractedPos is bar 8), the screen scrolled
+	// to bar 10, a bar inserted there, then a press on empty time on the kit's row: legacy moved lastInteractedPos to
+	// bar 9 though it lies before the edit point.
+	add("qa2_time_edit_before_last_pos", G::QA, kLedgerTimeShift,
+	    Steps{}.long_pad(8, 0, 600).turn(kX, 10).hold(H::Shift).turn(kX, 1).release(H::Shift).pad(3, 1));
+	// QA2: nothing touched yet (lastInteractedPos is none, -1), a bar inserted, then the same press: legacy made it 1
+	// bar - 1.
+	add("qa2_time_edit_none_stays_none", G::QA, kLedgerTimeShift,
+	    Steps{}.hold(H::Shift).turn(kX, 1).release(H::Shift).pad(3, 1));
+	// QA3: KIT pressed with the non-empty synth's audition pad held: refused, and no popup.
+	add("qa3_kit_on_full_synth", G::QA, kLedgerTypeChange, Steps{}.down(kAudition, 0).tap(H::Kit).up(kAudition, 0));
+	// QA4: the synth's bar-0 instance dragged onto the arrangement-only one (an invalid position, its blink running),
+	// RECORD pressed mid-drag: legacy's blink takes the RECORD timer's 500 ms.
+	add("qa4_record_mid_drag", G::QA, kLedgerDrag,
+	    Steps{}.wait_down(0, 0, 100).turn(kX, 8).hold_for(H::Record, 300).release(H::Record).wait(600).up(0, 0));
+	// QA5: Y_ENC pressed in the arranger: nothing on OLED (and, this firmware having no 7-segment display, nothing to
+	// fix).
+	add("qa5_y_enc_root_scale", G::QA, kLedgerYEnc, Steps{}.tap(H::YEnc));
+	// The SHIFT + quick-tap clone with an earlier press's state left: a head held past a tap on the synth, then SHIFT
+	// and a quick tap on the kit's instance. The clone records no press of its own, so the release acts on what the
+	// synth's press left.
+	add("qa6_white_clone_quick_tap", G::QA, kLedgerCloneWhite,
+	    Steps{}.long_pad(0, 0, 600).hold(H::Shift).pad(0, 1).release(H::Shift));
+	return out;
+}
+
+/// @brief A seeded walk over the arranger's whole input: every pad (main, status and audition), the buttons the
+///        arranger and its services take, the three encoders, and waits past a hold's timers, but no gesture that
+///        starts a card job (a stem export, an output recording). Every pad and button pressed is let go later in the
+///        walk or at its end. A step that leaves the arranger is followed by the arranger reopened
+///        (`ar::LegacySide::stay_in_arranger`), so the walk stays on the view it walks; the transitions have their
+///        own cases.
+std::vector<diff::Step> walk(uint32_t seed, size_t length) {
+	uint32_t state = seed * 2654435761u + 1;
+	auto next = [&](uint32_t n) {
+		state = state * 1664525u + 1013904223u;
+		return (state >> 8) % n;
+	};
+	constexpr std::array kButtons{ButtonId::Shift,    ButtonId::XEnc,      ButtonId::YEnc,         ButtonId::Record,
+	                              ButtonId::Session,  ButtonId::SelectEnc, ButtonId::Save,         ButtonId::Synth,
+	                              ButtonId::Kit,      ButtonId::Midi,      ButtonId::Cv,           ButtonId::Clip,
+	                              ButtonId::Keyboard, ButtonId::Learn,     ButtonId::AffectEntire, ButtonId::Load,
+	                              ButtonId::Play,     ButtonId::Back,      ButtonId::CrossScreen};
+	constexpr std::array kEncoders{EncoderRole::Select, EncoderRole::Horizontal, EncoderRole::Vertical};
+	std::vector<diff::Step> out;
+	std::vector<std::pair<uint8_t, uint8_t>> pads_down;
+	std::vector<ButtonId> buttons_down;
+	for (size_t i = 0; i < length; ++i) {
+		switch (next(6)) {
+		case 0:
+		case 1:
+		case 2: {
+			if (!pads_down.empty() && next(2) == 0) {
+				const size_t k = next(static_cast<uint32_t>(pads_down.size()));
+				out.push_back(diff::Step::pad(pads_down[k].first, pads_down[k].second, false));
+				pads_down.erase(pads_down.begin() + static_cast<std::ptrdiff_t>(k));
+				break;
+			}
+			const auto x = static_cast<uint8_t>(next(18));
+			const auto y = static_cast<uint8_t>(next(8));
+			if (std::ranges::find(pads_down, std::pair{x, y}) != pads_down.end()) {
+				break;
+			}
+			diff::Step step = diff::Step::pad(x, y, true);
+			if (next(4) == 0) {
+				step = step.then_wait(static_cast<uint16_t>(100 + next(600)));
+			}
+			out.push_back(step);
+			pads_down.emplace_back(x, y);
+			break;
+		}
+		case 3: {
+			const ButtonId b = kButtons[next(kButtons.size())];
+			if (auto down = std::ranges::find(buttons_down, b); down != buttons_down.end()) {
+				out.push_back(diff::Step::press(b, false));
+				buttons_down.erase(down);
+				break;
+			}
+			// RECORD with SAVE held starts a stem export when stopped (see `LedgerCase::playing_only`), and with SHIFT
+			// held, or PLAY with RECORD held, an output recording: each a card job nothing here runs, which would hold
+			// the input or the record LED of every later case.
+			const auto held = [&](ButtonId h) { return std::ranges::find(buttons_down, h) != buttons_down.end(); };
+			if ((b == ButtonId::Record && (held(ButtonId::Save) || held(ButtonId::Shift)))
+			    || (b == ButtonId::Play && held(ButtonId::Record))) {
+				break;
+			}
+			diff::Step step = diff::Step::press(b, true);
+			if (b == ButtonId::Record && next(3) == 0) {
+				step = step.then_wait(600);
+			}
+			out.push_back(step);
+			buttons_down.push_back(b);
+			break;
+		}
+		case 4:
+			if (!buttons_down.empty()) {
+				out.push_back(diff::Step::press(buttons_down.back(), false));
+				buttons_down.pop_back();
+				break;
+			}
+			[[fallthrough]];
+		default: {
+			const EncoderRole role = kEncoders[next(kEncoders.size())];
+			const auto size = static_cast<int8_t>(role == EncoderRole::Select ? 1 : 1 + next(2));
+			out.push_back(diff::Step::turn(role, static_cast<int8_t>(next(2) == 0 ? -size : size)));
+			break;
+		}
+		}
+	}
+	for (const auto& [x, y] : pads_down) {
+		out.push_back(diff::Step::pad(x, y, false));
+	}
+	for (const ButtonId b : buttons_down) {
+		out.push_back(diff::Step::press(b, false));
+	}
+	return out;
+}
+
+/// @brief The seeded walks: seeds 1-8, 200 steps each, on the arranged song.
+std::vector<LedgerCase> walks() {
+	std::vector<LedgerCase> out;
+	for (uint32_t seed = 1; seed <= 8; ++seed) {
+		out.push_back({.c = {.name = std::format("walk {}", seed), .steps = walk(seed, 200)},
+		               .group = Group::WALK,
+		               .ledger_row = kLedgerWalk});
+	}
+	return out;
+}
+
+/// @brief Every case and every walk.
+std::vector<LedgerCase> all_cases() {
+	std::vector<LedgerCase> out = cases();
+	std::ranges::move(walks(), std::back_inserter(out));
+	return out;
+}
+
+/// @brief A case's name for one run: stopped or playing.
+std::string run_name(std::string_view name, bool playing) {
+	return std::format("{} ({})", name, playing ? "playing" : "stopped");
+}
+
+/// @brief Where legacy's frozen frames are (`tests/golden/README.md`).
+std::filesystem::path oracle_dir() {
+	return std::filesystem::path{GOLDEN_ROOT} / "ui" / "arranger_oracle";
+}
+
+/// @brief The frozen frames for @p name, or none when there is no such file or it does not decode.
+std::optional<std::vector<diff::Frame>> frozen(std::string_view name) {
+	const std::optional<std::string> text = diff::read_file(oracle_dir() / diff::frozen_file_name(name));
+	return text ? diff::frozen_decode(*text) : std::nullopt;
+}
+
+/// @brief Set @p side up for @p lc's run.
+void configure(ar::LegacySide& side, const LedgerCase& lc, bool playing) {
+	side.song = lc.song;
+	side.playing = playing;
+	side.prepare = lc.prepare;
+	side.settle = lc.loads;
+	side.record_store = lc.group == Group::TRANSITIONS;
+	side.oled_rows = lc.oled_rows;
+	side.stay_in_arranger = lc.group == Group::WALK;
+}
+
+/// @brief The presets a new track or a type change reads (`card-preset-load.card`'s SYNTHS, KITS and MIDI), written
+///        once.
+void write_presets_once() {
+	static bool written = false;
+	if (!written) {
+		deluge::ui::scenes::spec::write_load_presets();
+		written = true;
+	}
+}
+
+} // namespace
+
+// clang-format off
+describe arranger_differential("scenes/arranger: the live ArrangerView against its frozen frames", $ {
+	write_presets_once();
+
+	it("records the live view's frames for every case with no file yet, when asked to", _ {
+		const char* const out = std::getenv("ARRANGER_ORACLE_OUT");
+		if (out == nullptr || *out == '\0') {
+			return; // `ARRANGER_ORACLE_OUT=<dir>` writes the files
+		}
+		ar::Rig rig;
+		ar::LegacySide live{rig};
+		for (const bool playing : {false, true}) {
+			for (const LedgerCase& lc : all_cases()) {
+				if (lc.playing_only && !playing) {
+					continue;
+				}
+				const diff::Case c{.name = run_name(lc.c.name, playing), .steps = lc.c.steps};
+				const std::filesystem::path path = std::filesystem::path{out} / diff::frozen_file_name(c.name);
+				if (std::filesystem::exists(path)) {
+					continue;
+				}
+				configure(live, lc, playing);
+				const std::vector<diff::Frame> frames = diff::record(c, live);
+				expect(stemExport.processStarted).to_be_false(c.name + " leaves no stem export running");
+				expect(std::format("{} leaves the recording source at {}", c.name,
+				                   static_cast<int32_t>(AudioEngine::foregroundRecordingSource())))
+				    .to_equal(std::format("{} leaves the recording source at {}", c.name,
+				                          static_cast<int32_t>(AudioInputChannel::NONE)));
+				const std::string text = diff::frozen_encode(frames);
+				std::ofstream{path} << text;
+				// Read back as the comparison reads it: every frame decodes to what was recorded.
+				const std::optional<std::vector<diff::Frame>> read = diff::frozen_decode(text);
+				expect(read.has_value()).to_be_true(c.name + " decodes");
+				if (read) {
+					expect(read->size()).to_equal(frames.size());
+					for (size_t i = 0; i < std::min(read->size(), frames.size()); ++i) {
+						expect(diff::first_difference((*read)[i], frames[i], {}).empty())
+						    .to_be_true(std::format("{} frame {} decodes as recorded", c.name, i));
+					}
+				}
+			}
+		}
+	});
+
+	it("holds the frozen frames for every case, one frame before the steps and one after each", _ {
+		for (const bool playing : {false, true}) {
+			for (const LedgerCase& lc : all_cases()) {
+				if (lc.playing_only && !playing) {
+					continue;
+				}
+				const std::string name = run_name(lc.c.name, playing);
+				const std::optional<std::vector<diff::Frame>> read = frozen(name);
+				expect(read.has_value()).to_be_true(name + " is frozen");
+				if (read) {
+					expect(read->size()).to_equal(lc.c.steps.size() + 1);
+				}
+			}
+		}
+	});
+
+	it("agrees with the frozen frames on every case, live, stopped and playing", _ {
+		ar::Rig rig;
+		ar::LegacySide live{rig};
+		for (const bool playing : {false, true}) {
+			for (const LedgerCase& lc : all_cases()) {
+				if (lc.playing_only && !playing) {
+					continue;
+				}
+				const diff::Case c{.name = run_name(lc.c.name, playing), .steps = lc.c.steps, .mask = lc.c.mask};
+				const std::optional<std::vector<diff::Frame>> frames = frozen(c.name);
+				if (!frames) {
+					continue; // reported by the example before
+				}
+				configure(live, lc, playing);
+				diff::FrozenSide oracle{*frames};
+				expect(diff::report(c, diff::run(c, oracle, live))).to_equal(std::string{});
+			}
+		}
+	});
+
+	it("draws the 64-row screens through the views whose 48-row form is legacy's own", _ {
+		ar::Rig rig;
+		ar::LegacySide live{rig};
+		const std::vector<LedgerCase> all = cases();
+		for (const char* name : {"oled_resting", "oled_track_held"}) {
+			const auto lc = std::ranges::find_if(all, [&](const LedgerCase& c) { return c.c.name == name; });
+			if (lc == all.end()) {
+				continue;
+			}
+			configure(live, *lc, false);
+			live.enter();
+			uint32_t at = diff::kFirstFrameMs;
+			// The screen at the case's step that shows it: resting at the start, the track held after its press.
+			const size_t shown = std::string_view{name} == "oled_resting" ? 0 : 1;
+			for (size_t i = 0; i < shown; ++i) {
+				live.feed(lc->c.steps[i], ++at);
+				at += lc->c.steps[i].wait_ms;
+			}
+			const diff::Frame legacy = live.frame(at);
+			expect(std::string{name} + "\n" + ar::arranger_screen_pbm<deluge::ui::test::Rig48>()).to_equal(std::string{name} + "\n" + legacy.oled);
+		}
+	});
+
+	it("agrees with the scene on every case its task has ported", _ {
+		// No case is ported yet: each is pending on the scene side, by the ledger row whose task ports it.
+		for (const bool playing : {false, true}) {
+			for (const LedgerCase& lc : all_cases()) {
+				if (lc.playing_only && !playing) {
+					continue;
+				}
+				expect(std::format("{}: pending ledger row {}", run_name(lc.c.name, playing), lc.ledger_row))
+				    .ignore()
+				    .to_equal(std::string{});
+			}
+		}
+	});
+});
+// clang-format on
+
+DELUGE_SPEC(arranger_differential_spec, arranger_differential)
