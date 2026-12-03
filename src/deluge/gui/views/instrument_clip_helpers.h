@@ -1,8 +1,9 @@
 #pragma once
 
 /// @file
-/// @brief What the legacy automation view still asks of the instrument clip view's code: drawing, the scale,
-///        instrument and mod-encoder buttons, the legacy audition path and the note editor's edit pads.
+/// @brief What the legacy automation view and the shell host's row edits still ask of the instrument clip view's code:
+///        drawing, the scale, instrument and mod-encoder buttons, the legacy audition path, the note editor's edit
+///        pads, and the clip screen's rows and timeline.
 ///
 /// Each is a free function forwarding to the instrument clip view's member of the same job, with that member's
 /// parameters, so the automation view names no view but its own. They are shims: the instrument clip scene re-bodies
@@ -24,6 +25,7 @@ class Kit;
 class ModelStackWithNoteRow;
 class ModelStackWithTimelineCounter;
 class NoteRow;
+class TimelineView;
 
 /// @brief How long after the last press a release still counts as a tap: `kShortPressTime` on the shell's clock.
 inline constexpr uint32_t kEditPadTapMs = kShortPressTime / deluge::gui::ui::SampleClockMs::kSamplesPerMs;
@@ -89,6 +91,17 @@ void clip_blink_selected_row(int32_t which_main_rows = 0);
 void clip_reset_selected_row_blinking();
 /// @return The row pad row @p y shows on the current clip: its address, or the pitch of a melodic pad row with none.
 [[nodiscard]] deluge::project::RowAddress clip_row_address_at(uint8_t y);
+/// @return The pad row the current clip draws @p row on (the selected row where the selection shows it); none for a
+///         row the current clip does not hold.
+[[nodiscard]] std::optional<int32_t> clip_row_display_y(const deluge::project::RowAddress& row);
+/// @brief The selection named again from what its pad row shows now: a pitch's row once it is made.
+void clip_reselect_display_row();
+/// @brief The clip screen's rows scrolled by @p rows as the vertical encoder scrolls them, the held auditions and a
+///        kit's selected drum following.
+ActionResult clip_scroll_rows(int32_t rows);
+/// @brief The clip screen's timeline: where its squares fall at its zoom and scroll, and its horizontal scroll, which
+///        animates as the encoder's own scrolls do.
+[[nodiscard]] TimelineView& clip_timeline();
 /// @brief Each auditioned row's colour offset moved by @p offset (SHIFT and the vertical encoder on a kit).
 /// @return The pad rows to redraw, a bit each.
 uint32_t clip_shift_auditioned_row_colours(int32_t offset);

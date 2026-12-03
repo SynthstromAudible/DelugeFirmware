@@ -399,9 +399,6 @@ public:
 	                              int32_t withFinalValue, int32_t changeType, int32_t parameterMinValue,
 	                              int32_t parameterMaxValue, bool allowTogglingBetweenPresetsAndCustom = true);
 
-	// other note functions
-	void editNoteRepeat(int32_t offset);
-
 	// pulse selected note
 	void pulseSelectedNote();
 
@@ -440,18 +437,6 @@ public:
 	// other note row functions
 	ModelStackWithNoteRow* createNoteRowForYDisplay(ModelStackWithTimelineCounter* modelStack, int32_t yDisplay);
 	ModelStackWithNoteRow* getOrCreateNoteRowForYDisplay(ModelStackWithTimelineCounter* modelStack, int32_t yDisplay);
-	/// @brief A held audition's Euclidean turn: @p row's events changed by @p offset (its row made first for a melodic
-	///        pitch with none), the vertical turns blocked until the next press.
-	void commandEuclidean(deluge::project::RowAddress row, int32_t offset);
-	/// @brief The count of @p row's Euclidean events shown, nothing changed.
-	void show_euclidean_events(deluge::project::RowAddress row);
-	void editNumEuclideanEvents(ModelStackWithNoteRow* modelStack, int32_t offset, int32_t yDisplay);
-	/// @brief A held audition's horizontal turn: @p row's length changed by @p offset squares (its row made first for a
-	///        melodic pitch with none), unless a rotate just blocked the turns.
-	void editNoteRowLength(deluge::project::RowAddress row, int32_t offset);
-	/// @brief A held audition's turn with the horizontal encoder pressed: @p row's notes rotated by @p offset squares;
-	///        a pitch with no row shows the direction only.
-	void rotateNoteRowHorizontally(deluge::project::RowAddress row, int32_t offset);
 	/// @brief The row pad row @p y of the current clip shows: its address; on a melodic clip with no bound row there,
 	///        the pitch it shows; on a kit's pad row with no row, an address that names none.
 	[[nodiscard]] deluge::project::RowAddress row_address_at(uint8_t y);
@@ -462,7 +447,6 @@ public:
 	/// @brief @p row's mute pad pressed, as on the pad, when the row shows on screen; on a kit, an address that names
 	///        no row is the press on a pad row with none.
 	void mute_row(deluge::project::RowAddress row);
-	void editNoteRowLength(ModelStackWithNoteRow* modelStack, int32_t offset, int32_t yDisplay);
 	void noteRowChanged(InstrumentClip* clip, NoteRow* noteRow) override;
 
 	// blink selected note row
@@ -589,9 +573,6 @@ private:
 	int32_t copiedScreenWidth{};
 	ScaleType copiedScaleType{};
 	int16_t copiedYNoteOfBottomRow{};
-
-	void rotateNoteRowHorizontally(ModelStackWithNoteRow* modelStack, int32_t offset, int32_t yDisplay,
-	                               bool shouldDisplayDirectionEvenIfNoNoteRow = false);
 
 	Drum* getNextDrum(Drum* oldDrum, bool mayBeNone = false);
 	Drum* flipThroughAvailableDrums(int32_t newOffset, Drum* drum, bool mayBeNone = false);
