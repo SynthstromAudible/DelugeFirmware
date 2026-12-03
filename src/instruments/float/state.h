@@ -43,12 +43,13 @@ inline constexpr uint32_t kPanParam = 0x101;     ///< A layer's pan, −1 to 1 (
 inline constexpr uint32_t kDepthParam = 0x102;   ///< A layer's 16 depth slots, −1 to 1 (plus slot, plus the layer's).
 inline constexpr uint32_t kMacroParam = 0x112;   ///< A layer's 4 macros, 0 to 1 (plus macro, plus the layer's).
 inline constexpr uint32_t kLfoRateParam = 0x116; ///< A layer's 4 LFO rates in Hz (plus LFO, plus the layer's).
-inline constexpr std::size_t kLayerParamCount = 26; ///< A layer's own params: level, pan, slots, macros, LFO rates.
+inline constexpr uint32_t kGainParam = 0x11A;    ///< A part's gain, 0 to 1, times the layer's level (plus the layer's).
+inline constexpr std::size_t kLayerParamCount = 27; ///< A layer's own: level, pan, slots, macros, LFO rates, gain.
 
-/// @brief A new layer's cable: velocity onto its level, inverted on depth slot 1 (−1 by default), so level = base ·
-/// velocity².
+/// @brief A new layer's cable: velocity onto its parts' gain (1 unmodulated), inverted on depth slot 1 (−1 by
+/// default): a gain of velocity², times the layer's level.
 inline constexpr synth::matrix_float::Cable kVelocityCable{.source = synth::matrix_float::Source::VELOCITY,
-                                                           .target = static_cast<uint16_t>(kLevelParam),
+                                                           .target = static_cast<uint16_t>(kGainParam),
                                                            .slot = 0,
                                                            .invert = true};
 

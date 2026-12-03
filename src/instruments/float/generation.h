@@ -52,13 +52,25 @@ struct LayerValues {
 	std::array<std::array<float, kLayerParamCount>, kMaxLayers> own_mod{};
 };
 
-/// @brief One pool slot's modulation: its part's modulated values (by matrix destination) and its part LFOs.
+/// @brief One pool slot's modulation: its part's modulated values (by matrix destination) and its part LFOs, each
+/// with the kind it was started as.
 struct SlotMod {
 	std::array<float, mf::kMaxDestinations> values{};
 	std::array<mf::LfoState, 4> lfos{};
+	std::array<mf::LfoSettings, 4> lfo_kinds{};
+	std::array<bool, 4> lfo_started{};
 	uint32_t voice = 0; ///< The part it belongs to: its voice and unison part.
 	uint32_t unison = 0;
 	bool started = false; ///< A part has taken the slot since the pool was made.
+};
+
+/// @brief A layer's LFOs, kept with its pool (in the pool's allocation) so a new state that keeps the pool keeps them
+/// running: each with the kind it was started as, and the restarts so far (each restart draws anew).
+struct LayerMod {
+	std::array<mf::LfoState, 4> lfos{};
+	std::array<mf::LfoSettings, 4> kinds{};
+	std::array<bool, 4> started{};
+	uint32_t restarts = 0;
 };
 
 /// @brief Where a generation is in its life.
@@ -116,18 +128,17 @@ struct LayerRun {
 	mf::Program program{};
 	std::array<mf::LfoSettings, 4> lfos{};
 	std::size_t row_count = 0;
-	std::span<SlotMod> slots; ///< Each pool slot's, in the pool's allocation.
-	/// The layer pass's values and the layer LFOs (audio tier).
+	std::span<SlotMod> slots;      ///< Each pool slot's, in the pool's allocation.
+	LayerMod* layer_mod = nullptr; ///< The layer LFOs, in the pool's allocation.
+	/// The layer pass's values (audio tier).
 	std::array<float, mf::kMaxDestinations> layer_values{};
-	std::array<mf::LfoState, 4> layer_lfos{};
-	bool layer_lfos_started = false;
 	bool note_started = false; ///< A note started since the last block: a layer LFO triggered by notes restarts.
 
 	/// @brief The matrix for @p layer under row R (interaction tier). @return false when the matrix refuses its cables.
 	template <class R, class Layer>
 	bool set_matrix(const Layer& layer) {
 		lfos = layer.lfos;
-		row_count = R::params().size();
+		row_count = LayerDestinations<R>{layer.lfos}.row_count;
 		return compile_layer<R>(layer, program) == mf::CompileError::NONE;
 	}
 
@@ -299,7 +310,7 @@ struct LayerRun {
 				        },
 				        [&](const P::Pool::Part& part) {
 					        const SlotMod& slot = slots[p.pool->slot_of(part)];
-					        const float level = slot.values[row_count];
+					        const float level = slot.values[row_count] * slot.values[row_count + 6];
 					        const float pan = slot.values[row_count + 1];
 					        return synth::fp::StereoGain{.left = level * std::min(1.f, 1.f - pan),
 					                                     .right = level * std::min(1.f, 1.f + pan)};
@@ -335,35 +346,40 @@ struct LayerRun {
 			                    : values.own[l][dest.id - kLevelParam] + values.own_mod[l][dest.id - kLevelParam];
 			pass.bases[d] = std::clamp(v, dest.space.min, dest.space.max);
 		}
+		// The host's modulation reaches the depths and macros as it reaches every param: a knob moved
 		for (std::size_t k = 0; k < mf::kDepthSlots; ++k) {
-			pass.depths[k] = values.own[l][2 + k];
+			pass.depths[k] = std::clamp(values.own[l][2 + k] + values.own_mod[l][2 + k], -1.f, 1.f);
 		}
 		for (std::size_t k = 0; k < 4; ++k) {
-			pass.sources[std::to_underlying(mf::Source::MACRO_1) + k] = values.own[l][18 + k];
+			pass.sources[std::to_underlying(mf::Source::MACRO_1) + k] =
+			    std::clamp(values.own[l][18 + k] + values.own_mod[l][18 + k], 0.f, 1.f);
 		}
+		LayerMod& mod = *layer_mod;
 		for (std::size_t k = 0; k < 4; ++k) {
 			const mf::LfoSettings& lfo = lfos[k];
 			if (lfo.scope != mf::ModScope::LAYER || !reads_lfo(k)) {
 				continue;
 			}
-			if (!layer_lfos_started || (note_started && lfo.trigger == mf::LfoTrigger::NOTE)) {
-				mf::lfo_start(lfo, layer_lfos[k], mf::hash32(static_cast<uint32_t>((l << 8U) | k)), clock);
+			if (!mod.started[k] || !(mod.kinds[k] == lfo) || (note_started && lfo.trigger == mf::LfoTrigger::NOTE)) {
+				const uint32_t seed = mf::hash32(static_cast<uint32_t>((l << 8U) | k) ^ (++mod.restarts * 0x9E3779B9U));
+				mf::lfo_start(lfo, mod.lfos[k], seed, clock);
+				mod.kinds[k] = lfo;
+				mod.started[k] = true;
 			}
-			pass.sources[std::to_underlying(mf::Source::LFO_1) + k] = mf::lfo_value(lfo, layer_lfos[k]);
+			pass.sources[std::to_underlying(mf::Source::LFO_1) + k] = mf::lfo_value(lfo, mod.lfos[k]);
 		}
-		layer_lfos_started = true;
 		note_started = false;
 		layer_values = pass.bases;
 		mf::evaluate(program, mf::ModScope::LAYER, pass.sources, pass.depths, pass.bases, layer_values);
 		pass.next = clock;
-		if (clock.valid && clock.playing) {
+		if (clock.beat_valid && clock.playing) {
 			pass.next.beat += (static_cast<double>(n) * static_cast<double>(clock.tempo))
 			                  / (60.0 * static_cast<double>(context.sample_rate));
 		}
 		for (std::size_t k = 0; k < 4; ++k) {
 			if (lfos[k].scope == mf::ModScope::LAYER && reads_lfo(k)) {
 				const float hz = mf::lfo_hz(lfos[k], layer_values[row_count + 2 + k], clock);
-				mf::lfo_advance(lfos[k], layer_lfos[k], hz, n, context.sample_rate, pass.next);
+				mf::lfo_advance(lfos[k], mod.lfos[k], hz, n, context.sample_rate, pass.next);
 			}
 		}
 		return pass;
@@ -376,11 +392,16 @@ struct LayerRun {
 		const synth::fp::NoteOn& on = input.on;
 		if (!slot.started || slot.voice != voice || slot.unison != on.unison_part) {
 			slot = SlotMod{.voice = voice, .unison = on.unison_part, .started = true};
-			for (std::size_t k = 0; k < 4; ++k) {
-				if (lfos[k].scope == mf::ModScope::PART && reads_lfo(k)) {
-					const uint32_t seed = mf::hash32((voice * 0x9E3779B9U) ^ (on.unison_part << 16U) ^ k);
-					mf::lfo_start(lfos[k], slot.lfos[k], seed, clock);
-				}
+		}
+		// A part LFO starts the first block a cable reads it, and again when its kind changes
+		for (std::size_t k = 0; k < 4; ++k) {
+			if (lfos[k].scope == mf::ModScope::PART && reads_lfo(k)
+			    && (!slot.lfo_started[k] || !(slot.lfo_kinds[k] == lfos[k]))) {
+				const uint32_t seed =
+				    mf::hash32((voice * 0x9E3779B9U) ^ (on.unison_part << 16U) ^ (0x1F3D5B79U * (k + 1)));
+				mf::lfo_start(lfos[k], slot.lfos[k], seed, clock);
+				slot.lfo_kinds[k] = lfos[k];
+				slot.lfo_started[k] = true;
 			}
 		}
 		mf::Sources sources = pass.sources;
@@ -572,6 +593,7 @@ private:
 		layers[l].memory = given.memory;
 		layers[l].polyphony = given.polyphony;
 		layers[l].slots = given.slots;
+		layers[l].layer_mod = given.layer_mod;
 		layers[l].inherited = true;
 		given.handed_on = true;
 	}
@@ -598,9 +620,11 @@ private:
 		using Pool = RowPool<R>::Pool;
 		constexpr std::size_t kAlign = std::max(alignof(Pool), Pool::kStorageAlign);
 		constexpr std::size_t kHead = (sizeof(Pool) + kAlign - 1) / kAlign * kAlign;
-		static_assert(alignof(SlotMod) <= kAlign);
+		static_assert(alignof(SlotMod) <= kAlign && alignof(LayerMod) <= alignof(SlotMod));
 		const std::size_t storage = Pool::storage_bytes(polyphony);
-		const std::size_t slots_at = kHead + ((storage + alignof(SlotMod) - 1) / alignof(SlotMod) * alignof(SlotMod));
+		const std::size_t mod_at = kHead + ((storage + alignof(SlotMod) - 1) / alignof(SlotMod) * alignof(SlotMod));
+		const std::size_t slots_at =
+		    mod_at + ((sizeof(LayerMod) + alignof(SlotMod) - 1) / alignof(SlotMod) * alignof(SlotMod));
 		const std::size_t slot_count = polyphony + synth::fp::kFadeSlots;
 		const std::size_t bytes = slots_at + (slot_count * sizeof(SlotMod));
 		void* memory = host.allocate(bytes, kAlign, plugin::Placement::FAST);
@@ -622,6 +646,8 @@ private:
 		layers[l].memory = memory;
 		layers[l].polyphony = polyphony;
 		layers[l].slots = {slots, slot_count};
+		// NOLINTNEXTLINE(*-reinterpret-cast): raw host bytes
+		layers[l].layer_mod = std::construct_at(reinterpret_cast<LayerMod*>(base + mod_at));
 		return true;
 	}
 };

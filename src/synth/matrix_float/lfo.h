@@ -21,6 +21,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <string_view>
 
@@ -61,10 +62,11 @@ struct LfoSettings {
 
 /// @brief The song's clock at a block's first sample, as the host gave it.
 struct Clock {
-	f32 tempo = 120.f;    ///< Beats per minute.
-	double beat = 0.0;    ///< Beats from the song's start.
-	bool playing = false; ///< The song plays.
-	bool valid = false;   ///< A host clock: without one, 120 BPM and no beat to lock to.
+	f32 tempo = 120.f;       ///< Beats per minute.
+	double beat = 0.0;       ///< Beats from the song's start.
+	bool playing = false;    ///< The song plays.
+	bool valid = false;      ///< The host gave a tempo: without one, 120 BPM.
+	bool beat_valid = false; ///< The host gave its beat: without it, no lock.
 };
 
 /// @brief An LFO's state between blocks.
@@ -115,21 +117,22 @@ struct LfoState {
 	if (s.sync == LfoSync::FREE) {
 		return rate_param;
 	}
-	const f32 tempo = clock.valid ? clock.tempo : 120.f;
+	const f32 tempo = clock.valid ? std::clamp(clock.tempo, 1.f, 999.f) : 120.f;
 	return (tempo / 60.f) / beats_per_cycle(s.sync, s.feel);
 }
 
 /// @brief Whether the LFO's phase follows the clock's beat: synced, free-running, and the song playing.
 [[nodiscard]] inline bool locks_to_beat(const LfoSettings& s, const Clock& clock) {
-	return s.sync != LfoSync::FREE && s.trigger == LfoTrigger::FREE && clock.valid && clock.playing;
+	return s.sync != LfoSync::FREE && s.trigger == LfoTrigger::FREE && clock.valid && clock.beat_valid && clock.playing;
 }
 
 namespace detail {
-/// @brief The phase a beat-locked LFO has at the clock's beat.
+/// @brief The phase a beat-locked LFO has at the clock's beat, in [0, 1) (a beat before the song's start too).
 [[nodiscard]] inline f32 locked_phase(const LfoSettings& s, const Clock& clock) {
 	const double cycles =
 	    (clock.beat / static_cast<double>(beats_per_cycle(s.sync, s.feel))) + static_cast<double>(s.phase);
-	return static_cast<f32>(cycles - static_cast<double>(static_cast<int64_t>(cycles)));
+	const auto phase = static_cast<f32>(cycles - std::floor(cycles));
+	return phase < 1.f ? phase : 0.f;
 }
 /// @brief @p state on by @p cycles (≥ 0), drawing the random shapes' new values at the half cycles it crosses.
 inline void move(const LfoSettings& s, LfoState& state, f32 cycles) {
@@ -137,14 +140,15 @@ inline void move(const LfoSettings& s, LfoState& state, f32 cycles) {
 	f32 phase = state.phase + cycles;
 	const auto halves_before = static_cast<uint32_t>(state.phase * 2.f);
 	const auto halves_after = static_cast<uint32_t>(phase * 2.f);
-	// A block crosses at most a few half cycles at any rate the params allow: each draw in turn
+	// A block crosses at most a few half cycles at any rate the params allow: each draw in turn. Crossing h + 1 half
+	// cycles from the phase's 0, an even count is a whole cycle's boundary
 	for (uint32_t h = halves_before; h < halves_after; ++h) {
 		++state.halves;
 		if (s.shape == LfoShape::WARBLER) {
 			state.from = state.to;
 			state.to = draw(state.seed, state.halves);
 		}
-		else if ((state.halves & 1U) == 0U) { // a whole cycle
+		else if (((h + 1U) & 1U) == 0U) { // a whole cycle
 			if (s.shape == LfoShape::SAMPLE_AND_HOLD) {
 				state.held = draw(state.seed, state.halves);
 			}
@@ -157,9 +161,20 @@ inline void move(const LfoSettings& s, LfoState& state, f32 cycles) {
 }
 } // namespace detail
 
-/// @brief Starts @p state for an LFO of @p s with @p seed: at its start phase, or the beat's when it locks.
+/// @brief Starts @p state for an LFO of @p s with @p seed: at its start phase, or the beat's when it locks. A part LFO
+/// that runs free (no note restarts it, no beat to lock to) starts at its phase plus one drawn from @p seed, so a
+/// chord's parts do not move together.
 inline void lfo_start(const LfoSettings& s, LfoState& state, uint32_t seed, const Clock& clock) {
-	state = LfoState{.phase = locks_to_beat(s, clock) ? detail::locked_phase(s, clock) : s.phase, .seed = seed};
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+	f32 phase = s.phase;
+	if (locks_to_beat(s, clock)) {
+		phase = detail::locked_phase(s, clock);
+	}
+	else if (s.scope == ModScope::PART && s.trigger == LfoTrigger::FREE) {
+		phase = phase + ((draw(seed, 0x5CA7U) + 1.f) * 0.5f);
+		phase = phase - static_cast<f32>(static_cast<int32_t>(phase));
+	}
+	state = LfoState{.phase = phase, .seed = seed};
 	state.held = s.shape == LfoShape::SAMPLE_AND_HOLD ? draw(seed, 0) : 0.f;
 	state.from = draw(seed, 0);
 	state.to = draw(seed, 1);

@@ -169,17 +169,18 @@ template <class T>
 	}
 }
 
-/// @brief @p event as CLAP's, its time the event's offset.
-/// @brief A CLAP transport as ours: valid when it carries a tempo and a beat timeline.
+/// @brief A CLAP transport as ours: its tempo when it carries one, its beat when it carries a beat timeline.
 [[nodiscard]] inline Transport to_ours(const clap_event_transport_t* transport) {
-	if (transport == nullptr || (transport->flags & CLAP_TRANSPORT_HAS_TEMPO) == 0
-	    || (transport->flags & CLAP_TRANSPORT_HAS_BEATS_TIMELINE) == 0) {
+	if (transport == nullptr || (transport->flags & CLAP_TRANSPORT_HAS_TEMPO) == 0) {
 		return {};
 	}
+	const bool beats = (transport->flags & CLAP_TRANSPORT_HAS_BEATS_TIMELINE) != 0;
 	return {.tempo = static_cast<float>(transport->tempo),
-	        .beat = static_cast<double>(transport->song_pos_beats) / static_cast<double>(CLAP_BEATTIME_FACTOR),
+	        .beat = beats ? static_cast<double>(transport->song_pos_beats) / static_cast<double>(CLAP_BEATTIME_FACTOR)
+	                      : 0.0,
 	        .playing = (transport->flags & CLAP_TRANSPORT_IS_PLAYING) != 0,
-	        .valid = true};
+	        .valid = true,
+	        .beat_valid = beats};
 }
 
 /// @brief Ours as a CLAP transport event.
@@ -190,13 +191,14 @@ template <class T>
 	            .space_id = CLAP_CORE_EVENT_SPACE_ID,
 	            .type = CLAP_EVENT_TRANSPORT,
 	            .flags = 0};
-	t.flags = CLAP_TRANSPORT_HAS_TEMPO | CLAP_TRANSPORT_HAS_BEATS_TIMELINE
+	t.flags = CLAP_TRANSPORT_HAS_TEMPO | (transport.beat_valid ? CLAP_TRANSPORT_HAS_BEATS_TIMELINE : 0U)
 	          | (transport.playing ? CLAP_TRANSPORT_IS_PLAYING : 0U);
 	t.song_pos_beats = static_cast<clap_beattime>(transport.beat * static_cast<double>(CLAP_BEATTIME_FACTOR));
 	t.tempo = static_cast<double>(transport.tempo);
 	return t;
 }
 
+/// @brief @p event as CLAP's, its time the event's offset.
 [[nodiscard]] inline ClapEvent to_clap(const Event& event) {
 	ClapEvent out{};
 	auto header = [&](uint16_t type, uint32_t size) {

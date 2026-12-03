@@ -84,7 +84,7 @@ std::array<f32, 16> depth_at(std::size_t slot, f32 d) {
 
 // clang-format off
 describe matrix_float_spec_body("float mod matrix", ${
-	it("leaves an uncabled destination its base exactly", _ {
+	it("writes no destination it has no cable for: the caller's bases stand, exactly", _ {
 		const Run r = run({}, sources_with(Source::VELOCITY, 1.f), depth_at(0, 1.f));
 		expect(r.error == CompileError::NONE).to_equal(true);
 		for (std::size_t d = 0; d < 3; ++d) {

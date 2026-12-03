@@ -128,7 +128,7 @@ using Script = std::map<std::size_t, std::vector<plugin::Event>>;
 
 /// @brief @p t moved on by a block, while it plays.
 inline void advance(plugin::Transport& t) {
-	if (t.valid && t.playing) {
+	if (t.beat_valid && t.playing) {
 		t.beat += (static_cast<double>(kBlock) * static_cast<double>(t.tempo)) / (60.0 * 44100.0);
 	}
 }

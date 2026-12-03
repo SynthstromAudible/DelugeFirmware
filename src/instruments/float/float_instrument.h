@@ -147,6 +147,10 @@ public:
 
 	/// @return false (the state unchanged) when the memory the state needs is not there.
 	bool set_state(const State& state) {
+		// Cables the matrix refuses are refused before anything changes: the state, a pending generation, memory
+		if (!matrix_takes<Rows...>(state)) {
+			return false;
+		}
 		if (host_ == nullptr) {
 			state_ = state;
 			return true;
@@ -195,6 +199,9 @@ public:
 				if (const auto* p = std::get_if<plugin::ParamValue>(&e.body)) {
 					on(*p, 0);
 				}
+				else if (const auto* m = std::get_if<plugin::ParamMod>(&e.body)) {
+					on(*m, 0);
+				}
 			}
 			return status();
 		}
@@ -210,7 +217,8 @@ public:
 		clock_ = {.tempo = in.transport.tempo,
 		          .beat = in.transport.beat,
 		          .playing = in.transport.playing,
-		          .valid = in.transport.valid};
+		          .valid = in.transport.valid,
+		          .beat_valid = in.transport.beat_valid};
 		for (const plugin::Event& e : in.events) {
 			std::visit([&](const auto& body) { on(body, e.offset); }, e.body);
 		}
@@ -337,6 +345,7 @@ private:
 	template <class R>
 	void reset_layer_values(std::size_t layer) {
 		values_.row[layer].fill(0.f);
+		values_.row_mod[layer].fill(0.f);
 		for (const plugin::FloatParam& p : R::params()) {
 			values_.row[layer][p.id.value] = p.default_value;
 			shown_[layer][p.id.value].store(p.default_value, std::memory_order_relaxed);

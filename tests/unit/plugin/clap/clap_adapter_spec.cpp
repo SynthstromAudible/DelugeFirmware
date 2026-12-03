@@ -186,7 +186,7 @@ describe clap_adapter("an instrument behind CLAP's ABI", ${
 		ClapOut out;
 		std::ignore = rig.run(64, in, out);
 		expect(rig.recorder().transports.back().valid).to_equal(false); // no transport
-		const clap_event_transport_t t = to_clap(Transport{.tempo = 120.f, .beat = 3.0, .playing = true, .valid = true});
+		const clap_event_transport_t t = to_clap(Transport{.tempo = 120.f, .beat = 3.0, .playing = true, .valid = true, .beat_valid = true});
 		std::ignore = rig.run(150, in, out, &t);
 		const auto& got = rig.recorder().transports;
 		expect(got.size()).to_equal(std::size_t{4});
@@ -196,7 +196,7 @@ describe clap_adapter("an instrument behind CLAP's ABI", ${
 		expect(got[1].beat).to_equal(3.0);
 		// 64 samples at 44.1 kHz and 120 BPM: 64 · 2 / 44100 beats on
 		expect(got[2].beat).to_be_within(1e-9).of(3.0 + (64.0 * 2.0 / 44100.0));
-		const clap_event_transport_t stopped = to_clap(Transport{.tempo = 90.f, .beat = 1.5, .playing = false, .valid = true});
+		const clap_event_transport_t stopped = to_clap(Transport{.tempo = 90.f, .beat = 1.5, .playing = false, .valid = true, .beat_valid = true});
 		std::ignore = rig.run(150, in, out, &stopped);
 		expect(got.back().beat).to_equal(1.5); // stopped: every piece at the song's place
 		expect(got.back().playing).to_equal(false);

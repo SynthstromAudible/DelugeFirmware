@@ -96,9 +96,9 @@ describe matrix_float_lfo_spec_body("float mod matrix LFOs", ${
 	it("locks a synced free-running LFO to the beat while the song plays", _ {
 		const mf::LfoSettings s{.sync = LfoSync::D4, .phase = 0.25f};
 		mf::LfoState state;
-		mf::lfo_start(s, state, 1, {.tempo = 120.f, .beat = 1.5, .playing = true, .valid = true});
+		mf::lfo_start(s, state, 1, {.tempo = 120.f, .beat = 1.5, .playing = true, .valid = true, .beat_valid = true});
 		expect(state.phase).to_equal(0.75f);
-		mf::lfo_advance(s, state, 2.f, 128, kRate, {.tempo = 120.f, .beat = 3.0, .playing = true, .valid = true});
+		mf::lfo_advance(s, state, 2.f, 128, kRate, {.tempo = 120.f, .beat = 3.0, .playing = true, .valid = true, .beat_valid = true});
 		expect(state.phase).to_equal(0.25f);
 		// Stopped: it runs on from where it was
 		mf::lfo_advance(s, state, 2.f, 11025, kRate, {.tempo = 120.f, .beat = 3.0, .playing = false, .valid = true});
@@ -120,6 +120,29 @@ describe matrix_float_lfo_spec_body("float mod matrix LFOs", ${
 		expect(mf::lfo_value(s, state)).not_().to_equal(first);
 		expect(mf::lfo_value(s, state)).to_be_greater_than(-1.0001f);
 		expect(mf::lfo_value(s, state)).to_be_less_than(1.f);
+	});
+	it("draws a new sample at each cycle's start, whatever the start phase", _ {
+		const mf::LfoSettings s{.shape = LfoShape::SAMPLE_AND_HOLD};
+		for (const f32 start : {0.f, 0.6f}) {
+			mf::LfoState state;
+			mf::lfo_start(mf::LfoSettings{.shape = LfoShape::SAMPLE_AND_HOLD, .phase = start}, state, 3, {});
+			const f32 first = mf::lfo_value(s, state);
+			const f32 to_end = (1.f - start) - 0.01f;
+			mf::lfo_advance(s, state, 1.f, static_cast<uint32_t>(to_end * kRate), kRate, {}); // just short of the cycle
+			expect(mf::lfo_value(s, state)).to_equal(first);
+			mf::lfo_advance(s, state, 1.f, static_cast<uint32_t>(0.02f * kRate), kRate, {}); // just past it
+			expect(mf::lfo_value(s, state)).not_().to_equal(first);
+		}
+	});
+	it("locks to a beat before the song's start, and takes a tempo without a beat", _ {
+		const mf::LfoSettings s{.sync = LfoSync::D4, .shape = LfoShape::SAW};
+		mf::LfoState state;
+		mf::lfo_start(s, state, 1, {.tempo = 120.f, .beat = -0.25, .playing = true, .valid = true, .beat_valid = true});
+		expect(state.phase).to_equal(0.75f);
+		expect(mf::lfo_value(s, state)).to_equal(0.5f);
+		expect(mf::lfo_hz(s, 0.1f, {.tempo = 90.f, .valid = true})).to_equal(1.5f);
+		expect(mf::locks_to_beat(s, {.tempo = 90.f, .playing = true, .valid = true})).to_equal(false);
+		expect(mf::lfo_hz(s, 0.1f, {.tempo = 1e9f, .valid = true})).to_be_less_than(17.f); // a wild tempo clamped
 	});
 	it("eases the warbler into each target, the same at any block length", _ {
 		const mf::LfoSettings s{.shape = LfoShape::WARBLER};
@@ -147,7 +170,7 @@ describe matrix_float_lfo_spec_body("float mod matrix LFOs", ${
 		expect(worst).to_be_less_than(1e-4f);
 	});
 	it("computes the same bits everywhere", _ {
-		expect(digest()).to_equal(1138568155U);
+		expect(digest()).to_equal(2916858807U);
 	});
 });
 // clang-format on

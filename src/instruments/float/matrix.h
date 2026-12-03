@@ -49,7 +49,8 @@ inline constexpr std::array<std::string_view, 4> kMacroNames{"macro1", "macro2",
 inline constexpr std::array<std::string_view, 4> kLfoRateNames{"lfo1Rate", "lfo2Rate", "lfo3Rate", "lfo4Rate"};
 } // namespace detail
 
-/// @brief A layer's own params, by local id − kLevelParam: level, pan, depth slots 1–16, macros 1–4, LFO 1–4 rates.
+/// @brief A layer's own params, by local id − kLevelParam: level, pan, depth slots 1–16, macros 1–4, LFO 1–4 rates,
+/// and its parts' gain (which the default cable scales by velocity, the level multiplying it).
 inline constexpr std::array<plugin::FloatParam, kLayerParamCount> kLayerParams = [] {
 	std::array<plugin::FloatParam, kLayerParamCount> p{};
 	p[0] = {.id = plugin::ParamId{kLevelParam},
@@ -88,6 +89,12 @@ inline constexpr std::array<plugin::FloatParam, kLayerParamCount> kLayerParams =
 		             .space = plugin::ModSpace::LOG,
 		             .scope = plugin::ModScope::LAYER};
 	}
+	p[26] = {.id = plugin::ParamId{kGainParam},
+	         .name = "gain",
+	         .min = 0.f,
+	         .max = 1.f,
+	         .default_value = 1.f,
+	         .space = plugin::ModSpace::LEVEL};
 	return p;
 }();
 
@@ -96,12 +103,13 @@ inline constexpr std::array<plugin::FloatParam, kLayerParamCount> kLayerParams =
 	return local >= kLevelParam && local < kLevelParam + kLayerParamCount;
 }
 
-/// @brief A layer's mod-matrix destinations for row @p R: the row's params, then level, pan and the LFO rates (each
-/// LFO rate the scope of its LFO in @p lfos).
+/// @brief A layer's mod-matrix destinations for row @p R: the row's modulatable params (row_count of them), then
+/// level, pan, the four LFO rates (each the scope of its LFO in @p lfos) and the parts' gain.
 template <class R>
 struct LayerDestinations {
 	std::array<mf::Destination, mf::kMaxDestinations> dests{};
 	std::size_t count = 0;
+	std::size_t row_count = 0;
 	[[nodiscard]] std::span<const mf::Destination> view() const { return {dests.data(), count}; }
 
 	explicit LayerDestinations(const std::array<mf::LfoSettings, 4>& lfos) {
@@ -111,13 +119,17 @@ struct LayerDestinations {
 			                  .scope = scope};
 		};
 		for (const plugin::FloatParam& p : R::params()) {
-			add(p, p.scope);
+			if (!p.flags.has(plugin::ParamFlag::NO_MODULATION)) {
+				add(p, p.scope);
+			}
 		}
+		row_count = count; // NOLINT(cppcoreguidelines-prefer-member-initializer): the row's params counted
 		add(kLayerParams[0], plugin::ModScope::PART);
 		add(kLayerParams[1], plugin::ModScope::PART);
 		for (std::size_t k = 0; k < 4; ++k) {
 			add(kLayerParams[22 + k], lfos[k].scope);
 		}
+		add(kLayerParams[26], plugin::ModScope::PART);
 	}
 };
 
@@ -317,6 +329,19 @@ template <class Layer>
 	}
 	layer.lfos = lfos;
 	return true;
+}
+
+/// @brief Whether every layer of @p state has cables the matrix takes.
+template <class... Rows, class State>
+[[nodiscard]] bool matrix_takes(const State& state) {
+	bool ok = true;
+	for (std::size_t l = 0; l < state.layer_count && l < state.layers.size(); ++l) {
+		with_layer_row<Rows...>(state.layers[l], [&]<class R> {
+			mf::Program program;
+			ok = ok && compile_layer<R>(state.layers[l], program) == mf::CompileError::NONE;
+		});
+	}
+	return ok;
 }
 
 } // namespace deluge::instruments::fp

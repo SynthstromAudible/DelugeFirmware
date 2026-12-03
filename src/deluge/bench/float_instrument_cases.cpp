@@ -29,6 +29,7 @@
 #include <clap/version.h>
 
 #include <array>
+#include <cassert>
 #include <cstring>
 #include <memory>
 #include <optional>
@@ -222,6 +223,7 @@ void FloatInstrumentCase<kParts, kViaClap, kMatrix>::setup(std::size_t n) {
 		hosted_storage.emplace(
 		    *plugin::clap::Hosted::adopt(plugin::clap::make_plugin<WarpInstrument>(&kBenchClapHost, &kDescriptor)));
 		plugin::clap::ClapPlugin<WarpInstrument>::of(hosted_storage->plugin()).instrument().set_state(state);
+		assert(ifp::matrix_takes<ifp::WarpRow>(state) && "the matrix takes the case's cables");
 		std::ignore = hosted_storage->activate(44100.0, 1, static_cast<uint32_t>(n));
 		std::ignore = hosted_storage->start();
 		std::ignore = hosted_storage->process(static_cast<uint32_t>(n), events.events(), std::span{out_left}.first(n),
@@ -234,7 +236,9 @@ void FloatInstrumentCase<kParts, kViaClap, kMatrix>::setup(std::size_t n) {
 	else {
 		hosted_storage.reset();
 		Direct& inst = make_direct();
-		std::ignore = inst.set_state(state);
+		const bool taken = inst.set_state(state);
+		assert(taken && "the matrix takes the case's cables");
+		std::ignore = taken;
 		std::ignore = inst.activate({.sample_rate = 44100.f, .max_block = static_cast<uint32_t>(n)}, bench_host);
 		inst.start_processing();
 		plugin::ProcessOut out{.left = std::span{out_left}.first(n), .right = std::span{out_right}.first(n)};

@@ -543,13 +543,19 @@ describe float_instrument("the float instrument", ${
 		expect(back.layers[0].wavetables[1].view()).to_equal(std::string_view{"WT/BASIC.wav"});
 	});
 
-	it("makes a harder note louder by its default cable: level = base · velocity²", _ {
+	it("makes a harder note louder by its default cable: a gain of velocity², times the level at any level", _ {
 		Script s;
 		s[0] = {note_on(0, 1, 60, 0.5f)};
 		const Run r = both(state_of(routed_sound()), s, 6);
 		expect(r.paths_differ).to_equal(std::size_t{0});
 		expect(differing(r, bare(defaults(), 0.5f, 0.25f, 6))).to_equal(std::size_t{0});
 		expect(peak(r.left, 0, r.left.size())).to_be_greater_than(0.f);
+		// A layer turned down scales a soft note, never silences it
+		Script quiet;
+		quiet[0] = {own(kLevelParam, 0.25f), note_on(0, 1, 60, 0.5f)};
+		const Run q = both(state_of(routed_sound()), quiet, 6);
+		expect(q.paths_differ).to_equal(std::size_t{0});
+		expect(differing(q, bare(defaults(), 0.5f, 0.25f * 0.25f, 6))).to_equal(std::size_t{0});
 	});
 
 	it("opens the cutoff by velocity in octaves, exactly as the param set there", _ {
@@ -616,17 +622,24 @@ describe float_instrument("the float instrument", ${
 		Script s;
 		s[0] = {param(WarpParam::CUTOFF, 800.f), own(kDepthParam + 1, 0.2f), note_on(0, 1, 60)};
 		DirectRig synced{with_cables({{.source = mf::Source::LFO_1, .target = cutoff, .slot = 1}}, synced_lfos)};
-		synced.transport = {.tempo = 60.f, .beat = 0.0, .playing = true, .valid = true};
+		// Half a beat in: a quarter-note LFO locked to the beat is half a cycle on
+		synced.transport = {.tempo = 60.f, .beat = 0.5, .playing = true, .valid = true, .beat_valid = true};
+		auto half_lfos = kDefaultLfos;
+		half_lfos[0].phase = 0.5f;
 		Script free = s;
 		free[0].push_back(own(kLfoRateParam, 1.f));
-		DirectRig one_hz{with_cables({{.source = mf::Source::LFO_1, .target = cutoff, .slot = 1}})};
+		DirectRig half{with_cables({{.source = mf::Source::LFO_1, .target = cutoff, .slot = 1}}, half_lfos)};
+		DirectRig from_zero{with_cables({{.source = mf::Source::LFO_1, .target = cutoff, .slot = 1}})};
 		Script faster = s;
 		faster[0].push_back(own(kLfoRateParam, 2.f));
-		DirectRig two_hz{with_cables({{.source = mf::Source::LFO_1, .target = cutoff, .slot = 1}})};
+		auto half_two_hz = half_lfos;
+		DirectRig two_hz{with_cables({{.source = mf::Source::LFO_1, .target = cutoff, .slot = 1}}, half_two_hz)};
 		const Run a = run(synced, s, 80);
-		const Run b = run(one_hz, free, 80);
+		const Run b = run(half, free, 80);
+		const Run z = run(from_zero, free, 80);
 		const Run c = run(two_hz, faster, 80);
-		expect(relative_gap(a.left, b.left, a.left.size())).to_be_less_than(1e-3f); // a quarter note at 60 BPM: 1 Hz
+		expect(relative_gap(a.left, b.left, a.left.size())).to_be_less_than(1e-3f); // 1 Hz, from the beat's phase
+		expect(relative_gap(a.left, z.left, a.left.size())).to_be_greater_than(1e-2f); // not from 0: it locked
 		expect(relative_gap(a.left, c.left, a.left.size())).to_be_greater_than(1e-2f);
 	});
 
@@ -647,6 +660,75 @@ describe float_instrument("the float instrument", ${
 			differ += b.left[(20 * kBlock) + i] != a.left[i] ? 1 : 0;
 		}
 		expect(differ).to_equal(std::size_t{0});
+	});
+
+	it("restarts a layer LFO triggered by notes at each new note", _ {
+		namespace mf = deluge::synth::matrix_float;
+		auto lfos = kDefaultLfos;
+		lfos[0].trigger = mf::LfoTrigger::NOTE;
+		const mf::Cable lfo{.source = mf::Source::LFO_1, .target = static_cast<uint16_t>(WarpParam::CUTOFF), .slot = 1};
+		Script first;
+		first[0] = {param(WarpParam::CUTOFF, 800.f), param(WarpParam::RELEASE, 0.005f), own(kDepthParam + 1, 0.3f),
+		            own(kLfoRateParam, 3.f), note_on(0, 1, 60)};
+		Script later = first;
+		later[0].back() = note_on(0, 2, 48);
+		later[1] = {note_off(0, 2)};
+		later[20] = {note_on(0, 1, 60)};
+		const Run a = run(*std::make_unique<DirectRig>(with_cables({lfo}, lfos)), first, 20);
+		const Run b = run(*std::make_unique<DirectRig>(with_cables({lfo}, lfos)), later, 40);
+		std::size_t differ = 0;
+		for (std::size_t i = 0; i < 20 * kBlock; ++i) {
+			differ += b.left[(20 * kBlock) + i] != a.left[i] ? 1 : 0;
+		}
+		expect(differ).to_equal(std::size_t{0});
+	});
+
+	it("keeps a layer LFO running through a new state that keeps its pool", _ {
+		namespace mf = deluge::synth::matrix_float;
+		const auto st = with_cables({{.source = mf::Source::LFO_1, .target = static_cast<uint16_t>(WarpParam::CUTOFF), .slot = 1}});
+		Script s;
+		s[0] = {param(WarpParam::CUTOFF, 800.f), own(kDepthParam + 1, 0.3f), own(kLfoRateParam, 0.7f), note_on(0, 1, 60)};
+		DirectRig plain{st};
+		DirectRig edited{st};
+		const Run a = run(plain, s, 30);
+		Run b = run(edited, s, 10);
+		expect(edited.inst.set_state(st)).to_equal(true); // the same state again: the pool and its LFOs kept
+		const Run rest = run(edited, {}, 20);
+		b.left.insert(b.left.end(), rest.left.begin(), rest.left.end());
+		expect(differing(b, a.left)).to_equal(std::size_t{0});
+	});
+
+	it("lets the host modulate a macro and a depth as it modulates any param", _ {
+		namespace mf = deluge::synth::matrix_float;
+		const auto st = with_cables({{.source = mf::Source::MACRO_1, .target = static_cast<uint16_t>(WarpParam::CUTOFF), .slot = 1}});
+		Script set;
+		set[0] = {param(WarpParam::CUTOFF, 200.f), own(kDepthParam + 1, 0.5f), own(kMacroParam, 0.75f), note_on(0, 1, 60)};
+		Script modulated;
+		modulated[0] = {param(WarpParam::CUTOFF, 200.f), own(kDepthParam + 1, 0.25f), own(kMacroParam, 0.25f),
+		                {.offset = 0, .body = plugin::ParamMod{.id = plugin::ParamId{kMacroParam}, .amount = 0.5f}},
+		                {.offset = 0, .body = plugin::ParamMod{.id = plugin::ParamId{kDepthParam + 1}, .amount = 0.25f}},
+		                note_on(0, 1, 60)};
+		const Run a = both(st, set, 6);
+		const Run b = both(st, modulated, 6);
+		expect(b.paths_differ).to_equal(std::size_t{0});
+		expect(differing(b, a.left)).to_equal(std::size_t{0});
+	});
+
+	it("refuses a state with bad cables whether active or not, the state it had kept", _ {
+		namespace mf = deluge::synth::matrix_float;
+		Direct::State bad = state_of(routed_sound());
+		bad.layers[0].cables[0] = {.source = mf::Source::VELOCITY, .target = static_cast<uint16_t>(kLfoRateParam), .slot = 0};
+		Direct idle;
+		expect(idle.set_state(bad)).to_equal(false);
+		expect(idle.state().layers[0].cables[0] == kVelocityCable).to_equal(true);
+		DirectRig rig{state_of(routed_sound(), 5)};
+		expect(rig.inst.set_state(bad)).to_equal(false);
+		expect(rig.inst.state().layers[0].polyphony).to_equal(uint8_t{5});
+		// Not onto the envelope's params, which a part takes only at its start
+		Direct::State onto_attack = state_of(routed_sound());
+		onto_attack.layers[0].cables[1] = {.source = mf::Source::VELOCITY, .target = static_cast<uint16_t>(WarpParam::ATTACK), .slot = 1};
+		onto_attack.layers[0].cable_count = 2;
+		expect(rig.inst.set_state(onto_attack)).to_equal(false);
 	});
 
 	it("adds the host's modulation to a param as a knob moved", _ {
@@ -773,6 +855,8 @@ describe float_instrument("the float instrument", ${
 		expect(takes({cable("lfo2", "lfo1Rate", "depth1")})).to_equal(false);     // a part LFO on a layer rate
 		expect(takes({cable("macro1", "lfo1Rate", "depth1")})).to_equal(true);
 		expect(takes({cable("velocity", "lfo2Rate", "depth1")})).to_equal(true); // LFO 2 is a part LFO
+		expect(takes({cable("macro1", "attack", "depth1")})).to_equal(false);    // the envelope: no modulation
+		expect(takes({cable("velocity", "gain", "depth1")})).to_equal(true);
 		// A whole state with a bad cable is refused
 		Direct::State st = state_of(routed_sound());
 		st.layers[0].cables[0] = {.source = mf::Source::VELOCITY, .target = static_cast<uint16_t>(kLfoRateParam), .slot = 0};

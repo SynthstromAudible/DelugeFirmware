@@ -105,6 +105,7 @@ template <class... Rows>
 template <class... Rows, class Layer>
 [[nodiscard]] bool decode_layer(const serialization::Value& v, Layer& layer) {
 	if (const std::string* engine = serialization::text_of(v.find("engine"))) {
+		const std::size_t was = layer.engine.index();
 		std::ignore = ((*engine == Rows::kName
 		                    ? (
 		                          layer.engine.template emplace<typename Rows::Sound>(),
@@ -117,6 +118,11 @@ template <class... Rows, class Layer>
 		                          true)
 		                    : false)
 		               || ...);
+		// Another row's cables name its params: a layer that changes row starts from the default cable
+		if (layer.engine.index() != was) {
+			layer.cables = {kVelocityCable};
+			layer.cable_count = 1;
+		}
 	}
 	if (const auto keys = detail::read_pair(v.find("keys"))) {
 		layer.keys = {.low = static_cast<uint8_t>(std::clamp((*keys)[0], 0, 127)),

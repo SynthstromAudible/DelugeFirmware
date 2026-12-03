@@ -1241,7 +1241,7 @@ alternating with F2c's image (`6f3e0f41b`), n = 128, 2026-12-03:
 | fp_voice_blep_sustain_poly4 | 47.97 | 46.13 | −3.8 % |
 | fp_pool_warp_4 | 264.96 | 264.35 | −0.2 % |
 
-- **The matrix's cost** at four voices with only the default cable (velocity onto level) is about 19 instructions a
+- **The matrix's cost** at four voices with only the default cable (velocity onto the parts' gain) is about 19 instructions a
   voice-sample, some 2,400 a part a block: the part pass (its sources, its cabled destinations, the slot's values),
   the row's values remapped, the mix gains read and stepped. Sixteen cables (the four LFOs, the note's sources,
   macros, a depth cable, an LFO on level) add 5 %. Evaluating parts four to a NEON op, the spike's plan, would cut the

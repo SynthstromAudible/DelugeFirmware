@@ -191,7 +191,7 @@ private:
 			               .note_ends = &ends_};
 			// Each piece's transport is the block's, moved on to the piece's first sample
 			Transport piece_transport = transport;
-			if (transport.valid && transport.playing) {
+			if (transport.beat_valid && transport.playing) {
 				piece_transport.beat +=
 				    static_cast<double>(start) * static_cast<double>(transport.tempo) / (60.0 * sample_rate_);
 			}

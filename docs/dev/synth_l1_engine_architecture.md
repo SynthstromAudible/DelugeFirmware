@@ -203,7 +203,11 @@ rate or a tempo division locked to the host's beat, seven computed shapes includ
 block evaluates the layer destinations (the LFO rates, later F3's slots) and the layer LFOs; a part pass, as the pool
 asks for a part's controls, evaluates the part's into a per-slot table the row's controls and the mix gains read
 (the mix gains glide across the block). The compiler (interaction tier) refuses routings it cannot make, and the
-codec refuses them. A new layer's one cable is velocity onto level (level · velocity²).
+codec refuses them, as `set_state` does before it changes anything. A new layer's one cable is velocity onto its
+parts' gain (1 unmodulated; the mix multiplies it by the layer's level), so a part sounds at level · velocity² at any
+level. A row marks params a part takes only at its start (the warp row's envelope) `NO_MODULATION`: no cable reaches
+them. The layer LFOs live with the layer's pool, so a new state that keeps the pool keeps them running; an LFO
+restarts when its kind changes. A part LFO that runs free starts at its phase plus one drawn for the part.
 
 What follows: the mod envelopes (F1b-2); the sound-level slot chain (F3); the drum engine and note groups (F4); the
 float instrument in a song, which needs P5-4's param state and P5-5's device kinds (F5); and the legacy instrument

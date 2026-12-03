@@ -96,10 +96,11 @@ struct NoteEnd {
 
 /// @brief The host's transport at a block's first sample.
 struct Transport {
-	float tempo = 120.f;  ///< Beats per minute.
-	double beat = 0.0;    ///< Beats from the song's start.
-	bool playing = false; ///< The song plays.
-	bool valid = false;   ///< The host gave a transport; without one, 120 BPM and no beat to lock to.
+	float tempo = 120.f;     ///< Beats per minute.
+	double beat = 0.0;       ///< Beats from the song's start.
+	bool playing = false;    ///< The song plays.
+	bool valid = false;      ///< The host gave a tempo; without one, 120 BPM.
+	bool beat_valid = false; ///< The host gave its beat: an LFO may lock to it.
 };
 
 /// @brief What an event carries; the order is the variant index.

@@ -61,6 +61,7 @@ uint32_t digest() {
 		mix(mf::log2(0.001f + (t * 100.f)));
 		mix(mf::power(t, 0.25f + (t * 3.75f)));
 		mix(mf::sine(t));
+		mix(mf::root(t * 100.f));
 		mix(mf::shape((2.f * t) - 1.f, true, Polarity::UNIPOLAR, true, mf::curve_exponent((2.f * t) - 1.f)));
 	}
 	return h;
@@ -137,7 +138,7 @@ describe matrix_float_math_spec_body("float mod matrix numbers", ${
 		expect(mf::shape(1.f, false, Polarity::AS_IS, false, 4.f)).to_equal(1.f);
 	});
 	it("computes the same bits everywhere", _ {
-		expect(digest()).to_equal(3685419668U);
+		expect(digest()).to_equal(3504461183U);
 	});
 });
 // clang-format on

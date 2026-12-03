@@ -807,7 +807,7 @@ describe voice_pool_spec_body("float voice pool", ${
 			}
 			expect(gains_read_after).to_equal(3);
 		});
-		it("glides bit for bit fused and stage by stage, parts starting mid-block too", _ {
+		it("glides bit for bit fused and stage by stage, parts starting mid-block and crossfades too", _ {
 			pool_harness::Twin<FakePool<Ramp, Countdown, Gate>,
 			                   FakePool<BlockOnly<Ramp>, BlockOnly<Countdown>, BlockOnly<Gate>>, kBlock, decltype(kAnyControls)>
 			    h{kCountdownShared, kAnyControls};
@@ -818,6 +818,11 @@ describe voice_pool_spec_body("float voice pool", ${
 					std::ignore = h.pool.note_on({.note = 55.f + static_cast<f32>(b), .offset = b % 2 == 0 ? 0U : 11U}, ++order);
 				}
 				h.gain_scale = 0.5f + (0.1f * static_cast<f32>(b % 4));
+				if (b % 5 == 4) { // a crossfade's old side mixes through the same gliding gains
+					auto flipped = kCountdownShared;
+					std::get<0>(flipped).scale = b % 2 == 0 ? -0.25f : 0.5f;
+					h.set_shared(flipped);
+				}
 				h.block();
 			}
 			expect(h.compared).to_be_greater_than(std::size_t{300});
