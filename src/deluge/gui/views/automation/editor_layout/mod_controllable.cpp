@@ -18,6 +18,7 @@
 #include "gui/views/automation/editor_layout/mod_controllable.h"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/note_edit_seam.h"
+#include "gui/views/instrument_clip_helpers.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/view.h"
 #include "hid/display/display.h"
@@ -548,9 +549,9 @@ singlePadPressAction:
 
 		// If we found it...
 		if (i < note_edit::kSlots) {
-			instrumentClipView.end_edit_pad_press(i);
+			views::clip_end_edit_pad_press(i);
 
-			instrumentClipView.checkIfAllEditPadPressesEnded();
+			views::clip_check_all_edit_pad_presses_ended();
 		}
 
 		// outside pad selection mode, exit multi pad press once you've let go of the first pad in the
@@ -590,7 +591,7 @@ bool AutomationEditorLayoutModControllable::recordAutomationSinglePadPress(int32
 	// A param pad holds a step of the param's automation, not a note: the press is its place and its time only
 	const note_edit::Press press{
 	    .x = static_cast<uint8_t>(xDisplay), .y = static_cast<uint8_t>(yDisplay), .pressed_ms = note_edit::now_ms()};
-	if (instrumentClipView.begin_edit_pad_press(press).has_value()) {
+	if (views::clip_begin_edit_pad_press(press).has_value()) {
 		enterUIMode(UI_MODE_NOTES_PRESSED);
 		return true;
 	}

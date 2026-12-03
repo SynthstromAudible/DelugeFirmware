@@ -9,6 +9,7 @@
 #include "project/note_params.h"
 #include "project/note_probability.h"
 #include "project/sequence_direction.h"
+#include "ui/scenes/bind/ports/clip_commands.h"
 #include "ui/scenes/bind/ports/note_edits.h"
 #include "ui/scenes/bind/ports/note_row_edits.h"
 #include "ui/scenes/bind/ports/note_writes.h"
@@ -218,6 +219,34 @@ struct RecordingNoteWrites final : bind::NoteWrites {
 	                                            int32_t rows) override {
 		calls.push_back(std::format("ride_scroll {} {} {:+}", describe(notes), clip.clip_id, rows));
 		return moved;
+	}
+};
+
+/// @brief A recording `bind::ClipCommands`: every call is a line in `calls`; each answers `done`.
+struct RecordingClipCommands final : bind::ClipCommands {
+	std::vector<std::string> calls;
+	bool done = true; ///< what `transpose_key`, `save_kit_row` and `double_length` answer
+
+	bool transpose_key(project::ClipAddress clip, int32_t offset) override {
+		calls.push_back(std::format("transpose_key {} {:+}", clip.clip_id, offset));
+		return done;
+	}
+	bool save_kit_row(project::NoteRowAddress row) override {
+		calls.push_back("save_kit_row " + describe(project::RowTarget{row}));
+		return done;
+	}
+	void learn_mute_pad(project::RowTarget row, bool on) override {
+		calls.push_back(std::format("learn_mute_pad {} {}", describe(row), on ? "on" : "off"));
+	}
+	void learn_audition_pad(project::RowTarget row, bool on) override {
+		calls.push_back(std::format("learn_audition_pad {} {}", describe(row), on ? "on" : "off"));
+	}
+	void stop_quantize(project::ClipAddress clip) override {
+		calls.push_back(std::format("stop_quantize {}", clip.clip_id));
+	}
+	bool double_length(project::ClipAddress clip) override {
+		calls.push_back(std::format("double_length {}", clip.clip_id));
+		return done;
 	}
 };
 

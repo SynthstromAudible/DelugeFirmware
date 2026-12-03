@@ -18,6 +18,7 @@
 #include "gui/views/automation/editor_layout/note.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/views/automation/editor_layout/note/velocity.h"
+#include "gui/views/instrument_clip_helpers.h"
 #include "gui/views/instrument_clip_view.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
@@ -142,8 +143,8 @@ void AutomationEditorLayoutNote::noteEditPadAction(ModelStackWithNoteRow* modelS
 
 // call instrument clip view edit pad action function to process pad press actions
 void AutomationEditorLayoutNote::recordNoteEditPadAction(int32_t x, int32_t velocity) {
-	instrumentClipView.editPadAction(velocity, InstrumentClipView::selected_row_y(), x,
-	                                 currentSong->persistentView.xZoom[NAVIGATION_CLIP]);
+	views::clip_edit_pad_action(velocity, InstrumentClipView::selected_row_y(), x,
+	                            currentSong->persistentView.xZoom[NAVIGATION_CLIP]);
 }
 
 // }; // namespace deluge::gui::views::automation::editor_layout

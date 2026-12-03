@@ -9,6 +9,7 @@
 #include "ui/scenes/bind/ports/audio_facts.h"
 #include "ui/scenes/bind/ports/card_actions.h"
 #include "ui/scenes/bind/ports/card_facts.h"
+#include "ui/scenes/bind/ports/clip_commands.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/bind/ports/clip_notes.h"
@@ -115,6 +116,7 @@ struct Ports {
 	NoteEdits* note_edits{nullptr};                   ///< a note's and a row's own params
 	NoteRowEdits* note_row_edits{nullptr};            ///< the held-audition row edits
 	NoteWrites* note_writes{nullptr};                 ///< note placement: place, remove, tail and length, nudge, moves
+	ClipCommands* clip_commands{nullptr};             ///< the clip screen's commands beyond ClipEdits
 	/// @brief The shell's one note-edit session. Not a port: the shared state every note surface reads and writes,
 	///        which the host owns and hands every scene with the ports.
 	services::NoteEditSession* note_session{nullptr};

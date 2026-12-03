@@ -226,6 +226,7 @@ describe ports_contract_host("the app's ports keep the contract their fakes keep
 		expect(p.note_edits).not_().to_be_null();
 		expect(p.note_row_edits).not_().to_be_null();
 		expect(p.note_writes).not_().to_be_null();
+		expect(p.clip_commands).not_().to_be_null();
 		if (p.audio != nullptr && p.take_actions != nullptr) {
 			// No take is held between cases.
 			expect(bind::contract::no_take_reads_nothing(*p.audio)).to_be_true();

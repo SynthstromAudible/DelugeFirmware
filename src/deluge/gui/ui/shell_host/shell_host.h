@@ -229,6 +229,21 @@ void scroll_note_rows(project::ClipAddress clip, int32_t rows);
 /// @}
 /// @brief Note placement (`shell_host/note_writes.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::NoteWrites& note_writes();
+/// @brief The clip screen's commands beyond the clip edits (`shell_host/clip_commands.cpp`).
+[[nodiscard]] deluge::ui::scenes::bind::ClipCommands& clip_commands();
+/// @brief Send the functions below to @p commands instead of `clip_commands()`, for specs, which record what the
+///        automation view asks. Nothing outside a spec calls this.
+/// @param commands The commands, or null to put the host's back.
+void route_clip_commands(deluge::ui::scenes::bind::ClipCommands* commands);
+/// @name The automation view's clip-screen commands, through `clip_commands()`
+/// @{
+bool transpose_clip_key(project::ClipAddress clip, int32_t offset);
+bool save_kit_row(project::NoteRowAddress row);
+void learn_mute_pad(project::RowTarget row, bool on);
+void learn_audition_pad(project::RowTarget row, bool on);
+void stop_quantize(project::ClipAddress clip);
+bool double_clip_length(project::ClipAddress clip);
+/// @}
 /// @brief A track's type, preset and colour (`shell_host/track_edits.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::TrackEdits& track_edits();
 /// @brief The session's clip edits (`shell_host/session_edits.cpp`).

@@ -17,7 +17,7 @@
 
 #include "gui/views/automation/editor_layout/note/velocity.h"
 #include "gui/ui/note_edit_seam.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_helpers.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/note/note.h"
@@ -392,7 +392,7 @@ void AutomationEditorLayoutNoteVelocity::setVelocity(ModelStackWithNoteRow* mode
 					noteRow->changeNotesAcrossAllScreens(note->pos, modelStackWithNoteRow, action,
 					                                     CORRESPONDING_NOTES_SET_VELOCITY, newVelocity);
 
-					instrumentClipView.updateVelocityValue(velocityValue, note->getVelocity());
+					views::clip_update_velocity_value(velocityValue, note->getVelocity());
 
 					numNotesThisSquare++;
 					velocitySumThisSquare += note->getVelocity();
@@ -417,15 +417,15 @@ void AutomationEditorLayoutNoteVelocity::setVelocity(ModelStackWithNoteRow* mode
 				noteRow->changeNotesAcrossAllScreens(press->pos, modelStackWithNoteRow, action,
 				                                     CORRESPONDING_NOTES_SET_VELOCITY, newVelocity);
 
-				instrumentClipView.updateVelocityValue(velocityValue, press->velocity);
+				views::clip_update_velocity_value(velocityValue, press->velocity);
 			}
 			note_edit::update(i, *press);
 		}
 	}
 
-	instrumentClipView.displayVelocity(velocityValue, 0);
+	views::clip_display_velocity(velocityValue, 0);
 
-	instrumentClipView.reassessAllAuditionStatus();
+	views::clip_reassess_all_audition_status();
 }
 
 // set velocity of notes between pressed squares

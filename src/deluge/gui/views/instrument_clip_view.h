@@ -124,6 +124,9 @@ public:
 	ActionResult commandLearnAuditionPad(InstrumentClip* clip, Output* output, OutputType outputType, int32_t yDisplay,
 	                                     int32_t velocity);
 	ActionResult commandSaveKitRow(InstrumentClip* clip, Output* output, OutputType outputType, int32_t yDisplay);
+	/// @brief The kit row on pad row @p y saved as a preset: SAVE let go and the kit-row save browser opened.
+	/// @return Whether the browser opened; false off a kit or for a row with no sound drum.
+	bool save_kit_row(int32_t y);
 	ActionResult commandActivateSongMacro(int32_t y, int32_t velocity);
 
 	// SCALE MODE related commands.
@@ -149,8 +152,14 @@ public:
 	/// VERTICAL ENCODER ACTION related
 	ActionResult verticalEncoderAction(int32_t offset) override;
 	ActionResult commandTransposeKey(int32_t offset);
+	/// @brief The song's key moved by @p offset (by octaves unless SHIFT is held), the current clip's scroll kept.
+	/// @return Whether it moved; false out of range, with no undo step.
+	bool transpose_key(int32_t offset);
 	void commandTransposeScreen(int32_t offset, bool inOctave);
 	void commandShiftColour(int32_t offset);
+	/// @brief Each auditioned row's colour offset moved by @p offset, wrapping at 72, and its colour recalculated.
+	/// @return The pad rows to redraw, a bit each.
+	uint32_t shift_auditioned_row_colours(int32_t offset);
 	ActionResult scrollVertical(int32_t scrollAmount, bool draggingNoteRow = false,
 	                            ModelStackWithTimelineCounter* modelStack = nullptr);
 	ActionResult scrollVertical_limit(int32_t scrollAmount, bool draggingNoteRow,
@@ -257,6 +266,8 @@ public:
 	// tempo encoder commands
 	void tempoEncoderAction(int8_t offset, bool encoderButtonPressed, bool shiftButtonPressed);
 	ActionResult commandStopQuantize(int32_t y);
+	/// @brief Quantize mode ended, its popup with it, once no audition is held; nothing while one is.
+	void end_quantize();
 
 	void sendAuditionNote(bool on, uint8_t yDisplay, uint8_t velocity, uint32_t sampleSyncLength);
 
