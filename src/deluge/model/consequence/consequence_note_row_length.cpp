@@ -24,6 +24,7 @@
 #include "model/song/song.h"
 
 ConsequenceNoteRowLength::ConsequenceNoteRowLength(InstrumentClip& clip, int32_t newNoteRowId, int32_t newLength) {
+	type = Consequence::NOTE_ROW_LENGTH;
 	this->clip = &clip;
 	rowId = clip.row_id_at(newNoteRowId);
 	backedUpLength = newLength;

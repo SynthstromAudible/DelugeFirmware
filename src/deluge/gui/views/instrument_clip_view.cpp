@@ -8105,10 +8105,13 @@ void InstrumentClipView::editNoteRowLength(ModelStackWithNoteRow* modelStack, in
 
 	// See if we can do a secret undo
 	Action* prevAction = actionLogger.firstAction[BEFORE];
+	// Only a step whose newest record is the length's own continues: a shortening that trimmed the row recorded its
+	// notes or automation after it, and the next turn opens a step of its own.
 	if (prevAction && prevAction->openForAdditions && prevAction->type == ActionType::NOTEROW_LENGTH_EDIT
-	    && prevAction->currentClip == clip) {
+	    && prevAction->currentClip == clip && prevAction->firstConsequence != nullptr
+	    && prevAction->firstConsequence->type == Consequence::NOTE_ROW_LENGTH) {
 
-		ConsequenceNoteRowLength* prevCons = (ConsequenceNoteRowLength*)prevAction->firstConsequence;
+		auto* prevCons = static_cast<ConsequenceNoteRowLength*>(prevAction->firstConsequence);
 		if (!prevCons->rowId || prevCons->rowId != noteRow->row_id()) {
 			goto editLengthWithNewAction;
 		}
