@@ -9,8 +9,6 @@
 #include "gui/views/instrument_clip_view.h"
 #include "hid/led/pad_leds.h"
 
-#include <cstring>
-
 namespace deluge::gui::shell_host {
 
 ClipFrame instrument_clip_frame(project::ClipAddress /*clip*/, FrameUse use) {
@@ -37,8 +35,7 @@ ClipFrame instrument_clip_frame(project::ClipAddress /*clip*/, FrameUse use) {
 		}
 		break;
 	case FrameUse::IMPLODE:
-		std::memcpy(image, PadLEDs::image, sizeof(PadLEDs::image));
-		std::memcpy(occupancy, PadLEDs::occupancyMask, sizeof(PadLEDs::occupancyMask));
+		copy_image_into_store();
 		if (getCurrentUI() == &instrumentClipView) {
 			instrumentClipView.fillOffScreenImageStores();
 		}

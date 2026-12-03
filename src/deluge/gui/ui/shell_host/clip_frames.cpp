@@ -6,9 +6,12 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/views/instrument_clip_view.h"
+#include "hid/led/pad_leds.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/song/song.h"
+
+#include <cstring>
 
 namespace deluge::gui::shell_host {
 
@@ -45,6 +48,11 @@ std::optional<ClipFrame> clip_transition_frame(project::ClipAddress clip, FrameU
 		break;
 	}
 	return instrument_clip_frame(clip, use);
+}
+
+void copy_image_into_store() {
+	std::memcpy(PadLEDs::imageStore[1], PadLEDs::image, sizeof(PadLEDs::image));
+	std::memcpy(PadLEDs::occupancyMaskStore[1], PadLEDs::occupancyMask, sizeof(PadLEDs::occupancyMask));
 }
 
 ClipTimeWindow clip_time_window() {

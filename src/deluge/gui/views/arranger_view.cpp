@@ -1951,14 +1951,11 @@ void ArrangerView::transitionToClipView(const InstanceView& clipInstance) {
 		PadLEDs::explodeAnimationYOriginBig = yPressedEffective << 16;
 	}
 
-	// The clip was made current above, so it has a frame.
-	const std::optional<host::ClipFrame> frame = host::clip_transition_frame(address, host::FrameUse::EXPLODE);
-	if (!frame) {
-		currentUIMode = UI_MODE_NONE;
-		return;
-	}
-	const int32_t start = frame->window.start;
-	const int32_t end = frame->window.end;
+	// Always a frame: the clip is the instance's, so the song has it, and it was made current above, which is all
+	// `clip_transition_frame` asks.
+	const host::ClipFrame frame = *host::clip_transition_frame(address, host::FrameUse::EXPLODE);
+	const int32_t start = frame.window.start;
+	const int32_t end = frame.window.end;
 
 	int64_t xStartBig = getSquareFromPos(clipInstance.pos + start) << 16;
 
@@ -1981,7 +1978,7 @@ void ArrangerView::transitionToClipView(const InstanceView& clipInstance) {
 
 	PadLEDs::recordTransitionBegin(kClipCollapseSpeed);
 	PadLEDs::explodeAnimationDirection = 1;
-	if (!frame->pads_drawn) {
+	if (!frame.pads_drawn) {
 		PadLEDs::renderAudioClipExplodeAnimation(0);
 	}
 	else {

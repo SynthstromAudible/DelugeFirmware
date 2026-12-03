@@ -30,8 +30,7 @@ ClipFrame keyboard_frame(project::ClipAddress /*clip*/, FrameUse use) {
 		std::memcpy(PadLEDs::occupancyMaskStore, PadLEDs::occupancyMask, sizeof(PadLEDs::occupancyMask));
 		break;
 	case FrameUse::IMPLODE:
-		std::memcpy(PadLEDs::imageStore[1], PadLEDs::image, sizeof(PadLEDs::image));
-		std::memcpy(PadLEDs::occupancyMaskStore[1], PadLEDs::occupancyMask, sizeof(PadLEDs::occupancyMask));
+		copy_image_into_store();
 		break;
 	}
 	return {.destination = ClipDestination::KEYBOARD, .window = clip_time_window()};

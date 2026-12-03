@@ -168,7 +168,7 @@ describe clip_frames("shell_host/clip_frames: a clip's transition frame, drawn b
 
 						w.to(steps, t.open);
 						const ClipAddress clip{w.rig.f.clip->id()};
-						expect(host::clip_destination(clip)).to_equal(want);
+						expect(host::clip_destination(clip)).to_equal(want, name);
 						// The mode the caller sets before it asks.
 						currentUIMode = rows ? UI_MODE_INSTRUMENT_CLIP_EXPANDING : UI_MODE_EXPLODE_ANIMATION;
 						const std::optional<host::ClipFrame> open =
@@ -177,9 +177,9 @@ describe clip_frames("shell_host/clip_frames: a clip's transition frame, drawn b
 						expect(open.has_value()).to_be_true(name + " opens");
 						if (open) {
 							expect(currentSong->persistentView.tripletsOn).to_be_false();
-							expect(*open).to_equal(host::ClipFrame{.destination = want, .window = navigation_window()});
+							expect(*open).to_equal(host::ClipFrame{.destination = want, .window = navigation_window()}, name + ": the open");
 						}
-						expect(ne::store_digest()).to_equal(store_rows((*frames)[t.open + 1]));
+						expect(ne::store_digest()).to_equal(store_rows((*frames)[t.open + 1]), name + ": the open's store rows");
 
 						w.to(steps, t.back); // a fresh song: the clip's address is the new one's
 						const ClipAddress again{w.rig.f.clip->id()};
@@ -187,9 +187,9 @@ describe clip_frames("shell_host/clip_frames: a clip's transition frame, drawn b
 						    host::clip_transition_frame(again, rows ? host::FrameUse::COLLAPSE : host::FrameUse::IMPLODE);
 						expect(back.has_value()).to_be_true(name + " goes back");
 						if (back) {
-							expect(*back).to_equal(host::ClipFrame{.destination = want, .window = navigation_window()});
+							expect(*back).to_equal(host::ClipFrame{.destination = want, .window = navigation_window()}, name + ": the back");
 						}
-						expect(ne::store_digest()).to_equal(store_rows((*frames)[t.back + 1]));
+						expect(ne::store_digest()).to_equal(store_rows((*frames)[t.back + 1]), name + ": the back's store rows");
 					}
 				}
 			}
@@ -220,16 +220,17 @@ describe clip_frames("shell_host/clip_frames: a clip's transition frame, drawn b
 				// The caller makes the clip current before it asks.
 				currentSong->setCurrentClip(w.rig.audio);
 				const ClipAddress clip{w.rig.audio->id()};
-				expect(host::clip_destination(clip)).to_equal(host::ClipDestination::AUDIO_CLIP);
+				expect(host::clip_destination(clip)).to_equal(host::ClipDestination::AUDIO_CLIP, name);
 				const std::optional<host::ClipFrame> open =
 				    host::clip_transition_frame(clip, rows ? host::FrameUse::EXPAND : host::FrameUse::EXPLODE);
 				expect(open.has_value()).to_be_true(name + " opens");
 				if (open) {
 					expect(*open).to_equal(host::ClipFrame{.destination = host::ClipDestination::AUDIO_CLIP,
 					                                       .window = navigation_window(),
-					                                       .pads_drawn = false});
+					                                       .pads_drawn = false},
+					                         name + ": the open");
 				}
-				expect(ne::store_digest()).to_equal(store_rows((*frames)[t.open + 1]));
+				expect(ne::store_digest()).to_equal(store_rows((*frames)[t.open + 1]), name + ": the open's store rows");
 
 				w.to(steps, t.back); // a fresh song, its audio clip opened by the case's own steps
 				const ClipAddress again{w.rig.audio->id()};
@@ -237,9 +238,9 @@ describe clip_frames("shell_host/clip_frames: a clip's transition frame, drawn b
 				    host::clip_transition_frame(again, rows ? host::FrameUse::COLLAPSE : host::FrameUse::IMPLODE);
 				expect(back.has_value()).to_be_true(name + " goes back");
 				if (back) {
-					expect(back->pads_drawn).to_be_false();
+					expect(back->pads_drawn).to_be_false(name + ": the back draws no pads");
 				}
-				expect(ne::store_digest()).to_equal(store_rows((*frames)[t.back + 1]));
+				expect(ne::store_digest()).to_equal(store_rows((*frames)[t.back + 1]), name + ": the back's store rows");
 			}
 		}
 	});

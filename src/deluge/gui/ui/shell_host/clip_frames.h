@@ -61,6 +61,10 @@ struct ClipFrame {
 [[nodiscard]] ClipFrame audio_clip_frame(project::ClipAddress clip, FrameUse use);      // audio_clip_frame.cpp
 /// @}
 
+/// @brief An implode's start, the same for every destination: the image on the LEDs, with its occupancy, into store
+///        rows 1..8.
+void copy_image_into_store();
+
 /// @brief The clip navigation's window, as every destination's body answers it: the first and past-the-last columns'
 ///        ticks at the clip's scroll and zoom, in triplets when they are on.
 [[nodiscard]] ClipTimeWindow clip_time_window();

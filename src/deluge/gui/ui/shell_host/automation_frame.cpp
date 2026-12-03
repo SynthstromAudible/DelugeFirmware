@@ -12,8 +12,6 @@
 #include "model/clip/clip.h"
 #include "model/song/song.h"
 
-#include <cstring>
-
 namespace deluge::gui::shell_host {
 namespace {
 
@@ -63,8 +61,7 @@ ClipFrame automation_frame(project::ClipAddress /*clip*/, FrameUse use) {
 		off_screen_rows(clip);
 		break;
 	case FrameUse::IMPLODE:
-		std::memcpy(image, PadLEDs::image, sizeof(PadLEDs::image));
-		std::memcpy(occupancy, PadLEDs::occupancyMask, sizeof(PadLEDs::occupancyMask));
+		copy_image_into_store();
 		// The off-screen rows come from the view only while it is the UI the user sees.
 		if (clip.type == ClipType::INSTRUMENT && getCurrentUI() == &automationView) {
 			instrumentClipView.fillOffScreenImageStores();

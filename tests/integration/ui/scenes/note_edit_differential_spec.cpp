@@ -118,6 +118,15 @@ uint32_t default_quantize() {
 	return setting;
 }
 
+/// @brief The song's audio clip opening in the automation view (QN7's driver).
+void audio_on_automation() {
+	for (Clip* clip : currentSong->live.clips.session_clips) {
+		if (clip->type == ClipType::AUDIO) {
+			clip->onAutomationClipView = true;
+		}
+	}
+}
+
 /// @brief A case's name for one run: stopped or playing.
 std::string run_name(std::string_view name, bool playing) {
 	return std::format("{} ({})", name, playing ? "playing" : "stopped");
@@ -611,6 +620,16 @@ std::vector<LedgerCase> cases() {
 		               .start = s});
 	}
 
+	// QN7 (candidate): the audio clip opening in the automation view, from the grid. The grid's explode draws the
+	// automation view's pads into the store, then renders its first frame as a waveform explode (by clip type) with
+	// no waveform set up; the frames after it are the store's. The store rows show the automation frame.
+	out.push_back(
+	    {.c = {.name = "qn7_grid_audio_on_automation", .steps = back(Steps{}.pad(17, 6).pad(1, 7).idle(600)).s},
+	     .group = G::TRANSITIONS,
+	     .song = K::SYNTH,
+	     .start = S::SESSION_GRID,
+	     .prepare = audio_on_automation});
+
 	// An empty pitch's note-row editor opened, each leaf read, and left with BACK. The editor's entry makes the pitch's
 	// row, as main's does; the digest's row count shows the reads make no other.
 	add("qn2_empty_pitch_row_editor", G::QN, K::SYNTH,
@@ -846,6 +865,52 @@ describe note_edit_differential("scenes/note editing: the live clip and automati
 				}
 			}
 		}
+	});
+
+	// Recorded on the legacy callers: the first frame is the waveform's one-square explode, a bar in the audio clip's
+	// colour at the foot of its grid column, where the store's explode would show the automation view's pads gathered
+	// into the clip's grid square. It stays on the LEDs until the next animation frame (35 ms on the device).
+	it("QN7 candidate: shows the grid's first explode frame into an audio clip on the automation view", _ {
+		// The main pads, top row first, every pad dark but one.
+		const auto one_lit = [](int32_t lit_x, int32_t lit_y, std::string_view colour) {
+			std::string out;
+			for (int32_t y = kDisplayHeight - 1; y >= 0; --y) {
+				for (int32_t x = 0; x < kDisplayWidth; ++x) {
+					out += std::format("{}{}", x == 0 ? "" : " ", x == lit_x && y == lit_y ? colour : "000000");
+				}
+				out += '\n';
+			}
+			return out;
+		};
+		ne::Rig rig{ne::SongKind::SYNTH};
+		ne::LiveSide live{rig};
+		rig.start = ne::Start::SESSION_GRID;
+		rig.prepare = audio_on_automation;
+		live.enter();
+		// The waveform an earlier open of the audio clip in its own view left set up.
+		PadLEDs::setupAudioClipCollapseOrExplodeAnimation(rig.audio);
+		const std::vector<diff::Step> steps = Steps{}.pad(17, 6).pad(1, 7).s;
+		uint32_t at = diff::kFirstFrameMs;
+		for (const diff::Step& step : steps) {
+			at += 1;
+			live.feed(step, at);
+		}
+		// What the explode's first frame left on the LEDs, then that frame drawn from the store as the frames after it
+		// are drawn.
+		const auto image_text = [] {
+			std::string out;
+			for (int32_t y = kDisplayHeight - 1; y >= 0; --y) {
+				for (int32_t x = 0; x < kDisplayWidth; ++x) {
+					const RGB& c = PadLEDs::image[y][x];
+					out += std::format("{}{:02x}{:02x}{:02x}", x == 0 ? "" : " ", c.r, c.g, c.b);
+				}
+				out += '\n';
+			}
+			return out;
+		};
+		expect(image_text()).to_equal(one_lit(1, 0, "651265"));
+		PadLEDs::renderExplodeAnimation(0, false);
+		expect(image_text()).to_equal(one_lit(1, 7, "070707"));
 	});
 
 	it("agrees with the frozen frames on every case, stopped and playing", _ {
