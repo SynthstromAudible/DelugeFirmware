@@ -94,6 +94,7 @@
 #include "modulation/params/param_node.h"
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "music/spelling.h"
 #include "playback/mode/arrangement.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/move_section.h"
@@ -232,6 +233,16 @@ void hold_display_row(uint8_t y, RowHold how) {
 		note_edit::audition_resume(y, id, row, pitch);
 		break;
 	}
+}
+
+/// @return The pad row melodic @p clip draws @p pitch on, scrolled: its own, or for an accidental hidden in a
+/// scale-mode
+///         clip, the in-scale row it is drawn on (below it in a sharp key, above it in a flat one).
+[[nodiscard]] int32_t pitch_display_y(InstrumentClip& clip, int32_t pitch) {
+	const int32_t shown = clip.isScaleModeClip()
+	                          ? deluge::music::SpelledKey{currentSong->project.scale.key}.display_anchor(pitch)
+	                          : pitch;
+	return clip.getYVisualFromYNote(shown, currentSong) - clip.yScroll;
 }
 
 /// The kit row @p drum is, or none.
@@ -4232,7 +4243,7 @@ std::optional<int32_t> InstrumentClipView::row_display_y(const project::RowTarge
 	if (clip == nullptr) {
 		return std::nullopt;
 	}
-	// The selected row shows where the selection does: for a hidden accidental, the pad row it hides behind.
+	// The selected row shows where the selection does.
 	const bool selected = note_edit::selected_row() == row;
 	const bool kit = clip->output->type == OutputType::KIT;
 	if (const auto* address = std::get_if<project::NoteRowAddress>(&row)) {
@@ -4245,7 +4256,7 @@ std::optional<int32_t> InstrumentClipView::row_display_y(const project::RowTarge
 		if (selected) {
 			return selected_row_y();
 		}
-		return (kit ? index : clip->getYVisualFromYNote(found->y(), currentSong)) - clip->yScroll;
+		return kit ? index - clip->yScroll : pitch_display_y(*clip, found->y());
 	}
 	const auto& pitch = std::get<project::PitchRow>(row);
 	if (kit || pitch.clip != clip_id(*clip)) {
@@ -4254,7 +4265,7 @@ std::optional<int32_t> InstrumentClipView::row_display_y(const project::RowTarge
 	if (selected) {
 		return selected_row_y();
 	}
-	return clip->getYVisualFromYNote(pitch.pitch, currentSong) - clip->yScroll;
+	return pitch_display_y(*clip, pitch.pitch);
 }
 
 void InstrumentClipView::mute_row(project::RowTarget row) {
@@ -4295,13 +4306,20 @@ ModelStackWithNoteRow* InstrumentClipView::note_edit_row(void* memory, project::
 	if (!create) {
 		return nullptr;
 	}
-	// the selected row's pad row when it is this pitch, else the pad row the pitch shows on
-	const std::optional<project::RowTarget> selected = note_edit::selected_row();
-	const int32_t y = selected == project::RowTarget{pitch}
-	                      ? selected_row_y()
-	                      : clip->getYVisualFromYNote(pitch.pitch, currentSong) - clip->yScroll;
-	ModelStackWithNoteRow* made = createNoteRowForYDisplay(currentSong->setupModelStackWithCurrentClip(memory), y);
-	return made != nullptr && made->getNoteRowAllowNull() != nullptr ? made : nullptr;
+	// made by pitch: a hidden accidental gets a row of its own, not the in-scale row it is drawn on
+	NoteRow* made = clip->create_note_row_for_pitch(pitch.pitch);
+	if (made == nullptr) {
+		display->displayError(Error::INSUFFICIENT_RAM);
+		return nullptr;
+	}
+	if (note_edit::selected_row() == project::RowTarget{pitch}) {
+		// the selection named this pitch, which now has a row: name that row, on the pad row the selection shows
+		note_edit::select_row(selected_row_y(), pitch.clip, made->row_id(), std::nullopt);
+	}
+	else {
+		reselect_display_row(); // the selected pad row's pitch may now have its row
+	}
+	return deluge::bridge::row_stack_of(memory, *currentSong, *clip, *made);
 }
 
 // adjusts note probability, iterance, fill for note rows

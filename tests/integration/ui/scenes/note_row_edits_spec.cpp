@@ -11,7 +11,9 @@
 #include "project/iterance.h"
 #include "project/note_params.h"
 #include "project/note_probability.h"
+#include "ui/scenes/bind/ports/note_edits.h"
 #include "ui/scenes/bind/ports/note_row_edits.h"
+#include "ui/scenes/bind/ports/note_writes.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/views/instrument_clip_view.h"
@@ -21,6 +23,8 @@
 #include "model/note/note_row.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
+#include "music/accidental_display.h"
+#include "music/spelling.h"
 
 #include "support/differential/differential.h"
 #include "support/note_edit_fakes.h"
@@ -28,6 +32,7 @@
 
 #include "cppspec.hpp"
 
+#include <algorithm>
 #include <initializer_list>
 #include <optional>
 #include <string>
@@ -71,6 +76,64 @@ project::NoteRowAddress address_at(uint8_t y) {
 /// @brief The current clip.
 project::ClipAddress current_clip() {
 	return {.clip_id = getCurrentInstrumentClip()->id()};
+}
+
+/// @brief The lowest pad row of the current clip whose pitch has an out-of-scale pitch a semitone above it, in a key
+///        with two semitones between the two pad rows there.
+uint8_t row_below_a_gap() {
+	InstrumentClip* clip = getCurrentInstrumentClip();
+	uint8_t y = 0;
+	while (y < kDisplayHeight - 1
+	       && clip->getYNoteFromYDisplay(y + 1, currentSong) - clip->getYNoteFromYDisplay(y, currentSong) != 2) {
+		++y;
+	}
+	return y;
+}
+
+/// @brief A row of the current clip made for @p pitch, with a square-long note at each of @p squares.
+project::NoteRowAddress add_row(int32_t pitch, std::initializer_list<int32_t> squares) {
+	InstrumentClip* clip = getCurrentInstrumentClip();
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithTimelineCounter* stack = currentSong->setupModelStackWithCurrentClip(memory);
+	const auto square = static_cast<int32_t>(currentSong->persistentView.xZoom[NAVIGATION_CLIP]);
+	ModelStackWithNoteRow* made = clip->getOrCreateNoteRowForYNote(pitch, stack);
+	for (const int32_t x : squares) {
+		(void)made->getNoteRow()->attemptNoteAdd(x * square, square, 64, project::kProbabilityValueCount,
+		                                         project::Iterance{}, std::to_underlying(project::FillMode::OFF), made,
+		                                         nullptr);
+	}
+	return deluge::bridge::address_of(*clip, *made->getNoteRow()).value_or(project::NoteRowAddress{});
+}
+
+/// @brief How many of the current clip's rows are for @p pitch.
+int64_t rows_for(int32_t pitch) {
+	const auto& rows = getCurrentInstrumentClip()->noteRows;
+	return std::ranges::count_if(rows, [&](const NoteRow& row) { return row.y() == pitch; });
+}
+
+/// @brief Whether every row of the current clip is for a pitch of its own.
+bool no_two_rows_share_a_pitch() {
+	std::vector<int32_t> pitches;
+	for (const NoteRow& row : getCurrentInstrumentClip()->noteRows) {
+		pitches.push_back(row.y());
+	}
+	std::ranges::sort(pitches);
+	return std::ranges::adjacent_find(pitches) == pitches.end();
+}
+
+/// @brief The pad row the song's key draws @p pitch on, from the accidental display's ranges: the pad row whose pitch
+///        is @p pitch, or whose hidden pitches hold it; none when no pad row on screen does.
+std::optional<int32_t> drawn_on(int32_t pitch) {
+	InstrumentClip* clip = getCurrentInstrumentClip();
+	const deluge::music::SpelledKey key{currentSong->project.scale.key};
+	for (int32_t y = 0; y < kDisplayHeight; ++y) {
+		const int32_t shown = clip->getYNoteFromYDisplay(y, currentSong);
+		const std::optional<deluge::music::PitchRange> hidden = deluge::music::hidden_pitches(key, shown);
+		if (shown == pitch || (hidden.has_value() && hidden->first <= pitch && pitch <= hidden->last)) {
+			return y;
+		}
+	}
+	return std::nullopt;
 }
 
 } // namespace
@@ -311,27 +374,10 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 		run.begin();
 		InstrumentClip* clip = getCurrentInstrumentClip();
 		expect(clip->isScaleModeClip()).to_be_true();
-		// a pad row whose pitch has an out-of-scale pitch a semitone above it
-		uint8_t y = 0;
-		while (y < kDisplayHeight - 1
-		       && clip->getYNoteFromYDisplay(y + 1, currentSong) - clip->getYNoteFromYDisplay(y, currentSong) != 2) {
-			++y;
-		}
-		const int32_t in_scale = clip->getYNoteFromYDisplay(y, currentSong);
-		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithTimelineCounter* stack = currentSong->setupModelStackWithCurrentClip(memory);
+		const int32_t in_scale = clip->getYNoteFromYDisplay(row_below_a_gap(), currentSong);
 		const uint32_t square = currentSong->persistentView.xZoom[NAVIGATION_CLIP];
-		const auto add = [&](int32_t pitch, std::initializer_list<int32_t> squares) {
-			ModelStackWithNoteRow* made = clip->getOrCreateNoteRowForYNote(pitch, stack);
-			for (const int32_t x : squares) {
-				(void)made->getNoteRow()->attemptNoteAdd(x * static_cast<int32_t>(square), static_cast<int32_t>(square),
-				                                         64, project::kProbabilityValueCount, project::Iterance{},
-				                                         std::to_underlying(project::FillMode::OFF), made, nullptr);
-			}
-			return deluge::bridge::address_of(*clip, *made->getNoteRow()).value_or(project::NoteRowAddress{});
-		};
-		const project::NoteRowAddress scale_row = add(in_scale, {4, 6});
-		const project::NoteRowAddress accidental = add(in_scale + 1, {8});
+		const project::NoteRowAddress scale_row = add_row(in_scale, {4, 6});
+		const project::NoteRowAddress accidental = add_row(in_scale + 1, {8});
 		NoteRow* hidden = deluge::bridge::row_at(*currentSong, accidental);
 		NoteRow* shown = deluge::bridge::row_at(*currentSong, scale_row);
 		(void)run.popups();
@@ -349,6 +395,113 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 		if (!popups.empty()) {
 			expect(popups.back().starts_with("popup: Events: 1 of")).to_be_true();
 		}
+	});
+
+	// A hidden accidental's pitch with no row, whose in-scale pad row below already has one: each write that makes the
+	// pitch's row makes exactly one, at that pitch, and leaves the in-scale row as it was.
+	it("places a note on a hidden accidental's pitch in a new row of its own, beside the in-scale row's", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin();
+		InstrumentClip* clip = getCurrentInstrumentClip();
+		const int32_t in_scale = clip->getYNoteFromYDisplay(row_below_a_gap(), currentSong);
+		(void)add_row(in_scale, {4});
+		const auto rows = std::ssize(clip->noteRows);
+
+		const auto placed = deluge::gui::shell_host::note_writes().place(
+		    project::PitchRow{.clip = project::ClipId{clip->id()}, .pitch = static_cast<int16_t>(in_scale + 1)},
+		    6 * currentSong->persistentView.xZoom[NAVIGATION_CLIP], currentSong->persistentView.xZoom[NAVIGATION_CLIP]);
+
+		expect(placed.has_value()).to_be_true();
+		expect(std::ssize(clip->noteRows)).to_equal(rows + 1);
+		expect(rows_for(in_scale)).to_equal(int64_t{1});
+		expect(rows_for(in_scale + 1)).to_equal(int64_t{1});
+		expect(no_two_rows_share_a_pitch()).to_be_true();
+		const NoteRow* own = clip->getNoteRowForYNote(in_scale + 1);
+		expect(own).not_().to_be_null();
+		if (own != nullptr) {
+			expect(std::ssize(own->notes)).to_equal(1);
+		}
+		const NoteRow* below = clip->getNoteRowForYNote(in_scale);
+		expect(std::ssize(below->notes)).to_equal(1);
+	});
+
+	it("changes a hidden accidental's row probability in a new row of its own, beside the in-scale row's", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin();
+		InstrumentClip* clip = getCurrentInstrumentClip();
+		const int32_t in_scale = clip->getYNoteFromYDisplay(row_below_a_gap(), currentSong);
+		(void)add_row(in_scale, {4});
+		const auto rows = std::ssize(clip->noteRows);
+		const int32_t below_probability = clip->getNoteRowForYNote(in_scale)->probabilityValue;
+
+		// the first turn shows the value, the second changes it
+		for (int turn = 0; turn < 2; ++turn) {
+			deluge::gui::shell_host::note_edits().change_row(
+			    project::PitchRow{.clip = project::ClipId{clip->id()}, .pitch = static_cast<int16_t>(in_scale + 1)},
+			    {.param = project::RowParam::PROBABILITY, .offset = -1});
+		}
+
+		expect(std::ssize(clip->noteRows)).to_equal(rows + 1);
+		expect(rows_for(in_scale)).to_equal(int64_t{1});
+		expect(rows_for(in_scale + 1)).to_equal(int64_t{1});
+		expect(no_two_rows_share_a_pitch()).to_be_true();
+		const NoteRow* own = clip->getNoteRowForYNote(in_scale + 1);
+		expect(own).not_().to_be_null();
+		if (own != nullptr) {
+			expect(own->probabilityValue & 127).to_equal((below_probability & 127) - 1);
+		}
+		expect(clip->getNoteRowForYNote(in_scale)->probabilityValue).to_equal(below_probability);
+	});
+
+	it("mutes a hidden accidental's pitch in a new row of its own, beside the in-scale row's", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin();
+		InstrumentClip* clip = getCurrentInstrumentClip();
+		const int32_t in_scale = clip->getYNoteFromYDisplay(row_below_a_gap(), currentSong);
+		(void)add_row(in_scale, {4});
+		const auto rows = std::ssize(clip->noteRows);
+
+		deluge::gui::shell_host::note_row_edits().mute_pad(
+		    project::PitchRow{.clip = project::ClipId{clip->id()}, .pitch = static_cast<int16_t>(in_scale + 1)});
+
+		expect(std::ssize(clip->noteRows)).to_equal(rows + 1);
+		expect(rows_for(in_scale)).to_equal(int64_t{1});
+		expect(rows_for(in_scale + 1)).to_equal(int64_t{1});
+		expect(no_two_rows_share_a_pitch()).to_be_true();
+		const NoteRow* own = clip->getNoteRowForYNote(in_scale + 1);
+		expect(own).not_().to_be_null();
+		if (own != nullptr) {
+			expect(own->muted()).to_be_true();
+		}
+		expect(clip->getNoteRowForYNote(in_scale)->muted()).to_be_false();
+	});
+
+	it("answers a hidden accidental's pad row as the in-scale row it is drawn on, in a sharp and a flat key", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin();
+		InstrumentClip* clip = getCurrentInstrumentClip();
+		MusicalKey& key = currentSong->project.scale.key;
+		const int16_t root = key.rootNote;
+		for (const bool flats : {false, true}) {
+			// the first root, from the song's, in the spelling wanted
+			for (int16_t r = root; r < root + 12; ++r) {
+				key.rootNote = r;
+				if (deluge::music::prefers_flats(key) == flats) {
+					break;
+				}
+			}
+			expect(deluge::music::prefers_flats(key)).to_equal(flats);
+			const uint8_t y = row_below_a_gap();
+			const auto accidental = static_cast<int16_t>(clip->getYNoteFromYDisplay(y, currentSong) + 1);
+			const project::PitchRow pitch{.clip = project::ClipId{clip->id()}, .pitch = accidental};
+			const std::optional<int32_t> expected = drawn_on(accidental);
+			expect(expected).to_equal(std::optional<int32_t>{flats ? y + 1 : y});
+
+			expect(instrumentClipView.row_display_y(pitch)).to_equal(expected);
+			const project::NoteRowAddress own = add_row(accidental, {8});
+			expect(instrumentClipView.row_display_y(own)).to_equal(expected);
+		}
+		key.rootNote = root;
 	});
 
 	it("records each call as a line on the recording fake", _ {

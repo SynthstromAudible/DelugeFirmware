@@ -1397,12 +1397,15 @@ NoteRow* InstrumentClip::attachNoteRow(NoteRow&& row) {
 
 // Returns false in rare case that there wasn't enough ram to do this
 NoteRow* InstrumentClip::createNewNoteRowForYVisual(int32_t yVisual, Song* song) {
-	int32_t y = getYNoteFromYVisual(yVisual, song);
-	NoteRow* newNoteRow = noteRows.insertNoteRowAtY(y);
-	if (newNoteRow) {
-		bindNoteRowStructure(*newNoteRow);
+	return create_note_row_for_pitch(getYNoteFromYVisual(yVisual, song));
+}
+
+NoteRow* InstrumentClip::create_note_row_for_pitch(int32_t pitch) {
+	NoteRow* row = noteRows.insertNoteRowAtY(pitch);
+	if (row != nullptr) {
+		bindNoteRowStructure(*row);
 	}
-	return newNoteRow;
+	return row;
 }
 
 // Returns false in rare case that there wasn't enough ram to do this
