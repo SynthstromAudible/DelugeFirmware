@@ -65,32 +65,34 @@ struct SquareCore {
 		ConstantRows<1> rows;
 	};
 
+	/// Once a block, for every square of every voice: so without a divide, a square root (reciprocal_root()) or a
+	/// floor, which is a library call
 	static Coeffs coeffs(const BlockParams& params) {
 		const float width =
 		    0.5f + (std::clamp((params.timbre.start + params.timbre.end) * 0.5f, -1.f, 1.f) * kMaxSwing);
 		const float dc = (2.f * width) - 1.f;
 		const float body = std::clamp((params.colour.start + params.colour.end) * 0.5f, -1.f, 1.f) * kMaxBody;
 		// The bump's own phase, s = 2 · wrap(φ + kPeak − width / 2) − 1: its fundamental peaks where the pulse's high
-		// part is halfway
-		const float start = kPeak - (0.5f * width); // its phase at φ = 0, mod 1
+		// part is halfway. At φ = 0 it's `start` of the way through its cycle: between 0.275 and 0.725
+		const float start = kPeak - (0.5f * width);
 		// Power: the pulse's 4w(1 − w) = 1 − dc², the bump's body² · kBumpPower, and twice their product's mean,
 		// body · ∫ P · b. The bump averages 0 over a cycle, so that's 2 · body · ∫ b over the high part, which is the
 		// bump's integral B(s) = −(1 − s²)³ / 6 from φ = 0 to the width (ds = 2 dφ; B(±1) is 0, so the wrap is
 		// seamless)
-		auto integral = [](float phase) {
-			const float s = (2.f * (phase - std::floor(phase))) - 1.f;
+		auto integral = [](float s) {
 			const float u = 1.f - (s * s);
-			return -(u * u * u) / 6.f;
+			return (u * u * u) * (-1.f / 6.f);
 		};
+		// At φ = 0 the bump hasn't wrapped: s = 2 · start − 1. At the width it's start + width of the way through,
+		// between 0.775 and 1.225, wrapped past 1 or not: either way |s| = 1 − 2 · |start + width − 1|, and B is even
+		const float cross = integral(1.f - (2.f * std::abs(start + width - 1.f))) - integral((2.f * start) - 1.f);
 		const float pulse = 1.f - (dc * dc);
-		const float cross = integral(start + width) - integral(start);
 		const float power = pulse + (2.f * body * cross) + (body * body * kBumpPower);
-		const float scale = std::min(std::sqrt(pulse / power), kMaxBoost);
-		const float offset =
-		    start + 0.5f; // in (0.7, 1.2): wrapped in float, as a float-to-64-bit move is a library call
+		// √(pulse / power), as pulse / √(pulse · power)
+		const float scale = std::min(pulse * reciprocal_root(pulse * power), kMaxBoost);
 		return {.width = static_cast<uint32_t>(width * 0x1p32f),
-		        .bump_offset =
-		            static_cast<uint32_t>(std::min((offset - std::floor(offset)) * 0x1p32f, 0x1p32f - 256.f)),
+		        // start + ½, wrapped: in integers, where the wrap is free
+		        .bump_offset = static_cast<uint32_t>(start * 0x1p32f) + 0x80000000u,
 		        .rows = {(1.f - dc) * scale, (-1.f - dc) * scale, 2.f * body * scale, -4.f}};
 	}
 
@@ -106,18 +108,14 @@ struct SquareCore {
 		return pulse.MultiplyAdd(t * (u * u), k.GetLane<2>());
 	}
 
+	/// The pulse's step between its levels, up at 0 and down at the width. (The bump has none: smooth through its own
+	/// wrap)
 	static EdgeList edges(const Coeffs& coeffs) {
-		EdgeList edges; // not `{}`, which zeroes its array. (The bump has none: smooth through its own wrap)
-		edges.add({.phase = 0, .kind = Edge::Kind::JUMP});
-		edges.add({.phase = coeffs.width, .kind = Edge::Kind::JUMP});
-		return edges;
-	}
-
-	/// An edge's size (edges()): the pulse's step between its levels, up at 0 and down at the width (the bump's smooth
-	/// through both)
-	static EdgeSize edge_size(const Coeffs& coeffs, const Edge& edge) {
+		EdgeList edges; // not `{}`, which zeroes its array
 		const float up = coeffs.rows[0] - coeffs.rows[1];
-		return {.jump = edge.phase == 0 ? up : -up, .slope_change = 0.f};
+		edges.add({.phase = 0, .jump = up});
+		edges.add({.phase = coeffs.width, .jump = -up});
+		return edges;
 	}
 };
 static_assert(OscillatorCore<SquareCore>);

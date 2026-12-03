@@ -17,98 +17,84 @@
 #pragma once
 
 #include "dsp/fixed/osc/analog/core.h"
-#include "dsp/fixed/osc/analog/effects.h"
 #include "dsp/fixed/osc/analog/state.h"
 #include <algorithm>
 #include <argon.hpp>
 #include <array>
 #include <cstdint>
-#include <span>
 #include <type_traits>
-#include <utility>
 
 /// @file
-/// @brief The driver: renders any oscillator core under any effects, band limited.
+/// @brief The driver: renders any oscillator core, read wherever a phase source says, band limited.
 ///
-/// It is the only code that knows about both cores and effects, and it's templated only on the core. A block is:
-///  1. **Phase.** With no phase effect the read phase is a ramp, made in registers. With a phase effect, the read
-///     phase φ′[i] = ramp + offset[i] is written to scratch first.
-///  2. **Naive pass.** The core's evaluate() over lanes of φ′ and the ramped params, 4 samples at a time.
-///  3. **Band limiting**, on the core's output (before any output effect), at the core's edges:
+/// It is the only code that knows about both the cores and what warps them. A unit's block is:
+///  1. **One pass** (stream_unit()): the core's evaluate() over lanes of its read phase, 8 samples at a time. The
+///     read phase is the unit's own ramp, made in registers, moved to where its phase source says: an FM warper's
+///     offsets added, a sync's restarts taken off. Each vector of samples goes straight to whatever takes them: an
+///     oscillator's, at its gain, into the output (render_unit_into()); a warper's sine into the block its oscillator
+///     then reads.
+///  2. **Band limiting**, as corrections to what that pass wrote, a couple for every time the read phase crosses one
+///     of the core's edges:
 ///     - on a ramp, by stepping from edge to edge: it costs per edge, so next to nothing for low notes;
-///     - on a stored φ′, by testing every step φ′[i−1] → φ′[i] for a crossing, branch-free, 4 samples at a time. The
-///       step is signed, so FM that runs the phase backwards still finds its edges.
-///     Each edge's size comes from evaluating the core either side of it at that sample's params, so the core only
-///     says where its edges are.
+///     - under FM, where the phase moves smoothly, by jumping as far as the phase's speed says can't hold a crossing
+///       (band_limit_smooth()). A step is signed, so FM that runs the phase backwards still finds its edges;
+///     - at a sync's restart, sized by the core where it restarted less where it had got to.
 ///
 /// **One sample late.** A crossing's correction also lands on the sample before it, which at a block's first sample
 /// is the previous block's last. So every unit holds its last sample back until the next block: a block's output is
-/// the held sample and its own first n − 1. A crossing is always handled in the block holding the sample after it,
-/// whichever path rendered the sample before.
+/// the held sample and its own first n − 1. A crossing is always handled in the block holding the sample after it.
 namespace deluge::dsp::fixed::analog {
+
+/// A unit's level in an output, ramped across a block: sample k at start + (k + 1) · per_sample
+struct OutputGain {
+	float start;
+	float per_sample;
+
+	/// From where a block's level starts and ends, with @p per_n 1 / the block's length
+	static OutputGain from(BlockParams::Ramp ramp, float per_n) {
+		return {.start = ramp.start, .per_sample = (ramp.end - ramp.start) * per_n};
+	}
+	/// Samples 0 to 3's levels; add 4 · per_sample for each vector after
+	[[nodiscard]] Argon<float> lanes() const {
+		return Argon<float>{start}.MultiplyAdd(Argon<float>{1.f, 2.f, 3.f, 4.f}, per_sample);
+	}
+	/// Sample @p k's level
+	[[nodiscard]] float at(int32_t k) const { return start + (per_sample * static_cast<float>(k + 1)); }
+};
 
 namespace driver_internal {
 
-/// How far around an edge the driver looks to measure a corner's slopes: 1/256 of a cycle
-inline constexpr uint32_t kSlopeSpan = 1u << 24;
-/// A slope measured over kSlopeSpan, per cycle
-inline constexpr float kPerCycle = 4294967296.f / static_cast<float>(kSlopeSpan);
+/// Where a unit's band limiting corrections go: into the output its samples went to (render_unit_into()), where each
+/// landed, one sample late, at that sample's level. They're sparse, a couple a crossing
+struct Corrections {
+	int32_t* out; ///< The block's output, Q31
+	int32_t n;    ///< Its length
+	OutputGain gain;
+	const float* multipliers; ///< Null, or what each output sample was multiplied by on top of its gain (Multiplied)
+	float held;               ///< The sample held for the next block: corrections to the block's last sample go here
 
-/// The size of the edge at @p phase, from evaluating the core around it
-template <OscillatorCore C>
-[[gnu::always_inline]] inline EdgeSize edge_size(const typename C::Coeffs& coeffs, const Lanes<>& at_params,
-                                                 uint32_t phase) {
-	// Just before the edge, at it (the value after), and a little way either side for the slopes
-	Lanes<> around = at_params;
-	around.phase = Argon<uint32_t>{phase - 1u, phase, phase - kSlopeSpan, phase + kSlopeSpan};
-	Argon<float> v = C::evaluate(coeffs, around); // not const: Argon's GetLane needs it mutable
-	const float before = v.GetLane<0>();
-	const float after = v.GetLane<1>();
-	const float left = v.GetLane<2>();
-	const float right = v.GetLane<3>();
-	return {.jump = after - before, .slope_change = ((right - after) - (before - left)) * kPerCycle};
-}
-
-/// An edge's size across a block: the core's own `edge_size(coeffs, edge)` if it has one (its sizes worked out from
-/// its Coeffs), else measured by evaluating the core around it. Once either way, and only for an edge the block
-/// crosses: a core reads only its Coeffs, the block's params taken once, so the size is the same all block. (Kept as a
-/// start and a per-sample change, which is 0, for a core that one day ramps an edge within a block)
-struct BlockEdgeSize {
-	EdgeSize start;
-	EdgeSize per_sample; ///< The change from one sample to the next
-
-	template <OscillatorCore C>
-	static BlockEdgeSize measure(const typename C::Coeffs& coeffs, const ParamRamps& params, int32_t /*n*/,
-	                             const Edge& edge) {
-		if constexpr (requires { C::edge_size(coeffs, edge); }) {
-			return {.start = C::edge_size(coeffs, edge), .per_sample = {.jump = 0.f, .slope_change = 0.f}};
+	/// @p value onto the unit's sample @p sample of the block (−1 is the one held from the last block)
+	[[gnu::always_inline]] void add(int32_t sample, float value) {
+		const int32_t at = sample + 1; // where it went out
+		if (at >= n) {
+			held += value; // not out yet
+			return;
 		}
-		return {.start = edge_size<C>(coeffs, params.lanes_at(Argon<uint32_t>{0u}, -1), edge.phase),
-		        .per_sample = {.jump = 0.f, .slope_change = 0.f}};
+		float level = gain.at(at);
+		if (multipliers != nullptr) {
+			level *= multipliers[at];
+		}
+		out[at] += static_cast<int32_t>(value * level);
 	}
 
-	/// At sample @p k
-	[[nodiscard]] EdgeSize at(int32_t k) const {
-		const auto steps = static_cast<float>(k + 1);
-		return {.jump = start.jump + (per_sample.jump * steps),
-		        .slope_change = start.slope_change + (per_sample.slope_change * steps)};
+	/// The polyBLEP for a jump of @p jump (after − before) between sample @p before and the next, the later of them
+	/// @p t of a sample past it
+	[[gnu::always_inline]] void blep(int32_t before, float t, float jump) {
+		const float u = 1.f - t;
+		add(before, 0.5f * jump * t * t);
+		add(before + 1, -0.5f * jump * u * u);
 	}
 };
-
-/// The polyBLEP for a jump of @p jump (after − before), @p t samples before the sample after @p before
-[[gnu::always_inline]] inline void add_blep(float* before, float t, float jump) {
-	const float u = 1.f - t;
-	before[0] += 0.5f * jump * t * t;
-	before[1] -= 0.5f * jump * u * u;
-}
-
-/// The polyBLAMP for a change of slope of @p change (after − before, per sample), as add_blep()
-[[gnu::always_inline]] inline void add_blamp(float* before, float t, float change) {
-	constexpr float kSixth = 1.f / 6.f;
-	const float u = 1.f - t;
-	before[0] += change * kSixth * t * t * t;
-	before[1] += change * kSixth * u * u * u;
-}
 
 /// Whether the step from @p prev to @p now crosses @p edge, and how
 struct Crossing {
@@ -175,260 +161,37 @@ template <typename F>
 	}
 }
 
-/// Pass 2 on a ramp: the naive wave, phases made in registers. @p out is sample 0.
-///
-/// The loops take the core's Coeffs by value: by reference the compiler can't tell the output's stores don't change
-/// them, so it rereads them every iteration and can't take a per-block branch in the core out of the loop
-template <OscillatorCore C>
-void render_ramp(float* out, int32_t n, uint32_t phase, uint32_t increment, const typename C::Coeffs coeffs,
-                 const ParamRamps& ramps) {
-	auto phases = Argon<uint32_t>{phase}.MultiplyAdd(Argon<uint32_t>::Iota(1), increment);
-	const Argon<uint32_t> step{increment * 4};
-	for (int32_t i = 0; i < n; i += 4) {
-		C::evaluate(coeffs, ramps.lanes(phases, i)).StoreTo(out + i);
-		phases = phases + step;
-	}
-}
-
-/// Pass 3 on a ramp. Sample 0's step starts at the phase the last sample was really read at (@p previous), which
-/// after a warped block isn't where the ramp left off, so it's tested on its own; the rest step from edge
-/// to edge. @p out is sample 0, and out[−1] the held sample
-template <OscillatorCore C>
-void band_limit_ramp(float* out, int32_t n, uint32_t previous, uint32_t phase, uint32_t increment,
-                     const typename C::Coeffs& coeffs, const ParamRamps& params, const EdgeList& edges);
-
-/// band_limit_ramp(), with each correction handed to @p add(sample, value) rather than added to a float block: sample
-/// −1 is the one held from the last block. So the corrections can go wherever the samples went (render_unit_into()
-/// puts them straight into its output). They're sparse, a couple a crossing
-template <OscillatorCore C, class Sink>
-void band_limit_ramp_to(Sink&& add, int32_t n, uint32_t previous, uint32_t phase, uint32_t increment,
-                        const typename C::Coeffs& coeffs, const ParamRamps& params, const EdgeList& edges) {
+/// Band limiting on a ramp: the corrections for an @p n sample stretch of a unit whose sample k was read at
+/// @p phase + (k + 1) · @p increment, crossing @p edges. Sample 0's step starts at the phase the last sample was really
+/// read at (@p previous), which after a warped block isn't where the ramp left off, so it's tested on its own; the
+/// rest step from edge to edge.
+/// @param first The block's sample the stretch starts at (a synced unit's stretches between restarts)
+[[gnu::noinline]] inline void band_limit_ramp(Corrections& to, int32_t first, int32_t n, uint32_t previous,
+                                              uint32_t phase, uint32_t increment, const EdgeList& edges) {
 	if (increment == 0) {
 		return;
 	}
 	const float reciprocal = 1.f / static_cast<float>(increment);
-	const float increment_cycles = static_cast<float>(increment) * 0x1p-32f;
 	// 2^32 / increment, rounded down a little so the integer estimates in for_each_crossing never overshoot
 	const uint32_t per_increment = per_increment_estimate(increment);
-	// A correction, between sample `before` and the next: polyBLEP for a jump, polyBLAMP for a slope's change
-	auto blep = [&](int32_t before, float t, float jump) {
-		const float u = 1.f - t;
-		add(before, 0.5f * jump * t * t);
-		add(before + 1, -0.5f * jump * u * u);
-	};
-	auto blamp = [&](int32_t before, float t, float change) {
-		constexpr float kSixth = 1.f / 6.f;
-		const float u = 1.f - t;
-		add(before, change * kSixth * t * t * t);
-		add(before + 1, change * kSixth * u * u * u);
-	};
 	for (const Edge& edge : edges) {
-		// Sized only once the block turns out to cross it, which at low notes most blocks don't
-		BlockEdgeSize size{};
-		bool sized = false;
-		auto size_at = [&](int32_t k) {
-			if (!sized) {
-				size = BlockEdgeSize::measure<C>(coeffs, params, n, edge);
-				sized = true;
-			}
-			return size.at(k);
-		};
-
-		const Crossing first = crossing(previous, phase + increment, edge.phase);
-		if (first.crossed) {
-			const EdgeSize size0 = size_at(0);
-			if (edge.kind == Edge::Kind::JUMP) {
-				blep(-1, first.t, first.forward ? size0.jump : -size0.jump);
-			}
-			else {
-				// The slope's change per sample is the same either way round: the step's size scales it
-				blamp(-1, first.t, size0.slope_change * static_cast<float>(first.distance) * 0x1p-32f);
-			}
+		const Crossing step = crossing(previous, phase + increment, edge.phase);
+		if (step.crossed) {
+			// Going backwards the sample before the crossing has the value after the edge
+			to.blep(first - 1, step.t, step.forward ? edge.jump : -edge.jump);
 		}
 		for_each_crossing(n, phase, edge.phase, increment, per_increment, [&](int32_t k, uint32_t past) {
 			if (k == 0) {
 				return; // done above
 			}
-			const float t = std::min(static_cast<float>(past) * reciprocal, 1.f);
-			const EdgeSize here = size_at(k);
-			if (edge.kind == Edge::Kind::JUMP) {
-				blep(k - 1, t, here.jump);
-			}
-			else {
-				blamp(k - 1, t, here.slope_change * increment_cycles);
-			}
+			to.blep(first + k - 1, std::min(static_cast<float>(past) * reciprocal, 1.f), edge.jump);
 		});
 	}
 }
 
-template <OscillatorCore C>
-void band_limit_ramp(float* out, int32_t n, uint32_t previous, uint32_t phase, uint32_t increment,
-                     const typename C::Coeffs& coeffs, const ParamRamps& params, const EdgeList& edges) {
-	band_limit_ramp_to<C>([out](int32_t sample, float value) { out[sample] += value; }, n, previous, phase, increment,
-	                      coeffs, params, edges);
-}
-
-/// Passes 1 and 2 with a phase effect: φ′ into @p phases, then the naive wave read at it. @p out is sample 0
-template <OscillatorCore C>
-void render_warped(float* out, uint32_t* phases, int32_t n, uint32_t phase, uint32_t increment,
-                   const uint32_t* phase_offset, const typename C::Coeffs coeffs, const ParamRamps& ramps) {
-	auto ramp = Argon<uint32_t>{phase}.MultiplyAdd(Argon<uint32_t>::Iota(1), increment);
-	const Argon<uint32_t> step{increment * 4};
-	for (int32_t i = 0; i < n; i += 4) {
-		(ramp + Argon<uint32_t>::Load(phase_offset + i)).StoreTo(phases + i);
-		ramp = ramp + step;
-	}
-	for (int32_t i = 0; i < n; i += 4) {
-		C::evaluate(coeffs, ramps.lanes(Argon<uint32_t>::Load(phases + i), i)).StoreTo(out + i);
-	}
-}
-
-/// Pass 2 at read phases already in @p phases. @p out is sample 0
-template <OscillatorCore C>
-void render_stored(float* out, const uint32_t* phases, int32_t n, const typename C::Coeffs coeffs,
-                   const ParamRamps& ramps) {
-	for (int32_t i = 0; i < n; i += 4) {
-		C::evaluate(coeffs, ramps.lanes(Argon<uint32_t>::Load(phases + i), i)).StoreTo(out + i);
-	}
-}
-
-/// Pass 1 with sync: the running phase into @p phases, each reset restarting it from 0 part way into its sample's step
-/// (a sample after a reset `fraction` of a sample late is read that far past 0). Each stretch between resets is a
-/// plain ramp, written 4 at a time; only its last few samples go one by one.
-/// @param phase The phase before the block
-/// @return The phase after the block
-inline uint32_t ramp_with_resets(uint32_t* phases, int32_t n, uint32_t phase, uint32_t increment,
-                                 std::span<const Reset> resets) {
-	const Argon<uint32_t> iota = Argon<uint32_t>::Iota(1);
-	const Argon<uint32_t> step{increment * 4};
-	// Samples from..to−1 continue the ramp from `phase` (the phase before sample `from`)
-	auto stretch = [&](int32_t from, int32_t to) {
-		Argon<uint32_t> ramp = Argon<uint32_t>{phase}.MultiplyAdd(iota, increment);
-		int32_t k = from;
-		for (; k + 4 <= to; k += 4) {
-			ramp.StoreTo(phases + k);
-			ramp = ramp + step;
-		}
-		for (; k < to; k++) {
-			phases[k] = phase + (increment * static_cast<uint32_t>(k - from + 1));
-		}
-		phase += increment * static_cast<uint32_t>(to - from);
-	};
-	int32_t from = 0;
-	for (size_t r = 0; r < resets.size();) {
-		const int32_t sample = resets[r].sample;
-		// Two in the same step (two warpers): the restart nearest the sample is the one that sticks
-		float fraction = resets[r].fraction;
-		for (r++; r < resets.size() && resets[r].sample == sample; r++) {
-			fraction = std::min(fraction, resets[r].fraction);
-		}
-		stretch(from, sample);
-		// As if the phase before this sample were that far below 0
-		phase = static_cast<uint32_t>(fraction * static_cast<float>(increment)) - increment;
-		from = sample;
-	}
-	stretch(from, n);
-	return phase;
-}
-
-/// Pass 3 for sync: each reset's jump, the core's value where it restarted less where it had got to, as a polyBLEP.
-/// Measured at the reset's sample's params, so the core needn't know it was synced. @p out is sample 0, out[−1] the
-/// held sample
-template <OscillatorCore C>
-void band_limit_resets(float* out, const uint32_t* phases, uint32_t previous, uint32_t increment,
-                       std::span<const Reset> resets, const typename C::Coeffs& coeffs, const ParamRamps& params) {
-	for (const Reset& reset : resets) {
-		const uint32_t before = reset.sample > 0 ? phases[reset.sample - 1] : previous;
-		const auto into = static_cast<uint32_t>(reset.fraction * static_cast<float>(increment));
-		const uint32_t got_to = before + (increment - into);    // where it was when it restarted
-		const uint32_t restarted = phases[reset.sample] - into; // where it restarted (0, plus any FM)
-		Argon<float> v = C::evaluate(coeffs, params.lanes_at(Argon<uint32_t>{got_to, restarted, 0u, 0u}, reset.sample));
-		add_blep(out + reset.sample - 1, reset.fraction, v.GetLane<1>() - v.GetLane<0>());
-	}
-}
-
-/// Pass 3 on a stored φ′, for one edge: each sample's step φ′[i−1] → φ′[i] tested for a crossing, 4 at a time and
-/// without branches. The edge's size is measured once for the block (BlockEdgeSize) and ramped across it, so the core
-/// is never evaluated in the loop. @p out is sample 0, and out[−1] the held sample.
-/// @param skips Null, or for each sample all ones if its step is a sync's restart (no crossing: band_limit_resets()
-/// corrects it), else 0
-template <OscillatorCore C, Edge::Kind kKind>
-void band_limit_stored_edge(float* out, const uint32_t* phases, int32_t n, uint32_t previous,
-                            const typename C::Coeffs& coeffs, const ParamRamps& params, const Edge& edge,
-                            const uint32_t* skips = nullptr) {
-	const BlockEdgeSize block = BlockEdgeSize::measure<C>(coeffs, params, n, edge);
-	// The size in every lane, ramped: the jump for a JUMP, the slope's change per cycle for a CORNER
-	const float start = kKind == Edge::Kind::JUMP ? block.start.jump : block.start.slope_change;
-	const float per_sample = kKind == Edge::Kind::JUMP ? block.per_sample.jump : block.per_sample.slope_change;
-	Argon<float> size = Argon<float>{start}.MultiplyAdd(Argon<float>{1.f, 2.f, 3.f, 4.f}, per_sample);
-	const Argon<float> size_step{per_sample * 4.f};
-
-	const Argon<uint32_t> at_edge{edge.phase};
-	const Argon<float> zero{0.f};
-	Argon<uint32_t> last{previous};
-
-	// One vector's corrections: those for its own samples, and those for the sample before each (lanes 0–3 land on
-	// samples i − 1 to i + 2)
-	auto corrections = [&](int32_t i, Argon<float>& here, Argon<float>& earlier) {
-		const auto now = Argon<uint32_t>::Load(phases + i);
-		const Argon<uint32_t> prev = last.Extract<3>(now); // {φ′[i−1], φ′[i], φ′[i+1], φ′[i+2]}
-		const Argon<int32_t> step = (now - prev).As<int32_t>();
-		const auto forward = step > Argon<int32_t>{0};
-		const Argon<uint32_t> distance = step.Absolute().As<uint32_t>();
-
-		// As crossing(), for 4 steps at once
-		const Argon<uint32_t> gate = forward.Select(now - at_edge, prev - at_edge);
-		const Argon<uint32_t> past = forward.Select(now - at_edge, at_edge - now);
-		using Mask = decltype(gate < distance);
-		auto crossed = (gate < distance) & Mask{Argon<int32_t>::Iota(i) < Argon<int32_t>{n}};
-		if (skips != nullptr) {
-			crossed = crossed & Mask{Argon<uint32_t>::Load(skips + i) == Argon<uint32_t>{0u}};
-		}
-		const Argon<float> t =
-		    (past.ConvertTo<float>() * distance.ConvertTo<float>().ReciprocalEstimateRefine(1)).Min(Argon<float>{1.f});
-		const Argon<float> u = Argon<float>{1.f} - t;
-
-		if constexpr (kKind == Edge::Kind::JUMP) {
-			// Going backwards the sample before the crossing has the value after the edge
-			const Argon<float> jump = forward.Select(size, size.Negate());
-			here = (jump * u * u) * Argon<float>{-0.5f};
-			earlier = (jump * t * t) * Argon<float>{0.5f};
-		}
-		else {
-			// The slope's change per sample is the same either way round: the step's size scales it
-			const Argon<float> change = size * (distance.ConvertTo<float>() * Argon<float>{0x1p-32f});
-			constexpr float kSixth = 1.f / 6.f;
-			here = (change * u * u * u) * Argon<float>{kSixth};
-			earlier = (change * t * t * t) * Argon<float>{kSixth};
-		}
-		here = crossed.Select(here, zero);
-		earlier = crossed.Select(earlier, zero);
-		last = now;
-		size = size + size_step;
-	};
-
-	// The first vector's lane 0 lands on the held sample, out[−1]: once a block, so done on its own
-	Argon<float> here;
-	Argon<float> earlier;
-	corrections(0, here, earlier);
-	out[-1] += earlier.GetLane<0>();
-	// Each vector is stored one step late, once the next one's lane 0 (which lands on its last sample) is added in
-	Argon<float> pending = Argon<float>::Load(out) + here + earlier.Extract<1>(zero);
-	for (int32_t i = 4; i < n; i += 4) {
-		corrections(i, here, earlier);
-		(pending + zero.Extract<1>(earlier)).StoreTo(out + i - 4); // {0, 0, 0, earlier[0]}
-		pending = Argon<float>::Load(out + i) + here + earlier.Extract<1>(zero);
-	}
-	pending.StoreTo(out + ((n - 1) & ~3));
-}
-
-/// One step's correction for @p edge, if the step into sample @p k (from @p before to @p now) crosses it, handed to
-/// @p add(sample, value) as band_limit_ramp_to() does: tested and worked out as band_limit_stored_edge() does, so
-/// the two agree to rounding. The edge's size is measured the first time it's needed (@p size, @p sized)
-template <OscillatorCore C, class Sink>
-[[gnu::always_inline]] inline void correct_step(Sink&& add, int32_t k, uint32_t before, uint32_t now, const Edge& edge,
-                                                BlockEdgeSize& size, bool& sized, const typename C::Coeffs& coeffs,
-                                                const ParamRamps& ramps, int32_t n) {
+/// One step's correction for @p edge, if the step into sample @p k (from @p before to @p now) crosses it
+[[gnu::always_inline]] inline void correct_step(Corrections& to, int32_t k, uint32_t before, uint32_t now,
+                                                const Edge& edge) {
 	// Forward the edge is crossed if it's in (before, now], backward (now, before]
 	const auto step = static_cast<int32_t>(now - before);
 	const bool is_forward = step > 0;
@@ -437,50 +200,31 @@ template <OscillatorCore C, class Sink>
 	if (gate >= distance) {
 		return;
 	}
-	if (!sized) {
-		size = BlockEdgeSize::measure<C>(coeffs, ramps, n, edge);
-		sized = true;
-	}
 	const uint32_t past = is_forward ? now - edge.phase : edge.phase - now;
-	// The fraction as band_limit_stored_edge() works it out (a refined reciprocal, not a divide)
+	// How far past the edge, as a share of the step: by a refined reciprocal estimate, not a divide
 	Argon<float> per_distance = Argon<float>{static_cast<float>(distance)}.ReciprocalEstimateRefine(1);
 	const float t = std::min(static_cast<float>(past) * per_distance.GetLane<0>(), 1.f);
-	const float u = 1.f - t;
-	const EdgeSize here = size.at(k);
-	if (edge.kind == Edge::Kind::JUMP) {
-		// Going backwards the sample before the crossing has the value after the edge
-		const float jump = is_forward ? here.jump : -here.jump;
-		add(k - 1, 0.5f * jump * t * t);
-		add(k, -0.5f * jump * u * u);
-	}
-	else {
-		// The slope's change per sample is the same either way round: the step's size scales it
-		constexpr float kSixth = 1.f / 6.f;
-		const float change = here.slope_change * static_cast<float>(distance) * 0x1p-32f;
-		add(k - 1, change * kSixth * t * t * t);
-		add(k, change * kSixth * u * u * u);
-	}
+	// Going backwards the sample before the crossing has the value after the edge
+	to.blep(k - 1, t, is_forward ? edge.jump : -edge.jump);
 }
 
-/// Pass 3 for a unit read at phases that move smoothly (a fused FM carrier: its read phase is its ramp plus a sine's
-/// offsets), each sample's corrections handed to @p add(sample, value) as band_limit_ramp_to() does. Sample k was read
-/// at @p phases[k], the one before the block at @p previous, and each step from sample 1 on is within
+/// Band limiting for a unit read at phases that move smoothly: an FM'd oscillator's, its ramp plus a sine's offsets.
+/// Sample k was read at @p phases[k], the one before the block at @p previous, and each step from sample 1 on is within
 /// @p increment ± @p slew.
 ///
-/// It finds exactly the crossings band_limit_stored_edge() finds (each step tested the same way), but doesn't test
-/// every step: from where the phase is, the edge ahead can't be reached sooner than its distance over the fastest the
-/// phase moves forward, nor the edge behind sooner than its distance over the fastest it moves back. So it jumps
-/// those steps, and looks closely only near a crossing: a few looks per crossing rather than every sample, every edge.
-/// (With a loose bound, deep FM, the jumps shrink toward a step at a time: never wrong, only slower.)
+/// It finds every crossing that testing each step would, but doesn't test every step: from where the phase is, the
+/// edge ahead can't be reached sooner than its distance over the fastest the phase moves forward, nor the edge behind
+/// sooner than its distance over the fastest it moves back. So it jumps those steps, and looks closely only near a
+/// crossing: a few looks per crossing rather than every sample, every edge. (With a loose bound, deep FM, the jumps
+/// shrink toward a step at a time: never wrong, only slower.)
 ///
 /// The steps into samples 0 and 1 are always tested: sample 0's offset is the warper's held sample, which needn't
 /// follow on from where the phase was (a note's first block, or a warper that wasn't on last block) nor lead on to
 /// sample 1's within the bound.
-template <OscillatorCore C, class Sink>
-void band_limit_smooth(Sink&& add, int32_t n, uint32_t previous, const uint32_t* phases, uint32_t increment,
-                       uint32_t slew, const typename C::Coeffs& coeffs, const ParamRamps& ramps) {
+[[gnu::noinline]] inline void band_limit_smooth(Corrections& to, int32_t n, uint32_t previous, const uint32_t* phases,
+                                                uint32_t increment, uint32_t slew, const EdgeList& edges) {
 	// The fastest the phase moves each way in a step. Past half a cycle a step's direction is ambiguous (the test reads
-	// it the shorter way), so then every step is tested, as the stored path does
+	// it the shorter way), so then every step is tested
 	const int64_t forward = int64_t{increment} + int64_t{slew};
 	const int64_t backward = int64_t{slew} - int64_t{increment}; // above 0 if it can run backwards
 	const bool jumps = forward < (int64_t{1} << 31);
@@ -503,14 +247,12 @@ void band_limit_smooth(Sink&& add, int32_t n, uint32_t previous, const uint32_t*
 		return static_cast<uint32_t>((static_cast<uint64_t>(distance) * per_step) >> 32);
 	};
 
-	for (const Edge& edge : C::edges(coeffs)) {
-		BlockEdgeSize size{};
-		bool sized = false;
+	for (const Edge& edge : edges) {
 		uint32_t before = previous; // where sample k − 1 was read
 		int32_t k = 0;
 		while (k < n) {
 			const uint32_t now = phases[k];
-			correct_step<C>(add, k, before, now, edge, size, sized, coeffs, ramps, n);
+			correct_step(to, k, before, now, edge);
 			before = now;
 			k++;
 			if (!jumps || k < 2) {
@@ -537,150 +279,48 @@ void band_limit_smooth(Sink&& add, int32_t n, uint32_t previous, const uint32_t*
 
 } // namespace driver_internal
 
-/// Render one block of the core @p C, read at its phase plus @p effects' phase effects, band limited if @p band_limit.
-/// One sample late: the block's output is the sample held from the last block and the first n − 1 of this one, and this
-/// one's last is held for the next.
-/// @param work Working memory: room for n rounded up to 4, plus 1
-/// @param n The block's length
-/// @param increment The per-sample phase increment, UQ32, below 2^31 (Nyquist)
-/// @param phase_scratch Room for the block's read phases, n rounded up to 4
-/// @param per_n 1 / @p n, if the caller has it (it's shared by every unit of a part); otherwise 0
-/// @param track If not null, where the block's samples were read, for a warp that needs it (valid until
-/// @p phase_scratch is next written)
-/// @return The block's n output samples, float ±1: the start of @p work
-template <OscillatorCore C>
-std::span<const float> render_unit(std::span<float> work, int32_t n, uint32_t increment, const BlockParams& params,
-                                   const Effects& effects, bool band_limit, UnitState& state,
-                                   std::span<uint32_t> phase_scratch, float per_n = 0.f, UnitTrack* track = nullptr) {
-	using namespace driver_internal;
-	if (n == 0) {
-		return {};
+/// A value ramped across a block, handed out a vector at a time as a unit streams (a warper's depth): sample k's is
+/// start + (k + 1) · (end − start) / n
+struct StreamedRamp {
+	/// @param per_n 1 / the block's length
+	StreamedRamp(float start, float end, float per_n) {
+		const float per_sample = (end - start) * per_n;
+		lanes = Argon<float>{start}.MultiplyAdd(Argon<float>{1.f, 2.f, 3.f, 4.f}, per_sample);
+		step = per_sample * 4.f;
 	}
-	// A silent core (a sync warper's) is only its phase: with nothing warping it, just move that on
-	if constexpr (requires { C::kSilent; }) {
-		if (effects.phase_offset.empty() && effects.resets.empty()) {
-			if (track != nullptr) {
-				*track = {.phases = nullptr, .before = state.read_phase, .start = state.phase, .increment = increment};
-			}
-			state.phase += increment * static_cast<uint32_t>(n);
-			state.read_phase = state.phase;
-			// Silent, so nothing held: a different warp taking over this state (sync turned to FM) starts from
-			// silence, not from whatever it held before the sync
-			state.held = 0.f;
-			return work.first(static_cast<size_t>(n)); // its samples aren't written: nothing reads them
-		}
-	}
-	const typename C::Coeffs coeffs = C::coeffs(params);
-	const ParamRamps ramps{params, per_n != 0.f ? per_n : 1.f / static_cast<float>(n)};
-	work[0] = state.held;
-	float* samples = work.data() + 1; // sample 0; samples[−1] is the held one
-	const bool synced = !effects.resets.empty();
-	const uint32_t previous = state.read_phase;
-	uint32_t next_phase = state.phase + (increment * static_cast<uint32_t>(n));
-
-	if (!synced && effects.phase_offset.empty()) {
-		render_ramp<C>(samples, n, state.phase, increment, coeffs, ramps);
-		if constexpr (!kSmoothCore<C>) {
-			if (band_limit) {
-				band_limit_ramp<C>(samples, n, state.read_phase, state.phase, increment, coeffs, ramps,
-				                   C::edges(coeffs));
-			}
-		}
-		state.read_phase = next_phase;
-		if (track != nullptr) {
-			*track = {.phases = nullptr, .before = previous, .start = state.phase, .increment = increment};
-		}
-	}
-	else {
-		uint32_t* phases = phase_scratch.data();
-		const uint32_t* offsets = effects.phase_offset.empty() ? nullptr : effects.phase_offset.data();
-		alignas(16) std::array<uint32_t, kMaxBlock> skips; // only while synced
-		if (synced) {
-			next_phase = ramp_with_resets(phases, n, state.phase, increment, effects.resets);
-			for (int32_t i = 0; offsets != nullptr && i < n; i += 4) {
-				(Argon<uint32_t>::Load(phases + i) + Argon<uint32_t>::Load(offsets + i)).StoreTo(phases + i);
-			}
-			render_stored<C>(samples, phases, n, coeffs, ramps);
-			if (band_limit) {
-				std::fill_n(skips.begin(), (n + 3) & ~3, 0u);
-				for (const Reset& reset : effects.resets) {
-					skips[reset.sample] = ~0u;
-				}
-			}
+	/// The values for the next 4 or 8 samples (@p V), and on past them. (The step broadcast where it's used,
+	/// splat_here(), so the loop holds no register for it)
+	template <class V>
+	[[gnu::always_inline]] V next() {
+		const Argon<float> by = splat_here(step); // once: each splat_here() is an instruction
+		if constexpr (std::is_same_v<V, Argon<float>>) {
+			const V now = lanes;
+			lanes = lanes + by;
+			return now;
 		}
 		else {
-			render_warped<C>(samples, phases, n, state.phase, increment, offsets, coeffs, ramps);
-		}
-		if (band_limit) {
-			const uint32_t* skip = synced ? skips.data() : nullptr;
-			if constexpr (!kSmoothCore<C>) {
-				for (const Edge& edge : C::edges(coeffs)) {
-					if (edge.kind == Edge::Kind::JUMP) {
-						band_limit_stored_edge<C, Edge::Kind::JUMP>(samples, phases, n, state.read_phase, coeffs, ramps,
-						                                            edge, skip);
-					}
-					else {
-						band_limit_stored_edge<C, Edge::Kind::CORNER>(samples, phases, n, state.read_phase, coeffs,
-						                                              ramps, edge, skip);
-					}
-				}
-			}
-			if (synced) {
-				band_limit_resets<C>(samples, phases, state.read_phase, increment, effects.resets, coeffs, ramps);
-			}
-		}
-		state.read_phase = phases[n - 1];
-		if (track != nullptr) {
-			*track = {.phases = phases, .before = previous, .start = state.phase, .increment = increment};
+			const V now{lanes, lanes + by};
+			lanes = now.b + by;
+			return now;
 		}
 	}
-	state.phase = next_phase;
-	state.held = samples[n - 1];
-	// The output effects, after the band limiting (and after the held sample, which is the core's own: the held one
-	// gets the next block's multiplier, as it goes out then)
-	if (!effects.output_multiply.empty()) {
-		const float* multipliers = effects.output_multiply.data();
-		for (int32_t i = 0; i < n; i += 4) {
-			(Argon<float>::Load(work.data() + i) * Argon<float>::Load(multipliers + i)).StoreTo(work.data() + i);
-		}
-	}
-	return work.first(static_cast<size_t>(n));
-}
-
-/// A unit's level in an output, ramped across a block: sample k at start + (k + 1) · per_sample
-struct OutputGain {
-	float start;
-	float per_sample;
-
-	/// From where a block's level starts and ends, with @p per_n 1 / the block's length
-	static OutputGain from(BlockParams::Ramp ramp, float per_n) {
-		return {.start = ramp.start, .per_sample = (ramp.end - ramp.start) * per_n};
-	}
-	/// Samples 0 to 3's levels; add 4 · per_sample for each vector after
-	[[nodiscard]] Argon<float> lanes() const {
-		return Argon<float>{start}.MultiplyAdd(Argon<float>{1.f, 2.f, 3.f, 4.f}, per_sample);
-	}
-	/// Sample @p k's level
-	[[nodiscard]] float at(int32_t k) const { return start + (per_sample * static_cast<float>(k + 1)); }
+	Argon<float> lanes;
+	float step;
 };
 
 /// A unit rendered a vector at a time, one sample late: next() renders the next 4 or 8 output samples, the held one
-/// first, and finish() moves the unit on once the block's done. So a loop can render two units at once, the FM
-/// warper's sine straight into its target's phase as both render (part.cpp's fused warpers). No effects but where its
-/// phase is read (a phase source), no band limiting: the caller corrects what it needs to.
-/// @tparam kTight For a loop short of vector registers: the ramp's step broadcast each pass (splat_here()), not held
+/// first, and finish() moves the unit on once the block's done. No band limiting: stream_unit()'s caller corrects what
+/// it needs to.
 ///
 /// It keeps the core's Coeffs by reference, not a copy: the caller works them out once a block and keeps them for as
 /// long as the stream. A copy made the stream as big as the core's Coeffs, and past a size GCC won't split an object
-/// into registers, so then every member the loop updates (the ramp, the last vectors) went to the stack every pass
-template <OscillatorCore C, bool kTight = false>
+/// into registers, so then every member the loop updates (the ramp, the last vector) went to the stack every pass
+template <OscillatorCore C>
 class UnitStream {
 public:
-	UnitStream(const typename C::Coeffs& coeffs, uint32_t increment, const BlockParams& params, float per_n,
-	           const UnitState& state)
-	    : coeffs_{coeffs}, ramps_{params, per_n},
-	      ramp_{Argon<uint32_t>{state.phase}.MultiplyAdd(Argon<uint32_t>::Iota(1), increment)}, step_{increment * 4},
-	      step_scalar_{increment * 4}, increment_{increment}, before_{state.held} {}
+	UnitStream(const typename C::Coeffs& coeffs, uint32_t increment, const UnitState& state)
+	    : coeffs_{coeffs}, ramp_{Argon<uint32_t>{state.phase}.MultiplyAdd(Argon<uint32_t>::Iota(1), increment)},
+	      step_{increment * 4}, increment_{increment}, before_{state.held} {}
 
 	/// The block's samples i to i + 3 (@p V Vec4<float>) or i + 7 (Vec8<float>) out, read where @p source says: the
 	/// sample before, then all but the last of those rendered now (one sample late)
@@ -688,26 +328,21 @@ public:
 	[[gnu::always_inline]] V next(int32_t i, Source& source) {
 		using Phases = UintOf<V>;
 		Phases read = ramp<Phases>();
-		if constexpr (!Source::kPlain) {
-			source.read(i, read);
-		}
-		const V now = evaluate<V>(read, i);
+		source.read(i, read);
+		const V now = C::evaluate(coeffs_, Lanes<V>{read});
 		if constexpr (std::is_same_v<V, Vec4<float>>) {
 			const V out = before_.Extract<3>(now); // {before[3], now[0], now[1], now[2]}
 			before_ = now;
-			advance(1);
+			ramp_ = ramp_ + step_;
 			return out;
 		}
 		else {
 			const V out{before_.Extract<3>(now.a), now.a.template Extract<3>(now.b)};
 			before_ = now.b;
-			advance(2);
+			ramp_ = ramp_ + step_ + step_;
 			return out;
 		}
 	}
-	/// next(), read on its own ramp
-	template <class V>
-	[[gnu::always_inline]] V next(int32_t i);
 
 	/// After @p n samples read as @p source said: moves @p state's read phase to where sample n − 1 was read (the
 	/// source says, after the block: the stream doesn't track it), and its running phase to where @p source leaves it.
@@ -732,40 +367,14 @@ private:
 		if constexpr (std::is_same_v<Phases, Argon<uint32_t>>) {
 			return ramp_;
 		}
-		else if constexpr (kTight) {
-			return {ramp_, ramp_ + splat_here(step_scalar_)};
-		}
 		else {
 			return {ramp_, ramp_ + step_};
 		}
 	}
 
-	/// The ramp on by @p vectors vectors of 4
-	[[gnu::always_inline]] void advance(uint32_t vectors) {
-		if constexpr (kTight) {
-			ramp_ = ramp_ + splat_here(step_scalar_ * vectors);
-		}
-		else {
-			ramp_ = vectors == 1 ? ramp_ + step_ : ramp_ + step_ + step_;
-		}
-	}
-
-	/// The core at @p read: 8 at once if it's written for 8 (kEightWide), else 4 at a time
-	template <class V>
-	[[gnu::always_inline]] V evaluate(UintOf<V> read, int32_t i) const {
-		if constexpr (std::is_same_v<V, Vec4<float>> || kEightWide<C>) {
-			return C::evaluate(coeffs_, ramps_.template lanes<V>(read, i));
-		}
-		else {
-			return {C::evaluate(coeffs_, ramps_.lanes(read.a, i)), C::evaluate(coeffs_, ramps_.lanes(read.b, i + 4))};
-		}
-	}
-
 	const typename C::Coeffs& coeffs_;
-	ParamRamps ramps_;
 	Argon<uint32_t> ramp_;
 	Argon<uint32_t> step_;
-	uint32_t step_scalar_; ///< step_, for kTight
 	uint32_t increment_;
 	Argon<float> before_; ///< The last vector rendered (before the block, only lane 3 is read: the held sample)
 };
@@ -777,123 +386,96 @@ private:
 ///    worked out once the block's done, so the loop doesn't carry it (a register, or a store to the stack every pass)
 ///  - phase_after(ramp_end, last_read): the unit's running phase after the block (UnitState::phase), given where its
 ///    own ramp ends and where its last sample was read
-///  - kPlain: it's the ramp itself (read() is never called), which render_unit_into() band limits
-///  - kTight: the loop's short of vector registers (UnitStream)
-///  - kBandLimits: it band limits what it makes itself, with band_limit<C>() (as band_limit_ramp_to()). One that
-///    doesn't, and isn't plain, goes unband limited: the caller takes render_unit() when it needs it
+///  - band_limit<C>(to, n, previous, phase, increment, coeffs): the corrections (Corrections) for core C read as it
+///    says. @p previous is where the sample before the block was read, @p phase the unit's running phase before it
+///  - optionally `multipliers` and scale(i, levels): what the unit's output samples are multiplied by on their way
+///    out, on top of their gain, and the levels for the block's samples from i on multiplied (Multiplied)
 ///
-/// PlainRamp, StoredOffsets (a block of Effects::phase_offset), StreamedOffsets (offsets made as it renders, from
-/// another unit: a fused FM warper), SyncedPhase (warps/sync.h: restarted where a master wraps, a fused sync warper).
+/// PlainRamp (nothing warps it), StoredOffsets and RecordedOffsets (an FM warper's offsets), Multiplied (a ring
+/// warper's multipliers), SyncedPhase (warps/sync.h: restarted where a sync warper's master wraps).
 struct PlainRamp {
-	static constexpr bool kPlain = true;
-	static constexpr bool kTight = false;
-	static constexpr bool kBandLimits = false;
 	template <class Phases>
-	static void read(int32_t /*i*/, Phases& /*phases*/) {}
+	[[gnu::always_inline]] static void read(int32_t /*i*/, Phases& /*phases*/) {}
 	static uint32_t last_read(uint32_t ramp_end, int32_t /*n*/) { return ramp_end; }
 	static uint32_t phase_after(uint32_t ramp_end, uint32_t /*last_read*/) { return ramp_end; }
+
+	template <OscillatorCore C>
+	static void band_limit(driver_internal::Corrections& to, int32_t n, uint32_t previous, uint32_t phase,
+	                       uint32_t increment, const typename C::Coeffs& coeffs) {
+		if constexpr (!kSmoothCore<C>) {
+			driver_internal::band_limit_ramp(to, 0, n, previous, phase, increment, C::edges(coeffs));
+		}
+	}
 };
 
 /// No phase offsets, a block's worth: StoredOffsets for a unit nothing warps (part.cpp renders a smooth oscillator
-/// through StoredOffsets warped or not, so it has one loop)
+/// through StoredOffsets FM'd or not, so it has one loop)
 alignas(16) inline constexpr std::array<uint32_t, kMaxBlock> kNoOffsets{};
 
+/// Its own ramp plus a block of phase offsets: an FM warper's (FmWarp::render()), on a smooth core, which has nothing
+/// to band limit (RecordedOffsets for one with edges)
 struct StoredOffsets {
-	static constexpr bool kPlain = false;
-	static constexpr bool kTight = false;
-	static constexpr bool kBandLimits = false;
-	const uint32_t* offsets; ///< Room for the block rounded up to 4: Effects::phase_offset, or kNoOffsets
+	const uint32_t* offsets; ///< Room for the block rounded up to 4: an FM warper's, or kNoOffsets
+
 	template <class Phases>
 	[[gnu::always_inline]] void read(int32_t i, Phases& phases) const {
 		phases = phases + Phases::Load(offsets + i);
 	}
 	uint32_t last_read(uint32_t ramp_end, int32_t n) const { return ramp_end + offsets[n - 1]; }
 	static uint32_t phase_after(uint32_t ramp_end, uint32_t /*last_read*/) { return ramp_end; }
+
+	template <OscillatorCore C>
+	static void band_limit(driver_internal::Corrections& /*to*/, int32_t /*n*/, uint32_t /*previous*/,
+	                       uint32_t /*phase*/, uint32_t /*increment*/, const typename C::Coeffs& /*coeffs*/) {
+		static_assert(kSmoothCore<C>, "a core with edges is read through RecordedOffsets, which band limits it");
+	}
 };
 
-template <OscillatorCore C, bool kTight>
-template <class V>
-inline V UnitStream<C, kTight>::next(int32_t i) {
-	PlainRamp plain;
-	return next<V>(i, plain);
-}
-
-/// Offsets made as their target renders: unit @p Core (a warper's base shape) a vector at a time, through @p Modulate
-/// (its warp's, turning samples into offsets). Neither's ever stored. finish() moves the unit on once its target's
-/// done.
-///
-/// Band limits its target too, if it's given somewhere to record where the target read each sample: the offsets are
-/// smooth (a sine's), changing at most `slew` a sample, so band_limit_smooth() finds the crossings from the record.
-///
-/// It keeps the unit's Coeffs, which the unit's stream reads by reference: so it's made in place (returned as a
-/// prvalue) and never copied or moved.
-template <OscillatorCore Core, class Modulate>
-struct StreamedOffsets {
-	static constexpr bool kPlain = false;
-	static constexpr bool kTight = true;      ///< Two units in one loop
-	static constexpr bool kBandLimits = true; ///< When `record` is set (else there's nothing to band limit)
-	/// @param coeffs The unit's, for the block
-	/// @param increment The unit's
-	/// @param params The unit's
-	/// @param per_n 1 / the block's length
-	/// @param state The unit's
-	StreamedOffsets(const typename Core::Coeffs& coeffs, uint32_t increment, const BlockParams& params, float per_n,
-	                const UnitState& state, Modulate modulate, uint32_t* record, uint32_t slew)
-	    : coeffs{coeffs}, unit{this->coeffs, increment, params, per_n, state}, modulate{modulate}, record{record},
-	      slew{slew} {}
-	StreamedOffsets(const StreamedOffsets&) = delete;
-	StreamedOffsets& operator=(const StreamedOffsets&) = delete;
-
-	typename Core::Coeffs coeffs; ///< Before `unit`, which keeps a reference to it
-	UnitStream<Core, true> unit;
-	Modulate modulate;
-	uint32_t* record;         ///< Null, or where to write each sample's read phase (room for n rounded up to 4)
-	uint32_t slew;            ///< The most the offsets change from one sample to the next, UQ32
-	Argon<uint32_t> last{0u}; ///< The last vector of read phases, for last_read()
+/// StoredOffsets for a core with edges: as it reads, it leaves where each sample was read in place of its offset (a
+/// store a vector), and band limits from that record. A sine's offsets are smooth, changing by at most `slew` a sample,
+/// so band_limit_smooth() finds the crossings without testing every step
+struct RecordedOffsets {
+	uint32_t* offsets; ///< An FM warper's, room for the block rounded up to 4: after the block, its read phases
+	uint32_t slew;     ///< The most the offsets change from one sample to the next, UQ32 (FmWarp::slew())
 
 	template <class Phases>
-	[[gnu::always_inline]] void read(int32_t i, Phases& phases) {
-		phases = phases + modulate(unit.template next<VecLike<Phases, float>>(i));
-		if (record != nullptr) {
-			phases.StoreTo(record + i);
-		}
-		if constexpr (std::is_same_v<Phases, Argon<uint32_t>>) {
-			last = phases;
-		}
-		else {
-			last = phases.b;
-		}
+	[[gnu::always_inline]] void read(int32_t i, Phases& phases) const {
+		phases = phases + Phases::Load(offsets + i);
+		phases.StoreTo(offsets + i);
 	}
-	/// From the last vector it read: with no record, the read phases aren't kept anywhere else
-	uint32_t last_read(uint32_t /*ramp_end*/, int32_t n) const {
-		alignas(16) std::array<uint32_t, 4> lanes; // not zeroed: it's all written
-		last.StoreTo(lanes.data());
-		return lanes[(n - 1) & 3];
-	}
+	uint32_t last_read(uint32_t /*ramp_end*/, int32_t n) const { return offsets[n - 1]; }
 	static uint32_t phase_after(uint32_t ramp_end, uint32_t /*last_read*/) { return ramp_end; }
 
-	/// The target's corrections, from the record (band_limit_smooth())
-	template <OscillatorCore C, class Sink>
-	void band_limit(Sink&& add, int32_t n, uint32_t previous, uint32_t /*phase*/, uint32_t increment,
-	                const typename C::Coeffs& coeffs, const ParamRamps& ramps) const {
-		if (record != nullptr) {
-			driver_internal::band_limit_smooth<C>(add, n, previous, record, increment, slew, coeffs, ramps);
-		}
+	template <OscillatorCore C>
+	void band_limit(driver_internal::Corrections& to, int32_t n, uint32_t previous, uint32_t /*phase*/,
+	                uint32_t increment, const typename C::Coeffs& coeffs) const {
+		driver_internal::band_limit_smooth(to, n, previous, offsets, increment, slew, C::edges(coeffs));
 	}
-	/// Moves the unit (the warper) on, as its target's done
-	void finish(int32_t n, UnitState& state) { state.held = unit.finish(n, PlainRamp{}, state); }
 };
 
-/// The one pass under render_unit_into() and the FM warper's streaming: renders @p C over a block one sample late
-/// (UnitStream), read where @p source says, handing the output samples to @p consume(i, samples) as they're made:
-/// the block's samples i on, 8 at a time (Vec8<float>) while there's room, then 4 (Argon<float>). The last pass is
-/// whole, past n: room for n rounded up to 4. Returns the block's last sample, for the caller to hold.
+/// On its own ramp, every output sample multiplied by a block of multipliers: a ring warper's (RingWarp::render()).
+/// After the band limiting, as its corrections are multiplied too. By output sample, so the sample held from the last
+/// block gets this block's first multiplier, as it goes out now
+struct Multiplied : PlainRamp {
+	explicit Multiplied(const float* multipliers) : multipliers{multipliers} {}
+	const float* multipliers; ///< Room for the block rounded up to 4
+
+	/// @p levels, the levels the block's output samples @p i on go out at, multiplied
+	template <class V>
+	[[gnu::always_inline]] V scale(int32_t i, V levels) const {
+		return levels * V::Load(multipliers + i);
+	}
+};
+
+/// The one pass under every unit: renders @p C over a block one sample late (UnitStream), read where @p source says,
+/// handing the output samples to @p consume(i, samples) as they're made: the block's samples i on, 8 at a time
+/// (Vec8<float>) while there's room, then 4 (Argon<float>). The last pass is whole, past n: room for n rounded up to 4.
+/// Returns the block's last sample, for the caller to hold.
 /// @param coeffs C::coeffs(params), worked out by the caller
 template <OscillatorCore C, class Source, class Consume>
 [[gnu::always_inline]] inline float stream_unit(const typename C::Coeffs& coeffs, int32_t n, uint32_t increment,
-                                                const BlockParams& params, float per_n, Source& source,
-                                                UnitState& state, Consume&& consume) {
-	UnitStream<C, Source::kTight> unit{coeffs, increment, params, per_n, state};
+                                                Source& source, UnitState& state, Consume&& consume) {
+	UnitStream<C> unit{coeffs, increment, state};
 	int32_t i = 0;
 	for (; i + 4 < n; i += 8) {
 		consume(i, unit.template next<Vec8<float>>(i, source));
@@ -904,49 +486,41 @@ template <OscillatorCore C, class Source, class Consume>
 	return unit.finish(n, source, state);
 }
 
-/// render_unit() for a unit read where a phase source says (stream_unit()), written straight into
-/// an output. One pass: each sample is rendered, scaled by @p gain and added to (or stored over) @p out as Q31, with
-/// nothing in between. If @p band_limit and the source is the plain ramp or band limits itself, the corrections (a
-/// couple a crossing) are then added to the output where they land, each at its sample's gain; one on the block's last
-/// sample goes into the sample held for the next. (Other sources, offsets, go unband limited: the caller takes
-/// render_unit()'s stored path when it needs them band limited.) Still one sample late, as render_unit(), so a unit can
-/// move between this and render_unit() from one block to the next without a glitch.
+/// Render one block of the core @p C, read where @p source says, straight into an output. One pass (stream_unit()):
+/// each sample is rendered, scaled by @p gain and added to (or stored over) @p out as Q31, with nothing in between. If
+/// @p band_limit, the corrections (a couple a crossing: the source finds them) are then added to the output where they
+/// land, each at its sample's gain; one on the block's last sample goes into the sample held for the next. One sample
+/// late: the block's output is the sample held from the last block and the first n − 1 of this one.
 /// @tparam kAdd Whether to add to @p out or overwrite it
 /// @param out Room for n rounded up to 4: the block's last vector is written whole, past n with whatever's there
-/// Inlined into its caller, always: the phase source is passed by reference, and out of line its state (a fused
-/// warper's whole unit) would live in memory, loaded and stored every pass
-/// @param coeffs C::coeffs(params), from a caller that has them already (the overload below works them out)
+/// @param increment The per-sample phase increment, UQ32, below 2^31 (Nyquist)
+/// @param params The core's, for the block
+/// Inlined into its caller, always: the phase source is passed by reference, and out of line its state would live in
+/// memory, loaded and stored every pass
 template <OscillatorCore C, bool kAdd, class Source>
-[[gnu::always_inline]] inline void render_unit_into(const typename C::Coeffs& coeffs, int32_t* out, int32_t n,
-                                                    uint32_t increment, const BlockParams& params, float per_n,
-                                                    OutputGain gain, bool band_limit, Source&& source,
-                                                    UnitState& state) {
-	using S = std::remove_cvref_t<Source>;
-	using namespace driver_internal;
+[[gnu::always_inline]] inline void render_unit_into(int32_t* out, int32_t n, uint32_t increment,
+                                                    const BlockParams& params, OutputGain gain, bool band_limit,
+                                                    Source& source, UnitState& state) {
 	if (n == 0) {
 		return;
 	}
+	const typename C::Coeffs coeffs = C::coeffs(params);
 	const uint32_t previous = state.read_phase; // for the band limiting, which needs where the block started
 	const uint32_t phase = state.phase;
 	Argon<float> scale = gain.lanes();
-	const float step = gain.per_sample * 4.f;
-	const Argon<float> scale_step{step};
-	auto scale_step_here = [&]() __attribute__((always_inline)) {
-		if constexpr (S::kTight) {
-			return splat_here(step);
-		}
-		else {
-			return scale_step;
-		}
-	};
+	const Argon<float> scale_step{gain.per_sample * 4.f};
 	auto to_out = [&]<class V>(int32_t i, V samples) __attribute__((always_inline)) {
 		using Q = VecLike<V, int32_t>;
-		const Argon<float> scale_step = scale_step_here(); // once a pass: each splat_here() is an instruction
 		V level = widen<V>(scale);
 		if constexpr (!std::is_same_v<V, Argon<float>>) {
 			level.b = scale + scale_step;
 		}
-		Q q = (samples * level).template ConvertTo<int32_t>();
+		V samples_level = level;
+		if constexpr (requires { source.scale(i, level); }) {
+			// (The level multiplied, not the samples: it's ready while the core's still working the samples out)
+			samples_level = source.scale(i, level);
+		}
+		Q q = (samples * samples_level).template ConvertTo<int32_t>();
 		if constexpr (kAdd) {
 			q = q + Q::Load(out + i);
 		}
@@ -958,38 +532,18 @@ template <OscillatorCore C, bool kAdd, class Source>
 			scale = level.b + scale_step;
 		}
 	};
-	float held = stream_unit<C>(coeffs, n, increment, params, per_n, source, state, to_out);
+	float held = stream_unit<C>(coeffs, n, increment, source, state, to_out);
 
-	// (A smooth core has no edges of its own, but a source's restarts still make jumps in it)
-	if constexpr ((S::kPlain && !kSmoothCore<C>) || S::kBandLimits) {
-		if (band_limit) {
-			const ParamRamps ramps{params, per_n};
-			auto add = [&](int32_t sample, float value) {
-				const int32_t at = sample + 1; // where it went out, one sample late
-				if (at >= n) {
-					held += value; // not out yet
-					return;
-				}
-				out[at] += static_cast<int32_t>(value * gain.at(at));
-			};
-			if constexpr (S::kPlain) {
-				band_limit_ramp_to<C>(add, n, previous, phase, increment, coeffs, ramps, C::edges(coeffs));
-			}
-			else {
-				source.template band_limit<C>(add, n, previous, phase, increment, coeffs, ramps);
-			}
+	if (band_limit) {
+		driver_internal::Corrections corrections{
+		    .out = out, .n = n, .gain = gain, .multipliers = nullptr, .held = held};
+		if constexpr (requires { source.multipliers; }) {
+			corrections.multipliers = source.multipliers;
 		}
+		source.template band_limit<C>(corrections, n, previous, phase, increment, coeffs);
+		held = corrections.held;
 	}
 	state.held = held;
-}
-
-/// render_unit_into(), working out the core's Coeffs itself
-template <OscillatorCore C, bool kAdd, class Source>
-[[gnu::always_inline]] inline void render_unit_into(int32_t* out, int32_t n, uint32_t increment,
-                                                    const BlockParams& params, float per_n, OutputGain gain,
-                                                    bool band_limit, Source&& source, UnitState& state) {
-	render_unit_into<C, kAdd>(C::coeffs(params), out, n, increment, params, per_n, gain, band_limit,
-	                          std::forward<Source>(source), state);
 }
 
 } // namespace deluge::dsp::fixed::analog

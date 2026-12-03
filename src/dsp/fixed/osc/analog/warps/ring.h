@@ -17,61 +17,52 @@
 #pragma once
 
 #include "dsp/fixed/osc/analog/cores/sine.h"
-#include "dsp/fixed/osc/analog/effects.h"
+#include "dsp/fixed/osc/analog/driver.h"
+#include "dsp/fixed/osc/analog/warp.h"
 #include <algorithm>
 #include <argon.hpp>
 #include <cmath>
 #include <cstdint>
-#include <span>
 
 namespace deluge::dsp::fixed::analog {
 
-/// Ring modulation: a sine at a ratio of its target's pitch, multiplying its target's output.
+/// Ring modulation: a sine at a ratio of its oscillator's pitch, multiplying its oscillator's output.
 ///
-/// - Timbre is the ratio, as FM's: 1 is the target's pitch, 2 an octave up, 1.5 a fifth.
-/// - Colour is the depth, ramped across the block: the target times 1 − d + d · sine, with d = |colour| (to 1). At 0
-///   the target's left as it is; at 1 it's a full ring modulator, every partial of the target split into a sum and a
-///   difference tone either side of it, the sine's pitch apart, and the target itself gone; between, the target stays
-///   in under its sidebands (amplitude modulation).
+/// - Timbre is the ratio, as FM's: 1 is the oscillator's pitch, 2 an octave up, 1.5 a fifth.
+/// - Colour is the depth, ramped across the block: the oscillator times 1 − d + d · sine, with d = |colour| (to 1). At
+///   0 the oscillator's left as it is; at 1 it's a full ring modulator, every partial of the oscillator split into a
+///   sum and a difference tone either side of it, the sine's pitch apart, and the oscillator itself gone; between, the
+///   oscillator stays in under its sidebands (amplitude modulation).
 /// - Shape is the sine's own feedback, as FM's (FeedbackSineCore): the sine grows harmonics, and each makes sidebands
 ///   of its own.
 ///
-/// Its effect multiplies the target's output after the target's band limiting. A sine's product with a band limited
+/// It multiplies the oscillator's output after the oscillator's band limiting. A sine's product with a band limited
 /// wave reaches no higher than the wave's top plus the sine's pitch, so as long as the two stay below Nyquist, the
 /// ring adds no aliasing of its own.
 struct RingWarp {
-	using Core = FeedbackSineCore;
+	using Core = FeedbackSineCore; ///< The warper's wave
 
-	/// A ratio of the target's own pitch, so the ratio holds whatever the target's transpose
-	static uint32_t increment(TargetPitch target, const BlockParams& params) {
-		return ratio_increment(target.increment, params.timbre.start);
+	/// The warper's increment: a ratio of its oscillator's own (@p pitch), so the ratio holds whatever the oscillator's
+	/// transpose
+	static uint32_t increment(uint32_t pitch, const BlockParams& params) {
+		return ratio_increment(pitch, params.timbre.start);
 	}
 
-	/// Each sample's multiplier, 1 + d · (sine − 1), into the target's (multiplied with any other ring's)
-	static void publish(const UnitOutput& rendered, const BlockParams& params, EffectsBuilder& target) {
-		const auto n = static_cast<int32_t>(rendered.samples.size());
-		if (n == 0) {
-			return;
-		}
-		bool multiply = false;
-		float* multipliers = target.output_multiply_to_write(multiply).data();
-		const float start = std::min(std::abs(params.colour.start), 1.f);
-		const float end = std::min(std::abs(params.colour.end), 1.f);
-		const float per_sample = (end - start) / static_cast<float>(n);
-		Argon<float> depth = Argon<float>{start}.MultiplyAdd(Argon<float>{1.f, 2.f, 3.f, 4.f}, per_sample);
-		const Argon<float> step{per_sample * 4.f};
-		const Argon<float> one{1.f};
-		for (int32_t i = 0; i < n; i += 4) {
-			const Argon<float> sine = Argon<float>::Load(rendered.samples.data() + i);
-			Argon<float> multiplier = one.MultiplyAdd(sine - one, depth);
-			if (multiply) {
-				multiplier = multiplier * Argon<float>::Load(multipliers + i);
-			}
-			multiplier.StoreTo(multipliers + i);
-			depth = depth + step;
-		}
+	/// Renders the sine (@p state, at @p increment) over an @p n sample block straight into @p multipliers, what each
+	/// of its oscillator's output samples is multiplied by (room for n rounded up to 4): 1 + d · (sine − 1), the depth
+	/// d ramped across the block. The oscillator's own pass then reads them (Multiplied). The sine itself is never
+	/// stored. One sample late, as every unit.
+	/// @param per_n 1 / @p n
+	[[gnu::noinline]] static void render(const BlockParams& params, uint32_t increment, int32_t n, float per_n,
+	                                     UnitState& state, float* multipliers) {
+		StreamedRamp depth{std::min(std::abs(params.colour.start), 1.f), std::min(std::abs(params.colour.end), 1.f),
+		                   per_n};
+		const Core::Coeffs coeffs = Core::coeffs(params);
+		PlainRamp ramp;
+		state.held = stream_unit<Core>(coeffs, n, increment, ramp, state, [&]<class V>(int32_t i, V samples) {
+			V{1.f}.MultiplyAdd(samples - V{1.f}, depth.template next<V>()).StoreTo(multipliers + i);
+		});
 	}
 };
-static_assert(Warp<RingWarp>);
 
 } // namespace deluge::dsp::fixed::analog

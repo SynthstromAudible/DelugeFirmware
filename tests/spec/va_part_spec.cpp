@@ -1,0 +1,661 @@
+#include "dsp/fixed/osc/analog/driver.h"
+#include "dsp/fixed/osc/analog/part.h"
+#include "dsp/fixed/osc/analog/warps/fm.h"
+
+#include "cppspec.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <random>
+#include <span>
+#include <vector>
+
+// The virtual analog engine renders a part as two pairs, each an oscillator and its warper (part.cpp): a vector of 4 or
+// 8 samples at a time, one sample late, straight into its output, its band limiting found by stepping from crossing to
+// crossing. These check all of that against the same part worked out the obvious way, a sample at a time
+// (reference_pair()): every warp on every core, block by block, over blocks of random lengths, with the pitches and
+// controls moving, warpers going on and off and oscillators going silent mid-note.
+
+namespace {
+
+namespace analog = deluge::dsp::fixed::analog;
+using analog::BlockParams;
+using analog::Model;
+using analog::OscillatorSetup;
+using analog::UnitState;
+using analog::WarperSetup;
+using analog::WarpType;
+
+/// Core @p C's wave at one phase
+template <class C>
+float wave(const typename C::Coeffs& coeffs, uint32_t phase) {
+	Argon<float> value = C::evaluate(coeffs, analog::Lanes<>{Argon<uint32_t>{phase}});
+	return value.GetLane<0>();
+}
+
+/// A value ramped across an @p n sample block as the engine ramps one: four lanes started at start + (lane + 1) ·
+/// per_sample, each then stepped on by 4 · per_sample a vector. In float, in that order, so that the reference's phases
+/// are the engine's to the bit: one a rounding apart that lands the other side of a saw's drop is a full scale
+/// difference
+std::vector<float> ramped(float start, float end, int n) {
+	const float per_n = 1.f / static_cast<float>(n);
+	const float per_sample = (end - start) * per_n;
+	const float step = per_sample * 4.f;
+	std::vector<float> values(n);
+	for (int k = 0; k < n; k++) {
+		float value = start + (static_cast<float>((k % 4) + 1) * per_sample);
+		for (int vector = 0; vector < k / 4; vector++) {
+			value = value + step;
+		}
+		values[k] = value;
+	}
+	return values;
+}
+
+/// A warper's increment at @p ratio of its oscillator's pitch, kept below Nyquist an octave at a time
+uint32_t at_ratio(uint32_t pitch, float ratio) {
+	float scaled = static_cast<float>(pitch) * std::max(ratio, 0.f);
+	while (scaled >= 0x1p31f) {
+		scaled *= 0.5f;
+	}
+	return static_cast<uint32_t>(scaled);
+}
+
+/// A phase offset of @p cycles, UQ32: to 2^-25 of a cycle, rounded toward 0, whole cycles wrapping away
+uint32_t phase_offset(float cycles) {
+	return static_cast<uint32_t>(static_cast<int32_t>(cycles * 0x1p25f)) << 7;
+}
+
+/// One pair's block, a sample at a time, added to @p out: oscillator @p setup of core @p C (null if it's silent) with
+/// @p warper on it. Their states move on as the engine moves them.
+///
+/// - The oscillator's sample k is its wave read at its phase, a ramp from where the last block left it, which FM adds
+///   an offset to (the warper's sine times its depth) and sync restarts (part way into the step its master wraps in).
+/// - Band limited, every step from one sample's read phase to the next is tested for each of the core's edges, and a
+///   crossing's polyBLEP put on the samples either side; so is a sync's restart, sized by the wave where it restarted
+///   less where it had got to.
+/// - One sample late: the block's output is the sample held from the last block, then all but the last of this one,
+///   each times its gain (and ring's multiplier), and this one's last is held for the next.
+template <class C>
+void reference_pair(std::span<int64_t> out, const OscillatorSetup* setup, const WarperSetup& warper) {
+	const int n = static_cast<int>(out.size());
+	const bool sounds =
+	    setup != nullptr && setup->state != nullptr && (setup->gain.start != 0.f || setup->gain.end != 0.f);
+	const WarpType type = warper.state != nullptr ? warper.type : WarpType::OFF;
+	const uint32_t pitch = setup != nullptr ? setup->increment : 0u;
+
+	// The warper, heard or not. FM's and ring's is a sine at a ratio of the oscillator's pitch, one sample late as
+	// every unit is; sync's a master at the oscillator's pitch, of which only where it wraps matters
+	std::vector<float> sine(n, 0.f);
+	std::vector<uint32_t> master(n, 0u);
+	std::vector<bool> wraps(n, false);
+	if (type == WarpType::FM || type == WarpType::RING) {
+		UnitState& state = *warper.state;
+		const uint32_t increment = at_ratio(pitch, warper.params.timbre.start);
+		const auto coeffs = analog::FeedbackSineCore::coeffs(warper.params);
+		for (int k = 0; k < n; k++) {
+			sine[k] = state.held;
+			state.phase += increment;
+			state.held = wave<analog::FeedbackSineCore>(coeffs, state.phase);
+		}
+		state.read_phase = state.phase;
+	}
+	else if (type == WarpType::SYNC) {
+		UnitState& state = *warper.state;
+		for (int k = 0; k < n; k++) {
+			state.phase += pitch;
+			master[k] = state.phase;
+			wraps[k] = state.phase < pitch; // it passed 0 in this step
+		}
+		state.read_phase = state.phase;
+		state.held = 0.f;
+	}
+	if (!sounds) {
+		return;
+	}
+
+	UnitState& state = *setup->state;
+	const typename C::Coeffs coeffs = C::coeffs(setup->params);
+	// Synced, the oscillator plays at the warper's ratio of the pitch, which is the master's
+	const uint32_t increment = type == WarpType::SYNC ? at_ratio(pitch, warper.params.timbre.start) : pitch;
+	const float colour_start = std::abs(warper.params.colour.start);
+	const float colour_end = std::abs(warper.params.colour.end);
+	const std::vector<float> depth = type == WarpType::FM
+	                                     ? ramped(std::min(colour_start * analog::FmWarp::kMaxDepth, 63.f),
+	                                              std::min(colour_end * analog::FmWarp::kMaxDepth, 63.f), n)
+	                                     : ramped(std::min(colour_start, 1.f), std::min(colour_end, 1.f), n);
+
+	std::vector<float> naive(n);
+	std::vector<double> correction(n + 1, 0.); // [k + 1] is sample k's, [0] the held sample's
+	auto blep = [&](int k, double t, double jump) {
+		correction[k] += 0.5 * jump * t * t;
+		correction[k + 1] -= 0.5 * jump * (1. - t) * (1. - t);
+	};
+	uint32_t previous = state.read_phase;
+	for (int k = 0; k < n; k++) {
+		uint32_t read = 0;
+		if (wraps[k]) {
+			// Restarted `fraction` of a sample before this one, so it's that far past 0
+			const float fraction =
+			    std::min(static_cast<float>(master[k]) * (1.f / static_cast<float>(pitch)), 0.99999f);
+			const auto into = static_cast<uint32_t>(fraction * static_cast<float>(increment));
+			state.phase = into;
+			read = into;
+			if (setup->band_limit) {
+				const uint32_t got_to = previous + (increment - into);
+				blep(k, fraction, wave<C>(coeffs, 0u) - wave<C>(coeffs, got_to));
+			}
+		}
+		else {
+			state.phase += increment;
+			read = state.phase;
+			if (type == WarpType::FM) {
+				read += phase_offset(sine[k] * depth[k]);
+			}
+			if constexpr (!analog::kSmoothCore<C>) {
+				// Forward an edge is crossed if it's in (previous, read], backward (the phase run back by FM) if it's
+				// in (read, previous], where the sample before has the value after the edge
+				const auto step = static_cast<int32_t>(read - previous);
+				const bool forward = step > 0;
+				const uint32_t distance = forward ? static_cast<uint32_t>(step) : 0u - static_cast<uint32_t>(step);
+				for (const analog::Edge& edge : C::edges(coeffs)) {
+					const uint32_t gate = forward ? read - edge.phase : previous - edge.phase;
+					if (!setup->band_limit || gate >= distance) {
+						continue;
+					}
+					const uint32_t past = forward ? read - edge.phase : edge.phase - read;
+					const double jump = edge.jump;
+					blep(k, std::min(static_cast<double>(past) / static_cast<double>(distance), 1.),
+					     forward ? jump : -jump);
+				}
+			}
+		}
+		naive[k] = wave<C>(coeffs, read);
+		previous = read;
+	}
+
+	const std::vector<float> gain = ramped(setup->gain.start, setup->gain.end, n);
+	for (int k = 0; k < n; k++) {
+		const float late = k == 0 ? state.held : naive[k - 1];
+		float level = gain[k];
+		if (type == WarpType::RING) {
+			level = level * (1.f + ((sine[k] - 1.f) * depth[k]));
+		}
+		out[k] += static_cast<int64_t>(late * level) + static_cast<int64_t>(correction[k] * level);
+	}
+	state.held = naive[n - 1] + static_cast<float>(correction[n]);
+	state.read_phase = previous;
+}
+
+/// A part's block from reference_pair(): both pairs, summed
+std::vector<int64_t> reference_part(const std::array<const OscillatorSetup*, 2>& oscillators,
+                                    const std::array<WarperSetup, 2>& warpers, int n) {
+	std::vector<int64_t> out(n, 0);
+	for (size_t o = 0; o < 2; o++) {
+		const Model model = oscillators[o] != nullptr ? oscillators[o]->model : Model::SINE;
+		switch (model) {
+		case Model::SAW:
+			reference_pair<analog::SawCore>(out, oscillators[o], warpers[o]);
+			break;
+		case Model::SINE:
+			reference_pair<analog::SineCore>(out, oscillators[o], warpers[o]);
+			break;
+		case Model::SQUARE:
+			reference_pair<analog::SquareCore>(out, oscillators[o], warpers[o]);
+			break;
+		}
+	}
+	return out;
+}
+
+/// What a scenario's part is: each pair's core and warp, and what moves over its 400 blocks
+struct Scenario {
+	std::array<Model, 2> models{Model::SINE, Model::SINE};
+	std::array<WarpType, 2> warps{WarpType::FM, WarpType::FM};
+	bool band_limited = true;
+	bool shaped = false;    ///< The oscillators' timbre, colour and shape up (not their plain cores)
+	bool feedback = false;  ///< Oscillator 1's and warper 1's feedback (their shapes) up in some blocks
+	bool light = false;     ///< Shallow FM: a tight bound on the phase, so band limiting jumps far between crossings
+	bool deep = false;      ///< Deep FM from a fast warper: the phase runs backwards, and by more than band limiting
+	                        ///< can bound (then it tests every step)
+	bool fast = false;      ///< Oscillator 1 high: a sync master on it wraps several times in 8 samples
+	bool switching = false; ///< Each warper off in some blocks
+	bool silencing = false; ///< Each oscillator silent in some blocks, its warper moving on unheard
+};
+
+/// The four units' states
+struct Units {
+	UnitState osc1 = UnitState::starting_at(0);
+	UnitState osc2 = UnitState::starting_at(0x12345678);
+	UnitState warp1 = UnitState::starting_at(0x40000000);
+	UnitState warp2 = UnitState::starting_at(7);
+};
+
+/// Calls @p block(oscillators, warpers, n) for each of @p scenario's 400 blocks, of random lengths, the units' states
+/// in @p units
+template <class F>
+void each_block(const Scenario& scenario, Units& units, F&& block) {
+	uint32_t random = 1;
+	for (int b = 0; b < 400; b++) {
+		random = (random * 1664525u) + 1013904223u;
+		const int n = 16 + static_cast<int>((random >> 8) % 100);
+		const float t = static_cast<float>(b) / 400.f;
+		auto ramp = [](float start, float end) { return BlockParams::Ramp{.start = start, .end = end}; };
+		const BlockParams flat{.timbre = ramp(0, 0), .colour = ramp(0, 0), .shape = ramp(0, 0)};
+		OscillatorSetup setup1{
+		    .model = scenario.models[0],
+		    .increment = 0x01000000u + (static_cast<uint32_t>(b) * 1000u),
+		    .params = flat,
+		    // (Each gain moving fast across its block, so one a sample out of place shows)
+		    .gain = ramp((0.3f + 0.1f * t) * 0x1p30f, (0.36f + 0.1f * t) * 0x1p30f),
+		    .band_limit = scenario.band_limited,
+		    .state = &units.osc1,
+		};
+		OscillatorSetup setup2 = setup1;
+		setup2.model = scenario.models[1];
+		setup2.increment = 0x01800000u;
+		setup2.gain = ramp(0.2f * 0x1p30f, 0.25f * 0x1p30f);
+		setup2.state = &units.osc2;
+		// As FM and ring take them: a ratio, a depth moving across the block, no feedback
+		WarperSetup warper1{
+		    .type = scenario.warps[0],
+		    .params = {.timbre = ramp(1.32f, 1.32f), .colour = ramp(0.2f + t, 0.202f + t), .shape = ramp(0, 0)},
+		    .state = &units.warp1};
+		WarperSetup warper2{.type = scenario.warps[1],
+		                    .params = {.timbre = ramp(0.87f, 0.87f), .colour = ramp(0.5f, 0.6f), .shape = ramp(0, 0)},
+		                    .state = &units.warp2};
+		if (scenario.warps[0] == WarpType::SYNC) {
+			// The master at the note, the slave swept up from twice it (the ratio)
+			warper1.params.timbre = ramp(2.f + (3.f * t), 2.f + (3.f * (t + 0.0025f)));
+		}
+		if (scenario.warps[1] == WarpType::SYNC) {
+			warper2.params.timbre = ramp(1.7f, 1.7f);
+		}
+		if (scenario.feedback) {
+			if ((b / 37) % 2 != 0) {
+				setup1.params.shape = ramp(0.6f, 0.62f);
+			}
+			if ((b / 29) % 2 != 0) {
+				warper1.params.shape = ramp(0.8f, 0.85f);
+			}
+		}
+		if (scenario.shaped) {
+			setup1.params = {.timbre = ramp(0.3f, 0.3f), .colour = ramp(-0.4f, -0.4f), .shape = ramp(0.5f, 0.5f)};
+			setup2.params = {.timbre = ramp(-0.6f, -0.6f), .colour = ramp(0.2f, 0.2f), .shape = ramp(0.25f, 0.25f)};
+		}
+		if (scenario.light) {
+			warper1.params.colour = ramp(0.002f, 0.0021f);
+			warper2.params.colour = ramp(0.001f, 0.001f);
+		}
+		if (scenario.deep) {
+			// Warper 1 up to 0.2 of a cycle a sample at ±2 cycles and more: its oscillator's phase swings by more than
+			// half a cycle a sample. Warper 2 slower: its oscillator's runs backwards, within what's bounded
+			warper1.params.timbre = ramp(8.f + (24.f * t), 8.f + (24.f * t));
+			warper2.params.timbre = ramp(3.1f, 3.1f);
+			warper2.params.colour = ramp(0.9f, 1.f);
+		}
+		if (scenario.fast) {
+			// From a wrap every 6 samples to one nearly every other
+			setup1.increment = 0x2A000000u + (static_cast<uint32_t>(b) * 0x00300000u);
+		}
+		if (scenario.silencing) {
+			if ((b / 17) % 3 == 1) {
+				setup1.gain = ramp(0, 0);
+			}
+			if ((b / 13) % 4 == 2) {
+				setup2.gain = ramp(0, 0);
+			}
+		}
+		if (scenario.switching) {
+			if ((b / 41) % 3 == 1) {
+				warper1.type = WarpType::OFF;
+			}
+			if ((b / 19) % 3 == 2) {
+				warper2.type = WarpType::OFF;
+			}
+		}
+		block(std::array<const OscillatorSetup*, 2>{&setup1, &setup2}, std::array<WarperSetup, 2>{warper1, warper2}, n);
+	}
+}
+
+/// The engine's block: render_part() into @p block, overwriting it or adding to it
+void render(const std::array<const OscillatorSetup*, 2>& oscillators, const std::array<WarperSetup, 2>& warpers, int n,
+            std::vector<int32_t>& block, analog::Output output = analog::Output::REPLACE) {
+	static analog::Scratch scratch;
+	analog::render_part(
+	    oscillators, warpers,
+	    {reinterpret_cast<deluge::dsp::fixed::Buffer::element_type*>(block.data()), static_cast<size_t>(n)}, output,
+	    scratch);
+}
+
+/// The most the engine's output differs from the reference's over @p scenario, in Q31 steps
+int64_t worst_difference(const Scenario& scenario) {
+	Units engine;
+	Units reference;
+	std::vector<std::vector<int64_t>> expected;
+	each_block(scenario, reference, [&](const auto& oscillators, const auto& warpers, int n) {
+		expected.push_back(reference_part(oscillators, warpers, n));
+	});
+	std::vector<int32_t> block(analog::kMaxBlock + 4);
+	int64_t worst = 0;
+	size_t b = 0;
+	each_block(scenario, engine, [&](const auto& oscillators, const auto& warpers, int n) {
+		render(oscillators, warpers, n, block);
+		for (int k = 0; k < n; k++) {
+			worst = std::max(worst, std::abs(static_cast<int64_t>(block[k]) - expected[b][k]));
+		}
+		b++;
+	});
+	if (std::getenv("VA_SPEC_WORST") != nullptr) {
+		std::fprintf(stderr, "worst %lld\n", static_cast<long long>(worst));
+	}
+	return worst;
+}
+
+/// How far apart the two may be, in Q31 steps. The engine converts each band limiting correction to Q31 on its own,
+/// where the reference adds them up first, and works out a crossing's place in its step by a reciprocal estimate with
+/// one Newton step, where the reference divides. With NEON's own estimate, good to 8 bits, that's within 1.5e-5: about
+/// 10^4 steps on a full scale jump at these gains (an x86 host's estimate is finer: there the two come within 10^3).
+/// 2^15 steps is −96 dB of full scale. Anything out of place, a sample or a gain a sample late, a correction missed
+/// or on the wrong side of its crossing, is 10^6 steps or more
+constexpr int64_t kRounding = 1 << 15;
+
+/// The RMS of a sine carrier ring modulated by its warper at @p depth (its colour), over its RMS unmodulated
+double ring_level(float depth) {
+	auto rms = [&](WarpType type) {
+		UnitState osc = UnitState::starting_at(0);
+		UnitState warp = UnitState::starting_at(0x40000000);
+		auto ramp = [](float value) { return BlockParams::Ramp{.start = value, .end = value}; };
+		const OscillatorSetup setup{
+		    .model = Model::SINE,
+		    .increment = 0x01000000u,
+		    .params = {.timbre = ramp(0), .colour = ramp(0), .shape = ramp(0)},
+		    .gain = ramp(0x1p30f),
+		    .band_limit = false,
+		    .state = &osc,
+		};
+		// An irrational ratio, so the two don't lock and the level is the long-run one
+		const std::array<WarperSetup, 2> warpers{
+		    WarperSetup{.type = type,
+		                .params = {.timbre = ramp(1.41421356f), .colour = ramp(depth), .shape = ramp(0)},
+		                .state = &warp},
+		    WarperSetup{}};
+		std::vector<int32_t> block(64);
+		double sum = 0;
+		for (int b = 0; b < 2000; b++) {
+			render({&setup, nullptr}, warpers, 64, block);
+			for (const int32_t sample : block) {
+				sum += static_cast<double>(sample) * static_cast<double>(sample);
+			}
+		}
+		return std::sqrt(sum);
+	};
+	return rms(WarpType::RING) / rms(WarpType::OFF);
+}
+
+/// A saw synced by its warper at @p ratio, its oscillator at a period of 64 samples: the most any sample differs from
+/// the one a period later, over its largest value (0 if it repeats at the oscillator's pitch)
+double synced_period_error(float ratio) {
+	UnitState osc = UnitState::starting_at(0);
+	UnitState warp = UnitState::starting_at(0);
+	auto ramp = [](float value) { return BlockParams::Ramp{.start = value, .end = value}; };
+	const OscillatorSetup setup{
+	    .model = Model::SAW,
+	    .increment = 1u << 26, // 64 samples a cycle
+	    .params = {.timbre = ramp(0), .colour = ramp(0), .shape = ramp(0)},
+	    .gain = ramp(0x1p30f),
+	    .band_limit = false,
+	    .state = &osc,
+	};
+	const std::array<WarperSetup, 2> warpers{
+	    WarperSetup{.type = WarpType::SYNC,
+	                .params = {.timbre = ramp(ratio), .colour = ramp(0), .shape = ramp(0)},
+	                .state = &warp},
+	    WarperSetup{}};
+	std::vector<int32_t> out;
+	std::vector<int32_t> block(32);
+	for (int b = 0; b < 40; b++) {
+		render({&setup, nullptr}, warpers, 32, block);
+		out.insert(out.end(), block.begin(), block.end());
+	}
+	int64_t worst = 0;
+	int64_t largest = 1;
+	for (size_t i = 128; i + 64 < out.size(); i++) {
+		worst = std::max(worst, std::abs(static_cast<int64_t>(out[i + 64]) - static_cast<int64_t>(out[i])));
+		largest = std::max(largest, std::abs(static_cast<int64_t>(out[i])));
+	}
+	return static_cast<double>(worst) / static_cast<double>(largest);
+}
+
+/// Whether adding a part to an output that has something in it gives what was there plus the part overwriting it
+bool adds_to_its_output(const Scenario& scenario) {
+	Units overwriting;
+	Units adding;
+	std::vector<std::vector<int32_t>> expected;
+	std::vector<int32_t> block(analog::kMaxBlock + 4);
+	each_block(scenario, overwriting, [&](const auto& oscillators, const auto& warpers, int n) {
+		render(oscillators, warpers, n, block);
+		expected.emplace_back(block.begin(), block.begin() + n);
+	});
+	bool same = true;
+	size_t b = 0;
+	each_block(scenario, adding, [&](const auto& oscillators, const auto& warpers, int n) {
+		for (int k = 0; k < n; k++) {
+			block[k] = 1000 * (k - 50);
+		}
+		render(oscillators, warpers, n, block, analog::Output::ADD);
+		for (int k = 0; k < n; k++) {
+			same = same && block[k] == expected[b][k] + (1000 * (k - 50));
+		}
+		b++;
+	});
+	return same;
+}
+
+/// How far core @p C's edges (C::edges()) are from the jumps its wave makes, over random settings: the most any
+/// listed jump differs from the wave just after its edge less the wave just before, or the largest step the wave takes
+/// between two phases 2^-16 of a cycle apart with no edge listed between them (less what its steepest slope accounts
+/// for). Band limiting corrects exactly what's listed, and the reference takes the same list, so only this checks it
+template <class C>
+double edge_error() {
+	std::mt19937 rng(7);
+	std::uniform_real_distribution<float> u(-1.f, 1.f);
+	double worst = 0;
+	for (int trial = 0; trial < 200; trial++) {
+		auto pick = [&] { return trial % 5 == 0 ? 0.f : u(rng); };
+		const float timbre = pick();
+		const float colour = pick();
+		const float shape = std::abs(pick());
+		const BlockParams params{.timbre = {timbre, timbre}, .colour = {colour, colour}, .shape = {shape, shape}};
+		const typename C::Coeffs coeffs = C::coeffs(params);
+		const analog::EdgeList edges = C::edges(coeffs);
+		for (const analog::Edge& edge : edges) {
+			const double jump = static_cast<double>(wave<C>(coeffs, edge.phase))
+			                    - static_cast<double>(wave<C>(coeffs, edge.phase - 1u));
+			worst = std::max(worst, std::abs(jump - static_cast<double>(edge.jump)));
+		}
+		constexpr uint32_t kStep = 1u << 16;
+		// Per cycle: more than any core's slope (the fed back sine's reaches about 120 at full feedback), and over a
+		// step far less than a jump
+		constexpr double kSteepest = 256.;
+		for (uint64_t phase = 0; phase < (uint64_t{1} << 32); phase += kStep) {
+			const auto from = static_cast<uint32_t>(phase);
+			const bool listed = std::ranges::any_of(edges, [&](const analog::Edge& edge) {
+				return edge.phase - from - 1u < kStep;
+			}); // in (from, from + step]
+			if (!listed) {
+				const double step = std::abs(static_cast<double>(wave<C>(coeffs, from + kStep))
+				                             - static_cast<double>(wave<C>(coeffs, from)));
+				worst = std::max(worst, step - (kSteepest * 0x1p-16));
+			}
+		}
+	}
+	return worst;
+}
+
+/// Core @p C's level (RMS over a cycle) at @p timbre, @p colour and @p shape
+template <class C>
+double level(float timbre, float colour, float shape) {
+	const BlockParams params{.timbre = {timbre, timbre}, .colour = {colour, colour}, .shape = {shape, shape}};
+	const typename C::Coeffs coeffs = C::coeffs(params);
+	constexpr uint32_t kStep = 1u << 18;
+	double sum = 0;
+	for (uint64_t phase = 0; phase < (uint64_t{1} << 32); phase += kStep) {
+		const double value = wave<C>(coeffs, static_cast<uint32_t>(phase));
+		sum += value * value;
+	}
+	return std::sqrt(sum * static_cast<double>(kStep) * 0x1p-32);
+}
+
+constexpr std::array kModels{Model::SINE, Model::SAW, Model::SQUARE};
+constexpr std::array kWarps{WarpType::OFF, WarpType::FM, WarpType::SYNC, WarpType::RING};
+
+} // namespace
+
+// clang-format off
+describe va_part("Virtual analog part", $ {
+	context("a pair", _ {
+		it("renders every warp on every core as the reference, band limited or not", _ {
+			for (const Model model : kModels) {
+				for (const WarpType warp : kWarps) {
+					for (const bool band_limited : {false, true}) {
+						// The second pair another core with another warp, so each is rendered both overwriting the
+						// output and adding to it
+						const Model other = kModels[(static_cast<size_t>(model) + 1) % kModels.size()];
+						const WarpType other_warp = kWarps[(static_cast<size_t>(warp) + 1) % kWarps.size()];
+						expect(worst_difference({.models = {model, other}, .warps = {warp, other_warp},
+						                         .band_limited = band_limited}))
+						    .to_be_less_than(kRounding);
+						expect(worst_difference({.models = {other, model}, .warps = {other_warp, warp},
+						                         .band_limited = band_limited}))
+						    .to_be_less_than(kRounding);
+					}
+				}
+			}
+		});
+		it("renders them with the cores' and the warpers' controls up", _ {
+			for (const Model model : kModels) {
+				for (const WarpType warp : kWarps) {
+					expect(worst_difference({.models = {model, model}, .warps = {warp, warp}, .shaped = true}))
+					    .to_be_less_than(kRounding);
+					expect(worst_difference({.models = {model, model}, .warps = {warp, warp}, .feedback = true}))
+					    .to_be_less_than(kRounding);
+				}
+			}
+		});
+		it("carries on as its warper goes off and on and its oscillator goes silent", _ {
+			for (const Model model : kModels) {
+				for (const WarpType warp : {WarpType::FM, WarpType::SYNC, WarpType::RING}) {
+					const WarpType other = warp == WarpType::FM ? WarpType::SYNC : WarpType::FM;
+					expect(worst_difference({.models = {model, model}, .warps = {warp, other}, .switching = true}))
+					    .to_be_less_than(kRounding);
+					expect(worst_difference({.models = {model, model}, .warps = {warp, other}, .silencing = true}))
+					    .to_be_less_than(kRounding);
+					expect(worst_difference({.models = {model, model}, .warps = {warp, other}, .shaped = true,
+					                         .switching = true, .silencing = true}))
+					    .to_be_less_than(kRounding);
+				}
+			}
+		});
+		it("adds to its output what it would overwrite it with", _ {
+			for (const Model model : kModels) {
+				expect(adds_to_its_output({.models = {model, Model::SINE}, .warps = {WarpType::FM, WarpType::OFF}}))
+				    .to_be_true();
+				expect(adds_to_its_output({.models = {model, Model::SAW}, .warps = {WarpType::SYNC, WarpType::RING},
+				                           .silencing = true}))
+				    .to_be_true();
+			}
+		});
+	});
+
+	context("FM", _ {
+		it("band limits light FM, stepping between crossings", _ {
+			for (const Model model : {Model::SAW, Model::SQUARE}) {
+				expect(worst_difference({.models = {model, model}, .light = true})).to_be_less_than(kRounding);
+				expect(worst_difference({.models = {model, model}, .shaped = true, .light = true}))
+				    .to_be_less_than(kRounding);
+			}
+		});
+		it("band limits deep FM, the phase running backwards and past what it can bound", _ {
+			for (const Model model : kModels) {
+				expect(worst_difference({.models = {model, model}, .deep = true})).to_be_less_than(kRounding);
+				expect(worst_difference({.models = {model, model}, .feedback = true, .deep = true}))
+				    .to_be_less_than(kRounding);
+			}
+		});
+	});
+
+	context("sync", _ {
+		it("sounds at the oscillator's pitch, whatever the ratio", _ {
+			for (const float ratio : {1.5f, 2.37f, 3.f}) {
+				expect(synced_period_error(ratio)).to_be_less_than(1e-3);
+			}
+		});
+		it("restarts under a master that wraps several times in 8 samples", _ {
+			for (const Model model : kModels) {
+				expect(worst_difference({.models = {model, model}, .warps = {WarpType::SYNC, WarpType::SYNC},
+				                         .fast = true}))
+				    .to_be_less_than(kRounding);
+				expect(worst_difference({.models = {model, model}, .warps = {WarpType::SYNC, WarpType::SYNC},
+				                         .shaped = true, .fast = true}))
+				    .to_be_less_than(kRounding);
+			}
+		});
+	});
+
+	context("ring", _ {
+		it("multiplies by the warper's sine at full depth, and by 1 at none", _ {
+			// A sine times an unrelated sine has half the power: √½ the level. At none, the carrier as it was
+			expect(ring_level(1.f)).to_be_between(0.69, 0.725);
+			expect(ring_level(0.f)).to_be_between(0.9999, 1.0001);
+			// Halfway, the multiplier ½ + ½ sine: power ½ · (¼ + ⅛) against ½
+			expect(ring_level(0.5f)).to_be_between(0.60, 0.625);
+		});
+	});
+
+	context("levels", _ {
+		// The cores scale themselves back to their plain wave's loudness as their controls move (their coeffs()), by
+		// reciprocal square root estimates: the reference takes the same coeffs, so only these check them
+		it("keep a saw's level as its ramp bends or its second jump sweeps, and near it with both", _ {
+			const double plain = level<analog::SawCore>(0.f, 0.f, 0.f);
+			expect(plain).to_be_between(0.5773, 0.5774); // 1/√3
+			for (const float setting : {-1.f, -0.6f, -0.2f, -0.05f, 0.05f, 0.2f, 0.6f, 1.f}) {
+				expect(level<analog::SawCore>(setting, 0.f, 0.f) / plain).to_be_between(0.999, 1.001);
+				expect(level<analog::SawCore>(0.f, 0.f, std::abs(setting)) / plain).to_be_between(0.999, 1.001);
+				// (Both at once, the sum's power is worked out as if the ramps were straight: within 1.5 dB)
+				expect(level<analog::SawCore>(setting, 0.f, 1.f) / plain).to_be_between(0.84, 1.06);
+			}
+		});
+		it("keep a pulse's level as its body moves, up to the most it boosts", _ {
+			for (const float timbre : {-1.f, -0.5f, 0.f, 0.5f, 1.f}) {
+				const double pulse = level<analog::SquareCore>(timbre, 0.f, 0.f);
+				for (const float colour : {-1.f, -0.5f, -0.2f, 0.2f, 0.5f, 1.f}) {
+					const double bodied = level<analog::SquareCore>(timbre, colour, 0.f);
+					// At its level, or short of it where that would take more than kMaxBoost
+					expect(bodied / pulse).to_be_less_than(1.001);
+					const analog::SquareCore::Coeffs coeffs =
+					    analog::SquareCore::coeffs({.timbre = {timbre, timbre}, .colour = {colour, colour}, .shape = {}});
+					const double boost = (coeffs.rows[0] - coeffs.rows[1]) / 2.; // its pulse's half height: the scale
+					if (boost < analog::SquareCore::kMaxBoost - 1e-3) {
+						expect(bodied / pulse).to_be_greater_than(0.999);
+					}
+				}
+			}
+		});
+	});
+
+	context("edges", _ {
+		it("are the jumps a core's wave makes, all of them", _ {
+			expect(edge_error<analog::SawCore>()).to_be_less_than(1e-5);
+			expect(edge_error<analog::SquareCore>()).to_be_less_than(1e-5);
+			expect(edge_error<analog::SineCore>()).to_be_less_than(1e-5);
+			expect(edge_error<analog::FeedbackSineCore>()).to_be_less_than(1e-5);
+		});
+	});
+});
+
+CPPSPEC_SPEC(va_part)

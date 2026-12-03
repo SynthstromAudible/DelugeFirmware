@@ -36,7 +36,6 @@ template <class C>
 std::vector<double> render(float colour, float shape, int points = 4096) {
 	const BlockParams params{.timbre = {0.f, 0.f}, .colour = {colour, colour}, .shape = {shape, shape}};
 	const typename C::Coeffs coeffs = C::coeffs(params);
-	const analog::ParamRamps ramps{params, 1.f / 64.f};
 	const auto step = static_cast<uint32_t>(0x1p32 / points);
 	std::vector<double> out;
 	for (int j = 0; j < points; j += 4) {
@@ -45,7 +44,7 @@ std::vector<double> render(float colour, float shape, int points = 4096) {
 			phases[lane] = (static_cast<uint32_t>(j) + lane) * step;
 		}
 		alignas(16) std::array<float, 4> values{};
-		C::evaluate(coeffs, ramps.lanes(Argon<uint32_t>::Load(phases.data()), 0)).StoreTo(values.data());
+		C::evaluate(coeffs, analog::Lanes<>{Argon<uint32_t>::Load(phases.data())}).StoreTo(values.data());
 		out.insert(out.end(), values.begin(), values.end());
 	}
 	return out;
@@ -122,7 +121,7 @@ describe va_sine("Virtual analog sine cores", $ {
 		for (int j = 0; j < 4096; j++) {
 			sine.push_back(std::sin(kTau * j / 4096));
 		}
-		// The oscillator's cosine polynomial is good to 2e-8 (sine_internal::kCosine1). The warpers' is shorter, good to
+		// The oscillator's cosine polynomial is good to 8e-6 (sine_internal::kCosine1). The warpers' is shorter, good to
 		// 9.2e-4 (sine_internal::kCosine): it's only modulation, and a degree less is cheaper every sample
 		expect(worst_difference(render<analog::SineCore>(0.f, 0.f), sine)).to_be_less_than(1e-4);
 		expect(worst_difference(render<analog::FeedbackSineCore>(0.f, 0.f), sine)).to_be_less_than(1e-3);
@@ -166,8 +165,19 @@ describe va_sine("Virtual analog sine cores", $ {
 		for (int j = 0; j < 4096; j++) {
 			cube.push_back(std::pow(std::sin(kTau * j / 4096), 3) * std::sqrt(0.5 / 0.3125));
 		}
-		// (Within the fitted level's 1e-4: SineCore::coeffs())
-		expect(worst_difference(render<analog::SineCore>(1.f, 0.f), cube)).to_be_less_than(2e-4);
+		// Within 1e-2: the cube's third harmonic comes from a polynomial good to 2.9e-2, at about 0.3 of it
+		// (sine_internal::kCosine3)
+		const auto coloured = render<analog::SineCore>(1.f, 0.f);
+		expect(worst_difference(coloured, cube)).to_be_less_than(1e-2);
+		// What that sounds like: the cube's third harmonic where it should be (⅓ of the fundamental, −9.5 dB), and what
+		// the polynomial adds, a little of the fifth harmonic and up, all more than 43 dB down
+		const double fundamental = harmonic(coloured, 1);
+		expect(20. * std::log10(harmonic(coloured, 3) / fundamental)).to_be_between(-9.7, -9.4);
+		for (int n = 2; n <= 20; n++) {
+			if (n != 3) {
+				expect(20. * std::log10((harmonic(coloured, n) / fundamental) + 1e-12)).to_be_less_than(-43.);
+			}
+		}
 	});
 
 	it("leave colour to the warp in the warpers' core", _ {

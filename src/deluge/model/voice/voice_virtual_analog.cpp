@@ -33,9 +33,9 @@
 /// - A shape knob, the feedback ones included, goes 0 to 1 across its range: for a sine (an oscillator's, or a
 ///   warper's), feedback β from none to 1, where the fed back sine's zero crossing reaches a saw's drop.
 /// - Warper m does what Mod m's type says (Sound::analogWarpTypes): off, FM or ring mod (while its level is up), or
-///   sync. Warper 1 warps osc 1; warper 2 warps osc 2, or warper 1 if "Mod2 dest" is Mod1.
-/// - A warper's pitch is a ratio of its target's (Sound::analogWarpRatios). Sync swaps the two: the target sounds at
-///   its own pitch, and the warper's ratio sets the pitch it's synced to (analog::SyncWarp).
+///   sync. Warper 1 warps osc 1 and warper 2 osc 2, always: the FM mode's "Mod2 dest" isn't offered in this mode.
+/// - A warper's pitch is a ratio of its oscillator's (Sound::analogWarpRatios). Sync swaps the two: the oscillator's
+///   pitch is the one heard, and the warper's ratio sets the pitch the oscillator itself runs at (analog::SyncWarp).
 /// - A warper's level gives the same phase swing as that FM mode modulator's.
 
 #include "arm_neon_shim.h"
@@ -170,9 +170,6 @@ void Voice::renderVirtualAnalog(const Sound& sound, int32_t* oscBuffer, int32_t 
 	};
 	const std::array<WarpType, kNumModulators> warpTypes{warpType(0), warpType(1)};
 	const bool warped = warpTypes[0] != WarpType::OFF || warpTypes[1] != WarpType::OFF;
-	// Which oscillators a warper is on: warper 1 warps osc 1, and warper 2 osc 2 unless it's set to warp warper 1
-	const std::array<bool, kNumSources> warpedTarget{warpTypes[0] != WarpType::OFF,
-	                                                 warpTypes[1] != WarpType::OFF && !sound.modulator1ToModulator0};
 
 	// This block's controls. Only what's used is read. Something that wasn't in use last block starts from this block's
 	// controls, not from whatever it had when it was last in use
@@ -215,7 +212,6 @@ void Voice::renderVirtualAnalog(const Sound& sound, int32_t* oscBuffer, int32_t 
 		for (int32_t m = 0; m < kNumModulators; m++) {
 			WarperSetup& setup = warpers[m];
 			setup.type = warpTypes[m];
-			setup.target = m == 0 ? Target::OSC1 : (sound.modulator1ToModulator0 ? Target::WARP1 : Target::OSC2);
 			rampBetween(setup.params, last.warpers[m], now.warpers[m]);
 		}
 	}
@@ -248,7 +244,7 @@ void Voice::renderVirtualAnalog(const Sound& sound, int32_t* oscBuffer, int32_t 
 			OscillatorSetup& setup = setups[s];
 			setup.increment = inRange ? increment : 0;
 			// A warped oscillator always: sync and FM can put its edges far above its own pitch
-			setup.band_limit = warpedTarget[s] || increment > block.bandLimitAbove;
+			setup.band_limit = warpTypes[s] != WarpType::OFF || increment > block.bandLimitAbove;
 			setup.state = (inRange && source.active) ? &source.oscAux.analog.oscillator : nullptr;
 			oscillators[s] = &setup;
 		}
@@ -256,10 +252,10 @@ void Voice::renderVirtualAnalog(const Sound& sound, int32_t* oscBuffer, int32_t 
 		if (warped) [[unlikely]] {
 			warpers[0].state = &part.sources[0].oscAux.analog.warper;
 			warpers[1].state = &part.sources[1].oscAux.analog.warper;
-			render_part(oscillators, warpers, true, out, output, scratch);
+			render_part(oscillators, warpers, out, output, scratch);
 		}
 		else {
-			render_part(oscillators, kNoWarpers, true, out, output, scratch);
+			render_part(oscillators, kNoWarpers, out, output, scratch);
 		}
 
 		// Keep the phases the rest of the voice reads (retriggering, unison changes) in step

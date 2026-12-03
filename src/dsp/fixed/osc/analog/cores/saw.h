@@ -80,10 +80,10 @@ struct SawCore {
 		float linear = 1.f;
 		float cubic = 0.f;
 		if (bend != 0.f) {
-			// The bent ramp's power over the straight one's (⅓): 3 · E[(b s + c s³)²] = 3 (b²/3 + 2bc/5 + c²/7)
+			// The bent ramp's power over the straight one's (⅓): 3 · E[(b s + c s³)²] = b² + (6/5) bc + (3/7) c²
 			const float b = 1.f + bend;
 			const float c = -bend;
-			const float scale = 1.f / std::sqrt(3.f * ((b * b / 3.f) + (2.f * b * c / 5.f) + (c * c / 7.f)));
+			const float scale = reciprocal_root((b * b) + (1.2f * b * c) + ((3.f / 7.f) * c * c));
 			linear = b * scale;
 			cubic = c * scale;
 		}
@@ -100,7 +100,7 @@ struct SawCore {
 			const float lag = 1.f - second;
 			const float correlation = 1.f - (6.f * lag * (1.f - lag));
 			const float power = 1.f + (copy * copy) + (2.f * copy * correlation);
-			scale = 1.f / std::sqrt(power);
+			scale = reciprocal_root(power);
 			shift = static_cast<uint32_t>((1.f - second) * 0x1p32f);
 		}
 		return {.copied = copied,
@@ -130,23 +130,19 @@ struct SawCore {
 		return saw.MultiplyAdd(copy, k.GetLane<2>()).Multiply(k.GetLane<3>());
 	}
 
+	/// A ramp drops from s = 1 to −1, so its bent value from b + c to −(b + c), scaled; the copy's drop at its level.
+	/// (No change of slope: the bend's slope, b + 3c s², is the same at ±1)
 	static EdgeList edges(const Coeffs& coeffs) {
 		EdgeList edges; // not `{}`, which zeroes its array
-		edges.add({.phase = 0, .kind = Edge::Kind::JUMP});
-		if (coeffs.copied && coeffs.shift != 0) { // (at 0 the copy's drop is the main one's: sized as one, listed once)
-			edges.add({.phase = 0u - coeffs.shift, .kind = Edge::Kind::JUMP}); // where the copy drops
+		const float drop = -2.f * coeffs.scale * (coeffs.linear + coeffs.cubic);
+		if (coeffs.copied && coeffs.shift != 0) {
+			edges.add({.phase = 0, .jump = drop});
+			edges.add({.phase = 0u - coeffs.shift, .jump = drop * coeffs.copy}); // where the copy drops
+		}
+		else {
+			edges.add({.phase = 0, .jump = drop * (1.f + coeffs.copy)}); // (the copy's drop, if any, on the main one)
 		}
 		return edges;
-	}
-
-	/// An edge's size (edges()): a ramp drops from s = 1 to −1, so its bent value from b + c to −(b + c), scaled; the
-	/// copy's at its level, at 0 with the main one's if it's not shifted. No change of slope: the bend's slope,
-	/// b + 3c s², is the same at ±1
-	static EdgeSize edge_size(const Coeffs& coeffs, const Edge& edge) {
-		const float drop = -2.f * coeffs.scale * (coeffs.linear + coeffs.cubic);
-		const bool second = coeffs.copied && coeffs.shift != 0;
-		const float share = edge.phase != 0 ? coeffs.copy : (second ? 1.f : 1.f + coeffs.copy);
-		return {.jump = drop * share, .slope_change = 0.f};
 	}
 
 private:
