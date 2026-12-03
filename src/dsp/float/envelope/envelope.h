@@ -22,6 +22,7 @@
 #include "dsp/core/poly_kernel.h"
 #include "dsp/core/sample.h"
 #include "dsp/float/envelope/curve.h"
+#include "dsp/float/envelope/stages.h"
 
 #include <algorithm>
 #include <array>
@@ -324,9 +325,7 @@ struct Envelope {
 	/// @brief Starts segment 0: from the program's restart level, or (kOff) from the level there is, so a retrigger
 	/// never jumps.
 	static void gate_on(const Coefficients& c, State& s) {
-		if (c.restart >= 0.f) {
-			s.v = c.restart;
-		}
+		s.v = stages::start_level(c.restart, s.v);
 		start(c, s, 0, s.v);
 	}
 	/// @brief Enters the release segment from the level there is. A program without one ignores it, as does an envelope
@@ -457,7 +456,7 @@ private:
 	static void release(const CoefficientsT<V>& c, StateT<V>& s, std::size_t l, f32 from) {
 		const f32 r = detail::lane(c.release, l);
 		const f32 index = detail::lane(s.index, l);
-		if (r >= 0.f && index >= 0.f && index != r && !(detail::lane(s.fades, l) > 0.f)) {
+		if (stages::releases(r, index, detail::lane(s.fades, l) > 0.f)) {
 			detail::set_lane_of(s.gap_left, l, 0.f);
 			enter(c, s, l, r, from, 0.f);
 		}
@@ -471,8 +470,7 @@ private:
 		const bool fading = detail::lane(s.fade_gate, l) == 0.f;
 		if (on) {
 			detail::set_lane_of(s.gate, l, kIdle);
-			const f32 restart = detail::lane(c.restart, l);
-			level = restart >= 0.f ? restart : level;
+			level = stages::start_level(detail::lane(c.restart, l), level);
 			start(c, s, l, level);
 		}
 		if (off) {
@@ -795,30 +793,18 @@ private:
 				}
 				return;
 			}
-			f32 hi = position * detail::lane(s.inverse, l);
-			f32 left = length - position;
-			f32 end = target;
-			if (detail::lane(g.resume, l) > 0.5f && from > 0.f) {
-				if (from < target) {
-					const CurvePosition at = curve_position(detail::lane(s.curve, l), from / target);
-					hi = at.phase;
-					detail::set_lane_of(s.lo, l, at.rest);
-					left = ((1.f - at.phase) - at.rest) * length;
-					from = 0.f;
-				}
-				else { // there already
-					left = 0.f;
-					end = from;
-				}
-			}
-			detail::set_lane_of(s.from, l, from);
-			detail::set_lane_of(s.hi, l, hi);
-			if (left >= 1.f) {
+			const stages::Entry e =
+			    stages::entry(detail::lane(g.resume, l) > 0.5f, from, target, detail::lane(s.curve, l), length,
+			                  detail::lane(s.inverse, l), position);
+			detail::set_lane_of(s.lo, l, e.lo);
+			detail::set_lane_of(s.from, l, e.from);
+			detail::set_lane_of(s.hi, l, e.hi);
+			if (e.left >= 1.f) {
 				return;
 			}
 			// Nothing of it is left for a sample: on to the next
-			position = 0.f - left;
-			from = end;
+			position = 0.f - e.left;
+			from = e.end;
 			i = detail::lane(g.next, l);
 		}
 		rest(s, l);
