@@ -909,7 +909,10 @@ const uint32_t reversionUIModes[] = {
 };
 
 bool ActionLogger::allowedToDoReversion() {
-	return (currentSong && getCurrentUI() == getRootUI() && isUIModeWithinRange(reversionUIModes));
+	if (const UI* ui = getCurrentUI(); ui != getRootUI() || (ui != nullptr && ui->refuses_reversion())) {
+		return false;
+	}
+	return currentSong && isUIModeWithinRange(reversionUIModes);
 }
 
 void ActionLogger::notifyClipRecordingAborted(Clip* clip) {

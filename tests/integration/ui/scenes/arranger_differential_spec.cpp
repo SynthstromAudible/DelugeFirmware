@@ -37,6 +37,9 @@
 
 #include "support/spec_main.h"
 
+/// @brief The global MIDI command waiting for the playback's slow routine (`playback/playback_handler.cpp`, no header).
+extern GlobalMIDICommand pendingGlobalMIDICommand;
+
 namespace diff = deluge::ui::test::differential;
 namespace ar = deluge::ui::test::arranger;
 using deluge::ui::shell::ButtonId;
@@ -201,6 +204,10 @@ std::vector<LedgerCase> cases() {
 	// within a tap; and the same with a body held past a tap.
 	add("held_through_undo", G::INSTANCES, 15, Steps{}.pad(5, 1).down(0, 0).tap(H::Back).up(0, 0));
 	add("held_through_undo_long", G::INSTANCES, 19, Steps{}.pad(5, 1).wait_down(1, 0, 600).tap(H::Back).up(1, 0));
+	// Two new kit instances, at bar 6 and then bar 3, the bar-6 one held: the undo BACK asks for would remove the bar-3
+	// one before it, renumbering the held instance; it is refused, and the tap on the held head deletes it.
+	add("held_through_renumbering_undo", G::INSTANCES, 15,
+	    Steps{}.pad(6, 1).pad(3, 1).down(6, 1).tap(H::Back).up(6, 1));
 	add("session_with_clip_held", G::INSTANCES, 72, Steps{}.down(0, 1).tap(H::Session).up(0, 1));
 	add("session_with_white_held", G::INSTANCES, 73, Steps{}.down(8, 0).tap(H::Session).up(8, 0));
 	add_with("session_with_white_held_grid", G::INSTANCES, 74, Steps{}.down(8, 0).tap(H::Session).up(8, 0),
@@ -580,7 +587,7 @@ std::optional<std::vector<diff::Frame>> frozen(std::string_view name) {
 }
 
 /// @brief The cases the scene is checked on: its task has ported their ledger rows.
-constexpr std::array<std::string_view, 29> kPorted{
+constexpr std::array<std::string_view, 30> kPorted{
     "create_after_instance",
     "create_from_last_touched",
     "create_from_last_section",
@@ -606,6 +613,7 @@ constexpr std::array<std::string_view, 29> kPorted{
     "section_cycle_empty",
     "held_through_undo",
     "held_through_undo_long",
+    "held_through_renumbering_undo",
     "oled_resting",
     "oled_track_held",
     "oled_instance_held",
@@ -750,6 +758,32 @@ describe arranger_differential("scenes/arranger: the live ArrangerView against i
 			expect(scene.claims_live_pad(kAudition, y)).to_equal(false);
 			expect(scene.claims_live_pad(0, y)).to_equal(false);
 			expect(scene.claims_live_pad(15, y)).to_equal(false);
+		}
+	});
+
+	it("refuses a MIDI undo while an instance is held, on legacy's view and the scene's, and takes one once let go", _ {
+		ar::Rig rig;
+		ar::LegacySide legacy{rig};
+		ar::SceneSide scene{rig};
+		for (ar::RootSide* side : {static_cast<ar::RootSide*>(&legacy), static_cast<ar::RootSide*>(&scene)}) {
+			side->enter();
+			uint32_t at = diff::kFirstFrameMs;
+			for (const diff::Step& step : Steps{}.pad(6, 1).pad(3, 1).wait_down(6, 1, 600).s) {
+				side->feed(step, ++at);
+			}
+			(void)side->frame(at += 600);
+			const size_t made = ar::instances(1).size();
+			const int32_t steps = ar::undo_depth();
+			pendingGlobalMIDICommand = GlobalMIDICommand::UNDO;
+			playbackHandler.slowRoutine();
+			(void)side->frame(++at);
+			expect(ar::instances(1).size()).to_equal(made);
+			expect(ar::undo_depth()).to_equal(steps);
+			side->feed(diff::Step::pad(6, 1, false), ++at);
+			pendingGlobalMIDICommand = GlobalMIDICommand::UNDO;
+			playbackHandler.slowRoutine();
+			(void)side->frame(++at);
+			expect(ar::undo_depth()).to_equal(steps - 1);
 		}
 	});
 

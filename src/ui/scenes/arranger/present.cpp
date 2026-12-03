@@ -3,7 +3,7 @@
 ///        tick squares beside them, and main's screens.
 
 #include "ui/scenes/arranger/arranger_scene.h"
-#include "ui/widgets/oled/detail/int_to_string.h"
+#include "ui/scenes/arranger/results.h"
 
 #include "base/divide.h"
 #include "project/song.h"
@@ -20,9 +20,9 @@ namespace deluge::ui::scenes::arranger {
 
 namespace {
 
+using detail::number_text;
 using widgets::grid::InstanceFill;
 using widgets::grid::InstanceSpan;
-using widgets::oled::detail::int_text;
 
 /// @brief The colour an arrangement-only or empty instance is drawn in.
 constexpr RGB kWhiteInstance = RGB::monochrome(128);
@@ -71,7 +71,7 @@ views::grid::Arrangement ArrangerScene::present_grid() const {
 	}
 	const bind::ArrangementNavigation nav = r->navigation();
 	const auto zoom = static_cast<int32_t>(nav.x_zoom);
-	const std::vector<bind::ArrangementTrack> tracks = r->tracks();
+	const std::vector<bind::ArrangementTrack>& tracks = tracks_now();
 	const std::optional<int32_t> play = r->play_position();
 	const bool any_soloing = r->any_soloing();
 	const int32_t to = nav.x_scroll + kMainColumns * zoom;
@@ -119,6 +119,7 @@ std::array<widgets::grid::TickSquare, kRows> ArrangerScene::present_ticks() cons
 	if (r == nullptr) {
 		return ticks;
 	}
+	// Fetched afresh: the root view's graphics routine asks between the shell's ticks.
 	const std::vector<bind::ArrangementTrack> tracks = r->tracks();
 	std::array<bool, kRows> soloing{};
 	for (uint8_t y = 0; y < kRows; ++y) {
@@ -168,12 +169,12 @@ views::oled::SessionMain ArrangerScene::present_oled() const {
 		}
 	}
 	if (named && r != nullptr) {
-		for (const bind::ArrangementTrack& t : r->tracks()) {
+		for (const bind::ArrangementTrack& t : tracks_now()) {
 			if (t.track != *named) {
 				continue;
 			}
 			int32_t channel = 0;
-			if (ports_->tracks != nullptr) {
+			if (ports_ != nullptr && ports_->tracks != nullptr) {
 				for (const bind::TrackFact& f : ports_->tracks->tracks()) {
 					if (f.output_id == std::to_underlying(t.track)) {
 						channel = f.channel;
@@ -186,7 +187,7 @@ views::oled::SessionMain ArrangerScene::present_oled() const {
 			const project::DocClip* const record =
 			    clip && model_ != nullptr ? model_->resolveClip({.clip_id = std::to_underlying(*clip)}) : nullptr;
 			if (record != nullptr) {
-				const std::string section = int_text(record->section + 1);
+				const std::string section = number_text(record->section + 1);
 				info_text_ = record->name.empty() ? "Section " + section : section + ": " + record->name;
 			}
 			return views::oled::ClipNameScreen{.type_text = type_text_, .name = name_text_, .info = info_text_};
@@ -200,13 +201,13 @@ views::oled::SessionMain ArrangerScene::present_oled() const {
 	// A session launch's countdown, while the arrangement waits to take over: the repeats left with a hold up.
 	if (const std::optional<int32_t> remaining = f->launch_countdown(); remaining) {
 		if (mode() != Mode::NONE) {
-			info_text_ = "Loops remaining: " + int_text(screen.repeats_til_launch);
+			info_text_ = "Loops remaining: " + number_text(screen.repeats_til_launch);
 			return views::oled::SessionNotice{.text = info_text_};
 		}
 		if (*remaining > 0) {
 			// Bars past sixteen sixteenths, beats under.
-			info_text_ = *remaining > 16 ? "Bars Remaining: " + int_text(((*remaining - 1) >> 4) + 1)
-			                             : "Beats Remaining: " + int_text(((*remaining - 1) >> 2) + 1);
+			info_text_ = *remaining > 16 ? "Bars Remaining: " + number_text(((*remaining - 1) >> 4) + 1)
+			                             : "Beats Remaining: " + number_text(((*remaining - 1) >> 2) + 1);
 			return views::oled::SessionNotice{.text = info_text_};
 		}
 	}

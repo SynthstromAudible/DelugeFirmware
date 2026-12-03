@@ -56,8 +56,8 @@ namespace deluge::gui::ui {
 ///
 /// The failure mode this list exists for is a guest that silently inherits a `UI` default where it
 /// should have forwarded: nothing breaks until a scene needs that hook, and by then it reads as a
-/// scene bug. `::UI` declares 34 virtuals (`gui/ui/ui.h`, `grep -n virtual`); twenty-three are
-/// overridden below and the other eleven are listed here with the reason.
+/// scene bug. `::UI` declares 35 virtuals (`gui/ui/ui.h`, `grep -n virtual`); twenty-three are
+/// overridden below and the other twelve are listed here with the reason.
 ///
 // clang-format off
 /// | not overridden | declared in | why |
@@ -72,6 +72,7 @@ namespace deluge::gui::ui {
 /// | `canDisplayFavourites` | `ui.h` | False, as `SoundEditor` leaves it. |
 /// | `isFavouritesVisible` | `ui.h` | False, as `SoundEditor` leaves it. |
 /// | `isBanksVisible` | `ui.h` | False, as `SoundEditor` leaves it. |
+/// | `refuses_reversion` | `ui.h` | False: a guest's own scenes refuse nothing the UI modes do not already refuse. |
 // clang-format on
 ///
 /// One answer is a gap rather than settled: `displayOrLanguageChanged`, which **is** overridden below but only to

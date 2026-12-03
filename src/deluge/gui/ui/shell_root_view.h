@@ -351,6 +351,15 @@ public:
 
 	ClipMinder* toClipMinder() override { return traits_.clip_minder ? &minder_ : nullptr; }
 	[[nodiscard]] bool supportsTriplets() const override { return traits_.triplets; }
+	/// @brief The scene's own refusal of an undo or redo, where it keeps one (an arranger instance held).
+	[[nodiscard]] bool refuses_reversion() const override {
+		if constexpr (requires(const SceneT& s) { s.refuses_reversion(); }) {
+			return scene().refuses_reversion();
+		}
+		else {
+			return false;
+		}
+	}
 	UIModControllableContext getUIModControllableContext() override { return traits_.knobs; }
 
 	/// @brief Redraw requests: the scene takes the model's changes itself (`Shell::apply_dirty`), so each only

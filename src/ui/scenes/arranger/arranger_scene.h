@@ -29,6 +29,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace deluge::project {
 struct Song;
@@ -93,6 +94,7 @@ public:
 	[[nodiscard]] bool frame_driven() const override;
 	void tick(uint32_t dt_ms) override;
 	void tick_at(uint32_t now_ms, uint32_t dt_ms) override;
+	void on_model_changed(const base::notify::DirtySet& dirty) override;
 
 	/// @name What the root and the code outside the view ask of it
 	/// @{
@@ -121,6 +123,9 @@ public:
 	/// @}
 
 	[[nodiscard]] Mode mode() const;
+	/// @brief Whether an undo or redo must wait: an instance held, the record-arming view up, or the way into a clip
+	///        under way. A track's audition held allows one. The root view answers the reversion's gate with it.
+	[[nodiscard]] bool refuses_reversion() const;
 	[[nodiscard]] const std::optional<HeldInstance>& held_instance() const { return held_instance_; }
 	[[nodiscard]] const std::optional<HeldTrack>& held_track() const { return held_track_; }
 	/// @brief The track each row shows, bottom up.
@@ -163,7 +168,9 @@ private:
 	/// @brief SELECT turned with an instance held: the instance plays the track's next or previous session clip, or
 	///        none past either end.
 	void cycle_held(int8_t offset);
-	/// @brief The clip a new instance on @p track takes: from the instance last touched, or its section.
+	/// @brief The clip a new instance on @p track takes: the last touched instance's own clip on its own track; on
+	///        another, a clip in that instance's section, which becomes the section remembered; otherwise one from the
+	///        section remembered.
 	[[nodiscard]] std::optional<project::ClipId> clip_for_new_instance(project::TrackId track);
 	/// @brief @p track's session clip in the last touched section, or its first; none after an empty or white one.
 	[[nodiscard]] std::optional<project::ClipId> clip_from_section(project::TrackId track) const;
@@ -171,8 +178,14 @@ private:
 	///        knobs on it.
 	void hold_instance(project::TrackId track, const bind::ArrangementInstance& instance, uint8_t x, uint8_t y,
 	                   bool on_head, bool release_acts, const shell::UiContext& ctx);
-	/// @brief @p instance is the last touched: what the next new instance takes its clip from.
-	void touch(project::TrackId track, const bind::ArrangementInstance& instance);
+	/// @brief @p instance, on row @p y, is the last touched: what the next new instance takes its clip from.
+	void touch(uint8_t y, const bind::ArrangementInstance& instance);
+	/// @brief The track at @p index in the song's order, or none past its end.
+	[[nodiscard]] std::optional<project::TrackId> track_at(int32_t index) const;
+	/// @brief The song's tracks, fetched once a tick and read from there until the next tick or event.
+	[[nodiscard]] const std::vector<bind::ArrangementTrack>& tracks_now() const;
+	/// @brief The track @p track's facts, from `tracks_now()`, or none for a track the song no longer has.
+	[[nodiscard]] const bind::ArrangementTrack* track_facts(project::TrackId track) const;
 	/// @brief The instance hold ends: its step closed, the knobs back on the song.
 	void end_held_instance();
 	/// @brief The track hold ends: its audition note off, the knobs back on the song.
@@ -214,6 +227,8 @@ private:
 	bool entering_ = false;      ///< the held instance's tap went into its clip: its screen and blink stay up meanwhile
 	bool blink_restart_ = false; ///< a hold began: the LEDs' shared blink restarts
 	uint32_t now_ms_ = 0;
+	/// The tracks `tracks_now()` fetched, until a tick, an event or a change to the model drops them.
+	mutable std::optional<std::vector<bind::ArrangementTrack>> tracks_now_;
 
 	/// @name What the present step draws from, which a view only borrows
 	/// @{

@@ -192,19 +192,9 @@ inline void settle_loads() {
 	                   arrangerView.lastInteractedSection, arrangerView.lastInteractedArrangementPos);
 }
 
-/// @brief The scene's last touched instance in the digest's form: none read as legacy's -1, and as its first track.
+/// @brief The scene's last touched instance in the digest's form: none read as legacy's -1, and as the first track.
 [[nodiscard]] inline std::string scene_last_digest(const deluge::ui::scenes::arranger::LastInteraction& last) {
-	int32_t index = 0;
-	if (last.track) {
-		int32_t i = 0;
-		for (const Output* output = currentSong->live.media.first_output; output != nullptr; output = output->next) {
-			if (output->id() == std::optional{std::to_underlying(*last.track)}) {
-				index = i;
-			}
-			++i;
-		}
-	}
-	return std::format("last={}/{}/{} apos={}", index, last.pos.value_or(-1), last.section,
+	return std::format("last={}/{}/{} apos={}", last.track_index.value_or(0), last.pos.value_or(-1), last.section,
 	                   last.arrangement_pos.value_or(-1));
 }
 

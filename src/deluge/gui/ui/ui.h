@@ -117,6 +117,9 @@ public:
 
 	virtual void graphicsRoutine();
 	virtual ActionResult timerCallback() { return ActionResult::DEALT_WITH; }
+	/// @brief Whether the UI's own state refuses an undo or redo now, beyond the UI modes the action log reads (a
+	///        hosted scene's hold, which the legacy mode word does not carry).
+	[[nodiscard]] virtual bool refuses_reversion() const { return false; }
 
 	virtual bool opened() {
 		focusRegained();

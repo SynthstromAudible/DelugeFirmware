@@ -3,6 +3,7 @@
 ///        timers.
 
 #include "ui/scenes/arranger/arranger_scene.h"
+#include "ui/scenes/arranger/results.h"
 
 #include "project/song.h"
 #include "project/track_kind.h"
@@ -18,22 +19,12 @@ namespace deluge::ui::scenes::arranger {
 
 namespace {
 
+using detail::handled;
+using detail::repaint;
 using shell::ButtonId;
 using shell::Result;
 using shell::UiContext;
 using shell::UiEvent;
-
-[[nodiscard]] Result handled() {
-	Result r;
-	r.handled = true;
-	return r;
-}
-
-[[nodiscard]] Result repaint() {
-	Result r = handled();
-	(void)r.actions.push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
-	return r;
-}
 
 } // namespace
 
@@ -50,9 +41,37 @@ void ArrangerScene::reset() {
 }
 
 void ArrangerScene::refresh_rows() {
+	tracks_now_.reset();
 	if (const bind::ArrangementRows* r = rows_port()) {
 		rows_ = r->rows_on_screen();
 	}
+}
+
+const std::vector<bind::ArrangementTrack>& ArrangerScene::tracks_now() const {
+	if (!tracks_now_) {
+		tracks_now_ = rows_port() != nullptr ? rows_port()->tracks() : std::vector<bind::ArrangementTrack>{};
+	}
+	return *tracks_now_;
+}
+
+const bind::ArrangementTrack* ArrangerScene::track_facts(project::TrackId track) const {
+	const std::vector<bind::ArrangementTrack>& tracks = tracks_now();
+	const auto it = std::ranges::find(tracks, track, &bind::ArrangementTrack::track);
+	return it != tracks.end() ? &*it : nullptr;
+}
+
+std::optional<project::TrackId> ArrangerScene::track_at(int32_t index) const {
+	int32_t i = 0;
+	for (const bind::ArrangementTrack& t : tracks_now()) {
+		if (i++ == index) {
+			return t.track;
+		}
+	}
+	return std::nullopt;
+}
+
+void ArrangerScene::on_model_changed(const base::notify::DirtySet& /*dirty*/) {
+	tracks_now_.reset();
 }
 
 bool ArrangerScene::on_enter(const shell::SceneId& /*id*/) {
@@ -101,10 +120,20 @@ Result ArrangerScene::handle(const UiEvent& event, const UiContext& ctx) {
 	return r;
 }
 
+bool ArrangerScene::refuses_reversion() const {
+	return held_instance_.has_value() || launch_.arming_view() || entering_;
+}
+
 Result ArrangerScene::dispatch(const UiEvent& event, const UiContext& ctx) {
 	now_ms_ = ctx.now_ms;
+	tracks_now_.reset();
 	if (entering_) {
-		return handled(); // on the way into the held instance's clip: the transition takes no input
+		if (session() != nullptr && session()->transitioning()) {
+			return handled(); // on the way into the held instance's clip: the transition takes no input
+		}
+		// The way into the clip never began (its clip went before the root view could open it): the hold ends.
+		entering_ = false;
+		end_held_instance();
 	}
 	if (learn_ != nullptr) {
 		learn_->set_other_mode_active(mode() != Mode::NONE);
@@ -131,11 +160,8 @@ Result ArrangerScene::dispatch(const UiEvent& event, const UiContext& ctx) {
 	}
 }
 
-Result ArrangerScene::button(const UiEvent& event, const UiContext& /*ctx*/) {
-	// Undo and redo need no hold but a track's audition: with an instance held, BACK does nothing.
-	if (event.button == ButtonId::Back && held_instance_) {
-		return handled();
-	}
+Result ArrangerScene::button(const UiEvent& /*event*/, const UiContext& /*ctx*/) {
+	// BACK's undo is the global controls', refused while an instance is held (`refuses_reversion`).
 	return Result::unhandled();
 }
 
@@ -255,8 +281,9 @@ void ArrangerScene::take_held_instance(project::TrackId track, project::Instance
 }
 
 std::optional<project::ClipAddress> ArrangerScene::clip_for_selection() const {
-	if (held_instance_ && last_.track && last_.instance) {
-		const std::optional<bind::ArrangementInstance> touched = instance_now(*last_.track, *last_.instance);
+	const std::optional<project::TrackId> last_track = last_.track_index ? track_at(*last_.track_index) : std::nullopt;
+	if (held_instance_ && last_track && last_.instance) {
+		const std::optional<bind::ArrangementInstance> touched = instance_now(*last_track, *last_.instance);
 		if (touched && touched->clip) {
 			return project::ClipAddress{.clip_id = std::to_underlying(*touched->clip)};
 		}
@@ -281,17 +308,13 @@ bool ArrangerScene::claims_live_pad(uint8_t x, uint8_t /*y*/) const {
 }
 
 widgets::grid::GreyoutMask ArrangerScene::greyout_mask() const {
-	if (!launch_.arming_view() || rows_port() == nullptr) {
+	if (!launch_.arming_view()) {
 		return {};
 	}
 	widgets::grid::GreyoutMask mask{.cols = 0xFFFFFFFDu, .rows = 0};
-	const std::vector<bind::ArrangementTrack> tracks = rows_port()->tracks();
 	for (uint8_t y = 0; y < kRows; ++y) {
-		if (!rows_[y]) {
-			continue;
-		}
-		const auto it = std::ranges::find(tracks, *rows_[y], &bind::ArrangementTrack::track);
-		if (it != tracks.end() && !it->armed_for_recording) {
+		if (const bind::ArrangementTrack* t = rows_[y] ? track_facts(*rows_[y]) : nullptr;
+		    t != nullptr && !t->armed_for_recording) {
 			mask.rows |= 1u << y;
 		}
 	}
@@ -312,11 +335,13 @@ bool ArrangerScene::frame_driven() const {
 
 void ArrangerScene::tick_at(uint32_t now_ms, uint32_t /*dt_ms*/) {
 	now_ms_ = now_ms;
+	tracks_now_.reset();
 	(void)launch_.tick(now_ms_, false);
 }
 
 void ArrangerScene::tick(uint32_t dt_ms) {
 	now_ms_ += dt_ms;
+	tracks_now_.reset();
 	(void)launch_.tick(now_ms_, false);
 }
 
@@ -337,12 +362,8 @@ void ArrangerScene::leds(widgets::core::LedFrame& frame) {
 		held = held_track_->track;
 	}
 	std::optional<project::TrackKind> kind;
-	if (held && rows_port() != nullptr) {
-		for (const bind::ArrangementTrack& t : rows_port()->tracks()) {
-			if (t.track == *held) {
-				kind = t.kind;
-			}
-		}
+	if (const bind::ArrangementTrack* t = held ? track_facts(*held) : nullptr) {
+		kind = t->kind;
 	}
 	for (const auto& [b, k] :
 	     {std::pair{ButtonId::Synth, project::TrackKind::SYNTH}, std::pair{ButtonId::Kit, project::TrackKind::KIT},
