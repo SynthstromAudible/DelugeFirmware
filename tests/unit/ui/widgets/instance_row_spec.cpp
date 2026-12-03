@@ -1,0 +1,121 @@
+#include "support/frames.h"
+#include "ui/gfx/grid/palette.h"
+#include "ui/widgets/grid/instance_row.h"
+#include "unit/ui/gfx/support/golden.h"
+
+#include "cppspec.hpp"
+
+#include "support/printers/rgb_printer.h"
+#include "support/spec_main.h"
+#include <array>
+
+using namespace deluge::ui::widgets::grid;
+namespace uitest = deluge::ui::test;
+namespace palette = deluge::gui::colours;
+
+// The shades are spelled as legacy's `renderRowForOutput` spells them (`colour.dim(3)`, `colour.forBlur().dim(3)`,
+// `colour.dim(2)`, `colour.dim(4)`), never as literals a port could drift from. The dragged span is
+// `ArrangerView::renderRow`'s ghost: head, the square after it left as the row had it, the rest `forTail()`.
+
+namespace {
+constexpr RGB kSection = RGB{0, 200, 80};
+const RGB kWhite = RGB::monochrome(128);
+} // namespace
+
+// clang-format off
+describe instance_row_w("ui::widgets::grid instance_row", $ {
+	it("paints a session instance's head, its loop starts and its body as renderRowForOutput does", _ {
+		uitest::GridRig r;
+		InstanceSpan s{.head = 2, .end = 8, .colour = kSection, .fill = InstanceFill::SESSION};
+		s.loop_starts.set(5);
+		const std::array spans{s};
+		instance_row(r.frame, 3, InstanceRow{.spans = spans});
+		expect(r.grid.at(1, 3)).to_equal(palette::black);
+		expect(r.grid.at(2, 3)).to_equal(kSection);
+		expect(r.grid.at(3, 3)).to_equal(kSection.forBlur().dim(3));
+		expect(r.grid.at(5, 3)).to_equal(kSection.dim(3));
+		expect(r.grid.at(7, 3)).to_equal(kSection.forBlur().dim(3));
+		expect(r.grid.at(8, 3)).to_equal(palette::black);
+		expect_golden(self, "ui/widgets/grid/instance_row_session.state", r.state());
+	});
+
+	it("paints an arrangement-only instance white, its loop starts brighter, and an empty one as a preview", _ {
+		uitest::GridRig r;
+		InstanceSpan only{.head = 0, .end = 4, .colour = kWhite, .fill = InstanceFill::ARRANGEMENT_ONLY};
+		only.loop_starts.set(2);
+		const InstanceSpan empty{.head = 6, .end = 9, .colour = kWhite, .fill = InstanceFill::EMPTY};
+		const std::array spans{only, empty};
+		instance_row(r.frame, 0, InstanceRow{.spans = spans});
+		expect(r.grid.at(0, 0)).to_equal(kWhite);
+		expect(r.grid.at(1, 0)).to_equal(kWhite.dim(4));
+		expect(r.grid.at(2, 0)).to_equal(kWhite.dim(2));
+		expect(r.grid.at(6, 0)).to_equal(kWhite);
+		expect(r.grid.at(7, 0)).to_equal(kWhite.dim(4));
+		expect(r.grid.at(9, 0)).to_equal(palette::black);
+		expect_golden(self, "ui/widgets/grid/instance_row_white.state", r.state());
+	});
+
+	it("draws no head for an instance that starts left of the screen", _ {
+		uitest::GridRig r;
+		const std::array spans{InstanceSpan{.head = -3, .end = 2, .colour = kSection, .fill = InstanceFill::SESSION}};
+		instance_row(r.frame, 1, InstanceRow{.spans = spans});
+		expect(r.grid.at(0, 1)).to_equal(kSection.forBlur().dim(3));
+		expect(r.grid.at(1, 1)).to_equal(kSection.forBlur().dim(3));
+		expect(r.grid.at(2, 1)).to_equal(palette::black);
+	});
+
+	it("draws the dragged instance over the row, blurred off its square, and nothing of it in its blink's off phase", _ {
+		uitest::GridRig lit;
+		const DraggedSpan d{.head = 4, .end = 7, .colour = kSection, .on_square = false, .lit = true};
+		instance_row(lit.frame, 2, InstanceRow{.spans = {}, .dragged = d});
+		expect(lit.grid.at(4, 2)).to_equal(kSection.forBlur());
+		expect(lit.grid.at(5, 2)).to_equal(palette::black);
+		expect(lit.grid.at(6, 2)).to_equal(kSection.forTail());
+		expect_golden(self, "ui/widgets/grid/instance_row_dragged.state", lit.state());
+		uitest::GridRig dark;
+		instance_row(dark.frame, 2, InstanceRow{.spans = {}, .dragged = DraggedSpan{.head = 4, .end = 7,
+		                                                                            .colour = kSection, .lit = false}});
+		expect(dark.grid.at(4, 2)).to_equal(palette::black);
+	});
+
+	it("leaves the square after the dragged head as the row had it and blacks the instances it covers when dark", _ {
+		const InstanceSpan under{.head = 0, .end = 16, .colour = kWhite, .fill = InstanceFill::EMPTY};
+		const std::array spans{under};
+		uitest::GridRig lit;
+		instance_row(lit.frame, 0, InstanceRow{.spans = spans, .dragged = DraggedSpan{.head = 2, .end = 6,
+		                                                                              .colour = kSection}});
+		expect(lit.grid.at(2, 0)).to_equal(kSection);
+		expect(lit.grid.at(3, 0)).to_equal(kWhite.dim(4));
+		expect(lit.grid.at(4, 0)).to_equal(kSection.forTail());
+		expect(lit.grid.at(5, 0)).to_equal(kSection.forTail());
+		expect(lit.grid.at(6, 0)).to_equal(kWhite.dim(4));
+		uitest::GridRig dark;
+		instance_row(dark.frame, 0, InstanceRow{.spans = spans, .dragged = DraggedSpan{.head = 2, .end = 6,
+		                                                                               .colour = kSection, .lit = false}});
+		expect(dark.grid.at(2, 0)).to_equal(palette::black);
+		expect(dark.grid.at(5, 0)).to_equal(palette::black);
+		expect(dark.grid.at(6, 0)).to_equal(kWhite.dim(4));
+	});
+
+	it("clamps a dragged span that starts left of the screen or runs past the right edge", _ {
+		uitest::GridRig r;
+		instance_row(r.frame, 0, InstanceRow{.spans = {}, .dragged = DraggedSpan{.head = -2, .end = 20,
+		                                                                         .colour = kSection}});
+		expect(r.grid.at(0, 0)).to_equal(kSection);
+		expect(r.grid.at(1, 0)).to_equal(palette::black);
+		expect(r.grid.at(2, 0)).to_equal(kSection.forTail());
+		expect(r.grid.at(15, 0)).to_equal(kSection.forTail());
+	});
+
+	it("writes the tail at head + 3 for a two-square ghost, as legacy's overlay does", _ {
+		uitest::GridRig r;
+		instance_row(r.frame, 0, InstanceRow{.spans = {}, .dragged = DraggedSpan{.head = 1, .end = 3,
+		                                                                         .colour = kSection}});
+		expect(r.grid.at(1, 0)).to_equal(kSection);
+		expect(r.grid.at(2, 0)).to_equal(palette::black);
+		expect(r.grid.at(4, 0)).to_equal(kSection.forTail());
+	});
+});
+// clang-format on
+
+DELUGE_SPEC(instance_row_spec, instance_row_w)

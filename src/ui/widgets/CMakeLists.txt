@@ -59,6 +59,7 @@ add_library(deluge_ui_widgets_grid STATIC
   grid/frame.cpp
   grid/keyboard.cpp
   grid/markers.cpp
+  grid/instance_row.cpp
   grid/rows.cpp
   grid/shortcut_blink.cpp
   grid/scroll_transition.cpp
