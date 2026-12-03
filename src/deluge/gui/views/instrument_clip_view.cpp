@@ -258,10 +258,10 @@ void hold_display_row(uint8_t y, RowHold how) {
 	return owner == note_edit::Surface::MENU_NOTE || owner == note_edit::Surface::MENU_NOTE_ROW;
 }
 
-/// @brief Whether a velocity turn changes the notes on its first detent: the surface that takes it shows the velocity
-///        as it changes (the automation view's note editor, the menu's note editors), so no popup has to show it first.
+/// @brief Whether a velocity turn changes the notes on its first detent rather than only showing them: the automation
+///        view is the current UI (either editor), or a menu note editor lies over the root.
 [[nodiscard]] bool velocity_shown_live() {
-	return note_edit::owner() == note_edit::Surface::AUTOMATION_NOTES || menu_note_editor_owns();
+	return automation_current() || menu_note_editor_owns();
 }
 
 } // namespace
