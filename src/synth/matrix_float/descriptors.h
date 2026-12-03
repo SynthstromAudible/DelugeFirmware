@@ -102,14 +102,18 @@ enum class Source : uint8_t {
 	LFO_2,
 	LFO_3,
 	LFO_4,
+	ENV_1, ///< The layer's envelopes, 0 to 1.
+	ENV_2,
+	ENV_3,
+	ENV_4,
 	COUNT,
 };
 inline constexpr std::size_t kSourceCount = std::to_underlying(Source::COUNT);
 
 /// @brief Each source's name in files, in Source order.
 inline constexpr std::array<std::string_view, kSourceCount> kSourceNames{
-    "velocity", "note",   "mpeX",   "mpeY", "mpeZ", "random", "unison", "macro1",
-    "macro2",   "macro3", "macro4", "lfo1", "lfo2", "lfo3",   "lfo4",
+    "velocity", "note", "mpeX", "mpeY", "mpeZ", "random", "unison", "macro1", "macro2", "macro3",
+    "macro4",   "lfo1", "lfo2", "lfo3", "lfo4", "env1",   "env2",   "env3",   "env4",
 };
 
 /// @brief Whether @p s is bipolar (−1 to 1) as it comes; else unipolar (0 to 1).
@@ -129,7 +133,8 @@ inline constexpr std::array<std::string_view, kSourceCount> kSourceNames{
 	}
 }
 
-/// @brief Whether @p s is the note's own: a part source, which a layer destination cannot read.
+/// @brief Whether @p s is the note's own: a part source, which a layer destination cannot read. (An LFO or an
+/// envelope is one when its scope is PART: see is_part_source.)
 [[nodiscard]] constexpr bool part_source(Source s) {
 	return std::to_underlying(s) < std::to_underlying(Source::MACRO_1);
 }

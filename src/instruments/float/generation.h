@@ -138,7 +138,7 @@ struct LayerRun {
 	template <class R, class Layer>
 	bool set_matrix(const Layer& layer) {
 		lfos = layer.lfos;
-		row_count = LayerDestinations<R>{layer.lfos}.row_count;
+		row_count = LayerDestinations<R>{layer.lfos, layer.envelopes}.row_count;
 		return compile_layer<R>(layer, program) == mf::CompileError::NONE;
 	}
 

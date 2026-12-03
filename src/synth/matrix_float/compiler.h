@@ -25,14 +25,20 @@
 /// @brief Compiles a layer's cables into a Program (interaction tier).
 namespace deluge::synth::matrix_float {
 
+/// @brief The scopes of a layer's modulators: a part LFO or a part envelope is a part source.
+struct ModulatorScopes {
+	std::array<ModScope, 4> lfos{};
+	std::array<ModScope, 4> envs{};
+};
+
 /// @brief @p cables over @p dests into @p out: each param cable in its destination's scope's pass, each depth cable
 /// in the pass of the cable whose slot it targets, depth cables first, param cables by destination (in the order
-/// given within one). @p lfo_scopes: each LFO's scope (a part LFO is a part source).
+/// given within one).
 /// @return NONE, or why it refused (@p out is then empty).
 [[nodiscard]] CompileError compile(std::span<const Cable> cables, std::span<const Destination> dests,
-                                   const std::array<ModScope, 4>& lfo_scopes, Program& out);
+                                   const ModulatorScopes& scopes, Program& out);
 
-/// @brief Whether @p source is a part source, given the LFOs' scopes.
-[[nodiscard]] bool is_part_source(Source source, const std::array<ModScope, 4>& lfo_scopes);
+/// @brief Whether @p source is a part source, given the modulators' scopes.
+[[nodiscard]] bool is_part_source(Source source, const ModulatorScopes& scopes);
 
 } // namespace deluge::synth::matrix_float

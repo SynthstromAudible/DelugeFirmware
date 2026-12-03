@@ -21,6 +21,7 @@
 #include "serialization/tree.h"
 #include "serialization/value.h"
 #include "synth/matrix_float/compiler.h"
+#include "synth/matrix_float/envelope.h"
 #include "synth/matrix_float/lfo.h"
 
 #include <algorithm>
@@ -47,6 +48,22 @@ inline constexpr std::array<std::string_view, 16> kDepthNames{
     "depth9", "depth10", "depth11", "depth12", "depth13", "depth14", "depth15", "depth16"};
 inline constexpr std::array<std::string_view, 4> kMacroNames{"macro1", "macro2", "macro3", "macro4"};
 inline constexpr std::array<std::string_view, 4> kLfoRateNames{"lfo1Rate", "lfo2Rate", "lfo3Rate", "lfo4Rate"};
+inline constexpr std::array<std::string_view, 20> kEnvNames{
+    "env1Attack",  "env1Hold",    "env1Decay",   "env1Sustain", "env1Release", "env2Attack", "env2Hold",
+    "env2Decay",   "env2Sustain", "env2Release", "env3Attack",  "env3Hold",    "env3Decay",  "env3Sustain",
+    "env3Release", "env4Attack",  "env4Hold",    "env4Decay",   "env4Sustain", "env4Release"};
+/// Each envelope stage's param: its range, default and space (attack, hold, decay, sustain, release).
+struct EnvStage {
+	float min, max, default_value;
+	plugin::ModSpace space;
+};
+inline constexpr std::array<EnvStage, 5> kEnvStages{{
+    {.min = 0.0005f, .max = 10.f, .default_value = 0.002f, .space = plugin::ModSpace::LOG},
+    {.min = 0.f, .max = 10.f, .default_value = 0.f, .space = plugin::ModSpace::LINEAR},
+    {.min = 0.0005f, .max = 10.f, .default_value = 0.3f, .space = plugin::ModSpace::LOG},
+    {.min = 0.f, .max = 1.f, .default_value = 1.f, .space = plugin::ModSpace::LEVEL},
+    {.min = 0.0005f, .max = 10.f, .default_value = 0.1f, .space = plugin::ModSpace::LOG},
+}};
 } // namespace detail
 
 /// @brief A layer's own params, by local id − kLevelParam: level, pan, depth slots 1–16, macros 1–4, LFO 1–4 rates,
@@ -95,6 +112,15 @@ inline constexpr std::array<plugin::FloatParam, kLayerParamCount> kLayerParams =
 	         .max = 1.f,
 	         .default_value = 1.f,
 	         .space = plugin::ModSpace::SCALE};
+	for (uint32_t k = 0; k < 20; ++k) {
+		const detail::EnvStage& e = detail::kEnvStages[k % 5];
+		p[27 + k] = {.id = plugin::ParamId{kEnvParam + k},
+		             .name = detail::kEnvNames[k],
+		             .min = e.min,
+		             .max = e.max,
+		             .default_value = e.default_value,
+		             .space = e.space};
+	}
 	return p;
 }();
 
@@ -104,7 +130,8 @@ inline constexpr std::array<plugin::FloatParam, kLayerParamCount> kLayerParams =
 }
 
 /// @brief A layer's mod-matrix destinations for row @p R: the row's modulatable params (row_count of them), then
-/// level, pan, the four LFO rates (each the scope of its LFO in @p lfos) and the parts' gain.
+/// level, pan, the four LFO rates (each the scope of its LFO in @p lfos), the parts' gain, and the envelopes' params
+/// (row_count + 7 + 5·envelope + stage, each the scope of its envelope in @p envelopes).
 template <class R>
 struct LayerDestinations {
 	std::array<mf::Destination, mf::kMaxDestinations> dests{};
@@ -112,7 +139,7 @@ struct LayerDestinations {
 	std::size_t row_count = 0;
 	[[nodiscard]] std::span<const mf::Destination> view() const { return {dests.data(), count}; }
 
-	explicit LayerDestinations(const std::array<mf::LfoSettings, 4>& lfos) {
+	LayerDestinations(const std::array<mf::LfoSettings, 4>& lfos, const std::array<mf::EnvSettings, 4>& envelopes) {
 		const auto add = [&](const plugin::FloatParam& p, plugin::ModScope scope) {
 			dests[count++] = {.id = static_cast<uint16_t>(p.id.value),
 			                  .space = {.kind = p.space, .min = p.min, .max = p.max},
@@ -130,6 +157,9 @@ struct LayerDestinations {
 			add(kLayerParams[22 + k], lfos[k].scope);
 		}
 		add(kLayerParams[26], plugin::ModScope::PART);
+		for (std::size_t k = 0; k < 20; ++k) {
+			add(kLayerParams[27 + k], envelopes[k / 5].scope);
+		}
 	}
 };
 
@@ -140,16 +170,22 @@ void with_layer_row(const Layer& layer, const F& f) {
 	std::ignore = ((i++ == layer.engine.index() ? (f.template operator()<Rows>(), true) : false) || ...);
 }
 
-/// @brief The LFOs' scopes.
-[[nodiscard]] inline std::array<plugin::ModScope, 4> lfo_scopes(const std::array<mf::LfoSettings, 4>& lfos) {
-	return {lfos[0].scope, lfos[1].scope, lfos[2].scope, lfos[3].scope};
+/// @brief The scopes of @p layer's LFOs and envelopes.
+template <class Layer>
+[[nodiscard]] mf::ModulatorScopes scopes_of(const Layer& layer) {
+	mf::ModulatorScopes out;
+	for (std::size_t k = 0; k < 4; ++k) {
+		out.lfos[k] = layer.lfos[k].scope;
+		out.envs[k] = layer.envelopes[k].scope;
+	}
+	return out;
 }
 
 /// @brief Compiles @p layer's cables for row @p R into @p out.
 template <class R, class Layer>
 [[nodiscard]] mf::CompileError compile_layer(const Layer& layer, mf::Program& out) {
-	const LayerDestinations<R> d{layer.lfos};
-	return mf::compile({layer.cables.data(), layer.cable_count}, d.view(), lfo_scopes(layer.lfos), out);
+	const LayerDestinations<R> d{layer.lfos, layer.envelopes};
+	return mf::compile({layer.cables.data(), layer.cable_count}, d.view(), scopes_of(layer), out);
 }
 
 namespace detail {
@@ -328,6 +364,71 @@ template <class Layer>
 		}
 	}
 	layer.lfos = lfos;
+	return true;
+}
+
+/// @return @p layer's envelopes: `[{"kind", "scope", "attackCurve", "decayCurve", "releaseCurve", "retrigger",
+/// "legato"}]`, the curves in thousandths of an octave.
+template <class Layer>
+[[nodiscard]] serialization::Value encode_envelopes(const Layer& layer) {
+	auto out = serialization::Value::makeArray();
+	for (const mf::EnvSettings& env : layer.envelopes) {
+		auto v = serialization::Value::makeMap();
+		const auto word = [](std::string_view w) { return serialization::Value::makeScalar(std::string{w}); };
+		v.set("kind", word(mf::kEnvKindNames[std::to_underlying(env.kind)]));
+		v.set("scope", word(detail::kScopeNames[std::to_underlying(env.scope)]));
+		v.set("attackCurve", detail::thousandths(env.attack_curve));
+		v.set("decayCurve", detail::thousandths(env.decay_curve));
+		v.set("releaseCurve", detail::thousandths(env.release_curve));
+		v.set("retrigger", word(mf::kEnvRetriggerNames[std::to_underlying(env.retrigger)]));
+		v.set("legato", serialization::Value::makeNumber(env.legato ? 1 : 0));
+		out.append(std::move(v));
+	}
+	return out;
+}
+
+/// @brief Reads @p value, a layer's envelopes, into @p layer, keeping what it lacks. @return false (with @p layer
+/// unchanged) on a word it does not know.
+template <class Layer>
+[[nodiscard]] bool decode_envelopes(const serialization::Value& value, Layer& layer) {
+	if (!value.isArray()) {
+		return false;
+	}
+	auto envelopes = layer.envelopes;
+	const std::size_t n = std::min<std::size_t>(value.items().size(), envelopes.size());
+	for (std::size_t k = 0; k < n; ++k) {
+		const serialization::Value& v = value.items()[k];
+		mf::EnvSettings& env = envelopes[k];
+		bool ok = true;
+		const auto read = [&]<class E, std::size_t N>(const char* key, const std::array<std::string_view, N>& words,
+		                                              E& out) {
+			if (const std::string* w = serialization::text_of(v.find(key))) {
+				const auto i = detail::index_of(words, *w);
+				ok = ok && i.has_value();
+				if (i) {
+					out = static_cast<E>(*i);
+				}
+			}
+		};
+		const auto curve = [&](const char* key, float& out) {
+			if (const auto c = serialization::int_of(v.find(key))) {
+				out = static_cast<float>(std::clamp(*c, -24000, 24000)) / 1000.f;
+			}
+		};
+		read("kind", mf::kEnvKindNames, env.kind);
+		read("scope", detail::kScopeNames, env.scope);
+		read("retrigger", mf::kEnvRetriggerNames, env.retrigger);
+		curve("attackCurve", env.attack_curve);
+		curve("decayCurve", env.decay_curve);
+		curve("releaseCurve", env.release_curve);
+		if (const auto legato = serialization::int_of(v.find("legato"))) {
+			env.legato = *legato != 0;
+		}
+		if (!ok) {
+			return false;
+		}
+	}
+	layer.envelopes = envelopes;
 	return true;
 }
 

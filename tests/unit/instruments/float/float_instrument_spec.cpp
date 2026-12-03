@@ -858,6 +858,55 @@ describe float_instrument("the float instrument", ${
 		expect(deluge::serialization::first_difference(Direct::encode(back, {}), value)).to_equal(std::string{});
 	});
 
+	it("round-trips a layer's envelopes by name, and refuses a kind it does not know", _ {
+		namespace mf = deluge::synth::matrix_float;
+		Direct::State st = state_of(routed_sound());
+		const mf::EnvSettings want{.kind = mf::EnvKind::AHD,
+		                           .scope = deluge::plugin::ModScope::LAYER,
+		                           .attack_curve = 2.f,
+		                           .decay_curve = 6.f,
+		                           .release_curve = 7.f,
+		                           .retrigger = mf::EnvRetrigger::FROM_ZERO,
+		                           .legato = true};
+		st.layers[0].envelopes[2] = want;
+		const auto value = Direct::encode(st, {});
+		Direct::State back;
+		expect(Direct::decode(value, back, {}).has_value()).to_equal(true);
+		expect(back.layers[0].envelopes == st.layers[0].envelopes).to_equal(true);
+		expect(deluge::serialization::first_difference(Direct::encode(back, {}), value)).to_equal(std::string{});
+		using deluge::serialization::Value;
+		auto bad = Value::makeArray();
+		auto e = Value::makeMap();
+		e.set("kind", Value::makeScalar(std::string{"adsrr"}));
+		bad.append(std::move(e));
+		Direct::State::Layer layer;
+		expect(decode_envelopes(bad, layer)).to_equal(false);
+		expect(layer.envelopes == kDefaultEnvelopes).to_equal(true);
+	});
+
+	it("publishes each envelope's five params", _ {
+		const auto params = Direct::params();
+		std::size_t found = 0;
+		for (const auto& p : params) {
+			if (p.id.value >= kEnvParam && p.id.value < kEnvParam + 20) {
+				++found;
+			}
+			if (p.id.value == kEnvParam) {
+				expect(p.name).to_equal(std::string_view{"env1Attack"});
+				expect(static_cast<int>(p.space)).to_equal(static_cast<int>(deluge::plugin::ModSpace::LOG));
+			}
+			if (p.id.value == kEnvParam + 19) {
+				expect(p.name).to_equal(std::string_view{"env4Release"});
+				expect(p.default_value).to_equal(0.1f);
+			}
+			if (p.id.value == kEnvParam + 8) {
+				expect(p.name).to_equal(std::string_view{"env2Sustain"});
+				expect(static_cast<int>(p.space)).to_equal(static_cast<int>(deluge::plugin::ModSpace::LEVEL));
+			}
+		}
+		expect(found).to_equal(std::size_t{20});
+	});
+
 	it("refuses cables it cannot name or the matrix refuses", _ {
 		namespace mf = deluge::synth::matrix_float;
 		using deluge::serialization::Value;
@@ -882,6 +931,8 @@ describe float_instrument("the float instrument", ${
 			return compile_layer<WarpRow>(layer, program) == mf::CompileError::NONE;
 		};
 		expect(takes({cable("lfo1", "cutoff", "depth1")})).to_equal(true);
+		expect(takes({cable("env3", "env1Decay", "depth1")})).to_equal(true);
+		expect(takes({cable("env1", "lfo1Rate", "depth1")})).to_equal(false); // a per-note envelope on a layer rate
 		expect(takes({cable("nope", "cutoff", "depth1")})).to_equal(false);
 		expect(takes({cable("lfo1", "nope", "depth1")})).to_equal(false);
 		expect(takes({cable("lfo1", "cutoff", "depth17")})).to_equal(false);

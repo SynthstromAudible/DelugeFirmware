@@ -93,6 +93,7 @@ template <class... Rows>
 		}
 		v.set("wavetables", std::move(tables));
 		v.set("lfos", encode_lfos(layer));
+		v.set("envelopes", encode_envelopes(layer));
 		layers.append(std::move(v));
 	}
 	out.set("layers", std::move(layers));
@@ -143,6 +144,10 @@ template <class... Rows, class Layer>
 		}
 	}
 	if (const serialization::Value* lfos = v.find("lfos"); lfos != nullptr && !decode_lfos(*lfos, layer)) {
+		return false;
+	}
+	if (const serialization::Value* envelopes = v.find("envelopes");
+	    envelopes != nullptr && !decode_envelopes(*envelopes, layer)) {
 		return false;
 	}
 	bool ok = true;

@@ -51,7 +51,8 @@ const std::array<mf::Destination, 4> kDests{{
     {.id = kRate, .space = {.kind = ModSpace::LOG, .min = 0.01f, .max = 50.f}, .scope = ModScope::LAYER},
 }};
 const std::array<f32, 4> kBases{0.f, 1000.f, 0.25f, 2.f};
-const std::array<ModScope, 4> kLfoScopes{ModScope::LAYER, ModScope::PART, ModScope::LAYER, ModScope::PART};
+const mf::ModulatorScopes kLfoScopes{.lfos = {ModScope::LAYER, ModScope::PART, ModScope::LAYER, ModScope::PART},
+                                     .envs = {ModScope::PART, ModScope::LAYER, ModScope::PART, ModScope::PART}};
 
 struct Run {
 	CompileError error = CompileError::NONE;
@@ -205,6 +206,9 @@ describe matrix_float_spec_body("float mod matrix", ${
 		expect(error({{.source = Source::VELOCITY, .target = kRate, .slot = 0}})).to_equal(static_cast<int>(CompileError::PART_SOURCE_ON_LAYER));
 		expect(error({{.source = Source::LFO_2, .target = kRate, .slot = 0}})).to_equal(static_cast<int>(CompileError::PART_SOURCE_ON_LAYER));
 		expect(error({{.source = Source::LFO_1, .target = kRate, .slot = 0}})).to_equal(static_cast<int>(CompileError::NONE));
+		// A per-note envelope is the note's: refused on a layer destination; a layer-wide one is not
+		expect(error({{.source = Source::ENV_1, .target = kRate, .slot = 0}})).to_equal(static_cast<int>(CompileError::PART_SOURCE_ON_LAYER));
+		expect(error({{.source = Source::ENV_2, .target = kRate, .slot = 0}})).to_equal(static_cast<int>(CompileError::NONE));
 		expect(error({{.source = Source::NOTE, .target = kCutoff, .slot = 0},
 		              {.source = Source::VELOCITY, .to_depth = true, .target = 0, .slot = 1}}))
 		    .to_equal(static_cast<int>(CompileError::NONE)); // a part source on a part cable's depth

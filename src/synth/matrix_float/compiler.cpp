@@ -73,13 +73,13 @@ CompileError check_slots(Layer& layer) {
 }
 
 /// Each cable reaching a destination, a layer destination by a layer source alone.
-CompileError check_targets(const Layer& layer, const std::array<ModScope, 4>& lfo_scopes) {
+CompileError check_targets(const Layer& layer, const ModulatorScopes& scopes) {
 	for (const Cable& cable : layer.cables) {
 		const auto [d, error] = layer.reached(cable);
 		if (error != CompileError::NONE) {
 			return error;
 		}
-		if (layer.dests[d].scope == ModScope::LAYER && is_part_source(cable.source, lfo_scopes)) {
+		if (layer.dests[d].scope == ModScope::LAYER && is_part_source(cable.source, scopes)) {
 			return CompileError::PART_SOURCE_ON_LAYER;
 		}
 	}
@@ -127,16 +127,19 @@ void place(const Layer& layer, Program& out) {
 
 } // namespace
 
-bool is_part_source(Source source, const std::array<ModScope, 4>& lfo_scopes) {
+bool is_part_source(Source source, const ModulatorScopes& scopes) {
 	const auto s = std::to_underlying(source);
 	if (s >= std::to_underlying(Source::LFO_1) && s <= std::to_underlying(Source::LFO_4)) {
-		return lfo_scopes[s - std::to_underlying(Source::LFO_1)] == ModScope::PART;
+		return scopes.lfos[s - std::to_underlying(Source::LFO_1)] == ModScope::PART;
+	}
+	if (s >= std::to_underlying(Source::ENV_1) && s <= std::to_underlying(Source::ENV_4)) {
+		return scopes.envs[s - std::to_underlying(Source::ENV_1)] == ModScope::PART;
 	}
 	return part_source(source);
 }
 
-CompileError compile(std::span<const Cable> cables, std::span<const Destination> dests,
-                     const std::array<ModScope, 4>& lfo_scopes, Program& out) {
+CompileError compile(std::span<const Cable> cables, std::span<const Destination> dests, const ModulatorScopes& scopes,
+                     Program& out) {
 	out = Program{};
 	if (cables.size() > kMaxCables || dests.size() > kMaxDestinations) {
 		return CompileError::TOO_MANY;
@@ -144,7 +147,7 @@ CompileError compile(std::span<const Cable> cables, std::span<const Destination>
 	Layer layer{.cables = cables, .dests = dests};
 	CompileError error = check_slots(layer);
 	if (error == CompileError::NONE) {
-		error = check_targets(layer, lfo_scopes);
+		error = check_targets(layer, scopes);
 	}
 	if (error != CompileError::NONE) {
 		return error;

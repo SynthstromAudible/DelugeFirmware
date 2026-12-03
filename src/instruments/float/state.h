@@ -20,6 +20,7 @@
 #include "plugin/types/param.h"
 #include "plugin/types/voice_priority.h"
 #include "synth/matrix_float/descriptors.h"
+#include "synth/matrix_float/envelope.h"
 #include "synth/matrix_float/lfo.h"
 
 #include <array>
@@ -44,7 +45,10 @@ inline constexpr uint32_t kDepthParam = 0x102;   ///< A layer's 16 depth slots, 
 inline constexpr uint32_t kMacroParam = 0x112;   ///< A layer's 4 macros, 0 to 1 (plus macro, plus the layer's).
 inline constexpr uint32_t kLfoRateParam = 0x116; ///< A layer's 4 LFO rates in Hz (plus LFO, plus the layer's).
 inline constexpr uint32_t kGainParam = 0x11A;    ///< A part's gain, 0 to 1, times the layer's level (plus the layer's).
-inline constexpr std::size_t kLayerParamCount = 27; ///< A layer's own: level, pan, slots, macros, LFO rates, gain.
+inline constexpr uint32_t kEnvParam = 0x11B;     ///< A layer's 4 envelopes' attack, hold, decay, sustain, release (plus
+                                                 ///< 5·envelope + stage, plus the layer's).
+inline constexpr std::size_t kLayerParamCount = 47; ///< A layer's own: level, pan, slots, macros, LFO rates, gain,
+                                                    ///< envelopes.
 
 /// @brief A new layer's cable: velocity onto its parts' gain (a SCALE param, 1 unmodulated) on depth slot 1 (1 by
 /// default), squared by its curve of a half: a factor of velocity², times the layer's level.
@@ -52,6 +56,9 @@ inline constexpr synth::matrix_float::Cable kVelocityCable{.source = synth::matr
                                                            .target = static_cast<uint16_t>(kGainParam),
                                                            .slot = 0,
                                                            .curve = 0.5f};
+
+/// @brief A new layer's envelopes: four ADSRs, one per part.
+inline constexpr std::array<synth::matrix_float::EnvSettings, 4> kDefaultEnvelopes{};
 
 /// @brief A new layer's LFOs: 1 and 3 one for the layer, free-running sines; 2 and 4 one per part, restarted by
 /// its note, triangles.
@@ -108,7 +115,8 @@ struct State {
 		/// Its mod matrix's cables, the first cable_count: velocity onto the parts' gain, for a new layer.
 		std::array<synth::matrix_float::Cable, synth::matrix_float::kMaxCables> cables{kVelocityCable};
 		uint8_t cable_count = 1;
-		std::array<synth::matrix_float::LfoSettings, 4> lfos = kDefaultLfos; ///< Its LFOs' kinds.
+		std::array<synth::matrix_float::LfoSettings, 4> lfos = kDefaultLfos;           ///< Its LFOs' kinds.
+		std::array<synth::matrix_float::EnvSettings, 4> envelopes = kDefaultEnvelopes; ///< Its envelopes' kinds.
 	};
 	std::array<Layer, kMaxLayers> layers{};
 	uint8_t layer_count = 1; ///< 1 to kMaxLayers.
