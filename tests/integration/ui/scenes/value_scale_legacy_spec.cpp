@@ -161,7 +161,7 @@ describe value_scale_legacy("automation::ValueScale against legacy's pad presses
 			const std::vector<int32_t> velocities = column_velocities();
 			expect(velocities.empty()).to_be_false(std::format("a note on column {}", kNoteColumn));
 			for (const int32_t v : velocities) {
-				expect(v).to_equal(velocity_for_row(y), std::format("row {}", y));
+				expect(v).to_equal(static_cast<int32_t>(velocity_for_row(y)), std::format("row {}", y));
 			}
 		}
 	});

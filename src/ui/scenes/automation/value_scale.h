@@ -23,6 +23,7 @@ using bind::LaneShape;
 /// @brief Display position minus knob position.
 inline constexpr int32_t kKnobOffset = 64;
 inline constexpr uint8_t kRows = 8;
+static_assert(kRows == widgets::grid::kColumnRows, "the tables here and the widgets' share one row count");
 
 /// @brief A single pad's display position, per row, for a unipolar or bipolar lane.
 inline constexpr std::array<int32_t, kRows> kPressDisplay{0, 18, 37, 55, 73, 91, 110, 128};
@@ -36,13 +37,14 @@ struct RowPress {
 	bool operator==(const RowPress&) const = default;
 };
 
-/// @brief Each row's display range minimum: the grid widgets' own table, so the bars and the writes read one set.
+/// @brief Each row's display range minimum: the grid widgets' own table, so the bars and the writes read one set (the
+///        cable-depth table for LaneShape::CABLE_DEPTH, the unipolar one for the other shapes).
 [[nodiscard]] constexpr std::span<const int32_t, kRows> row_min(LaneShape shape) {
 	return shape == LaneShape::CABLE_DEPTH ? std::span<const int32_t, kRows>{widgets::grid::kPatchCableRowMin}
 	                                       : std::span<const int32_t, kRows>{widgets::grid::kUnipolarRowMin};
 }
 
-/// @brief Each row's display range maximum.
+/// @brief Each row's display range maximum (the cable-depth table for LaneShape::CABLE_DEPTH, else the unipolar one).
 [[nodiscard]] constexpr std::span<const int32_t, kRows> row_max(LaneShape shape) {
 	return shape == LaneShape::CABLE_DEPTH ? std::span<const int32_t, kRows>{widgets::grid::kPatchCableRowMax}
 	                                       : std::span<const int32_t, kRows>{widgets::grid::kUnipolarRowMax};
@@ -51,6 +53,7 @@ struct RowPress {
 /// @brief The display position a press writes: the row's own, or for a two-row press the mean of the lower row's
 ///        minimum and the upper row's maximum, rounded towards minus infinity by an arithmetic shift.
 /// @param midi_range The owner sends MIDI: a display of 128 writes 127.
+/// @pre `press.y < kRows`, and `press.held_y < kRows` when set.
 [[nodiscard]] constexpr int32_t press_display(LaneShape shape, RowPress press, bool midi_range) {
 	int32_t display = 0;
 	if (press.held_y) {
@@ -65,12 +68,14 @@ struct RowPress {
 }
 
 /// @brief `press_display` less kKnobOffset: the knob position the lane takes.
+/// @pre As press_display.
 [[nodiscard]] constexpr int32_t press_knob(LaneShape shape, RowPress press, bool midi_range) {
 	return press_display(shape, press, midi_range) - kKnobOffset;
 }
 
 /// @brief Whether a lane at @p display lights row @p y (the bar's rule: a unipolar lane from the bottom, never at 0; a
 ///        bipolar lane or a cable outward from its middle, 64 or 0, nothing at the middle).
+/// @pre `y < kRows`.
 [[nodiscard]] constexpr bool row_lit(LaneShape shape, int32_t display, uint8_t y) {
 	if (shape == LaneShape::UNIPOLAR) {
 		return display != 0 && display >= row_min(shape)[y];
@@ -90,12 +95,14 @@ struct RowPress {
 /// @{
 
 /// @brief The velocity a press on row @p y writes, clamped to 1..127.
+/// @pre `y < kRows`.
 [[nodiscard]] constexpr uint8_t velocity_for_row(uint8_t y) {
 	const int32_t v = kPressDisplay[y];
 	return static_cast<uint8_t>(v < 1 ? 1 : (v > 127 ? 127 : v));
 }
 
 /// @brief Whether the velocity bar reaches row @p y at @p velocity.
+/// @pre `y < kRows`.
 [[nodiscard]] constexpr bool velocity_reaches(uint8_t velocity, uint8_t y) {
 	return velocity >= widgets::grid::kUnipolarRowMin[y];
 }
