@@ -1,0 +1,137 @@
+# The arranger's status pads: mute and unmute, X_ENC + a status pad soloing (two tracks, a plain tap on a soloed
+# one, unsolo), RECORD held 700 ms into the arming view with its blink, arms and a disarm, RECORD released, and
+# SAVE held + RECORD starting a stem export and BACK 50 ms in (these empty tracks export in about 100 ms, so main
+# leaves no cancel window up), then SELECT (the song menu).
+# The song is built in the script from the boot song (no card holds an arrangement): in the session view the boot
+# clip is cloned to the row below (the synth's second clip, in another section), five new clips are made and turned
+# into a kit, a MIDI and a CV track and two audio tracks; SESSION opens the arranger and two vertical turns bring the
+# synth to the top (rows 7-2: synth, kit, MIDI, CV, AUDIO 1, AUDIO 2; rows 1 and 0 empty). Instances: one at square
+# 0 on every track, the synth's second clip at square 4 (from the last instance's section), a kit instance at square
+# 4 cloned white (SHIFT + press: an arrangement-only clip), and one at the synth's square 8, which after the white
+# clone takes no clip: an empty instance, which main gives an arrangement-only clip when its press is released.
+# Inputs follow a01's timing (a press 120 ms, inputs 250-300 ms apart, a snapshot 300 ms after its input); views
+# that animate or blink get 650-1000 ms.
+# card: content/bare.img
+100     button Session down
+220     button Session up
+1870    snapshot song
+2870    pad 0 7 down
+3120    pad 0 6 down
+3240    pad 0 6 up
+3490    pad 0 7 up
+5140    pad 0 5 down
+5740    pad 0 5 up
+6740    pad 0 4 down
+7340    pad 0 4 up
+8340    pad 0 3 down
+8940    pad 0 3 up
+9940    pad 0 2 down
+10540   pad 0 2 up
+11540   pad 0 1 down
+12140   pad 0 1 up
+13140   pad 0 5 down
+13390   button Kit down
+13510   button Kit up
+13760   pad 0 5 up
+14760   pad 0 4 down
+15010   button Midi down
+15130   button Midi up
+15380   pad 0 4 up
+16380   pad 0 3 down
+16630   button Cv down
+16750   button Cv up
+17000   pad 0 3 up
+18000   pad 0 2 down
+18250   button SelectEnc down
+18370   button SelectEnc up
+18620   pad 0 2 up
+19620   pad 0 1 down
+19870   button SelectEnc down
+19990   button SelectEnc up
+20240   pad 0 1 up
+21240   snapshot session_made
+22240   button Session down
+22360   button Session up
+23360   encoder Vertical +1
+23860   encoder Vertical +1
+24360   pad 0 7 down
+24480   pad 0 7 up
+24780   pad 0 6 down
+24900   pad 0 6 up
+25200   pad 0 5 down
+25320   pad 0 5 up
+25620   pad 0 4 down
+25740   pad 0 4 up
+26040   pad 0 3 down
+26160   pad 0 3 up
+26460   pad 0 2 down
+26580   pad 0 2 up
+26880   pad 4 7 down
+27000   pad 4 7 up
+27300   pad 4 6 down
+27420   pad 4 6 up
+27720   button Shift down
+27970   pad 4 6 down
+28090   pad 4 6 up
+28340   button Shift up
+28640   pad 8 7 down
+28760   pad 8 7 up
+29060   snapshot arranged
+29360   pad 16 7 down
+29480   pad 16 7 up
+29780   snapshot muted
+30080   pad 16 7 down
+30200   pad 16 7 up
+30500   snapshot unmuted
+30800   pad 16 5 down
+30920   pad 16 5 up
+31220   snapshot midi_muted
+31520   button XEnc down
+31770   pad 16 6 down
+31890   pad 16 6 up
+32140   button XEnc up
+32440   snapshot soloed
+32740   button XEnc down
+32990   pad 16 3 down
+33110   pad 16 3 up
+33360   button XEnc up
+33660   snapshot soloed_two
+33960   pad 16 6 down
+34080   pad 16 6 up
+34380   snapshot solo_tapped
+34680   button XEnc down
+34930   pad 16 3 down
+35050   pad 16 3 up
+35300   button XEnc up
+35600   snapshot unsoloed
+35900   pad 16 5 down
+36020   pad 16 5 up
+36320   snapshot midi_unmuted
+36620   button Record down
+37320   snapshot arming_view
+38320   pad 16 7 down
+38440   pad 16 7 up
+38740   snapshot armed_synth
+39740   pad 16 3 down
+39860   pad 16 3 up
+40160   snapshot armed_audio
+41160   pad 16 7 down
+41280   pad 16 7 up
+41580   snapshot disarmed_synth
+42580   button Record up
+42880   snapshot arming_left
+43880   button Record down
+44580   snapshot arming_again
+45580   button Record up
+45880   snapshot arming_left_again
+46880   button Save down
+47080   button Record down
+47100   button Record up
+47130   snapshot exporting
+47180   button Back down
+47200   button Back up
+47300   snapshot cancel_window
+48300   button Save up
+48600   button SelectEnc down
+48620   button SelectEnc up
+50600   snapshot export_stopped

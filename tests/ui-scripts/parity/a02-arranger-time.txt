@@ -1,0 +1,210 @@
+# The arranger's time: a plain scroll right, SHIFT + the horizontal encoder inserting and deleting time there, a
+# scroll home, X_ENC held + the horizontal encoder zooming (out refused at the arrangement's length, in twice, out
+# once), the scroll popup, a scroll to the end and one turn past it, BACK with X_ENC held clearing the arrangement,
+# BACK undoing the clear and the time edits, and SHIFT + BACK redoing.
+# The song is built in the script from the boot song (no card holds an arrangement): in the session view the boot
+# clip is cloned to the row below (the synth's second clip, in another section), five new clips are made and turned
+# into a kit, a MIDI and a CV track and two audio tracks; SESSION opens the arranger and two vertical turns bring the
+# synth to the top (rows 7-2: synth, kit, MIDI, CV, AUDIO 1, AUDIO 2; rows 1 and 0 empty). Instances: one at square
+# 0 on every track, the synth's second clip at square 4 (from the last instance's section), a kit instance at square
+# 4 cloned white (SHIFT + press: an arrangement-only clip), and one at the synth's square 8, which after the white
+# clone takes no clip: an empty instance, which main gives an arrangement-only clip when its press is released.
+# Inputs follow a01's timing (a press 120 ms, inputs 250-300 ms apart, a snapshot 300 ms after its input); views
+# that animate or blink get 650-1000 ms.
+# card: content/bare.img
+100     button Session down
+220     button Session up
+1870    snapshot song
+2870    pad 0 7 down
+3120    pad 0 6 down
+3240    pad 0 6 up
+3490    pad 0 7 up
+5140    pad 0 5 down
+5740    pad 0 5 up
+6740    pad 0 4 down
+7340    pad 0 4 up
+8340    pad 0 3 down
+8940    pad 0 3 up
+9940    pad 0 2 down
+10540   pad 0 2 up
+11540   pad 0 1 down
+12140   pad 0 1 up
+13140   pad 0 5 down
+13390   button Kit down
+13510   button Kit up
+13760   pad 0 5 up
+14760   pad 0 4 down
+15010   button Midi down
+15130   button Midi up
+15380   pad 0 4 up
+16380   pad 0 3 down
+16630   button Cv down
+16750   button Cv up
+17000   pad 0 3 up
+18000   pad 0 2 down
+18250   button SelectEnc down
+18370   button SelectEnc up
+18620   pad 0 2 up
+19620   pad 0 1 down
+19870   button SelectEnc down
+19990   button SelectEnc up
+20240   pad 0 1 up
+21240   snapshot session_made
+22240   button Session down
+22360   button Session up
+23360   encoder Vertical +1
+23860   encoder Vertical +1
+24360   pad 0 7 down
+24480   pad 0 7 up
+24780   pad 0 6 down
+24900   pad 0 6 up
+25200   pad 0 5 down
+25320   pad 0 5 up
+25620   pad 0 4 down
+25740   pad 0 4 up
+26040   pad 0 3 down
+26160   pad 0 3 up
+26460   pad 0 2 down
+26580   pad 0 2 up
+26880   pad 4 7 down
+27000   pad 4 7 up
+27300   pad 4 6 down
+27420   pad 4 6 up
+27720   button Shift down
+27970   pad 4 6 down
+28090   pad 4 6 up
+28340   button Shift up
+28640   pad 8 7 down
+28760   pad 8 7 up
+29060   snapshot arranged
+29360   encoder Horizontal +1
+29660   snapshot scrolled1
+29960   encoder Horizontal +1
+30260   snapshot scrolled2
+30560   button Shift down
+30810   encoder Horizontal +1
+31060   button Shift up
+31360   snapshot time_inserted
+31660   button Shift down
+31910   encoder Horizontal -1
+32160   button Shift up
+32460   snapshot time_deleted
+32760   button Shift down
+33010   encoder Horizontal -1
+33260   button Shift up
+33560   snapshot time_deleted_more
+33860   encoder Horizontal -1
+34160   encoder Horizontal -1
+34460   snapshot scrolled_home
+34760   button XEnc down
+35010   encoder Horizontal -1
+35110   snapshot zoom_out_refused
+35360   button XEnc up
+35660   snapshot zoom_out_refused_released
+35960   button XEnc down
+36210   encoder Horizontal +1
+36310   snapshot zoomed_in
+36560   button XEnc up
+36860   button XEnc down
+37110   encoder Horizontal +1
+37210   snapshot zoomed_in_more
+37460   button XEnc up
+37760   snapshot zoomed_in_more_released
+38060   button XEnc down
+38310   encoder Horizontal -1
+38410   snapshot zoomed_out
+38660   button XEnc up
+38960   encoder Horizontal +1
+39060   snapshot scroll_popup
+39310   encoder Horizontal +1
+39560   encoder Horizontal +1
+39810   encoder Horizontal +1
+40060   encoder Horizontal +1
+40310   encoder Horizontal +1
+40560   encoder Horizontal +1
+40810   encoder Horizontal +1
+41060   snapshot scrolled_far
+41360   encoder Horizontal +1
+41610   encoder Horizontal +1
+41860   encoder Horizontal +1
+42110   encoder Horizontal +1
+42360   encoder Horizontal +1
+42610   encoder Horizontal +1
+42860   encoder Horizontal +1
+43110   encoder Horizontal +1
+43360   encoder Horizontal +1
+43610   encoder Horizontal +1
+43860   encoder Horizontal +1
+44110   encoder Horizontal +1
+44360   encoder Horizontal +1
+44610   encoder Horizontal +1
+44860   encoder Horizontal +1
+45110   encoder Horizontal +1
+45360   encoder Horizontal +1
+45610   encoder Horizontal +1
+45860   encoder Horizontal +1
+46110   encoder Horizontal +1
+46360   encoder Horizontal +1
+46610   encoder Horizontal +1
+46860   encoder Horizontal +1
+47110   encoder Horizontal +1
+47360   snapshot scrolled_end
+47660   encoder Horizontal +1
+47960   snapshot past_end
+48260   encoder Horizontal -1
+48510   encoder Horizontal -1
+48760   encoder Horizontal -1
+49010   encoder Horizontal -1
+49260   encoder Horizontal -1
+49510   encoder Horizontal -1
+49760   encoder Horizontal -1
+50010   encoder Horizontal -1
+50260   encoder Horizontal -1
+50510   encoder Horizontal -1
+50760   encoder Horizontal -1
+51010   encoder Horizontal -1
+51260   encoder Horizontal -1
+51510   encoder Horizontal -1
+51760   encoder Horizontal -1
+52010   encoder Horizontal -1
+52260   encoder Horizontal -1
+52510   encoder Horizontal -1
+52760   encoder Horizontal -1
+53010   encoder Horizontal -1
+53260   encoder Horizontal -1
+53510   encoder Horizontal -1
+53760   encoder Horizontal -1
+54010   encoder Horizontal -1
+54260   encoder Horizontal -1
+54510   encoder Horizontal -1
+54760   encoder Horizontal -1
+55010   encoder Horizontal -1
+55260   encoder Horizontal -1
+55510   encoder Horizontal -1
+55760   encoder Horizontal -1
+56010   encoder Horizontal -1
+56260   encoder Horizontal -1
+56510   encoder Horizontal -1
+56760   encoder Horizontal -1
+57010   encoder Horizontal -1
+57260   encoder Horizontal -1
+57510   encoder Horizontal -1
+57760   encoder Horizontal -1
+58010   encoder Horizontal -1
+58260   snapshot scrolled_back
+58560   button XEnc down
+58810   button Back down
+58930   button Back up
+59180   button XEnc up
+59480   snapshot cleared
+59780   button Back down
+59900   button Back up
+60200   snapshot clear_undone
+60500   button Back down
+60620   button Back up
+60920   snapshot undo2
+61220   button Shift down
+61340   button Back down
+61460   button Back up
+61580   button Shift up
+61880   snapshot redo
