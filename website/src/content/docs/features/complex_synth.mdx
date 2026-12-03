@@ -2,7 +2,7 @@
 title: Complex Synth Mode
 ---
 
-import {Badge} from "@astrojs/starlight/components"
+import { Badge } from "@astrojs/starlight/components"
 
 <Badge text="c1.4 Feature" variant="tip" />
 
@@ -27,16 +27,16 @@ Each modulator also has a `TYPE`, currently `OFF`, `FM`, `SYNC` or `RINGMOD`, an
 - Choose the mode in the sound's `MASTER` menu, `SYNTH MODE > COMPLEX`, or with the `SYNTH MODE` shortcut pad.
 - The oscillator and modulator menus are the same menus the other modes use, renamed in this mode:
 
-| Menu                              | In this mode                                   | Range          | Shortcut name           |
-| --------------------------------- | ---------------------------------------------- | -------------- | ----------------------- |
-| `OSCILLATOR 1 / 2 > TYPE`         | `SINE`, `SQUARE` or `SAW`                      |                |                         |
-| `OSCILLATOR 1 / 2 > TIMBRE`       | the oscillator's timbre (`PULSE WIDTH` before) | -25 to +25     | `OSC1 PULSE WIDTH`      |
-| `OSCILLATOR 1 / 2 > COLOUR`       | the oscillator's colour (`WAVE INDEX` before)  | -25 to +25, sine 0 to 50 | `OSC1 WAVE POSITION`    |
-| `OSCILLATOR 1 / 2 > SHAPE`        | the oscillator's shape (`FEEDBACK` before)     | 0 to 50        | `OSC1 FEEDBACK`         |
-| `MODULATOR 1 / 2 > TYPE`          | `OFF`, `FM`, `SYNC` or `RINGMOD`               |                |                         |
-| `MODULATOR 1 / 2 > RATIO`         | the modulator's ratio (`TRANSPOSE` before)     | 0.01 to 32.00  | `FM MOD1 PITCH`         |
-| `MODULATOR 1 / 2 > SHAPE`         | the modulator's shape (`FEEDBACK` before)      | 0 to 50        | `FM MOD1 FEEDBACK`      |
-| `OSC MIXER > MOD1 / MOD2 COLOUR`  | the modulator's level (`FM MOD LEVEL` before)  | 0 to 50        | `FM MOD1 LEVEL`         |
+| Menu                             | In this mode                                   | Range                    | Shortcut name        |
+| -------------------------------- | ---------------------------------------------- | ------------------------ | -------------------- |
+| `OSCILLATOR 1 / 2 > TYPE`        | `SINE`, `SQUARE` or `SAW`                      |                          |                      |
+| `OSCILLATOR 1 / 2 > TIMBRE`      | the oscillator's timbre (`PULSE WIDTH` before) | -25 to +25               | `OSC1 PULSE WIDTH`   |
+| `OSCILLATOR 1 / 2 > COLOUR`      | the oscillator's colour (`WAVE INDEX` before)  | -25 to +25, sine 0 to 50 | `OSC1 WAVE POSITION` |
+| `OSCILLATOR 1 / 2 > SHAPE`       | the oscillator's shape (`FEEDBACK` before)     | 0 to 50                  | `OSC1 FEEDBACK`      |
+| `MODULATOR 1 / 2 > TYPE`         | `OFF`, `FM`, `SYNC` or `RINGMOD`               |                          |                      |
+| `MODULATOR 1 / 2 > RATIO`        | the modulator's ratio (`TRANSPOSE` before)     | 0.01 to 32.00            | `FM MOD1 PITCH`      |
+| `MODULATOR 1 / 2 > SHAPE`        | the modulator's shape (`FEEDBACK` before)      | 0 to 50                  | `FM MOD1 FEEDBACK`   |
+| `OSC MIXER > MOD1 / MOD2 COLOUR` | the modulator's level (`FM MOD LEVEL` before)  | 0 to 50                  | `FM MOD1 LEVEL`      |
 
 (The patch cable destinations keep their names from the other modes for now)
 
