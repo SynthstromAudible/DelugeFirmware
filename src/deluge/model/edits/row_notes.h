@@ -1,0 +1,82 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+#pragma once
+
+#include "model/edits/reversible_edit.h"
+#include "model/note/note_vector.h"
+#include "project/note_address.h"
+
+#include <cstdint>
+#include <optional>
+
+namespace deluge::bridge {
+struct RowTarget;
+}
+
+namespace deluge::edits {
+
+/// @brief Sets a row's notes, and its length when held, to a copy: the inverse of every Edit that rewrites a row's
+///        notes. A gone melodic row is made again at its y under its id when no row holds that y; a gone kit row, or a
+///        y another row holds, refuses (kit rows come back by their own Edits, earlier in the undo walk).
+class SetRowNotes final : public ReversibleEdit {
+public:
+	/// @brief A snapshot of @p target's notes.
+	/// @param with_length Whether the row's length is held too (an edit that changes it).
+	/// @param run_offset  The turn this snapshot undoes, for an edit whose turns cancel (none for one that does not).
+	/// @return The snapshot, or an empty Inverse when there is no room for it.
+	[[nodiscard]] static Inverse of(const bridge::RowTarget& target, bool with_length = false,
+	                                std::optional<int32_t> run_offset = std::nullopt);
+
+	/// @param address The row.
+	/// @param y       A melodic row's y note, where it is made again if gone.
+	/// @param kit     Whether the row is a kit's.
+	/// @param notes   Its notes, taken.
+	/// @param length  Its length, when held.
+	/// @param run_offset The turns this undoes, summed over a run.
+	SetRowNotes(project::NoteRowAddress address, int32_t y, bool kit, NoteVector&& notes, std::optional<int32_t> length,
+	            std::optional<int32_t> run_offset);
+
+	/// @return The row's notes (and length) before, as SetRowNotes; Error::BUG for a gone clip, a gone kit row, or a
+	///         gone melodic row whose y another row holds.
+	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
+	/// @return Its own bytes and its notes'.
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override;
+	/// @return ROW_NOTES: a run of edits of one row keeps the oldest snapshot.
+	[[nodiscard]] std::optional<MergeKey> merge_key() const noexcept override { return MergeKey::ROW_NOTES; }
+	/// @return The row, packed with its clip.
+	[[nodiscard]] uint64_t merge_scope() const noexcept override;
+	/// @brief Keeps the oldest notes, summing the run's turns.
+	[[nodiscard]] bool absorb(ReversibleEdit& newer) override;
+	/// @return Whether the run's turns sum to none.
+	[[nodiscard]] bool run_returned() const noexcept override { return run_offset_ && *run_offset_ == 0; }
+	/// @return The turns this undoes, if any.
+	[[nodiscard]] std::optional<int32_t> run_offset() const noexcept { return run_offset_; }
+
+private:
+	project::NoteRowAddress address_;
+	int32_t y_;
+	bool kit_;
+	NoteVector notes_;
+	std::optional<int32_t> length_;
+	std::optional<int32_t> run_offset_;
+};
+
+/// @return The merge scope of the row @p address names.
+[[nodiscard]] uint64_t row_scope(project::NoteRowAddress address) noexcept;
+
+} // namespace deluge::edits

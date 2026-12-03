@@ -220,6 +220,10 @@ public:
 	/// @brief Puts @p row back into the clip at its pitch's place, bound to the document.
 	/// @return The row in the clip, or null with @p row untouched when there was no room.
 	NoteRow* attachNoteRow(NoteRow&& row);
+	/// @brief [interaction] Makes a melodic row at @p y again, bound under @p id (not a new one): an undo bringing back
+	///        a row that is gone.
+	/// @return The row; null for a kit clip, a y another row holds, or no room.
+	NoteRow* make_row_at(int32_t y, deluge::project::NoteRowId id);
 	int16_t getTopYNote();
 	int16_t getBottomYNote();
 	uint32_t getWrapEditLevel();

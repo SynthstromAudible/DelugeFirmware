@@ -39,6 +39,7 @@
 #include "processing/engines/audio_engine.h"
 #include "storage/audio/audio_file_manager.h"
 #include "util/functions.h"
+#include <atomic>
 #include <cstdint>
 #include <iterator>
 #include <new>
@@ -240,9 +241,30 @@ bool Action::containsConsequenceNoteArrayChange(InstrumentClip* clip, int32_t no
 	return false;
 }
 
+namespace deluge::edits {
+namespace {
+std::atomic<int32_t> g_note_records_by_edit{0};
+} // namespace
+
+NoteRecordsByEdit::NoteRecordsByEdit() noexcept {
+	g_note_records_by_edit.fetch_add(1, std::memory_order_relaxed);
+}
+
+NoteRecordsByEdit::~NoteRecordsByEdit() {
+	g_note_records_by_edit.fetch_sub(1, std::memory_order_relaxed);
+}
+
+bool NoteRecordsByEdit::active() noexcept {
+	return g_note_records_by_edit.load(std::memory_order_relaxed) > 0 && !deluge::memory::onRenderTier();
+}
+} // namespace deluge::edits
+
 Error Action::recordNoteArrayChangeIfNotAlreadySnapshotted(InstrumentClip* clip, int32_t noteRowId,
                                                            NoteVector* noteVector, bool stealData,
                                                            bool moveToFrontIfAlreadySnapshotted) {
+	if (deluge::edits::NoteRecordsByEdit::active()) {
+		return Error::NONE; // the Edit applying records the row's notes itself
+	}
 	if (containsConsequenceNoteArrayChange(clip, noteRowId, moveToFrontIfAlreadySnapshotted)) {
 		return Error::NONE;
 	}
@@ -253,6 +275,9 @@ Error Action::recordNoteArrayChangeIfNotAlreadySnapshotted(InstrumentClip* clip,
 
 Error Action::recordNoteArrayChangeDefinitely(InstrumentClip* clip, int32_t noteRowId, NoteVector* noteVector,
                                               bool stealData) {
+	if (deluge::edits::NoteRecordsByEdit::active()) {
+		return Error::NONE; // the Edit applying records the row's notes itself
+	}
 	void* consMemory = deluge::memory::alloc_sdram(sizeof(ConsequenceNoteArrayChange));
 
 	if (!consMemory) {
@@ -269,6 +294,9 @@ Error Action::recordNoteArrayChangeDefinitely(InstrumentClip* clip, int32_t note
 }
 
 void Action::recordNoteExistenceChange(InstrumentClip* clip, int32_t noteRowId, Note* note, ExistenceChangeType type) {
+	if (deluge::edits::NoteRecordsByEdit::active()) {
+		return; // the Edit applying records the row's notes itself
+	}
 
 	if (containsConsequenceNoteArrayChange(clip, noteRowId)) {
 		return;

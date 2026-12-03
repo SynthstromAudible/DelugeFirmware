@@ -1395,6 +1395,24 @@ NoteRow* InstrumentClip::attachNoteRow(NoteRow&& row) {
 	return &noteRows[at];
 }
 
+NoteRow* InstrumentClip::make_row_at(int32_t y, deluge::project::NoteRowId id) {
+	if (output != nullptr && output->type == OutputType::KIT) {
+		return nullptr; // a kit row comes back with its drum, by its own Edit
+	}
+	if (getNoteRowForYNote(y) != nullptr) {
+		return nullptr; // another row holds the y: never two rows at one
+	}
+	NoteRow* row = noteRows.insertNoteRowAtY(y);
+	if (row == nullptr) {
+		return nullptr;
+	}
+	bindNoteRowStructure(*row);
+	if (row->docNoteRow_ != nullptr) {
+		row->docNoteRow_->row_id = id; // the id the undo record names
+	}
+	return row;
+}
+
 // Returns false in rare case that there wasn't enough ram to do this
 NoteRow* InstrumentClip::createNewNoteRowForYVisual(int32_t yVisual, Song* song) {
 	int32_t y = getYNoteFromYVisual(yVisual, song);

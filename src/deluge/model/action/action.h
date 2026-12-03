@@ -49,6 +49,23 @@ class ModelStack;
 
 extern EnumStringMap<ActionType, 32> actionTypeMap;
 
+namespace deluge::edits {
+/// @brief [interaction] While alive, Action's note records (a row's note array, a note's existence) record nothing: an
+///        Edit applying records its own inverse of the row's notes. Nests. The render's records (live recording) are
+///        never held off.
+class NoteRecordsByEdit {
+public:
+	NoteRecordsByEdit() noexcept;
+	~NoteRecordsByEdit();
+	NoteRecordsByEdit(const NoteRecordsByEdit&) = delete;
+	NoteRecordsByEdit& operator=(const NoteRecordsByEdit&) = delete;
+	NoteRecordsByEdit(NoteRecordsByEdit&&) = delete;
+	NoteRecordsByEdit& operator=(NoteRecordsByEdit&&) = delete;
+	/// @return Whether note records are held off for the calling tier.
+	[[nodiscard]] static bool active() noexcept;
+};
+} // namespace deluge::edits
+
 class Action {
 public:
 	Action(ActionType newActionType);
