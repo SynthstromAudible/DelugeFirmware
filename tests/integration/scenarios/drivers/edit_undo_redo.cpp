@@ -1451,6 +1451,55 @@ void noteValueTarget(Song* song) {
 	actionLogger.deleteAllLogs();
 }
 
+/// The mute pad, through the view's port, on a melodic row and on a kit row: one step of an Edit's inverse, undone and
+/// redone exactly.
+void rowMuteTarget(Song* song) {
+	bool any = false;
+	for (Clip* cl : song->live.clips.session_clips) {
+		if (cl->type != ClipType::INSTRUMENT || cl->output == nullptr || cl->output->type == OutputType::AUDIO
+		    || !clipIsAddressable(static_cast<InstrumentClip*>(cl))) {
+			continue;
+		}
+		auto* clip = static_cast<InstrumentClip*>(cl);
+		const bool kit = clip->output->type == OutputType::KIT;
+		NoteRow* found = nullptr;
+		for (NoteRow& row : clip->noteRows) {
+			if (!row.notes.empty() && (!kit || row.drum != nullptr)) {
+				found = &row;
+				break;
+			}
+		}
+		const std::optional<deluge::project::NoteRowAddress> address =
+		    found != nullptr ? deluge::bridge::address_of(*clip, *found) : std::nullopt;
+		if (!address) {
+			continue;
+		}
+		any = true;
+		const char* const what = kit ? "kit row mute" : "row mute";
+		std::fprintf(io.out, "# target %s\n", what);
+		song->setCurrentClip(clip);
+		const auto muted = [&] { return clip->find_row(address->row)->muted(); };
+		const bool was = muted();
+		actionLogger.deleteAllLogs();
+		instrumentClipView.mute_row(*address);
+		check(muted() != was, (std::string{what} + ": the row's mute flips").c_str());
+		check(newest_step_by_edits(),
+		      (std::string{what} + ": the step holds the Edit's inverse, no mute record of the engine's").c_str());
+		revert_checked(BEFORE, false, false);
+		check(muted() == was, (std::string{what} + ": undone").c_str());
+		revert_checked(AFTER, false, false);
+		check(muted() != was, (std::string{what} + ": redone").c_str());
+		revert_checked(BEFORE, false, false);
+		actionLogger.deleteAllLogs();
+		if (kit) {
+			break;
+		}
+	}
+	if (!any) {
+		std::fprintf(io.out, "# no-row-mute\n");
+	}
+}
+
 /// A run of turns on one row is one undo step, which undoes the whole run; a turn back to where the run began cancels
 /// it; another row's turn is a step of its own; a length run lengthened again brings back the notes it trimmed.
 void noteRunTarget(Song* song) {
@@ -4834,6 +4883,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	noteRowGoneTarget(song);
 	noteRunTarget(song);
 	noteValueTarget(song);
+	rowMuteTarget(song);
 	clipShiftByIdTarget(song);
 	clipShiftTarget(song);
 	clipClearTarget(song);

@@ -70,6 +70,7 @@
 #include "model/edits/remove_note.h"
 #include "model/edits/repeat_note_edit.h"
 #include "model/edits/reversible_edit.h"
+#include "model/edits/row_mute.h"
 #include "model/edits/set_clip_length.h"
 #include "model/edits/set_euclidean_events.h"
 #include "model/edits/set_note_row_length.h"
@@ -3980,7 +3981,7 @@ void InstrumentClipView::toggle_row_mute(ModelStackWithNoteRow* model_stack, int
 	auto* clip = static_cast<InstrumentClip*>(model_stack->getTimelineCounter());
 	NoteRow* note_row = model_stack->getNoteRow();
 
-	clip->toggleNoteRowMute(model_stack);
+	deluge::edits::toggle_row_mute(*clip, *note_row, *currentSong);
 
 	if (may_select_drum_on_mute() && clip->output->type == OutputType::KIT) {
 		setSelectedDrum(note_row->drum);

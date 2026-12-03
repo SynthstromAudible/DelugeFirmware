@@ -6,6 +6,10 @@
 #include <cstdint>
 #include <expected>
 
+class InstrumentClip;
+class NoteRow;
+class Song;
+
 namespace deluge::edits {
 
 /// @brief Mutes or unmutes a row: a muted row's playing note stops, an unmuted one resumes where playback is.
@@ -24,5 +28,10 @@ private:
 	project::NoteRowAddress row_;
 	bool muted_;
 };
+
+/// @brief [interaction] A gesture's mute toggle of @p row in @p clip: SetRowMute in a MISC step of its own when the row
+/// is
+///        addressable, the row's toggle alone (no undo) otherwise.
+void toggle_row_mute(::InstrumentClip& clip, ::NoteRow& row, Song& song);
 
 } // namespace deluge::edits

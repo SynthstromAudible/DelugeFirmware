@@ -1,5 +1,6 @@
 #include "model/edits/row_mute.h"
 
+#include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
@@ -25,6 +26,19 @@ std::expected<Inverse, Error> SetRowMute::apply(Context& ctx) {
 		target->row->toggleMute(stack, playbackHandler.isEitherClockActive() && ctx.song.isClipActive(target->clip));
 	}
 	return make_inverse<SetRowMute>(row_, was);
+}
+
+void toggle_row_mute(::InstrumentClip& clip, ::NoteRow& row, Song& song) {
+	if (const std::optional<project::NoteRowAddress> address = bridge::address_of(clip, row)) {
+		SetRowMute edit{*address, !row.muted()};
+		Context ctx{song, song.project};
+		(void)apply(ctx, edit, StepOpening{.type = ActionType::MISC, .addition = ActionAddition::NOT_ALLOWED});
+		return;
+	}
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	if (ModelStackWithNoteRow* stack = bridge::row_stack_of(memory, song, clip, row)) {
+		row.toggleMute(stack, playbackHandler.isEitherClockActive() && song.isClipActive(&clip));
+	}
 }
 
 } // namespace deluge::edits

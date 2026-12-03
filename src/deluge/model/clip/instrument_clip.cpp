@@ -31,7 +31,6 @@
 #include "model/channel/instance_copy.h"
 #include "model/clip/keyboard_columns_file.h"
 #include "model/clip/note_regrouper.h"
-#include "model/consequence/consequence_note_row_mute.h"
 #include "model/drum/drum_name.h"
 #include "model/fx/chain_codec.h"
 #include "model/fx/chain_params.h"
@@ -1074,27 +1073,6 @@ void InstrumentClip::sendPendingNoteOn(ModelStackWithTimelineCounter* modelStack
 		               MIDI_CHANNEL_NONE, pendingNoteOn->velocity, pendingNoteOn->sampleSyncLength,
 		               pendingNoteOn->ticksLate);
 	}
-}
-
-void InstrumentClip::toggleNoteRowMute(ModelStackWithNoteRow* modelStack) {
-
-	// Record action
-	Action* action = actionLogger.getNewAction(ActionType::MISC);
-	if (action) {
-		void* consMemory = deluge::memory::alloc_sdram(sizeof(ConsequenceNoteRowMute));
-
-		if (consMemory) {
-			ConsequenceNoteRowMute* newConsequence =
-			    new (consMemory) ConsequenceNoteRowMute(this, modelStack->noteRowId);
-			action->addConsequence(newConsequence);
-		}
-		else {
-			actionLogger.note_record_failed();
-		}
-	}
-
-	modelStack->getNoteRow()->toggleMute(modelStack,
-	                                     playbackHandler.isEitherClockActive() && modelStack->song->isClipActive(this));
 }
 
 // May set noteRow to NULL, of course.
