@@ -48,7 +48,6 @@
 #include <limits>
 #include <optional>
 #include <utility>
-#include <vector>
 
 namespace deluge::gui::shell_host {
 
@@ -368,18 +367,18 @@ public:
 		}
 		// One undo step, from the highest row down, keeping one row
 		KitRowStep step{clip};
-		// Each row bottom to top, by its id where it has no notes (the rows that may go), else by none: a list of
-		// 8-byte entries, so its count needs no division
-		std::vector<std::optional<project::NoteRowId>> unused;
-		for (const NoteRow& row : ic->noteRows) {
-			unused.push_back(row.hasNoNotes() ? row.row_id() : std::nullopt);
-		}
-		size_t rows = unused.size();
-		for (auto it = unused.rbegin(); it != unused.rend(); ++it) {
-			if (it->has_value() && rows > 1
-			    && step.apply(deluge::edits::RemoveNoteRow{project::ClipId{ic->id()}, **it}) == Error::NONE) {
-				rows--;
-			}
+		// From the highest row down, each removal leaving the rows below it where they are; a row goes while another
+		// stays: one below it, or one above it kept
+		bool kept_above = false;
+		NoteRow* last = ic->noteRows.tryGetLast();
+		NoteRow* const lowest = last != nullptr ? &*ic->noteRows.begin() : nullptr;
+		for (NoteRow* row = last; row != nullptr;) {
+			NoteRow* const below = row != lowest ? row - 1 : nullptr;
+			const bool goes =
+			    row->hasNoNotes() && (below != nullptr || kept_above) && row->row_id()
+			    && step.apply(deluge::edits::RemoveNoteRow{project::ClipId{ic->id()}, *row->row_id()}) == Error::NONE;
+			kept_above = kept_above || !goes;
+			row = below;
 		}
 		ic->yScroll = 0;
 		deluge::gui::views::clip_set_selected_drum(nullptr, true);
