@@ -117,11 +117,17 @@ inline void poison([[maybe_unused]] S& s) {
 /// copies and writes back only what it steps.
 template <class S>
 [[gnu::always_inline]] inline void copy_stepped(S& to, const S& from) {
+	// Expanded here, not through std::apply: an out-of-line apply would take the loop's copy by address, and a loop
+	// whose state copy escapes keeps it in memory, storing and reloading it every sample.
 	if constexpr (declares_step_fields<S>) {
-		std::apply([&](auto... field) { ((to.*field = from.*field), ...); }, S::step_fields);
+		[&]<std::size_t... I>(std::index_sequence<I...>) __attribute__((always_inline)) {
+			((to.*std::get<I>(S::step_fields) = from.*std::get<I>(S::step_fields)), ...);
+		}(std::make_index_sequence<std::tuple_size_v<std::remove_cvref_t<decltype(S::step_fields)>>>{});
 	}
 	else if constexpr (kNamesStepFields<S>) {
-		std::apply([&](auto... field) { (copy_stepped(to.*field, from.*field), ...); }, S::fields);
+		[&]<std::size_t... I>(std::index_sequence<I...>) __attribute__((always_inline)) {
+			(copy_stepped(to.*std::get<I>(S::fields), from.*std::get<I>(S::fields)), ...);
+		}(std::make_index_sequence<std::tuple_size_v<std::remove_cvref_t<decltype(S::fields)>>>{});
 	}
 	else {
 		to = from;
