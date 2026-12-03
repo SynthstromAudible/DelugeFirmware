@@ -587,6 +587,14 @@ Error Sound::readTagFromFileOrError(Deserializer& reader, char const* tagName, P
 				modulatorRetriggerPhase[0] = reader.readTagOrAttributeValueInt();
 				reader.exitTag("retrigPhase");
 			}
+			else if (!strcmp(tagName, "warp")) {
+				analogWarpTypes[0] = stringToWarpType(reader.readTagOrAttributeValue());
+				reader.exitTag("warp");
+			}
+			else if (!strcmp(tagName, "ratio")) {
+				analogWarpRatios[0] = reader.readTagOrAttributeValueInt();
+				reader.exitTag("ratio");
+			}
 			else {
 				reader.exitTag(tagName);
 			}
@@ -614,6 +622,14 @@ Error Sound::readTagFromFileOrError(Deserializer& reader, char const* tagName, P
 			else if (!strcmp(tagName, "retrigPhase")) {
 				modulatorRetriggerPhase[1] = reader.readTagOrAttributeValueInt();
 				reader.exitTag("retrigPhase");
+			}
+			else if (!strcmp(tagName, "warp")) {
+				analogWarpTypes[1] = stringToWarpType(reader.readTagOrAttributeValue());
+				reader.exitTag("warp");
+			}
+			else if (!strcmp(tagName, "ratio")) {
+				analogWarpRatios[1] = reader.readTagOrAttributeValueInt();
+				reader.exitTag("ratio");
 			}
 			else if (!strcmp(tagName, "toModulator1")) {
 				modulator1ToModulator0 = reader.readTagOrAttributeValueInt();
@@ -2614,6 +2630,10 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 	std::span sound_mono{sound_memory, output.size()};
 	std::span sound_stereo{(StereoSample*)sound_memory, output.size()};
 
+	if (synth_mode::usesAnalogOscillators(synthMode) && !voices_.empty()) [[unlikely]] {
+		analogBlock = virtualAnalogBlock(*this);
+	}
+
 	if (!voices_.empty()) {
 
 		// Very often, we'll just apply panning here at the Sound level rather than the Voice level
@@ -3352,6 +3372,7 @@ void Sound::setSynthMode(SynthMode value, Song* song) {
 			break;
 		case SynthMode::SUBTRACTIVE:
 		case SynthMode::RINGMOD:
+		case SynthMode::VIRTUAL_ANALOG: // keeps the mod knobs and filters as they are
 			break;
 		}
 
@@ -3375,6 +3396,16 @@ void Sound::setSynthMode(SynthMode value, Song* song) {
 			// switch the filters off so they don't render unless deliberately enabled
 			lpfMode = FilterMode::OFF;
 			hpfMode = FilterMode::OFF;
+			break;
+		case SynthMode::VIRTUAL_ANALOG:
+			// saw oscillators, each FM'd by its warper at ratio 1.00, through SVF band filters
+			for (Source& source : sources) {
+				source.setOscType(OscType::SAW);
+			}
+			analogWarpTypes.fill(AnalogWarpType::FM);
+			analogWarpRatios.fill(100); // 1.00
+			lpfMode = FilterMode::SVF_BAND;
+			hpfMode = FilterMode::SVF_BAND;
 			break;
 		case SynthMode::SUBTRACTIVE:
 		case SynthMode::RINGMOD:
@@ -3437,6 +3468,7 @@ void Sound::setNumUnison(int32_t newNum, ModelStackWithSoundFlags* modelStack) {
 				bool needsOwnResources = sources[s].oscType == OscType::SAMPLE || sources[s].oscType == OscType::DX7;
 				newPart.active = oldPart.active && !needsOwnResources;
 				newPart.oscPos = oldPart.oscPos;
+				newPart.oscAux = oldPart.oscAux; // a supersaw's side phases, or the virtual analog units
 				newPart.phaseIncrementStoredValue = oldPart.phaseIncrementStoredValue;
 				newPart.carrierFeedback = oldPart.carrierFeedback;
 			}
@@ -4566,6 +4598,11 @@ void Sound::writeToFile(Serializer& writer, bool savingSong, ParamManager* param
 		writer.writeAttribute("transpose", modulatorTranspose[0]);
 		writer.writeAttribute("cents", modulatorCents[0]);
 		writer.writeAttribute("retrigPhase", modulatorRetriggerPhase[0]);
+		if (synth_mode::usesAnalogOscillators(synthMode)) {
+			writer.writeAttribute("warp", warpTypeToString(analogWarpTypes[0]));
+			writer.writeAttribute("ratio",
+			                      warpRatioHundredths(analogWarpRatios[0], modulatorTranspose[0], modulatorCents[0]));
+		}
 		writer.closeTag();
 
 		writer.writeOpeningTagBeginning("modulator2");
@@ -4573,6 +4610,11 @@ void Sound::writeToFile(Serializer& writer, bool savingSong, ParamManager* param
 		writer.writeAttribute("cents", modulatorCents[1]);
 		writer.writeAttribute("retrigPhase", modulatorRetriggerPhase[1]);
 		writer.writeAttribute("toModulator1", modulator1ToModulator0);
+		if (synth_mode::usesAnalogOscillators(synthMode)) {
+			writer.writeAttribute("warp", warpTypeToString(analogWarpTypes[1]));
+			writer.writeAttribute("ratio",
+			                      warpRatioHundredths(analogWarpRatios[1], modulatorTranspose[1], modulatorCents[1]));
+		}
 		writer.closeTag();
 	}
 
