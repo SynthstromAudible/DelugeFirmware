@@ -11,6 +11,7 @@
 #include "gui/l10n/l10n.h"
 #include "gui/ui/load/preset_acquirer.h"
 #include "gui/ui/load_browsers.h"
+#include "gui/ui/shell_host/clip_lookup.h"
 #include "gui/ui/shell_host/session_model.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
@@ -43,10 +44,6 @@ using ::deluge::ui::scenes::bind::EditRefusal;
 
 /// @brief The grid's coarse colour step: an eighth of the hue wheel and a little.
 constexpr float kColourStep = 22.5882352941f;
-
-::Clip* clip_for(project::ClipAddress address) {
-	return currentSong != nullptr ? currentSong->clipForId(address.clip_id) : nullptr;
-}
 
 OutputType output_type_of(project::TrackKind kind) {
 	switch (kind) {
@@ -104,7 +101,7 @@ std::unexpected<EditRefusal> cant_become_audio(EditRefusal why) {
 class HostTrackEdits final : public ::deluge::ui::scenes::bind::TrackEdits {
 public:
 	std::expected<void, EditRefusal> change_type(project::ClipAddress address, project::TrackKind kind) override {
-		::Clip* clip = clip_for(address);
+		::Clip* clip = clip_at(address);
 		if (clip == nullptr) {
 			return std::unexpected{EditRefusal::NothingThere};
 		}
@@ -153,7 +150,7 @@ public:
 	}
 
 	void open_preset_browser(project::ClipAddress address, project::TrackKind kind) override {
-		::Clip* clip = clip_for(address);
+		::Clip* clip = clip_at(address);
 		if (clip == nullptr || clip->type != ClipType::INSTRUMENT) {
 			return;
 		}
@@ -162,7 +159,7 @@ public:
 	}
 
 	void navigate_preset(project::ClipAddress address, int8_t offset) override {
-		::Clip* clip = clip_for(address);
+		::Clip* clip = clip_at(address);
 		if (clip == nullptr) {
 			return;
 		}

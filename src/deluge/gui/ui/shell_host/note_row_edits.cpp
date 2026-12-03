@@ -5,6 +5,7 @@
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "gui/ui/note_edit_seam.h"
+#include "gui/ui/shell_host/clip_lookup.h"
 #include "gui/views/instrument_clip_view.h"
 #include "model/clip/instrument_clip.h"
 #include "model/model_stack.h"
@@ -23,12 +24,6 @@ namespace {
 
 namespace bind = deluge::ui::scenes::bind;
 namespace note_edit = deluge::gui::ui::note_edit;
-
-/// @brief Whether @p clip is the clip the instrument clip view shows, which every row edit acts on.
-[[nodiscard]] bool is_current(project::ClipAddress clip) {
-	const ::Clip* current = currentSong != nullptr ? currentSong->getCurrentClip() : nullptr;
-	return current != nullptr && current->type == ClipType::INSTRUMENT && current->id() == clip.clip_id;
-}
 
 class HostNoteRowEdits final : public bind::NoteRowEdits {
 public:
@@ -76,7 +71,9 @@ public:
 	void mute_pad(project::RowTarget row) override { instrumentClipView.mute_row(row); }
 
 	void scroll_rows(project::ClipAddress clip, int32_t rows) override {
-		if (!is_current(clip)) {
+		// every row edit acts on the instrument clip the view shows
+		const ::Clip* current = current_clip_at(clip);
+		if (current == nullptr || current->type != ClipType::INSTRUMENT) {
 			return;
 		}
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];

@@ -6,6 +6,7 @@
 
 #include "board_config.h"
 #include "definitions_cxx.hpp"
+#include "gui/ui/shell_host/clip_lookup.h"
 #include "gui/views/instrument_clip_view.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
@@ -22,12 +23,6 @@ namespace deluge::gui::shell_host {
 namespace {
 
 namespace bind = deluge::ui::scenes::bind;
-
-/// @return The current clip when @p clip addresses it, else null.
-[[nodiscard]] ::Clip* current_clip_at(project::ClipAddress clip) {
-	::Clip* current = currentSong != nullptr ? currentSong->getCurrentClip() : nullptr;
-	return current != nullptr && current->id() == clip.clip_id ? current : nullptr;
-}
 
 /// @return The current clip when it is an instrument clip, else null.
 [[nodiscard]] ::InstrumentClip* current_instrument_clip() {

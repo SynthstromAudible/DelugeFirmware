@@ -7,6 +7,7 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
+#include "gui/ui/shell_host/clip_lookup.h"
 #include "gui/views/arranger_view.h"
 #include "hid/display/display.h"
 #include "model/action/action_logger.h"
@@ -29,10 +30,6 @@ namespace deluge::gui::shell_host {
 
 namespace {
 
-::Clip* clip_for(project::ClipAddress address) {
-	return currentSong != nullptr ? currentSong->clipForId(address.clip_id) : nullptr;
-}
-
 /// @brief Whether the song records to the arrangement, which refuses a section change (legacy's popup).
 bool refused_while_recording_arrangement() {
 	if (playbackHandler.recording != RecordingMode::ARRANGEMENT) {
@@ -45,25 +42,25 @@ bool refused_while_recording_arrangement() {
 class HostLaunchActions final : public ui::scenes::bind::LaunchActions {
 public:
 	void toggle(project::ClipAddress address, bool immediate) override {
-		if (::Clip* clip = clip_for(address)) {
+		if (::Clip* clip = clip_at(address)) {
 			session.toggleClipStatus(clip, nullptr, immediate, kInternalButtonPressLatency);
 		}
 	}
 
 	void solo(project::ClipAddress address, bool immediate) override {
-		if (::Clip* clip = clip_for(address)) {
+		if (::Clip* clip = clip_at(address)) {
 			session.soloClipAction(clip, immediate, kInternalButtonPressLatency);
 		}
 	}
 
 	void toggle_record_arm(project::ClipAddress address) override {
-		if (::Clip* clip = clip_for(address)) {
+		if (::Clip* clip = clip_at(address)) {
 			clip->armedForRecording = !clip->armedForRecording;
 		}
 	}
 
 	bool arming_view_press(project::ClipAddress address) override {
-		::Clip* clip = clip_for(address);
+		::Clip* clip = clip_at(address);
 		if (clip == nullptr) {
 			return false;
 		}
@@ -107,7 +104,7 @@ public:
 	}
 
 	void cycle_clip_section(project::ClipAddress address) override {
-		::Clip* clip = clip_for(address);
+		::Clip* clip = clip_at(address);
 		if (clip == nullptr || refused_while_recording_arrangement()) {
 			return;
 		}
@@ -156,7 +153,7 @@ public:
 	}
 
 	void set_launch_style(project::ClipAddress address, project::LaunchStyle style) override {
-		if (::Clip* clip = clip_for(address)) {
+		if (::Clip* clip = clip_at(address)) {
 			edits::Context ctx{*currentSong, currentSong->project};
 			edits::SetClipLaunchStyle edit{clip, style};
 			edits::apply(ctx, edit);
@@ -169,7 +166,7 @@ public:
 	}
 
 	void disarm(project::ClipAddress address) override {
-		if (::Clip* clip = clip_for(address)) {
+		if (::Clip* clip = clip_at(address)) {
 			clip->armState = ArmState::OFF;
 		}
 	}
