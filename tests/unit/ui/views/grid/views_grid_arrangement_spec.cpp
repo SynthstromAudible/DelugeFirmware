@@ -31,13 +31,16 @@ describe arrangement_v("ui::views::grid::arrangement", $ {
 		expect_golden(self, "ui/views/grid/arrangement_one_row.state", r.state());
 	});
 
-	it("greys the columns of negative time on every row, under nothing", _ {
+	it("greys the columns of negative time on every row, over any instance covering them", _ {
 		uitest::GridRig r;
 		const std::array spans{InstanceSpan{.head = 2, .end = 5, .colour = kSection}};
 		Arrangement d;
 		d.negative_columns = 2;
 		d.rows[4] = InstanceRow{.spans = spans};
+		const std::array covering{InstanceSpan{.head = 0, .end = 4, .colour = kSection}};
+		d.rows[6] = InstanceRow{.spans = covering};
 		arrangement(r.frame, d);
+		expect(r.grid.at(2, 6)).to_equal(kSection.forBlur().dim(3));
 		for (int32_t y = 0; y < 8; ++y) {
 			expect(r.grid.at(0, y)).to_equal(palette::grey);
 			expect(r.grid.at(1, y)).to_equal(palette::grey);

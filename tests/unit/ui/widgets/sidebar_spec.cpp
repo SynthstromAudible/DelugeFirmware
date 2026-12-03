@@ -254,6 +254,11 @@ describe sidebar("ui::widgets::grid sidebar", $ {
 		                                             .blink_on = true},
 		     RGB{60, 25, 15}},
 		    {"arming, blink off", {.viewing_record_arming = true, .armed_for_recording = true}, palette::black},
+		    {"arming beats solo, blink on",
+		     {.soloing = true, .viewing_record_arming = true, .armed_for_recording = true, .blink_on = true},
+		     RGB{60, 25, 15}},
+		    {"arming beats solo, blink off", {.soloing = true, .viewing_record_arming = true, .armed_for_recording = true},
+		     palette::black},
 		    {"arming view, track not armed", {.muted = true, .viewing_record_arming = true}, palette::muted},
 		    {"armed but not in the arming view", {.armed_for_recording = true, .blink_on = true}, palette::enabled},
 		};
