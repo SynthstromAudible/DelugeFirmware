@@ -185,7 +185,7 @@ describe clip_widgets_legacy("ui::widgets::grid::accidental_row and row_blink ag
 				y = row_y;
 			}
 		}
-		to_be_at_least(expect(y), 0);
+		expect(y).to_be_greater_than(-1);
 		// The lower pitch's note runs over squares 4..7; the upper pitch's starts in square 6 and square 11.
 		add_note_at(clip, hidden->first, 4 * zoom, 4 * zoom, 100);
 		add_note_at(clip, hidden->last, 6 * zoom, 2 * zoom, 60);
@@ -204,8 +204,8 @@ describe clip_widgets_legacy("ui::widgets::grid::accidental_row and row_blink ag
 		note_edit::take(note_edit::Surface::CLIP_GRID);
 		note_edit::take(note_edit::Surface::MENU_NOTE_ROW);
 		const auto [on_root, off_root] = root_and_other_rows(clip);
-		to_be_at_least(expect(on_root), 0);
-		to_be_at_least(expect(off_root), 0);
+		expect(on_root).to_be_greater_than(-1);
+		expect(off_root).to_be_greater_than(-1);
 		for (const int32_t y : {on_root, off_root}) {
 			const int32_t pitch = clip->getYNoteFromYDisplay(y, currentSong);
 			note_edit::select_row(static_cast<uint8_t>(y), deluge::project::ClipId{}, std::nullopt,
