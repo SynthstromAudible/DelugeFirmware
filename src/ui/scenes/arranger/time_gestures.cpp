@@ -399,8 +399,9 @@ void ArrangerScene::advance_blink(uint32_t now_ms) {
 void ArrangerScene::render_grid(widgets::grid::GridFrame& frame) {
 	const views::grid::Arrangement d = present_grid();
 	constexpr gfx::grid::Rect kMain{0, 0, kMainColumns, kRows};
-	views::grid::arrangement(frame, d);
-	const auto paint = [&](widgets::grid::GridFrame& main) { views::grid::arrangement(main, d); };
+	// The sidebar always, the main pads once: under a slide's step, or settled as what the next slide starts from.
+	views::grid::track_sidebar(frame, d.sidebar);
+	const auto paint = [&](widgets::grid::GridFrame& main) { views::grid::arrangement_main(main, d); };
 	if (slides_.step(frame, kMain, paint)) {
 		return;
 	}

@@ -20,4 +20,8 @@ struct Arrangement {
 ///        instance row painted there.
 void arrangement(widgets::grid::GridFrame& f, const Arrangement& d);
 
+/// @brief Paint the main pads of @p f alone: the instance rows and the negative columns (`arrangement` without the
+///        sidebar).
+void arrangement_main(widgets::grid::GridFrame& f, const Arrangement& d);
+
 } // namespace deluge::ui::views::grid
