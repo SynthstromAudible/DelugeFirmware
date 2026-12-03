@@ -17,6 +17,7 @@
 
 #include "file_selector.h"
 #include "definitions_cxx.hpp"
+#include "gui/menu_item/sample/round_robin.h"
 #include "gui/ui/browser/sample_browser.h"
 #include "gui/ui/keyboard/keyboard_screen.h"
 #include "gui/ui/sound_editor.h"
@@ -36,6 +37,7 @@ namespace deluge::gui::menu_item {
 void FileSelector::beginSession(MenuItem* navigatedBackwardFrom) {
 	soundEditor.shouldGoUpOneLevelOnBegin = true;
 	soundEditor.setCurrentSource(sourceId_);
+	sampleBrowser.targetRoundRobinSlot = 0;
 
 	if (getRootUI() == &keyboardScreen && currentUIMode == UI_MODE_AUDITIONING) {
 		keyboardScreen.exitAuditionMode();
@@ -61,8 +63,15 @@ bool FileSelector::isRelevant(ModControllableAudio* modControllable, int32_t whi
 	const Source& source = sound->sources[sourceId_];
 
 	// Browsing can load a sample even when the oscillator currently uses a synth waveform.
-	return synth_mode::allowsSampleOscillators(sound->synthMode)
-	       || (synth_mode::limitsToRingmoddableOscTypes(sound->synthMode) && source.oscType == OscType::WAVETABLE);
+	const bool canBrowse =
+	    synth_mode::allowsSampleOscillators(sound->synthMode)
+	    || (synth_mode::limitsToRingmoddableOscTypes(sound->synthMode) && source.oscType == OscType::WAVETABLE);
+
+	// Once any zone on this oscillator has alternates loaded, loading into slot 1 here would be a
+	// second path to the exact same data as the per-variant File item, so this OSC-level entry steps
+	// aside - for every zone alike, so the menu keeps the same shape whichever zone you're on. See
+	// sample::sourceUsesVariants().
+	return canBrowse && !sample::sourceUsesVariants(sound->sources[sourceId_]);
 }
 MenuPermission FileSelector::checkPermissionToBeginSession(ModControllableAudio* modControllable, int32_t whichThing,
                                                            ::MultiRange** currentRange) {
