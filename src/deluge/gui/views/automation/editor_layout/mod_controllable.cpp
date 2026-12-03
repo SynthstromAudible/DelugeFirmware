@@ -19,7 +19,6 @@
 #include "gui/l10n/l10n.h"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/views/instrument_clip_helpers.h"
-#include "gui/views/instrument_clip_view.h"
 #include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "hid/led/indicator_leds.h"

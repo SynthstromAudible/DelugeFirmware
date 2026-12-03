@@ -666,9 +666,9 @@ struct RecordingRootViews final : RootViews {
 	                                ///< "performance", "song menu"
 	bool takes_shortcuts = false;   ///< what `menu_shortcut_pad` answers
 	void to_session_or_arranger() override { calls.emplace_back("session"); }
-	/// @brief "automation" for CLIP's arm (`AutomationEntry{}`); otherwise "automation" then the entry's departures
-	/// from
-	///        it: "arrangement", "overview", "param <owner kind>:<owner id>/<space>:<id>", "velocity x y".
+	/// @brief "automation" for CLIP's arm (`AutomationEntry{}`); otherwise "automation" then the entry's
+	///        departures from it: "arrangement", "overview", "param <owner kind>:<owner id>/<space>:<id>",
+	///        "velocity x y".
 	void to_automation(deluge::ui::scenes::bind::AutomationEntry entry) override {
 		using Entry = deluge::ui::scenes::bind::AutomationEntry;
 		std::string call = "automation";

@@ -174,7 +174,8 @@ void open_automation_from_clip();
 void open_automation_note_velocity(uint8_t x, uint8_t y);
 /// @brief Whether (@p x, @p y) is the velocity-editor shortcut, which with an audition held opens the automation
 ///        view's note editor on velocity.
-[[nodiscard]] bool velocity_shortcut_at(uint8_t x, uint8_t y);
+///        Takes the int32 a saved shortcut is held in, so a value no pad has is no shortcut.
+[[nodiscard]] bool velocity_shortcut_at(int32_t x, int32_t y);
 /// @brief The automation view's CLIP back to the instrument clip view, as `to_instrument_clip()` opens it.
 void open_instrument_clip();
 /// @brief The kit's selected drum changed while the automation view is the current UI on its params (or overview)

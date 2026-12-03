@@ -10,6 +10,7 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/note_edit_seam.h"
+#include "gui/ui/shell_clock.h"
 #include "project/note_params.h"
 #include "storage/preset_acquisition.h"
 
@@ -23,6 +24,9 @@ class Kit;
 class ModelStackWithNoteRow;
 class ModelStackWithTimelineCounter;
 class NoteRow;
+
+/// @brief How long after the last press a release still counts as a tap: `kShortPressTime` on the shell's clock.
+inline constexpr uint32_t kEditPadTapMs = kShortPressTime / deluge::gui::ui::SampleClockMs::kSamplesPerMs;
 
 namespace deluge::gui::views {
 

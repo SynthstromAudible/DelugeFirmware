@@ -2067,8 +2067,7 @@ ActionResult InstrumentClipView::padAction(int32_t x, int32_t y, int32_t velocit
 		if (velocity && (!isUIModeActive(UI_MODE_AUDITIONING) || !note_edit::row_edited())) {
 			// are we trying to enter the automation view velocity note editor
 			// by pressing audition pad + velocity shortcut?
-			if (isUIModeActive(UI_MODE_AUDITIONING)
-			    && deluge::gui::shell_host::velocity_shortcut_at(static_cast<uint8_t>(x), static_cast<uint8_t>(y))) {
+			if (isUIModeActive(UI_MODE_AUDITIONING) && deluge::gui::shell_host::velocity_shortcut_at(x, y)) {
 				return commandEnterNoteVelocityEditor(x, y);
 			}
 			// otherwise let's check for another shortcut pad action

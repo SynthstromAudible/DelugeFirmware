@@ -61,9 +61,6 @@ class HostNoteWrites;
 class ModelStackWithTimelineCounter;
 class ModelStackWithNoteRow;
 
-/// @brief How long after the last press a release still counts as a tap: `kShortPressTime` on the shell's clock.
-inline constexpr uint32_t kEditPadTapMs = kShortPressTime / deluge::gui::ui::SampleClockMs::kSamplesPerMs;
-
 #define MPE_RECORD_LENGTH_FOR_NOTE_EDITING 3
 #define MPE_RECORD_INTERVAL_TIME (kSampleRate >> 2) // 250ms
 static constexpr const char* PATTERN_FILE_VERSION = "0.0.1";

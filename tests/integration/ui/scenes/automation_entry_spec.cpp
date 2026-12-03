@@ -15,9 +15,17 @@
 #include "gui/views/instrument_clip_helpers.h"
 #include "gui/views/instrument_clip_view.h"
 #include "model/clip/instrument_clip.h"
+#include "model/drum/drum.h"
 #include "model/instrument/kit.h"
 #include "model/note/note_row.h"
+#include "model/output.h"
+#include "model/project_bridge/param_selection.h"
 #include "model/song/song.h"
+#include "modulation/params/param.h"
+#include "modulation/params/param_manager.h"
+#include "modulation/patch/patch_cable_set.h"
+#include "project/owner_plugin.h"
+#include "project/param_address.h"
 
 #include "support/differential/differential.h"
 #include "support/note_edit_rig.h"
@@ -28,6 +36,7 @@
 
 #include <cstdint>
 #include <format>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -87,6 +96,22 @@ Drum* drum_on_row(uint8_t y) {
 ///        not through either view's handlers.
 void select_drum_from_outside(Drum* drum) {
 	deluge::gui::views::clip_set_selected_drum(drum, true, static_cast<Kit*>(getCurrentClip()->output));
+}
+
+/// @brief The current clip's selected param: its table and its target, or "none".
+std::string selection() {
+	const std::optional<deluge::project::PluginParam>& param = getCurrentClip()->selectedParam;
+	if (!param) {
+		return "none";
+	}
+	return std::format("plugin={} space={} id={}", static_cast<int32_t>(param->plugin),
+	                   static_cast<int32_t>(param->target.space), param->target.id.value);
+}
+
+/// @brief The current clip's last selected shortcut pad.
+std::string shortcut() {
+	const Clip* clip = getCurrentClip();
+	return std::format("{},{}", clip->lastSelectedParamShortcutX, clip->lastSelectedParamShortcutY);
 }
 
 /// @brief The automation view's editor as the digest names it: `n` note, `p` param, `o` overview, `-` not the root.
@@ -245,6 +270,134 @@ describe automation_entry_group("scenes::bind RootViews, the clip views' switche
 		          Step::press(ButtonId::Clip, false)});
 		(void)frame_of(run);
 		expect(editor()).to_equal('p');
+	});
+
+	it("opens on the param the address names, from its table: a synth's as the overview's shortcut pad picks it", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.rig.start = ne::Start::AUTOMATION;
+		run.begin({Step::pad(kLpfX, kLpfY, true), Step::pad(kLpfX, kLpfY, false)});
+		const std::string picked = selection();
+		const deluge::project::ParamTarget target = getCurrentClip()->selectedParam->target;
+
+		run.rig.start = ne::Start::CLIP;
+		run.begin();
+		deluge::gui::shell_host::root_views().to_automation(
+		    {.mode = AutomationEntry::Mode::PARAM,
+		     .param = deluge::project::ParamAddress::of(
+		         deluge::project::OwnerId::instrument(getCurrentClip()->output->id().value_or(0)), target)});
+		dispatched();
+
+		expect(picked).to_contain(std::string{"plugin=0 "});
+		expect(editor()).to_equal('p');
+		expect(selection()).to_equal(picked);
+		expect(shortcut()).to_equal(std::format("{},{}", kLpfX, kLpfY));
+	});
+
+	it("opens on a synth's cable depth with the cable's source, read from the instrument's table", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin();
+		PatchCableSet* set = getCurrentClip()->getCurrentParamManager()->getPatchCableSetAllowJibberish();
+		expect(set).not_().to_be_null();
+		if (set == nullptr) {
+			return;
+		}
+		expect(static_cast<int32_t>(set->numPatchCables)).not_().to_equal(0);
+		if (set->numPatchCables == 0) {
+			return;
+		}
+		const PatchCable& cable = set->patchCables[0];
+		const std::optional<deluge::project::PluginParam> depth = deluge::bridge::pluginParamOf(
+		    deluge::modulation::params::Kind::PATCH_CABLE, PatchCableSet::getParamId(cable.destination, cable.from));
+		expect(depth.has_value()).to_be_truthy();
+		if (!depth) {
+			return;
+		}
+		deluge::gui::shell_host::root_views().to_automation(
+		    {.mode = AutomationEntry::Mode::PARAM,
+		     .param = deluge::project::ParamAddress::of(
+		         deluge::project::OwnerId::instrument(getCurrentClip()->output->id().value_or(0)), depth->target)});
+		dispatched();
+
+		expect(editor()).to_equal('p');
+		expect(static_cast<int32_t>(getCurrentClip()->lastSelectedPatchSource))
+		    .to_equal(static_cast<int32_t>(cable.from));
+		expect(static_cast<int32_t>(cable.from)).not_().to_equal(static_cast<int32_t>(PatchSource::NONE));
+	});
+
+	it("opens a kit's own param from the host chain's table, and a kit row's from the instrument's", _ {
+		ne::TwinRun entire{ne::SongKind::KIT_AFFECT_ENTIRE};
+		entire.rig.start = ne::Start::AUTOMATION;
+		entire.begin({Step::pad(kLpfX, kLpfY, true), Step::pad(kLpfX, kLpfY, false)});
+		const std::string kit_picked = selection();
+		const deluge::project::ParamTarget kit_target = getCurrentClip()->selectedParam->target;
+		entire.rig.start = ne::Start::CLIP;
+		entire.begin();
+		deluge::gui::shell_host::root_views().to_automation(
+		    {.mode = AutomationEntry::Mode::PARAM,
+		     .param = deluge::project::ParamAddress::of(
+		         deluge::project::OwnerId::instrument(getCurrentClip()->output->id().value_or(0)), kit_target)});
+		dispatched();
+		expect(kit_picked).to_contain(std::string{"plugin=1 "});
+		expect(editor()).to_equal('p');
+		expect(selection()).to_equal(kit_picked);
+
+		ne::TwinRun row{ne::SongKind::KIT};
+		row.rig.start = ne::Start::AUTOMATION;
+		row.begin({Step::pad(kAudition, 0, true), Step::pad(kAudition, 0, false), Step::pad(kLpfX, kLpfY, true),
+		           Step::pad(kLpfX, kLpfY, false)});
+		const std::string row_picked = selection();
+		const deluge::project::ParamTarget row_target = getCurrentClip()->selectedParam->target;
+		row.rig.start = ne::Start::CLIP;
+		row.begin({Step::pad(kAudition, 0, true), Step::pad(kAudition, 0, false)});
+		deluge::gui::shell_host::root_views().to_automation(
+		    {.mode = AutomationEntry::Mode::PARAM,
+		     .param = deluge::project::ParamAddress::of(
+		         deluge::project::OwnerId::drum(drum_on_row(0)->id().value_or(0)), row_target)});
+		dispatched();
+		expect(row_picked).to_contain(std::string{"plugin=0 "});
+		expect(editor()).to_equal('p');
+		expect(selection()).to_equal(row_picked);
+	});
+
+	it("opens on the overview with the clip's param and shortcut cleared, where CLIP's arm resumes the param", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.rig.start = ne::Start::AUTOMATION;
+		run.begin({Step::pad(kLpfX, kLpfY, true), Step::pad(kLpfX, kLpfY, false), Step::press(ButtonId::Clip, true),
+		           Step::press(ButtonId::Clip, false)});
+		expect(ne::ui_letter(getRootUI())).to_equal('i');
+		expect(selection()).not_().to_equal(std::string{"none"});
+		deluge::gui::shell_host::root_views().to_automation({.mode = AutomationEntry::Mode::OVERVIEW});
+		dispatched();
+
+		expect(editor()).to_equal('o');
+		expect(selection()).to_equal(std::string{"none"});
+		expect(shortcut()).to_equal(std::format("{},{}", kNoSelection, kNoSelection));
+	});
+
+	it("takes a saved shortcut out of any pad's range as no velocity shortcut, as the int32 compare did", _ {
+		using deluge::gui::shell_host::velocity_shortcut_at;
+		expect(velocity_shortcut_at(kShortcutX, kShortcutY)).to_be_true();
+		expect(velocity_shortcut_at(kShortcutX + 256, kShortcutY)).to_be_false();
+		expect(velocity_shortcut_at(kShortcutX - 256, kShortcutY)).to_be_false();
+		expect(velocity_shortcut_at(kShortcutX, kShortcutY + 256)).to_be_false();
+
+		// A song saved with such a shortcut and no param: CLIP opens the overview, not the note editor.
+		for (const int32_t x : {kShortcutX + 256, kShortcutX - 256}) {
+			ne::TwinRun run{ne::SongKind::SYNTH};
+			run.begin();
+			getCurrentClip()->selectedParam.reset();
+			getCurrentClip()->lastSelectedParamShortcutX = x;
+			getCurrentClip()->lastSelectedParamShortcutY = kShortcutY;
+			run.feed({Step::press(ButtonId::Clip, true), Step::press(ButtonId::Clip, false)});
+			expect(editor()).to_equal('o');
+		}
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin();
+		getCurrentClip()->selectedParam.reset();
+		getCurrentClip()->lastSelectedParamShortcutX = kShortcutX;
+		getCurrentClip()->lastSelectedParamShortcutY = kShortcutY;
+		run.feed({Step::press(ButtonId::Clip, true), Step::press(ButtonId::Clip, false)});
+		expect(editor()).to_equal('n');
 	});
 
 	it("records each entry's departures from CLIP's arm on the recording fake", _ {

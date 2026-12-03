@@ -547,6 +547,35 @@ std::vector<LedgerCase> cases() {
 		    Steps{}.pad(kAudition, 0).pad(kMute, 1).pad(kMute, 1).pad(kAudition, 2).tap(ButtonId::Clip), S::AUTOMATION);
 	}
 
+	// CLIP between the two views, each way, the automation view resuming as it was left: on a param (the shortcut
+	// pad on its overview), in its note editor (the velocity shortcut), and the velocity shortcut taken from the clip
+	// view while the automation view was last left on a param, which drops the param for the note editor.
+	for (const K k : {K::SYNTH, K::KIT}) {
+		const std::string n = k == K::KIT ? "kit" : "synth";
+		const Rows r = rows_of(k);
+		add("clip_resume_param " + n, G::ENTRY, k,
+		    Steps{}.pad(kLpfX, kLpfY).tap(ButtonId::Clip).tap(ButtonId::Clip).tap(ButtonId::Clip), S::AUTOMATION);
+		add("clip_resume_note_editor " + n, G::ENTRY, k,
+		    Steps{}
+		        .down(kAudition, r.r1)
+		        .pad(kShortcutX, kShortcutY)
+		        .up(kAudition, r.r1)
+		        .tap(ButtonId::Clip)
+		        .tap(ButtonId::Clip)
+		        .tap(ButtonId::Clip),
+		    S::AUTOMATION);
+		add("velocity_shortcut_over_left_param " + n, G::ENTRY, k,
+		    Steps{}
+		        .pad(kLpfX, kLpfY)
+		        .tap(ButtonId::Clip)
+		        .down(kAudition, r.r1)
+		        .pad(kShortcutX, kShortcutY)
+		        .up(kAudition, r.r1)
+		        .tap(ButtonId::Clip)
+		        .tap(ButtonId::Clip),
+		    S::AUTOMATION);
+	}
+
 	// Into each clip kind and out again, from the session's rows and grid and from the arranger: the store rows are
 	// recorded at every frame (what a clip's transition frame is compared with), the animations run out across the
 	// waits.

@@ -206,8 +206,8 @@ void open_automation_note_velocity(uint8_t x, uint8_t y) {
 	                 .velocity_shortcut = deluge::ui::scenes::bind::ShortcutPad{.x = x, .y = y}});
 }
 
-bool velocity_shortcut_at(uint8_t x, uint8_t y) {
-	return deluge::ui::scenes::bind::ShortcutPad{.x = x, .y = y} == kVelocityShortcut;
+bool velocity_shortcut_at(int32_t x, int32_t y) {
+	return x == kVelocityShortcut.x && y == kVelocityShortcut.y;
 }
 
 void open_instrument_clip() {

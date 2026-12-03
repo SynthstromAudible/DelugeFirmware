@@ -19,7 +19,6 @@
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/views/automation/editor_layout/note/velocity.h"
 #include "gui/views/instrument_clip_helpers.h"
-#include "gui/views/instrument_clip_view.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/project_bridge/row_stack.h"

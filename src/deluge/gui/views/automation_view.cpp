@@ -1706,7 +1706,7 @@ ActionResult AutomationView::handleEditPadAction(ModelStackWithAutoParam* modelS
 	// potentially enter or refresh note velocity editor if you're in an instrument clip, holding audition pad and
 	// pressing PatchSource::Velocity shortcut
 	if (velocity && !onArrangerView && clip->type == ClipType::INSTRUMENT && isUIModeActive(UI_MODE_AUDITIONING)
-	    && deluge::gui::shell_host::velocity_shortcut_at(static_cast<uint8_t>(x), static_cast<uint8_t>(y))) {
+	    && deluge::gui::shell_host::velocity_shortcut_at(x, y)) {
 		// don't enter if we're in a kit with affect entire enabled
 		if (!(outputType == OutputType::KIT && getAffectEntire())) {
 			// Automation edits store physical pad rows, which note-editor releases cannot match.
@@ -3233,8 +3233,8 @@ void AutomationView::setAutomationParamType() {
 	AutomationParamType type = AutomationParamType::PER_SOUND;
 	if (!onArrangerView && !inAutomationEditor()) {
 		Clip* clip = getCurrentClip();
-		if (deluge::gui::shell_host::velocity_shortcut_at(static_cast<uint8_t>(clip->lastSelectedParamShortcutX),
-		                                                  static_cast<uint8_t>(clip->lastSelectedParamShortcutY))) {
+		if (deluge::gui::shell_host::velocity_shortcut_at(clip->lastSelectedParamShortcutX,
+		                                                  clip->lastSelectedParamShortcutY)) {
 			type = AutomationParamType::NOTE_VELOCITY;
 		}
 	}
