@@ -20,6 +20,7 @@
 #include "instruments/float/codec.h"
 #include "instruments/float/engine_row.h"
 #include "instruments/float/generation.h"
+#include "instruments/float/matrix.h"
 #include "instruments/float/notes.h"
 #include "instruments/float/state.h"
 #include "plugin/instrument.h"
@@ -68,8 +69,8 @@ public:
 		return decode_state<Rows...>(value, out);
 	}
 
-	/// @return Layer 0's params: its row's (the first row's), then its level and pan. Another layer's are the same ids
-	/// plus `layer << kLayerShift`.
+	/// @return Layer 0's params: its row's (the first row's), then its own (kLayerParams: level, pan, depth slots,
+	/// macros, LFO rates). Another layer's are the same ids plus `layer << kLayerShift`.
 	static std::span<const plugin::FloatParam> params() {
 		// Built once from the rows' tables, which are not constexpr.
 		static const auto published = [] { // NOLINT(bugprone-dynamic-static-initializers)
@@ -78,14 +79,9 @@ public:
 			for (const plugin::FloatParam& row : First::params()) {
 				p.params[p.count++] = row;
 			}
-			p.params[p.count++] = plugin::FloatParam{
-			    .id = plugin::ParamId{kLevelParam}, .name = "level", .min = 0.f, .max = 1.f, .default_value = 1.f};
-			p.params[p.count++] = plugin::FloatParam{.id = plugin::ParamId{kPanParam},
-			                                         .name = "pan",
-			                                         .min = -1.f,
-			                                         .max = 1.f,
-			                                         .default_value = 0.f,
-			                                         .flags = plugin::ParamFlag::CENTRED};
+			for (const plugin::FloatParam& own : kLayerParams) {
+				p.params[p.count++] = own;
+			}
 			return p;
 		}();
 		return {published.params.data(), published.count};
@@ -105,11 +101,8 @@ public:
 		if (layer >= kMaxLayers) {
 			return 0.f;
 		}
-		if (local == kLevelParam) {
-			return shown_level_[layer].load(std::memory_order_relaxed);
-		}
-		if (local == kPanParam) {
-			return shown_pan_[layer].load(std::memory_order_relaxed);
+		if (layer_param(local)) {
+			return shown_own_[layer][local - kLevelParam].load(std::memory_order_relaxed);
 		}
 		return local < kMaxRowParams ? shown_[layer][local].load(std::memory_order_relaxed) : 0.f;
 	}
@@ -321,7 +314,7 @@ private:
 		return best;
 	}
 	struct Published {
-		std::array<plugin::FloatParam, kMaxRowParams + 2> params{};
+		std::array<plugin::FloatParam, kMaxRowParams + kLayerParamCount> params{};
 		std::size_t count = 0;
 	};
 
@@ -331,10 +324,10 @@ private:
 		for (std::size_t l = 0; l < kMaxLayers; ++l) {
 			reset_layer_values<First>(l);
 			values_row_[l] = 0;
-			values_.level[l] = 1.f;
-			values_.pan[l] = 0.f;
-			shown_level_[l].store(1.f, std::memory_order_relaxed);
-			shown_pan_[l].store(0.f, std::memory_order_relaxed);
+			for (std::size_t k = 0; k < kLayerParamCount; ++k) {
+				values_.own[l][k] = kLayerParams[k].default_value;
+				shown_own_[l][k].store(kLayerParams[k].default_value, std::memory_order_relaxed);
+			}
 		}
 	}
 	template <class R>
@@ -476,14 +469,11 @@ private:
 		if (layer >= kMaxLayers) {
 			return;
 		}
-		if (local == kLevelParam) {
-			values_.level[layer] = e.value;
-			shown_level_[layer].store(e.value, std::memory_order_relaxed);
-			return;
-		}
-		if (local == kPanParam) {
-			values_.pan[layer] = std::clamp(e.value, -1.f, 1.f);
-			shown_pan_[layer].store(values_.pan[layer], std::memory_order_relaxed);
+		if (layer_param(local)) {
+			const plugin::FloatParam& p = kLayerParams[local - kLevelParam];
+			const float v = std::clamp(e.value, p.min, p.max);
+			values_.own[layer][local - kLevelParam] = v;
+			shown_own_[layer][local - kLevelParam].store(v, std::memory_order_relaxed);
 			return;
 		}
 		if (local >= kMaxRowParams) {
@@ -564,8 +554,8 @@ private:
 			}
 			run.rebuild_if_dirty(g.state.layers[l], values_.row[l], context_);
 			const std::span<const float> values{values_.row[l]};
-			const float level = values_.level[l];
-			const float pan = values_.pan[l];
+			const float level = values_.own[l][0];
+			const float pan = values_.own[l][1];
 			const synth::fp::StereoGain gain{.left = level * std::min(1.f, 1.f - pan),
 			                                 .right = level * std::min(1.f, 1.f + pan)};
 			run.render(n, values, context_, notes_, gain, out.left, out.right);
@@ -605,9 +595,8 @@ private:
 	NoteMap notes_;
 	LayerValues values_{};                     ///< The params' values (audio tier).
 	std::array<int, kMaxLayers> values_row_{}; ///< The row whose params each layer's values hold.
-	std::array<std::array<std::atomic<float>, kMaxRowParams>, kMaxLayers> shown_{}; ///< The same, for value().
-	std::array<std::atomic<float>, kMaxLayers> shown_level_{};
-	std::array<std::atomic<float>, kMaxLayers> shown_pan_{};
+	std::array<std::array<std::atomic<float>, kMaxRowParams>, kMaxLayers> shown_{};        ///< The same, for value().
+	std::array<std::array<std::atomic<float>, kLayerParamCount>, kMaxLayers> shown_own_{}; ///< For value().
 	plugin::NoteEnds<64>* ends_ = nullptr; ///< This block's NoteEnds, while it renders.
 };
 

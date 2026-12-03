@@ -42,9 +42,8 @@ namespace deluge::instruments::fp {
 
 /// @brief The params' values the audio tier reads.
 struct LayerValues {
-	std::array<std::array<float, kMaxRowParams>, kMaxLayers> row{}; ///< Each layer's row params, by id.
-	std::array<float, kMaxLayers> level{};                          ///< Each layer's level, 0 to 1.
-	std::array<float, kMaxLayers> pan{};                            ///< Each layer's pan, −1 to 1.
+	std::array<std::array<float, kMaxRowParams>, kMaxLayers> row{};    ///< Each layer's row params, by id.
+	std::array<std::array<float, kLayerParamCount>, kMaxLayers> own{}; ///< Each layer's own (kLayerParams' order).
 };
 
 /// @brief Where a generation is in its life.

@@ -13,6 +13,8 @@
 #include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
+#include <string>
+#include <string_view>
 #include <vector>
 
 namespace {
@@ -487,6 +489,104 @@ describe float_instrument("the float instrument", ${
 		expect(back.layers[0].keys == st.layers[0].keys).to_equal(true);
 		expect(back.layers[0].velocities == st.layers[0].velocities).to_equal(true);
 		expect(back.layers[0].wavetables[1].view()).to_equal(std::string_view{"WT/BASIC.wav"});
+	});
+
+	it("gives a new layer velocity onto its level and Deluge-like LFOs", _ {
+		const Direct::State st;
+		expect(st.layers[0].cable_count).to_equal(uint8_t{1});
+		expect(st.layers[0].cables[0] == kVelocityCable).to_equal(true);
+		expect(st.layers[0].lfos == kDefaultLfos).to_equal(true);
+		expect(static_cast<int>(st.layers[0].lfos[0].scope)).to_equal(static_cast<int>(deluge::plugin::ModScope::LAYER));
+		expect(static_cast<int>(st.layers[0].lfos[1].scope)).to_equal(static_cast<int>(deluge::plugin::ModScope::PART));
+		expect(kLayerParams[2].default_value).to_equal(-1.f); // depth slot 1, the velocity cable's
+	});
+
+	it("round-trips a layer's cables and LFOs by name", _ {
+		namespace mf = deluge::synth::matrix_float;
+		Direct::State st = state_of(routed_sound());
+		const uint16_t cutoff = static_cast<uint16_t>(WarpParam::CUTOFF);
+		st.layers[0].cables[1] = {.source = mf::Source::LFO_1, .target = cutoff, .slot = 2,
+		                          .polarity = mf::Polarity::UNIPOLAR, .invert = true, .curve = 0.5f};
+		st.layers[0].cables[2] = {.source = mf::Source::MACRO_1, .to_depth = true, .target = 2, .slot = 3};
+		st.layers[0].cable_count = 3;
+		st.layers[0].lfos[0] = {.scope = deluge::plugin::ModScope::LAYER, .sync = mf::LfoSync::D8,
+		                        .feel = mf::LfoFeel::TRIPLET, .shape = mf::LfoShape::WARBLER, .phase = 0.25f};
+		const auto value = Direct::encode(st, {});
+		Direct::State back;
+		back.layers[0].cable_count = 0;
+		expect(Direct::decode(value, back, {}).has_value()).to_equal(true);
+		expect(back.layers[0].cable_count).to_equal(uint8_t{3});
+		for (std::size_t c = 0; c < 3; ++c) {
+			expect(back.layers[0].cables[c] == st.layers[0].cables[c]).to_equal(true);
+		}
+		expect(back.layers[0].lfos == st.layers[0].lfos).to_equal(true);
+		expect(deluge::serialization::first_difference(Direct::encode(back, {}), value)).to_equal(std::string{});
+	});
+
+	it("refuses cables it cannot name or the matrix refuses", _ {
+		namespace mf = deluge::synth::matrix_float;
+		using deluge::serialization::Value;
+		const auto cable = [](std::string_view source, std::string_view target, std::string_view slot) {
+			auto v = Value::makeMap();
+			v.set("source", Value::makeScalar(std::string{source}));
+			v.set("target", Value::makeScalar(std::string{target}));
+			v.set("slot", Value::makeScalar(std::string{slot}));
+			return v;
+		};
+		const auto takes = [&](std::vector<Value> cables) {
+			auto list = Value::makeArray();
+			for (auto& c : cables) {
+				list.append(std::move(c));
+			}
+			Direct::State::Layer layer;
+			layer.engine = routed_sound();
+			if (!decode_cables<WarpRow>(list, layer)) {
+				return false;
+			}
+			mf::Program program;
+			return compile_layer<WarpRow>(layer, program) == mf::CompileError::NONE;
+		};
+		expect(takes({cable("lfo1", "cutoff", "depth1")})).to_equal(true);
+		expect(takes({cable("nope", "cutoff", "depth1")})).to_equal(false);
+		expect(takes({cable("lfo1", "nope", "depth1")})).to_equal(false);
+		expect(takes({cable("lfo1", "cutoff", "depth17")})).to_equal(false);
+		expect(takes({cable("lfo1", "cutoff", "depth1"), cable("macro1", "depth1", "depth2"),
+		              cable("macro2", "depth2", "depth3")}))
+		    .to_equal(false); // a depth cable on a depth cable
+		expect(takes({cable("velocity", "lfo1Rate", "depth1")})).to_equal(false); // the note's source on a layer rate
+		expect(takes({cable("lfo2", "lfo1Rate", "depth1")})).to_equal(false);     // a part LFO on a layer rate
+		expect(takes({cable("macro1", "lfo1Rate", "depth1")})).to_equal(true);
+		expect(takes({cable("velocity", "lfo2Rate", "depth1")})).to_equal(true); // LFO 2 is a part LFO
+		// A whole state with a bad cable is refused
+		Direct::State st = state_of(routed_sound());
+		st.layers[0].cables[0] = {.source = mf::Source::VELOCITY, .target = static_cast<uint16_t>(kLfoRateParam), .slot = 0};
+		Direct::State back;
+		expect(Direct::decode(Direct::encode(st, {}), back, {}).has_value()).to_equal(false);
+	});
+
+	it("publishes each layer's own params with their spaces and scopes", _ {
+		const auto params = Direct::params();
+		std::size_t found = 0;
+		for (const auto& p : params) {
+			if (p.id.value >= kLevelParam && p.id.value < kLevelParam + kLayerParamCount) {
+				++found;
+			}
+			if (p.id.value == kLevelParam) {
+				expect(static_cast<int>(p.space)).to_equal(static_cast<int>(deluge::plugin::ModSpace::LEVEL));
+			}
+			if (p.id.value == kDepthParam + 15) {
+				expect(p.name).to_equal(std::string_view{"depth16"});
+				expect(static_cast<int>(p.scope)).to_equal(static_cast<int>(deluge::plugin::ModScope::LAYER));
+			}
+			if (p.id.value == kLfoRateParam + 1) {
+				expect(p.default_value).to_equal(5.f);
+				expect(static_cast<int>(p.space)).to_equal(static_cast<int>(deluge::plugin::ModSpace::LOG));
+			}
+		}
+		expect(found).to_equal(kLayerParamCount);
+		Direct inst;
+		expect(inst.value(deluge::plugin::ParamId{kMacroParam + 2})).to_equal(0.f);
+		expect(inst.value(deluge::plugin::ParamId{kDepthParam})).to_equal(-1.f);
 	});
 });
 // clang-format on

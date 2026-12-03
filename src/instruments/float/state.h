@@ -19,6 +19,8 @@
 
 #include "plugin/types/param.h"
 #include "plugin/types/voice_priority.h"
+#include "synth/matrix_float/descriptors.h"
+#include "synth/matrix_float/lfo.h"
 
 #include <array>
 #include <cstddef>
@@ -38,6 +40,30 @@ inline constexpr std::size_t kPathLength = 64;   ///< A resource path's longest 
 inline constexpr uint32_t kLayerShift = 16;      ///< A layer's params are its row's ids plus layer << kLayerShift.
 inline constexpr uint32_t kLevelParam = 0x100;   ///< A layer's level, 0 to 1 (plus layer << kLayerShift).
 inline constexpr uint32_t kPanParam = 0x101;     ///< A layer's pan, −1 to 1 (plus layer << kLayerShift).
+inline constexpr uint32_t kDepthParam = 0x102;   ///< A layer's 16 depth slots, −1 to 1 (plus slot, plus the layer's).
+inline constexpr uint32_t kMacroParam = 0x112;   ///< A layer's 4 macros, 0 to 1 (plus macro, plus the layer's).
+inline constexpr uint32_t kLfoRateParam = 0x116; ///< A layer's 4 LFO rates in Hz (plus LFO, plus the layer's).
+inline constexpr std::size_t kLayerParamCount = 26; ///< A layer's own params: level, pan, slots, macros, LFO rates.
+
+/// @brief A new layer's cable: velocity onto its level, inverted on depth slot 1 (−1 by default), so level = base ·
+/// velocity².
+inline constexpr synth::matrix_float::Cable kVelocityCable{.source = synth::matrix_float::Source::VELOCITY,
+                                                           .target = static_cast<uint16_t>(kLevelParam),
+                                                           .slot = 0,
+                                                           .invert = true};
+
+/// @brief A new layer's LFOs: 1 and 3 one for the layer, free-running sines; 2 and 4 one per part, restarted by
+/// its note, triangles.
+inline constexpr std::array<synth::matrix_float::LfoSettings, 4> kDefaultLfos{{
+    {.scope = plugin::ModScope::LAYER},
+    {.scope = plugin::ModScope::PART,
+     .trigger = synth::matrix_float::LfoTrigger::NOTE,
+     .shape = synth::matrix_float::LfoShape::TRIANGLE},
+    {.scope = plugin::ModScope::LAYER},
+    {.scope = plugin::ModScope::PART,
+     .trigger = synth::matrix_float::LfoTrigger::NOTE,
+     .shape = synth::matrix_float::LfoShape::TRIANGLE},
+}};
 
 /// @brief The keys a layer plays, inclusive.
 struct KeyRange {
@@ -78,6 +104,10 @@ struct State {
 		VelocityRange velocities{};
 		uint8_t polyphony = 8;            ///< Voices, 1 to kMaxPolyphony.
 		std::array<Path, 2> wavetables{}; ///< Each oscillator's table, where its row reads one.
+		/// Its mod matrix's cables, the first cable_count: velocity onto level, for a new layer.
+		std::array<synth::matrix_float::Cable, synth::matrix_float::kMaxCables> cables{kVelocityCable};
+		uint8_t cable_count = 1;
+		std::array<synth::matrix_float::LfoSettings, 4> lfos = kDefaultLfos; ///< Its LFOs' kinds.
 	};
 	std::array<Layer, kMaxLayers> layers{};
 	uint8_t layer_count = 1; ///< 1 to kMaxLayers.

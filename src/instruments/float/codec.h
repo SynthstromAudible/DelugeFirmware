@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "instruments/float/matrix.h"
 #include "instruments/float/state.h"
 #include "plugin/plugin.h"
 #include "plugin/types/voice_priority.h"
@@ -36,7 +37,8 @@
 
 /// @file
 /// @brief The float instrument's state as a value: `{"layers": [{"engine": <row name>, <row name>: <its sound>,
-/// "keys": [lo, hi], "velocities": [lo, hi], "polyphony": n, "wavetables": [path, path]}], "priority": n}`.
+/// "keys": [lo, hi], "velocities": [lo, hi], "polyphony": n, "wavetables": [path, path], "cables": [...],
+/// "lfos": [...]}], "priority": n}` (cables and LFOs as matrix.h writes them).
 namespace deluge::instruments::fp {
 
 namespace detail {
@@ -76,7 +78,8 @@ template <class... Rows>
 		    [&]<class Sound>(const Sound& sound) {
 			    std::ignore = ((std::same_as<Sound, typename Rows::Sound>
 			                        ? (v.set("engine", serialization::Value::makeScalar(std::string{Rows::kName})),
-			                           v.set(std::string{Rows::kName}, Rows::encode_sound(sound)), true)
+			                           v.set(std::string{Rows::kName}, Rows::encode_sound(sound)),
+			                           v.set("cables", encode_cables<Rows>(layer)), true)
 			                        : false)
 			                   || ...);
 		    },
@@ -89,6 +92,7 @@ template <class... Rows>
 			tables.append(serialization::Value::makeScalar(std::string{p.view()}));
 		}
 		v.set("wavetables", std::move(tables));
+		v.set("lfos", encode_lfos(layer));
 		layers.append(std::move(v));
 	}
 	out.set("layers", std::move(layers));
@@ -96,9 +100,10 @@ template <class... Rows>
 	return out;
 }
 
-/// @brief Reads one layer's value @p v into @p layer, keeping what it lacks.
+/// @brief Reads one layer's value @p v into @p layer, keeping what it lacks. @return false on cables or LFOs it
+/// cannot take (a name it does not know, or routings the matrix refuses).
 template <class... Rows, class Layer>
-void decode_layer(const serialization::Value& v, Layer& layer) {
+[[nodiscard]] bool decode_layer(const serialization::Value& v, Layer& layer) {
 	if (const std::string* engine = serialization::text_of(v.find("engine"))) {
 		std::ignore = ((*engine == Rows::kName
 		                    ? (
@@ -131,6 +136,18 @@ void decode_layer(const serialization::Value& v, Layer& layer) {
 			}
 		}
 	}
+	if (const serialization::Value* lfos = v.find("lfos"); lfos != nullptr && !decode_lfos(*lfos, layer)) {
+		return false;
+	}
+	bool ok = true;
+	with_layer_row<Rows...>(layer, [&]<class R> {
+		if (const serialization::Value* cables = v.find("cables"); cables != nullptr) {
+			ok = decode_cables<R>(*cables, layer);
+		}
+		mf::Program program;
+		ok = ok && compile_layer<R>(layer, program) == mf::CompileError::NONE;
+	});
+	return ok;
 }
 
 /// @brief Reads @p value into @p out, keeping what it lacks.
@@ -147,7 +164,9 @@ template <class... Rows>
 			if (!v.isMap()) {
 				return std::unexpected(plugin::StateError::NOT_A_MAP);
 			}
-			decode_layer<Rows...>(v, out.layers[l]);
+			if (!decode_layer<Rows...>(v, out.layers[l])) {
+				return std::unexpected(plugin::StateError::BAD_VALUE);
+			}
 		}
 		out.layer_count = static_cast<uint8_t>(std::max<std::size_t>(n, 1));
 	}
