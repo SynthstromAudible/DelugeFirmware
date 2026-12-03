@@ -264,7 +264,7 @@ struct FakeArrangementRows final : bind::ArrangementRows {
 	int32_t length_ticks = 0;
 	uint32_t zoom_limit = 0;
 	bind::ArrangementNavigation nav{};
-	std::array<std::optional<project::TrackId>, 8> rows{};
+	std::array<std::optional<project::TrackId>, bind::kArrangementRowsOnScreen> rows{};
 	bool soloing = false;
 	bool vu = false;
 
@@ -285,7 +285,10 @@ struct FakeArrangementRows final : bind::ArrangementRows {
 	[[nodiscard]] int32_t length() const override { return length_ticks; }
 	[[nodiscard]] uint32_t max_zoom() const override { return zoom_limit; }
 	[[nodiscard]] bind::ArrangementNavigation navigation() const override { return nav; }
-	[[nodiscard]] std::array<std::optional<project::TrackId>, 8> rows_on_screen() const override { return rows; }
+	[[nodiscard]] std::array<std::optional<project::TrackId>, bind::kArrangementRowsOnScreen>
+	rows_on_screen() const override {
+		return rows;
+	}
 	[[nodiscard]] bool any_soloing() const override { return soloing; }
 	[[nodiscard]] bool vu_meter() const override { return vu; }
 };

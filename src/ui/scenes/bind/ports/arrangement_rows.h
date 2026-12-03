@@ -9,12 +9,16 @@
 #include "project/track_kind.h"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
 
 namespace deluge::ui::scenes::bind {
+
+/// @brief The arranger's pad rows, one track each.
+inline constexpr size_t kArrangementRowsOnScreen = 8;
 
 /// @brief One of the song's tracks as the arrangement shows it.
 struct ArrangementTrack {
@@ -77,7 +81,8 @@ public:
 	[[nodiscard]] virtual uint32_t max_zoom() const = 0;
 	[[nodiscard]] virtual ArrangementNavigation navigation() const = 0;
 	/// @brief The sidebar's rows at the vertical scroll: each row's track, none past the last.
-	[[nodiscard]] virtual std::array<std::optional<project::TrackId>, 8> rows_on_screen() const = 0;
+	[[nodiscard]] virtual std::array<std::optional<project::TrackId>, kArrangementRowsOnScreen>
+	rows_on_screen() const = 0;
 	/// @brief Whether any track solos in the arrangement (the others' status pads dull).
 	[[nodiscard]] virtual bool any_soloing() const = 0;
 	/// @brief Whether the sidebar shows the VU meter.

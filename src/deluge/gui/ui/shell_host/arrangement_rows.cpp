@@ -128,9 +128,10 @@ public:
 		        .y_scroll = persistent.arrangementYScroll};
 	}
 
-	[[nodiscard]] std::array<std::optional<project::TrackId>, 8> rows_on_screen() const override {
-		static_assert(kDisplayHeight == 8);
-		std::array<std::optional<project::TrackId>, 8> rows{};
+	[[nodiscard]] std::array<std::optional<project::TrackId>, bind::kArrangementRowsOnScreen>
+	rows_on_screen() const override {
+		static_assert(bind::kArrangementRowsOnScreen == kDisplayHeight);
+		std::array<std::optional<project::TrackId>, bind::kArrangementRowsOnScreen> rows{};
 		if (currentSong == nullptr) {
 			return rows;
 		}
