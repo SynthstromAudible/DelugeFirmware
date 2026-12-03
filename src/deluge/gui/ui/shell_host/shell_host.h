@@ -336,9 +336,8 @@ void point_knobs_at_track(project::TrackId track);
 /// @brief The arrangement scrolled to @p x_scroll ticks, zoomed to @p x_zoom ticks a column and scrolled vertically to
 ///        @p y_scroll; the arranger's rows follow a changed y scroll.
 void set_arrangement_navigation(int32_t x_scroll, uint32_t x_zoom, int32_t y_scroll);
-/// @brief The arrangement's navigation written as `set_arrangement_navigation` writes it, the arranger's rows left as
-///        they are drawn: a track replaced by a new audio track at the head of the song's order scrolls one row to
-///        keep the others still, and its row shows the new track until the rows are next filled, as main shows it.
+/// @brief The arrangement's navigation written as `set_arrangement_navigation` writes it; the arranger's
+///        `outputsOnScreen` is not refilled, whatever the y scroll does.
 void set_arrangement_navigation_keeping_rows(int32_t x_scroll, uint32_t x_zoom, int32_t y_scroll);
 /// @brief The arrangement's follow mode set to @p on, its LED lit to match; on, the screen follows the cursor now
 ///        when the cursor is on it, off, it stops following.

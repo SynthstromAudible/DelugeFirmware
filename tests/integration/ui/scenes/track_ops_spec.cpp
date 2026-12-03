@@ -92,6 +92,15 @@ private:
 	static std::string id(TrackId t) { return std::to_string(std::to_underlying(t)); }
 };
 
+/// @brief A TrackOps over @p tracks alone.
+TrackOps ops_over(RecordingTracks& tracks) {
+	static bind::Ports ports{};
+	ports.track_edits = &tracks;
+	TrackOps ops;
+	ops.set_ports(&ports);
+	return ops;
+}
+
 } // namespace
 
 // clang-format off
@@ -146,26 +155,42 @@ describe track_ops("scenes/session the host's TrackEdits and TrackOps", $ {
 		    .to_equal(std::vector<std::string>{"type 4 1", "browser 4 1", "type 4 2", "preset 4 -1", "colour 9 2"});
 	});
 
-	it("sends a held track's type button to its type or the browser, returns the refusal, and SELECT to its preset", _ {
+	it("passes back a held track's KIT refusal", _ {
 		RecordingTracks recording;
-		bind::Ports ports{};
-		ports.track_edits = &recording;
-		TrackOps ops;
-		ops.set_ports(&ports);
-		const TrackId t{7};
+		TrackOps ops = ops_over(recording);
 		recording.track_type_refusal = EditRefusal::NotEmpty;
-		const std::optional<EditRefusal> refused = ops.type_button(t, TrackKind::KIT, false);
-		expect(refused.has_value()).to_equal(true);
+		const std::optional<EditRefusal> refused = ops.type_button(TrackId{7}, TrackKind::KIT, false);
 		expect(static_cast<int>(refused.value_or(EditRefusal::Pending))).to_equal(static_cast<int>(EditRefusal::NotEmpty));
+		expect(recording.calls).to_equal(std::vector<std::string>{"track type 7 1"});
+	});
+
+	it("counts a held track's type still acquiring its preset as no refusal", _ {
+		RecordingTracks recording;
+		TrackOps ops = ops_over(recording);
 		recording.track_type_refusal = EditRefusal::Pending;
-		expect(ops.type_button(t, TrackKind::SYNTH, false).has_value()).to_equal(false);
-		recording.track_type_refusal.reset();
-		expect(ops.type_button(t, TrackKind::SYNTH, true).has_value()).to_equal(false);
-		expect(ops.type_button(t, TrackKind::MIDI_OUT, true).has_value()).to_equal(false);
-		expect(ops.select_turn(t, -1)).to_equal(true);
-		expect(recording.calls)
-		    .to_equal(std::vector<std::string>{"track type 7 1", "track type 7 0", "track browser 7 0",
-		                                       "track type 7 2", "track preset 7 -1"});
+		expect(ops.type_button(TrackId{7}, TrackKind::SYNTH, false).has_value()).to_equal(false);
+		expect(recording.calls).to_equal(std::vector<std::string>{"track type 7 0"});
+	});
+
+	it("opens the preset browser on a held track for LOAD with SYNTH", _ {
+		RecordingTracks recording;
+		TrackOps ops = ops_over(recording);
+		expect(ops.type_button(TrackId{7}, TrackKind::SYNTH, true).has_value()).to_equal(false);
+		expect(recording.calls).to_equal(std::vector<std::string>{"track browser 7 0"});
+	});
+
+	it("changes a held track's type for LOAD with MIDI", _ {
+		RecordingTracks recording;
+		TrackOps ops = ops_over(recording);
+		expect(ops.type_button(TrackId{7}, TrackKind::MIDI_OUT, true).has_value()).to_equal(false);
+		expect(recording.calls).to_equal(std::vector<std::string>{"track type 7 2"});
+	});
+
+	it("steps a held track's preset for a SELECT turn", _ {
+		RecordingTracks recording;
+		TrackOps ops = ops_over(recording);
+		expect(ops.select_turn(TrackId{7}, -1)).to_equal(true);
+		expect(recording.calls).to_equal(std::vector<std::string>{"track preset 7 -1"});
 	});
 
 	it("records the track-addressed members through the port, as a lane's spec reads them", _ {
