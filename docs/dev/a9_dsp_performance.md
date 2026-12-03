@@ -1170,6 +1170,24 @@ to +4.4 %: not kept. The SUPER and wavetable warp cases gain 0.4 to 4.9 % (their
 tables (`kBlepVoiceCosts`, `kWarpVoiceCosts` and the SUPER and wavetable tables) are these figures times each bank's
 lanes.
 
+### Note offsets
+
+A note started at sample k of a block runs ahead after the banks, alone in a scratch Mono bank over samples k..n, and
+joins a bank at the next edge; a release or choke on its sample is the envelope's scheduled gate (a countdown that ends
+a run). `fp_pool_warp_entry_{1,2}` start 1 or 2 warp notes at sample 37 of every block while the last block's fade out
+in their bank. Medians of three rounds alternating with F2a's image (`f6094bb48`), n = 128, 2026-12-02:
+
+| case | cycles per voice-sample | against |
+|---|---|---|
+| fp_pool_warp_entry_1 | 1238.72 | fp_pool_warp_1 608.07 |
+| fp_pool_warp_entry_2 | 1045.14 | fp_pool_warp_2 399.56 |
+
+A start costs about 80,700 cycles a note (one note) and 82,600 (two): about 55,000 of it is the note's own 91 samples,
+rendered alone, and about 25,000 the rest of starting it (its lane started, its controls, a Mono bank's configure, its
+placement at the next edge and its retire), about 2 % of a block's cycles at 44.1 kHz. A start at sample 0 takes the old
+path. The plain cases moved −0.4 % to +1.1 % (the lone warp voice +1.1 % in every round: the edge's extra checks or the
+image's layout).
+
 ## Float warp voice through the pool
 
 `float_pool_warp` list (`docs/dev/device_benchmarking.md`): the warp voice (`synth::fp::WarpStage`: osc 1 a saw with

@@ -190,8 +190,8 @@ cull rating, cull, voice count) and `deluge.budget-host` (admit, CPU pressure, t
 one, each hosted instrument as another (`processing/engines/cull_participants.h`). The same instrument builds as a
 desktop `.clap` (`tools/clap`), which clap-validator checks.
 
-What follows: the float mod matrix (F1b); a sample offset on note on, as a per-lane run event (F2b); banks keyed by
-`Shared`, the pool's own fade hooks and the `Shared` crossfade (F2c); the sound-level slot chain (F3); the drum engine and note groups (F4); the
+What follows: the float mod matrix (F1b); banks keyed by `Shared`, the pool's own fade hooks and the `Shared`
+crossfade (F2c); the sound-level slot chain (F3); the drum engine and note groups (F4); the
 float instrument in a song, which needs P5-4's param state and P5-5's device kinds (F5); and the legacy instrument
 behind the same boundary, after P5-4 and ModelStack stage 2 (F6). See `TODO.md`.
 
@@ -206,7 +206,11 @@ pool's own struct of every stage's parts over one V: its leading block-only stag
 steppable stages run fused, each sample through every stage, each stage keeping its own runs, so the result is the
 stage-by-stage render's bit for bit. `render_into` adds each bank's lanes, times their gains, into a stereo mix inside
 that loop (lanes in order, banks in order), so a fused bank never stores its block; the float instrument mixes this
-way. Lanes move between banks (`get_lane` → `set_lane`, exact copies) only at block edges and
+way. **Note events land on their sample.** A part noted on at sample k of a block is live but unplaced: after the
+banks render it runs ahead alone in a scratch Mono bank over samples k..n, and layout places its lane at the next edge,
+so lanes still move only at edges and nothing renders twice. A release or choke takes the sample through the stage
+hooks (`release(…, at)`, `fade(…, at)`): the envelope's scheduled gates (`gate_off_at`, `fade_at`) end a run there, so
+the step pays nothing and the fused render stays exact. The float instrument passes each event's offset. Lanes move between banks (`get_lane` → `set_lane`, exact copies) only at block edges and
 only when the shapes change, so a part's output never depends on where it sits: `voice_pool_spec` holds every pooled
 part to its solo Mono render bit for bit, across growth, unison spread, release, steals and culls. A steal or cull fades
 whole voices over one block (released voices first, then the oldest) and retires them at the next edge. The pool's
