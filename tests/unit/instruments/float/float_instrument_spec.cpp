@@ -199,6 +199,53 @@ describe float_instrument("the float instrument", ${
 		expect(peak(q.left, 0, kBlock)).to_be_greater_than(0.3f);
 	});
 
+	it("crosses held notes over when a new state changes only the sound", _ {
+		DirectRig rig{state_of(routed_sound())};
+		Script s;
+		s[0] = {note_on(0, 1, 60)};
+		const Run before = run(rig, s, 4);
+		sfp::WarpSound other = routed_sound();
+		other.osc[0].shape = warp::Shape::TRIANGLE;
+		const std::size_t allocated = rig.host.allocations.size();
+		expect(rig.inst.set_state(state_of(other))).to_equal(true);
+		expect(rig.host.allocations.size()).to_equal(allocated); // the pool is kept
+		const Run after = run(rig, {}, 2);
+		Run got = before;
+		got.left.insert(got.left.end(), after.left.begin(), after.left.end());
+		const auto edit = [&](sfp::Change change) {
+			return [&, change](auto& pool, uint32_t /*voice*/) {
+				pool.set_shared(WarpRow::shared_for(other, defaults(), {.sample_rate = 44100.f, .max_block = kBlock}), change);
+			};
+		};
+		expect(differing(got, pool_mix(0, 4, edit(sfp::Change::CROSSFADE), 6))).to_equal(std::size_t{0});
+		expect(differing(got, pool_mix(0, 4, edit(sfp::Change::IN_PLACE), 6))).to_be_greater_than(kBlock / 2);
+	});
+
+	it("applies an envelope edit to new notes only, a held note playing on", _ {
+		Script held;
+		held[0] = {note_on(0, 1, 60)};
+		Script edited = held;
+		edited[4] = {param(WarpParam::ATTACK, 1.f)};
+		const Run plain = both(state_of(routed_sound()), held, 6);
+		const Run slow = both(state_of(routed_sound()), edited, 6);
+		expect(slow.paths_differ).to_equal(std::size_t{0});
+		expect(differing(slow, plain.left)).to_equal(std::size_t{0});
+		Script with_second = held;
+		with_second[4] = {note_on(0, 2, 67)};
+		Script slow_second = held;
+		slow_second[4] = {param(WarpParam::ATTACK, 1.f), note_on(0, 2, 67)};
+		const Run quick_b = both(state_of(routed_sound()), with_second, 5);
+		const Run slow_b = both(state_of(routed_sound()), slow_second, 5);
+		float quick_peak = 0.f;
+		float slow_peak = 0.f;
+		for (std::size_t i = 4 * kBlock; i < 5 * kBlock; ++i) {
+			quick_peak = std::max(quick_peak, std::abs(quick_b.left[i] - plain.left[i]));
+			slow_peak = std::max(slow_peak, std::abs(slow_b.left[i] - plain.left[i]));
+		}
+		expect(quick_peak).to_be_greater_than(0.1f);
+		expect(slow_peak).to_be_less_than(0.05f);
+	});
+
 	it("lands a state at a block edge, fading the pool it replaces", _ {
 		DirectRig rig{state_of(routed_sound(), 8)};
 		Script s;

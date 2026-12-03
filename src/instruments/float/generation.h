@@ -210,7 +210,8 @@ struct LayerRun {
 		settings_dirty = false;
 	}
 	/// @brief Rebuilds and sets the pool's Shared and its bank costs from @p layer's sound and @p values (audio tier):
-	/// a kept pool's sound may have changed, and with it what its banks cost.
+	/// a kept pool's sound may have changed, and with it what its banks cost. A changed Shared is an edit: the pool
+	/// crosses its held notes over to it in the next block.
 	template <class Layer>
 	void rebuild_shared(const Layer& layer, std::span<const float> values, const RowContext& context) {
 		std::visit(
