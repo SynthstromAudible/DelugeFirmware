@@ -1257,6 +1257,28 @@ alternating with F2c's image (`6f3e0f41b`), n = 128, 2026-12-03:
 - **Room.** The `float_instrument` image has about 10 KB of on-chip room left; a second mix loop per width (a gliding
   copy beside the steady one) did not fit.
 
+### The float envelopes (F1b-2)
+
+Against F1b-1 (4b77ab9c4), 3 rounds each, 2026-12-03, cycles per voice-sample at n = 128:
+
+| case | F1b-1 | F1b-2 | |
+|---|---|---|---|
+| `fp_instrument_direct_4` (a new layer: velocity and ENV 1 onto the gain) | 304.5 | 325.2 | +6.8 % |
+| `fp_instrument_direct_4_matrix` (16 cables) | 323.1 | 347.4 | +7.5 % |
+| `fp_instrument_direct_4_envelopes` (ENV 2 to 4 cabled, velocity onto ENV 1's attack) | | 350.9 | +7.9 % on direct_4 |
+| `fp_instrument_warp_1` (through CLAP) | 671.3 | 715.1 | +6.5 % |
+| `fp_instrument_warp_4` (through CLAP) | 305.0 | 328.3 | +7.6 % |
+| BLEP pool, 1 to 8 parts | | | +0.5 % at most |
+
+- **The default patch costs 7 % more** with ENV 1's block copy skipped (the pool applies it alone): the part pass's
+  other new work (the amp program's per-part check and the pool's per-part settings path, 64 destinations where there
+  were 48, the SCALE product, the layer's base amp program each block) is what is left. Not yet split; the next
+  lever with batching the part pass on NEON.
+- **Three block envelopes per part** cost about 26 cycles per voice-sample: a four-lane `EnvBank` step per part per
+  block, plus their cables.
+- **The BLEP pool** is unchanged: the amp stage has no depth (a depth multiply per sample cost it 4 to 6.5 % at 3 to
+  8 parts before it went).
+
 ## Float warp voice through the pool
 
 `float_pool_warp` list (`docs/dev/device_benchmarking.md`): the warp voice (`synth::fp::WarpStage`: osc 1 a saw with
