@@ -428,6 +428,7 @@ struct Twin {
 	std::size_t differing = 0; ///< Samples whose bits differ.
 	bool mix = false;          ///< Compare A's render_into against B's render, bank-order summed.
 	bool mix_both = false;     ///< Compare A's render_into against B's: parts running ahead included.
+	f32 gain_scale = 1.f;      ///< mix_both's gains are test_gain times this: a spec moves it to make them glide.
 	void release(typename A::VoiceId voice, uint32_t at = 0) { pool.release(voice, at); }
 	void block() {
 		if (mix) {
@@ -456,7 +457,11 @@ struct Twin {
 		std::vector<f32> a_r(block_length, 0.f);
 		std::vector<f32> b_l(block_length, 0.f);
 		std::vector<f32> b_r(block_length, 0.f);
-		const auto gain = [](const auto& part) { return test_gain(part.on); };
+		const auto gain = [this](const auto& part) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+			const deluge::synth::fp::StereoGain g = test_gain(part.on);
+			return deluge::synth::fp::StereoGain{.left = g.left * gain_scale, .right = g.right * gain_scale};
+		};
 		pool.a->render_into(block_length, controls, gain, a_l, a_r);
 		pool.b->render_into(block_length, controls, gain, b_l, b_r);
 		pool.layout_differs += pool.a->live_parts() != pool.b->live_parts() ? 1 : 0;

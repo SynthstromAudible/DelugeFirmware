@@ -271,7 +271,9 @@ public:
 	void render(std::size_t n, const Controls& controls) {
 		assert(n > 0 && n <= kMaxBlock);
 		edge();
-		for_each_live_bank([&](auto& bank) { render_live_bank(bank, n, controls, ToBuffer{&bank}); });
+		for_each_live_bank([&](auto& bank) {
+			render_live_bank(bank, n, controls, [](auto& b) { return ToBuffer<std::remove_cvref_t<decltype(b)>>{&b}; });
+		});
 		run_entries(n, controls, [](const Part& /*part*/) { return Discard{}; });
 		end_block();
 #ifndef NDEBUG
@@ -283,7 +285,9 @@ public:
 	/// each bank's lanes summed in lane order as it renders, bank after bank (Poly4 banks, then the remainder). A
 	/// fused bank never stores its block, so output() does not read this block.
 	/// @param controls As render's.
-	/// @param gain `gain(const Part&) -> StereoGain`, called once per live part, before its bank renders.
+	/// @param gain `gain(const Part&) -> StereoGain`, called once per live part, after its bank's controls are written
+	/// and before it renders. A part's gains glide across the block from last block's (its first block takes them at
+	/// once).
 	/// A bank crossing over from an old Shared adds its old render first, then its new one: render's kept block sums
 	/// the two per lane before any mix, so in a crossing block the two differ by rounding.
 	template <class Controls, class Gain>
@@ -292,15 +296,7 @@ public:
 		assert(n > 0 && n <= kMaxBlock && left.size() >= n && right.size() >= n);
 		edge();
 		for_each_live_bank([&](auto& bank) {
-			using V = std::remove_cvref_t<decltype(bank.buffer[0])>;
-			ToStereo<V> sink{.left = left.data(), .right = right.data()};
-			for (std::size_t k = 0; k < bank.part.size(); ++k) {
-				const StereoGain g = bank.part[k] == kEmpty ? StereoGain{.left = 0.f, .right = 0.f}
-				                                            : gain(std::as_const(parts_[bank.part[k]]));
-				set_lane_value(sink.left_gain, k, g.left);
-				set_lane_value(sink.right_gain, k, g.right);
-			}
-			render_live_bank(bank, n, controls, sink);
+			render_live_bank(bank, n, controls, [&](auto& b) { return stereo_sink(b, n, gain, left, right); });
 		});
 		run_entries(n, controls, [&](const Part& part) {
 			const StereoGain g = gain(part);
@@ -379,6 +375,13 @@ public:
 		return n;
 	}
 
+	/// @return The slot of @p part, a live part as the pool's callbacks are given it.
+	[[nodiscard]] std::size_t slot_of(const Part& part) const {
+		const auto slot = static_cast<std::size_t>(&part - parts_.data());
+		assert(slot < capacity_ && live_[slot]);
+		return slot;
+	}
+
 	/// @brief Calls `f(slot, part)` for each live part.
 	template <class F>
 	void for_each_part(const F& f) const {
@@ -446,6 +449,9 @@ private:
 		std::tuple<typename Stages::template BlockT<dsp::f32>...> block{};
 		std::tuple<typename Stages::template StateT<dsp::f32>...> state{};
 		GainRamp ramp{};
+		dsp::f32 gain_left = 0.f; ///< Last block's mix gains (render_into), which the next block glides from.
+		dsp::f32 gain_right = 0.f;
+		dsp::f32 gain_known = 0.f; ///< 1 once a block has mixed it: its first takes its gains at once.
 	};
 
 	/// A bank of kLanes lanes over V.
@@ -458,6 +464,9 @@ private:
 		V ramp_from{1.f}; ///< Each lane's GainRamp, packed.
 		V ramp_step{0.f};
 		V ramp_start{0.f};
+		V gain_left{0.f}; ///< Each lane's last mix gains, and whether it has any.
+		V gain_right{0.f};
+		V gain_known{0.f};
 		std::array<int16_t, kLanes> part{}; ///< The slot in each lane, or kEmpty.
 		bool ramping = false;               ///< Whether a lane may be ramping: its block leaves through the ramps.
 	};
@@ -571,6 +580,9 @@ private:
 		put(bank.ramp_step, lane, from.ramp.step);
 		put(bank.ramp_start, lane, from.ramp.start);
 		bank.ramping = bank.ramping || from.ramp.step != 0.f;
+		put(bank.gain_left, lane, from.gain_left);
+		put(bank.gain_right, lane, from.gain_right);
+		put(bank.gain_known, lane, from.gain_known);
 	}
 	template <class B>
 	[[nodiscard]] static Lane read_lane(const B& bank, std::size_t lane) {
@@ -587,6 +599,9 @@ private:
 		to.ramp = {.from = take<dsp::f32>(bank.ramp_from, lane),
 		           .step = take<dsp::f32>(bank.ramp_step, lane),
 		           .start = take<dsp::f32>(bank.ramp_start, lane)};
+		to.gain_left = take<dsp::f32>(bank.gain_left, lane);
+		to.gain_right = take<dsp::f32>(bank.gain_right, lane);
+		to.gain_known = take<dsp::f32>(bank.gain_known, lane);
 		return to;
 	}
 
@@ -1034,13 +1049,20 @@ private:
 	/// in.
 	/// The bank render is inlined here, its one hot call per width (out of line, a fused loop runs slower); the
 	/// crossing render, rare, is a function of its own.
-	template <class B, class Controls, class Sink>
-	[[gnu::always_inline]] void render_live_bank(B& bank, std::size_t n, const Controls& controls, const Sink& sink) {
+	/// @p make_sink(bank) is called after the bank's controls are written: its gains may read this block's controls.
+	template <class B, class Controls, class MakeSink>
+	[[gnu::always_inline]] void render_live_bank(B& bank, std::size_t n, const Controls& controls,
+	                                             const MakeSink& make_sink) {
 		B* old = nullptr;
 		if (crossfading_ && holds_crossfading(bank)) [[unlikely]] {
-			old = render_old(bank, n, sink);
+			old = prepare_old(bank, n);
 		}
 		write_controls(bank, controls);
+		const auto sink = make_sink(bank);
+		using Sink = decltype(sink);
+		if (old != nullptr) [[unlikely]] {
+			render_old(*old, n, sink);
+		}
 		render_bank(bank, n, sink, shared_);
 		if constexpr (Sink::kKeepsBuffer) {
 			if (old != nullptr) {
@@ -1049,11 +1071,38 @@ private:
 		}
 	}
 
-	/// The old side of a crossing @p bank: a copy of it, each crossing lane falling 1 → 0 over the block and every
-	/// other lane parked (silent by the stage contract), rendered under the old Shared into @p sink (into its own
-	/// buffer for a sink that keeps the block); the bank's crossing lanes restart and rise. @return The copy.
-	template <class B, class Sink>
-	[[gnu::noinline]] B* render_old(B& bank, std::size_t n, const Sink& sink) {
+	/// The stereo sink of @p bank's block: each part's gains from @p gain, gliding from last block's (a part's first
+	/// block, and an empty lane, take theirs at once); the bank keeps this block's for the next.
+	template <class B, class Gain>
+	[[nodiscard]] auto stereo_sink(B& bank, std::size_t n, const Gain& gain, std::span<dsp::f32> left,
+	                               std::span<dsp::f32> right) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		using V = std::remove_cvref_t<decltype(bank.buffer[0])>;
+		ToStereo<V> sink{.left = left.data(), .right = right.data()};
+		const auto samples = static_cast<dsp::f32>(n);
+		for (std::size_t k = 0; k < bank.part.size(); ++k) {
+			const bool empty = bank.part[k] == kEmpty;
+			const StereoGain g =
+			    empty ? StereoGain{.left = 0.f, .right = 0.f} : gain(std::as_const(parts_[bank.part[k]]));
+			const bool known = take<dsp::f32>(bank.gain_known, k) > 0.f && !empty;
+			const dsp::f32 from_left = known ? take<dsp::f32>(bank.gain_left, k) : g.left;
+			const dsp::f32 from_right = known ? take<dsp::f32>(bank.gain_right, k) : g.right;
+			set_lane_value(sink.left_gain, k, from_left);
+			set_lane_value(sink.right_gain, k, from_right);
+			set_lane_value(sink.left_step, k, (g.left - from_left) / samples);
+			set_lane_value(sink.right_step, k, (g.right - from_right) / samples);
+			put(bank.gain_left, k, g.left);
+			put(bank.gain_right, k, g.right);
+			put(bank.gain_known, k, empty ? 0.f : 1.f);
+		}
+		return sink;
+	}
+
+	/// The old side of a crossing @p bank: a copy of it (holding last block's controls), each crossing lane falling
+	/// 1 → 0 over the block and every other lane parked (silent by the stage contract); the bank's crossing lanes
+	/// restart and rise. @return The copy.
+	template <class B>
+	[[gnu::noinline]] B* prepare_old(B& bank, std::size_t n) {
 		B* old = copy_to_scratch(bank);
 		const auto samples = static_cast<dsp::f32>(n);
 		for (std::size_t k = 0; k < bank.part.size(); ++k) {
@@ -1068,13 +1117,19 @@ private:
 			write_lane(bank, k, lane);
 		}
 		old->ramping = true;
+		return old;
+	}
+
+	/// @p old, prepare_old's copy, under the old Shared into @p sink (into its own buffer for a sink that keeps the
+	/// block).
+	template <class B, class Sink>
+	[[gnu::noinline]] void render_old(B& old, std::size_t n, const Sink& sink) {
 		if constexpr (Sink::kKeepsBuffer) {
-			render_bank(*old, n, ToBuffer<B>{old}, old_shared_, false);
+			render_bank(old, n, ToBuffer<B>{&old}, old_shared_, false);
 		}
 		else {
-			render_bank(*old, n, sink, old_shared_, false);
+			render_bank(old, n, sink, old_shared_, false);
 		}
-		return old;
 	}
 
 	/// In @p lane, @p part's: each stage whose Shared changed starts afresh for its note, under the new Shared and the
@@ -1199,10 +1254,17 @@ private:
 				(put(std::get<I>(entry_.block), 0, std::get<I>(blocks)), ...);
 			}(std::index_sequence_for<Stages...>{});
 			entry_.part[0] = static_cast<int16_t>(s);
-			render_bank(entry_, n - part.entry, sink_for(std::as_const(part)), shared_);
+			const auto sink = sink_for(std::as_const(part));
+			render_bank(entry_, n - part.entry, sink, shared_);
 			entry_.part[0] = kEmpty;
 			part.done_ahead = lane_finished(entry_, 0);
 			pending_[s] = read_lane(entry_, 0);
+			// The gains it mixed with, which its next block glides from
+			if constexpr (requires { sink.left_gain; }) {
+				pending_[s].gain_left = sink.left_gain;
+				pending_[s].gain_right = sink.right_gain;
+				pending_[s].gain_known = 1.f;
+			}
 			part.entering = false;
 		}
 	}
@@ -1222,14 +1284,19 @@ private:
 	template <class V>
 	struct ToStereo {
 		static constexpr bool kKeepsBuffer = false;
-		V left_gain{0.f};
+		V left_gain{0.f}; ///< At sample 0.
 		V right_gain{0.f};
+		V left_step{0.f}; ///< Per sample: the gains at i are gain + step · i (0 while they hold).
+		V right_step{0.f};
 		dsp::f32* left = nullptr;
 		dsp::f32* right = nullptr;
 		[[gnu::always_inline]] void operator()(std::size_t i, const V& x) const {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-			left[i] += sum_lanes(x * left_gain);   // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
-			right[i] += sum_lanes(x * right_gain); // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+			const V at{static_cast<dsp::f32>(i)};
+			// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+			left[i] += sum_lanes(x * (left_gain + (left_step * at)));
+			// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+			right[i] += sum_lanes(x * (right_gain + (right_step * at)));
 		}
 	};
 	static void set_lane_value(dsp::f32& v, std::size_t /*k*/, dsp::f32 x) { v = x; }

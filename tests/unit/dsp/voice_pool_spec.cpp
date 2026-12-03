@@ -733,6 +733,94 @@ describe voice_pool_spec_body("float voice pool", ${
 		});
 	});
 
+	context("mix gains", _ {
+		it("knows each live part's slot", _ {
+			auto pool = std::make_unique<Pool>();
+			pool->set_shared(kShared);
+			for (uint32_t k = 0; k < 5; ++k) {
+				std::ignore = pool->note_on({.note = 50.f + static_cast<f32>(k)}, k + 1);
+			}
+			pool->render(kBlock, fake_controls);
+			std::size_t wrong = 0;
+			pool->for_each_part([&](std::size_t slot, const Pool::Part& p) { wrong += pool->slot_of(p) != slot ? 1 : 0; });
+			expect(wrong).to_equal(std::size_t{0});
+		});
+		it("glides a part's gains across a block from its last, taking its first at once", _ {
+			auto mixed = std::make_unique<Pool>();
+			auto kept = std::make_unique<Pool>();
+			mixed->set_shared(kShared);
+			kept->set_shared(kShared);
+			std::ignore = mixed->note_on({.note = 60.f}, 1);
+			std::ignore = kept->note_on({.note = 60.f}, 1);
+			f32 level = 0.5f;
+			const auto gain = [&](const Pool::Part&) { return StereoGain{.left = level, .right = 2.f * level}; };
+			std::vector<f32> l(kBlock);
+			std::vector<f32> r(kBlock);
+			const auto block = [&]() {
+				std::ranges::fill(l, 0.f);
+				std::ranges::fill(r, 0.f);
+				mixed->render_into(kBlock, fake_controls, gain, l, r);
+				kept->render(kBlock, fake_controls);
+			};
+			const auto differ = [&](const auto& left_gain) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+				std::size_t n = 0;
+				for (std::size_t i = 0; i < kBlock; ++i) {
+					n += l[i] != kept->output(0, i) * left_gain(i) ? 1 : 0;
+				}
+				return n;
+			};
+			block(); // the first block: 0.5 at once
+			expect(differ([](std::size_t) { return 0.5f; })).to_equal(std::size_t{0});
+			level = 1.f;
+			block(); // 0.5 → 1 across the block
+			const f32 step = (1.f - 0.5f) / static_cast<f32>(kBlock);
+			expect(differ([&](std::size_t i) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+				return 0.5f + (step * static_cast<f32>(i));
+			})).to_equal(std::size_t{0});
+			expect(l[kBlock - 1]).not_().to_equal(kept->output(0, kBlock - 1));
+			block(); // held at 1
+			expect(differ([](std::size_t) { return 1.f; })).to_equal(std::size_t{0});
+		});
+		it("reads a bank's gains after writing its controls", _ {
+			auto pool = std::make_unique<Pool>();
+			pool->set_shared(kShared);
+			std::ignore = pool->note_on({.note = 60.f}, 1);
+			int controls_calls = 0;
+			int gains_read_after = 0;
+			std::vector<f32> l(kBlock);
+			std::vector<f32> r(kBlock);
+			for (int b = 0; b < 3; ++b) {
+				const int before = controls_calls;
+				pool->render_into(
+				    kBlock, [&](const Pool::Part& p, Pool::Blocks& blocks) { fake_controls(p, blocks); ++controls_calls; },
+				    [&](const Pool::Part&) {
+					    gains_read_after += controls_calls > before ? 1 : 0;
+					    return StereoGain{};
+				    },
+				    l, r);
+			}
+			expect(gains_read_after).to_equal(3);
+		});
+		it("glides bit for bit fused and stage by stage, parts starting mid-block too", _ {
+			pool_harness::Twin<FakePool<Ramp, Countdown, Gate>,
+			                   FakePool<BlockOnly<Ramp>, BlockOnly<Countdown>, BlockOnly<Gate>>, kBlock, decltype(kAnyControls)>
+			    h{kCountdownShared, kAnyControls};
+			h.mix_both = true;
+			uint32_t order = 0;
+			for (int b = 0; b < 12; ++b) {
+				if (b < 8) {
+					std::ignore = h.pool.note_on({.note = 55.f + static_cast<f32>(b), .offset = b % 2 == 0 ? 0U : 11U}, ++order);
+				}
+				h.gain_scale = 0.5f + (0.1f * static_cast<f32>(b % 4));
+				h.block();
+			}
+			expect(h.compared).to_be_greater_than(std::size_t{300});
+			expect(h.differing).to_equal(std::size_t{0});
+		});
+	});
+
 	context("crossfade", _ {
 		it("crosses a held part over one block from the old Shared to the new, its changed stage started afresh", _ {
 			auto pool = std::make_unique<Pool>();
