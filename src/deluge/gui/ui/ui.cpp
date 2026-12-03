@@ -143,6 +143,8 @@ bool changeUIAtLevel(UI* newUI, int32_t level) {
 	UI* oldUI = getCurrentUI();
 	UI* oldRootUI = uiNavigationHierarchy[level];
 	int32_t oldNumUIs = numUIsOpen;
+	const std::optional<deluge::gui::ui::note_edit::Surface> oldRootSurface =
+	    deluge::gui::ui::note_edit::root_surface();
 	if (level == 0) {
 		give_up_root_surface();
 	}
@@ -156,6 +158,9 @@ bool changeUIAtLevel(UI* newUI, int32_t level) {
 	if (!success) {
 		numUIsOpen = oldNumUIs;
 		uiNavigationHierarchy[level] = oldRootUI;
+		if (level == 0 && oldRootSurface.has_value()) {
+			deluge::gui::ui::note_edit::take(*oldRootSurface); // the old root is back, with its note surface
+		}
 		PadLEDs::reassessGreyout();
 		oldUI->focusRegained();
 	}

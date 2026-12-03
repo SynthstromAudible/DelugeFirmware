@@ -28,6 +28,7 @@
 #include "model/clip/instrument_clip.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/row_stack.h"
+#include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "processing/sound/sound_drum.h"
 #include "project/iterance.h"
@@ -458,6 +459,29 @@ describe note_edit_seam_group("gui::ui::note_edit, the clip views' seam to the s
 		expect(note_edit::row_auditioned(kRowY)).to_be_false();
 		note_edit::give_up(Surface::MENU_NOTE_ROW);
 		matrixDriver.padStates[kAuditionX][kRowY] = false;
+	});
+
+	it("sends a quantize audition taken by the clip grid back to the clip grid from under the automation view", _ {
+		const uint32_t quantize = runtimeFeatureSettings.get(RuntimeFeatureSettingType::Quantize);
+		runtimeFeatureSettings.set(RuntimeFeatureSettingType::Quantize,
+		                           static_cast<uint32_t>(RuntimeFeatureStateToggle::On));
+		{
+			LiveViews views;
+			views.down(kAuditionX, kRowY);
+			views.feed(diff::Step::turn(deluge::ui::widgets::core::EncoderRole::Tempo, 1)); // quantize begins
+			expect(isUIModeActive(UI_MODE_QUANTIZE)).to_be_true();
+			views.down(kShortcutX, kShortcutY); // the velocity shortcut: the automation view's note editor
+			views.up(kShortcutX, kShortcutY);
+			expect(getRootUI()).to_equal(&automationView);
+			expect(note_edit::root_surface()).to_equal(std::optional{Surface::AUTOMATION_NOTES});
+			expect(note_edit::audition_owner(kRowY)).to_equal(std::optional{Surface::CLIP_GRID});
+
+			views.up(kAuditionX, kRowY); // the release ends the audition and quantize together, on the clip grid
+			expect(note_edit::row_auditioned(kRowY)).to_be_false();
+			expect(note_edit::audition_owner(kRowY).has_value()).to_be_false();
+			expect(isUIModeActive(UI_MODE_QUANTIZE)).to_be_false();
+		}
+		runtimeFeatureSettings.set(RuntimeFeatureSettingType::Quantize, quantize);
 	});
 
 	it("names no root for a held audition pressed with no clip view as the root", _ {

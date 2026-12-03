@@ -87,6 +87,8 @@ void leaveMenuView() {
 	automationView.resetInterpolationShortcutBlinking();
 	automationView.resetPadSelectionShortcutBlinking();
 	swapOutRootUILowLevel(automationView.previousUI);
+	// The swap gives the automation surface up; the clip view takes its own when it is the root it went back to.
+	instrumentClipView.take_note_edits();
 	uiNeedsRendering(automationView.previousUI);
 	view.setKnobIndicatorLevels();
 }

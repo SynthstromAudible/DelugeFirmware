@@ -246,6 +246,12 @@ void hold_display_row(uint8_t y, RowHold how) {
 	return owner == note_edit::Surface::AUTOMATION_NOTES || owner == note_edit::Surface::AUTOMATION_PARAMS;
 }
 
+/// @brief Whether the automation view takes note edits and is the current UI: nothing at all lies over it, not even a
+///        menu that is no note editor (whose input is the menu's, though the owner stays the automation view's).
+[[nodiscard]] bool automation_current() {
+	return getCurrentUI() == getRootUI() && automation_owns();
+}
+
 /// @brief Whether the menu's note editor or note-row editor lies over the root.
 [[nodiscard]] bool menu_note_editor_owns() {
 	const std::optional<note_edit::Surface> owner = note_edit::owner();
@@ -3043,7 +3049,7 @@ void InstrumentClipView::displayVelocity(int32_t velocityValue, int32_t velocity
 			// if we're not in automation view, show popup
 			// automation view is currently only used in this context with velocity view
 			// which takes care of drawing velocity changes on the display
-			if (!automation_owns()) {
+			if (!automation_current()) {
 				strcpy(buffer, "Velocity: ");
 				intToString(velocityValue, buffer + strlen(buffer));
 
@@ -5326,7 +5332,7 @@ void InstrumentClipView::setSelectedDrum(Drum* drum, bool shouldRedrawStuff, Kit
 			if (clip->output->type == OutputType::KIT) {
 				// are we currently in the instrument clip UI?
 				// if yes, we may need to refresh it (main pads and / or sidebar)
-				if (currentUI == &instrumentClipView || automation_owns() || currentUI == &keyboardScreen
+				if (currentUI == &instrumentClipView || automation_current() || currentUI == &keyboardScreen
 				    || inNoteOrNoteRowEditor) {
 					bool affectEntire = ((InstrumentClip*)clip)->affectEntire;
 
@@ -5344,7 +5350,7 @@ void InstrumentClipView::setSelectedDrum(Drum* drum, bool shouldRedrawStuff, Kit
 
 					// if in automation clip view with affect entire disabled
 					// redraw main pads (go back to overview) + sidebar
-					if (automation_owns() && !affectEntire && drumSelectionChanged) {
+					if (automation_current() && !affectEntire && drumSelectionChanged) {
 						if (!automation_notes_root()) {
 							automationView.initParameterSelection();
 						}
@@ -5921,7 +5927,7 @@ void InstrumentClipView::someAuditioningHasEnded(bool recalculateLastAuditionedN
 
 		// check that you're not in automation instrument clip view and holding an automation pad down
 		// if not, clear popup's / re-draw screen
-		if (!(automation_owns() && isUIModeActive(UI_MODE_NOTES_PRESSED))) {
+		if (!(automation_current() && isUIModeActive(UI_MODE_NOTES_PRESSED))) {
 			deluge::hid::display::OLED::removePopup();
 		}
 	}
@@ -7932,7 +7938,7 @@ void InstrumentClipView::rotateNoteRowHorizontally(ModelStackWithNoteRow* modelS
 		int32_t shiftAmount = offset * squareWidth;
 
 		UI* currentUI = getCurrentUI();
-		const bool inAutomationView = automation_owns();
+		const bool inAutomationView = automation_current();
 		const bool inAutomationNoteEditor = inAutomationView && automation_notes_root();
 
 		// If you're in Automation View, only shift automation if you're not in the Note Editor
