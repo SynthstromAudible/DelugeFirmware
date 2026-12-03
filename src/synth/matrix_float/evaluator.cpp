@@ -37,23 +37,17 @@ void evaluate(const Program& program, ModScope scope, const Sources& sources, st
 		depth[t] = std::clamp(depth[t] + (depths[pass.slot[c]] * shaped(c)), -1.f, 1.f);
 	}
 	std::array<f32, kMaxDestinations> m{};
-	for (std::size_t d = 0; d < program.num_dests; ++d) {
-		if (program.dests[d].scope != scope) {
-			continue;
-		}
-		values[d] = bases[d];
-		if (program.cabled[d]) {
-			m[d] = program.dests[d].space.to_mod(bases[d]);
-		}
+	for (std::size_t k = 0; k < pass.num_cabled; ++k) {
+		const uint8_t d = pass.cabled[k];
+		m[d] = program.dests[d].space.to_mod(bases[d]);
 	}
 	for (std::size_t c = pass.num_depth; c < pass.num_depth + pass.num_param; ++c) {
 		const uint8_t d = pass.target[c];
 		m[d] = m[d] + ((depth[pass.slot[c]] * program.span[d]) * shaped(c));
 	}
-	for (std::size_t d = 0; d < program.num_dests; ++d) {
-		if (program.dests[d].scope == scope && program.cabled[d]) {
-			values[d] = program.dests[d].space.to_value(m[d]);
-		}
+	for (std::size_t k = 0; k < pass.num_cabled; ++k) {
+		const uint8_t d = pass.cabled[k];
+		values[d] = program.dests[d].space.to_value(m[d]);
 	}
 }
 

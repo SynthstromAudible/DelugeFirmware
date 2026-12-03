@@ -1285,19 +1285,19 @@ private:
 	template <class V>
 	struct ToStereo {
 		static constexpr bool kKeepsBuffer = false;
-		V left_gain{0.f}; ///< At sample 0.
-		V right_gain{0.f};
-		V left_step{0.f}; ///< Per sample: the gains at i are gain + step · i (0 while they hold).
+		mutable V left_gain{0.f}; ///< At the next sample: they move by their steps after each.
+		mutable V right_gain{0.f};
+		V left_step{0.f}; ///< Per sample; 0 while the gains hold, so they stay exact.
 		V right_step{0.f};
 		dsp::f32* left = nullptr;
 		dsp::f32* right = nullptr;
+		/// Sample @p i, the samples coming in order (in the fused and the stage-by-stage render alike).
 		[[gnu::always_inline]] void operator()(std::size_t i, const V& x) const {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-			const V at{static_cast<dsp::f32>(i)};
-			// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-pointer-arithmetic)
-			left[i] += sum_lanes(x * (left_gain + (left_step * at)));
-			// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-pointer-arithmetic)
-			right[i] += sum_lanes(x * (right_gain + (right_step * at)));
+			left[i] += sum_lanes(x * left_gain);   // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+			right[i] += sum_lanes(x * right_gain); // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+			left_gain = left_gain + left_step;
+			right_gain = right_gain + right_step;
 		}
 	};
 	static void set_lane_value(dsp::f32& v, std::size_t /*k*/, dsp::f32 x) { v = x; }

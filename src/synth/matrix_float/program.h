@@ -61,12 +61,18 @@ struct Program {
 		std::array<f32, kMaxCables> exponent{}; ///< 4^curve.
 		uint8_t num_depth = 0;
 		uint8_t num_param = 0;
+		std::array<uint8_t, kMaxDestinations> cabled{}; ///< The destinations its param cables reach, each once.
+		uint8_t num_cabled = 0;
 	};
 	std::array<Pass, 2> pass{}; ///< By ModScope.
 	std::array<Destination, kMaxDestinations> dests{};
 	std::array<bool, kMaxDestinations> cabled{}; ///< A param cable reaches it.
 	std::array<f32, kMaxDestinations> span{};    ///< Its space's span.
 	uint8_t num_dests = 0;
+	uint32_t sources_read = 0; ///< Bit s for each source a cable reads.
+
+	/// @brief Whether a cable reads @p s.
+	[[nodiscard]] bool reads(Source s) const { return (sources_read & (1U << static_cast<uint32_t>(s))) != 0; }
 };
 
 } // namespace deluge::synth::matrix_float

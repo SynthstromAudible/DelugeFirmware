@@ -111,9 +111,15 @@ void place(const Layer& layer, Program& out) {
 		for (const Cable& cable : layer.cables) {
 			if (!cable.to_depth && layer.dest_index(cable.target) == static_cast<int>(d)) {
 				put(pass, pass.num_depth + pass.num_param++, cable, static_cast<uint8_t>(d));
+				if (!out.cabled[d]) {
+					pass.cabled[pass.num_cabled++] = static_cast<uint8_t>(d);
+				}
 				out.cabled[d] = true;
 			}
 		}
+	}
+	for (const Cable& cable : layer.cables) {
+		out.sources_read |= 1U << static_cast<uint32_t>(cable.source);
 	}
 }
 

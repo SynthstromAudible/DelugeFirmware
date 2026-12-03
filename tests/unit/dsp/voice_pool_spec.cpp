@@ -775,10 +775,14 @@ describe voice_pool_spec_body("float voice pool", ${
 			level = 1.f;
 			block(); // 0.5 → 1 across the block
 			const f32 step = (1.f - 0.5f) / static_cast<f32>(kBlock);
-			expect(differ([&](std::size_t i) {
+			std::vector<f32> gains(kBlock);
+			f32 g = 0.5f;
+			for (std::size_t i = 0; i < kBlock; ++i) { // the gain moves by its step after each sample
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-				return 0.5f + (step * static_cast<f32>(i));
-			})).to_equal(std::size_t{0});
+				gains[i] = g;
+				g = g + step;
+			}
+			expect(differ([&](std::size_t i) { return gains[i]; })).to_equal(std::size_t{0});
 			expect(l[kBlock - 1]).not_().to_equal(kept->output(0, kBlock - 1));
 			block(); // held at 1
 			expect(differ([](std::size_t) { return 1.f; })).to_equal(std::size_t{0});

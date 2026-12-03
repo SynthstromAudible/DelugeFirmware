@@ -28,9 +28,10 @@ namespace deluge::synth::matrix_float {
 /// @brief Every source's value, by Source; the evaluator reads those its cables name.
 using Sources = std::array<f32, kSourceCount>;
 
-/// @brief @p scope's destinations of @p program into @p values (indexed as the program's destinations): an uncabled
-/// one its base exactly; a cabled one its base in its space, plus each cable's depth × span × its shaped source
-/// (depth cables having added to the depths they target, clamped to [−1, 1]), out of the space and clamped.
+/// @brief @p scope's cabled destinations of @p program into @p values (indexed as the program's destinations): each its
+/// base in its space, plus each cable's depth × span × its shaped source (depth cables having added to the depths they
+/// target, clamped to [−1, 1]), out of the space and clamped. The rest of @p values is left as it is: the caller fills
+/// it with the bases (an uncabled destination is its base exactly).
 /// @param depths The layer's depth-slot params.
 /// @param bases Each destination's value before modulation (the host's modulation already added).
 void evaluate(const Program& program, ModScope scope, const Sources& sources, std::span<const f32, kDepthSlots> depths,
