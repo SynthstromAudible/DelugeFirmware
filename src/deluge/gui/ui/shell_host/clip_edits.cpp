@@ -48,6 +48,7 @@
 #include <limits>
 #include <optional>
 #include <utility>
+#include <vector>
 
 namespace deluge::gui::shell_host {
 
@@ -79,6 +80,16 @@ InstrumentClip* instrument_clip_at(project::ClipAddress address) {
 /// @return The row @p row names on the current kit clip; none for another clip's row or a row that is gone.
 [[nodiscard]] std::optional<deluge::bridge::RowTarget> current_kit_row(project::NoteRowAddress row) {
 	return current_kit_clip(clip_of(row)) != nullptr ? deluge::bridge::row_target(*currentSong, row) : std::nullopt;
+}
+
+/// @return Whether @p clip has at least @p count rows, found by stepping its rows rather than by their count, whose
+///         container divides by a row's size.
+[[nodiscard]] bool has_rows(const InstrumentClip& clip, int32_t count) {
+	int32_t seen = 0;
+	for (auto it = clip.noteRows.begin(); it != clip.noteRows.end() && seen < count; ++it) {
+		seen++;
+	}
+	return seen >= count;
 }
 
 /// @return The kit row @p drum is; none for no drum, or one with no id.
@@ -277,32 +288,40 @@ public:
 		if (type != DrumType::SOUND && !kit.id()) {
 			return std::nullopt;
 		}
-		// A sound drum's row plays the kit's first drum no row plays, which the preset browser then loads over
-		const bool sound = type == DrumType::SOUND;
-		if (sound) {
-			actionLogger.deleteAllLogs();
-		}
+		// A new row at an end of the clip's rows (the Edit holds the place within them)
 		const bool lowest = end == bind::KitRowEnd::LOWEST;
-		KitRowStep step{clip};
-		deluge::edits::AddNoteRow add{
-		    project::ClipId{ic->id()}, lowest ? 0 : static_cast<int32_t>(std::ssize(ic->noteRows)),
-		    sound ? kit_row_of(kit.getFirstUnassignedDrum(ic)) : std::nullopt, std::nullopt,
-		    lowest ? std::optional{static_cast<int16_t>(ic->colourOffset() - 1)} : std::nullopt};
-		if ((sound ? apply_unrecorded(add) : step.apply(add)) != Error::NONE || !add.id()) {
-			display->displayError(Error::INSUFFICIENT_RAM);
-			return std::nullopt;
-		}
-		if (lowest) {
-			ic->yScroll++;
-		}
-		const project::NoteRowAddress made{.clip = project::ClipId{ic->id()}, .row = *add.id()};
-		if (sound) {
-			NoteRow* row = deluge::bridge::row_at(*currentSong, made);
-			if (row != nullptr) {
+		const auto new_row = [&](std::optional<project::KitRowId> plays) {
+			return deluge::edits::AddNoteRow{
+			    project::ClipId{ic->id()}, lowest ? 0 : std::numeric_limits<int32_t>::max(), plays, std::nullopt,
+			    lowest ? std::optional{static_cast<int16_t>(ic->colourOffset() - 1)} : std::nullopt};
+		};
+		// Its address once applied, the rows scrolled up one under a new lowest row
+		const auto placed = [&](Error error,
+		                        const deluge::edits::AddNoteRow& add) -> std::optional<project::NoteRowAddress> {
+			if (error != Error::NONE || !add.id()) {
+				display->displayError(Error::INSUFFICIENT_RAM);
+				return std::nullopt;
+			}
+			if (lowest) {
+				ic->yScroll++;
+			}
+			return project::NoteRowAddress{.clip = project::ClipId{ic->id()}, .row = *add.id()};
+		};
+
+		if (type == DrumType::SOUND) {
+			// The history goes; the row plays the kit's first drum no row plays, which the preset browser loads over
+			actionLogger.deleteAllLogs();
+			deluge::edits::AddNoteRow add = new_row(kit_row_of(kit.getFirstUnassignedDrum(ic)));
+			const std::optional<project::NoteRowAddress> made = placed(apply_unrecorded(add), add);
+			if (NoteRow* row = made ? deluge::bridge::row_at(*currentSong, *made) : nullptr; row != nullptr) {
 				(void)open_sound_drum_browser(kit, *ic, *row);
 			}
+			return made;
 		}
-		else if (!give_new_drum(step, kit, made, type)) {
+		KitRowStep step{clip};
+		deluge::edits::AddNoteRow add = new_row(std::nullopt);
+		const std::optional<project::NoteRowAddress> made = placed(step.apply(add), add);
+		if (!made.has_value() || !give_new_drum(step, kit, *made, type)) {
 			return std::nullopt;
 		}
 		return made;
@@ -310,7 +329,7 @@ public:
 
 	bool delete_kit_row(project::NoteRowAddress row) override {
 		const std::optional<deluge::bridge::RowTarget> target = current_kit_row(row);
-		if (!target.has_value() || target->clip->getNumNoteRows() < 2) {
+		if (!target.has_value() || !has_rows(*target->clip, 2)) {
 			return false;
 		}
 		InstrumentClip& clip = *target->clip;
@@ -325,9 +344,9 @@ public:
 			return false;
 		}
 		// The rows that stay keep their places on screen: the half the row was in closes the gap
-		const int32_t rows = static_cast<int32_t>(std::ssize(clip.noteRows));
 		constexpr int32_t kHalfHeight = kDisplayHeight >> 1;
-		if (y < kHalfHeight ? (index == 0 || rows >= kHalfHeight) : (index == 0 && rows < kHalfHeight)) {
+		const bool half_full = has_rows(clip, kHalfHeight);
+		if (y < kHalfHeight ? (index == 0 || half_full) : (index == 0 && !half_full)) {
 			clip.yScroll--;
 		}
 		deluge::gui::views::clip_set_selected_drum(nullptr, true);
@@ -349,10 +368,17 @@ public:
 		}
 		// One undo step, from the highest row down, keeping one row
 		KitRowStep step{clip};
-		for (int32_t i = static_cast<int32_t>(std::ssize(ic->noteRows)) - 1; i >= 0; i--) {
-			const NoteRow& row = ic->noteRows[i];
-			if (row.hasNoNotes() && std::ssize(ic->noteRows) > 1 && row.row_id()) {
-				(void)step.apply(deluge::edits::RemoveNoteRow{project::ClipId{ic->id()}, *row.row_id()});
+		// Each row bottom to top, by its id where it has no notes (the rows that may go), else by none: a list of
+		// 8-byte entries, so its count needs no division
+		std::vector<std::optional<project::NoteRowId>> unused;
+		for (const NoteRow& row : ic->noteRows) {
+			unused.push_back(row.hasNoNotes() ? row.row_id() : std::nullopt);
+		}
+		size_t rows = unused.size();
+		for (auto it = unused.rbegin(); it != unused.rend(); ++it) {
+			if (it->has_value() && rows > 1
+			    && step.apply(deluge::edits::RemoveNoteRow{project::ClipId{ic->id()}, **it}) == Error::NONE) {
+				rows--;
 			}
 		}
 		ic->yScroll = 0;
@@ -371,8 +397,8 @@ public:
 		InstrumentClip& clip = *target->clip;
 		const int32_t from = target->index;
 		const int32_t to = rows >= 0 ? from + 1 : from - 1;
-		if (to < 0 || to >= std::ssize(clip.noteRows)) {
-			return false;
+		if (rows >= 0 ? target->row == clip.noteRows.tryGetLast() : from == 0) {
+			return false; // the end row has no neighbour that way
 		}
 		// A kit row has no pitch: it must not keep one for the clip's leaving the kit
 		target->row->setY(-32768);

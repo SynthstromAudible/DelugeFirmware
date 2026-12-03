@@ -71,7 +71,7 @@ public:
 	virtual std::optional<project::NoteRowAddress> create_drum_row(project::ClipAddress clip, KitRowEnd end,
 	                                                               project::DrumType type) = 0;
 	/// @brief A kit row deleted (a held note's SAVE): one undo step, its drum staying in the kit; the rows' scroll
-	///        kept on the rows that stay, no drum selected.
+	///        kept on the rows that stay, no drum selected. Refused for a clip's only row.
 	virtual bool delete_kit_row(project::NoteRowAddress row) = 0;
 	/// @brief @p clip's rows with no notes deleted, one kept (SHIFT + KIT + SAVE): one undo step, the rows scrolled to
 	///        the lowest; a popup says so, or that a row needs notes when none has any.
