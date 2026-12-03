@@ -187,14 +187,21 @@ describe note_writes_group("scenes::bind NoteWrites, the host's port over the in
 		const auto legacy_rows = std::ssize(getCurrentInstrumentClip()->noteRows);
 
 		run.begin();
-		const auto rows = std::ssize(getCurrentInstrumentClip()->noteRows);
-		expect(deluge::gui::shell_host::note_writes().place(pitch_at(kEmptyPitch), 4 * square(), square()).has_value())
-		    .to_be_true();
+		InstrumentClip* clip = getCurrentInstrumentClip();
+		const auto rows = std::ssize(clip->noteRows);
+		const project::PitchRow pitch = pitch_at(kEmptyPitch);
+		expect(deluge::gui::shell_host::note_writes().place(pitch, 4 * square(), square()).has_value()).to_be_true();
 		actionLogger.revert(BEFORE);
 
-		// legacy makes the row outside the note's step: the undo takes the note and leaves the row
+		// undoing the place removes the note and keeps the row, as legacy's press on the empty pitch does
+		expect(std::ssize(clip->noteRows)).to_equal(rows + 1);
+		const NoteRow* kept = clip->getNoteRowForYNote(pitch.pitch);
+		expect(kept).not_().to_be_null();
+		if (kept != nullptr) {
+			expect(std::ssize(kept->notes)).to_equal(std::ptrdiff_t{0});
+		}
 		expect(legacy_rows).to_equal(rows + 1);
-		expect(ne::clip_digest(*getCurrentInstrumentClip())).to_equal(legacy);
+		expect(ne::clip_digest(*clip)).to_equal(legacy);
 	});
 
 	it("removes a blurred square's notes as a tap on it does", _ {

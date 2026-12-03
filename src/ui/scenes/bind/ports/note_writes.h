@@ -38,9 +38,10 @@ struct PlacedNote {
 class NoteWrites {
 public:
 	virtual ~NoteWrites() = default;
-	/// @brief A note placed at @p pos on @p row (a `PitchRow`'s row made first, in the same step), @p length long, at
-	///        @p velocity (none: the instrument's default). A given velocity becomes the instrument's default, as the
-	///        note editor's add sets it. A refused place changes nothing, a pitch's row included.
+	/// @brief A note placed at @p pos on @p row (a `PitchRow`'s row made first; undoing the place removes the note and
+	///        keeps the row), @p length long, at @p velocity (none: the instrument's default). A given velocity becomes
+	///        the instrument's default, as the note editor's add sets it. A refused place changes nothing, a pitch's
+	///        row included.
 	/// @return The note placed; none when the placement is refused (an overlap, a full row, no room).
 	virtual std::optional<PlacedNote> place(project::RowTarget row, uint32_t pos, uint32_t length,
 	                                        std::optional<uint8_t> velocity = std::nullopt) = 0;
