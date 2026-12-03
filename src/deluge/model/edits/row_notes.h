@@ -123,6 +123,8 @@ public:
 	[[nodiscard]] static Inverse of(::InstrumentClip& clip, std::span<const project::NoteRowId> ids);
 	/// @brief A snapshot of every row of @p clip.
 	[[nodiscard]] static Inverse of_all(::InstrumentClip& clip);
+	/// @brief Adds a row with @p row's notes to the snapshot (a row the edit made: undo empties it).
+	void add(Row&& row) { rows_.push_back(std::move(row)); }
 	/// @brief Merges, as an inverse in a step, under @p key and @p scope: the run of edits that made it keeps it.
 	void merges_as(MergeKey key, uint64_t scope) {
 		key_ = key;

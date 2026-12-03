@@ -60,6 +60,7 @@
 #include "model/edits/clip_address_for.h"
 #include "model/edits/edit.h"
 #include "model/edits/kit_row_edits.h"
+#include "model/edits/move_notes.h"
 #include "model/edits/multiply_clip.h"
 #include "model/edits/note_address_for.h"
 #include "model/edits/note_params.h"
@@ -6168,8 +6169,6 @@ bool InstrumentClipView::transpose_key(int32_t offset) {
 }
 
 void InstrumentClipView::commandTransposeScreen(int32_t offset, bool inOctave) {
-	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
 	InstrumentClip* clip = getCurrentInstrumentClip();
 
 	// Calculate horizontal bounds of current screen
@@ -6220,148 +6219,30 @@ void InstrumentClipView::commandTransposeScreen(int32_t offset, bool inOctave) {
 		}
 	}
 
-	// Collect all notes from visible rows that need to be moved
-	struct NoteToMove {
-		int32_t sourceYNote;
-		int32_t destYNote;
-		int32_t pos;
-		int32_t length;
-		uint8_t velocity;
-		uint8_t lift;
-		uint8_t probability;
-		Iterance iterance;
-		uint8_t fill;
-		StolenParamNodes stolenMPE[kNumExpressionDimensions]{0};
-	};
-
-	std::vector<NoteToMove> notesToMove;
-	// allocate enough to probably not need to expand if there's lots of notes
-	notesToMove.reserve(100);
-	// First pass: collect all notes from visible rows within screen bounds
-	Action* action = actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED);
-
+	// The notes on screen, each to its row's destination, as one edit
+	std::vector<deluge::edits::NoteMove> moves;
 	for (int32_t index = 0; index < num_note_rows; index++) {
 		NoteRow* noteRow = clip->noteRows.tryGet(index);
-		ModelStackWithNoteRow* modelStackWithNoteRow = modelStack->addNoteRow(noteRow->y(), noteRow);
-
-		if (noteRow && !noteRow->hasNoNotes()) {
-			int32_t currentYNote = noteRow->y();
-			auto destYNote = destYNoteFor(currentYNote);
-			D_PRINTLN("Moving note from row %i to %i", currentYNote, destYNote);
-
-			// Skip if note would stay in same row
-			if (destYNote == currentYNote) {
-				continue;
-			}
-
-			// Collect only notes that are within the current horizontal screen position
-			for (int32_t i = 0; i < std::ssize(noteRow->notes); i++) {
-				Note* note = &noteRow->notes[i];
-
-				// Check if note is within screen bounds
-				if (note->pos >= screenStartPos && note->pos < screenEndPos) {
-					NoteToMove ntm;
-					ntm.sourceYNote = currentYNote;
-					ntm.destYNote = destYNote;
-					ntm.pos = note->pos;
-					ntm.length = note->length;
-					ntm.velocity = note->velocity;
-					ntm.lift = note->lift;
-					ntm.probability = note->probability;
-					ntm.iterance = note->iterance;
-					ntm.fill = note->fill;
-
-					// Steal expression/MPE parameter data
-					ParamCollectionSummary* mpeParamsSummary = noteRow->paramManager.getExpressionParamSetSummary();
-					ExpressionParamSet* mpeParams = (ExpressionParamSet*)mpeParamsSummary->paramCollection;
-					if (mpeParams) {
-						int32_t distanceToNextNote = noteRow->getDistanceToNextNote(note->pos, modelStackWithNoteRow);
-						int32_t loopLength = modelStackWithNoteRow->getLoopLength();
-						ModelStackWithParamCollection* modelStackWithParamCollection =
-						    modelStackWithNoteRow->addOtherTwoThingsAutomaticallyGivenNoteRow()->addParamCollection(
-						        mpeParams, mpeParamsSummary);
-
-						for (int32_t m = 0; m < kNumExpressionDimensions; m++) {
-							AutoParam* param = &mpeParams->params[m];
-							ModelStackWithAutoParam* modelStackWithAutoParam =
-							    modelStackWithParamCollection->addAutoParam(m, param);
-
-							param->stealNodes(modelStackWithAutoParam, note->pos, distanceToNextNote, loopLength,
-							                  action, &ntm.stolenMPE[m]);
-						}
-					}
-
-					notesToMove.push_back(ntm);
-				}
+		if (noteRow == nullptr || noteRow->hasNoNotes()) {
+			continue;
+		}
+		const int32_t currentYNote = noteRow->y();
+		const int32_t destYNote = destYNoteFor(currentYNote);
+		const std::optional<deluge::project::NoteRowAddress> from = deluge::bridge::address_of(*clip, *noteRow);
+		if (destYNote == currentYNote || !from) {
+			continue;
+		}
+		for (const Note& note : noteRow->notes) {
+			if (note.pos >= screenStartPos && note.pos < screenEndPos) {
+				moves.push_back({.from = *from, .pos = note.pos, .to_y = destYNote});
 			}
 		}
 	}
-
-	// Second pass: delete all source notes (from screen positions). Can't do it safely while iterating
-	for (const auto& ntm : notesToMove) {
-		ModelStackWithNoteRow* modelStackWithNoteRow = clip->getNoteRowForYNote(ntm.sourceYNote, modelStack);
-		NoteRow* sourceRow = modelStackWithNoteRow->getNoteRowAllowNull();
-		if (sourceRow) {
-			sourceRow->deleteNoteByPos(modelStackWithNoteRow, ntm.pos, action);
-		}
-	}
-
-	// Third pass: add notes to destination rows
-	for (auto& ntm : notesToMove) {
-		// Get or create destination row
-		ModelStackWithNoteRow* destModelStack = clip->getOrCreateNoteRowForYNote(ntm.destYNote, modelStack);
-		if (destModelStack) {
-			NoteRow* destRow = destModelStack->getNoteRowAllowNull();
-			if (destRow) {
-				// Use attemptNoteAdd like scrollVertical_placeNotesPressed does
-				bool success = destRow->attemptNoteAdd(ntm.pos, ntm.length, ntm.velocity, ntm.probability, ntm.iterance,
-				                                       ntm.fill, destModelStack, action);
-
-				if (success) {
-					// Check if there are any MPE nodes to restore
-					int32_t anyActualNodes = 0;
-					for (int32_t m = 0; m < kNumExpressionDimensions; m++) {
-						anyActualNodes += ntm.stolenMPE[m].num;
-					}
-
-					if (anyActualNodes) {
-						// Ensure expression param set exists
-						destRow->paramManager.ensureExpressionParamSetExists(false);
-					}
-
-					ParamCollectionSummary* mpeParamsSummary = destRow->paramManager.getExpressionParamSetSummary();
-					ExpressionParamSet* mpeParams = (ExpressionParamSet*)mpeParamsSummary->paramCollection;
-
-					if (mpeParams) {
-						ModelStackWithParamCollection* modelStackWithParamCollection =
-						    destModelStack->addOtherTwoThingsAutomaticallyGivenNoteRow()->addParamCollection(
-						        mpeParams, mpeParamsSummary);
-
-						int32_t distanceToNextNote = destRow->getDistanceToNextNote(ntm.pos, destModelStack);
-						int32_t loopLength = destModelStack->getLoopLength();
-
-						for (int32_t m = 0; m < kNumExpressionDimensions; m++) {
-							AutoParam* param = &mpeParams->params[m];
-							ModelStackWithAutoParam* modelStackWithAutoParam =
-							    modelStackWithParamCollection->addAutoParam(m, param);
-
-							param->insertStolenNodes(modelStackWithAutoParam, ntm.pos, distanceToNextNote, loopLength,
-							                         action, &ntm.stolenMPE[m]);
-						}
-					}
-				}
-			}
-		}
-	}
-
-	// insertStolenNodes() copies the nodes, so the stolen arrays are ours to free - including for any note that
-	// couldn't be placed
-	for (NoteToMove& ntm : notesToMove) {
-		for (StolenParamNodes& stolen : ntm.stolenMPE) {
-			if (stolen.num) {
-				delugeDealloc(stolen.nodes);
-			}
-		}
+	if (!moves.empty()) {
+		deluge::edits::MoveNotes edit{deluge::project::ClipAddress{clip->id()}, std::move(moves)};
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		(void)deluge::edits::apply(
+		    ctx, edit, deluge::edits::StepOpening{.type = ActionType::NOTE_EDIT, .addition = ActionAddition::ALLOWED});
 	}
 
 	recalculateColours();

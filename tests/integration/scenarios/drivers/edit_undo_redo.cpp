@@ -1551,6 +1551,65 @@ void quantizeRunTarget(Song* song) {
 	instrumentClipView.checkIfAllEditPadPressesEnded(false);
 }
 
+/// Every row's notes by y, for comparing a clip before and after an edit across its rows.
+std::map<int32_t, std::vector<int32_t>> notes_by_y(InstrumentClip* clip) {
+	std::map<int32_t, std::vector<int32_t>> out;
+	for (NoteRow& row : clip->noteRows) {
+		if (!row.notes.empty()) {
+			out[row.y()] = notePositions(&row);
+		}
+	}
+	return out;
+}
+
+/// The screen transpose: the notes on screen move one step up into other rows, as one step of an Edit's inverse; undo
+/// puts every row back, redo moves them again. A destination row holding a note off screen keeps it through both.
+void transposeScreenTarget(Song* song) {
+	int32_t index = -1;
+	InstrumentClip* clip = melodic_clip_with_notes(song, &index);
+	if (clip == nullptr) {
+		std::fprintf(io.out, "# no-transpose-screen\n");
+		return;
+	}
+	std::fprintf(io.out, "# target transpose-screen\n");
+	song->setCurrentClip(clip);
+	// A note off screen on the row the first row's notes go to: a destination that is not also a source
+	const int32_t width = static_cast<int32_t>(song->persistentView.xZoom[NAVIGATION_CLIP]) * kDisplayWidth;
+	const int32_t start = song->persistentView.xScroll[NAVIGATION_CLIP];
+	const int32_t off_screen = start + width;
+	if (off_screen + 24 < clip->loopLength()) {
+		const int32_t y = clip->noteRows[index].y();
+		const int32_t to = song->project.scale.key.incrementYNoteInKey(clip->getDisplayAnchorYNote(y, song), 1, false,
+		                                                               clip->inScaleMode)
+		                   + (y - clip->getDisplayAnchorYNote(y, song));
+		if (NoteRow* dest = clip->getNoteRowForYNote(to); dest == nullptr || dest->notes.empty()) {
+			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+			ModelStackWithTimelineCounter* stack = song->setupModelStackWithCurrentClip(memory);
+			ModelStackWithNoteRow* with_row = clip->getOrCreateNoteRowForYNote(to, stack);
+			if (with_row != nullptr && with_row->getNoteRowAllowNull() != nullptr) {
+				with_row->getNoteRowAllowNull()->attemptNoteAdd(off_screen, 12, 64, 20, deluge::project::kIteranceOff,
+				                                                0, with_row, nullptr);
+			}
+		}
+	}
+	actionLogger.deleteAllLogs();
+	const auto before = notes_by_y(clip);
+	instrumentClipView.commandTransposeScreen(1, false);
+	const auto after = notes_by_y(clip);
+	if (after == before) {
+		std::fprintf(io.out, "# no-transpose-screen: nothing on screen moves\n"); // no note on screen, or out of range
+		return;
+	}
+	check(newest_step_by_edits(),
+	      "transpose screen: the step holds the Edit's inverse, no note record of the engine's");
+	revert_checked(BEFORE, false, false);
+	check(notes_by_y(clip) == before, "transpose screen: undo puts every row back");
+	revert_checked(AFTER, false, false);
+	check(notes_by_y(clip) == after, "transpose screen: redo moves them again");
+	revert_checked(BEFORE, false, false);
+	actionLogger.deleteAllLogs();
+}
+
 /// A run of turns on one row is one undo step, which undoes the whole run; a turn back to where the run began cancels
 /// it; another row's turn is a step of its own; a length run lengthened again brings back the notes it trimmed.
 void noteRunTarget(Song* song) {
@@ -4933,6 +4992,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	noteValueTarget(song);
 	rowMuteTarget(song);
 	quantizeRunTarget(song);
+	transposeScreenTarget(song);
 	clipShiftByIdTarget(song);
 	clipShiftTarget(song);
 	clipClearTarget(song);
