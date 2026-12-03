@@ -1,0 +1,187 @@
+# The automation view on a kit under AFFECT ENTIRE. KIT makes the boot clip a kit (the select encoder loads kit 001) with
+# notes on its first three rows. With no row selected CLIP opens the overview with the permanent popup SELECT A ROW OR
+# AFFECT ENTIRE; AFFECT ENTIRE turned on shows the kit's own params, a shortcut selects the kit LPF frequency, and a
+# single pad, a range and a gold knob write, with interpolation on and off; the select walk and the select push into
+# the kit's global menu and BACK; AFFECT ENTIRE turned off in the editor returns to the popup. Every snapshot has a 1 s
+# window.
+# card: content/bare.img
+100    snapshot boot
+400    random_colour 17 0
+400    random_colour 17 1
+400    random_colour 17 2
+400    random_colour 0 0
+400    random_colour 4 0
+400    random_colour 8 0
+400    random_colour 12 0
+400    random_colour 2 1
+400    random_colour 6 1
+400    random_colour 10 1
+400    random_colour 1 2
+400    random_colour 5 2
+400    random_colour 9 2
+1000   button Kit down
+1020   button Kit up
+2470   encoder Select +1
+6700   snapshot kit_loaded
+7000   pad 0 0 down
+7040   pad 0 0 up
+7190   pad 4 0 down
+7230   pad 4 0 up
+7380   pad 8 0 down
+7420   pad 8 0 up
+7570   pad 12 0 down
+7610   pad 12 0 up
+7760   pad 2 1 down
+7800   pad 2 1 up
+7950   pad 6 1 down
+7990   pad 6 1 up
+8140   pad 10 1 down
+8180   pad 10 1 up
+8330   pad 1 2 down
+8370   pad 1 2 up
+8520   pad 5 2 down
+8560   pad 5 2 up
+8710   pad 9 2 down
+8750   pad 9 2 up
+9800   snapshot kit_notes
+10100  button Clip down
+10120  button Clip up
+11020  snapshot no_row_overview
+11320  button AffectEntire down
+11340  button AffectEntire up
+12240  snapshot entire_overview
+12540  pad 8 7 down
+12580  pad 8 7 up
+13480  snapshot entire_lpf
+13780  pad 4 3 down
+13820  pad 4 3 up
+14720  snapshot single_on
+15020  pad 1 5 down
+15120  pad 6 5 down
+15220  pad 6 5 up
+15320  pad 1 5 up
+16320  snapshot range_on
+16620  encoder GoldLower +4
+17720  snapshot knob_on
+18020  button Shift down
+18220  pad 0 6 down
+18260  pad 0 6 up
+18420  button Shift up
+19320  snapshot interp_off
+19620  pad 5 2 down
+19660  pad 5 2 up
+20560  snapshot single_off
+20860  pad 8 6 down
+20960  pad 12 6 down
+21060  pad 12 6 up
+21160  pad 8 6 up
+22160  snapshot range_off
+22460  encoder GoldLower -3
+23560  snapshot knob_off
+23860  button Shift down
+24060  pad 0 6 down
+24100  pad 0 6 up
+24260  button Shift up
+25160  snapshot interp_on_again
+25460  button Shift down
+25660  pad 8 6 down
+25700  pad 8 6 up
+25860  button Shift up
+26760  snapshot entire_res
+27060  pad 3 6 down
+27100  pad 3 6 up
+28000  snapshot res_single
+28300  encoder Select +2
+29400  snapshot walk_0
+29700  encoder Select +1
+30800  snapshot walk_1
+31100  encoder Select +1
+32200  snapshot walk_2
+32500  encoder Select +1
+33600  snapshot walk_3
+33900  encoder Select +1
+35000  snapshot walk_4
+35300  encoder Select +1
+36400  snapshot walk_5
+36700  encoder Select +1
+37800  snapshot walk_6
+38100  encoder Select +1
+39200  snapshot walk_7
+39500  encoder Select +1
+40600  snapshot walk_8
+40900  encoder Select +1
+42000  snapshot walk_9
+42300  encoder Select +1
+43400  snapshot walk_10
+43700  encoder Select +1
+44800  snapshot walk_11
+45100  encoder Select +1
+46200  snapshot walk_12
+46500  encoder Select +1
+47600  snapshot walk_13
+47900  encoder Select +1
+49000  snapshot walk_14
+49300  encoder Select +1
+50400  snapshot walk_15
+50700  encoder Select +1
+51800  snapshot walk_16
+52100  encoder Select +1
+53200  snapshot walk_17
+53500  encoder Select +1
+54600  snapshot walk_18
+54900  encoder Select +1
+56000  snapshot walk_19
+56300  encoder Select +1
+57400  snapshot walk_20
+57700  encoder Select +1
+58800  snapshot walk_21
+59100  encoder Select +1
+60200  snapshot walk_22
+60500  encoder Select +1
+61600  snapshot walk_23
+61900  encoder Select +1
+63000  snapshot walk_24
+63300  encoder Select +1
+64400  snapshot walk_25
+64700  encoder Select +1
+65800  snapshot walk_26
+66100  encoder Select +1
+67200  snapshot walk_27
+67500  encoder Select +1
+68600  snapshot walk_28
+68900  encoder Select +1
+70000  snapshot walk_29
+70300  encoder Select +3
+71400  snapshot fast_0
+71700  encoder Select +3
+72800  snapshot fast_1
+73100  encoder Select +3
+74200  snapshot fast_2
+74500  encoder Select +3
+75600  snapshot fast_3
+75900  button SelectEnc down
+76000  button SelectEnc up
+76900  snapshot menu
+77200  button Back down
+77300  button Back up
+78200  snapshot menu_back
+78500  button Back down
+78600  button Back up
+79500  snapshot menu_back2
+79800  button AffectEntire down
+79820  button AffectEntire up
+80720  snapshot entire_off_in_editor
+81020  button AffectEntire down
+81040  button AffectEntire up
+81940  snapshot entire_on_again
+82240  button Shift down
+82440  button Clip down
+82540  button Clip up
+82640  button Shift up
+83540  snapshot entire_overview_again
+83840  button AffectEntire down
+83860  button AffectEntire up
+84760  snapshot no_row_again
+85060  button Clip down
+85080  button Clip up
+85980  snapshot clip_view

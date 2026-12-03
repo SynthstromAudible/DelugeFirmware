@@ -1,0 +1,150 @@
+# The automation view on an audio clip, on the card whose song holds three audio clips. After LOAD the first clip's pad
+# opens the audio clip view; CLIP opens its automation overview; a shortcut selects a lane, a single pad, a range and a
+# gold knob write it with interpolation on and off; the horizontal encoder with SHIFT held lengthens the clip, which moves
+# the arms (the undefined area past its length) and the pads a held pad reaches; the select walk; SHIFT + CLIP the
+# overview, the overview cleared; CLIP returns to the audio clip view. Every snapshot has a 1 s window.
+# card: tests/fixtures/card-audio-clips.card
+100    snapshot boot
+8200   button Session down
+8220   button Session up
+9000   load audioclips
+14000  snapshot song
+14200  pad 0 7 down
+14320  pad 0 7 up
+16120  snapshot clip
+16420  button Clip down
+16540  button Clip up
+18040  snapshot overview
+18340  pad 8 7 down
+18380  pad 8 7 up
+19280  snapshot lpf
+19580  pad 4 3 down
+19620  pad 4 3 up
+20520  snapshot single_on
+20820  pad 1 5 down
+20920  pad 6 5 down
+21020  pad 6 5 up
+21120  pad 1 5 up
+22120  snapshot range_on
+22420  encoder GoldLower +4
+23520  snapshot knob_on
+23820  button Shift down
+24020  pad 0 6 down
+24060  pad 0 6 up
+24220  button Shift up
+25120  snapshot interp_off
+25420  pad 5 2 down
+25460  pad 5 2 up
+26360  snapshot single_off
+26660  pad 8 6 down
+26760  pad 12 6 down
+26860  pad 12 6 up
+26960  pad 8 6 up
+27960  snapshot range_off
+28260  encoder GoldLower -3
+29360  snapshot knob_off
+29660  button Shift down
+29860  pad 0 6 down
+29900  pad 0 6 up
+30060  button Shift up
+30960  snapshot interp_on_again
+31260  button Shift down
+31510  encoder Horizontal +1
+31760  button Shift up
+33260  snapshot lengthened
+33560  pad 14 3 down
+33600  pad 14 3 up
+34500  snapshot past_length
+34800  pad 2 5 down
+34900  pad 14 5 down
+35000  pad 14 5 up
+35100  pad 2 5 up
+36100  snapshot range_to_arm
+36400  button Shift down
+36650  encoder Horizontal -1
+36900  button Shift up
+38400  snapshot shortened
+38700  button Shift down
+38900  pad 8 6 down
+38940  pad 8 6 up
+39100  button Shift up
+40000  snapshot second_lane
+40300  pad 3 6 down
+40340  pad 3 6 up
+41240  snapshot second_single
+41540  encoder Select +2
+42640  snapshot walk_0
+42940  encoder Select +1
+44040  snapshot walk_1
+44340  encoder Select +1
+45440  snapshot walk_2
+45740  encoder Select +1
+46840  snapshot walk_3
+47140  encoder Select +1
+48240  snapshot walk_4
+48540  encoder Select +1
+49640  snapshot walk_5
+49940  encoder Select +1
+51040  snapshot walk_6
+51340  encoder Select +1
+52440  snapshot walk_7
+52740  encoder Select +1
+53840  snapshot walk_8
+54140  encoder Select +1
+55240  snapshot walk_9
+55540  encoder Select +1
+56640  snapshot walk_10
+56940  encoder Select +1
+58040  snapshot walk_11
+58340  encoder Select +1
+59440  snapshot walk_12
+59740  encoder Select +1
+60840  snapshot walk_13
+61140  encoder Select +1
+62240  snapshot walk_14
+62540  encoder Select +1
+63640  snapshot walk_15
+63940  encoder Select +1
+65040  snapshot walk_16
+65340  encoder Select +1
+66440  snapshot walk_17
+66740  encoder Select +1
+67840  snapshot walk_18
+68140  encoder Select +1
+69240  snapshot walk_19
+69540  encoder Select +1
+70640  snapshot walk_20
+70940  encoder Select +1
+72040  snapshot walk_21
+72340  encoder Select +1
+73440  snapshot walk_22
+73740  encoder Select +1
+74840  snapshot walk_23
+75140  encoder Select +3
+76240  snapshot fast_0
+76540  encoder Select +3
+77640  snapshot fast_1
+77940  encoder Select +3
+79040  snapshot fast_2
+79340  encoder Select +3
+80440  snapshot fast_3
+80740  button SelectEnc down
+80840  button SelectEnc up
+81740  snapshot menu
+82040  button Back down
+82140  button Back up
+83040  snapshot menu_back
+83340  button Shift down
+83540  button Clip down
+83640  button Clip up
+83740  button Shift up
+84640  snapshot overview_again
+84940  button XEnc down
+85190  button Back down
+85290  button Back up
+85490  snapshot cleared_popup
+85490  button XEnc up
+86490  snapshot cleared
+86790  button Clip down
+86910  button Clip up
+88410  snapshot clip_view

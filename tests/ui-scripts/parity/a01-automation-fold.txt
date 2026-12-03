@@ -1,0 +1,132 @@
+# The velocity editor's fold (main's velocity fold). On the synth clip (notes on row 3 at x 2, 5, 9 and 13 and on rows 1
+# and 5) the editor is opened as in the notes script; AFFECT ENTIRE toggled in it pops Fold or Unfold on a synth too. Then
+# KIT makes the clip a kit (the select encoder loads kit 001) with notes in columns 3, 5 and 8 of its first three rows:
+# with a row auditioned and AFFECT ENTIRE off the editor shows one row, with AFFECT ENTIRE on it opens folded (the
+# shortest bar wins where bars overlap) and shows All notes or All drums; a step press, a column midpoint (two pads in
+# one column), a cross-column ramp (two pads in different columns), the horizontal encoder's fine-tune of a held step,
+# AFFECT ENTIRE toggled in the editor (Unfold and Fold), and CLIP back. Every snapshot has a 1 s window.
+# card: content/bare.img
+100    snapshot boot
+1200   pad 2 3 down
+1240   pad 2 3 up
+1490   pad 5 3 down
+1530   pad 5 3 up
+1780   pad 9 3 down
+1820   pad 9 3 up
+2070   pad 13 3 down
+2110   pad 13 3 up
+2360   pad 2 1 down
+2400   pad 2 1 up
+2650   pad 9 5 down
+2690   pad 9 5 up
+2940   pad 5 5 down
+2980   pad 5 5 up
+4130   snapshot notes
+4430   pad 17 3 down
+4730   pad 15 1 down
+4770   pad 15 1 up
+5670   snapshot synth_editor
+5970   button AffectEntire down
+5990   button AffectEntire up
+6890   snapshot synth_toggled
+7190   pad 5 6 down
+7230   pad 5 6 up
+8130   snapshot synth_press
+8430   button AffectEntire down
+8450   button AffectEntire up
+9350   snapshot synth_toggled_back
+9650   pad 17 3 up
+10850  snapshot synth_audition_released
+11150  button Clip down
+11170  button Clip up
+12070  snapshot synth_clip_view
+12370  random_colour 17 0
+12370  random_colour 17 1
+12370  random_colour 17 2
+12370  random_colour 3 0
+12370  random_colour 5 0
+12370  random_colour 8 0
+12370  random_colour 3 1
+12370  random_colour 5 1
+12370  random_colour 8 1
+12370  random_colour 3 2
+12370  random_colour 8 2
+12370  button Kit down
+12390  button Kit up
+13890  encoder Select +1
+17590  snapshot kit_loaded
+18190  pad 3 0 down
+18230  pad 3 0 up
+18430  pad 5 0 down
+18470  pad 5 0 up
+18670  pad 8 0 down
+18710  pad 8 0 up
+18910  pad 3 1 down
+18950  pad 3 1 up
+19150  pad 5 1 down
+19190  pad 5 1 up
+19390  pad 8 1 down
+19430  pad 8 1 up
+19630  pad 3 2 down
+19670  pad 3 2 up
+19870  pad 8 2 down
+19910  pad 8 2 up
+21010  snapshot kit_notes
+21310  pad 17 1 down
+21610  pad 15 1 down
+21650  pad 15 1 up
+22550  snapshot row_editor
+22850  pad 3 5 down
+22890  pad 3 5 up
+23790  snapshot row_press
+24090  pad 17 1 up
+25290  snapshot row_audition_released
+25590  button Clip down
+25610  button Clip up
+26510  snapshot row_clip_view
+26810  button AffectEntire down
+26830  button AffectEntire up
+27730  snapshot entire_on
+28030  pad 17 1 down
+28330  pad 15 1 down
+28370  pad 15 1 up
+29270  snapshot folded_editor
+29570  pad 3 6 down
+29610  pad 3 6 up
+30510  snapshot step_press
+30810  pad 8 2 down
+30850  pad 8 2 up
+31750  snapshot step_press_low
+32050  pad 5 2 down
+32150  pad 5 6 down
+33150  snapshot midpoint_held
+33450  pad 5 6 up
+33550  pad 5 2 up
+34550  snapshot midpoint
+34850  pad 3 3 down
+34950  pad 8 6 down
+35950  snapshot ramp_held
+36250  pad 8 6 up
+36350  pad 3 3 up
+37350  snapshot ramp
+37650  pad 5 4 down
+37950  encoder Horizontal +1
+39050  snapshot fine_right
+39350  encoder Horizontal -2
+40450  snapshot fine_left
+40750  pad 5 4 up
+41950  snapshot fine_released
+42250  button AffectEntire down
+42270  button AffectEntire up
+43170  snapshot unfolded
+43470  pad 5 5 down
+43510  pad 5 5 up
+44410  snapshot unfolded_press
+44710  button AffectEntire down
+44730  button AffectEntire up
+45630  snapshot folded_again
+45930  pad 17 1 up
+47130  snapshot audition_released
+47430  button Clip down
+47450  button Clip up
+48350  snapshot kit_clip_view

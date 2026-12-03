@@ -1,0 +1,101 @@
+# The note velocity editor in the automation view, entered from the instrument clip view by holding an audition pad
+# (17,3) and pressing the velocity shortcut (15,1), on the synth clip with notes on row 3 at x 2, 5, 9 and 13 and on
+# rows 1 and 5. In the editor: a pad press sets that column's velocity, a pad on a column with no note adds one, two pads
+# held in different columns ramp across the notes between, the same column's two pads give the midpoint. With the
+# audition pad held: the horizontal encoder (rotate), the horizontal encoder with its button held (row length), the
+# vertical encoder (Euclidean) and its button, the select encoder (transpose); with a note pad held: the vertical
+# encoder (note repeat) and the select encoder (the velocity nudge); SCALE; SHIFT + a pad. CLIP leaves the editor. Every
+# snapshot has a 1 s window (blinks).
+# card: content/bare.img
+100    snapshot boot
+1200   pad 2 3 down
+1240   pad 2 3 up
+1490   pad 5 3 down
+1530   pad 5 3 up
+1780   pad 9 3 down
+1820   pad 9 3 up
+2070   pad 13 3 down
+2110   pad 13 3 up
+2360   pad 2 1 down
+2400   pad 2 1 up
+2650   pad 9 5 down
+2690   pad 9 5 up
+2940   pad 5 5 down
+2980   pad 5 5 up
+4130   snapshot notes
+4430   pad 17 3 down
+4730   pad 15 1 down
+4770   pad 15 1 up
+5670   snapshot editor
+5970   pad 5 6 down
+6010   pad 5 6 up
+6910   snapshot pad_press
+7210   pad 2 2 down
+7250   pad 2 2 up
+8150   snapshot pad_press_low
+8450   pad 7 4 down
+8490   pad 7 4 up
+9390   snapshot new_note
+9690   pad 2 3 down
+9790   pad 13 6 down
+10790  snapshot ramp_held
+11090  pad 13 6 up
+11190  pad 2 3 up
+12190  snapshot ramp
+12490  pad 9 2 down
+12590  pad 9 6 down
+13590  snapshot midpoint_held
+13890  pad 9 6 up
+13990  pad 9 2 up
+14990  snapshot midpoint
+15290  encoder Horizontal +1
+16390  snapshot rotate_right
+16690  encoder Horizontal -1
+17790  snapshot rotate_left
+18090  button XEnc down
+18340  encoder Horizontal +1
+18590  button XEnc up
+19590  snapshot row_length_up
+19890  button XEnc down
+20140  encoder Horizontal -1
+20390  button XEnc up
+21390  snapshot row_length_down
+21690  encoder Vertical +2
+22790  snapshot euclidean_up
+23090  encoder Vertical -1
+24190  snapshot euclidean_down
+24490  button YEnc down
+24590  button YEnc up
+25490  snapshot euclidean_popup
+25790  encoder Select +2
+26890  snapshot transpose_up
+27190  encoder Select -1
+28290  snapshot transpose_down
+28590  button Scale down
+28610  button Scale up
+29510  snapshot scale_pressed
+29810  button Scale down
+29830  button Scale up
+30730  snapshot scale_pressed_again
+31030  button Shift down
+31230  pad 8 6 down
+31270  pad 8 6 up
+31430  button Shift up
+32330  snapshot shift_pad
+32630  pad 17 3 up
+33830  snapshot audition_released
+34130  pad 5 3 down
+35330  snapshot note_held
+35630  encoder Vertical +1
+36730  snapshot note_repeat
+37030  encoder Select +2
+38130  snapshot nudge_up
+38430  encoder Select -1
+39530  snapshot nudge_down
+39830  encoder Horizontal +1
+40930  snapshot note_held_horizontal
+41230  pad 5 3 up
+42430  snapshot note_released
+42730  button Clip down
+42750  button Clip up
+43650  snapshot clip_view

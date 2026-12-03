@@ -1,0 +1,208 @@
+# The automation view on a kit row. KIT makes the boot clip a kit (the select encoder loads kit 001) with notes on its
+# first three rows; the audition pad of row 0 selects the row and CLIP opens the row's automation overview. A shortcut
+# pad selects the row sound's LPF frequency; a single pad, a range and a gold knob write with interpolation on and
+# off; another row's audition pad pressed under the editor changes the drum (the editor follows the row) and a third
+# row's is pressed and released; SHIFT + CLIP returns to the overview of that row, where a shortcut selects a second
+# param; the select walk and the select push into the row's sound menu and BACK. Every snapshot has a 1 s window.
+# card: content/bare.img
+100    snapshot boot
+400    random_colour 17 0
+400    random_colour 17 1
+400    random_colour 17 2
+400    random_colour 0 0
+400    random_colour 4 0
+400    random_colour 8 0
+400    random_colour 12 0
+400    random_colour 2 1
+400    random_colour 6 1
+400    random_colour 10 1
+400    random_colour 1 2
+400    random_colour 5 2
+400    random_colour 9 2
+1000   button Kit down
+1020   button Kit up
+2470   encoder Select +1
+6700   snapshot kit_loaded
+7000   pad 0 0 down
+7040   pad 0 0 up
+7190   pad 4 0 down
+7230   pad 4 0 up
+7380   pad 8 0 down
+7420   pad 8 0 up
+7570   pad 12 0 down
+7610   pad 12 0 up
+7760   pad 2 1 down
+7800   pad 2 1 up
+7950   pad 6 1 down
+7990   pad 6 1 up
+8140   pad 10 1 down
+8180   pad 10 1 up
+8330   pad 1 2 down
+8370   pad 1 2 up
+8520   pad 5 2 down
+8560   pad 5 2 up
+8710   pad 9 2 down
+8750   pad 9 2 up
+9800   snapshot kit_notes
+10100  pad 17 0 down
+10140  pad 17 0 up
+11340  snapshot row0_selected
+11640  button Clip down
+11660  button Clip up
+12560  snapshot row_overview
+12860  pad 8 7 down
+12900  pad 8 7 up
+13800  snapshot row_lpf
+14100  pad 4 3 down
+14140  pad 4 3 up
+15040  snapshot single_on
+15340  pad 1 5 down
+15440  pad 6 5 down
+15540  pad 6 5 up
+15640  pad 1 5 up
+16640  snapshot range_on
+16940  encoder GoldLower +4
+18040  snapshot knob_on
+18340  button Shift down
+18540  pad 0 6 down
+18580  pad 0 6 up
+18740  button Shift up
+19640  snapshot interp_off
+19940  pad 5 2 down
+19980  pad 5 2 up
+20880  snapshot single_off
+21180  pad 8 6 down
+21280  pad 12 6 down
+21380  pad 12 6 up
+21480  pad 8 6 up
+22480  snapshot range_off
+22780  encoder GoldLower -3
+23880  snapshot knob_off
+24180  button Shift down
+24380  pad 0 6 down
+24420  pad 0 6 up
+24580  button Shift up
+25480  snapshot interp_on_again
+25780  pad 17 1 down
+25820  pad 17 1 up
+26920  snapshot drum1_under_editor
+27220  pad 8 7 down
+27260  pad 8 7 up
+28160  snapshot drum1_lpf
+28460  pad 4 3 down
+28500  pad 4 3 up
+29400  snapshot drum1_single
+29700  pad 17 2 down
+29740  pad 17 2 up
+30840  snapshot drum2_under_editor
+31140  pad 8 7 down
+31180  pad 8 7 up
+32080  snapshot drum2_lpf
+32380  pad 17 0 down
+33480  snapshot drum0_held
+33780  pad 17 0 up
+34880  snapshot drum0_released
+35180  pad 17 1 down
+35220  pad 17 1 up
+36120  snapshot drum1_again
+36420  button Shift down
+36620  button Clip down
+36720  button Clip up
+36820  button Shift up
+37720  snapshot row1_overview
+38020  pad 8 6 down
+38060  pad 8 6 up
+38960  snapshot row1_res
+39260  button Shift down
+39460  pad 8 7 down
+39500  pad 8 7 up
+39660  button Shift up
+40560  snapshot row1_lpf
+40860  encoder Select +2
+41960  snapshot walk_0
+42260  encoder Select +1
+43360  snapshot walk_1
+43660  encoder Select +1
+44760  snapshot walk_2
+45060  encoder Select +1
+46160  snapshot walk_3
+46460  encoder Select +1
+47560  snapshot walk_4
+47860  encoder Select +1
+48960  snapshot walk_5
+49260  encoder Select +1
+50360  snapshot walk_6
+50660  encoder Select +1
+51760  snapshot walk_7
+52060  encoder Select +1
+53160  snapshot walk_8
+53460  encoder Select +1
+54560  snapshot walk_9
+54860  encoder Select +1
+55960  snapshot walk_10
+56260  encoder Select +1
+57360  snapshot walk_11
+57660  encoder Select +1
+58760  snapshot walk_12
+59060  encoder Select +1
+60160  snapshot walk_13
+60460  encoder Select +1
+61560  snapshot walk_14
+61860  encoder Select +1
+62960  snapshot walk_15
+63260  encoder Select +1
+64360  snapshot walk_16
+64660  encoder Select +1
+65760  snapshot walk_17
+66060  encoder Select +1
+67160  snapshot walk_18
+67460  encoder Select +1
+68560  snapshot walk_19
+68860  encoder Select +1
+69960  snapshot walk_20
+70260  encoder Select +1
+71360  snapshot walk_21
+71660  encoder Select +1
+72760  snapshot walk_22
+73060  encoder Select +1
+74160  snapshot walk_23
+74460  encoder Select +1
+75560  snapshot walk_24
+75860  encoder Select +1
+76960  snapshot walk_25
+77260  encoder Select +1
+78360  snapshot walk_26
+78660  encoder Select +1
+79760  snapshot walk_27
+80060  encoder Select +1
+81160  snapshot walk_28
+81460  encoder Select +1
+82560  snapshot walk_29
+82860  encoder Select -1
+83960  snapshot walk_back_0
+84260  encoder Select -1
+85360  snapshot walk_back_1
+85660  encoder Select -1
+86760  snapshot walk_back_2
+87060  encoder Select -1
+88160  snapshot walk_back_3
+88460  encoder Select +3
+89560  snapshot fast_0
+89860  encoder Select +3
+90960  snapshot fast_1
+91260  encoder Select +3
+92360  snapshot fast_2
+92660  encoder Select +3
+93760  snapshot fast_3
+94060  button SelectEnc down
+94160  button SelectEnc up
+95060  snapshot menu
+95360  button Back down
+95460  button Back up
+96360  snapshot menu_back
+96660  button Back down
+96760  button Back up
+97660  snapshot menu_back2
+97960  button Clip down
+97980  button Clip up
+98880  snapshot clip_view
