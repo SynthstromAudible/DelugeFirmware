@@ -287,6 +287,20 @@ bool newest_step_by_edits() {
 	return true;
 }
 
+/// As newest_step_by_edits(), allowing an audio clip's own sample record (untyped), which a clear of its sample keeps.
+bool newest_step_by_edits_or_audio() {
+	const Action* step = actionLogger.firstAction[BEFORE];
+	if (step == nullptr) {
+		return false;
+	}
+	for (const Consequence* c = step->firstConsequence; c != nullptr; c = c->next) {
+		if (c->type != Consequence::CONSEQUENCE_EDIT && c->type != Consequence::PARAM_CHANGE && c->type != 0) {
+			return false;
+		}
+	}
+	return true;
+}
+
 /// An undo or redo, then the topology checked.
 /// The undo probes' counts before the next revert: each revert must leave them where they were.
 int32_t g_publishes_mid_revert = 0;
@@ -1804,6 +1818,9 @@ int32_t totalNotes(InstrumentClip* ic) {
 	return total;
 }
 
+constexpr deluge::edits::StepOpening kClearStep{.type = ActionType::CLIP_CLEAR,
+                                                .addition = ActionAddition::NOT_ALLOWED};
+
 // Clear a whole clip via ClearClip, undo/redo (note count 0 after clear, restored after undo).
 void clipClearTarget(Song* song) {
 	InstrumentClip* clip = nullptr;
@@ -1834,15 +1851,53 @@ void clipClearTarget(Song* song) {
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
 	deluge::edits::ClearClip edit{*deluge::edits::clipAddressFor(*clip), /*clearAutomation=*/true,
 	                              /*clearSequenceAndMPE=*/true};
-	check(apply_checked(ctx, edit) == Error::NONE, "clip-clear: apply succeeds");
+	check(apply_checked(ctx, edit, kClearStep) == Error::NONE, "clip-clear: apply succeeds");
 	checkLanesPublished(__LINE__);
 	check(totalNotes(clip) == 0, "clip-clear: all notes cleared");
+	check(newest_step_by_edits(), "clip-clear: the step holds the Edit's inverse and param records, no note record");
 	revert_checked(BEFORE, false, false);
 	checkLanesPublished(__LINE__);
 	check(totalNotes(clip) == before, "clip-clear: undo restores the notes");
 	revert_checked(AFTER, false, false);
 	checkLanesPublished(__LINE__);
 	check(totalNotes(clip) == 0, "clip-clear: redo re-clears");
+	revert_checked(BEFORE, false, false);
+
+	// An overwriting paste's area clear and its paste: one step, one undo back
+	actionLogger.deleteAllLogs();
+	const int32_t width = clip->loopLength() / 2;
+	Action* step = actionLogger.getNewAction(ActionType::NOTES_PASTE, ActionAddition::NOT_ALLOWED);
+	deluge::edits::ClearArea area{*deluge::edits::clipAddressFor(*clip), 0, width};
+	check(apply_checked(ctx, area, step) == Error::NONE, "paste-clear: the area clear applies");
+	const int32_t cleared = totalNotes(clip);
+	check(cleared < before || before == 0, "paste-clear: notes in the area go");
+	check(newest_step_by_edits(), "paste-clear: the step holds the Edit's inverse, no note record");
+	revert_checked(BEFORE, false, false);
+	check(totalNotes(clip) == before, "paste-clear: undo restores the notes the clear removed");
+	revert_checked(AFTER, false, false);
+	check(totalNotes(clip) == cleared, "paste-clear: redo clears them again");
+	revert_checked(BEFORE, false, false);
+	actionLogger.deleteAllLogs();
+
+	// An audio clip's clear: its sample goes, and undo brings it back
+	for (Clip* cl : song->live.clips.session_clips) {
+		if (cl->type != ClipType::AUDIO) {
+			continue;
+		}
+		auto* audio = static_cast<AudioClip*>(cl);
+		std::fprintf(io.out, "# target audio-clip-clear\n");
+		const AudioFile* file = audio->sampleHolder.audioFile; // the harness's songs load none: then no sample check
+		deluge::edits::ClearClip clear{*deluge::edits::clipAddressFor(*audio), /*clearAutomation=*/true,
+		                               /*clearSequenceAndMPE=*/true};
+		check(apply_checked(ctx, clear, kClearStep) == Error::NONE, "audio-clip-clear: apply succeeds");
+		check(audio->sampleHolder.audioFile == nullptr, "audio-clip-clear: the sample goes");
+		check(actionLogger.firstAction[BEFORE] != nullptr, "audio-clip-clear: an undo step, its inverse never null");
+		check(newest_step_by_edits_or_audio(), "audio-clip-clear: the step holds Edits and the clip's own records");
+		revert_checked(BEFORE, false, false);
+		check(audio->sampleHolder.audioFile == file, "audio-clip-clear: undo brings the sample back");
+		actionLogger.deleteAllLogs();
+		break;
+	}
 
 	song->setCurrentClip(nullptr);
 }

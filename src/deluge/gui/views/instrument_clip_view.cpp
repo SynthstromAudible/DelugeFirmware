@@ -57,6 +57,7 @@
 #include "model/drum/midi_drum.h"
 #include "model/edits/add_note.h"
 #include "model/edits/change_scale.h"
+#include "model/edits/clear_clip.h"
 #include "model/edits/clip_address_for.h"
 #include "model/edits/edit.h"
 #include "model/edits/kit_row_edits.h"
@@ -1598,7 +1599,12 @@ ramError:
 	ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
 
 	if (overwriteExisting && !selectedDrumOnly) {
-		getCurrentInstrumentClip()->clearArea(modelStack, startPos, endPos, action);
+		deluge::edits::Context clearCtx{*currentSong, currentSong->project};
+		deluge::edits::ClearArea clear{deluge::project::ClipAddress{getCurrentInstrumentClip()->id()}, startPos,
+		                               endPos};
+		if (deluge::edits::apply(clearCtx, clear, action) != Error::NONE) {
+			goto ramError;
+		}
 	}
 
 	// Kit
@@ -1628,8 +1634,14 @@ ramError:
 			ModelStackWithNoteRow* modelStackWithNoteRow = modelStack->addNoteRow(noteRowId, thisNoteRow);
 
 			if (overwriteExisting && selectedDrumOnly) {
-				thisNoteRow->clearArea(startPos, endPos - startPos, modelStackWithNoteRow, action,
-				                       getCurrentInstrumentClip()->loopLength()); // No cross-screen
+				if (const std::optional<deluge::project::NoteRowAddress> address =
+				        deluge::edits::noteRowAddressFor(*modelStackWithNoteRow)) {
+					deluge::edits::Context clearCtx{*currentSong, currentSong->project};
+					deluge::edits::ClearRowArea clear{*address, startPos, endPos - startPos};
+					if (deluge::edits::apply(clearCtx, clear, action) != Error::NONE) {
+						goto ramError;
+					}
+				}
 			}
 
 			if (const std::optional<deluge::project::NoteRowAddress> address =

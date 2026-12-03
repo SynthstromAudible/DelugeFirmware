@@ -4,6 +4,9 @@
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
+#include "model/edits/clear_clip.h"
+#include "model/edits/clear_note_row.h"
+#include "model/edits/note_address_for.h"
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
@@ -96,8 +99,10 @@ void PatternLoader::clearForNoScaling() {
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* const modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
 	// The notes and their expression go; the automation stays, as an overwriting paste leaves it.
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
 	if (!selectedDrumOnly_) {
-		clip->clear(action, modelStack, false, true);
+		deluge::edits::ClearClip edit{deluge::project::ClipAddress{clip->id()}, false, true};
+		(void)deluge::edits::apply(ctx, edit, action);
 		return;
 	}
 	// A drum's visit is that drum's row alone: the kit's other drums keep their notes.
@@ -107,8 +112,11 @@ void PatternLoader::clearForNoScaling() {
 	ModelStackWithNoteRow* const row = selected != nullptr && selected->lane()
 	                                       ? deluge::bridge::drum_stack_on(*modelStack, *kit, clip, *selected->lane())
 	                                       : nullptr;
-	if (row != nullptr && row->getNoteRowAllowNull() != nullptr) {
-		row->getNoteRow()->clear(action, row, false, true);
+	const std::optional<deluge::project::NoteRowAddress> address =
+	    row != nullptr && row->getNoteRowAllowNull() != nullptr ? deluge::edits::noteRowAddressFor(*row) : std::nullopt;
+	if (address) {
+		deluge::edits::ClearNoteRow edit{*address, false, true};
+		(void)deluge::edits::apply(ctx, edit, action);
 	}
 }
 

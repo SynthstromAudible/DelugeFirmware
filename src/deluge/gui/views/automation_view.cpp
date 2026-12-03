@@ -1452,7 +1452,9 @@ bool AutomationView::handleBackAndHorizontalEncoderButtonComboAction(Clip* clip,
 				deluge::edits::Context clipCtx{*currentSong, currentSong->project};
 				deluge::edits::ClearClip clearEdit{*deluge::edits::clipAddressFor(*clip), /*clearAutomation=*/true,
 				                                   /*clearSequenceAndMPE=*/false};
-				deluge::edits::apply(clipCtx, clearEdit);
+				(void)deluge::edits::apply(clipCtx, clearEdit,
+				                           deluge::edits::StepOpening{.type = ActionType::CLIP_CLEAR,
+				                                                      .addition = ActionAddition::NOT_ALLOWED});
 			}
 			display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_AUTOMATION_CLEARED));
 

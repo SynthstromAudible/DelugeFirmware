@@ -1,22 +1,64 @@
 #include "model/edits/clear_clip.h"
 
-#include "model/action/action_logger.h"
+#include "model/action/action.h"
 #include "model/clip/clip.h"
+#include "model/clip/instrument_clip.h"
+#include "model/edits/row_notes.h"
 #include "model/model_stack.h"
+#include "model/note/note_row.h"
+#include "model/project_bridge/row_stack.h"
+#include "model/project_bridge/row_target.h"
 #include "model/song/song.h"
 
 namespace deluge::edits {
 
-Error ClearClip::apply(Context& ctx) {
+std::expected<Inverse, Error> ClearClip::apply(Context& ctx) {
 	Clip* clip = ctx.song.clipForId(address_.clip_id);
 	if (clip == nullptr) {
-		return Error::UNSPECIFIED;
+		return std::unexpected(Error::BUG);
+	}
+	Inverse inverse;
+	if (clip->type == ClipType::INSTRUMENT && clearSequenceAndMPE_) {
+		inverse = SetRowsNotes::of_all(*static_cast<::InstrumentClip*>(clip));
+	}
+	if (!inverse) {
+		inverse = make_inverse<SetRowsNotes>(address_); // nothing of the notes to restore: never a null inverse
 	}
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, &ctx.song, clip);
-	Action* action = actionLogger.getNewAction(ActionType::CLIP_CLEAR, ActionAddition::NOT_ALLOWED);
-	clip->clear(action, stack, clearAutomation_, clearSequenceAndMPE_);
-	return Error::NONE;
+	NoteRecordsByEdit
+	    quiet; // the snapshot restores the notes; automation, MPE and an audio sample record into ctx.step
+	clip->clear(ctx.step, stack, clearAutomation_, clearSequenceAndMPE_);
+	return inverse;
+}
+
+std::expected<Inverse, Error> ClearArea::apply(Context& ctx) {
+	::InstrumentClip* clip = bridge::instrument_clip_at(ctx.song, project::ClipId{address_.clip_id});
+	if (clip == nullptr) {
+		return std::unexpected(Error::BUG);
+	}
+	Inverse inverse = SetRowsNotes::of_all(*clip);
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, &ctx.song, clip);
+	NoteRecordsByEdit quiet;
+	clip->clearArea(stack, start_, end_, ctx.step);
+	return inverse;
+}
+
+std::expected<Inverse, Error> ClearRowArea::apply(Context& ctx) {
+	const std::optional<bridge::RowTarget> target = bridge::row_target(ctx.song, row_);
+	if (!target) {
+		return std::unexpected(Error::BUG);
+	}
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithNoteRow* stack = bridge::row_stack_of(memory, ctx.song, *target->clip, *target->row);
+	if (stack == nullptr) {
+		return std::unexpected(Error::BUG);
+	}
+	Inverse inverse = SetRowNotes::for_run(ctx, *target);
+	NoteRecordsByEdit quiet;
+	target->row->clearArea(start_, length_, stack, ctx.step, target->clip->loopLength()); // no cross-screen
+	return inverse;
 }
 
 } // namespace deluge::edits
