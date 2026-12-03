@@ -1,0 +1,144 @@
+#pragma once
+
+/// @file
+/// @brief What the automation view's hosts share about a lane: where its address keeps it, the clip it is in, the
+///        length it spans, and the view's columns over a window.
+///
+/// Nothing here divides on the integer unit: a triplets view's columns divide through the FPU (`base::divide`).
+
+#include "base/divide.h"
+#include "definitions_cxx.hpp"
+#include "gui/ui/shell_host/shell_host.h"
+#include "model/clip/clip.h"
+#include "model/project_bridge/lane_target.h"
+#include "model/project_bridge/param_stack.h"
+#include "model/song/song.h"
+#include "project/param_address.h"
+#include "ui/scenes/bind/ports/automation_types.h"
+
+#include <algorithm>
+#include <cstdint>
+#include <optional>
+
+namespace deluge::gui::shell_host::automation {
+
+/// The display position of knob position 0.
+inline constexpr int32_t kKnobOffset = 64;
+
+/// A MIDI clip's CCs past the real ones: its expression lanes, by dimension.
+[[nodiscard]] constexpr std::optional<uint32_t> expression_of_cc(uint32_t cc) {
+	switch (cc) {
+	case CC_NUMBER_PITCH_BEND:
+		return X_PITCH_BEND;
+	case CC_NUMBER_Y_AXIS:
+		return Y_SLIDE_TIMBRE;
+	case CC_NUMBER_AFTERTOUCH:
+		return Z_PRESSURE;
+	default:
+		return std::nullopt;
+	}
+}
+
+/// The address a lane of @p address is kept at: a MIDI clip's pitch bend, Y and aftertouch CCs are its expression
+/// lanes.
+[[nodiscard]] inline project::ParamAddress lane_address(const project::ParamAddress& address) {
+	if (address.space != project::ParamSpace::MIDI_CC) {
+		return address;
+	}
+	const std::optional<uint32_t> dimension = expression_of_cc(address.id.value);
+	if (!dimension) {
+		return address;
+	}
+	project::ParamAddress at = address;
+	at.space = project::ParamSpace::EXPRESSION;
+	at.id = plugin::ParamId{*dimension};
+	return at;
+}
+
+/// The song's clip @p owner's lanes are in: an audio, MIDI or CV clip's own, or the clip an instrument or drum's are.
+[[nodiscard]] inline ::Clip* clip_of(const project::OwnerId& owner, std::optional<uint32_t> clip_id) {
+	if (currentSong == nullptr) {
+		return nullptr;
+	}
+	if (owner.kind == project::OwnerId::Kind::CLIP) {
+		return currentSong->clipForId(owner.id);
+	}
+	return clip_id ? currentSong->clipForId(*clip_id) : nullptr;
+}
+
+[[nodiscard]] inline ::Clip* clip_of(const deluge::ui::scenes::bind::LaneOwner& owner) {
+	return clip_of(owner.owner, owner.clip_id);
+}
+
+/// The length a lane spans: the arrangement's for the song, else its clip's, or its kit row's own when the row
+/// loops on its own.
+[[nodiscard]] inline int32_t effective_length(const project::ParamAddress& address,
+                                              const std::optional<bridge::LaneTarget>& lane) {
+	if (address.owner.kind == project::OwnerId::Kind::SONG) {
+		return arrangement_rows().length();
+	}
+	if (lane) {
+		return bridge::lane_timing(*lane).loop_length;
+	}
+	const std::optional<bridge::LaneTarget> sound =
+	    currentSong != nullptr ? bridge::sound_lane_exact(*currentSong, address) : std::nullopt;
+	return sound ? bridge::lane_timing(*sound).loop_length : 0;
+}
+
+/// The view's timeline over a window: a column's left edge, as the view lays its columns out, triplets included.
+struct Columns {
+	int32_t scroll = 0;
+	uint32_t zoom = 0;
+	bool triplets = false; ///< the song's triplets view, which the automation view always supports
+	uint32_t level = 0;    ///< ticks in one of three triplets
+
+	/// The columns over @p window in the current song's triplets view.
+	[[nodiscard]] static Columns over(deluge::ui::scenes::bind::LaneWindow window) {
+		return {
+		    .scroll = window.x_scroll,
+		    .zoom = window.x_zoom,
+		    .triplets = currentSong->persistentView.tripletsOn,
+		    .level = currentSong->persistentView.tripletsLevel,
+		};
+	}
+
+	/// The tick at @p square's left edge. A triplets view's undefined squares repeat the next square's edge.
+	[[nodiscard]] int32_t pos(int32_t square) const {
+		if (triplets && zoom < level) {
+			const uint32_t block = level * 3;
+			const auto prev_block_start = static_cast<int32_t>(
+			    static_cast<uint32_t>(base::trunc_div(static_cast<uint32_t>(scroll), block)) * block);
+			const auto block_start_rel = static_cast<int32_t>(base::trunc_div(prev_block_start - scroll, 3)) * 4;
+			const auto zoom_triplet = static_cast<uint32_t>(base::trunc_div(int64_t{zoom} * 4, 3));
+			auto rel = static_cast<int32_t>(static_cast<uint32_t>(square) * zoom_triplet
+			                                - static_cast<uint32_t>(block_start_rel));
+			const auto blocks_in =
+			    static_cast<uint32_t>(base::trunc_div(static_cast<uint32_t>(rel), int64_t{level} * 4));
+			const auto triplets_in = static_cast<uint32_t>(base::trunc_div(static_cast<uint32_t>(rel), level));
+			if ((triplets_in & 3U) == 3U) {
+				rel = static_cast<int32_t>((blocks_in + 1) * level * 3);
+			}
+			else {
+				rel -= static_cast<int32_t>(blocks_in * level);
+			}
+			return rel + prev_block_start;
+		}
+		if (triplets && zoom < level * 2) {
+			return static_cast<int32_t>(static_cast<uint32_t>(scroll) + static_cast<uint32_t>(square) * zoom
+			                            + ((static_cast<uint32_t>(square) & 1U) * level >> 1));
+		}
+		return static_cast<int32_t>(static_cast<uint32_t>(scroll) + static_cast<uint32_t>(square) * zoom);
+	}
+
+	/// Whether @p square is a square of the timeline: a triplets view zoomed in leaves every fourth undefined.
+	[[nodiscard]] bool defined(int32_t square) const {
+		return !triplets || zoom > level || pos(square + 1) > pos(square);
+	}
+
+	/// The ticks @p square spans, cut at @p length.
+	[[nodiscard]] int32_t width(int32_t square, int32_t length) const {
+		return std::min(length, pos(square + 1)) - pos(square);
+	}
+};
+
+} // namespace deluge::gui::shell_host::automation

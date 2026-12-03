@@ -23,7 +23,6 @@
 #include "model/clip/instrument_clip_minder.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/owner_plugin.h"
-#include "modulation/automation/copied_param_automation.h"
 #include "project/param_address.h"
 
 class Action;
@@ -132,7 +131,6 @@ public:
 	// mod encoder action
 	void modEncoderAction(int32_t whichModEncoder, int32_t offset) override;
 	void modEncoderButtonAction(uint8_t whichModEncoder, bool on) override;
-	CopiedParamAutomation copiedParamAutomation;
 
 	// Select encoder action
 	void selectEncoderAction(int8_t offset) override;
@@ -267,8 +265,7 @@ private:
 	                                     OutputType outputType);
 
 	// Horizontal Encoder Action
-	void shiftAutomationHorizontally(ModelStackWithAutoParam* modelStackWithParam, int32_t offset,
-	                                 int32_t effectiveLength);
+	void shiftAutomationHorizontally(ModelStackWithAutoParam* modelStackWithParam, int32_t offset);
 
 	// Select Encoder Action
 	void selectGlobalParam(int32_t offset, Clip* clip);

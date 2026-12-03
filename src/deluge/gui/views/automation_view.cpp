@@ -61,10 +61,7 @@
 #include "model/consequence/consequence_note_row_mute.h"
 #include "model/drum/drum.h"
 #include "model/drum/midi_drum.h"
-#include "model/edits/clear_clip.h"
 #include "model/edits/clear_note_row.h"
-#include "model/edits/clip_address_for.h"
-#include "model/edits/delete_param_automation.h"
 #include "model/edits/edit.h"
 #include "model/edits/note_address_for.h"
 #include "model/edits/param_address_for.h"
@@ -1433,31 +1430,11 @@ bool AutomationView::handleHorizontalEncoderButtonAction(bool on, bool isAudioCl
 
 // called by button action if b == back and UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON
 bool AutomationView::handleBackAndHorizontalEncoderButtonComboAction(Clip* clip, bool on) {
-	// only allow clearing of a clip if you're on the automation overview
+	// on the overview, every lane of the clip (the song's, in the arrangement) is cleared
 	if (on && onAutomationOverview()) {
-		if (clip->type == ClipType::AUDIO || onArrangerView) {
-			// clear all arranger automation
-			if (onArrangerView) {
-				Action* action = actionLogger.getNewAction(ActionType::ARRANGEMENT_CLEAR, ActionAddition::NOT_ALLOWED);
-
-				alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-				ModelStackWithThreeMainThings* modelStack =
-				    currentSong->setupModelStackWithSongAsTimelineCounter(modelStackMemory);
-				currentSong->paramManager.deleteAllAutomation(action, modelStack);
-			}
-			// clear all audio clip automation
-			else {
-				// clear automation, don't clear sample and mpe
-				deluge::edits::Context clipCtx{*currentSong, currentSong->project};
-				deluge::edits::ClearClip clearEdit{*deluge::edits::clipAddressFor(*clip), /*clearAutomation=*/true,
-				                                   /*clearSequenceAndMPE=*/false};
-				deluge::edits::apply(clipCtx, clearEdit);
-			}
-			display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_AUTOMATION_CLEARED));
-
-			return false;
-		}
-		return true;
+		const deluge::ui::scenes::bind::AutomationFacts& facts = deluge::gui::shell_host::automation_facts();
+		deluge::gui::shell_host::automation_edits().clear_all(facts.owner_of(std::nullopt, onArrangerView));
+		return false;
 	}
 	else if (on && inAutomationEditor()) {
 		// delete automation of current parameter selected
@@ -1477,15 +1454,10 @@ bool AutomationView::handleBackAndHorizontalEncoderButtonComboAction(Clip* clip,
 		}
 
 		if (modelStackWithParam && modelStackWithParam->autoParam) {
-			deluge::edits::Context editCtx{*currentSong, currentSong->project};
-			if (const std::optional<deluge::project::ParamAddress> editAddress =
+			if (const std::optional<deluge::project::ParamAddress> address =
 			        deluge::edits::addressFor(*modelStackWithParam)) {
-				deluge::edits::DeleteParamAutomation edit{*editAddress, ActionAddition::NOT_ALLOWED,
-				                                          deluge::edits::SetParamValue::Resolve::EXACT};
-				deluge::edits::apply(editCtx, edit);
+				deluge::gui::shell_host::automation_edits().clear(*address);
 			}
-
-			display->displayPopup(l10n::get(l10n::String::STRING_FOR_AUTOMATION_DELETED));
 
 			displayAutomation(padSelectionOn, true);
 		}
@@ -2169,9 +2141,7 @@ ActionResult AutomationView::horizontalEncoderAction(int32_t offset) {
 				modelStackWithParam = getModelStackWithParamForClip(modelStackWithTimelineCounter, clip, false);
 			}
 
-			int32_t effectiveLength = getEffectiveLength(modelStackWithTimelineCounter);
-
-			shiftAutomationHorizontally(modelStackWithParam, shiftAmount, effectiveLength);
+			shiftAutomationHorizontally(modelStackWithParam, shiftAmount);
 
 			if (offset < 0) {
 				display->displayPopup(l10n::get(l10n::String::STRING_FOR_SHIFT_LEFT));
@@ -2232,10 +2202,12 @@ ActionResult AutomationView::horizontalEncoderAction(int32_t offset) {
 // new function created for automation instrument clip view to shift automations of the selected
 // parameter previously users only had the option to shift ALL automations together as part of community
 // feature i disabled automation shifting in the regular instrument clip view
-void AutomationView::shiftAutomationHorizontally(ModelStackWithAutoParam* modelStackWithParam, int32_t offset,
-                                                 int32_t effectiveLength) {
+void AutomationView::shiftAutomationHorizontally(ModelStackWithAutoParam* modelStackWithParam, int32_t offset) {
 	if (modelStackWithParam && modelStackWithParam->autoParam) {
-		modelStackWithParam->autoParam->shiftHorizontally(*modelStackWithParam->doc(), offset, effectiveLength);
+		if (const std::optional<deluge::project::ParamAddress> address =
+		        deluge::edits::addressFor(*modelStackWithParam)) {
+			deluge::gui::shell_host::automation_edits().shift(*address, offset);
+		}
 	}
 
 	uiNeedsRendering(&automationView);
@@ -2468,15 +2440,10 @@ void AutomationView::modEncoderButtonAction(uint8_t whichModEncoder, bool on) {
 	}
 	// if they want to delete automation
 	else if (is_delete_action) {
-		deluge::edits::Context editCtx{*currentSong, currentSong->project};
-		if (const std::optional<deluge::project::ParamAddress> editAddress =
+		if (const std::optional<deluge::project::ParamAddress> address =
 		        deluge::edits::addressFor(*modelStackWithParam)) {
-			deluge::edits::DeleteParamAutomation edit{*editAddress, ActionAddition::NOT_ALLOWED,
-			                                          deluge::edits::SetParamValue::Resolve::EXACT};
-			deluge::edits::apply(editCtx, edit);
+			deluge::gui::shell_host::automation_edits().clear(*address);
 		}
-
-		display->displayPopup(l10n::get(l10n::String::STRING_FOR_AUTOMATION_DELETED));
 
 		displayAutomation(padSelectionOn, true);
 	}

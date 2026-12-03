@@ -12,7 +12,6 @@
 #include "gui/ui/save_browsers.h"
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
-#include "gui/views/automation_view.h"
 #include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "hid/led/indicator_leds.h"
@@ -134,21 +133,16 @@ public:
 	}
 
 	void clear_clip() override {
-		UI* current_ui = getCurrentUI();
-		const bool in_automation = current_ui == &automationView;
-		// In the automation view, the automation unless the note editor is up; elsewhere, everything unless the
-		// setting keeps the automation.
-		const bool clear_automation =
-		    (in_automation && !automationView.inNoteEditor()) || (!in_automation && !FlashStorage::automationClear);
-		const bool clear_sequence_and_mpe = !in_automation || automationView.inNoteEditor();
+		// Everything, unless the setting keeps the automation; the automation view's overview clears its lanes
+		// through its own edits.
+		const bool clear_automation = !FlashStorage::automationClear;
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
 		deluge::edits::ClearClip edit{*deluge::edits::clipAddressFor(*getCurrentClip()), clear_automation,
-		                              clear_sequence_and_mpe};
+		                              /*clearSequenceAndMPE=*/true};
 		deluge::edits::apply(ctx, edit);
-		display->displayPopup(l10n::get(in_automation                   ? l10n::String::STRING_FOR_AUTOMATION_CLEARED
-		                                : FlashStorage::automationClear ? l10n::String::STRING_FOR_NOTES_CLEARED
-		                                                                : l10n::String::STRING_FOR_CLIP_CLEARED));
-		uiNeedsRendering(current_ui, 0xFFFFFFFF, 0);
+		display->displayPopup(l10n::get(FlashStorage::automationClear ? l10n::String::STRING_FOR_NOTES_CLEARED
+		                                                              : l10n::String::STRING_FOR_CLIP_CLEARED));
+		uiNeedsRendering(getCurrentUI(), 0xFFFFFFFF, 0);
 	}
 
 	void navigate_presets(int8_t offset) override {

@@ -2,8 +2,10 @@
 /// @brief The automation fakes of `support/automation_fakes.h`: each answers from the fields it is given, and the
 ///        recording selection's call lands in the facts' selection.
 
+#include "project/interpolation.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
+#include "ui/scenes/bind/ports/automation_edits.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 
 #include "support/automation_fakes.h"
@@ -13,12 +15,14 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "support/spec_main.h"
 
 namespace project = deluge::project;
 namespace bind = deluge::ui::scenes::bind;
 using deluge::ui::scenes::spec::FakeAutomationFacts;
+using deluge::ui::scenes::spec::RecordingAutomationEdits;
 using deluge::ui::scenes::spec::RecordingAutomationSelection;
 
 namespace {
@@ -74,6 +78,23 @@ describe automation_fakes_group("the automation fakes the lane's specs reuse", $
 		selection.select_param(fake.owner, kTarget);
 		expect(fake.selected(fake.owner)).to_equal(std::optional{kTarget});
 		expect(selection.calls.size()).to_equal(size_t{1});
+	});
+
+	it("records each of RecordingAutomationEdits' calls as a line, and answers its refusals as told", _ {
+		RecordingAutomationEdits edits;
+		const project::ParamAddress lane = project::ParamAddress::of(project::OwnerId::instrument(4), kTarget, 9);
+		edits.write_region(lane, {.pos = 72, .length = 24}, 9, project::Interpolation::step());
+		edits.fill_linear(lane, {.pos = 48, .knob = -46}, {.pos = 237, .knob = 46},
+		                  project::Interpolation::from_toggle(true));
+		edits.pastes = false;
+		expect(edits.copy(lane, {.x_scroll = 0, .x_zoom = 24})).to_be_true();
+		expect(edits.paste(lane, {.x_scroll = 384, .x_zoom = 24})).to_be_false();
+		expect(edits.calls).to_equal(std::vector<std::string>{
+		    "write 2:4/0:105 72+24 knob=9 in=0 out=0",
+		    "fill 2:4/0:105 -46@48 -> 46@237 in=1 out=1",
+		    "copy 2:4/0:105 0/24",
+		    "paste 2:4/0:105 384/24",
+		});
 	});
 });
 // clang-format on

@@ -326,6 +326,8 @@ void set_arrangement_follow_mode(bool on);
 [[nodiscard]] const deluge::ui::scenes::bind::AutomationFacts& automation_facts();
 /// @brief The automation view's param selection, through the menu glue's (`shell_host/automation_facts.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::AutomationSelection& automation_selection();
+/// @brief The automation editor's lane edits, and its own clipboard (`shell_host/automation_edits.cpp`).
+[[nodiscard]] deluge::ui::scenes::bind::AutomationEdits& automation_edits();
 /// @brief The output @p track names in the current song, or null.
 [[nodiscard]] ::Output* output_for(project::TrackId track);
 /// @brief @p output's name as its held row's screen shows it: its own, else a MIDI track's channel (or "Lower",

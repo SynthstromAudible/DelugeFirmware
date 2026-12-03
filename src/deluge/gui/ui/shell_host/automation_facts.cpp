@@ -10,7 +10,8 @@
 
 #include "gui/ui/shell_host/shell_host.h"
 
-#include "base/divide.h"
+#include "gui/ui/shell_host/automation_lanes.h"
+
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_automation_glue.h"
 #include "instruments/classic/cables.h"
@@ -69,23 +70,6 @@ using project::ParamAddress;
 using project::ParamSpace;
 using project::ParamTarget;
 
-/// The display position of knob position 0.
-constexpr int32_t kKnobOffset = 64;
-
-/// A MIDI clip's CCs past the real ones: its expression lanes, by dimension.
-constexpr std::optional<uint32_t> expression_of_cc(uint32_t cc) {
-	switch (cc) {
-	case CC_NUMBER_PITCH_BEND:
-		return X_PITCH_BEND;
-	case CC_NUMBER_Y_AXIS:
-		return Y_SLIDE_TIMBRE;
-	case CC_NUMBER_AFTERTOUCH:
-		return Z_PRESSURE;
-	default:
-		return std::nullopt;
-	}
-}
-
 /// The CC a MIDI clip names expression dimension @p dimension by.
 constexpr uint32_t cc_of_expression(uint32_t dimension) {
 	switch (dimension) {
@@ -98,43 +82,12 @@ constexpr uint32_t cc_of_expression(uint32_t dimension) {
 	}
 }
 
-/// The song's clip @p owner's lanes are in: an audio, MIDI or CV clip's own, or the clip an instrument or drum's are.
-::Clip* clip_of(const OwnerId& owner, std::optional<uint32_t> clip_id) {
-	if (currentSong == nullptr) {
-		return nullptr;
-	}
-	if (owner.kind == OwnerId::Kind::CLIP) {
-		return currentSong->clipForId(owner.id);
-	}
-	return clip_id ? currentSong->clipForId(*clip_id) : nullptr;
-}
-
-::Clip* clip_of(const LaneOwner& owner) {
-	return clip_of(owner.owner, owner.clip_id);
-}
-
 /// The MIDI instrument whose clip @p owner names, or null.
 ::MIDIInstrument* midi_of(const OwnerId& owner) {
 	::Clip* const clip = owner.kind == OwnerId::Kind::CLIP ? clip_of(owner, std::nullopt) : nullptr;
 	return clip != nullptr && clip->output != nullptr && clip->output->type == OutputType::MIDI_OUT
 	           ? static_cast<::MIDIInstrument*>(clip->output)
 	           : nullptr;
-}
-
-/// The address a lane of @p address is kept at: a MIDI clip's pitch bend, Y and aftertouch CCs are its expression
-/// lanes.
-ParamAddress lane_address(const ParamAddress& address) {
-	if (address.space != ParamSpace::MIDI_CC) {
-		return address;
-	}
-	const std::optional<uint32_t> dimension = expression_of_cc(address.id.value);
-	if (!dimension) {
-		return address;
-	}
-	ParamAddress at = address;
-	at.space = ParamSpace::EXPRESSION;
-	at.id = plugin::ParamId{*dimension};
-	return at;
 }
 
 /// Whose table @p address's ENGINE id is in: the host chain's for the song, a clip's own, a kit's or an audio track's
@@ -199,61 +152,6 @@ int32_t knob_of(const bridge::LaneTarget& lane, int32_t pos) {
 
 /// The knob position a cable not held yet reads: a depth of zero.
 constexpr int32_t kAbsentCableKnob = plugin::to_knob(plugin::MappingKind::CABLE_DEPTH, 0);
-
-/// The length a lane spans: the arrangement's for the song, else its clip's, or its kit row's own when the row
-/// loops on its own.
-int32_t effective_length(const ParamAddress& address, const std::optional<bridge::LaneTarget>& lane) {
-	if (address.owner.kind == OwnerId::Kind::SONG) {
-		return arrangement_rows().length();
-	}
-	if (lane) {
-		return bridge::lane_timing(*lane).loop_length;
-	}
-	const std::optional<bridge::LaneTarget> sound =
-	    currentSong != nullptr ? bridge::sound_lane_exact(*currentSong, address) : std::nullopt;
-	return sound ? bridge::lane_timing(*sound).loop_length : 0;
-}
-
-/// The view's timeline over a window: a column's left edge, as the view lays its columns out, triplets included.
-struct Columns {
-	int32_t scroll = 0;
-	uint32_t zoom = 0;
-	bool triplets = false; ///< the song's triplets view, which the automation view always supports
-	uint32_t level = 0;    ///< ticks in one of three triplets
-
-	/// The tick at @p square's left edge. A triplets view's undefined squares repeat the next square's edge.
-	[[nodiscard]] int32_t pos(int32_t square) const {
-		if (triplets && zoom < level) {
-			const uint32_t block = level * 3;
-			const auto prev_block_start = static_cast<int32_t>(
-			    static_cast<uint32_t>(base::trunc_div(static_cast<uint32_t>(scroll), block)) * block);
-			const auto block_start_rel = static_cast<int32_t>(base::trunc_div(prev_block_start - scroll, 3)) * 4;
-			const auto zoom_triplet = static_cast<uint32_t>(base::trunc_div(int64_t{zoom} * 4, 3));
-			auto rel = static_cast<int32_t>(static_cast<uint32_t>(square) * zoom_triplet
-			                                - static_cast<uint32_t>(block_start_rel));
-			const auto blocks_in =
-			    static_cast<uint32_t>(base::trunc_div(static_cast<uint32_t>(rel), int64_t{level} * 4));
-			const auto triplets_in = static_cast<uint32_t>(base::trunc_div(static_cast<uint32_t>(rel), level));
-			if ((triplets_in & 3U) == 3U) {
-				rel = static_cast<int32_t>((blocks_in + 1) * level * 3);
-			}
-			else {
-				rel -= static_cast<int32_t>(blocks_in * level);
-			}
-			return rel + prev_block_start;
-		}
-		if (triplets && zoom < level * 2) {
-			return static_cast<int32_t>(static_cast<uint32_t>(scroll) + static_cast<uint32_t>(square) * zoom
-			                            + ((static_cast<uint32_t>(square) & 1U) * level >> 1));
-		}
-		return static_cast<int32_t>(static_cast<uint32_t>(scroll) + static_cast<uint32_t>(square) * zoom);
-	}
-
-	/// Whether @p square is a square of the timeline: a triplets view zoomed in leaves every fourth undefined.
-	[[nodiscard]] bool defined(int32_t square) const {
-		return !triplets || zoom > level || pos(square + 1) > pos(square);
-	}
-};
 
 /// The sound @p owner's params are a sound's of: a synth, or a kit row's sound drum; null for any other owner.
 ::Sound* sound_of(const LaneOwner& owner) {
@@ -393,12 +291,7 @@ public:
 		    .midi_range = midi_of(address.owner) != nullptr,
 		    .effective_length = effective_length(address, lane),
 		};
-		const Columns columns{
-		    .scroll = window.x_scroll,
-		    .zoom = window.x_zoom,
-		    .triplets = currentSong->persistentView.tripletsOn,
-		    .level = currentSong->persistentView.tripletsLevel,
-		};
+		const Columns columns = Columns::over(window);
 		for (size_t x = 0; x < bind::kLaneColumns; ++x) {
 			const auto square = static_cast<int32_t>(x);
 			const int32_t start = columns.pos(square);
@@ -406,8 +299,7 @@ public:
 				continue;
 			}
 			// The column's value at its middle: what a single pad there reads and writes.
-			const uint32_t width =
-			    static_cast<uint32_t>(std::min(out.effective_length, columns.pos(square + 1)) - start);
+			const auto width = static_cast<uint32_t>(columns.width(square, out.effective_length));
 			const int32_t middle = width != 3 ? start + static_cast<int32_t>(width >> 1) : start;
 			const int32_t knob = lane ? knob_of(*lane, middle) : kAbsentCableKnob;
 			out.columns[x] = bind::LaneColumn{.display = knob + kKnobOffset};

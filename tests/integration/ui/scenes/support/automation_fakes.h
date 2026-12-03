@@ -1,11 +1,13 @@
 #pragma once
 
 /// @file
-/// @brief Fakes of the automation scene's fact port and selection, for the scenes' specs: the facts answer from public
-///        fields, the selection records each call as a line and the facts' `selected` reads it back.
+/// @brief Fakes of the automation scene's fact port, selection and lane edits, for the scenes' specs: the facts answer
+///        from public fields, the selection records each call as a line and the facts' `selected` reads it back, and
+///        the edits record each call as a line and answer their refusals from public fields.
 
 #include "project/clip_address.h"
 #include "project/param_address.h"
+#include "ui/scenes/bind/ports/automation_edits.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 
 #include <array>
@@ -13,6 +15,7 @@
 #include <format>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -108,6 +111,55 @@ struct RecordingAutomationSelection final : bind::AutomationSelection {
 
 private:
 	FakeAutomationFacts& facts_;
+};
+
+/// @brief A recording `bind::AutomationEdits`: each call a line in `calls`; copy, paste and rename answer `copies`,
+///        `pastes` and `renames`.
+struct RecordingAutomationEdits final : bind::AutomationEdits {
+	std::vector<std::string> calls;
+	bool copies = true;
+	bool pastes = true;
+	bool renames = true;
+
+	void write_region(const project::ParamAddress& address, bind::LaneRegion region, int32_t knob,
+	                  project::Interpolation interpolation) override {
+		calls.push_back(std::format("write {} {}+{} knob={} {}", text(address), region.pos, region.length, knob,
+		                            text(interpolation)));
+	}
+	void fill_linear(const project::ParamAddress& address, bind::LanePoint from, bind::LanePoint to,
+	                 project::Interpolation interpolation) override {
+		calls.push_back(std::format("fill {} {}@{} -> {}@{} {}", text(address), from.knob, from.pos, to.knob, to.pos,
+		                            text(interpolation)));
+	}
+	void shift(const project::ParamAddress& address, int32_t ticks) override {
+		calls.push_back(std::format("shift {} {}", text(address), ticks));
+	}
+	void clear(const project::ParamAddress& address) override { calls.push_back("clear " + text(address)); }
+	void clear_all(const bind::LaneOwner& owner) override {
+		calls.push_back(std::format("clear_all {}:{}", std::to_underlying(owner.owner.kind), owner.owner.id));
+	}
+	bool copy(const project::ParamAddress& address, bind::LaneWindow window) override {
+		calls.push_back(std::format("copy {} {}/{}", text(address), window.x_scroll, window.x_zoom));
+		return copies;
+	}
+	bool paste(const project::ParamAddress& address, bind::LaneWindow window) override {
+		calls.push_back(std::format("paste {} {}/{}", text(address), window.x_scroll, window.x_zoom));
+		return pastes;
+	}
+	bool rename_cc(const bind::LaneOwner& owner, uint8_t cc, std::string_view name) override {
+		calls.push_back(
+		    std::format("rename {}:{} cc{} {}", std::to_underlying(owner.owner.kind), owner.owner.id, cc, name));
+		return renames;
+	}
+
+private:
+	[[nodiscard]] static std::string text(const project::ParamAddress& address) {
+		return std::format("{}:{}/{}:{}", std::to_underlying(address.owner.kind), address.owner.id,
+		                   std::to_underlying(address.space), address.id.value);
+	}
+	[[nodiscard]] static std::string text(project::Interpolation interpolation) {
+		return std::format("in={} out={}", interpolation.ramp_in ? 1 : 0, interpolation.ramp_out ? 1 : 0);
+	}
 };
 
 } // namespace deluge::ui::scenes::spec

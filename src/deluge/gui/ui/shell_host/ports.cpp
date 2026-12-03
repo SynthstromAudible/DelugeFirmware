@@ -75,6 +75,7 @@ const deluge::ui::scenes::bind::Ports& host_ports() {
 	    .note_session = &gui::ui::shared_note_edit_session(),
 	    .automation = &gui::shell_host::automation_facts(),
 	    .automation_selection = &gui::shell_host::automation_selection(),
+	    .automation_edits = &gui::shell_host::automation_edits(),
 	};
 	return ports;
 }

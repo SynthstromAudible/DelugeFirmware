@@ -18,11 +18,11 @@
 #include "gui/ui/rename/rename_midi_cc_ui.h"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
+#include "gui/ui/shell_host/shell_host.h"
 #include "gui/views/automation_view.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "hid/led/pad_leds.h"
-#include "model/edits/setting_edit.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/output.h"
 #include "model/project_bridge/param_selection.h"
@@ -47,14 +47,12 @@ std::string_view RenameMidiCCUI::getCurrentName() const {
 }
 
 bool RenameMidiCCUI::trySetName(std::string_view name) {
-
 	Clip* clip = getCurrentClip();
-	MIDIInstrument* midiInstrument = (MIDIInstrument*)clip->output;
 	int32_t cc = deluge::bridge::runtimePairOf(clip->selectedParam).index;
-
-	// The label's Edit marks the track edited, so the label is saved with the song or preset.
-	deluge::edits::trackSettingFor(*midiInstrument, "ccLabels/" + std::to_string(cc),
-	                               deluge::serialization::Value::makeScalar(std::string{name}));
-
-	return true;
+	if (cc < 0 || cc > UINT8_MAX) {
+		return false;
+	}
+	const deluge::ui::scenes::bind::LaneOwner owner =
+	    deluge::gui::shell_host::automation_facts().owner_of(std::nullopt, false);
+	return deluge::gui::shell_host::automation_edits().rename_cc(owner, static_cast<uint8_t>(cc), name);
 }

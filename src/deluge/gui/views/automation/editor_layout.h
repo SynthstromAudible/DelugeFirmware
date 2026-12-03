@@ -77,7 +77,6 @@ protected:
 	inline int32_t& getLastPadSelectedKnobPos() { return automationView.lastPadSelectedKnobPos; }
 
 	// mod encoder
-	inline CopiedParamAutomation* getCopiedParamAutomation() { return &automationView.copiedParamAutomation; }
 
 	// model stack
 	inline ModelStackWithAutoParam*

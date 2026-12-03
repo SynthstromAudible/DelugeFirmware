@@ -18,17 +18,15 @@
 #include "gui/views/automation/editor_layout/mod_controllable.h"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/note_edit_seam.h"
+#include "gui/ui/shell_host/shell_host.h"
 #include "gui/views/instrument_clip_helpers.h"
 #include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "hid/led/indicator_leds.h"
 #include "instruments/classic/cables.h"
-#include "memory/memory_allocator_interface.h"
-#include "model/action/action_logger.h"
 #include "model/clip/clip.h"
 #include "model/edits/edit.h"
 #include "model/edits/param_address_for.h"
-#include "model/edits/paste_param_automation.h"
 #include "model/edits/set_param_value.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/project_bridge/param_ids.h"
@@ -36,7 +34,6 @@
 #include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
 #include "modulation/patch/patch_cable_set.h"
-#include "playback/mode/playback_mode.h"
 #include "playback/playback_handler.h"
 #include "project/interpolation.h"
 #include "util/etl_string.h"
@@ -720,94 +717,55 @@ void AutomationEditorLayoutModControllable::automationModEncoderActionForUnselec
 
 void AutomationEditorLayoutModControllable::copyAutomation(ModelStackWithAutoParam* modelStackWithParam, Clip* clip,
                                                            int32_t xScroll, int32_t xZoom) {
-	if (getCopiedParamAutomation()->nodes) {
-		delugeDealloc(getCopiedParamAutomation()->nodes);
-		getCopiedParamAutomation()->nodes = nullptr;
-		getCopiedParamAutomation()->numNodes = 0;
+	if (const std::optional<deluge::project::ParamAddress> address = editAddress(modelStackWithParam)) {
+		(void)deluge::gui::shell_host::automation_edits().copy(
+		    *address, {.x_scroll = xScroll, .x_zoom = static_cast<uint32_t>(xZoom)});
 	}
-
-	int32_t startPos = getPosFromSquare(0, xScroll, xZoom);
-	int32_t endPos = getPosFromSquare(kDisplayWidth, xScroll, xZoom);
-	if (startPos == endPos) {
-		return;
-	}
-
-	if (modelStackWithParam && modelStackWithParam->autoParam) {
-
-		bool isPatchCable = (modelStackWithParam->paramCollection
-		                     == modelStackWithParam->paramManager->getPatchCableSetAllowJibberish());
-		// Ok this is cursed, but will work fine so long as
-		// the possibly invalid memory here doesn't accidentally
-		// equal modelStack->paramCollection.
-
-		modelStackWithParam->autoParam->copy(startPos, endPos, getCopiedParamAutomation(), isPatchCable,
-		                                     modelStackWithParam);
-
-		if (getCopiedParamAutomation()->nodes) {
-			display->displayPopup(l10n::get(l10n::String::STRING_FOR_AUTOMATION_COPIED));
-			return;
-		}
-	}
-
-	display->displayPopup(l10n::get(l10n::String::STRING_FOR_NO_AUTOMATION_TO_COPY));
 }
 
 void AutomationEditorLayoutModControllable::pasteAutomation(ModelStackWithAutoParam* modelStackWithParam, Clip* clip,
                                                             int32_t effectiveLength, int32_t xScroll, int32_t xZoom) {
-	if (!getCopiedParamAutomation()->nodes) {
-		display->displayPopup(l10n::get(l10n::String::STRING_FOR_NO_AUTOMATION_TO_PASTE));
+	const std::optional<deluge::project::ParamAddress> address = editAddress(modelStackWithParam);
+	if (!address) {
+		display->displayPopup(l10n::get(l10n::String::STRING_FOR_CANT_PASTE_AUTOMATION));
 		return;
 	}
-
-	int32_t startPos = getPosFromSquare(0, xScroll, xZoom);
-	int32_t endPos = getPosFromSquare(kDisplayWidth, xScroll, xZoom);
-
-	int32_t pastedAutomationWidth = endPos - startPos;
-	if (pastedAutomationWidth == 0) {
+	if (!deluge::gui::shell_host::automation_edits().paste(
+	        *address, {.x_scroll = xScroll, .x_zoom = static_cast<uint32_t>(xZoom)})) {
 		return;
 	}
-
-	float scaleFactor = (float)pastedAutomationWidth / getCopiedParamAutomation()->width;
-
-	if (modelStackWithParam && modelStackWithParam->autoParam) {
-		deluge::edits::Context editCtx{*currentSong, currentSong->project};
-		if (const std::optional<deluge::project::ParamAddress> editAddress =
-		        deluge::edits::addressFor(*modelStackWithParam)) {
-			deluge::edits::PasteParamAutomation edit{*editAddress,
-			                                         startPos,
-			                                         endPos,
-			                                         scaleFactor,
-			                                         getCopiedParamAutomation(),
-			                                         deluge::edits::SetParamValue::Resolve::EXACT};
-			deluge::edits::apply(editCtx, edit);
-		}
-
-		display->displayPopup(l10n::get(l10n::String::STRING_FOR_AUTOMATION_PASTED));
-
-		if (playbackHandler.isEitherClockActive()) {
-			currentPlaybackMode->reversionDone(); // Re-gets automation and stuff
+	if (playbackHandler.isEitherClockActive()) {
+		return;
+	}
+	if (getPadSelectionOn()) {
+		if (getMultiPadPressSelected()) {
+			renderAutomationDisplayForMultiPadPress(modelStackWithParam, clip, effectiveLength, xScroll, xZoom);
 		}
 		else {
-			if (getPadSelectionOn()) {
-				if (getMultiPadPressSelected()) {
-					renderAutomationDisplayForMultiPadPress(modelStackWithParam, clip, effectiveLength, xScroll, xZoom);
-				}
-				else {
-					uint32_t squareStart =
-					    getMiddlePosFromSquare(getLeftPadSelectedX(), effectiveLength, xScroll, xZoom);
+			uint32_t squareStart = getMiddlePosFromSquare(getLeftPadSelectedX(), effectiveLength, xScroll, xZoom);
 
-					updateAutomationModPosition(modelStackWithParam, squareStart);
-				}
-			}
-			else {
-				displayAutomation();
-			}
+			updateAutomationModPosition(modelStackWithParam, squareStart);
 		}
-
-		return;
 	}
+	else {
+		displayAutomation();
+	}
+}
 
-	display->displayPopup(l10n::get(l10n::String::STRING_FOR_CANT_PASTE_AUTOMATION));
+// The lane the editor's edits write: the stack's own, or where the stack holds no lane yet (a cable not made), the
+// owner's selected param.
+std::optional<deluge::project::ParamAddress>
+AutomationEditorLayoutModControllable::editAddress(ModelStackWithAutoParam* modelStack) {
+	if (modelStack != nullptr && modelStack->autoParam != nullptr) {
+		return deluge::edits::addressFor(*modelStack);
+	}
+	const deluge::ui::scenes::bind::AutomationFacts& facts = deluge::gui::shell_host::automation_facts();
+	const deluge::ui::scenes::bind::LaneOwner owner = facts.owner_of(std::nullopt, getOnArrangerView());
+	const std::optional<deluge::project::ParamTarget> target = facts.selected(owner);
+	if (!target) {
+		return std::nullopt;
+	}
+	return deluge::project::ParamAddress::of(owner.owner, *target, owner.clip_id);
 }
 
 uint32_t AutomationEditorLayoutModControllable::getSquareWidth(int32_t square, int32_t effectiveLength, int32_t xScroll,
@@ -844,37 +802,6 @@ int32_t AutomationEditorLayoutModControllable::getAutomationParameterKnobPos(Mod
 	return knobPos;
 }
 
-// this function is based off the code in AutoParam::getValueAtPos, it was tweaked to just return
-// interpolation status of the left node or right node (depending on the reversed parameter which is
-// used to indicate what node in what direction we are looking for (e.g. we want status of left node, or
-// right node, relative to the current pos we are looking at
-bool AutomationEditorLayoutModControllable::getAutomationNodeInterpolation(ModelStackWithAutoParam* modelStack,
-                                                                           int32_t pos, bool reversed) {
-
-	if (modelStack->doc()->nodes.empty()) {
-		return false;
-	}
-
-	int32_t rightI = modelStack->doc()->nodes.firstAtOrAfter(pos + (int32_t)!reversed);
-	if (rightI >= std::ssize(modelStack->doc()->nodes)) {
-		rightI = 0;
-	}
-	ParamNode* rightNode = &modelStack->doc()->nodes[rightI];
-
-	int32_t leftI = rightI - 1;
-	if (leftI < 0) {
-		leftI += std::ssize(modelStack->doc()->nodes);
-	}
-	ParamNode* leftNode = &modelStack->doc()->nodes[leftI];
-
-	if (reversed) {
-		return leftNode->interpolated;
-	}
-	else {
-		return rightNode->interpolated;
-	}
-}
-
 // this function writes the new values calculated by the handleAutomationSinglePadPress and
 // handleAutomationMultiPadPress functions
 void AutomationEditorLayoutModControllable::setAutomationParameterValue(ModelStackWithAutoParam* modelStack,
@@ -882,84 +809,16 @@ void AutomationEditorLayoutModControllable::setAutomationParameterValue(ModelSta
                                                                         int32_t xDisplay, int32_t effectiveLength,
                                                                         int32_t xScroll, int32_t xZoom,
                                                                         bool modEncoderAction) {
-
-	int32_t newValue = modelStack->paramCollection->knobPosToParamValue(knobPos, modelStack);
-
-	uint32_t squareWidth = 0;
-
 	// for a multi pad press, the beginning and ending pad presses are set with a square width of 3 (1
 	// node).
-	if (getMultiPadPressSelected()) {
-		squareWidth = kParamNodeWidth;
-	}
-	else {
-		squareWidth = getSquareWidth(xDisplay, effectiveLength, xScroll, xZoom);
-	}
+	const int32_t squareWidth = getMultiPadPressSelected()
+	                                ? kParamNodeWidth
+	                                : static_cast<int32_t>(getSquareWidth(xDisplay, effectiveLength, xScroll, xZoom));
 
-	// a single pad press leaves the values around it as they are: the nodes either side are pinned at their current
-	// values, each joined as the lane's nodes around the press are joined, and the pad's own square steps
-
-	const deluge::project::Interpolation pins{.ramp_in = getAutomationNodeInterpolation(modelStack, squareStart, true),
-	                                          .ramp_out =
-	                                              getAutomationNodeInterpolation(modelStack, squareStart, false)};
-
-	// create a node to the left with the current interpolation status
-	int32_t squareNodeLeftStart = squareStart - kParamNodeWidth;
-	if (squareNodeLeftStart >= 0) {
-		int32_t currentValue = modelStack->autoParam->getValuePossiblyAtPos(squareNodeLeftStart, modelStack);
-		deluge::edits::Context leftEditCtx{*currentSong, currentSong->project};
-		if (const std::optional<deluge::project::ParamAddress> leftEditAddress =
-		        deluge::edits::addressFor(*modelStack)) {
-			deluge::edits::SetParamValue leftEdit{*leftEditAddress,
-			                                      currentValue,
-			                                      squareNodeLeftStart,
-			                                      kParamNodeWidth,
-			                                      deluge::edits::SetParamValue::Resolve::EXACT,
-			                                      true,
-			                                      deluge::edits::SetParamValue::Write::USER,
-			                                      pins};
-			deluge::edits::apply(leftEditCtx, leftEdit);
-		}
-	}
-
-	// create a node to the right with the current interpolation status
-	int32_t squareNodeRightStart = squareStart + kParamNodeWidth;
-	if (squareNodeRightStart < effectiveLength) {
-		int32_t currentValue = modelStack->autoParam->getValuePossiblyAtPos(squareNodeRightStart, modelStack);
-		deluge::edits::Context rightEditCtx{*currentSong, currentSong->project};
-		if (const std::optional<deluge::project::ParamAddress> rightEditAddress =
-		        deluge::edits::addressFor(*modelStack)) {
-			deluge::edits::SetParamValue rightEdit{*rightEditAddress,
-			                                       currentValue,
-			                                       squareNodeRightStart,
-			                                       kParamNodeWidth,
-			                                       deluge::edits::SetParamValue::Resolve::EXACT,
-			                                       true,
-			                                       deluge::edits::SetParamValue::Write::USER,
-			                                       pins};
-			deluge::edits::apply(rightEditCtx, rightEdit);
-		}
-	}
-
-	// called twice because there was a weird bug where for some reason the first call wasn't taking
-	// effect on one pad (and whatever pad it was changed every time)...super weird...calling twice
-	// fixed it...
-	deluge::edits::Context padEditCtx{*currentSong, currentSong->project};
-	if (const std::optional<deluge::project::ParamAddress> padEdit1Address = deluge::edits::addressFor(*modelStack)) {
-		deluge::edits::SetParamValue padEdit1{*padEdit1Address, newValue, squareStart,
-		                                      static_cast<int32_t>(squareWidth),
-		                                      deluge::edits::SetParamValue::Resolve::EXACT};
-		deluge::edits::apply(padEditCtx, padEdit1);
-	}
-	if (const std::optional<deluge::project::ParamAddress> padEdit2Address = deluge::edits::addressFor(*modelStack)) {
-		deluge::edits::SetParamValue padEdit2{*padEdit2Address, newValue, squareStart,
-		                                      static_cast<int32_t>(squareWidth),
-		                                      deluge::edits::SetParamValue::Resolve::EXACT};
-		deluge::edits::apply(padEditCtx, padEdit2);
-	}
-
-	if (!getOnArrangerView()) {
-		modelStack->getTimelineCounter()->instrumentBeenEdited();
+	// a single pad press leaves the values around it as they are, and the pad's own square steps
+	if (const std::optional<deluge::project::ParamAddress> address = deluge::edits::addressFor(*modelStack)) {
+		deluge::gui::shell_host::automation_edits().write_region(*address, {.pos = squareStart, .length = squareWidth},
+		                                                         knobPos, deluge::project::Interpolation::step());
 	}
 
 	// in a multi pad press, no need to display all the values calculated
@@ -1194,96 +1053,21 @@ void AutomationEditorLayoutModControllable::handleAutomationMultiPadPress(
 			    calculateAutomationKnobPosForPadPress(modelStackWithParam, outputType, secondPadY) + kKnobPosOffset;
 		}
 
-		// clear existing nodes from long press range
-
-		// set value for beginning pad press at the very first node position within that pad
-		setAutomationParameterValue(modelStackWithParam, firstPadValue - kKnobPosOffset, firstPadLeftEdge, firstPadX,
-		                            effectiveLength, xScroll, xZoom);
-
-		// set value for ending pad press at the very last node position within that pad
-		int32_t squareStart = std::min(effectiveLength, secondPadRightEdge) - kParamNodeWidth;
-		setAutomationParameterValue(modelStackWithParam, secondPadValue - kKnobPosOffset, squareStart, secondPadX,
-		                            effectiveLength, xScroll, xZoom);
-
-		// converting variables to float for more accurate interpolation calculation
-		float firstPadValueFloat = static_cast<float>(firstPadValue);
-		float firstPadXFloat = static_cast<float>(firstPadLeftEdge);
-		float secondPadValueFloat = static_cast<float>(secondPadValue);
-		float secondPadXFloat = static_cast<float>(squareStart);
-
-		// loop from first pad to last pad, setting values for nodes in between
-		// these values will serve as "key frames" for the interpolation to flow through
-		for (int32_t x = firstPadX; x <= secondPadX; x++) {
-
-			int32_t newKnobPos = 0;
-			uint32_t squareWidth = 0;
-
-			// we've already set the value for the very first node corresponding to the first pad above
-			// now we will set the value for the remaining nodes within the first pad
-			if (x == firstPadX) {
-				squareStart = getPosFromSquare(x, xScroll, xZoom) + kParamNodeWidth;
-				squareWidth = getSquareWidth(x, effectiveLength, xScroll, xZoom) - kParamNodeWidth;
-			}
-
-			// we've already set the value for the very last node corresponding to the second pad above
-			// now we will set the value for the remaining nodes within the second pad
-			else if (x == secondPadX) {
-				squareStart = getPosFromSquare(x, xScroll, xZoom);
-				squareWidth = getSquareWidth(x, effectiveLength, xScroll, xZoom) - kParamNodeWidth;
-			}
-
-			// now we will set the values for the nodes between the first and second pad's pressed
-			else {
-				squareStart = getPosFromSquare(x, xScroll, xZoom);
-				squareWidth = getSquareWidth(x, effectiveLength, xScroll, xZoom);
-			}
-
-			// linear interpolation formula to calculate the value of the pads
-			// f(x) = A + (x - Ax) * ((B - A) / (Bx - Ax))
-			float newKnobPosFloat = std::round(firstPadValueFloat
-			                                   + (((squareStart - firstPadXFloat) / kParamNodeWidth)
-			                                      * ((secondPadValueFloat - firstPadValueFloat)
-			                                         / ((secondPadXFloat - firstPadXFloat) / kParamNodeWidth))));
-
-			newKnobPos = static_cast<int32_t>(newKnobPosFloat);
-			newKnobPos = newKnobPos - kKnobPosOffset;
-
-			// with interpolation on, the nodes between the first and second pad ramp; off, they step
-			const deluge::project::Interpolation fill = deluge::project::Interpolation::from_toggle(getInterpolation());
-
-			// set value for pads in between
-			int32_t newValue =
-			    modelStackWithParam->paramCollection->knobPosToParamValue(newKnobPos, modelStackWithParam);
-			deluge::edits::Context fillEditCtx{*currentSong, currentSong->project};
-			if (const std::optional<deluge::project::ParamAddress> fillEdit1Address =
-			        deluge::edits::addressFor(*modelStackWithParam)) {
-				deluge::edits::SetParamValue fillEdit1{*fillEdit1Address,
-				                                       newValue,
-				                                       squareStart,
-				                                       static_cast<int32_t>(squareWidth),
-				                                       deluge::edits::SetParamValue::Resolve::EXACT,
-				                                       true,
-				                                       deluge::edits::SetParamValue::Write::USER,
-				                                       fill};
-				deluge::edits::apply(fillEditCtx, fillEdit1);
-			}
-			if (const std::optional<deluge::project::ParamAddress> fillEdit2Address =
-			        deluge::edits::addressFor(*modelStackWithParam)) {
-				deluge::edits::SetParamValue fillEdit2{*fillEdit2Address,
-				                                       newValue,
-				                                       squareStart,
-				                                       static_cast<int32_t>(squareWidth),
-				                                       deluge::edits::SetParamValue::Resolve::EXACT,
-				                                       true,
-				                                       deluge::edits::SetParamValue::Write::USER,
-				                                       fill};
-				deluge::edits::apply(fillEditCtx, fillEdit2);
-			}
-
-			if (!getOnArrangerView()) {
-				modelStackWithParam->getTimelineCounter()->instrumentBeenEdited();
-			}
+		// the two pads' ends, one node each (the first pad's first node, the second pad's last), and the squares
+		// between keyed on the line through them
+		const int32_t secondPadLastNode = std::min(effectiveLength, secondPadRightEdge) - kParamNodeWidth;
+		if (const std::optional<deluge::project::ParamAddress> address =
+		        deluge::edits::addressFor(*modelStackWithParam)) {
+			deluge::gui::shell_host::automation_edits().fill_linear(
+			    *address, {.pos = firstPadLeftEdge, .knob = firstPadValue - kKnobPosOffset},
+			    {.pos = secondPadLastNode, .knob = secondPadValue - kKnobPosOffset},
+			    deluge::project::Interpolation::from_toggle(getInterpolation()));
 		}
+
+		// midi follow and midi feedback enabled
+		// re-send midi cc because learned parameter values have changed
+		view.sendMidiFollowFeedback(modelStackWithParam, firstPadValue - kKnobPosOffset);
+		view.sendMidiFollowFeedback(modelStackWithParam, secondPadValue - kKnobPosOffset);
 
 		// render the multi pad press
 		uiNeedsRendering(getAutomationView());

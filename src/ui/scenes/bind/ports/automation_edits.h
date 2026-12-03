@@ -1,0 +1,59 @@
+#pragma once
+
+/// @file
+/// @brief The automation editor's lane edits, by address: a region written, a two-pad line, a shift, the clears, the
+///        copy and paste, and a MIDI owner's CC name.
+///
+/// Q-format: a knob position is a plain integer, the display position less 64 (`automation::ValueScale`'s units; not
+/// fixed point). The lane's stored word (Q31, Q30 for a cable's depth) is the host's, converted there through the
+/// param's knob mapping. Positions and lengths are in ticks.
+
+#include "project/interpolation.h"
+#include "project/param_address.h"
+#include "ui/scenes/bind/ports/automation_types.h"
+
+#include <cstdint>
+#include <string_view>
+
+namespace deluge::ui::scenes::bind {
+
+/// @brief A region of a lane, in ticks.
+struct LaneRegion {
+	int32_t pos = 0;
+	int32_t length = 0;
+	bool operator==(const LaneRegion&) const = default;
+};
+
+/// @brief A point of a linear fill: its tick and knob position (`ValueScale`'s units; not fixed point).
+struct LanePoint {
+	int32_t pos = 0;
+	int32_t knob = 0;
+	bool operator==(const LanePoint&) const = default;
+};
+
+/// @brief The automation editor's lane edits, each one Edit and one undo step as `main` files it; the host raises the
+///        popups `main` raises.
+class AutomationEdits {
+public:
+	virtual ~AutomationEdits() = default;
+	/// @brief @p region set to @p knob, a node pinned on each side at the lane's value there with that node's own
+	///        interpolation; the region itself joins by @p interpolation.
+	virtual void write_region(const project::ParamAddress& address, LaneRegion region, int32_t knob,
+	                          project::Interpolation interpolation) = 0;
+	/// @brief A straight line from @p from to @p to, both ends pinned (a two-pad range).
+	virtual void fill_linear(const project::ParamAddress& address, LanePoint from, LanePoint to,
+	                         project::Interpolation interpolation) = 0;
+	/// @brief The lane shifted by @p ticks (SHIFT + a horizontal turn), wrapping at the effective length.
+	virtual void shift(const project::ParamAddress& address, int32_t ticks) = 0;
+	virtual void clear(const project::ParamAddress& address) = 0;
+	/// @brief Every lane @p owner has, cleared (BACK + X_ENC on the overview).
+	virtual void clear_all(const LaneOwner& owner) = 0;
+	/// @return Whether anything was copied ("Automation copied" / "No automation to copy").
+	virtual bool copy(const project::ParamAddress& address, LaneWindow window) = 0;
+	/// @return Whether anything was pasted ("No automation to paste" otherwise).
+	virtual bool paste(const project::ParamAddress& address, LaneWindow window) = 0;
+	/// @brief A MIDI owner's name for @p cc set; false refuses it and keeps the editor open.
+	virtual bool rename_cc(const LaneOwner& owner, uint8_t cc, std::string_view name) = 0;
+};
+
+} // namespace deluge::ui::scenes::bind
