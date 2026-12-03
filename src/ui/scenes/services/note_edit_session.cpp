@@ -107,16 +107,18 @@ void NoteEditSession::mark_turned() {
 	}
 }
 
+// The axis is always in range, so the flags take the unchecked `operator[]`: the checked `set`/`reset`/`test` link
+// std::bitset's out-of-line range check and its message strings into internal SRAM.
 void NoteEditSession::block_turns(TurnAxis axis) {
-	blocked_.set(index_of(axis));
+	blocked_[index_of(axis)] = true;
 }
 
 void NoteEditSession::unblock_turns(TurnAxis axis) {
-	blocked_.reset(index_of(axis));
+	blocked_[index_of(axis)] = false;
 }
 
 bool NoteEditSession::turns_blocked(TurnAxis axis) const {
-	return blocked_.test(index_of(axis));
+	return blocked_[index_of(axis)];
 }
 
 void NoteEditSession::horizontal_released(uint32_t now_ms) {
