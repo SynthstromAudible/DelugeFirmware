@@ -1,0 +1,369 @@
+/// @file
+/// @brief The arranger scene's state and routing: its rows, its holds, the status and audition pads, the LEDs and the
+///        timers.
+
+#include "ui/scenes/arranger/arranger_scene.h"
+
+#include "project/song.h"
+#include "project/track_kind.h"
+#include "ui/scenes/services/global_controls.h"
+#include "ui/scenes/services/midi_learn.h"
+#include "ui/widgets/core/led_frame.h"
+
+#include <algorithm>
+#include <limits>
+#include <utility>
+
+namespace deluge::ui::scenes::arranger {
+
+namespace {
+
+using shell::ButtonId;
+using shell::Result;
+using shell::UiContext;
+using shell::UiEvent;
+
+[[nodiscard]] Result handled() {
+	Result r;
+	r.handled = true;
+	return r;
+}
+
+[[nodiscard]] Result repaint() {
+	Result r = handled();
+	(void)r.actions.push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
+	return r;
+}
+
+} // namespace
+
+void ArrangerScene::open(std::optional<project::ClipAddress> clip, const project::Song* model) {
+	clip_ = clip;
+	model_ = model;
+}
+
+void ArrangerScene::reset() {
+	launch_.release_all();
+	held_instance_.reset();
+	entering_ = false;
+	held_track_.reset();
+}
+
+void ArrangerScene::refresh_rows() {
+	if (const bind::ArrangementRows* r = rows_port()) {
+		rows_ = r->rows_on_screen();
+	}
+}
+
+bool ArrangerScene::on_enter(const shell::SceneId& /*id*/) {
+	// A hold handed over before the view opened (the session's held clip) stays held; one that went into its clip is
+	// over.
+	if (std::exchange(entering_, false)) {
+		held_instance_.reset();
+	}
+	refresh_rows();
+	name_scroll_ = {};
+	info_scroll_ = {};
+	return true;
+}
+
+void ArrangerScene::on_resume() {
+	refresh_rows();
+}
+
+Mode ArrangerScene::mode() const {
+	if (held_instance_) {
+		return Mode::HOLDING_INSTANCE;
+	}
+	if (held_track_) {
+		return Mode::HOLDING_TRACK;
+	}
+	if (launch_.arming_view()) {
+		return Mode::ARMING_VIEW;
+	}
+	return Mode::NONE;
+}
+
+void ArrangerScene::publish_mode() const {
+	if (controls_ == nullptr) {
+		return;
+	}
+	services::GlobalControls::ViewState state = controls_->view_state();
+	state.ui_mode =
+	    mode() == Mode::NONE ? services::GlobalControls::UiMode::None : services::GlobalControls::UiMode::Other;
+	controls_->set_view_state(state);
+}
+
+Result ArrangerScene::handle(const UiEvent& event, const UiContext& ctx) {
+	const Result r = dispatch(event, ctx);
+	// What the services after the scene read of its mode, the event having been taken.
+	publish_mode();
+	return r;
+}
+
+Result ArrangerScene::dispatch(const UiEvent& event, const UiContext& ctx) {
+	now_ms_ = ctx.now_ms;
+	if (entering_) {
+		return handled(); // on the way into the held instance's clip: the transition takes no input
+	}
+	if (learn_ != nullptr) {
+		learn_->set_other_mode_active(mode() != Mode::NONE);
+	}
+	switch (event.kind) {
+	case UiEvent::Kind::Pad:
+		if (event.x >= kMainColumns && rows_port() != nullptr && rows_port()->vu_meter()) {
+			return handled(); // the sidebar shows the VU meter: its pads do nothing
+		}
+		if (event.x == kStatusColumn) {
+			return status_pad(event.y, event.on, ctx);
+		}
+		if (event.x == kAuditionColumn) {
+			return audition_pad(event.y, event.on);
+		}
+		return main_pad(event.x, event.y, event.on, ctx);
+	case UiEvent::Kind::Button:
+	case UiEvent::Kind::EncoderButton:
+		return button(event, ctx);
+	case UiEvent::Kind::Encoder:
+		return turn(event, ctx);
+	default:
+		return Result::unhandled();
+	}
+}
+
+Result ArrangerScene::button(const UiEvent& event, const UiContext& /*ctx*/) {
+	// Undo and redo need no hold but a track's audition: with an instance held, BACK does nothing.
+	if (event.button == ButtonId::Back && held_instance_) {
+		return handled();
+	}
+	return Result::unhandled();
+}
+
+Result ArrangerScene::turn(const UiEvent& event, const UiContext& /*ctx*/) {
+	switch (event.encoder) {
+	case widgets::core::EncoderRole::Select:
+		if (held_instance_) {
+			cycle_held(event.delta);
+			return repaint();
+		}
+		return handled();
+	case widgets::core::EncoderRole::Horizontal:
+	case widgets::core::EncoderRole::Vertical:
+		return handled();
+	default:
+		return Result::unhandled();
+	}
+}
+
+services::ClipLaunch::Around ArrangerScene::around(uint8_t y, const UiContext& ctx) const {
+	using Hold = services::ClipLaunch::ArrangerHold;
+	Hold hold = Hold::NOTHING;
+	if (held_instance_) {
+		hold = Hold::INSTANCE;
+	}
+	else if (held_track_) {
+		hold = held_track_->y == y ? Hold::OWN_AUDITION : Hold::AUDITION;
+	}
+	else if (ctx.held.has(ButtonId::XEnc)) {
+		hold = Hold::SOLO_BUTTON;
+	}
+	return services::ClipLaunch::Around{.arranger = hold};
+}
+
+Result ArrangerScene::status_pad(uint8_t y, bool on, const UiContext& ctx) {
+	if (y >= kRows || !rows_[y]) {
+		return handled();
+	}
+	(void)launch_.track_status_pad(*rows_[y], on, ctx, around(y, ctx));
+	return repaint();
+}
+
+Result ArrangerScene::audition_pad(uint8_t y, bool on) {
+	if (y >= kRows) {
+		return handled();
+	}
+	if (!on) {
+		// The release is compared with the row last pressed, a track's or an instance's: either hold ends.
+		const bool track_row = held_track_ && held_track_->y == y;
+		const bool instance_row = held_instance_ && held_instance_->y_pressed == y;
+		if (track_row || instance_row) {
+			exit_sub_mode();
+		}
+		return repaint();
+	}
+	if (held_track_) {
+		end_held_track();
+	}
+	if (mode() != Mode::NONE || !rows_[y]) {
+		return repaint();
+	}
+	held_track_ = HeldTrack{.y = y, .track = rows_[y]};
+	blink_restart_ = true;
+	if (bind::TrackAudition* audition = ports_ != nullptr ? ports_->track_audition : nullptr) {
+		audition->begin_audition(*rows_[y]);
+		audition->point_knobs(*rows_[y]);
+	}
+	return repaint();
+}
+
+void ArrangerScene::end_held_track() {
+	if (!held_track_) {
+		return;
+	}
+	const std::optional<project::TrackId> track = held_track_->track;
+	held_track_.reset();
+	if (bind::TrackAudition* audition = ports_ != nullptr ? ports_->track_audition : nullptr; audition && track) {
+		audition->end_audition(*track);
+	}
+	if (bind::SessionEdits* session_edits = ports_ != nullptr ? ports_->session_edits : nullptr) {
+		session_edits->focus_clip(std::nullopt);
+	}
+}
+
+void ArrangerScene::end_held_instance() {
+	if (!held_instance_) {
+		return;
+	}
+	held_instance_.reset();
+	if (bind::SessionEdits* session_edits = ports_ != nullptr ? ports_->session_edits : nullptr) {
+		session_edits->focus_clip(std::nullopt);
+	}
+	if (edits() != nullptr) {
+		edits()->end_hold();
+	}
+}
+
+void ArrangerScene::exit_sub_mode() {
+	end_held_track();
+	end_held_instance();
+}
+
+void ArrangerScene::take_held_instance(project::TrackId track, project::InstanceId instance, uint8_t x, uint8_t y,
+                                       const bind::ArrangementPlacement& placed) {
+	const int32_t scroll = rows_port() != nullptr ? rows_port()->navigation().x_scroll : 0;
+	held_instance_ = HeldInstance{.track = track,
+	                              .instance = instance,
+	                              .x = x,
+	                              .y = y,
+	                              .y_pressed = y,
+	                              .since_ms = now_ms_,
+	                              .desired_length = placed.length,
+	                              .valid_scroll = scroll + placed.later_by,
+	                              .valid = true,
+	                              .on_head = false,
+	                              .release_acts = false};
+}
+
+std::optional<project::ClipAddress> ArrangerScene::clip_for_selection() const {
+	if (held_instance_ && last_.track && last_.instance) {
+		const std::optional<bind::ArrangementInstance> touched = instance_now(*last_.track, *last_.instance);
+		if (touched && touched->clip) {
+			return project::ClipAddress{.clip_id = std::to_underlying(*touched->clip)};
+		}
+		return std::nullopt;
+	}
+	if (held_track_ && held_track_->track && session() != nullptr) {
+		for (const bind::SessionClipFact& c : session()->clips()) {
+			if (c.output_id == std::to_underlying(*held_track_->track)) {
+				return c.clip;
+			}
+		}
+	}
+	return std::nullopt;
+}
+
+std::optional<uint8_t> ArrangerScene::pressed_x() const {
+	return held_instance_ ? std::optional{held_instance_->x} : std::nullopt;
+}
+
+bool ArrangerScene::claims_live_pad(uint8_t x, uint8_t /*y*/) const {
+	return x == kStatusColumn;
+}
+
+widgets::grid::GreyoutMask ArrangerScene::greyout_mask() const {
+	if (!launch_.arming_view() || rows_port() == nullptr) {
+		return {};
+	}
+	widgets::grid::GreyoutMask mask{.cols = 0xFFFFFFFDu, .rows = 0};
+	const std::vector<bind::ArrangementTrack> tracks = rows_port()->tracks();
+	for (uint8_t y = 0; y < kRows; ++y) {
+		if (!rows_[y]) {
+			continue;
+		}
+		const auto it = std::ranges::find(tracks, *rows_[y], &bind::ArrangementTrack::track);
+		if (it != tracks.end() && !it->armed_for_recording) {
+			mask.rows |= 1u << y;
+		}
+	}
+	return mask;
+}
+
+std::optional<uint32_t> ArrangerScene::next_timer() const {
+	const std::optional<uint32_t> due = launch_.next_due_ms();
+	if (!due) {
+		return std::nullopt;
+	}
+	return static_cast<uint32_t>(std::max(static_cast<int32_t>(*due - now_ms_), 0));
+}
+
+bool ArrangerScene::frame_driven() const {
+	return rows_port() != nullptr && rows_port()->play_position().has_value();
+}
+
+void ArrangerScene::tick_at(uint32_t now_ms, uint32_t /*dt_ms*/) {
+	now_ms_ = now_ms;
+	(void)launch_.tick(now_ms_, false);
+}
+
+void ArrangerScene::tick(uint32_t dt_ms) {
+	now_ms_ += dt_ms;
+	(void)launch_.tick(now_ms_, false);
+}
+
+void ArrangerScene::leds(widgets::core::LedFrame& frame) {
+	using widgets::core::LedId;
+	using widgets::core::LedState;
+	constexpr LedState kOff{LedState::Kind::Off, 0, 0};
+	constexpr LedState kOn{LedState::Kind::On, 0, 0};
+	constexpr LedState kBlink = LedState::shared(widgets::core::BlinkRate::Normal);
+	// The held track's type blinks (an audio track's none), the held instance's track's likewise; with nothing held the
+	// type LEDs are out and CROSS SCREEN shows the follow mode. A hold's name screen puts CROSS SCREEN, KEYBOARD and
+	// SCALE out, whatever the clip's own state.
+	std::optional<project::TrackId> held;
+	if (held_instance_) {
+		held = held_instance_->track;
+	}
+	else if (held_track_) {
+		held = held_track_->track;
+	}
+	std::optional<project::TrackKind> kind;
+	if (held && rows_port() != nullptr) {
+		for (const bind::ArrangementTrack& t : rows_port()->tracks()) {
+			if (t.track == *held) {
+				kind = t.kind;
+			}
+		}
+	}
+	for (const auto& [b, k] :
+	     {std::pair{ButtonId::Synth, project::TrackKind::SYNTH}, std::pair{ButtonId::Kit, project::TrackKind::KIT},
+	      std::pair{ButtonId::Midi, project::TrackKind::MIDI_OUT}, std::pair{ButtonId::Cv, project::TrackKind::CV}}) {
+		(void)frame.set(static_cast<LedId>(b), kind == k ? kBlink : kOff);
+	}
+	const bool follow =
+	    ports_ != nullptr && ports_->arrangement_scroll != nullptr && ports_->arrangement_scroll->follow_mode();
+	(void)frame.set(static_cast<LedId>(ButtonId::CrossScreen), !held && follow ? kOn : kOff);
+	for (const ButtonId b : {ButtonId::Keyboard, ButtonId::Scale}) {
+		(void)frame.set(static_cast<LedId>(b), kOff);
+	}
+	if (blink_restart_) {
+		frame.restart(widgets::core::BlinkRate::Normal);
+		blink_restart_ = false;
+	}
+}
+
+ArrangerScene& arranger_scene() {
+	static ArrangerScene scene;
+	return scene;
+}
+
+} // namespace deluge::ui::scenes::arranger

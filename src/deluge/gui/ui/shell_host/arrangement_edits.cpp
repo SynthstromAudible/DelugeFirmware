@@ -9,6 +9,7 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
+#include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "memory/general_memory_allocator.h"
 #include "model/action/action_logger.h"
@@ -509,6 +510,22 @@ public:
 			}
 		}
 	}
+
+	void focus_instance(project::TrackId track, project::InstanceId id) override {
+		::Output* const output = output_for(track);
+		const std::optional<InstanceView> instance =
+		    output != nullptr ? model::instance_view(*currentSong, *output, id) : std::nullopt;
+		if (!instance) {
+			return;
+		}
+		if (instance->clip != nullptr) {
+			currentSong->setCurrentClip(instance->clip);
+		}
+		// After the clip is current, so MIDI follow's feedback names the instance's clip
+		view.setActiveModControllableTimelineCounter(instance->clip);
+	}
+
+	void end_hold() override { actionLogger.closeAction(ActionType::CLIP_INSTANCE_EDIT); }
 };
 
 } // namespace

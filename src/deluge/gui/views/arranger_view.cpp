@@ -852,25 +852,16 @@ ActionResult ArrangerView::handleAuditionPadAction(int32_t y, int32_t velocity, 
 void ArrangerView::interactWithClipInstance(Output* output, int32_t yDisplay, const InstanceView& clipInstance) {
 	Clip* clip = clipInstance.clip;
 
-	if (clip) {
-		// it looks like this variable isn't used anywhere
-		originallyPressedClipActualLength = clipInstance.clip->loopLength();
-
-		// we've changed the clip selected, so set clip to current
-		currentSong->setCurrentClip(clip);
-	}
-	else {
-		originallyPressedClipActualLength = clipInstance.length;
-	}
+	// it looks like this variable isn't used anywhere
+	originallyPressedClipActualLength = clip != nullptr ? clip->loopLength() : clipInstance.length;
 
 	rememberInteractionWithClipInstance(yDisplay, clipInstance);
 
 	view.displayOutputName(output, true, clip);
 
-	// this needs to be called after the current clip is set and after
-	// the interaction with clip instance is remembered in order to ensure that
-	// if midi follow feedback is enabled, it sends feedback for the right clip instance
-	view.setActiveModControllableTimelineCounter(clip);
+	// The clip current and the knobs on it, after the interaction is remembered, so MIDI follow's feedback names the
+	// right instance
+	deluge::gui::shell_host::arrangement_edits().focus_instance(track_of(*output), clipInstance.id);
 }
 
 std::optional<InstanceView> ArrangerView::pressed_instance() const {
@@ -1298,7 +1289,7 @@ void ArrangerView::exitSubModeWithoutAction(UI* ui) {
 		renderDisplay();
 		uiNeedsRendering(ui, whichRowsNeedReRendering, 0);
 		uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
-		actionLogger.closeAction(ActionType::CLIP_INSTANCE_EDIT);
+		deluge::gui::shell_host::arrangement_edits().end_hold();
 	}
 
 	if (isUIModeActive(UI_MODE_MIDI_LEARN)) {

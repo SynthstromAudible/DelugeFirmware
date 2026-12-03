@@ -15,6 +15,9 @@
 #include "support/preset_card.h"
 
 #include "processing/stem_export/stem_export.h"
+#include "ui/scenes/arranger/arranger_scene.h"
+#include "ui/views/oled/session_main.h"
+#include "unit/ui/widgets/support/frames.h"
 
 #include "cppspec.hpp"
 
@@ -194,6 +197,10 @@ std::vector<LedgerCase> cases() {
 	    Steps{}.wait_down(0, 4, 100).turn(kX, 2).turn(kX, -1).turn(kX, -1).turn(kX, -1).up(0, 4));
 	add("drag_onto_next_invalid", G::INSTANCES, 97, Steps{}.wait_down(0, 0, 100).turn(kX, 7).wait(300).up(0, 0));
 	add("drag_vertical_nothing", G::INSTANCES, 85, Steps{}.wait_down(0, 1, 100).turn(kY, 1).turn(kY, -1).up(0, 1));
+	// An instance held while BACK is pressed for the undo of another track's new instance, then its head let go
+	// within a tap; and the same with a body held past a tap.
+	add("held_through_undo", G::INSTANCES, 15, Steps{}.pad(5, 1).down(0, 0).tap(H::Back).up(0, 0));
+	add("held_through_undo_long", G::INSTANCES, 19, Steps{}.pad(5, 1).wait_down(1, 0, 600).tap(H::Back).up(1, 0));
 	add("session_with_clip_held", G::INSTANCES, 72, Steps{}.down(0, 1).tap(H::Session).up(0, 1));
 	add("session_with_white_held", G::INSTANCES, 73, Steps{}.down(8, 0).tap(H::Session).up(8, 0));
 	add_with("session_with_white_held_grid", G::INSTANCES, 74, Steps{}.down(8, 0).tap(H::Session).up(8, 0),
@@ -572,8 +579,46 @@ std::optional<std::vector<diff::Frame>> frozen(std::string_view name) {
 	return text ? diff::frozen_decode(*text) : std::nullopt;
 }
 
+/// @brief The cases the scene is checked on: its task has ported their ledger rows.
+constexpr std::array<std::string_view, 29> kPorted{
+    "create_after_instance",
+    "create_from_last_touched",
+    "create_from_last_section",
+    "create_from_white",
+    "create_on_empty_tracks",
+    "create_on_empty_row",
+    "hold_instance",
+    "resize_lengthen",
+    "resize_shorten",
+    "resize_lengthen_then_shorten",
+    "resize_capped_by_next",
+    "resize_left_of_held",
+    "head_tap_deletes",
+    "head_tap_deletes_white",
+    "body_tap_enters",
+    "empty_release_gives_clip",
+    "empty_tap_deletes",
+    "shift_clone_white",
+    "shift_clone_kit",
+    "shift_on_white_nothing",
+    "section_cycle",
+    "section_cycle_white_refused",
+    "section_cycle_empty",
+    "held_through_undo",
+    "held_through_undo_long",
+    "oled_resting",
+    "oled_track_held",
+    "oled_instance_held",
+    "qa6_white_clone_quick_tap",
+};
+
+/// @brief Whether the scene is checked on @p lc.
+bool ported(const LedgerCase& lc) {
+	return std::ranges::find(kPorted, std::string_view{lc.c.name}) != kPorted.end();
+}
+
 /// @brief Set @p side up for @p lc's run.
-void configure(ar::LegacySide& side, const LedgerCase& lc, bool playing) {
+void configure(ar::RootSide& side, const LedgerCase& lc, bool playing) {
 	side.song = lc.song;
 	side.playing = playing;
 	side.prepare = lc.prepare;
@@ -675,17 +720,109 @@ describe arranger_differential("scenes/arranger: the live ArrangerView against i
 	});
 
 	it("agrees with the scene on every case its task has ported", _ {
-		// No case is ported yet: each is pending on the scene side, by the ledger row whose task ports it.
+		ar::Rig rig;
+		ar::SceneSide scene{rig};
 		for (const bool playing : {false, true}) {
 			for (const LedgerCase& lc : all_cases()) {
 				if (lc.playing_only && !playing) {
 					continue;
 				}
-				expect(std::format("{}: pending ledger row {}", run_name(lc.c.name, playing), lc.ledger_row))
-				    .ignore()
-				    .to_equal(std::string{});
+				const diff::Case c{.name = run_name(lc.c.name, playing), .steps = lc.c.steps, .mask = lc.c.mask};
+				if (!ported(lc)) {
+					expect(std::format("{}: pending ledger row {}", c.name, lc.ledger_row)).ignore().to_equal(std::string{});
+					continue;
+				}
+				const std::optional<std::vector<diff::Frame>> frames = frozen(c.name);
+				if (!frames) {
+					continue; // reported by the frozen-frames example
+				}
+				configure(scene, lc, playing);
+				diff::FrozenSide oracle{*frames};
+				expect(diff::report(c, diff::run(c, oracle, scene))).to_equal(std::string{});
 			}
 		}
+	});
+
+	it("claims the status column for the same-moment path, and no main or audition pad", _ {
+		const auto& scene = deluge::ui::scenes::arranger::arranger_scene();
+		for (uint8_t y = 0; y < 8; ++y) {
+			expect(scene.claims_live_pad(kStatus, y)).to_equal(true);
+			expect(scene.claims_live_pad(kAudition, y)).to_equal(false);
+			expect(scene.claims_live_pad(0, y)).to_equal(false);
+			expect(scene.claims_live_pad(15, y)).to_equal(false);
+		}
+	});
+
+	it("lands a status pad's mute at the press, before the shell ticks, and leaves a main pad's instance to the tick", _ {
+		ar::Rig rig;
+		ar::SceneSide scene{rig};
+		scene.enter();
+		(void)matrixDriver.padAction(kStatus, 1, 64);
+		expect(currentSong->getOutputFromIndex(1)->mutedInArrangementMode).to_be_true("muted at the press");
+		(void)matrixDriver.padAction(kStatus, 1, 0);
+		(void)matrixDriver.padAction(5, 1, 64);
+		expect(ar::instances(1).size()).to_equal(size_t{1});
+		(void)ar::scene_root().timerCallback();
+		expect(ar::instances(1).size()).to_equal(size_t{2});
+		(void)matrixDriver.padAction(5, 1, 0);
+		(void)ar::scene_root().timerCallback();
+	});
+
+	it("draws main's resting screen and a held track's names as the frozen frames show them, from the same facts at "
+	   "48 and 64 rows", _ {
+		using deluge::ui::test::Rig48;
+		using deluge::ui::test::Rig64;
+		namespace oled = deluge::ui::views::oled;
+		const auto& scene = deluge::ui::scenes::arranger::arranger_scene();
+		ar::Rig rig;
+		ar::SceneSide side{rig};
+		side.enter();
+		const auto draw = [](auto& r, const oled::SessionMain& facts) {
+			deluge::ui::widgets::core::ScrollText name{};
+			deluge::ui::widgets::core::ScrollText info{};
+			oled::session_main(r.frame, facts, name, info);
+			return r.pbm();
+		};
+
+		const std::optional<std::vector<diff::Frame>> resting = frozen(run_name("oled_resting", false));
+		expect(resting.has_value()).to_be_true("oled_resting is frozen");
+		const oled::SessionMain rest = scene.present_oled();
+		const deluge::ui::scenes::bind::SessionScreen screen =
+		    deluge::gui::shell_host::host_ports().session->screen();
+		expect(std::holds_alternative<oled::SessionResting>(rest)).to_be_true("resting");
+		if (resting && std::holds_alternative<oled::SessionResting>(rest)) {
+			Rig48 r48;
+			expect(draw(r48, rest)).to_equal((*resting)[0].oled);
+			const auto& facts = std::get<oled::SessionResting>(rest);
+			expect(std::string{facts.tempo}).to_equal(screen.tempo);
+			expect(std::string{facts.song_name}).to_equal(screen.song_name);
+			expect(std::string{facts.root_and_scale}).to_equal(screen.root_and_scale);
+			Rig64 scene64;
+			Rig64 facts64;
+			expect(draw(scene64, rest))
+			    .to_equal(draw(facts64, oled::SessionResting{.tempo = screen.tempo,
+			                                                  .song_name = screen.song_name,
+			                                                  .root_and_scale = screen.root_and_scale}));
+		}
+
+		const std::optional<std::vector<diff::Frame>> held = frozen(run_name("oled_track_held", false));
+		expect(held.has_value()).to_be_true("oled_track_held is frozen");
+		side.feed(diff::Step::pad(kAudition, 1, true), diff::kFirstFrameMs + 1);
+		const oled::SessionMain names = scene.present_oled();
+		expect(std::holds_alternative<oled::ClipNameScreen>(names)).to_be_true("the held track's names");
+		if (held && std::holds_alternative<oled::ClipNameScreen>(names)) {
+			Rig48 r48;
+			expect(draw(r48, names)).to_equal((*held)[1].oled);
+			const auto& facts = std::get<oled::ClipNameScreen>(names);
+			expect(std::string{facts.type_text}).to_equal(std::string{"Kit"});
+			expect(std::string{facts.name}).to_equal(std::string{ar::kTrackNames[1]});
+			expect(std::string{facts.info}).to_equal(std::string{});
+			Rig64 scene64;
+			Rig64 facts64;
+			expect(draw(scene64, names))
+			    .to_equal(draw(facts64, oled::ClipNameScreen{.type_text = "Kit", .name = ar::kTrackNames[1]}));
+		}
+		side.feed(diff::Step::pad(kAudition, 1, false), diff::kFirstFrameMs + 2);
 	});
 });
 // clang-format on

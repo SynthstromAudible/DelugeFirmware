@@ -1,0 +1,245 @@
+/// @file
+/// @brief The arranger scene's present step: the instance rows and the track sidebar from the arrangement's facts, the
+///        tick squares beside them, and main's screens.
+
+#include "ui/scenes/arranger/arranger_scene.h"
+#include "ui/widgets/oled/detail/int_to_string.h"
+
+#include "base/divide.h"
+#include "project/song.h"
+#include "project/track_kind.h"
+#include "ui/views/grid/arrangement.h"
+#include "ui/views/oled/session_main.h"
+#include "ui/widgets/core/frame_context.h"
+#include "ui/widgets/grid/sidebar.h"
+
+#include <algorithm>
+#include <utility>
+
+namespace deluge::ui::scenes::arranger {
+
+namespace {
+
+using widgets::grid::InstanceFill;
+using widgets::grid::InstanceSpan;
+using widgets::oled::detail::int_text;
+
+/// @brief The colour an arrangement-only or empty instance is drawn in.
+constexpr RGB kWhiteInstance = RGB::monochrome(128);
+
+[[nodiscard]] InstanceFill fill_of(bind::InstanceClip clip) {
+	switch (clip) {
+	case bind::InstanceClip::SESSION:
+		return InstanceFill::SESSION;
+	case bind::InstanceClip::ARRANGEMENT_ONLY:
+		return InstanceFill::ARRANGEMENT_ONLY;
+	case bind::InstanceClip::EMPTY:
+		break;
+	}
+	return InstanceFill::EMPTY;
+}
+
+/// @brief @p instance in the columns of a screen starting at @p from, @p zoom ticks a column: its head in the column
+///        holding its start, its body through every column starting before its end (a recording one's, the play
+///        position), each body column starting on a repeat of its clip's loop marked.
+[[nodiscard]] InstanceSpan span_of(const bind::ArrangementInstance& instance, int32_t from, int32_t zoom,
+                                   std::optional<int32_t> play, RGB colour) {
+	const int32_t end_pos = instance.recording && play ? *play : instance.pos + instance.length;
+	InstanceSpan span{.head = static_cast<int32_t>(base::floor_div(instance.pos - from, zoom)),
+	                  .end = 0,
+	                  .colour = colour,
+	                  .fill = fill_of(instance.clip_kind)};
+	span.end = std::clamp(static_cast<int32_t>(base::ceil_div(end_pos - from, zoom)), span.head + 1,
+	                      static_cast<int32_t>(kMainColumns));
+	if (instance.clip_length > 0) {
+		for (int32_t x = std::max(span.head + 1, 0); x < span.end; ++x) {
+			if (base::divide(from + x * zoom - instance.pos, instance.clip_length).remainder == 0) {
+				span.loop_starts.set(static_cast<size_t>(x));
+			}
+		}
+	}
+	return span;
+}
+
+} // namespace
+
+views::grid::Arrangement ArrangerScene::present_grid() const {
+	views::grid::Arrangement d{};
+	const bind::ArrangementRows* const r = rows_port();
+	if (r == nullptr) {
+		return d;
+	}
+	const bind::ArrangementNavigation nav = r->navigation();
+	const auto zoom = static_cast<int32_t>(nav.x_zoom);
+	const std::vector<bind::ArrangementTrack> tracks = r->tracks();
+	const std::optional<int32_t> play = r->play_position();
+	const bool any_soloing = r->any_soloing();
+	const int32_t to = nav.x_scroll + kMainColumns * zoom;
+	for (uint8_t y = 0; y < kRows; ++y) {
+		auto& spans = spans_[y];
+		spans.clear();
+		d.sidebar.right[y] = widgets::grid::track_audition_colour({.pressed = held_track_ && held_track_->y == y});
+		const auto track =
+		    rows_[y] ? std::ranges::find(tracks, *rows_[y], &bind::ArrangementTrack::track) : tracks.end();
+		if (track == tracks.end()) {
+			continue;
+		}
+		if (zoom > 0) {
+			for (const bind::ArrangementInstance& i : r->instances(track->track, nav.x_scroll, to)) {
+				RGB colour = kWhiteInstance;
+				if (i.clip_kind == bind::InstanceClip::SESSION && session() != nullptr) {
+					const bind::PadColour c = session()->section(i.section).colour;
+					colour = RGB{c.r, c.g, c.b};
+				}
+				const InstanceSpan span = span_of(i, nav.x_scroll, zoom, play, colour);
+				// One that starts later in the same columns covers it: a row holds at most one span a column.
+				if (!spans.empty() && std::max(spans[spans.size() - 1].head, 0) >= std::max(span.head, 0)) {
+					spans.pop_back();
+				}
+				(void)spans.push_back(span);
+			}
+		}
+		d.rows[y].spans = std::span<const InstanceSpan>{spans.begin(), spans.end()};
+		d.sidebar.left[y] = widgets::grid::TrackStatusPad{
+		    .soloing = track->soloing,
+		    .muted = track->muted,
+		    .any_soloing = any_soloing,
+		    .viewing_record_arming = launch_.arming_view(),
+		    .armed_for_recording = track->armed_for_recording,
+		    .wants_arrangement_recording = track->wants_arrangement_record,
+		    .blink_on = launch_.arming_blink_on(),
+		};
+	}
+	return d;
+}
+
+std::array<widgets::grid::TickSquare, kRows> ArrangerScene::present_ticks() const {
+	std::array<widgets::grid::TickSquare, kRows> ticks{};
+	const bind::ArrangementRows* const r = rows_port();
+	if (r == nullptr) {
+		return ticks;
+	}
+	const std::vector<bind::ArrangementTrack> tracks = r->tracks();
+	std::array<bool, kRows> soloing{};
+	for (uint8_t y = 0; y < kRows; ++y) {
+		const auto track =
+		    rows_[y] ? std::ranges::find(tracks, *rows_[y], &bind::ArrangementTrack::track) : tracks.end();
+		if (track == tracks.end()) {
+			continue;
+		}
+		soloing[y] = track->soloing;
+		ticks[y].colour = track->recording ? widgets::grid::TickColour::Red
+		                  : track->muted   ? widgets::grid::TickColour::Muted
+		                                   : widgets::grid::TickColour::Normal;
+	}
+	const std::optional<int32_t> play = r->play_position();
+	const bool counting_in =
+	    ports_ != nullptr && ports_->transport != nullptr && ports_->transport->count_in_visual() != 0;
+	const bool transitioning = session() != nullptr && session()->transitioning();
+	const bind::ArrangementNavigation nav = r->navigation();
+	if (!play || counting_in || transitioning || nav.x_zoom == 0) {
+		return ticks;
+	}
+	const int64_t square = base::floor_div(*play - nav.x_scroll, static_cast<int32_t>(nav.x_zoom));
+	if (square < 0 || square >= kMainColumns) {
+		return ticks;
+	}
+	const bool any_soloing = r->any_soloing();
+	for (uint8_t y = 0; y < kRows; ++y) {
+		if (!any_soloing || soloing[y]) {
+			ticks[y].col = static_cast<uint8_t>(square);
+		}
+	}
+	return ticks;
+}
+
+views::oled::SessionMain ArrangerScene::present_oled() const {
+	const bind::ArrangementRows* const r = rows_port();
+	std::optional<project::TrackId> named;
+	std::optional<project::ClipId> clip;
+	if (held_track_) {
+		named = held_track_->track;
+	}
+	else if (held_instance_) {
+		named = held_instance_->track;
+		if (const std::optional<bind::ArrangementInstance> i =
+		        instance_now(held_instance_->track, held_instance_->instance)) {
+			clip = i->clip;
+		}
+	}
+	if (named && r != nullptr) {
+		for (const bind::ArrangementTrack& t : r->tracks()) {
+			if (t.track != *named) {
+				continue;
+			}
+			int32_t channel = 0;
+			if (ports_->tracks != nullptr) {
+				for (const bind::TrackFact& f : ports_->tracks->tracks()) {
+					if (f.output_id == std::to_underlying(t.track)) {
+						channel = f.channel;
+					}
+				}
+			}
+			type_text_ = project::track_kind_name(t.kind, channel);
+			name_text_ = t.name;
+			info_text_.clear();
+			const project::DocClip* const record =
+			    clip && model_ != nullptr ? model_->resolveClip({.clip_id = std::to_underlying(*clip)}) : nullptr;
+			if (record != nullptr) {
+				const std::string section = int_text(record->section + 1);
+				info_text_ = record->name.empty() ? "Section " + section : section + ": " + record->name;
+			}
+			return views::oled::ClipNameScreen{.type_text = type_text_, .name = name_text_, .info = info_text_};
+		}
+	}
+	const bind::SessionFacts* const f = session();
+	if (f == nullptr) {
+		return views::oled::SessionResting{};
+	}
+	const bind::SessionScreen screen = f->screen();
+	// A session launch's countdown, while the arrangement waits to take over: the repeats left with a hold up.
+	if (const std::optional<int32_t> remaining = f->launch_countdown(); remaining) {
+		if (mode() != Mode::NONE) {
+			info_text_ = "Loops remaining: " + int_text(screen.repeats_til_launch);
+			return views::oled::SessionNotice{.text = info_text_};
+		}
+		if (*remaining > 0) {
+			// Bars past sixteen sixteenths, beats under.
+			info_text_ = *remaining > 16 ? "Bars Remaining: " + int_text(((*remaining - 1) >> 4) + 1)
+			                             : "Beats Remaining: " + int_text(((*remaining - 1) >> 2) + 1);
+			return views::oled::SessionNotice{.text = info_text_};
+		}
+	}
+	if (screen.resampling_at_loop_end) {
+		return views::oled::SessionNotice{.text = "Resampling will end..."};
+	}
+	tempo_text_ = screen.tempo;
+	song_text_ = screen.song_name;
+	scale_text_ = screen.root_and_scale;
+	return views::oled::SessionResting{.tempo = tempo_text_, .song_name = song_text_, .root_and_scale = scale_text_};
+}
+
+gfx::grid::PadGrid ArrangerScene::transition_pads() {
+	gfx::grid::PadGrid grid{gfx::grid::GridDimensions{.main_cols = kMainColumns, .sidebar_cols = 2, .rows = kRows}};
+	widgets::core::InputSnapshot input{};
+	widgets::core::RepaintGate gate{};
+	widgets::core::FrameContext ctx{input, gate};
+	// A frame of its own, taking no input: the scene draws as its tick would.
+	widgets::grid::GridFrame frame =
+	    widgets::grid::root_grid_frame(grid, ctx, widgets::core::InputMask::none(), nullptr, nullptr, true);
+	render_grid(frame);
+	return grid;
+}
+
+void ArrangerScene::render_grid(widgets::grid::GridFrame& frame) {
+	views::grid::arrangement(frame, present_grid());
+}
+
+void ArrangerScene::render_oled(shell::SurfaceRole role, widgets::oled::OledFrame& frame) {
+	if (role != shell::SurfaceRole::Main) {
+		return;
+	}
+	views::oled::session_main(frame, present_oled(), name_scroll_, info_scroll_);
+}
+
+} // namespace deluge::ui::scenes::arranger

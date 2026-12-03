@@ -26,6 +26,7 @@
 #include "gui/ui/shell_host/session_model.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host_ui.h"
+#include "gui/ui/shell_root_view.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
@@ -54,6 +55,7 @@
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
+#include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node_id.h"
@@ -72,6 +74,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -182,15 +185,38 @@ inline void settle_loads() {
 	return clip->isArrangementOnlyClip() ? 'a' : 's';
 }
 
+/// @brief The instance last touched as legacy's arranger keeps it, in the digest's form: the track's index, the
+///        position, the section, and the position a switch to the arrangement starts at.
+[[nodiscard]] inline std::string legacy_last_digest() {
+	return std::format("last={}/{}/{} apos={}", arrangerView.lastInteractedOutputIndex, arrangerView.lastInteractedPos,
+	                   arrangerView.lastInteractedSection, arrangerView.lastInteractedArrangementPos);
+}
+
+/// @brief The scene's last touched instance in the digest's form: none read as legacy's -1, and as its first track.
+[[nodiscard]] inline std::string scene_last_digest(const deluge::ui::scenes::arranger::LastInteraction& last) {
+	int32_t index = 0;
+	if (last.track) {
+		int32_t i = 0;
+		for (const Output* output = currentSong->live.media.first_output; output != nullptr; output = output->next) {
+			if (output->id() == std::optional{std::to_underlying(*last.track)}) {
+				index = i;
+			}
+			++i;
+		}
+	}
+	return std::format("last={}/{}/{} apos={}", index, last.pos.value_or(-1), last.section,
+	                   last.arrangement_pos.value_or(-1));
+}
+
 /// @brief The arrangement as the arranger edits it, and what the playback reads of the arranger's memory.
 ///
 /// Per track in the song's order: its id, kind, name, arrangement mute (`M`), solo (`S`), arming (`A`) and wish to
 /// record the arrangement (`W`), an audio track's input, then each instance's id, position, length, clip id and clip
 /// kind. Then the arrangement-only clips (id, track, length, section), the arrangement's x scroll, zoom and row scroll,
-/// the follow mode, the instance last touched (`lastInteracted*`: track index, position, section, and the position a
-/// switch to the arrangement starts at), the transport (state, the arrangement playing, recording), the undo depth and
-/// the last undo step's type.
-[[nodiscard]] inline std::string model_digest() {
+/// the follow mode, the instance last touched (@p touched: legacy's `lastInteracted*` or the scene's, as track index,
+/// position, section, and the position a switch to the arrangement starts at), the transport (state, the arrangement
+/// playing, recording), the undo depth and the last undo step's type.
+[[nodiscard]] inline std::string model_digest(std::string_view touched = legacy_last_digest()) {
 	Song& song = *currentSong;
 	std::string out = "tracks";
 	int32_t index = 0;
@@ -217,9 +243,7 @@ inline void settle_loads() {
 	out += std::format(" | x={} zoom={} y={} follow={}", persistent.xScroll[NAVIGATION_ARRANGEMENT],
 	                   persistent.xZoom[NAVIGATION_ARRANGEMENT], persistent.arrangementYScroll,
 	                   persistent.arrangerAutoScrollModeActive ? 1 : 0);
-	out +=
-	    std::format(" | last={}/{}/{} apos={}", arrangerView.lastInteractedOutputIndex, arrangerView.lastInteractedPos,
-	                arrangerView.lastInteractedSection, arrangerView.lastInteractedArrangementPos);
+	out += std::format(" | {}", touched);
 	out += std::format(" | play={}{} rec={}", playbackHandler.playbackState,
 	                   playbackHandler.playbackState != 0 && currentPlaybackMode == &::arrangement ? "a" : "",
 	                   static_cast<int32_t>(playbackHandler.recording));
@@ -229,10 +253,13 @@ inline void settle_loads() {
 	return out;
 }
 
-/// @brief The view: the root and current UI (`ui_letter`, `p` the performance view), the animation under way (legacy's
-///        transition mode, `-` for none) and the current clip's id.
-[[nodiscard]] inline std::string view_digest() {
-	const auto letter = [](const UI* ui) { return ui == &performanceView ? 'p' : note_edit::ui_letter(ui); };
+/// @brief The view: the root and current UI (`ui_letter`, `p` the performance view, `a` the arranger or @p arranger,
+///        the scene's root view), the animation under way (legacy's transition mode, `-` for none) and the current
+///        clip's id.
+[[nodiscard]] inline std::string view_digest(const UI* arranger = nullptr) {
+	const auto letter = [&](const UI* ui) {
+		return ui == &performanceView ? 'p' : ui != nullptr && ui == arranger ? 'a' : note_edit::ui_letter(ui);
+	};
 	std::string anim = "-";
 	for (const uint32_t mode : {UI_MODE_EXPLODE_ANIMATION, UI_MODE_IMPLODE_ANIMATION, UI_MODE_AUDIO_CLIP_EXPANDING,
 	                            UI_MODE_AUDIO_CLIP_COLLAPSING, UI_MODE_ANIMATION_FADE}) {
@@ -493,23 +520,26 @@ inline void run_timers_until(uint32_t now) {
 	Rig::run_ticks_until(now);
 }
 
-/// @brief The live legacy arranger, driven as the device's input reaches it (buttons through `Buttons::buttonAction`,
+/// @brief The arranger's root view, driven as the device's input reaches it (buttons through `Buttons::buttonAction`,
 ///        pads through `MatrixDriver::padAction`, encoders to the current UI as legacy's encoder routine routes them),
 ///        ticked through its UI timers and its graphics routine, and read back through the root's render hooks: its
 ///        pads and sidebar under `PadLEDs`' greyout, and the current UI's OLED (the shell's, for the guest or a hosted
-///        root).
+///        root). The root is legacy's `ArrangerView` (`LegacySide`) or the scene's root view (`SceneSide`).
 ///
 /// A button runs `Buttons::buttonAction`'s global section before the view (the held state, sticky shift, the cross
-/// screen release's use, BACK's long-press timer, and PLAY, RECORD and SHIFT when the view leaves them), so a scene
-/// side compared with these frames sends its buttons through that same section, not straight to the scene.
-class LegacySide final : public diff::Side {
+/// screen release's use, BACK's long-press timer, and PLAY, RECORD and SHIFT when the view leaves them), so the scene's
+/// root view takes its buttons through that same section, as on the device.
+class RootSide : public diff::Side {
 public:
-	explicit LegacySide(Rig& rig)
-	    : rig_(rig), idle_ms_(deluge::gui::ui::shellRuntime().shell().screensaver_idle_ms()),
+	/// @brief Which root the side drives.
+	enum class Root : uint8_t { LEGACY, SCENE };
+
+	RootSide(Rig& rig, Root root)
+	    : rig_(rig), root_(root), idle_ms_(deluge::gui::ui::shellRuntime().shell().screensaver_idle_ms()),
 	      flash_cursor_(PadLEDs::flashCursor) {
 		deluge::gui::ui::shellRuntime().shell().set_screensaver_idle_ms(0);
 	}
-	~LegacySide() override {
+	~RootSide() override {
 		Rig::stop();
 		deluge::gui::ui::shellRuntime().shell().set_screensaver_idle_ms(idle_ms_);
 		nullifyUIs();
@@ -518,11 +548,12 @@ public:
 		uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
 		deluge::gui::ui::wireShellGuestServices();
 		deluge::ui::scenes::session::session_scene().reset();
+		deluge::ui::scenes::arranger::arranger_scene().reset();
 		AudioEngine::audioSampleTimer = saved_samples_;
 		PadLEDs::flashCursor = flash_cursor_;
 	}
-	LegacySide(const LegacySide&) = delete;
-	LegacySide& operator=(const LegacySide&) = delete;
+	RootSide(const RootSide&) = delete;
+	RootSide& operator=(const RootSide&) = delete;
 
 	/// @brief The song the next case plays on, and whether it plays from the start.
 	SongKind song = SongKind::ARRANGED;
@@ -576,6 +607,13 @@ public:
 		// from one opening to the next.
 		std::destroy_at(&arrangerView);
 		std::construct_at(&arrangerView);
+		if (root_ == Root::SCENE) {
+			// A fresh scene, as legacy's side constructs a fresh view: what outlives a gesture but not the view (the
+			// instance last touched) starts over with each case. Its ports and services are wired below.
+			auto& scene = deluge::ui::scenes::arranger::arranger_scene();
+			std::destroy_at(&scene);
+			std::construct_at(&scene);
+		}
 		std::destroy_at(&deluge::gui::context_menu::audioInputSelector);
 		std::construct_at(&deluge::gui::context_menu::audioInputSelector);
 		rig_.reseed(song);
@@ -588,14 +626,14 @@ public:
 			prepare();
 		}
 		deluge::gui::ui::wireShellGuestServices();
-		changeRootUI(&arrangerView);
+		changeRootUI(&root());
 		if (playing) {
 			Rig::play();
 		}
 		drain();
 		// A first graphics routine and the drain after it: the tempo shown is the song's, so the routine's watch for a
 		// tempo change starts every case from this song's, not from the last case's.
-		arrangerView.graphicsRoutine();
+		root().graphicsRoutine();
 		drain();
 		popups_.clear();
 		last_ms_ = diff::kFirstFrameMs;
@@ -623,7 +661,7 @@ public:
 		settle_ui();
 		drain();
 		if (stay_in_arranger) {
-			back_to_arranger();
+			back_to_arranger(root());
 		}
 	}
 
@@ -636,13 +674,16 @@ public:
 		last_ms_ = at_ms;
 		settle_ui();
 		drain();
-		if (getRootUI() == &arrangerView) {
-			arrangerView.graphicsRoutine();
+		if (getRootUI() == &root()) {
+			root().graphicsRoutine();
+			if (root_ == Root::SCENE && getCurrentUI() == &root()) {
+				(void)root().timerCallback(); // the shell's frame drawn now, as its tick draws it
+			}
 		}
 		diff::Frame out;
 		UI* const ui = getCurrentUI();
 		RootUI* const root = getRootUI();
-		if (note_edit::shell_drawn(ui) || ui == &performanceView) {
+		if (shell_drawn(ui) || ui == &performanceView) {
 			deluge::hid::display::OLED::clearMainImage();
 			deluge::gui::ui::shellRuntime().copyOled(deluge::hid::display::OLED::main);
 		}
@@ -666,8 +707,19 @@ public:
 				out.pads[y][x] = {c.r, c.g, c.b};
 			}
 		}
-		out.model = std::format("{} | {} | {} | leds={}", model_digest(), view_digest(), ticks_digest(),
-		                        session::legacy_leds());
+		if (root_ == Root::SCENE) {
+			const auto& scene = deluge::ui::scenes::arranger::arranger_scene();
+			// The LEDs the scene declares blink on the shell, which turns the indicator on and off while it ticks:
+			// while the scene's view is the current UI.
+			session::g_digest_shell_blinks = getCurrentUI() == &this->root();
+			out.model = std::format("{} | {} | {} | leds={}", model_digest(scene_last_digest(scene.last_interaction())),
+			                        view_digest(&this->root()), ticks_digest(), session::legacy_leds());
+			session::g_digest_shell_blinks = false;
+		}
+		else {
+			out.model = std::format("{} | {} | {} | leds={}", model_digest(), view_digest(), ticks_digest(),
+			                        session::legacy_leds());
+		}
 		if (record_store) {
 			out.model += "\n" + note_edit::store_digest();
 		}
@@ -685,13 +737,13 @@ public:
 		drain_notifications();
 	}
 
-	/// @brief The arranger opened again as the root when a step has left it: every UI over it taken down, an animation
-	///        under way dropped, and the arranger opened as the app opens a root.
-	static void back_to_arranger() {
+	/// @brief The arranger (@p arranger) opened again as the root when a step has left it: every UI over it taken down,
+	///        an animation under way dropped, and the arranger opened as the app opens a root.
+	static void back_to_arranger(RootUI& arranger) {
 		const bool animating = isUIModeActive(UI_MODE_EXPLODE_ANIMATION) || isUIModeActive(UI_MODE_IMPLODE_ANIMATION)
 		                       || isUIModeActive(UI_MODE_ANIMATION_FADE) || isUIModeActive(UI_MODE_AUDIO_CLIP_EXPANDING)
 		                       || isUIModeActive(UI_MODE_AUDIO_CLIP_COLLAPSING);
-		if (getRootUI() == &arrangerView && getCurrentUI() == &arrangerView && !animating) {
+		if (getRootUI() == &arranger && getCurrentUI() == &arranger && !animating) {
 			return;
 		}
 		deluge::gui::ui::shellRuntime().shell().stack().reset();
@@ -700,10 +752,15 @@ public:
 		uiTimerManager.unsetTimer(TimerName::MATRIX_DRIVER);
 		PadLEDs::explodeAnimationTargetUI = nullptr;
 		deluge::gui::ui::wireShellGuestServices();
-		changeRootUI(&arrangerView);
+		changeRootUI(&arranger);
 	}
 
 private:
+	/// @brief The root this side drives.
+	[[nodiscard]] RootUI& root() const;
+	/// @brief Whether @p ui draws through the shell: the guest, a hosted root, the scene's own.
+	[[nodiscard]] static bool shell_drawn(const UI* ui);
+
 	static constexpr uint32_t kSamplesPerMs = 44;
 
 	/// @brief The clock at @p at_ms, the transport's ticks due by then actioned.
@@ -744,7 +801,7 @@ private:
 	static void settle_ui() {
 		for (int32_t i = 0; i < 4; ++i) {
 			UI* const ui = getCurrentUI();
-			if (note_edit::shell_drawn(ui) || ui == &performanceView) {
+			if (shell_drawn(ui) || ui == &performanceView) {
 				(void)ui->timerCallback();
 			}
 			deluge::gui::shell_host::dispatchRootViewOpens();
@@ -766,6 +823,7 @@ private:
 	}
 
 	Rig& rig_;
+	Root root_;
 	spec::PopupCapture popups_;
 	uint32_t idle_ms_;
 	uint8_t flash_cursor_;
@@ -773,5 +831,77 @@ private:
 	uint32_t base_samples_ = 0;
 	uint32_t last_ms_ = 0;
 };
+
+/// @brief The live legacy arranger, `ArrangerView`.
+class LegacySide final : public RootSide {
+public:
+	explicit LegacySide(Rig& rig) : RootSide(rig, Root::LEGACY) {}
+};
+
+/// @brief `ArrangerScene` on a root view of its own over the firmware's one shell (the arranger's view, hosted, as the
+///        device will root it): fed through the device's input paths as legacy is, so the global button section runs
+///        before it, and the status column goes live at the press.
+class SceneSide final : public RootSide {
+public:
+	explicit SceneSide(Rig& rig) : RootSide(rig, Root::SCENE) {}
+};
+
+/// @brief What the scene's root view does to the shared legacy `View` as its focus comes back: the knobs on the song
+///        unless an instance is held, the LEDs a clip view lit put out, and the song played from the arrangement.
+inline void scene_root_focus() {
+	view.focusRegained();
+	if (!deluge::ui::scenes::arranger::arranger_scene().held_instance()) {
+		view.setActiveModControllableTimelineCounter(currentSong);
+	}
+	indicator_leds::setLedState(IndicatorLED::BACK, false);
+	indicator_leds::setLedState(IndicatorLED::SCALE_MODE, false);
+	indicator_leds::setLedState(IndicatorLED::KEYBOARD, false);
+	currentSong->persistentView.lastClipInstanceEnteredStartPos = 0;
+}
+
+/// @brief The scene's root view's graphics routine: the compressor's LEDs, the VU meter, the screen drawn again once
+///        the tempo it shows has moved, and the scene's tick squares sent beside the frame.
+inline void scene_root_graphics() {
+	static float shown_tempo = 0;
+	deluge::gui::shell_host::updateCompressorLeds();
+	view.potentiallyRenderAndSendVUMeter();
+	if (PadLEDs::flashCursor != FLASH_CURSOR_OFF) {
+		const auto ticks = deluge::ui::scenes::arranger::arranger_scene().present_ticks();
+		std::array<uint8_t, kDisplayHeight> squares{};
+		std::array<uint8_t, kDisplayHeight> colours{};
+		for (size_t y = 0; y < squares.size(); ++y) {
+			squares[y] = ticks[y].col;
+			colours[y] = std::to_underlying(ticks[y].colour);
+		}
+		PadLEDs::setTickSquares(squares.data(), colours.data());
+	}
+	if (const float tempo = playbackHandler.calculateBPM(playbackHandler.getTimePerInternalTickFloat());
+	    tempo != shown_tempo) {
+		shown_tempo = tempo;
+		deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
+		deluge::gui::ui::ShellRuntime::armTickSoon();
+	}
+}
+
+/// @brief The scene's root view: `ArrangerScene` hosted on the firmware's shell with the arranger's traits.
+inline deluge::gui::ui::ShellRootView<deluge::ui::scenes::arranger::ArrangerScene>& scene_root() {
+	static deluge::gui::ui::ShellRootView<deluge::ui::scenes::arranger::ArrangerScene> root{
+	    &deluge::ui::scenes::arranger::arranger_scene, deluge::ui::scenes::arranger::kArrangerSceneKind,
+	    deluge::gui::ui::RootViewTraits{.type = UIType::ARRANGER,
+	                                    .knobs = UIModControllableContext::SONG,
+	                                    .clip_minder = false,
+	                                    .triplets = false,
+	                                    .graphics_routine = &scene_root_graphics},
+	    &scene_root_focus};
+	return root;
+}
+
+inline RootUI& RootSide::root() const {
+	return root_ == Root::SCENE ? static_cast<RootUI&>(scene_root()) : static_cast<RootUI&>(arrangerView);
+}
+
+inline bool RootSide::shell_drawn(const UI* ui) {
+	return note_edit::shell_drawn(ui) || ui == &scene_root();
+}
 
 } // namespace deluge::ui::test::arranger

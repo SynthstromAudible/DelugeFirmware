@@ -61,6 +61,12 @@ public:
 	virtual std::expected<void, EditRefusal> shift_time(int32_t from, int32_t amount) = 0;
 	/// @brief Every track's instances removed, their arrangement-only clips with them.
 	virtual void clear_arrangement() = 0;
+	/// @brief The instance a pad holds: its clip the song's current clip and the knobs on it; for an empty instance the
+	///        knobs on nothing.
+	virtual void focus_instance(project::TrackId track, project::InstanceId id) = 0;
+	/// @brief The hold over: the step its resize, drag and section cycle filed into is closed, so the next edit files
+	///        its own.
+	virtual void end_hold() = 0;
 };
 
 } // namespace deluge::ui::scenes::bind

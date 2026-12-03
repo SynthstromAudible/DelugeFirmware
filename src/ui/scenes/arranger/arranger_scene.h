@@ -1,0 +1,234 @@
+#pragma once
+
+/// @file
+/// @brief The arranger as a root scene: each pad row a track of the song, its instances in time across the main pads,
+///        its status and audition pads beside them; instances made, held, resized, deleted, cloned white, cycled
+///        through the track's sections and entered from the pads.
+///
+/// The arrangement is read through `bind::ArrangementRows` and changed through `bind::ArrangementEdits` by track and
+/// instance id; the clip a new instance takes is read from `bind::SessionFacts` and the clips' records. The status
+/// column takes the same-moment path (`claims_live_pad`): a mute lands at the press, as `main` lands it.
+/// The screen is main's: the session's resting screen, or the held track's or instance's names.
+
+#include "base/fixed_vector.h"
+#include "project/clip_address.h"
+#include "ui/gfx/grid/pad_grid.h"
+#include "ui/scenes/arranger/arranger_state.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/services/clip_launch.h"
+#include "ui/shell/scene.h"
+#include "ui/views/grid/arrangement.h"
+#include "ui/views/oled/session_main.h"
+#include "ui/widgets/core/state.h"
+#include "ui/widgets/grid/columns.h"
+#include "ui/widgets/grid/frame.h"
+#include "ui/widgets/grid/instance_row.h"
+#include "ui/widgets/oled/frame.h"
+
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <string>
+
+namespace deluge::project {
+struct Song;
+}
+
+namespace deluge::ui::scenes::services {
+class GlobalControls;
+class MidiLearn;
+} // namespace deluge::ui::scenes::services
+
+namespace deluge::ui::scenes::arranger {
+
+/// @brief The main pads' width and the grid's height.
+inline constexpr uint8_t kMainColumns = 16;
+inline constexpr uint8_t kRows = 8;
+/// @brief The status and audition columns.
+inline constexpr uint8_t kStatusColumn = 16;
+inline constexpr uint8_t kAuditionColumn = 17;
+/// @brief The short press: a held instance let go sooner is deleted (its head) or entered (its body).
+inline constexpr uint32_t kShortPressMs = 500;
+
+class ArrangerScene final : public shell::Scene {
+public:
+	/// @brief As a root view opens it: on the song's record. The arranger shows every track, so the current clip it is
+	///        given is kept only for the root view's question (`clip()`).
+	void open(std::optional<project::ClipAddress> clip, const project::Song* model);
+	/// @brief The clip the root view last opened the scene on (the song's current clip then).
+	[[nodiscard]] std::optional<project::ClipAddress> clip() const { return clip_; }
+	/// @brief The arrangement's scroll and zoom changed under the view (an undo): the rows are filled again.
+	void navigation_restored() { refresh_rows(); }
+	void set_ports(const bind::Ports* ports) {
+		ports_ = ports;
+		launch_.set_ports(ports);
+	}
+	/// @brief The shell's MIDI learn. Not owned; null for none.
+	void set_learn(services::MidiLearn* learn) { learn_ = learn; }
+	/// @brief The shell's global controls, told the arranger's mode after each event. Not owned; null for none.
+	void set_controls(services::GlobalControls* controls) { controls_ = controls; }
+	/// @brief Every hold ends, with nothing done on the model: no instance, track or status pad held.
+	void reset();
+	/// @brief Which track each row shows, read again from the arrangement's row scroll. The rows are filled where
+	///        `main` fills them (the view opened or its focus back, a scroll, a track made or removed, an undo), not
+	///        on every change to the song: a track converted under the view keeps its row until then.
+	void refresh_rows();
+
+	[[nodiscard]] shell::SceneKind kind() const override { return kArrangerSceneKind; }
+	[[nodiscard]] bool is_root() const override { return true; }
+	/// @brief The status column: a mute, solo or arm lands at the press.
+	[[nodiscard]] bool claims_live_pad(uint8_t x, uint8_t y) const override;
+	void render_oled(shell::SurfaceRole role, widgets::oled::OledFrame& frame) override;
+	void render_grid(widgets::grid::GridFrame& frame) override;
+	void leds(widgets::core::LedFrame& frame) override;
+	shell::Result handle(const shell::UiEvent& event, const shell::UiContext& ctx) override;
+	bool on_enter(const shell::SceneId& id) override;
+	/// @brief Input back after a UI over the view took it: the rows are filled again.
+	void on_resume() override;
+	[[nodiscard]] bool occludes_grid() const override { return true; }
+	/// @brief The record-arming view: every column but the status column, over the rows whose track is not armed.
+	[[nodiscard]] widgets::grid::GreyoutMask greyout_mask() const override;
+	[[nodiscard]] std::optional<uint32_t> next_timer() const override;
+	/// @brief Woken every frame while the arrangement plays: the tick squares and a recording's tail move with it.
+	[[nodiscard]] bool frame_driven() const override;
+	void tick(uint32_t dt_ms) override;
+	void tick_at(uint32_t now_ms, uint32_t dt_ms) override;
+
+	/// @name What the root and the code outside the view ask of it
+	/// @{
+	/// @brief The session's held clip handed over as the arranger's held instance (SESSION with a clip held): its
+	///        instance @p instance on @p track, just placed as @p placed says, held by the pad (@p x, @p y), its
+	///        release doing nothing more.
+	void take_held_instance(project::TrackId track, project::InstanceId instance, uint8_t x, uint8_t y,
+	                        const bind::ArrangementPlacement& placed);
+	/// @brief The arranger's pads as the scene draws them now, main and sidebar, for a transition into a clip.
+	[[nodiscard]] gfx::grid::PadGrid transition_pads();
+	/// @brief Whether an instance or a track's audition pad is held.
+	[[nodiscard]] bool holding_row() const { return held_instance_.has_value() || held_track_.has_value(); }
+	/// @brief The clip MIDI follow acts on: the held instance's, or the held track's first clip.
+	[[nodiscard]] std::optional<project::ClipAddress> clip_for_selection() const;
+	[[nodiscard]] const LastInteraction& last_interaction() const { return last_; }
+	/// @brief The held instance's pressed column, which the playback starts from when PLAY is pressed meanwhile.
+	[[nodiscard]] std::optional<uint8_t> pressed_x() const;
+	/// @brief Every hold ends as a release that does nothing ends it: the playback and the transitions end them so.
+	void exit_sub_mode();
+	/// @brief The held instance's release does nothing more: the press has been used (a PLAY, a gold knob).
+	void keep_press_from_acting() {
+		if (held_instance_) {
+			held_instance_->release_acts = false;
+		}
+	}
+	/// @}
+
+	[[nodiscard]] Mode mode() const;
+	[[nodiscard]] const std::optional<HeldInstance>& held_instance() const { return held_instance_; }
+	[[nodiscard]] const std::optional<HeldTrack>& held_track() const { return held_track_; }
+	/// @brief The track each row shows, bottom up.
+	[[nodiscard]] const std::array<std::optional<project::TrackId>, kRows>& rows() const { return rows_; }
+
+	/// @name The present step (`arranger/present.cpp`)
+	/// @{
+	/// @brief The pads: each row's instances at the scroll and zoom, and the sidebar from the tracks' facts.
+	[[nodiscard]] views::grid::Arrangement present_grid() const;
+	/// @brief The tick squares the root view sends beside the frame, which the pad driver paints over it (and keeps
+	///        while another view draws, until it sends its own): while the arrangement plays and no transition runs,
+	///        each row's column of the play position, none on a row that does not solo while another does; each row's
+	///        colour red recording, muted muted.
+	[[nodiscard]] std::array<widgets::grid::TickSquare, kRows> present_ticks() const;
+	/// @brief Main's screen: the held track's names, the held instance's names and clip line, otherwise the session's
+	///        resting screen.
+	[[nodiscard]] views::oled::SessionMain present_oled() const;
+	/// @}
+
+private:
+	shell::Result dispatch(const shell::UiEvent& event, const shell::UiContext& ctx);
+	shell::Result button(const shell::UiEvent& event, const shell::UiContext& ctx);
+	shell::Result turn(const shell::UiEvent& event, const shell::UiContext& ctx);
+	shell::Result status_pad(uint8_t y, bool on, const shell::UiContext& ctx);
+	shell::Result audition_pad(uint8_t y, bool on);
+
+	/// @name The instance gestures (`arranger/instance_gestures.cpp`)
+	/// @{
+	shell::Result main_pad(uint8_t x, uint8_t y, bool on, const shell::UiContext& ctx);
+	/// @brief A press on @p track's row at column @p x with nothing held: the instance under it held, or a new one made
+	///        there and held.
+	void press_time(project::TrackId track, uint8_t x, uint8_t y, const shell::UiContext& ctx);
+	/// @brief SHIFT and a press: the instance under it made white (a unique arrangement-only clone), and held.
+	void clone_white(project::TrackId track, uint8_t x, uint8_t y, const shell::UiContext& ctx);
+	/// @brief A second pad to the right of the held one on its row: the held instance resized to end there.
+	void resize_held(uint8_t x);
+	/// @brief The held pad let go: an empty instance given its clip, then on a tap its head deleted or its clip
+	/// entered.
+	void release_held(const shell::UiContext& ctx);
+	/// @brief SELECT turned with an instance held: the instance plays the track's next or previous session clip, or
+	///        none past either end.
+	void cycle_held(int8_t offset);
+	/// @brief The clip a new instance on @p track takes: from the instance last touched, or its section.
+	[[nodiscard]] std::optional<project::ClipId> clip_for_new_instance(project::TrackId track);
+	/// @brief @p track's session clip in the last touched section, or its first; none after an empty or white one.
+	[[nodiscard]] std::optional<project::ClipId> clip_from_section(project::TrackId track) const;
+	/// @brief @p instance on @p track becomes the held one, pressed at (@p x, @p y): touched, its clip current and the
+	///        knobs on it.
+	void hold_instance(project::TrackId track, const bind::ArrangementInstance& instance, uint8_t x, uint8_t y,
+	                   bool on_head, bool release_acts, const shell::UiContext& ctx);
+	/// @brief @p instance is the last touched: what the next new instance takes its clip from.
+	void touch(project::TrackId track, const bind::ArrangementInstance& instance);
+	/// @brief The instance hold ends: its step closed, the knobs back on the song.
+	void end_held_instance();
+	/// @brief The track hold ends: its audition note off, the knobs back on the song.
+	void end_held_track();
+	/// @}
+
+	/// @brief @p track's instance @p id as the arrangement holds it now, or none once it is gone.
+	[[nodiscard]] std::optional<bind::ArrangementInstance> instance_now(project::TrackId track,
+	                                                                    project::InstanceId id) const;
+	/// @brief The instance of @p track starting last before @p end.
+	[[nodiscard]] std::optional<bind::ArrangementInstance> instance_before(project::TrackId track, int32_t end) const;
+	/// @brief Where column @p x starts, in ticks, at the arrangement's scroll and zoom.
+	[[nodiscard]] int32_t column_pos(int32_t x) const;
+	/// @brief The clip's loop length from its record, or none for a clip the record does not hold.
+	[[nodiscard]] std::optional<int32_t> clip_length(project::ClipId clip) const;
+	/// @brief What is held around a status pad on row @p y, which decides its mute, solo or arm.
+	[[nodiscard]] services::ClipLaunch::Around around(uint8_t y, const shell::UiContext& ctx) const;
+	/// @brief Tell the global controls the arranger's mode now.
+	void publish_mode() const;
+
+	[[nodiscard]] bind::ArrangementEdits* edits() const {
+		return ports_ != nullptr ? ports_->arrangement_edits : nullptr;
+	}
+	[[nodiscard]] const bind::ArrangementRows* rows_port() const {
+		return ports_ != nullptr ? ports_->arrangement : nullptr;
+	}
+	[[nodiscard]] const bind::SessionFacts* session() const { return ports_ != nullptr ? ports_->session : nullptr; }
+
+	const bind::Ports* ports_ = nullptr;
+	const project::Song* model_ = nullptr;
+	std::optional<project::ClipAddress> clip_; ///< what the root view opened the scene on
+	services::ClipLaunch launch_;
+	services::MidiLearn* learn_ = nullptr;
+	services::GlobalControls* controls_ = nullptr;
+	std::array<std::optional<project::TrackId>, kRows> rows_{};
+	std::optional<HeldInstance> held_instance_;
+	std::optional<HeldTrack> held_track_;
+	LastInteraction last_{};
+	bool entering_ = false;      ///< the held instance's tap went into its clip: its screen and blink stay up meanwhile
+	bool blink_restart_ = false; ///< a hold began: the LEDs' shared blink restarts
+	uint32_t now_ms_ = 0;
+
+	/// @name What the present step draws from, which a view only borrows
+	/// @{
+	mutable std::array<base::FixedVector<widgets::grid::InstanceSpan, kMainColumns>, kRows> spans_{};
+	mutable std::string type_text_;
+	mutable std::string name_text_;
+	mutable std::string info_text_;
+	mutable std::string tempo_text_;
+	mutable std::string song_text_;
+	mutable std::string scale_text_;
+	widgets::core::ScrollText name_scroll_{};
+	widgets::core::ScrollText info_scroll_{};
+	/// @}
+};
+
+ArrangerScene& arranger_scene();
+
+} // namespace deluge::ui::scenes::arranger

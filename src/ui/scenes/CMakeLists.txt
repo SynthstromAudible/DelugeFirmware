@@ -131,6 +131,10 @@ add_library(deluge_ui_scenes STATIC
     session/present.cpp
     session/grid_gestures.cpp
     session/learn.cpp
+    # The arranger, a root scene. See `ui/scenes/arranger/arranger_scene.h`.
+    arranger/arranger_scene.cpp
+    arranger/instance_gestures.cpp
+    arranger/present.cpp
     # The keyboard view's layouts. See `ui/scenes/keyboard/layout.h`.
     keyboard/keyboard_scene.cpp
     keyboard/columns/value_columns.cpp
