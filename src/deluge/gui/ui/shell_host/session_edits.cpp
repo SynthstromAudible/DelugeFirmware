@@ -449,14 +449,13 @@ std::expected<ArrangementPlacement, EditRefusal> insert_into_arrangement(Clip& c
 		return refuse_with_popup(EditRefusal::BreachesMaxLength,
 		                         l10n::String::STRING_FOR_CLIP_WOULD_BREACH_MAX_ARRANGEMENT_LENGTH);
 	}
-	// The instance goes in whole, the table republished before the render resumes.
-	edits::Context ctx{*currentSong, currentSong->project};
-	const std::optional<project::InstanceId> placed = edits::writes::insert(ctx, output, &clip, start, length);
+	// The instance goes in whole (the host shows an error); the insert files no undo step, the history wiped after it
+	const std::expected<project::InstanceId, EditRefusal> placed = shell_host::arrangement_edits().add_instance(
+	    {.track = project::TrackId{output.id().value_or(0)}, .pos = start}, project::ClipId{clip.id()}, length);
 	if (!placed) {
-		return out_of_ram();
+		return std::unexpected{placed.error()};
 	}
-	const std::optional<model::InstanceView> instance = model::instance_view(*currentSong, output, *placed);
-	arrangement.rowEdited(&output, start, start + length, nullptr, instance ? &*instance : nullptr);
+	actionLogger.deleteAllLogs();
 	return ArrangementPlacement{
 	    .output_id = output.id().value_or(0),
 	    .instance_id = static_cast<uint32_t>(*placed),

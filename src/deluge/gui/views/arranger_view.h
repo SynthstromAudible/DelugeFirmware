@@ -67,8 +67,6 @@ public:
 	/// @brief Holds the pad on the instance @p id of @p output, naming it by its id, so an insert, removal or move of
 	///        another instance leaves it named.
 	void press_instance(Output& output, deluge::project::InstanceId id);
-	/// @return The instance after the held pad's in pressedClipInstanceOutput's instances, or nullopt.
-	[[nodiscard]] std::optional<deluge::model::InstanceView> instance_after_pressed() const;
 	/// @brief Holds no pad: forgets the held instance and its output.
 	void release_pressed_instance();
 	/// @brief The instance last touched, found by its id in the output lastInteractedOutputIndex names.
@@ -98,8 +96,6 @@ public:
 	               uint8_t thisOccupancyMask[], int32_t renderWidth);
 	void editPadAction(int32_t x, int32_t y, bool on);
 	ActionResult horizontalEncoderAction(int32_t offset) override;
-	void shiftAutomationHorizontally(int32_t offset, int32_t scroll_amount, Action* action);
-	void shiftClipsHorizontally(int32_t offset, int32_t scroll_amount, Action* action);
 	uint32_t getMaxLength() override;
 	uint32_t getMaxZoom() override;
 	void graphicsRoutine() override;
@@ -243,10 +239,6 @@ private:
 	void outputDeactivated(Output* output);
 	/// @brief Enters @p clipInstance's clip.
 	void transitionToClipView(const deluge::model::InstanceView& clipInstance);
-	/// @brief Removes the instance @p id from @p output's arrangement, then its arrangement-only clip, recording into
-	///        @p action (null: no undo). With @p clearingWholeArrangement only the clip's side runs.
-	void deleteClipInstance(Output* output, deluge::project::InstanceId id, Action* action,
-	                        bool clearingWholeArrangement = false);
 	void clearArrangement();
 	/// @brief The pad of @p clipInstance on row @p yDisplay was touched: its clip current, the touch remembered.
 	void interactWithClipInstance(Output* output, int32_t yDisplay, const deluge::model::InstanceView& clipInstance);

@@ -313,6 +313,9 @@ void point_knobs_at_track(project::TrackId track);
 [[nodiscard]] const deluge::ui::scenes::bind::ArrangementRows& arrangement_rows();
 /// @brief The arrangement's navigation and follow mode, written (`shell_host/arrangement_scroll.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::ArrangementScroll& arrangement_scroll();
+/// @brief The arrangement's instance edits and time shifts, by track and instance id
+///        (`shell_host/arrangement_edits.cpp`).
+[[nodiscard]] deluge::ui::scenes::bind::ArrangementEdits& arrangement_edits();
 /// @name The arrangement's navigation and follow mode as legacy writes them, through `arrangement_scroll()`
 /// @{
 /// @brief The arrangement scrolled to @p x_scroll ticks, zoomed to @p x_zoom ticks a column and scrolled vertically to

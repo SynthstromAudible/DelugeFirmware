@@ -6,6 +6,7 @@
 
 #include "ui/controls/facts.h"
 #include "ui/controls/sink.h"
+#include "ui/scenes/bind/ports/arrangement_edits.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/arrangement_scroll.h"
 #include "ui/scenes/bind/ports/audio_facts.h"
@@ -122,6 +123,7 @@ struct Ports {
 	ClipCommands* clip_commands{nullptr};             ///< the clip screen's commands beyond ClipEdits
 	const ArrangementRows* arrangement{nullptr};      ///< the arrangement's tracks and instances
 	ArrangementScroll* arrangement_scroll{nullptr};   ///< the arrangement's navigation and follow mode, written
+	ArrangementEdits* arrangement_edits{nullptr};     ///< the arrangement's instance edits and time shifts, by id
 	TrackAudition* track_audition{nullptr};           ///< a track's audition from its arrangement row
 	/// @brief The shell's one note-edit session. Not a port: the shared state every note surface reads and writes,
 	///        which the host owns and hands every scene with the ports.

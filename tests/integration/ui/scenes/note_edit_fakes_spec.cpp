@@ -4,6 +4,7 @@
 ///        (`note_edits_port_spec`, `note_row_edits_spec`, `note_writes_spec`, `clip_commands_spec`).
 
 #include "project/topology/ids.h"
+#include "ui/scenes/bind/ports/arrangement_edits.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/arrangement_scroll.h"
 #include "ui/scenes/bind/ports/track_audition.h"
@@ -24,6 +25,7 @@
 namespace project = deluge::project;
 namespace bind = deluge::ui::scenes::bind;
 using deluge::ui::scenes::spec::FakeArrangementRows;
+using deluge::ui::scenes::spec::RecordingArrangementEdits;
 using deluge::ui::scenes::spec::RecordingArrangementScroll;
 using deluge::ui::scenes::spec::RecordingTrackAudition;
 
@@ -81,6 +83,23 @@ describe note_edit_fakes_group("the arrangement fakes the lanes' specs reuse", $
 		expect(rows.navigation().x_scroll).to_equal(16);
 		expect(rows.navigation().x_zoom).to_equal(uint32_t{24});
 		expect(rows.navigation().y_scroll).to_equal(2);
+	});
+
+	it("records RecordingArrangementEdits' calls by id, and answers its refusal when one is set", _ {
+		RecordingArrangementEdits edits;
+		edits.next_instance = project::InstanceId{7};
+
+		const auto added = edits.add_instance({.track = project::TrackId{2}, .pos = 96}, project::ClipId{3}, 48);
+		(void)edits.set_instance_clip(project::TrackId{2}, project::InstanceId{7}, std::nullopt);
+		edits.shift_time(96, -48);
+		edits.refusal = deluge::ui::scenes::bind::EditRefusal::Overlaps;
+		const auto moved = edits.move_instance(project::TrackId{2}, project::InstanceId{7},
+		                                       {.track = project::TrackId{5}, .pos = 0});
+
+		expect(std::to_underlying(*added)).to_equal(uint32_t{7});
+		expect(moved.has_value()).to_be_false();
+		expect(edits.calls).to_equal(std::vector<std::string>{"add_instance 2@96 3 +48", "set_instance_clip 2.7 -",
+		                                                      "shift_time 96 -48", "move_instance 2.7 5@0"});
 	});
 
 	it("records RecordingTrackAudition's calls by track id", _ {
