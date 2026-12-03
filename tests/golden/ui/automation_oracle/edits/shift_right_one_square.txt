@@ -1,0 +1,2 @@
+lanes: [c0 p1 k24 n=3: 117/268435456 120/-301989888 144/268435456] | sel song=- c0=0:0:24@8,7 c1=- | type=P undo=1 redo=0 last=1
+popup Shift Right
