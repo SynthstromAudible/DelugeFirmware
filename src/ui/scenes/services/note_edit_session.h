@@ -46,6 +46,9 @@ struct EditPress {
 	PressKind kind = PressKind::NOTE;
 	uint32_t pos = 0;    ///< ticks: the note's start, or the square's
 	uint32_t length = 0; ///< ticks: the note's length, or the square's
+	/// ticks: a square's first note's start, which places the press among the targets; none for a press whose `pos`
+	/// is its first note's (a note, or a square since moved to a note's start)
+	std::optional<uint32_t> first_note{};
 	uint8_t velocity = 0;
 	uint8_t probability = 0;
 	project::Iterance iterance{};
@@ -146,8 +149,9 @@ public:
 	[[nodiscard]] std::span<const EditPress> remembered() const;
 	/// @brief The held presses' notes, or the remembered ones when none is held.
 	[[nodiscard]] base::FixedVector<project::NoteSpan, kMaxEditPresses> note_targets() const;
-	/// @brief The leftmost of `note_targets()` in the clip, which a read shows: the lowest `pos` (a press on a note's
-	///        tail counts from the note's start), the first held or kept on a tie.
+	/// @brief The leftmost of `note_targets()` in the clip, which a read shows: the one whose first note starts first
+	///        (`first_note`, else `pos`; a press on a note's tail counts from the note's start), the first held or
+	///        kept on a tie.
 	[[nodiscard]] std::optional<project::NoteSpan> leftmost_target() const;
 	/// @}
 

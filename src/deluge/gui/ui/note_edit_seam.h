@@ -51,6 +51,9 @@ struct Press {
 	bool blurred = false;                      ///< a square zoomed out past one note, rather than one note
 	uint32_t pos = 0;                          ///< ticks: the note's start, or the square's
 	uint32_t length = 0;                       ///< ticks: the note's length, or the square's
+	/// ticks: a square's first note's start, which places the press among the targets; none for a press whose `pos`
+	/// is its first note's (a note, or a square since moved to a note's start)
+	std::optional<uint32_t> first_note{};
 	uint8_t velocity = 0;
 	uint8_t probability = 0;
 	project::Iterance iterance{};

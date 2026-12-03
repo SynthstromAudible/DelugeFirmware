@@ -7,7 +7,9 @@
 
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_host/shell_host.h"
+#include "project/iterance.h"
 #include "project/note_params.h"
+#include "project/note_probability.h"
 #include "ui/scenes/bind/ports/note_writes.h"
 #include "ui/scenes/services/note_edit_session.h"
 
@@ -31,6 +33,7 @@
 #include <array>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "support/spec_main.h"
@@ -220,6 +223,31 @@ describe note_writes_group("scenes::bind NoteWrites, the host's port over the in
 
 		expect(legacy).not_().to_equal(before);
 		expect(ne::model_digest()).to_equal(legacy);
+	});
+
+	it("shows of two blurred squares in one column the one whose first note starts first, the later press's here", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin();
+		const uint32_t z = square();
+		{
+			// row B gains notes at squares 1 and 3: at four times the zoom, square 0 holds them, first at 1; row A's
+			// square 0 holds its notes at 2 and 3, first at 2
+			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+			ModelStackWithNoteRow* b = deluge::bridge::row_stack_at(memory, *currentSong, address_at(kRowB));
+			for (const uint32_t x : {1u, 3u}) {
+				(void)b->getNoteRow()->attemptNoteAdd(static_cast<int32_t>(x * z), static_cast<int32_t>(z), 64,
+				                                      project::kProbabilityValueCount, project::Iterance{},
+				                                      std::to_underlying(project::FillMode::OFF), b, nullptr);
+			}
+		}
+		currentSong->persistentView.xZoom[NAVIGATION_CLIP] = 4 * z;
+
+		run.feed({Step::pad(0, kRowA, true), Step::pad(0, kRowB, true)});
+
+		const std::optional<project::NoteSpan> shown =
+		    deluge::gui::ui::shared_note_edit_session().leftmost_target();
+		expect(shown).to_equal(std::optional{project::NoteSpan{.row = address_at(kRowB), .pos = 0, .length = 4 * z}});
+		run.feed({Step::pad(0, kRowB, false), Step::pad(0, kRowA, false)});
 	});
 
 	it("removes one note as a tap on it does, and answers false where there is none", _ {

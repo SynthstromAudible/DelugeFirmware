@@ -262,17 +262,18 @@ base::FixedVector<project::NoteSpan, kMaxEditPresses> NoteEditSession::note_targ
 }
 
 std::optional<project::NoteSpan> NoteEditSession::leftmost_target() const {
+	const auto first_note = [](const EditPress& press) { return press.first_note.value_or(press.pos); };
 	const EditPress* best = nullptr;
 	if (count() > 0) {
 		for (const auto& held : presses_) {
-			if (held.has_value() && (best == nullptr || held->pos < best->pos)) {
+			if (held.has_value() && (best == nullptr || first_note(*held) < first_note(*best))) {
 				best = &*held;
 			}
 		}
 	}
 	else {
 		for (const auto& kept : remembered()) {
-			if (best == nullptr || kept.pos < best->pos) {
+			if (best == nullptr || first_note(kept) < first_note(*best)) {
 				best = &kept;
 			}
 		}

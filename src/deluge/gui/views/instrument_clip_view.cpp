@@ -2665,6 +2665,7 @@ void InstrumentClipView::editPadAction(bool state, uint8_t yDisplay, uint8_t xDi
 					    .blurred = blurred,
 					    .pos = blurred ? squareStart : static_cast<uint32_t>(lastNote->pos),
 					    .length = blurred ? squareWidth : static_cast<uint32_t>(lastNote->getLength()),
+					    .first_note = blurred ? std::optional{static_cast<uint32_t>(firstNote->pos)} : std::nullopt,
 					    .velocity = static_cast<uint8_t>(firstNote->getVelocity()),
 					    .probability = static_cast<uint8_t>(firstNote->getProbability()),
 					    .iterance = firstNote->getIterance(),
@@ -3910,7 +3911,8 @@ void InstrumentClipView::handleNoteEditorEditPadAction(int32_t x, int32_t y, int
 				                            .row = *address,
 				                            .blurred = press.blurred,
 				                            .pos = press.pos,
-				                            .length = press.length})) {
+				                            .length = press.length,
+				                            .first_note = press.first_note})) {
 					note_pulse_progress = 1;
 					note_pulse_increasing = true;
 				}
@@ -7464,6 +7466,7 @@ void InstrumentClipView::nudgeNotes(int32_t offset) {
 				}
 
 				press->pos = newPos;
+				press->first_note.reset(); // the press is on the moved note now
 				note_edit::update(i, *press);
 				didAnySuccessfulNudging = true;
 			}

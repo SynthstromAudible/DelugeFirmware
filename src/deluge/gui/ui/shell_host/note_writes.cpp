@@ -286,6 +286,7 @@ private:
 			}
 			if (nudged.moved) {
 				press->pos = static_cast<uint32_t>(nudged.pos);
+				press->first_note.reset(); // the press is on the moved note now
 			}
 			note_edit::update(slot, *press);
 		}

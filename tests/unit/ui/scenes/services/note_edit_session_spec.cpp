@@ -219,6 +219,49 @@ describe note_edit_audition("services::NoteEditSession audition and targets", ${
 		expect(s.leftmost_target()->pos).to_equal(uint32_t{72});
 	});
 
+	it("shows of two blurred squares in one column the one whose first note starts first, held or kept", _ {
+		// two squares from tick 0, 384 wide, on rows 0 and 1: row 0's first note at 96, row 1's at 48
+		auto first = note(0, 0, 0);
+		first.kind = PressKind::BLURRED_SQUARE;
+		first.length = 384;
+		first.first_note = 96;
+		auto second = note(0, 1, 0);
+		second.kind = PressKind::BLURRED_SQUARE;
+		second.length = 384;
+		second.first_note = 48;
+		const NoteSpan expected{.row = row(1), .pos = 0, .length = 384};
+
+		NoteEditSession held;
+		(void)held.press(first);
+		(void)held.press(second);
+		expect(held.leftmost_target()).to_equal(std::optional{expected});
+
+		NoteEditSession kept;
+		(void)kept.remember(first);
+		(void)kept.remember(second);
+		expect(kept.leftmost_target()).to_equal(std::optional{expected});
+	});
+
+	it("shows a note starting at a blurred square's first note before that square, the first held on a tie", _ {
+		auto square = note(0, 0, 0);
+		square.kind = PressKind::BLURRED_SQUARE;
+		square.length = 384;
+		square.first_note = 96;
+		auto later = note(1, 1, 0); // a note at 96
+		auto earlier = note(0, 2, 0);
+		earlier.pos = 95;
+
+		NoteEditSession tie;
+		(void)tie.press(square);
+		(void)tie.press(later);
+		expect(tie.leftmost_target()->row).to_equal(row(0));
+
+		NoteEditSession before;
+		(void)before.press(square);
+		(void)before.press(earlier);
+		expect(before.leftmost_target()->row).to_equal(row(2));
+	});
+
 	it("targets every note of a blurred square", _ {
 		NoteEditSession s;
 		auto p = note(0, 0, 0);
