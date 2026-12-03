@@ -58,7 +58,7 @@ describe warp_row("the warp engine row", ${
 		const auto b = std::get<2>(WarpRow::settings_for(defaults(), rc)).program;
 		expect(std::memcmp(&a, &b, sizeof a)).not_().to_equal(0);
 	});
-	it("builds the warp stage's block from its params and the note, and the gain from the velocity", _ {
+	it("builds the warp stage's block from its params and the note, at unit gain (velocity comes by the matrix)", _ {
 		auto values = defaults();
 		set(values, WarpParam::OSC1_LEVEL, 0.25f);
 		set(values, WarpParam::SLOT1A_DEPTH, 0.5f);
@@ -72,7 +72,7 @@ describe warp_row("the warp engine row", ${
 		expect(controls.slots[0][0].depth).to_equal(0.5f);
 		const auto want = sfp::WarpStage::block(std::get<0>(shared), controls);
 		expect(std::memcmp(&std::get<0>(blocks), &want, sizeof want)).to_equal(0);
-		expect(std::get<2>(blocks).gain).to_equal(0.5f);
+		expect(std::get<2>(blocks).gain).to_equal(1.f);
 	});
 
 	it("plays A4 at 440 Hz and raises it an octave for a tuning of 12", _ {

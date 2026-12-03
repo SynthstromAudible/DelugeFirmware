@@ -262,7 +262,7 @@ void WarpRow::controls(const Shared& shared, std::span<const float> values, cons
 	    synth::fp::WarpStage::block(std::get<0>(shared), detail::warp_controls(values, part, context));
 	std::get<1>(blocks) = synth::fp::SvfStage::block(
 	    {.cutoff = at(values, WarpParam::CUTOFF) / context.sample_rate, .q = at(values, WarpParam::RESONANCE)});
-	std::get<2>(blocks).gain = part.on.velocity;
+	std::get<2>(blocks).gain = 1.f; // velocity reaches the level by the layer's mod matrix (its default cable)
 }
 
 } // namespace deluge::instruments::fp

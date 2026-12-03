@@ -13,6 +13,8 @@
 #include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
+#include <initializer_list>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -101,6 +103,56 @@ std::vector<float> pool_mix(uint32_t offset, std::size_t at, const Edit& edit, s
 	}
 	return left;
 }
+/// A layer's own param @p local of layer 0 set to @p value.
+[[nodiscard]] plugin::Event own(uint32_t local, float value) {
+	return {.offset = 0, .body = plugin::ParamValue{.id = plugin::ParamId{local}, .value = value}};
+}
+
+/// The routed sound with @p cables after its default (velocity onto level), and @p lfos.
+[[nodiscard]] Direct::State with_cables(std::initializer_list<deluge::synth::matrix_float::Cable> cables,
+                                        std::array<deluge::synth::matrix_float::LfoSettings, 4> lfos = kDefaultLfos) {
+	Direct::State st = state_of(routed_sound());
+	for (const auto& c : cables) {
+		st.layers[0].cables[st.layers[0].cable_count++] = c;
+	}
+	st.layers[0].lfos = lfos;
+	return st;
+}
+
+/// The bare warp pool playing note 60 at @p velocity with row @p values, mixed at @p gain on both sides.
+std::vector<float> bare(const std::vector<float>& values, float velocity, float gain, std::size_t blocks) {
+	const RowContext rc{.sample_rate = 44100.f, .max_block = kBlock};
+	sfp::OwnedPool<sfp::WarpVoiceChain, 8, kBlock> pool{WarpRow::costs_for(routed_sound())};
+	const WarpRow::Shared shared = WarpRow::shared_for(routed_sound(), values, rc);
+	pool.set_shared(shared);
+	pool.set_settings(WarpRow::settings_for(values, rc));
+	pool.set_fade_samples(static_cast<float>(kBlock));
+	std::ignore = pool.note_on({.note = 60.f, .velocity = velocity}, 1);
+	std::vector<float> left(blocks * kBlock, 0.f);
+	std::vector<float> right(blocks * kBlock, 0.f);
+	for (std::size_t b = 0; b < blocks; ++b) {
+		pool.render_into(
+		    kBlock,
+		    [&](const auto& part, auto& blocks_of) {
+			    WarpRow::controls(shared, values, PartInput{.on = part.on}, rc, blocks_of);
+		    },
+		    [&](const auto&) { return sfp::StereoGain{.left = gain, .right = gain}; },
+		    std::span{left}.subspan(b * kBlock, kBlock), std::span{right}.subspan(b * kBlock, kBlock));
+	}
+	return left;
+}
+
+/// The largest |a − b| over the first @p n samples, against the larger peak.
+[[nodiscard]] float relative_gap(const std::vector<float>& a, const std::vector<float>& b, std::size_t n) {
+	float gap = 0.f;
+	float top = 0.f;
+	for (std::size_t i = 0; i < n; ++i) {
+		gap = std::max(gap, std::abs(a[i] - b[i]));
+		top = std::max({top, std::abs(a[i]), std::abs(b[i])});
+	}
+	return top > 0.f ? gap / top : gap;
+}
+
 /// Samples where @p r's left differs from @p want.
 std::size_t differing(const Run& r, const std::vector<float>& want) {
 	std::size_t n = 0;
@@ -489,6 +541,170 @@ describe float_instrument("the float instrument", ${
 		expect(back.layers[0].keys == st.layers[0].keys).to_equal(true);
 		expect(back.layers[0].velocities == st.layers[0].velocities).to_equal(true);
 		expect(back.layers[0].wavetables[1].view()).to_equal(std::string_view{"WT/BASIC.wav"});
+	});
+
+	it("makes a harder note louder by its default cable: level = base · velocity²", _ {
+		Script s;
+		s[0] = {note_on(0, 1, 60, 0.5f)};
+		const Run r = both(state_of(routed_sound()), s, 6);
+		expect(r.paths_differ).to_equal(std::size_t{0});
+		expect(differing(r, bare(defaults(), 0.5f, 0.25f, 6))).to_equal(std::size_t{0});
+		expect(peak(r.left, 0, r.left.size())).to_be_greater_than(0.f);
+	});
+
+	it("opens the cutoff by velocity in octaves, exactly as the param set there", _ {
+		namespace mf = deluge::synth::matrix_float;
+		const uint16_t cutoff = static_cast<uint16_t>(WarpParam::CUTOFF);
+		Script s;
+		s[0] = {param(WarpParam::CUTOFF, 200.f), own(kDepthParam + 1, 0.5f), note_on(0, 1, 60)};
+		const Run r = both(with_cables({{.source = mf::Source::VELOCITY, .target = cutoff, .slot = 1}}), s, 6);
+		expect(r.paths_differ).to_equal(std::size_t{0});
+		const mf::Space space{.kind = deluge::plugin::ModSpace::LOG, .min = 20.f, .max = 20000.f};
+		auto opened = defaults();
+		opened[cutoff] = space.to_value(space.to_mod(200.f) + ((0.5f * space.span()) * 1.f));
+		auto closed = defaults();
+		closed[cutoff] = 200.f;
+		expect(differing(r, bare(opened, 1.f, 1.f, 6))).to_equal(std::size_t{0});
+		expect(differing(r, bare(closed, 1.f, 1.f, 6))).to_be_greater_than(kBlock);
+	});
+
+	it("moves a macro's destination from the block its value arrives", _ {
+		namespace mf = deluge::synth::matrix_float;
+		const auto st = with_cables({{.source = mf::Source::MACRO_1, .target = static_cast<uint16_t>(WarpParam::CUTOFF), .slot = 1}});
+		Script still;
+		still[0] = {param(WarpParam::CUTOFF, 200.f), own(kDepthParam + 1, 0.5f), note_on(0, 1, 60)};
+		Script moved = still;
+		moved[3] = {own(kMacroParam, 1.f)};
+		const Run a = both(st, still, 6);
+		const Run b = both(st, moved, 6);
+		expect(b.paths_differ).to_equal(std::size_t{0});
+		std::size_t before = 0;
+		for (std::size_t i = 0; i < 3 * kBlock; ++i) {
+			before += a.left[i] != b.left[i] ? 1 : 0;
+		}
+		expect(before).to_equal(std::size_t{0});
+		expect(differing(b, std::vector<float>(a.left.begin(), a.left.begin() + (6 * kBlock)))).to_be_greater_than(kBlock);
+	});
+
+	it("runs a layer LFO at its rate, which a macro can raise an octave", _ {
+		namespace mf = deluge::synth::matrix_float;
+		const uint16_t cutoff = static_cast<uint16_t>(WarpParam::CUTOFF);
+		const mf::Cable lfo{.source = mf::Source::LFO_1, .target = cutoff, .slot = 1};
+		const float octave = 1.f / (mf::log2(50.f) - mf::log2(0.01f));
+		Script fast;
+		fast[0] = {param(WarpParam::CUTOFF, 800.f), own(kDepthParam + 1, 0.2f), own(kLfoRateParam, 8.f), note_on(0, 1, 60)};
+		Script raised;
+		raised[0] = {param(WarpParam::CUTOFF, 800.f), own(kDepthParam + 1, 0.2f), own(kLfoRateParam, 4.f),
+		             own(kDepthParam + 2, octave), own(kMacroParam, 1.f), note_on(0, 1, 60)};
+		Script slow;
+		slow[0] = {param(WarpParam::CUTOFF, 800.f), own(kDepthParam + 1, 0.2f), own(kLfoRateParam, 4.f), note_on(0, 1, 60)};
+		const Run a = both(with_cables({lfo}), fast, 60);
+		const Run b = both(with_cables({lfo, {.source = mf::Source::MACRO_1,
+		                                      .target = static_cast<uint16_t>(kLfoRateParam), .slot = 2}}),
+		                   raised, 60);
+		const Run c = both(with_cables({lfo}), slow, 60);
+		expect(b.paths_differ).to_equal(std::size_t{0});
+		expect(relative_gap(a.left, b.left, a.left.size())).to_be_less_than(1e-3f);
+		expect(relative_gap(a.left, c.left, a.left.size())).to_be_greater_than(1e-2f);
+	});
+
+	it("syncs an LFO to the host's tempo and beat", _ {
+		namespace mf = deluge::synth::matrix_float;
+		const uint16_t cutoff = static_cast<uint16_t>(WarpParam::CUTOFF);
+		auto synced_lfos = kDefaultLfos;
+		synced_lfos[0].sync = mf::LfoSync::D4;
+		Script s;
+		s[0] = {param(WarpParam::CUTOFF, 800.f), own(kDepthParam + 1, 0.2f), note_on(0, 1, 60)};
+		DirectRig synced{with_cables({{.source = mf::Source::LFO_1, .target = cutoff, .slot = 1}}, synced_lfos)};
+		synced.transport = {.tempo = 60.f, .beat = 0.0, .playing = true, .valid = true};
+		Script free = s;
+		free[0].push_back(own(kLfoRateParam, 1.f));
+		DirectRig one_hz{with_cables({{.source = mf::Source::LFO_1, .target = cutoff, .slot = 1}})};
+		Script faster = s;
+		faster[0].push_back(own(kLfoRateParam, 2.f));
+		DirectRig two_hz{with_cables({{.source = mf::Source::LFO_1, .target = cutoff, .slot = 1}})};
+		const Run a = run(synced, s, 80);
+		const Run b = run(one_hz, free, 80);
+		const Run c = run(two_hz, faster, 80);
+		expect(relative_gap(a.left, b.left, a.left.size())).to_be_less_than(1e-3f); // a quarter note at 60 BPM: 1 Hz
+		expect(relative_gap(a.left, c.left, a.left.size())).to_be_greater_than(1e-2f);
+	});
+
+	it("restarts a part LFO with each note", _ {
+		namespace mf = deluge::synth::matrix_float;
+		const mf::Cable lfo{.source = mf::Source::LFO_2, .target = static_cast<uint16_t>(WarpParam::CUTOFF), .slot = 1};
+		Script first;
+		first[0] = {param(WarpParam::CUTOFF, 800.f), param(WarpParam::RELEASE, 0.005f), own(kDepthParam + 1, 0.3f),
+		            note_on(0, 1, 60)};
+		Script later = first;
+		later[0].back() = note_on(0, 2, 48);
+		later[1] = {note_off(0, 2)};
+		later[20] = {note_on(0, 1, 60)};
+		const Run a = run(*std::make_unique<DirectRig>(with_cables({lfo})), first, 20);
+		const Run b = run(*std::make_unique<DirectRig>(with_cables({lfo})), later, 40);
+		std::size_t differ = 0;
+		for (std::size_t i = 0; i < 20 * kBlock; ++i) {
+			differ += b.left[(20 * kBlock) + i] != a.left[i] ? 1 : 0;
+		}
+		expect(differ).to_equal(std::size_t{0});
+	});
+
+	it("adds the host's modulation to a param as a knob moved", _ {
+		Script set;
+		set[0] = {param(WarpParam::CUTOFF, 1000.f), note_on(0, 1, 60)};
+		Script modulated;
+		modulated[0] = {param(WarpParam::CUTOFF, 500.f),
+		                {.offset = 0,
+		                 .body = plugin::ParamMod{.id = plugin::ParamId{static_cast<uint32_t>(WarpParam::CUTOFF)},
+		                                          .amount = 500.f}},
+		                note_on(0, 1, 60)};
+		const Run a = both(state_of(routed_sound()), set, 6);
+		const Run b = both(state_of(routed_sound()), modulated, 6);
+		expect(b.paths_differ).to_equal(std::size_t{0});
+		expect(differing(b, a.left)).to_equal(std::size_t{0});
+		expect(peak(a.left, 0, a.left.size())).to_be_greater_than(0.f);
+	});
+
+	it("scales a cable by a depth cable, and spreads unison parts", _ {
+		namespace mf = deluge::synth::matrix_float;
+		const uint16_t transpose = static_cast<uint16_t>(WarpParam::OSC2_TRANSPOSE);
+		Direct::State::Layer layer;
+		layer.engine = routed_sound();
+		layer.cables[1] = {.source = mf::Source::VELOCITY, .target = transpose, .slot = 1};
+		layer.cables[2] = {.source = mf::Source::MACRO_1, .to_depth = true, .target = 1, .slot = 2};
+		layer.cables[3] = {.source = mf::Source::UNISON, .target = transpose, .slot = 3};
+		layer.cable_count = 4;
+		LayerRun<WarpRow> run;
+		expect(run.set_matrix<WarpRow>(layer)).to_equal(true);
+		LayerValues values{};
+		for (const auto& p : WarpRow::params()) {
+			values.row[0][p.id.value] = p.default_value;
+		}
+		for (std::size_t k = 0; k < kLayerParamCount; ++k) {
+			values.own[0][k] = kLayerParams[k].default_value;
+		}
+		values.own[0][2 + 1] = 0.125f; // depth 2: velocity's
+		values.own[0][2 + 2] = 0.25f;  // depth 3: the macro's onto depth 2
+		values.own[0][2 + 3] = 0.125f; // depth 4: unison's
+		const RowContext rc{.sample_rate = 44100.f, .max_block = kBlock};
+		const auto transpose_of = [&](float macro, uint32_t unison_part, uint32_t unison_count) {
+			values.own[0][18] = macro;
+			const auto pass = run.layer_pass(kBlock, values, 0, rc, {});
+			SlotMod slot;
+			run.part_pass(pass, 1, PartInput{.on = {.velocity = 1.f, .unison_part = unison_part, .unison_count = unison_count}},
+			              slot, kBlock, rc, {});
+			for (std::size_t d = 0; d < run.row_count; ++d) {
+				if (run.program.dests[d].id == transpose) {
+					return slot.values[d];
+				}
+			}
+			return -999.f;
+		};
+		expect(transpose_of(0.f, 0, 1)).to_equal(12.f);          // 0.125 · 96
+		expect(transpose_of(1.f, 0, 1)).to_equal(36.f);          // (0.125 + 0.25) · 96
+		expect(transpose_of(0.f, 0, 3)).to_equal(12.f - 12.f);   // the first of three: unison −1
+		expect(transpose_of(0.f, 1, 3)).to_equal(12.f);          // the middle: 0
+		expect(transpose_of(0.f, 2, 3)).to_equal(12.f + 12.f);   // the last: +1
 	});
 
 	it("gives a new layer velocity onto its level and Deluge-like LFOs", _ {

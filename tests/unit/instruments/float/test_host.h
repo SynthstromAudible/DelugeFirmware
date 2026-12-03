@@ -126,6 +126,13 @@ struct Run {
 /// @brief Blocks of events, by block index.
 using Script = std::map<std::size_t, std::vector<plugin::Event>>;
 
+/// @brief @p t moved on by a block, while it plays.
+inline void advance(plugin::Transport& t) {
+	if (t.valid && t.playing) {
+		t.beat += (static_cast<double>(kBlock) * static_cast<double>(t.tempo)) / (60.0 * 44100.0);
+	}
+}
+
 /// @brief The direct path: the instrument as C++ over a TestHost.
 struct DirectRig {
 	explicit DirectRig(const Direct::State& state = {}) {
@@ -142,11 +149,14 @@ struct DirectRig {
 	plugin::Status block(std::span<const plugin::Event> events, std::span<float> left, std::span<float> right,
 	                     plugin::NoteEnds<64>& ends) {
 		plugin::ProcessOut out{.left = left, .right = right, .note_ends = &ends};
-		return inst.process({.frames = kBlock, .events = events}, out);
+		const plugin::Status s = inst.process({.frames = kBlock, .events = events, .transport = transport}, out);
+		advance(transport);
+		return s;
 	}
 
 	TestHost host;
 	Direct inst;
+	plugin::Transport transport{}; ///< The host's, moved on by each block while it plays.
 };
 
 /// @brief The CLAP path: the same instrument made a clap_plugin_t, held by Hosted.
@@ -166,7 +176,8 @@ struct ClapRig {
 
 	plugin::Status block(std::span<const plugin::Event> events, std::span<float> left, std::span<float> right,
 	                     plugin::NoteEnds<64>& ends) {
-		const clap_process_status s = hosted->process(kBlock, events, left, right, &ends);
+		const clap_process_status s = hosted->process(kBlock, events, left, right, &ends, transport);
+		advance(transport);
 		return s == CLAP_PROCESS_SLEEP  ? plugin::Status::SLEEP
 		       : s == CLAP_PROCESS_TAIL ? plugin::Status::TAIL
 		                                : plugin::Status::CONTINUE;
@@ -190,6 +201,7 @@ struct ClapRig {
 	                                                      .features = nullptr};
 	spec_clap::TestClapHost host;
 	std::optional<plugin::clap::Hosted> hosted;
+	plugin::Transport transport{}; ///< The host's, moved on by each block while it plays.
 };
 
 /// @brief Plays @p blocks blocks of @p script through @p rig.

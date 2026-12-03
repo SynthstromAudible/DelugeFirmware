@@ -207,6 +207,10 @@ public:
 			gens_[static_cast<std::size_t>(current_)].read_tables(*host_);
 		}
 		frames_ = in.frames;
+		clock_ = {.tempo = in.transport.tempo,
+		          .beat = in.transport.beat,
+		          .playing = in.transport.playing,
+		          .valid = in.transport.valid};
 		for (const plugin::Event& e : in.events) {
 			std::visit([&](const auto& body) { on(body, e.offset); }, e.body);
 		}
@@ -425,6 +429,7 @@ private:
 			if (!plays[l]) {
 				continue;
 			}
+			g.layers[l].note_started = true;
 			g.layers[l].with_pool([&](auto& pool) {
 				const uint32_t voice = pool.note_on(
 				    synth::fp::NoteOn{.note = static_cast<float>(e.key), .velocity = e.velocity, .offset = offset},
@@ -486,7 +491,21 @@ private:
 			gens_[static_cast<std::size_t>(current_)].layers[layer].mark_param(plugin::ParamId{local});
 		}
 	}
-	void on(const plugin::ParamMod& /*e*/, uint32_t /*offset*/) {}
+	/// The host's modulation of a param: its amount, in plain units, added to the param's value as a knob moved (a
+	/// note's own modulation acts on the layer).
+	void on(const plugin::ParamMod& e, uint32_t /*offset*/) {
+		const uint32_t layer = e.id.value >> kLayerShift;
+		const uint32_t local = e.id.value & ((1U << kLayerShift) - 1);
+		if (layer >= kMaxLayers) {
+			return;
+		}
+		if (layer_param(local)) {
+			values_.own_mod[layer][local - kLevelParam] = e.amount;
+		}
+		else if (local < kMaxRowParams) {
+			values_.row_mod[layer][local] = e.amount;
+		}
+	}
 
 	/// @p v held to the range of row param @p local of the row whose values layer @p layer holds.
 	[[nodiscard]] float clamp_row_value(uint32_t layer, uint32_t local, float v) const {
@@ -553,12 +572,7 @@ private:
 				continue;
 			}
 			run.rebuild_if_dirty(g.state.layers[l], values_.row[l], context_);
-			const std::span<const float> values{values_.row[l]};
-			const float level = values_.own[l][0];
-			const float pan = values_.own[l][1];
-			const synth::fp::StereoGain gain{.left = level * std::min(1.f, 1.f - pan),
-			                                 .right = level * std::min(1.f, 1.f + pan)};
-			run.render(n, values, context_, notes_, gain, out.left, out.right);
+			run.render(n, values_, l, context_, notes_, clock_, out.left, out.right);
 			if (!fading) {
 				run.for_each_retired([&](const void* pool, uint32_t voice) {
 					notes_.retire(pool, voice, [&](const Note& note) { report(note); });
@@ -586,6 +600,7 @@ private:
 	H* host_ = nullptr;
 	RowContext context_{};
 	uint32_t frames_ = kMaxBlock; ///< The last block's length.
+	mf::Clock clock_{};           ///< This block's transport, as the matrix's LFOs read it.
 	State state_{};               ///< The state last set (interaction tier).
 	std::array<Gen, 4> gens_{};
 	int current_ = -1;             ///< The generation playing (audio tier).
