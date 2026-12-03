@@ -7420,9 +7420,8 @@ void InstrumentClipView::nudgeNotes(int32_t offset) {
 
 	ModelStackWithTimelineCounter* modelStackWithTimelineCounter;
 
-	// The shared NOTE_NUDGE Action is owned by the NudgeNote Edit below: the first successfully-nudged pad opens
-	// it (getNewAction(NOTE_NUDGE, ALLOWED)) and the rest coalesce into it. An all-collision gesture leaves no
-	// empty Action behind.
+	// Each pad's nudge_note opens the shared NOTE_NUDGE step through its NudgeNote Edit and the rest join it. A pad
+	// whose note cannot move applies no Edit, so an all-collision gesture leaves no empty step behind.
 
 	modelStackWithTimelineCounter = modelStack->addTimelineCounter(currentClip);
 
