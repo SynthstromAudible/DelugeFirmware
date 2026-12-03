@@ -41,7 +41,7 @@ struct ClipSidebar {
 ///
 /// Both columns black; then per row, with `d.rows`, the mute pad in the first column and the audition pad in the
 /// second, `row_blink` over a blinking row's audition pad; then, when `d.macros`, `macros(f, main_cols, d.cells, -1)`
-/// over the first column, as the legacy clip views draw the macros in place of the mute pads.
+/// over the first column, in place of the mute pads.
 /// @param f         The root frame.
 /// @param main_cols The first sidebar column.
 /// @param d         What to show.

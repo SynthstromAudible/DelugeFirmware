@@ -57,9 +57,9 @@ struct NoteGrid {
 /// each selected square's pulse (`widgets::grid::selection_pulse` of the pad as drawn so far and the row colour).
 /// The tick squares go over everything, as the pad driver substitutes them as it sends the pads.
 ///
-/// The undefined area, as the legacy clip view draws it: each row's effective length is the row's own loop length
+/// The undefined area: each row's effective length is the row's own loop length
 /// when it has one, else the clip's (a pad row with no note row takes the clip's). Every column from the one after the
-/// square holding the length's last tick (`getSquareFromPos(length - 1) + 1`, at least 0) to the right edge is grey
+/// square holding the length's last tick (that square plus one, at least column 0) to the right edge is grey
 /// (`gui::colours::grey`), whatever the notes or accidentals drew there. While triplets are on and the zoom is at or
 /// below the triplets level, a square whose start and end positions coincide holds no time and is grey too. The scene
 /// works out those columns into `NoteGridRow::undefined`; the view paints them.
