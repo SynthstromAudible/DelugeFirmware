@@ -1,1 +1,1 @@
-Modulator destination. FM synth mode only: in virtual analog, modulator 1 is always on oscillator 1 and modulator 2 on oscillator 2.
+Modulator destination. FM synth mode only.

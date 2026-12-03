@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 748 136" width="748" height="136" role="img" aria-label="A saw under a ring modulator at Ratio 1.00, at level (Colour) 0, 25 and 50">
+<title>A saw under a ring modulator at Ratio 1.00, at level (Colour) 0, 25 and 50</title>
+<style>:root{--bg:#fcfcfb;--ink:#0b0b0b;--rule:#d6d5cf;--zero:#a3a29b;--wave:#2a78d6}@media (prefers-color-scheme:dark){:root{--bg:#1a1a19;--ink:#f0efec;--rule:#3a3936;--zero:#6b6a64;--wave:#3987e5}}</style>
+<rect width="100%" height="100%" rx="8" fill="var(--bg)"/>
+<text x="12.0" y="25.0" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" fill="var(--ink)">Colour 0</text>
+<rect x="12.0" y="32.0" width="236" height="92" fill="none" stroke="var(--rule)" stroke-width="1"/>
+<line x1="12.0" y1="55.0" x2="248.0" y2="55.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="12.0" y1="101.0" x2="248.0" y2="101.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="90.7" y1="32.0" x2="90.7" y2="124.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="169.3" y1="32.0" x2="169.3" y2="124.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="12.0" y1="78.0" x2="248.0" y2="78.0" stroke="var(--zero)" stroke-width="1"/>
+<polyline points="12.00,78.00 12.31,100.82 90.46,55.18 91.08,100.82 169.23,55.18 169.85,100.82 248.00,55.18" fill="none" stroke="var(--wave)" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="256.0" y="25.0" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" fill="var(--ink)">Colour 25</text>
+<rect x="256.0" y="32.0" width="236" height="92" fill="none" stroke="var(--rule)" stroke-width="1"/>
+<line x1="256.0" y1="55.0" x2="492.0" y2="55.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="256.0" y1="101.0" x2="492.0" y2="101.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="334.7" y1="32.0" x2="334.7" y2="124.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="413.3" y1="32.0" x2="413.3" y2="124.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="256.0" y1="78.0" x2="492.0" y2="78.0" stroke="var(--zero)" stroke-width="1"/>
+<polyline points="256.00,78.00 256.31,95.25 260.00,95.12 263.69,94.55 268.31,93.15 272.92,91.04 277.23,88.58 288.92,81.30 292.62,79.30 296.00,77.73 302.46,75.45 316.00,71.97 321.85,69.73 324.92,68.12 328.00,66.16 331.08,63.88 334.46,61.02 335.08,95.25 339.38,95.05 342.15,94.61 344.92,93.90 350.46,91.66 355.38,88.95 368.00,81.12 371.69,79.15 375.08,77.61 381.54,75.36 394.46,72.07 400.31,69.87 403.38,68.29 406.46,66.37 409.85,63.88 413.23,61.02 413.85,95.25 416.92,95.17 420.00,94.79 422.77,94.17 425.54,93.27 428.62,91.96 433.85,89.14 447.08,80.94 450.77,79.00 454.15,77.48 460.31,75.36 473.23,72.07 478.77,70.01 482.15,68.29 485.23,66.37 488.62,63.88 492.00,61.02" fill="none" stroke="var(--wave)" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="500.0" y="25.0" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" fill="var(--ink)">Colour 50</text>
+<rect x="500.0" y="32.0" width="236" height="92" fill="none" stroke="var(--rule)" stroke-width="1"/>
+<line x1="500.0" y1="55.0" x2="736.0" y2="55.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="500.0" y1="101.0" x2="736.0" y2="101.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="578.7" y1="32.0" x2="578.7" y2="124.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="657.3" y1="32.0" x2="657.3" y2="124.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="500.0" y1="78.0" x2="736.0" y2="78.0" stroke="var(--zero)" stroke-width="1"/>
+<polyline points="500.00,78.00 503.69,84.04 505.54,86.45 507.08,88.10 508.62,89.41 510.46,90.53 512.00,91.09 513.85,91.33 515.38,91.20 516.92,90.80 520.00,89.32 522.77,87.41 529.85,81.85 533.23,79.69 536.31,78.44 539.38,78.00 542.46,78.44 545.54,79.69 548.92,81.85 555.69,87.18 558.46,89.13 561.54,90.69 564.31,91.31 566.15,91.22 568.00,90.67 569.85,89.63 571.38,88.39 572.92,86.81 574.77,84.47 578.77,78.00 582.46,84.04 584.31,86.45 585.85,88.10 587.38,89.41 589.23,90.53 590.77,91.09 592.62,91.33 595.08,90.99 597.85,89.85 600.92,87.87 607.69,82.53 610.77,80.40 613.85,78.85 616.92,78.07 618.77,78.02 620.31,78.21 623.69,79.38 627.38,81.62 634.77,87.41 637.54,89.32 640.62,90.80 642.15,91.20 643.69,91.33 645.54,91.09 647.08,90.53 648.92,89.41 650.46,88.10 652.00,86.45 653.85,84.04 657.54,78.00 661.23,84.04 663.08,86.45 664.62,88.10 666.15,89.41 668.00,90.53 669.54,91.09 671.38,91.33 672.92,91.20 674.46,90.80 677.54,89.32 680.31,87.41 687.38,81.85 690.77,79.69 693.85,78.44 696.92,78.00 699.69,78.35 702.77,79.54 706.46,81.85 713.54,87.41 716.62,89.50 719.69,90.90 721.23,91.25 722.77,91.32 724.62,91.00 726.15,90.38 727.69,89.41 729.23,88.10 730.77,86.45 732.62,84.04 736.00,78.55" fill="none" stroke="var(--wave)" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

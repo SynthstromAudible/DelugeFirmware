@@ -84,3 +84,12 @@ set_target_properties(RainfallPreview PROPERTIES
   CXX_STANDARD 23
   CXX_STANDARD_REQUIRED YES
 )
+
+# Renders the complex synth mode's waveforms for its documentation, from the engine itself: run by
+# va_waveform_svg.py, which turns them into the docs' SVGs. On the same terms as StarfieldPreview above.
+add_executable(VaWaveformRender va_waveform_render.cpp)
+target_link_libraries(VaWaveformRender PRIVATE deluge_spec)
+set_target_properties(VaWaveformRender PROPERTIES
+  CXX_STANDARD 23
+  CXX_STANDARD_REQUIRED YES
+)

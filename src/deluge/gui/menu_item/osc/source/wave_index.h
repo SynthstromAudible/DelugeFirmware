@@ -22,10 +22,14 @@
 #include "modulation/params/param_set.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/synth_mode_traits.h"
+#include <algorithm>
 
 namespace deluge::gui::menu_item::osc::source {
-/// In SynthMode::VIRTUAL_ANALOG this is the oscillator's colour: bipolar like a pan (as osc::PulseWidth's timbre), 0 in
-/// the middle, which is where a wave index of 0 lands
+/// In SynthMode::VIRTUAL_ANALOG this is the oscillator's colour. The square's is bipolar like a pan (as
+/// osc::PulseWidth's timbre), 0 in the middle, which is where a wave index of 0 lands. The sine's goes one way
+/// (analogColourIsOneWay()): 0 to 50 over the param's upper half, as a pulse width's menu outside this mode, so a wave
+/// index of 0 is its 0, the plain sine, and anything below that (left from the square's negative side, say) shows as 0,
+/// which is how it sounds
 class WaveIndex final : public menu_item::source::PatchedParam, public FormattedTitle {
 public:
 	WaveIndex(l10n::String name, l10n::String title_format_str, int32_t newP, uint8_t source_id)
@@ -40,6 +44,9 @@ public:
 	}
 
 	int32_t getFinalValue() override {
+		if (oneWay()) {
+			return computeFinalValueForHalfPrecisionMenuItem(this->getValue());
+		}
 		return editingAnalogSound() ? computeFinalValueForPan(this->getValue()) : PatchedParam::getFinalValue();
 	}
 
@@ -48,14 +55,21 @@ public:
 			PatchedParam::readCurrentValue();
 			return;
 		}
-		this->setValue(
-		    computeCurrentValueForPan(soundEditor.currentParamManager->getPatchedParamSet()->getValue(getP())));
+		const int32_t value = soundEditor.currentParamManager->getPatchedParamSet()->getValue(getP());
+		this->setValue(oneWay() ? std::max<int32_t>(computeCurrentValueForHalfPrecisionMenuItem(value), 0)
+		                        : computeCurrentValueForPan(value));
 	}
 
 	[[nodiscard]] int32_t getMinValue() const override {
+		if (oneWay()) {
+			return 0;
+		}
 		return editingAnalogSound() ? kMinMenuRelativeValue : PatchedParam::getMinValue();
 	}
 	[[nodiscard]] int32_t getMaxValue() const override {
+		if (oneWay()) {
+			return kMaxMenuValue;
+		}
 		return editingAnalogSound() ? kMaxMenuRelativeValue : PatchedParam::getMaxValue();
 	}
 
@@ -75,9 +89,18 @@ public:
 		       || (source.oscType == OscType::WAVETABLE && source.hasAtLeastOneAudioFileLoaded());
 	}
 
-	[[nodiscard]] RenderingStyle getRenderingStyle() const override { return editingAnalogSound() ? PAN : SLIDER; }
+	[[nodiscard]] RenderingStyle getRenderingStyle() const override {
+		return editingAnalogSound() && !oneWay() ? PAN : SLIDER;
+	}
 
 private:
+	/// Whether it's a virtual analog sine's colour, which goes one way. Asked each time rather than kept: the
+	/// oscillator's type can change between one reading of the menu and the next
+	[[nodiscard]] bool oneWay() const {
+		const Sound* sound = soundEditor.currentSound;
+		return sound != nullptr && analogColourIsOneWay(sound->synthMode, sound->sources[source_id_].oscType);
+	}
+
 	FormattedTitle analog_title_;
 };
 } // namespace deluge::gui::menu_item::osc::source

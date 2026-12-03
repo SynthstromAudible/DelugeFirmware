@@ -5352,7 +5352,7 @@
     "description": "Press the Select (Settings) encoder."
   },
   {
-    "name": "Cycle default scales",
+    "name": "Choose scale from list",
     "capability": "04-clip_melodic",
     "capabilityParentId": "CLIP",
     "capabilityOrder": 5,
@@ -5920,12 +5920,12 @@
       {
         "spans": [
           {
-            "text": "Hold the audition pad for the row you want to delete, then press Save/Delete."
+            "text": "Hold a grid pad for the row you want to delete, then press Save/Delete."
           }
         ]
       }
     ],
-    "description": "Hold the Audition / Section button for row, press the Save (Delete) button."
+    "description": "Hold the Grid pad (lit or unlit), press the Save (Delete) button."
   },
   {
     "name": "MIDI note output in a kit clip",

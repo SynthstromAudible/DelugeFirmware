@@ -30,21 +30,26 @@ namespace deluge::dsp::fixed::analog {
 /// - Timbre is the width: ½ (square) at 0, out to ½ ± kMaxSwing at ±1.
 /// - Colour (−1 to 1) is the body: a smooth, nearly sinusoidal bump b(s) = s · (1 − s²)², centred on the middle of the
 ///   pulse's high part, added at colour > 0 (more fundamental: warmer, rounder) and taken away at colour < 0 (less: a
-///   hollow, nasal pulse). At ±1 it's kMaxBody of the bump: at width ½, −1 takes the fundamental out entirely and +1
-///   nearly doubles it. The bump's slope and curvature are the same either side of where its own cycle wraps, so it
-///   adds no edges: the pulse's two jumps are all there is to band limit, at any setting.
+///   hollow, nasal pulse). At ±1 it's kMaxBody of the bump: at width ½, −1 takes the fundamental out entirely, and +1
+///   would nearly double it, but the loudness scaling below then brings the whole wave back down, so the fundamental
+///   ends up about 8% higher and the upper harmonics lower. The bump's slope and curvature are the same either side of
+///   where its own cycle wraps, so it adds no edges: the pulse's two jumps are all there is to band limit, at any
+///   setting.
 /// - Shape isn't used.
 /// - The width and body are the block's (its middle), not each sample's: the edges are listed per block, and the wave
 ///   must jump exactly where they say. A width moving at audio rate is a warp's job.
-/// - Its DC (2 · width − 1) is taken off, so narrowing it doesn't move the level, and the body is scaled back to the
-///   pulse's loudness (RMS), boosting by at most kMaxBoost (a deep notch would otherwise clip).
+/// - Its DC (2 · width − 1) is taken off, so narrowing it doesn't push the wave off centre. Its loudness still falls
+///   as it narrows, as any pulse's does: its power is 4 · width · (1 − width) of the square's, about 1 dB down at half
+///   swing and 7.2 dB at full. What's held is the body's effect: with it the wave is scaled back to the plain pulse's
+///   loudness (RMS) at its width, boosting by at most kMaxBoost (a deep notch would otherwise clip), which leaves a
+///   square at full negative colour 2.5 dB down.
 ///
 /// evaluate() does the same work whatever the controls, with no branches (as SawCore): about 10 vector ops for 4
 /// samples, the bump added at level 0 when colour is.
 struct SquareCore {
 	/// How far timbre moves the width from ½, each way, at full scale: short of 0 and 1, where the pulse vanishes
 	static constexpr float kMaxSwing = 0.45f;
-	/// The bump's level at full shape: what takes a square's fundamental (4/π) out, the bump's own being 0.2682
+	/// The bump's level at full colour: what takes a square's fundamental (4/π) out, the bump's own being 0.2682
 	static constexpr float kMaxBody = 4.75f;
 	/// Where in its own cycle the bump's fundamental peaks: s = ½ (b is odd, so its fundamental is a pure sin(πs)),
 	/// three quarters through. Lined up with the middle of the pulse's high part, where the pulse's own fundamental

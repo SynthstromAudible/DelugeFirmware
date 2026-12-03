@@ -17,6 +17,7 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
+#include "processing/sound/synth_mode_traits.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -73,6 +74,15 @@ inline int32_t warpRatioHundredths(int32_t stored, int32_t transpose, int32_t ce
 	const float semitones = static_cast<float>(transpose) + (static_cast<float>(cents) * 0.01f);
 	const auto ratio = static_cast<int32_t>(std::lround(100.f * std::exp2(semitones * (1.f / 12.f))));
 	return std::clamp<int32_t>(ratio, 1, kMaxWarpRatio);
+}
+
+/// Whether an oscillator of type @p type in a sound of mode @p mode takes its colour (its wave index param) one way
+/// only, as the virtual analog sine does: 0 to 50 in its menu over the param's upper half, from 0 (the param's default:
+/// the plain sine) to its top, and the plain sine for anything below 0. Every other colour is bipolar over the param's
+/// whole range, so this is what the colour menu (osc::source::WaveIndex) and the gold knobs and automation
+/// (PatchedParamSet::knobPosToParamValue()) ask
+constexpr bool analogColourIsOneWay(SynthMode mode, OscType type) {
+	return synth_mode::usesAnalogOscillators(mode) && type == OscType::SINE;
 }
 
 /// What the virtual analog engine reads from a voice's params for a block (see virtual_analog_setup.h). A voice keeps

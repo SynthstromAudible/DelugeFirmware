@@ -40,7 +40,8 @@
 ///     - on a ramp, by stepping from edge to edge: it costs per edge, so next to nothing for low notes;
 ///     - under FM, where the phase moves smoothly, by jumping as far as the phase's speed says can't hold a crossing
 ///       (band_limit_smooth()). A step is signed, so FM that runs the phase backwards still finds its edges;
-///     - at a sync's restart, sized by the core where it restarted less where it had got to.
+///     - at a sync's restart, sized by the core where it restarted less where it had got to, and for each edge
+///       crossed in the restart's step, before or after the restart, at its own place.
 ///
 /// **One sample late.** A crossing's correction also lands on the sample before it, which at a block's first sample
 /// is the previous block's last. So every unit holds its last sample back until the next block: a block's output is
