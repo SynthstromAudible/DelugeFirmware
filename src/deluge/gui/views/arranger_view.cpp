@@ -671,31 +671,9 @@ void ArrangerView::endAudition(Output* output, bool evenIfPlaying) {
 	}
 }
 
-// Loads from file, etc - doesn't truly "create"
-Instrument* ArrangerView::createNewInstrument(bool* instrumentAlreadyInSong,
-                                              const deluge::storage::AcquireResult& acquired) {
-	if (acquired.error != Error::NONE) {
-		display->displayError(acquired.error);
-		return nullptr;
-	}
-
-	Instrument* newInstrument = acquired.instrument;
-	*instrumentAlreadyInSong = acquired.alreadyInSong;
-
-	if (acquired.wasHibernating) {
-		currentSong->removeInstrumentFromHibernationList(newInstrument);
-	}
-
-	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, currentSong);
-
-	newInstrument->setupWithoutActiveClip(modelStack);
-
-	return newInstrument;
-}
-
 // See the header doc. The acquisition reads the card, so InstrumentLoad runs it and hands its result
-// to completeNewInstrument(). Snapshot yPressedEffective here -- the completion must not read it back.
+// to the host, whose landing calls new_track_landed(). Snapshot yPressedEffective here -- the landing must not read it
+// back.
 void ArrangerView::beginNewInstrumentAcquisition(int32_t yPressed, UI* ui) {
 	const int32_t yScroll = currentSong->persistentView.arrangementYScroll;
 	yPressedEffective =
@@ -708,79 +686,50 @@ void ArrangerView::beginNewInstrumentAcquisition(int32_t yPressed, UI* ui) {
 	    place, deluge::gui::shell_host::NewTrackPress{.pad_row = yPressed, .ui = (ui != nullptr) ? ui : this});
 }
 
-// The new-instrument pad gesture's follow-up, run by InstrumentLoad on the interaction tier once the
-// acquisition has landed. createNewInstrument() only takes what the acquisition found; it reads no card.
-void ArrangerView::completeNewInstrument(int32_t place, int32_t yPressed, int32_t yPressedRaw, UI* ui,
-                                         const deluge::storage::AcquireResult& acquired) {
+void ArrangerView::new_track_landed(Output& output, int32_t place, bool between, int32_t row, int32_t pad_row, UI* ui) {
 	if (ui == nullptr) {
 		ui = this;
 	}
-	bool instrumentAlreadyInSong; // Will always end up false
-
-	Output* output = createNewInstrument(&instrumentAlreadyInSong, acquired);
-	if (!output) {
-		return;
-	}
-
-	// A place between two tracks moves every track from it on up a row; first or last, only the new row changes.
-	const int32_t count = currentSong->getNumOutputs();
-	const bool between = place > 0 && place < count;
-	if (!instrumentAlreadyInSong) {
-		currentSong->addOutput(output, place <= 0);
-		for (int32_t at = count; between && at > place; --at) {
-			currentSong->moveOutput(output, -1);
-		}
-	}
-
 	// The row it shows on now, read after the insertion's scroll: the arrangement may have scrolled since the press.
-	const int32_t row = place - currentSong->persistentView.arrangementYScroll;
-	const bool on_screen = row >= 0 && row < kDisplayHeight;
+	const int32_t row_now = place - currentSong->persistentView.arrangementYScroll;
+	const bool on_screen = row_now >= 0 && row_now < kDisplayHeight;
 	if (between) {
 		repopulateOutputsOnScreen(false);
 	}
 	else if (on_screen) {
-		outputsOnScreen[row] = output;
+		outputsOnScreen[row_now] = &output;
 	}
 
-	// Everything from here down is the rest of the pad press (auditionPadAction()'s shared tail),
-	// which the handler cannot run itself: it returns the moment it dispatches, and on the Embassy
-	// backing the row is still empty at that point.
-	//
-	// Starting a note needs a stronger guard than its two sibling completions use. Those dispatch
-	// FROM UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION, so a release in between runs
-	// exitSubModeWithoutAction() and clears the mode, and testing currentUIMode sees it. This gesture
-	// never entered that mode -- there was no Output to audition yet -- so a release leaves no trace
-	// at all: exitSubModeWithoutAction() finds nothing to exit and returns silently. The pad itself is
-	// the only witness, and an unguarded deferred beginAudition() here is a note nothing will ever end.
-	// currentUIMode is still checked as well, so a gesture that took the UI somewhere else meanwhile
-	// does not get an audition dropped underneath it.
-	const bool stillHeld = yPressedRaw >= 0 && on_screen && row == yPressed && currentUIMode == UI_MODE_NONE
-	                       && matrixDriver.isPadPressed(kDisplayWidth + 1, yPressedRaw);
-	if (!stillHeld) {
-		// The row was still populated, so it still has to be repainted -- just without the audition.
+	// The rest of the pad press, which its handler could not run: it returned the moment it dispatched, with the row
+	// still empty. The press never entered the audition hold, so a release in between left no trace but the pad: a
+	// note started here for a released pad would never end. A gesture that took the UI elsewhere meanwhile is left
+	// alone too.
+	const bool still_held = pad_row >= 0 && on_screen && row_now == row && currentUIMode == UI_MODE_NONE
+	                        && matrixDriver.isPadPressed(kDisplayWidth + 1, pad_row);
+	if (!still_held) {
+		// The row was still filled, so it is repainted, without the audition.
 		if (between) {
 			uiNeedsRendering(ui);
 		}
 		else if (on_screen) {
-			uiNeedsRendering(ui, 0, 1 << row);
+			uiNeedsRendering(ui, 0, 1 << row_now);
 		}
 		return;
 	}
 
-	// Re-asserted, not assumed: the guard above established that this gesture is the live one, and a
-	// superseded earlier gesture may have left these pointing at its own row.
-	yPressedEffective = yPressed;
-	yPressedActual = yPressedRaw;
+	// This gesture is the live one: an earlier gesture superseded meanwhile may have left the press on its own row.
+	yPressedEffective = row;
+	yPressedActual = pad_row;
 
 	currentUIMode = UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION;
 
-	view.displayOutputName(output);
+	view.displayOutputName(&output);
 
-	deluge::gui::shell_host::begin_track_audition(track_of(*output));
+	deluge::gui::shell_host::begin_track_audition(track_of(output));
 
-	deluge::gui::shell_host::point_knobs_at_track(track_of(*output));
+	deluge::gui::shell_host::point_knobs_at_track(track_of(output));
 
-	uiNeedsRendering(ui, 0, 1 << yPressed);
+	uiNeedsRendering(ui, 0, 1 << row);
 }
 
 void ArrangerView::auditionPadAction(bool on, int32_t y, UI* ui) {
@@ -815,7 +764,7 @@ doNewPress:
 
 			// If nothing on this row yet, we'll add a brand new Instrument. That reads the card, so the
 			// gesture dispatches and the WHOLE remainder of this press -- audition mode, name, note,
-			// mod-controllable, repaint -- runs from completeNewInstrument() once the Instrument exists.
+			// mod-controllable, repaint -- runs from new_track_landed() once the Instrument exists.
 			// Reading outputsOnScreen back here and falling through would be reading the row before the
 			// op that fills it has run: null on every backing that actually defers.
 			if (!output) {
@@ -2125,118 +2074,33 @@ void ArrangerView::modEncoderAction(int32_t whichModEncoder, int32_t offset) {
 	TimelineView::modEncoderAction(whichModEncoder, offset);
 }
 
-void ArrangerView::navigateThroughPresets(Output* output, int32_t offset, int32_t row) {
-	if (output->type == OutputType::AUDIO) {
-		auto ao = (AudioOutput*)output;
-		deluge::edits::scrollAudioModeFor(*ao, offset);
-		return;
-	}
-
-	endAudition(output);
-
-	// Song::navigateThroughPresetsForInstrument() branches internally: MIDI/CV just re-channels the
-	// existing Instrument and reads no card, so it stays synchronous.
-	if (output->type == OutputType::MIDI_OUT || output->type == OutputType::CV) {
-		completeNavigateThroughPresets(offset, output, row);
-		return;
-	}
-
-	deluge::storage::PresetRequest request{
-	    .consumer = deluge::storage::PresetConsumer::ArrangerNavigate,
-	    .outputType = output->type,
-	    .availability = Availability::INSTRUMENT_UNUSED,
-	    .offset = offset,
-	    .doBlink = true,
-	    .yPressed = row,
-	    .oldInstrument = (Instrument*)output,
-	};
-	// A dropped gesture leaves the row on the preset it already had; nothing to undo, and the next
-	// encoder tick dispatches again. See PresetAcquirer::dispatch()'s doc.
-	(void)deluge::gui::presetAcquirer.dispatch(request);
+void ArrangerView::replace_row_output(const Output* old, Output& now) {
+	std::ranges::replace(outputsOnScreen, old, &now);
 }
 
-// Synth/Kit arrive here from InstrumentLoad once the acquisition has landed, with `acquired` set;
-// MIDI/CV are called inline with it null.
-void ArrangerView::completeNavigateThroughPresets(int32_t offset, Output* output, int32_t yPressed,
-                                                  const deluge::storage::AcquireResult* acquired) {
-	output = (acquired != nullptr)
-	             ? currentSong->applyNavigateThroughPresets(static_cast<Instrument*>(output), *acquired)
-	             : currentSong->navigateThroughPresetsForInstrument(output, offset);
-
-	if (yPressed >= 0 && yPressed < kDisplayHeight) {
-		outputsOnScreen[yPressed] = output;
-	}
-
-	view.setActiveModControllableTimelineCounter(output->getActiveClip());
-
-	// If the user released the audition pad before this completed, exitSubModeWithoutAction() has
-	// already run endAudition() and cleared currentUIMode -- nothing will ever end a note started
-	// here. Same if a later press moved the audition to a different row: currentUIMode matches again,
-	// but this snapshot's row is stale. Both are re-checked here, not at dispatch, because either can
-	// change while the acquisition is out.
-	if (currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION && yPressed >= 0 && yPressedEffective == yPressed) {
-		beginAudition(output);
+void ArrangerView::track_preset_stepped(const Output* old, Output& now) {
+	replace_row_output(old, now);
+	view.setActiveModControllableTimelineCounter(now.getActiveClip());
+	// A release while the preset loaded has already ended the audition and the hold, and a later press may hold
+	// another row: either way a note started here would never end.
+	if (currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION && yPressedEffective >= 0
+	    && yPressedEffective < kDisplayHeight && outputsOnScreen[yPressedEffective] == &now) {
+		beginAudition(&now);
 	}
 }
 
-void ArrangerView::changeOutputType(Output* output, OutputType newOutputType, int32_t row) {
-	Instrument* oldInstrument = (Instrument*)output;
-	OutputType oldOutputType = oldInstrument->type;
-
-	if (oldOutputType == newOutputType) {
-		return;
-	}
-
-	actionLogger.deleteAllLogs(); // Can't undo past this!
-
-	endAudition(oldInstrument);
-
-	// MIDI and CV allocate a non-audio instrument and read no card, so they stay synchronous --
-	// dispatching them would defer this gesture behind a storage round-trip for nothing.
-	// Only Synth/Kit reaches the directory.
-	if (newOutputType == OutputType::MIDI_OUT || newOutputType == OutputType::CV) {
-		completeChangeOutputType(newOutputType, oldInstrument, row);
-		return;
-	}
-
-	deluge::storage::PresetRequest request{
-	    .consumer = deluge::storage::PresetConsumer::ArrangerChangeType,
-	    .outputType = newOutputType,
-	    .availability = Availability::INSTRUMENT_UNUSED,
-	    .yPressed = row,
-	    .oldInstrument = oldInstrument,
-	};
-	// A dropped gesture leaves the row on its existing Instrument -- endAudition() above already ran,
-	// which is what a released pad would have done anyway. See PresetAcquirer::dispatch()'s doc.
-	(void)deluge::gui::presetAcquirer.dispatch(request);
-}
-
-// Synth/Kit arrive here from InstrumentLoad once the acquisition has landed, with `acquired` set;
-// MIDI/CV are called inline with it null, and Song::changeOutputType() does its own branch on output type.
-void ArrangerView::completeChangeOutputType(OutputType newOutputType, Instrument* oldInstrument, int32_t yPressed,
-                                            const deluge::storage::AcquireResult* acquired) {
-	Instrument* newInstrument = (acquired != nullptr) ? currentSong->applyChangeOutputType(oldInstrument, *acquired)
-	                                                  : currentSong->changeOutputType(oldInstrument, newOutputType);
-	if (!newInstrument) {
-		return;
-	}
-
-	if (yPressed >= 0 && yPressed < kDisplayHeight) {
-		outputsOnScreen[yPressed] = newInstrument;
-	}
-
+void ArrangerView::track_type_changed(const Output* old, Output& now) {
+	replace_row_output(old, now);
 	indicator_leds::setLedState(IndicatorLED::SYNTH, false);
 	indicator_leds::setLedState(IndicatorLED::KIT, false);
 	indicator_leds::setLedState(IndicatorLED::MIDI, false);
 	indicator_leds::setLedState(IndicatorLED::CV, false);
-	view.displayOutputName(newInstrument);
-	view.setActiveModControllableTimelineCounter(newInstrument->getActiveClip());
-
-	// See completeNavigateThroughPresets() for why both checks are needed: a release before this
-	// completed already ran endAudition() and cleared currentUIMode, and a later press could have
-	// moved the audition to a different row -- either way, starting a note here would never be ended.
-	if (currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION && yPressed >= 0 && yPressedEffective == yPressed) {
-		beginAudition(newInstrument);
+	view.displayOutputName(&now);
+	view.setActiveModControllableTimelineCounter(now.getActiveClip());
+	// As track_preset_stepped(): only a press still holding the track's row auditions it.
+	if (currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION && yPressedEffective >= 0
+	    && yPressedEffective < kDisplayHeight && outputsOnScreen[yPressedEffective] == &now) {
+		beginAudition(&now);
 	}
 }
 

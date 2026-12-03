@@ -33,6 +33,11 @@ class UI;
 enum class OutputType : uint8_t;
 class Sample;
 
+namespace deluge::storage {
+struct PresetRequest;
+struct AcquireResult;
+} // namespace deluge::storage
+
 namespace deluge::edits {
 class Edit;
 } // namespace deluge::edits
@@ -286,6 +291,16 @@ std::expected<void, deluge::ui::scenes::bind::EditRefusal> convert_track_to_audi
 bool move_track(project::TrackId track, int8_t direction);
 std::expected<void, deluge::ui::scenes::bind::EditRefusal> delete_track(project::TrackId track);
 /// @}
+/// @name The preset acquirer's completions of the track members, each once its preset has landed
+/// @{
+/// @brief `create_track`'s synth taken into the song at the request's place. The press the arranger's pad made goes
+///        on to audition it there; with none, nothing is pointed at it.
+void complete_new_track(const storage::PresetRequest& request, const storage::AcquireResult& acquired);
+/// @brief `change_track_type`'s synth or kit put in place of the request's old instrument.
+void complete_track_type(const storage::PresetRequest& request, const storage::AcquireResult& acquired);
+/// @brief `step_track_preset`'s next preset put in place of the request's old instrument.
+void complete_track_preset(const storage::PresetRequest& request, const storage::AcquireResult& acquired);
+/// @}
 /// @brief The session's clip edits (`shell_host/session_edits.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::SessionEdits& session_edits();
 /// @brief The session's launch actions (`shell_host/launch_actions.cpp`).
@@ -321,6 +336,10 @@ void point_knobs_at_track(project::TrackId track);
 /// @brief The arrangement scrolled to @p x_scroll ticks, zoomed to @p x_zoom ticks a column and scrolled vertically to
 ///        @p y_scroll; the arranger's rows follow a changed y scroll.
 void set_arrangement_navigation(int32_t x_scroll, uint32_t x_zoom, int32_t y_scroll);
+/// @brief The arrangement's navigation written as `set_arrangement_navigation` writes it, the arranger's rows left as
+///        they are drawn: a track replaced by a new audio track at the head of the song's order scrolls one row to
+///        keep the others still, and its row shows the new track until the rows are next filled, as main shows it.
+void set_arrangement_navigation_keeping_rows(int32_t x_scroll, uint32_t x_zoom, int32_t y_scroll);
 /// @brief The arrangement's follow mode set to @p on, its LED lit to match; on, the screen follows the cursor now
 ///        when the cursor is on it, off, it stops following.
 void set_arrangement_follow_mode(bool on);

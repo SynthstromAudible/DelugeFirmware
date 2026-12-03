@@ -38,9 +38,6 @@ class Action;
 class Drum;
 class ModelStack;
 class ModelStackWithNoteRow;
-namespace deluge::storage {
-struct AcquireResult;
-}
 namespace deluge::ui::scenes::bind {
 enum class EditRefusal : uint8_t;
 }
@@ -49,10 +46,6 @@ bool mute_track_in_arrangement(deluge::project::TrackId track);
 bool solo_track_in_arrangement(deluge::project::TrackId track);
 void begin_track_audition(deluge::project::TrackId track);
 void end_track_audition(deluge::project::TrackId track);
-std::expected<void, deluge::ui::scenes::bind::EditRefusal> change_track_type(deluge::project::TrackId track,
-                                                                             deluge::project::TrackKind kind);
-void open_track_preset_browser(deluge::project::TrackId track, deluge::project::TrackKind kind);
-std::expected<void, deluge::ui::scenes::bind::EditRefusal> convert_track_to_audio(deluge::project::TrackId track);
 std::expected<void, deluge::ui::scenes::bind::EditRefusal> delete_track(deluge::project::TrackId track);
 } // namespace deluge::gui::shell_host
 
@@ -100,9 +93,6 @@ public:
 	uint32_t getMaxZoom() override;
 	void graphicsRoutine() override;
 	[[nodiscard]] int32_t getNavSysId() const override { return NAVIGATION_ARRANGEMENT; }
-	/// @brief @p output stepped @p offset presets; @p row is the screen row it shows on, or -1 off screen, which the
-	///        completion writes and re-auditions only when that row is held.
-	void navigateThroughPresets(Output* output, int32_t offset, int32_t row);
 	/// @brief Refresh the mod-target display for the currently-held audition row's output.
 	///
 	/// Re-reads the held row's own output rather than being passed one, so it follows the drain's
@@ -122,35 +112,32 @@ public:
 	void playbackEnded() override;
 	void clipNeedsReRendering(Clip* clip) override;
 
-	/// @brief The new-instrument pad gesture's follow-up, run by InstrumentLoad once the acquisition has landed.
+	/// @name The track host's landings on this view's rows (`shell_host/track_edits.cpp`)
+	/// @{
+	/// @brief @p now drawn on the row that showed @p old, a track the host replaced. @p old is compared only as an
+	///        address: the song may have let it go.
+	void replace_row_output(const Output* old, Output& now);
+	/// @brief @p old's track became @p now, of a new type: its row shows it, the type buttons' LEDs go out, its name
+	///        shows and the knobs point at its clip; a press still holding its row auditions it.
+	void track_type_changed(const Output* old, Output& now);
+	/// @brief @p old's track stepped to @p now, its next preset: its row shows it and the knobs point at its clip; a
+	///        press still holding its row auditions it.
+	void track_preset_stepped(const Output* old, Output& now);
+	/// @brief A new track @p output landed at @p place in the song's order: its row drawn (every row when it went in
+	///        @p between two tracks), and the empty row's press it was made from, if that is still down, goes on to
+	///        hold and audition it.
 	///
-	/// Runs the WHOLE remainder of the pad press, not just the row placement: the audition sub-mode,
-	/// the output name, the note and the mod-controllable all live here, because the pad handler
-	/// returns the instant it dispatches and on the Embassy backing there is no Output on the row yet
-	/// for it to act on. The audition half is gated on the finger still being down on the same pad --
-	/// nothing else records a release for this gesture, since the press never entered
-	/// UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION in the first place. A track made by its place, with no
-	/// press, takes only the row placement.
-	/// @param place The place in the song's track order the track takes (see PresetRequest::track_place).
-	/// @param yPressed The screen row the track showed on at dispatch (see PresetRequest). The row it
-	///        is drawn on is read again here from @p place and the scroll; the press goes on to audition it
-	///        only when the two agree.
-	/// @param yPressedRaw The audition-pad row the press landed on, before that clamp -- what the pad
-	///        matrix is asked about; negative with no press.
-	/// @param ui The UI the press came through, whose rows the repaint marks; null falls back to this
-	///        view, matching exitSubModeWithoutAction().
-	/// @param acquired The Synth InstrumentLoad acquired, or why there is none.
-	void completeNewInstrument(int32_t place, int32_t yPressed, int32_t yPressedRaw, UI* ui,
-	                           const deluge::storage::AcquireResult& acquired);
-	/// @brief changeOutputType()'s follow-up: inline for MIDI/CV, which read no card; for Synth/Kit, on the interaction
-	///        tier once InstrumentLoad has acquired the Instrument.
-	/// @param acquired Synth/Kit: what InstrumentLoad acquired. nullptr for MIDI/CV.
-	void completeChangeOutputType(OutputType newOutputType, Instrument* oldInstrument, int32_t yPressed,
-	                              const deluge::storage::AcquireResult* acquired = nullptr);
-	/// @brief navigateThroughPresets()'s follow-up; see completeChangeOutputType() for the tier split.
-	/// @param acquired Synth/Kit: what InstrumentLoad acquired. nullptr for MIDI/CV.
-	void completeNavigateThroughPresets(int32_t offset, Output* output, int32_t yPressed,
-	                                    const deluge::storage::AcquireResult* acquired = nullptr);
+	/// The press never entered `UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION` (there was no track to audition), so a
+	/// release before the landing leaves no trace but the pad itself: the press goes on only while the pad matrix
+	/// still has the pad down, the row the track is drawn on is the row pressed, and no other gesture holds the UI.
+	/// @param row The screen row the press was made on, clamped into the rows the tracks and the places beside them
+	///        show on.
+	/// @param pad_row The audition-pad row the press landed on, which the pad matrix is asked about; negative for a
+	///        track made with no press.
+	/// @param ui The UI the press came through (the arranger, the automation view or the performance view), whose
+	///        rows the landing repaints; null for this view.
+	void new_track_landed(Output& output, int32_t place, bool between, int32_t row, int32_t pad_row, UI* ui);
+	/// @}
 	void exitSubModeWithoutAction(UI* ui = nullptr);
 	bool transitionToArrangementEditor();
 	bool getGreyoutColsAndRows(uint32_t* cols, uint32_t* rows) override;
@@ -202,18 +189,12 @@ public:
 	void requestRendering(UI* ui, uint32_t whichMainRows = 0xFFFFFFFF, uint32_t whichSideRows = 0xFFFFFFFF);
 
 private:
-	// The hosts of the status pad's mute and solo, of the audition pad and of the held row's type, preset browser,
-	// conversion and deletion, which the pads and buttons call (shell_host.h).
+	// The hosts of the status pad's mute and solo, of the audition pad and of the held row's deletion, which the pads
+	// and buttons call (shell_host.h).
 	friend bool deluge::gui::shell_host::mute_track_in_arrangement(deluge::project::TrackId track);
 	friend bool deluge::gui::shell_host::solo_track_in_arrangement(deluge::project::TrackId track);
 	friend void deluge::gui::shell_host::begin_track_audition(deluge::project::TrackId track);
 	friend void deluge::gui::shell_host::end_track_audition(deluge::project::TrackId track);
-	friend std::expected<void, deluge::ui::scenes::bind::EditRefusal>
-	deluge::gui::shell_host::change_track_type(deluge::project::TrackId track, deluge::project::TrackKind kind);
-	friend void deluge::gui::shell_host::open_track_preset_browser(deluge::project::TrackId track,
-	                                                               deluge::project::TrackKind kind);
-	friend std::expected<void, deluge::ui::scenes::bind::EditRefusal>
-	deluge::gui::shell_host::convert_track_to_audio(deluge::project::TrackId track);
 	friend std::expected<void, deluge::ui::scenes::bind::EditRefusal>
 	deluge::gui::shell_host::delete_track(deluge::project::TrackId track);
 
@@ -222,8 +203,6 @@ private:
 	/// The instance last touched, by id, in the output lastInteractedOutputIndex names.
 	std::optional<deluge::project::InstanceId> last_interacted_instance_;
 
-	/// @brief @p output's type changed to @p newOutputType; @p row as navigateThroughPresets()'s.
-	void changeOutputType(Output* output, OutputType newOutputType, int32_t row);
 	void moveClipToSession();
 	void auditionPadAction(bool on, int32_t y, UI* ui);
 	void beginAudition(Output* output);
@@ -248,20 +227,17 @@ private:
 	void goToSongView();
 	bool renderRowForOutput(ModelStack* modelStack, Output* output, int32_t xScroll, uint32_t xZoom, RGB* image,
 	                        uint8_t occupancyMask[], int32_t renderWidth, int32_t ignoreI);
-	/// @brief Take the Synth a new-instrument gesture acquired: off the hibernation list, and set up without a clip.
-	/// @return The Instrument, or nullptr when the acquisition failed (its error shown).
-	Instrument* createNewInstrument(bool* instrumentAlreadyInSong, const deluge::storage::AcquireResult& acquired);
 	/// @brief The new-instrument acquisition gesture: the empty row at `yPressed` named as a place in
 	///        the song's order (first below the tracks, last above them) and a SYNTH track made there
 	///        through `shell_host::create_track`, which asks InstrumentLoad for the acquisition (see
-	///        completeNewInstrument(), which applies what it acquired).
+	///        new_track_landed(), where the press goes on once it has landed).
 	///
 	/// This is the pad press's own `if (!output)` branch (auditionPadAction), factored out so the
 	/// song-preview A/B harness's SongPreviewAcquireProbe can drive the SAME gesture entry point a pad
 	/// press uses, rather than restating it. `yPressedEffective` is always written (the clamp runs
 	/// before dispatch) and captured into the request as `yPressed` -- the completion must not read
 	/// the member back. `outputsOnScreen[yPressedEffective]` is left untouched by
-	/// this call; it is written once (if ever) by completeNewInstrument(), which is also where the
+	/// this call; it is written once (if ever) by new_track_landed(), which is also where the
 	/// rest of the press lives -- the handler returns straight after this and reads nothing back.
 	/// @param yPressed The row the gesture was pressed on, before clamping.
 	/// @param ui The UI the pad press came through -- ArrangerView, AutomationView or PerformanceView

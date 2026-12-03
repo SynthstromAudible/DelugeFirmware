@@ -60,12 +60,13 @@
 #include "support/sound_fixtures.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/browser/dx_cartridge_bank.h" // dxCartridgeBank, the bank the DX stage reads back
-#include "gui/ui/browser/dx_cartridge_read.h" // dxCartridgeRead, the read the DX stage waits on
-#include "gui/ui/load/preset_acquirer.h"      // the acquire stage's inert counter
-#include "gui/ui/shell_host/shell_host.h"     // song_preview(), the port every preview case reads through
-#include "gui/ui/shell_host_ui.h"             // shellHostUI, the menu the DX stage drives
-#include "gui/ui/ui.h"                        // currentUIMode, UI_MODE_NONE -- View's gestures gate on it
+#include "gui/ui/browser/dx_cartridge_bank.h"  // dxCartridgeBank, the bank the DX stage reads back
+#include "gui/ui/browser/dx_cartridge_read.h"  // dxCartridgeRead, the read the DX stage waits on
+#include "gui/ui/load/preset_acquirer.h"       // the acquire stage's inert counter
+#include "gui/ui/shell_host/instance_lookup.h" // track_of(), the arranger gestures' track
+#include "gui/ui/shell_host/shell_host.h"      // song_preview(), the port every preview case reads through
+#include "gui/ui/shell_host_ui.h"              // shellHostUI, the menu the DX stage drives
+#include "gui/ui/ui.h"                         // currentUIMode, UI_MODE_NONE -- View's gestures gate on it
 #include "gui/views/arranger_view.h"    // beginNewInstrumentAcquisition(), the acquire stage's REAL gesture entry point
 #include "gui/views/session_root.h"     // the `sessionView` global driving SessionView's three gestures
 #include "gui/views/view.h"             // the `view` global driving View's two acquisition gestures
@@ -244,13 +245,14 @@ public:
 		}
 		return -1;
 	}
-	/// Drives ArrangerView's REAL output-type gesture, rather than calling
-	/// Song::getNonAudioInstrumentToSwitchTo directly: that helper isn't what changeOutputType()
-	/// calls for MIDI/CV, so a probe built on it would prove nothing about ArrangerView's own
-	/// synchronous/dispatch split (AcquireStep::NonAudio).
+	/// Drives the arranger's REAL output-type gesture (the held row's type button calls the track host), rather than
+	/// calling Song::getNonAudioInstrumentToSwitchTo directly: that helper isn't what the host calls for MIDI/CV, so
+	/// a probe built on it would prove nothing about the host's own synchronous/dispatch split
+	/// (AcquireStep::NonAudio).
 	static void changeOutputType(OutputType newOutputType) {
-		arrangerView.changeOutputType(arrangerView.outputsOnScreen[arrangerView.yPressedEffective], newOutputType,
-		                              arrangerView.yPressedEffective);
+		const Output& held = *arrangerView.outputsOnScreen[arrangerView.yPressedEffective];
+		(void)deluge::gui::shell_host::change_track_type(deluge::gui::shell_host::track_of(held),
+		                                                 kindOf(newOutputType));
 	}
 
 	/// Drives View's REAL preset-navigation gesture on the boot song's session InstrumentClip,

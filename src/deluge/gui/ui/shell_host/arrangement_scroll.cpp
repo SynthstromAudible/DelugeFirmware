@@ -33,13 +33,21 @@ void set_arrangement_navigation(int32_t x_scroll, uint32_t x_zoom, int32_t y_scr
 	if (currentSong == nullptr) {
 		return;
 	}
+	const bool rows_move = currentSong->persistentView.arrangementYScroll != y_scroll;
+	set_arrangement_navigation_keeping_rows(x_scroll, x_zoom, y_scroll);
+	if (rows_move) {
+		arrangerView.repopulateOutputsOnScreen(false); // the arranger's rows follow; its caller repaints
+	}
+}
+
+void set_arrangement_navigation_keeping_rows(int32_t x_scroll, uint32_t x_zoom, int32_t y_scroll) {
+	if (currentSong == nullptr) {
+		return;
+	}
 	auto& persistent = currentSong->persistentView;
 	persistent.xScroll[NAVIGATION_ARRANGEMENT] = x_scroll;
 	persistent.xZoom[NAVIGATION_ARRANGEMENT] = x_zoom;
-	if (persistent.arrangementYScroll != y_scroll) {
-		persistent.arrangementYScroll = y_scroll;
-		arrangerView.repopulateOutputsOnScreen(false); // the arranger's rows follow; its caller repaints
-	}
+	persistent.arrangementYScroll = y_scroll;
 }
 
 void set_arrangement_follow_mode(bool on) {

@@ -20,8 +20,10 @@
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
 #include "storage/storage_manager.h"
+#include "ui/scenes/bind/ports/arrangement_edits.h"
 #include "ui/scenes/bind/ports/track_edits.h"
 
+#include "support/arranger_rig.h"
 #include "support/preset_card.h"
 #include "support/session_song.h"
 #include "support/song_fixture.h"
@@ -31,7 +33,9 @@
 #include <cstdint>
 #include <expected>
 #include <format>
+#include <optional>
 #include <string>
+#include <utility>
 
 #include "support/spec_main.h"
 
@@ -43,6 +47,7 @@ extern bool buttonStates[NUM_BUTTON_COLS + 1][NUM_BUTTON_ROWS];
 namespace bind = deluge::ui::scenes::bind;
 namespace spec = deluge::ui::scenes::spec;
 namespace ss = deluge::ui::test::session;
+namespace ar = deluge::ui::test::arranger;
 using deluge::project::TrackId;
 using deluge::project::TrackKind;
 using deluge::ui::scenes::bind::EditRefusal;
@@ -435,6 +440,63 @@ describe arranger_track_edits("scenes/arranger TrackEdits' track members over th
 		expect(arrangerView.outputsOnScreen[3]).to_equal(first.at(1));
 	});
 });
+
+describe arranger_track_edits_by_id("scenes/arranger the track edits, by id, with no arranger row held", $ {
+	deluge::ui::scenes::spec::write_load_presets();
+
+	it("creates a synth at a place once its preset lands, pressing nothing", _ {
+		ar::Rig rig{ar::SongKind::ARRANGED};
+		arrangerView.yPressedEffective = 0; // legacy's press fields are not what the host reads
+		const auto r = deluge::gui::shell_host::track_edits().create_track(6);
+		expect(refusal_of(r)).to_equal(static_cast<int>(EditRefusal::Pending));
+		ar::settle_loads();
+		expect(currentSong->getNumOutputs()).to_equal(7);
+		expect(static_cast<int>(deluge::gui::shell_host::arrangement_rows().tracks()[6].kind))
+		    .to_equal(static_cast<int>(TrackKind::SYNTH));
+		expect(currentUIMode).to_equal(uint32_t{UI_MODE_NONE});
+	});
+
+	it("moves a track up the song's order with +1, and wipes the history as main does", _ {
+		ar::Rig rig{ar::SongKind::ARRANGED};
+		setRootUILowLevel(&arrangerView);
+		const auto kit = ar::track(1);
+		const auto made = deluge::gui::shell_host::arrangement_edits().add_instance(
+		    deluge::ui::scenes::bind::InstancePlace{.track = ar::track(0), .pos = 6 * ar::bar()}, ar::session_clip(0),
+		    ar::bar());
+		expect(made.has_value()).to_equal(true);
+		expect(ar::undo_depth()).to_equal(1);
+		expect(deluge::gui::shell_host::track_edits().move_track(kit, 1)).to_equal(true);
+		expect(std::to_underlying(ar::track(2))).to_equal(std::to_underlying(kit));
+		expect(ar::undo_depth()).to_equal(0);
+		nullifyUIs();
+	});
+
+	it("lands a type change after its pad is let go: the track changes and nothing holds or auditions it", _ {
+		FourTracks song;
+		press_audition(3);
+		expect(refusal_of(deluge::gui::shell_host::track_edits().change_track_type(song.track(3), TrackKind::KIT)))
+		    .to_equal(static_cast<int>(EditRefusal::Pending));
+		release_audition(3);
+		expect(currentUIMode).to_equal(uint32_t{UI_MODE_NONE});
+		run_out();
+		expect(static_cast<int>(song.at(3)->type)).to_equal(static_cast<int>(OutputType::KIT));
+		expect(arrangerView.outputsOnScreen[3]).to_equal(song.at(3));
+		expect(currentUIMode).to_equal(uint32_t{UI_MODE_NONE});
+	});
+
+	it("lands a type change under the press still holding its row: the press holds the new track", _ {
+		FourTracks song;
+		press_audition(3);
+		expect(refusal_of(deluge::gui::shell_host::track_edits().change_track_type(song.track(3), TrackKind::KIT)))
+		    .to_equal(static_cast<int>(EditRefusal::Pending));
+		run_out();
+		expect(static_cast<int>(song.at(3)->type)).to_equal(static_cast<int>(OutputType::KIT));
+		expect(currentUIMode).to_equal(uint32_t{UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION});
+		expect(arrangerView.outputsOnScreen[3]).to_equal(song.at(3));
+		release_audition(3);
+		expect(currentUIMode).to_equal(uint32_t{UI_MODE_NONE});
+	});
+});
 // clang-format on
 
-DELUGE_SPEC(arranger_track_edits_spec, arranger_track_gestures, arranger_track_edits)
+DELUGE_SPEC(arranger_track_edits_spec, arranger_track_gestures, arranger_track_edits, arranger_track_edits_by_id)

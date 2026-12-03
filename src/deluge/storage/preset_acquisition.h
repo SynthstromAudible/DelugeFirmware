@@ -41,9 +41,9 @@ namespace deluge::storage {
 /// at all eleven dispatch sites and read nowhere, and implied the op dispatched on the query rather
 /// than on the consumer.
 enum class PresetConsumer : uint8_t {
-	ArrangerNewInstrument,  ///< the arranger's new-instrument pad
-	ArrangerChangeType,     ///< ArrangerView::changeOutputType()
-	ArrangerNavigate,       ///< ArrangerView::navigateThroughPresets()
+	ArrangerNewInstrument,  ///< a new track at a place in the song's order (`shell_host::create_track()`)
+	ArrangerChangeType,     ///< a track's type (`shell_host::change_track_type()`)
+	ArrangerNavigate,       ///< a track's preset (`shell_host::step_track_preset()`)
 	SessionChangeType,      ///< SessionView's Grid-layout output-type button, inside buttonAction()
 	SessionNavigate,        ///< SessionView's Grid-layout preset-navigation gesture
 	                        ///< (commandChangeClipPreset()). The Rows-layout arm of the same gesture
