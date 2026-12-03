@@ -28,42 +28,46 @@ void accidental_row(GridFrame& f, int32_t y, const AccidentalRow& d) {
 	const RGB tail = colour.forTail();
 	const RGB blur = colour.forBlur();
 
-	RGB cells[kMainCols] = {};
-	bool touched[kMainCols] = {};
+	std::bitset<16> claimed = d.own;
+	for (const std::span<const NoteCell> notes : d.rows) {
+		RGB cells[kMainCols] = {};
+		bool touched[kMainCols] = {};
 
-	// Tails first so a start wins the column it shares with another note's tail.
-	if (d.tails) {
-		for (const NoteCell& note : d.notes) {
-			if (note.len_cols == 0) {
+		// Tails first so a start wins the column it shares with another note's tail.
+		if (d.tails) {
+			for (const NoteCell& note : notes) {
+				if (note.len_cols == 0) {
+					continue;
+				}
+				const int32_t first = static_cast<int32_t>(note.start_col) + 1;
+				const int32_t last = static_cast<int32_t>(note.start_col) + static_cast<int32_t>(note.len_cols);
+				for (int32_t x = std::max<int32_t>(first, 0); x < std::min(last, w); x++) {
+					cells[x] = tail;
+					touched[x] = true;
+				}
+			}
+		}
+		for (const NoteCell& note : notes) {
+			const int32_t x = note.start_col;
+			if (note.len_cols == 0 || x < 0 || x >= w) {
 				continue;
 			}
-			const int32_t first = static_cast<int32_t>(note.start_col) + 1;
-			const int32_t last = static_cast<int32_t>(note.start_col) + static_cast<int32_t>(note.len_cols);
-			for (int32_t x = std::max<int32_t>(first, 0); x < std::min(last, w); x++) {
-				cells[x] = tail;
-				touched[x] = true;
+			if (note.starts_within) {
+				cells[x] = blur;
 			}
+			else {
+				const int32_t v = note.velocity;
+				cells[x] = colour.adjustFractional(static_cast<uint16_t>((65 + v + (v >> 1)) << 8),
+				                                   static_cast<uint16_t>(255 << 8));
+			}
+			touched[x] = true;
 		}
-	}
-	for (const NoteCell& note : d.notes) {
-		const int32_t x = note.start_col;
-		if (note.len_cols == 0 || x < 0 || x >= w) {
-			continue;
-		}
-		if (note.starts_within) {
-			cells[x] = blur;
-		}
-		else {
-			const int32_t v = note.velocity;
-			cells[x] = colour.adjustFractional(static_cast<uint16_t>((65 + v + (v >> 1)) << 8),
-			                                   static_cast<uint16_t>(255 << 8));
-		}
-		touched[x] = true;
-	}
 
-	for (int32_t x = 0; x < w; x++) {
-		if (touched[x] && !d.own.test(static_cast<size_t>(x))) {
-			(void)f.pad(x, y, cells[x]);
+		for (int32_t x = 0; x < w; x++) {
+			if (touched[x] && !claimed.test(static_cast<size_t>(x))) {
+				(void)f.pad(x, y, cells[x]);
+				claimed.set(static_cast<size_t>(x));
+			}
 		}
 	}
 }

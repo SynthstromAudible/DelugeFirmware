@@ -49,7 +49,8 @@ describe accidental_rows_w("ui::widgets::grid::accidental_row", $ {
 		const RGB own_pad = r.grid.at(2, 3);
 		const std::array<NoteCell, 2> hidden{{{.start_col = 2, .len_cols = 1, .velocity = 127},
 		                                      {.start_col = 6, .len_cols = 2, .velocity = 127}}};
-		AccidentalRow d{.colour = row.colour, .tails = true, .notes = hidden, .own = std::bitset<16>{1u << 2}};
+		const std::span<const NoteCell> hidden_span{hidden};
+		AccidentalRow d{.colour = row.colour, .tails = true, .rows = std::span{&hidden_span, 1}, .own = std::bitset<16>{1u << 2}};
 		accidental_row(r.frame, 3, d);
 		expect(r.grid.at(2, 3)).to_equal(own_pad);
 		expect(r.grid.at(2, 3)).not_().to_equal(accidental_colour(row.colour));
@@ -61,7 +62,8 @@ describe accidental_rows_w("ui::widgets::grid::accidental_row", $ {
 	it("draws no tail when tails are off, and a blurred start in the blur colour", _ {
 		uitest::GridRig r;
 		const std::array<NoteCell, 1> hidden{{{.start_col = 4, .len_cols = 3, .starts_within = true}}};
-		accidental_row(r.frame, 1, {.colour = RGB{10, 200, 60}, .tails = false, .notes = hidden});
+		const std::span<const NoteCell> hidden_span{hidden};
+		accidental_row(r.frame, 1, {.colour = RGB{10, 200, 60}, .tails = false, .rows = std::span{&hidden_span, 1}});
 		expect(r.grid.at(4, 1)).to_equal(accidental_colour(RGB{10, 200, 60}).forBlur());
 		expect(r.grid.at(5, 1)).to_equal(RGB{});
 	});
@@ -69,11 +71,25 @@ describe accidental_rows_w("ui::widgets::grid::accidental_row", $ {
 	it("shows only the tail of a note that began left of the window, and never touches the sidebar", _ {
 		uitest::GridRig r;
 		const std::array<NoteCell, 1> hidden{{{.start_col = -2, .len_cols = 4, .velocity = 90}}};
-		accidental_row(r.frame, 0, {.colour = RGB{200, 40, 120}, .tails = true, .notes = hidden});
+		const std::span<const NoteCell> hidden_span{hidden};
+		accidental_row(r.frame, 0, {.colour = RGB{200, 40, 120}, .tails = true, .rows = std::span{&hidden_span, 1}});
 		expect(r.grid.at(0, 0)).to_equal(accidental_colour(RGB{200, 40, 120}).forTail());
 		expect(r.grid.at(1, 0)).to_equal(accidental_colour(RGB{200, 40, 120}).forTail());
 		expect(r.grid.at(2, 0)).to_equal(RGB{});
 		expect(r.grid.at(16, 0)).to_equal(RGB{});
+	});
+
+	it("lets the first hidden row to claim a column keep it", _ {
+		uitest::GridRig r;
+		const RGB c{200, 40, 120};
+		// Row one's tail crosses column 5; row two starts there and must not beat it.
+		const std::array<NoteCell, 1> first{{{.start_col = 3, .len_cols = 4, .velocity = 127}}};
+		const std::array<NoteCell, 1> second{{{.start_col = 5, .len_cols = 1, .velocity = 127}}};
+		const std::array<std::span<const NoteCell>, 2> rows{std::span<const NoteCell>{first},
+		                                                    std::span<const NoteCell>{second}};
+		accidental_row(r.frame, 2, {.colour = c, .tails = true, .rows = rows});
+		expect(r.grid.at(5, 2)).to_equal(accidental_colour(c).forTail());
+		expect(r.grid.at(3, 2)).to_equal(accidental_colour(c).adjustFractional((65 + 127 + 63) << 8, 255 << 8));
 	});
 });
 // clang-format on
