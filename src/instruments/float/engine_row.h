@@ -37,10 +37,12 @@ namespace deluge::instruments::fp {
 
 /// @brief What a part's controls read besides the params: its note and its note's expressions.
 struct PartInput {
-	synth::fp::NoteOn on{}; ///< The part's note, velocity and unison place.
-	float tuning = 0.f;     ///< Semitones, −128 to 128 (MPE X).
-	float brightness = 0.f; ///< 0 to 1 (MPE Y).
-	float pressure = 0.f;   ///< 0 to 1 (MPE Z).
+	synth::fp::NoteOn on{};  ///< The part's note, velocity and unison place.
+	float tuning = 0.f;      ///< Semitones, −128 to 128 (MPE X).
+	float brightness = 0.f;  ///< 0 to 1 (MPE Y).
+	float pressure = 0.f;    ///< 0 to 1 (MPE Z).
+	bool released = false;   ///< Its note is off.
+	uint32_t release_at = 0; ///< In the block its note goes off: the sample it goes off on.
 };
 
 /// @brief What a row's conversions read from the instrument's activation.

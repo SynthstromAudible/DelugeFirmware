@@ -142,6 +142,17 @@ std::vector<float> bare(const std::vector<float>& values, float velocity, float 
 	return left;
 }
 
+/// Block @p b 's peak in @p a over its peak in @p plain: the gain a cable gave that block.
+[[nodiscard]] float ratio_at(const std::vector<float>& a, const std::vector<float>& plain, std::size_t b) {
+	float top_a = 0.f;
+	float top_p = 0.f;
+	for (std::size_t i = b * kBlock; i < (b + 1) * kBlock; ++i) {
+		top_a = std::max(top_a, std::abs(a[i]));
+		top_p = std::max(top_p, std::abs(plain[i]));
+	}
+	return top_p > 0.f ? top_a / top_p : 0.f;
+}
+
 /// The largest |a − b| over the first @p n samples, against the larger peak.
 [[nodiscard]] float relative_gap(const std::vector<float>& a, const std::vector<float>& b, std::size_t n) {
 	float gap = 0.f;
@@ -720,6 +731,84 @@ describe float_instrument("the float instrument", ${
 		expect(differ).to_equal(std::size_t{0});
 	});
 
+	it("opens and closes a note's loudness by an envelope on its gain", _ {
+		namespace mf = deluge::synth::matrix_float;
+		const auto st =
+		    with_cables({{.source = mf::Source::ENV_2, .target = static_cast<uint16_t>(kGainParam), .slot = 1}});
+		Script s;
+		s[0] = {param(WarpParam::RELEASE, 2.f), own(kDepthParam + 1, 1.f), own(kEnvParam + 5, 0.01f),
+		        own(kEnvParam + 7, 0.05f), own(kEnvParam + 8, 0.3f), own(kEnvParam + 9, 0.02f), note_on(0, 1, 60)};
+		s[40] = {note_off(0, 1)};
+		Script plain = s;
+		plain[0] = {param(WarpParam::RELEASE, 2.f), note_on(0, 1, 60)};
+		const Run r = both(st, s, 70);
+		const Run base = both(st, plain, 70);
+		expect(r.paths_differ).to_equal(std::size_t{0});
+		expect(ratio_at(r.left, base.left, 3)).to_be_greater_than(0.5f);          // through its attack
+		expect(std::abs(ratio_at(r.left, base.left, 35) - 0.3f)).to_be_less_than(0.02f); // at its sustain
+		expect(ratio_at(r.left, base.left, 60)).to_be_less_than(0.02f);           // released
+	});
+
+	it("reaches a fast attack's peak within its first block", _ {
+		namespace mf = deluge::synth::matrix_float;
+		const auto st =
+		    with_cables({{.source = mf::Source::ENV_2, .target = static_cast<uint16_t>(kGainParam), .slot = 1}});
+		Script s;
+		s[0] = {own(kDepthParam + 1, 1.f), own(kEnvParam + 5, 0.0005f), note_on(0, 1, 60)};
+		Script plain;
+		plain[0] = {note_on(0, 1, 60)};
+		const Run r = both(st, s, 4);
+		const Run base = both(st, plain, 4);
+		expect(ratio_at(r.left, base.left, 0)).to_be_greater_than(0.95f);
+	});
+
+	it("opens a layer-wide envelope on the first note and releases it on the last, legato or not", _ {
+		namespace mf = deluge::synth::matrix_float;
+		for (const bool legato : {false, true}) {
+			auto st = with_cables({{.source = mf::Source::ENV_2, .target = static_cast<uint16_t>(kLevelParam), .slot = 1}});
+			st.layers[0].envelopes[1] = {.scope = deluge::plugin::ModScope::LAYER, .legato = legato};
+			Script s;
+			s[0] = {param(WarpParam::RELEASE, 2.f), own(kDepthParam + 1, 1.f), own(kEnvParam + 5, 0.005f),
+			        own(kEnvParam + 7, 0.05f), own(kEnvParam + 8, 0.3f), own(kEnvParam + 9, 0.02f), note_on(0, 1, 60)};
+			s[40] = {note_on(0, 2, 64)};
+			s[50] = {note_off(0, 1)};
+			s[70] = {note_off(0, 2)};
+			Script plain = s;
+			plain[0] = {param(WarpParam::RELEASE, 2.f), note_on(0, 1, 60)};
+			const Run r = both(st, s, 95);
+			const Run base = both(st, plain, 95);
+			expect(r.paths_differ).to_equal(std::size_t{0});
+			expect(std::abs(ratio_at(r.left, base.left, 38) - 0.3f)).to_be_less_than(0.02f);
+			// A second note restarts it, unless legato
+			const float after_b = ratio_at(r.left, base.left, 41);
+			if (legato) {
+				expect(std::abs(after_b - 0.3f)).to_be_less_than(0.02f);
+			}
+			else {
+				expect(after_b).to_be_greater_than(0.5f);
+			}
+			expect(std::abs(ratio_at(r.left, base.left, 65) - 0.3f)).to_be_less_than(0.02f); // B still held
+			expect(ratio_at(r.left, base.left, 90)).to_be_less_than(0.02f);                 // both released
+		}
+	});
+
+	it("keeps an envelope running through a new state that keeps its pool", _ {
+		namespace mf = deluge::synth::matrix_float;
+		const auto st =
+		    with_cables({{.source = mf::Source::ENV_2, .target = static_cast<uint16_t>(kGainParam), .slot = 1}});
+		Script s;
+		s[0] = {own(kDepthParam + 1, 1.f), own(kEnvParam + 5, 0.02f), own(kEnvParam + 7, 0.1f), own(kEnvParam + 8, 0.2f),
+		        note_on(0, 1, 60)};
+		DirectRig plain{st};
+		DirectRig edited{st};
+		const Run a = run(plain, s, 30);
+		Run b = run(edited, s, 10);
+		expect(edited.inst.set_state(st)).to_equal(true);
+		const Run rest = run(edited, {}, 20);
+		b.left.insert(b.left.end(), rest.left.begin(), rest.left.end());
+		expect(differing(b, a.left)).to_equal(std::size_t{0});
+	});
+
 	it("keeps a layer LFO running through a new state that keeps its pool", _ {
 		namespace mf = deluge::synth::matrix_float;
 		const auto st = with_cables({{.source = mf::Source::LFO_1, .target = static_cast<uint16_t>(WarpParam::CUTOFF), .slot = 1}});
@@ -794,6 +883,8 @@ describe float_instrument("the float instrument", ${
 		layer.cables[3] = {.source = mf::Source::UNISON, .target = transpose, .slot = 3};
 		layer.cable_count = 4;
 		LayerRun<WarpRow> run;
+		LayerMod mod; // a pool's allocation holds it
+		run.layer_mod = &mod;
 		expect(run.set_matrix<WarpRow>(layer)).to_equal(true);
 		LayerValues values{};
 		for (const auto& p : WarpRow::params()) {
@@ -808,7 +899,7 @@ describe float_instrument("the float instrument", ${
 		const RowContext rc{.sample_rate = 44100.f, .max_block = kBlock};
 		const auto transpose_of = [&](float macro, uint32_t unison_part, uint32_t unison_count) {
 			values.own[0][18] = macro;
-			const auto pass = run.layer_pass(kBlock, values, 0, rc, {});
+			const auto pass = run.layer_pass(kBlock, values, 0, rc, {}, 0);
 			SlotMod slot;
 			run.part_pass(pass, 1, PartInput{.on = {.velocity = 1.f, .unison_part = unison_part, .unison_count = unison_count}},
 			              slot, kBlock, rc, {});

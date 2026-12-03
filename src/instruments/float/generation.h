@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "dsp/float/envelope/block_envelope.h"
 #include "instruments/float/engine_row.h"
 #include "instruments/float/matrix.h"
 #include "instruments/float/notes.h"
@@ -52,13 +53,16 @@ struct LayerValues {
 	std::array<std::array<float, kLayerParamCount>, kMaxLayers> own_mod{};
 };
 
-/// @brief One pool slot's modulation: its part's modulated values (by matrix destination) and its part LFOs, each
-/// with the kind it was started as.
+/// @brief One pool slot's modulation: its part's modulated values (by matrix destination), its part LFOs and its
+/// part envelopes, each with the kind it was started as.
 struct SlotMod {
 	std::array<float, mf::kMaxDestinations> values{};
 	mf::LfoBank<dsp::Pack<float, 4>> lfos{}; ///< Its four part LFOs, one per lane.
 	std::array<mf::LfoSettings, 4> lfo_kinds{};
 	std::array<bool, 4> lfo_started{};
+	dsp::fp::EnvBank<dsp::Pack<float, 4>> envs{}; ///< Its four part envelopes, one per lane.
+	std::array<mf::EnvSettings, 4> env_kinds{};
+	std::array<bool, 4> env_started{};
 	uint32_t voice = 0; ///< The part it belongs to: its voice and unison part.
 	uint32_t unison = 0;
 	bool started = false; ///< A part has taken the slot since the pool was made.
@@ -71,6 +75,10 @@ struct LayerMod {
 	std::array<mf::LfoSettings, 4> kinds{};
 	std::array<bool, 4> started{};
 	uint32_t restarts = 0;
+	dsp::fp::EnvBank<dsp::Pack<float, 4>> envs{}; ///< Its four layer envelopes, one per lane.
+	std::array<mf::EnvSettings, 4> env_kinds{};
+	std::array<bool, 4> env_started{};
+	std::size_t held = 0; ///< Parts held at the last block: a layer envelope releases when they all go.
 };
 
 /// @brief Where a generation is in its life.
@@ -127,6 +135,7 @@ struct LayerRun {
 	/// the row's params first (row_count of them), then level, pan and the four LFO rates.
 	mf::Program program{};
 	std::array<mf::LfoSettings, 4> lfos{};
+	std::array<mf::EnvSettings, 4> envelopes{};
 	std::size_t row_count = 0;
 	std::span<SlotMod> slots;      ///< Each pool slot's, in the pool's allocation.
 	LayerMod* layer_mod = nullptr; ///< The layer LFOs, in the pool's allocation.
@@ -138,6 +147,7 @@ struct LayerRun {
 	template <class R, class Layer>
 	bool set_matrix(const Layer& layer) {
 		lfos = layer.lfos;
+		envelopes = layer.envelopes;
 		row_count = LayerDestinations<R>{layer.lfos, layer.envelopes}.row_count;
 		return compile_layer<R>(layer, program) == mf::CompileError::NONE;
 	}
@@ -290,11 +300,13 @@ struct LayerRun {
 		    [&]<class P>(P& p) {
 			    if constexpr (!std::same_as<P, std::monostate>) {
 				    using R = P::Row;
-				    const Pass pass = layer_pass(n, values, l, context, clock);
+				    const Pass pass = layer_pass(n, values, l, context, clock, p.pool->held_parts());
 				    p.pool->render_into(
 				        n,
 				        [&](const P::Pool::Part& part, P::Pool::Blocks& blocks) {
-					        PartInput input{.on = part.on};
+					        PartInput input{.on = part.on,
+					                        .released = part.released,
+					                        .release_at = part.release_due ? part.release_at : 0};
 					        if (const Note* note = notes.find(p.pool, part.voice)) {
 						        input.tuning = note->tuning;
 						        input.brightness = note->brightness;
@@ -325,6 +337,22 @@ struct LayerRun {
 	[[nodiscard]] bool reads_lfo(std::size_t k) const {
 		return program.reads(static_cast<mf::Source>(std::to_underlying(mf::Source::LFO_1) + k));
 	}
+	/// Whether a cable reads envelope @p k: one no cable reads is neither started nor moved on.
+	[[nodiscard]] bool reads_env(std::size_t k) const {
+		return program.reads(static_cast<mf::Source>(std::to_underlying(mf::Source::ENV_1) + k));
+	}
+	/// Envelope @p k 's program from its params in @p values (by destination).
+	[[nodiscard]] dsp::fp::Program env_program_of(std::size_t k, std::span<const float> values,
+	                                              const RowContext& context) const {
+		const std::size_t at = row_count + 7 + (5 * k);
+		return mf::env_program(envelopes[k],
+		                       {.attack = values[at],
+		                        .hold = values[at + 1],
+		                        .decay = values[at + 2],
+		                        .sustain = values[at + 3],
+		                        .release = values[at + 4]},
+		                       context.sample_rate);
+	}
 
 	/// What a block's part passes share: the destinations' bases, the depth slots, the layer's sources.
 	struct Pass {
@@ -337,7 +365,7 @@ struct LayerRun {
 	/// The layer pass: bases (each value plus the host's modulation), the layer LFOs started or restarted and read, the
 	/// layer destinations evaluated, the layer LFOs advanced at their (modulated) rates.
 	[[nodiscard]] Pass layer_pass(uint32_t n, const LayerValues& values, std::size_t l, const RowContext& context,
-	                              const mf::Clock& clock) {
+	                              const mf::Clock& clock, std::size_t held) {
 		Pass pass;
 		for (std::size_t d = 0; d < program.num_dests; ++d) {
 			const mf::Destination& dest = program.dests[d];
@@ -377,6 +405,7 @@ struct LayerRun {
 				}
 			}
 		}
+		layer_envelopes(mod, pass, n, held, context);
 		note_started = false;
 		layer_values = pass.bases;
 		mf::evaluate(program, mf::ModScope::LAYER, pass.sources, pass.depths, pass.bases, layer_values);
@@ -394,12 +423,53 @@ struct LayerRun {
 		return pass;
 	}
 
+	/// The layer envelopes over a block, from the params of the last pass (a new one's from the bases): one opens with
+	/// the layer's first held note, and with each new note unless legato, and releases when no note is held. Their
+	/// levels at the block's end are their sources.
+	void layer_envelopes(LayerMod& mod, Pass& pass, uint32_t n, std::size_t held, const RowContext& context) {
+		std::array<dsp::fp::Program, 4> programs{};
+		std::array<int32_t, 4> release_at{-1, -1, -1, -1};
+		bool any = false;
+		for (std::size_t k = 0; k < 4; ++k) {
+			const mf::EnvSettings& env = envelopes[k];
+			if (env.scope != mf::ModScope::LAYER || !reads_env(k)) {
+				continue;
+			}
+			any = true;
+			programs[k] = env_program_of(
+			    k, mod.env_started[k] ? std::span<const float>{layer_values} : std::span<const float>{pass.bases},
+			    context);
+			const bool opens = note_started && (!env.legato || mod.held == 0 || mod.envs.released[k]);
+			if (!mod.env_started[k] || !(mod.env_kinds[k] == env) || opens) {
+				if (opens || held > 0) {
+					dsp::fp::env_start(programs[k], mod.envs, k);
+				}
+				mod.env_kinds[k] = env;
+				mod.env_started[k] = true;
+			}
+			if (held == 0 && !mod.envs.released[k] && !dsp::fp::env_resting(mod.envs, k)) {
+				release_at[k] = 0;
+			}
+		}
+		mod.held = held;
+		if (!any) {
+			return;
+		}
+		dsp::fp::env_advance<dsp::Pack<float, 4>>(programs, mod.envs, n, release_at);
+		for (std::size_t k = 0; k < 4; ++k) {
+			if (envelopes[k].scope == mf::ModScope::LAYER && reads_env(k)) {
+				pass.sources[std::to_underlying(mf::Source::ENV_1) + k] = mod.envs.level.get(k);
+			}
+		}
+	}
+
 	/// A part's pass: its slot restarted for a new part (its part LFOs started), its sources, its destinations
 	/// evaluated over the layer pass's values, its part LFOs advanced.
 	void part_pass(const Pass& pass, uint32_t voice, const PartInput& input, SlotMod& slot, uint32_t n,
 	               const RowContext& context, const mf::Clock& clock) const {
 		const synth::fp::NoteOn& on = input.on;
-		if (!slot.started || slot.voice != voice || slot.unison != on.unison_part) {
+		const bool fresh = !slot.started || slot.voice != voice || slot.unison != on.unison_part;
+		if (fresh) {
 			slot = SlotMod{.voice = voice, .unison = on.unison_part, .started = true};
 		}
 		// A part LFO starts the first block a cable reads it, and again when its kind changes
@@ -435,6 +505,8 @@ struct LayerRun {
 				}
 			}
 		}
+		part_envelopes(slot, input, fresh ? std::span<const float>{layer_values} : std::span<const float>{slot.values},
+		               n, context, sources);
 		slot.values = layer_values;
 		mf::evaluate(program, mf::ModScope::PART, sources, pass.depths, pass.bases, slot.values);
 		for (std::size_t k = 0; k < 4; ++k) {
@@ -444,6 +516,39 @@ struct LayerRun {
 			}
 		}
 	}
+	/// A part's envelopes over a block, from @p params (the last pass's values; a new part's the layer's): each opens
+	/// with its part, and releases on its note-off's sample. Their levels at the block's end are their sources.
+	void part_envelopes(SlotMod& slot, const PartInput& input, std::span<const float> params, uint32_t n,
+	                    const RowContext& context, mf::Sources& sources) const {
+		std::array<dsp::fp::Program, 4> programs{};
+		std::array<int32_t, 4> release_at{-1, -1, -1, -1};
+		bool any = false;
+		for (std::size_t k = 0; k < 4; ++k) {
+			if (envelopes[k].scope != mf::ModScope::PART || !reads_env(k)) {
+				continue;
+			}
+			any = true;
+			programs[k] = env_program_of(k, params, context);
+			if (!slot.env_started[k] || !(slot.env_kinds[k] == envelopes[k])) {
+				dsp::fp::env_start(programs[k], slot.envs, k);
+				slot.env_kinds[k] = envelopes[k];
+				slot.env_started[k] = true;
+			}
+			if (input.released && !slot.envs.released[k]) {
+				release_at[k] = static_cast<int32_t>(input.release_at);
+			}
+		}
+		if (!any) {
+			return;
+		}
+		dsp::fp::env_advance<dsp::Pack<float, 4>>(programs, slot.envs, n, release_at);
+		for (std::size_t k = 0; k < 4; ++k) {
+			if (envelopes[k].scope == mf::ModScope::PART && reads_env(k)) {
+				sources[std::to_underlying(mf::Source::ENV_1) + k] = slot.envs.level.get(k);
+			}
+		}
+	}
+
 	/// @brief `f(pool address, voice)` for each voice the last render retired.
 	template <class F>
 	void for_each_retired(const F& f) const {
@@ -514,10 +619,11 @@ struct Generation {
 		return true;
 	}
 
-	/// @brief @p run takes the matrix set_matrix gave @p from: its program, LFO kinds and row count.
+	/// @brief @p run takes the matrix set_matrix gave @p from: its program, LFO and envelope kinds and row count.
 	static void keep_matrix(LayerRun<Rows...>& run, const LayerRun<Rows...>& from) {
 		run.program = from.program;
 		run.lfos = from.lfos;
+		run.envelopes = from.envelopes;
 		run.row_count = from.row_count;
 	}
 

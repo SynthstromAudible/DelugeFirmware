@@ -375,6 +375,18 @@ public:
 		return n;
 	}
 
+	/// @return The parts whose notes are held: waiting or live, neither released nor leaving.
+	[[nodiscard]] std::size_t held_parts() const {
+		std::size_t n = 0;
+		for (std::size_t w = 0; w < waiting_count_; ++w) {
+			n += !waiting_[w].released && !waiting_[w].choked ? 1 : 0;
+		}
+		for (std::size_t s = 0; s < capacity_; ++s) {
+			n += live_[s] && !parts_[s].released && !parts_[s].leaving ? 1 : 0;
+		}
+		return n;
+	}
+
 	/// @return The slot of @p part, a live part as the pool's callbacks are given it.
 	[[nodiscard]] std::size_t slot_of(const Part& part) const {
 		const auto slot = static_cast<std::size_t>(&part - parts_.data());
