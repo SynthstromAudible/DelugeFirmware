@@ -227,10 +227,16 @@ std::vector<LedgerCase> cases() {
 	add_loading("new_track_below", G::TRACKS, 105,
 	            Steps{}.turn(kY, -1).down(kAudition, 0).wait(400).up(kAudition, 0).pad(kAudition, 1));
 	add_loading("new_track_let_go", G::TRACKS, 105, Steps{}.pad(kAudition, 6).wait(400));
+	add_loading("new_track_let_go_other_row", G::TRACKS, 105,
+	            Steps{}.pad(kAudition, 6).down(kAudition, 2).wait(400).up(kAudition, 2));
 	add("type_midi_cv", G::TRACKS, 100, Steps{}.down(kAudition, 1).tap(H::Midi).tap(H::Cv).up(kAudition, 1));
 	add_loading("type_synth_on_kit", G::TRACKS, 100,
 	            Steps{}.down(kAudition, 1).tap(H::Synth).wait(400).up(kAudition, 1));
 	add_loading("type_kit_on_cv", G::TRACKS, 100, Steps{}.down(kAudition, 3).tap(H::Kit).wait(400).up(kAudition, 3));
+	add_loading("type_synth_let_go", G::TRACKS, 100,
+	            Steps{}.down(kAudition, 1).tap(H::Synth).up(kAudition, 1).wait(400));
+	add_loading("type_let_go_other_row", G::TRACKS, 100,
+	            Steps{}.down(kAudition, 3).tap(H::Kit).up(kAudition, 3).down(kAudition, 2).wait(400).up(kAudition, 2));
 	add("type_same_nothing", G::TRACKS, 66, Steps{}.down(kAudition, 2).tap(H::Midi).up(kAudition, 2));
 	add("type_on_audio_refused", G::TRACKS, 66, Steps{}.down(kAudition, 4).tap(H::Synth).up(kAudition, 4));
 	add("type_shift_nothing", G::TRACKS, 66,
@@ -239,6 +245,8 @@ std::vector<LedgerCase> cases() {
 	            Steps{}.down(kAudition, 1).turn(kSel, 1).wait(400).turn(kSel, -1).wait(400).up(kAudition, 1));
 	add_loading("preset_step_synth", G::TRACKS, 102,
 	            Steps{}.down(kAudition, 0).turn(kSel, 1).wait(400).up(kAudition, 0));
+	add_loading("preset_step_let_go", G::TRACKS, 102,
+	            Steps{}.down(kAudition, 0).turn(kSel, 1).up(kAudition, 0).wait(400));
 	add("preset_step_midi", G::TRACKS, 102, Steps{}.down(kAudition, 2).turn(kSel, 1).turn(kSel, 1).up(kAudition, 2));
 	add("preset_step_audio", G::TRACKS, 102, Steps{}.down(kAudition, 5).turn(kSel, 1).up(kAudition, 5));
 	add_loading("load_synth_browser", G::TRACKS, 66,
