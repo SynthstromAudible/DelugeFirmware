@@ -1,0 +1,72 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+#pragma once
+
+#include "synth/matrix_float/descriptors.h"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <span>
+
+/// @file
+/// @brief The float mod matrix's compiled program: a layer's cables per scope, as structures of arrays, depth cables
+/// first. Immutable once compiled; it lives inline in the layer, no allocation.
+namespace deluge::synth::matrix_float {
+
+inline constexpr std::size_t kMaxDestinations = 48; ///< A layer's modulatable params.
+
+/// @brief One modulatable param of a layer.
+struct Destination {
+	uint16_t id = 0; ///< Its local id (the row's id, or the layer's own).
+	Space space{};
+	ModScope scope = ModScope::PART;
+};
+
+/// @brief Why compile refused a layer's cables.
+enum class CompileError : uint8_t {
+	NONE,
+	UNKNOWN_TARGET,       ///< A cable's destination is not a destination, or its depth slot names no cable.
+	SLOT_RANGE,           ///< A slot past kDepthSlots.
+	SLOT_TWICE,           ///< Two cables on one slot.
+	DEPTH_ON_DEPTH,       ///< A depth cable on a depth cable's slot.
+	PART_SOURCE_ON_LAYER, ///< A part source (the note's, or a part LFO) on a layer destination.
+	TOO_MANY,             ///< More than kMaxCables cables.
+};
+
+/// @brief A layer's compiled cables.
+struct Program {
+	/// @brief One scope's cables: [0, num_depth) depth cables, then num_param param cables by destination.
+	struct Pass {
+		std::array<uint8_t, kMaxCables> source{}; ///< Source index.
+		std::array<uint8_t, kMaxCables> slot{};   ///< Its own depth slot.
+		std::array<uint8_t, kMaxCables> target{}; ///< A depth cable's slot; a param cable's destination index.
+		std::array<Polarity, kMaxCables> polarity{};
+		std::array<bool, kMaxCables> invert{};
+		std::array<bool, kMaxCables> bipolar{}; ///< Its source comes bipolar.
+		std::array<f32, kMaxCables> exponent{}; ///< 4^curve.
+		uint8_t num_depth = 0;
+		uint8_t num_param = 0;
+	};
+	std::array<Pass, 2> pass{}; ///< By ModScope.
+	std::array<Destination, kMaxDestinations> dests{};
+	std::array<bool, kMaxDestinations> cabled{}; ///< A param cable reaches it.
+	std::array<f32, kMaxDestinations> span{};    ///< Its space's span.
+	uint8_t num_dests = 0;
+};
+
+} // namespace deluge::synth::matrix_float

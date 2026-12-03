@@ -1,0 +1,177 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+// The float mod matrix's compiler and evaluator: the one rule in each param's space, depth cables, scopes, clamps,
+// uncabled params untouched, and every refusal.
+
+#include "synth/matrix_float/compiler.h"
+#include "synth/matrix_float/evaluator.h"
+
+#include <array>
+#include <cppspec.hpp>
+#include <cstdint>
+#include <vector>
+
+#include "support/spec_main.h"
+
+namespace {
+
+using deluge::dsp::f32;
+namespace mf = deluge::synth::matrix_float;
+using mf::Cable;
+using mf::CompileError;
+using mf::ModScope;
+using mf::ModSpace;
+using mf::Polarity;
+using mf::Source;
+
+// A layer: transpose (plain), cutoff (octaves), level (a root), and a layer-wide rate (octaves)
+constexpr uint16_t kTranspose = 3;
+constexpr uint16_t kCutoff = 12;
+constexpr uint16_t kLevel = 0x100;
+constexpr uint16_t kRate = 0x116;
+const std::array<mf::Destination, 4> kDests{{
+    {.id = kTranspose, .space = {.kind = ModSpace::LINEAR, .min = -48.f, .max = 48.f}, .scope = ModScope::PART},
+    {.id = kCutoff, .space = {.kind = ModSpace::LOG, .min = 20.f, .max = 20000.f}, .scope = ModScope::PART},
+    {.id = kLevel, .space = {.kind = ModSpace::LEVEL, .min = 0.f, .max = 1.f}, .scope = ModScope::PART},
+    {.id = kRate, .space = {.kind = ModSpace::LOG, .min = 0.01f, .max = 50.f}, .scope = ModScope::LAYER},
+}};
+const std::array<f32, 4> kBases{0.f, 1000.f, 0.25f, 2.f};
+const std::array<ModScope, 4> kLfoScopes{ModScope::LAYER, ModScope::PART, ModScope::LAYER, ModScope::PART};
+
+struct Run {
+	CompileError error = CompileError::NONE;
+	std::array<f32, 4> values{};
+};
+
+/// Compiles @p cables and evaluates @p scope with @p sources and @p depths.
+Run run(const std::vector<Cable>& cables, const mf::Sources& sources, const std::array<f32, 16>& depths,
+        ModScope scope = ModScope::PART) {
+	Run r;
+	mf::Program program;
+	r.error = mf::compile(cables, kDests, kLfoScopes, program);
+	r.values = kBases;
+	mf::evaluate(program, scope, sources, depths, kBases, r.values);
+	return r;
+}
+
+mf::Sources sources_with(Source s, f32 v) {
+	mf::Sources out{};
+	out[static_cast<std::size_t>(s)] = v;
+	return out;
+}
+std::array<f32, 16> depth_at(std::size_t slot, f32 d) {
+	std::array<f32, 16> out{};
+	out[slot] = d;
+	return out;
+}
+
+} // namespace
+
+// clang-format off
+describe matrix_float_spec_body("float mod matrix", ${
+	it("leaves an uncabled destination its base exactly", _ {
+		const Run r = run({}, sources_with(Source::VELOCITY, 1.f), depth_at(0, 1.f));
+		expect(r.error == CompileError::NONE).to_equal(true);
+		for (std::size_t d = 0; d < 3; ++d) {
+			expect(r.values[d]).to_equal(kBases[d]);
+		}
+	});
+	it("adds depth × span × source in each destination's space", _ {
+		const mf::Sources s = sources_with(Source::NOTE, 0.5f);
+		// Plain: 96 semitones of span, a quarter of it times a half
+		Run r = run({{.source = Source::NOTE, .target = kTranspose, .slot = 0}}, s, depth_at(0, 0.25f));
+		expect(r.values[0]).to_equal(12.f);
+		// Octaves: cutoff's span is log2(1000) octaves; a cable reaching one octave doubles it
+		const f32 octave = 1.f / (mf::log2(20000.f) - mf::log2(20.f));
+		r = run({{.source = Source::NOTE, .target = kCutoff, .slot = 0}}, sources_with(Source::NOTE, 1.f), depth_at(0, octave));
+		expect(r.values[1]).to_be_within(2000.f * 1e-5f).of(2000.f);
+		// A level's root: 0.25 is 0.5 in the space; +0.25 makes 0.75, squared
+		r = run({{.source = Source::NOTE, .target = kLevel, .slot = 0}}, s, depth_at(0, 0.5f));
+		expect(r.values[2]).to_equal(0.75f * 0.75f);
+	});
+	it("sums two cables on one destination", _ {
+		mf::Sources s{};
+		s[static_cast<std::size_t>(Source::NOTE)] = 0.5f;
+		s[static_cast<std::size_t>(Source::RANDOM)] = -0.25f;
+		std::array<f32, 16> depths{};
+		depths[0] = 0.25f;
+		depths[1] = 0.5f;
+		const Run r = run({{.source = Source::NOTE, .target = kTranspose, .slot = 0},
+		                   {.source = Source::RANDOM, .target = kTranspose, .slot = 1}},
+		                  s, depths);
+		expect(r.values[0]).to_equal(12.f - 12.f);
+	});
+	it("clamps to the destination's range", _ {
+		const Run r = run({{.source = Source::NOTE, .target = kTranspose, .slot = 0}}, sources_with(Source::NOTE, 1.f),
+		                  depth_at(0, 1.f));
+		expect(r.values[0]).to_equal(48.f);
+	});
+	it("lets a depth cable scale another cable, clamping the depth it makes", _ {
+		mf::Sources s{};
+		s[static_cast<std::size_t>(Source::NOTE)] = 1.f;
+		s[static_cast<std::size_t>(Source::MACRO_1)] = 0.5f;
+		std::array<f32, 16> depths{};
+		depths[1] = 0.5f; // the depth cable's own depth
+		const std::vector<Cable> cables{{.source = Source::NOTE, .target = kTranspose, .slot = 0},
+		                                {.source = Source::MACRO_1, .to_depth = true, .target = 0, .slot = 1}};
+		Run r = run(cables, s, depths); // slot 0 starts at 0: the macro gives it 0.25
+		expect(r.values[0]).to_equal(0.25f * 96.f);
+		depths[0] = 0.9f;
+		r = run(cables, s, depths); // 0.9 + 0.25 clamps to 1
+		expect(r.values[0]).to_equal(48.f);
+	});
+	it("evaluates the layer's destinations in the layer pass only", _ {
+		const std::vector<Cable> cables{{.source = Source::MACRO_1, .target = kRate, .slot = 0},
+		                                {.source = Source::NOTE, .target = kTranspose, .slot = 1}};
+		mf::Sources s{};
+		s[static_cast<std::size_t>(Source::MACRO_1)] = 1.f;
+		s[static_cast<std::size_t>(Source::NOTE)] = 1.f;
+		std::array<f32, 16> depths{};
+		depths[0] = 1.f / (mf::log2(50.f) - mf::log2(0.01f)); // an octave
+		depths[1] = 0.125f;
+		const Run layer = run(cables, s, depths, ModScope::LAYER);
+		expect(layer.values[3]).to_be_within(4.f * 1e-5f).of(4.f);
+		expect(layer.values[0]).to_equal(kBases[0]); // a part destination, untouched by the layer pass
+		const Run part = run(cables, s, depths, ModScope::PART);
+		expect(part.values[0]).to_equal(12.f);
+		expect(part.values[3]).to_equal(kBases[3]);
+	});
+	it("refuses what it cannot compile", _ {
+		const auto error = [](std::vector<Cable> cables) {
+			mf::Program p;
+			return static_cast<int>(mf::compile(cables, kDests, kLfoScopes, p));
+		};
+		expect(error({{.source = Source::NOTE, .target = 99, .slot = 0}})).to_equal(static_cast<int>(CompileError::UNKNOWN_TARGET));
+		expect(error({{.source = Source::NOTE, .target = kCutoff, .slot = 16}})).to_equal(static_cast<int>(CompileError::SLOT_RANGE));
+		expect(error({{.source = Source::NOTE, .target = kCutoff, .slot = 2}, {.source = Source::NOTE, .target = kLevel, .slot = 2}}))
+		    .to_equal(static_cast<int>(CompileError::SLOT_TWICE));
+		expect(error({{.source = Source::NOTE, .target = kCutoff, .slot = 0},
+		              {.source = Source::MACRO_1, .to_depth = true, .target = 0, .slot = 1},
+		              {.source = Source::MACRO_2, .to_depth = true, .target = 1, .slot = 2}}))
+		    .to_equal(static_cast<int>(CompileError::DEPTH_ON_DEPTH));
+		expect(error({{.source = Source::MACRO_1, .to_depth = true, .target = 5, .slot = 1}})).to_equal(static_cast<int>(CompileError::UNKNOWN_TARGET));
+		expect(error({{.source = Source::VELOCITY, .target = kRate, .slot = 0}})).to_equal(static_cast<int>(CompileError::PART_SOURCE_ON_LAYER));
+		expect(error({{.source = Source::LFO_2, .target = kRate, .slot = 0}})).to_equal(static_cast<int>(CompileError::PART_SOURCE_ON_LAYER));
+		expect(error({{.source = Source::LFO_1, .target = kRate, .slot = 0}})).to_equal(static_cast<int>(CompileError::NONE));
+		expect(error({{.source = Source::NOTE, .target = kCutoff, .slot = 0},
+		              {.source = Source::VELOCITY, .to_depth = true, .target = 0, .slot = 1}}))
+		    .to_equal(static_cast<int>(CompileError::NONE)); // a part source on a part cable's depth
+	});
+});
+// clang-format on
+DELUGE_SPEC(matrix_float_spec, matrix_float_spec_body)
