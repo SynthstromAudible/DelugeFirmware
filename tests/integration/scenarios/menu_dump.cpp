@@ -114,8 +114,11 @@
 #include "gui/l10n/setting_names.h"
 #include "gui/l10n/strings.h"
 #include "gui/ui/menu_view_of.h"
+#include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "model/clip/clip.h"
+#include "model/clip/instrument_clip.h"
+#include "model/note/note_row.h"
 #include "model/song/song.h"
 #include "ui/scenes/bind/dispatch.h"
 #include "ui/scenes/bind/target.h"
@@ -308,6 +311,25 @@ std::vector<std::string> target_option_names(const deluge::ui::scenes::bind::Tar
 /// gate outputs, which covers the two CV outputs and the two oscillators).
 constexpr int8_t kDumpedSourceIndices = NUM_GATE_CHANNELS;
 
+/// @brief Select @p clip's bottom pad row in the note-edit session, as the audition that opens the note-row editor
+///        does: the editor reads the selected row, and a melodic pitch with no row yet answers the values a new row
+///        has.
+void select_bottom_row(InstrumentClip& clip) {
+	constexpr uint8_t kBottomRow = 0;
+	std::optional<deluge::project::NoteRowId> row;
+	std::optional<int16_t> pitch;
+	if (const NoteRow* shown = clip.getNoteRowOnScreen(kBottomRow, currentSong); shown != nullptr) {
+		row = shown->row_id();
+	}
+	else if (clip.output->type != OutputType::KIT) {
+		pitch = static_cast<int16_t>(clip.getYNoteFromYDisplay(kBottomRow, currentSong));
+	}
+	else {
+		return;
+	}
+	deluge::gui::ui::note_edit::select_row(kBottomRow, deluge::project::ClipId{clip.id()}, row, pitch);
+}
+
 /// @brief The contexts a names hook is asked in: an otherwise empty one per source index, which gives the values every
 ///        owner is offered and those one output adds (a gate output's CLOCK), then the booted song's first instrument
 ///        clip as its row editor sees it, a sound and a note row, which gives those an owner adds (a sound's USE SONG
@@ -334,6 +356,7 @@ void build_names_contexts() {
 		                                          deluge::gui::menuViewOf(clip), 0, false, false, false,
 		                                          /*kit_global_fx=*/false);
 		ctx.root = menu::MenuContext::Root::NoteRowEditor;
+		select_bottom_row(static_cast<InstrumentClip&>(*clip));
 		g_names_contexts.push_back(ctx);
 		return;
 	}
