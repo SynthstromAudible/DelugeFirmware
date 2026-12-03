@@ -229,6 +229,67 @@ describe sidebar("ui::widgets::grid sidebar", $ {
 		expect(r.grid.at(17, 0)).to_equal(RGB{0, 0, 0});   // an empty right span paints nothing
 		expect(r.grid.at(17, 6)).to_equal(RGB{5, 5, 5});
 	});
+	// `track_status_colour` is the arranger's mute square: each case is one branch of its rules, spelled in the
+	// palette's own expressions (the mute, solo and active slots at their defaults, `dull()`), the arming blink's
+	// two colours as the arranger draws them.
+	it("gives a track's mute square the arranger's colours", _ {
+		constexpr TrackStatusColours kT{};
+		struct Case {
+			const char* name;
+			TrackStatusPad pad;
+			RGB want;
+		};
+		const Case cases[] = {
+		    {"active", {}, palette::enabled},
+		    {"muted", {.muted = true}, palette::muted},
+		    {"soloing", {.soloing = true}, palette::blue},
+		    {"soloing beats muted", {.soloing = true, .muted = true}, palette::blue},
+		    {"active while another solos", {.any_soloing = true}, palette::enabled.dull()},
+		    {"muted while another solos", {.muted = true, .any_soloing = true}, palette::muted.dull()},
+		    {"soloing is not dulled", {.soloing = true, .any_soloing = true}, palette::blue},
+		    {"arming, blink on, can record", {.viewing_record_arming = true, .armed_for_recording = true,
+		                                      .wants_arrangement_recording = true, .blink_on = true},
+		     RGB{255, 1, 0}},
+		    {"arming, blink on, cannot record yet", {.viewing_record_arming = true, .armed_for_recording = true,
+		                                             .blink_on = true},
+		     RGB{60, 25, 15}},
+		    {"arming, blink off", {.viewing_record_arming = true, .armed_for_recording = true}, palette::black},
+		    {"arming view, track not armed", {.muted = true, .viewing_record_arming = true}, palette::muted},
+		    {"armed but not in the arming view", {.armed_for_recording = true, .blink_on = true}, palette::enabled},
+		};
+		for (const Case& c : cases) {
+			expect(tag(c.name, track_status_colour(c.pad, kT))).to_equal(tag(c.name, c.want));
+		}
+	});
+	// `track_audition_colour` is the arranger's audition square. Where `audition_colour` agrees with it the two are
+	// pinned together; a held square under an idle MIDI flash is where they part (the clip view's fall-through
+	// ignores the held state).
+	it("gives an arranger track's audition square its own answers", _ {
+		struct Case {
+			const char* name;
+			TrackAuditionPad pad;
+			RGB want;
+		};
+		const Case cases[] = {
+		    {"idle", {}, palette::black},
+		    {"held", {.pressed = true}, palette::red},
+		    {"flash, assigned", {.midi_flash_on = true, .midi_assigned = true}, palette::midi_command},
+		    {"flash, assigned, held", {.pressed = true, .midi_flash_on = true, .midi_assigned = true},
+		     palette::midi_command},
+		    {"flash, learning", {.midi_flash_on = true, .holding_for_learn = true}, palette::red.dim()},
+		    {"flash, idle", {.midi_flash_on = true}, palette::black},
+		    {"flash, idle, held", {.pressed = true, .midi_flash_on = true}, palette::red},
+		    {"learning without the flash", {.holding_for_learn = true}, palette::black},
+		};
+		for (const Case& c : cases) {
+			expect(tag(c.name, track_audition_colour(c.pad))).to_equal(tag(c.name, c.want));
+		}
+		const AuditionPad base{.row_colour = palette::red};
+		AuditionPad clip_held_flashing = base;
+		clip_held_flashing.midi_flash_on = true;
+		clip_held_flashing.pressed = true;
+		expect(audition_colour(clip_held_flashing)).to_equal(palette::black);
+	});
 	it("matches the recorded pad state", _ {
 		uitest::GridRig r;
 		// One session-view sidebar: eight clips in eight states, with the audition column beside it.

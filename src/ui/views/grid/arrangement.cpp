@@ -1,0 +1,20 @@
+#include "ui/views/grid/arrangement.h"
+
+#include "ui/gfx/grid/palette.h"
+
+#include <algorithm>
+
+namespace deluge::ui::views::grid {
+
+void arrangement(widgets::grid::GridFrame& f, const Arrangement& d) {
+	const int32_t grey_columns = std::clamp(d.negative_columns, 0, widgets::grid::kInstanceRowColumns);
+	for (int32_t y = 0; y < 8; ++y) {
+		widgets::grid::instance_row(f, y, d.rows[y]);
+		for (int32_t x = 0; x < grey_columns; ++x) {
+			(void)f.pad(x, y, gui::colours::grey);
+		}
+	}
+	track_sidebar(f, d.sidebar);
+}
+
+} // namespace deluge::ui::views::grid
