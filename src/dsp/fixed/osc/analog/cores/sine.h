@@ -162,10 +162,11 @@ static_assert(OscillatorCore<FeedbackSineCore>);
 /// The sine oscillator: the fed back sine (FeedbackSineCore), shape its feedback, with colour moving it toward its
 /// cube. Timbre isn't used.
 ///
-/// Colour moves it toward y³, |colour| of the way: (1 − c)·y + c·y³. On the plain sine that's sin³ = (3 sin x −
-/// sin 3x) / 4, a third harmonic coming in against the fundamental, the sides steepening and the top flattening.
-/// Scaled back to the plain sine's loudness (RMS), so colour changes the tone, not the level: exactly at no feedback,
-/// near enough with it.
+/// Colour (0 to 1: its menu goes one way, voice_virtual_analog.cpp) moves it toward y³, colour of the way:
+/// (1 − c)·y + c·y³. On the plain sine that's sin³ = (3 sin x − sin 3x) / 4, a third harmonic coming in against the
+/// fundamental: the peaks narrow and the wave flattens through its zero crossings. Below 0, where a patch cable can
+/// take it, it's the plain sine (not a mirror of the positive side), and above 1 full colour. Scaled back to the plain
+/// sine's loudness (RMS), so colour changes the tone, not the level: exactly at no feedback, near enough with it.
 ///
 /// In one polynomial, worked out once a block: the warped sine's size is cos πw (sine_internal::warp_offset()), and
 /// keep · cos + cube · cos³ = (keep + ¾ cube) cos πw + ¼ cube cos 3πw, a blend of two polynomials in w² (kCosine1,
@@ -184,7 +185,7 @@ struct SineCore {
 	/// cycles each and hold up what comes after
 	static Coeffs coeffs(const BlockParams& params) {
 		using namespace sine_internal;
-		const float c = std::min(std::abs((params.colour.start + params.colour.end) * 0.5f), 1.f);
+		const float c = std::clamp((params.colour.start + params.colour.end) * 0.5f, 0.f, 1.f);
 		// The level, back to the plain sine's RMS: E[((1 − c) sin + c sin³)²] is ½ − c/4 + c²/16 (from the ½, ⅜ and
 		// 5/16 of sin², sin⁴ and sin⁶), so the scale is (1 − c/2 + c²/8)^−½: here as 1 + c·S(c), S fitted (within
 		// 1e-4, and exact at c = 0)

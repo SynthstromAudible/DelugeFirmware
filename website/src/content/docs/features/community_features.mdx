@@ -1357,6 +1357,24 @@ For a detailed description of this feature, please refer to the feature document
   - In a kit, hold :key[AffectEntire] while pressing the select encoder to apply the template to every sound row, for
     example to make a whole kit AHD envelopes.
 
+### 4.5.17 - Complex Synth Mode <Badge text="c1.4" variant="tip" />
+
+- For a detailed description of each oscillator and modulator please refer to the
+  feature documentation: [Complex Synth Mode](/features/complex_synth)
+
+- Added a fourth synth mode, `COMPLEX` (`COMP` on 7SEG).
+  Each voice is two pairs, `OSCILLATOR 1` with `MODULATOR 1` and `OSCILLATOR 2` with `MODULATOR 2`.
+  The filters, noise, envelopes, LFOs, unison and effects work as in the subtractive mode.
+  - The current oscillator `TYPE`s are `SINE`, `SQUARE` or `SAW`. Each can be algorithmically modified:
+    - `TIMBRE` (-25 to +25, the `PULSE WIDTH` shortcut)
+    - `COLOUR` (-25 to +25, sine 0 to 50, the `WAVE INDEX` shortcut)
+    - `SHAPE` (0 to 50, the `FEEDBACK` shortcut)
+  - Each modulator's `TYPE` is currently `OFF`, `FM`, `SYNC` or `RINGMOD`. Its `RATIO` (0.01 to 32.00, the `TRANSPOSE` shortcut)
+    is its pitch as a multiple of its oscillator's and its level (`OSC MIXER > MOD1 / MOD2 COLOUR`, 0 to 50) is the depth.
+  - More oscillator and modulator types are planned for future releases.
+  - Modulator 1 always works on oscillator 1 and modulator 2 on oscillator 2. This will expand in the future.
+  - Note: The patch cable destinations keep their names from the other modes. This will be fixed in the future.
+
 ## 4.6 - Instrument Clip View - Kit Clip Features
 
 ### 4.6.1 - Keyboard View

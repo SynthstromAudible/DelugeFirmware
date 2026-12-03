@@ -6,6 +6,8 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
+#include <cstdlib>
 #include <random>
 
 // A virtual analog voice hands its params to the engine four at a time (virtual_analog_setup.h). These check that
@@ -76,14 +78,50 @@ double worst(const BlockParams& params, const Unit& before, const Unit& now, boo
 
 const std::array<float, 2> kRatios{1.f, 3.5f};
 
-/// A block's scales for a saw (which uses its shape) as osc 1 and a square (which doesn't) as osc 2
-VirtualAnalogBlock block() {
+/// A block's scales for a saw (which uses its shape) as osc 1 and a square (which doesn't) as osc 2, each warper of
+/// type @p warp
+VirtualAnalogBlock block(AnalogWarpType warp = AnalogWarpType::FM) {
 	using virtual_analog_setup::kShapeScale;
+	const float level = virtual_analog_setup::warperLevelScale(warp);
 	return {.models = {},
 	        .warpTypes = {},
 	        .bandLimitAbove = 0,
 	        .shapeScales = {kShapeScale, kShapeScale, kShapeScale, 0.f},
-	        .warperScales = {kRatios[0] * 0x1p-24f, kRatios[1] * 0x1p-24f, 0x1p-26f, 0x1p-26f}};
+	        .warperScales = {kRatios[0] * 0x1p-24f, kRatios[1] * 0x1p-24f, level, level}};
+}
+
+/// a · b / 2^32, rounded down, as the firmware's multiply_32x32_rshift32()
+int32_t times(int32_t a, int32_t b) {
+	return static_cast<int32_t>((static_cast<int64_t>(a) * b) >> 32);
+}
+
+/// A modulator level menu's value @p menu (0 to 50) as its param's final value, as the firmware works it out: the
+/// menu's value as the param's (computeFinalValueForStandardMenuItem()), that as the one "cable" into a volume param of
+/// range 2^30 (Patcher::cableToLinearParamWithoutRangeAdjustment()), then the volume param's square law at a neutral
+/// value of 2^25 (getFinalParameterValueVolume()). Nothing here saturates, short of patching
+int32_t level_final(int32_t menu) {
+	const int32_t preset = menu == 50  ? INT32_MAX
+	                       : menu == 0 ? INT32_MIN
+	                                   : static_cast<int32_t>((static_cast<uint32_t>(menu) * 85899345u) - 2147483648u);
+	const int32_t positive = times(preset, 1 << 30) + (1 << 29); // 0 to 2^30, 2^29 the neutral "1"
+	const int32_t patched = times(1 << 29, positive) << 3;
+	return times((patched >> 16) * (patched >> 15), 1 << 25) << 5;
+}
+
+/// Warper 1's colour for a block at level param final value @p level, its warp @p warp
+float warper_colour(int32_t level, AnalogWarpType warp) {
+	const VirtualAnalogBlock shared = block(warp);
+	const Values values{.oscillators = {}, .shapes = {}, .warperPitches = {}, .warperLevels = {level, 0}};
+	VirtualAnalogControls last;
+	std::array<OscillatorSetup, 2> oscillators;
+	std::array<WarperSetup, 2> warpers;
+	virtual_analog_setup::rampParams(values.rows(), shared, last, true, oscillators, warpers);
+	return warpers[0].params.colour.end;
+}
+
+/// The depth a ring warper takes from colour @p colour (RingWarp::render())
+float ring_depth(float colour) {
+	return std::min(std::abs(colour), 1.f);
 }
 
 /// Values across each param's range and some way past it (as patching can take them)
@@ -153,6 +191,46 @@ describe va_glue(
 		        expect(warpers[1].params.shape.end).to_be_greater_than(0.9999998f);
 		        expect(oscillators[0].params.shape.end).to_equal(1.f);
 		        expect(oscillators[1].params.shape.end).to_equal(0.f); // the square's, which it doesn't use
+	        });
+
+	    it(
+	        "keeps FM's and sync's colour the FM mode's phase swing, to the bit, at every level", _ {
+		        // ±level / 2^25 cycles over FmWarp::kMaxDepth (2): the scale it's always had, past the menu's top too
+		        for (const AnalogWarpType warp : {AnalogWarpType::FM, AnalogWarpType::SYNC, AnalogWarpType::OFF}) {
+			        for (int32_t menu = 0; menu <= 50; menu++) {
+				        const int32_t level = level_final(menu);
+				        expect(warper_colour(level, warp)).to_equal(static_cast<float>(level) * 0x1p-26f);
+			        }
+			        for (const int32_t patched : {1 << 28, 1 << 29, INT32_MAX}) {
+				        expect(warper_colour(patched, warp)).to_equal(static_cast<float>(patched) * 0x1p-26f);
+			        }
+		        }
+	        });
+
+	    it(
+	        "takes a ring warper's depth from 0 to exactly 1 across its level's menu, by the same square law", _ {
+		        expect(level_final(50)).to_equal(static_cast<int32_t>(virtual_analog_setup::kFullLevel));
+		        expect(ring_depth(warper_colour(level_final(0), AnalogWarpType::RING))).to_equal(0.f);
+		        expect(ring_depth(warper_colour(level_final(50), AnalogWarpType::RING))).to_equal(1.f);
+		        float before = -1.f;
+		        for (int32_t menu = 0; menu <= 50; menu++) {
+			        const float depth = ring_depth(warper_colour(level_final(menu), AnalogWarpType::RING));
+			        // Rising all the way: no step at the top that changes nothing
+			        expect(depth).to_be_greater_than(before);
+			        before = depth;
+			        const double square = (menu / 50.) * (menu / 50.);
+			        expect(std::abs(static_cast<double>(depth) - square)).to_be_less_than(2e-4);
+			        if (std::getenv("VA_SPEC_WORST") != nullptr
+			            && (menu == 12 || menu == 25 || menu == 37 || menu == 50)) {
+				        std::fprintf(
+				            stderr, "ring depth at level %d: %.5f (was %.5f)\n", menu, static_cast<double>(depth),
+				            static_cast<double>(ring_depth(warper_colour(level_final(menu), AnalogWarpType::FM))));
+			        }
+		        }
+		        // Patched past the top: still full
+		        for (const int32_t patched : {level_final(50) + 1, 1 << 28, INT32_MAX}) {
+			        expect(ring_depth(warper_colour(patched, AnalogWarpType::RING))).to_equal(1.f);
+		        }
 	        });
 
 	    it(

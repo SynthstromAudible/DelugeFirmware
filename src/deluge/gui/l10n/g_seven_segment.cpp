@@ -16,7 +16,7 @@ Language seven_segment{
     "Seven Segment",
     {
         {STRING_FOR_ERROR_INSUFFICIENT_RAM, "RAM"},
-        {STRING_FOR_VIRTUAL_ANALOG, "VA"},
+        {STRING_FOR_VIRTUAL_ANALOG, "COMP"},
         {STRING_FOR_TIMBRE, "TIMB"},
         {STRING_FOR_COLOUR, "COLR"},
         {STRING_FOR_ERROR_INSUFFICIENT_RAM_FOR_FOLDER_CONTENTS_SIZE, "RAM"},

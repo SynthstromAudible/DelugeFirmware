@@ -19,24 +19,30 @@
 /// @brief SynthMode::VIRTUAL_ANALOG's voice glue: the engine (src/dsp/fixed/osc/analog) driven from the FM mode's
 /// params. In this mode those params' menus take the engine's names (menu_item/analog_sound.h).
 ///
-/// | Unit       | timbre                      | colour                  | shape                    |
-/// |------------|-----------------------------|-------------------------|--------------------------|
-/// | Osc s      | Osc s PW ("Timbre", ±)      | Osc s wave index        | Osc s feedback ("Shape") |
-/// |            |                             | ("Colour", ±)           |                          |
-/// | Warper m   | Mod m ratio ("Ratio") times | Mod m level ("Colour")  | Mod m feedback ("Shape") |
-/// |            | its pitch                   |                         |                          |
+/// | Unit       | timbre                      | colour                    | shape                    |
+/// |------------|-----------------------------|---------------------------|--------------------------|
+/// | Osc s      | Osc s PW ("Timbre", ±)      | Osc s wave index          | Osc s feedback ("Shape") |
+/// |            |                             | ("Colour": ± for the      |                          |
+/// |            |                             | square, 0 to 50 for the   |                          |
+/// |            |                             | sine)                     |                          |
+/// | Warper m   | Mod m ratio ("Ratio") times | Mod m level ("Colour")    | Mod m feedback ("Shape") |
+/// |            | its pitch                   |                           |                          |
 ///
 /// - Osc s's type picks its core: sine for SINE, square for SQUARE, saw for SAW (modelFor()).
 /// - Two controls each: the saw timbre and shape (its bend), the square timbre (its width) and colour (its body), the
 ///   sine colour (toward its cube) and shape (its feedback, analog::SineCore). The menus of the controls a core doesn't
 ///   use aren't offered.
+/// - The square's colour is bipolar, −1 to 1 across its menu's −25 to +25 (the wave index's whole range). The sine's
+///   goes one way (analogColourIsOneWay()): 0 to 1 across its menu's 0 to 50, the wave index's upper half, so a wave
+///   index of 0, the default, is the plain sine, and the core takes anything below 0 as the plain sine too.
 /// - A shape knob, the feedback ones included, goes 0 to 1 across its range: for a sine (an oscillator's, or a
 ///   warper's), feedback β from none to 1, where the fed back sine's zero crossing reaches a saw's drop.
 /// - Warper m does what Mod m's type says (Sound::analogWarpTypes): off, FM or ring mod (while its level is up), or
 ///   sync. Warper 1 warps osc 1 and warper 2 osc 2, always: the FM mode's "Mod2 dest" isn't offered in this mode.
 /// - A warper's pitch is a ratio of its oscillator's (Sound::analogWarpRatios). Sync swaps the two: the oscillator's
 ///   pitch is the one heard, and the warper's ratio sets the pitch the oscillator itself runs at (analog::SyncWarp).
-/// - A warper's level gives the same phase swing as that FM mode modulator's.
+/// - Under FM a warper's level gives the same phase swing as that FM mode modulator's; under ring it's the depth, the
+///   same square law, full at the top of its menu (virtual_analog_setup::warperLevelScale()).
 
 #include "definitions_cxx.hpp"
 #include "dsp/core/buffer_view.h"
@@ -116,9 +122,11 @@ VirtualAnalogBlock virtualAnalogBlock(const Sound& sound) {
 	    // offered), so neither, whatever it was left at
 	    .shapeScales = {kShapeScale, kShapeScale, models[0] != Model::SQUARE ? kShapeScale : 0.f,
 	                    models[1] != Model::SQUARE ? kShapeScale : 0.f},
-	    .warperScales = {0.f, 0.f, 0x1p-26f, 0x1p-26f},
+	    .warperScales = {},
 	};
 	for (int32_t m = 0; m < kNumModulators; m++) {
+		// Per sound, not per voice: the level's scale is the warp's, so a voice has no branch on it
+		block.warperScales[kNumModulators + m] = warperLevelScale(sound.analogWarpTypes[m]);
 		const std::array<WarpType, 2> types = warpTypesFor(sound.analogWarpTypes[m]);
 		block.warpTypes[0][m] = util::to_underlying(types[0]);
 		block.warpTypes[1][m] = util::to_underlying(types[1]);

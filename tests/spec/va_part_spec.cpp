@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <complex>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -78,7 +79,8 @@ uint32_t phase_offset(float cycles) {
 ///   an offset to (the warper's sine times its depth) and sync restarts (part way into the step its master wraps in).
 /// - Band limited, every step from one sample's read phase to the next is tested for each of the core's edges, and a
 ///   crossing's polyBLEP put on the samples either side; so is a sync's restart, sized by the wave where it restarted
-///   less where it had got to.
+///   less where it had got to. A restart's step is two runs of the phase, up to where it had got to and on from 0,
+///   each tested for edges at their places in time.
 /// - One sample late: the block's output is the sample held from the last block, then all but the last of this one,
 ///   each times its gain (and ring's multiplier), and this one's last is held for the next.
 template <class C>
@@ -147,8 +149,20 @@ void reference_pair(std::span<int64_t> out, const OscillatorSetup* setup, const 
 			state.phase = into;
 			read = into;
 			if (setup->band_limit) {
+				// Over the step it runs on from `previous` to where it had got to, `fraction` of a sample before
+				// this one, restarts there from 0, and runs on to `into`. Each edge it crosses before the restart
+				// is that much earlier again, by its distance from got_to; one after it is its distance from `into`
+				// before this sample. (An edge at 0 is in the restart's jump: the wave at 0 is the value after it)
 				const uint32_t got_to = previous + (increment - into);
 				blep(k, fraction, wave<C>(coeffs, 0u) - wave<C>(coeffs, got_to));
+				for (const analog::Edge& edge : C::edges(coeffs)) {
+					if (edge.phase - previous - 1u < got_to - previous) { // in (previous, got_to]
+						blep(k, fraction + (static_cast<double>(got_to - edge.phase) / increment), edge.jump);
+					}
+					if (edge.phase - 1u < into) { // in (0, into]
+						blep(k, static_cast<double>(into - edge.phase) / increment, edge.jump);
+					}
+				}
 			}
 		}
 		else {
@@ -224,6 +238,8 @@ struct Scenario {
 	bool deep = false;      ///< Deep FM from a fast warper: the phase runs backwards, and by more than band limiting
 	                        ///< can bound (then it tests every step)
 	bool fast = false;      ///< Oscillator 1 high: a sync master on it wraps several times in 8 samples
+	bool early = false;     ///< Oscillator 1's second edge soon after 0: a square's narrowest pulse, a saw's second
+	                        ///< jump furthest in
 	bool switching = false; ///< Each warper off in some blocks
 	bool silencing = false; ///< Each oscillator silent in some blocks, its warper moving on unheard
 };
@@ -302,6 +318,9 @@ void each_block(const Scenario& scenario, Units& units, F&& block) {
 		if (scenario.fast) {
 			// From a wrap every 6 samples to one nearly every other
 			setup1.increment = 0x2A000000u + (static_cast<uint32_t>(b) * 0x00300000u);
+		}
+		if (scenario.early) {
+			setup1.params.timbre = scenario.models[0] == Model::SQUARE ? ramp(-1.f, -1.f) : ramp(1.f, 1.f);
 		}
 		if (scenario.silencing) {
 			if ((b / 17) % 3 == 1) {
@@ -432,6 +451,141 @@ double synced_period_error(float ratio) {
 	return static_cast<double>(worst) / static_cast<double>(largest);
 }
 
+/// Oscillator @p model with controls @p params at @p increment, band limited, from phase 0, for @p total samples in
+/// blocks of random lengths (1 to the most the engine takes): under a sync warper at @p ratio, also from phase 0, or on
+/// its own if @p ratio is 0. Adds to @p restarts_first the number of blocks whose first sample a restart lands in
+std::vector<int32_t> play(Model model, const BlockParams& params, uint32_t increment, float ratio, int total,
+                          int* restarts_first = nullptr) {
+	UnitState osc = UnitState::starting_at(0);
+	UnitState warp = UnitState::starting_at(0);
+	const OscillatorSetup setup{
+	    .model = model,
+	    .increment = increment,
+	    .params = params,
+	    .gain = {.start = 0x1p30f, .end = 0x1p30f},
+	    .band_limit = true,
+	    .state = &osc,
+	};
+	const std::array<WarperSetup, 2> warpers{
+	    WarperSetup{.type = ratio > 0.f ? WarpType::SYNC : WarpType::OFF,
+	                .params = {.timbre = {ratio, ratio}, .colour = {0, 0}, .shape = {0, 0}},
+	                .state = &warp},
+	    WarperSetup{}};
+	std::vector<int32_t> out;
+	std::vector<int32_t> block(analog::kMaxBlock + 4);
+	uint32_t random = 5;
+	for (int done = 0; done < total;) {
+		random = (random * 1664525u) + 1013904223u;
+		const int n = std::min(1 + static_cast<int>((random >> 8) % analog::kMaxBlock), total - done);
+		// The master reads sample s at (s + 1) · increment: a wrap in the block's first sample if that's below it
+		if (restarts_first != nullptr && static_cast<uint32_t>(done + 1) * increment < increment) {
+			(*restarts_first)++;
+		}
+		render({&setup, nullptr}, warpers, n, block);
+		out.insert(out.end(), block.begin(), block.begin() + n);
+		done += n;
+	}
+	return out;
+}
+
+/// The most two renders differ by, in Q31 steps
+int64_t most_apart(const std::vector<int32_t>& a, const std::vector<int32_t>& b) {
+	int64_t worst = 0;
+	for (size_t i = 0; i < std::min(a.size(), b.size()); i++) {
+		worst = std::max(worst, std::abs(static_cast<int64_t>(a[i]) - static_cast<int64_t>(b[i])));
+	}
+	return worst;
+}
+
+/// Oscillator @p model (controls @p params) synced in phase at whole-number @p ratio, against the same oscillator on
+/// its own at @p ratio times the pitch, the most they differ by. Every restart then lands where the free oscillator
+/// would wrap anyway, so the two are the same wave: band limited the same, but for rounding
+int64_t synced_against_free(Model model, const BlockParams& params, uint32_t increment, int ratio,
+                            int* restarts_first = nullptr) {
+	constexpr int kTotal = 20000;
+	const std::vector<int32_t> synced =
+	    play(model, params, increment, static_cast<float>(ratio), kTotal, restarts_first);
+	const std::vector<int32_t> free = play(model, params, increment * static_cast<uint32_t>(ratio), 0.f, kTotal);
+	const int64_t worst = most_apart(synced, free);
+	if (std::getenv("VA_SPEC_WORST") != nullptr) {
+		std::fprintf(stderr, "synced against free: model %d ratio %d increment %08x: %lld\n", static_cast<int>(model),
+		             ratio, increment, static_cast<long long>(worst));
+	}
+	return worst;
+}
+
+/// In place, the discrete Fourier transform of @p x, its length a power of 2 (radix 2, decimation in time)
+void fourier(std::vector<std::complex<double>>& x) {
+	const size_t n = x.size();
+	for (size_t i = 1, j = 0; i < n; i++) {
+		size_t bit = n >> 1;
+		for (; (j & bit) != 0; bit >>= 1) {
+			j ^= bit;
+		}
+		j ^= bit;
+		if (i < j) {
+			std::swap(x[i], x[j]);
+		}
+	}
+	for (size_t length = 2; length <= n; length <<= 1) {
+		const std::complex<double> turn = std::polar(1., -2. * M_PI / static_cast<double>(length));
+		for (size_t start = 0; start < n; start += length) {
+			std::complex<double> w = 1.;
+			for (size_t k = 0; k < length / 2; k++) {
+				const std::complex<double> a = x[start + k];
+				const std::complex<double> b = x[start + k + (length / 2)] * w;
+				x[start + k] = a + b;
+				x[start + k + (length / 2)] = a - b;
+				w *= turn;
+			}
+		}
+	}
+}
+
+/// How much of a render's power isn't at a harmonic of @p increment's pitch, in dB: aliasing, folded back from above
+/// Nyquist to between the harmonics (the pitch is chosen so that its period isn't a whole number of samples, which
+/// would land the aliases on harmonics). Over 2^16 samples after the first 4096, Blackman-Harris windowed (its side
+/// lobes are 92 dB down), the 8 bins either side of each harmonic counted as it
+double inharmonic_db(const std::vector<int32_t>& render, uint32_t increment) {
+	constexpr size_t kN = size_t{1} << 16;
+	constexpr size_t kSkip = 4096;
+	std::vector<std::complex<double>> x(kN);
+	for (size_t i = 0; i < kN; i++) {
+		const double phase = 2. * M_PI * static_cast<double>(i) / static_cast<double>(kN);
+		const double window =
+		    0.35875 - (0.48829 * std::cos(phase)) + (0.14128 * std::cos(2 * phase)) - (0.01168 * std::cos(3 * phase));
+		x[i] = static_cast<double>(render[kSkip + i]) * window;
+	}
+	fourier(x);
+	const double per_harmonic = static_cast<double>(increment) * 0x1p-32 * static_cast<double>(kN); // in bins
+	double total = 0;
+	double between = 0;
+	for (size_t bin = 1; bin < kN / 2; bin++) {
+		const double power = std::norm(x[bin]);
+		total += power;
+		const double harmonic = std::round(static_cast<double>(bin) / per_harmonic) * per_harmonic;
+		if (std::abs(static_cast<double>(bin) - harmonic) > 8.) {
+			between += power;
+		}
+	}
+	return 10. * std::log10(between / total);
+}
+
+/// inharmonic_db() of a saw synced at @p ratio of a master whose period is about 100.4 samples, or with @p ratio 0,
+/// a saw on its own at @p multiple times the master's pitch: the band limiting's own aliasing, for a synced saw whose
+/// every restart is near one of its own wraps, which then drops as often as that
+double synced_aliasing_db(float ratio, uint32_t multiple = 1) {
+	constexpr uint32_t kIncrement = 42782000u; // 100.39 samples a period
+	const std::vector<int32_t> out = play(Model::SAW, {.timbre = {0, 0}, .colour = {0, 0}, .shape = {0, 0}},
+	                                      ratio > 0.f ? kIncrement : kIncrement * multiple, ratio, 4096 + (1 << 16));
+	const double db = inharmonic_db(out, kIncrement);
+	if (std::getenv("VA_SPEC_WORST") != nullptr) {
+		std::fprintf(stderr, "aliasing at ratio %g (free at %u times): %.1f dB\n", static_cast<double>(ratio), multiple,
+		             db);
+	}
+	return db;
+}
+
 /// Whether adding a part to an output that has something in it gives what was there plus the part overwriting it
 bool adds_to_its_output(const Scenario& scenario) {
 	Units overwriting;
@@ -557,6 +711,28 @@ bool crossings_match() {
 constexpr std::array kModels{Model::SINE, Model::SAW, Model::SQUARE};
 constexpr std::array kWarps{WarpType::OFF, WarpType::FM, WarpType::SYNC, WarpType::RING};
 
+/// For synced_against_free(): masters about 56.3 samples a period (its restarts land part way into their samples, the
+/// rounding either way), exactly 64 (on a sample: the phase gets to exactly where the edge is) and 5.3 (fast). Each
+/// with few enough bits that its multiples are exact as floats, as the engine works out a ratio's increment in float
+constexpr uint32_t kSyncOdd = 0x01234500u;
+constexpr uint32_t kSyncExact = 1u << 26;
+constexpr uint32_t kSyncFast = 0x30000000u;
+
+/// Oscillators to sync: one edge (a saw), two (a saw's second jump from timbre; a square's rise and fall), none (a
+/// sine: only the restart's own jump). A pulse 0.05 of a cycle wide, and a saw's second jump 0.1 into its cycle, have
+/// an edge so soon after 0 that at the fast master's pitch the phase can cross it in the restart's step after the
+/// restart
+const std::array<std::pair<Model, BlockParams>, 8> kSyncedOscillators{{
+    {Model::SAW, {.timbre = {0, 0}, .colour = {0, 0}, .shape = {0, 0}}},
+    {Model::SAW, {.timbre = {0.3f, 0.3f}, .colour = {0, 0}, .shape = {0.5f, 0.5f}}},
+    {Model::SAW, {.timbre = {1.f, 1.f}, .colour = {0, 0}, .shape = {0, 0}}},
+    {Model::SQUARE, {.timbre = {0, 0}, .colour = {0, 0}, .shape = {0, 0}}},
+    {Model::SQUARE, {.timbre = {-0.4f, -0.4f}, .colour = {0.3f, 0.3f}, .shape = {0, 0}}},
+    {Model::SQUARE, {.timbre = {-1.f, -1.f}, .colour = {0, 0}, .shape = {0, 0}}},
+    {Model::SINE, {.timbre = {0, 0}, .colour = {0, 0}, .shape = {0, 0}}},
+    {Model::SINE, {.timbre = {0, 0}, .colour = {0.6f, 0.6f}, .shape = {0.7f, 0.7f}}},
+}};
+
 } // namespace
 
 // clang-format off
@@ -638,6 +814,40 @@ describe va_part("Virtual analog part", $ {
 				expect(synced_period_error(ratio)).to_be_less_than(1e-3);
 			}
 		});
+		// Two oracles that don't go through reference_pair(): at a whole-number ratio in phase every restart lands where
+		// the oscillator would have wrapped anyway, so synced it must be the oscillator on its own. A restart's step then
+		// holds an edge right by the restart, before it, at it or after it, as the rounding falls; with a period of
+		// exactly 64 samples, exactly at the point the phase had got to
+		it("at ratio 1 in phase, is the oscillator on its own", _ {
+			int restarts_first = 0;
+			for (const auto& [model, params] : kSyncedOscillators) {
+				for (const uint32_t increment : {kSyncOdd, kSyncExact, kSyncFast}) {
+					expect(synced_against_free(model, params, increment, 1, &restarts_first)).to_be_less_than(kRounding);
+				}
+			}
+			expect(restarts_first).to_be_greater_than(0); // (some of them in a block's first sample)
+		});
+		it("at ratios 2 and 3 in phase, is the oscillator on its own at that many times the pitch", _ {
+			int restarts_first = 0;
+			for (const auto& [model, params] : kSyncedOscillators) {
+				for (const int ratio : {2, 3}) {
+					for (const uint32_t increment : {kSyncOdd, kSyncExact}) {
+						expect(synced_against_free(model, params, increment, ratio, &restarts_first))
+						    .to_be_less_than(kRounding);
+					}
+				}
+				// A master above an eighth of the sample rate: restarts every few samples, several in a vector
+				expect(synced_against_free(model, params, kSyncFast / 2, 2, &restarts_first)).to_be_less_than(kRounding);
+			}
+			expect(restarts_first).to_be_greater_than(0);
+		});
+		it("aliases no more than a free saw, its restarts just after or just before its own wraps", _ {
+			// Near 2 and 3, just after the oscillator's own wraps (which went uncorrected) and just before
+			for (const float ratio : {2.001f, 1.999f, 3.0004f, 2.9996f}) {
+				const auto multiple = static_cast<uint32_t>(std::lround(ratio));
+				expect(synced_aliasing_db(ratio)).to_be_less_than(synced_aliasing_db(0.f, multiple) + 1.);
+			}
+		});
 		it("restarts under a master that wraps several times in 8 samples", _ {
 			for (const Model model : kModels) {
 				expect(worst_difference({.models = {model, model}, .warps = {WarpType::SYNC, WarpType::SYNC},
@@ -645,6 +855,10 @@ describe va_part("Virtual analog part", $ {
 				    .to_be_less_than(kRounding);
 				expect(worst_difference({.models = {model, model}, .warps = {WarpType::SYNC, WarpType::SYNC},
 				                         .shaped = true, .fast = true}))
+				    .to_be_less_than(kRounding);
+				// An edge so soon after 0 that the phase crosses it in a restart's step, after the restart
+				expect(worst_difference({.models = {model, model}, .warps = {WarpType::SYNC, WarpType::SYNC},
+				                         .fast = true, .early = true}))
 				    .to_be_less_than(kRounding);
 			}
 		});

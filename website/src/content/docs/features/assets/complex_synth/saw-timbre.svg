@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 748 136" width="748" height="136" role="img" aria-label="Saw oscillator at Timbre -25, 0 and +25">
+<title>Saw oscillator at Timbre -25, 0 and +25</title>
+<style>:root{--bg:#fcfcfb;--ink:#0b0b0b;--rule:#d6d5cf;--zero:#a3a29b;--wave:#2a78d6}@media (prefers-color-scheme:dark){:root{--bg:#1a1a19;--ink:#f0efec;--rule:#3a3936;--zero:#6b6a64;--wave:#3987e5}}</style>
+<rect width="100%" height="100%" rx="8" fill="var(--bg)"/>
+<text x="12.0" y="25.0" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" fill="var(--ink)">Timbre -25</text>
+<rect x="12.0" y="32.0" width="236" height="92" fill="none" stroke="var(--rule)" stroke-width="1"/>
+<line x1="12.0" y1="55.0" x2="248.0" y2="55.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="12.0" y1="101.0" x2="248.0" y2="101.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="90.7" y1="32.0" x2="90.7" y2="124.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="169.3" y1="32.0" x2="169.3" y2="124.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="12.0" y1="78.0" x2="248.0" y2="78.0" stroke="var(--zero)" stroke-width="1"/>
+<polyline points="12.00,88.35 12.31,114.13 13.23,113.82 19.38,111.80 19.69,109.63 20.00,90.38 20.31,85.62 90.46,62.57 91.08,114.13 98.15,111.80 98.46,109.63 98.77,90.38 99.08,85.62 169.23,62.57 169.85,114.13 176.92,111.80 177.23,109.63 177.54,90.38 177.85,85.62 248.00,62.57" fill="none" stroke="var(--wave)" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="256.0" y="25.0" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" fill="var(--ink)">Timbre 0</text>
+<rect x="256.0" y="32.0" width="236" height="92" fill="none" stroke="var(--rule)" stroke-width="1"/>
+<line x1="256.0" y1="55.0" x2="492.0" y2="55.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="256.0" y1="101.0" x2="492.0" y2="101.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="334.7" y1="32.0" x2="334.7" y2="124.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="413.3" y1="32.0" x2="413.3" y2="124.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="256.0" y1="78.0" x2="492.0" y2="78.0" stroke="var(--zero)" stroke-width="1"/>
+<polyline points="256.00,78.00 256.31,100.82 334.46,55.18 335.08,100.82 413.23,55.18 413.85,100.82 492.00,55.18" fill="none" stroke="var(--wave)" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="500.0" y="25.0" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" fill="var(--ink)">Timbre +25</text>
+<rect x="500.0" y="32.0" width="236" height="92" fill="none" stroke="var(--rule)" stroke-width="1"/>
+<line x1="500.0" y1="55.0" x2="736.0" y2="55.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="500.0" y1="101.0" x2="736.0" y2="101.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="578.7" y1="32.0" x2="578.7" y2="124.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="657.3" y1="32.0" x2="657.3" y2="124.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="500.0" y1="78.0" x2="736.0" y2="78.0" stroke="var(--zero)" stroke-width="1"/>
+<polyline points="500.00,70.96 500.31,88.35 507.38,83.61 507.69,84.81 508.00,97.62 508.31,100.58 578.46,53.58 579.08,88.35 586.15,83.61 586.46,84.81 586.77,97.62 587.08,100.58 657.23,53.58 657.85,88.35 664.92,83.61 665.23,84.81 665.54,97.62 665.85,100.58 736.00,53.58" fill="none" stroke="var(--wave)" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

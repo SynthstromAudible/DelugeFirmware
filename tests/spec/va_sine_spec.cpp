@@ -148,7 +148,7 @@ describe va_sine("Virtual analog sine cores", $ {
 
 	it("keep their level as colour moves: exactly with no feedback, near enough with it", _ {
 		const double plain = rms(render<analog::SineCore>(0.f, 0.f));
-		for (const float colour : {0.3f, 1.f, -0.7f}) {
+		for (const float colour : {0.3f, 0.7f, 1.f}) {
 			expect(rms(render<analog::SineCore>(colour, 0.f)) / plain).to_be_between(0.999, 1.001);
 		}
 		for (const float beta : {0.5f, 1.f}) {
@@ -178,6 +178,20 @@ describe va_sine("Virtual analog sine cores", $ {
 				expect(20. * std::log10((harmonic(coloured, n) / fundamental) + 1e-12)).to_be_less_than(-43.);
 			}
 		}
+	});
+
+	it("take colour one way: the plain sine below 0, not a mirror of above it, and full colour past 1", _ {
+		const auto plain = render<analog::SineCore>(0.f, 0.f);
+		for (const float below : {-0.3f, -1.f, -2.f}) {
+			expect(worst_difference(render<analog::SineCore>(below, 0.f), plain)).to_equal(0.0);
+			expect(worst_difference(render<analog::SineCore>(below, 0.6f), render<analog::SineCore>(0.f, 0.6f)))
+			    .to_equal(0.0);
+		}
+		expect(worst_difference(render<analog::SineCore>(2.f, 0.f), render<analog::SineCore>(1.f, 0.f))).to_equal(0.0);
+		// (And it does move between: halfway is neither end)
+		expect(worst_difference(render<analog::SineCore>(0.5f, 0.f), plain)).to_be_greater_than(0.05);
+		expect(worst_difference(render<analog::SineCore>(0.5f, 0.f), render<analog::SineCore>(1.f, 0.f)))
+		    .to_be_greater_than(0.05);
 	});
 
 	it("leave colour to the warp in the warpers' core", _ {

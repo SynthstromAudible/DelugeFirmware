@@ -45,6 +45,19 @@ inline constexpr float kFullShape = 2.f * 5931642.f;
 /// What a shape param's final value is multiplied by, to go 0 to 1 across its menu
 inline constexpr float kShapeScale = 1.f / kFullShape;
 
+/// A modulator level param's final value at its menu's top (50). A volume param's: (level / 25)² · 2^25, the square
+/// worked out in integers (getFinalParameterValueVolume()), which leaves it 12288 short of 2^27
+inline constexpr float kFullLevel = 134205440.f;
+
+/// What a modulator level param's final value is multiplied by for its warper's colour, by the warp it's set to:
+/// - FM (and sync, which doesn't read it): the FM mode's modulator swings the phase ±level / 2^25 cycles, and colour
+///   is that over FmWarp::kMaxDepth, so 0 to 2 across the menu, the same swing as that mode's
+/// - ring: colour is the depth, which RingWarp takes no further than 1: 0 to 1 across the menu, the same square law,
+///   full exactly at its top, and past it (patched there) still full
+constexpr float warperLevelScale(AnalogWarpType type) {
+	return type == AnalogWarpType::RING ? 1.f / kFullLevel : 0x1p-26f;
+}
+
 /// Where a voice's final values of the params the engine reads are. Each is the first of a run: one for each unit, and
 /// for `oscillators` and `shapes` two params' runs, one after the other
 struct ParamRows {
@@ -80,7 +93,8 @@ struct ParamRows {
 
 	// Pulse width's and wave index's final values are hybrid params', ±2^30 at their menus' ends. In this mode their
 	// menus are the bipolar timbre and colour (osc::PulseWidth, osc::source::WaveIndex), so −1 to 1 with 0 in the
-	// middle: where a pulse width or wave index of 0, the usual, lands
+	// middle: where a pulse width or wave index of 0, the usual, lands. (A sine's colour menu is the upper half, so 0
+	// to 1: SineCore takes what's below as 0)
 	const Argon<float> oscillatorsNow = Argon<int32_t>::Load(values.oscillators).ConvertTo<float, 30>();
 	const auto oscillatorRamps = ramps(last.oscillators, oscillatorsNow);
 	storeRamps(oscillatorRamps[0], oscillators[0].params.timbre, oscillators[1].params.timbre);
@@ -95,9 +109,8 @@ struct ParamRows {
 	storeRamps(shapeRamps[0], warpers[0].params.shape, warpers[1].params.shape);
 	storeRamps(shapeRamps[1], oscillators[0].params.shape, oscillators[1].params.shape);
 
-	// A warper's timbre is its ratio times its pitch's patching (a factor, 2^24 for none), and its colour its level:
-	// the FM mode's modulator swings the phase ±level / 2^25 cycles, and colour is that over FmWarp::kMaxDepth. Both
-	// are in the block's scales
+	// A warper's timbre is its ratio times its pitch's patching (a factor, 2^24 for none), and its colour its level
+	// (warperLevelScale()). Both are in the block's scales
 	const Argon<int32_t> warperValues{ArgonHalf<int32_t>::Load(values.warperPitches),
 	                                  ArgonHalf<int32_t>::Load(values.warperLevels)};
 	const Argon<float> warpersNow = warperValues.ConvertTo<float>() * Argon<float>::Load(block.warperScales.data());

@@ -31,7 +31,7 @@ namespace deluge::dsp::fixed::analog {
 /// The oscillator runs its own ramp, restarted `fraction` of a sample before the sample each wrap lands in (so that
 /// sample's read that far past 0): where it's read is its ramp less a correction that changes at each restart. So it
 /// costs a subtraction a vector, and a select in the vector a restart lands in. Between restarts each stretch is a
-/// ramp, band limited as any ramp is, plus a polyBLEP for each restart.
+/// ramp, band limited as any ramp is, plus a polyBLEP for each restart and for each edge crossed in a restart's step.
 class SyncedPhase {
 public:
 	/// @param master The master's state before the block (only its phase is read)
@@ -90,13 +90,21 @@ public:
 	/// Where its last sample was read, restarts and all: its running phase carries on from there
 	static uint32_t phase_after(uint32_t /*ramp_end*/, uint32_t last_read) { return last_read; }
 
-	/// The corrections, as band_limit_ramp_to(): each stretch between restarts as a ramp of its own (its first step,
-	/// the restart's, has no edge to test), and a polyBLEP for each restart, the core where it restarted less where it
-	/// had got to
+	/// The corrections, as band_limit_ramp()'s: each stretch between restarts as a ramp of its own, and the restart's
+	/// step on its own. In that step the phase runs on from where the sample before was read to where it had got to
+	/// when the master wrapped, then restarts from 0 and runs to where the sample's read. Each edge crossed either side
+	/// of the restart gets its polyBLEP at its own place in the step, and the restart one of its own, the core where it
+	/// restarted less where it had got to. (An edge just before a restart is the usual case at a whole-number ratio:
+	/// the oscillator's own wrap, which the restart's jump alone would leave uncorrected, or, landing exactly on it,
+	/// make zero)
 	template <OscillatorCore C>
 	void band_limit(driver_internal::Corrections& to, int32_t n, uint32_t previous, uint32_t phase, uint32_t increment,
 	                const typename C::Coeffs& coeffs) const {
 		const EdgeList edges = C::edges(coeffs);
+		// For an edge's place in a restart's step (only a core with edges has any: GCC doesn't see that a smooth one's
+		// list is empty)
+		const float per_increment =
+		    !kSmoothCore<C> && count_ > 0 && increment != 0 ? 1.f / static_cast<float>(increment) : 0.f;
 		int32_t from = 0;                // the stretch starts at this sample,
 		uint32_t before = phase;         // its ramp from this phase before it,
 		uint32_t read_before = previous; // and the sample before it was read here
@@ -114,9 +122,26 @@ public:
 			const uint32_t got_to = last_read + (increment - restart.into);
 			Argon<float> v = C::evaluate(coeffs, Lanes<>{Argon<uint32_t>{got_to, 0u, 0u, 0u}});
 			to.blep(restart.sample - 1, restart.fraction, v.GetLane<1>() - v.GetLane<0>());
+			// Each edge the step crosses: in (last_read, got_to] before the restart, or in (0, into] after it (one at 0
+			// is in the restart's jump, as the core at 0 has the value after it). Its polyBLEP goes where the phase
+			// passed it: as far before the sample as the phase the sample is read at is past it, got_to − edge + into
+			// before the restart (the phase the sample would have been read at, unrestarted), into − edge after
+			if constexpr (!kSmoothCore<C>) {
+				for (const Edge& edge : edges) {
+					const uint32_t ahead = got_to - edge.phase;
+					if (ahead < got_to - last_read) {
+						to.blep(restart.sample - 1, static_cast<float>(ahead + restart.into) * per_increment,
+						        edge.jump);
+					}
+					const uint32_t after = restart.into - edge.phase;
+					if (after < restart.into) {
+						to.blep(restart.sample - 1, static_cast<float>(after) * per_increment, edge.jump);
+					}
+				}
+			}
 			from = restart.sample;
 			before = restart.into - increment;
-			read_before = restart.into; // (its first step is then nothing: no edge tested in the restart's step)
+			read_before = restart.into; // (the stretch's first step, the restart's, is then nothing: done here)
 		}
 		stretch(n);
 	}
