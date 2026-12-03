@@ -24,7 +24,7 @@
 
 /// @file
 /// @brief fp::OwnedPool: a voice pool with its storage inside it, for specs and bench cases that hold a pool of a
-/// fixed capacity. An instrument allocates its pools' storage instead, sized by its polyphony.
+/// fixed polyphony. An instrument allocates its pools' storage instead, sized by its polyphony.
 namespace deluge::synth::fp {
 
 namespace detail {
@@ -35,18 +35,18 @@ struct PoolStorage {
 };
 } // namespace detail
 
-/// @brief A VoicePool of kCapacity parts over its own storage.
-template <class Chain, std::size_t kCapacity, std::size_t kMaxBlock = 128>
-class OwnedPool : private detail::PoolStorage<VoicePool<Chain, kMaxBlock>::storage_bytes(kCapacity),
+/// @brief A VoicePool of kPolyphony over its own storage.
+template <class Chain, std::size_t kPolyphony, std::size_t kMaxBlock = 128>
+class OwnedPool : private detail::PoolStorage<VoicePool<Chain, kMaxBlock>::storage_bytes(kPolyphony),
                                               VoicePool<Chain, kMaxBlock>::kStorageAlign>,
                   public VoicePool<Chain, kMaxBlock> {
-	using Storage = detail::PoolStorage<VoicePool<Chain, kMaxBlock>::storage_bytes(kCapacity),
+	using Storage = detail::PoolStorage<VoicePool<Chain, kMaxBlock>::storage_bytes(kPolyphony),
 	                                    VoicePool<Chain, kMaxBlock>::kStorageAlign>;
 
 public:
 	/// @brief An empty pool; @p costs are its chain's cycles per sample per bank width.
 	explicit OwnedPool(CostTable costs = {})
-	    : VoicePool<Chain, kMaxBlock>{std::span<std::byte>{Storage::pool_storage}, kCapacity, costs} {}
+	    : VoicePool<Chain, kMaxBlock>{std::span<std::byte>{Storage::pool_storage}, kPolyphony, costs} {}
 };
 
 } // namespace deluge::synth::fp

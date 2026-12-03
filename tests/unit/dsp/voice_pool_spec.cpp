@@ -68,11 +68,11 @@ struct Harness : pool_harness::Harness<Pool, kBlock> {
 	Harness() : pool_harness::Harness<Pool, kBlock>{kShared, fake_controls} {}
 };
 
-/// A pool over heap storage of a given capacity.
+/// A pool over heap storage of a given polyphony.
 struct HeapPool {
 	using Pool = VoicePool<pool_fake::Chain, kBlock>;
-	explicit HeapPool(std::size_t capacity)
-	    : bytes(Pool::storage_bytes(capacity) + Pool::kStorageAlign), pool{aligned(bytes), capacity} {}
+	explicit HeapPool(std::size_t polyphony)
+	    : bytes(Pool::storage_bytes(polyphony) + Pool::kStorageAlign), pool{aligned(bytes), polyphony} {}
 	static std::span<std::byte> aligned(std::vector<std::byte>& b) {
 		void* p = b.data();
 		std::size_t space = b.size();
@@ -304,7 +304,7 @@ describe voice_pool_spec_body("float voice pool", ${
 			expect(h.pool.shapes() == shapes_for(1)).to_equal(true);
 			expect(h.mismatches).to_equal(std::size_t{0});
 		});
-		it("steals the oldest released voice first, fades it one block and admits the new note after", _ {
+		it("steals the oldest released voice first and fades it one block in a slot of its own, the new note starting", _ {
 			Harness h;
 			uint32_t order = 1;
 			std::vector<Pool::VoiceId> voices;
@@ -317,11 +317,11 @@ describe voice_pool_spec_body("float voice pool", ${
 			bool five_leaving = false;
 			h.pool.for_each_part([&](std::size_t, const Pool::Part& p) { if (p.voice == voices[5]) { five_leaving = p.leaving; } });
 			expect(five_leaving).to_equal(true);
-			h.block(); // voice 5 fades over this block; the new note waits
+			h.block(); // voice 5 fades over this block; the new note starts
 			bool late_live = false;
 			h.pool.for_each_part([&](std::size_t, const Pool::Part& p) { if (p.voice == late) { late_live = true; } });
-			expect(late_live).to_equal(false);
-			h.block(); // voice 5 retired, the new note admitted at this edge
+			expect(late_live).to_equal(true);
+			h.block(); // voice 5 retired at this edge
 			late_live = false;
 			bool five_live = false;
 			h.pool.for_each_part([&](std::size_t, const Pool::Part& p) {
@@ -374,7 +374,7 @@ describe voice_pool_spec_body("float voice pool", ${
 			expect(h.mismatches).to_equal(std::size_t{0});
 		});
 	});
-	context("capacity", _ {
+	context("polyphony and fade slots", _ {
 		it("plays the same over storage of its own as in an owned pool", _ {
 			Pool owned;
 			HeapPool heap{16};
@@ -400,7 +400,7 @@ describe voice_pool_spec_body("float voice pool", ${
 			expect(owned.live_parts()).to_be_greater_than(std::size_t{4});
 			expect(differ).to_equal(std::size_t{0});
 		});
-		it("steals at its own capacity", _ {
+		it("steals at its own polyphony", _ {
 			HeapPool heap{3};
 			heap.pool.set_shared(kShared);
 			const auto first = heap.pool.note_on({.note = 60.f}, 1);
@@ -415,15 +415,59 @@ describe voice_pool_spec_body("float voice pool", ${
 					expect(p.voice).to_equal(first);
 				}
 			});
-			expect(heap.pool.capacity()).to_equal(std::size_t{3});
+			expect(heap.pool.polyphony()).to_equal(std::size_t{3});
+			expect(heap.pool.capacity()).to_equal(std::size_t{3} + kFadeSlots);
 			expect(leaving).to_equal(std::size_t{1});
 		});
-		it("needs more storage for more parts, and no Poly4 bank for one or two", _ {
+		it("needs more storage for more polyphony", _ {
 			using Heap = HeapPool::Pool;
 			expect(Heap::storage_bytes(4)).to_be_less_than(Heap::storage_bytes(8));
-			// 2 → 3 parts adds a Poly4 bank; 3 → 4 adds only the fourth part's records.
-			expect(Heap::storage_bytes(3) - Heap::storage_bytes(2))
-			    .to_be_greater_than(Heap::storage_bytes(4) - Heap::storage_bytes(3));
+			expect(Heap::storage_bytes(1)).to_be_less_than(Heap::storage_bytes(2));
+		});
+		it("starts a stealing note at its own edge while the stolen part fades", _ {
+			HeapPool heap{2};
+			heap.pool.set_shared(kShared);
+			const auto first = heap.pool.note_on({.note = 60.f}, 1);
+			std::ignore = heap.pool.note_on({.note = 62.f}, 2);
+			heap.pool.render(kBlock, fake_controls);
+			const auto third = heap.pool.note_on({.note = 64.f, .offset = 5}, 3);
+			heap.pool.render(kBlock, fake_controls);
+			expect(heap.pool.live_parts()).to_equal(std::size_t{3});
+			std::size_t leaving = 0;
+			bool third_live = false;
+			heap.pool.for_each_part([&](std::size_t, const HeapPool::Pool::Part& p) {
+				leaving += p.leaving ? 1 : 0;
+				third_live = third_live || p.voice == third;
+				if (p.leaving) {
+					expect(p.voice).to_equal(first);
+				}
+			});
+			expect(leaving).to_equal(std::size_t{1});
+			expect(third_live).to_equal(true);
+			heap.pool.render(kBlock, fake_controls);
+			expect(heap.pool.live_parts()).to_equal(std::size_t{2});
+			expect(heap.pool.retired_voices().size()).to_equal(std::size_t{1});
+		});
+		it("starts a note a block late when every fade slot is taken", _ {
+			HeapPool heap{5};
+			heap.pool.set_shared(kShared);
+			for (uint32_t k = 0; k < 5; ++k) {
+				std::ignore = heap.pool.note_on({.note = 60.f + static_cast<f32>(k)}, k + 1);
+			}
+			heap.pool.render(kBlock, fake_controls);
+			std::array<uint32_t, 5> fresh{};
+			for (uint32_t k = 0; k < 5; ++k) {
+				fresh[k] = heap.pool.note_on({.note = 70.f + static_cast<f32>(k)}, k + 6); // each steals one
+			}
+			heap.pool.render(kBlock, fake_controls);
+			expect(heap.pool.live_parts()).to_equal(std::size_t{9}); // five fading, four started: the fifth waits
+			bool fifth_live = false;
+			heap.pool.for_each_part([&](std::size_t, const HeapPool::Pool::Part& p) { fifth_live = fifth_live || p.voice == fresh[4]; });
+			expect(fifth_live).to_equal(false);
+			heap.pool.render(kBlock, fake_controls);
+			expect(heap.pool.live_parts()).to_equal(std::size_t{5});
+			heap.pool.for_each_part([&](std::size_t, const HeapPool::Pool::Part& p) { fifth_live = fifth_live || p.voice == fresh[4]; });
+			expect(fifth_live).to_equal(true);
 		});
 	});
 	context("retired voices, one voice's fade and the stereo mix", _ {
@@ -477,9 +521,9 @@ describe voice_pool_spec_body("float voice pool", ${
 			}
 			std::array<uint32_t, 4> waiting{};
 			for (uint32_t k = 0; k < 4; ++k) {
-				waiting[k] = heap.pool.note_on({.note = 70.f + static_cast<f32>(k)}, k + 5);
+				waiting[k] = heap.pool.note_on({.note = 70.f + static_cast<f32>(k), .offset = kBlock + 8}, k + 5);
 			}
-			heap.pool.render(kBlock, fake_controls); // the fades render; the new notes wait for slots
+			heap.pool.render(kBlock, fake_controls); // the fades render; the new notes wait for their sample
 			for (uint32_t k = 0; k < 4; ++k) {
 				heap.pool.fade(waiting[k]); // dropped before they start
 			}
@@ -609,8 +653,9 @@ describe voice_pool_spec_body("float voice pool", ${
 				std::ignore = h.pool.note_on({.note = 60.f + static_cast<f32>(k)}, k + 1);
 			}
 			h.block();
-			const auto last = h.pool.note_on({.note = 40.f}, 17); // steals the oldest, which fades over this block
+			const auto last = h.pool.note_on({.note = 40.f}, 17); // steals the oldest, which fades in a slot of its own
 			h.block();
+			expect(h.pool.live_parts()).to_equal(std::size_t{17});
 			h.block();
 			expect(h.pool.retired_voices().size()).to_equal(std::size_t{1});
 			expect(h.pool.live_parts()).to_equal(std::size_t{16});

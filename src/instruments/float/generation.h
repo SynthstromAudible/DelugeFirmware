@@ -88,7 +88,7 @@ struct LayerRun {
 	std::variant<std::monostate, RowPool<Rows>...> pool{};
 	/// The pool's allocation. The generation that plays the pool last frees it: one whose layer is handed on does not.
 	void* memory = nullptr;
-	uint8_t polyphony = 0;  ///< The pool's capacity.
+	uint8_t polyphony = 0;  ///< The pool's polyphony.
 	bool handed_on = false; ///< A newer generation plays this pool: this one must not fade or free it.
 	bool inherited = false; ///< The pool came from the generation this one was built from (its `source`).
 	bool dirty = false;     ///< A param its Shared holds changed.
@@ -152,7 +152,7 @@ struct LayerRun {
 		std::visit(
 		    [&]<class P>(const P& p) {
 			    if constexpr (!std::same_as<P, std::monostate>) {
-				    std::array<uint32_t, kMaxPolyphony> seen{};
+				    std::array<uint32_t, kMaxPolyphony + synth::fp::kFadeSlots> seen{};
 				    std::size_t count = 0;
 				    p.pool->for_each_part([&](std::size_t /*slot*/, const auto& part) {
 					    if (std::find(seen.begin(), seen.begin() + count, part.voice) != seen.begin() + count
@@ -172,7 +172,7 @@ struct LayerRun {
 	/// @brief Every voice fades over the next block.
 	void fade_all() {
 		with_pool([](auto& p) {
-			std::array<uint32_t, kMaxPolyphony> voices{};
+			std::array<uint32_t, kMaxPolyphony + synth::fp::kFadeSlots> voices{};
 			std::size_t count = 0;
 			p.for_each_part([&](std::size_t /*slot*/, const auto& part) {
 				if (count < voices.size()

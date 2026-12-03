@@ -19,6 +19,7 @@
 
 #include "instruments/float/state.h"
 #include "plugin/events.h"
+#include "synth/pool/stage.h"
 
 #include <algorithm>
 #include <array>
@@ -59,10 +60,11 @@ struct Note {
 	}
 };
 
-/// @brief The sounding notes, at most kNotes (every voice of every layer); when full the oldest is taken over.
+/// @brief The sounding notes, at most kNotes (every voice of every layer, fading ones too); when full the oldest is
+/// taken over.
 class NoteMap {
 public:
-	static constexpr std::size_t kNotes = kMaxLayers * kMaxPolyphony;
+	static constexpr std::size_t kNotes = kMaxLayers * (kMaxPolyphony + synth::fp::kFadeSlots);
 
 	/// @brief A new note for @p on.
 	/// @param evicted Set to the live note taken over when the map was full (its live flag set), for the caller to

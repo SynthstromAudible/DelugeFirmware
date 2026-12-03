@@ -31,6 +31,10 @@
 /// packed banks, start it at note on, write its per-block controls and render it a block at a time.
 namespace deluge::synth::fp {
 
+/// @brief The slots a pool keeps beyond its polyphony for parts fading out, so a note that steals starts on its sample
+/// while the part it stole fades.
+inline constexpr std::size_t kFadeSlots = 4;
+
 /// @brief What a stage starts a part from.
 struct NoteOn {
 	dsp::f32 note = 60.f;      ///< MIDI note, fractional.

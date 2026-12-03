@@ -114,9 +114,11 @@ class VoicePool;
 /// **Fades.** A stolen, culled or choked part fades by its lane's gain ramp (GainRamp), falling to 0 over the pool's
 /// fade length from its sample, applied as its bank's block leaves it (only in a bank with a lane ramping), and retires
 /// at the edge after its ramp ends.
-/// **Capacity** is given at construction with the storage that holds the Poly4 banks and the parts' records
-/// (storage_bytes(capacity) bytes, aligned to kStorageAlign); the pool never allocates or frees it, so its owner sizes
-/// each pool by its polyphony and places it. A pool is neither copied nor moved: its spans point into its storage.
+/// **Polyphony** is given at construction with the storage that holds the Poly4 banks and the parts' records
+/// (storage_bytes(polyphony) bytes, aligned to kStorageAlign); the pool never allocates or frees it, so its owner sizes
+/// each pool and places it. It holds polyphony + kFadeSlots parts: a note steals while the parts that will sound
+/// exceed the polyphony, and the stolen part fades in a slot of its own. A pool is neither copied nor moved: its spans
+/// point into its storage.
 /// @tparam Stages The chain, first stage the generator.
 /// @tparam kMaxBlock The longest block, in samples.
 template <pool_stage... Stages, std::size_t kMaxBlock>
@@ -163,17 +165,20 @@ public:
 		Address at{};            ///< Its lane.
 	};
 
-	/// @return The bytes a pool of @p capacity parts needs.
-	[[nodiscard]] static constexpr std::size_t storage_bytes(std::size_t capacity) { return layout_for(capacity).end; }
+	/// @return The bytes a pool of @p polyphony needs.
+	[[nodiscard]] static constexpr std::size_t storage_bytes(std::size_t polyphony) {
+		return layout_for(polyphony + kFadeSlots).end;
+	}
 
-	/// @brief An empty pool of @p capacity parts over @p storage; @p costs are its chain's cycles per sample per bank
+	/// @brief An empty pool of @p polyphony over @p storage; @p costs are its chain's cycles per sample per bank
 	/// width.
-	/// @param storage At least storage_bytes(capacity) bytes aligned to kStorageAlign, outliving the pool.
-	VoicePool(std::span<std::byte> storage, std::size_t capacity, CostTable costs = {})
-	    : costs_{costs}, capacity_{capacity} {
-		assert(capacity >= 1);
-		assert(storage.size() >= storage_bytes(capacity));
+	/// @param storage At least storage_bytes(polyphony) bytes aligned to kStorageAlign, outliving the pool.
+	VoicePool(std::span<std::byte> storage, std::size_t polyphony, CostTable costs = {})
+	    : costs_{costs}, polyphony_{polyphony}, capacity_{polyphony + kFadeSlots} {
+		assert(polyphony >= 1);
+		assert(storage.size() >= storage_bytes(polyphony));
 		assert(reinterpret_cast<uintptr_t>(storage.data()) % kStorageAlign == 0); // NOLINT(*-reinterpret-cast)
+		const std::size_t capacity = capacity_;
 		const Layout l = layout_for(capacity);
 		poly4_ = place<Poly4Bank>(storage, l.banks, poly4_banks_for(capacity));
 		pending_ = place<Lane>(storage, l.pending, capacity);
@@ -196,7 +201,9 @@ public:
 	VoicePool& operator=(VoicePool&&) = delete;
 	~VoicePool() = default;
 
-	/// @return The most parts the pool holds.
+	/// @return The most parts that sound, fading ones aside.
+	[[nodiscard]] std::size_t polyphony() const { return polyphony_; }
+	/// @return The most parts the pool holds: its polyphony and kFadeSlots fading.
 	[[nodiscard]] std::size_t capacity() const { return capacity_; }
 	/// @brief The chain's cycles per sample per bank width, for a sound whose costs changed.
 	void set_costs(CostTable costs) { costs_ = costs; }
@@ -214,8 +221,8 @@ public:
 	/// @param order When the note started, across every sound.
 	/// @return The voice, for release.
 	VoiceId note_on(NoteOn on, uint32_t order) {
-		assert(on.unison_count >= 1 && on.unison_count <= capacity_);
-		while (committed_parts() + on.unison_count > capacity_) {
+		assert(on.unison_count >= 1 && on.unison_count <= polyphony_);
+		while (committed_parts() + on.unison_count > polyphony_) {
 			if (steal_one() == 0) {
 				break;
 			}
@@ -1119,7 +1126,8 @@ private:
 	}
 
 	CostTable costs_;
-	std::size_t capacity_;
+	std::size_t polyphony_;
+	std::size_t capacity_; ///< polyphony_ + kFadeSlots.
 	dsp::f32 fade_samples_ = static_cast<dsp::f32>(kMaxBlock);
 	Shared shared_{};
 	std::span<Part> parts_;
