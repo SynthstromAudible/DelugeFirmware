@@ -65,8 +65,8 @@ namespace bind = deluge::ui::scenes::bind;
 }
 
 /// @return The widest zoom, in ticks a column, for an arrangement @p length ticks long whose song counts ticks at
-///         @p tick_magnitude: the default zoom while the arrangement fits a screen of it; otherwise three squares a
-///         column doubled until a screen holds the arrangement, doubled once more short of the sequence limit.
+///         @p tick_magnitude: the default zoom while the arrangement fits a screen of it; otherwise a screen of 3 ticks
+///         a column (48 ticks) doubled until it holds the arrangement, doubled once more short of the sequence limit.
 [[nodiscard]] uint32_t widest_zoom(int32_t length, int32_t tick_magnitude) {
 	const uint32_t default_zoom = static_cast<uint32_t>(kDefaultArrangerZoom) << tick_magnitude;
 	const auto reach = static_cast<uint32_t>(length);

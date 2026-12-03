@@ -883,9 +883,7 @@ void StemExport::updateScrollPosition(StemExportType stemExportType, int32_t ind
 	}
 	else if (stemExportType == StemExportType::TRACK || stemExportType == StemExportType::MIXDOWN) {
 		// reset arranger view scrolling so we're back at the top left of the arrangement
-		currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT] = 0;
-		currentSong->persistentView.arrangementYScroll = indexNumber - kDisplayHeight;
-		arrangerView.repopulateOutputsOnScreen(false);
+		arrangerView.scroll_to_top_left(indexNumber - kDisplayHeight);
 	}
 	else if (stemExportType == StemExportType::DRUM) {
 		// reset clip view scrolling so we're back at the top left of the kit

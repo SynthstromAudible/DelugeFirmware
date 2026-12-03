@@ -86,6 +86,9 @@ public:
 	void modEncoderAction(int32_t whichModEncoder, int32_t offset) override;
 
 	void repopulateOutputsOnScreen(bool doRender = true);
+	/// @brief The arrangement scrolled to its start and vertically to @p y_scroll through the arrangement scroll's
+	///        host, the rows refilled even where the y scroll stays.
+	void scroll_to_top_left(int32_t y_scroll);
 	bool renderSidebar(uint32_t whichRows, RGB image[][kDisplayWidth + kSideBarWidth],
 	                   uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth]) override;
 	void drawMuteSquare(int32_t yDisplay, RGB thisImage[]);

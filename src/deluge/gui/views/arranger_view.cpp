@@ -555,6 +555,12 @@ void ArrangerView::focusRegained() {
 	}
 }
 
+void ArrangerView::scroll_to_top_left(int32_t y_scroll) {
+	deluge::gui::shell_host::set_arrangement_navigation(0, currentSong->persistentView.xZoom[NAVIGATION_ARRANGEMENT],
+	                                                    y_scroll);
+	repopulateOutputsOnScreen(false);
+}
+
 void ArrangerView::repopulateOutputsOnScreen(bool doRender) {
 	const auto rows = deluge::gui::shell_host::arrangement_rows().rows_on_screen();
 	for (int32_t y = 0; y < kDisplayHeight; ++y) {

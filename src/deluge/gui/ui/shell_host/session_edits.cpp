@@ -425,7 +425,8 @@ std::expected<ArrangementPlacement, EditRefusal> insert_into_arrangement(Clip& c
 	actionLogger.deleteAllLogs();
 	Output& output = *clip.output;
 	const int32_t row_scroll = currentSong->getOutputIndex(&output) - pressed_y;
-	currentSong->persistentView.arrangementYScroll = row_scroll;
+	shell_host::set_arrangement_navigation(currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT],
+	                                       currentSong->persistentView.xZoom[NAVIGATION_ARRANGEMENT], row_scroll);
 
 	const int32_t pressed_pos = arrangerView.getPosFromSquare(pressed_x);
 	const int32_t length = clip.loopLength();

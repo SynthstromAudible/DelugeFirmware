@@ -449,6 +449,25 @@ describe arrangement_rows("scenes/arranger ArrangementRows and ArrangementScroll
 		expect(rows.any_soloing()).to_be_true();
 	});
 
+	it("reaches the live position where a track records into the arrangement past the last instance's end", _ {
+		ArrangedSong song;
+		const bind::ArrangementRows& rows = shell_host::arrangement_rows();
+		song.outputs[1]->recordingInArrangement = true; // a track with no instances
+		{
+			const ArrangementPlaying playing{7 * song.loop}; // past the white instance's end at five loops
+			expect(rows.length()).to_equal(7 * song.loop);
+		}
+		{
+			const ArrangementPlaying playing{3 * song.loop}; // short of it: the instances' end stands
+			expect(rows.length()).to_equal(5 * song.loop);
+		}
+		song.outputs[1]->recordingInArrangement = false;
+		{
+			const ArrangementPlaying playing{7 * song.loop}; // no track records: the play position is not the end
+			expect(rows.length()).to_equal(5 * song.loop);
+		}
+	});
+
 	it("has no play position stopped, and the arrangement's while it plays", _ {
 		ArrangedSong song;
 		expect(shell_host::arrangement_rows().play_position().has_value()).to_be_false();
@@ -476,8 +495,8 @@ describe arrangement_rows_rehosted("scenes/arranger ArrangementRows over the son
 		ar::Rig rig{ar::SongKind::ARRANGED};
 		const bind::ArrangementRows& rows = shell_host::arrangement_rows();
 		expect(rows.length()).to_equal(13 * ar::bar()); // the empty instance at bar 12, a bar long
-		// Longer than a screen at the default zoom (1536 ticks): three squares a column (48) doubled until it holds the
-		// 4992 ticks (6144), doubled once more, over the 16 columns.
+		// Longer than a screen at the default zoom (1536 ticks): a 48-tick screen (3 ticks a column) doubled until it
+		// holds the 4992 ticks (6144), doubled once more, over the 16 columns.
 		expect(ar::bar()).to_equal(384);
 		expect(rows.max_zoom()).to_equal(768u);
 	});
