@@ -283,6 +283,38 @@ describe note_edit_seam_group("gui::ui::note_edit, the clip views' seam to the s
 		expect(InstrumentClipView::selected_row_y()).to_equal(uint8_t{2}); // the selection outlives the audition
 	});
 
+	it("keeps the selected row's target the row shown at its pad row across a scroll and a new row", _ {
+		RestoreSession restore;
+		deluge::ui::scenes::spec::UiModeGuard mode;
+		auto f = deluge::ui::scenes::spec::make_kit_song();
+		for (int32_t i = 0; i < 3; ++i) {
+			(void)deluge::ui::scenes::spec::add_drum<SoundDrum>(f);
+		}
+		f.clip->yScroll = 0; // the drums' rows from the bottom of the screen
+		setRootUILowLevel(&instrumentClipView);
+		const auto address_at = [&f](int32_t index) {
+			return std::optional<deluge::project::RowTarget>{deluge::bridge::address_of(*f.clip, f.clip->noteRows[index])};
+		};
+		instrumentClipView.select_display_row(1);
+		expect(selected_target()).to_equal(address_at(1));
+
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithTimelineCounter* stack = currentSong->setupModelStackWithCurrentClip(memory);
+		(void)instrumentClipView.scrollVertical(1, false, stack);
+		expect(f.clip->yScroll).to_equal(int32_t{1});
+		expect(note_edit::selected_y()).to_equal(std::optional<uint8_t>{1});
+		expect(selected_target()).to_equal(address_at(2));
+
+		auto synth = deluge::ui::scenes::spec::make_synth_song();
+		instrumentClipView.select_display_row(2);
+		expect(std::holds_alternative<deluge::project::PitchRow>(*selected_target())).to_be_true();
+		ModelStackWithTimelineCounter* synth_stack = currentSong->setupModelStackWithCurrentClip(memory);
+		(void)instrumentClipView.createNoteRowForYDisplay(synth_stack, 2);
+		expect(selected_target())
+		    .to_equal(std::optional<deluge::project::RowTarget>{deluge::bridge::address_of(
+		        *synth.clip, *synth.clip->getNoteRowOnScreen(2, currentSong))});
+	});
+
 	it("toggles the session's flash each beat of the view's row-blink timer and stops it with the flash off", _ {
 		RestoreSession restore;
 		auto f = deluge::ui::scenes::spec::make_synth_song();

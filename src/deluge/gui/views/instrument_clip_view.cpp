@@ -189,36 +189,37 @@ private:
 	return project::ClipId{clip.id()};
 }
 
-/// @brief A pad row of the current clip as a selection names it.
-struct DisplayRow {
-	project::ClipId clip{};
-	std::optional<project::NoteRowId> row{}; ///< the row's id, when a bound row is there
-	std::optional<int16_t> pitch{};          ///< on a melodic clip with no bound row there, the pitch the row shows
+/// @brief What naming a pad row does to it.
+enum class RowHold : uint8_t {
+	SELECT,   ///< select it without an audition
+	AUDITION, ///< hold its audition, selecting it
+	RESUME,   ///< hold its audition again after stopping it to change its drum or pitch
 };
 
-/// @brief Pad row @p y of the current clip as a selection names it.
-[[nodiscard]] DisplayRow display_row(uint8_t y) {
+/// @brief Name pad row @p y of the current clip to the note-edit session as @p how says: by its row's id, or on a
+///        melodic clip with no bound row there, by the pitch the row shows.
+void hold_display_row(uint8_t y, RowHold how) {
 	InstrumentClip* clip = getCurrentInstrumentClip();
-	DisplayRow named{.clip = clip_id(*clip)};
-	if (const NoteRow* row = clip->getNoteRowOnScreen(y, currentSong); row != nullptr) {
-		named.row = row->row_id();
+	const project::ClipId id = clip_id(*clip);
+	std::optional<project::NoteRowId> row;
+	std::optional<int16_t> pitch;
+	if (const NoteRow* shown = clip->getNoteRowOnScreen(y, currentSong); shown != nullptr) {
+		row = shown->row_id();
 	}
-	if (!named.row.has_value() && clip->output->type != OutputType::KIT) {
-		named.pitch = static_cast<int16_t>(clip->getYNoteFromYDisplay(y, currentSong));
+	if (!row.has_value() && clip->output->type != OutputType::KIT) {
+		pitch = static_cast<int16_t>(clip->getYNoteFromYDisplay(y, currentSong));
 	}
-	return named;
-}
-
-/// @brief Hold pad row @p y's audition, selecting its row.
-void audition_display_row(uint8_t y) {
-	const DisplayRow named = display_row(y);
-	note_edit::audition_press(y, named.clip, named.row, named.pitch);
-}
-
-/// @brief Hold pad row @p y's audition again after stopping it to change its drum or pitch.
-void resume_display_row(uint8_t y) {
-	const DisplayRow named = display_row(y);
-	note_edit::audition_resume(y, named.clip, named.row, named.pitch);
+	switch (how) {
+	case RowHold::SELECT:
+		note_edit::select_row(y, id, row, pitch);
+		break;
+	case RowHold::AUDITION:
+		note_edit::audition_press(y, id, row, pitch);
+		break;
+	case RowHold::RESUME:
+		note_edit::audition_resume(y, id, row, pitch);
+		break;
+	}
 }
 
 /// The kit row @p drum is, or none.
@@ -257,6 +258,7 @@ NoteRow* addEmptyKitNoteRow(KitRowGesture& gesture, int32_t yDisplay, int32_t* g
 		*getIndex = index;
 	}
 	instrumentClipView.recalculateColour(yDisplay);
+	instrumentClipView.reselect_display_row(); // a new lowest row moves every row up
 	return &clip->noteRows[index];
 }
 
@@ -272,8 +274,13 @@ uint8_t InstrumentClipView::selected_row_y() {
 }
 
 void InstrumentClipView::select_display_row(uint8_t y) {
-	const DisplayRow named = display_row(y);
-	note_edit::select_row(y, named.clip, named.row, named.pitch);
+	hold_display_row(y, RowHold::SELECT);
+}
+
+void InstrumentClipView::reselect_display_row() {
+	if (const std::optional<uint8_t> y = note_edit::selected_y()) {
+		hold_display_row(*y, RowHold::SELECT);
+	}
 }
 
 bool InstrumentClipView::opened() {
@@ -599,9 +606,8 @@ ActionResult InstrumentClipView::buttonAction(deluge::hid::Button b, bool on) {
 			if (getCurrentOutputType() == OutputType::KIT) {
 				cutAuditionedNotesToOne();
 				int32_t noteRowIndex;
-				const uint8_t selected_y = selected_row_y();
 				NoteRow* noteRow =
-				    getCurrentInstrumentClip()->getNoteRowOnScreen(selected_y, currentSong, &noteRowIndex);
+				    getCurrentInstrumentClip()->getNoteRowOnScreen(selected_row_y(), currentSong, &noteRowIndex);
 				cancelAllAuditioning();
 				if (noteRow->drum) {
 					noteRow->drum->drumWontBeRenderedForAWhile();
@@ -691,8 +697,7 @@ ActionResult InstrumentClipView::buttonAction(deluge::hid::Button b, bool on) {
 		if (!on || getCurrentOutputType() != OutputType::KIT) {
 			return ActionResult::DEALT_WITH;
 		}
-		const uint8_t selected_y = selected_row_y();
-		NoteRow* noteRow = getCurrentInstrumentClip()->getNoteRowOnScreen(selected_y, currentSong, nullptr);
+		NoteRow* noteRow = getCurrentInstrumentClip()->getNoteRowOnScreen(selected_row_y(), currentSong, nullptr);
 		if (noteRow != nullptr && noteRow->drum != nullptr && noteRow->drum->type == DrumType::SOUND) {
 			auto* const drum = static_cast<SoundDrum*>(noteRow->drum);
 			AudioEngine::stopAnyPreviewing();
@@ -895,15 +900,17 @@ doCancelPopup:
 
 				// If in a Kit and multiple Drums auditioned, re-order them
 				if (getCurrentOutputType() == OutputType::KIT) {
+					const uint8_t selected_y = selected_row_y();
 					for (int32_t yDisplay = 0; yDisplay < kDisplayHeight; yDisplay++) {
-						if (yDisplay != selected_row_y() && note_edit::row_auditioned(yDisplay)) {
+						if (yDisplay != selected_y && note_edit::row_auditioned(yDisplay)) {
 							cancelAllAuditioning();
 							InstrumentClip* clip = getCurrentInstrumentClip();
 							const int32_t from = yDisplay + clip->yScroll;
 							if (from >= 0 && from < std::ssize(clip->noteRows) && clip->noteRows[from].row_id()) {
 								KitRowGesture gesture{clip};
 								(void)gesture.apply(edits::MoveNoteRow{clip_id(*clip), *clip->noteRows[from].row_id(),
-								                                       selected_row_y() + clip->yScroll});
+								                                       selected_y + clip->yScroll});
+								reselect_display_row();
 							}
 							recalculateColours();
 							uiNeedsRendering(this);
@@ -1082,6 +1089,8 @@ void InstrumentClipView::createDrumForAuditionedNoteRow(DrumType drumType) {
 		actionLogger.deleteAllLogs();
 	}
 
+	// The row auditioned again once it has its drum: the new row, which may lie off the screen, or the selected one
+	bool resume_audition = true;
 	if (currentUIMode == UI_MODE_ADDING_DRUM_NOTEROW) {
 		currentUIMode = UI_MODE_AUDITIONING;
 
@@ -1099,12 +1108,12 @@ ramError:
 		uiNeedsRendering(this, 0, 1 << yDisplayOfNewNoteRow);
 
 		select_display_row(yDisplayOfNewNoteRow);
+		resume_audition = yDisplayOfNewNoteRow < kDisplayHeight;
 	}
 
 	else {
 		cutAuditionedNotesToOne();
-		const uint8_t selected_y = selected_row_y();
-		noteRow = getCurrentInstrumentClip()->getNoteRowOnScreen(selected_y, currentSong, &noteRowIndex);
+		noteRow = getCurrentInstrumentClip()->getNoteRowOnScreen(selected_row_y(), currentSong, &noteRowIndex);
 		if (noteRow->drum) {
 			if (drumType != DrumType::SOUND && noteRow->drum->type == drumType) {
 				// If it's already that kind of Drum, well, no need to do it again
@@ -1152,10 +1161,10 @@ ramError:
 		setSelectedDrum(newDrum, true);
 	}
 
-	resume_display_row(selected_row_y());
-	reassessAuditionStatus(selected_row_y());
-
-	// uiNeedsRendering(this, 0, 1 << lastAuditionedNoteOnScreen);
+	if (resume_audition) {
+		hold_display_row(selected_row_y(), RowHold::RESUME);
+		reassessAuditionStatus(selected_row_y());
+	}
 }
 
 void InstrumentClipView::modEncoderButtonAction(uint8_t whichModEncoder, bool on) {
@@ -2167,9 +2176,7 @@ deluge::gui::RandomizeRequest InstrumentClipView::randomize_request() {
 	request.instrumentClip = instrumentClip;
 	request.randomizeAll = Buttons::isButtonPressed(deluge::hid::button::AFFECT_ENTIRE);
 	request.auditioning = isUIModeActive(UI_MODE_AUDITIONING);
-	for (uint8_t y = 0; y < kDisplayHeight; y++) {
-		request.auditioned[y] = note_edit::row_auditioned(y);
-	}
+	request.auditioned = note_edit::auditioned_rows();
 	request.selectedDrum = kit->selected_drum();
 	return request;
 }
@@ -4436,6 +4443,7 @@ NoteRow* InstrumentClipView::getOrCreateEmptyNoteRowForKit(ModelStackWithTimelin
 	if (row == nullptr || row->drum != nullptr) {
 		// No row, or the row isn't empty - create a new one.
 		row = clip->createNewNoteRowForKit(modelStack, (yDisplay < -clip->yScroll), getIndex);
+		reselect_display_row(); // a new lowest row moves every row up
 	}
 
 	recalculateColour(yDisplay);
@@ -4476,6 +4484,7 @@ doDisplayError:
 		}
 		else {
 			noteRowId = noteRow->y();
+			reselect_display_row(); // the selected pitch may now have its row
 		}
 	}
 
@@ -4579,6 +4588,7 @@ ActionResult InstrumentClipView::scrollVertical(int32_t scrollAmount, bool dragg
 
 	// Do actual scroll
 	clip->yScroll += scrollAmount;
+	reselect_display_row();
 	if (dragStep != nullptr) {
 		dragStep->updateYScrollClipViewAfter(clip); // a redo of the drag scrolls with it
 	}
@@ -5179,7 +5189,7 @@ doRenderRow:
 	}
 
 	// Restart the auditioning
-	resume_display_row(selected_row_y());
+	hold_display_row(selected_row_y(), RowHold::RESUME);
 	reassessAuditionStatus(selected_row_y());
 
 	// Redraw the NoteCode
@@ -5621,7 +5631,7 @@ bool InstrumentClipView::startAuditioningRow(int32_t velocity, int32_t yDisplay,
 	// Held even for a "silent" audition, so the pad lights up etc. The row is selected now; the caller's change test
 	// reads the row selected before.
 	const bool selected_row_changed = selected_row_y() != yDisplay;
-	audition_display_row(yDisplay);
+	hold_display_row(yDisplay, RowHold::AUDITION);
 
 	if (noteRowOnActiveClip != nullptr) {
 		// Ensure our auditioning doesn't override a note playing in the sequence
@@ -6380,8 +6390,9 @@ checkIfSelectingRanges:
 void InstrumentClipView::cutAuditionedNotesToOne() {
 	uint32_t whichRowsNeedReRendering = 0;
 
+	const uint8_t selected_y = selected_row_y();
 	for (int32_t yDisplay = 0; yDisplay < kDisplayHeight; yDisplay++) {
-		if (yDisplay != selected_row_y() && note_edit::row_auditioned(yDisplay)) {
+		if (yDisplay != selected_y && note_edit::row_auditioned(yDisplay)) {
 			note_edit::audition_release(yDisplay);
 
 			getCurrentInstrumentClip()->yDisplayNoLongerAuditioning(yDisplay, currentSong);
@@ -7472,8 +7483,7 @@ void InstrumentClipView::graphicsRoutine() {
 	// if we're in the automation view note editor, then we're only looking at one note row at a time
 	// so we want to render a single note row's playhead across all note rows
 	if (inNoteEditor) {
-		const uint8_t selected_y = selected_row_y();
-		noteRow = clip->getNoteRowOnScreen(selected_y, currentSong, &noteRowIndex);
+		noteRow = clip->getNoteRowOnScreen(selected_row_y(), currentSong, &noteRowIndex);
 	}
 
 	for (int32_t yDisplay = 0; yDisplay < kDisplayHeight; yDisplay++) {

@@ -214,7 +214,7 @@ void audition_resume(uint8_t y, project::ClipId clip, std::optional<project::Not
 	const bool edited = session().row_edited();
 	const bool horizontal_blocked = session().turns_blocked(services::TurnAxis::HORIZONTAL);
 	const bool vertical_blocked = session().turns_blocked(services::TurnAxis::VERTICAL);
-	session().audition_press(y, row_target(clip, row, pitch));
+	audition_press(y, clip, row, pitch);
 	if (edited) {
 		session().mark_row_edited();
 	}
@@ -235,7 +235,11 @@ void end_auditions() {
 }
 
 bool row_auditioned(uint8_t y) {
-	return y < kRows && session().auditioned_rows().test(y);
+	return y < kRows && session().auditioned_rows()[y];
+}
+
+std::bitset<kRows> auditioned_rows() {
+	return session().auditioned_rows();
 }
 
 uint8_t auditioned_count() {

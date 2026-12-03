@@ -223,15 +223,6 @@ bool NoteEditSession::flash_on() const {
 	return flash_on_;
 }
 
-void NoteEditSession::remember_presses() {
-	remembered_.clear();
-	for (const auto& held : presses_) {
-		if (held.has_value()) {
-			remembered_.push_back(*held);
-		}
-	}
-}
-
 bool NoteEditSession::remember(const EditPress& press) {
 	const auto same_target = [&press](const EditPress& kept) {
 		return kept.row == press.row && kept.pos == press.pos && kept.length == press.length && kept.kind == press.kind;

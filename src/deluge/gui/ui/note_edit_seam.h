@@ -31,6 +31,7 @@
 #include "project/note_probability.h"
 #include "project/topology/ids.h"
 
+#include <bitset>
 #include <cstdint>
 #include <optional>
 
@@ -115,6 +116,8 @@ void audition_release(uint8_t y);
 /// @brief Let go of every audition pad.
 void end_auditions();
 [[nodiscard]] bool row_auditioned(uint8_t y);
+/// @brief The rows whose audition is held, row 0 lowest.
+[[nodiscard]] std::bitset<kRows> auditioned_rows();
 [[nodiscard]] uint8_t auditioned_count();
 /// @brief The selected row's pad row; none before a row is selected.
 [[nodiscard]] std::optional<uint8_t> selected_y();

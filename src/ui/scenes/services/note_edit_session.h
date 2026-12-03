@@ -138,8 +138,6 @@ public:
 
 	/// @name What a note edit acts on with no pad held
 	/// @{
-	/// @brief Keep the held presses as the note editor's targets.
-	void remember_presses();
 	/// @brief Keep @p press as a target too. A kept target on the same row, at the same place and of the same kind is
 	///        replaced by it; with every slot kept and none matching, @p press is not kept.
 	/// @return Whether @p press is kept.

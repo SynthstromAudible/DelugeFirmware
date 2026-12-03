@@ -334,6 +334,9 @@ public:
 	[[nodiscard]] static uint8_t selected_row_y();
 	/// @brief Select pad row @p y of the current clip without auditioning it.
 	void select_display_row(uint8_t y);
+	/// @brief Select again the row now shown at the selected pad row, after a scroll, a row move or a new row changed
+	///        which row that is; nothing with no row selected.
+	void reselect_display_row();
 
 	// ui
 	UIType getUIType() override { return UIType::INSTRUMENT_CLIP; }

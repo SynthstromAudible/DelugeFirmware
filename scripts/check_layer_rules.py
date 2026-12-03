@@ -478,7 +478,8 @@ RULES = [
         (
             r"\b(?:addNoteRow|addNoteRowId|addNoteRowAndExtraStuff|setupModelStackWith\w*IncludingNoteRow"
             r"|getNoteRowForSelectedDrum|getModelStackFromSoundDrum|getOrCreateNoteRowForYNote)\s*\("
-            r"|\bgetNoteRowOnScreen\s*\((?![^)]*\b(?:currentSong|song)\b)"
+            # an argument holding its own call (`selected_row_y()`) is read whole, so its `)` does not end the list
+            r"|\bgetNoteRowOnScreen\s*\((?!(?:[^()]|\([^()]*\))*\b(?:currentSong|song)\b)"
         ),
         "2026-12-01-p5-2d-kit-row-stacks-design.md",
     ),

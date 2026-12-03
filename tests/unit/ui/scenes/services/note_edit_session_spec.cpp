@@ -176,8 +176,8 @@ describe note_edit_audition("services::NoteEditSession audition and targets", ${
 	it("targets the held presses, else the remembered ones", _ {
 		NoteEditSession s;
 		const auto slot = s.press(note(2, 1, 0));
-		s.remember_presses();
 		expect(s.note_targets().size()).to_equal(size_t{1});
+		expect(s.remember(*s.presses()[static_cast<size_t>(*slot)])).to_be_true();
 		(void)s.release(*slot);
 		const auto targets = s.note_targets();
 		expect(targets.size()).to_equal(size_t{1});
