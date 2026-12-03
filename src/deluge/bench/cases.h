@@ -2634,6 +2634,30 @@ private:
 	FloatBenchFlush flush_;
 };
 
+/// @brief The warp voice through fp::VoicePool with kParts notes starting mid-block every block.
+/// @details **Timed state:** the PLAIN sound of FloatWarpPoolCase; each block chokes the last block's kParts notes
+/// (they fade over the block in their bank) and notes on kParts more at sample 37 (n − 1 for a shorter block), which
+/// run ahead alone from there: against fp_pool_warp_kParts, the cost of starting notes mid-block. Cycles are per
+/// voice-sample of the kParts parts. The pool holds the fading notes beside the new ones, so kParts is at most half its
+/// capacity.
+/// @tparam kParts 1 or 2.
+template <std::size_t kParts>
+class FloatWarpEntryCase {
+public:
+	static constexpr std::size_t kLanes = kParts; ///< The notes started per block.
+	/// @brief Sets the shared warp pool up afresh and brings it to its steady state of starts and fades.
+	/// @param n Block size, in samples.
+	void setup(std::size_t n);
+	/// @brief Chokes the last notes, starts the next ones and renders one block.
+	/// @param n Block size, in samples; the size passed to setup().
+	void block(std::size_t n);
+
+private:
+	FloatBenchFlush flush_;
+	std::array<uint32_t, kParts> voices_{}; ///< The notes started last block.
+	uint32_t order_ = 0;                    ///< The last note's order.
+};
+
 /// @brief The float instrument (FloatInstrument over the warp row) playing kParts notes of the float_pool_warp list's
 /// PLAIN sound, one block at a time.
 /// @details **Timed state:** the instrument activated at the block size, its params set as the pool cases' controls set

@@ -250,6 +250,43 @@ void FloatWarpPoolCase<kParts, kDire, kSound>::block(std::size_t n) {
 	float_warp_pool_storage->render(n, warp_pool_controls);
 }
 
+template <std::size_t kParts>
+void FloatWarpEntryCase<kParts>::setup(std::size_t n) {
+	flush_.enable();
+	dsp::fp::build_saw_bands();
+	dsp::fp::build_tri_bands();
+	warp_shared = synth::fp::warp_shared_for(warp_sound(WarpPoolSound::PLAIN, false));
+	warp_wets = {1.f, 1.f};
+	FloatWarpPool& pool = float_warp_pool_storage.emplace();
+	pool.set_shared(
+	    {warp_shared, synth::fp::SvfStage::Shared{},
+	     synth::fp::AmpStage::Shared{.program = dsp::fp::Envelope::coefficients({.program = float_voice_program(0)}),
+	                                 .fade_samples = static_cast<dsp::f32>(n)}});
+	voices_ = {};
+	order_ = 0;
+	[[maybe_unused]] const auto flush = FloatBenchFlush::scope();
+	for (int b = 0; b < 4; ++b) {
+		block(n);
+	}
+}
+
+template <std::size_t kParts>
+void FloatWarpEntryCase<kParts>::block(std::size_t n) {
+	[[maybe_unused]] const auto flush = flush_.scope();
+	FloatWarpPool& pool = *float_warp_pool_storage;
+	const auto offset = static_cast<uint32_t>(std::min<std::size_t>(37, n - 1));
+	for (std::size_t p = 0; p < kParts; ++p) {
+		if (voices_[p] != 0) {
+			pool.fade(voices_[p]);
+		}
+		voices_[p] = pool.note_on({.note = 60.f + static_cast<dsp::f32>(p), .offset = offset}, ++order_);
+	}
+	pool.render(n, warp_pool_controls);
+}
+
+template class FloatWarpEntryCase<1>;
+template class FloatWarpEntryCase<2>;
+
 template class FloatWarpPoolCase<1>;
 template class FloatWarpPoolCase<2>;
 template class FloatWarpPoolCase<4>;
