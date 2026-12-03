@@ -139,7 +139,7 @@ public:
 		waiting_ = place<Part>(storage, l.waiting, capacity);
 		live_ = place<bool>(storage, l.live, capacity);
 		moves_ = place<bool>(storage, l.moves, capacity);
-		retired_ = place<VoiceId>(storage, l.retired, capacity);
+		retired_ = place<VoiceId>(storage, l.retired, 2 * capacity);
 		dropped_ = place<VoiceId>(storage, l.dropped, capacity);
 		for (auto& bank : poly4_) {
 			bank.part.fill(kEmpty);
@@ -402,7 +402,8 @@ private:
 		l.waiting = take(alignof(Part), sizeof(Part) * capacity);
 		l.live = take(alignof(bool), capacity);
 		l.moves = take(alignof(bool), capacity);
-		l.retired = take(alignof(VoiceId), sizeof(VoiceId) * capacity);
+		// An edge names the voices dropped before they started and those whose parts finished: each up to capacity.
+		l.retired = take(alignof(VoiceId), sizeof(VoiceId) * 2 * capacity);
 		l.dropped = take(alignof(VoiceId), sizeof(VoiceId) * capacity);
 		l.end = at;
 		return l;

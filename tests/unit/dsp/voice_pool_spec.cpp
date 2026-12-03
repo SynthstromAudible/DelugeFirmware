@@ -442,6 +442,28 @@ describe voice_pool_spec_body("float voice pool", ${
 			pool.for_each_part([&](std::size_t, const Pool::Part& p) { if (p.voice == b) { b_live = true; } });
 			expect(b_live).to_equal(true);
 		});
+		it("names every voice gone at one edge, dropped and finished alike, in a full pool", _ {
+			HeapPool heap{4};
+			heap.pool.set_shared(kShared); // the Gate fades over 8 samples
+			std::array<uint32_t, 4> held{};
+			for (uint32_t k = 0; k < 4; ++k) {
+				held[k] = heap.pool.note_on({.note = 60.f + static_cast<f32>(k)}, k + 1);
+			}
+			heap.pool.render(kBlock, fake_controls);
+			for (uint32_t k = 0; k < 4; ++k) {
+				heap.pool.fade(held[k]); // fade over the next block, then retire
+			}
+			std::array<uint32_t, 4> waiting{};
+			for (uint32_t k = 0; k < 4; ++k) {
+				waiting[k] = heap.pool.note_on({.note = 70.f + static_cast<f32>(k)}, k + 5);
+			}
+			heap.pool.render(kBlock, fake_controls); // the fades render; the new notes wait for slots
+			for (uint32_t k = 0; k < 4; ++k) {
+				heap.pool.fade(waiting[k]); // dropped before they start
+			}
+			heap.pool.render(kBlock, fake_controls);
+			expect(heap.pool.retired_voices().size()).to_equal(std::size_t{8});
+		});
 		it("names a voice that was dropped before it started", _ {
 			HeapPool heap{1};
 			heap.pool.set_shared(kShared);
