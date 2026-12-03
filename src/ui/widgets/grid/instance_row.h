@@ -50,8 +50,8 @@ struct InstanceRow {
 [[nodiscard]] RGB instance_cell(const InstanceSpan& span, int32_t x);
 
 /// @brief Row @p y painted in one call: every column, black where no instance is. The dragged span goes over the
-///        instances as `ArrangerView::renderRow`'s ghost does: lit, its head, the square after it left as the row had
-///        it, the rest in the tail shade; dark, black across its columns.
+///        instances: lit, its head, the square after it keeping the row's colour, the rest in the tail shade; dark,
+///        black across its columns.
 void instance_row(GridFrame& f, int32_t y, const InstanceRow& d);
 
 } // namespace deluge::ui::widgets::grid

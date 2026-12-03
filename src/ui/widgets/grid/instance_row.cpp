@@ -11,7 +11,7 @@ RGB instance_cell(const InstanceSpan& span, int32_t x) {
 	if (x == span.head) {
 		return span.colour;
 	}
-	const bool loop_start = span.loop_starts.test(static_cast<size_t>(x));
+	const bool loop_start = span.loop_starts[static_cast<size_t>(x)];
 	switch (span.fill) {
 	case InstanceFill::SESSION:
 		return loop_start ? span.colour.dim(3) : span.colour.forBlur().dim(3);
@@ -25,8 +25,9 @@ RGB instance_cell(const InstanceSpan& span, int32_t x) {
 
 namespace {
 
-/// The dragged span over @p cells, as legacy's ghost draws it. Columns are clamped to the row; the tail shade is
-/// also written at head + 3, as legacy does for a ghost of two squares or more.
+/// The dragged span over @p cells: lit, its head, the square after it keeping the row's colour, the rest in the tail
+/// shade; dark, black. Columns are clamped to the row; a ghost of two squares or more also puts the tail shade at
+/// head + 3, even past its end.
 void overlay(std::array<RGB, kInstanceRowColumns>& cells, const DraggedSpan& d) {
 	const int32_t head = std::max(d.head, 0);
 	const int32_t end = std::min(d.end, kInstanceRowColumns);
