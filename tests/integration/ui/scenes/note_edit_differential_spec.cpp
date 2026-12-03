@@ -561,7 +561,9 @@ std::vector<LedgerCase> cases() {
 	        .tap(ButtonId::Synth)
 	        .up(kAudition, 7)
 	        .tap(ButtonId::Back));
-	// QN3: the sound menu over the automation param editor, a held note's velocity turned through the menu's shortcut.
+	// QN3 (dropped: legacy shows no disagreement here, nor with the audition let go first): the sound menu over the
+	// automation param editor, a held note's velocity turned through the menu's shortcut. It pins that the one owner
+	// answers as legacy's two questions did.
 	out.push_back({.c = {.name = "qn3_menu_over_param_velocity",
 	                     .steps = select(Steps{}.tap(ButtonId::Clip).pad(kLpfX, kLpfY))
 	                                  .down(kAudition, 3)
@@ -575,8 +577,7 @@ std::vector<LedgerCase> cases() {
 	                                  .tap(ButtonId::Clip)
 	                                  .s},
 	               .group = G::QN,
-	               .song = K::SYNTH,
-	               .pending = true});
+	               .song = K::SYNTH});
 	// QN6 (candidate): what the selection carries into the next song. Row 3 auditioned and let go selects it; the song
 	// is taken down for a fresh one; the digest's `sel` says which row the new song starts with selected.
 	out.push_back(
@@ -596,8 +597,7 @@ std::vector<LedgerCase> cases() {
 	                                  .s},
 	               .group = G::QN,
 	               .song = K::SYNTH,
-	               .prepare = quantize_on,
-	               .pending = true});
+	               .prepare = quantize_on});
 	return out;
 }
 

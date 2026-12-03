@@ -7,7 +7,10 @@
 /// puts its press, with the note's row address, in the session and its release takes it out; a session built over
 /// memory that is not zero starts empty (the value-initialisation a build whose static storage is not zeroed before
 /// the views' constructors run needs); the services letting go of the song empty the session, a refresh on the
-/// song keeps it.
+/// song keeps it; the owner of note edits through the real views and menu: the instrument clip view's grid as it opens,
+/// the automation view's note editor and overview, the menu's note editor laid over the grid and lifted on BACK, no
+/// owner in the session view; a held audition's release goes to the root that took the press, a menu editor over it
+/// notwithstanding.
 
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_guest_note_session.h"
@@ -31,6 +34,7 @@
 #include "project/note_address.h"
 #include "project/note_probability.h"
 
+#include "support/differential/differential.h"
 #include "support/global_guest_menu.h"
 #include "support/note_edit_rig.h"
 #include "support/song_fixture.h"
@@ -56,7 +60,10 @@ extern bool buttonStates[NUM_BUTTON_COLS + 1][NUM_BUTTON_ROWS];
 
 namespace note_edit = deluge::gui::ui::note_edit;
 namespace services = deluge::ui::scenes::services;
+namespace diff = deluge::ui::test::differential;
+namespace ne = deluge::ui::test::note_edit;
 using deluge::gui::ui::shared_note_edit_session;
+using deluge::ui::shell::ButtonId;
 using deluge::ui::test::note_edit::RealNoteSelectionGuard;
 
 namespace {
@@ -107,6 +114,33 @@ struct RestoreSession {
 	services::NoteEditSession saved = shared_note_edit_session();
 	~RestoreSession() { shared_note_edit_session() = saved; }
 };
+
+/// @brief The real views and the guest's menu driven as the note-edit differential drives them, on a fresh synth song
+///        that opens on the instrument clip view; each input a tenth of a second after the last.
+struct LiveViews {
+	ne::Rig rig{ne::SongKind::SYNTH};
+	ne::LiveSide live{rig};
+	uint32_t at_ms = 0;
+	LiveViews() { live.enter(); }
+	void feed(const diff::Step& step) { live.feed(step, at_ms += 100); }
+	void tap(ButtonId b) {
+		feed(diff::Step::press(b, true));
+		feed(diff::Step::press(b, false));
+	}
+	void down(uint8_t x, uint8_t y) { feed(diff::Step::pad(x, y, true)); }
+	void up(uint8_t x, uint8_t y) { feed(diff::Step::pad(x, y, false)); }
+	/// @brief Time passes to @p ms later and a frame is drawn: the timers due run (a transition's animation).
+	void settle(uint32_t ms) { (void)live.frame(at_ms += ms); }
+};
+
+/// @brief The audition column, the velocity shortcut pad (the automation view's note editor, from an audition) and a
+///        row with notes.
+constexpr uint8_t kAuditionX = kDisplayWidth + 1;
+constexpr uint8_t kShortcutX = 15;
+constexpr uint8_t kShortcutY = 1;
+constexpr uint8_t kRowY = 3;
+
+using Surface = note_edit::Surface;
 
 /// @brief The selected row the session holds; none before one is selected.
 std::optional<deluge::project::RowTarget> selected_target() {
@@ -362,6 +396,78 @@ describe note_edit_seam_group("gui::ui::note_edit, the clip views' seam to the s
 
 		instrumentClipView.exitNoteEditor();
 		expect(note_edit::remembered_count()).to_equal(uint8_t{0});
+	});
+
+	it("gives note edits to the instrument clip view's grid as it opens, and to no one once the session replaces it", _ {
+		LiveViews views;
+		expect(note_edit::owner()).to_equal(std::optional{Surface::CLIP_GRID});
+		expect(note_edit::root_surface()).to_equal(std::optional{Surface::CLIP_GRID});
+
+		views.tap(ButtonId::Session);
+		views.settle(600);
+		expect(getRootUI()).to_equal(&sessionView);
+		expect(note_edit::owner().has_value()).to_be_false();
+		expect(note_edit::root_surface().has_value()).to_be_false();
+	});
+
+	it("gives them to the automation view's overview and to its note editor, as each is shown", _ {
+		LiveViews views;
+		views.tap(ButtonId::Clip); // the automation view, on its overview
+		expect(getRootUI()).to_equal(&automationView);
+		expect(automationView.onAutomationOverview()).to_be_true();
+		expect(note_edit::owner()).to_equal(std::optional{Surface::AUTOMATION_PARAMS});
+
+		views.tap(ButtonId::Clip); // back to the clip view
+		expect(note_edit::owner()).to_equal(std::optional{Surface::CLIP_GRID});
+		views.down(kAuditionX, kRowY);
+		views.down(kShortcutX, kShortcutY); // the velocity shortcut: the automation view's note editor
+		views.up(kShortcutX, kShortcutY);
+		views.up(kAuditionX, kRowY);
+		expect(getRootUI()).to_equal(&automationView);
+		expect(note_edit::owner()).to_equal(std::optional{Surface::AUTOMATION_NOTES});
+	});
+
+	it("lays the menu's note editor over the grid while it is open and lifts it on BACK", _ {
+		LiveViews views;
+		views.down(5, kRowY);
+		views.tap(ButtonId::SelectEnc);
+		expect(note_edit::owner()).to_equal(std::optional{Surface::MENU_NOTE});
+		expect(note_edit::root_surface()).to_equal(std::optional{Surface::CLIP_GRID});
+		expect(deluge::gui::ui::noteEditorOpen()).to_be_true();
+
+		views.up(5, kRowY);
+		views.tap(ButtonId::Back);
+		expect(deluge::gui::ui::noteEditorOpen()).to_be_false();
+		expect(note_edit::owner()).to_equal(std::optional{Surface::CLIP_GRID});
+	});
+
+	it("sends a held audition's release to the root that took it, with the note-row editor over that root", _ {
+		LiveViews views;
+		views.down(kAuditionX, kRowY);
+		views.down(kShortcutX, kShortcutY);
+		views.up(kShortcutX, kShortcutY);
+		views.up(kAuditionX, kRowY);
+		expect(note_edit::root_surface()).to_equal(std::optional{Surface::AUTOMATION_NOTES});
+
+		note_edit::take(Surface::MENU_NOTE_ROW); // the note-row editor laid over the automation view
+		views.down(kAuditionX, kRowY);
+		expect(note_edit::owner()).to_equal(std::optional{Surface::MENU_NOTE_ROW});
+		expect(note_edit::audition_owner(kRowY)).to_equal(std::optional{Surface::AUTOMATION_NOTES});
+		expect(deluge::gui::ui::audition_release_on(*note_edit::audition_owner(kRowY), kRowY))
+		    .to_equal(ActionResult::DEALT_WITH);
+		expect(note_edit::row_auditioned(kRowY)).to_be_false();
+		note_edit::give_up(Surface::MENU_NOTE_ROW);
+		matrixDriver.padStates[kAuditionX][kRowY] = false;
+	});
+
+	it("names no root for a held audition pressed with no clip view as the root", _ {
+		RestoreSession restore;
+		note_edit::end_auditions();
+		note_edit::give_up(Surface::CLIP_GRID);
+		note_edit::take(Surface::MENU_NOTE);
+		note_edit::audition_press(1, deluge::project::ClipId{1}, std::nullopt, std::nullopt);
+		expect(note_edit::audition_owner(1).has_value()).to_be_false();
+		note_edit::end_auditions();
 	});
 
 	it("names the held audition rows in the randomizer's request", _ {

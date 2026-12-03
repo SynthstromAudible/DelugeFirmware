@@ -21,6 +21,7 @@
 
 #include "gui/ui/shell_note_mode.h"
 
+#include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_action_dispatch.h" // closePortedMenu()
 #include "gui/ui/shell_host_ui.h"         // shellHostUI
 #include "gui/ui/shell_runtime.h"
@@ -140,11 +141,11 @@ NoteModeKind activeNoteMode() {
 }
 
 bool noteEditorOpen() {
-	return activeNoteMode() == NoteModeKind::NoteEditor;
+	return note_edit::owner() == note_edit::Surface::MENU_NOTE;
 }
 
 bool noteRowEditorOpen() {
-	return activeNoteMode() == NoteModeKind::NoteRowEditor;
+	return note_edit::owner() == note_edit::Surface::MENU_NOTE_ROW;
 }
 
 std::optional<ActionResult> forwardNoteButton(deluge::hid::Button b, bool on) {

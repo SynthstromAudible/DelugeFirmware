@@ -229,6 +229,35 @@ void hold_display_row(uint8_t y, RowHold how) {
 	return drum != nullptr && drum->id() ? std::optional{project::KitRowId{*drum->id()}} : std::nullopt;
 }
 
+/// @brief Whether the automation view is the root, in its note editor or on its params, whatever lies over it.
+[[nodiscard]] bool automation_root() {
+	const std::optional<note_edit::Surface> root = note_edit::root_surface();
+	return root == note_edit::Surface::AUTOMATION_NOTES || root == note_edit::Surface::AUTOMATION_PARAMS;
+}
+
+/// @brief Whether the automation view's note editor is the root, whatever lies over it.
+[[nodiscard]] bool automation_notes_root() {
+	return note_edit::root_surface() == note_edit::Surface::AUTOMATION_NOTES;
+}
+
+/// @brief Whether the automation view takes note edits: it is the root and no menu note editor lies over it.
+[[nodiscard]] bool automation_owns() {
+	const std::optional<note_edit::Surface> owner = note_edit::owner();
+	return owner == note_edit::Surface::AUTOMATION_NOTES || owner == note_edit::Surface::AUTOMATION_PARAMS;
+}
+
+/// @brief Whether the menu's note editor or note-row editor lies over the root.
+[[nodiscard]] bool menu_note_editor_owns() {
+	const std::optional<note_edit::Surface> owner = note_edit::owner();
+	return owner == note_edit::Surface::MENU_NOTE || owner == note_edit::Surface::MENU_NOTE_ROW;
+}
+
+/// @brief Whether a velocity turn changes the notes on its first detent: the surface that takes it shows the velocity
+///        as it changes (the automation view's note editor, the menu's note editors), so no popup has to show it first.
+[[nodiscard]] bool velocity_shown_live() {
+	return note_edit::owner() == note_edit::Surface::AUTOMATION_NOTES || menu_note_editor_owns();
+}
+
 } // namespace
 
 PLACE_SDRAM_DATA InstrumentClipView instrumentClipView{};
@@ -295,6 +324,7 @@ bool InstrumentClipView::opened() {
 }
 
 void InstrumentClipView::openedInBackground() {
+	take_note_edits();
 	bool rendering_to_store = (currentUIMode == UI_MODE_ANIMATION_FADE);
 
 	recalculateColours();
@@ -315,8 +345,15 @@ void InstrumentClipView::openedInBackground() {
 	getCurrentClip()->onAutomationClipView = false;
 }
 
+void InstrumentClipView::take_note_edits() {
+	if (getRootUI() == this) {
+		note_edit::take(note_edit::Surface::CLIP_GRID);
+	}
+}
+
 // Initializes some stuff to begin a new editing session
 void InstrumentClipView::focusRegained() {
+	take_note_edits();
 	ClipView::focusRegained();
 
 	// A randomize left over from a previous visit would land its rows into this one.
@@ -2857,15 +2894,12 @@ void InstrumentClipView::adjustVelocity(std::span<const project::NoteSpan> notes
 	auto& edit_targets = targets.presses;
 	int32_t velocityValue = 0;
 
-	UI* currentUI = getCurrentUI();
-	bool inAutomationView = currentUI == &automationView;
-	bool inSoundEditor = deluge::gui::ui::noteEditorOpen() || deluge::gui::ui::noteRowEditorOpen();
+	// The velocity changes when a popup already shows it, or when the surface taking the turn shows it as it changes;
+	// otherwise the first turn only shows it. No action is needed for a turn that changes nothing.
+	const bool changes_velocity = display->hasPopup() || velocity_shown_live();
 
 	Action* action;
-	// Sean: we're only going to adjust velocity when there's a pop-up or we're in automation velocity editing view
-	// or we're in the sound editor note editor
-	// no need to get an action otherwise
-	if (display->hasPopup() || inAutomationView || inSoundEditor) {
+	if (changes_velocity) {
 		action = actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED);
 		if (!action) {
 			return; // Necessary why?
@@ -2894,7 +2928,7 @@ void InstrumentClipView::adjustVelocity(std::span<const project::NoteSpan> notes
 					// Sean: check for pop-up so that you don't change encoder turn (cause you may just want to see the
 					// value) in automation view we change it right away because you see the value on the display when
 					// pressing pad
-					if (display->hasPopup() || inAutomationView || inSoundEditor) {
+					if (changes_velocity) {
 						noteRow->changeNotesAcrossAllScreens(note->pos, modelStackWithNoteRow, action,
 						                                     CORRESPONDING_NOTES_ADJUST_VELOCITY, velocityChange);
 					}
@@ -2917,7 +2951,7 @@ void InstrumentClipView::adjustVelocity(std::span<const project::NoteSpan> notes
 
 			// Only one note in square
 			else {
-				if (display->hasPopup() || inAutomationView || inSoundEditor) {
+				if (changes_velocity) {
 					// Sean: We're adjusting the press's velocity here because this is the velocity that is used to
 					// audition the pad press note so you can hear the velocity changes as you're holding the note down
 					edit_targets[i]->velocity =
@@ -3009,7 +3043,7 @@ void InstrumentClipView::displayVelocity(int32_t velocityValue, int32_t velocity
 			// if we're not in automation view, show popup
 			// automation view is currently only used in this context with velocity view
 			// which takes care of drawing velocity changes on the display
-			if (getCurrentUI() != &automationView) {
+			if (!automation_owns()) {
 				strcpy(buffer, "Velocity: ");
 				intToString(velocityValue, buffer + strlen(buffer));
 
@@ -3120,7 +3154,7 @@ void InstrumentClipView::adjustNoteParameterValue(std::span<const project::NoteS
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
 
-	bool inNoteEditor = deluge::gui::ui::noteEditorOpen() || deluge::gui::ui::noteRowEditorOpen();
+	bool inNoteEditor = menu_note_editor_owns();
 
 	bool hasPopup = display->hasPopupOfType(PopupType::PROBABILITY) || display->hasPopupOfType(PopupType::ITERANCE)
 	                || display->hasPopupOfType(PopupType::FILL);
@@ -4251,7 +4285,7 @@ int32_t InstrumentClipView::setNoteRowParameterValue(project::RowTarget row, int
 		parameter_has_been_edited = original_parameter != withFinalValue;
 	}
 
-	bool inNoteRowEditor = deluge::gui::ui::noteRowEditorOpen();
+	bool inNoteRowEditor = note_edit::owner() == note_edit::Surface::MENU_NOTE_ROW;
 
 	// If editing, continue edit
 	if (hasPopup || inNoteRowEditor) {
@@ -4389,8 +4423,7 @@ void InstrumentClipView::mutePadPress(uint8_t yDisplay) {
 	// because the selected drum for note editing is the last auditioned note row and we don't want
 	// these two to get out of sync.
 	// Same if you're in the note row editor menu
-	bool inNoteEditor =
-	    (getRootUI() == &automationView && automationView.inNoteEditor()) || deluge::gui::ui::noteRowEditorOpen();
+	bool inNoteEditor = automation_notes_root() || deluge::gui::ui::noteRowEditorOpen();
 
 	// Try getting existing NoteRow.
 	ModelStackWithNoteRow* modelStackWithNoteRow = clip->getNoteRowOnScreen(yDisplay, modelStack);
@@ -4535,9 +4568,9 @@ ActionResult InstrumentClipView::scrollVertical(int32_t scrollAmount, bool dragg
 
 	bool isKit = outputType == OutputType::KIT;
 
-	bool inAutomationView = getRootUI() == &automationView;
+	bool inAutomationView = automation_root();
 	bool inNoteRowEditor = deluge::gui::ui::noteRowEditorOpen();
-	bool inAutomationNoteEditor = inAutomationView && automationView.inNoteEditor();
+	bool inAutomationNoteEditor = automation_notes_root();
 
 	bool draggingNote = (note_edit::count() > 0);
 
@@ -5293,7 +5326,7 @@ void InstrumentClipView::setSelectedDrum(Drum* drum, bool shouldRedrawStuff, Kit
 			if (clip->output->type == OutputType::KIT) {
 				// are we currently in the instrument clip UI?
 				// if yes, we may need to refresh it (main pads and / or sidebar)
-				if (currentUI == &instrumentClipView || currentUI == &automationView || currentUI == &keyboardScreen
+				if (currentUI == &instrumentClipView || automation_owns() || currentUI == &keyboardScreen
 				    || inNoteOrNoteRowEditor) {
 					bool affectEntire = ((InstrumentClip*)clip)->affectEntire;
 
@@ -5311,11 +5344,11 @@ void InstrumentClipView::setSelectedDrum(Drum* drum, bool shouldRedrawStuff, Kit
 
 					// if in automation clip view with affect entire disabled
 					// redraw main pads (go back to overview) + sidebar
-					if (currentUI == &automationView && !affectEntire && drumSelectionChanged) {
-						if (!automationView.inNoteEditor()) {
+					if (automation_owns() && !affectEntire && drumSelectionChanged) {
+						if (!automation_notes_root()) {
 							automationView.initParameterSelection();
 						}
-						uiNeedsRendering(currentUI);
+						uiNeedsRendering(getRootUI());
 					}
 					// if in instrument clip view
 					// or automation clip view (with affect entire enabled)
@@ -5888,7 +5921,7 @@ void InstrumentClipView::someAuditioningHasEnded(bool recalculateLastAuditionedN
 
 		// check that you're not in automation instrument clip view and holding an automation pad down
 		// if not, clear popup's / re-draw screen
-		if (!((getCurrentUI() == &automationView) && isUIModeActive(UI_MODE_NOTES_PRESSED))) {
+		if (!(automation_owns() && isUIModeActive(UI_MODE_NOTES_PRESSED))) {
 			deluge::hid::display::OLED::removePopup();
 		}
 	}
@@ -6291,8 +6324,7 @@ void InstrumentClipView::drawAuditionSquare(uint8_t yDisplay, RGB thisImage[]) {
 		}
 	}
 
-	else if ((getRootUI() == &automationView && automationView.inNoteEditor())
-	         || deluge::gui::ui::noteRowEditorOpen()) {
+	else if (automation_notes_root() || deluge::gui::ui::noteRowEditorOpen()) {
 		if (note_edit::flash_on() && yDisplay == selected_row_y()) {
 			thisColour = rowColour[yDisplay].forBlur();
 		}
@@ -6950,17 +6982,10 @@ void InstrumentClipView::commandStartQuantize(int8_t offset, NudgeMode mode) {
 }
 
 ActionResult InstrumentClipView::commandStopQuantize(int32_t y) {
-	ActionResult res;
-	// Automation View owns the audition release even if a shortcut changed its editor.
-	if (getRootUI() == &automationView) {
-		InstrumentClip* clip = getCurrentInstrumentClip();
-		Output* output = clip->output;
-		OutputType outputType = output->type;
-		res = automationView.auditionPadAction(clip, output, outputType, y, 0, true);
-	}
-	else {
-		res = auditionPadAction(0, y, true);
-	}
+	// The release goes to the view that took the press, whichever is the root now.
+	const ActionResult res = deluge::gui::ui::audition_release_on(
+	    note_edit::audition_owner(static_cast<uint8_t>(y)).value_or(note_edit::Surface::CLIP_GRID),
+	    static_cast<uint8_t>(y));
 	if (res != ActionResult::DEALT_WITH) {
 		return res;
 	}
@@ -7472,7 +7497,7 @@ void InstrumentClipView::graphicsRoutine() {
 
 	int32_t noteRowIndex;
 	NoteRow* noteRow = nullptr;
-	bool inNoteEditor = getRootUI() == &automationView && automationView.inNoteEditor();
+	bool inNoteEditor = automation_notes_root();
 	// if we're in the automation view note editor, then we're only looking at one note row at a time
 	// so we want to render a single note row's playhead across all note rows
 	if (inNoteEditor) {
@@ -7907,16 +7932,17 @@ void InstrumentClipView::rotateNoteRowHorizontally(ModelStackWithNoteRow* modelS
 		int32_t shiftAmount = offset * squareWidth;
 
 		UI* currentUI = getCurrentUI();
+		const bool inAutomationView = automation_owns();
+		const bool inAutomationNoteEditor = inAutomationView && automation_notes_root();
 
 		// If you're in Automation View, only shift automation if you're not in the Note Editor
 		// or also shift Automation when default setting to only shift automation in Automation View is false
-		bool shiftAutomation = ((currentUI == &automationView && !automationView.inNoteEditor())
-		                        || (currentUI != &automationView && !FlashStorage::automationShift));
+		bool shiftAutomation =
+		    ((inAutomationView && !inAutomationNoteEditor) || (!inAutomationView && !FlashStorage::automationShift));
 
 		// If you're in Automation View, only shift Notes and MPE if you're in the Note Editor
 		// Always shift Notes and MPE when you're not in Automation View
-		bool shiftSequenceAndMPE =
-		    ((currentUI != &automationView) || (currentUI == &automationView && automationView.inNoteEditor()));
+		bool shiftSequenceAndMPE = !inAutomationView || inAutomationNoteEditor;
 
 		deluge::edits::Context noteCtx{*currentSong, currentSong->project};
 		deluge::edits::ShiftNoteRow shiftEdit{deluge::edits::noteRowAddressFor(*modelStack), shiftAmount,

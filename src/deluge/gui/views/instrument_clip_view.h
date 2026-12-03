@@ -338,6 +338,8 @@ public:
 	/// @brief Select again the row now shown at the selected pad row, after a scroll, a row move or a new row changed
 	///        which row that is; nothing with no row selected.
 	void reselect_display_row();
+	/// @brief The clip grid takes note edits, while this view is the root.
+	void take_note_edits();
 
 	// ui
 	UIType getUIType() override { return UIType::INSTRUMENT_CLIP; }
@@ -541,3 +543,11 @@ private:
 };
 
 extern InstrumentClipView instrumentClipView;
+
+namespace deluge::gui::ui {
+/// @brief Let go of row @p y's held audition through @p surface's view, the one that took the press: the automation
+///        view's handler for its surfaces, else the instrument clip view's. Defined with the automation view's other
+///        glue (`shell_automation_glue.cpp`), so neither view names the other.
+/// @return The handler's answer.
+ActionResult audition_release_on(note_edit::Surface surface, uint8_t y);
+} // namespace deluge::gui::ui

@@ -56,6 +56,14 @@ static_assert(sizeof(Press) == sizeof(services::EditPress));
 static_assert(std::to_underlying(Axis::HORIZONTAL) == std::to_underlying(services::TurnAxis::HORIZONTAL));
 static_assert(std::to_underlying(Axis::VERTICAL) == std::to_underlying(services::TurnAxis::VERTICAL));
 
+static_assert(std::to_underlying(Surface::CLIP_GRID) == std::to_underlying(services::NoteSurface::CLIP_GRID));
+static_assert(std::to_underlying(Surface::AUTOMATION_NOTES)
+              == std::to_underlying(services::NoteSurface::AUTOMATION_NOTES));
+static_assert(std::to_underlying(Surface::AUTOMATION_PARAMS)
+              == std::to_underlying(services::NoteSurface::AUTOMATION_PARAMS));
+static_assert(std::to_underlying(Surface::MENU_NOTE) == std::to_underlying(services::NoteSurface::MENU_NOTE));
+static_assert(std::to_underlying(Surface::MENU_NOTE_ROW) == std::to_underlying(services::NoteSurface::MENU_NOTE_ROW));
+
 services::NoteEditSession& session() {
 	return shared_note_edit_session();
 }
@@ -100,6 +108,17 @@ Press from_session(const services::EditPress& press) {
 
 constexpr services::TurnAxis to_session(Axis axis) {
 	return static_cast<services::TurnAxis>(std::to_underlying(axis));
+}
+
+constexpr services::NoteSurface to_session(Surface surface) {
+	return static_cast<services::NoteSurface>(std::to_underlying(surface));
+}
+
+constexpr std::optional<Surface> from_session(std::optional<services::NoteSurface> surface) {
+	if (!surface.has_value()) {
+		return std::nullopt;
+	}
+	return static_cast<Surface>(std::to_underlying(*surface));
 }
 
 /// @brief The row a selection names: @p row on @p clip, else @p pitch on it, else the clip's row with the default id.
@@ -345,6 +364,26 @@ bool in_span(int32_t pos, const project::NoteSpan& span) {
 
 uint8_t mean_velocity(uint32_t sum, uint32_t count) {
 	return count == 0 ? 0 : static_cast<uint8_t>(static_cast<double>(sum) / static_cast<double>(count));
+}
+
+void take(Surface surface) {
+	session().take(to_session(surface));
+}
+
+void give_up(Surface surface) {
+	session().give_up(to_session(surface));
+}
+
+std::optional<Surface> owner() {
+	return from_session(session().owner());
+}
+
+std::optional<Surface> root_surface() {
+	return from_session(session().root_surface());
+}
+
+std::optional<Surface> audition_owner(uint8_t y) {
+	return from_session(session().audition_owner(y));
 }
 
 uint32_t now_ms() {

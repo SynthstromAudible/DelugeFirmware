@@ -195,7 +195,14 @@ public:
 	void initPadSelection();
 	void resetPadSelectionShortcutBlinking();
 
+	/// @brief Which editor the view shows: a sound's params, or a note row's (the note editor). Written through
+	///        `set_param_type`, which keeps the view's note surface with it.
 	AutomationParamType automationParamType;
+	/// @brief Show @p type's editor; while the view is the root it takes note edits as that editor.
+	void set_param_type(AutomationParamType type);
+	/// @brief Take note edits as the editor shown (`AUTOMATION_NOTES` or `AUTOMATION_PARAMS`), while the view is the
+	///        root.
+	void take_note_edits();
 	bool getAffectEntire() override;
 
 	// public so action logger can access it

@@ -37,6 +37,7 @@
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/dx_tables.h"
 #include "ui/scenes/recorder/recorder_scene.h" // on_resume: a refused recorder push
+#include "ui/scenes/services/note_edit_session.h"
 
 #include "base/notify/notice_queue.h"
 #include "instruments/classic/cables.h"
@@ -69,6 +70,18 @@ using deluge::ui::shell::UiEvent;
 using namespace detail;
 
 namespace {
+
+/// @brief The note surface a menu at @p root lays over the root: the note editor's, the note-row editor's, or none.
+std::optional<services::NoteSurface> note_surface_of(MenuContext::Root root) {
+	switch (root) {
+	case MenuContext::Root::NoteEditor:
+		return services::NoteSurface::MENU_NOTE;
+	case MenuContext::Root::NoteRowEditor:
+		return services::NoteSurface::MENU_NOTE_ROW;
+	default:
+		return std::nullopt;
+	}
+}
 
 /// `kShortPressTime`, the half second a patch cable page's cursor stands at an edge before a horizontal turn passes on.
 constexpr uint32_t kCableEdgeDelayMs = 500;
@@ -142,6 +155,37 @@ void MenuScene::reset_process_state() {
 }
 
 bool MenuScene::on_enter(const SceneId& id) {
+	// Laid before the landing: what the landing reads asks whether the note editor is open, and it is.
+	stacked_ = true;
+	lay_note_surface();
+	if (!enter(id)) {
+		lift_note_surface();
+		stacked_ = false;
+		return false;
+	}
+	return true;
+}
+
+void MenuScene::on_exit() {
+	lift_note_surface();
+	stacked_ = false;
+}
+
+void MenuScene::lay_note_surface() {
+	const std::optional<services::NoteSurface> surface = note_surface_of(ctx_.root);
+	if (stacked_ && surface.has_value() && ctx_.ports.note_session != nullptr) {
+		ctx_.ports.note_session->take(*surface);
+	}
+}
+
+void MenuScene::lift_note_surface() {
+	const std::optional<services::NoteSurface> surface = note_surface_of(ctx_.root);
+	if (surface.has_value() && ctx_.ports.note_session != nullptr) {
+		ctx_.ports.note_session->give_up(*surface);
+	}
+}
+
+bool MenuScene::enter(const SceneId& id) {
 	// A definition browser that opened over an earlier visit is no blink of this one.
 	(void)browser::browser_scene().take_load_blink();
 	// `SceneId::arg` is deliberately NOT part of the `SceneState` cache key (see `SceneId`),
@@ -261,6 +305,9 @@ uint16_t MenuScene::arm_page_landing(const Node& page, const Node& column) {
 }
 
 void MenuScene::on_resume() {
+	// A scene resumes only on a stack, even one whose own replacement by itself was refused.
+	stacked_ = true;
+	lay_note_surface();
 	// Input went elsewhere, and so did LEARN's release: the menu is not learning when it comes back.
 	visit_.learn.cancel();
 	// A folder import's range is this resume's to apply (on the step up below) or to drop.
@@ -385,7 +432,10 @@ MenuContext::Root MenuScene::shortcut_root() const {
 }
 
 void MenuScene::install_context(const MenuContext& ctx) {
+	// The surface goes with the context that laid it: a re-root onto another root, a song swap, a forgotten context.
+	lift_note_surface();
 	ctx_ = ctx;
+	lay_note_surface();
 	if (context_adopted_hook_ != nullptr) {
 		context_adopted_hook_();
 	}

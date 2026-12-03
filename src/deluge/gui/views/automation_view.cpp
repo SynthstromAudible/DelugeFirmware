@@ -376,6 +376,7 @@ void AutomationView::initializeView() {
 
 // Initializes some stuff to begin a new editing session
 void AutomationView::focusRegained() {
+	take_note_edits();
 	if (onArrangerView) {
 		indicator_leds::setLedState(IndicatorLED::BACK, false);
 		indicator_leds::setLedState(IndicatorLED::KEYBOARD, false);
@@ -437,6 +438,7 @@ void AutomationView::focusRegained() {
 }
 
 void AutomationView::openedInBackground() {
+	take_note_edits();
 	Clip* clip = getCurrentClip();
 
 	if (!onArrangerView) {
@@ -1680,7 +1682,7 @@ ActionResult AutomationView::handleEditPadAction(ModelStackWithAutoParam* modelS
 				potentiallyVerticalScrollToSelectedDrum((InstrumentClip*)clip, output);
 			}
 			initParameterSelection(false);
-			automationParamType = AutomationParamType::NOTE_VELOCITY;
+			set_param_type(AutomationParamType::NOTE_VELOCITY);
 			clip->lastSelectedParamShortcutX = x;
 			clip->lastSelectedParamShortcutY = y;
 			blinkShortcuts();
@@ -1878,7 +1880,7 @@ void AutomationView::handleParameterSelection(Clip* clip, Output* output, Output
 		// Note edits use the selected note row; parameter edits release by physical pad row.
 		// Finish held note edits before switching to the parameter editor.
 		instrumentClipView.endAllEditPadPresses();
-		automationParamType = AutomationParamType::PER_SOUND;
+		set_param_type(AutomationParamType::PER_SOUND);
 		instrumentClipView.resetSelectedNoteRowBlinking();
 	}
 	blinkShortcuts();
@@ -2628,7 +2630,7 @@ void AutomationView::selectGlobalParam(int32_t offset, Clip* clip) {
 		clip->selectedParam = deluge::bridge::pluginParamOf(kind, id);
 		clip->lastSelectedParamArrayPosition = idx;
 	}
-	automationParamType = AutomationParamType::PER_SOUND;
+	set_param_type(AutomationParamType::PER_SOUND);
 }
 
 // used with SelectEncoderAction to get the next synth or kit non-affect entire param
@@ -2700,7 +2702,7 @@ void AutomationView::selectNonGlobalParam(int32_t offset, Clip* clip) {
 			clip->lastSelectedParamArrayPosition = idx;
 		}
 	}
-	automationParamType = AutomationParamType::PER_SOUND;
+	set_param_type(AutomationParamType::PER_SOUND);
 }
 
 // iterate through the patch cable list to select the previous or next patch cable
@@ -2795,7 +2797,7 @@ void AutomationView::selectExpressionParam(int32_t offset, Clip* clip) {
 		id += kNumExpressionDimensions;
 	}
 	clip->selectedParam = deluge::bridge::pluginParamOf(params::Kind::EXPRESSION, id);
-	automationParamType = AutomationParamType::PER_SOUND;
+	set_param_type(AutomationParamType::PER_SOUND);
 }
 
 // used with SelectEncoderAction to get the next midi CC
@@ -2805,7 +2807,7 @@ void AutomationView::selectMIDICC(int32_t offset, Clip* clip) {
 	    onAutomationOverview() ? (offset > 0 ? kNumCCExpression - 1 : 0) : runtimePairOf(clip->selectedParam).index;
 	clip->selectedParam =
 	    deluge::project::midi_cc_param(((MIDIInstrument*)clip->output)->getNextSelectableCC(from, offset));
-	automationParamType = AutomationParamType::PER_SOUND;
+	set_param_type(AutomationParamType::PER_SOUND);
 }
 
 // used with SelectEncoderAction to get the next parameter in the list of parameters
@@ -2980,7 +2982,7 @@ void AutomationView::initParameterSelection(bool updateDisplay) {
 		}
 	}
 
-	automationParamType = AutomationParamType::PER_SOUND;
+	set_param_type(AutomationParamType::PER_SOUND);
 
 	// if we're going back to the Automation Overview, set the display to show "Automation Overview"
 	// and update the knob indicator levels to match the master FX button selected
@@ -3077,7 +3079,7 @@ void AutomationView::selectParam(ModelStackWithAutoParam* modelStack, bool clipM
 		getLastSelectedParamArrayPosition(clip);
 	}
 
-	automationParamType = AutomationParamType::PER_SOUND;
+	set_param_type(AutomationParamType::PER_SOUND);
 }
 
 bool AutomationView::laneAwaitsCable(const ModelStackWithAutoParam* modelStack) {
@@ -3182,12 +3184,24 @@ bool AutomationView::inAutomationEditor() {
 }
 
 void AutomationView::setAutomationParamType() {
-	automationParamType = AutomationParamType::PER_SOUND;
+	AutomationParamType type = AutomationParamType::PER_SOUND;
 	if (!onArrangerView && !inAutomationEditor()) {
 		Clip* clip = getCurrentClip();
 		if (isNoteVelocityEditorShortcut(clip->lastSelectedParamShortcutX, clip->lastSelectedParamShortcutY)) {
-			automationParamType = AutomationParamType::NOTE_VELOCITY;
+			type = AutomationParamType::NOTE_VELOCITY;
 		}
+	}
+	set_param_type(type);
+}
+
+void AutomationView::set_param_type(AutomationParamType type) {
+	automationParamType = type;
+	take_note_edits();
+}
+
+void AutomationView::take_note_edits() {
+	if (getRootUI() == this) {
+		note_edit::take(inNoteEditor() ? note_edit::Surface::AUTOMATION_NOTES : note_edit::Surface::AUTOMATION_PARAMS);
 	}
 }
 

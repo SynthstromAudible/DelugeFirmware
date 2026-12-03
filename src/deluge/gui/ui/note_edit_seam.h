@@ -22,9 +22,9 @@
 ///
 /// The instrument clip view, the automation view and their editor layouts hold edit pads, audition rows, select a row
 /// and blink it, and keep the note editor's targets through these functions.
-/// The header names no `ui/scenes/` type, so the legacy views include it as they include any legacy header: `Press`
-/// and `Axis` mirror the session's `EditPress` and `TurnAxis`, and `note_edit_seam.cpp` holds them equal with
-/// `static_assert`s. Times are milliseconds on the shell's clock (`now_ms()`).
+/// The header names no `ui/scenes/` type, so the legacy views include it as they include any legacy header: `Press`,
+/// `Axis` and `Surface` mirror the session's `EditPress`, `TurnAxis` and `NoteSurface`, and `note_edit_seam.cpp` holds
+/// them equal with `static_assert`s. Times are milliseconds on the shell's clock (`now_ms()`).
 
 #include "base/fixed_vector.h"
 #include "project/iterance.h"
@@ -163,6 +163,22 @@ void forget_remembered();
 /// @brief The mean of @p count velocities summing to @p sum, truncated, divided on the FPU (the A9 has no integer
 ///        divide); 0 for no velocities.
 [[nodiscard]] uint8_t mean_velocity(uint32_t sum, uint32_t count);
+
+/// @brief Which surface takes note edits now. A root surface (`CLIP_GRID`, `AUTOMATION_NOTES`, `AUTOMATION_PARAMS`) is
+///        taken by the clip view that is the root; a menu surface (`MENU_NOTE`, `MENU_NOTE_ROW`) lies over it while the
+///        menu's note or note-row editor is open. `AUTOMATION_PARAMS` covers the automation overview too.
+enum class Surface : uint8_t { CLIP_GRID, AUTOMATION_NOTES, AUTOMATION_PARAMS, MENU_NOTE, MENU_NOTE_ROW };
+
+/// @brief @p surface takes note edits: a root surface replaces the root's, a menu surface lies over it.
+void take(Surface surface);
+/// @brief @p surface gives them up, if it holds them: a menu surface lifts, a root surface leaves no root.
+void give_up(Surface surface);
+/// @brief The menu surface if one lies over the root, else the root's; none with no clip view as root.
+[[nodiscard]] std::optional<Surface> owner();
+[[nodiscard]] std::optional<Surface> root_surface();
+/// @brief The root surface when row @p y's held audition began, which its release goes to; none when no audition is
+///        held on that row.
+[[nodiscard]] std::optional<Surface> audition_owner(uint8_t y);
 
 /// @brief The shell's clock, in milliseconds (`shellRuntime().nowMs()`).
 [[nodiscard]] uint32_t now_ms();

@@ -35,6 +35,7 @@
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
 #include "model/clip/clip.h"
+#include "model/clip/instrument_clip.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/settings/runtime_feature_settings.h"
@@ -306,6 +307,15 @@ std::optional<ActionResult> forwardMenuViewButton(deluge::hid::Button b, bool on
 	}
 	currentSong->changeFillMode(on);
 	return ActionResult::DEALT_WITH;
+}
+
+ActionResult audition_release_on(note_edit::Surface surface, uint8_t y) {
+	if (surface == note_edit::Surface::AUTOMATION_NOTES || surface == note_edit::Surface::AUTOMATION_PARAMS) {
+		InstrumentClip* clip = getCurrentInstrumentClip();
+		Output* output = clip->output;
+		return automationView.auditionPadAction(clip, output, output->type, y, 0, true);
+	}
+	return instrumentClipView.auditionPadAction(0, y, true);
 }
 
 bool automationEditorTakesKnobs() {
