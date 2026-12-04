@@ -1461,6 +1461,48 @@ describe arranger_differential("scenes/arranger: the arranger against legacy's f
 		expect("left: " + auditioning()).to_equal(std::string{"left: false"});
 	});
 
+	it("gives a new instance its clip from the last touched instance's own track after a track made below that track "
+	   "takes its place",
+	   _ {
+		   ar::Rig rig;
+		   ar::ShimSide scene{rig};
+		   scene.song = ar::SongKind::ARRANGED;
+		   scene.enter();
+		   uint32_t at = diff::kFirstFrameMs;
+		   (void)scene.frame(at);
+		   Output* const kit = currentSong->getOutputFromIndex(1);
+		   const auto row_of = [](Output* output) {
+			   return static_cast<uint8_t>(currentSong->getOutputIndex(output)
+			                               - currentSong->persistentView.arrangementYScroll);
+		   };
+		   const auto tap = [&](uint8_t x, uint8_t y, uint32_t hold_ms) {
+			   scene.feed(diff::Step::pad(x, y, true), ++at);
+			   (void)scene.frame(++at);
+			   at += hold_ms;
+			   scene.feed(diff::Step::pad(x, y, false), ++at);
+			   (void)scene.frame(++at);
+		   };
+		   // The kit's empty time at square 8, where the synth holds an arrangement-only instance, held past a tap:
+		   // the kit's new instance there, with its own clip, is the last touched.
+		   tap(8, row_of(kit), 600);
+		   // A track made at the first place: the synth now holds the place the kit held.
+		   scene.feed(diff::Step::turn(EncoderRole::Vertical, -1), ++at);
+		   (void)scene.frame(++at);
+		   tap(kAudition, 0, 400);
+		   ar::settle_loads();
+		   (void)scene.frame(++at);
+		   expect(currentSong->getOutputIndex(kit)).to_equal(2);
+		   // The kit's empty time at square 10: its clip comes from the kit's touched instance, not from the synth's
+		   // arrangement-only one (which would leave it empty, given an arrangement-only clip of its own).
+		   tap(10, row_of(kit), 0);
+		   const std::string tracks = ar::model_digest();
+		   const size_t from = tracks.find("[2 t2 ");
+		   const std::string kit_entry = tracks.substr(from, tracks.find(']', from) - from);
+		   expect(kit_entry.find("@3840+384c3s") != std::string::npos ? std::string{}
+		                                                               : kit_entry)
+		       .to_equal(std::string{});
+	   });
+
 	it("moves a held track as many places as a vertical turn's detents, under the finger: SELECT, a type button, "
 	   "its status pad and its pad's release act on it, and the track it passed is left alone",
 	   _ {
