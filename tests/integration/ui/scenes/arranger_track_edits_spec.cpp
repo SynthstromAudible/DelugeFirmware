@@ -150,7 +150,7 @@ void run_out() {
 constexpr const char* kFour = "m5 m0 k1 s0 ";
 constexpr const char* kMidiStepped = "m5 m1 k1 s0 ";
 constexpr const char* kSynthToMidi = "m5 m0 k1 m1 ";
-constexpr const char* kConverted = "aAUDIO1 m5 m0 k1 ";
+constexpr const char* kConverted = "m5 m0 k1 aAUDIO1 ";
 constexpr const char* kFirstMovedUp = "m0 m5 k1 s0 ";
 constexpr const char* kKitMovedDown = "m5 k1 m0 s0 ";
 constexpr const char* kFirstDeleted = "m0 k1 s0 ";
@@ -190,7 +190,7 @@ describe arranger_track_edits("scenes/arranger TrackEdits' track members over th
 		expect(refusal_of(tracks.change_track_type(song.track(1), TrackKind::AUDIO)))
 		    .to_equal(static_cast<int>(EditRefusal::CantConvertType));
 		expect(refusal_of(tracks.convert_track_to_audio(song.track(3)))).to_equal(kDone);
-		expect(refusal_of(tracks.change_track_type(song.track(0), TrackKind::SYNTH)))
+		expect(refusal_of(tracks.change_track_type(song.track(3), TrackKind::SYNTH)))
 		    .to_equal(static_cast<int>(EditRefusal::CantConvertType));
 		expect(song.order()).to_equal(std::string{kConverted});
 	});
@@ -207,7 +207,9 @@ describe arranger_track_edits("scenes/arranger TrackEdits' track members over th
 		expect(refusal_of(tracks.convert_track_to_audio(song.track(2)))).to_equal(static_cast<int>(EditRefusal::NotEmpty));
 		expect(refusal_of(tracks.convert_track_to_audio(song.track(3)))).to_equal(kDone);
 		expect(song.order()).to_equal(std::string{kConverted});
-		expect(refusal_of(tracks.convert_track_to_audio(song.track(0))))
+		// The audio track keeps the converted track's place, and every track its row.
+		expect(song.f.song->persistentView.arrangementYScroll).to_equal(0);
+		expect(refusal_of(tracks.convert_track_to_audio(song.track(3))))
 		    .to_equal(static_cast<int>(EditRefusal::NothingThere));
 	});
 
