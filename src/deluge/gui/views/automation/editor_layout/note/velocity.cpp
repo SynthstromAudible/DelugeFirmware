@@ -384,7 +384,7 @@ void AutomationEditorLayoutNoteVelocity::setVelocity(ModelStackWithNoteRow* mode
 		return;
 	}
 
-	int32_t velocityValue = 0;
+	deluge::gui::shell_host::ShownVelocity velocityValue;
 
 	for (uint8_t i = 0; i < note_edit::kSlots; i++) {
 		std::optional<note_edit::Press> press = note_edit::at(i);
@@ -408,7 +408,8 @@ void AutomationEditorLayoutNoteVelocity::setVelocity(ModelStackWithNoteRow* mode
 				     noteI++) {
 					Note* note = &noteRow->notes[noteI];
 
-					velocityValue = deluge::gui::shell_host::shown_velocity(velocityValue, note->getVelocity());
+					velocityValue = deluge::gui::shell_host::shown_velocity(velocityValue,
+					                                                        static_cast<uint8_t>(note->getVelocity()));
 
 					numNotesThisSquare++;
 					velocitySumThisSquare += note->getVelocity();

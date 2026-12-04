@@ -45,6 +45,7 @@
 #include "model/note/note_row.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
+#include "processing/engines/audio_engine.h"
 
 #include "support/global_guest_menu.h"
 #include "support/note_edit_fakes.h"
@@ -214,12 +215,17 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		const std::optional<project::NoteSpan> target = deluge::gui::ui::shared_note_edit_session().leftmost_target();
 		expect(target.has_value()).to_be_true();
 		expect(display->hasPopup()).to_be_false();
+		deluge::gui::ui::note_edit::take(deluge::gui::ui::note_edit::Surface::CLIP_GRID); // the grid takes the turn
+		const int32_t steps = undo_steps();
+		deluge::ui::scenes::spec::PopupCapture popups;
 
 		deluge::gui::shell_host::note_edits().change_notes(deluge::gui::ui::note_edit::note_targets(),
 		                                                   {.param = project::NoteParam::VELOCITY, .offset = 1});
 
 		expect(deluge::gui::shell_host::note_edits().velocity(*target)).to_equal(std::optional<uint8_t>{80});
-		expect(display->hasPopup()).to_be_true(); // "Velocity: 80"
+		deluge::gui::ui::note_edit::give_up(deluge::gui::ui::note_edit::Surface::CLIP_GRID);
+		expect(popups.last_popup()).to_equal(std::string{"Velocity: 80"});
+		expect(undo_steps()).to_equal(steps);
 	});
 
 	// A held press whose note an undo took away keeps the values it was pressed with: a turn shows those, and with
@@ -358,6 +364,55 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 
 		expect(popups.last_popup()).to_equal(std::string{"Probability 95%"});
 		expect(note_at(one, 0)->getProbability()).to_equal(project::kProbabilityValueCount - 1);
+	});
+
+	// Outside the menu's row editor a row turn joins its step only while no time has passed; in the editor a held
+	// turn extends it.
+	it("files a row turn outside the row editor as a step of its own once time has passed", _ {
+		deluge::ui::scenes::spec::UiStackGuard ui_guard;
+		ActionLogGuard logs;
+		RestoreNoteEditSession restore;
+		RealNoteSelectionGuard guard;
+		auto f = deluge::ui::scenes::spec::make_synth_song();
+		const project::NoteRowAddress one = row_with_notes(0, {{0, 90}});
+		setRootUILowLevel(&instrumentClipView);
+		deluge::ui::scenes::spec::PopupCapture popups;
+		display->popupText("Probability 100%", PopupType::PROBABILITY);
+		const int32_t steps = undo_steps();
+		const project::RowParamChange down{.param = project::RowParam::PROBABILITY, .offset = -1};
+
+		deluge::gui::shell_host::change_row(one, down);
+		deluge::gui::shell_host::change_row(one, down);
+		expect(undo_steps()).to_equal(steps + 1);
+		AudioEngine::audioSampleTimer += 1;
+		deluge::gui::shell_host::change_row(one, down);
+
+		expect(undo_steps()).to_equal(steps + 2);
+		expect(static_cast<int32_t>(deluge::bridge::row_at(*currentSong, one)->probabilityValue))
+		    .to_equal(project::kProbabilityValueCount - 3);
+		expect(popups.last_popup()).to_equal(std::string{"Probability 85%"});
+	});
+
+	it("extends a row turn's step in the row editor however much time passes", _ {
+		deluge::ui::scenes::spec::UiStackGuard ui_guard;
+		deluge::ui::scenes::spec::GlobalGuestGuard guest_guard;
+		ActionLogGuard logs;
+		RestoreNoteEditSession restore;
+		RealNoteSelectionGuard guard;
+		auto f = deluge::ui::scenes::spec::make_synth_song();
+		const project::NoteRowAddress one = row_with_notes(0, {{0, 90}});
+		instrumentClipView.select_display_row(0);
+		expect(open_note_mode_over_clip_view(f, menu::MenuContext::Root::NoteRowEditor)).to_be_true();
+		const int32_t steps = undo_steps();
+		const project::RowParamChange down{.param = project::RowParam::PROBABILITY, .offset = -1};
+
+		deluge::gui::shell_host::note_edits().change_row(one, down);
+		AudioEngine::audioSampleTimer += 1;
+		deluge::gui::shell_host::note_edits().change_row(one, down);
+
+		expect(undo_steps()).to_equal(steps + 1);
+		expect(static_cast<int32_t>(deluge::bridge::row_at(*currentSong, one)->probabilityValue))
+		    .to_equal(project::kProbabilityValueCount - 2);
 	});
 
 	it("steps a row's fill from FILL round to OFF outside the menu's row editor, its notes with it", _ {

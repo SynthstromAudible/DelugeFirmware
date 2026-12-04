@@ -16,6 +16,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <variant>
 #include <vector>
 
 namespace deluge::gui::save {
@@ -258,12 +259,18 @@ void change_notes(std::span<const project::NoteSpan> notes, project::NoteParamCh
 /// @brief Change @p change's param on @p row: both clip views' held-audition turns and the fill button. Unlike the
 ///        menu's write through `note_edits()`, it repaints nothing.
 void change_row(project::RowAddress row, project::RowParamChange change);
-/// @brief The velocity a turn shows once it has seen @p velocity: @p velocity when @p shown is 0 (none seen yet),
-///        @p shown when they are equal, else 255 (several velocities, no one value).
-[[nodiscard]] int32_t shown_velocity(int32_t shown, int32_t velocity);
-/// @brief A velocity turn's readout: the value @p shown, or for 255 which way @p change moved the velocities; none for
-///        0 (no note), and no value under the automation view, whose velocity editor draws it.
-void show_velocity(int32_t shown, int32_t change);
+/// @brief Several notes of other velocities: no one value to show, only which way a turn moved them.
+struct MixedVelocities {
+	bool operator==(const MixedVelocities&) const = default;
+};
+/// @brief What a velocity turn shows: none before it has seen a note, the one velocity its notes share, or mixed.
+using ShownVelocity = std::optional<std::variant<uint8_t, MixedVelocities>>;
+/// @return @p shown once the turn has also seen a note of @p velocity: that velocity when it had seen none, the same
+///         when equal, else mixed.
+[[nodiscard]] ShownVelocity shown_velocity(ShownVelocity shown, uint8_t velocity);
+/// @brief A velocity turn's readout: the value @p shown, or for mixed velocities which way @p change moved them;
+///        nothing when it saw no note, and no value under the automation view, whose velocity editor draws it.
+void show_velocity(ShownVelocity shown, int32_t change);
 /// @brief Set notes of @p row to velocities outright (the automation view's velocity pads and ramps), as one undo step
 ///        that a held turn's other note edits on the row join.
 /// @return Whether they were set.

@@ -50,9 +50,6 @@ namespace {
 namespace bind = deluge::ui::scenes::bind;
 namespace note_edit = deluge::gui::ui::note_edit;
 
-/// @brief What shown velocities fold to when they differ: the turn shows which way they went, not a value.
-constexpr int32_t kMixedVelocities = 255;
-
 /// @brief The row @p span is on and the index of its first note there; none with no song, no row or no note.
 struct SpanNotes {
 	::NoteRow* row;
@@ -130,6 +127,11 @@ struct Targets {
 /// @return The targets for @p notes, at most `note_edit::kSlots` of them.
 [[nodiscard]] Targets targets_for(std::span<const project::NoteSpan> notes) {
 	Targets targets;
+	const ::InstrumentClip* clip = currentSong != nullptr ? getCurrentInstrumentClip() : nullptr;
+	if (clip == nullptr) {
+		return targets;
+	}
+	const project::ClipId current{clip->id()};
 	std::array<bool, note_edit::kSlots> copied{};
 	for (size_t i = 0; i < notes.size() && i < note_edit::kSlots; ++i) {
 		const project::NoteSpan& span = notes[i];
@@ -142,10 +144,10 @@ struct Targets {
 				copied[slot] = true;
 			}
 		}
-		if (targets.slots[i].has_value()) {
+		if (targets.slots[i].has_value() || span.row.clip != current) {
 			continue;
 		}
-		// otherwise the span's notes as the clip holds them: the first note's params, a square's mean velocity
+		// otherwise the span's notes as the current clip holds them: the first note's params, a square's mean velocity
 		const std::optional<SpanNotes> found = notes_of(span);
 		if (!found.has_value()) {
 			continue;
@@ -205,12 +207,14 @@ void store(const Targets& targets) {
 	return press.velocity;
 }
 
-/// @brief @p press keeps @p turn's value of @p param: the leftmost's own, a latch to it on the others' probability.
+/// @brief @p press keeps @p turn's value of @p param: the leftmost's own, a latch to it on the other one-note presses'
+///        probability.
 void set_press_value(note_edit::Press& press, project::NoteParam param, const deluge::edits::NoteParamTurn& turn) {
 	switch (param) {
 	case project::NoteParam::PROBABILITY:
 		press.probability = static_cast<uint8_t>(
-		    turn.latch_others && static_cast<int32_t>(press.pos) != turn.leftmost ? turn.value | 128 : turn.value);
+		    turn.latch_others && !press.blurred && static_cast<int32_t>(press.pos) != turn.leftmost ? turn.value | 128
+		                                                                                            : turn.value);
 		return;
 	case project::NoteParam::ITERANCE:
 		press.iterance = project::Iterance::from_packed(turn.value);
@@ -296,7 +300,7 @@ void turn_velocity(std::span<const project::NoteSpan> notes, int32_t offset) {
 		}
 	}
 
-	int32_t shown = 0;
+	ShownVelocity shown;
 	for (size_t i = 0; i < note_edit::kSlots; i++) {
 		if (!targets.presses[i].has_value()) {
 			continue;
@@ -312,7 +316,7 @@ void turn_velocity(std::span<const project::NoteSpan> notes, int32_t offset) {
 				int32_t index = found->first;
 				for (Note* note = found->row->notes.tryGet(index);
 				     note != nullptr && note_edit::in_span(note->pos, span); note = found->row->notes.tryGet(++index)) {
-					shown = shown_velocity(shown, note->getVelocity());
+					shown = shown_velocity(shown, static_cast<uint8_t>(note->getVelocity()));
 					sum += note->getVelocity();
 					++count;
 				}
@@ -340,8 +344,12 @@ void turn_velocity(std::span<const project::NoteSpan> notes, int32_t offset) {
 	else {
 		show_velocity(shown, offset);
 	}
-	if (shown != kMixedVelocities) {
-		getCurrentInstrument()->setDefaultVelocity(shown);
+	// new notes take the velocity shown; a turn that saw no note leaves the default at 0, as main's does
+	if (!shown.has_value()) {
+		getCurrentInstrument()->setDefaultVelocity(0);
+	}
+	else if (const auto* velocity = std::get_if<uint8_t>(&*shown)) {
+		getCurrentInstrument()->setDefaultVelocity(*velocity);
 	}
 	views::clip_reassess_all_audition_status();
 }
@@ -606,18 +614,20 @@ void change_row(project::RowAddress row, project::RowParamChange change) {
 	(void)turn_row(row, row_change_here(change));
 }
 
-int32_t shown_velocity(int32_t shown, int32_t velocity) {
-	if (shown == 0) {
-		return velocity;
+ShownVelocity shown_velocity(ShownVelocity shown, uint8_t velocity) {
+	if (!shown.has_value()) {
+		return ShownVelocity{velocity};
 	}
-	return shown == velocity ? shown : kMixedVelocities;
+	const auto* seen = std::get_if<uint8_t>(&*shown);
+	return seen != nullptr && *seen == velocity ? shown : ShownVelocity{MixedVelocities{}};
 }
 
-void show_velocity(int32_t shown, int32_t change) {
-	if (shown == 0) {
+void show_velocity(ShownVelocity shown, int32_t change) {
+	if (!shown.has_value()) {
 		return;
 	}
-	if (shown == kMixedVelocities) {
+	const auto* velocity = std::get_if<uint8_t>(&*shown);
+	if (velocity == nullptr) {
 		// several notes of other velocities: no one value to show, only which way they went
 		display->popupText(deluge::l10n::get(change >= 0 ? deluge::l10n::String::STRING_FOR_VELOCITY_INCREASED
 		                                                 : deluge::l10n::String::STRING_FOR_VELOCITY_DECREASED));
@@ -626,7 +636,7 @@ void show_velocity(int32_t shown, int32_t change) {
 	// the automation view's velocity editor draws the value itself
 	if (!views::clip_automation_current()) {
 		std::array<char, 22> buffer{};
-		(void)snprintf(buffer.data(), buffer.size(), "Velocity: %d", static_cast<int>(shown));
+		(void)snprintf(buffer.data(), buffer.size(), "Velocity: %d", static_cast<int>(*velocity));
 		display->popupText(buffer.data());
 	}
 }
