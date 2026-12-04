@@ -47,7 +47,8 @@ using SourcesT = std::array<V, kSourceCount>;
 
 /// @brief evaluate() over the lanes of @p V (a Pack: a bank's parts, a lane each): the sources, the depths after depth
 /// cables, the values and the pool cable's depth differ per lane; the program, the layer's depths and the bases are
-/// every lane's. Each lane computes what evaluate() does for it.
+/// every lane's. Each lane computes what evaluate() does for it. Depths are at most 1 (clamped): the pool's cable, on a
+/// SCALE destination, is a factor of 1 in a lane whose depth is 1.
 template <class V>
 void evaluate_lanes(const Program& program, ModScope scope, const SourcesT<V>& sources,
                     std::span<const f32, kDepthSlots> depths, std::span<const f32> bases, std::span<V> values,

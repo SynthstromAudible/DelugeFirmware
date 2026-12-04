@@ -203,12 +203,15 @@ as a knob moved. Sources: the note's own (velocity, note, MPE X/Y/Z, a random va
 its unison), four macros, four LFOs, each its own kind (per layer or per part, free or restarted by a note, at its
 rate or a tempo division locked to the host's beat, seven computed shapes including the warbler), and four envelopes
 (ADSR, AD, AHD or ASR, their curves, per part, opened by its note, or per layer, by its first held note, legato or
-not), whose times and levels are layer params like any other. A part's or a layer's four LFOs and four envelopes are
-each one NEON bank, a lane each: `dsp::fp::EnvBank` steps an envelope's `Program` a block at a time in closed form,
-sharing its curve and its stage rules (`stages.h`) with the per-sample `fp::Envelope`. A layer pass each
-block evaluates the layer destinations (the LFO rates, later F3's slots) and the layer LFOs; a part pass, as the pool
-asks for a part's controls, evaluates the part's into a per-slot table the row's controls and the mix gains read
-(the mix gains glide across the block). The compiler (interaction tier) refuses routings it cannot make, and the
+not), whose times and levels are layer params like any other. `dsp::fp::EnvBank` steps an envelope's `Program` a
+block at a time in closed form, sharing its curve and its stage rules (`stages.h`) with the per-sample `fp::Envelope`.
+**Lanes are parts.** A part's modulation state (`PartModT<V>`: its LFOs and envelopes, its mix, its envelopes' params,
+its amp program's bookkeeping) is the voice pool's per-lane state, packed in the part's bank beside its stages' states
+and moved with it; a layer's four LFOs and four envelopes are each one bank, a lane each. A layer pass each block
+evaluates the layer destinations (the LFO rates, later F3's slots) and the layer's LFOs and envelopes; a part pass,
+as the pool asks for a bank's controls, runs over the bank's lanes (four parts per NEON operation: `evaluate_lanes`,
+LFO k and envelope k of the bank's parts as one bank), then builds each lane's row controls; the mix gains, read a
+bank at a time, glide across the block. The compiler (interaction tier) refuses routings it cannot make, and the
 codec refuses them, as `set_state` does before it changes anything. A new layer's two cables are velocity (squared by
 its curve) and ENV 1 onto its parts' gain, so a part sounds at level · velocity² · ENV 1. Loudness is an ordinary
 target: the plain ENV 1 cable (a per-note ENV 1, unipolar, not inverted, uncurved, at depth 1) is applied by the pool's
@@ -231,7 +234,9 @@ behind the same boundary, after P5-4 and ModelStack stage 2 (F6). See `TODO.md`.
 `==`; optional `SettingsT`, the sound's values a part takes at its start (`set_settings`: an edit reaches the next
 notes only); per-lane `CoefficientsT` (built at note on), `BlockT` (written by the pool every block, the only per-block
 configure) and `StateT`, all declaring `fields`; a whole-block `render_block`; and the optional release and finished
-hooks. A stage may also step one sample at a time (`steppable_stage`: begin,
+hooks. Its owner may keep a state of its own per part (`PartStateT<V>`, with `fields`), which the pool packs in each
+bank and moves with the part; controls and gains may be asked a bank at a time. A stage may also step one sample at a
+time (`steppable_stage`: begin,
 run_length, prepare_run and a stepper whose mode is fixed per block), as `dsp::Chain` steps its parts. A bank is the
 pool's own struct of every stage's parts over one V: its leading block-only stages render a whole block each, then its
 steppable stages run fused, each sample through every stage, each stage keeping its own runs, so the result is the

@@ -295,7 +295,10 @@ public:
 
 	/// @brief Renders one block of @p n samples. See the class description for the edge's steps.
 	/// @param controls `controls(const Part&, Blocks&)`: fills a part's block controls; or `controls(const Part&,
-	/// Blocks&, PartSettings&)`, which may also hand the part its own settings (PartSettings).
+	/// Blocks&, PartSettings&)`, which may also hand the part its own settings (PartSettings); or, a bank at a time,
+	/// `controls(const std::array<const Part*, N>&, BlocksT<V>&, PartState<V>&, std::span<PartSettings, N>)` (a null
+	/// part an empty lane, whose blocks it leaves; N and V the bank's: 4 and Pack<f32, 4> for a Poly4 bank, 1 and f32
+	/// for a Mono bank or a part running ahead).
 	template <class Controls>
 	void render(std::size_t n, const Controls& controls) {
 		assert(n > 0 && n <= kMaxBlock);
@@ -314,11 +317,12 @@ public:
 	/// each bank's lanes summed in lane order as it renders, bank after bank (Poly4 banks, then the remainder). A
 	/// fused bank never stores its block, so output() does not read this block.
 	/// @param controls As render's.
-	/// @param gain `gain(const Part&) -> StereoGain`, called once per live part, after its bank's controls are written
-	/// and before it renders. A part's gains glide across the block from last block's (its first block takes them at
-	/// once).
-	/// A bank crossing over from an old Shared adds its old render first, then its new one: render's kept block sums
-	/// the two per lane before any mix, so in a crossing block the two differ by rounding.
+	/// @param gain `gain(const Part&) -> StereoGain`, called once per live part, or `gain(const std::array<const Part*,
+	/// N>&, const PartState<V>&) -> std::array<StereoGain, N>`, once per bank (a null part an empty lane), after its
+	/// bank's controls are written and before it renders. A part's gains glide across the block from last block's (its
+	/// first block takes them at once). A bank crossing over from an old Shared adds its old render first, then its new
+	/// one: render's kept block sums the two per lane before any mix, so in a crossing block the two differ by
+	/// rounding.
 	template <class Controls, class Gain>
 	void render_into(std::size_t n, const Controls& controls, const Gain& gain, std::span<dsp::f32> left,
 	                 std::span<dsp::f32> right) {
@@ -492,8 +496,8 @@ private:
 		GainRamp ramp{};
 		dsp::f32 gain_left = 0.f; ///< Last block's mix gains (render_into), which the next block glides from.
 		dsp::f32 gain_right = 0.f;
-		dsp::f32 gain_known = 0.f;         ///< 1 once a block has mixed it: its first takes its gains at once.
-		PartStateT<dsp::f32> part_state{}; ///< The owner's state of the part.
+		dsp::f32 gain_known = 0.f; ///< 1 once a block has mixed it: its first takes its gains at once.
+		[[no_unique_address]] PartStateT<dsp::f32> part_state{}; ///< The owner's state of the part.
 	};
 
 	/// A bank of kLanes lanes over V.
@@ -509,9 +513,9 @@ private:
 		V gain_left{0.f}; ///< Each lane's last mix gains, and whether it has any.
 		V gain_right{0.f};
 		V gain_known{0.f};
-		PartStateT<V> part_state{};         ///< The owner's state of each lane's part.
-		std::array<int16_t, kLanes> part{}; ///< The slot in each lane, or kEmpty.
-		bool ramping = false;               ///< Whether a lane may be ramping: its block leaves through the ramps.
+		[[no_unique_address]] PartStateT<V> part_state{}; ///< The owner's state of each lane's part.
+		std::array<int16_t, kLanes> part{};               ///< The slot in each lane, or kEmpty.
+		bool ramping = false; ///< Whether a lane may be ramping: its block leaves through the ramps.
 	};
 
 	using Poly4Bank = Bank<dsp::Pack<dsp::f32, 4>, 4>;
@@ -1003,15 +1007,10 @@ private:
 		constexpr std::size_t kLanes = std::tuple_size_v<decltype(bank.part)>;
 		if constexpr (std::invocable<const Controls&, const std::array<const Part*, kLanes>&, BlocksT<V>&,
 		                             PartStateT<V>&, std::span<PartSettings, kLanes>>) {
-			// The whole bank at once: its parts (null for an empty lane, whose blocks stay at their defaults)
+			// The whole bank at once: its parts (null for an empty lane, which vacate() left at its defaults)
 			std::array<const Part*, kLanes> parts{};
 			for (std::size_t k = 0; k < kLanes; ++k) {
 				parts[k] = bank.part[k] == kEmpty ? nullptr : &parts_[bank.part[k]];
-				if (parts[k] == nullptr) {
-					[&]<std::size_t... I>(std::index_sequence<I...>) {
-						(put(std::get<I>(bank.block), k, typename Stages::template BlockT<dsp::f32>{}), ...);
-					}(std::index_sequence_for<Stages...>{});
-				}
 			}
 			const std::span<PartSettings, kLanes> settings{bank_settings_.data(), kLanes};
 			for (PartSettings& s : settings) {

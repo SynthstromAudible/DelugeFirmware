@@ -68,18 +68,18 @@ enum class AmpMode : uint8_t { NONE, POOLED, HOLD, GATE };
 template <class V>
 struct PartModT {
 	using U = dsp::fp::U32Of<V>;
-	std::array<mf::LfoBank<V>, 4> lfos{};      ///< Its part LFOs.
-	std::array<U, 4> lfo_stamp{};              ///< The settings each LFO was started with (lfo_stamp()).
-	std::array<V, 4> lfo_started{};            ///< 1 once each has started.
-	std::array<dsp::fp::EnvBank<V>, 4> envs{}; ///< Its part envelopes.
-	std::array<V, 4> env_started{};            ///< 1 once each has started.
-	std::array<V, 20> env_params{};            ///< Each envelope's five params from the last pass.
-	V mix{};                                   ///< Its level times its gain, from the last pass.
-	V pan{};                                   ///< Its pan, from the last pass.
-	V amp_mode{};                              ///< The AmpMode its pool lane runs.
-	std::array<V, 5> amp_params{};             ///< ENV 1's params its POOLED program was built from.
-	U amp_stamp{};                             ///< ENV 1's settings it was built from (env_stamp()).
-	V amp_depth{};                             ///< The pool's ENV 1 cable's depth this block (0: none).
+	std::array<mf::LfoBank<V>, 4> lfos{};        ///< Its part LFOs.
+	std::array<std::array<U, 3>, 4> lfo_stamp{}; ///< The settings each LFO was started with (lfo_stamp()).
+	std::array<V, 4> lfo_started{};              ///< 1 once each has started.
+	std::array<dsp::fp::EnvBank<V>, 4> envs{};   ///< Its part envelopes.
+	std::array<V, 4> env_started{};              ///< 1 once each has started.
+	std::array<V, 20> env_params{};              ///< Each envelope's five params from the last pass.
+	V mix{};                                     ///< Its level times its gain, from the last pass.
+	V pan{};                                     ///< Its pan, from the last pass.
+	V amp_mode{};                                ///< The AmpMode its pool lane runs.
+	std::array<V, 5> amp_params{};               ///< ENV 1's params its POOLED program was built from.
+	std::array<U, 4> amp_stamp{};                ///< ENV 1's settings it was built from (env_stamp()).
+	V amp_depth{};                               ///< The pool's ENV 1 cable's depth this block (0: none).
 	V started{}; ///< 1 once its part's first pass has run (the pool starts a new part's state at 0).
 	// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name set_lane requires.
 	static constexpr auto fields = std::make_tuple(
@@ -94,20 +94,35 @@ struct LaneInput {
 	uint32_t voice = 0;
 };
 
-/// @brief A stamp of an LFO's settings: one that differs means a new kind (a restart).
-[[nodiscard]] inline uint32_t lfo_stamp(const mf::LfoSettings& s) {
-	uint32_t h = mf::hash32(static_cast<uint32_t>(s.scope) | (static_cast<uint32_t>(s.trigger) << 8U)
-	                        | (static_cast<uint32_t>(s.sync) << 16U) | (static_cast<uint32_t>(s.feel) << 24U));
-	h = mf::hash32(h ^ static_cast<uint32_t>(s.shape));
-	return mf::hash32(h ^ std::bit_cast<uint32_t>(s.phase));
+/// @brief An LFO's settings as words, exactly: equal words are the same kind (no restart).
+[[nodiscard]] inline std::array<uint32_t, 3> lfo_stamp(const mf::LfoSettings& s) {
+	return {static_cast<uint32_t>(s.scope) | (static_cast<uint32_t>(s.trigger) << 8U)
+	            | (static_cast<uint32_t>(s.sync) << 16U) | (static_cast<uint32_t>(s.feel) << 24U),
+	        static_cast<uint32_t>(s.shape), std::bit_cast<uint32_t>(s.phase)};
 }
-/// @brief A stamp of an envelope's settings.
-[[nodiscard]] inline uint32_t env_stamp(const mf::EnvSettings& s) {
-	uint32_t h = mf::hash32(static_cast<uint32_t>(s.kind) | (static_cast<uint32_t>(s.scope) << 8U)
-	                        | (static_cast<uint32_t>(s.retrigger) << 16U) | (static_cast<uint32_t>(s.legato) << 24U));
-	h = mf::hash32(h ^ std::bit_cast<uint32_t>(s.attack_curve));
-	h = mf::hash32(h ^ std::bit_cast<uint32_t>(s.decay_curve));
-	return mf::hash32(h ^ std::bit_cast<uint32_t>(s.release_curve));
+/// @brief An envelope's settings as words, exactly.
+[[nodiscard]] inline std::array<uint32_t, 4> env_stamp(const mf::EnvSettings& s) {
+	return {static_cast<uint32_t>(s.kind) | (static_cast<uint32_t>(s.scope) << 8U)
+	            | (static_cast<uint32_t>(s.retrigger) << 16U) | (static_cast<uint32_t>(s.legato) << 24U),
+	        std::bit_cast<uint32_t>(s.attack_curve), std::bit_cast<uint32_t>(s.decay_curve),
+	        std::bit_cast<uint32_t>(s.release_curve)};
+}
+/// @brief Whether lane @p k of @p stored holds @p words.
+template <class U, std::size_t K>
+[[nodiscard]] bool holds_stamp(const std::array<U, K>& stored, std::size_t k, const std::array<uint32_t, K>& words) {
+	for (std::size_t j = 0; j < K; ++j) {
+		if (mf::lanes::get(stored[j], k) != words[j]) {
+			return false;
+		}
+	}
+	return true;
+}
+/// @brief Lane @p k of @p stored set to @p words.
+template <class U, std::size_t K>
+void set_stamp(std::array<U, K>& stored, std::size_t k, const std::array<uint32_t, K>& words) {
+	for (std::size_t j = 0; j < K; ++j) {
+		mf::lanes::set(stored[j], k, words[j]);
+	}
 }
 
 /// @brief A layer's LFOs and envelopes, kept with its pool (in the pool's allocation) so a new state that keeps the
@@ -186,7 +201,7 @@ struct LayerRun {
 	std::array<float, mf::kMaxDestinations> layer_values{};
 	/// What the amp program new parts start from was last built from: ENV 1's base params and settings (audio tier).
 	std::array<float, 5> amp_base_params{};
-	uint32_t amp_base_stamp = 0;
+	std::array<uint32_t, 4> amp_base_stamp{};
 	AmpMode amp_base_mode = AmpMode::NONE;
 	/// A block's voices with a part whose gain envelopes rested, and with one still sounding (audio tier): a voice
 	/// none of whose parts still sounds fades after the block renders.
@@ -342,7 +357,7 @@ struct LayerRun {
 				    std::array<float, 5> base_params{};
 				    std::copy_n(pass.bases.begin() + static_cast<std::ptrdiff_t>(row_count + 7), 5,
 				                base_params.begin());
-				    const uint32_t env1 = env_stamp(envelopes[0]);
+				    const std::array<uint32_t, 4> env1 = env_stamp(envelopes[0]);
 				    if (amp_base_mode != base_mode
 				        || std::bit_cast<std::array<uint32_t, 5>>(base_params)
 				               != std::bit_cast<std::array<uint32_t, 5>>(amp_base_params)
@@ -488,15 +503,15 @@ struct LayerRun {
 			env1[j] = mf::lanes::get(modulated[row_count + 7 + j], k);
 		}
 		if (mode == AmpMode::POOLED) {
-			const uint32_t stamp = env_stamp(envelopes[0]);
-			bool same = was == mode && mf::lanes::get(state.amp_stamp, k) == stamp;
+			const std::array<uint32_t, 4> stamp = env_stamp(envelopes[0]);
+			bool same = was == mode && holds_stamp(state.amp_stamp, k, stamp);
 			for (std::size_t j = 0; j < 5; ++j) {
 				same = same
 				       && std::bit_cast<uint32_t>(env1[j])
 				              == std::bit_cast<uint32_t>(mf::lanes::get(state.amp_params[j], k));
 				mf::lanes::set(state.amp_params[j], k, env1[j]);
 			}
-			mf::lanes::set(state.amp_stamp, k, stamp);
+			set_stamp(state.amp_stamp, k, stamp);
 			if (same) {
 				return;
 			}
@@ -744,17 +759,17 @@ struct LayerRun {
 			if (lfos[e].scope != mf::ModScope::PART || !reads_lfo(e)) {
 				continue;
 			}
-			const uint32_t stamp = lfo_stamp(lfos[e]);
+			const std::array<uint32_t, 3> stamp = lfo_stamp(lfos[e]);
 			for (std::size_t k = 0; k < N; ++k) {
 				if (lanes[k].voice == 0) {
 					continue;
 				}
-				if (mf::lanes::get(state.lfo_started[e], k) == 0.f || mf::lanes::get(state.lfo_stamp[e], k) != stamp) {
+				if (mf::lanes::get(state.lfo_started[e], k) == 0.f || !holds_stamp(state.lfo_stamp[e], k, stamp)) {
 					const uint32_t seed =
 					    mf::hash32((lanes[k].voice * 0x9E3779B9U) ^ (lanes[k].input.on.unison_part << 16U)
 					               ^ (0x1F3D5B79U * (e + 1)));
 					mf::lfo_start(lfos[e], state.lfos[e], seed, clock, k);
-					mf::lanes::set(state.lfo_stamp[e], k, stamp);
+					set_stamp(state.lfo_stamp[e], k, stamp);
 					mf::lanes::set(state.lfo_started[e], k, 1.f);
 				}
 			}
