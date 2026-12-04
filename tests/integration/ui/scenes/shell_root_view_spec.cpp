@@ -1522,6 +1522,76 @@ describe shell_root_view_arranger("gui::ui::ShellRootView over the arranger scen
 		expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_NONE));
 		side.feed(diff::Step::press(ButtonId::Clip, false), diff::kFirstFrameMs + 2);
 	});
+
+	it("runs the record-arming view under the automation view's arranger context as the arranger runs it: opened by "
+	   "a status pad or RECORD's 500 ms, blinking, ended by RECORD's release", _ {
+		using deluge::ui::scenes::arranger::Mode;
+		ar::Rig rig;
+		ar::ShimSide side{rig};
+		opened(side);
+		side.feed(diff::Step::press(ButtonId::Clip, true), diff::kFirstFrameMs + 1);
+		side.feed(diff::Step::press(ButtonId::Clip, false), diff::kFirstFrameMs + 2);
+		expect(address(getRootUI())).to_equal(address(&automationView));
+		constexpr uint32_t kSamplesPerMs = 44;
+		const uint32_t base = AudioEngine::audioSampleTimer - (diff::kFirstFrameMs + 2) * kSamplesPerMs;
+		uint32_t ms = diff::kFirstFrameMs + 2;
+		std::vector<std::string> sidebars;
+		// The automation view's graphics routine runs the arranger's every 15 ms, up to @p to.
+		const auto routine_until = [&](uint32_t to) {
+			while (ms < to) {
+				ms = std::min(ms + 15, to);
+				ar::Rig::run_ticks_until(base + ms * kSamplesPerMs);
+				arrangerView.graphicsRoutine();
+				sidebars.push_back(sidebar_of(arrangerView));
+			}
+		};
+		const auto record = [&](bool on) {
+			side.feed(diff::Step::press(ButtonId::Record, on), ms + 1);
+			routine_until(ms + 1);
+		};
+		const auto flips = [&] {
+			size_t n = 0;
+			for (size_t i = 1; i < sidebars.size(); ++i) {
+				n += sidebars[i] != sidebars[i - 1] ? 1 : 0;
+			}
+			return n;
+		};
+		const auto arming = [] { return arranger_scene().mode() == Mode::ARMING_VIEW; };
+		// RECORD held, then the kit's status pad: the kit armed and the view open at once; its blink steps.
+		record(true);
+		routine_until(ms + 100);
+		(void)arrangerView.handleStatusPadAction(1, 64, &automationView);
+		(void)arrangerView.handleStatusPadAction(1, 0, &automationView);
+		expect(currentSong->getOutputFromIndex(1)->armedForRecording).to_be_true("the kit armed");
+		expect(arming()).to_be_true("the view open at the press");
+		sidebars.clear();
+		routine_until(ms + 400);
+		expect(flips()).to_be_greater_than(size_t{4});
+		// RECORD's release ends it: no mode left behind, the sidebar steady.
+		record(false);
+		expect(arming()).to_be_false("ended by RECORD's release");
+		expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_NONE));
+		sidebars.clear();
+		routine_until(ms + 300);
+		expect(flips()).to_equal(size_t{0});
+		// RECORD held alone: the view opens after 500 ms, blinks, and ends at the release.
+		record(true);
+		routine_until(ms + 450);
+		expect(arming()).to_be_false("not before 500 ms");
+		routine_until(ms + 100);
+		expect(arming()).to_be_true("open after 500 ms");
+		sidebars.clear();
+		routine_until(ms + 400);
+		expect(flips()).to_be_greater_than(size_t{4});
+		record(false);
+		expect(arming()).to_be_false("ended by RECORD's release");
+		// Back in the arranger, nothing of it left.
+		side.feed(diff::Step::press(ButtonId::Clip, true), ms + 1);
+		side.feed(diff::Step::press(ButtonId::Clip, false), ms + 2);
+		expect(address(getRootUI())).to_equal(address(&arrangerView));
+		expect(arming()).to_be_false("not open in the arranger");
+		expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_NONE));
+	});
 });
 // clang-format on
 

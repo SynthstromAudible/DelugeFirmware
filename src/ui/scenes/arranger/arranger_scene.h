@@ -195,6 +195,12 @@ public:
 	bool names_end_under_performance();
 	/// @brief The view drew a whole screen it asked for itself: a landing's ask for one is spent with it.
 	void own_render_seen() { own_render_pending_ = false; }
+	/// @brief Under a root that draws the arranger's sidebar but hands the scene neither its buttons nor its ticks (the
+	///        automation view's arranger context): RECORD as @p ctx holds it, then the timers run to @p ctx's clock.
+	///        RECORD held 500 ms opens the record-arming view, its blink steps, and RECORD's release ends it, as under
+	///        the arranger. With SAVE held RECORD is the stem export's chord, which that root takes: no arming timer.
+	/// @return Whether the sidebar changed: the arming view opened, blinked or ended.
+	bool unhosted_record_and_timers(const shell::UiContext& ctx);
 	/// @brief The view drew over a held track's names (an FX display, its own display after a knob turn).
 	/// @return Whether names were showing.
 	bool hide_names_under_performance() { return std::exchange(names_drawn_, false) && held_track_.has_value(); }

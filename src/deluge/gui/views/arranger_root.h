@@ -51,8 +51,9 @@ struct ArrangerLegacyMembers {
 	///        meter.
 	bool render_sidebar_unhosted(uint32_t which_rows, RGB image[][kDisplayWidth + kSideBarWidth],
 	                             uint8_t occupancy_mask[][kDisplayWidth + kSideBarWidth]);
-	/// @brief The arranger's graphics routine, run by name by another root: the compressor's LEDs, the VU meter, the
-	///        follow and the tick squares; the tempo is the arranger's screen's alone.
+	/// @brief The arranger's graphics routine, run by name by another root: RECORD's record-arming view (its 500 ms,
+	///        its blink and its end, timed by this routine there), the compressor's LEDs, the VU meter, the follow and
+	///        the tick squares; the tempo is the arranger's screen's alone.
 	void graphics_routine_unhosted();
 };
 

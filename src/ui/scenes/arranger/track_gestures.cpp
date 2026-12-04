@@ -48,6 +48,18 @@ constexpr uint8_t kNameY = 5;
 
 } // namespace
 
+bool ArrangerScene::unhosted_record_and_timers(const UiContext& ctx) {
+	const bool was_arming = launch_.arming_view();
+	const bool was_lit = launch_.arming_blink_on();
+	if (const bool held = ctx.held.has(ButtonId::Record) && !ctx.held.has(ButtonId::Save); held != record_down_) {
+		record_down_ = held;
+		(void)launch_.record_button(held, ctx);
+	}
+	tick_at(ctx.now_ms, 0);
+	publish_mode();
+	return launch_.arming_view() != was_arming || (launch_.arming_view() && launch_.arming_blink_on() != was_lit);
+}
+
 bool ArrangerScene::refuses_record_toggle() const {
 	// RECORD's own release ends the record-arming view before the transport takes it, so the view refuses only a
 	// toggle from elsewhere (a MIDI command).
