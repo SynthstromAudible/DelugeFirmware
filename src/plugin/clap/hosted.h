@@ -133,6 +133,34 @@ public:
 		return plugin_->process(plugin_, &process);
 	}
 
+	/// @brief One block of an effect in place: @p left and @p right are its input and its output, the same buffers;
+	/// @p events (offset order, below @p frames) in, the host's @p transport when valid. Audio thread.
+	clap_process_status process_in_place(uint32_t frames, std::span<const Event> events, std::span<float> left,
+	                                     std::span<float> right, const Transport& transport = {}) {
+		const clap_event_transport_t clap_transport = to_clap(transport);
+		InEvents in{.count = std::min(events.size(), in_.size())};
+		for (std::size_t i = 0; i < in.count; ++i) {
+			in_[i] = to_clap(events[i]);
+		}
+		in.events = in_.data();
+		clap_input_events_t in_list{.ctx = &in, .size = &InEvents::size, .get = &InEvents::get};
+		OutEvents out{};
+		clap_output_events_t out_list{.ctx = &out, .try_push = &OutEvents::try_push};
+		std::array<float*, 2> channels{left.data(), right.data()};
+		clap_audio_buffer_t buffer{
+		    .data32 = channels.data(), .data64 = nullptr, .channel_count = 2, .latency = 0, .constant_mask = 0};
+		const clap_process_t process{.steady_time = -1,
+		                             .frames_count = frames,
+		                             .transport = transport.valid ? &clap_transport : nullptr,
+		                             .audio_inputs = &buffer,
+		                             .audio_outputs = &buffer,
+		                             .audio_inputs_count = 1,
+		                             .audio_outputs_count = 1,
+		                             .in_events = &in_list,
+		                             .out_events = &out_list};
+		return plugin_->process(plugin_, &process);
+	}
+
 	/// @brief Sets a param outside processing (CLAP's params flush). Main thread, while not processing: a processing
 	/// plugin takes param changes as events in its blocks. @return false when it cannot.
 	bool set_param(ParamId id, double value) {

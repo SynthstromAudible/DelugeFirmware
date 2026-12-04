@@ -122,12 +122,13 @@ may_include = [
     "serialization/",
     "base/panic.h",
 ]
-# The vendored CLAP headers, the instrument boundary's ABI (plugin/clap includes them as <clap/...>).
+# The vendored CLAP headers, the plugin boundary's ABI (plugin/clap includes them as <clap/...>).
 system = [
     "clap/ext/audio-ports.h",
     "clap/ext/note-ports.h",
     "clap/ext/params.h",
     "clap/ext/state.h",
+    "clap/ext/tail.h",
     "clap/events.h",
     "clap/host.h",
     "clap/plugin.h",
