@@ -68,7 +68,6 @@
 #include "model/edits/param_address_for.h"
 #include "model/edits/paste_note_row.h"
 #include "model/edits/paste_param_automation.h"
-#include "model/edits/quantize_row.h"
 #include "model/edits/remove_note.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/row_mute.h"
@@ -118,7 +117,6 @@
 #include "util/lookuptables/preset_tables.h"
 #include "util/menu_entry.h"
 #include "util/sound_menu_open.h"
-#include "util/synth_noise.h"
 #include "util/try.h"
 #include <algorithm>
 #include <new>
@@ -5496,50 +5494,6 @@ void appendQuantizeMode(etl::istring& text, int8_t direction, NudgeMode mode) {
 
 namespace {
 
-/// @brief Where a note sits on its row, all a quantize turn moves.
-struct NotePlace {
-	int32_t pos;
-	int32_t length;
-	bool operator==(const NotePlace&) const = default;
-};
-
-/// @return @p row's note places, in order.
-std::vector<NotePlace> note_places(const NoteRow& row) {
-	std::vector<NotePlace> places;
-	for (const Note& note : row.notes) {
-		places.push_back({.pos = note.pos, .length = note.length});
-	}
-	return places;
-}
-
-/// @return Every row of @p clip's note places, in the clip's row order.
-std::vector<std::vector<NotePlace>> note_places(const InstrumentClip& clip) {
-	std::vector<std::vector<NotePlace>> places;
-	for (const NoteRow& row : clip.noteRows) {
-		places.push_back(note_places(row));
-	}
-	return places;
-}
-
-/// @return The rows of @p clip whose note places differ from @p before (taken from it earlier, its rows unchanged).
-std::vector<deluge::project::NoteRowAddress> rows_changed(const InstrumentClip& clip,
-                                                          std::span<const std::vector<NotePlace>> before) {
-	std::vector<deluge::project::NoteRowAddress> changed;
-	auto was = before.begin();
-	for (const NoteRow& row : clip.noteRows) {
-		if (was == before.end()) {
-			break;
-		}
-		if (*was++ == note_places(row)) {
-			continue;
-		}
-		if (const std::optional<deluge::project::NoteRowAddress> address = deluge::bridge::address_of(clip, row)) {
-			changed.push_back(*address);
-		}
-	}
-	return changed;
-}
-
 /// @return The pad rows of the current clip's screen that draw any of @p rows, one bit a row from the bottom: a row's
 ///         own pad row, or, in scale mode, the in-scale row an accidental row is drawn on.
 uint32_t screen_rows_drawing(std::span<const deluge::project::NoteRowAddress> rows) {
@@ -5618,94 +5572,30 @@ void InstrumentClipView::commandQuantizeNotes(int8_t offset, NudgeMode nudgeMode
 	text.append("%");
 	display->popupText(text.c_str(), PopupType::QUANTIZE);
 
-	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
 	InstrumentClip* currentClip = getCurrentInstrumentClip();
-
-	bool quantizeAll{false};
-	uint32_t nRows{0};
-
-	switch (nudgeMode) {
-	case NudgeMode::QUANTIZE:
-		nRows = kDisplayHeight;
-		quantizeAll = false;
-		break;
-	case NudgeMode::QUANTIZE_ALL:
-		nRows = std::ssize(currentClip->noteRows);
-		quantizeAll = true;
-		break;
-	default:
-		break;
-	}
-
-	const std::vector<std::vector<NotePlace>> before = note_places(*currentClip);
-	// The rows this turn quantizes: the held audition rows, or every row
-	std::vector<deluge::project::NoteRowAddress> rows;
-
-	for (int32_t i = 0; i < nRows; ++i) {
-		ModelStackWithNoteRow* modelStackWithNoteRow;
-		NoteRow* thisNoteRow{nullptr};
-		if (quantizeAll) {
-			thisNoteRow = currentClip->noteRows.tryGet(i);
-			if (thisNoteRow == nullptr) {
-				// Note row missing
+	// QUANTIZE reaches the held audition rows; QUANTIZE_ALL every row
+	std::optional<std::vector<deluge::project::NoteRowAddress>> held;
+	if (nudgeMode != NudgeMode::QUANTIZE_ALL) {
+		held.emplace();
+		for (int32_t y = 0; y < kDisplayHeight; ++y) {
+			if (!note_edit::row_auditioned(y)) {
 				continue;
 			}
-			uint32_t noteRowId = currentClip->getNoteRowId(thisNoteRow, i);
-			modelStackWithNoteRow = modelStack->addNoteRow(noteRowId, thisNoteRow);
-		}
-		else {
-			if (!note_edit::row_auditioned(i)) {
-				// Do not quantize rows the user hasn't asked for
-				continue;
-			}
-			modelStackWithNoteRow = currentClip->getNoteRowOnScreen(i, modelStack);
-			if (modelStackWithNoteRow == nullptr) {
-				// No note row here, no need to quantize
-				continue;
-			}
-			thisNoteRow = modelStackWithNoteRow->getNoteRowAllowNull();
-			if (thisNoteRow == nullptr) {
-				continue;
+			if (const NoteRow* row = currentClip->getNoteRowOnScreen(y, currentSong); row != nullptr) {
+				if (const std::optional<deluge::project::NoteRowAddress> address =
+				        deluge::bridge::address_of(*currentClip, *row)) {
+					held->push_back(*address);
+				}
 			}
 		}
-
-		if (thisNoteRow->hasNoNotes()) {
-			// Nothing to do, no notes in this row
-			continue;
-		}
-
-		if (const std::optional<deluge::project::NoteRowAddress> address =
-		        deluge::edits::noteRowAddressFor(*modelStackWithNoteRow)) {
-			rows.push_back(*address);
-		}
 	}
+	const std::vector<deluge::project::NoteRowAddress> changed = deluge::gui::shell_host::quantize(
+	    {.clip_id = currentClip->id()},
+	    held ? std::optional<std::span<const deluge::project::NoteRowAddress>>{*held} : std::nullopt,
+	    static_cast<int8_t>(quantizeAmount), static_cast<uint32_t>(squareSize));
 
-	deluge::edits::Context ctx{*currentSong, currentSong->project};
-	// A further turn of the run starts from its oldest notes: a row this turn no longer reaches goes back to them
-	if (const Action* open = actionLogger.firstAction[BEFORE];
-	    open != nullptr && open->type == ActionType::NOTE_NUDGE && open->openForAdditions) {
-		deluge::edits::restore_runs_except(ctx, *open, rows);
-	}
-	if (rows.empty()) {
-		// A turn that reaches no notes still files its step, empty, which BACK then takes
-		(void)actionLogger.getNewAction(ActionType::NOTE_NUDGE, ActionAddition::ALLOWED);
-	}
-	const uint32_t seed = static_cast<uint32_t>(deluge::synth_noise.next()); // one per turn, shared by its rows
-	for (const deluge::project::NoteRowAddress& row : rows) {
-		deluge::edits::QuantizeRow edit{row, squareSize, quantizeAmount, seed};
-		(void)deluge::edits::apply(
-		    ctx, edit, deluge::edits::StepOpening{.type = ActionType::NOTE_NUDGE, .addition = ActionAddition::ALLOWED});
-	}
-
-	// root UI in case called from automation note editor: the rows whose notes changed
-	uiNeedsRendering(getCurrentUI(), screen_rows_drawing(rows_changed(*currentClip, before)), 0);
-
-	if (playbackHandler.isEitherClockActive() && currentClip->isActiveOnOutput()) {
-		deluge::playback::MoveSection section{"InstrumentClipView::commandQuantizeNotes"};
-		currentClip->expectEvent();
-		currentClip->reGetParameterAutomation(modelStack);
-	}
+	// root UI in case called from automation note editor
+	uiNeedsRendering(getCurrentUI(), screen_rows_drawing(changed), 0);
 
 	note_edit::mark_row_edited();
 }

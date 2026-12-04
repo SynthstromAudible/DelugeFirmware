@@ -9,6 +9,8 @@
 
 #include "cppspec.hpp"
 
+#include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -80,6 +82,11 @@ struct RecordingEdits final : bind::ClipEdits {
 	void set_on_automation(deluge::project::ClipAddress, bool) override {}
 	void shift_colour(deluge::project::ClipAddress, int32_t) override {}
 	void set_keyboard_state(deluge::project::ClipAddress, const deluge::project::KeyboardState&) override {}
+	std::vector<deluge::project::NoteRowAddress>
+	quantize(deluge::project::ClipAddress, std::optional<std::span<const deluge::project::NoteRowAddress>>, int8_t,
+	         uint32_t) override {
+		return {};
+	}
 	bool create_drum(deluge::project::NoteRowAddress, deluge::project::DrumType) override { return false; }
 	std::optional<deluge::project::NoteRowAddress> create_drum_row(deluge::project::ClipAddress, bind::KitRowEnd,
 	                                                               deluge::project::DrumType) override {

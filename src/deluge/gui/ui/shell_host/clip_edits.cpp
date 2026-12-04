@@ -1,7 +1,8 @@
 /// @file
 /// @brief The host's `ClipEdits`: the clip-screen edits a scene asks for. The scale-mode and root-note setup, the scale
 ///        edits, the instrument buttons' acquisition and the drum creator go through the one legacy function that makes
-///        each, so the scene and the legacy clip screens share it. A kit's rows are resolved from their addresses and
+///        each, so the scene and the legacy clip screens share it. A quantize turn applies `QuantizeRow` to each row it
+///        reaches and answers the rows it changed. A kit's rows are resolved from their addresses and
 ///        written through their Edits (`model/edits/kit_row_edits.h`); the clip view's kit-row gestures call these, so
 ///        each has this one body. The clip screen's drawing a gesture asks for stays the screen's
 ///        (`instrument_clip_helpers.h`).
@@ -25,6 +26,7 @@
 #include "model/edits/change_scale.h"
 #include "model/edits/edit.h"
 #include "model/edits/kit_row_edits.h"
+#include "model/edits/quantize_row.h"
 #include "model/edits/reversible_edit.h"
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
@@ -32,6 +34,7 @@
 #include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/row_target.h"
 #include "model/song/song.h"
+#include "playback/move_section.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
@@ -41,13 +44,16 @@
 #include "project/topology/ids.h"
 #include "storage/preset_acquisition.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
+#include "util/synth_noise.h"
 
 #include <concepts>
 #include <cstdint>
 #include <iterator>
 #include <limits>
 #include <optional>
+#include <span>
 #include <utility>
+#include <vector>
 
 namespace deluge::gui::shell_host {
 
@@ -101,6 +107,87 @@ InstrumentClip* instrument_clip_at(project::ClipAddress address) {
 Error apply_unrecorded(deluge::edits::ReversibleEdit& edit) {
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
 	return deluge::edits::apply(ctx, edit, nullptr);
+}
+
+/// @brief Where a note sits on its row, all a quantize turn moves.
+struct NotePlace {
+	int32_t pos;
+	int32_t length;
+	bool operator==(const NotePlace&) const = default;
+};
+
+/// @brief Where a clip's notes sit, row after row, to tell afterwards which rows a turn changed. Flat, so that no
+///        container's element size calls for a division.
+class NotePlaces {
+public:
+	/// @param clip The clip, whose rows the turn neither adds nor removes.
+	explicit NotePlaces(const InstrumentClip& clip) {
+		for (const NoteRow& row : clip.noteRows) {
+			for (const Note& note : row.notes) {
+				places_.push_back({.pos = note.pos, .length = note.length});
+			}
+			row_ends_.push_back(static_cast<uint32_t>(std::ssize(places_)));
+		}
+	}
+
+	/// @return The rows of @p clip whose notes no longer sit where they did.
+	[[nodiscard]] std::vector<project::NoteRowAddress> changed_rows(const InstrumentClip& clip) const {
+		std::vector<project::NoteRowAddress> changed;
+		uint32_t start = 0;
+		auto end = row_ends_.begin();
+		for (const NoteRow& row : clip.noteRows) {
+			if (end == row_ends_.end()) {
+				break;
+			}
+			const std::span<const NotePlace> was{places_.begin() + start, places_.begin() + *end};
+			start = *end++;
+			if (!same_places(row, was)) {
+				if (const std::optional<project::NoteRowAddress> address = deluge::bridge::address_of(clip, row)) {
+					changed.push_back(*address);
+				}
+			}
+		}
+		return changed;
+	}
+
+private:
+	/// @return Whether @p row's notes sit at @p places, in order.
+	[[nodiscard]] static bool same_places(const NoteRow& row, std::span<const NotePlace> places) {
+		auto place = places.begin();
+		for (const Note& note : row.notes) {
+			if (place == places.end() || *place++ != NotePlace{.pos = note.pos, .length = note.length}) {
+				return false;
+			}
+		}
+		return place == places.end();
+	}
+
+	std::vector<NotePlace> places_;
+	std::vector<uint32_t> row_ends_; ///< each row's end in places_
+};
+
+/// @return The rows of @p clip, a quantize turn's: @p rows (none: every row) that hold notes.
+[[nodiscard]] std::vector<project::NoteRowAddress>
+rows_with_notes(InstrumentClip& clip, std::optional<std::span<const project::NoteRowAddress>> rows) {
+	std::vector<project::NoteRowAddress> reached;
+	if (rows) {
+		for (const project::NoteRowAddress& row : *rows) {
+			if (const std::optional<deluge::bridge::RowTarget> target = deluge::bridge::row_target(*currentSong, row);
+			    target && target->clip == &clip && !target->row->hasNoNotes()) {
+				reached.push_back(row);
+			}
+		}
+		return reached;
+	}
+	for (NoteRow& row : clip.noteRows) {
+		if (row.hasNoNotes()) {
+			continue;
+		}
+		if (const std::optional<project::NoteRowAddress> address = deluge::bridge::address_of(clip, row)) {
+			reached.push_back(*address);
+		}
+	}
+	return reached;
 }
 
 /// One kit-row gesture's Edits on a clip, recorded as one undo step (`KIT_ROW_EDIT`): the first opens it, the rest
@@ -202,6 +289,45 @@ public:
 			return false;
 		}
 		return false;
+	}
+
+	std::vector<project::NoteRowAddress> quantize(project::ClipAddress clip,
+	                                              std::optional<std::span<const project::NoteRowAddress>> rows,
+	                                              int8_t amount, uint32_t square_ticks) override {
+		InstrumentClip* ic = instrument_clip_at(clip);
+		if (ic == nullptr) {
+			return {};
+		}
+		const std::vector<project::NoteRowAddress> reached = rows_with_notes(*ic, rows);
+		const NotePlaces before{*ic};
+
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		// A further turn of the gesture starts from its oldest notes: a row this turn no longer reaches goes back
+		if (const Action* open = actionLogger.firstAction[BEFORE];
+		    open != nullptr && open->type == ActionType::NOTE_NUDGE && open->openForAdditions) {
+			deluge::edits::restore_runs_except(ctx, *open, reached);
+		}
+		if (reached.empty()) {
+			// A turn that reaches no notes still files its step, empty, which BACK then takes
+			(void)actionLogger.getNewAction(ActionType::NOTE_NUDGE, ActionAddition::ALLOWED);
+		}
+		const auto seed = static_cast<uint32_t>(deluge::synth_noise.next()); // one per turn, shared by its rows
+		for (const project::NoteRowAddress& row : reached) {
+			deluge::edits::QuantizeRow edit{row, static_cast<int32_t>(square_ticks), amount, seed};
+			(void)deluge::edits::apply(
+			    ctx, edit,
+			    deluge::edits::StepOpening{.type = ActionType::NOTE_NUDGE, .addition = ActionAddition::ALLOWED});
+		}
+
+		if (playbackHandler.isEitherClockActive() && ic->isActiveOnOutput()) {
+			deluge::playback::MoveSection section{"shell_host::quantize"};
+			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+			ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, currentSong, ic);
+			ic->expectEvent();
+			ic->reGetParameterAutomation(stack);
+		}
+
+		return before.changed_rows(*ic);
 	}
 
 	bool add_kit_row(project::ClipAddress clip) override {
@@ -535,6 +661,12 @@ bind::ClipEdits& clip_edits() {
 
 void route_clip_edits(bind::ClipEdits* to) {
 	routed = to;
+}
+
+std::vector<project::NoteRowAddress> quantize(project::ClipAddress clip,
+                                              std::optional<std::span<const project::NoteRowAddress>> rows,
+                                              int8_t amount, uint32_t square_ticks) {
+	return edits().quantize(clip, rows, amount, square_ticks);
 }
 
 bool create_drum(project::NoteRowAddress row, project::DrumType type) {

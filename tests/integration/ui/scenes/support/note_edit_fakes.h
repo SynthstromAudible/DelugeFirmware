@@ -256,13 +256,14 @@ struct RecordingClipCommands final : bind::ClipCommands {
 	}
 };
 
-/// @brief A recording `bind::ClipEdits`: every call is a line in `calls`; each answers `done`, a made row `made` and a
-///        flip `flipped`.
+/// @brief A recording `bind::ClipEdits`: every call is a line in `calls`; each answers `done`, a made row `made`, a
+///        flip `flipped` and a quantize turn `quantized`.
 struct RecordingClipEdits final : bind::ClipEdits {
 	std::vector<std::string> calls;
-	bool done = true;                           ///< what the calls that say whether they did it answer
-	project::NoteRowAddress made{};             ///< the row `create_drum_row` answers it made, when `done`
-	std::optional<project::KitRowId> flipped{}; ///< the kit row `flip_drum` answers
+	bool done = true;                                 ///< what the calls that say whether they did it answer
+	project::NoteRowAddress made{};                   ///< the row `create_drum_row` answers it made, when `done`
+	std::optional<project::KitRowId> flipped{};       ///< the kit row `flip_drum` answers
+	std::vector<project::NoteRowAddress> quantized{}; ///< the rows `quantize` answers it changed
 
 	bool enter_scale_mode(project::ClipAddress clip, std::optional<int8_t> root) override {
 		calls.push_back(std::format("enter_scale_mode {} {}", clip.clip_id, root ? std::to_string(*root) : "-"));
@@ -306,6 +307,16 @@ struct RecordingClipEdits final : bind::ClipEdits {
 	}
 	void set_keyboard_state(project::ClipAddress clip, const project::KeyboardState&) override {
 		calls.push_back(std::format("set_keyboard_state {}", clip.clip_id));
+	}
+	std::vector<project::NoteRowAddress> quantize(project::ClipAddress clip,
+	                                              std::optional<std::span<const project::NoteRowAddress>> rows,
+	                                              int8_t amount, uint32_t square_ticks) override {
+		std::string reached = rows ? "" : " all";
+		for (const project::NoteRowAddress& row : rows.value_or(std::span<const project::NoteRowAddress>{})) {
+			reached += " " + describe(project::RowAddress{row});
+		}
+		calls.push_back(std::format("quantize {}{} {:+} {}", clip.clip_id, reached, amount, square_ticks));
+		return quantized;
 	}
 	bool create_drum(project::NoteRowAddress row, project::DrumType type) override {
 		calls.push_back(std::format("create_drum {} {}", describe(project::RowAddress{row}), drum_type_name(type)));

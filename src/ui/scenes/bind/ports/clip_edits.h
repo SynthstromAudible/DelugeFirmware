@@ -2,7 +2,8 @@
 
 /// @file
 /// @brief The clip-screen edits a scene asks for: scale mode, the key, the instrument, a new kit row, the knobs' reach,
-///        the keyboard's state, and a kit's rows (a drum made, a row deleted, dragged or re-ordered, a drum flipped).
+///        the keyboard's state, a quantize turn, and a kit's rows (a drum made, a row deleted, dragged or re-ordered, a
+///        drum flipped).
 ///        Named as the model's gestures; the host applies each as legacy's clip screens do, the kit rows through
 ///        their Edits.
 
@@ -16,6 +17,8 @@
 
 #include <cstdint>
 #include <optional>
+#include <span>
+#include <vector>
 
 namespace deluge::ui::scenes::bind {
 
@@ -58,6 +61,18 @@ public:
 	virtual void shift_colour(project::ClipAddress clip, int32_t offset) = 0;
 	/// @brief Keep @p state as @p clip's keyboard state. Saved with the clip; no undo step.
 	virtual void set_keyboard_state(project::ClipAddress clip, const project::KeyboardState& state) = 0;
+	/// @brief One turn of a held quantize gesture on @p clip: the notes of @p rows (none: every row of the clip) moved
+	///        @p amount tenths of the way to @p square_ticks' grid, or, @p amount negative, as far toward a seeded
+	///        random place near each (humanize). Each row starts from its notes before the gesture's first turn, so
+	///        @p amount is the gesture's running total, not this turn's change; a row an earlier turn reached and
+	///        this one does not goes back to those notes. The turns are one NOTE_NUDGE undo step, which a turn that
+	///        reaches no notes files too, empty.
+	/// @param amount       Tenths, -10 (humanize fully) to 10 (onto the grid).
+	/// @param square_ticks The grid, in ticks: a square's width.
+	/// @return The rows whose notes this turn changed, for the repaint.
+	virtual std::vector<project::NoteRowAddress> quantize(project::ClipAddress clip,
+	                                                      std::optional<std::span<const project::NoteRowAddress>> rows,
+	                                                      int8_t amount, uint32_t square_ticks) = 0;
 
 	/// @brief The drum creator's result on @p row, a kit clip's row: a new drum of @p type, selected and named on the
 	///        display. A MIDI or gate drum and its kit row are one undo step, and a row already playing a drum of that

@@ -229,6 +229,11 @@ void forgetRootViewOpens();
 ///        clip view's gestures ask. Nothing outside a spec calls this.
 /// @param edits The edits, or null to put the host's back.
 void route_clip_edits(deluge::ui::scenes::bind::ClipEdits* edits);
+/// @brief A turn of the clip views' held quantize gesture, through `clip_edits()` (`ClipEdits::quantize`).
+/// @return The rows whose notes the turn changed.
+std::vector<project::NoteRowAddress> quantize(project::ClipAddress clip,
+                                              std::optional<std::span<const project::NoteRowAddress>> rows,
+                                              int8_t amount, uint32_t square_ticks);
 /// @name The clip view's kit-row gestures, through `clip_edits()`
 /// @{
 bool create_drum(project::NoteRowAddress row, project::DrumType type);
