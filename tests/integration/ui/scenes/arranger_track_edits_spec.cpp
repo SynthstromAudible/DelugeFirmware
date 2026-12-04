@@ -213,6 +213,19 @@ describe arranger_track_edits("scenes/arranger TrackEdits' track members over th
 		    .to_equal(static_cast<int>(EditRefusal::NothingThere));
 	});
 
+	it("keeps the row scroll and every track's row when a track in the lower half of the rows converts to audio", _ {
+		FourTracks song;
+		bind::TrackEdits& tracks = deluge::gui::shell_host::track_edits();
+		// The empty synth moved to the second place, on row 1 at the scroll of 0: below the shown rows' middle.
+		const TrackId synth = song.track(3);
+		expect(tracks.move_track(synth, -1)).to_equal(true);
+		expect(tracks.move_track(synth, -1)).to_equal(true);
+		expect(song.order()).to_equal(std::string{"m5 s0 m0 k1 "});
+		expect(refusal_of(tracks.convert_track_to_audio(synth))).to_equal(kDone);
+		expect(song.order()).to_equal(std::string{"m5 aAUDIO1 m0 k1 "});
+		expect(song.f.song->persistentView.arrangementYScroll).to_equal(0);
+	});
+
 	it("moves a track up the song's order with +1 and down with -1, and not past either end", _ {
 		FourTracks song;
 		bind::TrackEdits& tracks = deluge::gui::shell_host::track_edits();
