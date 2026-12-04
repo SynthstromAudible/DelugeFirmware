@@ -220,10 +220,10 @@ void ArrangerScene::held_track_pad(uint8_t x, uint8_t y, bool on) {
 	if (t == nullptr || t->kind == project::TrackKind::CV) {
 		return;
 	}
-	// The audition ends with the hold, the knobs left on the track; the name's rename opens over the view.
+	// The audition ends with the hold, and its type LED with it, the knobs left on the track; the name's rename opens
+	// over the view.
 	const project::TrackId track = held_track_->track;
 	held_track_.reset();
-	renaming_track_ = track;
 	if (ports_->track_audition != nullptr) {
 		ports_->track_audition->end_audition(track);
 	}

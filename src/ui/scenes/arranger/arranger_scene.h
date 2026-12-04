@@ -417,9 +417,6 @@ private:
 	/// A track whose new type or preset landed after its pad was let go: its type LED blinks until a hold sets the
 	/// LEDs, and over another row's hold its names show until that hold ends.
 	std::optional<project::TrackId> blinking_track_;
-	/// The track whose rename the NAME pad opened from its hold: its type LED blinks under the rename until the view
-	/// is back.
-	std::optional<project::TrackId> renaming_track_;
 	std::vector<project::TrackId> known_tracks_; ///< the song's tracks when last reconciled
 	uint32_t now_ms_ = 0;
 	bool x_enc_mode_ = false;              ///< X's held mode: set at its press, ended at its release or by a hold

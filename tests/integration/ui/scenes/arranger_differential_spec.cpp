@@ -708,15 +708,20 @@ std::vector<LedgerCase> cases() {
 	fix("qa1_follow_end_scrolled",
 	    {{.q = "QA1", .from = 7, .to = 9, .was = "x=768 zoom", .now = "x=0 zoom", .pads_from = 2}});
 	// The NAME pad opens the ported rename (`main`'s QwertyUI), where the frozen frames hold legacy's own rename UI, an
-	// oracle gap: the guest is the current UI, BACK's blink is the guest's (the held kit's blink the rename put out),
-	// and the guest's open cancels a popup.
+	// oracle gap: the guest is the current UI, BACK's blink is the guest's, and the guest's open cancels a popup.
 	const auto renamed = [](bool playing) {
 		return Fix{.q = "oracle gap", .playing = playing, .from = 2, .to = 5, .was = "ui=? ", .now = "ui=m "};
 	};
 	const auto rename_cancel = [](bool playing) {
 		return Fix{.q = "oracle gap", .playing = playing, .from = 2, .to = 3, .popups = "cancel\n"};
 	};
-	fix("rename", {renamed(false), rename_cancel(false), renamed(true), rename_cancel(true)});
+	// The NAME pad ends the held kit's audition, and its type LED stops blinking as the rename opens: BACK's blinks
+	// alone under the rename.
+	const auto kit_out = [](bool playing) {
+		return Fix{.q = "QA12", .playing = playing, .from = 2, .to = 5, .was = "b5* b11*", .now = "b11*"};
+	};
+	fix("rename",
+	    {renamed(false), rename_cancel(false), kit_out(false), renamed(true), rename_cancel(true), kit_out(true)});
 	// RECORD's press leaves the drag's blink on its own clock. Held 300 ms: lit at RECORD's frame on both, and 600 ms
 	// after RECORD's release lit still, where legacy's blink, restarted by RECORD's timer, is dark. Held 270 ms: dark
 	// at RECORD's frame, as at the turn's frame, where legacy's RECORD lit it (stopped and playing).

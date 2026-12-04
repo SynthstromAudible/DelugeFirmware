@@ -41,7 +41,6 @@ void ArrangerScene::reset() {
 	entering_ = false;
 	hold_carries_ = false;
 	held_track_.reset();
-	renaming_track_.reset();
 	x_enc_mode_ = false;
 	blink_due_ms_.reset();
 	blink_clock_stale_ = false;
@@ -110,7 +109,6 @@ void ArrangerScene::on_exit() {
 		ports_->track_audition->end_audition(held_track_->track);
 	}
 	held_track_.reset();
-	renaming_track_.reset();
 	pending_track_.reset();
 	x_enc_mode_ = false;
 	launch_.release_all();
@@ -120,8 +118,6 @@ void ArrangerScene::on_resume() {
 	// The redraw the scene asked for under that UI drew the UI, not the view: the render its closing brings is
 	// legacy's.
 	own_render_pending_ = false;
-	// The view's focus puts out a renamed track's type blink.
-	renaming_track_.reset();
 	// A new track's pad let go under that UI never reached the view: it lands unheld (`refresh_rows` forgets it).
 	refresh_rows();
 }
@@ -513,9 +509,6 @@ void ArrangerScene::leds(widgets::core::LedFrame& frame) {
 	}
 	else if (held_track_) {
 		held = held_track_->lit;
-	}
-	else if (renaming_track_) {
-		held = renaming_track_;
 	}
 	// A track let go before its new type or preset landed keeps its type blinking, over another row's hold too.
 	const std::optional<project::TrackId> blinking = blinking_track_ && !held_instance_ ? blinking_track_ : held;
