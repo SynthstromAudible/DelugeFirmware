@@ -253,7 +253,7 @@ describe slot_chain("a slot chain", ${
 				std::ignore = run(*on, block);
 			}
 			else if (b == 1) {
-				effects::crossfade(*on, *off, block.left, block.right, {});
+				std::ignore = effects::crossfade(*on, *off, block.left, block.right, {});
 			}
 			else {
 				std::ignore = run(*off, block);

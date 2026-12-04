@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "effects/slot_state.h"
 #include "plugin/types/param.h"
 #include "plugin/types/voice_priority.h"
 #include "synth/matrix_float/descriptors.h"
@@ -30,8 +31,8 @@
 #include <variant>
 
 /// @file
-/// @brief The float instrument's state: its structure (layers, their engines and ranges, polyphony), which picks
-/// code and memory. Continuous values are params.
+/// @brief The float instrument's state: its structure (layers, their engines and ranges, polyphony, their slot chains),
+/// which picks code and memory. Continuous values are params.
 namespace deluge::instruments::fp {
 
 inline constexpr std::size_t kMaxLayers = 4;     ///< Layers in one instrument.
@@ -125,6 +126,7 @@ struct State {
 		uint8_t cable_count = 2;
 		std::array<synth::matrix_float::LfoSettings, 4> lfos = kDefaultLfos;           ///< Its LFOs' kinds.
 		std::array<synth::matrix_float::EnvSettings, 4> envelopes = kDefaultEnvelopes; ///< Its envelopes' kinds.
+		effects::ChainState slots{}; ///< Its post-sum chain: the effects its summed voices run through.
 	};
 	std::array<Layer, kMaxLayers> layers{};
 	uint8_t layer_count = 1; ///< 1 to kMaxLayers.

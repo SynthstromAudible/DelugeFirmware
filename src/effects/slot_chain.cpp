@@ -246,11 +246,12 @@ uint32_t SlotChain::cost_per_sample() const {
 	return cost;
 }
 
-void crossfade(SlotChain& from, SlotChain& to, std::span<float> left, std::span<float> right,
-               const plugin::Transport& transport) {
+plugin::Status crossfade(SlotChain& from, SlotChain& to, std::span<float> left, std::span<float> right,
+                         const plugin::Transport& transport, std::span<const SlotEvents> events) {
 	const std::size_t n = left.size();
 	std::array<float, kFadePiece> old_left{};
 	std::array<float, kFadePiece> old_right{};
+	plugin::Status status = plugin::Status::SLEEP;
 	for (std::size_t start = 0; start < n; start += kFadePiece) {
 		const std::size_t m = std::min(kFadePiece, n - start);
 		const std::span<float> l = left.subspan(start, m);
@@ -258,7 +259,8 @@ void crossfade(SlotChain& from, SlotChain& to, std::span<float> left, std::span<
 		std::ranges::copy(l, old_left.begin());
 		std::ranges::copy(r, old_right.begin());
 		std::ignore = from.run({old_left.data(), m}, {old_right.data(), m}, transport, {}, &to);
-		std::ignore = to.run(l, r, transport, {}, nullptr);
+		// The new chain's events land on its first piece
+		status = busier(status, to.run(l, r, transport, start == 0 ? events : std::span<const SlotEvents>{}, nullptr));
 		for (std::size_t i = 0; i < m; ++i) {
 			// Reaches the new chain alone at the block's last sample
 			const float angle =
@@ -269,6 +271,7 @@ void crossfade(SlotChain& from, SlotChain& to, std::span<float> left, std::span<
 			r[i] = (r[i] * in) + (old_right[i] * out);
 		}
 	}
+	return status;
 }
 
 } // namespace deluge::effects

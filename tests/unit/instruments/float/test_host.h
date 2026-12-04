@@ -77,7 +77,11 @@ struct TestHost {
 	}
 	[[nodiscard]] int32_t direness() const { return 0; }
 	[[nodiscard]] uint32_t clock() const { return ++const_cast<TestHost*>(this)->tick; }
+	bool refuse_large = false; ///< Every LARGE allocation fails (a host out of SDRAM).
 	[[nodiscard]] void* allocate(std::size_t bytes, std::size_t align, plugin::Placement where) {
+		if (refuse_large && where == plugin::Placement::LARGE) {
+			return nullptr;
+		}
 		void* p = ::operator new(bytes, std::align_val_t{std::max<std::size_t>(align, 64)}, std::nothrow);
 		if (p != nullptr) {
 			allocations[p] = {bytes, where};

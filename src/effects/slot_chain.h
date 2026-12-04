@@ -17,10 +17,10 @@
 
 #pragma once
 
+#include "effects/slot_state.h"
 #include "plugin/clap/hosted.h"
 #include "plugin/events.h"
 #include "plugin/instrument.h"
-#include "serialization/value.h"
 
 #include <clap/host.h>
 #include <clap/plugin.h>
@@ -31,34 +31,12 @@
 #include <memory>
 #include <optional>
 #include <span>
-#include <string>
 #include <string_view>
 
 /// @file
 /// @brief A chain of runtime-selectable CLAP effects by stable slot id, run in order in place: a float layer's
 /// post-sum chain, and the host's track, return and master chains to come.
 namespace deluge::effects {
-
-/// @brief The most slots a chain holds.
-inline constexpr std::size_t kMaxSlots = 8;
-/// @brief A slot's id: stable across reorders, never reused within a chain's life.
-using SlotId = uint8_t;
-
-/// @brief One slot as a state holds it: its id, its kind's CLAP id (empty: an empty slot) and the effect's state.
-struct SlotState {
-	SlotId id = 0;
-	std::string kind; ///< e.g. "deluge.fx.svf"; owned, so a kind read from a file and not known here is kept.
-	serialization::Value state = serialization::Value::makeMap(); ///< The effect's own (deluge.state-tree); may nest.
-	bool operator==(const SlotState&) const = default;
-};
-
-/// @brief A chain's state: its slots in processing order.
-struct ChainState {
-	std::array<SlotState, kMaxSlots> slots{}; ///< The first count, in processing order.
-	uint8_t count = 0;
-	SlotId next_id = 1; ///< The id the next new slot takes.
-	bool operator==(const ChainState&) const = default;
-};
 
 /// @brief Makes a kind's plugin for @p host (the kind list's factory, or a spec's); null for a kind it does not know.
 using KindFactory = const clap_plugin_t* (*)(const clap_host_t* host, std::string_view kind);
@@ -113,8 +91,8 @@ private:
 		Slot* slot = nullptr; ///< Null: an empty slot.
 		bool owned = false;   ///< False once a newer chain has taken it.
 	};
-	friend void crossfade(SlotChain& from, SlotChain& to, std::span<float> left, std::span<float> right,
-	                      const plugin::Transport& transport);
+	friend plugin::Status crossfade(SlotChain& from, SlotChain& to, std::span<float> left, std::span<float> right,
+	                                const plugin::Transport& transport, std::span<const SlotEvents> events);
 
 	SlotChain();
 	/// Runs the slots over the block; with @p skip, every slot @p skip also holds is passed over.
@@ -129,8 +107,10 @@ private:
 };
 
 /// @brief Crossfades one block from @p from's output to @p to's, both fed the same input: what the owner runs on the
-/// block it swaps chains. Equal-power over the block. A slot @p to took from @p from runs once, in @p to.
-void crossfade(SlotChain& from, SlotChain& to, std::span<float> left, std::span<float> right,
-               const plugin::Transport& transport);
+/// block it swaps chains. Equal-power over the block. A slot @p to took from @p from runs once, in @p to; @p events
+/// are @p to's.
+/// @return @p to's status.
+plugin::Status crossfade(SlotChain& from, SlotChain& to, std::span<float> left, std::span<float> right,
+                         const plugin::Transport& transport, std::span<const SlotEvents> events = {});
 
 } // namespace deluge::effects

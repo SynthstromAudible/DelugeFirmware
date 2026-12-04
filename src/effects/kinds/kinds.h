@@ -17,11 +17,14 @@
 
 #pragma once
 
+#include "plugin/instrument.h"
+
 #include <clap/host.h>
 #include <clap/plugin.h>
 
 #include <array>
 #include <cstddef>
+#include <span>
 #include <string_view>
 
 /// @file
@@ -39,5 +42,8 @@ inline constexpr std::array<std::string_view, 4> kKindIds{"deluge.fx.svf", "delu
 /// @brief Makes the kind @p id for @p host, a KindFactory: the plugin over the host's ClapHost, its init still to
 /// come. @return null for an id not in the list.
 [[nodiscard]] const clap_plugin_t* create_kind(const clap_host_t* host, std::string_view id);
+
+/// @return The params of the kind @p id, in its order; empty for an id not in the list.
+[[nodiscard]] std::span<const plugin::FloatParam> kind_params(std::string_view id);
 
 } // namespace deluge::effects::kinds

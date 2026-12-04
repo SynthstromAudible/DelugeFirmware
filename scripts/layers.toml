@@ -280,7 +280,7 @@ may_include = [
 name = "instruments-float"
 root = "src/instruments/float"
 prefix = "instruments/float/"
-may_include = ["plugin/", "synth/", "dsp/", "base/", "serialization/"]
+may_include = ["plugin/", "synth/", "dsp/", "base/", "serialization/", "effects/"]
 
 [[library]]
 name = "ui-controls"

@@ -82,4 +82,21 @@ const clap_plugin_t* create_kind(const clap_host_t* host, std::string_view id) {
 	}
 }
 
+std::span<const plugin::FloatParam> kind_params(std::string_view id) {
+	using Host = plugin::clap::ClapHost;
+	if (id == kKindIds[0]) {
+		return SvfFx<Host>::params();
+	}
+	if (id == kKindIds[1]) {
+		return LadderFx<Host>::params();
+	}
+	if (id == kKindIds[2]) {
+		return StringFx<Host>::params();
+	}
+	if (id == kKindIds[3]) {
+		return ModalFx<Host>::params();
+	}
+	return {};
+}
+
 } // namespace deluge::effects::kinds

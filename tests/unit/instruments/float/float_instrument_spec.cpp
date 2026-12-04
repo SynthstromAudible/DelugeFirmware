@@ -1110,7 +1110,7 @@ describe float_instrument("the float instrument", ${
 		const RowContext rc{.sample_rate = 44100.f, .max_block = kBlock};
 		const auto transpose_of = [&](float macro, uint32_t unison_part, uint32_t unison_count) {
 			values.own[0][18] = macro;
-			const auto pass = run.layer_pass(kBlock, values, 0, rc, {}, 0);
+			const auto pass = run.layer_pass(kBlock, values, 0, rc, {}, 0, NoteMap{});
 			PartModT<float> state{};
 			std::array<float, deluge::synth::matrix_float::kMaxDestinations> modulated{};
 			const std::array<LaneInput, 1> lanes{{{.input = {.on = {.velocity = 1.f, .unison_part = unison_part,
