@@ -303,6 +303,56 @@ describe note_edits("the note Edits and their inverses", ${
 		expect(note_at(f, 62, 0).getProbability()).to_equal(5);
 	});
 
+	it("turns one value as a single note's probability: from a percentage, latching first to an equal one before it", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		spec::add_note(f.clip, 60, 0, 12);
+		note_at(f, 60, 0).setProbability(10);
+		const deluge::project::NoteParamChange up = turn(deluge::project::NoteParam::PROBABILITY, 1);
+
+		const std::optional<deluge::edits::NoteParamTurn> latch = deluge::edits::note_value_turn(*f.clip, 10, 24, true, up);
+		expect(latch.has_value()).to_be_true();
+		if (latch.has_value()) {
+			expect(latch->value).to_equal(10 | 128);
+			expect(latch->shown).to_equal(10 | 128);
+			expect(latch->latched).to_be_true();
+			expect(latch->latch_others).to_be_false();
+		}
+		const std::optional<deluge::edits::NoteParamTurn> shown =
+		    deluge::edits::note_value_turn(*f.clip, 10 | 128, 24, true, up, /*changes=*/false);
+		expect(shown.has_value()).to_be_true();
+		if (shown.has_value()) {
+			expect(shown->shown).to_equal(10);
+			expect(shown->latched).to_be_true();
+			expect(shown->value).to_equal(10 | 128);
+		}
+	});
+
+	it("turns one value as several notes' leftmost, the others latching to it", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		const deluge::project::NoteParamChange down = turn(deluge::project::NoteParam::PROBABILITY, -1);
+
+		const std::optional<deluge::edits::NoteParamTurn> several =
+		    deluge::edits::note_value_turn(*f.clip, 10 | 128, 48, false, down);
+		expect(several.has_value()).to_be_true();
+		if (several.has_value()) {
+			expect(several->value).to_equal(9);
+			expect(several->shown).to_equal(9);
+			expect(several->latched).to_be_false();
+			expect(several->latch_others).to_be_true();
+			expect(several->leftmost).to_equal(48);
+		}
+		const std::optional<deluge::edits::NoteParamTurn> top = deluge::edits::note_value_turn(
+		    *f.clip, deluge::project::kProbabilityValueCount, 48, false, turn(deluge::project::NoteParam::PROBABILITY, 1));
+		expect(top.has_value()).to_be_true();
+		if (top.has_value()) {
+			expect(top->value).to_equal(deluge::project::kProbabilityValueCount);
+			expect(top->latch_others).to_be_false();
+		}
+		expect(deluge::edits::note_value_turn(*f.clip, 64, 0, true, turn(deluge::project::NoteParam::VELOCITY, 1))
+		           .has_value())
+		    .to_be_false();
+	});
+
 	it("steps iterance through its presets, stopping before custom when told to", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		spec::add_note(f.clip, 60, 0, 12);
@@ -352,17 +402,10 @@ describe note_edits("the note Edits and their inverses", ${
 		expect(note_at(f, 60, 1).getVelocity()).to_equal(velocity);
 	});
 
-	it("sets a row's direction and a pitch's row value, undo taking away the row it made", _ {
+	it("sets a pitch's row value, undo taking away the row it made", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		spec::add_note(f.clip, 60, 0, 12);
 		Context ctx{*f.song, f.song->project};
-		const auto direction = [&] { return std::to_underlying(f.clip->getNoteRowForYNote(60)->sequenceDirectionMode()); };
-		const auto before = direction();
-		SetRowParams reverse{row_address(f, 60), deluge::project::SequenceDirection::REVERSE};
-		Inverse forward = applied(ctx, reverse);
-		expect(direction()).to_equal(std::to_underlying(deluge::project::SequenceDirection::REVERSE));
-		Inverse again = applied(ctx, *forward);
-		expect(direction()).to_equal(before);
 
 		const deluge::project::PitchRow pitch{.clip = row_address(f, 60).clip, .pitch = 64};
 		SetRowParams fill{pitch, deluge::project::RowParamChange{.param = deluge::project::RowParam::FILL, .offset = 1}};

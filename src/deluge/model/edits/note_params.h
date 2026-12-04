@@ -6,13 +6,11 @@
 
 #include "model/edits/reversible_edit.h"
 #include "project/note_params.h"
-#include "project/sequence_direction.h"
 
 #include <cstddef>
 #include <expected>
 #include <optional>
 #include <span>
-#include <variant>
 #include <vector>
 
 class InstrumentClip;
@@ -116,16 +114,13 @@ private:
 	std::vector<Entry> entries_;
 };
 
-/// @brief What a row change sets: one of its params, or its play direction.
-using RowChange = std::variant<project::RowParamChange, project::SequenceDirection>;
-
-/// @brief A row param or the row's direction changed; a `PitchRow` target creates the row in the same undo step as
-///        the change.
+/// @brief A row param changed, and every note of the row with it; a `PitchRow` target creates the row in the same undo
+///        step as the change. A row's play direction is a plain row setting, which files no step of its own.
 class SetRowParams final : public ReversibleEdit {
 public:
 	/// @param row    The row, or the pitch whose row the edit makes.
-	/// @param change The param or direction and how it changes.
-	SetRowParams(project::RowAddress row, RowChange change);
+	/// @param change The param and how it changes.
+	SetRowParams(project::RowAddress row, project::RowParamChange change);
 	/// @return The edit that puts the row back, removing a row this edit made.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
 	/// @return The bytes it holds, itself included.
@@ -137,7 +132,7 @@ public:
 
 private:
 	project::RowAddress row_;
-	RowChange change_;
+	project::RowParamChange change_;
 	uint64_t scope_ = 0;
 };
 

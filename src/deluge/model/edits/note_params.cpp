@@ -450,7 +450,7 @@ uint64_t SetNoteVelocities::merge_scope() const noexcept {
 	return rows_scope(row_.clip, {std::to_underlying(row_.row)});
 }
 
-SetRowParams::SetRowParams(project::RowAddress row, RowChange change) : row_(row), change_(change) {
+SetRowParams::SetRowParams(project::RowAddress row, project::RowParamChange change) : row_(row), change_(change) {
 	if (const auto* named = std::get_if<project::NoteRowAddress>(&row_)) {
 		scope_ = rows_scope(named->clip, {std::to_underlying(named->row)});
 	}
@@ -510,14 +510,7 @@ std::expected<Inverse, Error> SetRowParams::apply(Context& ctx) {
 	}
 
 	NoteRow& row = *target->row;
-	if (const auto* direction = std::get_if<project::SequenceDirection>(&change_)) {
-		alignas(ModelStackWithNoteRow) char memory[MODEL_STACK_MAX_SIZE];
-		if (ModelStackWithNoteRow* stack = bridge::row_stack_of(memory, ctx.song, *target->clip, row)) {
-			row.setSequenceDirectionMode(stack, *direction);
-		}
-		return inverse;
-	}
-	const auto& change = std::get<project::RowParamChange>(change_);
+	const project::RowParamChange& change = change_;
 	const int32_t value = row_param_turn(row_param_value(row, change.param), change);
 	switch (change.param) {
 	case RowParam::PROBABILITY:
