@@ -1193,7 +1193,8 @@ describe float_instrument("the float instrument", ${
 	});
 
 	it("publishes each envelope's five params", _ {
-		const auto params = Direct::params();
+		const auto inst = std::make_unique<Direct>();
+		const auto params = inst->params();
 		std::size_t found = 0;
 		for (const auto& p : params) {
 			if (p.id.value >= kEnvParam && p.id.value < kEnvParam + 20) {
@@ -1261,7 +1262,8 @@ describe float_instrument("the float instrument", ${
 	});
 
 	it("publishes each layer's own params with their spaces and scopes", _ {
-		const auto params = Direct::params();
+		const auto inst = std::make_unique<Direct>();
+		const auto params = inst->params();
 		std::size_t found = 0;
 		for (const auto& p : params) {
 			if (p.id.value >= kLevelParam && p.id.value < kLevelParam + kLayerParamCount) {
@@ -1280,9 +1282,8 @@ describe float_instrument("the float instrument", ${
 			}
 		}
 		expect(found).to_equal(kLayerParamCount);
-		Direct inst;
-		expect(inst.value(deluge::plugin::ParamId{kMacroParam + 2})).to_equal(0.f);
-		expect(inst.value(deluge::plugin::ParamId{kDepthParam})).to_equal(1.f);
+		expect(inst->value(deluge::plugin::ParamId{kMacroParam + 2})).to_equal(0.f);
+		expect(inst->value(deluge::plugin::ParamId{kDepthParam})).to_equal(1.f);
 	});
 });
 // clang-format on

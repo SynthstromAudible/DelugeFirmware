@@ -131,6 +131,9 @@ private:
 		}
 		inst_.deactivate();
 		active_ = false;
+		if (rescan_all_due_) {
+			rescan_all();
+		}
 	}
 	bool start() {
 		if (!active_) {
@@ -353,8 +356,8 @@ private:
 		*end = '\0';
 	}
 
-	[[nodiscard]] static const FloatParam* param(clap_id id) {
-		for (const FloatParam& p : Inst::params()) {
+	[[nodiscard]] const FloatParam* param(clap_id id) const {
+		for (const FloatParam& p : inst_.params()) {
 			if (p.id.value == id) {
 				return &p;
 			}
@@ -370,7 +373,7 @@ private:
 		auto document = serialization::Value::makeMap();
 		document.set("state", Inst::encode(inst_.state(), CodecContext{}));
 		auto values = serialization::Value::makeMap();
-		for (const FloatParam& p : Inst::params()) {
+		for (const FloatParam& p : inst_.params()) {
 			values.set(std::to_string(p.id.value),
 			           serialization::Value::makeNumber(std::bit_cast<uint32_t>(inst_.value(p.id))));
 		}
@@ -483,7 +486,58 @@ private:
 		if (!Inst::decode(value, state, context)) {
 			return false;
 		}
-		return inst_.set_state(state);
+		const uint64_t before = params_signature();
+		if (!inst_.set_state(state)) {
+			return false;
+		}
+		if (params_signature() != before) {
+			// CLAP lets a plugin change its param list only while deactivated: an active one asks for a restart and
+			// rescans when the host deactivates it
+			if (active_) {
+				rescan_all_due_ = true;
+				if (clap_host_ != nullptr && clap_host_->request_restart != nullptr) {
+					clap_host_->request_restart(clap_host_);
+				}
+			}
+			else {
+				rescan_all();
+			}
+		}
+		return true;
+	}
+
+	/// The param list as one word (FNV-1a over each param's id, range, default, flags, space, scope and name): a
+	/// changed list changes it.
+	[[nodiscard]] uint64_t params_signature() const {
+		uint64_t h = 0xcbf29ce484222325ULL;
+		const auto mix = [&h](uint64_t word) {
+			for (int b = 0; b < 8; ++b) {
+				h ^= (word >> (8 * b)) & 0xFFU;
+				h *= 0x100000001b3ULL;
+			}
+		};
+		for (const FloatParam& p : inst_.params()) {
+			mix(p.id.value);
+			mix(std::bit_cast<uint32_t>(p.min));
+			mix(std::bit_cast<uint32_t>(p.max));
+			mix(std::bit_cast<uint32_t>(p.default_value));
+			mix(p.flags.bits | (static_cast<uint64_t>(p.space) << 16U) | (static_cast<uint64_t>(p.scope) << 24U));
+			for (const char c : p.name) {
+				mix(static_cast<uint8_t>(c));
+			}
+		}
+		return h;
+	}
+
+	/// Tells the host the param list changed (deactivated only).
+	void rescan_all() {
+		rescan_all_due_ = false;
+		if (clap_host_ != nullptr && clap_host_->get_extension != nullptr) {
+			if (const auto* params =
+			        static_cast<const clap_host_params_t*>(clap_host_->get_extension(clap_host_, CLAP_EXT_PARAMS))) {
+				params->rescan(clap_host_, CLAP_PARAM_RESCAN_ALL);
+			}
+		}
 	}
 
 	const void* extension(const char* id) {
@@ -522,44 +576,44 @@ private:
 	}
 
 	static constexpr clap_plugin_params_t kParams{
-	    .count = [](const clap_plugin_t* /*p*/) { return static_cast<uint32_t>(Inst::params().size()); },
+	    .count = [](const clap_plugin_t* p) { return static_cast<uint32_t>(self(p).inst_.params().size()); },
 	    .get_info =
-	        [](const clap_plugin_t* /*p*/, uint32_t index, clap_param_info_t* info) {
-		        const std::span<const FloatParam> all = Inst::params();
+	        [](const clap_plugin_t* p, uint32_t index, clap_param_info_t* info) {
+		        const std::span<const FloatParam> all = self(p).inst_.params();
 		        if (index >= all.size()) {
 			        return false;
 		        }
-		        const FloatParam& p = all[index];
+		        const FloatParam& param = all[index];
 		        *info = clap_param_info_t{};
-		        info->id = p.id.value;
+		        info->id = param.id.value;
 		        info->flags = CLAP_PARAM_IS_AUTOMATABLE;
-		        if (p.flags.has(ParamFlag::STEPPED)) {
+		        if (param.flags.has(ParamFlag::STEPPED)) {
 			        info->flags |= CLAP_PARAM_IS_STEPPED;
 		        }
-		        copy_name(p.name, info->name);
-		        info->min_value = static_cast<double>(p.min);
-		        info->max_value = static_cast<double>(p.max);
-		        info->default_value = static_cast<double>(p.default_value);
+		        copy_name(param.name, info->name);
+		        info->min_value = static_cast<double>(param.min);
+		        info->max_value = static_cast<double>(param.max);
+		        info->default_value = static_cast<double>(param.default_value);
 		        return true;
 	        },
 	    .get_value =
 	        [](const clap_plugin_t* p, clap_id id, double* value) {
-		        if (param(id) == nullptr) {
+		        if (self(p).param(id) == nullptr) {
 			        return false;
 		        }
 		        *value = static_cast<double>(self(p).inst_.value(ParamId{id}));
 		        return true;
 	        },
 	    .value_to_text =
-	        [](const clap_plugin_t* /*p*/, clap_id id, double value, char* text, uint32_t size) {
-		        if (param(id) == nullptr) {
+	        [](const clap_plugin_t* p, clap_id id, double value, char* text, uint32_t size) {
+		        if (self(p).param(id) == nullptr) {
 			        return false;
 		        }
 		        return format_thousandths(value, text, size);
 	        },
 	    .text_to_value =
-	        [](const clap_plugin_t* /*p*/, clap_id id, const char* text, double* value) {
-		        if (param(id) == nullptr) {
+	        [](const clap_plugin_t* p, clap_id id, const char* text, double* value) {
+		        if (self(p).param(id) == nullptr) {
 			        return false;
 		        }
 		        char* end = nullptr;
@@ -682,7 +736,8 @@ private:
 	std::atomic<EventList<kMaxBlockEvents>*> mailbox_{nullptr};
 	std::atomic<EventList<kMaxBlockEvents>*> returned_{nullptr};
 	std::atomic<bool> rescan_due_{false}; ///< Loaded values landed: on_main_thread tells the host.
-	EventList<kMaxBlockEvents> flushed_;  ///< A params flush's events (main thread; never while processing).
+	bool rescan_all_due_ = false; ///< The param list changed while active: rescanned once deactivated (main thread).
+	EventList<kMaxBlockEvents> flushed_; ///< A params flush's events (main thread; never while processing).
 	NoteEnds<64> ends_;
 	std::atomic<Status> last_status_{Status::SLEEP}; ///< An effect's last block's, for the tail extension.
 	uint32_t dropped_ = 0;                           ///< Events past kMaxBlockEvents, for a debugger.

@@ -71,7 +71,7 @@ public:
 
 	/// @return Layer 0's params: its row's (the first row's), then its own (kLayerParams: level, pan, depth slots,
 	/// macros, LFO rates). Another layer's are the same ids plus `layer << kLayerShift`.
-	static std::span<const plugin::FloatParam> params() {
+	[[nodiscard]] std::span<const plugin::FloatParam> params() const {
 		// Built once from the rows' tables, which are not constexpr.
 		static const auto published = [] { // NOLINT(bugprone-dynamic-static-initializers)
 			Published p;
