@@ -2122,9 +2122,11 @@ Every spread is under 1.2 cycles. What follows:
   needed.
 - **The modal kind, sped up** (`fp::ModalResonator`, 2026-12-04, against `next` c235e2b02, three rounds): four lanes of
   16 modes rendered modes outer and the block inner, so a group's state stays in registers, and a glide voiced once a
-  block with its modes' terms ramped across it. Cycles per sample: the resonator 1,178 / 1,049 / 984 at 32 / 64 / 128
-  (`Mono<ModalBank<64>>` 3,188 / 2,732 / 2,504; `Bank<ModalBank<16>, 4>` 1,669 / 1,563 / 1,510), gliding every block
-  2,012 / 1,673 / 1,504 (today's re-voicing every 16-sample run measured 4,714 in the spike). In the instrument, the
+  block, each mode's g and k moving linearly across it and its terms the SVF's for them (one reciprocal a group-sample:
+  terms blended linearly between two pitches would be no SVF, and damped a ringing mode by up to 39 dB on a fifth).
+  Cycles per sample: the resonator 1,144 / 1,031 / 975 at 32 / 64 / 128 (`Mono<ModalBank<64>>` 3,188 / 2,732 / 2,504;
+  `Bank<ModalBank<16>, 4>` 1,669 / 1,563 / 1,510), gliding every block 2,789 / 2,350 / 2,131 (the re-voicing every
+  16-sample run it replaced measured 4,714 in the spike). In the instrument, the
   modal slot costs the layer about 1,178 cycles a frame at a 128 block (2,664 before) and 1,521 at 32 (3,471): 2.3×.
   Two groups of four interleaved for latency were slower (1,318 against 986): they spill. At fixed settings the
   output is `Bank<ModalBank<16>, 4>`'s bit for bit, within 1e-5 of the peak of `Mono<ModalBank<64>>`'s.
