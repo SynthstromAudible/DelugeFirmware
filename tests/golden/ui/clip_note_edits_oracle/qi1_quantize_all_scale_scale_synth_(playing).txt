@@ -217,7 +217,7 @@ pads 1008
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 00ff06 000000
 
 model 509
-clip0 rows=4 [r1 y=3 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/23/60/20/0/0 72/24/60/20/0/0 336/24/60/20/0/0] [r4 y=3 p63 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 168/24/90/20/0/0] [r2 y=5 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/24/80/20/0/0] [r3 y=7 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/24/100/20/0/0] | undo=7 last=22 | presses=0 held=20 sel=5 drum=- mode=48000000 root=i ui=i auto=- clip=0 | repaint main=00000000 side=00000000 stale=a8/00 | leds=b1 b3 b4 b9 b18 m1 
+clip0 rows=4 [r1 y=3 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/23/60/20/0/0 72/24/60/20/0/0 336/24/60/20/0/0] [r4 y=3 p63 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 168/24/90/20/0/0] [r2 y=5 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/24/80/20/0/0] [r3 y=7 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/24/100/20/0/0] | undo=7 last=22 | presses=0 held=20 sel=5 drum=- mode=48000000 root=i ui=i auto=- clip=0 | repaint main=000000a8 side=00000000 stale=00/00 | leds=b1 b3 b4 b9 b18 m1 
 popups 24
 popup QUANTIZE ALL 100%
 

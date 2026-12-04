@@ -200,7 +200,7 @@ pads 1008
 000000 000000 001684 001684 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 001684 000000 00ff06 0025da
 
 model 430
-clip0 rows=3 [r1 y=0 d1 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/24/60/20/0/0 336/24/60/20/0/0] [r2 y=1 d2 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/24/80/20/0/0] [r3 y=2 d3 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/24/100/20/0/0] | undo=5 last=22 | presses=0 held=01 sel=0 drum=1 mode=48000000 root=i ui=i auto=- clip=0 | repaint main=00000000 side=00000000 stale=06/00 | leds=b3 b5 b18 m1 
+clip0 rows=3 [r1 y=0 d1 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/24/60/20/0/0 336/24/60/20/0/0] [r2 y=1 d2 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/24/80/20/0/0] [r3 y=2 d3 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/24/100/20/0/0] | undo=5 last=22 | presses=0 held=01 sel=0 drum=1 mode=48000000 root=i ui=i auto=- clip=0 | repaint main=00000006 side=00000000 stale=00/00 | leds=b3 b5 b18 m1 
 popups 24
 popup QUANTIZE ALL 100%
 

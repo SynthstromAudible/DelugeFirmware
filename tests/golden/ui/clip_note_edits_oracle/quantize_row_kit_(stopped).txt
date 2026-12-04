@@ -184,7 +184,7 @@ popup Quantize
 
 @ 13
 model 426
-clip0 rows=3 [r1 y=0 d1 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/24/60/20/0/0 336/24/60/20/0/0] [r2 y=1 d2 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 121/24/80/20/0/0 288/24/80/20/0/0] [r3 y=2 d3 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 217/24/100/20/0/0] | undo=5 last=22 | presses=0 held=02 sel=1 drum=2 mode=48000000 root=i ui=i auto=- clip=0 | repaint main=00000002 side=00000000 stale=00/00 | leds=b3 b5 m1 
+clip0 rows=3 [r1 y=0 d1 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/24/60/20/0/0 336/24/60/20/0/0] [r2 y=1 d2 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 121/24/80/20/0/0 288/24/80/20/0/0] [r3 y=2 d3 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 217/24/100/20/0/0] | undo=5 last=22 | presses=0 held=02 sel=1 drum=2 mode=48000000 root=i ui=i auto=- clip=0 | repaint main=00000000 side=00000000 stale=00/00 | leds=b3 b5 m1 
 popups 19
 popup Quantize 40%
 
@@ -221,6 +221,8 @@ popups 18
 popup Quantize 0%
 
 @ 16
+model 426
+clip0 rows=3 [r1 y=0 d1 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/24/60/20/0/0 336/24/60/20/0/0] [r2 y=1 d2 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 121/24/80/20/0/0 288/24/80/20/0/0] [r3 y=2 d3 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 217/24/100/20/0/0] | undo=5 last=22 | presses=0 held=02 sel=1 drum=2 mode=48000000 root=i ui=i auto=- clip=0 | repaint main=00000000 side=00000000 stale=00/00 | leds=b3 b5 m1 
 popups 19
 popup Quantize 50%
 
