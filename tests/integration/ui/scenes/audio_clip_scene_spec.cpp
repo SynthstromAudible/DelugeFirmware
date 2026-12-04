@@ -43,6 +43,9 @@
 /// @note The spec may include `gui/` and `hid/` (for the model's legacy globals and the pad driver); the
 ///       library may not. Same rule `marker_scene_spec.cpp` and `slicer_scene_spec.cpp` run under.
 
+// Ahead of the rig, which brings in CppSpec: its `context` keyword would otherwise rename the scene's accessor.
+#include "ui/scenes/automation/automation_scene.h"
+
 #include "support/audio_clip_rig.h"
 #include "ui/scenes/keyboard/keyboard_scene.h"
 #include "ui/scenes/performance/performance_scene.h"
@@ -105,9 +108,9 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 		expect(audio_clip_scene().kind()).to_equal(kAudioClipSceneKind);
 	});
 
-	it("is one of the registry's four root scenes, with the performance, keyboard and session views", _ {
-		// `AudioClipView` -> ... -> `TimelineView : public RootUI`, and `PerformanceView`, `KeyboardScreen` and
-		// `SessionView` are roots too; every other
+	it("is one of the registry's five root scenes, with the performance, keyboard, session and automation views", _ {
+		// `AudioClipView` -> ... -> `TimelineView : public RootUI`, and `PerformanceView`, `KeyboardScreen`,
+		// `SessionView` and `AutomationView` are roots too; every other
 		// registered scene is a plain `UI` in legacy -- asserted over the whole table so a later scene claiming it
 		// wrongly shows up here.
 		const deluge::ui::shell::SceneRegistry reg = scene_registry();
@@ -118,12 +121,13 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 				const bool known = s->kind() == kAudioClipSceneKind
 				                   || s->kind() == deluge::ui::scenes::performance::kPerformanceSceneKind
 				                   || s->kind() == deluge::ui::scenes::keyboard::kKeyboardSceneKind
-				                   || s->kind() == deluge::ui::scenes::session::kSessionSceneKind;
+				                   || s->kind() == deluge::ui::scenes::session::kSessionSceneKind
+				                   || s->kind() == deluge::ui::scenes::automation::kAutomationSceneKind;
 				expect(std::to_string(static_cast<int>(s->kind())) + (known ? " known" : " unknown"))
 				    .to_equal(std::to_string(static_cast<int>(s->kind())) + " known");
 			}
 		}
-		expect(roots).to_equal(4);
+		expect(roots).to_equal(5);
 	});
 
 	it("is the grid base, occludes what is beneath, dims nothing and takes input", _ {

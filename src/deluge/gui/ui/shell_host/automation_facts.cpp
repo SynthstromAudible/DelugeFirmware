@@ -14,6 +14,8 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_automation_glue.h"
+#include "gui/views/view.h"
+#include "hid/display/display.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/engine_params.h"
 #include "instruments/classic/params.h"
@@ -584,6 +586,38 @@ class HostAutomationSelection final : public bind::AutomationSelection {
 public:
 	void select_param(const LaneOwner& owner, ParamTarget target) override {
 		gui::ui::select_automation_param({.plugin = owner.plugin, .target = target}, owner.source != ParamSource::SONG);
+		// A MIDI clip names each lane by its CC, pitch bend, Y and aftertouch included, with the pad its overview
+		// shows it on, as a press there selects it.
+		if (owner.source == ParamSource::MIDI && target.space == ParamSpace::MIDI_CC) {
+			if (::Clip* const clip = clip_of(owner)) {
+				clip->selectedParam = project::PluginParam{.plugin = owner.plugin, .target = target};
+				const std::optional<bind::ShortcutPad> pad = automation_facts().shortcut_of(owner, target);
+				clip->lastSelectedParamShortcutX = pad ? pad->x : kNoSelection;
+				clip->lastSelectedParamShortcutY = pad ? pad->y : kNoSelection;
+			}
+		}
+	}
+
+	void clear_param(const LaneOwner& owner) override {
+		if (currentSong == nullptr) {
+			return;
+		}
+		if (owner.source == ParamSource::SONG) {
+			currentSong->selectedParam.reset();
+			currentSong->lastSelectedParamShortcutX = kNoSelection;
+			currentSong->lastSelectedParamShortcutY = kNoSelection;
+			currentSong->lastSelectedParamArrayPosition = 0;
+		}
+		else if (::Clip* const clip = clip_of(owner)) {
+			clip->selectedParam.reset();
+			clip->lastSelectedParamShortcutX = kNoSelection;
+			clip->lastSelectedParamShortcutY = kNoSelection;
+			clip->lastSelectedPatchSource = PatchSource::NONE;
+			clip->lastSelectedParamArrayPosition = 0;
+		}
+		display->cancelPopup();
+		view.setKnobIndicatorLevels();
+		view.setModLedStates();
 	}
 };
 

@@ -69,6 +69,8 @@ struct LedgerCase {
 	int ledger_row = 0;
 	uint8_t task = 0;
 	std::string_view emulator{};
+	/// What else the case waits on besides its task: a shared port another lane is building.
+	std::string_view awaits{};
 	[[nodiscard]] bool main_decides() const { return !emulator.empty(); }
 };
 
@@ -254,7 +256,8 @@ const std::vector<Gesture>& gestures() {
 	    {"overview_knob_turn", 95, 11, kAll,
 	     [](K) { return Steps{}.turn(EncoderRole::GoldUpper, 3).turn(EncoderRole::GoldLower, -2); }},
 	    {"overview_gold_push", 99, 11, kAll, [](K) { return Steps{}.tap(ButtonId::ModEnc1); }},
-	    {"overview_gold_push_select", 103, 11, kAll,
+	    // The select turn under a held gold knob walks the params (a MIDI clip's chooses a CC).
+	    {"overview_gold_push_select", 103, 13, kAll,
 	     [](K) { return Steps{}.hold(ButtonId::ModEnc1).turn(EncoderRole::Select, 1).release(ButtonId::ModEnc1); }},
 	    {"overview_horizontal", 83, 11, kAll, [](K) { return Steps{}.turn(EncoderRole::Horizontal, 1); }},
 	    {"refused_buttons", 20, 11, bit(K::AUDIO) | bit(K::ARRANGEMENT),
@@ -454,7 +457,8 @@ const std::vector<Gesture>& gestures() {
 	     [](K) { return menu_view().turn(EncoderRole::Select, 2).pad(4, 3).tap(ButtonId::Back); }},
 	    {"cable_lane_reentry", 8, 13, kSound,
 	     [](K) { return Steps{}.pad(kCableX, kCableY).tap(ButtonId::Clip).tap(ButtonId::Clip); }},
-	    {"rename_midi_cc", 180, 10, bit(K::MIDI), [](K k) { return editor(k).shift_pad(11, 5).tap(ButtonId::Back); }},
+	    // SHIFT + (11,5) is the param editor's own press.
+	    {"rename_midi_cc", 180, 12, bit(K::MIDI), [](K k) { return editor(k).shift_pad(11, 5).tap(ButtonId::Back); }},
 	    // The note editor.
 	    {"note_entry", 56, 15, kNoteEditor, [](K k) { return note_editor(k); }},
 	    {"note_velocity_set", 166, 15, kNoteEditor, [](K k) { return note_editor(k).pad(2, 6); }},
@@ -543,13 +547,38 @@ const std::vector<Gesture>& gestures() {
 	     [](K) { return Steps{}.tap(ButtonId::Keyboard).idle(100).tap(ButtonId::Keyboard).idle(600); }},
 	    {"type_changed_away", 2, 17, bit(K::SYNTH),
 	     [](K k) { return editor(k).tap(ButtonId::Clip).tap(ButtonId::Midi).tap(ButtonId::Clip); }},
-	    {"kit_selection_sets_affect_entire", 3, 11, bit(K::KIT_AFFECT_ENTIRE),
+	    {"kit_selection_sets_affect_entire", 3, 17, bit(K::KIT_AFFECT_ENTIRE),
 	     [](K k) { return editor(k).tap(ButtonId::Clip).tap(ButtonId::AffectEntire).tap(ButtonId::Clip); }},
 	    {"playback_begun", 16, 15, kNoteEditor,
 	     [](K k) { return note_editor(k).tap(ButtonId::Play).idle(300).tap(ButtonId::Play); }},
 	};
 	return g;
 }
+
+/// @brief The cells that wait on another lane's shared port, by gesture and context, and what they wait on.
+struct Awaiting {
+	std::string_view gesture;
+	uint8_t contexts;
+	std::string_view on;
+};
+constexpr std::array kAwaiting{
+    Awaiting{"overview_audition", kInstrument,
+             "feat/clip-note-edits: the instrument clip's audition column (ClipSidebar::rows, its row auditions)"},
+    Awaiting{"overview_mute", kInstrument,
+             "feat/clip-note-edits: the instrument clip's mute column (ClipSidebar::rows, NoteRowEdits::mute_pad)"},
+    Awaiting{"scale_toggle", kInstrument, "feat/clip-note-edits: the instrument clip screen's scale button"},
+};
+
+/// @brief The cells `main` decides where `next`'s legacy differs, each tied to its snapshot on `main`.
+struct DecidedCell {
+	std::string_view gesture;
+	K in;
+	std::string_view emulator;
+};
+constexpr std::array kDecidedCells{
+    // The first expression-pad press selects PITCH BEND's lane on `main`; legacy selects nothing.
+    DecidedCell{"expression_shortcut", K::CV, "a01-automation-cv:shortcut_14_7"},
+};
 
 /// @brief Every gesture in every context it applies to, named `<gesture> <context>`.
 std::vector<LedgerCase> cell_cases() {
@@ -559,10 +588,27 @@ std::vector<LedgerCase> cell_cases() {
 			if ((g.contexts & bit(k)) == 0) {
 				continue;
 			}
-			out.push_back({.c = {.name = std::format("{} {}", g.name, context_name(k)), .steps = g.steps(k).s},
-			               .song = k,
-			               .ledger_row = g.row,
-			               .task = task_for(k, g.task)});
+			const Steps steps = g.steps(k);
+			uint8_t task = task_for(k, g.task);
+			// A CV clip's param editor is entered by the select walk, which its task ports.
+			if (k == K::CV && !steps.s.empty() && steps.s.front() == editor(K::CV).s.front()) {
+				task = std::max<uint8_t>(task, 13);
+			}
+			LedgerCase lc{.c = {.name = std::format("{} {}", g.name, context_name(k)), .steps = steps.s},
+			              .song = k,
+			              .ledger_row = g.row,
+			              .task = task};
+			for (const Awaiting& a : kAwaiting) {
+				if (a.gesture == g.name && (a.contexts & bit(k)) != 0) {
+					lc.awaits = a.on;
+				}
+			}
+			for (const DecidedCell& d : kDecidedCells) {
+				if (d.gesture == g.name && d.in == k) {
+					lc.emulator = d.emulator;
+				}
+			}
+			out.push_back(std::move(lc));
 		}
 	}
 	return out;
@@ -761,6 +807,30 @@ std::string_view expected_context(K k) {
 constexpr int kFirstFixRow = 300;
 constexpr int kLastFixRow = 305;
 
+/// @brief The last task whose cases run against the scene.
+constexpr uint8_t kPortedThrough = 11;
+
+/// @brief Whether a case runs against the scene: its task has landed, it waits on no other lane, and legacy decides it.
+bool ported(const LedgerCase& lc) {
+	return lc.task <= kPortedThrough && lc.awaits.empty() && !lc.main_decides();
+}
+
+/// @brief The ledger row the instrument clip's sidebar stands for while its mute and audition columns wait on the
+///        instrument clip lane's `ClipSidebar::rows`: masked in the instrument clip contexts.
+constexpr uint16_t kClipSidebarRow = 125;
+
+/// @brief What a case leaves out of the comparison: an instrument clip's sidebar columns.
+diff::Mask mask_of(const LedgerCase& lc) {
+	diff::Mask mask = lc.c.mask;
+	if ((bit(lc.song) & kInstrument) != 0) {
+		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
+			mask.mask_pad(kMute, y, kClipSidebarRow);
+			mask.mask_pad(kAudition, y, kClipSidebarRow);
+		}
+	}
+	return mask;
+}
+
 /// @brief A case's name for one run: stopped or playing.
 std::string run_name(std::string_view name, bool playing) {
 	return std::format("{} ({})", name, playing ? "playing" : "stopped");
@@ -949,6 +1019,27 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 		rig.playing = false;
 	});
 
+	it("agrees with legacy's frames on every ported case, stopped and playing, on the scene's own shell", _ {
+		am::Rig rig{K::SYNTH};
+		am::LegacySide legacy{rig, false};
+		am::SceneSide scene{rig, legacy.popups()};
+		size_t ran = 0;
+		for (const bool playing : {false, true}) {
+			for (const LedgerCase& lc : all_cases()) {
+				if (!ported(lc)) {
+					continue;
+				}
+				const diff::Case c{.name = run_name(lc.c.name, playing), .steps = lc.c.steps, .mask = mask_of(lc)};
+				rig.kind = lc.song;
+				rig.playing = playing;
+				expect(diff::report(c, diff::run(c, legacy, scene))).to_equal(std::string{});
+				++ran;
+			}
+		}
+		rig.playing = false;
+		expect(ran).to_be_greater_than(size_t{0});
+	});
+
 	it("names the ledger row and the task each case waits on", _ {
 		for (const LedgerCase& lc : all_cases()) {
 			expect(lc.ledger_row).to_be_greater_than(0);
@@ -970,7 +1061,7 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 				awaiting_seen += awaiting ? 1 : 0;
 			}
 		}
-		expect(decided).to_equal(main_cases().size());
+		expect(decided).to_equal(main_cases().size() + kDecidedCells.size());
 		expect(awaiting_seen).to_equal(kAwaitingSnapshot.size());
 	});
 

@@ -51,7 +51,7 @@ in `website/src/data/generated/menu-tree.json`.
 | `FirstApp + 16` | `session::SessionScene` (root) |
 | `FirstApp + 17` | (reserved: the arranger lane's `arranger::kArrangerSceneKind`) |
 | `FirstApp + 18` | (reserved: the instrument clip lane's `instrument_clip::kInstrumentClipSceneKind`) |
-| `FirstApp + 19` | (reserved: the automation lane's `automation::kAutomationSceneKind`) |
+| `FirstApp + 19` | `automation::AutomationScene` (root) |
 | `Screensaver` | `overlay::ScreensaverScene` — the one shell-owned kind the application fills in, because `shell::Screensaver` pushes it by name and the shell leaves that slot alone |
 
 `registry.h`'s file comment is the authority for the numbering. Every scene is a function-local

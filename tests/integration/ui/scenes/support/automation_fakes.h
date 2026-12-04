@@ -120,6 +120,11 @@ struct RecordingAutomationSelection final : bind::AutomationSelection {
 		facts_.selection = target;
 	}
 
+	void clear_param(const bind::LaneOwner& owner) override {
+		calls.push_back(std::format("clear on {}:{}", std::to_underlying(owner.owner.kind), owner.owner.id));
+		facts_.selection.reset();
+	}
+
 private:
 	FakeAutomationFacts& facts_;
 };

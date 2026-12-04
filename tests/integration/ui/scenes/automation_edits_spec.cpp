@@ -424,7 +424,7 @@ std::string edited_mark() {
 /// @brief What an oracle case keeps: the lanes, the popups the gesture raised, and on a MIDI clip the renamed CC's
 ///        label and whether its instrument is marked edited.
 std::string oracle_text(LegacyRun& run) {
-	std::string out = am::lane_digest() + "\n" + run.popups;
+	std::string out = am::lane_digest(am::legacy_type()) + "\n" + run.popups;
 	if (MIDIInstrument* const midi = current_midi()) {
 		out += std::format("label: {} edited={}\n", midi->getNameFromCC(kRenamedCc), midi->editedByUser ? 1 : 0);
 	}
@@ -518,7 +518,7 @@ describe automation_edits("scenes/automation the lane edits against legacy's ges
 		(void)pad_write(deluge::gui::shell_host::automation_edits(), 3, 5);
 		run.settle();
 		expect(undo_depth()).to_equal(before + 1);
-		expect(am::lane_digest()).to_contain(std::string{" n=3: 69/"});
+		expect(am::lane_digest(am::legacy_type())).to_contain(std::string{" n=3: 69/"});
 	});
 
 	it("refuses a copy of an empty lane and then a paste, as main's popups say", _ {

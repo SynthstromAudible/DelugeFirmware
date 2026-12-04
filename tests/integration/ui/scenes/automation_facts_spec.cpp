@@ -671,6 +671,32 @@ describe automation_facts("scenes/automation the host's AutomationFacts against 
 		}
 	});
 
+	it("clears the selection through the selection port as the view's way back to its overview clears it", _ {
+		for (const K kind : {K::SYNTH, K::ARRANGEMENT}) {
+			LegacyRun run{kind};
+			const bind::LaneOwner owner = owner_in(kind);
+			const project::ParamTarget pan = kind == K::SYNTH ? *params::kSoundParamShortcuts[kPanX][kPanY]
+			                                                  : *params::kGlobalParamShortcuts[kPanX][kPanY];
+			deluge::gui::shell_host::automation_selection().select_param(owner, pan);
+			expect(facts().selected(owner).has_value()).to_be_true(std::string{name_of(kind)});
+			deluge::gui::shell_host::automation_selection().clear_param(owner);
+			expect(legacy_selected().has_value()).to_be_false(std::string{name_of(kind)});
+			expect(facts().selected(owner).has_value()).to_be_false(std::string{name_of(kind)});
+			expect(text(legacy_shortcut())).to_equal(text(std::optional<bind::ShortcutPad>{}), std::string{name_of(kind)});
+		}
+	});
+
+	// A MIDI clip's pitch bend is the CC its overview pad names, on that pad, as a press there selects it.
+	it("selects a MIDI clip's pitch bend as its overview's CC, on its pad", _ {
+		LegacyRun run{K::MIDI};
+		const bind::LaneOwner owner = owner_in(K::MIDI);
+		const project::ParamTarget bend = project::midi_cc_param(CC_NUMBER_PITCH_BEND).target;
+		deluge::gui::shell_host::automation_selection().select_param(owner, bend);
+		const std::optional<project::PluginParam> selected = legacy_selected();
+		expect(text(selected ? std::optional{selected->target} : std::nullopt)).to_equal(text(std::optional{bend}));
+		expect(text(legacy_shortcut())).to_equal(text(std::optional{bind::ShortcutPad{.x = 14, .y = 7}}));
+	});
+
 	it("is the app's automation ports", _ {
 		const bind::Ports& ports = deluge::gui::shell_host::host_ports();
 		expect(static_cast<const void*>(ports.automation)).to_equal(static_cast<const void*>(&facts()));

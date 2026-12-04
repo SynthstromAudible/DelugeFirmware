@@ -1,0 +1,142 @@
+#pragma once
+/// @file
+/// @brief The automation view as a root scene: a clip's or the arrangement's param lanes, shown as an overview of the
+///        shortcut pads, a param editor over one lane, or a note editor over one row, with the context's sidebar.
+///
+/// The scene reads what it shows through `bind::AutomationFacts` and writes the param selection through
+/// `bind::AutomationSelection`; its context (`AutomationContext`) is rebuilt from the model whenever it acts or draws,
+/// so a track's type or a kit's row changed under it moves the lanes it names. What a context allows is the
+/// constant table in `automation/context.h`, asked where legacy tested the arrangement or the clip's type. The present
+/// steps are `present_grid.cpp` (the pads, through `views::grid::automation`) and `present_oled.cpp` (the screen,
+/// through `views::oled::value_editor`).
+
+#include "project/clip_address.h"
+#include "project/param_address.h"
+#include "ui/gfx/grid/pad_grid.h"
+#include "ui/scenes/automation/context.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/root_views.h"
+#include "ui/scenes/services/clip_launch.h"
+#include "ui/scenes/services/track_ops.h"
+#include "ui/shell/scene.h"
+#include "ui/views/grid/automation.h"
+#include "ui/widgets/core/led_frame.h"
+#include "ui/widgets/grid/frame.h"
+#include "ui/widgets/oled/frame.h"
+
+#include <cstdint>
+#include <optional>
+#include <variant>
+
+namespace deluge::project {
+struct Song;
+}
+
+namespace deluge::ui::scenes::automation {
+
+/// @brief The automation view's scene kind: `FirstApp + 19` (`registry.h`).
+inline constexpr shell::SceneKind kAutomationSceneKind =
+    static_cast<shell::SceneKind>(static_cast<uint8_t>(shell::SceneKind::FirstApp) + 19);
+
+/// @brief A column, or two columns as a range, held or selected in the param editor.
+struct Column {
+	uint8_t x = 0;
+	uint8_t y = 0;
+	bool operator==(const Column&) const = default;
+};
+struct Range {
+	Column first;
+	Column second;
+	bool operator==(const Range&) const = default;
+};
+using PadSelection = std::variant<std::monostate, Column, Range>;
+
+class AutomationScene final : public shell::Scene {
+public:
+	/// @brief Open on @p entry, over @p clip (none in the arrangement), the context rebuilt from the model.
+	void open(const bind::AutomationEntry& entry, std::optional<project::ClipAddress> clip, const project::Song* model);
+	/// @brief As a root view opens it: the entry the host last set (`AutomationEntry::Mode::RESUME` by default).
+	void open(std::optional<project::ClipAddress> clip, const project::Song* model);
+	/// @brief The entry the next `open` without one takes, as the host's `RootViews::to_automation` asks for it.
+	void request(const bind::AutomationEntry& entry) { pending_entry_ = entry; }
+	void set_ports(const bind::Ports* ports);
+	/// @brief Forget every hold and toggle, as a fresh boot finds the scene.
+	void reset();
+
+	[[nodiscard]] std::optional<project::ClipAddress> clip() const;
+	[[nodiscard]] const AutomationContext& context() const { return context_; }
+	[[nodiscard]] Mode mode() const { return mode_; }
+	/// @brief Whether the editor's writes ramp into their neighbours (SHIFT + (0,6)).
+	[[nodiscard]] bool interpolation() const { return interpolation_; }
+	/// @brief Whether the editor's pads select a column without writing (SHIFT + (0,7)).
+	[[nodiscard]] bool pad_selection_mode() const { return pad_selection_mode_; }
+	/// @brief Whether the editor sits under the menu, the menu's param its lane.
+	[[nodiscard]] bool menu_view() const { return menu_view_; }
+
+	[[nodiscard]] shell::SceneKind kind() const override { return kAutomationSceneKind; }
+	[[nodiscard]] bool is_root() const override { return true; }
+	shell::Result handle(const shell::UiEvent& event, const shell::UiContext& ctx) override;
+	void render_grid(widgets::grid::GridFrame& frame) override;
+	void render_oled(shell::SurfaceRole role, widgets::oled::OledFrame& frame) override;
+	void leds(widgets::core::LedFrame& frame) override;
+	void on_resume() override;
+	/// @brief None: the shortcut blink re-arms itself through the grid's repaint gate as it fires.
+	[[nodiscard]] std::optional<uint32_t> next_timer() const override;
+	[[nodiscard]] bool occludes_grid() const override { return true; }
+	/// @brief The pads as the scene draws them now, main and sidebar, for a transition.
+	[[nodiscard]] gfx::grid::PadGrid transition_pads();
+
+	/// @brief What the pads show now: the body for the mode and the context's sidebar.
+	[[nodiscard]] views::grid::AutomationGrid present_grid() const;
+
+private:
+	/// @brief The context again from the model: the arrangement's, or the current clip's owner as its selection names
+	///        it now.
+	void refresh();
+	/// @brief The lane the editor shows: the owner's lane of the selected param.
+	[[nodiscard]] std::optional<project::ParamAddress> lane_address() const;
+	/// @brief The window the lanes are read over: the clip's navigation, or the arrangement's.
+	[[nodiscard]] bind::LaneWindow window() const;
+	/// @brief Select @p target on the owner and show its lane.
+	void select(project::ParamTarget target);
+	/// @brief Back to the overview, the owner's selection cleared.
+	void to_overview();
+
+	shell::Result button(const shell::UiEvent& event, const shell::UiContext& ctx);
+	shell::Result pad(const shell::UiEvent& event, const shell::UiContext& ctx);
+	shell::Result turn(const shell::UiEvent& event, const shell::UiContext& ctx);
+	/// @brief A type button on an instrument clip: the selection cleared, then the track's type through `TrackOps`.
+	shell::Result type_button(project::TrackKind kind, bool on, const shell::UiContext& ctx);
+	/// @brief No note pressed or row auditioned: what legacy's `currentUIMode == UI_MODE_NONE` asks of the scene.
+	[[nodiscard]] bool idle() const;
+
+	[[nodiscard]] views::grid::AutomationGrid::Overview present_overview() const;
+	[[nodiscard]] views::grid::AutomationGrid::Editor present_editor() const;
+	[[nodiscard]] views::grid::TrackSidebar present_tracks() const;
+
+	[[nodiscard]] const bind::AutomationFacts* facts() const {
+		return ports_ != nullptr ? ports_->automation : nullptr;
+	}
+
+	const bind::Ports* ports_ = nullptr;
+	const project::Song* model_ = nullptr;
+	std::optional<project::ClipAddress> clip_{};
+	services::TrackOps track_ops_;
+	services::ClipLaunch launch_;
+
+	AutomationContext context_{};
+	Mode mode_ = Mode::OVERVIEW;
+	std::optional<project::ParamAddress> selected_{};
+	PadSelection selection_{};
+	bool interpolation_ = true;
+	bool pad_selection_mode_ = false;
+	bool menu_view_ = false;
+	std::optional<uint32_t> blink_anchor_ms_{};
+	uint32_t blink_fired_step_ = UINT32_MAX;
+	std::optional<bind::AutomationEntry> pending_entry_{};
+};
+
+/// @brief The scene the registry holds at `kAutomationSceneKind`.
+AutomationScene& automation_scene();
+
+} // namespace deluge::ui::scenes::automation

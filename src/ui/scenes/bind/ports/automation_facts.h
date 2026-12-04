@@ -115,6 +115,9 @@ public:
 	/// @brief Select @p target on @p owner's clip (on the song for the song's owner), as a menu on it selects it in
 	///        the view: the knob indicators on its value, its shortcut pad remembered.
 	virtual void select_param(const LaneOwner& owner, project::ParamTarget target) = 0;
+	/// @brief Clear @p owner's clip's (or the song's) selection, as the view going back to its overview clears it: no
+	///        param, no shortcut pad, the knob indicators and mod LEDs on the knobs' own params, any popup taken down.
+	virtual void clear_param(const LaneOwner& owner) = 0;
 };
 
 } // namespace deluge::ui::scenes::bind
