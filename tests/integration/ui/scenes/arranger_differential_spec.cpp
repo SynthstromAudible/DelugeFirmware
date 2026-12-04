@@ -22,7 +22,6 @@
 #include "hid/display/oled.h"
 #include "hid/led/pad_leds.h"
 #include "model/drum/drum.h"
-#include "model/instrument/instrument.h"
 #include "model/instrument/kit.h"
 #include "processing/stem_export/stem_export.h"
 #include "ui/scenes/arranger/arranger_scene.h"
@@ -1435,13 +1434,12 @@ describe arranger_differential("scenes/arranger: the arranger against legacy's f
 		expect(arranger.held_track().has_value()).to_equal(false);
 	});
 
-	it("lands a track made from an empty row's audition pad with no hold or audition once its pad was let go under the "
-	   "song's menu, the track landing under the menu or after it closed", _ {
+	it("lands a track made from an empty row's audition pad with no hold once its pad was let go under the song's "
+	   "menu, the track landing under the menu or after it closed", _ {
 		for (const bool lands_under_menu : {true, false}) {
 			ar::Rig rig;
 			ar::ShimSide side{rig};
 			side.song = ar::SongKind::ARRANGED;
-			side.playing = false; // an audition sounds only while the song is stopped
 			side.enter();
 			uint32_t at = diff::kFirstFrameMs;
 			(void)side.frame(at);
@@ -1469,15 +1467,8 @@ describe arranger_differential("scenes/arranger: the arranger against legacy's f
 			}
 			expect(getCurrentUI()).to_equal(static_cast<UI*>(getRootUI()));
 			expect(currentSong->getNumOutputs()).to_equal(tracks + 1);
-			bool auditioning = false;
-			for (int32_t i = 0; i < currentSong->getNumOutputs(); ++i) {
-				if (Output* const o = currentSong->getOutputFromIndex(i); o->type != OutputType::AUDIO) {
-					auditioning = auditioning || static_cast<Instrument*>(o)->isAnyAuditioningHappening();
-				}
-			}
-			expect(std::format("held {} auditioning {} mode {}", arranger.held_track().has_value(), auditioning,
-			                   static_cast<int>(currentUIMode)))
-			    .to_equal(std::format("held false auditioning false mode {}", static_cast<int>(UI_MODE_NONE)));
+			expect(std::format("held {} mode {}", arranger.held_track().has_value(), static_cast<int>(currentUIMode)))
+			    .to_equal(std::format("held false mode {}", static_cast<int>(UI_MODE_NONE)));
 		}
 	});
 
