@@ -1,4 +1,5 @@
 #include "ui/scenes/performance/performance_scene.h"
+#include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/session/session_scene.h"
 #include "ui/views/oled/session_main.h"
 #include "ui/widgets/core/state.h"
@@ -128,6 +129,10 @@ void PerformanceScene::quantize_stutter_rows() {
 }
 
 bool PerformanceScene::on_enter(const deluge::ui::shell::SceneId& /*id*/) {
+	// The arranger beneath shows the rows at its scroll, as it did when the view was entered from it.
+	if (over_arranger()) {
+		deluge::ui::scenes::arranger::arranger_scene().refresh_rows();
+	}
 	return true;
 }
 
@@ -153,19 +158,12 @@ void PerformanceScene::render_grid(deluge::ui::widgets::grid::GridFrame& frame) 
 	             [&](deluge::ui::widgets::grid::GridFrame& main) {
 		             deluge::ui::views::grid::performance_pads(main, present_pads());
 	             });
-	// The sidebar: the session's, drawn by its scene, or the arranger's beneath.
+	// The sidebar: the session's or the arranger's, drawn by its scene.
 	if (over_session()) {
 		deluge::ui::scenes::session::session_scene().render_under_performance(frame);
 	}
-	else if (ports_ != nullptr && ports_->performance_root != nullptr) {
-		bind::SidebarImage sidebar{};
-		ports_->performance_root->render_sidebar(sidebar);
-		for (int32_t c = 0; c < 2; c++) {
-			for (int32_t y = 0; y < static_cast<int32_t>(kRows); y++) {
-				const bind::SidebarColour& pad = sidebar[static_cast<size_t>(c)][static_cast<size_t>(y)];
-				(void)frame.pad(static_cast<int32_t>(kColumns) + c, y, RGB{pad.r, pad.g, pad.b});
-			}
-		}
+	else if (over_arranger()) {
+		deluge::ui::scenes::arranger::arranger_scene().render_under_performance(frame);
 	}
 }
 
@@ -205,27 +203,18 @@ deluge::ui::shell::Result PerformanceScene::handle(const deluge::ui::shell::UiEv
 		Result r;
 		r.handled = true;
 		(void)r.actions.push_back(deluge::ui::shell::Action{.kind = deluge::ui::shell::Action::Kind::RepaintAll});
-		bind::PerformanceRoot* root = ports_ != nullptr ? ports_->performance_root : nullptr;
 		switch (event.encoder) {
 		case EncoderRole::Select:
 			// Value editing's row value; otherwise the session's or the arranger's select.
 			if (state_.mode == EditingMode::Value && state_.last_press.active) {
 				select_turn(event.delta);
 			}
-			else if (over_session()) {
-				(void)deluge::ui::scenes::session::session_scene().performance_turn(event, ctx);
-			}
-			else if (root != nullptr) {
-				root->select_turn(event.delta);
+			else {
+				turn_beneath(event, ctx);
 			}
 			return r;
 		case EncoderRole::Vertical:
-			if (over_session()) {
-				(void)deluge::ui::scenes::session::session_scene().performance_turn(event, ctx);
-			}
-			else if (root != nullptr) {
-				root->vertical_turn(event.delta);
-			}
+			turn_beneath(event, ctx);
 			return r;
 		case EncoderRole::Horizontal:
 			return r; // the view neither scrolls nor zooms
@@ -242,24 +231,46 @@ bool PerformanceScene::over_session() const {
 	return ports_ != nullptr && ports_->performance_root != nullptr && !ports_->performance_root->over_arranger();
 }
 
-std::optional<uint32_t> PerformanceScene::next_timer() const {
-	if (!over_session()) {
-		return std::nullopt;
+bool PerformanceScene::over_arranger() const {
+	return ports_ != nullptr && ports_->performance_root != nullptr && ports_->performance_root->over_arranger();
+}
+
+void PerformanceScene::turn_beneath(const deluge::ui::shell::UiEvent& event, const deluge::ui::shell::UiContext& ctx) {
+	if (over_session()) {
+		(void)deluge::ui::scenes::session::session_scene().performance_turn(event, ctx);
 	}
-	return deluge::ui::scenes::session::session_scene().next_timer();
+	else if (over_arranger()) {
+		(void)deluge::ui::scenes::arranger::arranger_scene().performance_turn(event, ctx);
+	}
+}
+
+std::optional<uint32_t> PerformanceScene::next_timer() const {
+	if (over_session()) {
+		return deluge::ui::scenes::session::session_scene().next_timer();
+	}
+	if (over_arranger()) {
+		return deluge::ui::scenes::arranger::arranger_scene().next_timer();
+	}
+	return std::nullopt;
 }
 
 void PerformanceScene::tick(uint32_t dt_ms) {
 	if (over_session()) {
 		deluge::ui::scenes::session::session_scene().tick(dt_ms);
 	}
+	else if (over_arranger()) {
+		deluge::ui::scenes::arranger::arranger_scene().tick(dt_ms);
+	}
 }
 
 void PerformanceScene::tick_at(uint32_t now_ms, uint32_t dt_ms) {
-	// The session beneath takes the shell's own time, as it does as the root: a sidebar pad sets its clock to the
+	// The scene beneath takes the shell's own time, as it does as the root: a sidebar pad sets its clock to the
 	// press's, and a tick adding its whole `dt_ms` on top would count the time before the press twice.
 	if (over_session()) {
 		deluge::ui::scenes::session::session_scene().tick_at(now_ms, dt_ms);
+	}
+	else if (over_arranger()) {
+		deluge::ui::scenes::arranger::arranger_scene().tick_at(now_ms, dt_ms);
 	}
 }
 

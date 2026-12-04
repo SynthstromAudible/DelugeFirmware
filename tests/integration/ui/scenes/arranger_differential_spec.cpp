@@ -189,9 +189,9 @@ diff::Mask guest_keys() {
 	return m;
 }
 
-/// @brief The arranger's sidebar as the automation view's arranger context and the performance view draw it over the
-///        scene's view: from legacy's view, not the scene, until the performance view takes it from the scene and the
-///        arranger's name is the scene's root view. Both sidebar columns are left out on the scene's side.
+/// @brief The arranger's sidebar as the automation view's arranger context draws it over the scene's view: from
+///        legacy's view, not the scene, until the arranger's name is the scene's root view. Both sidebar columns are
+///        left out on the scene's side.
 diff::Mask borrowed_sidebar() {
 	diff::Mask m;
 	for (size_t x = 16; x < diff::Mask::kColumns; ++x) {
@@ -589,7 +589,6 @@ std::vector<LedgerCase> cases() {
 	out.back().scene_mask = borrowed_sidebar();
 	add("keyboard_performance_and_back", G::TRANSITIONS, 68,
 	    Steps{}.tap(H::Keyboard).wait(300).tap(H::Keyboard).wait(300));
-	out.back().scene_mask = borrowed_sidebar();
 
 	// The screens and the refusals' popups.
 	add("oled_resting", G::OLED, 112, Steps{});

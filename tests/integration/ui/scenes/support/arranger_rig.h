@@ -309,6 +309,64 @@ inline void order_tracks(Song& song, std::span<Output* const> outputs) {
 	song.live.media.first_output = outputs.front();
 }
 
+/// @brief The arranged song (`SongKind::ARRANGED`) built into @p f, current, its arrangement filed with no undo step.
+inline void build_arranged(spec::SongFixture& f) {
+	f = spec::make_synth_song();
+	Song* const song = f.song;
+	auto* const synth = static_cast<SoundInstrument*>(f.instrument);
+	synth->name = kTrackNames[0];
+	Clip* const synth_b = session::detail::add_clip_on_same_output(song, f.clip, 1);
+	InstrumentClip* const kit = session::detail::add_instrument_clip(song, OutputType::KIT, 0);
+	spec::SongFixture kit_fixture{.song = song, .clip = kit, .instrument = static_cast<Instrument*>(kit->output)};
+	(void)spec::add_drum<SoundDrum>(kit_fixture);
+	kit->output->name = kTrackNames[1];
+	InstrumentClip* const midi = session::detail::add_instrument_clip(song, OutputType::MIDI_OUT, 0);
+	InstrumentClip* const cv = session::detail::add_instrument_clip(song, OutputType::CV, 0);
+	AudioClip* const audio_1 = session::detail::add_audio_clip(song, 0);
+	AudioClip* const audio_2 = session::detail::add_audio_clip(song, 0);
+	audio_1->output->name = kTrackNames[4];
+	audio_2->output->name = kTrackNames[5];
+	const std::array<Output*, 6> order{synth, kit->output, midi->output, cv->output, audio_1->output, audio_2->output};
+	order_tracks(*song, order);
+	spec::make_current(song);
+	song->setCurrentClip(f.clip);
+	for (Clip* clip : song->live.clips.session_clips) {
+		if (clip->output->getActiveClip() == nullptr) {
+			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+			(void)clip->output->setActiveClip(setupModelStackWithTimelineCounter(memory, song, clip),
+			                                  PgmChangeSend::NEVER);
+		}
+	}
+	song->persistentView.sessionLayout = SessionLayoutType::SessionLayoutTypeRows;
+	song->persistentView.songViewYScroll = std::ssize(song->live.clips.session_clips) - kDisplayHeight;
+	deluge::model::clip_writes::adopt_all(*song);
+	deluge::bridge::refresh_topology(*song);
+	// The synth's two clips hold notes: a type change refuses a track whose clips are not empty.
+	note_edit::detail::add_notes(f, false);
+	spec::SongFixture synth_b_fixture{.song = song, .clip = static_cast<InstrumentClip*>(synth_b), .instrument = synth};
+	note_edit::detail::add_notes(synth_b_fixture, false);
+	const int32_t one_bar = static_cast<int32_t>(song->getBarLength());
+	(void)arrange(*song, *synth, f.clip, 0, 2 * f.clip->loopLength());
+	const deluge::project::InstanceId white = arrange(*song, *synth, f.clip, 8 * one_bar, f.clip->loopLength());
+	Action* step = nullptr;
+	if (::arrangement.doUniqueCloneOnClipInstance(*synth, white, -1, true, &step) != Error::NONE) {
+		fixture_failure("bar 8's instance was not made arrangement-only");
+	}
+	(void)arrange(*song, *synth, nullptr, 12 * one_bar, one_bar);
+	(void)arrange(*song, *kit->output, kit, 0, kit->loopLength());
+	(void)arrange(*song, *audio_1->output, audio_1, 0, audio_1->loopLength());
+	song->setCurrentClip(f.clip);
+}
+
+/// @brief The arrangement shown from its start at a bar a square, its rows from the first track, not followed, and the
+///        song not entered from the arranger.
+inline void home_arrangement(Song& song) {
+	song.persistentView.xScroll[NAVIGATION_ARRANGEMENT] = 0;
+	song.persistentView.xZoom[NAVIGATION_ARRANGEMENT] = static_cast<int32_t>(song.getBarLength());
+	song.persistentView.arrangementYScroll = 0;
+	song.persistentView.arrangerAutoScrollModeActive = false;
+	song.persistentView.lastClipInstanceEnteredStartPos = -1;
+}
 } // namespace detail
 
 /// @brief A song of the case's kind, current, the transport stopped and the undo log empty. `reseed()` puts a fresh
@@ -350,14 +408,9 @@ struct Rig {
 			session::build_song(f, session::SongKind::Boot);
 		}
 		else {
-			build_arranged();
+			detail::build_arranged(f);
 		}
-		Song& song = *f.song;
-		song.persistentView.xScroll[NAVIGATION_ARRANGEMENT] = 0;
-		song.persistentView.xZoom[NAVIGATION_ARRANGEMENT] = static_cast<int32_t>(song.getBarLength());
-		song.persistentView.arrangementYScroll = 0;
-		song.persistentView.arrangerAutoScrollModeActive = false;
-		song.persistentView.lastClipInstanceEnteredStartPos = -1;
+		detail::home_arrangement(*f.song);
 		actionLogger.deleteAllLogs();
 		::session.cancelAllArming();
 		::session.cancelAllLaunchScheduling();
@@ -408,58 +461,6 @@ struct Rig {
 	}
 
 private:
-	/// @brief The arranged song (`SongKind::ARRANGED`).
-	void build_arranged() {
-		f = spec::make_synth_song();
-		Song* const song = f.song;
-		auto* const synth = static_cast<SoundInstrument*>(f.instrument);
-		synth->name = kTrackNames[0];
-		Clip* const synth_b = session::detail::add_clip_on_same_output(song, f.clip, 1);
-		InstrumentClip* const kit = session::detail::add_instrument_clip(song, OutputType::KIT, 0);
-		spec::SongFixture kit_fixture{.song = song, .clip = kit, .instrument = static_cast<Instrument*>(kit->output)};
-		(void)spec::add_drum<SoundDrum>(kit_fixture);
-		kit->output->name = kTrackNames[1];
-		InstrumentClip* const midi = session::detail::add_instrument_clip(song, OutputType::MIDI_OUT, 0);
-		InstrumentClip* const cv = session::detail::add_instrument_clip(song, OutputType::CV, 0);
-		AudioClip* const audio_1 = session::detail::add_audio_clip(song, 0);
-		AudioClip* const audio_2 = session::detail::add_audio_clip(song, 0);
-		audio_1->output->name = kTrackNames[4];
-		audio_2->output->name = kTrackNames[5];
-		const std::array<Output*, 6> order{synth,      kit->output,     midi->output,
-		                                   cv->output, audio_1->output, audio_2->output};
-		detail::order_tracks(*song, order);
-		spec::make_current(song);
-		song->setCurrentClip(f.clip);
-		for (Clip* clip : song->live.clips.session_clips) {
-			if (clip->output->getActiveClip() == nullptr) {
-				alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-				(void)clip->output->setActiveClip(setupModelStackWithTimelineCounter(memory, song, clip),
-				                                  PgmChangeSend::NEVER);
-			}
-		}
-		song->persistentView.sessionLayout = SessionLayoutType::SessionLayoutTypeRows;
-		song->persistentView.songViewYScroll = std::ssize(song->live.clips.session_clips) - kDisplayHeight;
-		deluge::model::clip_writes::adopt_all(*song);
-		deluge::bridge::refresh_topology(*song);
-		// The synth's two clips hold notes: a type change refuses a track whose clips are not empty.
-		note_edit::detail::add_notes(f, false);
-		spec::SongFixture synth_b_fixture{
-		    .song = song, .clip = static_cast<InstrumentClip*>(synth_b), .instrument = synth};
-		note_edit::detail::add_notes(synth_b_fixture, false);
-		const int32_t one_bar = static_cast<int32_t>(song->getBarLength());
-		(void)detail::arrange(*song, *synth, f.clip, 0, 2 * f.clip->loopLength());
-		const deluge::project::InstanceId white =
-		    detail::arrange(*song, *synth, f.clip, 8 * one_bar, f.clip->loopLength());
-		Action* step = nullptr;
-		if (::arrangement.doUniqueCloneOnClipInstance(*synth, white, -1, true, &step) != Error::NONE) {
-			fixture_failure("bar 8's instance was not made arrangement-only");
-		}
-		(void)detail::arrange(*song, *synth, nullptr, 12 * one_bar, one_bar);
-		(void)detail::arrange(*song, *kit->output, kit, 0, kit->loopLength());
-		(void)detail::arrange(*song, *audio_1->output, audio_1, 0, audio_1->loopLength());
-		song->setCurrentClip(f.clip);
-	}
-
 	/// @brief @p old, a song this rig made and has replaced, freed as the app frees a replaced song.
 	void retire(Song* old) const {
 		if (old != nullptr && old != saved_song && old != currentSong) {

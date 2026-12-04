@@ -92,9 +92,10 @@ public:
 	/// @brief The re-derivation `on_model_changed` runs.
 	void rederive_presses();
 	bool is_root() const override { return true; }
-	/// @brief Over the session: its timers (a section pad's hold opening the repeats editor, the arming view's blink).
+	/// @brief The session's or arranger's timers beneath (a section pad's hold opening the repeats editor, the arming
+	///        view's blink).
 	[[nodiscard]] std::optional<uint32_t> next_timer() const override;
-	/// @brief Over the session: its timers run.
+	/// @brief The session's or arranger's timers beneath run.
 	void tick(uint32_t dt_ms) override;
 	void tick_at(uint32_t now_ms, uint32_t dt_ms) override;
 	/// @brief Over the session with a launch queued, woken every frame: the countdown on the screen and the launch
@@ -135,6 +136,10 @@ public:
 private:
 	/// @brief Whether the session lies beneath (not the arranger), its scene drawing and taking the sidebar.
 	[[nodiscard]] bool over_session() const;
+	/// @brief Whether the arranger lies beneath, its scene drawing and taking the sidebar.
+	[[nodiscard]] bool over_arranger() const;
+	/// @brief The select or vertical encoder, turned as the session or arranger beneath turns it.
+	void turn_beneath(const deluge::ui::shell::UiEvent& event, const deluge::ui::shell::UiContext& ctx);
 	/// @brief A queued launch's countdown as the session showed it under the view (`displayLoopsRemainingPopup`): bars
 	///        past sixteen sixteenths, beats under, from no editing mode; none with no launch queued.
 	[[nodiscard]] std::optional<std::string> countdown_text() const;

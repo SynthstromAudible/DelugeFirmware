@@ -3,6 +3,7 @@
 ///        `PerformanceView`'s `padAction`, `normalPadAction`, `padPressAction`, `padReleaseAction` and
 ///        `selectEncoderAction` run them.
 
+#include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/performance/performance_scene.h"
 #include "ui/scenes/session/session_scene.h"
 
@@ -37,7 +38,7 @@ bool is_stutter(const std::optional<deluge::plugin::ParamId>& param) {
 
 Result PerformanceScene::pad(uint8_t x, uint8_t y, bool on, const deluge::ui::shell::UiContext& ctx) {
 	if (x >= kColumns) {
-		// The sidebar: the session's (its scene takes it) or the arranger's, outside the editing modes, while the VU
+		// The sidebar: the session's or the arranger's (its scene takes it), outside the editing modes, while the VU
 		// meter or a menu has not taken it; the session grid's mode pads leave for the session, which takes the press.
 		bind::PerformanceRoot* const root = ports_ != nullptr ? ports_->performance_root : nullptr;
 		if (state_.mode != EditingMode::Off || root == nullptr || !root->sidebar_taken()) {
@@ -51,8 +52,8 @@ Result PerformanceScene::pad(uint8_t x, uint8_t y, bool on, const deluge::ui::sh
 		if (over_session()) {
 			(void)deluge::ui::scenes::session::session_scene().performance_sidebar_pad(x, y, on, ctx);
 		}
-		else {
-			root->sidebar_pad(x, y, on);
+		else if (over_arranger()) {
+			(void)deluge::ui::scenes::arranger::arranger_scene().performance_sidebar_pad(x, y, on, ctx);
 		}
 		return repainted();
 	}

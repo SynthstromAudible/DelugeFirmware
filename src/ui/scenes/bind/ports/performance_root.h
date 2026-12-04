@@ -1,24 +1,13 @@
 #pragma once
-#include <array>
 #include <cstdint>
 
 /// @file
-/// @brief What the performance view leaves to the arranger beneath it, and the roots it leaves for: the arranger's
-///        sidebar and turns, the SESSION button's arrangement recording, and the transitions out (each applied after
-///        the scene's turn, so the scene lets its presses go first). Over the session, the session scene draws and
-///        takes the sidebar itself.
+/// @brief What the performance view leaves to the session or arranger beneath it, and the roots it leaves for: whether
+///        the sidebar is the view's, the SESSION button's arrangement recording, and the transitions out (each applied
+///        after the scene's turn, so the scene lets its presses go first). The session's or arranger's scene draws and
+///        takes the sidebar and the select and vertical turns itself.
 
 namespace deluge::ui::scenes::bind {
-
-/// @brief One sidebar pad's colour.
-struct SidebarColour {
-	uint8_t r = 0;
-	uint8_t g = 0;
-	uint8_t b = 0;
-};
-
-/// @brief The sidebar's two columns, `[column][row]`, row 0 at the bottom.
-using SidebarImage = std::array<std::array<SidebarColour, 8>, 2>;
 
 class PerformanceRoot {
 public:
@@ -28,19 +17,11 @@ public:
 	/// @brief Whether the sidebar's pads are the view's now: not under the VU meter, which takes them, and not under a
 	///        menu, which hands every pad on.
 	[[nodiscard]] virtual bool sidebar_taken() const = 0;
-	/// @brief The arranger's sidebar, as it draws it under the performance view.
-	virtual void render_sidebar(SidebarImage& out) = 0;
 	/// @brief Whether a press of sidebar pad (@p x, @p y) leaves the performance view (the session grid's green and
 	///        blue pads, while the sidebar is the view's).
 	[[nodiscard]] virtual bool sidebar_pad_leaves(uint8_t x, uint8_t y) const = 0;
 	/// @brief The session the root, the press of the grid's mode pad (@p x, @p y) that left for it handed on to it.
 	virtual void to_session_with_pad(uint8_t x, uint8_t y, bool on) = 0;
-	/// @brief A sidebar pad, as the arranger takes it.
-	virtual void sidebar_pad(uint8_t x, uint8_t y, bool on) = 0;
-	/// @brief The arranger's select encoder, when no value is being edited.
-	virtual void select_turn(int8_t offset) = 0;
-	/// @brief The arranger's vertical encoder.
-	virtual void vertical_turn(int8_t offset) = 0;
 	/// @brief The SESSION button: with RECORD held, arrangement recording starts; released, it ends, unless the press
 	///        was used or a grid pad is held (@p grid_pad_held).
 	virtual void session_button(bool on, bool record_held, bool grid_pad_held) = 0;

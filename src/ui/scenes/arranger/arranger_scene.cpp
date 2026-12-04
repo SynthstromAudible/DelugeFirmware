@@ -165,6 +165,32 @@ Result ArrangerScene::handle(const UiEvent& event, const UiContext& ctx) {
 	return r;
 }
 
+Result ArrangerScene::performance_sidebar_pad(uint8_t x, uint8_t y, bool on, const UiContext& ctx) {
+	if (x < kMainColumns) {
+		return Result::unhandled();
+	}
+	return handle_under_performance(
+	    UiEvent{.kind = UiEvent::Kind::Pad, .x = x, .y = y, .velocity = static_cast<uint8_t>(on ? 64 : 0), .on = on},
+	    ctx);
+}
+
+Result ArrangerScene::performance_turn(const UiEvent& event, const UiContext& ctx) {
+	if (event.kind != UiEvent::Kind::Encoder
+	    || (event.encoder != widgets::core::EncoderRole::Select
+	        && event.encoder != widgets::core::EncoderRole::Vertical)) {
+		return Result::unhandled();
+	}
+	return handle_under_performance(event, ctx);
+}
+
+Result ArrangerScene::handle_under_performance(const UiEvent& event, const UiContext& ctx) {
+	// The view takes X's press and release; held, it is the arranger's X hold for this event alone.
+	x_enc_mode_ = ctx.held.has(ButtonId::XEnc);
+	const Result r = handle(event, ctx);
+	x_enc_mode_ = false;
+	return r;
+}
+
 bool ArrangerScene::refuses_reversion() const {
 	// A track's audition allows an undo; every other mode refuses one (LOAD or SAVE held and MIDI learn too).
 	const Mode m = mode();

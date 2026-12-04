@@ -93,7 +93,6 @@ views::grid::Arrangement ArrangerScene::present_grid() const {
 	const auto zoom = static_cast<int32_t>(nav.x_zoom);
 	const std::vector<bind::ArrangementTrack>& tracks = tracks_now();
 	const std::optional<int32_t> play = r->play_position();
-	const bool any_soloing = r->any_soloing();
 	const int32_t to = nav.x_scroll + kMainColumns * zoom;
 	// An instance dragged where it may not go: drawn at the drag's place over its pressed row, blinking, and not at
 	// its own; the time before the start greyed while a drag has scrolled into it.
@@ -108,16 +107,6 @@ views::grid::Arrangement ArrangerScene::present_grid() const {
 		spans.clear();
 		const auto track =
 		    rows_[y] ? std::ranges::find(tracks, *rows_[y], &bind::ArrangementTrack::track) : tracks.end();
-		const bool learnable = track != tracks.end() && track->kind != project::TrackKind::AUDIO;
-		d.sidebar.right[y] = widgets::grid::track_audition_colour({
-		    .pressed = held_track_ && held_track_->y == y && !x_enc_mode_,
-		    .midi_flash_on = learn_ != nullptr && learn_->flash_on(),
-		    .midi_assigned = learnable && track->input_learned,
-		    .holding_for_learn =
-		        learnable && learn_ != nullptr && learn_->pressed().kind == services::LearnKind::INSTRUMENT_INPUT
-		        && learn_->pressed().mapping
-		               == services::LearnTarget::instrument_input(std::to_underlying(track->track)).mapping,
-		});
 		if (track == tracks.end()) {
 			continue;
 		}
@@ -148,7 +137,37 @@ views::grid::Arrangement ArrangerScene::present_grid() const {
 				                                               .lit = blink_lit_};
 			}
 		}
-		d.sidebar.left[y] = widgets::grid::TrackStatusPad{
+	}
+	d.sidebar = present_sidebar();
+	return d;
+}
+
+views::grid::TrackSidebar ArrangerScene::present_sidebar() const {
+	views::grid::TrackSidebar d{};
+	const bind::ArrangementRows* const r = rows_port();
+	// The VU meter takes the sidebar: dark here, its levels drawn over it by the root view's graphics routine.
+	if (r == nullptr || r->vu_meter()) {
+		return d;
+	}
+	const std::vector<bind::ArrangementTrack>& tracks = tracks_now();
+	const bool any_soloing = r->any_soloing();
+	for (uint8_t y = 0; y < kRows; ++y) {
+		const auto track =
+		    rows_[y] ? std::ranges::find(tracks, *rows_[y], &bind::ArrangementTrack::track) : tracks.end();
+		const bool learnable = track != tracks.end() && track->kind != project::TrackKind::AUDIO;
+		d.right[y] = widgets::grid::track_audition_colour({
+		    .pressed = held_track_ && held_track_->y == y && !x_enc_mode_,
+		    .midi_flash_on = learn_ != nullptr && learn_->flash_on(),
+		    .midi_assigned = learnable && track->input_learned,
+		    .holding_for_learn =
+		        learnable && learn_ != nullptr && learn_->pressed().kind == services::LearnKind::INSTRUMENT_INPUT
+		        && learn_->pressed().mapping
+		               == services::LearnTarget::instrument_input(std::to_underlying(track->track)).mapping,
+		});
+		if (track == tracks.end()) {
+			continue;
+		}
+		d.left[y] = widgets::grid::TrackStatusPad{
 		    .soloing = track->soloing,
 		    .muted = track->muted,
 		    .any_soloing = any_soloing,
@@ -158,12 +177,11 @@ views::grid::Arrangement ArrangerScene::present_grid() const {
 		    .blink_on = launch_.arming_blink_on(),
 		};
 	}
-	if (r->vu_meter()) {
-		// The VU meter takes the sidebar: dark here, its levels drawn over it by the root view's graphics routine.
-		d.sidebar.left = {};
-		d.sidebar.right = {};
-	}
 	return d;
+}
+
+void ArrangerScene::render_under_performance(widgets::grid::GridFrame& frame) {
+	views::grid::track_sidebar(frame, present_sidebar());
 }
 
 std::array<widgets::grid::TickSquare, kRows> ArrangerScene::present_ticks() const {

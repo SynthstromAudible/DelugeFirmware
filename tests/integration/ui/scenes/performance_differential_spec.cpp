@@ -43,6 +43,8 @@ struct LedgerCase {
 	bool ported = false;
 	/// The session song the case plays over, for the session's sidebar; none for the synth song.
 	std::optional<perf::Rig::SessionSong> song = std::nullopt;
+	/// Whether the case plays over the arranged song, for the arranger's sidebar.
+	bool arranged = false;
 };
 
 /// @brief Builds a case's steps as a parity script writes them.
@@ -93,6 +95,11 @@ struct Steps {
 	/// @brief A pad pressed and still held @p ms later.
 	Steps& wait_down(uint8_t x, uint8_t y, uint16_t ms) {
 		s.push_back(diff::Step::pad(x, y, true).then_wait(ms));
+		return *this;
+	}
+	/// @brief The last step followed by @p ms with nothing pressed.
+	Steps& wait(uint16_t ms) {
+		s.back() = s.back().then_wait(ms);
 		return *this;
 	}
 };
@@ -275,6 +282,26 @@ std::vector<LedgerCase> cases() {
 		side("grid_vertical", Steps{}.turn(EncoderRole::Vertical, 1).turn(EncoderRole::Vertical, -1), grid);
 		side("grid_jump", Steps{}.pad(17, 7), grid);
 	}
+	// Row 68: the arranger's sidebar under the view, over the arranged song (rows 0 to 5 its six tracks, 6 and 7
+	// empty): its status pads (a mute, a mute with a track's audition held, RECORD's arming view and an arm), its
+	// audition pads, the select and vertical turns (a held track moved with the rows), and the VU meter (level and
+	// pan's button pressed again), which takes the sidebar and leaves its pads to do nothing. X held over a status pad
+	// is not in the frozen frames: the root view's route froze legacy's arranger seeing no X hold. The example after
+	// these takes it.
+	auto arranger_side = [&](std::string name, Steps steps) {
+		out.push_back({{.name = "arranger_" + name, .steps = std::move(steps.s)}, 68, true, std::nullopt, true});
+	};
+	arranger_side("opened", Steps{});
+	arranger_side("status_mute", Steps{}.pad(16, 0).pad(16, 1).pad(16, 0));
+	arranger_side("status_arm",
+	              Steps{}.hold(ButtonId::Record).pad(16, 2).wait(300).pad(16, 3).release(ButtonId::Record).wait(300));
+	arranger_side("audition", Steps{}.down(17, 1).up(17, 1).down(17, 4).down(17, 0).up(17, 0).up(17, 4));
+	arranger_side("audition_mute", Steps{}.down(17, 1).pad(16, 0).pad(16, 1).up(17, 1));
+	arranger_side("select_turn", Steps{}.turn(EncoderRole::Select, 1).turn(EncoderRole::Select, -1));
+	arranger_side("vertical_turn", Steps{}.turn(EncoderRole::Vertical, 1).turn(EncoderRole::Vertical, -2).pad(16, 0));
+	arranger_side("vertical_held", Steps{}.down(17, 1).turn(EncoderRole::Vertical, 1).up(17, 1));
+	arranger_side("vu_meter",
+	              Steps{}.tap(ButtonId::Mod0).tap(ButtonId::Mod0).pad(16, 0).pad(17, 1).tap(ButtonId::Mod0).pad(16, 0));
 	out.push_back({{.name = "encoders",
 	                .steps = Steps{}
 	                             .turn(EncoderRole::Horizontal, 1)
@@ -326,6 +353,7 @@ describe performance_differential("scenes/performance PerformanceScene against P
 		g_rig = &rig;
 		for (const LedgerCase& lc : cases()) {
 			rig.session_song = lc.song;
+			rig.arranged = lc.arranged;
 			// `PERFORMANCE_ORACLE_OUT` freezes a case with no file yet from the view as it stands, through its root view
 			// on the firmware's shell (its timer and graphics routine run): how the session's sidebar cases were frozen
 			// from legacy's session drawing and taking the sidebar under the view.
@@ -340,8 +368,10 @@ describe performance_differential("scenes/performance PerformanceScene against P
 				continue; // reported above
 			}
 			// The grid jump leaves for the session, a root the scene's own shell cannot show (it stays on the performance
-			// view's last frame): its way out is compared through the root view below, as the device takes it.
-			if (!lc.c.name.starts_with("session_grid_jump")) {
+			// view's last frame): its way out is compared through the root view below, as the device takes it. The VU
+			// meter is the firmware's knobs' own (their focus, their mode popups), which the scene's own shell's knobs
+			// do not reach: it is compared through the root view too.
+			if (!lc.c.name.starts_with("session_grid_jump") && lc.c.name != "arranger_vu_meter") {
 				diff::FrozenSide legacy{*frames};
 				perf::SceneSide scene{reseed_song, rig.popups};
 				expect(diff::report(lc.c, diff::run(lc.c, legacy, scene))).to_equal(std::string{});
@@ -351,7 +381,7 @@ describe performance_differential("scenes/performance PerformanceScene against P
 				// go through the pad driver; the sidebar's second column stays out (`sidebar_open`: a section pad one
 				// unit of blue apart).
 				diff::Case c = lc.c;
-				if (c.mask.pads_d_row == 0 && !lc.song) {
+				if (c.mask.pads_d_row == 0 && !lc.song && !lc.arranged) {
 					c.mask = sidebar_open();
 				}
 				diff::FrozenSide legacy{*frames};
@@ -360,6 +390,7 @@ describe performance_differential("scenes/performance PerformanceScene against P
 			}
 		}
 		rig.session_song.reset();
+		rig.arranged = false;
 		g_rig = nullptr;
 	});
 });
@@ -407,6 +438,33 @@ describe performance_session_sidebar("scenes/performance the session's sidebar u
 		side.feed(diff::Step::press(ButtonId::Learn, false), ++at);
 
 		rig.session_song.reset();
+		g_rig = nullptr;
+	});
+});
+// clang-format off
+describe performance_arranger_sidebar("scenes/performance the arranger's sidebar under PerformanceScene", $ {
+	it("solos a track from its status pad with X held, as the arranger's X hold does, and auditions nothing meanwhile", _ {
+		perf::Rig rig;
+		g_rig = &rig;
+		rig.arranged = true;
+		const Steps steps =
+		    Steps{}.hold(ButtonId::XEnc).pad(16, 1).down(17, 2).up(17, 2).release(ButtonId::XEnc).pad(16, 0);
+		const auto check = [&](const std::vector<diff::Frame>& frames) {
+			// The kit (row 1) solos; the MIDI track's audition pad lights nothing; with X let go, the synth mutes.
+			expect(frames[2].model).to_contain("[1 t2 k 'KIT000' -S--:");
+			expect(frames[2].model).to_contain("[0 t1 s 'SYNT001' ----:");
+			expect(frames[4].pads[2][17].r).to_equal(frames[3].pads[2][17].r);
+			expect(frames.back().model).to_contain("[0 t1 s 'SYNT001' M---:");
+		};
+		{
+			perf::SceneSide side{reseed_song, rig.popups};
+			check(diff::record(diff::Case{.name = "sidebar", .steps = steps.s}, side));
+		}
+		{
+			perf::ShimSide side{reseed_song, rig.popups};
+			check(diff::record(diff::Case{.name = "sidebar", .steps = steps.s}, side));
+		}
+		rig.arranged = false;
 		g_rig = nullptr;
 	});
 });
@@ -803,4 +861,5 @@ describe performance_undo_follows(
 // clang-format on
 
 DELUGE_SPEC(performance_differential_spec, performance_differential, performance_layout_file,
-            performance_outside_writes, performance_exits, performance_undo_follows, performance_session_sidebar)
+            performance_outside_writes, performance_exits, performance_undo_follows, performance_session_sidebar,
+            performance_arranger_sidebar)

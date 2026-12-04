@@ -166,6 +166,18 @@ public:
 	}
 	/// @}
 
+	/// @name The arranger beneath the performance view, which draws and takes the sidebar as the arranger would
+	/// @{
+	/// @brief The sidebar: each row's status and audition pads; dark while the VU meter takes it, whose levels the root
+	///        view's graphics routine draws over it.
+	void render_under_performance(widgets::grid::GridFrame& frame);
+	/// @brief A sidebar pad, taken as the arranger takes it. X held there is the view's own hold, which the arranger
+	///        reads as its X hold: a status pad then solos its track.
+	shell::Result performance_sidebar_pad(uint8_t x, uint8_t y, bool on, const shell::UiContext& ctx);
+	/// @brief The select or vertical encoder, turned as the arranger turns it (X held as for a sidebar pad).
+	shell::Result performance_turn(const shell::UiEvent& event, const shell::UiContext& ctx);
+	/// @}
+
 	[[nodiscard]] Mode mode() const;
 	/// @brief Whether an undo or redo must wait: any mode but a track's audition (an instance held, the record-arming
 	///        view, LOAD or SAVE held, MIDI learn, a stem export), or the way into a clip under way. The root view
@@ -185,8 +197,11 @@ public:
 
 	/// @name The present step (`arranger/present.cpp`)
 	/// @{
-	/// @brief The pads: each row's instances at the scroll and zoom, and the sidebar from the tracks' facts.
+	/// @brief The pads: each row's instances at the scroll and zoom, and the sidebar (`present_sidebar`).
 	[[nodiscard]] views::grid::Arrangement present_grid() const;
+	/// @brief The sidebar from the tracks' facts: each row's status pad and its audition pad; dark while the VU meter
+	///        takes it.
+	[[nodiscard]] views::grid::TrackSidebar present_sidebar() const;
 	/// @brief The tick squares the root view sends beside the frame, which the pad driver paints over it (and keeps
 	///        while another view draws, until it sends its own): while the arrangement plays and no transition runs,
 	///        each row's column of the play position, none on a row that does not solo while another does; each row's
@@ -200,6 +215,8 @@ public:
 
 private:
 	shell::Result dispatch(const shell::UiEvent& event, const shell::UiContext& ctx);
+	/// @brief @p event taken as `handle` takes it, under the performance view's X hold (`performance_sidebar_pad`).
+	shell::Result handle_under_performance(const shell::UiEvent& event, const shell::UiContext& ctx);
 	shell::Result button(const shell::UiEvent& event, const shell::UiContext& ctx);
 	shell::Result turn(const shell::UiEvent& event, const shell::UiContext& ctx);
 	shell::Result status_pad(uint8_t y, bool on, const shell::UiContext& ctx);

@@ -772,9 +772,11 @@ callers to precede it.
   `performanceViewShowsParam`) and a knob turn that moves the held param draw it; a menu over the view closing
   (`on_resume`) and any whole-screen render (`whole_screen_rendered`) take it down, as `PerformanceView::renderOLED`
   drew the view's own display.
-* **What the view leaves to the session or arranger** (the sidebar and its pads, the select and vertical turns, SESSION's
-  arrangement recording, Y_ENC, the exits for CLIP, KEYBOARD and SELECT) goes through `PerformanceRoot`, whose host
-  applies a transition after the scene's turn. KEYBOARD released after the hold time since the press that opened the
+* **The sidebar is the session's or the arranger's.** Their scenes draw and take it, and the select and vertical turns,
+  under the view (`render_under_performance`, `performance_sidebar_pad`, `performance_turn`), and their timers run in
+  the view's ticks. **What else the view leaves to them** (whether the sidebar is the view's, SESSION's arrangement
+  recording, Y_ENC, the exits for CLIP, KEYBOARD and SELECT) goes through `PerformanceRoot`, whose host applies a
+  transition after the scene's turn. KEYBOARD released after the hold time since the press that opened the
   view goes back (the peek: `performanceViewOpenedByKeyboard`); any KEYBOARD press ends the peek.
 * **The editing modes' blinks** share the shell's blink phase, restarted where legacy's `blinkLed` restarted it (D237).
 * **Legacy's side is frozen** (`tests/golden/ui/performance_oracle/`): the frames of every differential case, the layout
