@@ -1,0 +1,291 @@
+// The slot kinds: each renders what its kernel renders run directly with the same settings, glides a changed param
+// across the next block, mixes dry and wet at equal power (0 the input exactly), and the kind list makes each by id.
+
+#include "effects/kinds/kinds.h"
+#include "effects/kinds/ladder.h"
+#include "effects/kinds/svf.h"
+
+#include "dsp/core/mono.h"
+#include "dsp/float/filter/ladder.h"
+#include "dsp/float/filter/svf.h"
+#include "plugin/clap/effect_host.h"
+#include "plugin/clap/hosted.h"
+
+#include "../plugin/effect_fixtures.h"
+
+#include <algorithm>
+#include <array>
+#include <bit>
+#include <cmath>
+#include <cppspec.hpp>
+#include <cstdint>
+#include <numbers>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace {
+
+namespace plugin = deluge::plugin;
+namespace dsp = deluge::dsp;
+namespace kinds = deluge::effects::kinds;
+using Svf = kinds::SvfFx<spec_fx::Host>;
+using Ladder = kinds::LadderFx<spec_fx::Host>;
+
+static_assert(plugin::effect<Svf, spec_fx::Host>);
+static_assert(plugin::effect<Ladder, spec_fx::Host>);
+
+constexpr float kRate = 48000.f;
+constexpr uint32_t kBlock = 64;
+constexpr plugin::Activate kActivate{.sample_rate = kRate, .max_block = kBlock};
+
+/// A deterministic noise block, left and right different.
+struct Noise {
+	uint32_t x = 12345;
+	float next() {
+		x = (x * 1664525U) + 1013904223U;
+		return (static_cast<float>(x >> 8U) / 16777216.f) - 0.5f;
+	}
+	void fill(std::vector<float>& left, std::vector<float>& right) {
+		for (std::size_t i = 0; i < left.size(); ++i) {
+			left[i] = next();
+			right[i] = 0.7f * next();
+		}
+	}
+};
+
+using Params = std::vector<std::pair<plugin::ParamId, float>>;
+
+[[nodiscard]] std::vector<plugin::Event> events_of(const Params& params) {
+	std::vector<plugin::Event> out;
+	for (const auto& [id, value] : params) {
+		out.push_back({.offset = 0, .body = plugin::ParamValue{.id = id, .value = value}});
+	}
+	return out;
+}
+
+/// Runs @p fx over @p blocks noise blocks, @p params on the first and @p change on block @p at; returns both channels.
+template <class Fx>
+std::array<std::vector<float>, 2> render(Fx& fx, std::size_t blocks, const Params& params, const Params& change = {},
+                                         std::size_t at = 1) {
+	Noise noise;
+	std::array<std::vector<float>, 2> out;
+	for (std::size_t b = 0; b < blocks; ++b) {
+		std::vector<float> l(kBlock), r(kBlock);
+		noise.fill(l, r);
+		const std::vector<plugin::Event> events = events_of(b == 0 ? params : (b == at ? change : Params{}));
+		plugin::EffectBlock block{.frames = kBlock, .events = events, .transport = {}, .left = l, .right = r};
+		std::ignore = fx.process(block);
+		out[0].insert(out[0].end(), l.begin(), l.end());
+		out[1].insert(out[1].end(), r.begin(), r.end());
+	}
+	return out;
+}
+
+/// The noise both channels of render() feed.
+[[nodiscard]] std::array<std::vector<float>, 2> input(std::size_t blocks) {
+	Noise noise;
+	std::array<std::vector<float>, 2> out{std::vector<float>(blocks * kBlock), std::vector<float>(blocks * kBlock)};
+	for (std::size_t b = 0; b < blocks; ++b) {
+		std::vector<float> l(kBlock), r(kBlock);
+		noise.fill(l, r);
+		std::ranges::copy(l, out[0].begin() + static_cast<std::ptrdiff_t>(b * kBlock));
+		std::ranges::copy(r, out[1].begin() + static_cast<std::ptrdiff_t>(b * kBlock));
+	}
+	return out;
+}
+
+template <class Fx>
+struct Running {
+	spec_fx::Host host;
+	Fx fx;
+	Running() {
+		std::ignore = fx.activate(kActivate, host);
+		fx.start_processing();
+	}
+	Running(const Running&) = delete;
+	Running& operator=(const Running&) = delete;
+	Running(Running&&) = delete;
+	Running& operator=(Running&&) = delete;
+	~Running() { fx.deactivate(); }
+};
+
+[[nodiscard]] bool bitwise_equal(const std::vector<float>& a, const std::vector<float>& b) {
+	return std::ranges::equal(
+	    a, b, [](float x, float y) { return std::bit_cast<uint32_t>(x) == std::bit_cast<uint32_t>(y); });
+}
+
+[[nodiscard]] float peak(const std::vector<float>& v, std::size_t from, std::size_t to) {
+	float p = 0.f;
+	for (std::size_t i = from; i < to; ++i) {
+		p = std::max(p, std::abs(v[i]));
+	}
+	return p;
+}
+
+/// The worst difference from a per-sample-recomputed reference over the block after a change, as a fraction of the
+/// reference's peak there, and the block-edge steps of both.
+struct Glide {
+	float worst = 0.f;
+	float edge = 0.f;
+	float reference_edge = 0.f;
+};
+[[nodiscard]] Glide compare_glide(const std::vector<float>& got, const std::vector<float>& reference) {
+	Glide g;
+	const float p = peak(reference, kBlock, 2 * kBlock);
+	for (std::size_t i = kBlock; i < 2 * kBlock; ++i) {
+		g.worst = std::max(g.worst, std::abs(got[i] - reference[i]) / p);
+	}
+	g.edge = std::abs(got[kBlock] - got[kBlock - 1]);
+	g.reference_edge = std::abs(reference[kBlock] - reference[kBlock - 1]);
+	return g;
+}
+
+} // namespace
+
+// clang-format off
+describe fx_kinds("the slot kinds", ${
+	it("SVF at fixed params renders what Mono<fp::Svf> renders, each channel", _ {
+		for (uint8_t mode = 0; mode < 4; ++mode) {
+			Running<Svf> fx;
+			const auto got = render(fx.fx, 4, {{Svf::kMode, static_cast<float>(mode)}, {Svf::kCutoff, 1200.f}, {Svf::kQ, 2.f}});
+			const auto in = input(4);
+			for (std::size_t ch = 0; ch < 2; ++ch) {
+				dsp::Mono<dsp::fp::Svf> reference{{.cutoff = 1200.f / kRate, .q = 2.f, .mode = static_cast<dsp::fp::Svf::Mode>(mode)}};
+				std::vector<float> want(in[ch].size());
+				for (std::size_t b = 0; b < 4; ++b) {
+					reference.render_block(std::span<const float>{in[ch]}.subspan(b * kBlock, kBlock), std::span<float>{want}.subspan(b * kBlock, kBlock));
+				}
+				expect(bitwise_equal(got[ch], want)).to_be_true();
+			}
+		}
+	});
+
+	it("SVF glides a cutoff change across the next block", _ {
+		Running<Svf> fx;
+		const auto got = render(fx.fx, 2, {{Svf::kCutoff, 1000.f}, {Svf::kQ, 2.f}}, {{Svf::kCutoff, 1200.f}});
+		const auto in = input(2);
+		dsp::fp::Svf::State s{};
+		std::vector<float> want(2 * kBlock);
+		for (std::size_t i = 0; i < 2 * kBlock; ++i) {
+			const float t = i < kBlock ? 0.f : static_cast<float>(i - kBlock) / static_cast<float>(kBlock);
+			const float hz = 1000.f + (200.f * t);
+			const auto c = dsp::fp::Svf::coefficients({.cutoff = hz / kRate, .q = 2.f, .mode = dsp::fp::Svf::Mode::LOW_PASS});
+			want[i] = dsp::fp::Svf::step<dsp::fp::Svf::Mode::LOW_PASS, float>(c, {}, s, in[0][i]);
+		}
+		const Glide g = compare_glide(got[0], want);
+		expect(g.worst).to_be_less_than(2e-3f);
+		expect(g.edge).to_be_less_than(g.reference_edge + 1e-3f);
+	});
+
+	it("SVF crossfades a mode change over the next block", _ {
+		Running<Svf> fx;
+		const auto got = render(fx.fx, 2, {{Svf::kCutoff, 1000.f}, {Svf::kQ, 2.f}}, {{Svf::kMode, 2.f}});
+		const auto in = input(2);
+		dsp::fp::Svf::State s{};
+		const auto c = dsp::fp::Svf::coefficients({.cutoff = 1000.f / kRate, .q = 2.f, .mode = dsp::fp::Svf::Mode::LOW_PASS});
+		for (std::size_t i = 0; i < 2 * kBlock; ++i) {
+			float v2 = 0.f;
+			const float v1 = dsp::fp::svf_tick(c.a1, c.a2, c.a3, s.ic1, s.ic2, in[0][i], v2);
+			const float high = (in[0][i] - (c.k * v1)) - v2;
+			const float t = i < kBlock ? 0.f : static_cast<float>(i - kBlock + 1) / static_cast<float>(kBlock);
+			expect(got[0][i]).to_be_within(1e-5f).of(v2 + ((high - v2) * t));
+		}
+	});
+
+	it("the ladder at fixed params renders what Mono<fp::Ladder> renders, each channel, in either flavour", _ {
+		for (uint8_t flavour = 0; flavour < 2; ++flavour) {
+			Running<Ladder> fx;
+			const auto got = render(fx.fx, 4, {{Ladder::kMode, static_cast<float>(flavour)}, {Ladder::kResponse, 1.f}, {Ladder::kCutoff, 1500.f},
+			                                   {Ladder::kResonance, 2.f}, {Ladder::kDrive, 2.f}});
+			const auto in = input(4);
+			for (std::size_t ch = 0; ch < 2; ++ch) {
+				dsp::Mono<dsp::fp::Ladder> reference{{.cutoff = 1500.f / kRate, .resonance = 2.f, .drive = 2.f,
+				                                      .response = dsp::fp::Ladder::Response::LP12, .morph_to = dsp::fp::Ladder::Response::LP12,
+				                                      .mode = static_cast<dsp::fp::Ladder::Mode>(flavour)}};
+				std::vector<float> want(in[ch].size());
+				for (std::size_t b = 0; b < 4; ++b) {
+					reference.render_block(std::span<const float>{in[ch]}.subspan(b * kBlock, kBlock), std::span<float>{want}.subspan(b * kBlock, kBlock));
+				}
+				expect(bitwise_equal(got[ch], want)).to_be_true();
+			}
+		}
+	});
+
+	it("the ladder glides a cutoff change across the next block", _ {
+		Running<Ladder> fx;
+		const auto got = render(fx.fx, 2, {{Ladder::kCutoff, 1000.f}, {Ladder::kResonance, 2.f}}, {{Ladder::kCutoff, 1200.f}});
+		const auto in = input(2);
+		dsp::fp::Ladder::State s{};
+		std::vector<float> want(2 * kBlock);
+		for (std::size_t i = 0; i < 2 * kBlock; ++i) {
+			const float t = i < kBlock ? 0.f : static_cast<float>(i - kBlock) / static_cast<float>(kBlock);
+			const auto c = dsp::fp::Ladder::coefficients({.cutoff = (1000.f + (200.f * t)) / kRate, .resonance = 2.f});
+			want[i] = dsp::fp::Ladder::step<dsp::fp::Ladder::Mode::CLEAN, float>(c, {}, s, in[0][i]);
+		}
+		const Glide g = compare_glide(got[0], want);
+		expect(g.worst).to_be_less_than(2e-3f);
+		expect(g.edge).to_be_less_than(g.reference_edge + 1e-3f);
+	});
+
+	it("mixes dry and wet at equal power: 0 the input exactly, 1 the filter, 0.5 between", _ {
+		const auto in = input(3);
+		Running<Svf> wet;
+		const auto filtered = render(wet.fx, 3, {{Svf::kCutoff, 800.f}});
+		Running<Svf> dry;
+		const auto passed = render(dry.fx, 3, {{Svf::kCutoff, 800.f}, {plugin::kDryWetParam, 0.f}});
+		expect(bitwise_equal(passed[0], in[0])).to_be_true();
+		expect(bitwise_equal(passed[1], in[1])).to_be_true();
+		Running<Svf> half;
+		const auto mixed = render(half.fx, 3, {{Svf::kCutoff, 800.f}, {plugin::kDryWetParam, 0.5f}});
+		const float g = std::sqrt(0.5f);
+		for (std::size_t i = 0; i < in[0].size(); ++i) {
+			expect(mixed[0][i]).to_be_within(1e-6f).of((in[0][i] * g) + (filtered[0][i] * g));
+		}
+		Running<Ladder> ladder_dry;
+		const auto ladder_passed = render(ladder_dry.fx, 3, {{plugin::kDryWetParam, 0.f}});
+		expect(bitwise_equal(ladder_passed[1], in[1])).to_be_true();
+	});
+
+	it("settles to exact silence when its tail has decayed: no subnormal output, SLEEP", _ {
+		auto settles = [&]<class Fx>(Fx& fx, const Params& params) {
+			std::vector<float> l(kBlock, 0.5f), r(kBlock, -0.5f);
+			const std::vector<plugin::Event> events = events_of(params);
+			plugin::EffectBlock loud{.frames = kBlock, .events = events, .transport = {}, .left = l, .right = r};
+			std::ignore = fx.process(loud);
+			plugin::Status status = plugin::Status::TAIL;
+			bool subnormal = false;
+			for (int b = 0; b < 20000 && status != plugin::Status::SLEEP; ++b) {
+				std::ranges::fill(l, 0.f);
+				std::ranges::fill(r, 0.f);
+				plugin::EffectBlock quiet{.frames = kBlock, .events = {}, .transport = {}, .left = l, .right = r};
+				status = fx.process(quiet);
+				subnormal = subnormal || std::ranges::any_of(l, [](float s) { return s != 0.f && !std::isnormal(s); });
+			}
+			expect(status).to_equal(plugin::Status::SLEEP);
+			expect(subnormal).to_be_false();
+			expect(std::ranges::all_of(l, [](float s) { return s == 0.f; })).to_be_true();
+		};
+		Running<Svf> svf;
+		settles(svf.fx, {{Svf::kCutoff, 300.f}, {Svf::kQ, 10.f}});
+		Running<Ladder> ladder;
+		settles(ladder.fx, {{Ladder::kCutoff, 300.f}, {Ladder::kResonance, 3.5f}});
+	});
+
+	it("makes each kind in its list by id, each a CLAP effect with that id", _ {
+		spec_fx::Host host;
+		deluge::plugin::clap::EffectHost<spec_fx::Host> effect_host{host};
+		expect(kinds::kKindIds.size()).to_be_greater_than(std::size_t{1});
+		for (const std::string_view id : kinds::kKindIds) {
+			std::optional<deluge::plugin::clap::Hosted> fx = deluge::plugin::clap::Hosted::adopt(kinds::create_kind(effect_host.host(), id));
+			expect(fx.has_value()).to_be_true();
+			expect(std::string{fx->plugin()->desc->id}).to_equal(std::string{id});
+			expect(fx->activate(kRate, 1, kBlock)).to_be_true();
+			expect(fx->cost_per_sample()).to_be_greater_than(0U);
+		}
+		expect(kinds::create_kind(effect_host.host(), "deluge.fx.nope")).to_be_null();
+	});
+});
+// clang-format on
+
+CPPSPEC_SPEC(fx_kinds)
