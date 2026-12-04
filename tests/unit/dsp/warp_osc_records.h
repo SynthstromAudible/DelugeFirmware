@@ -25,7 +25,11 @@
 // beside FM phase and beside hard sync. The wavetable2d_ entries, recorded 2026-12-01, pin Shape::WAVETABLE_2D on the
 // same table at position 0.35: at 45° and 90° at 1x, at 45° beside FM linear at wet 0.5 (the dry blend's own wrap
 // events) and FM phase with feedback (the fused read), and at 45° beside FM phase at 2x. A change here is a change in
-// what the oscillator renders.
+// what the oscillator renders. Re-pinned 2026-12-04 (F1c-2): the block values over lanes (dsp::reciprocal, rsqrt,
+// the angle by a multiply) move the super_ entries' gains by an ulp or two: their outputs within 2.9e-7 of the peak
+// (−131 dB or less), beside fold 3.1e-5 (−90 dB, the folder's gain); super_feedback's FM phase feedback, at an index
+// of about 12 radians, multiplies a 1-ulp difference about tenfold a sample (chaotic, as such feedback is), so it is a
+// different noise from its 9th sample.
 
 #include <array>
 #include <cstdint>
@@ -69,16 +73,16 @@ inline constexpr std::array kOscDigests{
     Record{"shape2", 0xad7b72b4U},
     Record{"shape3", 0x780a97beU},
     Record{"decimated", 0x3316e49cU},
-    Record{"super_shape0", 0x681e8ec5U},
-    Record{"super_shape1", 0xabe1504dU},
-    Record{"super_shape2", 0xb7e593adU},
-    Record{"super_shape3", 0x0efd5660U},
-    Record{"super_count3", 0x30952dd7U},
-    Record{"super_mode1", 0x8521f9ffU},
-    Record{"super_mode3", 0xa1f9a066U},
-    Record{"super_mode2", 0x75b4400bU},
-    Record{"super_mode10", 0x058b58c5U},
-    Record{"super_feedback", 0x3624c034U},
+    Record{"super_shape0", 0xf28f9a4bU},
+    Record{"super_shape1", 0x734df889U},
+    Record{"super_shape2", 0x5a0883beU},
+    Record{"super_shape3", 0x687a0565U},
+    Record{"super_count3", 0xce8eeedcU},
+    Record{"super_mode1", 0x7322ead9U},
+    Record{"super_mode3", 0x4a76486cU},
+    Record{"super_mode2", 0x4b3127c3U},
+    Record{"super_mode10", 0x86f9abc5U},
+    Record{"super_feedback", 0xa68349c9U},
     Record{"wavetable_x2", 0x693ba4afU},
     Record{"wavetable_pm", 0x7e08fc3dU},
     Record{"wavetable_sync", 0x20f13786U},
@@ -88,8 +92,8 @@ inline constexpr std::array kOscDigests{
     Record{"wavetable2d_feedback", 0xcc8d60daU},
     Record{"wavetable_scan", 0x94ea7dc5U},
     Record{"wavetable2d_scan", 0x93c5506dU},
-    Record{"super_wavetable", 0xf1d8ee09U},
-    Record{"super_wavetable2d", 0x8ce15379U},
+    Record{"super_wavetable", 0xc8c852caU},
+    Record{"super_wavetable2d", 0xbc7a42c8U},
     Record{"wavetable2d_pm", 0x6833a1cdU},
 };
 

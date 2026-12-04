@@ -182,11 +182,27 @@ template <std::size_t N>
 	return U32Pack<N>{std::bit_cast<dsp::detail::U32Lanes<N>>(ints) << 8};
 }
 
-/// @brief @p cycles per sample as a phase increment, to full 32-bit precision. For configure, not a step.
-/// @pre @p cycles is in [0, 1).
-[[nodiscard]] inline uint32_t increment_of(f32 cycles) {
-	assert(cycles >= 0.f && cycles < 1.f);
-	return static_cast<uint32_t>(static_cast<double>(cycles) * 4294967296.0);
+/// @brief @p x truncated toward zero, as a uint32_t.
+/// @pre @p x is in [0, 2^32).
+[[nodiscard]] [[gnu::always_inline]] inline uint32_t truncate_to_u32(f32 x) {
+	return static_cast<uint32_t>(x);
+}
+/// @brief Each lane of @p x truncated toward zero, as the scalar @ref truncate_to_u32.
+template <std::size_t N>
+[[nodiscard]] [[gnu::always_inline]] inline U32Pack<N> truncate_to_u32(Pack<f32, N> x) {
+	return U32Pack<N>{__builtin_convertvector(x.v, dsp::detail::U32Lanes<N>)};
+}
+
+/// @brief @p cycles per sample as a phase increment, to full 32-bit precision: cycles · 2^32 is exact in float (a power
+/// of two), so its truncation is the exact increment's. For a block's values, not a step.
+/// @pre @p cycles is in [0, 1) in each lane.
+template <class V>
+[[nodiscard]] inline U32Of<V> increment_of(V cycles) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+	if constexpr (std::same_as<V, f32>) {
+		assert(cycles >= 0.f && cycles < 1.f);
+	}
+	return truncate_to_u32(cycles * V{4294967296.f});
 }
 
 /// @brief @p base[@p index]: the scalar form of a U32Pack's gather_at.
@@ -194,6 +210,17 @@ template <std::size_t N>
 [[nodiscard]] [[gnu::always_inline]] inline f32 gather_at(const f32* base, uint32_t index) {
 	return base[index];
 }
+
+namespace detail {
+/// @brief Lane @p l of @p v.
+[[nodiscard, gnu::always_inline]] inline f32 lane(const f32& v, std::size_t /*l*/) {
+	return v;
+}
+template <std::size_t N>
+[[nodiscard, gnu::always_inline]] inline f32 lane(const Pack<f32, N>& v, std::size_t l) {
+	return v.get(l);
+}
+} // namespace detail
 
 /// @brief Sets lane @p lane of @p v to @p x; for a scalar, @p lane is 0.
 inline void put_lane(f32& v, [[maybe_unused]] std::size_t lane, f32 x) {

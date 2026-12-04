@@ -131,19 +131,36 @@ void decimate(DecimatorStateT<V>& state, std::span<const V> in, std::span<V> out
 }
 
 /// @brief An oscillator's per-lane settings.
-struct OscSettings {
-	f32 frequency = 0.01f;  ///< f0/fs at the output rate, clamped to [1e−6, 0.45].
-	f32 pulse_width = 0.5f; ///< PULSE only: the high share of the cycle, clamped to [0.01, 0.99].
-	f32 position = 0.f;     ///< WAVETABLE(_2D): the frame position, clamped to [0, 1] (NaN reads 0); ramped per sample.
-	f32 angle = 0.f;        ///< WAVETABLE_2D: the read's angle in degrees, clamped to [−90, 90] (NaN reads 0).
+template <class V>
+struct OscSettingsT {
+	V frequency{0.01f};  ///< f0/fs at the output rate, clamped to [1e−6, 0.45].
+	V pulse_width{0.5f}; ///< PULSE only: the high share of the cycle, clamped to [0.01, 0.99].
+	V position{0.f};     ///< WAVETABLE(_2D): the frame position, clamped to [0, 1] (NaN reads 0); ramped per sample.
+	V angle{0.f};        ///< WAVETABLE_2D: the read's angle in degrees, clamped to [−90, 90] (NaN reads 0).
 };
+using OscSettings = OscSettingsT<f32>;
 
 /// @brief A slot's per-lane settings.
-struct SlotSettings {
-	f32 depth = 0.f; ///< 0 to 1; what it scales is the mode's (slot_values).
-	f32 ratio = 1.f; ///< SYNC_RATIO only: the read phasor's pitch over the note's, clamped to [1, 16].
-	f32 wet = 1.f;   ///< 0 to 1: how much of the warp is heard, as the slot's domain blends it.
+namespace lanes {
+/// @p x clamped to [@p lo, @p hi] in each lane, as std::clamp (NaN passes through).
+template <class V>
+[[nodiscard]] inline V clamp(V x, f32 lo, f32 hi) {
+	return select(x < V{lo}, V{lo}, select(V{hi} < x, V{hi}, x));
+}
+/// Each lane of @p x that is not NaN, else @p otherwise.
+template <class V>
+[[nodiscard]] inline V or_if_nan(V x, f32 otherwise) {
+	return select(x >= V{-std::numeric_limits<f32>::infinity()}, x, V{otherwise});
+}
+} // namespace lanes
+
+template <class V>
+struct SlotSettingsT {
+	V depth{0.f}; ///< 0 to 1; what it scales is the mode's (slot_values).
+	V ratio{1.f}; ///< SYNC_RATIO only: the read phasor's pitch over the note's, clamped to [1, 16].
+	V wet{1.f};   ///< 0 to 1: how much of the warp is heard, as the slot's domain blends it.
 };
+using SlotSettings = SlotSettingsT<f32>;
 
 inline constexpr f32 kFmLinearRange = 4.f;     ///< FM_LINEAR: depth 1 swings the increment ×(1 ± 4).
 inline constexpr f32 kFmPhaseRange = 2.f;      ///< FM_PHASE: depth 1 is ±2 cycles (index ≈ 12.6 rad).
@@ -157,89 +174,99 @@ inline constexpr f32 kMaxIncrement = 0.49f;    ///< A ratio phasor's increment s
 inline constexpr std::size_t kSuperCopies = 7; ///< SUPER's most copies: the centre and three pairs.
 
 /// @brief SUPER's values for one lane, before they go into their lanes.
-struct SuperValues {
-	f32 detune = 0.f;      ///< Each side copy's increment is `inc · (1 + offset · detune)`.
-	f32 centre = 1.f;      ///< The centre copy's gain.
-	f32 side = 0.f;        ///< Each side copy's gain.
-	f32 rate_factor = 1.f; ///< The widest heard copy's increment over the centre's.
+template <class V>
+struct SuperValuesT {
+	V detune{0.f};      ///< Each side copy's increment is `inc · (1 + offset · detune)`.
+	V centre{1.f};      ///< The centre copy's gain.
+	V side{0.f};        ///< Each side copy's gain.
+	V rate_factor{1.f}; ///< The widest heard copy's increment over the centre's.
 };
+using SuperValues = SuperValuesT<f32>;
 
 /// @brief SUPER's values for @p count copies at @p settings (depth: spread; wet: toward the centre alone).
 /// @details As the fixed Supersaw: detune is the spread squared, the gains Szabo's centre and side mix normalised to
 /// one copy's power. Wet then moves the gains from the centre alone at 1 (wet 0) to that mix (wet 1). One copy, or
 /// wet 0, is the plain oscillator: gain 1, rate factor 1.
-[[nodiscard]] inline SuperValues super_values(std::size_t count, const SlotSettings& settings) {
+template <class V>
+[[nodiscard]] inline SuperValuesT<V> super_values(std::size_t count, const SlotSettingsT<V>& settings) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 	const std::size_t n = std::clamp<std::size_t>(count, 1, kSuperCopies);
-	const f32 spread = supersaw::kMaxSpread * std::clamp(settings.depth, 0.f, 1.f);
-	const f32 wet = std::clamp(settings.wet, 0.f, 1.f);
-	SuperValues v;
+	const V spread = V{supersaw::kMaxSpread} * lanes::clamp(settings.depth, 0.f, 1.f);
+	const V wet = lanes::clamp(settings.wet, 0.f, 1.f);
+	SuperValuesT<V> v;
 	v.detune = spread * spread;
 	if (n == 1) {
 		return v;
 	}
-	const f32 centre = supersaw::centre_mix(spread);
-	const f32 side = supersaw::side_mix(spread);
-	const f32 norm = 1.f / std::sqrt((centre * centre) + (static_cast<f32>(n - 1) * (side * side)));
-	v.centre = 1.f + (((centre * norm) - 1.f) * wet);
+	const V centre = supersaw::centre_mix(spread);
+	const V side = supersaw::side_mix(spread);
+	const V norm = rsqrt((centre * centre) + (V{static_cast<f32>(n - 1)} * (side * side)));
+	v.centre = V{1.f} + (((centre * norm) - V{1.f}) * wet);
 	v.side = (side * norm) * wet;
 	f32 widest = 0.f;
 	for (std::size_t k = 1; k < n; ++k) {
 		widest = std::max(widest, std::abs(supersaw::kDetuneOffsets[k]));
 	}
-	v.rate_factor = wet > 0.f ? 1.f + (widest * v.detune) : 1.f;
+	v.rate_factor = select(wet > V{0.f}, V{1.f} + (V{widest} * v.detune), V{1.f});
 	return v;
+}
+/// @brief One lane's SUPER values.
+[[nodiscard]] inline SuperValues super_values(std::size_t count, const SlotSettings& settings) {
+	return super_values<f32>(count, settings);
 }
 
 /// @brief One lane's slot coefficients for one block, before they go into their lanes.
-struct SlotValues {
-	f32 depth = 0.f;        ///< FM: depth; AM: depth; FOLD and DRIVE: gain.
-	f32 a = 0.f;            ///< PW_SQUEEZE: width; PW_ASYM: midpoint; PW_HARMONIC: the ratio's fraction.
-	f32 b = 0.f;            ///< PW_SQUEEZE: 1/width; PW_ASYM: rise.
-	f32 c = 0.f;            ///< PW_ASYM: fall.
-	uint32_t k_whole = 1;   ///< PW_HARMONIC: the ratio's whole part.
-	uint32_t ratio_inc = 0; ///< SYNC_RATIO: the read phasor's increment at the render rate.
-	f32 rate_factor = 1.f;  ///< How much faster than the pitch the warped wave's steepest part runs: the band choice.
+template <class V>
+struct SlotValuesT {
+	V depth{0.f};                    ///< FM: depth; AM: depth; FOLD and DRIVE: gain.
+	V a{0.f};                        ///< PW_SQUEEZE: width; PW_ASYM: midpoint; PW_HARMONIC: the ratio's fraction.
+	V b{0.f};                        ///< PW_SQUEEZE: 1/width; PW_ASYM: rise.
+	V c{0.f};                        ///< PW_ASYM: fall.
+	U32Of<V> k_whole{uint32_t{1}};   ///< PW_HARMONIC: the ratio's whole part.
+	U32Of<V> ratio_inc{uint32_t{0}}; ///< SYNC_RATIO: the read phasor's increment at the render rate.
+	V rate_factor{1.f};              ///< How much faster than the pitch the warped wave's steepest part runs.
 };
+using SlotValues = SlotValuesT<f32>;
 
 /// @brief @p mode's coefficients for one lane at @p settings, the oscillator at @p render_frequency (cycles per
 /// render-rate sample).
 /// @details rate_factor is a heuristic the alias gate checks: FM phase's sidebands depend on the modulator's pitch,
 /// which the slot does not know, so it takes 1 + depth.
-[[nodiscard]] inline SlotValues slot_values(Mode mode, const SlotSettings& settings, f32 render_frequency) {
+template <class V>
+[[nodiscard]] inline SlotValuesT<V> slot_values(Mode mode, const SlotSettingsT<V>& settings, V render_frequency) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-	const f32 d = std::clamp(settings.depth, 0.f, 1.f);
-	SlotValues v;
+	const V d = lanes::clamp(settings.depth, 0.f, 1.f);
+	SlotValuesT<V> v;
 	switch (mode) {
 	case Mode::FM_LINEAR:
-		v.depth = kFmLinearRange * d;
-		v.rate_factor = 1.f + v.depth;
+		v.depth = V{kFmLinearRange} * d;
+		v.rate_factor = V{1.f} + v.depth;
 		break;
 	case Mode::FM_PHASE:
-		v.depth = kFmPhaseRange * d;
-		v.rate_factor = 1.f + v.depth;
+		v.depth = V{kFmPhaseRange} * d;
+		v.rate_factor = V{1.f} + v.depth;
 		break;
 	case Mode::SYNC_RATIO: {
-		const f32 ratio = std::clamp(settings.ratio, 1.f, kSyncRatioMax);
-		v.ratio_inc = increment_of(std::min(render_frequency * ratio, kMaxIncrement));
+		const V ratio = lanes::clamp(settings.ratio, 1.f, kSyncRatioMax);
+		v.ratio_inc = increment_of(min(render_frequency * ratio, V{kMaxIncrement}));
 		v.rate_factor = ratio;
 		break;
 	}
 	case Mode::PW_SQUEEZE:
-		v.a = 1.f - (kSqueezeRange * d);
-		v.b = 1.f / v.a;
+		v.a = V{1.f} - (V{kSqueezeRange} * d);
+		v.b = reciprocal(v.a);
 		v.rate_factor = v.b;
 		break;
 	case Mode::PW_ASYM:
-		v.a = 0.5f - (kAsymRange * d);
-		v.b = 0.5f / v.a;
-		v.c = 0.5f / (1.f - v.a);
+		v.a = V{0.5f} - (V{kAsymRange} * d);
+		v.b = V{0.5f} * reciprocal(v.a);
+		v.c = V{0.5f} * reciprocal(V{1.f} - v.a);
 		v.rate_factor = v.b;
 		break;
 	case Mode::PW_HARMONIC: {
-		const f32 k = 1.f + (kHarmonicRange * d);
-		v.k_whole = static_cast<uint32_t>(k);
-		v.a = k - static_cast<f32>(v.k_whole);
+		const V k = V{1.f} + (V{kHarmonicRange} * d);
+		v.k_whole = truncate_to_u32(k);
+		v.a = k - trunc_nonnegative(k);
 		v.rate_factor = k;
 		break;
 	}
@@ -247,14 +274,14 @@ struct SlotValues {
 		v.depth = d;
 		break;
 	case Mode::FOLD:
-		v.depth = 1.f + (kFoldRange * d);
+		v.depth = V{1.f} + (V{kFoldRange} * d);
 		break;
 	case Mode::DRIVE:
-		v.depth = 1.f + (kDriveRange * d);
+		v.depth = V{1.f} + (V{kDriveRange} * d);
 		break;
 	case Mode::SCAN:
 		v.depth = d;
-		v.rate_factor = 1.f + v.depth; // a heuristic, as FM phase's: the alias gate checks it
+		v.rate_factor = V{1.f} + v.depth; // a heuristic, as FM phase's: the alias gate checks it
 		break;
 	// No stacked labels: each mode that shares a body says so with [[fallthrough]], so a case inserted among them shows
 	// what it captures (stacked labels are grouping, which -Wimplicit-fallthrough cannot see).
@@ -268,6 +295,10 @@ struct SlotValues {
 		break;
 	}
 	return v;
+}
+/// @brief One lane's slot values.
+[[nodiscard]] inline SlotValues slot_values(Mode mode, const SlotSettings& settings, f32 render_frequency) {
+	return slot_values<f32>(mode, settings, render_frequency);
 }
 
 /// @brief What a block's slots read, at the render rate.
@@ -410,66 +441,87 @@ template <class V>
 	return k == 0 ? c.super_centre : c.super_side;
 }
 
-/// @brief One lane's block values for @p osc and @p slots under @p modes, as scalars.
-[[nodiscard]] inline OscBlockT<f32> osc_block(const OscModes& modes, const OscSettings& osc,
-                                              const std::array<SlotSettings, 2>& slots) {
+/// @brief The band of each lane of @p b for its @p limit (the fastest the wave runs): a table search lane by lane,
+/// then the band's offset and size and, on a wavetable, its row and gain.
+template <class V>
+void set_bands(const OscModes& modes, V limit, OscBlockT<V>& b) {
+	const bool table =
+	    (modes.shape == Shape::WAVETABLE || modes.shape == Shape::WAVETABLE_2D) && modes.table != nullptr;
+	for (std::size_t l = 0; l < kLanesOf<V>; ++l) {
+		const std::size_t band = modes.shape == Shape::SINE ? kSawBands - 1 : saw_band_for(fp::detail::lane(limit, l));
+		put_lane(
+		    b.band, l,
+		    static_cast<uint32_t>(table ? 2 * wavetable::band_offset(modes.table->frames, band) : band_offset(band)));
+		put_lane(b.band_bits, l, band_bits(band));
+		if (table) {
+			put_lane(b.wt_row_bytes, l, static_cast<f32>(2 * wavetable::row_samples(band)));
+			put_lane(b.wt_gain, l, modes.table->gain[band]);
+		}
+	}
+}
+
+/// @brief The block values of each lane of V for @p osc and @p slots under @p modes (every lane's): the float values
+/// and the increments over V, the band (a table search) and the table's fields lane by lane; a lane takes the scalar's
+/// bits.
+template <class V>
+[[nodiscard]] inline OscBlockT<V> osc_block(const OscModes& modes, const OscSettingsT<V>& osc,
+                                            const std::array<SlotSettingsT<V>, 2>& slots) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-	OscBlockT<f32> b;
-	const f32 render_frequency =
-	    std::clamp(osc.frequency, 1e-6f, 0.45f) / static_cast<f32>(std::to_underlying(modes.rate));
+	OscBlockT<V> b;
+	static_assert(std::to_underlying(Rate::X1) == 1 && std::to_underlying(Rate::X2) == 2); // a power of two: exact
+	const V render_frequency =
+	    lanes::clamp(osc.frequency, 1e-6f, 0.45f) * V{1.f / static_cast<f32>(std::to_underlying(modes.rate))};
 	b.inc = increment_of(render_frequency);
-	b.pulse_width = increment_of(std::clamp(osc.pulse_width, 0.01f, 0.99f));
-	f32 effective = render_frequency;
+	b.pulse_width = increment_of(lanes::clamp(osc.pulse_width, 0.01f, 0.99f));
+	V effective = render_frequency;
 	for (std::size_t s = 0; s < 2; ++s) {
-		const SlotValues v = slot_values(modes.slot[s], slots[s], render_frequency);
+		const SlotValuesT<V> v = slot_values<V>(modes.slot[s], slots[s], render_frequency);
 		b.slot[s].depth = v.depth;
 		b.slot[s].a = v.a;
 		b.slot[s].b = v.b;
 		b.slot[s].c = v.c;
 		b.slot[s].k_whole = v.k_whole;
 		b.slot[s].ratio_inc = v.ratio_inc;
-		b.slot[s].wet = std::clamp(slots[s].wet, 0.f, 1.f);
+		b.slot[s].wet = lanes::clamp(slots[s].wet, 0.f, 1.f);
 		if (is_scan_warp(modes.slot[s])) {
 			// SCAN moves a wavetable's frame position by signal · a; on any other shape it does nothing at all.
 			const bool table_shape = modes.shape == Shape::WAVETABLE || modes.shape == Shape::WAVETABLE_2D;
-			b.slot[s].a = table_shape ? v.depth * 0.5f * b.slot[s].wet : 0.f;
+			b.slot[s].a = table_shape ? (v.depth * V{0.5f}) * b.slot[s].wet : V{0.f};
 			effective = table_shape ? effective * v.rate_factor : effective;
 			continue;
 		}
 		effective = effective * v.rate_factor;
 	}
 	if (const int s = super_slot(modes); s >= 0) {
-		const SuperValues v = super_values(modes.super_count, slots[static_cast<std::size_t>(s)]);
+		const SuperValuesT<V> v = super_values<V>(modes.super_count, slots[static_cast<std::size_t>(s)]);
 		b.super_detune = v.detune;
 		b.super_centre = v.centre;
 		b.super_side = v.side;
 		effective = effective * v.rate_factor;
 	}
-	f32 turn = 0.f; // WAVETABLE_2D: the angle as a fraction of a turn
+	V turn{0.f}; // WAVETABLE_2D: the angle as a fraction of a turn
 	if (modes.shape == Shape::WAVETABLE_2D) {
-		turn = (std::isnan(osc.angle) ? 0.f : std::clamp(osc.angle, -90.f, 90.f)) / 360.f;
+		turn = lanes::clamp(lanes::or_if_nan(osc.angle, 0.f), -90.f, 90.f) * V{1.f / 360.f};
 		// A rotated read crosses |cos θ| + |sin θ| times as much table per cycle (at most √2).
-		effective = effective * (std::fabs(sine_unit(turn + 0.25f)) + std::fabs(sine_unit(turn)));
+		effective = effective * (abs(sine_unit(turn + V{0.25f})) + abs(sine_unit(turn)));
 	}
 	// At 2x the band stops at the output's Nyquist, a quarter of the render rate.
-	const f32 limit = modes.rate == Rate::X2 ? 2.f * effective : effective;
-	const std::size_t band = modes.shape == Shape::SINE ? kSawBands - 1 : saw_band_for(limit);
-	b.band = static_cast<uint32_t>(band_offset(band));
-	b.band_bits = band_bits(band);
+	const V limit = modes.rate == Rate::X2 ? V{2.f} * effective : effective;
+	set_bands(modes, limit, b);
 	if (modes.shape == Shape::WAVETABLE_2D) {
-		const f32 half = sine_unit(turn * 0.5f);
-		b.rot_cos_minus_1 = -2.f * (half * half);
+		const V half = sine_unit(turn * V{0.5f});
+		b.rot_cos_minus_1 = V{-2.f} * (half * half);
 		b.rot_sin = sine_unit(turn);
 	}
 	if (modes.shape == Shape::WAVETABLE || modes.shape == Shape::WAVETABLE_2D) {
-		b.position = std::isnan(osc.position) ? 0.f : std::clamp(osc.position, 0.f, 1.f);
-		if (modes.table != nullptr) {
-			b.band = static_cast<uint32_t>(2 * wavetable::band_offset(modes.table->frames, band));
-			b.wt_row_bytes = static_cast<f32>(2 * wavetable::row_samples(band));
-			b.wt_gain = modes.table->gain[band];
-		}
+		b.position = lanes::clamp(lanes::or_if_nan(osc.position, 0.f), 0.f, 1.f);
 	}
 	return b;
+}
+/// @brief One lane's block values (a braced OscSettings needs no lane type).
+[[nodiscard]] inline OscBlockT<f32> osc_block(const OscModes& modes, const OscSettings& osc,
+                                              const std::array<SlotSettings, 2>& slots) {
+	return osc_block<f32>(modes, osc, slots);
 }
 
 /// @brief Where a call sits in the block its block values are for, in render-rate samples: a pool renders a block in

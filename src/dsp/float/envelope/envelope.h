@@ -23,6 +23,7 @@
 #include "dsp/core/sample.h"
 #include "dsp/float/envelope/curve.h"
 #include "dsp/float/envelope/stages.h"
+#include "dsp/float/osc/u32_pack.h"
 
 #include <algorithm>
 #include <array>
@@ -180,14 +181,6 @@ namespace detail {
 template <class V>
 inline constexpr std::size_t kLanes = sizeof(V) / sizeof(f32);
 
-/// @brief Lane @p l of @p v.
-[[nodiscard, gnu::always_inline]] inline f32 lane(const f32& v, std::size_t /*l*/) {
-	return v;
-}
-template <std::size_t N>
-[[nodiscard, gnu::always_inline]] inline f32 lane(const Pack<f32, N>& v, std::size_t l) {
-	return v.get(l);
-}
 /// @brief The bits of lane @p l of @p v.
 [[nodiscard, gnu::always_inline]] inline uint32_t lane_bits(const f32& v, std::size_t /*l*/) {
 	return std::bit_cast<uint32_t>(v);

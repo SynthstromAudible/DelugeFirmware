@@ -36,12 +36,15 @@ alignas(16) inline constexpr std::array<float, 8> kDetuneOffsets = {
 inline constexpr float kMaxSpread = 0.6f;
 
 /// @brief The centre copy's level at @p spread before normalising (Szabo's curve): it fades as the spread goes up.
-constexpr float centre_mix(float spread) {
-	return 0.99785f - 0.55366f * spread;
+/// T is float, or a pack of floats whose lanes are spreads.
+template <class T>
+constexpr T centre_mix(T spread) {
+	return T{0.99785f} - T{0.55366f} * spread;
 }
 /// @brief Each side copy's level at @p spread before normalising (Szabo's curve): it comes up as the spread does.
-constexpr float side_mix(float spread) {
-	return (1.2841f - 0.73764f * spread) * spread + 0.044372f;
+template <class T>
+constexpr T side_mix(T spread) {
+	return (T{1.2841f} - T{0.73764f} * spread) * spread + T{0.044372f};
 }
 
 /// @brief A golden ratio of a cycle, as a u32 phase: the step between side copies' starting phases.
