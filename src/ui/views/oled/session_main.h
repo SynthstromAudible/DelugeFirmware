@@ -3,6 +3,8 @@
 #include "ui/widgets/core/state.h"
 #include "ui/widgets/oled/frame.h"
 
+#include <cstdint>
+#include <string>
 #include <string_view>
 #include <variant>
 
@@ -21,6 +23,14 @@ struct SessionResting {
 struct SessionNotice {
 	std::string_view text;
 };
+
+/// @brief The launch countdown's notice for @p remaining sixteenths to the launch: "Bars Remaining: n" past sixteen,
+///        "Beats Remaining: n" under, each rounded up (main's `(n - 1) / 16 + 1` and `(n - 1) / 4 + 1`, by shifts).
+/// @param remaining Sixteenths left; at least 1.
+[[nodiscard]] std::string launch_countdown_text(int32_t remaining);
+
+/// @brief The countdown's notice under a hold: "Loops remaining: n", @p repeats the launch's repeats left.
+[[nodiscard]] std::string loops_remaining_text(int32_t repeats);
 
 /// @brief What the session's screen shows: resting, a held clip's track and clip names, or a notice.
 using SessionMain = std::variant<SessionResting, ClipNameScreen, SessionNotice>;

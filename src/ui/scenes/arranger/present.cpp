@@ -13,6 +13,7 @@
 #include "ui/views/oled/session_main.h"
 #include "ui/widgets/core/frame_context.h"
 #include "ui/widgets/grid/sidebar.h"
+#include "ui/widgets/oled/detail/int_to_string.h"
 
 #include <algorithm>
 #include <utility>
@@ -21,9 +22,9 @@ namespace deluge::ui::scenes::arranger {
 
 namespace {
 
-using detail::number_text;
 using widgets::grid::InstanceFill;
 using widgets::grid::InstanceSpan;
+using widgets::oled::detail::int_text;
 
 /// @brief The colour an arrangement-only or empty instance is drawn in.
 constexpr RGB kWhiteInstance = RGB::monochrome(128);
@@ -249,7 +250,7 @@ views::oled::SessionMain ArrangerScene::present_oled() {
 	// A running stem export's count, in main's popup-looking box, ahead of any names.
 	if (const std::optional<bind::StemExportProgress> exporting =
 	        ports_ != nullptr && ports_->audio != nullptr ? ports_->audio->stem_export() : std::nullopt) {
-		info_text_ = "Exported " + number_text(exporting->done) + " of " + number_text(exporting->total)
+		info_text_ = "Exported " + int_text(exporting->done) + " of " + int_text(exporting->total)
 		             + (exporting->mixdown ? "" : " instruments");
 		return views::oled::SessionNotice{.text = info_text_};
 	}
@@ -278,7 +279,7 @@ views::oled::SessionMain ArrangerScene::present_oled() {
 			const project::DocClip* const record =
 			    clip && model_ != nullptr ? model_->resolveClip({.clip_id = std::to_underlying(*clip)}) : nullptr;
 			if (record != nullptr) {
-				const std::string section = number_text(record->section + 1);
+				const std::string section = int_text(record->section + 1);
 				info_text_ = record->name.empty() ? "Section " + section : section + ": " + record->name;
 			}
 			return views::oled::ClipNameScreen{.type_text = type_text_, .name = name_text_, .info = info_text_};
@@ -293,13 +294,11 @@ views::oled::SessionMain ArrangerScene::present_oled() {
 	if (const std::optional<int32_t> remaining = f->launch_countdown(); remaining) {
 		// X held counts as a mode: any mode shows the loops left.
 		if (mode() != Mode::NONE || x_enc_mode_) {
-			info_text_ = "Loops remaining: " + number_text(screen.repeats_til_launch);
+			info_text_ = views::oled::loops_remaining_text(screen.repeats_til_launch);
 			return views::oled::SessionNotice{.text = info_text_};
 		}
 		if (*remaining > 0) {
-			// Bars past sixteen sixteenths, beats under.
-			info_text_ = *remaining > 16 ? "Bars Remaining: " + number_text(((*remaining - 1) >> 4) + 1)
-			                             : "Beats Remaining: " + number_text(((*remaining - 1) >> 2) + 1);
+			info_text_ = views::oled::launch_countdown_text(*remaining);
 			return views::oled::SessionNotice{.text = info_text_};
 		}
 	}

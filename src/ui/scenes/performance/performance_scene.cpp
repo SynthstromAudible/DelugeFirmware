@@ -3,7 +3,6 @@
 #include "ui/scenes/session/session_scene.h"
 #include "ui/views/oled/session_main.h"
 #include "ui/widgets/core/state.h"
-#include "ui/widgets/oled/detail/int_to_string.h"
 
 #include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/core/metrics.h"
@@ -328,9 +327,7 @@ std::optional<std::string> PerformanceScene::countdown_text() const {
 	if (!remaining || *remaining <= 0) {
 		return std::nullopt;
 	}
-	using widgets::oled::detail::int_text;
-	return *remaining > 16 ? "Bars Remaining: " + int_text(((*remaining - 1) >> 4) + 1)
-	                       : "Beats Remaining: " + int_text(((*remaining - 1) >> 2) + 1);
+	return views::oled::launch_countdown_text(*remaining);
 }
 
 bool PerformanceScene::frame_driven() const {

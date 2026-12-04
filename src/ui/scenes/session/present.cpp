@@ -171,13 +171,11 @@ views::oled::SessionMain SessionScene::present_oled() const {
 		const bool holding =
 		    held_ || launch_.held_section() || launch_.status_held() || launch_.arming_view() || x_enc_held_;
 		if (holding) {
-			w.notice = "Loops remaining: " + int_text(screen.repeats_til_launch);
+			w.notice = views::oled::loops_remaining_text(screen.repeats_til_launch);
 			return views::oled::SessionNotice{.text = w.notice};
 		}
 		if (*remaining > 0) {
-			// Bars past sixteen sixteenths, beats under: legacy's `(n - 1) / 16 + 1` and `(n - 1) / 4 + 1`.
-			w.notice = *remaining > 16 ? "Bars Remaining: " + int_text(((*remaining - 1) >> 4) + 1)
-			                           : "Beats Remaining: " + int_text(((*remaining - 1) >> 2) + 1);
+			w.notice = views::oled::launch_countdown_text(*remaining);
 			return views::oled::SessionNotice{.text = w.notice};
 		}
 	}
