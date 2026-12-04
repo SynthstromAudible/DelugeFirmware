@@ -31,6 +31,7 @@
 #include "project/owner_plugin.h"
 #include "project/topology/topology.h"
 #include "util/c_string.h"
+#include "util/render_model_writes.h"
 
 #include <atomic>
 #include <cstdint>
@@ -244,7 +245,10 @@ public:
 		docClip_->sequence_direction = mode;
 	}
 	[[nodiscard]] int32_t loopLength() const { return docClip_->loop_length; }
-	void setLoopLength(int32_t newLength) { docClip_->loop_length = newLength; }
+	void setLoopLength(int32_t newLength) {
+		deluge::note_model_write(deluge::ModelWriteSite::CLIP_LENGTH);
+		docClip_->loop_length = newLength;
+	}
 	/// Repoint this clip's structure at a specific tree record (used by edit gestures that dual-write the store).
 	void bindDomClip(deluge::project::DocClip* d) { docClip_ = d; }
 	/// Whether this clip's structure is bound to a tree record. Always true after construction.

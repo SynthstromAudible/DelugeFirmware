@@ -43,6 +43,7 @@ uint32_t unheldLaneWrites = 0;
 uint32_t laneSplits = 0;
 uint32_t recordRingFullFallbacks = 0;
 uint32_t renderUndoCalls = 0;
+uint32_t renderUndoCloses = 0;
 uint32_t renderNodeGrowths = 0;
 #endif
 

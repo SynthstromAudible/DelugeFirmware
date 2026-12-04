@@ -60,6 +60,9 @@ Clip::Clip(ClipType newType, Song& song, uint32_t loadedId) : type(newType) {
 	// Use the loaded file id when known (id-first construction), else mint from the per-song counter. Bind the DOM
 	// structure record under that id in the ctor: docClip_ is authoritative and never null, so the clip works
 	// immediately.
+	if (loadedId == 0) {
+		deluge::note_model_write(deluge::ModelWriteSite::TOPOLOGY_MINT);
+	}
 	id_ = loadedId != 0 ? loadedId : song.generateNewClipId();
 	docClip_ = &song.project.getOrCreateDocClip({.clip_id = id_});
 	topology_ = &song.project.topology;
@@ -196,6 +199,7 @@ void Clip::cloneFrom(Clip const* otherClip) {
 }
 
 void Clip::copyBasicsFrom(Clip const* otherClip) {
+	deluge::note_model_write(deluge::ModelWriteSite::CLIP_BASICS);
 	setLoopLength(otherClip->loopLength());
 	setColourOffset(otherClip->colourOffset());
 	// modKnobMode = otherClip->modKnobMode;

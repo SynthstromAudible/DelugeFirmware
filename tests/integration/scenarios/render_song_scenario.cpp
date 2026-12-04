@@ -1787,7 +1787,8 @@ void report() {
 		}
 #if ALPHA_OR_BETA_VERSION
 		// Undo steps opened and records made on the render (said, not compared with the baseline)
-		printf("RS-UNDO-RENDER calls=%u\n", deluge::modulation::renderUndoCalls);
+		printf("RS-UNDO-RENDER calls=%u closes=%u\n", deluge::modulation::renderUndoCalls,
+		       deluge::modulation::renderUndoCloses);
 #endif
 	}
 	printf("RS-ALLOC render_allocations=%u\n", g_allocations);

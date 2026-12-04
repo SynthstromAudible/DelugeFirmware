@@ -115,6 +115,9 @@ extern uint32_t unheldLaneWrites;
 extern uint32_t laneSplits;
 /// `ActionLogger::getNewAction` and `Action::recordParamChange` calls made on the render tier.
 extern uint32_t renderUndoCalls;
+/// Undo steps closed, trimmed to the budget or deleted on the render tier (`closeAction`, `enforce_budget`,
+/// `deleteLastAction`).
+extern uint32_t renderUndoCloses;
 /// Recorded writes the render had to grow a lane's node vector for: the reserved room ran out.
 extern uint32_t renderNodeGrowths;
 #endif

@@ -83,6 +83,11 @@ void ActionLogger::deleteLastActionIfEmpty() {
 }
 
 void ActionLogger::deleteLastAction() {
+#if ALPHA_OR_BETA_VERSION
+	if (deluge::memory::onRenderTier()) {
+		++deluge::modulation::renderUndoCloses;
+	}
+#endif
 	Action* toDelete = firstAction[BEFORE];
 
 	firstAction[BEFORE] = firstAction[BEFORE]->nextAction;
@@ -813,6 +818,11 @@ std::size_t ActionLogger::undo_memory_bytes() const noexcept {
 }
 
 void ActionLogger::enforce_budget() {
+#if ALPHA_OR_BETA_VERSION
+	if (deluge::memory::onRenderTier()) {
+		++deluge::modulation::renderUndoCloses;
+	}
+#endif
 	std::size_t total = undo_memory_bytes();
 	while (total > budget_bytes_ && firstAction[BEFORE] != nullptr && firstAction[BEFORE]->nextAction != nullptr) {
 		Action** link = &firstAction[BEFORE]->nextAction;

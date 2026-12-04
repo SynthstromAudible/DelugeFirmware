@@ -80,6 +80,7 @@
 #include "util/exceptions.h"
 #include "util/firmware_version.h"
 #include "util/notify.h"
+#include "util/render_model_writes.h"
 #include "util/string.h"
 #include "util/try.h"
 #include <array>
@@ -253,6 +254,7 @@ deleteClipAndGetOut:
 				}
 				continue;
 			}
+			deluge::note_model_write(deluge::ModelWriteSite::ROW_RECORD);
 			deluge::project::DocNoteRow& d = newClip->docClip_->note_rows.emplace_back(*src);
 			// A clone's row is a new row: its own id
 			if (newClip->topology_ != nullptr) {
@@ -1321,6 +1323,7 @@ void InstrumentClip::bindNoteRowStructure(NoteRow& nr) {
 	if (docClip_ == nullptr) {
 		return;
 	}
+	deluge::note_model_write(deluge::ModelWriteSite::ROW_RECORD);
 	deluge::project::DocNoteRow& d = docClip_->note_rows.emplace_back();
 	d.y = nr.y();
 	d.loop_length_if_independent = nr.loopLengthIfIndependent();

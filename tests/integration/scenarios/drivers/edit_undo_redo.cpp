@@ -50,6 +50,7 @@
 #include "model/edits/param_address_for.h"
 #include "model/edits/paste_note_row.h"
 #include "model/edits/record_expression_value.h"
+#include "model/edits/record_note.h"
 #include "model/edits/remove_note.h"
 #include "model/edits/repeat_note_edit.h"
 #include "model/edits/resize_audio_clip.h"
@@ -105,6 +106,7 @@
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
 #include "ui/scenes/bind/ports/note_writes.h"
+#include "util/render_model_writes.h"
 #include "util/structural_edit_probe.h"
 
 #include <array>
@@ -1980,7 +1982,7 @@ TakeState take_state(Clip* clip) {
 /// A synth clip of its own, empty and recording linearly from the song's start: the take the recording legs write.
 /// The song plays (its ticks held: this driver has no render) with recording NORMAL. Null when the song has no synth
 /// track or the take does not begin.
-InstrumentClip* start_take(Song* song, int16_t early_note = -1) {
+InstrumentClip* start_take(Song* song, int16_t early_note = -1, bool begin = true) {
 	Clip* source = nullptr;
 	int32_t at = -1;
 	for (int32_t c = 0; c < std::ssize(song->live.clips.session_clips); c++) {
@@ -2005,7 +2007,7 @@ InstrumentClip* start_take(Song* song, int16_t early_note = -1) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, song, empty);
 	empty->clear(nullptr, stack, true, true);
-	empty->armedForRecording = true;
+	empty->armedForRecording = begin;
 	source->activeIfNoSolo = false;
 	empty->activeIfNoSolo = true;
 	(void)empty->output->setActiveClip(stack);
@@ -2018,6 +2020,10 @@ InstrumentClip* start_take(Song* song, int16_t early_note = -1) {
 		                                                                          .still_active = false};
 	}
 	playbackHandler.setupPlaybackUsingInternalClock(0, false);
+	if (!begin) {
+		empty->armedForRecording = true;
+		return empty->getCurrentlyRecordingLinearly() ? nullptr : static_cast<InstrumentClip*>(empty);
+	}
 	if (!empty->getCurrentlyRecordingLinearly()) {
 		return nullptr;
 	}
@@ -2066,6 +2072,48 @@ void check_take_undo(const char* what, Clip* clip, const TakeState& before, cons
 	check(take_state(clip) == before, (std::string{what} + ": one undo brings the take back").c_str());
 	revert_checked(AFTER, false, false);
 	check(take_state(clip) == after, (std::string{what} + ": redo writes it again").c_str());
+}
+
+/// Whether the render still records undo for a take's writes itself.
+constexpr bool kRenderRecordsUndo = true;
+/// Whether the render still makes the row a recorded note needs.
+constexpr bool kRenderMakesRows = true;
+
+/// What the render has written that it must not, counted so far: undo calls, and model records outside the allowed
+/// sites (a take's length and an overdub's basics).
+struct RenderWrites {
+	uint32_t undo_calls = 0;
+	uint32_t undo_closes = 0;
+	uint32_t rows = deluge::render_model_writes(deluge::ModelWriteSite::ROW_RECORD);
+	uint32_t mints = deluge::render_model_writes(deluge::ModelWriteSite::TOPOLOGY_MINT);
+	uint32_t clip_lists = deluge::renderStructuralEdits(deluge::StructuralContainer::CLIP_ARRAY);
+	RenderWrites() {
+#if ALPHA_OR_BETA_VERSION
+		undo_calls = deluge::modulation::renderUndoCalls;
+		undo_closes = deluge::modulation::renderUndoCloses;
+#endif
+	}
+	/// @return Whether the render made no undo call since @p before.
+	[[nodiscard]] bool undo_same(const RenderWrites& before) const {
+		return undo_calls == before.undo_calls && undo_closes == before.undo_closes;
+	}
+	/// @return Whether the render wrote no model record outside the allowed sites since @p before.
+	[[nodiscard]] bool model_same(const RenderWrites& before) const {
+		return rows == before.rows && mints == before.mints && clip_lists == before.clip_lists;
+	}
+};
+
+/// Checks what the render wrote since @p before against what it may: @p what names the leg.
+void check_render_writes(const char* what, const RenderWrites& before, bool makes_row) {
+	const RenderWrites now;
+	check(now.undo_same(before) != kRenderRecordsUndo,
+	      (std::string{what} + (kRenderRecordsUndo ? ": the render records undo" : ": the render makes no undo call"))
+	          .c_str());
+	const bool rows_expected = makes_row && kRenderMakesRows;
+	check(
+	    now.model_same(before) != rows_expected,
+	    (std::string{what} + (rows_expected ? ": the render makes a row" : ": the render writes no other model record"))
+	        .c_str());
 }
 
 /// Live notes recorded into a linear take, one with its expression: one step, undone and redone exactly. Today the
@@ -2136,15 +2184,83 @@ void autoExtendTarget(Song* song) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, song, clip);
 	AudioEngine::audioSampleTimer += 2000;
+	const RenderWrites render_before;
 	deluge::memory::noteRenderBlock(true);
 	clip->processCurrentPos(stack, 0); // at the loop end: posReachedEnd, as the render reaches it
 	deluge::memory::noteRenderBlock(false);
+	check_render_writes("auto extend", render_before, /*makes_row=*/false);
 	deluge::modulation::commitBeforeJob(*song);
 	check(clip->loopLength() > length, "auto extend: the take is extended at its end");
 	live_on(song, clip, 62, length + 24);
 	live_off(song, clip, 62, length + 36);
 	const TakeState after = take_state(clip);
 	check_take_undo("auto extend", clip, before, after);
+	end_take(song, clip);
+}
+
+/// A take launched to its end (on the render) with a note quantized past its end, and a pending overdub below it to
+/// take that note: the note moves to the overdub's start. Undone, the overdub goes and then the take comes back
+/// without the note; redone, the take, then the overdub, holding the note.
+void pastEndMoveLeg(Song* song) {
+	InstrumentClip* clip = start_take(song);
+	if (clip == nullptr) {
+		return;
+	}
+	std::fprintf(io.out, "# target past-end-move\n");
+	const TakeState before = take_state(clip);
+	const int32_t length = clip->loopLength();
+	live_on(song, clip, 60, 0);
+	live_off(song, clip, 60, 12);
+	{
+		// A note quantized forward to the take's end, as recordNoteOn lands one struck just before it
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, song, clip);
+		ModelStackWithNoteRow* with_row = clip->getNoteRowForYNote(60, stack);
+		deluge::edits::Context ctx{*song, song->project};
+		deluge::edits::RecordNoteOn on{address_or_none(*with_row), length, 90, false};
+		check(deluge::edits::apply(
+		          ctx, on, deluge::edits::StepOpening{.type = ActionType::RECORD, .addition = ActionAddition::ALLOWED})
+		          == Error::NONE,
+		      "past-end move: a note recorded at the take's end");
+	}
+	int32_t index = song->live.clips.session_clips.getIndexForClip(clip);
+	Clip* overdub = song->createPendingNextOverdubBelowClip(clip, index, OverDubType::ContinuousLayering);
+	if (overdub == nullptr || overdub == clip) {
+		std::fprintf(io.out, "# past-end move: no pending overdub in this song\n");
+		end_take(song, clip);
+		return;
+	}
+	const uint32_t overdub_id = overdub->id();
+	const TakeState after_notes = take_state(clip);
+	clip->armState = ArmState::ON_NORMAL;
+	clip->lastProcessedPos = length;
+	AudioEngine::audioSampleTimer += 2000;
+	const RenderWrites render_before;
+	deluge::memory::noteRenderBlock(true);
+	session.doLaunch(false); // the take ends, the overdub launches
+	deluge::memory::noteRenderBlock(false);
+	check_render_writes("past-end move", render_before, /*makes_row=*/true);
+	deluge::modulation::commitBeforeJob(*song);
+	const TakeState after = take_state(clip);
+	check(after.notes.size() + 1 == after_notes.notes.size(), "past-end move: the note leaves the take");
+	Clip* moved_to = song->clipForId(overdub_id);
+	const TakeState overdub_after = moved_to != nullptr ? take_state(moved_to) : TakeState{};
+	check(overdub_after.notes.size() == 1 && overdub_after.notes[0][1] == 0,
+	      "past-end move: the overdub holds the note at its start");
+	revert_checked(BEFORE, false, false); // the overdub's start
+	check(song->clipForId(overdub_id) == nullptr, "past-end move: undone, the overdub goes");
+	revert_checked(BEFORE, false, false); // the take
+	check(take_state(clip) == before, "past-end move: undone, the take comes back");
+	revert_checked(AFTER, false, false);
+	// The move is recorded once the render notes it: the redo then leaves the note out of the take
+	check((take_state(clip) == after) != kRenderRecordsUndo,
+	      kRenderRecordsUndo ? "past-end move: redone, the note is back past the end (the move unrecorded)"
+	                         : "past-end move: redone, the take without the note");
+	revert_checked(AFTER, false, false);
+	moved_to = song->clipForId(overdub_id);
+	check(moved_to != nullptr && take_state(moved_to) == overdub_after,
+	      "past-end move: redone, the overdub holds the note again");
+	end_take(song, moved_to);
 	end_take(song, clip);
 }
 
@@ -2166,20 +2282,26 @@ void finishMoveTarget(Song* song) {
 	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, song, clip);
 	AudioEngine::audioSampleTimer += 2000;
 	const int32_t allocations_before = deluge::memory::audioTierAllocations();
+	const RenderWrites render_before;
 	deluge::memory::noteRenderBlock(true);
 	clip->finishLinearRecording(stack, nullptr, 0);
 	deluge::memory::noteRenderBlock(false);
 	const int32_t render_allocations = deluge::memory::audioTierAllocations() - allocations_before;
-	deluge::modulation::commitBeforeJob(*song);
-	{
-		char counted[96];
-		snprintf(counted, sizeof counted, "# finish: %d allocations on the render",
-		         static_cast<int>(render_allocations));
-		std::fprintf(io.out, "%s\n", counted);
-	}
 	const TakeState after = take_state(clip);
+	if (after.notes.size() == 1 && after.notes[0][2] == 24) {
+		check_render_writes("finish", render_before, /*makes_row=*/false);
+		// The row's copy for its undo is the render's only allocation while the render records undo
+		check((render_allocations == 0) != kRenderRecordsUndo,
+		      kRenderRecordsUndo ? "finish: the render allocates for undo" : "finish: the render allocates nothing");
+	}
+	else {
+		std::fprintf(io.out, "# finish: this song's held note is not lengthened\n");
+	}
+	deluge::modulation::commitBeforeJob(*song);
 	check_take_undo("finish", clip, before, after);
 	end_take(song, clip);
+
+	pastEndMoveLeg(song);
 }
 
 /// A take begun with early notes (struck just before its start): they land at its start, undone and redone with it.
@@ -2201,6 +2323,80 @@ void earlyNotesTarget(Song* song) {
 	check(take_state(clip).notes.empty(), "early notes: undo takes it away with the start");
 	revert_checked(AFTER, false, false);
 	check(take_state(clip) == after, "early notes: redo brings it back");
+	end_take(song, clip);
+}
+
+/// A take begun on the render with an early note struck in the count-in (on a pitch the take has no row for): the note
+/// lands at its start, and one undo takes it away with the start.
+void earlyNotesRenderTarget(Song* song) {
+	// Only where a take begins at all: the start below is forced, which a song that begins none would refuse
+	InstrumentClip* clip = start_take(song);
+	end_take(song, clip);
+	clip = clip != nullptr ? start_take(song, /*early_note=*/-1, /*begin=*/false) : nullptr;
+	if (clip == nullptr) {
+		std::fprintf(io.out, "# no-early-render-take\n");
+		end_take(song, clip);
+		return;
+	}
+	std::fprintf(io.out, "# target early-notes-render\n");
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, song, clip);
+	int32_t pitch = 40; // one the take has no row for
+	while (pitch < 120 && clip->getNoteRowForYNote(pitch) != nullptr) {
+		pitch++;
+	}
+	deluge::model::live_note::NoteOn on{.velocity = 80, .in_count_in = true};
+	(void)deluge::model::live_note::melodic_on(*stack, *static_cast<MelodicInstrument*>(clip->output), pitch, on, true);
+	const TakeState before = take_state(clip);
+	AudioEngine::audioSampleTimer += 2000;
+	const RenderWrites render_before;
+	bool new_output = false;
+	deluge::memory::noteRenderBlock(true);
+	const bool begun = clip->opportunityToBeginSessionLinearRecording(stack, &new_output, 0);
+	deluge::memory::noteRenderBlock(false);
+	check_render_writes("early notes at a render start", render_before, /*makes_row=*/true);
+	deluge::modulation::commitBeforeJob(*song);
+	check(begun, "early notes at a render start: the take begins");
+	const TakeState after = take_state(clip);
+	check(after.notes.size() == 1 && after.notes[0][1] == 0, "early notes at a render start: the note at its start");
+	revert_checked(BEFORE, false, false);
+	check(take_state(clip).notes.empty(), "early notes at a render start: undo takes it away with the start");
+	revert_checked(AFTER, false, false);
+	check(take_state(clip) == after, "early notes at a render start: redo brings it back");
+	end_take(song, clip);
+}
+
+/// A take extended at its end (on the render), then a note on a new row past the old end, then stopped at once short of
+/// the extend's end: undone, the take is back as it began; redone, as it was stopped.
+void extendThenStopTarget(Song* song) {
+	InstrumentClip* clip = start_take(song);
+	if (clip == nullptr) {
+		std::fprintf(io.out, "# no-extend-stop-take\n");
+		end_take(song, clip);
+		return;
+	}
+	std::fprintf(io.out, "# target extend-then-stop\n");
+	const TakeState before = take_state(clip);
+	const int32_t length = clip->loopLength();
+	live_on(song, clip, 60, length / 4);
+	live_off(song, clip, 60, length / 4 + 12);
+	clip->lastProcessedPos = length;
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, song, clip);
+	AudioEngine::audioSampleTimer += 2000;
+	deluge::memory::noteRenderBlock(true);
+	clip->processCurrentPos(stack, 0); // the loop end: extended
+	deluge::memory::noteRenderBlock(false);
+	deluge::modulation::commitBeforeJob(*song);
+	check(clip->loopLength() > length, "extend then stop: the take is extended");
+	live_on(song, clip, 65, length + 40); // a new row, trimmed away by the stop
+	live_off(song, clip, 65, length + 48);
+	clip->lastProcessedPos = length + 30;
+	int32_t index = song->live.clips.session_clips.getIndexForClip(clip);
+	session.toggleClipStatus(clip, &index, /*doInstant=*/true, 0);
+	const TakeState after = take_state(clip);
+	check(after.length == length + 31, "extend then stop: the take is trimmed to where it is");
+	check_take_undo("extend then stop", clip, before, after);
 	end_take(song, clip);
 }
 
@@ -5704,6 +5900,8 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	autoExtendTarget(song);
 	finishMoveTarget(song);
 	earlyNotesTarget(song);
+	earlyNotesRenderTarget(song);
+	extendThenStopTarget(song);
 	heldAndReversedTarget(song);
 	clipShiftByIdTarget(song);
 	clipShiftTarget(song);
