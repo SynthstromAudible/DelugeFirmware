@@ -41,4 +41,59 @@ using Sources = std::array<f32, kSourceCount>;
 void evaluate(const Program& program, ModScope scope, const Sources& sources, std::span<const f32, kDepthSlots> depths,
               std::span<const f32> bases, std::span<f32> values, f32* pooled_depth = nullptr);
 
+/// @brief Every source's value, by Source, in each lane of @p V.
+template <class V>
+using SourcesT = std::array<V, kSourceCount>;
+
+/// @brief evaluate() over the lanes of @p V (a Pack: a bank's parts, a lane each): the sources, the depths after depth
+/// cables, the values and the pool cable's depth differ per lane; the program, the layer's depths and the bases are
+/// every lane's. Each lane computes what evaluate() does for it.
+template <class V>
+void evaluate_lanes(const Program& program, ModScope scope, const SourcesT<V>& sources,
+                    std::span<const f32, kDepthSlots> depths, std::span<const f32> bases, std::span<V> values,
+                    V* pooled_depth = nullptr) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+	using dsp::select;
+	const Program::Pass& pass = program.pass[std::to_underlying(scope)];
+	std::array<V, kDepthSlots> depth{};
+	for (std::size_t k = 0; k < kDepthSlots; ++k) {
+		depth[k] = V{depths[k]};
+	}
+	const auto shaped = [&](std::size_t c) {
+		return shape_lanes(sources[pass.source[c]], pass.bipolar[c], pass.polarity[c], pass.invert[c],
+		                   pass.exponent[c]);
+	};
+	for (std::size_t c = 0; c < pass.num_depth; ++c) {
+		const uint8_t t = pass.target[c];
+		depth[t] = clamp_lanes(depth[t] + (V{depths[pass.slot[c]]} * shaped(c)), -1.f, 1.f);
+	}
+	std::array<V, kMaxDestinations> m{};
+	for (std::size_t k = 0; k < pass.num_cabled; ++k) {
+		const uint8_t d = pass.cabled[k];
+		m[d] = V{program.dests[d].space.to_mod(bases[d])}; // a base is every lane's
+	}
+	const int pooled = scope == ModScope::PART ? program.pooled : -1;
+	if (pooled_depth != nullptr) {
+		*pooled_depth = program.pooled >= 0 ? depth[program.pooled_slot] : V{0.f};
+	}
+	for (std::size_t c = pass.num_depth; c < pass.num_depth + pass.num_param; ++c) {
+		const uint8_t d = pass.target[c];
+		const V s = shaped(c);
+		const V dc = depth[pass.slot[c]];
+		if (program.dests[d].space.kind == ModSpace::SCALE) {
+			// A factor; (depth·s) + (1 − depth) is s exactly at depth 1
+			const V factor = pass.bipolar_shaped[c] ? V{1.f} + (dc * s) : (dc * s) + (V{1.f} - dc);
+			// The pool applies its cable in a lane whose depth is exactly 1 (a depth is at most 1): a factor of 1 there
+			m[d] = static_cast<int>(c) == pooled ? m[d] * select(dc < V{1.f}, factor, V{1.f}) : m[d] * factor;
+		}
+		else {
+			m[d] = m[d] + ((dc * V{program.span[d]}) * s);
+		}
+	}
+	for (std::size_t k = 0; k < pass.num_cabled; ++k) {
+		const uint8_t d = pass.cabled[k];
+		values[d] = program.dests[d].space.to_value_lanes(m[d]);
+	}
+}
+
 } // namespace deluge::synth::matrix_float

@@ -137,6 +137,19 @@ describe matrix_float_math_spec_body("float mod matrix numbers", ${
 		expect(mf::shape(0.0625f, false, Polarity::AS_IS, false, 0.25f)).to_be_within(1e-6f).of(0.5f);
 		expect(mf::shape(1.f, false, Polarity::AS_IS, false, 4.f)).to_equal(1.f);
 	});
+	it("raises two over four lanes as the scalar does, bit for bit", _ {
+		std::size_t differ = 0;
+		for (int i = 0; i < 4000; ++i) {
+			const f32 base = (static_cast<f32>(i) * 0.0731f) - 140.f;
+			const std::array<f32, 4> x{base, base * 0.37f, -base * 0.11f, base + 0.5f};
+			const auto v = mf::exp2(deluge::dsp::Pack<f32, 4>::load(x.data()));
+			for (std::size_t k = 0; k < 4; ++k) {
+				differ += std::bit_cast<uint32_t>(v.get(k)) != std::bit_cast<uint32_t>(mf::exp2(x[k])) ? 1 : 0;
+			}
+		}
+		expect(differ).to_equal(std::size_t{0});
+	});
+
 	it("computes the same bits everywhere", _ {
 		expect(digest()).to_equal(3504461183U);
 	});

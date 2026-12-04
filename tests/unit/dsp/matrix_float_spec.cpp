@@ -18,10 +18,13 @@
 // The float mod matrix's compiler and evaluator: the one rule in each param's space, depth cables, scopes, clamps,
 // uncabled params untouched, and every refusal.
 
+#include "dsp/core/pack_f32.h"
 #include "synth/matrix_float/compiler.h"
 #include "synth/matrix_float/evaluator.h"
 
 #include <array>
+#include <bit>
+#include <cmath>
 #include <cppspec.hpp>
 #include <cstdint>
 #include <vector>
@@ -237,6 +240,63 @@ describe matrix_float_spec_body("float mod matrix", ${
 		const std::vector<Cable> two{{.source = Source::ENV_2, .target = 0x11A, .slot = 1}};
 		std::ignore = mf::compile(two, dests, kLfoScopes, q);
 		expect(static_cast<int>(q.gain_envs)).to_equal(2);
+	});
+
+	it("evaluates four parts as four scalar evaluations, bit for bit", _ {
+		using P4 = deluge::dsp::Pack<f32, 4>;
+		const std::array<mf::Destination, 5> dests{{
+		    {.id = kTranspose, .space = {.kind = ModSpace::LINEAR, .min = -48.f, .max = 48.f}, .scope = ModScope::PART},
+		    {.id = kCutoff, .space = {.kind = ModSpace::LOG, .min = 20.f, .max = 20000.f}, .scope = ModScope::PART},
+		    {.id = kLevel, .space = {.kind = ModSpace::LEVEL, .min = 0.f, .max = 1.f}, .scope = ModScope::PART},
+		    {.id = 0x11A, .space = {.kind = ModSpace::SCALE, .min = 0.f, .max = 1.f}, .scope = ModScope::PART, .pool_gain = true},
+		    {.id = kRate, .space = {.kind = ModSpace::LOG, .min = 0.01f, .max = 50.f}, .scope = ModScope::LAYER},
+		}};
+		const std::vector<Cable> cables{
+		    {.source = Source::NOTE, .target = kTranspose, .slot = 0},
+		    {.source = Source::VELOCITY, .target = kCutoff, .slot = 1, .polarity = Polarity::BIPOLAR, .curve = 0.3f},
+		    {.source = Source::MPE_Z, .target = kLevel, .slot = 2, .invert = true},
+		    {.source = Source::VELOCITY, .target = 0x11A, .slot = 3, .curve = 0.5f},
+		    {.source = Source::ENV_1, .target = 0x11A, .slot = 15},
+		    {.source = Source::RANDOM, .to_depth = true, .target = 15, .slot = 4},
+		    {.source = Source::LFO_2, .target = kCutoff, .slot = 5, .polarity = Polarity::UNIPOLAR, .curve = -0.4f},
+		};
+		mf::Program p;
+		expect(static_cast<int>(mf::compile(cables, dests, kLfoScopes, p))).to_equal(0);
+		const std::array<f32, 5> bases{0.f, 1000.f, 0.25f, 1.f, 2.f};
+		std::size_t differ = 0;
+		for (int round = 0; round < 50; ++round) {
+			std::array<f32, 16> depths{};
+			for (std::size_t k = 0; k < 16; ++k) {
+				depths[k] = (static_cast<f32>((round * 7 + static_cast<int>(k) * 3) % 21) / 10.f) - 1.f;
+			}
+			depths[15] = round % 2 == 0 ? 1.f : 0.5f; // the pool's cable at depth 1 and below
+			depths[4] = round % 3 == 0 ? 0.f : 0.2f;  // a part source onto its slot: lanes differ
+			mf::SourcesT<P4> lanes{};
+			std::array<mf::Sources, 4> each{};
+			for (std::size_t k = 0; k < 4; ++k) {
+				for (std::size_t s = 0; s < mf::kSourceCount; ++s) {
+					const f32 v = std::sin(static_cast<f32>((round * 13) + (static_cast<int>(k) * 5) + static_cast<int>(s)));
+					each[k][s] = mf::native_bipolar(static_cast<Source>(s)) ? v : (v * 0.5f) + 0.5f;
+					lanes[s].set(k, each[k][s]);
+				}
+			}
+			std::array<P4, 5> values{};
+			for (std::size_t d = 0; d < 5; ++d) {
+				values[d] = P4{bases[d]};
+			}
+			P4 pooled{};
+			mf::evaluate_lanes<P4>(p, ModScope::PART, lanes, depths, bases, values, &pooled);
+			for (std::size_t k = 0; k < 4; ++k) {
+				std::array<f32, 5> one = bases;
+				f32 pooled_one = 0.f;
+				mf::evaluate(p, ModScope::PART, each[k], depths, bases, one, &pooled_one);
+				for (std::size_t d = 0; d < 5; ++d) {
+					differ += std::bit_cast<uint32_t>(values[d].get(k)) != std::bit_cast<uint32_t>(one[d]) ? 1 : 0;
+				}
+				differ += std::bit_cast<uint32_t>(pooled.get(k)) != std::bit_cast<uint32_t>(pooled_one) ? 1 : 0;
+			}
+		}
+		expect(differ).to_equal(std::size_t{0});
 	});
 
 	it("refuses what it cannot compile", _ {

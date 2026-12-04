@@ -57,16 +57,21 @@ struct Space {
 		return v;
 	}
 	/// @brief @p m out of the space, clamped to the range.
-	[[nodiscard]] f32 to_value(f32 m) const {
+	[[nodiscard]] f32 to_value(f32 m) const { return to_value_lanes(m); }
+
+	/// @brief @p m out of the space, clamped to the range, in each lane of @p V: what to_value computes, lane by lane.
+	template <class V>
+	[[nodiscard]] V to_value_lanes(V m) const {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-		f32 v = m;
+		using dsp::select;
+		V v = m;
 		if (kind == ModSpace::LOG) {
 			v = exp2(m);
 		}
 		else if (kind == ModSpace::LEVEL) {
-			v = m > 0.f ? m * m : 0.f;
+			v = select(m > V{0.f}, m * m, V{0.f});
 		}
-		return std::clamp(v, min, max);
+		return clamp_lanes(v, min, max);
 	}
 	/// @brief The range's width in the space: what a depth of 1 sweeps.
 	[[nodiscard]] f32 span() const {
@@ -160,26 +165,40 @@ struct Cable {
 
 /// @brief @p x, a source's value (bipolar when @p bipolar), as @p cable reads it: polarity, then invert, then the
 /// curve, sign(x)·|x|^(4^curve).
-[[nodiscard]] inline f32 shape(f32 x, bool bipolar, Polarity polarity, bool invert, f32 exponent) {
+
+/// @brief shape() in each lane of @p V: polarity, invert and a square in V; any other curve lane by lane.
+template <class V>
+[[nodiscard]] inline V shape_lanes(V x, bool bipolar, Polarity polarity, bool invert, f32 exponent) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
+	using dsp::select;
 	if (polarity == Polarity::BIPOLAR && !bipolar) {
-		x = (2.f * x) - 1.f;
+		x = (V{2.f} * x) - V{1.f};
 		bipolar = true;
 	}
 	else if (polarity == Polarity::UNIPOLAR && bipolar) {
-		x = (x + 1.f) * 0.5f;
+		x = (x + V{1.f}) * V{0.5f};
 		bipolar = false;
 	}
 	if (invert) {
-		x = bipolar ? -x : 1.f - x;
+		x = bipolar ? V{-1.f} * x : V{1.f} - x; // −1 · x is −x, signed zero included
 	}
 	if (exponent == 1.f) {
 		return x;
 	}
 	if (exponent == 2.f) { // a square, exactly (velocity's default curve)
-		return x < 0.f ? -(x * x) : x * x;
+		const V square = x * x;
+		return select(x < V{0.f}, V{-1.f} * square, square);
 	}
-	return x < 0.f ? -power(-x, exponent) : power(x, exponent);
+	V out = x;
+	for (std::size_t l = 0; l < lanes::kCount<V>; ++l) {
+		const f32 v = lanes::get(x, l);
+		lanes::set(out, l, v < 0.f ? -power(-v, exponent) : power(v, exponent));
+	}
+	return out;
+}
+
+[[nodiscard]] inline f32 shape(f32 x, bool bipolar, Polarity polarity, bool invert, f32 exponent) {
+	return shape_lanes(x, bipolar, polarity, invert, exponent);
 }
 
 /// @brief A curve amount's exponent: 4^@p curve.

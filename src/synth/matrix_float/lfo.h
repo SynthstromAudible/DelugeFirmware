@@ -74,44 +74,6 @@ struct Clock {
 	bool beat_valid = false; ///< The host gave its beat: without it, no lock.
 };
 
-namespace lanes {
-/// How many lanes a V has: 1 for f32, N for a Pack<f32, N>.
-template <class V>
-inline constexpr std::size_t kCount = 1;
-template <std::size_t N>
-inline constexpr std::size_t kCount<dsp::Pack<f32, N>> = N;
-/// Lane @p l of @p v.
-[[nodiscard]] inline f32 get(f32 v, std::size_t /*l*/) {
-	return v;
-}
-template <std::size_t N>
-[[nodiscard]] inline f32 get(const dsp::Pack<f32, N>& v, std::size_t l) {
-	return v.get(l);
-}
-[[nodiscard]] inline uint32_t get(uint32_t v, std::size_t /*l*/) {
-	return v;
-}
-template <std::size_t N>
-[[nodiscard]] inline uint32_t get(const dsp::fp::U32Pack<N>& v, std::size_t l) {
-	return v.get(l);
-}
-inline void set(uint32_t& v, std::size_t /*l*/, uint32_t x) {
-	v = x;
-}
-template <std::size_t N>
-inline void set(dsp::fp::U32Pack<N>& v, std::size_t l, uint32_t x) {
-	v.set(l, x);
-}
-/// Lane @p l of @p v set to @p x.
-inline void set(f32& v, std::size_t /*l*/, f32 x) {
-	v = x;
-}
-template <std::size_t N>
-inline void set(dsp::Pack<f32, N>& v, std::size_t l, f32 x) {
-	v.set(l, x);
-}
-} // namespace lanes
-
 /// @brief LFOs' states between blocks, one per lane of @p V (f32, or a Pack of a part's or a layer's four): their
 /// shapes are computed for every lane at once; each starts and moves on by itself.
 template <class V>
