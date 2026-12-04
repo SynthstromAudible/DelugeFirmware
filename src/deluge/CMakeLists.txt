@@ -55,6 +55,7 @@ if(DELUGE_DSP_BENCH AND NOT DELUGE_HOST)
     ${CMAKE_CURRENT_LIST_DIR}/bench/analog_drum_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/reverb_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/dx7_cases.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/bench/fm_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/fft_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/mod_matrix_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/envelope_cases.cpp
@@ -184,6 +185,8 @@ if(_dsp_bench_on)
         target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_REVERB=1)
     elseif(DELUGE_DSP_BENCH_CASES STREQUAL "dx7")
         target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_DX7=1)
+    elseif(DELUGE_DSP_BENCH_CASES STREQUAL "fm")
+        target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_FM=1)
     elseif(DELUGE_DSP_BENCH_CASES STREQUAL "fx_chains")
         target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_FX_CHAINS=1)
     elseif(DELUGE_DSP_BENCH_CASES STREQUAL "fft_forward")
@@ -220,7 +223,7 @@ if(_dsp_bench_on)
         target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_ANALOG_DRUM=1)
     elseif(NOT DELUGE_DSP_BENCH_CASES STREQUAL "kernels")
         message(FATAL_ERROR "DELUGE_DSP_BENCH_CASES is kernels, lanes, chain, delay, filters, compressor, mod_fx, granular, stutter, \
-reverb, dx7, fx_chains, fft_forward, fft_inverse, mod_matrix, va_shapes, pitch_shift, float_filters, float_voice, float_warp, float_pool, float_pool_warp, float_instrument, physical, macro, layered_drum or analog_drum, \
+reverb, dx7, fm, fx_chains, fft_forward, fft_inverse, mod_matrix, va_shapes, pitch_shift, float_filters, float_voice, float_warp, float_pool, float_pool_warp, float_instrument, physical, macro, layered_drum or analog_drum, \
 not '${DELUGE_DSP_BENCH_CASES}'")
     endif()
     message(STATUS "DSP bench case list: ${DELUGE_DSP_BENCH_CASES}")

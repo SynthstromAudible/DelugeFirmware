@@ -25,6 +25,7 @@ deluge_specs_driver(bench_specs TREES host arm NEON
     ${CMAKE_CURRENT_LIST_DIR}/pitch_shift_cases_host.cpp
     ${CMAKE_CURRENT_LIST_DIR}/reverb_cases_host.cpp
     ${CMAKE_CURRENT_LIST_DIR}/dx7_cases_host.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/fm_cases_host.cpp
     ${CMAKE_CURRENT_LIST_DIR}/mod_matrix_cases_host.cpp
     ${CMAKE_CURRENT_LIST_DIR}/va_shape_cases_host.cpp
     ${CMAKE_CURRENT_LIST_DIR}/fft_cases_host.cpp
