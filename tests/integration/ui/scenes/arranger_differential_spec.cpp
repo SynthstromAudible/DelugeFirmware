@@ -20,6 +20,8 @@
 #include "gui/waveform/waveform_renderer.h"
 #include "hid/display/oled.h"
 #include "hid/led/pad_leds.h"
+#include "io/midi/cable_types/usb_hosted.h"
+#include "io/midi/midi_device_manager.h"
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
 #include "processing/stem_export/stem_export.h"
@@ -1115,6 +1117,29 @@ void write_presets_once() {
 	}
 }
 
+/// @brief A hosted USB cable a learn takes its device from, registered once with the device manager.
+struct LearnCable final : ::MIDICableUSBHosted {
+	LearnCable() { name = "LEARN"; }
+	void writeToFlash(uint8_t*) override {}
+	char const* getDisplayName() override { return "LEARN"; }
+	void sendMessage(MIDIMessage) override {}
+	void sendSysex(const uint8_t*, int32_t) override {}
+	[[nodiscard]] size_t sendBufferSpace() const override { return 0; }
+
+protected:
+	void writeReferenceAttributesToFile(Serializer&) override {}
+};
+
+LearnCable& learn_cable() {
+	static LearnCable cable;
+	static const bool registered = [] {
+		MIDIDeviceManager::hostedMIDIDevices.push_back(&cable);
+		return true;
+	}();
+	(void)registered;
+	return cable;
+}
+
 } // namespace
 
 // clang-format off
@@ -1485,6 +1510,26 @@ describe arranger_differential("scenes/arranger: the arranger against legacy's f
 			side.feed(diff::Step::press(ButtonId::Session, false), ++at);
 			ar::ShimSide::back_to_arranger(arrangerView);
 		}
+	});
+
+	it("learns a track's input from a note while LEARN and its audition pad are held, the note reaching the learn "
+	   "through the root view", _ {
+		ar::Rig rig;
+		ar::ShimSide side{rig};
+		side.song = ar::SongKind::ARRANGED;
+		side.enter();
+		uint32_t at = diff::kFirstFrameMs;
+		(void)side.frame(at);
+		const auto learned = [] { return deluge::gui::shell_host::arrangement_rows().tracks()[0].input_learned; };
+		expect(learned()).to_be_false("nothing learned yet");
+		side.feed(diff::Step::press(ButtonId::Learn, true), ++at);
+		side.feed(diff::Step::pad(kAudition, 0, true), ++at);
+		(void)side.frame(at += 100);
+		expect(arrangerView.noteOnReceivedForMidiLearn(learn_cable(), 1, 60, 100)).to_be_true("the learn took it");
+		expect(learned()).to_be_true("the synth's input learned");
+		side.feed(diff::Step::pad(kAudition, 0, false), ++at);
+		side.feed(diff::Step::press(ButtonId::Learn, false), ++at);
+		(void)side.frame(at += 100);
 	});
 
 	it("draws the render a UI's closing brings after a track changed under that UI", _ {

@@ -420,6 +420,31 @@ public:
 	void midiLearnFlash() override { ShellRuntime::armTickSoon(); }
 	/// @}
 
+	/// @name MIDI learn: each offer goes to the input chain (the scene, then the services, the song view's learn among
+	///       them), as the guest's does, and to legacy's own learn when nothing there takes it.
+	/// @{
+	bool noteOnReceivedForMidiLearn(MIDICable& cable, int32_t channelOrZone, int32_t note, int32_t velocity) override {
+		using Kind = deluge::ui::shell::UiEvent::Kind;
+		return runtime_().route_midi_learn(Kind::MidiNoteOn, cable, channelOrZone, note, velocity)
+		       || RootUI::noteOnReceivedForMidiLearn(cable, channelOrZone, note, velocity);
+	}
+	bool pcReceivedForMidiLearn(MIDICable& cable, int32_t channel, int32_t program) override {
+		using Kind = deluge::ui::shell::UiEvent::Kind;
+		return runtime_().route_midi_learn(Kind::MidiProgramChange, cable, channel, program, 0)
+		       || RootUI::pcReceivedForMidiLearn(cable, channel, program);
+	}
+	bool ccReceivedForMidiLearn(MIDICable& cable, int32_t channelOrZone, int32_t cc, int32_t value) override {
+		using Kind = deluge::ui::shell::UiEvent::Kind;
+		return runtime_().route_midi_learn(Kind::MidiCc, cable, channelOrZone, cc, value)
+		       || RootUI::ccReceivedForMidiLearn(cable, channelOrZone, cc, value);
+	}
+	bool pitchBendReceivedForMidiLearn(MIDICable& cable, int32_t channel, uint8_t data1, uint8_t data2) override {
+		using Kind = deluge::ui::shell::UiEvent::Kind;
+		return runtime_().route_midi_learn(Kind::MidiPitchBend, cable, channel, data1, data2)
+		       || RootUI::pitchBendReceivedForMidiLearn(cable, channel, data1, data2);
+	}
+	/// @}
+
 	void renderOLED(deluge::hid::display::oled_canvas::Canvas& canvas) override {
 		// Legacy's whole-screen render (`renderUIsForOled`: a UI over the view closed, a popup ended, a mod encoder's
 		// push): a scene whose legacy view drew its own screen afresh there is told, and redraws on the next frame.

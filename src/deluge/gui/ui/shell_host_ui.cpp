@@ -38,7 +38,6 @@
 #include "hid/encoder_input.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
-#include "io/midi/device_registry.h"
 #include "libdeluge/scheduler.h" // getSystemTime()
 #include "model/settings/runtime_feature_settings.h"
 #include "processing/engines/audio_engine.h" // audioSampleTimer
@@ -1354,41 +1353,27 @@ void ShellHostUI::closeGuest() {
 // See `@par MIDI learn` on the class. Each offer goes to the guest's chain -- the input-top scene, then the song view's
 // learn -- and, when nothing there uses it, to the base answer, which is legacy's own learn mode reaching `View`.
 
-namespace {
-
-/// @brief A MIDI learn offer as the shell's event.
-deluge::ui::shell::UiEvent midi_event(deluge::ui::shell::UiEvent::Kind kind, MIDICable& cable, int32_t channel,
-                                      int32_t data1, int32_t data2) {
-	return deluge::ui::shell::UiEvent{.kind = kind,
-	                                  .channel = static_cast<uint8_t>(channel),
-	                                  .data1 = static_cast<uint8_t>(data1),
-	                                  .data2 = static_cast<uint8_t>(data2),
-	                                  .device = deluge::midi::id_of(cable)};
-}
-
-} // namespace
-
 bool ShellHostUI::noteOnReceivedForMidiLearn(MIDICable& cable, int32_t channelOrZone, int32_t note, int32_t velocity) {
 	using Kind = deluge::ui::shell::UiEvent::Kind;
-	return shell().route_midi(midi_event(Kind::MidiNoteOn, cable, channelOrZone, note, velocity), nowMs())
+	return runtime_.route_midi_learn(Kind::MidiNoteOn, cable, channelOrZone, note, velocity)
 	       || UI::noteOnReceivedForMidiLearn(cable, channelOrZone, note, velocity);
 }
 
 bool ShellHostUI::pcReceivedForMidiLearn(MIDICable& cable, int32_t channel, int32_t program) {
 	using Kind = deluge::ui::shell::UiEvent::Kind;
-	return shell().route_midi(midi_event(Kind::MidiProgramChange, cable, channel, program, 0), nowMs())
+	return runtime_.route_midi_learn(Kind::MidiProgramChange, cable, channel, program, 0)
 	       || UI::pcReceivedForMidiLearn(cable, channel, program);
 }
 
 bool ShellHostUI::ccReceivedForMidiLearn(MIDICable& cable, int32_t channelOrZone, int32_t cc, int32_t value) {
 	using Kind = deluge::ui::shell::UiEvent::Kind;
-	return shell().route_midi(midi_event(Kind::MidiCc, cable, channelOrZone, cc, value), nowMs())
+	return runtime_.route_midi_learn(Kind::MidiCc, cable, channelOrZone, cc, value)
 	       || UI::ccReceivedForMidiLearn(cable, channelOrZone, cc, value);
 }
 
 bool ShellHostUI::pitchBendReceivedForMidiLearn(MIDICable& cable, int32_t channel, uint8_t data1, uint8_t data2) {
 	using Kind = deluge::ui::shell::UiEvent::Kind;
-	return shell().route_midi(midi_event(Kind::MidiPitchBend, cable, channel, data1, data2), nowMs())
+	return runtime_.route_midi_learn(Kind::MidiPitchBend, cable, channel, data1, data2)
 	       || UI::pitchBendReceivedForMidiLearn(cable, channel, data1, data2);
 }
 

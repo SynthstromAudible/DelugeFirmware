@@ -29,6 +29,7 @@
 
 #include <cstdint>
 
+class MIDICable;
 class UI;
 
 namespace deluge::gui::ui {
@@ -137,6 +138,14 @@ public:
 	///        Legacy keeps the two apart, and so does the shell (`UiContext::acceleration_clock_ms`).
 	/// @return Milliseconds since the scheduler started; 0 before it has.
 	[[nodiscard]] static uint32_t accelerationClockMs();
+
+	/// @brief A MIDI learn offer (a note-on, CC, program change or pitch bend on @p cable) as the shell's event, routed
+	///        through the input chain: the input-top scene, then the services, the song view's learn among them.
+	/// @param channel The channel or MPE zone. @param data1 The note, CC, program or bend's low byte. @param data2 The
+	///        velocity, value or bend's high byte (0 for a program change).
+	/// @return Whether a scene or service took it; when none did, the caller's own learn answers it.
+	bool route_midi_learn(deluge::ui::shell::UiEvent::Kind kind, MIDICable& cable, int32_t channel, int32_t data1,
+	                      int32_t data2);
 
 	/// @brief Run one shell tick for @p owner: the screensaver's legacy-side inhibitors, the acceleration clock, the
 	///        notice queue while @p owner is the current UI, then `Shell::tick`.
