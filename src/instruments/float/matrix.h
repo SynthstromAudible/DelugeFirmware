@@ -314,6 +314,15 @@ template <class Layer>
 [[nodiscard]] mf::CompileError compile_slots(const Layer& layer, std::span<const SlotParams> chain, mf::Program& out) {
 	const SlotDestinations d{chain};
 	const SplitCables<Layer> split{layer};
+	// One depth slot, one cable, as within one program: the split must not let a part cable and a slot cable share one
+	for (std::size_t s = 0; s < split.slot_count; ++s) {
+		for (std::size_t p = 0; p < split.part_count; ++p) {
+			if (split.slot[s].slot == split.part[p].slot) {
+				out = {};
+				return mf::CompileError::SLOT_TWICE;
+			}
+		}
+	}
 	return mf::compile({split.slot.data(), split.slot_count}, d.view(), scopes_of(layer), out);
 }
 

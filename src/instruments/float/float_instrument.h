@@ -24,6 +24,7 @@
 #include "instruments/float/generation.h"
 #include "instruments/float/matrix.h"
 #include "instruments/float/notes.h"
+#include "instruments/float/slot_edits.h"
 #include "instruments/float/state.h"
 #include "plugin/clap/effect_host.h"
 #include "plugin/instrument.h"
@@ -32,6 +33,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -91,7 +93,8 @@ public:
 	FloatInstrument& operator=(const FloatInstrument&) = delete;
 	FloatInstrument(FloatInstrument&&) = delete;
 	FloatInstrument& operator=(FloatInstrument&&) = delete;
-	~FloatInstrument() = default;
+	/// @brief Deactivates first when still active, so its slots go before the host they free their memory through.
+	~FloatInstrument() { deactivate(); }
 
 	/// @return A param's value as last set (interaction tier).
 	[[nodiscard]] float value(plugin::ParamId id) const {
@@ -104,9 +107,17 @@ public:
 			return shown_own_[layer][local - kLevelParam].load(std::memory_order_relaxed);
 		}
 		if (slot_param(local)) {
+			// By the slot's id, as the values are kept: right between a reorder and the block that takes it
+			const auto slot_id = static_cast<effects::SlotId>((local - kSlotParam) / kSlotParamStride);
+			for (std::size_t k = 0; k < effects::kMaxSlots; ++k) {
+				if (shown_slot_id_[layer][k].load(std::memory_order_relaxed) == slot_id) {
+					return shown_slot_[layer][k][(local - kSlotParam) % kSlotParamStride].load(
+					    std::memory_order_relaxed);
+				}
+			}
 			const std::optional<SlotParamAt> at = find_slot_param(state_.layers[layer].slots, local);
-			return at ? shown_slot_[layer][at->position][(local - kSlotParam) % kSlotParamStride].load(
-			                std::memory_order_relaxed)
+			return at ? effects::kinds::kind_params(state_.layers[layer].slots.slots[at->position].kind)[at->param]
+			                .default_value
 			          : 0.f;
 		}
 		return local < kMaxRowParams ? shown_[layer][local].load(std::memory_order_relaxed) : 0.f;
@@ -167,10 +178,11 @@ public:
 	}
 
 	/// @return false (the state unchanged) when the memory the state needs is not there.
-	/// @details A slot whose kind changed (or that is gone) loses the cables onto its params; its params start at its
-	/// new kind's defaults.
+	/// @details A cable onto a slot param the state's own slots do not have is dropped. A slot whose kind changed
+	/// starts at its new kind's defaults; the edit that changes a kind (with_slot_kind) drops the cables onto the old
+	/// one.
 	bool set_state(const State& next) {
-		const State state = without_stale_slot_cables(next, state_);
+		const State state = without_unresolved_slot_cables(next);
 		// Cables the matrix refuses are refused before anything changes: the state, a pending generation, memory
 		if (!matrix_takes<Rows...>(state)) {
 			return false;
@@ -196,11 +208,13 @@ public:
 		}
 		const int slot = free_generation();
 		if (slot < 0) {
+			publish(state_); // the state kept, an undone one's no longer
 			return false;
 		}
 		Gen& g = gens_[static_cast<std::size_t>(slot)];
 		Gen* from = latest_ >= 0 ? &gens_[static_cast<std::size_t>(latest_)] : nullptr;
 		if (!g.build(state, from, latest_, *host_, &slot_host_)) {
+			publish(state_);
 			return false;
 		}
 		g.phase.store(Phase::BUILT, std::memory_order_relaxed);
@@ -361,7 +375,14 @@ private:
 	struct SlotTable {
 		std::array<effects::SlotId, effects::kMaxSlots> ids{};
 		std::array<uint32_t, effects::kMaxSlots> kinds{};
+		std::array<std::span<const plugin::FloatParam>, effects::kMaxSlots> params{}; ///< Each kind's, looked up once.
 		std::size_t count = 0;
+	};
+	/// A slot param's value that came while a new generation waited (or for a slot the playing one lacks): applied
+	/// again once the new generation takes over, against its slots.
+	struct HeldSlotValue {
+		uint32_t id = 0; ///< The param's id, its layer's included.
+		float value = 0.f;
 	};
 
 	/// Every layer's values at its row's defaults (the first row's before a state names one), level 1, pan 0.
@@ -425,6 +446,7 @@ private:
 		for (std::size_t l = 0; l < kMaxLayers; ++l) {
 			remap_slots(l, g.state.layers[l].slots);
 		}
+		replay_held_slot_values();
 	}
 
 	/// The kind word of slot kind @p kind: equal words, the same kind.
@@ -439,6 +461,7 @@ private:
 	/// new position), a new or changed one takes its kind's defaults (the tier that owns the values).
 	void remap_slots(std::size_t l, const effects::ChainState& chain) {
 		LayerValues::SlotValues next{};
+		LayerValues::SlotValues next_mod{};
 		SlotTable table;
 		const std::size_t count = std::min<std::size_t>(chain.count, effects::kMaxSlots);
 		for (std::size_t k = 0; k < count; ++k) {
@@ -446,15 +469,17 @@ private:
 			const uint32_t word = kind_word(slot.kind);
 			table.ids[k] = slot.id;
 			table.kinds[k] = word;
+			const std::span<const plugin::FloatParam> params = effects::kinds::kind_params(slot.kind);
+			table.params[k] = params;
 			bool kept = false;
 			for (std::size_t j = 0; j < slot_table_[l].count; ++j) {
 				if (slot_table_[l].ids[j] == slot.id && slot_table_[l].kinds[j] == word) {
 					next[k] = values_.slot[l][j];
+					next_mod[k] = values_.slot_mod[l][j]; // a host's modulation stays with its slot
 					kept = true;
 				}
 			}
 			if (!kept) {
-				const std::span<const plugin::FloatParam> params = effects::kinds::kind_params(slot.kind);
 				for (std::size_t i = 0; i < params.size(); ++i) {
 					if (const std::optional<uint32_t> index = slot_index(params[i], i)) {
 						next[k][*index] = params[i].default_value;
@@ -464,8 +489,9 @@ private:
 		}
 		table.count = count;
 		values_.slot[l] = next;
-		values_.slot_mod[l] = {};
+		values_.slot_mod[l] = next_mod;
 		for (std::size_t k = 0; k < effects::kMaxSlots; ++k) {
+			shown_slot_id_[l][k].store(k < count ? table.ids[k] : effects::SlotId{0}, std::memory_order_relaxed);
 			for (std::size_t i = 0; i < kSlotParamStride; ++i) {
 				shown_slot_[l][k][i].store(next[k][i], std::memory_order_relaxed);
 			}
@@ -473,56 +499,70 @@ private:
 		slot_table_[l] = table;
 	}
 
-	/// Whether slot param @p local of a layer whose slots are @p now (and were @p was) lost its slot: the slot is gone,
-	/// its kind has no such param, or its kind changed.
-	[[nodiscard]] static bool stale_slot_target(const effects::ChainState& now, const effects::ChainState& was,
-	                                            uint32_t local) {
-		if (!find_slot_param(now, local)) {
-			return true; // no slot with that id, or no such param in its kind
-		}
-		const uint32_t id = (local - kSlotParam) / kSlotParamStride;
-		const auto kind_of = [id](const effects::ChainState& chain) -> const std::string* {
-			for (std::size_t k = 0; k < std::min<std::size_t>(chain.count, effects::kMaxSlots); ++k) {
-				if (chain.slots[k].id == id) {
-					return &chain.slots[k].kind;
-				}
-			}
-			return nullptr;
-		};
-		const std::string* old = kind_of(was);
-		return old != nullptr && *old != *kind_of(now);
-	}
-
-	/// @p next without the cables onto a slot that is gone or whose kind changed since @p was (and the depth cables
-	/// onto those cables' slots).
-	[[nodiscard]] static State without_stale_slot_cables(const State& next, const State& was) {
+	/// @p next without the cables onto a slot param its own slots do not have (a slot gone, or a kind without that
+	/// param), and the depth cables onto those cables' depth slots that no cable left uses.
+	[[nodiscard]] static State without_unresolved_slot_cables(const State& next) {
 		State out = next;
 		for (std::size_t l = 0; l < kMaxLayers; ++l) {
 			auto& layer = out.layers[l];
+			std::array<bool, mf::kDepthSlots> freed{};
 			std::array<mf::Cable, mf::kMaxCables> kept{};
 			std::size_t count = 0;
-			std::array<bool, mf::kDepthSlots> slot_used{};
 			for (std::size_t c = 0; c < layer.cable_count; ++c) {
 				const mf::Cable& cable = layer.cables[c];
-				const bool param_cable = !cable.to_depth;
-				if (param_cable && slot_param(cable.target)
-				    && stale_slot_target(layer.slots, was.layers[l].slots, cable.target)) {
+				if (!cable.to_depth && slot_param(cable.target) && !find_slot_param(layer.slots, cable.target)) {
+					if (cable.slot < freed.size()) {
+						freed[cable.slot] = true;
+					}
 					continue;
 				}
 				kept[count++] = cable;
-				if (param_cable && cable.slot < slot_used.size()) {
-					slot_used[cable.slot] = true;
+			}
+			for (std::size_t c = 0; c < count; ++c) {
+				if (!kept[c].to_depth && kept[c].slot < freed.size()) {
+					freed[kept[c].slot] = false; // still used
 				}
 			}
 			layer.cable_count = 0;
 			for (std::size_t c = 0; c < count; ++c) {
-				const bool orphan = kept[c].to_depth && kept[c].target < slot_used.size() && !slot_used[kept[c].target];
-				if (!orphan) { // a depth cable whose cable is gone goes too
+				const bool orphaned_here = kept[c].to_depth && kept[c].target < freed.size() && freed[kept[c].target];
+				if (!orphaned_here) {
 					layer.cables[layer.cable_count++] = kept[c];
 				}
 			}
 		}
 		return out;
+	}
+
+	/// The audio tier, at the block a new generation takes over: the slot values held for it land on its slots.
+	void replay_held_slot_values() {
+		for (std::size_t h = 0; h < held_count_; ++h) {
+			set_slot_value(held_[h].id >> kLayerShift, held_[h].id & ((1U << kLayerShift) - 1), held_[h].value);
+		}
+		held_count_ = 0;
+	}
+
+	/// Slot param @p local of layer @p layer set to @p value, against the slots the values follow; false when they have
+	/// no such param.
+	bool set_slot_value(uint32_t layer, uint32_t local, float value) {
+		const SlotTable& table = slot_table_[layer];
+		const auto id = static_cast<effects::SlotId>((local - kSlotParam) / kSlotParamStride);
+		const uint32_t index = (local - kSlotParam) % kSlotParamStride;
+		for (std::size_t k = 0; k < table.count; ++k) {
+			if (table.ids[k] != id) {
+				continue;
+			}
+			for (std::size_t i = 0; i < table.params[k].size(); ++i) {
+				const plugin::FloatParam& p = table.params[k][i];
+				if (slot_index(p, i) == index) {
+					const float v = std::clamp(value, p.min, p.max);
+					values_.slot[layer][k][index] = v;
+					shown_slot_[layer][k][index].store(v, std::memory_order_relaxed);
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 
 	/// The published params for @p state: the first row's and the layer's own, then every layer's slot params.
@@ -648,8 +688,8 @@ private:
 	void on(const plugin::ParamValue& e, uint32_t /*offset*/) {
 		const uint32_t layer = e.id.value >> kLayerShift;
 		const uint32_t local = e.id.value & ((1U << kLayerShift) - 1);
-		if (layer >= kMaxLayers) {
-			return;
+		if (layer >= kMaxLayers || std::isnan(e.value)) {
+			return; // a value that is not a number changes nothing
 		}
 		if (layer_param(local)) {
 			const plugin::FloatParam& p = kLayerParams[local - kLevelParam];
@@ -659,13 +699,13 @@ private:
 			return;
 		}
 		if (slot_param(local)) {
-			const effects::ChainState& chain = playing_slots(layer);
-			if (const std::optional<SlotParamAt> at = find_slot_param(chain, local)) {
-				const plugin::FloatParam& p = effects::kinds::kind_params(chain.slots[at->position].kind)[at->param];
-				const float v = std::clamp(e.value, p.min, p.max);
-				const uint32_t index = (local - kSlotParam) % kSlotParamStride;
-				values_.slot[layer][at->position][index] = v;
-				shown_slot_[layer][at->position][index].store(v, std::memory_order_relaxed);
+			const bool landed = set_slot_value(layer, local, e.value);
+			// A value for a state handed over and not yet taken (a load's values come in a block of 0 frames before the
+			// block that takes it), or for a slot the playing chain lacks, is held for the take-over
+			if ((current_ >= 0 && pending_.load(std::memory_order_acquire) >= 0) || !landed) {
+				if (held_count_ < held_.size()) {
+					held_[held_count_++] = {.id = e.id.value, .value = e.value};
+				}
 			}
 			return;
 		}
@@ -691,8 +731,12 @@ private:
 			values_.own_mod[layer][local - kLevelParam] = e.amount;
 		}
 		else if (slot_param(local)) {
-			if (const std::optional<SlotParamAt> at = find_slot_param(playing_slots(layer), local)) {
-				values_.slot_mod[layer][at->position][(local - kSlotParam) % kSlotParamStride] = e.amount;
+			const SlotTable& table = slot_table_[layer];
+			const auto id = static_cast<effects::SlotId>((local - kSlotParam) / kSlotParamStride);
+			for (std::size_t k = 0; k < table.count; ++k) {
+				if (table.ids[k] == id) {
+					values_.slot_mod[layer][k][(local - kSlotParam) % kSlotParamStride] = e.amount;
+				}
 			}
 		}
 		else if (local < kMaxRowParams) {
@@ -758,12 +802,6 @@ private:
 		});
 	}
 
-	/// The slots of layer @p layer as the values are kept: the playing generation's, or the state's before one plays.
-	[[nodiscard]] const effects::ChainState& playing_slots(uint32_t layer) const {
-		return current_ >= 0 ? gens_[static_cast<std::size_t>(current_)].state.layers[layer].slots
-		                     : state_.layers[layer].slots;
-	}
-
 	/// Renders a block: the playing generation's layers, then the fading one's. A layer with a chain renders into the
 	/// layer buffer (with its fading predecessor's voices), runs the chain over it (crossfading from the replaced chain
 	/// on the block a new one takes over) and adds it to @p out; a layer without one renders straight into @p out.
@@ -776,12 +814,14 @@ private:
 			LayerRun<Rows...>& run = g->layers[l];
 			run.rebuild_if_dirty(g->state.layers[l], values_.row[l], context_);
 			effects::SlotChain* chain = g->chains[l] ? &*g->chains[l] : nullptr;
-			if (chain == nullptr) {
+			// The block a generation without a chain here replaces one with: the old chain fades out over it
+			const bool fading_out = chain == nullptr && swapped_ && f != nullptr && l < f->layer_count && f->chains[l];
+			if (chain == nullptr && !fading_out) {
 				run.render(n, values_, l, context_, notes_, clock_, out.left, out.right);
 				retire_voices(run);
 				continue;
 			}
-			fading_done[l] = render_chained(*g, f, l, *chain, n, out);
+			fading_done[l] = render_chained(*g, f, l, chain, n, out);
 		}
 		for (std::size_t l = 0; f != nullptr && l < f->layer_count; ++l) {
 			LayerRun<Rows...>& run = f->layers[l];
@@ -806,11 +846,11 @@ private:
 		}
 	}
 
-	/// Layer @p l of @p g through its @p chain: its voices (and its fading predecessor's in @p f) into the layer
-	/// buffer, the chain over it (crossfading from @p f's chain on the block @p g took over) and the buffer into @p
-	/// out.
+	/// Layer @p l of @p g through its @p chain (null: none, on the block its predecessor's fades out): its voices (and
+	/// its fading predecessor's in @p f) into the layer buffer, the chain over it (on the block @p g took over,
+	/// crossfading from @p f's chain, or from the dry layer, to it, or to the dry layer) and the buffer into @p out.
 	/// @return Whether @p f's layer was rendered here.
-	bool render_chained(Gen& g, Gen* f, std::size_t l, effects::SlotChain& chain, uint32_t n, plugin::ProcessOut& out) {
+	bool render_chained(Gen& g, Gen* f, std::size_t l, effects::SlotChain* chain, uint32_t n, plugin::ProcessOut& out) {
 		const std::span<float> left{layer_left_.data(), n};
 		const std::span<float> right{layer_right_.data(), n};
 		std::ranges::fill(left, 0.f);
@@ -824,11 +864,12 @@ private:
 			f->layers[l].rebuild_if_dirty(f->state.layers[l], values_.row[l], context_);
 			f->layers[l].render(n, values_, l, context_, notes_, clock_, left, right);
 		}
-		const std::span<const effects::SlotEvents> events = slot_events(g, l);
+		const std::span<const effects::SlotEvents> events =
+		    chain != nullptr ? slot_events(g, l) : std::span<const effects::SlotEvents>{};
 		effects::SlotChain* old = swapped_ && predecessor && f->chains[l] ? &*f->chains[l] : nullptr;
-		chain_status_[l] = old != nullptr && chain.changed()
-		                       ? effects::crossfade(old, &chain, left, right, transport_, events)
-		                       : chain.process(left, right, transport_, events);
+		const bool swap = swapped_ && f != nullptr && (chain == nullptr || chain->changed());
+		chain_status_[l] = swap ? effects::crossfade(old, chain, left, right, transport_, events)
+		                        : chain->process(left, right, transport_, events);
 		add_layer(out, n);
 		return fading_here;
 	}
@@ -901,8 +942,12 @@ private:
 	plugin::NoteEnds<64>* ends_ = nullptr; ///< This block's NoteEnds, while it renders.
 	Published published_{};                ///< params(): the state last set's (interaction tier).
 	std::array<std::array<std::array<std::atomic<float>, kSlotParamStride>, effects::kMaxSlots>, kMaxLayers>
-	    shown_slot_{};                                       ///< The slots' values, by position, for value().
-	std::array<SlotTable, kMaxLayers> slot_table_{};         ///< The slots the values follow.
+	    shown_slot_{}; ///< The slots' values, by position, for value().
+	std::array<SlotTable, kMaxLayers> slot_table_{};
+	/// Each position's slot id for value() (0: none), as the values follow them.
+	std::array<std::array<std::atomic<effects::SlotId>, effects::kMaxSlots>, kMaxLayers> shown_slot_id_{};
+	std::array<HeldSlotValue, 256> held_{};                  ///< Slot values held for the next take-over (audio tier).
+	std::size_t held_count_ = 0;                             ///< The slots the values follow.
 	std::optional<plugin::clap::EffectHost<H>> effect_host_; ///< The slots' host while active.
 	SlotHost slot_host_{};                                   ///< What generations build chains with.
 	plugin::Transport transport_{};                          ///< This block's, as the chains take it.

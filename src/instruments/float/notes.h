@@ -124,7 +124,8 @@ public:
 	}
 
 	/// @return The pitch of the lowest key held in layer @p layer, with its tuning, in semitones; while none is held,
-	/// the lowest as the last key lifted (middle C before any).
+	/// the lowest as the last key lifted (middle C before any). A held key whose layer voice was stolen no longer
+	/// counts there: it plays nothing in the layer.
 	[[nodiscard]] float lowest_held(std::size_t layer) const {
 		const std::optional<float> held = lowest_in(layer);
 		return held ? *held : lowest_[layer];

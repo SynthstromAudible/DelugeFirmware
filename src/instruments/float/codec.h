@@ -85,6 +85,8 @@ namespace detail {
 		return false;
 	}
 	effects::ChainState read;
+	// The next id as an order: 1 to 255, then 256 for spent (next_id 0)
+	uint32_t next = 1;
 	for (const serialization::Value& v : value.items()) {
 		const auto id = serialization::int_of(v.find("id"));
 		const std::string* kind = serialization::text_of(v.find("kind"));
@@ -97,9 +99,11 @@ namespace detail {
 		if (const serialization::Value* state = v.find("state")) {
 			s.state = *state;
 		}
-		read.next_id = static_cast<effects::SlotId>(std::max<int32_t>(read.next_id, std::min<int32_t>(*id + 1, 255)));
+		next = std::max(next, static_cast<uint32_t>(*id) + 1);
 	}
-	read.next_id = std::max(read.next_id, chain.next_id);
+	const uint32_t stored = chain.next_id == 0 ? 256 : chain.next_id; // as read from nextSlotId
+	next = std::max(next, stored);
+	read.next_id = next > 255 ? effects::SlotId{0} : static_cast<effects::SlotId>(next);
 	chain = std::move(read);
 	return true;
 }
@@ -133,10 +137,9 @@ template <class... Rows>
 		v.set("wavetables", std::move(tables));
 		v.set("lfos", encode_lfos(layer));
 		v.set("envelopes", encode_envelopes(layer));
-		if (layer.slots.count > 0) {
-			v.set("slots", detail::encode_slots(layer.slots));
-			v.set("nextSlotId", serialization::Value::makeNumber(layer.slots.next_id));
-		}
+		// Always written, so a layer without slots empties one it is read over
+		v.set("slots", detail::encode_slots(layer.slots));
+		v.set("nextSlotId", serialization::Value::makeNumber(layer.slots.next_id));
 		layers.append(std::move(v));
 	}
 	out.set("layers", std::move(layers));
@@ -195,9 +198,9 @@ template <class... Rows, class Layer>
 	}
 	// The slots before the cables: a slot cable names its slot's param
 	if (const serialization::Value* slots = v.find("slots"); slots != nullptr) {
-		if (const auto next = serialization::int_of(v.find("nextSlotId"))) {
-			layer.slots.next_id = static_cast<effects::SlotId>(std::clamp<int32_t>(*next, 1, 255));
-		}
+		// The file's next id (0: spent), or 1 when it gives none; decode_slots raises it past every slot's id
+		const auto next = serialization::int_of(v.find("nextSlotId"));
+		layer.slots.next_id = static_cast<effects::SlotId>(next ? std::clamp<int32_t>(*next, 0, 255) : 1);
 		if (!detail::decode_slots(*slots, layer.slots)) {
 			return false;
 		}

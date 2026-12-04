@@ -46,7 +46,7 @@ struct SlotState {
 struct ChainState {
 	std::array<SlotState, kMaxSlots> slots{}; ///< The first count, in processing order.
 	uint8_t count = 0;
-	SlotId next_id = 1; ///< The id the next new slot takes.
+	SlotId next_id = 1; ///< The id the next new slot takes; 0 once 255 has been given (ids are never reused).
 	bool operator==(const ChainState&) const = default;
 };
 
