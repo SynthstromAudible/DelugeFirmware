@@ -165,24 +165,6 @@ describe note_edits("the note Edits and their inverses", ${
 		expect(rows_at(f, 62)).to_equal(std::size_t{1});
 	});
 
-	it("records no note snapshot of the engine's own while an Edit applies", _ {
-		spec::SongFixture f = spec::make_synth_song();
-		spec::add_note(f.clip, 60, 0, 12);
-		actionLogger.deleteAllLogs();
-		setRootUILowLevel(&instrumentClipView); // a step opens only under a root view, as on the device
-		Action* step = actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::NOT_ALLOWED);
-		expect(step).not_().to_be_null();
-		NoteRow* row = f.clip->getNoteRowForYNote(60);
-		if (step == nullptr || row == nullptr) {
-			return;
-		}
-		{
-			deluge::edits::NoteRecordsByEdit quiet;
-			(void)step->recordNoteArrayChangeDefinitely(f.clip, f.clip->getNoteRowId(row, 0), &row->notes, false);
-		}
-		expect(step->firstConsequence).to_be_null();
-		actionLogger.deleteAllLogs();
-	});
 	it("sets several rows' notes and back, making a gone row again at its y under its id", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		spec::add_note(f.clip, 60, 0, 12);
@@ -588,6 +570,7 @@ describe note_edits("the note Edits and their inverses", ${
 		spec::add_note(f.clip, 60, 48, 12);
 		const NoteRowAddress row = row_address(f, 60);
 		Context ctx{*f.song, f.song->project};
+		setRootUILowLevel(&instrumentClipView); // a step opens only under a root view, as on the device
 		Action* step = actionLogger.getNewAction(ActionType::RECORD, ActionAddition::NOT_ALLOWED);
 		ctx.step = step;
 		deluge::edits::RecordNoteOn on{row, 0, 90, false};

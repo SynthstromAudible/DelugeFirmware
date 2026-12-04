@@ -108,7 +108,6 @@ std::expected<Inverse, Error> PlaceNote::apply(Context& ctx) {
 	const auto* instrument = static_cast<const Instrument*>(clip->output);
 	const uint8_t velocity = velocity_.value_or(instrument->defaultVelocity);
 	const int32_t wrap = static_cast<int32_t>(clip->getWrapEditLevel());
-	NoteRecordsByEdit quiet; // the snapshot restores the notes; the MPE cleared records into the step
 	if (square.kind == SquareKind::TAIL_CUT) {
 		// A row with no tails: the note before ends where this one starts
 		Note* cut = row.notes.tryGet(row.notes.firstAtOrAfter(square.first));
@@ -167,7 +166,6 @@ std::expected<Inverse, Error> RemoveNotes::apply(Context& ctx) {
 	const auto wrap = target->clip->getWrapEditLevel();
 	const auto start = static_cast<int32_t>(notes_.pos);
 	const int32_t width = notes_.length > 0 ? static_cast<int32_t>(notes_.length) : 1; // a single note: its start
-	NoteRecordsByEdit quiet; // the snapshot restores the notes; their MPE's deletion records into the step
 	target->row->clearArea(start, width, stack, ctx.step, wrap);
 	target->row->clearMPEUpUntilNextNote(stack, start, static_cast<int32_t>(wrap), true);
 	return inverse;
@@ -204,7 +202,6 @@ std::expected<Inverse, Error> SetNoteLength::apply(Context& ctx) {
 		area_start = pos_ + new_length;
 		area_width = old_length - new_length;
 	}
-	NoteRecordsByEdit quiet;
 	row.clearArea(area_start, area_width, stack, ctx.step, target->clip->getWrapEditLevel(), longer);
 	length_set_ = new_length;
 	return inverse;

@@ -36,7 +36,6 @@
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
 #include "model/consequence/consequence_clip_begin_linear_record.h"
-#include "model/consequence/consequence_note_array_change.h"
 #include "model/consequence/consequence_param_change.h"
 #include "model/consequence/consequence_tempo_change.h"
 #include "model/instrument/kit.h"

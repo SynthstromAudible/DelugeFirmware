@@ -57,7 +57,6 @@
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
-#include "model/consequence/consequence_note_array_change.h"
 #include "model/drum/drum.h"
 #include "model/drum/midi_drum.h"
 #include "model/edits/clear_clip.h"

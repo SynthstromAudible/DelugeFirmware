@@ -27,7 +27,6 @@ std::expected<Inverse, Error> NudgeNote::apply(Context& ctx) {
 	if (stack == nullptr) {
 		return std::unexpected(Error::BUG);
 	}
-	NoteRecordsByEdit quiet; // the snapshot above restores the notes; automation still records into ctx.step
 	NoteRow* row = target->row;
 	InstrumentClip* clip = target->clip;
 

@@ -26,9 +26,6 @@
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence.h"
 #include "model/consequence/consequence_audio_clip_set_sample.h"
-#include "model/consequence/consequence_clip_length.h"
-#include "model/consequence/consequence_note_array_change.h"
-#include "model/consequence/consequence_note_existence.h"
 #include "model/consequence/consequence_param_change.h"
 #include "model/edits/param_address_for.h"
 #include "model/model_stack.h"
@@ -39,7 +36,6 @@
 #include "processing/engines/audio_engine.h"
 #include "storage/audio/audio_file_manager.h"
 #include "util/functions.h"
-#include <atomic>
 #include <cstdint>
 #include <iterator>
 #include <new>
@@ -208,130 +204,6 @@ void Action::recordParamChange(const deluge::project::ParamAddress& address, Mod
 	if (consMemory) {
 		ConsequenceParamChange* newCons = new (consMemory) ConsequenceParamChange(address, modelStack, stealData);
 		addConsequence(newCons);
-	}
-	else {
-		actionLogger.note_record_failed();
-	}
-}
-
-bool Action::containsConsequenceNoteArrayChange(InstrumentClip* clip, int32_t noteRowId, bool moveToFrontIfFound) {
-	// The same row: by its id, which stays true after the rows move. A row with no id has no record to share.
-	const std::optional<deluge::project::NoteRowId> rowId = clip->row_id_at(noteRowId);
-	if (!rowId) {
-		return false;
-	}
-
-	for (Consequence** prevPointer = &firstConsequence; *prevPointer; prevPointer = &(*prevPointer)->next) {
-		Consequence* thisCons = *prevPointer;
-		if (thisCons->type == Consequence::NOTE_ARRAY_CHANGE) {
-			ConsequenceNoteArrayChange* thisNoteArrayChange = (ConsequenceNoteArrayChange*)thisCons;
-			if (thisNoteArrayChange->clip == clip && thisNoteArrayChange->rowId == rowId) {
-				if (moveToFrontIfFound) {
-					*prevPointer = thisCons->next;
-
-					thisCons->next = firstConsequence;
-					firstConsequence = thisCons;
-				}
-				return true;
-			}
-		}
-	}
-	return false;
-}
-
-namespace deluge::edits {
-namespace {
-std::atomic<int32_t> g_note_records_by_edit{0};
-} // namespace
-
-NoteRecordsByEdit::NoteRecordsByEdit() noexcept {
-	g_note_records_by_edit.fetch_add(1, std::memory_order_relaxed);
-}
-
-NoteRecordsByEdit::~NoteRecordsByEdit() {
-	g_note_records_by_edit.fetch_sub(1, std::memory_order_relaxed);
-}
-
-bool NoteRecordsByEdit::active() noexcept {
-	return g_note_records_by_edit.load(std::memory_order_relaxed) > 0 && !deluge::memory::onRenderTier();
-}
-} // namespace deluge::edits
-
-Error Action::recordNoteArrayChangeIfNotAlreadySnapshotted(InstrumentClip* clip, int32_t noteRowId,
-                                                           NoteVector* noteVector, bool stealData,
-                                                           bool moveToFrontIfAlreadySnapshotted) {
-	if (deluge::edits::NoteRecordsByEdit::active()) {
-		return Error::NONE; // the Edit applying records the row's notes itself
-	}
-	if (containsConsequenceNoteArrayChange(clip, noteRowId, moveToFrontIfAlreadySnapshotted)) {
-		return Error::NONE;
-	}
-
-	// If we're still here, we need to snapshot.
-	return recordNoteArrayChangeDefinitely(clip, noteRowId, noteVector, stealData);
-}
-
-Error Action::recordNoteArrayChangeDefinitely(InstrumentClip* clip, int32_t noteRowId, NoteVector* noteVector,
-                                              bool stealData) {
-	if (deluge::edits::NoteRecordsByEdit::active()) {
-		return Error::NONE; // the Edit applying records the row's notes itself
-	}
-	void* consMemory = deluge::memory::alloc_sdram(sizeof(ConsequenceNoteArrayChange));
-
-	if (!consMemory) {
-		actionLogger.note_record_failed();
-		return Error::INSUFFICIENT_RAM;
-	}
-
-	ConsequenceNoteArrayChange* newCons =
-	    new (consMemory) ConsequenceNoteArrayChange(clip, noteRowId, noteVector, stealData);
-	addConsequence(newCons);
-
-	return Error::NONE; // Though we wouldn't know if there was a RAM error as ConsequenceNoteArrayChange tried to clone
-	                    // the data...
-}
-
-void Action::recordNoteExistenceChange(InstrumentClip* clip, int32_t noteRowId, Note* note, ExistenceChangeType type) {
-	if (deluge::edits::NoteRecordsByEdit::active()) {
-		return; // the Edit applying records the row's notes itself
-	}
-
-	if (containsConsequenceNoteArrayChange(clip, noteRowId)) {
-		return;
-	}
-
-	void* consMemory = deluge::memory::alloc_sdram(sizeof(ConsequenceNoteExistence));
-
-	if (consMemory) {
-		ConsequenceNoteExistence* newConsequence =
-		    new (consMemory) ConsequenceNoteExistence(clip, noteRowId, note, type);
-		addConsequence(newConsequence);
-	}
-	else {
-		actionLogger.note_record_failed();
-	}
-}
-
-void Action::recordClipLengthChange(Clip* clip, int32_t oldLength) {
-	if (deluge::edits::NoteRecordsByEdit::active()) {
-		return; // an Edit applying: its inverse restores the length
-	}
-
-	// Check we don't already have a Consequence for this Clip's length
-	for (Consequence* cons = firstConsequence; cons; cons = cons->next) {
-		if (cons->type == Consequence::CLIP_LENGTH) {
-			ConsequenceClipLength* consequenceClipLength = (ConsequenceClipLength*)cons;
-			if (consequenceClipLength->clip == clip) {
-				return;
-			}
-		}
-	}
-
-	void* consMemory = deluge::memory::alloc_sdram(sizeof(ConsequenceClipLength));
-
-	if (consMemory) {
-		ConsequenceClipLength* consequenceClipLength = new (consMemory) ConsequenceClipLength(clip, oldLength);
-		addConsequence(consequenceClipLength);
 	}
 	else {
 		actionLogger.note_record_failed();

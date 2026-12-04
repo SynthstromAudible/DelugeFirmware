@@ -96,7 +96,6 @@ std::expected<Inverse, Error> RecordedNotes::apply(Context& ctx) {
 	NoteVector& notes = target->row->notes;
 	std::vector<Entry> opposite;
 	opposite.reserve(entries_.size());
-	NoteRecordsByEdit quiet;
 	// Newest first: each entry holds its own values, so none depends on what an earlier undo left in the row
 	for (const Entry& entry : entries_) {
 		switch (entry.kind) {
@@ -185,7 +184,6 @@ std::expected<Inverse, Error> RecordNoteOn::apply(Context& ctx) {
 		return std::unexpected(Error::BUG);
 	}
 	const std::optional<NoteVector> before = before_of(ctx, target->row->notes);
-	NoteRecordsByEdit quiet;
 	distance_to_next_ = write_recorded_note_on(*target->row, stack, pos_, velocity_, reversed_);
 	return recorded(ctx, row_, before, target->row->notes);
 }
@@ -200,7 +198,6 @@ std::expected<Inverse, Error> RecordNoteOff::apply(Context& ctx) {
 		return std::unexpected(Error::BUG);
 	}
 	const std::optional<NoteVector> before = before_of(ctx, target->row->notes);
-	NoteRecordsByEdit quiet;
 	write_recorded_note_end(*target->row, end_, lift_);
 	return recorded(ctx, row_, before, target->row->notes);
 }

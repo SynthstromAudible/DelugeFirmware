@@ -24,8 +24,7 @@ std::expected<Inverse, Error> ClearClip::apply(Context& ctx) {
 	                      : make_inverse<SetRowsNotes>(address_);
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, &ctx.song, clip);
-	NoteRecordsByEdit
-	    quiet; // the snapshot restores the notes; automation, MPE and an audio sample record into ctx.step
+	// the snapshot restores the notes; automation, MPE and an audio sample record into ctx.step
 	clip->clear(ctx.step, stack, clearAutomation_, clearSequenceAndMPE_);
 	return inverse;
 }
@@ -38,7 +37,6 @@ std::expected<Inverse, Error> ClearArea::apply(Context& ctx) {
 	Inverse inverse = SetRowsNotes::of_all(*clip);
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, &ctx.song, clip);
-	NoteRecordsByEdit quiet;
 	clip->clearArea(stack, start_, end_, ctx.step);
 	return inverse;
 }
@@ -54,7 +52,6 @@ std::expected<Inverse, Error> ClearRowArea::apply(Context& ctx) {
 		return std::unexpected(Error::BUG);
 	}
 	Inverse inverse = SetRowNotes::for_run(ctx, *target);
-	NoteRecordsByEdit quiet;
 	target->row->clearArea(start_, length_, stack, ctx.step, target->clip->loopLength()); // no cross-screen
 	return inverse;
 }

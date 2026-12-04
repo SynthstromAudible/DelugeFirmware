@@ -34,14 +34,10 @@ bool trimmed_by(NoteRow& row, uint32_t length) {
 	return last != nullptr && last->length > static_cast<int32_t>(length) - last->pos;
 }
 
-/// @brief The clip's length set, its marker moved first when given: the data under the record guard, the runtime
-///        after.
+/// @brief The clip's length set: the data, then the runtime.
 void set_length(Context& ctx, ::Clip& clip, uint32_t length, bool may_resync, Action* step) {
 	const uint32_t old_length = clip.loopLength();
-	{
-		NoteRecordsByEdit quiet; // the inverse restores length and trims; the clip's automation trims into the step
-		ctx.song.set_clip_length_data(&clip, length, step);
-	}
+	ctx.song.set_clip_length_data(&clip, length, step);
 	runtime::clip_length_changed(ctx.song, clip, old_length, may_resync);
 }
 

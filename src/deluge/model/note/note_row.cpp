@@ -25,7 +25,6 @@
 #include "memory/general_memory_allocator.h"
 #include "model/action/action.h"
 #include "model/clip/instrument_clip.h"
-#include "model/consequence/consequence_note_existence.h"
 #include "model/drum/drum_name.h"
 #include "model/drum/gate_drum.h"
 #include "model/edits/edit.h"
@@ -580,12 +579,6 @@ addNewNote:
 		newNotes.erase(newNotes.begin() + nextIndexToCopyTo, newNotes.begin() + nextIndexToCopyTo + numToDelete);
 	}
 
-	// Record change, stealing the old note data
-	if (action) {
-		action->recordNoteArrayChangeIfNotAlreadySnapshotted((InstrumentClip*)modelStack->getTimelineCounter(),
-		                                                     modelStack->noteRowId, &notes, true);
-	}
-
 	// Swap the new temporary note data into the permanent place
 	notes.swap(newNotes);
 
@@ -615,9 +608,8 @@ int32_t NoteRow::getDefaultFill(ModelStackWithNoteRow* modelStack) {
 	}
 }
 
-// This gets called after we've scrolled and attempted to drag notes. And for recording.
-// If you supply an Action, it'll add an individual ConsequenceNoteExistenceChange. Or, you can supply NULL and do
-// something else yourself. Returns distanceToNextNote, or 0 on fail.
+// This gets called after we've scrolled and attempted to drag notes. And for recording. Returns distanceToNextNote, or
+// 0 on fail.
 int32_t NoteRow::attemptNoteAdd(int32_t pos, int32_t length, int32_t velocity, int32_t probability, Iterance iterance,
                                 int32_t fill, ModelStackWithNoteRow* modelStack, Action* action) {
 
@@ -677,13 +669,6 @@ int32_t NoteRow::attemptNoteAdd(int32_t pos, int32_t length, int32_t velocity, i
 	newNote->setProbability(probability);
 	newNote->setIterance(iterance);
 	newNote->setFill(fill);
-
-	// Record consequence
-	if (action) {
-		action->recordNoteExistenceChange(
-		    (InstrumentClip*)modelStack->getTimelineCounter(), modelStack->noteRowId, newNote,
-		    ExistenceChangeType::CREATE); // This only gets called (action is only supplied) when drag-scrolling Notes
-	}
 
 	modelStack->getTimelineCounter()->expectEvent();
 	return distanceToNextNote;
@@ -899,12 +884,6 @@ thatsDone:
 	int32_t numToDelete = newNotesInitialSize - nextIndexToCopyTo;
 	if (numToDelete > 0) {
 		newNotes.erase(newNotes.begin() + nextIndexToCopyTo, newNotes.begin() + nextIndexToCopyTo + numToDelete);
-	}
-
-	// Record change, stealing the old note data
-	if (action) {
-		action->recordNoteArrayChangeIfNotAlreadySnapshotted((InstrumentClip*)modelStack->getTimelineCounter(),
-		                                                     modelStack->noteRowId, &notes, true);
 	}
 
 	// Swap the new temporary note data into the permanent place
@@ -1130,14 +1109,6 @@ Error NoteRow::editNoteRepeatAcrossAllScreens(int32_t editPos, int32_t squareWid
 	}
 	else if (numToDelete < 0) { // If we overshot somehow
 		FREEZE_WITH_ERROR("E329");
-	}
-
-	// Record change, stealing the old note data
-	if (action) {
-		// We "definitely" store the change, because unusually, we may want to revert individual Consequences in the
-		// Action one by one
-		action->recordNoteArrayChangeDefinitely((InstrumentClip*)modelStack->getTimelineCounter(),
-		                                        modelStack->noteRowId, &notes, true);
 	}
 
 	// Swap the new temporary note data into the permanent place
@@ -1430,14 +1401,6 @@ Error NoteRow::nudgeNotesAcrossAllScreens(int32_t editPos, ModelStackWithNoteRow
 		newNotes.erase(newNotes.begin() + nextIndexToCopyTo, newNotes.begin() + nextIndexToCopyTo + numToDelete);
 	}
 
-	// Record change, stealing the old note data
-	if (action) {
-		// We "definitely" store the change, because unusually, we may want to revert individual Consequences in the
-		// Action one by one
-		action->recordNoteArrayChangeDefinitely((InstrumentClip*)modelStack->getTimelineCounter(),
-		                                        modelStack->noteRowId, &notes, true);
-	}
-
 	// Swap the new temporary note data into the permanent place
 	notes.swap(newNotes);
 
@@ -1602,10 +1565,6 @@ void NoteRow::deleteNoteByIndex(int32_t index, Action* action, int32_t noteRowId
 	Note* note = notes.tryGet(index);
 	if (!note) {
 		return;
-	}
-
-	if (action) {
-		action->recordNoteExistenceChange(clip, noteRowId, note, ExistenceChangeType::DELETE);
 	}
 
 	notes.erase(notes.begin() + index);
@@ -2459,74 +2418,11 @@ void NoteRow::trimNoteDataToNewClipLength(uint32_t newLength, InstrumentClip* cl
 		}
 	}
 
-	int32_t newNumNotes = notes.firstAtOrAfter(newLength);
-
-	// If there'll still be some notes afterwards...
-	if (newNumNotes) {
-
-		// If no action, just basic trim
-		if (!action) {
-basicTrim:
-			int32_t numToDelete = std::ssize(notes) - newNumNotes;
-			if (numToDelete >= 0) {
-				notes.erase(notes.begin() + newNumNotes, notes.begin() + newNumNotes + numToDelete);
-			}
-
-			Note* lastNote = notes.tryGetLast();
-			if (lastNote) { // Should always be one...
-				int32_t maxLengthLastNote = newLength - lastNote->pos;
-				if (lastNote->length > maxLengthLastNote) {
-					lastNote->setLength(maxLengthLastNote);
-				}
-			}
-		}
-
-		// Or if action...
-		else {
-
-			// If action already has a backed up snapshot for this param, can still just do a basic trim
-			if (action->containsConsequenceNoteArrayChange(clip, noteRowId)) {
-				goto basicTrim;
-
-				// Or, if we need to snapshot, work with that
-			}
-			else {
-
-				NoteVector newNotes;
-				Error error = deluge::error_of(newNotes.insertAt(0, newNumNotes));
-				if (error != Error::NONE) {
-					goto basicTrim;
-				}
-
-				for (int32_t i = 0; i < newNumNotes; i++) {
-					Note* __restrict__ sourceNote = &notes[i];
-					Note* __restrict__ destNote = &newNotes[i];
-
-					*destNote = *sourceNote;
-				}
-
-				Note* lastNote = newNotes.tryGetLast();
-				if (lastNote) { // Should always be one...
-					int32_t maxLengthLastNote = newLength - lastNote->pos;
-					if (lastNote->length > maxLengthLastNote) {
-						lastNote->setLength(maxLengthLastNote);
-					}
-				}
-
-				action->recordNoteArrayChangeDefinitely(clip, noteRowId, &notes, true);
-
-				// And, need to swap the new Notes in
-				notes.swap(newNotes);
-			}
-		}
-	}
-
-	// Or if no notes afterwards...
-	else {
-		if (action) {
-			action->recordNoteArrayChangeIfNotAlreadySnapshotted(clip, noteRowId, &notes, true); // Steal them
-		}
-		notes.clear(); // Delete them - in case no action, or the above chose not to steal them
+	const int32_t newNumNotes = notes.firstAtOrAfter(newLength);
+	notes.erase(notes.begin() + newNumNotes, notes.end());
+	if (Note* last = notes.tryGetLast();
+	    last != nullptr && last->length > static_cast<int32_t>(newLength) - last->pos) {
+		last->setLength(newLength - last->pos);
 	}
 }
 
@@ -2555,11 +2451,6 @@ bool NoteRow::generateRepeats(ModelStackWithNoteRow* modelStack, uint32_t oldLoo
 
 	if (!numNotesBefore) {
 		return true;
-	}
-
-	// Snapshot how Notes were before, in bulk
-	if (action) {
-		action->recordNoteArrayChangeIfNotAlreadySnapshotted(clip, modelStack->noteRowId, &notes, false);
 	}
 
 	// Deal with single droning note case - but don't do this for samples in CUT or STRETCH mode
@@ -3624,11 +3515,6 @@ void NoteRow::clear(Action* action, ModelStackWithNoteRow* modelStack, bool clea
 
 		stopCurrentlyPlayingNote(modelStack);
 
-		if (action) {
-			// A first snapshot steals the notes; a row the action already holds keeps them until emptied below.
-			(void)action->recordNoteArrayChangeIfNotAlreadySnapshotted(
-			    (InstrumentClip*)modelStack->getTimelineCounter(), modelStack->noteRowId, &notes, true);
-		}
 		notes.clear();
 	}
 }
@@ -3657,15 +3543,7 @@ bool NoteRow::paste(ModelStackWithNoteRow* modelStack, CopiedNoteRow* copiedNote
 	int32_t effectiveLength = modelStack->getLoopLength();
 	int32_t maxPos = std::min(screenEndPos, effectiveLength);
 
-	if (action) {
-		// Snapshot how Notes were before, in bulk. It's quite likely that this has already been done as the
-		// area was cleared - but not if notes was empty
-		action->recordNoteArrayChangeIfNotAlreadySnapshotted((InstrumentClip*)modelStack->getTimelineCounter(),
-		                                                     modelStack->noteRowId, &notes, false);
-	}
-
-	// TODO: this could be done without all these many inserts, and could be improved further by "stealing" the
-	// data into the action, above
+	// TODO: this could be done without all these many inserts
 	for (int32_t n = 0; n < copiedNoteRow->numNotes; n++) {
 
 		Note* noteSource = &copiedNoteRow->notes[n];

@@ -975,9 +975,6 @@ void Song::set_clip_length_data(Clip* clip, uint32_t new_length, Action* action)
 	else {
 		clip->setLoopLength(new_length);
 	}
-	if (action != nullptr) {
-		action->recordClipLengthChange(clip, static_cast<int32_t>(old_length)); // only that the length changed
-	}
 	if (new_length < old_length) {
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithTimelineCounter* stack = setupModelStackWithSong(memory, this)->addTimelineCounter(clip);

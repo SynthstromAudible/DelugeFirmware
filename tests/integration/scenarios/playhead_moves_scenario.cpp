@@ -46,6 +46,9 @@
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/clip_address_for.h"
+#include "model/edits/note_address_for.h"
+#include "model/edits/remove_note.h"
+#include "model/edits/reversible_edit.h"
 #include "model/edits/shift_clip.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
@@ -673,13 +676,22 @@ void move() {
 		playbackHandler.switchToSession();
 		break;
 	case Leg::Undo: {
-		Action* action = actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::NOT_ALLOWED);
-		if (action == nullptr) {
-			setupFailed("no action for the undo");
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		const std::optional<deluge::project::NoteRowAddress> address =
+		    deluge::edits::noteRowAddressFor(*rowStack(memory));
+		deluge::edits::Context context{*currentSong, currentSong->project};
+		deluge::edits::RemoveNote remove{address.value_or(deluge::project::NoteRowAddress{}), 0};
+		Action* step = nullptr;
+		if (!address
+		    || deluge::edits::apply(
+		           context, remove,
+		           deluge::edits::StepOpening{.type = ActionType::NOTE_EDIT, .addition = ActionAddition::NOT_ALLOWED},
+		           &step)
+		           != Error::NONE
+		    || step == nullptr) {
+			setupFailed("no step for the undo");
 			break;
 		}
-		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		g_row->deleteNoteByPos(rowStack(memory), 0, action);
 		actionLogger.closeAction(ActionType::NOTE_EDIT);
 		(void)actionLogger.undo();
 		break;

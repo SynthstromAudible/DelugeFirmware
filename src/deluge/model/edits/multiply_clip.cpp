@@ -36,12 +36,10 @@ std::expected<Inverse, Error> MultiplyClip::apply(Context& ctx) {
 		}
 	} catch (deluge::exception&) {
 		rows.clear(); // no room for the snapshot: the inverse below is empty, so the history breaks
-		NoteRecordsByEdit quiet;
 		ctx.song.doubleClipLength(clip, ctx.step);
 		return Inverse{};
 	}
 	Inverse inverse = make_inverse<UnmultiplyClip>(clip_, std::move(rows));
-	NoteRecordsByEdit quiet; // the snapshot restores the notes; nothing else in the step is the engine's
 	ctx.song.doubleClipLength(clip, ctx.step);
 	return inverse;
 }
@@ -51,7 +49,6 @@ std::expected<Inverse, Error> UnmultiplyClip::apply(Context& ctx) {
 	if (clip == nullptr) {
 		return std::unexpected(Error::BUG);
 	}
-	NoteRecordsByEdit quiet;
 	// The notes first, as the multiply's own undo always restored them before halving
 	for (RowNotes& was : rows_) {
 		if (NoteRow* row = clip->find_row(was.row)) {

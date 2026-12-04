@@ -47,7 +47,6 @@ std::expected<Inverse, Error> QuantizeRow::apply(Context& ctx) {
 	}
 	Inverse inverse = SetRowNotes::for_run(ctx, *target);
 	const uint32_t seed = seed_ ^ static_cast<uint32_t>((row_scope(address_) * 0x9E3779B97F4A7C15ULL) >> 32);
-	NoteRecordsByEdit quiet;
 	if (const Error error = target->row->quantize(stack, increment_, amount_, seed); error != Error::NONE) {
 		target->row->notes.swap(current); // refused: the notes as they were
 		return std::unexpected(error);

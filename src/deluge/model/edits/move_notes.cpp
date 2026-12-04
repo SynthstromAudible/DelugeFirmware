@@ -74,7 +74,6 @@ std::expected<Inverse, Error> MoveNotes::apply(Context& ctx) {
 	Inverse inverse = SetRowsNotes::of(*clip, ids);
 	auto* rows = inverse ? static_cast<SetRowsNotes*>(inverse.get()) : nullptr;
 
-	NoteRecordsByEdit quiet; // the snapshot restores the notes; their MPE records into ctx.step
 	std::vector<Moving> moving;
 	try {
 		moving.reserve(moves_.size());

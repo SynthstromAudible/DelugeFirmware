@@ -34,10 +34,8 @@ class ModelStack;
 class Consequence {
 public:
 	enum {
-		CLIP_LENGTH = 1,
 		CLIP_BEGIN_LINEAR_RECORD = 2,
 		PARAM_CHANGE = 3,
-		NOTE_ARRAY_CHANGE = 4,
 		CONSEQUENCE_EDIT = 5, ///< A ConsequenceEdit: a ReversibleEdit's inverse
 		TEMPO_CHANGE = 6,     ///< A ConsequenceTempoChange
 		OVERDUB_BEGUN = 7,    ///< A ConsequenceOverdubBegun: a pending overdub's recording start, by id

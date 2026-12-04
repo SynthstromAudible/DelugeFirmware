@@ -62,7 +62,9 @@
 #include "model/edits/edit_cable.h"
 #include "model/edits/instance_edits.h"
 #include "model/edits/kit_row_edits.h"
+#include "model/edits/note_address_for.h"
 #include "model/edits/param_address_for.h"
+#include "model/edits/remove_note.h"
 #include "model/edits/set_param_value.h"
 #include "model/edits/setting_edit.h"
 #include "model/fx/chain_inputs.h"
@@ -1249,13 +1251,23 @@ void editLeg() {
 		break;
 	}
 	case Leg::Undo: {
-		g_step = "deleteNoteByPos";
-		Action* action = actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::NOT_ALLOWED);
-		if (action == nullptr) {
-			setupFailed("no action for the undo");
+		g_step = "RemoveNote";
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		const std::optional<deluge::project::NoteRowAddress> address = deluge::edits::noteRowAddressFor(
+		    *setupModelStackWithTimelineCounter(memory, currentSong, g_clip)->addNoteRow(g_rowIndex, g_row));
+		deluge::edits::Context context{*currentSong, currentSong->project};
+		deluge::edits::RemoveNote remove{address.value_or(deluge::project::NoteRowAddress{}), kNotePos};
+		Action* step = nullptr;
+		if (!address
+		    || deluge::edits::apply(
+		           context, remove,
+		           deluge::edits::StepOpening{.type = ActionType::NOTE_EDIT, .addition = ActionAddition::NOT_ALLOWED},
+		           &step)
+		           != Error::NONE
+		    || step == nullptr) {
+			setupFailed("no step for the undo");
 			break;
 		}
-		deleteNote(kNotePos, action);
 		actionLogger.closeAction(ActionType::NOTE_EDIT);
 		g_step = "undo";
 		(void)actionLogger.undo();

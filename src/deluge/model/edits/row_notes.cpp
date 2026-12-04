@@ -110,7 +110,6 @@ std::expected<Inverse, Error> SetRowNotes::apply(Context& ctx) {
 		ModelStackWithNoteRow* stack = bridge::row_stack_of(memory, ctx.song, *target->clip, *target->row);
 		if (stack != nullptr) {
 			length_before = stack->getLoopLength();
-			NoteRecordsByEdit quiet;
 			target->row->setLength(stack, *length_, nullptr, stack->getLastProcessedPos(),
 			                       target->row->hasIndependentPlayPos());
 		}

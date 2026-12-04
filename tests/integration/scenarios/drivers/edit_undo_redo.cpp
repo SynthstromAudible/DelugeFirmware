@@ -31,8 +31,8 @@
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence.h"
 #include "model/consequence/consequence_audio_clip_set_sample.h"
-#include "model/consequence/consequence_clip_length.h"
 #include "model/consequence/consequence_edit.h"
+#include "model/consequence/consequence_tempo_change.h"
 #include "model/drum/drum.h"
 #include "model/edits/add_note.h"
 #include "model/edits/change_scale.h"
@@ -1943,19 +1943,19 @@ void clipLengthRunTarget(Song* song) {
 	}
 }
 
-/// Whether the newest step holds no legacy note or length record: recorded notes and lengths by Edit inverses (the
-/// take's start records, param snapshots, tempo, and an audio sample's record stay legal).
+/// Whether the newest step holds an Edit's inverse: recorded notes and lengths are Edits' inverses (beside the take's
+/// start records, param snapshots, tempo, and an audio sample's record).
 bool newest_step_by_recording_edits() {
 	const Action* step = actionLogger.firstAction[BEFORE];
 	if (step == nullptr) {
 		return false;
 	}
 	for (const Consequence* c = step->firstConsequence; c != nullptr; c = c->next) {
-		if (c->type == Consequence::NOTE_ARRAY_CHANGE || c->type == Consequence::CLIP_LENGTH) {
-			return false;
+		if (c->type == Consequence::CONSEQUENCE_EDIT) {
+			return true;
 		}
 	}
-	return true;
+	return false;
 }
 
 /// Every note of every row of @p clip as (row y, pos, length, velocity, lift, probability), and the clip's length:
@@ -3013,7 +3013,7 @@ void clipLengthTarget(Song* song) {
 		return;
 	}
 	std::fprintf(io.out, "# target clip-set-length\n");
-	song->setCurrentClip(clip); // ConsequenceClipLength::revert resolves the clip via getCurrentClip()
+	song->setCurrentClip(clip);
 
 	int32_t before = clip->loopLength();
 	int32_t newLength = before * 2;
@@ -3062,7 +3062,7 @@ void clipLengthTarget(Song* song) {
 	song->setCurrentClip(nullptr);
 }
 
-// AudioClip end-marker drag, guarding ConsequenceClipLength's marker-revert path.
+// AudioClip end-marker drag, guarding the length state's marker-revert path.
 // Unlike clipLengthTarget (InstrumentClip, excludes AUDIO), an AudioClip end-marker drag also
 // mutates sampleHolder.endPos directly and back-patches the Consequence's marker discriminator (audioClip + marker) /
 // markerValueToRevertTo -- replicating AudioClipView::changeUnderlyingSampleLength exactly, which is private and not
@@ -3102,7 +3102,7 @@ void audioClipMarkerTarget(Song* song) {
 		return;
 	}
 	std::fprintf(io.out, "# target audio-clip-marker-drag\n");
-	song->setCurrentClip(clip); // ConsequenceClipLength::revert resolves the clip via getCurrentClip()
+	song->setCurrentClip(clip);
 
 	// getSample() (`origin/main:src/deluge/gui/views/audio_clip_view.cpp`) casts sampleHolder.audioFile to Sample*;
 	// it's null here for the reason explained above, so the real UI's lengthInSamples clamp is simply skipped (nothing
@@ -3184,7 +3184,7 @@ void audioClipResizeTarget(Song* song) {
 		return;
 	}
 	std::fprintf(io.out, "# target audio-clip-resize\n");
-	song->setCurrentClip(clip); // ConsequenceClipLength::revert resolves the clip via getCurrentClip()
+	song->setCurrentClip(clip);
 	const int32_t oldLength = clip->loopLength();
 	const uint64_t oldEnd = clip->sampleHolder.endPos;
 	actionLogger.firstAction[BEFORE] = nullptr;
@@ -3426,17 +3426,10 @@ void whole_steps_target(Song* song) {
 	check_topology("the whole-steps undo");
 
 	// A legacy record that cannot be made breaks the history the same way.
-	if (song->live.clips.session_clips.empty()) {
-		return;
-	}
-	Clip* clip = song->live.clips.session_clips[0];
-	Action* legacy_step = actionLogger.getNewAction(ActionType::CLIP_LENGTH_INCREASE, ActionAddition::NOT_ALLOWED);
-	check(legacy_step != nullptr, "whole-steps: a legacy step opened");
-	if (legacy_step == nullptr) {
-		return;
-	}
-	deluge::memory::failNextAllocationOfSize(sizeof(ConsequenceClipLength));
-	legacy_step->recordClipLengthChange(clip, clip->loopLength());
+	actionLogger.closeAction(ActionType::TEMPO_CHANGE); // the knob's record opens a step of its own
+	const uint64_t tempo = song->project.transport.samples_per_timer_tick_big;
+	deluge::memory::failNextAllocationOfSize(sizeof(ConsequenceTempoChange));
+	actionLogger.recordTempoChange(tempo, tempo + (uint64_t{1} << 32));
 	check(!deluge::memory::allocationFailurePending(), "whole-steps: the legacy record failed");
 	check(actionLogger.history_broken(), "whole-steps: a failed legacy record breaks the history");
 	check(!actionLogger.revert(BEFORE, false, false), "whole-steps: the broken history has nothing to undo");
