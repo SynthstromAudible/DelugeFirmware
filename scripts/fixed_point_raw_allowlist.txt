@@ -104,7 +104,8 @@ src/dsp/fixed/mod_fx/mod_fx_kernel.h raw=0 boundary=32
 src/dsp/fixed/osc/band_limited_table_oscillator.h raw=0 boundary=4
 src/dsp/fixed/osc/crude_oscillators.h raw=0 boundary=7
 src/dsp/fixed/osc/pulse_oscillator.h raw=0 boundary=8
-src/dsp/fixed/osc/sine.cpp raw=1 boundary=6
+src/dsp/fixed/osc/sine.cpp raw=1 boundary=4
+src/dsp/fixed/osc/sine.h raw=1 boundary=6
 src/dsp/fixed/osc/supersaw.cpp raw=0 view=1 boundary=7
 src/dsp/fixed/osc/table_oscillator.h raw=0 boundary=3
 src/dsp/fixed/pitch/fine_tune.h raw=0 boundary=3
