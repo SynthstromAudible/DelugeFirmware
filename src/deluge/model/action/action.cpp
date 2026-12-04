@@ -313,6 +313,9 @@ void Action::recordNoteExistenceChange(InstrumentClip* clip, int32_t noteRowId, 
 }
 
 void Action::recordClipLengthChange(Clip* clip, int32_t oldLength) {
+	if (deluge::edits::NoteRecordsByEdit::active()) {
+		return; // an Edit applying: its inverse restores the length
+	}
 
 	// Check we don't already have a Consequence for this Clip's length
 	for (Consequence* cons = firstConsequence; cons; cons = cons->next) {

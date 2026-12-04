@@ -118,6 +118,12 @@ Error apply(Context& ctx, ReversibleEdit& edit, StepOpening opening, Action** st
 		}
 	}
 	Action* const opened = actionLogger.getNewAction(opening.type, opening.addition);
+	if (opened == nullptr && opening.require_step) {
+		if (step != nullptr) {
+			*step = nullptr;
+		}
+		return Error::UNSPECIFIED; // refused: nothing changed
+	}
 	bool cancelled = false;
 	const Error error = apply_and_record(ctx, edit, opened, true, &cancelled);
 	if (error != Error::NONE && opened != nullptr && opened != newest) {

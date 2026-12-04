@@ -33,10 +33,10 @@
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/edits/clip_address_for.h"
+#include "model/edits/clip_length.h"
 #include "model/edits/delete_param_automation.h"
 #include "model/edits/param_address_for.h"
 #include "model/edits/paste_param_automation.h"
-#include "model/edits/set_clip_length.h"
 #include "model/edits/set_param_value.h"
 #include "model/edits/shift_clip.h"
 #include "model/fx/chain_params.h"
@@ -534,9 +534,8 @@ void halveWhileRecordingCase(InstrumentClip* clip, ModelStackWithAutoParam* lane
 	const int32_t len = clip->loopLength();
 	recordAt(lane, 300000000, len * 3 / 4);
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
-	deluge::edits::SetClipLength shorter{deluge::edits::clipAddressFor(*clip), static_cast<uint32_t>(len / 2), nullptr,
-	                                     clip};
-	const bool applied = deluge::edits::apply(ctx, shorter) == Error::NONE;
+	deluge::edits::SetClipLength shorter{*deluge::edits::clipAddressFor(*clip), static_cast<uint32_t>(len / 2)};
+	const bool applied = deluge::edits::apply(ctx, shorter, static_cast<Action*>(nullptr)) == Error::NONE;
 	renderBlockStart();
 	recordAt(lane, 600000000, len / 8);
 	const auto& nodes = lane->doc()->nodes;
@@ -544,8 +543,8 @@ void halveWhileRecordingCase(InstrumentClip* clip, ModelStackWithAutoParam* lane
 	const bool kept = applied && trimmed && valueAt(lane, len / 8, len / 2) == 600000000;
 	std::fprintf(io.err, "halve-while-recording: %s\n", kept ? "kept" : "LOST");
 	probeFailed |= !kept;
-	deluge::edits::SetClipLength back{deluge::edits::clipAddressFor(*clip), static_cast<uint32_t>(len), nullptr, clip};
-	(void)deluge::edits::apply(ctx, back);
+	deluge::edits::SetClipLength back{*deluge::edits::clipAddressFor(*clip), static_cast<uint32_t>(len)};
+	(void)deluge::edits::apply(ctx, back, static_cast<Action*>(nullptr));
 	renderBlockStart();
 }
 
@@ -555,17 +554,16 @@ void lengthWhileRecordingCase(InstrumentClip* clip, ModelStackWithAutoParam* lan
 	const int32_t len = clip->loopLength();
 	recordAt(lane, 200000000, len / 4);
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
-	deluge::edits::SetClipLength longer{deluge::edits::clipAddressFor(*clip), static_cast<uint32_t>(len * 2), nullptr,
-	                                    clip};
-	const bool applied = deluge::edits::apply(ctx, longer) == Error::NONE;
+	deluge::edits::SetClipLength longer{*deluge::edits::clipAddressFor(*clip), static_cast<uint32_t>(len * 2)};
+	const bool applied = deluge::edits::apply(ctx, longer, static_cast<Action*>(nullptr)) == Error::NONE;
 	renderBlockStart();
 	recordAt(lane, -500000000, len * 3 / 2);
 	const bool kept =
 	    applied && valueAt(lane, len / 4, len * 2) == 200000000 && valueAt(lane, len * 3 / 2, len * 2) == -500000000;
 	std::fprintf(io.err, "length-while-recording: %s\n", kept ? "kept" : "LOST");
 	probeFailed |= !kept;
-	deluge::edits::SetClipLength back{deluge::edits::clipAddressFor(*clip), static_cast<uint32_t>(len), nullptr, clip};
-	(void)deluge::edits::apply(ctx, back);
+	deluge::edits::SetClipLength back{*deluge::edits::clipAddressFor(*clip), static_cast<uint32_t>(len)};
+	(void)deluge::edits::apply(ctx, back, static_cast<Action*>(nullptr));
 	renderBlockStart();
 }
 

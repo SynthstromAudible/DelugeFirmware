@@ -84,7 +84,6 @@ public:
 	                       uint32_t xZoom, RGB* image, uint8_t occupancyMask[], bool addUndefinedArea,
 	                       int32_t noteRowIndexStart = 0, int32_t noteRowIndexEnd = 2147483647, int32_t xStart = 0,
 	                       int32_t xEnd = kDisplayWidth, bool allowBlur = true, bool drawRepeats = false) override;
-	void toggleNoteRowMute(ModelStackWithNoteRow* modelStack);
 	RGB getMainColourFromY(int32_t yNote, int8_t);
 	void stopAllNotesPlaying(ModelStackWithTimelineCounter* modelStack, bool actuallySoundChange = true);
 	void resumePlayback(ModelStackWithTimelineCounter* modelStack, bool mayMakeSound = true) override;
@@ -232,6 +231,9 @@ public:
 	///        a row that is gone.
 	/// @return The row; null for a kit clip, a y another row holds, or no room.
 	NoteRow* make_row_at(int32_t y, deluge::project::NoteRowId id);
+	/// @brief [interaction] Makes a melodic row at @p y under a new id: a write that needs a row where none is.
+	/// @return The row; null for a kit clip, a y another row holds, or no room.
+	NoteRow* make_row_at(int32_t y);
 	int16_t getTopYNote();
 	int16_t getBottomYNote();
 	uint32_t getWrapEditLevel();

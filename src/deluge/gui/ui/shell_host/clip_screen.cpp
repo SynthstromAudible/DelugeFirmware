@@ -15,12 +15,14 @@
 #include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "hid/led/indicator_leds.h"
+#include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
 #include "model/edits/clear_clip.h"
 #include "model/edits/clip_address_for.h"
 #include "model/edits/edit.h"
 #include "model/edits/move_mod_knob_cc.h"
+#include "model/edits/reversible_edit.h"
 #include "model/instrument/cv_instrument.h"
 #include "model/instrument/kit.h"
 #include "model/instrument/midi_instrument.h"
@@ -139,7 +141,9 @@ public:
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
 		deluge::edits::ClearClip edit{*deluge::edits::clipAddressFor(*getCurrentClip()), clear_automation,
 		                              /*clearSequenceAndMPE=*/true};
-		deluge::edits::apply(ctx, edit);
+		(void)deluge::edits::apply(
+		    ctx, edit,
+		    deluge::edits::StepOpening{.type = ActionType::CLIP_CLEAR, .addition = ActionAddition::NOT_ALLOWED});
 		display->displayPopup(l10n::get(FlashStorage::automationClear ? l10n::String::STRING_FOR_NOTES_CLEARED
 		                                                              : l10n::String::STRING_FOR_CLIP_CLEARED));
 		uiNeedsRendering(getCurrentUI(), 0xFFFFFFFF, 0);

@@ -741,6 +741,11 @@ int32_t random(int32_t upperLimit) {
 	return (uint16_t)(deluge::synth_noise.next() >> 16) % (upperLimit + 1);
 }
 
+int32_t random_from(uint32_t& state, int32_t upperLimit) {
+	state = state * 1664525U + 1013904223U;
+	return upperLimit < 0 ? 0 : static_cast<int32_t>((state >> 8) % (static_cast<uint32_t>(upperLimit) + 1));
+}
+
 void replace_char(char* out_str, const char* in_str, char find, char replace) {
 	strcpy(out_str, in_str);
 	auto* current_pos = strchr(out_str, find);

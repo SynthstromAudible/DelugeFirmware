@@ -28,6 +28,7 @@
 #include "model/edits/edit.h"
 #include "model/edits/edit_cable.h"
 #include "model/edits/paste_param_automation.h"
+#include "model/edits/reversible_edit.h"
 #include "model/edits/set_param_value.h"
 #include "model/edits/setting_edit.h"
 #include "model/instrument/midi_instrument.h"
@@ -303,7 +304,8 @@ public:
 			// The clip's automation, its notes and MPE (an audio clip's sample) kept.
 			edits::Context ctx{*currentSong, currentSong->project};
 			edits::ClearClip edit{*address, /*clearAutomation=*/true, /*clearSequenceAndMPE=*/false};
-			(void)edits::apply(ctx, edit);
+			(void)edits::apply(
+			    ctx, edit, edits::StepOpening{.type = ActionType::CLIP_CLEAR, .addition = ActionAddition::NOT_ALLOWED});
 		}
 		popup(l10n::String::STRING_FOR_AUTOMATION_CLEARED);
 	}

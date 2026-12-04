@@ -3,7 +3,9 @@
 #include "board_config.h"
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "model/action/action_logger.h"
 #include "model/edits/edit.h"
+#include "model/edits/reversible_edit.h"
 #include "model/song/song.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 #include "ui/scenes/keyboard/keyboard_scene.h"
@@ -94,6 +96,11 @@ void install_scene_ports() {
 bool applied(edits::Edit& edit) {
 	edits::Context ctx{*currentSong, currentSong->project};
 	return edits::apply(ctx, edit) == Error::NONE;
+}
+
+bool applied(edits::ReversibleEdit& edit, edits::StepOpening opening) {
+	edits::Context ctx{*currentSong, currentSong->project};
+	return edits::apply(ctx, edit, opening) == Error::NONE;
 }
 
 } // namespace deluge::gui::shell_host

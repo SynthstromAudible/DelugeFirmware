@@ -40,6 +40,9 @@ protected:
 
 	Action* lengthenClip(int32_t newLength);
 	Action* shortenClip(int32_t newLength);
+	/// @brief The current clip's length set as an Edit turn (apply_clip_length).
+	/// @return The step it recorded into, or null.
+	Action* setClipLength(int32_t newLength);
 	uint32_t changeClipLength(int32_t offset, uint32_t oldLength, Action*& action);
 
 	void maybeStartShortcutOverview(deluge::hid::Button b, bool on);

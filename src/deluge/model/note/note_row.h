@@ -37,12 +37,6 @@
 #define SQUARE_NO_NOTE 6
 #define SQUARE_NOTE_TAIL 7
 
-#define CORRESPONDING_NOTES_ADJUST_VELOCITY 0
-#define CORRESPONDING_NOTES_SET_PROBABILITY 1
-#define CORRESPONDING_NOTES_SET_VELOCITY 2
-#define CORRESPONDING_NOTES_SET_ITERANCE 3
-#define CORRESPONDING_NOTES_SET_FILL 4
-
 class InstrumentClip;
 class Song;
 class PlaybackHandler;
@@ -261,6 +255,8 @@ public:
 		}
 	}
 	uint32_t getLivePos(ModelStackWithNoteRow const* modelStack);
+	/// @brief Starts @p note late, the play position already inside it (CatchNotes; a runtime follow-up of a place).
+	void attemptLateStartOfNextNoteToPlay(ModelStackWithNoteRow* modelStack, Note* note);
 	bool hasIndependentPlayPos();
 
 	ParamManagerForTimeline paramManager;
@@ -324,9 +320,6 @@ public:
 	void getSquareInfo(int32_t x, int32_t effectiveLength, SquareInfo& squareInfo);
 	void addNotesToSquareInfo(int32_t effectiveLength, SquareInfo& squareInfo, int32_t& noteIndex, Note** note);
 	void calculateSquareAverages(SquareInfo& squareInfo);
-	uint8_t getSquareType(int32_t squareStart, int32_t squareWidth, Note** firstNote, Note** lastNote,
-	                      ModelStackWithNoteRow* modelStack, bool allowNoteTails, int32_t desiredNoteLength,
-	                      Action* action, bool clipCurrentlyPlaying, bool extendPreviousNoteIfPossible);
 	Error clearArea(int32_t areaStart, int32_t areaWidth, ModelStackWithNoteRow* modelStack, Action* action,
 	                uint32_t wrapEditLevel, bool actuallyExtendNoteAtStartOfArea = false);
 	void trimToLength(uint32_t newLength, ModelStackWithNoteRow* modelStack, Action* action);
@@ -363,9 +356,6 @@ public:
 	void silentlyResumePlayback(ModelStackWithNoteRow* modelStack);
 	void trimParamManager(ModelStackWithNoteRow* modelStack);
 	void deleteNoteByIndex(int32_t index, Action* action, int32_t noteRowId, InstrumentClip* clip);
-	void complexSetNoteLength(Note* thisNote, uint32_t newLength, ModelStackWithNoteRow* modelStack, Action* action);
-	Error changeNotesAcrossAllScreens(int32_t editPos, ModelStackWithNoteRow* modelStack, Action* action,
-	                                  int32_t changeType, int32_t changeValue);
 	/// Nudge the note at editPos by either +1 (if nudgeOffset > 0) or -1 (if nudgeOffset < 0)
 	///
 	/// The caller must call Clip::expectEvent on the clip containing this `NoteRow` after this.
@@ -377,7 +367,9 @@ public:
 	/// ticks of the `n * increment` grid.
 	///
 	/// The caller must call Clip::expectEvent on the clip containing this `NoteRow` after this.
-	Error quantize(ModelStackWithNoteRow* modelStack, int32_t increment, int32_t amount);
+	/// @brief Moves the notes toward the grid of @p increment by @p amount tenths, or (a negative amount) away from it
+	///        at random, the draws from @p seed: the same seed humanizes the same way.
+	Error quantize(ModelStackWithNoteRow* modelStack, int32_t increment, int32_t amount, uint32_t seed);
 	Error editNoteRepeatAcrossAllScreens(int32_t editPos, int32_t squareWidth, ModelStackWithNoteRow* modelStack,
 	                                     Action* action, uint32_t wrapEditLevel, int32_t newNumNotes);
 	void setLength(ModelStackWithNoteRow* modelStack, int32_t newLength, Action* actionToRecordTo, int32_t oldPos,
@@ -414,7 +406,6 @@ private:
 	void playNextNote(InstrumentClip*, bool, bool noteMightBeConstant = false,
 	                  PendingNoteOnList* pendingNoteOnList = nullptr);
 	void findNextNoteToPlay(uint32_t);
-	void attemptLateStartOfNextNoteToPlay(ModelStackWithNoteRow* modelStack, Note* note);
 	bool check_for_note_still_sounding(ModelStackWithNoteRow* modelStack, SoundInstrument* output);
 	bool noteRowMayMakeSound(bool);
 	void drawTail(int32_t startTail, int32_t endTail, uint8_t squareColour[], bool overwriteExisting,

@@ -273,6 +273,10 @@ public:
 	void changeFillMode(bool on);
 	void loadNextSong();
 	void setClipLength(Clip* clip, uint32_t newLength, Action* action, bool mayReSyncClip = true);
+	/// @brief [interaction] The data part of a clip length change: the length (and the input tick scale for the clip
+	///        that scales it), then a shortening's trims, recording into @p action. The runtime follows separately
+	///        (edits::runtime::clip_length_changed).
+	void set_clip_length_data(Clip* clip, uint32_t new_length, Action* action);
 	void doubleClipLength(InstrumentClip* clip, Action* action = nullptr);
 	Clip* getClipWithOutput(Output* output, bool mustBeActive = false, Clip* excludeClip = nullptr);
 	/// @brief Read the engine's part of a song document; the model's parts are decoded before (bridge::loadSong).

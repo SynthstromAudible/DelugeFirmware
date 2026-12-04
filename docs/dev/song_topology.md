@@ -322,8 +322,28 @@ applies, the engine's own note records are held off (`NoteRecordsByEdit`); the a
 step it reaches through `Context::step`. Turns of one row (euclidean, repeat, length, rotation) are one step per run:
 the step joins only its own row's run (`StepOpening::join_same_scope_only`), a run keeps its oldest snapshot, and a
 turn back to where the run began cancels the step. `MultiplyClip` and `ShiftClip` name their clip: undo acts on it,
-never on the current clip. The other note-editing gestures and live recording still record `ConsequenceNoteArrayChange`
-and `ConsequenceNoteExistence` (P5-3d2, P5-3d3).
+never on the current clip.
+
+The value gestures, row mute, quantize, the screen transpose and the clears are Edits too (P5-3d2a), with model-shaped
+parameters: the view decides which notes and what change, and the Edit carries notes by row id and position, never an
+engine change type or a screen width. `SetNoteParams` and `SetRowParams` (`model/edits/note_params.h`, the note-edit
+service's contract) turn a note's or a row's value by detents: the probability latch, the iterance presets and the
+fill wrap are model logic (`note_param_turn`, `row_param_turn`). A row change on a pitch with no row makes the row in
+the same step; its inverse (`SetRowState`) takes it away, and undo of a row-wide value restores the row's default with
+its notes. `SetNoteVelocities` is the velocity editor's; `SetRowMute` the mute pad's and a kit's learned mute;
+`QuantizeRow` starts each turn of a run from the run's oldest notes, its humanize drawn from a seed so a turn is
+reproducible; `MoveNotes` moves the transposed notes with their MPE, a row it makes emptied by its undo; `ClearClip`,
+`ClearArea` and `ClearRowArea` clear a clip, an overwriting paste's area, and a drum's area.
+
+Pad entry and clip length are Edits too (P5-3d2b). `PlaceNote`, `RemoveNotes` and `SetNoteLength` implement the clip
+grid's `NoteWrites` port and the clip view's pad presses; `classify_square` reads what a press reaches (a note's head,
+a blurred square, a tail, an empty square) and writes nothing, and the view picks the write from it. `SetClipLength`
+and `SetAudioClipLength` (an audio clip's marker and length together) share a `ClipLengthState` inverse: the length,
+the marker, and the notes and own lengths of the rows a shortening trims or resets. A clip's shortening turns are one
+run whose state gathers every row any turn reached; a lengthening right after resumes it. Runtime reactions to an
+Edit's write (a note placed while playing starting late, a clip's resync) are named follow-ups
+(`model/edits/runtime_follow_ups.h`) the Edit calls after its write. Only live recording still records
+`ConsequenceNoteArrayChange`, `ConsequenceNoteExistence` and `ConsequenceClipLength` (P5-3d3).
 
 An audio clip moves to another audio track by `SetClipTrack`: its records name the new track, and the clips stage moves
 the runtime clip (`AudioClip::changeOutput`, which takes its params with it; the output it left picks another active
@@ -381,9 +401,12 @@ records its own clip's addition and its instance in its RECORD step as the commi
 
 ## Open
 
-- **Note editing and recording records** (P5-3d2, P5-3d3): pad entry, velocity, probability, quantize, transpose, clip
-  clear, the pattern loader and row mute still record `ConsequenceNoteArrayChange` / `ConsequenceNoteExistence` /
-  `ConsequenceNoteRowMute` (each holding an `InstrumentClip*`); live recording too, partly on the render tier.
+- **Recording's note and length records** (P5-3d3): live recording still records `ConsequenceNoteArrayChange` /
+  `ConsequenceNoteExistence` / `ConsequenceClipLength` (each holding an `InstrumentClip*` or `Clip*`), partly on the
+  render tier.
+- **Runtime follow-ups into the clip stage** (P5): `runtime::note_placed` and `runtime::clip_length_changed` are called
+  by the Edits after their writes; the reconciler's clip stage takes them.
+- **`RepeatNoteEdit`** still carries the screen's square and wrap width: to be reshaped like `NudgeNote`.
 
 - **The clip → track mirror** (`refresh_topology` reads each clip's track from its output) goes once P5-5 makes the
   last moves outside Edits into Edits: device replace, preset navigation, the overdub that clones its output. Device

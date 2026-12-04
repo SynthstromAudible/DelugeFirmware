@@ -45,6 +45,7 @@ struct NoteParamChange {
 	int32_t offset = 0;                 ///< signed detents; ignored when `iterance` is set
 	std::optional<Iterance> iterance{}; ///< set: the custom iterance written outright
 	bool through_custom = true;         ///< an iterance detent may step between the presets and the custom setting
+	bool wraps = true; ///< a fill detent past the last mode wraps round to the first (the menu editors stop)
 	bool operator==(const NoteParamChange&) const = default;
 };
 
@@ -54,6 +55,7 @@ struct RowParamChange {
 	int32_t offset = 0;
 	std::optional<Iterance> iterance{};
 	bool through_custom = true;
+	bool wraps = true; ///< a fill detent past the last mode wraps round to the first (the menu editors stop)
 	bool operator==(const RowParamChange&) const = default;
 };
 
