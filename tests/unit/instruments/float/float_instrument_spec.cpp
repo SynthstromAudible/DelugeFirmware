@@ -990,6 +990,38 @@ describe float_instrument("the float instrument", ${
 		expect(relative_gap(all.left, sum, sum.size())).to_be_less_than(1e-5f);
 	});
 
+	it("moves a part LFO through a held note, and restarts it when a new state changes its kind", _ {
+		namespace mf = deluge::synth::matrix_float;
+		const mf::Cable lfo{.source = mf::Source::LFO_2, .target = static_cast<uint16_t>(WarpParam::CUTOFF), .slot = 1};
+		const auto st = with_cables({lfo});
+		const auto at_rate = [&](float hz) {
+			Script s;
+			s[0] = {param(WarpParam::CUTOFF, 800.f), own(kDepthParam + 1, 0.3f), own(kLfoRateParam + 1, hz), note_on(0, 1, 60)};
+			return run(*std::make_unique<DirectRig>(st), s, 30);
+		};
+		// Its rate matters only if it moves
+		expect(relative_gap(at_rate(4.f).left, at_rate(0.05f).left, 30 * kBlock)).to_be_greater_than(1e-2f);
+		// A new state with the same LFOs keeps it running; one whose LFO 2 starts elsewhere restarts it there
+		Script s;
+		s[0] = {param(WarpParam::CUTOFF, 800.f), own(kDepthParam + 1, 0.3f), own(kLfoRateParam + 1, 4.f), note_on(0, 1, 60)};
+		DirectRig plain{st};
+		DirectRig same{st};
+		DirectRig moved{st};
+		const Run a = run(plain, s, 30);
+		Run b = run(same, s, 10);
+		Run c = run(moved, s, 10);
+		expect(same.inst.set_state(st)).to_equal(true);
+		auto shifted = kDefaultLfos;
+		shifted[1].phase = 0.5f;
+		expect(moved.inst.set_state(with_cables({lfo}, shifted))).to_equal(true);
+		const Run b2 = run(same, {}, 20);
+		const Run c2 = run(moved, {}, 20);
+		b.left.insert(b.left.end(), b2.left.begin(), b2.left.end());
+		c.left.insert(c.left.end(), c2.left.begin(), c2.left.end());
+		expect(differing(b, a.left)).to_equal(std::size_t{0});
+		expect(differing(c, a.left)).to_be_greater_than(std::size_t{0});
+	});
+
 	it("keeps a layer LFO running through a new state that keeps its pool", _ {
 		namespace mf = deluge::synth::matrix_float;
 		const auto st = with_cables({{.source = mf::Source::LFO_1, .target = static_cast<uint16_t>(WarpParam::CUTOFF), .slot = 1}});
