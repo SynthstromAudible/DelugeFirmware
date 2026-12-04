@@ -36,6 +36,7 @@ struct FakeAutomationFacts final : bind::AutomationFacts {
 	bind::LaneOwner owner{};
 	std::optional<project::ParamTarget> selection;
 	bool affect_entire_lit = false;
+	bind::TimelineLimits limits{};
 	/// The window the last `lane` read was over.
 	mutable std::optional<bind::LaneWindow> last_window;
 
@@ -52,6 +53,9 @@ struct FakeAutomationFacts final : bind::AutomationFacts {
 	}
 	[[nodiscard]] std::optional<int32_t> shown_knob(const project::ParamAddress& address) const override {
 		return find(knobs, address);
+	}
+	[[nodiscard]] bind::TimelineLimits timeline_limits(std::optional<project::ClipAddress> /*clip*/) const override {
+		return limits;
 	}
 	[[nodiscard]] bind::ShortcutMarks overview(const bind::LaneOwner& /*owner*/) const override { return marks; }
 	[[nodiscard]] std::optional<uint8_t> midi_cc_at(uint8_t x, uint8_t y) const override { return ccs[x][y]; }
@@ -132,6 +136,10 @@ struct RecordingAutomationSelection final : bind::AutomationSelection {
 		facts_.selection.reset();
 	}
 
+	void point_knobs(const project::ParamAddress& address, int32_t pos) override {
+		calls.push_back(std::format("point {}:{} at {}", std::to_underlying(address.space), address.id.value, pos));
+	}
+
 private:
 	FakeAutomationFacts& facts_;
 };
@@ -154,6 +162,10 @@ struct RecordingAutomationEdits final : bind::AutomationEdits {
 		calls.push_back(std::format("fill {} {}@{} -> {}@{} {}/{} {}", text(address), from.knob, from.pos, to.knob,
 		                            to.pos, window.x_scroll, window.x_zoom, text(interpolation)));
 	}
+	void write_at_knobs(const project::ParamAddress& address, int32_t knob) override {
+		calls.push_back(std::format("write_at_knobs {} knob={}", text(address), knob));
+	}
+	void end_hold() override { calls.emplace_back("end_hold"); }
 	void shift(const project::ParamAddress& address, int32_t ticks) override {
 		calls.push_back(std::format("shift {} {}", text(address), ticks));
 	}

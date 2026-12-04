@@ -9,6 +9,7 @@
 #include "base/divide.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/shell_host.h"
+#include "gui/views/view.h"
 #include "model/clip/clip.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_stack.h"
@@ -86,6 +87,15 @@ inline constexpr int32_t kKnobOffset = 64;
 	const std::optional<bridge::LaneTarget> sound =
 	    currentSong != nullptr ? bridge::sound_lane_exact(*currentSong, address) : std::nullopt;
 	return sound ? bridge::lane_timing(*sound).loop_length : 0;
+}
+
+/// Whether the gold knobs act on a timeline other than @p address's: the song's for its own lanes, else its clip.
+[[nodiscard]] inline bool knobs_elsewhere(const project::ParamAddress& address) {
+	const ::TimelineCounter* const knobs = view.knobTimelineCounter();
+	if (address.owner.kind == project::OwnerId::Kind::SONG) {
+		return knobs != static_cast<const ::TimelineCounter*>(currentSong);
+	}
+	return knobs != static_cast<const ::TimelineCounter*>(clip_of(address.owner, address.clip_id));
 }
 
 /// The view's timeline over a window: a column's left edge, as the view lays its columns out, triplets included.

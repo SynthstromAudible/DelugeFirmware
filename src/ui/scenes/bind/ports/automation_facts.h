@@ -46,7 +46,15 @@ struct LaneFacts {
 	bool midi_range = false;                                       ///< the owner sends MIDI
 	std::array<std::optional<LaneColumn>, kLaneColumns> columns{}; ///< none past the effective length
 	int32_t effective_length = 0;                                  ///< ticks
+	int32_t knob_max = 64; ///< the highest knob position a gold turn reaches: 63 on a MIDI CC's own lane
 	bool operator==(const LaneFacts&) const = default;
+};
+
+/// @brief How far the editor's timeline reaches: the clip's (or the arrangement's) longest length and coarsest zoom.
+struct TimelineLimits {
+	uint32_t max_length = 0; ///< ticks
+	uint32_t max_zoom = 0;   ///< ticks a column
+	bool operator==(const TimelineLimits&) const = default;
 };
 
 /// @brief A param's name and value as the editor's screen shows them.
@@ -97,6 +105,9 @@ public:
 	///        output; an audio clip always.
 	/// @param clip The clip; none for the current clip.
 	[[nodiscard]] virtual bool affect_entire(std::optional<project::ClipAddress> clip) const = 0;
+	/// @brief How far @p clip's timeline reaches, as the editor scrolls and zooms over it.
+	/// @param clip The clip; none for the current clip.
+	[[nodiscard]] virtual TimelineLimits timeline_limits(std::optional<project::ClipAddress> clip) const = 0;
 	/// @brief The owner the current clip's selection names (a kit's selected row, or the kit under affect-entire).
 	/// @param clip        The clip; none for the current clip.
 	/// @param arrangement The song's own params, whatever @p clip names.
@@ -125,6 +136,10 @@ public:
 	/// @brief Clear @p owner's clip's (or the song's) selection, as the view going back to its overview clears it: no
 	///        param, no shortcut pad, the knob indicators and mod LEDs on the knobs' own params.
 	virtual void clear_param(const LaneOwner& owner) = 0;
+	/// @brief The knobs' region moved to @p pos (ticks) of @p address's lane, as a pad the editor selects points
+	///        them: what the knobs' writes and the screen's value read. Nothing moves where the knobs are on another
+	///        owner.
+	virtual void point_knobs(const project::ParamAddress& address, int32_t pos) = 0;
 };
 
 } // namespace deluge::ui::scenes::bind

@@ -16,6 +16,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
+#include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "instruments/classic/cables.h"
 #include "memory/memory_allocator_interface.h"
@@ -259,6 +260,23 @@ public:
 			writer.write({.pos = start, .length = width}, writer.value_of_knob(knob), interpolation);
 		}
 		mark_edited(at);
+	}
+
+	void write_at_knobs(const ParamAddress& address, int32_t knob) override {
+		const ParamAddress at = lane_address(address);
+		const std::optional<bridge::LaneTarget> lane = lane_for_edit(at);
+		if (!lane || knobs_elsewhere(at)) {
+			return;
+		}
+		const LaneWriter writer{at, *lane};
+		writer.write({.pos = static_cast<int32_t>(view.modPos()), .length = static_cast<int32_t>(view.modLength())},
+		             writer.value_of_knob(knob), Interpolation::step());
+		mark_edited(at);
+	}
+
+	void end_hold() override {
+		view.setModRegion();
+		actionLogger.closeAction(ActionType::NOTE_EDIT);
 	}
 
 	void shift(const ParamAddress& address, int32_t ticks) override {

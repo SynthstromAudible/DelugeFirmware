@@ -40,6 +40,7 @@
 #include "processing/sound/sound.h"
 #include "project/owner_plugin.h"
 #include "synth/modulation/cable.h"
+#include "ui/controls/knob_focus.h"
 #include "ui/scenes/bind/param_facts.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "util/functions.h"
@@ -291,6 +292,8 @@ public:
 		    .automated = lane && automated(*lane),
 		    .midi_range = midi_of(address.owner) != nullptr,
 		    .effective_length = effective_length(address, lane),
+		    // A MIDI CC's own lane stops a turn at 127; its pitch bend, Y and aftertouch are expression lanes.
+		    .knob_max = lane_address(address).space == ParamSpace::MIDI_CC ? 63 : 64,
 		};
 		const Columns columns = Columns::over(window);
 		for (size_t x = 0; x < bind::kLaneColumns; ++x) {
@@ -318,6 +321,18 @@ public:
 	[[nodiscard]] std::optional<int32_t> shown_knob(const ParamAddress& address) const override {
 		// The value the lane plays now while the song plays, else its value at the knobs' region.
 		return knob_at(address, static_cast<int32_t>(view.modPos()));
+	}
+
+	[[nodiscard]] bind::TimelineLimits timeline_limits(std::optional<project::ClipAddress> clip) const override {
+		if (currentSong == nullptr) {
+			return {};
+		}
+		::Clip* const at = clip ? currentSong->clipForId(clip->clip_id) : currentSong->getCurrentClip();
+		if (at == nullptr) {
+			return {};
+		}
+		return {.max_length = static_cast<uint32_t>(at->getMaxLength()),
+		        .max_zoom = static_cast<uint32_t>(at->getMaxZoom())};
 	}
 
 	[[nodiscard]] bind::ShortcutMarks overview(const LaneOwner& owner) const override {
@@ -632,6 +647,15 @@ public:
 		}
 		view.setKnobIndicatorLevels();
 		view.setModLedStates();
+	}
+
+	void point_knobs(const ParamAddress& address, int32_t pos) override {
+		if (currentSong == nullptr || knobs_elsewhere(lane_address(address))) {
+			return;
+		}
+		if (const std::optional<ParamAddress> owner = ::deluge::ui::controls::knob_owner(view.knobFocus())) {
+			(void)bridge::grabRegionAt(*currentSong, *owner, static_cast<uint32_t>(pos));
+		}
 	}
 };
 

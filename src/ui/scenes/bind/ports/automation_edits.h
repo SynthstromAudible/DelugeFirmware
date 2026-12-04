@@ -46,7 +46,14 @@ public:
 	///        @p interpolation. Nothing is written when the second column starts past the effective length.
 	virtual void fill_linear(const project::ParamAddress& address, LanePoint from, LanePoint to, LaneWindow window,
 	                         project::Interpolation interpolation) = 0;
-	/// @brief The lane shifted by @p ticks (SHIFT + a horizontal turn), wrapping at the effective length.
+	/// @brief The knobs' region of the lane set to @p knob, as a gold knob turned with no pad held writes it: the
+	///        region the knobs act on (the playhead's while the song plays, else the whole clip), joined as a step,
+	///        the owner's instrument marked edited. Nothing is written where the knobs are on another owner.
+	virtual void write_at_knobs(const project::ParamAddress& address, int32_t knob) = 0;
+	/// @brief The editor's last held pad let go: the gesture's undo step closed, so the next press opens its own, and
+	///        the knobs back on the whole clip.
+	virtual void end_hold() = 0;
+	/// @brief The lane shifted by @p ticks (Y_ENC + a horizontal turn), wrapping at the effective length.
 	virtual void shift(const project::ParamAddress& address, int32_t ticks) = 0;
 	/// @brief The lane's automation cleared, its current value kept (BACK + X_ENC in the editor, SHIFT + a gold
 	///        knob's push); "Automation deleted".

@@ -265,6 +265,18 @@ std::string range_write(bind::AutomationEdits& edits, project::Interpolation int
 	return {};
 }
 
+/// @brief A gold knob's turn of @p detents with no pad held, through the port: the lane's value at the knobs' region
+///        moved by the turn, written there.
+std::string knob_write(bind::AutomationEdits& edits, int32_t detents) {
+	const project::ParamAddress lane = lpf();
+	const std::optional<int32_t> knob = deluge::gui::shell_host::automation_facts().shown_knob(lane);
+	if (!knob) {
+		return "no lane";
+	}
+	edits.write_at_knobs(lane, std::clamp(*knob + detents, -64, 64));
+	return {};
+}
+
 /// @brief The label the oracle's rename writes, and its CC.
 constexpr std::string_view kCcLabel = "CUTOFF";
 constexpr uint8_t kRenamedCc = 74;
@@ -382,6 +394,27 @@ const std::vector<OracleCase>& oracle_cases() {
 	     {},
 	     false,
 	     true},
+	    {"write_at_knobs_no_pad",
+	     K::SYNTH,
+	     editor().pad(4, 3),
+	     [](LegacyRun& run) { run.feed(Steps{}.turn(EncoderRole::GoldUpper, 3)); },
+	     [](bind::AutomationEdits& edits) { return knob_write(edits, 3); },
+	     {},
+	     false,
+	     true},
+	    {"write_at_knobs_no_pad_kit_affect_entire", K::KIT_AFFECT_ENTIRE, editor().pad(4, 3),
+	     [](LegacyRun& run) { run.feed(Steps{}.turn(EncoderRole::GoldLower, -5)); },
+	     [](bind::AutomationEdits& edits) { return knob_write(edits, -5); }},
+	    {"write_at_knobs_no_pad_playing",
+	     K::SYNTH,
+	     editor().pad(4, 3),
+	     [](LegacyRun& run) { run.feed(Steps{}.turn(EncoderRole::GoldUpper, 3)); },
+	     [](bind::AutomationEdits& edits) { return knob_write(edits, 3); },
+	     {},
+	     true},
+	    {"write_at_knobs_unautomated_lane", K::SYNTH, editor(),
+	     [](LegacyRun& run) { run.feed(Steps{}.turn(EncoderRole::GoldUpper, -4)); },
+	     [](bind::AutomationEdits& edits) { return knob_write(edits, -4); }},
 	    {"fill_linear_to_column_at_length", K::SYNTH,
 	     editor().then(Steps{}.hold(ButtonId::XEnc).turn(EncoderRole::Horizontal, -1).release(ButtonId::XEnc)),
 	     [](LegacyRun& run) {
