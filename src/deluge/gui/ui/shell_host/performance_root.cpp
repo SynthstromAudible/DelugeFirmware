@@ -134,8 +134,10 @@ public:
 	void show_root_note_and_scale() override { currentSong->displayCurrentRootNoteAndScaleName(); }
 
 	[[nodiscard]] bool clip_may_leave() const override {
+		// A row held in the arranger's scene beneath is main's arranger UI mode, which refuses CLIP as any mode does.
 		return (currentUIMode == UI_MODE_NONE || isUIModeActive(UI_MODE_STUTTERING))
-		       && playbackHandler.recording != RecordingMode::ARRANGEMENT;
+		       && playbackHandler.recording != RecordingMode::ARRANGEMENT
+		       && !(in_arranger() && deluge::ui::scenes::arranger::arranger_scene().holding_row());
 	}
 
 	void to_view_for_clip() override {

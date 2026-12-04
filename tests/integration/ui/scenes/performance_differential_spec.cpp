@@ -14,6 +14,8 @@
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/views/automation_view.h"
+#include "model/drum/drum.h"
+#include "model/instrument/kit.h"
 
 #include "cppspec.hpp"
 
@@ -799,6 +801,158 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 		expect(static_cast<int>(getRootUI()->getUIType())).to_equal(static_cast<int>(UIType::ARRANGER));
 		expect(deluge::ui::scenes::arranger::arranger_scene().held_track().has_value()).to_equal(false);
 		currentUIMode = UI_MODE_NONE;
+		rig.arranged = false;
+		g_rig = nullptr;
+	});
+
+	it("refuses CLIP while a track is held beneath, as main's arranger mode refuses it, the view's presses kept", _ {
+		perf::Rig rig;
+		g_rig = &rig;
+		rig.arranged = true;
+		perf::ShimSide side{reseed_song, rig.popups};
+		side.enter();
+		uint32_t ms = diff::kFirstFrameMs;
+		(void)side.frame(ms);
+		const auto perf_state = []() -> const auto& {
+			return deluge::ui::scenes::performance::performance_scene().state();
+		};
+		// A column's press kept as the last one, then the kit's track held: CLIP releases nothing and goes nowhere.
+		side.feed(diff::Step::pad(0, 4, true), ++ms);
+		(void)side.frame(ms);
+		side.feed(diff::Step::pad(17, 1, true), ++ms);
+		(void)side.frame(ms);
+		ms += 600;
+		side.feed(diff::Step::pad(0, 4, false), ms);
+		(void)side.frame(ms);
+		expect(perf_state().last_press.active).to_equal(true);
+		expect(deluge::gui::shell_host::performance_root().clip_may_leave()).to_equal(false);
+		side.feed(diff::Step::press(ButtonId::Clip, true), ++ms);
+		side.feed(diff::Step::press(ButtonId::Clip, false), ++ms);
+		(void)side.frame(ms);
+		expect(perf_state().last_press.active).to_equal(true);
+		expect(static_cast<int>(getRootUI()->getUIType())).to_equal(static_cast<int>(UIType::PERFORMANCE));
+		// Let go, CLIP may act again.
+		side.feed(diff::Step::pad(17, 1, false), ++ms);
+		(void)side.frame(ms);
+		expect(deluge::gui::shell_host::performance_root().clip_may_leave()).to_equal(true);
+		rig.arranged = false;
+		g_rig = nullptr;
+	});
+
+	it("drops a new track's pending landing when the view is left, so a later landing takes no hold", _ {
+		deluge::ui::scenes::spec::write_load_presets();
+		perf::Rig rig;
+		g_rig = &rig;
+		rig.arranged = true;
+		perf::ShimSide side{reseed_song, rig.popups};
+		side.enter();
+		uint32_t ms = diff::kFirstFrameMs;
+		(void)side.frame(ms);
+		auto& arranger = deluge::ui::scenes::arranger::arranger_scene();
+		// The empty row's pad down makes a track that is still loading; the view is left before it lands.
+		side.feed(diff::Step::pad(17, 6, true), ++ms);
+		(void)side.frame(ms);
+		arranger.performance_left();
+		deluge::ui::test::arranger::settle_loads();
+		(void)side.frame(ms += 400);
+		(void)side.frame(ms += 50);
+		expect(arranger.held_track().has_value()).to_equal(false);
+		side.feed(diff::Step::pad(17, 6, false), ++ms);
+		(void)side.frame(ms);
+		rig.arranged = false;
+		g_rig = nullptr;
+	});
+
+	it("opens with no track held: a hold a view without the scene left behind ends at the view's entry", _ {
+		perf::Rig rig;
+		g_rig = &rig;
+		rig.arranged = true;
+		perf::ShimSide side{reseed_song, rig.popups};
+		side.enter();
+		uint32_t ms = diff::kFirstFrameMs;
+		(void)side.frame(ms);
+		auto& arranger = deluge::ui::scenes::arranger::arranger_scene();
+		const auto auditioning = [] {
+			const auto* const kit = static_cast<const Kit*>(currentSong->getOutputFromIndex(1));
+			bool any = false;
+			for (int32_t i = 0; const Drum* drum = kit->drum_at(i); ++i) {
+				any = any || drum->auditioned;
+			}
+			return std::format("{}", any);
+		};
+		side.feed(diff::Step::pad(17, 1, true), ++ms);
+		(void)side.frame(ms);
+		expect(arranger.held_track().has_value()).to_equal(true);
+		expect("held: " + auditioning()).to_equal(std::string{"held: true"});
+		arranger.performance_entered();
+		expect(arranger.held_track().has_value()).to_equal(false);
+		expect("entered: " + auditioning()).to_equal(std::string{"entered: false"});
+		side.feed(diff::Step::pad(17, 1, false), ++ms);
+		(void)side.frame(ms);
+		currentUIMode = UI_MODE_NONE;
+		rig.arranged = false;
+		g_rig = nullptr;
+	});
+
+	it("decides the VU meter's showing as legacy's render does, and takes a fresh level while a clip is held for selection", _ {
+		perf::Rig rig;
+		g_rig = &rig;
+		rig.arranged = true;
+		perf::ShimSide side{reseed_song, rig.popups};
+		side.enter();
+		uint32_t ms = diff::kFirstFrameMs;
+		(void)side.frame(ms);
+		// Off: no meter.
+		expect(view.vuMeterShows()).to_equal(false);
+		// MOD 0 pressed twice: the meter on, the knobs on level/pan.
+		side.feed(diff::Step::press(ButtonId::Mod0, true), ++ms);
+		side.feed(diff::Step::press(ButtonId::Mod0, false), ++ms);
+		side.feed(diff::Step::press(ButtonId::Mod0, true), ++ms);
+		side.feed(diff::Step::press(ButtonId::Mod0, false), ++ms);
+		(void)side.frame(++ms);
+		expect(view.knobMode()).to_equal(0);
+		expect(view.vuMeterShows()).to_equal(true);
+		// Another knob mode on the song's knobs: none.
+		side.feed(diff::Step::press(ButtonId::Mod1, true), ++ms);
+		side.feed(diff::Step::press(ButtonId::Mod1, false), ++ms);
+		(void)side.frame(++ms);
+		expect(view.knobMode()).to_equal(1);
+		expect(view.vuMeterShows()).to_equal(false);
+		side.feed(diff::Step::press(ButtonId::Mod0, true), ++ms);
+		side.feed(diff::Step::press(ButtonId::Mod0, false), ++ms);
+		(void)side.frame(++ms);
+		expect(view.vuMeterShows()).to_equal(true);
+		// The graphics routine's level, one sample a frame.
+		AudioEngine::approxRMSLevel.l = 14.5f;
+		AudioEngine::approxRMSLevel.r = 12.0f;
+		performanceView.graphicsRoutine();
+		const auto left = [] {
+			const std::optional<deluge::ui::scenes::bind::VuLevels> v =
+			    deluge::gui::shell_host::performance_root().arranger_vu_meter();
+			return v ? std::format("{}", v->left) : std::string{"none"};
+		};
+		expect(left()).to_equal(std::format("{}", 14.5f));
+		// The synth's track held, its session clip the one for selection (the meter off the sidebar while it is
+		// pressed, as main's pad guard has it, then back on the clip's knobs): the routine takes no level, and the
+		// meter reads the level as it stands, not the one taken before.
+		side.feed(diff::Step::press(ButtonId::Mod1, true), ++ms);
+		side.feed(diff::Step::press(ButtonId::Mod1, false), ++ms);
+		side.feed(diff::Step::pad(17, 0, true), ++ms);
+		(void)side.frame(ms);
+		expect(deluge::ui::scenes::arranger::arranger_scene().clip_for_selection().has_value()).to_equal(true);
+		side.feed(diff::Step::press(ButtonId::Mod0, true), ++ms);
+		side.feed(diff::Step::press(ButtonId::Mod0, false), ++ms);
+		view.knobFocus().vu_meter = true;
+		(void)side.frame(++ms);
+		expect(view.vuMeterShows()).to_equal(true);
+		AudioEngine::approxRMSLevel.l = 10.0f;
+		performanceView.graphicsRoutine();
+		expect(left()).to_equal(std::format("{}", 10.0f));
+		side.feed(diff::Step::pad(17, 0, false), ++ms);
+		(void)side.frame(ms);
+		AudioEngine::approxRMSLevel.l = 0;
+		AudioEngine::approxRMSLevel.r = 0;
+		view.knobFocus().vu_meter = false;
 		rig.arranged = false;
 		g_rig = nullptr;
 	});
