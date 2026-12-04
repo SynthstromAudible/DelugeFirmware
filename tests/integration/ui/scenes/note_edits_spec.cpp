@@ -13,6 +13,8 @@
 #include "model/edits/note_params.h"
 #include "model/edits/pad_notes.h"
 #include "model/edits/quantize_row.h"
+#include "model/edits/record_note.h"
+#include "model/edits/repeat_note_edit.h"
 #include "model/edits/row_mute.h"
 #include "model/edits/row_notes.h"
 #include "model/edits/row_state.h"
@@ -23,6 +25,7 @@
 #include "model/project_bridge/row_target.h"
 #include "model/song/song.h"
 #include "processing/sound/sound_drum.h"
+#include "util/structural_edit_probe.h"
 
 #include "support/pattern_card.h"
 #include "support/song_fixture.h"
@@ -579,6 +582,85 @@ describe note_edits("the note Edits and their inverses", ${
 		Inverse again = applied(ctx, *redo);
 		expect(f.clip->loopLength()).to_equal(length / 2);
 		expect(f.clip->sampleHolder.endPos).to_equal(uint64_t{500});
+	});
+	it("records a note and its end as exact changes, undone and redone in order", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		spec::add_note(f.clip, 60, 48, 12);
+		const NoteRowAddress row = row_address(f, 60);
+		Context ctx{*f.song, f.song->project};
+		Action* step = actionLogger.getNewAction(ActionType::RECORD, ActionAddition::NOT_ALLOWED);
+		ctx.step = step;
+		deluge::edits::RecordNoteOn on{row, 0, 90, false};
+		Inverse undo_on = applied(ctx, on);
+		expect(notes_at(f, 60)).to_equal(std::size_t{2});
+		expect(note_at(f, 60, 0).getVelocity()).to_equal(90);
+		const RecordedNoteEnd end{.index = 0, .new_pos = 0, .length = 24, .moves = false};
+		deluge::edits::RecordNoteOff off{row, end, 50};
+		Inverse undo_off = applied(ctx, off);
+		expect(note_at(f, 60, 0).getLength()).to_equal(24);
+		expect(static_cast<int32_t>(note_at(f, 60, 0).getLift())).to_equal(50);
+		// The two as a take: the newer change first
+		expect(undo_on->absorb(*undo_off)).to_be_true();
+		Inverse redo = applied(ctx, *undo_on);
+		expect(notes_at(f, 60)).to_equal(std::size_t{1});
+		expect(note_at(f, 60, 0).pos).to_equal(48);
+		Inverse again = applied(ctx, *redo);
+		expect(notes_at(f, 60)).to_equal(std::size_t{2});
+		expect(note_at(f, 60, 0).getLength()).to_equal(24);
+		actionLogger.deleteAllLogs();
+	});
+
+	it("puts a recorded note back from its own values, whatever the row holds by then", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		spec::add_note(f.clip, 60, 0, 12);
+		const NoteRowAddress row = row_address(f, 60);
+		NoteRow& r = *f.clip->getNoteRowForYNote(60);
+		NoteVector before = r.notes;
+		spec::add_note(f.clip, 60, 48, 12); // the take adds a note
+		Context ctx{*f.song, f.song->project};
+		deluge::edits::RecordedNotes take{row, deluge::edits::RecordedNotes::diff(before, r.notes)};
+		r.notes.erase(r.notes.begin() + 1, r.notes.begin() + 2); // a length change's undo trims it first
+		Inverse redo = applied(ctx, take);
+		expect(notes_at(f, 60)).to_equal(std::size_t{1});
+		Inverse again = applied(ctx, *redo); // the redo has the note's own values
+		expect(notes_at(f, 60)).to_equal(std::size_t{2});
+		expect(note_at(f, 60, 1).pos).to_equal(48);
+	});
+
+	it("moves a reversed take's wrapped note to the row's end under one section", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		spec::add_note(f.clip, 60, 0, 12);
+		spec::add_note(f.clip, 60, 24, 12);
+		NoteRow& r = *f.clip->getNoteRowForYNote(60);
+		const uint32_t unguarded = deluge::unguardedStructuralEdits(deluge::StructuralContainer::ORDERED_POS_VECTOR);
+		deluge::edits::write_recorded_note_end(r, {.index = 0, .new_pos = 90, .length = 6, .moves = true}, 40);
+		expect(deluge::unguardedStructuralEdits(deluge::StructuralContainer::ORDERED_POS_VECTOR)).to_equal(unguarded);
+		expect(note_at(f, 60, 1).pos).to_equal(90);
+		expect(note_at(f, 60, 1).getLength()).to_equal(6);
+	});
+	it("sets a recording's length with no step to record into, and records it with one", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		const uint32_t length = f.clip->loopLength();
+		Context ctx{*f.song, f.song->project};
+		actionLogger.deleteAllLogs();
+		expect(deluge::edits::set_recorded_length(ctx, deluge::project::ClipId{f.clip->id()}, length / 2))
+		    .to_equal(Error::NONE);
+		expect(f.clip->loopLength()).to_equal(length / 2);
+		actionLogger.deleteAllLogs();
+	});
+	it("repeats a square's note on every screen the clip's wrap editing spans", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		const int32_t half = f.clip->loopLength() / 2;
+		spec::add_note(f.clip, 60, 0, 12);
+		spec::add_note(f.clip, 60, half, 12);
+		f.clip->wrapEditing = true;
+		f.clip->wrapEditLevel = half;
+		Context ctx{*f.song, f.song->project};
+		deluge::edits::RepeatNoteEdit repeat{{.row = row_address(f, 60), .pos = 0, .length = 24}, 1, 2};
+		Inverse undo = applied(ctx, repeat);
+		expect(notes_at(f, 60)).to_equal(std::size_t{4}); // a repeat on each of the two screens
+		Inverse redo = applied(ctx, *undo);
+		expect(notes_at(f, 60)).to_equal(std::size_t{2});
 	});
 });
 // clang-format on

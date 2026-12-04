@@ -126,6 +126,12 @@ private:
 	std::optional<AudioMarker> marker_;
 };
 
+/// @brief [interaction] A recording's own length write (an instant stop's trim, a tempoless take's length):
+/// SetClipLength
+///        without a resync, in the take's RECORD step; with no step to open (a menu up), applied unrecorded.
+/// @return The edit's error, with nothing changed; or Error::NONE.
+Error set_recorded_length(Context& ctx, project::ClipId clip, uint32_t length);
+
 /// @brief [interaction] A lengthening right after a shortening of @p clip: the open shortening run is undone first, so
 ///        what it trimmed comes back. The clip does not resync across the undo.
 /// @return Whether a run was undone.

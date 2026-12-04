@@ -28,6 +28,7 @@
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
 #include "model/drum/drum.h"
+#include "model/edits/clip_length.h"
 #include "model/note/note_row.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
@@ -1179,9 +1180,9 @@ void Session::toggleClipStatus(Clip* clip, int32_t* clipIndex, bool doInstant, i
 						if (clip->getCurrentlyRecordingLinearly()) {
 							cancelAllArming();
 							cancelAllLaunchScheduling();
-							Action* action = actionLogger.getNewAction(ActionType::RECORD, ActionAddition::ALLOWED);
-							currentSong->setClipLength(clip, clip->getLivePos() + 1, action,
-							                           false); // Tell it not to resync
+							deluge::edits::Context ctx{*currentSong, currentSong->project};
+							(void)deluge::edits::set_recorded_length(ctx, deluge::project::ClipId{clip->id()},
+							                                         clip->getLivePos() + 1);
 							armClipToStopAction(clip);
 
 							clip->notify_content_changed();

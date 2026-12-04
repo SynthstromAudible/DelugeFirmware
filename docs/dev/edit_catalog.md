@@ -22,7 +22,7 @@ several Edits (e.g. `NOTE_EDIT` → add / remove / nudge / …); those land acro
 | `NOTE_TAIL_EXTEND` | (none) | note-row | — | **dead ActionType** — never created via getNewAction (only in the enum + name table, like `NOTEROW_ROTATE`). Note-tail changes are recorded under note-length paths. No Edit. |
 | `NOTE_NUDGE` | `NudgeNote` | note-row | P5-3d1 | **reversible by id** — per held pad, joining one step; inverse `SetRowNotes`; the automation and MPE it drags record their param records into the step (`Context::step`) |
 | `NOTE_NUDGE` (quantize) | `QuantizeRow` | note-row | P5-3d2a | **reversible by id** — one per row a turn reaches; a run of turns starts from its oldest notes (`ROW_NOTES` run, `restore_runs_except` for rows a turn no longer reaches); the humanize seeded |
-| `NOTE_REPEAT_EDIT` | `RepeatNoteEdit` | note-row | P5-3d1 | **reversible by id** — a run of turns on one row is one step (`SetRowNotes` carrying the turn); a turn back to where the run began cancels the step |
+| `NOTE_REPEAT_EDIT` | `RepeatNoteEdit` | note-row | P5-3d1, P5-3d3a | **reversible by id** — a run of turns on one row is one step (`SetRowNotes` carrying the turn); a turn back to where the run began cancels the step ; takes the held square as a `NoteSpan` and reads the clip's wrap |
 | `NOTES_PASTE` / `PATTERN_PASTE` | `PasteNoteRow` (per-row) | note-row | P5-3d1 | **reversible by id** — into the step the paste gesture holds; borrows the clipboard row for the apply only |
 | `NOTES_PASTE` (overwrite) | `ClearArea` / `ClearRowArea` | clip / note-row | P5-3d2a | **reversible by id** — the overwriting paste's clear, into the paste's step |
 | `EUCLIDEAN_NUM_EVENTS_EDIT` | `SetEuclideanEvents` | note-row | P5-3d1 | **reversible by id** — a run of turns on one row is one step; a turn back cancels it |
@@ -42,7 +42,7 @@ several Edits (e.g. `NOTE_EDIT` → add / remove / nudge / …); those land acro
 | `ARRANGEMENT_CLEAR` | `ClearArrangement` | arrangement | M2f | pending |
 | (kit row membership — no single ActionType) | `AddKitRow` / `RemoveKitRow` (+ `KitRowAddress`) | kit / drum | M2e | **landed (funnel; NON-UNDOABLE by design)** — reify the synchronous MIDI/GATE drum-add (`createDrumForAuditionedNoteRow` branch) and `deleteDrum`. **No Consequence added** (kit-row ops aren't undoable today; a new Consequence would grow the doomed Action/Consequence system — undo is deferred to the command/undo-tree substrate). The view keeps `deleteAllLogs`. edit_undo_redo kit-add/kit-remove apply-then-assert targets, 9 songs each. **Deferred:** async SOUND-drum add (loadInstrumentPresetUI), drum-replace sub-mode, delete-row-pad gesture, per-drum descriptors (drumName/MIDI-learn), and ALL undo. |
 | (instrument swap — no single ActionType) | `SwapInstrument` | instrument | M2g | pending |
-| `RECORD` | — (recorded input, reconcile path) | — | M4 | out of scope (not an Edit) |
+| `RECORD` | `RecordNoteOn` / `RecordNoteOff` (live notes), `SetClipLength` via `set_recorded_length` (instant stop, tempoless length) | note-row / clip | P5-3d3a | **reversible by id** on the interaction tier: inverse `RecordedNotes` (exact changes); the render tier's writes (auto-extend, finish, early notes) still record legacy consequences until P5-3d3b |
 | `ARRANGEMENT_RECORD` | — (recorded input, reconcile path) | — | M4 | out of scope (not an Edit) |
 | `MISC` | — (uncategorised catch-all) | — | — | n/a |
 

@@ -126,6 +126,14 @@ private:
 	DrumName* first_ = nullptr;
 };
 
+/// @brief Where a live note-off ends the note it ends.
+struct RecordedNoteEnd {
+	int32_t index;   ///< The note's index in its row.
+	int32_t new_pos; ///< Its position after (a reversed take's end moves it).
+	int32_t length;  ///< Its length after.
+	bool moves;      ///< Whether it moves from the row's start to its end (a reversed take's wrap).
+};
+
 class NoteRow {
 	// The container sorts by (and raw-writes at insert) the private y_ key.
 	friend class NoteRowVector;
@@ -324,7 +332,10 @@ public:
 	                uint32_t wrapEditLevel, bool actuallyExtendNoteAtStartOfArea = false);
 	void trimToLength(uint32_t newLength, ModelStackWithNoteRow* modelStack, Action* action);
 	void trimNoteDataToNewClipLength(uint32_t newLength, InstrumentClip* clip, Action* action, int32_t noteRowId);
-	void recordNoteOff(uint32_t pos, ModelStackWithNoteRow* modelStack, Action* action, int32_t velocity);
+	/// @brief Where a live note-off at @p note_off_pos ends the note it ends, as the take's direction and the row's
+	///        sequence decide: nothing for an empty row or a length the whole loop long. Writes nothing.
+	[[nodiscard]] std::optional<RecordedNoteEnd> recorded_note_end(uint32_t note_off_pos,
+	                                                               ModelStackWithNoteRow* modelStack);
 	int8_t getColourOffset(InstrumentClip* clip);
 	void rememberDrumName();
 	void shiftHorizontally(int32_t amount, ModelStackWithNoteRow* modelStack, bool shiftAutomation,

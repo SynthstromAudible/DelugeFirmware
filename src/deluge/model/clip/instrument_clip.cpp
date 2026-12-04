@@ -32,6 +32,8 @@
 #include "model/clip/keyboard_columns_file.h"
 #include "model/clip/note_regrouper.h"
 #include "model/drum/drum_name.h"
+#include "model/edits/record_note.h"
+#include "model/edits/reversible_edit.h"
 #include "model/fx/chain_codec.h"
 #include "model/fx/chain_params.h"
 #include "model/instrument/cv_instrument.h"
@@ -43,6 +45,7 @@
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/param_selection.h"
+#include "model/project_bridge/row_stack.h"
 #include "model/scale/note_set.h"
 #include "model/scale/preset_scales.h"
 #include "model/scale/scale_change.h"
@@ -4823,29 +4826,22 @@ doNormal: // Wrap it back to the start.
 		}
 	}
 
-	// Since recording usually involves creating lots of notes overall, we'll just snapshot all the notes in bulk
-	Action* action = actionLogger.getNewAction(ActionType::RECORD, ActionAddition::ALLOWED);
-	if (action) {
-		action->recordNoteArrayChangeIfNotAlreadySnapshotted(this, modelStack->noteRowId, &noteRow->notes, false, true);
+	// The note, as an Edit in the take's RECORD step: its inverse the exact change, so undo is right whatever lengths
+	// the take changes around it
+	int32_t distanceToNextNote = 0;
+	if (const std::optional<deluge::project::NoteRowAddress> address = deluge::bridge::address_of(*this, *noteRow)) {
+		deluge::edits::RecordNoteOn edit{*address, quantizedPos, static_cast<uint8_t>(velocity), reversed};
+		deluge::edits::Context ctx{*modelStack->song, modelStack->song->project};
+		if (deluge::edits::apply(
+		        ctx, edit, deluge::edits::StepOpening{.type = ActionType::RECORD, .addition = ActionAddition::ALLOWED})
+		    == Error::NONE) {
+			distanceToNextNote = edit.distance_to_next();
+		}
 	}
-	// moveToFrontIfAlreadySnapshotted = true because we need to make the Consequence closer to the front than any
-	// previous Clip-lengthening that took place.
-
-	int32_t distanceToNextNote;
-
-	// Add the actual note
-	if (reversed) {
-		bool allowingNoteTails = allowNoteTails(modelStack);
-		distanceToNextNote = noteRow->attemptNoteAddReversed(modelStack, quantizedPos, velocity, allowingNoteTails);
-	}
-
 	else {
-		int32_t probability = noteRow->getDefaultProbability();
-		Iterance iterance = noteRow->getDefaultIterance();
-		int32_t fill = noteRow->getDefaultFill(modelStack);
-		// Don't supply Action, cos we've done our own thing, above
-		distanceToNextNote =
-		    noteRow->attemptNoteAdd(quantizedPos, 1, velocity, probability, iterance, fill, modelStack, nullptr);
+		// a row undo cannot name: written unrecorded
+		distanceToNextNote = deluge::edits::write_recorded_note_on(*noteRow, modelStack, quantizedPos,
+		                                                           static_cast<uint8_t>(velocity), reversed);
 	}
 
 	// If that didn't work, get out - but not in the special case for linear recording, discussed below.
@@ -4950,9 +4946,29 @@ void InstrumentClip::recordNoteOff(ModelStackWithNoteRow* modelStack, int32_t ve
 		return;
 	}
 
-	Action* action = actionLogger.getNewAction(ActionType::RECORD, ActionAddition::ALLOWED);
-
-	modelStack->getNoteRow()->recordNoteOff(getLivePos(), modelStack, action, velocity);
+	NoteRow& row = *modelStack->getNoteRow();
+	const uint32_t off = getLivePos();
+	// Just about to pass the recorded note itself, or nothing to end: not ended here
+	if (off < row.ignoreNoteOnsBefore_ || row.notes.empty()) {
+		return;
+	}
+	{
+		if (const std::optional<RecordedNoteEnd> end = row.recorded_note_end(off, modelStack)) {
+			const auto lift = static_cast<uint8_t>(velocity);
+			if (const std::optional<deluge::project::NoteRowAddress> address = deluge::bridge::address_of(*this, row)) {
+				deluge::edits::RecordNoteOff edit{*address, *end, lift};
+				deluge::edits::Context ctx{*modelStack->song, modelStack->song->project};
+				(void)deluge::edits::apply(
+				    ctx, edit,
+				    deluge::edits::StepOpening{.type = ActionType::RECORD, .addition = ActionAddition::ALLOWED});
+			}
+			else {
+				deluge::edits::write_recorded_note_end(row, *end, lift); // a row undo cannot name: unrecorded
+			}
+		}
+		row.ignoreNoteOnsBefore_ = 0;
+	}
+	expectEvent();
 }
 
 // This function looks a bit weird... probably old... should it maybe instead call a function on the MelodicInstrument /

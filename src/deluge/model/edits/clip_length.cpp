@@ -199,6 +199,11 @@ uint64_t SetAudioClipLength::merge_scope() const noexcept {
 	return clip_scope(project::ClipId{clip_.clip_id});
 }
 
+Error set_recorded_length(Context& ctx, project::ClipId clip, uint32_t length) {
+	SetClipLength edit{project::ClipAddress{std::to_underlying(clip)}, length, /*may_resync=*/false};
+	return apply(ctx, edit, StepOpening{.type = ActionType::RECORD, .addition = ActionAddition::ALLOWED});
+}
+
 bool resume_trimmed_clip_run(Context& ctx, project::ClipId clip) {
 	(void)ctx;
 	::Action* newest = actionLogger.firstAction[BEFORE];

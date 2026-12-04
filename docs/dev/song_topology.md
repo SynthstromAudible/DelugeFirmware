@@ -342,8 +342,12 @@ and `SetAudioClipLength` (an audio clip's marker and length together) share a `C
 the marker, and the notes and own lengths of the rows a shortening trims or resets. A clip's shortening turns are one
 run whose state gathers every row any turn reached; a lengthening right after resumes it. Runtime reactions to an
 Edit's write (a note placed while playing starting late, a clip's resync) are named follow-ups
-(`model/edits/runtime_follow_ups.h`) the Edit calls after its write. Only live recording still records
-`ConsequenceNoteArrayChange`, `ConsequenceNoteExistence` and `ConsequenceClipLength` (P5-3d3).
+(`model/edits/runtime_follow_ups.h`) the Edit calls after its write. Live recording's
+interaction-tier writes are Edits too (P5-3d3a): `RecordNoteOn` and `RecordNoteOff` write a take's notes, their inverse
+the exact changes (`RecordedNotes`: each note added, removed or changed, with its values), so undo is right in whatever
+order a take's notes and its clip's length changes lie in the step; the instant stop and a tempoless take's length are
+`SetClipLength` without a resync (`set_recorded_length`). Only the render tier's recording writes still record
+`ConsequenceNoteArrayChange`, `ConsequenceNoteExistence` and `ConsequenceClipLength` (P5-3d3b).
 
 An audio clip moves to another audio track by `SetClipTrack`: its records name the new track, and the clips stage moves
 the runtime clip (`AudioClip::changeOutput`, which takes its params with it; the output it left picks another active
@@ -401,12 +405,12 @@ records its own clip's addition and its instance in its RECORD step as the commi
 
 ## Open
 
-- **Recording's note and length records** (P5-3d3): live recording still records `ConsequenceNoteArrayChange` /
-  `ConsequenceNoteExistence` / `ConsequenceClipLength` (each holding an `InstrumentClip*` or `Clip*`), partly on the
-  render tier.
+- **Recording's render-tier records** (P5-3d3b): the loop-end auto-extend, the finish's held-note lengthen and its
+  move of past-end notes into the next overdub, and the early notes at a render-tier start still record
+  `ConsequenceNoteArrayChange` / `ConsequenceNoteExistence` / `ConsequenceClipLength` on the render; they move to channel
+  notes carrying exact changes.
 - **Runtime follow-ups into the clip stage** (P5): `runtime::note_placed` and `runtime::clip_length_changed` are called
   by the Edits after their writes; the reconciler's clip stage takes them.
-- **`RepeatNoteEdit`** still carries the screen's square and wrap width: to be reshaped like `NudgeNote`.
 
 - **The clip → track mirror** (`refresh_topology` reads each clip's track from its output) goes once P5-5 makes the
   last moves outside Edits into Edits: device replace, preset navigation, the overdub that clones its output. Device
