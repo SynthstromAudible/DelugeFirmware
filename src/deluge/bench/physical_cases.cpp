@@ -196,6 +196,39 @@ void ModalConfigureCase::block(std::size_t /*n*/) {
 	mono_.configure(s);
 }
 
+namespace {
+/// The 64 modes at @p hz as the resonator's four lanes.
+[[nodiscard]] std::array<dsp::fp::ModalBank<16>::Settings, 4> resonator_lanes(f32 hz) {
+	std::array<dsp::fp::ModalBank<16>::Settings, 4> lanes{};
+	voicing::deinterleave_modes<16>(modal_settings<64>(hz), lanes);
+	return lanes;
+}
+} // namespace
+
+template <bool Glide>
+void ModalResonatorCase<Glide>::setup(std::size_t n) {
+	prepare_list();
+	resonator_.reset();
+	resonator_.configure(resonator_lanes(110.f), dsp::fp::TermChange::JUMP);
+	in_ = noise_stream(0, n);
+	left_ = output_stream(0, n);
+	right_ = output_stream(4, n);
+	block_ = 0;
+}
+
+template <bool Glide>
+void ModalResonatorCase<Glide>::block(std::size_t /*n*/) {
+	[[maybe_unused]] const auto flush = physical_flush.scope();
+	if constexpr (Glide) {
+		resonator_.configure(resonator_lanes(block_ % 2 == 0 ? 165.f : 110.f), dsp::fp::TermChange::GLIDE);
+		++block_;
+	}
+	resonator_.render_block(in_, left_, right_);
+}
+
+template class ModalResonatorCase<false>;
+template class ModalResonatorCase<true>;
+
 template <Layout L, bool Dispersion>
 void StringMonoCase<L, Dispersion>::setup(std::size_t n) {
 	prepare_list();

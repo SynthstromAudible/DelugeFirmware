@@ -2120,6 +2120,14 @@ Every spread is under 1.2 cycles. What follows:
   voice-sample at a 128 block (40 a frame for the layer), 26.3 at 32: about 2.6 k cycles a block (the slot program, the
   event list, one C-ABI call) and about 19 a frame (the layer buffer's clear and add). No internal direct-call path is
   needed.
+- **The modal kind, sped up** (`fp::ModalResonator`, 2026-12-04, against `next` c235e2b02, three rounds): four lanes of
+  16 modes rendered modes outer and the block inner, so a group's state stays in registers, and a glide voiced once a
+  block with its modes' terms ramped across it. Cycles per sample: the resonator 1,178 / 1,049 / 984 at 32 / 64 / 128
+  (`Mono<ModalBank<64>>` 3,188 / 2,732 / 2,504; `Bank<ModalBank<16>, 4>` 1,669 / 1,563 / 1,510), gliding every block
+  2,012 / 1,673 / 1,504 (today's re-voicing every 16-sample run measured 4,714 in the spike). In the instrument, the
+  modal slot costs the layer about 1,178 cycles a frame at a 128 block (2,664 before) and 1,521 at 32 (3,471): 2.3×.
+  Two groups of four interleaved for latency were slower (1,318 against 986): they spill. At fixed settings the
+  output is `Bank<ModalBank<16>, 4>`'s bit for bit, within 1e-5 of the peak of `Mono<ModalBank<64>>`'s.
 - **The kinds are dearer than first guessed**, per frame of the layer: the SVF 152 cycles (stereo, one lane each of a
   `Pack<f32, 2>`, the coefficients ramped per sample), the string 541, the 64-mode modal bank 2664 (a `Mono`, not a
   bank of lanes). The kinds' `cost_per_sample` now give these; the ladder's is scaled from the SVF's until measured.

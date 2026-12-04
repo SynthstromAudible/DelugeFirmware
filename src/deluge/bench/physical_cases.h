@@ -24,10 +24,12 @@
 #include "dsp/core/sample.h"
 #include "dsp/float/delay/delay_line.h"
 #include "dsp/float/physical/modal_bank.h"
+#include "dsp/float/physical/modal_resonator.h"
 #include "dsp/float/physical/string.h"
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 
 /// @file
 /// @brief The physical list's cases: fp::ModalBank in its three placements and its per-block voicing, fp::String in
@@ -99,6 +101,23 @@ public:
 private:
 	Component mono_;
 	std::size_t block_ = 0;
+};
+
+/// @brief `fp::ModalResonator`: the 64 modes as four lanes of 16, rendered modes outer, at 110 Hz; the modal kind's
+/// resonator. With @p Glide it glides every block (110 Hz to 165 Hz and back), voiced once a block at its target and
+/// its terms ramped across the block, as the kind glides.
+template <bool Glide>
+class ModalResonatorCase {
+public:
+	void setup(std::size_t n);
+	void block(std::size_t n);
+
+private:
+	dsp::fp::ModalResonator resonator_;
+	dsp::fp::Signal in_;
+	dsp::fp::Buffer left_;
+	dsp::fp::Buffer right_;
+	uint32_t block_ = 0;
 };
 
 /// @brief `Mono<String<L>>` at 110 Hz, PLAIN or (@p Dispersion) DISPERSION at structure 0.9, excited by the noise

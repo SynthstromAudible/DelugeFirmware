@@ -1302,7 +1302,7 @@ std::span<const Case> float_instrument_list() {
 /// @brief The physical-modelling list.
 std::span<const Case> physical_list() {
 	static const auto physical = [] {
-		CaseArray<20> list;
+		CaseArray<22> list;
 		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
 		DELUGE_BENCH_CASE(list, fp_modal_16_mono, ModalMonoCase<16>{});
 		DELUGE_BENCH_CASE(list, fp_modal_32_mono, ModalMonoCase<32>{});
@@ -1310,6 +1310,8 @@ std::span<const Case> physical_list() {
 		DELUGE_BENCH_CASE(list, fp_modal_64_poly4, ModalPolyCase{});
 		DELUGE_BENCH_CASE(list, fp_modal_64_bank4, ModalBankCase{});
 		DELUGE_BENCH_CASE(list, fp_modal_64_configure, ModalConfigureCase{});
+		DELUGE_BENCH_CASE(list, fp_modal_resonator_64, ModalResonatorCase<false>{});
+		DELUGE_BENCH_CASE(list, fp_modal_resonator_64_glide, ModalResonatorCase<true>{});
 		DELUGE_BENCH_CASE(list, fp_string_plain_mono_contiguous,
 		                  StringMonoCase<dsp::fp::delay::Layout::CONTIGUOUS, false>{});
 		DELUGE_BENCH_CASE(list, fp_string_plain_mono_interleaved,

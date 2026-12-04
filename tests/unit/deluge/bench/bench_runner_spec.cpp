@@ -548,6 +548,8 @@ const std::vector<std::string_view> kPhysicalCaseNames{
     "fp_modal_64_poly4",
     "fp_modal_64_bank4",
     "fp_modal_64_configure",
+    "fp_modal_resonator_64",
+    "fp_modal_resonator_64_glide",
     "fp_string_plain_mono_contiguous",
     "fp_string_plain_mono_interleaved",
     "fp_string_plain_poly4_contiguous",
