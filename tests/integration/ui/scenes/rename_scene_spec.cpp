@@ -12,9 +12,17 @@
 ///       `menu_scene_spec.cpp` runs under.
 
 #include "fakes.h"
+#include "support/automation_rig.h"
+#include "support/differential/differential.h"
+#include "support/differential/frozen.h"
+
 #include "gui/ui/menu_view_of.h"
+#include "gui/ui/shell_host/shell_host.h"
+#include "model/instrument/midi_instrument.h"
 #include "project/device_settings.h"
 #include "project/setting_group.h"
+#include "ui/scenes/bind/ports/automation_edits.h"
+#include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
@@ -53,6 +61,9 @@
 #include <cctype>
 #include <cstdint>
 #include <cstdlib>
+#include <filesystem>
+#include <format>
+#include <fstream>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -356,6 +367,138 @@ std::optional<bool> pbm_lit(const std::string& pbm, int32_t x, int32_t y) {
 
 /// The 48-row panel's top bezel: rows the frame's origin carries as `visible_top` (`OLED_MAIN_TOPMOST_PIXEL`).
 constexpr int32_t kVisibleTop48 = 5;
+
+namespace cc_oracle {
+
+namespace am = deluge::ui::test::automation;
+namespace diff = deluge::ui::test::differential;
+using deluge::ui::widgets::core::EncoderRole;
+
+/// @brief A MIDI clip's overview pad for CC 74, and pitch bend's, in `main`'s CC order.
+constexpr uint8_t kCc74X = 11;
+constexpr uint8_t kCc74Y = 4;
+constexpr uint8_t kPitchBendX = 14;
+constexpr uint8_t kPitchBendY = 7;
+/// @brief The CC the cases rename, and the label a labelled case gives it first.
+constexpr uint8_t kCc = 74;
+constexpr std::string_view kLabel = "CUTOFF";
+
+/// @brief Builds a case's steps as a parity script writes them.
+struct Steps {
+	std::vector<diff::Step> s;
+	Steps& pad(uint8_t x, uint8_t y) {
+		s.push_back(diff::Step::pad(x, y, true));
+		s.push_back(diff::Step::pad(x, y, false));
+		return *this;
+	}
+	Steps& tap(ButtonId b) {
+		s.push_back(diff::Step::press(b, true));
+		s.push_back(diff::Step::press(b, false));
+		return *this;
+	}
+	/// @brief SHIFT held over pad (@p x, @p y): in the param editor of a MIDI clip, (11, 5) opens the CC's rename.
+	Steps& shift_pad(uint8_t x, uint8_t y) {
+		s.push_back(diff::Step::press(ButtonId::Shift, true));
+		pad(x, y);
+		s.push_back(diff::Step::press(ButtonId::Shift, false));
+		return *this;
+	}
+	/// @brief The QWERTY pads that type @p text.
+	Steps& type(std::string_view text) {
+		for (const char c : text) {
+			const Pad p = pad_for(c);
+			pad(static_cast<uint8_t>(p.x), static_cast<uint8_t>(p.y));
+		}
+		return *this;
+	}
+	Steps& turn(EncoderRole role, int8_t detents) {
+		s.push_back(diff::Step::turn(role, detents));
+		return *this;
+	}
+};
+
+/// @brief The param editor on CC 74, its rename opened.
+Steps cc74_rename() {
+	return Steps{}.pad(kCc74X, kCc74Y).shift_pad(11, 5);
+}
+
+/// @brief A case, and whether CC 74 carries `kLabel` before it starts.
+struct CcCase {
+	diff::Case c;
+	bool labelled = false;
+};
+
+/// @brief The cases: the rename opened on a labelled and an unlabelled CC 74, a name typed and confirmed, a name typed
+///        and cancelled, and pitch bend's lane, which is no real CC, refusing it.
+const std::vector<CcCase>& cases() {
+	static const std::vector<CcCase> all{
+	    {.c = {.name = "cc74_opens_on_its_label", .steps = cc74_rename().s}, .labelled = true},
+	    {.c = {.name = "cc74_opens_empty_unlabelled",
+	           .steps = cc74_rename().turn(EncoderRole::Select, 1).tap(ButtonId::Back).s}},
+	    {.c = {.name = "cc74_typed_and_confirmed", .steps = cc74_rename().type("LPF").tap(ButtonId::SelectEnc).s},
+	     .labelled = true},
+	    {.c = {.name = "cc74_typed_and_cancelled", .steps = cc74_rename().type("X").tap(ButtonId::Back).s},
+	     .labelled = true},
+	    {.c = {.name = "pitch_bend_refuses", .steps = Steps{}.pad(kPitchBendX, kPitchBendY).shift_pad(11, 5).s}},
+	};
+	return all;
+}
+
+/// @brief The current clip's MIDI instrument, or null.
+MIDIInstrument* current_midi() {
+	Clip* const clip = getCurrentClip();
+	return clip != nullptr && clip->output != nullptr && clip->output->type == OutputType::MIDI_OUT
+	           ? static_cast<MIDIInstrument*>(clip->output)
+	           : nullptr;
+}
+
+/// @brief The automation view on a MIDI clip, live, CC 74 labelled first where the case says so; each frame's model
+///        the automation digests (with any UI over the view named `over`), CC 74's label and whether the instrument is
+///        marked edited.
+class CcSide final : public diff::Side {
+public:
+	CcSide(am::Rig& rig, bool labelled) : side_(rig), labelled_(labelled) {}
+	void enter() override {
+		side_.enter();
+		if (labelled_) {
+			const deluge::ui::scenes::bind::LaneOwner owner =
+			    deluge::gui::shell_host::automation_facts().owner_of(std::nullopt, false);
+			(void)deluge::gui::shell_host::automation_edits().rename_cc(owner, kCc, kLabel);
+		}
+	}
+	void feed(const diff::Step& s, uint32_t at_ms) override { side_.feed(s, at_ms); }
+	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
+		diff::Frame out = side_.frame(at_ms);
+		// The editor over the view is the current UI: legacy's own, or the guest holding the scene. Either is "over".
+		if (getCurrentUI() != getRootUI()) {
+			if (const size_t at = out.model.find(" ui="); at != std::string::npos) {
+				out.model.replace(at + 4, 1, "over");
+			}
+		}
+		if (MIDIInstrument* const midi = current_midi()) {
+			out.model += std::format(" | label={} edited={}", midi->getNameFromCC(kCc), midi->editedByUser ? 1 : 0);
+		}
+		return out;
+	}
+
+private:
+	am::LegacySide side_;
+	bool labelled_;
+};
+
+/// @brief Where legacy's frozen frames are (`tests/golden/README.md`): recorded from the live `RenameMidiCCUI` over the
+///        automation view, with `RENAME_CC_ORACLE_OUT` set.
+std::filesystem::path oracle_dir() {
+	return std::filesystem::path{GOLDEN_ROOT} / "ui" / "automation_oracle" / "rename";
+}
+
+/// @brief The frozen frames for @p name, or none when there is no such file or it does not decode.
+std::optional<std::vector<diff::Frame>> frozen(std::string_view name) {
+	const std::optional<std::string> text = diff::read_file(oracle_dir() / diff::frozen_file_name(name));
+	return text ? diff::frozen_decode(*text) : std::nullopt;
+}
+
+} // namespace cc_oracle
 
 } // namespace
 
@@ -1346,7 +1489,39 @@ describe rename_present("scenes::rename::RenameScene present", $ {
 		expect(k.dark).to_be_false();
 	});
 });
+
+describe rename_cc_oracle("scenes::rename a MIDI CC's rename against RenameMidiCCUI's frozen frames", $ {
+	it("holds a frozen file for every case, one frame before the steps and one after each", _ {
+		for (const cc_oracle::CcCase& cc : cc_oracle::cases()) {
+			const std::optional<std::vector<deluge::ui::test::differential::Frame>> frames = cc_oracle::frozen(cc.c.name);
+			expect(frames.has_value()).to_be_true(cc.c.name + " is frozen");
+			if (frames) {
+				expect(frames->size()).to_equal(cc.c.steps.size() + 1);
+			}
+		}
+	});
+
+	it("shows the frames legacy's rename showed, opened from the automation view", _ {
+		namespace diff = deluge::ui::test::differential;
+		deluge::ui::test::automation::Rig rig{deluge::ui::test::automation::SongKind::MIDI};
+		for (const cc_oracle::CcCase& cc : cc_oracle::cases()) {
+			cc_oracle::CcSide live{rig, cc.labelled};
+			// `RENAME_CC_ORACLE_OUT` freezes a case with no file yet from the view as it stands.
+			if (const char* out = std::getenv("RENAME_CC_ORACLE_OUT"); out != nullptr && !cc_oracle::frozen(cc.c.name)) {
+				std::ofstream{std::filesystem::path{out} / diff::frozen_file_name(cc.c.name)}
+				    << diff::frozen_encode(diff::record(cc.c, live));
+				continue;
+			}
+			const std::optional<std::vector<diff::Frame>> frames = cc_oracle::frozen(cc.c.name);
+			if (!frames) {
+				continue; // reported above
+			}
+			diff::FrozenSide legacy{*frames};
+			expect(diff::report(cc.c, diff::run(cc.c, legacy, live))).to_equal(std::string{});
+		}
+	});
+});
 // clang-format on
 
 DELUGE_SPEC(rename_scene_spec, rename_targets, rename_composition, rename_open, rename_typing, rename_rejection,
-            rename_exits, rename_from_menu, rename_goldens, rename_present)
+            rename_exits, rename_from_menu, rename_goldens, rename_present, rename_cc_oracle)
