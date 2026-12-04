@@ -221,12 +221,7 @@ public:
 		return currentSong != nullptr && currentSong->getAnyOutputsSoloingInArrangement();
 	}
 
-	[[nodiscard]] bool vu_meter() const override {
-		// As `View::potentiallyRenderVUMeter` decides: on, and the knobs on level/pan or a clip's knobs already showing
-		// it.
-		return view.knobFocus().vu_meter
-		       && (view.knobMode() == 0 || (view.knobsOnClipContext() && view.vuMeterRendered()));
-	}
+	[[nodiscard]] bool vu_meter() const override { return view.vuMeterShows(); }
 };
 
 } // namespace

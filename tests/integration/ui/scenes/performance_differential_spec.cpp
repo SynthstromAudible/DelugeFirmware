@@ -744,13 +744,18 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 		side.enter();
 		uint32_t ms = diff::kFirstFrameMs;
 		(void)side.frame(ms);
-		side.feed(diff::Step::pad(17, 0, true), ++ms);
-		side.feed(diff::Step::turn(EncoderRole::Select, 1), ++ms);
-		side.feed(diff::Step::pad(17, 0, false), ++ms);
-		(void)side.frame(ms);
-		deluge::ui::test::arranger::settle_loads();
-		(void)side.frame(ms += 400);
-		(void)side.frame(ms += 50);
+		// The synth's preset stepped on SELECT, its pad let go before the new one lands.
+		const auto land = [&] {
+			side.feed(diff::Step::pad(17, 0, true), ++ms);
+			side.feed(diff::Step::turn(EncoderRole::Select, 1), ++ms);
+			side.feed(diff::Step::pad(17, 0, false), ++ms);
+			(void)side.frame(ms);
+			deluge::ui::test::arranger::settle_loads();
+			(void)side.frame(ms += 400);
+			(void)side.frame(ms += 50);
+		};
+		auto& arranger = deluge::ui::scenes::arranger::arranger_scene();
+		land();
 		ss::g_digest_shell_blinks = true;
 		const std::string leds = ss::legacy_leds();
 		ss::g_digest_shell_blinks = false;
@@ -760,9 +765,15 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 		expect(deluge::gui::ui::shellRuntime().shell().led_blinking(
 		           static_cast<deluge::ui::widgets::core::LedId>(ButtonId::Synth)))
 		    .to_equal(true);
+		// Left, the blink goes with the view.
+		expect(arranger.type_leds_under_performance().blinking.has_value()).to_equal(true);
+		arranger.performance_left();
+		expect(arranger.type_leds_under_performance().blinking.has_value()).to_equal(false);
 		// Opened again, the view's focus sets its LEDs: no type blinks.
-		deluge::ui::scenes::performance::performance_scene().on_exit();
-		(void)deluge::ui::scenes::performance::performance_scene().on_enter(deluge::ui::shell::SceneId{});
+		land();
+		expect(arranger.type_leds_under_performance().blinking.has_value()).to_equal(true);
+		arranger.performance_entered();
+		expect(arranger.type_leds_under_performance().blinking.has_value()).to_equal(false);
 		(void)side.frame(ms += 50);
 		expect(deluge::gui::ui::shellRuntime().shell().led_blinking(
 		           static_cast<deluge::ui::widgets::core::LedId>(ButtonId::Synth)))

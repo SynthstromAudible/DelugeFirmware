@@ -39,6 +39,7 @@ void ArrangerScene::reset() {
 	launch_.release_all();
 	held_instance_.reset();
 	entering_ = false;
+	hold_carries_ = false;
 	held_track_.reset();
 	x_enc_mode_ = false;
 	blink_due_ms_.reset();
@@ -213,20 +214,26 @@ ArrangerScene::TypeLeds ArrangerScene::type_leds_under_performance() const {
 
 void ArrangerScene::performance_entered() {
 	refresh_rows();
+	// The view opens with no track held: one still held was left by a view that could not end it.
+	end_held_track();
+	hold_carries_ = false;
 	// The view's focus sets the LEDs (`setCentralLEDStates`): no type blinks, and X goes down again under it.
 	blinking_track_.reset();
 	x_enc_mode_ = false;
 }
 
 void ArrangerScene::performance_left() {
-	// A held track's hold and audition go on into the arranger, whose pad release ends them, as main's mode does.
+	// A held track's hold and audition go on only into this scene, whose pad release ends them, as main's mode does;
+	// any other view could never end them.
+	if (!std::exchange(hold_carries_, false)) {
+		end_held_track();
+	}
 	blinking_track_.reset();
 	x_enc_mode_ = false;
-	names_drawn_ = false;
-}
-
-void ArrangerScene::end_track_hold() {
-	end_held_track();
+	held_instance_.reset();
+	pending_track_.reset();
+	// A carried hold opens the arranger on its track's names, as main's screen under the mode draws them.
+	names_drawn_ = held_track_.has_value();
 }
 
 bool ArrangerScene::refuses_reversion() const {

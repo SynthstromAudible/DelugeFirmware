@@ -373,10 +373,6 @@ void PerformanceScene::release_view_on_exit() {
 	state_.first_press = PadPress{};
 	state_.last_press = PadPress{};
 	state_.mode = EditingMode::Off;
-	// The arranger beneath leaves with the view.
-	if (over_arranger()) {
-		deluge::ui::scenes::arranger::arranger_scene().performance_left();
-	}
 }
 
 void PerformanceScene::walk_editing_mode() {

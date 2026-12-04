@@ -1462,14 +1462,62 @@ describe arranger_differential("scenes/arranger: the live ArrangerView against i
 		expect("held: " + auditioning()).to_equal(std::string{"held: true"});
 		scene.feed(diff::Step::press(ButtonId::Keyboard, true), ++at);
 		scene.feed(diff::Step::press(ButtonId::Keyboard, false), ++at);
-		(void)scene.frame(at += 300);
+		const diff::Frame back = scene.frame(at += 300);
 		expect(static_cast<int>(getRootUI()->getUIType())).to_equal(static_cast<int>(UIType::ARRANGER));
 		expect("back: " + auditioning()).to_equal(std::string{"back: true"});
 		expect(arranger.held_track().has_value()).to_equal(true);
+		// Back on the arranger, the hold's screen as legacy's arranger drew it for that hold: the kit's names, and its
+		// row's sidebar (status and audition pads).
+		const std::optional<std::vector<diff::Frame>> oracle = frozen("audition_1_(stopped)");
+		expect(oracle.has_value()).to_equal(true);
+		if (oracle) {
+			expect(oracle->size()).to_be_greater_than(size_t{1});
+		}
+		if (oracle && oracle->size() > 1) {
+			const diff::Frame& held = (*oracle)[1];
+			expect(back.oled).to_equal(held.oled);
+			for (const size_t x : {size_t{16}, size_t{17}}) {
+				const auto hex = [x](const diff::Frame& f) {
+					const diff::Frame::Rgb& c = f.pads[1][x];
+					return std::format("{}: {:02x}{:02x}{:02x}", x, c.r, c.g, c.b);
+				};
+				expect(hex(back)).to_equal(hex(held));
+			}
+		}
 		// The release under the arranger ends it.
 		scene.feed(diff::Step::pad(kAudition, 1, false), ++at);
 		(void)scene.frame(++at);
 		expect("released: " + auditioning()).to_equal(std::string{"released: false"});
+		expect(arranger.held_track().has_value()).to_equal(false);
+	});
+
+	it("ends a track held under the performance view when another root opens from outside the view", _ {
+		ar::Rig rig;
+		ar::SceneSide scene{rig};
+		scene.song = ar::SongKind::ARRANGED;
+		scene.enter();
+		uint32_t at = diff::kFirstFrameMs;
+		(void)scene.frame(at);
+		const auto auditioning = [] {
+			const auto* const kit = static_cast<const Kit*>(currentSong->getOutputFromIndex(1));
+			bool any = false;
+			for (int32_t i = 0; const Drum* drum = kit->drum_at(i); ++i) {
+				any = any || drum->auditioned;
+			}
+			return std::format("{}", any);
+		};
+		const auto& arranger = deluge::ui::scenes::arranger::arranger_scene();
+		scene.feed(diff::Step::press(ButtonId::Keyboard, true), ++at);
+		scene.feed(diff::Step::press(ButtonId::Keyboard, false), ++at);
+		(void)scene.frame(at += 300);
+		expect(static_cast<int>(getRootUI()->getUIType())).to_equal(static_cast<int>(UIType::PERFORMANCE));
+		scene.feed(diff::Step::pad(kAudition, 1, true), ++at);
+		(void)scene.frame(++at);
+		expect("held: " + auditioning()).to_equal(std::string{"held: true"});
+		// Not the view's LEAVE (a song load, say): nothing carries the hold, so the view's exit ends it.
+		changeRootUI(&sessionView);
+		ar::RootSide::drain();
+		expect("left: " + auditioning()).to_equal(std::string{"left: false"});
 		expect(arranger.held_track().has_value()).to_equal(false);
 	});
 

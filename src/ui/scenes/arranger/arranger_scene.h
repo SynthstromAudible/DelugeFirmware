@@ -203,14 +203,16 @@ public:
 	[[nodiscard]] TypeLeds type_leds_under_performance() const;
 	/// @brief Whether a hold began since the last call: the LEDs' shared blink restarts.
 	[[nodiscard]] bool take_blink_restart() { return std::exchange(blink_restart_, false); }
-	/// @brief The performance view opened over the arranger: the rows at its scroll, no type blinking, no X held.
+	/// @brief The performance view opened over the arranger: the rows at its scroll, no track held, no type blinking,
+	///        no X held.
 	void performance_entered();
-	/// @brief The performance view left over the arranger: X and the names go, and no type blinks; a held track's hold
-	///        and audition go on into the arranger, ended by its pad's release there.
+	/// @brief The performance view left over the arranger: X, the names, a held instance and a track still acquiring
+	///        its preset go, and no type blinks. A held track's hold and audition end too, unless the view leaves for
+	///        the arranger's own scene (`carry_track_hold`), whose pad release then ends them, as main's mode does.
 	void performance_left();
-	/// @brief A held track's hold and audition end, as its pad's release ends them: the view the performance view
-	///        leaves for cannot end them itself.
-	void end_track_hold();
+	/// @brief The performance view is leaving for the arranger's own scene: a held track's hold and audition go on
+	///        into it at `performance_left`.
+	void carry_track_hold() { hold_carries_ = true; }
 	/// @}
 
 	[[nodiscard]] Mode mode() const;
@@ -396,6 +398,7 @@ private:
 	/// return ends the hold) or the host refuses it.
 	bool entering_ = false;
 	bool blink_restart_ = false; ///< a hold began: the LEDs' shared blink restarts
+	bool hold_carries_ = false;  ///< the performance view leaves for this scene: a held track stays held
 	bool record_down_ = false;   ///< RECORD held: its 500 ms opens the record-arming view
 	bool vu_shown_ = false;      ///< the sidebar last drawn as the VU meter
 	bool export_shown_ = false;  ///< the screen last drawn as a stem export's count

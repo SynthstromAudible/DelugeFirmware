@@ -78,13 +78,13 @@ public:
 	void graphics_routine() {
 		updateCompressorLeds();
 		if (in_arranger()) {
+			vu_levels_.reset();
 			if (deluge::ui::scenes::arranger::arranger_scene().clip_for_selection()) {
 				return;
 			}
 			// The meter's own state (whether it last showed), which its showing reads, kept as legacy's render keeps
 			// it.
 			std::optional<std::pair<int32_t, int32_t>> rows;
-			vu_levels_.reset();
 			if (view.updateVUMeterShown() && arranger_vu_meter()) {
 				vu_levels_ = deluge::ui::scenes::bind::VuLevels{.left = AudioEngine::approxRMSLevel.l,
 				                                                .right = AudioEngine::approxRMSLevel.r};
@@ -164,10 +164,14 @@ public:
 			if (in_arranger()) {
 				RootUI* const to =
 				    automationView.onArrangerView ? static_cast<RootUI*>(&automationView) : &arrangerRootView();
-				// A held track's hold goes on into the arranger's scene, whose pad release ends it; a view without the
-				// scene could never end it.
-				if (!arrangerIsScene(to)) {
-					deluge::ui::scenes::arranger::arranger_scene().end_track_hold();
+				// A held track's hold goes on into the arranger's scene, whose pad release ends it. A view without the
+				// scene could never end it, nor does the view's exit always reach the scene there: the scene's leave
+				// runs now, ending it.
+				if (arrangerIsScene(to)) {
+					deluge::ui::scenes::arranger::arranger_scene().carry_track_hold();
+				}
+				else {
+					deluge::ui::scenes::arranger::arranger_scene().performance_left();
 				}
 				changeRootUI(to);
 			}

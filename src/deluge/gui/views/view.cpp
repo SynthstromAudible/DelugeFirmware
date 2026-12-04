@@ -1338,7 +1338,7 @@ bool View::potentiallyRenderVUMeter(RGB image[][kDisplayWidth + kSideBarWidth]) 
 	// or
 	// 2) we've pressed a clip while vu meter was active
 	// then let's continue to render VU meter
-	if (knobFocus_.vu_meter && (knobMode() == 0 || (knobsOnClipContext() && renderedVUMeter))) {
+	if (vuMeterShows()) {
 		PadLEDs::renderingLock = true;
 
 		// get max Y display that would be rendered based on AudioEngine::approxRMSLevel
@@ -1390,7 +1390,7 @@ bool View::potentiallyRenderVUMeter(RGB image[][kDisplayWidth + kSideBarWidth]) 
 }
 
 bool View::updateVUMeterShown() {
-	renderedVUMeter = knobFocus_.vu_meter && (knobMode() == 0 || (knobsOnClipContext() && renderedVUMeter));
+	renderedVUMeter = vuMeterShows();
 	if (renderedVUMeter) {
 		// Not drawn into the image a legacy render sends: that render draws it afresh.
 		cachedMaxYDisplayForVUMeterL = -1;
