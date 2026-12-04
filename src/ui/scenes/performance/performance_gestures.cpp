@@ -13,6 +13,7 @@
 #include "gui/l10n/strings.h"
 
 #include <algorithm>
+#include <utility>
 
 namespace deluge::ui::scenes::performance {
 
@@ -372,7 +373,7 @@ void PerformanceScene::release_view_on_exit() {
 	state_.first_press = PadPress{};
 	state_.last_press = PadPress{};
 	state_.mode = EditingMode::Off;
-	// The arranger beneath leaves with the view: a held track's audition ends.
+	// The arranger beneath leaves with the view.
 	if (over_arranger()) {
 		deluge::ui::scenes::arranger::arranger_scene().performance_left();
 	}
@@ -406,7 +407,11 @@ bool PerformanceScene::showing_param(deluge::plugin::ParamId param, int32_t knob
 		return true;
 	}
 	if (!state_.last_press.active && state_.mode != EditingMode::Param) {
-		state_.fx_display.reset();
+		// With an FX display up, even under a held track's names, the view's own display (`renderViewDisplay`) over
+		// both.
+		if (std::exchange(state_.fx_display, std::nullopt) && over_arranger()) {
+			(void)deluge::ui::scenes::arranger::arranger_scene().hide_names_under_performance();
+		}
 	}
 	return false;
 }

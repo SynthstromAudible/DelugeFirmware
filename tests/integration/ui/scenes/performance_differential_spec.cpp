@@ -631,6 +631,32 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 			side.feed(diff::Step::pad(17, 1, false), ++ms);
 		}
 		{
+			// The same over the audio track, whose knobs move the song's chain params: the turn's write asks the view
+			// first (`performanceViewShowsParam`), which draws its own display over the FX display and the names.
+			perf::ShimSide side{reseed_song, rig.popups};
+			side.enter();
+			const diff::Frame opened = side.frame(ms);
+			(void)column(side);
+			expect(hold(side, 4).oled).to_equal(arranger_held_oled(4));
+			expect(knob(side).oled).to_equal(opened.oled);
+			side.feed(diff::Step::pad(17, 4, false), ++ms);
+		}
+		{
+			// A column held from before a track's hold and let go while it is held: the knobs are on the track, so the
+			// release writes nothing and the column's press stays the last one, as main's does.
+			perf::ShimSide side{reseed_song, rig.popups};
+			side.enter();
+			(void)side.frame(ms);
+			side.feed(diff::Step::pad(0, 4, true), ++ms);
+			(void)side.frame(ms);
+			(void)hold(side, 1);
+			ms += 600;
+			side.feed(diff::Step::pad(0, 4, false), ms);
+			(void)side.frame(ms);
+			expect(deluge::ui::scenes::performance::performance_scene().state().last_press.active).to_equal(true);
+			side.feed(diff::Step::pad(17, 1, false), ++ms);
+		}
+		{
 			// An FX display, then names over it, then the pad let go: the release's whole-screen draw shows the view's
 			// own display, the FX display gone with the names.
 			perf::ShimSide side{reseed_song, rig.popups};
@@ -734,11 +760,18 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 		expect(deluge::gui::ui::shellRuntime().shell().led_blinking(
 		           static_cast<deluge::ui::widgets::core::LedId>(ButtonId::Synth)))
 		    .to_equal(true);
+		// Opened again, the view's focus sets its LEDs: no type blinks.
+		deluge::ui::scenes::performance::performance_scene().on_exit();
+		(void)deluge::ui::scenes::performance::performance_scene().on_enter(deluge::ui::shell::SceneId{});
+		(void)side.frame(ms += 50);
+		expect(deluge::gui::ui::shellRuntime().shell().led_blinking(
+		           static_cast<deluge::ui::widgets::core::LedId>(ButtonId::Synth)))
+		    .to_equal(false);
 		rig.arranged = false;
 		g_rig = nullptr;
 	});
 
-	it("ends a held track's audition and the holds when the view is left with its pad down", _ {
+	it("ends a held track's hold when the view leaves for an arranger without the scene, which could not end it", _ {
 		perf::Rig rig;
 		g_rig = &rig;
 		rig.arranged = true;

@@ -1435,6 +1435,44 @@ describe arranger_differential("scenes/arranger: the live ArrangerView against i
 		expect("left: " + auditioning()).to_equal(std::string{"left: false"});
 	});
 
+	it("carries a track held under the performance view into the arranger, its pad's release there ending it", _ {
+		ar::Rig rig;
+		ar::SceneSide scene{rig};
+		scene.song = ar::SongKind::ARRANGED;
+		scene.enter();
+		uint32_t at = diff::kFirstFrameMs;
+		(void)scene.frame(at);
+		const auto auditioning = [] {
+			const auto* const kit = static_cast<const Kit*>(currentSong->getOutputFromIndex(1));
+			bool any = false;
+			for (int32_t i = 0; const Drum* drum = kit->drum_at(i); ++i) {
+				any = any || drum->auditioned;
+			}
+			return std::format("{}", any);
+		};
+		const auto& arranger = deluge::ui::scenes::arranger::arranger_scene();
+		// KEYBOARD to the performance view, the kit's audition pad held there, KEYBOARD back: main's mode stays the
+		// audition's.
+		scene.feed(diff::Step::press(ButtonId::Keyboard, true), ++at);
+		scene.feed(diff::Step::press(ButtonId::Keyboard, false), ++at);
+		(void)scene.frame(at += 300);
+		expect(static_cast<int>(getRootUI()->getUIType())).to_equal(static_cast<int>(UIType::PERFORMANCE));
+		scene.feed(diff::Step::pad(kAudition, 1, true), ++at);
+		(void)scene.frame(++at);
+		expect("held: " + auditioning()).to_equal(std::string{"held: true"});
+		scene.feed(diff::Step::press(ButtonId::Keyboard, true), ++at);
+		scene.feed(diff::Step::press(ButtonId::Keyboard, false), ++at);
+		(void)scene.frame(at += 300);
+		expect(static_cast<int>(getRootUI()->getUIType())).to_equal(static_cast<int>(UIType::ARRANGER));
+		expect("back: " + auditioning()).to_equal(std::string{"back: true"});
+		expect(arranger.held_track().has_value()).to_equal(true);
+		// The release under the arranger ends it.
+		scene.feed(diff::Step::pad(kAudition, 1, false), ++at);
+		(void)scene.frame(++at);
+		expect("released: " + auditioning()).to_equal(std::string{"released: false"});
+		expect(arranger.held_track().has_value()).to_equal(false);
+	});
+
 	it("draws the render a UI's closing brings after a track changed under that UI", _ {
 		ar::Rig rig;
 		ar::SceneSide scene{rig};

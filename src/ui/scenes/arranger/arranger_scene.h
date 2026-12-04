@@ -203,9 +203,14 @@ public:
 	[[nodiscard]] TypeLeds type_leds_under_performance() const;
 	/// @brief Whether a hold began since the last call: the LEDs' shared blink restarts.
 	[[nodiscard]] bool take_blink_restart() { return std::exchange(blink_restart_, false); }
-	/// @brief The performance view left over the arranger: a held track's audition ends and the holds and X go, as the
-	///        arranger's own view leaving ends them.
+	/// @brief The performance view opened over the arranger: the rows at its scroll, no type blinking, no X held.
+	void performance_entered();
+	/// @brief The performance view left over the arranger: X and the names go, and no type blinks; a held track's hold
+	///        and audition go on into the arranger, ended by its pad's release there.
 	void performance_left();
+	/// @brief A held track's hold and audition end, as its pad's release ends them: the view the performance view
+	///        leaves for cannot end them itself.
+	void end_track_hold();
 	/// @}
 
 	[[nodiscard]] Mode mode() const;

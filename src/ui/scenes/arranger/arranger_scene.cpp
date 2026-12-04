@@ -211,15 +211,22 @@ ArrangerScene::TypeLeds ArrangerScene::type_leds_under_performance() const {
 	        .blinking = t != nullptr && t->kind != project::TrackKind::AUDIO ? std::optional{t->kind} : std::nullopt};
 }
 
+void ArrangerScene::performance_entered() {
+	refresh_rows();
+	// The view's focus sets the LEDs (`setCentralLEDStates`): no type blinks, and X goes down again under it.
+	blinking_track_.reset();
+	x_enc_mode_ = false;
+}
+
 void ArrangerScene::performance_left() {
-	if (held_track_ && ports_ != nullptr && ports_->track_audition != nullptr) {
-		ports_->track_audition->end_audition(held_track_->track);
-	}
-	held_track_.reset();
-	held_instance_.reset();
-	pending_track_.reset();
+	// A held track's hold and audition go on into the arranger, whose pad release ends them, as main's mode does.
+	blinking_track_.reset();
 	x_enc_mode_ = false;
 	names_drawn_ = false;
+}
+
+void ArrangerScene::end_track_hold() {
+	end_held_track();
 }
 
 bool ArrangerScene::refuses_reversion() const {

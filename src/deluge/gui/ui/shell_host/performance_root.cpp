@@ -52,8 +52,11 @@ public:
 		if (!in_arranger() || rows == nullptr || !rows->vu_meter()) {
 			return std::nullopt;
 		}
-		return deluge::ui::scenes::bind::VuLevels{.left = AudioEngine::approxRMSLevel.l,
-		                                          .right = AudioEngine::approxRMSLevel.r};
+		// The level the graphics routine last took, whose rows it compared: one sample, as legacy drew the rows it
+		// cached; the level now before the routine has run.
+		return vu_levels_ ? vu_levels_
+		                  : std::optional{deluge::ui::scenes::bind::VuLevels{.left = AudioEngine::approxRMSLevel.l,
+		                                                                     .right = AudioEngine::approxRMSLevel.r}};
 	}
 
 	[[nodiscard]] bool sidebar_pad_leaves(uint8_t x, uint8_t y) const override {
@@ -78,13 +81,15 @@ public:
 			if (deluge::ui::scenes::arranger::arranger_scene().clip_for_selection()) {
 				return;
 			}
-			// Legacy's render keeps the meter's own state (whether it last showed), which its showing reads.
-			RGB scratch[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
-			(void)view.potentiallyRenderVUMeter(scratch);
+			// The meter's own state (whether it last showed), which its showing reads, kept as legacy's render keeps
+			// it.
 			std::optional<std::pair<int32_t, int32_t>> rows;
-			if (const std::optional<deluge::ui::scenes::bind::VuLevels> vu = arranger_vu_meter()) {
-				rows = std::pair{deluge::ui::widgets::grid::vu_max_row(vu->left),
-				                 deluge::ui::widgets::grid::vu_max_row(vu->right)};
+			vu_levels_.reset();
+			if (view.updateVUMeterShown() && arranger_vu_meter()) {
+				vu_levels_ = deluge::ui::scenes::bind::VuLevels{.left = AudioEngine::approxRMSLevel.l,
+				                                                .right = AudioEngine::approxRMSLevel.r};
+				rows = std::pair{deluge::ui::widgets::grid::vu_max_row(vu_levels_->left),
+				                 deluge::ui::widgets::grid::vu_max_row(vu_levels_->right)};
 			}
 			if (rows != vu_rows_) {
 				vu_rows_ = rows;
@@ -157,8 +162,14 @@ public:
 			break;
 		case Open::LEAVE:
 			if (in_arranger()) {
-				changeRootUI(automationView.onArrangerView ? static_cast<RootUI*>(&automationView)
-				                                           : &arrangerRootView());
+				RootUI* const to =
+				    automationView.onArrangerView ? static_cast<RootUI*>(&automationView) : &arrangerRootView();
+				// A held track's hold goes on into the arranger's scene, whose pad release ends it; a view without the
+				// scene could never end it.
+				if (!arrangerIsScene(to)) {
+					deluge::ui::scenes::arranger::arranger_scene().end_track_hold();
+				}
+				changeRootUI(to);
 			}
 			else {
 				sessionAsRoot();
@@ -199,6 +210,8 @@ private:
 	bool session_used_ = false;
 	/// The VU meter's top rows (left, right) last drawn over the arranger's sidebar; none while it does not show.
 	std::optional<std::pair<int32_t, int32_t>> vu_rows_;
+	/// The VU meter's levels the graphics routine last took, which the view draws; none while it does not show.
+	std::optional<deluge::ui::scenes::bind::VuLevels> vu_levels_;
 };
 
 HostPerformanceRoot& host_performance_root() {

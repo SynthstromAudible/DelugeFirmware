@@ -132,9 +132,7 @@ void PerformanceScene::quantize_stutter_rows() {
 bool PerformanceScene::on_enter(const deluge::ui::shell::SceneId& /*id*/) {
 	// The arranger beneath shows the rows at its scroll, as it did when the view was entered from it.
 	if (over_arranger()) {
-		auto& arranger = deluge::ui::scenes::arranger::arranger_scene();
-		arranger.refresh_rows();
-		arranger.performance_x_button(false); // X goes down again under this view before it holds
+		deluge::ui::scenes::arranger::arranger_scene().performance_entered();
 	}
 	return true;
 }

@@ -1389,6 +1389,16 @@ bool View::potentiallyRenderVUMeter(RGB image[][kDisplayWidth + kSideBarWidth]) 
 	return false;
 }
 
+bool View::updateVUMeterShown() {
+	renderedVUMeter = knobFocus_.vu_meter && (knobMode() == 0 || (knobsOnClipContext() && renderedVUMeter));
+	if (renderedVUMeter) {
+		// Not drawn into the image a legacy render sends: that render draws it afresh.
+		cachedMaxYDisplayForVUMeterL = -1;
+		cachedMaxYDisplayForVUMeterR = -1;
+	}
+	return renderedVUMeter;
+}
+
 /// For the views' graphicsRoutine(): render the VU meter into the sidebar if it is showing, and send the sidebar only
 /// if that changed it; most of the time the level has not moved a pad (main #5385).
 void View::potentiallyRenderAndSendVUMeter() {
