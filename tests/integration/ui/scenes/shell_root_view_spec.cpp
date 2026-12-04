@@ -1515,6 +1515,43 @@ describe shell_root_view_arranger("gui::ui::ShellRootView over the arranger scen
 		view.endMIDILearn();
 		side.feed(diff::Step::press(ButtonId::Clip, false), diff::kFirstFrameMs + 4);
 	});
+
+	it("takes no status press on the auditioned row's own pad under the automation view's arranger context, as "
+	   "legacy's view takes none, and mutes another row's", _ {
+		ar::Rig rig;
+		ar::ShimSide side{rig};
+		opened(side);
+		side.feed(diff::Step::press(ButtonId::Clip, true), diff::kFirstFrameMs + 1);
+		expect(address(getRootUI())).to_equal(address(&automationView));
+		arrangerView.repopulateOutputsOnScreen(false);
+		for (const bool through_legacy : {true, false}) {
+			const std::string by = through_legacy ? "legacy's view" : "the mixin";
+			const auto audition = [&](int32_t y, int32_t velocity) {
+				(void)(through_legacy ? arrangerView.handleAuditionPadAction(y, velocity, &automationView)
+				                      : arrangerSceneView().handleAuditionPadAction(y, velocity, &automationView));
+			};
+			const auto status = [&](int32_t y, int32_t velocity) {
+				(void)(through_legacy ? arrangerView.handleStatusPadAction(y, velocity, &automationView)
+				                      : arrangerSceneView().handleStatusPadAction(y, velocity, &automationView));
+			};
+			audition(1, 64);
+			expect(static_cast<int>(currentUIMode))
+			    .to_equal(static_cast<int>(UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION));
+			status(1, 64);
+			status(1, 0);
+			expect(muted(1)).to_be_false("the auditioned row's own status pad does nothing through " + by);
+			expect(kit_auditioning()).to_be_true("still auditioned through " + by);
+			status(2, 64);
+			status(2, 0);
+			expect(muted(2)).to_be_true("another row's status pad mutes through " + by);
+			status(2, 64);
+			status(2, 0);
+			expect(muted(2)).to_be_false("and unmutes through " + by);
+			audition(1, 0);
+			expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_NONE));
+		}
+		side.feed(diff::Step::press(ButtonId::Clip, false), diff::kFirstFrameMs + 2);
+	});
 });
 // clang-format on
 
