@@ -21,7 +21,7 @@ namespace {
 /// @return Whether two notes at one position differ in anything a recording write changes.
 bool differ(const Note& a, const Note& b) {
 	return a.length != b.length || a.velocity != b.velocity || a.lift != b.lift || a.probability != b.probability
-	       || !(a.iterance == b.iterance) || a.fill != b.fill;
+	       || !(a.iterance == b.iterance) || a.fill != b.fill || !(a.anchor == b.anchor);
 }
 
 /// @return The index of the note at @p pos in @p notes, or -1.
@@ -57,6 +57,7 @@ std::optional<NoteVector> before_of(const Context& ctx, const NoteVector& notes)
 		return std::nullopt; // nothing records it: no snapshot (an arrangement take, a menu up)
 	}
 	try {
+		AudioExcludedSection section; // a render-tier write cannot move the array under the copy
 		return notes;
 	} catch (deluge::exception&) {
 		return std::nullopt;
@@ -106,20 +107,16 @@ std::expected<Inverse, Error> RecordedNotes::apply(Context& ctx) {
 			opposite.push_back({.kind = Entry::Kind::REMOVED, .before = entry.after});
 			break;
 		case Entry::Kind::REMOVED:
+			// Put back where nothing is; a note there now is another, which a redo must not take away
 			if (index_at(notes, entry.before.pos) < 0) {
 				insert_note(notes, entry.before);
+				opposite.push_back({.kind = Entry::Kind::ADDED, .after = entry.before});
 			}
-			opposite.push_back({.kind = Entry::Kind::ADDED, .after = entry.before});
 			break;
 		case Entry::Kind::CHANGED:
+			// diff() makes a CHANGED only for one position: a moved note is a REMOVED and an ADDED
 			if (const int32_t i = index_at(notes, entry.after.pos); i >= 0) {
-				if (entry.before.pos == entry.after.pos) {
-					notes[i] = entry.before;
-				}
-				else {
-					notes.erase(notes.begin() + i, notes.begin() + i + 1);
-					insert_note(notes, entry.before);
-				}
+				notes[i] = entry.before;
 			}
 			opposite.push_back({.kind = Entry::Kind::CHANGED, .before = entry.after, .after = entry.before});
 			break;

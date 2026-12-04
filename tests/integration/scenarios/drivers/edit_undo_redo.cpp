@@ -1956,10 +1956,11 @@ bool newest_step_by_recording_edits() {
 	return true;
 }
 
-/// Every note of every row of @p clip as (row y, pos, length), and the clip's length: what a recording write changes.
+/// Every note of every row of @p clip as (row y, pos, length, velocity, lift, probability), and the clip's length:
+/// what a recording write changes.
 struct TakeState {
 	int32_t length = 0;
-	std::vector<std::array<int32_t, 3>> notes;
+	std::vector<std::array<int32_t, 6>> notes;
 	bool operator==(const TakeState&) const = default;
 };
 TakeState take_state(Clip* clip) {
@@ -1968,7 +1969,8 @@ TakeState take_state(Clip* clip) {
 		auto* ic = static_cast<InstrumentClip*>(clip);
 		for (int32_t r = 0; r < std::ssize(ic->noteRows); r++) {
 			for (Note& note : ic->noteRows[r].notes) {
-				state.notes.push_back({ic->getNoteRowId(&ic->noteRows[r], r), note.pos, note.getLength()});
+				state.notes.push_back({ic->getNoteRowId(&ic->noteRows[r], r), note.pos, note.getLength(),
+				                       note.getVelocity(), note.getLift(), note.getProbability()});
 			}
 		}
 	}
@@ -2099,14 +2101,16 @@ void instantStopTarget(Song* song) {
 		return;
 	}
 	std::fprintf(io.out, "# target instant-stop\n");
+	// The take, the stop and a note-off after it all in the take's one step, as on the device
+	const TakeState before = take_state(clip);
 	live_on(song, clip, 60, 0);
 	live_off(song, clip, 60, 24);
-	live_on(song, clip, 62, 48);
-	actionLogger.closeAction(ActionType::RECORD);
-	const TakeState before = take_state(clip);
+	live_on(song, clip, 62, 48); // trimmed away by the stop
+	live_on(song, clip, 64, 30); // held across the stop
 	clip->lastProcessedPos = 36;
 	int32_t index = song->live.clips.session_clips.getIndexForClip(clip);
 	session.toggleClipStatus(clip, &index, /*doInstant=*/true, 0);
+	live_off(song, clip, 64, 34);
 	const TakeState after = take_state(clip);
 	check(after.length == 37, "instant stop: the take is trimmed to where it is");
 	check(newest_step_by_recording_edits(), "instant stop: the step holds Edits' inverses, no legacy record");
@@ -2196,6 +2200,48 @@ void earlyNotesTarget(Song* song) {
 	revert_checked(BEFORE, false, false);
 	check(take_state(clip).notes.empty(), "early notes: undo takes it away with the start");
 	revert_checked(AFTER, false, false);
+	check(take_state(clip) == after, "early notes: redo brings it back");
+	end_take(song, clip);
+}
+
+/// A note held across the take's loop-end extend and ended after it, and a reversed take whose note-off wraps past the
+/// start: each undone and redone exactly with the take.
+void heldAndReversedTarget(Song* song) {
+	InstrumentClip* clip = start_take(song);
+	if (clip == nullptr) {
+		std::fprintf(io.out, "# no-held-take\n");
+		end_take(song, clip);
+		return;
+	}
+	std::fprintf(io.out, "# target held-across-extend\n");
+	const int32_t length = clip->loopLength();
+	TakeState before = take_state(clip);
+	live_on(song, clip, 60, length - 12); // held at the loop's end
+	clip->lastProcessedPos = length;
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, song, clip);
+	AudioEngine::audioSampleTimer += 2000;
+	deluge::memory::noteRenderBlock(true);
+	clip->processCurrentPos(stack, 0); // the loop end: extended
+	deluge::memory::noteRenderBlock(false);
+	deluge::modulation::commitBeforeJob(*song);
+	live_off(song, clip, 60, length + 12); // ended after the extend
+	check_take_undo("held across extend", clip, before, take_state(clip));
+	end_take(song, clip);
+
+	clip = start_take(song);
+	if (clip == nullptr) {
+		return;
+	}
+	std::fprintf(io.out, "# target reversed-wrap\n");
+	clip->currentlyPlayingReversed = true;
+	before = take_state(clip);
+	live_on(song, clip, 62, 12);
+	live_off(song, clip, 62, clip->loopLength() - 12); // the play position has passed the start: a wrap
+	live_on(song, clip, 64, 48);
+	live_off(song, clip, 64, 36);
+	check_take_undo("reversed take", clip, before, take_state(clip));
+	clip->currentlyPlayingReversed = false;
 	end_take(song, clip);
 }
 
@@ -5658,6 +5704,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	autoExtendTarget(song);
 	finishMoveTarget(song);
 	earlyNotesTarget(song);
+	heldAndReversedTarget(song);
 	clipShiftByIdTarget(song);
 	clipShiftTarget(song);
 	clipClearTarget(song);

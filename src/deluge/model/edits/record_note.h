@@ -29,8 +29,8 @@ public:
 		enum class Kind : uint8_t {
 			ADDED,   ///< @ref after was added: undo removes it.
 			REMOVED, ///< @ref before was removed: undo puts it back.
-			CHANGED, ///< The note @ref before became @ref after (its length, lift or place): undo puts @ref before
-			         ///< back.
+			CHANGED, ///< The note at one position became @ref after (its length, lift, values): undo puts @ref
+			         ///< before back. A moved note is a REMOVED and an ADDED.
 		};
 		Kind kind;
 		Note before{}; ///< REMOVED, CHANGED: the note as it was.
