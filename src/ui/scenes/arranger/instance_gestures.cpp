@@ -26,6 +26,12 @@ constexpr int32_t kDefaultInstanceLength = 96;
 constexpr int32_t kEarliest = std::numeric_limits<int32_t>::min();
 constexpr int32_t kLatest = std::numeric_limits<int32_t>::max();
 
+/// @brief The section a new instance on another track takes its clip from: @p instance's clip's, none for an empty
+///        instance or an arrangement-only clip.
+[[nodiscard]] std::optional<uint8_t> section_of(const bind::ArrangementInstance& instance) {
+	return instance.clip && instance.section != kNoSection ? std::optional{instance.section} : std::nullopt;
+}
+
 } // namespace
 
 int32_t ArrangerScene::column_pos(int32_t x) const {
@@ -62,7 +68,7 @@ std::optional<int32_t> ArrangerScene::clip_length(project::ClipId clip) const {
 }
 
 std::optional<project::ClipId> ArrangerScene::clip_from_section(project::TrackId track) const {
-	if (last_.section == kNoSection || session() == nullptr) {
+	if (!last_.section || session() == nullptr) {
 		return std::nullopt;
 	}
 	std::optional<project::ClipId> any;
@@ -71,7 +77,7 @@ std::optional<project::ClipId> ArrangerScene::clip_from_section(project::TrackId
 			continue;
 		}
 		const project::ClipId id{c.clip.clip_id};
-		if (c.section == last_.section) {
+		if (c.section == *last_.section) {
 			return id;
 		}
 		if (!any) {
@@ -99,7 +105,7 @@ std::optional<project::ClipId> ArrangerScene::clip_for_new_instance(project::Tra
 			if (!i.clip) {
 				return std::nullopt;
 			}
-			last_.section = i.section;
+			last_.section = section_of(i);
 			return clip_from_section(track);
 		}
 	}
@@ -110,7 +116,7 @@ void ArrangerScene::touch(uint8_t y, const bind::ArrangementInstance& instance) 
 	last_.track_index = y + (rows_port() != nullptr ? rows_port()->navigation().y_scroll : 0);
 	last_.instance = instance.instance;
 	last_.pos = instance.pos;
-	last_.section = instance.clip ? instance.section : kNoSection;
+	last_.section = section_of(instance);
 }
 
 void ArrangerScene::hold_instance(project::TrackId track, const bind::ArrangementInstance& instance, uint8_t x,
@@ -253,7 +259,7 @@ void ArrangerScene::release_held(const UiContext& ctx) {
 	}
 	// An empty instance gets its clip as its pad is let go.
 	const std::optional<project::TrackId> last_track = last_.track_index ? track_at(*last_.track_index) : std::nullopt;
-	if (last_.section == kNoSection && last_track && last_.instance) {
+	if (!last_.section && last_track && last_.instance) {
 		if (const std::optional<bind::ArrangementInstance> touched = instance_now(*last_track, *last_.instance);
 		    touched && !touched->clip && !e->give_clip(*last_track, *last_.instance)) {
 			end_held_instance();

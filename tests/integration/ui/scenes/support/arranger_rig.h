@@ -188,11 +188,13 @@ inline void settle_loads() {
 }
 
 /// @brief The arranger's instance last touched, in the digest's form: the track's index, the position, the section,
-///        and the position a switch to the arrangement starts at; none read as -1, and as the first track.
+///        and the position a switch to the arrangement starts at; none read as -1, as the first track, and a section
+///        none as legacy's 255.
 [[nodiscard]] inline std::string last_digest() {
 	const deluge::ui::scenes::arranger::LastInteraction& last =
 	    deluge::ui::scenes::arranger::arranger_scene().last_interaction();
-	return std::format("last={}/{}/{} apos={}", last.track_index.value_or(0), last.pos.value_or(-1), last.section,
+	return std::format("last={}/{}/{} apos={}", last.track_index.value_or(0), last.pos.value_or(-1),
+	                   static_cast<int>(last.section.value_or(deluge::ui::scenes::arranger::kNoSection)),
 	                   last.arrangement_pos.value_or(-1));
 }
 

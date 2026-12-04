@@ -15,7 +15,7 @@ namespace deluge::ui::scenes::arranger {
 inline constexpr shell::SceneKind kArrangerSceneKind =
     static_cast<shell::SceneKind>(static_cast<uint8_t>(shell::SceneKind::FirstApp) + 17);
 
-/// @brief The section an arrangement-only clip is in, and the section an empty instance remembers: no section's clip.
+/// @brief The section an arrangement-only clip is in, as an instance's facts give it: no section's clip.
 inline constexpr uint8_t kNoSection = 255;
 
 /// @brief What the arranger is doing beyond showing the arrangement: a hold, the record-arming view, a stem export, or
@@ -61,7 +61,9 @@ struct LastInteraction {
 	std::optional<int32_t> track_index;
 	std::optional<project::InstanceId> instance;
 	std::optional<int32_t> pos; ///< none until an instance is touched; a time edit keeps none as none
-	uint8_t section = 0;        ///< the touched instance's clip's section; `kNoSection` for an empty or white one
+	/// The touched instance's clip's section: none for an empty or arrangement-only one. Section 0 until one is
+	/// touched.
+	std::optional<uint8_t> section = 0;
 	/// Where a switch to the arrangement starts: the last main pad pressed's column start; none until one is pressed,
 	/// which is the only time the playback reads it.
 	std::optional<int32_t> arrangement_pos;
