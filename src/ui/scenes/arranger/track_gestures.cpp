@@ -120,7 +120,8 @@ Result ArrangerScene::audition_pad(uint8_t y, bool on) {
 		return repaint();
 	}
 	const int32_t y_scroll = rows_port()->navigation().y_scroll;
-	const auto count = static_cast<int32_t>(tracks_now().size());
+	// The song's track count, from the ids kept since the last change (a vector of 4-byte ids: no division).
+	const auto count = static_cast<int32_t>(known_tracks_.size());
 	const int32_t row = std::clamp<int32_t>(y, -y_scroll - 1, count - y_scroll);
 	pending_track_ = PendingTrack{.place = std::max(row + y_scroll, 0), .row = row, .pad_row = y};
 	(void)ports_->track_edits->create_track(pending_track_->place);
@@ -333,7 +334,7 @@ Result ArrangerScene::vertical_turn(int8_t offset, const UiContext& ctx) {
 		return handled();
 	}
 	bind::ArrangementNavigation nav = rows_port()->navigation();
-	const auto count = static_cast<int32_t>(tracks_now().size());
+	const auto count = static_cast<int32_t>(known_tracks_.size());
 	if (offset >= 0 ? nav.y_scroll >= count - 1 : nav.y_scroll <= 1 - kRows) {
 		return handled();
 	}
