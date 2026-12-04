@@ -70,6 +70,7 @@ constexpr int kLedgerYEnc = 69;
 constexpr int kLedgerTimeShift = 77;
 constexpr int kLedgerDrag = 93;
 constexpr int kLedgerFollowEnd = 117;
+constexpr int kLedgerLastTouched = 25;
 constexpr int kLedgerWalk = 0; ///< a walk pins no one row
 /// @}
 
@@ -156,6 +157,30 @@ void synth_on_keyboard() {
 }
 void synth_on_automation() {
 	currentSong->live.clips.session_clips[0]->onAutomationClipView = true;
+}
+/// @brief A case whose steps open a browser or the rename keyboard over the view: their keys, which `main` and the
+///        scene's shell draw on the pads (emulator `a02-arranger-tracks` `load_browser`, `rename_open`), are not in
+///        the frozen frames, whose legacy root under the guest is drawn without them. Every pad is left out (D261,
+///        proposed).
+diff::Mask guest_keys() {
+	diff::Mask m;
+	for (size_t x = 0; x < diff::Mask::kColumns; ++x) {
+		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
+			m.mask_pad(x, y, 261);
+		}
+	}
+	return m;
+}
+
+/// @brief The song's record naming each track as the engine names it, as a loaded song's record does: the rename
+///        scene reads the name it edits from the record.
+void records_named() {
+	for (Output* output = currentSong->live.media.first_output; output != nullptr; output = output->next) {
+		if (deluge::project::DocOutput* const record =
+		        output->id() ? currentSong->project.output_structure.find(*output->id()) : nullptr) {
+			record->name = output->name.c_str();
+		}
+	}
 }
 /// @brief The session in its grid layout.
 void session_grid() {
@@ -315,6 +340,7 @@ std::vector<LedgerCase> cases() {
 	                .tap(H::Back)
 	                .wait(300)
 	                .up(kAudition, 0));
+	out.back().c.mask = guest_keys();
 	add("convert_cv_to_audio", G::TRACKS, 101, Steps{}.down(kAudition, 3).tap(H::SelectEnc).up(kAudition, 3));
 	add("convert_synth_refused", G::TRACKS, 101, Steps{}.down(kAudition, 0).tap(H::SelectEnc).up(kAudition, 0));
 	add_loading("new_track_convert_delete", G::TRACKS, 103,
@@ -322,7 +348,10 @@ std::vector<LedgerCase> cases() {
 	add("delete_refused_instances", G::TRACKS, 103, Steps{}.down(kAudition, 0).tap(H::Save).up(kAudition, 0));
 	add("delete_refused_session_clips", G::TRACKS, 103, Steps{}.down(kAudition, 2).tap(H::Save).up(kAudition, 2));
 	add("delete_with_instance_held", G::TRACKS, 63, Steps{}.down(0, 1).tap(H::Save).up(0, 1));
-	add("rename", G::TRACKS, 5, Steps{}.down(kAudition, 1).pad(11, 5).up(kAudition, 1).tap(H::Back));
+	add_with("rename", G::TRACKS, 5, Steps{}.down(kAudition, 1).pad(11, 5).up(kAudition, 1).tap(H::Back),
+	         records_named);
+	out.back().c.mask = guest_keys();
+	out.back().c.mask.popups_d_row = 261; // the guest's open cancels a popup none of the frozen frames holds
 	add("rename_cv_nothing", G::TRACKS, 6, Steps{}.down(kAudition, 3).pad(11, 5).pad(4, 4).up(kAudition, 3));
 	add("move_track", G::TRACKS, 86, Steps{}.down(kAudition, 5).turn(kY, 1).turn(kY, 1).turn(kY, -1).up(kAudition, 5));
 	add("row_scroll", G::TRACKS, 87, Steps{}.turn(kY, 1).turn(kY, 1).turn(kY, -3).turn(kY, -8));
@@ -361,6 +390,13 @@ std::vector<LedgerCase> cases() {
 	    Steps{}.wait_down(1, 0, 600).turn(EncoderRole::GoldLower, 1).turn(EncoderRole::GoldUpper, -1).up(1, 0));
 	add("gold_knobs_track_held", G::STATUS, 139,
 	    Steps{}.down(kAudition, 1).turn(EncoderRole::GoldLower, 2).turn(EncoderRole::GoldUpper, 1).up(kAudition, 1));
+	// AFFECT ENTIRE puts the knobs on the song: the gold knobs at rest move its level and pan.
+	add("gold_knobs_at_rest", G::STATUS, 92,
+	    Steps{}.tap(H::AffectEntire).turn(EncoderRole::GoldLower, 2).turn(EncoderRole::GoldUpper, -1));
+	// The knobs on the song, level and pan: the first mod button shows the VU meter in the sidebar, whose pads then do
+	// nothing; a second press hides it.
+	add("vu_meter", G::STATUS, 144,
+	    Steps{}.tap(H::AffectEntire).tap(H::Mod0).pad(kStatus, 0).pad(kAudition, 1).tap(H::Mod0).pad(kStatus, 0));
 	// The tempo encoder turned and pressed: the tempo changes, and its press shows no popup in the arranger.
 	add("tempo_turn", G::STATUS, 164,
 	    Steps{}.turn(EncoderRole::Tempo, 1).turn(EncoderRole::Tempo, -2).tap(H::TempoEnc));
@@ -485,6 +521,7 @@ std::vector<LedgerCase> cases() {
 	     .group = G::OLED,
 	     .ledger_row = 60,
 	     .playing_only = true});
+	out.back().c.mask = guest_keys();
 
 	// The quirks' drivers, recording what legacy does.
 	// Follow on, the screen turned to the arrangement's end, PLAY, a wait, PLAY: the scroll stops at the end (the
@@ -513,6 +550,27 @@ std::vector<LedgerCase> cases() {
 	    Steps{}.wait_down(0, 0, 100).turn(kX, 8).hold_for(H::Record, 300).release(H::Record).wait(600).up(0, 0));
 	// Y_ENC pressed in the arranger: nothing changes.
 	add("qa5_y_enc_root_scale", G::QA, kLedgerYEnc, Steps{}.tap(H::YEnc));
+	// The kit's instance held past a tap (the last touched track, by its place in the song's order: second), then a
+	// new track made below the first: the synth takes the second place, and a press on its empty time, and one on
+	// the kit's, take their clips from what the place now names.
+	add_loading(
+	    "qa9_track_made_below", G::QA, kLedgerLastTouched,
+	    Steps{}.long_pad(1, 1, 600).turn(kY, -1).down(kAudition, 0).wait(400).up(kAudition, 0).pad(5, 1).pad(6, 2));
+	// A new track made below the first, the kit's instance (third place) held past a tap, then the new track deleted:
+	// the MIDI track takes the third place, and a press on the kit's and the MIDI track's empty time take their clips
+	// from what the place now names.
+	add_loading("qa9_track_deleted_below", G::QA, kLedgerLastTouched,
+	            Steps{}
+	                .turn(kY, -1)
+	                .down(kAudition, 0)
+	                .wait(400)
+	                .up(kAudition, 0)
+	                .long_pad(1, 2, 600)
+	                .down(kAudition, 0)
+	                .tap(H::Save)
+	                .up(kAudition, 0)
+	                .pad(5, 1)
+	                .pad(6, 2));
 	// SHIFT and a quick tap clone the kit's instance white after a head held past a tap on the synth: the clone records
 	// no press of its own, so its release reads the press the synth's left, finds that instance on no track of its
 	// own, and does nothing.
@@ -542,6 +600,22 @@ std::vector<LedgerCase> cases() {
 	// to the cursor's start square, where it already is (the pads as the stopped frame at that scroll shows them).
 	fix("qa1_follow_end_scrolled",
 	    {{.q = "QA1", .from = 7, .to = 9, .was = "x=768 zoom", .now = "x=0 zoom", .pads_from = 2}});
+	// The NAME pad opens the ported rename (`main`'s QwertyUI), where the frozen frames hold legacy's own rename UI:
+	// the guest is the current UI, and BACK's blink is the guest's (the held kit's blink the rename put out).
+	const auto renamed = [](bool playing) {
+		return Fix{.q = "D261", .playing = playing, .from = 2, .to = 5, .was = "ui=? ", .now = "ui=m "};
+	};
+	const auto rename_leds = [](bool playing) {
+		return Fix{.q = "D261", .playing = playing, .from = 2, .to = 5, .was = "b5* b11* ", .now = "b11 "};
+	};
+	// Playing, the ported rename leaves the arranger's tick squares on the pads, where `main`'s QwertyUI clears them.
+	const Fix rename_ticks{.q = "D261",
+	                       .playing = true,
+	                       .from = 2,
+	                       .to = 5,
+	                       .was = "ticks=255/0 255/0 255/0 255/0 255/0 255/0 255/0 255/0",
+	                       .now = "ticks=0/0 0/0 0/0 0/0 0/0 0/0 0/0 0/0"};
+	fix("rename", {renamed(false), rename_leds(false), renamed(true), rename_leds(true), rename_ticks});
 	// RECORD's press leaves the drag's blink on its own clock: at RECORD's frame, 300 ms on, the ghost is in its dark
 	// phase, as at the turn's frame, where legacy's RECORD lit it (stopped and playing).
 	fix("qa4_record_mid_drag", {{.q = "QA4", .from = 3, .to = 4, .pads_from = 2},
@@ -660,6 +734,25 @@ std::vector<LedgerCase> walks() {
 	return out;
 }
 
+/// @brief What plays, read straight after an input and after each frame: per track its arrangement mute and solo, its
+///        active clip, and whether each of its session clips plays when nothing solos; then the transport.
+std::string playback_state() {
+	std::string out;
+	for (const Output* output = currentSong->live.media.first_output; output != nullptr; output = output->next) {
+		const Clip* const active = output->getActiveClip();
+		out += std::format("[{}{} a{}", output->mutedInArrangementMode ? 'M' : '-',
+		                   output->soloingInArrangementMode ? 'S' : '-', active != nullptr ? active->id() : 0);
+		for (const Clip* clip : currentSong->live.clips.session_clips) {
+			if (clip->output == output) {
+				out += std::format(" c{}{}", clip->id(), clip->activeIfNoSolo ? '+' : '-');
+			}
+		}
+		out += "] ";
+	}
+	out += std::format("play={}", playbackHandler.playbackState);
+	return out;
+}
+
 /// @brief Every case and every walk.
 std::vector<LedgerCase> all_cases() {
 	std::vector<LedgerCase> out = cases();
@@ -750,10 +843,18 @@ constexpr std::array kPorted = std::to_array<std::string_view>({
     "qa2_time_edit_before_last_pos",
     "qa2_time_edit_none_stays_none",
     "qa4_record_mid_drag",
+    "qa3_kit_on_full_synth",
+    "qa9_track_made_below",
+    "qa9_track_deleted_below",
+    "record_into_arrangement",
+    "oled_save_record",
 });
 
 /// @brief Whether the scene is checked on @p lc.
 bool ported(const LedgerCase& lc) {
+	if (lc.group == Group::TRACKS || lc.group == Group::STATUS || lc.group == Group::LEARN) {
+		return true;
+	}
 	return std::ranges::find(kPorted, std::string_view{lc.c.name}) != kPorted.end();
 }
 
@@ -966,6 +1067,46 @@ describe arranger_differential("scenes/arranger: the live ArrangerView against i
 		expect(ar::instances(1).size()).to_equal(size_t{2});
 		(void)matrixDriver.padAction(5, 1, 0);
 		(void)ar::scene_root().timerCallback();
+	});
+
+	it("mutes, solos and arms on the same tick as legacy while the arrangement plays, frame by frame", _ {
+		ar::Rig rig;
+		ar::LegacySide legacy{rig};
+		ar::SceneSide scene{rig};
+		const std::vector<diff::Step> steps = Steps{}
+		                                          .pad(kStatus, 1)
+		                                          .hold(ButtonId::XEnc)
+		                                          .pad(kStatus, 0)
+		                                          .pad(kStatus, 2)
+		                                          .release(ButtonId::XEnc)
+		                                          .pad(kStatus, 0)
+		                                          .down(kAudition, 3)
+		                                          .pad(kStatus, 1)
+		                                          .up(kAudition, 3)
+		                                          .hold_for(ButtonId::Record, 600)
+		                                          .pad(kStatus, 4)
+		                                          .release(ButtonId::Record)
+		                                          .pad(kStatus, 1)
+		                                          .s;
+		std::array<std::vector<std::string>, 2> seen;
+		for (size_t i = 0; i < seen.size(); ++i) {
+			ar::RootSide& side = i == 0 ? static_cast<ar::RootSide&>(legacy) : static_cast<ar::RootSide&>(scene);
+			side.song = ar::SongKind::ARRANGED;
+			side.playing = true;
+			side.enter();
+			uint32_t at = diff::kFirstFrameMs;
+			for (const diff::Step& step : steps) {
+				side.feed(step, ++at);
+				seen[i].push_back("input: " + playback_state());
+				for (int frame = 0; frame < 3; ++frame) {
+					(void)side.frame(at += 10);
+					seen[i].push_back("frame: " + playback_state());
+				}
+				at += step.wait_ms;
+			}
+		}
+		expect(seen[1]).to_equal(seen[0]);
+		expect(seen[0].front()).not_().to_equal(seen[0].back());
 	});
 
 	it("draws main's resting screen and a held track's names as the frozen frames show them, from the same facts at "

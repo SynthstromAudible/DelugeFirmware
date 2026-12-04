@@ -153,7 +153,8 @@ void setViewStates(GuestServices& services) {
 	controlView.root_greyout = deluge::gui::menuRootGreyout();
 	controlView.loading_song = songLoader.isLoadingSong();
 	controlView.current_ui_is_song_or_arranger =
-	    getCurrentUI() == static_cast<UI*>(&sessionView) || getCurrentUI() == static_cast<UI*>(&arrangerView);
+	    getCurrentUI() == static_cast<UI*>(&sessionView)
+	    || (getCurrentUI() != nullptr && getCurrentUI()->getUIType() == UIType::ARRANGER);
 	// `ui_mode` is left at `UiMode::None` for the same reason and with a stronger one behind it:
 	// there is no total mapping from legacy's 47-value `currentUIMode` bitfield onto the port's
 	// enum, and `GlobalControls`'s own doc says `MidiLearn` is deliberately not settable through

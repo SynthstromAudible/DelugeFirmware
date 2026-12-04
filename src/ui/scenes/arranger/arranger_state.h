@@ -18,8 +18,9 @@ inline constexpr shell::SceneKind kArrangerSceneKind =
 /// @brief The section an arrangement-only clip is in, and the section an empty instance remembers: no section's clip.
 inline constexpr uint8_t kNoSection = 255;
 
-/// @brief What the arranger is doing beyond showing the arrangement: a hold, the record-arming view, a stem export.
-enum class Mode : uint8_t { NONE, HOLDING_INSTANCE, HOLDING_TRACK, ARMING_VIEW, STEM_EXPORT };
+/// @brief What the arranger is doing beyond showing the arrangement: a hold, the record-arming view, a stem export, or
+///        another control's hold or mode (LOAD or SAVE held, MIDI learn), under which the arranger's gestures wait.
+enum class Mode : uint8_t { NONE, HOLDING_INSTANCE, HOLDING_TRACK, ARMING_VIEW, STEM_EXPORT, OTHER };
 
 /// @brief The instance a main pad holds.
 struct HeldInstance {
@@ -38,9 +39,17 @@ struct HeldInstance {
 
 /// @brief A track's audition pad held.
 struct HeldTrack {
-	uint8_t y = 0;
-	std::optional<project::TrackId> track; ///< none for an empty row, whose new track is being acquired
-	bool used = false;                     ///< a button or turn acted while held
+	uint8_t y = 0;         ///< the row its track shows on
+	uint8_t y_pressed = 0; ///< the pad held: the row a new track was made from may lie past the tracks
+	project::TrackId track{};
+};
+
+/// @brief A new track made from an empty row's audition pad, acquiring its preset.
+struct PendingTrack {
+	int32_t place = 0; ///< where it goes in the song's order
+	int32_t row = 0;   ///< the row it shows on, at the row scroll of the press
+	uint8_t pad_row = 0;
+	bool pad_down = true; ///< its pad still held: the track is auditioned as it lands
 };
 
 /// @brief What the next new instance takes its clip from, and where playback switches in.

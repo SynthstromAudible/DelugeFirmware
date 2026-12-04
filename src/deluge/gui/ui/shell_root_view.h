@@ -34,6 +34,7 @@
 #include "hid/led/pad_leds.h"
 #include "model/clip/clip_minder.h"
 #include "model/edits/clip_address_for.h"
+#include "model/output.h"
 #include "model/song/song.h"
 #include "processing/engines/audio_engine.h"
 #include "ui/shell/scene.h"
@@ -355,6 +356,25 @@ public:
 	[[nodiscard]] bool refuses_reversion() const override {
 		if constexpr (requires(const SceneT& s) { s.refuses_reversion(); }) {
 			return scene().refuses_reversion();
+		}
+		else {
+			return false;
+		}
+	}
+	/// @brief The rows the scene does not show @p output on, which a UI over it about that output greys (the audio
+	///        input's choice).
+	uint32_t getGreyedOutRowsNotRepresentingOutput(Output* output) override {
+		if constexpr (requires(const SceneT& s) { s.rows_not_showing(deluge::project::TrackId{}); }) {
+			return output != nullptr && output->id() ? scene().rows_not_showing(deluge::project::TrackId{*output->id()})
+			                                         : 0xFFFFFFFFu;
+		}
+		else {
+			return RootUI::getGreyedOutRowsNotRepresentingOutput(output);
+		}
+	}
+	[[nodiscard]] bool holds_arrangement_instance() const override {
+		if constexpr (requires(const SceneT& s) { s.held_instance().has_value(); }) {
+			return scene().held_instance().has_value();
 		}
 		else {
 			return false;

@@ -581,6 +581,7 @@ public:
 		}
 		currentUIMode = UI_MODE_NONE;
 		view.midiLearnFlashOn = false;
+		view.knobFocus().vu_meter = false; // a case that shows the VU meter leaves the next none
 		::PadLEDs::greyoutCols = 0;
 		::PadLEDs::greyoutRows = 0;
 		std::ranges::fill(::PadLEDs::slowFlashSquares, 255);
@@ -838,9 +839,11 @@ public:
 	explicit SceneSide(Rig& rig) : RootSide(rig, Root::SCENE) {}
 };
 
-/// @brief What the scene's root view does to the shared legacy `View` as its focus comes back: the knobs on the song
-///        unless an instance is held, the LEDs a clip view lit put out, and the song played from the arrangement.
+/// @brief What the scene's root view does to the shared legacy `View` as its focus comes back: the automation view's
+///        arranger context over, the knobs on the song unless an instance is held, the LEDs a clip view lit put out,
+///        and the song played from the arrangement.
 inline void scene_root_focus() {
+	automationView.onArrangerView = false; // the automation view's arranger context is over
 	view.focusRegained();
 	if (!deluge::ui::scenes::arranger::arranger_scene().held_instance()) {
 		view.setActiveModControllableTimelineCounter(currentSong);

@@ -514,6 +514,11 @@ bool isUIModeActiveExclusively(uint32_t uiMode) {
 const uint32_t selectEncoderUIModes[] = {UI_MODE_HOLDING_AFFECT_ENTIRE_IN_SOUND_EDITOR, UI_MODE_NOTES_PRESSED,
                                          UI_MODE_AUDITIONING, UI_MODE_STUTTERING, 0};
 
+bool arrangerShowsSongScreen(UI* ui) {
+	return ui != nullptr && ui->getUIType() == UIType::ARRANGER && currentUIMode != UI_MODE_HOLDING_ARRANGEMENT_ROW
+	       && !ui->holds_arrangement_instance();
+}
+
 bool rootUIRefusesRecordToggle() {
 	const RootUI* const root = getRootUI();
 	return root != nullptr && root->refuses_record_toggle();

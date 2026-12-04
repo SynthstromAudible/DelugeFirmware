@@ -6299,7 +6299,7 @@ void Song::displayCurrentRootNoteAndScaleName() {
 	getCurrentRootNoteAndScaleName(popupMsg);
 	{
 		UI* currentUI = getCurrentUI();
-		bool isSessionView = (currentUI == &sessionView || currentUI == &arrangerView);
+		bool isSessionView = (currentUI == &sessionView || currentUI->getUIType() == UIType::ARRANGER);
 		// only display pop-up if we're using 7SEG or we're not currently in Song / Arranger View
 		if (isSessionView && !deluge::hid::display::OLED::isPermanentPopupPresent()) {
 			// The session's own screen shows it; under the arranger, drawn over the screen it borrows.

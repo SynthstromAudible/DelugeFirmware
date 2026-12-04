@@ -1,3 +1,4 @@
+#include "gui/context_menu/audio_input_selector.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_host/host_ports.h"
@@ -19,6 +20,7 @@
 #include "model/clip/instrument_clip.h"
 #include "model/output.h"
 #include "model/song/song.h"
+#include "processing/audio_output.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/menu/context.h"
@@ -159,6 +161,11 @@ public:
 		pending = Open::TRACK_NAME;
 		pending_track = track;
 	}
+	void open_audio_input(deluge::project::TrackId track) override {
+		pending = Open::AUDIO_INPUT;
+		pending_track = track;
+	}
+	void open_stem_export_cancel() override { pending = Open::STEM_EXPORT_CANCEL; }
 
 	void open_song_saver() override { pending = Open::SAVER; }
 	void open_song_loader() override { pending = Open::LOADER; }
@@ -182,7 +189,9 @@ public:
 		SESSION,
 		SESSION_HOLDING,
 		INTO_CLIP,
-		TRACK_NAME
+		TRACK_NAME,
+		AUDIO_INPUT,
+		STEM_EXPORT_CANCEL
 	};
 	Open pending = Open::NONE;
 	/// How `AUTOMATION` opens the view.
@@ -192,7 +201,7 @@ public:
 	std::optional<deluge::project::ClipAddress> pending_clip{};
 	/// Where `INTO_CLIP`'s instance starts.
 	int32_t pending_instance_start = 0;
-	/// The track whose name `TRACK_NAME` opens.
+	/// The track whose name `TRACK_NAME` opens, or whose input `AUDIO_INPUT` offers.
 	std::optional<deluge::project::TrackId> pending_track{};
 	/// The pad `ARRANGER_HOLDING`, `SESSION_HOLDING` and `INTO_CLIP` act from, and where `ARRANGER_HOLDING`'s instance
 	/// was placed.
@@ -418,9 +427,11 @@ void dispatchRootViewOpens() {
 		}
 		break;
 	case HostRootViews::Open::SONG_MENU:
-		// Site 2 of `gui/ui/menu_entry.cpp`'s table, as `SessionView::buttonAction`'s SELECT arm opens it.
+		// Site 2 of `gui/ui/menu_entry.cpp`'s table, as the session's SELECT arm opens it; under the arranger its
+		// site 3, the same root with the session view not the root.
 		(void)deluge::gui::ui::openMenu(/*clip=*/nullptr, /*sourceIndex=*/0, /*performanceView=*/false,
-		                                /*sessionOrArrangerRoot=*/true, /*sessionViewRoot=*/true,
+		                                /*sessionOrArrangerRoot=*/true,
+		                                /*sessionViewRoot=*/getRootUI()->getUIType() != UIType::ARRANGER,
 		                                /*kitGlobalFx=*/false);
 		break;
 	case HostRootViews::Open::PERFORMANCE:
@@ -443,6 +454,17 @@ void dispatchRootViewOpens() {
 		if (host.pending_track) {
 			open_track_name_scene(*host.pending_track);
 		}
+		break;
+	case HostRootViews::Open::AUDIO_INPUT:
+		if (::Output* const output = host.pending_track ? output_for(*host.pending_track) : nullptr;
+		    output != nullptr && output->type == OutputType::AUDIO) {
+			deluge::gui::context_menu::audioInputSelector.audioOutput = static_cast<AudioOutput*>(output);
+			deluge::gui::context_menu::audioInputSelector.setupAndCheckAvailability();
+			openUI(&deluge::gui::context_menu::audioInputSelector);
+		}
+		break;
+	case HostRootViews::Open::STEM_EXPORT_CANCEL:
+		(void)deluge::gui::ui::openSongMenu(deluge::gui::ui::SongMenu::CancelStemExport);
 		break;
 	case HostRootViews::Open::NONE:
 		break;

@@ -16,6 +16,7 @@
 #include "ui/scenes/arranger/arranger_state.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/services/clip_launch.h"
+#include "ui/scenes/services/track_ops.h"
 #include "ui/shell/scene.h"
 #include "ui/views/grid/arrangement.h"
 #include "ui/views/oled/session_main.h"
@@ -64,6 +65,7 @@ public:
 	void set_ports(const bind::Ports* ports) {
 		ports_ = ports;
 		launch_.set_ports(ports);
+		track_ops_.set_ports(ports);
 	}
 	/// @brief The shell's MIDI learn. Not owned; null for none.
 	void set_learn(services::MidiLearn* learn) { learn_ = learn; }
@@ -136,11 +138,15 @@ public:
 	/// @brief Whether an undo or redo must wait: an instance held, the record-arming view up, or the way into a clip
 	///        under way. A track's audition held allows one. The root view answers the reversion's gate with it.
 	[[nodiscard]] bool refuses_reversion() const;
-	/// @brief Whether RECORD's release may not toggle recording: a hold, the record-arming view or X held. The root
-	///        view answers the transport's record arm with it.
-	[[nodiscard]] bool refuses_record_toggle() const { return mode() != Mode::NONE || x_enc_mode_; }
+	/// @brief Whether recording may not be toggled now: a hold, X held, SAVE's hold, or the record-arming view (but for
+	///        RECORD's own release, which ends the view first). The root view answers the transport's record arm with
+	///        it.
+	[[nodiscard]] bool refuses_record_toggle() const;
 	[[nodiscard]] const std::optional<HeldInstance>& held_instance() const { return held_instance_; }
 	[[nodiscard]] const std::optional<HeldTrack>& held_track() const { return held_track_; }
+	/// @brief Every row but the first that shows @p track, as a mask from the bottom row: what a UI over the view about
+	///        that track greys.
+	[[nodiscard]] uint32_t rows_not_showing(project::TrackId track) const;
 	/// @brief The track each row shows, bottom up.
 	[[nodiscard]] const std::array<std::optional<project::TrackId>, kRows>& rows() const { return rows_; }
 
@@ -163,7 +169,29 @@ private:
 	shell::Result button(const shell::UiEvent& event, const shell::UiContext& ctx);
 	shell::Result turn(const shell::UiEvent& event, const shell::UiContext& ctx);
 	shell::Result status_pad(uint8_t y, bool on, const shell::UiContext& ctx);
+
+	/// @name The tracks (`arranger/track_gestures.cpp`)
+	/// @{
+	/// @brief An audition pad: its track held and auditioned, a new track made on an empty row, or under MIDI learn
+	///        the track's input learned (an audio track's input chosen instead).
 	shell::Result audition_pad(uint8_t y, bool on);
+	/// @brief The buttons a held track takes (its type, deletion, conversion), RECORD (the arming view's timer, and
+	///        with SAVE held a stem export), and every button while a stem export runs. None for the rest.
+	[[nodiscard]] std::optional<shell::Result> track_button(const shell::UiEvent& event, const shell::UiContext& ctx);
+	/// @brief The vertical turn: with Y_ENC held a transpose; otherwise the rows scrolled, a held track moved with
+	///        them.
+	shell::Result vertical_turn(int8_t offset, const shell::UiContext& ctx);
+	/// @brief The main pads while a track is held: the NAME pad opens the rename of its name.
+	void held_track_pad(uint8_t x, uint8_t y, bool on);
+	/// @brief The song's tracks changed: a track that replaced another (a new type, a preset, a conversion) takes its
+	///        rows and its hold, a new track lands on its row and is auditioned while its pad is down, and any other
+	///        change fills the rows again.
+	void reconcile_tracks();
+	/// @brief A track's audition hold begins on row @p y (its pad @p pad_row): the note, the knobs and its screen.
+	void begin_track_hold(uint8_t y, uint8_t pad_row, project::TrackId track);
+	/// @brief Whether a stem export runs: every button but BACK is ignored meanwhile.
+	[[nodiscard]] bool stem_export_running() const;
+	/// @}
 
 	/// @name Time and navigation (`arranger/time_gestures.cpp`)
 	/// @{
@@ -271,6 +299,7 @@ private:
 	const project::Song* model_ = nullptr;
 	std::optional<project::ClipAddress> clip_; ///< what the root view opened the scene on
 	services::ClipLaunch launch_;
+	services::TrackOps track_ops_;
 	services::MidiLearn* learn_ = nullptr;
 	services::GlobalControls* controls_ = nullptr;
 	std::array<std::optional<project::TrackId>, kRows> rows_{};
@@ -280,6 +309,13 @@ private:
 	bool entering_ = false;      ///< the held instance's tap went into its clip: its screen and blink stay up meanwhile
 	uint8_t entering_ticks_ = 0; ///< ticks since `entering_` was set: a second one with no transition under way ends it
 	bool blink_restart_ = false; ///< a hold began: the LEDs' shared blink restarts
+	bool record_down_ = false;   ///< RECORD held: its 500 ms opens the record-arming view
+	bool vu_shown_ = false;      ///< the sidebar last drawn as the VU meter
+	std::optional<PendingTrack> pending_track_; ///< a new track acquiring its preset, made from an empty row
+	/// A track whose new type or preset landed after its pad was let go: its type LED blinks until a hold sets the
+	/// LEDs, and over another row's hold its names show until that hold ends.
+	std::optional<project::TrackId> blinking_track_;
+	std::vector<project::TrackId> known_tracks_; ///< the song's tracks when last reconciled
 	uint32_t now_ms_ = 0;
 	bool x_enc_mode_ = false;              ///< X's held mode: set at its press, ended at its release or by a hold
 	bool x_enc_down_ = false;              ///< X physically down

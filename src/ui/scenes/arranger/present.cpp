@@ -8,6 +8,7 @@
 #include "base/divide.h"
 #include "project/song.h"
 #include "project/track_kind.h"
+#include "ui/scenes/services/midi_learn.h"
 #include "ui/views/grid/arrangement.h"
 #include "ui/views/oled/session_main.h"
 #include "ui/widgets/core/frame_context.h"
@@ -103,9 +104,18 @@ views::grid::Arrangement ArrangerScene::present_grid() const {
 	for (uint8_t y = 0; y < kRows; ++y) {
 		auto& spans = spans_[y];
 		spans.clear();
-		d.sidebar.right[y] = widgets::grid::track_audition_colour({.pressed = held_track_ && held_track_->y == y});
 		const auto track =
 		    rows_[y] ? std::ranges::find(tracks, *rows_[y], &bind::ArrangementTrack::track) : tracks.end();
+		const bool learnable = track != tracks.end() && track->kind != project::TrackKind::AUDIO;
+		d.sidebar.right[y] = widgets::grid::track_audition_colour({
+		    .pressed = held_track_ && held_track_->y == y,
+		    .midi_flash_on = learn_ != nullptr && learn_->flash_on(),
+		    .midi_assigned = learnable && track->input_learned,
+		    .holding_for_learn =
+		        learnable && learn_ != nullptr && learn_->pressed().kind == services::LearnKind::INSTRUMENT_INPUT
+		        && learn_->pressed().mapping
+		               == services::LearnTarget::instrument_input(std::to_underlying(track->track)).mapping,
+		});
 		if (track == tracks.end()) {
 			continue;
 		}
@@ -145,6 +155,11 @@ views::grid::Arrangement ArrangerScene::present_grid() const {
 		    .wants_arrangement_recording = track->wants_arrangement_record,
 		    .blink_on = launch_.arming_blink_on(),
 		};
+	}
+	if (r->vu_meter()) {
+		// The VU meter takes the sidebar: dark here, its levels drawn over it by the root view's graphics routine.
+		d.sidebar.left = {};
+		d.sidebar.right = {};
 	}
 	return d;
 }
@@ -195,8 +210,9 @@ views::oled::SessionMain ArrangerScene::present_oled() const {
 	std::optional<project::TrackId> named;
 	std::optional<project::ClipId> clip;
 	if (held_track_) {
-		named = held_track_->track;
+		named = blinking_track_ ? *blinking_track_ : held_track_->track;
 	}
+
 	else if (held_instance_) {
 		named = held_instance_->track;
 		if (const std::optional<bind::ArrangementInstance> i =
@@ -209,15 +225,7 @@ views::oled::SessionMain ArrangerScene::present_oled() const {
 			if (t.track != *named) {
 				continue;
 			}
-			int32_t channel = 0;
-			if (ports_ != nullptr && ports_->tracks != nullptr) {
-				for (const bind::TrackFact& f : ports_->tracks->tracks()) {
-					if (f.output_id == std::to_underlying(t.track)) {
-						channel = f.channel;
-					}
-				}
-			}
-			type_text_ = project::track_kind_name(t.kind, channel);
+			type_text_ = project::track_kind_name(t.kind, t.channel);
 			name_text_ = t.name;
 			info_text_.clear();
 			const project::DocClip* const record =

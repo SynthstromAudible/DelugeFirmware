@@ -17,6 +17,7 @@
 #include "model/song/song.h"
 #include "model/topology/render_instances.h"
 #include "playback/mode/arrangement.h"
+#include "processing/audio_output.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "util/functions.h"
 
@@ -33,6 +34,18 @@ namespace bind = deluge::ui::scenes::bind;
 /// @return @p output's track, or none for an output the song has given no id.
 [[nodiscard]] std::optional<project::TrackId> track_of(const ::Output& output) {
 	return output.id().has_value() ? std::optional{project::TrackId{*output.id()}} : std::nullopt;
+}
+
+/// @return What the held track's screen names its kind by: a MIDI or CV track's channel, an audio track's monitoring
+///         mode.
+[[nodiscard]] int32_t kind_detail(const ::Output& output) {
+	if (output.type == OutputType::MIDI_OUT || output.type == OutputType::CV) {
+		return static_cast<const ::NonAudioInstrument&>(output).getChannel();
+	}
+	if (output.type == OutputType::AUDIO) {
+		return static_cast<int32_t>(static_cast<const ::AudioOutput&>(output).mode);
+	}
+	return 0;
 }
 
 /// @return Whether @p output has a MIDI input learned to it (an audio track has none).
@@ -105,6 +118,7 @@ public:
 			    .recording = output->recordingInArrangement,
 			    .input_learned = input_learned(*output),
 			    .name = output_display_name(*output),
+			    .channel = kind_detail(*output),
 			});
 		}
 		return list;

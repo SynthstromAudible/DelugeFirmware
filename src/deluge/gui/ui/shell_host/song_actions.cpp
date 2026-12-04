@@ -75,6 +75,10 @@ public:
 
 	void cancel_stem_export() override { stemExport.stopStemExportProcess(); }
 
+	void start_stem_export() override {
+		stemExport.startStemExportProcess(stemExport.exportMixdown ? StemExportType::MIXDOWN : StemExportType::TRACK);
+	}
+
 	std::expected<void, deluge::ui::scenes::bind::Refusal> enter_midi_learn() override {
 		if (!sessionEnterMidiLearnMode()) {
 			return std::unexpected(deluge::ui::scenes::bind::Refusal::ModeNotAvailable);

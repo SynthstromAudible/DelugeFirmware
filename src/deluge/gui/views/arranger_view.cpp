@@ -1910,21 +1910,7 @@ void ArrangerView::selectEncoderAction(int8_t offset) {
 	}
 
 	else if (currentUIMode == UI_MODE_NONE) {
-
-		if (playbackHandler.playbackState) {
-			if (currentPlaybackMode == &session) {
-				if (session.launchEventAtSwungTickCount && session.switchToArrangementAtLaunchEvent) {
-					sessionEditNumRepeatsTilLaunch(offset);
-				}
-			}
-
-			else { // Arrangement playback
-				if (offset < 0 && playbackHandler.stopOutputRecordingAtLoopEnd) {
-					playbackHandler.stopOutputRecordingAtLoopEnd = false;
-					renderDisplay();
-				}
-			}
-		}
+		deluge::gui::shell_host::arrangement_edits().select_turn_while_playing(offset);
 	}
 }
 

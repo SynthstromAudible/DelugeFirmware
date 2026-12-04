@@ -2460,9 +2460,7 @@ void PlaybackHandler::tempoEncoderAction(int8_t offset, bool encoderButtonPresse
 			// c) we have an OLED display, are in arranger view and are not holding a pad
 			//   - if you are holding a pad in arranger view, tempo is edited with a popup
 			UI* currentUI = getCurrentUI();
-			bool isOLEDSessionView =
-			    currentUI == &sessionView
-			    || (currentUI == &arrangerView && currentUIMode != UI_MODE_HOLDING_ARRANGEMENT_ROW);
+			bool isOLEDSessionView = currentUI == &sessionView || arrangerShowsSongScreen(currentUI);
 			if (display->hasPopupOfType(PopupType::TEMPO) || isOLEDSessionView) {
 				// Truth table for how we decide between adjusting coarse and fine tempo:
 				//
@@ -2670,7 +2668,7 @@ void PlaybackHandler::displayTempoBPM(float tempoBPM) {
 	UI* currentUI = getCurrentUI();
 	// if we're currently in song or arranger view, we'll render tempo on the display instead of a popup
 	// except: if you're in arranger view and hodling a pad, show popup for tempo at the pad's position
-	if ((currentUI == &sessionView || (currentUI == &arrangerView && currentUIMode != UI_MODE_HOLDING_ARRANGEMENT_ROW))
+	if ((currentUI == &sessionView || arrangerShowsSongScreen(currentUI))
 	    && !deluge::hid::display::OLED::isPermanentPopupPresent()) {
 		// The session's own screen draws the tempo as it moves (its graphics routine); the arranger's borrowed one
 		// has it drawn over it here.

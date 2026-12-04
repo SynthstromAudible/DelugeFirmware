@@ -115,6 +115,7 @@ void ArrangerScene::touch(uint8_t y, const bind::ArrangementInstance& instance) 
 
 void ArrangerScene::hold_instance(project::TrackId track, const bind::ArrangementInstance& instance, uint8_t x,
                                   uint8_t y, bool on_head, bool release_acts, const UiContext& ctx) {
+	blinking_track_.reset();
 	held_instance_ = HeldInstance{.track = track,
 	                              .instance = instance.instance,
 	                              .x = x,
@@ -135,7 +136,11 @@ void ArrangerScene::hold_instance(project::TrackId track, const bind::Arrangemen
 }
 
 Result ArrangerScene::main_pad(uint8_t x, uint8_t y, bool on, const UiContext& ctx) {
-	if (y >= kRows || held_track_ || !rows_[y]) {
+	if (held_track_) {
+		held_track_pad(x, y, on);
+		return repaint();
+	}
+	if (y >= kRows || !rows_[y]) {
 		return repaint();
 	}
 	const project::TrackId track = *rows_[y];

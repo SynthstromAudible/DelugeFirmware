@@ -72,6 +72,7 @@ void ArrangerScene::after_hold(bool instance) {
 		set_scroll(0);
 	}
 	x_enc_mode_ = false;
+	blinking_track_.reset();
 	blink_due_ms_.reset();
 	if (ports_ != nullptr && ports_->follow != nullptr && ports_->follow->following()) {
 		reassess_follow(); // the hold may have left the cursor off the screen: following may stop, but not start
@@ -335,7 +336,8 @@ void ArrangerScene::follow_frame() {
 	    || (ports_->transport != nullptr && ports_->transport->count_in_visual() != 0)) {
 		return;
 	}
-	// The screen keeps the cursor on its square while nothing but a track's audition, X or a zoom is held.
+	// The screen keeps the cursor on its square while nothing but a track's audition, X or a zoom is held, and while a
+	// stem export plays the song through.
 	const Mode m = mode();
 	if (follow->following() && (m == Mode::NONE || m == Mode::HOLDING_TRACK) && !scrolling_) {
 		if (const std::optional<int32_t> scroll = follow->scroll_for(*play, r->navigation())) {
@@ -352,6 +354,11 @@ void ArrangerScene::follow_frame() {
 }
 
 std::array<widgets::grid::TickSquare, kRows> ArrangerScene::frame_ticks() {
+	// The knobs' mode buttons show and hide the VU meter outside the scene's input: its sidebar is drawn again then.
+	if (const bool vu = rows_port() != nullptr && rows_port()->vu_meter(); vu != vu_shown_) {
+		vu_shown_ = vu;
+		base::notify::raise(base::notify::Dirty::GridSidebar);
+	}
 	follow_frame();
 	return present_ticks();
 }

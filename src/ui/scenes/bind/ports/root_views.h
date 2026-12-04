@@ -115,8 +115,8 @@ public:
 	/// @param placed Where the insert landed.
 	virtual void to_arranger_holding(project::ClipAddress clip, uint8_t x, uint8_t y,
 	                                 const ArrangementPlacement& placed) = 0;
-	/// @brief The song's own menu over the session (SELECT with nothing held, `openMenu`'s site 2: the Song FX root
-	///        for the session view).
+	/// @brief The song's own menu over the session or the arranger (SELECT with nothing held, `openMenu`'s site 2 or
+	///        3: the Song FX root).
 	virtual void open_song_menu() = 0;
 	/// @brief From the session to the performance view, opened by KEYBOARD (`performanceViewOpenedByKeyboard`).
 	virtual void to_performance() = 0;
@@ -131,6 +131,10 @@ public:
 	virtual void into_clip(project::ClipAddress clip, uint8_t x, uint8_t y, int32_t instance_start) = 0;
 	/// @brief The rename scene on @p track's name (its `Output` target), the context built on the host.
 	virtual void open_track_name(project::TrackId track) = 0;
+	/// @brief The audio input's choice opened on audio track @p track, as MIDI learn on its audition pad opens it.
+	virtual void open_audio_input(project::TrackId track) = 0;
+	/// @brief The running stem export's cancel offered, as BACK offers it.
+	virtual void open_stem_export_cancel() = 0;
 };
 
 } // namespace deluge::ui::scenes::bind

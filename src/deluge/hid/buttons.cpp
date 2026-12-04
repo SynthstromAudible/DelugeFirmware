@@ -208,7 +208,7 @@ ActionResult buttonAction(deluge::hid::Button b, bool on) {
 			}
 			else {
 				UI* currentUI = getCurrentUI();
-				bool isOLEDSessionView = (currentUI == &sessionView || currentUI == &arrangerView);
+				bool isOLEDSessionView = (currentUI == &sessionView || currentUI->getUIType() == UIType::ARRANGER);
 				// only display tempo pop-up if we're using 7SEG or we're not currently in Song / Arranger View
 				if (!songLoader.isLoadingSong() && !isOLEDSessionView) {
 					playbackHandler.commandDisplayTempo();

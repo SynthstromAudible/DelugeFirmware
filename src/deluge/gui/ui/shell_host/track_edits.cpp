@@ -12,6 +12,7 @@
 #include "gui/l10n/l10n.h"
 #include "gui/ui/load/preset_acquirer.h"
 #include "gui/ui/load_browsers.h"
+#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host/clip_lookup.h"
 #include "gui/ui/shell_host/session_model.h"
 #include "gui/ui/ui.h"
@@ -72,13 +73,22 @@ void raise_tracks_changed() {
 	base::notify::raise(base::notify::Dirty::GridSidebar);
 }
 
+/// @brief Whether legacy's arranger takes a track's landing on its own rows, screen and LEDs: not while the arranger
+///        scene is the root, which reads the landing from the song's tracks and draws its own.
+bool legacy_arranger_lands() {
+	RootUI* const root = getRootUI();
+	return root == nullptr || root->getUIType() != UIType::ARRANGER || root == &arrangerView;
+}
+
 /// @brief @p old's track became @p now, a new type: the arranger's row and its held audition follow it.
 void type_changed(const ::Instrument* old, ::Instrument* now) {
 	if (now == nullptr) {
 		return;
 	}
 	raise_tracks_changed();
-	arrangerView.track_type_changed(old, *now);
+	if (legacy_arranger_lands()) {
+		arrangerView.track_type_changed(old, *now);
+	}
 }
 
 /// @brief @p old's track stepped to @p now, its next preset: the arranger's row and its held audition follow it.
@@ -87,7 +97,9 @@ void preset_stepped(const ::Output* old, ::Output* now) {
 		return;
 	}
 	raise_tracks_changed();
-	arrangerView.track_preset_stepped(old, *now);
+	if (legacy_arranger_lands()) {
+		arrangerView.track_preset_stepped(old, *now);
+	}
 }
 
 /// @brief Whether @p output may not become @p type, as the arranger's type buttons refuse it: an audio track never
@@ -302,7 +314,10 @@ void complete_new_track(const storage::PresetRequest& request, const storage::Ac
 		}
 	}
 	raise_tracks_changed();
-	arrangerView.new_track_landed(*instrument, place, between, request.yPressed, request.yPressedRaw, request.renderUi);
+	if (legacy_arranger_lands()) {
+		arrangerView.new_track_landed(*instrument, place, between, request.yPressed, request.yPressedRaw,
+		                              request.renderUi);
+	}
 }
 
 std::expected<void, EditRefusal> change_track_type(project::TrackId track, project::TrackKind kind) {
@@ -451,7 +466,9 @@ std::expected<void, EditRefusal> convert_track_to_audio(project::TrackId track) 
 	}
 
 	raise_tracks_changed();
-	arrangerView.replace_row_output(old_output, *new_output);
+	if (legacy_arranger_lands()) {
+		arrangerView.replace_row_output(old_output, *new_output);
+	}
 	type_leds_off();
 	view.displayOutputName(new_output);
 	view.setActiveModControllableTimelineCounter(new_clip);
@@ -501,8 +518,11 @@ std::expected<void, EditRefusal> delete_track(project::TrackId track) {
 	output->cutAllSound();
 	currentSong->deleteOrHibernateOutput(output);
 
-	arrangerView.auditionEnded();
-	arrangerView.repopulateOutputsOnScreen(true);
+	raise_tracks_changed();
+	if (legacy_arranger_lands()) {
+		arrangerView.auditionEnded();
+		arrangerView.repopulateOutputsOnScreen(true);
+	}
 	return {};
 }
 
