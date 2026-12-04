@@ -6,7 +6,6 @@
 
 #include "gui/l10n/strings.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
-#include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/l10n_bridge.h"
 #include "ui/views/oled/value_editor.h"
 
@@ -75,13 +74,10 @@ void AutomationScene::leds(widgets::core::LedFrame& frame) {
 	(void)frame.set(led(shell::ButtonId::Midi), instrument && source == bind::ParamSource::MIDI ? kOn : kOff);
 	(void)frame.set(led(shell::ButtonId::Cv), instrument && source == bind::ParamSource::CV ? kOn : kOff);
 	(void)frame.set(led(shell::ButtonId::Back), kOff);
-	// The instrument clip's own affect-entire, which a melodic clip keeps too; an audio clip edits its whole clip.
-	bool affect_entire = context_.kind == ContextKind::AUDIO_CLIP;
-	if (instrument && ports_ != nullptr && ports_->keyboard != nullptr) {
-		if (const std::optional<bind::KeyboardClip> clip = ports_->keyboard->current()) {
-			affect_entire = clip->affect_entire;
-		}
-	}
+	// The clip's own affect-entire, as the clip screens light it.
+	const bind::AutomationFacts* f = facts();
+	const bool affect_entire =
+	    context_.kind != ContextKind::ARRANGEMENT && f != nullptr && f->affect_entire(context_.clip);
 	(void)frame.set(led(shell::ButtonId::AffectEntire), affect_entire ? kOn : kOff);
 }
 

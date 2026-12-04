@@ -337,6 +337,11 @@ Result AutomationScene::vertical(int8_t offset, const UiContext& ctx) {
 		}
 	}
 	else if (ctx.shift) {
+		// A colour turn under an audition is a row edit, whether or not it moves anything: the audition's release
+		// closes the nudge step it began.
+		if (auditioning && ports_->note_session != nullptr) {
+			ports_->note_session->mark_row_edited();
+		}
 		// The clip's colours with nothing pressed; with a row auditioned, a melodic clip's too unless the press has
 		// taken the turn (a kit's auditioned rows have colours of their own, which their row edits move).
 		const bool whole = (!pressed && !auditioning) || (auditioning && !blocked && !kit);

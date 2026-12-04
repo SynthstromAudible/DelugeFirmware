@@ -15,7 +15,9 @@
 #include "gui/views/automation/editor_layout/mod_controllable.h"
 #include "gui/views/view.h"
 #include "model/clip/clip.h"
+#include "model/edits/edit.h"
 #include "model/edits/param_address_for.h"
+#include "model/edits/set_param_value.h"
 #include "model/instrument/kit.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/model_stack.h"
@@ -705,6 +707,53 @@ describe automation_facts("scenes/automation the host's AutomationFacts against 
 			expect(text(selected ? std::optional{selected->target} : std::nullopt))
 			    .to_equal(text(std::optional{target}), std::format("CC {}", c.cc));
 			expect(text(legacy_shortcut())).to_equal(text(std::optional{c.pad}), std::format("CC {}", c.cc));
+		}
+	});
+
+	// `main`'s param screen reads the lane at the knobs' region (`getAutomationParameterKnobPos(stack, view.modPos)`),
+	// wherever a held pad put it, not at the clip's start.
+	it("shows a lane's value at the knobs' region, as main's screen reads it", _ {
+		LegacyRun run{K::SYNTH};
+		const project::PluginParam lpf{.plugin = project::OwnerPlugin::INSTRUMENT,
+		                               .target = *params::kSoundParamShortcuts[kLpfX][kLpfY]};
+		const std::optional<project::ParamAddress> address = legacy_address(lpf);
+		expect(address.has_value()).to_be_true("the low-pass filter's lane");
+		if (!address) {
+			return;
+		}
+		const auto zoom = static_cast<int32_t>(currentSong->persistentView.xZoom[NAVIGATION_CLIP]);
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		using Resolve = deluge::edits::SetParamValue::Resolve;
+		deluge::edits::SetParamValue low{*address, -(1 << 29), 0, 4 * zoom, Resolve::EXACT};
+		deluge::edits::SetParamValue high{*address, 1 << 29, 4 * zoom, 4 * zoom, Resolve::EXACT};
+		(void)deluge::edits::apply(ctx, low);
+		(void)deluge::edits::apply(ctx, high);
+		view.setModRegion(static_cast<uint32_t>(5 * zoom), static_cast<uint32_t>(zoom));
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithAutoParam* const stack = legacy_lane(memory, lpf);
+		expect(stack).not_().to_be_null("legacy reads the lane");
+		if (stack != nullptr) {
+			expect(stack->autoParam).not_().to_be_null("legacy reads the lane");
+		}
+		if (stack == nullptr || stack->autoParam == nullptr) {
+			view.setModRegion();
+			return;
+		}
+		const int32_t shown = automationEditorLayoutModControllable.getAutomationParameterKnobPos(stack, view.modPos());
+		expect(facts().shown_knob(*address)).to_equal(std::optional{shown});
+		// The clip's start reads the other value: a screen reading there would differ.
+		expect(facts().knob_at(*address, 0)).not_().to_equal(std::optional{shown});
+		view.setModRegion();
+	});
+
+	it("lights AFFECT ENTIRE from the clip's own affect-entire, an audio clip always", _ {
+		for (const K kind : {K::SYNTH, K::KIT, K::KIT_AFFECT_ENTIRE, K::MIDI, K::CV, K::AUDIO}) {
+			LegacyRun run{kind};
+			const Clip* const clip = getCurrentClip();
+			const bool lit = clip->type != ClipType::INSTRUMENT || static_cast<const InstrumentClip*>(clip)->affectEntire;
+			expect(facts().affect_entire(std::nullopt)).to_equal(lit, std::string{name_of(kind)});
+			expect(facts().affect_entire(project::ClipAddress{.clip_id = clip->id()}))
+			    .to_equal(lit, std::string{name_of(kind)});
 		}
 	});
 

@@ -35,6 +35,7 @@ struct FakeAutomationFacts final : bind::AutomationFacts {
 	std::vector<project::ParamTarget> walk_order;
 	bind::LaneOwner owner{};
 	std::optional<project::ParamTarget> selection;
+	bool affect_entire_lit = false;
 	/// The window the last `lane` read was over.
 	mutable std::optional<bind::LaneWindow> last_window;
 
@@ -45,6 +46,9 @@ struct FakeAutomationFacts final : bind::AutomationFacts {
 	}
 	[[nodiscard]] std::optional<int32_t> knob_at(const project::ParamAddress& address, int32_t /*pos*/) const override {
 		return find(knobs, address);
+	}
+	[[nodiscard]] bool affect_entire(std::optional<project::ClipAddress> /*clip*/) const override {
+		return affect_entire_lit;
 	}
 	[[nodiscard]] std::optional<int32_t> shown_knob(const project::ParamAddress& address) const override {
 		return find(knobs, address);

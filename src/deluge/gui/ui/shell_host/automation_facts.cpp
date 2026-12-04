@@ -414,6 +414,17 @@ public:
 		return out;
 	}
 
+	[[nodiscard]] bool affect_entire(std::optional<project::ClipAddress> clip) const override {
+		if (currentSong == nullptr) {
+			return false;
+		}
+		const ::Clip* const at = clip ? currentSong->clipForId(clip->clip_id) : currentSong->getCurrentClip();
+		if (at == nullptr) {
+			return false;
+		}
+		return at->type != ClipType::INSTRUMENT || static_cast<const ::InstrumentClip*>(at)->affectEntire;
+	}
+
 	[[nodiscard]] LaneOwner owner_of(std::optional<project::ClipAddress> clip, bool arrangement) const override {
 		if (arrangement || currentSong == nullptr) {
 			return {.owner = OwnerId::song(), .plugin = OwnerPlugin::GLOBAL_EFFECTABLE, .source = ParamSource::SONG};

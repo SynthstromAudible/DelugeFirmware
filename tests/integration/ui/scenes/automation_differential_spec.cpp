@@ -1126,6 +1126,26 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 		expect(got[2].model).to_contain(std::string{" mode=o "});
 	});
 
+	// A colour turn under an audition is a row edit whether or not it moves anything (main's `commandShiftColour`):
+	// the audition's release closes the nudge step it began. The audition is the session's here, as the sidebar that
+	// begins one is not this scene's yet.
+	it("marks the auditioned row edited on a SHIFT colour turn, as main does", _ {
+		am::Rig rig{K::SYNTH};
+		am::LegacySide legacy{rig, false};
+		am::SceneSide scene{rig, legacy.popups()};
+		scene.enter();
+		auto& session = deluge::gui::ui::shared_note_edit_session();
+		session.audition_press(ne::kNoteRows[0], project::PitchRow{.clip = project::ClipId{getCurrentClip()->id()},
+		                                                          .pitch = 60});
+		expect(session.row_edited()).to_be_false("before the turn");
+		uint32_t at = diff::kFirstFrameMs;
+		scene.feed(diff::Step::press(ButtonId::Shift, true), ++at);
+		scene.feed(diff::Step::turn(EncoderRole::Vertical, 1), ++at);
+		scene.feed(diff::Step::press(ButtonId::Shift, false), ++at);
+		expect(session.row_edited()).to_be_true("after the turn");
+		session.end_auditions();
+	});
+
 	it("names the ledger row and the task each case waits on", _ {
 		for (const LedgerCase& lc : all_cases()) {
 			expect(lc.ledger_row).to_be_greater_than(0);

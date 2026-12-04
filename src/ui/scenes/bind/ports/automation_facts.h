@@ -93,6 +93,10 @@ public:
 	///        the owner's cables after them, a MIDI owner's CCs, a CV owner's expression params. A right turn steps
 	///        forward, wrapping at the end.
 	[[nodiscard]] virtual std::vector<project::ParamTarget> walk(const LaneOwner& owner) const = 0;
+	/// @brief Whether AFFECT ENTIRE's LED is lit over @p clip: an instrument clip's own affect-entire, whatever its
+	///        output; an audio clip always.
+	/// @param clip The clip; none for the current clip.
+	[[nodiscard]] virtual bool affect_entire(std::optional<project::ClipAddress> clip) const = 0;
 	/// @brief The owner the current clip's selection names (a kit's selected row, or the kit under affect-entire).
 	/// @param clip        The clip; none for the current clip.
 	/// @param arrangement The song's own params, whatever @p clip names.
