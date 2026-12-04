@@ -1559,8 +1559,7 @@ ActionResult AutomationView::padAction(int32_t x, int32_t y, int32_t velocity) {
 	Output* output = clip->output;
 	OutputType outputType = output->type;
 
-	// if we're in a midi clip, with a midi cc selected and we press the name shortcut
-	// while holding shift, then enter the rename midi cc UI
+	// In a MIDI clip's param editor, SHIFT + the name shortcut opens the rename scene on the selected CC's label.
 	if (outputType == OutputType::MIDI_OUT) {
 		if (velocity && Buttons::isShiftButtonPressed() && x == 11 && y == 5) {
 			if (!onAutomationOverview()) {

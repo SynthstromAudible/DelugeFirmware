@@ -48,7 +48,7 @@ allow = [
   '^AutomationEditorLayout(ModControllable|Note|NoteVelocity)$',
   '^(Load|LoadInstrumentPreset|LoadMidiDeviceDefinition|LoadPattern|LoadSong)UI$',
   '^(Save|SaveInstrumentPreset|SaveKitRow|SaveMidiDeviceDefinition|SavePattern|SaveSong)UI$',
-  '^(Rename|RenameClip|RenameMidiCC|RenameOutput)UI$',
+  '^(Rename|RenameOutput)UI$',
 ]
 
 # Findings on next when the gate landed, each with its reason. The list only shrinks: an entry that matches no finding
