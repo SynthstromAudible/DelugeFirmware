@@ -52,11 +52,11 @@ public:
 			max_[i] = params[i].max;
 		}
 	}
-	/// @brief Takes every ParamValue in @p events, clamped to its param's range; others are ignored (a kind's params
-	/// are not modulatable through CLAP: its owner hands it values).
+	/// @brief Takes every ParamValue in @p events, clamped to its param's range; a value that is not a number, and
+	/// every other event, is ignored (a kind's params are not modulatable through CLAP: its owner hands it values).
 	void take(std::span<const plugin::Event> events) {
 		for (const plugin::Event& e : events) {
-			if (const auto* p = std::get_if<plugin::ParamValue>(&e.body)) {
+			if (const auto* p = std::get_if<plugin::ParamValue>(&e.body); p != nullptr && !std::isnan(p->value)) {
 				for (std::size_t i = 0; i < N; ++i) {
 					if (ids_[i] == p->id) {
 						values_[i] = std::clamp(p->value, min_[i], max_[i]);
@@ -174,18 +174,23 @@ private:
 /// @brief The run a resonator's pitch glide moves in: it is voiced again every this many samples.
 inline constexpr uint32_t kGlideRun = 16;
 
-/// @brief Renders a block of @p frames as one run at @p to when the pitch holds (@p from == @p to), else as runs of
-/// kGlideRun, the pitch moving linearly from @p from to land on @p to at the last: `voice(pitch)` before each run,
+/// @return A knob @p k runs of @p runs into a glide from @p from to @p to.
+[[nodiscard]] inline float glide_at(float from, float to, uint32_t k, uint32_t runs) {
+	return from + ((to - from) * static_cast<float>(k) / static_cast<float>(runs));
+}
+
+/// @brief Renders a block of @p frames as one run when nothing is @p moving, else as runs of kGlideRun, the knobs
+/// moving linearly to land on their targets at the last: `voice(k, runs)` before run k − 1 (k from 1 to runs),
 /// `render(offset, count)` for it.
 template <class Voice, class Render>
-void glide_runs(float from, float to, uint32_t frames, const Voice& voice, const Render& render) {
-	if (from == to) {
+void glide_runs(bool moving, uint32_t frames, const Voice& voice, const Render& render) {
+	if (!moving) {
 		render(0U, frames);
 		return;
 	}
 	const uint32_t runs = (frames + kGlideRun - 1) / kGlideRun;
 	for (uint32_t r = 0; r < runs; ++r) {
-		voice(from + ((to - from) * static_cast<float>(r + 1) / static_cast<float>(runs)));
+		voice(r + 1, runs);
 		const uint32_t at = r * kGlideRun;
 		render(at, std::min(kGlideRun, frames - at));
 	}

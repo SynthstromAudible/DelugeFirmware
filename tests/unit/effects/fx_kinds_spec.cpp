@@ -24,6 +24,7 @@
 #include <cmath>
 #include <cppspec.hpp>
 #include <cstdint>
+#include <limits>
 #include <numbers>
 #include <optional>
 #include <string>
@@ -168,14 +169,16 @@ struct HandString {
 		                                         StringFx::line_length(kRate)),
 		                             .length = StringFx::kStretchLength}});
 	}
+	float brightness = 0.5f;
+	float damping = 0.5f;
 	void voice(float pitch) {
 		StringKernel::Settings s{};
 		s.line_length = static_cast<float>(StringFx::line_length(kRate));
 		voicing::string_voicing({.sample_rate = kRate,
 		                         .frequency_hz = kinds::pitch_hz(pitch),
 		                         .structure = 0.25f,
-		                         .brightness = 0.5f,
-		                         .damping = 0.5f,
+		                         .brightness = brightness,
+		                         .damping = damping,
 		                         .position = 0.5f},
 		                        s);
 		mono.configure(s);
@@ -194,13 +197,15 @@ struct HandString {
 struct HandModal {
 	dsp::Mono<dsp::fp::ModalBank<64>> mono;
 	HandModal() { voicing::build_tables(); }
+	float brightness = 0.5f;
+	float damping = 0.5f;
 	void voice(float pitch) {
 		dsp::fp::ModalBank<64>::Settings s{};
 		voicing::modal_voicing<64>({.sample_rate = kRate,
 		                            .frequency_hz = kinds::pitch_hz(pitch),
 		                            .structure = 0.25f,
-		                            .brightness = 0.5f,
-		                            .damping = 0.5f,
+		                            .brightness = brightness,
+		                            .damping = damping,
 		                            .position = 0.5f,
 		                            .spread = 1.f,
 		                            .resolution = 64},
@@ -231,6 +236,32 @@ std::array<std::vector<float>, 2> by_hand(Hand& hand, std::size_t blocks, float 
 		constexpr std::size_t kRun = kinds::kGlideRun;
 		for (std::size_t r = 0; r < kBlock / kRun; ++r) {
 			hand.voice(pitch + ((to - pitch) * static_cast<float>(r + 1) / static_cast<float>(kBlock / kRun)));
+			hand.run(std::span<float>{out[0]}.subspan((b * kBlock) + (r * kRun), kRun),
+			         std::span<float>{out[1]}.subspan((b * kBlock) + (r * kRun), kRun));
+		}
+	}
+	return out;
+}
+
+/// Renders @p hand over render()'s noise at pitch 50: blocks with its knob @p knob at @p from, then from block @p at a
+/// glide to @p to in 16-sample runs.
+template <class Hand>
+std::array<std::vector<float>, 2> knob_by_hand(Hand& hand, std::size_t blocks, float Hand::* knob, float from, float to,
+                                               std::size_t at) {
+	const auto in = input(blocks);
+	std::array<std::vector<float>, 2> out{in[0], in[1]};
+	hand.*knob = from;
+	hand.voice(50.f);
+	for (std::size_t b = 0; b < blocks; ++b) {
+		if (b != at) {
+			hand.run(std::span<float>{out[0]}.subspan(b * kBlock, kBlock),
+			         std::span<float>{out[1]}.subspan(b * kBlock, kBlock));
+			continue;
+		}
+		constexpr std::size_t kRun = kinds::kGlideRun;
+		for (std::size_t r = 0; r < kBlock / kRun; ++r) {
+			hand.*knob = from + ((to - from) * static_cast<float>(r + 1) / static_cast<float>(kBlock / kRun));
+			hand.voice(50.f);
 			hand.run(std::span<float>{out[0]}.subspan((b * kBlock) + (r * kRun), kRun),
 			         std::span<float>{out[1]}.subspan((b * kBlock) + (r * kRun), kRun));
 		}
@@ -425,6 +456,30 @@ describe fx_kinds("the slot kinds", ${
 		expect(gm.peak).to_be_greater_than(1e-3f);
 		expect(gm.worst).to_be_less_than(1e-6f);
 		expect(gm.edge).to_be_less_than(gm.reference_edge + 1e-3f);
+	});
+
+	it("glides a knob change across the next block in 16-sample runs, string and modal", _ {
+		Running<StringFx> string;
+		const auto got = render(string.fx, 3, {{StringFx::kPitch, 50.f}}, {{StringFx::kBrightness, 0.9f}}, 1);
+		HandString hand_string;
+		const auto want = knob_by_hand(hand_string, 3, &HandString::brightness, 0.5f, 0.9f, 1);
+		const Glide g = compare_glide(got[0], want[0]);
+		expect(g.peak).to_be_greater_than(1e-3f);
+		expect(g.worst).to_be_less_than(1e-6f);
+		Running<ModalFx> modal;
+		const auto got_modal = render(modal.fx, 3, {{ModalFx::kPitch, 50.f}}, {{ModalFx::kDamping, 0.9f}}, 1);
+		HandModal hand_modal;
+		const auto want_modal = knob_by_hand(hand_modal, 3, &HandModal::damping, 0.5f, 0.9f, 1);
+		const Glide gm = compare_glide(got_modal[0], want_modal[0]);
+		expect(gm.peak).to_be_greater_than(1e-3f);
+		expect(gm.worst).to_be_less_than(1e-6f);
+		expect(gm.edge).to_be_less_than(gm.reference_edge + 1e-3f);
+	});
+
+	it("ignores a param value that is not a number", _ {
+		Running<Svf> fx;
+		std::ignore = render(fx.fx, 1, {{Svf::kCutoff, std::numeric_limits<float>::quiet_NaN()}});
+		expect(fx.fx.value(Svf::kCutoff)).to_equal(2000.f);
 	});
 
 	it("rings on after a pluck stops (TAIL), then sleeps, string and modal", _ {

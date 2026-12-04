@@ -141,21 +141,22 @@ public:
 			noise[i] = next_noise();
 		}
 		const float input_peak = block_peak(dry_left, dry_right);
-		const float pitch = values_[kPitch];
-		const Knobs knobs{values_[kStructure], values_[kBrightness], values_[kDamping], values_[kPosition]};
-		if (fresh_ || knobs != knobs_) {
-			knobs_ = knobs;
-			pitch_ = fresh_ ? pitch : pitch_;
-			voice(pitch_);
+		const Knobs target{values_[kPitch], values_[kStructure], values_[kBrightness], values_[kDamping],
+		                   values_[kPosition]};
+		if (fresh_) {
+			knobs_ = target;
+			voice(knobs_);
 			fresh_ = false;
 		}
+		const Knobs from = knobs_;
+		// Every knob glides: in runs whenever any moved this block
 		glide_runs(
-		    pitch_, pitch, n, [this](float p) { voice(p); },
+		    from != target, n, [&](uint32_t k, uint32_t runs) { voice(Knobs::between(from, target, k, runs)); },
 		    [&](uint32_t at, uint32_t count) {
 			    mono_.render_block(excitation.subspan(at, count), noise.subspan(at, count),
 			                       block.left.subspan(at, count), block.right.subspan(at, count));
 		    });
-		pitch_ = pitch;
+		knobs_ = target;
 		mix_.start(values_[plugin::kDryWetParam], n);
 		for (uint32_t i = 0; i < n; ++i) {
 			block.left[i] = mix_(dry_left[i], block.left[i], i);
@@ -169,23 +170,31 @@ public:
 	}
 
 private:
+	/// What a block voices the kernel from: the pitch and the knobs.
 	struct Knobs {
+		float pitch = 0.f;
 		float structure = 0.f;
 		float brightness = 0.f;
 		float damping = 0.f;
 		float position = 0.f;
 		bool operator==(const Knobs&) const = default;
+		/// @return @p from moved @p k runs of @p runs towards @p to, knob by knob.
+		[[nodiscard]] static Knobs between(const Knobs& from, const Knobs& to, uint32_t k, uint32_t runs) {
+			return {glide_at(from.pitch, to.pitch, k, runs), glide_at(from.structure, to.structure, k, runs),
+			        glide_at(from.brightness, to.brightness, k, runs), glide_at(from.damping, to.damping, k, runs),
+			        glide_at(from.position, to.position, k, runs)};
+		}
 	};
 
-	void voice(float pitch) {
+	void voice(const Knobs& knobs) {
 		Kernel::Settings s{};
 		s.line_length = static_cast<float>(line_);
 		dsp::fp::voicing::string_voicing({.sample_rate = sample_rate_,
-		                                  .frequency_hz = pitch_hz(pitch),
-		                                  .structure = knobs_.structure,
-		                                  .brightness = knobs_.brightness,
-		                                  .damping = knobs_.damping,
-		                                  .position = knobs_.position},
+		                                  .frequency_hz = pitch_hz(knobs.pitch),
+		                                  .structure = knobs.structure,
+		                                  .brightness = knobs.brightness,
+		                                  .damping = knobs.damping,
+		                                  .position = knobs.position},
 		                                 s);
 		mono_.configure(s);
 	}
@@ -207,7 +216,6 @@ private:
 	float* lines_ = nullptr;
 	float* scratch_ = nullptr;
 	bool fresh_ = true;
-	float pitch_ = 0.f;
 	Knobs knobs_{};
 	uint32_t noise_ = 1;
 	dsp::Mono<Kernel> mono_;
