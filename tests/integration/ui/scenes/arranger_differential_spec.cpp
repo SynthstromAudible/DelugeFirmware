@@ -106,6 +106,7 @@ struct Fix {
 	std::string now{};
 	std::optional<size_t> pads_from{};
 	std::optional<size_t> oled_from{};   ///< the screen is that frame's
+	bool oled_left_out = false;          ///< the screen is not compared: no frozen frame holds the scene's
 	std::optional<std::string> popups{}; ///< the popups the frames hold instead
 	/// Two tracks, by their places, that trade places in the model's track list, the places keeping their numbers.
 	std::optional<Swap> places_swapped{};
@@ -841,27 +842,27 @@ std::vector<LedgerCase> walks() {
 	out[8].until = 164;
 	// Seed 8: a two-detent vertical turn with the MIDI track's audition held moves it two places, past the kit last
 	// touched at the second place and the synth, and scrolls the rows two: the MIDI track stays on the held row, the
-	// synth on the row above. The last touched track is the kit still, now at the third place. Compared up to SELECT,
-	// three steps on, which steps the held MIDI track's channel and shows it on the screen, where legacy's asks the
-	// synth on the held row for a preset this run never lands, its screen unchanged: no frozen frame holds the
-	// channel's screen, so the frames from there are legacy's alone.
+	// synth on the row above. The last touched track is the kit still, now at the third place. SELECT -1, three steps
+	// on, steps the held MIDI track's channel and shows it, and SELECT +1 at step 196 steps it back, where legacy's
+	// asks the synth on the held row for a preset this run never lands, its screen unchanged: no frozen frame holds
+	// the channel's screen, so frames 194-196 leave the screen out.
 	const auto fast_turn = [](bool playing) {
 		return std::vector<Fix>{{.q = "QA9",
 		                         .playing = playing,
 		                         .from = 190,
-		                         .to = 194,
+		                         .to = 209,
 		                         .was = "last=1/4224/255",
 		                         .now = "last=2/4224/255"},
 		                        {.q = "QA10",
 		                         .playing = playing,
 		                         .from = 190,
-		                         .to = 194,
+		                         .to = 209,
 		                         .places_swapped = Swap{0, 1},
-		                         .rows_swapped = Swap{3, 4}}};
+		                         .rows_swapped = Swap{3, 4}},
+		                        {.q = "QA10", .playing = playing, .from = 194, .to = 197, .oled_left_out = true}};
 	};
 	out[7].fixes = fast_turn(false);
 	std::ranges::copy(fast_turn(true), std::back_inserter(out[7].fixes));
-	out[7].until = 193;
 	return out;
 }
 
@@ -1028,6 +1029,39 @@ bool ported(const LedgerCase& lc) {
 	}
 	return std::ranges::find(kPorted, std::string_view{lc.c.name}) != kPorted.end();
 }
+
+/// @brief The scene's side with its screen taken as the frozen frame's wherever a fixed quirk leaves the screen out
+///        of @p lc's comparison: frames whose screen no frozen frame holds.
+class ScreenLeftOut final : public diff::Side {
+public:
+	ScreenLeftOut(diff::Side& scene, const std::vector<diff::Frame>& want, const LedgerCase& lc, bool playing)
+	    : scene_(scene), want_(want), lc_(lc), playing_(playing) {}
+	void enter() override {
+		scene_.enter();
+		at_ = 0;
+	}
+	void feed(const diff::Step& step, uint32_t at_ms) override {
+		scene_.feed(step, at_ms);
+		++at_;
+	}
+	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
+		diff::Frame got = scene_.frame(at_ms);
+		const bool left_out = std::ranges::any_of(lc_.fixes, [&](const Fix& f) {
+			return f.oled_left_out && f.playing == playing_ && at_ >= f.from && at_ < f.to;
+		});
+		if (left_out && at_ < want_.size()) {
+			got.oled = want_[at_].oled;
+		}
+		return got;
+	}
+
+private:
+	diff::Side& scene_;
+	const std::vector<diff::Frame>& want_;
+	const LedgerCase& lc_;
+	bool playing_;
+	size_t at_ = 0;
+};
 
 /// @brief The entries of places @p swap.a and @p swap.b in @p model's track list (`[place tId ...]`) trade their
 ///        tracks, each place keeping its number.
@@ -1280,7 +1314,8 @@ describe arranger_differential("scenes/arranger: the arranger against legacy's f
 					want.resize(*lc.until + 1);
 				}
 				diff::FrozenSide oracle{want};
-				expect(diff::report(compared, diff::run(compared, oracle, scene))).to_equal(std::string{});
+				ScreenLeftOut checked{scene, want, lc, playing};
+				expect(diff::report(compared, diff::run(compared, oracle, checked))).to_equal(std::string{});
 			}
 		}
 	});
@@ -1516,8 +1551,17 @@ describe arranger_differential("scenes/arranger: the arranger against legacy's f
 			   (void)scene.frame(at);
 			   const auto& arranger = deluge::ui::scenes::arranger::arranger_scene();
 			   auto* const midi = static_cast<NonAudioInstrument*>(currentSong->getOutputFromIndex(2));
-			   Output* const audio = currentSong->getOutputFromIndex(4);
+			   auto* const cv = static_cast<NonAudioInstrument*>(currentSong->getOutputFromIndex(3));
+			   auto* const audio = static_cast<AudioOutput*>(currentSong->getOutputFromIndex(4));
 			   const deluge::project::TrackId midi_id{*midi->id()};
+			   const int32_t cv_channel = cv->getChannel();
+			   const auto audio_input = audio->inputChannel;
+			   // The tracks the MIDI track passes, the CV and the audio track: neither auditioned, nor changed.
+			   const auto passed = [&] {
+				   return std::format("cv {} ch {}, audio input {}", cv->isAnyAuditioningHappening(),
+				                      cv->getChannel() == cv_channel, audio->inputChannel == audio_input);
+			   };
+			   const std::string untouched = "cv false ch true, audio input true";
 			   const int32_t channel = midi->getChannel();
 			   const auto hold = [&] {
 				   const auto& held = arranger.held_track();
@@ -1537,6 +1581,7 @@ describe arranger_differential("scenes/arranger: the arranger against legacy's f
 			   expect(std::format("{}; midi at {} on row {}, audio on row {}", hold(), currentSong->getOutputIndex(midi),
 			                      currentSong->getOutputIndex(midi) - scroll, currentSong->getOutputIndex(audio) - scroll))
 			       .to_equal(std::string{"midi row 2; midi at 4 on row 2, audio on row 1"});
+			   expect(passed()).to_equal(untouched);
 			   switch (then) {
 			   case Then::RELEASE: {
 				   expect(midi->isAnyAuditioningHappening()).to_equal(true);
@@ -1554,6 +1599,7 @@ describe arranger_differential("scenes/arranger: the arranger against legacy's f
 				   scene.feed(diff::Step::turn(EncoderRole::Select, 1), ++at);
 				   (void)scene.frame(++at);
 				   expect(midi->getChannel()).not_().to_equal(channel);
+				   expect(passed()).to_equal(untouched);
 				   break;
 			   case Then::TYPE:
 				   scene.feed(diff::Step::press(ButtonId::Cv, true), ++at);
