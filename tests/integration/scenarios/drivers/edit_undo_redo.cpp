@@ -1080,14 +1080,18 @@ void repeatTarget(Song* song) {
 	    setupModelStackWithTimelineCounter(mem, song, clip)->addNoteRow(clip->getNoteRowId(noteRow, rowIndex), noteRow);
 
 	int32_t effectiveLength = ms->getLoopLength();
-	uint32_t wrapEditLevel = effectiveLength; // one screen: numScreens == 1, no cross-screen fan-out
 	int32_t origTotal = std::ssize(noteRow->notes);
 
 	actionLogger.firstAction[BEFORE] = nullptr;
 	actionLogger.firstAction[AFTER] = nullptr;
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
-	deluge::edits::RepeatNoteEdit edit{address_or_none(*ms), /*offset=*/1,      editPos,
-	                                   squareWidth,          /*newNumNotes=*/2, wrapEditLevel};
+	const bool wrapping = clip->wrapEditing; // one screen: no cross-screen fan-out
+	clip->wrapEditing = false;
+	deluge::edits::RepeatNoteEdit edit{{.row = address_or_none(*ms),
+	                                    .pos = static_cast<uint32_t>(editPos),
+	                                    .length = static_cast<uint32_t>(squareWidth)},
+	                                   /*offset=*/1,
+	                                   /*new_count=*/2};
 	check(apply_checked(ctx, edit,
 	                    deluge::edits::StepOpening{.type = ActionType::NOTE_REPEAT_EDIT,
 	                                               .addition = ActionAddition::ALLOWED,
@@ -1104,6 +1108,7 @@ void repeatTarget(Song* song) {
 	check(std::ssize(noteRow->notes) == origTotal + 1, "repeat: redo re-adds the repeat");
 
 	song->setCurrentClip(nullptr);
+	clip->wrapEditing = wrapping;
 }
 
 // Nudge one note right by +1 via NudgeNote, undo/redo. We pick a note with a free slot at pos+1 (gap >= 2) and
@@ -1310,9 +1315,14 @@ void turn_repeat(Song* song, InstrumentClip* clip, NoteRow* row, int32_t index, 
 	ModelStackWithNoteRow* ms =
 	    setupModelStackWithTimelineCounter(mem, song, clip)->addNoteRow(clip->getNoteRowId(row, index), row);
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	const bool wrapping = clip->wrapEditing; // one screen: no cross-screen fan-out
+	clip->wrapEditing = false;
 	deluge::edits::RepeatNoteEdit edit{
-	    address_or_none(*ms), offset, start, width, count, static_cast<uint32_t>(ms->getLoopLength())};
+	    {.row = address_or_none(*ms), .pos = static_cast<uint32_t>(start), .length = static_cast<uint32_t>(width)},
+	    offset,
+	    count};
 	(void)apply_checked(ctx, edit, turn_step(ActionType::NOTE_REPEAT_EDIT));
+	clip->wrapEditing = wrapping;
 }
 
 /// The notes of @p row in [@p start, @p start + @p width).

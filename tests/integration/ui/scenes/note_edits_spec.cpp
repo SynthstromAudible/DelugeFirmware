@@ -14,6 +14,7 @@
 #include "model/edits/pad_notes.h"
 #include "model/edits/quantize_row.h"
 #include "model/edits/record_note.h"
+#include "model/edits/repeat_note_edit.h"
 #include "model/edits/row_mute.h"
 #include "model/edits/row_notes.h"
 #include "model/edits/row_state.h"
@@ -646,6 +647,20 @@ describe note_edits("the note Edits and their inverses", ${
 		    .to_equal(Error::NONE);
 		expect(f.clip->loopLength()).to_equal(length / 2);
 		actionLogger.deleteAllLogs();
+	});
+	it("repeats a square's note on every screen the clip's wrap editing spans", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		const int32_t half = f.clip->loopLength() / 2;
+		spec::add_note(f.clip, 60, 0, 12);
+		spec::add_note(f.clip, 60, half, 12);
+		f.clip->wrapEditing = true;
+		f.clip->wrapEditLevel = half;
+		Context ctx{*f.song, f.song->project};
+		deluge::edits::RepeatNoteEdit repeat{{.row = row_address(f, 60), .pos = 0, .length = 24}, 1, 2};
+		Inverse undo = applied(ctx, repeat);
+		expect(notes_at(f, 60)).to_equal(std::size_t{4}); // a repeat on each of the two screens
+		Inverse redo = applied(ctx, *undo);
+		expect(notes_at(f, 60)).to_equal(std::size_t{2});
 	});
 });
 // clang-format on

@@ -6667,8 +6667,10 @@ void InstrumentClipView::editNoteRepeat(int32_t offset) {
 			return;
 		}
 		deluge::edits::Context noteCtx{*currentSong, currentSong->project};
-		deluge::edits::RepeatNoteEdit repeatEdit{*address,    offset,      squareStart,
-		                                         squareWidth, newNumNotes, currentClip->getWrapEditLevel()};
+		deluge::edits::RepeatNoteEdit repeatEdit{
+		    {.row = *address, .pos = static_cast<uint32_t>(squareStart), .length = static_cast<uint32_t>(squareWidth)},
+		    offset,
+		    newNumNotes};
 		const Error error = deluge::edits::apply(noteCtx, repeatEdit,
 		                                         deluge::edits::StepOpening{.type = ActionType::NOTE_REPEAT_EDIT,
 		                                                                    .addition = ActionAddition::ALLOWED,

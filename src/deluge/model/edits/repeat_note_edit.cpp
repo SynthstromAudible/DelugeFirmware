@@ -11,11 +11,11 @@
 namespace deluge::edits {
 
 uint64_t RepeatNoteEdit::merge_scope() const noexcept {
-	return row_scope(address_, square_tag());
+	return row_scope(square_.row, square_tag());
 }
 
 std::expected<Inverse, Error> RepeatNoteEdit::apply(Context& ctx) {
-	const std::optional<bridge::RowTarget> target = bridge::row_target(ctx.song, address_);
+	const std::optional<bridge::RowTarget> target = bridge::row_target(ctx.song, square_.row);
 	if (!target) {
 		return std::unexpected(Error::BUG);
 	}
@@ -27,7 +27,12 @@ std::expected<Inverse, Error> RepeatNoteEdit::apply(Context& ctx) {
 	NoteRow* row = target->row;
 	Inverse inverse = SetRowNotes::for_run(ctx, *target, false, offset_, square_tag());
 	NoteRecordsByEdit quiet;
-	row->editNoteRepeatAcrossAllScreens(squareStart_, squareWidth_, stack, ctx.step, wrapEditLevel_, newNumNotes_);
+	const Error error =
+	    row->editNoteRepeatAcrossAllScreens(static_cast<int32_t>(square_.pos), static_cast<int32_t>(square_.length),
+	                                        stack, ctx.step, target->clip->getWrapEditLevel(), new_count_);
+	if (error != Error::NONE) {
+		return std::unexpected(error); // no room: nothing changed
+	}
 	return inverse;
 }
 
