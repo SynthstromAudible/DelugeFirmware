@@ -84,11 +84,10 @@ constexpr int kLedgerLastTouched = 25;
 constexpr int kLedgerWalk = 0; ///< a walk pins no one row
 /// @}
 
-/// @brief Two pads of one column whose colours trade places.
-struct PadSwap {
-	uint8_t x = 0;
-	uint8_t y_a = 0;
-	uint8_t y_b = 0;
+/// @brief Two things of one kind, as two indices, that trade places.
+struct Swap {
+	uint8_t a = 0;
+	uint8_t b = 0;
 };
 
 /// @brief A fixed quirk's mark on a case's frozen frames: in frames [@p from, @p to) of one run, the model's @p was
@@ -106,9 +105,13 @@ struct Fix {
 	std::string was{};
 	std::string now{};
 	std::optional<size_t> pads_from{};
-	std::optional<size_t> oled_from{};     ///< the screen is that frame's
-	std::optional<std::string> popups{};   ///< the popups the frames hold instead
-	std::optional<PadSwap> pads_swapped{}; ///< a held pad the scene lights on another row
+	std::optional<size_t> oled_from{};   ///< the screen is that frame's
+	std::optional<std::string> popups{}; ///< the popups the frames hold instead
+	/// Two tracks, by their places, that trade places in the model's track list, the places keeping their numbers.
+	std::optional<Swap> places_swapped{};
+	/// Two pad rows that trade their main and status pads (the audition column stays) and their tick squares in the
+	/// model: two tracks traded rows.
+	std::optional<Swap> rows_swapped{};
 };
 
 /// @brief A case, the song it plays on and the completeness-ledger row it pins; pending on the scene side until that
@@ -390,10 +393,12 @@ std::vector<LedgerCase> cases() {
 	// A two-detent turn moves the held MIDI track one place and scrolls the rows two, so the audio track below shows
 	// on the held row; SELECT then steps that track, as main does.
 	add("move_track_fast_turn", G::TRACKS, 86, Steps{}.down(kAudition, 2).turn(kY, 2).turn(kSel, 1).up(kAudition, 2));
-	// The hold keeps the MIDI track, lit on the row it moved to; SELECT steps it, where legacy's steps the audio track
-	// the held row shows (the frames past the turn are legacy's alone).
-	out.back().fixes = {{.q = "QA10", .from = 2, .to = 3, .pads_swapped = PadSwap{kAudition, 1, 2}},
-	                    {.q = "QA10", .playing = true, .from = 2, .to = 3, .pads_swapped = PadSwap{kAudition, 1, 2}}};
+	// The MIDI track moves two places, past the audio track too, and stays on the held row, the audio track on the
+	// row below it. SELECT then steps the MIDI track, where legacy's steps the audio track: its screen and the
+	// frames after are legacy's alone.
+	out.back().fixes = {
+	    {.q = "QA10", .from = 2, .to = 3, .places_swapped = Swap{3, 4}, .rows_swapped = Swap{1, 2}},
+	    {.q = "QA10", .playing = true, .from = 2, .to = 3, .places_swapped = Swap{3, 4}, .rows_swapped = Swap{1, 2}}};
 	out.back().until = 2;
 	add("row_scroll", G::TRACKS, 87, Steps{}.turn(kY, 1).turn(kY, 1).turn(kY, -3).turn(kY, -8));
 
@@ -834,23 +839,29 @@ std::vector<LedgerCase> walks() {
 	out[8].fixes = {{.q = "rig frame", .from = 163, .to = 164, .oled_from = 164},
 	                {.q = "rig frame", .playing = true, .from = 163, .to = 164, .oled_from = 164}};
 	out[8].until = 164;
-	// Seed 8: a two-detent vertical turn with the MIDI track's audition held moves it one place, above the kit last
-	// touched at the second place, and scrolls the rows two. The last touched track is the kit still, now at the third
-	// place, and the hold keeps the MIDI track, lit on the row it moved to; the steps after act on it, where legacy's
-	// act on the track the held row shows (the frames past the turn are legacy's alone).
+	// Seed 8: a two-detent vertical turn with the MIDI track's audition held moves it two places, past the kit last
+	// touched at the second place and the synth, and scrolls the rows two: the MIDI track stays on the held row, the
+	// synth on the row above. The last touched track is the kit still, now at the third place. Compared up to SELECT,
+	// three steps on, which steps the held MIDI track's channel and shows it on the screen, where legacy's asks the
+	// synth on the held row for a preset this run never lands, its screen unchanged: no frozen frame holds the
+	// channel's screen, so the frames from there are legacy's alone.
 	const auto fast_turn = [](bool playing) {
-		return std::vector<Fix>{
-		    {.q = "QA9",
-		     .playing = playing,
-		     .from = 190,
-		     .to = 191,
-		     .was = "last=1/4224/255",
-		     .now = "last=2/4224/255"},
-		    {.q = "QA10", .playing = playing, .from = 190, .to = 191, .pads_swapped = PadSwap{kAudition, 3, 4}}};
+		return std::vector<Fix>{{.q = "QA9",
+		                         .playing = playing,
+		                         .from = 190,
+		                         .to = 194,
+		                         .was = "last=1/4224/255",
+		                         .now = "last=2/4224/255"},
+		                        {.q = "QA10",
+		                         .playing = playing,
+		                         .from = 190,
+		                         .to = 194,
+		                         .places_swapped = Swap{0, 1},
+		                         .rows_swapped = Swap{3, 4}}};
 	};
 	out[7].fixes = fast_turn(false);
 	std::ranges::copy(fast_turn(true), std::back_inserter(out[7].fixes));
-	out[7].until = 190;
+	out[7].until = 193;
 	return out;
 }
 
@@ -1018,6 +1029,57 @@ bool ported(const LedgerCase& lc) {
 	return std::ranges::find(kPorted, std::string_view{lc.c.name}) != kPorted.end();
 }
 
+/// @brief The entries of places @p swap.a and @p swap.b in @p model's track list (`[place tId ...]`) trade their
+///        tracks, each place keeping its number.
+/// @return Whether both entries were found.
+bool swap_places(std::string& model, Swap swap) {
+	const auto span_of = [&](uint8_t place) -> std::optional<std::pair<size_t, size_t>> {
+		const std::string key = std::format("[{} t", place);
+		const size_t at = model.find(key);
+		const size_t end = at == std::string::npos ? at : model.find(']', at);
+		if (end == std::string::npos) {
+			return std::nullopt;
+		}
+		const size_t from = at + key.size() - 1; // the track's own text, from its id on
+		return std::pair{from, end};
+	};
+	const auto first = span_of(std::min(swap.a, swap.b));
+	const auto second = span_of(std::max(swap.a, swap.b));
+	if (!first || !second) {
+		return false;
+	}
+	const std::string a = model.substr(first->first, first->second - first->first);
+	const std::string b = model.substr(second->first, second->second - second->first);
+	model.replace(second->first, b.size(), a);
+	model.replace(first->first, a.size(), b);
+	return true;
+}
+
+/// @brief The tick squares of rows @p swap.a and @p swap.b in @p model's `ticks=` list trade places.
+/// @return Whether the list holds both rows.
+bool swap_ticks(std::string& model, Swap swap) {
+	const size_t at = model.find("ticks=");
+	if (at == std::string::npos) {
+		return false;
+	}
+	std::array<std::pair<size_t, size_t>, deluge::ui::scenes::arranger::kRows> squares{};
+	size_t from = at + std::string_view{"ticks="}.size();
+	for (auto& square : squares) {
+		const size_t end = model.find_first_of(" |", from);
+		if (end == std::string::npos) {
+			return false;
+		}
+		square = {from, end};
+		from = end + 1;
+	}
+	const auto [lo, hi] = std::minmax(swap.a, swap.b);
+	const std::string low = model.substr(squares[lo].first, squares[lo].second - squares[lo].first);
+	const std::string high = model.substr(squares[hi].first, squares[hi].second - squares[hi].first);
+	model.replace(squares[hi].first, high.size(), low);
+	model.replace(squares[lo].first, low.size(), high);
+	return true;
+}
+
 /// @brief @p lc's frozen frames for the @p playing run as the scene must show them: legacy's, with each fixed quirk's
 ///        change.
 /// @return The frames, or the first change that no longer finds legacy's text.
@@ -1041,9 +1103,17 @@ std::expected<std::vector<diff::Frame>, std::string> fixed(const LedgerCase& lc,
 			if (f.popups) {
 				frames[i].popups = *f.popups;
 			}
-			if (f.pads_swapped) {
-				const PadSwap& w = *f.pads_swapped;
-				std::swap(frames[i].pads[w.y_a][w.x], frames[i].pads[w.y_b][w.x]);
+			if (f.rows_swapped) {
+				auto& pads = frames[i].pads;
+				std::swap_ranges(pads[f.rows_swapped->a].begin(), pads[f.rows_swapped->a].begin() + kAudition,
+				                 pads[f.rows_swapped->b].begin());
+				if (!swap_ticks(frames[i].model, *f.rows_swapped)) {
+					return std::unexpected(std::format("{}: frame {} lacks its ticks", f.q, i));
+				}
+			}
+			if (f.places_swapped && !swap_places(frames[i].model, *f.places_swapped)) {
+				return std::unexpected(std::format("{}: frame {} lacks places {} and {}", f.q, i, f.places_swapped->a,
+				                                   f.places_swapped->b));
 			}
 			if (f.was.empty()) {
 				continue;
@@ -1391,10 +1461,11 @@ describe arranger_differential("scenes/arranger: the arranger against legacy's f
 		expect("left: " + auditioning()).to_equal(std::string{"left: false"});
 	});
 
-	it("keeps a held track through a vertical turn of several detents: lit on the row it moved to, SELECT stepping it "
-	   "and its pad's release ending its audition",
+	it("moves a held track as many places as a vertical turn's detents, under the finger: SELECT, a type button, "
+	   "its status pad and its pad's release act on it, and the track it passed is left alone",
 	   _ {
-		   for (const bool select : {false, true}) {
+		   enum class Then : uint8_t { RELEASE, SELECT, TYPE };
+		   for (const Then then : {Then::RELEASE, Then::SELECT, Then::TYPE}) {
 			   ar::Rig rig;
 			   ar::ShimSide scene{rig};
 			   scene.song = ar::SongKind::ARRANGED;
@@ -1404,6 +1475,7 @@ describe arranger_differential("scenes/arranger: the arranger against legacy's f
 			   const auto& arranger = deluge::ui::scenes::arranger::arranger_scene();
 			   auto* const midi = static_cast<NonAudioInstrument*>(currentSong->getOutputFromIndex(2));
 			   Output* const audio = currentSong->getOutputFromIndex(4);
+			   const deluge::project::TrackId midi_id{*midi->id()};
 			   const int32_t channel = midi->getChannel();
 			   const auto hold = [&] {
 				   const auto& held = arranger.held_track();
@@ -1411,32 +1483,53 @@ describe arranger_differential("scenes/arranger: the arranger against legacy's f
 					   return std::string{"none"};
 				   }
 				   const std::optional<uint8_t> row = held->y;
-				   return std::format("{} row {}",
-				                      held->track == deluge::project::TrackId{*midi->id()} ? "midi" : "other",
-				                      row ? static_cast<int>(*row) : -1);
+				   return std::format("{} row {}", held->track == midi_id ? "midi" : "other", row ? int{*row} : -1);
 			   };
 			   scene.feed(diff::Step::pad(kAudition, 2, true), ++at);
 			   (void)scene.frame(++at);
-			   // Two detents: the MIDI track moves one place and the rows scroll two, so the audio track shows on the
-			   // pressed row and the MIDI track on the row below it.
+			   // Two detents: the MIDI track moves two places, past the CV and the audio track, and the rows scroll
+			   // two, so it stays on the pressed row, the audio track on the row below.
 			   scene.feed(diff::Step::turn(EncoderRole::Vertical, 2), ++at);
 			   (void)scene.frame(++at);
 			   const int32_t scroll = currentSong->persistentView.arrangementYScroll;
-			   expect(std::format("{}; midi on row {}, audio on row {}", hold(),
+			   expect(std::format("{}; midi at {} on row {}, audio on row {}", hold(), currentSong->getOutputIndex(midi),
 			                      currentSong->getOutputIndex(midi) - scroll, currentSong->getOutputIndex(audio) - scroll))
-			       .to_equal(std::string{"midi row 1; midi on row 1, audio on row 2"});
-			   if (select) {
+			       .to_equal(std::string{"midi row 2; midi at 4 on row 2, audio on row 1"});
+			   switch (then) {
+			   case Then::RELEASE: {
+				   expect(midi->isAnyAuditioningHappening()).to_equal(true);
+				   // The held row's own status pad does nothing; the row below's mutes the audio track there.
+				   for (const uint8_t y : {uint8_t{2}, uint8_t{1}}) {
+					   scene.feed(diff::Step::pad(kStatus, y, true), ++at);
+					   scene.feed(diff::Step::pad(kStatus, y, false), ++at);
+					   (void)scene.frame(++at);
+				   }
+				   expect(std::format("midi {} audio {}", midi->mutedInArrangementMode, audio->mutedInArrangementMode))
+				       .to_equal(std::string{"midi false audio true"});
+				   break;
+			   }
+			   case Then::SELECT:
 				   scene.feed(diff::Step::turn(EncoderRole::Select, 1), ++at);
 				   (void)scene.frame(++at);
 				   expect(midi->getChannel()).not_().to_equal(channel);
+				   break;
+			   case Then::TYPE:
+				   scene.feed(diff::Step::press(ButtonId::Cv, true), ++at);
+				   scene.feed(diff::Step::press(ButtonId::Cv, false), ++at);
+				   (void)scene.frame(++at);
+				   expect(std::format("{} at 4", static_cast<int>(currentSong->getOutputFromIndex(4)->type)))
+				       .to_equal(std::format("{} at 4", static_cast<int>(OutputType::CV)));
+				   break;
 			   }
-			   else {
-				   expect(midi->isAnyAuditioningHappening()).to_equal(true);
-			   }
+			   // The audio track the MIDI track passed: still audio, still at the place below it.
+			   expect(std::format("{} {}", static_cast<int>(audio->type), currentSong->getOutputIndex(audio)))
+			       .to_equal(std::format("{} 3", static_cast<int>(OutputType::AUDIO)));
 			   scene.feed(diff::Step::pad(kAudition, 2, false), ++at);
 			   (void)scene.frame(++at);
-			   expect(std::format("{}, auditioning {}", hold(), midi->isAnyAuditioningHappening()))
-			       .to_equal(std::string{"none, auditioning false"});
+			   expect(arranger.held_track().has_value()).to_equal(false);
+			   if (then != Then::TYPE) {
+				   expect(midi->isAnyAuditioningHappening()).to_equal(false);
+			   }
 		   }
 	   });
 

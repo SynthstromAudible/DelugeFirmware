@@ -355,22 +355,25 @@ Result ArrangerScene::vertical_turn(int8_t offset, const UiContext& ctx) {
 	if (held_instance_) {
 		return handled();
 	}
-	// A held track moves through the song's order against the scroll, so it stays under the finger.
+	// A held track moves through the song's order a place a detent, and the rows scroll as far as it moved, so it
+	// stays under the finger.
 	if (held_track_) {
-		if (held_track_->y != held_track_->y_pressed || ports_->track_edits == nullptr
-		    || !ports_->track_edits->move_track(held_track_->track, offset >= 0 ? 1 : -1)) {
+		if (held_track_->y != held_track_->y_pressed || ports_->track_edits == nullptr) {
 			return handled();
 		}
+		const int8_t direction = offset >= 0 ? 1 : -1;
+		int8_t moved = 0;
+		while (moved != offset && ports_->track_edits->move_track(held_track_->track, direction)) {
+			moved = static_cast<int8_t>(moved + direction);
+		}
+		if (moved == 0) {
+			return handled();
+		}
+		offset = moved;
 	}
 	nav.y_scroll += offset;
 	ports_->arrangement_scroll->set_navigation(nav);
 	refresh_rows();
-	// A turn of several detents scrolls past the one place the track moved: the hold keeps the track, lit on the row
-	// it shows on now.
-	if (held_track_) {
-		const auto row = std::ranges::find(rows_, std::optional{held_track_->track});
-		held_track_->y = row != rows_.end() ? std::optional{static_cast<uint8_t>(row - rows_.begin())} : std::nullopt;
-	}
 	return repaint();
 }
 
