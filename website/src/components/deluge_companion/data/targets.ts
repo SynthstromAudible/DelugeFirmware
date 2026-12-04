@@ -70,6 +70,27 @@ export enum Control {
   MENU,
 }
 
+// Readable shortcut-markdown names for the mod (parameter bank) buttons, one per
+// printed function, so `press(MOD_SIDECHAIN)` can be written instead of `press(PARAMBUTTON5)`.
+export const controlAliases: Readonly<Record<string, Control>> = {
+  MOD_LEVEL: Control.PARAMBUTTON1,
+  MOD_PAN: Control.PARAMBUTTON1,
+  MOD_CUTOFF: Control.PARAMBUTTON2,
+  MOD_RESONANCE: Control.PARAMBUTTON2,
+  MOD_ATTACK: Control.PARAMBUTTON3,
+  MOD_RELEASE: Control.PARAMBUTTON3,
+  MOD_DELAY_TIME: Control.PARAMBUTTON4,
+  MOD_DELAY_AMOUNT: Control.PARAMBUTTON4,
+  MOD_SIDECHAIN: Control.PARAMBUTTON5,
+  MOD_REVERB: Control.PARAMBUTTON5,
+  MOD_RATE: Control.PARAMBUTTON6,
+  MOD_DEPTH: Control.PARAMBUTTON6,
+  MOD_STUTTER: Control.PARAMBUTTON7,
+  MOD_CUSTOM1: Control.PARAMBUTTON7,
+  MOD_CUSTOM2: Control.PARAMBUTTON8,
+  MOD_CUSTOM3: Control.PARAMBUTTON8,
+}
+
 export const controlDescriptions: ControlDescriptions = {
   [Control.NONE]: {
     title: "-",

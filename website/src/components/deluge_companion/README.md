@@ -60,3 +60,22 @@ This folder contains the interactive Deluge Companion app that is embedded in th
 - Card interaction/preview updates: `components/Shortcut.svelte`
 - Capability taxonomy updates: `stores/capability_store.ts`
 - Data content updates: `data/shortcuts/**/*.md` then regenerate JSON
+
+## Shortcut markdown control names
+
+Control names in `shortcut` blocks are the `Control` enum names in `data/targets.ts` (case-insensitive).
+For the eight mod (parameter bank) buttons, prefer the readable aliases from `controlAliases` over
+`PARAMBUTTON1`–`PARAMBUTTON8`, naming the function the shortcut relies on:
+
+| Button | Aliases                              |
+| ------ | ------------------------------------ |
+| 1      | `MOD_LEVEL`, `MOD_PAN`               |
+| 2      | `MOD_CUTOFF`, `MOD_RESONANCE`        |
+| 3      | `MOD_ATTACK`, `MOD_RELEASE`          |
+| 4      | `MOD_DELAY_TIME`, `MOD_DELAY_AMOUNT` |
+| 5      | `MOD_SIDECHAIN`, `MOD_REVERB`        |
+| 6      | `MOD_RATE`, `MOD_DEPTH`              |
+| 7      | `MOD_STUTTER`, `MOD_CUSTOM1`         |
+| 8      | `MOD_CUSTOM2`, `MOD_CUSTOM3`         |
+
+`PARAMBUTTON` (no number) still means "any mod button".
