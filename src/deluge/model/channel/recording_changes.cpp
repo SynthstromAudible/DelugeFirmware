@@ -142,8 +142,7 @@ void make_deferred_note(::Song& song, ::Clip& clip, const RecordingChange& chang
 		note.iterance = row->getDefaultIterance();
 		note.fill = row->getDefaultFill(with_row);
 	}
-	if (row->attemptNoteAdd(note.pos, note.length, note.velocity, note.probability, note.iterance, note.fill, with_row,
-	                        nullptr)
+	if (row->attemptNoteAdd(note.pos, note.length, note.velocity, note.probability, note.iterance, note.fill, with_row)
 	    == 0) {
 		return; // a note is there already
 	}

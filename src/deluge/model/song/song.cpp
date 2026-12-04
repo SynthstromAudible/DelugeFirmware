@@ -957,11 +957,11 @@ void Song::loadNextSong() {
 	songLoader.queueLoadNextSongIfAvailable(1);
 }
 
-// If action is NULL, that means this is being called as part of an undo, so don't do any extra stuff.
-// Currently mayReSyncClip is only set to false in a call that happens when we've just finished recording that Clip.
-void Song::setClipLength(Clip* clip, uint32_t newLength, Action* action, bool mayReSyncClip) {
+// The data part records into no undo step (a shortening's trims included); the runtime follows, resyncing the clip
+// unless mayReSyncClip is false.
+void Song::setClipLength(Clip* clip, uint32_t newLength, bool mayReSyncClip) {
 	const uint32_t oldLength = clip->loopLength();
-	set_clip_length_data(clip, newLength, action);
+	set_clip_length_data(clip, newLength, nullptr);
 	deluge::edits::runtime::clip_length_changed(*this, *clip, oldLength, mayReSyncClip);
 }
 
@@ -982,7 +982,7 @@ void Song::set_clip_length_data(Clip* clip, uint32_t new_length, Action* action)
 	}
 }
 
-void Song::doubleClipLength(InstrumentClip* clip, Action* action) {
+void Song::doubleClipLength(InstrumentClip* clip) {
 
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* modelStack =
@@ -992,8 +992,7 @@ void Song::doubleClipLength(InstrumentClip* clip, Action* action) {
 
 	uint32_t oldScale = getInputTickScale();
 
-	clip->increaseLengthWithRepeats(modelStack, oldLength << 1, IndependentNoteRowLengthIncrease::DOUBLE, false,
-	                                action);
+	clip->increaseLengthWithRepeats(modelStack, oldLength << 1, IndependentNoteRowLengthIncrease::DOUBLE, false);
 
 	if (clip == live.sync_scaling_clip) {
 		inputTickScalePotentiallyJustChanged(oldScale);

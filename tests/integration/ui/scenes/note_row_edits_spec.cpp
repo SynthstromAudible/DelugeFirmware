@@ -99,8 +99,7 @@ project::NoteRowAddress add_row(int32_t pitch, std::initializer_list<int32_t> sq
 	ModelStackWithNoteRow* made = clip->getOrCreateNoteRowForYNote(pitch, stack);
 	for (const int32_t x : squares) {
 		(void)made->getNoteRow()->attemptNoteAdd(x * square, square, 64, project::kProbabilityValueCount,
-		                                         project::Iterance{}, std::to_underlying(project::FillMode::OFF), made,
-		                                         nullptr);
+		                                         project::Iterance{}, std::to_underlying(project::FillMode::OFF), made);
 	}
 	return deluge::bridge::address_of(*clip, *made->getNoteRow()).value_or(project::NoteRowAddress{});
 }

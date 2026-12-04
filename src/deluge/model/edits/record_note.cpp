@@ -148,7 +148,7 @@ int32_t write_recorded_note_on(NoteRow& row, ModelStackWithNoteRow* stack, int32
 		return row.attemptNoteAddReversed(stack, pos, velocity, clip->allowNoteTails(stack));
 	}
 	return row.attemptNoteAdd(pos, 1, velocity, row.getDefaultProbability(), row.getDefaultIterance(),
-	                          row.getDefaultFill(stack), stack, nullptr);
+	                          row.getDefaultFill(stack), stack);
 }
 
 void write_recorded_note_end(NoteRow& row, const RecordedNoteEnd& end, uint8_t lift) {

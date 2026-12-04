@@ -499,7 +499,7 @@ describe note_edits("the note Edits and their inverses", ${
 		}
 		alignas(ModelStackWithNoteRow) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithNoteRow* stack = deluge::bridge::row_stack_of(memory, *k.song, *k.clip, *drum_row);
-		(void)drum_row->attemptNoteAdd(0, 48, 64, 20, deluge::project::kIteranceOff, 0, stack, nullptr);
+		(void)drum_row->attemptNoteAdd(0, 48, 64, 20, deluge::project::kIteranceOff, 0, stack);
 		Context kit_ctx{*k.song, k.song->project};
 		const bool tails = k.clip->allowNoteTails(stack);
 		PlaceNote into{*address, 24, 12, 12};

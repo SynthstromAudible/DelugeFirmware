@@ -28,7 +28,7 @@ std::expected<Inverse, Error> RepeatNoteEdit::apply(Context& ctx) {
 	Inverse inverse = SetRowNotes::for_run(ctx, *target, false, offset_, square_tag());
 	const Error error =
 	    row->editNoteRepeatAcrossAllScreens(static_cast<int32_t>(square_.pos), static_cast<int32_t>(square_.length),
-	                                        stack, ctx.step, target->clip->getWrapEditLevel(), new_count_);
+	                                        stack, target->clip->getWrapEditLevel(), new_count_);
 	if (error != Error::NONE) {
 		return std::unexpected(error); // no room: nothing changed
 	}

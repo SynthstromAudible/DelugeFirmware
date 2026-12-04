@@ -26,7 +26,7 @@ std::expected<Inverse, Error> RemoveNote::apply(Context& ctx) {
 		return std::unexpected(Error::BUG);
 	}
 	NoteRow* row = target->row;
-	row->deleteNoteByPos(stack, pos_, ctx.step);
+	row->deleteNoteByPos(stack, pos_);
 	return inverse;
 }
 

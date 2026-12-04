@@ -104,7 +104,7 @@ std::expected<Inverse, Error> MoveNotes::apply(Context& ctx) {
 		alignas(ModelStackWithNoteRow) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithNoteRow* stack = from ? bridge::row_stack_of(memory, ctx.song, *from->clip, *from->row) : nullptr;
 		if (stack != nullptr) {
-			from->row->deleteNoteByPos(stack, move.pos, ctx.step);
+			from->row->deleteNoteByPos(stack, move.pos);
 		}
 	}
 	// Then onto the destination rows, made where the clip has none
@@ -128,8 +128,7 @@ std::expected<Inverse, Error> MoveNotes::apply(Context& ctx) {
 			continue;
 		}
 		const Note& note = taken.note;
-		if (to->attemptNoteAdd(note.pos, note.length, note.velocity, note.probability, note.iterance, note.fill, stack,
-		                       ctx.step)
+		if (to->attemptNoteAdd(note.pos, note.length, note.velocity, note.probability, note.iterance, note.fill, stack)
 		    == 0) {
 			continue;
 		}

@@ -303,7 +303,7 @@ void inflateSong() {
 		for (int32_t n = 0; n < kNotesPerRow; n++) {
 			const int32_t pos = (n * step) % clipLength;
 			if (row->attemptNoteAdd(pos, noteLength, 64, row->getDefaultProbability(), row->getDefaultIterance(),
-			                        row->getDefaultFill(rowStack), rowStack, nullptr)
+			                        row->getDefaultFill(rowStack), rowStack)
 			    != 0) {
 				g_notesAdded++;
 			}

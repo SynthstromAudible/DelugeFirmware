@@ -1051,7 +1051,7 @@ void prepareLeg() {
 				}
 				if (kRandomizeDrums[drumIndex].note) {
 					if (row->attemptNoteAdd(0, 1, 64, row->getDefaultProbability(), row->getDefaultIterance(),
-					                        row->getDefaultFill(rowStack), rowStack, nullptr)
+					                        row->getDefaultFill(rowStack), rowStack)
 					    == 0) {
 						setupFailed("randomize-one", "a note could not be added to a randomizer kit row");
 						return;

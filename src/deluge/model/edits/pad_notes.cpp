@@ -129,7 +129,7 @@ std::expected<Inverse, Error> PlaceNote::apply(Context& ctx) {
 	    i + 1 < std::ssize(row.notes) ? row.notes[i + 1].pos - note.pos : row.notes[0].pos + loop_length - note.pos;
 	note.setLength(std::min(length_, gap));
 	if (clip->wrapEditing) {
-		if (row.addCorrespondingNotes(pos_, length_, velocity, stack, allow_tails, ctx.step) != Error::NONE) {
+		if (row.addCorrespondingNotes(pos_, length_, velocity, stack, allow_tails) != Error::NONE) {
 			row.notes.swap(before);
 			return refuse(Error::INSUFFICIENT_RAM);
 		}
@@ -166,7 +166,7 @@ std::expected<Inverse, Error> RemoveNotes::apply(Context& ctx) {
 	const auto wrap = target->clip->getWrapEditLevel();
 	const auto start = static_cast<int32_t>(notes_.pos);
 	const int32_t width = notes_.length > 0 ? static_cast<int32_t>(notes_.length) : 1; // a single note: its start
-	target->row->clearArea(start, width, stack, ctx.step, wrap);
+	target->row->clearArea(start, width, stack, wrap);
 	target->row->clearMPEUpUntilNextNote(stack, start, static_cast<int32_t>(wrap), true);
 	return inverse;
 }
@@ -202,7 +202,7 @@ std::expected<Inverse, Error> SetNoteLength::apply(Context& ctx) {
 		area_start = pos_ + new_length;
 		area_width = old_length - new_length;
 	}
-	row.clearArea(area_start, area_width, stack, ctx.step, target->clip->getWrapEditLevel(), longer);
+	row.clearArea(area_start, area_width, stack, target->clip->getWrapEditLevel(), longer);
 	length_set_ = new_length;
 	return inverse;
 }

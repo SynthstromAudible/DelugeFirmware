@@ -26,7 +26,7 @@ std::expected<Inverse, Error> AddNote::apply(Context& ctx) {
 		return std::unexpected(Error::BUG);
 	}
 	NoteRow* row = target->row;
-	added_ = row->attemptNoteAdd(pos_, length_, velocity_, probability_, iterance_, fill_, stack, ctx.step) != 0;
+	added_ = row->attemptNoteAdd(pos_, length_, velocity_, probability_, iterance_, fill_, stack) != 0;
 	return inverse;
 }
 

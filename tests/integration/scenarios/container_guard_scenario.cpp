@@ -739,20 +739,20 @@ void auditionSynth(int32_t note) {
 }
 
 /// Add a note to g_row through the note-add entry point the pad press uses.
-void addNote(int32_t pos, Action* action) {
+void addNote(int32_t pos) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* ms = setupModelStackWithTimelineCounter(memory, currentSong, g_clip);
 	ModelStackWithNoteRow* rowStack = ms->addNoteRow(g_rowIndex, g_row);
 	(void)g_row->attemptNoteAdd(pos, kNoteLength, kVelocity, g_row->getDefaultProbability(),
-	                            g_row->getDefaultIterance(), g_row->getDefaultFill(rowStack), rowStack, action);
+	                            g_row->getDefaultIterance(), g_row->getDefaultFill(rowStack), rowStack);
 }
 
 /// Delete g_row's note at @p pos through the entry point the pad press uses.
-void deleteNote(int32_t pos, Action* action) {
+void deleteNote(int32_t pos) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* ms = setupModelStackWithTimelineCounter(memory, currentSong, g_clip);
 	ModelStackWithNoteRow* rowStack = ms->addNoteRow(g_rowIndex, g_row);
-	g_row->deleteNoteByPos(rowStack, pos, action);
+	g_row->deleteNoteByPos(rowStack, pos);
 }
 
 /// Everything a leg needs before playback starts. Setup edits are not counted: the counts are taken after it.
@@ -825,8 +825,7 @@ bool setupLeg() {
 			ModelStackWithTimelineCounter* ms = setupModelStackWithTimelineCounter(memory, currentSong, g_clip);
 			ModelStackWithNoteRow* rowStack = ms->addNoteRow(g_rowIndex, g_row);
 			(void)g_row->attemptNoteAdd(n * (g_clip->loopLength() / 4), 1, kVelocity, g_row->getDefaultProbability(),
-			                            g_row->getDefaultIterance(), g_row->getDefaultFill(rowStack), rowStack,
-			                            nullptr);
+			                            g_row->getDefaultIterance(), g_row->getDefaultFill(rowStack), rowStack);
 		}
 		return true;
 	}
@@ -912,8 +911,8 @@ bool setupLeg() {
 		if (g_row == nullptr) {
 			return false;
 		}
-		addNote(kNotePos + 3, nullptr);
-		addNote(kNotePos + 29, nullptr);
+		addNote(kNotePos + 3);
+		addNote(kNotePos + 29);
 		return true;
 	case Leg::NoteAdd:
 	case Leg::NoteDel:
@@ -923,7 +922,7 @@ bool setupLeg() {
 			return false;
 		}
 		if (g_leg != Leg::NoteAdd) {
-			addNote(kNotePos, nullptr);
+			addNote(kNotePos);
 		}
 		return true;
 	case Leg::RowDel: {
@@ -951,11 +950,11 @@ void editLeg() {
 	switch (g_leg) {
 	case Leg::NoteAdd:
 		g_step = "attemptNoteAdd";
-		addNote(kNotePos, nullptr);
+		addNote(kNotePos);
 		break;
 	case Leg::NoteDel:
 		g_step = "deleteNoteByPos";
-		deleteNote(kNotePos, nullptr);
+		deleteNote(kNotePos);
 		break;
 	case Leg::RowAdd:
 		g_step = "getOrCreateNoteRowForYNote";

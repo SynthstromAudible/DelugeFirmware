@@ -316,7 +316,7 @@ NoteRow* addNotes(InstrumentClip* clip, int32_t* index) {
 	for (int32_t n = 0; n < 4; n++) {
 		(void)row->attemptNoteAdd(n * (clip->loopLength() / 4), clip->loopLength() / 8, kVelocity,
 		                          row->getDefaultProbability(), row->getDefaultIterance(),
-		                          row->getDefaultFill(rowStack), rowStack, nullptr);
+		                          row->getDefaultFill(rowStack), rowStack);
 	}
 	return row;
 }
@@ -697,7 +697,7 @@ void move() {
 		break;
 	}
 	case Leg::ClipLength:
-		currentSong->setClipLength(g_clip, g_clip->loopLength() * 2, nullptr);
+		currentSong->setClipLength(g_clip, g_clip->loopLength() * 2);
 		break;
 	case Leg::ClipShift: {
 		// A quarter of the loop moves the volume lane's step under the playhead

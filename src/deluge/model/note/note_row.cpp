@@ -431,7 +431,7 @@ void NoteRow::calculateSquareAverages(SquareInfo& squareInfo) {
 }
 
 Error NoteRow::addCorrespondingNotes(int32_t targetPos, int32_t newNotesLength, uint8_t velocity,
-                                     ModelStackWithNoteRow* modelStack, bool allowNoteTails, Action* action) {
+                                     ModelStackWithNoteRow* modelStack, bool allowNoteTails) {
 
 	uint32_t wrapEditLevel = ((InstrumentClip*)modelStack->getTimelineCounter())->getWrapEditLevel();
 	int32_t posWithinEachScreen = (uint32_t)targetPos % wrapEditLevel;
@@ -611,7 +611,7 @@ int32_t NoteRow::getDefaultFill(ModelStackWithNoteRow* modelStack) {
 // This gets called after we've scrolled and attempted to drag notes. And for recording. Returns distanceToNextNote, or
 // 0 on fail.
 int32_t NoteRow::attemptNoteAdd(int32_t pos, int32_t length, int32_t velocity, int32_t probability, Iterance iterance,
-                                int32_t fill, ModelStackWithNoteRow* modelStack, Action* action) {
+                                int32_t fill, ModelStackWithNoteRow* modelStack) {
 
 	int32_t loopLength = modelStack->getLoopLength();
 
@@ -728,7 +728,7 @@ int32_t NoteRow::attemptNoteAddReversed(ModelStackWithNoteRow* modelStack, int32
 	return distanceToNextNote;
 }
 
-Error NoteRow::clearArea(int32_t areaStart, int32_t areaWidth, ModelStackWithNoteRow* modelStack, Action* action,
+Error NoteRow::clearArea(int32_t areaStart, int32_t areaWidth, ModelStackWithNoteRow* modelStack,
                          uint32_t wrapEditLevel, bool actuallyExtendNoteAtStartOfArea) {
 
 	// If no Notes, nothing to do.
@@ -941,7 +941,7 @@ std::optional<RecordedNoteEnd> NoteRow::recorded_note_end(uint32_t note_off_pos,
 
 // Caller must call expectEvent on Clip after this
 Error NoteRow::editNoteRepeatAcrossAllScreens(int32_t editPos, int32_t squareWidth, ModelStackWithNoteRow* modelStack,
-                                              Action* action, uint32_t wrapEditLevel, int32_t newNumNotes) {
+                                              uint32_t wrapEditLevel, int32_t newNumNotes) {
 
 	int32_t numSourceNotes = std::ssize(notes);
 
@@ -1121,8 +1121,8 @@ Error NoteRow::editNoteRepeatAcrossAllScreens(int32_t editPos, int32_t squareWid
 	return Error::NONE;
 }
 
-Error NoteRow::nudgeNotesAcrossAllScreens(int32_t editPos, ModelStackWithNoteRow* modelStack, Action* action,
-                                          uint32_t wrapEditLevel, int32_t nudgeOffset) {
+Error NoteRow::nudgeNotesAcrossAllScreens(int32_t editPos, ModelStackWithNoteRow* modelStack, uint32_t wrapEditLevel,
+                                          int32_t nudgeOffset) {
 
 	int32_t numSourceNotes = std::ssize(notes);
 
@@ -1541,7 +1541,7 @@ Error NoteRow::quantize(ModelStackWithNoteRow* modelStack, int32_t increment, in
 	return Error::NONE;
 }
 
-void NoteRow::deleteNoteByPos(ModelStackWithNoteRow* modelStack, int32_t pos, Action* action) {
+void NoteRow::deleteNoteByPos(ModelStackWithNoteRow* modelStack, int32_t pos) {
 	if (notes.empty()) {
 		return;
 	}
@@ -1555,12 +1555,12 @@ void NoteRow::deleteNoteByPos(ModelStackWithNoteRow* modelStack, int32_t pos, Ac
 		return;
 	}
 
-	deleteNoteByIndex(i, action, modelStack->noteRowId, ((InstrumentClip*)modelStack->getTimelineCounter()));
+	deleteNoteByIndex(i);
 
 	((InstrumentClip*)modelStack->getTimelineCounter())->expectEvent();
 }
 
-void NoteRow::deleteNoteByIndex(int32_t index, Action* action, int32_t noteRowId, InstrumentClip* clip) {
+void NoteRow::deleteNoteByIndex(int32_t index) {
 
 	Note* note = notes.tryGet(index);
 	if (!note) {
@@ -2395,14 +2395,12 @@ void NoteRow::trimToLength(uint32_t newLength, ModelStackWithNoteRow* modelStack
 		paramManager.trimToLength(newLength, modelStackWithThreeMainThings, action);
 	}
 
-	trimNoteDataToNewClipLength(newLength, (InstrumentClip*)modelStack->getTimelineCounter(), action,
-	                            modelStack->noteRowId);
+	trimNoteDataToNewClipLength(newLength);
 
 	((Clip*)modelStack->getTimelineCounter())->expectEvent();
 }
 
-// Action may be NULL
-void NoteRow::trimNoteDataToNewClipLength(uint32_t newLength, InstrumentClip* clip, Action* action, int32_t noteRowId) {
+void NoteRow::trimNoteDataToNewClipLength(uint32_t newLength) {
 
 	// If no notes at all, nothing to do
 	if (notes.empty()) {
@@ -2428,7 +2426,7 @@ void NoteRow::trimNoteDataToNewClipLength(uint32_t newLength, InstrumentClip* cl
 
 // Set numRepeatsRounded to 0 to completely flatten iteration dependence
 bool NoteRow::generateRepeats(ModelStackWithNoteRow* modelStack, uint32_t oldLoopLength, uint32_t newLoopLength,
-                              int32_t numRepeatsRounded, Action* action) {
+                              int32_t numRepeatsRounded) {
 
 	bool pingponging = (getEffectiveSequenceDirectionMode(modelStack) == SequenceDirection::PINGPONG);
 
@@ -3537,7 +3535,7 @@ bool NoteRow::doesProbabilityExist(int32_t apartFromPos, int32_t probability, in
 }
 
 bool NoteRow::paste(ModelStackWithNoteRow* modelStack, CopiedNoteRow* copiedNoteRow, float scaleFactor,
-                    int32_t screenEndPos, Action* action) {
+                    int32_t screenEndPos) {
 
 	int32_t minPos = 0;
 	int32_t effectiveLength = modelStack->getLoopLength();
@@ -3563,7 +3561,7 @@ bool NoteRow::paste(ModelStackWithNoteRow* modelStack, CopiedNoteRow* copiedNote
 
 		// Prevents pasting of overlapping notes, which leads to sequentialTest Error "E319"
 		attemptNoteAdd(newPos, newLength, noteSource->velocity, noteSource->probability, noteSource->iterance,
-		               noteSource->fill, modelStack, nullptr);
+		               noteSource->fill, modelStack);
 
 		minPos = newPos + newLength;
 	}

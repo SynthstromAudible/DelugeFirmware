@@ -321,7 +321,7 @@ deleteClipAndGetOut:
 // NoteRows need lengthening. So, this function must allow for that case (Clip length staying the same).
 void InstrumentClip::increaseLengthWithRepeats(ModelStackWithTimelineCounter* modelStack, int32_t newLength,
                                                IndependentNoteRowLengthIncrease independentNoteRowInstruction,
-                                               bool completelyRenderOutIterationDependence, Action* action) {
+                                               bool completelyRenderOutIterationDependence) {
 
 	int32_t numRepeatsRounded = completelyRenderOutIterationDependence
 	                                ? 0
@@ -363,8 +363,7 @@ void InstrumentClip::increaseLengthWithRepeats(ModelStackWithTimelineCounter* mo
 
 		if (newLengthHere > oldLengthHere) { // Or do nothing if length staying the same
 			ModelStackWithNoteRow* modelStackWithNoteRow = modelStack->addNoteRow(noteRowId, thisNoteRow);
-			thisNoteRow->generateRepeats(modelStackWithNoteRow, oldLengthHere, newLengthHere, numRepeatsRoundedHere,
-			                             action);
+			thisNoteRow->generateRepeats(modelStackWithNoteRow, oldLengthHere, newLengthHere, numRepeatsRoundedHere);
 		}
 
 		if (thisNoteRow->loopLengthIfIndependent()) {
@@ -432,8 +431,7 @@ void InstrumentClip::repeatOrChopToExactLength(ModelStackWithTimelineCounter* mo
 
 			if (newLength > oldLengthHere) {
 				int32_t numRepeatsRounded = (uint32_t)(newLength + (oldLengthHere >> 1)) / (uint32_t)oldLengthHere;
-				thisNoteRow->generateRepeats(modelStackWithNoteRow, oldLengthHere, newLength, numRepeatsRounded,
-				                             nullptr);
+				thisNoteRow->generateRepeats(modelStackWithNoteRow, oldLengthHere, newLength, numRepeatsRounded);
 			}
 
 			else {
@@ -568,8 +566,7 @@ Error InstrumentClip::beginLinearRecording(ModelStackWithTimelineCounter* modelS
 					int32_t probability = noteRow->getDefaultProbability();
 					Iterance iterance = noteRow->getDefaultIterance();
 					int32_t fill = noteRow->getDefaultFill(modelStackWithNoteRow);
-					if (noteRow->attemptNoteAdd(0, 1, velocity, probability, iterance, fill, modelStackWithNoteRow,
-					                            nullptr)
+					if (noteRow->attemptNoteAdd(0, 1, velocity, probability, iterance, fill, modelStackWithNoteRow)
 					    != 0) {
 						note_take_note_added(*this, *noteRow, 0);
 					}
@@ -613,8 +610,7 @@ Error InstrumentClip::beginLinearRecording(ModelStackWithTimelineCounter* modelS
 					int32_t probability = noteRow->getDefaultProbability();
 					Iterance iterance = noteRow->getDefaultIterance();
 					int32_t fill = noteRow->getDefaultFill(modelStackWithNoteRow);
-					if (noteRow->attemptNoteAdd(0, 1, velocity, probability, iterance, fill, modelStackWithNoteRow,
-					                            nullptr)
+					if (noteRow->attemptNoteAdd(0, 1, velocity, probability, iterance, fill, modelStackWithNoteRow)
 					    != 0) {
 						note_take_note_added(*this, *noteRow, 0);
 					}
@@ -3918,16 +3914,14 @@ bool InstrumentClip::doesProbabilityExist(int32_t apartFromPos, int32_t probabil
 	return false;
 }
 
-void InstrumentClip::clearArea(ModelStackWithTimelineCounter* modelStack, int32_t startPos, int32_t endPos,
-                               Action* action) {
+void InstrumentClip::clearArea(ModelStackWithTimelineCounter* modelStack, int32_t startPos, int32_t endPos) {
 	for (int32_t i = 0; i < std::ssize(noteRows); i++) {
 		NoteRow* thisNoteRow = &noteRows[i];
 
 		int32_t noteRowId = getNoteRowId(thisNoteRow, i);
 		ModelStackWithNoteRow* modelStackWithNoteRow = modelStack->addNoteRow(noteRowId, thisNoteRow);
 
-		thisNoteRow->clearArea(startPos, endPos - startPos, modelStackWithNoteRow, action,
-		                       loopLength()); // No cross-screen
+		thisNoteRow->clearArea(startPos, endPos - startPos, modelStackWithNoteRow, loopLength()); // No cross-screen
 	}
 }
 
@@ -4507,7 +4501,7 @@ void InstrumentClip::finishLinearRecording(ModelStackWithTimelineCounter* modelS
 					NoteRow* newNoteRow = modelStackWithNoteRow->getNoteRowAllowNull();
 					if (newNoteRow) {
 						newNoteRow->attemptNoteAdd(0, moved.length, moved.velocity, moved.probability, moved.iterance,
-						                           moved.fill, modelStackWithNoteRow, nullptr);
+						                           moved.fill, modelStackWithNoteRow);
 						// Make sure we don't double-play the note
 						newNoteRow->ignoreNoteOnsBefore_ = 1;
 					}
@@ -4526,8 +4520,7 @@ void InstrumentClip::finishLinearRecording(ModelStackWithTimelineCounter* modelS
 				}
 
 				// Delete the Note
-				thisNoteRow->deleteNoteByIndex(std::ssize(thisNoteRow->notes) - 1, nullptr,
-				                               getNoteRowId(thisNoteRow, i), this);
+				thisNoteRow->deleteNoteByIndex(std::ssize(thisNoteRow->notes) - 1);
 				if (row_id) {
 					deluge::channel::note_recording_change(
 					    {.kind = RecordingChange::Kind::NOTE_MOVED_OUT, .clip = take, .row = *row_id, .before = moved});

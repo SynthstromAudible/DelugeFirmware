@@ -866,7 +866,7 @@ bool buildCrucialSong() {
 			return setupFailed("a crucial kit drum has no note row");
 		}
 		if (row->attemptNoteAdd(0, 1, 64, row->getDefaultProbability(), row->getDefaultIterance(),
-		                        row->getDefaultFill(rowStack), rowStack, nullptr)
+		                        row->getDefaultFill(rowStack), rowStack)
 		    == 0) {
 			return setupFailed("a note could not be added to a crucial kit row");
 		}

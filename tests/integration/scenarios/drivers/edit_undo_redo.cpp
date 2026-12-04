@@ -1226,7 +1226,7 @@ void noteRowGoneTarget(Song* song) {
 				return;
 			}
 			(void)accidental->attemptNoteAdd(seed.pos, seed.length, seed.velocity, seed.probability, seed.iterance,
-			                                 seed.fill, made, nullptr);
+			                                 seed.fill, made);
 			int32_t index = 0;
 			accidental = clip->getNoteRowForYNote(y, &index);
 			const std::optional<deluge::project::NoteRowAddress> address =
@@ -1642,7 +1642,7 @@ void transposeScreenTarget(Song* song) {
 			ModelStackWithNoteRow* with_row = clip->getOrCreateNoteRowForYNote(to, stack);
 			if (with_row != nullptr && with_row->getNoteRowAllowNull() != nullptr) {
 				with_row->getNoteRowAllowNull()->attemptNoteAdd(off_screen, 12, 64, 20, deluge::project::kIteranceOff,
-				                                                0, with_row, nullptr);
+				                                                0, with_row);
 			}
 		}
 	}
@@ -1876,12 +1876,11 @@ void clipLengthRunTarget(Song* song) {
 		NoteRow* m = clip->find_row(mid_id);
 		alignas(ModelStackWithAutoParam) char mid_memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithNoteRow* mid_stack = deluge::bridge::row_stack_of(mid_memory, *song, *clip, *m);
-		check(mid_stack != nullptr
-		          && m->attemptNoteAdd(late, 1, 64, 20, deluge::project::kIteranceOff, 0, mid_stack, nullptr),
+		check(mid_stack != nullptr && m->attemptNoteAdd(late, 1, 64, 20, deluge::project::kIteranceOff, 0, mid_stack),
 		      "clip length run: a note on the row the first turn resets");
 	}
-	const bool added = with_row != nullptr
-	                   && trimmed->attemptNoteAdd(late, 1, 64, 20, deluge::project::kIteranceOff, 0, with_row, nullptr);
+	const bool added =
+	    with_row != nullptr && trimmed->attemptNoteAdd(late, 1, 64, 20, deluge::project::kIteranceOff, 0, with_row);
 	const auto row = [&](deluge::project::NoteRowId id) { return clip->find_row(id); };
 	const auto has_late = [&] { return noteAtPos(row(trimmed_id), late); };
 	const auto own_length = [&] { return row(own_id) != nullptr ? row(own_id)->loopLengthIfIndependent() : -1; };
@@ -1932,7 +1931,7 @@ void clipLengthRunTarget(Song* song) {
 	if (NoteRow* r = row(trimmed_id)) {
 		alignas(ModelStackWithAutoParam) char again[MODEL_STACK_MAX_SIZE];
 		if (ModelStackWithNoteRow* s = deluge::bridge::row_stack_of(again, *song, *clip, *r)) {
-			r->deleteNoteByPos(s, late, nullptr);
+			r->deleteNoteByPos(s, late);
 		}
 	}
 	for (const deluge::project::NoteRowId made : {own_id, mid_id}) {
@@ -3771,10 +3770,10 @@ void instance_cascades_target(Song* song) {
 			std::fprintf(io.out, "# target instance-cascades\n");
 			actionLogger.deleteAllLogs();
 			const int32_t length = clip->loopLength();
-			song->setClipLength(clip, length * 2, nullptr);
+			song->setClipLength(clip, length * 2);
 			check_after_cascade(song, "a clip's length followed by its instance");
 			check(arranged(*output)[i].length == length * 2, "cascades: the instance follows its clip's length");
-			song->setClipLength(clip, length, nullptr);
+			song->setClipLength(clip, length);
 			check_after_cascade(song, "a clip's length followed back");
 
 			// Two more instances repeating it straight after: removing the session clip merges them into one
