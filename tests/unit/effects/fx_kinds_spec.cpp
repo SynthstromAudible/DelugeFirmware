@@ -11,6 +11,7 @@
 #include "dsp/float/filter/ladder.h"
 #include "dsp/float/filter/svf.h"
 #include "dsp/float/physical/modal_bank.h"
+#include "dsp/float/physical/modal_resonator.h"
 #include "dsp/float/physical/string.h"
 #include "dsp/float/physical/voicing.h"
 #include "plugin/clap/effect_host.h"
@@ -194,12 +195,13 @@ struct HandString {
 };
 
 /// A modal bank the spec drives by hand, voiced as ModalFx voices it.
+/// A modal resonator the spec drives by hand: fp::ModalResonator, voiced as ModalFx voices it.
 struct HandModal {
-	dsp::Mono<dsp::fp::ModalBank<64>> mono;
+	dsp::fp::ModalResonator resonator;
 	HandModal() { voicing::build_tables(); }
 	float brightness = 0.5f;
 	float damping = 0.5f;
-	void voice(float pitch) {
+	void voice(float pitch, dsp::fp::TermChange change = dsp::fp::TermChange::JUMP) {
 		dsp::fp::ModalBank<64>::Settings s{};
 		voicing::modal_voicing<64>({.sample_rate = kRate,
 		                            .frequency_hz = kinds::pitch_hz(pitch),
@@ -210,16 +212,36 @@ struct HandModal {
 		                            .spread = 1.f,
 		                            .resolution = 64},
 		                           s);
-		mono.configure(s);
+		std::array<dsp::fp::ModalBank<16>::Settings, 4> lanes{};
+		voicing::deinterleave_modes<16>(s, lanes);
+		resonator.configure(lanes, change);
 	}
 	void run(std::span<float> l, std::span<float> r) {
 		std::vector<float> in(l.size());
 		for (std::size_t i = 0; i < l.size(); ++i) {
 			in[i] = (l[i] + r[i]) * 0.5f;
 		}
-		mono.render_block(in, l, r);
+		resonator.render_block(in, l, r);
 	}
 };
+
+/// Renders @p hand over render()'s noise at pitch 50, damping 0.5: from block @p at, a glide to @p pitch and
+/// @p damping, voiced once at the target and its terms ramped across the block.
+std::array<std::vector<float>, 2> modal_glide_by_hand(HandModal& hand, std::size_t blocks, std::size_t at, float pitch,
+                                                      float damping) {
+	const auto in = input(blocks);
+	std::array<std::vector<float>, 2> out{in[0], in[1]};
+	hand.voice(50.f);
+	for (std::size_t b = 0; b < blocks; ++b) {
+		if (b == at) {
+			hand.damping = damping;
+			hand.voice(pitch, dsp::fp::TermChange::GLIDE);
+		}
+		hand.run(std::span<float>{out[0]}.subspan(b * kBlock, kBlock),
+		         std::span<float>{out[1]}.subspan(b * kBlock, kBlock));
+	}
+	return out;
+}
 
 /// Renders @p hand over render()'s noise: blocks at @p pitch, then from block @p at a glide to @p to in 16-sample runs.
 template <class Hand>
@@ -430,7 +452,7 @@ describe fx_kinds("the slot kinds", ${
 		expect(bitwise_equal(got[1], want[1])).to_be_true();
 	});
 
-	it("the modal bank at fixed params renders what Mono<fp::ModalBank<64>> with modal_voicing renders", _ {
+	it("the modal bank at fixed params renders what fp::ModalResonator voiced by modal_voicing renders", _ {
 		Running<ModalFx> fx;
 		const auto got = render(fx.fx, 6, {{ModalFx::kPitch, 50.f}});
 		HandModal hand;
@@ -439,7 +461,7 @@ describe fx_kinds("the slot kinds", ${
 		expect(bitwise_equal(got[1], want[1])).to_be_true();
 	});
 
-	it("glides a pitch change across the next block in 16-sample runs, string and modal", _ {
+	it("glides a pitch change across the next block: the string in 16-sample runs, the modal bank by its ramped terms", _ {
 		Running<StringFx> string;
 		const auto got = render(string.fx, 3, {{StringFx::kPitch, 50.f}}, {{StringFx::kPitch, 57.f}}, 1);
 		HandString hand_string;
@@ -450,7 +472,7 @@ describe fx_kinds("the slot kinds", ${
 		Running<ModalFx> modal;
 		const auto got_modal = render(modal.fx, 3, {{ModalFx::kPitch, 50.f}}, {{ModalFx::kPitch, 57.f}}, 1);
 		HandModal hand_modal;
-		const auto want_modal = by_hand(hand_modal, 3, 50.f, 57.f, 1);
+		const auto want_modal = modal_glide_by_hand(hand_modal, 3, 1, 57.f, 0.5f);
 		const Glide gm = compare_glide(got_modal[0], want_modal[0]);
 		expect(g.peak).to_be_greater_than(1e-3f);
 		expect(gm.peak).to_be_greater_than(1e-3f);
@@ -458,7 +480,7 @@ describe fx_kinds("the slot kinds", ${
 		expect(gm.edge).to_be_less_than(gm.reference_edge + 1e-3f);
 	});
 
-	it("glides a knob change across the next block in 16-sample runs, string and modal", _ {
+	it("glides a knob change across the next block: the string in 16-sample runs, the modal bank by its ramped terms", _ {
 		Running<StringFx> string;
 		const auto got = render(string.fx, 3, {{StringFx::kPitch, 50.f}}, {{StringFx::kBrightness, 0.9f}}, 1);
 		HandString hand_string;
@@ -469,7 +491,7 @@ describe fx_kinds("the slot kinds", ${
 		Running<ModalFx> modal;
 		const auto got_modal = render(modal.fx, 3, {{ModalFx::kPitch, 50.f}}, {{ModalFx::kDamping, 0.9f}}, 1);
 		HandModal hand_modal;
-		const auto want_modal = knob_by_hand(hand_modal, 3, &HandModal::damping, 0.5f, 0.9f, 1);
+		const auto want_modal = modal_glide_by_hand(hand_modal, 3, 1, 50.f, 0.9f);
 		const Glide gm = compare_glide(got_modal[0], want_modal[0]);
 		expect(gm.peak).to_be_greater_than(1e-3f);
 		expect(gm.worst).to_be_less_than(1e-6f);
