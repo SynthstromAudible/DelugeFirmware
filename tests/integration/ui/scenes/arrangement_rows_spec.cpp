@@ -29,6 +29,7 @@
 #include "cppspec.hpp"
 
 #include <cstdint>
+#include <format>
 #include <optional>
 #include <string>
 #include <vector>
@@ -213,6 +214,24 @@ describe arrangement_rows("scenes/arranger ArrangementRows and ArrangementScroll
 			expect(tracks[i].recording).to_be_false();
 			expect(tracks[i].input_learned).to_be_false();
 		}
+	});
+
+	it("answers a track's status alone as its listing does, and none for a track the song does not hold", _ {
+		ArrangedSong song;
+		song.outputs[1]->setMutedInArrangement(true);
+		song.outputs[2]->setSoloingInArrangement(true);
+		song.outputs[3]->recordingInArrangement = true;
+		for (std::size_t i = 0; i < 5; ++i) {
+			const std::optional<bind::ArrangementTrackStatus> status =
+			    shell_host::arrangement_rows().track_status(song.track(i));
+			const auto text = [](bool muted, bool soloing, bool recording) {
+				return std::format("muted {} soloing {} recording {}", muted, soloing, recording);
+			};
+			expect(status ? text(status->muted, status->soloing, status->recording) : std::string{"none"})
+			    .to_equal(text(i == 1, i == 2, i == 3));
+		}
+		song.outputs[3]->recordingInArrangement = false;
+		expect(shell_host::arrangement_rows().track_status(deluge::project::TrackId{0xFFFF}).has_value()).to_equal(false);
 	});
 
 	it("lists a track's instances as the model holds them, each with its clip's kind, section and loop", _ {

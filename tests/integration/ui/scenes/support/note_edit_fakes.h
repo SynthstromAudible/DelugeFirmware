@@ -19,6 +19,7 @@
 #include "ui/scenes/bind/ports/note_writes.h"
 #include "ui/scenes/bind/ports/track_audition.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <expected>
@@ -272,6 +273,13 @@ struct FakeArrangementRows final : bind::ArrangementRows {
 	bool vu = false;
 
 	[[nodiscard]] std::vector<bind::ArrangementTrack> tracks() const override { return track_list; }
+	[[nodiscard]] std::optional<bind::ArrangementTrackStatus> track_status(project::TrackId track) const override {
+		const auto it = std::ranges::find(track_list, track, &bind::ArrangementTrack::track);
+		if (it == track_list.end()) {
+			return std::nullopt;
+		}
+		return bind::ArrangementTrackStatus{.muted = it->muted, .soloing = it->soloing, .recording = it->recording};
+	}
 	[[nodiscard]] std::vector<bind::ArrangementInstance> instances(project::TrackId track, int32_t from,
 	                                                               int32_t to) const override {
 		std::vector<bind::ArrangementInstance> list;

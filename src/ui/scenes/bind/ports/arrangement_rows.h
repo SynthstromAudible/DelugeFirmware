@@ -36,6 +36,14 @@ struct ArrangementTrack {
 	bool operator==(const ArrangementTrack&) const = default;
 };
 
+/// @brief A track's arrangement status alone, as its row's tick square reads it.
+struct ArrangementTrackStatus {
+	bool muted = false;     ///< muted in the arrangement
+	bool soloing = false;   ///< soloing in the arrangement
+	bool recording = false; ///< recording into the arrangement now
+	bool operator==(const ArrangementTrackStatus&) const = default;
+};
+
 /// @brief What an instance plays.
 enum class InstanceClip : uint8_t {
 	EMPTY,            ///< no clip: an instance made from a section clip before its pad is released
@@ -71,6 +79,8 @@ public:
 	virtual ~ArrangementRows() = default;
 	/// @brief The song's tracks, in its order.
 	[[nodiscard]] virtual std::vector<ArrangementTrack> tracks() const = 0;
+	/// @brief @p track's arrangement status, read without its names; none for a track the song does not hold.
+	[[nodiscard]] virtual std::optional<ArrangementTrackStatus> track_status(project::TrackId track) const = 0;
 	/// @brief @p track's instances overlapping [@p from, @p to), by position. A recording instance reaches the play
 	///        position while the arrangement plays.
 	[[nodiscard]] virtual std::vector<ArrangementInstance> instances(project::TrackId track, int32_t from,

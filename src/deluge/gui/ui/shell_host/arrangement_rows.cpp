@@ -124,6 +124,16 @@ public:
 		return list;
 	}
 
+	[[nodiscard]] std::optional<bind::ArrangementTrackStatus> track_status(project::TrackId track) const override {
+		const ::Output* const output = output_for(track);
+		if (output == nullptr) {
+			return std::nullopt;
+		}
+		return bind::ArrangementTrackStatus{.muted = output->mutedInArrangementMode,
+		                                    .soloing = output->soloingInArrangementMode,
+		                                    .recording = output->recordingInArrangement};
+	}
+
 	[[nodiscard]] std::vector<bind::ArrangementInstance> instances(project::TrackId track, int32_t from,
 	                                                               int32_t to) const override {
 		std::vector<bind::ArrangementInstance> list;

@@ -187,19 +187,17 @@ std::array<widgets::grid::TickSquare, kRows> ArrangerScene::present_ticks() cons
 	if (r == nullptr) {
 		return ticks;
 	}
-	// Fetched afresh: the root view's graphics routine asks between the shell's ticks.
-	const std::vector<bind::ArrangementTrack> tracks = r->tracks();
+	// Read afresh, the status alone: the root view's graphics routine asks between the shell's ticks, every frame.
 	std::array<bool, kRows> soloing{};
 	for (uint8_t y = 0; y < kRows; ++y) {
-		const auto track =
-		    rows_[y] ? std::ranges::find(tracks, *rows_[y], &bind::ArrangementTrack::track) : tracks.end();
-		if (track == tracks.end()) {
+		const std::optional<bind::ArrangementTrackStatus> status = rows_[y] ? r->track_status(*rows_[y]) : std::nullopt;
+		if (!status) {
 			continue;
 		}
-		soloing[y] = track->soloing;
-		ticks[y].colour = track->recording ? widgets::grid::TickColour::Red
-		                  : track->muted   ? widgets::grid::TickColour::Muted
-		                                   : widgets::grid::TickColour::Normal;
+		soloing[y] = status->soloing;
+		ticks[y].colour = status->recording ? widgets::grid::TickColour::Red
+		                  : status->muted   ? widgets::grid::TickColour::Muted
+		                                    : widgets::grid::TickColour::Normal;
 	}
 	const std::optional<int32_t> play = r->play_position();
 	const bool counting_in =
