@@ -876,11 +876,6 @@ std::vector<MainFix> main_fixes() {
 	            .legacy = "216/288/100/20/0/0",
 	            .live = "216/264/100/20/0/0",
 	            .field = "pads"},
-	    // A quantize turn that moves no note opens no step; main opens one (empty), which BACK then takes.
-	    MainFix{.name = "walk 5 scale_synth",
-	            .step = 191,
-	            .legacy = std::format("undo=3 last={}", static_cast<int32_t>(ActionType::NOTE_NUDGE)),
-	            .live = std::format("undo=2 last={}", static_cast<int32_t>(ActionType::NOTE_EDIT))},
 	    // An X-held press in the note editor of a wrap-editing clip that changes no length opens no step; main opens
 	    // one. The run then also differs in the length a held note keeps.
 	    MainFix{.name = "walk 6 wrap_edit",

@@ -5615,6 +5615,10 @@ void InstrumentClipView::commandQuantizeNotes(int8_t offset, NudgeMode nudgeMode
 	    open != nullptr && open->type == ActionType::NOTE_NUDGE && open->openForAdditions) {
 		deluge::edits::restore_runs_except(ctx, *open, rows);
 	}
+	if (rows.empty()) {
+		// A turn that reaches no notes still files its step, empty, which BACK then takes
+		(void)actionLogger.getNewAction(ActionType::NOTE_NUDGE, ActionAddition::ALLOWED);
+	}
 	const uint32_t seed = static_cast<uint32_t>(deluge::synth_noise.next()); // one per turn, shared by its rows
 	for (const deluge::project::NoteRowAddress& row : rows) {
 		deluge::edits::QuantizeRow edit{row, squareSize, quantizeAmount, seed};
