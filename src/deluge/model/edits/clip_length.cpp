@@ -99,6 +99,9 @@ std::expected<Inverse, Error> ClipLengthState::apply(Context& ctx) {
 		}
 	}
 	Inverse before = of(*clip, length_, marker_ ? std::optional{marker_->which} : std::nullopt);
+	if (before) {
+		static_cast<ClipLengthState&>(*before).merges_ = merges_; // its redo merges as it did
+	}
 	if (marker_ && clip->type == ClipType::AUDIO) {
 		auto& audio = static_cast<::AudioClip&>(*clip);
 		if (marker_->which == AudioMarker::Which::START) {

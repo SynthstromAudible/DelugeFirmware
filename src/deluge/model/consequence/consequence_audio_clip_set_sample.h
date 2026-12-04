@@ -18,13 +18,23 @@
 #pragma once
 
 #include "model/consequence/consequence.h"
+#include <cstdint>
 #include <string>
+#include <utility>
 
 class AudioClip;
 
 class ConsequenceAudioClipSetSample final : public Consequence {
 public:
 	ConsequenceAudioClipSetSample(AudioClip* newClip);
+	/// @brief The record of @p newClip's sample as it was before a take the render finished.
+	/// @param newClip  The clip.
+	/// @param filePath Its sample's file path then, or empty.
+	/// @param name     Its name then.
+	/// @param endPos   Its sample's end then, in samples.
+	ConsequenceAudioClipSetSample(AudioClip* newClip, std::string filePath, std::string name, uint64_t endPos)
+	    : clip(newClip), filePathToRevertTo(std::move(filePath)), nameToRevertTo(std::move(name)),
+	      endPosToRevertTo(endPos) {}
 	Error revert(TimeType time, ModelStack* modelStack) override;
 	/// @return Its own bytes and its two strings' heap storage.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override {

@@ -109,6 +109,11 @@ template <std::derived_from<ReversibleEdit> T, class... Args>
 /// @return The inverse in @p step that edits keyed @p key and scoped @p scope merge into (a run's oldest), or null.
 [[nodiscard]] ReversibleEdit* run_in_step(const Action& step, MergeKey key, uint64_t scope);
 
+/// @brief Records @p inverse, of a change already made (the render's, at the commit), into @p step as an Edit's is:
+///        merged into its run when its key and scope match one there, else added. An empty inverse, or no room,
+///        breaks the history.
+void record_inverse(Action& step, Inverse inverse);
+
 /// @brief The undo step a gesture's edit records into: what ActionLogger::getNewAction() is asked for.
 struct StepOpening {
 	ActionType type;         ///< The step's type.

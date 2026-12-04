@@ -37,6 +37,7 @@
 #include "memory/heaps.h"
 #include "model/action/action_logger.h"
 #include "model/channel/instance_copy.h"
+#include "model/channel/recording_changes.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
@@ -323,6 +324,7 @@ Song::~Song() {
 	live.unlisted_clips.let_go_all(*this);           // nor any clip under its id
 	deluge::channel::free_pending_made_clips(*this); // nor a take's clip the render made since the last commit
 	deluge::channel::forget_recording_starts();      // nor a recording begun whose undo it will not hold
+	deluge::channel::forget_all_recording_changes(); // nor what a take changed
 	deluge::channel::forget_dropped_clips();         // nor a discard of a clip it frees with itself
 	if (currentSong == this || anySoundRegistered(live.media.first_output)
 	    || anySoundRegistered(live.media.first_hibernating_instrument)) {

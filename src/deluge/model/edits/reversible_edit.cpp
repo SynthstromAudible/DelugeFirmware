@@ -39,6 +39,38 @@ ReversibleEdit* run_in_step(const Action& step, MergeKey key, uint64_t scope) {
 
 namespace {
 
+/// Adds @p inverse to @p step as a record of its own; an empty one, or no room, breaks the history.
+void add_inverse(Action& step, Inverse inverse) {
+	if (!inverse) {
+		actionLogger.note_record_failed();
+		return;
+	}
+	ConsequenceRecord record = make_consequence<ConsequenceEdit>(std::move(inverse));
+	if (!record) {
+		actionLogger.note_record_failed();
+		return;
+	}
+	step.add_consequence(std::move(record));
+}
+
+} // namespace
+
+void record_inverse(Action& step, Inverse inverse) {
+	if (inverse) {
+		if (const std::optional<MergeKey> key = inverse->merge_key()) {
+			if (ReversibleEdit* target = merge_target(step, *key, inverse->merge_scope())) {
+				if (!target->absorb(*inverse)) {
+					actionLogger.note_record_failed();
+				}
+				return;
+			}
+		}
+	}
+	add_inverse(step, std::move(inverse));
+}
+
+namespace {
+
 /// @return Whether @p step holds no Edit's inverse but @p only.
 bool holds_only(const Action& step, const ReversibleEdit* only) {
 	for (Consequence* consequence = step.firstConsequence; consequence != nullptr; consequence = consequence->next) {
@@ -86,16 +118,7 @@ Error apply_and_record(Context& ctx, ReversibleEdit& edit, Action* step, bool ma
 			return Error::NONE;
 		}
 	}
-	if (!*inverse) {
-		actionLogger.note_record_failed();
-		return Error::NONE;
-	}
-	ConsequenceRecord record = make_consequence<ConsequenceEdit>(std::move(*inverse));
-	if (!record) {
-		actionLogger.note_record_failed();
-		return Error::NONE;
-	}
-	step->add_consequence(std::move(record));
+	add_inverse(*step, std::move(*inverse));
 	return Error::NONE;
 }
 

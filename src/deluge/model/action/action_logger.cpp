@@ -31,6 +31,7 @@
 #include "model/action/action.h"
 #include "model/action/action_clip_state.h"
 #include "model/channel/instance_copy.h"
+#include "model/channel/recording_changes.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
@@ -889,6 +890,11 @@ void ActionLogger::undo() {
 		deluge::channel::commit_instance_copies(*currentSong);
 	}
 
+	// What the render changed in a take is recorded first, so the revert below undoes it with the take
+	if (currentSong != nullptr) {
+		deluge::modulation::commit_take(*currentSong);
+	}
+
 	// Ok, do the actual undo.
 	if (revert(BEFORE)) {
 displayUndoMessage:
@@ -901,6 +907,10 @@ displayUndoMessage:
 }
 
 void ActionLogger::redo() {
+	if (currentSong != nullptr) {
+		// A change the render made since is recorded first: like any new step, it ends what there was to redo
+		deluge::modulation::commit_take(*currentSong);
+	}
 	if (revert(AFTER)) {
 #ifdef redoLedX
 		indicator_leds::indicateAlertOnLed(redoLedX, redoLedY);
@@ -924,17 +934,19 @@ bool ActionLogger::allowedToDoReversion() {
 
 void ActionLogger::notifyClipRecordingAborted(Clip* clip) {
 	deluge::channel::forget_recording_start(*clip); // its start, not yet recorded, has nothing to undo
+	deluge::channel::forget_recording_changes(deluge::project::ClipId{clip->id()}); // nor what it changed since
 
-	// If there's an Action which only recorded the beginning of this Clip recording, we don't want it anymore.
+	drop_step_of_start_only(deluge::project::ClipId{clip->id()});
+}
+
+void ActionLogger::drop_step_of_start_only(deluge::project::ClipId clip) {
 	if (firstAction[BEFORE] && firstAction[BEFORE]->type == ActionType::RECORD) {
 		Consequence* firstConsequence = firstAction[BEFORE]->firstConsequence;
 		// A RECORD Action can have no Consequences (e.g. one just made for an unfinished auto-overdub)
 		if (firstConsequence && !firstConsequence->next
-		    && firstConsequence->type == Consequence::CLIP_BEGIN_LINEAR_RECORD) {
-			if (static_cast<ConsequenceClipBeginLinearRecord*>(firstConsequence)->clip()
-			    == deluge::project::ClipId{clip->id()}) {
-				deleteLastAction();
-			}
+		    && firstConsequence->type == Consequence::CLIP_BEGIN_LINEAR_RECORD
+		    && static_cast<ConsequenceClipBeginLinearRecord*>(firstConsequence)->clip() == clip) {
+			deleteLastAction();
 		}
 	}
 }

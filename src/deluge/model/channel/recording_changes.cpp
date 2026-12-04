@@ -1,0 +1,307 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+#include "model/channel/recording_changes.h"
+
+#include "libdeluge/system.h"
+#include "memory/heaps.h"
+#include "model/action/action.h"
+#include "model/action/action_logger.h"
+#include "model/clip/audio_clip.h"
+#include "model/clip/instrument_clip.h"
+#include "model/consequence/consequence_audio_clip_set_sample.h"
+#include "model/edits/clip_length.h"
+#include "model/edits/record_note.h"
+#include "model/edits/reversible_edit.h"
+#include "model/model_stack.h"
+#include "model/note/note_row.h"
+#include "model/project_bridge/row_stack.h"
+#include "model/song/song.h"
+#include "playback/playback_handler.h"
+#include "project/song.h"
+#include "util/exceptions.h"
+
+#include <algorithm>
+#include <atomic>
+#include <cstring>
+#include <optional>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace deluge::channel {
+namespace {
+
+/// The noted changes: written by the render or the interaction tier, emptied by the drain, with the render held off.
+std::array<RecordingChange, kRecordingChanges> g_changes{};
+std::atomic<uint8_t> g_changes_count{0};
+/// The audio takes' records before, which AUDIO_TAKE_FINISHED changes name by entry.
+std::array<AudioTakeBefore, kAudioTakes> g_audio_takes{};
+std::atomic<uint8_t> g_audio_takes_count{0};
+/// A change was lost to a full table (or an audio take's state did not fit): the history breaks at the drain.
+std::atomic<bool> g_changes_overflowed{false};
+
+/// Holds the render off while the interaction tier writes the table the render also writes.
+class TableWrite {
+public:
+	TableWrite() {
+		if (!memory::onRenderTier()) {
+			section_.emplace();
+		}
+	}
+
+private:
+	std::optional<AudioExcludedSection> section_;
+};
+
+/// @return Whether @p text fits @p buffer with its terminator, copied there if so.
+bool copy_bounded(std::array<char, kFilenameBufferSize>& buffer, std::string_view text) {
+	if (text.size() >= buffer.size()) {
+		return false;
+	}
+	std::ranges::copy(text, buffer.begin());
+	buffer[text.size()] = '\0';
+	return true;
+}
+
+/// @return The room for @p kind: a note waiting for its row may use the room kept for it.
+std::size_t room_for(RecordingChange::Kind kind) {
+	return kind == RecordingChange::Kind::NOTE_DEFERRED ? kRecordingChanges : kRecordingChanges - kDeferredNoteRoom;
+}
+
+/// The undo step the drain records into: opened once per run of changes, and again after a step ends.
+class DrainStep {
+public:
+	/// @return The take's RECORD step, or null: none opened (a menu up) breaks the history once.
+	Action* get() {
+		if (!asked_) {
+			asked_ = true;
+			step_ = actionLogger.getNewAction(ActionType::RECORD, ActionAddition::ALLOWED);
+			if (step_ == nullptr) {
+				actionLogger.note_record_failed();
+			}
+		}
+		return step_;
+	}
+	/// @brief The take's step ends here: the next change asks for another.
+	void end() {
+		actionLogger.closeAction(ActionType::RECORD);
+		asked_ = false;
+		step_ = nullptr;
+	}
+
+private:
+	bool asked_ = false;
+	Action* step_ = nullptr;
+};
+
+/// Records one entry of a take's notes on @p row into @p step.
+void record_entry(Action& step, project::NoteRowAddress row, edits::RecordedNotes::Entry entry) {
+	try {
+		std::vector<edits::RecordedNotes::Entry> entries{entry};
+		edits::record_inverse(step, edits::make_inverse<edits::RecordedNotes>(row, std::move(entries)));
+	} catch (const deluge::exception&) {
+		actionLogger.note_record_failed(); // no room for the entry
+	}
+}
+
+/// Makes @p change's row in its clip and adds its note there; records the add into @p steps when it is undone with
+/// the take.
+void make_deferred_note(::Song& song, ::Clip& clip, const RecordingChange& change, DrainStep& steps) {
+	if (clip.type != ClipType::INSTRUMENT) {
+		return;
+	}
+	auto& instrument_clip = static_cast<::InstrumentClip&>(clip);
+	NoteRow* row = instrument_clip.getNoteRowForYNote(change.y);
+	if (row == nullptr) {
+		row = instrument_clip.create_note_row_for_pitch(change.y); // unrecorded: undo keeps a row a note made
+	}
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithNoteRow* with_row =
+	    row != nullptr ? bridge::row_stack_of(memory, song, instrument_clip, *row) : nullptr;
+	if (with_row == nullptr) {
+		actionLogger.note_record_failed(); // no room for the row: the note is lost
+		return;
+	}
+	Note note = change.after;
+	if (change.row_defaults) {
+		note.probability = row->getDefaultProbability();
+		note.iterance = row->getDefaultIterance();
+		note.fill = row->getDefaultFill(with_row);
+	}
+	if (row->attemptNoteAdd(note.pos, note.length, note.velocity, note.probability, note.iterance, note.fill, with_row,
+	                        nullptr)
+	    == 0) {
+		return; // a note is there already
+	}
+	if (!change.still_active) {
+		row->ignoreNoteOnsBefore_ = 1; // it sounded when struck: the row's first pass does not play it again
+	}
+	const std::optional<project::NoteRowId> row_id = row->row_id();
+	if (!change.record || change.arrangement || !row_id) {
+		return;
+	}
+	Action* step = steps.get();
+	const int32_t index = row->notes.firstAtOrAfter(note.pos);
+	if (step != nullptr && index < std::ssize(row->notes)) {
+		record_entry(*step, project::NoteRowAddress{.clip = change.clip, .row = *row_id},
+		             {.kind = edits::RecordedNotes::Entry::Kind::ADDED, .after = row->notes[index]});
+	}
+}
+
+/// Records @p change's inverse into @p steps, or makes what it waited for.
+void record_change(::Song& song, const RecordingChange& change, DrainStep& steps,
+                   const std::array<AudioTakeBefore, kAudioTakes>& audio_takes) {
+	using Kind = RecordingChange::Kind;
+	if (change.kind == Kind::TAKE_STEP_ENDED) {
+		steps.end();
+		return;
+	}
+	::Clip* clip = song.clipForId(std::to_underlying(change.clip));
+	if (clip == nullptr) {
+		return; // its take went, and its undo with it
+	}
+	if (change.kind == Kind::NOTE_DEFERRED) {
+		make_deferred_note(song, *clip, change, steps);
+		return;
+	}
+	if (change.kind == Kind::TAKE_ABORTED) {
+		actionLogger.drop_step_of_start_only(change.clip);
+		return;
+	}
+	if (change.arrangement) {
+		return; // the arrangement's takes record no undo
+	}
+	Action* step = steps.get();
+	if (step == nullptr) {
+		return;
+	}
+	const project::NoteRowAddress row{.clip = change.clip, .row = change.row};
+	using Entry = edits::RecordedNotes::Entry;
+	switch (change.kind) {
+	case Kind::CLIP_EXTENDED:
+		// It does not merge: a stop after it in the step restores its rows after the newer notes are undone
+		edits::record_inverse(*step, edits::make_inverse<edits::ClipLengthState>(
+		                                 change.clip, change.old_length, std::nullopt,
+		                                 std::vector<edits::ClipLengthState::Row>{}, /*merges=*/false));
+		break;
+	case Kind::NOTE_LENGTHENED:
+		record_entry(*step, row, {.kind = Entry::Kind::CHANGED, .before = change.before, .after = change.after});
+		break;
+	case Kind::NOTE_MOVED_OUT:
+		record_entry(*step, row, {.kind = Entry::Kind::REMOVED, .before = change.before});
+		break;
+	case Kind::NOTE_ADDED:
+		record_entry(*step, row, {.kind = Entry::Kind::ADDED, .after = change.after});
+		break;
+	case Kind::AUDIO_TAKE_FINISHED: {
+		const AudioTakeBefore& before = audio_takes[change.audio_take];
+		ConsequenceRecord record = make_consequence<ConsequenceAudioClipSetSample>(
+		    static_cast<::AudioClip*>(clip), before.path.data(), before.name.data(), before.end_pos);
+		if (record) {
+			step->add_consequence(std::move(record));
+		}
+		else {
+			actionLogger.note_record_failed();
+		}
+		break;
+	}
+	default:
+		break;
+	}
+}
+
+} // namespace
+
+std::optional<AudioTakeBefore> AudioTakeBefore::of(const AudioClip& clip) {
+	AudioTakeBefore before{.end_pos = clip.sampleHolder.endPos};
+	if (!copy_bounded(before.path, clip.sampleHolder.filePath.c_str()) || !copy_bounded(before.name, clip.name)) {
+		return std::nullopt;
+	}
+	return before;
+}
+
+void note_recording_change(RecordingChange change) {
+	change.arrangement = playbackHandler.recording == RecordingMode::ARRANGEMENT;
+	TableWrite write;
+	const uint8_t count = g_changes_count.load(std::memory_order_relaxed);
+	if (count >= room_for(change.kind)) {
+		g_changes_overflowed.store(true, std::memory_order_relaxed);
+		return;
+	}
+	g_changes[count] = change;
+	g_changes_count.store(count + 1, std::memory_order_release);
+}
+
+void note_audio_take_finished(const AudioClip& clip) {
+	const std::optional<AudioTakeBefore> before = AudioTakeBefore::of(clip);
+	uint8_t entry = 0;
+	{
+		TableWrite write;
+		entry = g_audio_takes_count.load(std::memory_order_relaxed);
+		if (!before || entry == kAudioTakes) {
+			g_changes_overflowed.store(true, std::memory_order_relaxed);
+			return;
+		}
+		g_audio_takes[entry] = *before;
+		g_audio_takes_count.store(entry + 1, std::memory_order_release);
+	}
+	note_recording_change(
+	    {.kind = RecordingChange::Kind::AUDIO_TAKE_FINISHED, .clip = project::ClipId{clip.id()}, .audio_take = entry});
+}
+
+void record_recording_changes(::Song& song) {
+	if (g_changes_count.load(std::memory_order_acquire) == 0 && !g_changes_overflowed.load(std::memory_order_relaxed)) {
+		return;
+	}
+	std::array<RecordingChange, kRecordingChanges> changes{};
+	std::array<AudioTakeBefore, kAudioTakes> audio_takes{};
+	uint8_t count = 0;
+	bool overflowed = false;
+	{
+		AudioExcludedSection section;
+		count = g_changes_count.load(std::memory_order_relaxed);
+		std::copy_n(g_changes.begin(), count, changes.begin());
+		std::copy_n(g_audio_takes.begin(), g_audio_takes_count.load(std::memory_order_relaxed), audio_takes.begin());
+		g_changes_count.store(0, std::memory_order_release);
+		g_audio_takes_count.store(0, std::memory_order_release);
+		overflowed = g_changes_overflowed.exchange(false, std::memory_order_relaxed);
+	}
+	if (overflowed) {
+		actionLogger.note_record_failed();
+	}
+	DrainStep steps;
+	for (uint8_t i = 0; i < count; i++) {
+		record_change(song, changes[i], steps, audio_takes);
+	}
+}
+
+void forget_recording_changes(project::ClipId clip) {
+	TableWrite write;
+	const uint8_t count = g_changes_count.load(std::memory_order_relaxed);
+	const auto kept = std::remove_if(g_changes.begin(), g_changes.begin() + count,
+	                                 [clip](const RecordingChange& change) { return change.clip == clip; });
+	g_changes_count.store(static_cast<uint8_t>(kept - g_changes.begin()), std::memory_order_release);
+}
+
+void forget_all_recording_changes() {
+	TableWrite write;
+	g_changes_count.store(0, std::memory_order_release);
+	g_audio_takes_count.store(0, std::memory_order_release);
+	g_changes_overflowed.store(false, std::memory_order_relaxed);
+}
+
+} // namespace deluge::channel

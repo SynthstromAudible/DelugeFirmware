@@ -95,6 +95,7 @@
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
+#include "modulation/automation/record_events.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_node.h"
 #include "modulation/params/param_set.h"
@@ -4426,6 +4427,9 @@ void InstrumentClipView::scrollVertical_potentiallySwitchOnAuditionedNotes(
 
 			// Otherwise, switch its audition back on
 			else {
+				if (playbackHandler.shouldRecordNotesNow() && currentClipIsActive) {
+					deluge::modulation::commit_take(*currentSong); // what the render changed, before a row is found
+				}
 				// Check NoteRow exists, incase we've got a Kit
 				ModelStackWithNoteRow* modelStackWithNoteRow = clip->getNoteRowOnScreen(yDisplay, modelStack);
 
@@ -4959,6 +4963,9 @@ void InstrumentClipView::setSelectedDrum(Drum* drum, bool shouldRedrawStuff, Kit
 }
 
 ActionResult InstrumentClipView::auditionPadAction(int32_t velocity, int32_t yDisplay, bool shiftButtonDown) {
+	if (playbackHandler.shouldRecordNotesNow()) {
+		deluge::modulation::commit_take(*currentSong); // what the render changed in the take, before a row is found
+	}
 	exitUIMode(UI_MODE_DRAGGING_KIT_NOTEROW);
 	if (note_edit::row_edited() && !velocity) {
 		actionLogger.closeAction(ActionType::NOTE_NUDGE);

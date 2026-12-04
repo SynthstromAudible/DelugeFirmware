@@ -19,6 +19,7 @@
 
 #include "definitions_cxx.hpp"
 #include "model/action/action.h"
+#include "project/topology/ids.h"
 #include <cstddef>
 #include <cstdint>
 
@@ -87,6 +88,9 @@ public:
 	void redo();
 	bool allowedToDoReversion();
 	void notifyClipRecordingAborted(Clip* clip);
+	/// @brief [interaction] Deletes the newest step when it is a RECORD step holding only @p clip's recording start:
+	///        its take was aborted, so the step has nothing to undo.
+	void drop_step_of_start_only(deluge::project::ClipId clip);
 
 	Action* firstAction[2]{};
 	/// @brief How many undos and redos have been applied: what a view that keeps its own state beside the song's (the

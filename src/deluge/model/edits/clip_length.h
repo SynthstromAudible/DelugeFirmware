@@ -53,15 +53,20 @@ public:
 	/// @param length Its length.
 	/// @param marker Its marker, when it had one moved.
 	/// @param rows   The rows' state, taken.
-	ClipLengthState(project::ClipId clip, uint32_t length, std::optional<AudioMarker> marker, std::vector<Row>&& rows)
-	    : clip_(clip), length_(length), marker_(marker), rows_(std::move(rows)) {}
+	/// @param merges Whether a later length change of the clip in the step merges into this state. A take's extend
+	///               does not: an instant stop after it would put its trimmed rows back at the extend's older place.
+	ClipLengthState(project::ClipId clip, uint32_t length, std::optional<AudioMarker> marker, std::vector<Row>&& rows,
+	                bool merges = true)
+	    : clip_(clip), length_(length), marker_(marker), rows_(std::move(rows)), merges_(merges) {}
 
 	/// @return The state before, as ClipLengthState; Error::BUG for a gone clip or a row that cannot be had.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
 	/// @return Its own bytes and its rows' notes.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override;
-	/// @return CLIP_LENGTH: a run of one clip's turns keeps the oldest state.
-	[[nodiscard]] std::optional<MergeKey> merge_key() const noexcept override { return MergeKey::CLIP_LENGTH; }
+	/// @return CLIP_LENGTH: a run of one clip's turns keeps the oldest state; none for a state that does not merge.
+	[[nodiscard]] std::optional<MergeKey> merge_key() const noexcept override {
+		return merges_ ? std::optional{MergeKey::CLIP_LENGTH} : std::nullopt;
+	}
 	/// @return The clip's scope.
 	[[nodiscard]] uint64_t merge_scope() const noexcept override;
 	/// @brief Holds @p row's state too, unless it holds that row already.
@@ -75,6 +80,7 @@ private:
 	uint32_t length_;
 	std::optional<AudioMarker> marker_;
 	std::vector<Row> rows_;
+	bool merges_;
 };
 
 /// @brief A clip's length set: a shortening trims its rows (their notes and automation) and resets a row's own length
