@@ -23,6 +23,7 @@
 #include "hid/led/pad_leds.h"
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
+#include "model/instrument/non_audio_instrument.h"
 #include "processing/stem_export/stem_export.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/views/oled/session_main.h"
@@ -83,6 +84,13 @@ constexpr int kLedgerLastTouched = 25;
 constexpr int kLedgerWalk = 0; ///< a walk pins no one row
 /// @}
 
+/// @brief Two pads of one column whose colours trade places.
+struct PadSwap {
+	uint8_t x = 0;
+	uint8_t y_a = 0;
+	uint8_t y_b = 0;
+};
+
 /// @brief A fixed quirk's mark on a case's frozen frames: in frames [@p from, @p to) of one run, the model's @p was
 ///        reads @p now on the scene's side, and with @p pads_from (@p oled_from) the pads (the screen) are that
 ///        frame's, as for a redraw legacy's rig frames show a frame later than the scene's. The scene is checked
@@ -98,8 +106,9 @@ struct Fix {
 	std::string was{};
 	std::string now{};
 	std::optional<size_t> pads_from{};
-	std::optional<size_t> oled_from{};   ///< the screen is that frame's
-	std::optional<std::string> popups{}; ///< the popups the frames hold instead
+	std::optional<size_t> oled_from{};     ///< the screen is that frame's
+	std::optional<std::string> popups{};   ///< the popups the frames hold instead
+	std::optional<PadSwap> pads_swapped{}; ///< a held pad the scene lights on another row
 };
 
 /// @brief A case, the song it plays on and the completeness-ledger row it pins; pending on the scene side until that
@@ -381,6 +390,11 @@ std::vector<LedgerCase> cases() {
 	// A two-detent turn moves the held MIDI track one place and scrolls the rows two, so the audio track below shows
 	// on the held row; SELECT then steps that track, as main does.
 	add("move_track_fast_turn", G::TRACKS, 86, Steps{}.down(kAudition, 2).turn(kY, 2).turn(kSel, 1).up(kAudition, 2));
+	// The hold keeps the MIDI track, lit on the row it moved to; SELECT steps it, where legacy's steps the audio track
+	// the held row shows (the frames past the turn are legacy's alone).
+	out.back().fixes = {{.q = "QA10", .from = 2, .to = 3, .pads_swapped = PadSwap{kAudition, 1, 2}},
+	                    {.q = "QA10", .playing = true, .from = 2, .to = 3, .pads_swapped = PadSwap{kAudition, 1, 2}}};
+	out.back().until = 2;
 	add("row_scroll", G::TRACKS, 87, Steps{}.turn(kY, 1).turn(kY, 1).turn(kY, -3).turn(kY, -8));
 
 	// Status pads: mute, solo, the arming view.
@@ -820,13 +834,23 @@ std::vector<LedgerCase> walks() {
 	out[8].fixes = {{.q = "rig frame", .from = 163, .to = 164, .oled_from = 164},
 	                {.q = "rig frame", .playing = true, .from = 163, .to = 164, .oled_from = 164}};
 	out[8].until = 164;
-	// Seed 8: the kit, last touched at the second place, takes the third when a vertical turn with the MIDI track's
-	// audition held moves that track above it: the last touched track is the kit still.
-	const auto kit_moved = [](bool playing) {
-		return Fix{
-		    .q = "QA9", .playing = playing, .from = 190, .to = 209, .was = "last=1/4224/255", .now = "last=2/4224/255"};
+	// Seed 8: a two-detent vertical turn with the MIDI track's audition held moves it one place, above the kit last
+	// touched at the second place, and scrolls the rows two. The last touched track is the kit still, now at the third
+	// place, and the hold keeps the MIDI track, lit on the row it moved to; the steps after act on it, where legacy's
+	// act on the track the held row shows (the frames past the turn are legacy's alone).
+	const auto fast_turn = [](bool playing) {
+		return std::vector<Fix>{
+		    {.q = "QA9",
+		     .playing = playing,
+		     .from = 190,
+		     .to = 191,
+		     .was = "last=1/4224/255",
+		     .now = "last=2/4224/255"},
+		    {.q = "QA10", .playing = playing, .from = 190, .to = 191, .pads_swapped = PadSwap{kAudition, 3, 4}}};
 	};
-	out[7].fixes = {kit_moved(false), kit_moved(true)};
+	out[7].fixes = fast_turn(false);
+	std::ranges::copy(fast_turn(true), std::back_inserter(out[7].fixes));
+	out[7].until = 190;
 	return out;
 }
 
@@ -1016,6 +1040,10 @@ std::expected<std::vector<diff::Frame>, std::string> fixed(const LedgerCase& lc,
 			}
 			if (f.popups) {
 				frames[i].popups = *f.popups;
+			}
+			if (f.pads_swapped) {
+				const PadSwap& w = *f.pads_swapped;
+				std::swap(frames[i].pads[w.y_a][w.x], frames[i].pads[w.y_b][w.x]);
 			}
 			if (f.was.empty()) {
 				continue;
@@ -1362,6 +1390,55 @@ describe arranger_differential("scenes/arranger: the arranger against legacy's f
 		ar::ShimSide::drain();
 		expect("left: " + auditioning()).to_equal(std::string{"left: false"});
 	});
+
+	it("keeps a held track through a vertical turn of several detents: lit on the row it moved to, SELECT stepping it "
+	   "and its pad's release ending its audition",
+	   _ {
+		   for (const bool select : {false, true}) {
+			   ar::Rig rig;
+			   ar::ShimSide scene{rig};
+			   scene.song = ar::SongKind::ARRANGED;
+			   scene.enter();
+			   uint32_t at = diff::kFirstFrameMs;
+			   (void)scene.frame(at);
+			   const auto& arranger = deluge::ui::scenes::arranger::arranger_scene();
+			   auto* const midi = static_cast<NonAudioInstrument*>(currentSong->getOutputFromIndex(2));
+			   Output* const audio = currentSong->getOutputFromIndex(4);
+			   const int32_t channel = midi->getChannel();
+			   const auto hold = [&] {
+				   const auto& held = arranger.held_track();
+				   if (!held) {
+					   return std::string{"none"};
+				   }
+				   const std::optional<uint8_t> row = held->y;
+				   return std::format("{} row {}",
+				                      held->track == deluge::project::TrackId{*midi->id()} ? "midi" : "other",
+				                      row ? static_cast<int>(*row) : -1);
+			   };
+			   scene.feed(diff::Step::pad(kAudition, 2, true), ++at);
+			   (void)scene.frame(++at);
+			   // Two detents: the MIDI track moves one place and the rows scroll two, so the audio track shows on the
+			   // pressed row and the MIDI track on the row below it.
+			   scene.feed(diff::Step::turn(EncoderRole::Vertical, 2), ++at);
+			   (void)scene.frame(++at);
+			   const int32_t scroll = currentSong->persistentView.arrangementYScroll;
+			   expect(std::format("{}; midi on row {}, audio on row {}", hold(),
+			                      currentSong->getOutputIndex(midi) - scroll, currentSong->getOutputIndex(audio) - scroll))
+			       .to_equal(std::string{"midi row 1; midi on row 1, audio on row 2"});
+			   if (select) {
+				   scene.feed(diff::Step::turn(EncoderRole::Select, 1), ++at);
+				   (void)scene.frame(++at);
+				   expect(midi->getChannel()).not_().to_equal(channel);
+			   }
+			   else {
+				   expect(midi->isAnyAuditioningHappening()).to_equal(true);
+			   }
+			   scene.feed(diff::Step::pad(kAudition, 2, false), ++at);
+			   (void)scene.frame(++at);
+			   expect(std::format("{}, auditioning {}", hold(), midi->isAnyAuditioningHappening()))
+			       .to_equal(std::string{"none, auditioning false"});
+		   }
+	   });
 
 	it("carries a track held under the performance view into the arranger, its pad's release there ending it", _ {
 		ar::Rig rig;

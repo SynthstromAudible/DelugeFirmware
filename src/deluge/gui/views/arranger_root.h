@@ -73,8 +73,8 @@ void arrangerOpenAsRoot();
 /// @brief The clip MIDI follow acts on in the arranger: the held instance's, or the held track's first clip; null
 ///        with neither held.
 [[nodiscard]] Clip* arrangerClipForSelection();
-/// @brief The track of the row whose pad is held (an instance's or an audition pad), null with none: its clip decides
-///        whether the CLIP LED blinks for the automation view.
+/// @brief The track of the row whose instance pad is held, or the track held by its audition pad, null with none: its
+///        clip decides whether the CLIP LED blinks for the automation view.
 [[nodiscard]] Output* arrangerHeldRowOutput();
 /// @brief Where the held instance's pad sits, in ticks: the tempo shown and edited while an instance is held alone is
 ///        the tempo there. None with no instance held, or with X held over the hold.

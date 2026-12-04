@@ -382,9 +382,7 @@ void ArrangerScene::refresh_held_track_knobs() {
 	if (mode() != Mode::HOLDING_TRACK || x_enc_mode_ || ports_ == nullptr || ports_->track_audition == nullptr) {
 		return;
 	}
-	if (const std::optional<project::TrackId> track = rows_[held_track_->y]) {
-		ports_->track_audition->point_knobs(*track);
-	}
+	ports_->track_audition->point_knobs(held_track_->track);
 }
 
 void ArrangerScene::exit_sub_mode() {

@@ -115,7 +115,7 @@ public:
 	/// @brief The way into the held instance's clip did not begin (its clip gone before the host could open it): the
 	///        hold ends.
 	void clip_entry_refused();
-	/// @brief The held track's row now plays another clip: the knobs go to the row's track again.
+	/// @brief The held track now plays another clip: the knobs go to the track again.
 	void refresh_held_track_knobs();
 	/// @brief The arrangement slid to @p x_scroll (undo's scroll), when it moves by more than a square.
 	/// @return Whether it slides; otherwise nothing changed.

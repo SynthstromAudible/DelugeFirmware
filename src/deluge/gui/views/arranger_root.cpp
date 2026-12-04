@@ -231,7 +231,7 @@ void held_track_changed(std::optional<deluge::project::TrackId> before) {
 	const std::optional<deluge::project::TrackId> held = held_track_now();
 	if (held && held != before) {
 		currentUIMode = UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION;
-		if (Output* const output = scene_row_output(arranger_scene().held_track()->y)) {
+		if (Output* const output = deluge::gui::shell_host::output_for(*held)) {
 			view.displayOutputName(output);
 		}
 	}
@@ -379,7 +379,7 @@ Output* arrangerHeldRowOutput() {
 	if (scene_holds_instance()) {
 		return scene_row_output(scene.held_instance()->y_pressed);
 	}
-	return scene.held_track() ? scene_row_output(scene.held_track()->y) : nullptr;
+	return scene.held_track() ? deluge::gui::shell_host::output_for(scene.held_track()->track) : nullptr;
 }
 
 std::optional<int32_t> arrangerPressedPos() {

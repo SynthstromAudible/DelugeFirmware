@@ -365,10 +365,11 @@ Result ArrangerScene::vertical_turn(int8_t offset, const UiContext& ctx) {
 	nav.y_scroll += offset;
 	ports_->arrangement_scroll->set_navigation(nav);
 	refresh_rows();
-	// A turn of several detents scrolls past the one place the track moved: the hold then stands for the track on its
-	// row, as main's does.
-	if (held_track_ && rows_[held_track_->y]) {
-		held_track_->track = *rows_[held_track_->y]; // the screen keeps the names it shows
+	// A turn of several detents scrolls past the one place the track moved: the hold keeps the track, lit on the row
+	// it shows on now.
+	if (held_track_) {
+		const auto row = std::ranges::find(rows_, std::optional{held_track_->track});
+		held_track_->y = row != rows_.end() ? std::optional{static_cast<uint8_t>(row - rows_.begin())} : std::nullopt;
 	}
 	return repaint();
 }
