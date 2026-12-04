@@ -255,6 +255,8 @@ public:
 		}
 	}
 	uint32_t getLivePos(ModelStackWithNoteRow const* modelStack);
+	/// @brief Starts @p note late, the play position already inside it (CatchNotes; a runtime follow-up of a place).
+	void attemptLateStartOfNextNoteToPlay(ModelStackWithNoteRow* modelStack, Note* note);
 	bool hasIndependentPlayPos();
 
 	ParamManagerForTimeline paramManager;
@@ -408,7 +410,6 @@ private:
 	void playNextNote(InstrumentClip*, bool, bool noteMightBeConstant = false,
 	                  PendingNoteOnList* pendingNoteOnList = nullptr);
 	void findNextNoteToPlay(uint32_t);
-	void attemptLateStartOfNextNoteToPlay(ModelStackWithNoteRow* modelStack, Note* note);
 	bool check_for_note_still_sounding(ModelStackWithNoteRow* modelStack, SoundInstrument* output);
 	bool noteRowMayMakeSound(bool);
 	void drawTail(int32_t startTail, int32_t endTail, uint8_t squareColour[], bool overwriteExisting,

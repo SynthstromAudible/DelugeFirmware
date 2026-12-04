@@ -13,6 +13,7 @@
 #include "model/edits/row_mute.h"
 #include "model/edits/row_notes.h"
 #include "model/edits/row_state.h"
+#include "model/edits/square.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/row_target.h"
@@ -30,6 +31,7 @@
 #include <cstdint>
 
 using namespace deluge::ui::scenes;
+using deluge::edits::classify_square;
 using deluge::edits::Context;
 using deluge::edits::Inverse;
 using deluge::edits::QuantizeRow;
@@ -40,6 +42,7 @@ using deluge::edits::SetRowNotes;
 using deluge::edits::SetRowParams;
 using deluge::edits::SetRowsNotes;
 using deluge::edits::SetRowState;
+using deluge::edits::SquareKind;
 using deluge::project::NoteRowAddress;
 
 namespace {
@@ -403,6 +406,42 @@ describe note_edits("the note Edits and their inverses", ${
 		const auto result = both.apply(ctx);
 		expect(result.has_value()).to_be_false();
 		expect(rows_at(f, 64)).to_equal(std::size_t{0});
+	});
+	it("classifies a square as getSquareType reads it, writing nothing", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		spec::add_note(f.clip, 60, 0, 12);
+		spec::add_note(f.clip, 60, 24, 48);
+		NoteRow& row = *f.clip->getNoteRowForYNote(60);
+		const int32_t loop = f.clip->loopLength();
+		expect(std::to_underlying(classify_square(row, loop, 0, 6, true).kind)).to_equal(std::to_underlying(SquareKind::HEAD));
+		const auto blurred = classify_square(row, loop, 0, 48, true);
+		expect(std::to_underlying(blurred.kind)).to_equal(std::to_underlying(SquareKind::BLURRED));
+		expect(blurred.first).to_equal(0);
+		expect(blurred.last).to_equal(24);
+		expect(std::to_underlying(classify_square(row, loop, 30, 6, true).kind)).to_equal(std::to_underlying(SquareKind::TAIL));
+		expect(std::to_underlying(classify_square(row, loop, 30, 6, false).kind))
+		    .to_equal(std::to_underlying(SquareKind::TAIL_CUT));
+		const auto after = classify_square(row, loop, 12, 6, true);
+		expect(std::to_underlying(after.kind)).to_equal(std::to_underlying(SquareKind::EXTENDABLE));
+		expect(after.first).to_equal(0);
+		expect(after.note_end).to_equal(12);
+		expect(notes_at(f, 60)).to_equal(std::size_t{2});
+
+		spec::add_note(f.clip, 62, loop - 6, 12); // its tail wraps round into the row's start
+		NoteRow& wrapped = *f.clip->getNoteRowForYNote(62);
+		const auto into = classify_square(wrapped, loop, 0, 3, true);
+		expect(std::to_underlying(into.kind)).to_equal(std::to_underlying(SquareKind::TAIL));
+		expect(into.note_end).to_equal(6);
+		spec::add_note(f.clip, 64, 12, 12);
+		expect(std::to_underlying(classify_square(*f.clip->getNoteRowForYNote(64), loop, 0, 6, true).kind))
+		    .to_equal(std::to_underlying(SquareKind::EXTENDABLE)); // the last note's end wraps to before the square
+		spec::SongFixture empty = spec::make_synth_song();
+		NoteRow* none = empty.clip->make_row_at(60);
+		expect(none).not_().to_be_null();
+		if (none != nullptr) {
+			expect(std::to_underlying(classify_square(*none, loop, 0, 6, true).kind))
+			    .to_equal(std::to_underlying(SquareKind::EMPTY));
+		}
 	});
 });
 // clang-format on
