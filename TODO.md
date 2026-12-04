@@ -118,4 +118,5 @@
 - [] **sm17-automation-menu-view `keyboard` / `keyboard_from_menu_view` change with any rebuild of `next`** (found at the
   P5-3d2b plan end, 2026-12-03): `next` plus one unused function shows the keyboard pads black in the test image at
   those snapshots. The keyboard view's first render after entry depends on code layout timing; the parity script or
-  the view should not.
+  the view should not. `sm28-menu-view-buttons` `keyboard_in_menu` is the same (the P5-3d3b plan end's control build,
+  2026-12-04: 89 pads black), as is `s01-session-learn` `on_learn`'s OLED.
