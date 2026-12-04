@@ -90,6 +90,12 @@ struct Swap {
 	uint8_t b = 0;
 };
 
+/// @brief A pad row that moves to another, the rows between shifting one row to close the gap.
+struct RowMove {
+	uint8_t from = 0;
+	uint8_t to = 0;
+};
+
 /// @brief A fixed quirk's mark on a case's frozen frames: in frames [@p from, @p to) of one run, the model's @p was
 ///        reads @p now on the scene's side, and with @p pads_from (@p oled_from) the pads (the screen) are that
 ///        frame's, as for a redraw legacy's rig frames show a frame later than the scene's. The scene is checked
@@ -113,6 +119,9 @@ struct Fix {
 	/// Two pad rows that trade their main and status pads (the audition column stays) and their tick squares in the
 	/// model: two tracks traded rows.
 	std::optional<Swap> rows_swapped{};
+	/// A pad row, every column, and its tick squares in the model, that moves to another row: a track that went to
+	/// another place in the song's order, its audition pad with it.
+	std::optional<RowMove> row_moved{};
 };
 
 /// @brief A case, the song it plays on and the completeness-ledger row it pins; pending on the scene side until that
@@ -380,6 +389,10 @@ std::vector<LedgerCase> cases() {
 	                .up(kAudition, 0));
 	out.back().c.mask = guest_keys();
 	add("convert_cv_to_audio", G::TRACKS, 101, Steps{}.down(kAudition, 3).tap(H::SelectEnc).up(kAudition, 3));
+	// The CV track's audio track goes first in the song's order: the rows are read again at the conversion, so it
+	// shows on the first row, its hold lit there, and the tracks on the rows under its row move up one.
+	out.back().fixes = {{.q = "QA7", .from = 2, .to = 5, .row_moved = RowMove{3, 0}},
+	                    {.q = "QA7", .playing = true, .from = 2, .to = 5, .row_moved = RowMove{3, 0}}};
 	add("convert_synth_refused", G::TRACKS, 101, Steps{}.down(kAudition, 0).tap(H::SelectEnc).up(kAudition, 0));
 	add_loading("new_track_convert_delete", G::TRACKS, 103,
 	            Steps{}.down(kAudition, 7).wait(400).tap(H::SelectEnc).tap(H::Save).up(kAudition, 7));
@@ -1114,6 +1127,44 @@ bool swap_ticks(std::string& model, Swap swap) {
 	return true;
 }
 
+/// @brief The range @p move turns over in @p rows: row @p move.from goes to @p move.to, the rows between shift one.
+template <typename Rows>
+void move_row(Rows& rows, RowMove move) {
+	if (move.from > move.to) {
+		std::ranges::rotate(rows.begin() + move.to, rows.begin() + move.from, rows.begin() + move.from + 1);
+	}
+	else {
+		std::ranges::rotate(rows.begin() + move.from, rows.begin() + move.from + 1, rows.begin() + move.to + 1);
+	}
+}
+
+/// @brief The tick squares in @p model's `ticks=` list, row @p move.from moved to @p move.to.
+/// @return Whether the list holds every row.
+bool move_ticks(std::string& model, RowMove move) {
+	const size_t at = model.find("ticks=");
+	if (at == std::string::npos) {
+		return false;
+	}
+	const size_t from = at + std::string_view{"ticks="}.size();
+	std::array<std::string, deluge::ui::scenes::arranger::kRows> squares{};
+	size_t end = from;
+	for (std::string& square : squares) {
+		const size_t next = model.find_first_of(" |", end);
+		if (next == std::string::npos) {
+			return false;
+		}
+		square = model.substr(end, next - end);
+		end = next + 1;
+	}
+	move_row(squares, move);
+	std::string text;
+	for (const std::string& square : squares) {
+		text += square + ' ';
+	}
+	model.replace(from, end - from, text);
+	return true;
+}
+
 /// @brief @p lc's frozen frames for the @p playing run as the scene must show them: legacy's, with each fixed quirk's
 ///        change.
 /// @return The frames, or the first change that no longer finds legacy's text.
@@ -1142,6 +1193,12 @@ std::expected<std::vector<diff::Frame>, std::string> fixed(const LedgerCase& lc,
 				std::swap_ranges(pads[f.rows_swapped->a].begin(), pads[f.rows_swapped->a].begin() + kAudition,
 				                 pads[f.rows_swapped->b].begin());
 				if (!swap_ticks(frames[i].model, *f.rows_swapped)) {
+					return std::unexpected(std::format("{}: frame {} lacks its ticks", f.q, i));
+				}
+			}
+			if (f.row_moved) {
+				move_row(frames[i].pads, *f.row_moved);
+				if (!move_ticks(frames[i].model, *f.row_moved)) {
 					return std::unexpected(std::format("{}: frame {} lacks its ticks", f.q, i));
 				}
 			}
@@ -1619,6 +1676,49 @@ describe arranger_differential("scenes/arranger: the arranger against legacy's f
 				   expect(midi->isAnyAuditioningHappening()).to_equal(false);
 			   }
 		   }
+	   });
+
+	it("reads the rows again when a held track converts to audio, the hold lit on no row when the audio track goes "
+	   "off the screen",
+	   _ {
+		   ar::Rig rig;
+		   ar::ShimSide scene{rig};
+		   scene.song = ar::SongKind::ARRANGED;
+		   scene.enter();
+		   uint32_t at = diff::kFirstFrameMs;
+		   (void)scene.frame(at);
+		   const auto& arranger = deluge::ui::scenes::arranger::arranger_scene();
+		   Output* const synth = currentSong->getOutputFromIndex(0);
+		   // The rows scrolled one: the synth off the screen, the CV track on row 2.
+		   scene.feed(diff::Step::turn(EncoderRole::Vertical, 1), ++at);
+		   (void)scene.frame(++at);
+		   expect(currentSong->persistentView.arrangementYScroll).to_equal(1);
+		   scene.feed(diff::Step::pad(kAudition, 2, true), ++at);
+		   (void)scene.frame(++at);
+		   scene.feed(diff::Step::press(ButtonId::SelectEnc, true), ++at);
+		   scene.feed(diff::Step::press(ButtonId::SelectEnc, false), ++at);
+		   const diff::Frame converted = scene.frame(++at);
+		   // The audio track went first, off the screen; the synth is back on row 0, the kit and MIDI on rows 1 and 2.
+		   const Output* const first = currentSong->getOutputFromIndex(0);
+		   expect(std::format("{} {}", static_cast<int>(first->type), currentSong->getOutputIndex(synth)))
+		       .to_equal(std::format("{} 1", static_cast<int>(OutputType::AUDIO)));
+		   const auto& rows = arranger.rows();
+		   expect(std::format("{} {}", rows[0] == deluge::project::TrackId{*synth->id()},
+		                      rows[1] == deluge::project::TrackId{*currentSong->getOutputFromIndex(2)->id()}))
+		       .to_equal(std::string{"true true"});
+		   // The hold is the audio track's, on no row: no audition pad lit.
+		   expect(arranger.held_track().has_value()).to_equal(true);
+		   if (arranger.held_track()) {
+			   expect(arranger.held_track()->y.has_value()).to_equal(false);
+		   }
+		   bool lit = false;
+		   for (uint8_t y = 0; y < deluge::ui::scenes::arranger::kRows; ++y) {
+			   lit = lit || converted.pads[y][kAudition] != diff::Frame::Rgb{};
+		   }
+		   expect(lit).to_equal(false);
+		   scene.feed(diff::Step::pad(kAudition, 2, false), ++at);
+		   (void)scene.frame(++at);
+		   expect(arranger.held_track().has_value()).to_equal(false);
 	   });
 
 	it("carries a track held under the performance view into the arranger, its pad's release there ending it", _ {
