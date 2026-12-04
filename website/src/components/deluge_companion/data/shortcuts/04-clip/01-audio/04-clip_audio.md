@@ -108,10 +108,10 @@ Tap the pad at the clip's current end (the column just after the waveform) to sh
 #OFFICIAL #AUDIO
 
 ```shortcut
-hold(SHIFT) + press(GRID)
+hold(SHIFT) + press(WAVEFORM)
 ```
 
-Hold Shift and press either of the two top-left "Waveform" pads (first two columns, top row) to open the waveform view and change the audio clip start or end point.
+Hold Shift and press either of the two top-left "Waveform" pads to open the waveform view and change the audio clip start or end point.
 
 # Adjust length - audio clip waveform
 

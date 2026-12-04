@@ -48,7 +48,7 @@ Clears all automations in the selected context
 #COMMUNITY #AUTOMATION_PARAMETER
 
 ```shortcut
-hold(SHIFT) + press(GRID)
+hold(SHIFT) + press(AUTOMATION_INTERPOLATION)
 ```
 
 Hold Shift and press the second pad from the top in the first column to toggle interpolation in Automation View.
@@ -58,7 +58,7 @@ Hold Shift and press the second pad from the top in the first column to toggle i
 #COMMUNITY #AUTOMATION_PARAMETER
 
 ```shortcut
-hold(SHIFT) + press(GRID)
+hold(SHIFT) + press(AUTOMATION_PAD_SELECTION)
 ```
 
 Hold Shift and press the top pad in the first column to toggle pad selection mode in Automation View.

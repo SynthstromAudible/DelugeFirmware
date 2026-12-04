@@ -68,6 +68,10 @@ export enum Control {
   VOICE_POLYPHONY,
   QWERTY,
   MENU,
+  PLAY_DIRECTION,
+  WAVEFORM,
+  AUTOMATION_INTERPOLATION,
+  AUTOMATION_PAD_SELECTION,
 }
 
 // Readable shortcut-markdown names for the mod (parameter bank) buttons, one per
@@ -411,16 +415,36 @@ export const controlDescriptions: ControlDescriptions = {
   [Control.OSC_TYPE]: {
     title: "'Oscillator Type' grid pads",
     type: ControlType.grid,
-    classes: ["dc-grid-1-1", "dc-grid-1-2"],
+    classes: ["dc-grid-6-3", "dc-grid-6-4"],
   },
   [Control.VOICE_POLYPHONY]: {
     title: "'Voice Polyphony' grid pad",
     type: ControlType.grid,
-    classes: ["dc-grid-1-1"],
+    classes: ["dc-grid-7-8"],
   },
   [Control.QWERTY]: {
     title: "Qwerty",
     type: ControlType.grid,
     classes: ["dc-grid"],
+  },
+  [Control.PLAY_DIRECTION]: {
+    title: "'Play Direction' grid pad",
+    type: ControlType.grid,
+    classes: ["dc-grid-1-5"],
+  },
+  [Control.WAVEFORM]: {
+    title: "'Waveform' grid pads",
+    type: ControlType.grid,
+    classes: ["dc-grid-1-1", "dc-grid-1-2"],
+  },
+  [Control.AUTOMATION_INTERPOLATION]: {
+    title: "'Interpolation' grid pad",
+    type: ControlType.grid,
+    classes: ["dc-grid-2-1"],
+  },
+  [Control.AUTOMATION_PAD_SELECTION]: {
+    title: "'Pad Selection' grid pad",
+    type: ControlType.grid,
+    classes: ["dc-grid-1-1"],
   },
 }

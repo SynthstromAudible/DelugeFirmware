@@ -177,10 +177,10 @@ hold(GRID_LIT) + hold(X) + turn(X)
 #OFFICIAL #SYNTH #KIT #MIDI #CV
 
 ```shortcut
-hold(SHIFT) + press(GRID)
+hold(SHIFT) + press(PLAY_DIRECTION)
 ```
 
-The play-direction pad may not be labelled on the grid.
+Hold Shift and press the fifth pad in the top row to open the play direction menu. The pad may not be labelled on the grid.
 
 # Euclidean - adjust selected note row events / notes
 

@@ -4353,7 +4353,7 @@
           },
           {
             "action": 0,
-            "control": 36
+            "control": 58
           }
         ]
       }
@@ -4364,12 +4364,12 @@
       {
         "spans": [
           {
-            "text": "Hold Shift and press either of the two top-left \"Waveform\" pads (first two columns, top row) to open the waveform view and change the audio clip start or end point."
+            "text": "Hold Shift and press either of the two top-left \"Waveform\" pads to open the waveform view and change the audio clip start or end point."
           }
         ]
       }
     ],
-    "description": "Hold the Shift button, press the Grid pad (lit or unlit)."
+    "description": "Hold the Shift button, press the 'Waveform' grid pad (top-left)."
   },
   {
     "name": "Adjust length - audio clip waveform",
@@ -6998,7 +6998,7 @@
           },
           {
             "action": 0,
-            "control": 36
+            "control": 57
           }
         ]
       }
@@ -7009,12 +7009,12 @@
       {
         "spans": [
           {
-            "text": "The play-direction pad may not be labelled on the grid."
+            "text": "Hold Shift and press the fifth pad in the top row to open the play direction menu. The pad may not be labelled on the grid."
           }
         ]
       }
     ],
-    "description": "Hold the Shift button, press the Grid pad (lit or unlit)."
+    "description": "Hold the Shift button, press the 'Play Direction' grid pad."
   },
   {
     "name": "Euclidean - adjust selected note row events / notes",
@@ -8250,7 +8250,7 @@
           },
           {
             "action": 0,
-            "control": 36
+            "control": 59
           }
         ]
       }
@@ -8266,7 +8266,7 @@
         ]
       }
     ],
-    "description": "Hold the Shift button, press the Grid pad (lit or unlit)."
+    "description": "Hold the Shift button, press the 'Interpolation' grid pad."
   },
   {
     "name": "Toggle Automation View Pad Selection Mode",
@@ -8284,7 +8284,7 @@
           },
           {
             "action": 0,
-            "control": 36
+            "control": 60
           }
         ]
       }
@@ -8300,7 +8300,7 @@
         ]
       }
     ],
-    "description": "Hold the Shift button, press the Grid pad (lit or unlit)."
+    "description": "Hold the Shift button, press the 'Pad Selection' grid pad."
   },
   {
     "name": "Enter Step Automation",
@@ -10209,15 +10209,23 @@
           },
           {
             "action": 0,
-            "control": 36
+            "control": 58
           }
         ]
       }
     ],
     "views": [9, 10],
     "firmware": [0],
-    "paragraphs": [],
-    "description": "Hold the Shift button, press the Grid pad (lit or unlit)."
+    "paragraphs": [
+      {
+        "spans": [
+          {
+            "text": "Hold Shift and press one of the two top-left \"Waveform\" pads (first column for oscillator 1's sample, second column for oscillator 2's) to open the waveform view."
+          }
+        ]
+      }
+    ],
+    "description": "Hold the Shift button, press the 'Waveform' grid pad (top-left)."
   },
   {
     "name": "Change start",
