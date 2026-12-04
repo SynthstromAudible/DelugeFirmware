@@ -116,7 +116,6 @@ std::expected<Inverse, Error> PlaceNote::apply(Context& ctx) {
 			cut->setLength(cut->getLength() - (square.note_end - pos_));
 		}
 	}
-	row.clearMPEUpUntilNextNote(stack, pos_, wrap);
 	const int32_t i = row.notes.insertSorted(pos_).value_or(-1);
 	if (i == -1) {
 		return refuse(Error::INSUFFICIENT_RAM); // reserved: never
@@ -136,6 +135,9 @@ std::expected<Inverse, Error> PlaceNote::apply(Context& ctx) {
 			return refuse(Error::INSUFFICIENT_RAM);
 		}
 	}
+	// The MPE under the new note cleared, once nothing can refuse: the region to the next note is the same with the
+	// note and its copies in (the next note is looked for after the place)
+	row.clearMPEUpUntilNextNote(stack, pos_, wrap);
 	// The array may have been rebuilt: the note again, by its place
 	Note* placed = row.notes.tryGet(row.notes.firstAtOrAfter(pos_));
 	if (placed != nullptr && placed->pos == pos_) {

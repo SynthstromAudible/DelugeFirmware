@@ -89,6 +89,15 @@ std::expected<Inverse, Error> ClipLengthState::apply(Context& ctx) {
 	if (clip == nullptr) {
 		return std::unexpected(Error::BUG);
 	}
+	// Every row first: refused, nothing has changed
+	for (const Row& row : rows_) {
+		const project::NoteRowAddress address{.clip = clip_, .row = row.id};
+		if (!bridge::row_target(ctx.song, address)
+		    && (row.kit || clip->type != ClipType::INSTRUMENT
+		        || static_cast<::InstrumentClip*>(clip)->getNoteRowForYNote(row.y) != nullptr)) {
+			return std::unexpected(Error::BUG);
+		}
+	}
 	Inverse before = of(*clip, length_, marker_ ? std::optional{marker_->which} : std::nullopt);
 	if (marker_ && clip->type == ClipType::AUDIO) {
 		auto& audio = static_cast<::AudioClip&>(*clip);
@@ -107,9 +116,16 @@ std::expected<Inverse, Error> ClipLengthState::apply(Context& ctx) {
 		if (!target) {
 			return std::unexpected(Error::BUG);
 		}
+		// The row's state now goes to the redo, which replays a run exactly: a row an intermediate turn reset or
+		// trimmed is not reached again by the run's final length alone
+		const int32_t own_now = target->row->loopLengthIfIndependent();
 		target->row->notes.swap(row.notes);
 		target->row->setLoopLengthIfIndependent(row.own_length);
 		target->clip->expectEvent();
+		if (before) {
+			static_cast<ClipLengthState&>(*before).hold(
+			    Row{.id = row.id, .y = row.y, .kit = row.kit, .notes = std::move(row.notes), .own_length = own_now});
+		}
 	}
 	rows_.clear();
 	return before;
@@ -125,6 +141,12 @@ std::size_t ClipLengthState::memory_bytes() const noexcept {
 
 uint64_t ClipLengthState::merge_scope() const noexcept {
 	return clip_scope(clip_);
+}
+
+void ClipLengthState::hold(Row&& row) {
+	if (!std::ranges::contains(rows_, row.id, &Row::id)) {
+		rows_.push_back(std::move(row));
+	}
 }
 
 bool ClipLengthState::absorb(ReversibleEdit& newer) {
@@ -210,10 +232,15 @@ Error apply_clip_length(Context& ctx, ReversibleEdit& edit, project::ClipId clip
 	const ActionType type =
 	    new_length < found->loopLength() ? ActionType::CLIP_LENGTH_DECREASE : ActionType::CLIP_LENGTH_INCREASE;
 	const ::Action* newest = actionLogger.firstAction[BEFORE];
+	// A paste being built takes the turn: a lengthening of another clip than the paste's opens a step of its own
+	const bool pasting = newest != nullptr && newest->type == ActionType::PATTERN_PASTE;
+	const ActionAddition paste_addition =
+	    type == ActionType::CLIP_LENGTH_INCREASE && newest != nullptr && newest->currentClip != found
+	        ? ActionAddition::NOT_ALLOWED
+	        : ActionAddition::ALLOWED;
 	const StepOpening opening =
-	    newest != nullptr && newest->type == ActionType::PATTERN_PASTE
-	        ? StepOpening{.type = ActionType::PATTERN_PASTE, .addition = ActionAddition::ALLOWED}
-	        : StepOpening{.type = type, .addition = ActionAddition::ALLOWED, .join_same_scope_only = true};
+	    pasting ? StepOpening{.type = ActionType::PATTERN_PASTE, .addition = paste_addition}
+	            : StepOpening{.type = type, .addition = ActionAddition::ALLOWED, .join_same_scope_only = true};
 	return apply(ctx, edit, opening, step);
 }
 

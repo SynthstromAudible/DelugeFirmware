@@ -1838,10 +1838,33 @@ void clipLengthRunTarget(Song* song) {
 	}
 	own->setLoopLengthIfIndependent(length / 2);
 	const deluge::project::NoteRowId own_id = *own->row_id();
+	// And a row whose own length is the first turn's: that turn resets it, the second trims its note. A redo of the run
+	// must replay both, though the run's final length alone reaches neither
+	int16_t mid_y = -1;
+	for (int16_t y = static_cast<int16_t>(free_y + 1); y < 128 && mid_y < 0; y++) {
+		if (clip->getNoteRowForYNote(y) == nullptr) {
+			mid_y = y;
+		}
+	}
+	NoteRow* mid = mid_y >= 0 ? clip->make_row_at(mid_y) : nullptr;
+	if (mid == nullptr) {
+		std::fprintf(io.out, "# no-clip-length-run: no second row\n");
+		return;
+	}
+	mid->setLoopLengthIfIndependent(length * 7 / 8);
+	const deluge::project::NoteRowId mid_id = *mid->row_id();
 	NoteRow* trimmed = clip->find_row(trimmed_id);
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithNoteRow* with_row = deluge::bridge::row_stack_of(memory, *song, *clip, *trimmed);
 	const int32_t late = length * 3 / 4;
+	{
+		NoteRow* m = clip->find_row(mid_id);
+		alignas(ModelStackWithAutoParam) char mid_memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithNoteRow* mid_stack = deluge::bridge::row_stack_of(mid_memory, *song, *clip, *m);
+		check(mid_stack != nullptr
+		          && m->attemptNoteAdd(late, 1, 64, 20, deluge::project::kIteranceOff, 0, mid_stack, nullptr),
+		      "clip length run: a note on the row the first turn resets");
+	}
 	const bool added = with_row != nullptr
 	                   && trimmed->attemptNoteAdd(late, 1, 64, 20, deluge::project::kIteranceOff, 0, with_row, nullptr);
 	const auto row = [&](deluge::project::NoteRowId id) { return clip->find_row(id); };
@@ -1865,12 +1888,20 @@ void clipLengthRunTarget(Song* song) {
 	check(newest_step_by_edits(), "clip length run: the step holds the Edit's inverse, no length or note record");
 	check(!has_late(), "clip length run: the note is trimmed");
 	check(own_length() == 0, "clip length run: the row's own length is reset");
+	const auto mid_state = [&] {
+		NoteRow* m = row(mid_id);
+		return std::pair{m != nullptr ? m->loopLengthIfIndependent() : -1, m != nullptr && noteAtPos(m, late)};
+	};
+	check(mid_state() == std::pair{0, false}, "clip length run: the first turn resets the row, the second trims it");
 	revert_checked(BEFORE, false, false);
 	check(clip->loopLength() == length, "clip length run: undo restores the length");
 	check(has_late(), "clip length run: undo restores the note the second turn trimmed");
 	check(own_length() == length / 2, "clip length run: undo restores the row's own length");
+	check(mid_state() == std::pair{length * 7 / 8, true},
+	      "clip length run: undo restores the row the first turn reset");
 	revert_checked(AFTER, false, false);
 	check(!has_late() && clip->loopLength() == length / 2, "clip length run: redo shortens again");
+	check(mid_state() == std::pair{0, false}, "clip length run: redo replays the run, the first turn's reset included");
 	revert_checked(BEFORE, false, false);
 
 	// A lengthening right after a shortening resumes the run: what it trimmed comes back, no step left
@@ -1889,9 +1920,11 @@ void clipLengthRunTarget(Song* song) {
 			r->deleteNoteByPos(s, late, nullptr);
 		}
 	}
-	int32_t place = 0;
-	if (clip->find_row(own_id, &place) != nullptr) {
-		(void)clip->detachNoteRowAtIndex(place);
+	for (const deluge::project::NoteRowId made : {own_id, mid_id}) {
+		int32_t place = 0;
+		if (clip->find_row(made, &place) != nullptr) {
+			(void)clip->detachNoteRowAtIndex(place);
+		}
 	}
 }
 

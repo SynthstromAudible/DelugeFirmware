@@ -475,8 +475,14 @@ describe note_edits("the note Edits and their inverses", ${
 		spec::SongFixture f = spec::make_synth_song();
 		spec::add_note(f.clip, 60, 0, 12);
 		Context ctx{*f.song, f.song->project};
+		const int32_t velocity = note_at(f, 60, 0).getVelocity();
 		PlaceNote onto{row_address(f, 60), 0, 12, 24};
 		expect(onto.apply(ctx).has_value()).to_be_false();
+		expect(notes_at(f, 60)).to_equal(std::size_t{1});
+		expect(note_at(f, 60, 0).getLength()).to_equal(12);
+		expect(note_at(f, 60, 0).getVelocity()).to_equal(velocity);
+		PlaceNote tail{row_address(f, 60), 6, 12, 6}; // into the note's tail, the row allowing tails
+		expect(tail.apply(ctx).has_value()).to_be_false();
 		expect(notes_at(f, 60)).to_equal(std::size_t{1});
 	});
 

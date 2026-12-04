@@ -64,6 +64,8 @@ public:
 	[[nodiscard]] std::optional<MergeKey> merge_key() const noexcept override { return MergeKey::CLIP_LENGTH; }
 	/// @return The clip's scope.
 	[[nodiscard]] uint64_t merge_scope() const noexcept override;
+	/// @brief Holds @p row's state too, unless it holds that row already.
+	void hold(Row&& row);
 	/// @brief Takes the rows a later turn of the run reached and this state does not hold, and its marker when this
 	///        holds none: undoing the run restores every one.
 	[[nodiscard]] bool absorb(ReversibleEdit& newer) override;

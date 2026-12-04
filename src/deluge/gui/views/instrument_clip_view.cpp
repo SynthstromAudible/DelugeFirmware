@@ -2544,8 +2544,11 @@ void InstrumentClipView::editPadAction(bool state, uint8_t yDisplay, uint8_t xDi
 						newLength = squareWidth; // Protection - otherwise we could end up with a 0-length note!
 					}
 
-					if (const std::optional<project::NoteRowAddress> address =
-					        deluge::bridge::address_of(*clip, *noteRow)) {
+					if (newLength == oldLength) {
+						// the tail already ends there: nothing to record
+					}
+					else if (const std::optional<project::NoteRowAddress> address =
+					             deluge::bridge::address_of(*clip, *noteRow)) {
 						deluge::edits::SetNoteLength edit{*address, noteStartPos, newLength};
 						deluge::edits::Context ctx{*currentSong, currentSong->project};
 						newLength =
@@ -2589,7 +2592,8 @@ void InstrumentClipView::editPadAction(bool state, uint8_t yDisplay, uint8_t xDi
 
 				uint32_t whichRowsToReRender = (1 << yDisplay);
 
-				Action* action = actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED);
+				// The press session's step opens on every press, a select press's included, as it always has
+				(void)actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED);
 
 				uint32_t desiredNoteLength = squareWidth;
 				if (sound) {
