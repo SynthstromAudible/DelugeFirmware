@@ -184,14 +184,16 @@ public:
 		::Output* const output = output_for(track);
 		const std::optional<InstanceView> instance =
 		    output != nullptr ? model::instance_view(*currentSong, *output, id) : std::nullopt;
-		if (!instance) {
+		// Asked of the record the removal reads before the playback hears of the row or a step opens: past this the
+		// removal cannot be refused.
+		if (!instance || !edits::holds_instance(currentSong->project.topology, *output, id)) {
 			return std::unexpected{EditRefusal::NothingThere};
 		}
 		arrangement.rowEdited(output, instance->pos, instance->pos + instance->length, instance->clip, nullptr);
 		Action* const action = actionLogger.getNewAction(ActionType::CLIP_INSTANCE_EDIT, ActionAddition::NOT_ALLOWED);
 		edits::Context ctx{*currentSong, currentSong->project};
 		if (edits::remove_instance_and_its_clip(ctx, *output, id, action) != Error::NONE) {
-			return std::unexpected{EditRefusal::NothingThere}; // nothing changed, and the gesture shows nothing
+			return std::unexpected{EditRefusal::NothingThere};
 		}
 		return {};
 	}

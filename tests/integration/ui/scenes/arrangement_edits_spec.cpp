@@ -14,6 +14,7 @@
 
 #include "cppspec.hpp"
 
+#include <algorithm>
 #include <utility>
 
 #include "support/spec_main.h"
@@ -182,6 +183,31 @@ describe arrangement_edits("scenes/arranger the host's ArrangementEdits", $ {
 		const auto after = ar::instances(0);
 		expect(after.size()).to_equal(size_t{2});
 		expect(after[1].pos).to_equal(8 * ar::bar()); // bar 12's instance
+	});
+
+	it("refuses to remove an instance its track's record does not hold, opening no undo step", _ {
+		ArrangerRig rig;
+		const auto only = ar::instances(0)[1];
+		// The record loses the instance while the published track table still lists it: the removal has nothing to
+		// remove.
+		auto& tracks = currentSong->project.topology.tracks;
+		expect(std::ranges::count(tracks, ar::track(0), &deluge::project::Track::id)).to_equal(std::ptrdiff_t{1});
+		const auto record = std::ranges::find(tracks, ar::track(0), &deluge::project::Track::id);
+		if (record == tracks.end()) {
+			return;
+		}
+		const auto at = std::ranges::find(record->instances, only.id, &deluge::project::Instance::id);
+		const deluge::project::Instance kept = *at;
+		const auto index = at - record->instances.begin();
+		record->instances.erase(at);
+		const int32_t depth = ar::undo_depth();
+		expect(refusal_of(deluge::gui::shell_host::arrangement_edits().remove_instance(ar::track(0), only.id)))
+		    .to_equal(static_cast<int>(EditRefusal::NothingThere));
+		expect(ar::undo_depth()).to_equal(depth);
+		(void)record->instances.insert(record->instances.begin() + index, kept);
+		expect(refusal_of(deluge::gui::shell_host::arrangement_edits().remove_instance(ar::track(0), deluge::project::InstanceId{0xFFFFFF})))
+		    .to_equal(static_cast<int>(EditRefusal::NothingThere));
+		expect(ar::undo_depth()).to_equal(depth);
 	});
 
 	it("refuses an insert that would carry the arrangement past its limit, changing nothing", _ {

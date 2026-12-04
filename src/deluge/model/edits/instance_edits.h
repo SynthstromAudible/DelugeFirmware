@@ -21,6 +21,10 @@ class Topology;
 /// inverse, made from the data it replaced, so undo and redo restore an instance under the id it had.
 namespace deluge::edits {
 
+/// @brief Whether @p output's track record holds the instance @p id: what `remove_instance_and_its_clip` needs to
+///        succeed, asked before anything is recorded for it.
+[[nodiscard]] bool holds_instance(const project::Topology& topology, const Output& output, project::InstanceId id);
+
 /// @brief [interaction] Removes the instance @p id from @p output's arrangement, then its clip if that is an
 ///        arrangement-only clip (which no other instance plays): in that order, so an undo, walking back, has the clip
 ///        again before it re-adds the instance. One operation: the render's topology is published once, after both.
