@@ -7,6 +7,7 @@
 
 #include "project/song.h"
 #include "project/track_kind.h"
+#include "ui/scenes/services/follow.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/widgets/core/led_frame.h"
@@ -84,12 +85,20 @@ bool ArrangerScene::on_enter(const shell::SceneId& /*id*/) {
 	}
 	refresh_rows();
 	pending_track_.reset();
+	// Back on the view, the screen may begin following the play cursor (never stop).
+	if (ports_ != nullptr && ports_->follow != nullptr && !ports_->follow->following()) {
+		reassess_follow();
+	}
 	name_scroll_ = {};
 	info_scroll_ = {};
 	return true;
 }
 
 void ArrangerScene::on_exit() {
+	// The next view sets PLAY's LED, which ends an alert on it.
+	if (controls_ != nullptr) {
+		controls_->end_play_alert();
+	}
 	// The way into a clip keeps its hold for the view's return (`on_enter` ends it).
 	if (!entering_) {
 		held_instance_.reset();

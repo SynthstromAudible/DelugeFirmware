@@ -37,5 +37,12 @@ class UI;
 [[nodiscard]] std::optional<int32_t> arrangerPressedPos();
 /// @brief Whether the screen follows the play cursor, judged again at @p pos (-1: the arrangement's live position).
 void arrangerReassessFollow(int32_t pos = -1);
+/// @brief The held instance's release does nothing more: playback moved under it.
+void arrangerKeepPressFromActing();
+/// @brief The tick squares sent again at the next frame.
+void arrangerRedrawTickSquares();
+/// @brief Playback began with the arrangement scrolled to @p x_scroll: the shared follow's start scroll, for the
+///        playback side, which may not include the follow's header.
+void arrangerPlaybackStartedWithScroll(int32_t x_scroll);
 /// @brief Where a held instance's playback starts: the last main pad pressed's column start, -1 before any.
 [[nodiscard]] int32_t arrangerLastInteractedArrangementPos();

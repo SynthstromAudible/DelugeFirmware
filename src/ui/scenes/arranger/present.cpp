@@ -97,7 +97,9 @@ views::grid::Arrangement ArrangerScene::present_grid() const {
 	const int32_t to = nav.x_scroll + kMainColumns * zoom;
 	// An instance dragged where it may not go: drawn at the drag's place over its pressed row, blinking, and not at
 	// its own; the time before the start greyed while a drag has scrolled into it.
-	const HeldInstance* const dragged = held_instance_ && !held_instance_->valid ? &*held_instance_ : nullptr;
+	// X held over the hold is another mode: the instance shows at its own place (the negative time stays grey).
+	const HeldInstance* const dragged =
+	    held_instance_ && !held_instance_->valid && !x_enc_mode_ ? &*held_instance_ : nullptr;
 	if (held_instance_ && nav.x_scroll < 0 && zoom > 0) {
 		d.negative_columns = square_of(-nav.x_scroll, zoom).column;
 	}
@@ -108,7 +110,7 @@ views::grid::Arrangement ArrangerScene::present_grid() const {
 		    rows_[y] ? std::ranges::find(tracks, *rows_[y], &bind::ArrangementTrack::track) : tracks.end();
 		const bool learnable = track != tracks.end() && track->kind != project::TrackKind::AUDIO;
 		d.sidebar.right[y] = widgets::grid::track_audition_colour({
-		    .pressed = held_track_ && held_track_->y == y,
+		    .pressed = held_track_ && held_track_->y == y && !x_enc_mode_,
 		    .midi_flash_on = learn_ != nullptr && learn_->flash_on(),
 		    .midi_assigned = learnable && track->input_learned,
 		    .holding_for_learn =
@@ -209,10 +211,10 @@ views::oled::SessionMain ArrangerScene::present_oled() const {
 	const bind::ArrangementRows* const r = rows_port();
 	std::optional<project::TrackId> named;
 	std::optional<project::ClipId> clip;
-	// The names a gesture drew stay until legacy's whole-screen render, which draws a held track's own names and the
-	// resting screen under a held instance.
-	if (held_track_) {
-		named = blinking_track_ && names_drawn_ ? *blinking_track_ : held_track_->track;
+	// The names a gesture drew stay until legacy's whole-screen render, which draws a held track's own names (but under
+	// X, the resting screen) and the resting screen under a held instance.
+	if (held_track_ && names_drawn_) {
+		named = blinking_track_ && landed_names_ ? *blinking_track_ : held_track_->track;
 	}
 	else if (held_instance_ && names_drawn_) {
 		named = held_instance_->track;
@@ -266,7 +268,11 @@ views::oled::SessionMain ArrangerScene::present_oled() const {
 	if (screen.resampling_at_loop_end) {
 		return views::oled::SessionNotice{.text = "Resampling will end..."};
 	}
-	tempo_text_ = screen.tempo;
+	// Under a held instance the tempo stays as the last whole-screen render drew it, as legacy's screen does.
+	if (!held_instance_ || tempo_due_) {
+		tempo_text_ = screen.tempo;
+	}
+	tempo_due_ = false;
 	song_text_ = screen.song_name;
 	scale_text_ = screen.root_and_scale;
 	return views::oled::SessionResting{.tempo = tempo_text_, .song_name = song_text_, .root_and_scale = scale_text_};

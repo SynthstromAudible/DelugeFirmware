@@ -336,6 +336,8 @@ public:
 	/// @brief PLAY's alert blink: a gesture the playing arrangement refuses. See `kAlertMs`.
 	/// @param now_ms The clock the alert starts at.
 	void alert_play(uint32_t now_ms) { play_alert_until_ms_ = now_ms + kAlertMs; }
+	/// @brief PLAY's alert ends early: the view it blinked over gave way to one that sets PLAY's LED.
+	void end_play_alert() { play_alert_until_ms_.reset(); }
 
 	/// @brief Arm the flash -- `View::flashPlayEnable`.
 	///

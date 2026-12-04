@@ -67,8 +67,8 @@ void ArrangerScene::reassess_follow() {
 }
 
 void ArrangerScene::after_hold(bool instance) {
-	// A drag's scroll into the time before the start goes back to the start.
-	if (instance && rows_port() != nullptr && rows_port()->navigation().x_scroll < 0) {
+	// A drag's scroll into the time before the start goes back to the start, but not from under X, another mode.
+	if (instance && !x_enc_mode_ && rows_port() != nullptr && rows_port()->navigation().x_scroll < 0) {
 		set_scroll(0);
 	}
 	x_enc_mode_ = false;
@@ -342,6 +342,7 @@ void ArrangerScene::follow_frame() {
 	if (follow->following() && (m == Mode::NONE || m == Mode::HOLDING_TRACK || m == Mode::STEM_EXPORT) && !scrolling_) {
 		if (const std::optional<int32_t> scroll = follow->scroll_for(*play, r->navigation())) {
 			set_scroll(*scroll);
+			base::notify::raise(base::notify::Dirty::GridMain); // the screen drawn where it now shows
 		}
 	}
 	const bind::ArrangementNavigation nav = r->navigation();
@@ -390,13 +391,16 @@ void ArrangerScene::playback_ended(bool shown) {
 }
 
 void ArrangerScene::advance_blink(uint32_t now_ms) {
-	// Each step once its time has passed, the next a period on from the step.
+	// Each step once its time has passed, the next a period on from the step's own time, as legacy's timer re-arms from
+	// the moment it falls due.
 	if (!blink_due_ms_ || static_cast<int32_t>(now_ms - *blink_due_ms_) <= 0) {
 		return;
 	}
-	if (held_instance_ && !held_instance_->valid) {
+	// X held over the hold stops the blink where it is: the step that falls due meanwhile takes no turn and sets no
+	// next, and only another invalid placing starts it again.
+	if (held_instance_ && !held_instance_->valid && !x_enc_mode_) {
 		blink_lit_ = !blink_lit_;
-		blink_due_ms_ = now_ms + widgets::core::kFastFlashTime;
+		blink_due_ms_ = *blink_due_ms_ + widgets::core::kFastFlashTime;
 	}
 	else {
 		blink_due_ms_.reset();

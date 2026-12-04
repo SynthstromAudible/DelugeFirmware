@@ -66,6 +66,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -724,13 +725,9 @@ public:
 	}
 
 	/// @brief The app loop's drain, as it runs after input and before each frame: the playback start and stop hooks it
-	///        dispatches to the root, the redraws the model's changes ask for, the count-in. The notices the popup
-	///        capture has already recorded leave the queue first, so none shows twice.
-	static void drain() {
-		deluge::base::notify::Notice n;
-		while (deluge::base::notify::notices().pop(n)) {}
-		drain_notifications();
-	}
+	///        dispatches to the root, the redraws the model's changes ask for, the count-in, and the notices shown on
+	///        legacy's display (the popup capture records each once).
+	static void drain() { drain_notifications(); }
 
 	/// @brief The arranger (@p arranger) opened again as the root when a step has left it: every UI over it taken down,
 	///        an animation under way dropped, and the arranger opened as the app opens a root.
@@ -857,7 +854,8 @@ inline void scene_root_focus() {
 }
 
 /// @brief The scene's root view's graphics routine: the compressor's LEDs, the VU meter, the screen drawn again once
-///        the tempo it shows has moved, and the scene's tick squares sent beside the frame.
+///        the tempo it shows has moved by more than half a beat a minute (but not under a held instance or a permanent
+///        popup), and the scene's tick squares sent beside the frame.
 inline void scene_root_graphics() {
 	static float shown_tempo = 0;
 	deluge::gui::shell_host::updateCompressorLeds();
@@ -872,8 +870,12 @@ inline void scene_root_graphics() {
 		}
 		PadLEDs::setTickSquares(squares.data(), colours.data());
 	}
-	if (const float tempo = playbackHandler.calculateBPM(playbackHandler.getTimePerInternalTickFloat());
-	    tempo != shown_tempo) {
+	// Not under a held instance, whose tempo shows in a popup, nor under a permanent popup.
+	if (deluge::ui::scenes::arranger::arranger_scene().held_instance() || getCurrentUI() != getRootUI()
+	    || deluge::hid::display::OLED::isPermanentPopupPresent()) {
+		return;
+	}
+	if (const float tempo = playbackHandler.calculateBPMForDisplay(); std::abs(tempo - shown_tempo) > 0.5f) {
 		shown_tempo = tempo;
 		deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
 		deluge::gui::ui::ShellRuntime::armTickSoon();

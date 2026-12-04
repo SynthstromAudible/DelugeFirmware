@@ -50,10 +50,6 @@ void arranger_into_clip(deluge::project::ClipAddress clip, uint8_t x, uint8_t y,
 std::expected<void, deluge::ui::scenes::bind::EditRefusal> delete_track(deluge::project::TrackId track);
 } // namespace deluge::gui::shell_host
 
-/// @brief Playback began with the arrangement scrolled to @p x_scroll: the shared follow's start scroll, for the
-///        playback side, which may not include the follow's header.
-void arrangerPlaybackStartedWithScroll(int32_t x_scroll);
-
 class ArrangerView final : public TimelineView {
 public:
 	ArrangerView();

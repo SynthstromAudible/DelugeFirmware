@@ -23,7 +23,7 @@
 /// Its own header, not `shell_guest_services.h`'s, because it names a service type. Unlike
 /// `shell_guest_note_session.h` it includes the type whole: the legacy arranger and the shell host read and write the
 /// follow itself, and `Follow` is a pure value with no seam of its own to stand between them. The playback side, which
-/// may not include it, writes the start scroll through `arrangerPlaybackStartedWithScroll` (`arranger_view.h`). The
+/// may not include it, writes the start scroll through `arrangerPlaybackStartedWithScroll` (`arranger_root.h`). The
 /// accessor is in `deluge::gui`: a `deluge::gui::ui` opened here would capture every `ui::scenes` spelled inside
 /// `deluge::gui` in a file that includes it.
 

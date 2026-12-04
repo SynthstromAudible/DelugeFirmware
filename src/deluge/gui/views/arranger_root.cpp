@@ -73,6 +73,18 @@ void arrangerReassessFollow(int32_t pos) {
 	arrangerView.reassessWhetherDoingAutoScroll(pos);
 }
 
+void arrangerKeepPressFromActing() {
+	arrangerView.actionOnDepress = false;
+	if (sceneIs(getRootUI())) {
+		deluge::ui::scenes::arranger::arranger_scene().keep_press_from_acting();
+	}
+}
+
+void arrangerRedrawTickSquares() {
+	// The scene sends its tick squares every frame.
+	arrangerView.mustRedrawTickSquares = true;
+}
+
 int32_t arrangerLastInteractedArrangementPos() {
 	if (sceneIs(getRootUI())) {
 		return deluge::ui::scenes::arranger::arranger_scene().last_interaction().arrangement_pos.value_or(-1);

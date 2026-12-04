@@ -128,18 +128,25 @@ public:
 	///        is @p shown (the current UI).
 	void playback_ended(bool shown);
 	/// @brief Legacy rendered the whole screen (`renderUIsForOled`): the names a gesture drew give way (a held
-	/// instance's
-	///        to the resting screen, a landed track's to the held track's own), and a stem export that began or ended
-	///        since the screen was last drawn is drawn.
+	///        instance's to the resting screen, a landed track's to the held track's own, a held track's under X to the
+	///        resting screen), the tempo under a held instance is drawn as it stands, and a stem export that began or
+	///        ended since the screen was last drawn is drawn.
 	/// @return Whether the screen changed.
 	bool whole_screen_rendered() {
 		const bool exporting = stem_export_running();
 		if (std::exchange(own_render_pending_, false)) {
 			return std::exchange(export_shown_, exporting) != exporting;
 		}
-		const bool names_go =
-		    std::exchange(names_drawn_, false) && (held_instance_ || (held_track_ && blinking_track_));
-		return std::exchange(export_shown_, exporting) != exporting || names_go;
+		const bool names_go = names_drawn_ && (held_instance_ || landed_names_ || (held_track_ && x_enc_mode_));
+		tempo_due_ = true;
+		// What the render left: a held track's own names, but none under X.
+		names_drawn_ = held_track_ && !x_enc_mode_;
+		landed_names_ = false;
+		// A change is drawn through the shell, whose redraw legacy hears as another whole-screen render: that one is
+		// the scene's own.
+		const bool changed = std::exchange(export_shown_, exporting) != exporting || names_go;
+		own_render_pending_ = changed;
+		return changed;
 	}
 	/// @brief The zoom and scroll slides end at once, the view drawn settled.
 	void finish_slides();
@@ -330,7 +337,8 @@ private:
 	bool record_down_ = false;   ///< RECORD held: its 500 ms opens the record-arming view
 	bool vu_shown_ = false;      ///< the sidebar last drawn as the VU meter
 	bool export_shown_ = false;  ///< the screen last drawn as a stem export's count
-	bool names_drawn_ = false;   ///< the screen shows names a gesture drew, until legacy's whole-screen render
+	bool names_drawn_ = false;   ///< the screen shows a hold's names, until legacy's whole-screen render ends them
+	bool landed_names_ = false;  ///< those names are a track's that landed over another row's hold
 	bool own_render_pending_ = false;           ///< the scene asked for the next whole-screen render itself
 	std::optional<PendingTrack> pending_track_; ///< a new track acquiring its preset, made from an empty row
 	/// A track whose new type or preset landed after its pad was let go: its type LED blinks until a hold sets the
@@ -355,6 +363,7 @@ private:
 	mutable std::string name_text_;
 	mutable std::string info_text_;
 	mutable std::string tempo_text_;
+	mutable bool tempo_due_ = true; ///< the next resting screen under a held instance draws the tempo as it stands
 	mutable std::string song_text_;
 	mutable std::string scale_text_;
 	widgets::core::ScrollText name_scroll_{};

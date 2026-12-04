@@ -63,6 +63,7 @@ void ArrangerScene::begin_track_hold(uint8_t y, uint8_t pad_row, project::TrackI
 	held_track_ = HeldTrack{.y = y, .y_pressed = pad_row, .track = track};
 	blinking_track_.reset();
 	names_drawn_ = true;
+	landed_names_ = false;
 	x_enc_mode_ = false;
 	blink_restart_ = true;
 	name_scroll_ = {};
@@ -187,6 +188,7 @@ void ArrangerScene::reconcile_tracks() {
 			blinking_track_ = added[0];
 			blink_restart_ = true;
 			names_drawn_ = true;
+			landed_names_ = held_track_.has_value();
 			name_scroll_ = {};
 			info_scroll_ = {};
 		}
