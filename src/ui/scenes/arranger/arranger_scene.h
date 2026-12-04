@@ -150,7 +150,7 @@ public:
 	///        cursor's screen there when that lies further than the near bound from it; sliding only while the view
 	///        is @p shown (the current UI).
 	void playback_ended(bool shown);
-	/// @brief Legacy rendered the whole screen (`renderUIsForOled`): the names a gesture drew give way (a held
+	/// @brief The root drew its whole screen (`renderUIsForOled`): the names a gesture drew give way (a held
 	///        instance's to the resting screen, a landed track's to the held track's own, a held track's under X to the
 	///        resting screen), the tempo under a held instance is drawn as it stands, and a stem export that began or
 	///        ended since the screen was last drawn is drawn.
@@ -407,10 +407,10 @@ private:
 	bool record_down_ = false;   ///< RECORD held: its 500 ms opens the record-arming view
 	bool vu_shown_ = false;      ///< the sidebar last drawn as the VU meter
 	bool export_shown_ = false;  ///< the screen last drawn as a stem export's count
-	bool names_drawn_ = false;   ///< the screen shows a hold's names, until legacy's whole-screen render ends them
+	bool names_drawn_ = false;   ///< the screen shows a hold's names, until the root's whole-screen render ends them
 	bool landed_names_ = false;  ///< those names are a track's that landed over another row's hold
 	/// The scene asked for the next whole-screen render itself. Under a UI over the view that render draws the UI, so
-	/// the view's return (or entry) drops the ask: the render the UI's closing brings is legacy's own.
+	/// the view's return (or entry) drops the ask: the render the UI's closing brings is the root's own.
 	bool own_render_pending_ = false;
 	bool song_screen_rendered_ = false; ///< a whole-screen render drew the resting screen afresh
 	bool tempo_due_ = true; ///< the next resting screen under a held instance alone draws the tempo as it stands
