@@ -75,14 +75,17 @@ void raise_tracks_changed() {
 }
 
 /// @brief A track became @p now, a new type or its next preset: the arranger's row and its held audition follow it,
-///        and the knobs go to its clip, or to nothing when it has none, as the arranger's type and preset keys point
-///        them.
+///        and while the arranger is on screen the knobs go to its clip, or to nothing when it has none, as the
+///        arranger's type and preset keys point them. A completion landing after the arranger was left leaves the
+///        knobs to the view now showing.
 void track_replaced(::Output* now) {
 	if (now == nullptr) {
 		return;
 	}
 	raise_tracks_changed();
-	view.setActiveModControllableTimelineCounter(now->getActiveClip());
+	if (arrangerOnScreen()) {
+		view.setActiveModControllableTimelineCounter(now->getActiveClip());
+	}
 }
 
 /// @brief Whether @p output may not become @p type, as the arranger's type buttons refuse it: an audio track never

@@ -10,6 +10,7 @@
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
+#include "gui/views/session_root.h"
 #include "gui/views/view.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip_writes.h"
@@ -294,6 +295,12 @@ describe arranger_track_edits("scenes/arranger TrackEdits' track members over th
 		if (midi != nullptr) {
 			expect(midi->clip.has_value()).to_be_true("on its clip");
 		}
+		// A step landing with another view the root leaves the knobs to that view.
+		setRootUILowLevel(&sessionView);
+		const int kit_focus = on_the_kit();
+		tracks.step_track_preset(song.track(0), 1);
+		expect(owner()).to_equal(kit_focus);
+		setRootUILowLevel(&arrangerView);
 		view.releaseActiveModControllable();
 	});
 

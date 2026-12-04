@@ -60,6 +60,7 @@
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/nodes.h"
+#include "ui/scenes/rename/rename_scene.h"
 #include "ui/scenes/session/session_scene.h"
 #include "ui/widgets/core/input.h"
 #include "unit/ui/gfx/support/pbm.h"
@@ -689,8 +690,13 @@ public:
 			}
 		}
 		// The LEDs the scene declares blink on the shell, which turns the indicator on and off while it ticks: while
-		// the arranger's view is the current UI.
-		session::g_digest_shell_blinks = getCurrentUI() == &this->root();
+		// the arranger's view is the current UI, or the rename over it, whose BACK and the renamed track's type the
+		// frozen frames hold as legacy's blinkers.
+		auto& stack = deluge::gui::ui::shellRuntime().shell().stack();
+		session::g_digest_shell_blinks =
+		    getCurrentUI() == &this->root()
+		    || (getRootUI() == &this->root() && stack.has_input_scene()
+		        && stack.input_top().kind() == deluge::ui::scenes::rename::kRenameSceneKind);
 		out.model = std::format("{} | {} | {} | leds={}", model_digest(), view_digest(), ticks_digest(),
 		                        session::legacy_leds());
 		session::g_digest_shell_blinks = false;

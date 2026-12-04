@@ -58,6 +58,11 @@ struct ArrangerLegacyMembers {
 
 /// @brief Whether @p ui is the arranger's root view.
 [[nodiscard]] bool arrangerIs(UI* ui);
+/// @brief The arranger opened as the root (`changeRootUI`), for the code that may not include `arranger_view.h`.
+void arrangerOpenAsRoot();
+/// @brief Whether the arranger is on screen: its root view is the root, or another root draws its sidebar (the
+///        automation view's arranger context, the performance view over the arranger).
+[[nodiscard]] bool arrangerOnScreen();
 /// @brief Whether @p ui is the arranger showing the song's screen, no instance held alone (X held over the hold shows
 ///        it): the tempo and the root note are drawn on it rather than popped up.
 [[nodiscard]] bool arrangerShowsSongScreen(UI* ui);

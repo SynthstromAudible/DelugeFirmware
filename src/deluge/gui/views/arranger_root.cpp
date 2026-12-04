@@ -323,6 +323,17 @@ bool arrangerIs(UI* ui) {
 	return ui == &arrangerView;
 }
 
+void arrangerOpenAsRoot() {
+	changeRootUI(&arrangerView);
+}
+
+bool arrangerOnScreen() {
+	RootUI* const root = getRootUI();
+	return arrangerIs(root) || (root == &automationView && automationView.onArrangerView)
+	       || (root == &performanceView && currentSong != nullptr
+	           && currentSong->persistentView.lastClipInstanceEnteredStartPos != -1);
+}
+
 bool arrangerShowsSongScreen(UI* ui) {
 	return arrangerIs(ui) && (!arranger_scene().holding_instance_alone() || arranger_scene().entering_clip());
 }

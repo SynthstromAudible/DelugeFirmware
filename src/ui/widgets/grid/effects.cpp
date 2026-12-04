@@ -73,7 +73,7 @@ GestureEvent gesture(GridFrame& f, core::Hold& hold, HoldPolicy policy, int32_t&
 			continue; // a release of some other pad: legacy matches on the pressed coordinates
 		}
 
-		// session_view.cpp (short -> act) against arranger_view.cpp (>= -> exit with
+		// main's session_view.cpp (short -> act) against its arranger_view.cpp (>= -> exit with
 		// no action). Unsigned subtraction, so a wrapped `now_ms` still measures the elapsed time.
 		const uint32_t elapsed = now - hold.down_ms;
 		hold = core::Hold{};

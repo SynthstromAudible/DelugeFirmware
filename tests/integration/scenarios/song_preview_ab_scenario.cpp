@@ -211,15 +211,20 @@ private:
 /// Reaches the views' acquisition gestures; defined here because this is the gate that drives them.
 class SongPreviewAcquireProbe {
 public:
-	/// The arranger's new-track press on the empty row @p yPressed, as its scene makes it: the row clamped into the
-	/// rows the tracks and the places beside them show on, and a synth track asked of the host at the place that row
-	/// stands for. Starts an InstrumentLoad acquisition, which runs on the interaction tier over later ticks; see
-	/// runAcquireTick()'s *Check states for why the result isn't readable until then.
-	static void beginNewInstrumentAcquisition(int32_t yPressed) {
-		snapshotOutputs();
-		const int32_t y_scroll = currentSong->persistentView.arrangementYScroll;
-		const int32_t row = std::clamp(yPressed, -y_scroll - 1, currentSong->getNumOutputs() - y_scroll);
-		(void)deluge::gui::shell_host::create_track(std::max(row + y_scroll, 0));
+	/// The arranger's new-track gesture, through the real entry point: an empty row's audition pad pressed and let go
+	/// on the arranger's root view, which its scene answers with a synth track at the place the row stands for. Starts
+	/// an InstrumentLoad acquisition, which runs on the interaction tier over later ticks; see runAcquireTick()'s
+	/// *Check states for why the result isn't readable until then. The pad is let go at once, so the track lands
+	/// unheld.
+	/// @return Whether an empty row was there to press.
+	static bool beginNewInstrumentAcquisition() {
+		const int32_t y = firstEmptyArrangerRow();
+		if (y < 0) {
+			return false;
+		}
+		pressArrangerAuditionPad(y, /*on=*/true);
+		pressArrangerAuditionPad(y, /*on=*/false);
+		return true;
 	}
 	/// Drives the arranger's audition-pad press through its root view, as `MatrixDriver::padAction()` reaches it, and
 	/// the root's tick, which hands the press to the arranger's scene: one level ABOVE beginNewInstrumentAcquisition().
@@ -1491,12 +1496,6 @@ constexpr const char* kAcqTopLevelName = "PRESET00";
 // display name collides with one already seen, so reusing the top-level names here would make
 // AcquireStep::Nested's find silently skip the very entries recursion is supposed to prove reachable.
 constexpr const char* kAcqNestedFirstName = "NESTED00";
-// The row the gesture is pressed on. `beginNewInstrumentAcquisition` clamps this into
-// [-arrangementYScroll-1, -arrangementYScroll+getNumOutputs()] -- arrangementYScroll is not 0 by the
-// time this stage runs (a track made first scrolls the arrangement a row), so the place the track takes
-// can differ from this row's. The result is read back as the track the gesture added
-// (`SongPreviewAcquireProbe::acquiredOutput()`), not through this constant, for exactly that reason.
-constexpr int32_t kAcqRow = 0;
 // Read from the production counter (deluge::gui::PresetAcquirer::acquisitionsRun()): it counts ops
 // that actually RUN, not dispatch attempts.
 int32_t acqDispatches() {
@@ -1544,11 +1543,13 @@ std::string acquiredName(Output* output) {
 	return (output != nullptr) ? output->name : std::string{};
 }
 
-/// Dispatch the acquisition gesture on row `kAcqRow`. Does NOT read back the result -- the op it
+/// Dispatch the acquisition gesture on the arranger's first empty row. Does NOT read back the result -- the op it
 /// dispatches has not run by the time this returns (see the doc above AcquireStep). Callers read the
 /// outcome via currentAcquiredName() from their step's own `*Check` state, one tick later.
 void dispatchAcquisitionGesture() {
-	SongPreviewAcquireProbe::beginNewInstrumentAcquisition(kAcqRow);
+	if (!SongPreviewAcquireProbe::beginNewInstrumentAcquisition()) {
+		g_report.fail("ACQUIRE no empty arranger row left for the new-track gesture");
+	}
 }
 
 /// Whether @p step reads a dispatched gesture's outcome, and so must wait for its acquisition to end: a change-type
@@ -1577,7 +1578,8 @@ bool readsAcquisitionOutcome(AcquireStep step) {
 	}
 }
 
-/// The name of the track the last gesture added, or "" if none landed (see `kAcqRow`'s doc).
+/// The name of the track the last gesture added, or "" if none landed: read back as the track the gesture added,
+/// since a track made first scrolls the arrangement a row and the place a row stands for moves with it.
 std::string currentAcquiredName() {
 	return acquiredName(SongPreviewAcquireProbe::acquiredOutput());
 }

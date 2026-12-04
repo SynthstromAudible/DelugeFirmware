@@ -14,14 +14,13 @@
 #include "support/arranger_rig.h"
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
+#include "support/learn_cable.h"
 #include "support/preset_card.h"
 
 #include "gui/views/arranger_root.h"
 #include "gui/waveform/waveform_renderer.h"
 #include "hid/display/oled.h"
 #include "hid/led/pad_leds.h"
-#include "io/midi/cable_types/usb_hosted.h"
-#include "io/midi/midi_device_manager.h"
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
 #include "processing/stem_export/stem_export.h"
@@ -681,14 +680,10 @@ std::vector<LedgerCase> cases() {
 	const auto renamed = [](bool playing) {
 		return Fix{.q = "oracle gap", .playing = playing, .from = 2, .to = 5, .was = "ui=? ", .now = "ui=m "};
 	};
-	const auto rename_leds = [](bool playing) {
-		return Fix{.q = "oracle gap", .playing = playing, .from = 2, .to = 5, .was = "b5* b11* ", .now = "b11 "};
-	};
 	const auto rename_cancel = [](bool playing) {
 		return Fix{.q = "oracle gap", .playing = playing, .from = 2, .to = 3, .popups = "cancel\n"};
 	};
-	fix("rename", {renamed(false), rename_leds(false), rename_cancel(false), renamed(true), rename_leds(true),
-	               rename_cancel(true)});
+	fix("rename", {renamed(false), rename_cancel(false), renamed(true), rename_cancel(true)});
 	// RECORD's press leaves the drag's blink on its own clock. Held 300 ms: lit at RECORD's frame on both, and 600 ms
 	// after RECORD's release lit still, where legacy's blink, restarted by RECORD's timer, is dark. Held 270 ms: dark
 	// at RECORD's frame, as at the turn's frame, where legacy's RECORD lit it (stopped and playing).
@@ -1117,29 +1112,6 @@ void write_presets_once() {
 	}
 }
 
-/// @brief A hosted USB cable a learn takes its device from, registered once with the device manager.
-struct LearnCable final : ::MIDICableUSBHosted {
-	LearnCable() { name = "LEARN"; }
-	void writeToFlash(uint8_t*) override {}
-	char const* getDisplayName() override { return "LEARN"; }
-	void sendMessage(MIDIMessage) override {}
-	void sendSysex(const uint8_t*, int32_t) override {}
-	[[nodiscard]] size_t sendBufferSpace() const override { return 0; }
-
-protected:
-	void writeReferenceAttributesToFile(Serializer&) override {}
-};
-
-LearnCable& learn_cable() {
-	static LearnCable cable;
-	static const bool registered = [] {
-		MIDIDeviceManager::hostedMIDIDevices.push_back(&cable);
-		return true;
-	}();
-	(void)registered;
-	return cable;
-}
-
 } // namespace
 
 // clang-format off
@@ -1525,7 +1497,7 @@ describe arranger_differential("scenes/arranger: the arranger against legacy's f
 		side.feed(diff::Step::press(ButtonId::Learn, true), ++at);
 		side.feed(diff::Step::pad(kAudition, 0, true), ++at);
 		(void)side.frame(at += 100);
-		expect(arrangerView.noteOnReceivedForMidiLearn(learn_cable(), 1, 60, 100)).to_be_true("the learn took it");
+		expect(arrangerView.noteOnReceivedForMidiLearn(deluge::ui::test::learn_cable(), 1, 60, 100)).to_be_true("the learn took it");
 		expect(learned()).to_be_true("the synth's input learned");
 		side.feed(diff::Step::pad(kAudition, 0, false), ++at);
 		side.feed(diff::Step::press(ButtonId::Learn, false), ++at);
