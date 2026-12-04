@@ -50,6 +50,7 @@
 #include "model/edits/instance_edits.h"
 #include "model/edits/learn_mapping.h"
 #include "model/edits/param_address_for.h"
+#include "model/edits/runtime_follow_ups.h"
 #include "model/edits/set_param_value.h"
 #include "model/edits/setting_edit.h"
 #include "model/fx/chain_codec.h"
@@ -957,46 +958,28 @@ void Song::loadNextSong() {
 // If action is NULL, that means this is being called as part of an undo, so don't do any extra stuff.
 // Currently mayReSyncClip is only set to false in a call that happens when we've just finished recording that Clip.
 void Song::setClipLength(Clip* clip, uint32_t newLength, Action* action, bool mayReSyncClip) {
-	uint32_t oldLength = clip->loopLength();
+	const uint32_t oldLength = clip->loopLength();
+	set_clip_length_data(clip, newLength, action);
+	deluge::edits::runtime::clip_length_changed(*this, *clip, oldLength, mayReSyncClip);
+}
 
+void Song::set_clip_length_data(Clip* clip, uint32_t new_length, Action* action) {
+	const uint32_t old_length = clip->loopLength();
 	if (clip == live.sync_scaling_clip) {
-		uint32_t oldScale = getInputTickScale();
-		clip->setLoopLength(newLength);
-		inputTickScalePotentiallyJustChanged(oldScale);
+		const uint32_t old_scale = getInputTickScale();
+		clip->setLoopLength(new_length);
+		inputTickScalePotentiallyJustChanged(old_scale);
 	}
 	else {
-		clip->setLoopLength(newLength);
+		clip->setLoopLength(new_length);
 	}
-
-	if (action) {
-		action->recordClipLengthChange(clip,
-		                               oldLength); // Records just the simple fact that clip->length has changed
+	if (action != nullptr) {
+		action->recordClipLengthChange(clip, static_cast<int32_t>(old_length)); // only that the length changed
 	}
-
-	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithTimelineCounter* modelStack =
-	    setupModelStackWithSong(modelStackMemory, this)->addTimelineCounter(clip);
-
-	if (newLength < oldLength) {
-		clip->lengthChanged(modelStack, oldLength, action);
-	}
-
-	clip->output->clipLengthChanged(*this, clip, oldLength);
-
-	if (playbackHandler.isEitherClockActive() && isClipActive(clip)) {
-		deluge::playback::MoveSection section{"Song::setClipLength"};
-
-		if (mayReSyncClip) {
-			if (allowResyncingDuringClipLengthChange) {
-				currentPlaybackMode->reSyncClip(modelStack, false,
-				                                false); // Don't "resume" - we're going to do that below.
-			}
-		}
-		else {
-			playbackHandler.expectEvent(); // Is this maybe redundant now that Arranger has a reSyncClip()?
-		}
-
-		clip->resumePlayback(modelStack);
+	if (new_length < old_length) {
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithTimelineCounter* stack = setupModelStackWithSong(memory, this)->addTimelineCounter(clip);
+		clip->lengthChanged(stack, static_cast<int32_t>(old_length), action);
 	}
 }
 

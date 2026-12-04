@@ -19,10 +19,16 @@
 
 #include "model/edits/reversible_edit.h"
 #include "model/note/note_vector.h"
+#include "project/clip_address.h"
 #include "project/note_address.h"
 
 #include <cstdint>
 #include <optional>
+#include <span>
+#include <utility>
+#include <vector>
+
+class InstrumentClip;
 
 namespace deluge::bridge {
 struct RowTarget;
@@ -72,6 +78,10 @@ public:
 	[[nodiscard]] std::optional<int32_t> run_offset() const noexcept { return run_offset_; }
 	/// @return The row's length this restores, when held.
 	[[nodiscard]] std::optional<int32_t> length() const noexcept { return length_; }
+	/// @return The notes this restores: a run's oldest.
+	[[nodiscard]] const NoteVector& notes() const noexcept { return notes_; }
+	/// @return The row it restores.
+	[[nodiscard]] project::NoteRowAddress address() const noexcept { return address_; }
 
 private:
 	project::NoteRowAddress address_;
@@ -82,6 +92,64 @@ private:
 	std::optional<int32_t> run_offset_;
 	uint32_t run_tag_;
 };
+
+/// @brief [interaction] The row @p address names, made again at @p y under its id when it is gone and melodic and no
+///        row holds that y (a structural write, published at once).
+/// @return The row, or nullopt: the clip gone, a kit row gone, or the y held by another row.
+[[nodiscard]] std::optional<bridge::RowTarget> row_or_remade(Context& ctx, project::NoteRowAddress address, int32_t y,
+                                                             bool kit);
+
+/// @brief Sets several rows of one clip to their notes: the inverse of an edit across rows (a clear, a move). Each row
+///        is had (made again if gone, as SetRowNotes does) before any is written, so it refuses with nothing changed.
+class SetRowsNotes final : public ReversibleEdit {
+public:
+	/// @brief One row's notes.
+	struct Row {
+		project::NoteRowId id; ///< The row.
+		int32_t y;             ///< A melodic row's y, where it is made again if gone.
+		bool kit;              ///< Whether the row is a kit's.
+		NoteVector notes;      ///< Its notes.
+	};
+
+	/// @brief Nothing to set: the inverse of an edit that changed no notes (an audio clip's clear).
+	explicit SetRowsNotes(project::ClipAddress clip) : clip_(clip) {}
+	/// @param clip The clip.
+	/// @param rows Its rows and their notes, taken.
+	SetRowsNotes(project::ClipAddress clip, std::vector<Row>&& rows) : clip_(clip), rows_(std::move(rows)) {}
+
+	/// @brief A snapshot of @p clip's rows @p ids (each once).
+	/// @return The snapshot, or an empty Inverse with no room.
+	[[nodiscard]] static Inverse of(::InstrumentClip& clip, std::span<const project::NoteRowId> ids);
+	/// @brief A snapshot of every row of @p clip.
+	[[nodiscard]] static Inverse of_all(::InstrumentClip& clip);
+	/// @brief Adds a row with @p row's notes to the snapshot (a row the edit made: undo empties it).
+	void add(Row&& row) { rows_.push_back(std::move(row)); }
+	/// @brief Merges, as an inverse in a step, under @p key and @p scope: the run of edits that made it keeps it.
+	void merges_as(MergeKey key, uint64_t scope) {
+		key_ = key;
+		scope_ = scope;
+	}
+
+	/// @return The rows' notes before, as SetRowsNotes; Error::BUG when a row cannot be had, with nothing changed.
+	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
+	/// @return Its own bytes and its notes'.
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override;
+	/// @return The key it was given to merge under, if any.
+	[[nodiscard]] std::optional<MergeKey> merge_key() const noexcept override { return key_; }
+	/// @return Its scope under that key.
+	[[nodiscard]] uint64_t merge_scope() const noexcept override { return scope_; }
+
+private:
+	project::ClipAddress clip_;
+	std::vector<Row> rows_;
+	std::optional<MergeKey> key_;
+	uint64_t scope_ = 0;
+};
+
+/// @return The merge scope of the clip @p clip: never a row's.
+[[nodiscard]] constexpr uint64_t clip_scope(project::ClipId clip) noexcept {
+	return std::to_underlying(clip) | (1ULL << 63);
+}
 
 /// @return The merge scope of the row @p address names, further scoped by @p run_tag when not 0.
 [[nodiscard]] uint64_t row_scope(project::NoteRowAddress address, uint32_t run_tag = 0) noexcept;

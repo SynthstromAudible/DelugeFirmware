@@ -174,6 +174,11 @@ public:
 	/// OTHER uncategorized (yet)
 	/// @return The column of a press held on pad row @p yDisplay; 0 when none is.
 	uint8_t getEditPadPressXDisplayOnScreen(uint8_t yDisplay);
+	/// @brief A press's write on a square: a note placed, the previous note extended (X held), or none (a note's head,
+	///        a blurred square, a tail), each as an Edit in the held press session's NOTE_EDIT step.
+	/// @return The square's type as the press reads it (SQUARE_*), or 0 when the write failed for room.
+	uint8_t press_square(InstrumentClip& clip, NoteRow& row, ModelStackWithNoteRow* model_stack, int32_t square_start,
+	                     int32_t square_width, int32_t length, bool extend_previous);
 	void editPadAction(bool state, uint8_t yDisplay, uint8_t xDisplay, uint32_t xZoom);
 	void mutePadPress(uint8_t yDisplay);
 	bool ensureNoteRowExistsForYDisplay(uint8_t yDisplay);
@@ -372,9 +377,10 @@ public:
 
 	void handleProbabilityOrIteranceEditing(int8_t offset, bool editNoteRow);
 	Note* getLeftMostNotePressed();
-	void adjustNoteParameterValue(std::span<const deluge::project::NoteSpan> notes, int32_t withOffset,
-	                              int32_t withFinalValue, int32_t changeType, int32_t parameterMinValue,
-	                              int32_t parameterMaxValue, bool allowTogglingBetweenPresetsAndCustom = true);
+	/// @brief A probability, iterance or fill turn on the notes @p notes reach: shown on its first detent, changed
+	/// while
+	///        its popup shows or in the menu's editor (one SetNoteParams).
+	void adjust_note_params(std::span<const deluge::project::NoteSpan> notes, deluge::project::NoteParamChange change);
 
 	// pulse selected note
 	void pulseSelectedNote();
@@ -408,9 +414,10 @@ public:
 	/// @brief Whether pad row @p y can be edited as a row: it shows one, or a melodic pitch, whose row the first change
 	///        makes.
 	bool editable_row_at(uint8_t y);
-	int32_t setNoteRowParameterValue(deluge::project::RowAddress row, int32_t withOffset, int32_t withFinalValue,
-	                                 int32_t changeType, int32_t parameterMinValue, int32_t parameterMaxValue,
-	                                 bool allowTogglingBetweenPresetsAndCustom = true);
+	/// @brief A row param turn on @p row: shown on its first detent, changed (one SetRowParams, which makes a pitch's
+	///        row) while its popup shows or in the menu's row editor.
+	/// @return The row's value after it, or nullopt for a row the clip does not hold or cannot make.
+	std::optional<int32_t> adjust_row_param(deluge::project::RowAddress row, deluge::project::RowParamChange change);
 	// other note row functions
 	ModelStackWithNoteRow* createNoteRowForYDisplay(ModelStackWithTimelineCounter* modelStack, int32_t yDisplay);
 	ModelStackWithNoteRow* getOrCreateNoteRowForYDisplay(ModelStackWithTimelineCounter* modelStack, int32_t yDisplay);
@@ -486,26 +493,6 @@ private:
 	///        `may_select_drum_on_mute` allows, its pad row @p y_display repainted when on screen.
 	void toggle_row_mute(ModelStackWithNoteRow* model_stack, int32_t y_display);
 
-	/// @brief What a press on a square found or made there: the square's type (`SQUARE_NEW_NOTE` for a note made, 0
-	///        when memory ran out) and its first and last notes.
-	struct SquarePlacement {
-		uint8_t type = 0;
-		Note* first = nullptr;
-		Note* last = nullptr;
-	};
-	/// @brief The placement of a press: a note @p length long made at @p square_start when the square from there,
-	///        @p square_width wide, holds none (the other screens' too when the clip wrap-edits), else the notes it
-	///        holds. @p extend_previous lengthens the note before an empty square into it instead.
-	SquarePlacement place_square(ModelStackWithNoteRow* model_stack, int32_t square_start, int32_t square_width,
-	                             int32_t length, Action* action, bool extend_previous);
-	/// @brief The tail: the note at @p note_start_pos, @p old_length long, made @p new_length long, no further than the
-	///        next note, on every screen when the clip wrap-edits. @return The length it now has.
-	int32_t set_note_length(ModelStackWithNoteRow* model_stack, int32_t note_start_pos, int32_t old_length,
-	                        int32_t new_length, Action* action);
-	/// @brief The removal of a tapped square: its notes cleared from @p square_start, @p square_width wide, with their
-	/// MPE,
-	///        on every screen when the clip wrap-edits, as one NOTE_EDIT step.
-	void clear_square(ModelStackWithNoteRow* model_stack, int32_t square_start, int32_t square_width);
 	/// @brief Where a nudged note went: its new position, or its old one when it did not move.
 	struct NoteNudge {
 		int32_t pos = 0;

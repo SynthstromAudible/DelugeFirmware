@@ -529,14 +529,11 @@ public:
 			display->displayError(Error::INSUFFICIENT_RAM);
 			return std::nullopt;
 		}
-		if (note_edit::selected_row() == project::RowAddress{at}) {
-			// the selection named this pitch, which now has a row: name that row, on the pad row the selection shows
-			note_edit::select_row(note_edit::selected_y().value_or(0), at.clip, made->row_id(), std::nullopt);
+		const std::optional<project::NoteRowAddress> address = deluge::bridge::address_of(*clip, *made);
+		if (address.has_value()) {
+			follow_made_row(at, address->row);
 		}
-		else {
-			views::clip_reselect_display_row(); // the selected pad row's pitch may now have its row
-		}
-		return deluge::bridge::address_of(*clip, *made);
+		return address;
 	}
 
 	void mute_pad(project::RowAddress row) override { instrumentClipView.mute_row(row); }
@@ -581,6 +578,16 @@ void change_note_repeat(project::RowAddress row, int32_t offset) {
 
 std::optional<project::NoteRowAddress> create_note_row(project::PitchRow at) {
 	return note_row_edits().create_row(at);
+}
+
+void follow_made_row(project::PitchRow at, project::NoteRowId made) {
+	if (note_edit::selected_row() == project::RowAddress{at}) {
+		// the selection named this pitch, which now has a row: name that row, on the pad row the selection shows
+		note_edit::select_row(note_edit::selected_y().value_or(0), at.clip, made, std::nullopt);
+	}
+	else {
+		views::clip_reselect_display_row(); // the selected pad row's pitch may now have its row
+	}
 }
 
 void press_row_mute_pad(project::RowAddress row) {

@@ -37,6 +37,8 @@ class Sample;
 
 namespace deluge::edits {
 class Edit;
+class ReversibleEdit;
+struct StepOpening;
 } // namespace deluge::edits
 
 namespace deluge::gui::shell_host {
@@ -266,6 +268,9 @@ void change_euclidean_events(project::RowAddress row, int32_t offset);
 void change_note_repeat(project::RowAddress row, int32_t offset);
 /// @return The row made at @p at, or the one there; none when refused.
 std::optional<project::NoteRowAddress> create_note_row(project::PitchRow at);
+/// @brief The selection after a row was made at @p at: a selection that named the pitch names @p made; otherwise the
+///        selected pad row is resolved again, as its pitch may now have its row.
+void follow_made_row(project::PitchRow at, project::NoteRowId made);
 void press_row_mute_pad(project::RowAddress row);
 void scroll_note_rows(project::ClipAddress clip, int32_t rows);
 /// @}
@@ -463,6 +468,9 @@ private:
 /// @param edit The edit. The caller has checked that a song is loaded.
 /// @return Whether the edit applied (`Error::NONE`).
 [[nodiscard]] bool applied(edits::Edit& edit);
+/// @brief Applies @p edit to the current song in the step @p opening opens or joins.
+/// @return Whether it applied.
+[[nodiscard]] bool applied(edits::ReversibleEdit& edit, edits::StepOpening opening);
 
 /// @brief The audio clip @p clip addresses in the current song, or null: shared by the clip port and the waveforms.
 [[nodiscard]] ::AudioClip* audio_clip_at(project::ClipAddress clip);

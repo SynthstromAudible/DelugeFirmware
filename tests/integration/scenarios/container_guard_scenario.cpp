@@ -1290,7 +1290,7 @@ void editLeg() {
 		alignas(ModelStackWithAutoParam) char rowMemory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithTimelineCounter* ms = setupModelStackWithTimelineCounter(rowMemory, currentSong, g_clip);
 		ModelStackWithNoteRow* rowStack = ms->addNoteRow(g_rowIndex, g_row);
-		(void)g_row->quantize(rowStack, kNoteLength, 10);
+		(void)g_row->quantize(rowStack, kNoteLength, 10, 0);
 		break;
 	}
 	case Leg::RenderSet: {

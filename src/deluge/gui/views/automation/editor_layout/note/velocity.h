@@ -18,6 +18,9 @@
 #pragma once
 
 #include "gui/views/automation/editor_layout/note.h"
+#include "model/edits/note_params.h"
+
+#include <vector>
 
 // namespace deluge::gui::views::automation::editor_layout::note {
 
@@ -38,6 +41,9 @@ private:
 	void setVelocity(ModelStackWithNoteRow* modelStackWithNoteRow, NoteRow* noteRow, int32_t x, int32_t newVelocity);
 	void setVelocityRamp(ModelStackWithNoteRow* modelStackWithNoteRow, NoteRow* noteRow,
 	                     SquareInfo rowSquareInfo[kDisplayWidth], int32_t velocityIncrement);
+	/// @brief Sets @p stack's row's notes to @p entries' velocities as one edit, in the gesture's NOTE_EDIT step.
+	/// @return Whether it applied.
+	bool apply_velocities(ModelStackWithNoteRow& stack, std::vector<deluge::edits::SetNoteVelocities::Entry>&& entries);
 
 public:
 	// Automation View Render Functions

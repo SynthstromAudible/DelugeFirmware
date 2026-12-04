@@ -11,6 +11,8 @@
 #include "hid/display/display.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/pad_notes.h"
+#include "model/edits/reversible_edit.h"
 #include "model/instrument/instrument.h"
 #include "model/model_stack.h"
 #include "model/note/note.h"
@@ -32,57 +34,67 @@ namespace note_edit = deluge::gui::ui::note_edit;
 
 /// @brief The host's NoteWrites; a friend of the instrument clip view, whose placement members it runs.
 class HostNoteWrites final : public bind::NoteWrites {
+	/// @brief The note at @p pos on @p row set @p new_length long, as an Edit in the NOTE_EDIT step.
+	/// @return Whether its length changed.
+	static bool set_length(project::NoteRowAddress row, int32_t pos, int32_t old_length, int32_t new_length) {
+		edits::SetNoteLength edit{row, pos, new_length};
+		edits::Context ctx{*currentSong, currentSong->project};
+		return edits::apply(ctx, edit,
+		                    edits::StepOpening{.type = ActionType::NOTE_EDIT, .addition = ActionAddition::ALLOWED})
+		           == Error::NONE
+		       && edit.length_set() != old_length;
+	}
+
 public:
 	std::optional<bind::PlacedNote> place(project::RowAddress row, uint32_t pos, uint32_t length,
 	                                      std::optional<uint8_t> velocity) override {
-		if (length == 0) {
+		if (length == 0 || currentSong == nullptr) {
 			return std::nullopt;
 		}
+		auto* clip = static_cast<::InstrumentClip*>(currentSong->getCurrentClip());
+		if (clip == nullptr || clip->type != ClipType::INSTRUMENT
+		    || std::visit([](const auto& r) { return r.clip; }, row) != project::ClipId{clip->id()}) {
+			return std::nullopt;
+		}
+		// A new row is as long as the clip: a place beyond that is refused before any row is made
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithNoteRow* stack = instrumentClipView.note_edit_row(memory, row, /*create=*/false);
-		// A pitch's new row is as long as the clip and empty, so a place on it succeeds once its start is in the clip:
-		// the row is made only then, and a refused place leaves the song as it was.
-		if (stack == nullptr && std::holds_alternative<project::PitchRow>(row) && currentSong != nullptr
-		    && currentSong->getCurrentClip() != nullptr
-		    && pos < static_cast<uint32_t>(currentSong->getCurrentClip()->loopLength())) {
-			stack = instrumentClipView.note_edit_row(memory, row, /*create=*/true);
-		}
-		if (stack == nullptr || stack->getNoteRowAllowNull() == nullptr
-		    || pos >= static_cast<uint32_t>(stack->getLoopLength())) {
+		const int32_t row_length =
+		    stack != nullptr && stack->getNoteRowAllowNull() != nullptr ? stack->getLoopLength() : clip->loopLength();
+		if (pos >= static_cast<uint32_t>(row_length)) {
 			return std::nullopt;
 		}
-		auto* clip = static_cast<::InstrumentClip*>(stack->getTimelineCounter());
-		// A new note takes the instrument's default velocity, so a given one becomes the default, as the note editor's
-		// add sets it; a refused place puts the old default back.
+		// A given velocity becomes the instrument's default, as the note editor's add sets it; a refused place puts the
+		// old default back
 		auto* instrument = static_cast<Instrument*>(clip->output);
 		const uint8_t old_default = instrument->defaultVelocity;
 		if (velocity.has_value()) {
 			instrument->setDefaultVelocity(*velocity);
 		}
-		Action* action = actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED);
 		const auto width = static_cast<int32_t>(std::min<uint32_t>(length, clip->getWrapEditLevel()));
-		const InstrumentClipView::SquarePlacement placed = instrumentClipView.place_square(
-		    stack, static_cast<int32_t>(pos), width, width, action, /*extend_previous=*/false);
-		if (placed.type == 0) {
+		edits::PlaceNote edit{row, static_cast<int32_t>(pos), width, width};
+		edits::Context ctx{*currentSong, currentSong->project};
+		const Error error = edits::apply(
+		    ctx, edit, edits::StepOpening{.type = ActionType::NOTE_EDIT, .addition = ActionAddition::ALLOWED});
+		if (error == Error::INSUFFICIENT_RAM) {
 			display->displayError(Error::INSUFFICIENT_RAM);
 		}
-		if (placed.type != SQUARE_NEW_NOTE) {
-			instrument->setDefaultVelocity(old_default);
-		}
 		std::optional<bind::PlacedNote> out;
-		if (placed.type == SQUARE_NEW_NOTE && placed.last != nullptr) {
-			Note& note = *placed.last;
-			const std::optional<project::NoteRowAddress> address =
-			    deluge::bridge::address_of(*clip, *stack->getNoteRow());
+		if (error == Error::NONE && edit.placed()) {
+			const edits::PlacedNoteValues& note = *edit.placed();
 			out = bind::PlacedNote{
-			    .note = {.row = address.value_or(project::NoteRowAddress{}),
-			             .pos = static_cast<uint32_t>(note.pos),
-			             .length = 0},
-			    .velocity = static_cast<uint8_t>(note.getVelocity()),
-			    .probability = static_cast<uint8_t>(note.getProbability()),
-			    .iterance = note.getIterance(),
-			    .fill = static_cast<project::FillMode>(note.getFill()),
+			    .note = {.row = note.row, .pos = static_cast<uint32_t>(note.pos), .length = 0},
+			    .velocity = note.velocity,
+			    .probability = note.probability,
+			    .iterance = note.iterance,
+			    .fill = static_cast<project::FillMode>(note.fill),
 			};
+			if (edit.made_row()) {
+				follow_made_row(std::get<project::PitchRow>(row), note.row.row);
+			}
+		}
+		else {
+			instrument->setDefaultVelocity(old_default);
 		}
 		end_step(ActionType::NOTE_EDIT);
 		return out;
@@ -90,15 +102,17 @@ public:
 
 	bool remove(project::NoteSpan notes) override {
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithNoteRow* stack = row_with_note(memory, notes);
-		if (stack == nullptr) {
+		if (row_with_note(memory, notes) == nullptr) {
 			return false;
 		}
-		// a single note's square is the note's own start
-		instrumentClipView.clear_square(stack, static_cast<int32_t>(notes.pos),
-		                                notes.length > 0 ? static_cast<int32_t>(notes.length) : 1);
+		edits::RemoveNotes edit{notes};
+		edits::Context ctx{*currentSong, currentSong->project};
+		const bool removed =
+		    edits::apply(ctx, edit,
+		                 edits::StepOpening{.type = ActionType::NOTE_EDIT, .addition = ActionAddition::ALLOWED})
+		    == Error::NONE;
 		end_step(ActionType::NOTE_EDIT);
-		return true;
+		return removed;
 	}
 
 	bool set_tail(project::NoteSpan note, uint32_t end) override {
@@ -115,17 +129,13 @@ public:
 		if (new_length == 0) {
 			return false;
 		}
-		Action* action = actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED);
-		const int32_t old_length = tailed.getLength();
-		const bool changed =
-		    instrumentClipView.set_note_length(stack, tailed.pos, old_length, new_length, action) != old_length;
+		const bool changed = set_length(note.row, tailed.pos, tailed.getLength(), new_length);
 		end_step(ActionType::NOTE_EDIT);
 		return changed;
 	}
 
 	bool change_lengths(std::span<const project::NoteSpan> notes, int32_t squares) override {
 		bool changed = false;
-		Action* action = nullptr;
 		for (const project::NoteSpan& span : notes) {
 			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 			ModelStackWithNoteRow* stack = row_with_note(memory, span);
@@ -140,11 +150,7 @@ public:
 			if (new_length <= 0 || new_length == old_length) {
 				continue;
 			}
-			if (action == nullptr) {
-				action = actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED);
-			}
-			changed |=
-			    instrumentClipView.set_note_length(stack, lengthened.pos, old_length, new_length, action) != old_length;
+			changed |= set_length(span.row, lengthened.pos, old_length, new_length);
 		}
 		end_step(ActionType::NOTE_EDIT);
 		return changed;
