@@ -106,7 +106,8 @@ public:
 	}
 	void start_processing() {}
 	void stop_processing() {}
-	[[nodiscard]] uint32_t cost_per_sample() const { return 700; }
+	/// Measured on the A9 (docs/dev/a9_dsp_performance.md, "The slot chain (F3a-1)").
+	[[nodiscard]] uint32_t cost_per_sample() const { return 2660; }
 
 	plugin::Status process(plugin::EffectBlock& block) {
 		values_.take(block.events);

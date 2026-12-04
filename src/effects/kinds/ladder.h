@@ -132,7 +132,9 @@ public:
 	}
 	void start_processing() {}
 	void stop_processing() {}
-	[[nodiscard]] uint32_t cost_per_sample() const { return values_[kMode] >= 0.5f ? 220 : 90; }
+	/// Not yet measured: the SVF's measured cost scaled by the kernels' relative work (four stages and the tap mix;
+	/// DRIVE's trial pass doubles them).
+	[[nodiscard]] uint32_t cost_per_sample() const { return values_[kMode] >= 0.5f ? 900 : 450; }
 
 	plugin::Status process(plugin::EffectBlock& block) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
