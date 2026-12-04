@@ -39,6 +39,7 @@
 #include "model/edits/clear_clip.h"
 #include "model/edits/clip_address_for.h"
 #include "model/edits/clip_edits.h"
+#include "model/edits/clip_length.h"
 #include "model/edits/edit.h"
 #include "model/edits/edit_cable.h"
 #include "model/edits/instance_edits.h"
@@ -55,7 +56,6 @@
 #include "model/edits/reversible_edit.h"
 #include "model/edits/set_clip_colour.h"
 #include "model/edits/set_clip_launch_style.h"
-#include "model/edits/set_clip_length.h"
 #include "model/edits/set_clip_section.h"
 #include "model/edits/set_euclidean_events.h"
 #include "model/edits/set_note_row_length.h"
@@ -1798,6 +1798,103 @@ void notePlaceTarget(Song* song) {
 	actionLogger.deleteAllLogs();
 }
 
+/// A clip's shortening run as the length gesture applies it (apply_clip_length, as ClipView's shift + horizontal does):
+/// two turns are one step whose undo restores every note and own row length any turn trimmed or reset, the second's
+/// included; a lengthening right after resumes the run, bringing them back without a step.
+void clipLengthRunTarget(Song* song) {
+	int32_t index = -1;
+	InstrumentClip* clip = melodic_clip_with_notes(song, &index);
+	if (clip == nullptr || clip->loopLength() < 96 || clip->wrapEditing) {
+		std::fprintf(io.out, "# no-clip-length-run\n");
+		return;
+	}
+	std::fprintf(io.out, "# target clip-length-run\n");
+	song->setCurrentClip(clip);
+	const int32_t length = clip->loopLength();
+	// A row whose last note the second turn trims, and an empty row whose own length the second turn reaches (made
+	// after the first is named: a made row moves the others)
+	// (a row with its own length is not trimmed by the clip's)
+	index = -1;
+	for (int32_t r = 0; r < std::ssize(clip->noteRows) && index < 0; r++) {
+		if (clip->noteRows[r].loopLengthIfIndependent() == 0 && clip->noteRows[r].row_id()) {
+			index = r;
+		}
+	}
+	if (index < 0) {
+		std::fprintf(io.out, "# no-clip-length-run: no row following the clip's length\n");
+		return;
+	}
+	const deluge::project::NoteRowId trimmed_id = *clip->noteRows[index].row_id();
+	int16_t free_y = -1;
+	for (int16_t y = 0; y < 128 && free_y < 0; y++) {
+		if (clip->getNoteRowForYNote(y) == nullptr) {
+			free_y = y;
+		}
+	}
+	NoteRow* own = free_y >= 0 ? clip->make_row_at(free_y) : nullptr;
+	if (own == nullptr) {
+		std::fprintf(io.out, "# no-clip-length-run: no row\n");
+		return;
+	}
+	own->setLoopLengthIfIndependent(length / 2);
+	const deluge::project::NoteRowId own_id = *own->row_id();
+	NoteRow* trimmed = clip->find_row(trimmed_id);
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithNoteRow* with_row = deluge::bridge::row_stack_of(memory, *song, *clip, *trimmed);
+	const int32_t late = length * 3 / 4;
+	const bool added = with_row != nullptr
+	                   && trimmed->attemptNoteAdd(late, 1, 64, 20, deluge::project::kIteranceOff, 0, with_row, nullptr);
+	const auto row = [&](deluge::project::NoteRowId id) { return clip->find_row(id); };
+	const auto has_late = [&] { return noteAtPos(row(trimmed_id), late); };
+	const auto own_length = [&] { return row(own_id) != nullptr ? row(own_id)->loopLengthIfIndependent() : -1; };
+	const auto turn = [&](int32_t to) {
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		deluge::edits::SetClipLength edit{*deluge::edits::clipAddressFor(*clip), static_cast<uint32_t>(to)};
+		check(
+		    deluge::edits::apply_clip_length(ctx, edit, deluge::project::ClipId{clip->id()}, static_cast<uint32_t>(to))
+		        == Error::NONE,
+		    "clip length run: a turn applies");
+	};
+	check(added && has_late(), "clip length run: a note in the clip's last quarter");
+
+	// Two shortening turns: the second trims the note and resets the row's own length
+	actionLogger.deleteAllLogs();
+	turn(length * 7 / 8);
+	turn(length / 2);
+	check(undo_steps() == 1, "clip length run: two shortening turns are one step");
+	check(newest_step_by_edits(), "clip length run: the step holds the Edit's inverse, no length or note record");
+	check(!has_late(), "clip length run: the note is trimmed");
+	check(own_length() == 0, "clip length run: the row's own length is reset");
+	revert_checked(BEFORE, false, false);
+	check(clip->loopLength() == length, "clip length run: undo restores the length");
+	check(has_late(), "clip length run: undo restores the note the second turn trimmed");
+	check(own_length() == length / 2, "clip length run: undo restores the row's own length");
+	revert_checked(AFTER, false, false);
+	check(!has_late() && clip->loopLength() == length / 2, "clip length run: redo shortens again");
+	revert_checked(BEFORE, false, false);
+
+	// A lengthening right after a shortening resumes the run: what it trimmed comes back, no step left
+	actionLogger.deleteAllLogs();
+	turn(length / 2);
+	turn(length);
+	check(clip->loopLength() == length, "clip length resume: the length is back");
+	check(has_late(), "clip length resume: the trimmed note is back");
+	check(own_length() == length / 2, "clip length resume: the row's own length is back");
+	check(undo_steps() == 0, "clip length resume: no step is left");
+
+	actionLogger.deleteAllLogs();
+	if (NoteRow* r = row(trimmed_id)) {
+		alignas(ModelStackWithAutoParam) char again[MODEL_STACK_MAX_SIZE];
+		if (ModelStackWithNoteRow* s = deluge::bridge::row_stack_of(again, *song, *clip, *r)) {
+			r->deleteNoteByPos(s, late, nullptr);
+		}
+	}
+	int32_t place = 0;
+	if (clip->find_row(own_id, &place) != nullptr) {
+		(void)clip->detachNoteRowAtIndex(place);
+	}
+}
+
 /// A run of turns on one row is one undo step, which undoes the whole run; a turn back to where the run began cancels
 /// it; another row's turn is a step of its own; a length run lengthened again brings back the notes it trimmed.
 void noteRunTarget(Song* song) {
@@ -2368,8 +2465,7 @@ void swingTarget(Song* song) {
 	check(song->project.groove.swing_amount == second, "swing: redo re-applies the last turn");
 }
 
-// Set a clip's loop length via SetClipLength (mutation-only Edit; the harness supplies the Action the way the
-// call site's action-management would), undo/redo.
+// Set a clip's loop length via SetClipLength in a step of its own, undo/redo: the step holds the Edit's inverse.
 void clipLengthTarget(Song* song) {
 	InstrumentClip* clip = nullptr;
 	for (int32_t c = 0; c < std::ssize(song->live.clips.session_clips) && clip == nullptr; c++) {
@@ -2397,13 +2493,16 @@ void clipLengthTarget(Song* song) {
 	int32_t newLength = before * 2;
 	actionLogger.firstAction[BEFORE] = nullptr;
 	actionLogger.firstAction[AFTER] = nullptr;
-	Action* action = actionLogger.getNewAction(ActionType::CLIP_LENGTH_INCREASE, ActionAddition::NOT_ALLOWED);
-	check(action != nullptr, "set-length: harness opened an Action");
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
-	deluge::edits::SetClipLength edit{deluge::edits::clipAddressFor(*clip), (uint32_t)newLength, action, clip};
-	check(apply_checked(ctx, edit) == Error::NONE, "set-length: apply succeeds");
+	deluge::edits::SetClipLength edit{*deluge::edits::clipAddressFor(*clip), static_cast<uint32_t>(newLength)};
+	check(apply_checked(ctx, edit,
+	                    deluge::edits::StepOpening{.type = ActionType::CLIP_LENGTH_INCREASE,
+	                                               .addition = ActionAddition::NOT_ALLOWED})
+	          == Error::NONE,
+	      "set-length: apply succeeds");
 	checkLanesPublished(__LINE__);
 	check(clip->loopLength() == newLength, "set-length: length set");
+	check(newest_step_by_edits(), "set-length: the step holds the Edit's inverse, no length record of the engine's");
 
 	// The DocClip holds the length the accessor returns.
 	std::optional<deluge::project::ClipAddress> clipAddr = deluge::edits::clipAddressFor(*clip);
@@ -2500,8 +2599,7 @@ void audioClipMarkerTarget(Song* song) {
 	if (sample != nullptr && newEndPosSamples > (int64_t)sample->lengthInSamples) {
 		newEndPosSamples = (int64_t)sample->lengthInSamples;
 	}
-	uint64_t* valueToChange = &clip->sampleHolder.endPos;
-	uint64_t oldValue = *valueToChange;
+	const uint64_t oldValue = clip->sampleHolder.endPos;
 	check(oldValue != (uint64_t)newEndPosSamples, "marker-drag: chosen drag distance actually moves the marker");
 
 	actionLogger.firstAction[BEFORE] = nullptr;
@@ -2510,37 +2608,26 @@ void audioClipMarkerTarget(Song* song) {
 	ActionType actionType =
 	    (newLength < oldLength) ? ActionType::CLIP_LENGTH_DECREASE : ActionType::CLIP_LENGTH_INCREASE;
 
-	// `AudioClipView::changeUnderlyingSampleLength` (`origin/main:src/deluge/gui/views/audio_clip_view.cpp`) -- the
-	// marker is mutated BEFORE apply(); setClipLength()'s resample math reads the already-dragged value back out.
-	*valueToChange = (uint64_t)newEndPosSamples;
-
-	Action* action = actionLogger.getNewAction(actionType, ActionAddition::NOT_ALLOWED);
-	check(action != nullptr, "marker-drag: harness opened an Action");
+	// The marker drag and the length it gives, as one Edit in a step of its own
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
-	deluge::edits::SetClipLength edit{deluge::edits::clipAddressFor(*clip), (uint32_t)newLength, action, clip};
-	check(apply_checked(ctx, edit) == Error::NONE, "marker-drag: apply succeeds");
+	deluge::edits::SetAudioClipLength edit{*deluge::edits::clipAddressFor(*clip), static_cast<uint32_t>(newLength),
+	                                       deluge::edits::AudioMarker{.which = deluge::edits::AudioMarker::Which::END,
+	                                                                  .pos = static_cast<uint64_t>(newEndPosSamples)}};
+	check(apply_checked(ctx, edit,
+	                    deluge::edits::StepOpening{.type = actionType, .addition = ActionAddition::NOT_ALLOWED})
+	          == Error::NONE,
+	      "marker-drag: apply succeeds");
 	checkLanesPublished(__LINE__);
 	check(clip->loopLength() == newLength, "marker-drag: length set");
 	check(clip->sampleHolder.endPos == (uint64_t)newEndPosSamples, "marker-drag: endPos set to dragged value");
 
-	// `AudioClipView::changeUnderlyingSampleLength` (`origin/main:src/deluge/gui/views/audio_clip_view.cpp`) --
-	// back-patch the Consequence apply() just recorded with the raw marker pointer
-	// + its pre-drag value, so ActionLogger::revert also restores the marker (SetClipLength's own Consequence only
-	// knows about loopLength, not the raw sampleHolder field the UI mutated directly).
-	check(action->firstConsequence != nullptr && action->firstConsequence->type == Consequence::CLIP_LENGTH,
-	      "marker-drag: apply recorded a CLIP_LENGTH consequence");
-	if (action->firstConsequence != nullptr && action->firstConsequence->type == Consequence::CLIP_LENGTH) {
-		auto* consequence = (ConsequenceClipLength*)action->firstConsequence;
-		consequence->audioClip = clip;
-		consequence->marker = ConsequenceClipLength::Marker::END;
-		consequence->markerValueToRevertTo = oldValue;
-	}
+	check(newest_step_by_edits_or_audio(), "marker-drag: the step holds the Edit's inverse, no length record");
 	actionLogger.closeAction(actionType);
 
 	revert_checked(BEFORE, false, false);
 	checkLanesPublished(__LINE__);
 	check(clip->loopLength() == oldLength, "marker-drag: undo restores length");
-	check(clip->sampleHolder.endPos == oldValue, "marker-drag: undo restores marker (ConsequenceClipLength backpatch)");
+	check(clip->sampleHolder.endPos == oldValue, "marker-drag: undo restores the marker");
 
 	revert_checked(AFTER, false, false);
 	checkLanesPublished(__LINE__);
@@ -5261,6 +5348,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	transposeScreenTarget(song);
 	padEntryTarget(song);
 	notePlaceTarget(song);
+	clipLengthRunTarget(song);
 	clipShiftByIdTarget(song);
 	clipShiftTarget(song);
 	clipClearTarget(song);

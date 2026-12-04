@@ -59,6 +59,7 @@
 #include "model/edits/change_scale.h"
 #include "model/edits/clear_clip.h"
 #include "model/edits/clip_address_for.h"
+#include "model/edits/clip_length.h"
 #include "model/edits/edit.h"
 #include "model/edits/kit_row_edits.h"
 #include "model/edits/move_notes.h"
@@ -75,7 +76,6 @@
 #include "model/edits/repeat_note_edit.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/row_mute.h"
-#include "model/edits/set_clip_length.h"
 #include "model/edits/set_euclidean_events.h"
 #include "model/edits/set_note_row_length.h"
 #include "model/edits/set_param_value.h"
@@ -2624,14 +2624,22 @@ void InstrumentClipView::editPadAction(bool state, uint8_t yDisplay, uint8_t xDi
 						// independent length, do that instead).
 						if (noteRow->hasNoNotes() && !clip->wrapEditing && desiredNoteLength > effectiveLength) {
 							squareStart = 0;
+							// The row's or the clip's length, in the press's step: not a length turn, so no run resumes
+							deluge::edits::Context lengthCtx{*currentSong, currentSong->project};
+							const deluge::edits::StepOpening pressStep{.type = ActionType::NOTE_EDIT,
+							                                           .addition = ActionAddition::ALLOWED};
 							if (noteRow->loopLengthIfIndependent()) {
-								noteRow->setLoopLengthIfIndependent(desiredNoteLength);
+								if (const std::optional<project::NoteRowAddress> address =
+								        deluge::bridge::address_of(*clip, *noteRow)) {
+									deluge::edits::SetNoteRowLength rowLength{*address,
+									                                          static_cast<int32_t>(desiredNoteLength)};
+									(void)deluge::edits::apply(lengthCtx, rowLength, pressStep);
+								}
 							}
 							else {
-								deluge::edits::Context clipLenCtx{*currentSong, currentSong->project};
-								deluge::edits::SetClipLength lengthEdit{deluge::edits::clipAddressFor(*clip),
-								                                        (uint32_t)desiredNoteLength, action, clip};
-								deluge::edits::apply(clipLenCtx, lengthEdit);
+								deluge::edits::SetClipLength lengthEdit{project::ClipAddress{clip->id()},
+								                                        static_cast<uint32_t>(desiredNoteLength)};
+								(void)deluge::edits::apply(lengthCtx, lengthEdit, pressStep);
 
 								// Clip length changing may visually change other rows too, so must re-render them all
 								whichRowsToReRender = 0xFFFFFFFF;

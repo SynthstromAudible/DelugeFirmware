@@ -7,7 +7,9 @@
 #include "gui/views/instrument_clip_view.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
+#include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/clip_length.h"
 #include "model/edits/note_params.h"
 #include "model/edits/pad_notes.h"
 #include "model/edits/quantize_row.h"
@@ -553,6 +555,24 @@ describe note_edits("the note Edits and their inverses", ${
 		expect(notes_at(f, 60)).to_equal(std::size_t{1});
 		Inverse redo = applied(ctx, *undo);
 		expect(notes_at(f, 60)).to_equal(std::size_t{3});
+	});
+	it("moves an audio clip's marker with its length, and undoes both", _ {
+		spec::AudioSongFixture f = spec::make_audio_clip_song();
+		const uint32_t length = f.clip->loopLength();
+		f.clip->sampleHolder.endPos = 1000;
+		Context ctx{*f.song, f.song->project};
+		deluge::edits::SetAudioClipLength shorter{
+		    deluge::project::ClipAddress{f.clip->id()}, length / 2,
+		    deluge::edits::AudioMarker{.which = deluge::edits::AudioMarker::Which::END, .pos = 500}};
+		Inverse undo = applied(ctx, shorter);
+		expect(f.clip->loopLength()).to_equal(length / 2);
+		expect(f.clip->sampleHolder.endPos).to_equal(uint64_t{500});
+		Inverse redo = applied(ctx, *undo);
+		expect(f.clip->loopLength()).to_equal(length);
+		expect(f.clip->sampleHolder.endPos).to_equal(uint64_t{1000});
+		Inverse again = applied(ctx, *redo);
+		expect(f.clip->loopLength()).to_equal(length / 2);
+		expect(f.clip->sampleHolder.endPos).to_equal(uint64_t{500});
 	});
 });
 // clang-format on
