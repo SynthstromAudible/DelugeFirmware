@@ -92,6 +92,9 @@ describe params_rescan("a plugin whose state changes its params", ${
 		expect(h->decode(count_of(3), {})).to_be_true();
 		expect(host.restarts_asked).to_equal(1U);
 		expect(host.all_rescans).to_equal(0U); // not while active
+		expect(params->count(h->plugin())).to_equal(1U); // the list a CLAP host reads changes only once deactivated
+		clap_param_info_t info{};
+		expect(params->get_info(h->plugin(), 1, &info)).to_be_false();
 		h->deactivate();
 		expect(host.all_rescans).to_equal(1U);
 		expect(params->count(h->plugin())).to_equal(3U);

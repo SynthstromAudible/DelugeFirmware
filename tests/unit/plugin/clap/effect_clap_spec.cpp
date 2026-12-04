@@ -122,6 +122,27 @@ describe effect_clap("an effect behind CLAP's ABI", ${
 		p->destroy(p);
 	});
 
+	it("processes silence when the host gives no input", _ {
+		spec_fx::Host host;
+		EffectHost<spec_fx::Host> effect_host{host};
+		const clap_plugin_t* p = make_plugin<spec_fx::Gain>(effect_host.host(), &kGainDescriptor);
+		expect(p->init(p)).to_be_true();
+		expect(p->activate(p, 44100.0, 1, kBlock)).to_be_true();
+		expect(p->start_processing(p)).to_be_true();
+		std::vector<float> out_l(kBlock, 9.f), out_r(kBlock, 9.f);
+		std::array<float*, 2> out_channels{out_l.data(), out_r.data()};
+		clap_audio_buffer_t out{.data32 = out_channels.data(), .data64 = nullptr, .channel_count = 2, .latency = 0, .constant_mask = 0};
+		clap_input_events_t no_events{.ctx = nullptr, .size = [](const clap_input_events_t*) { return 0U; },
+		                              .get = [](const clap_input_events_t*, uint32_t) -> const clap_event_header_t* { return nullptr; }};
+		const clap_process_t process{.steady_time = -1, .frames_count = kBlock, .transport = nullptr, .audio_inputs = nullptr,
+		                             .audio_outputs = &out, .audio_inputs_count = 0, .audio_outputs_count = 1,
+		                             .in_events = &no_events, .out_events = nullptr};
+		std::ignore = p->process(p, &process);
+		expect(std::ranges::all_of(out_l, [](float s) { return s == 0.f; })).to_be_true();
+		expect(std::ranges::all_of(out_r, [](float s) { return s == 0.f; })).to_be_true();
+		p->destroy(p);
+	});
+
 	it("allocates a hosted effect's memory through its EffectHost's host", _ {
 		spec_fx::Host host;
 		{

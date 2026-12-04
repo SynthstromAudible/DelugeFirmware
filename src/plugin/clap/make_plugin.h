@@ -48,6 +48,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 /// @file
 /// @brief The one adapter between a plugin and CLAP's ABI: any instrument (plugin/instrument.h) or effect
@@ -241,8 +242,14 @@ private:
 		}
 		float* left = process.audio_outputs[0].data32[0];
 		float* right = process.audio_outputs[0].data32[1];
-		if (process.audio_inputs_count >= 1 && process.audio_inputs[0].channel_count >= 2
-		    && process.audio_inputs[0].data32 != nullptr) {
+		const bool has_input = process.audio_inputs_count >= 1 && process.audio_inputs[0].channel_count >= 2
+		                       && process.audio_inputs[0].data32 != nullptr;
+		if (!has_input) {
+			// No input: the effect processes silence, not what the output buffer last held
+			std::fill_n(left, process.frames_count, 0.f);
+			std::fill_n(right, process.frames_count, 0.f);
+		}
+		else {
 			const float* in_left = process.audio_inputs[0].data32[0];
 			const float* in_right = process.audio_inputs[0].data32[1];
 			if (in_left != left) {
@@ -356,8 +363,17 @@ private:
 		*end = '\0';
 	}
 
+	/// The param list a CLAP host reads: the instance's, or while a changed list waits for the host to deactivate
+	/// (CLAP lets it change only then), the list as it was.
+	[[nodiscard]] std::span<const FloatParam> listed() const {
+		if (rescan_all_due_) {
+			return frozen_params_;
+		}
+		return inst_.params();
+	}
+
 	[[nodiscard]] const FloatParam* param(clap_id id) const {
-		for (const FloatParam& p : inst_.params()) {
+		for (const FloatParam& p : listed()) {
 			if (p.id.value == id) {
 				return &p;
 			}
@@ -487,6 +503,7 @@ private:
 			return false;
 		}
 		const uint64_t before = params_signature();
+		const std::vector<FloatParam> was{inst_.params().begin(), inst_.params().end()};
 		if (!inst_.set_state(state)) {
 			return false;
 		}
@@ -494,6 +511,9 @@ private:
 			// CLAP lets a plugin change its param list only while deactivated: an active one asks for a restart and
 			// rescans when the host deactivates it
 			if (active_) {
+				if (!rescan_all_due_) {
+					frozen_params_ = was; // what the host was told, until it deactivates
+				}
 				rescan_all_due_ = true;
 				if (clap_host_ != nullptr && clap_host_->request_restart != nullptr) {
 					clap_host_->request_restart(clap_host_);
@@ -532,6 +552,7 @@ private:
 	/// Tells the host the param list changed (deactivated only).
 	void rescan_all() {
 		rescan_all_due_ = false;
+		frozen_params_.clear();
 		if (clap_host_ != nullptr && clap_host_->get_extension != nullptr) {
 			if (const auto* params =
 			        static_cast<const clap_host_params_t*>(clap_host_->get_extension(clap_host_, CLAP_EXT_PARAMS))) {
@@ -576,10 +597,10 @@ private:
 	}
 
 	static constexpr clap_plugin_params_t kParams{
-	    .count = [](const clap_plugin_t* p) { return static_cast<uint32_t>(self(p).inst_.params().size()); },
+	    .count = [](const clap_plugin_t* p) { return static_cast<uint32_t>(self(p).listed().size()); },
 	    .get_info =
 	        [](const clap_plugin_t* p, uint32_t index, clap_param_info_t* info) {
-		        const std::span<const FloatParam> all = self(p).inst_.params();
+		        const std::span<const FloatParam> all = self(p).listed();
 		        if (index >= all.size()) {
 			        return false;
 		        }
@@ -737,7 +758,8 @@ private:
 	std::atomic<EventList<kMaxBlockEvents>*> returned_{nullptr};
 	std::atomic<bool> rescan_due_{false}; ///< Loaded values landed: on_main_thread tells the host.
 	bool rescan_all_due_ = false; ///< The param list changed while active: rescanned once deactivated (main thread).
-	EventList<kMaxBlockEvents> flushed_; ///< A params flush's events (main thread; never while processing).
+	std::vector<FloatParam> frozen_params_; ///< The list the host was told, while rescan_all_due_ (main thread).
+	EventList<kMaxBlockEvents> flushed_;    ///< A params flush's events (main thread; never while processing).
 	NoteEnds<64> ends_;
 	std::atomic<Status> last_status_{Status::SLEEP}; ///< An effect's last block's, for the tail extension.
 	uint32_t dropped_ = 0;                           ///< Events past kMaxBlockEvents, for a debugger.
