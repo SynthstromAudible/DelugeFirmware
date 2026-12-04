@@ -42,6 +42,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <utility>
 
 namespace deluge::gui::ui {
 
@@ -280,14 +281,15 @@ public:
 			}
 			return;
 		}
-		// A UI over the view that draws its keys over the main pads (a rename, a browser) takes the tick squares off
-		// them as it comes up, as legacy's keyboards do.
+		// A UI over the view that draws a keyboard or a waveform on the main pads takes the tick squares off them as it
+		// comes up, as legacy's keyboards and waveform navigator do.
 		auto& stack = runtime_().shell().stack();
 		const bool keys = stack.has_input_scene() && &stack.input_top() != &scene()
 		                  && stack.input_top().is_grid_overlay()
 		                  && (static_cast<uint8_t>(stack.input_top().pad_regions())
 		                      & static_cast<uint8_t>(deluge::ui::shell::PadRegions::Main))
-		                         != 0;
+		                         != 0
+		                  && clearsTickSquaresOver(std::to_underlying(stack.input_top().kind()));
 		if (keys && !keys_over_) {
 			PadLEDs::clearTickSquares(false);
 		}

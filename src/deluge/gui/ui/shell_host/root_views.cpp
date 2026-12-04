@@ -7,6 +7,7 @@
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
+#include "gui/views/arranger_root.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
@@ -431,7 +432,7 @@ void dispatchRootViewOpens() {
 		// site 3, the same root with the session view not the root.
 		(void)deluge::gui::ui::openMenu(/*clip=*/nullptr, /*sourceIndex=*/0, /*performanceView=*/false,
 		                                /*sessionOrArrangerRoot=*/true,
-		                                /*sessionViewRoot=*/getRootUI()->getUIType() != UIType::ARRANGER,
+		                                /*sessionViewRoot=*/!arrangerIs(getRootUI()),
 		                                /*kitGlobalFx=*/false);
 		break;
 	case HostRootViews::Open::PERFORMANCE:

@@ -413,6 +413,32 @@ std::vector<LedgerCase> cases() {
 	// The tempo encoder turned and pressed: the tempo changes, and its press shows no popup in the arranger.
 	add("tempo_turn", G::STATUS, 164,
 	    Steps{}.turn(EncoderRole::Tempo, 1).turn(EncoderRole::Tempo, -2).tap(H::TempoEnc));
+	// The tempo turned with an instance held: the tempo at the pressed column, in a popup. With X held as well the turn
+	// nudges the clock instead.
+	add("tempo_turn_instance_held", G::STATUS, 164,
+	    Steps{}.wait_down(1, 0, 600).turn(EncoderRole::Tempo, 1).turn(EncoderRole::Tempo, -2).up(1, 0));
+	add("tempo_turn_instance_held_x", G::STATUS, 164,
+	    Steps{}
+	        .wait_down(1, 0, 600)
+	        .hold(H::XEnc)
+	        .turn(EncoderRole::Tempo, 1)
+	        .turn(EncoderRole::Tempo, -2)
+	        .release(H::XEnc)
+	        .up(1, 0));
+	// The tempo set at the held instance's column (automation from there), then the instance held again with X: the
+	// hold's mode is not the instance's alone, so the tempo shown is the song's, not the column's, and is drawn again
+	// only when that moves.
+	add("tempo_shown_instance_held_x", G::STATUS, 164,
+	    Steps{}
+	        .wait_down(1, 0, 600)
+	        .turn(EncoderRole::Tempo, 1)
+	        .turn(EncoderRole::Tempo, 1)
+	        .up(1, 0)
+	        .wait_down(1, 0, 600)
+	        .hold(H::XEnc)
+	        .wait(300)
+	        .release(H::XEnc)
+	        .up(1, 0));
 
 	// MIDI learn on the audition pads.
 	add("learn_flash", G::LEARN, 142, Steps{}.hold_for(H::Learn, 700).release(H::Learn));
@@ -1232,13 +1258,72 @@ describe arranger_differential("scenes/arranger: the live ArrangerView against i
 		expect(seen[0].front()).not_().to_equal(seen[0].back());
 	});
 
+	it("shows a running stem export's progress as legacy's view shows it", _ {
+		ar::Rig rig;
+		ar::LegacySide legacy{rig};
+		ar::SceneSide scene{rig};
+		std::array<std::string, 2> resting;
+		std::array<std::string, 2> exporting;
+		for (size_t i = 0; i < resting.size(); ++i) {
+			ar::RootSide& side = i == 0 ? static_cast<ar::RootSide&>(legacy) : static_cast<ar::RootSide&>(scene);
+			side.song = ar::SongKind::ARRANGED;
+			side.playing = false;
+			side.enter();
+			resting[i] = side.frame(diff::kFirstFrameMs + 1).oled;
+			// The export's flag alone: its render is an app-loop job nothing here runs.
+			stemExport.processStarted = true;
+			renderUIsForOled(); // as the export's start asks, drawn by the graphics routine
+			doAnyPendingOLEDRendering();
+			exporting[i] = side.frame(diff::kFirstFrameMs + 2).oled;
+			if (i == 1) {
+				const auto shown = deluge::ui::scenes::arranger::arranger_scene().present_oled();
+				expect(std::holds_alternative<deluge::ui::views::oled::SessionNotice>(shown)).to_equal(true);
+			}
+			stemExport.processStarted = false;
+			renderUIsForOled();
+			doAnyPendingOLEDRendering();
+		}
+		expect(exporting[1]).to_equal(exporting[0]);
+		expect(exporting[0]).not_().to_equal(resting[0]);
+	});
+
+	it("shows a running stem export's progress ahead of a held track's names, as legacy's view does", _ {
+		ar::Rig rig;
+		ar::LegacySide legacy{rig};
+		ar::SceneSide scene{rig};
+		std::array<std::string, 2> names;
+		std::array<std::string, 2> exporting;
+		for (size_t i = 0; i < names.size(); ++i) {
+			ar::RootSide& side = i == 0 ? static_cast<ar::RootSide&>(legacy) : static_cast<ar::RootSide&>(scene);
+			side.song = ar::SongKind::ARRANGED;
+			side.playing = false;
+			side.enter();
+			side.feed(diff::Step::pad(kAudition, 1, true), diff::kFirstFrameMs + 1);
+			names[i] = side.frame(diff::kFirstFrameMs + 2).oled;
+			stemExport.processStarted = true;
+			renderUIsForOled();
+			doAnyPendingOLEDRendering();
+			exporting[i] = side.frame(diff::kFirstFrameMs + 3).oled;
+			if (i == 1) {
+				const auto shown = deluge::ui::scenes::arranger::arranger_scene().present_oled();
+				expect(std::holds_alternative<deluge::ui::views::oled::SessionNotice>(shown)).to_equal(true);
+			}
+			stemExport.processStarted = false;
+			side.feed(diff::Step::pad(kAudition, 1, false), diff::kFirstFrameMs + 4);
+			renderUIsForOled();
+			doAnyPendingOLEDRendering();
+		}
+		expect(names[1]).to_equal(names[0]);
+		expect(exporting[1]).to_equal(exporting[0]);
+		expect(exporting[0]).not_().to_equal(names[0]);
+	});
 
 	it("draws main's resting screen and a held track's names as the frozen frames show them, from the same facts at "
 	   "48 and 64 rows", _ {
 		using deluge::ui::test::Rig48;
 		using deluge::ui::test::Rig64;
 		namespace oled = deluge::ui::views::oled;
-		const auto& scene = deluge::ui::scenes::arranger::arranger_scene();
+		auto& scene = deluge::ui::scenes::arranger::arranger_scene();
 		ar::Rig rig;
 		ar::SceneSide side{rig};
 		side.enter();

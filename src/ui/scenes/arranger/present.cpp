@@ -207,8 +207,38 @@ std::array<widgets::grid::TickSquare, kRows> ArrangerScene::present_ticks() cons
 	return ticks;
 }
 
-views::oled::SessionMain ArrangerScene::present_oled() const {
+bool ArrangerScene::whole_screen_rendered() {
+	const bool exporting = stem_export_running();
+	if (std::exchange(own_render_pending_, false)) {
+		return std::exchange(export_shown_, exporting) != exporting;
+	}
+	const bool names_go = (names_drawn_ && (held_instance_ || landed_names_ || (held_track_ && x_enc_mode_)))
+	                      || (held_track_ && held_track_->named != held_track_->track);
+	tempo_due_ = true;
+	// What the render left: a held track's own names, but none under X.
+	names_drawn_ = held_track_ && !x_enc_mode_;
+	song_screen_rendered_ = !exporting && !names_drawn_;
+	if (held_track_) {
+		held_track_->named = held_track_->track; // drawn with its type LEDs, as main's name screen sets them
+		held_track_->lit = held_track_->track;
+	}
+	landed_names_ = false;
+	// A change is drawn through the shell, whose redraw legacy hears as another whole-screen render: that one is the
+	// scene's own.
+	const bool changed = std::exchange(export_shown_, exporting) != exporting || names_go;
+	own_render_pending_ = changed;
+	return changed;
+}
+
+views::oled::SessionMain ArrangerScene::present_oled() {
 	const bind::ArrangementRows* const r = rows_port();
+	// A running stem export's count, in main's popup-looking box, ahead of any names.
+	if (const std::optional<bind::StemExportProgress> exporting =
+	        ports_ != nullptr && ports_->audio != nullptr ? ports_->audio->stem_export() : std::nullopt) {
+		info_text_ = "Exported " + number_text(exporting->done) + " of " + number_text(exporting->total)
+		             + (exporting->mixdown ? "" : " instruments");
+		return views::oled::SessionNotice{.text = info_text_};
+	}
 	std::optional<project::TrackId> named;
 	std::optional<project::ClipId> clip;
 	// The names a gesture drew stay until legacy's whole-screen render, which draws a held track's own names (but under
@@ -240,13 +270,6 @@ views::oled::SessionMain ArrangerScene::present_oled() const {
 			return views::oled::ClipNameScreen{.type_text = type_text_, .name = name_text_, .info = info_text_};
 		}
 	}
-	// A running stem export's count, in main's popup-looking box.
-	if (const std::optional<bind::StemExportProgress> exporting =
-	        ports_ != nullptr && ports_->audio != nullptr ? ports_->audio->stem_export() : std::nullopt) {
-		info_text_ = "Exported " + number_text(exporting->done) + " of " + number_text(exporting->total)
-		             + (exporting->mixdown ? "" : " instruments");
-		return views::oled::SessionNotice{.text = info_text_};
-	}
 	const bind::SessionFacts* const f = session();
 	if (f == nullptr) {
 		return views::oled::SessionResting{};
@@ -268,8 +291,8 @@ views::oled::SessionMain ArrangerScene::present_oled() const {
 	if (screen.resampling_at_loop_end) {
 		return views::oled::SessionNotice{.text = "Resampling will end..."};
 	}
-	// Under a held instance the tempo stays as the last whole-screen render drew it, as legacy's screen does.
-	if (!held_instance_ || tempo_due_) {
+	// Under an instance held alone the tempo stays as the last whole-screen render drew it, as legacy's screen does.
+	if (!holding_instance_alone() || tempo_due_) {
 		tempo_text_ = screen.tempo;
 	}
 	tempo_due_ = false;

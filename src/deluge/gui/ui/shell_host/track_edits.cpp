@@ -16,6 +16,7 @@
 #include "gui/ui/shell_host/clip_lookup.h"
 #include "gui/ui/shell_host/session_model.h"
 #include "gui/ui/ui.h"
+#include "gui/views/arranger_root.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/session_root.h"
 #include "gui/views/view.h"
@@ -76,8 +77,7 @@ void raise_tracks_changed() {
 /// @brief Whether legacy's arranger takes a track's landing on its own rows, screen and LEDs: not while the arranger
 ///        scene is the root, which reads the landing from the song's tracks and draws its own.
 bool legacy_arranger_lands() {
-	RootUI* const root = getRootUI();
-	return root == nullptr || root->getUIType() != UIType::ARRANGER || root == &arrangerView;
+	return !arrangerIsScene(getRootUI());
 }
 
 /// @brief @p old's track became @p now, a new type: the arranger's row and its held audition follow it.

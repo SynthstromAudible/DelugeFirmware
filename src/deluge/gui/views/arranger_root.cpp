@@ -24,28 +24,23 @@
 #include "model/song/song.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 
-namespace {
-
-/// @brief Whether @p ui is the arranger scene's root view: an arranger that is not legacy's.
-[[nodiscard]] bool sceneIs(UI* ui) {
+bool arrangerIsScene(UI* ui) {
 	return ui != nullptr && ui != &arrangerView && ui->getUIType() == UIType::ARRANGER;
 }
 
-} // namespace
-
 bool arrangerIs(UI* ui) {
-	return ui == &arrangerView || sceneIs(ui);
+	return ui == &arrangerView || arrangerIsScene(ui);
 }
 
 bool arrangerShowsSongScreen(UI* ui) {
-	if (sceneIs(ui)) {
-		return !deluge::ui::scenes::arranger::arranger_scene().held_instance().has_value();
+	if (arrangerIsScene(ui)) {
+		return !deluge::ui::scenes::arranger::arranger_scene().holding_instance_alone();
 	}
 	return ui == &arrangerView && currentUIMode != UI_MODE_HOLDING_ARRANGEMENT_ROW;
 }
 
 bool arrangerHoldingInstance() {
-	if (sceneIs(getRootUI())) {
+	if (arrangerIsScene(getRootUI())) {
 		return deluge::ui::scenes::arranger::arranger_scene().held_instance().has_value();
 	}
 	return isUIModeActive(UI_MODE_HOLDING_ARRANGEMENT_ROW);
@@ -53,7 +48,7 @@ bool arrangerHoldingInstance() {
 
 std::optional<int32_t> arrangerPressedPos() {
 	const auto& persistent = currentSong->persistentView;
-	if (sceneIs(getRootUI())) {
+	if (arrangerIsScene(getRootUI())) {
 		const std::optional<uint8_t> x = deluge::ui::scenes::arranger::arranger_scene().pressed_x();
 		if (!x) {
 			return std::nullopt;
@@ -75,7 +70,7 @@ void arrangerReassessFollow(int32_t pos) {
 
 void arrangerKeepPressFromActing() {
 	arrangerView.actionOnDepress = false;
-	if (sceneIs(getRootUI())) {
+	if (arrangerIsScene(getRootUI())) {
 		deluge::ui::scenes::arranger::arranger_scene().keep_press_from_acting();
 	}
 }
@@ -86,7 +81,7 @@ void arrangerRedrawTickSquares() {
 }
 
 int32_t arrangerLastInteractedArrangementPos() {
-	if (sceneIs(getRootUI())) {
+	if (arrangerIsScene(getRootUI())) {
 		return deluge::ui::scenes::arranger::arranger_scene().last_interaction().arrangement_pos.value_or(-1);
 	}
 	return arrangerView.lastInteractedArrangementPos;

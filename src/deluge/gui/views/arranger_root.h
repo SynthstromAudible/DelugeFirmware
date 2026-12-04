@@ -27,13 +27,15 @@ class UI;
 
 /// @brief Whether @p ui is the arranger.
 [[nodiscard]] bool arrangerIs(UI* ui);
-/// @brief Whether @p ui is the arranger showing the song's screen, no instance held: the tempo and the root note are
-///        drawn on it rather than popped up.
+/// @brief Whether @p ui is the arranger scene's root view, not legacy's `ArrangerView`.
+[[nodiscard]] bool arrangerIsScene(UI* ui);
+/// @brief Whether @p ui is the arranger showing the song's screen, no instance held alone (X held over the hold shows
+///        it): the tempo and the root note are drawn on it rather than popped up.
 [[nodiscard]] bool arrangerShowsSongScreen(UI* ui);
 /// @brief Whether the arranger holds an instance's pad: legacy's view in its instance-hold mode, or the scene's hold.
 [[nodiscard]] bool arrangerHoldingInstance();
-/// @brief Where the held instance's pad sits, in ticks: the tempo shown and edited while an instance is held is the
-///        tempo there. None with no instance held.
+/// @brief Where the held instance's pad sits, in ticks: the tempo shown and edited while an instance is held alone is
+///        the tempo there. None with no instance held, or with X held over the hold.
 [[nodiscard]] std::optional<int32_t> arrangerPressedPos();
 /// @brief Whether the screen follows the play cursor, judged again at @p pos (-1: the arrangement's live position).
 void arrangerReassessFollow(int32_t pos = -1);

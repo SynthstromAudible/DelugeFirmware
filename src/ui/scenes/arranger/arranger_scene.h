@@ -116,7 +116,11 @@ public:
 	/// @brief The clip MIDI follow acts on: the held instance's, or the held track's first clip.
 	[[nodiscard]] std::optional<project::ClipAddress> clip_for_selection() const;
 	[[nodiscard]] const LastInteraction& last_interaction() const { return last_; }
-	/// @brief The held instance's pressed column, which the playback starts from when PLAY is pressed meanwhile.
+	/// @brief Whether an instance is held and nothing more: X held over the hold makes it a mode of its own, in which
+	///        the tempo shown and edited is the song's and the song's screen shows.
+	[[nodiscard]] bool holding_instance_alone() const { return held_instance_.has_value() && !x_enc_mode_; }
+	/// @brief The held instance's pressed column, where the tempo is shown and edited while the instance is held
+	///        alone; none otherwise.
 	[[nodiscard]] std::optional<uint8_t> pressed_x() const;
 	/// @brief Every hold ends as a release that does nothing ends it: the playback and the transitions end them so.
 	void exit_sub_mode();
@@ -132,27 +136,11 @@ public:
 	///        resting screen), the tempo under a held instance is drawn as it stands, and a stem export that began or
 	///        ended since the screen was last drawn is drawn.
 	/// @return Whether the screen changed.
-	bool whole_screen_rendered() {
-		const bool exporting = stem_export_running();
-		if (std::exchange(own_render_pending_, false)) {
-			return std::exchange(export_shown_, exporting) != exporting;
-		}
-		const bool names_go = (names_drawn_ && (held_instance_ || landed_names_ || (held_track_ && x_enc_mode_)))
-		                      || (held_track_ && held_track_->named != held_track_->track);
-		tempo_due_ = true;
-		// What the render left: a held track's own names, but none under X.
-		names_drawn_ = held_track_ && !x_enc_mode_;
-		if (held_track_) {
-			held_track_->named = held_track_->track; // drawn with its type LEDs, as main's name screen sets them
-			held_track_->lit = held_track_->track;
-		}
-		landed_names_ = false;
-		// A change is drawn through the shell, whose redraw legacy hears as another whole-screen render: that one is
-		// the scene's own.
-		const bool changed = std::exchange(export_shown_, exporting) != exporting || names_go;
-		own_render_pending_ = changed;
-		return changed;
-	}
+	bool whole_screen_rendered();
+	/// @brief Whether a whole-screen render since the last call drew the song's resting screen afresh, its tempo with
+	///        it: not one the scene asked for itself, nor one that drew a stem export or a held track's names. The root
+	///        view's graphics routine takes the tempo it shows from there, as `main`'s session screen does.
+	[[nodiscard]] bool take_song_screen_rendered() { return std::exchange(song_screen_rendered_, false); }
 	/// @brief The zoom and scroll slides end at once, the view drawn settled.
 	void finish_slides();
 	/// @brief The held instance's release does nothing more: the press has been used (a PLAY, a gold knob).
@@ -189,9 +177,10 @@ public:
 	///        each row's column of the play position, none on a row that does not solo while another does; each row's
 	///        colour red recording, muted muted.
 	[[nodiscard]] std::array<widgets::grid::TickSquare, kRows> present_ticks() const;
-	/// @brief Main's screen: the held track's names, the held instance's names and clip line, otherwise the session's
-	///        resting screen.
-	[[nodiscard]] views::oled::SessionMain present_oled() const;
+	/// @brief Main's screen: a running stem export's count, the held track's names, the held instance's names and clip
+	///        line, otherwise the session's resting screen.
+	/// @note Not const: the resting screen takes the tempo a whole-screen render made due.
+	[[nodiscard]] views::oled::SessionMain present_oled();
 	/// @}
 
 private:
@@ -344,7 +333,11 @@ private:
 	bool export_shown_ = false;  ///< the screen last drawn as a stem export's count
 	bool names_drawn_ = false;   ///< the screen shows a hold's names, until legacy's whole-screen render ends them
 	bool landed_names_ = false;  ///< those names are a track's that landed over another row's hold
-	bool own_render_pending_ = false;           ///< the scene asked for the next whole-screen render itself
+	/// The scene asked for the next whole-screen render itself. Under a UI over the view that render draws the UI, so
+	/// the view's return (or entry) drops the ask: the render the UI's closing brings is legacy's own.
+	bool own_render_pending_ = false;
+	bool song_screen_rendered_ = false; ///< a whole-screen render drew the resting screen afresh
+	bool tempo_due_ = true; ///< the next resting screen under a held instance alone draws the tempo as it stands
 	std::optional<PendingTrack> pending_track_; ///< a new track acquiring its preset, made from an empty row
 	/// A track whose new type or preset landed after its pad was let go: its type LED blinks until a hold sets the
 	/// LEDs, and over another row's hold its names show until that hold ends.
@@ -368,7 +361,6 @@ private:
 	mutable std::string name_text_;
 	mutable std::string info_text_;
 	mutable std::string tempo_text_;
-	mutable bool tempo_due_ = true; ///< the next resting screen under a held instance draws the tempo as it stands
 	mutable std::string song_text_;
 	mutable std::string scale_text_;
 	widgets::core::ScrollText name_scroll_{};

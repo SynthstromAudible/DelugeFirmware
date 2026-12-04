@@ -269,6 +269,14 @@ bool drumSelectionFrozenBy(uint8_t raw_kind, uint16_t which) {
 	return kind == deluge::ui::scenes::marker::kMarkerSceneKind;
 }
 
+bool clearsTickSquaresOver(uint8_t raw_kind) {
+	const auto kind = static_cast<deluge::ui::shell::SceneKind>(raw_kind);
+	return kind == deluge::ui::scenes::rename::kRenameSceneKind
+	       || kind == deluge::ui::scenes::browser::kBrowserSceneKind
+	       || kind == deluge::ui::scenes::slicing::kSlicerSceneKind
+	       || kind == deluge::ui::scenes::marker::kMarkerSceneKind;
+}
+
 bool drumSelectionFrozen() {
 	if (getCurrentUI() != &shellHostUI) {
 		return false;

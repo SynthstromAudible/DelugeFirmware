@@ -137,6 +137,14 @@ std::optional<ActionResult> forwardMenuAffectEntire(deluge::hid::Button b, bool 
 /// @param which The browser's `BrowserId` or the rename's `TargetId`; ignored for every other kind.
 bool drumSelectionFrozenBy(uint8_t kind, uint16_t which);
 
+/// @brief Whether a scene of kind @p kind, drawing on the main pads over a root view, draws a keyboard there (a rename,
+///        a browser) or a sample's waveform (a browser's preview, the slicer, the marker editor), which takes the
+///        root's tick squares off the pads as it comes up, as `main`'s `QwertyUI::drawKeys` and waveform navigator do.
+///        The menu's SHIFT shortcuts take none; the song, preset, pattern and save browsers and the recorder clear them
+///        themselves as they open.
+/// @param kind The scene's `SceneKind`, as its underlying integer (this header names no port type).
+[[nodiscard]] bool clearsTickSquaresOver(uint8_t kind);
+
 /// @brief Whether the guest's knobs were last told the automation view's editor is on screen, for a spec.
 bool guestKnobsSeeAutomationEditor();
 

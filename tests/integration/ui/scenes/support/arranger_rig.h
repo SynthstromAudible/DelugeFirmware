@@ -854,14 +854,28 @@ inline void scene_root_focus() {
 }
 
 /// @brief The scene's root view's graphics routine: the compressor's LEDs, the VU meter, the screen drawn again once
-///        the tempo it shows has moved by more than half a beat a minute (but not under a held instance or a permanent
-///        popup), and the scene's tick squares sent beside the frame.
+///        the tempo it shows has moved by more than half a beat a minute, and the scene's tick squares sent beside the
+///        frame. The tempo rule is `main`'s session screen's (`SessionView::displayPotentialTempoChange`): none under
+///        an instance held alone (X held over it does not count) or a permanent popup, and the tempo it compares with
+///        is the one a whole-screen render of the song's screen last drew (`renderViewDisplay`), or the last one this
+///        routine drew since.
 inline void scene_root_graphics() {
 	static float shown_tempo = 0;
+	auto& scene = deluge::ui::scenes::arranger::arranger_scene();
+	// That render drew the song's tempo as it stands; the scene's screen, which the render does not redraw, draws it so
+	// too.
+	if (scene.take_song_screen_rendered()) {
+		const float tempo = playbackHandler.calculateBPM(playbackHandler.getTimePerInternalTickFloat());
+		if (tempo != shown_tempo) {
+			deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
+			deluge::gui::ui::ShellRuntime::armTickSoon();
+		}
+		shown_tempo = tempo;
+	}
 	deluge::gui::shell_host::updateCompressorLeds();
 	view.potentiallyRenderAndSendVUMeter();
 	if (PadLEDs::flashCursor != FLASH_CURSOR_OFF) {
-		const auto ticks = deluge::ui::scenes::arranger::arranger_scene().frame_ticks();
+		const auto ticks = scene.frame_ticks();
 		std::array<uint8_t, kDisplayHeight> squares{};
 		std::array<uint8_t, kDisplayHeight> colours{};
 		for (size_t y = 0; y < squares.size(); ++y) {
@@ -870,8 +884,8 @@ inline void scene_root_graphics() {
 		}
 		PadLEDs::setTickSquares(squares.data(), colours.data());
 	}
-	// Not under a held instance, whose tempo shows in a popup, nor under a permanent popup.
-	if (deluge::ui::scenes::arranger::arranger_scene().held_instance() || getCurrentUI() != getRootUI()
+	// Not under an instance held alone, whose tempo shows in a popup, nor under a permanent popup.
+	if (scene.holding_instance_alone() || getCurrentUI() != getRootUI()
 	    || deluge::hid::display::OLED::isPermanentPopupPresent()) {
 		return;
 	}

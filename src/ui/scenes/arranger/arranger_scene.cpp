@@ -83,6 +83,7 @@ bool ArrangerScene::on_enter(const shell::SceneId& /*id*/) {
 	if (std::exchange(entering_, false)) {
 		held_instance_.reset();
 	}
+	own_render_pending_ = false;
 	refresh_rows();
 	pending_track_.reset();
 	// Back on the view, the screen may begin following the play cursor (never stop).
@@ -103,6 +104,10 @@ void ArrangerScene::on_exit() {
 	if (!entering_) {
 		held_instance_.reset();
 	}
+	// A held track's audition note ends with the view.
+	if (held_track_ && ports_ != nullptr && ports_->track_audition != nullptr) {
+		ports_->track_audition->end_audition(held_track_->track);
+	}
 	held_track_.reset();
 	pending_track_.reset();
 	x_enc_mode_ = false;
@@ -110,6 +115,9 @@ void ArrangerScene::on_exit() {
 }
 
 void ArrangerScene::on_resume() {
+	// The redraw the scene asked for under that UI drew the UI, not the view: the render its closing brings is
+	// legacy's.
+	own_render_pending_ = false;
 	refresh_rows();
 }
 
@@ -340,7 +348,7 @@ std::optional<project::ClipAddress> ArrangerScene::clip_for_selection() const {
 }
 
 std::optional<uint8_t> ArrangerScene::pressed_x() const {
-	return held_instance_ ? std::optional{held_instance_->x} : std::nullopt;
+	return holding_instance_alone() ? std::optional{held_instance_->x} : std::nullopt;
 }
 
 uint32_t ArrangerScene::rows_not_showing(project::TrackId track) const {
