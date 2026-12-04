@@ -60,7 +60,7 @@ bool ArrangerScene::stem_export_running() const {
 }
 
 void ArrangerScene::begin_track_hold(uint8_t y, uint8_t pad_row, project::TrackId track) {
-	held_track_ = HeldTrack{.y = y, .y_pressed = pad_row, .track = track};
+	held_track_ = HeldTrack{.y = y, .y_pressed = pad_row, .track = track, .named = track, .lit = track};
 	blinking_track_.reset();
 	names_drawn_ = true;
 	landed_names_ = false;
@@ -176,6 +176,8 @@ void ArrangerScene::reconcile_tracks() {
 		}
 		if (held_track_ && held_track_->track == gone[0]) {
 			held_track_->track = added[0];
+			held_track_->named = added[0];
+			held_track_->lit = added[0];
 			name_scroll_ = {};
 			info_scroll_ = {};
 			if (audition != nullptr) {
@@ -366,6 +368,11 @@ Result ArrangerScene::vertical_turn(int8_t offset, const UiContext& ctx) {
 	nav.y_scroll += offset;
 	ports_->arrangement_scroll->set_navigation(nav);
 	refresh_rows();
+	// A turn of several detents scrolls past the one place the track moved: the hold then stands for the track on its
+	// row, as main's does.
+	if (held_track_ && rows_[held_track_->y]) {
+		held_track_->track = *rows_[held_track_->y]; // the screen keeps the names it shows
+	}
 	return repaint();
 }
 

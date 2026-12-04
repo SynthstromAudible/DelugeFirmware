@@ -137,10 +137,15 @@ public:
 		if (std::exchange(own_render_pending_, false)) {
 			return std::exchange(export_shown_, exporting) != exporting;
 		}
-		const bool names_go = names_drawn_ && (held_instance_ || landed_names_ || (held_track_ && x_enc_mode_));
+		const bool names_go = (names_drawn_ && (held_instance_ || landed_names_ || (held_track_ && x_enc_mode_)))
+		                      || (held_track_ && held_track_->named != held_track_->track);
 		tempo_due_ = true;
 		// What the render left: a held track's own names, but none under X.
 		names_drawn_ = held_track_ && !x_enc_mode_;
+		if (held_track_) {
+			held_track_->named = held_track_->track; // drawn with its type LEDs, as main's name screen sets them
+			held_track_->lit = held_track_->track;
+		}
 		landed_names_ = false;
 		// A change is drawn through the shell, whose redraw legacy hears as another whole-screen render: that one is
 		// the scene's own.

@@ -363,7 +363,7 @@ std::vector<LedgerCase> cases() {
 	add("rename_cv_nothing", G::TRACKS, 6, Steps{}.down(kAudition, 3).pad(11, 5).pad(4, 4).up(kAudition, 3));
 	add("move_track", G::TRACKS, 86, Steps{}.down(kAudition, 5).turn(kY, 1).turn(kY, 1).turn(kY, -1).up(kAudition, 5));
 	// A two-detent turn moves the held MIDI track one place and scrolls the rows two, so the audio track below shows
-	// on the held row; SELECT then steps that track's input on legacy's side, the held track's channel on the scene's.
+	// on the held row; SELECT then steps that track, as main does.
 	add("move_track_fast_turn", G::TRACKS, 86, Steps{}.down(kAudition, 2).turn(kY, 2).turn(kSel, 1).up(kAudition, 2));
 	add("row_scroll", G::TRACKS, 87, Steps{}.turn(kY, 1).turn(kY, 1).turn(kY, -3).turn(kY, -8));
 
@@ -637,13 +637,6 @@ std::vector<LedgerCase> cases() {
 	                            {.q = "QA4", .playing = true, .from = 4, .to = 5, .pads_from = 3}});
 	fix("qa4_record_mid_drag_270", {{.q = "QA4", .from = 3, .to = 4, .pads_from = 2},
 	                                {.q = "QA4", .playing = true, .from = 3, .to = 4, .pads_from = 2}});
-	// A turn of several detents with a track's audition held moves the track one place but scrolls the rows the whole
-	// turn: legacy's SELECT then steps the track now on the held row, the scene's the held track (a Q candidate). The
-	// scene is compared up to the turn.
-	if (const auto c = std::ranges::find(out, "move_track_fast_turn", [](const LedgerCase& lc) { return lc.c.name; });
-	    c != out.end()) {
-		c->until = 2;
-	}
 	return out;
 }
 
@@ -755,9 +748,6 @@ std::vector<LedgerCase> walks() {
 		     .group = Group::WALK,
 		     .ledger_row = kLedgerWalk});
 	}
-	// Seed 8's two-detent turn with the MIDI track's audition held (`move_track_fast_turn`): compared up to the SELECT
-	// turn after it.
-	out[7].until = 193;
 	// Seed 9: a tempo change the graphics routine sees is drawn by the shell's tick in that frame, by legacy's drain
 	// only on the next. Compared up to RECORD's hold after it: the frozen frames open the arming view at once there, as
 	// the shell's tick, asked for by that redraw, takes the timer legacy's RECORD hold counts its 500 ms on (an oracle

@@ -214,7 +214,7 @@ views::oled::SessionMain ArrangerScene::present_oled() const {
 	// The names a gesture drew stay until legacy's whole-screen render, which draws a held track's own names (but under
 	// X, the resting screen) and the resting screen under a held instance.
 	if (held_track_ && names_drawn_) {
-		named = blinking_track_ && landed_names_ ? *blinking_track_ : held_track_->track;
+		named = blinking_track_ && landed_names_ ? *blinking_track_ : held_track_->named;
 	}
 	else if (held_instance_ && names_drawn_) {
 		named = held_instance_->track;

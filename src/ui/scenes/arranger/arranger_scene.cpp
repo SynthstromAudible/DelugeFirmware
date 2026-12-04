@@ -423,7 +423,7 @@ void ArrangerScene::leds(widgets::core::LedFrame& frame) {
 		held = held_instance_->track;
 	}
 	else if (held_track_) {
-		held = held_track_->track;
+		held = held_track_->lit;
 	}
 	// A track let go before its new type or preset landed keeps its type blinking, over another row's hold too.
 	const std::optional<project::TrackId> blinking = blinking_track_ && !held_instance_ ? blinking_track_ : held;
