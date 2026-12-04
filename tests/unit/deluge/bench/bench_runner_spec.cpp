@@ -771,6 +771,10 @@ const std::vector<std::string_view> kFloatInstrumentCaseNames{
     "fp_instrument_direct_4",
     "fp_instrument_direct_4_matrix",
     "fp_instrument_direct_4_envelopes",
+    "fp_instrument_direct_4_svf_slot",
+    "fp_instrument_direct_4_svf_fused",
+    "fp_instrument_direct_4_string_slot",
+    "fp_instrument_direct_4_modal_slot",
     "delay_feedback_chain_analog",
     "delay_feedback_chain_digital",
 };

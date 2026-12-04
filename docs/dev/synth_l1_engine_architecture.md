@@ -225,7 +225,32 @@ after its note-off. The layer LFOs and envelopes live with the layer's pool, so 
 them running; one restarts when its kind changes. A part LFO that runs free starts at its phase plus one drawn for the
 part.
 
-What follows: the sound-level slot chain (F3); the drum engine and note groups (F4); the
+**The slot chain** (`src/effects/slot_chain.{h,cpp}`, `src/effects/kinds/`). A layer's post-sum chain holds up to
+eight effects by stable slot id (`effects::ChainState` in the layer's state: each slot's id, its kind's CLAP id and the
+effect's own state, which may nest a rack's chains). Each kind is a C++ effect (`plugin/effect.h`, concept `effect`:
+CLAP's plugin without notes, a stereo block processed in place, a dry/wet param of the same id in every kind, each
+param gliding across a block) made a `clap_plugin_t` by the same adapter as the instrument, with an in-place audio port
+pair and CLAP's tail extension; the kinds are a compile-time list made a runtime table (`kinds.h`: `deluge.fx.svf`,
+`.ladder`, `.string`, `.modal`), and they build as a desktop `deluge-fx.clap`. `SlotChain::build` (interaction tier)
+keeps every slot whose id and kind match from the chain it replaces, its instance, memory and state handed on as a kept
+pool is; a new slot is created, given its state and activated, and a slot that cannot be is a refused build, nothing
+changed; a kind the list does not know is an empty slot whose state is kept and written back. The instrument is its
+effects' host (`plugin/clap/effect_host.h`): their memory comes from its host with their placement. A layer with slots
+renders its parts (level and pan applied per part) into a layer buffer, runs the chain over it and adds it to the
+output; a layer without renders straight into the output, as before, bit for bit. On the block a new generation takes
+over, a changed chain crossfades from the old chain's output over one block (a slot the new chain kept runs once, in
+it). Slot params are the layer's params at `0x200 + 32·slot id + index` (a kind's params by position, dry/wet at 31),
+stable across reorders; a layer pass evaluates the cables onto them as a second program (layer scope only), with two
+layer sources for resonators, `LAST_NOTE` and `LOWEST_HELD_NOTE` (semitones / 127, so a depth-1 cable onto a 0–127
+pitch gives the note exactly), and hands each slot its changed values as `ParamValue` events. A kind change resets that
+slot's params to the new kind's defaults, drops the cables onto it, and changes the param list: on a CLAP host the
+instrument asks for a restart and rescans (`params()` is the instance's). A slot still ringing after the last voice
+keeps the instrument at TAIL. **Buses and sends are the song's**, not the instrument's: a return is a track with a
+chain and no instrument, a send a level on a track's channel (P5, reusing `SlotChain`); this supersedes the reverb send
+as an instrument's second output port.
+
+What follows: the drum resonators and the legacy effects as slot kinds (F3a-2) and the per-voice chain (F3b); the
+drum engine and note groups (F4); the
 float instrument in a song, which needs P5-4's param state and P5-5's device kinds (F5); and the legacy instrument
 behind the same boundary, after P5-4 and ModelStack stage 2 (F6). See `TODO.md`.
 
