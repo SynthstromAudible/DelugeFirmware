@@ -1,15 +1,15 @@
 /// @file
 /// @brief `TrackEdits`' track-addressed members over the running app, on a song of four tracks: a type change, a
-///        preset step, a conversion to audio, a move, a deletion and a new track. The legacy arranger's own gestures
-///        are driven alike, and both answer the literals below, which the base's arranger (before its arms called the
-///        host) answers too. On `tests/fixtures/card-preset-load.card`.
+///        preset step, a conversion to audio, a move, a deletion and a new track, each leaving the literals below,
+///        which the base's arranger's own gestures (before its arms called the host) left too; the gestures on the
+///        arranger are pinned by its frozen frames (`arranger_differential_spec`). On
+///        `tests/fixtures/card-preset-load.card`.
 
 #include "board_config.h"
 #include "gui/ui/load/instrument_load.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
-#include "hid/button.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
@@ -38,11 +38,6 @@
 #include <utility>
 
 #include "support/spec_main.h"
-
-/// Legacy's held-button state, which `Buttons::isButtonPressed` reads.
-namespace Buttons {
-extern bool buttonStates[NUM_BUTTON_COLS + 1][NUM_BUTTON_ROWS];
-} // namespace Buttons
 
 namespace bind = deluge::ui::scenes::bind;
 namespace spec = deluge::ui::scenes::spec;
@@ -87,9 +82,8 @@ struct FourTracks {
 		f.song->setCurrentClip(f.clip);
 		f.song->persistentView.arrangementYScroll = 0;
 		nullifyUIs();
-		setRootUILowLevel(&arrangerView);
+		setRootUILowLevel(&arrangerView); // an undo step opens only on a root view
 		currentUIMode = UI_MODE_NONE;
-		arrangerView.repopulateOutputsOnScreen(false);
 		actionLogger.deleteAllLogs();
 	}
 	FourTracks(const FourTracks&) = delete;
@@ -149,28 +143,6 @@ void run_out() {
 	}
 }
 
-/// @brief Hold or release @p button on legacy's side, as `Buttons::isButtonPressed` reads it.
-void legacy_hold(deluge::hid::Button button, bool on) {
-	const auto xy = deluge::hid::button::toXY(button);
-	::Buttons::buttonStates[xy.x][xy.y] = on;
-}
-
-/// @brief The arranger's audition pad on row @p y pressed: its track held, or a new track's acquisition begun.
-void press_audition(int32_t y) {
-	(void)arrangerView.handleAuditionPadAction(y, 1, &arrangerView);
-}
-void release_audition(int32_t y) {
-	(void)arrangerView.handleAuditionPadAction(y, 0, &arrangerView);
-}
-
-/// @brief @p button pressed and released on the arranger while row @p y's audition pad is held.
-void button_on_held(int32_t y, deluge::hid::Button button) {
-	press_audition(y);
-	(void)arrangerView.buttonAction(button, true);
-	(void)arrangerView.buttonAction(button, false);
-	release_audition(y);
-}
-
 // The literals each edit leaves on the four tracks.
 constexpr const char* kFour = "m5 m0 k1 s0 ";
 constexpr const char* kMidiStepped = "m5 m1 k1 s0 ";
@@ -183,19 +155,9 @@ constexpr const char* kNewAtEnd = "m5 m0 k1 s0 sBASS ";
 constexpr const char* kNewAtStart = "sBASS m5 m0 k1 s0 ";
 constexpr const char* kNewAtTwo = "m5 m0 sBASS k1 s0 ";
 
-/// @brief The arrangement scrolled to @p y_scroll, its rows refilled, as the vertical encoder leaves them.
+/// @brief The arrangement scrolled to @p y_scroll, as the vertical encoder leaves it.
 void scroll_to(FourTracks& song, int32_t y_scroll) {
 	song.f.song->persistentView.arrangementYScroll = y_scroll;
-	arrangerView.repopulateOutputsOnScreen(false);
-}
-
-/// @return How many of the arranger's screen rows show a track.
-int32_t rows_showing() {
-	int32_t n = 0;
-	for (const Output* output : arrangerView.outputsOnScreen) {
-		n += output != nullptr ? 1 : 0;
-	}
-	return n;
 }
 
 /// @return -1 for done, else the refusal's value.
@@ -208,69 +170,6 @@ constexpr int kDone = -1;
 } // namespace
 
 // clang-format off
-describe arranger_track_gestures("scenes/arranger the legacy arranger's track gestures on four tracks", $ {
-	it("refuses SYNTH on a held kit with a note, and changes an empty synth to MIDI", _ {
-		FourTracks song;
-		button_on_held(2, deluge::hid::button::SYNTH);
-		expect(song.order()).to_equal(std::string{kFour});
-		button_on_held(3, deluge::hid::button::MIDI);
-		expect(song.order()).to_equal(std::string{kSynthToMidi});
-	});
-
-	it("steps a held MIDI track's channel with SELECT", _ {
-		FourTracks song;
-		press_audition(1);
-		arrangerView.selectEncoderAction(1);
-		release_audition(1);
-		expect(song.order()).to_equal(std::string{kMidiStepped});
-	});
-
-	it("turns a held empty synth into an audio track with SELECT pressed", _ {
-		FourTracks song;
-		button_on_held(3, deluge::hid::button::SELECT_ENC);
-		expect(song.order()).to_equal(std::string{kConverted});
-	});
-
-	it("moves a held track up the song's order with the vertical encoder, and the kit down", _ {
-		FourTracks song;
-		press_audition(0);
-		(void)arrangerView.verticalEncoderAction(1);
-		release_audition(0);
-		expect(song.order()).to_equal(std::string{kFirstMovedUp});
-		FourTracks again;
-		press_audition(2);
-		(void)arrangerView.verticalEncoderAction(-1);
-		release_audition(2);
-		expect(again.order()).to_equal(std::string{kKitMovedDown});
-	});
-
-	it("deletes a held track with no clips, wiping the undo log, and refuses one with a session clip", _ {
-		FourTracks song;
-		expect(with_an_undo_step(song)).to_equal(1);
-		button_on_held(3, deluge::hid::button::SAVE);
-		expect(song.order()).to_equal(std::string{kFour});
-		expect(ss::undo_steps()).to_equal(1);
-		button_on_held(0, deluge::hid::button::SAVE);
-		expect(song.order()).to_equal(std::string{kFirstDeleted});
-		expect(ss::undo_steps()).to_equal(0);
-	});
-
-	it("makes a synth on the empty row above the tracks, and on the row below them", _ {
-		FourTracks song;
-		press_audition(4);
-		release_audition(4);
-		run_out();
-		expect(song.order()).to_equal(std::string{kNewAtEnd});
-		FourTracks again;
-		again.f.song->persistentView.arrangementYScroll = -1;
-		arrangerView.repopulateOutputsOnScreen(false);
-		press_audition(0);
-		release_audition(0);
-		run_out();
-		expect(again.order()).to_equal(std::string{kNewAtStart});
-	});
-});
-
 describe arranger_track_edits("scenes/arranger TrackEdits' track members over the running app", $ {
 	it("refuses a kit with a note becoming a synth, as the arranger does, and changes an empty synth to MIDI", _ {
 		FourTracks song;
@@ -359,47 +258,16 @@ describe arranger_track_edits("scenes/arranger TrackEdits' track members over th
 		    .to_equal(static_cast<int>(EditRefusal::NothingThere));
 	});
 
-	it("changes and steps a track scrolled off the arranger's screen, writing no row", _ {
+	it("changes and steps a track scrolled off the arranger's screen", _ {
 		FourTracks song;
 		scroll_to(song, -kDisplayHeight);
-		expect(rows_showing()).to_equal(0);
 		expect(refusal_of(deluge::gui::shell_host::track_edits().change_track_type(song.track(3), TrackKind::MIDI_OUT)))
 		    .to_equal(kDone);
 		expect(song.order()).to_equal(std::string{kSynthToMidi});
-		expect(rows_showing()).to_equal(0);
 		FourTracks again;
 		scroll_to(again, -kDisplayHeight);
 		deluge::gui::shell_host::track_edits().step_track_preset(again.track(1), 1);
 		expect(again.order()).to_equal(std::string{kMidiStepped});
-		expect(rows_showing()).to_equal(0);
-	});
-
-	it("leaves the row the user holds held, and its track on it, through another track's change and step", _ {
-		FourTracks song;
-		bind::TrackEdits& tracks = deluge::gui::shell_host::track_edits();
-		press_audition(0);
-		expect(refusal_of(tracks.change_track_type(song.track(3), TrackKind::MIDI_OUT))).to_equal(kDone);
-		expect(song.order()).to_equal(std::string{kSynthToMidi});
-		expect(currentUIMode).to_equal(uint32_t{UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION});
-		expect(static_cast<int32_t>(arrangerView.yPressedEffective)).to_equal(0);
-		expect(arrangerView.outputsOnScreen[0]).to_equal(song.at(0));
-		expect(arrangerView.outputsOnScreen[3]).to_equal(song.at(3));
-		// A synth's preset lands later: the held row and its track are still the user's when it does.
-		expect(refusal_of(tracks.change_track_type(song.track(1), TrackKind::SYNTH)))
-		    .to_equal(static_cast<int>(EditRefusal::Pending));
-		run_out();
-		expect(static_cast<int>(song.at(1)->type)).to_equal(static_cast<int>(OutputType::SYNTH));
-		expect(arrangerView.outputsOnScreen[1]).to_equal(song.at(1));
-		expect(static_cast<int32_t>(arrangerView.yPressedEffective)).to_equal(0);
-		expect(arrangerView.outputsOnScreen[0]).to_equal(song.at(0));
-		release_audition(0);
-		FourTracks again;
-		press_audition(0);
-		deluge::gui::shell_host::track_edits().step_track_preset(again.track(1), 1);
-		expect(again.order()).to_equal(std::string{kMidiStepped});
-		expect(static_cast<int32_t>(arrangerView.yPressedEffective)).to_equal(0);
-		expect(arrangerView.outputsOnScreen[0]).to_equal(again.at(0));
-		release_audition(0);
 	});
 
 	it("refuses a type change to audio before it looks at the kit's notes", _ {
@@ -418,15 +286,13 @@ describe arranger_track_edits("scenes/arranger TrackEdits' track members over th
 		expect(ss::undo_steps()).to_equal(1);
 	});
 
-	it("draws a new track on the row its place has when the preset lands, after a scroll in between", _ {
+	it("puts a new track at its place when the preset lands, after a scroll in between", _ {
 		FourTracks song;
 		expect(refusal_of(deluge::gui::shell_host::track_edits().create_track(4)))
 		    .to_equal(static_cast<int>(EditRefusal::Pending));
 		scroll_to(song, 2);
 		run_out();
 		expect(song.order()).to_equal(std::string{kNewAtEnd});
-		expect(arrangerView.outputsOnScreen[2]).to_equal(song.at(4));
-		expect(arrangerView.outputsOnScreen[4]).to_be_null();
 		FourTracks first;
 		scroll_to(first, -1);
 		expect(refusal_of(deluge::gui::shell_host::track_edits().create_track(0)))
@@ -434,10 +300,8 @@ describe arranger_track_edits("scenes/arranger TrackEdits' track members over th
 		scroll_to(first, -3);
 		run_out();
 		expect(first.order()).to_equal(std::string{kNewAtStart});
+		// The first place scrolls the arrangement a row, so the tracks already there stay still.
 		expect(first.f.song->persistentView.arrangementYScroll).to_equal(-2);
-		expect(arrangerView.outputsOnScreen[1]).to_be_null();
-		expect(arrangerView.outputsOnScreen[2]).to_equal(first.at(0));
-		expect(arrangerView.outputsOnScreen[3]).to_equal(first.at(1));
 	});
 });
 
@@ -446,7 +310,6 @@ describe arranger_track_edits_by_id("scenes/arranger the track edits, by id, wit
 
 	it("creates a synth at a place once its preset lands, pressing nothing", _ {
 		ar::Rig rig{ar::SongKind::ARRANGED};
-		arrangerView.yPressedEffective = 0; // legacy's press fields are not what the host reads
 		const auto r = deluge::gui::shell_host::track_edits().create_track(6);
 		expect(refusal_of(r)).to_equal(static_cast<int>(EditRefusal::Pending));
 		ar::settle_loads();
@@ -471,32 +334,7 @@ describe arranger_track_edits_by_id("scenes/arranger the track edits, by id, wit
 		nullifyUIs();
 	});
 
-	it("lands a type change after its pad is let go: the track changes and nothing holds or auditions it", _ {
-		FourTracks song;
-		press_audition(3);
-		expect(refusal_of(deluge::gui::shell_host::track_edits().change_track_type(song.track(3), TrackKind::KIT)))
-		    .to_equal(static_cast<int>(EditRefusal::Pending));
-		release_audition(3);
-		expect(currentUIMode).to_equal(uint32_t{UI_MODE_NONE});
-		run_out();
-		expect(static_cast<int>(song.at(3)->type)).to_equal(static_cast<int>(OutputType::KIT));
-		expect(arrangerView.outputsOnScreen[3]).to_equal(song.at(3));
-		expect(currentUIMode).to_equal(uint32_t{UI_MODE_NONE});
-	});
-
-	it("lands a type change under the press still holding its row: the press holds the new track", _ {
-		FourTracks song;
-		press_audition(3);
-		expect(refusal_of(deluge::gui::shell_host::track_edits().change_track_type(song.track(3), TrackKind::KIT)))
-		    .to_equal(static_cast<int>(EditRefusal::Pending));
-		run_out();
-		expect(static_cast<int>(song.at(3)->type)).to_equal(static_cast<int>(OutputType::KIT));
-		expect(currentUIMode).to_equal(uint32_t{UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION});
-		expect(arrangerView.outputsOnScreen[3]).to_equal(song.at(3));
-		release_audition(3);
-		expect(currentUIMode).to_equal(uint32_t{UI_MODE_NONE});
-	});
 });
 // clang-format on
 
-DELUGE_SPEC(arranger_track_edits_spec, arranger_track_gestures, arranger_track_edits, arranger_track_edits_by_id)
+DELUGE_SPEC(arranger_track_edits_spec, arranger_track_edits, arranger_track_edits_by_id)

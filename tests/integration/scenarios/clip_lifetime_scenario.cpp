@@ -784,9 +784,10 @@ void renderBlocks(int32_t count) {
 	}
 }
 
-/// The arranger's delete gesture on @p clip's one instance: ArrangerView::deleteClipInstance(output, clipInstance) and
-/// the four-argument overload it calls, step for step (both are private). Skipped: the gesture's UI-only steps --
-/// clearing lastInteractedClipInstance (private; MIDI-follow feedback), the OLED clear and exitSubModeWithoutAction().
+/// The arranger's delete gesture on @p clip's one instance, step for step as main's `ArrangerView::deleteClipInstance`
+/// and the four-argument overload it calls run it (`origin/main:src/deluge/gui/views/arranger_view.cpp`). Skipped: the
+/// gesture's UI-only steps -- forgetting the instance last touched (MIDI-follow feedback), the OLED clear and the
+/// sub-mode's end.
 /// With @p logged, the action is a real one, so Song::deletingClipInstanceForClip() takes its logged branch: the
 /// clip-existence consequence detaches the clip and keeps it for the undo, and the clip is destroyed only when the log
 /// is discarded. Without it, the gesture runs as it does when ActionLogger::getNewAction() has no action to give (no
@@ -819,7 +820,7 @@ void arrangerDeleteGesture(Clip* clip, bool logged) {
 		return;
 	}
 
-	// ArrangerView::deleteClipInstance(output, clipInstance, action, false): the instance, then its clip
+	// The four-argument overload: the instance, then its clip
 	g_step = "remove_instance_and_its_clip";
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
 	(void)deluge::edits::remove_instance_and_its_clip(ctx, *output, clipInstance->id, action);

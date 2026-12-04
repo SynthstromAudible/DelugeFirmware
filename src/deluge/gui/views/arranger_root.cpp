@@ -16,7 +16,7 @@
  */
 
 #include "gui/views/arranger_root.h"
-#include "gui/views/arranger_scene_view.h"
+#include "gui/views/arranger_view.h"
 
 #include "base/divide.h"
 #include "base/notify/dirty_set.h"
@@ -30,7 +30,6 @@
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
-#include "gui/views/arranger_view.h"
 #include "gui/views/audio_clip_root.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/performance_root.h"
@@ -61,32 +60,12 @@ namespace {
 
 using deluge::ui::scenes::arranger::arranger_scene;
 
-/// The root view that hosts the arranger: legacy's view unless the arranger scene's root view is set.
-RootUI* host_view = nullptr;
-
-/// @return Whether the arranger scene's root view hosts the arranger.
-[[nodiscard]] bool scene_hosts() {
-	return host_view != nullptr && host_view != &arrangerView;
-}
-
 /// @return The arrangement column @p pos falls in, at the arrangement's scroll and zoom: rounded down, before the
 ///         scroll too.
 [[nodiscard]] int32_t arrangement_column(int32_t pos) {
 	const auto& persistent = currentSong->persistentView;
 	return static_cast<int32_t>(deluge::base::floor_div(int64_t{pos} - persistent.xScroll[NAVIGATION_ARRANGEMENT],
 	                                                    persistent.xZoom[NAVIGATION_ARRANGEMENT]));
-}
-
-/// @return Whether the performance view is the root over the arranger, whose sidebar the scene takes.
-[[nodiscard]] bool performance_over_arranger() {
-	return getRootUI() == &performanceView && currentSong != nullptr
-	       && currentSong->persistentView.lastClipInstanceEnteredStartPos != -1;
-}
-
-/// @return Whether the scene holds the arranger's pads: its root view hosts the arranger, or it takes the sidebar
-///         under the performance view.
-[[nodiscard]] bool scene_takes_pads() {
-	return scene_hosts() || performance_over_arranger();
 }
 
 /// @return Whether the scene holds an instance: not one kept only for its screen on the way into its clip.
@@ -106,7 +85,7 @@ RootUI* host_view = nullptr;
 ///        shares in `main`): a change past half a beat a minute redraws it.
 float shown_tempo = 0;
 
-/// @brief The scene's root view's half of its focus coming back, on the shared legacy `View` and the LEDs: the
+/// @brief The root view's half of its focus coming back, on the shared `View` and the LEDs: the
 ///        automation view's arranger context over, the knobs on the song unless an instance is held (a track's
 ///        audition leaves them on the song too), the LEDs a clip's view lit put out, the song played from the
 ///        arrangement, and an implode's fade ending on the scene's pads.
@@ -124,7 +103,7 @@ void focus_regained() {
 }
 
 /// @brief The scene's tick squares sent beside the frame, after the follow's step when @p follow: only while the pad
-///        driver flashes the cursor, as legacy follows only then.
+///        driver flashes the cursor, the follow stepping only then.
 void send_tick_squares(bool follow) {
 	if (PadLEDs::flashCursor == FLASH_CURSOR_OFF) {
 		return;
@@ -139,7 +118,7 @@ void send_tick_squares(bool follow) {
 	PadLEDs::setTickSquares(squares.data(), colours.data());
 }
 
-/// @brief The scene's root view's graphics routine: the compressor's LEDs, the VU meter, the tick squares, and the
+/// @brief The root view's graphics routine: the compressor's LEDs, the VU meter, the tick squares, and the
 ///        screen drawn again for the tempo it shows. The tempo rule is `main`'s session screen's
 ///        (`SessionView::displayPotentialTempoChange`): only while the view is the current UI, not under an instance
 ///        held alone (X held over it does not count) nor a permanent popup, and once the tempo has moved by more than
@@ -159,7 +138,7 @@ void graphics_routine_following(bool follow) {
 	deluge::gui::shell_host::updateCompressorLeds();
 	view.potentiallyRenderAndSendVUMeter();
 	send_tick_squares(follow);
-	if (!arrangerIsScene(getCurrentUI()) || scene.holding_instance_alone()
+	if (!arrangerIs(getCurrentUI()) || scene.holding_instance_alone()
 	    || deluge::hid::display::OLED::isPermanentPopupPresent()) {
 		return;
 	}
@@ -170,24 +149,23 @@ void graphics_routine_following(bool follow) {
 	}
 }
 
-/// @brief The scene's root view's graphics routine, the follow stepping by the scene's own mode.
+/// @brief The root view's graphics routine, the follow stepping by the scene's own mode.
 void graphics_routine() {
 	graphics_routine_following(true);
 }
 
-/// @brief The legacy UI modes under which legacy's arranger follows the play cursor under another root
-///        (`autoScrollUIModes`), none held included; 0 ends the list.
+/// @brief The UI modes under which the arranger follows the play cursor under another root, none held included; 0
+///        ends the list.
 constexpr std::array<uint32_t, 5> kFollowUIModes{UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON,
                                                  UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION, UI_MODE_HORIZONTAL_ZOOM,
                                                  UI_MODE_STEM_EXPORT, 0};
 
-/// @return Whether legacy's arranger takes a status pad's press in the UI mode now (`handleStatusPadAction`'s modes).
+/// @return Whether the arranger takes a status pad's press under another root in the UI mode now.
 [[nodiscard]] bool status_press_taken() {
 	switch (currentUIMode) {
 	case UI_MODE_NONE:
 	case UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON:
 	case UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION:
-	case UI_MODE_HOLDING_ARRANGEMENT_ROW:
 	case UI_MODE_VIEWING_RECORD_ARMING:
 		return true;
 	default:
@@ -195,13 +173,13 @@ constexpr std::array<uint32_t, 5> kFollowUIModes{UI_MODE_HOLDING_HORIZONTAL_ENCO
 	}
 }
 
-/// @return Whether legacy's arranger takes an audition pad's press in the UI mode now (`auditionPadAction`'s modes).
+/// @return Whether the arranger takes an audition pad's press under another root in the UI mode now.
 [[nodiscard]] bool audition_press_taken() {
 	return currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION;
 }
 
-/// @brief An audition pad of row @p y under MIDI learn, as legacy's arranger learns it: an instrument's input learns
-///        from the pad, an audio track's press opens its input's choice instead.
+/// @brief An audition pad of row @p y under MIDI learn: an instrument's input learns from the pad, an audio track's
+///        press opens its input's choice instead.
 void learn_audition_pad(int32_t y, int32_t velocity) {
 	Output* const output = scene_row_output(static_cast<uint8_t>(y));
 	if (output == nullptr) {
@@ -219,44 +197,25 @@ void learn_audition_pad(int32_t y, int32_t velocity) {
 	}
 }
 
-/// @brief A sidebar pad of the arranger's taken by the scene while another root draws the sidebar: the buttons held
-///        as the hardware holds them, X as that root's X hold (`UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON`), and
-///        @p ui's sidebar drawn again. A track's audition shows its names on the screen while it lasts, as legacy's
-///        arranger draws them over the automation view's, which draws its own again when it ends.
-ActionResult unhosted_sidebar_pad(uint8_t x, int32_t y, int32_t velocity, UI* ui) {
-	if (y < 0 || y >= kDisplayHeight) {
-		return ActionResult::DEALT_WITH;
-	}
-	if (scene_hosts() && getRootUI() == &arrangerRootView()) {
-		return arrangerRootView().padAction(x, y, velocity);
-	}
-	const bool audition = x == kDisplayWidth + 1;
-	if (audition && currentUIMode == UI_MODE_MIDI_LEARN) {
-		learn_audition_pad(y, velocity);
-		return ActionResult::DEALT_WITH;
-	}
-	// A press legacy's arranger would not take in the mode the root is in (an automation pad held, say) does nothing.
-	if (velocity != 0 && !(audition ? audition_press_taken() : status_press_taken())) {
-		return ActionResult::DEALT_WITH;
-	}
-	auto& scene = arranger_scene();
-	const auto held_now = [&scene] {
-		return scene.held_track() ? std::optional{scene.held_track()->track} : std::nullopt;
-	};
-	const std::optional<deluge::project::TrackId> held_before = held_now();
-	scene.performance_x_button(isUIModeActive(UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON));
-	(void)deluge::gui::ui::shellRuntime().with_legacy_context(
-	    [&](const auto& ctx) { return scene.performance_sidebar_pad(x, static_cast<uint8_t>(y), velocity != 0, ctx); });
-	scene.performance_x_button(false);
-	// The audition's mode is the UI's, as legacy's arranger sets it under that root: the screen and MIDI follow read
-	// it.
-	if (const std::optional<deluge::project::TrackId> held = held_now(); held && held != held_before) {
+/// @return The track the scene holds by its audition pad, if any.
+[[nodiscard]] std::optional<deluge::project::TrackId> held_track_now() {
+	const auto& held = arranger_scene().held_track();
+	return held ? std::optional{held->track} : std::nullopt;
+}
+
+/// @brief The scene's held track went from @p before to what it holds now, under another root that draws the
+///        arranger's sidebar: the audition's mode is the UI's there, which the screen and MIDI follow read. A track
+///        newly held shows its names on the screen while it lasts, drawn over the automation view's, which draws its
+///        own again when the hold ends.
+void held_track_changed(std::optional<deluge::project::TrackId> before) {
+	const std::optional<deluge::project::TrackId> held = held_track_now();
+	if (held && held != before) {
 		currentUIMode = UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION;
-		if (Output* const output = scene_row_output(scene.held_track()->y)) {
+		if (Output* const output = scene_row_output(arranger_scene().held_track()->y)) {
 			view.displayOutputName(output);
 		}
 	}
-	else if (held_before && !held) {
+	else if (before && !held) {
 		currentUIMode = UI_MODE_NONE;
 		if (getRootUI() == &automationView) {
 			if (automationView.inAutomationEditor()) {
@@ -267,6 +226,34 @@ ActionResult unhosted_sidebar_pad(uint8_t x, int32_t y, int32_t velocity, UI* ui
 			}
 		}
 	}
+}
+
+/// @brief A sidebar pad of the arranger's taken by the scene while another root draws the sidebar: the buttons held
+///        as the hardware holds them, X as that root's X hold (`UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON`), and
+///        @p ui's sidebar drawn again.
+ActionResult unhosted_sidebar_pad(uint8_t x, int32_t y, int32_t velocity, UI* ui) {
+	if (y < 0 || y >= kDisplayHeight) {
+		return ActionResult::DEALT_WITH;
+	}
+	if (getRootUI() == &arrangerView) {
+		return arrangerView.padAction(x, y, velocity);
+	}
+	const bool audition = x == kDisplayWidth + 1;
+	if (audition && currentUIMode == UI_MODE_MIDI_LEARN) {
+		learn_audition_pad(y, velocity);
+		return ActionResult::DEALT_WITH;
+	}
+	// A press the arranger takes in none of the root's modes (an automation pad held, say) does nothing.
+	if (velocity != 0 && !(audition ? audition_press_taken() : status_press_taken())) {
+		return ActionResult::DEALT_WITH;
+	}
+	auto& scene = arranger_scene();
+	const std::optional<deluge::project::TrackId> held_before = held_track_now();
+	scene.performance_x_button(isUIModeActive(UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON));
+	(void)deluge::gui::ui::shellRuntime().with_legacy_context(
+	    [&](const auto& ctx) { return scene.performance_sidebar_pad(x, static_cast<uint8_t>(y), velocity != 0, ctx); });
+	scene.performance_x_button(false);
+	held_track_changed(held_before);
 	uiNeedsRendering(ui, 0, 0xFFFFFFFF);
 	return ActionResult::DEALT_WITH;
 }
@@ -314,7 +301,7 @@ bool ArrangerLegacyMembers::render_sidebar_unhosted(uint32_t which_rows, RGB ima
 
 void ArrangerLegacyMembers::graphics_routine_unhosted() {
 	const int32_t scroll = currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT];
-	// The follow steps only in the modes legacy's arranger follows in: an automation pad held stops it.
+	// The follow steps only in the modes the arranger follows in there: an automation pad held stops it.
 	graphics_routine_following(isUIModeWithinRange(kFollowUIModes.data()));
 	// The follow moved the arrangement under the root drawing it, which draws its pads again.
 	if (currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT] != scroll
@@ -323,99 +310,57 @@ void ArrangerLegacyMembers::graphics_routine_unhosted() {
 	}
 }
 
-deluge::gui::ui::ShellRootView<deluge::ui::scenes::arranger::ArrangerScene, ArrangerLegacyMembers>&
-arrangerSceneView() {
-	static deluge::gui::ui::ShellRootView<deluge::ui::scenes::arranger::ArrangerScene, ArrangerLegacyMembers> root{
-	    &arranger_scene, deluge::ui::scenes::arranger::kArrangerSceneKind,
-	    deluge::gui::ui::RootViewTraits{.type = UIType::ARRANGER,
-	                                    .knobs = UIModControllableContext::SONG,
-	                                    .clip_minder = false,
-	                                    .triplets = false,
-	                                    .graphics_routine = &graphics_routine},
-	    &focus_regained};
-	return root;
-}
-
-RootUI& arrangerRootView() {
-	return host_view != nullptr ? *host_view : static_cast<RootUI&>(arrangerView);
-}
-
-void arrangerHostOn(RootUI* view) {
-	host_view = view;
-}
-
-bool arrangerIsScene(UI* ui) {
-	return ui != nullptr && ui != &arrangerView && ui->getUIType() == UIType::ARRANGER;
-}
+PLACE_SDRAM_BSS deluge::gui::ui::ShellRootView<deluge::ui::scenes::arranger::ArrangerScene, ArrangerLegacyMembers>
+    arrangerView{&arranger_scene, deluge::ui::scenes::arranger::kArrangerSceneKind,
+                 deluge::gui::ui::RootViewTraits{.type = UIType::ARRANGER,
+                                                 .knobs = UIModControllableContext::SONG,
+                                                 .clip_minder = false,
+                                                 .triplets = false,
+                                                 .graphics_routine = &graphics_routine},
+                 &focus_regained};
 
 bool arrangerIs(UI* ui) {
-	return ui == &arrangerView || arrangerIsScene(ui);
+	return ui == &arrangerView;
 }
 
 bool arrangerShowsSongScreen(UI* ui) {
-	if (arrangerIsScene(ui)) {
-		return !arranger_scene().holding_instance_alone() || arranger_scene().entering_clip();
-	}
-	return ui == &arrangerView && currentUIMode != UI_MODE_HOLDING_ARRANGEMENT_ROW;
+	return arrangerIs(ui) && (!arranger_scene().holding_instance_alone() || arranger_scene().entering_clip());
 }
 
 bool arrangerHoldingInstance() {
-	if (scene_hosts()) {
-		return scene_holds_instance();
-	}
-	return isUIModeActive(UI_MODE_HOLDING_ARRANGEMENT_ROW);
+	return scene_holds_instance();
 }
 
 bool arrangerHoldingRow() {
-	if (scene_takes_pads()) {
-		return scene_holds_instance() || arranger_scene().held_track().has_value();
-	}
-	return isUIModeActive(UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION) || isUIModeActive(UI_MODE_HOLDING_ARRANGEMENT_ROW);
+	return scene_holds_instance() || arranger_scene().held_track().has_value();
 }
 
 Clip* arrangerClipForSelection() {
-	if (scene_takes_pads()) {
-		if (arranger_scene().entering_clip()) {
-			return nullptr;
-		}
-		const std::optional<deluge::project::ClipAddress> clip = arranger_scene().clip_for_selection();
-		return clip ? currentSong->clipForId(clip->clip_id) : nullptr;
+	if (arranger_scene().entering_clip()) {
+		return nullptr;
 	}
-	return arrangerView.getClipForSelection();
+	const std::optional<deluge::project::ClipAddress> clip = arranger_scene().clip_for_selection();
+	return clip ? currentSong->clipForId(clip->clip_id) : nullptr;
 }
 
 Output* arrangerHeldRowOutput() {
-	if (scene_hosts()) {
-		const auto& scene = arranger_scene();
-		if (scene_holds_instance()) {
-			return scene_row_output(scene.held_instance()->y_pressed);
-		}
-		return scene.held_track() ? scene_row_output(scene.held_track()->y) : nullptr;
+	const auto& scene = arranger_scene();
+	if (scene_holds_instance()) {
+		return scene_row_output(scene.held_instance()->y_pressed);
 	}
-	return arrangerView.outputsOnScreen[arrangerView.yPressedEffective];
+	return scene.held_track() ? scene_row_output(scene.held_track()->y) : nullptr;
 }
 
 std::optional<int32_t> arrangerPressedPos() {
-	if (scene_hosts()) {
-		const std::optional<uint8_t> x = arranger_scene().pressed_x();
-		if (!x || arranger_scene().entering_clip()) {
-			return std::nullopt;
-		}
-		return arrangerColumnPos(*x);
-	}
-	const auto& persistent = currentSong->persistentView;
-	if (currentUIMode != UI_MODE_HOLDING_ARRANGEMENT_ROW) {
+	const std::optional<uint8_t> x = arranger_scene().pressed_x();
+	if (!x || arranger_scene().entering_clip()) {
 		return std::nullopt;
 	}
-	return arrangerView.getPosFromSquare(arrangerView.xPressed, persistent.xScroll[NAVIGATION_ARRANGEMENT],
-	                                     persistent.xZoom[NAVIGATION_ARRANGEMENT]);
+	return arrangerColumnPos(*x);
 }
 
 int32_t arrangerLastInteractedArrangementPos() {
-	if (scene_hosts()) {
-		return arranger_scene().last_interaction().arrangement_pos.value_or(-1);
-	}
-	return arrangerView.lastInteractedArrangementPos;
+	return arranger_scene().last_interaction().arrangement_pos.value_or(-1);
 }
 
 int32_t arrangerColumnPos(int32_t column) {
@@ -429,7 +374,6 @@ uint32_t arrangerMaxLength() {
 }
 
 void arrangerReassessFollow(std::optional<int32_t> pos) {
-	// The follow is the arrangement's own, shared by whichever view hosts the arranger.
 	const bool on = currentSong->persistentView.arrangerAutoScrollModeActive;
 	std::optional<int32_t> at;
 	if (on && arrangement.hasPlaybackActive()) {
@@ -439,18 +383,7 @@ void arrangerReassessFollow(std::optional<int32_t> pos) {
 }
 
 void arrangerKeepPressFromActing() {
-	if (scene_hosts()) {
-		arranger_scene().keep_press_from_acting();
-		return;
-	}
-	arrangerView.actionOnDepress = false;
-}
-
-void arrangerRedrawTickSquares() {
-	// The scene sends its tick squares every frame.
-	if (!scene_hosts()) {
-		arrangerView.mustRedrawTickSquares = true;
-	}
+	arranger_scene().keep_press_from_acting();
 }
 
 void arrangerPlaybackStartedWithScroll(int32_t x_scroll) {
@@ -458,10 +391,6 @@ void arrangerPlaybackStartedWithScroll(int32_t x_scroll) {
 }
 
 void arrangerExitSubModeWithoutAction() {
-	if (!scene_hosts()) {
-		arrangerView.exitSubModeWithoutAction();
-		return;
-	}
 	if (isUIModeActive(UI_MODE_STUTTERING)) {
 		view.endKnobsStutter();
 	}
@@ -472,20 +401,10 @@ void arrangerExitSubModeWithoutAction() {
 }
 
 void arrangerRefreshRows(bool redraw) {
-	if (!scene_hosts()) {
-		arrangerView.repopulateOutputsOnScreen(redraw);
-		return;
-	}
 	arranger_scene().refresh_rows();
 	if (redraw) {
 		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
 		deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
-	}
-}
-
-void arrangerRowsScrolled() {
-	if (!scene_hosts()) {
-		arrangerView.repopulateOutputsOnScreen(false); // its caller repaints
 	}
 }
 
@@ -496,93 +415,43 @@ void arrangerScrollToTopLeft(int32_t y_scroll) {
 }
 
 void arrangerRefreshHeldRowModTarget() {
-	if (!scene_hosts()) {
-		arrangerView.refresh_held_row_mod_target();
-		return;
-	}
 	arranger_scene().refresh_held_track_knobs();
 }
 
-void arrangerTrackTypeChanged(const Output* old, Output& now) {
-	if (!arrangerIsScene(getRootUI()) && !performance_over_arranger()) {
-		arrangerView.track_type_changed(old, now);
+void arrangerTracksChanged() {
+	// The arranger's own root and the performance view hand the scene the change themselves.
+	if (getRootUI() != &automationView || !automationView.onArrangerView) {
+		return;
 	}
-}
-
-void arrangerTrackPresetStepped(const Output* old, Output& now) {
-	if (!arrangerIsScene(getRootUI()) && !performance_over_arranger()) {
-		arrangerView.track_preset_stepped(old, now);
-	}
-}
-
-void arrangerNewTrackLanded(Output& output, int32_t place, bool between, int32_t row, int32_t pad_row, UI* ui) {
-	if (!arrangerIsScene(getRootUI()) && !performance_over_arranger()) {
-		arrangerView.new_track_landed(output, place, between, row, pad_row, ui);
-	}
-}
-
-void arrangerRowOutputReplaced(const Output* old, Output& now) {
-	if (!arrangerIsScene(getRootUI()) && !performance_over_arranger()) {
-		arrangerView.replace_row_output(old, now);
-	}
-}
-
-void arrangerTrackDeleted() {
-	if (!arrangerIsScene(getRootUI()) && !performance_over_arranger()) {
-		arrangerView.auditionEnded();
-		arrangerView.repopulateOutputsOnScreen(true);
-	}
+	const std::optional<deluge::project::TrackId> held_before = held_track_now();
+	arranger_scene().on_model_changed({});
+	held_track_changed(held_before);
+	uiNeedsRendering(&automationView, 0, 0xFFFFFFFF);
 }
 
 bool arrangerInitiateXScroll(int32_t scroll) {
-	if (!scene_hosts()) {
-		return arrangerView.initiateXScroll(scroll);
-	}
 	return arranger_scene().slide_scroll_to(scroll);
 }
 
 void arrangerInitiateXZoom(int32_t zoom_magnitude, int32_t scroll, uint32_t zoom_before) {
-	if (!scene_hosts()) {
-		arrangerView.initiateXZoom(zoom_magnitude, scroll, zoom_before);
-		return;
-	}
 	// Not under the pattern browser, which draws over the pads.
 	arranger_scene().slide_zoom_to(scroll, zoom_before, !deluge::gui::ui::patternLoadOpen());
 }
 
 void arrangerHoldFromSession(Output& output, deluge::project::InstanceId instance, int32_t length, int32_t later_by,
                              uint8_t x, uint8_t y) {
-	if (scene_hosts()) {
-		arranger_scene().take_held_instance(deluge::gui::shell_host::track_of(output), instance, x, y,
-		                                    deluge::ui::scenes::bind::ArrangementPlacement{
-		                                        .length = length,
-		                                        .later_by = later_by,
-		                                    });
-		return;
-	}
-	arrangerView.xPressed = x;
-	arrangerView.yPressedEffective = y;
-	arrangerView.yPressedActual = y;
-	arrangerView.actionOnDepress = false;
-	arrangerView.desiredLength = length;
-	arrangerView.originallyPressedClipActualLength = length;
-	arrangerView.press_instance(output, instance);
-	arrangerView.pressedClipInstanceXScrollWhenLastInValidPosition =
-	    currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT] + later_by;
-	arrangerView.pressedClipInstanceOutput = &output;
-	arrangerView.pressedClipInstanceIsInValidPosition = true;
-	currentUIMode = UI_MODE_HOLDING_ARRANGEMENT_ROW;
-	arrangerView.repopulateOutputsOnScreen(false);
-	arrangerView.putDraggedClipInstanceInNewPosition(&output);
+	arranger_scene().take_held_instance(deluge::gui::shell_host::track_of(output), instance, x, y,
+	                                    deluge::ui::scenes::bind::ArrangementPlacement{
+	                                        .length = length,
+	                                        .later_by = later_by,
+	                                    });
 }
 
 bool arrangerTransitionToClip(Clip* entered, uint8_t x, uint8_t y, int32_t instance_start) {
 	namespace host = deluge::gui::shell_host;
 	if (entered == nullptr) {
 		// Its clip went before the way in could begin: the scene's hold, kept for the way in, ends.
-		if (scene_hosts()) {
-			arranger_scene().clip_entry_refused();
-		}
+		arranger_scene().clip_entry_refused();
 		return false;
 	}
 	Clip& clip = *entered;
@@ -663,7 +532,7 @@ bool arrangerTransitionToArrangementEditor() {
 	const deluge::project::ClipAddress address{clip->id()};
 	const bool audio = host::clip_destination(address) == host::ClipDestination::AUDIO_CLIP;
 	if (audio && getCurrentAudioClip()->sampleHolder.audioFile == nullptr) {
-		changeRootUI(&arrangerRootView()); // no sample: straight back
+		changeRootUI(&arrangerView); // no sample: straight back
 		return true;
 	}
 
@@ -729,7 +598,7 @@ bool arrangerTransitionToArrangementEditor() {
 	if (getCurrentUI() != &audioClipView) {
 		PadLEDs::clearSideBar();
 	}
-	PadLEDs::explodeAnimationTargetUI = &arrangerRootView();
+	PadLEDs::explodeAnimationTargetUI = &arrangerView;
 	uiTimerManager.setTimer(TimerName::MATRIX_DRIVER, 35);
 	deluge::gui::shared_arrangement_follow().stop(); // judged again where the screen lands
 	iterateAndCallSpecificDeviceHook(MIDICableUSBHosted::Hook::HOOK_ON_TRANSITION_TO_ARRANGER_VIEW);

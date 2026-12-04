@@ -26,7 +26,7 @@ namespace deluge::model::stutter_ui {
 
 namespace {
 /// The UI modes a stutter begins in, zero-terminated as isUIModeWithinRange reads them.
-constexpr std::array<uint32_t, 5> kStutterUIModes{UI_MODE_CLIP_PRESSED_IN_SONG_VIEW, UI_MODE_HOLDING_ARRANGEMENT_ROW,
+constexpr std::array<uint32_t, 4> kStutterUIModes{UI_MODE_CLIP_PRESSED_IN_SONG_VIEW,
                                                   UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION, UI_MODE_AUDITIONING, 0};
 } // namespace
 

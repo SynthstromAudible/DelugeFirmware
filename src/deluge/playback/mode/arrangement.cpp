@@ -713,7 +713,5 @@ void Arrangement::endAnyLinearRecording() {
 		output->endAnyArrangementRecording(currentSong, actualPos, timeRemainder);
 	}
 
-	arrangerRedrawTickSquares(); // Tick square shouldn't be red anymore
-
 	deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
 }

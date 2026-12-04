@@ -108,7 +108,7 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 
 	it("is one of the registry's five root scenes, with the performance, keyboard, session and arranger views", _ {
 		// `AudioClipView` -> ... -> `TimelineView : public RootUI`, and `PerformanceView`, `KeyboardScreen`,
-		// `SessionView` and `ArrangerView` are roots too; every other
+		// the session's and the arranger's are roots too; every other
 		// registered scene is a plain `UI` in legacy -- asserted over the whole table so a later scene claiming it
 		// wrongly shows up here.
 		const deluge::ui::shell::SceneRegistry reg = scene_registry();

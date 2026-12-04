@@ -66,29 +66,19 @@ bool grid_layout() {
 	return currentSong->persistentView.sessionLayout == SessionLayoutType::SessionLayoutTypeGrid;
 }
 
-/// @brief The arrangement's grid and sidebar marked changed, as a track joining, changing or stepping changes them: the
-///        scene's next frame reads the tracks again.
+/// @brief The arrangement's grid and sidebar marked changed, as a track joining, changing, stepping or going changes
+///        them: the scene's next frame reads the tracks again.
 void raise_tracks_changed() {
 	base::notify::raise(base::notify::Dirty::GridMain);
 	base::notify::raise(base::notify::Dirty::GridSidebar);
+	arrangerTracksChanged();
 }
 
-/// @brief @p old's track became @p now, a new type: the arranger's row and its held audition follow it.
-void type_changed(const ::Instrument* old, ::Instrument* now) {
-	if (now == nullptr) {
-		return;
+/// @brief A track became @p now, a new type or its next preset: the arranger's row and its held audition follow it.
+void track_replaced(const ::Output* now) {
+	if (now != nullptr) {
+		raise_tracks_changed();
 	}
-	raise_tracks_changed();
-	arrangerTrackTypeChanged(old, *now);
-}
-
-/// @brief @p old's track stepped to @p now, its next preset: the arranger's row and its held audition follow it.
-void preset_stepped(const ::Output* old, ::Output* now) {
-	if (now == nullptr) {
-		return;
-	}
-	raise_tracks_changed();
-	arrangerTrackPresetStepped(old, *now);
 }
 
 /// @brief Whether @p output may not become @p type, as the arranger's type buttons refuse it: an audio track never
@@ -258,21 +248,15 @@ public:
 
 } // namespace
 
-std::expected<void, EditRefusal> create_track(int32_t place, std::optional<NewTrackPress> press) {
+std::expected<void, EditRefusal> create_track(int32_t place) {
 	if (currentSong == nullptr || place < 0 || place > currentSong->getNumOutputs()) {
 		return std::unexpected{EditRefusal::NothingThere};
 	}
-	// The row the track shows on: the first place is the row below the first track, the others their own.
-	const int32_t y_scroll = currentSong->persistentView.arrangementYScroll;
-	const int32_t row = place == 0 ? -y_scroll - 1 : place - y_scroll;
 	storage::PresetRequest request{
 	    .consumer = storage::PresetConsumer::ArrangerNewInstrument,
 	    .outputType = OutputType::SYNTH,
 	    .availability = Availability::INSTRUMENT_UNUSED,
 	    .track_place = static_cast<int16_t>(place),
-	    .yPressed = row,
-	    .yPressedRaw = press ? press->pad_row : -1,
-	    .renderUi = press ? press->ui : nullptr,
 	};
 	// A dropped gesture leaves the song as it was; the next press dispatches again.
 	(void)presetAcquirer.dispatch(request);
@@ -303,7 +287,6 @@ void complete_new_track(const storage::PresetRequest& request, const storage::Ac
 		}
 	}
 	raise_tracks_changed();
-	arrangerNewTrackLanded(*instrument, place, between, request.yPressed, request.yPressedRaw, request.renderUi);
 }
 
 std::expected<void, EditRefusal> change_track_type(project::TrackId track, project::TrackKind kind) {
@@ -328,7 +311,7 @@ std::expected<void, EditRefusal> change_track_type(project::TrackId track, proje
 	auto* const old = static_cast<Instrument*>(output);
 	// MIDI and CV read no card, so they change at once; a synth or kit acquires its preset first.
 	if (type == OutputType::MIDI_OUT || type == OutputType::CV) {
-		type_changed(old, currentSong->changeOutputType(old, type));
+		track_replaced(currentSong->changeOutputType(old, type));
 		return {};
 	}
 	const storage::PresetRequest request{
@@ -343,7 +326,7 @@ std::expected<void, EditRefusal> change_track_type(project::TrackId track, proje
 }
 
 void complete_track_type(const storage::PresetRequest& request, const storage::AcquireResult& acquired) {
-	type_changed(request.oldInstrument, currentSong->applyChangeOutputType(request.oldInstrument, acquired));
+	track_replaced(currentSong->applyChangeOutputType(request.oldInstrument, acquired));
 }
 
 void open_track_preset_browser(project::TrackId track, project::TrackKind kind) {
@@ -373,7 +356,7 @@ void step_track_preset(project::TrackId track, int8_t offset) {
 	end_track_audition(track);
 	// A MIDI or CV track re-channels its instrument and reads no card; a synth or kit acquires the next preset.
 	if (output->type == OutputType::MIDI_OUT || output->type == OutputType::CV) {
-		preset_stepped(output, currentSong->navigateThroughPresetsForInstrument(output, offset));
+		track_replaced(currentSong->navigateThroughPresetsForInstrument(output, offset));
 		return;
 	}
 	const storage::PresetRequest request{
@@ -389,7 +372,7 @@ void step_track_preset(project::TrackId track, int8_t offset) {
 }
 
 void complete_track_preset(const storage::PresetRequest& request, const storage::AcquireResult& acquired) {
-	preset_stepped(request.oldInstrument, currentSong->applyNavigateThroughPresets(request.oldInstrument, acquired));
+	track_replaced(currentSong->applyNavigateThroughPresets(request.oldInstrument, acquired));
 }
 
 std::expected<void, EditRefusal> convert_track_to_audio(project::TrackId track) {
@@ -437,9 +420,8 @@ std::expected<void, EditRefusal> convert_track_to_audio(project::TrackId track) 
 		new_output = static_cast<AudioOutput*>(new_clip->output);
 		// The new audio track went in at the head of the song's order: one row down keeps the arrangement still.
 		const auto& persistent = currentSong->persistentView;
-		set_arrangement_navigation_keeping_rows(persistent.xScroll[NAVIGATION_ARRANGEMENT],
-		                                        persistent.xZoom[NAVIGATION_ARRANGEMENT],
-		                                        persistent.arrangementYScroll - 1);
+		set_arrangement_navigation(persistent.xScroll[NAVIGATION_ARRANGEMENT], persistent.xZoom[NAVIGATION_ARRANGEMENT],
+		                           persistent.arrangementYScroll - 1);
 	}
 	else {
 		new_output = currentSong->createNewAudioOutput(old_output);
@@ -452,7 +434,6 @@ std::expected<void, EditRefusal> convert_track_to_audio(project::TrackId track) 
 	}
 
 	raise_tracks_changed();
-	arrangerRowOutputReplaced(old_output, *new_output);
 	type_leds_off();
 	view.displayOutputName(new_output);
 	view.setActiveModControllableTimelineCounter(new_clip);
@@ -503,7 +484,6 @@ std::expected<void, EditRefusal> delete_track(project::TrackId track) {
 	currentSong->deleteOrHibernateOutput(output);
 
 	raise_tracks_changed();
-	arrangerTrackDeleted();
 	return {};
 }
 

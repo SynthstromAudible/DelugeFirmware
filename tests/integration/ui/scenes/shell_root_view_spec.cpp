@@ -10,6 +10,7 @@
 #include "gui/ui/load/instrument_load.h"
 #include "support/keyboard_rig.h"
 
+#include "support/arranger_facts.h"
 #include "support/arranger_rig.h"
 #include "support/audio_clip_rig.h"
 #include "support/session_rig.h"
@@ -24,7 +25,6 @@
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_root.h"
-#include "gui/views/arranger_scene_view.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
@@ -1275,15 +1275,15 @@ describe shell_root_view_arranger("gui::ui::ShellRootView over the arranger scen
 		}
 		return any;
 	};
-	/// The sidebar @p ui draws, packed per pad.
+	/// The sidebar @p ui draws, each pad's colour in hex, as the frozen facts hold it.
 	const auto sidebar_of = [](UI& ui) {
 		RGB image[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
 		(void)ui.renderSidebar(0xFFFFFFFFu, image, nullptr);
-		std::vector<uint32_t> pads;
+		std::string pads;
 		for (int32_t y = 0; y < kDisplayHeight; y++) {
 			for (int32_t x = kDisplayWidth; x < kDisplayWidth + kSideBarWidth; x++) {
 				const RGB c = image[y][x];
-				pads.push_back((uint32_t{c.r} << 16) | (uint32_t{c.g} << 8) | c.b);
+				pads += std::format("{:02x}{:02x}{:02x} ", c.r, c.g, c.b);
 			}
 		}
 		return pads;
@@ -1293,26 +1293,26 @@ describe shell_root_view_arranger("gui::ui::ShellRootView over the arranger scen
 		ar::Rig rig;
 		ar::ShimSide side{rig};
 		opened(side);
-		expect(address(getRootUI())).to_equal(address(&arrangerSceneView()));
+		expect(address(getRootUI())).to_equal(address(&arrangerView));
 		expect(stack().depth()).to_equal(size_t{1});
 		expect(stack().top().kind()).to_equal(kArrangerSceneKind);
-		expect(address(shellRuntime().rootHost())).to_equal(address(&arrangerSceneView()));
+		expect(address(shellRuntime().rootHost())).to_equal(address(&arrangerView));
 		expect(deluge::gui::ui::openMenu(nullptr, 0, false, true, false, false)).to_be_true();
 		expect(stack().root()->kind()).to_equal(kArrangerSceneKind);
 		expect(stack().top().kind()).to_equal(menu::kMenuSceneKind);
 		shellHostUI.closeNow();
 		expect(stack().depth()).to_equal(size_t{1});
-		expect(address(getCurrentUI())).to_equal(address(&arrangerSceneView()));
+		expect(address(getCurrentUI())).to_equal(address(&arrangerView));
 	});
 
 	it("mutes from a status pad at the press, and gives a status pad to the menu over it, not the live path", _ {
 		ar::Rig rig;
 		ar::ShimSide side{rig};
 		opened(side);
-		(void)arrangerSceneView().padAction(kDisplayWidth, 1, 64);
+		(void)arrangerView.padAction(kDisplayWidth, 1, 64);
 		expect(muted(1)).to_be_true("muted at the press");
-		(void)arrangerSceneView().padAction(kDisplayWidth, 1, 0);
-		(void)arrangerSceneView().timerCallback();
+		(void)arrangerView.padAction(kDisplayWidth, 1, 0);
+		(void)arrangerView.timerCallback();
 		expect(deluge::gui::ui::openMenu(nullptr, 0, false, true, false, false)).to_be_true();
 		(void)getCurrentUI()->padAction(kDisplayWidth, 1, 64);
 		expect(muted(1)).to_be_true("the menu took the pad");
@@ -1335,11 +1335,11 @@ describe shell_root_view_arranger("gui::ui::ShellRootView over the arranger scen
 		ar::Rig rig;
 		ar::ShimSide side{rig};
 		opened(side);
-		expect(static_cast<int>(arrangerSceneView().getUIModControllableContext()))
+		expect(static_cast<int>(arrangerView.getUIModControllableContext()))
 		    .to_equal(static_cast<int>(UIModControllableContext::SONG));
-		expect(static_cast<const void*>(arrangerSceneView().toClipMinder())).to_equal(static_cast<const void*>(nullptr));
-		expect(static_cast<int>(arrangerSceneView().getUIType())).to_equal(static_cast<int>(UIType::ARRANGER));
-		expect(arrangerSceneView().supportsTriplets()).to_be_false();
+		expect(static_cast<const void*>(arrangerView.toClipMinder())).to_equal(static_cast<const void*>(nullptr));
+		expect(static_cast<int>(arrangerView.getUIType())).to_equal(static_cast<int>(UIType::ARRANGER));
+		expect(arrangerView.supportsTriplets()).to_be_false();
 	});
 
 	it("comes back as the root after the UIs are taken down for a new song, as a boot opens the saved root", _ {
@@ -1349,39 +1349,39 @@ describe shell_root_view_arranger("gui::ui::ShellRootView over the arranger scen
 		shellHostUI.uisTakenDown();
 		expect(stack().depth()).to_equal(size_t{0});
 		rig.reseed(ar::SongKind::ARRANGED);
-		setRootUILowLevel(&arrangerSceneView());
-		expect(arrangerSceneView().opened()).to_be_true();
+		setRootUILowLevel(&arrangerView);
+		expect(arrangerView.opened()).to_be_true();
 		expect(stack().depth()).to_equal(size_t{1});
 		expect(stack().top().kind()).to_equal(kArrangerSceneKind);
-		expect(address(shellRuntime().rootHost())).to_equal(address(&arrangerSceneView()));
+		expect(address(shellRuntime().rootHost())).to_equal(address(&arrangerView));
 		expect(arranger_scene().rows()[1].has_value()).to_be_true("the new song's rows");
 	});
 
-	it("draws the arranger's sidebar under the automation view's arranger context as legacy's view draws it", _ {
+	it("draws the arranger's sidebar under the automation view's arranger context as legacy's view drew it", _ {
 		ar::Rig rig;
 		ar::ShimSide side{rig};
 		opened(side);
 		side.feed(diff::Step::press(ButtonId::Clip, true), diff::kFirstFrameMs + 1);
 		expect(address(getRootUI())).to_equal(address(&automationView));
 		expect(automationView.onArrangerView).to_be_true();
-		arrangerView.repopulateOutputsOnScreen(false);
-		expect(sidebar_of(arrangerSceneView())).to_equal(sidebar_of(arrangerView));
-		// A mute through the mixin's name, then legacy's: each toggles, and each sidebar draws the other's.
-		expect(static_cast<int>(arrangerSceneView().handleStatusPadAction(1, 64, &automationView)))
+		expect(sidebar_of(arrangerView)).to_equal(ar::frozen_fact("automation_sidebar/opened"));
+		// A mute through the mixin's name, and an unmute: each toggles, and the sidebar draws it.
+		expect(static_cast<int>(arrangerView.handleStatusPadAction(1, 64, &automationView)))
 		    .to_equal(static_cast<int>(ActionResult::DEALT_WITH));
-		(void)arrangerSceneView().handleStatusPadAction(1, 0, &automationView);
+		(void)arrangerView.handleStatusPadAction(1, 0, &automationView);
 		expect(muted(1)).to_be_true("muted through the mixin");
-		expect(sidebar_of(arrangerSceneView())).to_equal(sidebar_of(arrangerView));
+		expect(sidebar_of(arrangerView)).to_equal(ar::frozen_fact("automation_sidebar/muted"));
 		(void)arrangerView.handleStatusPadAction(1, 64, &automationView);
-		expect(muted(1)).to_be_false("unmuted through legacy's");
-		expect(sidebar_of(arrangerSceneView())).to_equal(sidebar_of(arrangerView));
+		(void)arrangerView.handleStatusPadAction(1, 0, &automationView);
+		expect(muted(1)).to_be_false("unmuted through the mixin");
+		expect(sidebar_of(arrangerView)).to_equal(ar::frozen_fact("automation_sidebar/unmuted"));
 		// X held there solos, as legacy's X hold does.
 		enterUIMode(UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON);
-		(void)arrangerSceneView().handleStatusPadAction(2, 64, &automationView);
+		(void)arrangerView.handleStatusPadAction(2, 64, &automationView);
 		exitUIMode(UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON);
 		expect(currentSong->getOutputFromIndex(2)->soloingInArrangementMode).to_be_true("soloed under X");
-		expect(sidebar_of(arrangerSceneView())).to_equal(sidebar_of(arrangerView));
-		// An audition pad sounds the kit while held, its names on the screen as legacy's view draws them, and the
+		expect(sidebar_of(arrangerView)).to_equal(ar::frozen_fact("automation_sidebar/soloed"));
+		// An audition pad sounds the kit while held, its names on the screen as legacy's view drew them, and the
 		// automation view's own screen again once let go.
 		const auto screen = [] {
 			doAnyPendingOLEDRendering();
@@ -1389,39 +1389,29 @@ describe shell_root_view_arranger("gui::ui::ShellRootView over the arranger scen
 			return std::vector<uint8_t>(bytes.begin(), bytes.end());
 		};
 		const std::vector<uint8_t> before = screen();
+		expect(ar::fact_hex(before)).to_equal(ar::frozen_fact("automation_names/before"));
 		(void)arrangerView.handleAuditionPadAction(1, 64, &automationView);
-		const std::vector<uint8_t> legacy_names = screen();
-		(void)arrangerView.handleAuditionPadAction(1, 0, &automationView);
-		expect(kit_auditioning()).to_be_false("legacy's let go");
-		expect(screen()).to_equal(before);
-		(void)arrangerSceneView().handleAuditionPadAction(1, 64, &automationView);
 		expect(kit_auditioning()).to_be_true("auditioned");
 		expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION));
-		expect(screen()).to_equal(legacy_names);
+		expect(ar::fact_hex(screen())).to_equal(ar::frozen_fact("automation_names/kit"));
 		expect(screen()).not_().to_equal(before);
-		(void)arrangerSceneView().handleAuditionPadAction(1, 0, &automationView);
+		(void)arrangerView.handleAuditionPadAction(1, 0, &automationView);
 		expect(kit_auditioning()).to_be_false("let go");
 		expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_NONE));
 		expect(screen()).to_equal(before);
-		// A second audition pad while one is held: its track's names, as legacy's view draws them for the new press.
+		// A second audition pad while one is held: its track's names, as legacy's view drew them for the new press.
 		(void)arrangerView.handleAuditionPadAction(1, 64, &automationView);
+		const std::vector<uint8_t> first_names = screen();
 		(void)arrangerView.handleAuditionPadAction(2, 64, &automationView);
-		const std::vector<uint8_t> legacy_second = screen();
+		expect(ar::fact_hex(screen())).to_equal(ar::frozen_fact("automation_names/second"));
+		expect(screen()).not_().to_equal(first_names);
 		(void)arrangerView.handleAuditionPadAction(1, 0, &automationView);
 		(void)arrangerView.handleAuditionPadAction(2, 0, &automationView);
-		expect(screen()).to_equal(before);
-		(void)arrangerSceneView().handleAuditionPadAction(1, 64, &automationView);
-		const std::vector<uint8_t> first_names = screen();
-		(void)arrangerSceneView().handleAuditionPadAction(2, 64, &automationView);
-		expect(screen()).to_equal(legacy_second);
-		expect(screen()).not_().to_equal(first_names);
-		(void)arrangerSceneView().handleAuditionPadAction(1, 0, &automationView);
-		(void)arrangerSceneView().handleAuditionPadAction(2, 0, &automationView);
 		expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_NONE));
 		side.feed(diff::Step::press(ButtonId::Clip, false), diff::kFirstFrameMs + 2);
 	});
 
-	it("follows and sends the tick squares under the automation view's arranger context as legacy's view does", _ {
+	it("follows and sends the tick squares under the automation view's arranger context as legacy's view did", _ {
 		ar::Rig rig;
 		ar::ShimSide side{rig};
 		opened(side, true);
@@ -1429,25 +1419,20 @@ describe shell_root_view_arranger("gui::ui::ShellRootView over the arranger scen
 		side.feed(diff::Step::press(ButtonId::Clip, true), diff::kFirstFrameMs + 1);
 		expect(address(getRootUI())).to_equal(address(&automationView));
 		ar::Rig::run_ticks_until(AudioEngine::audioSampleTimer + 44 * 700);
-		arrangerView.repopulateOutputsOnScreen(false);
-		// Legacy's routine, then the mixin's, each from no squares sent.
-		const auto ticks_after = [](UI& ui) {
-			std::ranges::fill(PadLEDs::slowFlashSquares, 255);
-			std::ranges::fill(PadLEDs::slowFlashColours, 0);
-			arrangerView.mustRedrawTickSquares = true;
-			ui.graphicsRoutine();
-			return ar::ticks_digest();
-		};
-		const std::string legacy = ticks_after(arrangerView);
-		expect(ticks_after(arrangerSceneView())).to_equal(legacy);
+		// The mixin's routine, from no squares sent.
+		std::ranges::fill(PadLEDs::slowFlashSquares, 255);
+		std::ranges::fill(PadLEDs::slowFlashColours, 0);
+		arrangerView.graphicsRoutine();
+		const std::string legacy = ar::frozen_fact("automation_ticks/legacy");
+		expect(ar::ticks_digest()).to_equal(legacy);
 		expect(legacy).not_().to_equal(std::string{"ticks=255/0 255/0 255/0 255/0 255/0 255/0 255/0 255/0"});
 		// The arranged song's length and widest zoom, as the automation view's arranger context asks them.
-		expect(arrangerSceneView().getMaxLength()).to_equal(uint32_t{4992});
-		expect(arrangerSceneView().getMaxZoom()).to_equal(uint32_t{768});
+		expect(arrangerView.getMaxLength()).to_equal(uint32_t{4992});
+		expect(arrangerView.getMaxZoom()).to_equal(uint32_t{768});
 		side.feed(diff::Step::press(ButtonId::Clip, false), diff::kFirstFrameMs + 2);
 	});
 
-	it("follows under the automation view's arranger context only in the modes legacy's view follows in", _ {
+	it("follows under the automation view's arranger context only in the modes legacy's view followed in", _ {
 		ar::Rig rig;
 		ar::ShimSide side{rig};
 		opened(side, true);
@@ -1469,87 +1454,72 @@ describe shell_root_view_arranger("gui::ui::ShellRootView over the arranger scen
 		enterUIMode(UI_MODE_NOTES_PRESSED);
 		const int32_t held_scroll = persistent.xScroll[NAVIGATION_ARRANGEMENT];
 		squares_on(3);
-		arrangerSceneView().graphicsRoutine();
+		arrangerView.graphicsRoutine();
 		expect(persistent.xScroll[NAVIGATION_ARRANGEMENT]).to_equal(held_scroll);
 		// Let go, it follows.
 		exitUIMode(UI_MODE_NOTES_PRESSED);
-		arrangerSceneView().graphicsRoutine();
+		arrangerView.graphicsRoutine();
 		expect(persistent.xScroll[NAVIGATION_ARRANGEMENT]).not_().to_equal(held_scroll);
 		side.feed(diff::Step::press(ButtonId::Clip, false), diff::kFirstFrameMs + 4);
 	});
 
-	it("takes no sidebar press under the automation view's arranger context in a mode legacy's view takes none in, and "
+	it("takes no sidebar press under the automation view's arranger context in a mode legacy's view took none in, and "
 	   "learns from an audition pad under MIDI learn", _ {
 		ar::Rig rig;
 		ar::ShimSide side{rig};
 		opened(side);
 		side.feed(diff::Step::press(ButtonId::Clip, true), diff::kFirstFrameMs + 1);
 		expect(address(getRootUI())).to_equal(address(&automationView));
-		arrangerView.repopulateOutputsOnScreen(false);
-		// An automation pad held (the automation editor's mode for it): neither legacy's view nor the mixin mutes or
-		// auditions.
+		// An automation pad held (the automation editor's mode for it): the mixin neither mutes nor auditions.
 		enterUIMode(UI_MODE_NOTES_PRESSED);
 		const uint32_t held_mode = currentUIMode;
-		for (const bool through_legacy : {true, false}) {
-			const std::string by = through_legacy ? "legacy's view" : "the mixin";
-			(void)(through_legacy ? arrangerView.handleStatusPadAction(1, 64, &automationView)
-			                      : arrangerSceneView().handleStatusPadAction(1, 64, &automationView));
-			expect(muted(1)).to_be_false("no mute through " + by);
-			(void)(through_legacy ? arrangerView.handleAuditionPadAction(1, 64, &automationView)
-			                      : arrangerSceneView().handleAuditionPadAction(1, 64, &automationView));
-			expect(kit_auditioning()).to_be_false("no audition through " + by);
-			(void)(through_legacy ? arrangerView.handleAuditionPadAction(1, 0, &automationView)
-			                      : arrangerSceneView().handleAuditionPadAction(1, 0, &automationView));
-			expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(held_mode));
-		}
+		(void)arrangerView.handleStatusPadAction(1, 64, &automationView);
+		expect(muted(1)).to_be_false("no mute");
+		(void)arrangerView.handleAuditionPadAction(1, 64, &automationView);
+		expect(kit_auditioning()).to_be_false("no audition");
+		(void)arrangerView.handleAuditionPadAction(1, 0, &automationView);
+		expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(held_mode));
 		exitUIMode(UI_MODE_NOTES_PRESSED);
 		// MIDI learn: the synth's audition pad is a learn press of its input, not an audition.
 		currentUIMode = UI_MODE_NONE;
 		view.startMIDILearn();
-		(void)arrangerSceneView().handleAuditionPadAction(0, 64, &automationView);
+		(void)arrangerView.handleAuditionPadAction(0, 64, &automationView);
 		expect(static_cast<int>(view.thingPressedForMidiLearn)).to_equal(static_cast<int>(MidiLearn::INSTRUMENT_INPUT));
 		expect(static_cast<const void*>(view.instrumentPressedForMIDILearn))
 		    .to_equal(static_cast<const void*>(currentSong->getOutputFromIndex(0)));
-		(void)arrangerSceneView().handleAuditionPadAction(0, 0, &automationView);
+		(void)arrangerView.handleAuditionPadAction(0, 0, &automationView);
 		expect(static_cast<int>(view.thingPressedForMidiLearn)).to_equal(static_cast<int>(MidiLearn::NONE));
 		view.endMIDILearn();
 		side.feed(diff::Step::press(ButtonId::Clip, false), diff::kFirstFrameMs + 4);
 	});
 
 	it("takes no status press on the auditioned row's own pad under the automation view's arranger context, as "
-	   "legacy's view takes none, and mutes another row's", _ {
+	   "legacy's view took none, and mutes another row's", _ {
 		ar::Rig rig;
 		ar::ShimSide side{rig};
 		opened(side);
 		side.feed(diff::Step::press(ButtonId::Clip, true), diff::kFirstFrameMs + 1);
 		expect(address(getRootUI())).to_equal(address(&automationView));
-		arrangerView.repopulateOutputsOnScreen(false);
-		for (const bool through_legacy : {true, false}) {
-			const std::string by = through_legacy ? "legacy's view" : "the mixin";
-			const auto audition = [&](int32_t y, int32_t velocity) {
-				(void)(through_legacy ? arrangerView.handleAuditionPadAction(y, velocity, &automationView)
-				                      : arrangerSceneView().handleAuditionPadAction(y, velocity, &automationView));
-			};
-			const auto status = [&](int32_t y, int32_t velocity) {
-				(void)(through_legacy ? arrangerView.handleStatusPadAction(y, velocity, &automationView)
-				                      : arrangerSceneView().handleStatusPadAction(y, velocity, &automationView));
-			};
-			audition(1, 64);
-			expect(static_cast<int>(currentUIMode))
-			    .to_equal(static_cast<int>(UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION));
-			status(1, 64);
-			status(1, 0);
-			expect(muted(1)).to_be_false("the auditioned row's own status pad does nothing through " + by);
-			expect(kit_auditioning()).to_be_true("still auditioned through " + by);
-			status(2, 64);
-			status(2, 0);
-			expect(muted(2)).to_be_true("another row's status pad mutes through " + by);
-			status(2, 64);
-			status(2, 0);
-			expect(muted(2)).to_be_false("and unmutes through " + by);
-			audition(1, 0);
-			expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_NONE));
-		}
+		const auto audition = [](int32_t y, int32_t velocity) {
+			(void)arrangerView.handleAuditionPadAction(y, velocity, &automationView);
+		};
+		const auto status = [](int32_t y, int32_t velocity) {
+			(void)arrangerView.handleStatusPadAction(y, velocity, &automationView);
+		};
+		audition(1, 64);
+		expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION));
+		status(1, 64);
+		status(1, 0);
+		expect(muted(1)).to_be_false("the auditioned row's own status pad does nothing");
+		expect(kit_auditioning()).to_be_true("still auditioned");
+		status(2, 64);
+		status(2, 0);
+		expect(muted(2)).to_be_true("another row's status pad mutes");
+		status(2, 64);
+		status(2, 0);
+		expect(muted(2)).to_be_false("and unmutes");
+		audition(1, 0);
+		expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_NONE));
 		side.feed(diff::Step::press(ButtonId::Clip, false), diff::kFirstFrameMs + 2);
 	});
 });

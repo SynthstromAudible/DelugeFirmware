@@ -175,9 +175,7 @@ void changeRootUI(UI* newUI) {
 	uiNavigationHierarchy[0] = newUI;
 	numUIsOpen = 1;
 
-	if (currentUIMode != UI_MODE_HOLDING_ARRANGEMENT_ROW) {
-		uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
-	}
+	uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
 	PadLEDs::reassessGreyout();
 	newUI->opened(); // These all can't fail, I guess.
 

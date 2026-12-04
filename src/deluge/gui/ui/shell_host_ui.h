@@ -94,11 +94,9 @@ namespace deluge::gui::ui {
 ///
 /// `TimerName::UI_SPECIFIC` is the timer, dispatched to `getCurrentUI()` by
 /// `UITimerManager::routine` (`gui/ui_timer_manager.cpp`). Legacy clears it out from under
-/// its owner at four places -- `changeUIAtLevel` (`gui/ui/ui.cpp`), `changeRootUI` (the only conditional one: it clears
-/// only while `currentUIMode != UI_MODE_HOLDING_ARRANGEMENT_ROW`), `closeUI` and `openUI` -- all of them *before* the
-/// `opened()`/`focusRegained()` that follows, so arming from those two hooks is safe and is the only thing that makes
-/// the guest survive a UI opening and closing over it. The guest arms unconditionally, so the one conditional clear
-/// costs it nothing; it is named because a reader counting clears would otherwise miscount.
+/// its owner at four places -- `changeUIAtLevel` (`gui/ui/ui.cpp`), `changeRootUI`, `closeUI` and `openUI` -- all of
+/// them *before* the `opened()`/`focusRegained()` that follows, so arming from those two hooks is safe and is the only
+/// thing that makes the guest survive a UI opening and closing over it.
 ///
 /// @par The timer's conversion and floor
 ///

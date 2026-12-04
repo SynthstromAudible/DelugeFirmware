@@ -178,7 +178,7 @@ void sessionFlashPlayRoutine() {
 }
 
 void sessionDisplayPotentialTempoChange(UI* ui) {
-	if (currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW || (hostedIsRoot() && session_scene().held_clip())) {
+	if (hostedIsRoot() && session_scene().held_clip()) {
 		return;
 	}
 	if (getCurrentUI() != ui || deluge::hid::display::OLED::isPermanentPopupPresent()) {

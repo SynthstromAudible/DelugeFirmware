@@ -1,6 +1,6 @@
 /// @file
-/// @brief The host's `ArrangementScroll`: the song's arrangement navigation and follow mode written as the arranger's
-///        own scroll and CROSS_SCREEN arms write them, which call the same functions, so each write has one copy.
+/// @brief The host's `ArrangementScroll`: the song's arrangement navigation and follow mode, written through the same
+///        functions by every writer, so each write has one copy.
 
 #include "gui/ui/shell_host/shell_host.h"
 
@@ -31,17 +31,6 @@ public:
 } // namespace
 
 void set_arrangement_navigation(int32_t x_scroll, uint32_t x_zoom, int32_t y_scroll) {
-	if (currentSong == nullptr) {
-		return;
-	}
-	const bool rows_move = currentSong->persistentView.arrangementYScroll != y_scroll;
-	set_arrangement_navigation_keeping_rows(x_scroll, x_zoom, y_scroll);
-	if (rows_move) {
-		arrangerRowsScrolled(); // the arranger's rows follow; its caller repaints
-	}
-}
-
-void set_arrangement_navigation_keeping_rows(int32_t x_scroll, uint32_t x_zoom, int32_t y_scroll) {
 	if (currentSong == nullptr) {
 		return;
 	}

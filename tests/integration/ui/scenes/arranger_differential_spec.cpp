@@ -1,14 +1,16 @@
 /// @file
-/// @brief The live legacy arranger against its frozen frames, case by case through the differential driver, and the
-///        scene's side of each case, pending until the task that ports its ledger row.
+/// @brief The arranger, its scene hosted as the root, against legacy's frozen frames, case by case through the
+///        differential driver; a case whose quirk the scene does not share is pending.
 ///
 /// Each case names its group (the eight `a02-arranger-*` parity scripts, a fixed quirk's driver, a seeded walk), the
 /// completeness-ledger row it pins (the ledger is kept beside the branch, not in the tree) and the song it plays on,
 /// and runs with the song stopped and again playing from the arrangement's start. The frozen frames
 /// (`tests/golden/ui/arranger_oracle/`) carry each step's pads, OLED and popups, and as the model the arrangement, the
-/// arranger's interaction memory, the view, the tick squares and the LEDs. A case with no file yet is recorded from
-/// the live view when `ARRANGER_ORACLE_OUT` names a directory; with it unset the spec only compares.
+/// arranger's interaction memory, the view, the tick squares and the LEDs. What legacy answered outside the frames (a
+/// transition's state, the transport's flags tick by tick, a stem export's screen) is in the frozen facts beside them
+/// (`support/arranger_facts.h`).
 
+#include "support/arranger_facts.h"
 #include "support/arranger_rig.h"
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
@@ -16,6 +18,7 @@
 
 #include "gui/views/arranger_root.h"
 #include "gui/waveform/waveform_renderer.h"
+#include "hid/display/oled.h"
 #include "hid/led/pad_leds.h"
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
@@ -33,7 +36,6 @@
 #include <expected>
 #include <filesystem>
 #include <format>
-#include <fstream>
 #include <iterator>
 #include <optional>
 #include <span>
@@ -115,9 +117,6 @@ struct LedgerCase {
 	/// The steps the scene is compared over, when a quirk the scene does not share sends it another way at the next:
 	/// the frozen frames past it are legacy's alone.
 	std::optional<size_t> until{};
-	/// What the scene's side leaves out besides the case's own mask: what another view draws from legacy's arranger
-	/// while it is open over the scene's.
-	std::optional<diff::Mask> scene_mask{};
 };
 
 /// @brief Builds a case's steps as a parity script writes them.
@@ -182,19 +181,6 @@ void synth_on_automation() {
 diff::Mask guest_keys() {
 	diff::Mask m;
 	for (size_t x = 0; x < diff::Mask::kColumns; ++x) {
-		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
-			m.mask_pad(x, y, 0);
-		}
-	}
-	return m;
-}
-
-/// @brief The arranger's sidebar as the automation view's arranger context draws it over the scene's view: from
-///        legacy's view, not the scene, until the arranger's name is the scene's root view. Both sidebar columns are
-///        left out on the scene's side.
-diff::Mask borrowed_sidebar() {
-	diff::Mask m;
-	for (size_t x = 16; x < diff::Mask::kColumns; ++x) {
 		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
 			m.mask_pad(x, y, 0);
 		}
@@ -590,7 +576,6 @@ std::vector<LedgerCase> cases() {
 	add("session_clip_held_to_arranger", G::TRANSITIONS, 55,
 	    Steps{}.tap(H::Session).wait(400).down(0, 1).tap(H::Session).wait(400).up(0, 1).wait(300));
 	add("clip_automation_and_back", G::TRANSITIONS, 57, Steps{}.tap(H::Clip).wait(300).tap(H::Session).wait(300));
-	out.back().scene_mask = borrowed_sidebar();
 	add("keyboard_performance_and_back", G::TRANSITIONS, 68,
 	    Steps{}.tap(H::Keyboard).wait(300).tap(H::Keyboard).wait(300));
 
@@ -717,7 +702,7 @@ std::vector<LedgerCase> cases() {
 ///        encoder too), and waits past a hold's timers, but no gesture that
 ///        starts a card job (a stem export, an output recording). Every pad and button pressed is let go later in the
 ///        walk or at its end. A step that leaves the arranger is followed by the arranger reopened
-///        (`ar::LegacySide::stay_in_arranger`), so the walk stays on the view it walks; the transitions have their
+///        (`ar::ShimSide::stay_in_arranger`), so the walk stays on the view it walks; the transitions have their
 ///        own cases.
 std::vector<diff::Step> walk(uint32_t seed, size_t length, bool knobs) {
 	uint32_t state = seed * 2654435761u + 1;
@@ -856,16 +841,8 @@ std::string playback_state() {
 ///        current clip, the clip it was entered from (`lastClipInstanceEnteredStartPos`), the clip's and the
 ///        arrangement's scroll and zoom and the rows, an instance held, and the animation under way with its origin
 ///        row and column and its width (an audio clip's row too).
-std::string transition_state(const UI* scene_root) {
-	// On the scene's side legacy's view reads `L`: a way back that lands on it differs from legacy's.
-	const auto letter = [&](const UI* ui) {
-		if (scene_root != nullptr && ui == &arrangerView) {
-			return 'L';
-		}
-		return ui != nullptr && (ui == scene_root || (scene_root == nullptr && ui == &arrangerView))
-		           ? 'a'
-		           : deluge::ui::test::note_edit::ui_letter(ui);
-	};
+std::string transition_state() {
+	const auto letter = [](const UI* ui) { return deluge::ui::test::note_edit::ui_letter(ui); };
 	const auto& persistent = currentSong->persistentView;
 	const Clip* const clip = currentSong->getCurrentClip();
 	uint32_t animation = 0;
@@ -1119,7 +1096,7 @@ std::vector<diff::Frame> qa2_walk(const std::vector<diff::Step>& steps, std::vec
 }
 
 /// @brief Set @p side up for @p lc's run.
-void configure(ar::RootSide& side, const LedgerCase& lc, bool playing) {
+void configure(ar::ShimSide& side, const LedgerCase& lc, bool playing) {
 	side.song = lc.song;
 	side.playing = playing;
 	side.prepare = lc.prepare;
@@ -1141,48 +1118,8 @@ void write_presets_once() {
 } // namespace
 
 // clang-format off
-describe arranger_differential("scenes/arranger: the live ArrangerView against its frozen frames", $ {
+describe arranger_differential("scenes/arranger: the arranger against legacy's frozen frames", $ {
 	write_presets_once();
-
-	it("records the live view's frames for every case with no file yet, when asked to", _ {
-		const char* const out = std::getenv("ARRANGER_ORACLE_OUT");
-		if (out == nullptr || *out == '\0') {
-			return; // `ARRANGER_ORACLE_OUT=<dir>` writes the files
-		}
-		ar::Rig rig;
-		ar::LegacySide live{rig};
-		for (const bool playing : {false, true}) {
-			for (const LedgerCase& lc : all_cases()) {
-				if (lc.playing_only && !playing) {
-					continue;
-				}
-				const diff::Case c{.name = run_name(lc.c.name, playing), .steps = lc.c.steps};
-				const std::filesystem::path path = std::filesystem::path{out} / diff::frozen_file_name(c.name);
-				if (std::filesystem::exists(path)) {
-					continue;
-				}
-				configure(live, lc, playing);
-				const std::vector<diff::Frame> frames = diff::record(c, live);
-				expect(stemExport.processStarted).to_be_false(c.name + " leaves no stem export running");
-				expect(std::format("{} leaves the recording source at {}", c.name,
-				                   static_cast<int32_t>(AudioEngine::foregroundRecordingSource())))
-				    .to_equal(std::format("{} leaves the recording source at {}", c.name,
-				                          static_cast<int32_t>(AudioInputChannel::NONE)));
-				const std::string text = diff::frozen_encode(frames);
-				std::ofstream{path} << text;
-				// Read back as the comparison reads it: every frame decodes to what was recorded.
-				const std::optional<std::vector<diff::Frame>> read = diff::frozen_decode(text);
-				expect(read.has_value()).to_be_true(c.name + " decodes");
-				if (read) {
-					expect(read->size()).to_equal(frames.size());
-					for (size_t i = 0; i < std::min(read->size(), frames.size()); ++i) {
-						expect(diff::first_difference((*read)[i], frames[i], {}).empty())
-						    .to_be_true(std::format("{} frame {} decodes as recorded", c.name, i));
-					}
-				}
-			}
-		}
-	});
 
 	it("holds the frozen frames for every case, one frame before the steps and one after each", _ {
 		for (const bool playing : {false, true}) {
@@ -1200,27 +1137,7 @@ describe arranger_differential("scenes/arranger: the live ArrangerView against i
 		}
 	});
 
-	it("agrees with the frozen frames on every case, live, stopped and playing", _ {
-		ar::Rig rig;
-		ar::LegacySide live{rig};
-		for (const bool playing : {false, true}) {
-			for (const LedgerCase& lc : all_cases()) {
-				if (lc.playing_only && !playing) {
-					continue;
-				}
-				const diff::Case c{.name = run_name(lc.c.name, playing), .steps = lc.c.steps, .mask = lc.c.mask};
-				const std::optional<std::vector<diff::Frame>> frames = frozen(c.name);
-				if (!frames) {
-					continue; // reported by the example before
-				}
-				configure(live, lc, playing);
-				diff::FrozenSide oracle{*frames};
-				expect(diff::report(c, diff::run(c, oracle, live))).to_equal(std::string{});
-			}
-		}
-	});
-
-	it("agrees with the scene on every case its task has ported", _ {
+	it("agrees with the frozen frames on every case the scene shares legacy's answer in, stopped and playing", _ {
 		ar::Rig rig;
 		ar::ShimSide scene{rig};
 		for (const bool playing : {false, true}) {
@@ -1245,9 +1162,6 @@ describe arranger_differential("scenes/arranger: the live ArrangerView against i
 				configure(scene, lc, playing);
 				std::vector<diff::Frame> want = lc.group == Group::WALK ? qa2_walk(lc.c.steps, *expected) : *expected;
 				diff::Case compared = c;
-				if (lc.scene_mask) {
-					compared.mask.pads |= lc.scene_mask->pads;
-				}
 				if (lc.until && *lc.until < compared.steps.size()) {
 					compared.steps.resize(*lc.until);
 					want.resize(*lc.until + 1);
@@ -1268,30 +1182,27 @@ describe arranger_differential("scenes/arranger: the live ArrangerView against i
 		}
 	});
 
-	it("refuses a MIDI undo while an instance is held, on legacy's view and the scene's, and takes one once let go", _ {
+	it("refuses a MIDI undo while an instance is held, and takes one once let go", _ {
 		ar::Rig rig;
-		ar::LegacySide legacy{rig};
-		ar::ShimSide scene{rig};
-		for (ar::RootSide* side : {static_cast<ar::RootSide*>(&legacy), static_cast<ar::RootSide*>(&scene)}) {
-			side->enter();
-			uint32_t at = diff::kFirstFrameMs;
-			for (const diff::Step& step : Steps{}.pad(6, 1).pad(3, 1).wait_down(6, 1, 600).s) {
-				side->feed(step, ++at);
-			}
-			(void)side->frame(at += 600);
-			const size_t made = ar::instances(1).size();
-			const int32_t steps = ar::undo_depth();
-			pendingGlobalMIDICommand = GlobalMIDICommand::UNDO;
-			playbackHandler.slowRoutine();
-			(void)side->frame(++at);
-			expect(ar::instances(1).size()).to_equal(made);
-			expect(ar::undo_depth()).to_equal(steps);
-			side->feed(diff::Step::pad(6, 1, false), ++at);
-			pendingGlobalMIDICommand = GlobalMIDICommand::UNDO;
-			playbackHandler.slowRoutine();
-			(void)side->frame(++at);
-			expect(ar::undo_depth()).to_equal(steps - 1);
+		ar::ShimSide side{rig};
+		side.enter();
+		uint32_t at = diff::kFirstFrameMs;
+		for (const diff::Step& step : Steps{}.pad(6, 1).pad(3, 1).wait_down(6, 1, 600).s) {
+			side.feed(step, ++at);
 		}
+		(void)side.frame(at += 600);
+		const size_t made = ar::instances(1).size();
+		const int32_t steps = ar::undo_depth();
+		pendingGlobalMIDICommand = GlobalMIDICommand::UNDO;
+		playbackHandler.slowRoutine();
+		(void)side.frame(++at);
+		expect(ar::instances(1).size()).to_equal(made);
+		expect(ar::undo_depth()).to_equal(steps);
+		side.feed(diff::Step::pad(6, 1, false), ++at);
+		pendingGlobalMIDICommand = GlobalMIDICommand::UNDO;
+		playbackHandler.slowRoutine();
+		(void)side.frame(++at);
+		expect(ar::undo_depth()).to_equal(steps - 1);
 	});
 
 	it("lands a status pad's mute at the press, before the shell ticks, and leaves a main pad's instance to the tick", _ {
@@ -1303,16 +1214,15 @@ describe arranger_differential("scenes/arranger: the live ArrangerView against i
 		(void)matrixDriver.padAction(kStatus, 1, 0);
 		(void)matrixDriver.padAction(5, 1, 64);
 		expect(ar::instances(1).size()).to_equal(size_t{1});
-		(void)ar::scene_root().timerCallback();
+		(void)arrangerView.timerCallback();
 		expect(ar::instances(1).size()).to_equal(size_t{2});
 		(void)matrixDriver.padAction(5, 1, 0);
-		(void)ar::scene_root().timerCallback();
+		(void)arrangerView.timerCallback();
 	});
 
-	it("mutes, solos and arms on the same tick as legacy while the arrangement plays, frame by frame", _ {
+	it("mutes, solos and arms on the tick legacy's view did while the arrangement plays, frame by frame", _ {
 		ar::Rig rig;
-		ar::LegacySide legacy{rig};
-		ar::ShimSide scene{rig};
+		ar::ShimSide side{rig};
 		const std::vector<diff::Step> steps = Steps{}
 		                                          .pad(kStatus, 1)
 		                                          .hold(ButtonId::XEnc)
@@ -1328,28 +1238,28 @@ describe arranger_differential("scenes/arranger: the live ArrangerView against i
 		                                          .release(ButtonId::Record)
 		                                          .pad(kStatus, 1)
 		                                          .s;
-		std::array<std::vector<std::string>, 2> seen;
-		for (size_t i = 0; i < seen.size(); ++i) {
-			ar::RootSide& side = i == 0 ? static_cast<ar::RootSide&>(legacy) : static_cast<ar::RootSide&>(scene);
-			side.song = ar::SongKind::ARRANGED;
-			side.playing = true;
-			side.enter();
-			uint32_t at = diff::kFirstFrameMs;
-			for (const diff::Step& step : steps) {
-				side.feed(step, ++at);
-				seen[i].push_back("input: " + playback_state());
-				for (int frame = 0; frame < 3; ++frame) {
-					(void)side.frame(at += 10);
-					seen[i].push_back("frame: " + playback_state());
-				}
-				at += step.wait_ms;
+		std::vector<std::string> seen;
+		side.song = ar::SongKind::ARRANGED;
+		side.playing = true;
+		side.enter();
+		uint32_t at = diff::kFirstFrameMs;
+		for (const diff::Step& step : steps) {
+			side.feed(step, ++at);
+			seen.push_back("input: " + playback_state());
+			for (int frame = 0; frame < 3; ++frame) {
+				(void)side.frame(at += 10);
+				seen.push_back("frame: " + playback_state());
 			}
+			at += step.wait_ms;
 		}
-		expect(seen[1]).to_equal(seen[0]);
-		expect(seen[0].front()).not_().to_equal(seen[0].back());
+		const std::vector<std::string> legacy = ar::frozen_fact_list("mute_solo_arm");
+		expect(legacy.size()).to_equal(seen.size());
+		expect(seen).to_equal(legacy);
+		expect(legacy.front()).not_().to_equal(legacy.back());
 	});
 
-	it("leaves each transition out of the arranger and back as legacy leaves it, input by input and frame by frame", _ {
+	it("leaves each transition out of the arranger and back as legacy's view left it, input by input and frame by "
+	   "frame", _ {
 		// Into each clip kind from a session clip's, an arrangement-only and an empty instance, entered scrolled and
 		// zoomed; the session, the automation view's arranger context and the performance view and back; the session
 		// with an instance held, in both layouts; an undo of a time edit, which slides the arrangement back.
@@ -1378,8 +1288,7 @@ describe arranger_differential("scenes/arranger: the live ArrangerView against i
 		    "zoom_undo",
 		});
 		ar::Rig rig;
-		ar::LegacySide legacy{rig};
-		ar::ShimSide scene{rig};
+		ar::ShimSide side{rig};
 		const std::vector<LedgerCase> every = cases();
 		for (const std::string_view name : kTransitions) {
 			const auto found = std::ranges::find(every, name, [](const LedgerCase& lc) { return std::string_view{lc.c.name}; });
@@ -1388,29 +1297,29 @@ describe arranger_differential("scenes/arranger: the live ArrangerView against i
 				continue;
 			}
 			for (const bool playing : {false, true}) {
-				std::array<std::vector<std::string>, 2> seen;
-				for (size_t i = 0; i < seen.size(); ++i) {
-					ar::RootSide& side = i == 0 ? static_cast<ar::RootSide&>(legacy) : static_cast<ar::RootSide&>(scene);
-					configure(side, *found, playing);
-					const UI* const root = i == 0 ? nullptr : &ar::scene_root();
-					// The animation's set-up as a fresh start leaves it, not as the last run left it.
-					PadLEDs::explodeAnimationYOriginBig = 0;
-					PadLEDs::explodeAnimationXStartBig = 0;
-					PadLEDs::explodeAnimationXWidthBig = 0;
-					PadLEDs::explodeAnimationDirection = 0;
-					waveformRenderer.collapseAnimationToWhichRow = 0;
-					side.enter();
-					uint32_t at = diff::kFirstFrameMs;
-					(void)side.frame(at);
-					seen[i].push_back("start: " + transition_state(root));
-					for (const diff::Step& step : found->c.steps) {
-						side.feed(step, ++at);
-						seen[i].push_back("input: " + transition_state(root));
-						(void)side.frame(at += step.wait_ms);
-						seen[i].push_back("frame: " + transition_state(root));
-					}
+				std::vector<std::string> seen;
+				configure(side, *found, playing);
+				// The animation's set-up as a fresh start leaves it, not as the last run left it.
+				PadLEDs::explodeAnimationYOriginBig = 0;
+				PadLEDs::explodeAnimationXStartBig = 0;
+				PadLEDs::explodeAnimationXWidthBig = 0;
+				PadLEDs::explodeAnimationDirection = 0;
+				waveformRenderer.collapseAnimationToWhichRow = 0;
+				side.enter();
+				uint32_t at = diff::kFirstFrameMs;
+				(void)side.frame(at);
+				seen.push_back("start: " + transition_state());
+				for (const diff::Step& step : found->c.steps) {
+					side.feed(step, ++at);
+					seen.push_back("input: " + transition_state());
+					(void)side.frame(at += step.wait_ms);
+					seen.push_back("frame: " + transition_state());
 				}
-				expect(seen[1]).to_equal(seen[0]);
+				const std::vector<std::string> legacy =
+				    ar::frozen_fact_list(std::format("transitions/{} ({})", name, playing ? "playing" : "stopped"));
+				expect(legacy.empty() ? std::string{name} + " has no frozen states" : std::string{})
+				    .to_equal(std::string{});
+				expect(seen).to_equal(legacy);
 			}
 		}
 	});
@@ -1435,7 +1344,7 @@ describe arranger_differential("scenes/arranger: the live ArrangerView against i
 		expect("held: " + auditioning()).to_equal(std::string{"held: true"});
 		// Left with the pad still down, as a song load or another root opened from outside the view leaves it.
 		changeRootUI(&sessionView);
-		ar::RootSide::drain();
+		ar::ShimSide::drain();
 		expect("left: " + auditioning()).to_equal(std::string{"left: false"});
 	});
 
@@ -1523,9 +1432,59 @@ describe arranger_differential("scenes/arranger: the live ArrangerView against i
 		expect("held: " + auditioning()).to_equal(std::string{"held: true"});
 		// Not the view's LEAVE (a song load, say): nothing carries the hold, so the view's exit ends it.
 		changeRootUI(&sessionView);
-		ar::RootSide::drain();
+		ar::ShimSide::drain();
 		expect("left: " + auditioning()).to_equal(std::string{"left: false"});
 		expect(arranger.held_track().has_value()).to_equal(false);
+	});
+
+	it("lands a track made from an empty row's audition pad under the automation view's arranger context: held, its "
+	   "names shown, while its pad is down, and not held once let go before it landed", _ {
+		ar::Rig rig;
+		ar::ShimSide side{rig};
+		side.song = ar::SongKind::ARRANGED;
+		side.settle = true;
+		side.enter();
+		uint32_t at = diff::kFirstFrameMs;
+		(void)side.frame(at);
+		const auto& arranger = deluge::ui::scenes::arranger::arranger_scene();
+		for (const bool let_go_first : {false, true}) {
+			side.feed(diff::Step::press(ButtonId::Clip, true), ++at);
+			side.feed(diff::Step::press(ButtonId::Clip, false), ++at);
+			expect(static_cast<int>(getRootUI()->getUIType())).to_equal(static_cast<int>(UIType::AUTOMATION));
+			expect(automationView.onArrangerView).to_be_true("the arranger context");
+			const int32_t tracks = currentSong->getNumOutputs();
+			const auto screen = [] {
+				doAnyPendingOLEDRendering();
+				const auto bytes = deluge::hid::display::OLED::main.bytes();
+				return std::vector<uint8_t>(bytes.begin(), bytes.end());
+			};
+			const std::vector<uint8_t> before = screen();
+			// The row past the last track: a new track at the song's end.
+			const int32_t row = tracks - currentSong->persistentView.arrangementYScroll;
+			(void)arrangerView.handleAuditionPadAction(row, 64, &automationView);
+			if (let_go_first) {
+				(void)arrangerView.handleAuditionPadAction(row, 0, &automationView);
+			}
+			expect(arranger.held_track().has_value()).to_be_false("nothing held before it lands");
+			ar::settle_loads();
+			expect(currentSong->getNumOutputs()).to_equal(tracks + 1);
+			const std::string held = arranger.held_track() ? std::format("held t{}", std::to_underlying(arranger.held_track()->track))
+			                                               : std::string{"not held"};
+			expect(held).to_equal(let_go_first ? std::string{"not held"}
+			                                   : std::format("held t{}", std::to_underlying(ar::track(tracks))));
+			expect(static_cast<int>(currentUIMode))
+			    .to_equal(static_cast<int>(let_go_first ? UI_MODE_NONE : UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION));
+			expect(screen() != before).to_equal(!let_go_first);
+			if (!let_go_first) {
+				(void)arrangerView.handleAuditionPadAction(row, 0, &automationView);
+				expect(arranger.held_track().has_value()).to_be_false("let go");
+				expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_NONE));
+				expect(screen()).to_equal(before);
+			}
+			side.feed(diff::Step::press(ButtonId::Session, true), ++at);
+			side.feed(diff::Step::press(ButtonId::Session, false), ++at);
+			ar::ShimSide::back_to_arranger(arrangerView);
+		}
 	});
 
 	it("draws the render a UI's closing brings after a track changed under that UI", _ {
@@ -1540,70 +1499,54 @@ describe arranger_differential("scenes/arranger: the live ArrangerView against i
 		// it, asking for a render of its own, which the UI over it takes.
 		expect(deluge::gui::shell_host::track_edits().convert_track_to_audio(ar::track(2)).has_value()).to_be_true();
 		arranger.on_model_changed({});
-		// The UI closes: the view's input is back, and the render its closing brings is legacy's own.
+		// The UI closes: the view's input is back, and the render its closing brings is the root's own.
 		arranger.on_resume();
 		(void)arranger.whole_screen_rendered();
 		expect(arranger.take_song_screen_rendered()).to_be_true();
 	});
 
-	it("shows a running stem export's progress as legacy's view shows it", _ {
+	it("shows a running stem export's progress as legacy's view showed it", _ {
 		ar::Rig rig;
-		ar::LegacySide legacy{rig};
-		ar::ShimSide scene{rig};
-		std::array<std::string, 2> resting;
-		std::array<std::string, 2> exporting;
-		for (size_t i = 0; i < resting.size(); ++i) {
-			ar::RootSide& side = i == 0 ? static_cast<ar::RootSide&>(legacy) : static_cast<ar::RootSide&>(scene);
-			side.song = ar::SongKind::ARRANGED;
-			side.playing = false;
-			side.enter();
-			resting[i] = side.frame(diff::kFirstFrameMs + 1).oled;
-			// The export's flag alone: its render is an app-loop job nothing here runs.
-			stemExport.processStarted = true;
-			renderUIsForOled(); // as the export's start asks, drawn by the graphics routine
-			doAnyPendingOLEDRendering();
-			exporting[i] = side.frame(diff::kFirstFrameMs + 2).oled;
-			if (i == 1) {
-				const auto shown = deluge::ui::scenes::arranger::arranger_scene().present_oled();
-				expect(std::holds_alternative<deluge::ui::views::oled::SessionNotice>(shown)).to_equal(true);
-			}
-			stemExport.processStarted = false;
-			renderUIsForOled();
-			doAnyPendingOLEDRendering();
-		}
-		expect(exporting[1]).to_equal(exporting[0]);
-		expect(exporting[0]).not_().to_equal(resting[0]);
+		ar::ShimSide side{rig};
+		side.song = ar::SongKind::ARRANGED;
+		side.playing = false;
+		side.enter();
+		const std::string resting = side.frame(diff::kFirstFrameMs + 1).oled;
+		// The export's flag alone: its render is an app-loop job nothing here runs.
+		stemExport.processStarted = true;
+		renderUIsForOled(); // as the export's start asks, drawn by the graphics routine
+		doAnyPendingOLEDRendering();
+		const std::string exporting = side.frame(diff::kFirstFrameMs + 2).oled;
+		const auto shown = deluge::ui::scenes::arranger::arranger_scene().present_oled();
+		expect(std::holds_alternative<deluge::ui::views::oled::SessionNotice>(shown)).to_equal(true);
+		stemExport.processStarted = false;
+		renderUIsForOled();
+		doAnyPendingOLEDRendering();
+		expect(ar::fact_hex(exporting)).to_equal(ar::frozen_fact("stem_export/exporting"));
+		expect(exporting).not_().to_equal(resting);
 	});
 
-	it("shows a running stem export's progress ahead of a held track's names, as legacy's view does", _ {
+	it("shows a running stem export's progress ahead of a held track's names, as legacy's view did", _ {
 		ar::Rig rig;
-		ar::LegacySide legacy{rig};
-		ar::ShimSide scene{rig};
-		std::array<std::string, 2> names;
-		std::array<std::string, 2> exporting;
-		for (size_t i = 0; i < names.size(); ++i) {
-			ar::RootSide& side = i == 0 ? static_cast<ar::RootSide&>(legacy) : static_cast<ar::RootSide&>(scene);
-			side.song = ar::SongKind::ARRANGED;
-			side.playing = false;
-			side.enter();
-			side.feed(diff::Step::pad(kAudition, 1, true), diff::kFirstFrameMs + 1);
-			names[i] = side.frame(diff::kFirstFrameMs + 2).oled;
-			stemExport.processStarted = true;
-			renderUIsForOled();
-			doAnyPendingOLEDRendering();
-			exporting[i] = side.frame(diff::kFirstFrameMs + 3).oled;
-			if (i == 1) {
-				const auto shown = deluge::ui::scenes::arranger::arranger_scene().present_oled();
-				expect(std::holds_alternative<deluge::ui::views::oled::SessionNotice>(shown)).to_equal(true);
-			}
-			stemExport.processStarted = false;
-			side.feed(diff::Step::pad(kAudition, 1, false), diff::kFirstFrameMs + 4);
-			renderUIsForOled();
-			doAnyPendingOLEDRendering();
-		}
-		expect(names[1]).to_equal(names[0]);
-		expect(exporting[1]).to_equal(exporting[0]);
-		expect(exporting[0]).not_().to_equal(names[0]);
+		ar::ShimSide side{rig};
+		side.song = ar::SongKind::ARRANGED;
+		side.playing = false;
+		side.enter();
+		side.feed(diff::Step::pad(kAudition, 1, true), diff::kFirstFrameMs + 1);
+		const std::string names = side.frame(diff::kFirstFrameMs + 2).oled;
+		stemExport.processStarted = true;
+		renderUIsForOled();
+		doAnyPendingOLEDRendering();
+		const std::string exporting = side.frame(diff::kFirstFrameMs + 3).oled;
+		const auto shown = deluge::ui::scenes::arranger::arranger_scene().present_oled();
+		expect(std::holds_alternative<deluge::ui::views::oled::SessionNotice>(shown)).to_equal(true);
+		stemExport.processStarted = false;
+		side.feed(diff::Step::pad(kAudition, 1, false), diff::kFirstFrameMs + 4);
+		renderUIsForOled();
+		doAnyPendingOLEDRendering();
+		expect(ar::fact_hex(names)).to_equal(ar::frozen_fact("stem_export_names/names"));
+		expect(ar::fact_hex(exporting)).to_equal(ar::frozen_fact("stem_export_names/exporting"));
+		expect(exporting).not_().to_equal(names);
 	});
 
 	it("draws main's resting screen and a held track's names as the frozen frames show them, from the same facts at "

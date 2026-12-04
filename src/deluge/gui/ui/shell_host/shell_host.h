@@ -303,18 +303,10 @@ bool double_clip_length(project::ClipAddress clip);
 /// @}
 /// @brief A track's type, preset and colour (`shell_host/track_edits.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::TrackEdits& track_edits();
-/// @brief The arranger's pad press a new track continues when its preset lands: the audition-pad row the press
-///        landed on, asked whether it is still held, and the UI whose rows the new track repaints.
-struct NewTrackPress {
-	int32_t pad_row;
-	::UI* ui;
-};
 /// @name The arranger's held-row arms, through `track_edits()`' track members
 /// @{
-/// @brief A new synth track at @p place in the song's order, its preset acquired first. With @p press, the press
-///        goes on to audition it once it lands, as the arranger's pad does.
-std::expected<void, deluge::ui::scenes::bind::EditRefusal> create_track(int32_t place,
-                                                                        std::optional<NewTrackPress> press = {});
+/// @brief A new synth track at @p place in the song's order, its preset acquired first.
+std::expected<void, deluge::ui::scenes::bind::EditRefusal> create_track(int32_t place);
 std::expected<void, deluge::ui::scenes::bind::EditRefusal> change_track_type(project::TrackId track,
                                                                              project::TrackKind kind);
 void open_track_preset_browser(project::TrackId track, project::TrackKind kind);
@@ -370,11 +362,8 @@ void point_knobs_at_track(project::TrackId track);
 /// @name The arrangement's navigation and follow mode as legacy writes them, through `arrangement_scroll()`
 /// @{
 /// @brief The arrangement scrolled to @p x_scroll ticks, zoomed to @p x_zoom ticks a column and scrolled vertically to
-///        @p y_scroll; the arranger's rows follow a changed y scroll.
+///        @p y_scroll.
 void set_arrangement_navigation(int32_t x_scroll, uint32_t x_zoom, int32_t y_scroll);
-/// @brief The arrangement's navigation written as `set_arrangement_navigation` writes it; the arranger's
-///        `outputsOnScreen` is not refilled, whatever the y scroll does.
-void set_arrangement_navigation_keeping_rows(int32_t x_scroll, uint32_t x_zoom, int32_t y_scroll);
 /// @brief The arrangement's follow mode set to @p on, its LED lit to match; on, the screen follows the cursor now
 ///        when the cursor is on it, off, it stops following.
 void set_arrangement_follow_mode(bool on);

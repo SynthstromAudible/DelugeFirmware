@@ -45,8 +45,8 @@ struct InstanceRow {
 	std::optional<DraggedSpan> dragged;
 };
 
-/// @brief Column @p x of @p span: the head, a loop start or a body square (`ArrangerView::renderRowForOutput`'s
-///        shades). Precondition: @p x is in [max(head, 0), end).
+/// @brief Column @p x of @p span: the head, a loop start or a body square, each its own shade of the instance's
+///        colour. Precondition: @p x is in [max(head, 0), end).
 [[nodiscard]] RGB instance_cell(const InstanceSpan& span, int32_t x);
 
 /// @brief Row @p y painted in one call: every column, black where no instance is. The dragged span goes over the

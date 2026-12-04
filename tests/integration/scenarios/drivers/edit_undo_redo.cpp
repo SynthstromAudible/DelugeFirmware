@@ -15,7 +15,6 @@
 #include "gui/ui/shell_host/session_model.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
-#include "gui/views/arranger_view.h"
 #include "gui/views/audio_clip_root.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/session_root.h"
@@ -2505,8 +2504,9 @@ std::vector<InstanceRecord> instances_of(Song* song) {
 	return all;
 }
 
-/// The arranger holds a pad on an instance; another instance goes in before it: the held pad still names the same
-/// instance, by its id, with nothing moving an index along. Undoing the insert keeps it named.
+/// The arranger holds a pad on an instance, which it names by its id; another instance goes in before it: the id still
+/// names the same instance, now at the next index, with nothing moving an index along. Undoing the insert keeps it
+/// named.
 void held_instance_survives_insert_target(Song* song) {
 	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
 		if (arranged(*output).empty() || arranged(*output)[0].pos < 2) {
@@ -2517,8 +2517,12 @@ void held_instance_survives_insert_target(Song* song) {
 		const deluge::model::InstanceView held = arranged(*output)[0];
 		const int32_t held_pos = held.pos;
 		const int32_t held_length = held.length;
-		arrangerView.press_instance(*output, held.id);
-		check(arrangerView.pressed_instance_index() == std::optional<int32_t>{0}, "held-instance: held at index 0");
+		const auto index_now = [&] { return deluge::model::instances_of(*song, *output).index_of(held.id); };
+		const auto held_now = [&]() -> std::optional<deluge::model::InstanceView> {
+			const std::optional<int32_t> index = index_now();
+			return index ? std::optional{deluge::model::instances_of(*song, *output)[*index]} : std::nullopt;
+		};
+		check(index_now() == std::optional<int32_t>{0}, "held-instance: held at index 0");
 		deluge::edits::Context ctx{*song, song->project};
 		deluge::edits::AddInstance add{deluge::project::TrackId{output->id().value_or(0)},
 		                               {.clip = std::nullopt, .pos = 0, .length = std::min(held_pos, 24)}};
@@ -2526,15 +2530,13 @@ void held_instance_survives_insert_target(Song* song) {
 		                                                 .addition = ActionAddition::NOT_ALLOWED};
 		check(deluge::edits::apply(ctx, add, kInsertStep) == Error::NONE, "held-instance: the insert applies");
 		check_topology("an insert before a held pad");
-		std::optional<deluge::model::InstanceView> now = arrangerView.pressed_instance();
+		std::optional<deluge::model::InstanceView> now = held_now();
 		check(now && now->pos == held_pos && now->length == held_length,
 		      "held-instance: the held pad still names its instance");
-		check(arrangerView.pressed_instance_index() == std::optional<int32_t>{1}, "held-instance: now at index 1");
+		check(index_now() == std::optional<int32_t>{1}, "held-instance: now at index 1");
 		revert_checked(BEFORE, false, false);
-		now = arrangerView.pressed_instance();
+		now = held_now();
 		check(now && now->pos == held_pos, "held-instance: undoing the insert keeps it named");
-		arrangerView.release_pressed_instance();
-		check(!arrangerView.pressed_instance(), "held-instance: no pad held, none named");
 		actionLogger.deleteAllLogs();
 		return;
 	}

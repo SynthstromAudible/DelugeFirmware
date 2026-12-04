@@ -1,6 +1,6 @@
 #include "midi_transpose.h"
 #include "gui/ui/ui.h"
-#include "gui/views/arranger_view.h"
+#include "gui/views/arranger_root.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/session_root.h"
 #include "hid/display/display.h"
@@ -102,7 +102,7 @@ void doTranspose(bool on, int32_t newNoteOrCC) {
 	}
 
 	UI* currentUI = getCurrentUI();
-	bool isOLEDSessionView = (currentUI == &sessionView || currentUI == &arrangerView);
+	bool isOLEDSessionView = (currentUI == &sessionView || arrangerIs(currentUI));
 	if (isOLEDSessionView) {
 		// The root note the song or arranger view last showed (legacy's `SessionView::lastDisplayedRootNote`).
 		static int16_t lastDisplayedRootNote = 0;

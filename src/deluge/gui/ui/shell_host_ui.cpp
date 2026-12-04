@@ -1264,14 +1264,14 @@ void ShellHostUI::closeGuest() {
 	// **before** `close()`: `closeUI` hands focus to the UI beneath on the same call
 	// (`closeUI` in `gui/ui/ui.cpp`), and that is what re-fills the rings -- every root view's
 	// `focusRegained` reaches `view.setActiveModControllableTimelineCounter(...)`
-	// (`SessionView::focusRegained`, `ArrangerView::focusRegained`,
-	// `InstrumentClipMinder::focusRegained`), whose tail is `setKnobIndicatorLevels()`
+	// (the session's and the arranger's root views, `InstrumentClipMinder::focusRegained`), whose tail is
+	// `setKnobIndicatorLevels()`
 	// (`View::setActiveModControllableTimelineCounter`). Clearing after the close would blank rings nothing then
 	// refreshes.
 	//
-	// **One residual, legacy's own.** `SessionView` and `ArrangerView` skip that refresh while
-	// `UI_MODE_CLIP_PRESSED_IN_SONG_VIEW` / `UI_MODE_HOLDING_ARRANGEMENT_ROW` is active, so a guest
-	// closed during either leaves the rings dark until the next thing that sets levels.
+	// **One residual, main's own.** The session's root view skips that refresh while a clip's pad is held, and the
+	// arranger's while an instance's is, so a guest closed during either leaves the rings dark until the next thing
+	// that sets levels.
 	//
 	// This function is the body of both of the guest's own close paths -- `exitUI`'s long-press Back
 	// and `timerCallback`'s close once nothing stacked takes input. A `closeUI(&shellHostUI)` from

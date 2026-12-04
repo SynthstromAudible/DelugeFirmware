@@ -26,7 +26,6 @@
 class Clip;
 class Instrument;
 class InstrumentClip;
-class UI;
 
 namespace deluge::storage {
 
@@ -175,12 +174,6 @@ struct PresetRequest {
 	int16_t track_place{};
 	int32_t yPressed{}; ///< The view row the gesture was made on, captured before any yield.
 	int32_t xPressed{}; ///< SessionNewTrack only: the pad column the gesture was made on.
-	/// @brief ArrangerNewInstrument only: the audition-pad row the press physically landed on, BEFORE
-	///        `yPressed`'s clamp into the visible output range.
-	/// @note Carried separately from `yPressed` because it is what the completion asks the pad matrix
-	///       about (`matrixDriver.isPadPressed(kDisplayWidth + 1, ...)`) to decide whether the finger
-	///       is still down. The clamped row is a screen row, not a pad.
-	int32_t yPressedRaw{};
 	/// @brief SessionNewTrack only: `yDisplay + songViewYScroll` as it read when the pad went down.
 	/// @note Snapshotted rather than re-derived, because the completion's own insertAndResyncNewClip()
 	///       can advance songViewYScroll before the value is used.
@@ -208,14 +201,6 @@ struct PresetRequest {
 	///        `sourceClip->output` for exactly that reason, so a clip deleted mid-flight takes its
 	///        Instrument out of the Song's output list with it and the completion is skipped.
 	Clip* sourceClip{};
-
-	/// @brief ArrangerNewInstrument only: the UI whose rows the completion repaints.
-	/// @note The arranger's audition pads are driven from three different UIs (ArrangerView itself,
-	///       AutomationView and PerformanceView), and uiNeedsRendering() only marks rows for a UI that
-	///       is actually in the navigation hierarchy -- passing the wrong one silently repaints
-	///       nothing. Every UI is a statically allocated singleton, so this pointer is at least as
-	///       stable across the op's yields as a Song-owned one.
-	UI* renderUi{};
 };
 
 // The place rides in the padding after the two flags: the flags and the place share the one word after `offset`, as

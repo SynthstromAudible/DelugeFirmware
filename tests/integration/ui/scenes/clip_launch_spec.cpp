@@ -8,6 +8,7 @@
 #include "support/differential/frozen.h"
 #include "support/session_rig.h"
 
+#include "base/notify/dirty_set.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
@@ -110,10 +111,10 @@ constexpr uint8_t kStatus = 16;
 /// @brief The live arranger with its status pads' presses made through the host's track members instead: X_ENC held,
 ///        a press solos the row's track, otherwise it mutes it. The press's time and the app loop's steps around it
 ///        run as for any input, with the pad's release fed in its place, which the arranger takes as nothing; the
-///        view's part of the arm, the status column and the tick squares drawn again, follows the port's call.
+///        view's part of the arm, the status column drawn again, follows the port's call as a change to the model.
 class StatusPortSide final : public diff::Side {
 public:
-	explicit StatusPortSide(ar::LegacySide& live) : live_(live) {}
+	explicit StatusPortSide(ar::ShimSide& live) : live_(live) {}
 
 	void enter() override {
 		x_held_ = false;
@@ -137,15 +138,14 @@ public:
 			else {
 				launch.mute_in_arrangement(ar::track(s.y));
 			}
-			uiNeedsRendering(&arrangerView, 0, 0xFFFFFFFF);
-			arrangerView.mustRedrawTickSquares = true;
+			deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
 		}
 	}
 
 	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override { return live_.frame(at_ms); }
 
 private:
-	ar::LegacySide& live_;
+	ar::ShimSide& live_;
 	bool x_held_ = false;
 };
 
@@ -253,7 +253,7 @@ describe clip_launch("scenes/session the host's LaunchActions against the sessio
 		// playback leaves: the kit and the audio track muted (`mute_two`), the synth muted and back
 		// (`mute_unmute`), and solos begun, ended by a mute and ended twice (`solo`).
 		ar::Rig rig;
-		ar::LegacySide live{rig};
+		ar::ShimSide live{rig};
 		StatusPortSide port{live};
 		const std::vector<std::pair<std::string, std::vector<diff::Step>>> cases{
 		    {"mute_two", {diff::Step::pad(kStatus, 1, true), diff::Step::pad(kStatus, 1, false),
@@ -291,7 +291,7 @@ describe clip_launch("scenes/session the host's LaunchActions against the sessio
 		// arranger once, as written): the kit stops and resumes; the synth's solo stops every other track, and its
 		// end resumes each one whose instance is under the playhead.
 		ar::Rig rig;
-		ar::LegacySide live{rig};
+		ar::ShimSide live{rig};
 		live.playing = true;
 		live.enter();
 		(void)live.frame(diff::kFirstFrameMs + 200);
@@ -323,7 +323,7 @@ describe clip_launch("scenes/session the host's LaunchActions against the sessio
 
 	it("leaves no track soloing after a solo twice, stopped and playing", _ {
 		ar::Rig rig;
-		ar::LegacySide live{rig};
+		ar::ShimSide live{rig};
 		auto& launch = deluge::gui::shell_host::launch_actions();
 		for (const bool playing : {false, true}) {
 			live.playing = playing;

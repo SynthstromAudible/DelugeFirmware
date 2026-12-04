@@ -862,7 +862,7 @@ void Session::showLaunchRepeatsRemaining() {
 		songLoader.displayLoopsRemainingPopup();
 	}
 	else if ((rootUI == &sessionView || rootUI == &performanceView || arrangerIs(rootUI))
-	         && !isUIModeActive(UI_MODE_CLIP_PRESSED_IN_SONG_VIEW) && !isUIModeActive(UI_MODE_HOLDING_ARRANGEMENT_ROW)
+	         && !isUIModeActive(UI_MODE_CLIP_PRESSED_IN_SONG_VIEW)
 	         && !isUIModeActive(UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION)) {
 		deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
 	}
@@ -878,7 +878,6 @@ void Session::launchSchedulingMightNeedCancelling() {
 		}
 		else if ((rootUI == &sessionView || rootUI == &performanceView || arrangerIs(rootUI))
 		         && !isUIModeActive(UI_MODE_CLIP_PRESSED_IN_SONG_VIEW)
-		         && !isUIModeActive(UI_MODE_HOLDING_ARRANGEMENT_ROW)
 		         && !isUIModeActive(UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION)) {
 			deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
 		}
@@ -1392,7 +1391,6 @@ probablyDoFlashPlayEnable:
 		// Arranger View also renders the session launch countdown. Refresh it
 		// when arming changes so a completed launch restores the normal display.
 		if (arrangerIs(rootUI) && getCurrentUI()->canSeeViewUnderneath()
-		    && !isUIModeActive(UI_MODE_HOLDING_ARRANGEMENT_ROW)
 		    && !isUIModeActive(UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION)) {
 			deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
 		}

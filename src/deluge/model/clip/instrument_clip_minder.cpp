@@ -22,7 +22,6 @@
 #include "gui/ui/load_browsers.h"
 #include "gui/ui/save_browsers.h"
 #include "gui/ui/shell_host/shell_host.h"
-#include "gui/views/arranger_view.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"

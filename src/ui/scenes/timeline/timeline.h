@@ -144,8 +144,8 @@ struct TimelineState {
 	/// @brief `RootUI::supportsTriplets()` (`gui/ui/root_ui.h`), as a field.
 	///
 	/// A scene fact, not model state: `AudioClipView` overrides it to false (`AudioClipView::supportsTriplets` in
-	/// `origin/main:src/deluge/gui/views/audio_clip_view.h`), `ArrangerView` too (`arranger_view.h`), everything else
-	/// takes the base's true.
+	/// `origin/main:src/deluge/gui/views/audio_clip_view.h`), `ArrangerView` too
+	/// (`origin/main:src/deluge/gui/views/arranger_view.h`), everything else takes the base's true.
 	bool supports_triplets = true;
 	/// @brief Legacy's `Song::tripletsOn`.
 	bool triplets_on = false;

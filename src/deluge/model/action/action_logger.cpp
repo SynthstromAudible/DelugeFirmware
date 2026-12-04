@@ -17,7 +17,7 @@
 #include "model/action/action_logger.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
-#include "gui/views/arranger_root.h"
+#include "gui/views/arranger_view.h"
 #include "gui/views/audio_clip_root.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
@@ -642,7 +642,7 @@ currentClipSwitchedOver:
 	}
 
 	else if (whichAnimation == Animation::CLIP_MINDER_TO_ARRANGEMENT) {
-		changeRootUI(&arrangerRootView());
+		changeRootUI(&arrangerView);
 	}
 
 	else if (whichAnimation == Animation::ARRANGEMENT_TO_CLIP_MINDER) {
@@ -661,7 +661,7 @@ currentClipSwitchedOver:
 	}
 
 	else if (whichAnimation == Animation::SESSION_TO_ARRANGEMENT) {
-		changeRootUI(&arrangerRootView());
+		changeRootUI(&arrangerView);
 	}
 
 	else if (whichAnimation == Animation::ARRANGEMENT_TO_SESSION) {

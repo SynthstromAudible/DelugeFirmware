@@ -26,6 +26,7 @@
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h" // getRootUI, rootUIIsClipMinderScreen, swapOutRootUILowLevel, uiNeedsRendering, currentUIMode
 #include "gui/views/arranger_root.h"
+#include "gui/views/arranger_view.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
@@ -295,7 +296,7 @@ std::optional<ActionResult> forwardMenuViewButton(deluge::hid::Button b, bool on
 			// Closed before the root changes: `changeRootUI` drops every UI above the root without its close.
 			shellHostUI.closeNow();
 			if (currentSong->persistentView.lastClipInstanceEnteredStartPos != -1) {
-				changeRootUI(&arrangerRootView());
+				changeRootUI(&arrangerView);
 			}
 			else {
 				changeRootUI(&sessionView);

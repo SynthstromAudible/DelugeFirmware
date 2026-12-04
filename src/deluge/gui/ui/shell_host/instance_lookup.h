@@ -2,7 +2,7 @@
 
 /// @file
 /// @brief The arrangement's tracks, clips and instances named by their model ids, the lookups the arrangement's host
-///        and the legacy arranger share.
+///        and the arranger's root share.
 
 #include "model/clip/clip.h"
 #include "model/output.h"

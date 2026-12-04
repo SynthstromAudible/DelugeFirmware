@@ -83,7 +83,7 @@ std::string roots() {
 }
 
 /// @brief The arranger opened on the arranged song, @p prepare run on it first, and its first frame read.
-void enter_arranger(ar::LegacySide& live, void (*prepare)() = nullptr) {
+void enter_arranger(ar::ShimSide& live, void (*prepare)() = nullptr) {
 	live.prepare = prepare;
 	live.enter();
 	(void)live.frame(diff::kFirstFrameMs);
@@ -95,7 +95,7 @@ void enter_arranger(ar::LegacySide& live, void (*prepare)() = nullptr) {
 describe arranger_root_views("scenes/arranger the arranger's audition and root switches through the host, by id", $ {
 	it("sounds the kit's SNAR row, not its selected drum, and ends it", _ {
 		ar::Rig rig;
-		ar::LegacySide live{rig};
+		ar::ShimSide live{rig};
 		enter_arranger(live, kit_with_snare);
 		expect(kit_auditions()).to_equal(std::string{"SNAR off, selected off"});
 		deluge::gui::shell_host::track_audition().begin_audition(ar::track(1));
@@ -106,7 +106,7 @@ describe arranger_root_views("scenes/arranger the arranger's audition and root s
 
 	it("sounds nothing while the song plays", _ {
 		ar::Rig rig;
-		ar::LegacySide live{rig};
+		ar::ShimSide live{rig};
 		live.playing = true;
 		enter_arranger(live, kit_with_snare);
 		deluge::gui::shell_host::track_audition().begin_audition(ar::track(1));
@@ -115,7 +115,7 @@ describe arranger_root_views("scenes/arranger the arranger's audition and root s
 
 	it("opens the rename scene on the synth's name, its target the track", _ {
 		ar::Rig rig;
-		ar::LegacySide live{rig};
+		ar::ShimSide live{rig};
 		enter_arranger(live);
 		expect(std::format("named {}: {}", name_synth("LEAD"), currentSong->getOutputFromIndex(0)->name.c_str()))
 		    .to_equal(std::string{"named true: LEAD"});
@@ -133,7 +133,7 @@ describe arranger_root_views("scenes/arranger the arranger's audition and root s
 
 	it("opens no rename on a CV track, which has no name to edit", _ {
 		ar::Rig rig;
-		ar::LegacySide live{rig};
+		ar::ShimSide live{rig};
 		enter_arranger(live);
 		deluge::gui::shell_host::root_views().open_track_name(ar::track(3));
 		deluge::gui::shell_host::dispatchRootViewOpens();
@@ -142,7 +142,7 @@ describe arranger_root_views("scenes/arranger the arranger's audition and root s
 
 	it("makes the session the root, holding the clip handed over at the pad pressed", _ {
 		ar::Rig rig;
-		ar::LegacySide live{rig};
+		ar::ShimSide live{rig};
 		enter_arranger(live);
 		const ClipAddress clip{.clip_id = std::to_underlying(ar::session_clip(2))};
 		const int32_t row = 2 - currentSong->persistentView.songViewYScroll;
@@ -160,7 +160,7 @@ describe arranger_root_views("scenes/arranger the arranger's audition and root s
 
 	it("makes the session the root with the clip view's zoom and scroll put back", _ {
 		ar::Rig rig;
-		ar::LegacySide live{rig};
+		ar::ShimSide live{rig};
 		enter_arranger(live);
 		auto& persistent = currentSong->persistentView;
 		persistent.xZoomForReturnToSongView = 48;
@@ -175,7 +175,7 @@ describe arranger_root_views("scenes/arranger the arranger's audition and root s
 	it("enters the synth's arrangement-only clip from its instance, the instrument clip view the root after the "
 	   "explode", _ {
 		ar::Rig rig;
-		ar::LegacySide live{rig};
+		ar::ShimSide live{rig};
 		enter_arranger(live);
 		const deluge::model::InstanceView white = ar::instances(0)[1];
 		const ClipAddress clip{.clip_id = white.clip->id()};

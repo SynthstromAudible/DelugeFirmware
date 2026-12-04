@@ -45,9 +45,8 @@ void drain_notifications() {
 		RootUI* root = getRootUI();
 
 		// Re-dispatches the legacy `RootUI::notifyPlaybackBegun()`/`playbackEnded()` hooks, before any
-		// redraw below runs: those overrides mutate state beyond redrawing (ArrangerView sets
-		// mustRedrawTickSquares and can end a held row audition; ArrangerView::playbackEnded()
-		// auto-scrolls; InstrumentClipView/AutomationView re-run reassessAllAuditionStatus()), so
+		// redraw below runs: those overrides mutate state beyond redrawing (the arranger's ends a held
+		// track's audition and its follow; InstrumentClipView/AutomationView re-run reassessAllAuditionStatus()), so
 		// raise(Dirty::PlaybackState) alone can't reproduce them.
 		if (d.has(Dirty::PlaybackState)) {
 			// Every playback start/stop raises PlaybackState unconditionally (playback_handler.cpp

@@ -21,7 +21,6 @@
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_root.h"
-#include "gui/views/arranger_view.h"
 #include "gui/views/session_root.h"
 #include "gui/views/view.h"
 #include "model/settings/runtime_feature_settings.h"

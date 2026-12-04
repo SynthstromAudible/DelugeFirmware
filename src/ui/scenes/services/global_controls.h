@@ -227,7 +227,7 @@ public:
 	/// the two modes this service sets for itself (`HoldingSave`, `HoldingLoad`) and the one
 	/// `MidiLearn` owns.
 	///
-	/// `Other` is every value not listed -- `UI_MODE_STUTTERING`, `UI_MODE_HOLDING_ARRANGEMENT_ROW`
+	/// `Other` is every value not listed -- `UI_MODE_STUTTERING`, `UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION`
 	/// and the rest. It exists so a scene can say "some mode is active" without this enum having
 	/// to grow a name for it: every test here is against a *specific* mode, so `Other` correctly
 	/// fails all of them.

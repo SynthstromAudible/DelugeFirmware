@@ -4021,8 +4021,8 @@ void Song::markAllInstrumentsAsEdited() {
 	}
 }
 
-// used with the renameOutputUI class to check if you're trying to rename an output to the same
-// name as another output
+// The audio track named @p name, if any (letter case not counting): a rename to another audio track's name is
+// refused
 AudioOutput* Song::getAudioOutputFromName(std::string_view name) {
 	for (Output* thisOutput = live.media.first_output; thisOutput; thisOutput = thisOutput->next) {
 		if (thisOutput->type == OutputType::AUDIO) {

@@ -382,9 +382,8 @@ std::expected<Clip*, EditRefusal> convert_to_audio(Clip& clip) {
 	}
 	// The new audio track went in at the head of the song's order: one row down keeps the arrangement looking still.
 	const auto& persistent = currentSong->persistentView;
-	shell_host::set_arrangement_navigation_keeping_rows(persistent.xScroll[NAVIGATION_ARRANGEMENT],
-	                                                    persistent.xZoom[NAVIGATION_ARRANGEMENT],
-	                                                    persistent.arrangementYScroll - 1);
+	shell_host::set_arrangement_navigation(persistent.xScroll[NAVIGATION_ARRANGEMENT],
+	                                       persistent.xZoom[NAVIGATION_ARRANGEMENT], persistent.arrangementYScroll - 1);
 	return audio;
 }
 

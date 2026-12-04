@@ -7678,7 +7678,7 @@ void InstrumentClipView::fillOffScreenImageStores() {
 	ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
 
 	// Render as the clip editor, not as whatever root UI is currently up: this is also called from Session and
-	// Arranger while they are still the root UI, and ArrangerView::supportsTriplets() is false, which would place
+	// Arranger while they are still the root UI, and the arranger supports no triplets, which would place
 	// the offscreen notes on different squares than the visible rows.
 	getCurrentClip()->renderAsSingleRow(modelStack, this, xScroll, xZoom, PadLEDs::imageStore[0],
 	                                    PadLEDs::occupancyMaskStore[0], false, 0, noteRowIndexBottom, 0, kDisplayWidth,

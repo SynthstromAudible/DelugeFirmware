@@ -7,7 +7,7 @@
 #include "gui/ui/load/song_loader.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/ui.h"
-#include "gui/views/arranger_view.h"
+#include "gui/views/arranger_root.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/knob_focus_from_stack.h"
@@ -554,10 +554,12 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		deluge::gui::shell_host::session_edits().focus_clip(std::nullopt);
 		expect(isUIModeActive(UI_MODE_STUTTERING)).to_be_false();
 
-		enterUIMode(UI_MODE_HOLDING_ARRANGEMENT_ROW);
+		// The knobs on the clip again, as a held instance points them, and its stutter ended with the arranger's
+		// sub-mode.
+		view.setActiveModControllableTimelineCounter(f.clip, false);
 		(void)deluge::bridge::stutterAt(*f.song, owner, true);
 		expect(isUIModeActive(UI_MODE_STUTTERING)).to_be_true();
-		arrangerView.exitSubModeWithoutAction();
+		arrangerExitSubModeWithoutAction();
 		expect(isUIModeActive(UI_MODE_STUTTERING)).to_be_false();
 		currentUIMode = UI_MODE_NONE;
 		view.releaseActiveModControllable();
@@ -572,11 +574,8 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		row->setupAsDefaultSynth(&params);
 		f.song->live.param_backup.backUp(*row, nullptr, &params, true);
 		f.song->addOutput(row);
-		currentUIMode = UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION;
-		arrangerView.yPressedEffective = 2;
-		Output* const saved = arrangerView.outputsOnScreen[2];
-		arrangerView.outputsOnScreen[2] = row;
-		arrangerView.refresh_held_row_mod_target();
+		// The held row's track again, as the arranger's knobs follow it.
+		deluge::gui::shell_host::point_knobs_at_track(project::TrackId{*row->id()});
 		const ui::controls::KnobFocus want{.owner = ui::controls::SoundFocus{.slot = {project::SlotAddress::Kind::OUTPUT, *row->id()}}};
 		expect(view.knobFocus().owner).to_equal(want.owner);
 		alignas(ModelStackWithAutoParam) char owner_memory[MODEL_STACK_MAX_SIZE];
@@ -585,8 +584,6 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		if (owner != nullptr) {
 			expect(std::get<Sound*>(owner->owner)).to_equal(std::get<Sound*>(deluge::model::owner_of(*row)));
 		}
-		arrangerView.outputsOnScreen[2] = saved;
-		currentUIMode = UI_MODE_NONE;
 		view.releaseActiveModControllable();
 		deluge::ui::scenes::spec::make_current(nullptr);
 	});

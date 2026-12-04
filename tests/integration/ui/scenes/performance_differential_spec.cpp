@@ -784,7 +784,8 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 		g_rig = nullptr;
 	});
 
-	it("ends a held track's hold when the view leaves for an arranger without the scene, which could not end it", _ {
+	it("ends a held track's hold when the view leaves for the automation view's arranger context, which could not end "
+	   "it", _ {
 		perf::Rig rig;
 		g_rig = &rig;
 		rig.arranged = true;
@@ -795,11 +796,13 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 		side.feed(diff::Step::pad(17, 1, true), ++ms);
 		(void)side.frame(ms);
 		expect(deluge::ui::scenes::arranger::arranger_scene().held_track().has_value()).to_equal(true);
+		automationView.onArrangerView = true;
 		side.feed(diff::Step::press(ButtonId::Keyboard, true), ++ms);
 		side.feed(diff::Step::press(ButtonId::Keyboard, false), ++ms);
 		(void)side.frame(ms);
-		expect(static_cast<int>(getRootUI()->getUIType())).to_equal(static_cast<int>(UIType::ARRANGER));
+		expect(static_cast<int>(getRootUI()->getUIType())).to_equal(static_cast<int>(UIType::AUTOMATION));
 		expect(deluge::ui::scenes::arranger::arranger_scene().held_track().has_value()).to_equal(false);
+		automationView.onArrangerView = false;
 		currentUIMode = UI_MODE_NONE;
 		rig.arranged = false;
 		g_rig = nullptr;

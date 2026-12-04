@@ -13,6 +13,7 @@
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
+#include "gui/views/arranger_view.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/view.h"
 #include "hid/buttons.h"
@@ -165,11 +166,10 @@ public:
 		case Open::LEAVE:
 			if (in_arranger()) {
 				RootUI* const to =
-				    automationView.onArrangerView ? static_cast<RootUI*>(&automationView) : &arrangerRootView();
-				// A held track's hold goes on into the arranger's scene, whose pad release ends it. A view without the
-				// scene could never end it, nor does the view's exit always reach the scene there: the scene's leave
-				// runs now, ending it.
-				if (arrangerIsScene(to)) {
+				    automationView.onArrangerView ? static_cast<RootUI*>(&automationView) : &arrangerView;
+				// A held track's hold goes on into the arranger, whose pad release ends it. Another view could never
+				// end it, nor does the view's exit always reach the scene there: the scene's leave runs now, ending it.
+				if (arrangerIs(to)) {
 					deluge::ui::scenes::arranger::arranger_scene().carry_track_hold();
 				}
 				else {

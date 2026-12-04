@@ -13,9 +13,9 @@ using namespace deluge::ui::widgets::grid;
 namespace uitest = deluge::ui::test;
 namespace palette = deluge::gui::colours;
 
-// The shades are spelled as legacy's `renderRowForOutput` spells them (`colour.dim(3)`, `colour.forBlur().dim(3)`,
-// `colour.dim(2)`, `colour.dim(4)`), never as literals a port could drift from. The dragged span is
-// `ArrangerView::renderRow`'s ghost: head, the square after it left as the row had it, the rest `forTail()`.
+// The shades are spelled as the colour's own steps (`colour.dim(3)`, `colour.forBlur().dim(3)`, `colour.dim(2)`,
+// `colour.dim(4)`), never as literals a port could drift from. The dragged span is the instance's ghost: head, the
+// square after it left as the row had it, the rest `forTail()`.
 
 namespace {
 constexpr RGB kSection = RGB{0, 200, 80};
@@ -24,7 +24,7 @@ const RGB kWhite = RGB::monochrome(128);
 
 // clang-format off
 describe instance_row_w("ui::widgets::grid instance_row", $ {
-	it("paints a session instance's head, its loop starts and its body as renderRowForOutput does", _ {
+	it("paints a session instance's head, its loop starts and its body in their shades", _ {
 		uitest::GridRig r;
 		InstanceSpan s{.head = 2, .end = 8, .colour = kSection, .fill = InstanceFill::SESSION};
 		s.loop_starts.set(5);

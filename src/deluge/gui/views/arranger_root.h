@@ -17,8 +17,8 @@
 #pragma once
 
 /// @file
-/// @brief What the code outside the arranger asks of it, whichever view hosts it: legacy's `ArrangerView` or the
-///        arranger scene's root view. Each answer is legacy's own where legacy's view is the one asked.
+/// @brief What the code outside the arranger asks of it: the arranger scene's answers, and the transitions into a
+///        clip's view and back. The root view itself, `arrangerView`, is declared in `arranger_view.h`.
 
 #include "definitions_cxx.hpp"
 #include "project/topology/ids.h"
@@ -29,14 +29,12 @@
 
 class Clip;
 class Output;
-class RootUI;
 class UI;
 
-/// @brief The members of legacy's `ArrangerView` that the code still naming the arranger's view calls (the automation
-///        view's arranger context), mixed into the arranger scene's root view: each forwards to the scene or the
-///        ports. Their names are legacy's, which those callers spell.
+/// @brief The members the automation view's arranger context calls on the arranger's root view by name, mixed into
+///        that view: each forwards to the scene or the ports. Their names are the ones those callers spell.
 struct ArrangerLegacyMembers {
-	// NOLINTBEGIN(readability-identifier-naming): legacy's names, which their callers spell
+	// NOLINTBEGIN(readability-identifier-naming): the names their callers spell
 	/// @brief A status pad of row @p y pressed (@p velocity non-zero) or let go under @p ui, which draws the arranger's
 	///        sidebar: a mute, X held a solo, the record-arming view an arm.
 	ActionResult handleStatusPadAction(int32_t y, int32_t velocity, UI* ui);
@@ -58,24 +56,12 @@ struct ArrangerLegacyMembers {
 	void graphics_routine_unhosted();
 };
 
-/// @name Which view hosts the arranger
-/// @{
-/// @brief The root view the arranger opens as: legacy's `ArrangerView`, or the arranger scene's root view once one is
-///        set to host it.
-[[nodiscard]] RootUI& arrangerRootView();
-/// @brief The arranger hosted on @p view, the arranger scene's root view (null: legacy's `ArrangerView` again). Until
-///        the arranger scene is legacy's view's replacement, only the differential rig hosts it so.
-void arrangerHostOn(RootUI* view);
-/// @}
-
-/// @brief Whether @p ui is the arranger.
+/// @brief Whether @p ui is the arranger's root view.
 [[nodiscard]] bool arrangerIs(UI* ui);
-/// @brief Whether @p ui is the arranger scene's root view, not legacy's `ArrangerView`.
-[[nodiscard]] bool arrangerIsScene(UI* ui);
 /// @brief Whether @p ui is the arranger showing the song's screen, no instance held alone (X held over the hold shows
 ///        it): the tempo and the root note are drawn on it rather than popped up.
 [[nodiscard]] bool arrangerShowsSongScreen(UI* ui);
-/// @brief Whether the arranger holds an instance's pad: legacy's view in its instance-hold mode, or the scene's hold.
+/// @brief Whether the arranger holds an instance's pad.
 [[nodiscard]] bool arrangerHoldingInstance();
 /// @brief Whether the arranger holds an instance's pad or a track's audition pad.
 [[nodiscard]] bool arrangerHoldingRow();
@@ -99,8 +85,6 @@ void arrangerHostOn(RootUI* view);
 void arrangerReassessFollow(std::optional<int32_t> pos = std::nullopt);
 /// @brief The held instance's release does nothing more: playback moved under it.
 void arrangerKeepPressFromActing();
-/// @brief The tick squares sent again at the next frame.
-void arrangerRedrawTickSquares();
 /// @brief Playback began with the arrangement scrolled to @p x_scroll: the shared follow's start scroll, for the
 ///        playback side, which may not include the follow's header.
 void arrangerPlaybackStartedWithScroll(int32_t x_scroll);
@@ -110,30 +94,15 @@ void arrangerExitSubModeWithoutAction();
 /// @brief The rows read again from the arrangement's row scroll, and drawn again when @p redraw (an undo, a new
 ///        output made under the arranger).
 void arrangerRefreshRows(bool redraw);
-/// @brief The arrangement's row scroll moved under legacy's view, which keeps its own rows: they are read again. The
-///        scene reads its rows where it scrolls them.
-void arrangerRowsScrolled();
 /// @brief The arrangement at the left edge, its rows scrolled to @p y_scroll and read again: a stem export's next track
 ///        in view.
 void arrangerScrollToTopLeft(int32_t y_scroll);
 /// @brief The held track's row now plays another clip: the knobs go to the row's track again.
 void arrangerRefreshHeldRowModTarget();
 
-/// @name A track's landing, which legacy's view takes on its own rows, screen and LEDs: none while the arranger scene
-///       is the root, which reads the landing from the song's tracks and draws its own.
-/// @{
-/// @brief @p old's track became @p now, a new type.
-void arrangerTrackTypeChanged(const Output* old, Output& now);
-/// @brief @p old's track stepped to @p now, its next preset.
-void arrangerTrackPresetStepped(const Output* old, Output& now);
-/// @brief @p output, made from the audition pad on @p pad_row, landed at @p place in the song's order (@p between:
-///        among the tracks), showing on @p row; @p ui is the view to draw.
-void arrangerNewTrackLanded(Output& output, int32_t place, bool between, int32_t row, int32_t pad_row, UI* ui);
-/// @brief @p old's row now shows @p now: a track converted.
-void arrangerRowOutputReplaced(const Output* old, Output& now);
-/// @brief The held track was deleted: its audition over, the rows read again and drawn.
-void arrangerTrackDeleted();
-/// @}
+/// @brief A track was made, changed or deleted: the arranger scene takes it now while another root draws the arranger's
+///        sidebar (the automation view's arranger context), which hands the scene no model change of its own.
+void arrangerTracksChanged();
 
 /// @name Undo's animations
 /// @{
@@ -162,6 +131,7 @@ bool arrangerTransitionToClip(Clip* clip, uint8_t x, uint8_t y, int32_t instance
 /// @return Whether the way back began: false when the instance is gone or holds another clip.
 bool arrangerTransitionToArrangementEditor();
 /// @brief While the fade into the arranger runs (an implode has ended), the arranger's pads as the scene draws them
-///        into the transition store's fade-to rows: what the fade ends on. The scene's root view runs it as it opens.
+///        into the transition store's fade-to rows: what the fade ends on. The arranger's root view runs it as it
+///        opens.
 void arrangerPadsIntoFadeStore();
 /// @}

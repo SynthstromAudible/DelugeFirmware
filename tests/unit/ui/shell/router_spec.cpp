@@ -206,7 +206,7 @@ describe shell_router("shell::Router", $ {
 	// `UI::modEncoderAction` and `UI::modButtonAction` (`gui/ui/ui.cpp`) are the BASE-class
 	// implementations, whose whole body is a forward to `view`. So the current UI gets first
 	// refusal and `View` -- which is what `services.mod_knobs` ports -- is the fallback. Six UIs
-	// override the first (`SoundEditor`, `gui/views/arranger_view.h`,
+	// override the first (`SoundEditor`, `origin/main:src/deluge/gui/views/arranger_view.h`,
 	// `gui/views/automation_view.h`, `origin/main:src/deluge/gui/views/performance_view.h`,
 	// `origin/main:src/deluge/gui/views/session_view.h`, `gui/views/instrument_clip_view.h`) and two override the
 	// second (`origin/main:src/deluge/gui/views/session_view.h`, `origin/main:src/deluge/gui/views/performance_view.h`).
