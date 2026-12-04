@@ -25,9 +25,8 @@ RGB instance_cell(const InstanceSpan& span, int32_t x) {
 
 namespace {
 
-/// The dragged span over @p cells: lit, its head, the square after it keeping the row's colour, the rest in the tail
-/// shade; dark, black. Columns are clamped to the row; a ghost of two squares or more also puts the tail shade at
-/// head + 3, even past its end.
+/// The dragged span over @p cells: lit, its head, the square after it keeping the row's colour, the rest up to its end
+/// in the tail shade; dark, black. Columns are clamped to the row.
 void overlay(std::array<RGB, kInstanceRowColumns>& cells, const DraggedSpan& d) {
 	const int32_t head = std::max(d.head, 0);
 	const int32_t end = std::min(d.end, kInstanceRowColumns);
@@ -41,18 +40,10 @@ void overlay(std::array<RGB, kInstanceRowColumns>& cells, const DraggedSpan& d) 
 		return;
 	}
 	const RGB tail = d.colour.forTail();
-	const auto put = [&](int32_t x, RGB c) {
-		if (x < kInstanceRowColumns) {
-			cells[static_cast<size_t>(x)] = c;
-		}
-	};
-	if (end - head >= 2) {
-		put(head + 3, tail);
-	}
 	for (int32_t x = head + 2; x < end; x++) {
-		put(x, tail);
+		cells[static_cast<size_t>(x)] = tail;
 	}
-	put(head, d.on_square ? d.colour : d.colour.forBlur());
+	cells[static_cast<size_t>(head)] = d.on_square ? d.colour : d.colour.forBlur();
 }
 
 } // namespace

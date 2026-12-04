@@ -90,6 +90,14 @@ struct Swap {
 	uint8_t b = 0;
 };
 
+/// @brief One pad that shows another colour: legacy's @p was, the scene's @p now.
+struct PadChange {
+	uint8_t x = 0;
+	uint8_t y = 0;
+	diff::Frame::Rgb was{};
+	diff::Frame::Rgb now{};
+};
+
 /// @brief A fixed quirk's mark on a case's frozen frames: in frames [@p from, @p to) of one run, the model's @p was
 ///        reads @p now on the scene's side, and with @p pads_from (@p oled_from) the pads (the screen) are that
 ///        frame's, as for a redraw legacy's rig frames show a frame later than the scene's. The scene is checked
@@ -113,6 +121,8 @@ struct Fix {
 	/// Two pad rows that trade their main and status pads (the audition column stays) and their tick squares in the
 	/// model: two tracks traded rows.
 	std::optional<Swap> rows_swapped{};
+	/// One pad that shows another colour, legacy's colour checked first.
+	std::optional<PadChange> pad_changed{};
 };
 
 /// @brief A case, the song it plays on and the completeness-ledger row it pins; pending on the scene side until that
@@ -277,7 +287,7 @@ std::vector<LedgerCase> cases() {
 	add("drag_onto_next_invalid", G::INSTANCES, 97, Steps{}.wait_down(0, 0, 100).turn(kX, 7).wait(300).up(0, 0));
 	add("drag_vertical_nothing", G::INSTANCES, 85, Steps{}.wait_down(0, 1, 100).turn(kY, 1).turn(kY, -1).up(0, 1));
 	// The synth's two-square instance dragged onto the next (refused), its ghost read through its blink by vertical
-	// turns (which move nothing while it is held): lit, the ghost's tail shade also lands a square past its end.
+	// turns (which move nothing while it is held).
 	add("drag_ghost_blink", G::INSTANCES, 107,
 	    Steps{}.wait_down(0, 0, 100).turn(kX, 7).wait(30).turn(kY, 1).wait(60).turn(kY, -1).wait(60).up(0, 0));
 	// An instance made off the squares (at an eighth with the screen zoomed in), held at the zoom back out and dragged
@@ -720,13 +730,6 @@ std::vector<LedgerCase> cases() {
 	};
 	fix("rename",
 	    {renamed(false), rename_cancel(false), kit_out(false), renamed(true), rename_cancel(true), kit_out(true)});
-	// RECORD's press leaves the drag's blink on its own clock. Held 300 ms: lit at RECORD's frame on both, and 600 ms
-	// after RECORD's release lit still, where legacy's blink, restarted by RECORD's timer, is dark. Held 270 ms: dark
-	// at RECORD's frame, as at the turn's frame, where legacy's RECORD lit it (stopped and playing).
-	fix("qa4_record_mid_drag", {{.q = "QA4", .from = 4, .to = 5, .pads_from = 3},
-	                            {.q = "QA4", .playing = true, .from = 4, .to = 5, .pads_from = 3}});
-	fix("qa4_record_mid_drag_270", {{.q = "QA4", .from = 3, .to = 4, .pads_from = 2},
-	                                {.q = "QA4", .playing = true, .from = 3, .to = 4, .pads_from = 2}});
 	// The last touched track is the track itself, wherever the song's order puts it: the kit, touched at the second
 	// place, holds the third once a track is made at the first; touched at the third, it holds the second once the
 	// track at the first is deleted.
@@ -734,6 +737,26 @@ std::vector<LedgerCase> cases() {
 		return Fix{
 		    .q = "QA9", .playing = playing, .from = from, .to = to, .was = std::move(legacy), .now = std::move(now)};
 	};
+	// A lit ghost puts its tail shade only inside its end: the two-square ghost at the screen's first square leaves the
+	// fourth dark, where legacy's tail shade lands.
+	const auto no_tail_past_end = [](bool playing, size_t from, size_t to) {
+		return Fix{.q = "QA8",
+		           .playing = playing,
+		           .from = from,
+		           .to = to,
+		           .pad_changed = PadChange{.x = 3, .y = 0, .was = {0x01, 0x0f, 0x1b}, .now = {}}};
+	};
+	fix("drag_ghost_blink", {no_tail_past_end(false, 3, 4), no_tail_past_end(true, 3, 4)});
+	// RECORD's press leaves the drag's blink on its own clock. Held 300 ms: lit at RECORD's frame on both, and 600 ms
+	// after RECORD's release lit still, where legacy's blink, restarted by RECORD's timer, is dark. Held 270 ms: dark
+	// at RECORD's frame, as at the turn's frame, where legacy's RECORD lit it (stopped and playing). The lit ghost
+	// there is the two-square one at the screen's first square, its tail shade inside its end.
+	fix("qa4_record_mid_drag", {{.q = "QA4", .from = 4, .to = 5, .pads_from = 3},
+	                            {.q = "QA4", .playing = true, .from = 4, .to = 5, .pads_from = 3},
+	                            no_tail_past_end(false, 3, 5),
+	                            no_tail_past_end(true, 3, 5)});
+	fix("qa4_record_mid_drag_270", {{.q = "QA4", .from = 3, .to = 4, .pads_from = 2},
+	                                {.q = "QA4", .playing = true, .from = 3, .to = 4, .pads_from = 2}});
 	fix("qa9_track_made_below", {kit_moved(false, 4, 6, "last=1/384/0", "last=2/384/0"),
 	                             kit_moved(true, 4, 6, "last=1/384/0", "last=2/384/0")});
 	fix("qa9_track_deleted_below", {kit_moved(false, 7, 10, "last=2/384/0", "last=1/384/0"),
@@ -1160,6 +1183,14 @@ std::expected<std::vector<diff::Frame>, std::string> fixed(const LedgerCase& lc,
 				if (!swap_ticks(frames[i].model, *f.rows_swapped)) {
 					return std::unexpected(std::format("{}: frame {} lacks its ticks", f.q, i));
 				}
+			}
+			if (f.pad_changed) {
+				diff::Frame::Rgb& pad = frames[i].pads[f.pad_changed->y][f.pad_changed->x];
+				if (pad != f.pad_changed->was) {
+					return std::unexpected(std::format("{}: frame {} pad ({},{}) is not legacy's", f.q, i,
+					                                   f.pad_changed->x, f.pad_changed->y));
+				}
+				pad = f.pad_changed->now;
 			}
 			if (f.places_swapped && !swap_places(frames[i].model, *f.places_swapped)) {
 				return std::unexpected(std::format("{}: frame {} lacks places {} and {}", f.q, i, f.places_swapped->a,

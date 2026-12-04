@@ -71,6 +71,7 @@ describe instance_row_w("ui::widgets::grid instance_row", $ {
 		expect(lit.grid.at(4, 2)).to_equal(kSection.forBlur());
 		expect(lit.grid.at(5, 2)).to_equal(palette::black);
 		expect(lit.grid.at(6, 2)).to_equal(kSection.forTail());
+		expect(lit.grid.at(7, 2)).to_equal(palette::black);
 		expect_golden(self, "ui/widgets/grid/instance_row_dragged.state", lit.state());
 		uitest::GridRig dark;
 		instance_row(dark.frame, 2, InstanceRow{.spans = {}, .dragged = DraggedSpan{.head = 4, .end = 7,
@@ -107,13 +108,20 @@ describe instance_row_w("ui::widgets::grid instance_row", $ {
 		expect(r.grid.at(15, 0)).to_equal(kSection.forTail());
 	});
 
-	it("writes the tail at head + 3 for a two-square ghost, as the overlay always has", _ {
-		uitest::GridRig r;
-		instance_row(r.frame, 0, InstanceRow{.spans = {}, .dragged = DraggedSpan{.head = 1, .end = 3,
-		                                                                         .colour = kSection}});
-		expect(r.grid.at(1, 0)).to_equal(kSection);
-		expect(r.grid.at(2, 0)).to_equal(palette::black);
-		expect(r.grid.at(4, 0)).to_equal(kSection.forTail());
+	it("keeps a short ghost's tail shade inside its end, the row's own squares past it", _ {
+		const std::array spans{InstanceSpan{.head = 0, .end = 16, .colour = kWhite, .fill = InstanceFill::EMPTY}};
+		uitest::GridRig two;
+		instance_row(two.frame, 0, InstanceRow{.spans = {}, .dragged = DraggedSpan{.head = 1, .end = 3,
+		                                                                           .colour = kSection}});
+		expect(two.grid.at(1, 0)).to_equal(kSection);
+		expect(two.grid.at(2, 0)).to_equal(palette::black);
+		expect(two.grid.at(3, 0)).to_equal(palette::black);
+		expect(two.grid.at(4, 0)).to_equal(palette::black);
+		uitest::GridRig three;
+		instance_row(three.frame, 0, InstanceRow{.spans = spans, .dragged = DraggedSpan{.head = 1, .end = 4,
+		                                                                                .colour = kSection}});
+		expect(three.grid.at(3, 0)).to_equal(kSection.forTail());
+		expect(three.grid.at(4, 0)).to_equal(kWhite.dim(4));
 	});
 
 	it("ignores loop starts on an empty instance", _ {
