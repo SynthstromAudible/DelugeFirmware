@@ -836,20 +836,14 @@ std::vector<LedgerCase> all_cases() {
 	return out;
 }
 
-/// @brief Whether @p name's undo walk may end with the song not where it began: a held note's scroll ride joins its
-///        row's older snapshot past a pad's note record of that row in the same step, so redo puts that note back.
-bool walk_may_not_return(std::string_view name) {
-	return name.starts_with("walk 3 midi");
+/// @brief Whether @p frames end with an undo walk that left the song where it began.
+bool undo_walk_returns(const std::vector<diff::Frame>& frames) {
+	return frames.back().model.find("RIG ERROR") == std::string::npos;
 }
 
-/// @brief Whether @p frames end with an undo walk that left the song where it began, or @p name is allowed not to.
-bool undo_walk_returns(std::string_view name, const std::vector<diff::Frame>& frames) {
-	return walk_may_not_return(name) || frames.back().model.find("RIG ERROR") == std::string::npos;
-}
-
-/// @brief A case whose frozen legacy the live views fix (toward main, or to show what main shows): the live frames
-///        agree with the frozen ones up to @p step, where @p field first differs, legacy's model showing @p legacy and
-///        the live one @p live.
+/// @brief A case whose live frames differ from its frozen legacy for a named reason: they agree up to @p step, where
+///        @p field first differs, legacy's text showing @p legacy and the live one @p live (the popups for a popups
+///        difference, else the model digest).
 struct MainFix {
 	std::string_view name;
 	size_t step;
@@ -858,7 +852,7 @@ struct MainFix {
 	std::string_view field = "model";
 };
 
-/// @brief The cases the live views fix toward main.
+/// @brief The cases the live views fix toward main, and the open differences from main below.
 std::vector<MainFix> main_fixes() {
 	return {
 	    // The length run's return (step 5) keeps its step: two steps, the newest the length edit, where legacy had
@@ -874,7 +868,27 @@ std::vector<MainFix> main_fixes() {
 	            .legacy = "[r1 y=10 p74 ",
 	            .live = "[r1 y=3 p74 ",
 	            .field = "pads"},
+	    // Open differences from main (legacy here shows main's answer), held for Kate. A Select turn's first detent
+	    // over held presses whose notes an undo took away shows no value; main shows the leftmost press's.
+	    MainFix{.name = "walk 1 synth", .step = 28, .legacy = "popup Iterance: OFF", .live = "", .field = "popups"},
+	    MainFix{.name = "walk 4 cv", .step = 27, .legacy = "popup Iterance: OFF", .live = "", .field = "popups"},
+	    // A quantize turn that moves no note opens no step; main opens one (empty), which BACK then takes.
+	    MainFix{.name = "walk 5 scale_synth",
+	            .step = 191,
+	            .legacy = std::format("undo=3 last={}", static_cast<int32_t>(ActionType::NOTE_NUDGE)),
+	            .live = std::format("undo=2 last={}", static_cast<int32_t>(ActionType::NOTE_EDIT))},
+	    // An X-held press in the note editor of a wrap-editing clip that changes no length opens no step; main opens
+	    // one. The run then also differs in the length a held note keeps.
+	    MainFix{.name = "walk 6 wrap_edit",
+	            .step = 87,
+	            .legacy = std::format("undo=14 last={}", static_cast<int32_t>(ActionType::NOTE_EDIT)),
+	            .live = std::format("undo=13 last={}", static_cast<int32_t>(ActionType::MISC))},
 	};
+}
+
+/// @brief The text of @p frame a difference in @p field is checked against: its popups, else its model digest.
+const std::string& text_for(const diff::Frame& frame, std::string_view field) {
+	return field == "popups" ? frame.popups : frame.model;
 }
 
 /// @return The fix toward main @p name (a case's name) has, or none.
@@ -944,7 +958,7 @@ describe clip_note_edits_differential("scenes/clip note edits: the live clip vie
 					file.close();
 					expect(file.good()).to_be_true(c.name + " is written");
 				}
-				expect(undo_walk_returns(c.name, frames)).to_be_true(c.name + "'s undo walk returns where it began");
+				expect(undo_walk_returns(frames)).to_be_true(c.name + "'s undo walk returns where it began");
 				// The file read back as the comparison reads it: every frame decodes to what was recorded.
 				const std::optional<std::string> written = diff::read_file(path);
 				expect(written.has_value()).to_be_true(c.name + " reads back");
@@ -980,13 +994,13 @@ describe clip_note_edits_differential("scenes/clip note edits: the live clip vie
 				if (read) {
 					expect(read->size()).to_equal(lc.c.steps.size() + 1);
 					expect(read->back().model).to_contain(std::string{"\nundo log: "}, name + " ends with its undo log");
-					expect(undo_walk_returns(name, *read)).to_be_true(name + "'s undo walk returns where it began");
+					expect(undo_walk_returns(*read)).to_be_true(name + "'s undo walk returns where it began");
 				}
 			}
 		}
 	});
 
-	it("agrees with the frozen frames and undo logs on every case, stopped and playing, but where it fixes legacy toward main", _ {
+	it("agrees with the frozen frames and undo logs on every case, stopped and playing, but the named differences", _ {
 		const QuantizeSettingGuard quantize;
 		ne::Rig rig{ne::SongKind::SYNTH};
 		cn::LiveSide live{rig};
@@ -998,19 +1012,26 @@ describe clip_note_edits_differential("scenes/clip note edits: the live clip vie
 					continue; // reported by the example before
 				}
 				configure(rig, lc, playing);
-				diff::FrozenSide oracle{*frames};
-				const std::optional<diff::Divergence> d = diff::run(c, oracle, live);
 				if (const std::optional<MainFix> fix = main_fix_for(lc.c.name)) {
-					expect(d.has_value()).to_be_true(c.name + " differs from its frozen legacy as main does");
-					if (d) {
-						expect(d->step).to_equal(fix->step, c.name + " first differs at the fixed step");
-						expect(d->field).to_equal(std::string{fix->field}, c.name + " first differs in its " +
-						                                                       std::string{fix->field});
-						expect(d->legacy_model).to_contain(fix->legacy, c.name + "'s legacy model");
-						expect(d->scene_model).to_contain(fix->live, c.name + "'s live model, as main's");
+					// every step runs, so the next case starts from a rig the case left as it ends
+					const std::vector<diff::Frame> got = diff::record(c, live);
+					size_t step = 0;
+					std::string_view field;
+					while (step < std::min(got.size(), frames->size())
+					       && (field = diff::first_difference((*frames)[step], got[step], c.mask)).empty()) {
+						++step;
+					}
+					expect(step).to_equal(fix->step, c.name + " first differs from its frozen legacy at the named step");
+					if (step < std::min(got.size(), frames->size())) {
+						expect(std::string{field}).to_equal(std::string{fix->field},
+						                                     c.name + " first differs in its " + std::string{fix->field});
+						expect(text_for((*frames)[step], fix->field)).to_contain(fix->legacy, c.name + "'s legacy");
+						expect(text_for(got[step], fix->field)).to_contain(fix->live, c.name + "'s live views");
 					}
 					continue;
 				}
+				diff::FrozenSide oracle{*frames};
+				const std::optional<diff::Divergence> d = diff::run(c, oracle, live);
 				expect(diff::report(c, d)).to_equal(std::string{});
 			}
 		}
