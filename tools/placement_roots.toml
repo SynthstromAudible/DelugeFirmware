@@ -26,6 +26,9 @@ roots = [
   '^_irq_handler$',
   '^rza1_hal::interrupt::dispatch_to::<',
   '^<embassy_executor::platform::interrupt::InterruptExecutor>::on_interrupt$',
+]
+# The app's audio and streaming tiers' tasks: a DSP bench image starts neither (check_placement.py --bench-image).
+app_roots = [
   'TaskStorage<deluge_platform_device::audio::render::__render_task_task::.*>>::poll$',
   'TaskStorage<deluge_platform_device::storage::streaming_loader::__streaming_fill_task_task::.*>>::poll$',
 ]

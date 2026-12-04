@@ -302,18 +302,23 @@ pub fn start() -> ! {
     // precede any use of the interrupt executors.
     embassy_executor::set_gicd_base(0xE820_1000);
 
-    // The render task waits for boot to finish before its first tick.
-    AUDIO_EXEC
-        .start(AUDIO_SGI)
-        .spawn(crate::audio::render::render_task().unwrap());
-    // SAFETY: the audio executor it drives has started.
-    unsafe { typelevel::SGI8::enable() };
+    // A bench image runs the bench at boot and parks: it starts none of the app's tasks, so its link
+    // carries none of the app they reach, and the room goes to the bench's cases.
+    #[cfg(not(dsp_bench))]
+    {
+        // The render task waits for boot to finish before its first tick.
+        AUDIO_EXEC
+            .start(AUDIO_SGI)
+            .spawn(crate::audio::render::render_task().unwrap());
+        // SAFETY: the audio executor it drives has started.
+        unsafe { typelevel::SGI8::enable() };
 
-    STREAM_EXEC
-        .start(STREAM_SGI)
-        .spawn(stream_bootstrap().unwrap());
-    // SAFETY: the stream executor it drives has started.
-    unsafe { typelevel::SGI9::enable() };
+        STREAM_EXEC
+            .start(STREAM_SGI)
+            .spawn(stream_bootstrap().unwrap());
+        // SAFETY: the stream executor it drives has started.
+        unsafe { typelevel::SGI9::enable() };
+    }
 
     let executor: &'static mut Executor = unsafe {
         let p = core::ptr::addr_of_mut!(EXECUTOR);
@@ -331,26 +336,31 @@ pub fn start() -> ! {
         // Applies the host's script gestures on the rig.
         #[cfg(feature = "rig-harness")]
         spawner.spawn(crate::peripherals::rig_harness::input_task().unwrap());
-        // Calls the app's clock-in handler once per captured edge.
-        spawner.spawn(cv_gate::trigger_clock_task().unwrap());
-        // The USB device, once the app starts it: its state machine and the MIDI endpoint pumps
-        // (MIDI port 1).
-        spawner.spawn(usb::usb_task(usb_driver, usb_to_host_dma, usb_from_host_dma).unwrap());
-        if bench_ran {
-            // A bench image never starts the app: this task blanks the panel and the pads, then
-            // parks. It owns the panel, so `oled_render` is not spawned.
-            #[cfg(dsp_bench)]
+        // A bench image never starts the app (the bench always runs in one): this task blanks the
+        // panel and the pads, then parks. It owns the panel, so `oled_render` is not spawned, and
+        // no task that reaches the app is.
+        #[cfg(dsp_bench)]
+        {
+            let _ = (bench_ran, usb_driver, usb_to_host_dma, usb_from_host_dma);
             spawner.spawn(bench_park().unwrap());
-        } else {
+        }
+        #[cfg(not(dsp_bench))]
+        {
+            let _ = bench_ran;
+            // Calls the app's clock-in handler once per captured edge.
+            spawner.spawn(cv_gate::trigger_clock_task().unwrap());
+            // The USB device, once the app starts it: its state machine and the MIDI endpoint
+            // pumps (MIDI port 1).
+            spawner.spawn(usb::usb_task(usb_driver, usb_to_host_dma, usb_from_host_dma).unwrap());
             // SSD1309 init and frame streaming over RSPI0.
             spawner.spawn(display::oled_render().unwrap());
             spawner.spawn(app_task().unwrap());
             // Runs the app's jobs once boot has finished.
             spawner.spawn(crate::app_loop::app_loop().unwrap());
+            // Re-identifies the card after a swap. Its own task because `sd::init()` needs
+            // embassy-time timers, which a blocking storage call cannot run.
+            spawner.spawn(sd::card_service().unwrap());
         }
-        // Re-identifies the card after a swap. Its own task because `sd::init()` needs
-        // embassy-time timers, which a blocking storage call cannot run.
-        spawner.spawn(sd::card_service().unwrap());
     });
 }
 
