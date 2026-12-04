@@ -401,12 +401,12 @@ records its own clip's addition and its instance in its RECORD step as the commi
 
 ## Open
 
-- **Recording's note and length records** (P5-3d3): live recording still records `ConsequenceNoteArrayChange` /
-  `ConsequenceNoteExistence` / `ConsequenceClipLength` (each holding an `InstrumentClip*` or `Clip*`), partly on the
-  render tier.
+- **Recording's render-tier records** (P5-3d3b): the loop-end auto-extend, the finish's held-note lengthen and its
+  move of past-end notes into the next overdub, and the early notes at a render-tier start still record
+  `ConsequenceNoteArrayChange` / `ConsequenceNoteExistence` / `ConsequenceClipLength` on the render; they move to channel
+  notes carrying exact changes.
 - **Runtime follow-ups into the clip stage** (P5): `runtime::note_placed` and `runtime::clip_length_changed` are called
   by the Edits after their writes; the reconciler's clip stage takes them.
-- **`RepeatNoteEdit`** still carries the screen's square and wrap width: to be reshaped like `NudgeNote`.
 
 - **The clip → track mirror** (`refresh_topology` reads each clip's track from its output) goes once P5-5 makes the
   last moves outside Edits into Edits: device replace, preset navigation, the overdub that clones its output. Device
