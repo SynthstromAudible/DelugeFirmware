@@ -15,13 +15,11 @@ public:
 	/// @param address         The row.
 	/// @param intendedPos     Position of the note to nudge, in ticks.
 	/// @param offset          Nudge distance, in ticks (signed).
-	/// @param wrapEditLevel   Screen width in ticks: the edit applies at the same offset in every screen of this width.
 	/// @param nudgeAutomation Whether to drag the automation along.
 	/// @param nudgeMPE        Whether to drag the MPE expression along.
-	NudgeNote(project::NoteRowAddress address, int32_t intendedPos, int32_t offset, uint32_t wrapEditLevel,
-	          bool nudgeAutomation, bool nudgeMPE)
-	    : address_(address), intendedPos_(intendedPos), offset_(offset), wrapEditLevel_(wrapEditLevel),
-	      nudgeAutomation_(nudgeAutomation), nudgeMPE_(nudgeMPE) {}
+	NudgeNote(project::NoteRowAddress address, int32_t intendedPos, int32_t offset, bool nudgeAutomation, bool nudgeMPE)
+	    : address_(address), intendedPos_(intendedPos), offset_(offset), nudgeAutomation_(nudgeAutomation),
+	      nudgeMPE_(nudgeMPE) {}
 	/// @return SetRowNotes of the row's notes before; Error::BUG for a row that is gone.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
 	/// @return Its own bytes: it holds no notes.
@@ -35,7 +33,6 @@ private:
 	project::NoteRowAddress address_;
 	int32_t intendedPos_;
 	int32_t offset_;
-	uint32_t wrapEditLevel_;
 	bool nudgeAutomation_;
 	bool nudgeMPE_;
 };

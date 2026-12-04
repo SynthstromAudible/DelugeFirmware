@@ -25,6 +25,7 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <utility>
 #include <vector>
 
 class InstrumentClip;
@@ -146,6 +147,11 @@ private:
 	std::optional<MergeKey> key_;
 	uint64_t scope_ = 0;
 };
+
+/// @return The merge scope of the clip @p clip: never a row's.
+[[nodiscard]] constexpr uint64_t clip_scope(project::ClipId clip) noexcept {
+	return std::to_underlying(clip) | (1ULL << 63);
+}
 
 /// @return The merge scope of the row @p address names, further scoped by @p run_tag when not 0.
 [[nodiscard]] uint64_t row_scope(project::NoteRowAddress address, uint32_t run_tag = 0) noexcept;

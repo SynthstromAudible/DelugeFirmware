@@ -4,8 +4,7 @@
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
 #include "model/consequence/consequence.h"
-#include "model/consequence/consequence_clip_length.h"
-#include "model/edits/set_clip_length.h"
+#include "model/edits/clip_length.h"
 #include "model/edits/set_setting.h"
 #include "model/model_stack.h"
 #include "model/sample/sample.h"
@@ -19,14 +18,11 @@
 #include <cstdlib>
 #include <string>
 
-// Song's gate on the re-sync a length change does: lowered across the undo of a shorten that a lengthen replaces.
-extern bool allowResyncingDuringClipLengthChange;
-
 namespace deluge::edits {
 
 namespace {
 
-using Marker = ConsequenceClipLength::Marker;
+using Marker = AudioMarker::Which;
 
 /// The steps of one resize, over the clip it resolved.
 class Resize {
@@ -58,12 +54,10 @@ public:
 		    / static_cast<uint32_t>(oldLength);
 		int64_t newPos = 0;
 		Marker marker = Marker::END;
-		uint64_t oldValue = 0;
 		if (clip_.sampleControls.isCurrentlyReversed()) {
 			newPos = std::max<int64_t>(
 			    static_cast<int64_t>(clip_.sampleHolder.endPos) - static_cast<int64_t>(newLengthSamples), 0);
 			marker = Marker::START;
-			oldValue = clip_.sampleHolder.startPos;
 		}
 		else {
 			newPos = static_cast<int64_t>(clip_.sampleHolder.startPos) + static_cast<int64_t>(newLengthSamples);
@@ -75,11 +69,10 @@ public:
 					newPos = static_cast<int64_t>(sample->fileLoopStartSamples);
 				}
 			}
-			oldValue = clip_.sampleHolder.endPos;
 		}
 		const ActionType type =
 		    newLength < oldLength ? ActionType::CLIP_LENGTH_DECREASE : ActionType::CLIP_LENGTH_INCREASE;
-		markedLength(marker, newPos, oldValue, static_cast<uint32_t>(newLength), type);
+		markedLength(marker, newPos, static_cast<uint32_t>(newLength), type);
 	}
 
 	/// Drag the sample's start (its end, reversed) to start the clip at @p newStartTicks.
@@ -93,20 +86,17 @@ public:
 		    / static_cast<uint32_t>(oldLength);
 		Marker marker = Marker::START;
 		int64_t newPos = 0;
-		uint64_t oldValue = 0;
 		if (clip_.sampleControls.isCurrentlyReversed()) {
-			oldValue = clip_.sampleHolder.endPos;
 			newPos = static_cast<int64_t>(
 			    std::min<uint64_t>(clip_.sampleHolder.startPos + newLengthSamples, sample.lengthInSamples));
 			marker = Marker::END;
 		}
 		else {
-			oldValue = clip_.sampleHolder.startPos;
 			newPos = std::max<int64_t>(static_cast<int64_t>(clip_.sampleHolder.endPos - newLengthSamples), 0);
 		}
 		const ActionType type =
 		    newLengthTicks < oldLength ? ActionType::CLIP_LENGTH_DECREASE : ActionType::CLIP_LENGTH_INCREASE;
-		markedLength(marker, newPos, oldValue, static_cast<uint32_t>(newLengthTicks), type);
+		markedLength(marker, newPos, static_cast<uint32_t>(newLengthTicks), type);
 	}
 
 	/// Lengthen or shorten the clip to @p newLength, the sample timestretched to fill it.
@@ -114,88 +104,32 @@ public:
 	::Action* length(int32_t newLength, int32_t oldLength) {
 		if (newLength > oldLength) {
 			if (newLength <= static_cast<int32_t>(kMaxSequenceLength)) {
-				return lengthen(newLength);
+				return setLength(static_cast<uint32_t>(newLength));
 			}
 		}
 		else if (newLength < oldLength && newLength > 0) {
-			return shorten(newLength);
+			return setLength(static_cast<uint32_t>(newLength));
 		}
 		return nullptr;
 	}
 
 private:
-	/// Move @p marker to @p newPos, then the length, as one undo step whose length consequence also restores the
-	/// marker to @p oldValue. The marker moves first: the length change reads it.
-	void markedLength(Marker marker, int64_t newPos, uint64_t oldValue, uint32_t newLength, ActionType type) {
-		SetSetting move{{project::SettingGroupId::AUDIO_CLIP, address_},
-		                marker == Marker::START ? "startSamplePos" : "endSamplePos",
-		                serialization::Value::makeNumber(newPos)};
-		(void)deluge::edits::apply(ctx_, move);
-		::Action* action = actionLogger.getNewAction(type, ActionAddition::NOT_ALLOWED);
-		setLength(newLength, action);
-		if (action != nullptr) {
-			if (action->firstConsequence != nullptr && action->firstConsequence->type == Consequence::CLIP_LENGTH) {
-				auto* consequence = static_cast<ConsequenceClipLength*>(action->firstConsequence);
-				consequence->audioClip = &clip_;
-				consequence->marker = marker;
-				consequence->markerValueToRevertTo = oldValue;
-			}
-			actionLogger.closeAction(type);
-		}
+	/// Move @p marker to @p newPos, then the length, as one undo step of its own (a drag never joins a run): its
+	/// inverse restores both.
+	void markedLength(Marker marker, int64_t newPos, uint32_t newLength, ActionType type) {
+		SetAudioClipLength edit{address_, newLength,
+		                        AudioMarker{.which = marker, .pos = static_cast<uint64_t>(newPos)}};
+		(void)deluge::edits::apply(ctx_, edit, StepOpening{.type = type, .addition = ActionAddition::NOT_ALLOWED});
+		actionLogger.closeAction(type);
 	}
 
-	void setLength(uint32_t newLength, ::Action* action) {
-		SetClipLength edit{address_, newLength, action, &clip_};
-		(void)deluge::edits::apply(ctx_, edit);
-	}
-
-	/// A lengthen right after a shorten of this clip undoes the shorten first; a paste being built absorbs it.
-	::Action* lengthen(int32_t newLength) {
-		::Action* action = nullptr;
-		::Action* const first = actionLogger.firstAction[BEFORE];
-		const bool undoing = first != nullptr && first->openForAdditions
-		                     && first->type == ActionType::CLIP_LENGTH_DECREASE && first->currentClip == &clip_;
-		if (undoing) {
-			allowResyncingDuringClipLengthChange = false;
-			(void)actionLogger.revert(BEFORE, false, false);
-			allowResyncingDuringClipLengthChange = true;
-		}
-		if (clip_.loopLength() != newLength) {
-			ActionType type =
-			    newLength < clip_.loopLength() ? ActionType::CLIP_LENGTH_DECREASE : ActionType::CLIP_LENGTH_INCREASE;
-			::Action* const nowFirst = actionLogger.firstAction[BEFORE];
-			if (nowFirst != nullptr && nowFirst->type == ActionType::PATTERN_PASTE) {
-				type = ActionType::PATTERN_PASTE;
-			}
-			action = actionLogger.getNewAction(type, ActionAddition::ALLOWED);
-			if (action != nullptr && action->currentClip != &clip_) {
-				action = actionLogger.getNewAction(type, ActionAddition::NOT_ALLOWED);
-			}
-			setLength(static_cast<uint32_t>(newLength), action);
-		}
-		else if (undoing && playbackHandler.isEitherClockActive()) {
-			// The revert produced the length without the re-sync it would have done.
-			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-			currentPlaybackMode->reSyncClip(setupModelStackWithTimelineCounter(memory, &ctx_.song, &clip_));
-		}
-		return action;
-	}
-
-	/// Successive shortens of one clip coalesce into one undo step, which records the original length once.
-	::Action* shorten(int32_t newLength) {
-		::Action* action = nullptr;
-		::Action* const first = actionLogger.firstAction[BEFORE];
-		if (first != nullptr && first->type == ActionType::PATTERN_PASTE) {
-			action = actionLogger.getNewAction(ActionType::PATTERN_PASTE, ActionAddition::ALLOWED);
-		}
-		else {
-			action = actionLogger.getNewAction(ActionType::CLIP_LENGTH_DECREASE, ActionAddition::ALLOWED);
-			if (action != nullptr && action->currentClip != &clip_) {
-				action = actionLogger.getNewAction(ActionType::CLIP_LENGTH_DECREASE, ActionAddition::NOT_ALLOWED);
-			}
-		}
-		setLength(static_cast<uint32_t>(newLength), action);
-		return action;
+	/// A lengthening resumes a shortening run of this clip first; successive turns coalesce; a paste being built
+	/// absorbs either.
+	::Action* setLength(uint32_t newLength) {
+		SetAudioClipLength edit{address_, newLength, std::nullopt};
+		::Action* step = nullptr;
+		(void)apply_clip_length(ctx_, edit, project::ClipId{address_.clip_id}, newLength, &step);
+		return step;
 	}
 
 	Context& ctx_;

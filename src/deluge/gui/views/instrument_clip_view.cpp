@@ -59,6 +59,7 @@
 #include "model/edits/change_scale.h"
 #include "model/edits/clear_clip.h"
 #include "model/edits/clip_address_for.h"
+#include "model/edits/clip_length.h"
 #include "model/edits/edit.h"
 #include "model/edits/kit_row_edits.h"
 #include "model/edits/move_notes.h"
@@ -66,6 +67,7 @@
 #include "model/edits/note_address_for.h"
 #include "model/edits/note_params.h"
 #include "model/edits/nudge_note.h"
+#include "model/edits/pad_notes.h"
 #include "model/edits/param_address_for.h"
 #include "model/edits/paste_note_row.h"
 #include "model/edits/paste_param_automation.h"
@@ -74,12 +76,12 @@
 #include "model/edits/repeat_note_edit.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/row_mute.h"
-#include "model/edits/set_clip_length.h"
 #include "model/edits/set_euclidean_events.h"
 #include "model/edits/set_note_row_length.h"
 #include "model/edits/set_param_value.h"
 #include "model/edits/setting_edit.h"
 #include "model/edits/shift_note_row.h"
+#include "model/edits/square.h"
 #include "model/instrument/kit.h"
 #include "model/instrument/melodic_instrument.h"
 #include "model/instrument/non_audio_instrument.h"
@@ -2542,8 +2544,24 @@ void InstrumentClipView::editPadAction(bool state, uint8_t yDisplay, uint8_t xDi
 						newLength = squareWidth; // Protection - otherwise we could end up with a 0-length note!
 					}
 
-					Action* action = actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED);
-					newLength = set_note_length(modelStackWithNoteRow, noteStartPos, oldLength, newLength, action);
+					if (newLength == oldLength) {
+						// the tail already ends there: nothing to record
+					}
+					else if (const std::optional<project::NoteRowAddress> address =
+					             deluge::bridge::address_of(*clip, *noteRow)) {
+						deluge::edits::SetNoteLength edit{*address, noteStartPos, newLength};
+						deluge::edits::Context ctx{*currentSong, currentSong->project};
+						newLength =
+						    deluge::edits::apply(ctx, edit,
+						                         deluge::edits::StepOpening{.type = ActionType::NOTE_EDIT,
+						                                                    .addition = ActionAddition::ALLOWED})
+						            == Error::NONE
+						        ? edit.length_set()
+						        : oldLength;
+					}
+					else {
+						newLength = oldLength; // a row that cannot be named takes no edit
+					}
 
 					if (!original->blurred) {
 						original->length = newLength;
@@ -2574,7 +2592,8 @@ void InstrumentClipView::editPadAction(bool state, uint8_t yDisplay, uint8_t xDi
 
 				uint32_t whichRowsToReRender = (1 << yDisplay);
 
-				Action* action = actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED);
+				// The press session's step opens on every press, a select press's included, as it always has
+				(void)actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED);
 
 				uint32_t desiredNoteLength = squareWidth;
 				if (sound) {
@@ -2609,14 +2628,22 @@ void InstrumentClipView::editPadAction(bool state, uint8_t yDisplay, uint8_t xDi
 						// independent length, do that instead).
 						if (noteRow->hasNoNotes() && !clip->wrapEditing && desiredNoteLength > effectiveLength) {
 							squareStart = 0;
+							// The row's or the clip's length, in the press's step: not a length turn, so no run resumes
+							deluge::edits::Context lengthCtx{*currentSong, currentSong->project};
+							const deluge::edits::StepOpening pressStep{.type = ActionType::NOTE_EDIT,
+							                                           .addition = ActionAddition::ALLOWED};
 							if (noteRow->loopLengthIfIndependent()) {
-								noteRow->setLoopLengthIfIndependent(desiredNoteLength);
+								if (const std::optional<project::NoteRowAddress> address =
+								        deluge::bridge::address_of(*clip, *noteRow)) {
+									deluge::edits::SetNoteRowLength rowLength{*address,
+									                                          static_cast<int32_t>(desiredNoteLength)};
+									(void)deluge::edits::apply(lengthCtx, rowLength, pressStep);
+								}
 							}
 							else {
-								deluge::edits::Context clipLenCtx{*currentSong, currentSong->project};
-								deluge::edits::SetClipLength lengthEdit{deluge::edits::clipAddressFor(*clip),
-								                                        (uint32_t)desiredNoteLength, action, clip};
-								deluge::edits::apply(clipLenCtx, lengthEdit);
+								deluge::edits::SetClipLength lengthEdit{project::ClipAddress{clip->id()},
+								                                        static_cast<uint32_t>(desiredNoteLength)};
+								(void)deluge::edits::apply(lengthCtx, lengthEdit, pressStep);
 
 								// Clip length changing may visually change other rows too, so must re-render them all
 								whichRowsToReRender = 0xFFFFFFFF;
@@ -2650,15 +2677,22 @@ void InstrumentClipView::editPadAction(bool state, uint8_t yDisplay, uint8_t xDi
 				uint32_t maxNoteLengthHere = clip->getWrapEditLevel();
 				desiredNoteLength = std::min(desiredNoteLength, maxNoteLengthHere);
 
-				const SquarePlacement placed =
-				    place_square(modelStackWithNoteRow, squareStart, squareWidth, desiredNoteLength, action,
+				const uint8_t squareType =
+				    press_square(*clip, *noteRow, modelStackWithNoteRow, squareStart, squareWidth, desiredNoteLength,
 				                 isUIModeActive(UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON));
-				const uint8_t squareType = placed.type;
-				Note* firstNote = placed.first;
-				Note* lastNote = placed.last;
+				// The notes the press reaches, found again after any write
+				const deluge::edits::Square reached = deluge::edits::classify_square(
+				    *noteRow, effectiveLength, squareStart, squareWidth, /*allow_tails=*/true);
+				const auto note_at = [&](int32_t pos) {
+					Note* found = noteRow->notes.tryGet(noteRow->notes.firstAtOrAfter(pos));
+					return found != nullptr && found->pos == pos ? found : nullptr;
+				};
+				Note* firstNote =
+				    squareType == SQUARE_NEW_NOTE ? note_at(static_cast<int32_t>(squareStart)) : note_at(reached.first);
+				Note* lastNote = squareType == SQUARE_NEW_NOTE ? firstNote : note_at(reached.last);
 
 				// If error (no ram left), get out
-				if (!squareType) {
+				if (!squareType || firstNote == nullptr || lastNote == nullptr) {
 					display->displayError(Error::INSUFFICIENT_RAM);
 					return;
 				}
@@ -2767,8 +2801,17 @@ void InstrumentClipView::editPadAction(bool state, uint8_t yDisplay, uint8_t xDi
 			    && note_edit::now_ms() - note_edit::last_press_ms().value_or(0) < kEditPadTapMs) {
 
 				ModelStackWithNoteRow* modelStackWithNoteRow = AccidentalRows::noteRowForPress(released, modelStack);
-				clear_square(modelStackWithNoteRow, static_cast<int32_t>(squareStart),
-				             getSquareWidth(xDisplay, modelStackWithNoteRow->getLoopLength()));
+				if (const std::optional<project::NoteRowAddress> address =
+				        deluge::edits::noteRowAddressFor(*modelStackWithNoteRow)) {
+					deluge::edits::RemoveNotes edit{{.row = *address,
+					                                 .pos = squareStart,
+					                                 .length = static_cast<uint32_t>(getSquareWidth(
+					                                     xDisplay, modelStackWithNoteRow->getLoopLength()))}};
+					deluge::edits::Context ctx{*currentSong, currentSong->project};
+					(void)deluge::edits::apply(
+					    ctx, edit,
+					    deluge::edits::StepOpening{.type = ActionType::NOTE_EDIT, .addition = ActionAddition::ALLOWED});
+				}
 
 				if (rootUI == this) {
 					uiNeedsRendering(this, 1 << yDisplay, 0);
@@ -2793,63 +2836,40 @@ void InstrumentClipView::editPadAction(bool state, uint8_t yDisplay, uint8_t xDi
 	}
 }
 
-InstrumentClipView::SquarePlacement InstrumentClipView::place_square(ModelStackWithNoteRow* model_stack,
-                                                                     int32_t square_start, int32_t square_width,
-                                                                     int32_t length, Action* action,
-                                                                     bool extend_previous) {
-	auto* clip = static_cast<InstrumentClip*>(model_stack->getTimelineCounter());
-	NoteRow* note_row = model_stack->getNoteRow();
-	SquarePlacement placed{};
-	placed.type = note_row->getSquareType(
-	    square_start, square_width, &placed.first, &placed.last, model_stack, clip->allowNoteTails(model_stack), length,
-	    action, playbackHandler.isEitherClockActive() && currentSong->isClipActive(clip), extend_previous);
-
-	// A new note while cross-screen editing makes the other screens' corresponding notes too
-	if (placed.type == SQUARE_NEW_NOTE && clip->wrapEditing) {
-		Error error = note_row->addCorrespondingNotes(square_start, length, placed.first->getVelocity(), model_stack,
-		                                              clip->allowNoteTails(model_stack), action);
-		if (error != Error::NONE) {
-			display->displayError(Error::INSUFFICIENT_RAM);
+uint8_t InstrumentClipView::press_square(InstrumentClip& clip, NoteRow& row, ModelStackWithNoteRow* model_stack,
+                                         int32_t square_start, int32_t square_width, int32_t length,
+                                         bool extend_previous) {
+	const bool allow_tails = clip.allowNoteTails(model_stack);
+	const deluge::edits::Square square =
+	    deluge::edits::classify_square(row, model_stack->getLoopLength(), square_start, square_width, allow_tails);
+	switch (square.kind) {
+	case deluge::edits::SquareKind::HEAD:
+		return SQUARE_NOTE_HEAD;
+	case deluge::edits::SquareKind::BLURRED:
+		return SQUARE_BLURRED;
+	case deluge::edits::SquareKind::TAIL:
+		return SQUARE_NOTE_TAIL_UNMODIFIED;
+	default:
+		break;
+	}
+	const std::optional<project::NoteRowAddress> address = deluge::bridge::address_of(clip, row);
+	if (!address) {
+		return 0;
+	}
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	const deluge::edits::StepOpening step{.type = ActionType::NOTE_EDIT, .addition = ActionAddition::ALLOWED};
+	// X held on the empty square after a note, on a row with tails: that note fills the square
+	if (square.kind == deluge::edits::SquareKind::EXTENDABLE && extend_previous && allow_tails) {
+		Note* previous = row.notes.tryGet(row.notes.firstAtOrAfter(square.first));
+		if (previous == nullptr) {
+			return 0;
 		}
-		// addCorrespondingNotes() rebuilds the note array and can free the old one, so the new note at square_start
-		// must be found again in the new array
-		placed.first = placed.last = note_row->notes.tryGet(note_row->notes.firstAtOrAfter(square_start));
+		deluge::edits::SetNoteLength edit{*address, square.first,
+		                                  previous->getLength() + square_start + square_width - square.note_end};
+		return deluge::edits::apply(ctx, edit, step) == Error::NONE ? SQUARE_NOTE_TAIL_MODIFIED : 0;
 	}
-	return placed;
-}
-
-int32_t InstrumentClipView::set_note_length(ModelStackWithNoteRow* model_stack, int32_t note_start_pos,
-                                            int32_t old_length, int32_t new_length, Action* action) {
-	auto* clip = static_cast<InstrumentClip*>(model_stack->getTimelineCounter());
-	NoteRow* note_row = model_stack->getNoteRow();
-	int32_t area_start = 0;
-	int32_t area_width = 0;
-	const bool extend_at_start = (new_length > old_length);
-
-	if (extend_at_start) { // Increasing length
-		// Make sure it doesn't eat into the next note
-		int32_t max_length = note_row->getDistanceToNextNote(note_start_pos, model_stack);
-		new_length = std::min(new_length, max_length);
-
-		area_start = note_start_pos;
-		area_width = new_length;
-	}
-	else { // Decreasing length
-		area_start = note_start_pos + new_length;
-		area_width = old_length - new_length;
-	}
-
-	note_row->clearArea(area_start, area_width, model_stack, action, clip->getWrapEditLevel(), extend_at_start);
-	return new_length;
-}
-
-void InstrumentClipView::clear_square(ModelStackWithNoteRow* model_stack, int32_t square_start, int32_t square_width) {
-	auto* clip = static_cast<InstrumentClip*>(model_stack->getTimelineCounter());
-	Action* action = actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED);
-	NoteRow* note_row = model_stack->getNoteRow();
-	const int32_t wrap_edit_level = clip->getWrapEditLevel();
-	note_row->clearArea(square_start, square_width, model_stack, action, wrap_edit_level);
-	note_row->clearMPEUpUntilNextNote(model_stack, square_start, wrap_edit_level, true);
+	deluge::edits::PlaceNote edit{*address, square_start, length, square_width};
+	return deluge::edits::apply(ctx, edit, step) == Error::NONE && edit.placed() ? SQUARE_NEW_NOTE : 0;
 }
 
 Sound* InstrumentClipView::getSoundForNoteRow(NoteRow* noteRow, ParamManagerForTimeline** getParamManager) {
@@ -6712,10 +6732,7 @@ InstrumentClipView::NoteNudge InstrumentClipView::nudge_note(ModelStackWithNoteR
 	// nudges. The Edit builds its own stacks, so the caller's stack stays valid after apply().
 	auto* clip = static_cast<InstrumentClip*>(model_stack->getTimelineCounter());
 	deluge::edits::Context note_ctx{*currentSong, currentSong->project};
-	deluge::edits::NudgeNote nudge_edit{*address,
-	                                    pos,
-	                                    offset,
-	                                    clip->getWrapEditLevel(),
+	deluge::edits::NudgeNote nudge_edit{*address, pos, offset,
 	                                    /*nudgeAutomation=*/!FlashStorage::automationNudgeNote,
 	                                    /*nudgeMPE=*/true};
 	const Error error = deluge::edits::apply(
