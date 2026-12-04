@@ -43,10 +43,8 @@
 /// @note The spec may include `gui/` and `hid/` (for the model's legacy globals and the pad driver); the
 ///       library may not. Same rule `marker_scene_spec.cpp` and `slicer_scene_spec.cpp` run under.
 
-// Ahead of the rig, which brings in CppSpec: its `context` keyword would otherwise rename the scene's accessor.
-#include "ui/scenes/automation/automation_scene.h"
-
 #include "support/audio_clip_rig.h"
+#include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/keyboard/keyboard_scene.h"
 #include "ui/scenes/performance/performance_scene.h"
 #include "ui/scenes/session/session_scene.h"

@@ -46,6 +46,9 @@ struct FakeAutomationFacts final : bind::AutomationFacts {
 	[[nodiscard]] std::optional<int32_t> knob_at(const project::ParamAddress& address, int32_t /*pos*/) const override {
 		return find(knobs, address);
 	}
+	[[nodiscard]] std::optional<int32_t> shown_knob(const project::ParamAddress& address) const override {
+		return find(knobs, address);
+	}
 	[[nodiscard]] bind::ShortcutMarks overview(const bind::LaneOwner& /*owner*/) const override { return marks; }
 	[[nodiscard]] std::optional<uint8_t> midi_cc_at(uint8_t x, uint8_t y) const override { return ccs[x][y]; }
 	[[nodiscard]] std::optional<project::ParamTarget> param_at(const bind::LaneOwner& /*owner*/, uint8_t x,

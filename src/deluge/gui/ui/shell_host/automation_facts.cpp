@@ -15,7 +15,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_automation_glue.h"
 #include "gui/views/view.h"
-#include "hid/display/display.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/engine_params.h"
 #include "instruments/classic/params.h"
@@ -314,6 +313,11 @@ public:
 			return knob_of(*lane, pos);
 		}
 		return awaits_cable(address) ? std::optional{kAbsentCableKnob} : std::nullopt;
+	}
+
+	[[nodiscard]] std::optional<int32_t> shown_knob(const ParamAddress& address) const override {
+		// The value the lane plays now while the song plays, else its value at the knobs' region.
+		return knob_at(address, static_cast<int32_t>(view.modPos()));
 	}
 
 	[[nodiscard]] bind::ShortcutMarks overview(const LaneOwner& owner) const override {
@@ -615,7 +619,6 @@ public:
 			clip->lastSelectedPatchSource = PatchSource::NONE;
 			clip->lastSelectedParamArrayPosition = 0;
 		}
-		display->cancelPopup();
 		view.setKnobIndicatorLevels();
 		view.setModLedStates();
 	}

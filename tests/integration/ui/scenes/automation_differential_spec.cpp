@@ -54,6 +54,7 @@ namespace diff = deluge::ui::test::differential;
 namespace am = deluge::ui::test::automation;
 namespace ne = deluge::ui::test::note_edit;
 namespace project = deluge::project;
+namespace bind = deluge::ui::scenes::bind;
 using deluge::ui::shell::ButtonId;
 using deluge::ui::widgets::core::EncoderRole;
 
@@ -71,6 +72,8 @@ struct LedgerCase {
 	std::string_view emulator{};
 	/// What else the case waits on besides its task: a shared port another lane is building.
 	std::string_view awaits{};
+	/// Run on each fresh song before the case begins, when the case needs a song the context's does not hold.
+	void (*prepare)() = nullptr;
 	[[nodiscard]] bool main_decides() const { return !emulator.empty(); }
 };
 
@@ -179,6 +182,8 @@ std::string_view context_name(K k) {
 		return "audio";
 	case K::ARRANGEMENT:
 		return "arrangement";
+	case K::KIT_NO_ROW:
+		return "kit_no_row";
 	}
 	return "";
 }
@@ -562,11 +567,9 @@ struct Awaiting {
 	std::string_view on;
 };
 constexpr std::array kAwaiting{
-    Awaiting{"overview_audition", kInstrument,
-             "feat/clip-note-edits: the instrument clip's audition column (ClipSidebar::rows, its row auditions)"},
-    Awaiting{"overview_mute", kInstrument,
-             "feat/clip-note-edits: the instrument clip's mute column (ClipSidebar::rows, NoteRowEdits::mute_pad)"},
-    Awaiting{"scale_toggle", kInstrument, "feat/clip-note-edits: the instrument clip screen's scale button"},
+    Awaiting{"overview_audition", kInstrument, "ClipSidebar::rows and the note-edit session's row auditions"},
+    Awaiting{"overview_mute", kInstrument, "ClipSidebar::rows and NoteRowEdits::mute_pad"},
+    Awaiting{"scale_toggle", kInstrument, "the instrument clip screen's scale button, shared with the clip view"},
 };
 
 /// @brief The cells `main` decides where `next`'s legacy differs, each tied to its snapshot on `main`.
@@ -611,6 +614,33 @@ std::vector<LedgerCase> cell_cases() {
 			out.push_back(std::move(lc));
 		}
 	}
+	return out;
+}
+
+void automate_lpf();
+
+/// @brief The cases a context or a song of their own pins: a kit with no row selected, and a lane automated before
+///        the view opens.
+std::vector<LedgerCase> own_song_cases() {
+	std::vector<LedgerCase> out;
+	// A kit with neither a row selected nor affect-entire on: every pad absent, the permanent popup, a pad selecting
+	// nothing.
+	out.push_back({.c = {.name = "overview kit_no_row", .steps = Steps{}.idle(100).s},
+	               .song = K::KIT_NO_ROW,
+	               .ledger_row = 121,
+	               .task = 11});
+	out.push_back({.c = {.name = "overview_absent_shortcut kit_no_row", .steps = Steps{}.pad(kLpfX, kLpfY).s},
+	               .song = K::KIT_NO_ROW,
+	               .ledger_row = 121,
+	               .task = 11});
+	// An automated lane's editor: its bars, and the value its screen shows (the knobs' position stopped, the lane's
+	// value now playing).
+	out.push_back({.c = {.name = "automated_lane_value synth",
+	                     .steps = Steps{}.pad(kLpfX, kLpfY).idle(300).then(to_overview()).s},
+	               .song = K::SYNTH,
+	               .ledger_row = 126,
+	               .task = 11,
+	               .prepare = automate_lpf});
 	return out;
 }
 
@@ -776,6 +806,7 @@ std::vector<LedgerCase> walks(uint8_t through_task) {
 /// @brief Every case: the cells, the fixes' cases, the cases `main` decides, and the walks over every gesture.
 std::vector<LedgerCase> all_cases() {
 	std::vector<LedgerCase> out = cell_cases();
+	std::ranges::move(own_song_cases(), std::back_inserter(out));
 	std::ranges::move(fix_cases(), std::back_inserter(out));
 	std::ranges::move(main_cases(), std::back_inserter(out));
 	std::ranges::move(walks(17), std::back_inserter(out));
@@ -799,6 +830,8 @@ std::string_view expected_context(K k) {
 		return "audio";
 	case K::ARRANGEMENT:
 		return "arr";
+	case K::KIT_NO_ROW:
+		return "kit";
 	}
 	return "";
 }
@@ -822,7 +855,7 @@ constexpr uint16_t kClipSidebarRow = 125;
 /// @brief What a case leaves out of the comparison: an instrument clip's sidebar columns.
 diff::Mask mask_of(const LedgerCase& lc) {
 	diff::Mask mask = lc.c.mask;
-	if ((bit(lc.song) & kInstrument) != 0) {
+	if ((bit(lc.song) & kInstrument) != 0 || lc.song == K::KIT_NO_ROW) {
 		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
 			mask.mask_pad(kMute, y, kClipSidebarRow);
 			mask.mask_pad(kAudition, y, kClipSidebarRow);
@@ -906,6 +939,23 @@ std::optional<project::ParamAddress> lpf_address() {
 	    stack, getCurrentClip(), false,
 	    project::PluginParam{.plugin = project::OwnerPlugin::INSTRUMENT, .target = *target});
 	return param != nullptr && param->autoParam != nullptr ? deluge::edits::addressFor(*param) : std::nullopt;
+}
+
+/// @brief The low-pass filter's lane automated before the view opens: low over the first four squares, high over the
+///        next four, the undo log left empty.
+void automate_lpf() {
+	const std::optional<project::ParamAddress> lpf = lpf_address();
+	if (!lpf) {
+		return;
+	}
+	const auto zoom = static_cast<int32_t>(currentSong->persistentView.xZoom[NAVIGATION_CLIP]);
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	using Resolve = deluge::edits::SetParamValue::Resolve;
+	deluge::edits::SetParamValue low{*lpf, -(1 << 29), 0, 4 * zoom, Resolve::EXACT};
+	deluge::edits::SetParamValue high{*lpf, 1 << 29, 4 * zoom, 4 * zoom, Resolve::EXACT};
+	(void)deluge::edits::apply(ctx, low);
+	(void)deluge::edits::apply(ctx, high);
+	actionLogger.deleteAllLogs();
 }
 
 /// @brief The nodes of the lane @p address names.
@@ -1001,6 +1051,7 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 				const diff::Case c{.name = run_name(lc.c.name, playing), .steps = lc.c.steps};
 				rig.kind = lc.song;
 				rig.playing = playing;
+				rig.prepare = lc.prepare;
 				const std::vector<diff::Frame> frames = diff::record(c, legacy);
 				expect(frames.size()).to_equal(c.steps.size() + 1);
 				if (lc.ledger_row >= kFirstFixRow && lc.ledger_row <= kLastFixRow && !playing) {
@@ -1017,6 +1068,7 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 			}
 		}
 		rig.playing = false;
+		rig.prepare = nullptr;
 	});
 
 	it("agrees with legacy's frames on every ported case, stopped and playing, on the scene's own shell", _ {
@@ -1032,12 +1084,46 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 				const diff::Case c{.name = run_name(lc.c.name, playing), .steps = lc.c.steps, .mask = mask_of(lc)};
 				rig.kind = lc.song;
 				rig.playing = playing;
+				rig.prepare = lc.prepare;
 				expect(diff::report(c, diff::run(c, legacy, scene))).to_equal(std::string{});
 				++ran;
 			}
 		}
 		rig.playing = false;
+		rig.prepare = nullptr;
 		expect(ran).to_be_greater_than(size_t{0});
+	});
+
+	// The param editor's lane is the owner's selection in the model: a selection made, then cleared, under the view
+	// (as the menu or an undo makes it) moves the scene as it moves legacy.
+	it("follows the model's selection made and cleared under it, as legacy does", _ {
+		am::Rig rig{K::SYNTH};
+		am::LegacySide legacy{rig, false};
+		am::SceneSide scene{rig, legacy.popups()};
+		const auto run = [](diff::Side& side) {
+			std::vector<diff::Frame> frames;
+			side.enter();
+			uint32_t at = diff::kFirstFrameMs;
+			frames.push_back(side.frame(at));
+			const bind::LaneOwner owner = deluge::gui::shell_host::automation_facts().owner_of(std::nullopt, false);
+			const project::ParamTarget pan = *deluge::modulation::params::kSoundParamShortcuts[kPanX][kPanY];
+			deluge::gui::shell_host::automation_selection().select_param(owner, pan);
+			frames.push_back(side.frame(at += 10));
+			deluge::gui::shell_host::automation_selection().clear_param(owner);
+			frames.push_back(side.frame(at += 10));
+			return frames;
+		};
+		const std::vector<diff::Frame> was = run(legacy);
+		const std::vector<diff::Frame> got = run(scene);
+		expect(got.size()).to_equal(was.size());
+		for (size_t i = 0; i < std::min(was.size(), got.size()); ++i) {
+			// The instrument clip's sidebar, as every synth case masks it.
+			const std::string_view field =
+			    diff::first_difference(was[i], got[i], mask_of(LedgerCase{.song = K::SYNTH}));
+			expect(std::string{field}).to_equal(std::string{}, std::format("frame {}: {}", i, got[i].model));
+		}
+		expect(got[1].model).to_contain(std::string{" mode=p "});
+		expect(got[2].model).to_contain(std::string{" mode=o "});
 	});
 
 	it("names the ledger row and the task each case waits on", _ {

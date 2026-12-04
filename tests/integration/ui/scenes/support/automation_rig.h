@@ -60,15 +60,17 @@ using deluge::ui::shell::ButtonId;
 using deluge::ui::widgets::core::EncoderRole;
 
 /// @brief The context a case plays in. The clip contexts are the instrument clip's kinds (`KIT` with a drum
-///        selected, `KIT_AFFECT_ENTIRE` with the clip's affect-entire on), `AUDIO` the session's audio clip, and
-///        `ARRANGEMENT` the song's params, entered from the arranger with the instrument clip arranged at its start.
-enum class SongKind : uint8_t { SYNTH, KIT, KIT_AFFECT_ENTIRE, MIDI, CV, AUDIO, ARRANGEMENT };
+///        selected, `KIT_AFFECT_ENTIRE` with the clip's affect-entire on, `KIT_NO_ROW` with neither), `AUDIO` the
+///        session's audio clip, and `ARRANGEMENT` the song's params, entered from the arranger with the instrument
+///        clip arranged at its start.
+enum class SongKind : uint8_t { SYNTH, KIT, KIT_AFFECT_ENTIRE, MIDI, CV, AUDIO, ARRANGEMENT, KIT_NO_ROW };
 
 /// @brief The note-editing rig's song a context plays on: its own kind for the instrument clip contexts, the synth
 ///        song (whose session holds the audio clip) for the audio clip and the arrangement.
 [[nodiscard]] constexpr ne::SongKind song_of(SongKind kind) {
 	switch (kind) {
 	case SongKind::KIT:
+	case SongKind::KIT_NO_ROW:
 		return ne::SongKind::KIT;
 	case SongKind::KIT_AFFECT_ENTIRE:
 		return ne::SongKind::KIT_AFFECT_ENTIRE;
@@ -97,6 +99,13 @@ inline void make_audio_clip_current() {
 	}
 }
 
+/// @brief The kit's selected drum cleared, its clip's affect-entire off: a kit with no row to show lanes of.
+inline void clear_kit_row() {
+	Clip* const clip = currentSong->getCurrentClip();
+	static_cast<InstrumentClip*>(clip)->affectEntire = false;
+	static_cast<Kit*>(clip->output)->select_drum(nullptr);
+}
+
 /// @brief A song of the case's context, current, the transport stopped and the undo log empty: the note-editing
 ///        rig's song, set up for the context. `reseed` puts a fresh one in place, so every case starts from the same
 ///        model.
@@ -105,6 +114,8 @@ struct Rig {
 	SongKind kind;
 	/// Whether the case's run plays from its start.
 	bool playing = false;
+	/// Run on each fresh song of a clip context with nothing of its own to set up, when a case sets it.
+	void (*prepare)() = nullptr;
 
 	/// @brief The note-editing rig's first song, of @p k's kind, set up for the context: the base builds the song once,
 	///        and this sets it up as `reseed` sets up each later one.
@@ -144,7 +155,9 @@ struct Rig {
 		base.kind = song_of(kind);
 		base.start = kind == SongKind::ARRANGEMENT ? ne::Start::ARRANGER : ne::Start::AUTOMATION;
 		base.opens_in = ne::ClipOpensIn::AUTOMATION;
-		base.prepare = kind == SongKind::AUDIO ? make_audio_clip_current : nullptr;
+		base.prepare = kind == SongKind::AUDIO        ? make_audio_clip_current
+		               : kind == SongKind::KIT_NO_ROW ? clear_kit_row
+		                                              : prepare;
 		base.playing = playing;
 		base.record_store = false;
 	}
@@ -262,13 +275,42 @@ struct ViewState {
 	bool interpolation{};
 	bool pad_selection{};
 	bool menu_view{};
+	std::string leds; ///< the lit LEDs of the buttons the scene owns (`owned_leds`)
 };
+
+/// @brief The buttons whose LEDs the scene declares: the type buttons, BACK and AFFECT ENTIRE.
+inline constexpr std::array kOwnedLeds{ButtonId::Synth, ButtonId::Kit,  ButtonId::Midi,
+                                       ButtonId::Cv,    ButtonId::Back, ButtonId::AffectEntire};
+
+/// @brief The owned LEDs @p lit says are on, each `b<ButtonId>`, a blinking one marked `*`.
+template <typename Lit>
+[[nodiscard]] std::string owned_leds(Lit lit) {
+	std::string out;
+	for (const ButtonId b : kOwnedLeds) {
+		if (const char state = lit(b); state != 0) {
+			out += std::format("b{}{} ", static_cast<int>(b), state == '*' ? "*" : "");
+		}
+	}
+	return out;
+}
+
+/// @brief Legacy's owned LEDs: its indicator states and blinkers.
+[[nodiscard]] inline std::string legacy_owned_leds() {
+	return owned_leds([](ButtonId b) -> char {
+		const auto xy = deluge::hid::button::toXY(session::legacy_button(b));
+		const auto led = static_cast<indicator_leds::LED>(indicator_leds::fromXY(xy.x, xy.y));
+		if (indicator_leds::getLedBlinkerIndex(led) != 255) {
+			return '*';
+		}
+		return indicator_leds::ledStates[static_cast<int32_t>(led)] ? '1' : 0;
+	});
+}
 
 /// @brief The view's state around the lanes: the mode, the context, the note-edit session's press count and held
 ///        audition rows (a bit each, row 0 lowest), the root and current UI, the interpolation and pad-selection
-///        toggles and whether the view sits under the menu; with @p legacy_extras, legacy's UI mode bits and its lit
-///        LEDs, which a scene has neither of (its LEDs are its board's, compared on the shared shell and by the parity
-///        scripts).
+///        toggles and whether the view sits under the menu, then the LEDs: with @p legacy_extras legacy's UI mode bits
+///        and every lit LED, else the owned LEDs alone (`ViewState::leds`), which the scene declares and the services
+///        leave alone.
 [[nodiscard]] inline std::string ui_digest(const ViewState& v, bool legacy_extras) {
 	const auto& session = deluge::gui::ui::shared_note_edit_session();
 	std::string out = std::format("mode={} ctx={} presses={} held={:02x}", v.mode, context_text(v.arrangement),
@@ -278,9 +320,7 @@ struct ViewState {
 	}
 	out += std::format(" root={} ui={} interp={} padsel={} menu={}", v.root, v.current, v.interpolation ? 1 : 0,
 	                   v.pad_selection ? 1 : 0, v.menu_view ? 1 : 0);
-	if (legacy_extras) {
-		out += " leds=" + session::legacy_leds();
-	}
+	out += legacy_extras ? " leds=" + session::legacy_leds() : " leds=" + v.leds;
 	return out;
 }
 
@@ -295,6 +335,7 @@ struct ViewState {
 	if (getRootUI() == &automationView) {
 		v.mode = automationView.inNoteEditor() ? 'n' : automationView.inAutomationEditor() ? 'p' : 'o';
 	}
+	v.leds = legacy_owned_leds();
 	return v;
 }
 
@@ -540,12 +581,14 @@ public:
 		                  : s.mode() == deluge::ui::scenes::automation::Mode::PARAM ? 'p'
 		                                                                            : 'o';
 		const ViewState v{.mode = mode,
-		                  .arrangement = s.context().kind == deluge::ui::scenes::automation::ContextKind::ARRANGEMENT,
+		                  .arrangement =
+		                      s.automation_context().kind == deluge::ui::scenes::automation::ContextKind::ARRANGEMENT,
 		                  .root = ne::ui_letter(getRootUI()),
 		                  .current = ne::ui_letter(getCurrentUI()),
 		                  .interpolation = s.interpolation(),
 		                  .pad_selection = s.pad_selection_mode(),
-		                  .menu_view = s.menu_view()};
+		                  .menu_view = s.menu_view(),
+		                  .leds = scene_owned_leds()};
 		out.model = lane_digest(mode == 'n' ? 'V' : 'P') + " | " + ui_digest(v, false);
 		out.popups = diff::popups_text(popups_.events());
 		popups_.clear();
@@ -554,6 +597,19 @@ public:
 
 private:
 	static constexpr uint32_t kSamplesPerMs = 44;
+
+	/// @brief The owned LEDs the shell left lit on the fake board.
+	[[nodiscard]] std::string scene_owned_leds() const {
+		const std::string state = fake_.state();
+		const auto& by_button = deluge::ui::scenes::deluge_profile().led_by_button;
+		return owned_leds([&](ButtonId b) -> char {
+			const auto i = static_cast<size_t>(b);
+			if (i >= by_button.size() || by_button[i] < 0) {
+				return 0;
+			}
+			return state.find(std::format("led {} on\n", by_button[i])) != std::string::npos ? '1' : 0;
+		});
+	}
 
 	[[nodiscard]] deluge::ui::shell::UiContext ui_context(uint32_t at_ms) const {
 		return deluge::ui::shell::UiContext{

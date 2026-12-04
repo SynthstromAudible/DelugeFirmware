@@ -272,6 +272,8 @@ std::string_view name_of(K kind) {
 		return "audio";
 	case K::ARRANGEMENT:
 		return "arrangement";
+	case K::KIT_NO_ROW:
+		return "kit_no_row";
 	}
 	return "";
 }
@@ -686,15 +688,24 @@ describe automation_facts("scenes/automation the host's AutomationFacts against 
 		}
 	});
 
-	// A MIDI clip's pitch bend is the CC its overview pad names, on that pad, as a press there selects it.
-	it("selects a MIDI clip's pitch bend as its overview's CC, on its pad", _ {
-		LegacyRun run{K::MIDI};
-		const bind::LaneOwner owner = owner_in(K::MIDI);
-		const project::ParamTarget bend = project::midi_cc_param(CC_NUMBER_PITCH_BEND).target;
-		deluge::gui::shell_host::automation_selection().select_param(owner, bend);
-		const std::optional<project::PluginParam> selected = legacy_selected();
-		expect(text(selected ? std::optional{selected->target} : std::nullopt)).to_equal(text(std::optional{bend}));
-		expect(text(legacy_shortcut())).to_equal(text(std::optional{bind::ShortcutPad{.x = 14, .y = 7}}));
+	// A MIDI clip's pitch bend, Y and aftertouch are the CCs its overview pads name, on those pads, as a press there
+	// selects them.
+	it("selects a MIDI clip's pitch bend, Y and aftertouch as its overview's CCs, on their pads", _ {
+		struct Cc {
+			int32_t cc;
+			bind::ShortcutPad pad;
+		};
+		for (const Cc c : {Cc{CC_NUMBER_PITCH_BEND, {.x = 14, .y = 7}}, Cc{CC_NUMBER_Y_AXIS, {.x = 15, .y = 7}},
+		                   Cc{CC_NUMBER_AFTERTOUCH, {.x = 15, .y = 0}}}) {
+			LegacyRun run{K::MIDI};
+			const bind::LaneOwner owner = owner_in(K::MIDI);
+			const project::ParamTarget target = project::midi_cc_param(c.cc).target;
+			deluge::gui::shell_host::automation_selection().select_param(owner, target);
+			const std::optional<project::PluginParam> selected = legacy_selected();
+			expect(text(selected ? std::optional{selected->target} : std::nullopt))
+			    .to_equal(text(std::optional{target}), std::format("CC {}", c.cc));
+			expect(text(legacy_shortcut())).to_equal(text(std::optional{c.pad}), std::format("CC {}", c.cc));
+		}
 	});
 
 	it("is the app's automation ports", _ {

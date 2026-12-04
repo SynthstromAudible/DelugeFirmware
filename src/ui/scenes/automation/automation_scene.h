@@ -17,6 +17,7 @@
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/services/clip_launch.h"
+#include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/services/track_ops.h"
 #include "ui/shell/scene.h"
 #include "ui/views/grid/automation.h"
@@ -51,6 +52,23 @@ struct Range {
 };
 using PadSelection = std::variant<std::monostate, Column, Range>;
 
+/// @brief What the scene shows over its context. The param editor's lane is the owner's selection in the model: the
+///        scene holds it only as the model names it, and moves with it when anything else selects (the menu, an undo).
+/// @{
+struct Overview {
+	bool operator==(const Overview&) const = default;
+};
+struct ParamEditor {
+	project::ParamAddress address;
+	PadSelection selection{}; ///< the column or range held or selected on the lane
+	bool operator==(const ParamEditor&) const = default;
+};
+struct NoteEditor {
+	bool operator==(const NoteEditor&) const = default;
+};
+using Editor = std::variant<Overview, ParamEditor, NoteEditor>;
+/// @}
+
 class AutomationScene final : public shell::Scene {
 public:
 	/// @brief Open on @p entry, over @p clip (none in the arrangement), the context rebuilt from the model.
@@ -64,8 +82,9 @@ public:
 	void reset();
 
 	[[nodiscard]] std::optional<project::ClipAddress> clip() const;
-	[[nodiscard]] const AutomationContext& context() const { return context_; }
-	[[nodiscard]] Mode mode() const { return mode_; }
+	[[nodiscard]] const AutomationContext& automation_context() const { return context_; }
+	[[nodiscard]] Mode mode() const;
+	[[nodiscard]] const Editor& editor() const { return editor_; }
 	/// @brief Whether the editor's writes ramp into their neighbours (SHIFT + (0,6)).
 	[[nodiscard]] bool interpolation() const { return interpolation_; }
 	/// @brief Whether the editor's pads select a column without writing (SHIFT + (0,7)).
@@ -90,25 +109,32 @@ public:
 	[[nodiscard]] views::grid::AutomationGrid present_grid() const;
 
 private:
-	/// @brief The context again from the model: the arrangement's, or the current clip's owner as its selection names
-	///        it now.
+	/// @brief The context and the editor again from the model: the arrangement's owner or the current clip's as its
+	///        selection names it now, and the param editor on the owner's selected param while it has one.
 	void refresh();
-	/// @brief The lane the editor shows: the owner's lane of the selected param.
+	/// @brief The lane the param editor shows; none off the param editor.
 	[[nodiscard]] std::optional<project::ParamAddress> lane_address() const;
+	/// @brief The shortcut blink starts again on the next frame.
+	void restart_blink();
 	/// @brief The window the lanes are read over: the clip's navigation, or the arrangement's.
 	[[nodiscard]] bind::LaneWindow window() const;
 	/// @brief Select @p target on the owner and show its lane.
 	void select(project::ParamTarget target);
-	/// @brief Back to the overview, the owner's selection cleared.
+	/// @brief Back to the overview, the owner's selection cleared and any popup taken down.
 	void to_overview();
 
 	shell::Result button(const shell::UiEvent& event, const shell::UiContext& ctx);
 	shell::Result pad(const shell::UiEvent& event, const shell::UiContext& ctx);
 	shell::Result turn(const shell::UiEvent& event, const shell::UiContext& ctx);
+	/// @brief A vertical turn: an instrument clip's key with Y_ENC held, its colours with SHIFT, else its rows.
+	shell::Result vertical(int8_t offset, const shell::UiContext& ctx);
 	/// @brief A type button on an instrument clip: the selection cleared, then the track's type through `TrackOps`.
 	shell::Result type_button(project::TrackKind kind, bool on, const shell::UiContext& ctx);
 	/// @brief No note pressed or row auditioned: what legacy's `currentUIMode == UI_MODE_NONE` asks of the scene.
 	[[nodiscard]] bool idle() const;
+	[[nodiscard]] const services::NoteEditSession* session() const {
+		return ports_ != nullptr ? ports_->note_session : nullptr;
+	}
 
 	[[nodiscard]] views::grid::AutomationGrid::Overview present_overview() const;
 	[[nodiscard]] views::grid::AutomationGrid::Editor present_editor() const;
@@ -119,15 +145,11 @@ private:
 	}
 
 	const bind::Ports* ports_ = nullptr;
-	const project::Song* model_ = nullptr;
-	std::optional<project::ClipAddress> clip_{};
 	services::TrackOps track_ops_;
 	services::ClipLaunch launch_;
 
 	AutomationContext context_{};
-	Mode mode_ = Mode::OVERVIEW;
-	std::optional<project::ParamAddress> selected_{};
-	PadSelection selection_{};
+	Editor editor_{};
 	bool interpolation_ = true;
 	bool pad_selection_mode_ = false;
 	bool menu_view_ = false;

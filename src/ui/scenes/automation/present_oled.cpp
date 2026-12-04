@@ -6,6 +6,7 @@
 
 #include "gui/l10n/strings.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
+#include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/l10n_bridge.h"
 #include "ui/views/oled/value_editor.h"
 
@@ -20,9 +21,6 @@ namespace {
 std::string_view text(l10n::String id) {
 	return text_lookup(static_cast<uint16_t>(id));
 }
-
-/// @brief Where the param editor reads the value it shows with no pad held: the lane's start.
-constexpr int32_t kShownPos = 0;
 
 } // namespace
 
@@ -53,7 +51,7 @@ void AutomationScene::render_oled(shell::SurfaceRole role, widgets::oled::OledFr
 	const std::optional<bind::LaneFacts> lane = f->lane(*address, window());
 	const bool automated = lane && lane->automated;
 	bind::ValueText value{};
-	if (const std::optional<int32_t> knob = f->knob_at(*address, kShownPos)) {
+	if (const std::optional<int32_t> knob = f->shown_knob(*address)) {
 		value = f->value_text(*address, *knob, std::nullopt);
 	}
 	views::oled::value_editor(frame,
@@ -77,10 +75,14 @@ void AutomationScene::leds(widgets::core::LedFrame& frame) {
 	(void)frame.set(led(shell::ButtonId::Midi), instrument && source == bind::ParamSource::MIDI ? kOn : kOff);
 	(void)frame.set(led(shell::ButtonId::Cv), instrument && source == bind::ParamSource::CV ? kOn : kOff);
 	(void)frame.set(led(shell::ButtonId::Back), kOff);
-	// An audio clip and a kit under affect-entire edit their whole owner.
-	(void)frame.set(led(shell::ButtonId::AffectEntire),
-	                context_.kind == ContextKind::AUDIO_CLIP || source == bind::ParamSource::KIT_AFFECT_ENTIRE ? kOn
-	                                                                                                           : kOff);
+	// The instrument clip's own affect-entire, which a melodic clip keeps too; an audio clip edits its whole clip.
+	bool affect_entire = context_.kind == ContextKind::AUDIO_CLIP;
+	if (instrument && ports_ != nullptr && ports_->keyboard != nullptr) {
+		if (const std::optional<bind::KeyboardClip> clip = ports_->keyboard->current()) {
+			affect_entire = clip->affect_entire;
+		}
+	}
+	(void)frame.set(led(shell::ButtonId::AffectEntire), affect_entire ? kOn : kOff);
 }
 
 } // namespace deluge::ui::scenes::automation

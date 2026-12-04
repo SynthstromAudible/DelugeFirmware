@@ -124,7 +124,7 @@ views::grid::TrackSidebar AutomationScene::present_tracks() const {
 views::grid::AutomationGrid AutomationScene::present_grid() const {
 	views::grid::AutomationGrid d{.body = views::grid::AutomationGrid::Overview{},
 	                              .sidebar = views::grid::ClipSidebar{.macros = false, .cells = {}}};
-	if (mode_ == Mode::PARAM) {
+	if (mode() == Mode::PARAM) {
 		d.body = present_editor();
 	}
 	else {

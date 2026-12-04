@@ -1,5 +1,6 @@
 #include "ui/scenes/automation/automation_scene.h"
 
+#include "base/notify/notice_queue.h"
 #include "project/device_settings.h"
 #include "project/track_kind.h"
 #include "ui/scenes/bind/device_reader.h"
@@ -64,18 +65,22 @@ void AutomationScene::set_ports(const bind::Ports* ports) {
 }
 
 void AutomationScene::reset() {
-	mode_ = Mode::OVERVIEW;
-	selected_.reset();
-	selection_ = {};
+	editor_ = Overview{};
 	pad_selection_mode_ = false;
 	menu_view_ = false;
-	blink_anchor_ms_.reset();
-	blink_fired_step_ = UINT32_MAX;
+	restart_blink();
 	pending_entry_.reset();
 }
 
 std::optional<project::ClipAddress> AutomationScene::clip() const {
-	return clip_;
+	return context_.clip;
+}
+
+Mode AutomationScene::mode() const {
+	if (std::holds_alternative<ParamEditor>(editor_)) {
+		return Mode::PARAM;
+	}
+	return std::holds_alternative<NoteEditor>(editor_) ? Mode::NOTE : Mode::OVERVIEW;
 }
 
 void AutomationScene::open(std::optional<project::ClipAddress> clip, const project::Song* model) {
@@ -85,30 +90,20 @@ void AutomationScene::open(std::optional<project::ClipAddress> clip, const proje
 }
 
 void AutomationScene::open(const bind::AutomationEntry& entry, std::optional<project::ClipAddress> clip,
-                           const project::Song* model) {
-	model_ = model;
+                           const project::Song* /*model*/) {
 	const bool arrangement = entry.from == bind::AutomationEntry::From::ARRANGEMENT;
-	clip_ = arrangement ? std::nullopt : clip;
+	context_.clip = arrangement ? std::nullopt : clip;
 	context_.kind = arrangement ? ContextKind::ARRANGEMENT : ContextKind::INSTRUMENT_CLIP;
-	refresh();
 	// Each opening starts from the device's interpolation default with pad selection off, as legacy's
 	// `initializeView` does.
 	interpolation_ = bind::read_device_flag(ports_ != nullptr ? ports_->device : nullptr,
 	                                        project::device_path::kAutomationInterpolate);
 	pad_selection_mode_ = false;
-	selection_ = {};
-	blink_anchor_ms_.reset();
-	blink_fired_step_ = UINT32_MAX;
-	selected_.reset();
-	mode_ = Mode::OVERVIEW;
+	editor_ = Overview{};
+	restart_blink();
+	refresh();
 	switch (entry.mode) {
 	case bind::AutomationEntry::Mode::RESUME:
-		if (const bind::AutomationFacts* f = facts()) {
-			if (const std::optional<project::ParamTarget> target = f->selected(context_.owner)) {
-				selected_ = project::ParamAddress::of(context_.owner.owner, *target, context_.owner.clip_id);
-				mode_ = Mode::PARAM;
-			}
-		}
 		break;
 	case bind::AutomationEntry::Mode::OVERVIEW:
 		to_overview();
@@ -120,7 +115,8 @@ void AutomationScene::open(const bind::AutomationEntry& entry, std::optional<pro
 		break;
 	case bind::AutomationEntry::Mode::NOTE_VELOCITY:
 		if (context_.allows(Mode::NOTE)) {
-			mode_ = Mode::NOTE;
+			to_overview();
+			editor_ = NoteEditor{};
 		}
 		break;
 	}
@@ -132,16 +128,33 @@ void AutomationScene::refresh() {
 		return;
 	}
 	const bool arrangement = context_.kind == ContextKind::ARRANGEMENT;
-	context_.owner = f->owner_of(clip_, arrangement);
+	context_.owner = f->owner_of(context_.clip, arrangement);
 	context_.kind = context_of(context_.owner, arrangement);
-	context_.clip = clip_;
-	if (selected_) {
-		selected_ = project::ParamAddress::of(context_.owner.owner, selected_->target(), context_.owner.clip_id);
+	// A selected param is the param editor's lane, whatever selected it.
+	if (const std::optional<project::ParamTarget> target = f->selected(context_.owner)) {
+		const project::ParamAddress address =
+		    project::ParamAddress::of(context_.owner.owner, *target, context_.owner.clip_id);
+		const auto* editor = std::get_if<ParamEditor>(&editor_);
+		if (editor == nullptr || editor->address != address) {
+			editor_ = ParamEditor{.address = address};
+			restart_blink();
+		}
+	}
+	else if (std::holds_alternative<ParamEditor>(editor_)) {
+		editor_ = Overview{};
+		pad_selection_mode_ = false;
+		restart_blink();
 	}
 }
 
 std::optional<project::ParamAddress> AutomationScene::lane_address() const {
-	return mode_ == Mode::PARAM ? selected_ : std::nullopt;
+	const auto* editor = std::get_if<ParamEditor>(&editor_);
+	return editor != nullptr ? std::optional{editor->address} : std::nullopt;
+}
+
+void AutomationScene::restart_blink() {
+	blink_anchor_ms_.reset();
+	blink_fired_step_ = UINT32_MAX;
 }
 
 bind::LaneWindow AutomationScene::window() const {
@@ -167,27 +180,23 @@ void AutomationScene::select(project::ParamTarget target) {
 	if (ports_ != nullptr && ports_->automation_selection != nullptr) {
 		ports_->automation_selection->select_param(context_.owner, target);
 	}
-	selected_ = project::ParamAddress::of(context_.owner.owner, target, context_.owner.clip_id);
-	mode_ = Mode::PARAM;
-	blink_anchor_ms_.reset();
-	blink_fired_step_ = UINT32_MAX;
+	refresh();
 }
 
 void AutomationScene::to_overview() {
 	if (ports_ != nullptr && ports_->automation_selection != nullptr) {
 		ports_->automation_selection->clear_param(context_.owner);
 	}
-	selected_.reset();
-	selection_ = {};
+	base::notify::notice_kind(base::notify::Notice::Kind::CancelPopup);
+	editor_ = Overview{};
 	pad_selection_mode_ = false;
-	mode_ = Mode::OVERVIEW;
-	blink_anchor_ms_.reset();
-	blink_fired_step_ = UINT32_MAX;
+	restart_blink();
+	refresh();
 }
 
 bool AutomationScene::idle() const {
-	const services::NoteEditSession* session = ports_ != nullptr ? ports_->note_session : nullptr;
-	return session == nullptr || (session->count() == 0 && !session->auditioning());
+	const services::NoteEditSession* s = session();
+	return s == nullptr || (s->count() == 0 && !s->auditioning());
 }
 
 void AutomationScene::on_resume() {
@@ -216,14 +225,15 @@ Result AutomationScene::handle(const UiEvent& event, const UiContext& ctx) {
 Result AutomationScene::pad(const UiEvent& event, const UiContext& ctx) {
 	const bool on = event.velocity != 0;
 	if (event.x >= kMainColumns) {
-		// The audio clip's sidebar shows nothing to press.
-		return handled();
+		// The audio clip's sidebar shows nothing to press. The instrument clip's mute and audition columns and the
+		// arrangement's status and audition columns are their sidebars' own, which this scene does not take.
+		return context_.kind == ContextKind::AUDIO_CLIP ? handled() : Result::unhandled();
 	}
 	if (!on) {
 		return handled();
 	}
 	// A press on the overview, or with SHIFT anywhere, selects the pad's param.
-	if (mode_ != Mode::OVERVIEW && !ctx.shift) {
+	if (mode() != Mode::OVERVIEW && !ctx.shift) {
 		return handled();
 	}
 	const bind::AutomationFacts* f = facts();
@@ -242,11 +252,11 @@ Result AutomationScene::type_button(project::TrackKind kind, bool on, const UiCo
 	if (!context_.caps().type_buttons) {
 		return handled();
 	}
-	if (!on || !idle() || !clip_) {
+	if (!on || !idle() || !context_.clip) {
 		return handled();
 	}
 	to_overview();
-	track_ops_.type_button(*clip_, kind, ctx.held.has(ButtonId::Load));
+	track_ops_.type_button(*context_.clip, kind, ctx.held.has(ButtonId::Load));
 	refresh();
 	return repainted();
 }
@@ -280,9 +290,10 @@ Result AutomationScene::button(const UiEvent& event, const UiContext& ctx) {
 			return Result::unhandled();
 		}
 		// A kit's affect-entire toggles; whatever the context, the selection goes back to the overview.
-		if (context_.kind == ContextKind::INSTRUMENT_CLIP && kit_source(context_.owner.source) && idle() && clip_
-		    && ports_ != nullptr && ports_->clip_edits != nullptr) {
-			ports_->clip_edits->set_affect_entire(*clip_, context_.owner.source != ParamSource::KIT_AFFECT_ENTIRE);
+		if (context_.kind == ContextKind::INSTRUMENT_CLIP && kit_source(context_.owner.source) && idle()
+		    && context_.clip && ports_ != nullptr && ports_->clip_edits != nullptr) {
+			ports_->clip_edits->set_affect_entire(*context_.clip,
+			                                      context_.owner.source != ParamSource::KIT_AFFECT_ENTIRE);
 		}
 		refresh();
 		to_overview();
@@ -296,38 +307,50 @@ Result AutomationScene::turn(const UiEvent& event, const UiContext& ctx) {
 	switch (event.encoder) {
 	case EncoderRole::Horizontal:
 		// The overview's layout is fixed: a horizontal turn there moves nothing.
-		return mode_ == Mode::OVERVIEW ? handled() : Result::unhandled();
-	case EncoderRole::Vertical: {
-		if (context_.kind == ContextKind::ARRANGEMENT) {
-			// The arrangement's lanes have no rows to scroll; Y_ENC held transposes the song.
-			return ctx.held.has(ButtonId::YEnc) ? Result::unhandled() : handled();
-		}
-		if (context_.kind != ContextKind::INSTRUMENT_CLIP || !clip_ || ports_ == nullptr) {
-			// The audio clip's lanes have no rows.
-			return handled();
-		}
-		if (!idle()) {
-			return handled();
-		}
-		if (ctx.held.has(ButtonId::YEnc)) {
-			if (!kit_source(context_.owner.source) && ports_->clip_commands != nullptr) {
-				(void)ports_->clip_commands->transpose_key(*clip_, event.delta);
-			}
-		}
-		else if (ctx.shift) {
-			if (ports_->clip_edits != nullptr) {
-				ports_->clip_edits->shift_colour(*clip_, event.delta);
-			}
-		}
-		else if (ports_->note_row_edits != nullptr) {
-			ports_->note_row_edits->scroll_rows(*clip_, event.delta);
-		}
-		refresh();
-		return repainted();
-	}
+		return mode() == Mode::OVERVIEW ? handled() : Result::unhandled();
+	case EncoderRole::Vertical:
+		return vertical(event.delta, ctx);
 	default:
 		return Result::unhandled();
 	}
+}
+
+Result AutomationScene::vertical(int8_t offset, const UiContext& ctx) {
+	if (context_.kind == ContextKind::ARRANGEMENT) {
+		// The arrangement's lanes have no rows to scroll; Y_ENC held transposes the song.
+		return ctx.held.has(ButtonId::YEnc) ? Result::unhandled() : handled();
+	}
+	if (context_.kind != ContextKind::INSTRUMENT_CLIP || !context_.clip || ports_ == nullptr) {
+		// The audio clip's lanes have no rows.
+		return handled();
+	}
+	const project::ClipAddress clip = *context_.clip;
+	const services::NoteEditSession* s = session();
+	const bool pressed = s != nullptr && s->count() != 0;
+	const bool auditioning = s != nullptr && s->auditioning();
+	const bool blocked = s != nullptr && s->turns_blocked(services::TurnAxis::VERTICAL);
+	const bool kit = kit_source(context_.owner.source);
+	if (ctx.held.has(ButtonId::YEnc)) {
+		// With nothing pressed, the key moves (a kit has none).
+		if (idle() && !kit && ports_->clip_commands != nullptr) {
+			(void)ports_->clip_commands->transpose_key(clip, offset);
+		}
+	}
+	else if (ctx.shift) {
+		// The clip's colours with nothing pressed; with a row auditioned, a melodic clip's too unless the press has
+		// taken the turn (a kit's auditioned rows have colours of their own, which their row edits move).
+		const bool whole = (!pressed && !auditioning) || (auditioning && !blocked && !kit);
+		if (whole && ports_->clip_edits != nullptr) {
+			ports_->clip_edits->shift_colour(clip, offset);
+		}
+	}
+	else if ((!blocked || (!pressed && !auditioning)) && !(pressed && mode() == Mode::NOTE)
+	         && ports_->note_row_edits != nullptr) {
+		// The rows scroll unless a press has taken the turn, or a note is held in the note editor.
+		ports_->note_row_edits->scroll_rows(clip, offset);
+	}
+	refresh();
+	return repainted();
 }
 
 } // namespace deluge::ui::scenes::automation
