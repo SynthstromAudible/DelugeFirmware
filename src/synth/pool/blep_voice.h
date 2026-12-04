@@ -139,10 +139,13 @@ struct SvfStage {
 	}
 	/// @brief A part starts silent.
 	[[nodiscard]] static StateT<dsp::f32> start(const Shared& /*shared*/, const NoteOn& /*on*/) { return {}; }
-	/// @brief A part's block values for @p settings: its cutoff's tan, once per block.
-	[[nodiscard]] static BlockT<dsp::f32> block(const Kernel::Settings& settings) {
+	/// @brief The block values of each lane of V (a part per lane) for @p settings: its cutoff's tan, once per block.
+	template <class V>
+	[[nodiscard]] static BlockT<V> block(const Kernel::SettingsT<V>& settings) {
 		return Kernel::coefficients(settings);
 	}
+	/// @brief One part's block values (a braced Settings needs no lane type).
+	[[nodiscard]] static BlockT<dsp::f32> block(const Kernel::Settings& settings) { return block<dsp::f32>(settings); }
 	/// @brief Nothing prepared per block.
 	template <class V>
 	using StepT = NoStep;

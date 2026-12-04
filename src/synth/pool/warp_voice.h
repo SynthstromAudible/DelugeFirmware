@@ -73,16 +73,19 @@ struct WarpSound {
 	bool dire = false;                 ///< CPU pressure: render at 1× with the warps kept.
 };
 
-/// @brief One part's block values for the warp source: what the matrix gives it each block.
-struct WarpPartControls {
-	std::array<warp::OscSettings, 2> osc{};                   ///< Each oscillator's pitch and pulse width.
-	std::array<std::array<warp::SlotSettings, 2>, 2> slots{}; ///< Each slot's depth, ratio and dry/wet.
-	std::array<std::array<dsp::f32, 2>, 2> sine_ratio{
-	    {{1.f, 1.f}, {1.f, 1.f}}}; ///< A SINE modulator's ratio, 1/16 to 16.
-	dsp::f32 level1 = 1.f;         ///< Osc 1 in the mix.
-	dsp::f32 level2 = 0.f;         ///< Osc 2 in the mix.
-	dsp::f32 noise_level = 0.f;    ///< Noise in the mix.
+/// @brief The block values for the warp source of each lane of V (a part per lane): what the matrix gives it.
+template <class V>
+struct WarpPartControlsT {
+	std::array<warp::OscSettingsT<V>, 2> osc{};                   ///< Each oscillator's pitch and pulse width.
+	std::array<std::array<warp::SlotSettingsT<V>, 2>, 2> slots{}; ///< Each slot's depth, ratio and dry/wet.
+	std::array<std::array<V, 2>, 2> sine_ratio{
+	    {{V{1.f}, V{1.f}}, {V{1.f}, V{1.f}}}}; ///< A SINE modulator's ratio, 1/16 to 16.
+	V level1{1.f};                             ///< Osc 1 in the mix.
+	V level2{0.f};                             ///< Osc 2 in the mix.
+	V noise_level{0.f};                        ///< Noise in the mix.
 };
+/// @brief One part's block values for the warp source.
+using WarpPartControls = WarpPartControlsT<dsp::f32>;
 
 namespace detail {
 /// Whether a slot in @p mode reads its modulator's signal.
@@ -170,18 +173,22 @@ struct WarpStage {
 		return state;
 	}
 
-	/// @brief A part's block values for @p controls under @p shared.
-	[[nodiscard]] static BlockT<dsp::f32> block(const Shared& shared, const WarpPartControls& controls) {
+	/// @brief The block values of each lane of V (a part per lane) for @p controls under @p shared; a lane computes
+	/// what one part's call does, bit for bit.
+	template <class V>
+	[[nodiscard]] static BlockT<V> block(const Shared& shared, const WarpPartControlsT<V>& controls) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-		BlockT<dsp::f32> b;
-		const auto rate = static_cast<dsp::f32>(std::to_underlying(shared.rate));
+		BlockT<V> b;
+		// 1 or ½: the render rate's frequency, exactly
+		const V per_render{1.f / static_cast<dsp::f32>(std::to_underlying(shared.rate))};
 		for (std::size_t k = 0; k < 2; ++k) {
-			b.osc[k] = warp::osc_block(shared.osc[k], controls.osc[k], controls.slots[k]);
-			b.dry[k] = warp::osc_block(shared.dry[k], controls.osc[k], {});
-			const dsp::f32 render_frequency = std::clamp(controls.osc[k].frequency, 1e-6f, 0.45f) / rate;
+			b.osc[k] = warp::osc_block<V>(shared.osc[k], controls.osc[k], controls.slots[k]);
+			b.dry[k] = warp::osc_block<V>(shared.dry[k], controls.osc[k], {});
+			const V render_frequency = warp::lanes::clamp(controls.osc[k].frequency, 1e-6f, 0.45f) * per_render;
 			for (std::size_t s = 0; s < 2; ++s) {
-				const dsp::f32 ratio = std::clamp(controls.sine_ratio[k][s], 1.f / 16.f, 16.f);
-				b.sine_inc[k][s] = dsp::fp::increment_of(std::min(render_frequency * ratio, warp::kMaxIncrement));
+				const V ratio = warp::lanes::clamp(controls.sine_ratio[k][s], 1.f / 16.f, 16.f);
+				using dsp::min; // a pack's is its own, found by its argument
+				b.sine_inc[k][s] = dsp::fp::increment_of(min(render_frequency * ratio, V{warp::kMaxIncrement}));
 			}
 		}
 		b.level1 = controls.level1;

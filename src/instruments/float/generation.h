@@ -371,7 +371,7 @@ struct LayerRun {
 				    std::size_t num_sounding = 0;
 				    p.pool->render_into(
 				        n,
-				        // A bank's parts at once: their pass over the bank's lanes, then each lane's row controls
+				        // A bank's parts at once: their pass over the bank's lanes, then the row's controls over them
 				        [&](const auto& parts, auto& blocks, auto& state, auto settings) {
 					        constexpr std::size_t kN = std::tuple_size_v<std::remove_cvref_t<decltype(parts)>>;
 					        const std::array<LaneInput, kN> lanes = lane_inputs(parts, notes, p.pool);
@@ -384,19 +384,28 @@ struct LayerRun {
 					        std::array<V, mf::kMaxDestinations> modulated{};
 					        part_pass(pass, std::span<const LaneInput, kN>{lanes}, state, samples, context, clock,
 					                  modulated);
+					        // The row's values by id, as V: the layer's, each part destination's modulated
+					        std::array<V, kMaxRowParams> row{};
+					        for (std::size_t id = 0; id < R::params().size(); ++id) {
+						        row[id] = V{values.row[l][id]};
+					        }
+					        for (std::size_t d = 0; d < row_count; ++d) {
+						        row[program.dests[d].id] = modulated[d];
+					        }
+					        std::array<PartInput, kN> inputs{};
+					        for (std::size_t k = 0; k < kN; ++k) {
+						        inputs[k] = lanes[k].input;
+						        if (parts[k] != nullptr) {
+							        hand_amp<R>(parts[k]->released, state, k, modulated, context, settings[k]);
+							        note_ending(*parts[k], state, k, num_resting, num_sounding);
+						        }
+					        }
+					        R::template controls<V>(p.shared, std::span<const V>{row},
+					                                std::span<const PartInput, kN>{inputs}, context, blocks);
 					        for (std::size_t k = 0; k < kN; ++k) {
 						        if (parts[k] == nullptr) {
-							        continue;
+							        put_lane(blocks, k, typename R::Blocks{}); // an empty lane stays silent
 						        }
-						        std::array<float, kMaxRowParams> row = values.row[l];
-						        for (std::size_t d = 0; d < row_count; ++d) {
-							        row[program.dests[d].id] = mf::lanes::get(modulated[d], k);
-						        }
-						        hand_amp<R>(parts[k]->released, state, k, modulated, context, settings[k]);
-						        note_ending(*parts[k], state, k, num_resting, num_sounding);
-						        typename R::Blocks one{};
-						        R::controls(p.shared, row, lanes[k].input, context, one);
-						        put_lane(blocks, k, one);
 					        }
 				        },
 				        [&](const auto& parts, const auto& state) {

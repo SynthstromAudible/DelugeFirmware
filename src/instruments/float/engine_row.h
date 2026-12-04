@@ -55,23 +55,27 @@ struct RowContext {
 /// @brief A float engine row.
 /// @details Chain is the pool's stages; Sound the code-path choices; Shared the pool's per-stage code paths, built from
 /// the sound and the params that live in it (shared_param); Settings what a part runs its amp envelope by, built from
-/// the program the instrument hands it; Blocks one part's block controls. params() are the
-/// row's own, numbered from 0; values holds them by id. encode_sound and decode_sound write and read the sound in
-/// the instrument's state (decode keeps what the value lacks; false on a value it cannot read). prepare() builds what
-/// the row's voices read and no one else does yet (tables), once, off the audio tier; a second call does nothing.
-/// reads_table says whether oscillator k of a sound reads a user table (the layer then leases its path); set_table
-/// gives it the table's view (a ResourceKind::FLOAT_WAVETABLE view, or null: silence).
+/// the program the instrument hands it; BlocksT<V> a bank's block controls (Blocks one part's). controls builds a
+/// bank's at once, lane l from the row's values (by id, as V) and the note of parts[l]. params() are the row's own,
+/// numbered from 0; values holds them by id. encode_sound and decode_sound write and read the sound in the instrument's
+/// state (decode keeps what the value lacks; false on a value it cannot read). prepare() builds what the row's voices
+/// read and no one else does yet (tables), once, off the audio tier; a second call does nothing. reads_table says
+/// whether oscillator k of a sound reads a user table (the layer then leases its path); set_table gives it the table's
+/// view (a ResourceKind::FLOAT_WAVETABLE view, or null: silence).
 template <class R>
 concept float_engine_row =
-    requires(const R::Sound& sound, const R::Shared& shared, std::span<const float> values, const PartInput& part,
-             const RowContext& context, R::Blocks& blocks, plugin::ParamId id, const dsp::fp::Program& amp) {
+    requires(const R::Sound& sound, const R::Shared& shared, std::span<const float> values,
+             std::span<const dsp::Pack<float, 4>> bank_values, std::span<const PartInput, 1> part,
+             std::span<const PartInput, 4> bank, const RowContext& context, R::Blocks& blocks,
+             R::template BlocksT<dsp::Pack<float, 4>>& bank_blocks, plugin::ParamId id, const dsp::fp::Program& amp) {
 	    typename R::Chain;
 	    { R::kName } -> std::convertible_to<std::string_view>;
 	    { R::params() } -> std::same_as<std::span<const plugin::FloatParam>>;
 	    { R::shared_for(sound, values, context) } -> std::same_as<typename R::Shared>;
 	    { R::settings_for(amp, context) } -> std::same_as<typename R::Settings>;
 	    { R::costs_for(sound) } -> std::same_as<synth::fp::CostTable>;
-	    R::controls(shared, values, part, context, blocks);
+	    R::template controls<float>(shared, values, part, context, blocks);
+	    R::template controls<dsp::Pack<float, 4>>(shared, bank_values, bank, context, bank_blocks);
 	    { R::shared_param(id) } -> std::same_as<bool>;
 	    { R::reads_table(sound, std::size_t{}) } -> std::same_as<bool>;
 	    R::set_table(std::declval<typename R::Sound&>(), std::size_t{}, static_cast<const void*>(nullptr));

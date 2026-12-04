@@ -96,7 +96,8 @@ std::vector<float> pool_mix(uint32_t offset, std::size_t at, const Edit& edit, s
 		pool.render_into(
 		    kBlock,
 		    [&](const auto& part, auto& blocks_of) {
-			    WarpRow::controls(shared, values, PartInput{.on = part.on}, rc, blocks_of);
+			    const PartInput input{.on = part.on};
+			    WarpRow::controls<float>(shared, values, std::span<const PartInput, 1>{&input, 1}, rc, blocks_of);
 		    },
 		    [](const auto&) { return sfp::StereoGain{.left = 1.f, .right = 1.f}; },
 		    std::span{left}.subspan(b * kBlock, kBlock), std::span{right}.subspan(b * kBlock, kBlock));
@@ -134,7 +135,8 @@ std::vector<float> bare(const std::vector<float>& values, float velocity, float 
 		pool.render_into(
 		    kBlock,
 		    [&](const auto& part, auto& blocks_of) {
-			    WarpRow::controls(shared, values, PartInput{.on = part.on}, rc, blocks_of);
+			    const PartInput input{.on = part.on};
+			    WarpRow::controls<float>(shared, values, std::span<const PartInput, 1>{&input, 1}, rc, blocks_of);
 		    },
 		    [&](const auto&) { return sfp::StereoGain{.left = gain, .right = gain}; },
 		    std::span{left}.subspan(b * kBlock, kBlock), std::span{right}.subspan(b * kBlock, kBlock));
@@ -228,7 +230,8 @@ describe float_instrument("the float instrument", ${
 		std::size_t differ = 0;
 		for (std::size_t b = 0; b < 8; ++b) {
 			pool.render(kBlock, [&](const auto& part, auto& blocks) {
-				WarpRow::controls(shared, values, PartInput{.on = part.on}, rc, blocks);
+				const PartInput input{.on = part.on};
+				WarpRow::controls<float>(shared, values, std::span<const PartInput, 1>{&input, 1}, rc, blocks);
 			});
 			pool.for_each_part([&](std::size_t slot, const auto& /*part*/) {
 				for (std::size_t i = 0; i < kBlock; ++i) {

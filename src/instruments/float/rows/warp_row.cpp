@@ -84,7 +84,8 @@ constexpr std::array<FloatParam, kWarpParamCount> kParams{{
     {.id = id_of(WarpParam::RESONANCE), .name = "resonance", .min = 0.5f, .max = 40.f, .default_value = 0.70710678f},
 }};
 
-[[nodiscard]] float at(std::span<const float> values, WarpParam p) {
+template <class V>
+[[nodiscard]] V at(std::span<const V> values, WarpParam p) {
 	return values[static_cast<uint32_t>(p)];
 }
 
@@ -124,14 +125,19 @@ template <class E, std::size_t N>
 
 } // namespace
 
-synth::fp::WarpPartControls detail::warp_controls(std::span<const float> values, const PartInput& part,
-                                                  const RowContext& context) {
-	// The warp oscillator's frequency is f0/fs at the output rate.
-	const float note = part.on.note + part.tuning;
-	const float f1 = 440.f * std::exp2((note - 69.f) / 12.f) / context.sample_rate;
-	const float f2 = f1 * std::exp2(at(values, WarpParam::OSC2_TRANSPOSE) / 12.f);
-	synth::fp::WarpPartControls c;
-	c.osc = {dsp::fp::warp::OscSettings{.frequency = f1}, dsp::fp::warp::OscSettings{.frequency = f2}};
+template <class V>
+synth::fp::WarpPartControlsT<V> detail::warp_controls(std::span<const V> values,
+                                                      std::span<const PartInput, dsp::fp::kLanesOf<V>> parts,
+                                                      const RowContext& context) {
+	synth::fp::WarpPartControlsT<V> c;
+	// The warp oscillator's frequency is f0/fs at the output rate: a lane's pitch, exactly, as one part's
+	for (std::size_t l = 0; l < parts.size(); ++l) {
+		const float note = parts[l].on.note + parts[l].tuning;
+		const float f1 = 440.f * std::exp2((note - 69.f) / 12.f) / context.sample_rate;
+		const float transpose = dsp::fp::detail::lane(at(values, WarpParam::OSC2_TRANSPOSE), l);
+		dsp::fp::put_lane(c.osc[0].frequency, l, f1);
+		dsp::fp::put_lane(c.osc[1].frequency, l, f1 * std::exp2(transpose / 12.f));
+	}
 	for (std::size_t k = 0; k < 2; ++k) {
 		for (std::size_t s = 0; s < 2; ++s) {
 			const auto i = static_cast<uint32_t>((2 * k) + s);
@@ -228,13 +234,26 @@ synth::fp::CostTable WarpRow::costs_for(const Sound& sound) {
 	return synth::fp::warp_costs_for(sound);
 }
 
-void WarpRow::controls(const Shared& shared, std::span<const float> values, const PartInput& part,
-                       const RowContext& context, Blocks& blocks) {
+template <class V>
+void WarpRow::controls(const Shared& shared, std::span<const V> values,
+                       std::span<const PartInput, dsp::fp::kLanesOf<V>> parts, const RowContext& context,
+                       BlocksT<V>& blocks) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
 	std::get<0>(blocks) =
-	    synth::fp::WarpStage::block(std::get<0>(shared), detail::warp_controls(values, part, context));
-	std::get<1>(blocks) = synth::fp::SvfStage::block(
-	    {.cutoff = at(values, WarpParam::CUTOFF) / context.sample_rate, .q = at(values, WarpParam::RESONANCE)});
-	std::get<2>(blocks).gain = 1.f; // velocity reaches the level by the layer's mod matrix (its default cable)
+	    synth::fp::WarpStage::block(std::get<0>(shared), detail::warp_controls<V>(values, parts, context));
+	std::get<1>(blocks) = synth::fp::SvfStage::block(dsp::fp::Svf::SettingsT<V>{
+	    .cutoff = at(values, WarpParam::CUTOFF) * V{1.f / context.sample_rate}, .q = at(values, WarpParam::RESONANCE)});
+	std::get<2>(blocks).gain = V{1.f}; // velocity reaches the level by the layer's mod matrix (its default cable)
 }
+
+// The bank widths the pool renders: one part, Poly2, Poly4
+template void WarpRow::controls<dsp::f32>(const Shared&, std::span<const dsp::f32>, std::span<const PartInput, 1>,
+                                          const RowContext&, BlocksT<dsp::f32>&);
+template void WarpRow::controls<dsp::Pack<dsp::f32, 2>>(const Shared&, std::span<const dsp::Pack<dsp::f32, 2>>,
+                                                        std::span<const PartInput, 2>, const RowContext&,
+                                                        BlocksT<dsp::Pack<dsp::f32, 2>>&);
+template void WarpRow::controls<dsp::Pack<dsp::f32, 4>>(const Shared&, std::span<const dsp::Pack<dsp::f32, 4>>,
+                                                        std::span<const PartInput, 4>, const RowContext&,
+                                                        BlocksT<dsp::Pack<dsp::f32, 4>>&);
 
 } // namespace deluge::instruments::fp

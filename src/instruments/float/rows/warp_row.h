@@ -53,9 +53,12 @@ enum class WarpParam : uint32_t {
 inline constexpr uint32_t kWarpParamCount = static_cast<uint32_t>(WarpParam::RESONANCE) + 1;
 
 namespace detail {
-/// @brief A part's warp controls from the row's @p values and its note.
-[[nodiscard]] synth::fp::WarpPartControls warp_controls(std::span<const float> values, const PartInput& part,
-                                                        const RowContext& context);
+/// @brief The warp controls of each lane of V from the row's @p values (by id, a lane per part) and each lane's note
+/// in @p parts: the pitch per lane by std::exp2, exactly, the rest as V.
+template <class V>
+[[nodiscard]] synth::fp::WarpPartControlsT<V> warp_controls(std::span<const V> values,
+                                                            std::span<const PartInput, dsp::fp::kLanesOf<V>> parts,
+                                                            const RowContext& context);
 } // namespace detail
 
 /// @brief The warp engine row.
@@ -65,8 +68,10 @@ struct WarpRow {
 	using Chain = synth::fp::WarpVoiceChain;
 	using Shared = std::tuple<synth::fp::WarpStage::Shared, synth::fp::SvfStage::Shared, synth::fp::AmpStage::Shared>;
 	using Settings = std::tuple<synth::fp::NoSettings, synth::fp::NoSettings, synth::fp::AmpStage::SettingsT>;
-	using Blocks = std::tuple<synth::fp::WarpStage::BlockT<dsp::f32>, synth::fp::SvfStage::BlockT<dsp::f32>,
-	                          synth::fp::AmpStage::BlockT<dsp::f32>>;
+	template <class V>
+	using BlocksT =
+	    std::tuple<synth::fp::WarpStage::BlockT<V>, synth::fp::SvfStage::BlockT<V>, synth::fp::AmpStage::BlockT<V>>;
+	using Blocks = BlocksT<dsp::f32>;
 
 	/// @brief Builds the saw and triangle bands the warp oscillator reads (once; off the audio tier).
 	static void prepare();
@@ -79,9 +84,12 @@ struct WarpRow {
 	[[nodiscard]] static Settings settings_for(const dsp::fp::Program& amp, const RowContext& context);
 	/// @return The bank costs a pool for @p sound books.
 	[[nodiscard]] static synth::fp::CostTable costs_for(const Sound& sound);
-	/// @brief A part's block controls.
-	static void controls(const Shared& shared, std::span<const float> values, const PartInput& part,
-	                     const RowContext& context, Blocks& blocks);
+	/// @brief A bank's block controls, lane l from the row's @p values (by id, as V) and the note of `parts[l]`: once
+	/// per bank, the coefficients over its lanes. V is f32 (one part), Pack<f32, 2> or Pack<f32, 4>.
+	template <class V>
+	static void controls(const Shared& shared, std::span<const V> values,
+	                     std::span<const PartInput, dsp::fp::kLanesOf<V>> parts, const RowContext& context,
+	                     BlocksT<V>& blocks);
 	/// @return @p sound as the state's value: each oscillator's shape, slots and SUPER count, and the noise.
 	[[nodiscard]] static serialization::Value encode_sound(const Sound& sound);
 	/// @brief Reads @p value into @p sound, keeping what it lacks. @return false on a value it cannot read.

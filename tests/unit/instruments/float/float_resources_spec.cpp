@@ -68,7 +68,8 @@ namespace warp = deluge::dsp::fp::warp;
 			pool.set_shared(shared);
 		}
 		pool.render(kBlock, [&](const auto& part, auto& blocks_) {
-			WarpRow::controls(shared, values, PartInput{.on = part.on}, rc, blocks_);
+			const PartInput input{.on = part.on};
+			WarpRow::controls<float>(shared, values, std::span<const PartInput, 1>{&input, 1}, rc, blocks_);
 		});
 		pool.for_each_part([&](std::size_t slot, const auto& /*part*/) {
 			for (std::size_t i = 0; i < kBlock; ++i) {
