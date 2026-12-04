@@ -935,7 +935,12 @@ bool ActionLogger::allowedToDoReversion() {
 void ActionLogger::notifyClipRecordingAborted(Clip* clip) {
 	deluge::channel::forget_recording_start(*clip); // its start, not yet recorded, has nothing to undo
 	deluge::channel::forget_recording_changes(deluge::project::ClipId{clip->id()}); // nor what it changed since
-
+	if (deluge::memory::onRenderTier()) {
+		// The render deletes no step: the commit drops the one its start was recorded in
+		deluge::channel::note_recording_change({.kind = deluge::channel::RecordingChange::Kind::TAKE_ABORTED,
+		                                        .clip = deluge::project::ClipId{clip->id()}});
+		return;
+	}
 	drop_step_of_start_only(deluge::project::ClipId{clip->id()});
 }
 

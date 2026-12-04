@@ -19,6 +19,8 @@
 #include "clip.h"
 #include "definitions_cxx.hpp"
 #include "libdeluge/system.h"
+#include "memory/heaps.h"
+#include "model/channel/recording_changes.h"
 #include "model/fx/chain_codec.h"
 #include "model/fx/chain_params.h"
 #include "model/project_bridge/param_selection.h"
@@ -251,13 +253,17 @@ void AudioClip::finishLinearRecording(ModelStackWithTimelineCounter* modelStack,
 		return;
 	}
 
-	// Have to do this before setting currentlyRecordingLinearly to false, for vertical scroll reasons
-	Action* action = actionLogger.getNewAction(ActionType::RECORD, ActionAddition::ALLOWED);
-
-	if (!isUnfinishedAutoOverdub) {
-
-		if (action) {
-			// Must happen before sampleHolder.filePath.set()
+	// The sample record before the take, for its undo: before sampleHolder.filePath is set. The render notes it for
+	// the commit; the interaction tier records it at once, before the take's length (the tempoless finish)
+	if (deluge::memory::onRenderTier()) {
+		if (!isUnfinishedAutoOverdub) {
+			deluge::channel::note_audio_take_finished(*this);
+		}
+	}
+	else {
+		// Have to do this before setting currentlyRecordingLinearly to false, for vertical scroll reasons
+		Action* action = actionLogger.getNewAction(ActionType::RECORD, ActionAddition::ALLOWED);
+		if (action != nullptr && !isUnfinishedAutoOverdub) {
 			action->recordAudioClipSampleChange(this);
 		}
 	}

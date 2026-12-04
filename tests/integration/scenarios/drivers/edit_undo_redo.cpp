@@ -2074,11 +2074,6 @@ void check_take_undo(const char* what, Clip* clip, const TakeState& before, cons
 	check(take_state(clip) == after, (std::string{what} + ": redo writes it again").c_str());
 }
 
-/// Whether the render still records undo for a take's writes itself.
-constexpr bool kRenderRecordsUndo = true;
-/// Whether the render still makes the row a recorded note needs.
-constexpr bool kRenderMakesRows = true;
-
 /// What the render has written that it must not, counted so far: undo calls, and model records outside the allowed
 /// sites (a take's length and an overdub's basics).
 struct RenderWrites {
@@ -2103,21 +2098,15 @@ struct RenderWrites {
 	}
 };
 
-/// Checks what the render wrote since @p before against what it may: @p what names the leg.
-void check_render_writes(const char* what, const RenderWrites& before, bool makes_row) {
+/// Checks the render made no undo call and wrote no model record but the allowed ones since @p before: @p what
+/// names the leg.
+void check_render_writes(const char* what, const RenderWrites& before) {
 	const RenderWrites now;
-	check(now.undo_same(before) != kRenderRecordsUndo,
-	      (std::string{what} + (kRenderRecordsUndo ? ": the render records undo" : ": the render makes no undo call"))
-	          .c_str());
-	const bool rows_expected = makes_row && kRenderMakesRows;
-	check(
-	    now.model_same(before) != rows_expected,
-	    (std::string{what} + (rows_expected ? ": the render makes a row" : ": the render writes no other model record"))
-	        .c_str());
+	check(now.undo_same(before), (std::string{what} + ": the render makes no undo call").c_str());
+	check(now.model_same(before), (std::string{what} + ": the render writes no other model record").c_str());
 }
 
-/// Live notes recorded into a linear take, one with its expression: one step, undone and redone exactly. Today the
-/// step holds the rows' legacy note snapshots.
+/// Live notes recorded into a linear take, one with its expression: one step, undone and redone exactly.
 void liveNoteTarget(Song* song) {
 	InstrumentClip* clip = start_take(song);
 	if (clip == nullptr) {
@@ -2188,7 +2177,7 @@ void autoExtendTarget(Song* song) {
 	deluge::memory::noteRenderBlock(true);
 	clip->processCurrentPos(stack, 0); // at the loop end: posReachedEnd, as the render reaches it
 	deluge::memory::noteRenderBlock(false);
-	check_render_writes("auto extend", render_before, /*makes_row=*/false);
+	check_render_writes("auto extend", render_before);
 	deluge::modulation::commitBeforeJob(*song);
 	check(clip->loopLength() > length, "auto extend: the take is extended at its end");
 	live_on(song, clip, 62, length + 24);
@@ -2239,7 +2228,7 @@ void pastEndMoveLeg(Song* song) {
 	deluge::memory::noteRenderBlock(true);
 	session.doLaunch(false); // the take ends, the overdub launches
 	deluge::memory::noteRenderBlock(false);
-	check_render_writes("past-end move", render_before, /*makes_row=*/true);
+	check_render_writes("past-end move", render_before);
 	deluge::modulation::commitBeforeJob(*song);
 	const TakeState after = take_state(clip);
 	check(after.notes.size() + 1 == after_notes.notes.size(), "past-end move: the note leaves the take");
@@ -2252,10 +2241,7 @@ void pastEndMoveLeg(Song* song) {
 	revert_checked(BEFORE, false, false); // the take
 	check(take_state(clip) == before, "past-end move: undone, the take comes back");
 	revert_checked(AFTER, false, false);
-	// The move is recorded once the render notes it: the redo then leaves the note out of the take
-	check((take_state(clip) == after) != kRenderRecordsUndo,
-	      kRenderRecordsUndo ? "past-end move: redone, the note is back past the end (the move unrecorded)"
-	                         : "past-end move: redone, the take without the note");
+	check(take_state(clip) == after, "past-end move: redone, the take without the note");
 	revert_checked(AFTER, false, false);
 	moved_to = song->clipForId(overdub_id);
 	check(moved_to != nullptr && take_state(moved_to) == overdub_after,
@@ -2289,10 +2275,8 @@ void finishMoveTarget(Song* song) {
 	const int32_t render_allocations = deluge::memory::audioTierAllocations() - allocations_before;
 	const TakeState after = take_state(clip);
 	if (after.notes.size() == 1 && after.notes[0][2] == 24) {
-		check_render_writes("finish", render_before, /*makes_row=*/false);
-		// The row's copy for its undo is the render's only allocation while the render records undo
-		check((render_allocations == 0) != kRenderRecordsUndo,
-		      kRenderRecordsUndo ? "finish: the render allocates for undo" : "finish: the render allocates nothing");
+		check_render_writes("finish", render_before);
+		check(render_allocations == 0, "finish: the render allocates nothing");
 	}
 	else {
 		std::fprintf(io.out, "# finish: this song's held note is not lengthened\n");
@@ -2314,11 +2298,7 @@ void earlyNotesTarget(Song* song) {
 	}
 	std::fprintf(io.out, "# target early-notes\n");
 	const TakeState after = take_state(clip);
-	if (after.notes.empty()) {
-		std::fprintf(io.out, "# early notes: this song's start lands none\n"); // its start clears them first
-		end_take(song, clip);
-		return;
-	}
+	check(!after.notes.empty(), "early notes: the start lands the note struck before it");
 	revert_checked(BEFORE, false, false);
 	check(take_state(clip).notes.empty(), "early notes: undo takes it away with the start");
 	revert_checked(AFTER, false, false);
@@ -2354,7 +2334,7 @@ void earlyNotesRenderTarget(Song* song) {
 	deluge::memory::noteRenderBlock(true);
 	const bool begun = clip->opportunityToBeginSessionLinearRecording(stack, &new_output, 0);
 	deluge::memory::noteRenderBlock(false);
-	check_render_writes("early notes at a render start", render_before, /*makes_row=*/true);
+	check_render_writes("early notes at a render start", render_before);
 	deluge::modulation::commitBeforeJob(*song);
 	check(begun, "early notes at a render start: the take begins");
 	const TakeState after = take_state(clip);

@@ -22,9 +22,11 @@
 #include "gui/views/session_root.h"
 #include "gui/views/view.h"
 #include "io/debug/log.h"
+#include "memory/heaps.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/channel/instance_copy.h"
+#include "model/channel/recording_changes.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
 #include "model/drum/drum.h"
@@ -575,8 +577,13 @@ stopOnlyIfOutputTaken:
 	}
 
 	// Now's the point where old linear recording has ended, and new is yet to begin. So separate any Actions, for
-	// separate undoability
-	actionLogger.closeAction(ActionType::RECORD);
+	// separate undoability: the render ends the step at the commit, in order with what it noted of the take
+	if (deluge::memory::onRenderTier()) {
+		deluge::channel::note_recording_change({.kind = deluge::channel::RecordingChange::Kind::TAKE_STEP_ENDED});
+	}
+	else {
+		actionLogger.closeAction(ActionType::RECORD);
+	}
 
 	bool sectionWasJustLaunched = (lastSectionArmed < SECTION_OUT_OF_RANGE);
 	bool anyLinearRecordingAfter = false;

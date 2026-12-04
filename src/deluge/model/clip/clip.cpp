@@ -27,6 +27,7 @@
 #include "memory/heaps.h"
 #include "model/action/action_logger.h"
 #include "model/channel/instance_copy.h"
+#include "model/channel/recording_changes.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/clip_address_for.h"
@@ -843,18 +844,10 @@ void Clip::posReachedEnd(ModelStackWithTimelineCounter* modelStack) {
 			// area drawn as being past the end of the Clip just shrank.
 			notify_content_changed();
 
-			// For InstrumentClips only, we record and make undoable the length-change here. For AudioClips, on the
-			// other hand, it happens in one go at the end of the recording - because for those, if recording is aborted
-			// part-way, the whole Clip is deleted. But, don't do this if this Clips still would get deleted as an
-			// "abandoned overdub" (meaning it has no notes), cos if that happened, we definitely don't want to have a
-			// consequence - pointer pointing to it!
-			if (true || type != ClipType::AUDIO) {
-				D_PRINTLN("getting new action");
-				Action* action = actionLogger.getNewAction(ActionType::RECORD, ActionAddition::ALLOWED);
-				if (action) {
-					action->recordClipLengthChange(this, oldLength);
-				}
-			}
+			// Undone with the take: the commit records it by id
+			deluge::channel::note_recording_change({.kind = deluge::channel::RecordingChange::Kind::CLIP_EXTENDED,
+			                                        .clip = deluge::project::ClipId{id()},
+			                                        .old_length = static_cast<uint32_t>(oldLength)});
 		}
 	}
 }
