@@ -158,6 +158,12 @@ describe effect_clap("an effect behind CLAP's ABI", ${
 		expect(tail->get(fx->plugin())).to_equal(0U);
 	});
 
+	it("keeps Hosted small enough to make, move and hold on the device's stack", _ {
+		// The program stack is 32 KB: a Hosted is made, moved into an optional and into a slot, so its event buffer
+		// must not live inside it
+		expect(sizeof(Hosted)).to_be_less_than(std::size_t{256});
+	});
+
 	it("has no note ports and one in-place audio port pair", _ {
 		spec_fx::Host host;
 		EffectHost<spec_fx::Host> effect_host{host};

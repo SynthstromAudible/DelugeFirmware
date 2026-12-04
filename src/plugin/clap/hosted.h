@@ -32,6 +32,8 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
+#include <new>
 #include <optional>
 #include <span>
 #include <utility>
@@ -55,6 +57,11 @@ public:
 			return std::nullopt;
 		}
 		Hosted h;
+		h.in_.reset(new (std::nothrow) std::array<ClapEvent, kEvents>{}); // NOLINT(*-owning-memory): the unique_ptr's
+		if (h.in_ == nullptr) {
+			plugin->destroy(plugin);
+			return std::nullopt;
+		}
 		h.plugin_ = plugin;
 		h.params_ = static_cast<const clap_plugin_params_t*>(plugin->get_extension(plugin, CLAP_EXT_PARAMS));
 		h.budget_ = static_cast<const DelugeBudget*>(plugin->get_extension(plugin, kBudgetExt));
@@ -70,6 +77,7 @@ public:
 		if (this != &other) {
 			destroy();
 			plugin_ = std::exchange(other.plugin_, nullptr);
+			in_ = std::move(other.in_);
 			params_ = other.params_;
 			budget_ = other.budget_;
 			state_tree_ = other.state_tree_;
@@ -112,11 +120,11 @@ public:
 	clap_process_status process(uint32_t frames, std::span<const Event> events, std::span<float> left,
 	                            std::span<float> right, NoteEnds<64>* ends, const Transport& transport = {}) {
 		const clap_event_transport_t clap_transport = to_clap(transport);
-		InEvents in{.count = std::min(events.size(), in_.size())};
+		InEvents in{.count = std::min(events.size(), kEvents)};
 		for (std::size_t i = 0; i < in.count; ++i) {
-			in_[i] = to_clap(events[i]);
+			(*in_)[i] = to_clap(events[i]);
 		}
-		in.events = in_.data();
+		in.events = in_->data();
 		clap_input_events_t in_list{.ctx = &in, .size = &InEvents::size, .get = &InEvents::get};
 		OutEvents out{.ends = ends};
 		clap_output_events_t out_list{.ctx = &out, .try_push = &OutEvents::try_push};
@@ -140,11 +148,11 @@ public:
 	clap_process_status process_in_place(uint32_t frames, std::span<const Event> events, std::span<float> left,
 	                                     std::span<float> right, const Transport& transport = {}) {
 		const clap_event_transport_t clap_transport = to_clap(transport);
-		InEvents in{.count = std::min(events.size(), in_.size())};
+		InEvents in{.count = std::min(events.size(), kEvents)};
 		for (std::size_t i = 0; i < in.count; ++i) {
-			in_[i] = to_clap(events[i]);
+			(*in_)[i] = to_clap(events[i]);
 		}
-		in.events = in_.data();
+		in.events = in_->data();
 		clap_input_events_t in_list{.ctx = &in, .size = &InEvents::size, .get = &InEvents::get};
 		OutEvents out{};
 		clap_output_events_t out_list{.ctx = &out, .try_push = &OutEvents::try_push};
@@ -169,9 +177,9 @@ public:
 		if (params_ == nullptr || processing_) {
 			return false;
 		}
-		in_[0] = to_clap(Event{.offset = 0, .body = ParamValue{.id = id, .value = static_cast<float>(value)}});
-		in_[0].value.value = value;
-		InEvents in{.events = in_.data(), .count = 1};
+		(*in_)[0] = to_clap(Event{.offset = 0, .body = ParamValue{.id = id, .value = static_cast<float>(value)}});
+		(*in_)[0].value.value = value;
+		InEvents in{.events = in_->data(), .count = 1};
 		clap_input_events_t in_list{.ctx = &in, .size = &InEvents::size, .get = &InEvents::get};
 		OutEvents out{};
 		clap_output_events_t out_list{.ctx = &out, .try_push = &OutEvents::try_push};
@@ -215,6 +223,7 @@ public:
 	}
 
 private:
+	static constexpr std::size_t kEvents = 256; ///< The most events one block carries in; more are dropped.
 	Hosted() = default;
 
 	/// A block's events as CLAP reads them.
@@ -251,7 +260,8 @@ private:
 	const DelugeEffectCost* effect_cost_ = nullptr;
 	bool active_ = false;
 	bool processing_ = false;
-	std::array<ClapEvent, 256> in_{};
+	/// A block's events as CLAP reads them, on the heap: a Hosted is made and moved on the stack, which is small.
+	std::unique_ptr<std::array<ClapEvent, kEvents>> in_;
 };
 
 } // namespace deluge::plugin::clap

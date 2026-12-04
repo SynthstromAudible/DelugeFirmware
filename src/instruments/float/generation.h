@@ -952,6 +952,9 @@ struct Generation {
 	/// Each layer's post-sum chain, when its state names a slot; a kept slot's instance is taken from the generation
 	/// this one was built from, as a kept pool is.
 	std::array<std::optional<effects::SlotChain>, kMaxLayers> chains{};
+	/// Where build keeps a layer's matrix while the layer takes its pool (interaction tier): a LayerRun is kilobytes,
+	/// too many for the stack.
+	LayerRun<Rows...> matrix_scratch_{};
 	std::size_t layer_count = 0;
 	int source = -1; ///< The generation it was built from (its inherited pools' source), or −1.
 	std::atomic<Phase> phase{Phase::FREE};
@@ -973,7 +976,9 @@ struct Generation {
 			with_row<Rows...>(s.layers[l].engine.index(),
 			                  [&]<class R> { ok = layers[l].template set_matrix<R>(s.layers[l]); });
 			if (!ok) {
-				layers = {};
+				for (LayerRun<Rows...>& run : layers) {
+					reset_run(run);
+				}
 				return false; // cables the matrix refuses: nothing allocated
 			}
 		}
@@ -982,7 +987,8 @@ struct Generation {
 			const std::size_t row = layer.engine.index();
 			const uint8_t polyphony = std::clamp<uint8_t>(layer.polyphony, 1, kMaxPolyphony);
 			const bool same_row = from != nullptr && l < from->layer_count && from->layers[l].pool.index() == row + 1;
-			const LayerRun<Rows...> matrix = layers[l];
+			LayerRun<Rows...>& matrix = matrix_scratch_;
+			keep_matrix(matrix, layers[l]);
 			if (same_row && from->layers[l].polyphony == polyphony) {
 				inherit(l, from->layers[l]);
 				keep_matrix(layers[l], matrix);
@@ -1018,6 +1024,13 @@ struct Generation {
 	}
 
 	/// @brief @p run takes the matrix set_matrix gave @p from: its program, LFO and envelope kinds and row count.
+	/// @brief @p run back to a new LayerRun, in place: a LayerRun is kilobytes, more than a temporary on the stack
+	/// should hold.
+	static void reset_run(LayerRun<Rows...>& run) {
+		std::destroy_at(&run);
+		std::construct_at(&run);
+	}
+
 	static void keep_matrix(LayerRun<Rows...>& run, const LayerRun<Rows...>& from) {
 		run.program = from.program;
 		run.lfos = from.lfos;
@@ -1089,7 +1102,7 @@ struct Generation {
 					host.release(h);
 				}
 			}
-			run = {};
+			reset_run(run);
 		}
 		for (std::optional<effects::SlotChain>& chain : chains) {
 			chain.reset();
@@ -1112,7 +1125,7 @@ private:
 	/// Layer @p l plays @p given's pool: only the pool's address, memory and capacity are taken (the interaction
 	/// tier's), and @p given is marked handed on.
 	void inherit(std::size_t l, LayerRun<Rows...>& given) {
-		layers[l] = {};
+		reset_run(layers[l]);
 		std::visit(
 		    [&]<class P>(const P& p) {
 			    if constexpr (!std::same_as<P, std::monostate>) {
@@ -1162,7 +1175,7 @@ private:
 		// The allocation is raw bytes from the host: the pool object is made at its head, its storage after.
 		Pool* pool = std::construct_at(static_cast<Pool*>(memory), std::span<std::byte>{base + kHead, storage},
 		                               polyphony, R::costs_for(sound));
-		layers[l] = {};
+		reset_run(layers[l]);
 		layers[l].pool = RowPool<R>{.pool = pool, .shared = {}};
 		layers[l].memory = memory;
 		layers[l].polyphony = polyphony;

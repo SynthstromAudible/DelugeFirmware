@@ -527,7 +527,8 @@ private:
 
 	/// The published params for @p state: the first row's and the layer's own, then every layer's slot params.
 	void publish(const State& state) {
-		Published p;
+		Published& p = published_; // in place: the list is kilobytes
+		p.count = 0;
 		using First = std::tuple_element_t<0, std::tuple<Rows...>>;
 		for (const plugin::FloatParam& row : First::params()) {
 			p.params[p.count++] = row;
@@ -551,7 +552,6 @@ private:
 				}
 			}
 		}
-		published_ = p;
 	}
 
 	/// Frees the generations the audio tier retired (interaction tier).
