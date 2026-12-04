@@ -1282,6 +1282,26 @@ Against F1b-1 (4b77ab9c4), 3 rounds each, 2026-12-03, cycles per voice-sample at
 - **The BLEP pool** is unchanged: the amp stage has no depth (a depth multiply per sample cost it 4 to 6.5 % at 3 to
   8 parts before it went).
 
+### Lanes are parts (F1c-1)
+
+Against F1b-2 (8f9255ca0), 3 rounds each, 2026-12-03, cycles per voice-sample at n = 128 (instructions):
+
+| case | F1b-2 | F1c-1 | |
+|---|---|---|---|
+| `fp_instrument_direct_4` | 310.6 (217) | 314.4 (211) | +1.2 % |
+| `fp_instrument_direct_4_matrix` | 331.8 (233) | 329.2 (216) | −0.8 % |
+| `fp_instrument_direct_4_envelopes` | 343.8 (248) | 345.5 (236) | +0.5 % |
+| `fp_instrument_warp_1` | 689.1 (611) | 696.4 (622) | +1.1 % |
+| `fp_instrument_warp_4` | 314.6 (218) | 319.4 (211) | +1.5 % |
+
+- **Fewer instructions, no fewer cycles.** The part pass over a bank runs 3–7 % fewer instructions at four voices, and
+  the cycles stay within ±1.5 %: the pass still moves each lane between NEON and the core one value at a time (the note's
+  sources in, each lane's row values out to the row's scalar controls, the per-lane amp check), and on the A9 each such
+  move stalls. The win waits on F1c-2, the row's block coefficients over the bank's lanes, which removes the per-lane
+  gather; a part alone (`warp_1`, a Mono bank) gains nothing from lanes and pays the extra bookkeeping.
+- **The image.** The instrument's pool keeps a per-part state, so it is a different type from the plain warp pool: the
+  float_instrument list no longer carries `fp_pool_warp_*` (two copies of the warp render did not fit).
+
 ## Float warp voice through the pool
 
 `float_pool_warp` list (`docs/dev/device_benchmarking.md`): the warp voice (`synth::fp::WarpStage`: osc 1 a saw with
