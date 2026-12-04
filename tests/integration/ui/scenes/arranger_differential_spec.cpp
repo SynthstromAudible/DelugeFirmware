@@ -691,6 +691,17 @@ std::vector<LedgerCase> cases() {
 	                            {.q = "QA4", .playing = true, .from = 4, .to = 5, .pads_from = 3}});
 	fix("qa4_record_mid_drag_270", {{.q = "QA4", .from = 3, .to = 4, .pads_from = 2},
 	                                {.q = "QA4", .playing = true, .from = 3, .to = 4, .pads_from = 2}});
+	// The last touched track is the track itself, wherever the song's order puts it: the kit, touched at the second
+	// place, holds the third once a track is made at the first; touched at the third, it holds the second once the
+	// track at the first is deleted.
+	const auto kit_moved = [](bool playing, size_t from, size_t to, std::string legacy, std::string now) {
+		return Fix{
+		    .q = "QA9", .playing = playing, .from = from, .to = to, .was = std::move(legacy), .now = std::move(now)};
+	};
+	fix("qa9_track_made_below", {kit_moved(false, 4, 6, "last=1/384/0", "last=2/384/0"),
+	                             kit_moved(true, 4, 6, "last=1/384/0", "last=2/384/0")});
+	fix("qa9_track_deleted_below", {kit_moved(false, 7, 10, "last=2/384/0", "last=1/384/0"),
+	                                kit_moved(true, 7, 10, "last=2/384/0", "last=1/384/0")});
 	return out;
 }
 
@@ -809,6 +820,13 @@ std::vector<LedgerCase> walks() {
 	out[8].fixes = {{.q = "rig frame", .from = 163, .to = 164, .oled_from = 164},
 	                {.q = "rig frame", .playing = true, .from = 163, .to = 164, .oled_from = 164}};
 	out[8].until = 164;
+	// Seed 8: the kit, last touched at the second place, takes the third when a vertical turn with the MIDI track's
+	// audition held moves that track above it: the last touched track is the kit still.
+	const auto kit_moved = [](bool playing) {
+		return Fix{
+		    .q = "QA9", .playing = playing, .from = 190, .to = 209, .was = "last=1/4224/255", .now = "last=2/4224/255"};
+	};
+	out[7].fixes = {kit_moved(false), kit_moved(true)};
 	return out;
 }
 

@@ -187,13 +187,25 @@ inline void settle_loads() {
 	return clip->isArrangementOnlyClip() ? 'a' : 's';
 }
 
-/// @brief The arranger's instance last touched, in the digest's form: the track's index, the position, the section,
-///        and the position a switch to the arrangement starts at; none read as -1, as the first track, and a section
-///        none as legacy's 255.
+/// @brief The arranger's instance last touched, in the digest's form: its track's place in the song's order now, the
+///        position, the section, and the position a switch to the arrangement starts at; none read as -1, no track
+///        as the first, a track the song no longer has as -1, and a section none as legacy's 255.
 [[nodiscard]] inline std::string last_digest() {
 	const deluge::ui::scenes::arranger::LastInteraction& last =
 	    deluge::ui::scenes::arranger::arranger_scene().last_interaction();
-	return std::format("last={}/{}/{} apos={}", last.track_index.value_or(0), last.pos.value_or(-1),
+	int32_t place = 0;
+	if (last.track) {
+		place = -1;
+		int32_t i = 0;
+		for (const Output* output = currentSong->live.media.first_output; output != nullptr;
+		     output = output->next, ++i) {
+			if (output->id() == std::optional{std::to_underlying(*last.track)}) {
+				place = i;
+				break;
+			}
+		}
+	}
+	return std::format("last={}/{}/{} apos={}", place, last.pos.value_or(-1),
 	                   static_cast<int>(last.section.value_or(deluge::ui::scenes::arranger::kNoSection)),
 	                   last.arrangement_pos.value_or(-1));
 }

@@ -56,9 +56,9 @@ struct PendingTrack {
 
 /// @brief What the next new instance takes its clip from, and where playback switches in.
 struct LastInteraction {
-	/// The touched instance's track, by its place in the song's order (the row plus the row scroll), found again when
-	/// used: a track moved since leaves the place to whichever track holds it then. None until an instance is touched.
-	std::optional<int32_t> track_index;
+	/// The touched instance's track, wherever the song's order puts it since: none until an instance is touched; one
+	/// deleted since holds no instance.
+	std::optional<project::TrackId> track;
 	std::optional<project::InstanceId> instance;
 	std::optional<int32_t> pos; ///< none until an instance is touched; a time edit keeps none as none
 	/// The touched instance's clip's section: none for an empty or arrangement-only one. Section 0 until one is

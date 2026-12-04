@@ -347,10 +347,8 @@ private:
 	///        knobs on it.
 	void hold_instance(project::TrackId track, const bind::ArrangementInstance& instance, uint8_t x, uint8_t y,
 	                   bool on_head, bool release_acts, const shell::UiContext& ctx);
-	/// @brief @p instance, on row @p y, is the last touched: what the next new instance takes its clip from.
-	void touch(uint8_t y, const bind::ArrangementInstance& instance);
-	/// @brief The track at @p index in the song's order, every track counted; the first track past either end.
-	[[nodiscard]] std::optional<project::TrackId> track_at(int32_t index) const;
+	/// @brief @p instance, on @p track, is the last touched: what the next new instance takes its clip from.
+	void touch(project::TrackId track, const bind::ArrangementInstance& instance);
 	/// @brief The song's tracks, fetched once a tick and read from there until the next tick or event.
 	[[nodiscard]] const std::vector<bind::ArrangementTrack>& tracks_now() const;
 	/// @brief The track @p track's facts, from `tracks_now()`, or none for a track the song no longer has.

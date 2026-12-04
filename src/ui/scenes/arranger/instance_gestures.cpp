@@ -88,18 +88,17 @@ std::optional<project::ClipId> ArrangerScene::clip_from_section(project::TrackId
 }
 
 std::optional<project::ClipId> ArrangerScene::clip_for_new_instance(project::TrackId track) {
-	// The instance last touched, found again at its track's place and its position (not by its id): its clip on its
-	// own track, or its section on another.
-	const std::optional<project::TrackId> last_track = last_.track_index ? track_at(*last_.track_index) : std::nullopt;
-	if (last_track && last_.pos && rows_port() != nullptr) {
-		for (const bind::ArrangementInstance& i : rows_port()->instances(*last_track, *last_.pos, kLatest)) {
+	// The instance last touched, found again on its track at its position (not by its id): its clip on its own track,
+	// or its section on another.
+	if (last_.track && last_.pos && rows_port() != nullptr) {
+		for (const bind::ArrangementInstance& i : rows_port()->instances(*last_.track, *last_.pos, kLatest)) {
 			if (i.pos < *last_.pos) {
 				continue;
 			}
 			if (i.pos != *last_.pos) {
 				break;
 			}
-			if (*last_track == track) {
+			if (*last_.track == track) {
 				return i.clip_kind == bind::InstanceClip::SESSION ? i.clip : std::nullopt;
 			}
 			if (!i.clip) {
@@ -112,8 +111,8 @@ std::optional<project::ClipId> ArrangerScene::clip_for_new_instance(project::Tra
 	return clip_from_section(track);
 }
 
-void ArrangerScene::touch(uint8_t y, const bind::ArrangementInstance& instance) {
-	last_.track_index = y + (rows_port() != nullptr ? rows_port()->navigation().y_scroll : 0);
+void ArrangerScene::touch(project::TrackId track, const bind::ArrangementInstance& instance) {
+	last_.track = track;
 	last_.instance = instance.instance;
 	last_.pos = instance.pos;
 	last_.section = section_of(instance);
@@ -134,7 +133,7 @@ void ArrangerScene::hold_instance(project::TrackId track, const bind::Arrangemen
 	                              .valid = true,
 	                              .on_head = on_head,
 	                              .release_acts = release_acts};
-	touch(y, instance);
+	touch(track, instance);
 	x_enc_mode_ = false;
 	blink_restart_ = true;
 	if (edits() != nullptr) {
@@ -258,10 +257,9 @@ void ArrangerScene::release_held(const UiContext& ctx) {
 		return;
 	}
 	// An empty instance gets its clip as its pad is let go.
-	const std::optional<project::TrackId> last_track = last_.track_index ? track_at(*last_.track_index) : std::nullopt;
-	if (!last_.section && last_track && last_.instance) {
-		if (const std::optional<bind::ArrangementInstance> touched = instance_now(*last_track, *last_.instance);
-		    touched && !touched->clip && !e->give_clip(*last_track, *last_.instance)) {
+	if (!last_.section && last_.track && last_.instance) {
+		if (const std::optional<bind::ArrangementInstance> touched = instance_now(*last_.track, *last_.instance);
+		    touched && !touched->clip && !e->give_clip(*last_.track, *last_.instance)) {
 			end_held_instance();
 			return;
 		}
@@ -343,7 +341,7 @@ void ArrangerScene::cycle_held(int8_t offset) {
 		(void)e->resize_instance(held.track, held.instance, held.desired_length);
 	}
 	if (const std::optional<bind::ArrangementInstance> now = instance_now(held.track, held.instance)) {
-		touch(held.y, *now);
+		touch(held.track, *now);
 		blink_restart_ = true;
 		names_drawn_ = true;
 		e->focus_instance(held.track, held.instance);

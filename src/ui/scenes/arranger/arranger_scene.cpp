@@ -74,10 +74,6 @@ const bind::ArrangementTrack* ArrangerScene::track_facts(project::TrackId track)
 	return it != tracks.end() ? &*it : nullptr;
 }
 
-std::optional<project::TrackId> ArrangerScene::track_at(int32_t index) const {
-	return rows_port() != nullptr ? rows_port()->track_at(index) : std::nullopt;
-}
-
 void ArrangerScene::on_model_changed(const base::notify::DirtySet& /*dirty*/) {
 	tracks_now_.reset();
 	reconcile_tracks();
@@ -419,9 +415,8 @@ void ArrangerScene::take_held_instance(project::TrackId track, project::Instance
 }
 
 std::optional<project::ClipAddress> ArrangerScene::clip_for_selection() const {
-	const std::optional<project::TrackId> last_track = last_.track_index ? track_at(*last_.track_index) : std::nullopt;
-	if (held_instance_ && last_track && last_.instance) {
-		const std::optional<bind::ArrangementInstance> touched = instance_now(*last_track, *last_.instance);
+	if (held_instance_ && last_.track && last_.instance) {
+		const std::optional<bind::ArrangementInstance> touched = instance_now(*last_.track, *last_.instance);
 		if (touched && touched->clip) {
 			return project::ClipAddress{.clip_id = std::to_underlying(*touched->clip)};
 		}

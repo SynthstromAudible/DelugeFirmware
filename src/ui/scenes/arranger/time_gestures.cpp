@@ -273,7 +273,7 @@ void ArrangerScene::place_dragged() {
 	held.valid_scroll = scroll;
 	blink_due_ms_.reset();
 	if (const std::optional<bind::ArrangementInstance> placed = instance_now(held.track, held.instance)) {
-		touch(held.y_pressed, *placed);
+		touch(held.track, *placed);
 		if (changed_track && placed->clip) {
 			e->focus_instance(held.track, held.instance); // the knobs follow its clip onto the new track
 		}
