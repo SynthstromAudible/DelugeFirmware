@@ -919,90 +919,45 @@ thatsDone:
 	return Error::NONE;
 }
 
-void NoteRow::recordNoteOff(uint32_t noteOffPos, ModelStackWithNoteRow* modelStack, Action* action, int32_t velocity) {
-
-	// If we're just about to pass the actual recorded note, though, don't do it.
-	if (noteOffPos < ignoreNoteOnsBefore_) {
-		return;
-	}
-
+std::optional<RecordedNoteEnd> NoteRow::recorded_note_end(uint32_t note_off_pos, ModelStackWithNoteRow* modelStack) {
 	if (notes.empty()) {
-		return;
+		return std::nullopt;
 	}
-
-	int32_t effectiveLength = modelStack->getLoopLength();
-	bool reversed = modelStack->isCurrentlyPlayingReversed();
-	Note* note;
-	int32_t newLength;
-	int32_t newNoteLeftPos;
-
-	int32_t i = notes.firstAtOrAfter(noteOffPos + !reversed) - !reversed;
+	const int32_t effective_length = modelStack->getLoopLength();
+	const bool reversed = modelStack->isCurrentlyPlayingReversed();
+	const auto off = static_cast<int32_t>(note_off_pos);
+	int32_t i = notes.firstAtOrAfter(off + !reversed) - !reversed;
 	bool wrapping = (i == -1 || i == std::ssize(notes));
-	if (wrapping) {
-
-		// If pingponging, do something quite unique
-		if (getEffectiveSequenceDirectionMode(modelStack) == SequenceDirection::PINGPONG) {
-			note = &notes[(std::ssize(notes) - 1) * reversed]; // Index will be 0 if playing forwards
-			newNoteLeftPos = note->pos * reversed;             // Will be 0 if playing forwards
-			newLength = reversed ? (effectiveLength - note->pos) : (note->pos + note->length);
-			wrapping = false; // Ensure we don't execute that if-block below
-			goto modifyNote;
-		}
-		i = (std::ssize(notes) - 1) * !reversed;
+	int32_t length = 0;
+	int32_t left = 0;
+	if (wrapping && getEffectiveSequenceDirectionMode(modelStack) == SequenceDirection::PINGPONG) {
+		// Pingponging: the end note of the direction the take plays, ended where the bounce reaches
+		i = (std::ssize(notes) - 1) * reversed; // 0 playing forwards
+		const Note& note = notes[i];
+		left = note.pos * reversed; // 0 playing forwards
+		length = reversed ? (effective_length - note.pos) : (note.pos + note.length);
+		wrapping = false;
 	}
-
-	note = &notes[i];
-
-	{
-		int32_t notePos = note->pos;
+	else {
 		if (wrapping) {
-			notePos += reversed ? effectiveLength : -effectiveLength;
+			i = (std::ssize(notes) - 1) * !reversed;
 		}
-		newLength = noteOffPos - notePos;
+		const Note& note = notes[i];
+		int32_t note_pos = note.pos;
+		if (wrapping) {
+			note_pos += reversed ? effective_length : -effective_length;
+		}
+		length = off - note_pos;
+		if (reversed) {
+			length = -length;
+		}
+		left = reversed ? off : note.pos;
 	}
-	if (reversed) {
-		newLength = -newLength;
+	// Never a note the whole loop long: a scenario can lead to that erroneously
+	if (length >= effective_length) {
+		return std::nullopt;
 	}
-	newNoteLeftPos = reversed ? noteOffPos : note->pos;
-
-modifyNote:
-	// Don't allow a note to be created that's the length of the whole Clip. Because there's a scenario that can lead to
-	// this happening erroneously
-	if (newLength < effectiveLength) {
-		if (newLength <= 0) {
-			newLength = 1;
-		}
-		if (action) {
-			action->recordNoteArrayChangeIfNotAlreadySnapshotted((InstrumentClip*)modelStack->getTimelineCounter(),
-			                                                     modelStack->noteRowId, &notes, false);
-		}
-
-		// Doing a wrap while reversed is unique because we have to move our note from one end of the array to the other
-		if (wrapping && reversed) {
-			int32_t probability = note->getProbability();
-			Iterance iterance = note->getIterance();
-			int32_t fill = note->getFill();
-			const deluge::music::AnchorMarker anchor = note->anchor;
-			int32_t noteOnVelocity = note->getVelocity();
-			notes.erase(notes.begin() + 0, notes.begin() + 0 + 1);
-			i = std::ssize(notes);
-			(void)notes.insertAt(i); // Shouldn't be able to fail.
-			note = &notes[i];
-			note->setProbability(probability);
-			note->setVelocity(noteOnVelocity);
-			note->setIterance(iterance);
-			note->setFill(fill);
-			note->anchor = anchor;
-		}
-
-		note->pos = newNoteLeftPos; // This will stay the same if we're pingponging
-		note->setLength(newLength);
-		note->setLift(velocity);
-	}
-
-	ignoreNoteOnsBefore_ = 0;
-
-	((InstrumentClip*)modelStack->getTimelineCounter())->expectEvent();
+	return RecordedNoteEnd{.index = i, .new_pos = left, .length = std::max(length, 1), .moves = wrapping && reversed};
 }
 
 // Caller must call expectEvent on Clip after this

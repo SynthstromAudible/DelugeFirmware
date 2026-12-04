@@ -2074,7 +2074,7 @@ void liveNoteTarget(Song* song) {
 	live_on(song, clip, 60, 72);
 	live_off(song, clip, 60, 90);
 	const TakeState after = take_state(clip);
-	check(!newest_step_by_recording_edits(), "live notes: the step holds legacy note records today");
+	check(newest_step_by_recording_edits(), "live notes: the step holds Edits' inverses, no legacy note record");
 	check_take_undo("live notes", clip, before, after);
 	end_take(song, clip);
 }
