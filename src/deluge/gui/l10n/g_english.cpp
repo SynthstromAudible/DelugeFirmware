@@ -1081,6 +1081,7 @@ PLACE_SDRAM_DATA Language english{
         {STRING_FOR_ENV_FOLLOW_Y, "Mod wheel (Y)"},
         {STRING_FOR_ENV_FOLLOW_Y_SHORT, "Y"},
         {STRING_FOR_CLIP_SETTINGS, "Clip Settings"},
+        {STRING_FOR_CC_NAME, "CC Name"},
     },
 };
 } // namespace deluge::l10n::built_in

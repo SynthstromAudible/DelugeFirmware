@@ -1231,6 +1231,10 @@ enum class String : size_t {
 	// The session view's clip settings context menu
 	STRING_FOR_CLIP_SETTINGS,
 
+	// The rename scene's box title for a MIDI CC's label (`rename::TargetId::MidiCc`), which main hard-codes as an
+	// English literal (`RenameMidiCCUI renameMidiCCUI{"CC Name"}`).
+	STRING_FOR_CC_NAME,
+
 	STRING_LAST
 };
 

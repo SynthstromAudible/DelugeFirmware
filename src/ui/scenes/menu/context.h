@@ -22,6 +22,7 @@
 #include "ui/scenes/services/view_state.h"
 
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 namespace deluge::project {
@@ -169,6 +170,11 @@ struct MenuContext {
 	/// @brief Whether the root UI under the menu is the automation view (`getRootUI() == &automationView`), which
 	///        this layer may not read: the menu's opener sets it, and the host again whenever the root changes.
 	bool root_is_automation = false;
+
+	/// @brief The MIDI CC the automation view's param editor has selected, which its CC rename edits the label of
+	///        (`rename::TargetId::MidiCc`); none for any other context. The CC rename's opener sets it, from the
+	///        selected param, which this layer may not read.
+	std::optional<uint8_t> midi_cc;
 
 	/// @brief False where `setup()` would have returned `false` outright: a kit whose selected `SoundDrum` has no note
 	///        row (the `noteRow == nullptr` return of `SoundEditor::setup` in

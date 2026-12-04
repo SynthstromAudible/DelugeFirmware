@@ -20,6 +20,8 @@
 
 #include "ui/scenes/rename/rename_scene.h"
 
+#include "ui/scenes/bind/ports/automation_edits.h"
+#include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/profile.h"
@@ -32,6 +34,7 @@
 #include "gui/l10n/strings.h"
 
 #include "project/device_settings.h"
+#include "project/midi_command.h"
 #include "project/setting_group.h"
 #include "ui/scenes/bind/device_reader.h"
 
@@ -58,9 +61,10 @@ constexpr uint16_t sid(String s) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// The three targets. Each block is one legacy `RenameUI` subclass, virtual for virtual: the name is its owner's
-// record's `name` row, read from the record and written as a text request; the sink refuses a name the owner's
-// siblings already have, as each subclass's `trySetName` does.
+// The targets. Each block is one legacy `RenameUI` subclass, virtual for virtual. A clip's, a track's and a drum's
+// name is its owner's record's `name` row, read from the record and written as a text request; the sink refuses a name
+// the owner's siblings already have, as each subclass's `trySetName` does. A MIDI CC's label goes through the
+// automation view's ports.
 
 constexpr bind::Target name_row(project::SettingGroupId group) {
 	return {.kind = bind::Target::Kind::MODEL, .path = "name", .group = group};
@@ -130,6 +134,50 @@ bool drum_write(const menu::MenuContext& ctx, std::string_view name) {
 	return write_name(ctx, project::SettingGroupId::LANE, name); // no two drums of a kit share a name
 }
 
+// --- MidiCc: `RenameMidiCCUI` (`origin/main:src/deluge/gui/ui/rename/rename_midi_cc_ui.cpp`) ---
+
+/// The external mod wheel's CC number, which a MIDI clip's automation edits as the Y axis, not as CC 1's own label.
+constexpr uint8_t kExternalModWheelCc = 1;
+
+/// The MIDI owner of the clip @p ctx names and the CC it renames, where both are there.
+struct CcRename {
+	bind::LaneOwner owner;
+	uint8_t cc;
+};
+
+/// @p ctx's CC rename; none where it names no clip, no CC, no MIDI owner, or a CC that is not a real controller (pitch
+/// bend, aftertouch, Y and none number past them) or is the external mod wheel, as `RenameMidiCCUI::canRename` refuses.
+std::optional<CcRename> cc_rename(const menu::MenuContext& ctx) {
+	if (ctx.ports.automation == nullptr || !ctx.addresses.clip || !ctx.midi_cc) {
+		return std::nullopt;
+	}
+	const uint8_t cc = *ctx.midi_cc;
+	if (cc >= project::kNumRealCcNumbers || cc == kExternalModWheelCc) {
+		return std::nullopt;
+	}
+	const bind::LaneOwner owner = ctx.ports.automation->owner_of(ctx.addresses.clip, /*arrangement=*/false);
+	if (owner.source != bind::ParamSource::MIDI) {
+		return std::nullopt;
+	}
+	return CcRename{.owner = owner, .cc = cc};
+}
+
+bool cc_can(const menu::MenuContext& ctx) {
+	return cc_rename(ctx).has_value();
+}
+
+std::string cc_read(const menu::MenuContext& ctx) {
+	// The label alone, empty where the CC has none: the editor opens on what the user named it, never on "CC 74".
+	const std::optional<CcRename> at = cc_rename(ctx);
+	return at ? ctx.ports.automation->cc_label(at->owner, at->cc) : std::string{};
+}
+
+bool cc_write(const menu::MenuContext& ctx, std::string_view name) {
+	const std::optional<CcRename> at = cc_rename(ctx);
+	return at && ctx.ports.automation_edits != nullptr
+	       && ctx.ports.automation_edits->rename_cc(at->owner, at->cc, name);
+}
+
 constexpr std::array<Target, static_cast<size_t>(TargetId::Count)> kTargets{{
     // `RenameClipUI renameClipUI{"Clip Name"}` (`origin/main:src/deluge/gui/ui/rename/rename_clip_ui.cpp`).
     {sid(String::STRING_FOR_CLIP_NAME), clip_can, clip_read, clip_write, /*allow_empty=*/true},
@@ -138,6 +186,8 @@ constexpr std::array<Target, static_cast<size_t>(TargetId::Count)> kTargets{{
     // `RenameDrumUI renameDrumUI{"Drum Name"}` (`origin/main:src/deluge/gui/ui/rename/rename_drum_ui.cpp`), and the one
     // `allowEmpty() = false` in the family (`RenameDrumUI::allowEmpty`).
     {sid(String::STRING_FOR_DRUM_NAME), drum_can, drum_read, drum_write, /*allow_empty=*/false},
+    // `RenameMidiCCUI renameMidiCCUI{"CC Name"}` (`origin/main:src/deluge/gui/ui/rename/rename_midi_cc_ui.cpp`).
+    {sid(String::STRING_FOR_CC_NAME), cc_can, cc_read, cc_write, /*allow_empty=*/true},
 }};
 
 // ---------------------------------------------------------------------------------------------

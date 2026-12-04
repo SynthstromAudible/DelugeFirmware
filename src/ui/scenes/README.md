@@ -496,9 +496,9 @@ scene's header gives its reasons.
 ### Rename (`rename/`)
 
 `rename::RenameScene` replaces legacy's `RenameUI` and its four subclasses, which differed only in
-three virtuals; those are a `rename::Target` row indexed by `SceneId::arg`. Three targets ship —
-`Clip`, `Output`, `Drum` — because those are what the tree reaches; `renameMidiCCUI` is opened only
-by the automation view. The pixels are the toolkit's (`ui::widgets::grid::text_keyboard`,
+three virtuals; those are a `rename::Target` row indexed by `SceneId::arg`. `Clip`, `Output` and
+`Drum` are reached from the menu tree; `MidiCc`, a MIDI clip's CC label, from the automation view's
+param editor (SHIFT + pad (11, 5)), its CC on `MenuContext::midi_cc`. The pixels are the toolkit's (`ui::widgets::grid::text_keyboard`,
 `ui::widgets::oled::text_edit`); the scene owns the typing rules and legacy's backspace auto-repeat
 (`kBackspaceRepeatDelayMs` 500, then `kBackspaceRepeatMs` 80), read from `TextKeyboardState::backspace_held`.
 While the hold is up, the keys, Enter, BACK, SELECT and the sidebar do nothing.

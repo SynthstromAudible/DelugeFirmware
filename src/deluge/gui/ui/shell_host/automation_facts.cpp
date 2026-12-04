@@ -518,6 +518,11 @@ public:
 		return midi != nullptr ? cc_text(*midi, cc) : std::string{};
 	}
 
+	[[nodiscard]] std::string cc_label(const LaneOwner& owner, uint8_t cc) const override {
+		::MIDIInstrument* const midi = midi_of(owner.owner);
+		return midi != nullptr ? std::string{midi->getNameFromCC(cc)} : std::string{};
+	}
+
 private:
 	/// Whether a kit clip's lanes are the kit's own: its affect-entire, or the kit's own effects menu over it.
 	[[nodiscard]] static bool affect_entire(const ::Clip& clip) {

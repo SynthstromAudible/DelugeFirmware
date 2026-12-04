@@ -22,11 +22,13 @@
 namespace deluge::ui::scenes::spec {
 
 /// @brief A `bind::AutomationFacts` answering from its fields: a lane, a knob position and a label per address (none
-///        for an address it does not hold), and one owner's overview, grid, walk and selection.
+///        for an address it does not hold), CC labels, and one owner's overview, grid, walk and selection.
 struct FakeAutomationFacts final : bind::AutomationFacts {
 	std::vector<std::pair<project::ParamAddress, bind::LaneFacts>> lanes;
 	std::vector<std::pair<project::ParamAddress, int32_t>> knobs;
 	std::vector<std::pair<project::ParamAddress, std::string>> labels;
+	/// The MIDI owner's CC labels; `cc_name` falls back to the number, as the host's does.
+	std::vector<std::pair<uint8_t, std::string>> cc_labels;
 	bind::ShortcutMarks marks{};
 	std::array<std::array<std::optional<project::ParamTarget>, bind::kShortcutRows>, bind::kLaneColumns> grid{};
 	std::array<std::array<std::optional<uint8_t>, bind::kShortcutRows>, bind::kLaneColumns> ccs{};
@@ -81,8 +83,17 @@ struct FakeAutomationFacts final : bind::AutomationFacts {
 		}
 		return {.left = std::format("{}", knob)};
 	}
-	[[nodiscard]] std::string cc_name(const bind::LaneOwner& /*owner*/, uint8_t cc) const override {
-		return std::format("CC {}", cc);
+	[[nodiscard]] std::string cc_name(const bind::LaneOwner& owner, uint8_t cc) const override {
+		const std::string label = cc_label(owner, cc);
+		return label.empty() ? std::format("CC {}", cc) : label;
+	}
+	[[nodiscard]] std::string cc_label(const bind::LaneOwner& /*owner*/, uint8_t cc) const override {
+		for (const auto& [at, label] : cc_labels) {
+			if (at == cc) {
+				return label;
+			}
+		}
+		return {};
 	}
 
 private:

@@ -12,7 +12,7 @@
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
 
-#include "gui/ui/rename/rename_midi_cc_ui.h"
+#include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/views/automation_view.h"
 #include "model/clip/clip.h"
@@ -28,6 +28,8 @@
 #include "ui/scenes/automation/value_scale.h"
 #include "ui/scenes/bind/ports/automation_edits.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
+#include "ui/scenes/menu/context.h"
+#include "ui/scenes/rename/rename_scene.h"
 
 #include "cppspec.hpp"
 
@@ -263,11 +265,6 @@ std::string range_write(bind::AutomationEdits& edits, project::Interpolation int
 	return {};
 }
 
-/// @brief The rename UI's write, as its keyboard's confirm calls it.
-struct RenameWrite : RenameUI {
-	using RenameUI::trySetName;
-};
-
 /// @brief The label the oracle's rename writes, and its CC.
 constexpr std::string_view kCcLabel = "CUTOFF";
 constexpr uint8_t kRenamedCc = 74;
@@ -327,7 +324,13 @@ const std::vector<OracleCase>& oracle_cases() {
 	     [](bind::AutomationEdits& edits) { return copy_then_paste_right(edits, lpf()); }, "copied=1 pasted=1"},
 	    {"rename_cc_74", K::MIDI, Steps{}.pad(kCc74X, kCc74Y),
 	     [](LegacyRun& run) {
-		     (void)(static_cast<RenameUI&>(renameMidiCCUI).*&RenameWrite::trySetName)(kCcLabel);
+		     // The rename editor's confirm, as its CC target writes the name it holds.
+		     deluge::ui::scenes::menu::MenuContext ctx{};
+		     ctx.ports = deluge::gui::shell_host::host_ports();
+		     ctx.addresses.clip = project::ClipAddress{.clip_id = getCurrentClip()->id()};
+		     ctx.midi_cc = kRenamedCc;
+		     namespace rename = deluge::ui::scenes::rename;
+		     (void)rename::target(rename::TargetId::MidiCc).write(ctx, kCcLabel);
 		     run.settle();
 	     },
 	     [](bind::AutomationEdits& edits) {

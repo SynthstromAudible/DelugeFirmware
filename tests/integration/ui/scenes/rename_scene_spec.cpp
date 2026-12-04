@@ -12,6 +12,7 @@
 ///       `menu_scene_spec.cpp` runs under.
 
 #include "fakes.h"
+#include "support/automation_fakes.h"
 #include "support/automation_rig.h"
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
@@ -417,6 +418,24 @@ struct Steps {
 	}
 };
 
+/// @brief A MIDI clip's context for the CC rename over fake automation ports: clip 7, its MIDI owner, CC @p cc.
+struct CcPorts {
+	spec::FakeAutomationFacts facts;
+	spec::RecordingAutomationEdits edits;
+	CcPorts() {
+		facts.owner = {.owner = deluge::project::OwnerId::clip(7),
+		               .source = deluge::ui::scenes::bind::ParamSource::MIDI};
+	}
+	[[nodiscard]] MenuContext ctx(uint8_t cc) {
+		MenuContext out{};
+		out.ports.automation = &facts;
+		out.ports.automation_edits = &edits;
+		out.addresses.clip = deluge::project::ClipAddress{.clip_id = 7};
+		out.midi_cc = cc;
+		return out;
+	}
+};
+
 /// @brief The param editor on CC 74, its rename opened.
 Steps cc74_rename() {
 	return Steps{}.pad(kCc74X, kCc74Y).shift_pad(11, 5);
@@ -468,7 +487,10 @@ public:
 	}
 	void feed(const diff::Step& s, uint32_t at_ms) override { side_.feed(s, at_ms); }
 	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
+		// The guest's scenes blink their LEDs on the shared shell, legacy's UIs through the indicators' blinker.
+		deluge::ui::test::session::g_digest_shell_blinks = getCurrentUI() == &shellHostUI;
 		diff::Frame out = side_.frame(at_ms);
+		deluge::ui::test::session::g_digest_shell_blinks = false;
 		// The editor over the view is the current UI: legacy's own, or the guest holding the scene. Either is "over".
 		if (getCurrentUI() != getRootUI()) {
 			if (const size_t at = out.model.find(" ui="); at != std::string::npos) {
@@ -504,10 +526,9 @@ std::optional<std::vector<diff::Frame>> frozen(std::string_view name) {
 
 // clang-format off
 describe rename_targets("scenes::rename target table", $ {
-	it("covers exactly the three targets the menu tree reaches", _ {
-		// Legacy has four `RenameUI` subclasses. `renameMidiCCUI` is deliberately absent: its only
-		// opener is `AutomationView::padAction`, and no node in `nodes::kAllRoots` reaches it.
-		expect(static_cast<int>(TargetId::Count)).to_equal(3);
+	it("covers legacy's four RenameUI subclasses", _ {
+		expect(static_cast<int>(TargetId::Count)).to_equal(4);
+		expect(static_cast<int>(TargetId::MidiCc)).to_equal(3);
 	});
 
 	it("carries each subclass's own allowEmpty()", _ {
@@ -515,6 +536,7 @@ describe rename_targets("scenes::rename target table", $ {
 		expect(rename::target(TargetId::Clip).allow_empty).to_be_true();
 		expect(rename::target(TargetId::Output).allow_empty).to_be_true();
 		expect(rename::target(TargetId::Drum).allow_empty).to_be_false();
+		expect(rename::target(TargetId::MidiCc).allow_empty).to_be_true();
 	});
 
 	it("titles each target the way its legacy constructor did", _ {
@@ -524,6 +546,39 @@ describe rename_targets("scenes::rename target table", $ {
 		    .to_equal(static_cast<int>(String::STRING_FOR_TRACK_NAME));  // "Track name"
 		expect(static_cast<int>(rename::target(TargetId::Drum).title))
 		    .to_equal(static_cast<int>(String::STRING_FOR_DRUM_NAME));   // "Drum Name"
+		expect(std::string{deluge::l10n::get(static_cast<String>(rename::target(TargetId::MidiCc).title))})
+		    .to_equal(std::string{"CC Name"}); // `RenameMidiCCUI renameMidiCCUI{"CC Name"}`
+	});
+
+	it("opens a MIDI clip's real CC and refuses pitch bend, aftertouch, Y, the external mod wheel and no CC", _ {
+		cc_oracle::CcPorts p;
+		const rename::Target& cc = rename::target(TargetId::MidiCc);
+		expect(cc.can(p.ctx(74))).to_be_true();
+		expect(cc.can(p.ctx(0))).to_be_true();
+		expect(cc.can(p.ctx(119))).to_be_true();
+		for (const uint8_t refused : {uint8_t{1}, uint8_t{120}, uint8_t{121}, uint8_t{122}, uint8_t{123}}) {
+			expect(cc.can(p.ctx(refused))).to_be_false(std::format("CC {}", refused));
+		}
+		MenuContext none = p.ctx(74);
+		none.midi_cc.reset();
+		expect(cc.can(none)).to_be_false();
+		MenuContext no_clip = p.ctx(74);
+		no_clip.addresses.clip.reset();
+		expect(cc.can(no_clip)).to_be_false();
+		p.facts.owner.source = deluge::ui::scenes::bind::ParamSource::SOUND;
+		expect(cc.can(p.ctx(74))).to_be_false();
+	});
+
+	it("reads a CC's own label, empty where it has none, and writes the name through the lane edits", _ {
+		cc_oracle::CcPorts p;
+		const rename::Target& cc = rename::target(TargetId::MidiCc);
+		p.facts.cc_labels = {{74, "CUTOFF"}};
+		expect(cc.read(p.ctx(74))).to_equal(std::string{"CUTOFF"});
+		expect(cc.read(p.ctx(75))).to_equal(std::string{});
+		expect(cc.write(p.ctx(74), "Lpf")).to_be_true();
+		p.edits.renames = false;
+		expect(cc.write(p.ctx(75), "Res")).to_be_false();
+		expect(p.edits.calls).to_equal(std::vector<std::string>{"rename 1:7 cc74 Lpf", "rename 1:7 cc75 Res"});
 	});
 });
 

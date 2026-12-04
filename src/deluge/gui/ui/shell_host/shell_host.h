@@ -328,6 +328,13 @@ void set_arrangement_follow_mode(bool on);
 [[nodiscard]] deluge::ui::scenes::bind::AutomationSelection& automation_selection();
 /// @brief The automation editor's lane edits, and its own clipboard (`shell_host/automation_edits.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::AutomationEdits& automation_edits();
+/// @brief The automation view's SHIFT + pad (11, 5) in a MIDI clip's param editor: the rename scene opened on the label
+///        of @p clip's CC @p cc, over the open guest or in a new guest over the view (`shell_host/cc_rename.cpp`).
+/// @param clip The MIDI clip whose instrument holds the label.
+/// @param cc   The CC the editor has selected; none, a CC that is no real controller, or the external mod wheel opens
+///             nothing.
+/// @return Whether the editor opened.
+bool open_cc_rename(project::ClipAddress clip, std::optional<uint8_t> cc);
 /// @brief The output @p track names in the current song, or null.
 [[nodiscard]] ::Output* output_for(project::TrackId track);
 /// @brief @p output's name as its held row's screen shows it: its own, else a MIDI track's channel (or "Lower",

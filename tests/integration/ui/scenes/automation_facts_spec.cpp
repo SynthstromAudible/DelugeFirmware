@@ -541,6 +541,8 @@ describe automation_facts("scenes/automation the host's AutomationFacts against 
 			etl::string<30> legacy;
 			(void)midi->appendCCName(legacy, cc);
 			expect(facts().cc_name(owner, cc)).to_equal(std::string{legacy.c_str()}, std::format("CC {}", cc));
+			// The label alone, as `RenameMidiCCUI::getCurrentName` reads it: empty where the CC has none.
+			expect(facts().cc_label(owner, cc)).to_equal(std::string{cc == 7 ? "Cutoff" : ""}, std::format("CC {} own", cc));
 			const project::ParamAddress address = project::ParamAddress::of(owner.owner, project::midi_cc_param(cc).target);
 			expect(facts().label(address).name).to_equal(std::string{legacy.c_str()}, std::format("CC {} label", cc));
 		}

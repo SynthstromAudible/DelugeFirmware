@@ -66,7 +66,6 @@ ROOT_UI_GLOBALS = (
     # the rename UIs `rename::RenameScene` replaces (`gui/ui/rename/`)
     "renameClipUI",
     "renameOutputUI",
-    "renameMidiCCUI",
 )
 # The `StemExport` PROCESS entry points -- the `scenes-no-stem-export-process` row's alternatives,
 # named here for the same reason `LEGACY_WAVEFORM_GLOBALS` is: `--audit-symbols` checks each is a

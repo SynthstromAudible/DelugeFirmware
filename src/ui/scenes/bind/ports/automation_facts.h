@@ -103,6 +103,8 @@ public:
 	                                           std::optional<int32_t> right_knob) const = 0;
 	/// @brief A MIDI owner's name for @p cc (its label, or the number).
 	[[nodiscard]] virtual std::string cc_name(const LaneOwner& owner, uint8_t cc) const = 0;
+	/// @brief A MIDI owner's own label for @p cc, empty where it has none: the name its rename opens on.
+	[[nodiscard]] virtual std::string cc_label(const LaneOwner& owner, uint8_t cc) const = 0;
 };
 
 /// @brief Where the scene's param selection goes: the clip's (or the song's) last selected param, which

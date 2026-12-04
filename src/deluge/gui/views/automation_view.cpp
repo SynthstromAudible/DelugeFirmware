@@ -23,7 +23,6 @@
 #include "gui/l10n/l10n.h"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/pad_shortcut_blink.h"
-#include "gui/ui/rename/rename_midi_cc_ui.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_host/shell_host.h"
@@ -1567,7 +1566,10 @@ ActionResult AutomationView::padAction(int32_t x, int32_t y, int32_t velocity) {
 			if (!onAutomationOverview()) {
 				// Keep releases in Automation View until all held edits and other UI modes have ended.
 				if (isNoUIModeActive()) {
-					openUI(&renameMidiCCUI);
+					const int32_t cc = runtimePairOf(clip->selectedParam).index;
+					(void)deluge::gui::shell_host::open_cc_rename(
+					    project::ClipAddress{.clip_id = clip->id()},
+					    cc >= 0 && cc <= UINT8_MAX ? std::optional{static_cast<uint8_t>(cc)} : std::nullopt);
 				}
 				return ActionResult::DEALT_WITH;
 			}
