@@ -24,7 +24,8 @@
 
 /// @file
 /// @brief deluge.budget: an instrument's voices in the host's cycle budget, and the host's side of it. The plugin's
-/// table answers the host's cull walk; the host's table admits notes and names the voice clock.
+/// table answers the host's cull walk; the host's table admits notes and names the voice clock. An effect's table
+/// gives its cost a sample.
 namespace deluge::plugin::clap {
 
 inline constexpr const char* kBudgetExt = "com.synthstrom.deluge.budget/1";          ///< The plugin's table.
@@ -42,6 +43,14 @@ struct DelugeBudget {
 	void (*cull)(const clap_plugin_t* plugin, uint8_t kind);
 	/// Its distinct sounding voices.
 	uint32_t (*voice_count)(const clap_plugin_t* plugin);
+};
+
+inline constexpr const char* kEffectCostExt = "com.synthstrom.deluge.effect-cost/1"; ///< An effect's cost.
+
+/// @brief An effect's place in the budget: a chain costs per layer, not per note.
+struct DelugeEffectCost {
+	/// Cycles a sample at the activated rate.
+	uint32_t (*cost_per_sample)(const clap_plugin_t* plugin);
 };
 
 /// @brief The host's budget, called from the plugin's process.

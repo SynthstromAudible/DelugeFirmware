@@ -1,7 +1,7 @@
 # deluge_effects: the effects' words, their settings as plain state, the codec of an owner element's effect
 # entries, and the host chains' effect components. Built on the plugin API and the L0 DSP library (`src/dsp`); serves the
 # Deluge instrument's per-sound effects and the host chains.
-add_library(deluge_effects STATIC chain.cpp chain_core.cpp track_chain.cpp master_chain.cpp fx_section.cpp codec.cpp bitcrush.cpp compressor.cpp delay.cpp delay_arena.cpp filter.cpp granular.cpp mod_fx.cpp reverb.cpp saturation.cpp stutter.cpp send_and_volume.cpp settings.cpp setting_params.cpp sidechain.cpp)
+add_library(deluge_effects STATIC chain.cpp chain_core.cpp track_chain.cpp master_chain.cpp fx_section.cpp codec.cpp bitcrush.cpp compressor.cpp delay.cpp delay_arena.cpp filter.cpp granular.cpp mod_fx.cpp reverb.cpp saturation.cpp stutter.cpp send_and_volume.cpp settings.cpp setting_params.cpp sidechain.cpp slot_chain.cpp)
 # src/deluge stays on the path for the app headers the DSP library's headers reach (util/, definitions_cxx.hpp); the
 # library boundary check limits which.
 target_include_directories(deluge_effects PUBLIC ${CMAKE_CURRENT_LIST_DIR}/.. ${CMAKE_CURRENT_LIST_DIR}/../deluge)

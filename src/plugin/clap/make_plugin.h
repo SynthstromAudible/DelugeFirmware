@@ -503,6 +503,9 @@ private:
 			if (std::strcmp(id, CLAP_EXT_TAIL) == 0) {
 				return &kTail;
 			}
+			if (std::strcmp(id, kEffectCostExt) == 0) {
+				return effect_cost_table();
+			}
 		}
 		else {
 			if (std::strcmp(id, CLAP_EXT_AUDIO_PORTS) == 0) {
@@ -605,6 +608,13 @@ private:
 		        return true;
 	        },
 	};
+	/// An effect's cost a sample; a function, so an instrument never instantiates it.
+	static const DelugeEffectCost* effect_cost_table() {
+		static constexpr DelugeEffectCost kEffectCost{
+		    .cost_per_sample = [](const clap_plugin_t* p) { return self(p).inst_.cost_per_sample(); },
+		};
+		return &kEffectCost;
+	}
 	/// An effect's tail: endless while its last block rang (TAIL), else none.
 	static constexpr clap_plugin_tail_t kTail{
 	    .get =

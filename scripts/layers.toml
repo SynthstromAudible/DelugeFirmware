@@ -154,6 +154,13 @@ may_include = [
     "base/panic.h",
     "dsp/",
 ]
+# The slot chain hosts its effects across CLAP's ABI.
+system = [
+    "clap/ext/params.h",
+    "clap/host.h",
+    "clap/plugin.h",
+    "clap/process.h",
+]
 
 [[library]]
 name = "instruments-classic"

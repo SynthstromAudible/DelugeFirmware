@@ -59,6 +59,7 @@ public:
 		h.params_ = static_cast<const clap_plugin_params_t*>(plugin->get_extension(plugin, CLAP_EXT_PARAMS));
 		h.budget_ = static_cast<const DelugeBudget*>(plugin->get_extension(plugin, kBudgetExt));
 		h.state_tree_ = static_cast<const DelugeStateTree*>(plugin->get_extension(plugin, kStateTreeExt));
+		h.effect_cost_ = static_cast<const DelugeEffectCost*>(plugin->get_extension(plugin, kEffectCostExt));
 		return h;
 	}
 
@@ -72,6 +73,7 @@ public:
 			params_ = other.params_;
 			budget_ = other.budget_;
 			state_tree_ = other.state_tree_;
+			effect_cost_ = other.effect_cost_;
 			active_ = std::exchange(other.active_, false);
 			processing_ = std::exchange(other.processing_, false);
 		}
@@ -194,6 +196,10 @@ public:
 		return state_tree_ != nullptr && state_tree_->decode(plugin_, &in, &context);
 	}
 
+	/// @return An effect's cycles a sample at its activated rate; 0 for a plugin without the effect-cost table.
+	[[nodiscard]] uint32_t cost_per_sample() const {
+		return effect_cost_ != nullptr ? effect_cost_->cost_per_sample(plugin_) : 0;
+	}
 	/// @return The plugin's budget table, or null when it has none.
 	[[nodiscard]] const DelugeBudget* budget() const { return budget_; }
 	/// @return The plugin.
@@ -242,6 +248,7 @@ private:
 	const clap_plugin_params_t* params_ = nullptr;
 	const DelugeBudget* budget_ = nullptr;
 	const DelugeStateTree* state_tree_ = nullptr;
+	const DelugeEffectCost* effect_cost_ = nullptr;
 	bool active_ = false;
 	bool processing_ = false;
 	std::array<ClapEvent, 256> in_{};
