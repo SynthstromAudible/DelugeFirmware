@@ -22,6 +22,7 @@
 #include "hid/display/oled.h"
 #include "hid/led/pad_leds.h"
 #include "model/drum/drum.h"
+#include "model/instrument/instrument.h"
 #include "model/instrument/kit.h"
 #include "processing/stem_export/stem_export.h"
 #include "ui/scenes/arranger/arranger_scene.h"
@@ -1434,6 +1435,81 @@ describe arranger_differential("scenes/arranger: the arranger against legacy's f
 		expect(arranger.held_track().has_value()).to_equal(false);
 	});
 
+	it("lands a track made from an empty row's audition pad with no hold or audition once its pad was let go under the "
+	   "song's menu, the track landing under the menu or after it closed", _ {
+		for (const bool lands_under_menu : {true, false}) {
+			ar::Rig rig;
+			ar::ShimSide side{rig};
+			side.song = ar::SongKind::ARRANGED;
+			side.playing = false; // an audition sounds only while the song is stopped
+			side.enter();
+			uint32_t at = diff::kFirstFrameMs;
+			(void)side.frame(at);
+			const auto& arranger = deluge::ui::scenes::arranger::arranger_scene();
+			const int32_t tracks = currentSong->getNumOutputs();
+			const auto row = static_cast<uint8_t>(tracks - currentSong->persistentView.arrangementYScroll);
+			side.feed(diff::Step::pad(kAudition, row, true), ++at);
+			// SELECT while the track acquires its preset: nothing is held yet, so the song's menu opens.
+			side.feed(diff::Step::press(ButtonId::SelectEnc, true), ++at);
+			side.feed(diff::Step::press(ButtonId::SelectEnc, false), ++at);
+			(void)side.frame(++at);
+			expect(getCurrentUI()).not_().to_equal(static_cast<UI*>(getRootUI()));
+			side.feed(diff::Step::pad(kAudition, row, false), ++at);
+			if (!lands_under_menu) {
+				side.feed(diff::Step::press(ButtonId::Back, true), ++at);
+				side.feed(diff::Step::press(ButtonId::Back, false), ++at);
+				(void)side.frame(++at);
+			}
+			ar::settle_loads();
+			(void)side.frame(++at);
+			if (lands_under_menu) {
+				side.feed(diff::Step::press(ButtonId::Back, true), ++at);
+				side.feed(diff::Step::press(ButtonId::Back, false), ++at);
+				(void)side.frame(++at);
+			}
+			expect(getCurrentUI()).to_equal(static_cast<UI*>(getRootUI()));
+			expect(currentSong->getNumOutputs()).to_equal(tracks + 1);
+			bool auditioning = false;
+			for (int32_t i = 0; i < currentSong->getNumOutputs(); ++i) {
+				if (Output* const o = currentSong->getOutputFromIndex(i); o->type != OutputType::AUDIO) {
+					auditioning = auditioning || static_cast<Instrument*>(o)->isAnyAuditioningHappening();
+				}
+			}
+			expect(std::format("held {} auditioning {} mode {}", arranger.held_track().has_value(), auditioning,
+			                   static_cast<int>(currentUIMode)))
+			    .to_equal(std::format("held false auditioning false mode {}", static_cast<int>(UI_MODE_NONE)));
+		}
+	});
+
+	it("begins no hold on a track that lands after a new track's landing was read with the rows, its pad still down", _ {
+		ar::Rig rig;
+		ar::ShimSide side{rig};
+		side.song = ar::SongKind::ARRANGED;
+		side.enter();
+		uint32_t at = diff::kFirstFrameMs;
+		(void)side.frame(at);
+		const auto& arranger = deluge::ui::scenes::arranger::arranger_scene();
+		const int32_t tracks = currentSong->getNumOutputs();
+		const auto row = static_cast<uint8_t>(tracks - currentSong->persistentView.arrangementYScroll);
+		side.feed(diff::Step::pad(kAudition, row, true), ++at);
+		// The track lands and the rows are read again from outside the scene (an undo's, a linear take's) before the
+		// scene hears of the change: the landing is over, unheld.
+		ar::settle_loads();
+		arrangerRefreshRows(false);
+		(void)side.frame(++at);
+		expect(currentSong->getNumOutputs()).to_equal(tracks + 1);
+		const bool held_after_refresh = arranger.held_track().has_value();
+		// Another track, made by no pad, lands while that pad is still down.
+		(void)deluge::gui::shell_host::track_edits().create_track(currentSong->getNumOutputs());
+		ar::settle_loads();
+		(void)side.frame(++at);
+		expect(currentSong->getNumOutputs()).to_equal(tracks + 2);
+		expect(std::format("held {} then {}", held_after_refresh, arranger.held_track().has_value()))
+		    .to_equal(std::string{"held false then false"});
+		side.feed(diff::Step::pad(kAudition, row, false), ++at);
+		(void)side.frame(++at);
+	});
+
 	it("lands a track made from an empty row's audition pad under the automation view's arranger context: held, its "
 	   "names shown, while its pad is down, and not held once let go before it landed", _ {
 		ar::Rig rig;
@@ -1457,10 +1533,10 @@ describe arranger_differential("scenes/arranger: the arranger against legacy's f
 			};
 			const std::vector<uint8_t> before = screen();
 			// The row past the last track: a new track at the song's end.
-			const int32_t row = tracks - currentSong->persistentView.arrangementYScroll;
-			(void)arrangerView.handleAuditionPadAction(row, 64, &automationView);
+			const auto row = static_cast<uint8_t>(tracks - currentSong->persistentView.arrangementYScroll);
+			(void)matrixDriver.padAction(kAudition, row, 64); // the automation view hands it to the arranger
 			if (let_go_first) {
-				(void)arrangerView.handleAuditionPadAction(row, 0, &automationView);
+				(void)matrixDriver.padAction(kAudition, row, 0);
 			}
 			expect(arranger.held_track().has_value()).to_be_false("nothing held before it lands");
 			ar::settle_loads();
@@ -1473,7 +1549,7 @@ describe arranger_differential("scenes/arranger: the arranger against legacy's f
 			    .to_equal(static_cast<int>(let_go_first ? UI_MODE_NONE : UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION));
 			expect(screen() != before).to_equal(!let_go_first);
 			if (!let_go_first) {
-				(void)arrangerView.handleAuditionPadAction(row, 0, &automationView);
+				(void)matrixDriver.padAction(kAudition, row, 0);
 				expect(arranger.held_track().has_value()).to_be_false("let go");
 				expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_NONE));
 				expect(screen()).to_equal(before);

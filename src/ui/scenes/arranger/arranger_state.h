@@ -49,10 +49,9 @@ struct HeldTrack {
 
 /// @brief A new track made from an empty row's audition pad, acquiring its preset.
 struct PendingTrack {
-	int32_t place = 0; ///< where it goes in the song's order
-	int32_t row = 0;   ///< the row it shows on, at the row scroll of the press
-	uint8_t pad_row = 0;
-	bool pad_down = true; ///< its pad still held: the track is auditioned as it lands
+	int32_t place = 0;   ///< where it goes in the song's order
+	int32_t row = 0;     ///< the row it shows on, at the row scroll of the press
+	uint8_t pad_row = 0; ///< the audition pad pressed: the track is auditioned as it lands only while it is down
 };
 
 /// @brief What the next new instance takes its clip from, and where playback switches in.

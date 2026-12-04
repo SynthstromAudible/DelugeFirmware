@@ -15,6 +15,7 @@
 #include "ui/scenes/bind/ports/song_actions.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/views/waveform/peaks.h"
+#include "ui/widgets/core/input.h"
 
 #include <array>
 #include <bitset>
@@ -74,11 +75,13 @@ struct FakeCardFacts final : CardFacts {
 struct FakeUiFacts final : UiFacts {
 	bool auditioning_now{false};                                  ///< what `auditioning` answers
 	bool popup{false};                                            ///< what `popup_showing` answers
+	deluge::ui::widgets::core::PadMask root_pads{};               ///< what `root_pad_held` answers
 	PerformanceEditing performance{PerformanceEditing::Disabled}; ///< what `performance_editing_mode` answers
 	int32_t battery_mv{0};                                        ///< what `battery_millivolts` answers
 	std::string_view firmware{"2.0.0-test"};                      ///< what `firmware_version` answers
 	[[nodiscard]] bool auditioning() const override { return auditioning_now; }
 	[[nodiscard]] bool popup_showing() const override { return popup; }
+	[[nodiscard]] bool root_pad_held(uint8_t x, uint8_t y) const override { return root_pads.test(x, y); }
 	[[nodiscard]] PerformanceEditing performance_editing_mode() const override { return performance; }
 	[[nodiscard]] int32_t battery_millivolts() const override { return battery_mv; }
 	[[nodiscard]] std::string_view firmware_version() const override { return firmware; }

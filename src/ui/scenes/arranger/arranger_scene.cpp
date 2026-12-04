@@ -49,6 +49,9 @@ void ArrangerScene::reset() {
 
 void ArrangerScene::refresh_rows() {
 	tracks_now_.reset();
+	// The rows read past a new track's landing: it lands unheld (`reconcile_tracks` takes the pending track before
+	// reading them), and no later track takes its place.
+	pending_track_.reset();
 	if (const bind::ArrangementRows* r = rows_port()) {
 		rows_ = r->rows_on_screen();
 	}
@@ -88,7 +91,6 @@ bool ArrangerScene::on_enter(const shell::SceneId& /*id*/) {
 	}
 	own_render_pending_ = false;
 	refresh_rows();
-	pending_track_.reset();
 	// Back on the view, the screen may begin following the play cursor (never stop).
 	if (ports_ != nullptr && ports_->follow != nullptr && !ports_->follow->following()) {
 		reassess_follow();
@@ -124,6 +126,7 @@ void ArrangerScene::on_resume() {
 	own_render_pending_ = false;
 	// The view's focus puts out a renamed track's type blink.
 	renaming_track_.reset();
+	// A new track's pad let go under that UI never reached the view: it lands unheld (`refresh_rows` forgets it).
 	refresh_rows();
 }
 

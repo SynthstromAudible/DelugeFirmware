@@ -1,7 +1,9 @@
 #include "definitions_cxx.hpp"
+#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
+#include "hid/matrix/matrix_driver.h"
 #include "ui/scenes/performance/performance_scene.h"
 
 #include <version.h>
@@ -36,6 +38,9 @@ public:
 			}
 		}
 		return false;
+	}
+	[[nodiscard]] bool root_pad_held(uint8_t x, uint8_t y) const override {
+		return matrixDriver.isPadPressed(x, y) && getCurrentUI() == getRootUI();
 	}
 	[[nodiscard]] PerformanceEditing performance_editing_mode() const override {
 		// `EditingMode::readCurrentValue`: the performance view's editing mode.

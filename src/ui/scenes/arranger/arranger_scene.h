@@ -77,7 +77,8 @@ public:
 	void reset();
 	/// @brief Which track each row shows, read again from the arrangement's row scroll. The rows are filled where
 	///        `main` fills them (the view opened or its focus back, a scroll, a track made or removed, an undo), not
-	///        on every change to the song: a track converted under the view keeps its row until then.
+	///        on every change to the song: a track converted under the view keeps its row until then. A new track
+	///        still to land is forgotten: read with the rows, it lands unheld, and no later track takes its place.
 	void refresh_rows();
 
 	[[nodiscard]] shell::SceneKind kind() const override { return kArrangerSceneKind; }

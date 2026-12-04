@@ -95,9 +95,6 @@ Result ArrangerScene::audition_pad(uint8_t y, bool on) {
 		return repaint();
 	}
 	if (!on) {
-		if (pending_track_ && pending_track_->pad_row == y) {
-			pending_track_->pad_down = false;
-		}
 		// The release is compared with the pad last pressed, a track's or an instance's: either hold ends.
 		const bool track_row = held_track_ && held_track_->y_pressed == y;
 		const bool instance_row = held_instance_ && held_instance_->y_pressed == y;
@@ -198,8 +195,11 @@ void ArrangerScene::reconcile_tracks() {
 		return;
 	}
 	// The new track: auditioned while its pad is down and nothing else holds the view, on the row it was made from.
+	// The pad's level is the matrix's: a UI over the view takes the pad's release, which the scene never sees.
 	const int32_t row_now = pending->place - rows_port()->navigation().y_scroll;
-	if (pending->pad_down && row_now == pending->row && row_now >= 0 && row_now < kRows && mode() == Mode::NONE
+	const bool pad_down =
+	    ports_ != nullptr && ports_->ui != nullptr && ports_->ui->root_pad_held(kAuditionColumn, pending->pad_row);
+	if (pad_down && row_now == pending->row && row_now >= 0 && row_now < kRows && mode() == Mode::NONE
 	    && !x_enc_mode_) {
 		begin_track_hold(static_cast<uint8_t>(row_now), pending->pad_row, added[0]);
 	}
