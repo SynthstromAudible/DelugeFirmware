@@ -637,6 +637,16 @@ describe note_edits("the note Edits and their inverses", ${
 		expect(note_at(f, 60, 1).pos).to_equal(90);
 		expect(note_at(f, 60, 1).getLength()).to_equal(6);
 	});
+	it("sets a recording's length with no step to record into, and records it with one", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		const uint32_t length = f.clip->loopLength();
+		Context ctx{*f.song, f.song->project};
+		actionLogger.deleteAllLogs();
+		expect(deluge::edits::set_recorded_length(ctx, deluge::project::ClipId{f.clip->id()}, length / 2))
+		    .to_equal(Error::NONE);
+		expect(f.clip->loopLength()).to_equal(length / 2);
+		actionLogger.deleteAllLogs();
+	});
 });
 // clang-format on
 

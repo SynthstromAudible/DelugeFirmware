@@ -56,6 +56,7 @@
 #include "model/consequence/consequence.h"
 #include "model/consequence/consequence_begin_playback.h"
 #include "model/consequence/consequence_tempo_change.h"
+#include "model/edits/clip_length.h"
 #include "model/edits/edit.h"
 #include "model/edits/set_swing.h"
 #include "model/edits/set_tempo.h"
@@ -2836,11 +2837,9 @@ void PlaybackHandler::finishTempolessRecording(bool shouldStartPlaybackAgain, in
 
 			// Set length, if different
 			if (clip->loopLength() != ticksLong) {
-
-				uint32_t oldLength = clip->loopLength();
-				clip->setLoopLength(ticksLong);
-
-				action->recordClipLengthChange(clip, oldLength);
+				// In the take's step with its tempo; with no step (a menu up), unrecorded
+				deluge::edits::Context ctx{*currentSong, currentSong->project};
+				(void)deluge::edits::set_recorded_length(ctx, deluge::project::ClipId{clip->id()}, ticksLong);
 			}
 
 			clip->originalLength =

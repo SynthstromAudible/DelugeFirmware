@@ -2099,7 +2099,7 @@ void instantStopTarget(Song* song) {
 	session.toggleClipStatus(clip, &index, /*doInstant=*/true, 0);
 	const TakeState after = take_state(clip);
 	check(after.length == 37, "instant stop: the take is trimmed to where it is");
-	check(!newest_step_by_recording_edits(), "instant stop: the step holds legacy length and note records today");
+	check(newest_step_by_recording_edits(), "instant stop: the step holds Edits' inverses, no legacy record");
 	check_take_undo("instant stop", clip, before, after);
 	end_take(song, clip);
 }
