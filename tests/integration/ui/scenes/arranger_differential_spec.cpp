@@ -1620,6 +1620,13 @@ describe arranger_differential("scenes/arranger: the arranger against legacy's f
 			   };
 			   const std::string untouched = "cv false ch true, audio input true";
 			   const int32_t channel = midi->getChannel();
+			   const auto screen_text = [] {
+				   const deluge::ui::views::oled::SessionMain screen =
+				       deluge::ui::scenes::arranger::arranger_scene().present_oled();
+				   const auto* const names = std::get_if<deluge::ui::views::oled::ClipNameScreen>(&screen);
+				   return names == nullptr ? std::string{"not the names"}
+				                           : std::format("{} / {} / {}", names->type_text, names->name, names->info);
+			   };
 			   const auto hold = [&] {
 				   const auto& held = arranger.held_track();
 				   if (!held) {
@@ -1657,6 +1664,9 @@ describe arranger_differential("scenes/arranger: the arranger against legacy's f
 				   (void)scene.frame(++at);
 				   expect(midi->getChannel()).not_().to_equal(channel);
 				   expect(passed()).to_equal(untouched);
+				   // The held MIDI track's names with its new channel, the second: the screen walk 8's frames 194-196
+				   // leave out, where SELECT steps the held MIDI track's channel.
+				   expect(screen_text()).to_equal(std::string{"MIDI / 2 / "});
 				   break;
 			   case Then::TYPE:
 				   scene.feed(diff::Step::press(ButtonId::Cv, true), ++at);
@@ -1675,6 +1685,7 @@ describe arranger_differential("scenes/arranger: the arranger against legacy's f
 			   if (then != Then::TYPE) {
 				   expect(midi->isAnyAuditioningHappening()).to_equal(false);
 			   }
+			   expect(passed()).to_equal(untouched);
 		   }
 	   });
 
