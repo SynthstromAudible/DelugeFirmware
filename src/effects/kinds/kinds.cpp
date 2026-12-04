@@ -18,6 +18,8 @@
 #include "effects/kinds/kinds.h"
 
 #include "effects/kinds/ladder.h"
+#include "effects/kinds/modal.h"
+#include "effects/kinds/string.h"
 #include "effects/kinds/svf.h"
 #include "plugin/clap/clap_host.h"
 #include "plugin/clap/make_plugin.h"
@@ -28,6 +30,8 @@ namespace {
 
 // NOLINTNEXTLINE(*-avoid-c-arrays): CLAP's null-terminated list
 constexpr const char* kFilterFeatures[] = {"audio-effect", "filter", "stereo", nullptr};
+// NOLINTNEXTLINE(*-avoid-c-arrays): CLAP's null-terminated list
+constexpr const char* kResonatorFeatures[] = {"audio-effect", "stereo", nullptr};
 
 constexpr clap_plugin_descriptor_t make_descriptor(const char* id, const char* name, const char* description,
                                                    const char* const* features) {
@@ -48,6 +52,9 @@ constexpr std::array<clap_plugin_descriptor_t, kKindIds.size()> kDescriptors{
                     kFilterFeatures),
     make_descriptor("deluge.fx.ladder", "Deluge Ladder", "A four-pole ladder filter, clean or driven.",
                     kFilterFeatures),
+    make_descriptor("deluge.fx.string", "Deluge String", "A Karplus-Strong string excited by its input.",
+                    kResonatorFeatures),
+    make_descriptor("deluge.fx.modal", "Deluge Modal", "A 64-mode resonator excited by its input.", kResonatorFeatures),
 };
 
 } // namespace
@@ -66,6 +73,10 @@ const clap_plugin_t* create_kind(const clap_host_t* host, std::string_view id) {
 		return plugin::clap::make_plugin<SvfFx>(host, kDescriptors.data());
 	case 1:
 		return plugin::clap::make_plugin<LadderFx>(host, &kDescriptors[1]);
+	case 2:
+		return plugin::clap::make_plugin<StringFx>(host, &kDescriptors[2]);
+	case 3:
+		return plugin::clap::make_plugin<ModalFx>(host, &kDescriptors[3]);
 	default:
 		return nullptr;
 	}

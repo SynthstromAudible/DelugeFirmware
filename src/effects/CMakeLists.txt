@@ -20,6 +20,8 @@ target_link_libraries(deluge_effects PUBLIC argon)
 # (deluge_dsp_fixed), which every tree that builds this library builds: the device, the host sim and the spec trees.
 # Link-only: the DSP library's compile definitions stay out of this library.
 target_link_libraries(deluge_effects PRIVATE $<LINK_ONLY:deluge_dsp_fixed>)
+# The resonator kinds voice through the float DSP library's compiled tables (dsp/float/physical/voicing.cpp).
+target_link_libraries(deluge_effects PRIVATE $<LINK_ONLY:deluge_dsp_float>)
 target_compile_options(deluge_effects PUBLIC ${DELUGE_COMMON_COMPILE_OPTIONS})
 include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/library_warnings.cmake)
 deluge_library_warnings(deluge_effects)

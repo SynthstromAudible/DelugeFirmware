@@ -166,6 +166,65 @@ private:
 	return status;
 }
 
+/// @brief A pitch in semitones (69 the A at 440 Hz) as Hz.
+[[nodiscard]] inline float pitch_hz(float semitones) {
+	return 440.f * std::exp2((semitones - 69.f) / 12.f);
+}
+
+/// @brief The run a resonator's pitch glide moves in: it is voiced again every this many samples.
+inline constexpr uint32_t kGlideRun = 16;
+
+/// @brief Renders a block of @p frames as one run at @p to when the pitch holds (@p from == @p to), else as runs of
+/// kGlideRun, the pitch moving linearly from @p from to land on @p to at the last: `voice(pitch)` before each run,
+/// `render(offset, count)` for it.
+template <class Voice, class Render>
+void glide_runs(float from, float to, uint32_t frames, const Voice& voice, const Render& render) {
+	if (from == to) {
+		render(0U, frames);
+		return;
+	}
+	const uint32_t runs = (frames + kGlideRun - 1) / kGlideRun;
+	for (uint32_t r = 0; r < runs; ++r) {
+		voice(from + ((to - from) * static_cast<float>(r + 1) / static_cast<float>(runs)));
+		const uint32_t at = r * kGlideRun;
+		render(at, std::min(kGlideRun, frames - at));
+	}
+}
+
+/// @brief The knobs every resonator kind shares, as params 0–4 (pitch, structure, brightness, damping, position).
+inline constexpr std::array<plugin::FloatParam, 5> kResonatorParams{
+    plugin::FloatParam{.id = plugin::ParamId{0},
+                       .name = "pitch",
+                       .min = 0.f,
+                       .max = 127.f,
+                       .default_value = 57.f,
+                       .scope = plugin::ModScope::LAYER},
+    plugin::FloatParam{.id = plugin::ParamId{1},
+                       .name = "structure",
+                       .min = 0.f,
+                       .max = 1.f,
+                       .default_value = 0.25f,
+                       .scope = plugin::ModScope::LAYER},
+    plugin::FloatParam{.id = plugin::ParamId{2},
+                       .name = "brightness",
+                       .min = 0.f,
+                       .max = 1.f,
+                       .default_value = 0.5f,
+                       .scope = plugin::ModScope::LAYER},
+    plugin::FloatParam{.id = plugin::ParamId{3},
+                       .name = "damping",
+                       .min = 0.f,
+                       .max = 1.f,
+                       .default_value = 0.5f,
+                       .scope = plugin::ModScope::LAYER},
+    plugin::FloatParam{.id = plugin::ParamId{4},
+                       .name = "position",
+                       .min = 0.f,
+                       .max = 1.f,
+                       .default_value = 0.5f,
+                       .scope = plugin::ModScope::LAYER},
+};
+
 /// @brief A kind whose state holds nothing: its params are its host's to keep.
 struct NoState {
 	bool operator==(const NoState&) const = default;

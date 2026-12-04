@@ -137,6 +137,10 @@ public:
 	plugin::Status process(plugin::EffectBlock& block) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		values_.take(block.events);
+		if (block.frames == 0) {
+			return plugin::Status::CONTINUE; // a params flush: the values, nothing rendered, the glide kept for the
+			                                 // next block
+		}
 		const auto response = static_cast<Ladder::Response>(std::lround(values_[kResponse]));
 		const auto mode = values_[kMode] >= 0.5f ? Ladder::Mode::DRIVE : Ladder::Mode::CLEAN;
 		const dsp::f32 wander = drift_.next() * (values_[kDrift] * kDriftDepth);

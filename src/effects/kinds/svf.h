@@ -105,6 +105,10 @@ public:
 	plugin::Status process(plugin::EffectBlock& block) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		values_.take(block.events);
+		if (block.frames == 0) {
+			return plugin::Status::CONTINUE; // a params flush: the values, nothing rendered, the glide kept for the
+			                                 // next block
+		}
 		const auto mode = static_cast<Svf::Mode>(std::lround(values_[kMode]));
 		const Svf::Coefficients target = Svf::coefficients(
 		    {.cutoff = values_[kCutoff] / sample_rate_, .q = values_[kQ], .mode = Svf::Mode::LOW_PASS});

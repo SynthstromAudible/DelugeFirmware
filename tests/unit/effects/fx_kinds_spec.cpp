@@ -3,11 +3,16 @@
 
 #include "effects/kinds/kinds.h"
 #include "effects/kinds/ladder.h"
+#include "effects/kinds/modal.h"
+#include "effects/kinds/string.h"
 #include "effects/kinds/svf.h"
 
 #include "dsp/core/mono.h"
 #include "dsp/float/filter/ladder.h"
 #include "dsp/float/filter/svf.h"
+#include "dsp/float/physical/modal_bank.h"
+#include "dsp/float/physical/string.h"
+#include "dsp/float/physical/voicing.h"
 #include "plugin/clap/effect_host.h"
 #include "plugin/clap/hosted.h"
 
@@ -34,6 +39,12 @@ using Ladder = kinds::LadderFx<spec_fx::Host>;
 
 static_assert(plugin::effect<Svf, spec_fx::Host>);
 static_assert(plugin::effect<Ladder, spec_fx::Host>);
+using StringFx = kinds::StringFx<spec_fx::Host>;
+using ModalFx = kinds::ModalFx<spec_fx::Host>;
+static_assert(plugin::effect<StringFx, spec_fx::Host>);
+static_assert(plugin::effect<ModalFx, spec_fx::Host>);
+namespace voicing = dsp::fp::voicing;
+using StringKernel = dsp::fp::String<dsp::fp::delay::Layout::CONTIGUOUS>;
 
 constexpr float kRate = 48000.f;
 constexpr uint32_t kBlock = 64;
@@ -126,6 +137,7 @@ struct Running {
 /// The worst difference from a per-sample-recomputed reference over the block after a change, as a fraction of the
 /// reference's peak there, and the block-edge steps of both.
 struct Glide {
+	float peak = 0.f; ///< The reference's, over the block after the change: the comparison means nothing at 0.
 	float worst = 0.f;
 	float edge = 0.f;
 	float reference_edge = 0.f;
@@ -133,12 +145,118 @@ struct Glide {
 [[nodiscard]] Glide compare_glide(const std::vector<float>& got, const std::vector<float>& reference) {
 	Glide g;
 	const float p = peak(reference, kBlock, 2 * kBlock);
+	g.peak = p;
 	for (std::size_t i = kBlock; i < 2 * kBlock; ++i) {
 		g.worst = std::max(g.worst, std::abs(got[i] - reference[i]) / p);
 	}
 	g.edge = std::abs(got[kBlock] - got[kBlock - 1]);
 	g.reference_edge = std::abs(reference[kBlock] - reference[kBlock - 1]);
 	return g;
+}
+
+/// A string the spec drives by hand: Mono<fp::String> over lines it owns, voiced as StringFx voices it.
+struct HandString {
+	std::vector<float> lines = std::vector<float>(
+	    dsp::fp::delay::storage_size<dsp::fp::delay::Layout::CONTIGUOUS, float>(StringFx::line_length(kRate))
+	    + dsp::fp::delay::storage_size<dsp::fp::delay::Layout::CONTIGUOUS, float>(StringFx::kStretchLength));
+	dsp::Mono<StringKernel> mono;
+	HandString() {
+		voicing::build_tables();
+		mono.set_memory({.string = {.data = lines.data(), .length = StringFx::line_length(kRate)},
+		                 .stretch = {.data = lines.data()
+		                                     + dsp::fp::delay::storage_size<dsp::fp::delay::Layout::CONTIGUOUS, float>(
+		                                         StringFx::line_length(kRate)),
+		                             .length = StringFx::kStretchLength}});
+	}
+	void voice(float pitch) {
+		StringKernel::Settings s{};
+		s.line_length = static_cast<float>(StringFx::line_length(kRate));
+		voicing::string_voicing({.sample_rate = kRate,
+		                         .frequency_hz = kinds::pitch_hz(pitch),
+		                         .structure = 0.25f,
+		                         .brightness = 0.5f,
+		                         .damping = 0.5f,
+		                         .position = 0.5f},
+		                        s);
+		mono.configure(s);
+	}
+	/// One run of the excitation (the mono sum of @p l and @p r) into @p l (out) and @p r (aux).
+	void run(std::span<float> l, std::span<float> r) {
+		std::vector<float> excitation(l.size()), noise(l.size(), 0.f);
+		for (std::size_t i = 0; i < l.size(); ++i) {
+			excitation[i] = (l[i] + r[i]) * 0.5f;
+		}
+		mono.render_block(excitation, noise, l, r);
+	}
+};
+
+/// A modal bank the spec drives by hand, voiced as ModalFx voices it.
+struct HandModal {
+	dsp::Mono<dsp::fp::ModalBank<64>> mono;
+	HandModal() { voicing::build_tables(); }
+	void voice(float pitch) {
+		dsp::fp::ModalBank<64>::Settings s{};
+		voicing::modal_voicing<64>({.sample_rate = kRate,
+		                            .frequency_hz = kinds::pitch_hz(pitch),
+		                            .structure = 0.25f,
+		                            .brightness = 0.5f,
+		                            .damping = 0.5f,
+		                            .position = 0.5f,
+		                            .spread = 1.f,
+		                            .resolution = 64},
+		                           s);
+		mono.configure(s);
+	}
+	void run(std::span<float> l, std::span<float> r) {
+		std::vector<float> in(l.size());
+		for (std::size_t i = 0; i < l.size(); ++i) {
+			in[i] = (l[i] + r[i]) * 0.5f;
+		}
+		mono.render_block(in, l, r);
+	}
+};
+
+/// Renders @p hand over render()'s noise: blocks at @p pitch, then from block @p at a glide to @p to in 16-sample runs.
+template <class Hand>
+std::array<std::vector<float>, 2> by_hand(Hand& hand, std::size_t blocks, float pitch, float to, std::size_t at) {
+	const auto in = input(blocks);
+	std::array<std::vector<float>, 2> out{in[0], in[1]};
+	hand.voice(pitch);
+	for (std::size_t b = 0; b < blocks; ++b) {
+		if (b != at) {
+			hand.run(std::span<float>{out[0]}.subspan(b * kBlock, kBlock),
+			         std::span<float>{out[1]}.subspan(b * kBlock, kBlock));
+			continue;
+		}
+		constexpr std::size_t kRun = kinds::kGlideRun;
+		for (std::size_t r = 0; r < kBlock / kRun; ++r) {
+			hand.voice(pitch + ((to - pitch) * static_cast<float>(r + 1) / static_cast<float>(kBlock / kRun)));
+			hand.run(std::span<float>{out[0]}.subspan((b * kBlock) + (r * kRun), kRun),
+			         std::span<float>{out[1]}.subspan((b * kBlock) + (r * kRun), kRun));
+		}
+	}
+	return out;
+}
+
+/// Plucks @p fx with one loud block, then counts the blocks it reports TAIL before SLEEP.
+template <class Fx>
+std::pair<int, plugin::Status> ring_out(Fx& fx, const Params& params) {
+	std::vector<float> l(kBlock, 0.f), r(kBlock, 0.f);
+	l[0] = 1.f;
+	r[0] = 1.f;
+	const std::vector<plugin::Event> events = events_of(params);
+	plugin::EffectBlock pluck{.frames = kBlock, .events = events, .transport = {}, .left = l, .right = r};
+	std::ignore = fx.process(pluck);
+	int tails = 0;
+	plugin::Status status = plugin::Status::TAIL;
+	while (status == plugin::Status::TAIL && tails < 200000) {
+		std::ranges::fill(l, 0.f);
+		std::ranges::fill(r, 0.f);
+		plugin::EffectBlock quiet{.frames = kBlock, .events = {}, .transport = {}, .left = l, .right = r};
+		status = fx.process(quiet);
+		tails += status == plugin::Status::TAIL ? 1 : 0;
+	}
+	return {tails, status};
 }
 
 } // namespace
@@ -270,6 +388,101 @@ describe fx_kinds("the slot kinds", ${
 		settles(svf.fx, {{Svf::kCutoff, 300.f}, {Svf::kQ, 10.f}});
 		Running<Ladder> ladder;
 		settles(ladder.fx, {{Ladder::kCutoff, 300.f}, {Ladder::kResonance, 3.5f}});
+	});
+
+	it("the string at fixed params renders what Mono<fp::String> with string_voicing renders", _ {
+		Running<StringFx> fx;
+		const auto got = render(fx.fx, 6, {{StringFx::kPitch, 50.f}});
+		HandString hand;
+		const auto want = by_hand(hand, 6, 50.f, 50.f, 99);
+		expect(bitwise_equal(got[0], want[0])).to_be_true();
+		expect(bitwise_equal(got[1], want[1])).to_be_true();
+	});
+
+	it("the modal bank at fixed params renders what Mono<fp::ModalBank<64>> with modal_voicing renders", _ {
+		Running<ModalFx> fx;
+		const auto got = render(fx.fx, 6, {{ModalFx::kPitch, 50.f}});
+		HandModal hand;
+		const auto want = by_hand(hand, 6, 50.f, 50.f, 99);
+		expect(bitwise_equal(got[0], want[0])).to_be_true();
+		expect(bitwise_equal(got[1], want[1])).to_be_true();
+	});
+
+	it("glides a pitch change across the next block in 16-sample runs, string and modal", _ {
+		Running<StringFx> string;
+		const auto got = render(string.fx, 3, {{StringFx::kPitch, 50.f}}, {{StringFx::kPitch, 57.f}}, 1);
+		HandString hand_string;
+		const auto want = by_hand(hand_string, 3, 50.f, 57.f, 1);
+		const Glide g = compare_glide(got[0], want[0]);
+		expect(g.worst).to_be_less_than(1e-6f);
+		expect(g.edge).to_be_less_than(g.reference_edge + 1e-3f);
+		Running<ModalFx> modal;
+		const auto got_modal = render(modal.fx, 3, {{ModalFx::kPitch, 50.f}}, {{ModalFx::kPitch, 57.f}}, 1);
+		HandModal hand_modal;
+		const auto want_modal = by_hand(hand_modal, 3, 50.f, 57.f, 1);
+		const Glide gm = compare_glide(got_modal[0], want_modal[0]);
+		expect(g.peak).to_be_greater_than(1e-3f);
+		expect(gm.peak).to_be_greater_than(1e-3f);
+		expect(gm.worst).to_be_less_than(1e-6f);
+		expect(gm.edge).to_be_less_than(gm.reference_edge + 1e-3f);
+	});
+
+	it("rings on after a pluck stops (TAIL), then sleeps, string and modal", _ {
+		Running<StringFx> string;
+		const auto [string_tails, string_end] = ring_out(string.fx, {{StringFx::kDamping, 0.2f}});
+		expect(string_tails).to_be_greater_than(10);
+		expect(string_end).to_equal(plugin::Status::SLEEP);
+		Running<ModalFx> modal;
+		const auto [modal_tails, modal_end] = ring_out(modal.fx, {{ModalFx::kDamping, 0.2f}});
+		expect(modal_tails).to_be_greater_than(10);
+		expect(modal_end).to_equal(plugin::Status::SLEEP);
+	});
+
+	it("takes the string's lines from the host, LARGE, and frees them", _ {
+		spec_fx::Host host;
+		{
+			StringFx fx;
+			expect(fx.activate(kActivate, host)).to_be_true();
+			std::size_t large = 0;
+			for (const auto& [p, a] : host.live) {
+				large += a.second == plugin::Placement::LARGE ? a.first : 0;
+			}
+			expect(large + 1).to_be_greater_than(dsp::fp::delay::storage_size<dsp::fp::delay::Layout::CONTIGUOUS, float>(StringFx::line_length(kRate)) * sizeof(float));
+			fx.deactivate();
+		}
+		expect(host.live.empty()).to_be_true();
+		spec_fx::Host refusing;
+		refusing.refuse_large = true;
+		StringFx fx;
+		expect(fx.activate(kActivate, refusing)).to_be_false();
+		expect(refusing.live.empty()).to_be_true();
+	});
+
+	it("takes a params flush (a block of 0 frames) as values only: it renders nothing and the next block glides", _ {
+		Running<Svf> fx;
+		const auto in = input(2);
+		std::vector<float> l(in[0].begin(), in[0].begin() + kBlock), r(in[1].begin(), in[1].begin() + kBlock);
+		const std::vector<plugin::Event> first = events_of({{Svf::kCutoff, 1000.f}, {Svf::kQ, 2.f}});
+		plugin::EffectBlock b0{.frames = kBlock, .events = first, .transport = {}, .left = l, .right = r};
+		std::ignore = fx.fx.process(b0);
+		const std::vector<plugin::Event> change = events_of({{Svf::kCutoff, 1200.f}});
+		plugin::EffectBlock flush{.frames = 0, .events = change, .transport = {}, .left = {}, .right = {}};
+		std::ignore = fx.fx.process(flush);
+		expect(fx.fx.value(Svf::kCutoff)).to_equal(1200.f);
+		std::vector<float> l1(in[0].begin() + kBlock, in[0].end()), r1(in[1].begin() + kBlock, in[1].end());
+		plugin::EffectBlock b1{.frames = kBlock, .events = {}, .transport = {}, .left = l1, .right = r1};
+		std::ignore = fx.fx.process(b1);
+		Running<Svf> reference;
+		const auto want = render(reference.fx, 2, {{Svf::kCutoff, 1000.f}, {Svf::kQ, 2.f}}, {{Svf::kCutoff, 1200.f}});
+		std::vector<float> got = l;
+		got.insert(got.end(), l1.begin(), l1.end());
+		expect(bitwise_equal(got, want[0])).to_be_true();
+		StringFx unactivated;
+		std::ignore = unactivated.process(flush);
+		const std::vector<plugin::Event> pitch = events_of({{StringFx::kPitch, 60.f}});
+		plugin::EffectBlock string_flush{.frames = 0, .events = pitch, .transport = {}, .left = {}, .right = {}};
+		std::ignore = unactivated.process(string_flush);
+		expect(unactivated.value(StringFx::kPitch)).to_equal(60.f);
 	});
 
 	it("makes each kind in its list by id, each a CLAP effect with that id", _ {
