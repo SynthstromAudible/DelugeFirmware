@@ -9,6 +9,10 @@ namespace {
 constexpr int32_t kColumns = static_cast<int32_t>(kAutomationColumns);
 constexpr int32_t kRows = static_cast<int32_t>(kAutomationRows);
 
+// `automation` dispatches on each alternative by name: a new one must be drawn there too
+static_assert(std::variant_size_v<decltype(AutomationGrid::body)> == 4);
+static_assert(std::variant_size_v<decltype(AutomationGrid::sidebar)> == 2);
+
 void black_column(widgets::grid::GridFrame& f, int32_t x) {
 	for (int32_t y = 0; y < kRows; ++y) {
 		(void)f.pad(x, y, gui::colours::black);
@@ -76,15 +80,15 @@ void automation(widgets::grid::GridFrame& f, const AutomationGrid& d) {
 		else if (const auto* notes = std::get_if<AutomationGrid::Notes>(&d.body)) {
 			body(main, *notes);
 		}
-		else {
-			body(main, *std::get_if<AutomationGrid::Fold>(&d.body));
+		else if (const auto* fold = std::get_if<AutomationGrid::Fold>(&d.body)) {
+			body(main, *fold);
 		}
 	});
 	if (const auto* clip = std::get_if<ClipSidebar>(&d.sidebar)) {
 		clip_sidebar(f, kColumns, *clip);
 	}
-	else {
-		track_sidebar(f, *std::get_if<TrackSidebar>(&d.sidebar));
+	else if (const auto* tracks = std::get_if<TrackSidebar>(&d.sidebar)) {
+		track_sidebar(f, *tracks);
 	}
 }
 

@@ -61,8 +61,9 @@ struct AutomationGrid {
 	};
 
 	std::variant<Overview, Editor, Notes, Fold> body;
-	/// @brief The context's sidebar: a clip's (an audio clip's, or an instrument clip's columns as a clip view draws
-	///        them) or the arrangement's tracks'.
+	/// @brief The context's sidebar: a clip's (both columns black, with the session macros while SESSION is held, as
+	///        the audio clip view draws it) or the arrangement's tracks'. An instrument clip's mute and audition
+	///        columns arrive with `ClipSidebar`'s per-row extension.
 	std::variant<ClipSidebar, TrackSidebar> sidebar;
 };
 

@@ -140,7 +140,7 @@ describe value_editor_v("ui::views::oled::value_editor", $ {
 		expect(lit_in(range, 122, value_y, 6, 9)).to_be_greater_than(0);
 	});
 
-	it("draws the kit's select-a-row screen as main's permanent popup", _ {
+	it("dispatches the select-row screen to the permanent popup with its text", _ {
 		const ValueEditor screen{ValueEditor::SelectRow{.text = "Select row / affect-entire"}};
 		uitest::Rig48 r48;
 		value_editor(r48.frame, screen);
