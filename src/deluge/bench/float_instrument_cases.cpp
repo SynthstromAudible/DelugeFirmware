@@ -17,6 +17,7 @@
 
 #include "bench/cases.h"
 
+#include "effects/kinds/svf.h"
 #include "instruments/float/float_instrument.h"
 #include "instruments/float/rows/warp_row.h"
 #include "memory/heaps.h"
@@ -195,7 +196,41 @@ using Direct = WarpInstrument<BenchHost>;
 	        value(ifp::WarpParam::OSC1_LEVEL, 0.6f), value(ifp::WarpParam::OSC2_LEVEL, 0.4f)};
 }
 
+/// The plain state with one post-sum slot of @p kind, id 1.
+[[nodiscard]] Direct::State slot_state(const char* kind) {
+	Direct::State state = plain_state();
+	state.layers[0].slots.slots[0] = {.id = 1, .kind = kind};
+	state.layers[0].slots.count = 1;
+	state.layers[0].slots.next_id = 2;
+	return state;
+}
+
+/// The SVF slot's cutoff: low-pass at 1.2 kHz, the fused case's too.
+constexpr float kSvfCutoff = 1200.f;
+
+/// The state a case's load plays.
+[[nodiscard]] Direct::State state_for(InstrumentLoad load) {
+	switch (load) {
+	case InstrumentLoad::MATRIX:
+		return matrix_state();
+	case InstrumentLoad::ENVELOPES:
+		return envelope_state();
+	case InstrumentLoad::SVF_SLOT:
+		return slot_state("deluge.fx.svf");
+	case InstrumentLoad::STRING_SLOT:
+		return slot_state("deluge.fx.string");
+	case InstrumentLoad::MODAL_SLOT:
+		return slot_state("deluge.fx.modal");
+	case InstrumentLoad::PLAIN:
+	case InstrumentLoad::SVF_FUSED:
+	default:
+		return plain_state();
+	}
+}
+
 BenchHost bench_host;
+/// The fused case's SVF, run by hand on the instrument's output.
+std::optional<effects::kinds::SvfFx<BenchHost>> fused_svf;
 /// The direct cases' instrument, made in the app's heap (as a host makes one), not in static storage: the object holds
 /// its generations' states and its note map, more than the bench image's on-chip RAM has room for.
 Direct* direct_instrument = nullptr;
@@ -235,6 +270,11 @@ template <std::size_t kParts, InstrumentLoad kLoad>
 			std::ignore = list.push(e);
 		}
 	}
+	if constexpr (kLoad == InstrumentLoad::SVF_SLOT) {
+		std::ignore = list.push(
+		    {.offset = 0,
+		     .body = plugin::ParamValue{.id = plugin::ParamId{ifp::slot_param_id(1, 1)}, .value = kSvfCutoff}});
+	}
 	for (std::size_t p = 0; p < kParts; ++p) {
 		std::ignore = list.push(
 		    {.offset = 0,
@@ -250,9 +290,7 @@ void FloatInstrumentCase<kParts, kViaClap, kLoad>::setup(std::size_t n) {
 	flush_.enable();
 	[[maybe_unused]] const auto flush = FloatBenchFlush::scope();
 	const plugin::EventList<32> events = setup_events<kParts, kLoad>();
-	const Direct::State state = kLoad == InstrumentLoad::MATRIX      ? matrix_state()
-	                            : kLoad == InstrumentLoad::ENVELOPES ? envelope_state()
-	                                                                 : plain_state();
+	const Direct::State state = state_for(kLoad);
 	if constexpr (kViaClap) {
 		drop_direct();
 		hosted_storage.reset();
@@ -282,6 +320,21 @@ void FloatInstrumentCase<kParts, kViaClap, kLoad>::setup(std::size_t n) {
 		for (std::size_t done = n; done < kSustainSamples; done += n) {
 			std::ignore = inst.process({.frames = static_cast<uint32_t>(n)}, out);
 		}
+		if constexpr (kLoad == InstrumentLoad::SVF_FUSED) {
+			fused_svf.reset();
+			fused_svf.emplace();
+			std::ignore =
+			    fused_svf->activate({.sample_rate = 44100.f, .max_block = static_cast<uint32_t>(n)}, bench_host);
+			const std::array<plugin::Event, 1> cutoff{plugin::Event{
+			    .offset = 0,
+			    .body = plugin::ParamValue{.id = effects::kinds::SvfFx<BenchHost>::kCutoff, .value = kSvfCutoff}}};
+			plugin::EffectBlock block{.frames = static_cast<uint32_t>(n),
+			                          .events = cutoff,
+			                          .transport = {},
+			                          .left = std::span{out_left}.first(n),
+			                          .right = std::span{out_right}.first(n)};
+			std::ignore = fused_svf->process(block);
+		}
 	}
 }
 
@@ -295,6 +348,14 @@ void FloatInstrumentCase<kParts, kViaClap, kLoad>::block(std::size_t n) {
 	else {
 		plugin::ProcessOut out{.left = std::span{out_left}.first(n), .right = std::span{out_right}.first(n)};
 		std::ignore = direct_instrument->process({.frames = static_cast<uint32_t>(n)}, out);
+		if constexpr (kLoad == InstrumentLoad::SVF_FUSED) {
+			plugin::EffectBlock fused{.frames = static_cast<uint32_t>(n),
+			                          .events = {},
+			                          .transport = {},
+			                          .left = std::span{out_left}.first(n),
+			                          .right = std::span{out_right}.first(n)};
+			std::ignore = fused_svf->process(fused);
+		}
 	}
 }
 
@@ -303,5 +364,9 @@ template class FloatInstrumentCase<4, true>;
 template class FloatInstrumentCase<4, false>;
 template class FloatInstrumentCase<4, false, InstrumentLoad::MATRIX>;
 template class FloatInstrumentCase<4, false, InstrumentLoad::ENVELOPES>;
+template class FloatInstrumentCase<4, false, InstrumentLoad::SVF_SLOT>;
+template class FloatInstrumentCase<4, false, InstrumentLoad::SVF_FUSED>;
+template class FloatInstrumentCase<4, false, InstrumentLoad::STRING_SLOT>;
+template class FloatInstrumentCase<4, false, InstrumentLoad::MODAL_SLOT>;
 
 } // namespace deluge::bench

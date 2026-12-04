@@ -42,5 +42,9 @@ template class FloatInstrumentCase<4, true>;
 template class FloatInstrumentCase<4, false>;
 template class FloatInstrumentCase<4, false, InstrumentLoad::MATRIX>;
 template class FloatInstrumentCase<4, false, InstrumentLoad::ENVELOPES>;
+template class FloatInstrumentCase<4, false, InstrumentLoad::SVF_SLOT>;
+template class FloatInstrumentCase<4, false, InstrumentLoad::SVF_FUSED>;
+template class FloatInstrumentCase<4, false, InstrumentLoad::STRING_SLOT>;
+template class FloatInstrumentCase<4, false, InstrumentLoad::MODAL_SLOT>;
 
 } // namespace deluge::bench

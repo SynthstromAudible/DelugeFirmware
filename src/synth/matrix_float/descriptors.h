@@ -111,14 +111,16 @@ enum class Source : uint8_t {
 	ENV_2,
 	ENV_3,
 	ENV_4,
+	LAST_NOTE,        ///< The latest note the layer started, with its tuning: semitones / 127, 0 to 1.
+	LOWEST_HELD_NOTE, ///< The layer's lowest held key, with its tuning (the last while none is held): semitones / 127.
 	COUNT,
 };
 inline constexpr std::size_t kSourceCount = std::to_underlying(Source::COUNT);
 
 /// @brief Each source's name in files, in Source order.
 inline constexpr std::array<std::string_view, kSourceCount> kSourceNames{
-    "velocity", "note", "mpeX", "mpeY", "mpeZ", "random", "unison", "macro1", "macro2", "macro3",
-    "macro4",   "lfo1", "lfo2", "lfo3", "lfo4", "env1",   "env2",   "env3",   "env4",
+    "velocity", "note", "mpeX", "mpeY", "mpeZ", "random", "unison", "macro1", "macro2",   "macro3",     "macro4",
+    "lfo1",     "lfo2", "lfo3", "lfo4", "env1", "env2",   "env3",   "env4",   "lastNote", "lowestNote",
 };
 
 /// @brief Whether @p s is bipolar (−1 to 1) as it comes; else unipolar (0 to 1).

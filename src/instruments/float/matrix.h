@@ -16,7 +16,9 @@
  */
 #pragma once
 
+#include "effects/kinds/kinds.h"
 #include "instruments/float/state.h"
+#include "plugin/effect.h"
 #include "plugin/instrument.h"
 #include "serialization/tree.h"
 #include "serialization/value.h"
@@ -182,11 +184,153 @@ template <class Layer>
 	return out;
 }
 
-/// @brief Compiles @p layer's cables for row @p R into @p out.
+/// @return The local id of the param at @p index of slot @p slot's kind (dry/wet at index 31).
+[[nodiscard]] constexpr uint32_t slot_param_id(uint32_t slot, uint32_t index) {
+	return kSlotParam + (slot * kSlotParamStride) + index;
+}
+/// @brief Whether local id @p local is a slot param.
+[[nodiscard]] constexpr bool slot_param(uint32_t local) {
+	return local >= kSlotParam;
+}
+/// @return The index in its slot of a kind's param @p param, the @p position-th of its kind's params: dry/wet at 31,
+/// the rest by position (a param past 30 has none).
+[[nodiscard]] constexpr std::optional<uint32_t> slot_index(const plugin::FloatParam& param, std::size_t position) {
+	if (param.id == plugin::kDryWetParam) {
+		return kSlotParamStride - 1;
+	}
+	return position < kSlotParamStride - 1 ? std::optional<uint32_t>{static_cast<uint32_t>(position)} : std::nullopt;
+}
+
+/// @brief One post-sum slot of a layer, as its params are published: its id and its kind's params.
+struct SlotParams {
+	uint8_t slot = 0;
+	std::span<const plugin::FloatParam> params;
+};
+
+/// @brief A layer's slots, each with its kind's params (none for a kind the list does not know).
+struct LayerSlots {
+	std::array<SlotParams, effects::kMaxSlots> slots{};
+	std::size_t count = 0;
+	[[nodiscard]] std::span<const SlotParams> view() const { return {slots.data(), count}; }
+
+	explicit LayerSlots(const effects::ChainState& chain) {
+		for (std::size_t k = 0; k < chain.count && k < effects::kMaxSlots; ++k) {
+			slots[count++] = {.slot = chain.slots[k].id, .params = effects::kinds::kind_params(chain.slots[k].kind)};
+		}
+	}
+};
+
+/// @return Where slot param @p local lands in @p chain: the slot's position and the kind's param (its position in its
+/// kind's params), or nullopt when no slot has that id or its kind has no param at that index.
+struct SlotParamAt {
+	std::size_t position = 0;
+	std::size_t param = 0;
+};
+[[nodiscard]] inline std::optional<SlotParamAt> find_slot_param(const effects::ChainState& chain, uint32_t local) {
+	if (local < kSlotParam) {
+		return std::nullopt;
+	}
+	const uint32_t id = (local - kSlotParam) / kSlotParamStride;
+	const uint32_t index = (local - kSlotParam) % kSlotParamStride;
+	for (std::size_t k = 0; k < chain.count && k < effects::kMaxSlots; ++k) {
+		if (chain.slots[k].id != id) {
+			continue;
+		}
+		const std::span<const plugin::FloatParam> params = effects::kinds::kind_params(chain.slots[k].kind);
+		for (std::size_t i = 0; i < params.size(); ++i) {
+			if (slot_index(params[i], i) == index) {
+				return SlotParamAt{.position = k, .param = i};
+			}
+		}
+		return std::nullopt;
+	}
+	return std::nullopt;
+}
+
+/// @brief A layer's slot params as mod-matrix destinations, every one layer-scope: slot by slot, each kind's params
+/// at their slot ids, at most kMaxDestinations.
+struct SlotDestinations {
+	std::array<mf::Destination, mf::kMaxDestinations> dests{};
+	std::size_t count = 0;
+	[[nodiscard]] std::span<const mf::Destination> view() const { return {dests.data(), count}; }
+
+	explicit SlotDestinations(std::span<const SlotParams> chain) {
+		for (const SlotParams& slot : chain) {
+			for (std::size_t i = 0; i < slot.params.size() && count < dests.size(); ++i) {
+				const plugin::FloatParam& p = slot.params[i];
+				if (const std::optional<uint32_t> index = slot_index(p, i)) {
+					dests[count++] = {.id = static_cast<uint16_t>(slot_param_id(slot.slot, *index)),
+					                  .space = {.kind = p.space, .min = p.min, .max = p.max},
+					                  .scope = plugin::ModScope::LAYER};
+				}
+			}
+		}
+	}
+};
+
+/// @brief @p layer's cables split by what they reach: a cable onto a slot param, and a depth cable onto such a
+/// cable's slot, are the slot program's; the rest are the part program's.
+template <class Layer>
+struct SplitCables {
+	std::array<mf::Cable, mf::kMaxCables> part{};
+	std::size_t part_count = 0;
+	std::array<mf::Cable, mf::kMaxCables> slot{};
+	std::size_t slot_count = 0;
+
+	explicit SplitCables(const Layer& layer) {
+		std::array<bool, mf::kDepthSlots> slot_owned{};
+		for (std::size_t c = 0; c < layer.cable_count; ++c) {
+			const mf::Cable& cable = layer.cables[c];
+			if (!cable.to_depth && slot_param(cable.target) && cable.slot < slot_owned.size()) {
+				slot_owned[cable.slot] = true;
+			}
+		}
+		for (std::size_t c = 0; c < layer.cable_count; ++c) {
+			const mf::Cable& cable = layer.cables[c];
+			const bool to_slot = cable.to_depth ? (cable.target < slot_owned.size() && slot_owned[cable.target])
+			                                    : slot_param(cable.target);
+			if (to_slot) {
+				slot[slot_count++] = cable;
+			}
+			else {
+				part[part_count++] = cable;
+			}
+		}
+	}
+};
+
+/// @brief Compiles @p layer's cables for row @p R into @p out: every cable but those SplitCables gives the slot
+/// program.
 template <class R, class Layer>
 [[nodiscard]] mf::CompileError compile_layer(const Layer& layer, mf::Program& out) {
 	const LayerDestinations<R> d{layer.lfos, layer.envelopes};
-	return mf::compile({layer.cables.data(), layer.cable_count}, d.view(), scopes_of(layer), out);
+	const SplitCables<Layer> split{layer};
+	return mf::compile({split.part.data(), split.part_count}, d.view(), scopes_of(layer), out);
+}
+
+/// @brief Compiles the cables onto @p layer's slot params (and the depth cables onto theirs) over its slots @p chain
+/// into @p out: a second program, evaluated in the layer pass.
+template <class Layer>
+[[nodiscard]] mf::CompileError compile_slots(const Layer& layer, std::span<const SlotParams> chain, mf::Program& out) {
+	const SlotDestinations d{chain};
+	const SplitCables<Layer> split{layer};
+	// One depth slot, one cable, as within one program: the split must not let a part cable and a slot cable share one
+	for (std::size_t s = 0; s < split.slot_count; ++s) {
+		for (std::size_t p = 0; p < split.part_count; ++p) {
+			if (split.slot[s].slot == split.part[p].slot) {
+				out = {};
+				return mf::CompileError::SLOT_TWICE;
+			}
+		}
+	}
+	return mf::compile({split.slot.data(), split.slot_count}, d.view(), scopes_of(layer), out);
+}
+
+/// @brief Compiles the cables onto @p layer's own slots' params into @p out.
+template <class Layer>
+[[nodiscard]] mf::CompileError compile_slots(const Layer& layer, mf::Program& out) {
+	const LayerSlots slots{layer.slots};
+	return compile_slots(layer, slots.view(), out);
 }
 
 namespace detail {
@@ -196,6 +340,46 @@ template <std::size_t N>
 	for (std::size_t k = 0; k < N; ++k) {
 		if (words[k] == word) {
 			return k;
+		}
+	}
+	return std::nullopt;
+}
+/// A slot param's name in a file: `slot<id>:<the kind's param name>`, or empty when @p chain has no such param.
+[[nodiscard]] inline std::string slot_target_name(const effects::ChainState& chain, uint32_t local) {
+	const std::optional<SlotParamAt> at = find_slot_param(chain, local);
+	if (!at) {
+		return {};
+	}
+	const effects::SlotState& slot = chain.slots[at->position];
+	return "slot" + std::to_string(slot.id) + ":" + std::string{effects::kinds::kind_params(slot.kind)[at->param].name};
+}
+/// The slot param @p name names (`slot<id>:<param>`) in @p chain: its local id; nullopt for a name of another form or
+/// one naming no param of a slot there.
+[[nodiscard]] inline std::optional<uint16_t> slot_target_named(const effects::ChainState& chain,
+                                                               std::string_view name) {
+	const std::size_t colon = name.find(':');
+	if (!name.starts_with("slot") || colon == std::string_view::npos) {
+		return std::nullopt;
+	}
+	uint32_t id = 0;
+	for (const char c : name.substr(4, colon - 4)) {
+		if (c < '0' || c > '9') {
+			return std::nullopt;
+		}
+		id = (id * 10) + static_cast<uint32_t>(c - '0');
+	}
+	const std::string_view param = name.substr(colon + 1);
+	for (std::size_t k = 0; k < chain.count && k < effects::kMaxSlots; ++k) {
+		if (chain.slots[k].id != id) {
+			continue;
+		}
+		const std::span<const plugin::FloatParam> params = effects::kinds::kind_params(chain.slots[k].kind);
+		for (std::size_t i = 0; i < params.size(); ++i) {
+			if (params[i].name == param) {
+				if (const std::optional<uint32_t> index = slot_index(params[i], i)) {
+					return static_cast<uint16_t>(slot_param_id(id, *index));
+				}
+			}
 		}
 	}
 	return std::nullopt;
@@ -251,7 +435,9 @@ template <class R, class Layer>
 		auto v = serialization::Value::makeMap();
 		v.set("source",
 		      serialization::Value::makeScalar(std::string{mf::kSourceNames[std::to_underlying(cable.source)]}));
-		v.set("target", serialization::Value::makeScalar(std::string{detail::target_name<R>(cable)}));
+		v.set("target", serialization::Value::makeScalar(slot_param(cable.target) && !cable.to_depth
+		                                                     ? detail::slot_target_name(layer.slots, cable.target)
+		                                                     : std::string{detail::target_name<R>(cable)}));
 		v.set("slot", serialization::Value::makeScalar(std::string{detail::kDepthNames[cable.slot]}));
 		v.set("polarity", serialization::Value::makeScalar(
 		                      std::string{detail::kPolarityNames[std::to_underlying(cable.polarity)]}));
@@ -262,8 +448,9 @@ template <class R, class Layer>
 	return out;
 }
 
-/// @brief Reads @p value, a layer's cables for row @p R, into @p layer. @return false (with @p layer unchanged) on a
-/// name it does not know or a value out of range.
+/// @brief Reads @p value, a layer's cables for row @p R, into @p layer (its slots read first). @return false (with
+/// @p layer unchanged) on a name it does not know or a value out of range. A cable onto a param of a slot whose kind
+/// this build does not know is dropped: its params are unknown.
 template <class R, class Layer>
 [[nodiscard]] bool decode_cables(const serialization::Value& value, Layer& layer) {
 	if (!value.isArray() || value.items().size() > mf::kMaxCables) {
@@ -290,6 +477,12 @@ template <class R, class Layer>
 		}
 		else if (const auto param = detail::param_named<R>(*target)) {
 			cable.target = *param;
+		}
+		else if (const auto slot_target = detail::slot_target_named(layer.slots, *target)) {
+			cable.target = *slot_target;
+		}
+		else if (target->starts_with("slot") && target->contains(':')) {
+			continue; // a slot's param this build does not know
 		}
 		else {
 			return false;
@@ -433,7 +626,7 @@ template <class Layer>
 	return true;
 }
 
-/// @brief Whether every layer of @p state has cables the matrix takes.
+/// @brief Whether every layer of @p state has cables the matrix takes, its slot program's included.
 template <class... Rows, class State>
 [[nodiscard]] bool matrix_takes(const State& state) {
 	bool ok = true;
@@ -441,6 +634,7 @@ template <class... Rows, class State>
 		with_layer_row<Rows...>(state.layers[l], [&]<class R> {
 			mf::Program program;
 			ok = ok && compile_layer<R>(state.layers[l], program) == mf::CompileError::NONE;
+			ok = ok && compile_slots(state.layers[l], program) == mf::CompileError::NONE;
 		});
 	}
 	return ok;

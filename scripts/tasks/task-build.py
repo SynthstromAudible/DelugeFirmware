@@ -328,6 +328,7 @@ def stage_artifacts(root: Path, config: str) -> int:
             str(root / "tools/check_placement.py"),
             str(elf),
             *(f"--{k}={v}" for k, v in tools.items()),
+            *(["--bench-image"] if bench_tree(root / BUILD_DIR) else []),
         ],
         check=False,
     )
@@ -366,6 +367,24 @@ def stage_artifacts(root: Path, config: str) -> int:
 
     print(f"Staged {elf.relative_to(root)} (+ .bin/.hex/.nmdump)")
     return 0
+
+
+def bench_tree(build_dir: Path) -> bool:
+    """Whether the C++ tree at @p build_dir was configured with DELUGE_DSP_BENCH: its image runs the bench at boot and
+    starts no app tier (the device crate reads the same cache entry for `cfg(dsp_bench)`)."""
+    cache = build_dir / "CMakeCache.txt"
+    if not cache.is_file():
+        return False
+    for line in cache.read_text().splitlines():
+        if line.startswith("DELUGE_DSP_BENCH:"):
+            return line.split("=", 1)[-1].strip().upper() in {
+                "1",
+                "ON",
+                "YES",
+                "TRUE",
+                "Y",
+            }
+    return False
 
 
 def check_tree_is_clang(build_dir: str) -> int:

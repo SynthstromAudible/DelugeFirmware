@@ -1275,7 +1275,7 @@ std::span<const Case> float_pool_warp_list() {
 /// keeps a per-part state, so it is another type, and two copies of the warp render do not fit one image.
 std::span<const Case> float_instrument_list() {
 	static const auto float_instrument = [] {
-		CaseArray<8> list;
+		CaseArray<12> list;
 		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
 		DELUGE_BENCH_CASE(list, fp_instrument_warp_1, (FloatInstrumentCase<1, true>{}));
 		DELUGE_BENCH_CASE(list, fp_instrument_warp_4, (FloatInstrumentCase<4, true>{}));
@@ -1284,6 +1284,14 @@ std::span<const Case> float_instrument_list() {
 		                  (FloatInstrumentCase<4, false, InstrumentLoad::MATRIX>{}));
 		DELUGE_BENCH_CASE(list, fp_instrument_direct_4_envelopes,
 		                  (FloatInstrumentCase<4, false, InstrumentLoad::ENVELOPES>{}));
+		DELUGE_BENCH_CASE(list, fp_instrument_direct_4_svf_slot,
+		                  (FloatInstrumentCase<4, false, InstrumentLoad::SVF_SLOT>{}));
+		DELUGE_BENCH_CASE(list, fp_instrument_direct_4_svf_fused,
+		                  (FloatInstrumentCase<4, false, InstrumentLoad::SVF_FUSED>{}));
+		DELUGE_BENCH_CASE(list, fp_instrument_direct_4_string_slot,
+		                  (FloatInstrumentCase<4, false, InstrumentLoad::STRING_SLOT>{}));
+		DELUGE_BENCH_CASE(list, fp_instrument_direct_4_modal_slot,
+		                  (FloatInstrumentCase<4, false, InstrumentLoad::MODAL_SLOT>{}));
 		DELUGE_BENCH_CASE(list, delay_feedback_chain_analog, DelayFeedbackChainAnalogCase{});
 		DELUGE_BENCH_CASE(list, delay_feedback_chain_digital, DelayFeedbackChainDigitalCase{});
 		return list;

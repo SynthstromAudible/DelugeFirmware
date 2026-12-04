@@ -253,6 +253,13 @@ def apply_known(
     return remaining, covered, [k for k, u in zip(known, used) if not u]
 
 
+def hot_patterns(config: dict, bench_image: bool) -> list[str]:
+    """The hot rule's root patterns: `[hot] roots`, and `[hot] app_roots` (the app's audio and streaming tiers) unless
+    @p bench_image, which starts neither tier."""
+    hot = config["hot"]
+    return list(hot["roots"]) + ([] if bench_image else list(hot.get("app_roots", [])))
+
+
 def match_roots(patterns: list[str], demangled: dict[str, str]) -> list[str]:
     """The mangled names whose demangled form (disambiguators stripped) matches any of @p patterns."""
     found = []
@@ -344,6 +351,11 @@ def main(argv: list[str] | None = None) -> int:
         "--roots", default=str(Path(__file__).with_name("placement_roots.toml"))
     )
     p.add_argument("--report-hot", action="store_true")
+    p.add_argument(
+        "--bench-image",
+        action="store_true",
+        help="a DSP bench image: it starts no app tier, so [hot] app_roots are not looked for",
+    )
     for tool in ("objdump", "nm", "objcopy", "readelf", "cxxfilt"):
         p.add_argument(f"--{tool}", default=f"llvm-{tool}")
     args = p.parse_args(argv)
@@ -369,7 +381,7 @@ def main(argv: list[str] | None = None) -> int:
         pre_cfg = config["pre_inflate"]
         pre = match_roots(pre_cfg["roots"], fn_names)
         code_only = match_roots(pre_cfg["code_only"], fn_names)
-        hot = match_roots(config["hot"]["roots"], fn_names)
+        hot = match_roots(hot_patterns(config, args.bench_image), fn_names)
         # A prefix function becomes a pseudo-root whose callees and constants are those before its `until` call.
         prefix_constants: dict[str, set[int]] = {}
         prefix_fns: list[str] = []
@@ -461,7 +473,13 @@ def main(argv: list[str] | None = None) -> int:
         f"check_placement: {len(findings)} finding(s), {len(covered)} known, {len(stale)} stale known; "
         f"{len(reach(graph, pre))} pre-inflate and {len(hot_set)} hot functions walked"
     )
-    return 1 if findings or stale else 0
+    return verdict(len(findings), len(stale), args.bench_image)
+
+
+def verdict(findings: int, stale: int, bench_image: bool) -> int:
+    """The exit code: 1 on any finding, or on a stale known entry in a product image (a bench image leaves out the app
+    code most known entries name, so there they are expected to match nothing); else 0."""
+    return 1 if findings or (stale and not bench_image) else 0
 
 
 if __name__ == "__main__":

@@ -1,5 +1,6 @@
-# The float instrument as a desktop CLAP plugin (deluge-float.clap): the same libraries the test trees build, at the
-# host's native word size and position-independent, behind the CLAP adapter (src/plugin/clap/make_plugin.h).
+# The float instrument (deluge-float.clap) and the slot kinds (deluge-fx.clap) as desktop CLAP plugins: the same
+# libraries the test trees build, at the host's native word size and position-independent, behind the CLAP adapter
+# (src/plugin/clap/make_plugin.h).
 #
 #     cmake -S tools/clap -B build-clap && cmake --build build-clap
 #     clap-validator validate build-clap/deluge-float.clap
@@ -21,3 +22,13 @@ target_link_libraries(deluge-float PRIVATE deluge_instruments_float)
 deluge_test_neon(deluge-float)
 set_target_properties(deluge-float PROPERTIES PREFIX "" SUFFIX ".clap" CXX_STANDARD ${DELUGE_CXX_STANDARD}
                                               CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS ON)
+
+# The slot kinds as one desktop CLAP effect bundle (deluge-fx.clap): every kind of src/effects/kinds behind the same
+# adapter.
+#
+#     clap-validator validate build-clap/deluge-fx.clap
+add_library(deluge-fx MODULE ${CMAKE_CURRENT_LIST_DIR}/fx_entry.cpp)
+target_link_libraries(deluge-fx PRIVATE deluge_effects)
+deluge_test_neon(deluge-fx)
+set_target_properties(deluge-fx PROPERTIES PREFIX "" SUFFIX ".clap" CXX_STANDARD ${DELUGE_CXX_STANDARD}
+                                           CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS ON)

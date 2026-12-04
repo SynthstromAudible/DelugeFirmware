@@ -38,7 +38,8 @@
 /// @file
 /// @brief The float instrument's state as a value: `{"layers": [{"engine": <row name>, <row name>: <its sound>,
 /// "keys": [lo, hi], "velocities": [lo, hi], "polyphony": n, "wavetables": [path, path], "cables": [...],
-/// "lfos": [...]}], "priority": n}` (cables and LFOs as matrix.h writes them).
+/// "lfos": [...], "slots": [{"id": n, "kind": <CLAP id>, "state": <the effect's>}], "nextSlotId": n}], "priority": n}`
+/// (cables and LFOs as matrix.h writes them; a slot cable's target `slot<id>:<param>`).
 namespace deluge::instruments::fp {
 
 namespace detail {
@@ -63,6 +64,48 @@ namespace detail {
 		return std::nullopt;
 	}
 	return std::array<int32_t, 2>{*a, *b};
+}
+/// @return @p chain's slots as a value.
+[[nodiscard]] inline serialization::Value encode_slots(const effects::ChainState& chain) {
+	auto out = serialization::Value::makeArray();
+	for (std::size_t k = 0; k < chain.count && k < effects::kMaxSlots; ++k) {
+		const effects::SlotState& s = chain.slots[k];
+		auto v = serialization::Value::makeMap();
+		v.set("id", serialization::Value::makeNumber(s.id));
+		v.set("kind", serialization::Value::makeScalar(s.kind));
+		v.set("state", s.state);
+		out.append(std::move(v));
+	}
+	return out;
+}
+/// @brief Reads @p value, a layer's slots, into @p chain: each slot's id, kind and state as written (a kind this build
+/// does not know is kept as it is). @return false on a slot without an id in range or a kind.
+[[nodiscard]] inline bool decode_slots(const serialization::Value& value, effects::ChainState& chain) {
+	if (!value.isArray()) {
+		return false;
+	}
+	effects::ChainState read;
+	// The next id as an order: 1 to 255, then 256 for spent (next_id 0)
+	uint32_t next = 1;
+	for (const serialization::Value& v : value.items()) {
+		const auto id = serialization::int_of(v.find("id"));
+		const std::string* kind = serialization::text_of(v.find("kind"));
+		if (!id || *id < 1 || *id > 255 || kind == nullptr || read.count == effects::kMaxSlots) {
+			return false;
+		}
+		effects::SlotState& s = read.slots[read.count++];
+		s.id = static_cast<effects::SlotId>(*id);
+		s.kind = *kind;
+		if (const serialization::Value* state = v.find("state")) {
+			s.state = *state;
+		}
+		next = std::max(next, static_cast<uint32_t>(*id) + 1);
+	}
+	const uint32_t stored = chain.next_id == 0 ? 256 : chain.next_id; // as read from nextSlotId
+	next = std::max(next, stored);
+	read.next_id = next > 255 ? effects::SlotId{0} : static_cast<effects::SlotId>(next);
+	chain = std::move(read);
+	return true;
 }
 } // namespace detail
 
@@ -94,6 +137,9 @@ template <class... Rows>
 		v.set("wavetables", std::move(tables));
 		v.set("lfos", encode_lfos(layer));
 		v.set("envelopes", encode_envelopes(layer));
+		// Always written, so a layer without slots empties one it is read over
+		v.set("slots", detail::encode_slots(layer.slots));
+		v.set("nextSlotId", serialization::Value::makeNumber(layer.slots.next_id));
 		layers.append(std::move(v));
 	}
 	out.set("layers", std::move(layers));
@@ -150,6 +196,15 @@ template <class... Rows, class Layer>
 	    envelopes != nullptr && !decode_envelopes(*envelopes, layer)) {
 		return false;
 	}
+	// The slots before the cables: a slot cable names its slot's param
+	if (const serialization::Value* slots = v.find("slots"); slots != nullptr) {
+		// The file's next id (0: spent), or 1 when it gives none; decode_slots raises it past every slot's id
+		const auto next = serialization::int_of(v.find("nextSlotId"));
+		layer.slots.next_id = static_cast<effects::SlotId>(next ? std::clamp<int32_t>(*next, 0, 255) : 1);
+		if (!detail::decode_slots(*slots, layer.slots)) {
+			return false;
+		}
+	}
 	bool ok = true;
 	with_layer_row<Rows...>(layer, [&]<class R> {
 		if (const serialization::Value* cables = v.find("cables"); cables != nullptr) {
@@ -157,6 +212,7 @@ template <class... Rows, class Layer>
 		}
 		mf::Program program;
 		ok = ok && compile_layer<R>(layer, program) == mf::CompileError::NONE;
+		ok = ok && compile_slots(layer, program) == mf::CompileError::NONE;
 	});
 	return ok;
 }

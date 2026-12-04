@@ -18,6 +18,7 @@
 #pragma once
 
 #include "dsp/float/envelope/block_envelope.h"
+#include "effects/slot_chain.h"
 #include "instruments/float/engine_row.h"
 #include "instruments/float/matrix.h"
 #include "instruments/float/notes.h"
@@ -34,8 +35,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <limits>
 #include <memory>
 #include <new>
+#include <optional>
 #include <span>
 #include <type_traits>
 #include <variant>
@@ -53,6 +56,18 @@ struct LayerValues {
 	/// The host's modulation of each (ParamMod's amount, in plain units), added to the value as a knob moved.
 	std::array<std::array<float, kMaxRowParams>, kMaxLayers> row_mod{};
 	std::array<std::array<float, kLayerParamCount>, kMaxLayers> own_mod{};
+	/// Each layer's slot params, by the slot's position in the playing generation's chain and the param's index there.
+	using SlotValues = std::array<std::array<float, kSlotParamStride>, effects::kMaxSlots>;
+	std::array<SlotValues, kMaxLayers> slot{};
+	std::array<SlotValues, kMaxLayers> slot_mod{};
+};
+
+/// @brief What a generation builds its layers' slot chains with: the clap_host_t its effects see, the kind list's
+/// factory and the activation.
+struct SlotHost {
+	const clap_host_t* host = nullptr;
+	effects::KindFactory factory = nullptr;
+	plugin::Activate activate{};
 };
 
 /// @brief What a part's amp stage runs: ENV 1's program (its cable the pool's, at depth 1), a hold at 1 that ignores
@@ -208,14 +223,78 @@ struct LayerRun {
 	std::array<uint32_t, 64> resting{};
 	std::array<uint32_t, 64> sounding{};
 	bool note_started = false; ///< A note started since the last block: a layer LFO triggered by notes restarts.
+	/// The slot program: the cables onto the layer's slot params, evaluated after the layer pass (built with the
+	/// generation), and each of its destinations' place: its slot's position, the param's index there, the kind's param
+	/// id and range.
+	struct SlotTarget {
+		uint8_t position = 0;
+		uint8_t index = 0;
+		plugin::ParamId param{};
+		float min = 0.f;
+		float max = 1.f;
+	};
+	mf::Program slot_program{};
+	std::array<SlotTarget, mf::kMaxDestinations> slot_targets{};
+	std::size_t slot_target_count = 0;
+	/// The values last handed each slot, by position and index; NaN until handed (audio tier).
+	LayerValues::SlotValues slot_sent{};
+	/// The layer pass's sources and depths, which the slot program reads (audio tier).
+	mf::Sources slot_sources{};
+	std::array<float, mf::kDepthSlots> slot_depths{};
 
-	/// @brief The matrix for @p layer under row R (interaction tier). @return false when the matrix refuses its cables.
+	/// @brief The matrix for @p layer under row R (interaction tier), its slot program's included. @return false when
+	/// the matrix refuses its cables.
 	template <class R, class Layer>
 	bool set_matrix(const Layer& layer) {
 		lfos = layer.lfos;
 		envelopes = layer.envelopes;
 		row_count = LayerDestinations<R>{layer.lfos, layer.envelopes}.row_count;
-		return compile_layer<R>(layer, program) == mf::CompileError::NONE;
+		const LayerSlots slots{layer.slots};
+		slot_target_count = 0;
+		for (std::size_t k = 0; k < slots.count; ++k) {
+			const std::span<const plugin::FloatParam> params = slots.slots[k].params;
+			for (std::size_t i = 0; i < params.size() && slot_target_count < slot_targets.size(); ++i) {
+				if (const std::optional<uint32_t> index = slot_index(params[i], i)) {
+					slot_targets[slot_target_count++] = {.position = static_cast<uint8_t>(k),
+					                                     .index = static_cast<uint8_t>(*index),
+					                                     .param = params[i].id,
+					                                     .min = params[i].min,
+					                                     .max = params[i].max};
+				}
+			}
+		}
+		for (auto& slot : slot_sent) {
+			slot.fill(std::numeric_limits<float>::quiet_NaN());
+		}
+		return compile_layer<R>(layer, program) == mf::CompileError::NONE
+		       && compile_slots(layer, slots.view(), slot_program) == mf::CompileError::NONE;
+	}
+
+	/// @brief The slots' values this block (audio tier, after the layer pass): each slot param's value plus the host's
+	/// modulation, the slot program's cables added; each that changed since the last block handed to its slot's list
+	/// in @p out as a ParamValue.
+	template <std::size_t N>
+	void slot_events(const LayerValues& values, std::size_t l,
+	                 std::array<plugin::EventList<N>, effects::kMaxSlots>& out) {
+		std::array<float, mf::kMaxDestinations> bases{};
+		for (std::size_t d = 0; d < slot_target_count; ++d) {
+			const SlotTarget& t = slot_targets[d];
+			bases[d] =
+			    std::clamp(values.slot[l][t.position][t.index] + values.slot_mod[l][t.position][t.index], t.min, t.max);
+		}
+		std::array<float, mf::kMaxDestinations> now = bases;
+		if (slot_program.pass[std::to_underlying(mf::ModScope::LAYER)].num_param > 0) {
+			mf::evaluate(slot_program, mf::ModScope::LAYER, slot_sources, slot_depths, bases, now);
+		}
+		for (std::size_t d = 0; d < slot_target_count; ++d) {
+			const SlotTarget& t = slot_targets[d];
+			float& sent = slot_sent[t.position][t.index];
+			if (now[d] != sent) {
+				sent = now[d];
+				std::ignore =
+				    out[t.position].push({.offset = 0, .body = plugin::ParamValue{.id = t.param, .value = now[d]}});
+			}
+		}
 	}
 
 	/// @brief `f(pool)` on the pool, if any.
@@ -351,7 +430,7 @@ struct LayerRun {
 		    [&]<class P>(P& p) {
 			    if constexpr (!std::same_as<P, std::monostate>) {
 				    using R = P::Row;
-				    const Pass pass = layer_pass(n, values, l, context, clock, p.pool->held_parts());
+				    const Pass pass = layer_pass(n, values, l, context, clock, p.pool->held_parts(), notes);
 				    // New parts start from the amp program the layer's own values make
 				    const AmpMode base_mode = amp_mode_at(program.pooled >= 0 ? pass.depths[program.pooled_slot] : 0.f);
 				    std::array<float, 5> base_params{};
@@ -598,8 +677,11 @@ struct LayerRun {
 	/// The layer pass: bases (each value plus the host's modulation), the layer LFOs started or restarted and read, the
 	/// layer destinations evaluated, the layer LFOs advanced at their (modulated) rates.
 	[[nodiscard]] Pass layer_pass(uint32_t n, const LayerValues& values, std::size_t l, const RowContext& context,
-	                              const mf::Clock& clock, std::size_t held) {
+	                              const mf::Clock& clock, std::size_t held, const NoteMap& notes) {
 		Pass pass;
+		// The layer's note sources, in semitones / 127: a depth-1 cable onto a 0–127 param gives the note
+		pass.sources[std::to_underlying(mf::Source::LAST_NOTE)] = notes.last_note(l) / 127.f;
+		pass.sources[std::to_underlying(mf::Source::LOWEST_HELD_NOTE)] = notes.lowest_held(l) / 127.f;
 		for (std::size_t d = 0; d < program.num_dests; ++d) {
 			const mf::Destination& dest = program.dests[d];
 			const float v = dest.id < kMaxRowParams
@@ -640,6 +722,8 @@ struct LayerRun {
 		}
 		layer_envelopes(mod, pass, n, held, context);
 		note_started = false;
+		slot_sources = pass.sources;
+		slot_depths = pass.depths;
 		layer_values = pass.bases;
 		mf::evaluate(program, mf::ModScope::LAYER, pass.sources, pass.depths, pass.bases, layer_values);
 		std::copy_n(layer_values.begin() + static_cast<std::ptrdiff_t>(row_count + 7), mod.env_values.size(),
@@ -865,6 +949,12 @@ struct Generation {
 	State<Rows...> state{};     ///< The state it plays (the audio tier writes its tables' views into it).
 	State<Rows...> requested{}; ///< The state as set (interaction tier only).
 	std::array<LayerRun<Rows...>, kMaxLayers> layers{};
+	/// Each layer's post-sum chain, when its state names a slot; a kept slot's instance is taken from the generation
+	/// this one was built from, as a kept pool is.
+	std::array<std::optional<effects::SlotChain>, kMaxLayers> chains{};
+	/// Where build keeps a layer's matrix while the layer takes its pool (interaction tier): a LayerRun is kilobytes,
+	/// too many for the stack.
+	LayerRun<Rows...> matrix_scratch_{};
 	std::size_t layer_count = 0;
 	int source = -1; ///< The generation it was built from (its inherited pools' source), or −1.
 	std::atomic<Phase> phase{Phase::FREE};
@@ -876,7 +966,7 @@ struct Generation {
 	/// its polyphony); the audio tier's own fields (the Shared it last set, dirty marks, views) start afresh here.
 	/// @return false, with nothing kept or allocated, when memory runs out.
 	template <class H>
-	bool build(const State<Rows...>& s, Generation* from, int from_index, H& host) {
+	bool build(const State<Rows...>& s, Generation* from, int from_index, H& host, const SlotHost* fx = nullptr) {
 		state = s;
 		requested = s;
 		layer_count = std::clamp<std::size_t>(s.layer_count, 1, kMaxLayers);
@@ -886,7 +976,9 @@ struct Generation {
 			with_row<Rows...>(s.layers[l].engine.index(),
 			                  [&]<class R> { ok = layers[l].template set_matrix<R>(s.layers[l]); });
 			if (!ok) {
-				layers = {};
+				for (LayerRun<Rows...>& run : layers) {
+					reset_run(run);
+				}
 				return false; // cables the matrix refuses: nothing allocated
 			}
 		}
@@ -895,7 +987,8 @@ struct Generation {
 			const std::size_t row = layer.engine.index();
 			const uint8_t polyphony = std::clamp<uint8_t>(layer.polyphony, 1, kMaxPolyphony);
 			const bool same_row = from != nullptr && l < from->layer_count && from->layers[l].pool.index() == row + 1;
-			const LayerRun<Rows...> matrix = layers[l];
+			LayerRun<Rows...>& matrix = matrix_scratch_;
+			keep_matrix(matrix, layers[l]);
 			if (same_row && from->layers[l].polyphony == polyphony) {
 				inherit(l, from->layers[l]);
 				keep_matrix(layers[l], matrix);
@@ -911,21 +1004,53 @@ struct Generation {
 			keep_matrix(layers[l], matrix);
 			lease(l, host);
 		}
+		for (std::size_t l = 0; l < layer_count; ++l) {
+			const effects::ChainState& slots = s.layers[l].slots;
+			const bool any = std::any_of(slots.slots.begin(),
+			                             slots.slots.begin() + std::min<std::size_t>(slots.count, effects::kMaxSlots),
+			                             [](const effects::SlotState& slot) { return !slot.kind.empty(); });
+			if (fx == nullptr || !any) {
+				continue;
+			}
+			effects::SlotChain* previous =
+			    from != nullptr && l < from->layer_count && from->chains[l] ? &*from->chains[l] : nullptr;
+			chains[l] = effects::SlotChain::build(slots, previous, fx->factory, fx->host, fx->activate);
+			if (!chains[l]) {
+				unwind(from, host);
+				return false;
+			}
+		}
 		return true;
 	}
 
 	/// @brief @p run takes the matrix set_matrix gave @p from: its program, LFO and envelope kinds and row count.
+	/// @brief @p run back to a new LayerRun, in place: a LayerRun is kilobytes, more than a temporary on the stack
+	/// should hold.
+	static void reset_run(LayerRun<Rows...>& run) {
+		std::destroy_at(&run);
+		std::construct_at(&run);
+	}
+
 	static void keep_matrix(LayerRun<Rows...>& run, const LayerRun<Rows...>& from) {
 		run.program = from.program;
 		run.lfos = from.lfos;
 		run.envelopes = from.envelopes;
 		run.row_count = from.row_count;
+		run.slot_program = from.slot_program;
+		run.slot_targets = from.slot_targets;
+		run.slot_target_count = from.slot_target_count;
+		run.slot_sent = from.slot_sent;
 	}
 
 	/// @brief Undoes a generation the audio tier never took (interaction tier): its inherited pools go back to @p from
 	/// (no longer handed on), its own pools are freed, its leases released.
 	template <class H>
 	void unwind(Generation* from, H& host) {
+		for (std::size_t l = 0; l < chains.size(); ++l) {
+			if (chains[l] && from != nullptr && from->chains[l]) {
+				chains[l]->unwind(&*from->chains[l]);
+			}
+		}
 		for (std::size_t l = 0; l < layers.size(); ++l) {
 			if (layers[l].inherited && from != nullptr) {
 				from->layers[l].handed_on = false;
@@ -977,7 +1102,10 @@ struct Generation {
 					host.release(h);
 				}
 			}
-			run = {};
+			reset_run(run);
+		}
+		for (std::optional<effects::SlotChain>& chain : chains) {
+			chain.reset();
 		}
 		layer_count = 0;
 		source = -1;
@@ -997,7 +1125,7 @@ private:
 	/// Layer @p l plays @p given's pool: only the pool's address, memory and capacity are taken (the interaction
 	/// tier's), and @p given is marked handed on.
 	void inherit(std::size_t l, LayerRun<Rows...>& given) {
-		layers[l] = {};
+		reset_run(layers[l]);
 		std::visit(
 		    [&]<class P>(const P& p) {
 			    if constexpr (!std::same_as<P, std::monostate>) {
@@ -1047,7 +1175,7 @@ private:
 		// The allocation is raw bytes from the host: the pool object is made at its head, its storage after.
 		Pool* pool = std::construct_at(static_cast<Pool*>(memory), std::span<std::byte>{base + kHead, storage},
 		                               polyphony, R::costs_for(sound));
-		layers[l] = {};
+		reset_run(layers[l]);
 		layers[l].pool = RowPool<R>{.pool = pool, .shared = {}};
 		layers[l].memory = memory;
 		layers[l].polyphony = polyphony;

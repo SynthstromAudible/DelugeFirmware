@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "effects/slot_state.h"
 #include "plugin/types/param.h"
 #include "plugin/types/voice_priority.h"
 #include "synth/matrix_float/descriptors.h"
@@ -30,8 +31,8 @@
 #include <variant>
 
 /// @file
-/// @brief The float instrument's state: its structure (layers, their engines and ranges, polyphony), which picks
-/// code and memory. Continuous values are params.
+/// @brief The float instrument's state: its structure (layers, their engines and ranges, polyphony, their slot chains),
+/// which picks code and memory. Continuous values are params.
 namespace deluge::instruments::fp {
 
 inline constexpr std::size_t kMaxLayers = 4;     ///< Layers in one instrument.
@@ -47,6 +48,9 @@ inline constexpr uint32_t kLfoRateParam = 0x116; ///< A layer's 4 LFO rates in H
 inline constexpr uint32_t kGainParam = 0x11A;    ///< A part's gain, 0 to 1, times the layer's level (plus the layer's).
 inline constexpr uint32_t kEnvParam = 0x11B;     ///< A layer's 4 envelopes' attack, hold, decay, sustain, release (plus
                                                  ///< 5·envelope + stage, plus the layer's).
+inline constexpr uint32_t kSlotParam = 0x200;    ///< A layer's post-sum slot params: plus 32·slot id + the param's
+                                                 ///< index in its kind (dry/wet at 31), plus the layer's.
+inline constexpr uint32_t kSlotParamStride = 32; ///< Param indices one slot spans.
 inline constexpr std::size_t kLayerParamCount = 47; ///< A layer's own: level, pan, slots, macros, LFO rates, gain,
                                                     ///< envelopes.
 
@@ -122,6 +126,7 @@ struct State {
 		uint8_t cable_count = 2;
 		std::array<synth::matrix_float::LfoSettings, 4> lfos = kDefaultLfos;           ///< Its LFOs' kinds.
 		std::array<synth::matrix_float::EnvSettings, 4> envelopes = kDefaultEnvelopes; ///< Its envelopes' kinds.
+		effects::ChainState slots{}; ///< Its post-sum chain: the effects its summed voices run through.
 	};
 	std::array<Layer, kMaxLayers> layers{};
 	uint8_t layer_count = 1; ///< 1 to kMaxLayers.

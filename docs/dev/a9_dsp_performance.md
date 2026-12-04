@@ -2094,7 +2094,41 @@ rendering through the engine (the reverb list, which times the engine's own reve
 adapter's float formatting (`std::to_chars` / `from_chars` on floats, about 90 KB of tables and code) is gone: its
 text and saved values use whole-number arithmetic.
 
-## vmla
+## The slot chain (F3a-1)
+
+The float_instrument list against `next` (f04228060), three interleaved rounds, ±half the range; cycles per
+voice-sample (four voices). Both images skip `delay_feedback_chain`, and both are built with the bench image's app
+left out (a bench image runs the bench and parks, so `cfg(dsp_bench)` starts no app task and the link drops the app):
+without that neither side fits on-chip RAM (HEAD was 90 KB over, `next` 17 KB). The slot chain's code is about 73 KB
+of the linked image: the four kinds about 50 KB before the link drops anything (each its own CLAP adapter and state
+code), the instrument's slot code for each host type about 34 KB, `SlotChain` 12 KB.
+
+| case | n | `next` | HEAD |
+|---|---|---:|---:|
+| fp_instrument_direct_4 | 32 / 64 / 128 | 452.6 / 351.8 / 300.8 | 472.8 / 365.2 / 309.0 |
+| fp_instrument_direct_4_matrix | 32 / 64 / 128 | 492.7 / 372.5 / 311.3 | 516.4 / 387.5 / 320.9 |
+| fp_instrument_direct_4_envelopes | 32 / 64 / 128 | 558.7 / 405.7 / 326.9 | 583.4 / 421.8 / 336.7 |
+| fp_instrument_warp_4 (CLAP) | 32 / 64 / 128 | 472.3 / 361.0 / 305.5 | 479.6 / 367.4 / 309.4 |
+| fp_instrument_direct_4_svf_fused | 32 / 64 / 128 | — | 522.4 / 407.2 / 347.1 |
+| fp_instrument_direct_4_svf_slot | 32 / 64 / 128 | — | 548.7 / 423.3 / 357.1 |
+| fp_instrument_direct_4_string_slot | 32 / 64 / 128 | — | 639.1 / 512.3 / 444.5 |
+| fp_instrument_direct_4_modal_slot | 32 / 64 / 128 | — | 1343.2 / 1099.7 / 975.3 |
+
+Every spread is under 1.2 cycles. What follows:
+
+- **The boundary is cheap.** An SVF slot against the same SVF run by hand on the output costs 10.0 cycles a
+  voice-sample at a 128 block (40 a frame for the layer), 26.3 at 32: about 2.6 k cycles a block (the slot program, the
+  event list, one C-ABI call) and about 19 a frame (the layer buffer's clear and add). No internal direct-call path is
+  needed.
+- **The kinds are dearer than first guessed**, per frame of the layer: the SVF 152 cycles (stereo, one lane each of a
+  `Pack<f32, 2>`, the coefficients ramped per sample), the string 541, the 64-mode modal bank 2664 (a `Mono`, not a
+  bank of lanes). The kinds' `cost_per_sample` now give these; the ladder's is scaled from the SVF's until measured.
+- **Open: the plain cases are 2.7–4.8% slower with no slot**, though their output is bit for bit `next`'s; the gap
+  grows with the block (about 2 k cycles a block and 17 a frame), and the warp cases through CLAP move 0.1–1.8%. The
+  pool's code is in on-chip SRAM in both images. The new per-block work (the note sources, the slot program's
+  bookkeeping) does not account for a per-frame cost; code placement is untested because the placement controls were
+  skipped to fit.
+
 
 ARMv7's `vmla.f32` (NEON q and d forms, and the VFP scalar form) multiplies and then adds, rounding after each, so it
 gives the same result as `a + b·c` written out.

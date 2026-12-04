@@ -32,6 +32,8 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
+#include <new>
 #include <optional>
 #include <span>
 #include <utility>
@@ -55,10 +57,16 @@ public:
 			return std::nullopt;
 		}
 		Hosted h;
+		h.in_.reset(new (std::nothrow) std::array<ClapEvent, kEvents>{}); // NOLINT(*-owning-memory): the unique_ptr's
+		if (h.in_ == nullptr) {
+			plugin->destroy(plugin);
+			return std::nullopt;
+		}
 		h.plugin_ = plugin;
 		h.params_ = static_cast<const clap_plugin_params_t*>(plugin->get_extension(plugin, CLAP_EXT_PARAMS));
 		h.budget_ = static_cast<const DelugeBudget*>(plugin->get_extension(plugin, kBudgetExt));
 		h.state_tree_ = static_cast<const DelugeStateTree*>(plugin->get_extension(plugin, kStateTreeExt));
+		h.effect_cost_ = static_cast<const DelugeEffectCost*>(plugin->get_extension(plugin, kEffectCostExt));
 		return h;
 	}
 
@@ -69,9 +77,11 @@ public:
 		if (this != &other) {
 			destroy();
 			plugin_ = std::exchange(other.plugin_, nullptr);
+			in_ = std::move(other.in_);
 			params_ = other.params_;
 			budget_ = other.budget_;
 			state_tree_ = other.state_tree_;
+			effect_cost_ = other.effect_cost_;
 			active_ = std::exchange(other.active_, false);
 			processing_ = std::exchange(other.processing_, false);
 		}
@@ -94,6 +104,8 @@ public:
 			active_ = false;
 		}
 	}
+	/// @return Whether it is processing (start() succeeded and no stop() since).
+	[[nodiscard]] bool processing() const { return processing_; }
 	/// @brief Audio thread.
 	bool start() {
 		processing_ = plugin_->start_processing(plugin_);
@@ -110,11 +122,11 @@ public:
 	clap_process_status process(uint32_t frames, std::span<const Event> events, std::span<float> left,
 	                            std::span<float> right, NoteEnds<64>* ends, const Transport& transport = {}) {
 		const clap_event_transport_t clap_transport = to_clap(transport);
-		InEvents in{.count = std::min(events.size(), in_.size())};
+		InEvents in{.count = std::min(events.size(), kEvents)};
 		for (std::size_t i = 0; i < in.count; ++i) {
-			in_[i] = to_clap(events[i]);
+			(*in_)[i] = to_clap(events[i]);
 		}
-		in.events = in_.data();
+		in.events = in_->data();
 		clap_input_events_t in_list{.ctx = &in, .size = &InEvents::size, .get = &InEvents::get};
 		OutEvents out{.ends = ends};
 		clap_output_events_t out_list{.ctx = &out, .try_push = &OutEvents::try_push};
@@ -133,15 +145,43 @@ public:
 		return plugin_->process(plugin_, &process);
 	}
 
+	/// @brief One block of an effect in place: @p left and @p right are its input and its output, the same buffers;
+	/// @p events (offset order, below @p frames) in, the host's @p transport when valid. Audio thread.
+	clap_process_status process_in_place(uint32_t frames, std::span<const Event> events, std::span<float> left,
+	                                     std::span<float> right, const Transport& transport = {}) {
+		const clap_event_transport_t clap_transport = to_clap(transport);
+		InEvents in{.count = std::min(events.size(), kEvents)};
+		for (std::size_t i = 0; i < in.count; ++i) {
+			(*in_)[i] = to_clap(events[i]);
+		}
+		in.events = in_->data();
+		clap_input_events_t in_list{.ctx = &in, .size = &InEvents::size, .get = &InEvents::get};
+		OutEvents out{};
+		clap_output_events_t out_list{.ctx = &out, .try_push = &OutEvents::try_push};
+		std::array<float*, 2> channels{left.data(), right.data()};
+		clap_audio_buffer_t buffer{
+		    .data32 = channels.data(), .data64 = nullptr, .channel_count = 2, .latency = 0, .constant_mask = 0};
+		const clap_process_t process{.steady_time = -1,
+		                             .frames_count = frames,
+		                             .transport = transport.valid ? &clap_transport : nullptr,
+		                             .audio_inputs = &buffer,
+		                             .audio_outputs = &buffer,
+		                             .audio_inputs_count = 1,
+		                             .audio_outputs_count = 1,
+		                             .in_events = &in_list,
+		                             .out_events = &out_list};
+		return plugin_->process(plugin_, &process);
+	}
+
 	/// @brief Sets a param outside processing (CLAP's params flush). Main thread, while not processing: a processing
 	/// plugin takes param changes as events in its blocks. @return false when it cannot.
 	bool set_param(ParamId id, double value) {
 		if (params_ == nullptr || processing_) {
 			return false;
 		}
-		in_[0] = to_clap(Event{.offset = 0, .body = ParamValue{.id = id, .value = static_cast<float>(value)}});
-		in_[0].value.value = value;
-		InEvents in{.events = in_.data(), .count = 1};
+		(*in_)[0] = to_clap(Event{.offset = 0, .body = ParamValue{.id = id, .value = static_cast<float>(value)}});
+		(*in_)[0].value.value = value;
+		InEvents in{.events = in_->data(), .count = 1};
 		clap_input_events_t in_list{.ctx = &in, .size = &InEvents::size, .get = &InEvents::get};
 		OutEvents out{};
 		clap_output_events_t out_list{.ctx = &out, .try_push = &OutEvents::try_push};
@@ -166,6 +206,10 @@ public:
 		return state_tree_ != nullptr && state_tree_->decode(plugin_, &in, &context);
 	}
 
+	/// @return An effect's cycles a sample at its activated rate; 0 for a plugin without the effect-cost table.
+	[[nodiscard]] uint32_t cost_per_sample() const {
+		return effect_cost_ != nullptr ? effect_cost_->cost_per_sample(plugin_) : 0;
+	}
 	/// @return The plugin's budget table, or null when it has none.
 	[[nodiscard]] const DelugeBudget* budget() const { return budget_; }
 	/// @return The plugin.
@@ -181,6 +225,7 @@ public:
 	}
 
 private:
+	static constexpr std::size_t kEvents = 256; ///< The most events one block carries in; more are dropped.
 	Hosted() = default;
 
 	/// A block's events as CLAP reads them.
@@ -214,9 +259,11 @@ private:
 	const clap_plugin_params_t* params_ = nullptr;
 	const DelugeBudget* budget_ = nullptr;
 	const DelugeStateTree* state_tree_ = nullptr;
+	const DelugeEffectCost* effect_cost_ = nullptr;
 	bool active_ = false;
 	bool processing_ = false;
-	std::array<ClapEvent, 256> in_{};
+	/// A block's events as CLAP reads them, on the heap: a Hosted is made and moved on the stack, which is small.
+	std::unique_ptr<std::array<ClapEvent, kEvents>> in_;
 };
 
 } // namespace deluge::plugin::clap

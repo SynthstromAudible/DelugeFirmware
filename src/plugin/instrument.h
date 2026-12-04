@@ -128,12 +128,13 @@ concept budgeted = requires(I& inst, const I& rated, CullKind kind, bool skip) {
 /// set_state returns false, the state unchanged, when it cannot get the memory the state needs; state() is the state
 /// last set. on_main_thread() is the interaction tier's call the instrument asked for through its host's
 /// request_main(). A process of 0 frames applies its param events and renders nothing (CLAP's params flush); it is
-/// valid on either tier, active or not, while no block is processing.
+/// valid on either tier, active or not, while no block is processing. params() is the instance's: a state may change
+/// the list (set_state on the interaction tier), and its host then reads it again.
 template <class I, class H>
 concept instrument = InstrumentPlugin<I> && instrument_host<H> && budgeted<I>
                      && requires(I& inst, const I& c, const I::State& state, const Activate& activate, H& host,
                                  const ProcessIn& in, ProcessOut& out, ParamId id) {
-	                        { I::params() } -> std::same_as<std::span<const FloatParam>>;
+	                        { c.params() } -> std::same_as<std::span<const FloatParam>>;
 	                        { c.value(id) } -> std::same_as<float>;
 	                        { c.state() } -> std::same_as<const typename I::State&>;
 	                        { inst.activate(activate, host) } -> std::same_as<bool>;

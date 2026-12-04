@@ -21,6 +21,7 @@
 #include "plugin/clap/convert.h"
 #include "plugin/clap/ext/budget.h"
 #include "plugin/clap/ext/state_tree.h"
+#include "plugin/effect.h"
 #include "plugin/instrument.h"
 #include "serialization/parse_json.h"
 #include "serialization/tree.h"
@@ -30,6 +31,7 @@
 #include <clap/ext/note-ports.h>
 #include <clap/ext/params.h>
 #include <clap/ext/state.h>
+#include <clap/ext/tail.h>
 #include <clap/plugin.h>
 #include <clap/process.h>
 
@@ -37,6 +39,7 @@
 #include <atomic>
 #include <bit>
 #include <charconv>
+#include <climits>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -45,11 +48,13 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 /// @file
-/// @brief The one adapter between an instrument (plugin/instrument.h) and CLAP's ABI: any instrument template, given
-/// the host it is instantiated over, becomes a clap_plugin_t serving params, state, audio and note ports, and the
-/// Deluge's budget and state-tree extensions.
+/// @brief The one adapter between a plugin and CLAP's ABI: any instrument (plugin/instrument.h) or effect
+/// (plugin/effect.h) template, given the host it is instantiated over, becomes a clap_plugin_t serving params, state
+/// and the Deluge's state-tree extension; an instrument's audio output, note input and budget extension, or an
+/// effect's in-place audio port pair and tail extension.
 namespace deluge::plugin::clap {
 
 /// @brief The longest piece the adapter hands its instrument; longer CLAP blocks are split.
@@ -57,15 +62,17 @@ inline constexpr uint32_t kMaxPiece = 128;
 /// @brief The most events one CLAP block carries in; more are dropped.
 inline constexpr std::size_t kMaxBlockEvents = 256;
 
-/// @brief A clap_plugin_t over the instrument I<ClapHost>.
+/// @brief A clap_plugin_t over the instrument or effect I<ClapHost>.
 /// @details Main-thread calls (init, activate, deactivate, the params, state and state-tree extensions) and
 /// audio-thread calls (start/stop_processing, process, the budget extension) reach the instrument as its own calls
 /// on the interaction and audio tiers. A CLAP block longer than kMaxPiece is split, events by offset. Param events
-/// a host flushes outside processing are applied at once by a process of 0 frames, active or not.
+/// a host flushes outside processing are applied at once by a process of 0 frames, active or not. An effect's block
+/// is processed in place: the input is copied into the output first when the host gives two buffers.
 template <template <class> class I>
 class ClapPlugin {
 	using Inst = I<ClapHost>;
-	static_assert(instrument<Inst, ClapHost>);
+	static constexpr bool kIsEffect = effect<Inst, ClapHost>;
+	static_assert(kIsEffect || instrument<Inst, ClapHost>);
 
 public:
 	ClapPlugin(const clap_host_t* host, const clap_plugin_descriptor_t* descriptor) : clap_host_{host} {
@@ -125,6 +132,9 @@ private:
 		}
 		inst_.deactivate();
 		active_ = false;
+		if (rescan_all_due_) {
+			rescan_all();
+		}
 	}
 	bool start() {
 		if (!active_) {
@@ -164,6 +174,16 @@ private:
 		gather(process.in_events);
 		take_loaded();
 		const Transport transport = to_ours(process.transport);
+		if constexpr (kIsEffect) {
+			return process_effect(process, transport);
+		}
+		else {
+			return process_instrument(process, transport);
+		}
+	}
+
+	/// An instrument's block, split into pieces, its note ends reported.
+	clap_process_status process_instrument(const clap_process_t& process, const Transport& transport) {
 		if (process.frames_count == 0) {
 			// No audio, only events: the params are applied, as a flush would.
 			ProcessOut out{};
@@ -198,6 +218,10 @@ private:
 			status = inst_.process({.frames = n, .events = piece_events_.events(), .transport = piece_transport}, out);
 			report(process.out_events, start);
 		}
+		return to_clap_status(status);
+	}
+
+	static clap_process_status to_clap_status(Status status) {
 		switch (status) {
 		case Status::CONTINUE:
 			return CLAP_PROCESS_CONTINUE;
@@ -207,6 +231,71 @@ private:
 			return CLAP_PROCESS_SLEEP;
 		}
 		return CLAP_PROCESS_CONTINUE;
+	}
+
+	/// An effect's block: the input copied into the output when they are not the same buffers, then processed in
+	/// place piece by piece.
+	clap_process_status process_effect(const clap_process_t& process, const Transport& transport) {
+		if (process.frames_count == 0) {
+			apply(events_.events());
+			return CLAP_PROCESS_CONTINUE;
+		}
+		float* left = process.audio_outputs[0].data32[0];
+		float* right = process.audio_outputs[0].data32[1];
+		const bool has_input = process.audio_inputs_count >= 1 && process.audio_inputs[0].channel_count >= 2
+		                       && process.audio_inputs[0].data32 != nullptr;
+		if (!has_input) {
+			// No input: the effect processes silence, not what the output buffer last held
+			std::fill_n(left, process.frames_count, 0.f);
+			std::fill_n(right, process.frames_count, 0.f);
+		}
+		else {
+			const float* in_left = process.audio_inputs[0].data32[0];
+			const float* in_right = process.audio_inputs[0].data32[1];
+			if (in_left != left) {
+				std::copy_n(in_left, process.frames_count, left);
+			}
+			if (in_right != right) {
+				std::copy_n(in_right, process.frames_count, right);
+			}
+		}
+		const std::span<const Event> all = events_.events();
+		std::size_t next = 0;
+		Status status = Status::SLEEP;
+		for (uint32_t start = 0; start < process.frames_count; start += piece_) {
+			const uint32_t n = std::min(piece_, process.frames_count - start);
+			piece_events_.clear();
+			while (next < all.size() && all[next].offset < start + n) {
+				Event e = all[next++];
+				e.offset = e.offset > start ? e.offset - start : 0;
+				std::ignore = piece_events_.push(e);
+			}
+			Transport piece_transport = transport;
+			if (transport.beat_valid && transport.playing) {
+				piece_transport.beat +=
+				    static_cast<double>(start) * static_cast<double>(transport.tempo) / (60.0 * sample_rate_);
+			}
+			EffectBlock block{.frames = n,
+			                  .events = piece_events_.events(),
+			                  .transport = piece_transport,
+			                  .left = {left + start, n},
+			                  .right = {right + start, n}};
+			status = inst_.process(block);
+		}
+		last_status_.store(status, std::memory_order_relaxed);
+		return to_clap_status(status);
+	}
+
+	/// Param events applied at once by a block of 0 frames (a flush, a load).
+	void apply(std::span<const Event> events) {
+		if constexpr (kIsEffect) {
+			EffectBlock block{.frames = 0, .events = events, .transport = {}, .left = {}, .right = {}};
+			std::ignore = inst_.process(block);
+		}
+		else {
+			ProcessOut out{};
+			std::ignore = inst_.process({.frames = 0, .events = events}, out);
+		}
 	}
 
 	void report(const clap_output_events_t* out, uint32_t time) {
@@ -233,8 +322,7 @@ private:
 				std::ignore = flushed_.push(*e);
 			}
 		}
-		ProcessOut out{};
-		std::ignore = inst_.process({.frames = 0, .events = flushed_.events()}, out);
+		apply(flushed_.events());
 	}
 
 	/// Writes @p value to three decimals into @p text (@p size bytes, terminated), in whole-number arithmetic: the
@@ -275,8 +363,17 @@ private:
 		*end = '\0';
 	}
 
-	[[nodiscard]] static const FloatParam* param(clap_id id) {
-		for (const FloatParam& p : Inst::params()) {
+	/// The param list a CLAP host reads: the instance's, or while a changed list waits for the host to deactivate
+	/// (CLAP lets it change only then), the list as it was.
+	[[nodiscard]] std::span<const FloatParam> listed() const {
+		if (rescan_all_due_) {
+			return frozen_params_;
+		}
+		return inst_.params();
+	}
+
+	[[nodiscard]] const FloatParam* param(clap_id id) const {
+		for (const FloatParam& p : listed()) {
 			if (p.id.value == id) {
 				return &p;
 			}
@@ -292,7 +389,7 @@ private:
 		auto document = serialization::Value::makeMap();
 		document.set("state", Inst::encode(inst_.state(), CodecContext{}));
 		auto values = serialization::Value::makeMap();
-		for (const FloatParam& p : Inst::params()) {
+		for (const FloatParam& p : inst_.params()) {
 			values.set(std::to_string(p.id.value),
 			           serialization::Value::makeNumber(std::bit_cast<uint32_t>(inst_.value(p.id))));
 		}
@@ -346,8 +443,7 @@ private:
 		}
 		if (!active_) {
 			// No block is processing: the values land now, and the host is told.
-			ProcessOut out{};
-			std::ignore = inst_.process({.frames = 0, .events = flushed_.events()}, out);
+			apply(flushed_.events());
 			rescan_values();
 			return true;
 		}
@@ -369,8 +465,7 @@ private:
 		if (list == nullptr) {
 			return;
 		}
-		ProcessOut out{};
-		std::ignore = inst_.process({.frames = 0, .events = list->events()}, out);
+		apply(list->events());
 		returned_.store(list, std::memory_order_release);
 		rescan_due_.store(true, std::memory_order_release);
 		host_.request_main();
@@ -398,14 +493,72 @@ private:
 		if (rescan_due_.exchange(false, std::memory_order_acq_rel)) {
 			rescan_values();
 		}
-		inst_.on_main_thread();
+		if constexpr (!kIsEffect) {
+			inst_.on_main_thread();
+		}
 	}
 	bool decode(const serialization::Value& value, const CodecContext& context) {
 		typename Inst::State state = inst_.state();
 		if (!Inst::decode(value, state, context)) {
 			return false;
 		}
-		return inst_.set_state(state);
+		const uint64_t before = params_signature();
+		const std::vector<FloatParam> was{inst_.params().begin(), inst_.params().end()};
+		if (!inst_.set_state(state)) {
+			return false;
+		}
+		if (params_signature() != before) {
+			// CLAP lets a plugin change its param list only while deactivated: an active one asks for a restart and
+			// rescans when the host deactivates it
+			if (active_) {
+				if (!rescan_all_due_) {
+					frozen_params_ = was; // what the host was told, until it deactivates
+				}
+				rescan_all_due_ = true;
+				if (clap_host_ != nullptr && clap_host_->request_restart != nullptr) {
+					clap_host_->request_restart(clap_host_);
+				}
+			}
+			else {
+				rescan_all();
+			}
+		}
+		return true;
+	}
+
+	/// The param list as one word (FNV-1a over each param's id, range, default, flags, space, scope and name): a
+	/// changed list changes it.
+	[[nodiscard]] uint64_t params_signature() const {
+		uint64_t h = 0xcbf29ce484222325ULL;
+		const auto mix = [&h](uint64_t word) {
+			for (int b = 0; b < 8; ++b) {
+				h ^= (word >> (8 * b)) & 0xFFU;
+				h *= 0x100000001b3ULL;
+			}
+		};
+		for (const FloatParam& p : inst_.params()) {
+			mix(p.id.value);
+			mix(std::bit_cast<uint32_t>(p.min));
+			mix(std::bit_cast<uint32_t>(p.max));
+			mix(std::bit_cast<uint32_t>(p.default_value));
+			mix(p.flags.bits | (static_cast<uint64_t>(p.space) << 16U) | (static_cast<uint64_t>(p.scope) << 24U));
+			for (const char c : p.name) {
+				mix(static_cast<uint8_t>(c));
+			}
+		}
+		return h;
+	}
+
+	/// Tells the host the param list changed (deactivated only).
+	void rescan_all() {
+		rescan_all_due_ = false;
+		frozen_params_.clear();
+		if (clap_host_ != nullptr && clap_host_->get_extension != nullptr) {
+			if (const auto* params =
+			        static_cast<const clap_host_params_t*>(clap_host_->get_extension(clap_host_, CLAP_EXT_PARAMS))) {
+				params->rescan(clap_host_, CLAP_PARAM_RESCAN_ALL);
+			}
+		}
 	}
 
 	const void* extension(const char* id) {
@@ -415,60 +568,73 @@ private:
 		if (std::strcmp(id, CLAP_EXT_STATE) == 0) {
 			return &kState;
 		}
-		if (std::strcmp(id, CLAP_EXT_AUDIO_PORTS) == 0) {
-			return &kAudioPorts;
-		}
-		if (std::strcmp(id, CLAP_EXT_NOTE_PORTS) == 0) {
-			return &kNotePorts;
-		}
-		if (std::strcmp(id, kBudgetExt) == 0) {
-			return &kBudget;
-		}
 		if (std::strcmp(id, kStateTreeExt) == 0) {
 			return &kStateTree;
+		}
+		if constexpr (kIsEffect) {
+			if (std::strcmp(id, CLAP_EXT_AUDIO_PORTS) == 0) {
+				return &kEffectAudioPorts;
+			}
+			if (std::strcmp(id, CLAP_EXT_TAIL) == 0) {
+				return &kTail;
+			}
+			if (std::strcmp(id, kEffectCostExt) == 0) {
+				return effect_cost_table();
+			}
+		}
+		else {
+			if (std::strcmp(id, CLAP_EXT_AUDIO_PORTS) == 0) {
+				return &kAudioPorts;
+			}
+			if (std::strcmp(id, CLAP_EXT_NOTE_PORTS) == 0) {
+				return &kNotePorts;
+			}
+			if (std::strcmp(id, kBudgetExt) == 0) {
+				return budget_table();
+			}
 		}
 		return nullptr;
 	}
 
 	static constexpr clap_plugin_params_t kParams{
-	    .count = [](const clap_plugin_t* /*p*/) { return static_cast<uint32_t>(Inst::params().size()); },
+	    .count = [](const clap_plugin_t* p) { return static_cast<uint32_t>(self(p).listed().size()); },
 	    .get_info =
-	        [](const clap_plugin_t* /*p*/, uint32_t index, clap_param_info_t* info) {
-		        const std::span<const FloatParam> all = Inst::params();
+	        [](const clap_plugin_t* p, uint32_t index, clap_param_info_t* info) {
+		        const std::span<const FloatParam> all = self(p).listed();
 		        if (index >= all.size()) {
 			        return false;
 		        }
-		        const FloatParam& p = all[index];
+		        const FloatParam& param = all[index];
 		        *info = clap_param_info_t{};
-		        info->id = p.id.value;
+		        info->id = param.id.value;
 		        info->flags = CLAP_PARAM_IS_AUTOMATABLE;
-		        if (p.flags.has(ParamFlag::STEPPED)) {
+		        if (param.flags.has(ParamFlag::STEPPED)) {
 			        info->flags |= CLAP_PARAM_IS_STEPPED;
 		        }
-		        copy_name(p.name, info->name);
-		        info->min_value = static_cast<double>(p.min);
-		        info->max_value = static_cast<double>(p.max);
-		        info->default_value = static_cast<double>(p.default_value);
+		        copy_name(param.name, info->name);
+		        info->min_value = static_cast<double>(param.min);
+		        info->max_value = static_cast<double>(param.max);
+		        info->default_value = static_cast<double>(param.default_value);
 		        return true;
 	        },
 	    .get_value =
 	        [](const clap_plugin_t* p, clap_id id, double* value) {
-		        if (param(id) == nullptr) {
+		        if (self(p).param(id) == nullptr) {
 			        return false;
 		        }
 		        *value = static_cast<double>(self(p).inst_.value(ParamId{id}));
 		        return true;
 	        },
 	    .value_to_text =
-	        [](const clap_plugin_t* /*p*/, clap_id id, double value, char* text, uint32_t size) {
-		        if (param(id) == nullptr) {
+	        [](const clap_plugin_t* p, clap_id id, double value, char* text, uint32_t size) {
+		        if (self(p).param(id) == nullptr) {
 			        return false;
 		        }
 		        return format_thousandths(value, text, size);
 	        },
 	    .text_to_value =
-	        [](const clap_plugin_t* /*p*/, clap_id id, const char* text, double* value) {
-		        if (param(id) == nullptr) {
+	        [](const clap_plugin_t* p, clap_id id, const char* text, double* value) {
+		        if (self(p).param(id) == nullptr) {
 			        return false;
 		        }
 		        char* end = nullptr;
@@ -499,6 +665,40 @@ private:
 		        return true;
 	        },
 	};
+	/// An effect's ports: one stereo input and one stereo output, both main, each the other's in-place pair.
+	static constexpr clap_plugin_audio_ports_t kEffectAudioPorts{
+	    .count = [](const clap_plugin_t* /*p*/, bool /*is_input*/) { return 1U; },
+	    .get =
+	        [](const clap_plugin_t* /*p*/, uint32_t index, bool is_input, clap_audio_port_info_t* info) {
+		        if (index != 0) {
+			        return false;
+		        }
+		        *info = clap_audio_port_info_t{};
+		        info->id = is_input ? 0 : 1;
+		        copy_name(is_input ? "In" : "Out", info->name);
+		        info->flags = CLAP_AUDIO_PORT_IS_MAIN;
+		        info->channel_count = 2;
+		        info->port_type = CLAP_PORT_STEREO;
+		        info->in_place_pair = is_input ? 1 : 0;
+		        return true;
+	        },
+	};
+	/// An effect's cost a sample; a function, so an instrument never instantiates it.
+	static const DelugeEffectCost* effect_cost_table() {
+		static constexpr DelugeEffectCost kEffectCost{
+		    .cost_per_sample = [](const clap_plugin_t* p) { return self(p).inst_.cost_per_sample(); },
+		};
+		return &kEffectCost;
+	}
+	/// An effect's tail: endless while its last block rang (TAIL), else none.
+	static constexpr clap_plugin_tail_t kTail{
+	    .get =
+	        [](const clap_plugin_t* p) {
+		        return self(p).last_status_.load(std::memory_order_relaxed) == Status::TAIL
+		                   ? static_cast<uint32_t>(INT32_MAX)
+		                   : 0U;
+	        },
+	};
 	static constexpr clap_plugin_note_ports_t kNotePorts{
 	    .count = [](const clap_plugin_t* /*p*/, bool is_input) { return is_input ? 1U : 0U; },
 	    .get =
@@ -514,20 +714,24 @@ private:
 		        return true;
 	        },
 	};
-	static constexpr DelugeBudget kBudget{
-	    .marginal_cost = [](const clap_plugin_t* p) { return self(p).inst_.marginal_cost(); },
-	    .cull_rating =
-	        [](const clap_plugin_t* p, bool skip, uint32_t* rating) {
-		        const std::optional<uint32_t> r = self(p).inst_.cull_rating(skip);
-		        if (!r) {
-			        return false;
-		        }
-		        *rating = *r;
-		        return true;
-	        },
-	    .cull = [](const clap_plugin_t* p, uint8_t kind) { self(p).inst_.cull(static_cast<CullKind>(kind)); },
-	    .voice_count = [](const clap_plugin_t* p) { return self(p).inst_.voice_count(); },
-	};
+	/// An instrument's budget table; a function, so an effect never instantiates it.
+	static const DelugeBudget* budget_table() {
+		static constexpr DelugeBudget kBudget{
+		    .marginal_cost = [](const clap_plugin_t* p) { return self(p).inst_.marginal_cost(); },
+		    .cull_rating =
+		        [](const clap_plugin_t* p, bool skip, uint32_t* rating) {
+			        const std::optional<uint32_t> r = self(p).inst_.cull_rating(skip);
+			        if (!r) {
+				        return false;
+			        }
+			        *rating = *r;
+			        return true;
+		        },
+		    .cull = [](const clap_plugin_t* p, uint8_t kind) { self(p).inst_.cull(static_cast<CullKind>(kind)); },
+		    .voice_count = [](const clap_plugin_t* p) { return self(p).inst_.voice_count(); },
+		};
+		return &kBudget;
+	}
 	static constexpr DelugeStateTree kStateTree{
 	    .encode =
 	        [](const clap_plugin_t* p, serialization::Value* out, const CodecContext* context) {
@@ -553,9 +757,12 @@ private:
 	std::atomic<EventList<kMaxBlockEvents>*> mailbox_{nullptr};
 	std::atomic<EventList<kMaxBlockEvents>*> returned_{nullptr};
 	std::atomic<bool> rescan_due_{false}; ///< Loaded values landed: on_main_thread tells the host.
-	EventList<kMaxBlockEvents> flushed_;  ///< A params flush's events (main thread; never while processing).
+	bool rescan_all_due_ = false; ///< The param list changed while active: rescanned once deactivated (main thread).
+	std::vector<FloatParam> frozen_params_; ///< The list the host was told, while rescan_all_due_ (main thread).
+	EventList<kMaxBlockEvents> flushed_;    ///< A params flush's events (main thread; never while processing).
 	NoteEnds<64> ends_;
-	uint32_t dropped_ = 0; ///< Events past kMaxBlockEvents, for a debugger.
+	std::atomic<Status> last_status_{Status::SLEEP}; ///< An effect's last block's, for the tail extension.
+	uint32_t dropped_ = 0;                           ///< Events past kMaxBlockEvents, for a debugger.
 };
 
 /// @brief A new plugin over I<ClapHost>, for @p host, described by @p descriptor (which must outlive it). The host

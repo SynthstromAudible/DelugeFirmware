@@ -2685,9 +2685,13 @@ private:
 
 /// @brief What a float instrument case's layer carries in its mod matrix.
 enum class InstrumentLoad : uint8_t {
-	PLAIN,     ///< A new layer's two cables.
-	MATRIX,    ///< 16 cables.
-	ENVELOPES, ///< Its two and four envelope cables.
+	PLAIN,       ///< A new layer's two cables.
+	MATRIX,      ///< 16 cables.
+	ENVELOPES,   ///< Its two and four envelope cables.
+	SVF_SLOT,    ///< PLAIN, through a post-sum SVF slot (low-pass at 1.2 kHz).
+	SVF_FUSED,   ///< PLAIN, the same SVF run by hand on its output inside the timed block: no chain, no boundary.
+	STRING_SLOT, ///< PLAIN, through a post-sum string slot at its defaults.
+	MODAL_SLOT,  ///< PLAIN, through a post-sum modal slot at its defaults.
 };
 
 /// @brief The float instrument (FloatInstrument over the warp row) playing kParts notes of the float_pool_warp list's
@@ -2700,7 +2704,9 @@ enum class InstrumentLoad : uint8_t {
 /// note's sources, macros, a depth cable on another's depth, an LFO on level so the mix gains glide every block) and
 /// its depth and macro params set: against the plain case, the mod matrix's cost. With ENVELOPES it carries its two
 /// and ENV 2 to 4, per note, on the cutoff, a slot's depth and the pan, and velocity onto ENV 1's attack: the block
-/// envelopes' cost.
+/// envelopes' cost. SVF_SLOT runs the layer through a post-sum SVF slot (the layer buffer, the slot program and one
+/// CLAP effect call a block); SVF_FUSED runs the same SVF by hand on the output, so their difference is the chain's and
+/// the boundary's cost; STRING_SLOT and MODAL_SLOT a resonator slot's.
 /// @tparam kParts 1 or 4.
 /// @tparam kViaClap Through CLAP's ABI, as the host calls an instrument; else the C++ instrument directly.
 /// @tparam kLoad What the layer's matrix carries.

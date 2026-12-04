@@ -92,7 +92,7 @@ struct TestClapHost {
 	                 .url = "",
 	                 .version = "1",
 	                 .get_extension = nullptr,
-	                 .request_restart = [](const clap_host_t* /*h*/) {},
+	                 .request_restart = [](const clap_host_t* h) { ++of(h).restarts_asked; },
 	                 .request_process = [](const clap_host_t* /*h*/) {},
 	                 .request_callback = [](const clap_host_t* h) { ++of(h).callbacks_asked; }};
 
@@ -116,12 +116,17 @@ struct TestClapHost {
 	uint32_t next_lease = 1;
 
 	uint32_t value_rescans = 0;   ///< clap.params rescans asking for values.
+	uint32_t all_rescans = 0;     ///< clap.params rescans of everything (the param list changed).
+	uint32_t restarts_asked = 0;  ///< request_restart calls.
 	uint32_t callbacks_asked = 0; ///< request_callback calls.
 	clap_host_params_t params_ext{
 	    .rescan =
 	        [](const clap_host_t* h, clap_param_rescan_flags flags) {
 		        if ((flags & CLAP_PARAM_RESCAN_VALUES) != 0) {
 			        ++of(h).value_rescans;
+		        }
+		        if ((flags & CLAP_PARAM_RESCAN_ALL) != 0) {
+			        ++of(h).all_rescans;
 		        }
 	        },
 	    .clear = [](const clap_host_t* /*h*/, clap_id /*id*/, clap_param_clear_flags /*flags*/) {},

@@ -7,6 +7,8 @@ if(DEFINED DELUGE_CXX_STANDARD)
                                                    CXX_EXTENSIONS ON)
 endif()
 target_link_libraries(deluge_instruments_float PUBLIC deluge_plugin deluge_serialization deluge_synth)
+# A layer's post-sum slot chain: effects::SlotChain and the slot kinds.
+target_link_libraries(deluge_instruments_float PUBLIC deluge_effects)
 target_compile_options(deluge_instruments_float PUBLIC ${DELUGE_COMMON_COMPILE_OPTIONS})
 include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/library_warnings.cmake)
 deluge_library_warnings(deluge_instruments_float)
