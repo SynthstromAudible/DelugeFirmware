@@ -17,6 +17,7 @@
 #pragma once
 
 #include "instruments/float/state.h"
+#include "plugin/effect.h"
 #include "plugin/instrument.h"
 #include "serialization/tree.h"
 #include "serialization/value.h"
@@ -182,11 +183,97 @@ template <class Layer>
 	return out;
 }
 
-/// @brief Compiles @p layer's cables for row @p R into @p out.
+/// @return The local id of the param at @p index of slot @p slot's kind (dry/wet at index 31).
+[[nodiscard]] constexpr uint32_t slot_param_id(uint32_t slot, uint32_t index) {
+	return kSlotParam + (slot * kSlotParamStride) + index;
+}
+/// @brief Whether local id @p local is a slot param.
+[[nodiscard]] constexpr bool slot_param(uint32_t local) {
+	return local >= kSlotParam;
+}
+/// @return The index in its slot of a kind's param @p param, the @p position-th of its kind's params: dry/wet at 31,
+/// the rest by position (a param past 30 has none).
+[[nodiscard]] constexpr std::optional<uint32_t> slot_index(const plugin::FloatParam& param, std::size_t position) {
+	if (param.id == plugin::kDryWetParam) {
+		return kSlotParamStride - 1;
+	}
+	return position < kSlotParamStride - 1 ? std::optional<uint32_t>{static_cast<uint32_t>(position)} : std::nullopt;
+}
+
+/// @brief One post-sum slot of a layer, as its params are published: its id and its kind's params.
+struct SlotParams {
+	uint8_t slot = 0;
+	std::span<const plugin::FloatParam> params;
+};
+
+/// @brief A layer's slot params as mod-matrix destinations, every one layer-scope: slot by slot, each kind's params
+/// at their slot ids, at most kMaxDestinations.
+struct SlotDestinations {
+	std::array<mf::Destination, mf::kMaxDestinations> dests{};
+	std::size_t count = 0;
+	[[nodiscard]] std::span<const mf::Destination> view() const { return {dests.data(), count}; }
+
+	explicit SlotDestinations(std::span<const SlotParams> chain) {
+		for (const SlotParams& slot : chain) {
+			for (std::size_t i = 0; i < slot.params.size() && count < dests.size(); ++i) {
+				const plugin::FloatParam& p = slot.params[i];
+				if (const std::optional<uint32_t> index = slot_index(p, i)) {
+					dests[count++] = {.id = static_cast<uint16_t>(slot_param_id(slot.slot, *index)),
+					                  .space = {.kind = p.space, .min = p.min, .max = p.max},
+					                  .scope = plugin::ModScope::LAYER};
+				}
+			}
+		}
+	}
+};
+
+/// @brief @p layer's cables split by what they reach: a cable onto a slot param, and a depth cable onto such a
+/// cable's slot, are the slot program's; the rest are the part program's.
+template <class Layer>
+struct SplitCables {
+	std::array<mf::Cable, mf::kMaxCables> part{};
+	std::size_t part_count = 0;
+	std::array<mf::Cable, mf::kMaxCables> slot{};
+	std::size_t slot_count = 0;
+
+	explicit SplitCables(const Layer& layer) {
+		std::array<bool, mf::kDepthSlots> slot_owned{};
+		for (std::size_t c = 0; c < layer.cable_count; ++c) {
+			const mf::Cable& cable = layer.cables[c];
+			if (!cable.to_depth && slot_param(cable.target) && cable.slot < slot_owned.size()) {
+				slot_owned[cable.slot] = true;
+			}
+		}
+		for (std::size_t c = 0; c < layer.cable_count; ++c) {
+			const mf::Cable& cable = layer.cables[c];
+			const bool to_slot = cable.to_depth ? (cable.target < slot_owned.size() && slot_owned[cable.target])
+			                                    : slot_param(cable.target);
+			if (to_slot) {
+				slot[slot_count++] = cable;
+			}
+			else {
+				part[part_count++] = cable;
+			}
+		}
+	}
+};
+
+/// @brief Compiles @p layer's cables for row @p R into @p out: every cable but those SplitCables gives the slot
+/// program.
 template <class R, class Layer>
 [[nodiscard]] mf::CompileError compile_layer(const Layer& layer, mf::Program& out) {
 	const LayerDestinations<R> d{layer.lfos, layer.envelopes};
-	return mf::compile({layer.cables.data(), layer.cable_count}, d.view(), scopes_of(layer), out);
+	const SplitCables<Layer> split{layer};
+	return mf::compile({split.part.data(), split.part_count}, d.view(), scopes_of(layer), out);
+}
+
+/// @brief Compiles the cables onto @p layer's slot params (and the depth cables onto theirs) over its slots @p chain
+/// into @p out: a second program, evaluated in the layer pass.
+template <class Layer>
+[[nodiscard]] mf::CompileError compile_slots(const Layer& layer, std::span<const SlotParams> chain, mf::Program& out) {
+	const SlotDestinations d{chain};
+	const SplitCables<Layer> split{layer};
+	return mf::compile({split.slot.data(), split.slot_count}, d.view(), scopes_of(layer), out);
 }
 
 namespace detail {
