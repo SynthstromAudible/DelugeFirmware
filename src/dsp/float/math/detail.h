@@ -89,39 +89,42 @@ inline constexpr f32 kFastTanPiLowest = 1e-6F;
 /// The highest frequency @ref fast_tan_pi takes; higher ones and +inf clamp to it.
 inline constexpr f32 kFastTanPiHighest = 0.49F;
 
-/// @brief tan(x)/x as a polynomial in x² on [0, π/4]: the core of @ref fast_tan_pi.
-/// @details c0 + c1·x² + c2·x⁴ + c3·x⁶ + c4·x⁸, a relative minimax fit of tan(x)/x on [0, π/4] (Lawson's iteratively
-/// reweighted least squares on 4000 Chebyshev nodes), maximum relative error 3.2e-6 in exact arithmetic; so
-/// x·P(x²), odd and of degree 9, approximates tan(x) to the same relative error.
-template <class V>
-[[nodiscard]] [[gnu::always_inline]] inline V tan_over_x(V x2) {
-#pragma clang fp contract(off) reassociate(off) reciprocal(off)
-	constexpr f32 kC0 = 1.0000031657676938F;
-	constexpr f32 kC1 = 0.3330798837690163F;
-	constexpr f32 kC2 = 0.13651677250255173F;
-	constexpr f32 kC3 = 0.04039937398994954F;
-	constexpr f32 kC4 = 0.043819957860700094F;
-	return mul_add(V{kC0}, x2, mul_add(V{kC1}, x2, mul_add(V{kC2}, x2, mul_add(V{kC3}, x2, V{kC4}))));
-}
-
 /// @brief tan(π·@p fc) in float over V (f32 or Pack<f32, N>), for the per-block coefficients of many filters at once:
-/// within 1e-5 relative of @ref tan_pi on [1e-5, 0.49] (measured in tests/unit/dsp/float_math_spec.cpp).
-/// @details @p fc is clamped to [@ref kFastTanPiLowest, @ref kFastTanPiHighest] first, NaN taking the lower bound. Up
-/// to 0.25, x·P(x²) at x = π·fc (@ref tan_over_x); above, the reciprocal of the same at y = π·(0.5 − fc), where
-/// 0.5 − fc is exact, so neither branch leaves [0, π/4] and the quotient keeps its relative accuracy. Both branches
-/// are evaluated and each lane selects its own; the reciprocal is @ref reciprocal, NEON's estimate refined, so every
-/// lane equals the scalar bit for bit. No division and no library call.
+/// within 3.6e-7 relative (4 ulps) of @ref tan_pi on [1e-5, 0.49] (measured in tests/unit/dsp/float_math_spec.cpp).
+/// @details @p fc is clamped to [@ref kFastTanPiLowest, @ref kFastTanPiHighest] first, NaN taking the lower bound.
+/// Reduced about ¼: tan(π·fc), or above ¼ the reciprocal of tan(π·(½ − fc)), where ½ − fc is exact; x = π·r with π in
+/// two parts; sin x and cos x by their series to x¹³ and x¹² on [0, π/4], far below a float's ulp there; the quotient
+/// by
+/// @ref reciprocal (NEON's estimate refined, its exact emulation elsewhere), so every lane
+/// equals the scalar bit for bit, on the host and the A9. No division and no library call.
 template <class V>
 [[nodiscard]] [[gnu::always_inline]] inline V fast_tan_pi(V fc) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-	constexpr f32 kPi = std::numbers::pi_v<f32>;
 	const V low = select(fc >= V{kFastTanPiLowest}, fc, V{kFastTanPiLowest}); // NaN fails the comparison
 	const V f = min(low, V{kFastTanPiHighest});
-	const V x = V{kPi} * f;
-	const V below = x * tan_over_x(x * x);
-	const V y = V{kPi} * (V{0.5F} - f);
-	const V above = reciprocal(y * tan_over_x(y * y));
-	return select(f > V{0.25F}, above, below);
+	const auto upper = V{0.25F} < f;
+	const V r = select(upper, V{0.5F} - f, f);
+	constexpr f32 kPiHi = std::numbers::pi_v<f32>;
+	constexpr auto kPiLo = static_cast<f32>(std::numbers::pi - static_cast<double>(kPiHi));
+	const V x = (r * V{kPiHi}) + (r * V{kPiLo});
+	const V x2 = x * x;
+	V s = V{1.F / 6227020800.F};
+	s = V{-1.F / 39916800.F} + (x2 * s);
+	s = V{1.F / 362880.F} + (x2 * s);
+	s = V{-1.F / 5040.F} + (x2 * s);
+	s = V{1.F / 120.F} + (x2 * s);
+	s = V{-1.F / 6.F} + (x2 * s);
+	s = x + (x * (x2 * s));
+	V c = V{1.F / 479001600.F};
+	c = V{-1.F / 3628800.F} + (x2 * c);
+	c = V{1.F / 40320.F} + (x2 * c);
+	c = V{-1.F / 720.F} + (x2 * c);
+	c = V{1.F / 24.F} + (x2 * c);
+	c = V{-0.5F} + (x2 * c);
+	c = V{1.F} + (x2 * c);
+	const V num = select(upper, c, s);
+	const V den = select(upper, s, c);
+	return num * reciprocal(den);
 }
 
 /// The soft clip's knee: inputs at or beyond ±kSoftClipLimit give ±1.

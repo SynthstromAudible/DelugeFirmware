@@ -120,8 +120,9 @@ describe float_svf_low_high_spec_body("fp::SvfLowHigh", ${
 	});
 
 	it("q reaches 48.5", _ {
-		expect(LowHigh::coefficients({.cutoff = 0.1f, .q = 48.5f}).k).to_equal(1.f / 48.5f);
-		expect(LowHigh::coefficients({.cutoff = 0.1f, .q = 500.f}).k).to_equal(1.f / 50.f);
+		// k is dsp::reciprocal's, within 2 ulps of the quotient
+		expect(LowHigh::coefficients({.cutoff = 0.1f, .q = 48.5f}).k).to_be_within(2.5e-7f / 48.5f).of(1.f / 48.5f);
+		expect(LowHigh::coefficients({.cutoff = 0.1f, .q = 500.f}).k).to_be_within(2.5e-7f / 50.f).of(1.f / 50.f);
 	});
 
 	it("a Poly lane equals Mono", _ {

@@ -68,11 +68,13 @@ struct Svf {
 	using Modes = ModeList<Mode::LOW_PASS, Mode::BAND_PASS, Mode::HIGH_PASS, Mode::NOTCH>;
 
 	/// @brief What the owner sets.
-	struct Settings {
-		f32 cutoff = 0.25f;         ///< fc/fs, clamped to [1/48000, 0.49].
-		f32 q = 0.70710678f;        ///< Q, clamped to [0.5, 40].
-		Mode mode = Mode::LOW_PASS; ///< What a step returns.
+	template <class V>
+	struct SettingsT {
+		V cutoff{0.25f};            ///< fc/fs, clamped to [1/48000, 0.49].
+		V q{0.70710678f};           ///< Q, clamped to [0.5, 40].
+		Mode mode = Mode::LOW_PASS; ///< What a step returns; every lane's.
 	};
+	using Settings = SettingsT<f32>;
 
 	/// @brief k and the three gains, over V.
 	template <class V>
@@ -98,20 +100,36 @@ struct Svf {
 	};
 	using State = StateT<f32>;
 
-	/// @brief The coefficients for @p settings.
-	[[nodiscard]] static Coefficients coefficients(const Settings& settings) {
+	/// @brief The coefficients for @p settings, in each lane of V (f32 or a Pack): tan(π·fc) by detail::fast_tan_pi
+	/// (within 4 ulps) and the divisions by dsp::reciprocal; each coefficient within 8 ulps of the double path's, and a
+	/// lane takes the scalar's bits, on the host and the A9.
+	/// @brief One filter's coefficients: the f32 lane form (a braced Settings needs no lane type).
+	[[nodiscard]] static Coefficients coefficients(const Settings& settings) { return coefficients<f32>(settings); }
+	template <class V>
+	[[nodiscard]] static CoefficientsT<V> coefficients(const SettingsT<V>& settings) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-		// A NaN cutoff takes the lower bound, so tan_pi only ever sees a valid frequency.
+		using dsp::select;
+		// A NaN cutoff or Q takes its lower bound (a NaN compares false), so tan_pi only ever sees a valid frequency
 		constexpr f32 kLowest = 1.f / 48000.f;
 		constexpr f32 kHighest = 0.49f;
-		const f32 requested = settings.cutoff;
-		const f32 fc = std::clamp(requested >= kLowest ? requested : kLowest, kLowest, kHighest);
-		const f32 q = std::clamp(settings.q >= 0.5f ? settings.q : 0.5f, 0.5f, 40.f); // NaN takes the lower bound
-		const f32 g = static_cast<f32>(detail::tan_pi(static_cast<double>(fc)));
-		const f32 k = 1.f / q;
-		const f32 a1 = 1.f / (1.f + (g * (g + k)));
-		const f32 a2 = g * a1;
-		return {.k = k, .a1 = a1, .a2 = a2, .a3 = g * a2, .mode = settings.mode};
+		const auto clamp = [](V x, f32 lo, f32 hi) { return select(x < V{lo}, V{lo}, select(V{hi} < x, V{hi}, x)); };
+		const V fc = clamp(select(settings.cutoff >= V{kLowest}, settings.cutoff, V{kLowest}), kLowest, kHighest);
+		const V q = clamp(select(settings.q >= V{0.5f}, settings.q, V{0.5f}), 0.5f, 40.f);
+		CoefficientsT<V> c = terms(fc, q);
+		c.mode = settings.mode;
+		return c;
+	}
+	/// @brief k and the gains for a clamped @p fc and @p q, in each lane: g = tan(π·fc) (detail::fast_tan_pi), k = 1/q,
+	/// a1 = 1/(1 + g(g + k)), a2 = g·a1, a3 = g·a2, the divisions by dsp::reciprocal. Every SVF-shaped float filter
+	/// takes its gains here.
+	template <class V>
+	[[nodiscard]] static CoefficientsT<V> terms(V fc, V q) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		const V g = detail::fast_tan_pi(fc);
+		const V k = reciprocal(q);
+		const V a1 = reciprocal(V{1.f} + (g * (g + k)));
+		const V a2 = g * a1;
+		return {.k = k, .a1 = a1, .a2 = a2, .a3 = g * a2};
 	}
 
 	/// @brief One sample over V: f32 for one copy, Pack<f32, N> for one per lane.

@@ -21,31 +21,36 @@
 /// @file
 /// @brief The float kernels' output digests (FNV-1a over the output bits), per fusion policy: the unfused record
 /// holds on the x86 host and on the A9 under qemu; the fused record on the x86 host built with -mfma.
+// Re-pinned 2026-12-04 (F1c-2): the float SVF's coefficients (and the modal bank's, which shares its tan) moved to
+// detail::fast_tan_pi and dsp::reciprocal: each coefficient within 8 ulps of the double path's; the SVF's low-pass
+// output over noise, 7 cutoffs × 5 Qs, within 9.7e-5 of the double coefficients' at a peak of 9.8 (1e-5 relative,
+// about −100 dB). The records below that moved: kSvfLowPass, kSvfNotch, kSvfHighPass, kSvfLowHighLp, kSvfLowHighHp,
+// kModalBankLeft, kModalBankRight and the voice slice's.
 namespace records {
 #if defined(__ARM_FEATURE_FMA) || defined(__FMA__)
 inline constexpr uint32_t kOnePoleLowPass = 1000713743U;
 inline constexpr uint32_t kOnePoleHighPass = 1062954013U;
 inline constexpr uint32_t kSmootherLinear = 2508712197U;
 inline constexpr uint32_t kSmootherExponential = 539644771U;
-inline constexpr uint32_t kSvfLowPass = 2930967566U;
-inline constexpr uint32_t kSvfNotch = 26242838U;
-inline constexpr uint32_t kSvfHighPass = 595765005U;
+inline constexpr uint32_t kSvfLowPass = 3003083457U;
+inline constexpr uint32_t kSvfNotch = 1315717876U;
+inline constexpr uint32_t kSvfHighPass = 1567773475U;
 inline constexpr uint32_t kBlepSaw = 262873454U;
 inline constexpr uint32_t kBlepPulse = 2717416499U;
 inline constexpr uint32_t kTableSaw = 2822991350U;
 inline constexpr uint32_t kEnvAdsr = 2130379127U;
 inline constexpr uint32_t kEnvFourSegment = 4279399166U;
 inline constexpr uint32_t kEnvAr = 2359575186U;
-inline constexpr uint32_t kBlepVoice = 3234296590U;
-inline constexpr uint32_t kTableVoice = 1938466610U;
+inline constexpr uint32_t kBlepVoice = 600283463U;
+inline constexpr uint32_t kTableVoice = 3958599119U;
 inline constexpr uint32_t kLadderLp24Clean = 1272964085U;
 inline constexpr uint32_t kLadderLp24Drive = 3868079174U;
 inline constexpr uint32_t kLadderMorphHpBp = 3217917105U;
 inline constexpr uint32_t kDrift = 1483320438U;
 inline constexpr uint32_t kLadderVoice = 3430332930U;
 inline constexpr uint32_t kDcBlocker = 1193558184U;
-inline constexpr uint32_t kModalBankLeft = 3249982623U;
-inline constexpr uint32_t kModalBankRight = 3036919876U;
+inline constexpr uint32_t kModalBankLeft = 2729616950U;
+inline constexpr uint32_t kModalBankRight = 2401637965U;
 inline constexpr uint32_t kStringPlainOut = 4211168302U;
 inline constexpr uint32_t kStringPlainAux = 1174632373U;
 inline constexpr uint32_t kStringDispersionOut = 955143871U;
@@ -68,8 +73,8 @@ inline constexpr uint32_t kZOscillator = 1039900415U;
 inline constexpr uint32_t kTableShaper = 2964557234U;
 inline constexpr uint32_t kFolder = 613081542U;
 inline constexpr uint32_t kTerrain = 1430595853U;
-inline constexpr uint32_t kSvfLowHighLp = 2469262822U;
-inline constexpr uint32_t kSvfLowHighHp = 3747888165U;
+inline constexpr uint32_t kSvfLowHighLp = 2163596783U;
+inline constexpr uint32_t kSvfLowHighHp = 442628853U;
 inline constexpr uint32_t kVactrolPing = 593721901U;
 inline constexpr uint32_t kLowPassGate = 3998356945U;
 inline constexpr uint32_t kDecay = 3682140325U;
@@ -93,8 +98,8 @@ inline constexpr uint32_t kTableSaw = 4193643377U;
 inline constexpr uint32_t kEnvAdsr = 2130379127U;
 inline constexpr uint32_t kEnvFourSegment = 4279399166U;
 inline constexpr uint32_t kEnvAr = 2359575186U;
-inline constexpr uint32_t kBlepVoice = 1251506456U;
-inline constexpr uint32_t kTableVoice = 326366571U;
+inline constexpr uint32_t kBlepVoice = 4268572439U;
+inline constexpr uint32_t kTableVoice = 4220379624U;
 inline constexpr uint32_t kLadderLp24Clean = 1959320587U;
 inline constexpr uint32_t kLadderLp24Drive = 616290635U;
 inline constexpr uint32_t kLadderMorphHpBp = 1346162305U;
@@ -104,12 +109,12 @@ inline constexpr uint32_t kOnePoleLowPass = 1000713743U;
 inline constexpr uint32_t kOnePoleHighPass = 1062954013U;
 inline constexpr uint32_t kSmootherLinear = 1153755580U;
 inline constexpr uint32_t kSmootherExponential = 3365775788U;
-inline constexpr uint32_t kSvfLowPass = 1703463923U;
-inline constexpr uint32_t kSvfNotch = 3138167853U;
-inline constexpr uint32_t kSvfHighPass = 3402081241U;
+inline constexpr uint32_t kSvfLowPass = 857356867U;
+inline constexpr uint32_t kSvfNotch = 3338462520U;
+inline constexpr uint32_t kSvfHighPass = 4274204595U;
 inline constexpr uint32_t kDcBlocker = 1193558184U;
-inline constexpr uint32_t kModalBankLeft = 73510083U;
-inline constexpr uint32_t kModalBankRight = 2594917733U;
+inline constexpr uint32_t kModalBankLeft = 4173573929U;
+inline constexpr uint32_t kModalBankRight = 1957520218U;
 inline constexpr uint32_t kStringPlainOut = 3331087273U;
 inline constexpr uint32_t kStringPlainAux = 1946486405U;
 inline constexpr uint32_t kStringDispersionOut = 1340362486U;
@@ -132,8 +137,8 @@ inline constexpr uint32_t kZOscillator = 1772067090U;
 inline constexpr uint32_t kTableShaper = 2964557234U;
 inline constexpr uint32_t kFolder = 613081542U;
 inline constexpr uint32_t kTerrain = 2689139002U;
-inline constexpr uint32_t kSvfLowHighLp = 105132262U;
-inline constexpr uint32_t kSvfLowHighHp = 1169840648U;
+inline constexpr uint32_t kSvfLowHighLp = 2916790556U;
+inline constexpr uint32_t kSvfLowHighHp = 1011486373U;
 inline constexpr uint32_t kVactrolPing = 593721901U;
 inline constexpr uint32_t kLowPassGate = 3998356945U;
 inline constexpr uint32_t kDecay = 3682140325U;

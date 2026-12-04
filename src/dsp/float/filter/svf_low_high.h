@@ -102,11 +102,8 @@ struct SvfLowHigh {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		const f32 fc = std::clamp(settings.cutoff >= kLowest ? settings.cutoff : kLowest, kLowest, kHighest);
 		const f32 q = std::clamp(settings.q >= 0.5F ? settings.q : 0.5F, 0.5F, kHighestQ);
-		const auto g = static_cast<f32>(detail::tan_pi(static_cast<double>(fc)));
-		const f32 k = 1.F / q;
-		const f32 a1 = 1.F / (1.F + (g * (g + k)));
-		const f32 a2 = g * a1;
-		return {.k = k, .a1 = a1, .a2 = a2, .a3 = g * a2};
+		const Svf::Coefficients c = Svf::terms(fc, q);
+		return {.k = c.k, .a1 = c.a1, .a2 = c.a2, .a3 = c.a3};
 	}
 
 	/// @brief A fresh state takes the targets at once; then each coefficient's step to its target over @p n samples.

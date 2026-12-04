@@ -100,7 +100,7 @@ describe float_math_spec_body("float math", ${
 		});
 	});
 	context("fast_tan_pi", _ {
-		it("is within 1e-5 relative of tan_pi on (1e-5, 0.49]", _ {
+		it("is within 3.6e-7 relative of tan_pi on (1e-5, 0.49]", _ {
 			fp::FlushToZero ftz;
 			double worst = 0.0;
 			for (int i = 1; i <= 20000; ++i) {
@@ -116,7 +116,7 @@ describe float_math_spec_body("float math", ${
 					worst = std::max(worst, std::fabs(got - want) / want);
 				}
 			}
-			expect(worst).to_be_less_than(1e-5);
+			expect(worst).to_be_less_than(0x1.8p-22); // measured 2026-12-04: 4 ulps at most
 		});
 		it("takes each lane as the scalar does", _ {
 			fp::FlushToZero ftz;
