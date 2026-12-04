@@ -342,8 +342,12 @@ and `SetAudioClipLength` (an audio clip's marker and length together) share a `C
 the marker, and the notes and own lengths of the rows a shortening trims or resets. A clip's shortening turns are one
 run whose state gathers every row any turn reached; a lengthening right after resumes it. Runtime reactions to an
 Edit's write (a note placed while playing starting late, a clip's resync) are named follow-ups
-(`model/edits/runtime_follow_ups.h`) the Edit calls after its write. Only live recording still records
-`ConsequenceNoteArrayChange`, `ConsequenceNoteExistence` and `ConsequenceClipLength` (P5-3d3).
+(`model/edits/runtime_follow_ups.h`) the Edit calls after its write. Live recording's
+interaction-tier writes are Edits too (P5-3d3a): `RecordNoteOn` and `RecordNoteOff` write a take's notes, their inverse
+the exact changes (`RecordedNotes`: each note added, removed or changed, with its values), so undo is right in whatever
+order a take's notes and its clip's length changes lie in the step; the instant stop and a tempoless take's length are
+`SetClipLength` without a resync (`set_recorded_length`). Only the render tier's recording writes still record
+`ConsequenceNoteArrayChange`, `ConsequenceNoteExistence` and `ConsequenceClipLength` (P5-3d3b).
 
 An audio clip moves to another audio track by `SetClipTrack`: its records name the new track, and the clips stage moves
 the runtime clip (`AudioClip::changeOutput`, which takes its params with it; the output it left picks another active
