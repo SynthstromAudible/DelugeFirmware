@@ -559,6 +559,10 @@ std::vector<LedgerCase> cases() {
 	add("enter_synth", G::TRANSITIONS, 119, Steps{}.pad(1, 0).wait(400).tap(H::Session).wait(400));
 	add("enter_kit", G::TRANSITIONS, 119,
 	    Steps{}.down(0, 1).pad(2, 1).up(0, 1).pad(1, 1).wait(400).tap(H::Session).wait(400));
+	// Following: the way back lights CROSS SCREEN again and the type LEDs the clip's view lit go out, as main's
+	// `focusRegained` sets them (`setLedStates`).
+	add("enter_kit_following", G::TRANSITIONS, 119,
+	    Steps{}.tap(H::CrossScreen).down(0, 1).pad(2, 1).up(0, 1).pad(1, 1).wait(400).tap(H::Session).wait(400));
 	add("enter_midi", G::TRANSITIONS, 119,
 	    Steps{}.down(0, 2).pad(2, 2).up(0, 2).pad(1, 2).wait(400).tap(H::Session).wait(400));
 	add("enter_cv", G::TRANSITIONS, 119,

@@ -33,27 +33,10 @@ class RootUI;
 class UI;
 
 /// @brief The members of legacy's `ArrangerView` that the code still naming the arranger's view calls (the automation
-///        view's arranger context), mixed into the arranger scene's root view: each forwards to the scene, the ports
-///        or the arrangement's shared follow. Their names are legacy's, which those callers spell.
+///        view's arranger context), mixed into the arranger scene's root view: each forwards to the scene or the
+///        ports. Their names are legacy's, which those callers spell.
 struct ArrangerLegacyMembers {
-	/// @brief Whether the screen follows the play cursor: reads as the shared follow's `following()`, and takes
-	///        `= false`, which stops it. Nothing else.
-	struct FollowingNow {
-		/// @brief Only `false` is taken: a follow starts where it is judged (`reassessWhetherDoingAutoScroll`), so
-		///        `= true` does not compile.
-		struct Off {
-			consteval Off(bool following) { // NOLINT(google-explicit-constructor): `doingAutoScrollNow = false`
-				if (following) {
-					starts_only_where_judged();
-				}
-			}
-			/// Not constexpr, so a `true` above is no constant expression.
-			static void starts_only_where_judged();
-		};
-		[[nodiscard]] explicit operator bool() const;
-		FollowingNow& operator=(Off off);
-	};
-
+	// NOLINTBEGIN(readability-identifier-naming): legacy's names, which their callers spell
 	/// @brief A status pad of row @p y pressed (@p velocity non-zero) or let go under @p ui, which draws the arranger's
 	///        sidebar: a mute, X held a solo, the record-arming view an arm.
 	ActionResult handleStatusPadAction(int32_t y, int32_t velocity, UI* ui);
@@ -64,8 +47,7 @@ struct ArrangerLegacyMembers {
 	[[nodiscard]] uint32_t getMaxLength();
 	/// @return The arrangement's widest zoom.
 	[[nodiscard]] uint32_t getMaxZoom();
-	/// @brief Whether the screen follows the play cursor, judged again at @p pos (-1: the arrangement's live position).
-	void reassessWhetherDoingAutoScroll(int32_t pos = -1);
+	// NOLINTEND(readability-identifier-naming)
 
 	/// @brief The arranger's sidebar, drawn by name by another root: its rows' status and audition pads, or the VU
 	///        meter.
@@ -74,9 +56,6 @@ struct ArrangerLegacyMembers {
 	/// @brief The arranger's graphics routine, run by name by another root: the compressor's LEDs, the VU meter, the
 	///        follow and the tick squares; the tempo is the arranger's screen's alone.
 	void graphics_routine_unhosted();
-
-	/// @brief Whether the screen follows the play cursor.
-	FollowingNow doingAutoScrollNow; // NOLINT(readability-identifier-naming): legacy's name, which its callers spell
 };
 
 /// @name Which view hosts the arranger

@@ -84,10 +84,8 @@ struct NoLegacyMembers {};
 /// @tparam SceneT A root scene (`is_root()`) with `open(std::optional<project::ClipAddress>, const project::Song*)`
 ///                and `clip()`, the clip it shows.
 /// @tparam LegacyMembers The members legacy code calls on the view by name, mixed in. While another root draws the
-/// view's
-///                       sidebar or runs its graphics routine by name (the automation view's arranger context), the
-///                       view hands both to the mixin's `render_sidebar_unhosted` and `graphics_routine_unhosted`, when
-///                       it declares them.
+///         view's sidebar or runs its graphics routine by name (the automation view's arranger context), the view hands
+///         both to the mixin's `render_sidebar_unhosted` and `graphics_routine_unhosted`, when it declares them.
 template <typename SceneT, typename LegacyMembers = NoLegacyMembers>
 class ShellRootView final : public RootUI, public LegacyMembers {
 public:
@@ -146,18 +144,11 @@ public:
 	///        view was the root, or under a UI that closed, never reached the shell, which would read it held.
 	void releaseStaleButtons() {
 		ShellRuntime& rt = runtime_();
-		const deluge::ui::shell::BoardProfile& p = rt.shell().lowering().profile();
-		for (size_t i = 0; i < p.button_by_matrix.size(); ++i) {
-			const deluge::ui::shell::ButtonId b = p.button_by_matrix[i];
-			if (b == deluge::ui::shell::ButtonId::None || !rt.shell().lowering().held().has(b)) {
-				continue;
-			}
-			const auto x = static_cast<uint8_t>(i % p.button_cols);
-			const auto y = static_cast<uint8_t>(i / p.button_cols);
-			if (!Buttons::isButtonPressed(deluge::hid::button::fromXY(x, y))) {
+		rt.for_each_matrix_button([&rt](deluge::ui::shell::ButtonId b, uint8_t x, uint8_t y) {
+			if (rt.shell().lowering().held().has(b) && !ShellRuntime::legacy_button_held(x, y)) {
 				rt.feed(DelugeInputEvent{DELUGE_EVENT_BUTTON, x, y, 0});
 			}
-		}
+		});
 	}
 
 	void focusRegained() override {

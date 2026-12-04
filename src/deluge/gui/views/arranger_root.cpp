@@ -21,6 +21,7 @@
 #include "base/divide.h"
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
+#include "gui/context_menu/audio_input_selector.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/shell_host/clip_frames.h"
@@ -41,10 +42,12 @@
 #include "io/midi/device_specific/specific_midi_device.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
+#include "model/instrument/instrument.h"
 #include "model/output.h"
 #include "model/song/song.h"
 #include "playback/mode/arrangement.h"
 #include "playback/playback_handler.h"
+#include "processing/audio_output.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/services/follow.h"
 #include "util/pattern_load_open.h"
@@ -120,13 +123,13 @@ void focus_regained() {
 	arrangerPadsIntoFadeStore();
 }
 
-/// @brief The scene's tick squares sent beside the frame, after the follow's step: only while the pad driver flashes
-///        the cursor, as legacy follows only then.
-void send_tick_squares() {
+/// @brief The scene's tick squares sent beside the frame, after the follow's step when @p follow: only while the pad
+///        driver flashes the cursor, as legacy follows only then.
+void send_tick_squares(bool follow) {
 	if (PadLEDs::flashCursor == FLASH_CURSOR_OFF) {
 		return;
 	}
-	const auto ticks = arranger_scene().frame_ticks();
+	const auto ticks = follow ? arranger_scene().frame_ticks() : arranger_scene().present_ticks();
 	std::array<uint8_t, kDisplayHeight> squares{};
 	std::array<uint8_t, kDisplayHeight> colours{};
 	for (size_t y = 0; y < squares.size(); ++y) {
@@ -141,8 +144,8 @@ void send_tick_squares() {
 ///        (`SessionView::displayPotentialTempoChange`): only while the view is the current UI, not under an instance
 ///        held alone (X held over it does not count) nor a permanent popup, and once the tempo has moved by more than
 ///        half a beat a minute from the one shown. A whole-screen render of the song's screen shows the tempo as it
-///        stands, which the comparison starts from again.
-void graphics_routine() {
+///        stands, which the comparison starts from again. The follow steps only when @p follow.
+void graphics_routine_following(bool follow) {
 	auto& scene = arranger_scene();
 	if (scene.take_song_screen_rendered()) {
 		// The scene's screen, which that render does not draw, shows the tempo so too.
@@ -155,7 +158,7 @@ void graphics_routine() {
 	}
 	deluge::gui::shell_host::updateCompressorLeds();
 	view.potentiallyRenderAndSendVUMeter();
-	send_tick_squares();
+	send_tick_squares(follow);
 	if (!arrangerIsScene(getCurrentUI()) || scene.holding_instance_alone()
 	    || deluge::hid::display::OLED::isPermanentPopupPresent()) {
 		return;
@@ -164,6 +167,55 @@ void graphics_routine() {
 		shown_tempo = tempo;
 		deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
 		deluge::gui::ui::ShellRuntime::armTickSoon();
+	}
+}
+
+/// @brief The scene's root view's graphics routine, the follow stepping by the scene's own mode.
+void graphics_routine() {
+	graphics_routine_following(true);
+}
+
+/// @brief The legacy UI modes under which legacy's arranger follows the play cursor under another root
+///        (`autoScrollUIModes`), none held included; 0 ends the list.
+constexpr std::array<uint32_t, 5> kFollowUIModes{UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON,
+                                                 UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION, UI_MODE_HORIZONTAL_ZOOM,
+                                                 UI_MODE_STEM_EXPORT, 0};
+
+/// @return Whether legacy's arranger takes a status pad's press in the UI mode now (`handleStatusPadAction`'s modes).
+[[nodiscard]] bool status_press_taken() {
+	switch (currentUIMode) {
+	case UI_MODE_NONE:
+	case UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON:
+	case UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION:
+	case UI_MODE_HOLDING_ARRANGEMENT_ROW:
+	case UI_MODE_VIEWING_RECORD_ARMING:
+		return true;
+	default:
+		return false;
+	}
+}
+
+/// @return Whether legacy's arranger takes an audition pad's press in the UI mode now (`auditionPadAction`'s modes).
+[[nodiscard]] bool audition_press_taken() {
+	return currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION;
+}
+
+/// @brief An audition pad of row @p y under MIDI learn, as legacy's arranger learns it: an instrument's input learns
+///        from the pad, an audio track's press opens its input's choice instead.
+void learn_audition_pad(int32_t y, int32_t velocity) {
+	Output* const output = scene_row_output(static_cast<uint8_t>(y));
+	if (output == nullptr) {
+		return;
+	}
+	if (output->type != OutputType::AUDIO) {
+		view.instrumentMidiLearnPadPressed(velocity != 0, static_cast<Instrument*>(output));
+		return;
+	}
+	if (velocity != 0) {
+		view.endMIDILearn();
+		deluge::gui::context_menu::audioInputSelector.audioOutput = static_cast<AudioOutput*>(output);
+		deluge::gui::context_menu::audioInputSelector.setupAndCheckAvailability();
+		openUI(&deluge::gui::context_menu::audioInputSelector);
 	}
 }
 
@@ -178,21 +230,33 @@ ActionResult unhosted_sidebar_pad(uint8_t x, int32_t y, int32_t velocity, UI* ui
 	if (scene_hosts() && getRootUI() == &arrangerRootView()) {
 		return arrangerRootView().padAction(x, y, velocity);
 	}
+	const bool audition = x == kDisplayWidth + 1;
+	if (audition && currentUIMode == UI_MODE_MIDI_LEARN) {
+		learn_audition_pad(y, velocity);
+		return ActionResult::DEALT_WITH;
+	}
+	// A press legacy's arranger would not take in the mode the root is in (an automation pad held, say) does nothing.
+	if (velocity != 0 && !(audition ? audition_press_taken() : status_press_taken())) {
+		return ActionResult::DEALT_WITH;
+	}
 	auto& scene = arranger_scene();
-	const bool track_held = scene.held_track().has_value();
+	const auto held_now = [&scene] {
+		return scene.held_track() ? std::optional{scene.held_track()->track} : std::nullopt;
+	};
+	const std::optional<deluge::project::TrackId> held_before = held_now();
 	scene.performance_x_button(isUIModeActive(UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON));
-	(void)deluge::gui::ui::shellRuntime().withLegacyContext(
+	(void)deluge::gui::ui::shellRuntime().with_legacy_context(
 	    [&](const auto& ctx) { return scene.performance_sidebar_pad(x, static_cast<uint8_t>(y), velocity != 0, ctx); });
 	scene.performance_x_button(false);
 	// The audition's mode is the UI's, as legacy's arranger sets it under that root: the screen and MIDI follow read
 	// it.
-	if (!track_held && scene.held_track()) {
+	if (const std::optional<deluge::project::TrackId> held = held_now(); held && held != held_before) {
 		currentUIMode = UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION;
 		if (Output* const output = scene_row_output(scene.held_track()->y)) {
 			view.displayOutputName(output);
 		}
 	}
-	else if (track_held && !scene.held_track()) {
+	else if (held_before && !held) {
 		currentUIMode = UI_MODE_NONE;
 		if (getRootUI() == &automationView) {
 			if (automationView.inAutomationEditor()) {
@@ -209,16 +273,6 @@ ActionResult unhosted_sidebar_pad(uint8_t x, int32_t y, int32_t velocity, UI* ui
 
 } // namespace
 
-ArrangerLegacyMembers::FollowingNow::operator bool() const {
-	return deluge::gui::shared_arrangement_follow().following();
-}
-
-ArrangerLegacyMembers::FollowingNow& ArrangerLegacyMembers::FollowingNow::operator=(Off off) {
-	(void)off;
-	deluge::gui::shared_arrangement_follow().stop();
-	return *this;
-}
-
 ActionResult ArrangerLegacyMembers::handleStatusPadAction(int32_t y, int32_t velocity, UI* ui) {
 	return unhosted_sidebar_pad(kDisplayWidth, y, velocity, ui);
 }
@@ -233,10 +287,6 @@ uint32_t ArrangerLegacyMembers::getMaxLength() {
 
 uint32_t ArrangerLegacyMembers::getMaxZoom() {
 	return deluge::gui::shell_host::arrangement_rows().max_zoom();
-}
-
-void ArrangerLegacyMembers::reassessWhetherDoingAutoScroll(int32_t pos) {
-	arrangerReassessFollow(pos == -1 ? std::nullopt : std::optional{pos});
 }
 
 bool ArrangerLegacyMembers::render_sidebar_unhosted(uint32_t which_rows, RGB image[][kDisplayWidth + kSideBarWidth],
@@ -264,7 +314,8 @@ bool ArrangerLegacyMembers::render_sidebar_unhosted(uint32_t which_rows, RGB ima
 
 void ArrangerLegacyMembers::graphics_routine_unhosted() {
 	const int32_t scroll = currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT];
-	graphics_routine();
+	// The follow steps only in the modes legacy's arranger follows in: an automation pad held stops it.
+	graphics_routine_following(isUIModeWithinRange(kFollowUIModes.data()));
 	// The follow moved the arrangement under the root drawing it, which draws its pads again.
 	if (currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT] != scroll
 	    && !isUIModeActive(UI_MODE_HORIZONTAL_ZOOM)) {

@@ -296,8 +296,8 @@ leaves the gold knobs, the mod buttons and the notices to `root_knobs` and the l
 view does, and resends its pads and LEDs when its focus comes back. Its second parameter mixes in the members legacy
 code still calls on the view by name (`ShellRootView<ArrangerScene, ArrangerLegacyMembers>`, for the automation view's
 arranger context); while another root draws its sidebar or runs its graphics routine by name, the view hands both to
-the mixin. A frame-driven scene (`Scene::frame_driven`) is
-woken once a frame (`ShellConfig::frame_ms`, the graphics routine's 15 ms), not every tick.
+the mixin. A frame-driven scene (`Scene::frame_driven`) is woken once a frame (`ShellConfig::frame_ms`, the graphics
+routine's 15 ms), not every tick.
 
 **Host-side requests.** A request that is not a scene -- open a legacy view, start a stem export,
 claim a sample -- is not an `Action::Kind`, which would put legacy root-UI concepts into the shell.

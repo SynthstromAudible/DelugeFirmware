@@ -52,25 +52,11 @@ ShellRuntime::ShellRuntime(const deluge::ui::shell::SceneRegistry& registry, con
 	surfaces_.observe(shell_.stack());
 }
 
-deluge::ui::shell::ButtonSet ShellRuntime::legacyHeldButtons() {
-	const deluge::ui::shell::BoardProfile& p = shell().lowering().profile();
-	deluge::ui::shell::ButtonSet held{};
-	// The matrix walked row by row, its cell's column and row counted rather than divided out (a press path).
-	uint8_t x = 0;
-	uint8_t y = 0;
-	for (const deluge::ui::shell::ButtonId b : p.button_by_matrix) {
-		if (b != deluge::ui::shell::ButtonId::None && Buttons::isButtonPressed(deluge::hid::button::fromXY(x, y))) {
-			held.set(b, true);
-		}
-		if (++x == p.button_cols) {
-			x = 0;
-			++y;
-		}
-	}
-	return held;
+bool ShellRuntime::legacy_button_held(uint8_t x, uint8_t y) {
+	return Buttons::isButtonPressed(deluge::hid::button::fromXY(x, y));
 }
 
-bool ShellRuntime::legacyShiftHeld() {
+bool ShellRuntime::legacy_shift_held() {
 	return Buttons::isShiftButtonPressed();
 }
 
