@@ -578,6 +578,10 @@ std::vector<LedgerCase> cases() {
 	add("enter_audio_rows_scrolled", G::TRANSITIONS, 119,
 	    Steps{}.turn(kY, 2).down(0, 2).pad(2, 2).up(0, 2).pad(1, 2).wait(400).tap(H::Session).wait(400));
 	add("session_and_back", G::TRANSITIONS, 55, Steps{}.tap(H::Session).wait(400).tap(H::Session).wait(400));
+	// The session's clip held into the arranger: its instance placed under the pad and held there, its release doing
+	// nothing more.
+	add("session_clip_held_to_arranger", G::TRANSITIONS, 55,
+	    Steps{}.tap(H::Session).wait(400).down(0, 1).tap(H::Session).wait(400).up(0, 1).wait(300));
 	add("clip_automation_and_back", G::TRANSITIONS, 57, Steps{}.tap(H::Clip).wait(300).tap(H::Session).wait(300));
 	out.back().scene_mask = borrowed_sidebar();
 	add("keyboard_performance_and_back", G::TRANSITIONS, 68,
@@ -1350,6 +1354,7 @@ describe arranger_differential("scenes/arranger: the live ArrangerView against i
 		    "enter_zoomed_in",
 		    "enter_audio_rows_scrolled",
 		    "session_and_back",
+		    "session_clip_held_to_arranger",
 		    "clip_automation_and_back",
 		    "keyboard_performance_and_back",
 		    "session_with_clip_held",

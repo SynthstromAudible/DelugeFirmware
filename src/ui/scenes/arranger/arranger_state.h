@@ -35,6 +35,7 @@ struct HeldInstance {
 	bool valid = true;          ///< where a drag left it may land
 	bool on_head = false;       ///< pressed on its head: a tap deletes
 	bool release_acts = true;   ///< the release may still delete or enter: nothing else has used the press
+	bool type_blinks = true;    ///< its track's type LED blinks: not for one handed over from the session
 };
 
 /// @brief A track's audition pad held.

@@ -11,6 +11,7 @@
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/widgets/core/led_frame.h"
+#include "ui/widgets/core/metrics.h"
 
 #include <algorithm>
 #include <limits>
@@ -41,6 +42,7 @@ void ArrangerScene::reset() {
 	held_track_.reset();
 	x_enc_mode_ = false;
 	blink_due_ms_.reset();
+	blink_clock_stale_ = false;
 }
 
 void ArrangerScene::refresh_rows() {
@@ -329,10 +331,13 @@ void ArrangerScene::take_held_instance(project::TrackId track, project::Instance
 	                              .valid_scroll = scroll + placed.later_by,
 	                              .valid = true,
 	                              .on_head = false,
-	                              .release_acts = false};
+	                              .release_acts = false,
+	                              .type_blinks = false};
 	// The rows as the arrangement's row scroll now puts them, the instance under the pressed row.
 	refresh_rows();
 	place_dragged();
+	// The scene's clock stood still while the session was the view: a blink it began runs from the next tick.
+	blink_clock_stale_ = blink_due_ms_.has_value();
 }
 
 std::optional<project::ClipAddress> ArrangerScene::clip_for_selection() const {
@@ -412,6 +417,9 @@ void ArrangerScene::tick_at(uint32_t now_ms, uint32_t /*dt_ms*/) {
 	    due && !launch_.arming_view() && static_cast<int32_t>(now_ms_ - *due) >= 0) {
 		launch_.end_arming_view();
 	}
+	if (std::exchange(blink_clock_stale_, false) && blink_due_ms_) {
+		blink_due_ms_ = now_ms_ + widgets::core::kFastFlashTime;
+	}
 	advance_blink(now_ms_);
 }
 
@@ -429,7 +437,7 @@ void ArrangerScene::leds(widgets::core::LedFrame& frame) {
 	// type LEDs are out and CROSS SCREEN shows the follow mode. A hold's name screen puts CROSS SCREEN, KEYBOARD and
 	// SCALE out, whatever the clip's own state.
 	std::optional<project::TrackId> held;
-	if (held_instance_) {
+	if (held_instance_ && held_instance_->type_blinks) {
 		held = held_instance_->track;
 	}
 	else if (held_track_) {

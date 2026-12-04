@@ -363,6 +363,7 @@ private:
 	bool cross_screen_toggles_ = false;    ///< CROSS SCREEN pressed, and no other button since: its release toggles
 	bool blink_lit_ = false;               ///< the invalid drag's ghost lit
 	std::optional<uint32_t> blink_due_ms_; ///< the drag's blink's next step, on its own clock
+	bool blink_clock_stale_ = false;       ///< the blink's step was set while the scene's clock stood still
 	bool scrolling_ = false; ///< a scroll's slide asked for or running: following is judged again at its end
 	widgets::grid::Slides slides_;
 	/// The tracks `tracks_now()` fetched, until a tick, an event or a change to the model drops them.
