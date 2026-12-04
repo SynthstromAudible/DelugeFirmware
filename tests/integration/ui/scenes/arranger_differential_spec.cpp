@@ -332,6 +332,9 @@ std::vector<LedgerCase> cases() {
 	    Steps{}.hold(H::XEnc).tap(H::Back).release(H::XEnc).tap(H::Back).hold(H::Shift).tap(H::Back).release(H::Shift));
 	add("time_edit_undo", G::TIME, 146,
 	    Steps{}.turn(kX, 2).hold(H::Shift).turn(kX, 1).release(H::Shift).turn(kX, -2).tap(H::Back));
+	// A time edit, a zoom out, then undo: the zoom slides back in.
+	add("zoom_undo", G::TIME, 146,
+	    Steps{}.hold(H::Shift).turn(kX, 1).release(H::Shift).hold(H::XEnc).turn(kX, -1).release(H::XEnc).tap(H::Back));
 
 	// Tracks: auditions, new tracks, type, preset, conversion, deletion, rename, moves.
 	for (uint8_t y = 0; y < 6; ++y) {
@@ -674,6 +677,7 @@ std::vector<LedgerCase> cases() {
 	fix("delete_time", {none_moved(3, 5, "last=0/-385/0")});
 	fix("delete_time_eats_tail", {none_moved(3, 4, "last=0/-385/0"), none_moved(4, 6, "last=0/-769/0")});
 	fix("time_edit_undo", {none_moved(3, 8, "last=0/383/0")});
+	fix("zoom_undo", {none_moved(2, 9, "last=0/383/0")});
 	fix("qa2_time_edit_none_stays_none", {none_moved(2, 4, "last=0/383/0")});
 	fix("qa2_time_edit_before_last_pos",
 	    {{.q = "QA2", .from = 5, .to = 7, .was = "last=0/3456/255", .now = "last=0/3072/255"}});
@@ -850,7 +854,11 @@ std::string playback_state() {
 ///        arrangement's scroll and zoom and the rows, an instance held, and the animation under way with its origin
 ///        row and column and its width (an audio clip's row too).
 std::string transition_state(const UI* scene_root) {
+	// On the scene's side legacy's view reads `L`: a way back that lands on it differs from legacy's.
 	const auto letter = [&](const UI* ui) {
+		if (scene_root != nullptr && ui == &arrangerView) {
+			return 'L';
+		}
 		return ui != nullptr && (ui == scene_root || (scene_root == nullptr && ui == &arrangerView))
 		           ? 'a'
 		           : deluge::ui::test::note_edit::ui_letter(ui);
@@ -949,6 +957,7 @@ constexpr std::array kPorted = std::to_array<std::string_view>({
     "clear_arrangement",
     "clear_undo_redo",
     "time_edit_undo",
+    "zoom_undo",
     "follow_toggle",
     "follow_used_up",
     "follow_play_stop",
@@ -978,6 +987,7 @@ constexpr std::array kPorted = std::to_array<std::string_view>({
     "session_with_white_held_grid",
     "session_with_empty_held",
     "play_from_held_pad",
+    "switch_to_arrangement",
 });
 
 /// @brief Whether the scene is checked on @p lc.
@@ -1362,6 +1372,7 @@ describe arranger_differential("scenes/arranger: the live ArrangerView against i
 		    "session_with_white_held_grid",
 		    "session_with_empty_held",
 		    "time_edit_undo",
+		    "zoom_undo",
 		});
 		ar::Rig rig;
 		ar::LegacySide legacy{rig};

@@ -40,6 +40,7 @@
 #include "playback/mode/arrangement.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/services/follow.h"
+#include "util/pattern_load_open.h"
 
 #include <algorithm>
 #include <utility>
@@ -139,15 +140,14 @@ Output* arrangerHeldRowOutput() {
 }
 
 std::optional<int32_t> arrangerPressedPos() {
-	const auto& persistent = currentSong->persistentView;
 	if (scene_hosts()) {
 		const std::optional<uint8_t> x = arranger_scene().pressed_x();
 		if (!x || arranger_scene().entering_clip()) {
 			return std::nullopt;
 		}
-		return persistent.xScroll[NAVIGATION_ARRANGEMENT]
-		       + static_cast<int32_t>(*x) * static_cast<int32_t>(persistent.xZoom[NAVIGATION_ARRANGEMENT]);
+		return arrangerColumnPos(*x);
 	}
+	const auto& persistent = currentSong->persistentView;
 	if (currentUIMode != UI_MODE_HOLDING_ARRANGEMENT_ROW) {
 		return std::nullopt;
 	}
@@ -162,16 +162,22 @@ int32_t arrangerLastInteractedArrangementPos() {
 	return arrangerView.lastInteractedArrangementPos;
 }
 
+int32_t arrangerColumnPos(int32_t column) {
+	const auto& persistent = currentSong->persistentView;
+	return persistent.xScroll[NAVIGATION_ARRANGEMENT]
+	       + column * static_cast<int32_t>(persistent.xZoom[NAVIGATION_ARRANGEMENT]);
+}
+
 uint32_t arrangerMaxLength() {
 	return static_cast<uint32_t>(deluge::gui::shell_host::arrangement_rows().length());
 }
 
-void arrangerReassessFollow(int32_t pos) {
+void arrangerReassessFollow(std::optional<int32_t> pos) {
 	// The follow is the arrangement's own, shared by whichever view hosts the arranger.
 	const bool on = currentSong->persistentView.arrangerAutoScrollModeActive;
 	std::optional<int32_t> at;
 	if (on && arrangement.hasPlaybackActive()) {
-		at = pos == -1 ? arrangement.getLivePos() : pos;
+		at = pos.value_or(arrangement.getLivePos());
 	}
 	deluge::gui::shared_arrangement_follow().reassess(on, at, deluge::gui::shell_host::arrangement_rows().navigation());
 }
@@ -284,7 +290,8 @@ void arrangerInitiateXZoom(int32_t zoom_magnitude, int32_t scroll, uint32_t zoom
 		arrangerView.initiateXZoom(zoom_magnitude, scroll, zoom_before);
 		return;
 	}
-	arranger_scene().slide_zoom_to(scroll, zoom_before);
+	// Not under the pattern browser, which draws over the pads.
+	arranger_scene().slide_zoom_to(scroll, zoom_before, !deluge::gui::ui::patternLoadOpen());
 }
 
 void arrangerHoldFromSession(Output& output, deluge::project::InstanceId instance, int32_t length, int32_t later_by,

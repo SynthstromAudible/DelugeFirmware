@@ -118,9 +118,9 @@ public:
 	/// @brief The arrangement slid to @p x_scroll (undo's scroll), when it moves by more than a square.
 	/// @return Whether it slides; otherwise nothing changed.
 	bool slide_scroll_to(int32_t x_scroll);
-	/// @brief The arrangement's zoom, already changed from @p zoom_before, slid with the scroll set to @p x_scroll
-	///        (undo's zoom).
-	void slide_zoom_to(int32_t x_scroll, uint32_t zoom_before);
+	/// @brief The arrangement's scroll set to @p x_scroll, its zoom already changed from @p zoom_before (undo's zoom),
+	///        and the change slid when @p slide.
+	void slide_zoom_to(int32_t x_scroll, uint32_t zoom_before, bool slide);
 	/// @brief The arranger's pads as the scene draws them now, main and sidebar, for a transition into a clip.
 	[[nodiscard]] gfx::grid::PadGrid transition_pads();
 	/// @brief Whether the held instance's tap has asked for its clip's view, which has not opened yet: its screen and

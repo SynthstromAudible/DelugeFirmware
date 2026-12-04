@@ -13,6 +13,7 @@
 #include "gui/ui/load/preset_acquirer.h"
 #include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/shell_runtime.h"
+#include "gui/views/arranger_root.h"
 #include "gui/views/session_root.h"
 #include "gui/views/view.h"
 #include "hid/buttons.h"
@@ -432,9 +433,7 @@ std::expected<ArrangementPlacement, EditRefusal> insert_into_arrangement(Clip& c
 	shell_host::set_arrangement_navigation(currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT],
 	                                       currentSong->persistentView.xZoom[NAVIGATION_ARRANGEMENT], row_scroll);
 
-	const int32_t pressed_pos =
-	    currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT]
-	    + pressed_x * static_cast<int32_t>(currentSong->persistentView.xZoom[NAVIGATION_ARRANGEMENT]);
+	const int32_t pressed_pos = arrangerColumnPos(pressed_x);
 	const int32_t length = clip.loopLength();
 	const int32_t zoom = currentSong->persistentView.xZoom[NAVIGATION_ARRANGEMENT];
 	int32_t start = pressed_pos;

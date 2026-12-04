@@ -62,11 +62,13 @@ void arrangerHostOn(RootUI* view);
 [[nodiscard]] std::optional<int32_t> arrangerPressedPos();
 /// @brief Where a held instance's playback starts: the last main pad pressed's column start, -1 before any.
 [[nodiscard]] int32_t arrangerLastInteractedArrangementPos();
+/// @brief Where arrangement column @p column starts, in ticks, at the arrangement's scroll and zoom.
+[[nodiscard]] int32_t arrangerColumnPos(int32_t column);
 /// @brief The arrangement's length, in ticks: the furthest end of any track's instances.
 [[nodiscard]] uint32_t arrangerMaxLength();
 
-/// @brief Whether the screen follows the play cursor, judged again at @p pos (-1: the arrangement's live position).
-void arrangerReassessFollow(int32_t pos = -1);
+/// @brief Whether the screen follows the play cursor, judged again at @p pos (none: the arrangement's live position).
+void arrangerReassessFollow(std::optional<int32_t> pos = std::nullopt);
 /// @brief The held instance's release does nothing more: playback moved under it.
 void arrangerKeepPressFromActing();
 /// @brief The tick squares sent again at the next frame.

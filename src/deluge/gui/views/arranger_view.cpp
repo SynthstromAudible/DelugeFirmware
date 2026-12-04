@@ -1907,12 +1907,7 @@ ActionResult ArrangerView::horizontalScrollOneSquare(int32_t direction) {
 
 // No need to check whether playback active before calling - we check for that here.
 void ArrangerView::reassessWhetherDoingAutoScroll(int32_t pos) {
-	const bool mode_on = currentSong->persistentView.arrangerAutoScrollModeActive;
-	std::optional<int32_t> at;
-	if (mode_on && arrangement.hasPlaybackActive()) {
-		at = pos == -1 ? arrangement.getLivePos() : pos;
-	}
-	follow().reassess(mode_on, at, deluge::gui::shell_host::arrangement_rows().navigation());
+	arrangerReassessFollow(pos == -1 ? std::nullopt : std::optional{pos});
 }
 
 ActionResult ArrangerView::verticalScrollOneSquare(int32_t direction) {

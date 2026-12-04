@@ -277,7 +277,8 @@ views::oled::SessionMain ArrangerScene::present_oled() {
 	const bind::SessionScreen screen = f->screen();
 	// A session launch's countdown, while the arrangement waits to take over: the repeats left with a hold up.
 	if (const std::optional<int32_t> remaining = f->launch_countdown(); remaining) {
-		if (mode() != Mode::NONE) {
+		// X held counts as a mode: any mode shows the loops left.
+		if (mode() != Mode::NONE || x_enc_mode_) {
 			info_text_ = "Loops remaining: " + number_text(screen.repeats_til_launch);
 			return views::oled::SessionNotice{.text = info_text_};
 		}

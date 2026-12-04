@@ -337,7 +337,7 @@ bool ArrangerScene::slide_scroll_to(int32_t x_scroll) {
 	return true;
 }
 
-void ArrangerScene::slide_zoom_to(int32_t x_scroll, uint32_t zoom_before) {
+void ArrangerScene::slide_zoom_to(int32_t x_scroll, uint32_t zoom_before, bool slide) {
 	const bind::ArrangementRows* const r = rows_port();
 	if (r == nullptr || ports_->arrangement_scroll == nullptr) {
 		return;
@@ -346,7 +346,7 @@ void ArrangerScene::slide_zoom_to(int32_t x_scroll, uint32_t zoom_before) {
 	bind::ArrangementNavigation after = before;
 	after.x_scroll = x_scroll;
 	ports_->arrangement_scroll->set_navigation(after);
-	if (after.x_zoom == zoom_before) {
+	if (!slide || after.x_zoom == zoom_before) {
 		return;
 	}
 	// The pin square, where the two views line up through the slide (16.16).
