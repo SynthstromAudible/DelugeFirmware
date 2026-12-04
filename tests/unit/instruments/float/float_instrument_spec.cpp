@@ -955,6 +955,41 @@ describe float_instrument("the float instrument", ${
 		expect(peak(r.left, 20 * kBlock, 24 * kBlock) / peak(r.left, 5 * kBlock, 9 * kBlock)).to_be_within(0.1f).of(0.5f);
 	});
 
+	it("runs four notes in one bank as each note alone, lane by lane", _ {
+		namespace mf = deluge::synth::matrix_float;
+		// Per-note modulation that differs by lane: velocity and a part LFO onto the cutoff, ENV 2 onto the gain
+		const auto st = with_cables({{.source = mf::Source::VELOCITY, .target = static_cast<uint16_t>(WarpParam::CUTOFF), .slot = 1},
+		                             {.source = mf::Source::LFO_2, .target = static_cast<uint16_t>(WarpParam::CUTOFF), .slot = 2},
+		                             {.source = mf::Source::ENV_2, .target = static_cast<uint16_t>(kGainParam), .slot = 3}});
+		const auto setup = [](Script& s) {
+			s[0] = {param(WarpParam::CUTOFF, 600.f), own(kDepthParam + 1, 0.3f), own(kDepthParam + 2, 0.2f),
+			        own(kDepthParam + 3, 1.f), own(kEnvParam + 5, 0.01f), own(kEnvParam + 8, 0.4f)};
+		};
+		const std::array<float, 4> velocities{0.3f, 0.55f, 0.8f, 1.f};
+		Script together;
+		setup(together);
+		for (std::size_t k = 0; k < 4; ++k) {
+			together[0].push_back(note_on(0, static_cast<plugin::NoteId>(k + 1), static_cast<int16_t>(60 + (3 * k)), velocities[k]));
+		}
+		together[20] = {note_off(0, 2)};
+		const Run all = both(st, together, 40);
+		std::vector<float> sum(all.left.size(), 0.f);
+		for (std::size_t k = 0; k < 4; ++k) {
+			Script alone;
+			setup(alone);
+			alone[0].push_back(note_on(0, static_cast<plugin::NoteId>(k + 1), static_cast<int16_t>(60 + (3 * k)), velocities[k]));
+			if (k == 1) {
+				alone[20] = {note_off(0, 2)};
+			}
+			const Run one = both(st, alone, 40);
+			for (std::size_t i = 0; i < sum.size(); ++i) {
+				sum[i] += one.left[i];
+			}
+		}
+		expect(all.paths_differ).to_equal(std::size_t{0});
+		expect(relative_gap(all.left, sum, sum.size())).to_be_less_than(1e-5f);
+	});
+
 	it("keeps a layer LFO running through a new state that keeps its pool", _ {
 		namespace mf = deluge::synth::matrix_float;
 		const auto st = with_cables({{.source = mf::Source::LFO_1, .target = static_cast<uint16_t>(WarpParam::CUTOFF), .slot = 1}});
@@ -1041,12 +1076,15 @@ describe float_instrument("the float instrument", ${
 		const auto transpose_of = [&](float macro, uint32_t unison_part, uint32_t unison_count) {
 			values.own[0][18] = macro;
 			const auto pass = run.layer_pass(kBlock, values, 0, rc, {}, 0);
-			SlotMod slot;
-			run.part_pass(pass, 1, PartInput{.on = {.velocity = 1.f, .unison_part = unison_part, .unison_count = unison_count}},
-			              slot, kBlock, rc, {});
+			PartModT<float> state{};
+			std::array<float, deluge::synth::matrix_float::kMaxDestinations> modulated{};
+			const std::array<LaneInput, 1> lanes{{{.input = {.on = {.velocity = 1.f, .unison_part = unison_part,
+			                                                        .unison_count = unison_count}},
+			                                       .voice = 1}}};
+			run.part_pass(pass, std::span<const LaneInput, 1>{lanes}, state, kBlock, rc, {}, modulated);
 			for (std::size_t d = 0; d < run.row_count; ++d) {
 				if (run.program.dests[d].id == transpose) {
-					return slot.values[d];
+					return modulated[d];
 				}
 			}
 			return -999.f;
