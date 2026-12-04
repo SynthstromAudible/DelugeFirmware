@@ -85,6 +85,26 @@ using deluge::ui::scenes::arranger::arranger_scene;
 ///        shares in `main`): a change past half a beat a minute redraws it.
 float shown_tempo = 0;
 
+/// @brief While the fade into the arranger runs (an implode has ended), the arranger's pads as the scene draws them
+///        into the transition store's fade-to rows: what the fade ends on.
+void pads_into_fade_store() {
+	if (currentUIMode != UI_MODE_ANIMATION_FADE) {
+		return;
+	}
+	const deluge::ui::gfx::grid::PadGrid pads = arranger_scene().transition_pads();
+	for (int32_t y = 0; y < kDisplayHeight; ++y) {
+		RGB* const row = PadLEDs::imageStore[kDisplayHeight + y];
+		uint8_t* const occupancy = PadLEDs::occupancyMaskStore[kDisplayHeight + y];
+		for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; ++x) {
+			row[x] = pads.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
+		}
+		for (int32_t x = 0; x < kDisplayWidth; ++x) {
+			occupancy[x] = row[x] != RGB{} ? 64 : 0;
+		}
+		PadLEDs::refreshSidebarOccupancy(row, occupancy);
+	}
+}
+
 /// @brief The root view's half of its focus coming back, on the shared `View` and the LEDs: the
 ///        automation view's arranger context over, the knobs on the song unless an instance is held (a track's
 ///        audition leaves them on the song too), the LEDs a clip's view lit put out, the song played from the
@@ -99,7 +119,7 @@ void focus_regained() {
 	indicator_leds::setLedState(IndicatorLED::SCALE_MODE, false);
 	indicator_leds::setLedState(IndicatorLED::KEYBOARD, false);
 	currentSong->persistentView.lastClipInstanceEnteredStartPos = 0;
-	arrangerPadsIntoFadeStore();
+	pads_into_fade_store();
 }
 
 /// @brief The scene's tick squares sent beside the frame, after the follow's step when @p follow: only while the pad
@@ -614,22 +634,4 @@ bool arrangerTransitionToArrangementEditor() {
 	deluge::gui::shared_arrangement_follow().stop(); // judged again where the screen lands
 	iterateAndCallSpecificDeviceHook(MIDICableUSBHosted::Hook::HOOK_ON_TRANSITION_TO_ARRANGER_VIEW);
 	return true;
-}
-
-void arrangerPadsIntoFadeStore() {
-	if (currentUIMode != UI_MODE_ANIMATION_FADE) {
-		return;
-	}
-	const deluge::ui::gfx::grid::PadGrid pads = arranger_scene().transition_pads();
-	for (int32_t y = 0; y < kDisplayHeight; ++y) {
-		RGB* const row = PadLEDs::imageStore[kDisplayHeight + y];
-		uint8_t* const occupancy = PadLEDs::occupancyMaskStore[kDisplayHeight + y];
-		for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; ++x) {
-			row[x] = pads.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
-		}
-		for (int32_t x = 0; x < kDisplayWidth; ++x) {
-			occupancy[x] = row[x] != RGB{} ? 64 : 0;
-		}
-		PadLEDs::refreshSidebarOccupancy(row, occupancy);
-	}
 }

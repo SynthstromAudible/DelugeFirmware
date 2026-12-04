@@ -135,8 +135,4 @@ bool arrangerTransitionToClip(Clip* clip, uint8_t x, uint8_t y, int32_t instance
 ///        rows scrolled to show the instance's track (an audio clip with no sample goes straight back).
 /// @return Whether the way back began: false when the instance is gone or holds another clip.
 bool arrangerTransitionToArrangementEditor();
-/// @brief While the fade into the arranger runs (an implode has ended), the arranger's pads as the scene draws them
-///        into the transition store's fade-to rows: what the fade ends on. The arranger's root view runs it as it
-///        opens.
-void arrangerPadsIntoFadeStore();
 /// @}
