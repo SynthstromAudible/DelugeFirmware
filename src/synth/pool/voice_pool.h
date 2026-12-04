@@ -105,7 +105,14 @@ struct GainRamp {
 	}
 };
 
-template <class Chain, std::size_t kMaxBlock = 128>
+/// @brief No per-lane state of the pool's owner: what a pool holds beside its stages when its owner keeps none.
+template <class V>
+struct NoPartState {
+	// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name set_lane requires.
+	static constexpr auto fields = std::tuple{};
+};
+
+template <class Chain, std::size_t kMaxBlock = 128, template <class> class PartStateT = NoPartState>
 class VoicePool;
 
 /// @brief A float sound's voice parts: one mono lane each, in Poly4 banks plus one remainder bank.
@@ -127,14 +134,24 @@ class VoicePool;
 /// point into its storage.
 /// @tparam Stages The chain, first stage the generator.
 /// @tparam kMaxBlock The longest block, in samples.
-template <pool_stage... Stages, std::size_t kMaxBlock>
-class VoicePool<std::tuple<Stages...>, kMaxBlock> {
+/// @tparam PartStateT The owner's own state of a part, over V (its members V, U32Of<V>, arrays of them or structs with
+/// `fields`, and its own `fields`): packed in each bank beside the stages' states and moved with its part wherever the
+/// pool moves it; a new part's starts value-initialised.
+template <pool_stage... Stages, std::size_t kMaxBlock, template <class> class PartStateT>
+// NOLINTNEXTLINE(bugprone-tagged-union-member-count): scratch_ is no tagged union: the bank it copies names its member
+class VoicePool<std::tuple<Stages...>, kMaxBlock, PartStateT> {
 public:
 	using VoiceId = uint32_t;                                                 ///< A note's voice.
 	using Shared = std::tuple<typename Stages::Shared...>;                    ///< The sound's code paths, per stage.
 	using Settings = std::tuple<settings_t<Stages>...>;                       ///< What a part takes at its start.
 	using Blocks = std::tuple<typename Stages::template BlockT<dsp::f32>...>; ///< One part's block controls.
-	using Chain = std::tuple<Stages...>;                                      ///< The stages, in order.
+	/// @brief A bank's block controls, over V.
+	template <class V>
+	using BlocksT = std::tuple<typename Stages::template BlockT<V>...>;
+	/// @brief The owner's state of a bank's parts, over V.
+	template <class V>
+	using PartState = PartStateT<V>;
+	using Chain = std::tuple<Stages...>; ///< The stages, in order.
 
 	/// @brief The first stage of the steppable tail: every stage from it on steps, and a bank runs them fused, one
 	/// sample at a time; the stages before it render a whole block each. sizeof...(Stages) when the last stage does
@@ -311,7 +328,7 @@ public:
 			render_live_bank(bank, n, controls, [&](auto& b) { return stereo_sink(b, n, gain, left, right); });
 		});
 		run_entries(n, controls, [&](const Part& part) {
-			const StereoGain g = gain(part);
+			const StereoGain g = lane_gains(entry_, gain)[0];
 			return ToStereo<dsp::f32>{.left_gain = g.left,
 			                          .right_gain = g.right,
 			                          .left = left.data() + part.entry,
@@ -475,7 +492,8 @@ private:
 		GainRamp ramp{};
 		dsp::f32 gain_left = 0.f; ///< Last block's mix gains (render_into), which the next block glides from.
 		dsp::f32 gain_right = 0.f;
-		dsp::f32 gain_known = 0.f; ///< 1 once a block has mixed it: its first takes its gains at once.
+		dsp::f32 gain_known = 0.f;         ///< 1 once a block has mixed it: its first takes its gains at once.
+		PartStateT<dsp::f32> part_state{}; ///< The owner's state of the part.
 	};
 
 	/// A bank of kLanes lanes over V.
@@ -491,6 +509,7 @@ private:
 		V gain_left{0.f}; ///< Each lane's last mix gains, and whether it has any.
 		V gain_right{0.f};
 		V gain_known{0.f};
+		PartStateT<V> part_state{};         ///< The owner's state of each lane's part.
 		std::array<int16_t, kLanes> part{}; ///< The slot in each lane, or kEmpty.
 		bool ramping = false;               ///< Whether a lane may be ramping: its block leaves through the ramps.
 	};
@@ -607,6 +626,7 @@ private:
 		put(bank.gain_left, lane, from.gain_left);
 		put(bank.gain_right, lane, from.gain_right);
 		put(bank.gain_known, lane, from.gain_known);
+		put(bank.part_state, lane, from.part_state);
 	}
 	template <class B>
 	[[nodiscard]] static Lane read_lane(const B& bank, std::size_t lane) {
@@ -626,6 +646,7 @@ private:
 		to.gain_left = take<dsp::f32>(bank.gain_left, lane);
 		to.gain_right = take<dsp::f32>(bank.gain_right, lane);
 		to.gain_known = take<dsp::f32>(bank.gain_known, lane);
+		to.part_state = take<PartStateT<dsp::f32>>(bank.part_state, lane);
 		return to;
 	}
 
@@ -978,12 +999,82 @@ private:
 	/// Each part in @p bank gets its block controls (a part running ahead gets its own there).
 	template <class B, class Controls>
 	void write_controls(B& bank, const Controls& controls) {
-		for (std::size_t k = 0; k < bank.part.size(); ++k) {
-			if (bank.part[k] == kEmpty) {
-				continue;
+		using V = std::remove_cvref_t<decltype(bank.buffer[0])>;
+		constexpr std::size_t kLanes = std::tuple_size_v<decltype(bank.part)>;
+		if constexpr (std::invocable<const Controls&, const std::array<const Part*, kLanes>&, BlocksT<V>&,
+		                             PartStateT<V>&, std::span<PartSettings, kLanes>>) {
+			// The whole bank at once: its parts (null for an empty lane, whose blocks stay at their defaults)
+			std::array<const Part*, kLanes> parts{};
+			for (std::size_t k = 0; k < kLanes; ++k) {
+				parts[k] = bank.part[k] == kEmpty ? nullptr : &parts_[bank.part[k]];
+				if (parts[k] == nullptr) {
+					[&]<std::size_t... I>(std::index_sequence<I...>) {
+						(put(std::get<I>(bank.block), k, typename Stages::template BlockT<dsp::f32>{}), ...);
+					}(std::index_sequence_for<Stages...>{});
+				}
 			}
-			take_controls(bank, k, std::as_const(parts_[bank.part[k]]), controls);
+			const std::span<PartSettings, kLanes> settings{bank_settings_.data(), kLanes};
+			for (PartSettings& s : settings) {
+				s.changed = false;
+				s.release = false;
+			}
+			controls(std::as_const(parts), bank.block, bank.part_state, settings);
+			for (std::size_t k = 0; k < kLanes; ++k) {
+				if (parts[k] != nullptr && settings[k].changed) {
+					take_settings(bank, k, *parts[k], settings[k]);
+				}
+			}
 		}
+		else {
+			for (std::size_t k = 0; k < kLanes; ++k) {
+				if (bank.part[k] != kEmpty) {
+					take_controls(bank, k, std::as_const(parts_[bank.part[k]]), controls);
+				}
+			}
+		}
+	}
+
+	/// Lane @p k of @p bank, @p part 's, takes the settings @p mine hands it (and is released again when it asks).
+	template <class B>
+	void take_settings(B& bank, std::size_t k, const Part& part, const PartSettings& mine) {
+		Lane lane = read_lane(bank, k);
+		[&]<std::size_t... I>(std::index_sequence<I...>) {
+			(
+			    [&] {
+				    if constexpr (has_settings<Stages>) {
+					    std::get<I>(lane.coefficients) =
+					        coefficients_for<Stages>(std::get<I>(shared_), std::get<I>(mine.settings), part.on);
+				    }
+			    }(),
+			    ...);
+		}(std::index_sequence_for<Stages...>{});
+		if (mine.release) {
+			release_hooks(lane, 0);
+		}
+		write_lane(bank, k, lane);
+	}
+
+	/// Each lane's mix gains for @p bank, from a gain callable that takes a part or a whole bank.
+	template <class B, class Gain>
+	[[nodiscard]] auto lane_gains(const B& bank, const Gain& gain) const {
+		using V = std::remove_cvref_t<decltype(bank.buffer[0])>;
+		constexpr std::size_t kLanes = std::tuple_size_v<decltype(bank.part)>;
+		std::array<StereoGain, kLanes> out{};
+		if constexpr (std::invocable<const Gain&, const std::array<const Part*, kLanes>&, const PartStateT<V>&>) {
+			std::array<const Part*, kLanes> parts{};
+			for (std::size_t k = 0; k < kLanes; ++k) {
+				parts[k] = bank.part[k] == kEmpty ? nullptr : &parts_[bank.part[k]];
+			}
+			out = gain(std::as_const(parts), bank.part_state);
+		}
+		else {
+			for (std::size_t k = 0; k < kLanes; ++k) {
+				if (bank.part[k] != kEmpty) {
+					out[k] = gain(std::as_const(parts_[bank.part[k]]));
+				}
+			}
+		}
+		return out;
 	}
 
 	/// Lane @p k of @p bank, @p part 's, takes its block controls, and its own settings when the controls hand some.
@@ -991,26 +1082,12 @@ private:
 	void take_controls(B& bank, std::size_t k, const Part& part, const Controls& controls) {
 		Blocks blocks{};
 		if constexpr (std::invocable<const Controls&, const Part&, Blocks&, PartSettings&>) {
-			PartSettings& mine = part_settings_;
+			PartSettings& mine = bank_settings_[0];
 			mine.changed = false;
 			mine.release = false;
 			controls(part, blocks, mine);
 			if (mine.changed) {
-				Lane lane = read_lane(bank, k);
-				[&]<std::size_t... I>(std::index_sequence<I...>) {
-					(
-					    [&] {
-						    if constexpr (has_settings<Stages>) {
-							    std::get<I>(lane.coefficients) =
-							        coefficients_for<Stages>(std::get<I>(shared_), std::get<I>(mine.settings), part.on);
-						    }
-					    }(),
-					    ...);
-				}(std::index_sequence_for<Stages...>{});
-				if (mine.release) {
-					release_hooks(lane, 0);
-				}
-				write_lane(bank, k, lane);
+				take_settings(bank, k, part, mine);
 			}
 		}
 		else {
@@ -1135,10 +1212,10 @@ private:
 		using V = std::remove_cvref_t<decltype(bank.buffer[0])>;
 		ToStereo<V> sink{.left = left.data(), .right = right.data()};
 		const auto samples = static_cast<dsp::f32>(n);
+		const auto gains = lane_gains(bank, gain);
 		for (std::size_t k = 0; k < bank.part.size(); ++k) {
 			const bool empty = bank.part[k] == kEmpty;
-			const StereoGain g =
-			    empty ? StereoGain{.left = 0.f, .right = 0.f} : gain(std::as_const(parts_[bank.part[k]]));
+			const StereoGain g = empty ? StereoGain{.left = 0.f, .right = 0.f} : gains[k];
 			const bool known = take<dsp::f32>(bank.gain_known, k) > 0.f && !empty;
 			const dsp::f32 from_left = known ? take<dsp::f32>(bank.gain_left, k) : g.left;
 			const dsp::f32 from_right = known ? take<dsp::f32>(bank.gain_right, k) : g.right;
@@ -1304,8 +1381,8 @@ private:
 			}
 			entry_.ramping = false;
 			write_lane(entry_, 0, pending_[s]);
-			take_controls(entry_, 0, std::as_const(part), controls);
 			entry_.part[0] = static_cast<int16_t>(s);
+			write_controls(entry_, controls);
 			const auto sink = sink_for(std::as_const(part));
 			render_bank(entry_, n - part.entry, sink, shared_);
 			entry_.part[0] = kEmpty;
@@ -1510,7 +1587,8 @@ private:
 	bool crossfading_ = false;  ///< A part crosses over this block.
 	bool releases_due_ = false; ///< A part's release_due is set.
 	Settings settings_{};
-	PartSettings part_settings_{}; ///< The controls' scratch for a part's own settings: no copy a block.
+	/// The controls' scratch for parts' own settings, a lane's each: no copy a block.
+	std::array<PartSettings, 4> bank_settings_{};
 	std::span<Part> parts_;
 	std::span<bool> live_;
 	std::span<Lane> pending_; ///< An admitted part's started lane until layout places it.

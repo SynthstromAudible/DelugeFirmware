@@ -28,6 +28,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
 #include <cppspec.hpp>
 #include <cstddef>
@@ -62,6 +63,73 @@ void fake_controls(const Pool::Part& part, Pool::Blocks& blocks) {
 
 /// The fake chain's sound.
 const Pool::Shared kShared{pool_fake::Ramp::Shared{.scale = 0.5f}, pool_fake::Gate::Shared{.release_samples = 40.f}};
+
+/// An owner's state of a part for the lanes-are-parts specs: the voice of the part it was last given, and its blocks.
+template <class V>
+struct Tag {
+	V owner{};
+	V blocks{};
+	// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name set_lane requires.
+	static constexpr auto fields = std::tuple{&Tag::owner, &Tag::blocks};
+};
+using TaggedPool = OwnedPool<pool_fake::Chain, 16, 32, Tag>;
+using TaggedVoices = VoicePool<pool_fake::Chain, 32, Tag>;
+
+[[nodiscard]] f32 lane_value(f32 v, std::size_t /*k*/) {
+	return v;
+}
+template <std::size_t N>
+[[nodiscard]] f32 lane_value(const deluge::dsp::Pack<f32, N>& v, std::size_t k) {
+	return v.get(k);
+}
+void set_lane_value(f32& v, std::size_t /*k*/, f32 x) {
+	v = x;
+}
+template <std::size_t N>
+void set_lane_value(deluge::dsp::Pack<f32, N>& v, std::size_t k, f32 x) {
+	v.set(k, x);
+}
+
+/// The lanes-are-parts script: notes on, fades and an offset note across 40 blocks, through Mono, Poly4, Poly2 and
+/// Poly4 + Mono banks and a part running ahead. Each block @p each runs it, then @p render renders it.
+template <class Pool, class Render>
+void relay_script(Pool& pool, const Render& render) {
+	std::array<uint32_t, 8> v{};
+	for (std::size_t b = 0; b < 40; ++b) {
+		switch (b) {
+		case 0:
+			v[0] = pool.note_on({.note = 60.f}, 1);
+			break;
+		case 5:
+			for (std::size_t k = 1; k < 4; ++k) {
+				v[k] = pool.note_on({.note = 60.f + static_cast<f32>(k)}, static_cast<uint32_t>(k + 1));
+			}
+			break;
+		case 10:
+			pool.fade(v[1]);
+			pool.fade(v[2]);
+			break;
+		case 15:
+			for (std::size_t k = 4; k < 7; ++k) {
+				v[k] = pool.note_on({.note = 60.f + static_cast<f32>(k)}, static_cast<uint32_t>(k + 1));
+			}
+			break;
+		case 20:
+			v[7] = pool.note_on({.note = 70.f, .offset = 17}, 9);
+			break;
+		case 25:
+			for (std::size_t k = 0; k < 7; ++k) {
+				if (k != 5) {
+					pool.fade(v[k]);
+				}
+			}
+			break;
+		default:
+			break;
+		}
+		render(b);
+	}
+}
 
 /// The shared harness on the fake chain.
 struct Harness : pool_harness::Harness<Pool, kBlock> {
@@ -218,6 +286,86 @@ Mixed mixed(std::size_t parts, const typename P::Shared& shared = kShared) {
 
 // clang-format off
 describe voice_pool_spec_body("float voice pool", ${
+	it("moves a part's own state with it through every re-lay, admission and a part running ahead", _ {
+		TaggedPool pool;
+		pool.set_shared(kShared);
+		std::size_t lost = 0;
+		std::size_t calls = 0;
+		const auto controls = [&](const auto& parts, auto& blocks, auto& state, auto /*settings*/) {
+			++calls;
+			for (std::size_t k = 0; k < parts.size(); ++k) {
+				if (parts[k] == nullptr) {
+					continue;
+				}
+				const auto voice = static_cast<f32>(parts[k]->voice);
+				const f32 owner = lane_value(state.owner, k);
+				const f32 seen = lane_value(state.blocks, k);
+				lost += (seen > 0.f && owner != voice) || (seen == 0.f && owner != 0.f) ? 1 : 0;
+				set_lane_value(state.owner, k, voice);
+				set_lane_value(state.blocks, k, seen + 1.f);
+				set_lane_value(std::get<0>(blocks).step, k, parts[k]->on.note * 0.001f);
+				set_lane_value(std::get<1>(blocks).gain, k, 1.f);
+			}
+		};
+		std::array<f32, 32> left{};
+		std::array<f32, 32> right{};
+		relay_script(pool, [&](std::size_t) {
+			pool.render_into(kBlock, controls, [](const TaggedVoices::Part&) { return StereoGain{.left = 1.f, .right = 1.f}; },
+			                 left, right);
+		});
+		expect(calls).to_be_greater_than(std::size_t{40});
+		expect(lost).to_equal(std::size_t{0});
+	});
+
+	it("renders a bank-form controls and gain exactly as the per-part forms", _ {
+		TaggedPool bank_pool;
+		TaggedPool part_pool;
+		bank_pool.set_shared(kShared);
+		part_pool.set_shared(kShared);
+		const auto bank_controls = [](const auto& parts, auto& blocks, auto& /*state*/, auto /*settings*/) {
+			for (std::size_t k = 0; k < parts.size(); ++k) {
+				if (parts[k] != nullptr) {
+					set_lane_value(std::get<0>(blocks).step, k, parts[k]->on.note * 0.001f);
+					set_lane_value(std::get<1>(blocks).gain, k, 1.f + (static_cast<f32>(parts[k]->on.unison_part) * 0.25f));
+				}
+			}
+		};
+		const auto part_controls = [](const TaggedVoices::Part& part, TaggedVoices::Blocks& blocks) {
+			std::get<0>(blocks).step = part.on.note * 0.001f;
+			std::get<1>(blocks).gain = 1.f + (static_cast<f32>(part.on.unison_part) * 0.25f);
+		};
+		const auto gain_of = [](const TaggedVoices::Part& part) {
+			return StereoGain{.left = 0.5f + (part.on.note * 0.001f), .right = 0.7f};
+		};
+		const auto bank_gain = [&](const auto& parts, const auto& /*state*/) {
+			std::array<StereoGain, std::tuple_size_v<std::remove_cvref_t<decltype(parts)>>> out{};
+			for (std::size_t k = 0; k < parts.size(); ++k) {
+				if (parts[k] != nullptr) {
+					out[k] = gain_of(*parts[k]);
+				}
+			}
+			return out;
+		};
+		std::vector<f32> a(40 * kBlock * 2);
+		std::vector<f32> b(40 * kBlock * 2);
+		relay_script(bank_pool, [&](std::size_t blk) {
+			bank_pool.render_into(kBlock, bank_controls, bank_gain, std::span{a}.subspan(blk * kBlock * 2, kBlock),
+			                      std::span{a}.subspan((blk * kBlock * 2) + kBlock, kBlock));
+		});
+		relay_script(part_pool, [&](std::size_t blk) {
+			part_pool.render_into(kBlock, part_controls, gain_of, std::span{b}.subspan(blk * kBlock * 2, kBlock),
+			                      std::span{b}.subspan((blk * kBlock * 2) + kBlock, kBlock));
+		});
+		std::size_t differ = 0;
+		f32 top = 0.f;
+		for (std::size_t i = 0; i < a.size(); ++i) {
+			differ += std::bit_cast<uint32_t>(a[i]) != std::bit_cast<uint32_t>(b[i]) ? 1 : 0;
+			top = std::max(top, std::abs(a[i]));
+		}
+		expect(differ).to_equal(std::size_t{0});
+		expect(top).to_be_greater_than(0.f);
+	});
+
 	deluge::dsp::fp::FlushToZero ftz;
 	context("the fake chain", _ {
 		it("ramps, gates on velocity and releases to silence", _ {

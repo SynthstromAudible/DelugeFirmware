@@ -36,17 +36,17 @@ struct PoolStorage {
 } // namespace detail
 
 /// @brief A VoicePool of kPolyphony over its own storage.
-template <class Chain, std::size_t kPolyphony, std::size_t kMaxBlock = 128>
-class OwnedPool : private detail::PoolStorage<VoicePool<Chain, kMaxBlock>::storage_bytes(kPolyphony),
-                                              VoicePool<Chain, kMaxBlock>::kStorageAlign>,
-                  public VoicePool<Chain, kMaxBlock> {
-	using Storage = detail::PoolStorage<VoicePool<Chain, kMaxBlock>::storage_bytes(kPolyphony),
-	                                    VoicePool<Chain, kMaxBlock>::kStorageAlign>;
+template <class Chain, std::size_t kPolyphony, std::size_t kMaxBlock = 128,
+          template <class> class PartStateT = NoPartState>
+class OwnedPool : private detail::PoolStorage<VoicePool<Chain, kMaxBlock, PartStateT>::storage_bytes(kPolyphony),
+                                              VoicePool<Chain, kMaxBlock, PartStateT>::kStorageAlign>,
+                  public VoicePool<Chain, kMaxBlock, PartStateT> {
+	using Pool = VoicePool<Chain, kMaxBlock, PartStateT>;
+	using Storage = detail::PoolStorage<Pool::storage_bytes(kPolyphony), Pool::kStorageAlign>;
 
 public:
 	/// @brief An empty pool; @p costs are its chain's cycles per sample per bank width.
-	explicit OwnedPool(CostTable costs = {})
-	    : VoicePool<Chain, kMaxBlock>{std::span<std::byte>{Storage::pool_storage}, kPolyphony, costs} {}
+	explicit OwnedPool(CostTable costs = {}) : Pool{std::span<std::byte>{Storage::pool_storage}, kPolyphony, costs} {}
 };
 
 } // namespace deluge::synth::fp
