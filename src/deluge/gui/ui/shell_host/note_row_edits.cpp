@@ -23,6 +23,7 @@
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
 #include "model/edits/repeat_note_edit.h"
+#include "model/edits/row_mute.h"
 #include "model/edits/set_euclidean_events.h"
 #include "model/edits/set_note_row_length.h"
 #include "model/edits/shift_note_row.h"
@@ -37,6 +38,7 @@
 #include "project/note_params.h"
 #include "storage/flash_storage.h"
 #include "util/c_string.h"
+#include "util/note_editor_open.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -507,7 +509,33 @@ public:
 		return address;
 	}
 
-	void mute_pad(project::RowAddress row) override { instrumentClipView.mute_row(row); }
+	void mute_pad(project::RowAddress row) override {
+		// the pad row only repaints, so it is read before a pitch's row is made
+		const std::optional<int32_t> y = views::clip_row_display_y(row);
+		::InstrumentClip* clip = currentSong != nullptr ? getCurrentInstrumentClip() : nullptr;
+		if (clip == nullptr) {
+			return;
+		}
+		const bool kit = clip->output->type == OutputType::KIT;
+		const bool may_select_drum = !isUIModeActive(UI_MODE_STUTTERING) && !views::clip_automation_notes_root()
+		                             && !deluge::gui::ui::noteRowEditorOpen();
+		if (const std::optional<deluge::bridge::RowTarget> target = row_for_edit(row, /*create=*/true);
+		    target.has_value() && target->row != nullptr) {
+			deluge::edits::toggle_row_mute(*target->clip, *target->row, *currentSong);
+			if (may_select_drum && kit) {
+				views::clip_set_selected_drum(target->row->drum);
+			}
+			// getRootUI() as the automation view may be the one pressed
+			if (y.has_value() && *y >= 0 && *y < kDisplayHeight) {
+				uiNeedsRendering(getRootUI(), 0, 1 << *y);
+			}
+		}
+		// a kit's pad row with no row: the press deselects the drum
+		else if (kit && may_select_drum && std::holds_alternative<project::NoteRowAddress>(row)
+		         && std::get<project::NoteRowAddress>(row).clip == project::ClipId{clip->id()}) {
+			views::clip_set_selected_drum(nullptr);
+		}
+	}
 
 	void scroll_rows(project::ClipAddress clip, int32_t rows) override {
 		// every row edit acts on the instrument clip the view shows

@@ -393,9 +393,6 @@ public:
 	///        row's place less the clip's scroll; a melodic row or pitch through the clip's pitch-to-row mapping. None
 	///        for a row the current clip does not hold.
 	[[nodiscard]] std::optional<int32_t> row_display_y(const deluge::project::RowAddress& row);
-	/// @brief @p row's mute pad pressed, as on the pad, when the row shows on screen; on a kit, an address that names
-	///        no row is the press on a pad row with none.
-	void mute_row(deluge::project::RowAddress row);
 	void noteRowChanged(InstrumentClip* clip, NoteRow* noteRow) override;
 
 	// blink selected note row
@@ -445,16 +442,6 @@ private:
 	std::array<RGB, kDisplayHeight> rowBlurColour{};
 
 	friend class deluge::gui::shell_host::HostNoteWrites;
-
-	/// @brief Whether a mute pad's press may select its kit row's drum: not while stuttering, nor while the automation
-	///        view's note editor or the note-row editor holds the selected row.
-	[[nodiscard]] bool may_select_drum_on_mute();
-	/// @brief A kit's mute pad pressed on a pad row with no row: the drum deselected, as `may_select_drum_on_mute`
-	///        allows.
-	void mute_pad_with_no_row();
-	/// @brief The mute pad's press on @p model_stack's row: its mute toggled, a kit row's drum selected as
-	///        `may_select_drum_on_mute` allows, its pad row @p y_display repainted when on screen.
-	void toggle_row_mute(ModelStackWithNoteRow* model_stack, int32_t y_display);
 
 	/// @brief Where a nudged note went: its new position, or its old one when it did not move.
 	struct NoteNudge {

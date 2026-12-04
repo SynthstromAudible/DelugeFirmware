@@ -1520,7 +1520,7 @@ void rowMuteTarget(Song* song) {
 		const auto muted = [&] { return clip->find_row(address->row)->muted(); };
 		const bool was = muted();
 		actionLogger.deleteAllLogs();
-		instrumentClipView.mute_row(*address);
+		deluge::gui::shell_host::press_row_mute_pad(*address);
 		check(muted() != was, (std::string{what} + ": the row's mute flips").c_str());
 		check(newest_step_by_edits(),
 		      (std::string{what} + ": the step holds the Edit's inverse, no mute record of the engine's").c_str());

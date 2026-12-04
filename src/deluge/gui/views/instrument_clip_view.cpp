@@ -3224,21 +3224,6 @@ std::optional<int32_t> InstrumentClipView::row_display_y(const project::RowAddre
 	return pitch_display_y(*clip, pitch.pitch);
 }
 
-void InstrumentClipView::mute_row(project::RowAddress row) {
-	// the pad row only repaints, so it is read before a pitch's row is made
-	const std::optional<int32_t> y = row_display_y(row);
-	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-	if (ModelStackWithNoteRow* modelStackWithNoteRow = note_edit_row(modelStackMemory, row, /*create=*/true);
-	    modelStackWithNoteRow != nullptr && modelStackWithNoteRow->getNoteRowAllowNull() != nullptr) {
-		toggle_row_mute(modelStackWithNoteRow, y.value_or(-1));
-	}
-	// a kit's pad row with no row: the press deselects the drum as it does on the pad itself
-	else if (getCurrentOutputType() == OutputType::KIT && std::holds_alternative<project::NoteRowAddress>(row)
-	         && std::get<project::NoteRowAddress>(row).clip == clip_id(*getCurrentInstrumentClip())) {
-		mute_pad_with_no_row();
-	}
-}
-
 bool InstrumentClipView::editable_row_at(uint8_t y) {
 	InstrumentClip* clip = getCurrentInstrumentClip();
 	return clip->getNoteRowOnScreen(y, currentSong) != nullptr || clip->output->type != OutputType::KIT;
@@ -3270,61 +3255,7 @@ ModelStackWithNoteRow* InstrumentClipView::note_edit_row(void* memory, project::
 //  - either via offset, providing values -1 or 1 (provide 0 if you don't want to use this parameter)
 //  - or via finalValue, providing value 0 or up (provide -1 if you don't want to use this parameter)
 void InstrumentClipView::mutePadPress(uint8_t yDisplay) {
-
-	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
-
-	InstrumentClip* clip = (InstrumentClip*)modelStack->getTimelineCounter();
-
-	// Try getting existing NoteRow.
-	ModelStackWithNoteRow* modelStackWithNoteRow = clip->getNoteRowOnScreen(yDisplay, modelStack);
-
-	// If no existing NoteRow...
-	if (!modelStackWithNoteRow->getNoteRowAllowNull()) {
-
-		// For Kits, get out.
-		if (clip->output->type == OutputType::KIT) {
-			mute_pad_with_no_row();
-			return;
-		}
-
-		// Create new NoteRow.
-		modelStackWithNoteRow = createNoteRowForYDisplay(modelStack, yDisplay);
-		if (!modelStackWithNoteRow->getNoteRowAllowNull()) {
-			return;
-		}
-	}
-
-	toggle_row_mute(modelStackWithNoteRow, yDisplay);
-}
-
-void InstrumentClipView::toggle_row_mute(ModelStackWithNoteRow* model_stack, int32_t y_display) {
-	auto* clip = static_cast<InstrumentClip*>(model_stack->getTimelineCounter());
-	NoteRow* note_row = model_stack->getNoteRow();
-
-	deluge::edits::toggle_row_mute(*clip, *note_row, *currentSong);
-
-	if (may_select_drum_on_mute() && clip->output->type == OutputType::KIT) {
-		setSelectedDrum(note_row->drum);
-	}
-
-	// getRootUI() in case called from automation view
-	if (y_display >= 0 && y_display < kDisplayHeight) {
-		uiNeedsRendering(getRootUI(), 0, 1 << y_display);
-	}
-}
-
-bool InstrumentClipView::may_select_drum_on_mute() {
-	// Not while stutter is happening: the user needs to keep controlling, and eventually stop stuttering on, their
-	// current selected drum. Nor in the automation view's note editor or the note row editor menu, whose row is the
-	// last auditioned one, which the selected drum must stay in sync with.
-	return !isUIModeActive(UI_MODE_STUTTERING) && !automation_notes_root() && !deluge::gui::ui::noteRowEditorOpen();
-}
-
-void InstrumentClipView::mute_pad_with_no_row() {
-	if (may_select_drum_on_mute()) {
-		setSelectedDrum(nullptr);
-	}
+	deluge::gui::shell_host::press_row_mute_pad(row_address_at(yDisplay));
 }
 
 NoteRow* InstrumentClipView::getOrCreateEmptyNoteRowForKit(ModelStackWithTimelineCounter* modelStack, int32_t yDisplay,

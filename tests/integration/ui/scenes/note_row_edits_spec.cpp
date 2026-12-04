@@ -423,6 +423,21 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 		expect(ne::ui_digest()).to_contain(std::string{"drum=-"});
 	});
 
+	it("mutes a kit row and selects its drum, and the view's mute pad press does the same", _ {
+		ne::TwinRun run{ne::SongKind::KIT};
+		run.begin({Step::pad(kAudition, 1, true), Step::pad(kAudition, 1, false)});
+		const NoteRow* row = getCurrentInstrumentClip()->getNoteRowOnScreen(1, currentSong);
+		expect(row).not_().to_be_null();
+		expect(row->muted()).to_be_false();
+
+		instrumentClipView.mutePadPress(1);
+		expect(row->muted()).to_be_true();
+		expect(ne::ui_digest()).not_().to_contain(std::string{"drum=-"});
+
+		deluge::gui::shell_host::note_row_edits().mute_pad(instrumentClipView.row_address_at(1));
+		expect(row->muted()).to_be_false();
+	});
+
 	it("scrolls the clip's rows by the rows asked", _ {
 		ne::TwinRun run{ne::SongKind::SYNTH};
 		run.begin();
@@ -623,9 +638,9 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 		expect(ne::clip_digest(*getCurrentInstrumentClip())).to_equal(before);
 	});
 
-	// The host builds each row edit from the row's address and its Edit, so its object names no instrument clip view
-	// member but the mute pad's, which is the view's own `mute_row`.
-	it("links against no instrument clip view member but the mute pad's", _ {
+	// The host builds each row edit, the mute pad's included, from the row's address and its Edit, so its object names
+	// no instrument clip view member: the clip screen's facts come through the `views::clip_*` shims.
+	it("links against no instrument clip view member", _ {
 		const std::string object = std::string{DELUGE_APP_OBJECT_DIR} + "/gui/ui/shell_host/note_row_edits.cpp.o";
 		expect(std::filesystem::exists(object)).to_be_true(object + " is built");
 		std::vector<std::string> members;
@@ -639,7 +654,7 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 			}
 			pclose(nm);
 		}
-		expect(members).to_equal(std::vector<std::string>{"InstrumentClipView::mute_row"});
+		expect(members).to_equal(std::vector<std::string>{});
 	});
 
 	// A held run of Euclidean or repeat turns cancels its step only where a turn reverses the last turn the step
