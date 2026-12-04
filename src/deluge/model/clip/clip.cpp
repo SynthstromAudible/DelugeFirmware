@@ -37,7 +37,6 @@
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
-#include "modulation/automation/record_events.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "playback/mode/playback_mode.h"
@@ -519,7 +518,8 @@ bool Clip::opportunityToBeginSessionLinearRecording(ModelStackWithTimelineCounte
 			                                                               : deluge::channel::RecordingStart::CLIP);
 		}
 		if (!deluge::memory::onRenderTier()) {
-			deluge::modulation::commit_take(*modelStack->song); // after what the render changed before it
+			// After what the render changed before it; no clip is handed in, as a caller may be walking the lists
+			deluge::channel::record_take(*modelStack->song);
 		}
 
 		return true;

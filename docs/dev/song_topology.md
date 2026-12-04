@@ -428,6 +428,8 @@ records its own clip's addition and its instance in its RECORD step as the commi
 
 ## Open
 
+- **A take's step by the take** (with P5-3e): the drain records into the newest open RECORD step; the target is a step
+  the take owns by id (`undo_architecture.md`).
 - **The render's allowed model writes** (P5-4). The render still writes these, until the engine's running state is
   apart from the model's:
   - a take's extended length;

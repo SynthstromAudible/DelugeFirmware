@@ -195,8 +195,7 @@ void commitBeforeJob(::Song& song) {
 
 void commit_take(::Song& song) {
 	commitRecording(song);
-	channel::record_recording_changes(song);
-	channel::record_recording_starts(song);
+	channel::record_take(song);
 }
 
 void forgetRecordEvents(const ::Song& song) {

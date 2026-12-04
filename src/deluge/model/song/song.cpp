@@ -320,12 +320,12 @@ int32_t Song::retiredPendingAtLastConstruction() {
 
 Song::~Song() {
 	deluge::modulation::forgetRecordEvents(*this);
-	live.drum_hibernation.let_go_all(*this);         // nothing can re-add their rows now
-	live.unlisted_clips.let_go_all(*this);           // nor any clip under its id
-	deluge::channel::free_pending_made_clips(*this); // nor a take's clip the render made since the last commit
-	deluge::channel::forget_recording_starts();      // nor a recording begun whose undo it will not hold
-	deluge::channel::forget_all_recording_changes(); // nor what a take changed
-	deluge::channel::forget_dropped_clips();         // nor a discard of a clip it frees with itself
+	live.drum_hibernation.let_go_all(*this);             // nothing can re-add their rows now
+	live.unlisted_clips.let_go_all(*this);               // nor any clip under its id
+	deluge::channel::free_pending_made_clips(*this);     // nor a take's clip the render made since the last commit
+	deluge::channel::forget_recording_starts();          // nor a recording begun whose undo it will not hold
+	deluge::channel::forget_recording_changes_of(*this); // nor what a take of it changed
+	deluge::channel::forget_dropped_clips();             // nor a discard of a clip it frees with itself
 	if (currentSong == this || anySoundRegistered(live.media.first_output)
 	    || anySoundRegistered(live.media.first_hibernating_instrument)) {
 		g_songsDestroyedWhileReachable.fetch_add(1, std::memory_order_relaxed);

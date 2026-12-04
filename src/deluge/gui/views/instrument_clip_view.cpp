@@ -4426,9 +4426,6 @@ void InstrumentClipView::scrollVertical_potentiallySwitchOnAuditionedNotes(
 
 			// Otherwise, switch its audition back on
 			else {
-				if (playbackHandler.shouldRecordNotesNow() && currentClipIsActive) {
-					deluge::modulation::commit_take(*currentSong); // what the render changed, before a row is found
-				}
 				// Check NoteRow exists, incase we've got a Kit
 				ModelStackWithNoteRow* modelStackWithNoteRow = clip->getNoteRowOnScreen(yDisplay, modelStack);
 

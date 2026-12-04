@@ -49,6 +49,7 @@ inline constexpr std::size_t kAudioTakes = 4;
 struct RecordingChange {
 	/// @brief What changed.
 	enum class Kind : uint8_t {
+		NONE,                ///< Nothing: a change not filled in, which the drain skips.
 		CLIP_EXTENDED,       ///< The take's length grew at its loop end, from @ref old_length.
 		NOTE_LENGTHENED,     ///< The note on @ref row became @ref after from @ref before.
 		NOTE_MOVED_OUT,      ///< The note @ref before left @ref row (moved into the next overdub).
@@ -58,18 +59,20 @@ struct RecordingChange {
 		TAKE_ABORTED,        ///< An audio take was aborted: a step holding only its start goes.
 		TAKE_STEP_ENDED,     ///< The take's step ends: what follows goes in a step of its own.
 	};
-	Kind kind = Kind::TAKE_STEP_ENDED;
-	project::ClipId clip{};    ///< The take's clip.
-	project::NoteRowId row{};  ///< NOTE_LENGTHENED, NOTE_MOVED_OUT, NOTE_ADDED: the row.
-	int16_t y = 0;             ///< NOTE_DEFERRED: the pitch of the row to make.
-	bool record = true;        ///< NOTE_DEFERRED: whether its add is undone with the take (not a moved note's).
-	bool row_defaults = false; ///< NOTE_DEFERRED: whether it takes the new row's probability, iterance and fill.
-	bool still_active = false; ///< NOTE_DEFERRED: whether its note still sounds, so the row's first pass plays it.
-	bool arrangement = false;  ///< Noted while recording the arrangement, which records no undo (set when noted).
-	uint8_t audio_take = 0;    ///< AUDIO_TAKE_FINISHED: its entry in the audio-takes table.
-	uint32_t old_length = 0;   ///< CLIP_EXTENDED: the length before.
-	Note before;               ///< NOTE_LENGTHENED, NOTE_MOVED_OUT: the note as it was.
-	Note after;                ///< NOTE_LENGTHENED, NOTE_ADDED, NOTE_DEFERRED: the note as it is.
+	Kind kind = Kind::NONE;
+	const ::Song* song = nullptr; ///< The song it was noted in (set when noted): clip ids are each song's own.
+	project::ClipId clip{};       ///< The take's clip.
+	project::NoteRowId row{};     ///< NOTE_LENGTHENED, NOTE_MOVED_OUT, NOTE_ADDED: the row.
+	int16_t y = 0;                ///< NOTE_DEFERRED: the pitch of the row to make.
+	bool record = true;           ///< NOTE_DEFERRED: whether its add is undone with the take (not a moved note's).
+	bool row_defaults = false;    ///< NOTE_DEFERRED: whether it takes the new row's probability, iterance and fill.
+	bool still_active = false;    ///< NOTE_DEFERRED: whether its note may still sound into the row; when not, the row
+	                              ///< ignores note-ons at its start, so the struck note is not played twice.
+	bool arrangement = false;     ///< Noted while recording the arrangement, which records no undo (set when noted).
+	uint8_t audio_take = 0;       ///< AUDIO_TAKE_FINISHED: its entry in the audio-takes table.
+	uint32_t old_length = 0;      ///< CLIP_EXTENDED: the length before.
+	Note before;                  ///< NOTE_LENGTHENED, NOTE_MOVED_OUT: the note as it was.
+	Note after;                   ///< NOTE_LENGTHENED, NOTE_ADDED, NOTE_DEFERRED: the note as it is.
 };
 
 /// @brief An audio take's sample record before the take, in fixed buffers: what its undo puts back.
@@ -90,14 +93,26 @@ void note_recording_change(RecordingChange change);
 ///        in the audio-takes table. On a full table, or a state that does not fit, the history breaks at the drain.
 void note_audio_take_finished(const AudioClip& clip);
 
-/// @brief [interaction] Records every noted change, in order, into the take's RECORD step by id, and makes the notes
-///        that waited for a row. Only where no gesture holds a step.
+/// @brief [interaction] Records every change noted in @p song, in order, into the take's RECORD step by id, and makes
+///        the notes that waited for a row. Only where no gesture holds a step.
 void record_recording_changes(::Song& song);
 
-/// @brief [interaction] [audio] Forgets the noted changes of @p clip: its take was aborted, or it goes.
+/// @brief [interaction] Takes the noted changes off the table for record_taken_recording_changes(). The caller holds
+///        the render off.
+void take_recording_changes();
+
+/// @brief [interaction] Records the changes take_recording_changes() took, as record_recording_changes() does.
+void record_taken_recording_changes(::Song& song);
+
+/// @brief [interaction] Records a take's noted changes, then the recordings begun, both taken off the channel in one
+///        moment: a launch's end of one take's step is never recorded after the next take's start. Only where no
+///        gesture holds a step; a drain inside a drain leaves what is noted for the next.
+void record_take(::Song& song);
+
+/// @brief [interaction] [audio] Forgets the noted changes of @p clip in the current song: its take was aborted.
 void forget_recording_changes(project::ClipId clip);
 
-/// @brief [interaction] Forgets every noted change: their song goes.
-void forget_all_recording_changes();
+/// @brief [interaction] Forgets the changes noted in @p song: it goes.
+void forget_recording_changes_of(const ::Song& song);
 
 } // namespace deluge::channel

@@ -183,6 +183,11 @@ void forget_recording_starts();
 ///        output, a clip the model does not hold, or more starts than were noted, break the history. Only where no
 ///        gesture holds a step: the commit before every job, and an undo's or redo's.
 void record_recording_starts(::Song& song);
+/// @brief [interaction] Takes the noted recording starts off the channel for record_taken_recording_starts(). The
+///        caller holds the render off, so they are taken in one moment with the take's changes.
+void take_recording_starts();
+/// @brief [interaction] Records the starts take_recording_starts() took, as record_recording_starts() does.
+void record_taken_recording_starts(::Song& song);
 
 /// @brief [interaction] Forgets the take on @p output's added ids, recording no undo for them (a spec's teardown).
 void forget_take_added(const Output& output);

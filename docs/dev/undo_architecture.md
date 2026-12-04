@@ -1,0 +1,54 @@
+# Undo: the target architecture
+
+Where undo is going, and what is still missing. The edit catalog (`edit_catalog.md`) lists which gestures are
+reversible Edits today; the song topology doc (`song_topology.md`) says how recording reaches undo now.
+
+## The shape
+
+**The history belongs to the song's model, not to the screen.** One history per song. What is on the screen never
+decides whether a change is recorded. A menu that edits makes Edits like any other gesture, so it opens steps of its own.
+
+**A step is a transaction opened by the change's owner.**
+- A gesture (a pad press, a knob turn, a menu edit) opens its step and closes it when the gesture ends. A run of one
+  gesture's turns on one target is one step (`StepOpening`, merge keys).
+- A take (a recording pass) owns one RECORD step from its start to its end. Everything the take writes goes there:
+  - its start;
+  - its notes and their ends;
+  - its length changes;
+  - what the render changed in it;
+  - its finish.
+
+  Undo of the take removes the take, as DAWs undo a recording pass as one entry. Other gestures made during the take
+  (a knob in the sound editor, an edit to another clip) are steps of their own, interleaved by time.
+
+**A take's step is addressed by the take, not by "the newest open RECORD step".**
+- The drain (and a live note) records into the take's own step, whatever steps opened since.
+- This is safe because a take's records are exact deltas (`RecordedNotes`, `ClipLengthState`): each entry holds its own
+  values, so it does not depend on what other steps left in the row.
+- Then a step can never take in the wrong take's changes: a launch's next take, a pad note after a launch, a finish
+  noted after a close.
+
+**Every record is by id and every inverse is model-shaped.** Inverses name clips, rows and lanes by id and hold values
+shaped like the records they restore, never engine pointers. The render records nothing: it notes what it changed on a
+channel, and the interaction tier records it by id where no gesture holds a step.
+
+**With notes as records (plan B), the history is a log of model-record transactions grouped by owner.** The channel's
+events become writes to the note records, and an undo applies a transaction's inverse writes.
+
+## Where it stands
+
+- **Done:**
+  - reversible Edits by id for the clip, note, param and recording gestures (the edit catalog);
+  - exact-delta inverses for recording;
+  - the render records nothing (P5-3d3b);
+  - a take's RECORD step opens whatever is on the screen (P5-3d3b).
+- **Still screen-gated:** every other step. `ActionLogger::getNewAction` refuses a step while a menu is the current UI,
+  except for the note editors, the pattern loader, the scale list and recording. The rule protects against legacy menu
+  edits that record nothing. It goes once every menu edit is an Edit.
+- **A take's step is still the newest RECORD step.** The drain records into whatever RECORD step is open or opens one.
+  Keying it by take is a TODO, with P5-3e moving `Action`'s clip states to ids.
+- **Legacy records left:**
+  - `ConsequenceParamChange` (MPE and knob automation until P5-4);
+  - the tempo record;
+  - the audio sample record;
+  - the clip begin/overdub records (by id).

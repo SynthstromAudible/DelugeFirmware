@@ -69,9 +69,16 @@ Note note_of(int32_t pos, int32_t length, uint8_t velocity = 80) {
 	return note;
 }
 
-/// A clean history and an empty channel for each case, with a view the current UI: an undo step opens only then.
-void fresh() {
-	deluge::channel::forget_all_recording_changes();
+/// A menu over the root view: an undo step a gesture asks for under it is refused.
+class MenuStub final : public UI {
+public:
+	void renderOLED(deluge::hid::display::oled_canvas::Canvas& /*canvas*/) override {}
+	UIType getUIType() override { return UIType::NONE; }
+};
+
+/// A clean history and an empty channel for each case, with a view the root UI.
+void fresh(const Song& song) {
+	deluge::channel::forget_recording_changes_of(song);
 	changeRootUI(&sessionView);
 	actionLogger.deleteAllLogs();
 }
@@ -82,7 +89,7 @@ void fresh() {
 describe recording_changes("a take's changes the render made, recorded at the drain", ${
 	it("records an extend's length by id, which a stop later in the step does not merge into", _ {
 		spec::SongFixture f = spec::make_synth_song();
-		fresh();
+		fresh(*f.song);
 		const int32_t length = f.clip->loopLength();
 		f.clip->setLoopLength(length * 2);
 		deluge::channel::note_recording_change(
@@ -96,13 +103,13 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		expect(f.clip->loopLength()).to_equal(length);
 		expect(actionLogger.revert(AFTER, false, false)).to_be_true();
 		expect(f.clip->loopLength()).to_equal(length + length / 2);
-		fresh();
+		fresh(*f.song);
 	});
 
 	it("merges a held note's lengthen into the take's run on its row", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		spec::add_note(f.clip, 60, 48, 12);
-		fresh();
+		fresh(*f.song);
 		const NoteRowAddress row = row_address(f, 60);
 		deluge::edits::Context ctx{*f.song, f.song->project};
 		deluge::edits::RecordNoteOn on{row, 0, 90, false};
@@ -121,12 +128,12 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		expect(notes_at(f, 60)).to_equal(std::size_t{1});
 		expect(actionLogger.revert(AFTER, false, false)).to_be_true();
 		expect(f.clip->getNoteRowForYNote(60)->notes[0].getLength()).to_equal(24);
-		fresh();
+		fresh(*f.song);
 	});
 
 	it("makes the row a struck note waited for, adds the note and records the add", _ {
 		spec::SongFixture f = spec::make_synth_song();
-		fresh();
+		fresh(*f.song);
 		expect(f.clip->getNoteRowForYNote(70)).to_be_null();
 		deluge::channel::note_recording_change({.kind = Kind::NOTE_DEFERRED,
 		                                        .clip = id_of(*f.clip),
@@ -139,23 +146,23 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
 		expect(notes_at(f, 70)).to_equal(std::size_t{0});
 		expect(f.clip->getNoteRowForYNote(70)).not_().to_be_null(); // a row a note made is kept
-		fresh();
+		fresh(*f.song);
 	});
 
 	it("adds a moved note it does not record: the overdub's own start undoes it", _ {
 		spec::SongFixture f = spec::make_synth_song();
-		fresh();
+		fresh(*f.song);
 		deluge::channel::note_recording_change(
 		    {.kind = Kind::NOTE_DEFERRED, .clip = id_of(*f.clip), .y = 70, .record = false, .after = note_of(0, 12)});
 		deluge::channel::record_recording_changes(*f.song);
 		expect(notes_at(f, 70)).to_equal(std::size_t{1});
 		expect(actionLogger.firstAction[BEFORE]).to_be_null();
-		fresh();
+		fresh(*f.song);
 	});
 
 	it("breaks the history when changes overflow the table, and still adds a note waiting for its row", _ {
 		spec::SongFixture f = spec::make_synth_song();
-		fresh();
+		fresh(*f.song);
 		for (std::size_t i = 0; i <= deluge::channel::kRecordingChanges - deluge::channel::kDeferredNoteRoom; i++) {
 			deluge::channel::note_recording_change(
 			    {.kind = Kind::CLIP_EXTENDED, .clip = id_of(*f.clip), .old_length = 96});
@@ -165,13 +172,13 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		deluge::channel::record_recording_changes(*f.song);
 		expect(actionLogger.history_broken()).to_be_true();
 		expect(notes_at(f, 70)).to_equal(std::size_t{1});
-		fresh();
+		fresh(*f.song);
 	});
 
 	it("ends the take's step where a launch ended it: what follows goes in a step of its own", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		spec::add_note(f.clip, 60, 48, 12);
-		fresh();
+		fresh(*f.song);
 		deluge::channel::note_recording_change(
 		    {.kind = Kind::CLIP_EXTENDED, .clip = id_of(*f.clip), .old_length = 96});
 		deluge::channel::note_recording_change({.kind = Kind::TAKE_STEP_ENDED});
@@ -187,33 +194,33 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		expect(take).not_().to_be_null();
 		expect(newest).not_().to_equal(take);
 		expect(newest != nullptr ? newest->nextAction : nullptr).to_equal(take);
-		fresh();
+		fresh(*f.song);
 	});
 
 	it("skips a change to a clip that has gone, without breaking the history", _ {
 		spec::SongFixture f = spec::make_synth_song();
-		fresh();
+		fresh(*f.song);
 		deluge::channel::note_recording_change({.kind = Kind::CLIP_EXTENDED, .clip = ClipId{9999}, .old_length = 96});
 		deluge::channel::record_recording_changes(*f.song);
 		expect(actionLogger.firstAction[BEFORE]).to_be_null();
 		expect(actionLogger.history_broken()).to_be_false();
-		fresh();
+		fresh(*f.song);
 	});
 
 	it("forgets an aborted take's changes", _ {
 		spec::SongFixture f = spec::make_synth_song();
-		fresh();
+		fresh(*f.song);
 		deluge::channel::note_recording_change(
 		    {.kind = Kind::CLIP_EXTENDED, .clip = id_of(*f.clip), .old_length = 96});
 		deluge::channel::forget_recording_changes(id_of(*f.clip));
 		deluge::channel::record_recording_changes(*f.song);
 		expect(actionLogger.firstAction[BEFORE]).to_be_null();
-		fresh();
+		fresh(*f.song);
 	});
 
 	it("records nothing for a change noted while the arrangement records, without breaking the history", _ {
 		spec::SongFixture f = spec::make_synth_song();
-		fresh();
+		fresh(*f.song);
 		playbackHandler.recording = RecordingMode::ARRANGEMENT;
 		deluge::channel::note_recording_change(
 		    {.kind = Kind::CLIP_EXTENDED, .clip = id_of(*f.clip), .old_length = 96});
@@ -221,23 +228,51 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		deluge::channel::record_recording_changes(*f.song);
 		expect(actionLogger.firstAction[BEFORE]).to_be_null();
 		expect(actionLogger.history_broken()).to_be_false();
-		fresh();
+		fresh(*f.song);
+	});
+
+	it("records a take's change with a menu up: a recording is no menu's edit", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		fresh(*f.song);
+		MenuStub menu;
+		expect(openUI(&menu)).to_be_true();
+		expect(actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::NOT_ALLOWED)).to_be_null();
+		deluge::channel::note_recording_change(
+		    {.kind = Kind::CLIP_EXTENDED, .clip = id_of(*f.clip), .old_length = 96});
+		deluge::channel::record_recording_changes(*f.song);
+		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null();
+		expect(actionLogger.history_broken()).to_be_false();
+		fresh(*f.song); // the menu goes with the UI stack the root view resets
+	});
+
+	it("records a change only into the song it was noted in: clip ids are each song's own", _ {
+		spec::SongFixture first = spec::make_synth_song();
+		fresh(*first.song);
+		deluge::channel::note_recording_change(
+		    {.kind = Kind::CLIP_EXTENDED, .clip = id_of(*first.clip), .old_length = 96});
+		spec::SongFixture f = spec::make_synth_song();
+		spec::make_current(f.song);
+		expect(id_of(*f.clip)).to_equal(id_of(*first.clip));
+		deluge::channel::record_recording_changes(*f.song);
+		expect(actionLogger.firstAction[BEFORE]).to_be_null();
+		deluge::channel::forget_recording_changes_of(*first.song);
+		fresh(*f.song);
 	});
 
 	it("drops a step holding only an aborted take's start", _ {
 		spec::SongFixture f = spec::make_synth_song();
-		fresh();
+		fresh(*f.song);
 		Action* step = actionLogger.getNewAction(ActionType::RECORD, ActionAddition::NOT_ALLOWED);
 		step->add_consequence(make_consequence<ConsequenceClipBeginLinearRecord>(id_of(*f.clip)));
 		deluge::channel::note_recording_change({.kind = Kind::TAKE_ABORTED, .clip = id_of(*f.clip)});
 		deluge::channel::record_recording_changes(*f.song);
 		expect(actionLogger.firstAction[BEFORE]).to_be_null();
-		fresh();
+		fresh(*f.song);
 	});
 
 	it("records an audio take's sample record from the table at the drain", _ {
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
-		fresh();
+		fresh(*f.song);
 		f.clip->setName("before");
 		deluge::channel::note_audio_take_finished(*f.clip);
 		f.clip->setName("after");
@@ -245,18 +280,18 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null();
 		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
 		expect(f.clip->name).to_equal(std::string{"before"});
-		fresh();
+		fresh(*f.song);
 	});
 
 	it("breaks the history when audio takes overflow their table", _ {
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
-		fresh();
+		fresh(*f.song);
 		for (std::size_t i = 0; i <= deluge::channel::kAudioTakes; i++) {
 			deluge::channel::note_audio_take_finished(*f.clip);
 		}
 		deluge::channel::record_recording_changes(*f.song);
 		expect(actionLogger.history_broken()).to_be_true();
-		fresh();
+		fresh(*f.song);
 	});
 });
 // clang-format on

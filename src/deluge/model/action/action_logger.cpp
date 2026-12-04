@@ -115,7 +115,8 @@ Action* ActionLogger::getNewAction(ActionType newActionType, ActionAddition addT
 	// Exception for sound editor note row editor UI which can edit note rows on the grid
 	// Exception for the pattern load browser, which pastes into the clip's note rows
 	// Exception for the scale list, whose change of scale moves the clips' notes
-	if ((getCurrentUI() != getRootUI())
+	// Exception for a recording's step: a take is not a menu's edit, and records whatever is on the screen
+	if ((getCurrentUI() != getRootUI()) && newActionType != ActionType::RECORD
 	    && (!(deluge::gui::ui::noteEditorOpen() || deluge::gui::ui::noteRowEditorOpen()))
 	    && !deluge::gui::ui::patternLoadOpen() && !deluge::gui::ui::scaleListOpen()) {
 		return nullptr;
@@ -324,9 +325,10 @@ bool ActionLogger::revert(TimeType time, bool updateVisually, bool doNavigation)
 	D_PRINTLN("ActionLogger::revert");
 	deluge::modulation::LaneOperation operation; // its lanes published for the render once it is whole
 	if (currentSong != nullptr) {
-		deluge::channel::remove_dropped_clips(*currentSong);    // no gesture holds a clip or a place here
-		deluge::modulation::commitRecording(*currentSong);      // what is undone includes every value recorded
-		deluge::channel::record_recording_starts(*currentSong); // and every recording begun
+		deluge::channel::remove_dropped_clips(*currentSong); // no gesture holds a clip or a place here
+		// What is undone includes every value recorded, every change the render made to a take and every recording
+		// begun: like any new step, a change recorded here ends what there was to redo
+		deluge::modulation::commit_take(*currentSong);
 		// Undo and redo rewrite lanes a take's working copies would overwrite at the next commit: the take ends here
 		deluge::modulation::releaseWorkingCopies();
 	}
@@ -889,11 +891,6 @@ void ActionLogger::undo() {
 		deluge::channel::commit_instance_copies(*currentSong);
 	}
 
-	// What the render changed in a take is recorded first, so the revert below undoes it with the take
-	if (currentSong != nullptr) {
-		deluge::modulation::commit_take(*currentSong);
-	}
-
 	// Ok, do the actual undo.
 	if (revert(BEFORE)) {
 displayUndoMessage:
@@ -906,10 +903,6 @@ displayUndoMessage:
 }
 
 void ActionLogger::redo() {
-	if (currentSong != nullptr) {
-		// A change the render made since is recorded first: like any new step, it ends what there was to redo
-		deluge::modulation::commit_take(*currentSong);
-	}
 	if (revert(AFTER)) {
 #ifdef redoLedX
 		indicator_leds::indicateAlertOnLed(redoLedX, redoLedY);

@@ -20,6 +20,7 @@
 #include "memory/heaps.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
+#include "model/channel/instance_copy.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence_audio_clip_set_sample.h"
@@ -38,6 +39,7 @@
 #include <atomic>
 #include <cstring>
 #include <optional>
+#include <span>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -53,6 +55,14 @@ std::array<AudioTakeBefore, kAudioTakes> g_audio_takes{};
 std::atomic<uint8_t> g_audio_takes_count{0};
 /// A change was lost to a full table (or an audio take's state did not fit): the history breaks at the drain.
 std::atomic<bool> g_changes_overflowed{false};
+
+/// The changes taken off the table for recording: interaction tier only, filled and read in one drain.
+std::array<RecordingChange, kRecordingChanges> g_taken_changes{};
+std::array<AudioTakeBefore, kAudioTakes> g_taken_audio_takes{};
+uint8_t g_taken_count = 0;
+bool g_taken_overflowed = false;
+/// A drain is recording: one inside it (nothing under it commits, but a row made may) leaves what is noted waiting.
+bool g_recording_take = false;
 
 /// Holds the render off while the interaction tier writes the table the render also writes.
 class TableWrite {
@@ -95,6 +105,11 @@ public:
 			}
 		}
 		return step_;
+	}
+	/// @brief Forgets the step asked for: it may be gone. The next change asks again.
+	void forget() {
+		asked_ = false;
+		step_ = nullptr;
 	}
 	/// @brief The take's step ends here: the next change asks for another.
 	void end() {
@@ -165,6 +180,9 @@ void make_deferred_note(::Song& song, ::Clip& clip, const RecordingChange& chang
 void record_change(::Song& song, const RecordingChange& change, DrainStep& steps,
                    const std::array<AudioTakeBefore, kAudioTakes>& audio_takes) {
 	using Kind = RecordingChange::Kind;
+	if (change.kind == Kind::NONE) {
+		return;
+	}
 	if (change.kind == Kind::TAKE_STEP_ENDED) {
 		steps.end();
 		return;
@@ -179,6 +197,7 @@ void record_change(::Song& song, const RecordingChange& change, DrainStep& steps
 	}
 	if (change.kind == Kind::TAKE_ABORTED) {
 		actionLogger.drop_step_of_start_only(change.clip);
+		steps.forget(); // the step it held may be the one dropped
 		return;
 	}
 	if (change.arrangement) {
@@ -234,6 +253,7 @@ std::optional<AudioTakeBefore> AudioTakeBefore::of(const AudioClip& clip) {
 }
 
 void note_recording_change(RecordingChange change) {
+	change.song = currentSong;
 	change.arrangement = playbackHandler.recording == RecordingMode::ARRANGEMENT;
 	TableWrite write;
 	const uint8_t count = g_changes_count.load(std::memory_order_relaxed);
@@ -262,45 +282,69 @@ void note_audio_take_finished(const AudioClip& clip) {
 	    {.kind = RecordingChange::Kind::AUDIO_TAKE_FINISHED, .clip = project::ClipId{clip.id()}, .audio_take = entry});
 }
 
-void record_recording_changes(::Song& song) {
-	if (g_changes_count.load(std::memory_order_acquire) == 0 && !g_changes_overflowed.load(std::memory_order_relaxed)) {
-		return;
-	}
-	std::array<RecordingChange, kRecordingChanges> changes{};
-	std::array<AudioTakeBefore, kAudioTakes> audio_takes{};
-	uint8_t count = 0;
-	bool overflowed = false;
-	{
-		AudioExcludedSection section;
-		count = g_changes_count.load(std::memory_order_relaxed);
-		std::copy_n(g_changes.begin(), count, changes.begin());
-		std::copy_n(g_audio_takes.begin(), g_audio_takes_count.load(std::memory_order_relaxed), audio_takes.begin());
-		g_changes_count.store(0, std::memory_order_release);
-		g_audio_takes_count.store(0, std::memory_order_release);
-		overflowed = g_changes_overflowed.exchange(false, std::memory_order_relaxed);
-	}
-	if (overflowed) {
+void take_recording_changes() {
+	g_taken_count = g_changes_count.load(std::memory_order_relaxed);
+	std::copy_n(g_changes.begin(), g_taken_count, g_taken_changes.begin());
+	std::copy_n(g_audio_takes.begin(), g_audio_takes_count.load(std::memory_order_relaxed),
+	            g_taken_audio_takes.begin());
+	g_changes_count.store(0, std::memory_order_release);
+	g_audio_takes_count.store(0, std::memory_order_release);
+	g_taken_overflowed = g_changes_overflowed.exchange(false, std::memory_order_relaxed);
+}
+
+void record_taken_recording_changes(::Song& song) {
+	const uint8_t count = std::exchange(g_taken_count, 0);
+	if (std::exchange(g_taken_overflowed, false)) {
 		actionLogger.note_record_failed();
 	}
 	DrainStep steps;
-	for (uint8_t i = 0; i < count; i++) {
-		record_change(song, changes[i], steps, audio_takes);
+	for (const RecordingChange& change : std::span{g_taken_changes.data(), count}) {
+		if (change.song == &song) { // another song's take went with that song
+			record_change(song, change, steps, g_taken_audio_takes);
+		}
 	}
+}
+
+void record_recording_changes(::Song& song) {
+	{
+		AudioExcludedSection section;
+		take_recording_changes();
+	}
+	record_taken_recording_changes(song);
+}
+
+void record_take(::Song& song) {
+	if (g_recording_take) {
+		return; // a drain inside a drain: what is noted waits for the next
+	}
+	g_recording_take = true;
+	{
+		// In one moment: a launch's end of one take's step is never recorded after the next take's start
+		AudioExcludedSection section;
+		take_recording_changes();
+		take_recording_starts();
+	}
+	record_taken_recording_changes(song);
+	record_taken_recording_starts(song);
+	g_recording_take = false;
 }
 
 void forget_recording_changes(project::ClipId clip) {
 	TableWrite write;
 	const uint8_t count = g_changes_count.load(std::memory_order_relaxed);
-	const auto kept = std::remove_if(g_changes.begin(), g_changes.begin() + count,
-	                                 [clip](const RecordingChange& change) { return change.clip == clip; });
+	const auto kept =
+	    std::remove_if(g_changes.begin(), g_changes.begin() + count, [clip](const RecordingChange& change) {
+		    return change.clip == clip && change.song == currentSong;
+	    });
 	g_changes_count.store(static_cast<uint8_t>(kept - g_changes.begin()), std::memory_order_release);
 }
 
-void forget_all_recording_changes() {
+void forget_recording_changes_of(const ::Song& song) {
 	TableWrite write;
-	g_changes_count.store(0, std::memory_order_release);
-	g_audio_takes_count.store(0, std::memory_order_release);
-	g_changes_overflowed.store(false, std::memory_order_relaxed);
+	const uint8_t count = g_changes_count.load(std::memory_order_relaxed);
+	const auto kept = std::remove_if(g_changes.begin(), g_changes.begin() + count,
+	                                 [&song](const RecordingChange& change) { return change.song == &song; });
+	g_changes_count.store(static_cast<uint8_t>(kept - g_changes.begin()), std::memory_order_release);
 }
 
 } // namespace deluge::channel

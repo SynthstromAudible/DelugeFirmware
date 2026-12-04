@@ -539,26 +539,40 @@ void forget_recording_starts() {
 	g_starts_overflowed.store(false, std::memory_order_relaxed);
 }
 
+namespace {
+/// The starts taken off the channel for recording: interaction tier only, and filled and read in one drain.
+std::array<StartNote, kPendingMadeClips> g_taken_starts{};
+uint8_t g_taken_starts_count = 0;
+bool g_taken_starts_overflowed = false;
+} // namespace
+
+void take_recording_starts() {
+	g_taken_starts_count = g_starts_count.load(std::memory_order_relaxed);
+	std::copy_n(g_starts.begin(), g_taken_starts_count, g_taken_starts.begin());
+	g_starts_count.store(0, std::memory_order_release);
+	g_taken_starts_overflowed = g_starts_overflowed.exchange(false, std::memory_order_relaxed);
+}
+
 void record_recording_starts(::Song& song) {
 	if (g_starts_count.load(std::memory_order_acquire) == 0 && !g_starts_overflowed.load(std::memory_order_relaxed)) {
 		return;
 	}
-	std::array<StartNote, kPendingMadeClips> starts{};
-	uint8_t count = 0;
-	bool overflowed = false;
 	{
 		AudioExcludedSection section;
-		count = g_starts_count.load(std::memory_order_relaxed);
-		std::copy_n(g_starts.begin(), count, starts.begin());
-		g_starts_count.store(0, std::memory_order_release);
-		overflowed = g_starts_overflowed.exchange(false, std::memory_order_relaxed);
+		take_recording_starts();
 	}
-	if (overflowed) {
+	record_taken_recording_starts(song);
+}
+
+void record_taken_recording_starts(::Song& song) {
+	const uint8_t count = std::exchange(g_taken_starts_count, 0);
+	if (std::exchange(g_taken_starts_overflowed, false)) {
 		actionLogger.note_record_failed();
 	}
 	if (count == 0) {
 		return;
 	}
+	const std::span<const StartNote> starts{g_taken_starts.data(), count};
 	Action* step = actionLogger.getNewAction(ActionType::RECORD, ActionAddition::ALLOWED);
 	if (step == nullptr) {
 		actionLogger.note_record_failed();
