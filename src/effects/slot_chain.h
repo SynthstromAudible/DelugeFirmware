@@ -54,7 +54,9 @@ class SlotChain {
 public:
 	/// @brief Builds @p next on the interaction tier, keeping from @p previous every slot whose id and kind match (its
 	/// instance, memory and state; it takes the new state's params, as events on its next block).
-	/// @details An unknown kind is an empty slot whose state is kept, not a failure.
+	/// @details An unknown kind is an empty slot whose state is kept, not a failure. A kept slot's new params reach it
+	/// on its next block ahead of the owner's events for that block, so an owner that hands every value wins. A slot
+	/// starts processing on its first block (the audio tier), as CLAP requires.
 	/// @return nullopt, @p previous unchanged, when a slot cannot be created, take its state or be activated.
 	[[nodiscard]] static std::optional<SlotChain> build(const ChainState& next, SlotChain* previous,
 	                                                    KindFactory factory, const clap_host_t* host,
@@ -83,6 +85,9 @@ public:
 	[[nodiscard]] uint32_t cost_per_sample() const;
 	/// @return The state it was built from.
 	[[nodiscard]] const ChainState& state() const { return state_; }
+	/// @return Whether it differs from the chain it was built from (or had none): what an owner crossfades from on the
+	/// block it takes it. Computed at build, so the audio tier compares no states.
+	[[nodiscard]] bool changed() const { return changed_; }
 
 private:
 	struct Slot;
@@ -91,26 +96,31 @@ private:
 		Slot* slot = nullptr; ///< Null: an empty slot.
 		bool owned = false;   ///< False once a newer chain has taken it.
 	};
-	friend plugin::Status crossfade(SlotChain& from, SlotChain& to, std::span<float> left, std::span<float> right,
+	friend plugin::Status crossfade(SlotChain* from, SlotChain* to, std::span<float> left, std::span<float> right,
 	                                const plugin::Transport& transport, std::span<const SlotEvents> events);
 
 	SlotChain();
-	/// Runs the slots over the block; with @p skip, every slot @p skip also holds is passed over.
+	/// Runs the slots at positions [@p begin, @p end) over the block; with @p skip, every slot @p skip also holds is
+	/// passed over. A slot that slept last block is passed over while its input is silent (its events still land).
 	plugin::Status run(std::span<float> left, std::span<float> right, const plugin::Transport& transport,
-	                   std::span<const SlotEvents> events, const SlotChain* skip);
+	                   std::span<const SlotEvents> events, const SlotChain* skip, std::size_t begin = 0,
+	                   std::size_t end = kMaxSlots);
 	[[nodiscard]] bool holds(const Slot* slot) const;
 	void release();
 
 	std::array<Entry, kMaxSlots> entries_{};
 	std::unique_ptr<Scratch> scratch_;
 	ChainState state_;
+	bool changed_ = true;
 };
 
 /// @brief Crossfades one block from @p from's output to @p to's, both fed the same input: what the owner runs on the
-/// block it swaps chains. Equal-power over the block. A slot @p to took from @p from runs once, in @p to; @p events
-/// are @p to's.
-/// @return @p to's status.
-plugin::Status crossfade(SlotChain& from, SlotChain& to, std::span<float> left, std::span<float> right,
+/// block it swaps chains. Null is no chain (the input itself), so a first slot fades in and a last one out.
+/// @details Equal gain over the block (the two outputs come from one input, so they are correlated): the new chain
+/// alone at the block's last sample. The slots both chains hold at their head, in the same order, run once and feed
+/// both; a slot @p to took from @p from anywhere else runs once, in @p to. @p events are @p to's.
+/// @return @p to's status (SLEEP without one).
+plugin::Status crossfade(SlotChain* from, SlotChain* to, std::span<float> left, std::span<float> right,
                          const plugin::Transport& transport, std::span<const SlotEvents> events = {});
 
 } // namespace deluge::effects

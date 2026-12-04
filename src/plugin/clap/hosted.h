@@ -104,6 +104,8 @@ public:
 			active_ = false;
 		}
 	}
+	/// @return Whether it is processing (start() succeeded and no stop() since).
+	[[nodiscard]] bool processing() const { return processing_; }
 	/// @brief Audio thread.
 	bool start() {
 		processing_ = plugin_->start_processing(plugin_);

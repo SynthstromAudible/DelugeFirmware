@@ -158,6 +158,7 @@ public:
 	void start_processing() {}
 	void stop_processing() {}
 	Status process(EffectBlock& block) {
+		blocks += block.frames > 0 ? 1 : 0;
 		for (const Event& e : block.events) {
 			if (const auto* p = std::get_if<ParamValue>(&e.body)) {
 				if (p->id == kGain) {
@@ -183,6 +184,7 @@ public:
 		return input_silent ? Status::SLEEP : Status::CONTINUE;
 	}
 	[[nodiscard]] uint32_t cost_per_sample() const { return 4; }
+	uint32_t blocks = 0; ///< Blocks of audio processed, for specs that look inside.
 
 private:
 	State state_;

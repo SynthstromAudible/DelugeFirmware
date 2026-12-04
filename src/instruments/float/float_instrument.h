@@ -826,8 +826,8 @@ private:
 		}
 		const std::span<const effects::SlotEvents> events = slot_events(g, l);
 		effects::SlotChain* old = swapped_ && predecessor && f->chains[l] ? &*f->chains[l] : nullptr;
-		chain_status_[l] = old != nullptr && !(old->state() == chain.state())
-		                       ? effects::crossfade(*old, chain, left, right, transport_, events)
+		chain_status_[l] = old != nullptr && chain.changed()
+		                       ? effects::crossfade(old, &chain, left, right, transport_, events)
 		                       : chain.process(left, right, transport_, events);
 		add_layer(out, n);
 		return fading_here;

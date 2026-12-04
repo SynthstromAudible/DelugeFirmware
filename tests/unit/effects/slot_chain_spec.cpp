@@ -253,7 +253,7 @@ describe slot_chain("a slot chain", ${
 				std::ignore = run(*on, block);
 			}
 			else if (b == 1) {
-				std::ignore = effects::crossfade(*on, *off, block.left, block.right, {});
+				std::ignore = effects::crossfade(&*on, &*off, block.left, block.right, {});
 			}
 			else {
 				std::ignore = run(*off, block);
@@ -268,6 +268,116 @@ describe slot_chain("a slot chain", ${
 		const float old_peak = *std::ranges::max_element(out.begin(), out.begin() + kBlock, {}, [](float s) { return std::abs(s); });
 		expect(std::abs(old_peak)).to_be_greater_than(0.1f);              // the old chain sounded
 		expect(out[(3 * kBlock) - 1]).to_be_within(1e-6f).of(0.f); // the new one is silent
+	});
+
+	it("crossfades from no chain into one, and from one into none, with no step", _ {
+		Rig rig;
+		std::optional<SlotChain> off = rig.build(chain_of({gain_slot(1, 0.f)}));
+		std::vector<float> in_out;
+		std::vector<float> out_in;
+		for (uint32_t b = 0; b < 3; ++b) {
+			// Phased so the block edges fall on large samples, not on the sine's zero crossings
+			Block into{1.f, (b * kBlock) + 20};
+			Block outof{1.f, (b * kBlock) + 20};
+			if (b == 1) {
+				std::ignore = effects::crossfade(nullptr, &*off, into.left, into.right, {});
+				std::ignore = effects::crossfade(&*off, nullptr, outof.left, outof.right, {});
+			}
+			else {
+				std::ignore = b == 2 ? run(*off, into) : plugin::Status::SLEEP;
+				std::ignore = b == 0 ? run(*off, outof) : plugin::Status::SLEEP;
+			}
+			in_out.insert(in_out.end(), into.left.begin(), into.left.end());
+			out_in.insert(out_in.end(), outof.left.begin(), outof.left.end());
+		}
+		const Block probe;
+		float input_step = 0.f;
+		for (std::size_t i = 1; i < kBlock; ++i) {
+			input_step = std::max(input_step, std::abs(probe.left[i] - probe.left[i - 1]));
+		}
+		float worst_in = 0.f;
+		float worst_out = 0.f;
+		for (std::size_t i = 1; i < in_out.size(); ++i) {
+			worst_in = std::max(worst_in, std::abs(in_out[i] - in_out[i - 1]));
+			worst_out = std::max(worst_out, std::abs(out_in[i] - out_in[i - 1]));
+		}
+		expect(worst_in).to_be_less_than(input_step + (2.f / 64.f));
+		expect(worst_out).to_be_less_than(input_step + (2.f / 64.f));
+		expect(in_out[(2 * kBlock) - 1]).to_be_within(1e-6f).of(0.f); // the new chain alone by the block's end
+		expect(std::abs(out_in[(3 * kBlock) - 1])).to_be_greater_than(0.f); // dry after the fade out
+	});
+
+	it("crossfades at equal gain: two chains that pass their input sum to it", _ {
+		Rig rig;
+		std::optional<SlotChain> a = rig.build(chain_of({gain_slot(1, 1.f)}));
+		std::optional<SlotChain> b = rig.build(chain_of({gain_slot(2, 1.f)}), &*a);
+		Block block;
+		const Block input;
+		std::ignore = effects::crossfade(&*a, &*b, block.left, block.right, {});
+		for (std::size_t i = 0; i < kBlock; ++i) {
+			expect(block.left[i]).to_be_within(1e-5f).of(input.left[i]);
+		}
+	});
+
+	it("runs the slots both chains share at their head once in a crossfade", _ {
+		Rig rig;
+		std::optional<SlotChain> a = rig.build(chain_of({ringer_slot(1), gain_slot(2, 0.5f)}));
+		for (uint32_t b = 0; b < 20; ++b) {
+			Block warm{1.f, b * kBlock};
+			std::ignore = run(*a, warm);
+		}
+		std::optional<SlotChain> b = rig.build(chain_of({ringer_slot(1), gain_slot(3, 0.25f)}), &*a);
+		// By hand: the ringer once, then each gain, faded linearly
+		spec_fx::Host direct_host;
+		DirectRinger ringer;
+		std::ignore = ringer.activate(kActivate, direct_host);
+		for (uint32_t blk = 0; blk < 20; ++blk) {
+			Block warm{1.f, blk * kBlock};
+			plugin::EffectBlock view{.frames = kBlock, .events = {}, .transport = {}, .left = warm.left, .right = warm.right};
+			std::ignore = ringer.process(view);
+		}
+		Block want{1.f, 20 * kBlock};
+		plugin::EffectBlock view{.frames = kBlock, .events = {}, .transport = {}, .left = want.left, .right = want.right};
+		std::ignore = ringer.process(view);
+		Block got{1.f, 20 * kBlock};
+		std::ignore = effects::crossfade(&*a, &*b, got.left, got.right, {});
+		for (std::size_t i = 0; i < kBlock; ++i) {
+			const float t = static_cast<float>(i + 1) / static_cast<float>(kBlock);
+			expect(got.left[i]).to_be_within(1e-5f).of((want.left[i] * 0.5f * (1.f - t)) + (want.left[i] * 0.25f * t));
+		}
+		ringer.deactivate();
+	});
+
+	it("skips a sleeping slot's silent blocks, still taking its param events", _ {
+		Rig rig;
+		std::optional<SlotChain> chain = rig.build(chain_of({gain_slot(1, 1.f)}));
+		auto& gain = plugin::clap::ClapPlugin<spec_fx::Gain>::of(chain->slot(1)->plugin()).instrument();
+		Block loud;
+		std::ignore = run(*chain, loud);
+		Block quiet{0.f};
+		expect(run(*chain, quiet)).to_equal(plugin::Status::SLEEP);
+		const uint32_t before = gain.blocks;
+		const std::array<plugin::Event, 1> half{plugin::Event{.offset = 0, .body = plugin::ParamValue{.id = DirectGain::kGain, .value = 0.5f}}};
+		const std::array<effects::SlotEvents, 1> events{effects::SlotEvents{.slot = 1, .events = half}};
+		for (int i = 0; i < 5; ++i) {
+			Block silence{0.f};
+			std::ignore = chain->process(silence.left, silence.right, {}, i == 2 ? std::span<const effects::SlotEvents>{events} : std::span<const effects::SlotEvents>{});
+			expect(std::ranges::all_of(silence.left, [](float s) { return s == 0.f; })).to_be_true();
+		}
+		expect(gain.blocks).to_equal(before);
+		expect(chain->slot(1)->param(DirectGain::kGain).value_or(-1.0)).to_equal(0.5);
+		Block again;
+		std::ignore = run(*chain, again);
+		expect(gain.blocks).to_equal(before + 1);
+	});
+
+	it("starts a slot's processing on its first block (the audio tier), not when built", _ {
+		Rig rig;
+		std::optional<SlotChain> chain = rig.build(chain_of({gain_slot(1, 1.f)}));
+		expect(chain->slot(1)->processing()).to_be_false();
+		Block block;
+		std::ignore = run(*chain, block);
+		expect(chain->slot(1)->processing()).to_be_true();
 	});
 
 	it("refuses a chain it cannot activate, the previous chain unchanged", _ {

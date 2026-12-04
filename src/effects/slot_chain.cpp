@@ -24,7 +24,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <numbers>
 #include <utility>
 
 namespace deluge::effects {
@@ -61,6 +60,7 @@ constexpr std::size_t kFadePiece = 128;
 struct SlotChain::Slot {
 	explicit Slot(plugin::clap::Hosted&& hosted) : fx{std::move(hosted)} {}
 	plugin::clap::Hosted fx;
+	plugin::Status last = plugin::Status::CONTINUE; ///< Its last block's status (audio tier).
 };
 
 /// What the audio tier writes: each position's pending params and one block's gathered events.
@@ -104,8 +104,8 @@ SlotChain::SlotChain() : scratch_{std::make_unique<Scratch>()} {
 }
 
 SlotChain::SlotChain(SlotChain&& other) noexcept
-    : entries_{std::exchange(other.entries_, {})}, scratch_{std::move(other.scratch_)},
-      state_{std::move(other.state_)} {
+    : entries_{std::exchange(other.entries_, {})}, scratch_{std::move(other.scratch_)}, state_{std::move(other.state_)},
+      changed_{other.changed_} {
 }
 
 SlotChain& SlotChain::operator=(SlotChain&& other) noexcept {
@@ -114,6 +114,7 @@ SlotChain& SlotChain::operator=(SlotChain&& other) noexcept {
 		entries_ = std::exchange(other.entries_, {});
 		scratch_ = std::move(other.scratch_);
 		state_ = std::move(other.state_);
+		changed_ = other.changed_;
 	}
 	return *this;
 }
@@ -166,12 +167,13 @@ std::optional<SlotChain> SlotChain::build(const ChainState& next, SlotChain* pre
 			continue; // a kind this build does not know: an empty slot, its state kept
 		}
 		if (!made->decode(s.state, plugin::CodecContext{})
-		    || !made->activate(static_cast<double>(activate.sample_rate), 1, activate.max_block) || !made->start()) {
+		    || !made->activate(static_cast<double>(activate.sample_rate), 1, activate.max_block)) {
 			chain.unwind(previous);
 			return std::nullopt;
 		}
 		chain.entries_[pos] = {.slot = new Slot{std::move(*made)}, .owned = true}; // NOLINT(*-owning-memory)
 	}
+	chain.changed_ = previous == nullptr || !(previous->state_ == chain.state_);
 	return chain;
 }
 
@@ -194,10 +196,11 @@ bool SlotChain::holds(const Slot* slot) const {
 }
 
 plugin::Status SlotChain::run(std::span<float> left, std::span<float> right, const plugin::Transport& transport,
-                              std::span<const SlotEvents> events, const SlotChain* skip) {
+                              std::span<const SlotEvents> events, const SlotChain* skip, std::size_t begin,
+                              std::size_t end) {
 	plugin::Status status = plugin::Status::SLEEP;
 	const auto frames = static_cast<uint32_t>(left.size());
-	for (std::size_t pos = 0; pos < state_.count; ++pos) {
+	for (std::size_t pos = begin; pos < std::min<std::size_t>(end, state_.count); ++pos) {
 		Slot* slot = entries_[pos].slot;
 		if (slot == nullptr || (skip != nullptr && skip->holds(slot))) {
 			continue;
@@ -217,7 +220,20 @@ plugin::Status SlotChain::run(std::span<float> left, std::span<float> right, con
 				std::ignore = block.push(e);
 			}
 		}
-		status = busier(status, status_of(slot->fx.process_in_place(frames, block.events(), left, right, transport)));
+		if (!slot->fx.processing()) {
+			std::ignore = slot->fx.start(); // CLAP's start_processing is an audio-thread call
+		}
+		const auto zero = [](float s) { return s == 0.f; };
+		if (slot->last == plugin::Status::SLEEP && std::ranges::all_of(left, zero)
+		    && std::ranges::all_of(right, zero)) {
+			// Asleep and fed silence: it would give silence; its params still land, in a block of 0 frames
+			if (!block.events().empty()) {
+				std::ignore = slot->fx.process_in_place(0, block.events(), {}, {}, transport);
+			}
+			continue;
+		}
+		slot->last = status_of(slot->fx.process_in_place(frames, block.events(), left, right, transport));
+		status = busier(status, slot->last);
 	}
 	return status;
 }
@@ -246,8 +262,16 @@ uint32_t SlotChain::cost_per_sample() const {
 	return cost;
 }
 
-plugin::Status crossfade(SlotChain& from, SlotChain& to, std::span<float> left, std::span<float> right,
+plugin::Status crossfade(SlotChain* from, SlotChain* to, std::span<float> left, std::span<float> right,
                          const plugin::Transport& transport, std::span<const SlotEvents> events) {
+	// The head both chains hold, slot for slot: it runs once and feeds both
+	std::size_t shared = 0;
+	if (from != nullptr && to != nullptr) {
+		const std::size_t limit = std::min<std::size_t>(from->state_.count, to->state_.count);
+		while (shared < limit && from->entries_[shared].slot == to->entries_[shared].slot) {
+			++shared;
+		}
+	}
 	const std::size_t n = left.size();
 	std::array<float, kFadePiece> old_left{};
 	std::array<float, kFadePiece> old_right{};
@@ -256,19 +280,24 @@ plugin::Status crossfade(SlotChain& from, SlotChain& to, std::span<float> left, 
 		const std::size_t m = std::min(kFadePiece, n - start);
 		const std::span<float> l = left.subspan(start, m);
 		const std::span<float> r = right.subspan(start, m);
+		// The new chain's events land on its first piece
+		const std::span<const SlotEvents> piece_events = start == 0 ? events : std::span<const SlotEvents>{};
+		if (shared > 0) {
+			status = to->run(l, r, transport, piece_events, nullptr, 0, shared);
+		}
 		std::ranges::copy(l, old_left.begin());
 		std::ranges::copy(r, old_right.begin());
-		std::ignore = from.run({old_left.data(), m}, {old_right.data(), m}, transport, {}, &to);
-		// The new chain's events land on its first piece
-		status = busier(status, to.run(l, r, transport, start == 0 ? events : std::span<const SlotEvents>{}, nullptr));
+		if (from != nullptr) {
+			std::ignore = from->run({old_left.data(), m}, {old_right.data(), m}, transport, {}, to, shared);
+		}
+		if (to != nullptr) {
+			status = busier(status, to->run(l, r, transport, piece_events, nullptr, shared));
+		}
 		for (std::size_t i = 0; i < m; ++i) {
-			// Reaches the new chain alone at the block's last sample
-			const float angle =
-			    static_cast<float>(start + i + 1) / static_cast<float>(n) * (std::numbers::pi_v<float> / 2.f);
-			const float in = std::sin(angle);
-			const float out = std::cos(angle);
-			l[i] = (l[i] * in) + (old_left[i] * out);
-			r[i] = (r[i] * in) + (old_right[i] * out);
+			// Equal gain: the outputs are correlated; the new chain alone at the block's last sample
+			const float t = static_cast<float>(start + i + 1) / static_cast<float>(n);
+			l[i] = (l[i] * t) + (old_left[i] * (1.f - t));
+			r[i] = (r[i] * t) + (old_right[i] * (1.f - t));
 		}
 	}
 	return status;
