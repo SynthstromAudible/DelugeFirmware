@@ -33,12 +33,11 @@
 #include "project/note_params.h"
 #include "project/note_probability.h"
 #include "project/sequence_direction.h"
+#include "util/c_string.h" // snprintf
 
-#include "util/c_string.h"
 #include <algorithm>
 #include <array>
 #include <cstdint>
-#include <cstring>
 #include <optional>
 #include <span>
 #include <string>
