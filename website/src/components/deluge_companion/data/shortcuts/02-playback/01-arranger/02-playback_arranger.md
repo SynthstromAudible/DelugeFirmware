@@ -183,23 +183,23 @@ Applies to the currently visible screen. Notes falling off the left side are del
 
 # Enable loop play mode from arranger to song mode
 
-#OFFICIAL #ARRANGER
+#OFFICIAL #ARRANGER #SESSION
 
 ```shortcut
-press(AUDITION)
+press(SONG), press(AUDITION)
 ```
 
-Playing instruments are indicated by colored lit audition buttons. Once a button is pressed, all audition buttons light to show loop mode is active.
+While the arrangement is playing, switch to Song view and press an audition (section) pad or a launch pad. Playback switches from the arrangement to session clip looping. Pressing an audition pad in arranger view only auditions the track.
 
 # Disable loop play mode from arranger to song mode
 
 #OFFICIAL #ARRANGER
 
 ```shortcut
-press(LAUNCH)
+hold(X) + press(PLAY)
 ```
 
-Play switches from clip loop mode back to arranger at the left-most visible column. The change happens at the end of the loop, in time with the sequence.
+In arranger view, hold the horizontal encoder and press Play to switch from session clip looping back to the arrangement, starting at the left-most visible column (or hold a row pad to start from that position). The change happens at the end of the loop, in time with the sequence. With accessibility shortcuts enabled, hold Cross instead of the horizontal encoder.
 
 # Change instrument preset
 
@@ -277,7 +277,7 @@ hold(AUDITION) + press(CV)
 hold(AUDITION) + press(SAVE)
 ```
 
-If the row contains unique / white instances they are lost completely.
+Only works when the track has no clips in Song view and no clip instances in the arrangement; otherwise a popup asks you to delete them first.
 
 # Rename track
 

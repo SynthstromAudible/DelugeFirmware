@@ -270,7 +270,7 @@ Community: A note row can have both note probability and note iterance set.
 - Hold audition pad and turn the select encoder right to enter note iterance editing mode.
 ```
 
-# Note Row Velocity
+# Note Row Length (Velocity Editor)
 
 #COMMUNITY #SYNTH #KIT #MIDI #CV #AUTOMATION #AUTOMATION_VELOCITY
 
@@ -278,7 +278,7 @@ Community: A note row can have both note probability and note iterance set.
 hold(AUDITION) + turn(X)
 ```
 
-Adjusts the selected note row's velocity. All note's in the note row will be set with the same value.
+Changes the length (number of steps) of the selected note row while in the Note Velocity Editor.
 
 # Edit Note Row Fill
 
@@ -310,7 +310,7 @@ press(BACK)
 
 Exits the note editor menu.
 
-# Note Editor Cross-Screen Editing
+# Switch Note Editor menu page
 
 #COMMUNITY #SYNTH #KIT #MIDI #CV #AUTOMATION #AUTOMATION_VELOCITY
 
@@ -318,7 +318,7 @@ Exits the note editor menu.
 press(CROSS)
 ```
 
-Edits notes across multiple screens while in the note editor.
+While the Note Editor menu is open, switches between its pages (for example to the parameter lock page).
 
 # Enter Note Row Editor
 
@@ -340,7 +340,7 @@ press(BACK)
 
 Exits the note row editor menu.
 
-# Note Row Transpose
+# Transpose clip by octave (Velocity Editor)
 
 #COMMUNITY #SYNTH #KIT #MIDI #CV #AUTOMATION #AUTOMATION_VELOCITY
 
@@ -348,7 +348,7 @@ Exits the note row editor menu.
 hold(Y) + turn(Y)
 ```
 
-Transposes the selected note row while editing velocity data.
+Transposes the whole clip by an octave while in the Note Velocity Editor, the same as in clip view.
 
 # Clear Selected Note Row
 
@@ -421,10 +421,10 @@ Loads a melodic pattern from a pattern file.
 #COMMUNITY #SYNTH #MIDI #CV
 
 ```shortcut
-press(SAVE) + press(CROSS) + press(X)
+hold(LOAD) + hold(CROSS) + press(X)
 ```
 
-Loads a pattern into the clipboard without replacing the existing notes.
+Opens the pattern browser. The loaded pattern is pasted on top of the existing notes instead of replacing them.
 
 # Load Melodic Pattern without Scaling
 
@@ -496,10 +496,12 @@ hold(Y) + turn(Y)
 hold(SHIFT) + hold(Y) + turn(Y)
 ```
 
-# Transpose all clips by semitone (scale on)
+# Transpose current clip by scale step (scale on)
 
 #OFFICIAL #COMMUNITY #SYNTH #MIDI #CV
 
 ```shortcut
 hold(SHIFT) + hold(Y) + turn(Y)
 ```
+
+Moves every note in the current clip up or down one step of the current scale. Other clips are not affected.

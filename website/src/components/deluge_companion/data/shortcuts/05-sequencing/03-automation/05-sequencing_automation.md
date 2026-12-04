@@ -28,10 +28,10 @@ Opens or closes the Automation View Editor for the selected parameter while in a
 #COMMUNITY #AUTOMATION_PARAMETER #AUTOMATION_VELOCITY
 
 ```shortcut
-press(ENTIRE), hold(SHIFT) + press(CLIP), hold(AUDITION) + press(CLIP)
+hold(SHIFT) + press(CLIP), hold(AUDITION) + press(CLIP), hold(SHIFT) + press(SONG)
 ```
 
-Returns to Automation Overview from Automation Editor or Note Velocity Editor.
+Returns to Automation Overview from Automation Editor or Note Velocity Editor. From the Automation Editor (not the Note Velocity Editor), pressing Affect Entire also returns to the overview.
 
 # Clear Automation in Automation View
 

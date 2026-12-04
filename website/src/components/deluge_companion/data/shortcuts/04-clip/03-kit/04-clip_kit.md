@@ -115,7 +115,17 @@ hold(AUDITION) + press(NAME)
 hold(GRID) + press(SAVE)
 ```
 
-Hold a grid pad for the row you want to delete, then press Save/Delete.
+Hold a grid pad for the row you want to delete, then press Save/Delete. The kit must have at least two rows.
+
+# Save kit row as synth preset
+
+#COMMUNITY #KIT
+
+```shortcut
+hold(AUDITION) + press(SAVE)
+```
+
+Saves the sound of the auditioned kit row as a synth preset. Only works on rows containing a sound (not MIDI/CV rows).
 
 # MIDI note output in a kit clip
 

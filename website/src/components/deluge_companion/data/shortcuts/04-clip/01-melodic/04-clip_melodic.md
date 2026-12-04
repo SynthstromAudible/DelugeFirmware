@@ -26,7 +26,7 @@ Sets the new root note. This can also be set from keyboard view.
 #OFFICIAL #SYNTH #MIDI #CV
 
 ```shortcut
-hold(AUDITION) + turn(SELECT)
+hold(AUDITION) + hold(SELECT) + turn(SELECT)
 ```
 
-Sharpens or flattens a note. Scale must be lit; otherwise all notes / semitones are present. Prepend Shift to do this silently.
+Hold an audition pad, push and hold the Select knob, then turn it to sharpen or flatten that note of the scale. Scale mode must be on; otherwise all notes / semitones are present. Turning Select without pushing it edits the row's probability / iterance instead. Prepend Shift to do this silently.

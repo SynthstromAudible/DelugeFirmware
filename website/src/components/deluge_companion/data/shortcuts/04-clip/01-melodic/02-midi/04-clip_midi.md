@@ -80,20 +80,20 @@ Saves renamed MIDI CC labels into the current MIDI preset.
 #COMMUNITY #MIDI
 
 ```shortcut
-press(SAVE), turn(PARAMETER)
+hold(SAVE) + press(PARAMETER)
 ```
 
-Writes the current MIDI CC labels to a MIDI device definition file.
+Hold Save and push either gold knob to write the current MIDI CC labels to a MIDI device definition file.
 
 # Load MIDI CC Labels from File
 
 #COMMUNITY #MIDI
 
 ```shortcut
-press(LOAD), turn(PARAMETER)
+hold(LOAD) + press(PARAMETER)
 ```
 
-Loads MIDI CC labels from a MIDI device definition file.
+Hold Load and push either gold knob to load MIDI CC labels from a MIDI device definition file.
 
 # Unlink MIDI Device Definition
 

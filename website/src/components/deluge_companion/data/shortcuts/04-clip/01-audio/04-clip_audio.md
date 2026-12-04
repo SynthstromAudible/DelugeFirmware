@@ -142,7 +142,7 @@ Also available in Audio Clip Sound Menu > ACTIONS.
 #COMMUNITY #AUDIO
 
 ```shortcut
-hold(SHIFT) + press(Y) + turn(X)
+hold(SHIFT) + hold(X) + turn(X)
 ```
 
 ```community

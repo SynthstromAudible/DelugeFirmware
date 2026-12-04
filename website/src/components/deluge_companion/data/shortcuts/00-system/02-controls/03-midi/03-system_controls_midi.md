@@ -28,10 +28,10 @@ In Synth, any audition / row pressed assigns all. In Kit, only the pressed instr
 #OFFICIAL #SESSION
 
 ```shortcut
-hold(LEARN) + hold(AUDITION) + press(EXTERNAL)
+hold(LEARN) + hold(LAUNCH) + press(EXTERNAL)
 ```
 
-Can trigger clip mutes from Song mode via an external MIDI controller. Deluge uses MIDI notes, not CC values, for mapping.
+Hold Learn and a clip's launch (mute) pad in Song view, then send a MIDI note from the external controller. That note then toggles the clip's mute. Deluge uses MIDI notes, not CC values, for mapping.
 
 # External controller to trigger play (from song mode)
 
@@ -68,8 +68,10 @@ Any already learned MIDI functions flash when the Learn/Input button alone is he
 #OFFICIAL #SESSION
 
 ```shortcut
-hold(SHIFT) + hold(LEARN) + hold(AUDITION)
+hold(LEARN) + press(LAUNCH)
 ```
+
+Hold Learn and press the clip's launch (mute) pad without sending any MIDI to clear its learned note.
 
 # Unlearn external controller to trigger play (from song mode)
 

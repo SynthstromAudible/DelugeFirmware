@@ -117,7 +117,7 @@ Automation is copied one parameter at a time at the current zoom level. You can 
 hold(SHIFT) + hold(LEARN) + press(PARAMETER)
 ```
 
-Press Select to cancel section switching during countdown.
+Pastes the copied automation onto the parameter of the pushed gold knob.
 
 # Parameter change / lock per note in clip view
 
@@ -127,7 +127,7 @@ Press Select to cancel section switching during countdown.
 hold(GRID_LIT) + turn(PARAMETER)
 ```
 
-Press any column pad to set the automation value manually between 0 on the bottom pad and 127 on the top pad. Hold a column pad to adjust automation values.
+Hold a note pad and turn a gold knob to set a parameter lock for that note.
 
 # Parameter change / lock per clip in session view or arranger view
 

@@ -3,13 +3,15 @@ capability-order: 6
 sub-capability: Sequencing (Clip)
 sub-capability-order: 1
 
-# Clear notes / audio file and automation
+# Clear notes / audio file
 
 #OFFICIAL #COMMUNITY #SYNTH #KIT #MIDI #CV #AUDIO
 
 ```shortcut
 hold(X) + press(BACK)
 ```
+
+Clears the clip's notes (or audio file). By default automation is kept; it is cleared only when done from Automation View, or when the "Settings > Defaults > Automation > Clear" setting is turned off.
 
 # Duplicate clip content - double and append
 

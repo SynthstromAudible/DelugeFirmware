@@ -86,8 +86,10 @@ press(RECORD), press(PLAY), hold(RECORD) + press(AUDITION)
 #OFFICIAL #SESSION
 
 ```shortcut
-hold(SHIFT) + press(TAP)
+press(RECORD), press(PLAY)
 ```
+
+In a blank song with the metronome off, start recording a loop; its length sets the tempo. Tempo detection is disabled while the metronome is on (Shift + Tap Tempo toggles the metronome).
 
 # Preset tempo for loop recording
 
