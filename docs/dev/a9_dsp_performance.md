@@ -1302,6 +1302,30 @@ Against F1b-2 (8f9255ca0), 3 rounds each, 2026-12-03, cycles per voice-sample at
 - **The image.** The instrument's pool keeps a per-part state, so it is a different type from the plain warp pool: the
   float_instrument list no longer carries `fp_pool_warp_*` (two copies of the warp render did not fit).
 
+### The row over lanes (F1c-2)
+
+Against F1c-1 (101814c5b), 3 rounds each, 2026-12-04, cycles per voice-sample at n = 128 (instructions). Both images
+built with `DELUGE_DSP_BENCH_SKIP=delay_feedback_chain`: with the row's bank forms (Poly2 and Poly4) the full list
+outgrows the on-chip SRAM (F1c-1's image had about 10 KB to spare; the trimmed F1c-2 image has 13.5 KB).
+
+| case | F1c-1 | F1c-2 | |
+|---|---|---|---|
+| `fp_instrument_direct_4` | 310.8 (211) | 302.2 (204) | −2.7 % |
+| `fp_instrument_direct_4_matrix` | 321.5 (217) | 314.2 (210) | −2.3 % |
+| `fp_instrument_direct_4_envelopes` | 336.6 (236) | 329.9 (229) | −2.0 % |
+| `fp_instrument_warp_1` | 687.7 (622) | 682.7 (615) | −0.7 % |
+| `fp_instrument_warp_4` | 317.2 (212) | 306.0 (205) | −3.6 % |
+
+- **A third of the ceiling.** Building the row once per bank with lane 0's values copied to every lane (a throwaway)
+  ran 7.5–8.9 % faster; the real bank form builds every lane's own blocks, so the band search, the table fields and
+  each lane's pitch (`std::exp2`) stay per lane, and the longer tan and the reciprocals' Newton steps cost their share.
+  The rounds agree within 0.1 %. At smaller blocks the control work weighs more: `direct_4` 498.5 → 458.1 at n = 32
+  (−8.1 %), 373.8 → 354.8 at n = 64 (−5.1 %).
+- **The BLEP pool** (`float_pool`), its SVF gains now float instead of double: 2.2–4.5 % faster (`fp_pool_blep_4`
+  43.5 → 41.6). **The modal bank** (`physical`), on the series tan: 0.2–0.6 % slower (`fp_modal_64_poly4`
+  1329.3 → 1335.4). **The layered drums**: unchanged.
+- **What is left per lane:** the note's sources into the pass, the amp check, the band search and the pitch.
+
 ## Float warp voice through the pool
 
 `float_pool_warp` list (`docs/dev/device_benchmarking.md`): the warp voice (`synth::fp::WarpStage`: osc 1 a saw with

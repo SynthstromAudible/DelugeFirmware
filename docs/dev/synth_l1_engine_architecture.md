@@ -210,8 +210,10 @@ its amp program's bookkeeping) is the voice pool's per-lane state, packed in the
 and moved with it; a layer's four LFOs and four envelopes are each one bank, a lane each. A layer pass each block
 evaluates the layer destinations (the LFO rates, later F3's slots) and the layer's LFOs and envelopes; a part pass,
 as the pool asks for a bank's controls, runs over the bank's lanes (four parts per NEON operation: `evaluate_lanes`,
-LFO k and envelope k of the bank's parts as one bank), then builds each lane's row controls; the mix gains, read a
-bank at a time, glide across the block. The compiler (interaction tier) refuses routings it cannot make, and the
+LFO k and envelope k of the bank's parts as one bank), then hands the row its values as V by param id and the lanes'
+notes, and the row builds the bank's block controls in one call (`R::controls<V>`: the warp oscillators' blocks and the
+SVF's gains over the lanes, each lane's pitch exactly by `std::exp2`); the mix gains, read a bank at a time, glide
+across the block. The compiler (interaction tier) refuses routings it cannot make, and the
 codec refuses them, as `set_state` does before it changes anything. A new layer's two cables are velocity (squared by
 its curve) and ENV 1 onto its parts' gain, so a part sounds at level · velocity² · ENV 1. Loudness is an ordinary
 target: the plain ENV 1 cable (a per-note ENV 1, unipolar, not inverted, uncurved, at depth 1) is applied by the pool's
