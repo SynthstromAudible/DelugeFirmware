@@ -184,9 +184,10 @@ struct WarpStage {
 		for (std::size_t k = 0; k < 2; ++k) {
 			b.osc[k] = warp::osc_block<V>(shared.osc[k], controls.osc[k], controls.slots[k]);
 			b.dry[k] = warp::osc_block<V>(shared.dry[k], controls.osc[k], {});
-			const V render_frequency = warp::lanes::clamp(controls.osc[k].frequency, 1e-6f, 0.45f) * per_render;
+			const V render_frequency =
+			    dsp::clamp_lanes(dsp::or_if_nan(controls.osc[k].frequency, 1e-6f), 1e-6f, 0.45f) * per_render;
 			for (std::size_t s = 0; s < 2; ++s) {
-				const V ratio = warp::lanes::clamp(controls.sine_ratio[k][s], 1.f / 16.f, 16.f);
+				const V ratio = dsp::clamp_lanes(dsp::or_if_nan(controls.sine_ratio[k][s], 1.f), 1.f / 16.f, 16.f);
 				using dsp::min; // a pack's is its own, found by its argument
 				b.sine_inc[k][s] = dsp::fp::increment_of(min(render_frequency * ratio, V{warp::kMaxIncrement}));
 			}

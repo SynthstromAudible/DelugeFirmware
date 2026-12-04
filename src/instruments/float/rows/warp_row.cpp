@@ -134,7 +134,7 @@ synth::fp::WarpPartControlsT<V> detail::warp_controls(std::span<const V> values,
 	for (std::size_t l = 0; l < parts.size(); ++l) {
 		const float note = parts[l].on.note + parts[l].tuning;
 		const float f1 = 440.f * std::exp2((note - 69.f) / 12.f) / context.sample_rate;
-		const float transpose = dsp::fp::detail::lane(at(values, WarpParam::OSC2_TRANSPOSE), l);
+		const float transpose = dsp::fp::lane_of(at(values, WarpParam::OSC2_TRANSPOSE), l);
 		dsp::fp::put_lane(c.osc[0].frequency, l, f1);
 		dsp::fp::put_lane(c.osc[1].frequency, l, f1 * std::exp2(transpose / 12.f));
 	}
@@ -241,12 +241,21 @@ void WarpRow::controls(const Shared& shared, std::span<const V> values,
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 	std::get<0>(blocks) =
 	    synth::fp::WarpStage::block(std::get<0>(shared), detail::warp_controls<V>(values, parts, context));
+	// The cutoff over the sample rate is a multiply by its reciprocal: within an ulp of the quotient
 	std::get<1>(blocks) = synth::fp::SvfStage::block(dsp::fp::Svf::SettingsT<V>{
 	    .cutoff = at(values, WarpParam::CUTOFF) * V{1.f / context.sample_rate}, .q = at(values, WarpParam::RESONANCE)});
 	std::get<2>(blocks).gain = V{1.f}; // velocity reaches the level by the layer's mod matrix (its default cable)
 }
 
 // The bank widths the pool renders: one part, Poly2, Poly4
+template synth::fp::WarpPartControlsT<dsp::f32>
+detail::warp_controls<dsp::f32>(std::span<const dsp::f32>, std::span<const PartInput, 1>, const RowContext&);
+template synth::fp::WarpPartControlsT<dsp::Pack<dsp::f32, 2>>
+detail::warp_controls<dsp::Pack<dsp::f32, 2>>(std::span<const dsp::Pack<dsp::f32, 2>>, std::span<const PartInput, 2>,
+                                              const RowContext&);
+template synth::fp::WarpPartControlsT<dsp::Pack<dsp::f32, 4>>
+detail::warp_controls<dsp::Pack<dsp::f32, 4>>(std::span<const dsp::Pack<dsp::f32, 4>>, std::span<const PartInput, 4>,
+                                              const RowContext&);
 template void WarpRow::controls<dsp::f32>(const Shared&, std::span<const dsp::f32>, std::span<const PartInput, 1>,
                                           const RowContext&, BlocksT<dsp::f32>&);
 template void WarpRow::controls<dsp::Pack<dsp::f32, 2>>(const Shared&, std::span<const dsp::Pack<dsp::f32, 2>>,

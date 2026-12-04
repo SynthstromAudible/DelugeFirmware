@@ -65,8 +65,9 @@ struct RowContext {
 template <class R>
 concept float_engine_row =
     requires(const R::Sound& sound, const R::Shared& shared, std::span<const float> values,
-             std::span<const dsp::Pack<float, 4>> bank_values, std::span<const PartInput, 1> part,
-             std::span<const PartInput, 4> bank, const RowContext& context, R::Blocks& blocks,
+             std::span<const dsp::Pack<float, 2>> pair_values, std::span<const dsp::Pack<float, 4>> bank_values,
+             std::span<const PartInput, 1> part, std::span<const PartInput, 2> pair, std::span<const PartInput, 4> bank,
+             const RowContext& context, R::Blocks& blocks, R::template BlocksT<dsp::Pack<float, 2>>& pair_blocks,
              R::template BlocksT<dsp::Pack<float, 4>>& bank_blocks, plugin::ParamId id, const dsp::fp::Program& amp) {
 	    typename R::Chain;
 	    { R::kName } -> std::convertible_to<std::string_view>;
@@ -75,6 +76,7 @@ concept float_engine_row =
 	    { R::settings_for(amp, context) } -> std::same_as<typename R::Settings>;
 	    { R::costs_for(sound) } -> std::same_as<synth::fp::CostTable>;
 	    R::template controls<float>(shared, values, part, context, blocks);
+	    R::template controls<dsp::Pack<float, 2>>(shared, pair_values, pair, context, pair_blocks);
 	    R::template controls<dsp::Pack<float, 4>>(shared, bank_values, bank, context, bank_blocks);
 	    { R::shared_param(id) } -> std::same_as<bool>;
 	    { R::reads_table(sound, std::size_t{}) } -> std::same_as<bool>;

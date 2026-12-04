@@ -190,9 +190,9 @@ template <class V>
 		return select(x < V{0.f}, V{-1.f} * square, square);
 	}
 	V out = x;
-	for (std::size_t l = 0; l < lanes::kCount<V>; ++l) {
-		const f32 v = lanes::get(x, l);
-		lanes::set(out, l, v < 0.f ? -power(-v, exponent) : power(v, exponent));
+	for (std::size_t l = 0; l < dsp::fp::kLanesOf<V>; ++l) {
+		const f32 v = dsp::fp::lane_of(x, l);
+		dsp::fp::put_lane(out, l, v < 0.f ? -power(-v, exponent) : power(v, exponent));
 	}
 	return out;
 }

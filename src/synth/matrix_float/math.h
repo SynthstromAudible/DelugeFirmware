@@ -36,51 +36,7 @@ namespace deluge::synth::matrix_float {
 
 using dsp::f32;
 
-/// Lane access over f32 (one lane) and Pack<f32, N> (N), and their uint32 phases.
-namespace lanes {
-/// How many lanes a V has: 1 for f32, N for a Pack<f32, N>.
-template <class V>
-inline constexpr std::size_t kCount = 1;
-template <std::size_t N>
-inline constexpr std::size_t kCount<dsp::Pack<f32, N>> = N;
-/// Lane @p l of @p v.
-[[nodiscard]] inline f32 get(f32 v, std::size_t /*l*/) {
-	return v;
-}
-template <std::size_t N>
-[[nodiscard]] inline f32 get(const dsp::Pack<f32, N>& v, std::size_t l) {
-	return v.get(l);
-}
-[[nodiscard]] inline uint32_t get(uint32_t v, std::size_t /*l*/) {
-	return v;
-}
-template <std::size_t N>
-[[nodiscard]] inline uint32_t get(const dsp::fp::U32Pack<N>& v, std::size_t l) {
-	return v.get(l);
-}
-inline void set(uint32_t& v, std::size_t /*l*/, uint32_t x) {
-	v = x;
-}
-template <std::size_t N>
-inline void set(dsp::fp::U32Pack<N>& v, std::size_t l, uint32_t x) {
-	v.set(l, x);
-}
-/// Lane @p l of @p v set to @p x.
-inline void set(f32& v, std::size_t /*l*/, f32 x) {
-	v = x;
-}
-template <std::size_t N>
-inline void set(dsp::Pack<f32, N>& v, std::size_t l, f32 x) {
-	v.set(l, x);
-}
-} // namespace lanes
-
-/// @brief @p x clamped to [@p lo, @p hi] in each lane, as std::clamp: lo below it, hi above it.
-template <class V>
-[[nodiscard]] inline V clamp_lanes(V x, f32 lo, f32 hi) {
-	using dsp::select;
-	return select(x < V{lo}, V{lo}, select(V{hi} < x, V{hi}, x));
-}
+using dsp::clamp_lanes;
 
 /// @brief 2^@p x in each lane of @p V (f32 or a Pack), @p x clamped to [−126, 126]: a whole power by the exponent bits,
 /// the rest a degree-6 series on [−½, ½] (relative error under 3·10⁻⁷); every lane computes what the scalar does.
@@ -110,7 +66,7 @@ template <class V>
 		return series(f) * std::bit_cast<f32>(static_cast<uint32_t>(n + 127) << 23);
 	}
 	else {
-		constexpr std::size_t kN = lanes::kCount<V>;
+		constexpr std::size_t kN = dsp::fp::kLanesOf<V>;
 		x = clamp_lanes(x, -126.f, 126.f);
 		const auto n = __builtin_convertvector((x + V{128.5f}).v, dsp::detail::I32Lanes<kN>) - 128;
 		const V f = x - V{__builtin_convertvector(n, dsp::detail::F32Lanes<kN>)};

@@ -29,6 +29,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <limits>
 
 #ifdef __ARM_NEON
 #include <arm_neon.h>
@@ -466,6 +467,18 @@ template <std::size_t N>
 		m[2] = P{__builtin_shufflevector(ab_even, cd_even, 2, 3, 6, 7)};
 		m[3] = P{__builtin_shufflevector(ab_odd, cd_odd, 2, 3, 6, 7)};
 	}
+}
+
+/// @brief @p x clamped to [@p lo, @p hi] in each lane of V (f32 or Pack<f32, N>), as std::clamp: a NaN passes through.
+template <class V>
+[[nodiscard]] [[gnu::always_inline]] inline V clamp_lanes(V x, f32 lo, f32 hi) {
+	return select(x < V{lo}, V{lo}, select(V{hi} < x, V{hi}, x));
+}
+
+/// @brief Each lane of @p x that is not NaN, else @p otherwise.
+template <class V>
+[[nodiscard]] [[gnu::always_inline]] inline V or_if_nan(V x, f32 otherwise) {
+	return select(x >= V{-std::numeric_limits<f32>::infinity()}, x, V{otherwise});
 }
 
 } // namespace deluge::dsp

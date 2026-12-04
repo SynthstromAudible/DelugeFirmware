@@ -211,16 +211,24 @@ template <class V>
 	return base[index];
 }
 
-namespace detail {
-/// @brief Lane @p l of @p v.
-[[nodiscard, gnu::always_inline]] inline f32 lane(const f32& v, std::size_t /*l*/) {
+/// @brief Lane @p l of @p v; for a scalar, @p l is 0.
+[[nodiscard, gnu::always_inline]] inline f32 lane_of(f32 v, std::size_t /*l*/) {
 	return v;
 }
+/// @brief Lane @p l of @p v.
 template <std::size_t N>
-[[nodiscard, gnu::always_inline]] inline f32 lane(const Pack<f32, N>& v, std::size_t l) {
+[[nodiscard, gnu::always_inline]] inline f32 lane_of(const Pack<f32, N>& v, std::size_t l) {
 	return v.get(l);
 }
-} // namespace detail
+/// @brief Lane @p l of @p v; for a scalar, @p l is 0.
+[[nodiscard, gnu::always_inline]] inline uint32_t lane_of(uint32_t v, std::size_t /*l*/) {
+	return v;
+}
+/// @brief Lane @p l of @p v.
+template <std::size_t N>
+[[nodiscard, gnu::always_inline]] inline uint32_t lane_of(const U32Pack<N>& v, std::size_t l) {
+	return v.get(l);
+}
 
 /// @brief Sets lane @p lane of @p v to @p x; for a scalar, @p lane is 0.
 inline void put_lane(f32& v, [[maybe_unused]] std::size_t lane, f32 x) {

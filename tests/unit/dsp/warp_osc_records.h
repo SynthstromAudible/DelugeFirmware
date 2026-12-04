@@ -25,11 +25,11 @@
 // beside FM phase and beside hard sync. The wavetable2d_ entries, recorded 2026-12-01, pin Shape::WAVETABLE_2D on the
 // same table at position 0.35: at 45° and 90° at 1x, at 45° beside FM linear at wet 0.5 (the dry blend's own wrap
 // events) and FM phase with feedback (the fused read), and at 45° beside FM phase at 2x. A change here is a change in
-// what the oscillator renders. Re-pinned 2026-12-04 (F1c-2): the block values over lanes (dsp::reciprocal, rsqrt,
-// the angle by a multiply) move the super_ entries' gains by an ulp or two: their outputs within 2.9e-7 of the peak
-// (−131 dB or less), beside fold 3.1e-5 (−90 dB, the folder's gain); super_feedback's FM phase feedback, at an index
-// of about 12 radians, multiplies a 1-ulp difference about tenfold a sample (chaotic, as such feedback is), so it is a
-// different noise from its 9th sample.
+// what the oscillator renders. The super_ entries, pinned 2026-12-04, take their block values over lanes
+// (dsp::reciprocal, dsp::rsqrt, the angle by a multiply), an ulp or two from the exact division's gains: their outputs
+// within 2.9e-7 of the peak of the exact gains' (−131 dB or less), beside fold 3.1e-5 (−90 dB, the folder's gain);
+// super_feedback's FM phase feedback, at an index of about 12 radians, multiplies a 1-ulp difference about tenfold a
+// sample (chaotic, as such feedback is), so it is a different noise from its 9th sample.
 
 #include <array>
 #include <cstdint>

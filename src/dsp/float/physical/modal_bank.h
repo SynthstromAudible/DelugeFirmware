@@ -47,10 +47,10 @@ namespace deluge::dsp::fp {
 /// modes). Each lane equals the scalar copy bit for bit.
 ///
 /// **Per block.** `coefficients` only clamps and stores each mode's frequency, Q and gain targets. `prepare` derives
-/// the SVF terms lane-wide, g = fast_tan_pi(f), k = 1/q, a1 = 1/(1 + g(g + k)), a2 = g·a1, a3 = g·a2 (the reciprocals
-/// NEON's estimate refined), for the modes below the lanes' highest active count, which bounds the block's mode loop. A
-/// mode at or past a lane's own active count is at rest in that lane: its integrators and gains are zeroed every block,
-/// so a mode that comes back starts silent. Changing a mode's frequency or Q keeps its integrators, as fp::Svf does.
+/// the SVF terms lane-wide by Svf::terms (g = tan(π·f), k = 1/q, a1 = 1/(1 + g(g + k)), a2 = g·a1, a3 = g·a2), for the
+/// modes below the lanes' highest active count, which bounds the block's mode loop. A mode at or past a lane's own
+/// active count is at rest in that lane: its integrators and gains are zeroed every block, so a mode that comes back
+/// starts silent. Changing a mode's frequency or Q keeps its integrators, as fp::Svf does.
 ///
 /// **Gains ramp** per sample from the last block's value to the new target, linearly, landing on the target at the
 /// block's last sample (to rounding); a block of 0 samples moves nothing. A mode at rest (both integrators zero: fresh,
@@ -162,16 +162,13 @@ struct ModalBank {
 			s.gain_left[i] = select(in_use, select(still, c.target_left[i], s.gain_left[i]), zero);
 			s.gain_right[i] = select(in_use, select(still, c.target_right[i], s.gain_right[i]), zero);
 			if (i < b.bound) {
-				const V g = detail::fast_tan_pi(c.frequency[i]);
-				const V k = reciprocal(c.q[i]);
-				const V a1 = reciprocal(V{1.f} + (g * (g + k)));
-				const V a2 = g * a1;
+				const Svf::CoefficientsT<V> t = Svf::terms(c.frequency[i], c.q[i]);
 				// A mode out of use in a lane still ticks there (the loop runs to the busiest lane's count): with all
 				// three terms zero its integrators stay at the zero prepare gave them, so nothing stale comes back
 				// when the lane's count regrows.
-				b.a1[i] = select(in_use, a1, zero);
-				b.a2[i] = select(in_use, a2, zero);
-				b.a3[i] = select(in_use, g * a2, zero);
+				b.a1[i] = select(in_use, t.a1, zero);
+				b.a2[i] = select(in_use, t.a2, zero);
+				b.a3[i] = select(in_use, t.a3, zero);
 				b.step_left[i] = select(in_use, (c.target_left[i] - s.gain_left[i]) * per_sample, zero);
 				b.step_right[i] = select(in_use, (c.target_right[i] - s.gain_right[i]) * per_sample, zero);
 			}

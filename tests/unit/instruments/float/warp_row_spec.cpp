@@ -66,6 +66,52 @@ template <class Bank>
 	return same(std::get<0>(bank), std::get<0>(one)) && svf_same && same(std::get<2>(bank), std::get<2>(one));
 }
 
+/// How many lanes of an N-lane bank's blocks differ from one part's (SUPER, PW_ASYM, FM phase and fold; notes,
+/// transposes, depths, cutoffs and Qs across the lanes).
+template <std::size_t N>
+[[nodiscard]] std::size_t bank_differs() {
+	using PN = deluge::dsp::Pack<float, N>;
+	sfp::WarpSound s = sound();
+	s.osc[1].slots[0] = sfp::WarpSlotSound{.mode = warp::Mode::SUPER};
+	s.osc[1].slots[1] = sfp::WarpSlotSound{.mode = warp::Mode::PW_ASYM};
+	const RowContext rc{.sample_rate = 48000.f};
+	const WarpRow::Shared shared = WarpRow::shared_for(s, defaults(), rc);
+	const std::array<PartInput, 4> all{PartInput{.on = {.note = 36.f}}, PartInput{.on = {.note = 61.f}, .tuning = 0.3f},
+	                                   PartInput{.on = {.note = 79.f}},
+	                                   PartInput{.on = {.note = 104.f}, .tuning = -2.f}};
+	std::array<PartInput, N> parts{};
+	std::array<std::vector<float>, N> lanes{};
+	for (std::size_t l = 0; l < N; ++l) {
+		parts[l] = all[l * (4 / N)];
+		lanes[l] = defaults();
+		const auto t = static_cast<float>(l * (4 / N)) / 3.f;
+		set(lanes[l], WarpParam::OSC2_TRANSPOSE, -7.f + (19.f * t));
+		set(lanes[l], WarpParam::SLOT1A_DEPTH, t);
+		set(lanes[l], WarpParam::SLOT1B_DEPTH, 1.f - t);
+		set(lanes[l], WarpParam::SLOT2A_DEPTH, 0.2f + (0.5f * t));
+		set(lanes[l], WarpParam::SLOT2B_DEPTH, 0.9f * t);
+		set(lanes[l], WarpParam::SLOT2A_WET, 1.f - (0.5f * t));
+		set(lanes[l], WarpParam::OSC2_LEVEL, 0.3f * t);
+		set(lanes[l], WarpParam::CUTOFF, 200.f + (15000.f * t * t));
+		set(lanes[l], WarpParam::RESONANCE, 0.6f + (20.f * t));
+	}
+	std::vector<PN> values(lanes[0].size());
+	for (std::size_t id = 0; id < values.size(); ++id) {
+		for (std::size_t l = 0; l < N; ++l) {
+			values[id].set(l, lanes[l][id]);
+		}
+	}
+	WarpRow::BlocksT<PN> bank{};
+	WarpRow::controls<PN>(shared, values, std::span<const PartInput, N>{parts}, rc, bank);
+	std::size_t differ = 0;
+	for (std::size_t l = 0; l < N; ++l) {
+		WarpRow::Blocks one{};
+		WarpRow::controls<float>(shared, lanes[l], std::span<const PartInput, 1>{&parts[l], 1}, rc, one);
+		differ += lane_is(bank, l, one) ? 0 : 1;
+	}
+	return differ;
+}
+
 } // namespace
 
 // clang-format off
@@ -103,41 +149,9 @@ describe warp_row("the warp engine row", ${
 		expect(std::get<2>(blocks).gain).to_equal(1.f);
 	});
 
-	it("builds a bank's blocks as one part's in each lane, bit for bit", _ {
-		using P4 = deluge::dsp::Pack<float, 4>;
-		sfp::WarpSound s = sound();
-		s.osc[1].slots[0] = sfp::WarpSlotSound{.mode = warp::Mode::SUPER};
-		s.osc[1].slots[1] = sfp::WarpSlotSound{.mode = warp::Mode::PW_ASYM};
-		const RowContext rc{.sample_rate = 48000.f};
-		const WarpRow::Shared shared = WarpRow::shared_for(s, defaults(), rc);
-		std::array<std::vector<float>, 4> lanes{defaults(), defaults(), defaults(), defaults()};
-		const std::array<PartInput, 4> parts{PartInput{.on = {.note = 36.f}}, PartInput{.on = {.note = 61.f}, .tuning = 0.3f},
-		                                     PartInput{.on = {.note = 79.f}}, PartInput{.on = {.note = 104.f}, .tuning = -2.f}};
-		for (std::size_t l = 0; l < 4; ++l) {
-			const auto t = static_cast<float>(l) / 3.f;
-			set(lanes[l], WarpParam::OSC2_TRANSPOSE, -7.f + (19.f * t));
-			set(lanes[l], WarpParam::SLOT1A_DEPTH, t);
-			set(lanes[l], WarpParam::SLOT1B_DEPTH, 1.f - t);
-			set(lanes[l], WarpParam::SLOT2A_DEPTH, 0.2f + (0.5f * t));
-			set(lanes[l], WarpParam::SLOT2B_DEPTH, 0.9f * t);
-			set(lanes[l], WarpParam::SLOT2A_WET, 1.f - (0.5f * t));
-			set(lanes[l], WarpParam::OSC2_LEVEL, 0.3f * t);
-			set(lanes[l], WarpParam::CUTOFF, 200.f + (15000.f * t * t));
-			set(lanes[l], WarpParam::RESONANCE, 0.6f + (20.f * t));
-		}
-		std::vector<P4> values(lanes[0].size());
-		for (std::size_t id = 0; id < values.size(); ++id) {
-			for (std::size_t l = 0; l < 4; ++l) { values[id].set(l, lanes[l][id]); }
-		}
-		WarpRow::BlocksT<P4> bank{};
-		WarpRow::controls<P4>(shared, values, std::span<const PartInput, 4>{parts}, rc, bank);
-		std::size_t differ = 0;
-		for (std::size_t l = 0; l < 4; ++l) {
-			WarpRow::Blocks one{};
-			WarpRow::controls<float>(shared, lanes[l], std::span<const PartInput, 1>{&parts[l], 1}, rc, one);
-			differ += lane_is(bank, l, one) ? 0 : 1;
-		}
-		expect(differ).to_equal(std::size_t{0});
+	it("builds a bank's blocks as one part's in each lane, bit for bit, Poly4 and Poly2", _ {
+		expect(bank_differs<4>()).to_equal(std::size_t{0});
+		expect(bank_differs<2>()).to_equal(std::size_t{0});
 	});
 
 	it("plays A4 at 440 Hz and raises it an octave for a tuning of 12", _ {

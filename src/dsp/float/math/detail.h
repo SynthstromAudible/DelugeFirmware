@@ -94,9 +94,8 @@ inline constexpr f32 kFastTanPiHighest = 0.49F;
 /// @details @p fc is clamped to [@ref kFastTanPiLowest, @ref kFastTanPiHighest] first, NaN taking the lower bound.
 /// Reduced about ¼: tan(π·fc), or above ¼ the reciprocal of tan(π·(½ − fc)), where ½ − fc is exact; x = π·r with π in
 /// two parts; sin x and cos x by their series to x¹³ and x¹² on [0, π/4], far below a float's ulp there; the quotient
-/// by
-/// @ref reciprocal (NEON's estimate refined, its exact emulation elsewhere), so every lane
-/// equals the scalar bit for bit, on the host and the A9. No division and no library call.
+/// by @ref reciprocal (NEON's estimate refined, its exact emulation elsewhere), so every lane equals the scalar bit for
+/// bit, on the host and the A9. No division and no library call.
 template <class V>
 [[nodiscard]] [[gnu::always_inline]] inline V fast_tan_pi(V fc) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)

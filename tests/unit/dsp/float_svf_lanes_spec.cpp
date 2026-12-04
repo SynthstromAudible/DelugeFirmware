@@ -81,6 +81,7 @@ describe float_svf_lanes_spec_body("float SVF over lanes", ${
 				for (std::size_t l = 0; l < 4; ++l) {
 					const auto one = fp::Svf::coefficients(fp::Svf::Settings{.cutoff = fcs[l], .q = qs[l]});
 					differ += std::bit_cast<uint32_t>(lanes.a1.get(l)) != std::bit_cast<uint32_t>(one.a1) ? 1 : 0;
+					differ += std::bit_cast<uint32_t>(lanes.a2.get(l)) != std::bit_cast<uint32_t>(one.a2) ? 1 : 0;
 					differ += std::bit_cast<uint32_t>(lanes.a3.get(l)) != std::bit_cast<uint32_t>(one.a3) ? 1 : 0;
 					differ += std::bit_cast<uint32_t>(lanes.k.get(l)) != std::bit_cast<uint32_t>(one.k) ? 1 : 0;
 				}

@@ -41,7 +41,7 @@ namespace deluge::dsp::fp {
 /// @brief Lane @p l 's segment, or −1 at rest.
 template <class V>
 [[nodiscard]] inline int env_stage(const V& stage, std::size_t l) {
-	return static_cast<int>(detail::lane(stage, l));
+	return static_cast<int>(lane_of(stage, l));
 }
 
 /// @brief Envelopes stepped a block at a time, one per lane of @p V (f32, or Pack<f32, N>).
@@ -68,7 +68,7 @@ struct EnvBank {
 /// @brief Whether lane @p l of @p b is gated off since its last gate-on.
 template <class V>
 [[nodiscard]] bool env_released(const EnvBank<V>& b, std::size_t l) {
-	return detail::lane(b.released, l) > 0.5f;
+	return lane_of(b.released, l) > 0.5f;
 }
 
 namespace block_detail {
@@ -88,30 +88,30 @@ void load(const Program& program, EnvBank<V>& b, std::size_t l) {
 	const Segment<f32>& g = program.segments[static_cast<uint8_t>(i)];
 	const f32 length = length_of(g);
 	const bool holds = length == kForever;
-	detail::set_lane_of(b.target, l, g.target);
-	detail::set_lane_of(b.inverse, l, holds ? 0.f : 1.f / length);
-	detail::set_lane_of(b.curve, l, g.curve);
+	put_lane(b.target, l, g.target);
+	put_lane(b.inverse, l, holds ? 0.f : 1.f / length);
+	put_lane(b.curve, l, g.curve);
 	const f32 scale = holds ? 0.f : curve_scale(g.curve);
-	detail::set_lane_of(b.scale, l, scale);
-	detail::set_lane_of(b.line, l, scale == 0.f ? 1.f : 0.f);
+	put_lane(b.scale, l, scale);
+	put_lane(b.line, l, scale == 0.f ? 1.f : 0.f);
 	if (holds) {
-		detail::set_lane_of(b.from, l, g.target);
+		put_lane(b.from, l, g.target);
 	}
 }
 
 /// Lane @p l at rest at @p level.
 template <class V>
 void rest(EnvBank<V>& b, std::size_t l, f32 level) {
-	detail::set_lane_of(b.stage, l, -1.f);
-	detail::set_lane_of(b.level, l, level);
-	detail::set_lane_of(b.from, l, level);
-	detail::set_lane_of(b.target, l, level);
-	detail::set_lane_of(b.hi, l, 0.f);
-	detail::set_lane_of(b.lo, l, 0.f);
-	detail::set_lane_of(b.inverse, l, 0.f);
-	detail::set_lane_of(b.curve, l, 0.f);
-	detail::set_lane_of(b.scale, l, 0.f);
-	detail::set_lane_of(b.line, l, 1.f);
+	put_lane(b.stage, l, -1.f);
+	put_lane(b.level, l, level);
+	put_lane(b.from, l, level);
+	put_lane(b.target, l, level);
+	put_lane(b.hi, l, 0.f);
+	put_lane(b.lo, l, 0.f);
+	put_lane(b.inverse, l, 0.f);
+	put_lane(b.curve, l, 0.f);
+	put_lane(b.scale, l, 0.f);
+	put_lane(b.line, l, 1.f);
 }
 
 /// Lane @p l enters segment @p i of @p program from the level @p from, on to the next while nothing of one is left.
@@ -123,22 +123,22 @@ void enter(const Program& program, EnvBank<V>& b, std::size_t l, f32 i, f32 from
 			rest(b, l, from);
 			return;
 		}
-		detail::set_lane_of(b.stage, l, i);
+		put_lane(b.stage, l, i);
 		load(program, b, l);
 		const Segment<f32>& g = program.segments[static_cast<std::size_t>(i)];
 		const f32 length = length_of(g);
 		if (length == kForever) {
-			detail::set_lane_of(b.hi, l, 0.f);
-			detail::set_lane_of(b.lo, l, 0.f);
-			detail::set_lane_of(b.level, l, g.target);
+			put_lane(b.hi, l, 0.f);
+			put_lane(b.lo, l, 0.f);
+			put_lane(b.level, l, g.target);
 			return;
 		}
 		const stages::Entry e =
-		    stages::entry(g.resume > 0.5f, from, g.target, g.curve, length, detail::lane(b.inverse, l), 0.f);
-		detail::set_lane_of(b.hi, l, e.hi);
-		detail::set_lane_of(b.lo, l, e.lo);
-		detail::set_lane_of(b.from, l, e.from);
-		detail::set_lane_of(b.level, l, e.left >= 1.f ? from : e.end);
+		    stages::entry(g.resume > 0.5f, from, g.target, g.curve, length, lane_of(b.inverse, l), 0.f);
+		put_lane(b.hi, l, e.hi);
+		put_lane(b.lo, l, e.lo);
+		put_lane(b.from, l, e.from);
+		put_lane(b.level, l, e.left >= 1.f ? from : e.end);
 		if (e.left >= 1.f) {
 			return;
 		}
@@ -152,11 +152,11 @@ void enter(const Program& program, EnvBank<V>& b, std::size_t l, f32 i, f32 from
 template <class V>
 [[nodiscard]] f32 curve_level(const EnvBank<V>& b, std::size_t l) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-	const f32 rest = (1.f - detail::lane(b.hi, l)) - detail::lane(b.lo, l);
-	const f32 scale = detail::lane(b.scale, l);
-	const f32 shape = scale == 0.f ? rest : exp2m1(detail::lane(b.curve, l) * rest) * scale;
-	const f32 target = detail::lane(b.target, l);
-	return target + ((detail::lane(b.from, l) - target) * shape);
+	const f32 rest = (1.f - lane_of(b.hi, l)) - lane_of(b.lo, l);
+	const f32 scale = lane_of(b.scale, l);
+	const f32 shape = scale == 0.f ? rest : exp2m1(lane_of(b.curve, l) * rest) * scale;
+	const f32 target = lane_of(b.target, l);
+	return target + ((lane_of(b.from, l) - target) * shape);
 }
 
 /// Lane @p l @p m samples on, its stages handing on as they end.
@@ -165,18 +165,18 @@ void walk(const Program& program, EnvBank<V>& b, std::size_t l, f32 m) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 	for (std::size_t passed = 0; passed <= kMaxSegments + 1 && m > 0.f; ++passed) {
 		const int i = env_stage(b.stage, l);
-		const f32 inverse = detail::lane(b.inverse, l);
+		const f32 inverse = lane_of(b.inverse, l);
 		if (i < 0 || inverse == 0.f) {
 			return; // at rest, or holding
 		}
-		const f32 left = ((1.f - detail::lane(b.hi, l)) - detail::lane(b.lo, l)) / inverse;
+		const f32 left = ((1.f - lane_of(b.hi, l)) - lane_of(b.lo, l)) / inverse;
 		if (m < left) {
-			detail::set_lane_of(b.hi, l, detail::lane(b.hi, l) + (m * inverse));
-			detail::set_lane_of(b.level, l, curve_level(b, l));
+			put_lane(b.hi, l, lane_of(b.hi, l) + (m * inverse));
+			put_lane(b.level, l, curve_level(b, l));
 			return;
 		}
 		m = m - left;
-		const f32 target = detail::lane(b.target, l);
+		const f32 target = lane_of(b.target, l);
 		enter(program, b, l, program.segments[static_cast<uint8_t>(i)].next, target);
 	}
 }
@@ -186,8 +186,8 @@ void walk(const Program& program, EnvBank<V>& b, std::size_t l, f32 m) {
 /// @brief Gate-on of lane @p l on @p program: from its restart level, or the level there is.
 template <class V>
 void env_start(const Program& program, EnvBank<V>& b, std::size_t l) {
-	detail::set_lane_of(b.released, l, 0.f);
-	block_detail::enter(program, b, l, 0.f, stages::start_level(program.restart, detail::lane(b.level, l)));
+	put_lane(b.released, l, 0.f);
+	block_detail::enter(program, b, l, 0.f, stages::start_level(program.restart, lane_of(b.level, l)));
 }
 
 /// @brief Every lane @p n samples on, lane l along `programs[l]` (a program changed since the last block is taken up
@@ -211,15 +211,14 @@ void env_advance(std::span<const Program, EnvBank<V>::kLanes> programs, EnvBank<
 	b.level = b.target + ((b.from - b.target) * shape);
 	// A lane whose stage ends, or that is released, inside the block walks it as a scalar
 	for (std::size_t l = 0; l < kLanes; ++l) {
-		const bool ends =
-		    detail::lane(rest, l) <= 0.f && detail::lane(b.inverse, l) > 0.f && env_stage(b.stage, l) >= 0;
+		const bool ends = lane_of(rest, l) <= 0.f && lane_of(b.inverse, l) > 0.f && env_stage(b.stage, l) >= 0;
 		const bool releasing = release_at[l] >= 0;
 		if (!ends && !releasing) {
 			continue;
 		}
-		detail::set_lane_of(b.hi, l, detail::lane(before_hi, l));
-		if (env_stage(b.stage, l) >= 0 && detail::lane(b.inverse, l) > 0.f) {
-			detail::set_lane_of(b.level, l, block_detail::curve_level(b, l));
+		put_lane(b.hi, l, lane_of(before_hi, l));
+		if (env_stage(b.stage, l) >= 0 && lane_of(b.inverse, l) > 0.f) {
+			put_lane(b.level, l, block_detail::curve_level(b, l));
 		}
 		f32 m = samples;
 		if (releasing) {
@@ -227,10 +226,10 @@ void env_advance(std::span<const Program, EnvBank<V>::kLanes> programs, EnvBank<
 			block_detail::walk(programs[l], b, l, at);
 			m = samples - at;
 			if (!env_released(b, l)) {
-				detail::set_lane_of(b.released, l, 1.f);
+				put_lane(b.released, l, 1.f);
 				const Program& p = programs[l];
 				if (stages::releases(p.release, static_cast<f32>(env_stage(b.stage, l)), false)) {
-					block_detail::enter(p, b, l, p.release, detail::lane(b.level, l));
+					block_detail::enter(p, b, l, p.release, lane_of(b.level, l));
 				}
 			}
 		}

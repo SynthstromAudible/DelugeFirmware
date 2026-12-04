@@ -100,21 +100,20 @@ struct Svf {
 	};
 	using State = StateT<f32>;
 
+	/// @brief One filter's coefficients: the f32 lane form (a braced Settings needs no lane type).
+	[[nodiscard]] static Coefficients coefficients(const Settings& settings) { return coefficients<f32>(settings); }
 	/// @brief The coefficients for @p settings, in each lane of V (f32 or a Pack): tan(π·fc) by detail::fast_tan_pi
 	/// (within 4 ulps) and the divisions by dsp::reciprocal; each coefficient within 8 ulps of the double path's, and a
 	/// lane takes the scalar's bits, on the host and the A9.
-	/// @brief One filter's coefficients: the f32 lane form (a braced Settings needs no lane type).
-	[[nodiscard]] static Coefficients coefficients(const Settings& settings) { return coefficients<f32>(settings); }
 	template <class V>
 	[[nodiscard]] static CoefficientsT<V> coefficients(const SettingsT<V>& settings) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		using dsp::min;
 		using dsp::select;
 		// A NaN cutoff or Q takes its lower bound (a NaN compares false), so tan_pi only ever sees a valid frequency
 		constexpr f32 kLowest = 1.f / 48000.f;
-		constexpr f32 kHighest = 0.49f;
-		const auto clamp = [](V x, f32 lo, f32 hi) { return select(x < V{lo}, V{lo}, select(V{hi} < x, V{hi}, x)); };
-		const V fc = clamp(select(settings.cutoff >= V{kLowest}, settings.cutoff, V{kLowest}), kLowest, kHighest);
-		const V q = clamp(select(settings.q >= V{0.5f}, settings.q, V{0.5f}), 0.5f, 40.f);
+		const V fc = min(select(settings.cutoff >= V{kLowest}, settings.cutoff, V{kLowest}), V{0.49f});
+		const V q = min(select(settings.q >= V{0.5f}, settings.q, V{0.5f}), V{40.f});
 		CoefficientsT<V> c = terms(fc, q);
 		c.mode = settings.mode;
 		return c;

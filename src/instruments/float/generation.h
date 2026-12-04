@@ -111,7 +111,7 @@ struct LaneInput {
 template <class U, std::size_t K>
 [[nodiscard]] bool holds_stamp(const std::array<U, K>& stored, std::size_t k, const std::array<uint32_t, K>& words) {
 	for (std::size_t j = 0; j < K; ++j) {
-		if (mf::lanes::get(stored[j], k) != words[j]) {
+		if (dsp::fp::lane_of(stored[j], k) != words[j]) {
 			return false;
 		}
 	}
@@ -121,7 +121,7 @@ template <class U, std::size_t K>
 template <class U, std::size_t K>
 void set_stamp(std::array<U, K>& stored, std::size_t k, const std::array<uint32_t, K>& words) {
 	for (std::size_t j = 0; j < K; ++j) {
-		mf::lanes::set(stored[j], k, words[j]);
+		dsp::fp::put_lane(stored[j], k, words[j]);
 	}
 }
 
@@ -412,8 +412,8 @@ struct LayerRun {
 					        constexpr std::size_t kN = std::tuple_size_v<std::remove_cvref_t<decltype(parts)>>;
 					        std::array<synth::fp::StereoGain, kN> out{};
 					        for (std::size_t k = 0; k < kN; ++k) {
-						        const float level = mf::lanes::get(state.mix, k);
-						        const float pan = mf::lanes::get(state.pan, k);
+						        const float level = dsp::fp::lane_of(state.mix, k);
+						        const float pan = dsp::fp::lane_of(state.pan, k);
 						        out[k] = {.left = level * std::min(1.f, 1.f - pan),
 						                  .right = level * std::min(1.f, 1.f + pan)};
 					        }
@@ -462,7 +462,7 @@ struct LayerRun {
 	template <class Part, class V>
 	void note_ending(const Part& part, const PartModT<V>& state, std::size_t k, std::size_t& num_resting,
 	                 std::size_t& num_sounding) {
-		if (static_cast<AmpMode>(static_cast<int>(mf::lanes::get(state.amp_mode, k))) != AmpMode::HOLD) {
+		if (static_cast<AmpMode>(static_cast<int>(dsp::fp::lane_of(state.amp_mode, k))) != AmpMode::HOLD) {
 			return;
 		}
 		const bool done = part.released && gain_envelopes_rest(state, k);
@@ -504,12 +504,12 @@ struct LayerRun {
 	void hand_amp(bool released, PartModT<V>& state, std::size_t k,
 	              const std::array<V, mf::kMaxDestinations>& modulated, const RowContext& context,
 	              Settings& settings) const {
-		const AmpMode mode = amp_mode_at(mf::lanes::get(state.amp_depth, k));
-		const auto was = static_cast<AmpMode>(static_cast<int>(mf::lanes::get(state.amp_mode, k)));
-		mf::lanes::set(state.amp_mode, k, static_cast<float>(std::to_underlying(mode)));
+		const AmpMode mode = amp_mode_at(dsp::fp::lane_of(state.amp_depth, k));
+		const auto was = static_cast<AmpMode>(static_cast<int>(dsp::fp::lane_of(state.amp_mode, k)));
+		dsp::fp::put_lane(state.amp_mode, k, static_cast<float>(std::to_underlying(mode)));
 		std::array<float, 5> env1{};
 		for (std::size_t j = 0; j < 5; ++j) {
-			env1[j] = mf::lanes::get(modulated[row_count + 7 + j], k);
+			env1[j] = dsp::fp::lane_of(modulated[row_count + 7 + j], k);
 		}
 		if (mode == AmpMode::POOLED) {
 			const std::array<uint32_t, 4> stamp = env_stamp(envelopes[0]);
@@ -517,8 +517,8 @@ struct LayerRun {
 			for (std::size_t j = 0; j < 5; ++j) {
 				same = same
 				       && std::bit_cast<uint32_t>(env1[j])
-				              == std::bit_cast<uint32_t>(mf::lanes::get(state.amp_params[j], k));
-				mf::lanes::set(state.amp_params[j], k, env1[j]);
+				              == std::bit_cast<uint32_t>(dsp::fp::lane_of(state.amp_params[j], k));
+				dsp::fp::put_lane(state.amp_params[j], k, env1[j]);
 			}
 			set_stamp(state.amp_stamp, k, stamp);
 			if (same) {
@@ -711,9 +711,9 @@ struct LayerRun {
 		// new part's
 		std::array<bool, N> fresh{};
 		for (std::size_t k = 0; k < N; ++k) {
-			fresh[k] = lanes[k].voice != 0 && mf::lanes::get(state.started, k) == 0.f;
+			fresh[k] = lanes[k].voice != 0 && dsp::fp::lane_of(state.started, k) == 0.f;
 			if (fresh[k]) {
-				mf::lanes::set(state.started, k, 1.f);
+				dsp::fp::put_lane(state.started, k, 1.f);
 			}
 		}
 		mf::SourcesT<V> sources = note_sources<V>(pass, lanes);
@@ -745,17 +745,18 @@ struct LayerRun {
 			const PartInput& input = lanes[k].input;
 			const synth::fp::NoteOn& on = input.on;
 			const uint32_t voice = lanes[k].voice;
-			mf::lanes::set(at(mf::Source::VELOCITY), k, on.velocity);
-			mf::lanes::set(at(mf::Source::NOTE), k, std::clamp((on.note - 60.f) / 64.f, -1.f, 1.f));
-			mf::lanes::set(at(mf::Source::MPE_X), k, std::clamp(input.tuning / 48.f, -1.f, 1.f));
-			mf::lanes::set(at(mf::Source::MPE_Y), k, input.brightness);
-			mf::lanes::set(at(mf::Source::MPE_Z), k, input.pressure);
-			mf::lanes::set(at(mf::Source::RANDOM), k, mf::draw(mf::hash32((voice * 0x9E3779B9U) ^ on.unison_part), 0));
-			mf::lanes::set(at(mf::Source::UNISON), k,
-			               on.unison_count > 1
-			                   ? ((2.f * static_cast<float>(on.unison_part)) / static_cast<float>(on.unison_count - 1))
-			                         - 1.f
-			                   : 0.f);
+			dsp::fp::put_lane(at(mf::Source::VELOCITY), k, on.velocity);
+			dsp::fp::put_lane(at(mf::Source::NOTE), k, std::clamp((on.note - 60.f) / 64.f, -1.f, 1.f));
+			dsp::fp::put_lane(at(mf::Source::MPE_X), k, std::clamp(input.tuning / 48.f, -1.f, 1.f));
+			dsp::fp::put_lane(at(mf::Source::MPE_Y), k, input.brightness);
+			dsp::fp::put_lane(at(mf::Source::MPE_Z), k, input.pressure);
+			dsp::fp::put_lane(at(mf::Source::RANDOM), k,
+			                  mf::draw(mf::hash32((voice * 0x9E3779B9U) ^ on.unison_part), 0));
+			dsp::fp::put_lane(
+			    at(mf::Source::UNISON), k,
+			    on.unison_count > 1
+			        ? ((2.f * static_cast<float>(on.unison_part)) / static_cast<float>(on.unison_count - 1)) - 1.f
+			        : 0.f);
 		}
 		return sources;
 	}
@@ -773,13 +774,13 @@ struct LayerRun {
 				if (lanes[k].voice == 0) {
 					continue;
 				}
-				if (mf::lanes::get(state.lfo_started[e], k) == 0.f || !holds_stamp(state.lfo_stamp[e], k, stamp)) {
+				if (dsp::fp::lane_of(state.lfo_started[e], k) == 0.f || !holds_stamp(state.lfo_stamp[e], k, stamp)) {
 					const uint32_t seed =
 					    mf::hash32((lanes[k].voice * 0x9E3779B9U) ^ (lanes[k].input.on.unison_part << 16U)
 					               ^ (0x1F3D5B79U * (e + 1)));
 					mf::lfo_start(lfos[e], state.lfos[e], seed, clock, k);
 					set_stamp(state.lfo_stamp[e], k, stamp);
-					mf::lanes::set(state.lfo_started[e], k, 1.f);
+					dsp::fp::put_lane(state.lfo_started[e], k, 1.f);
 				}
 			}
 			sources[std::to_underlying(mf::Source::LFO_1) + e] = mf::lfo_values(lfos[e], state.lfos[e]);
@@ -798,7 +799,7 @@ struct LayerRun {
 				if (lanes[k].voice == 0) {
 					continue;
 				}
-				const float hz = mf::lfo_hz(lfos[e], mf::lanes::get(modulated[row_count + 2 + e], k), clock);
+				const float hz = mf::lfo_hz(lfos[e], dsp::fp::lane_of(modulated[row_count + 2 + e], k), clock);
 				mf::lfo_advance(lfos[e], state.lfos[e], hz, n, context.sample_rate, next, k);
 			}
 		}
@@ -825,13 +826,13 @@ struct LayerRun {
 				std::array<float, 5> five{};
 				for (std::size_t j = 0; j < 5; ++j) {
 					five[j] = fresh[k] ? layer_values[row_count + 7 + (5 * e) + j]
-					                   : mf::lanes::get(state.env_params[(5 * e) + j], k);
+					                   : dsp::fp::lane_of(state.env_params[(5 * e) + j], k);
 				}
 				programs[k] = env_program_from(e, five, context);
 				// A new kind runs on from the stage and phase there are, as the amp envelope does in the pool
-				if (mf::lanes::get(state.env_started[e], k) == 0.f) {
+				if (dsp::fp::lane_of(state.env_started[e], k) == 0.f) {
 					dsp::fp::env_start(programs[k], state.envs[e], k);
-					mf::lanes::set(state.env_started[e], k, 1.f);
+					dsp::fp::put_lane(state.env_started[e], k, 1.f);
 				}
 				const PartInput& input = lanes[k].input;
 				if (input.released && !dsp::fp::env_released(state.envs[e], k)) {

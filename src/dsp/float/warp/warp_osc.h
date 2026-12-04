@@ -130,34 +130,21 @@ void decimate(DecimatorStateT<V>& state, std::span<const V> in, std::span<V> out
 	allpass_halfband_decimate(state, in, out);
 }
 
-/// @brief An oscillator's per-lane settings.
+/// @brief An oscillator's settings in each lane of V.
 template <class V>
 struct OscSettingsT {
-	V frequency{0.01f};  ///< f0/fs at the output rate, clamped to [1e−6, 0.45].
-	V pulse_width{0.5f}; ///< PULSE only: the high share of the cycle, clamped to [0.01, 0.99].
+	V frequency{0.01f};  ///< f0/fs at the output rate, clamped to [1e−6, 0.45] (NaN reads 1e−6).
+	V pulse_width{0.5f}; ///< PULSE only: the high share of the cycle, clamped to [0.01, 0.99] (NaN reads 0.5).
 	V position{0.f};     ///< WAVETABLE(_2D): the frame position, clamped to [0, 1] (NaN reads 0); ramped per sample.
 	V angle{0.f};        ///< WAVETABLE_2D: the read's angle in degrees, clamped to [−90, 90] (NaN reads 0).
 };
 using OscSettings = OscSettingsT<f32>;
 
-/// @brief A slot's per-lane settings.
-namespace lanes {
-/// @p x clamped to [@p lo, @p hi] in each lane, as std::clamp (NaN passes through).
-template <class V>
-[[nodiscard]] inline V clamp(V x, f32 lo, f32 hi) {
-	return select(x < V{lo}, V{lo}, select(V{hi} < x, V{hi}, x));
-}
-/// Each lane of @p x that is not NaN, else @p otherwise.
-template <class V>
-[[nodiscard]] inline V or_if_nan(V x, f32 otherwise) {
-	return select(x >= V{-std::numeric_limits<f32>::infinity()}, x, V{otherwise});
-}
-} // namespace lanes
-
+/// @brief A slot's settings in each lane of V.
 template <class V>
 struct SlotSettingsT {
-	V depth{0.f}; ///< 0 to 1; what it scales is the mode's (slot_values).
-	V ratio{1.f}; ///< SYNC_RATIO only: the read phasor's pitch over the note's, clamped to [1, 16].
+	V depth{0.f}; ///< 0 to 1 (NaN reads 0); what it scales is the mode's (slot_values).
+	V ratio{1.f}; ///< SYNC_RATIO only: the read phasor's pitch over the note's, clamped to [1, 16] (NaN reads 1).
 	V wet{1.f};   ///< 0 to 1: how much of the warp is heard, as the slot's domain blends it.
 };
 using SlotSettings = SlotSettingsT<f32>;
@@ -173,7 +160,7 @@ inline constexpr f32 kSyncRatioMax = 16.f;     ///< SYNC_RATIO's largest ratio.
 inline constexpr f32 kMaxIncrement = 0.49f;    ///< A ratio phasor's increment stays below half a cycle.
 inline constexpr std::size_t kSuperCopies = 7; ///< SUPER's most copies: the centre and three pairs.
 
-/// @brief SUPER's values for one lane, before they go into their lanes.
+/// @brief SUPER's values in each lane of V.
 template <class V>
 struct SuperValuesT {
 	V detune{0.f};      ///< Each side copy's increment is `inc · (1 + offset · detune)`.
@@ -191,8 +178,8 @@ template <class V>
 [[nodiscard]] inline SuperValuesT<V> super_values(std::size_t count, const SlotSettingsT<V>& settings) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 	const std::size_t n = std::clamp<std::size_t>(count, 1, kSuperCopies);
-	const V spread = V{supersaw::kMaxSpread} * lanes::clamp(settings.depth, 0.f, 1.f);
-	const V wet = lanes::clamp(settings.wet, 0.f, 1.f);
+	const V spread = V{supersaw::kMaxSpread} * clamp_lanes(or_if_nan(settings.depth, 0.f), 0.f, 1.f);
+	const V wet = clamp_lanes(settings.wet, 0.f, 1.f);
 	SuperValuesT<V> v;
 	v.detune = spread * spread;
 	if (n == 1) {
@@ -215,7 +202,7 @@ template <class V>
 	return super_values<f32>(count, settings);
 }
 
-/// @brief One lane's slot coefficients for one block, before they go into their lanes.
+/// @brief A slot's coefficients for one block, in each lane of V.
 template <class V>
 struct SlotValuesT {
 	V depth{0.f};                    ///< FM: depth; AM: depth; FOLD and DRIVE: gain.
@@ -228,14 +215,14 @@ struct SlotValuesT {
 };
 using SlotValues = SlotValuesT<f32>;
 
-/// @brief @p mode's coefficients for one lane at @p settings, the oscillator at @p render_frequency (cycles per
-/// render-rate sample).
+/// @brief @p mode's coefficients in each lane at @p settings, the oscillator at @p render_frequency (cycles per
+/// render-rate sample); the divisions by dsp::reciprocal, within 2 ulps of the quotient.
 /// @details rate_factor is a heuristic the alias gate checks: FM phase's sidebands depend on the modulator's pitch,
 /// which the slot does not know, so it takes 1 + depth.
 template <class V>
 [[nodiscard]] inline SlotValuesT<V> slot_values(Mode mode, const SlotSettingsT<V>& settings, V render_frequency) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-	const V d = lanes::clamp(settings.depth, 0.f, 1.f);
+	const V d = clamp_lanes(or_if_nan(settings.depth, 0.f), 0.f, 1.f); // NaN reads 0
 	SlotValuesT<V> v;
 	switch (mode) {
 	case Mode::FM_LINEAR:
@@ -247,7 +234,7 @@ template <class V>
 		v.rate_factor = V{1.f} + v.depth;
 		break;
 	case Mode::SYNC_RATIO: {
-		const V ratio = lanes::clamp(settings.ratio, 1.f, kSyncRatioMax);
+		const V ratio = clamp_lanes(or_if_nan(settings.ratio, 1.f), 1.f, kSyncRatioMax); // NaN reads 1
 		v.ratio_inc = increment_of(min(render_frequency * ratio, V{kMaxIncrement}));
 		v.rate_factor = ratio;
 		break;
@@ -448,7 +435,7 @@ void set_bands(const OscModes& modes, V limit, OscBlockT<V>& b) {
 	const bool table =
 	    (modes.shape == Shape::WAVETABLE || modes.shape == Shape::WAVETABLE_2D) && modes.table != nullptr;
 	for (std::size_t l = 0; l < kLanesOf<V>; ++l) {
-		const std::size_t band = modes.shape == Shape::SINE ? kSawBands - 1 : saw_band_for(fp::detail::lane(limit, l));
+		const std::size_t band = modes.shape == Shape::SINE ? kSawBands - 1 : saw_band_for(lane_of(limit, l));
 		put_lane(
 		    b.band, l,
 		    static_cast<uint32_t>(table ? 2 * wavetable::band_offset(modes.table->frames, band) : band_offset(band)));
@@ -462,17 +449,19 @@ void set_bands(const OscModes& modes, V limit, OscBlockT<V>& b) {
 
 /// @brief The block values of each lane of V for @p osc and @p slots under @p modes (every lane's): the float values
 /// and the increments over V, the band (a table search) and the table's fields lane by lane; a lane takes the scalar's
-/// bits.
+/// bits. The increments are exact (cycles · 2^32, truncated); the slots' divisions (dsp::reciprocal) and SUPER's norm
+/// (dsp::rsqrt) within 2 ulps; WAVETABLE_2D's angle becomes a turn's fraction by a multiply, its rotation within 8
+/// ulps.
 template <class V>
 [[nodiscard]] inline OscBlockT<V> osc_block(const OscModes& modes, const OscSettingsT<V>& osc,
                                             const std::array<SlotSettingsT<V>, 2>& slots) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 	OscBlockT<V> b;
 	static_assert(std::to_underlying(Rate::X1) == 1 && std::to_underlying(Rate::X2) == 2); // a power of two: exact
-	const V render_frequency =
-	    lanes::clamp(osc.frequency, 1e-6f, 0.45f) * V{1.f / static_cast<f32>(std::to_underlying(modes.rate))};
+	const V render_frequency = clamp_lanes(or_if_nan(osc.frequency, 1e-6f), 1e-6f, 0.45f)
+	                           * V{1.f / static_cast<f32>(std::to_underlying(modes.rate))};
 	b.inc = increment_of(render_frequency);
-	b.pulse_width = increment_of(lanes::clamp(osc.pulse_width, 0.01f, 0.99f));
+	b.pulse_width = increment_of(clamp_lanes(or_if_nan(osc.pulse_width, 0.5f), 0.01f, 0.99f));
 	V effective = render_frequency;
 	for (std::size_t s = 0; s < 2; ++s) {
 		const SlotValuesT<V> v = slot_values<V>(modes.slot[s], slots[s], render_frequency);
@@ -482,7 +471,7 @@ template <class V>
 		b.slot[s].c = v.c;
 		b.slot[s].k_whole = v.k_whole;
 		b.slot[s].ratio_inc = v.ratio_inc;
-		b.slot[s].wet = lanes::clamp(slots[s].wet, 0.f, 1.f);
+		b.slot[s].wet = clamp_lanes(slots[s].wet, 0.f, 1.f);
 		if (is_scan_warp(modes.slot[s])) {
 			// SCAN moves a wavetable's frame position by signal · a; on any other shape it does nothing at all.
 			const bool table_shape = modes.shape == Shape::WAVETABLE || modes.shape == Shape::WAVETABLE_2D;
@@ -501,7 +490,7 @@ template <class V>
 	}
 	V turn{0.f}; // WAVETABLE_2D: the angle as a fraction of a turn
 	if (modes.shape == Shape::WAVETABLE_2D) {
-		turn = lanes::clamp(lanes::or_if_nan(osc.angle, 0.f), -90.f, 90.f) * V{1.f / 360.f};
+		turn = clamp_lanes(or_if_nan(osc.angle, 0.f), -90.f, 90.f) * V{1.f / 360.f};
 		// A rotated read crosses |cos θ| + |sin θ| times as much table per cycle (at most √2).
 		effective = effective * (abs(sine_unit(turn + V{0.25f})) + abs(sine_unit(turn)));
 	}
@@ -514,7 +503,7 @@ template <class V>
 		b.rot_sin = sine_unit(turn);
 	}
 	if (modes.shape == Shape::WAVETABLE || modes.shape == Shape::WAVETABLE_2D) {
-		b.position = lanes::clamp(lanes::or_if_nan(osc.position, 0.f), 0.f, 1.f);
+		b.position = clamp_lanes(or_if_nan(osc.position, 0.f), 0.f, 1.f);
 	}
 	return b;
 }

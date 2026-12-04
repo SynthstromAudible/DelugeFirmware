@@ -62,7 +62,7 @@ using P4 = Pack<f32, 4>;
 	return std::abs(key(a) - key(b));
 }
 
-/// The block values as they were computed before they ran over lanes: double increments, IEEE divisions, a square root.
+/// The exact reference: double increments, IEEE divisions, a square root, the angle divided by 360.
 namespace reference {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 [[nodiscard]] uint32_t increment_of(f32 cycles) {
@@ -209,7 +209,7 @@ constexpr std::size_t kFloats = 18;
 constexpr std::array<std::size_t, 2> kRotation{3, 4};
 template <class V>
 [[nodiscard]] std::vector<uint32_t> words(const warp::OscBlockT<V>& b, std::size_t l) {
-	const auto f = [&](const V& v) { return std::bit_cast<uint32_t>(fp::detail::lane(v, l)); };
+	const auto f = [&](const V& v) { return std::bit_cast<uint32_t>(lane_of(v, l)); };
 	const auto u = [&](const U32Of<V>& v) -> uint32_t {
 		if constexpr (std::same_as<V, f32>) {
 			return v;
@@ -305,6 +305,20 @@ describe warp_osc_lanes_spec_body("the warp oscillator's blocks over lanes", $ {
 					differ += words(lanes, l) != words(warp::osc_block(modes, p[l].osc, p[l].slots), 0) ? 1 : 0;
 				}
 			}
+		}
+		expect(differ).to_equal(std::size_t{0});
+	});
+	it("reads a NaN frequency, pulse width, depth or ratio as its default, in every lane", _ {
+		const f32 nan = std::numeric_limits<f32>::quiet_NaN();
+		std::size_t differ = 0;
+		for (const warp::OscModes& modes : all_modes()) {
+			const warp::OscSettings want_osc{.frequency = 1e-6f, .pulse_width = 0.5f};
+			const std::array<warp::SlotSettings, 2> want_slots{{{.depth = 0.f, .ratio = 1.f}, {.depth = 0.f, .ratio = 1.f}}};
+			const auto want = words(warp::osc_block(modes, want_osc, want_slots), 0);
+			warp::OscSettingsT<P4> osc{.frequency = P4{nan}, .pulse_width = P4{nan}};
+			std::array<warp::SlotSettingsT<P4>, 2> slots{{{.depth = P4{nan}, .ratio = P4{nan}}, {.depth = P4{nan}, .ratio = P4{nan}}}};
+			const warp::OscBlockT<P4> got = warp::osc_block(modes, osc, slots);
+			for (std::size_t l = 0; l < 4; ++l) { differ += words(got, l) != want ? 1 : 0; }
 		}
 		expect(differ).to_equal(std::size_t{0});
 	});
