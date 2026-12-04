@@ -100,7 +100,7 @@
 - [] **The audible window fails `sample/unison_added`:** `tools/audible_window/audible_window.py render` marks the case failed (exit 1) on `next` since it arrived with "a unison part added to a sounding sample voice opens its own cursor"; `golden-synth` renders it and passes. Find whether the audible window's render or its manifest of the case is wrong.
 - [] **A render golden for a retriggered supersaw:** every supersaw in the render goldens runs free (retrigger phase off), so a change to the retriggered build (its side saws at fixed offsets from the centre one, no noise drawn) leaves `golden-synth` green. Add a preset with a supersaw whose retrigger phase is set.
 
-- **sm17-automation-menu-view `keyboard` / `keyboard_from_menu_view` change with any rebuild of `next`** (found at the
+- [] **sm17-automation-menu-view `keyboard` / `keyboard_from_menu_view` change with any rebuild of `next`** (found at the
   P5-3d2b plan end, 2026-12-03): `next` plus one unused function shows the keyboard pads black in the test image at
   those snapshots. The keyboard view's first render after entry depends on code layout timing; the parity script or
   the view should not.
