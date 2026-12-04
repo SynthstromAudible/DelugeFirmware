@@ -419,13 +419,18 @@ std::expected<void, EditRefusal> convert_track_to_audio(project::TrackId track) 
 	Clip* new_clip = nullptr;
 	if (instrument_clip != nullptr) {
 		// The track's one clip replaced too, by an audio clip on a new audio track.
+		const int32_t place = currentSong->getOutputIndex(old_output);
 		new_clip = currentSong->replaceInstrumentClipWithAudioClip(instrument_clip, clip_index);
 		if (new_clip == nullptr) {
 			display->displayError(Error::INSUFFICIENT_RAM);
 			return std::unexpected{EditRefusal::InsufficientRam};
 		}
 		new_output = static_cast<AudioOutput*>(new_clip->output);
-		// The new audio track went in at the head of the song's order: one row down keeps the arrangement still.
+		// The new audio track went in at the head of the song's order, which scrolled the rows one: it goes back to
+		// the converted track's place, and the scroll back one row, so every track keeps its row.
+		for (int32_t at = 0; at < place; ++at) {
+			currentSong->moveOutput(new_output, 1);
+		}
 		const auto& persistent = currentSong->persistentView;
 		set_arrangement_navigation(persistent.xScroll[NAVIGATION_ARRANGEMENT], persistent.xZoom[NAVIGATION_ARRANGEMENT],
 		                           persistent.arrangementYScroll - 1);

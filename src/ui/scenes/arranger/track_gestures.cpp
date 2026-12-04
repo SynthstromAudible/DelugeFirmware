@@ -161,18 +161,12 @@ void ArrangerScene::reconcile_tracks() {
 	}
 	changed();
 	if (added.size() == 1 && gone.size() == 1) {
-		// One track became another (a new type, a preset, a conversion to audio): the rows are read again, as the
-		// new track may stand elsewhere in the song's order (an audio track converted to goes first), and it takes
-		// the other's hold, auditioned again while the hold is on it, lit on the row it now shows on.
-		if (const bind::ArrangementRows* r = rows_port()) {
-			rows_ = r->rows_on_screen();
-		}
+		// One track became another (a new type, a preset, a conversion to audio): it takes the other's rows, as they
+		// stand, and its hold, auditioned again while the hold is on it.
+		std::ranges::replace(rows_, std::optional{gone[0]}, std::optional{added[0]});
 		// The host has put the knobs on the new type's, preset's or audio track's clip.
 		bind::TrackAudition* const audition = ports_ != nullptr ? ports_->track_audition : nullptr;
 		if (held_track_ && held_track_->track == gone[0]) {
-			const auto row = std::ranges::find(rows_, std::optional{added[0]});
-			held_track_->y =
-			    row != rows_.end() ? std::optional{static_cast<uint8_t>(row - rows_.begin())} : std::nullopt;
 			held_track_->track = added[0];
 			held_track_->named = added[0];
 			held_track_->lit = added[0];

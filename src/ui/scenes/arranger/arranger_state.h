@@ -40,8 +40,8 @@ struct HeldInstance {
 
 /// @brief A track's audition pad held.
 struct HeldTrack {
-	std::optional<uint8_t> y; ///< the row its track shows on: none when off the screen
-	uint8_t y_pressed = 0;    ///< the pad held: the row a new track was made from may lie past the tracks
+	uint8_t y = 0;         ///< the row its track shows on
+	uint8_t y_pressed = 0; ///< the pad held: the row a new track was made from may lie past the tracks
 	project::TrackId track{};
 	project::TrackId named{}; ///< the track whose names the screen shows, until the next whole-screen render
 	project::TrackId lit{};   ///< the track whose type LED blinks, likewise
