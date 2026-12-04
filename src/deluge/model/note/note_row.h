@@ -320,9 +320,6 @@ public:
 	void getSquareInfo(int32_t x, int32_t effectiveLength, SquareInfo& squareInfo);
 	void addNotesToSquareInfo(int32_t effectiveLength, SquareInfo& squareInfo, int32_t& noteIndex, Note** note);
 	void calculateSquareAverages(SquareInfo& squareInfo);
-	uint8_t getSquareType(int32_t squareStart, int32_t squareWidth, Note** firstNote, Note** lastNote,
-	                      ModelStackWithNoteRow* modelStack, bool allowNoteTails, int32_t desiredNoteLength,
-	                      Action* action, bool clipCurrentlyPlaying, bool extendPreviousNoteIfPossible);
 	Error clearArea(int32_t areaStart, int32_t areaWidth, ModelStackWithNoteRow* modelStack, Action* action,
 	                uint32_t wrapEditLevel, bool actuallyExtendNoteAtStartOfArea = false);
 	void trimToLength(uint32_t newLength, ModelStackWithNoteRow* modelStack, Action* action);
@@ -359,7 +356,6 @@ public:
 	void silentlyResumePlayback(ModelStackWithNoteRow* modelStack);
 	void trimParamManager(ModelStackWithNoteRow* modelStack);
 	void deleteNoteByIndex(int32_t index, Action* action, int32_t noteRowId, InstrumentClip* clip);
-	void complexSetNoteLength(Note* thisNote, uint32_t newLength, ModelStackWithNoteRow* modelStack, Action* action);
 	/// Nudge the note at editPos by either +1 (if nudgeOffset > 0) or -1 (if nudgeOffset < 0)
 	///
 	/// The caller must call Clip::expectEvent on the clip containing this `NoteRow` after this.

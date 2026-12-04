@@ -6,7 +6,7 @@ class NoteRow;
 
 namespace deluge::edits {
 
-/// @brief What a press on a square of a row reaches: getSquareType's read, with nothing written.
+/// @brief What a press on a square of a row reaches: the press's read, with nothing written.
 enum class SquareKind : uint8_t {
 	EMPTY,      ///< No note on the row: a press places one.
 	HEAD,       ///< One note starts in the square.

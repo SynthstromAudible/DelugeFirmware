@@ -15,6 +15,7 @@
 #include "gui/ui/shell_host/session_model.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
+#include "gui/views/accidental_rows.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/audio_clip_root.h"
 #include "gui/views/instrument_clip_view.h"
@@ -63,6 +64,7 @@
 #include "model/edits/set_tempo.h"
 #include "model/edits/shift_clip.h"
 #include "model/edits/shift_note_row.h"
+#include "model/edits/square.h"
 #include "model/fx/chain_params.h"
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
@@ -99,6 +101,7 @@
 #include "scenarios/drivers/tree_load.h"
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
+#include "ui/scenes/bind/ports/note_writes.h"
 #include "util/structural_edit_probe.h"
 
 #include <array>
@@ -1101,7 +1104,7 @@ void repeatTarget(Song* song) {
 }
 
 // Nudge one note right by +1 via NudgeNote, undo/redo. We pick a note with a free slot at pos+1 (gap >= 2) and
-// one screen (wrapEditLevel == effectiveLength) so exactly that note moves.
+// one screen (the clip does not wrap-edit) so exactly that note moves.
 void nudgeTarget(Song* song) {
 	InstrumentClip* clip = nullptr;
 	NoteRow* noteRow = nullptr;
@@ -1143,16 +1146,13 @@ void nudgeTarget(Song* song) {
 	ModelStackWithNoteRow* ms =
 	    setupModelStackWithTimelineCounter(mem, song, clip)->addNoteRow(clip->getNoteRowId(noteRow, rowIndex), noteRow);
 
-	uint32_t wrapEditLevel = ms->getLoopLength(); // one screen: only this note moves
 	check(noteAtPos(noteRow, notePos), "nudge: seed note present");
 
 	actionLogger.firstAction[BEFORE] = nullptr;
 	actionLogger.firstAction[AFTER] = nullptr;
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
-	deluge::edits::NudgeNote edit{address_or_none(*ms),
-	                              notePos,
+	deluge::edits::NudgeNote edit{address_or_none(*ms), notePos,
 	                              /*offset=*/1,
-	                              wrapEditLevel,
 	                              /*nudgeAutomation=*/false,
 	                              /*nudgeMPE=*/true};
 	check(apply_checked(ctx, edit, kNudgeStep) == Error::NONE, "nudge: apply succeeds");
@@ -1178,8 +1178,7 @@ bool nudge_first_note(Song* song, InstrumentClip* clip, NoteRow* row, int32_t in
 	ModelStackWithNoteRow* ms =
 	    setupModelStackWithTimelineCounter(mem, song, clip)->addNoteRow(clip->getNoteRowId(row, index), row);
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
-	deluge::edits::NudgeNote edit{
-	    address_or_none(*ms), row->notes[0].pos, 1, static_cast<uint32_t>(ms->getLoopLength()), false, false};
+	deluge::edits::NudgeNote edit{address_or_none(*ms), row->notes[0].pos, 1, false, false};
 	return apply_checked(ctx, edit, kNudgeStep) == Error::NONE;
 }
 
@@ -1647,6 +1646,155 @@ void transposeScreenTarget(Song* song) {
 	revert_checked(AFTER, false, false);
 	check(notes_by_y(clip) == after, "transpose screen: redo moves them again");
 	revert_checked(BEFORE, false, false);
+	actionLogger.deleteAllLogs();
+}
+
+/// Pad presses on the clip view, as the device makes them: a note added by a press and release, removed by another, a
+/// tail drawn by holding it and pressing a later square, and the note extended into an empty square with X held. Each
+/// is one step of Edits' inverses, undone and redone exactly.
+void padEntryTarget(Song* song) {
+	int32_t index = -1;
+	InstrumentClip* clip = melodic_clip_with_notes(song, &index);
+	if (clip == nullptr) {
+		std::fprintf(io.out, "# no-pad-entry\n");
+		return;
+	}
+	song->setCurrentClip(clip);
+	RootUI* const root = getRootUI();
+	setRootUILowLevel(&instrumentClipView);
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithTimelineCounter* stack = song->setupModelStackWithCurrentClip(memory);
+	const uint32_t zoom = song->persistentView.xZoom[NAVIGATION_CLIP];
+	// A shown row with notes, and two empty squares side by side after a gap
+	int32_t y = -1;
+	int32_t x = -1;
+	for (int32_t row_y = 0; row_y < kDisplayHeight && x < 0; row_y++) {
+		ModelStackWithNoteRow* with_row = clip->getNoteRowOnScreen(row_y, stack);
+		NoteRow* row = with_row->getNoteRowAllowNull();
+		if (row == nullptr || row->notes.empty() || !clip->allowNoteTails(with_row)
+		    || AccidentalRows::Layout{}.hiddenYNotes(static_cast<uint8_t>(row_y))) {
+			continue; // a row showing accidentals routes a press to their rows
+		}
+		for (int32_t square = 0; square + 2 < kDisplayWidth; square++) {
+			const auto empty = [&](int32_t at) {
+				const int32_t start = instrumentClipView.getPosFromSquare(at);
+				const int32_t width =
+				    static_cast<int32_t>(instrumentClipView.getSquareWidth(at, with_row->getLoopLength()));
+				const auto kind =
+				    deluge::edits::classify_square(*row, with_row->getLoopLength(), start, width, true).kind;
+				return width > 0 && start + width <= with_row->getLoopLength()
+				       && (kind == deluge::edits::SquareKind::EXTENDABLE || kind == deluge::edits::SquareKind::EMPTY);
+			};
+			if (empty(square) && empty(square + 1) && empty(square + 2)) {
+				y = row_y;
+				x = square;
+				break;
+			}
+		}
+	}
+	if (x < 0) {
+		std::fprintf(io.out, "# no-pad-entry: no shown row with three empty squares\n");
+		setRootUILowLevel(root);
+		return;
+	}
+	std::fprintf(io.out, "# target pad-entry\n");
+	const auto press = [&](int32_t at, bool on) {
+		instrumentClipView.editPadAction(on, static_cast<uint8_t>(y), static_cast<uint8_t>(at), zoom);
+	};
+	const auto later = [] { AudioEngine::audioSampleTimer += 44100; }; // a second passes: a held press is held
+	const auto check_step = [&](const char* what, const std::map<int32_t, std::vector<int32_t>>& before) {
+		const auto after = notes_by_y(clip);
+		check(after != before, (std::string{what} + ": the notes change").c_str());
+		check(newest_step_by_edits(), (std::string{what} + ": the step holds Edits' inverses, no note record").c_str());
+		revert_checked(BEFORE, false, false);
+		check(notes_by_y(clip) == before, (std::string{what} + ": undone").c_str());
+		revert_checked(AFTER, false, false);
+		check(notes_by_y(clip) == after, (std::string{what} + ": redone").c_str());
+	};
+	const auto lengths = [&] {
+		std::vector<int32_t> out;
+		NoteRow* row = clip->getNoteRowOnScreen(y, stack)->getNoteRowAllowNull();
+		for (int32_t i = 0; row != nullptr && i < std::ssize(row->notes); i++) {
+			out.push_back(row->notes[i].getLength());
+		}
+		return out;
+	};
+
+	// A press and release on an empty square: a note
+	actionLogger.deleteAllLogs();
+	auto before = notes_by_y(clip);
+	press(x, true);
+	press(x, false);
+	check_step("pad add", before);
+
+	// A tap on it again: removed
+	actionLogger.deleteAllLogs();
+	before = notes_by_y(clip);
+	press(x, true);
+	press(x, false);
+	check_step("pad delete", before);
+	revert_checked(BEFORE, false, false); // the note back for the tail
+
+	// Held, then a later square pressed: its tail drawn to there
+	actionLogger.deleteAllLogs();
+	const std::vector<int32_t> short_lengths = lengths();
+	press(x, true);
+	later();
+	press(x + 2, true);
+	press(x + 2, false);
+	press(x, false);
+	check(lengths() != short_lengths, "pad tail: the note's length changes");
+	check(newest_step_by_edits(), "pad tail: the step holds Edits' inverses, no note record");
+	revert_checked(BEFORE, false, false);
+	check(lengths() == short_lengths, "pad tail: undone");
+
+	// X held on the empty square after it: the note extended into the square
+	actionLogger.deleteAllLogs();
+	enterUIMode(UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON);
+	press(x + 1, true);
+	exitUIMode(UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON);
+	press(x + 1, false);
+	check(lengths().size() == short_lengths.size(), "pad extend: no note added");
+	check(lengths() != short_lengths, "pad extend: the note's length changes");
+	check(newest_step_by_edits(), "pad extend: the step holds Edits' inverses, no note record");
+	revert_checked(BEFORE, false, false);
+	check(lengths() == short_lengths, "pad extend: undone");
+	revert_checked(BEFORE, false, false); // and the note added first
+	actionLogger.deleteAllLogs();
+	instrumentClipView.checkIfAllEditPadPressesEnded(false);
+	setRootUILowLevel(root);
+}
+
+/// A note placed through the clip grid's NoteWrites port on a pitch with no row: the row made, the note placed, one
+/// step; undo removes the note and keeps the row.
+void notePlaceTarget(Song* song) {
+	int32_t index = -1;
+	InstrumentClip* clip = melodic_clip_with_notes(song, &index);
+	int16_t pitch = -1;
+	for (int16_t p = 0; clip != nullptr && p < 128; p++) {
+		if (clip->getNoteRowForYNote(p) == nullptr) {
+			pitch = p;
+			break;
+		}
+	}
+	if (pitch < 0) {
+		std::fprintf(io.out, "# no-note-place\n");
+		return;
+	}
+	std::fprintf(io.out, "# target note-place\n");
+	song->setCurrentClip(clip);
+	actionLogger.deleteAllLogs();
+	const deluge::project::PitchRow at{.clip = deluge::project::ClipId{clip->id()}, .pitch = pitch};
+	const auto placed = deluge::gui::shell_host::note_writes().place(at, 0, 24);
+	check(placed.has_value(), "note place: placed");
+	check(clip->getNoteRowForYNote(pitch) != nullptr, "note place: the row made");
+	check(newest_step_by_edits(), "note place: the step holds Edits' inverses, no note record");
+	revert_checked(BEFORE, false, false);
+	NoteRow* row = clip->getNoteRowForYNote(pitch);
+	check(row != nullptr && row->notes.empty(), "note place: undo removes the note and keeps the row");
+	revert_checked(AFTER, false, false);
+	row = clip->getNoteRowForYNote(pitch);
+	check(row != nullptr && row->notes.size() == 1, "note place: redo places it again");
 	actionLogger.deleteAllLogs();
 }
 
@@ -5111,6 +5259,8 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	rowMuteTarget(song);
 	quantizeRunTarget(song);
 	transposeScreenTarget(song);
+	padEntryTarget(song);
+	notePlaceTarget(song);
 	clipShiftByIdTarget(song);
 	clipShiftTarget(song);
 	clipClearTarget(song);
