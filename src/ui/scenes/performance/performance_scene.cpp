@@ -150,6 +150,11 @@ void PerformanceScene::render_oled(deluge::ui::shell::SurfaceRole /*role*/,
 		                                      info);
 		return;
 	}
+	// A held track's names over the arranger, until an FX display or the view's own whole-screen draw.
+	if (!state_.fx_display && over_arranger()
+	    && deluge::ui::scenes::arranger::arranger_scene().render_names_under_performance(frame)) {
+		return;
+	}
 	deluge::ui::views::oled::performance_display(frame, present_display());
 }
 
@@ -176,12 +181,25 @@ void PerformanceScene::leds(deluge::ui::widgets::core::LedFrame& frame) {
 	constexpr LedState kOn{LedState::Kind::On, 0, 0};
 	constexpr LedState kBlink = LedState::shared(BlinkRate::Normal);
 	const bool editing = state_.mode != EditingMode::Off;
-	(void)frame.set(static_cast<LedId>(ButtonId::Keyboard), editing ? kBlink : kOn);
+	// A track held in the arranger beneath: its names' LEDs (`displayOutputName`), its type blinking and KEYBOARD out,
+	// until its release sets the view's own again.
+	auto* const arranger = over_arranger() ? &deluge::ui::scenes::arranger::arranger_scene() : nullptr;
+	const bool track_held = arranger != nullptr && arranger->held_track().has_value();
+	const std::optional<deluge::project::TrackKind> held_kind = track_held ? arranger->held_track_kind() : std::nullopt;
+	(void)frame.set(static_cast<LedId>(ButtonId::Keyboard), track_held ? kOff : editing ? kBlink : kOn);
 	(void)frame.set(static_cast<LedId>(ButtonId::Back), editing ? kBlink : kOff);
 	(void)frame.set(static_cast<LedId>(ButtonId::Save), editing && state_.any_changes_to_save ? kBlink : kOff);
-	for (const ButtonId b :
-	     {ButtonId::Synth, ButtonId::Kit, ButtonId::Midi, ButtonId::Cv, ButtonId::Scale, ButtonId::CrossScreen}) {
+	for (const auto& [b, kind] : {std::pair{ButtonId::Synth, deluge::project::TrackKind::SYNTH},
+	                              std::pair{ButtonId::Kit, deluge::project::TrackKind::KIT},
+	                              std::pair{ButtonId::Midi, deluge::project::TrackKind::MIDI_OUT},
+	                              std::pair{ButtonId::Cv, deluge::project::TrackKind::CV}}) {
+		(void)frame.set(static_cast<LedId>(b), held_kind == kind ? kBlink : kOff);
+	}
+	for (const ButtonId b : {ButtonId::Scale, ButtonId::CrossScreen}) {
 		(void)frame.set(static_cast<LedId>(b), kOff);
+	}
+	if (arranger != nullptr && arranger->take_blink_restart()) {
+		blink_restart_ = true;
 	}
 	if (blink_restart_) {
 		frame.restart(BlinkRate::Normal);
@@ -225,6 +243,17 @@ deluge::ui::shell::Result PerformanceScene::handle(const deluge::ui::shell::UiEv
 	default:
 		return {};
 	}
+}
+
+bool PerformanceScene::whole_screen_rendered() {
+	if (own_render_pending_) {
+		own_render_pending_ = false; // the redraw an outside write's FX display asked for
+		return false;
+	}
+	const bool had = state_.fx_display.has_value();
+	state_.fx_display.reset();
+	const bool names = over_arranger() && deluge::ui::scenes::arranger::arranger_scene().names_end_under_performance();
+	return had || names;
 }
 
 bool PerformanceScene::over_session() const {

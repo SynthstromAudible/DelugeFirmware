@@ -109,17 +109,9 @@ public:
 		blink_restart_ = blink_restart_ || state_.mode != EditingMode::Off;
 	}
 	/// @brief Legacy rendered the whole screen (`renderUIsForOled`), where `PerformanceView::renderOLED` drew the
-	///        view's own display: an FX display lasts only until then.
+	///        view's own display: an FX display, and a held arranger track's names, last only until then.
 	/// @return Whether the display changed.
-	bool whole_screen_rendered() {
-		if (own_render_pending_) {
-			own_render_pending_ = false; // the redraw an outside write's FX display asked for
-			return false;
-		}
-		const bool had = state_.fx_display.has_value();
-		state_.fx_display.reset();
-		return had;
-	}
+	bool whole_screen_rendered();
 	bool is_grid_overlay() const override { return false; }
 	bool occludes_grid() const override { return true; }
 	bool oled_transparent(deluge::ui::shell::SurfaceRole) const override { return false; }

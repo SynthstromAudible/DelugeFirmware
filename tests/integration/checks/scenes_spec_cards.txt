@@ -30,3 +30,4 @@ preset_walks_spec tests/fixtures/card-preset-load.card
 session_differential_spec tests/fixtures/card-preset-load.card
 arranger_differential_spec tests/fixtures/card-preset-load.card
 arranger_track_edits_spec tests/fixtures/card-preset-load.card
+performance_differential_spec tests/fixtures/card-preset-load.card

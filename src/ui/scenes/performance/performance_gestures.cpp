@@ -53,7 +53,13 @@ Result PerformanceScene::pad(uint8_t x, uint8_t y, bool on, const deluge::ui::sh
 			(void)deluge::ui::scenes::session::session_scene().performance_sidebar_pad(x, y, on, ctx);
 		}
 		else if (over_arranger()) {
-			(void)deluge::ui::scenes::arranger::arranger_scene().performance_sidebar_pad(x, y, on, ctx);
+			auto& arranger = deluge::ui::scenes::arranger::arranger_scene();
+			const bool named = arranger.names_under_performance();
+			(void)arranger.performance_sidebar_pad(x, y, on, ctx);
+			// A held track's names, drawn by its press, take the screen from an FX display.
+			if (!named && arranger.names_under_performance()) {
+				state_.fx_display.reset();
+			}
 		}
 		return repainted();
 	}
@@ -320,7 +326,12 @@ Result PerformanceScene::button(const deluge::ui::shell::UiEvent& event, const d
 		}
 		return Result{.handled = true};
 	case ButtonId::XEnc:
-		return Result{.handled = true}; // the hold BACK reads
+		// The hold BACK reads, and over the arranger its X hold.
+		if (over_arranger()) {
+			deluge::ui::scenes::arranger::arranger_scene().performance_x_button(event.on);
+			return repainted();
+		}
+		return Result{.handled = true};
 	case ButtonId::YEnc:
 		if (event.on && !ctx.shift && root != nullptr) {
 			root->show_root_note_and_scale();
@@ -558,8 +569,12 @@ void PerformanceScene::log_press() {
 	}
 }
 
-void PerformanceScene::on_model_changed(const deluge::base::notify::DirtySet& /*dirty*/) {
+void PerformanceScene::on_model_changed(const deluge::base::notify::DirtySet& dirty) {
 	rederive_presses();
+	// A track landing under the view (an empty row's new track, a held track's new preset) takes its rows and hold.
+	if (over_arranger()) {
+		deluge::ui::scenes::arranger::arranger_scene().on_model_changed(dirty);
+	}
 }
 
 void PerformanceScene::rederive_presses() {

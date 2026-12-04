@@ -284,6 +284,12 @@ public:
 	void potentiallyRenderAndSendVUMeter();
 	/// @brief Did the last render draw the VU meter in the sidebar?
 	[[nodiscard]] bool vuMeterRendered() const { return renderedVUMeter; }
+	/// @brief The next `potentiallyRenderAndSendVUMeter` draws and sends the meter whatever its level: the sidebar has
+	///        been drawn over it since.
+	void redrawVUMeter() {
+		cachedMaxYDisplayForVUMeterL = -1;
+		cachedMaxYDisplayForVUMeterR = -1;
+	}
 
 	int32_t calculateKnobPosForModEncoderTurn(deluge::modulation::params::Kind kind, int32_t knobPos, int32_t offset);
 

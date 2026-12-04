@@ -91,7 +91,6 @@ views::grid::Arrangement ArrangerScene::present_grid() const {
 	}
 	const bind::ArrangementNavigation nav = r->navigation();
 	const auto zoom = static_cast<int32_t>(nav.x_zoom);
-	const std::vector<bind::ArrangementTrack>& tracks = tracks_now();
 	const std::optional<int32_t> play = r->play_position();
 	const int32_t to = nav.x_scroll + kMainColumns * zoom;
 	// An instance dragged where it may not go: drawn at the drag's place over its pressed row, blinking, and not at
@@ -105,9 +104,8 @@ views::grid::Arrangement ArrangerScene::present_grid() const {
 	for (uint8_t y = 0; y < kRows; ++y) {
 		auto& spans = spans_[y];
 		spans.clear();
-		const auto track =
-		    rows_[y] ? std::ranges::find(tracks, *rows_[y], &bind::ArrangementTrack::track) : tracks.end();
-		if (track == tracks.end()) {
+		const bind::ArrangementTrack* const track = row_facts(y);
+		if (track == nullptr) {
 			continue;
 		}
 		if (zoom > 0) {
@@ -149,12 +147,10 @@ views::grid::TrackSidebar ArrangerScene::present_sidebar() const {
 	if (r == nullptr || r->vu_meter()) {
 		return d;
 	}
-	const std::vector<bind::ArrangementTrack>& tracks = tracks_now();
 	const bool any_soloing = r->any_soloing();
 	for (uint8_t y = 0; y < kRows; ++y) {
-		const auto track =
-		    rows_[y] ? std::ranges::find(tracks, *rows_[y], &bind::ArrangementTrack::track) : tracks.end();
-		const bool learnable = track != tracks.end() && track->kind != project::TrackKind::AUDIO;
+		const bind::ArrangementTrack* const track = row_facts(y);
+		const bool learnable = track != nullptr && track->kind != project::TrackKind::AUDIO;
 		d.right[y] = widgets::grid::track_audition_colour({
 		    .pressed = held_track_ && held_track_->y == y && !x_enc_mode_,
 		    .midi_flash_on = learn_ != nullptr && learn_->flash_on(),
@@ -164,7 +160,7 @@ views::grid::TrackSidebar ArrangerScene::present_sidebar() const {
 		        && learn_->pressed().mapping
 		               == services::LearnTarget::instrument_input(std::to_underlying(track->track)).mapping,
 		});
-		if (track == tracks.end()) {
+		if (track == nullptr) {
 			continue;
 		}
 		d.left[y] = widgets::grid::TrackStatusPad{
@@ -182,6 +178,7 @@ views::grid::TrackSidebar ArrangerScene::present_sidebar() const {
 
 void ArrangerScene::render_under_performance(widgets::grid::GridFrame& frame) {
 	views::grid::track_sidebar(frame, present_sidebar());
+	vu_covered_ = vu_covered_ || (rows_port() != nullptr && rows_port()->vu_meter());
 }
 
 std::array<widgets::grid::TickSquare, kRows> ArrangerScene::present_ticks() const {

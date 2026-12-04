@@ -57,14 +57,18 @@ public:
 
 	/// @brief `PerformanceView::graphicsRoutine`: the compressor's LEDs and the sidebar's VU meter, unless a track is
 	///        held in the arranger beneath. Over the arranger the meter is drawn and sent here, over the dark columns
-	///        the arranger's scene leaves it, and that sidebar is drawn again when the meter shows or goes; over the
-	///        session it is redrawn through the scene's frame, and the scene shows the launch countdown and playhead
-	///        itself.
+	///        the arranger's scene leaves it (again whenever the scene has drawn them since, as legacy's sidebar render
+	///        drew the meter), and that sidebar is drawn again when the meter shows or goes; over the session it is
+	///        redrawn through the scene's frame, and the scene shows the launch countdown and playhead itself.
 	void graphics_routine() {
 		updateCompressorLeds();
 		if (in_arranger()) {
-			if (deluge::ui::scenes::arranger::arranger_scene().clip_for_selection()) {
+			auto& arranger = deluge::ui::scenes::arranger::arranger_scene();
+			if (arranger.clip_for_selection()) {
 				return;
+			}
+			if (arranger.take_vu_covered()) {
+				view.redrawVUMeter();
 			}
 			view.potentiallyRenderAndSendVUMeter();
 			if (const bool shown = view.vuMeterRendered(); shown != vu_shown_) {

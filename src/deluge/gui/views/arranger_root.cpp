@@ -29,6 +29,7 @@
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/audio_clip_root.h"
+#include "gui/views/performance_root.h"
 #include "gui/views/view.h"
 #include "gui/waveform/waveform_renderer.h"
 #include "hid/led/pad_leds.h"
@@ -63,6 +64,18 @@ RootUI* host_view = nullptr;
 	const auto& persistent = currentSong->persistentView;
 	return static_cast<int32_t>(deluge::base::floor_div(int64_t{pos} - persistent.xScroll[NAVIGATION_ARRANGEMENT],
 	                                                    persistent.xZoom[NAVIGATION_ARRANGEMENT]));
+}
+
+/// @return Whether the performance view is the root over the arranger, whose sidebar the scene takes.
+[[nodiscard]] bool performance_over_arranger() {
+	return getRootUI() == &performanceView && currentSong != nullptr
+	       && currentSong->persistentView.lastClipInstanceEnteredStartPos != -1;
+}
+
+/// @return Whether the scene holds the arranger's pads: its root view hosts the arranger, or it takes the sidebar
+///         under the performance view.
+[[nodiscard]] bool scene_takes_pads() {
+	return scene_hosts() || performance_over_arranger();
 }
 
 /// @return Whether the scene holds an instance: not one kept only for its screen on the way into its clip.
@@ -111,14 +124,14 @@ bool arrangerHoldingInstance() {
 }
 
 bool arrangerHoldingRow() {
-	if (scene_hosts()) {
+	if (scene_takes_pads()) {
 		return scene_holds_instance() || arranger_scene().held_track().has_value();
 	}
 	return isUIModeActive(UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION) || isUIModeActive(UI_MODE_HOLDING_ARRANGEMENT_ROW);
 }
 
 Clip* arrangerClipForSelection() {
-	if (scene_hosts()) {
+	if (scene_takes_pads()) {
 		if (arranger_scene().entering_clip()) {
 			return nullptr;
 		}
@@ -248,31 +261,31 @@ void arrangerRefreshHeldRowModTarget() {
 }
 
 void arrangerTrackTypeChanged(const Output* old, Output& now) {
-	if (!arrangerIsScene(getRootUI())) {
+	if (!arrangerIsScene(getRootUI()) && !performance_over_arranger()) {
 		arrangerView.track_type_changed(old, now);
 	}
 }
 
 void arrangerTrackPresetStepped(const Output* old, Output& now) {
-	if (!arrangerIsScene(getRootUI())) {
+	if (!arrangerIsScene(getRootUI()) && !performance_over_arranger()) {
 		arrangerView.track_preset_stepped(old, now);
 	}
 }
 
 void arrangerNewTrackLanded(Output& output, int32_t place, bool between, int32_t row, int32_t pad_row, UI* ui) {
-	if (!arrangerIsScene(getRootUI())) {
+	if (!arrangerIsScene(getRootUI()) && !performance_over_arranger()) {
 		arrangerView.new_track_landed(output, place, between, row, pad_row, ui);
 	}
 }
 
 void arrangerRowOutputReplaced(const Output* old, Output& now) {
-	if (!arrangerIsScene(getRootUI())) {
+	if (!arrangerIsScene(getRootUI()) && !performance_over_arranger()) {
 		arrangerView.replace_row_output(old, now);
 	}
 }
 
 void arrangerTrackDeleted() {
-	if (!arrangerIsScene(getRootUI())) {
+	if (!arrangerIsScene(getRootUI()) && !performance_over_arranger()) {
 		arrangerView.auditionEnded();
 		arrangerView.repopulateOutputsOnScreen(true);
 	}

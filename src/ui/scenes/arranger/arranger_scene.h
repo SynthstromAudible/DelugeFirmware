@@ -12,6 +12,7 @@
 
 #include "base/fixed_vector.h"
 #include "project/clip_address.h"
+#include "project/track_kind.h"
 #include "ui/gfx/grid/pad_grid.h"
 #include "ui/scenes/arranger/arranger_state.h"
 #include "ui/scenes/bind/ports/ports.h"
@@ -171,11 +172,30 @@ public:
 	/// @brief The sidebar: each row's status and audition pads; dark while the VU meter takes it, whose levels the root
 	///        view's graphics routine draws over it.
 	void render_under_performance(widgets::grid::GridFrame& frame);
-	/// @brief A sidebar pad, taken as the arranger takes it. X held there is the view's own hold, which the arranger
-	///        reads as its X hold: a status pad then solos its track.
+	/// @brief Whether the sidebar has been drawn dark under the VU meter since the last call: the meter is to be drawn
+	///        and sent again over it.
+	[[nodiscard]] bool take_vu_covered() { return std::exchange(vu_covered_, false); }
+	/// @brief A sidebar pad, taken as the arranger takes it.
 	shell::Result performance_sidebar_pad(uint8_t x, uint8_t y, bool on, const shell::UiContext& ctx);
-	/// @brief The select or vertical encoder, turned as the arranger turns it (X held as for a sidebar pad).
+	/// @brief The select or vertical encoder, turned as the arranger turns it.
 	shell::Result performance_turn(const shell::UiEvent& event, const shell::UiContext& ctx);
+	/// @brief X pressed (@p on) or let go under the view, which holds it as the arranger's X hold: a status pad then
+	///        solos its track, an audition pad does nothing, and a held track's pad is drawn unpressed.
+	void performance_x_button(bool on) { x_enc_mode_ = on; }
+	/// @brief Whether a held track's names are on the screen: a track's audition pad pressed draws them, and the view's
+	///        own whole-screen draw ends them.
+	[[nodiscard]] bool names_under_performance() const { return held_track_.has_value() && names_drawn_; }
+	/// @brief The held track's names, as the arranger's screen draws them, when `names_under_performance`.
+	/// @return Whether they were drawn.
+	bool render_names_under_performance(widgets::oled::OledFrame& frame);
+	/// @brief The view drew its whole screen (`whole_screen_rendered`): a held track's names give way, unless the draw
+	///        is the one a landing asked for.
+	/// @return Whether the screen changed.
+	bool names_end_under_performance();
+	/// @brief The held track's kind, whose type LED blinks while it is held (none for an audio track).
+	[[nodiscard]] std::optional<project::TrackKind> held_track_kind() const;
+	/// @brief Whether a hold began since the last call: the LEDs' shared blink restarts.
+	[[nodiscard]] bool take_blink_restart() { return std::exchange(blink_restart_, false); }
 	/// @}
 
 	[[nodiscard]] Mode mode() const;
@@ -215,8 +235,6 @@ public:
 
 private:
 	shell::Result dispatch(const shell::UiEvent& event, const shell::UiContext& ctx);
-	/// @brief @p event taken as `handle` takes it, under the performance view's X hold (`performance_sidebar_pad`).
-	shell::Result handle_under_performance(const shell::UiEvent& event, const shell::UiContext& ctx);
 	shell::Result button(const shell::UiEvent& event, const shell::UiContext& ctx);
 	shell::Result turn(const shell::UiEvent& event, const shell::UiContext& ctx);
 	shell::Result status_pad(uint8_t y, bool on, const shell::UiContext& ctx);
@@ -314,6 +332,10 @@ private:
 	[[nodiscard]] const std::vector<bind::ArrangementTrack>& tracks_now() const;
 	/// @brief The track @p track's facts, from `tracks_now()`, or none for a track the song no longer has.
 	[[nodiscard]] const bind::ArrangementTrack* track_facts(project::TrackId track) const;
+	/// @brief The facts of the track on row @p y, or none for an empty row.
+	[[nodiscard]] const bind::ArrangementTrack* row_facts(uint8_t y) const {
+		return rows_[y] ? track_facts(*rows_[y]) : nullptr;
+	}
 	/// @brief The instance hold ends: its step closed, the knobs back on the song.
 	void end_held_instance();
 	/// @brief The track hold ends: its audition note off, the knobs back on the song.
@@ -361,6 +383,7 @@ private:
 	bool blink_restart_ = false; ///< a hold began: the LEDs' shared blink restarts
 	bool record_down_ = false;   ///< RECORD held: its 500 ms opens the record-arming view
 	bool vu_shown_ = false;      ///< the sidebar last drawn as the VU meter
+	bool vu_covered_ = false;    ///< the sidebar drawn dark under the VU meter under the performance view
 	bool export_shown_ = false;  ///< the screen last drawn as a stem export's count
 	bool names_drawn_ = false;   ///< the screen shows a hold's names, until legacy's whole-screen render ends them
 	bool landed_names_ = false;  ///< those names are a track's that landed over another row's hold

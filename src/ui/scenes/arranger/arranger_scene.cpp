@@ -169,7 +169,7 @@ Result ArrangerScene::performance_sidebar_pad(uint8_t x, uint8_t y, bool on, con
 	if (x < kMainColumns) {
 		return Result::unhandled();
 	}
-	return handle_under_performance(
+	return handle(
 	    UiEvent{.kind = UiEvent::Kind::Pad, .x = x, .y = y, .velocity = static_cast<uint8_t>(on ? 64 : 0), .on = on},
 	    ctx);
 }
@@ -180,15 +180,30 @@ Result ArrangerScene::performance_turn(const UiEvent& event, const UiContext& ct
 	        && event.encoder != widgets::core::EncoderRole::Vertical)) {
 		return Result::unhandled();
 	}
-	return handle_under_performance(event, ctx);
+	return handle(event, ctx);
 }
 
-Result ArrangerScene::handle_under_performance(const UiEvent& event, const UiContext& ctx) {
-	// The view takes X's press and release; held, it is the arranger's X hold for this event alone.
-	x_enc_mode_ = ctx.held.has(ButtonId::XEnc);
-	const Result r = handle(event, ctx);
-	x_enc_mode_ = false;
-	return r;
+bool ArrangerScene::render_names_under_performance(widgets::oled::OledFrame& frame) {
+	if (!names_under_performance()) {
+		return false;
+	}
+	views::oled::session_main(frame, present_oled(), name_scroll_, info_scroll_);
+	return true;
+}
+
+bool ArrangerScene::names_end_under_performance() {
+	if (std::exchange(own_render_pending_, false)) {
+		return false;
+	}
+	return std::exchange(names_drawn_, false) && held_track_.has_value();
+}
+
+std::optional<project::TrackKind> ArrangerScene::held_track_kind() const {
+	const bind::ArrangementTrack* const t = held_track_ ? track_facts(held_track_->lit) : nullptr;
+	if (t == nullptr || t->kind == project::TrackKind::AUDIO) {
+		return std::nullopt;
+	}
+	return t->kind;
 }
 
 bool ArrangerScene::refuses_reversion() const {

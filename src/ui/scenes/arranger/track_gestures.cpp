@@ -178,6 +178,7 @@ void ArrangerScene::reconcile_tracks() {
 			held_track_->track = added[0];
 			held_track_->named = added[0];
 			held_track_->lit = added[0];
+			names_drawn_ = true; // the new type's or preset's names drawn, as its landing draws them
 			name_scroll_ = {};
 			info_scroll_ = {};
 			if (audition != nullptr) {

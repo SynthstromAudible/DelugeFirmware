@@ -27,7 +27,6 @@
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "gui/ui_timer_manager.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
 #include "hid/encoder_input.h"
@@ -36,7 +35,6 @@
 #include "model/edits/clip_address_for.h"
 #include "model/output.h"
 #include "model/song/song.h"
-#include "processing/engines/audio_engine.h"
 #include "ui/shell/scene.h"
 #include "ui/widgets/grid/effects.h"
 
@@ -69,11 +67,6 @@ struct RootViewTraits {
 	/// The view's own graphics routine (the legacy view's `graphicsRoutine`), while it is the current UI; null for
 	/// none.
 	void (*graphics_routine)() = nullptr;
-	/// The legacy views' own timer the view hosts (the performance view's session or arranger): run before each tick,
-	/// it runs what is due; null for none.
-	void (*legacy_timer)() = nullptr;
-	/// Milliseconds until that timer is due, or -1 with none set; the view wakes by then.
-	int32_t (*legacy_timer_ms)() = nullptr;
 };
 
 /// @brief A legacy root view whose body is a scene.
@@ -302,9 +295,6 @@ public:
 		if (legacyAnimating()) {
 			return ActionResult::DEALT_WITH;
 		}
-		if (traits_.legacy_timer != nullptr) {
-			traits_.legacy_timer();
-		}
 		ShellRuntime& rt = runtime_();
 		const uint32_t now = rt.nowMs();
 		// No owner: the notices are legacy's display's, as under every legacy root view (`notify_drain`).
@@ -315,7 +305,6 @@ public:
 			return ActionResult::DEALT_WITH; // SESSION's transition has begun
 		}
 		rt.rearm(now, this);
-		wakeForLegacyTimer();
 		reassessGreyout();
 		return ActionResult::DEALT_WITH;
 	}
@@ -474,22 +463,6 @@ private:
 		greyout_ = now;
 		const deluge::ui::shell::Scene* root = runtime_().shell().stack().root();
 		PadLEDs::reassessGreyout(root != nullptr && root->greyout_changes_instantly());
-	}
-
-	/// @brief Wake by the hosted legacy views' own timer, when it falls before the shell's next wake.
-	void wakeForLegacyTimer() {
-		if (traits_.legacy_timer_ms == nullptr || !current()) {
-			return;
-		}
-		const int32_t ms = traits_.legacy_timer_ms();
-		if (ms < 0) {
-			return;
-		}
-		const Timer& timer = uiTimerManager.getTimer(TimerName::UI_SPECIFIC);
-		const int32_t shell_samples = static_cast<int32_t>(timer.triggerTime - AudioEngine::audioSampleTimer);
-		if (!timer.active || shell_samples > ms * 44) {
-			uiTimerManager.setTimer(TimerName::UI_SPECIFIC, ms);
-		}
 	}
 
 	/// @brief An encoder turn: fed while current, otherwise the root scene's alone.
