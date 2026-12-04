@@ -95,6 +95,30 @@ describe matrix_float_lfo_spec_body("float mod matrix LFOs", ${
 		expect(differ).to_equal(std::size_t{0});
 	});
 
+	it("gives each part of a one-LFO bank what it gives alone, every shape, bit for bit", _ {
+		std::size_t differ = 0;
+		for (const LfoShape shape : {LfoShape::SINE, LfoShape::TRIANGLE, LfoShape::SQUARE, LfoShape::SAW,
+		                             LfoShape::SAMPLE_AND_HOLD, LfoShape::RANDOM_WALK, LfoShape::WARBLER}) {
+			const mf::LfoSettings s{.shape = shape, .phase = 0.2f};
+			mf::LfoBank<deluge::dsp::Pack<f32, 4>> parts;
+			std::array<mf::LfoState, 4> alone{};
+			for (std::size_t k = 0; k < 4; ++k) {
+				mf::lfo_start(s, parts, 31 + static_cast<uint32_t>(k), {}, k);
+				mf::lfo_start(s, alone[k], 31 + static_cast<uint32_t>(k), {});
+			}
+			for (int b = 0; b < 300; ++b) {
+				const auto v = mf::lfo_values(s, parts);
+				for (std::size_t k = 0; k < 4; ++k) {
+					const f32 hz = 0.9f + (1.7f * static_cast<f32>(k));
+					differ += std::bit_cast<uint32_t>(v.get(k)) != std::bit_cast<uint32_t>(mf::lfo_value(s, alone[k])) ? 1 : 0;
+					mf::lfo_advance(s, parts, hz, 128, kRate, {}, k);
+					mf::lfo_advance(s, alone[k], hz, 128, kRate, {});
+				}
+			}
+		}
+		expect(differ).to_equal(std::size_t{0});
+	});
+
 	it("draws each periodic shape from its phase", _ {
 		expect(at(LfoShape::SINE, 0.f)).to_equal(0.f);
 		expect(at(LfoShape::SINE, 0.25f)).to_be_within(1e-6f).of(1.f);

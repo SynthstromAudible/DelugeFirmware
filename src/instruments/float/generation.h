@@ -561,14 +561,14 @@ struct LayerRun {
 			                  ? env_program_from(k, std::span<const float>{mod.env_values}.subspan(5 * k, 5), context)
 			                  : env_program_of(k, pass.bases, context);
 			// A new kind runs on from the stage and phase there are, as a part's amp envelope does
-			const bool opens = note_started && (!env.legato || mod.held == 0 || mod.envs.released[k]);
+			const bool opens = note_started && (!env.legato || mod.held == 0 || dsp::fp::env_released(mod.envs, k));
 			if (!mod.env_started[k] || opens) {
 				if (opens || held > 0) {
 					dsp::fp::env_start(programs[k], mod.envs, k);
 				}
 				mod.env_started[k] = true;
 			}
-			if (held == 0 && !mod.envs.released[k] && !dsp::fp::env_resting(mod.envs, k)) {
+			if (held == 0 && !dsp::fp::env_released(mod.envs, k) && !dsp::fp::env_resting(mod.envs, k)) {
 				release_at[k] = 0;
 			}
 		}
@@ -658,7 +658,7 @@ struct LayerRun {
 				dsp::fp::env_start(programs[k], slot.envs, k);
 				slot.env_started[k] = true;
 			}
-			if (input.released && !slot.envs.released[k]) {
+			if (input.released && !dsp::fp::env_released(slot.envs, k)) {
 				release_at[k] = static_cast<int32_t>(input.release_at);
 			}
 		}

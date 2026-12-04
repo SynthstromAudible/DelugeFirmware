@@ -38,6 +38,12 @@
 /// stepper's rounding.
 namespace deluge::dsp::fp {
 
+/// @brief Lane @p l 's segment, or −1 at rest.
+template <class V>
+[[nodiscard]] inline int env_stage(const V& stage, std::size_t l) {
+	return static_cast<int>(detail::lane(stage, l));
+}
+
 /// @brief Envelopes stepped a block at a time, one per lane of @p V (f32, or Pack<f32, N>).
 template <class V>
 struct EnvBank {
@@ -50,17 +56,20 @@ struct EnvBank {
 	V inverse{};                                             ///< 1 / its stage's length; 0 for a stage that holds.
 	V curve{};                                               ///< Its stage's curve, in octaves.
 	V scale{};                                               ///< 1 / (2^curve − 1); 0 for a line or a stage that holds.
-	V line{}; ///< 1 for a line or a stage that holds (its shape is what is left of it), else 0.
-	std::array<int8_t, kLanes> stage = filled(-1); ///< Its segment, or −1 at rest.
-	std::array<bool, kLanes> released{};           ///< Gated off since its last gate-on.
-
-private:
-	static constexpr std::array<int8_t, kLanes> filled(int8_t x) {
-		std::array<int8_t, kLanes> a{};
-		a.fill(x);
-		return a;
-	}
+	V line{};      ///< 1 for a line or a stage that holds (its shape is what is left of it), else 0.
+	V stage{-1.f}; ///< Its segment, a whole number, or −1 at rest.
+	V released{};  ///< 1 once gated off since its last gate-on, else 0.
+	// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name set_lane requires.
+	static constexpr auto fields = std::tuple{&EnvBank::level, &EnvBank::from,    &EnvBank::target,  &EnvBank::hi,
+	                                          &EnvBank::lo,    &EnvBank::inverse, &EnvBank::curve,   &EnvBank::scale,
+	                                          &EnvBank::line,  &EnvBank::stage,   &EnvBank::released};
 };
+
+/// @brief Whether lane @p l of @p b is gated off since its last gate-on.
+template <class V>
+[[nodiscard]] bool env_released(const EnvBank<V>& b, std::size_t l) {
+	return detail::lane(b.released, l) > 0.5f;
+}
 
 namespace block_detail {
 
@@ -72,7 +81,7 @@ namespace block_detail {
 /// Lane @p l 's stage settings from its segment in @p program; its phase and starting level kept (a live change).
 template <class V>
 void load(const Program& program, EnvBank<V>& b, std::size_t l) {
-	const int8_t i = b.stage[l];
+	const int i = env_stage(b.stage, l);
 	if (i < 0) {
 		return;
 	}
@@ -93,7 +102,7 @@ void load(const Program& program, EnvBank<V>& b, std::size_t l) {
 /// Lane @p l at rest at @p level.
 template <class V>
 void rest(EnvBank<V>& b, std::size_t l, f32 level) {
-	b.stage[l] = -1;
+	detail::set_lane_of(b.stage, l, -1.f);
 	detail::set_lane_of(b.level, l, level);
 	detail::set_lane_of(b.from, l, level);
 	detail::set_lane_of(b.target, l, level);
@@ -114,7 +123,7 @@ void enter(const Program& program, EnvBank<V>& b, std::size_t l, f32 i, f32 from
 			rest(b, l, from);
 			return;
 		}
-		b.stage[l] = static_cast<int8_t>(i);
+		detail::set_lane_of(b.stage, l, i);
 		load(program, b, l);
 		const Segment<f32>& g = program.segments[static_cast<std::size_t>(i)];
 		const f32 length = length_of(g);
@@ -155,7 +164,7 @@ template <class V>
 void walk(const Program& program, EnvBank<V>& b, std::size_t l, f32 m) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 	for (std::size_t passed = 0; passed <= kMaxSegments + 1 && m > 0.f; ++passed) {
-		const int8_t i = b.stage[l];
+		const int i = env_stage(b.stage, l);
 		const f32 inverse = detail::lane(b.inverse, l);
 		if (i < 0 || inverse == 0.f) {
 			return; // at rest, or holding
@@ -177,7 +186,7 @@ void walk(const Program& program, EnvBank<V>& b, std::size_t l, f32 m) {
 /// @brief Gate-on of lane @p l on @p program: from its restart level, or the level there is.
 template <class V>
 void env_start(const Program& program, EnvBank<V>& b, std::size_t l) {
-	b.released[l] = false;
+	detail::set_lane_of(b.released, l, 0.f);
 	block_detail::enter(program, b, l, 0.f, stages::start_level(program.restart, detail::lane(b.level, l)));
 }
 
@@ -202,13 +211,14 @@ void env_advance(std::span<const Program, EnvBank<V>::kLanes> programs, EnvBank<
 	b.level = b.target + ((b.from - b.target) * shape);
 	// A lane whose stage ends, or that is released, inside the block walks it as a scalar
 	for (std::size_t l = 0; l < kLanes; ++l) {
-		const bool ends = detail::lane(rest, l) <= 0.f && detail::lane(b.inverse, l) > 0.f && b.stage[l] >= 0;
+		const bool ends =
+		    detail::lane(rest, l) <= 0.f && detail::lane(b.inverse, l) > 0.f && env_stage(b.stage, l) >= 0;
 		const bool releasing = release_at[l] >= 0;
 		if (!ends && !releasing) {
 			continue;
 		}
 		detail::set_lane_of(b.hi, l, detail::lane(before_hi, l));
-		if (b.stage[l] >= 0 && detail::lane(b.inverse, l) > 0.f) {
+		if (env_stage(b.stage, l) >= 0 && detail::lane(b.inverse, l) > 0.f) {
 			detail::set_lane_of(b.level, l, block_detail::curve_level(b, l));
 		}
 		f32 m = samples;
@@ -216,10 +226,10 @@ void env_advance(std::span<const Program, EnvBank<V>::kLanes> programs, EnvBank<
 			const auto at = static_cast<f32>(std::min<int32_t>(release_at[l], static_cast<int32_t>(n)));
 			block_detail::walk(programs[l], b, l, at);
 			m = samples - at;
-			if (!b.released[l]) {
-				b.released[l] = true;
+			if (!env_released(b, l)) {
+				detail::set_lane_of(b.released, l, 1.f);
 				const Program& p = programs[l];
-				if (stages::releases(p.release, static_cast<f32>(b.stage[l]), false)) {
+				if (stages::releases(p.release, static_cast<f32>(env_stage(b.stage, l)), false)) {
 					block_detail::enter(p, b, l, p.release, detail::lane(b.level, l));
 				}
 			}
@@ -231,7 +241,7 @@ void env_advance(std::span<const Program, EnvBank<V>::kLanes> programs, EnvBank<
 /// @brief Whether lane @p l is at rest.
 template <class V>
 [[nodiscard]] bool env_resting(const EnvBank<V>& b, std::size_t l) {
-	return b.stage[l] < 0;
+	return env_stage(b.stage, l) < 0;
 }
 
 } // namespace deluge::dsp::fp

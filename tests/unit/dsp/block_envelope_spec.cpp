@@ -21,6 +21,7 @@
 
 #include "dsp/core/mono.h"
 #include "dsp/core/pack_f32.h"
+#include "dsp/core/poly_kernel.h"
 #include "dsp/float/envelope/block_envelope.h"
 #include "dsp/float/envelope/envelope.h"
 #include "synth/matrix_float/envelope.h"
@@ -205,7 +206,7 @@ describe block_envelope_spec_body("the block envelope", ${
 		Bank1 bank;
 		fp::env_start(p, bank, 0);
 		fp::env_advance<f32>(std::span<const fp::Program, 1>{&p, 1}, bank, 64, kNoRelease1);
-		expect(static_cast<int>(bank.stage[0])).to_equal(1);
+		expect(fp::env_stage(bank.stage, 0)).to_equal(1);
 		expect(bank.level).to_be_less_than(1.f);
 		expect(bank.level).to_be_greater_than(0.4f);
 	});
@@ -221,7 +222,7 @@ describe block_envelope_spec_body("the block envelope", ${
 			const f32 there = bank.level;
 			expect(there).to_be_greater_than(0.4f);
 			fp::env_start(p, bank, 0);
-			expect(static_cast<int>(bank.stage[0])).to_equal(0);
+			expect(fp::env_stage(bank.stage, 0)).to_equal(0);
 			expect(bank.level).to_equal(retrigger == mf::EnvRetrigger::FROM_ZERO ? 0.f : there);
 			// From the level, the attack resumes where its curve from 0 reaches it: it is that far along already
 			if (retrigger == mf::EnvRetrigger::FROM_LEVEL) {
@@ -247,7 +248,7 @@ describe block_envelope_spec_body("the block envelope", ${
 		fp::env_advance<f32>(std::span<const fp::Program, 1>{&slower, 1}, bank, 0, kNoRelease1);
 		expect(bank.hi).to_equal(hi);
 		Bank1 fresh;
-		fresh.stage[0] = 1;
+		fresh.stage = 1.f;
 		fresh.hi = hi;
 		fresh.from = bank.from;
 		fp::env_advance<f32>(std::span<const fp::Program, 1>{&slower, 1}, fresh, 0, kNoRelease1);
@@ -264,12 +265,27 @@ describe block_envelope_spec_body("the block envelope", ${
 		}
 		expect(fp::env_resting(bank, 0)).to_be_false();
 		fp::env_advance<f32>(std::span<const fp::Program, 1>{&p, 1}, bank, 64, std::array<int32_t, 1>{3});
-		expect(bank.released[0]).to_be_true();
+		expect(fp::env_released(bank, 0)).to_be_true();
 		for (int b = 0; b < 22; ++b) { // 0.03 s is 21 blocks of 64
 			fp::env_advance<f32>(std::span<const fp::Program, 1>{&p, 1}, bank, 64, kNoRelease1);
 		}
 		expect(fp::env_resting(bank, 0)).to_be_true();
 		expect(bank.level).to_equal(0.f);
+	});
+
+	it("packs a lane into a bank of four and back, every field", _ {
+		const fp::Program p = program_of(mf::EnvKind::ADSR);
+		Bank1 one;
+		fp::env_start(p, one, 0);
+		for (int b = 0; b < 3; ++b) {
+			fp::env_advance<f32>(std::span<const fp::Program, 1>{&p, 1}, one, 64, std::array<int32_t, 1>{b == 2 ? 9 : -1});
+		}
+		Bank4 four;
+		deluge::dsp::set_lane(four, 2, one);
+		const Bank1 back = deluge::dsp::get_lane<Bank1>(four, 2);
+		expect(std::bit_cast<std::array<uint32_t, 11>>(back)).to_equal(std::bit_cast<std::array<uint32_t, 11>>(one));
+		expect(fp::env_stage(four.stage, 2)).to_equal(fp::env_stage(one.stage, 0));
+		expect(fp::env_released(four, 2)).to_be_true();
 	});
 
 	it("gives the same levels on host and ARM", _ { expect(digest()).to_equal(3999462888U); });

@@ -21,12 +21,14 @@
 
 #include "dsp/core/pack.h"
 #include "dsp/core/pack_f32.h"
+#include "dsp/float/osc/u32_pack.h"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
 #include <string_view>
+#include <tuple>
 
 /// @file
 /// @brief The float mod matrix's LFOs: each its own kind by its settings (scope, trigger, sync, shape, start phase),
@@ -86,6 +88,20 @@ template <std::size_t N>
 [[nodiscard]] inline f32 get(const dsp::Pack<f32, N>& v, std::size_t l) {
 	return v.get(l);
 }
+[[nodiscard]] inline uint32_t get(uint32_t v, std::size_t /*l*/) {
+	return v;
+}
+template <std::size_t N>
+[[nodiscard]] inline uint32_t get(const dsp::fp::U32Pack<N>& v, std::size_t l) {
+	return v.get(l);
+}
+inline void set(uint32_t& v, std::size_t /*l*/, uint32_t x) {
+	v = x;
+}
+template <std::size_t N>
+inline void set(dsp::fp::U32Pack<N>& v, std::size_t l, uint32_t x) {
+	v.set(l, x);
+}
 /// Lane @p l of @p v set to @p x.
 inline void set(f32& v, std::size_t /*l*/, f32 x) {
 	v = x;
@@ -105,8 +121,11 @@ struct LfoBank {
 	V held{};                                               ///< Sample-and-hold's and the random walk's value.
 	V from{};                                               ///< The warbler's last target.
 	V to{};                                                 ///< The warbler's next target.
-	std::array<uint32_t, kLanes> halves{}; ///< Half cycles completed: the random shapes' draws count them.
-	std::array<uint32_t, kLanes> seed{};
+	dsp::fp::U32Of<V> halves{uint32_t{0}}; ///< Half cycles completed: the random shapes' draws count them.
+	dsp::fp::U32Of<V> seed{uint32_t{0}};
+	// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name set_lane requires.
+	static constexpr auto fields = std::make_tuple(&LfoBank::phase, &LfoBank::held, &LfoBank::from, &LfoBank::to,
+	                                               &LfoBank::halves, &LfoBank::seed);
 };
 /// @brief One LFO's state.
 using LfoState = LfoBank<f32>;
@@ -178,17 +197,19 @@ void move(const LfoSettings& s, LfoBank<V>& b, std::size_t l, f32 cycles) {
 	// A block crosses at most a few half cycles at any rate the params allow: each draw in turn. Crossing h + 1 half
 	// cycles from the phase's 0, an even count is a whole cycle's boundary
 	for (uint32_t h = halves_before; h < halves_after; ++h) {
-		const uint32_t n = ++b.halves[l];
+		const uint32_t n = lanes::get(b.halves, l) + 1U;
+		lanes::set(b.halves, l, n);
 		if (s.shape == LfoShape::WARBLER) {
 			lanes::set(b.from, l, lanes::get(b.to, l));
-			lanes::set(b.to, l, draw(b.seed[l], n));
+			lanes::set(b.to, l, draw(lanes::get(b.seed, l), n));
 		}
 		else if (((h + 1U) & 1U) == 0U) { // a whole cycle
 			if (s.shape == LfoShape::SAMPLE_AND_HOLD) {
-				lanes::set(b.held, l, draw(b.seed[l], n));
+				lanes::set(b.held, l, draw(lanes::get(b.seed, l), n));
 			}
 			else if (s.shape == LfoShape::RANDOM_WALK) {
-				lanes::set(b.held, l, std::clamp(lanes::get(b.held, l) + (0.5f * draw(b.seed[l], n)), -1.f, 1.f));
+				lanes::set(b.held, l,
+				           std::clamp(lanes::get(b.held, l) + (0.5f * draw(lanes::get(b.seed, l), n)), -1.f, 1.f));
 			}
 		}
 	}
@@ -257,13 +278,39 @@ void lfo_start(const LfoSettings& s, LfoBank<V>& b, uint32_t seed, const Clock& 
 	lanes::set(b.held, l, s.shape == LfoShape::SAMPLE_AND_HOLD ? draw(seed, 0) : 0.f);
 	lanes::set(b.from, l, draw(seed, 0));
 	lanes::set(b.to, l, draw(seed, 1));
-	b.seed[l] = seed;
-	b.halves[l] = 1;
+	lanes::set(b.seed, l, seed);
+	lanes::set(b.halves, l, 1U);
 }
 
 /// @brief The LFO's value at its phase, −1 to 1.
 [[nodiscard]] inline f32 lfo_value(const LfoSettings& s, const LfoState& state) {
 	return detail::pick(s.shape, detail::shapes(state), state, 0);
+}
+
+/// @brief One LFO of @p s over lanes (each a part's), −1 to 1: its shape alone, for every lane at once.
+template <class V>
+[[nodiscard]] V lfo_values(const LfoSettings& s, const LfoBank<V>& b) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+	using dsp::select;
+	const V p = b.phase;
+	switch (s.shape) {
+	case LfoShape::SINE:
+		return sine(p);
+	case LfoShape::TRIANGLE: {
+		const V four = V{4.f} * p;
+		return select(p < V{0.25f}, four, select(p < V{0.75f}, V{2.f} - four, four - V{4.f}));
+	}
+	case LfoShape::SQUARE:
+		return select(p < V{0.5f}, V{1.f}, V{-1.f});
+	case LfoShape::SAW:
+		return (V{2.f} * p) - V{1.f};
+	case LfoShape::SAMPLE_AND_HOLD:
+	case LfoShape::RANDOM_WALK:
+		return b.held;
+	case LfoShape::WARBLER:
+		break;
+	}
+	return detail::shapes(b).warble;
 }
 
 /// @brief Each lane's value, −1 to 1, lane k's LFO of @p s[k]: the shapes computed for every lane at once.
