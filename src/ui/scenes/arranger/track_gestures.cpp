@@ -167,13 +167,8 @@ void ArrangerScene::reconcile_tracks() {
 		// One track became another (a new type, a preset, a conversion to audio): it takes the other's rows, as they
 		// stand, and its hold, auditioned again while the hold is on it.
 		std::ranges::replace(rows_, std::optional{gone[0]}, std::optional{added[0]});
+		// The host has put the knobs on the new type's, preset's or audio track's clip.
 		bind::TrackAudition* const audition = ports_ != nullptr ? ports_->track_audition : nullptr;
-		// The knobs go to a new type or preset whether or not it is still held; a conversion to audio has put them
-		// on its own clip already.
-		const bind::ArrangementTrack* const now = track_facts(added[0]);
-		if (audition != nullptr && now != nullptr && now->kind != project::TrackKind::AUDIO) {
-			audition->point_knobs(added[0]);
-		}
 		if (held_track_ && held_track_->track == gone[0]) {
 			held_track_->track = added[0];
 			held_track_->named = added[0];

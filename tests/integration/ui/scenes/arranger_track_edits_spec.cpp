@@ -10,6 +10,7 @@
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
+#include "gui/views/view.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
@@ -36,6 +37,7 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <variant>
 
 #include "support/spec_main.h"
 
@@ -268,6 +270,31 @@ describe arranger_track_edits("scenes/arranger TrackEdits' track members over th
 		scroll_to(again, -kDisplayHeight);
 		deluge::gui::shell_host::track_edits().step_track_preset(again.track(1), 1);
 		expect(again.order()).to_equal(std::string{kMidiStepped});
+	});
+
+	it("points the knobs at the new type's or preset's clip, at nothing for a track with none, as main's type and "
+	   "preset keys do", _ {
+		FourTracks song;
+		bind::TrackEdits& tracks = deluge::gui::shell_host::track_edits();
+		const auto owner = [] { return static_cast<int>(view.knobFocus().owner.index()); };
+		constexpr int kNothing = 0; // std::monostate
+		const auto on_the_kit = [&song, &owner] {
+			view.setActiveModControllableTimelineCounter(song.at(2)->getActiveClip());
+			return owner();
+		};
+		// The MIDI track with no clip steps its channel: the knobs leave the kit for nothing.
+		expect(on_the_kit()).not_().to_equal(kNothing);
+		tracks.step_track_preset(song.track(0), 1);
+		expect(owner()).to_equal(kNothing);
+		// The synth with a clip becomes MIDI: the knobs go to that clip, now the MIDI track's.
+		expect(on_the_kit()).not_().to_equal(kNothing);
+		expect(refusal_of(tracks.change_track_type(song.track(3), TrackKind::MIDI_OUT))).to_equal(kDone);
+		const auto* const midi = std::get_if<deluge::ui::controls::MidiFocus>(&view.knobFocus().owner);
+		expect(midi).not_().to_be_null("the knobs on the MIDI track");
+		if (midi != nullptr) {
+			expect(midi->clip.has_value()).to_be_true("on its clip");
+		}
+		view.releaseActiveModControllable();
 	});
 
 	it("refuses a type change to audio before it looks at the kit's notes", _ {
