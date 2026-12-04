@@ -21,7 +21,7 @@ Clears the clip's notes (or audio file). By default automation is kept; it is cl
 hold(SHIFT) + press(X)
 ```
 
-Duplicates the clip content, doubles the clip length, and appends the duplicate.
+Duplicates the clip content, doubles the clip length, and appends the duplicate. If the whole clip is not visible, the first press zooms out to show it; press again to duplicate.
 
 # Change clip length
 

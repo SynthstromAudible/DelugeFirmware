@@ -101,7 +101,7 @@ Must be in Clip mode.
 press(GRID), press(GRID)
 ```
 
-Tap a new position on the grid to shorten or lengthen the audio clip.
+Tap the pad at the clip's current end (the column just after the waveform) to show the red end point marker, then tap a new position on the grid to shorten or lengthen the audio clip.
 
 # Waveform start / end point
 
@@ -111,7 +111,7 @@ Tap a new position on the grid to shorten or lengthen the audio clip.
 hold(SHIFT) + press(GRID)
 ```
 
-Uses the waveform view to change the audio clip start or end point.
+Hold Shift and press either of the two top-left "Waveform" pads (first two columns, top row) to open the waveform view and change the audio clip start or end point.
 
 # Adjust length - audio clip waveform
 

@@ -174,7 +174,7 @@ Select stutter parameter bank and hold down upper gold dial to engage stutter.
 #OFFICIAL
 
 ```shortcut
-press(PARAMBUTTON7), press(UPPER_PARAM) + turn(UPPER_PARAM)
+press(PARAMBUTTON7), hold(UPPER_PARAM) + turn(UPPER_PARAM)
 ```
 
 Select stutter parameter bank and hold down upper gold dial to engage stutter. Turn upper gold dial while stutter is engaged to change stutter rate at same time as stutter.

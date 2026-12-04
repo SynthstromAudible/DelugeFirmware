@@ -120,7 +120,7 @@ Cross-screen mode is linked to zoom level. Turn it on or off if you want to appl
 hold(AUDITION) + press(KIT), turn(SELECT), press(SELECT)
 ```
 
-Scroll to a sample. Press Back to go up one folder level.
+Hold an empty audition pad (above the last row) to add a new row, then scroll to a sample. On an existing row this replaces that row's sound instead. Press Back to go up one folder level.
 
 # Shift all notes horizontally
 
@@ -214,13 +214,13 @@ Rotates the selected note row horizontally.
 
 # Quantize / humanize
 
-#OFFICIAL #SYNTH #KIT #MIDI #CV
+#COMMUNITY #SYNTH #KIT #MIDI #CV
 
 ```shortcut
 hold(AUDITION) + turn(TEMPO)
 ```
 
-Turn clockwise to quantize or counter-clockwise to humanize. Applies to one row or all rows depending on context.
+Turn clockwise to quantize or counter-clockwise to humanize the held row. Push and turn the Tempo knob to apply to all rows. Requires SETTINGS > COMMUNITY FEATURES > QUANTIZE (on by default).
 
 # Enter Note Velocity Automation View
 
@@ -378,7 +378,7 @@ Rotates the selected note row horizontally in velocity editor.
 hold(AUDITION) + press(TEMPO) + turn(TEMPO)
 ```
 
-Adjusts note quantize or humanize amount in the velocity editor.
+Adjusts note quantize or humanize amount in the velocity editor. Pushing the Tempo knob while turning applies it to all rows (QUANTIZE ALL); turn without pushing to affect only the held row.
 
 # Transpose screen
 
@@ -472,7 +472,7 @@ hold(SHIFT) + press(RANDOM_PATCH_SOURCE)
 hold(SHIFT) + press(NOTE_PATCH_SOURCE)
 ```
 
-# Edit Randomizer Velocity Probability
+# Edit Randomizer Velocity Spread
 
 #COMMUNITY #SYNTH #KIT #MIDI #CV
 

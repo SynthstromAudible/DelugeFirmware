@@ -117,7 +117,7 @@ Click on the instance tail only. Pressing Play after entering a clip this way co
 press(CROSS)
 ```
 
-Only works when playback is on and the progress bar is visible.
+Toggles automatic scrolling so the view follows the playhead (the Cross button lights when on). It can be toggled with playback stopped and takes effect once playback runs.
 
 # Start arranger playback from current screen
 
@@ -141,7 +141,7 @@ hold(GRID_LIT) + press(PLAY)
 Hold a clip pad in arranger view and press play to start or restart playback from that clip.
 ```
 
-# Make clip instance unique (white; left-most clip grid button)
+# Make clip instance unique (white)
 
 #OFFICIAL #ARRANGER
 
@@ -149,7 +149,7 @@ Hold a clip pad in arranger view and press play to start or restart playback fro
 hold(SHIFT) + press(GRID_LIT)
 ```
 
-The colored instance turns white to indicate a unique instance. It contains note and parameter data too.
+Press any pad of the instance. The colored instance turns white to indicate a unique instance. It contains note and parameter data too.
 
 # Copy clip from arranger to song mode, eg to save white instance as its own clip
 

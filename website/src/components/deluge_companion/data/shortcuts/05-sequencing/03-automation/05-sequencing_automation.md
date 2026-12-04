@@ -48,20 +48,20 @@ Clears all automations in the selected context
 #COMMUNITY #AUTOMATION_PARAMETER
 
 ```shortcut
-hold(SHIFT) + press(GRID_LIT)
+hold(SHIFT) + press(GRID)
 ```
 
-Toggles interpolation in Automation View.
+Hold Shift and press the second pad from the top in the first column to toggle interpolation in Automation View.
 
 # Toggle Automation View Pad Selection Mode
 
 #COMMUNITY #AUTOMATION_PARAMETER
 
 ```shortcut
-hold(SHIFT) + press(GRID_UNLIT)
+hold(SHIFT) + press(GRID)
 ```
 
-Toggles pad selection mode in Automation View.
+Hold Shift and press the top pad in the first column to toggle pad selection mode in Automation View.
 
 # Enter Step Automation
 
@@ -98,7 +98,7 @@ Hold note / step and send external midi cc to adjust automation at the selected 
 #COMMUNITY #AUTOMATION_PARAMETER
 
 ```shortcut
-hold(GRID), turn(PARAMETER)
+press(GRID), turn(PARAMETER)
 ```
 
-Press grid pad(s) to select step or range of steps and turn gold knobs to adjust step automation
+Press grid pad(s) to select a step or range of steps, then turn the gold knobs to adjust step automation. The pads do not need to stay held in this mode.

@@ -51,7 +51,7 @@ Community (default): Press and turn the tempo encoder to change tempo by approxi
 Note: You can change the default behaviour in the community firmware.
 ```
 
-# Change tempo (secret power up)
+# Double / halve tempo (secret power up)
 
 #OFFICIAL
 
@@ -59,7 +59,7 @@ Note: You can change the default behaviour in the community firmware.
 hold(LEARN) + turn(TEMPO)
 ```
 
-Use this to increase tempo from 0 to FAST, FAST!
+Each detent doubles or halves the tempo. When synced to an external clock, this changes the Deluge's speed relative to the incoming clock; otherwise it changes the MIDI / analog clock output scale.
 
 # Grab tempo from existing audio clip
 

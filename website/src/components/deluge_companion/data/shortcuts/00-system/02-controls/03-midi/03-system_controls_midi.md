@@ -58,10 +58,10 @@ Can trigger Record from Song mode via an external MIDI controller. Deluge uses M
 #OFFICIAL #SYNTH #KIT #MIDI #CV
 
 ```shortcut
-hold(SHIFT) + hold(LEARN) + press(AUDITION)
+hold(LEARN) + press(AUDITION)
 ```
 
-Any already learned MIDI functions flash when the Learn/Input button alone is held.
+Hold Learn and press the audition pad without sending any MIDI to clear its learned input. Any already learned MIDI functions flash when the Learn/Input button alone is held.
 
 # Unlearn external controller to trigger clip (from song mode)
 
@@ -78,16 +78,20 @@ Hold Learn and press the clip's launch (mute) pad without sending any MIDI to cl
 #OFFICIAL #SESSION
 
 ```shortcut
-hold(SHIFT) + hold(LEARN) + hold(PLAY)
+hold(LEARN) + press(PLAY)
 ```
+
+Hold Learn and press Play without sending any MIDI to clear its learned note.
 
 # Unlearn external controller to trigger record (from song mode)
 
 #OFFICIAL #SESSION
 
 ```shortcut
-hold(SHIFT) + hold(LEARN) + hold(RECORD)
+hold(LEARN) + press(RECORD)
 ```
+
+Hold Learn and press Record without sending any MIDI to clear its learned note.
 
 # External control of parameter - first select parameter
 
@@ -104,8 +108,10 @@ Learns external control of the selected Deluge parameter.
 #OFFICIAL #SYNTH #KIT
 
 ```shortcut
-hold(SHIFT) + hold(LEARN)
+hold(SHIFT) + press(LEARN)
 ```
+
+With the parameter's menu open, hold Shift and press Learn to clear its learned MIDI control.
 
 # Mute by external MIDI for individual kit rows - in kit mode
 

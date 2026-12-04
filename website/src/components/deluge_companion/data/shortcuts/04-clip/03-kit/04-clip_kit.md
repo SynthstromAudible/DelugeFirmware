@@ -82,7 +82,7 @@ Beware of CPU and memory overhead when loading large amounts of samples into kit
 #OFFICIAL #KIT
 
 ```shortcut
-hold(SHIFT), press(KIT), turn(SELECT), hold(SELECT), turn(select) + menu(SLICE), press(SELECT), turn(select), press(SELECT)
+hold(SHIFT) + press(KIT), turn(SELECT), hold(SELECT), turn(SELECT) + menu(SLICE), press(SELECT), turn(SELECT), press(SELECT)
 ```
 
 Scroll to a sample, choose SLICE, then select the number of slices from 2-256.
