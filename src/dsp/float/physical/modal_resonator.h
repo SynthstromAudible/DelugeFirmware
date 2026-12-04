@@ -85,6 +85,9 @@ public:
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		const std::size_t n = in.size();
 		assert(n <= kMaxBlock && left.size() == n && right.size() == n);
+		if (n == 0) {
+			return; // nothing to render: a pending change waits for the next block
+		}
 		K::prepare_into(c_, s_, n, b_);
 		std::fill_n(acc_left_.begin(), n, V{0.f});
 		std::fill_n(acc_right_.begin(), n, V{0.f});
@@ -125,7 +128,6 @@ private:
 		V k0{0.f};
 		V dg{0.f};
 		V dk{0.f};
-		V used{0.f};
 		if constexpr (Glide) {
 			const V zero{0.f};
 			const V one{1.f};
@@ -137,7 +139,6 @@ private:
 			const V inv{1.f / static_cast<f32>(n)};
 			dg = (g1 - g0) * inv;
 			dk = (k1 - k0) * inv;
-			used = select(V{static_cast<f32>(i)} < c_.active, one, zero); // terms 0 out of use, as prepare has them
 		}
 		const V sl = b_.step_left[i];
 		const V sr = b_.step_right[i];
@@ -149,7 +150,8 @@ private:
 				const V step{static_cast<f32>(t + 1)};
 				const V g = mul_add(g0, dg, step);
 				const V k = mul_add(k0, dk, step);
-				a1 = reciprocal(V{1.f} + (g * (g + k))) * used;
+				// A lane out of use ticks too, its gains 0 (prepare zeroes it next block): its output is 0 either way
+				a1 = reciprocal(V{1.f} + (g * (g + k)));
 				a2 = g * a1;
 				a3 = g * a2;
 			}

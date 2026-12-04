@@ -218,6 +218,59 @@ describe float_modal_resonator("a 64-mode resonator as four lanes, rendered mode
 		expect(lone_glide_error(0.01f, 0.015f, 24)).to_be_less_than(1e-5f);
 	});
 
+	it("lands a glide on its targets when the block is longer than the last", _ {
+		expect(lone_glide_error(0.01f, 0.015f, 100)).to_be_less_than(1e-5f);
+	});
+
+	it("glides as it jumps when only the active count shrinks: the leaving mode goes, the kept one holds", _ {
+		Lanes two = lone(0.01f);
+		two[0].active = 2;
+		two[0].modes[1] = {.frequency = 0.02f, .q = 20.f, .gain_left = 1.f, .gain_right = 1.f};
+		const Lanes one = lone(0.01f);
+		const std::vector<float> in = noise(128);
+		std::vector<float> a(128), b(128), c(128), d(128);
+		fp::ModalResonator glided;
+		fp::ModalResonator jumped;
+		glided.configure(two, fp::TermChange::JUMP);
+		jumped.configure(two, fp::TermChange::JUMP);
+		glided.render_block(std::span<const float>{in}.first(64), std::span<float>{a}.first(64), std::span<float>{b}.first(64));
+		jumped.render_block(std::span<const float>{in}.first(64), std::span<float>{c}.first(64), std::span<float>{d}.first(64));
+		glided.configure(one, fp::TermChange::GLIDE);
+		jumped.configure(one, fp::TermChange::JUMP);
+		glided.render_block(std::span<const float>{in}.subspan(64), std::span<float>{a}.subspan(64), std::span<float>{b}.subspan(64));
+		jumped.render_block(std::span<const float>{in}.subspan(64), std::span<float>{c}.subspan(64), std::span<float>{d}.subspan(64));
+		expect(same(a, c)).to_be_true();
+	});
+
+	it("keeps silence through a GLIDE configure at rest", _ {
+		fp::ModalResonator resonator;
+		resonator.configure(lanes_of(110.f), fp::TermChange::JUMP);
+		const std::vector<float> zero(64, 0.f);
+		std::vector<float> l(64, 1.f), r(64, 1.f);
+		resonator.render_block(zero, l, r);
+		resonator.configure(lanes_of(165.f), fp::TermChange::GLIDE);
+		resonator.render_block(zero, l, r);
+		expect(std::ranges::all_of(l, [](float s) { return s == 0.f; })).to_be_true();
+		expect(std::ranges::all_of(r, [](float s) { return s == 0.f; })).to_be_true();
+	});
+
+	it("keeps a pending glide through a block of no samples", _ {
+		const std::vector<float> in = noise(128);
+		const auto glide = [&](bool empty_block) {
+			fp::ModalResonator resonator;
+			std::vector<float> l(128), r(128);
+			resonator.configure(lanes_of(110.f), fp::TermChange::JUMP);
+			resonator.render_block(std::span<const float>{in}.first(64), std::span<float>{l}.first(64), std::span<float>{r}.first(64));
+			resonator.configure(lanes_of(150.f), fp::TermChange::GLIDE);
+			if (empty_block) {
+				resonator.render_block({}, {}, {});
+			}
+			resonator.render_block(std::span<const float>{in}.subspan(64), std::span<float>{l}.subspan(64), std::span<float>{r}.subspan(64));
+			return l;
+		};
+		expect(same(glide(true), glide(false))).to_be_true();
+	});
+
 	it("takes its terms at once after reset, and for a mode coming into use", _ {
 		const std::vector<float> in = noise(128);
 		std::vector<float> l1(64), r1(64), l2(64), r2(64);

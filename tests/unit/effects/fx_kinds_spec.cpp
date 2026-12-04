@@ -194,7 +194,6 @@ struct HandString {
 	}
 };
 
-/// A modal bank the spec drives by hand, voiced as ModalFx voices it.
 /// A modal resonator the spec drives by hand: fp::ModalResonator, voiced as ModalFx voices it.
 struct HandModal {
 	dsp::fp::ModalResonator resonator;
@@ -496,6 +495,53 @@ describe fx_kinds("the slot kinds", ${
 		expect(gm.peak).to_be_greater_than(1e-3f);
 		expect(gm.worst).to_be_less_than(1e-6f);
 		expect(gm.edge).to_be_less_than(gm.reference_edge + 1e-3f);
+	});
+
+	it("takes the modal bank's terms at once on its first block after it sleeps, a knob changed meanwhile", _ {
+		Running<ModalFx> fx;
+		const auto [tails, end] = ring_out(fx.fx, {{ModalFx::kDamping, 0.2f}});
+		expect(end).to_equal(plugin::Status::SLEEP);
+		std::ignore = tails;
+		const auto in = input(1);
+		std::vector<float> l = in[0], r = in[1];
+		const std::vector<plugin::Event> change = events_of({{ModalFx::kDamping, 0.8f}});
+		plugin::EffectBlock block{.frames = kBlock, .events = change, .transport = {}, .left = l, .right = r};
+		std::ignore = fx.fx.process(block);
+		HandModal hand;
+		hand.damping = 0.8f;
+		hand.voice(57.f);
+		std::vector<float> hl = in[0], hr = in[1];
+		hand.run(hl, hr);
+		expect(bitwise_equal(l, hl)).to_be_true();
+	});
+
+	it("glides the modal bank across a host block longer than its resonator's, piece by piece", _ {
+		spec_fx::Host host;
+		ModalFx fx;
+		std::ignore = fx.activate({.sample_rate = kRate, .max_block = 256}, host);
+		Noise noise;
+		std::vector<float> l0(256), r0(256), l1(256), r1(256);
+		noise.fill(l0, r0);
+		noise.fill(l1, r1);
+		const std::vector<float> in_l1 = l1, in_r1 = r1;
+		const std::vector<float> in_l0 = l0, in_r0 = r0;
+		const std::vector<plugin::Event> first = events_of({{ModalFx::kPitch, 50.f}});
+		plugin::EffectBlock b0{.frames = 256, .events = first, .transport = {}, .left = l0, .right = r0};
+		std::ignore = fx.process(b0);
+		const std::vector<plugin::Event> up = events_of({{ModalFx::kPitch, 57.f}});
+		plugin::EffectBlock b1{.frames = 256, .events = up, .transport = {}, .left = l1, .right = r1};
+		std::ignore = fx.process(b1);
+		HandModal hand;
+		std::vector<float> hl0 = in_l0, hr0 = in_r0, hl1 = in_l1, hr1 = in_r1;
+		hand.voice(50.f);
+		hand.run(std::span<float>{hl0}.first(128), std::span<float>{hr0}.first(128));
+		hand.run(std::span<float>{hl0}.subspan(128), std::span<float>{hr0}.subspan(128));
+		hand.voice(53.5f, dsp::fp::TermChange::GLIDE); // each piece glides to the knobs at its end
+		hand.run(std::span<float>{hl1}.first(128), std::span<float>{hr1}.first(128));
+		hand.voice(57.f, dsp::fp::TermChange::GLIDE);
+		hand.run(std::span<float>{hl1}.subspan(128), std::span<float>{hr1}.subspan(128));
+		expect(bitwise_equal(l1, hl1)).to_be_true();
+		fx.deactivate();
 	});
 
 	it("ignores a param value that is not a number", _ {

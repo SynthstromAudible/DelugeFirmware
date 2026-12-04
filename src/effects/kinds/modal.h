@@ -129,17 +129,27 @@ public:
 		const float input_peak = block_peak(dry_left, dry_right);
 		const Knobs target{values_[kPitch],   values_[kStructure], values_[kBrightness],
 		                   values_[kDamping], values_[kPosition],  values_[kSpread]};
-		// Voiced once a block, at its knobs: a change glides across the block (the terms ramp), the first takes at once
-		if (fresh_ || target != knobs_) {
-			voice(target, fresh_ ? dsp::fp::TermChange::JUMP : dsp::fp::TermChange::GLIDE);
-			knobs_ = target;
+		// Voiced once a block (once a piece of the resonator's block), at its knobs: a change glides across the block,
+		// each piece to the knobs at its end; the first voicing takes at once
+		const Knobs from = knobs_;
+		const bool moving = !fresh_ && target != knobs_;
+		if (fresh_) {
+			voice(target, dsp::fp::TermChange::JUMP);
 			fresh_ = false;
 		}
-		for (uint32_t at = 0; at < n; at += dsp::fp::ModalResonator::kMaxBlock) {
-			const uint32_t count = std::min<uint32_t>(dsp::fp::ModalResonator::kMaxBlock, n - at);
+		constexpr uint32_t kPiece = dsp::fp::ModalResonator::kMaxBlock;
+		const uint32_t pieces = (n + kPiece - 1) / kPiece;
+		for (uint32_t p = 0; p < pieces; ++p) {
+			if (moving) {
+				voice(p + 1 == pieces ? target : Knobs::between(from, target, p + 1, pieces),
+				      dsp::fp::TermChange::GLIDE);
+			}
+			const uint32_t at = p * kPiece;
+			const uint32_t count = std::min(kPiece, n - at);
 			resonator_.render_block(in.subspan(at, count), block.left.subspan(at, count),
 			                        block.right.subspan(at, count));
 		}
+		knobs_ = target;
 		mix_.start(values_[plugin::kDryWetParam], n);
 		for (uint32_t i = 0; i < n; ++i) {
 			block.left[i] = mix_(dry_left[i], block.left[i], i);
@@ -162,6 +172,13 @@ private:
 		float position = 0.f;
 		float spread = 0.f;
 		bool operator==(const Knobs&) const = default;
+		/// @return @p from moved @p k of @p parts towards @p to, knob by knob.
+		[[nodiscard]] static Knobs between(const Knobs& from, const Knobs& to, uint32_t k, uint32_t parts) {
+			return {
+			    glide_at(from.pitch, to.pitch, k, parts),           glide_at(from.structure, to.structure, k, parts),
+			    glide_at(from.brightness, to.brightness, k, parts), glide_at(from.damping, to.damping, k, parts),
+			    glide_at(from.position, to.position, k, parts),     glide_at(from.spread, to.spread, k, parts)};
+		}
 	};
 
 	void voice(const Knobs& knobs, dsp::fp::TermChange change) {

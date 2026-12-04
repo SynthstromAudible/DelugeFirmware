@@ -2129,7 +2129,8 @@ Every spread is under 1.2 cycles. What follows:
   16-sample run it replaced measured 4,714 in the spike). In the instrument, the
   modal slot costs the layer about 1,178 cycles a frame at a 128 block (2,664 before) and 1,521 at 32 (3,471): 2.3×.
   Two groups of four interleaved for latency were slower (1,318 against 986): they spill. At fixed settings the
-  output is `Bank<ModalBank<16>, 4>`'s bit for bit, within 1e-5 of the peak of `Mono<ModalBank<64>>`'s.
+  output is `Bank<ModalBank<16>, 4>`'s bit for bit, within 1e-5 of the peak of `Mono<ModalBank<64>>`'s. A resonator
+  is about 8.2 KB (the `Mono` was about 3.3 KB): 4 KB of it the per-sample lane sums for a 128-sample block.
 - **The kinds are dearer than first guessed**, per frame of the layer: the SVF 152 cycles (stereo, one lane each of a
   `Pack<f32, 2>`, the coefficients ramped per sample), the string 541, the 64-mode modal bank 2664 (a `Mono`, not a
   bank of lanes). The kinds' `cost_per_sample` now give these; the ladder's is scaled from the SVF's until measured.
