@@ -85,7 +85,6 @@ public:
 	void updateAction(Action* newAction);
 	void undo();
 	void redo();
-	bool undoJustOneConsequencePerNoteRow(ModelStack* modelStack);
 	bool allowedToDoReversion();
 	void notifyClipRecordingAborted(Clip* clip);
 

@@ -31,7 +31,6 @@
 #include "model/channel/instance_copy.h"
 #include "model/clip/keyboard_columns_file.h"
 #include "model/clip/note_regrouper.h"
-#include "model/consequence/consequence_note_row_mute.h"
 #include "model/drum/drum_name.h"
 #include "model/fx/chain_codec.h"
 #include "model/fx/chain_params.h"
@@ -1076,27 +1075,6 @@ void InstrumentClip::sendPendingNoteOn(ModelStackWithTimelineCounter* modelStack
 	}
 }
 
-void InstrumentClip::toggleNoteRowMute(ModelStackWithNoteRow* modelStack) {
-
-	// Record action
-	Action* action = actionLogger.getNewAction(ActionType::MISC);
-	if (action) {
-		void* consMemory = deluge::memory::alloc_sdram(sizeof(ConsequenceNoteRowMute));
-
-		if (consMemory) {
-			ConsequenceNoteRowMute* newConsequence =
-			    new (consMemory) ConsequenceNoteRowMute(this, modelStack->noteRowId);
-			action->addConsequence(newConsequence);
-		}
-		else {
-			actionLogger.note_record_failed();
-		}
-	}
-
-	modelStack->getNoteRow()->toggleMute(modelStack,
-	                                     playbackHandler.isEitherClockActive() && modelStack->song->isClipActive(this));
-}
-
 // May set noteRow to NULL, of course.
 ModelStackWithNoteRow* InstrumentClip::getNoteRowOnScreen(int32_t yDisplay, ModelStackWithTimelineCounter* modelStack) {
 	int32_t noteRowIndex;
@@ -1396,6 +1374,16 @@ NoteRow* InstrumentClip::attachNoteRow(NoteRow&& row, std::optional<deluge::proj
 		noteRows[at].docNoteRow_->row_id = *id; // the row it was: undo records naming it find it again
 	}
 	return &noteRows[at];
+}
+
+NoteRow* InstrumentClip::make_row_at(int32_t y) {
+	if (output != nullptr && output->type == OutputType::KIT) {
+		return nullptr;
+	}
+	if (getNoteRowForYNote(y) != nullptr) {
+		return nullptr;
+	}
+	return create_note_row_for_pitch(y);
 }
 
 NoteRow* InstrumentClip::make_row_at(int32_t y, deluge::project::NoteRowId id) {

@@ -431,161 +431,6 @@ void NoteRow::calculateSquareAverages(SquareInfo& squareInfo) {
 	}
 }
 
-uint8_t NoteRow::getSquareType(int32_t squareStart, int32_t squareWidth, Note** firstNote, Note** lastNote,
-                               ModelStackWithNoteRow* modelStack, bool allowNoteTails, int32_t desiredNoteLength,
-                               Action* action, bool clipCurrentlyPlaying, bool extendPreviousNoteIfPossible) {
-
-	int32_t effectiveLength = modelStack->getLoopLength();
-
-	if (notes.empty()) {
-
-addNewNote:
-		// We clear MPE data for the note, up until the next note.
-		int32_t wrapEditLevel = ((InstrumentClip*)modelStack->getTimelineCounter())->getWrapEditLevel();
-		clearMPEUpUntilNextNote(modelStack, squareStart, wrapEditLevel);
-
-		int32_t i = notes.insertSorted(squareStart).value_or(-1);
-		if (i == -1) {
-			return 0;
-		}
-
-		Note* newNote = &notes[i];
-
-		newNote->setVelocity(((Instrument*)((Clip*)modelStack->getTimelineCounter())->output)->defaultVelocity);
-		newNote->setLift(kDefaultLiftValue);
-
-		newNote->setProbability(getDefaultProbability());
-		newNote->setIterance(getDefaultIterance());
-		newNote->setFill(getDefaultFill(modelStack));
-
-		if (i + 1 < std::ssize(notes)) {
-			newNote->setLength(std::min(desiredNoteLength, notes[i + 1].pos - newNote->pos));
-		}
-		else {
-			newNote->setLength(std::min(desiredNoteLength, notes[0].pos + effectiveLength - newNote->pos));
-		}
-
-		// Record consequence
-		if (action) {
-			action->recordNoteExistenceChange((InstrumentClip*)modelStack->getTimelineCounter(), modelStack->noteRowId,
-			                                  newNote, ExistenceChangeType::CREATE);
-		}
-
-		if (clipCurrentlyPlaying && !muted()) {
-			((InstrumentClip*)modelStack->getTimelineCounter())->expectEvent();
-
-			if ((runtimeFeatureSettings.get(RuntimeFeatureSettingType::CatchNotes) == RuntimeFeatureStateToggle::On)) {
-				// If the play-pos is inside this note, see if we'd like to attempt a late-start of it
-				int32_t actualPlayPos = getLivePos(modelStack);
-
-				int32_t howFarIntoNote = actualPlayPos - newNote->pos;
-				if (howFarIntoNote < 0) {
-					howFarIntoNote += effectiveLength;
-				}
-				if (howFarIntoNote < newNote->getLength()) {
-					attemptLateStartOfNextNoteToPlay(modelStack, newNote);
-				}
-			}
-		}
-
-		*firstNote = *lastNote = newNote;
-		return SQUARE_NEW_NOTE;
-	}
-
-	// Start by finding the last note to begin *before the right-edge* of this square
-
-	int32_t squareEndPos = squareStart + squareWidth;
-	int32_t i = notes.firstAtOrAfter(squareEndPos) - 1;
-
-	Note* note = notes.tryGet(i);
-
-	// If Note starts somewhere within this square...
-	if (note && note->pos >= squareStart) {
-		*firstNote = *lastNote = note;
-
-		// See if there were any other previous notes in that square
-		while (true) {
-			i--;
-			if (i < 0) {
-				break;
-			}
-			Note* thisNote = &notes[i];
-			if (thisNote->pos >= squareStart) {
-				*firstNote = thisNote;
-			}
-			else {
-				break;
-			}
-		}
-
-		// And return whether it was multiple notes or just one
-		return (*firstNote == *lastNote) ? SQUARE_NOTE_HEAD : SQUARE_BLURRED;
-	}
-
-	// Or if the note starts left of this square, or there's no note there which means we'll look at the final one
-	// wrapping around...
-	else {
-		bool wrapping = (i == -1);
-		if (wrapping) {
-			note = notes.tryGetLast();
-		}
-		int32_t noteEnd = note->pos + note->getLength();
-		if (wrapping) {
-			noteEnd -= effectiveLength;
-		}
-
-		// If that note's tail does overlap into this square...
-		if (noteEnd > squareStart) {
-
-			// We have a tail! But if tails aren't allowed, cut it off and make a new note here instead
-			if (!allowNoteTails) {
-				if (action) {
-					action->recordNoteArrayChangeIfNotAlreadySnapshotted(
-					    (InstrumentClip*)modelStack->getTimelineCounter(), modelStack->noteRowId, &notes, false);
-				}
-				note->setLength(note->getLength() - (noteEnd - squareStart));
-				goto addNewNote;
-			}
-
-			*firstNote = *lastNote = note;
-			return SQUARE_NOTE_TAIL_UNMODIFIED;
-		}
-
-		// Or if note's tail does not overlap this square, making this square completely empty...
-		else {
-
-			// If we're wanting to extend, and tails are allowed...
-			if (extendPreviousNoteIfPossible && allowNoteTails) {
-
-				int32_t newLength;
-
-				// If previously extended into this square, cut it to go to just the start of the square
-				if (noteEnd > squareStart) {
-					newLength = note->length - (noteEnd - squareStart);
-
-					// Otherwise, fill the tapped square with it
-				}
-				else {
-					newLength = note->length + squareStart + squareWidth - noteEnd;
-				}
-
-				// When wrap-editing, complexSetNoteLength() rebuilds the note array and can free the old one, so find
-				// the note again by its position (which doesn't change) rather than keep the old pointer.
-				int32_t notePos = note->pos;
-				complexSetNoteLength(note, newLength, modelStack, action);
-				note = notes.tryGet(notes.firstAtOrAfter(notePos));
-
-				*firstNote = *lastNote = note;
-
-				return SQUARE_NOTE_TAIL_MODIFIED;
-			}
-			else {
-				goto addNewNote;
-			}
-		}
-	}
-}
-
 Error NoteRow::addCorrespondingNotes(int32_t targetPos, int32_t newNotesLength, uint8_t velocity,
                                      ModelStackWithNoteRow* modelStack, bool allowNoteTails, Action* action) {
 
@@ -1160,44 +1005,6 @@ modifyNote:
 	((InstrumentClip*)modelStack->getTimelineCounter())->expectEvent();
 }
 
-void NoteRow::complexSetNoteLength(Note* thisNote, uint32_t newLength, ModelStackWithNoteRow* modelStack,
-                                   Action* action) {
-
-	// If wrap-editing, do that
-	if (((InstrumentClip*)modelStack->getTimelineCounter())->wrapEditing
-	    && newLength <= ((InstrumentClip*)modelStack->getTimelineCounter())->getWrapEditLevel()) {
-
-		if (newLength != thisNote->length) {
-			int32_t areaStart, areaWidth;
-			bool actuallyExtendNoteAtStartOfArea = (newLength > thisNote->length);
-
-			if (actuallyExtendNoteAtStartOfArea) { // Increasing length
-				areaStart = thisNote->pos;
-				areaWidth = newLength;
-			}
-
-			else { // Decreasing length
-				areaStart = thisNote->pos + newLength;
-				areaWidth = thisNote->length - newLength;
-			}
-
-			clearArea(areaStart, areaWidth, modelStack, action,
-			          ((InstrumentClip*)modelStack->getTimelineCounter())->getWrapEditLevel(), true);
-		}
-	}
-
-	// If not wrap-editing, it's easy - we can just set the length of this one Note
-	else {
-		if (action) {
-			action->recordNoteArrayChangeIfNotAlreadySnapshotted((InstrumentClip*)modelStack->getTimelineCounter(),
-			                                                     modelStack->noteRowId, &notes, false);
-		}
-		thisNote->setLength(newLength);
-	}
-
-	((InstrumentClip*)modelStack->getTimelineCounter())->expectEvent();
-}
-
 // Caller must call expectEvent on Clip after this
 Error NoteRow::editNoteRepeatAcrossAllScreens(int32_t editPos, int32_t squareWidth, ModelStackWithNoteRow* modelStack,
                                               Action* action, uint32_t wrapEditLevel, int32_t newNumNotes) {
@@ -1686,7 +1493,7 @@ Error NoteRow::nudgeNotesAcrossAllScreens(int32_t editPos, ModelStackWithNoteRow
 	return Error::NONE;
 }
 
-Error NoteRow::quantize(ModelStackWithNoteRow* modelStack, int32_t increment, int32_t amount) {
+Error NoteRow::quantize(ModelStackWithNoteRow* modelStack, int32_t increment, int32_t amount, uint32_t seed) {
 	if (notes.empty()) {
 		// Nothing to do, and checking this now makes some later logic simpler
 		return Error::NONE;
@@ -1702,7 +1509,7 @@ Error NoteRow::quantize(ModelStackWithNoteRow* modelStack, int32_t increment, in
 		Note* note = &notes[i];
 		int32_t destination = ((note->pos - 1 + halfIncrement) / increment) * increment;
 		if (amount < 0) { // Humanize
-			int32_t hmAmout = trunc(random(halfIncrement / 2) - (increment / float{kQuantizationPrecision}));
+			int32_t hmAmout = trunc(random_from(seed, halfIncrement / 2) - (increment / float{kQuantizationPrecision}));
 			destination = note->pos + hmAmout;
 		}
 		int32_t distance = destination - note->pos;
@@ -1813,87 +1620,6 @@ Error NoteRow::quantize(ModelStackWithNoteRow* modelStack, int32_t increment, in
 #if ENABLE_SEQUENTIALITY_TESTS
 	notes.testSequentiality("E452");
 #endif
-	return Error::NONE;
-}
-
-Error NoteRow::changeNotesAcrossAllScreens(int32_t editPos, ModelStackWithNoteRow* modelStack, Action* action,
-                                           int32_t changeType, int32_t changeValue) {
-
-	// If no Notes, nothing to do.
-	if (notes.empty()) {
-		return Error::NONE;
-	}
-
-	uint32_t wrapEditLevel = ((InstrumentClip*)modelStack->getTimelineCounter())->getWrapEditLevel();
-	// Start from the first screen, so copies on screens before editPos's get the change too
-	editPos = (uint32_t)editPos % wrapEditLevel;
-
-	int32_t numScreens = (uint32_t)(modelStack->getLoopLength() - 1) / wrapEditLevel + 1;
-
-	// Allocate all the working memory we're going to need for this operation - that's arrays for searchPos and
-	// resultingIndexes
-	int32_t* __restrict__ searchTerms = (int32_t*)deluge::memory::alloc_fast(numScreens * sizeof(int32_t));
-	if (!searchTerms) {
-		return Error::INSUFFICIENT_RAM;
-	}
-
-	if (action) {
-		action->recordNoteArrayChangeIfNotAlreadySnapshotted((InstrumentClip*)modelStack->getTimelineCounter(),
-		                                                     modelStack->noteRowId, &notes,
-		                                                     false); // Snapshot for undoability. Don't steal data.
-	}
-
-	// Populate big list of all the positions we want to search
-	int32_t editPosThisScreen = editPos;
-
-	for (int32_t i = 0; i < numScreens; i++) {
-		searchTerms[i] = editPosThisScreen;
-		editPosThisScreen += wrapEditLevel;
-	}
-
-	// Search for all those positions. Will return the indexes of the next note at GREATER_OR_EQUAL to that position
-	notes.searchMultiple(searchTerms, numScreens);
-
-	// For each screen...
-	for (int32_t screenIndex = 0; screenIndex < numScreens; screenIndex++) {
-
-		int32_t indexThisScreen = searchTerms[screenIndex];
-		int32_t posThisScreen = screenIndex * wrapEditLevel + editPos;
-
-		// The search returns notes.size() for a position past the last note.
-		Note* __restrict__ thisNote =
-		    static_cast<size_t>(indexThisScreen) < notes.size() ? &notes[indexThisScreen] : nullptr;
-		if (thisNote != nullptr && thisNote->pos == posThisScreen) {
-			// Do the action
-
-			switch (changeType) {
-			case CORRESPONDING_NOTES_ADJUST_VELOCITY: {
-				int32_t newVelocity = std::clamp<int32_t>(thisNote->getVelocity() + changeValue, 1, 127);
-				thisNote->setVelocity(newVelocity);
-			} break;
-
-			case CORRESPONDING_NOTES_SET_VELOCITY: {
-				thisNote->setVelocity(changeValue);
-			} break;
-
-			case CORRESPONDING_NOTES_SET_PROBABILITY: {
-				thisNote->setProbability(changeValue);
-			} break;
-
-			case CORRESPONDING_NOTES_SET_ITERANCE: {
-				thisNote->setIterance(deluge::project::Iterance::from_packed(changeValue));
-			} break;
-
-			case CORRESPONDING_NOTES_SET_FILL: {
-				thisNote->setFill(changeValue);
-			} break;
-			}
-		}
-	}
-
-	// Deallocate working memory - no longer needed
-	delugeDealloc(searchTerms);
-
 	return Error::NONE;
 }
 

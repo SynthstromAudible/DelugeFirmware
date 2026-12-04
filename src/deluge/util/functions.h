@@ -177,6 +177,9 @@ inline deluge::dsp::Q<31> sampleTriangleDistribution() {
 void seedRandom();
 
 int32_t random(int32_t upperLimit);
+/// @brief A number from 0 to @p upperLimit inclusive, as random() gives, drawn from the generator @p state (advanced):
+///        the same state gives the same numbers.
+int32_t random_from(uint32_t& state, int32_t upperLimit);
 
 [[gnu::always_inline]] inline int32_t increaseMagnitude(int32_t number, int32_t magnitude) {
 	if (magnitude >= 0) {

@@ -9,15 +9,12 @@ class Action;
 
 namespace deluge::edits {
 
-/// @brief Resize an audio clip by one of its length gestures, as one undo step.
+/// @brief Resize an audio clip by one of its length gestures: the gesture's arithmetic (the sample's markers and the
+///        length each kind gives), applied as SetAudioClipLength.
 ///
-/// apply() owns the gesture's undo step: the Action (a lengthen right after a shorten of the same clip reverts the
-/// shorten and, with the clock running, re-syncs the clip; successive shortens coalesce; a paste being built absorbs
-/// either), the sample marker's move through the clip's AUDIO_CLIP row, the length (SetClipLength), and the length
-/// consequence's marker, so an undo restores both.
-///
-/// @note The coalescing compares each undo step's clip with this one, and a step takes its clip from the song's current
-///       clip: resize the clip the user is looking at, as its view does.
+/// A marker drag (END, START, NO_STRETCH's marker) is one undo step of its own. A length turn (STRETCH, NO_STRETCH's
+/// length, TO_SAMPLE_LENGTH) goes through apply_clip_length: a lengthening resumes a shortening run of the clip,
+/// successive turns coalesce by clip, a paste being built absorbs either. An undo restores marker and length together.
 class ResizeAudioClip final : public Edit {
 public:
 	/// @brief What the gesture moves.

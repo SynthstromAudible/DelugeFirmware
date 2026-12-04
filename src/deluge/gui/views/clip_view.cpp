@@ -28,8 +28,8 @@
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
 #include "model/edits/clip_address_for.h"
+#include "model/edits/clip_length.h"
 #include "model/edits/edit.h"
-#include "model/edits/set_clip_length.h"
 #include "model/edits/shift_clip.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
@@ -83,83 +83,25 @@ ActionResult ClipView::buttonAction(deluge::hid::Button b, bool on) {
 	return ActionResult::DEALT_WITH;
 }
 
-extern bool allowResyncingDuringClipLengthChange;
-
 // Check newLength valid before calling this
 Action* ClipView::lengthenClip(int32_t newLength) {
-
-	Action* action = nullptr;
-
-	// If the last action was a shorten, undo it
-	bool undoing = (actionLogger.firstAction[BEFORE] && actionLogger.firstAction[BEFORE]->openForAdditions
-	                && actionLogger.firstAction[BEFORE]->type == ActionType::CLIP_LENGTH_DECREASE
-	                && actionLogger.firstAction[BEFORE]->currentClip == getCurrentClip());
-
-	if (undoing) {
-		allowResyncingDuringClipLengthChange =
-		    false; // Little bit of a hack. We don't want any resyncing to happen to this Clip
-		actionLogger.revert(BEFORE, false, false);
-		allowResyncingDuringClipLengthChange = true;
-	}
-
-	// Only if that didn't get us directly to the correct length, manually set length. This will do a resync if playback
-	// active
-	if (getCurrentClip()->loopLength() != newLength) {
-		ActionType actionType = (newLength < getCurrentClip()->loopLength()) ? ActionType::CLIP_LENGTH_DECREASE
-		                                                                     : ActionType::CLIP_LENGTH_INCREASE;
-
-		// If we are in middle of PATTERN_PASTE Action -> Resize need to be part of preview Pattern
-		if (actionLogger.firstAction[BEFORE] && actionLogger.firstAction[BEFORE]->type == ActionType::PATTERN_PASTE) {
-			actionType = ActionType::PATTERN_PASTE;
-		}
-
-		action = actionLogger.getNewAction(actionType, ActionAddition::ALLOWED);
-		if (action && action->currentClip != getCurrentClip()) {
-			action = actionLogger.getNewAction(actionType, ActionAddition::NOT_ALLOWED);
-		}
-
-		deluge::edits::Context ctx{*currentSong, currentSong->project};
-		deluge::edits::SetClipLength edit{deluge::edits::clipAddressFor(*getCurrentClip()), (uint32_t)newLength, action,
-		                                  getCurrentClip()};
-		deluge::edits::apply(ctx, edit);
-	}
-
-	// Otherwise, do the resync that we missed out on doing
-	else {
-		if (undoing && playbackHandler.isEitherClockActive()) {
-			alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-			ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
-
-			currentPlaybackMode->reSyncClip(modelStack);
-		}
-	}
-
-	return action;
+	return setClipLength(newLength);
 }
 
-// Check newLength valid before calling this
 Action* ClipView::shortenClip(int32_t newLength) {
+	return setClipLength(newLength);
+}
 
-	Action* action = nullptr;
-
-	// If we are in middle of pasting Pattern ACtion -> Resize is part of preview Pattern
-	if (actionLogger.firstAction[BEFORE] && actionLogger.firstAction[BEFORE]->type == ActionType::PATTERN_PASTE) {
-		action = actionLogger.getNewAction(ActionType::PATTERN_PASTE, ActionAddition::ALLOWED);
-	}
-	else {
-		action = actionLogger.getNewAction(ActionType::CLIP_LENGTH_DECREASE, ActionAddition::ALLOWED);
-		if (action && action->currentClip != getCurrentClip()) {
-			action = actionLogger.getNewAction(ActionType::CLIP_LENGTH_DECREASE, ActionAddition::NOT_ALLOWED);
-		}
-	}
-
-	// Subsequently shortening by more squares won't cause additional Consequences to be added to the same Action - it
-	// checks, and only stores the data (snapshots and original length) once.
+Action* ClipView::setClipLength(int32_t newLength) {
+	// A lengthening right after a shortening of this clip resumes it; successive turns of one clip coalesce; a pattern
+	// paste being built absorbs either
+	Clip* clip = getCurrentClip();
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
-	deluge::edits::SetClipLength edit{deluge::edits::clipAddressFor(*getCurrentClip()), (uint32_t)newLength, action,
-	                                  getCurrentClip()};
-	deluge::edits::apply(ctx, edit);
-	return action;
+	deluge::edits::SetClipLength edit{project::ClipAddress{clip->id()}, static_cast<uint32_t>(newLength)};
+	Action* step = nullptr;
+	(void)deluge::edits::apply_clip_length(ctx, edit, project::ClipId{clip->id()}, static_cast<uint32_t>(newLength),
+	                                       &step);
+	return step;
 }
 
 ActionResult ClipView::horizontalEncoderAction(int32_t offset) {

@@ -35,6 +35,9 @@ enum class MergeKey : uint8_t {
 	ROW_NOTES,      ///< A run of edits of one row's notes: the step keeps the oldest snapshot (scoped by row).
 	ROW_SHIFT,      ///< A run of one row's rotations: one inverse, its amount the run's (scoped by row).
 	CLIP_SHIFT,     ///< A run of one clip's shifts: one inverse, its amount the run's (scoped by clip).
+	NOTE_PARAMS,    ///< A held turn on a set of notes: the step keeps the oldest snapshot (scoped by their rows).
+	ROW_PARAMS,     ///< A run of turns on one row's params: the step keeps the oldest state (scoped by the row).
+	CLIP_LENGTH, ///< A run of one clip's length turns: the step gathers its states, the oldest kept (scoped by clip).
 };
 
 /// @brief An Edit that applies and returns its own inverse, as model data.
@@ -115,6 +118,9 @@ struct StepOpening {
 	/// Join the newest step of this type only when it already holds this edit's run (its merge key and scope); else
 	/// close it and open another: a run of turns on one row or clip is one step, another row's or clip's its own.
 	bool join_same_scope_only = false;
+	/// Refuse the edit, with nothing changed, when no step can open (a menu is up, the arrangement records, no room): a
+	/// gesture that was never made without its undo.
+	bool require_step = false;
 };
 
 /// @brief As apply(Context&, ReversibleEdit&, Action*), opening the step after the take's values are committed.

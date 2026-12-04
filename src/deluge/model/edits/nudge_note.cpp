@@ -34,7 +34,8 @@ std::expected<Inverse, Error> NudgeNote::apply(Context& ctx) {
 	// Distance to the next note must be read BEFORE the nudge (it feeds the note-row MPE move below).
 	const int32_t distanceTilNext = row->getDistanceToNextNote(intendedPos_, stack);
 
-	const Error error = row->nudgeNotesAcrossAllScreens(intendedPos_, stack, ctx.step, wrapEditLevel_, offset_);
+	const Error error = row->nudgeNotesAcrossAllScreens(intendedPos_, stack, ctx.step, clip->getWrapEditLevel(),
+	                                                    offset_); // the clip's wrap editing: a setting of the clip
 	if (error != Error::NONE) {
 		return std::unexpected(error);
 	}

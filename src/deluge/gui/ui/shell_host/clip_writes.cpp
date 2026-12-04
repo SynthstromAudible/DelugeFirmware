@@ -7,6 +7,7 @@
 #include "model/edits/clear_clip.h"
 #include "model/edits/edit.h"
 #include "model/edits/resize_audio_clip.h"
+#include "model/edits/reversible_edit.h"
 #include "model/edits/set_clip_colour.h"
 #include "model/edits/set_setting.h"
 #include "model/edits/shift_clip.h"
@@ -38,7 +39,8 @@ public:
 			return false;
 		}
 		edits::ClearClip edit{clip, clear_automation, clear_sequence_and_mpe};
-		return applied(edit);
+		return applied(edit,
+		               edits::StepOpening{.type = ActionType::CLIP_CLEAR, .addition = ActionAddition::NOT_ALLOWED});
 	}
 
 	bool move_audio_clip_marker(project::ClipAddress clip, std::string_view path, int64_t value) override {
