@@ -7,6 +7,7 @@
 #include "base/notify/dirty_set.h"
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
+#include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/session_model.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_runtime.h"
@@ -24,7 +25,9 @@
 #include "playback/mode/arrangement.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
+#include "processing/engines/audio_engine.h"
 #include "ui/scenes/arranger/arranger_scene.h"
+#include "ui/widgets/grid/columns.h"
 #include "util/menu_entry.h"
 
 #include <optional>
@@ -44,6 +47,15 @@ public:
 
 	[[nodiscard]] bool sidebar_taken() const override { return sidebar_pads_taken(); }
 
+	[[nodiscard]] std::optional<deluge::ui::scenes::bind::VuLevels> arranger_vu_meter() const override {
+		const deluge::ui::scenes::bind::ArrangementRows* const rows = host_ports().arrangement;
+		if (!in_arranger() || rows == nullptr || !rows->vu_meter()) {
+			return std::nullopt;
+		}
+		return deluge::ui::scenes::bind::VuLevels{.left = AudioEngine::approxRMSLevel.l,
+		                                          .right = AudioEngine::approxRMSLevel.r};
+	}
+
 	[[nodiscard]] bool sidebar_pad_leaves(uint8_t x, uint8_t y) const override {
 		return sidebar_pads_taken() && !in_arranger()
 		       && currentSong->persistentView.sessionLayout != SessionLayoutType::SessionLayoutTypeRows
@@ -56,23 +68,26 @@ public:
 	}
 
 	/// @brief `PerformanceView::graphicsRoutine`: the compressor's LEDs and the sidebar's VU meter, unless a track is
-	///        held in the arranger beneath. Over the arranger the meter is drawn and sent here, over the dark columns
-	///        the arranger's scene leaves it (again whenever the scene has drawn them since, as legacy's sidebar render
-	///        drew the meter), and that sidebar is drawn again when the meter shows or goes; over the session it is
-	///        redrawn through the scene's frame, and the scene shows the launch countdown and playhead itself.
+	///        held in the arranger beneath. Over the arranger the view draws the meter into its frame
+	///        (`arranger_vu_meter`), as legacy's sidebar render drew it into the image it sent: the sidebar is drawn
+	///        again when the meter shows, goes or moves a pad. Over the session it is redrawn through the scene's
+	///        frame, and the scene shows the launch countdown and playhead itself.
 	void graphics_routine() {
 		updateCompressorLeds();
 		if (in_arranger()) {
-			auto& arranger = deluge::ui::scenes::arranger::arranger_scene();
-			if (arranger.clip_for_selection()) {
+			if (deluge::ui::scenes::arranger::arranger_scene().clip_for_selection()) {
 				return;
 			}
-			if (arranger.take_vu_covered()) {
-				view.redrawVUMeter();
+			// Legacy's render keeps the meter's own state (whether it last showed), which its showing reads.
+			RGB scratch[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
+			(void)view.potentiallyRenderVUMeter(scratch);
+			std::optional<std::pair<int32_t, int32_t>> rows;
+			if (const std::optional<deluge::ui::scenes::bind::VuLevels> vu = arranger_vu_meter()) {
+				rows = std::pair{deluge::ui::widgets::grid::vu_max_row(vu->left),
+				                 deluge::ui::widgets::grid::vu_max_row(vu->right)};
 			}
-			view.potentiallyRenderAndSendVUMeter();
-			if (const bool shown = view.vuMeterRendered(); shown != vu_shown_) {
-				vu_shown_ = shown;
+			if (rows != vu_rows_) {
+				vu_rows_ = rows;
 				deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
 				deluge::gui::ui::ShellRuntime::armTickSoon();
 			}
@@ -182,7 +197,8 @@ private:
 	GridPad grid_pad_{};
 	bool session_active_ = false;
 	bool session_used_ = false;
-	bool vu_shown_ = false; ///< the VU meter last drawn over the arranger's sidebar
+	/// The VU meter's top rows (left, right) last drawn over the arranger's sidebar; none while it does not show.
+	std::optional<std::pair<int32_t, int32_t>> vu_rows_;
 };
 
 HostPerformanceRoot& host_performance_root() {

@@ -86,6 +86,8 @@ public:
 	deluge::ui::shell::Result handle(const deluge::ui::shell::UiEvent& event,
 	                                 const deluge::ui::shell::UiContext& ctx) override;
 	bool on_enter(const deluge::ui::shell::SceneId& id) override;
+	/// @brief The view left: over the arranger, a held track's audition and the holds end.
+	void on_exit() override;
 	/// @brief After an undo or a redo, re-derive the pressed columns' rows from the song: a column whose recorded value
 	///        the song no longer holds lights the row whose value the param now has, else none.
 	void on_model_changed(const deluge::base::notify::DirtySet& dirty) override;
@@ -168,6 +170,8 @@ private:
 	/// @}
 
 	[[nodiscard]] std::string_view fx_value_text(const FxDisplay& fx) const;
+	/// @brief @p fx drawn: the FX display shows, over a held arranger track's names, which it ends.
+	void draw_fx(const FxDisplay& fx);
 	[[nodiscard]] bool param_assigned(deluge::plugin::ParamId param) const;
 
 	const deluge::ui::scenes::bind::Ports* ports_ = nullptr;

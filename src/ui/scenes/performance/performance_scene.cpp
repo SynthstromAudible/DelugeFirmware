@@ -7,6 +7,7 @@
 
 #include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/core/metrics.h"
+#include "ui/widgets/grid/columns.h"
 #include "ui/widgets/grid/effects.h"
 
 #include <algorithm>
@@ -131,9 +132,17 @@ void PerformanceScene::quantize_stutter_rows() {
 bool PerformanceScene::on_enter(const deluge::ui::shell::SceneId& /*id*/) {
 	// The arranger beneath shows the rows at its scroll, as it did when the view was entered from it.
 	if (over_arranger()) {
-		deluge::ui::scenes::arranger::arranger_scene().refresh_rows();
+		auto& arranger = deluge::ui::scenes::arranger::arranger_scene();
+		arranger.refresh_rows();
+		arranger.performance_x_button(false); // X goes down again under this view before it holds
 	}
 	return true;
+}
+
+void PerformanceScene::on_exit() {
+	if (over_arranger()) {
+		deluge::ui::scenes::arranger::arranger_scene().performance_left();
+	}
 }
 
 void PerformanceScene::render_oled(deluge::ui::shell::SurfaceRole /*role*/,
@@ -150,9 +159,9 @@ void PerformanceScene::render_oled(deluge::ui::shell::SurfaceRole /*role*/,
 		                                      info);
 		return;
 	}
-	// A held track's names over the arranger, until an FX display or the view's own whole-screen draw.
-	if (!state_.fx_display && over_arranger()
-	    && deluge::ui::scenes::arranger::arranger_scene().render_names_under_performance(frame)) {
+	// A held track's names over the arranger, drawn over an FX display until one is drawn again, a knob turn draws
+	// the view's own display, or the view draws its whole screen.
+	if (over_arranger() && deluge::ui::scenes::arranger::arranger_scene().render_names_under_performance(frame)) {
 		return;
 	}
 	deluge::ui::views::oled::performance_display(frame, present_display());
@@ -169,6 +178,10 @@ void PerformanceScene::render_grid(deluge::ui::widgets::grid::GridFrame& frame) 
 	}
 	else if (over_arranger()) {
 		deluge::ui::scenes::arranger::arranger_scene().render_under_performance(frame);
+		// The VU meter, drawn into the sidebar as legacy's sidebar render drew it.
+		if (const std::optional<bind::VuLevels> vu = ports_->performance_root->arranger_vu_meter()) {
+			deluge::ui::widgets::grid::vu_meter(frame, static_cast<int32_t>(kColumns), vu->left, vu->right);
+		}
 	}
 }
 
@@ -184,9 +197,11 @@ void PerformanceScene::leds(deluge::ui::widgets::core::LedFrame& frame) {
 	// A track held in the arranger beneath: its names' LEDs (`displayOutputName`), its type blinking and KEYBOARD out,
 	// until its release sets the view's own again.
 	auto* const arranger = over_arranger() ? &deluge::ui::scenes::arranger::arranger_scene() : nullptr;
-	const bool track_held = arranger != nullptr && arranger->held_track().has_value();
-	const std::optional<deluge::project::TrackKind> held_kind = track_held ? arranger->held_track_kind() : std::nullopt;
-	(void)frame.set(static_cast<LedId>(ButtonId::Keyboard), track_held ? kOff : editing ? kBlink : kOn);
+	const deluge::ui::scenes::arranger::ArrangerScene::TypeLeds type =
+	    arranger != nullptr ? arranger->type_leds_under_performance()
+	                        : deluge::ui::scenes::arranger::ArrangerScene::TypeLeds{};
+	const std::optional<deluge::project::TrackKind> held_kind = type.blinking;
+	(void)frame.set(static_cast<LedId>(ButtonId::Keyboard), type.shown ? kOff : editing ? kBlink : kOn);
 	(void)frame.set(static_cast<LedId>(ButtonId::Back), editing ? kBlink : kOff);
 	(void)frame.set(static_cast<LedId>(ButtonId::Save), editing && state_.any_changes_to_save ? kBlink : kOff);
 	for (const auto& [b, kind] : {std::pair{ButtonId::Synth, deluge::project::TrackKind::SYNTH},
@@ -248,6 +263,10 @@ deluge::ui::shell::Result PerformanceScene::handle(const deluge::ui::shell::UiEv
 bool PerformanceScene::whole_screen_rendered() {
 	if (own_render_pending_) {
 		own_render_pending_ = false; // the redraw an outside write's FX display asked for
+		// One render: a landing's ask for it beneath is spent too.
+		if (over_arranger()) {
+			deluge::ui::scenes::arranger::arranger_scene().own_render_seen();
+		}
 		return false;
 	}
 	const bool had = state_.fx_display.has_value();

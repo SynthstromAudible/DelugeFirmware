@@ -169,12 +169,9 @@ public:
 
 	/// @name The arranger beneath the performance view, which draws and takes the sidebar as the arranger would
 	/// @{
-	/// @brief The sidebar: each row's status and audition pads; dark while the VU meter takes it, whose levels the root
-	///        view's graphics routine draws over it.
+	/// @brief The sidebar: each row's status and audition pads; dark while the VU meter takes it, which the view draws
+	///        over it.
 	void render_under_performance(widgets::grid::GridFrame& frame);
-	/// @brief Whether the sidebar has been drawn dark under the VU meter since the last call: the meter is to be drawn
-	///        and sent again over it.
-	[[nodiscard]] bool take_vu_covered() { return std::exchange(vu_covered_, false); }
 	/// @brief A sidebar pad, taken as the arranger takes it.
 	shell::Result performance_sidebar_pad(uint8_t x, uint8_t y, bool on, const shell::UiContext& ctx);
 	/// @brief The select or vertical encoder, turned as the arranger turns it.
@@ -192,10 +189,23 @@ public:
 	///        is the one a landing asked for.
 	/// @return Whether the screen changed.
 	bool names_end_under_performance();
-	/// @brief The held track's kind, whose type LED blinks while it is held (none for an audio track).
-	[[nodiscard]] std::optional<project::TrackKind> held_track_kind() const;
+	/// @brief The view drew a whole screen it asked for itself: a landing's ask for one is spent with it.
+	void own_render_seen() { own_render_pending_ = false; }
+	/// @brief The view drew over a held track's names (an FX display, its own display after a knob turn).
+	/// @return Whether names were showing.
+	bool hide_names_under_performance() { return std::exchange(names_drawn_, false) && held_track_.has_value(); }
+	/// @brief The type LEDs a track's names leave: lit while a track is held, or while one that landed after its pad
+	///        was let go blinks its type, as the arranger's own LEDs show them.
+	struct TypeLeds {
+		bool shown = false;                           ///< a track's names' LEDs, KEYBOARD out
+		std::optional<project::TrackKind> blinking{}; ///< the type that blinks (none for an audio track)
+	};
+	[[nodiscard]] TypeLeds type_leds_under_performance() const;
 	/// @brief Whether a hold began since the last call: the LEDs' shared blink restarts.
 	[[nodiscard]] bool take_blink_restart() { return std::exchange(blink_restart_, false); }
+	/// @brief The performance view left over the arranger: a held track's audition ends and the holds and X go, as the
+	///        arranger's own view leaving ends them.
+	void performance_left();
 	/// @}
 
 	[[nodiscard]] Mode mode() const;
@@ -383,7 +393,6 @@ private:
 	bool blink_restart_ = false; ///< a hold began: the LEDs' shared blink restarts
 	bool record_down_ = false;   ///< RECORD held: its 500 ms opens the record-arming view
 	bool vu_shown_ = false;      ///< the sidebar last drawn as the VU meter
-	bool vu_covered_ = false;    ///< the sidebar drawn dark under the VU meter under the performance view
 	bool export_shown_ = false;  ///< the screen last drawn as a stem export's count
 	bool names_drawn_ = false;   ///< the screen shows a hold's names, until legacy's whole-screen render ends them
 	bool landed_names_ = false;  ///< those names are a track's that landed over another row's hold

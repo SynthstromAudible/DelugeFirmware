@@ -54,10 +54,10 @@ Result PerformanceScene::pad(uint8_t x, uint8_t y, bool on, const deluge::ui::sh
 		}
 		else if (over_arranger()) {
 			auto& arranger = deluge::ui::scenes::arranger::arranger_scene();
-			const bool named = arranger.names_under_performance();
+			const bool held = arranger.held_track().has_value();
 			(void)arranger.performance_sidebar_pad(x, y, on, ctx);
-			// A held track's names, drawn by its press, take the screen from an FX display.
-			if (!named && arranger.names_under_performance()) {
+			// A held track's release draws the whole screen (`auditionEnded`): an FX display under its names goes too.
+			if (held && !arranger.held_track()) {
 				state_.fx_display.reset();
 			}
 		}
@@ -188,9 +188,9 @@ bool PerformanceScene::set_param(uint8_t x, int32_t knob_pos, bool render) {
 	}
 	if (render) {
 		const bool quantized = params.quantized_stutter(param);
-		state_.fx_display = FxDisplay{.param = param,
-		                              .value = quantized ? knob_pos : params.display_value(param, knob_pos),
-		                              .quantized = quantized};
+		draw_fx(FxDisplay{.param = param,
+		                  .value = quantized ? knob_pos : params.display_value(param, knob_pos),
+		                  .quantized = quantized});
 	}
 	return true;
 }
@@ -372,6 +372,10 @@ void PerformanceScene::release_view_on_exit() {
 	state_.first_press = PadPress{};
 	state_.last_press = PadPress{};
 	state_.mode = EditingMode::Off;
+	// The arranger beneath leaves with the view: a held track's audition ends.
+	if (over_arranger()) {
+		deluge::ui::scenes::arranger::arranger_scene().performance_left();
+	}
 }
 
 void PerformanceScene::walk_editing_mode() {
@@ -398,7 +402,7 @@ bool PerformanceScene::showing_param(deluge::plugin::ParamId param, int32_t knob
 		}
 		// `possiblyRefreshPerformanceViewDisplay` shows the number, a quantized stutter's too (its length words are the
 		// pads' own display).
-		state_.fx_display = FxDisplay{.param = param, .value = ports_->performance->display_value(param, knob_pos)};
+		draw_fx(FxDisplay{.param = param, .value = ports_->performance->display_value(param, knob_pos)});
 		return true;
 	}
 	if (!state_.last_press.active && state_.mode != EditingMode::Param) {
@@ -412,8 +416,13 @@ bool PerformanceScene::mod_knob_turned() {
 		return false;
 	}
 	if (!state_.last_press.active || !state_.last_press.param || !state_.last_press.x) {
+		// With an FX display up, even under a held track's names, the view's own display (`renderViewDisplay`) over
+		// both.
 		const bool had = state_.fx_display.has_value();
 		state_.fx_display.reset();
+		if (had && over_arranger()) {
+			(void)deluge::ui::scenes::arranger::arranger_scene().hide_names_under_performance();
+		}
 		return had;
 	}
 	// `getParameterValue` for the held column: drawn only when its param's value moved since the press last read it.
@@ -426,9 +435,9 @@ bool PerformanceScene::mod_knob_turned() {
 	}
 	press.current_knob_pos = knob_pos;
 	const bool quantized = params.quantized_stutter(param);
-	state_.fx_display = FxDisplay{.param = param,
-	                              .value = quantized ? *knob_pos : params.display_value(param, *knob_pos),
-	                              .quantized = quantized};
+	draw_fx(FxDisplay{.param = param,
+	                  .value = quantized ? *knob_pos : params.display_value(param, *knob_pos),
+	                  .quantized = quantized});
 	return true;
 }
 
@@ -478,7 +487,7 @@ void PerformanceScene::param_editor_pad(uint8_t x, uint8_t y, bool on) {
 			if (const SongParam* p = shortcut_at(x, y)) {
 				state_.first_press = PadPress{
 				    .active = true, .x = static_cast<int8_t>(x), .y = static_cast<int8_t>(y), .param = p->param};
-				state_.fx_display = FxDisplay{.param = p->param};
+				draw_fx(FxDisplay{.param = p->param});
 			}
 			return;
 		}
@@ -566,6 +575,14 @@ void PerformanceScene::log_press() {
 	// param writes made their own. The step they joined ends here, so the next press starts its own.
 	if (any_press_changed() && ports_ != nullptr && ports_->performance != nullptr) {
 		ports_->performance->close_step();
+	}
+}
+
+void PerformanceScene::draw_fx(const FxDisplay& fx) {
+	state_.fx_display = fx;
+	// Drawn over a held track's names, which it ends.
+	if (over_arranger()) {
+		(void)deluge::ui::scenes::arranger::arranger_scene().hide_names_under_performance();
 	}
 }
 

@@ -178,7 +178,6 @@ views::grid::TrackSidebar ArrangerScene::present_sidebar() const {
 
 void ArrangerScene::render_under_performance(widgets::grid::GridFrame& frame) {
 	views::grid::track_sidebar(frame, present_sidebar());
-	vu_covered_ = vu_covered_ || (rows_port() != nullptr && rows_port()->vu_meter());
 }
 
 std::array<widgets::grid::TickSquare, kRows> ArrangerScene::present_ticks() const {

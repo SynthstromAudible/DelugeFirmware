@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <optional>
 
 /// @file
 /// @brief What the performance view leaves to the session or arranger beneath it, and the roots it leaves for: whether
@@ -9,6 +10,12 @@
 
 namespace deluge::ui::scenes::bind {
 
+/// @brief The VU meter's two levels, raw envelope levels as `widgets::grid::vu_meter` takes them.
+struct VuLevels {
+	float left = 0;
+	float right = 0;
+};
+
 class PerformanceRoot {
 public:
 	virtual ~PerformanceRoot() = default;
@@ -17,6 +24,9 @@ public:
 	/// @brief Whether the sidebar's pads are the view's now: not under the VU meter, which takes them, and not under a
 	///        menu, which hands every pad on.
 	[[nodiscard]] virtual bool sidebar_taken() const = 0;
+	/// @brief The VU meter's levels now while it takes the arranger's sidebar beneath the view, which the view draws
+	///        there; none otherwise.
+	[[nodiscard]] virtual std::optional<VuLevels> arranger_vu_meter() const = 0;
 	/// @brief Whether a press of sidebar pad (@p x, @p y) leaves the performance view (the session grid's green and
 	///        blue pads, while the sidebar is the view's).
 	[[nodiscard]] virtual bool sidebar_pad_leaves(uint8_t x, uint8_t y) const = 0;

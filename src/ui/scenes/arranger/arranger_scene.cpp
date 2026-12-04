@@ -198,12 +198,28 @@ bool ArrangerScene::names_end_under_performance() {
 	return std::exchange(names_drawn_, false) && held_track_.has_value();
 }
 
-std::optional<project::TrackKind> ArrangerScene::held_track_kind() const {
-	const bind::ArrangementTrack* const t = held_track_ ? track_facts(held_track_->lit) : nullptr;
-	if (t == nullptr || t->kind == project::TrackKind::AUDIO) {
-		return std::nullopt;
+ArrangerScene::TypeLeds ArrangerScene::type_leds_under_performance() const {
+	// As `leds` picks the track: one that landed after its pad was let go, else the one held.
+	const std::optional<project::TrackId> lit = blinking_track_ ? blinking_track_
+	                                            : held_track_   ? std::optional{held_track_->lit}
+	                                                            : std::nullopt;
+	if (!lit) {
+		return {};
 	}
-	return t->kind;
+	const bind::ArrangementTrack* const t = track_facts(*lit);
+	return {.shown = true,
+	        .blinking = t != nullptr && t->kind != project::TrackKind::AUDIO ? std::optional{t->kind} : std::nullopt};
+}
+
+void ArrangerScene::performance_left() {
+	if (held_track_ && ports_ != nullptr && ports_->track_audition != nullptr) {
+		ports_->track_audition->end_audition(held_track_->track);
+	}
+	held_track_.reset();
+	held_instance_.reset();
+	pending_track_.reset();
+	x_enc_mode_ = false;
+	names_drawn_ = false;
 }
 
 bool ArrangerScene::refuses_reversion() const {
