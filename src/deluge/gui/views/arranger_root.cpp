@@ -16,6 +16,7 @@
  */
 
 #include "gui/views/arranger_root.h"
+#include "gui/views/arranger_scene_view.h"
 
 #include "base/divide.h"
 #include "base/notify/dirty_set.h"
@@ -25,13 +26,17 @@
 #include "gui/ui/shell_host/clip_frames.h"
 #include "gui/ui/shell_host/instance_lookup.h"
 #include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/audio_clip_root.h"
+#include "gui/views/automation_view.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/view.h"
 #include "gui/waveform/waveform_renderer.h"
+#include "hid/display/oled.h"
+#include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
 #include "io/midi/device_specific/specific_midi_device.h"
 #include "model/clip/audio_clip.h"
@@ -39,11 +44,14 @@
 #include "model/output.h"
 #include "model/song/song.h"
 #include "playback/mode/arrangement.h"
+#include "playback/playback_handler.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/services/follow.h"
 #include "util/pattern_load_open.h"
 
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <utility>
 
 namespace {
@@ -91,7 +99,191 @@ RootUI* host_view = nullptr;
 	return track ? deluge::gui::shell_host::output_for(*track) : nullptr;
 }
 
+/// @brief The tempo the song's screen last showed (`SessionView::lastDisplayedTempo`, which the arranger's screen
+///        shares in `main`): a change past half a beat a minute redraws it.
+float shown_tempo = 0;
+
+/// @brief The scene's root view's half of its focus coming back, on the shared legacy `View` and the LEDs: the
+///        automation view's arranger context over, the knobs on the song unless an instance is held (a track's
+///        audition leaves them on the song too), the LEDs a clip's view lit put out, the song played from the
+///        arrangement, and an implode's fade ending on the scene's pads.
+void focus_regained() {
+	automationView.onArrangerView = false;
+	view.focusRegained();
+	if (!arranger_scene().held_instance()) {
+		view.setActiveModControllableTimelineCounter(currentSong);
+	}
+	indicator_leds::setLedState(IndicatorLED::BACK, false);
+	indicator_leds::setLedState(IndicatorLED::SCALE_MODE, false);
+	indicator_leds::setLedState(IndicatorLED::KEYBOARD, false);
+	currentSong->persistentView.lastClipInstanceEnteredStartPos = 0;
+	arrangerPadsIntoFadeStore();
+}
+
+/// @brief The scene's tick squares sent beside the frame, after the follow's step: only while the pad driver flashes
+///        the cursor, as legacy follows only then.
+void send_tick_squares() {
+	if (PadLEDs::flashCursor == FLASH_CURSOR_OFF) {
+		return;
+	}
+	const auto ticks = arranger_scene().frame_ticks();
+	std::array<uint8_t, kDisplayHeight> squares{};
+	std::array<uint8_t, kDisplayHeight> colours{};
+	for (size_t y = 0; y < squares.size(); ++y) {
+		squares[y] = ticks[y].col;
+		colours[y] = std::to_underlying(ticks[y].colour);
+	}
+	PadLEDs::setTickSquares(squares.data(), colours.data());
+}
+
+/// @brief The scene's root view's graphics routine: the compressor's LEDs, the VU meter, the tick squares, and the
+///        screen drawn again for the tempo it shows. The tempo rule is `main`'s session screen's
+///        (`SessionView::displayPotentialTempoChange`): only while the view is the current UI, not under an instance
+///        held alone (X held over it does not count) nor a permanent popup, and once the tempo has moved by more than
+///        half a beat a minute from the one shown. A whole-screen render of the song's screen shows the tempo as it
+///        stands, which the comparison starts from again.
+void graphics_routine() {
+	auto& scene = arranger_scene();
+	if (scene.take_song_screen_rendered()) {
+		// The scene's screen, which that render does not draw, shows the tempo so too.
+		const float tempo = playbackHandler.calculateBPM(playbackHandler.getTimePerInternalTickFloat());
+		if (tempo != shown_tempo) {
+			deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
+			deluge::gui::ui::ShellRuntime::armTickSoon();
+		}
+		shown_tempo = tempo;
+	}
+	deluge::gui::shell_host::updateCompressorLeds();
+	view.potentiallyRenderAndSendVUMeter();
+	send_tick_squares();
+	if (!arrangerIsScene(getCurrentUI()) || scene.holding_instance_alone()
+	    || deluge::hid::display::OLED::isPermanentPopupPresent()) {
+		return;
+	}
+	if (const float tempo = playbackHandler.calculateBPMForDisplay(); std::abs(tempo - shown_tempo) > 0.5f) {
+		shown_tempo = tempo;
+		deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
+		deluge::gui::ui::ShellRuntime::armTickSoon();
+	}
+}
+
+/// @brief A sidebar pad of the arranger's taken by the scene while another root draws the sidebar: the buttons held
+///        as the hardware holds them, X as that root's X hold (`UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON`), and
+///        @p ui's sidebar drawn again. A track's audition shows its names on the screen while it lasts, as legacy's
+///        arranger draws them over the automation view's, which draws its own again when it ends.
+ActionResult unhosted_sidebar_pad(uint8_t x, int32_t y, int32_t velocity, UI* ui) {
+	if (y < 0 || y >= kDisplayHeight) {
+		return ActionResult::DEALT_WITH;
+	}
+	if (scene_hosts() && getRootUI() == &arrangerRootView()) {
+		return arrangerRootView().padAction(x, y, velocity);
+	}
+	auto& scene = arranger_scene();
+	const bool track_held = scene.held_track().has_value();
+	scene.performance_x_button(isUIModeActive(UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON));
+	(void)deluge::gui::ui::shellRuntime().withLegacyContext(
+	    [&](const auto& ctx) { return scene.performance_sidebar_pad(x, static_cast<uint8_t>(y), velocity != 0, ctx); });
+	scene.performance_x_button(false);
+	// The audition's mode is the UI's, as legacy's arranger sets it under that root: the screen and MIDI follow read
+	// it.
+	if (!track_held && scene.held_track()) {
+		currentUIMode = UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION;
+		if (Output* const output = scene_row_output(scene.held_track()->y)) {
+			view.displayOutputName(output);
+		}
+	}
+	else if (track_held && !scene.held_track()) {
+		currentUIMode = UI_MODE_NONE;
+		if (getRootUI() == &automationView) {
+			if (automationView.inAutomationEditor()) {
+				automationView.displayAutomation(true, true);
+			}
+			else {
+				automationView.renderDisplay();
+			}
+		}
+	}
+	uiNeedsRendering(ui, 0, 0xFFFFFFFF);
+	return ActionResult::DEALT_WITH;
+}
+
 } // namespace
+
+ArrangerLegacyMembers::FollowingNow::operator bool() const {
+	return deluge::gui::shared_arrangement_follow().following();
+}
+
+ArrangerLegacyMembers::FollowingNow& ArrangerLegacyMembers::FollowingNow::operator=(Off off) {
+	(void)off;
+	deluge::gui::shared_arrangement_follow().stop();
+	return *this;
+}
+
+ActionResult ArrangerLegacyMembers::handleStatusPadAction(int32_t y, int32_t velocity, UI* ui) {
+	return unhosted_sidebar_pad(kDisplayWidth, y, velocity, ui);
+}
+
+ActionResult ArrangerLegacyMembers::handleAuditionPadAction(int32_t y, int32_t velocity, UI* ui) {
+	return unhosted_sidebar_pad(kDisplayWidth + 1, y, velocity, ui);
+}
+
+uint32_t ArrangerLegacyMembers::getMaxLength() {
+	return arrangerMaxLength();
+}
+
+uint32_t ArrangerLegacyMembers::getMaxZoom() {
+	return deluge::gui::shell_host::arrangement_rows().max_zoom();
+}
+
+void ArrangerLegacyMembers::reassessWhetherDoingAutoScroll(int32_t pos) {
+	arrangerReassessFollow(pos == -1 ? std::nullopt : std::optional{pos});
+}
+
+bool ArrangerLegacyMembers::render_sidebar_unhosted(uint32_t which_rows, RGB image[][kDisplayWidth + kSideBarWidth],
+                                                    uint8_t occupancy_mask[][kDisplayWidth + kSideBarWidth]) {
+	if (image == nullptr) {
+		return true;
+	}
+	if (view.potentiallyRenderVUMeter(image)) {
+		return true;
+	}
+	const deluge::ui::gfx::grid::PadGrid pads = arranger_scene().sidebar_pads();
+	for (int32_t y = 0; y < kDisplayHeight; ++y) {
+		if ((which_rows & (1u << y)) == 0) {
+			continue;
+		}
+		for (int32_t x = kDisplayWidth; x < kDisplayWidth + kSideBarWidth; ++x) {
+			image[y][x] = pads.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
+		}
+		if (occupancy_mask != nullptr) {
+			PadLEDs::refreshSidebarOccupancy(image[y], occupancy_mask[y]);
+		}
+	}
+	return true;
+}
+
+void ArrangerLegacyMembers::graphics_routine_unhosted() {
+	const int32_t scroll = currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT];
+	graphics_routine();
+	// The follow moved the arrangement under the root drawing it, which draws its pads again.
+	if (currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT] != scroll
+	    && !isUIModeActive(UI_MODE_HORIZONTAL_ZOOM)) {
+		uiNeedsRendering(getCurrentUI(), 0xFFFFFFFF, 0);
+	}
+}
+
+deluge::gui::ui::ShellRootView<deluge::ui::scenes::arranger::ArrangerScene, ArrangerLegacyMembers>&
+arrangerSceneView() {
+	static deluge::gui::ui::ShellRootView<deluge::ui::scenes::arranger::ArrangerScene, ArrangerLegacyMembers> root{
+	    &arranger_scene, deluge::ui::scenes::arranger::kArrangerSceneKind,
+	    deluge::gui::ui::RootViewTraits{.type = UIType::ARRANGER,
+	                                    .knobs = UIModControllableContext::SONG,
+	                                    .clip_minder = false,
+	                                    .triplets = false,
+	                                    .graphics_routine = &graphics_routine},
+	    &focus_regained};
+	return root;
+}
 
 RootUI& arrangerRootView() {
 	return host_view != nullptr ? *host_view : static_cast<RootUI&>(arrangerView);

@@ -328,6 +328,19 @@ gfx::grid::PadGrid ArrangerScene::transition_pads() {
 	return grid;
 }
 
+gfx::grid::PadGrid ArrangerScene::sidebar_pads() const {
+	// Fetched afresh: the root drawing the sidebar asks between edits the scene never sees (its own status pads).
+	tracks_now_.reset();
+	gfx::grid::PadGrid grid{gfx::grid::GridDimensions{.main_cols = kMainColumns, .sidebar_cols = 2, .rows = kRows}};
+	widgets::core::InputSnapshot input{};
+	widgets::core::RepaintGate gate{};
+	widgets::core::FrameContext ctx{input, gate};
+	widgets::grid::GridFrame frame =
+	    widgets::grid::root_grid_frame(grid, ctx, widgets::core::InputMask::none(), nullptr, nullptr, true);
+	views::grid::track_sidebar(frame, present_sidebar());
+	return grid;
+}
+
 void ArrangerScene::render_oled(shell::SurfaceRole role, widgets::oled::OledFrame& frame) {
 	if (role != shell::SurfaceRole::Main) {
 		return;

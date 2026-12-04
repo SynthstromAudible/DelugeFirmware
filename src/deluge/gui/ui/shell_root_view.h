@@ -69,6 +69,9 @@ struct RootViewTraits {
 	void (*graphics_routine)() = nullptr;
 };
 
+/// @brief The legacy members a root view keeps for the code that still names them: none.
+struct NoLegacyMembers {};
+
 /// @brief A legacy root view whose body is a scene.
 ///
 /// The scene is the root of the shared shell (`ShellRuntime`): a menu the guest opens over this view goes on top of
@@ -80,8 +83,13 @@ struct RootViewTraits {
 /// the triplets LED) are told apart and answered by the scene instead.
 /// @tparam SceneT A root scene (`is_root()`) with `open(std::optional<project::ClipAddress>, const project::Song*)`
 ///                and `clip()`, the clip it shows.
-template <typename SceneT>
-class ShellRootView final : public RootUI {
+/// @tparam LegacyMembers The members legacy code calls on the view by name, mixed in. While another root draws the
+/// view's
+///                       sidebar or runs its graphics routine by name (the automation view's arranger context), the
+///                       view hands both to the mixin's `render_sidebar_unhosted` and `graphics_routine_unhosted`, when
+///                       it declares them.
+template <typename SceneT, typename LegacyMembers = NoLegacyMembers>
+class ShellRootView final : public RootUI, public LegacyMembers {
 public:
 	/// @brief What the root view does to the shared legacy `View` as its focus comes back (the knobs onto its clip),
 	///        which the scene, below `View`, cannot.
@@ -265,8 +273,14 @@ public:
 
 	/// @brief The scene draws on the shell's frames (`Scene::frame_driven`); a view whose legacy routine drove legacy
 	///        views beneath it runs that half (`RootViewTraits::graphics_routine`). `UI::graphicsRoutine` would
-	///        forward to the root view, which is this one.
+	///        forward to the root view, which is this one. Run by name under another root, it is the mixin's.
 	void graphicsRoutine() override {
+		if constexpr (requires(LegacyMembers& m) { m.graphics_routine_unhosted(); }) {
+			if (getRootUI() != this) {
+				LegacyMembers::graphics_routine_unhosted();
+				return;
+			}
+		}
 		if (current()) {
 			keys_over_ = false;
 			if (traits_.graphics_routine != nullptr) {
@@ -317,8 +331,14 @@ public:
 		return true;
 	}
 
+	/// @brief The shell's sidebar; drawn by name under another root, the mixin's.
 	bool renderSidebar(uint32_t whichRows, RGB image[][kDisplayWidth + kSideBarWidth],
 	                   uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth]) override {
+		if constexpr (requires(LegacyMembers& m) { m.render_sidebar_unhosted(whichRows, image, occupancyMask); }) {
+			if (getRootUI() != this) {
+				return LegacyMembers::render_sidebar_unhosted(whichRows, image, occupancyMask);
+			}
+		}
 		if (image == nullptr) {
 			return true;
 		}

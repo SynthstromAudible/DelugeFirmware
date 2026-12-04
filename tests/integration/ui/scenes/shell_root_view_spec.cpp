@@ -10,6 +10,7 @@
 #include "gui/ui/load/instrument_load.h"
 #include "support/keyboard_rig.h"
 
+#include "support/arranger_rig.h"
 #include "support/audio_clip_rig.h"
 #include "support/session_rig.h"
 
@@ -22,6 +23,9 @@
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
+#include "gui/views/arranger_root.h"
+#include "gui/views/arranger_scene_view.h"
+#include "gui/views/arranger_view.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
@@ -31,8 +35,11 @@
 #include "hid/display/oled.h"
 #include "hid/led/indicator_leds.h"
 #include "host/chains/params.h"
+#include "model/drum/drum.h"
+#include "model/instrument/kit.h"
 #include "playback/playback_handler.h"
 #include "storage/flash_storage.h"
+#include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node_id.h"
@@ -1244,7 +1251,193 @@ describe shell_root_view_session("gui::ui::ShellRootView over the session scene"
 		expect(deluge::base::notify::dirty().drain().has(Dirty::Oled)).to_be_false();
 	});
 });
+
+describe shell_root_view_arranger("gui::ui::ShellRootView over the arranger scene", $ {
+	namespace ar = deluge::ui::test::arranger;
+	namespace diff = deluge::ui::test::differential;
+	using deluge::ui::scenes::arranger::arranger_scene;
+	using deluge::ui::scenes::arranger::kArrangerSceneKind;
+	using deluge::ui::shell::ButtonId;
+
+	/// The arranger's song, the scene's root view its root as the rig opens it.
+	const auto opened = [](ar::ShimSide& side, bool playing = false) {
+		side.song = ar::SongKind::ARRANGED;
+		side.playing = playing;
+		side.enter();
+		(void)side.frame(diff::kFirstFrameMs);
+	};
+	const auto muted = [](int32_t index) { return currentSong->getOutputFromIndex(index)->mutedInArrangementMode; };
+	const auto kit_auditioning = [] {
+		const auto* const kit = static_cast<const Kit*>(currentSong->getOutputFromIndex(1));
+		bool any = false;
+		for (int32_t i = 0; const Drum* drum = kit->drum_at(i); ++i) {
+			any = any || drum->auditioned;
+		}
+		return any;
+	};
+	/// The sidebar @p ui draws, packed per pad.
+	const auto sidebar_of = [](UI& ui) {
+		RGB image[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
+		(void)ui.renderSidebar(0xFFFFFFFFu, image, nullptr);
+		std::vector<uint32_t> pads;
+		for (int32_t y = 0; y < kDisplayHeight; y++) {
+			for (int32_t x = kDisplayWidth; x < kDisplayWidth + kSideBarWidth; x++) {
+				const RGB c = image[y][x];
+				pads.push_back((uint32_t{c.r} << 16) | (uint32_t{c.g} << 8) | c.b);
+			}
+		}
+		return pads;
+	};
+
+	it("opens the scene as the root of the shared shell, a menu over it closing back to it", _ {
+		ar::Rig rig;
+		ar::ShimSide side{rig};
+		opened(side);
+		expect(address(getRootUI())).to_equal(address(&arrangerSceneView()));
+		expect(stack().depth()).to_equal(size_t{1});
+		expect(stack().top().kind()).to_equal(kArrangerSceneKind);
+		expect(address(shellRuntime().rootHost())).to_equal(address(&arrangerSceneView()));
+		expect(deluge::gui::ui::openMenu(nullptr, 0, false, true, false, false)).to_be_true();
+		expect(stack().root()->kind()).to_equal(kArrangerSceneKind);
+		expect(stack().top().kind()).to_equal(menu::kMenuSceneKind);
+		shellHostUI.closeNow();
+		expect(stack().depth()).to_equal(size_t{1});
+		expect(address(getCurrentUI())).to_equal(address(&arrangerSceneView()));
+	});
+
+	it("mutes from a status pad at the press, and gives a status pad to the menu over it, not the live path", _ {
+		ar::Rig rig;
+		ar::ShimSide side{rig};
+		opened(side);
+		(void)arrangerSceneView().padAction(kDisplayWidth, 1, 64);
+		expect(muted(1)).to_be_true("muted at the press");
+		(void)arrangerSceneView().padAction(kDisplayWidth, 1, 0);
+		(void)arrangerSceneView().timerCallback();
+		expect(deluge::gui::ui::openMenu(nullptr, 0, false, true, false, false)).to_be_true();
+		(void)getCurrentUI()->padAction(kDisplayWidth, 1, 64);
+		expect(muted(1)).to_be_true("the menu took the pad");
+		(void)getCurrentUI()->padAction(kDisplayWidth, 1, 0);
+		shellHostUI.closeNow();
+	});
+
+	it("leaves the guest the scene's pad regions, and the menu's while the menu is open", _ {
+		ar::Rig rig;
+		ar::ShimSide side{rig};
+		opened(side);
+		expect(shellRuntime().surfaces().owned_regions()).to_equal(arranger_scene().pad_regions());
+		expect(deluge::gui::ui::openMenu(nullptr, 0, false, true, false, false)).to_be_true();
+		expect(shellRuntime().surfaces().owned_regions()).to_equal(deluge::ui::scenes::menu_scene().pad_regions());
+		shellHostUI.closeNow();
+		expect(shellRuntime().surfaces().owned_regions()).to_equal(arranger_scene().pad_regions());
+	});
+
+	it("answers the arranger's own traits: the song's knobs, no clip screen, the arranger's type, no triplets", _ {
+		ar::Rig rig;
+		ar::ShimSide side{rig};
+		opened(side);
+		expect(static_cast<int>(arrangerSceneView().getUIModControllableContext()))
+		    .to_equal(static_cast<int>(UIModControllableContext::SONG));
+		expect(static_cast<const void*>(arrangerSceneView().toClipMinder())).to_equal(static_cast<const void*>(nullptr));
+		expect(static_cast<int>(arrangerSceneView().getUIType())).to_equal(static_cast<int>(UIType::ARRANGER));
+		expect(arrangerSceneView().supportsTriplets()).to_be_false();
+	});
+
+	it("comes back as the root after the UIs are taken down for a new song, as a boot opens the saved root", _ {
+		ar::Rig rig;
+		ar::ShimSide side{rig};
+		opened(side);
+		shellHostUI.uisTakenDown();
+		expect(stack().depth()).to_equal(size_t{0});
+		rig.reseed(ar::SongKind::ARRANGED);
+		setRootUILowLevel(&arrangerSceneView());
+		expect(arrangerSceneView().opened()).to_be_true();
+		expect(stack().depth()).to_equal(size_t{1});
+		expect(stack().top().kind()).to_equal(kArrangerSceneKind);
+		expect(address(shellRuntime().rootHost())).to_equal(address(&arrangerSceneView()));
+		expect(arranger_scene().rows()[1].has_value()).to_be_true("the new song's rows");
+	});
+
+	it("draws the arranger's sidebar under the automation view's arranger context as legacy's view draws it", _ {
+		ar::Rig rig;
+		ar::ShimSide side{rig};
+		opened(side);
+		side.feed(diff::Step::press(ButtonId::Clip, true), diff::kFirstFrameMs + 1);
+		expect(address(getRootUI())).to_equal(address(&automationView));
+		expect(automationView.onArrangerView).to_be_true();
+		arrangerView.repopulateOutputsOnScreen(false);
+		expect(sidebar_of(arrangerSceneView())).to_equal(sidebar_of(arrangerView));
+		// A mute through the mixin's name, then legacy's: each toggles, and each sidebar draws the other's.
+		expect(static_cast<int>(arrangerSceneView().handleStatusPadAction(1, 64, &automationView)))
+		    .to_equal(static_cast<int>(ActionResult::DEALT_WITH));
+		(void)arrangerSceneView().handleStatusPadAction(1, 0, &automationView);
+		expect(muted(1)).to_be_true("muted through the mixin");
+		expect(sidebar_of(arrangerSceneView())).to_equal(sidebar_of(arrangerView));
+		(void)arrangerView.handleStatusPadAction(1, 64, &automationView);
+		expect(muted(1)).to_be_false("unmuted through legacy's");
+		expect(sidebar_of(arrangerSceneView())).to_equal(sidebar_of(arrangerView));
+		// X held there solos, as legacy's X hold does.
+		enterUIMode(UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON);
+		(void)arrangerSceneView().handleStatusPadAction(2, 64, &automationView);
+		exitUIMode(UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON);
+		expect(currentSong->getOutputFromIndex(2)->soloingInArrangementMode).to_be_true("soloed under X");
+		expect(sidebar_of(arrangerSceneView())).to_equal(sidebar_of(arrangerView));
+		// An audition pad sounds the kit while held, its names on the screen as legacy's view draws them, and the
+		// automation view's own screen again once let go.
+		const auto screen = [] {
+			doAnyPendingOLEDRendering();
+			const auto bytes = deluge::hid::display::OLED::main.bytes();
+			return std::vector<uint8_t>(bytes.begin(), bytes.end());
+		};
+		const std::vector<uint8_t> before = screen();
+		(void)arrangerView.handleAuditionPadAction(1, 64, &automationView);
+		const std::vector<uint8_t> legacy_names = screen();
+		(void)arrangerView.handleAuditionPadAction(1, 0, &automationView);
+		expect(kit_auditioning()).to_be_false("legacy's let go");
+		expect(screen()).to_equal(before);
+		(void)arrangerSceneView().handleAuditionPadAction(1, 64, &automationView);
+		expect(kit_auditioning()).to_be_true("auditioned");
+		expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION));
+		expect(screen()).to_equal(legacy_names);
+		expect(screen()).not_().to_equal(before);
+		(void)arrangerSceneView().handleAuditionPadAction(1, 0, &automationView);
+		expect(kit_auditioning()).to_be_false("let go");
+		expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_NONE));
+		expect(screen()).to_equal(before);
+		side.feed(diff::Step::press(ButtonId::Clip, false), diff::kFirstFrameMs + 2);
+	});
+
+	it("follows and sends the tick squares under the automation view's arranger context as legacy's view does", _ {
+		ar::Rig rig;
+		ar::ShimSide side{rig};
+		opened(side, true);
+		currentSong->persistentView.arrangerAutoScrollModeActive = true;
+		side.feed(diff::Step::press(ButtonId::Clip, true), diff::kFirstFrameMs + 1);
+		expect(address(getRootUI())).to_equal(address(&automationView));
+		ar::Rig::run_ticks_until(AudioEngine::audioSampleTimer + 44 * 700);
+		arrangerView.repopulateOutputsOnScreen(false);
+		// Legacy's routine, then the mixin's, each from no squares sent.
+		const auto ticks_after = [](UI& ui) {
+			std::ranges::fill(PadLEDs::slowFlashSquares, 255);
+			std::ranges::fill(PadLEDs::slowFlashColours, 0);
+			arrangerView.mustRedrawTickSquares = true;
+			ui.graphicsRoutine();
+			return ar::ticks_digest();
+		};
+		const std::string legacy = ticks_after(arrangerView);
+		expect(ticks_after(arrangerSceneView())).to_equal(legacy);
+		expect(legacy).not_().to_equal(std::string{"ticks=255/0 255/0 255/0 255/0 255/0 255/0 255/0 255/0"});
+		// The follow, by legacy's names: judged on, read, and stopped.
+		arrangerSceneView().reassessWhetherDoingAutoScroll();
+		expect(static_cast<bool>(arrangerSceneView().doingAutoScrollNow)).to_be_true("following");
+		arrangerSceneView().doingAutoScrollNow = false;
+		expect(static_cast<bool>(arrangerSceneView().doingAutoScrollNow)).to_be_false("stopped");
+		expect(deluge::gui::shared_arrangement_follow().following()).to_be_false();
+		expect(arrangerSceneView().getMaxLength()).to_equal(arrangerView.getMaxLength());
+		expect(arrangerSceneView().getMaxZoom()).to_equal(arrangerView.getMaxZoom());
+		side.feed(diff::Step::press(ButtonId::Clip, false), diff::kFirstFrameMs + 2);
+	});
+});
 // clang-format on
 
 DELUGE_SPEC(shell_root_view_spec, shell_root_view_spec_body, shell_root_view_performance, shell_root_view_keyboard,
-            shell_root_view_session)
+            shell_root_view_session, shell_root_view_arranger)

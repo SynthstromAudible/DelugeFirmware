@@ -22,6 +22,8 @@
 #include "gui/ui/shell_slice_ops.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
+#include "hid/button.h"
+#include "hid/buttons.h"
 #include "libdeluge/scheduler.h"             // getSystemTime()
 #include "processing/engines/audio_engine.h" // audioSampleTimer
 #include "storage/flash_storage.h"
@@ -48,6 +50,28 @@ ShellRuntime::ShellRuntime(const deluge::ui::shell::SceneRegistry& registry, con
 	// `Shell::set_screensaver_idle_ms` from `Screensaver::settingsChanged()`, and `lowering.hold_time_ms` through
 	// `InputLowering::set_hold_time_ms` on every event a host feeds.
 	surfaces_.observe(shell_.stack());
+}
+
+deluge::ui::shell::ButtonSet ShellRuntime::legacyHeldButtons() {
+	const deluge::ui::shell::BoardProfile& p = shell().lowering().profile();
+	deluge::ui::shell::ButtonSet held{};
+	// The matrix walked row by row, its cell's column and row counted rather than divided out (a press path).
+	uint8_t x = 0;
+	uint8_t y = 0;
+	for (const deluge::ui::shell::ButtonId b : p.button_by_matrix) {
+		if (b != deluge::ui::shell::ButtonId::None && Buttons::isButtonPressed(deluge::hid::button::fromXY(x, y))) {
+			held.set(b, true);
+		}
+		if (++x == p.button_cols) {
+			x = 0;
+			++y;
+		}
+	}
+	return held;
+}
+
+bool ShellRuntime::legacyShiftHeld() {
+	return Buttons::isShiftButtonPressed();
 }
 
 uint32_t ShellRuntime::nowMs() const {

@@ -20,7 +20,9 @@
 /// @brief What the code outside the arranger asks of it, whichever view hosts it: legacy's `ArrangerView` or the
 ///        arranger scene's root view. Each answer is legacy's own where legacy's view is the one asked.
 
+#include "definitions_cxx.hpp"
 #include "project/topology/ids.h"
+#include "ui/gfx/grid/rgb.h"
 
 #include <cstdint>
 #include <optional>
@@ -29,6 +31,53 @@ class Clip;
 class Output;
 class RootUI;
 class UI;
+
+/// @brief The members of legacy's `ArrangerView` that the code still naming the arranger's view calls (the automation
+///        view's arranger context), mixed into the arranger scene's root view: each forwards to the scene, the ports
+///        or the arrangement's shared follow. Their names are legacy's, which those callers spell.
+struct ArrangerLegacyMembers {
+	/// @brief Whether the screen follows the play cursor: reads as the shared follow's `following()`, and takes
+	///        `= false`, which stops it. Nothing else.
+	struct FollowingNow {
+		/// @brief Only `false` is taken: a follow starts where it is judged (`reassessWhetherDoingAutoScroll`), so
+		///        `= true` does not compile.
+		struct Off {
+			consteval Off(bool following) { // NOLINT(google-explicit-constructor): `doingAutoScrollNow = false`
+				if (following) {
+					starts_only_where_judged();
+				}
+			}
+			/// Not constexpr, so a `true` above is no constant expression.
+			static void starts_only_where_judged();
+		};
+		[[nodiscard]] explicit operator bool() const;
+		FollowingNow& operator=(Off off);
+	};
+
+	/// @brief A status pad of row @p y pressed (@p velocity non-zero) or let go under @p ui, which draws the arranger's
+	///        sidebar: a mute, X held a solo, the record-arming view an arm.
+	ActionResult handleStatusPadAction(int32_t y, int32_t velocity, UI* ui);
+	/// @brief An audition pad of row @p y pressed or let go under @p ui: the track's audition, its names on the screen
+	///        while it lasts.
+	ActionResult handleAuditionPadAction(int32_t y, int32_t velocity, UI* ui);
+	/// @return The arrangement's length, in ticks.
+	[[nodiscard]] uint32_t getMaxLength();
+	/// @return The arrangement's widest zoom.
+	[[nodiscard]] uint32_t getMaxZoom();
+	/// @brief Whether the screen follows the play cursor, judged again at @p pos (-1: the arrangement's live position).
+	void reassessWhetherDoingAutoScroll(int32_t pos = -1);
+
+	/// @brief The arranger's sidebar, drawn by name by another root: its rows' status and audition pads, or the VU
+	///        meter.
+	bool render_sidebar_unhosted(uint32_t which_rows, RGB image[][kDisplayWidth + kSideBarWidth],
+	                             uint8_t occupancy_mask[][kDisplayWidth + kSideBarWidth]);
+	/// @brief The arranger's graphics routine, run by name by another root: the compressor's LEDs, the VU meter, the
+	///        follow and the tick squares; the tempo is the arranger's screen's alone.
+	void graphics_routine_unhosted();
+
+	/// @brief Whether the screen follows the play cursor.
+	FollowingNow doingAutoScrollNow; // NOLINT(readability-identifier-naming): legacy's name, which its callers spell
+};
 
 /// @name Which view hosts the arranger
 /// @{

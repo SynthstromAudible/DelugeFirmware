@@ -186,6 +186,26 @@ public:
 	void feedDetents(deluge::ui::widgets::core::EncoderRole role, int32_t detents, uint64_t time_us = 0);
 	/// @}
 
+	/// @brief Run @p use on the context of an event a legacy root hands a scene by name, outside the shell's input
+	///        (the automation view's arranger context on the arranger's sidebar pads): the buttons held as the
+	///        hardware holds them, which the lowering does not track under a legacy root, no pads, shift as legacy
+	///        reads it, and the clock now.
+	/// @return What @p use returns.
+	// TODO(c++26): take std::function_ref<deluge::ui::shell::Result(const deluge::ui::shell::UiContext&)> once the
+	// device's libstdc++ provides it (arm-none-eabi GCC 16; 15.2.1 does not).
+	template <typename Use>
+	decltype(auto) withLegacyContext(Use&& use) {
+		const deluge::ui::shell::ButtonSet held = legacyHeldButtons();
+		const deluge::ui::widgets::core::PadMask pads{};
+		const deluge::ui::shell::UiContext ctx{.held = held,
+		                                       .held_pads = pads,
+		                                       .shift = legacyShiftHeld(),
+		                                       .sticky = false,
+		                                       .now_ms = nowMs(),
+		                                       .profile = shell().lowering().profile()};
+		return std::forward<Use>(use)(ctx);
+	}
+
 	/// @name Serving what the shell drew to legacy's renderers
 	/// @{
 	/// @brief Copy the shell's grid into @p image for columns @p x0 to @p x1 and the rows @p whichRows selects.
@@ -201,6 +221,11 @@ public:
 	/// @}
 
 private:
+	/// @return The profile's buttons the hardware holds now (`Buttons::isButtonPressed`).
+	[[nodiscard]] deluge::ui::shell::ButtonSet legacyHeldButtons();
+	/// @return Whether shift is held as legacy reads it (`Buttons::isShiftButtonPressed`).
+	[[nodiscard]] static bool legacyShiftHeld();
+
 	/// The milliseconds `nowMs()` counts from the audio-sample counter; a reading moves it on, hence `mutable`.
 	mutable SampleClockMs clock_;
 	/// Declared before `shell_`, which copies it.

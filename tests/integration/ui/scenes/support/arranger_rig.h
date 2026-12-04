@@ -31,6 +31,7 @@
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_root.h"
+#include "gui/views/arranger_scene_view.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/view.h"
 #include "hid/buttons.h"
@@ -517,13 +518,13 @@ inline void run_timers_until(uint32_t now) {
 	Rig::run_ticks_until(now);
 }
 
-inline deluge::gui::ui::ShellRootView<deluge::ui::scenes::arranger::ArrangerScene>& scene_root();
+inline deluge::gui::ui::ShellRootView<deluge::ui::scenes::arranger::ArrangerScene, ArrangerLegacyMembers>& scene_root();
 
 /// @brief The arranger's root view, driven as the device's input reaches it (buttons through `Buttons::buttonAction`,
 ///        pads through `MatrixDriver::padAction`, encoders to the current UI as legacy's encoder routine routes them),
 ///        ticked through its UI timers and its graphics routine, and read back through the root's render hooks: its
 ///        pads and sidebar under `PadLEDs`' greyout, and the current UI's OLED (the shell's, for the guest or a hosted
-///        root). The root is legacy's `ArrangerView` (`LegacySide`) or the scene's root view (`SceneSide`).
+///        root). The root is legacy's `ArrangerView` (`LegacySide`) or the scene's root view (`ShimSide`).
 ///
 /// A button runs `Buttons::buttonAction`'s global section before the view (the held state, sticky shift, the cross
 /// screen release's use, BACK's long-press timer, and PLAY, RECORD and SHIFT when the view leaves them), so the scene's
@@ -848,84 +849,19 @@ public:
 	explicit LegacySide(Rig& rig) : RootSide(rig, Root::LEGACY) {}
 };
 
-/// @brief `ArrangerScene` on a root view of its own over the firmware's one shell (the arranger's view, hosted, as the
-///        device will root it): fed through the device's input paths as legacy is, so the global button section runs
-///        before it, and the status column goes live at the press.
-class SceneSide final : public RootSide {
+/// @brief `ArrangerScene` on the firmware's arranger scene view over the one shell (`arrangerSceneView`, as the device
+///        will root it), driven through legacy's hooks: the device's input paths as legacy's view takes them, so the
+///        global button section runs before it and the status column goes live at the press, and the view's own
+///        graphics routine and focus.
+class ShimSide final : public RootSide {
 public:
-	explicit SceneSide(Rig& rig) : RootSide(rig, Root::SCENE) {}
+	explicit ShimSide(Rig& rig) : RootSide(rig, Root::SCENE) {}
 };
 
-/// @brief What the scene's root view does to the shared legacy `View` as its focus comes back: the automation view's
-///        arranger context over, the knobs on the song unless an instance is held, the LEDs a clip view lit put out,
-///        and the song played from the arrangement.
-inline void scene_root_focus() {
-	automationView.onArrangerView = false; // the automation view's arranger context is over
-	view.focusRegained();
-	if (!deluge::ui::scenes::arranger::arranger_scene().held_instance()) {
-		view.setActiveModControllableTimelineCounter(currentSong);
-	}
-	indicator_leds::setLedState(IndicatorLED::BACK, false);
-	indicator_leds::setLedState(IndicatorLED::SCALE_MODE, false);
-	indicator_leds::setLedState(IndicatorLED::KEYBOARD, false);
-	currentSong->persistentView.lastClipInstanceEnteredStartPos = 0;
-	arrangerPadsIntoFadeStore(); // an implode's fade ends on the scene's pads
-}
-
-/// @brief The scene's root view's graphics routine: the compressor's LEDs, the VU meter, the screen drawn again once
-///        the tempo it shows has moved by more than half a beat a minute, and the scene's tick squares sent beside the
-///        frame. The tempo rule is `main`'s session screen's (`SessionView::displayPotentialTempoChange`): none under
-///        an instance held alone (X held over it does not count) or a permanent popup, and the tempo it compares with
-///        is the one a whole-screen render of the song's screen last drew (`renderViewDisplay`), or the last one this
-///        routine drew since.
-inline void scene_root_graphics() {
-	static float shown_tempo = 0;
-	auto& scene = deluge::ui::scenes::arranger::arranger_scene();
-	// That render drew the song's tempo as it stands; the scene's screen, which the render does not redraw, draws it so
-	// too.
-	if (scene.take_song_screen_rendered()) {
-		const float tempo = playbackHandler.calculateBPM(playbackHandler.getTimePerInternalTickFloat());
-		if (tempo != shown_tempo) {
-			deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
-			deluge::gui::ui::ShellRuntime::armTickSoon();
-		}
-		shown_tempo = tempo;
-	}
-	deluge::gui::shell_host::updateCompressorLeds();
-	view.potentiallyRenderAndSendVUMeter();
-	if (PadLEDs::flashCursor != FLASH_CURSOR_OFF) {
-		const auto ticks = scene.frame_ticks();
-		std::array<uint8_t, kDisplayHeight> squares{};
-		std::array<uint8_t, kDisplayHeight> colours{};
-		for (size_t y = 0; y < squares.size(); ++y) {
-			squares[y] = ticks[y].col;
-			colours[y] = std::to_underlying(ticks[y].colour);
-		}
-		PadLEDs::setTickSquares(squares.data(), colours.data());
-	}
-	// Not under an instance held alone, whose tempo shows in a popup, nor under a permanent popup.
-	if (scene.holding_instance_alone() || getCurrentUI() != getRootUI()
-	    || deluge::hid::display::OLED::isPermanentPopupPresent()) {
-		return;
-	}
-	if (const float tempo = playbackHandler.calculateBPMForDisplay(); std::abs(tempo - shown_tempo) > 0.5f) {
-		shown_tempo = tempo;
-		deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
-		deluge::gui::ui::ShellRuntime::armTickSoon();
-	}
-}
-
-/// @brief The scene's root view: `ArrangerScene` hosted on the firmware's shell with the arranger's traits.
-inline deluge::gui::ui::ShellRootView<deluge::ui::scenes::arranger::ArrangerScene>& scene_root() {
-	static deluge::gui::ui::ShellRootView<deluge::ui::scenes::arranger::ArrangerScene> root{
-	    &deluge::ui::scenes::arranger::arranger_scene, deluge::ui::scenes::arranger::kArrangerSceneKind,
-	    deluge::gui::ui::RootViewTraits{.type = UIType::ARRANGER,
-	                                    .knobs = UIModControllableContext::SONG,
-	                                    .clip_minder = false,
-	                                    .triplets = false,
-	                                    .graphics_routine = &scene_root_graphics},
-	    &scene_root_focus};
-	return root;
+/// @brief The scene's root view: the firmware's arranger scene view (`arrangerSceneView`), hosted by the rig.
+inline deluge::gui::ui::ShellRootView<deluge::ui::scenes::arranger::ArrangerScene, ArrangerLegacyMembers>&
+scene_root() {
+	return arrangerSceneView();
 }
 
 inline RootUI& RootSide::root() const {

@@ -1218,7 +1218,7 @@ describe arranger_differential("scenes/arranger: the live ArrangerView against i
 
 	it("agrees with the scene on every case its task has ported", _ {
 		ar::Rig rig;
-		ar::SceneSide scene{rig};
+		ar::ShimSide scene{rig};
 		for (const bool playing : {false, true}) {
 			for (const LedgerCase& lc : all_cases()) {
 				if (lc.playing_only && !playing) {
@@ -1267,7 +1267,7 @@ describe arranger_differential("scenes/arranger: the live ArrangerView against i
 	it("refuses a MIDI undo while an instance is held, on legacy's view and the scene's, and takes one once let go", _ {
 		ar::Rig rig;
 		ar::LegacySide legacy{rig};
-		ar::SceneSide scene{rig};
+		ar::ShimSide scene{rig};
 		for (ar::RootSide* side : {static_cast<ar::RootSide*>(&legacy), static_cast<ar::RootSide*>(&scene)}) {
 			side->enter();
 			uint32_t at = diff::kFirstFrameMs;
@@ -1292,7 +1292,7 @@ describe arranger_differential("scenes/arranger: the live ArrangerView against i
 
 	it("lands a status pad's mute at the press, before the shell ticks, and leaves a main pad's instance to the tick", _ {
 		ar::Rig rig;
-		ar::SceneSide scene{rig};
+		ar::ShimSide scene{rig};
 		scene.enter();
 		(void)matrixDriver.padAction(kStatus, 1, 64);
 		expect(currentSong->getOutputFromIndex(1)->mutedInArrangementMode).to_be_true("muted at the press");
@@ -1308,7 +1308,7 @@ describe arranger_differential("scenes/arranger: the live ArrangerView against i
 	it("mutes, solos and arms on the same tick as legacy while the arrangement plays, frame by frame", _ {
 		ar::Rig rig;
 		ar::LegacySide legacy{rig};
-		ar::SceneSide scene{rig};
+		ar::ShimSide scene{rig};
 		const std::vector<diff::Step> steps = Steps{}
 		                                          .pad(kStatus, 1)
 		                                          .hold(ButtonId::XEnc)
@@ -1375,7 +1375,7 @@ describe arranger_differential("scenes/arranger: the live ArrangerView against i
 		});
 		ar::Rig rig;
 		ar::LegacySide legacy{rig};
-		ar::SceneSide scene{rig};
+		ar::ShimSide scene{rig};
 		const std::vector<LedgerCase> every = cases();
 		for (const std::string_view name : kTransitions) {
 			const auto found = std::ranges::find(every, name, [](const LedgerCase& lc) { return std::string_view{lc.c.name}; });
@@ -1413,7 +1413,7 @@ describe arranger_differential("scenes/arranger: the live ArrangerView against i
 
 	it("ends a held track's audition when the view is left", _ {
 		ar::Rig rig;
-		ar::SceneSide scene{rig};
+		ar::ShimSide scene{rig};
 		scene.song = ar::SongKind::ARRANGED;
 		scene.enter();
 		(void)scene.frame(diff::kFirstFrameMs);
@@ -1437,7 +1437,7 @@ describe arranger_differential("scenes/arranger: the live ArrangerView against i
 
 	it("carries a track held under the performance view into the arranger, its pad's release there ending it", _ {
 		ar::Rig rig;
-		ar::SceneSide scene{rig};
+		ar::ShimSide scene{rig};
 		scene.song = ar::SongKind::ARRANGED;
 		scene.enter();
 		uint32_t at = diff::kFirstFrameMs;
@@ -1466,6 +1466,9 @@ describe arranger_differential("scenes/arranger: the live ArrangerView against i
 		expect(static_cast<int>(getRootUI()->getUIType())).to_equal(static_cast<int>(UIType::ARRANGER));
 		expect("back: " + auditioning()).to_equal(std::string{"back: true"});
 		expect(arranger.held_track().has_value()).to_equal(true);
+		// The view's focus puts the knobs on the song under a track's audition, as main's arranger does.
+		expect(std::holds_alternative<deluge::ui::controls::SongFocus>(view.knobFocus().owner))
+		    .to_be_true("the knobs on the song under the carried hold");
 		// Back on the arranger, the hold's screen as legacy's arranger drew it for that hold: the kit's names, and its
 		// row's sidebar (status and audition pads).
 		const std::optional<std::vector<diff::Frame>> oracle = frozen("audition_1_(stopped)");
@@ -1493,7 +1496,7 @@ describe arranger_differential("scenes/arranger: the live ArrangerView against i
 
 	it("ends a track held under the performance view when another root opens from outside the view", _ {
 		ar::Rig rig;
-		ar::SceneSide scene{rig};
+		ar::ShimSide scene{rig};
 		scene.song = ar::SongKind::ARRANGED;
 		scene.enter();
 		uint32_t at = diff::kFirstFrameMs;
@@ -1523,7 +1526,7 @@ describe arranger_differential("scenes/arranger: the live ArrangerView against i
 
 	it("draws the render a UI's closing brings after a track changed under that UI", _ {
 		ar::Rig rig;
-		ar::SceneSide scene{rig};
+		ar::ShimSide scene{rig};
 		scene.song = ar::SongKind::ARRANGED;
 		scene.enter();
 		(void)scene.frame(diff::kFirstFrameMs);
@@ -1542,7 +1545,7 @@ describe arranger_differential("scenes/arranger: the live ArrangerView against i
 	it("shows a running stem export's progress as legacy's view shows it", _ {
 		ar::Rig rig;
 		ar::LegacySide legacy{rig};
-		ar::SceneSide scene{rig};
+		ar::ShimSide scene{rig};
 		std::array<std::string, 2> resting;
 		std::array<std::string, 2> exporting;
 		for (size_t i = 0; i < resting.size(); ++i) {
@@ -1571,7 +1574,7 @@ describe arranger_differential("scenes/arranger: the live ArrangerView against i
 	it("shows a running stem export's progress ahead of a held track's names, as legacy's view does", _ {
 		ar::Rig rig;
 		ar::LegacySide legacy{rig};
-		ar::SceneSide scene{rig};
+		ar::ShimSide scene{rig};
 		std::array<std::string, 2> names;
 		std::array<std::string, 2> exporting;
 		for (size_t i = 0; i < names.size(); ++i) {
@@ -1606,7 +1609,7 @@ describe arranger_differential("scenes/arranger: the live ArrangerView against i
 		namespace oled = deluge::ui::views::oled;
 		auto& scene = deluge::ui::scenes::arranger::arranger_scene();
 		ar::Rig rig;
-		ar::SceneSide side{rig};
+		ar::ShimSide side{rig};
 		side.enter();
 		const auto draw = [](auto& r, const oled::SessionMain& facts) {
 			deluge::ui::widgets::core::ScrollText name{};

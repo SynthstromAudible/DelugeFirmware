@@ -708,4 +708,8 @@ bool isShiftButtonPressed() {
 bool isShiftStuck() {
 	return fakelegacyui::shift_stuck;
 }
+bool isButtonPressed(deluge::hid::Button b) {
+	(void)b;
+	return false; // no button held: the suite drives the shell, never legacy's matrix
+}
 } // namespace Buttons

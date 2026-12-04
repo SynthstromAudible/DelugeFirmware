@@ -176,6 +176,8 @@ public:
 					deluge::ui::scenes::arranger::arranger_scene().performance_left();
 				}
 				changeRootUI(to);
+				// A carry the view's leave did not take (the root not changed) does not wait for a later leave.
+				deluge::ui::scenes::arranger::arranger_scene().carry_ended();
 			}
 			else {
 				sessionAsRoot();
