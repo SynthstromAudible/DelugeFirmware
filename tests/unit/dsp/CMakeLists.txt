@@ -15,15 +15,19 @@ include(${CMAKE_CURRENT_LIST_DIR}/dsp_specs.cmake)
 # The libraries as the tree builds them (tests/support/cmake/libs.cmake); the effects link-only, so their warning set
 # stays theirs. SOURCES: the allocator seam the synth library reaches, the frozen reference patcher and the rules model
 # the matrix specs compare against, and the metronome whose menu volume click_spec computes. The triangle
-# distribution spec (dsp/core's header alone) is the host tree's only.
+# distribution spec (dsp/core's header alone) is the host tree's only, as are the character checks against Mutable
+# Instruments' code (the reference_* specs): they render seconds of audio through both and scan their spectra, which
+# qemu would take minutes over.
 deluge_specs_driver(dsp_specs TREES host arm ubsan NEON
-  ONLY_HOST triangle_distribution_spec.cpp
+  ONLY_HOST triangle_distribution_spec.cpp reference_mi_drums_spec.cpp reference_mi_macro_spec.cpp
+            mi_physical_reference_spec.cpp analog_drums_reference_spec.cpp
   SOURCES alloc_seams.cpp reference_patcher.cpp matrix_rules_model.cpp
           ${DELUGE_REPO_ROOT}/src/deluge/processing/metronome/metronome.cpp
           ${DELUGE_DSP_SPEC_ASM}
   LIBRARIES deluge_synth $<LINK_ONLY:deluge_effects> deluge_dsp_fixed deluge_dsp_float deluge_test_dsp_closure
             etl::etl
-  INCLUDES ${DELUGE_DSP_SPEC_INCLUDES})
+  INCLUDES ${DELUGE_DSP_SPEC_INCLUDES}
+  DEFINITIONS ${DELUGE_DSP_SPEC_DEFINITIONS})
 if(TARGET dsp_specs)
   deluge_dsp_spec_flags(dsp_specs)
 endif()

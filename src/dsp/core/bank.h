@@ -51,17 +51,24 @@ struct StereoPair {};
 /// multiplies, then the sum adds), so the output is the Mono outputs' sum in that order. N = 4 StereoPair: left = lane
 /// 0 + lane 2, right = lane 1 + lane 3; N = 2: left = lane 0, right = lane 1. The mix takes N samples at a time: their
 /// N packs transpose into one pack per lane, which add as packs in lane order and store as one vector; the last n mod N
-/// samples mix one at a time.
+/// samples mix one at a time. A @ref stereo_output_kernel takes mix::Sum and renders `(in, left, right)`, each channel
+/// summed so. A generator K has no input: it renders `(out)`, each lane a copy stepped on its own and the lanes mixed
+/// as a processor's are, so one voice's partials can sit across the lanes (a harmonic bank in lanes of every fourth
+/// harmonic, say).
 template <poly_kernel K, std::size_t N, class Mix>
-requires(processor_kernel<K> && (N == 2 || N == 4))
+requires((processor_kernel<K> || generator_kernel<K>) && (N == 2 || N == 4))
 class Bank : public detail::Copies<K, N> {
+	static_assert(!has_memory<K>, "Bank does not point kernels at memory yet: Poly and Mono do");
+
 	using Base = detail::Copies<K, N>;
 	using V = Pack<f32, N>;
+	using typename Base::PackedBlock;
 	using typename Base::PackedCoefficients;
 	using typename Base::PackedState;
 
 public:
 	using Base::configure;
+	using Base::kStepsInPlace; ///< Whether a block steps the lanes' coefficients and state in place.
 	using Base::on;
 	using Base::reset;
 	using Base::set_mode;
@@ -77,21 +84,89 @@ public:
 
 	/// @brief One block into one output; the mode is dispatched once per block.
 	void render_block(fp::Signal in, fp::Buffer out)
-	requires(!std::same_as<Mix, mix::StereoPair>)
+	requires(processor_kernel<K> && !std::same_as<Mix, mix::StereoPair> && !stereo_output_kernel<K>)
 	{
 		assert(out.size() == in.size());
 		kernel_ops::dispatch_mode<K>(this->coefficients(), [&]<auto M> { run<M>(in, out.data(), nullptr); });
 	}
 
+	/// @brief One block of a generator K into one output; the mode is dispatched once per block.
+	void render_block(fp::Buffer out)
+	requires(generator_kernel<K> && !std::same_as<Mix, mix::StereoPair> && !stereo_output_kernel<K>)
+	{
+		kernel_ops::dispatch_mode<K>(this->coefficients(), [&]<auto M> { run_generator<M>(out); });
+	}
 	/// @brief One block into left and right; the mode is dispatched once per block.
 	void render_block(fp::Signal in, fp::Buffer left, fp::Buffer right)
-	requires std::same_as<Mix, mix::StereoPair>
+	requires processor_kernel<K> && std::same_as<Mix, mix::StereoPair> && (!stereo_output_kernel<K>)
 	{
 		assert(left.size() == in.size() && right.size() == in.size());
 		kernel_ops::dispatch_mode<K>(this->coefficients(), [&]<auto M> { run<M>(in, left.data(), right.data()); });
 	}
 
+	/// @brief One block of a stereo-output K into left and right: each channel the lanes' outputs summed in lane order,
+	/// as mix::Sum sums one output; the mode is dispatched once per block.
+	void render_block(fp::Signal in, fp::Buffer left, fp::Buffer right)
+	requires processor_kernel<K> && std::same_as<Mix, mix::Sum> && stereo_output_kernel<K>
+	{
+		assert(left.size() == in.size() && right.size() == in.size());
+		kernel_ops::dispatch_mode<K>(this->coefficients(),
+		                             [&]<auto M> { run_stereo<M>(in, left.data(), right.data()); });
+	}
+
 private:
+	/// @brief One block of @p n samples, as spans: `body(c, s, block, i, end)` steps samples @p i to `end`, advancing
+	/// @p i. A kernel with runs (@ref runs_kernel) is split at the least run of its lanes, as Poly splits it: the
+	/// hooks work on the member state, each run's loop on a copy of what its step touches. Any other K takes one span,
+	/// through with_block.
+	template <class Body>
+	[[gnu::always_inline]] void with_spans(std::size_t n, Body body) {
+		if constexpr (runs_kernel<K>) {
+			const PackedCoefficients c = this->coefficients();
+			PackedState& kept = this->kept_state();
+			const PackedBlock block = kernel_ops::prepare_block<K>(c, kept, n);
+			std::size_t i = 0;
+			while (i < n) {
+				const std::size_t m = kernel_ops::run_length<K>(c, kept, n - i);
+				kernel_ops::prepare_run<K>(c, kept, m);
+				PackedState looped = detail::looped(kept);
+				body(c, looped, block, i, i + m);
+				detail::copy_stepped(kept, looped);
+			}
+		}
+		else {
+			this->with_block(n, [&](const PackedCoefficients& c, PackedState& s, const PackedBlock& block) {
+				std::size_t i = 0;
+				body(c, s, block, i, n);
+			});
+		}
+	}
+
+	/// A stereo-output K's block: each channel's N samples transposed and summed as @ref mix_frames sums one output.
+	template <auto M>
+	void run_stereo(fp::Signal in, f32* left, f32* right) {
+		const V unit{1.f};
+		with_spans(in.size(), [&](const PackedCoefficients& c, PackedState& s, const PackedBlock& block, std::size_t& i,
+		                          std::size_t end) {
+			for (; i + N <= end; i += N) {
+				Frames l;
+				Frames r;
+				for (std::size_t t = 0; t < N; ++t) {
+					const StereoOf<V> y = kernel_ops::step_at<K, M>(c, block, s, V{in[i + t]});
+					l[t] = y.left;
+					r[t] = y.right;
+				}
+				mix_frames(l, unit, left, nullptr, i);
+				mix_frames(r, unit, right, nullptr, i);
+			}
+			for (; i < end; ++i) {
+				const StereoOf<V> y = kernel_ops::step_at<K, M>(c, block, s, V{in[i]});
+				mix_one(y.left, unit, left, nullptr, i);
+				mix_one(y.right, unit, right, nullptr, i);
+			}
+		});
+	}
+
 	/// N samples' outputs: element t is every lane's output for the t-th of them.
 	using Frames = std::array<V, N>;
 
@@ -99,46 +174,40 @@ private:
 	/// last n mod N one at a time.
 	template <auto M>
 	void run(fp::Signal in, f32* first, f32* second) {
-		const PackedCoefficients c = this->coefficients();
 		const V gains = gains_;
-		std::size_t i = 0;
-		if constexpr (runs_kernel<K>) {
-			// As Poly: the hooks work on the member state, the loop on a copy of what its step touches
-			PackedState& kept = this->kept_state();
-			const kernel_block_t<K> block = kernel_ops::prepare_block<K>(this->coefficients(), kept, in.size());
-			while (i < in.size()) {
-				const std::size_t m = kernel_ops::run_length<K>(this->coefficients(), kept, in.size() - i);
-				kernel_ops::prepare_run<K>(this->coefficients(), kept, m);
-				PackedState looped = detail::looped(kept);
-				run_to<M>(i + m, c, block, looped, gains, in, first, second, i);
-				detail::copy_stepped(kept, looped);
+		with_spans(in.size(), [&](const PackedCoefficients& c, PackedState& s, const PackedBlock& block, std::size_t& i,
+		                          std::size_t end) {
+			for (; i + N <= end; i += N) {
+				Frames y;
+				for (std::size_t t = 0; t < N; ++t) {
+					y[t] = kernel_ops::step_at<K, M>(c, block, s, V{in[i + t]});
+				}
+				mix_frames(y, gains, first, second, i);
 			}
-		}
-		else {
-			PackedState s = this->packed_state();
-			const kernel_block_t<K> block = kernel_ops::prepare_block<K>(c, s, in.size());
-			run_to<M>(in.size(), c, block, s, gains, in, first, second, i);
-			this->set_packed_state(s);
-		}
+			for (; i < end; ++i) {
+				mix_one(kernel_ops::step_at<K, M>(c, block, s, V{in[i]}), gains, first, second, i);
+			}
+		});
 	}
 
-	/// Samples @p i to @p end: N at a time, the rest one at a time.
+	/// A generator K's block into @p out: N samples at a time, the last n mod N one at a time, mixed as @ref run mixes.
 	template <auto M>
-	[[gnu::always_inline]] static void run_to(std::size_t end, const PackedCoefficients& c,
-	                                          const kernel_block_t<K>& block, PackedState& s, V gains, fp::Signal in,
-	                                          f32* first, f32* second, std::size_t& i) {
-		for (; i + N <= end; i += N) {
-			Frames y;
-			for (std::size_t t = 0; t < N; ++t) {
-				y[t] = kernel_ops::step_at<K, M>(c, block, s, V{in[i + t]});
+	void run_generator(fp::Buffer out) {
+		const V gains = gains_;
+		with_spans(out.size(), [&](const PackedCoefficients& c, PackedState& s, const PackedBlock& block,
+		                           std::size_t& i, std::size_t end) {
+			for (; i + N <= end; i += N) {
+				Frames y;
+				for (std::size_t t = 0; t < N; ++t) {
+					y[t] = kernel_ops::step_at<K, M>(c, block, s);
+				}
+				mix_frames(y, gains, out.data(), nullptr, i);
 			}
-			mix_frames(y, gains, first, second, i);
-		}
-		for (; i < end; ++i) {
-			mix_one(kernel_ops::step_at<K, M>(c, block, s, V{in[i]}), gains, first, second, i);
-		}
+			for (; i < end; ++i) {
+				mix_one(kernel_ops::step_at<K, M>(c, block, s), gains, out.data(), nullptr, i);
+			}
+		});
 	}
-
 	/// Mixes the outputs @p y of samples @p i … i + N − 1 into @p first (and @p second): the N packs transpose into
 	/// one per lane, which add as packs in lane order.
 	[[gnu::always_inline]] static void mix_frames(Frames y, V gains, f32* first, f32* second, std::size_t i) {

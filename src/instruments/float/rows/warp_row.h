@@ -1,0 +1,112 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+#pragma once
+
+#include "instruments/float/engine_row.h"
+#include "plugin/instrument.h"
+#include "serialization/value.h"
+#include "synth/pool/blep_voice.h"
+#include "synth/pool/warp_voice.h"
+
+#include <cstdint>
+#include <span>
+#include <string_view>
+#include <tuple>
+
+/// @file
+/// @brief The warp engine as a float engine row: the warp source, an SVF and an envelope amplifier (the program the
+/// instrument hands it: ENV 1's, or a gate).
+namespace deluge::instruments::fp {
+
+/// @brief The warp row's params, by id.
+enum class WarpParam : uint32_t {
+	OSC1_LEVEL,     ///< Osc 1 in the mix, 0 to 1.
+	OSC2_LEVEL,     ///< Osc 2 in the mix, 0 to 1.
+	NOISE_LEVEL,    ///< Noise in the mix, 0 to 1.
+	OSC2_TRANSPOSE, ///< Osc 2's pitch over osc 1's, semitones, −48 to 48.
+	SLOT1A_DEPTH,   ///< Osc 1 slot A's depth, 0 to 1.
+	SLOT1B_DEPTH,   ///< Osc 1 slot B's depth, 0 to 1.
+	SLOT2A_DEPTH,   ///< Osc 2 slot A's depth, 0 to 1.
+	SLOT2B_DEPTH,   ///< Osc 2 slot B's depth, 0 to 1.
+	SLOT1A_WET,     ///< Osc 1 slot A's dry/wet, 0 to 1.
+	SLOT1B_WET,     ///< Osc 1 slot B's dry/wet, 0 to 1.
+	SLOT2A_WET,     ///< Osc 2 slot A's dry/wet, 0 to 1.
+	SLOT2B_WET,     ///< Osc 2 slot B's dry/wet, 0 to 1.
+	CUTOFF,         ///< The SVF's cutoff, Hz, 20 to 20000.
+	RESONANCE,      ///< The SVF's Q, 0.5 to 40.
+};
+inline constexpr uint32_t kWarpParamCount = static_cast<uint32_t>(WarpParam::RESONANCE) + 1;
+
+namespace detail {
+/// @brief The warp controls of each lane of V from the row's @p values (by id, a lane per part) and each lane's note
+/// in @p parts: the pitch per lane by std::exp2, exactly, the rest as V.
+template <class V>
+[[nodiscard]] synth::fp::WarpPartControlsT<V> warp_controls(std::span<const V> values,
+                                                            std::span<const PartInput, dsp::fp::kLanesOf<V>> parts,
+                                                            const RowContext& context);
+} // namespace detail
+
+/// @brief The warp engine row.
+struct WarpRow {
+	static constexpr std::string_view kName = "warp"; ///< The engine's name in files.
+	using Sound = synth::fp::WarpSound;
+	using Chain = synth::fp::WarpVoiceChain;
+	using Shared = std::tuple<synth::fp::WarpStage::Shared, synth::fp::SvfStage::Shared, synth::fp::AmpStage::Shared>;
+	using Settings = std::tuple<synth::fp::NoSettings, synth::fp::NoSettings, synth::fp::AmpStage::SettingsT>;
+	template <class V>
+	using BlocksT =
+	    std::tuple<synth::fp::WarpStage::BlockT<V>, synth::fp::SvfStage::BlockT<V>, synth::fp::AmpStage::BlockT<V>>;
+	using Blocks = BlocksT<dsp::f32>;
+
+	/// @brief Builds the saw and triangle bands the warp oscillator reads (once; off the audio tier).
+	static void prepare();
+	/// @return The row's params, ids 0 to kWarpParamCount − 1.
+	[[nodiscard]] static std::span<const plugin::FloatParam> params();
+	/// @return The pool's Shared for @p sound: its code paths.
+	[[nodiscard]] static Shared shared_for(const Sound& sound, std::span<const float> values,
+	                                       const RowContext& context);
+	/// @return The pool's settings: @p amp, the amp envelope's program.
+	[[nodiscard]] static Settings settings_for(const dsp::fp::Program& amp, const RowContext& context);
+	/// @return The bank costs a pool for @p sound books.
+	[[nodiscard]] static synth::fp::CostTable costs_for(const Sound& sound);
+	/// @brief A bank's block controls, lane l from the row's @p values (by id, as V) and the note of `parts[l]`: once
+	/// per bank, the coefficients over its lanes. V is f32 (one part), Pack<f32, 2> or Pack<f32, 4>.
+	template <class V>
+	static void controls(const Shared& shared, std::span<const V> values,
+	                     std::span<const PartInput, dsp::fp::kLanesOf<V>> parts, const RowContext& context,
+	                     BlocksT<V>& blocks);
+	/// @return @p sound as the state's value: each oscillator's shape, slots and SUPER count, and the noise.
+	[[nodiscard]] static serialization::Value encode_sound(const Sound& sound);
+	/// @brief Reads @p value into @p sound, keeping what it lacks. @return false on a value it cannot read.
+	static bool decode_sound(const serialization::Value& value, Sound& sound);
+	/// @return Whether oscillator @p k of @p sound reads a user wavetable.
+	[[nodiscard]] static bool reads_table(const Sound& sound, std::size_t k) {
+		const auto shape = sound.osc[k].shape;
+		return shape == dsp::fp::warp::Shape::WAVETABLE || shape == dsp::fp::warp::Shape::WAVETABLE_2D;
+	}
+	/// @brief Gives oscillator @p k of @p sound its table's view (a `const dsp::fp::wavetable::View*`), or none.
+	static void set_table(Sound& sound, std::size_t k, const void* view) {
+		sound.osc[k].table = static_cast<const dsp::fp::wavetable::View*>(view);
+	}
+	/// @return Whether a change to @p id rebuilds Shared: none of the row's params is a code path.
+	[[nodiscard]] static bool shared_param(plugin::ParamId /*id*/) { return false; }
+};
+
+static_assert(float_engine_row<WarpRow>);
+
+} // namespace deluge::instruments::fp

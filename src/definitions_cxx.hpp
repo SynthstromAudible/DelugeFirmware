@@ -779,6 +779,8 @@ constexpr auto kNumSequenceDirections = util::to_underlying(SequenceDirection::O
 enum class AudioFileType {
 	SAMPLE,
 	WAVETABLE,
+	FLOAT_WAVETABLE,    ///< a float wavetable of the plain kind (storage/wave_table/float_wave_table.h)
+	FLOAT_WAVETABLE_2D, ///< a float wavetable of the rotating kind, for the 2D shape
 };
 
 // The smallest band's cycle: 8 samples, the smallest inverse transform the band builder runs (fft::kMinMagnitude).

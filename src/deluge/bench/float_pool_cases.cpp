@@ -1,0 +1,409 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/// @file
+/// @brief The float_pool list's cases: the BLEP voice through fp::VoicePool, held at one shape or churning between
+/// two. One pool, a static, serves every case.
+
+#include "bench/cases.h"
+
+#include "board_config.h" // PLACE_SDRAM_BSS
+#include "dsp/float/wavetable/table.h"
+
+#include "dsp/float/osc/saw_bands.h"
+#include "dsp/float/osc/tri_bands.h"
+#include "memory/heaps.h"
+
+#include <array>
+#include <cassert>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <tuple>
+
+namespace deluge::bench {
+
+namespace {
+
+/// @brief Samples rendered at setup to bring the held parts into sustain: the program's stages end well within.
+constexpr std::size_t kSustainSamples = 8192;
+
+/// @brief The pool every case sets up afresh.
+std::optional<FloatPool> float_pool_storage;
+
+/// @brief A part's block values: FloatBlepVoiceSettings' lane (note − 60).
+void pool_controls(const FloatPool::Part& part, FloatPool::Blocks& blocks) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+	const dsp::f32 t = part.on.note - 60.f;
+	synth::fp::write_blocks(
+	    {.frequency = 0.0041f + (0.0137f * t), .cutoff = 0.03f + (0.05f * t), .q = 0.8f + t, .gain = 0.3f + (0.2f * t)},
+	    blocks);
+}
+
+/// @brief The pool, made afresh for blocks of @p n with @p parts parts noted on and rendered into sustain.
+FloatPool& fresh_pool(std::size_t n, std::size_t parts) {
+	FloatPool& pool = float_pool_storage.emplace();
+	const synth::fp::BlepVoiceSound sound{.envelope = {.program = float_voice_program(0)}};
+	pool.set_shared(synth::fp::shared_for(sound));
+	pool.set_settings(synth::fp::settings_for(sound));
+	pool.set_fade_samples(static_cast<dsp::f32>(n));
+	for (std::size_t p = 0; p < parts; ++p) {
+		std::ignore = pool.note_on({.note = 60.f + static_cast<dsp::f32>(p)}, static_cast<uint32_t>(p + 1));
+	}
+	[[maybe_unused]] const auto flush = FloatBenchFlush::scope();
+	for (std::size_t done = 0; done < kSustainSamples; done += n) {
+		pool.render(n, pool_controls);
+	}
+	return pool;
+}
+
+} // namespace
+
+template <std::size_t kParts>
+void FloatPoolCase<kParts>::setup(std::size_t n) {
+	flush_.enable();
+	std::ignore = fresh_pool(n, kParts);
+}
+
+template <std::size_t kParts>
+void FloatPoolCase<kParts>::block(std::size_t n) {
+	[[maybe_unused]] const auto flush = flush_.scope();
+	float_pool_storage->render(n, pool_controls);
+}
+
+template class FloatPoolCase<1>;
+template class FloatPoolCase<2>;
+template class FloatPoolCase<3>;
+template class FloatPoolCase<4>;
+template class FloatPoolCase<5>;
+template class FloatPoolCase<8>;
+
+void FloatPoolChurnCase::setup(std::size_t n) {
+	flush_.enable();
+	std::ignore = fresh_pool(n, 2);
+	block_ = 0;
+	order_ = 2;
+	third_ = 0;
+}
+
+void FloatPoolChurnCase::block(std::size_t n) {
+	[[maybe_unused]] const auto flush = flush_.scope();
+	FloatPool& pool = *float_pool_storage;
+	switch (block_ % 3) {
+	case 0:
+		third_ = pool.note_on({.note = 62.f}, ++order_);
+		break;
+	case 1:
+		pool.release(third_);
+		pool.cull(1); // the released part goes first
+		break;
+	default:
+		break;
+	}
+	++block_;
+	pool.render(n, pool_controls);
+}
+
+namespace {
+
+/// @brief A pool made in the app's on-chip heap, as a host makes one, not in static storage: a warp pool with its fade
+/// slots and crossfade scratch is more than the float_instrument image's on-chip RAM has room for beside the
+/// instrument.
+template <class P>
+class HeapPool {
+public:
+	HeapPool() = default;
+	HeapPool(const HeapPool&) = delete;
+	HeapPool& operator=(const HeapPool&) = delete;
+	HeapPool(HeapPool&&) = delete;
+	HeapPool& operator=(HeapPool&&) = delete;
+	~HeapPool() { reset(); }
+	/// @brief A fresh pool, the last one freed.
+	P& emplace() {
+		reset();
+		void* memory = memory::alloc_fast(sizeof(P), alignof(P));
+		assert(memory != nullptr && "the bench image's heap holds the pool");
+		pool_ = std::construct_at(static_cast<P*>(memory));
+		return *pool_;
+	}
+	P& operator*() const { return *pool_; }
+	P* operator->() const { return pool_; }
+
+private:
+	void reset() {
+		if (pool_ != nullptr) {
+			std::destroy_at(pool_);
+			memory::dealloc(pool_);
+			pool_ = nullptr;
+		}
+	}
+	P* pool_ = nullptr;
+};
+
+/// @brief The warp pool every warp case sets up afresh.
+HeapPool<FloatWarpPool> float_warp_pool_storage;
+
+namespace wt = dsp::fp::wavetable;
+
+/// The wavetable cases' table, in SDRAM as a loaded table's bands are: room for 256 frames (about 4.8 MiB).
+alignas(16) PLACE_SDRAM_BSS std::array<int16_t, wt::table_samples(256)> pool_table_samples;
+
+/// @brief A @p frames-frame table in the built layout, its samples a hash of (frame, band, index), each band's gain
+/// 2^-15: the read costs what a built table's does (the loop's work and its memory traffic depend on the layout, not
+/// the values), without linking the table builder, which this list's image has no room for. Written again only when
+/// @p frames changes.
+[[nodiscard]] const wt::View* pool_table(uint32_t frames) {
+	static wt::View view{};
+	if (view.frames == frames) {
+		return &view;
+	}
+	for (std::size_t b = 0; b < dsp::fp::kSawBands; ++b) {
+		int16_t* band = pool_table_samples.data() + wt::band_offset(frames, b);
+		for (uint32_t j = 0; j < wt::stored_frames(frames); ++j) {
+			int16_t* row = band + (j * wt::row_samples(b));
+			for (std::size_t n = 0; n < dsp::fp::band_size(b); ++n) {
+				uint32_t h = (j * 0x85EBCA77U) ^ (static_cast<uint32_t>(b) * 0x27D4EB2FU)
+				             ^ (static_cast<uint32_t>(n) * 0xC2B2AE3DU);
+				h ^= h >> 16;
+				h *= 0x85EBCA6BU;
+				h ^= h >> 13;
+				row[n] = static_cast<int16_t>(h >> 16);
+			}
+			row[dsp::fp::band_size(b)] = row[0];
+		}
+		view.gain[b] = 0x1p-15f;
+	}
+	view.samples = pool_table_samples.data();
+	view.frames = frames;
+	return &view;
+}
+
+/// @brief The warp cases' sounds (WarpPoolSound): osc 2 a triangle in each.
+[[nodiscard]] synth::fp::WarpSound warp_sound(WarpPoolSound sound, bool dire) {
+	using dsp::fp::warp::Mode;
+	using dsp::fp::warp::Shape;
+	using synth::fp::WarpSlotSound;
+	synth::fp::WarpSound s;
+	switch (sound) {
+	case WarpPoolSound::PLAIN:
+		s.osc[0] = {.shape = dsp::fp::warp::Shape::SAW,
+		            .slots = {WarpSlotSound{.mode = Mode::FM_PHASE}, WarpSlotSound{.mode = Mode::FOLD}}};
+		break;
+	case WarpPoolSound::PLAIN_NO_FOLD:
+		s.osc[0] = {.shape = dsp::fp::warp::Shape::SAW,
+		            .slots = {WarpSlotSound{.mode = Mode::FM_PHASE}, WarpSlotSound{}}};
+		break;
+	case WarpPoolSound::SUPER:
+		s.osc[0] = {.shape = dsp::fp::warp::Shape::SAW, .slots = {WarpSlotSound{.mode = Mode::SUPER}, WarpSlotSound{}}};
+		break;
+	case WarpPoolSound::SUPER_PM:
+		s.osc[0] = {.shape = dsp::fp::warp::Shape::SAW,
+		            .slots = {WarpSlotSound{.mode = Mode::SUPER}, WarpSlotSound{.mode = Mode::FM_PHASE}}};
+		break;
+	case WarpPoolSound::WT:
+		s.osc[0] = {.shape = Shape::WAVETABLE,
+		            .slots = {WarpSlotSound{.mode = Mode::FM_LINEAR}, WarpSlotSound{.mode = Mode::SCAN}},
+		            .table = pool_table(64)};
+		break;
+	case WarpPoolSound::WT2D:
+		s.osc[0] = {.shape = Shape::WAVETABLE_2D,
+		            .slots = {WarpSlotSound{.mode = Mode::FM_LINEAR}, WarpSlotSound{.mode = Mode::SCAN}},
+		            .table = pool_table(256)};
+		break;
+	case WarpPoolSound::WT_SUPER:
+		s.osc[0] = {.shape = Shape::WAVETABLE_2D,
+		            .slots = {WarpSlotSound{.mode = Mode::SUPER}, WarpSlotSound{}},
+		            .table = pool_table(256)};
+		break;
+	case WarpPoolSound::WT_SUPER_WARPED:
+		s.osc[0] = {.shape = Shape::WAVETABLE_2D,
+		            .slots = {WarpSlotSound{.mode = Mode::SUPER}, WarpSlotSound{.mode = Mode::FM_LINEAR}},
+		            .table = pool_table(256)};
+		break;
+	}
+	s.osc[1] = {.shape = dsp::fp::warp::Shape::TRIANGLE};
+	s.dire = dire;
+	return s;
+}
+
+/// @brief The warp source's Shared for the case being set up, which the controls read.
+synth::fp::WarpStage::Shared warp_shared{};
+/// @brief The case's slot wets: FM linear's dry blend at 0.5 in the wavetable cases (SUPER's slot kept at 1), else 1.
+std::array<dsp::f32, 2> warp_wets{1.f, 1.f};
+
+void warp_pool_controls(const FloatWarpPool::Part& part, FloatWarpPool::Blocks& blocks) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+	const dsp::f32 t = part.on.note - 60.f;
+	const dsp::f32 f = 0.0041f + (0.0137f * t);
+	synth::fp::WarpPartControls c;
+	// Position and angle read only on a wavetable shape (the WT cases' 0.5 and 45°).
+	c.osc = {dsp::fp::warp::OscSettings{.frequency = f, .position = 0.5f, .angle = 45.f},
+	         dsp::fp::warp::OscSettings{.frequency = f * 0.5f}};
+	c.slots[0] = {dsp::fp::warp::SlotSettings{.depth = 0.6f, .wet = warp_wets[0]},
+	              dsp::fp::warp::SlotSettings{.depth = 0.3f, .wet = warp_wets[1]}};
+	c.level1 = 0.6f;
+	c.level2 = 0.4f;
+	std::get<0>(blocks) = synth::fp::WarpStage::block(warp_shared, c);
+	std::get<1>(blocks) = synth::fp::SvfStage::block({.cutoff = 0.03f + (0.05f * t), .q = 0.8f + t});
+	std::get<2>(blocks).gain = 0.3f + (0.2f * t);
+}
+
+} // namespace
+
+template <std::size_t kParts, bool kDire, WarpPoolSound kSound>
+void FloatWarpPoolCase<kParts, kDire, kSound>::setup(std::size_t n) {
+	flush_.enable();
+	dsp::fp::build_saw_bands();
+	dsp::fp::build_tri_bands();
+	warp_shared = synth::fp::warp_shared_for(warp_sound(kSound, kDire));
+	const bool blend = kSound == WarpPoolSound::WT || kSound == WarpPoolSound::WT2D;
+	warp_wets = {blend ? 0.5f : 1.f, blend || kSound == WarpPoolSound::WT_SUPER_WARPED ? 0.5f : 1.f};
+	FloatWarpPool& pool = float_warp_pool_storage.emplace();
+	pool.set_shared({warp_shared, synth::fp::SvfStage::Shared{}, synth::fp::AmpStage::Shared{}});
+	pool.set_settings({synth::fp::NoSettings{}, synth::fp::NoSettings{},
+	                   synth::fp::AmpStage::SettingsT{
+	                       .program = dsp::fp::Envelope::coefficients({.program = float_voice_program(0)})}});
+	pool.set_fade_samples(static_cast<dsp::f32>(n));
+	for (std::size_t p = 0; p < kParts; ++p) {
+		std::ignore = pool.note_on({.note = 60.f + static_cast<dsp::f32>(p)}, static_cast<uint32_t>(p + 1));
+	}
+	[[maybe_unused]] const auto flush = FloatBenchFlush::scope();
+	for (std::size_t done = 0; done < kSustainSamples; done += n) {
+		pool.render(n, warp_pool_controls);
+	}
+}
+
+template <std::size_t kParts, bool kDire, WarpPoolSound kSound>
+void FloatWarpPoolCase<kParts, kDire, kSound>::block(std::size_t n) {
+	[[maybe_unused]] const auto flush = flush_.scope();
+	float_warp_pool_storage->render(n, warp_pool_controls);
+}
+
+template <std::size_t kParts>
+void FloatWarpEntryCase<kParts>::setup(std::size_t n) {
+	flush_.enable();
+	dsp::fp::build_saw_bands();
+	dsp::fp::build_tri_bands();
+	warp_shared = synth::fp::warp_shared_for(warp_sound(WarpPoolSound::PLAIN, false));
+	warp_wets = {1.f, 1.f};
+	FloatWarpPool& pool = float_warp_pool_storage.emplace();
+	pool.set_shared({warp_shared, synth::fp::SvfStage::Shared{}, synth::fp::AmpStage::Shared{}});
+	pool.set_settings({synth::fp::NoSettings{}, synth::fp::NoSettings{},
+	                   synth::fp::AmpStage::SettingsT{
+	                       .program = dsp::fp::Envelope::coefficients({.program = float_voice_program(0)})}});
+	pool.set_fade_samples(static_cast<dsp::f32>(n));
+	voices_ = {};
+	order_ = 0;
+	[[maybe_unused]] const auto flush = FloatBenchFlush::scope();
+	for (int b = 0; b < 4; ++b) {
+		block(n);
+	}
+}
+
+template <std::size_t kParts>
+void FloatWarpEntryCase<kParts>::block(std::size_t n) {
+	[[maybe_unused]] const auto flush = flush_.scope();
+	FloatWarpPool& pool = *float_warp_pool_storage;
+	const auto offset = static_cast<uint32_t>(std::min<std::size_t>(37, n - 1));
+	for (std::size_t p = 0; p < kParts; ++p) {
+		if (voices_[p] != 0) {
+			pool.fade(voices_[p]);
+		}
+		voices_[p] = pool.note_on({.note = 60.f + static_cast<dsp::f32>(p), .offset = offset}, ++order_);
+	}
+	pool.render(n, warp_pool_controls);
+}
+
+template class FloatWarpEntryCase<1>;
+template class FloatWarpEntryCase<2>;
+
+namespace {
+/// @brief The PLAIN sound, or PLAIN_NO_FOLD.
+[[nodiscard]] FloatWarpPool::Shared plain_shared(bool folded) {
+	const synth::fp::WarpSound sound = warp_sound(folded ? WarpPoolSound::PLAIN : WarpPoolSound::PLAIN_NO_FOLD, false);
+	return {synth::fp::warp_shared_for(sound), synth::fp::SvfStage::Shared{}, synth::fp::AmpStage::Shared{}};
+}
+} // namespace
+
+template <std::size_t kParts>
+void FloatWarpCrossfadeCase<kParts>::setup(std::size_t n) {
+	flush_.enable();
+	dsp::fp::build_saw_bands();
+	dsp::fp::build_tri_bands();
+	folded_ = true;
+	blocks_ = 0;
+	const FloatWarpPool::Shared shared = plain_shared(folded_);
+	warp_shared = std::get<0>(shared);
+	warp_wets = {1.f, 1.f};
+	FloatWarpPool& pool = float_warp_pool_storage.emplace();
+	pool.set_shared(shared);
+	pool.set_settings({synth::fp::NoSettings{}, synth::fp::NoSettings{},
+	                   synth::fp::AmpStage::SettingsT{
+	                       .program = dsp::fp::Envelope::coefficients({.program = float_voice_program(0)})}});
+	pool.set_fade_samples(static_cast<dsp::f32>(n));
+	for (std::size_t p = 0; p < kParts; ++p) {
+		std::ignore = pool.note_on({.note = 60.f + static_cast<dsp::f32>(p)}, static_cast<uint32_t>(p + 1));
+	}
+	[[maybe_unused]] const auto flush = FloatBenchFlush::scope();
+	for (std::size_t done = 0; done < kSustainSamples; done += n) {
+		pool.render(n, warp_pool_controls);
+	}
+}
+
+template <std::size_t kParts>
+void FloatWarpCrossfadeCase<kParts>::block(std::size_t n) {
+	[[maybe_unused]] const auto flush = flush_.scope();
+	FloatWarpPool& pool = *float_warp_pool_storage;
+	if (++blocks_ % 8 == 0) {
+		folded_ = !folded_;
+		const FloatWarpPool::Shared shared = plain_shared(folded_);
+		warp_shared = std::get<0>(shared);
+		pool.set_shared(shared);
+	}
+	pool.render(n, warp_pool_controls);
+}
+
+template class FloatWarpCrossfadeCase<1>;
+template class FloatWarpCrossfadeCase<4>;
+
+template class FloatWarpPoolCase<1>;
+template class FloatWarpPoolCase<2>;
+template class FloatWarpPoolCase<4>;
+template class FloatWarpPoolCase<4, true>;
+template class FloatWarpPoolCase<1, false, WarpPoolSound::PLAIN_NO_FOLD>;
+template class FloatWarpPoolCase<4, false, WarpPoolSound::PLAIN_NO_FOLD>;
+template class FloatWarpPoolCase<1, false, WarpPoolSound::SUPER>;
+template class FloatWarpPoolCase<2, false, WarpPoolSound::SUPER>;
+template class FloatWarpPoolCase<4, false, WarpPoolSound::SUPER>;
+template class FloatWarpPoolCase<1, false, WarpPoolSound::SUPER_PM>;
+template class FloatWarpPoolCase<2, false, WarpPoolSound::SUPER_PM>;
+template class FloatWarpPoolCase<4, false, WarpPoolSound::SUPER_PM>;
+template class FloatWarpPoolCase<1, false, WarpPoolSound::WT>;
+template class FloatWarpPoolCase<2, false, WarpPoolSound::WT>;
+template class FloatWarpPoolCase<4, false, WarpPoolSound::WT>;
+template class FloatWarpPoolCase<1, false, WarpPoolSound::WT2D>;
+template class FloatWarpPoolCase<2, false, WarpPoolSound::WT2D>;
+template class FloatWarpPoolCase<4, false, WarpPoolSound::WT2D>;
+template class FloatWarpPoolCase<1, false, WarpPoolSound::WT_SUPER>;
+template class FloatWarpPoolCase<2, false, WarpPoolSound::WT_SUPER>;
+template class FloatWarpPoolCase<4, false, WarpPoolSound::WT_SUPER>;
+template class FloatWarpPoolCase<1, false, WarpPoolSound::WT_SUPER_WARPED>;
+template class FloatWarpPoolCase<2, false, WarpPoolSound::WT_SUPER_WARPED>;
+template class FloatWarpPoolCase<4, false, WarpPoolSound::WT_SUPER_WARPED>;
+
+} // namespace deluge::bench

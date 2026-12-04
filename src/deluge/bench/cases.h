@@ -26,6 +26,10 @@
 ///
 /// **Rates.** Phase increments are UQ0.32 cycles per sample at 44.1 kHz: `frequency · 2^32 / 44100`.
 
+#include "bench/analog_drum_cases.h"
+#include "bench/layered_drum_cases.h"
+#include "bench/macro_cases.h"
+#include "bench/physical_cases.h"
 #include "bench/reference_impulse_response.h"
 #include "bench/runner.h"
 #include "dsp/core/bank.h"
@@ -66,6 +70,8 @@
 #include "dsp/fixed/wavetable/wave_table_data.h"
 #include "dsp/fixed/wavetable/wavetable_oscillator.h"
 #include "dsp/float/envelope/envelope.h"
+#include "dsp/float/filter/allpass_halfband.h"
+#include "dsp/float/filter/halfband.h"
 #include "dsp/float/filter/ladder.h"
 #include "dsp/float/filter/one_pole.h"
 #include "dsp/float/filter/smoother.h"
@@ -75,6 +81,12 @@
 #include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/osc/table_oscillator.h"
 #include "dsp/float/vca/vca.h"
+#include "dsp/float/warp/warp_osc.h"
+#include "dsp/float/wavetable/table.h"
+#include "synth/pool/blep_voice.h"
+#include "synth/pool/owned_pool.h"
+#include "synth/pool/voice_pool.h"
+#include "synth/pool/warp_voice.h"
 
 #include <algorithm>
 #include <argon.hpp>
@@ -86,6 +98,7 @@
 #include <numbers>
 #include <optional>
 #include <span>
+#include <type_traits>
 
 namespace deluge::bench {
 
@@ -2453,250 +2466,260 @@ private:
 	std::size_t block_ = 0;
 };
 
-/// @brief Every case, by name.
-struct CaseSet {
-	CalibrationLoop calibration_loop;                             ///< `calibration_loop`
-	AmplitudeCase amplitude;                                      ///< `amplitude`
-	CrudeAmplitudeCase crude_amplitude;                           ///< `crude_amplitude`
-	PulseCase pulse;                                              ///< `pulse`
-	BandLimitedTableCase band_limited_table;                      ///< `band_limited_table`
-	CrudeSawCase crude_saw;                                       ///< `crude_saw`
-	CrudeSquareCase crude_square;                                 ///< `crude_square`
-	CrudeTriangleCase crude_triangle;                             ///< `crude_triangle`
-	SyncedPulseCase synced_pulse;                                 ///< `synced_pulse`
-	WavetableCase wavetable;                                      ///< `wavetable`
-	MonoGainCase mono_gain;                                       ///< `mono_gain`
-	MonoVecGainCase mono_vec_gain;                                ///< `mono_vec_gain`
-	StereoGainCase stereo_gain;                                   ///< `stereo_gain`
-	DuckEnvelopeCase duck_envelope;                               ///< `duck_envelope`
-	ShiftTrackerCase shift_tracker;                               ///< `shift_tracker`
-	OnePoleLowPassCase one_pole_lp;                               ///< `one_pole_lp`
-	OnePoleAllPassCase one_pole_ap;                               ///< `one_pole_ap`
-	AntialiasedTanhCase antialiased_tanh;                         ///< `antialiased_tanh`
-	Tanh3Case tanh3;                                              ///< `tanh3`
-	DryWetBlendCase dry_wet_blend;                                ///< `dry_wet_blend`
-	ReleaseRateCase release_rate;                                 ///< `release_rate`
-	SupersawCase supersaw;                                        ///< `supersaw`
-	SampleInterpolateCase sample_interpolate;                     ///< `sample_interpolate`
-	OnePoleX2Case one_pole_x2;                                    ///< `one_pole_x2`
-	OnePoleX4Case one_pole_x4;                                    ///< `one_pole_x4`
-	ShiftTrackerX4Case shift_tracker_x4;                          ///< `shift_tracker_x4`
-	ShiftTrackerX8Case shift_tracker_x8;                          ///< `shift_tracker_x8`
-	StereoAntialiasedTanhCase stereo_antialiased_tanh;            ///< `stereo_antialiased_tanh`
-	DelayFeedbackLegacyAnalogCase delay_feedback_legacy_analog;   ///< `delay_feedback_legacy_analog`
-	DelayFeedbackPassesAnalogCase delay_feedback_passes_analog;   ///< `delay_feedback_passes_analog`
-	DelayFeedbackChainAnalogCase delay_feedback_chain_analog;     ///< `delay_feedback_chain_analog`
-	DelayFeedbackPassesDigitalCase delay_feedback_passes_digital; ///< `delay_feedback_passes_digital`
-	DelayFeedbackChainDigitalCase delay_feedback_chain_digital;   ///< `delay_feedback_chain_digital`
-	/// `delay_feedback_chain_digital_out_of_place`
-	DelayFeedbackChainDigitalOutOfPlaceCase delay_feedback_chain_digital_out_of_place;
-	Chain3PassesCase chain3_passes; ///< `chain3_passes`
-	Chain3FusedCase chain3_fused;   ///< `chain3_fused`
-	/// `delay_whole_native_straight_digital`
-	DelayWholeCase delay_whole_native_straight_digital{delay_whole_mode(DelayTapeForm::NATIVE, false, false)};
-	/// `delay_whole_native_straight_analog`
-	DelayWholeCase delay_whole_native_straight_analog{delay_whole_mode(DelayTapeForm::NATIVE, false, true)};
-	/// `delay_whole_native_cross_digital`
-	DelayWholeCase delay_whole_native_cross_digital{delay_whole_mode(DelayTapeForm::NATIVE, true, false)};
-	/// `delay_whole_native_cross_analog`
-	DelayWholeCase delay_whole_native_cross_analog{delay_whole_mode(DelayTapeForm::NATIVE, true, true)};
-	/// `delay_whole_res_lo_straight_digital`
-	DelayWholeCase delay_whole_res_lo_straight_digital{delay_whole_mode(DelayTapeForm::RES_LO, false, false)};
-	/// `delay_whole_res_lo_straight_analog`
-	DelayWholeCase delay_whole_res_lo_straight_analog{delay_whole_mode(DelayTapeForm::RES_LO, false, true)};
-	/// `delay_whole_res_lo_cross_digital`
-	DelayWholeCase delay_whole_res_lo_cross_digital{delay_whole_mode(DelayTapeForm::RES_LO, true, false)};
-	/// `delay_whole_res_lo_cross_analog`
-	DelayWholeCase delay_whole_res_lo_cross_analog{delay_whole_mode(DelayTapeForm::RES_LO, true, true)};
-	/// `delay_whole_res_hi_straight_digital`
-	DelayWholeCase delay_whole_res_hi_straight_digital{delay_whole_mode(DelayTapeForm::RES_HI, false, false)};
-	/// `delay_whole_res_hi_straight_analog`
-	DelayWholeCase delay_whole_res_hi_straight_analog{delay_whole_mode(DelayTapeForm::RES_HI, false, true)};
-	/// `delay_whole_res_hi_cross_digital`
-	DelayWholeCase delay_whole_res_hi_cross_digital{delay_whole_mode(DelayTapeForm::RES_HI, true, false)};
-	/// `delay_whole_res_hi_cross_analog`
-	DelayWholeCase delay_whole_res_hi_cross_analog{delay_whole_mode(DelayTapeForm::RES_HI, true, true)};
-	DelayWholeCase delay_whole_growing{kDelayWholeGrowing};                   ///< `delay_whole_growing`
-	FilterMonoCase filter_lp12_mono{kFilterLow12};                            ///< `filter_lp12_mono`
-	FilterStereoCase filter_lp12_stereo{kFilterLow12};                        ///< `filter_lp12_stereo`
-	FilterMonoCase filter_lp24_mono{kFilterLow24};                            ///< `filter_lp24_mono`
-	FilterStereoCase filter_lp24_stereo{kFilterLow24};                        ///< `filter_lp24_stereo`
-	FilterMonoCase filter_lpdrive_mono{kFilterLowDrive};                      ///< `filter_lpdrive_mono`
-	FilterStereoCase filter_lpdrive_stereo{kFilterLowDrive};                  ///< `filter_lpdrive_stereo`
-	FilterMonoCase filter_lpdrive_os_mono{kFilterLowDriveOs};                 ///< `filter_lpdrive_os_mono`
-	FilterStereoCase filter_lpdrive_os_stereo{kFilterLowDriveOs};             ///< `filter_lpdrive_os_stereo`
-	FilterMonoCase filter_hp_mono{kFilterHigh};                               ///< `filter_hp_mono`
-	FilterStereoCase filter_hp_stereo{kFilterHigh};                           ///< `filter_hp_stereo`
-	FilterMonoCase filter_lp12_resonant_mono{kFilterLow12Resonant};           ///< `filter_lp12_resonant_mono`
-	FilterStereoCase filter_lp12_resonant_stereo{kFilterLow12Resonant};       ///< `filter_lp12_resonant_stereo`
-	FilterMonoCase filter_lp24_resonant_mono{kFilterLow24Resonant};           ///< `filter_lp24_resonant_mono`
-	FilterStereoCase filter_lp24_resonant_stereo{kFilterLow24Resonant};       ///< `filter_lp24_resonant_stereo`
-	FilterMonoCase filter_lpdrive_resonant_mono{kFilterLowDriveResonant};     ///< `filter_lpdrive_resonant_mono`
-	FilterStereoCase filter_lpdrive_resonant_stereo{kFilterLowDriveResonant}; ///< `filter_lpdrive_resonant_stereo`
-	FilterMonoCase filter_lp12_unresonant_mono{kFilterLow12Unresonant};       ///< `filter_lp12_unresonant_mono`
-	FilterStereoCase filter_lp12_unresonant_stereo{kFilterLow12Unresonant};   ///< `filter_lp12_unresonant_stereo`
-	FilterMonoCase filter_lp24_unresonant_mono{kFilterLow24Unresonant};       ///< `filter_lp24_unresonant_mono`
-	FilterStereoCase filter_lp24_unresonant_stereo{kFilterLow24Unresonant};   ///< `filter_lp24_unresonant_stereo`
-	FilterMonoCase filter_lpdrive_unresonant_mono{kFilterLowDriveUnresonant}; ///< `filter_lpdrive_unresonant_mono`
-	FilterStereoCase filter_lpdrive_unresonant_stereo{
-	    kFilterLowDriveUnresonant};                            ///< `filter_lpdrive_unresonant_stereo`
-	FilterMonoCase filter_hp_morph_mono{kFilterHighMorph};     ///< `filter_hp_morph_mono`
-	FilterStereoCase filter_hp_morph_stereo{kFilterHighMorph}; ///< `filter_hp_morph_stereo`
-	FilterMonoCase filter_svf_band_mono{kFilterSvfBand};       ///< `filter_svf_band_mono`
-	FilterStereoCase filter_svf_band_stereo{kFilterSvfBand};   ///< `filter_svf_band_stereo`
-	FilterMonoCase filter_svf_notch_mono{kFilterSvfNotch};     ///< `filter_svf_notch_mono`
-	FilterStereoCase filter_svf_notch_stereo{kFilterSvfNotch}; ///< `filter_svf_notch_stereo`
-	/// `filterset_hl_stereo`
-	FilterStereoCase filterset_hl_stereo{filter_set_case(dsp::fixed::FilterRoute::HIGH_TO_LOW)};
-	/// `filterset_lh_stereo`
-	FilterStereoCase filterset_lh_stereo{filter_set_case(dsp::fixed::FilterRoute::LOW_TO_HIGH)};
-	/// `filterset_par_stereo`
-	FilterStereoCase filterset_par_stereo{filter_set_case(dsp::fixed::FilterRoute::PARALLEL)};
-	FilterStereoCase filter_lp24_fading_stereo{kFilterLow24Fading};              ///< `filter_lp24_fading_stereo`
-	CompressorCase compressor_wet_render{kCompressorWetRender};                  ///< `compressor_wet_render`
-	CompressorCase compressor_wet_neutral{kCompressorWetNeutral};                ///< `compressor_wet_neutral`
-	CompressorCase compressor_blend_render{kCompressorBlendRender};              ///< `compressor_blend_render`
-	CompressorCase compressor_blend_neutral{kCompressorBlendNeutral};            ///< `compressor_blend_neutral`
-	ModFxCase mod_fx_chorus_stereo{kModFxChorusStereo};                          ///< `mod_fx_chorus_stereo`
-	ModFxCase mod_fx_chorus_mono{kModFxChorusMono};                              ///< `mod_fx_chorus_mono`
-	ModFxCase mod_fx_chorus_stereo_stereo{kModFxChorusStereoStereo};             ///< `mod_fx_chorus_stereo_stereo`
-	ModFxCase mod_fx_chorus_stereo_mono{kModFxChorusStereoMono};                 ///< `mod_fx_chorus_stereo_mono`
-	ModFxCase mod_fx_dimension_stereo{kModFxDimensionStereo};                    ///< `mod_fx_dimension_stereo`
-	ModFxCase mod_fx_dimension_mono{kModFxDimensionMono};                        ///< `mod_fx_dimension_mono`
-	ModFxCase mod_fx_flanger_stereo{kModFxFlangerStereo};                        ///< `mod_fx_flanger_stereo`
-	ModFxCase mod_fx_flanger_mono{kModFxFlangerMono};                            ///< `mod_fx_flanger_mono`
-	ModFxCase mod_fx_warble_stereo{kModFxWarbleStereo};                          ///< `mod_fx_warble_stereo`
-	ModFxCase mod_fx_warble_mono{kModFxWarbleMono};                              ///< `mod_fx_warble_mono`
-	ModFxCase mod_fx_phaser{kModFxPhaser};                                       ///< `mod_fx_phaser`
-	GranularCase granular_sparse_unison{kGranularSparseUnison};                  ///< `granular_sparse_unison`
-	GranularCase granular_sparse_random{kGranularSparseRandom};                  ///< `granular_sparse_random`
-	GranularCase granular_dense_unison{kGranularDenseUnison};                    ///< `granular_dense_unison`
-	GranularCase granular_dense_random{kGranularDenseRandom};                    ///< `granular_dense_random`
-	StutterCase stutter_record_native{{.play = false, .resampled = false}};      ///< `stutter_record_native`
-	StutterCase stutter_record_resampled{{.play = false, .resampled = true}};    ///< `stutter_record_resampled`
-	StutterCase stutter_play_native{{.play = true, .resampled = false}};         ///< `stutter_play_native`
-	StutterCase stutter_play_resampled{{.play = true, .resampled = true}};       ///< `stutter_play_resampled`
-	SampleReadCase sample_read_sinc_mono{{.stereo = false, .linear = false}};    ///< `sample_read_sinc_mono`
-	SampleReadCase sample_read_sinc_stereo{{.stereo = true, .linear = false}};   ///< `sample_read_sinc_stereo`
-	SampleReadCase sample_read_linear_mono{{.stereo = false, .linear = true}};   ///< `sample_read_linear_mono`
-	SampleReadCase sample_read_linear_stereo{{.stereo = true, .linear = true}};  ///< `sample_read_linear_stereo`
-	SampleReadCase sample_read_sinc_stereo16{{.stereo = true, .byte_depth = 2}}; ///< `sample_read_sinc_stereo16`
-	SampleReadCase sample_read_sinc_stereo24{{.stereo = true, .byte_depth = 3}}; ///< `sample_read_sinc_stereo24`
-	SampleReadCase sample_read_sinc_mono16{{.byte_depth = 2}};                   ///< `sample_read_sinc_mono16`
-	SampleReadCase sample_read_sinc_reverse16{
-	    {.stereo = true, .byte_depth = 2, .reverse = true}}; ///< `sample_read_sinc_reverse16`
-	SampleReadCase sample_read_sinc_up4{
-	    {.stereo = true, .byte_depth = 2, .rate = 4u << 24}}; ///< `sample_read_sinc_up4`
-	SampleReadCase sample_read_sinc_condense16{
-	    {.stereo = true, .byte_depth = 2, .out_channels = 1}};                   ///< `sample_read_sinc_condense16`
-	SampleReadCase sample_read_native_mono16{{.byte_depth = 2, .native = true}}; ///< `sample_read_native_mono16`
-	SampleReadCase sample_read_native_stereo16{
-	    {.stereo = true, .byte_depth = 2, .native = true}}; ///< `sample_read_native_stereo16`
-	SampleReadCase sample_read_native_stereo24{
-	    {.stereo = true, .byte_depth = 3, .native = true}}; ///< `sample_read_native_stereo24`
-	SampleReadCase sample_read_native_condense16{
-	    {.stereo = true, .byte_depth = 2, .out_channels = 1, .native = true}}; ///< `sample_read_native_condense16`
-	StretchVoiceCase stretch_voice_pitched{
-	    {.pitch_increment = static_cast<uint32_t>(kPitchShiftUp7)}};           ///< `stretch_voice_pitched`
-	StretchVoiceCase stretch_voice_unpitched{{}};                              ///< `stretch_voice_unpitched`
-	PitchShiftCase pitch_shift_up7{{.phase_increment = kPitchShiftUp7}};       ///< `pitch_shift_up7`
-	PitchShiftCase pitch_shift_down12{{.phase_increment = kPitchShiftDown12}}; ///< `pitch_shift_down12`
-	PitchShiftCase pitch_shift_stereo_up7{
-	    {.phase_increment = kPitchShiftUp7, .stereo = true}}; ///< `pitch_shift_stereo_up7`
-	PitchShiftCase pitch_shift_perc_up7{
-	    {.phase_increment = kPitchShiftUp7, .percussive = true}};                   ///< `pitch_shift_perc_up7`
-	FloatMonoCase<FloatOnePoleSettings> fp_one_pole_mono;                           ///< `fp_one_pole_mono`
-	FloatPolyCase<FloatOnePoleSettings, 2> fp_one_pole_poly2;                       ///< `fp_one_pole_poly2`
-	FloatPolyCase<FloatOnePoleSettings, 4> fp_one_pole_poly4;                       ///< `fp_one_pole_poly4`
-	FloatLinkedCase<FloatOnePoleSettings, 2> fp_one_pole_linked2;                   ///< `fp_one_pole_linked2`
-	FloatMonoCase<FloatSmootherSettings> fp_smoother_mono;                          ///< `fp_smoother_mono`
-	FloatPolyCase<FloatSmootherSettings, 4> fp_smoother_poly4;                      ///< `fp_smoother_poly4`
-	FloatMonoCase<FloatSvfSettings> fp_svf_mono;                                    ///< `fp_svf_mono`
-	FloatPolyCase<FloatSvfSettings, 2> fp_svf_poly2;                                ///< `fp_svf_poly2`
-	FloatPolyCase<FloatSvfSettings, 4> fp_svf_poly4;                                ///< `fp_svf_poly4`
-	FloatLinkedCase<FloatSvfSettings, 2> fp_svf_linked2;                            ///< `fp_svf_linked2`
-	FloatBankCase fp_svf_bank4_sum;                                                 ///< `fp_svf_bank4_sum`
-	FloatSourceMonoCase<FloatBlepSettings> fp_blep_saw_mono;                        ///< `fp_blep_saw_mono`
-	FloatSourcePolyCase<FloatBlepSettings, 2> fp_blep_saw_poly2;                    ///< `fp_blep_saw_poly2`
-	FloatSourcePolyCase<FloatBlepSettings, 4> fp_blep_saw_poly4;                    ///< `fp_blep_saw_poly4`
-	FloatSourceMonoCase<FloatTableSettings> fp_table_saw_mono;                      ///< `fp_table_saw_mono`
-	FloatSourcePolyCase<FloatTableSettings, 2> fp_table_saw_poly2;                  ///< `fp_table_saw_poly2`
-	FloatSourcePolyCase<FloatTableSettings, 4> fp_table_saw_poly4;                  ///< `fp_table_saw_poly4`
-	FloatSourceMonoCase<FloatEnvelopeSettings> fp_envelope_mono;                    ///< `fp_envelope_mono`
-	FloatSourcePolyCase<FloatEnvelopeSettings, 4> fp_envelope_poly4;                ///< `fp_envelope_poly4`
-	FloatSourcePolyCase<FloatEnvelopeSustainSettings, 4> fp_envelope_sustain_poly4; ///< `fp_envelope_sustain_poly4`
-	FloatSourcePolyCase<FloatEnvelopeFadeSettings, 4> fp_envelope_fade_poly4;       ///< `fp_envelope_fade_poly4`
-	FloatSourceMonoCase<FloatBlepVoiceSettings> fp_voice_blep_mono;                 ///< `fp_voice_blep_mono`
-	FloatSourcePolyCase<FloatBlepVoiceSettings, 2> fp_voice_blep_poly2;             ///< `fp_voice_blep_poly2`
-	FloatSourcePolyCase<FloatBlepVoiceSettings, 4> fp_voice_blep_poly4;             ///< `fp_voice_blep_poly4`
-	FloatSourceMonoCase<FloatBlepVoiceSustainSettings> fp_voice_blep_sustain_mono;  ///< `fp_voice_blep_sustain_mono`
-	FloatSourcePolyCase<FloatBlepVoiceSustainSettings, 4>
-	    fp_voice_blep_sustain_poly4;                                              ///< `fp_voice_blep_sustain_poly4`
-	FloatSourceLinkedCase<FloatBlepVoiceSettings, 2> fp_voice_blep_linked2;       ///< `fp_voice_blep_linked2`
-	FloatSourcePolyCase<FloatTableVoiceSettings, 4> fp_voice_table_poly4;         ///< `fp_voice_table_poly4`
-	FloatMonoCase<FloatLadderCleanSettings> fp_ladder_clean_mono;                 ///< `fp_ladder_clean_mono`
-	FloatPolyCase<FloatLadderCleanSettings, 4> fp_ladder_clean_poly4;             ///< `fp_ladder_clean_poly4`
-	FloatMonoCase<FloatLadderDriveSettings> fp_ladder_drive_mono;                 ///< `fp_ladder_drive_mono`
-	FloatPolyCase<FloatLadderDriveSettings, 4> fp_ladder_drive_poly4;             ///< `fp_ladder_drive_poly4`
-	FloatSourceMonoCase<FloatLadderVoiceSettings> fp_voice_ladder_mono;           ///< `fp_voice_ladder_mono`
-	FloatSourcePolyCase<FloatLadderVoiceSettings, 4> fp_voice_ladder_poly4;       ///< `fp_voice_ladder_poly4`
-	ReverbCase reverb_freeverb{ReverbKind::FREEVERB};                             ///< `reverb_freeverb`
-	ReverbCase reverb_mutable{ReverbKind::MUTABLE};                               ///< `reverb_mutable`
-	ReverbCase reverb_digital{ReverbKind::DIGITAL};                               ///< `reverb_digital`
-	Dx7Case dx7_modern_alg1{kDx7ModernAlg1};                                      ///< `dx7_modern_alg1`
-	Dx7Case dx7_modern_alg32{kDx7ModernAlg32};                                    ///< `dx7_modern_alg32`
-	Dx7Case dx7_mki_alg1_fb{kDx7MkIAlg1Fb};                                       ///< `dx7_mki_alg1_fb`
-	Dx7Case dx7_mki_alg4_fb3{kDx7MkIAlg4Fb3};                                     ///< `dx7_mki_alg4_fb3`
-	VaShapeCase va_saw_crude{kVaSawCrude};                                        ///< `va_saw_crude`
-	VaShapeCase va_saw_crude_sync{kVaSawCrudeSync};                               ///< `va_saw_crude_sync`
-	VaShapeCase va_square_crude_sync{kVaSquareCrudeSync};                         ///< `va_square_crude_sync`
-	VaShapeCase va_triangle_crude_sync{kVaTriangleCrudeSync};                     ///< `va_triangle_crude_sync`
-	VaShapeCase va_saw_sync{kVaSawSync};                                          ///< `va_saw_sync`
-	VaShapeCase va_analog_saw_sync{kVaAnalogSawSync};                             ///< `va_analog_saw_sync`
-	MatrixCase matrix_q31_typical{ModMatrixKind::TYPICAL};                        ///< `matrix_q31_typical`
-	MatrixCase matrix_q31_all{ModMatrixKind::ALL};                                ///< `matrix_q31_all`
-	MatrixCase matrix_q31_initial{ModMatrixKind::INITIAL};                        ///< `matrix_q31_initial`
-	EnvelopeCase envelope_attack{EnvelopeKind::ATTACK};                           ///< `envelope_attack`
-	EnvelopeCase envelope_decay{EnvelopeKind::DECAY};                             ///< `envelope_decay`
-	EnvelopeCase envelope_sustain{EnvelopeKind::SUSTAIN};                         ///< `envelope_sustain`
-	EnvelopeCase envelope_release{EnvelopeKind::RELEASE};                         ///< `envelope_release`
-	EnvelopeCase envelope_hold{EnvelopeKind::HOLD};                               ///< `envelope_hold`
-	EnvelopeCase envelope_slew{EnvelopeKind::SLEW};                               ///< `envelope_slew`
-	EnvelopeCase envelope_decay_x64{EnvelopeKind::DECAY, 64};                     ///< `envelope_decay_x64`
-	FftCase fft_fwd_16{{.inverse = false, .magnitude = 4}};                       ///< `fft_fwd_16`
-	FftCase fft_fwd_32{{.inverse = false, .magnitude = 5}};                       ///< `fft_fwd_32`
-	FftCase fft_fwd_64{{.inverse = false, .magnitude = 6}};                       ///< `fft_fwd_64`
-	FftCase fft_fwd_128{{.inverse = false, .magnitude = 7}};                      ///< `fft_fwd_128`
-	FftCase fft_fwd_256{{.inverse = false, .magnitude = 8}};                      ///< `fft_fwd_256`
-	FftCase fft_fwd_512{{.inverse = false, .magnitude = 9}};                      ///< `fft_fwd_512`
-	FftCase fft_fwd_1024{{.inverse = false, .magnitude = 10}};                    ///< `fft_fwd_1024`
-	FftCase fft_fwd_2048{{.inverse = false, .magnitude = 11}};                    ///< `fft_fwd_2048`
-	FftCase fft_fwd_4096{{.inverse = false, .magnitude = 12}};                    ///< `fft_fwd_4096`
-	FftCase fft_fwd_8192{{.inverse = false, .magnitude = 13}};                    ///< `fft_fwd_8192`
-	FftCase fft_inv_8{{.inverse = true, .magnitude = 3}};                         ///< `fft_inv_8`
-	FftCase fft_inv_16{{.inverse = true, .magnitude = 4}};                        ///< `fft_inv_16`
-	FftCase fft_inv_32{{.inverse = true, .magnitude = 5}};                        ///< `fft_inv_32`
-	FftCase fft_inv_64{{.inverse = true, .magnitude = 6}};                        ///< `fft_inv_64`
-	FftCase fft_inv_128{{.inverse = true, .magnitude = 7}};                       ///< `fft_inv_128`
-	FftCase fft_inv_256{{.inverse = true, .magnitude = 8}};                       ///< `fft_inv_256`
-	FftCase fft_inv_512{{.inverse = true, .magnitude = 9}};                       ///< `fft_inv_512`
-	FftCase fft_inv_1024{{.inverse = true, .magnitude = 10}};                     ///< `fft_inv_1024`
-	FftCase fft_inv_2048{{.inverse = true, .magnitude = 11}};                     ///< `fft_inv_2048`
-	FftCase fft_inv_4096{{.inverse = true, .magnitude = 12}};                     ///< `fft_inv_4096`
-	FftCase fft_inv_8192{{.inverse = true, .magnitude = 13}};                     ///< `fft_inv_8192`
-	FxChainCase fx_chain_sound{{.home = FxChainHome::SOUND, .reference = false}}; ///< `fx_chain_sound`
-	FxChainCase fx_chain_sound_reference{
-	    {.home = FxChainHome::SOUND, .reference = true}};                                ///< `fx_chain_sound_reference`
-	FxChainCase fx_chain_clip{{.home = FxChainHome::CLIP, .reference = false}};          ///< `fx_chain_clip`
-	FxChainCase fx_chain_clip_reference{{.home = FxChainHome::CLIP, .reference = true}}; ///< `fx_chain_clip_reference`
-	FxChainCase fx_chain_master{{.home = FxChainHome::MASTER, .reference = false}};      ///< `fx_chain_master`
-	FxChainCase fx_chain_master_reference{
-	    {.home = FxChainHome::MASTER, .reference = true}}; ///< `fx_chain_master_reference`
+/// @brief A float_warp case's configuration: the rate; the slots' modes, the depth and feedback; the shape; SUPER's
+/// copies.
+struct FloatWarpSettings {
+	dsp::fp::warp::Rate rate = dsp::fp::warp::Rate::X2;                                           ///< The render rate.
+	std::array<dsp::fp::warp::Mode, 2> modes{dsp::fp::warp::Mode::OFF, dsp::fp::warp::Mode::OFF}; ///< The slots.
+	bool feedback = false;                                  ///< Slot 0 FM_PHASE with feedback.
+	dsp::f32 depth = 0.6f;                                  ///< Every slot's depth.
+	dsp::fp::warp::Shape shape = dsp::fp::warp::Shape::SAW; ///< The wave.
+	std::size_t super_count = dsp::fp::warp::kSuperCopies;  ///< SUPER's copies.
+	/// WAVETABLE(_2D): the built table's frames (float_wavetable_built: PLAIN, or ROTATING for the 2D shape); lane l
+	/// at position 0.35 + 0.15·l.
+	uint32_t table_frames = 0;
+	dsp::f32 angle = 0.f; ///< WAVETABLE_2D: every lane's angle in degrees.
+};
+
+/// @brief One warped oscillator (fp::warp::Osc) over N voices, with its decimator at 2x.
+/// @details **Timed state:** each lane at its own pitch (110 Hz · 1.5^lane), the slots at `depth`, the modulator a
+/// fixed triangle at twice lane 0's pitch and a hard sync's master a phasor at lane 0's pitch, both filled at setup and
+/// repeated every block; the phasors and the decimator carry from block to block from rest at setup, under
+/// flush-to-zero. The oscillator and decimator live in float_warp_cases.cpp's per-lane-type statics, which every case
+/// sets up afresh, so the case set holds only the settings. Cycles are per voice-sample at the output rate
+/// (`kLanes = N`).
+/// @tparam N 1 for the scalar stage, 4 for Pack<f32, 4>.
+template <std::size_t N>
+class FloatWarpCase {
+public:
+	static constexpr std::size_t kLanes = N; ///< The voices per block.
+	/// @brief The signal type: f32 or Pack<f32, N>.
+	using V = std::conditional_t<N == 1, dsp::f32, dsp::Pack<dsp::f32, N>>;
+
+	/// @brief A case of @p settings.
+	explicit FloatWarpCase(FloatWarpSettings settings) : settings_{settings} {}
+	/// @brief Builds both band sets, configures every lane and fills the modulator and master blocks.
+	/// @param n Block size, in output samples.
+	void setup(std::size_t n);
+	/// @brief Renders one block at the render rate, then decimates it at 2x.
+	/// @param n Block size, in output samples; the size passed to setup().
+	void block(std::size_t n);
+
+private:
+	FloatWarpSettings settings_;
+	FloatBenchFlush flush_;
+};
+
+/// @brief A half-band decimator alone: a fixed 2x block in, one output block out.
+/// @details **Timed state:** the decimator's state carries from block to block from rest at setup. Cycles are per
+/// voice-sample at the output rate (`kLanes`: 1 for f32, 4 for Pack<f32, 4>).
+/// @tparam V The voice type: f32 or Pack<f32, 4>.
+/// @tparam D The decimator over V: the warp engine's (fp::warp::Decimator), or the 47-tap fp::HalfbandDecimator.
+template <class V, class D>
+class FloatHalfbandCase {
+public:
+	static constexpr std::size_t kLanes = sizeof(V) / sizeof(dsp::f32); ///< The voices per block.
+	/// @brief Resets the history and fills the 2x input block.
+	/// @param n Block size, in output samples.
+	void setup(std::size_t n);
+	/// @brief Decimates one block.
+	/// @param n Block size, in output samples; the size passed to setup().
+	void block(std::size_t n);
+
+private:
+	D decimator_;
+	FloatBenchFlush flush_;
+};
+
+/// @brief Lays out the float wavetable build's transforms (2^9 … 2^11 points) in the list's SDRAM scratch, builds
+/// their tables and the source's two cycles: call once before timing build_float_wavetable().
+void prepare_float_wavetable_build();
+/// @brief Builds a table of @p kind from @p frames synthetic 2048-sample cycles (a sine morphing to a naive saw, mixed
+/// from two cycles computed by prepare_float_wavetable_build) into the list's table, with the scratch in SDRAM.
+/// @return Whether it built.
+bool build_float_wavetable(dsp::fp::wavetable::Kind kind, uint32_t frames);
+/// @brief The list's table built as @p kind from @p frames cycles (as build_float_wavetable), building it only when the
+/// last build was of another frame count or kind, with the transforms prepared on first use; nullptr if it does not
+/// build.
+[[nodiscard]] const dsp::fp::wavetable::View* float_wavetable_built(uint32_t frames, dsp::fp::wavetable::Kind kind);
+
+/// @brief The build's parts alone, for the bench's split: the 256 → 256 frame map (weights and application), and
+/// @p count forward or inverse 2048-point transforms over the scratch. After prepare_float_wavetable_build().
+void float_wavetable_map_256();
+void float_wavetable_transforms(bool inverse, uint32_t count);
+
+/// @brief The float_pool cases' pool: the BLEP voice, up to 8 parts (two Poly4 banks), blocks up to kMaxBlock.
+using FloatPool = synth::fp::OwnedPool<synth::fp::BlepVoiceChain, 8, kMaxBlock>;
+
+/// @brief The BLEP voice through fp::VoicePool with kParts parts held: one bank shape's steady cost.
+/// @details **Timed state:** parts p = 0 … kParts − 1 noted on at setup (note 60 + p; its block values those of
+/// FloatBlepVoiceSettings' lane p: pitch, cutoff, Q and gain; every part on float_voice_program(0), the sound's
+/// program) and rendered into sustain under flush-to-zero; while timed the pool writes every part's block values and
+/// renders. Cycles are per voice-sample (`kLanes = kParts`); one bank's cost per sample is the figure times its parts.
+/// @tparam kParts 1 to 8.
+template <std::size_t kParts>
+class FloatPoolCase {
+public:
+	static constexpr std::size_t kLanes = kParts; ///< The parts per block.
+	/// @brief Sets the shared pool up afresh, notes kParts parts on and renders them into sustain.
+	/// @param n Block size, in samples.
+	void setup(std::size_t n);
+	/// @brief Renders one block.
+	/// @param n Block size, in samples; the size passed to setup().
+	void block(std::size_t n);
+
+private:
+	FloatBenchFlush flush_;
+};
+
+/// @brief The BLEP voice through fp::VoicePool, its shapes changing: two parts held, a third noted on, released and
+/// culled in turn.
+/// @details **Timed state:** two parts held in sustain from setup, as FloatPoolCase<2>, and a three-block cycle: a
+/// note on (admitted at the next edge: Poly2 → Poly4, two lanes moved, a part started), a release and a cull (it fades
+/// over that block), a block after its retirement (Poly4 → Poly2, two lanes moved). The cycle's blocks render 3, 3
+/// and 2 parts. Cycles are per pool-sample (`kLanes = 1`).
+class FloatPoolChurnCase {
+public:
+	static constexpr std::size_t kLanes = 1; ///< Per pool-sample.
+	/// @brief Sets the shared pool up afresh with two parts held in sustain.
+	/// @param n Block size, in samples.
+	void setup(std::size_t n);
+	/// @brief The cycle's event for this block, then one block.
+	/// @param n Block size, in samples; the size passed to setup().
+	void block(std::size_t n);
+
+private:
+	FloatBenchFlush flush_;
+	std::size_t block_ = 0;
+	uint32_t order_ = 0;
+	FloatPool::VoiceId third_ = 0;
+};
+
+/// @brief The float_pool warp cases' pool: the warp voice, up to 4 parts, blocks up to kMaxBlock.
+using FloatWarpPool = synth::fp::OwnedPool<synth::fp::WarpVoiceChain, 4, kMaxBlock>;
+
+/// @brief The sound a float_pool_warp case plays.
+enum class WarpPoolSound : uint8_t {
+	PLAIN,         ///< Osc 1 a saw with FM phase from osc 2 and a fold, osc 2 a triangle: 2×.
+	PLAIN_NO_FOLD, ///< PLAIN without osc 1's fold: 2×; fp_pool_warp_crossfade_kParts alternates the two.
+	SUPER,         ///< Osc 1 a saw with SUPER (seven copies) alone, osc 2 a triangle: 1×.
+	SUPER_PM,      ///< Osc 1 a saw with SUPER (seven copies) and FM phase from osc 2, osc 2 a triangle: 2×.
+	/// Osc 1 the WAVETABLE shape (64 frames, position 0.5) with FM linear from osc 2 at wet 0.5 and SCAN from osc 2
+	/// (a dry read beside a moving position, the shape's costliest), osc 2 a triangle: 2×.
+	WT,
+	WT2D,            ///< WT with osc 1 the WAVETABLE_2D shape (256 frames) at 45°: 2×.
+	WT_SUPER,        ///< Osc 1 WAVETABLE_2D (256 frames, 45°) with SUPER (seven copies) alone: 1×.
+	WT_SUPER_WARPED, ///< WT_SUPER with FM linear from osc 2 at wet 0.5 too (each copy's dry read): 2×.
+};
+
+/// @brief The warp voice through fp::VoicePool with kParts parts held.
+/// @details **Timed state:** the sound of float_pool_cases.cpp's warp_sound(kSound) (WarpPoolSound; osc 1 and osc 2
+/// both mixed) at its rate, or at 1× with its warps when kDire; parts p = 0 … kParts − 1
+/// noted on at setup (note 60 + p, osc 1 at FloatBlepVoiceSettings' lane p pitch, osc 2 at half of it) and rendered
+/// into sustain; while timed the pool writes every part's block values and renders. Cycles are per voice-sample.
+/// @tparam kParts 1, 2 or 4.
+/// @tparam kDire Render at 1× with the warps kept (CPU pressure).
+/// @tparam kSound The sound.
+template <std::size_t kParts, bool kDire = false, WarpPoolSound kSound = WarpPoolSound::PLAIN>
+class FloatWarpPoolCase {
+public:
+	static constexpr std::size_t kLanes = kParts; ///< The parts per block.
+	/// @brief Builds both band sets, sets the shared warp pool up afresh and renders its parts into sustain.
+	/// @param n Block size, in samples.
+	void setup(std::size_t n);
+	/// @brief Renders one block.
+	/// @param n Block size, in samples; the size passed to setup().
+	void block(std::size_t n);
+
+private:
+	FloatBenchFlush flush_;
+};
+
+/// @brief The warp voice through fp::VoicePool with kParts notes starting mid-block every block.
+/// @details **Timed state:** the PLAIN sound of FloatWarpPoolCase; each block chokes the last block's kParts notes
+/// (they fade over the block in their bank) and notes on kParts more at sample 37 (n − 1 for a shorter block), which
+/// run ahead alone from there: against fp_pool_warp_kParts, the cost of starting notes mid-block. The timed block
+/// includes the chokes and note-ons, the fading notes' render and the run-ahead (`render`, which keeps no block of a
+/// part running ahead). Cycles are per voice-sample of the kParts parts. The fading notes take the pool's fade slots
+/// beside the new ones, and the steady state needs each fade (one block) to end in its block.
+/// @tparam kParts 1 or 2.
+template <std::size_t kParts>
+class FloatWarpEntryCase {
+public:
+	static constexpr std::size_t kLanes = kParts; ///< The notes started per block.
+	/// @brief Sets the shared warp pool up afresh and brings it to its steady state of starts and fades.
+	/// @param n Block size, in samples.
+	void setup(std::size_t n);
+	/// @brief Chokes the last notes, starts the next ones and renders one block.
+	/// @param n Block size, in samples; the size passed to setup().
+	void block(std::size_t n);
+
+private:
+	FloatBenchFlush flush_;
+	std::array<uint32_t, kParts> voices_{}; ///< The notes started last block.
+	uint32_t order_ = 0;                    ///< The last note's order.
+};
+
+/// @brief The warp voice through fp::VoicePool with kParts parts held and its Shared edited every 8th block.
+/// @details **Timed state:** FloatWarpPoolCase's PLAIN sound and parts; every 8th block the sound alternates between
+/// PLAIN and PLAIN_NO_FOLD (the same rate), set as an edit, so that block crosses every part over: each bank renders a
+/// copy under the old Shared, then itself under the new. Against the mean of fp_pool_warp_kParts and
+/// fp_pool_warp_no_fold_kParts, eight times the difference is one crossfade's cost. Cycles are per voice-sample.
+/// @tparam kParts 1 or 4.
+template <std::size_t kParts>
+class FloatWarpCrossfadeCase {
+public:
+	static constexpr std::size_t kLanes = kParts; ///< The parts per block.
+	/// @brief Sets the shared warp pool up afresh and renders its parts into sustain.
+	/// @param n Block size, in samples.
+	void setup(std::size_t n);
+	/// @brief Renders one block, after editing the sound every 8th.
+	/// @param n Block size, in samples; the size passed to setup().
+	void block(std::size_t n);
+
+private:
+	FloatBenchFlush flush_;
+	uint32_t blocks_ = 0; ///< Blocks rendered since setup.
+	bool folded_ = true;  ///< The sound has osc 1's fold.
+};
+
+/// @brief What a float instrument case's layer carries in its mod matrix.
+enum class InstrumentLoad : uint8_t {
+	PLAIN,     ///< A new layer's two cables.
+	MATRIX,    ///< 16 cables.
+	ENVELOPES, ///< Its two and four envelope cables.
+};
+
+/// @brief The float instrument (FloatInstrument over the warp row) playing kParts notes of the float_pool_warp list's
+/// PLAIN sound, one block at a time.
+/// @details **Timed state:** the instrument activated at the block size, its params set as the pool cases' controls set
+/// theirs (slot depths 0.6 and 0.3, levels 0.6 and 0.4), kParts notes (keys 60 …) rendered into sustain; while timed it
+/// processes one block with no events: its pool, its controls, its mixdown, and with kViaClap the CLAP boundary
+/// (Hosted → clap_plugin_t → the adapter) around them. Cycles are per voice-sample, as the pool cases'.
+/// With InstrumentLoad::MATRIX the layer carries 16 cables (velocity and ENV 1 onto the gain, the four LFOs, the
+/// note's sources, macros, a depth cable on another's depth, an LFO on level so the mix gains glide every block) and
+/// its depth and macro params set: against the plain case, the mod matrix's cost. With ENVELOPES it carries its two
+/// and ENV 2 to 4, per note, on the cutoff, a slot's depth and the pan, and velocity onto ENV 1's attack: the block
+/// envelopes' cost.
+/// @tparam kParts 1 or 4.
+/// @tparam kViaClap Through CLAP's ABI, as the host calls an instrument; else the C++ instrument directly.
+/// @tparam kLoad What the layer's matrix carries.
+template <std::size_t kParts, bool kViaClap, InstrumentLoad kLoad = InstrumentLoad::PLAIN>
+class FloatInstrumentCase {
+public:
+	static constexpr std::size_t kLanes = kParts; ///< The voices per block.
+	/// @brief Activates the instrument afresh and renders its notes into sustain.
+	/// @param n Block size, in samples.
+	void setup(std::size_t n);
+	/// @brief Processes one block.
+	/// @param n Block size, in samples; the size passed to setup().
+	void block(std::size_t n);
+
+private:
+	FloatBenchFlush flush_;
 };
 
 /// @brief The cases' components, built on first use.
-/// @return The one CaseSet every case in cases() acts on.
-[[nodiscard]] CaseSet& case_set();
 
 /// @brief Which case list a run prints.
 enum class CaseList : uint8_t {
@@ -2753,6 +2776,46 @@ enum class CaseList : uint8_t {
 	/// Mono, Poly at 2 and 4 lanes and Linked at 2, then the feedback chain's two cases from the chain list, as in the
 	/// delay list.
 	FLOAT_VOICE,
+	/// The calibration loop, the float table saw for reference, one warped oscillator over four voices with no slots at
+	/// 1x and 2x, each of seven modes and two slots at 2x with its decimator, the phase-mod case on one voice, the
+	/// engine's decimator and the 47-tap FIR alone over four voices and one, then the feedback chain's two cases from
+	/// the chain list, as in the delay list.
+	FLOAT_WARP,
+	/// The calibration loop, the float table saw for reference, the wavetable read the layout probe chose (T0 of the
+	/// float warp wavetable design) at 1×: the flat read at 64 and 256 frames, the rotated read at 0°, 20°, 45° and
+	/// 90°, each over four voices and one, then the feedback chain's two cases from the chain list, as in the delay
+	/// list.
+	FLOAT_WAVETABLE,
+	/// The calibration loop, the float voice slice's held voice in Mono and Poly4 for reference, the BLEP voice through
+	/// the voice pool held at 1, 2, 3, 4, 5 and 8 parts and with its shapes churning, then the feedback chain's two
+	/// cases from the chain list, as in the delay list.
+	FLOAT_POOL,
+	/// The calibration loop, the warp voice through the voice pool held at 1, 2 and 4 parts and at 1x under CPU
+	/// pressure, then the feedback chain's two cases from the chain list, as in the delay list. Its own list, so the
+	/// BLEP pool is not linked beside the warp pool.
+	FLOAT_POOL_WARP,
+	/// The calibration loop, the float instrument with 1 and 4 notes through CLAP's ABI and with 4 directly, the bare
+	/// warp pool with 1 and 4 parts beside them (the shell's and the boundary's costs are differences within one
+	/// image), then the feedback chain's two cases from the chain list, as in the delay list.
+	FLOAT_INSTRUMENT,
+	/// The calibration loop, the modal bank at 16, 32 and 64 modes in Mono, at 64 in Poly at 4 lanes (lanes as voices)
+	/// and as a Bank of four 16-mode lanes (lanes as modes), its per-block voicing and configure, the string in both
+	/// modes and both line layouts in Mono and Poly at 4, the reduced-rate string, and the reciprocal two ways, then
+	/// the feedback chain's two cases from the chain list, as in the delay list.
+	PHYSICAL,
+	/// The calibration loop, the Macro engine's primitives: the event oscillator in six modes, the FM pair, the
+	/// quadrature sine, the harmonic bank in both placements, the grainlet and Z oscillators, the shaper and folder,
+	/// the terrain, the vactrol and low-pass gate, the low/high SVF, and rsqrt two ways, in Mono and Poly at 4, then
+	/// the feedback chain's two cases from the chain list, as in the delay list.
+	MACRO,
+	/// The calibration loop, the layered drum's kernels: the input comb, the saturating loop and the bore in Mono and
+	/// Poly at 4, the through-zero FM carrier (sine, saw) in Mono and Poly at 4, the random slope, the Chamberlin
+	/// filter, the part stage (fold, BIT, drive) and the envelope's offset gates in Poly at 4.
+	LAYERED_DRUM,
+	/// The calibration loop, the analog drum kernels in Mono (Strike, the Chamberlin SVF in its two placements, the six
+	/// squares, the leaky integrator, the expo decay), then the four drums assembled from them, the FM drum also
+	/// overdriven and with noise.
+	ANALOG_DRUM,
 };
 
 /// @brief The case list a bench image runs: DELUGE_DSP_BENCH_CASES, as src/deluge/CMakeLists.txt defines it.
@@ -2792,15 +2855,34 @@ inline constexpr CaseList kBenchCaseList = CaseList::PITCH_SHIFT;
 inline constexpr CaseList kBenchCaseList = CaseList::FLOAT_FILTERS;
 #elif defined(DELUGE_DSP_BENCH_FLOAT_VOICE)
 inline constexpr CaseList kBenchCaseList = CaseList::FLOAT_VOICE;
+#elif defined(DELUGE_DSP_BENCH_FLOAT_WARP)
+inline constexpr CaseList kBenchCaseList = CaseList::FLOAT_WARP;
+#elif defined(DELUGE_DSP_BENCH_FLOAT_WAVETABLE)
+inline constexpr CaseList kBenchCaseList = CaseList::FLOAT_WAVETABLE;
+#elif defined(DELUGE_DSP_BENCH_FLOAT_POOL)
+inline constexpr CaseList kBenchCaseList = CaseList::FLOAT_POOL;
+#elif defined(DELUGE_DSP_BENCH_FLOAT_POOL_WARP)
+inline constexpr CaseList kBenchCaseList = CaseList::FLOAT_POOL_WARP;
+#elif defined(DELUGE_DSP_BENCH_FLOAT_INSTRUMENT)
+inline constexpr CaseList kBenchCaseList = CaseList::FLOAT_INSTRUMENT;
+#elif defined(DELUGE_DSP_BENCH_PHYSICAL)
+inline constexpr CaseList kBenchCaseList = CaseList::PHYSICAL;
+#elif defined(DELUGE_DSP_BENCH_MACRO)
+inline constexpr CaseList kBenchCaseList = CaseList::MACRO;
+#elif defined(DELUGE_DSP_BENCH_LAYERED_DRUM)
+inline constexpr CaseList kBenchCaseList = CaseList::LAYERED_DRUM;
+#elif defined(DELUGE_DSP_BENCH_ANALOG_DRUM)
+inline constexpr CaseList kBenchCaseList = CaseList::ANALOG_DRUM;
 #else
 inline constexpr CaseList kBenchCaseList = CaseList::KERNELS;
 #endif
 
 /// @brief A case list, in the order each block size prints it.
 /// @param list Which list.
-/// @return Cases over members of case_set(), built on first use. Each list starts with `calibration_loop`, which the
-/// host script's sanity check reads. A bench image builds only its own list (kBenchCaseList) and returns no cases for
-/// any other, so the other lists' code stays out of on-chip SRAM.
+/// @return The list's cases, each a static its list owns, built on first use. Each list starts with `calibration_loop`,
+/// which the host script's sanity check reads. A bench image builds only its own list (kBenchCaseList), and of it only
+/// the cases DELUGE_DSP_BENCH_ONLY and DELUGE_DSP_BENCH_SKIP keep, and returns no cases for any other list: the rest's
+/// code and data stay out of on-chip SRAM.
 [[nodiscard]] std::span<const Case> cases(CaseList list);
 
 } // namespace deluge::bench

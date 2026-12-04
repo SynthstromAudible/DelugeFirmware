@@ -22,6 +22,8 @@
 #include "dsp/core/poly_kernel.h"
 #include "dsp/core/sample.h"
 #include "dsp/float/envelope/curve.h"
+#include "dsp/float/envelope/stages.h"
+#include "dsp/float/osc/u32_pack.h"
 
 #include <algorithm>
 #include <array>
@@ -64,10 +66,14 @@ struct Segment {
 	                                          &Segment::fall,   &Segment::follow, &Segment::resume};
 };
 
-/// @brief A program: its segments (the first is entered by a gate-on) and the segment a gate-off enters.
+/// @brief A program: its segments (the first is entered by a gate-on), the segment a gate-off enters, and the level a
+/// gate-on restarts from.
 struct Program {
 	std::array<Segment<f32>, kMaxSegments> segments{}; ///< The stages.
 	f32 release = kOff;                                ///< The segment a gate-off enters, or kOff to ignore it.
+	/// The level a gate-on enters segment 0 from (a sweep that restarts at 1), or kOff (any negative) to start from the
+	/// level there is, so a retrigger never jumps.
+	f32 restart = kOff;
 };
 
 /// @brief Each stage's curve, in octaves; main's classic shape.
@@ -175,14 +181,6 @@ namespace detail {
 template <class V>
 inline constexpr std::size_t kLanes = sizeof(V) / sizeof(f32);
 
-/// @brief Lane @p l of @p v.
-[[nodiscard, gnu::always_inline]] inline f32 lane(const f32& v, std::size_t /*l*/) {
-	return v;
-}
-template <std::size_t N>
-[[nodiscard, gnu::always_inline]] inline f32 lane(const Pack<f32, N>& v, std::size_t l) {
-	return v.get(l);
-}
 /// @brief The bits of lane @p l of @p v.
 [[nodiscard, gnu::always_inline]] inline uint32_t lane_bits(const f32& v, std::size_t /*l*/) {
 	return std::bit_cast<uint32_t>(v);
@@ -190,14 +188,6 @@ template <std::size_t N>
 template <std::size_t N>
 [[nodiscard, gnu::always_inline]] inline uint32_t lane_bits(const Pack<f32, N>& v, std::size_t l) {
 	return std::bit_cast<std::array<uint32_t, N>>(v.v)[l];
-}
-/// @brief Sets lane @p l of @p v.
-[[gnu::always_inline]] inline void set_lane_of(f32& v, std::size_t /*l*/, f32 x) {
-	v = x;
-}
-template <std::size_t N>
-[[gnu::always_inline]] inline void set_lane_of(Pack<f32, N>& v, std::size_t l, f32 x) {
-	v.set(l, x);
 }
 
 /// @brief The least lane of @p v.
@@ -243,8 +233,10 @@ struct Envelope {
 	struct CoefficientsT {
 		std::array<Segment<V>, kMaxSegments> segments{}; ///< The stages.
 		V release{kOff};                                 ///< The segment a gate-off enters, or kOff.
+		V restart{kOff};                                 ///< The level a gate-on enters from, or kOff.
 		// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name poly_kernel requires.
-		static constexpr auto fields = std::tuple{&CoefficientsT::segments, &CoefficientsT::release};
+		static constexpr auto fields =
+		    std::tuple{&CoefficientsT::segments, &CoefficientsT::release, &CoefficientsT::restart};
 	};
 	using Coefficients = CoefficientsT<f32>;
 
@@ -275,17 +267,22 @@ struct Envelope {
 		V fades{};          ///< 1 in a fade.
 		V index{kOff};      ///< The stage's segment, kFading, or kOff at rest (where a gap may still be closing).
 		V at{std::bit_cast<f32>(kNowhere)}; ///< The bits of that segment's number, or kNowhere at rest or in a fade.
+		V gate{kIdle};                      ///< The samples to a pending gate-on (@ref gate_on_at), or kIdle.
+		V release_gate{kIdle};              ///< The samples to a pending gate-off (@ref gate_off_at), or kIdle.
+		V fade_gate{kIdle};                 ///< The samples to a pending fade (@ref fade_at), or kIdle.
+		V fade_length{};                    ///< That fade's length in samples.
 		// NOLINTNEXTLINE(readability-identifier-naming): `step_fields` is the name poly_kernel reads.
 		static constexpr auto step_fields = std::tuple{&StateT::v, &StateT::a, &StateT::b, &StateT::c};
 		// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name poly_kernel requires.
-		static constexpr auto fields = std::tuple{&StateT::v,         &StateT::a,      &StateT::b,
-		                                          &StateT::c,         &StateT::hi,     &StateT::lo,
-		                                          &StateT::from,      &StateT::target, &StateT::length,
-		                                          &StateT::inverse,   &StateT::curve,  &StateT::scale,
-		                                          &StateT::decrement, &StateT::rate,   &StateT::most,
-		                                          &StateT::gap_left,  &StateT::slew,   &StateT::slew_inverse,
-		                                          &StateT::under,     &StateT::fades,  &StateT::index,
-		                                          &StateT::at};
+		static constexpr auto fields = std::tuple{&StateT::v,         &StateT::a,          &StateT::b,
+		                                          &StateT::c,         &StateT::hi,         &StateT::lo,
+		                                          &StateT::from,      &StateT::target,     &StateT::length,
+		                                          &StateT::inverse,   &StateT::curve,      &StateT::scale,
+		                                          &StateT::decrement, &StateT::rate,       &StateT::most,
+		                                          &StateT::gap_left,  &StateT::slew,       &StateT::slew_inverse,
+		                                          &StateT::under,     &StateT::fades,      &StateT::index,
+		                                          &StateT::at,        &StateT::gate,       &StateT::release_gate,
+		                                          &StateT::fade_gate, &StateT::fade_length};
 	};
 	using State = StateT<f32>;
 
@@ -306,46 +303,53 @@ struct Envelope {
 			g.next = an_index(g.next);
 		}
 		c.release = an_index(settings.program.release);
+		c.restart = settings.program.restart >= 0.f ? settings.program.restart : kOff;
 		return c;
 	}
 
-	/// @brief Starts segment 0 from the level there is: a retrigger never jumps.
+	/// @brief Starts segment 0: from the program's restart level, or (kOff) from the level there is, so a retrigger
+	/// never jumps.
 	static void gate_on(const Coefficients& c, State& s) {
-		s.gap_left = 0.f;
-		enter(c, s, 0, 0.f, s.v, 0.f);
+		s.v = stages::start_level(c.restart, s.v);
+		start(c, s, 0, s.v);
 	}
 	/// @brief Enters the release segment from the level there is. A program without one ignores it, as does an envelope
 	/// at rest, in a fade, or already in its release.
-	static void gate_off(const Coefficients& c, State& s) {
-		if (c.release >= 0.f && s.index >= 0.f && s.index != c.release && !(s.fades > 0.f)) {
-			s.gap_left = 0.f;
-			enter(c, s, 0, c.release, s.v, 0.f);
-		}
-	}
+	static void gate_off(const Coefficients& c, State& s) { release(c, s, 0, s.v); }
+
+	/// @brief A gate-on @p offset samples into the next block (later ones carry over, up to 2^24): as @ref gate_on,
+	/// between samples @p offset - 1 and @p offset. Of this and a pending one, the earlier is kept, so it fires once.
+	/// @details A pending gate ends a run, so it costs the step nothing: the stage it enters starts where a run does.
+	static void gate_on_at(const Coefficients& /*c*/, State& s, uint32_t offset) { arm(s.gate, offset); }
+	/// @brief A gate-off @p offset samples into the next block: as @ref gate_off, where @ref gate_on_at fires (its own
+	/// countdown). A gate-on and a gate-off due together fire on, then off: a note of no length enters its release.
+	static void gate_off_at(const Coefficients& /*c*/, State& s, uint32_t offset) { arm(s.release_gate, offset); }
 
 	/// @brief Fades to 0 along a raised cosine in @p length samples, from any stage; a fade already running keeps the
 	/// shorter of what is left of it and @p length, and an envelope at rest ignores it.
-	static void fade(State& s, f32 length) {
-#pragma clang fp contract(off) reassociate(off) reciprocal(off)
-		length = std::min(at_least_a_sample(length), kLongest);
-		if (s.index < 0.f || (s.fades > 0.f && ((1.f - s.hi) - s.lo) * s.length <= length)) {
-			return;
+	static void fade(State& s, f32 length) { enter_fade(s, 0, s.v, length); }
+	/// @brief A fade @p offset samples into the next block: as @ref fade, where @ref gate_on_at fires (its own
+	/// countdown). Of this and a pending one, the earlier is kept, with its length. Gates due together fire on, off,
+	/// then the fade.
+	static void fade_at(State& s, f32 length, uint32_t offset) {
+		const f32 before = s.fade_gate;
+		arm(s.fade_gate, offset);
+		if (s.fade_gate != before) {
+			s.fade_length = length;
 		}
-		const f32 level = s.v;
-		rest(s, 0);
-		s.gap_left = 0.f;
-		s.index = kFading;
-		s.fades = 1.f;
-		s.from = level;
-		s.length = length;
-		s.inverse = 1.f / length;
-		s.most = length < kFadePieces ? 1.f : trunc_nonnegative(length * (1.f / kFadePieces));
 	}
 
-	/// @brief Takes up each lane's running stage's settings where they changed.
+	/// @brief Takes up each lane's running stage's settings where they changed, then fires the gates due before the
+	/// block's first sample.
 	template <class V>
 	[[gnu::noinline]] static EmptyBlock prepare(const CoefficientsT<V>& c, StateT<V>& s, std::size_t /*n*/) {
 		follow_settings(c, s);
+		for (std::size_t l = 0; l < detail::kLanes<V>; ++l) {
+			if (lane_of(s.gate, l) == 0.f || lane_of(s.release_gate, l) == 0.f || lane_of(s.fade_gate, l) == 0.f)
+			    [[unlikely]] {
+				fire_due(c, s, l, lane_of(s.v, l));
+			}
+		}
 		return {};
 	}
 
@@ -356,7 +360,11 @@ struct Envelope {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		const V left = ((V{1.f} - s.hi) - s.lo) * s.length;
 		const V most = min(s.most, select(s.gap_left > V{0.f}, s.gap_left, V{kForever}));
-		const f32 samples = detail::least(min(left, most));
+		// A pending gate is a run's end; one is never due at a run's start, where it has fired
+		const V gates = min(min(select(s.gate > V{0.f}, s.gate, V{kForever}),
+		                        select(s.release_gate > V{0.f}, s.release_gate, V{kForever})),
+		                    select(s.fade_gate > V{0.f}, s.fade_gate, V{kForever}));
+		const f32 samples = detail::least(min(left, min(most, gates)));
 		return samples < static_cast<f32>(n) ? static_cast<std::size_t>(samples) : n;
 	}
 
@@ -395,6 +403,9 @@ struct Envelope {
 		if (any(ended)) [[unlikely]] {
 			go_on(c, s, ended);
 		}
+		if (any(max(max(s.gate, s.release_gate), s.fade_gate) >= V{0.f})) [[unlikely]] {
+			count_gates(c, s, m);
+		}
 	}
 
 	/// @brief One sample over V: f32 for one copy, Pack<f32, N> for one per lane.
@@ -408,6 +419,88 @@ struct Envelope {
 	}
 
 private:
+	/// A countdown with no gate pending.
+	static constexpr f32 kIdle = -1.f;
+
+	/// Arms @p countdown for @p offset samples on, keeping a pending one that is due sooner.
+	static void arm(f32& countdown, uint32_t offset) {
+		const auto samples = static_cast<f32>(std::min<uint32_t>(offset, 1U << 24));
+		if (countdown < 0.f || samples < countdown) {
+			countdown = samples;
+		}
+	}
+
+	/// Lane @p l enters segment 0 from @p from: a gate-on's, at the level there is or the restart's.
+	template <class V>
+	static void start(const CoefficientsT<V>& c, StateT<V>& s, std::size_t l, f32 from) {
+		put_lane(s.gap_left, l, 0.f);
+		enter(c, s, l, 0.f, from, 0.f);
+	}
+	/// Lane @p l enters its release from @p from, when its program has one and it is in a stage that is not it.
+	template <class V>
+	static void release(const CoefficientsT<V>& c, StateT<V>& s, std::size_t l, f32 from) {
+		const f32 r = lane_of(c.release, l);
+		const f32 index = lane_of(s.index, l);
+		if (stages::releases(r, index, lane_of(s.fades, l) > 0.f)) {
+			put_lane(s.gap_left, l, 0.f);
+			enter(c, s, l, r, from, 0.f);
+		}
+	}
+	/// Lane @p l 's gates due now, from the level @p level: on (from the restart level when the program has one), then
+	/// off; each fired gate goes idle. The step's map is untouched, so a run already set keeps it.
+	template <class V>
+	[[gnu::noinline]] static void fire_due(const CoefficientsT<V>& c, StateT<V>& s, std::size_t l, f32 level) {
+		const bool on = lane_of(s.gate, l) == 0.f;
+		const bool off = lane_of(s.release_gate, l) == 0.f;
+		const bool fading = lane_of(s.fade_gate, l) == 0.f;
+		if (on) {
+			put_lane(s.gate, l, kIdle);
+			level = stages::start_level(lane_of(c.restart, l), level);
+			start(c, s, l, level);
+		}
+		if (off) {
+			put_lane(s.release_gate, l, kIdle);
+			release(c, s, l, level);
+		}
+		if (fading) {
+			put_lane(s.fade_gate, l, kIdle);
+			enter_fade(s, l, level, lane_of(s.fade_length, l));
+		}
+		if (on || off || fading) {
+			put_lane(s.v, l, level); // the level the next run starts from, until it anchors its own
+		}
+	}
+	/// The pending gates counted down by a run of @p m samples; a gate due at its end fires there, from the level the
+	/// run's map leaves (replayed as the step steps it).
+	template <class V>
+	[[gnu::noinline]] static void count_gates(const CoefficientsT<V>& c, StateT<V>& s, std::size_t m) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		const auto samples = static_cast<f32>(m);
+		for (std::size_t l = 0; l < detail::kLanes<V>; ++l) {
+			bool due = false;
+			for (V* countdown : {&s.gate, &s.release_gate, &s.fade_gate}) {
+				if (const f32 left = lane_of(*countdown, l); left >= 0.f) {
+					put_lane(*countdown, l, left - samples);
+					due = due || left - samples == 0.f;
+				}
+			}
+			if (due) {
+				f32 v = lane_of(s.v, l);
+				f32 b = lane_of(s.b, l);
+				const f32 a = lane_of(s.a, l);
+				const f32 gain = lane_of(s.c, l);
+				for (std::size_t i = 0; i < m; ++i) {
+					b = b + gain;
+					v = b + (v * a);
+				}
+				// fire_due writes the level to v: put the run's own start back, which its loop steps from
+				const f32 run_start = lane_of(s.v, l);
+				fire_due(c, s, l, v);
+				put_lane(s.v, l, run_start);
+			}
+		}
+	}
+
 	/// The most a curve bends, in octaves: past it nothing of the stage but its first sample is heard, and 2^curve
 	/// leaves a float's range.
 	static constexpr f32 kMostOctaves = 24.f;
@@ -515,7 +608,7 @@ private:
 			const V v0 = s.from * cosine(rest);
 			const V v1 = s.from * cosine(end);
 			const V middle = s.from * cosine(max(rest - (step * V{0.5f}), V{0.f}));
-			const V reciprocal{1.f / detail::lane(samples, 0)};
+			const V reciprocal{1.f / lane_of(samples, 0)};
 			const V curvature = (((v1 - middle) - (middle - v0)) * V{4.f}) * (reciprocal * reciprocal);
 			const V slope = (v1 - v0) * reciprocal;
 			s.a = select(fading, V{1.f}, s.a);
@@ -564,7 +657,7 @@ private:
 			if (((detail::lane_bits(g.target, l) ^ detail::lane_bits(s.target, l))
 			     | (detail::lane_bits(g.curve, l) ^ detail::lane_bits(s.curve, l)) | length)
 			    != 0) [[unlikely]] {
-				take_up(c, s, l, detail::lane(s.index, l));
+				take_up(c, s, l, lane_of(s.index, l));
 			}
 		}
 	}
@@ -574,24 +667,24 @@ private:
 	template <class V>
 	[[gnu::noinline]] static void take_up(const CoefficientsT<V>& c, StateT<V>& s, std::size_t l, f32 i) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-		const f32 before = detail::lane(s.length, l);
+		const f32 before = lane_of(s.length, l);
 		load(c, s, l, i);
-		if (detail::lane(s.slew, l) > 0.f) {
+		if (lane_of(s.slew, l) > 0.f) {
 			return; // a slew goes on from its level
 		}
-		if (const f32 hi = detail::lane(s.hi, l); hi < 0.f) {
+		if (const f32 hi = lane_of(s.hi, l); hi < 0.f) {
 			// Starting between samples: that fraction of one, whatever the length
-			detail::set_lane_of(s.hi, l, (hi * before) * detail::lane(s.inverse, l));
+			put_lane(s.hi, l, (hi * before) * lane_of(s.inverse, l));
 		}
-		const f32 rest = (1.f - detail::lane(s.hi, l)) - detail::lane(s.lo, l);
-		const f32 left = rest * detail::lane(s.length, l);
+		const f32 rest = (1.f - lane_of(s.hi, l)) - lane_of(s.lo, l);
+		const f32 left = rest * lane_of(s.length, l);
 		if (left < 1.f) {
 			const Segment<V>& g = c.segments[static_cast<std::size_t>(i)];
-			enter(c, s, l, detail::lane(g.next, l), detail::lane(s.target, l), 0.f - left);
+			enter(c, s, l, lane_of(g.next, l), lane_of(s.target, l), 0.f - left);
 		}
-		const f32 gap = detail::lane(s.v, l) - curve_level(s, l);
+		const f32 gap = lane_of(s.v, l) - curve_level(s, l);
 		const bool closes = gap > kNoGap || gap < -kNoGap;
-		detail::set_lane_of(s.gap_left, l, closes ? kGapSamples : 0.f);
+		put_lane(s.gap_left, l, closes ? kGapSamples : 0.f);
 	}
 
 	/// The most samples a run of a stage takes: to be asked again each sample for a line's slew, whose arrival the next
@@ -610,19 +703,18 @@ private:
 	/// The length lane @p l slews over: up to its target, or down to it.
 	template <class V>
 	[[nodiscard, gnu::always_inline]] static f32 slew_length(const Segment<V>& g, const StateT<V>& s, std::size_t l) {
-		return detail::lane(g.target, l) > detail::lane(s.from, l) ? detail::lane(g.length, l)
-		                                                           : detail::lane(g.fall, l);
+		return lane_of(g.target, l) > lane_of(s.from, l) ? lane_of(g.length, l) : lane_of(g.fall, l);
 	}
 
 	/// The level lane @p l 's curve gives at its phase.
 	template <class V>
 	[[nodiscard]] static f32 curve_level(const StateT<V>& s, std::size_t l) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-		const f32 rest = (1.f - detail::lane(s.hi, l)) - detail::lane(s.lo, l);
-		const f32 scale = detail::lane(s.scale, l);
-		const f32 shape = scale == 0.f ? rest : exp2m1(detail::lane(s.curve, l) * rest) * scale;
-		const f32 target = detail::lane(s.target, l);
-		return target + ((detail::lane(s.from, l) - target) * shape);
+		const f32 rest = (1.f - lane_of(s.hi, l)) - lane_of(s.lo, l);
+		const f32 scale = lane_of(s.scale, l);
+		const f32 shape = scale == 0.f ? rest : exp2m1(lane_of(s.curve, l) * rest) * scale;
+		const f32 target = lane_of(s.target, l);
+		return target + ((lane_of(s.from, l) - target) * shape);
 	}
 
 	/// Segment @p i of lane @p l as its running stage: its settings and what is computed from them.
@@ -632,30 +724,30 @@ private:
 		const auto k = static_cast<std::size_t>(i);
 		assert(k < kMaxSegments);
 		const Segment<V>& g = c.segments[k];
-		const f32 target = detail::lane(g.target, l);
-		const f32 curve = detail::lane(g.curve, l);
-		const bool follows = detail::lane(g.follow, l) > 0.5f;
+		const f32 target = lane_of(g.target, l);
+		const f32 curve = lane_of(g.curve, l);
+		const bool follows = lane_of(g.follow, l) > 0.5f;
 		const f32 slew = follows ? slew_length(g, s, l) : 0.f;
-		detail::set_lane_of(s.slew, l, slew);
-		detail::set_lane_of(s.slew_inverse, l, follows ? 1.f / slew : 0.f);
-		detail::set_lane_of(s.fades, l, 0.f);
-		const f32 length = follows ? kForever : detail::lane(g.length, l);
+		put_lane(s.slew, l, slew);
+		put_lane(s.slew_inverse, l, follows ? 1.f / slew : 0.f);
+		put_lane(s.fades, l, 0.f);
+		const f32 length = follows ? kForever : lane_of(g.length, l);
 		const bool forever = length == kForever;
 		const f32 inverse = forever ? 0.f : 1.f / length;
-		detail::set_lane_of(s.index, l, i);
-		detail::set_lane_of(s.at, l, std::bit_cast<f32>(static_cast<uint32_t>(k)));
-		detail::set_lane_of(s.target, l, target);
-		detail::set_lane_of(s.length, l, length);
-		detail::set_lane_of(s.inverse, l, inverse);
-		detail::set_lane_of(s.curve, l, curve);
-		detail::set_lane_of(s.scale, l, forever ? 0.f : curve_scale(curve));
+		put_lane(s.index, l, i);
+		put_lane(s.at, l, std::bit_cast<f32>(static_cast<uint32_t>(k)));
+		put_lane(s.target, l, target);
+		put_lane(s.length, l, length);
+		put_lane(s.inverse, l, inverse);
+		put_lane(s.curve, l, curve);
+		put_lane(s.scale, l, forever ? 0.f : curve_scale(curve));
 		// A slew's along its own length; in a line where its curve is 0 or less
-		const f32 octaves = follows ? (curve > 0.f ? curve : 0.f) * detail::lane(s.slew_inverse, l) : curve * inverse;
-		detail::set_lane_of(s.decrement, l, octaves * std::numbers::ln2_v<f32>);
-		detail::set_lane_of(s.rate, l, 0.f - exp2m1(0.f - octaves));
-		detail::set_lane_of(s.most, l, most_of(follows, curve, length));
+		const f32 octaves = follows ? (curve > 0.f ? curve : 0.f) * lane_of(s.slew_inverse, l) : curve * inverse;
+		put_lane(s.decrement, l, octaves * std::numbers::ln2_v<f32>);
+		put_lane(s.rate, l, 0.f - exp2m1(0.f - octaves));
+		put_lane(s.most, l, most_of(follows, curve, length));
 		if (forever && !follows) {
-			detail::set_lane_of(s.from, l, target);
+			put_lane(s.from, l, target);
 		}
 	}
 
@@ -667,49 +759,36 @@ private:
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		// A program whose segments lead to each other with nothing left of any comes to rest
 		for (std::size_t passed = 0; passed <= kMaxSegments; ++passed) {
-			detail::set_lane_of(s.lo, l, 0.f);
+			put_lane(s.lo, l, 0.f);
 			if (i < 0.f) {
 				rest(s, l);
 				return;
 			}
 			load(c, s, l, i);
 			const Segment<V>& g = c.segments[static_cast<std::size_t>(i)];
-			const f32 target = detail::lane(s.target, l);
-			const f32 length = detail::lane(s.length, l);
+			const f32 target = lane_of(s.target, l);
+			const f32 length = lane_of(s.length, l);
 			if (length == kForever) {
-				detail::set_lane_of(s.hi, l, 0.f);
-				if (detail::lane(g.follow, l) > 0.5f) {
-					detail::set_lane_of(s.from, l, from);
-					detail::set_lane_of(s.under, l, 0.f);
+				put_lane(s.hi, l, 0.f);
+				if (lane_of(g.follow, l) > 0.5f) {
+					put_lane(s.from, l, from);
+					put_lane(s.under, l, 0.f);
 					load(c, s, l, i); // its direction, from here
 				}
 				return;
 			}
-			f32 hi = position * detail::lane(s.inverse, l);
-			f32 left = length - position;
-			f32 end = target;
-			if (detail::lane(g.resume, l) > 0.5f && from > 0.f) {
-				if (from < target) {
-					const CurvePosition at = curve_position(detail::lane(s.curve, l), from / target);
-					hi = at.phase;
-					detail::set_lane_of(s.lo, l, at.rest);
-					left = ((1.f - at.phase) - at.rest) * length;
-					from = 0.f;
-				}
-				else { // there already
-					left = 0.f;
-					end = from;
-				}
-			}
-			detail::set_lane_of(s.from, l, from);
-			detail::set_lane_of(s.hi, l, hi);
-			if (left >= 1.f) {
+			const stages::Entry e = stages::entry(lane_of(g.resume, l) > 0.5f, from, target, lane_of(s.curve, l),
+			                                      length, lane_of(s.inverse, l), position);
+			put_lane(s.lo, l, e.lo);
+			put_lane(s.from, l, e.from);
+			put_lane(s.hi, l, e.hi);
+			if (e.left >= 1.f) {
 				return;
 			}
 			// Nothing of it is left for a sample: on to the next
-			position = 0.f - left;
-			from = end;
-			i = detail::lane(g.next, l);
+			position = 0.f - e.left;
+			from = e.end;
+			i = lane_of(g.next, l);
 		}
 		rest(s, l);
 	}
@@ -718,23 +797,42 @@ private:
 	template <class V>
 	static void rest(StateT<V>& s, std::size_t l) {
 		const State resting{};
-		detail::set_lane_of(s.hi, l, resting.hi);
-		detail::set_lane_of(s.lo, l, resting.lo);
-		detail::set_lane_of(s.from, l, resting.from);
-		detail::set_lane_of(s.target, l, resting.target);
-		detail::set_lane_of(s.length, l, resting.length);
-		detail::set_lane_of(s.inverse, l, resting.inverse);
-		detail::set_lane_of(s.curve, l, resting.curve);
-		detail::set_lane_of(s.scale, l, resting.scale);
-		detail::set_lane_of(s.decrement, l, resting.decrement);
-		detail::set_lane_of(s.rate, l, resting.rate);
-		detail::set_lane_of(s.most, l, resting.most);
-		detail::set_lane_of(s.slew, l, resting.slew);
-		detail::set_lane_of(s.slew_inverse, l, resting.slew_inverse);
-		detail::set_lane_of(s.under, l, resting.under);
-		detail::set_lane_of(s.fades, l, resting.fades);
-		detail::set_lane_of(s.index, l, resting.index);
-		detail::set_lane_of(s.at, l, resting.at);
+		put_lane(s.hi, l, resting.hi);
+		put_lane(s.lo, l, resting.lo);
+		put_lane(s.from, l, resting.from);
+		put_lane(s.target, l, resting.target);
+		put_lane(s.length, l, resting.length);
+		put_lane(s.inverse, l, resting.inverse);
+		put_lane(s.curve, l, resting.curve);
+		put_lane(s.scale, l, resting.scale);
+		put_lane(s.decrement, l, resting.decrement);
+		put_lane(s.rate, l, resting.rate);
+		put_lane(s.most, l, resting.most);
+		put_lane(s.slew, l, resting.slew);
+		put_lane(s.slew_inverse, l, resting.slew_inverse);
+		put_lane(s.under, l, resting.under);
+		put_lane(s.fades, l, resting.fades);
+		put_lane(s.index, l, resting.index);
+		put_lane(s.at, l, resting.at);
+	}
+
+	/// Lane @p l fades to 0 from @p level over @p length samples, as @ref fade says; at rest it is left alone.
+	template <class V>
+	static void enter_fade(StateT<V>& s, std::size_t l, f32 level, f32 length) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		length = std::min(at_least_a_sample(length), kLongest);
+		const f32 left = ((1.f - lane_of(s.hi, l)) - lane_of(s.lo, l)) * lane_of(s.length, l);
+		if (lane_of(s.index, l) < 0.f || (lane_of(s.fades, l) > 0.f && left <= length)) {
+			return;
+		}
+		rest(s, l);
+		put_lane(s.gap_left, l, 0.f);
+		put_lane(s.index, l, kFading);
+		put_lane(s.fades, l, 1.f);
+		put_lane(s.from, l, level);
+		put_lane(s.length, l, length);
+		put_lane(s.inverse, l, 1.f / length);
+		put_lane(s.most, l, length < kFadePieces ? 1.f : trunc_nonnegative(length * (1.f / kFadePieces)));
 	}
 
 	/// Each lane whose stage ends with this run enters its next.
@@ -743,11 +841,10 @@ private:
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		for (std::size_t l = 0; l < detail::kLanes<V>; ++l) {
 			if (held(ended, l)) {
-				const f32 left = ((1.f - detail::lane(s.hi, l)) - detail::lane(s.lo, l)) * detail::lane(s.length, l);
-				const f32 index = detail::lane(s.index, l);
-				const f32 next =
-				    index == kFading ? kOff : detail::lane(c.segments[static_cast<std::size_t>(index)].next, l);
-				enter(c, s, l, next, detail::lane(s.target, l), 0.f - left);
+				const f32 left = ((1.f - lane_of(s.hi, l)) - lane_of(s.lo, l)) * lane_of(s.length, l);
+				const f32 index = lane_of(s.index, l);
+				const f32 next = index == kFading ? kOff : lane_of(c.segments[static_cast<std::size_t>(index)].next, l);
+				enter(c, s, l, next, lane_of(s.target, l), 0.f - left);
 			}
 		}
 	}

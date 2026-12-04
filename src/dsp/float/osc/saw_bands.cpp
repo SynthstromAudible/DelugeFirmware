@@ -17,6 +17,7 @@
 #include "dsp/float/osc/saw_bands.h"
 
 #include "board_config.h"
+#include "dsp/float/osc/detail/quarter_sine.h"
 
 #include <array>
 #include <numbers>
@@ -25,52 +26,12 @@ namespace deluge::dsp::fp {
 
 namespace detail {
 // NOLINTBEGIN(cppcoreguidelines-avoid-non-const-global-variables): written once, by build_saw_bands().
-// The 90 KB set lives in SDRAM on the device: on-chip it did not fit the bench image's link. It is all-zero until
+// The 38 KB set lives in SDRAM on the device: on-chip it did not fit the bench image's link. It is all-zero until
 // build_saw_bands() fills it at run time, so placing it in the zeroed .sdram_bss section is legal.
-PLACE_SDRAM_BSS std::array<f32, kSawBands*(kSawBandSize + 1)> saw_band_storage;
+PLACE_SDRAM_BSS std::array<f32, kBandSetSize> saw_band_storage;
 bool saw_bands_built = false;
 // NOLINTEND(cppcoreguidelines-avoid-non-const-global-variables)
 } // namespace detail
-
-namespace {
-
-constexpr std::size_t kBandStride = kSawBandSize + 1;
-constexpr std::size_t kQuarter = kSawBandSize / 4;
-
-/// cos and sin of 2π/kSawBandSize, as the nearest doubles.
-constexpr double kStepCos = 0.9999952938095762;
-constexpr double kStepSin = 0.003067956762965976;
-
-/// sin(2π k / kSawBandSize) for k = 0 … kSawBandSize / 4, from basic double arithmetic only.
-/// Rotating (cos, sin) by the step angle k times accumulates a rounding error of about k · 1e-16, so every entry is
-/// within 1e-13 of the true sine; the top entry is set to its exact value, 1.
-struct QuarterSine {
-	std::array<double, kQuarter + 1> value{};
-
-	QuarterSine() {
-#pragma clang fp contract(off) reassociate(off) reciprocal(off)
-		double c = 1.0;
-		double s = 0.0;
-		for (std::size_t k = 1; k < kQuarter; ++k) {
-			const double next_c = (c * kStepCos) - (s * kStepSin);
-			const double next_s = (s * kStepCos) + (c * kStepSin);
-			c = next_c;
-			s = next_s;
-			value[k] = s;
-		}
-		value[kQuarter] = 1.0;
-	}
-
-	/// sin(2π k / kSawBandSize) for any k below kSawBandSize, by the sine's symmetries.
-	[[nodiscard]] double at(std::size_t k) const {
-		if (k >= kSawBandSize / 2) {
-			return -at(k - (kSawBandSize / 2));
-		}
-		return value[k <= kQuarter ? k : (kSawBandSize / 2) - k];
-	}
-};
-
-} // namespace
 
 void build_saw_bands() {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
@@ -79,18 +40,18 @@ void build_saw_bands() {
 	}
 	// About 4 KB, on the caller's stack for the one build (at boot, off the audio tier) rather than in .bss for the
 	// image's life.
-	const QuarterSine sine;
+	const detail::QuarterSine sine;
 	const double scale = -2.0 / std::numbers::pi;
-	for (std::size_t i = 0; i < kBandStride; ++i) {
-		// Band 10 holds harmonic 1; band b adds the harmonics above 2^(9 − b) up to 2^(10 − b).
-		double sum = 0.0;
-		std::size_t h = 1;
-		for (std::size_t band = kSawBands; band-- > 0;) {
-			const std::size_t top = std::size_t{1} << (kSawBands - 1 - band);
-			for (; h <= top; ++h) {
-				sum += sine.at((h * i) % kSawBandSize) / static_cast<double>(h);
+	for (std::size_t band = 0; band < kSawBands; ++band) {
+		const std::size_t top = std::size_t{1} << (kSawBands - 1 - band);
+		const std::size_t size = band_size(band);
+		const std::size_t step = kSawBandSize / size; // the sine table's stride for this band's samples
+		for (std::size_t i = 0; i <= size; ++i) {
+			double sum = 0.0;
+			for (std::size_t h = 1; h <= top; ++h) {
+				sum += sine.at((h * i * step) % kSawBandSize) / static_cast<double>(h);
 			}
-			detail::saw_band_storage[(band * kBandStride) + i] = static_cast<f32>(scale * sum);
+			detail::saw_band_storage[band_offset(band) + i] = static_cast<f32>(scale * sum);
 		}
 	}
 	detail::saw_bands_built = true;

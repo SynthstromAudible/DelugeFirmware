@@ -539,6 +539,101 @@ const std::vector<std::string_view> kFloatFilterCaseNames{
     "delay_feedback_chain_digital",
 };
 
+/// The physical list's names, in order.
+const std::vector<std::string_view> kPhysicalCaseNames{
+    "calibration_loop",
+    "fp_modal_16_mono",
+    "fp_modal_32_mono",
+    "fp_modal_64_mono",
+    "fp_modal_64_poly4",
+    "fp_modal_64_bank4",
+    "fp_modal_64_configure",
+    "fp_string_plain_mono_contiguous",
+    "fp_string_plain_mono_interleaved",
+    "fp_string_plain_poly4_contiguous",
+    "fp_string_plain_poly4_interleaved",
+    "fp_string_dispersion_mono_contiguous",
+    "fp_string_dispersion_mono_interleaved",
+    "fp_string_dispersion_poly4_contiguous",
+    "fp_string_dispersion_poly4_interleaved",
+    "fp_string_low_poly4",
+    "fp_reciprocal_hw_poly4",
+    "fp_reciprocal_portable_poly4",
+    "delay_feedback_chain_analog",
+    "delay_feedback_chain_digital",
+};
+
+/// The Macro primitives list's names, in order.
+const std::vector<std::string_view> kMacroCaseNames{
+    "calibration_loop",
+    "fp_event_saw_mono",
+    "fp_event_saw_poly4",
+    "fp_event_slope_mono",
+    "fp_event_slope_poly4",
+    "fp_event_shape_mono",
+    "fp_event_shape_poly4",
+    "fp_event_shape_sync_mono",
+    "fp_event_shape_sync_poly4",
+    "fp_event_phase_sync_mono",
+    "fp_event_phase_sync_poly4",
+    "fp_event_saw_notch_mono",
+    "fp_event_saw_notch_poly4",
+    "fp_fm_pair_mono",
+    "fp_fm_pair_poly4",
+    "fp_quadrature_sine_poly4",
+    "fp_harmonic24_mono",
+    "fp_harmonic24_poly4",
+    "fp_harmonic24_stride4",
+    "fp_grainlet_poly4",
+    "fp_z_poly4",
+    "fp_table_shaper_folder_poly4",
+    "fp_terrain_poly4",
+    "fp_lpg_vactrol_mono",
+    "fp_lpg_vactrol_poly4",
+    "fp_svf_low_high_poly4",
+    "fp_rsqrt_hw_poly4",
+    "fp_rsqrt_portable_poly4",
+    "delay_feedback_chain_analog",
+    "delay_feedback_chain_digital",
+};
+
+/// The layered-drum list's names, in order.
+const std::vector<std::string_view> kLayeredDrumCaseNames{
+    "calibration_loop",
+    "fp_feedback_comb_mono",
+    "fp_feedback_comb_poly4",
+    "fp_saturating_loop_mono",
+    "fp_saturating_loop_poly4",
+    "fp_bore_mono",
+    "fp_bore_poly4",
+    "fp_tzfm_sine_mono",
+    "fp_tzfm_sine_poly4",
+    "fp_tzfm_saw_mono",
+    "fp_tzfm_saw_poly4",
+    "fp_random_slope_poly4",
+    "fp_chamberlin_svf_mono",
+    "fp_chamberlin_svf_poly4",
+    "fp_layered_drum_part_stage_poly4",
+    "fp_envelope_offset_poly4",
+};
+
+/// The analog-drum list's names, in order.
+const std::vector<std::string_view> kAnalogDrumCaseNames{
+    "calibration_loop",
+    "fixed_strike",
+    "fixed_chamberlin_svf_band1",
+    "fixed_chamberlin_svf_high2_punch",
+    "fixed_square_cluster6",
+    "fixed_leaky_integrator",
+    "fixed_expo_decay",
+    "analog_bass_drum",
+    "analog_snare_drum",
+    "analog_hat",
+    "analog_fm_drum",
+    "analog_fm_drum_overdrive",
+    "analog_fm_drum_noise",
+};
+
 /// The float voice list's names, in order.
 const std::vector<std::string_view> kFloatVoiceCaseNames{
     "calibration_loop",
@@ -569,7 +664,117 @@ const std::vector<std::string_view> kFloatVoiceCaseNames{
     "delay_feedback_chain_digital",
 };
 
+/// The float warp list's names, in order.
+const std::vector<std::string_view> kFloatWarpCaseNames{
+    "calibration_loop",
+    "fp_table_saw_poly4",
+    "fp_warp_dry_x1_poly4",
+    "fp_warp_dry_x2_poly4",
+    "fp_warp_pm_poly4",
+    "fp_warp_pm_feedback_poly4",
+    "fp_warp_fm_linear_poly4",
+    "fp_warp_sync_hard_poly4",
+    "fp_warp_squeeze_poly4",
+    "fp_warp_harmonic_poly4",
+    "fp_warp_fold_poly4",
+    "fp_warp_two_slots_poly4",
+    "fp_warp_pm_mono",
+    "fp_warp_super_x1_poly4",
+    "fp_warp_super_x1_mono",
+    "fp_warp_super_pulse_x1_poly4",
+    "fp_warp_super_count3_x1_poly4",
+    "fp_warp_super_pm_poly4",
+    "fp_warp_super_pm_mono",
+    "fp_warp_super_fold_poly4",
+    "fp_warp_wt_flat_x1_poly4",
+    "fp_warp_wt_flat_x1_f256_poly4",
+    "fp_warp_wt_flat_x1_mono",
+    "fp_warp_wt2d_a45_f256_poly4",
+    "fp_warp_wt2d_a90_f256_poly4",
+    "fp_warp_wt2d_a45_f64_poly4",
+    "fp_warp_wt2d_a45_mono",
+    "fp_warp_wt_scan_poly4",
+    "fp_warp_wt2d_scan_poly4",
+    "fp_warp_wt_pm_poly4",
+    "fp_halfband_allpass_poly4",
+    "fp_halfband_allpass_mono",
+    "fp_halfband_fir_poly4",
+    "fp_halfband_fir_mono",
+    "delay_feedback_chain_analog",
+    "delay_feedback_chain_digital",
+};
+
+/// The float wavetable list's names, in order.
+const std::vector<std::string_view> kFloatWavetableCaseNames{
+    "calibration_loop",
+    "fp_table_saw_poly4",
+    "delay_feedback_chain_analog",
+    "delay_feedback_chain_digital",
+};
+
+/// The float pool list's names, in order.
+const std::vector<std::string_view> kFloatPoolCaseNames{
+    "calibration_loop",
+    "fp_voice_blep_sustain_mono",
+    "fp_voice_blep_sustain_poly4",
+    "fp_pool_blep_1",
+    "fp_pool_blep_2",
+    "fp_pool_blep_3",
+    "fp_pool_blep_4",
+    "fp_pool_blep_5",
+    "fp_pool_blep_8",
+    "fp_pool_blep_churn",
+    "delay_feedback_chain_analog",
+    "delay_feedback_chain_digital",
+};
+
+/// The float pool warp list's names, in order.
+const std::vector<std::string_view> kFloatPoolWarpCaseNames{
+    "calibration_loop",
+    "fp_pool_warp_1",
+    "fp_pool_warp_2",
+    "fp_pool_warp_4",
+    "fp_pool_warp_dire_4",
+    "fp_pool_warp_super_1",
+    "fp_pool_warp_super_2",
+    "fp_pool_warp_super_4",
+    "fp_pool_warp_super_pm_1",
+    "fp_pool_warp_super_pm_2",
+    "fp_pool_warp_super_pm_4",
+    "fp_pool_warp_wt_1",
+    "fp_pool_warp_wt_2",
+    "fp_pool_warp_wt_4",
+    "fp_pool_warp_wt2d_1",
+    "fp_pool_warp_wt2d_2",
+    "fp_pool_warp_wt2d_4",
+    "fp_pool_warp_wt_super_1",
+    "fp_pool_warp_wt_super_2",
+    "fp_pool_warp_wt_super_4",
+    "fp_pool_warp_wt_super_warped_1",
+    "fp_pool_warp_wt_super_warped_2",
+    "fp_pool_warp_wt_super_warped_4",
+    "fp_pool_warp_entry_1",
+    "fp_pool_warp_entry_2",
+    "fp_pool_warp_no_fold_1",
+    "fp_pool_warp_no_fold_4",
+    "fp_pool_warp_crossfade_1",
+    "fp_pool_warp_crossfade_4",
+    "delay_feedback_chain_analog",
+    "delay_feedback_chain_digital",
+};
+
 /// The effect chain list's names, in order.
+const std::vector<std::string_view> kFloatInstrumentCaseNames{
+    "calibration_loop",
+    "fp_instrument_warp_1",
+    "fp_instrument_warp_4",
+    "fp_instrument_direct_4",
+    "fp_instrument_direct_4_matrix",
+    "fp_instrument_direct_4_envelopes",
+    "delay_feedback_chain_analog",
+    "delay_feedback_chain_digital",
+};
+
 const std::vector<std::string_view> kFxChainCaseNames{
     "calibration_loop",
     "fx_chain_sound",
@@ -900,6 +1105,48 @@ std::vector<int32_t> chain3_reference(std::size_t n, uint32_t& low, int32_t& hig
 	return second;
 }
 
+/// The cases these specs time directly: their own, as the lists' own their statics.
+struct SpecCases {
+	AmplitudeCase amplitude;
+	AntialiasedTanhCase antialiased_tanh;
+	BandLimitedTableCase band_limited_table;
+	Chain3FusedCase chain3_fused;
+	Chain3PassesCase chain3_passes;
+	CrudeAmplitudeCase crude_amplitude;
+	CrudeSawCase crude_saw;
+	CrudeSquareCase crude_square;
+	CrudeTriangleCase crude_triangle;
+	DelayFeedbackChainAnalogCase delay_feedback_chain_analog;
+	DelayFeedbackChainDigitalCase delay_feedback_chain_digital;
+	DelayFeedbackChainDigitalOutOfPlaceCase delay_feedback_chain_digital_out_of_place;
+	DelayFeedbackLegacyAnalogCase delay_feedback_legacy_analog;
+	DelayFeedbackPassesAnalogCase delay_feedback_passes_analog;
+	DelayFeedbackPassesDigitalCase delay_feedback_passes_digital;
+	DryWetBlendCase dry_wet_blend;
+	DuckEnvelopeCase duck_envelope;
+	MonoGainCase mono_gain;
+	MonoVecGainCase mono_vec_gain;
+	OnePoleAllPassCase one_pole_ap;
+	OnePoleLowPassCase one_pole_lp;
+	OnePoleX2Case one_pole_x2;
+	OnePoleX4Case one_pole_x4;
+	PulseCase pulse;
+	ShiftTrackerCase shift_tracker;
+	ShiftTrackerX4Case shift_tracker_x4;
+	ShiftTrackerX8Case shift_tracker_x8;
+	StereoAntialiasedTanhCase stereo_antialiased_tanh;
+	StereoGainCase stereo_gain;
+	SyncedPulseCase synced_pulse;
+	Tanh3Case tanh3;
+	WavetableCase wavetable;
+};
+
+/// The one SpecCases the specs share.
+SpecCases& spec_cases() {
+	static SpecCases cases;
+	return cases;
+}
+
 } // namespace
 
 // clang-format off
@@ -1170,7 +1417,16 @@ describe bench_runner("The DSP benchmark runner", ${
 		                                     std::pair{CaseList::VA_SHAPES, kVaShapeCaseNames},
 		                                     std::pair{CaseList::PITCH_SHIFT, kPitchShiftCaseNames},
 		                                     std::pair{CaseList::FLOAT_FILTERS, kFloatFilterCaseNames},
-		                                     std::pair{CaseList::FLOAT_VOICE, kFloatVoiceCaseNames}}) {
+		                                     std::pair{CaseList::FLOAT_VOICE, kFloatVoiceCaseNames},
+		                                     std::pair{CaseList::FLOAT_WARP, kFloatWarpCaseNames},
+		                                     std::pair{CaseList::FLOAT_WAVETABLE, kFloatWavetableCaseNames},
+		                                     std::pair{CaseList::FLOAT_POOL, kFloatPoolCaseNames},
+		                                     std::pair{CaseList::FLOAT_POOL_WARP, kFloatPoolWarpCaseNames},
+		                                     std::pair{CaseList::FLOAT_INSTRUMENT, kFloatInstrumentCaseNames},
+		                                     std::pair{CaseList::PHYSICAL, kPhysicalCaseNames},
+		                                     std::pair{CaseList::MACRO, kMacroCaseNames},
+		                                     std::pair{CaseList::LAYERED_DRUM, kLayeredDrumCaseNames},
+		                                     std::pair{CaseList::ANALOG_DRUM, kAnalogDrumCaseNames}}) {
 				std::vector<std::string_view> names;
 				for (const Case& c : cases(list)) {
 					names.push_back(c.name);
@@ -1255,7 +1511,16 @@ describe bench_runner("The DSP benchmark runner", ${
 		                                     std::pair{CaseList::VA_SHAPES, kVaShapeCaseNames},
 		                                     std::pair{CaseList::PITCH_SHIFT, kPitchShiftCaseNames},
 		                                     std::pair{CaseList::FLOAT_FILTERS, kFloatFilterCaseNames},
-		                                     std::pair{CaseList::FLOAT_VOICE, kFloatVoiceCaseNames}}) {
+		                                     std::pair{CaseList::FLOAT_VOICE, kFloatVoiceCaseNames},
+		                                     std::pair{CaseList::FLOAT_WARP, kFloatWarpCaseNames},
+		                                     std::pair{CaseList::FLOAT_WAVETABLE, kFloatWavetableCaseNames},
+		                                     std::pair{CaseList::FLOAT_POOL, kFloatPoolCaseNames},
+		                                     std::pair{CaseList::FLOAT_POOL_WARP, kFloatPoolWarpCaseNames},
+		                                     std::pair{CaseList::FLOAT_INSTRUMENT, kFloatInstrumentCaseNames},
+		                                     std::pair{CaseList::PHYSICAL, kPhysicalCaseNames},
+		                                     std::pair{CaseList::MACRO, kMacroCaseNames},
+		                                     std::pair{CaseList::LAYERED_DRUM, kLayeredDrumCaseNames},
+		                                     std::pair{CaseList::ANALOG_DRUM, kAnalogDrumCaseNames}}) {
 				lines.clear();
 				counters.reset();
 				const RunConfig config{.block_sizes = kBlockSizes};
@@ -1280,11 +1545,11 @@ describe bench_runner("The DSP benchmark runner", ${
 		});
 
 		it("fills the inputs from the same seed at every setup", _ {
-			CaseSet& set = case_set();
-			set.amplitude.setup(32);
+			AmplitudeCase amplitude;
+			amplitude.setup(32);
 			const std::vector<int32_t> first_a{raw_input_a().begin(), raw_input_a().end()};
 			const std::vector<int32_t> first_b{raw_input_b().begin(), raw_input_b().end()};
-			set.amplitude.setup(128);
+			amplitude.setup(128);
 			expect(std::vector<int32_t>{raw_input_a().begin(), raw_input_a().end()}).to_equal(first_a);
 			expect(std::vector<int32_t>{raw_input_b().begin(), raw_input_b().end()}).to_equal(first_b);
 			expect(first_a).not_().to_equal(first_b);
@@ -1292,22 +1557,22 @@ describe bench_runner("The DSP benchmark runner", ${
 		});
 
 		it("runs the calibration loop's known iteration count", _ {
-			CaseSet& set = case_set();
+			CalibrationLoop calibration_loop;
 			for (const std::size_t n : kSizes) {
-				render(set.calibration_loop, n, 1);
-				expect(set.calibration_loop.last_iterations())
+				render(calibration_loop, n, 1);
+				expect(calibration_loop.last_iterations())
 				    .to_equal(static_cast<uint32_t>(CalibrationLoop::kIterationsPerSample * n));
 				// Each iteration multiplies the product by the factor twice, each multiply consuming the last one's result.
 				uint32_t product = 1;
 				for (std::size_t i = 0; i < CalibrationLoop::kIterationsPerSample * n * 2; ++i) {
 					product *= CalibrationLoop::kProductFactor;
 				}
-				expect(set.calibration_loop.last_product()).to_equal(product);
+				expect(calibration_loop.last_product()).to_equal(product);
 			}
 		});
 
 		it("mixes the raw wave into the mix at the VCA's ramp", _ {
-			CaseSet& set = case_set();
+			SpecCases& set = spec_cases();
 			// Amplitude: vqdmulh of the raw sample by the first lane's halved amplitude, (value + increment) >> 1, plus
 			// the mix, wrapping.
 			render(set.amplitude, kMaxBlock, 1);
@@ -1323,7 +1588,7 @@ describe bench_runner("The DSP benchmark runner", ${
 		});
 
 		it("runs each oscillator free at its configured increment", _ {
-			CaseSet& set = case_set();
+			SpecCases& set = spec_cases();
 			for (const std::size_t n : kSizes) {
 				const auto advanced = [n](deluge::dsp::UQ<32> increment, std::size_t blocks) {
 					return deluge::dsp::advanced(deluge::dsp::UQ<32>{}, increment, n * blocks).raw();
@@ -1344,7 +1609,7 @@ describe bench_runner("The DSP benchmark runner", ${
 		});
 
 		it("advances the synced pulse's master by each block and crosses over within every timed run", _ {
-			CaseSet& set = case_set();
+			SpecCases& set = spec_cases();
 			for (const std::size_t n : kSizes) {
 				render(set.synced_pulse, n, 3);
 				expect(set.synced_pulse.master_phase().raw())
@@ -1355,7 +1620,7 @@ describe bench_runner("The DSP benchmark runner", ${
 		it("restarts the synced pulse at a sync reset within a run", _ {
 			// Free-running, the pulse's half-rate phase advances by n times its increment each block, and is stored
 			// back doubled. A reset at a crossover moves it off that track.
-			CaseSet& set = case_set();
+			SpecCases& set = spec_cases();
 			for (const std::size_t n : kSizes) {
 				const std::size_t blocks = RunConfig{}.blocks_per_run(n);
 				uint32_t free_running = 0;
@@ -1370,7 +1635,7 @@ describe bench_runner("The DSP benchmark runner", ${
 		});
 
 		it("configures each gain as documented", _ {
-			CaseSet& set = case_set();
+			SpecCases& set = spec_cases();
 			set.mono_gain.setup(32);
 			expect(set.mono_gain.component().coefficients().gain.raw()).to_equal(MonoGainCase::kGain.raw());
 			set.mono_vec_gain.setup(32);
@@ -1380,7 +1645,7 @@ describe bench_runner("The DSP benchmark runner", ${
 		});
 
 		it("keeps the stereo frames at full scale through a whole in-place run at every block size", _ {
-			CaseSet& set = case_set();
+			SpecCases& set = spec_cases();
 			for (const std::size_t n : kSizes) {
 				const std::size_t blocks = RunConfig{}.blocks_per_run(n);
 				set.stereo_gain.setup(n);
@@ -1397,7 +1662,7 @@ describe bench_runner("The DSP benchmark runner", ${
 
 		it("removes input_a's slow part from silence, as the delay's blocker does, at every block size", _ {
 			using Tracker = ShiftTrackerCase::Tracker;
-			CaseSet& set = case_set();
+			SpecCases& set = spec_cases();
 			for (const std::size_t n : kSizes) {
 				set.shift_tracker.setup(n);
 				expect(set.shift_tracker.component().coefficients().mode).to_equal(Tracker::Mode::REMOVE);
@@ -1422,7 +1687,7 @@ describe bench_runner("The DSP benchmark runner", ${
 
 		it("low- and all-passes input_a from silence, as the one-pole class does, at every block size", _ {
 			using Mode = dsp::fixed::OnePole::Mode;
-			CaseSet& set = case_set();
+			SpecCases& set = spec_cases();
 			for (const std::size_t n : kSizes) {
 				set.one_pole_lp.setup(n);
 				set.one_pole_ap.setup(n);
@@ -1458,7 +1723,7 @@ describe bench_runner("The DSP benchmark runner", ${
 		});
 
 		it("saturates input_a from the centre, as the anti-aliased tanh stepped by hand does, at every block size", _ {
-			CaseSet& set = case_set();
+			SpecCases& set = spec_cases();
 			for (const std::size_t n : kSizes) {
 				set.antialiased_tanh.setup(n);
 				expect(set.antialiased_tanh.component().coefficients().drive).to_equal(3u);
@@ -1479,7 +1744,7 @@ describe bench_runner("The DSP benchmark runner", ${
 		});
 
 		it("saturates input_a as tanh<3> does, at every block size", _ {
-			CaseSet& set = case_set();
+			SpecCases& set = spec_cases();
 			for (const std::size_t n : kSizes) {
 				set.tanh3.setup(n);
 				render(set.tanh3, n, 2);
@@ -1490,7 +1755,7 @@ describe bench_runner("The DSP benchmark runner", ${
 		});
 
 		it("blends input_a (dry) with input_b (wet) at a half, as the filters' fade does, at every block size", _ {
-			CaseSet& set = case_set();
+			SpecCases& set = spec_cases();
 			for (const std::size_t n : kSizes) {
 				set.dry_wet_blend.setup(n);
 				expect(set.dry_wet_blend.component().coefficients().level.raw()).to_equal(int32_t{1 << 30});
@@ -1507,7 +1772,7 @@ describe bench_runner("The DSP benchmark runner", ${
 		});
 
 		it("low-passes each lane of the lanes input from silence, op-major, as the mono pole does, at every block size", _ {
-			CaseSet& set = case_set();
+			SpecCases& set = spec_cases();
 			const auto check = [&]<std::size_t N>(LanesOnePoleCase<N>& c) {
 				for (const std::size_t n : kSizes) {
 					c.setup(n);
@@ -1540,7 +1805,7 @@ describe bench_runner("The DSP benchmark runner", ${
 		});
 
 		it("removes each lane's slow part from silence, op-major, as the delay's blocker does, at every block size", _ {
-			CaseSet& set = case_set();
+			SpecCases& set = spec_cases();
 			const auto check = [&]<std::size_t N>(LanesShiftTrackerCase<N>& c) {
 				for (const std::size_t n : kSizes) {
 					c.setup(n);
@@ -1568,7 +1833,7 @@ describe bench_runner("The DSP benchmark runner", ${
 		});
 
 		it("saturates both lanes from the centre, as the anti-aliased tanh stepped by hand does, at every size", _ {
-			CaseSet& set = case_set();
+			SpecCases& set = spec_cases();
 			for (const std::size_t n : kSizes) {
 				set.stereo_antialiased_tanh.setup(n);
 				const auto& stereo = set.stereo_antialiased_tanh.component();
@@ -1593,7 +1858,7 @@ describe bench_runner("The DSP benchmark runner", ${
 
 		it("places the duck mid-release, and keeps it there, curved, for a whole run at every block size", _ {
 			using Stage = dsp::fixed::DuckEnvelope::Stage;
-			CaseSet& set = case_set();
+			SpecCases& set = spec_cases();
 			expect(kSamplesPerRun).to_equal(std::size_t{8'704});
 			for (const std::size_t n : kSizes) {
 				set.duck_envelope.setup(n);
@@ -1610,7 +1875,7 @@ describe bench_runner("The DSP benchmark runner", ${
 		});
 
 		it("shapes and high-passes the delay's feedback in place, as the delay renders it, in passes and as one chain, at every size", _ {
-			CaseSet& set = case_set();
+			SpecCases& set = spec_cases();
 			for (const std::size_t n : kSizes) {
 				for (const bool analog : {true, false}) {
 					const DelayFeedbackReference expected = delay_feedback_reference(n, analog, 2, Placement::IN_PLACE);
@@ -1658,7 +1923,7 @@ describe bench_runner("The DSP benchmark runner", ${
 		});
 
 		it("runs the digital chain out of place too, each block from the lanes input, at every size", _ {
-			CaseSet& set = case_set();
+			SpecCases& set = spec_cases();
 			for (const std::size_t n : kSizes) {
 				const DelayFeedbackReference expected = delay_feedback_reference(n, false, 2, Placement::OUT_OF_PLACE);
 				render(set.delay_feedback_chain_digital_out_of_place, n, 2);
@@ -1671,7 +1936,7 @@ describe bench_runner("The DSP benchmark runner", ${
 		});
 
 		it("runs the delay's analog feedback as it shipped, in place, bit for bit the chain's output, at every block size", _ {
-			CaseSet& set = case_set();
+			SpecCases& set = spec_cases();
 			for (const std::size_t n : kSizes) {
 				const std::size_t blocks = RunConfig{}.blocks_per_run(n);
 				const DelayFeedbackReference expected = delay_feedback_reference(n, true, blocks, Placement::IN_PLACE);
@@ -1821,7 +2086,7 @@ describe bench_runner("The DSP benchmark runner", ${
 		});
 
 		it("runs tanh<3>, the low-pass and the high-pass as three passes and as one chain, alike, at every block size", _ {
-			CaseSet& set = case_set();
+			SpecCases& set = spec_cases();
 			for (const std::size_t n : kSizes) {
 				uint32_t low = 0;
 				int32_t high = 0;

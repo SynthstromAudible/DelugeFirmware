@@ -316,13 +316,26 @@ option(DELUGE_DSP_BENCH "Run the DSP benchmarks at boot (device builds)" OFF)
 # real FFT at every size the firmware transforms), "mod_matrix" (today's q31 Patcher on the mod-matrix workload),
 # "va_shapes" (the virtual-analog shapes as a voice renders them, free-running and hard-synced), "pitch_shift" (the
 # sample reader's resampled read and the live pitch shifter), "float_filters" (the float filters in Mono, Poly, Linked
-# and Bank) or "float_voice" (the float oscillators, envelope and a whole voice in Mono, Poly and Linked).
+# and Bank), "float_voice" (the float oscillators, envelope and a whole voice in Mono, Poly and Linked),
+# "float_warp" (one warped oscillator at 1x and 2x and the half-band decimator), "float_wavetable" (the wavetable
+# layout probe: flat and rotated reads per layout and gather form), "float_pool" (the float voice through
+# the voice pool at each bank shape and churning), "float_pool_warp" (the warp voice through the voice pool), "physical"
+# (the modal bank and the string in their placements, their voicing, and the reciprocal two ways), "macro" (the Macro
+# engine's primitives), "layered_drum" (the layered drum's kernels) or "analog_drum" (the analog drum kernels and the
+# four drums built from them).
 # The device prints about 70 lines over RTT before it drops some, so the cases come in lists that fit.
 set(DELUGE_DSP_BENCH_CASES "kernels" CACHE STRING
-    "The DSP bench's case list: kernels, lanes, chain, delay, filters, compressor, mod_fx, granular, stutter, reverb, dx7, fx_chains, fft_forward, fft_inverse, mod_matrix, va_shapes, pitch_shift, float_filters or float_voice")
+    "The DSP bench's case list: kernels, lanes, chain, delay, filters, compressor, mod_fx, granular, stutter, reverb, dx7, fx_chains, fft_forward, fft_inverse, mod_matrix, va_shapes, pitch_shift, float_filters, float_voice, float_warp, float_wavetable, float_pool, float_pool_warp, physical, macro, layered_drum or analog_drum")
 set_property(CACHE DELUGE_DSP_BENCH_CASES PROPERTY STRINGS kernels lanes chain delay filters compressor mod_fx granular stutter
                                                            reverb dx7 fx_chains fft_forward fft_inverse mod_matrix
-                                                           va_shapes pitch_shift float_filters float_voice)
+                                                           va_shapes pitch_shift float_filters float_voice float_warp float_wavetable float_pool float_pool_warp
+                                                           physical macro layered_drum analog_drum)
+
+# A bench image's case filters: only the cases whose names contain DELUGE_DSP_BENCH_ONLY (empty: all), less those whose
+# names contain an entry of DELUGE_DSP_BENCH_SKIP, a comma-separated list (empty: none); the calibration loop always.
+# The rest are not built, so a list too large for one image runs as two.
+set(DELUGE_DSP_BENCH_ONLY "" CACHE STRING "Build only the bench cases whose names contain this")
+set(DELUGE_DSP_BENCH_SKIP "" CACHE STRING "Skip the bench cases whose names contain any entry of this comma-separated list")
 
 # The streaming benchmark (src/deluge/bench/stream_bench.h). Off by default; enable with -DDELUGE_STREAM_BENCH=ON. A device
 # image built with it loads the first song after boot, plays it, loads the second while playing, and prints where each
@@ -330,6 +343,11 @@ set_property(CACHE DELUGE_DSP_BENCH_CASES PROPERTY STRINGS kernels lanes chain d
 option(DELUGE_STREAM_BENCH "Run the streaming benchmark after boot (device builds)" OFF)
 set(DELUGE_STREAM_BENCH_SONG_A "SONGS/SONG001.XML" CACHE STRING "The streaming benchmark's first song, played on its own")
 set(DELUGE_STREAM_BENCH_SONG_B "SONGS/SONG002.XML" CACHE STRING "The streaming benchmark's second song, loaded while the first plays")
+
+# The float wavetable load check (src/deluge/bench/wavetable_load_bench.h). Off by default. A device image built with it
+# writes a wavetable WAV under DELUGE/WTCACHE after boot, loads it as each float kind twice (built, then from the card
+# cache), prints WT-LOAD lines over RTT, and deletes its files; `deluge_jlink.py --until WT-LOAD-DONE` collects them.
+option(DELUGE_WAVETABLE_LOAD_BENCH "Run the float wavetable load check after boot (device builds)" OFF)
 
 # GCC static analyzer (-fanalyzer). Off by default; enable with -DDELUGE_ANALYZER=ON. This is a compile-time (not
 # runtime) pass: it walks each function's paths looking for leaks, use-after-free, double-free, mismatched alloc/dealloc

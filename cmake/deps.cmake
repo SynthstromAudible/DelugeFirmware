@@ -19,7 +19,7 @@ endfunction()
 
 FetchContent_Declare(argon
         GIT_REPOSITORY https://github.com/stellar-aria/argon
-        GIT_TAG 8ad157c1dd3ccc31490a6e9ab5474c1d73b130e4
+        GIT_TAG aa7d06fab6689d0c4e86d32eb50bab88c479930d
 )
 # NEON intrinsics on non-ARM hosts: argon's <arm/neon.h> and src/platform/host/compat's <arm_neon.h> resolve into it.
 FetchContent_Declare(simde

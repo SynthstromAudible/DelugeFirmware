@@ -45,7 +45,7 @@ are all pure-given-inputs and live here. **No owned state in `dsp/fixed`.**
 
 The **stateful oscillator** — owning phase / unison sub-phases / feedback across
 blocks, advancing them, composing the kernels — is the **L1 `SourceEngine`**
-(Phase 3, Plaits-style: `Init(allocator)` + `Render`). It is a higher layer, not
+(Phase 3, MI-style: `Init(allocator)` + `Render`). It is a higher layer, not
 in `dsp/fixed`; putting state here would blur L0/L1 and cost
 composability/testability. Today that stateful role is `Voice` (it holds
 `oscPos`/`modulatorPhase`); it becomes `SourceEngine` later. So the kernels

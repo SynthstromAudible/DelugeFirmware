@@ -1,0 +1,449 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+#pragma once
+
+#include "instruments/float/state.h"
+#include "plugin/instrument.h"
+#include "serialization/tree.h"
+#include "serialization/value.h"
+#include "synth/matrix_float/compiler.h"
+#include "synth/matrix_float/envelope.h"
+#include "synth/matrix_float/lfo.h"
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <tuple>
+#include <utility>
+
+/// @file
+/// @brief A layer's own params (level, pan, the depth slots, macros and LFO rates), its mod matrix's destinations,
+/// and its cables and LFOs as values in the state.
+namespace deluge::instruments::fp {
+
+namespace mf = synth::matrix_float;
+
+namespace detail {
+inline constexpr std::array<std::string_view, 16> kDepthNames{
+    "depth1", "depth2",  "depth3",  "depth4",  "depth5",  "depth6",  "depth7",  "depth8",
+    "depth9", "depth10", "depth11", "depth12", "depth13", "depth14", "depth15", "depth16"};
+inline constexpr std::array<std::string_view, 4> kMacroNames{"macro1", "macro2", "macro3", "macro4"};
+inline constexpr std::array<std::string_view, 4> kLfoRateNames{"lfo1Rate", "lfo2Rate", "lfo3Rate", "lfo4Rate"};
+inline constexpr std::array<std::string_view, 20> kEnvNames{
+    "env1Attack",  "env1Hold",    "env1Decay",   "env1Sustain", "env1Release", "env2Attack", "env2Hold",
+    "env2Decay",   "env2Sustain", "env2Release", "env3Attack",  "env3Hold",    "env3Decay",  "env3Sustain",
+    "env3Release", "env4Attack",  "env4Hold",    "env4Decay",   "env4Sustain", "env4Release"};
+/// Each envelope stage's param: its range, default and space (attack, hold, decay, sustain, release).
+struct EnvStage {
+	float min, max, default_value;
+	plugin::ModSpace space;
+};
+inline constexpr std::array<EnvStage, 5> kEnvStages{{
+    {.min = 0.0005f, .max = 10.f, .default_value = 0.002f, .space = plugin::ModSpace::LOG},
+    {.min = 0.f, .max = 10.f, .default_value = 0.f, .space = plugin::ModSpace::LINEAR},
+    {.min = 0.0005f, .max = 10.f, .default_value = 0.3f, .space = plugin::ModSpace::LOG},
+    {.min = 0.f, .max = 1.f, .default_value = 1.f, .space = plugin::ModSpace::LEVEL},
+    {.min = 0.0005f, .max = 10.f, .default_value = 0.1f, .space = plugin::ModSpace::LOG},
+}};
+} // namespace detail
+
+/// @brief A layer's own params, by local id − kLevelParam: level, pan, depth slots 1–16, macros 1–4, LFO 1–4 rates,
+/// and its parts' gain (which the default cable scales by velocity, the level multiplying it).
+inline constexpr std::array<plugin::FloatParam, kLayerParamCount> kLayerParams = [] {
+	std::array<plugin::FloatParam, kLayerParamCount> p{};
+	p[0] = {.id = plugin::ParamId{kLevelParam},
+	        .name = "level",
+	        .min = 0.f,
+	        .max = 1.f,
+	        .default_value = 1.f,
+	        .space = plugin::ModSpace::SCALE};
+	p[1] = {.id = plugin::ParamId{kPanParam},
+	        .name = "pan",
+	        .min = -1.f,
+	        .max = 1.f,
+	        .default_value = 0.f,
+	        .flags = plugin::ParamFlag::CENTRED};
+	for (uint32_t k = 0; k < 16; ++k) {
+		p[2 + k] = {.id = plugin::ParamId{kDepthParam + k},
+		            .name = detail::kDepthNames[k],
+		            .min = -1.f,
+		            .max = 1.f,
+		            .default_value = k == 0 || k == 15 ? 1.f : 0.f, // slots 1 and 16 carry a new layer's two cables
+		            .flags = plugin::ParamFlag::CENTRED,
+		            .scope = plugin::ModScope::LAYER};
+	}
+	for (uint32_t k = 0; k < 4; ++k) {
+		p[18 + k] = {.id = plugin::ParamId{kMacroParam + k},
+		             .name = detail::kMacroNames[k],
+		             .min = 0.f,
+		             .max = 1.f,
+		             .default_value = 0.f,
+		             .scope = plugin::ModScope::LAYER};
+		p[22 + k] = {.id = plugin::ParamId{kLfoRateParam + k},
+		             .name = detail::kLfoRateNames[k],
+		             .min = 0.01f,
+		             .max = 50.f,
+		             .default_value = (k % 2 == 0) ? 1.f : 5.f,
+		             .space = plugin::ModSpace::LOG,
+		             .scope = plugin::ModScope::LAYER};
+	}
+	p[26] = {.id = plugin::ParamId{kGainParam},
+	         .name = "gain",
+	         .min = 0.f,
+	         .max = 1.f,
+	         .default_value = 1.f,
+	         .space = plugin::ModSpace::SCALE};
+	for (uint32_t k = 0; k < 20; ++k) {
+		const detail::EnvStage& e = detail::kEnvStages[k % 5];
+		p[27 + k] = {.id = plugin::ParamId{kEnvParam + k},
+		             .name = detail::kEnvNames[k],
+		             .min = e.min,
+		             .max = e.max,
+		             .default_value = e.default_value,
+		             .space = e.space};
+	}
+	return p;
+}();
+
+/// @brief Whether local id @p local is one of a layer's own params.
+[[nodiscard]] constexpr bool layer_param(uint32_t local) {
+	return local >= kLevelParam && local < kLevelParam + kLayerParamCount;
+}
+
+/// @brief A layer's mod-matrix destinations for row @p R: the row's modulatable params (row_count of them), then
+/// level, pan, the four LFO rates (each the scope of its LFO in @p lfos), the parts' gain, and the envelopes' params
+/// (row_count + 7 + 5·envelope + stage, each the scope of its envelope in @p envelopes).
+static_assert(kMaxRowParams + 7 + 20 <= mf::kMaxDestinations, "a row's params and the layer's own fit");
+
+template <class R>
+struct LayerDestinations {
+	std::array<mf::Destination, mf::kMaxDestinations> dests{};
+	std::size_t count = 0;
+	std::size_t row_count = 0;
+	[[nodiscard]] std::span<const mf::Destination> view() const { return {dests.data(), count}; }
+
+	LayerDestinations(const std::array<mf::LfoSettings, 4>& lfos, const std::array<mf::EnvSettings, 4>& envelopes) {
+		const auto add = [&](const plugin::FloatParam& p, plugin::ModScope scope) {
+			dests[count++] = {.id = static_cast<uint16_t>(p.id.value),
+			                  .space = {.kind = p.space, .min = p.min, .max = p.max},
+			                  .scope = scope};
+		};
+		for (const plugin::FloatParam& p : R::params()) {
+			add(p, p.scope);
+		}
+		row_count = count; // NOLINT(cppcoreguidelines-prefer-member-initializer): the row's params counted
+		add(kLayerParams[0], plugin::ModScope::PART);
+		add(kLayerParams[1], plugin::ModScope::PART);
+		for (std::size_t k = 0; k < 4; ++k) {
+			add(kLayerParams[22 + k], lfos[k].scope);
+		}
+		add(kLayerParams[26], plugin::ModScope::PART);
+		dests[count - 1].pool_gain = true;
+		for (std::size_t k = 0; k < 20; ++k) {
+			add(kLayerParams[27 + k], envelopes[k / 5].scope);
+		}
+	}
+};
+
+/// @brief Calls `f.template operator()<R>()` for the row of Rows that plays @p layer.
+template <class... Rows, class Layer, class F>
+void with_layer_row(const Layer& layer, const F& f) {
+	std::size_t i = 0;
+	std::ignore = ((i++ == layer.engine.index() ? (f.template operator()<Rows>(), true) : false) || ...);
+}
+
+/// @brief The scopes of @p layer's LFOs and envelopes.
+template <class Layer>
+[[nodiscard]] mf::ModulatorScopes scopes_of(const Layer& layer) {
+	mf::ModulatorScopes out;
+	for (std::size_t k = 0; k < 4; ++k) {
+		out.lfos[k] = layer.lfos[k].scope;
+		out.envs[k] = layer.envelopes[k].scope;
+	}
+	return out;
+}
+
+/// @brief Compiles @p layer's cables for row @p R into @p out.
+template <class R, class Layer>
+[[nodiscard]] mf::CompileError compile_layer(const Layer& layer, mf::Program& out) {
+	const LayerDestinations<R> d{layer.lfos, layer.envelopes};
+	return mf::compile({layer.cables.data(), layer.cable_count}, d.view(), scopes_of(layer), out);
+}
+
+namespace detail {
+/// The index of @p word in @p words, or nullopt.
+template <std::size_t N>
+[[nodiscard]] std::optional<std::size_t> index_of(const std::array<std::string_view, N>& words, std::string_view word) {
+	for (std::size_t k = 0; k < N; ++k) {
+		if (words[k] == word) {
+			return k;
+		}
+	}
+	return std::nullopt;
+}
+/// A cable's target's name for row @p R.
+template <class R>
+[[nodiscard]] std::string_view target_name(const mf::Cable& cable) {
+	if (cable.to_depth) {
+		return kDepthNames[cable.target];
+	}
+	for (const plugin::FloatParam& p : R::params()) {
+		if (p.id.value == cable.target) {
+			return p.name;
+		}
+	}
+	for (const plugin::FloatParam& p : kLayerParams) {
+		if (p.id.value == cable.target) {
+			return p.name;
+		}
+	}
+	return {};
+}
+/// The param named @p name for row @p R: its local id, or nullopt.
+template <class R>
+[[nodiscard]] std::optional<uint16_t> param_named(std::string_view name) {
+	for (const plugin::FloatParam& p : R::params()) {
+		if (p.name == name) {
+			return static_cast<uint16_t>(p.id.value);
+		}
+	}
+	for (const plugin::FloatParam& p : kLayerParams) {
+		if (p.name == name) {
+			return static_cast<uint16_t>(p.id.value);
+		}
+	}
+	return std::nullopt;
+}
+inline constexpr std::array<std::string_view, 3> kPolarityNames{"asIs", "bipolar", "unipolar"};
+inline constexpr std::array<std::string_view, 2> kScopeNames{"part", "layer"};
+/// @p f in thousandths, as files hold whole numbers.
+[[nodiscard]] inline serialization::Value thousandths(float f) {
+	return serialization::Value::makeNumber(static_cast<int64_t>(f * 1000.f + (f < 0.f ? -0.5f : 0.5f)));
+}
+} // namespace detail
+
+/// @return @p layer's cables for row @p R: `[{"source", "target", "slot", "polarity", "invert", "curve"}]`, the slot
+/// and a depth cable's target as their depth params' names, the curve in thousandths.
+template <class R, class Layer>
+[[nodiscard]] serialization::Value encode_cables(const Layer& layer) {
+	auto out = serialization::Value::makeArray();
+	for (std::size_t c = 0; c < layer.cable_count; ++c) {
+		const mf::Cable& cable = layer.cables[c];
+		auto v = serialization::Value::makeMap();
+		v.set("source",
+		      serialization::Value::makeScalar(std::string{mf::kSourceNames[std::to_underlying(cable.source)]}));
+		v.set("target", serialization::Value::makeScalar(std::string{detail::target_name<R>(cable)}));
+		v.set("slot", serialization::Value::makeScalar(std::string{detail::kDepthNames[cable.slot]}));
+		v.set("polarity", serialization::Value::makeScalar(
+		                      std::string{detail::kPolarityNames[std::to_underlying(cable.polarity)]}));
+		v.set("invert", serialization::Value::makeNumber(cable.invert ? 1 : 0));
+		v.set("curve", detail::thousandths(cable.curve));
+		out.append(std::move(v));
+	}
+	return out;
+}
+
+/// @brief Reads @p value, a layer's cables for row @p R, into @p layer. @return false (with @p layer unchanged) on a
+/// name it does not know or a value out of range.
+template <class R, class Layer>
+[[nodiscard]] bool decode_cables(const serialization::Value& value, Layer& layer) {
+	if (!value.isArray() || value.items().size() > mf::kMaxCables) {
+		return false;
+	}
+	std::array<mf::Cable, mf::kMaxCables> cables{};
+	std::size_t count = 0;
+	for (const serialization::Value& v : value.items()) {
+		const std::string* source = serialization::text_of(v.find("source"));
+		const std::string* target = serialization::text_of(v.find("target"));
+		const std::string* slot = serialization::text_of(v.find("slot"));
+		if (source == nullptr || target == nullptr || slot == nullptr) {
+			return false;
+		}
+		const auto s = detail::index_of(mf::kSourceNames, *source);
+		const auto own = detail::index_of(detail::kDepthNames, *slot);
+		if (!s || !own) {
+			return false;
+		}
+		mf::Cable cable{.source = static_cast<mf::Source>(*s), .slot = static_cast<uint8_t>(*own)};
+		if (const auto depth = detail::index_of(detail::kDepthNames, *target)) {
+			cable.to_depth = true;
+			cable.target = static_cast<uint16_t>(*depth);
+		}
+		else if (const auto param = detail::param_named<R>(*target)) {
+			cable.target = *param;
+		}
+		else {
+			return false;
+		}
+		if (const std::string* polarity = serialization::text_of(v.find("polarity"))) {
+			const auto pol = detail::index_of(detail::kPolarityNames, *polarity);
+			if (!pol) {
+				return false;
+			}
+			cable.polarity = static_cast<mf::Polarity>(*pol);
+		}
+		cable.invert = serialization::int_of(v.find("invert")).value_or(0) != 0;
+		cable.curve =
+		    static_cast<float>(std::clamp(serialization::int_of(v.find("curve")).value_or(0), -1000, 1000)) / 1000.f;
+		cables[count++] = cable;
+	}
+	layer.cables = cables;
+	layer.cable_count = static_cast<uint8_t>(count);
+	return true;
+}
+
+/// @return @p layer's LFOs: `[{"scope", "trigger", "sync", "feel", "shape", "phase"}]`, the phase in thousandths.
+template <class Layer>
+[[nodiscard]] serialization::Value encode_lfos(const Layer& layer) {
+	auto out = serialization::Value::makeArray();
+	for (const mf::LfoSettings& lfo : layer.lfos) {
+		auto v = serialization::Value::makeMap();
+		const auto word = [](std::string_view w) { return serialization::Value::makeScalar(std::string{w}); };
+		v.set("scope", word(detail::kScopeNames[std::to_underlying(lfo.scope)]));
+		v.set("trigger", word(mf::kLfoTriggerNames[std::to_underlying(lfo.trigger)]));
+		v.set("sync", word(mf::kLfoSyncNames[std::to_underlying(lfo.sync)]));
+		v.set("feel", word(mf::kLfoFeelNames[std::to_underlying(lfo.feel)]));
+		v.set("shape", word(mf::kLfoShapeNames[std::to_underlying(lfo.shape)]));
+		v.set("phase", detail::thousandths(lfo.phase));
+		out.append(std::move(v));
+	}
+	return out;
+}
+
+/// @brief Reads @p value, a layer's LFOs, into @p layer, keeping what it lacks. @return false (with @p layer
+/// unchanged) on a word it does not know.
+template <class Layer>
+[[nodiscard]] bool decode_lfos(const serialization::Value& value, Layer& layer) {
+	if (!value.isArray()) {
+		return false;
+	}
+	auto lfos = layer.lfos;
+	const std::size_t n = std::min<std::size_t>(value.items().size(), lfos.size());
+	for (std::size_t k = 0; k < n; ++k) {
+		const serialization::Value& v = value.items()[k];
+		mf::LfoSettings& lfo = lfos[k];
+		bool ok = true;
+		const auto read = [&]<class E, std::size_t N>(const char* key, const std::array<std::string_view, N>& words,
+		                                              E& out) {
+			if (const std::string* w = serialization::text_of(v.find(key))) {
+				const auto i = detail::index_of(words, *w);
+				ok = ok && i.has_value();
+				if (i) {
+					out = static_cast<E>(*i);
+				}
+			}
+		};
+		read("scope", detail::kScopeNames, lfo.scope);
+		read("trigger", mf::kLfoTriggerNames, lfo.trigger);
+		read("sync", mf::kLfoSyncNames, lfo.sync);
+		read("feel", mf::kLfoFeelNames, lfo.feel);
+		read("shape", mf::kLfoShapeNames, lfo.shape);
+		if (const auto phase = serialization::int_of(v.find("phase"))) {
+			lfo.phase = static_cast<float>(std::clamp(*phase, 0, 999)) / 1000.f;
+		}
+		if (!ok) {
+			return false;
+		}
+	}
+	layer.lfos = lfos;
+	return true;
+}
+
+/// @return @p layer's envelopes: `[{"kind", "scope", "attackCurve", "decayCurve", "releaseCurve", "retrigger",
+/// "legato"}]`, the curves in thousandths of an octave.
+template <class Layer>
+[[nodiscard]] serialization::Value encode_envelopes(const Layer& layer) {
+	auto out = serialization::Value::makeArray();
+	for (const mf::EnvSettings& env : layer.envelopes) {
+		auto v = serialization::Value::makeMap();
+		const auto word = [](std::string_view w) { return serialization::Value::makeScalar(std::string{w}); };
+		v.set("kind", word(mf::kEnvKindNames[std::to_underlying(env.kind)]));
+		v.set("scope", word(detail::kScopeNames[std::to_underlying(env.scope)]));
+		v.set("attackCurve", detail::thousandths(env.attack_curve));
+		v.set("decayCurve", detail::thousandths(env.decay_curve));
+		v.set("releaseCurve", detail::thousandths(env.release_curve));
+		v.set("retrigger", word(mf::kEnvRetriggerNames[std::to_underlying(env.retrigger)]));
+		v.set("legato", serialization::Value::makeNumber(env.legato ? 1 : 0));
+		out.append(std::move(v));
+	}
+	return out;
+}
+
+/// @brief Reads @p value, a layer's envelopes, into @p layer, keeping what it lacks. @return false (with @p layer
+/// unchanged) on a word it does not know.
+template <class Layer>
+[[nodiscard]] bool decode_envelopes(const serialization::Value& value, Layer& layer) {
+	if (!value.isArray()) {
+		return false;
+	}
+	auto envelopes = layer.envelopes;
+	const std::size_t n = std::min<std::size_t>(value.items().size(), envelopes.size());
+	for (std::size_t k = 0; k < n; ++k) {
+		const serialization::Value& v = value.items()[k];
+		mf::EnvSettings& env = envelopes[k];
+		bool ok = true;
+		const auto read = [&]<class E, std::size_t N>(const char* key, const std::array<std::string_view, N>& words,
+		                                              E& out) {
+			if (const std::string* w = serialization::text_of(v.find(key))) {
+				const auto i = detail::index_of(words, *w);
+				ok = ok && i.has_value();
+				if (i) {
+					out = static_cast<E>(*i);
+				}
+			}
+		};
+		const auto curve = [&](const char* key, float& out) {
+			if (const auto c = serialization::int_of(v.find(key))) {
+				out = static_cast<float>(std::clamp(*c, -24000, 24000)) / 1000.f;
+			}
+		};
+		read("kind", mf::kEnvKindNames, env.kind);
+		read("scope", detail::kScopeNames, env.scope);
+		read("retrigger", mf::kEnvRetriggerNames, env.retrigger);
+		curve("attackCurve", env.attack_curve);
+		curve("decayCurve", env.decay_curve);
+		curve("releaseCurve", env.release_curve);
+		if (const auto legato = serialization::int_of(v.find("legato"))) {
+			env.legato = *legato != 0;
+		}
+		if (!ok) {
+			return false;
+		}
+	}
+	layer.envelopes = envelopes;
+	return true;
+}
+
+/// @brief Whether every layer of @p state has cables the matrix takes.
+template <class... Rows, class State>
+[[nodiscard]] bool matrix_takes(const State& state) {
+	bool ok = true;
+	for (std::size_t l = 0; l < state.layer_count && l < state.layers.size(); ++l) {
+		with_layer_row<Rows...>(state.layers[l], [&]<class R> {
+			mf::Program program;
+			ok = ok && compile_layer<R>(state.layers[l], program) == mf::CompileError::NONE;
+		});
+	}
+	return ok;
+}
+
+} // namespace deluge::instruments::fp

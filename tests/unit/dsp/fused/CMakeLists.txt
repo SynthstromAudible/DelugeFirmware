@@ -11,7 +11,8 @@ include(${CMAKE_CURRENT_LIST_DIR}/../dsp_specs.cmake)
 # order would decide which the specs ran.
 deluge_specs_driver(dsp_fused_specs TREES host ubsan NEON
   LIBRARIES deluge_dsp_float_fma etl::etl
-  INCLUDES ${DELUGE_DSP_SPEC_INCLUDES})
+  INCLUDES ${DELUGE_DSP_SPEC_INCLUDES}
+  DEFINITIONS ${DELUGE_DSP_SPEC_DEFINITIONS})
 if(TARGET dsp_fused_specs)
   deluge_dsp_spec_flags(dsp_fused_specs)
   target_compile_options(dsp_fused_specs PRIVATE ${DELUGE_TEST_FMA_OPTIONS})
