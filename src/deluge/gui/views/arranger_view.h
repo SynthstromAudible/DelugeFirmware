@@ -19,6 +19,7 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/colour/colour.h"
+#include "gui/views/arranger_root.h"
 #include "gui/views/timeline_view.h"
 #include "model/topology/topology_snapshot.h"
 #include "project/topology/ids.h"
@@ -78,9 +79,6 @@ public:
 	void modEncoderAction(int32_t whichModEncoder, int32_t offset) override;
 
 	void repopulateOutputsOnScreen(bool doRender = true);
-	/// @brief The arrangement scrolled to its start and vertically to @p y_scroll through the arrangement scroll's
-	///        host, the rows refilled even where the y scroll stays.
-	void scroll_to_top_left(int32_t y_scroll);
 	bool renderSidebar(uint32_t whichRows, RGB image[][kDisplayWidth + kSideBarWidth],
 	                   uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth]) override;
 	void drawMuteSquare(int32_t yDisplay, RGB thisImage[]);
@@ -140,7 +138,6 @@ public:
 	void new_track_landed(Output& output, int32_t place, bool between, int32_t row, int32_t pad_row, UI* ui);
 	/// @}
 	void exitSubModeWithoutAction(UI* ui = nullptr);
-	bool transitionToArrangementEditor();
 	bool getGreyoutColsAndRows(uint32_t* cols, uint32_t* rows) override;
 	void setLedStates();
 	ActionResult verticalScrollOneSquare(int32_t direction);
@@ -185,12 +182,8 @@ public:
 	void requestRendering(UI* ui, uint32_t whichMainRows = 0xFFFFFFFF, uint32_t whichSideRows = 0xFFFFFFFF);
 
 private:
-	// The hosts of the way into a clip and of the held row's deletion, which the pads and buttons call
-	// (shell_host.h).
-	friend void deluge::gui::shell_host::arranger_into_clip(deluge::project::ClipAddress clip, uint8_t x, uint8_t y,
-	                                                        int32_t instance_start);
-	friend std::expected<void, deluge::ui::scenes::bind::EditRefusal>
-	deluge::gui::shell_host::delete_track(deluge::project::TrackId track);
+	// The held track's deletion, which the track edits' host tells the view of (arranger_root.h).
+	friend void ::arrangerTrackDeleted();
 
 	/// The held pad's instance, by id, in pressedClipInstanceOutput's instances.
 	std::optional<deluge::project::InstanceId> pressed_instance_;
@@ -201,9 +194,6 @@ private:
 	void auditionPadAction(bool on, int32_t y, UI* ui);
 	void drawAuditionSquare(int32_t yDisplay, RGB thisImage[]);
 	void setNoSubMode();
-	/// @brief Enters @p clip from its instance at pad (@p x, @p y), which starts at @p instance_start: the clip
-	///        current, the explode (or an audio clip's expand) begun from that pad.
-	void transitionToClipView(Clip& clip, int32_t x, int32_t y, int32_t instance_start);
 	void clearArrangement();
 	/// @brief The pad of @p clipInstance on row @p yDisplay was touched: its clip current, the touch remembered.
 	void interactWithClipInstance(Output* output, int32_t yDisplay, const deluge::model::InstanceView& clipInstance);

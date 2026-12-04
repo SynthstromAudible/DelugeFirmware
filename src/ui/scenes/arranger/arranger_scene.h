@@ -106,11 +106,26 @@ public:
 	/// @{
 	/// @brief The session's held clip handed over as the arranger's held instance (SESSION with a clip held): its
 	///        instance @p instance on @p track, just placed as @p placed says, held by the pad (@p x, @p y), its
-	///        release doing nothing more.
+	///        release doing nothing more, then moved back under the pad where it may go (or left blinking where it
+	///        landed).
 	void take_held_instance(project::TrackId track, project::InstanceId instance, uint8_t x, uint8_t y,
 	                        const bind::ArrangementPlacement& placed);
+	/// @brief The way into the held instance's clip did not begin (its clip gone before the host could open it): the
+	///        hold ends.
+	void clip_entry_refused();
+	/// @brief The held track's row now plays another clip: the knobs go to the row's track again.
+	void refresh_held_track_knobs();
+	/// @brief The arrangement slid to @p x_scroll (undo's scroll), when it moves by more than a square.
+	/// @return Whether it slides; otherwise nothing changed.
+	bool slide_scroll_to(int32_t x_scroll);
+	/// @brief The arrangement's zoom, already changed from @p zoom_before, slid with the scroll set to @p x_scroll
+	///        (undo's zoom).
+	void slide_zoom_to(int32_t x_scroll, uint32_t zoom_before);
 	/// @brief The arranger's pads as the scene draws them now, main and sidebar, for a transition into a clip.
 	[[nodiscard]] gfx::grid::PadGrid transition_pads();
+	/// @brief Whether the held instance's tap has asked for its clip's view, which has not opened yet: its screen and
+	///        blink stay up, but the hold no longer acts as one.
+	[[nodiscard]] bool entering_clip() const { return entering_; }
 	/// @brief Whether an instance or a track's audition pad is held.
 	[[nodiscard]] bool holding_row() const { return held_instance_.has_value() || held_track_.has_value(); }
 	/// @brief The clip MIDI follow acts on: the held instance's, or the held track's first clip.
@@ -284,8 +299,6 @@ private:
 	[[nodiscard]] const bind::ArrangementTrack* track_facts(project::TrackId track) const;
 	/// @brief The instance hold ends: its step closed, the knobs back on the song.
 	void end_held_instance();
-	/// @brief The way into the held instance's clip is over without its view opening: the hold ends.
-	void end_entering();
 	/// @brief The track hold ends: its audition note off, the knobs back on the song.
 	void end_held_track();
 	/// @}
@@ -325,8 +338,9 @@ private:
 	std::optional<HeldInstance> held_instance_;
 	std::optional<HeldTrack> held_track_;
 	LastInteraction last_{};
-	bool entering_ = false;      ///< the held instance's tap went into its clip: its screen and blink stay up meanwhile
-	uint8_t entering_ticks_ = 0; ///< ticks since `entering_` was set: a second one with no transition under way ends it
+	/// The held instance's tap asked for its clip's view: its screen and blink stay up until the view opens (its
+	/// return ends the hold) or the host refuses it.
+	bool entering_ = false;
 	bool blink_restart_ = false; ///< a hold began: the LEDs' shared blink restarts
 	bool record_down_ = false;   ///< RECORD held: its 500 ms opens the record-arming view
 	bool vu_shown_ = false;      ///< the sidebar last drawn as the VU meter

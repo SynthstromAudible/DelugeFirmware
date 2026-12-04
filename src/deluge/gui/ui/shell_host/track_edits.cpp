@@ -17,7 +17,6 @@
 #include "gui/ui/shell_host/session_model.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
-#include "gui/views/arranger_view.h"
 #include "gui/views/session_root.h"
 #include "gui/views/view.h"
 #include "hid/display/display.h"
@@ -74,21 +73,13 @@ void raise_tracks_changed() {
 	base::notify::raise(base::notify::Dirty::GridSidebar);
 }
 
-/// @brief Whether legacy's arranger takes a track's landing on its own rows, screen and LEDs: not while the arranger
-///        scene is the root, which reads the landing from the song's tracks and draws its own.
-bool legacy_arranger_lands() {
-	return !arrangerIsScene(getRootUI());
-}
-
 /// @brief @p old's track became @p now, a new type: the arranger's row and its held audition follow it.
 void type_changed(const ::Instrument* old, ::Instrument* now) {
 	if (now == nullptr) {
 		return;
 	}
 	raise_tracks_changed();
-	if (legacy_arranger_lands()) {
-		arrangerView.track_type_changed(old, *now);
-	}
+	arrangerTrackTypeChanged(old, *now);
 }
 
 /// @brief @p old's track stepped to @p now, its next preset: the arranger's row and its held audition follow it.
@@ -97,9 +88,7 @@ void preset_stepped(const ::Output* old, ::Output* now) {
 		return;
 	}
 	raise_tracks_changed();
-	if (legacy_arranger_lands()) {
-		arrangerView.track_preset_stepped(old, *now);
-	}
+	arrangerTrackPresetStepped(old, *now);
 }
 
 /// @brief Whether @p output may not become @p type, as the arranger's type buttons refuse it: an audio track never
@@ -314,10 +303,7 @@ void complete_new_track(const storage::PresetRequest& request, const storage::Ac
 		}
 	}
 	raise_tracks_changed();
-	if (legacy_arranger_lands()) {
-		arrangerView.new_track_landed(*instrument, place, between, request.yPressed, request.yPressedRaw,
-		                              request.renderUi);
-	}
+	arrangerNewTrackLanded(*instrument, place, between, request.yPressed, request.yPressedRaw, request.renderUi);
 }
 
 std::expected<void, EditRefusal> change_track_type(project::TrackId track, project::TrackKind kind) {
@@ -466,9 +452,7 @@ std::expected<void, EditRefusal> convert_track_to_audio(project::TrackId track) 
 	}
 
 	raise_tracks_changed();
-	if (legacy_arranger_lands()) {
-		arrangerView.replace_row_output(old_output, *new_output);
-	}
+	arrangerRowOutputReplaced(old_output, *new_output);
 	type_leds_off();
 	view.displayOutputName(new_output);
 	view.setActiveModControllableTimelineCounter(new_clip);
@@ -519,10 +503,7 @@ std::expected<void, EditRefusal> delete_track(project::TrackId track) {
 	currentSong->deleteOrHibernateOutput(output);
 
 	raise_tracks_changed();
-	if (legacy_arranger_lands()) {
-		arrangerView.auditionEnded();
-		arrangerView.repopulateOutputsOnScreen(true);
-	}
+	arrangerTrackDeleted();
 	return {};
 }
 

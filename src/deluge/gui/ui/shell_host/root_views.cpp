@@ -8,7 +8,6 @@
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_root.h"
-#include "gui/views/arranger_view.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/performance_root.h"
@@ -289,27 +288,13 @@ void updateCompressorLeds() {
 void sessionToArranger() {
 	currentSong->persistentView.xZoomForReturnToSongView = currentSong->persistentView.xZoom[NAVIGATION_CLIP];
 	currentSong->persistentView.xScrollForReturnToSongView = currentSong->persistentView.xScroll[NAVIGATION_CLIP];
-	changeRootUI(&arrangerView);
+	changeRootUI(&arrangerRootView());
 }
 
 void sessionToArrangerHolding(::Output& output, const deluge::ui::scenes::bind::ArrangementPlacement& placed, uint8_t x,
                               uint8_t y) {
-	arrangerView.xPressed = x;
-	arrangerView.yPressedEffective = y;
-	arrangerView.yPressedActual = y;
-	arrangerView.actionOnDepress = false;
-	arrangerView.desiredLength = placed.length;
-	arrangerView.originallyPressedClipActualLength = placed.length;
-	arrangerView.press_instance(output, static_cast<deluge::project::InstanceId>(placed.instance_id));
-	arrangerView.pressedClipInstanceXScrollWhenLastInValidPosition =
-	    currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT] + placed.later_by;
-	arrangerView.pressedClipInstanceOutput = &output;
-	arrangerView.pressedClipInstanceIsInValidPosition = true;
-
-	currentUIMode = UI_MODE_HOLDING_ARRANGEMENT_ROW;
-
-	arrangerView.repopulateOutputsOnScreen(false);
-	arrangerView.putDraggedClipInstanceInNewPosition(&output);
+	arrangerHoldFromSession(output, static_cast<deluge::project::InstanceId>(placed.instance_id), placed.length,
+	                        placed.later_by, x, y);
 	sessionToArranger();
 }
 
@@ -337,9 +322,7 @@ void arranger_to_session_holding(deluge::project::ClipAddress address, uint8_t x
 }
 
 void arranger_into_clip(deluge::project::ClipAddress address, uint8_t x, uint8_t y, int32_t instance_start) {
-	if (::Clip* const clip = currentSong->clipForId(address.clip_id); clip != nullptr) {
-		arrangerView.transitionToClipView(*clip, x, y, instance_start);
-	}
+	(void)arrangerTransitionToClip(currentSong->clipForId(address.clip_id), x, y, instance_start);
 }
 
 void open_automation_from_arranger() {

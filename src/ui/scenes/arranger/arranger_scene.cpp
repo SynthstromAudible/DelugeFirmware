@@ -38,7 +38,6 @@ void ArrangerScene::reset() {
 	launch_.release_all();
 	held_instance_.reset();
 	entering_ = false;
-	entering_ticks_ = 0;
 	held_track_.reset();
 	x_enc_mode_ = false;
 	blink_due_ms_.reset();
@@ -174,11 +173,7 @@ Result ArrangerScene::dispatch(const UiEvent& event, const UiContext& ctx) {
 	now_ms_ = ctx.now_ms;
 	tracks_now_.reset();
 	if (entering_) {
-		if (session() != nullptr && session()->transitioning()) {
-			return handled(); // on the way into the held instance's clip: the transition takes no input
-		}
-		// The way into the clip never began (its clip went before the root view could open it): the hold ends.
-		end_entering();
+		return handled(); // on the way into the held instance's clip: the transition takes no input
 	}
 	if (learn_ != nullptr) {
 		learn_->set_other_mode_active(!learn_->active() && mode() != Mode::NONE);
@@ -301,10 +296,19 @@ void ArrangerScene::end_held_instance() {
 	}
 }
 
-void ArrangerScene::end_entering() {
-	entering_ = false;
-	entering_ticks_ = 0;
-	end_held_instance();
+void ArrangerScene::clip_entry_refused() {
+	if (std::exchange(entering_, false)) {
+		end_held_instance();
+	}
+}
+
+void ArrangerScene::refresh_held_track_knobs() {
+	if (mode() != Mode::HOLDING_TRACK || x_enc_mode_ || ports_ == nullptr || ports_->track_audition == nullptr) {
+		return;
+	}
+	if (const std::optional<project::TrackId> track = rows_[held_track_->y]) {
+		ports_->track_audition->point_knobs(*track);
+	}
 }
 
 void ArrangerScene::exit_sub_mode() {
@@ -326,6 +330,9 @@ void ArrangerScene::take_held_instance(project::TrackId track, project::Instance
 	                              .valid = true,
 	                              .on_head = false,
 	                              .release_acts = false};
+	// The rows as the arrangement's row scroll now puts them, the instance under the pressed row.
+	refresh_rows();
+	place_dragged();
 }
 
 std::optional<project::ClipAddress> ArrangerScene::clip_for_selection() const {
@@ -406,11 +413,6 @@ void ArrangerScene::tick_at(uint32_t now_ms, uint32_t /*dt_ms*/) {
 		launch_.end_arming_view();
 	}
 	advance_blink(now_ms_);
-	// The way into the held instance's clip opens after the tick that asked for it: by the second tick a transition
-	// is under way, or none will be (its clip went first), and the hold ends.
-	if (entering_ && ++entering_ticks_ >= 2 && (session() == nullptr || !session()->transitioning())) {
-		end_entering();
-	}
 }
 
 void ArrangerScene::tick(uint32_t dt_ms) {

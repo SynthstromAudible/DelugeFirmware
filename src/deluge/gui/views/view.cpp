@@ -33,7 +33,7 @@
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
-#include "gui/views/arranger_view.h"
+#include "gui/views/arranger_root.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
@@ -1182,7 +1182,7 @@ void View::setModLedStates() {
 			break;
 		}
 		case UIType::ARRANGER: {
-			Output* output = arrangerView.outputsOnScreen[arrangerView.yPressedEffective];
+			Output* output = arrangerHeldRowOutput();
 
 			// The held row's track may have no clip (a track made in the arranger), while the knobs are on another's.
 			const Clip* clip = output != nullptr ? currentSong->getClipWithOutput(output) : nullptr;

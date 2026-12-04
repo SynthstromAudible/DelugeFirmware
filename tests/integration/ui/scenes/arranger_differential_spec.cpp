@@ -14,6 +14,11 @@
 #include "support/differential/frozen.h"
 #include "support/preset_card.h"
 
+#include "gui/views/arranger_root.h"
+#include "gui/waveform/waveform_renderer.h"
+#include "hid/led/pad_leds.h"
+#include "model/drum/drum.h"
+#include "model/instrument/kit.h"
 #include "processing/stem_export/stem_export.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/views/oled/session_main.h"
@@ -110,6 +115,9 @@ struct LedgerCase {
 	/// The steps the scene is compared over, when a quirk the scene does not share sends it another way at the next:
 	/// the frozen frames past it are legacy's alone.
 	std::optional<size_t> until{};
+	/// What the scene's side leaves out besides the case's own mask: what another view draws from legacy's arranger
+	/// while it is open over the scene's.
+	std::optional<diff::Mask> scene_mask{};
 };
 
 /// @brief Builds a case's steps as a parity script writes them.
@@ -181,6 +189,19 @@ diff::Mask guest_keys() {
 	return m;
 }
 
+/// @brief The arranger's sidebar as the automation view's arranger context and the performance view draw it over the
+///        scene's view: from legacy's view, not the scene, until the performance view takes it from the scene and the
+///        arranger's name is the scene's root view. Both sidebar columns are left out on the scene's side.
+diff::Mask borrowed_sidebar() {
+	diff::Mask m;
+	for (size_t x = 16; x < diff::Mask::kColumns; ++x) {
+		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
+			m.mask_pad(x, y, 0);
+		}
+	}
+	return m;
+}
+
 /// @brief The song's record naming each track as the engine names it, as a loaded song's record does: the rename
 ///        scene reads the name it edits from the record.
 void records_named() {
@@ -191,6 +212,11 @@ void records_named() {
 		}
 	}
 }
+/// @brief The arrangement zoomed in a step from the song's zoom: a column half as long.
+void zoomed_in() {
+	currentSong->persistentView.xZoom[NAVIGATION_ARRANGEMENT] >>= 1;
+}
+
 /// @brief The session in its grid layout.
 void session_grid() {
 	currentSong->persistentView.sessionLayout = SessionLayoutType::SessionLayoutTypeGrid;
@@ -544,10 +570,19 @@ std::vector<LedgerCase> cases() {
 	         synth_on_keyboard);
 	add_with("enter_automation", G::TRANSITIONS, 119, Steps{}.pad(1, 0).wait(400).tap(H::Session).wait(400),
 	         synth_on_automation);
+	// Entered with the rows and the time scrolled, zoomed in, and an audio clip with the rows scrolled: the way back
+	// lands on the instance's row at the scroll and zoom it was entered from.
+	add("enter_rows_scrolled", G::TRANSITIONS, 119,
+	    Steps{}.turn(kY, -1).turn(kX, 1).pad(0, 1).wait(400).tap(H::Session).wait(400));
+	add_with("enter_zoomed_in", G::TRANSITIONS, 119, Steps{}.pad(2, 0).wait(400).tap(H::Session).wait(400), zoomed_in);
+	add("enter_audio_rows_scrolled", G::TRANSITIONS, 119,
+	    Steps{}.turn(kY, 2).down(0, 2).pad(2, 2).up(0, 2).pad(1, 2).wait(400).tap(H::Session).wait(400));
 	add("session_and_back", G::TRANSITIONS, 55, Steps{}.tap(H::Session).wait(400).tap(H::Session).wait(400));
 	add("clip_automation_and_back", G::TRANSITIONS, 57, Steps{}.tap(H::Clip).wait(300).tap(H::Session).wait(300));
+	out.back().scene_mask = borrowed_sidebar();
 	add("keyboard_performance_and_back", G::TRANSITIONS, 68,
 	    Steps{}.tap(H::Keyboard).wait(300).tap(H::Keyboard).wait(300));
+	out.back().scene_mask = borrowed_sidebar();
 
 	// The screens and the refusals' popups.
 	add("oled_resting", G::OLED, 112, Steps{});
@@ -806,6 +841,36 @@ std::string playback_state() {
 	return out;
 }
 
+/// @brief What a transition leaves, read straight after an input and after each frame: the root and current UI, the
+///        current clip, the clip it was entered from (`lastClipInstanceEnteredStartPos`), the clip's and the
+///        arrangement's scroll and zoom and the rows, an instance held, and the animation under way with its origin
+///        row and column and its width (an audio clip's row too).
+std::string transition_state(const UI* scene_root) {
+	const auto letter = [&](const UI* ui) {
+		return ui != nullptr && (ui == scene_root || (scene_root == nullptr && ui == &arrangerView))
+		           ? 'a'
+		           : deluge::ui::test::note_edit::ui_letter(ui);
+	};
+	const auto& persistent = currentSong->persistentView;
+	const Clip* const clip = currentSong->getCurrentClip();
+	uint32_t animation = 0;
+	for (const uint32_t mode : {UI_MODE_EXPLODE_ANIMATION, UI_MODE_IMPLODE_ANIMATION, UI_MODE_AUDIO_CLIP_EXPANDING,
+	                            UI_MODE_AUDIO_CLIP_COLLAPSING, UI_MODE_ANIMATION_FADE}) {
+		if (isUIModeActive(mode)) {
+			animation = mode;
+		}
+	}
+	return std::format("root={} ui={} clip={} entered={} clipnav={}/{} nav={}/{}/{} held={} anim={:x} origin={}/{}+{} "
+	                   "dir={} audio_row={}",
+	                   letter(getRootUI()), letter(getCurrentUI()), clip != nullptr ? clip->id() : 0,
+	                   persistent.lastClipInstanceEnteredStartPos, persistent.xScroll[NAVIGATION_CLIP],
+	                   persistent.xZoom[NAVIGATION_CLIP], persistent.xScroll[NAVIGATION_ARRANGEMENT],
+	                   persistent.xZoom[NAVIGATION_ARRANGEMENT], persistent.arrangementYScroll,
+	                   arrangerHoldingInstance(), animation, PadLEDs::explodeAnimationYOriginBig >> 16,
+	                   PadLEDs::explodeAnimationXStartBig, PadLEDs::explodeAnimationXWidthBig,
+	                   PadLEDs::explodeAnimationDirection, waveformRenderer.collapseAnimationToWhichRow);
+}
+
 /// @brief Every case and every walk.
 std::vector<LedgerCase> all_cases() {
 	std::vector<LedgerCase> out = cases();
@@ -904,11 +969,17 @@ constexpr std::array kPorted = std::to_array<std::string_view>({
     "select_with_x_held",
     "record_into_arrangement",
     "oled_save_record",
+    "session_with_clip_held",
+    "session_with_white_held",
+    "session_with_white_held_grid",
+    "session_with_empty_held",
+    "play_from_held_pad",
 });
 
 /// @brief Whether the scene is checked on @p lc.
 bool ported(const LedgerCase& lc) {
-	if (lc.group == Group::TRACKS || lc.group == Group::STATUS || lc.group == Group::LEARN || lc.group == Group::WALK) {
+	if (lc.group == Group::TRACKS || lc.group == Group::STATUS || lc.group == Group::LEARN || lc.group == Group::WALK
+	    || lc.group == Group::TRANSITIONS) {
 		return true;
 	}
 	return std::ranges::find(kPorted, std::string_view{lc.c.name}) != kPorted.end();
@@ -1157,6 +1228,9 @@ describe arranger_differential("scenes/arranger: the live ArrangerView against i
 				configure(scene, lc, playing);
 				std::vector<diff::Frame> want = lc.group == Group::WALK ? qa2_walk(lc.c.steps, *expected) : *expected;
 				diff::Case compared = c;
+				if (lc.scene_mask) {
+					compared.mask.pads |= lc.scene_mask->pads;
+				}
 				if (lc.until && *lc.until < compared.steps.size()) {
 					compared.steps.resize(*lc.until);
 					want.resize(*lc.until + 1);
@@ -1256,6 +1330,112 @@ describe arranger_differential("scenes/arranger: the live ArrangerView against i
 		}
 		expect(seen[1]).to_equal(seen[0]);
 		expect(seen[0].front()).not_().to_equal(seen[0].back());
+	});
+
+	it("leaves each transition out of the arranger and back as legacy leaves it, input by input and frame by frame", _ {
+		// Into each clip kind from a session clip's, an arrangement-only and an empty instance, entered scrolled and
+		// zoomed; the session, the automation view's arranger context and the performance view and back; the session
+		// with an instance held, in both layouts; an undo of a time edit, which slides the arrangement back.
+		constexpr std::array kTransitions = std::to_array<std::string_view>({
+		    "enter_synth",
+		    "enter_kit",
+		    "enter_midi",
+		    "enter_cv",
+		    "enter_audio",
+		    "enter_white",
+		    "enter_empty",
+		    "enter_keyboard",
+		    "enter_automation",
+		    "enter_rows_scrolled",
+		    "enter_zoomed_in",
+		    "enter_audio_rows_scrolled",
+		    "session_and_back",
+		    "clip_automation_and_back",
+		    "keyboard_performance_and_back",
+		    "session_with_clip_held",
+		    "session_with_white_held",
+		    "session_with_white_held_grid",
+		    "session_with_empty_held",
+		    "time_edit_undo",
+		});
+		ar::Rig rig;
+		ar::LegacySide legacy{rig};
+		ar::SceneSide scene{rig};
+		const std::vector<LedgerCase> every = cases();
+		for (const std::string_view name : kTransitions) {
+			const auto found = std::ranges::find(every, name, [](const LedgerCase& lc) { return std::string_view{lc.c.name}; });
+			expect(found == every.end() ? std::string{name} + " is no case" : std::string{}).to_equal(std::string{});
+			if (found == every.end()) {
+				continue;
+			}
+			for (const bool playing : {false, true}) {
+				std::array<std::vector<std::string>, 2> seen;
+				for (size_t i = 0; i < seen.size(); ++i) {
+					ar::RootSide& side = i == 0 ? static_cast<ar::RootSide&>(legacy) : static_cast<ar::RootSide&>(scene);
+					configure(side, *found, playing);
+					const UI* const root = i == 0 ? nullptr : &ar::scene_root();
+					// The animation's set-up as a fresh start leaves it, not as the last run left it.
+					PadLEDs::explodeAnimationYOriginBig = 0;
+					PadLEDs::explodeAnimationXStartBig = 0;
+					PadLEDs::explodeAnimationXWidthBig = 0;
+					PadLEDs::explodeAnimationDirection = 0;
+					waveformRenderer.collapseAnimationToWhichRow = 0;
+					side.enter();
+					uint32_t at = diff::kFirstFrameMs;
+					(void)side.frame(at);
+					seen[i].push_back("start: " + transition_state(root));
+					for (const diff::Step& step : found->c.steps) {
+						side.feed(step, ++at);
+						seen[i].push_back("input: " + transition_state(root));
+						(void)side.frame(at += step.wait_ms);
+						seen[i].push_back("frame: " + transition_state(root));
+					}
+				}
+				expect(seen[1]).to_equal(seen[0]);
+			}
+		}
+	});
+
+	it("ends a held track's audition when the view is left", _ {
+		ar::Rig rig;
+		ar::SceneSide scene{rig};
+		scene.song = ar::SongKind::ARRANGED;
+		scene.enter();
+		(void)scene.frame(diff::kFirstFrameMs);
+		// The kit's row: its audition drum's flag shows the note.
+		scene.feed(diff::Step::pad(kAudition, 1, true), diff::kFirstFrameMs + 1);
+		(void)scene.frame(diff::kFirstFrameMs + 2);
+		const auto auditioning = [] {
+			const auto* const kit = static_cast<const Kit*>(currentSong->getOutputFromIndex(1));
+			bool any = false;
+			for (int32_t i = 0; const Drum* drum = kit->drum_at(i); ++i) {
+				any = any || drum->auditioned;
+			}
+			return std::format("{}", any);
+		};
+		expect("held: " + auditioning()).to_equal(std::string{"held: true"});
+		// Left with the pad still down, as a song load or another root opened from outside the view leaves it.
+		changeRootUI(&sessionView);
+		ar::RootSide::drain();
+		expect("left: " + auditioning()).to_equal(std::string{"left: false"});
+	});
+
+	it("draws the render a UI's closing brings after a track changed under that UI", _ {
+		ar::Rig rig;
+		ar::SceneSide scene{rig};
+		scene.song = ar::SongKind::ARRANGED;
+		scene.enter();
+		(void)scene.frame(diff::kFirstFrameMs);
+		auto& arranger = deluge::ui::scenes::arranger::arranger_scene();
+		(void)arranger.take_song_screen_rendered();
+		// A track changed while a UI is open over the view (the MIDI track converted to audio): the scene redraws for
+		// it, asking for a render of its own, which the UI over it takes.
+		expect(deluge::gui::shell_host::track_edits().convert_track_to_audio(ar::track(2)).has_value()).to_be_true();
+		arranger.on_model_changed({});
+		// The UI closes: the view's input is back, and the render its closing brings is legacy's own.
+		arranger.on_resume();
+		(void)arranger.whole_screen_rendered();
+		expect(arranger.take_song_screen_rendered()).to_be_true();
 	});
 
 	it("shows a running stem export's progress as legacy's view shows it", _ {

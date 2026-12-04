@@ -30,6 +30,7 @@
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
+#include "gui/views/arranger_root.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/view.h"
 #include "hid/buttons.h"
@@ -246,9 +247,13 @@ inline void settle_loads() {
 
 /// @brief The view: the root and current UI (`ui_letter`, `p` the performance view, `a` the arranger or @p arranger,
 ///        the scene's root view), the animation under way (legacy's transition mode, `-` for none) and the current
-///        clip's id.
+///        clip's id. With @p arranger given, legacy's view reads `L`: a way back that lands on it, not on the scene's
+///        root view, differs from legacy's frames.
 [[nodiscard]] inline std::string view_digest(const UI* arranger = nullptr) {
 	const auto letter = [&](const UI* ui) {
+		if (arranger != nullptr && ui == &arrangerView) {
+			return 'L';
+		}
 		return ui == &performanceView ? 'p' : ui != nullptr && ui == arranger ? 'a' : note_edit::ui_letter(ui);
 	};
 	std::string anim = "-";
@@ -511,6 +516,8 @@ inline void run_timers_until(uint32_t now) {
 	Rig::run_ticks_until(now);
 }
 
+inline deluge::gui::ui::ShellRootView<deluge::ui::scenes::arranger::ArrangerScene>& scene_root();
+
 /// @brief The arranger's root view, driven as the device's input reaches it (buttons through `Buttons::buttonAction`,
 ///        pads through `MatrixDriver::padAction`, encoders to the current UI as legacy's encoder routine routes them),
 ///        ticked through its UI timers and its graphics routine, and read back through the root's render hooks: its
@@ -540,6 +547,7 @@ public:
 		deluge::gui::ui::wireShellGuestServices();
 		deluge::ui::scenes::session::session_scene().reset();
 		deluge::ui::scenes::arranger::arranger_scene().reset();
+		arrangerHostOn(nullptr);
 		AudioEngine::audioSampleTimer = saved_samples_;
 		PadLEDs::flashCursor = flash_cursor_;
 	}
@@ -606,6 +614,8 @@ public:
 			std::destroy_at(&scene);
 			std::construct_at(&scene);
 		}
+		// The view legacy's code roots the arranger as: this side's.
+		arrangerHostOn(root_ == Root::SCENE ? &scene_root() : nullptr);
 		std::destroy_at(&deluge::gui::context_menu::audioInputSelector);
 		std::construct_at(&deluge::gui::context_menu::audioInputSelector);
 		rig_.reseed(song);
@@ -639,6 +649,7 @@ public:
 		// refreshed, the undo log settled) are not run here.
 		deluge::playback::applyRenderRequests();
 		deluge::modulation::commitBeforeJob(*currentSong);
+		const bool from_automation_arranger = getRootUI() == &automationView && automationView.onArrangerView;
 		switch (s.kind) {
 		case diff::Step::Kind::Button:
 			(void)::Buttons::buttonAction(session::legacy_button(s.button), s.down);
@@ -652,6 +663,12 @@ public:
 		}
 		settle_ui();
 		drain();
+		// The automation view (another lane's) roots the arranger by legacy's name, which is the scene's root view
+		// once the arranger is its scene: on the scene's side, its way back lands there.
+		if (root_ == Root::SCENE && from_automation_arranger && getRootUI() == &arrangerView) {
+			changeRootUI(&root());
+			drain();
+		}
 		if (stay_in_arranger) {
 			back_to_arranger(root());
 		}
@@ -851,6 +868,7 @@ inline void scene_root_focus() {
 	indicator_leds::setLedState(IndicatorLED::SCALE_MODE, false);
 	indicator_leds::setLedState(IndicatorLED::KEYBOARD, false);
 	currentSong->persistentView.lastClipInstanceEnteredStartPos = 0;
+	arrangerPadsIntoFadeStore(); // an implode's fade ends on the scene's pads
 }
 
 /// @brief The scene's root view's graphics routine: the compressor's LEDs, the VU meter, the screen drawn again once

@@ -21,7 +21,7 @@
 #include "deluge_storage_resource.h"
 #include "extern.h"
 #include "gui/l10n/l10n.h"
-#include "gui/views/arranger_view.h"
+#include "gui/views/arranger_root.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
 #include "hid/led/indicator_leds.h"
@@ -883,7 +883,7 @@ void StemExport::updateScrollPosition(StemExportType stemExportType, int32_t ind
 	}
 	else if (stemExportType == StemExportType::TRACK || stemExportType == StemExportType::MIXDOWN) {
 		// reset arranger view scrolling so we're back at the top left of the arrangement
-		arrangerView.scroll_to_top_left(indexNumber - kDisplayHeight);
+		arrangerScrollToTopLeft(indexNumber - kDisplayHeight);
 	}
 	else if (stemExportType == StemExportType::DRUM) {
 		// reset clip view scrolling so we're back at the top left of the kit

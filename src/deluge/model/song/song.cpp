@@ -21,7 +21,6 @@
 #include "gui/l10n/l10n.h"
 #include "gui/ui/load/song_loader.h"
 #include "gui/views/arranger_root.h"
-#include "gui/views/arranger_view.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
@@ -1165,7 +1164,7 @@ void Song::writeToFile(Serializer& writer) {
 	}
 	writer.write("\"");
 
-	if (getRootUI() == &arrangerView) {
+	if (arrangerIs(getRootUI())) {
 		writer.writeAttribute("inArrangementView", 1);
 		goto weAreInArrangementEditorOrInClipInstance;
 	}
@@ -3278,7 +3277,7 @@ void Song::setBPM(float tempoBPM, bool shouldLogAction) {
 			alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 			ModelStackWithAutoParam* tempoParam = deluge::bridge::stack_of(*tempo, modelStackMemory);
 			length = std::min<int32_t>(tempoParam->autoParam->getDistanceToNextNode(tempoParam, pos, false),
-			                           arrangerView.getMaxLength());
+			                           arrangerMaxLength());
 		}
 	}
 

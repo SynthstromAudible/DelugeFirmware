@@ -316,6 +316,50 @@ void ArrangerScene::zoom(int8_t offset) {
 	show_zoom();
 }
 
+bool ArrangerScene::slide_scroll_to(int32_t x_scroll) {
+	const bind::ArrangementRows* const r = rows_port();
+	if (r == nullptr || ports_->arrangement_scroll == nullptr) {
+		return false;
+	}
+	const bind::ArrangementNavigation nav = r->navigation();
+	if (nav.x_zoom == 0) {
+		return false;
+	}
+	const int64_t squares = base::trunc_div(x_scroll > nav.x_scroll ? x_scroll - nav.x_scroll : nav.x_scroll - x_scroll,
+	                                        static_cast<int32_t>(nav.x_zoom));
+	if (squares <= 1) {
+		return false;
+	}
+	set_scroll(x_scroll);
+	slides_.ask_scroll(static_cast<int8_t>(x_scroll > nav.x_scroll ? 1 : -1),
+	                   static_cast<uint8_t>(std::min<int64_t>(squares, kMainColumns)));
+	scrolling_ = true;
+	return true;
+}
+
+void ArrangerScene::slide_zoom_to(int32_t x_scroll, uint32_t zoom_before) {
+	const bind::ArrangementRows* const r = rows_port();
+	if (r == nullptr || ports_->arrangement_scroll == nullptr) {
+		return;
+	}
+	const bind::ArrangementNavigation before = r->navigation();
+	bind::ArrangementNavigation after = before;
+	after.x_scroll = x_scroll;
+	ports_->arrangement_scroll->set_navigation(after);
+	if (after.x_zoom == zoom_before) {
+		return;
+	}
+	// The pin square, where the two views line up through the slide (16.16).
+	const int32_t pin =
+	    static_cast<int32_t>(base::trunc_div(int64_t{before.x_scroll - x_scroll} << 16,
+	                                         static_cast<int64_t>(after.x_zoom) - static_cast<int64_t>(zoom_before)));
+	slides_.ask_zoom(gfx::grid::ZoomParams{.old_zoom = static_cast<int32_t>(zoom_before),
+	                                       .new_zoom = static_cast<int32_t>(after.x_zoom),
+	                                       .pin_square_from = pin,
+	                                       .pin_square_to = pin,
+	                                       .t = 0});
+}
+
 void ArrangerScene::finish_slides() {
 	if (!slide_running()) {
 		return;

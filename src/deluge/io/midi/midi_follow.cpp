@@ -18,7 +18,7 @@
 #include "io/midi/midi_follow.h"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
-#include "gui/views/arranger_view.h"
+#include "gui/views/arranger_root.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/performance_root.h"
@@ -370,7 +370,7 @@ Clip* MidiFollow::getSelectedOrActiveClip() {
 	clip = getSelectedClip();
 
 	// Fall back only when no arranger row is held. A selected row without a clip must not control another output.
-	if (!clip && !arrangerView.holdingRow()) {
+	if (!clip && !arrangerHoldingRow()) {
 		clip = getCurrentClip();
 		if (clip) {
 			Output* output = clip->output;
@@ -402,18 +402,18 @@ Clip* MidiFollow::getSelectedClip() {
 		clip = sessionClipForLayout();
 		break;
 	case UIType::ARRANGER:
-		clip = arrangerView.getClipForSelection();
+		clip = arrangerClipForSelection();
 		break;
 	case UIType::PERFORMANCE:
 		// if you're in the arranger performance view, check if you're holding audition pad
 		if (currentSong->persistentView.lastClipInstanceEnteredStartPos != -1) {
-			clip = arrangerView.getClipForSelection();
+			clip = arrangerClipForSelection();
 		}
 		break;
 	case UIType::AUTOMATION:
 		// if you're in the arranger automation view, check if you're holding audition pad
 		if (automationView.onArrangerView) {
-			clip = arrangerView.getClipForSelection();
+			clip = arrangerClipForSelection();
 			break;
 		}
 		[[fallthrough]]; // you're in automation clip view
@@ -430,7 +430,7 @@ Clip* MidiFollow::getSelectedClip() {
 Clip* MidiFollow::getActiveClip(ModelStack* modelStack) {
 	// Arranger audition pads select an output without changing the current clip. Use the same selection as CCs.
 	Clip* clip = getSelectedClip();
-	if (!clip && !arrangerView.holdingRow()) {
+	if (!clip && !arrangerHoldingRow()) {
 		clip = getCurrentClip();
 	}
 	if (!clip || clip->type != ClipType::INSTRUMENT || !clip->output) {

@@ -17,12 +17,75 @@
 
 #include "gui/views/arranger_root.h"
 
+#include "base/divide.h"
+#include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
+#include "gui/ui/shell_guest_follow.h"
+#include "gui/ui/shell_host/clip_frames.h"
+#include "gui/ui/shell_host/instance_lookup.h"
+#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
+#include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_view.h"
+#include "gui/views/audio_clip_root.h"
+#include "gui/views/view.h"
+#include "gui/waveform/waveform_renderer.h"
+#include "hid/led/pad_leds.h"
+#include "io/midi/device_specific/specific_midi_device.h"
+#include "model/clip/audio_clip.h"
+#include "model/clip/clip.h"
+#include "model/output.h"
 #include "model/song/song.h"
+#include "playback/mode/arrangement.h"
 #include "ui/scenes/arranger/arranger_scene.h"
+#include "ui/scenes/services/follow.h"
+
+#include <algorithm>
+#include <utility>
+
+namespace {
+
+using deluge::ui::scenes::arranger::arranger_scene;
+
+/// The root view that hosts the arranger: legacy's view unless the arranger scene's root view is set.
+RootUI* host_view = nullptr;
+
+/// @return Whether the arranger scene's root view hosts the arranger.
+[[nodiscard]] bool scene_hosts() {
+	return host_view != nullptr && host_view != &arrangerView;
+}
+
+/// @return The arrangement column @p pos falls in, at the arrangement's scroll and zoom: rounded down, before the
+///         scroll too.
+[[nodiscard]] int32_t arrangement_column(int32_t pos) {
+	const auto& persistent = currentSong->persistentView;
+	return static_cast<int32_t>(deluge::base::floor_div(int64_t{pos} - persistent.xScroll[NAVIGATION_ARRANGEMENT],
+	                                                    persistent.xZoom[NAVIGATION_ARRANGEMENT]));
+}
+
+/// @return Whether the scene holds an instance: not one kept only for its screen on the way into its clip.
+[[nodiscard]] bool scene_holds_instance() {
+	const auto& scene = arranger_scene();
+	return scene.held_instance().has_value() && !scene.entering_clip();
+}
+
+/// @return The output on row @p y of the scene's rows, or null for an empty row.
+[[nodiscard]] Output* scene_row_output(uint8_t y) {
+	const std::optional<deluge::project::TrackId> track =
+	    y < deluge::ui::scenes::arranger::kRows ? arranger_scene().rows()[y] : std::nullopt;
+	return track ? deluge::gui::shell_host::output_for(*track) : nullptr;
+}
+
+} // namespace
+
+RootUI& arrangerRootView() {
+	return host_view != nullptr ? *host_view : static_cast<RootUI&>(arrangerView);
+}
+
+void arrangerHostOn(RootUI* view) {
+	host_view = view;
+}
 
 bool arrangerIsScene(UI* ui) {
 	return ui != nullptr && ui != &arrangerView && ui->getUIType() == UIType::ARRANGER;
@@ -34,23 +97,52 @@ bool arrangerIs(UI* ui) {
 
 bool arrangerShowsSongScreen(UI* ui) {
 	if (arrangerIsScene(ui)) {
-		return !deluge::ui::scenes::arranger::arranger_scene().holding_instance_alone();
+		return !arranger_scene().holding_instance_alone() || arranger_scene().entering_clip();
 	}
 	return ui == &arrangerView && currentUIMode != UI_MODE_HOLDING_ARRANGEMENT_ROW;
 }
 
 bool arrangerHoldingInstance() {
-	if (arrangerIsScene(getRootUI())) {
-		return deluge::ui::scenes::arranger::arranger_scene().held_instance().has_value();
+	if (scene_hosts()) {
+		return scene_holds_instance();
 	}
 	return isUIModeActive(UI_MODE_HOLDING_ARRANGEMENT_ROW);
 }
 
+bool arrangerHoldingRow() {
+	if (scene_hosts()) {
+		return scene_holds_instance() || arranger_scene().held_track().has_value();
+	}
+	return isUIModeActive(UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION) || isUIModeActive(UI_MODE_HOLDING_ARRANGEMENT_ROW);
+}
+
+Clip* arrangerClipForSelection() {
+	if (scene_hosts()) {
+		if (arranger_scene().entering_clip()) {
+			return nullptr;
+		}
+		const std::optional<deluge::project::ClipAddress> clip = arranger_scene().clip_for_selection();
+		return clip ? currentSong->clipForId(clip->clip_id) : nullptr;
+	}
+	return arrangerView.getClipForSelection();
+}
+
+Output* arrangerHeldRowOutput() {
+	if (scene_hosts()) {
+		const auto& scene = arranger_scene();
+		if (scene_holds_instance()) {
+			return scene_row_output(scene.held_instance()->y_pressed);
+		}
+		return scene.held_track() ? scene_row_output(scene.held_track()->y) : nullptr;
+	}
+	return arrangerView.outputsOnScreen[arrangerView.yPressedEffective];
+}
+
 std::optional<int32_t> arrangerPressedPos() {
 	const auto& persistent = currentSong->persistentView;
-	if (arrangerIsScene(getRootUI())) {
-		const std::optional<uint8_t> x = deluge::ui::scenes::arranger::arranger_scene().pressed_x();
-		if (!x) {
+	if (scene_hosts()) {
+		const std::optional<uint8_t> x = arranger_scene().pressed_x();
+		if (!x || arranger_scene().entering_clip()) {
 			return std::nullopt;
 		}
 		return persistent.xScroll[NAVIGATION_ARRANGEMENT]
@@ -63,26 +155,338 @@ std::optional<int32_t> arrangerPressedPos() {
 	                                     persistent.xZoom[NAVIGATION_ARRANGEMENT]);
 }
 
+int32_t arrangerLastInteractedArrangementPos() {
+	if (scene_hosts()) {
+		return arranger_scene().last_interaction().arrangement_pos.value_or(-1);
+	}
+	return arrangerView.lastInteractedArrangementPos;
+}
+
+uint32_t arrangerMaxLength() {
+	return static_cast<uint32_t>(deluge::gui::shell_host::arrangement_rows().length());
+}
+
 void arrangerReassessFollow(int32_t pos) {
 	// The follow is the arrangement's own, shared by whichever view hosts the arranger.
-	arrangerView.reassessWhetherDoingAutoScroll(pos);
+	const bool on = currentSong->persistentView.arrangerAutoScrollModeActive;
+	std::optional<int32_t> at;
+	if (on && arrangement.hasPlaybackActive()) {
+		at = pos == -1 ? arrangement.getLivePos() : pos;
+	}
+	deluge::gui::shared_arrangement_follow().reassess(on, at, deluge::gui::shell_host::arrangement_rows().navigation());
 }
 
 void arrangerKeepPressFromActing() {
-	arrangerView.actionOnDepress = false;
-	if (arrangerIsScene(getRootUI())) {
-		deluge::ui::scenes::arranger::arranger_scene().keep_press_from_acting();
+	if (scene_hosts()) {
+		arranger_scene().keep_press_from_acting();
+		return;
 	}
+	arrangerView.actionOnDepress = false;
 }
 
 void arrangerRedrawTickSquares() {
 	// The scene sends its tick squares every frame.
-	arrangerView.mustRedrawTickSquares = true;
+	if (!scene_hosts()) {
+		arrangerView.mustRedrawTickSquares = true;
+	}
 }
 
-int32_t arrangerLastInteractedArrangementPos() {
-	if (arrangerIsScene(getRootUI())) {
-		return deluge::ui::scenes::arranger::arranger_scene().last_interaction().arrangement_pos.value_or(-1);
+void arrangerPlaybackStartedWithScroll(int32_t x_scroll) {
+	deluge::gui::shared_arrangement_follow().playback_started(x_scroll);
+}
+
+void arrangerExitSubModeWithoutAction() {
+	if (!scene_hosts()) {
+		arrangerView.exitSubModeWithoutAction();
+		return;
 	}
-	return arrangerView.lastInteractedArrangementPos;
+	if (isUIModeActive(UI_MODE_STUTTERING)) {
+		view.endKnobsStutter();
+	}
+	arranger_scene().exit_sub_mode();
+	if (isUIModeActive(UI_MODE_MIDI_LEARN)) {
+		view.endMIDILearn();
+	}
+}
+
+void arrangerRefreshRows(bool redraw) {
+	if (!scene_hosts()) {
+		arrangerView.repopulateOutputsOnScreen(redraw);
+		return;
+	}
+	arranger_scene().refresh_rows();
+	if (redraw) {
+		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
+		deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
+	}
+}
+
+void arrangerRowsScrolled() {
+	if (!scene_hosts()) {
+		arrangerView.repopulateOutputsOnScreen(false); // its caller repaints
+	}
+}
+
+void arrangerScrollToTopLeft(int32_t y_scroll) {
+	deluge::gui::shell_host::set_arrangement_navigation(0, currentSong->persistentView.xZoom[NAVIGATION_ARRANGEMENT],
+	                                                    y_scroll);
+	arrangerRefreshRows(false);
+}
+
+void arrangerRefreshHeldRowModTarget() {
+	if (!scene_hosts()) {
+		arrangerView.refresh_held_row_mod_target();
+		return;
+	}
+	arranger_scene().refresh_held_track_knobs();
+}
+
+void arrangerTrackTypeChanged(const Output* old, Output& now) {
+	if (!arrangerIsScene(getRootUI())) {
+		arrangerView.track_type_changed(old, now);
+	}
+}
+
+void arrangerTrackPresetStepped(const Output* old, Output& now) {
+	if (!arrangerIsScene(getRootUI())) {
+		arrangerView.track_preset_stepped(old, now);
+	}
+}
+
+void arrangerNewTrackLanded(Output& output, int32_t place, bool between, int32_t row, int32_t pad_row, UI* ui) {
+	if (!arrangerIsScene(getRootUI())) {
+		arrangerView.new_track_landed(output, place, between, row, pad_row, ui);
+	}
+}
+
+void arrangerRowOutputReplaced(const Output* old, Output& now) {
+	if (!arrangerIsScene(getRootUI())) {
+		arrangerView.replace_row_output(old, now);
+	}
+}
+
+void arrangerTrackDeleted() {
+	if (!arrangerIsScene(getRootUI())) {
+		arrangerView.auditionEnded();
+		arrangerView.repopulateOutputsOnScreen(true);
+	}
+}
+
+bool arrangerInitiateXScroll(int32_t scroll) {
+	if (!scene_hosts()) {
+		return arrangerView.initiateXScroll(scroll);
+	}
+	return arranger_scene().slide_scroll_to(scroll);
+}
+
+void arrangerInitiateXZoom(int32_t zoom_magnitude, int32_t scroll, uint32_t zoom_before) {
+	if (!scene_hosts()) {
+		arrangerView.initiateXZoom(zoom_magnitude, scroll, zoom_before);
+		return;
+	}
+	arranger_scene().slide_zoom_to(scroll, zoom_before);
+}
+
+void arrangerHoldFromSession(Output& output, deluge::project::InstanceId instance, int32_t length, int32_t later_by,
+                             uint8_t x, uint8_t y) {
+	if (scene_hosts()) {
+		arranger_scene().take_held_instance(deluge::gui::shell_host::track_of(output), instance, x, y,
+		                                    deluge::ui::scenes::bind::ArrangementPlacement{
+		                                        .length = length,
+		                                        .later_by = later_by,
+		                                    });
+		return;
+	}
+	arrangerView.xPressed = x;
+	arrangerView.yPressedEffective = y;
+	arrangerView.yPressedActual = y;
+	arrangerView.actionOnDepress = false;
+	arrangerView.desiredLength = length;
+	arrangerView.originallyPressedClipActualLength = length;
+	arrangerView.press_instance(output, instance);
+	arrangerView.pressedClipInstanceXScrollWhenLastInValidPosition =
+	    currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT] + later_by;
+	arrangerView.pressedClipInstanceOutput = &output;
+	arrangerView.pressedClipInstanceIsInValidPosition = true;
+	currentUIMode = UI_MODE_HOLDING_ARRANGEMENT_ROW;
+	arrangerView.repopulateOutputsOnScreen(false);
+	arrangerView.putDraggedClipInstanceInNewPosition(&output);
+}
+
+bool arrangerTransitionToClip(Clip* entered, uint8_t x, uint8_t y, int32_t instance_start) {
+	namespace host = deluge::gui::shell_host;
+	if (entered == nullptr) {
+		// Its clip went before the way in could begin: the scene's hold, kept for the way in, ends.
+		if (scene_hosts()) {
+			arranger_scene().clip_entry_refused();
+		}
+		return false;
+	}
+	Clip& clip = *entered;
+	auto& persistent = currentSong->persistentView;
+	currentSong->setCurrentClip(&clip);
+	persistent.lastClipInstanceEnteredStartPos = instance_start;
+
+	// The clip's zoom: the arrangement's, halved while the whole clip still fits the screen at half of it.
+	const int32_t loop_length = clip.loopLength();
+	uint32_t x_zoom = persistent.xZoom[NAVIGATION_ARRANGEMENT];
+	while (int64_t{x_zoom >> 1} * kDisplayWidth >= loop_length) {
+		x_zoom >>= 1;
+	}
+	persistent.xZoom[NAVIGATION_CLIP] = x_zoom;
+	// Its scroll: the start while the whole clip fits; otherwise the screen, within one loop, that the arrangement's
+	// scroll falls in.
+	const int64_t screen = int64_t{x_zoom} * kDisplayWidth;
+	if (screen >= loop_length) {
+		persistent.xScroll[NAVIGATION_CLIP] = 0;
+	}
+	else {
+		const int32_t into_clip = persistent.xScroll[NAVIGATION_ARRANGEMENT] - instance_start;
+		persistent.xScroll[NAVIGATION_CLIP] =
+		    into_clip < 0
+		        ? 0
+		        : static_cast<int32_t>(
+		              deluge::base::trunc_div(deluge::base::divide(into_clip, loop_length).remainder, screen) * screen);
+	}
+
+	currentUIMode = UI_MODE_EXPLODE_ANIMATION;
+	const deluge::project::ClipAddress address{clip.id()};
+	if (host::clip_destination(address) == host::ClipDestination::AUDIO_CLIP) {
+		auto& audio = static_cast<AudioClip&>(clip);
+		if (audio.sampleHolder.audioFile == nullptr) {
+			currentUIMode = UI_MODE_NONE; // no sample: straight there
+			changeRootUI(&audioClipView);
+			return true;
+		}
+		waveformRenderer.collapseAnimationToWhichRow = y;
+		PadLEDs::setupAudioClipCollapseOrExplodeAnimation(&audio);
+	}
+	else {
+		PadLEDs::explodeAnimationYOriginBig = y << 16;
+	}
+
+	// Always a frame: the clip is the instance's, so the song has it, and it is current, which is all
+	// `clip_transition_frame` asks.
+	const host::ClipFrame frame = *host::clip_transition_frame(address, host::FrameUse::EXPLODE);
+	const uint32_t arrangement_zoom = persistent.xZoom[NAVIGATION_ARRANGEMENT];
+	// The repeat of the clip the pressed column falls in (16.16 squares).
+	int64_t x_start_big = int64_t{arrangement_column(instance_start + frame.window.start)} << 16;
+	const int64_t clip_length_big = deluge::base::trunc_div(int64_t{loop_length} << 16, arrangement_zoom);
+	if (clip_length_big != 0) {
+		while (((x_start_big + clip_length_big) >> 16) <= x) {
+			x_start_big += clip_length_big;
+		}
+	}
+	PadLEDs::explodeAnimationXStartBig = static_cast<int32_t>(x_start_big);
+	PadLEDs::explodeAnimationXWidthBig =
+	    static_cast<int32_t>(deluge::base::trunc_div(frame.window.end - frame.window.start, arrangement_zoom) << 16);
+
+	PadLEDs::recordTransitionBegin(kClipCollapseSpeed);
+	PadLEDs::explodeAnimationDirection = 1;
+	if (frame.pads_drawn) {
+		PadLEDs::renderExplodeAnimation(0);
+	}
+	else {
+		PadLEDs::renderAudioClipExplodeAnimation(0);
+	}
+	PadLEDs::sendOutSidebarColours(); // the first explode frame cleared them
+	iterateAndCallSpecificDeviceHook(MIDICableUSBHosted::Hook::HOOK_ON_TRANSITION_TO_CLIP_VIEW);
+	return true;
+}
+
+bool arrangerTransitionToArrangementEditor() {
+	namespace host = deluge::gui::shell_host;
+	Clip* const clip = getCurrentClip();
+	const deluge::project::ClipAddress address{clip->id()};
+	const bool audio = host::clip_destination(address) == host::ClipDestination::AUDIO_CLIP;
+	if (audio && getCurrentAudioClip()->sampleHolder.audioFile == nullptr) {
+		changeRootUI(&arrangerRootView()); // no sample: straight back
+		return true;
+	}
+
+	Output& output = *clip->output;
+	const deluge::model::InstanceList instances = deluge::model::instances_of(*currentSong, output);
+	const std::optional<deluge::model::InstanceView> instance = host::instance_at(
+	    output, instances.first_at_or_after(currentSong->persistentView.lastClipInstanceEnteredStartPos));
+	if (!instance || instance->clip != clip) {
+		return false;
+	}
+	const std::optional<host::ClipFrame> frame = host::clip_transition_frame(address, host::FrameUse::IMPLODE);
+	if (!frame) {
+		return false;
+	}
+	currentUIMode = UI_MODE_IMPLODE_ANIMATION;
+
+	// The instance's track on screen: the rows scrolled the least that shows it.
+	auto& persistent = currentSong->persistentView;
+	int32_t row = currentSong->getOutputIndex(&output) - persistent.arrangementYScroll;
+	if (row < 0 || row >= kDisplayHeight) {
+		const int32_t by = row < 0 ? row : row - kDisplayHeight + 1;
+		host::set_arrangement_navigation(persistent.xScroll[NAVIGATION_ARRANGEMENT],
+		                                 persistent.xZoom[NAVIGATION_ARRANGEMENT], persistent.arrangementYScroll + by);
+		row -= by;
+	}
+	if (audio) {
+		waveformRenderer.collapseAnimationToWhichRow = row;
+		PadLEDs::setupAudioClipCollapseOrExplodeAnimation(getCurrentAudioClip());
+	}
+	else {
+		PadLEDs::explodeAnimationYOriginBig = row << 16;
+	}
+
+	// Of the instance's repeats, the one whose middle lies nearest the screen's middle (16.16 squares).
+	const int32_t loop_length = clip->loopLength();
+	const uint32_t arrangement_zoom = persistent.xZoom[NAVIGATION_ARRANGEMENT];
+	const int64_t clip_length_big = deluge::base::trunc_div(int64_t{loop_length} << 16, arrangement_zoom);
+	constexpr int64_t kMiddleBig = int64_t{kDisplayWidth >> 1} << 16;
+	int64_t x_start_big = int64_t{arrangement_column(instance->pos + frame->window.start)} << 16;
+	const int64_t extra_repeats = deluge::base::trunc_div(instance->length - 1, loop_length);
+	int64_t distance = 0;
+	for (int64_t i = 0; i < extra_repeats; ++i) {
+		if (i == 0) {
+			const int64_t middle = x_start_big + (clip_length_big >> 1);
+			distance = middle < kMiddleBig ? kMiddleBig - middle : middle - kMiddleBig;
+		}
+		const int64_t next = x_start_big + clip_length_big;
+		const int64_t next_middle = next + (clip_length_big >> 1);
+		const int64_t next_distance = next_middle < kMiddleBig ? kMiddleBig - next_middle : next_middle - kMiddleBig;
+		if (next_distance >= distance) {
+			break;
+		}
+		x_start_big = next;
+		distance = next_distance;
+	}
+	PadLEDs::explodeAnimationXStartBig = static_cast<int32_t>(x_start_big);
+	PadLEDs::explodeAnimationXWidthBig =
+	    static_cast<int32_t>(deluge::base::trunc_div(frame->window.end - frame->window.start, arrangement_zoom) << 16);
+
+	PadLEDs::recordTransitionBegin(kClipCollapseSpeed);
+	PadLEDs::explodeAnimationDirection = -1;
+	// The clip views but the audio clip's take their sidebar away first.
+	if (getCurrentUI() != &audioClipView) {
+		PadLEDs::clearSideBar();
+	}
+	PadLEDs::explodeAnimationTargetUI = &arrangerRootView();
+	uiTimerManager.setTimer(TimerName::MATRIX_DRIVER, 35);
+	deluge::gui::shared_arrangement_follow().stop(); // judged again where the screen lands
+	iterateAndCallSpecificDeviceHook(MIDICableUSBHosted::Hook::HOOK_ON_TRANSITION_TO_ARRANGER_VIEW);
+	return true;
+}
+
+void arrangerPadsIntoFadeStore() {
+	if (currentUIMode != UI_MODE_ANIMATION_FADE) {
+		return;
+	}
+	const deluge::ui::gfx::grid::PadGrid pads = arranger_scene().transition_pads();
+	for (int32_t y = 0; y < kDisplayHeight; ++y) {
+		RGB* const row = PadLEDs::imageStore[kDisplayHeight + y];
+		uint8_t* const occupancy = PadLEDs::occupancyMaskStore[kDisplayHeight + y];
+		for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; ++x) {
+			row[x] = pads.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
+		}
+		for (int32_t x = 0; x < kDisplayWidth; ++x) {
+			occupancy[x] = row[x] != RGB{} ? 64 : 0;
+		}
+		PadLEDs::refreshSidebarOccupancy(row, occupancy);
+	}
 }

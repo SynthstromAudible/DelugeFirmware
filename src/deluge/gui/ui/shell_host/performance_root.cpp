@@ -11,6 +11,7 @@
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
+#include "gui/views/arranger_root.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/view.h"
@@ -91,7 +92,7 @@ public:
 	///        scene's frame). Over the session, the scene shows the launch countdown and playhead itself.
 	void graphics_routine() {
 		updateCompressorLeds();
-		if (!(in_arranger() && arrangerView.getClipForSelection()) && view.knobFocus().vu_meter
+		if (!(in_arranger() && arrangerClipForSelection() != nullptr) && view.knobFocus().vu_meter
 		    && (view.knobMode() == 0 || view.vuMeterRendered())) {
 			deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
 			deluge::gui::ui::ShellRuntime::armTickSoon();
@@ -213,7 +214,7 @@ public:
 		case Open::LEAVE:
 			if (in_arranger()) {
 				changeRootUI(automationView.onArrangerView ? static_cast<RootUI*>(&automationView)
-				                                           : static_cast<RootUI*>(&arrangerView));
+				                                           : &arrangerRootView());
 			}
 			else {
 				sessionAsRoot();

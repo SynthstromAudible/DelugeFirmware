@@ -20,10 +20,25 @@
 /// @brief What the code outside the arranger asks of it, whichever view hosts it: legacy's `ArrangerView` or the
 ///        arranger scene's root view. Each answer is legacy's own where legacy's view is the one asked.
 
+#include "project/topology/ids.h"
+
 #include <cstdint>
 #include <optional>
 
+class Clip;
+class Output;
+class RootUI;
 class UI;
+
+/// @name Which view hosts the arranger
+/// @{
+/// @brief The root view the arranger opens as: legacy's `ArrangerView`, or the arranger scene's root view once one is
+///        set to host it.
+[[nodiscard]] RootUI& arrangerRootView();
+/// @brief The arranger hosted on @p view, the arranger scene's root view (null: legacy's `ArrangerView` again). Until
+///        the arranger scene is legacy's view's replacement, only the differential rig hosts it so.
+void arrangerHostOn(RootUI* view);
+/// @}
 
 /// @brief Whether @p ui is the arranger.
 [[nodiscard]] bool arrangerIs(UI* ui);
@@ -34,9 +49,22 @@ class UI;
 [[nodiscard]] bool arrangerShowsSongScreen(UI* ui);
 /// @brief Whether the arranger holds an instance's pad: legacy's view in its instance-hold mode, or the scene's hold.
 [[nodiscard]] bool arrangerHoldingInstance();
+/// @brief Whether the arranger holds an instance's pad or a track's audition pad.
+[[nodiscard]] bool arrangerHoldingRow();
+/// @brief The clip MIDI follow acts on in the arranger: the held instance's, or the held track's first clip; null
+///        with neither held.
+[[nodiscard]] Clip* arrangerClipForSelection();
+/// @brief The track of the row whose pad is held (an instance's or an audition pad), null with none: its clip decides
+///        whether the CLIP LED blinks for the automation view.
+[[nodiscard]] Output* arrangerHeldRowOutput();
 /// @brief Where the held instance's pad sits, in ticks: the tempo shown and edited while an instance is held alone is
 ///        the tempo there. None with no instance held, or with X held over the hold.
 [[nodiscard]] std::optional<int32_t> arrangerPressedPos();
+/// @brief Where a held instance's playback starts: the last main pad pressed's column start, -1 before any.
+[[nodiscard]] int32_t arrangerLastInteractedArrangementPos();
+/// @brief The arrangement's length, in ticks: the furthest end of any track's instances.
+[[nodiscard]] uint32_t arrangerMaxLength();
+
 /// @brief Whether the screen follows the play cursor, judged again at @p pos (-1: the arrangement's live position).
 void arrangerReassessFollow(int32_t pos = -1);
 /// @brief The held instance's release does nothing more: playback moved under it.
@@ -46,5 +74,64 @@ void arrangerRedrawTickSquares();
 /// @brief Playback began with the arrangement scrolled to @p x_scroll: the shared follow's start scroll, for the
 ///        playback side, which may not include the follow's header.
 void arrangerPlaybackStartedWithScroll(int32_t x_scroll);
-/// @brief Where a held instance's playback starts: the last main pad pressed's column start, -1 before any.
-[[nodiscard]] int32_t arrangerLastInteractedArrangementPos();
+/// @brief Every hold ends as a release that does nothing ends it (a track's audition, an instance's hold), with the
+///        knobs' stutter and MIDI learn: a new output made under the arranger.
+void arrangerExitSubModeWithoutAction();
+/// @brief The rows read again from the arrangement's row scroll, and drawn again when @p redraw (an undo, a new
+///        output made under the arranger).
+void arrangerRefreshRows(bool redraw);
+/// @brief The arrangement's row scroll moved under legacy's view, which keeps its own rows: they are read again. The
+///        scene reads its rows where it scrolls them.
+void arrangerRowsScrolled();
+/// @brief The arrangement at the left edge, its rows scrolled to @p y_scroll and read again: a stem export's next track
+///        in view.
+void arrangerScrollToTopLeft(int32_t y_scroll);
+/// @brief The held track's row now plays another clip: the knobs go to the row's track again.
+void arrangerRefreshHeldRowModTarget();
+
+/// @name A track's landing, which legacy's view takes on its own rows, screen and LEDs: none while the arranger scene
+///       is the root, which reads the landing from the song's tracks and draws its own.
+/// @{
+/// @brief @p old's track became @p now, a new type.
+void arrangerTrackTypeChanged(const Output* old, Output& now);
+/// @brief @p old's track stepped to @p now, its next preset.
+void arrangerTrackPresetStepped(const Output* old, Output& now);
+/// @brief @p output, made from the audition pad on @p pad_row, landed at @p place in the song's order (@p between:
+///        among the tracks), showing on @p row; @p ui is the view to draw.
+void arrangerNewTrackLanded(Output& output, int32_t place, bool between, int32_t row, int32_t pad_row, UI* ui);
+/// @brief @p old's row now shows @p now: a track converted.
+void arrangerRowOutputReplaced(const Output* old, Output& now);
+/// @brief The held track was deleted: its audition over, the rows read again and drawn.
+void arrangerTrackDeleted();
+/// @}
+
+/// @name Undo's animations
+/// @{
+/// @brief The arrangement slid to @p scroll (undo's scroll), when it moves by more than a square.
+/// @return Whether it slides: otherwise the caller sets the scroll itself.
+bool arrangerInitiateXScroll(int32_t scroll);
+/// @brief The arrangement's zoom, already the song's, slid from @p zoom_before by @p zoom_magnitude doublings to
+///        @p scroll (undo's zoom).
+void arrangerInitiateXZoom(int32_t zoom_magnitude, int32_t scroll, uint32_t zoom_before);
+/// @}
+
+/// @name The transitions into a clip's view and back
+/// @{
+/// @brief The session's held clip arrives held in the arranger (SESSION with a clip held): its instance
+///        @p instance on @p output, just placed @p later_by ticks after the pressed position and @p length long, held
+///        by the pad (@p x, @p y), its release doing nothing more, then moved back under the pad where it may go.
+void arrangerHoldFromSession(Output& output, deluge::project::InstanceId instance, int32_t length, int32_t later_by,
+                             uint8_t x, uint8_t y);
+/// @brief Into @p clip's view from the instance at pad (@p x, @p y) that starts at @p instance_start: the clip's
+///        scroll and zoom set from the arrangement's, then its explode (an audio clip's waveform, or straight there
+///        with no sample). A null @p clip (gone before the way in could begin) ends the hold the way in kept.
+/// @return Whether the way into the clip began.
+bool arrangerTransitionToClip(Clip* clip, uint8_t x, uint8_t y, int32_t instance_start);
+/// @brief From the current clip's view back to the arranger: its implode onto the instance it was entered from, the
+///        rows scrolled to show the instance's track (an audio clip with no sample goes straight back).
+/// @return Whether the way back began: false when the instance is gone or holds another clip.
+bool arrangerTransitionToArrangementEditor();
+/// @brief While the fade into the arranger runs (an implode has ended), the arranger's pads as the scene draws them
+///        into the transition store's fade-to rows: what the fade ends on. The scene's root view runs it as it opens.
+void arrangerPadsIntoFadeStore();
+/// @}

@@ -6,7 +6,7 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_guest_follow.h"
-#include "gui/views/arranger_view.h"
+#include "gui/views/arranger_root.h"
 #include "hid/led/indicator_leds.h"
 #include "model/song/song.h"
 #include "ui/scenes/bind/ports/arrangement_scroll.h"
@@ -37,7 +37,7 @@ void set_arrangement_navigation(int32_t x_scroll, uint32_t x_zoom, int32_t y_scr
 	const bool rows_move = currentSong->persistentView.arrangementYScroll != y_scroll;
 	set_arrangement_navigation_keeping_rows(x_scroll, x_zoom, y_scroll);
 	if (rows_move) {
-		arrangerView.repopulateOutputsOnScreen(false); // the arranger's rows follow; its caller repaints
+		arrangerRowsScrolled(); // the arranger's rows follow; its caller repaints
 	}
 }
 
@@ -58,7 +58,7 @@ void set_arrangement_follow_mode(bool on) {
 	currentSong->persistentView.arrangerAutoScrollModeActive = on;
 	indicator_leds::setLedState(IndicatorLED::CROSS_SCREEN_EDIT, on);
 	if (on) {
-		arrangerView.reassessWhetherDoingAutoScroll();
+		arrangerReassessFollow();
 	}
 	else {
 		gui::shared_arrangement_follow().stop();
