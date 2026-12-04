@@ -416,7 +416,28 @@ struct Steps {
 		s.push_back(diff::Step::turn(role, detents));
 		return *this;
 	}
+	/// @brief The last step's frame read @p ms after it.
+	Steps& wait(uint16_t ms) {
+		s.back() = s.back().then_wait(ms);
+		return *this;
+	}
 };
+
+/// @brief How long the timed cases wait before reading the frame: past the normal-rate blink's first flip
+///        (`kInitialFlashTime`, 250 ms), short of its second.
+constexpr uint16_t kSettleMs = 400;
+
+/// @brief The rig's samples per millisecond (`note_edit::LiveSide`'s clock).
+constexpr int32_t kSamplesPerMs = 44;
+
+/// @brief How long until @p timer falls due, in milliseconds, or `-` while it is not set.
+std::string lead_ms(TimerName timer) {
+	const Timer& t = uiTimerManager.getTimer(timer);
+	if (!t.active) {
+		return "-";
+	}
+	return std::format("{}", static_cast<int32_t>(t.triggerTime - AudioEngine::audioSampleTimer) / kSamplesPerMs);
+}
 
 /// @brief A MIDI clip's context for the CC rename over fake automation ports: clip 7, its MIDI owner, CC @p cc.
 struct CcPorts {
@@ -448,7 +469,8 @@ struct CcCase {
 };
 
 /// @brief The cases: the rename opened on a labelled and an unlabelled CC 74, a name typed and confirmed, a name typed
-///        and cancelled, and pitch bend's lane, which is no real CC, refusing it.
+///        and cancelled, and pitch bend's lane, which is no real CC, refusing it; then a refused and an accepted open
+///        each read a while after, where the view's blinks have run on from wherever the open left them.
 const std::vector<CcCase>& cases() {
 	static const std::vector<CcCase> all{
 	    {.c = {.name = "cc74_opens_on_its_label", .steps = cc74_rename().s}, .labelled = true},
@@ -459,6 +481,11 @@ const std::vector<CcCase>& cases() {
 	    {.c = {.name = "cc74_typed_and_cancelled", .steps = cc74_rename().type("X").tap(ButtonId::Back).s},
 	     .labelled = true},
 	    {.c = {.name = "pitch_bend_refuses", .steps = Steps{}.pad(kPitchBendX, kPitchBendY).shift_pad(11, 5).s}},
+	    {.c = {.name = "pitch_bend_refused_then_waits",
+	           .steps = Steps{}.pad(kPitchBendX, kPitchBendY).shift_pad(11, 5).wait(kSettleMs).s}},
+	    {.c = {.name = "cc74_opened_then_waits",
+	           .steps = cc74_rename().wait(kSettleMs).tap(ButtonId::Back).wait(kSettleMs).s},
+	     .labelled = true},
 	};
 	return all;
 }
@@ -472,8 +499,8 @@ MIDIInstrument* current_midi() {
 }
 
 /// @brief The automation view on a MIDI clip, live, CC 74 labelled first where the case says so; each frame's model
-///        the automation digests (with any UI over the view named `over`), CC 74's label and whether the instrument is
-///        marked edited.
+///        the automation digests (with any UI over the view named `over`), CC 74's label, whether the instrument is
+///        marked edited, and the phases of the view's blinks.
 class CcSide final : public diff::Side {
 public:
 	CcSide(am::Rig& rig, bool labelled) : side_(rig), labelled_(labelled) {}
@@ -500,6 +527,11 @@ public:
 		if (MIDIInstrument* const midi = current_midi()) {
 			out.model += std::format(" | label={} edited={}", midi->getNameFromCC(kCc), midi->editedByUser ? 1 : 0);
 		}
+		// The phases the view's blinks run in: the normal-rate LED blink (its state and next flip), the interpolation
+		// shortcut's next flash on pad (0, 6), and the CLIP LED as that blink has it now.
+		out.model += std::format(" | blink={}@{} interp@{} clip={}", indicator_leds::ledBlinkState[0] ? 1 : 0,
+		                         lead_ms(TimerName::LED_BLINK), lead_ms(TimerName::INTERPOLATION_SHORTCUT_BLINK),
+		                         indicator_leds::ledStates[static_cast<int32_t>(IndicatorLED::CLIP_VIEW)] ? 1 : 0);
 		return out;
 	}
 
