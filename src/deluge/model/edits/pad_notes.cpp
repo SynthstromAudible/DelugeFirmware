@@ -1,0 +1,215 @@
+#include "model/edits/pad_notes.h"
+
+#include "model/action/action.h"
+#include "model/clip/instrument_clip.h"
+#include "model/edits/row_notes.h"
+#include "model/edits/runtime_follow_ups.h"
+#include "model/edits/square.h"
+#include "model/instrument/instrument.h"
+#include "model/model_stack.h"
+#include "model/note/note.h"
+#include "model/note/note_row.h"
+#include "model/output.h"
+#include "model/project_bridge/row_stack.h"
+#include "model/project_bridge/row_target.h"
+#include "model/song/song.h"
+#include "model/topology/track_table.h"
+#include "util/exceptions.h"
+
+#include <algorithm>
+
+namespace deluge::edits {
+
+namespace {
+
+/// @brief Takes away a row a refused place made: the song as it was.
+void remove_made_row(Context& ctx, ::InstrumentClip& clip, project::NoteRowId id) {
+	int32_t place = 0;
+	if (clip.find_row(id, &place) != nullptr) {
+		model::RecordOperation operation{ctx.song};
+		(void)clip.detachNoteRowAtIndex(place);
+	}
+}
+
+} // namespace
+
+PlaceNote::PlaceNote(project::RowAddress row, int32_t pos, int32_t length, int32_t square_width,
+                     std::optional<uint8_t> velocity)
+    : row_(row), pos_(pos), length_(length), square_width_(std::max<int32_t>(square_width, 1)), velocity_(velocity) {
+	if (const auto* named = std::get_if<project::NoteRowAddress>(&row_)) {
+		scope_ = row_scope(*named);
+	}
+}
+
+std::expected<Inverse, Error> PlaceNote::apply(Context& ctx) {
+	const project::ClipId clip_id = std::visit([](const auto& row) { return row.clip; }, row_);
+	::InstrumentClip* clip = bridge::instrument_clip_at(ctx.song, clip_id);
+	if (clip == nullptr) {
+		return std::unexpected(Error::BUG);
+	}
+	std::optional<project::NoteRowAddress> address;
+	if (const auto* named = std::get_if<project::NoteRowAddress>(&row_)) {
+		address = *named;
+	}
+	else {
+		const int16_t pitch = std::get<project::PitchRow>(row_).pitch;
+		::NoteRow* row = clip->getNoteRowForYNote(pitch);
+		if (row == nullptr) {
+			{
+				// A row made is a structural write: the records and the render's table take it at once
+				model::RecordOperation operation{ctx.song};
+				row = clip->make_row_at(pitch);
+			}
+			if (row == nullptr) {
+				return std::unexpected(clip->output->type == OutputType::KIT ? Error::BUG : Error::INSUFFICIENT_RAM);
+			}
+			made_row_ = true;
+		}
+		address = bridge::address_of(*clip, *row);
+	}
+	std::optional<bridge::RowTarget> target = address ? bridge::row_target(ctx.song, *address) : std::nullopt;
+	if (!target) {
+		return std::unexpected(Error::BUG);
+	}
+	scope_ = row_scope(*address);
+	const auto refuse = [&](Error error) -> std::expected<Inverse, Error> {
+		if (made_row_) {
+			remove_made_row(ctx, *clip, address->row);
+			made_row_ = false;
+		}
+		return std::unexpected(error);
+	};
+	alignas(ModelStackWithNoteRow) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithNoteRow* stack = bridge::row_stack_of(memory, ctx.song, *clip, *target->row);
+	if (stack == nullptr) {
+		return refuse(Error::BUG);
+	}
+	NoteRow& row = *target->row;
+	const int32_t loop_length = stack->getLoopLength();
+	const bool allow_tails = clip->allowNoteTails(stack);
+	const Square square = classify_square(row, loop_length, pos_, square_width_, allow_tails);
+	if (square.kind == SquareKind::HEAD || square.kind == SquareKind::BLURRED || square.kind == SquareKind::TAIL) {
+		return refuse(Error::UNSPECIFIED); // an occupied square takes no note
+	}
+	// Room first: a refused place changes nothing
+	if (!row.notes.reserveExtra(1).has_value()) {
+		return refuse(Error::INSUFFICIENT_RAM);
+	}
+	Inverse inverse = SetRowNotes::for_run(ctx, *target);
+	// The copies on the other screens rebuild the array: the notes before, to put back if that fails
+	NoteVector before;
+	if (clip->wrapEditing) {
+		try {
+			before = row.notes;
+		} catch (deluge::exception&) {
+			return refuse(Error::INSUFFICIENT_RAM);
+		}
+	}
+	const auto* instrument = static_cast<const Instrument*>(clip->output);
+	const uint8_t velocity = velocity_.value_or(instrument->defaultVelocity);
+	const int32_t wrap = static_cast<int32_t>(clip->getWrapEditLevel());
+	NoteRecordsByEdit quiet; // the snapshot restores the notes; the MPE cleared records into the step
+	if (square.kind == SquareKind::TAIL_CUT) {
+		// A row with no tails: the note before ends where this one starts
+		Note* cut = row.notes.tryGet(row.notes.firstAtOrAfter(square.first));
+		if (cut != nullptr && cut->pos == square.first) {
+			cut->setLength(cut->getLength() - (square.note_end - pos_));
+		}
+	}
+	row.clearMPEUpUntilNextNote(stack, pos_, wrap);
+	const int32_t i = row.notes.insertSorted(pos_).value_or(-1);
+	if (i == -1) {
+		return refuse(Error::INSUFFICIENT_RAM); // reserved: never
+	}
+	Note& note = row.notes[i];
+	note.setVelocity(velocity);
+	note.setLift(kDefaultLiftValue);
+	note.setProbability(row.getDefaultProbability());
+	note.setIterance(row.getDefaultIterance());
+	note.setFill(row.getDefaultFill(stack));
+	const int32_t gap =
+	    i + 1 < std::ssize(row.notes) ? row.notes[i + 1].pos - note.pos : row.notes[0].pos + loop_length - note.pos;
+	note.setLength(std::min(length_, gap));
+	if (clip->wrapEditing) {
+		if (row.addCorrespondingNotes(pos_, length_, velocity, stack, allow_tails, ctx.step) != Error::NONE) {
+			row.notes.swap(before);
+			return refuse(Error::INSUFFICIENT_RAM);
+		}
+	}
+	// The array may have been rebuilt: the note again, by its place
+	Note* placed = row.notes.tryGet(row.notes.firstAtOrAfter(pos_));
+	if (placed != nullptr && placed->pos == pos_) {
+		placed_ = PlacedNoteValues{.row = *address,
+		                           .pos = placed->pos,
+		                           .length = placed->getLength(),
+		                           .velocity = static_cast<uint8_t>(placed->getVelocity()),
+		                           .probability = static_cast<uint8_t>(placed->getProbability()),
+		                           .iterance = placed->getIterance(),
+		                           .fill = static_cast<uint8_t>(placed->getFill())};
+	}
+	runtime::note_placed(ctx.song, *clip, row, pos_);
+	return inverse;
+}
+
+std::expected<Inverse, Error> RemoveNotes::apply(Context& ctx) {
+	const std::optional<bridge::RowTarget> target = bridge::row_target(ctx.song, notes_.row);
+	if (!target) {
+		return std::unexpected(Error::BUG);
+	}
+	alignas(ModelStackWithNoteRow) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithNoteRow* stack = bridge::row_stack_of(memory, ctx.song, *target->clip, *target->row);
+	if (stack == nullptr) {
+		return std::unexpected(Error::BUG);
+	}
+	Inverse inverse = SetRowNotes::for_run(ctx, *target);
+	const auto wrap = target->clip->getWrapEditLevel();
+	const auto start = static_cast<int32_t>(notes_.pos);
+	const int32_t width = notes_.length > 0 ? static_cast<int32_t>(notes_.length) : 1; // a single note: its start
+	NoteRecordsByEdit quiet; // the snapshot restores the notes; their MPE's deletion records into the step
+	target->row->clearArea(start, width, stack, ctx.step, wrap);
+	target->row->clearMPEUpUntilNextNote(stack, start, static_cast<int32_t>(wrap), true);
+	return inverse;
+}
+
+uint64_t RemoveNotes::merge_scope() const noexcept {
+	return row_scope(notes_.row);
+}
+
+std::expected<Inverse, Error> SetNoteLength::apply(Context& ctx) {
+	const std::optional<bridge::RowTarget> target = bridge::row_target(ctx.song, row_);
+	if (!target) {
+		return std::unexpected(Error::BUG);
+	}
+	alignas(ModelStackWithNoteRow) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithNoteRow* stack = bridge::row_stack_of(memory, ctx.song, *target->clip, *target->row);
+	NoteRow& row = *target->row;
+	Note* note = stack != nullptr ? row.notes.tryGet(row.notes.firstAtOrAfter(pos_)) : nullptr;
+	if (note == nullptr || note->pos != pos_) {
+		return std::unexpected(Error::BUG);
+	}
+	const int32_t old_length = note->getLength();
+	Inverse inverse = SetRowNotes::for_run(ctx, *target);
+	int32_t new_length = length_;
+	int32_t area_start = 0;
+	int32_t area_width = 0;
+	const bool longer = new_length > old_length;
+	if (longer) {
+		new_length = std::min(new_length, row.getDistanceToNextNote(pos_, stack)); // not into the next note
+		area_start = pos_;
+		area_width = new_length;
+	}
+	else {
+		area_start = pos_ + new_length;
+		area_width = old_length - new_length;
+	}
+	NoteRecordsByEdit quiet;
+	row.clearArea(area_start, area_width, stack, ctx.step, target->clip->getWrapEditLevel(), longer);
+	length_set_ = new_length;
+	return inverse;
+}
+
+uint64_t SetNoteLength::merge_scope() const noexcept {
+	return row_scope(row_);
+}
+
+} // namespace deluge::edits
