@@ -31,7 +31,8 @@ struct ArrangementTrack {
 	bool recording = false;                ///< recording into the arrangement now
 	bool input_learned = false;            ///< a MIDI input is learned to it
 	std::string name;                      ///< as the held track's screen shows it
-	int32_t channel = 0; ///< a MIDI or CV track's channel, an audio track's monitoring mode (`track_kind_name`'s)
+	int32_t kind_detail = 0; ///< what its kind's name reads: a MIDI or CV track's channel, an audio track's monitoring
+	                         ///< mode (`track_kind_name`'s second argument)
 	bool operator==(const ArrangementTrack&) const = default;
 };
 

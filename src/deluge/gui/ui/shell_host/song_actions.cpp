@@ -75,9 +75,7 @@ public:
 
 	void cancel_stem_export() override { stemExport.stopStemExportProcess(); }
 
-	void start_stem_export() override {
-		stemExport.startStemExportProcess(stemExport.exportMixdown ? StemExportType::MIXDOWN : StemExportType::TRACK);
-	}
+	void start_stem_export() override { shell_host::start_stem_export(); }
 
 	std::expected<void, deluge::ui::scenes::bind::Refusal> enter_midi_learn() override {
 		if (!sessionEnterMidiLearnMode()) {
@@ -119,6 +117,10 @@ public:
 };
 
 } // namespace
+
+void start_stem_export() {
+	stemExport.startStemExportProcess(stemExport.exportMixdown ? StemExportType::MIXDOWN : StemExportType::TRACK);
+}
 
 void clearSong() {
 	// A MIDI next song still listing its folder gives way to the clear.

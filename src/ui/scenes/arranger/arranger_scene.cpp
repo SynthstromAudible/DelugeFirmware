@@ -89,11 +89,25 @@ bool ArrangerScene::on_enter(const shell::SceneId& /*id*/) {
 	return true;
 }
 
+void ArrangerScene::on_exit() {
+	// The way into a clip keeps its hold for the view's return (`on_enter` ends it).
+	if (!entering_) {
+		held_instance_.reset();
+	}
+	held_track_.reset();
+	pending_track_.reset();
+	x_enc_mode_ = false;
+	launch_.release_all();
+}
+
 void ArrangerScene::on_resume() {
 	refresh_rows();
 }
 
 Mode ArrangerScene::mode() const {
+	if (stem_export_running()) {
+		return Mode::STEM_EXPORT;
+	}
 	if (held_instance_) {
 		return Mode::HOLDING_INSTANCE;
 	}
@@ -116,8 +130,10 @@ void ArrangerScene::publish_mode() const {
 		return;
 	}
 	services::GlobalControls::ViewState state = controls_->view_state();
-	state.ui_mode =
-	    mode() == Mode::NONE ? services::GlobalControls::UiMode::None : services::GlobalControls::UiMode::Other;
+	// The scene's own modes only: LOAD or SAVE held and MIDI learn are the services' own, which they track.
+	const Mode m = mode();
+	state.ui_mode = m == Mode::NONE || m == Mode::OTHER ? services::GlobalControls::UiMode::None
+	                                                    : services::GlobalControls::UiMode::Other;
 	controls_->set_view_state(state);
 }
 
@@ -132,7 +148,9 @@ Result ArrangerScene::handle(const UiEvent& event, const UiContext& ctx) {
 }
 
 bool ArrangerScene::refuses_reversion() const {
-	return held_instance_.has_value() || launch_.arming_view() || entering_;
+	// A track's audition allows an undo; every other mode refuses one (LOAD or SAVE held and MIDI learn too).
+	const Mode m = mode();
+	return entering_ || (m != Mode::NONE && m != Mode::HOLDING_TRACK);
 }
 
 Result ArrangerScene::dispatch(const UiEvent& event, const UiContext& ctx) {
@@ -184,6 +202,10 @@ Result ArrangerScene::button(const UiEvent& event, const UiContext& ctx) {
 Result ArrangerScene::turn(const UiEvent& event, const UiContext& ctx) {
 	switch (event.encoder) {
 	case widgets::core::EncoderRole::Select:
+		// X held is a mode of its own: the turn does nothing meanwhile.
+		if (x_enc_mode_) {
+			return handled();
+		}
 		if (held_instance_) {
 			cycle_held(event.delta);
 			return repaint();
@@ -192,8 +214,9 @@ Result ArrangerScene::turn(const UiEvent& event, const UiContext& ctx) {
 			(void)track_ops_.select_turn(held_track_->track, event.delta);
 			return repaint();
 		}
-		if (mode() == Mode::NONE && edits() != nullptr) {
-			edits()->select_turn_while_playing(event.delta);
+		// With nothing held: the song's playback takes the turn.
+		if (mode() == Mode::NONE && ports_ != nullptr && ports_->transport_actions != nullptr) {
+			ports_->transport_actions->select_turn_while_playing(event.delta);
 		}
 		return handled();
 	case widgets::core::EncoderRole::Horizontal:
@@ -205,19 +228,20 @@ Result ArrangerScene::turn(const UiEvent& event, const UiContext& ctx) {
 	}
 }
 
-services::ClipLaunch::Around ArrangerScene::around(uint8_t y, const UiContext& ctx) const {
+services::ClipLaunch::Around ArrangerScene::around(uint8_t y, const UiContext& /*ctx*/) const {
 	using Hold = services::ClipLaunch::ArrangerHold;
+	// X held over a hold is neither: the pad does nothing.
 	Hold hold = Hold::NOTHING;
 	if (held_instance_) {
-		hold = Hold::INSTANCE;
+		hold = x_enc_mode_ ? Hold::OTHER : Hold::INSTANCE;
 	}
 	else if (held_track_) {
-		hold = held_track_->y == y ? Hold::OWN_AUDITION : Hold::AUDITION;
+		hold = x_enc_mode_ ? Hold::OTHER : held_track_->y == y ? Hold::OWN_AUDITION : Hold::AUDITION;
 	}
 	else if (mode() == Mode::OTHER) {
 		hold = Hold::OTHER;
 	}
-	else if (ctx.held.has(ButtonId::XEnc)) {
+	else if (x_enc_mode_) {
 		hold = Hold::SOLO_BUTTON;
 	}
 	return services::ClipLaunch::Around{.learning = learn_ != nullptr && learn_->active(), .arranger = hold};

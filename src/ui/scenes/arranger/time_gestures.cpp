@@ -339,7 +339,7 @@ void ArrangerScene::follow_frame() {
 	// The screen keeps the cursor on its square while nothing but a track's audition, X or a zoom is held, and while a
 	// stem export plays the song through.
 	const Mode m = mode();
-	if (follow->following() && (m == Mode::NONE || m == Mode::HOLDING_TRACK) && !scrolling_) {
+	if (follow->following() && (m == Mode::NONE || m == Mode::HOLDING_TRACK || m == Mode::STEM_EXPORT) && !scrolling_) {
 		if (const std::optional<int32_t> scroll = follow->scroll_for(*play, r->navigation())) {
 			set_scroll(*scroll);
 		}

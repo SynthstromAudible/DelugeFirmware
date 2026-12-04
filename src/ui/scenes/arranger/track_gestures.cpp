@@ -56,12 +56,13 @@ bool ArrangerScene::refuses_record_toggle() const {
 }
 
 bool ArrangerScene::stem_export_running() const {
-	return session() != nullptr && session()->screen().stem_export;
+	return ports_ != nullptr && ports_->audio != nullptr && ports_->audio->stem_export().has_value();
 }
 
 void ArrangerScene::begin_track_hold(uint8_t y, uint8_t pad_row, project::TrackId track) {
 	held_track_ = HeldTrack{.y = y, .y_pressed = pad_row, .track = track};
 	blinking_track_.reset();
+	names_drawn_ = true;
 	x_enc_mode_ = false;
 	blink_restart_ = true;
 	name_scroll_ = {};
@@ -104,6 +105,10 @@ Result ArrangerScene::audition_pad(uint8_t y, bool on) {
 		}
 		return repaint();
 	}
+	// X held is a mode of its own: no audition begins or moves meanwhile.
+	if (x_enc_mode_) {
+		return repaint();
+	}
 	if (held_track_) {
 		end_held_track();
 	}
@@ -130,8 +135,10 @@ Result ArrangerScene::audition_pad(uint8_t y, bool on) {
 
 void ArrangerScene::reconcile_tracks() {
 	const std::vector<bind::ArrangementTrack>& tracks = tracks_now();
-	const auto changed = [] {
-		// Drawn again at the next tick, as a change to the model under the view is.
+	const auto changed = [this] {
+		// Drawn again at the next tick, as a change to the model under the view is. The raise also has legacy's
+		// whole screen rendered, which legacy's landing never asked for: the names it draws outlast that one.
+		own_render_pending_ = true;
 		base::notify::raise(base::notify::Dirty::Oled);
 		base::notify::raise(base::notify::Dirty::GridSidebar);
 	};
@@ -179,6 +186,7 @@ void ArrangerScene::reconcile_tracks() {
 			// its names show until that hold ends.
 			blinking_track_ = added[0];
 			blink_restart_ = true;
+			names_drawn_ = true;
 			name_scroll_ = {};
 			info_scroll_ = {};
 		}
@@ -198,7 +206,8 @@ void ArrangerScene::reconcile_tracks() {
 }
 
 void ArrangerScene::held_track_pad(uint8_t x, uint8_t y, bool on) {
-	if (!on || x != kNameX || y != kNameY || !held_track_ || ports_ == nullptr || ports_->root_views == nullptr) {
+	if (!on || x_enc_mode_ || x != kNameX || y != kNameY || !held_track_ || ports_ == nullptr
+	    || ports_->root_views == nullptr) {
 		return;
 	}
 	const bind::ArrangementTrack* const t = track_facts(held_track_->track);
@@ -224,7 +233,7 @@ std::optional<Result> ArrangerScene::track_button(const UiEvent& event, const Ui
 		return handled();
 	}
 	if (const std::optional<project::TrackKind> kind = type_of(event.button)) {
-		if (on && held_track_ && !ctx.shift) {
+		if (on && held_track_ && !x_enc_mode_ && !ctx.shift) {
 			const bool browse = ctx.held.has(ButtonId::Load)
 			                    && (*kind == project::TrackKind::SYNTH || *kind == project::TrackKind::KIT);
 			(void)track_ops_.type_button(held_track_->track, *kind, ctx.held.has(ButtonId::Load));
@@ -262,7 +271,7 @@ std::optional<Result> ArrangerScene::track_button(const UiEvent& event, const Ui
 		}
 		return std::nullopt;
 	case ButtonId::Save:
-		if (held_track_ || held_instance_) {
+		if ((held_track_ || held_instance_) && !x_enc_mode_) {
 			const project::TrackId track = held_track_ ? held_track_->track : held_instance_->track;
 			if (on && ports_ != nullptr && ports_->track_edits != nullptr
 			    && ports_->track_edits->delete_track(track).has_value()) {
@@ -281,6 +290,9 @@ std::optional<Result> ArrangerScene::track_button(const UiEvent& event, const Ui
 		if (ctx.shift || ports_ == nullptr) {
 			return std::nullopt;
 		}
+		if (x_enc_mode_) {
+			return std::nullopt;
+		}
 		if (on && held_track_ && ports_->track_edits != nullptr) {
 			(void)ports_->track_edits->convert_track_to_audio(held_track_->track);
 		}
@@ -290,7 +302,7 @@ std::optional<Result> ArrangerScene::track_button(const UiEvent& event, const Ui
 		return repaint();
 	case ButtonId::Session:
 		// SESSION: the session view; with an instance held, its clip moved to the session and held there.
-		if (on && ports_ != nullptr && ports_->root_views != nullptr) {
+		if (on && !x_enc_mode_ && ports_ != nullptr && ports_->root_views != nullptr) {
 			if (mode() == Mode::NONE) {
 				ports_->root_views->to_session();
 			}
@@ -305,13 +317,13 @@ std::optional<Result> ArrangerScene::track_button(const UiEvent& event, const Ui
 		return handled();
 	case ButtonId::Clip:
 		// CLIP: the automation view on the arrangement.
-		if (on && mode() == Mode::NONE && ports_ != nullptr && ports_->root_views != nullptr) {
+		if (on && mode() == Mode::NONE && !x_enc_mode_ && ports_ != nullptr && ports_->root_views != nullptr) {
 			ports_->root_views->to_automation({.from = bind::AutomationEntry::From::ARRANGEMENT});
 		}
 		return handled();
 	case ButtonId::Keyboard:
 		// KEYBOARD: the performance view.
-		if (on && mode() == Mode::NONE && ports_ != nullptr && ports_->root_views != nullptr) {
+		if (on && mode() == Mode::NONE && !x_enc_mode_ && ports_ != nullptr && ports_->root_views != nullptr) {
 			ports_->root_views->to_performance();
 		}
 		return handled();

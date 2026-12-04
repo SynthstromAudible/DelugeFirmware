@@ -74,7 +74,6 @@ namespace deluge::gui::ui {
 /// | `isBanksVisible` | `ui.h` | False, as `SoundEditor` leaves it. |
 /// | `refuses_reversion` | `ui.h` | False: a guest's own scenes refuse nothing the UI modes do not already refuse. |
 /// | `refuses_record_toggle` | `ui.h` | False, likewise. |
-/// | `holds_arrangement_instance` | `ui.h` | False, likewise. |
 // clang-format on
 ///
 /// One answer is a gap rather than settled: `displayOrLanguageChanged`, which **is** overridden below but only to

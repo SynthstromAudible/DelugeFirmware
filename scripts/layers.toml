@@ -344,6 +344,7 @@ exclude = [
     "src/deluge/gui/ui/shell_host/*",
     "src/deluge/gui/views/audio_clip_root.cpp",
     "src/deluge/gui/views/keyboard_root.cpp",
+    "src/deluge/gui/views/arranger_root.cpp",
     "src/deluge/gui/views/performance_root.cpp",
     "src/deluge/gui/views/session_root.cpp",
     "src/deluge/gui/views/session_transitions.cpp",

@@ -123,9 +123,6 @@ public:
 	/// @brief Whether the UI's own state refuses RECORD's toggle of recording now, beyond the UI modes the transport
 	///        reads (a hosted scene's hold).
 	[[nodiscard]] virtual bool refuses_record_toggle() const { return false; }
-	/// @brief Whether an arrangement instance is held on the UI's own state, beyond the UI modes the screen's readers
-	///        check (a hosted arranger scene's hold).
-	[[nodiscard]] virtual bool holds_arrangement_instance() const { return false; }
 
 	virtual bool opened() {
 		focusRegained();
@@ -291,9 +288,6 @@ bool isUIModeActiveExclusively(uint32_t uiMode);
 bool isUIModeWithinRange(const uint32_t* modes);
 /// @brief Whether the root UI's own state refuses RECORD's toggle of recording (`UI::refuses_record_toggle`).
 bool rootUIRefusesRecordToggle();
-/// @brief Whether @p ui is the arranger showing the song's screen: no instance held (the tempo and the root note are
-///        drawn on it rather than popped up).
-bool arrangerShowsSongScreen(UI* ui);
 /// @brief The UI modes in which the menu's select encoder edits, zero-terminated. The guest's menu gates its
 ///        select turns on it.
 extern const uint32_t selectEncoderUIModes[];

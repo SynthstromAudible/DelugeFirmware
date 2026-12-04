@@ -112,6 +112,7 @@ class BackwardsClock final : public AudioFacts {
 	[[nodiscard]] bool audio_busy() const override { return false; }
 	[[nodiscard]] ForegroundRecording foreground_recording() const override { return ForegroundRecording::NONE; }
 	[[nodiscard]] bool resampling() const override { return false; }
+	[[nodiscard]] std::optional<StemExportProgress> stem_export() const override { return std::nullopt; }
 	[[nodiscard]] std::optional<InputTake> input_take() const override { return std::nullopt; }
 	[[nodiscard]] std::optional<std::string> input_take_path() const override { return std::nullopt; }
 	[[nodiscard]] uint32_t audio_sample_timer() const override { return now_--; }
@@ -185,6 +186,7 @@ public:
 	void begin_output_recording() override {}
 	void end_recording_soon() override {}
 	void stop_output_recording_at_loop_end() override {}
+	void select_turn_while_playing(int8_t) override {}
 	void fill(bool) override {}
 	void grab_tempo(deluge::project::ClipAddress) override { transport_.is_playing = true; }
 
@@ -207,6 +209,7 @@ public:
 	void begin_output_recording() override {}
 	void end_recording_soon() override {}
 	void stop_output_recording_at_loop_end() override {}
+	void select_turn_while_playing(int8_t) override {}
 	void fill(bool) override {}
 	void grab_tempo(deluge::project::ClipAddress) override { record_.samples_per_timer_tick_big += uint64_t{1} << 32; }
 

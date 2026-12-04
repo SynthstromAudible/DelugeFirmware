@@ -67,10 +67,6 @@ public:
 	/// @brief The hold over: the step its resize, drag and section cycle filed into is closed, so the next edit files
 	///        its own.
 	virtual void end_hold() = 0;
-	/// @brief SELECT turned @p offset with nothing held while the song plays: the session's repeats before its switch
-	///        into the arrangement, or, turned back while the arrangement plays, its output recording no longer ended
-	///        at the loop's end.
-	virtual void select_turn_while_playing(int8_t offset) = 0;
 };
 
 } // namespace deluge::ui::scenes::bind

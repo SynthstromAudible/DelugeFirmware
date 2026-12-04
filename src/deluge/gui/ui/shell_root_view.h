@@ -273,9 +273,25 @@ public:
 	///        views beneath it runs that half (`RootViewTraits::graphics_routine`). `UI::graphicsRoutine` would
 	///        forward to the root view, which is this one.
 	void graphicsRoutine() override {
-		if (traits_.graphics_routine != nullptr && current()) {
-			traits_.graphics_routine();
+		if (current()) {
+			keys_over_ = false;
+			if (traits_.graphics_routine != nullptr) {
+				traits_.graphics_routine();
+			}
+			return;
 		}
+		// A UI over the view that draws its keys over the main pads (a rename, a browser) takes the tick squares off
+		// them as it comes up, as legacy's keyboards do.
+		auto& stack = runtime_().shell().stack();
+		const bool keys = stack.has_input_scene() && &stack.input_top() != &scene()
+		                  && stack.input_top().is_grid_overlay()
+		                  && (static_cast<uint8_t>(stack.input_top().pad_regions())
+		                      & static_cast<uint8_t>(deluge::ui::shell::PadRegions::Main))
+		                         != 0;
+		if (keys && !keys_over_) {
+			PadLEDs::clearTickSquares(false);
+		}
+		keys_over_ = keys;
 	}
 
 	ActionResult timerCallback() override {
@@ -370,14 +386,6 @@ public:
 		}
 		else {
 			return RootUI::getGreyedOutRowsNotRepresentingOutput(output);
-		}
-	}
-	[[nodiscard]] bool holds_arrangement_instance() const override {
-		if constexpr (requires(const SceneT& s) { s.held_instance().has_value(); }) {
-			return scene().held_instance().has_value();
-		}
-		else {
-			return false;
 		}
 	}
 	[[nodiscard]] bool refuses_record_toggle() const override {
@@ -503,6 +511,8 @@ private:
 	ShellRuntime& (*runtime_)();
 	/// What `toClipMinder()` answers when the view is a clip screen.
 	ClipMinder minder_;
+	/// A UI over the view draws its keys over the main pads, and has taken the tick squares off them.
+	bool keys_over_ = false;
 	/// The greyout the pad driver was last told of.
 	deluge::ui::widgets::grid::GreyoutMask greyout_{};
 };

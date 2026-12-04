@@ -37,6 +37,7 @@
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
+#include "gui/views/arranger_root.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
@@ -153,8 +154,7 @@ void setViewStates(GuestServices& services) {
 	controlView.root_greyout = deluge::gui::menuRootGreyout();
 	controlView.loading_song = songLoader.isLoadingSong();
 	controlView.current_ui_is_song_or_arranger =
-	    getCurrentUI() == static_cast<UI*>(&sessionView)
-	    || (getCurrentUI() != nullptr && getCurrentUI()->getUIType() == UIType::ARRANGER);
+	    getCurrentUI() == static_cast<UI*>(&sessionView) || arrangerIs(getCurrentUI());
 	// `ui_mode` is left at `UiMode::None` for the same reason and with a stronger one behind it:
 	// there is no total mapping from legacy's 47-value `currentUIMode` bitfield onto the port's
 	// enum, and `GlobalControls`'s own doc says `MidiLearn` is deliberately not settable through
@@ -224,6 +224,8 @@ void setServicesSong(const deluge::project::Song* song) {
 void forgetShellServicesSong() {
 	// A learn under way names its held thing by the outgoing song's ids, which the next song's reuse.
 	guestServices().learn.end();
+	// A LOAD or SAVE hold ends with the UIs it was held over, as legacy's UI mode goes with them.
+	guestServices().controls.end_load_save_hold();
 	setServicesSong(nullptr);
 }
 

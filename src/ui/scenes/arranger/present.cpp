@@ -209,11 +209,12 @@ views::oled::SessionMain ArrangerScene::present_oled() const {
 	const bind::ArrangementRows* const r = rows_port();
 	std::optional<project::TrackId> named;
 	std::optional<project::ClipId> clip;
+	// The names a gesture drew stay until legacy's whole-screen render, which draws a held track's own names and the
+	// resting screen under a held instance.
 	if (held_track_) {
-		named = blinking_track_ ? *blinking_track_ : held_track_->track;
+		named = blinking_track_ && names_drawn_ ? *blinking_track_ : held_track_->track;
 	}
-
-	else if (held_instance_) {
+	else if (held_instance_ && names_drawn_) {
 		named = held_instance_->track;
 		if (const std::optional<bind::ArrangementInstance> i =
 		        instance_now(held_instance_->track, held_instance_->instance)) {
@@ -225,7 +226,7 @@ views::oled::SessionMain ArrangerScene::present_oled() const {
 			if (t.track != *named) {
 				continue;
 			}
-			type_text_ = project::track_kind_name(t.kind, t.channel);
+			type_text_ = project::track_kind_name(t.kind, t.kind_detail);
 			name_text_ = t.name;
 			info_text_.clear();
 			const project::DocClip* const record =
@@ -236,6 +237,13 @@ views::oled::SessionMain ArrangerScene::present_oled() const {
 			}
 			return views::oled::ClipNameScreen{.type_text = type_text_, .name = name_text_, .info = info_text_};
 		}
+	}
+	// A running stem export's count, in main's popup-looking box.
+	if (const std::optional<bind::StemExportProgress> exporting =
+	        ports_ != nullptr && ports_->audio != nullptr ? ports_->audio->stem_export() : std::nullopt) {
+		info_text_ = "Exported " + number_text(exporting->done) + " of " + number_text(exporting->total)
+		             + (exporting->mixdown ? "" : " instruments");
+		return views::oled::SessionNotice{.text = info_text_};
 	}
 	const bind::SessionFacts* const f = session();
 	if (f == nullptr) {

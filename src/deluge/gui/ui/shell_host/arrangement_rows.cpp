@@ -118,7 +118,7 @@ public:
 			    .recording = output->recordingInArrangement,
 			    .input_learned = input_learned(*output),
 			    .name = output_display_name(*output),
-			    .channel = kind_detail(*output),
+			    .kind_detail = kind_detail(*output),
 			});
 		}
 		return list;

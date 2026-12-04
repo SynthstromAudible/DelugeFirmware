@@ -388,9 +388,6 @@ struct RecordingArrangementEdits final : bind::ArrangementEdits {
 		calls.push_back(std::format("focus_instance {}.{}", std::to_underlying(track), std::to_underlying(id)));
 	}
 	void end_hold() override { calls.push_back("end_hold"); }
-	void select_turn_while_playing(int8_t offset) override {
-		calls.push_back(std::format("select_turn_while_playing {}", offset));
-	}
 
 private:
 	[[nodiscard]] static std::string id_text(std::optional<project::ClipId> clip) {

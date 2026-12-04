@@ -9,8 +9,6 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
-#include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "memory/general_memory_allocator.h"
@@ -32,7 +30,6 @@
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "playback/mode/arrangement.h"
-#include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "storage/flash_storage.h"
@@ -529,21 +526,6 @@ public:
 	}
 
 	void end_hold() override { actionLogger.closeAction(ActionType::CLIP_INSTANCE_EDIT); }
-
-	void select_turn_while_playing(int8_t offset) override {
-		if (!playbackHandler.playbackState) {
-			return;
-		}
-		if (currentPlaybackMode == &session) {
-			if (session.launchEventAtSwungTickCount && session.switchToArrangementAtLaunchEvent) {
-				sessionEditNumRepeatsTilLaunch(offset);
-			}
-		}
-		else if (offset < 0 && playbackHandler.stopOutputRecordingAtLoopEnd) {
-			playbackHandler.stopOutputRecordingAtLoopEnd = false;
-			renderUIsForOled(); // the screen's resampling notice goes
-		}
-	}
 };
 
 } // namespace

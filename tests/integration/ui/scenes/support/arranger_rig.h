@@ -670,6 +670,8 @@ public:
 			if (root_ == Root::SCENE && getCurrentUI() == &root()) {
 				// A slide ends at once, as `settle_ui` ends legacy's: legacy's frames are drawn settled.
 				deluge::ui::scenes::arranger::arranger_scene().finish_slides();
+				// The graphics routine's whole-screen render, which the view's root hears of.
+				::doAnyPendingOLEDRendering();
 				(void)root().timerCallback(); // the shell's frame drawn now, as its tick draws it
 			}
 		}

@@ -100,6 +100,9 @@ namespace deluge::gui::shell_host {
 
 /// @brief The host's SongActions: the song's own actions, each the legacy song menu's call.
 [[nodiscard]] deluge::ui::scenes::bind::SongActions& song_actions();
+/// @brief A stem export of the song's tracks begun, or its mixdown when the export settings ask for one: RECORD with
+///        SAVE held, from the arranger.
+void start_stem_export();
 
 /// @brief The host's SongLoad: the song browser's loads, through `songLoader`.
 [[nodiscard]] deluge::ui::scenes::bind::SongLoad& song_load();

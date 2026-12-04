@@ -257,12 +257,7 @@ ActionResult ArrangerView::buttonAction(deluge::hid::Button b, bool on) {
 					display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_CANT_EXPORT_STEMS));
 				}
 				else {
-					if (stemExport.exportMixdown) {
-						stemExport.startStemExportProcess(StemExportType::MIXDOWN);
-					}
-					else {
-						stemExport.startStemExportProcess(StemExportType::TRACK);
-					}
+					deluge::gui::shell_host::start_stem_export();
 					return ActionResult::DEALT_WITH;
 				}
 			}
@@ -1910,7 +1905,7 @@ void ArrangerView::selectEncoderAction(int8_t offset) {
 	}
 
 	else if (currentUIMode == UI_MODE_NONE) {
-		deluge::gui::shell_host::arrangement_edits().select_turn_while_playing(offset);
+		deluge::gui::shell_host::transport_actions().select_turn_while_playing(offset);
 	}
 }
 

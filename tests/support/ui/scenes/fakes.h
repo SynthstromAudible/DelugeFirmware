@@ -42,6 +42,7 @@ struct FakeAudioFacts final : AudioFacts {
 	bool busy{false};                                          ///< what `audio_busy` answers
 	ForegroundRecording foreground{ForegroundRecording::NONE}; ///< what `foreground_recording` answers
 	bool resample{false};                                      ///< what `resampling` answers
+	std::optional<StemExportProgress> export_progress;         ///< what `stem_export` answers
 	std::optional<InputTake> take;                             ///< what `input_take` answers
 	std::optional<std::string> take_path;                      ///< what `input_take_path` answers
 	uint32_t sample_timer{0};                                  ///< what `audio_sample_timer` answers
@@ -53,6 +54,7 @@ struct FakeAudioFacts final : AudioFacts {
 	[[nodiscard]] bool audio_busy() const override { return busy; }
 	[[nodiscard]] ForegroundRecording foreground_recording() const override { return foreground; }
 	[[nodiscard]] bool resampling() const override { return resample; }
+	[[nodiscard]] std::optional<StemExportProgress> stem_export() const override { return export_progress; }
 	[[nodiscard]] std::optional<InputTake> input_take() const override { return take; }
 	[[nodiscard]] std::optional<std::string> input_take_path() const override { return take_path; }
 	[[nodiscard]] uint32_t audio_sample_timer() const override { return sample_timer; }
@@ -400,11 +402,13 @@ struct RecordingTransportActions final : TransportActions {
 			BEGIN_OUTPUT_RECORDING,            ///< begin_output_recording
 			END_RECORDING_SOON,                ///< end_recording_soon
 			STOP_OUTPUT_RECORDING_AT_LOOP_END, ///< stop_output_recording_at_loop_end
+			SELECT_TURN_WHILE_PLAYING,         ///< select_turn_while_playing
 			FILL,                              ///< fill
 			GRAB_TEMPO,                        ///< grab_tempo
 		};
 		Kind kind{Kind::PLAY};       ///< which action it was
 		bool flag{false};            ///< TAP_TEMPO's normal, UNDO's redo, FILL's on
+		int8_t offset{0};            ///< SELECT_TURN_WHILE_PLAYING's turn
 		project::ClipAddress clip{}; ///< GRAB_TEMPO's clip
 		bool operator==(const Call&) const = default;
 	};
@@ -422,6 +426,9 @@ struct RecordingTransportActions final : TransportActions {
 	void end_recording_soon() override { calls.push_back({.kind = Call::Kind::END_RECORDING_SOON}); }
 	void stop_output_recording_at_loop_end() override {
 		calls.push_back({.kind = Call::Kind::STOP_OUTPUT_RECORDING_AT_LOOP_END});
+	}
+	void select_turn_while_playing(int8_t offset) override {
+		calls.push_back({.kind = Call::Kind::SELECT_TURN_WHILE_PLAYING, .offset = offset});
 	}
 	void fill(bool on) override { calls.push_back({.kind = Call::Kind::FILL, .flag = on}); }
 	void grab_tempo(project::ClipAddress clip) override {

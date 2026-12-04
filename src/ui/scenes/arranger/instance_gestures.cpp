@@ -116,6 +116,7 @@ void ArrangerScene::touch(uint8_t y, const bind::ArrangementInstance& instance) 
 void ArrangerScene::hold_instance(project::TrackId track, const bind::ArrangementInstance& instance, uint8_t x,
                                   uint8_t y, bool on_head, bool release_acts, const UiContext& ctx) {
 	blinking_track_.reset();
+	names_drawn_ = true;
 	held_instance_ = HeldInstance{.track = track,
 	                              .instance = instance.instance,
 	                              .x = x,
@@ -144,18 +145,20 @@ Result ArrangerScene::main_pad(uint8_t x, uint8_t y, bool on, const UiContext& c
 		return repaint();
 	}
 	const project::TrackId track = *rows_[y];
-	if (ctx.shift && mode() == Mode::NONE) {
+	// X held is a mode of its own: no press makes, holds, resizes or clones meanwhile.
+	const bool idle = mode() == Mode::NONE && !x_enc_mode_;
+	if (ctx.shift && idle) {
 		if (on) {
 			clone_white(track, x, y, ctx);
 		}
 		return repaint();
 	}
 	if (on) {
-		if (mode() == Mode::NONE) {
+		if (idle) {
 			press_time(track, x, y, ctx);
 			last_.arrangement_pos = column_pos(x);
 		}
-		else if (held_instance_ && y == held_instance_->y && x > held_instance_->x) {
+		else if (held_instance_ && !x_enc_mode_ && y == held_instance_->y && x > held_instance_->x) {
 			resize_held(x);
 		}
 		return repaint();
@@ -337,6 +340,7 @@ void ArrangerScene::cycle_held(int8_t offset) {
 	if (const std::optional<bind::ArrangementInstance> now = instance_now(held.track, held.instance)) {
 		touch(held.y, *now);
 		blink_restart_ = true;
+		names_drawn_ = true;
 		e->focus_instance(held.track, held.instance);
 	}
 }

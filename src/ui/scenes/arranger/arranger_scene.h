@@ -31,6 +31,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace deluge::project {
@@ -87,6 +88,8 @@ public:
 	void leds(widgets::core::LedFrame& frame) override;
 	shell::Result handle(const shell::UiEvent& event, const shell::UiContext& ctx) override;
 	bool on_enter(const shell::SceneId& id) override;
+	/// @brief The view left for another: every hold ends without acting, as the view's mode goes with it.
+	void on_exit() override;
 	/// @brief Input back after a UI over the view took it: the rows are filled again.
 	void on_resume() override;
 	[[nodiscard]] bool occludes_grid() const override { return true; }
@@ -124,6 +127,20 @@ public:
 	///        cursor's screen there when that lies further than the near bound from it; sliding only while the view
 	///        is @p shown (the current UI).
 	void playback_ended(bool shown);
+	/// @brief Legacy rendered the whole screen (`renderUIsForOled`): the names a gesture drew give way (a held
+	/// instance's
+	///        to the resting screen, a landed track's to the held track's own), and a stem export that began or ended
+	///        since the screen was last drawn is drawn.
+	/// @return Whether the screen changed.
+	bool whole_screen_rendered() {
+		const bool exporting = stem_export_running();
+		if (std::exchange(own_render_pending_, false)) {
+			return std::exchange(export_shown_, exporting) != exporting;
+		}
+		const bool names_go =
+		    std::exchange(names_drawn_, false) && (held_instance_ || (held_track_ && blinking_track_));
+		return std::exchange(export_shown_, exporting) != exporting || names_go;
+	}
 	/// @brief The zoom and scroll slides end at once, the view drawn settled.
 	void finish_slides();
 	/// @brief The held instance's release does nothing more: the press has been used (a PLAY, a gold knob).
@@ -135,8 +152,9 @@ public:
 	/// @}
 
 	[[nodiscard]] Mode mode() const;
-	/// @brief Whether an undo or redo must wait: an instance held, the record-arming view up, or the way into a clip
-	///        under way. A track's audition held allows one. The root view answers the reversion's gate with it.
+	/// @brief Whether an undo or redo must wait: any mode but a track's audition (an instance held, the record-arming
+	///        view, LOAD or SAVE held, MIDI learn, a stem export), or the way into a clip under way. The root view
+	///        answers the reversion's gate with it.
 	[[nodiscard]] bool refuses_reversion() const;
 	/// @brief Whether recording may not be toggled now: a hold, X held, SAVE's hold, or the record-arming view (but for
 	///        RECORD's own release, which ends the view first). The root view answers the transport's record arm with
@@ -311,6 +329,9 @@ private:
 	bool blink_restart_ = false; ///< a hold began: the LEDs' shared blink restarts
 	bool record_down_ = false;   ///< RECORD held: its 500 ms opens the record-arming view
 	bool vu_shown_ = false;      ///< the sidebar last drawn as the VU meter
+	bool export_shown_ = false;  ///< the screen last drawn as a stem export's count
+	bool names_drawn_ = false;   ///< the screen shows names a gesture drew, until legacy's whole-screen render
+	bool own_render_pending_ = false;           ///< the scene asked for the next whole-screen render itself
 	std::optional<PendingTrack> pending_track_; ///< a new track acquiring its preset, made from an empty row
 	/// A track whose new type or preset landed after its pad was let go: its type LED blinks until a hold sets the
 	/// LEDs, and over another row's hold its names show until that hold ends.

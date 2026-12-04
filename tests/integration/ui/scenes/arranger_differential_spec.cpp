@@ -79,13 +79,14 @@ constexpr int kLedgerWalk = 0; ///< a walk pins no one row
 ///        against legacy's frames so changed, and each change must still find legacy's text where it says, so a frozen
 ///        frame that moves shows.
 struct Fix {
-	std::string_view q; ///< the Q row it fixes (the spec's "Fixed quirks")
+	std::string_view q; ///< the Q row it fixes (the spec's "Fixed quirks"), or "oracle gap": what the frames lack
 	bool playing = false;
 	size_t from = 0;
 	size_t to = 0;
 	std::string was{};
 	std::string now{};
 	std::optional<size_t> pads_from{};
+	std::optional<std::string> popups{}; ///< the popups the frames hold instead
 };
 
 /// @brief A case, the song it plays on and the completeness-ledger row it pins; pending on the scene side until that
@@ -160,13 +161,13 @@ void synth_on_automation() {
 }
 /// @brief A case whose steps open a browser or the rename keyboard over the view: their keys, which `main` and the
 ///        scene's shell draw on the pads (emulator `a02-arranger-tracks` `load_browser`, `rename_open`), are not in
-///        the frozen frames, whose legacy root under the guest is drawn without them. Every pad is left out (D261,
-///        proposed).
+///        the frozen frames, whose legacy root under the guest is drawn without them: an oracle gap, not a
+///        difference from `main`. Every pad is left out.
 diff::Mask guest_keys() {
 	diff::Mask m;
 	for (size_t x = 0; x < diff::Mask::kColumns; ++x) {
 		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
-			m.mask_pad(x, y, 261);
+			m.mask_pad(x, y, 0);
 		}
 	}
 	return m;
@@ -351,7 +352,6 @@ std::vector<LedgerCase> cases() {
 	add_with("rename", G::TRACKS, 5, Steps{}.down(kAudition, 1).pad(11, 5).up(kAudition, 1).tap(H::Back),
 	         records_named);
 	out.back().c.mask = guest_keys();
-	out.back().c.mask.popups_d_row = 261; // the guest's open cancels a popup none of the frozen frames holds
 	add("rename_cv_nothing", G::TRACKS, 6, Steps{}.down(kAudition, 3).pad(11, 5).pad(4, 4).up(kAudition, 3));
 	add("move_track", G::TRACKS, 86, Steps{}.down(kAudition, 5).turn(kY, 1).turn(kY, 1).turn(kY, -1).up(kAudition, 5));
 	add("row_scroll", G::TRACKS, 87, Steps{}.turn(kY, 1).turn(kY, 1).turn(kY, -3).turn(kY, -8));
@@ -383,6 +383,8 @@ std::vector<LedgerCase> cases() {
 	        .release(H::Record)
 	        .wait(1000));
 	add("arm_before_view", G::STATUS, 45, Steps{}.hold(H::Record).pad(kStatus, 2).wait(300).release(H::Record));
+	// SELECT turned back with X held and nothing else: nothing (the song's playback takes no turn under X).
+	add("select_with_x_held", G::TIME, 91, Steps{}.hold(H::XEnc).turn(kSel, -1).turn(kSel, 1).release(H::XEnc));
 	add("affect_entire", G::STATUS, 58, Steps{}.tap(H::AffectEntire).tap(H::AffectEntire));
 	add("transpose", G::STATUS, 82, Steps{}.hold(H::YEnc).turn(kY, 1).release(H::YEnc));
 	// The gold knobs with an instance held (its clip's), and with a track held (its output's).
@@ -600,22 +602,20 @@ std::vector<LedgerCase> cases() {
 	// to the cursor's start square, where it already is (the pads as the stopped frame at that scroll shows them).
 	fix("qa1_follow_end_scrolled",
 	    {{.q = "QA1", .from = 7, .to = 9, .was = "x=768 zoom", .now = "x=0 zoom", .pads_from = 2}});
-	// The NAME pad opens the ported rename (`main`'s QwertyUI), where the frozen frames hold legacy's own rename UI:
-	// the guest is the current UI, and BACK's blink is the guest's (the held kit's blink the rename put out).
+	// The NAME pad opens the ported rename (`main`'s QwertyUI), where the frozen frames hold legacy's own rename UI, an
+	// oracle gap: the guest is the current UI, BACK's blink is the guest's (the held kit's blink the rename put out),
+	// and the guest's open cancels a popup.
 	const auto renamed = [](bool playing) {
-		return Fix{.q = "D261", .playing = playing, .from = 2, .to = 5, .was = "ui=? ", .now = "ui=m "};
+		return Fix{.q = "oracle gap", .playing = playing, .from = 2, .to = 5, .was = "ui=? ", .now = "ui=m "};
 	};
 	const auto rename_leds = [](bool playing) {
-		return Fix{.q = "D261", .playing = playing, .from = 2, .to = 5, .was = "b5* b11* ", .now = "b11 "};
+		return Fix{.q = "oracle gap", .playing = playing, .from = 2, .to = 5, .was = "b5* b11* ", .now = "b11 "};
 	};
-	// Playing, the ported rename leaves the arranger's tick squares on the pads, where `main`'s QwertyUI clears them.
-	const Fix rename_ticks{.q = "D261",
-	                       .playing = true,
-	                       .from = 2,
-	                       .to = 5,
-	                       .was = "ticks=255/0 255/0 255/0 255/0 255/0 255/0 255/0 255/0",
-	                       .now = "ticks=0/0 0/0 0/0 0/0 0/0 0/0 0/0 0/0"};
-	fix("rename", {renamed(false), rename_leds(false), renamed(true), rename_leds(true), rename_ticks});
+	const auto rename_cancel = [](bool playing) {
+		return Fix{.q = "oracle gap", .playing = playing, .from = 2, .to = 3, .popups = "cancel\n"};
+	};
+	fix("rename", {renamed(false), rename_leds(false), rename_cancel(false), renamed(true), rename_leds(true),
+	               rename_cancel(true)});
 	// RECORD's press leaves the drag's blink on its own clock: at RECORD's frame, 300 ms on, the ghost is in its dark
 	// phase, as at the turn's frame, where legacy's RECORD lit it (stopped and playing).
 	fix("qa4_record_mid_drag", {{.q = "QA4", .from = 3, .to = 4, .pads_from = 2},
@@ -735,13 +735,16 @@ std::vector<LedgerCase> walks() {
 }
 
 /// @brief What plays, read straight after an input and after each frame: per track its arrangement mute and solo, its
-///        active clip, and whether each of its session clips plays when nothing solos; then the transport.
+///        arming, its wish to record the arrangement and whether it records it now, its active clip, and whether each
+///        of its session clips plays when nothing solos; then the transport.
 std::string playback_state() {
 	std::string out;
-	for (const Output* output = currentSong->live.media.first_output; output != nullptr; output = output->next) {
+	for (Output* output = currentSong->live.media.first_output; output != nullptr; output = output->next) {
 		const Clip* const active = output->getActiveClip();
-		out += std::format("[{}{} a{}", output->mutedInArrangementMode ? 'M' : '-',
-		                   output->soloingInArrangementMode ? 'S' : '-', active != nullptr ? active->id() : 0);
+		out += std::format("[{}{}{}{}{} a{}", output->mutedInArrangementMode ? 'M' : '-',
+		                   output->soloingInArrangementMode ? 'S' : '-', output->armedForRecording ? 'A' : '-',
+		                   output->wantsToBeginArrangementRecording() ? 'W' : '-',
+		                   output->recordingInArrangement ? 'R' : '-', active != nullptr ? active->id() : 0);
 		for (const Clip* clip : currentSong->live.clips.session_clips) {
 			if (clip->output == output) {
 				out += std::format(" c{}{}", clip->id(), clip->activeIfNoSolo ? '+' : '-');
@@ -846,6 +849,11 @@ constexpr std::array kPorted = std::to_array<std::string_view>({
     "qa3_kit_on_full_synth",
     "qa9_track_made_below",
     "qa9_track_deleted_below",
+    "select_with_x_held",
+    // The seeded walks the scene follows to their end; the others are pending.
+    "walk 1",
+    "walk 3",
+    "walk 10 knobs",
     "record_into_arrangement",
     "oled_save_record",
 });
@@ -874,6 +882,9 @@ std::expected<std::vector<diff::Frame>, std::string> fixed(const LedgerCase& lc,
 			if (f.pads_from) {
 				frames[i].pads = frames[*f.pads_from].pads;
 			}
+			if (f.popups) {
+				frames[i].popups = *f.popups;
+			}
 			if (f.was.empty()) {
 				continue;
 			}
@@ -886,6 +897,38 @@ std::expected<std::vector<diff::Frame>, std::string> fixed(const LedgerCase& lc,
 	}
 	return frames;
 }
+
+/// @brief @p model with the last touched instance's position left out. QA2 across a walk: a time edit moves legacy's
+///        last touched position where the scene keeps it, so a walk's frames compare the last touched track and
+///        section, and not the position, whatever edit came before.
+std::string last_pos_blind(std::string model) {
+	const size_t at = model.find("last=");
+	if (at == std::string::npos) {
+		return model;
+	}
+	const size_t from = model.find('/', at);
+	const size_t to = from == std::string::npos ? std::string::npos : model.find('/', from + 1);
+	if (to != std::string::npos) {
+		model.replace(from + 1, to - from - 1, "~");
+	}
+	return model;
+}
+
+/// @brief A side whose frames leave out the last touched position (`last_pos_blind`).
+class LastPosBlind final : public diff::Side {
+public:
+	explicit LastPosBlind(diff::Side& inner) : inner_{inner} {}
+	void enter() override { inner_.enter(); }
+	void feed(const diff::Step& step, uint32_t at_ms) override { inner_.feed(step, at_ms); }
+	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
+		diff::Frame f = inner_.frame(at_ms);
+		f.model = last_pos_blind(std::move(f.model));
+		return f;
+	}
+
+private:
+	diff::Side& inner_;
+};
 
 /// @brief Set @p side up for @p lc's run.
 void configure(ar::RootSide& side, const LedgerCase& lc, bool playing) {
@@ -1012,6 +1055,16 @@ describe arranger_differential("scenes/arranger: the live ArrangerView against i
 					continue;
 				}
 				configure(scene, lc, playing);
+				if (lc.group == Group::WALK) {
+					std::vector<diff::Frame> blind = *expected;
+					for (diff::Frame& f : blind) {
+						f.model = last_pos_blind(std::move(f.model));
+					}
+					diff::FrozenSide oracle{blind};
+					LastPosBlind side{scene};
+					expect(diff::report(c, diff::run(c, oracle, side))).to_equal(std::string{});
+					continue;
+				}
 				diff::FrozenSide oracle{*expected};
 				expect(diff::report(c, diff::run(c, oracle, scene))).to_equal(std::string{});
 			}
@@ -1107,6 +1160,35 @@ describe arranger_differential("scenes/arranger: the live ArrangerView against i
 		}
 		expect(seen[1]).to_equal(seen[0]);
 		expect(seen[0].front()).not_().to_equal(seen[0].back());
+	});
+
+	it("shows a running stem export's progress as legacy's view shows it", _ {
+		ar::Rig rig;
+		ar::LegacySide legacy{rig};
+		ar::SceneSide scene{rig};
+		std::array<std::string, 2> resting;
+		std::array<std::string, 2> exporting;
+		for (size_t i = 0; i < resting.size(); ++i) {
+			ar::RootSide& side = i == 0 ? static_cast<ar::RootSide&>(legacy) : static_cast<ar::RootSide&>(scene);
+			side.song = ar::SongKind::ARRANGED;
+			side.playing = false;
+			side.enter();
+			resting[i] = side.frame(diff::kFirstFrameMs + 1).oled;
+			// The export's flag alone: its render is an app-loop job nothing here runs.
+			stemExport.processStarted = true;
+			renderUIsForOled(); // as the export's start asks, drawn by the graphics routine
+			doAnyPendingOLEDRendering();
+			exporting[i] = side.frame(diff::kFirstFrameMs + 2).oled;
+			if (i == 1) {
+				const auto shown = deluge::ui::scenes::arranger::arranger_scene().present_oled();
+				expect(std::holds_alternative<deluge::ui::views::oled::SessionNotice>(shown)).to_equal(true);
+			}
+			stemExport.processStarted = false;
+			renderUIsForOled();
+			doAnyPendingOLEDRendering();
+		}
+		expect(exporting[1]).to_equal(exporting[0]);
+		expect(exporting[0]).not_().to_equal(resting[0]);
 	});
 
 	it("draws main's resting screen and a held track's names as the frozen frames show them, from the same facts at "

@@ -20,6 +20,7 @@
 #include "dsp/fixed/curves/param_curve.h"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/load/song_loader.h"
+#include "gui/views/arranger_root.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/performance_root.h"
@@ -3264,15 +3265,14 @@ void Song::setBPM(float tempoBPM, bool shouldLogAction) {
 	int32_t length = 0; // means record at live position
 
 	// if you're holding a pad in arranger view and external clock is not active
-	if (currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW && !playbackHandler.isExternalClockActive()) [[unlikely]] {
+	const std::optional<int32_t> pressed = arrangerPressedPos();
+	if (pressed && !playbackHandler.isExternalClockActive()) [[unlikely]] {
 		// Edit the tempo BPM for a specific point on the timeline (e.g. by holding on
 		// a grid timeline pad while moving tempo encoder in arranger view).
 		//
 		// This fills in the tempo automation on the timeline with "tempoBPM" from
 		// "pos" until the next automation event.
-		uint32_t x_scroll = persistentView.xScroll[NAVIGATION_ARRANGEMENT];
-		int32_t x_zoom = persistentView.xZoom[NAVIGATION_ARRANGEMENT];
-		pos = arrangerView.getPosFromSquare(arrangerView.xPressed, x_scroll, x_zoom);
+		pos = *pressed;
 		if (const std::optional<deluge::bridge::LaneTarget> tempo = deluge::bridge::lane_at(*this, tempoAddress())) {
 			// The distance query takes an engine stack.
 			alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
@@ -6299,7 +6299,7 @@ void Song::displayCurrentRootNoteAndScaleName() {
 	getCurrentRootNoteAndScaleName(popupMsg);
 	{
 		UI* currentUI = getCurrentUI();
-		bool isSessionView = (currentUI == &sessionView || currentUI->getUIType() == UIType::ARRANGER);
+		bool isSessionView = (currentUI == &sessionView || arrangerIs(currentUI));
 		// only display pop-up if we're using 7SEG or we're not currently in Song / Arranger View
 		if (isSessionView && !deluge::hid::display::OLED::isPermanentPopupPresent()) {
 			// The session's own screen shows it; under the arranger, drawn over the screen it borrows.

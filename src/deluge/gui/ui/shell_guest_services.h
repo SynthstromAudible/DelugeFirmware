@@ -80,7 +80,8 @@ void wireShellClipCloneViews();
 void refreshShellRootFacts();
 
 /// @brief The learn, the global controls and the knobs let go of the song, and the note-edit session of what it holds:
-///        the UIs are taken down for another, and the outgoing song is about to be freed. The next root view's open,
+///        the UIs are taken down for another (a LOAD or SAVE hold ending with them), and the outgoing song is about to
+///        be freed. The next root view's open,
 ///        or the guest's, gives them the new one.
 void forgetShellServicesSong();
 
