@@ -374,6 +374,8 @@ struct Rig {
 	Rig& operator=(const Rig&) = delete;
 	~Rig() {
 		stop();
+		playbackHandler.recording = RecordingMode::OFF;
+		deluge::modulation::commitBeforeJob(*f.song); // a take still open ends before its song goes
 		view.releaseActiveModControllable();
 		nullifyUIs();
 		actionLogger.deleteAllLogs();
@@ -386,6 +388,11 @@ struct Rig {
 	void reseed(SongKind kind) {
 		stop();
 		playbackHandler.recording = RecordingMode::OFF;
+		// The app loop's step before the next job, so a take the last case left ends while its outputs still exist:
+		// the channel's instance copies name them.
+		if (f.song != nullptr) {
+			deluge::modulation::commitBeforeJob(*f.song);
+		}
 		actionLogger.deleteAllLogs();
 		deluge::gui::session_model::restart_track_hues();
 		Song* const previous = f.song;
