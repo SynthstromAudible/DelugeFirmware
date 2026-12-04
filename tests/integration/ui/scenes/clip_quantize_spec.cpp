@@ -1,10 +1,9 @@
 /// @file
 /// @brief `bind::ClipEdits::quantize`: the host's port on the live instrument clip view's synth song, each turn's
-/// notes,
-///        answer and undo step asserted on literal values; and the tempo encoder's quantize arm asserted to reach the
-///        port through a recording fake, the view asking to repaint the pad rows of the rows the port answers. The
-///        comparison of the gesture with legacy is the frozen oracle's (`clip_note_edits_differential_spec`'s
-///        quantize cases).
+///        notes, answer and undo step asserted on literal values; and the tempo encoder's quantize arm asserted to
+///        reach the port through a recording fake, the view asking to repaint the pad rows of the rows the port
+///        answers. The comparison of the gesture with legacy is the frozen oracle's
+///        (`clip_note_edits_differential_spec`'s quantize cases).
 ///
 /// The synth song's rows r1, r2 and r3 are on pad rows 1, 3 and 5, a square 24 ticks: r1 has notes at 48, 72 and 336,
 /// r2 at 120 and 288, r3 at 216, all on the grid. The examples move r2's first note to 125 and r3's to 211 first.
