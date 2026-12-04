@@ -15,6 +15,7 @@
 #include <cmath>
 #include <cppspec.hpp>
 #include <cstdint>
+#include <numbers>
 #include <span>
 #include <vector>
 
@@ -118,17 +119,20 @@ void configure_bank(Bank4& bank, const Lanes& lanes) {
 	resonator.configure(lone(to), fp::TermChange::GLIDE);
 	resonator.render_block(std::span<const float>{in}.subspan(64), std::span<float>{left}.subspan(64),
 	                       std::span<float>{right}.subspan(64));
-	const auto old_terms = fp::Svf::terms(from, 20.f);
-	const auto new_terms = fp::Svf::terms(to, 20.f);
+	// The SVF's own g and k move linearly; each sample's terms are the SVF's for them
+	const double g0 = std::tan(std::numbers::pi * from);
+	const double g1 = std::tan(std::numbers::pi * to);
+	const double k = 1.0 / 20.0;
 	float ic1 = 0.f;
 	float ic2 = 0.f;
 	float worst = 0.f;
 	float peak = 0.f;
 	for (std::size_t t = 0; t < in.size(); ++t) {
-		const float f = t < 64 ? 0.f : static_cast<float>(t - 63) / static_cast<float>(glide);
-		const float a1 = old_terms.a1 + ((new_terms.a1 - old_terms.a1) * f);
-		const float a2 = old_terms.a2 + ((new_terms.a2 - old_terms.a2) * f);
-		const float a3 = old_terms.a3 + ((new_terms.a3 - old_terms.a3) * f);
+		const double f = t < 64 ? 0.0 : static_cast<double>(t - 63) / static_cast<double>(glide);
+		const double g = g0 + ((g1 - g0) * f);
+		const auto a1 = static_cast<float>(1.0 / (1.0 + (g * (g + k))));
+		const auto a2 = static_cast<float>(g * (1.0 / (1.0 + (g * (g + k)))));
+		const auto a3 = static_cast<float>(g * g * (1.0 / (1.0 + (g * (g + k)))));
 		float v2 = 0.f;
 		const float bp = fp::svf_tick(a1, a2, a3, ic1, ic2, in[t], v2);
 		if (t >= 64) {
@@ -173,6 +177,41 @@ describe float_modal_resonator("a 64-mode resonator as four lanes, rendered mode
 
 	it("glides a lone mode's terms linearly across the next block, landing at its last sample", _ {
 		expect(lone_glide_error(0.01f, 0.015f, 64)).to_be_less_than(1e-5f);
+	});
+
+	it("keeps a ringing mode's energy through a large pitch glide (a +7 semitone glide at 0.2 fs, input silent)", _ {
+		// A lone mode at Q 1000 rings, then glides up a fifth with nothing coming in. An SVF whose frequency rises keeps
+		// less of its output level (about 3 dB here, whether it jumps or re-voices in runs); the glide keeps within a
+		// decibel of a jump, where terms blended between two pitches would damp it by tens of decibels
+		const auto ringing = [](float fc) {
+			Lanes lanes = lone(fc);
+			lanes[0].modes[0].q = 1000.f;
+			return lanes;
+		};
+		const std::vector<float> excite = noise(64);
+		const std::vector<float> silence(128, 0.f);
+		const auto after = [&](fp::TermChange change, std::vector<float>& quiet, std::vector<float>& moved) {
+			fp::ModalResonator resonator;
+			std::vector<float> l(64), r(64), qr(128), mr(128);
+			resonator.configure(ringing(0.2f), fp::TermChange::JUMP);
+			resonator.render_block(excite, l, r);
+			resonator.render_block(silence, quiet, qr);
+			resonator.configure(ringing(0.2f * std::exp2(7.f / 12.f)), change);
+			resonator.render_block(silence, moved, mr);
+		};
+		std::vector<float> quiet_l(128), glide_l(128), jump_quiet(128), jump_l(128);
+		after(fp::TermChange::GLIDE, quiet_l, glide_l);
+		after(fp::TermChange::JUMP, jump_quiet, jump_l);
+		const auto tail = [](const std::vector<float>& x) {
+			double e = 0.0;
+			for (std::size_t i = x.size() - 16; i < x.size(); ++i) {
+				e += static_cast<double>(x[i]) * static_cast<double>(x[i]);
+			}
+			return e;
+		};
+		const double glide_db = 10.0 * std::log10(tail(glide_l) / tail(quiet_l));
+		const double jump_db = 10.0 * std::log10(tail(jump_l) / tail(jump_quiet));
+		expect(glide_db).to_be_greater_than(jump_db - 1.0);
 	});
 
 	it("lands a glide on its targets when the block is shorter than the last", _ {

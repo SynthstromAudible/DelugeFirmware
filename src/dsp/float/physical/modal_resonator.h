@@ -44,9 +44,12 @@ enum class TermChange : uint8_t {
 /// @details A block prepares the four lanes as ModalBank does (its gains ramping, modes at rest taking their targets),
 /// then renders one group of four modes at a time over the whole block, each sample's four lane sums accumulated in
 /// mode order and added in lane order at the end: at fixed settings, and on a JUMP change, the output is
-/// Bank<ModalBank<16>, 4, mix::Sum>'s bit for bit. On a GLIDE change each mode's SVF terms (a1, a2, a3) step linearly
-/// from the last block's to this one's across the block, landing on them at its last sample; a mode at rest (one that
-/// was out of use, and every mode after reset(), is) takes its terms at once. Blocks of up to kMaxBlock samples.
+/// Bank<ModalBank<16>, 4, mix::Sum>'s bit for bit. On a GLIDE change each mode's SVF moves across the block: its g
+/// (tan(π·fc)) and k (1/Q) step linearly from the last block's to this one's, landing at its last sample, and each
+/// sample's terms are the SVF's for them (a1 = 1/(1 + g(g + k)), a2 = g·a1, a3 = g·a2), so every sample is a true SVF
+/// and a ringing mode keeps its energy through a large glide (terms blended between two pitches would damp it). A mode
+/// at rest (one that was out of use, and every mode after reset(), is) takes its terms at once. Blocks of up to
+/// kMaxBlock samples.
 class ModalResonator {
 	using K = ModalBank<16>;
 	using V = Pack<f32, 4>;
@@ -93,25 +96,20 @@ public:
 			left[t] = ((acc_left_[t].get(0) + acc_left_[t].get(1)) + acc_left_[t].get(2)) + acc_left_[t].get(3);
 			right[t] = ((acc_right_[t].get(0) + acc_right_[t].get(1)) + acc_right_[t].get(2)) + acc_right_[t].get(3);
 		}
-		// The terms this block landed on, exactly: what a glide next block starts from (0 for a mode out of use)
-		for (std::size_t i = 0; i < 16; ++i) {
-			const bool used = i < b_.bound;
-			prev_.a1[i] = used ? b_.a1[i] : V{0.f};
-			prev_.a2[i] = used ? b_.a2[i] : V{0.f};
-			prev_.a3[i] = used ? b_.a3[i] : V{0.f};
-		}
+		// The settings this block landed on: what a glide next block starts from
+		prev_.frequency = c_.frequency;
+		prev_.q = c_.q;
 		have_prev_ = true;
 		change_ = TermChange::JUMP; // a block without a configure keeps its terms
 	}
 
 private:
-	struct Terms {
-		std::array<V, 16> a1{};
-		std::array<V, 16> a2{};
-		std::array<V, 16> a3{};
+	struct Settled {
+		std::array<V, 16> frequency{};
+		std::array<V, 16> q{};
 	};
 
-	/// Mode group @p i (mode i of each lane) over the block; with @p Glide its terms ramp from the last block's.
+	/// Mode group @p i (mode i of each lane) over the block; with @p Glide its SVF moves from the last block's.
 	template <bool Glide>
 	[[gnu::always_inline]] void group(std::size_t i, Signal in) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
@@ -120,41 +118,40 @@ private:
 		V a1 = b_.a1[i];
 		V a2 = b_.a2[i];
 		V a3 = b_.a3[i];
-		V d1{0.f};
-		V d2{0.f};
-		V d3{0.f};
 		V ic1 = s_.ic1[i];
 		V ic2 = s_.ic2[i];
+		// A glide's g and k: from the last block's settings to this one's (a lane at rest, or out of use, holds still)
+		V g0{0.f};
+		V k0{0.f};
+		V dg{0.f};
+		V dk{0.f};
+		V used{0.f};
 		if constexpr (Glide) {
-			// A lane at rest takes its terms at once (a mode that was out of use is at rest: prepare zeroed it)
 			const V zero{0.f};
 			const V one{1.f};
 			const auto at_rest = select(abs(ic1) <= zero, abs(ic2), one) <= zero;
-			const V from1 = select(at_rest, a1, prev_.a1[i]);
-			const V from2 = select(at_rest, a2, prev_.a2[i]);
-			const V from3 = select(at_rest, a3, prev_.a3[i]);
+			const V g1 = detail::fast_tan_pi(c_.frequency[i]);
+			const V k1 = reciprocal(c_.q[i]);
+			g0 = select(at_rest, g1, detail::fast_tan_pi(prev_.frequency[i]));
+			k0 = select(at_rest, k1, reciprocal(prev_.q[i]));
 			const V inv{1.f / static_cast<f32>(n)};
-			d1 = (a1 - from1) * inv;
-			d2 = (a2 - from2) * inv;
-			d3 = (a3 - from3) * inv;
-			a1 = from1; // a1..a3 now hold where the ramp starts
-			a2 = from2;
-			a3 = from3;
+			dg = (g1 - g0) * inv;
+			dk = (k1 - k0) * inv;
+			used = select(V{static_cast<f32>(i)} < c_.active, one, zero); // terms 0 out of use, as prepare has them
 		}
-		const V start1 = a1;
-		const V start2 = a2;
-		const V start3 = a3;
 		const V sl = b_.step_left[i];
 		const V sr = b_.step_right[i];
 		V gl = s_.gain_left[i];
 		V gr = s_.gain_right[i];
 		for (std::size_t t = 0; t < n; ++t) {
 			if constexpr (Glide) {
-				// Each sample's terms from the start, not by repeated steps: no drift, and the last sample lands
-				const V k{static_cast<f32>(t + 1)};
-				a1 = mul_add(start1, d1, k);
-				a2 = mul_add(start2, d2, k);
-				a3 = mul_add(start3, d3, k);
+				// g and k from the start, not by repeated steps (no drift; the last sample lands), and the SVF's terms
+				const V step{static_cast<f32>(t + 1)};
+				const V g = mul_add(g0, dg, step);
+				const V k = mul_add(k0, dk, step);
+				a1 = reciprocal(V{1.f} + (g * (g + k))) * used;
+				a2 = g * a1;
+				a3 = g * a2;
 			}
 			V v2{};
 			const V bp = svf_tick(a1, a2, a3, ic1, ic2, V{in[t]}, v2);
@@ -172,7 +169,7 @@ private:
 	K::CoefficientsT<V> c_{};
 	K::StateT<V> s_{};
 	K::BlockT<V> b_{};
-	Terms prev_{};
+	Settled prev_{};
 	bool have_prev_ = false;
 	TermChange change_ = TermChange::JUMP;
 	alignas(16) std::array<V, kMaxBlock> acc_left_{};
