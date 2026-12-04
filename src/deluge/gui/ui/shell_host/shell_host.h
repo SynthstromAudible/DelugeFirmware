@@ -4,6 +4,7 @@
 /// @brief The app's implementations of the scenes' ports, one per file in this directory, and the one set of ports
 ///        built from them. Only these files name the legacy runtime objects the scenes read.
 
+#include "model/edits/note_params.h"
 #include "project/note_params.h"
 #include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/ports.h"
@@ -34,6 +35,10 @@ class SoundDrum;
 class UI;
 enum class OutputType : uint8_t;
 class Sample;
+
+namespace deluge::bridge {
+struct RowTarget;
+} // namespace deluge::bridge
 
 namespace deluge::edits {
 class Edit;
@@ -250,9 +255,19 @@ void remove_drum(project::ClipAddress clip, project::KitRowId drum);
 /// @brief Change @p change's param on the notes @p notes reach: the automation view's held-note turns and the fill
 ///        button, through `note_edits()`.
 void change_notes(std::span<const project::NoteSpan> notes, project::NoteParamChange change);
-/// @brief Change @p change's param on @p row through the clip view's row engine: the automation view's held-audition
-///        turns and the fill button. Unlike the menu's write through `note_edits()`, it repaints nothing.
+/// @brief Change @p change's param on @p row: both clip views' held-audition turns and the fill button. Unlike the
+///        menu's write through `note_edits()`, it repaints nothing.
 void change_row(project::RowAddress row, project::RowParamChange change);
+/// @brief The velocity a turn shows once it has seen @p velocity: @p velocity when @p shown is 0 (none seen yet),
+///        @p shown when they are equal, else 255 (several velocities, no one value).
+[[nodiscard]] int32_t shown_velocity(int32_t shown, int32_t velocity);
+/// @brief A velocity turn's readout: the value @p shown, or for 255 which way @p change moved the velocities; none for
+///        0 (no note), and no value under the automation view, whose velocity editor draws it.
+void show_velocity(int32_t shown, int32_t change);
+/// @brief Set notes of @p row to velocities outright (the automation view's velocity pads and ramps), as one undo step
+///        that a held turn's other note edits on the row join.
+/// @return Whether they were set.
+bool set_note_velocities(project::NoteRowAddress row, std::vector<deluge::edits::SetNoteVelocities::Entry>&& entries);
 /// @brief The param a Select turn over held notes or a held audition edits, as both clip views take it: the one whose
 ///        popup is up, else probability for a turn down and iterance for a turn up; none for no turn with neither up.
 [[nodiscard]] std::optional<project::NoteParam> probability_or_iterance_turn(int32_t offset);
@@ -268,6 +283,11 @@ void change_euclidean_events(project::RowAddress row, int32_t offset);
 void change_note_repeat(project::RowAddress row, int32_t offset);
 /// @return The row made at @p at, or the one there; none when refused.
 std::optional<project::NoteRowAddress> create_note_row(project::PitchRow at);
+/// @brief The row @p row names on the current clip, a melodic pitch's made first when @p create asks (as a press on
+///        the pitch makes it).
+/// @return The row; none for another clip's row, a row that is gone, a kit's pitch, a pitch with no row and no
+///         @p create, or a row refused.
+[[nodiscard]] std::optional<deluge::bridge::RowTarget> row_for_edit(const project::RowAddress& row, bool create);
 /// @brief The selection after a row was made at @p at: a selection that named the pitch names @p made; otherwise the
 ///        selected pad row is resolved again, as its pitch may now have its row.
 void follow_made_row(project::PitchRow at, project::NoteRowId made);

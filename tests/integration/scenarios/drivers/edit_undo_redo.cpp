@@ -1371,8 +1371,8 @@ void noteValueTarget(Song* song) {
 	const auto turn_notes = [&](deluge::project::NoteParam param, int32_t offset, int32_t detents = 2) {
 		display->cancelPopup();
 		for (int32_t detent = 0; detent < detents; detent++) {
-			instrumentClipView.change_notes({&span, 1},
-			                                deluge::project::NoteParamChange{.param = param, .offset = offset});
+			deluge::gui::shell_host::change_notes({&span, 1},
+			                                      deluge::project::NoteParamChange{.param = param, .offset = offset});
 		}
 		display->cancelPopup();
 	};
@@ -1439,8 +1439,8 @@ void noteValueTarget(Song* song) {
 	const deluge::project::RowParamChange row_turn{.param = deluge::project::RowParam::PROBABILITY,
 	                                               .offset = (row_default & 127) > 10 ? -1 : 1};
 	display->cancelPopup();
-	(void)instrumentClipView.change_row(*address, row_turn);
-	(void)instrumentClipView.change_row(*address, row_turn);
+	deluge::gui::shell_host::change_row(*address, row_turn);
+	deluge::gui::shell_host::change_row(*address, row_turn);
 	display->cancelPopup();
 	const uint8_t row_turned = row()->probabilityValue;
 	check(row_turned != row_default, "row probability: the row's default changes");
@@ -1474,9 +1474,9 @@ void noteValueTarget(Song* song) {
 		const deluge::project::PitchRow at{.clip = address->clip, .pitch = pitch};
 		const deluge::project::RowParamChange up{.param = deluge::project::RowParam::PROBABILITY, .offset = -1};
 		display->cancelPopup();
-		(void)instrumentClipView.change_row(at, up);
-		(void)instrumentClipView.change_row(at, up);
-		(void)instrumentClipView.change_row(at, up); // a further turn, on the row the last one made
+		deluge::gui::shell_host::change_row(at, up);
+		deluge::gui::shell_host::change_row(at, up);
+		deluge::gui::shell_host::change_row(at, up); // a further turn, on the row the last one made
 		display->cancelPopup();
 		check(clip->getNoteRowForYNote(pitch) != nullptr, "pitch row value: the row is made");
 		check(undo_steps() == 1, "pitch row value: the run is one step");

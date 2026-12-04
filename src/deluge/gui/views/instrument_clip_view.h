@@ -338,21 +338,8 @@ public:
 	UIType getUIType() override { return UIType::INSTRUMENT_CLIP; }
 	UIModControllableContext getUIModControllableContext() override { return UIModControllableContext::CLIP; }
 
-	/// @brief What a note edit acts on, one entry per span it was given: a copy of the held press that reaches the
-	///        span, or the span's notes as the current clip holds them (an entry whose notes have gone is empty).
-	struct NoteEditTargets {
-		std::array<std::optional<deluge::gui::ui::note_edit::Press>, deluge::gui::ui::note_edit::kSlots> presses{};
-		/// The slot of the held press each entry copies; none for an entry read from the clip.
-		std::array<std::optional<uint8_t>, deluge::gui::ui::note_edit::kSlots> slots{};
-	};
-
 	// note editor
 	bool enterNoteEditor();
-	/// @brief The targets for @p notes, at most `note_edit::kSlots` of them.
-	NoteEditTargets note_edit_targets(std::span<const deluge::project::NoteSpan> notes);
-	/// @brief Put the held presses' copies in @p targets back in their slots; an entry read from the clip is read
-	///        again by each edit.
-	void store_note_edit_targets(const NoteEditTargets& targets);
 	void exitNoteEditor();
 	void handleNoteEditorEditPadAction(int32_t x, int32_t y, int32_t on);
 	void deselectNoteAndGoUpOneLevel();
@@ -363,24 +350,11 @@ public:
 	/// @return The square under the press in @p slot, as read when the press or an edit last read its row; not valid
 	///         for an empty slot.
 	[[nodiscard]] const SquareInfo& press_square(uint8_t slot) const { return press_squares_[slot]; }
-
-	// adjust note parameters
-	/// @brief The note-param engine: change @p change's param on every note @p notes reach, with legacy's popups and
-	///        undo filing. Every caller (the held-note encoders, the fill button, the menu's note editor through the
-	///        host) comes here.
-	void change_notes(std::span<const deluge::project::NoteSpan> notes, deluge::project::NoteParamChange change);
-	void adjustVelocity(std::span<const deluge::project::NoteSpan> notes, int32_t velocityChange,
-	                    bool display_value = true);
-	void updateVelocityValue(int32_t& velocityValue, int32_t newVelocity);
-	void displayVelocity(int32_t velocityValue, int32_t velocityChange);
-	void popupVelocity(char const* displayString);
+	/// @brief The square under the press in @p slot shows @p velocity, its notes' mean after a turn changed them.
+	void set_press_square_velocity(uint8_t slot, uint8_t velocity) { press_squares_[slot].averageVelocity = velocity; }
 
 	void handleProbabilityOrIteranceEditing(int8_t offset, bool editNoteRow);
 	Note* getLeftMostNotePressed();
-	/// @brief A probability, iterance or fill turn on the notes @p notes reach: shown on its first detent, changed
-	/// while
-	///        its popup shows or in the menu's editor (one SetNoteParams).
-	void adjust_note_params(std::span<const deluge::project::NoteSpan> notes, deluge::project::NoteParamChange change);
 
 	// pulse selected note
 	void pulseSelectedNote();
@@ -400,11 +374,6 @@ public:
 	ActionResult handleNoteRowEditorHorizontalEncoderAction(int32_t offset);
 	ActionResult handleNoteRowEditorButtonAction(deluge::hid::Button b, bool on);
 
-	// adjust note row parameters
-	/// @brief The row-param engine: change @p change's param on @p row and every note on it, with legacy's popups and
-	///        undo filing; a `PitchRow` gets its row first.
-	/// @return Whether the row was there, or made, to edit.
-	bool change_row(deluge::project::RowAddress row, deluge::project::RowParamChange change);
 	/// @brief The row @p row names on the current clip, its stack built in @p memory (`MODEL_STACK_MAX_SIZE` bytes):
 	///        with @p create, a `PitchRow`'s row is made. Null for a row the current clip does not hold.
 	ModelStackWithNoteRow* note_edit_row(void* memory, deluge::project::RowAddress row, bool create);
@@ -414,10 +383,6 @@ public:
 	/// @brief Whether pad row @p y can be edited as a row: it shows one, or a melodic pitch, whose row the first change
 	///        makes.
 	bool editable_row_at(uint8_t y);
-	/// @brief A row param turn on @p row: shown on its first detent, changed (one SetRowParams, which makes a pitch's
-	///        row) while its popup shows or in the menu's row editor.
-	/// @return The row's value after it, or nullopt for a row the clip does not hold or cannot make.
-	std::optional<int32_t> adjust_row_param(deluge::project::RowAddress row, deluge::project::RowParamChange change);
 	// other note row functions
 	ModelStackWithNoteRow* createNoteRowForYDisplay(ModelStackWithTimelineCounter* modelStack, int32_t yDisplay);
 	ModelStackWithNoteRow* getOrCreateNoteRowForYDisplay(ModelStackWithTimelineCounter* modelStack, int32_t yDisplay);
@@ -436,8 +401,6 @@ public:
 	// blink selected note row
 	void blinkSelectedNoteRow(int32_t whichMainRows = 0);
 	void resetSelectedNoteRowBlinking();
-
-	const char* getFillString(uint8_t fill);
 
 	// public for velocity keyboard view to access
 	void enterDrumCreator(ModelStackWithNoteRow* modelStack, bool doRecording = false);
@@ -505,15 +468,10 @@ private:
 
 	// note functions
 	void nudgeNotes(int32_t offset);
-	void displayProbability(uint8_t probability, bool prevBase);
-	void displayIterance(deluge::project::Iterance iterance);
-	void displayFill(uint8_t mode);
 
 	// note editor functions
 	// note editor selected / remembered note targets
 	Note* get_remembered_note(int32_t selection_index = -1);
-	ModelStackWithNoteRow* get_note_edit_row(ModelStackWithTimelineCounter* model_stack, const NoteEditTargets& targets,
-	                                         uint8_t i);
 	/// @brief The current clip's row the remembered press @p selection_index is on, and its place there; nullptr when
 	///        the clip no longer holds it.
 	NoteRow* remembered_row(int32_t selection_index, int32_t* place = nullptr);

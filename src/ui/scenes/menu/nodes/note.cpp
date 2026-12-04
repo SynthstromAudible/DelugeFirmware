@@ -33,8 +33,8 @@ size_t write_text(std::string_view text, std::span<char> out) {
 	return n;
 }
 
-/// `InstrumentClipView::getFillString` (`gui/views/instrument_clip_view.cpp`): each `deluge::project::FillMode`'s word,
-/// by value.
+/// `InstrumentClipView::getFillString` (`origin/main:src/deluge/gui/views/instrument_clip_view.cpp`): each
+/// `deluge::project::FillMode`'s word, by value.
 constexpr std::array<std::string_view, 3> kFillWords{"OFF", "NOT FILL", "FILL"};
 static_assert(std::to_underlying(deluge::project::FillMode::OFF) == 0
                   && std::to_underlying(deluge::project::FillMode::NOT_FILL) == 1
@@ -334,7 +334,8 @@ ValueText value_text_iterance(const MenuContext&, int32_t value, ValueTextUse us
 
 /// `Fill::renderInHorizontalMenu` (`origin/main:src/deluge/gui/menu_item/note/fill.h`): the column draws only
 /// `"OFF"`/`"FILL"`, struck through on `NOT_FILL`. `Fill::getNotificationValue` and `InstrumentClipView::getFillString`
-/// (`gui/views/instrument_clip_view.cpp`) spell the notification's three values. `note_row::Fill` is byte-identical
+/// (`origin/main:src/deluge/gui/views/instrument_clip_view.cpp`) spell the notification's three values.
+/// `note_row::Fill` is byte-identical
 /// (`origin/main:src/deluge/gui/menu_item/note_row/fill.h`).
 ValueText value_text_fill(const MenuContext&, int32_t value, ValueTextUse use, std::span<char> out) {
 	if (use == ValueTextUse::Label) {

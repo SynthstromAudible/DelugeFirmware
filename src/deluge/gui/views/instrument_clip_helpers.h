@@ -135,10 +135,11 @@ std::optional<uint8_t> clip_begin_edit_pad_press(const deluge::gui::ui::note_edi
 std::optional<deluge::gui::ui::note_edit::Press> clip_end_edit_pad_press(uint8_t slot);
 void clip_check_all_edit_pad_presses_ended(bool may_render_sidebar = true);
 void clip_end_all_edit_pad_presses();
-/// @brief @p velocity_value folded with @p new_velocity: taken when it is 0, kept when equal, 255 (mixed) when not.
-void clip_update_velocity_value(int32_t& velocity_value, int32_t new_velocity);
-/// @brief The held notes' velocity on the display, @p velocity_change the turn that moved it.
-void clip_display_velocity(int32_t velocity_value, int32_t velocity_change);
+/// @return The mean velocity of the square under the press in @p slot, as the clip screen last read it; none when it
+///         has not read one.
+[[nodiscard]] std::optional<uint8_t> clip_press_square_velocity(uint8_t slot);
+/// @brief The square under the press in @p slot shows @p velocity: a turn on the press changed its notes to it.
+void clip_set_press_square_velocity(uint8_t slot, uint8_t velocity);
 /// @}
 
 } // namespace deluge::gui::views

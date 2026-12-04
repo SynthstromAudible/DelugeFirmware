@@ -63,35 +63,6 @@ constexpr uint32_t kRowLengthAfterRotateMs = 250;
 	return clip != nullptr ? std::optional{project::ClipId{clip->id()}} : std::nullopt;
 }
 
-/// @brief The row @p row names on the current clip, a melodic pitch's made first when @p create asks (as a press on
-///        the pitch makes it).
-/// @return The row; none for another clip's row, a row that is gone, a kit's pitch, a pitch with no row and no
-///         @p create, or a row refused.
-[[nodiscard]] std::optional<deluge::bridge::RowTarget> row_for_edit(const project::RowAddress& row, bool create) {
-	const std::optional<project::ClipId> current = current_clip_id();
-	if (!current.has_value()) {
-		return std::nullopt;
-	}
-	std::optional<project::NoteRowAddress> address;
-	if (const auto* named = std::get_if<project::NoteRowAddress>(&row)) {
-		address = named->clip == *current ? std::optional{*named} : std::nullopt;
-	}
-	else {
-		const auto& pitch = std::get<project::PitchRow>(row);
-		::InstrumentClip* clip = getCurrentInstrumentClip();
-		if (pitch.clip != *current || clip->output->type == OutputType::KIT) {
-			return std::nullopt; // a kit's pad rows are its drums'
-		}
-		if (const ::NoteRow* existing = clip->getNoteRowForYNote(pitch.pitch); existing != nullptr) {
-			address = deluge::bridge::address_of(*clip, *existing);
-		}
-		else if (create) {
-			address = create_note_row(pitch);
-		}
-	}
-	return address.has_value() ? deluge::bridge::row_target(*currentSong, *address) : std::nullopt;
-}
-
 /// @return Ticks from square @p square's start to the next square's, held within @p effective_length, at the clip
 ///         screen's zoom and scroll.
 [[nodiscard]] int32_t square_width(int32_t square, int32_t effective_length) {
@@ -553,6 +524,31 @@ private:
 };
 
 } // namespace
+
+std::optional<deluge::bridge::RowTarget> row_for_edit(const project::RowAddress& row, bool create) {
+	const std::optional<project::ClipId> current = current_clip_id();
+	if (!current.has_value()) {
+		return std::nullopt;
+	}
+	std::optional<project::NoteRowAddress> address;
+	if (const auto* named = std::get_if<project::NoteRowAddress>(&row)) {
+		address = named->clip == *current ? std::optional{*named} : std::nullopt;
+	}
+	else {
+		const auto& pitch = std::get<project::PitchRow>(row);
+		::InstrumentClip* clip = getCurrentInstrumentClip();
+		if (pitch.clip != *current || clip->output->type == OutputType::KIT) {
+			return std::nullopt; // a kit's pad rows are its drums'
+		}
+		if (const ::NoteRow* existing = clip->getNoteRowForYNote(pitch.pitch); existing != nullptr) {
+			address = deluge::bridge::address_of(*clip, *existing);
+		}
+		else if (create) {
+			address = create_note_row(pitch);
+		}
+	}
+	return address.has_value() ? deluge::bridge::row_target(*currentSong, *address) : std::nullopt;
+}
 
 bind::NoteRowEdits& note_row_edits() {
 	// Constant-initialised, so it links as `.data` into SDRAM with the host's other port objects (`sdram_sections.x`).
