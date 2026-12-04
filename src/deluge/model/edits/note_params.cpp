@@ -234,12 +234,6 @@ std::optional<NoteParamTurn> note_param_turn(::InstrumentClip& clip, std::span<c
 	if (change.param == NoteParam::VELOCITY) {
 		return std::nullopt;
 	}
-	const bool iterance = change.param == NoteParam::ITERANCE;
-	const bool fill = change.param == NoteParam::FILL;
-	const bool probability = change.param == NoteParam::PROBABILITY;
-	const Range range = note_range(change.param);
-	const bool single = notes.size() == 1 && notes.front().length == 0;
-
 	// The note a turn starts from: the one note, or the leftmost of several
 	Note* from = nullptr;
 	for (const project::NoteSpan& span : notes) {
@@ -252,8 +246,20 @@ std::optional<NoteParamTurn> note_param_turn(::InstrumentClip& clip, std::span<c
 	if (from == nullptr) {
 		return std::nullopt;
 	}
-	const int32_t current = note_value(*from, change.param);
-	NoteParamTurn turn{.leftmost = from->pos};
+	const bool single = notes.size() == 1 && notes.front().length == 0;
+	return note_value_turn(clip, note_value(*from, change.param), from->pos, single, change, changes);
+}
+
+std::optional<NoteParamTurn> note_value_turn(::InstrumentClip& clip, int32_t current, int32_t pos, bool single,
+                                             const project::NoteParamChange& change, bool changes) {
+	if (change.param == NoteParam::VELOCITY) {
+		return std::nullopt;
+	}
+	const bool iterance = change.param == NoteParam::ITERANCE;
+	const bool fill = change.param == NoteParam::FILL;
+	const bool probability = change.param == NoteParam::PROBABILITY;
+	const Range range = note_range(change.param);
+	NoteParamTurn turn{.leftmost = pos};
 
 	if (!changes) {
 		const Detent d = detent_of(iterance, current);
@@ -273,7 +279,7 @@ std::optional<NoteParamTurn> note_param_turn(::InstrumentClip& clip, std::span<c
 	const int32_t direction = change.offset > 0 ? 1 : -1;
 	Detent d = detent_of(iterance, current);
 	if (single && probability) {
-		step_latching(d, direction, range, clip, from->pos);
+		step_latching(d, direction, range, clip, pos);
 	}
 	else {
 		step(d, direction, range, iterance, fill, change.through_custom, change.wraps);

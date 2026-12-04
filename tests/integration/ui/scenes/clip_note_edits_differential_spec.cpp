@@ -868,10 +868,14 @@ std::vector<MainFix> main_fixes() {
 	            .legacy = "[r1 y=10 p74 ",
 	            .live = "[r1 y=3 p74 ",
 	            .field = "pads"},
-	    // Open differences from main (legacy here shows main's answer), held for Kate. A Select turn's first detent
-	    // over held presses whose notes an undo took away shows no value; main shows the leftmost press's.
-	    MainFix{.name = "walk 1 synth", .step = 28, .legacy = "popup Iterance: OFF", .live = "", .field = "popups"},
-	    MainFix{.name = "walk 4 cv", .step = 27, .legacy = "popup Iterance: OFF", .live = "", .field = "popups"},
+	    // Open differences from main (legacy here shows main's answer), held for Kate. A held note a Vertical turn
+	    // rides, which wraps the clip's end, keeps 264 ticks where main makes it 288 (SetNoteLength's rule for a
+	    // wrapped last note): its tail draws shorter on the pads, the model showing the length.
+	    MainFix{.name = "walk 1 synth",
+	            .step = 32,
+	            .legacy = "216/288/100/20/0/0",
+	            .live = "216/264/100/20/0/0",
+	            .field = "pads"},
 	    // A quantize turn that moves no note opens no step; main opens one (empty), which BACK then takes.
 	    MainFix{.name = "walk 5 scale_synth",
 	            .step = 191,

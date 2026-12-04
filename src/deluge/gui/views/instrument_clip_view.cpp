@@ -246,6 +246,59 @@ void hold_display_row(uint8_t y, RowHold how) {
 	return automation_current() || menu_note_editor_owns();
 }
 
+/// @return A press's own value of @p param: a probability with its latch bit, an iterance packed, a fill mode.
+[[nodiscard]] int32_t press_value(const note_edit::Press& press, project::NoteParam param) {
+	switch (param) {
+	case project::NoteParam::PROBABILITY:
+		return press.probability;
+	case project::NoteParam::ITERANCE:
+		return static_cast<int32_t>(press.iterance.packed());
+	case project::NoteParam::FILL:
+		return std::to_underlying(press.fill);
+	case project::NoteParam::VELOCITY:
+		break;
+	}
+	return press.velocity;
+}
+
+/// @brief @p press keeps @p turn's value of @p param: the leftmost's own, a latch to it on the others' probability.
+void set_press_value(note_edit::Press& press, project::NoteParam param, const deluge::edits::NoteParamTurn& turn) {
+	switch (param) {
+	case project::NoteParam::PROBABILITY:
+		press.probability = static_cast<uint8_t>(
+		    turn.latch_others && static_cast<int32_t>(press.pos) != turn.leftmost ? turn.value | 128 : turn.value);
+		return;
+	case project::NoteParam::ITERANCE:
+		press.iterance = project::Iterance::from_packed(turn.value);
+		return;
+	case project::NoteParam::FILL:
+		press.fill = static_cast<project::FillMode>(turn.value);
+		return;
+	case project::NoteParam::VELOCITY:
+		return;
+	}
+}
+
+/// @brief A turn on held presses whose notes are gone, from the values they were pressed with: one press's own, else
+///        the leftmost one-note press's (a square's press holds no value of its own).
+/// @return The turn; none with no such press.
+[[nodiscard]] std::optional<deluge::edits::NoteParamTurn>
+held_press_turn(InstrumentClip& clip, std::span<const std::optional<note_edit::Press>> presses,
+                project::NoteParamChange change, bool changes) {
+	const auto held = std::ranges::count_if(presses, [](const auto& press) { return press.has_value(); });
+	const note_edit::Press* from = nullptr;
+	for (const std::optional<note_edit::Press>& press : presses) {
+		if (press.has_value() && !press->blurred && (from == nullptr || press->pos < from->pos)) {
+			from = &*press;
+		}
+	}
+	if (from == nullptr) {
+		return std::nullopt;
+	}
+	return deluge::edits::note_value_turn(clip, press_value(*from, change.param), static_cast<int32_t>(from->pos),
+	                                      held == 1, change, changes);
+}
+
 } // namespace
 
 PLACE_SDRAM_DATA InstrumentClipView instrumentClipView{};
@@ -2937,12 +2990,25 @@ void InstrumentClipView::adjust_note_params(std::span<const project::NoteSpan> n
 	// a turn changes the notes while its popup shows, or in the menu's editor; otherwise it only shows the value
 	const bool changes = in_note_editor || display->hasPopupOfType(PopupType::PROBABILITY)
 	                     || display->hasPopupOfType(PopupType::ITERANCE) || display->hasPopupOfType(PopupType::FILL);
-	const std::optional<deluge::edits::NoteParamTurn> turn =
-	    deluge::edits::note_param_turn(*clip, notes, change, changes);
+	std::optional<deluge::edits::NoteParamTurn> turn = deluge::edits::note_param_turn(*clip, notes, change, changes);
 	if (!turn) {
-		return;
+		// No note is there (an undo took the held notes away): the presses' own values turn, and no note changes
+		turn = held_press_turn(*clip, edit_targets, change, changes);
+		if (!turn) {
+			return;
+		}
+		if (changes) {
+			if (actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED) == nullptr) {
+				return;
+			}
+			for (auto& target : edit_targets) {
+				if (target.has_value()) {
+					set_press_value(*target, change.param, *turn);
+				}
+			}
+		}
 	}
-	if (changes) {
+	else if (changes) {
 		deluge::edits::SetNoteParams edit{notes, change};
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
 		if (deluge::edits::apply(ctx, edit,

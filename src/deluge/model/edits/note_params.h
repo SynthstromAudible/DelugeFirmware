@@ -46,6 +46,19 @@ struct NoteParamTurn {
                                                            std::span<const project::NoteSpan> notes,
                                                            const project::NoteParamChange& change, bool changes = true);
 
+/// @brief What a probability, iterance or fill turn @p change makes of a value @p current, as `note_param_turn` turns
+///        the note it starts from: what a held press shows and keeps when its notes are gone.
+/// @param clip    The clip whose equal probabilities before @p pos a single note's probability latches to.
+/// @param current The value turned from: a probability (with its latch bit), an iterance packed, a fill mode.
+/// @param pos     The position of the note the value is from.
+/// @param single  Whether the turn is on one note (not several, nor a square of several).
+/// @param change  The turn (a velocity turn has no shared value: nullopt).
+/// @param changes False for a turn that only shows the value.
+/// @return The turn, or nullopt for a velocity turn or a turn by no detents.
+[[nodiscard]] std::optional<NoteParamTurn> note_value_turn(::InstrumentClip& clip, int32_t current, int32_t pos,
+                                                           bool single, const project::NoteParamChange& change,
+                                                           bool changes = true);
+
 /// @brief What a row param turn @p change makes of a row's value @p current.
 /// @param changes False for a turn that only shows the value.
 /// @return The value the row and its notes take (a probability, an iterance packed, a fill mode).

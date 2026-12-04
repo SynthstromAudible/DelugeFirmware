@@ -45,6 +45,7 @@
 #include "support/global_guest_menu.h"
 #include "support/note_edit_fakes.h"
 #include "support/note_edit_rig.h"
+#include "support/popup_capture.h"
 #include "support/song_fixture.h"
 
 #include "cppspec.hpp"
@@ -196,6 +197,51 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 
 		expect(deluge::gui::shell_host::note_edits().velocity(*target)).to_equal(std::optional<uint8_t>{80});
 		expect(display->hasPopup()).to_be_true(); // "Velocity: 80"
+	});
+
+	// A held press whose note an undo took away keeps the values it was pressed with: a turn shows those, and with
+	// its popup up steps them, as main's.
+	it("turns a held press's own values when its note is gone", _ {
+		deluge::ui::scenes::spec::UiStackGuard ui_guard;
+		ActionLogGuard logs;
+		RestoreNoteEditSession restore;
+		RealNoteSelectionGuard guard;
+		auto f = deluge::ui::scenes::spec::make_synth_song();
+		guard.select_note(80);
+		NoteRow* row = f.clip->getNoteRowOnScreen(0, currentSong);
+		expect(row).not_().to_be_null();
+		if (row == nullptr) {
+			return;
+		}
+		row->notes.erase(row->notes.begin(), row->notes.end());
+		setRootUILowLevel(&instrumentClipView); // the clip view takes the turns, as when it is the current UI
+		const int32_t steps = undo_steps();
+		deluge::ui::scenes::spec::PopupCapture popups;
+		deluge::ui::scenes::bind::NoteEdits& edits = deluge::gui::shell_host::note_edits();
+
+		edits.change_notes(deluge::gui::ui::note_edit::note_targets(),
+		                   {.param = project::NoteParam::ITERANCE, .offset = 1, .through_custom = false});
+		expect(popups.last_popup()).to_equal(std::string{"Iterance: OFF"});
+
+		edits.change_notes(deluge::gui::ui::note_edit::note_targets(),
+		                   {.param = project::NoteParam::PROBABILITY, .offset = -1, .through_custom = false});
+		expect(popups.last_popup()).to_equal(std::string{"Probability 95%"});
+		const std::optional<uint8_t> slot = deluge::gui::ui::note_edit::leftmost();
+		const std::optional<deluge::gui::ui::note_edit::Press> press =
+		    slot.has_value() ? deluge::gui::ui::note_edit::at(*slot) : std::nullopt;
+		expect(press.has_value()).to_be_true();
+		if (press.has_value()) {
+			expect(static_cast<int32_t>(press->probability)).to_equal(19);
+		}
+		expect(row->notes.empty()).to_be_true();
+		// the step a turn with its popup up opens, empty as no note changed
+		expect(undo_steps()).to_equal(steps + 1);
+		const Action* filed = actionLogger.firstAction[BEFORE];
+		expect(filed).not_().to_be_null();
+		if (filed != nullptr) {
+			expect(static_cast<int32_t>(filed->type)).to_equal(static_cast<int32_t>(ActionType::NOTE_EDIT));
+			expect(filed->firstConsequence).to_be_null();
+		}
 	});
 
 	it("reads an existing row's probability, and nothing for a pitch with no row, making no row", _ {
