@@ -623,6 +623,8 @@ Language seven_segment{
         {STRING_FOR_SPEAKERS_ON_LINE_OUT, "LOUT"},
         {STRING_FOR_LISTENING, "LISN"},
         {STRING_FOR_NO_SPEAKERS_HEARD, "NONE"},
+        {STRING_FOR_LEARN, "LRN"},
+        {STRING_FOR_MAPPINGS, "MAPS"},
         {STRING_FOR_SPEAKERS, "SPKR"},
     },
     &built_in::english,

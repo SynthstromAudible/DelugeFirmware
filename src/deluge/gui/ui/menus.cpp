@@ -111,6 +111,7 @@
 #include "gui/menu_item/midi/follow/follow_feedback_automation.h"
 #include "gui/menu_item/midi/follow/follow_feedback_channel_type.h"
 #include "gui/menu_item/midi/follow/follow_kit_root_note.h"
+#include "gui/menu_item/midi/learn_list.h"
 #include "gui/menu_item/midi/mpe_to_mono.h"
 #include "gui/menu_item/midi/pgm.h"
 #include "gui/menu_item/midi/program.h"
@@ -1182,7 +1183,6 @@ midi::Command shiftMidiCommand{STRING_FOR_SHIFT, GlobalMIDICommand::SHIFT};
 
 Submenu midiCommandsMenu{
     STRING_FOR_COMMANDS,
-    STRING_FOR_MIDI_COMMANDS,
     {&playMidiCommand, &playbackRestartMidiCommand, &recordMidiCommand, &tapMidiCommand, &undoMidiCommand,
      &redoMidiCommand, &loopMidiCommand, &loopContinuousLayeringMidiCommand, &fillMidiCommand, &transposeMidiCommand,
      &nextSongMidiCommand, &shiftMidiCommand},
@@ -1231,16 +1231,16 @@ Submenu midiClockMenu{
         &tempoMagnitudeMatchingMenu,
     },
 };
+midi::LearnMenu midiLearnSettingsMenu{STRING_FOR_LEARN, {&midi::learnListMenu, &midiFollowSubmenu, &midiCommandsMenu}};
 Submenu midiMenu{
     STRING_FOR_MIDI,
     {
         &midiClockMenu,
-        &midiFollowSubmenu,
+        &midiLearnSettingsMenu,
         &midiSelectKitRowMenu,
         &midiThruMenu,
         &midiTransposeMenu,
         &midiTakeoverMenu,
-        &midiCommandsMenu,
         &midiInputDifferentiationMenu,
         &midi::devicesMenu,
     },

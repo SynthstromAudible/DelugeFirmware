@@ -195,7 +195,6 @@ public:
 private:
 	void pretendModKnobsUntouchedForAWhile();
 	void instrumentBeenEdited();
-	void clearMelodicInstrumentMonoExpressionIfPossible();
 
 	// vu meter rendering
 	int32_t getMaxYDisplayForVUMeter(float level);

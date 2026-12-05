@@ -182,3 +182,24 @@ Error Instrument::setupDefaultAudioFileDir() {
 	audioFileManager.thingBeginningLoading(static_cast<ThingType>(type));
 	return Error::NONE;
 }
+
+void Instrument::clearMonoExpression() {
+
+	ParamManager* paramManager = getParamManager(currentSong); // Could be NULL, e.g. for CVInstruments with no Clips
+
+	if (paramManager) {
+		ParamCollectionSummary* expressionParamsSummary = paramManager->getExpressionParamSetSummary();
+		ExpressionParamSet* expressionParams = (ExpressionParamSet*)expressionParamsSummary->paramCollection;
+		if (expressionParams) {
+
+			char modelStackMemory[MODEL_STACK_MAX_SIZE];
+			ModelStackWithParamCollection* modelStack =
+			    setupModelStackWithSong(modelStackMemory, currentSong)
+			        ->addTimelineCounter(getActiveClip()) // Could be NULL
+			        ->addOtherTwoThingsButNoNoteRow(toModControllable(), paramManager)
+			        ->addParamCollection(expressionParams, expressionParamsSummary);
+
+			expressionParams->clearValues(modelStack);
+		}
+	}
+}
