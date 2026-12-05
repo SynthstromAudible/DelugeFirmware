@@ -511,6 +511,48 @@ private:
 		}
 	};
 
+	/// A one-voice operator's samples [@p i, …) four at a time, consecutive samples in the lanes: its inputs are
+	/// rendered already (an operator outside any loop reads none of its own), so the samples are independent; lane j's
+	/// phase is the phase plus j increments (exact, as the u32 sum wraps), its envelope index fi + j. Each lane's
+	/// arithmetic is the one-voice step's. @return the first sample not rendered; @p phase and @p fi moved on.
+	template <Path kPath, std::size_t kMax>
+	[[nodiscard]] static std::size_t run_lanes(const OpInputs<dsp::f32, kMax>& in, const OpRead<dsp::f32>& rd,
+	                                           uint32_t& phase, uint32_t inc, dsp::f32 from, dsp::f32 glide,
+	                                           dsp::f32* __restrict out, std::size_t i, std::size_t m, dsp::f32& fi) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		using V4 = dsp::Pack<dsp::f32, 4>;
+		using P4 = dsp::fp::U32Pack<4>;
+		const P4 steps{dsp::detail::U32Lanes<4>{0U, inc, 2U * inc, 3U * inc}};
+		const V4 offsets{dsp::detail::F32Lanes<4>{0.f, 1.f, 2.f, 3.f}};
+		OpRead<V4> rd4;
+		rd4.base = rd.base;
+		rd4.stored = rd.stored;
+		rd4.band = P4{rd.band};
+		rd4.bits = P4{rd.bits};
+		rd4.row_bytes = V4{rd.row_bytes};
+		rd4.gain = V4{rd.gain};
+		rd4.position = V4{rd.position};
+		rd4.rows = {rd.rows[0], rd.rows[0], rd.rows[0], rd.rows[0]};
+		rd4.frame = {.row_offset = P4{rd.frame.row_offset}, .ty = V4{rd.frame.ty}};
+		for (; i + 4 <= m; i += 4, fi += 4.f) {
+			V4 pm{0.f};
+			V4 pp{0.f};
+			for (std::size_t q = 0; q < in.count; ++q) {
+				const V4 send = V4::load(in.src[q] + i - in.timing[q]) * V4{in.mod[q]};
+				if (in.phase_cell[q]) {
+					pm = pm + (V4{in.pd[q]} * send);
+				}
+				if (in.position_cell[q]) {
+					pp = pp + (V4{in.pos[q]} * send);
+				}
+			}
+			const V4 raw = rd4.template read<kPath>((P4{phase} + steps) + wfm::phase_offset(pm), pp);
+			(raw * (V4{from} + (V4{glide} * (V4{fi} + offsets)))).store(out + i);
+			phase = phase + (4U * inc);
+		}
+		return i;
+	}
+
 	/// Operator @p k outside any loop, op-major over @p m chunk samples: its constants, phase and inputs in locals
 	/// (its path and, up to 2, its input count template arguments), its output through a pointer nothing else in the
 	/// loop is reached by. The scalar reference's arithmetic in its order, bit for bit.
@@ -539,7 +581,12 @@ private:
 		for (std::size_t i = 0; i < lead; ++i, fi += 1.f) {
 			sample.template operator()<false>(i, fi);
 		}
-		for (std::size_t i = lead; i < m; ++i, fi += 1.f) {
+		std::size_t i = lead;
+		if constexpr (std::same_as<V, dsp::f32>) {
+			// One voice: four samples a vector (an op-major operator has no self input, so none reads its own output)
+			i = run_lanes<kPath>(in, rd, phase, inc, from, glide, out, i, m, fi);
+		}
+		for (; i < m; ++i, fi += 1.f) {
 			sample.template operator()<true>(i, fi);
 		}
 		c.state->phase[k] = phase;
