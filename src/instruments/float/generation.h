@@ -32,6 +32,7 @@
 #include <array>
 #include <atomic>
 #include <bit>
+#include <charconv>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -40,7 +41,7 @@
 #include <new>
 #include <optional>
 #include <span>
-#include <string>
+#include <system_error>
 #include <type_traits>
 #include <variant>
 
@@ -72,13 +73,30 @@ struct SlotHost {
 };
 
 namespace detail {
+/// @brief A table request's path, in a fixed buffer: formed on the interaction tier, which allocates only through the
+/// host.
+struct LeasePath {
+	static constexpr std::size_t kCapacity = kPathLength + 32; ///< A path, `@` and a rate's ten digits, with room.
+	std::array<char, kCapacity> text{};
+	std::size_t size = 0;
+	[[nodiscard]] std::string_view view() const { return {text.data(), size}; }
+};
+
 /// @brief The path a layer's table request names: a built-in's with its read rate in Hz (`builtin:<name>@<rate>`),
-/// any other unchanged.
-[[nodiscard]] inline std::string lease_path(std::string_view path, uint32_t read_rate_hz) {
-	if (!path.starts_with("builtin:")) {
-		return std::string{path};
+/// any other unchanged (a path past the buffer cut, as Path cuts one).
+[[nodiscard]] inline LeasePath lease_path(std::string_view path, uint32_t read_rate_hz) {
+	constexpr std::size_t kRateRoom = 11; // '@' and ten digits
+	LeasePath out;
+	const std::size_t n = std::min(path.size(), LeasePath::kCapacity - kRateRoom);
+	std::copy_n(path.begin(), n, out.text.begin());
+	out.size = n;
+	if (path.starts_with("builtin:")) {
+		out.text[out.size++] = '@';
+		const auto [end, error] =
+		    std::to_chars(out.text.data() + out.size, out.text.data() + out.text.size(), read_rate_hz);
+		out.size = error == std::errc{} ? static_cast<std::size_t>(end - out.text.data()) : out.size;
 	}
-	return std::string{path} + "@" + std::to_string(read_rate_hz);
+	return out;
 }
 } // namespace detail
 
@@ -1174,8 +1192,8 @@ private:
 				R::set_table(sound, k, nullptr);
 				if (R::reads_table(sound, k) && !layer.wavetables[k].empty()) {
 					const auto rate = static_cast<uint32_t>(sample_rate) * R::table_rate(sound, k);
-					layers[l].leases[k] =
-					    host.request(R::table_kind(sound, k), detail::lease_path(layer.wavetables[k].view(), rate));
+					layers[l].leases[k] = host.request(R::table_kind(sound, k),
+					                                   detail::lease_path(layer.wavetables[k].view(), rate).view());
 				}
 			}
 		});

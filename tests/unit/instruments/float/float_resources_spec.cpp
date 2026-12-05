@@ -129,6 +129,17 @@ describe float_resources("the float instrument's wavetables", ${
 		    .to_equal(static_cast<int>(plugin::ResourceKind::FLOAT_WAVETABLE));
 	});
 
+	it("forms a lease path in a fixed buffer, without the heap", _ {
+		using deluge::instruments::fp::detail::lease_path;
+		static_assert(std::is_trivially_copyable_v<decltype(lease_path("", 0))>);
+		expect(std::string{lease_path("builtin:harmonic-scan", 88200).view()})
+		    .to_equal(std::string{"builtin:harmonic-scan@88200"});
+		expect(std::string{lease_path("WT/A.wav", 88200).view()}).to_equal(std::string{"WT/A.wav"});
+		const std::string longest(deluge::instruments::fp::kPathLength - 1, 'x');
+		expect(std::string{lease_path("builtin:" + longest, 4294967295U).view()})
+		    .to_equal("builtin:" + longest + "@4294967295");
+	});
+
 	it("asks for a rotating table for WAVETABLE_2D, and a file without a rate", _ {
 		Direct::State s = table_state("WT/A.wav");
 		std::get<sfp::WarpSound>(s.layers[0].engine).osc[0].shape = warp::Shape::WAVETABLE_2D;
