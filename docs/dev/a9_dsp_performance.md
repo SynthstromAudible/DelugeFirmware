@@ -2255,6 +2255,49 @@ the 1× base); a held operator at 1× (held2 − base) 212.41 / 276.48 / 315.92;
   2.4 × Poly4 per voice (`fm3`, and 2.36 × on `fb2`), past the 1.8 × trigger for samples in lanes. Ahead of both, the
   stage's generic per-sample function (the probe above) is the larger lever.
 
+### The stage's loops, specialised
+
+At the device's flags (`-mllvm=-inline-threshold=5`) the stage's per-sample path stayed out of line: every
+operator-sample called `render_sample` (saving nine core and four NEON registers), `read`, and per input
+`Chunk::level_of` and `Chunk::back`, each reloading the block's values through the chunk. Each fix below is its own
+image, measured against the one before, three rounds each, interleaved; every one bit-exact against the scalar
+reference (`wfm_voice_spec`). Captures `.superpowers/estate/bench/wfm-opt/`.
+
+| fix | what | against the one before |
+|---|---|---|
+| A | the SINE operator's band start a constant (it is a loop, `band_offset`) | ±1 %: the image's LTO had folded it |
+| B | the per-sample path `[[gnu::always_inline]]` | −11 … −26 % everywhere |
+| C | an op-major operator's loop by read path and input count, its constants in locals, the chunk's run structs prepared per chunk | **reverted**: Poly4 +7 … +43 % (4.8 KB of run structs zeroed a chunk; stores through `V*` aliasing the structs' `V` members, so every constant reloaded each sample) |
+| C′ | the same with no per-chunk structs: locals in `run_op`, the output through a `__restrict` pointer | −16 … −52 % on op-major operators; loops unchanged |
+| D | a loop's members' constants in locals, by member count (1 – 6); the per-sample path gone | −2 … −13 % (loops most) |
+| E | an operator's inputs as two sums (phase, position), each source at a fixed offset | **reverted**: +2 … +21 % (the larger state) |
+| F | the SINE read as a degree-9 polynomial in NEON (no gather) | **reverted**: Poly4 +2 … +12 %, Mono +18 … +45 % (the scalar VFP's polynomial is slower than the table) |
+
+From before A to after D, cycles per voice-sample at n = 128:
+
+| case | before | after | |
+|---|---:|---:|---:|
+| `wfm_additive_split_1` / `_4` | 1,168.19 / 498.28 | 422.22 / 282.55 | −64 % / −43 % |
+| `wfm_stack_split_1` / `_4` | 2,395.40 / 936.60 | 1,132.92 / 605.43 | −53 % / −35 % |
+| `wfm_fb2_split_1` / `_4` | 2,729.91 / 1,156.38 | 1,550.50 / 895.96 | −43 % / −23 % |
+| `wfm_fb_all_split_1` / `_4` | 2,870.65 / 1,142.66 | 1,905.33 / 912.29 | −34 % / −20 % |
+| `wfm_posfb_split_1` / `_4` | 2,023.53 / 826.32 | 1,224.59 / 575.93 | −39 % / −30 % |
+| `wfm_posmod_split_1` / `_4` | 2,691.20 / 1,409.15 | 1,294.72 / 985.66 | −52 % / −30 % |
+| `fp_pool_wfm_fm3_1` / `_4` | 1,274.86 / 516.98 | 622.33 / 329.76 | −51 % / −36 % |
+
+The cost tables follow (`kWfm*Costs`, from nine rounds of the D image, as before by differences): base 1× 87.42 /
+104.78 / 223.12; base 2× 97.99 / 104.78 / 223.12 (Poly2's and Poly4's 2× differences came under the 1× base: taken as
+it); a held operator 80.30 / 135.22 / 186.08; an operator at 2× 174.78 / 283.70 / 382.68; a moving operator 399.94 /
+588.28 / 846.68. They book fm3 at 4 parts 1,371 against the measured 1,319 and moving3 1,835 against 1,783 (3 – 4 %
+over). A full patch (six operators at 2×) now books about 2,520 cycles a Poly4 bank, 630 a voice-sample: about
+fourteen voices if the A9 had nothing else to do, against nine before.
+
+- **Feedback loops at 4 parts gained least** (−20 % for `fb_all`): every member waits on the one before it each
+  sample. The two-bank interleave (the design's §5.1) is still their lever; issue-empty is 52 – 57 % on the pool's 2×
+  recipes.
+- **The SINE read's gather** (eight scalar loads and four NEON → core moves per four lanes) is the larger part of a
+  sine operator's read; the polynomial does not beat it on this core.
+
 ## Bench placement
 
 The bench's case state (`case_set()`, every list's cases in one object, about 55 KB) lives in SDRAM since 2026-11-10:
