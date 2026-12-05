@@ -380,6 +380,12 @@ dragged off it, since they would play a clip of another track. Audio-output navi
 in the audio clip's view) is one `CLIP_EDIT` step per turn. An instrument clip changes track only with its device
 (P5-5).
 
+A launch, solo, record-arm or disarm from outside the engine is a `playback::LaunchCommand` naming its clip by id,
+which `Session::apply` carries out (P5-3e1). Launch state is the engine's runtime state, not model data, and no launch is
+an undo step; the `launch-by-pointer` layer rule keeps gestures from writing it. A clip's section and launch style are
+model data, changed by reversible Edits: a run of section turns on one clip is one step, and so is a run of the
+clip-mode menu's moves on one clip.
+
 A recording begun at a launch records its undo by id: the render notes the start on the channel
 (`channel::note_recording_start`), and the commit before the next job (or an undo's, or at once on the interaction
 tier) records it into the RECORD step at the step's oldest end, as it began before the notes recorded into it. A
@@ -428,8 +434,16 @@ records its own clip's addition and its instance in its RECORD step as the commi
 
 ## Open
 
-- **A take's step by the take** (with P5-3e): the drain records into the newest open RECORD step; the target is a step
-  the take owns by id (`undo_architecture.md`).
+- **A take's step by the take** (P5-3e2): the drain records into the newest open RECORD step; the target is a step
+  the recording pass owns (`undo_architecture.md`).
+- **Launch commands queued to the render** (P5-4): `Session::apply` runs a `LaunchCommand` on the interaction tier,
+  resolving its clip with `clipForId`. P5-4 queues the commands to the render, which resolves ids through its own index.
+  Still writing launch state outside `Session`: a new clip's in `session_edits.cpp`, the arranger's
+  (`arranger_view.cpp`) and the stem export's own play control.
+- **P5-3's moved items:**
+  - the clip → track mirror and the track-crossing list writers: P5-5;
+  - the launch path's row walks and the engine's editing helpers on the `note-row-stacks` ratchet: P5-4;
+  - the views' row stacks: the view branches (`feat/clip-note-edits`, `feat/root-automation`).
 - **The render's allowed model writes** (P5-4). The render still writes these, until the engine's running state is
   apart from the model's:
   - a take's extended length;

@@ -41,14 +41,18 @@ events become writes to the note records, and an undo applies a transaction's in
   - reversible Edits by id for the clip, note, param and recording gestures (the edit catalog);
   - exact-delta inverses for recording;
   - the render records nothing (P5-3d3b);
-  - a take's RECORD step opens whatever is on the screen (P5-3d3b).
+  - a take's RECORD step opens whatever is on the screen (P5-3d3b);
+  - a step holds its clips by id: their view states and its current clip, restored around the revert by id; no undo
+    record holds a `Clip*` (P5-3e1);
+  - a clip's section and launch style are reversible Edits (P5-3e1).
 - **Still screen-gated:** every other step. `ActionLogger::getNewAction` refuses a step while a menu is the current UI,
-  except for the note editors, the pattern loader, the scale list and recording. The rule protects against legacy menu
+  except for the note editors, the pattern loader, the scale list, recording, and an Edit made from a menu
+  (`StepOpening::from_menu`, the clip-mode menu's). The rule protects against legacy menu
   edits that record nothing. It goes once every menu edit is an Edit.
 - **A take's step is still the newest RECORD step.** The drain records into whatever RECORD step is open or opens one.
-  Keying it by take is a TODO, with P5-3e moving `Action`'s clip states to ids.
+  Keying it by the recording pass is P5-3e2.
 - **Legacy records left:**
   - `ConsequenceParamChange` (MPE and knob automation until P5-4);
   - the tempo record;
-  - the audio sample record;
+  - the audio sample record (by id);
   - the clip begin/overdub records (by id).

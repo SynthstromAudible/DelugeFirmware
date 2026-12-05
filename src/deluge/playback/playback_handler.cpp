@@ -3110,20 +3110,11 @@ bool PlaybackHandler::offerNoteToLearnedThings(MIDICable& cable, bool on, int32_
 			foundAnything = true;
 		}
 		else if (const auto* mute = std::get_if<deluge::project::ClipMuteTarget>(&hit.target)) {
-			// The clip's place now, by its id: a toggle before this one may have deleted a clip below it, or this one.
-			ClipArray& clips = currentSong->live.clips.session_clips;
-			int32_t c = hit.ordinal < clips.size() && clips[hit.ordinal]->id() == mute->clip_id
-			                ? static_cast<int32_t>(hit.ordinal)
-			                : -1;
-			for (int32_t i = 0; c < 0 && i < std::ssize(clips); i++) {
-				if (clips[i]->id() == mute->clip_id) {
-					c = i;
-				}
-			}
-			if (c < 0) {
+			// A session clip, by its id: a toggle before this one may have taken a clip out of the list, this one too
+			if (!std::ranges::any_of(currentSong->live.clips.session_clips,
+			                         [&](const Clip* clip) { return clip->id() == mute->clip_id; })) {
 				continue;
 			}
-			Clip* clip = clips[c];
 
 			if (on) {
 
@@ -3131,8 +3122,10 @@ bool PlaybackHandler::offerNoteToLearnedThings(MIDICable& cable, bool on, int32_
 					switchToSession();
 				}
 
-				// Beware - calling this might insert or delete a Clip!
-				session.toggleClipStatus(clip, &c, Buttons::isShiftButtonPressed(), kMIDIKeyInputLatency);
+				session.apply({.kind = deluge::playback::LaunchCommand::Kind::TOGGLE,
+				               .clip = deluge::project::ClipId{mute->clip_id},
+				               .immediate = Buttons::isShiftButtonPressed(),
+				               .button_latency = kMIDIKeyInputLatency});
 
 				// use root UI in case this is called from performance view
 				sessionRequestRendering(getRootUI(), 0, 0xFFFFFFFF);
@@ -3455,12 +3448,21 @@ probablyExitRecordMode:
 		// If any Clips are currently already recording, arm them to stop
 		anyGotArmedToStop = false;
 
-		// For each Clip in session
-		for (int32_t c = std::ssize(currentSong->live.clips.session_clips) - 1; c >= 0; c--) {
-			Clip* clip = currentSong->live.clips.session_clips[c];
-			if (clip->armState == ArmState::OFF && clip->getCurrentlyRecordingLinearly()) {
-				anyGotArmedToStop = true;
-				session.toggleClipStatus(clip, &c, false, kMIDIKeyInputLatency);
+		{
+			// For each Clip in session, from the bottom: arming one to stop can take a pending overdub out of the list,
+			// so the walk goes on from where the clip is after it
+			ClipArray& clips = currentSong->live.clips.session_clips;
+			for (int32_t c = std::ssize(clips) - 1; c >= 0; c--) {
+				Clip* clip = clips[c];
+				if (clip->armState == ArmState::OFF && clip->getCurrentlyRecordingLinearly()) {
+					anyGotArmedToStop = true;
+					session.apply({.kind = deluge::playback::LaunchCommand::Kind::TOGGLE,
+					               .clip = deluge::project::ClipId{clip->id()},
+					               .button_latency = kMIDIKeyInputLatency});
+					if (const int32_t at = clips.getIndexForClip(clip); at >= 0) {
+						c = std::min(c, at);
+					}
+				}
 			}
 		}
 

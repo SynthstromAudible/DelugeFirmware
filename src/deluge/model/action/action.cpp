@@ -20,8 +20,8 @@
 #include "io/debug/log.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
-#include "model/action/action_clip_state.h"
 #include "model/action/action_logger.h"
+#include "model/action/clip_view_state.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence.h"
@@ -46,8 +46,6 @@ Action::Action(ActionType newActionType) {
 	type = newActionType;
 	openForAdditions = true;
 
-	clipStates = nullptr;
-	numClipStates = 0;
 	creationTime = AudioEngine::audioSampleTimer;
 }
 
@@ -89,10 +87,6 @@ EnumStringMap<ActionType, 32> actionTypeMap{
 void Action::prepareForDestruction(int32_t whichQueueActionIn, Song* song) {
 
 	deleteAllConsequences(whichQueueActionIn, song, true);
-
-	if (clipStates) {
-		delugeDealloc(clipStates);
-	}
 }
 
 void Action::deleteAllConsequences(int32_t whichQueueActionIn, Song* song, bool destructing) {
@@ -110,7 +104,7 @@ void Action::deleteAllConsequences(int32_t whichQueueActionIn, Song* song, bool 
 }
 
 std::size_t Action::memory_bytes() const noexcept {
-	std::size_t bytes = sizeof(Action) + (static_cast<std::size_t>(numClipStates) * sizeof(ActionClipState));
+	std::size_t bytes = sizeof(Action) + (clip_states.capacity() * sizeof(clip_states[0]));
 	for (const Consequence* consequence = firstConsequence; consequence != nullptr; consequence = consequence->next) {
 		bytes += consequence->memory_bytes();
 	}
@@ -215,7 +209,7 @@ void Action::recordAudioClipSampleChange(AudioClip* clip) {
 	// for some unknown reason this doesn't work on live looping?
 	void* consMemory = deluge::memory::alloc_sdram(sizeof(ConsequenceAudioClipSetSample));
 	if (consMemory) {
-		ConsequenceAudioClipSetSample* cons = new (consMemory) ConsequenceAudioClipSetSample(clip);
+		ConsequenceAudioClipSetSample* cons = new (consMemory) ConsequenceAudioClipSetSample(*clip);
 		addConsequence(cons);
 	}
 	else {
@@ -223,32 +217,12 @@ void Action::recordAudioClipSampleChange(AudioClip* clip) {
 	}
 }
 
-void Action::updateYScrollClipViewAfter(InstrumentClip* clip) {
-	if (!numClipStates) {
-		return;
-	}
-
-	if (numClipStates
-	    != std::ssize(currentSong->live.clips.session_clips)
-	           + std::ssize(currentSong->live.clips.arrangement_only_clips)) {
-		numClipStates = 0;
-		delugeDealloc(clipStates);
-		clipStates = nullptr;
-		D_PRINTLN("discarded clip states");
-		return;
-	}
-
-	// NOTE: i ranges over over all clips, not just instrument clips!
-	int32_t i = 0;
-	for (Clip* thisClip : AllClips::everywhere(currentSong)) {
-		if (thisClip->type == ClipType::INSTRUMENT) {
-
-			if (!clip || thisClip == clip) {
-				clipStates[i].yScrollSessionView[AFTER] = ((InstrumentClip*)thisClip)->yScroll;
-				break;
-			}
+void Action::updateYScrollClipViewAfter(InstrumentClip& clip) {
+	const deluge::project::ClipId id{clip.id()};
+	for (auto& [state_clip, state] : clip_states) {
+		if (state_clip == id) {
+			state.y_scroll[AFTER] = clip.yScroll;
+			return;
 		}
-
-		i++;
 	}
 }

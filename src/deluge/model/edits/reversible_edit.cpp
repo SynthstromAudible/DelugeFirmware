@@ -140,7 +140,7 @@ Error apply(Context& ctx, ReversibleEdit& edit, StepOpening opening, Action** st
 			actionLogger.closeAction(opening.type); // another row's or clip's run: a step of its own
 		}
 	}
-	Action* const opened = actionLogger.getNewAction(opening.type, opening.addition);
+	Action* const opened = actionLogger.getNewAction(opening.type, opening.addition, opening.from_menu);
 	if (opened == nullptr && opening.require_step) {
 		if (step != nullptr) {
 			*step = nullptr;

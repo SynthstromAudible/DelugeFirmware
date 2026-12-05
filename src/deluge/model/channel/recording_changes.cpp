@@ -227,8 +227,8 @@ void record_change(::Song& song, const RecordingChange& change, DrainStep& steps
 		break;
 	case Kind::AUDIO_TAKE_FINISHED: {
 		const AudioTakeBefore& before = audio_takes[change.audio_take];
-		ConsequenceRecord record = make_consequence<ConsequenceAudioClipSetSample>(
-		    static_cast<::AudioClip*>(clip), before.path.data(), before.name.data(), before.end_pos);
+		ConsequenceRecord record = make_consequence<ConsequenceAudioClipSetSample>(change.clip, before.path.data(),
+		                                                                           before.name.data(), before.end_pos);
 		if (record) {
 			step->add_consequence(std::move(record));
 		}

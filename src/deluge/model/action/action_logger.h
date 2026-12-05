@@ -38,8 +38,9 @@ public:
 	ActionLogger();
 
 	// warning - super not thread safe
-	Action* getNewAction(ActionType newActionType,
-	                     ActionAddition addToExistingIfPossible = ActionAddition::NOT_ALLOWED);
+	/// @param from_menu An Edit a menu makes: its step opens with the menu up, which a legacy menu edit's does not.
+	Action* getNewAction(ActionType newActionType, ActionAddition addToExistingIfPossible = ActionAddition::NOT_ALLOWED,
+	                     bool from_menu = false);
 	void recordUnautomatedParamChange(ModelStackWithAutoParam const* modelStack,
 	                                  ActionType actionType = ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE);
 	void recordTempoChange(uint64_t timePerBigBefore, uint64_t timePerBigAfter);

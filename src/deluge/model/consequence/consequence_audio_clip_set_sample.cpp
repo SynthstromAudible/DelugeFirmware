@@ -25,15 +25,17 @@
 #include "playback/playback_handler.h"
 #include "util/notify.h"
 
-ConsequenceAudioClipSetSample::ConsequenceAudioClipSetSample(AudioClip* newClip) {
-
-	clip = newClip;
-	filePathToRevertTo = newClip->sampleHolder.filePath.c_str();
-	nameToRevertTo = newClip->name;
-	endPosToRevertTo = newClip->sampleHolder.endPos;
+ConsequenceAudioClipSetSample::ConsequenceAudioClipSetSample(AudioClip& clip)
+    : clip_(deluge::project::ClipId{clip.id()}), filePathToRevertTo(clip.sampleHolder.filePath.c_str()),
+      nameToRevertTo(clip.name), endPosToRevertTo(clip.sampleHolder.endPos) {
 }
 
 Error ConsequenceAudioClipSetSample::revert(TimeType time, ModelStack* modelStack) {
+	::Clip* found = modelStack->song->clipForId(std::to_underlying(clip_));
+	if (found == nullptr || found->type != ClipType::AUDIO) {
+		return Error::NONE; // its clip went, and its sample with it
+	}
+	auto* clip = static_cast<AudioClip*>(found);
 
 	std::string filePathBeforeRevert = clip->sampleHolder.filePath.c_str();
 	std::string nameBeforeRevert = clip->name;

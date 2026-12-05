@@ -1795,10 +1795,8 @@ int edit_substrate_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 	deluge::model::initGlobalParams(&song->paramManager);
 	currentSong = song;
 
-	// ActionLogger::getNewAction snapshots an ActionClipState per clip and sizes that allocation to the clip
-	// count — a zero-clip song makes it a 0-byte alloc (=> nullptr => no Action opens). A real song always has
-	// clips; give the harness one AUDIO clip (grabFromClip is a no-op for non-instrument clips) so the undo path
-	// the SetParamValue edit exercises behaves as it does on-device.
+	// A real song always has clips: give the harness one AUDIO clip (it keeps no view state in an undo step) so the
+	// undo path the SetParamValue edit exercises behaves as it does on-device.
 	auto* audioClip = new AudioClip(*song);
 	audioClip->setLoopLength(128); // give the region-edit timeline counter a loop length (getLoopLength())
 	(void)song->live.clips.session_clips.insertClipAt(audioClip, 0);

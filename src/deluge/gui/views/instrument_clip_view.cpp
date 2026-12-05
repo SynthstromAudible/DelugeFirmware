@@ -181,7 +181,7 @@ public:
 	/// @brief The step records the clip's scroll as it is now.
 	void record_scroll() {
 		if (step_ != nullptr) {
-			step_->updateYScrollClipViewAfter(clip_);
+			step_->updateYScrollClipViewAfter(*clip_);
 		}
 	}
 	/// @return The gesture's undo step, or null when it opened none.
@@ -4201,7 +4201,7 @@ ActionResult InstrumentClipView::scrollVertical(int32_t scrollAmount, bool dragg
 	clip->yScroll += scrollAmount;
 	reselect_display_row();
 	if (dragStep != nullptr) {
-		dragStep->updateYScrollClipViewAfter(clip); // a redo of the drag scrolls with it
+		dragStep->updateYScrollClipViewAfter(*clip); // a redo of the drag scrolls with it
 	}
 
 	// Don't render - we'll do that after we've dealt with presses (potentially creating Notes)
@@ -4497,7 +4497,7 @@ void InstrumentClipView::scrollVertical_placeNotesPressed(ModelStackWithTimeline
 	Action* action = actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED);
 	// getNewAction() returns null e.g. while recording to the arrangement, or if out of memory
 	if (action) {
-		action->updateYScrollClipViewAfter(clip);
+		action->updateYScrollClipViewAfter(*clip);
 	}
 
 	for (uint8_t i = 0; i < note_edit::kSlots; i++) {

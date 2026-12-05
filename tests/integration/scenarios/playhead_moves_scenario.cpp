@@ -772,8 +772,8 @@ void move() {
 		break;
 	case Leg::ClipStop: {
 		// Armed to stop: the render stops it at the next launch
-		int32_t index = static_cast<int32_t>(currentSong->live.clips.session_clips.getIndexForClip(g_clip));
-		session.toggleClipStatus(g_clip, &index, false, 0);
+		session.apply(
+		    {.kind = deluge::playback::LaunchCommand::Kind::TOGGLE, .clip = deluge::project::ClipId{g_clip->id()}});
 		for (int32_t block = 0; block < kBlocksToEvent; block++) {
 			renderBlock(false);
 		}

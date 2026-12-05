@@ -2616,7 +2616,10 @@ void View::activateMacro(uint32_t y) {
 			}
 		}
 		else {
-			session.toggleClipStatus(clip, nullptr, Buttons::isShiftButtonPressed(), kInternalButtonPressLatency);
+			session.apply({.kind = deluge::playback::LaunchCommand::Kind::TOGGLE,
+			               .clip = deluge::project::ClipId{clip->id()},
+			               .immediate = Buttons::isShiftButtonPressed(),
+			               .button_latency = kInternalButtonPressLatency});
 		}
 		break;
 	}
@@ -2624,7 +2627,10 @@ void View::activateMacro(uint32_t y) {
 	case SessionMacroKind::OUTPUT_CYCLE: {
 		Clip* nextClip = findNextClipForOutput(macroOutput(m));
 		if (nextClip) {
-			session.toggleClipStatus(nextClip, nullptr, Buttons::isShiftButtonPressed(), kInternalButtonPressLatency);
+			session.apply({.kind = deluge::playback::LaunchCommand::Kind::TOGGLE,
+			               .clip = deluge::project::ClipId{nextClip->id()},
+			               .immediate = Buttons::isShiftButtonPressed(),
+			               .button_latency = kInternalButtonPressLatency});
 		}
 		break;
 	}

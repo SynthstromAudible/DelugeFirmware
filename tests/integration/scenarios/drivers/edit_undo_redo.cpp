@@ -26,6 +26,7 @@
 #include "memory/heaps.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
+#include "model/channel/instance_copy.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
@@ -3276,6 +3277,18 @@ void audioClipSetSampleTarget(Song* song) {
 	check(clip->sampleHolder.endPos == newEndPos, "set-sample: endPos set (sampleHolder)");
 	check(clip->docAudioClip_->end_pos == newEndPos, "set-sample: endPos set (docAudioClip_)");
 
+	// The record names its clip: another clip current and the clip moved in the list, undo still finds it
+	ClipArray& session = song->live.clips.session_clips;
+	Clip* const current_before = getCurrentClip();
+	if (std::ssize(session) > 1) {
+		Clip* other = session[0] != clip ? session[0] : session[1];
+		deluge::edits::Context ctx{*song, song->project};
+		deluge::edits::MoveClip move{deluge::project::ClipId{clip->id()},
+		                             static_cast<int32_t>(std::ssize(session)) - 1};
+		check(deluge::edits::apply(ctx, move, nullptr) == Error::NONE, "set-sample: the clip moves (no step)");
+		song->setCurrentClip(other);
+	}
+
 	revert_checked(BEFORE, false, false);
 	checkLanesPublished(__LINE__);
 	check(clip->sampleHolder.filePath.empty(), "set-sample: undo restores empty filePath (sampleHolder)");
@@ -3283,6 +3296,11 @@ void audioClipSetSampleTarget(Song* song) {
 	      "set-sample: undo restores empty filePath (docAudioClip_ round-trip)");
 	check(clip->sampleHolder.endPos == oldEndPos, "set-sample: undo restores endPos (sampleHolder)");
 	check(clip->docAudioClip_->end_pos == oldEndPos, "set-sample: undo restores endPos (docAudioClip_ round-trip)");
+	revert_checked(AFTER, false, false);
+	check(clip->sampleHolder.filePath == newFilePath, "set-sample: redo sets the filePath again");
+	check(clip->sampleHolder.endPos == newEndPos, "set-sample: redo sets the endPos again");
+	actionLogger.deleteAllLogs();
+	song->setCurrentClip(current_before);
 }
 
 constexpr deluge::edits::StepOpening kTempoStep{.type = ActionType::TEMPO_CHANGE,
@@ -3994,6 +4012,153 @@ void kitRowGesturesTarget(Song* song) {
 /// clip dragged up one place. Each undone and redone, with the same clip object back each time. The arranger's move to
 /// the session reads its pressed pad, so its Edit is pinned by clip_edits_spec; the gestures that make or drop a track,
 /// the grid's and the delete of a clip with arrangement instances are not undoable yet.
+/// Two session instrument clips on different outputs, neither recording nor the sync-scaling clip: their view states
+/// stay apart (a kit's selected row is its kit's). Null when the song has no two.
+std::pair<InstrumentClip*, InstrumentClip*> two_view_clips(Song* song) {
+	InstrumentClip* first = nullptr;
+	for (Clip* clip : song->live.clips.session_clips) {
+		if (clip->type != ClipType::INSTRUMENT || clip->output == nullptr || clip->getCurrentlyRecordingLinearly()
+		    || clip == song->getSyncScalingClip()) {
+			continue;
+		}
+		if (first == nullptr) {
+			first = static_cast<InstrumentClip*>(clip);
+		}
+		else if (clip->output != first->output) {
+			return {first, static_cast<InstrumentClip*>(clip)};
+		}
+	}
+	return {nullptr, nullptr};
+}
+
+/// A step that reorders two clips, with their view states changed after it opened: undo and redo with navigation give
+/// each clip its own state back, wherever the clips are.
+void clipStatesTarget(Song* song) {
+	auto [a, b] = two_view_clips(song);
+	if (a == nullptr) {
+		std::fprintf(io.out, "# no-two-clips-for-states\n");
+		return;
+	}
+	std::fprintf(io.out, "# target clip-states\n");
+	actionLogger.deleteAllLogs();
+	a->yScroll = 5;
+	a->wrapEditLevel = 96;
+	b->yScroll = 9;
+	b->wrapEditLevel = 48;
+	ClipArray& session = song->live.clips.session_clips;
+	const int32_t b_at = session.getIndexForClip(b);
+	deluge::edits::Context ctx{*song, song->project};
+	deluge::edits::MoveClip move{deluge::project::ClipId{a->id()}, b_at};
+	check(deluge::edits::apply(
+	          ctx, move,
+	          deluge::edits::StepOpening{.type = ActionType::CLIP_EDIT, .addition = ActionAddition::NOT_ALLOWED})
+	          == Error::NONE,
+	      "clip states: the move applies");
+	a->yScroll = 15; // the step's scrolls after: as the view left them
+	b->yScroll = 19;
+	actionLogger.updateAction(actionLogger.firstAction[BEFORE]);
+	a->yScroll = 77;
+	b->yScroll = 88;
+	check(actionLogger.revert(BEFORE, false, true), "clip states: undone");
+	check(a->yScroll == 5 && a->wrapEditLevel == 96, "clip states: undone, the moved clip has its own state");
+	check(b->yScroll == 9 && b->wrapEditLevel == 48, "clip states: undone, the other clip has its own state");
+	check(actionLogger.revert(AFTER, false, true), "clip states: redone");
+	check(a->yScroll == 15 && b->yScroll == 19, "clip states: redone, each clip has its scroll after the step");
+	actionLogger.deleteAllLogs();
+}
+
+/// A step that changes a clip's view state and then removes it: undo with navigation brings it back with its state.
+void clipBroughtBackTarget(Song* song) {
+	auto [a, b] = two_view_clips(song);
+	if (a == nullptr) {
+		return;
+	}
+	std::fprintf(io.out, "# target clip-brought-back\n");
+	actionLogger.deleteAllLogs();
+	a->yScroll = 5;
+	a->wrapEditLevel = 96;
+	const uint32_t id = a->id();
+	Action* step = actionLogger.getNewAction(ActionType::CLIP_EDIT, ActionAddition::NOT_ALLOWED);
+	check(step != nullptr, "brought back: a step opens");
+	if (step == nullptr) {
+		return;
+	}
+	a->yScroll = 77;
+	a->wrapEditLevel = 12;
+	deluge::edits::Context ctx{*song, song->project};
+	deluge::edits::RemoveClip remove{deluge::project::ClipId{id}};
+	check(deluge::edits::apply(ctx, remove, step) == Error::NONE, "brought back: the clip is removed");
+	check(actionLogger.revert(BEFORE, false, true), "brought back: undone");
+	auto* back = static_cast<InstrumentClip*>(song->clipForId(id));
+	check(back != nullptr && back->yScroll == 5 && back->wrapEditLevel == 96,
+	      "brought back: undone, the clip has its state from before the step");
+	actionLogger.deleteAllLogs();
+}
+
+/// Whether @p clip is null or a clip @p song holds: never a clip that was freed.
+bool null_or_held(Song* song, Clip* clip) {
+	if (clip == nullptr) {
+		return true;
+	}
+	for (Clip* held : AllClips::everywhere(song)) {
+		if (held == clip) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/// A step opened in a pending overdub that is then dropped: undo with navigation leaves no freed clip current.
+void currentClipGoneTarget(Song* song) {
+	auto [a, b] = two_view_clips(song);
+	if (a == nullptr) {
+		return;
+	}
+	const int32_t at = song->live.clips.session_clips.getIndexForClip(a);
+	Clip* overdub = song->createPendingNextOverdubBelowClip(a, at, OverDubType::Normal);
+	if (overdub == nullptr || overdub == a) {
+		std::fprintf(io.out, "# current-clip-gone: no pending overdub in this song\n");
+		return;
+	}
+	std::fprintf(io.out, "# target current-clip-gone\n");
+	Clip* const before = getCurrentClip();
+	actionLogger.deleteAllLogs();
+	song->setCurrentClip(overdub);
+	Action* step = actionLogger.getNewAction(ActionType::CLIP_EDIT, ActionAddition::NOT_ALLOWED);
+	check(step != nullptr, "current clip gone: a step opens");
+	(void)deluge::channel::note_dropped_clip(*overdub);
+	deluge::channel::remove_dropped_clips(*song);
+	if (step != nullptr) {
+		(void)actionLogger.revert(BEFORE, false, true);
+	}
+	check(null_or_held(song, getCurrentClip()), "current clip gone: undone, no freed clip is current");
+	actionLogger.deleteAllLogs();
+
+	// Again with the undo drawn, from the arranger: a step made in the gone clip's view takes no animation into it
+	Clip* overdub_again = song->createPendingNextOverdubBelowClip(a, at, OverDubType::Normal);
+	if (overdub_again != nullptr && overdub_again != a) {
+		RootUI* const root_before = getRootUI();
+		song->setCurrentClip(overdub_again);
+		setRootUILowLevel(&instrumentClipView); // the step made in the clip's view
+		Action* drawn = actionLogger.getNewAction(ActionType::CLIP_EDIT, ActionAddition::NOT_ALLOWED);
+		(void)deluge::channel::note_dropped_clip(*overdub_again);
+		deluge::channel::remove_dropped_clips(*song);
+		setRootUILowLevel(&arrangerView);
+		if (drawn != nullptr) {
+			(void)actionLogger.revert(BEFORE, true, true);
+		}
+		check(null_or_held(song, getCurrentClip()), "current clip gone: undone in view, no freed clip is current");
+		check(getRootUI() == &arrangerView, "current clip gone: undone in view, the arranger stays");
+		actionLogger.deleteAllLogs();
+		if (root_before != nullptr) {
+			setRootUILowLevel(root_before);
+		}
+	}
+	if (before != nullptr && null_or_held(song, before)) {
+		song->setCurrentClip(before);
+	}
+}
+
 void clipListsTarget(Song* song) {
 	ClipArray& session = song->live.clips.session_clips;
 	int32_t at = -1;
@@ -5115,7 +5280,8 @@ InstrumentClip* firstAddressableClip(Song* song) {
 	return nullptr;
 }
 
-// Set a clip's launch style via SetClipLaunchStyle (apply-only, non-undoable) + shadow check.
+// A clip's launch style set through the launch port twice in a run: one step, undone to the style it began with and
+// redone to the last; the record holds it.
 void launchStyleTarget(Song* song) {
 	InstrumentClip* clip = firstAddressableClip(song);
 	if (clip == nullptr) {
@@ -5123,17 +5289,23 @@ void launchStyleTarget(Song* song) {
 		return;
 	}
 	std::fprintf(io.out, "# target launch-style\n");
-	LaunchStyle before = clip->launchStyle();
-	LaunchStyle target = (before == LaunchStyle::FILL) ? LaunchStyle::ONCE : LaunchStyle::FILL;
-
-	deluge::edits::Context ctx{*currentSong, currentSong->project};
-	deluge::edits::SetClipLaunchStyle edit{clip, target};
-	check(apply_checked(ctx, edit) == Error::NONE, "launch-style: apply succeeds");
-	checkLanesPublished(__LINE__);
-	check(clip->launchStyle() == target, "launch-style: accessor set");
-	// Loaded clips are bound: the accessor reads the tree DocClip, so resolveClip agrees.
-	deluge::project::DocClip* doc = song->project.resolveClip(*deluge::edits::clipAddressFor(*clip));
-	check(doc != nullptr && doc->launch_style == target, "launch-style: DocClip matches accessor");
+	actionLogger.deleteAllLogs();
+	const LaunchStyle before = clip->launchStyle();
+	const LaunchStyle first = before == LaunchStyle::FILL ? LaunchStyle::ONCE : LaunchStyle::FILL;
+	const LaunchStyle last = first == LaunchStyle::FILL ? LaunchStyle::ONCE : LaunchStyle::DEFAULT;
+	const deluge::project::ClipAddress address = *deluge::edits::clipAddressFor(*clip);
+	deluge::gui::shell_host::launch_actions().set_launch_style(address, first);
+	deluge::gui::shell_host::launch_actions().set_launch_style(address, last);
+	check(clip->launchStyle() == last, "launch-style: set");
+	deluge::project::DocClip* doc = song->project.resolveClip(address);
+	check(doc != nullptr && doc->launch_style == last, "launch-style: DocClip matches accessor");
+	check(actionLogger.firstAction[BEFORE] != nullptr && actionLogger.firstAction[BEFORE]->nextAction == nullptr,
+	      "launch-style: one step for the run");
+	revert_checked(BEFORE, false, false);
+	check(clip->launchStyle() == before, "launch-style: undone to the style it began with");
+	revert_checked(AFTER, false, false);
+	check(clip->launchStyle() == last, "launch-style: redone");
+	actionLogger.deleteAllLogs();
 }
 
 // Nudge a clip's colour via SetClipColour (apply-only, non-undoable) + shadow check.
@@ -5181,24 +5353,44 @@ void universalIdsTarget(Song* song) {
 	check(bound == clips, "universal-ids: EVERY clip is bound to a DocClip (load flip is total)");
 }
 
-// Set a clip's section via SetClipSection (apply-only, non-undoable) + shadow check.
+// Three section-cycle turns on one clip, then one on another: the first clip's run is one step, undone to the section
+// it began on; the other clip's turn is a step of its own; redo is exact.
 void sectionTarget(Song* song) {
-	InstrumentClip* clip = firstAddressableClip(song);
-	if (clip == nullptr) {
-		std::fprintf(io.out, "# no-addressable-clip-for-section\n");
+	auto [a, b] = two_view_clips(song);
+	if (a == nullptr) {
+		std::fprintf(io.out, "# no-two-clips-for-section\n");
 		return;
 	}
 	std::fprintf(io.out, "# target section\n");
-	uint8_t target = (clip->section() == 2) ? 3 : 2; // any two distinct valid section indices
-
-	deluge::edits::Context ctx{*currentSong, currentSong->project};
-	deluge::edits::SetClipSection edit{clip, target};
-	check(apply_checked(ctx, edit) == Error::NONE, "section: apply succeeds");
-	checkLanesPublished(__LINE__);
-	check(clip->section() == target, "section: accessor set");
-	// Loaded clips are bound: the accessor reads the tree DocClip, so resolveClip agrees.
-	deluge::project::DocClip* doc = song->project.resolveClip(*deluge::edits::clipAddressFor(*clip));
-	check(doc != nullptr && doc->section == target, "section: DocClip matches accessor");
+	actionLogger.deleteAllLogs();
+	const uint8_t a_before = a->section();
+	const uint8_t b_before = b->section();
+	const deluge::project::ClipAddress a_address = *deluge::edits::clipAddressFor(*a);
+	const deluge::project::ClipAddress b_address = *deluge::edits::clipAddressFor(*b);
+	// A run of turns on the first clip, until it is in another section than it began in (the cycle can come round)
+	int32_t turns = 0;
+	while (turns < 2 || (a->section() == a_before && turns < 8)) {
+		deluge::gui::shell_host::launch_actions().cycle_clip_section(a_address);
+		turns++;
+	}
+	const uint8_t a_after = a->section();
+	check(a_after != a_before, "section: the run moves the clip's section");
+	check(actionLogger.firstAction[BEFORE] != nullptr && actionLogger.firstAction[BEFORE]->nextAction == nullptr,
+	      "section: the run is one step");
+	deluge::gui::shell_host::launch_actions().cycle_clip_section(b_address);
+	const uint8_t b_after = b->section();
+	check(actionLogger.firstAction[BEFORE] != nullptr && actionLogger.firstAction[BEFORE]->nextAction != nullptr,
+	      "section: another clip's turn is a step of its own");
+	deluge::project::DocClip* doc = song->project.resolveClip(a_address);
+	check(doc != nullptr && doc->section == a_after, "section: DocClip matches accessor");
+	revert_checked(BEFORE, false, false);
+	check(b->section() == b_before && a->section() == a_after, "section: undone, the other clip's turn only");
+	revert_checked(BEFORE, false, false);
+	check(a->section() == a_before, "section: undone, the clip's run back to where it began");
+	revert_checked(AFTER, false, false);
+	revert_checked(AFTER, false, false);
+	check(a->section() == a_after && b->section() == b_after, "section: redone");
+	actionLogger.deleteAllLogs();
 }
 
 } // namespace
@@ -5922,6 +6114,9 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	check(deluge::modulation::laneSplits == 0, "every lane the interaction tier resolved is the render's");
 #endif
 	clipListsTarget(song);
+	clipStatesTarget(song);
+	clipBroughtBackTarget(song);
+	currentClipGoneTarget(song);
 	arrangerClipsTarget(song);
 	sessionDeleteWithInstancesTarget(song);
 	recordingStartTarget(song);
