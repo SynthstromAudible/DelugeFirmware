@@ -32,6 +32,7 @@
 #include <array>
 #include <atomic>
 #include <bit>
+#include <charconv>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -40,6 +41,7 @@
 #include <new>
 #include <optional>
 #include <span>
+#include <system_error>
 #include <type_traits>
 #include <variant>
 
@@ -69,6 +71,34 @@ struct SlotHost {
 	effects::KindFactory factory = nullptr;
 	plugin::Activate activate{};
 };
+
+namespace detail {
+/// @brief A table request's path, in a fixed buffer: formed on the interaction tier, which allocates only through the
+/// host.
+struct LeasePath {
+	static constexpr std::size_t kCapacity = kPathLength + 32; ///< A path, `@` and a rate's ten digits, with room.
+	std::array<char, kCapacity> text{};
+	std::size_t size = 0;
+	[[nodiscard]] std::string_view view() const { return {text.data(), size}; }
+};
+
+/// @brief The path a layer's table request names: a built-in's with its read rate in Hz (`builtin:<name>@<rate>`),
+/// any other unchanged (a path past the buffer cut, as Path cuts one).
+[[nodiscard]] inline LeasePath lease_path(std::string_view path, uint32_t read_rate_hz) {
+	constexpr std::size_t kRateRoom = 11; // '@' and ten digits
+	LeasePath out;
+	const std::size_t n = std::min(path.size(), LeasePath::kCapacity - kRateRoom);
+	std::copy_n(path.begin(), n, out.text.begin());
+	out.size = n;
+	if (path.starts_with("builtin:")) {
+		out.text[out.size++] = '@';
+		const auto [end, error] =
+		    std::to_chars(out.text.data() + out.size, out.text.data() + out.text.size(), read_rate_hz);
+		out.size = error == std::errc{} ? static_cast<std::size_t>(end - out.text.data()) : out.size;
+	}
+	return out;
+}
+} // namespace detail
 
 /// @brief What a part's amp stage runs: ENV 1's program (its cable the pool's, at depth 1), a hold at 1 that ignores
 /// its gate-off (block-rate envelopes on the gain end the part), or a gate that ends a block after its note. The hold
@@ -976,6 +1006,8 @@ struct Generation {
 	/// @return false, with nothing kept or allocated, when memory runs out.
 	template <class H>
 	bool build(const State<Rows...>& s, Generation* from, int from_index, H& host, const SlotHost* fx = nullptr) {
+		// The sample rate a built-in's request names its read rate by (the slot host's activation carries it)
+		const float sample_rate = fx != nullptr ? fx->activate.sample_rate : 44100.f;
 		state = s;
 		requested = s;
 		layer_count = std::clamp<std::size_t>(s.layer_count, 1, kMaxLayers);
@@ -1001,7 +1033,7 @@ struct Generation {
 			if (same_row && from->layers[l].polyphony == polyphony) {
 				inherit(l, from->layers[l]);
 				keep_matrix(layers[l], matrix);
-				lease(l, host);
+				lease(l, host, sample_rate);
 				continue;
 			}
 			bool made = false;
@@ -1011,7 +1043,7 @@ struct Generation {
 				return false;
 			}
 			keep_matrix(layers[l], matrix);
-			lease(l, host);
+			lease(l, host, sample_rate);
 		}
 		for (std::size_t l = 0; l < layer_count; ++l) {
 			const effects::ChainState& slots = s.layers[l].slots;
@@ -1152,15 +1184,16 @@ private:
 	/// Leases layer @p l's tables: each oscillator its row reads one for, by the layer's path for it; the sound reads
 	/// none until the view arrives.
 	template <class H>
-	void lease(std::size_t l, H& host) {
+	void lease(std::size_t l, H& host, float sample_rate) {
 		auto& layer = state.layers[l];
 		with_row<Rows...>(layer.engine.index(), [&]<class R> {
 			auto& sound = std::get<typename R::Sound>(layer.engine);
 			for (std::size_t k = 0; k < layers[l].leases.size(); ++k) {
 				R::set_table(sound, k, nullptr);
 				if (R::reads_table(sound, k) && !layer.wavetables[k].empty()) {
-					layers[l].leases[k] =
-					    host.request(plugin::ResourceKind::FLOAT_WAVETABLE, layer.wavetables[k].view());
+					const auto rate = static_cast<uint32_t>(sample_rate) * R::table_rate(sound, k);
+					layers[l].leases[k] = host.request(R::table_kind(sound, k),
+					                                   detail::lease_path(layer.wavetables[k].view(), rate).view());
 				}
 			}
 		});

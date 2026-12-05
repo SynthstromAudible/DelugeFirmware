@@ -183,6 +183,22 @@ leases): `set_state` builds the next one on the interaction tier, keeping a laye
 unchanged; the audio tier takes it at a block edge, renders the generation it replaced once more with its voices faded,
 and retires it; the interaction tier frees a retired generation at its next call.
 
+**Tables.** A layer leases a table for each oscillator whose shape reads one: its row says the kind (`table_kind`: a
+flat read, `FLOAT_WAVETABLE`, or warp's rotating `WAVETABLE_2D`, `FLOAT_WAVETABLE_2D`) and the render rate it reads at
+(`table_rate`, 1 or 2). A path is a file (relative to the host's root) or a built-in, `builtin:harmonic-scan`,
+`builtin:vowels`, `builtin:sine-saw` or `builtin:drawbars`, generated from spectra by the table builder
+(`dsp/float/wavetable/builtin/builtin.h`); its request carries its read rate (`builtin:vowels@88200`, the sample rate times the
+render rate), since Vowels' formants sit at fixed frequencies and it builds each band for that band's pitch. A new layer
+names its row's built-ins (`default_tables`: warp both oscillators Sine → Saw; Wavetable FM's six operators Sine → Saw,
+Harmonic scan, Vowels, Drawbars, Sine → Saw, Harmonic scan); a saved layer reads back the paths it saved. The leases
+are served by the host's `deluge.resources`, or, when the host has none (a desktop DAW), by the shared provider
+(`plugin/resources`, library `deluge_resources`) that the desktop plugin registers as `ClapHost`'s fallback: one
+entry per (kind, path), reference-counted, built once off the audio tier through the host's job runner (the plugin's
+worker thread), its file read and its memory taken through host seams (the disk's WAV files, the heap), and its view
+published by a release store that the audio tier reads with an acquire load; a built built-in stays after its last
+lease (a reactivation finds it ready), a file goes with its. A table is silent until its build is
+done; a build that fails publishes nothing.
+
 **The boundary.** Inside an instrument everything is C++ and statically dispatched (`plugin/instrument.h`, concept
 `instrument`: CLAP's lifecycle, events, note ids and ports). Between the host and any instrument is **CLAP's ABI**: one
 adapter, `plugin/clap/make_plugin.h`, turns an instrument into a `clap_plugin_t`, and the host holds every instrument as a

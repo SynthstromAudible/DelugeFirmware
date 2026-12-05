@@ -82,7 +82,8 @@ enum class Status : uint8_t {
 
 /// @brief What a resource is, and so what a view of it points at.
 enum class ResourceKind : uint8_t {
-	FLOAT_WAVETABLE, ///< A view is a `const dsp::fp::wavetable::View*`.
+	FLOAT_WAVETABLE,    ///< A flat-read table (Kind::PLAIN); a view is a `const dsp::fp::wavetable::View*`.
+	FLOAT_WAVETABLE_2D, ///< A rotating table (Kind::ROTATING); a view is a `const dsp::fp::wavetable::View*`.
 };
 /// @brief A lease on one resource.
 using ResourceHandle = uint32_t;

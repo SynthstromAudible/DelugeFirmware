@@ -18,7 +18,7 @@ include(${CMAKE_CURRENT_LIST_DIR}/../../tests/support/cmake/specs.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/../../tests/support/cmake/libs.cmake)
 
 add_library(deluge-float MODULE ${CMAKE_CURRENT_LIST_DIR}/float_instrument_entry.cpp)
-target_link_libraries(deluge-float PRIVATE deluge_instruments_float)
+target_link_libraries(deluge-float PRIVATE deluge_instruments_float deluge_resources)
 deluge_test_neon(deluge-float)
 set_target_properties(deluge-float PROPERTIES PREFIX "" SUFFIX ".clap" CXX_STANDARD ${DELUGE_CXX_STANDARD}
                                               CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS ON)

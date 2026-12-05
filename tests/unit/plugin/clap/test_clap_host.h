@@ -52,7 +52,7 @@ struct TestClapHost {
 			if (std::strcmp(id, kMemoryExt) == 0) {
 				return &self.memory_ext;
 			}
-			if (std::strcmp(id, kResourcesExt) == 0) {
+			if (self.offer_resources && std::strcmp(id, kResourcesExt) == 0) {
 				return &self.resources_ext;
 			}
 			if (std::strcmp(id, CLAP_EXT_PARAMS) == 0) {
@@ -96,6 +96,7 @@ struct TestClapHost {
 	                 .request_process = [](const clap_host_t* /*h*/) {},
 	                 .request_callback = [](const clap_host_t* h) { ++of(h).callbacks_asked; }};
 
+	bool offer_resources = true; ///< Whether get_extension offers deluge.resources (a desktop DAW does not).
 	BudgetMode mode = BudgetMode::ALWAYS;
 	uint32_t capacity = 0;
 	uint32_t booked = 0;

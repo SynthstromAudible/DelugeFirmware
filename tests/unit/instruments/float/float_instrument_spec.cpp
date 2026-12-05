@@ -559,6 +559,7 @@ describe float_instrument("the float instrument", ${
 
 	it("saves a warp layer's two table paths as two entries", _ {
 		Direct::State st = state_of(routed_sound());
+		st.layers[0].wavetables = {}; // the new layer's built-in defaults cleared: this pins the codec's list
 		st.layers[0].wavetables[0].set("A");
 		const auto value = Direct::encode(st, {});
 		const auto& tables = *value.find("layers")->items()[0].find("wavetables");
@@ -583,6 +584,7 @@ describe float_instrument("the float instrument", ${
 
 	it("saves a fourth path with the empty ones before it", _ {
 		Direct::State st = state_of(routed_sound());
+		st.layers[0].wavetables = {};
 		st.layers[0].wavetables[3].set("x");
 		const auto value = Direct::encode(st, {});
 		const auto& tables = *value.find("layers")->items()[0].find("wavetables");

@@ -18,6 +18,7 @@
 #pragma once
 
 #include "dsp/float/envelope/envelope.h"
+#include "instruments/float/state.h"
 #include "plugin/instrument.h"
 #include "plugin/types/param.h"
 #include "serialization/value.h"
@@ -61,8 +62,10 @@ struct RowContext {
 /// state (decode keeps what the value lacks; false on a value it cannot read). prepare() builds what the row's voices
 /// read and no one else does yet (tables), once, off the audio tier; a second call does nothing. reads_table says
 /// whether oscillator k (any k below kMaxRowTables: a row answers false past its own) of a sound reads a user table
-/// (the layer then leases its path); set_table gives it the table's view (a ResourceKind::FLOAT_WAVETABLE view, or
-/// null: silence).
+/// (the layer then leases its path); set_table gives it the table's view (a ResourceKind::FLOAT_WAVETABLE or
+/// FLOAT_WAVETABLE_2D view, or null: silence). table_kind says which kind
+/// oscillator k's table is, table_rate the render rate it reads it at (1 or 2: its request carries the rate a built-in
+/// is built for), and default_tables a new layer's table paths (built-ins), by slot.
 template <class R>
 concept float_engine_row =
     requires(const R::Sound& sound, const R::Shared& shared, std::span<const float> values,
@@ -82,6 +85,9 @@ concept float_engine_row =
 	    { R::shared_param(id) } -> std::same_as<bool>;
 	    { R::reads_table(sound, std::size_t{}) } -> std::same_as<bool>;
 	    R::set_table(std::declval<typename R::Sound&>(), std::size_t{}, static_cast<const void*>(nullptr));
+	    { R::table_kind(sound, std::size_t{}) } -> std::same_as<plugin::ResourceKind>;
+	    { R::table_rate(sound, std::size_t{}) } -> std::same_as<uint32_t>;
+	    { R::default_tables() } -> std::same_as<std::array<std::string_view, kMaxRowTables>>;
 	    { R::encode_sound(sound) } -> std::same_as<serialization::Value>;
 	    {
 		    R::decode_sound(std::declval<const serialization::Value&>(), std::declval<typename R::Sound&>())
