@@ -329,7 +329,7 @@ void HorizontalMenu::selectEncoderAction(int32_t offset) {
 
 	child->selectEncoderAction(acceleration().scaledOffset(offset, getSystemTime(),
 	                                                       deluge::hid::encoders::kHorizontalMenuAcceleration,
-	                                                       FlashStorage::blackEncoderMultiplier));
+	                                                       FlashStorage::black_encoder_multiplier));
 	focusChild(child);
 	displayNotification(child);
 }

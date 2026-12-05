@@ -32,7 +32,7 @@ TaskID EncoderTaskID = -1;
 
 int32_t ContinuousEncoder::scaledOffset(int8_t offset) {
 	return acceleration_.scaledOffset(offset, getSystemTime(), kGoldEncoderAcceleration,
-	                                  FlashStorage::goldEncoderMultiplier);
+	                                  FlashStorage::gold_encoder_multiplier);
 }
 
 // ── Named encoder globals ──────────────────────────────────────────────────

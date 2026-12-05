@@ -172,8 +172,7 @@ checkResult:
 			if (offset != 0) {
 				anything = true;
 
-				int32_t acceleratedOffset = encoder.scaledOffset(offset);
-				getCurrentUI()->modEncoderAction(e, acceleratedOffset);
+				getCurrentUI()->modEncoderAction(e, encoder.scaledOffset(offset));
 			}
 		}
 	}

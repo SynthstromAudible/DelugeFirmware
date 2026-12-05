@@ -235,8 +235,8 @@ enum Entries {
 
 constexpr uint16_t kDefaultGoldEncoderMultiplier = hid::encoders::kGoldEncoderAcceleration.max_multiplier * 100;
 constexpr uint16_t kDefaultBlackEncoderMultiplier = hid::encoders::kHorizontalMenuAcceleration.max_multiplier * 100;
-uint16_t goldEncoderMultiplier = kDefaultGoldEncoderMultiplier;
-uint16_t blackEncoderMultiplier = kDefaultBlackEncoderMultiplier;
+constinit uint16_t gold_encoder_multiplier = kDefaultGoldEncoderMultiplier;
+constinit uint16_t black_encoder_multiplier = kDefaultBlackEncoderMultiplier;
 
 uint8_t defaultScale;
 bool audioClipRecordMargins;
@@ -306,8 +306,8 @@ Polarity defaultPatchCablePolarity = Polarity::BIPOLAR;
 usb_audio::Mode usbAudioMode = usb_audio::Mode::STEREO;
 
 void resetSettings() {
-	goldEncoderMultiplier = kDefaultGoldEncoderMultiplier;
-	blackEncoderMultiplier = kDefaultBlackEncoderMultiplier;
+	gold_encoder_multiplier = kDefaultGoldEncoderMultiplier;
+	black_encoder_multiplier = kDefaultBlackEncoderMultiplier;
 
 	cvEngine.setCVVoltsPerOctave(0, 100);
 	cvEngine.setCVVoltsPerOctave(1, 100);
@@ -887,12 +887,12 @@ void readSettings() {
 		    (buffer[196] < kNumScreensaverModes) ? static_cast<ScreensaverMode>(buffer[196]) : kDefaultScreensaverMode;
 	}
 
-	auto readMultiplier = [&](size_t index, uint16_t maximum, uint16_t fallback) {
+	auto read_multiplier = [&](size_t index, uint16_t maximum, uint16_t fallback) {
 		uint16_t value = buffer[index] | (buffer[index + 1] << 8);
 		return value >= kMinEncoderMultiplier && value <= maximum ? value : fallback;
 	};
-	goldEncoderMultiplier = readMultiplier(201, kMaxGoldEncoderMultiplier, kDefaultGoldEncoderMultiplier);
-	blackEncoderMultiplier = readMultiplier(203, kMaxBlackEncoderMultiplier, kDefaultBlackEncoderMultiplier);
+	gold_encoder_multiplier = read_multiplier(201, kMaxGoldEncoderMultiplier, kDefaultGoldEncoderMultiplier);
+	black_encoder_multiplier = read_multiplier(203, kMaxBlackEncoderMultiplier, kDefaultBlackEncoderMultiplier);
 
 	usbAudioMode =
 	    (buffer[198] < usb_audio::kNumModes) ? static_cast<usb_audio::Mode>(buffer[198]) : usb_audio::Mode::STEREO;
@@ -1171,10 +1171,10 @@ void writeSettings() {
 	buffer[198] = util::to_underlying(usbAudioMode);
 	buffer[199] = usb_audio::directMonitoring ? 0 : 1;
 	buffer[200] = util::to_underlying(usb_audio::outputSource);
-	buffer[201] = goldEncoderMultiplier & 0xff;
-	buffer[202] = goldEncoderMultiplier >> 8;
-	buffer[203] = blackEncoderMultiplier & 0xff;
-	buffer[204] = blackEncoderMultiplier >> 8;
+	buffer[201] = gold_encoder_multiplier & 0xff;
+	buffer[202] = gold_encoder_multiplier >> 8;
+	buffer[203] = black_encoder_multiplier & 0xff;
+	buffer[204] = black_encoder_multiplier >> 8;
 
 	R_SFLASH_EraseSector(0x80000 - 0x1000, SPIBSC_CH, SPIBSC_CMNCR_BSZ_SINGLE, 1, SPIBSC_OUTPUT_ADDR_24);
 	R_SFLASH_ByteProgram(0x80000 - 0x1000, buffer.data(), 256, SPIBSC_CH, SPIBSC_CMNCR_BSZ_SINGLE, SPIBSC_1BIT,

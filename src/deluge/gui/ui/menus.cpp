@@ -964,12 +964,12 @@ gate::Selection gateSelectionMenu{STRING_FOR_GATE, STRING_FOR_GATE_OUTPUTS};
 
 swing::Interval swingIntervalMenu{STRING_FOR_SWING_INTERVAL};
 
-EncoderMultiplier goldMultiplierMenu{STRING_FOR_GOLD_MULTIPLIER, FlashStorage::goldEncoderMultiplier,
-                                     FlashStorage::kMaxGoldEncoderMultiplier};
-EncoderMultiplier blackMultiplierMenu{STRING_FOR_BLACK_MULTIPLIER, FlashStorage::blackEncoderMultiplier,
-                                      FlashStorage::kMaxBlackEncoderMultiplier};
-Submenu accelerationSubmenu{STRING_FOR_ACCELERATION, {&goldMultiplierMenu, &blackMultiplierMenu}};
-Submenu encodersSubmenu{STRING_FOR_ENCODERS, {&accelerationSubmenu}};
+EncoderMultiplier gold_multiplier_menu{STRING_FOR_GOLD_MULTIPLIER, FlashStorage::gold_encoder_multiplier,
+                                       FlashStorage::kMaxGoldEncoderMultiplier};
+EncoderMultiplier black_multiplier_menu{STRING_FOR_BLACK_MULTIPLIER, FlashStorage::black_encoder_multiplier,
+                                        FlashStorage::kMaxBlackEncoderMultiplier};
+Submenu acceleration_submenu{STRING_FOR_ACCELERATION, {&gold_multiplier_menu, &black_multiplier_menu}};
+Submenu encoders_submenu{STRING_FOR_ENCODERS, {&acceleration_submenu}};
 
 // Pads menu
 shortcuts::Version shortcutsVersionMenu{STRING_FOR_SHORTCUTS_VERSION, STRING_FOR_SHORTCUTS_VER_MENU_TITLE};
@@ -1902,7 +1902,7 @@ Submenu settingsRootMenu{
         &midiMenu,
         &usbAudioMenu,
         &defaultsSubmenu,
-        &encodersSubmenu,
+        &encoders_submenu,
         &padsSubmenu,
         &sampleBrowserPreviewModeMenu,
         &flashStatusMenu,

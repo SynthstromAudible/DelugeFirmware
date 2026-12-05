@@ -59,6 +59,8 @@ TEST_GROUP(EncoderAccelerationTest) {
 	EncoderAcceleration acceleration;
 };
 
+// CppUTest owns and deletes the test objects allocated by its TEST macro.
+// NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
 TEST(EncoderAccelerationTest, AcceleratedTurnsLandOnCenterFromEitherSide) {
 	for (int32_t center : {0, -64}) { // Pan and patch cable amount in knob coordinates.
 		LONGS_EQUAL(center, ContinuousEncoder::stopAtCenter(center - 1, center + 2, center));
@@ -69,6 +71,7 @@ TEST(EncoderAccelerationTest, AcceleratedTurnsLandOnCenterFromEitherSide) {
 	}
 }
 
+// NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
 TEST(EncoderAccelerationTest, CenterHoldConsumesOnePhysicalEdge) {
 	for (int8_t direction : {-1, 1}) {
 		ContinuousEncoder encoder;
@@ -144,6 +147,7 @@ TEST(EncoderAccelerationTest, EncodersHaveIndependentAccelerationHistory) {
 	DOUBLES_EQUAL(2.85, acceleration.advance(1, 1.02), 0.000001);
 }
 
+// NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
 TEST(EncoderAccelerationTest, GoldKnobStaysPreciseAtFortyMillisecondIntervals) {
 	for (int direction : {-1, 1}) {
 		EncoderAcceleration gold;
@@ -153,6 +157,7 @@ TEST(EncoderAccelerationTest, GoldKnobStaysPreciseAtFortyMillisecondIntervals) {
 	}
 }
 
+// NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
 TEST(EncoderAccelerationTest, FastGoldTurnBuildsSpeedAndSlowingDownRestoresPrecision) {
 	for (int direction : {-1, 1}) {
 		EncoderAcceleration gold;
@@ -181,6 +186,7 @@ TEST(EncoderAccelerationTest, TuningProfilesPreserveDifferentMaximums) {
 	DOUBLES_EQUAL(5.0, horizontalMenu.advance(1, 1.001, kHorizontalMenuAcceleration), 0.000001);
 }
 
+// NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
 TEST(EncoderAccelerationTest, ConfiguredCapsAreAppliedToBothEncoderProfiles) {
 	for (const auto profile : {kGoldEncoderAcceleration, kHorizontalMenuAcceleration}) {
 		for (int direction : {-1, 1}) {
@@ -192,6 +198,7 @@ TEST(EncoderAccelerationTest, ConfiguredCapsAreAppliedToBothEncoderProfiles) {
 	}
 }
 
+// NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
 TEST(EncoderAccelerationTest, FractionalCapCarriesHundredthsAcrossFastTicks) {
 	for (int direction : {-1, 1}) {
 		EncoderAcceleration encoder;
@@ -204,6 +211,7 @@ TEST(EncoderAccelerationTest, FractionalCapCarriesHundredthsAcrossFastTicks) {
 	}
 }
 
+// NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
 TEST(EncoderAccelerationTest, FractionalCapClearsRemainderOnReversalAndIdle) {
 	EncoderAcceleration encoder;
 	encoder.scaledOffset(1, 1.0, kGoldEncoderAcceleration, 150);

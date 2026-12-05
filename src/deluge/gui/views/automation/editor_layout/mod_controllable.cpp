@@ -712,15 +712,15 @@ bool AutomationEditorLayoutModControllable::automationModEncoderActionForSelecte
 
 			int32_t knobPos = getAutomationParameterKnobPos(modelStackWithParam, squareStart);
 
-			int32_t newKnobPos = view.calculateKnobPosForModEncoderTurn(modelStackWithParam, knobPos, offset);
+			int32_t new_knob_pos = view.calculateKnobPosForModEncoderTurn(modelStackWithParam, knobPos, offset);
 
 			// use default interpolation settings
 			initInterpolation();
 
-			setAutomationParameterValue(modelStackWithParam, newKnobPos, squareStart, xDisplay, effectiveLength,
+			setAutomationParameterValue(modelStackWithParam, new_knob_pos, squareStart, xDisplay, effectiveLength,
 			                            xScroll, xZoom, true);
 
-			view.potentiallyMakeItHarderToTurnKnob(whichModEncoder, modelStackWithParam, newKnobPos);
+			view.potentiallyMakeItHarderToTurnKnob(whichModEncoder, modelStackWithParam, new_knob_pos);
 
 			// once first or last pad in a multi pad press is adjusted, re-render calculate multi pad
 			// press based on revised start/ending values
@@ -751,10 +751,10 @@ void AutomationEditorLayoutModControllable::automationModEncoderActionForUnselec
 
 			int32_t knobPos = getAutomationParameterKnobPos(modelStackWithParam, view.modPos);
 
-			int32_t newKnobPos = view.calculateKnobPosForModEncoderTurn(modelStackWithParam, knobPos, offset);
+			int32_t new_knob_pos = view.calculateKnobPosForModEncoderTurn(modelStackWithParam, knobPos, offset);
 
 			int32_t newValue =
-			    modelStackWithParam->paramCollection->knobPosToParamValue(newKnobPos, modelStackWithParam);
+			    modelStackWithParam->paramCollection->knobPosToParamValue(new_knob_pos, modelStackWithParam);
 
 			// use default interpolation settings
 			initInterpolation();
@@ -767,16 +767,16 @@ void AutomationEditorLayoutModControllable::automationModEncoderActionForUnselec
 			}
 
 			if (!playbackHandler.isEitherClockActive() || !modelStackWithParam->autoParam->isAutomated()) {
-				int32_t knobPos = newKnobPos + kKnobPosOffset;
-				renderDisplay(knobPos, kNoSelection, true);
-				setAutomationKnobIndicatorLevels(modelStackWithParam, knobPos, knobPos);
+				int32_t knob_pos = new_knob_pos + kKnobPosOffset;
+				renderDisplay(knob_pos, kNoSelection, true);
+				setAutomationKnobIndicatorLevels(modelStackWithParam, knob_pos, knob_pos);
 			}
 
-			view.potentiallyMakeItHarderToTurnKnob(whichModEncoder, modelStackWithParam, newKnobPos);
+			view.potentiallyMakeItHarderToTurnKnob(whichModEncoder, modelStackWithParam, new_knob_pos);
 
 			// midi follow and midi feedback enabled
 			// re-send midi cc because learned parameter value has changed
-			view.sendMidiFollowFeedback(modelStackWithParam, newKnobPos);
+			view.sendMidiFollowFeedback(modelStackWithParam, new_knob_pos);
 		}
 	}
 }

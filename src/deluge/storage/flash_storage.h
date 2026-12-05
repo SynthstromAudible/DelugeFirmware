@@ -37,8 +37,8 @@ namespace FlashStorage {
 inline constexpr uint16_t kMinEncoderMultiplier = 100;
 inline constexpr uint16_t kMaxGoldEncoderMultiplier = 300;
 inline constexpr uint16_t kMaxBlackEncoderMultiplier = 500;
-extern uint16_t goldEncoderMultiplier;
-extern uint16_t blackEncoderMultiplier;
+extern constinit uint16_t gold_encoder_multiplier;
+extern constinit uint16_t black_encoder_multiplier;
 
 extern uint8_t defaultScale;
 extern bool audioClipRecordMargins;

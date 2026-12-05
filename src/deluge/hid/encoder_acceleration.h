@@ -46,7 +46,7 @@ public:
 		tuning.max_multiplier = capHundredths / 100.0;
 		const double multiplier = advance(offset, time, tuning);
 		if (multiplier == tuning.max_multiplier) {
-			const int32_t hundredths = offset * capHundredths + fractionalHundredths_;
+			const int32_t hundredths = (offset * capHundredths) + fractionalHundredths_;
 			fractionalHundredths_ = hundredths % 100;
 			return hundredths / 100;
 		}
