@@ -22,6 +22,7 @@
 #include "model/fx/reverb_candidate.h"
 #include "model/sample/sample_recorder.h"
 #include "modulation/params/param.h"
+#include "modulation/params/param_manager.h"
 #include "project/controller_mapping.h"
 #include "project/param_address.h"
 #include "storage/audio/audio_load_context.h"
@@ -101,6 +102,14 @@ class Output {
 public:
 	Output(OutputType newType);
 	virtual ~Output();
+	/// @brief The params this track plays while it has no clip, or nullptr when it holds none. Its own: built from the
+	/// model's (owner, none) lanes, or the set a clip left when it went.  [interaction] [audio]
+	[[nodiscard]] ParamManagerForTimeline* clipless_params() {
+		return clipless_params_.containsAnyMainParamCollections() ? &clipless_params_ : nullptr;
+	}
+	/// @brief The slot clipless_params() reads, empty or not: where a clipless set is put and taken from.
+	[[nodiscard]] ParamManagerForTimeline& clipless_slot() { return clipless_params_; }
+
 	virtual bool matchesPreset(OutputType otherType, int32_t channel, int32_t channelSuffix, char const* otherName,
 	                           char const* dirPath) = 0;
 
@@ -325,4 +334,5 @@ protected:
 private:
 	/// Stable per-song serial identity; see id(). nullopt = standalone (not a song member) / unassigned.
 	std::optional<uint32_t> id_{};
+	ParamManagerForTimeline clipless_params_; ///< see clipless_params()
 };

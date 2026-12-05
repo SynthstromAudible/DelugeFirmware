@@ -4171,54 +4171,8 @@ void Song::setupPatchingForAllParamManagers() {
 }
 
 void Song::deleteBackedUpParamManagersForClip(Clip* clip) {
-
 	AudioEngine::logAction("Song::deleteBackedUpParamManagersForClip");
-
-	const uint32_t clipId = clip->id();
-	for (auto it = live.param_backup.map.begin(); it != live.param_backup.map.end();) {
-		if (it->first.clip_id != clipId) {
-			++it;
-			continue;
-		}
-
-		const deluge::project::OwnerId owner = it->first.owner;
-
-		auto itNull = live.param_backup.map.find({owner, std::nullopt});
-
-		// If a no-Clip backup already exists for this owner, replace its contents with this one's
-		if (itNull != live.param_backup.map.end()) {
-			itNull->second.destructAndForgetParamCollections();
-			itNull->second.stealParamCollectionsFrom(&it->second);
-			it = live.param_backup.map.erase(it);
-		}
-
-		// Otherwise, just re-key this entry to the null Clip. extract() re-links the node without moving the
-		// ParamManager, and the re-inserted entry sorts before the current position, so it won't be revisited.
-		else {
-			auto node = live.param_backup.map.extract(it++);
-			node.key().clip_id = std::nullopt;
-			live.param_backup.map.insert(std::move(node));
-		}
-	}
-	// An owner not yet adopted keeps its clip's backups pending: the same, by the owner itself.
-	auto& pending = live.param_backup.pending;
-	for (auto it = pending.begin(); it != pending.end();) {
-		if (it->clip_id != clipId) {
-			++it;
-			continue;
-		}
-		auto itNull = std::ranges::find_if(pending, [&](const deluge::bridge::ParamBackup::Pending& entry) {
-			return entry.owner.is(it->owner) && !entry.clip_id;
-		});
-		if (itNull != pending.end()) {
-			itNull->params.destructAndForgetParamCollections();
-			itNull->params.stealParamCollectionsFrom(&it->params);
-			it = pending.erase(it);
-		}
-		else {
-			(it++)->clip_id = std::nullopt;
-		}
-	}
+	live.param_backup.clip_gone(*this, clip->id()); // each owner's backup for it becomes the owner's clipless set
 }
 
 // TODO: should we also check whether any arranger clips active and playing in session mode? For next function

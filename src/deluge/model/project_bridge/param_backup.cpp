@@ -16,6 +16,7 @@
  */
 
 #include "model/project_bridge/param_backup.h"
+#include "model/project_bridge/controls_bridge.h"
 
 #include "model/clip/clip.h"
 #include "model/drum/drum.h"
@@ -78,6 +79,14 @@ std::optional<project::OwnerId> BackupOwner::any_id() const {
 	return drum != nullptr ? *drum : nullptr;
 }
 
+ParamManagerForTimeline* cliplessSlotOf(BackupOwner owner) {
+	if (::Output* output = owner.output()) {
+		return &output->clipless_slot();
+	}
+	::Drum* drum = owner.drum();
+	return drum->type == DrumType::SOUND ? &static_cast<::SoundDrum*>(drum)->clipless_slot() : nullptr;
+}
+
 BackupOwner backupOwnerOf(::Sound& sound) {
 	if (sound.isDrum()) {
 		return BackupOwner{static_cast<::Drum&>(static_cast<::SoundDrum&>(sound))};
@@ -87,6 +96,11 @@ BackupOwner backupOwnerOf(::Sound& sound) {
 
 ParamManager* ParamBackup::getForExactClip(BackupOwner owner, const ::Clip* clip, ParamManager* stealInto) {
 	const std::optional<uint32_t> clipId = clipIdOf(clip);
+	if (!clipId) {
+		ParamManagerForTimeline* clipless = cliplessSlotOf(owner);
+		return clipless != nullptr && clipless->containsAnyMainParamCollections() ? takeOrGive(*clipless, stealInto)
+		                                                                          : nullptr;
+	}
 	if (!owner.adopted()) {
 		auto it = std::ranges::find_if(
 		    pending, [&](const Pending& entry) { return entry.owner.is(owner) && entry.clip_id == clipId; });
@@ -114,21 +128,24 @@ ParamManager* ParamBackup::getForExactClip(BackupOwner owner, const ::Clip* clip
 }
 
 ParamManager* ParamBackup::getPreferablyWithClip(BackupOwner owner, const ::Clip* clip, ParamManager* stealInto) {
+	// An owner not yet adopted: its pending backup for the clip, else its clipless set, else any pending backup of its.
+	// Then (adopted, or nothing pending) its backup for the clip under its id, else its clipless set, else its first.
 	const std::optional<uint32_t> clipId = clipIdOf(clip);
+	ParamManagerForTimeline* clipless = cliplessSlotOf(owner);
+	const bool holdsClipless = clipless != nullptr && clipless->containsAnyMainParamCollections();
 	if (!owner.adopted()) {
-		// The no-clip entry first, as the map orders it, unless there is one for exactly the clip.
 		auto chosen = pending.end();
 		for (auto it = pending.begin(); it != pending.end(); ++it) {
-			if (!it->owner.is(owner)) {
-				continue;
-			}
-			if (clipId && it->clip_id == clipId) {
+			if (it->owner.is(owner) && clipId && it->clip_id == clipId) {
 				chosen = it;
 				break;
 			}
-			if (chosen == pending.end() || (!it->clip_id && chosen->clip_id)) {
-				chosen = it;
-			}
+		}
+		if (chosen == pending.end() && holdsClipless) {
+			return takeOrGive(*clipless, stealInto);
+		}
+		if (chosen == pending.end()) {
+			chosen = std::ranges::find_if(pending, [&](const Pending& entry) { return entry.owner.is(owner); });
 		}
 		if (chosen != pending.end()) {
 			ParamManager* result = takeOrGive(chosen->params, stealInto);
@@ -139,24 +156,22 @@ ParamManager* ParamBackup::getPreferablyWithClip(BackupOwner owner, const ::Clip
 		}
 	}
 	const std::optional<project::OwnerId> id = owner.adopted() ? owner.adopted() : owner.any_id();
-	if (!id) {
-		return nullptr;
+	auto itExact = id && clipId ? map.find({*id, clipId}) : map.end();
+	if (itExact == map.end() && holdsClipless) {
+		return takeOrGive(*clipless, stealInto);
 	}
-	// The entry with no clip (if any) sorts first for each owner, so this finds it preferentially.
-	auto itAnyClip = map.lower_bound({*id, std::nullopt});
-	if (itAnyClip == map.end() || itAnyClip->first.owner != *id) {
-		return nullptr;
-	}
-	auto itCorrectClip = itAnyClip;
-	if (clipId && itAnyClip->first.clip_id != clipId) {
-		auto itExact = map.find({*id, clipId});
-		if (itExact != map.end()) {
-			itCorrectClip = itExact;
+	if (itExact == map.end() && id) {
+		itExact = map.lower_bound({*id, std::nullopt});
+		if (itExact != map.end() && itExact->first.owner != *id) {
+			itExact = map.end();
 		}
 	}
-	ParamManager* result = takeOrGive(itCorrectClip->second, stealInto);
+	if (itExact == map.end()) {
+		return nullptr;
+	}
+	ParamManager* result = takeOrGive(itExact->second, stealInto);
 	if (stealInto != nullptr) {
-		map.erase(itCorrectClip);
+		map.erase(itExact);
 	}
 	return result;
 }
@@ -168,8 +183,11 @@ void ParamBackup::backUp(BackupOwner owner, const ::Clip* clip, ParamManagerForT
 	}
 	const std::optional<uint32_t> clipId = clipIdOf(clip);
 	try {
-		ParamManager* slot = nullptr;
-		if (const std::optional<project::OwnerId> id = owner.adopted()) {
+		ParamManager* slot = clipId ? nullptr : cliplessSlotOf(owner);
+		if (slot != nullptr) {
+			// the owner holds its clipless set itself
+		}
+		else if (const std::optional<project::OwnerId> id = owner.adopted()) {
 			slot = &map[project::BackedParamKey{*id, clipId}];
 		}
 		else {
@@ -187,6 +205,9 @@ void ParamBackup::backUp(BackupOwner owner, const ::Clip* clip, ParamManagerForT
 }
 
 void ParamBackup::deleteFor(BackupOwner owner) {
+	if (ParamManagerForTimeline* clipless = cliplessSlotOf(owner)) {
+		clipless->destructAndForgetParamCollections();
+	}
 	if (const std::optional<project::OwnerId> id = owner.any_id()) {
 		auto it = map.lower_bound({*id, std::nullopt});
 		while (it != map.end() && it->first.owner == *id) {
@@ -194,6 +215,41 @@ void ParamBackup::deleteFor(BackupOwner owner) {
 		}
 	}
 	std::erase_if(pending, [&](const Pending& entry) { return entry.owner.is(owner); });
+}
+
+void ParamBackup::clip_gone(::Song& song, uint32_t clipId) {
+	const auto make_clipless = [](ParamManagerForTimeline* clipless, ParamManager& from) {
+		if (clipless != nullptr) {
+			clipless->destructAndForgetParamCollections();
+			clipless->stealParamCollectionsFrom(&from);
+		}
+	};
+	for (auto it = map.begin(); it != map.end();) {
+		if (it->first.clip_id != clipId) {
+			++it;
+			continue;
+		}
+		const project::OwnerId owner = it->first.owner;
+		if (owner.kind == project::OwnerId::Kind::INSTRUMENT) {
+			if (::Output* output = outputWithId(song, owner.id)) { // hibernating instruments too
+				make_clipless(cliplessSlotOf(output), it->second);
+			}
+		}
+		else if (owner.kind == project::OwnerId::Kind::DRUM) {
+			if (::Drum* drum = drumWithId(song, owner.id)) {
+				make_clipless(cliplessSlotOf(drum), it->second);
+			}
+		}
+		it = map.erase(it);
+	}
+	for (auto it = pending.begin(); it != pending.end();) {
+		if (it->clip_id != clipId) {
+			++it;
+			continue;
+		}
+		make_clipless(cliplessSlotOf(it->owner), it->params);
+		it = pending.erase(it);
+	}
 }
 
 void ParamBackup::adopt(BackupOwner owner) {

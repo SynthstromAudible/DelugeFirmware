@@ -769,7 +769,7 @@ bool Kit::renderContent(ModelStackWithTimelineCounter* modelStack, std::span<Ste
 		}
 
 		else {
-			drumParamManager = modelStack->song->live.param_backup.getPreferablyWithClip(soundDrum, NULL);
+			drumParamManager = soundDrum->clipless_params(); // the drum's own: no backup lookup on the render
 		}
 
 		ModelStackWithThreeMainThings* modelStackWithThreeMainThings =

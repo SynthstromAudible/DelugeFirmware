@@ -75,6 +75,9 @@ private:
 ///
 /// The bulk-delete operations that cooperatively yield to the audio engine (`deleteBackedUpParamManagersForClip` and
 /// the two `deleteAll…`) are on the ::Song controller.
+/// @brief Where @p owner holds its clipless set: an output's, or a sound drum's; nullptr for another drum.
+[[nodiscard]] ParamManagerForTimeline* cliplessSlotOf(BackupOwner owner);
+
 struct ParamBackup {
 	/// @brief A backup whose owner is not adopted yet.
 	struct Pending {
@@ -117,6 +120,12 @@ struct ParamBackup {
 	/// @param owner The owner.
 	void deleteFor(BackupOwner owner);
 
+	/// @brief A clip is gone for good: each owner's backup for it becomes the owner's clipless set (held by the owner),
+	/// replacing the one there.
+	/// @param song The song, to find each owner by its id.
+	/// @param clipId The clip's id.
+	void clip_gone(::Song& song, uint32_t clipId);
+
 	/// @brief Move @p owner's pending entries into the map under its id, now that its song has adopted it.
 	/// @param owner The owner, adopted.
 	void adopt(BackupOwner owner);
@@ -127,6 +136,10 @@ struct ParamBackup {
 	/// @param visit Called with (clip id, params) for each entry.
 	template <typename Visit>
 	void forEachOf(BackupOwner owner, Visit visit) {
+		if (ParamManagerForTimeline* clipless = cliplessSlotOf(owner);
+		    clipless != nullptr && clipless->containsAnyMainParamCollections()) {
+			visit(std::optional<uint32_t>{}, *clipless);
+		}
 		if (const std::optional<project::OwnerId> id = owner.adopted()) {
 			for (auto it = map.lower_bound({*id, std::nullopt}); it != map.end() && it->first.owner == *id; ++it) {
 				visit(it->first.clip_id, it->second);

@@ -29,6 +29,14 @@ class ModelStackWithTimelineCounter;
 
 class SoundDrum final : public Sound, public Drum, public RenderingDrumsLink {
 public:
+	/// @brief The params this drum plays while its kit has no clip with its row, or nullptr when it holds none. Its
+	/// own: built from the model's (owner, none) lanes, or the set a clip left when it went.  [interaction] [audio]
+	[[nodiscard]] ParamManagerForTimeline* clipless_params() {
+		return clipless_params_.containsAnyMainParamCollections() ? &clipless_params_ : nullptr;
+	}
+	/// @brief The slot clipless_params() reads, empty or not: where a clipless set is put and taken from.
+	[[nodiscard]] ParamManagerForTimeline& clipless_slot() { return clipless_params_; }
+
 	bool nameIsDiscardable = false;
 
 	/// @brief The folder its preset came from (`path`): its record's once it is part of a song.
@@ -78,4 +86,5 @@ public:
 private:
 	/// The preset folder while the drum has no record to hold it (a preset being read, before the song adopts it).
 	std::string unbound_path_;
+	ParamManagerForTimeline clipless_params_; ///< see clipless_params()
 };

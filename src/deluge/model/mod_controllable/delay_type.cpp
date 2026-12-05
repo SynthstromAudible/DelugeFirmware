@@ -145,6 +145,29 @@ void forEachChain(Song& song, const std::function<void(EffectsOwner, ParamManage
 			visit(*owner, paramManager);
 		}
 	}
+	// Each track's clipless set, and each sound drum's, held by the owner (hibernating instruments too)
+	const auto clipless_of = [&](Output& output) {
+		if (ParamManagerForTimeline* clipless = output.clipless_params()) {
+			if (const std::optional<EffectsOwner> owner = audioOwnerOf(&output)) {
+				visit(*owner, *clipless);
+			}
+		}
+		if (output.type == OutputType::KIT) {
+			for (Drum* drum : static_cast<Kit&>(output).drums()) {
+				if (drum->type == DrumType::SOUND) {
+					if (ParamManagerForTimeline* clipless = static_cast<SoundDrum*>(drum)->clipless_params()) {
+						visit(*static_cast<SoundDrum*>(drum)->effectsOwner(), *clipless);
+					}
+				}
+			}
+		}
+	};
+	for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
+		clipless_of(*output);
+	}
+	for (Output* output = song.live.media.first_hibernating_instrument; output != nullptr; output = output->next) {
+		clipless_of(*output);
+	}
 	for (deluge::bridge::ParamBackup::Pending& entry : song.live.param_backup.pending) {
 		if (Output* output = entry.owner.output()) {
 			if (const std::optional<EffectsOwner> owner = audioOwnerOf(output)) {
