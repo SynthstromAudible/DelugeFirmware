@@ -82,6 +82,7 @@ public:
 	void posReachedEnd(ModelStackWithTimelineCounter* modelStack) override;
 	void copyBasicsFrom(Clip const* otherClip) override;
 	bool willCloneOutputForOverdub() override { return overdubsShouldCloneOutput; }
+	void setSampleMarker(uint64_t& marker, uint64_t position);
 	void sampleZoneChanged(ModelStackWithTimelineCounter const* modelStack);
 	int64_t getNumSamplesTilLoop(ModelStackWithTimelineCounter* modelStack);
 	void setPos(ModelStackWithTimelineCounter* modelStack, int32_t newPos, bool useActualPosForParamManagers) override;

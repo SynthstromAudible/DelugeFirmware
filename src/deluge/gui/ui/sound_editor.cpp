@@ -1351,8 +1351,6 @@ void SoundEditor::selectEncoderAction(int8_t offset) {
 		bool hadNoteTails;
 		SynthMode oldMode;
 		OscType oldOscTypes[kNumSources];
-		char modelStackMemory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithSoundFlags* modelStack = getCurrentModelStack(modelStackMemory)->addSoundFlags();
 
 		if (currentSound) {
 			char modelStackMemory[MODEL_STACK_MAX_SIZE];
@@ -2317,6 +2315,7 @@ AudioFileHolder* SoundEditor::getCurrentAudioFileHolder() {
 }
 
 ModelStackWithThreeMainThings* SoundEditor::getCurrentModelStack(void* memory) {
+<<<<<<< HEAD
 	InstrumentClip* clip = getCurrentInstrumentClip();
 	Instrument* instrument = getCurrentInstrument();
 
@@ -2335,12 +2334,27 @@ ModelStackWithThreeMainThings* SoundEditor::getCurrentModelStack(void* memory) {
 			Drum* selectedDrum = ((Kit*)instrument)->selectedDrum;
 			if (selectedDrum) {
 				noteRow = clip->getNoteRowForDrum(selectedDrum, &noteRowIndex);
+=======
+	if (!rootUIIsClipMinderScreen()) {
+		return currentSong->setupModelStackWithSongAsTimelineCounter(memory);
+	}
+
+	auto* modelStack = currentSong->setupModelStackWithCurrentClip(memory);
+	auto* clip = getCurrentClip();
+	if (clip && clip->type == ClipType::INSTRUMENT && clip->output && clip->output->type == OutputType::KIT
+	    && !static_cast<InstrumentClip*>(clip)->affectEntire) {
+		auto* drum = static_cast<Kit*>(clip->output)->selectedDrum;
+		if (drum) {
+			int32_t noteRowIndex;
+			auto* noteRow = static_cast<InstrumentClip*>(clip)->getNoteRowForDrum(drum, &noteRowIndex);
+			if (noteRow) {
+				return modelStack->addNoteRow(noteRowIndex, noteRow)
+				    ->addOtherTwoThings(currentModControllable, currentParamManager);
+>>>>>>> 2158bcf26 (Fix audio clip FX editor crash and playback after trimming (#5392))
 			}
 		}
-
-		return setupModelStackWithThreeMainThingsIncludingNoteRow(memory, currentSong, getCurrentClip(), noteRowIndex,
-		                                                          noteRow, currentModControllable, currentParamManager);
 	}
+	return modelStack->addOtherTwoThingsButNoNoteRow(currentModControllable, currentParamManager);
 }
 
 void SoundEditor::mpeZonesPotentiallyUpdated() {
