@@ -1881,6 +1881,114 @@ private:
 	VaShapeConfig config_;
 };
 
+/// @brief One FM engine case's operators, feedback, unison and levels.
+/// @details Each field picks the kernel paths a block runs through, so each case times a different mix of them: the
+/// NEON sine and FM loops (no feedback), the scalar feedback loops, the scalar modulator chain, and the stereo pan.
+struct FmConfig {
+	uint8_t modulators; ///< How many modulators sound: 0 (plain carriers), 1 (modulator 0) or 2.
+	bool chain;         ///< Modulator 1 modulates modulator 0 rather than the carriers.
+	bool carrier_fb;    ///< The carriers have feedback.
+	bool modulator_fb;  ///< The modulators have feedback.
+	uint8_t unison;     ///< Unison parts, 1 to 8.
+	bool stereo;        ///< The unison parts spread across the stereo field.
+	bool ramp;          ///< Every level changes each block, so the amplitudes ramp rather than hold.
+};
+
+/// @brief Two carriers alone, held: the NEON sine.
+inline constexpr FmConfig kFmCarriers{.modulators = 0,
+                                      .chain = false,
+                                      .carrier_fb = false,
+                                      .modulator_fb = false,
+                                      .unison = 1,
+                                      .stereo = false,
+                                      .ramp = false};
+/// @brief Two carriers alone, ramping: the NEON sine with the ramp's lanes.
+inline constexpr FmConfig kFmCarriersRamp{.modulators = 0,
+                                          .chain = false,
+                                          .carrier_fb = false,
+                                          .modulator_fb = false,
+                                          .unison = 1,
+                                          .stereo = false,
+                                          .ramp = true};
+/// @brief Modulator 0 into two carriers, held: the NEON sine, then the NEON FM.
+inline constexpr FmConfig kFmMod1{.modulators = 1,
+                                  .chain = false,
+                                  .carrier_fb = false,
+                                  .modulator_fb = false,
+                                  .unison = 1,
+                                  .stereo = false,
+                                  .ramp = false};
+/// @brief Both modulators beside each other into two carriers, ramping.
+inline constexpr FmConfig kFmMod2Ramp{.modulators = 2,
+                                      .chain = false,
+                                      .carrier_fb = false,
+                                      .modulator_fb = false,
+                                      .unison = 1,
+                                      .stereo = false,
+                                      .ramp = true};
+/// @brief Modulator 1 into modulator 0 into two carriers, no feedback: modulator 0 takes the scalar FM loop.
+inline constexpr FmConfig kFmModChain{.modulators = 2,
+                                      .chain = true,
+                                      .carrier_fb = false,
+                                      .modulator_fb = false,
+                                      .unison = 1,
+                                      .stereo = false,
+                                      .ramp = false};
+/// @brief Both modulators into two carriers with feedback: the carriers take the scalar feedback loop.
+inline constexpr FmConfig kFmCarrierFb{.modulators = 2,
+                                       .chain = false,
+                                       .carrier_fb = true,
+                                       .modulator_fb = false,
+                                       .unison = 1,
+                                       .stereo = false,
+                                       .ramp = false};
+/// @brief The chain with feedback on every operator: all four operators take the scalar feedback loops.
+inline constexpr FmConfig kFmAllFb{.modulators = 2,
+                                   .chain = true,
+                                   .carrier_fb = true,
+                                   .modulator_fb = true,
+                                   .unison = 1,
+                                   .stereo = false,
+                                   .ramp = false};
+/// @brief Both modulators into two carriers, no feedback, in four unison parts spread in stereo.
+inline constexpr FmConfig kFmUnison4Stereo{.modulators = 2,
+                                           .chain = false,
+                                           .carrier_fb = false,
+                                           .modulator_fb = false,
+                                           .unison = 4,
+                                           .stereo = true,
+                                           .ramp = false};
+/// @brief The chain with feedback on every operator, in four unison parts spread in stereo: the heaviest FM voice.
+inline constexpr FmConfig kFmUnison4AllFbStereo{.modulators = 2,
+                                                .chain = true,
+                                                .carrier_fb = true,
+                                                .modulator_fb = true,
+                                                .unison = 4,
+                                                .stereo = true,
+                                                .ramp = false};
+
+/// @brief An FM voice's block as the voice renders it: `synth::FMEngine::render` over a held note (60) at the case's
+/// operators, feedback and unison, then the modulator levels stored for the next block as the voice stores them.
+/// @details Setup works out the note's phase increments through the engine (as a note-on does, without starting the
+/// sources, which FM does not render) and clears the levels' de-zipper. A ramping case swaps every level between two
+/// values each block, so every block ramps; a held case keeps them, so after the first block every level holds.
+class FmCase {
+public:
+	/// @brief A case of @p config.
+	/// @param config The case's configuration.
+	constexpr explicit FmCase(const FmConfig& config) : config_{config} {}
+
+	/// @brief Sets up the rig's engine, voice and levels for this case, for blocks of @p n samples.
+	/// @param n Block size to set up for, in samples.
+	void setup(std::size_t n);
+	/// @brief Renders one block of the size it was set up for.
+	/// @param n Block size, in samples; the size passed to setup().
+	void block(std::size_t n);
+
+private:
+	FmConfig config_;
+};
+
 /// @brief One FFT case's transform.
 struct FftConfig {
 	bool inverse;      ///< Inverse (bins to samples) rather than forward.
@@ -2757,6 +2865,10 @@ enum class CaseList : uint8_t {
 	/// The calibration loop, a DX7 voice's block through the voice adapter in each engine, then the feedback chain's
 	/// two cases from the chain list, as in the delay list.
 	DX7,
+	/// The calibration loop, the 4-op FM engine's block (`synth::FMEngine::render`) over each mix of its kernel paths:
+	/// plain carriers, modulators beside each other and chained, feedback on the carriers and on every operator, and
+	/// four unison parts in stereo, then the feedback chain's two cases from the chain list, as in the delay list.
+	FM,
 	/// The calibration loop, each home's effect chain runtime beside its sequence written out over the same
 	/// components, then the feedback chain's two cases from the chain list, as in the delay list.
 	FX_CHAINS,
@@ -2845,6 +2957,8 @@ inline constexpr CaseList kBenchCaseList = CaseList::STUTTER;
 inline constexpr CaseList kBenchCaseList = CaseList::REVERB;
 #elif defined(DELUGE_DSP_BENCH_DX7)
 inline constexpr CaseList kBenchCaseList = CaseList::DX7;
+#elif defined(DELUGE_DSP_BENCH_FM)
+inline constexpr CaseList kBenchCaseList = CaseList::FM;
 #elif defined(DELUGE_DSP_BENCH_FX_CHAINS)
 inline constexpr CaseList kBenchCaseList = CaseList::FX_CHAINS;
 #elif defined(DELUGE_DSP_BENCH_FFT_FORWARD)

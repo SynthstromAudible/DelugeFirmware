@@ -171,6 +171,14 @@ DELUGE_DSP_BENCH_CASES=<list>`, run it with `tools/dsp_bench.py --elf IMAGE.elf 
 afterwards `./dbt configure -DDELUGE_DSP_BENCH=OFF -DDELUGE_STREAM_BENCH=OFF`, since the image build leaves the bench
 option cached.
 
+The `fm` list times the q31 4-op FM engine's block (`synth::FMEngine::render`, then the modulator levels stored as the
+voice stores them) over a held note, one case per mix of its kernel paths: `fm_carriers` (the NEON sine, held) and
+`fm_carriers_ramp` (with the amplitude ramp), `fm_mod1` and `fm_mod2_ramp` (modulators into the NEON FM),
+`fm_mod_chain` (modulator 1 into modulator 0, whose loop is scalar), `fm_carrier_fb` and `fm_all_fb` (the scalar
+feedback loops), and `fm_unison4_stereo` and `fm_unison4_all_fb_stereo` (four unison parts panned into stereo),
+beside the calibration loop and the two `delay_feedback_chain` controls. Cycles are per voice-sample, all unison parts
+included.
+
 The `float_filters` list times the float kernels (`fp::OnePole`, `fp::Smoother`, `fp::Svf`) in `Mono`, `Poly` at 2 and
 4 lanes, `Linked` at 2 lanes, and an SVF `Bank` of four bands, beside the calibration loop and the two
 `delay_feedback_chain` controls. On the device each case sets flush-to-zero at setup and keeps it for the run; on the

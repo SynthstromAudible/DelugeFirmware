@@ -452,6 +452,22 @@ const std::vector<std::string_view> kDx7CaseNames{
     "delay_feedback_chain_digital",
 };
 
+/// The FM engine list's names, in order.
+const std::vector<std::string_view> kFmCaseNames{
+    "calibration_loop",
+    "fm_carriers",
+    "fm_carriers_ramp",
+    "fm_mod1",
+    "fm_mod2_ramp",
+    "fm_mod_chain",
+    "fm_carrier_fb",
+    "fm_all_fb",
+    "fm_unison4_stereo",
+    "fm_unison4_all_fb_stereo",
+    "delay_feedback_chain_analog",
+    "delay_feedback_chain_digital",
+};
+
 /// The FFT forward list's names, in order.
 const std::vector<std::string_view> kFftForwardCaseNames{
     "calibration_loop", "fft_fwd_16",   "fft_fwd_32",   "fft_fwd_64",   "fft_fwd_128",  "fft_fwd_256",
@@ -1416,6 +1432,7 @@ describe bench_runner("The DSP benchmark runner", ${
 		                                     std::pair{CaseList::STUTTER, kStutterCaseNames},
 		                                     std::pair{CaseList::REVERB, kReverbCaseNames},
 		                                     std::pair{CaseList::DX7, kDx7CaseNames},
+		                                     std::pair{CaseList::FM, kFmCaseNames},
 		                                     std::pair{CaseList::FX_CHAINS, kFxChainCaseNames},
 		                                     std::pair{CaseList::FFT_FORWARD, kFftForwardCaseNames},
 		                                     std::pair{CaseList::FFT_INVERSE, kFftInverseCaseNames},
@@ -1482,6 +1499,9 @@ describe bench_runner("The DSP benchmark runner", ${
 			for (const Case& c : cases(CaseList::DX7)) {
 				expect(c.lanes).to_equal(std::size_t{1} + (c.name.starts_with("delay_feedback_chain") ? 1 : 0));
 			}
+			for (const Case& c : cases(CaseList::FM)) {
+				expect(c.lanes).to_equal(std::size_t{1} + (c.name.starts_with("delay_feedback_chain") ? 1 : 0));
+			}
 			for (const Case& c : cases(CaseList::VA_SHAPES)) {
 				expect(c.lanes).to_equal(std::size_t{1} + (c.name.starts_with("delay_feedback_chain") ? 1 : 0));
 			}
@@ -1510,6 +1530,7 @@ describe bench_runner("The DSP benchmark runner", ${
 		                                     std::pair{CaseList::STUTTER, kStutterCaseNames},
 		                                     std::pair{CaseList::REVERB, kReverbCaseNames},
 		                                     std::pair{CaseList::DX7, kDx7CaseNames},
+		                                     std::pair{CaseList::FM, kFmCaseNames},
 		                                     std::pair{CaseList::FX_CHAINS, kFxChainCaseNames},
 		                                     std::pair{CaseList::FFT_FORWARD, kFftForwardCaseNames},
 		                                     std::pair{CaseList::FFT_INVERSE, kFftInverseCaseNames},

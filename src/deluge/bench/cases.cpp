@@ -894,6 +894,27 @@ std::span<const Case> dx7_list() {
 	return dx7.cases();
 }
 
+/// @brief The FM engine list.
+std::span<const Case> fm_list() {
+	static const auto fm = [] {
+		CaseArray<12> list;
+		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
+		DELUGE_BENCH_CASE(list, fm_carriers, FmCase{kFmCarriers});
+		DELUGE_BENCH_CASE(list, fm_carriers_ramp, FmCase{kFmCarriersRamp});
+		DELUGE_BENCH_CASE(list, fm_mod1, FmCase{kFmMod1});
+		DELUGE_BENCH_CASE(list, fm_mod2_ramp, FmCase{kFmMod2Ramp});
+		DELUGE_BENCH_CASE(list, fm_mod_chain, FmCase{kFmModChain});
+		DELUGE_BENCH_CASE(list, fm_carrier_fb, FmCase{kFmCarrierFb});
+		DELUGE_BENCH_CASE(list, fm_all_fb, FmCase{kFmAllFb});
+		DELUGE_BENCH_CASE(list, fm_unison4_stereo, FmCase{kFmUnison4Stereo});
+		DELUGE_BENCH_CASE(list, fm_unison4_all_fb_stereo, FmCase{kFmUnison4AllFbStereo});
+		DELUGE_BENCH_CASE(list, delay_feedback_chain_analog, DelayFeedbackChainAnalogCase{});
+		DELUGE_BENCH_CASE(list, delay_feedback_chain_digital, DelayFeedbackChainDigitalCase{});
+		return list;
+	}();
+	return fm.cases();
+}
+
 /// @brief The effect chain list.
 std::span<const Case> fx_chains_list() {
 	static const auto fx_chains = [] {
@@ -1499,6 +1520,9 @@ std::span<const Case> list_cases() {
 	else if constexpr (L == CaseList::DX7) {
 		return dx7_list();
 	}
+	else if constexpr (L == CaseList::FM) {
+		return fm_list();
+	}
 	else if constexpr (L == CaseList::GRANULAR) {
 		return granular_list();
 	}
@@ -1556,6 +1580,8 @@ std::span<const Case> cases(CaseList list) {
 		return list_cases<CaseList::REVERB>();
 	case CaseList::DX7:
 		return list_cases<CaseList::DX7>();
+	case CaseList::FM:
+		return list_cases<CaseList::FM>();
 	case CaseList::FX_CHAINS:
 		return list_cases<CaseList::FX_CHAINS>();
 	case CaseList::FFT_FORWARD:

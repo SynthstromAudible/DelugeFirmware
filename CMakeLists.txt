@@ -311,7 +311,8 @@ option(DELUGE_DSP_BENCH "Run the DSP benchmarks at boot (device builds)" OFF)
 # and blended, as its owners call it), "mod_fx" (each mod FX type as its owners render it through effects::ModFx) or
 # "granular" (the granular kernel with sparse and dense grains, with and without pitch randomness),
 # "stutter" (the stutter recording and playing over a native and a resampled tape), "reverb" (each reverb model as the
-# engine renders it), "dx7" (a DX7 voice's block in each engine, through the voice adapter), "fx_chains" (each home's effect
+# engine renders it), "dx7" (a DX7 voice's block in each engine, through the voice adapter), "fm" (the 4-op FM engine's block over each
+# mix of its kernel paths), "fx_chains" (each home's effect
 # chain runtime beside the same sequence written out over its components), "fft_forward" and "fft_inverse" (the int32
 # real FFT at every size the firmware transforms), "mod_matrix" (today's q31 Patcher on the mod-matrix workload),
 # "va_shapes" (the virtual-analog shapes as a voice renders them, free-running and hard-synced), "pitch_shift" (the
@@ -325,9 +326,9 @@ option(DELUGE_DSP_BENCH "Run the DSP benchmarks at boot (device builds)" OFF)
 # four drums built from them).
 # The device prints about 70 lines over RTT before it drops some, so the cases come in lists that fit.
 set(DELUGE_DSP_BENCH_CASES "kernels" CACHE STRING
-    "The DSP bench's case list: kernels, lanes, chain, delay, filters, compressor, mod_fx, granular, stutter, reverb, dx7, fx_chains, fft_forward, fft_inverse, mod_matrix, va_shapes, pitch_shift, float_filters, float_voice, float_warp, float_wavetable, float_pool, float_pool_warp, physical, macro, layered_drum or analog_drum")
+    "The DSP bench's case list: kernels, lanes, chain, delay, filters, compressor, mod_fx, granular, stutter, reverb, dx7, fm, fx_chains, fft_forward, fft_inverse, mod_matrix, va_shapes, pitch_shift, float_filters, float_voice, float_warp, float_wavetable, float_pool, float_pool_warp, physical, macro, layered_drum or analog_drum")
 set_property(CACHE DELUGE_DSP_BENCH_CASES PROPERTY STRINGS kernels lanes chain delay filters compressor mod_fx granular stutter
-                                                           reverb dx7 fx_chains fft_forward fft_inverse mod_matrix
+                                                           reverb dx7 fm fx_chains fft_forward fft_inverse mod_matrix
                                                            va_shapes pitch_shift float_filters float_voice float_warp float_wavetable float_pool float_pool_warp
                                                            physical macro layered_drum analog_drum)
 
