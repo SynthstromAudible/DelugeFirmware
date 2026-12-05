@@ -82,7 +82,7 @@ Beware of CPU and memory overhead when loading large amounts of samples into kit
 #OFFICIAL #KIT
 
 ```shortcut
-hold(SHIFT), press(KIT), turn(SELECT), hold(SELECT), turn(select) + menu(SLICE), press(SELECT), turn(select), press(SELECT)
+hold(SHIFT) + press(KIT), turn(SELECT), hold(SELECT), turn(SELECT) + menu(SLICE), press(SELECT), turn(SELECT), press(SELECT)
 ```
 
 Scroll to a sample, choose SLICE, then select the number of slices from 2-256.
@@ -115,7 +115,17 @@ hold(AUDITION) + press(NAME)
 hold(GRID) + press(SAVE)
 ```
 
-Hold a grid pad for the row you want to delete, then press Save/Delete.
+Hold a grid pad for the row you want to delete, then press Save/Delete. The kit must have at least two rows.
+
+# Save kit row as synth preset
+
+#COMMUNITY #KIT
+
+```shortcut
+hold(AUDITION) + press(SAVE)
+```
+
+Saves the sound of the auditioned kit row as a synth preset. Only works on rows containing a sound (not MIDI/CV rows).
 
 # MIDI note output in a kit clip
 
@@ -208,3 +218,31 @@ hold(SHIFT) + press(AUDITION)
 ```
 
 The row is selected and the instrument or sample name flashes on the LCD, but no note sounds. You can then modify parameters, change presets, and so on.
+
+# Load synth preset into a kit row
+
+#OFFICIAL #KIT
+
+```shortcut
+hold(AUDITION) + press(SYNTH)
+```
+
+Hold the row's audition pad and press Synth to browse synth presets and load one as that row's sound.
+
+# CV gate output in a kit clip
+
+#OFFICIAL #KIT #CV
+
+```shortcut
+hold(AUDITION) + press(CV)
+```
+
+Turns the row into a gate output row.
+
+# CV gate output in a kit clip: gate channel assign
+
+#OFFICIAL #KIT #CV
+
+```shortcut
+hold(AUDITION) + turn(LOWER_PARAM)
+```

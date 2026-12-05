@@ -33,6 +33,8 @@ Move the play bar to the point where you want to append new live recording to th
 hold(RECORD) + press(LAUNCH)
 ```
 
+Hold Record to see every clip's record arming on its launch pad (flashing = armed). Pressing a clip's launch pad cycles it through: not armed, armed (overdubs record into the same clip), and for audio clips armed with overdubs recorded into a new clip (magenta).
+
 # Start loop record
 
 #OFFICIAL #SESSION
@@ -81,13 +83,17 @@ press(RECORD), press(PLAY), hold(RECORD) + press(GRID)
 press(RECORD), press(PLAY), hold(RECORD) + press(AUDITION)
 ```
 
+Continuous overdubbing starts at the next loop restart (the launch pad flashes green). Press the launch pad once to keep overdubbing without layering, or twice to stop recording.
+
 # Tempo detection for loop pedal recording - start with a blank song
 
 #OFFICIAL #SESSION
 
 ```shortcut
-hold(SHIFT) + press(TAP)
+press(RECORD), press(PLAY)
 ```
+
+In a blank song with the metronome off, start recording a loop; its length sets the tempo. Tempo detection is disabled while the metronome is on (Shift + Tap Tempo toggles the metronome).
 
 # Preset tempo for loop recording
 
