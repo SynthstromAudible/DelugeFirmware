@@ -247,10 +247,15 @@ struct SlotParamAt {
 	return std::nullopt;
 }
 
+/// @brief The most slot params a layer's slot program reaches (and publishes): the slot chain's own cap, apart from
+/// the row's (kMaxDestinations), so a wide row does not widen every slot table.
+inline constexpr std::size_t kMaxSlotDestinations = 64;
+static_assert(kMaxSlotDestinations <= mf::kMaxDestinations, "a slot program is a program");
+
 /// @brief A layer's slot params as mod-matrix destinations, every one layer-scope: slot by slot, each kind's params
-/// at their slot ids, at most kMaxDestinations.
+/// at their slot ids, at most kMaxSlotDestinations.
 struct SlotDestinations {
-	std::array<mf::Destination, mf::kMaxDestinations> dests{};
+	std::array<mf::Destination, kMaxSlotDestinations> dests{};
 	std::size_t count = 0;
 	[[nodiscard]] std::span<const mf::Destination> view() const { return {dests.data(), count}; }
 
@@ -311,7 +316,10 @@ template <class R, class Layer>
 /// @brief Compiles the cables onto @p layer's slot params (and the depth cables onto theirs) over its slots @p chain
 /// into @p out: a second program, evaluated in the layer pass.
 template <class Layer>
-[[nodiscard]] mf::CompileError compile_slots(const Layer& layer, std::span<const SlotParams> chain, mf::Program& out) {
+// Out of line: its destinations stay off the frames of the codec and the state checks, which hold a program of their
+// own.
+[[nodiscard]] [[gnu::noinline]] mf::CompileError compile_slots(const Layer& layer, std::span<const SlotParams> chain,
+                                                               mf::Program& out) {
 	const SlotDestinations d{chain};
 	const SplitCables<Layer> split{layer};
 	// One depth slot, one cable, as within one program: the split must not let a part cable and a slot cable share one
@@ -626,16 +634,21 @@ template <class Layer>
 	return true;
 }
 
+/// @brief Whether @p layer's cables compile for row @p R, its slot program's included. Out of line: the program it
+/// compiles into is kilobytes, kept off its callers' frames (the codec's, the state checks').
+template <class R, class Layer>
+[[nodiscard]] [[gnu::noinline]] bool layer_compiles(const Layer& layer) {
+	mf::Program program;
+	return compile_layer<R>(layer, program) == mf::CompileError::NONE
+	       && compile_slots(layer, program) == mf::CompileError::NONE;
+}
+
 /// @brief Whether every layer of @p state has cables the matrix takes, its slot program's included.
 template <class... Rows, class State>
 [[nodiscard]] bool matrix_takes(const State& state) {
 	bool ok = true;
 	for (std::size_t l = 0; l < state.layer_count && l < state.layers.size(); ++l) {
-		with_layer_row<Rows...>(state.layers[l], [&]<class R> {
-			mf::Program program;
-			ok = ok && compile_layer<R>(state.layers[l], program) == mf::CompileError::NONE;
-			ok = ok && compile_slots(state.layers[l], program) == mf::CompileError::NONE;
-		});
+		with_layer_row<Rows...>(state.layers[l], [&]<class R> { ok = ok && layer_compiles<R>(state.layers[l]); });
 	}
 	return ok;
 }

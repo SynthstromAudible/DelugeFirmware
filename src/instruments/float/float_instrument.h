@@ -368,7 +368,7 @@ private:
 		return best;
 	}
 	struct Published {
-		std::array<plugin::FloatParam, kMaxRowParams + kLayerParamCount + (kMaxLayers * mf::kMaxDestinations)> params{};
+		std::array<plugin::FloatParam, kMaxRowParams + kLayerParamCount + (kMaxLayers * kMaxSlotDestinations)> params{};
 		std::size_t count = 0;
 	};
 	/// The slots each layer's values follow: by position, each slot's id and kind word (the tier that owns the values).
@@ -581,7 +581,7 @@ private:
 			std::size_t published = 0;
 			for (std::size_t k = 0; k < slots.count; ++k) {
 				const std::span<const plugin::FloatParam> params = slots.slots[k].params;
-				for (std::size_t i = 0; i < params.size() && published < mf::kMaxDestinations; ++i) {
+				for (std::size_t i = 0; i < params.size() && published < kMaxSlotDestinations; ++i) {
 					if (const std::optional<uint32_t> index = slot_index(params[i], i)) {
 						plugin::FloatParam param = params[i];
 						param.id = plugin::ParamId{slot_param_id(slots.slots[k].slot, *index)

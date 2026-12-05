@@ -210,9 +210,7 @@ template <class... Rows, class Layer>
 		if (const serialization::Value* cables = v.find("cables"); cables != nullptr) {
 			ok = decode_cables<R>(*cables, layer);
 		}
-		mf::Program program;
-		ok = ok && compile_layer<R>(layer, program) == mf::CompileError::NONE;
-		ok = ok && compile_slots(layer, program) == mf::CompileError::NONE;
+		ok = ok && layer_compiles<R>(layer);
 	});
 	return ok;
 }

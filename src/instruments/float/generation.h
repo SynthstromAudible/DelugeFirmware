@@ -234,7 +234,7 @@ struct LayerRun {
 		float max = 1.f;
 	};
 	mf::Program slot_program{};
-	std::array<SlotTarget, mf::kMaxDestinations> slot_targets{};
+	std::array<SlotTarget, kMaxSlotDestinations> slot_targets{};
 	std::size_t slot_target_count = 0;
 	/// The values last handed each slot, by position and index; NaN until handed (audio tier).
 	LayerValues::SlotValues slot_sent{};
@@ -460,11 +460,16 @@ struct LayerRun {
 					                ? n - parts[0]->entry
 					                : n;
 					        using V = std::remove_cvref_t<decltype(state.mix)>;
-					        std::array<V, mf::kMaxDestinations> modulated{};
+					        // Written for the program's destinations, read for no others: no value-initialisation
+					        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init): part_pass writes what is read
+					        std::array<V, mf::kMaxDestinations> modulated;
 					        part_pass(pass, std::span<const LaneInput, kN>{lanes}, state, samples, context, clock,
 					                  modulated);
 					        // The row's values by id, as V: the layer's, each part destination's modulated
-					        std::array<V, kMaxRowParams> row{};
+					        // Written for the row's params, read for no others
+					        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init): the loop below writes what is
+					        // read
+					        std::array<V, kMaxRowParams> row;
 					        for (std::size_t id = 0; id < R::params().size(); ++id) {
 						        row[id] = V{values.row[l][id]};
 					        }
@@ -804,7 +809,7 @@ struct LayerRun {
 		start_part_lfos(lanes, state, clock, sources);
 		part_envelopes(state, lanes, fresh, n, context, sources,
 		               program.pooled >= 0 && pass.depths[program.pooled_slot] == 1.f);
-		for (std::size_t d = 0; d < mf::kMaxDestinations; ++d) {
+		for (std::size_t d = 0; d < program.num_dests; ++d) {
 			modulated[d] = V{layer_values[d]};
 		}
 		mf::evaluate_lanes<V>(program, mf::ModScope::PART, sources, pass.depths, pass.bases, modulated,

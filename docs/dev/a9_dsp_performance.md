@@ -2162,6 +2162,34 @@ compiler's `vmla` keeps device output equal, bit for bit, to the host's.
 pays; forcing `vmla` everywhere through inline asm would overrule that choice and hide the operation from the
 scheduler, and is not measured.
 
+## Wavetable FM
+
+The Wavetable FM engine row (`docs/superpowers/specs/2026-12-04-wavetable-fm-engine-design.md`) publishes 140 params,
+each a matrix destination, so the float instrument's caps rose: `kMaxRowParams` 32 → 144, `mf::kMaxDestinations`
+64 → 176. A slot chain keeps its own cap, `kMaxSlotDestinations` = 64, and the validation programs (the codec's, the
+state check's) compile out of line in `layer_compiles`: with the wider program held inline, `ClapPlugin::decode`
+reserved 9,204 B and `compile_slots` 9,076 B of stack, past the placement check's 8,192 B. A program is now 5,124 B;
+the warp instrument (`FloatInstrument<TestHost, WarpRow>`, host build) 372,416 B.
+
+The per-block work walks the row's and the program's counts, not the caps: the part pass's destinations, the bank's
+`modulated` and `row` arrays (no longer value-initialised each block) and the evaluator's mod-space array. The
+`float_instrument` list before (77ab29c63) and after, three rounds each, interleaved, 2026-12-04, cycles per
+voice-sample at n = 128 (medians; captures `.superpowers/estate/bench/wfm-caps-{before,after}/`):
+
+| case | before | after | |
+|---|---:|---:|---:|
+| `fp_instrument_warp_1` | 699.80 | 697.81 | −0.28 % |
+| `fp_instrument_warp_4` | 310.96 | 310.71 | −0.08 % |
+| `fp_instrument_direct_4` | 306.70 | 308.21 | +0.49 % |
+| `fp_instrument_direct_4_matrix` | 319.61 | 320.41 | +0.25 % |
+| `fp_instrument_direct_4_envelopes` | 335.01 | 334.77 | −0.07 % |
+| `fp_instrument_direct_4_svf_slot` | 356.25 | 357.50 | +0.35 % |
+| `fp_instrument_direct_4_string_slot` | 442.34 | 443.88 | +0.35 % |
+| `fp_instrument_direct_4_modal_slot` | 602.51 | 602.20 | −0.05 % |
+| control `delay_feedback_chain_digital` | 12.36 | 12.45 | +0.73 % |
+
+At n = 32 the cases moved −0.6 … +1.4 % and the unchanged digital control +1.77 %: placement.
+
 ## Bench placement
 
 The bench's case state (`case_set()`, every list's cases in one object, about 55 KB) lives in SDRAM since 2026-11-10:
