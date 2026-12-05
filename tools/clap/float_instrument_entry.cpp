@@ -34,7 +34,6 @@
 #include <clap/version.h>
 
 #include <cstring>
-#include <optional>
 
 namespace {
 
@@ -53,7 +52,8 @@ const clap_plugin_descriptor_t kDescriptor{.clap_version = CLAP_VERSION,
                                            .manual_url = "",
                                            .support_url = "",
                                            .version = "0.1.0",
-                                           .description = "The Deluge's float instrument: the warp engine.",
+                                           .description =
+                                               "The Deluge's float instrument: the warp and Wavetable FM engines.",
                                            .features = kFeatures};
 
 /// The module's tables: a worker thread, the disk (relative paths from DiskFiles::default_root()) and the heap, under
@@ -72,9 +72,9 @@ struct Tables {
 	Tables& operator=(Tables&&) = delete;
 };
 
-/// The module's one Tables, while it is loaded.
-std::optional<Tables>& tables() {
-	static std::optional<Tables> t;
+/// The module's one Tables, from its first init to its last deinit (CLAP lets a host and a wrapper each call them).
+deluge::plugin::resources::SharedOnce<Tables>& tables() {
+	static deluge::plugin::resources::SharedOnce<Tables> t;
 	return t;
 }
 
@@ -99,15 +99,10 @@ CLAP_EXPORT const clap_plugin_entry_t clap_entry{
     .clap_version = CLAP_VERSION,
     .init =
         [](const char* /*path*/) {
-	        tables().emplace();
-	        deluge::plugin::clap::resource_fallback() = &tables()->provider;
+	        deluge::plugin::clap::resource_fallback() = &tables().acquire()->provider;
 	        return true;
         },
-    .deinit =
-        [] {
-	        deluge::plugin::clap::resource_fallback() = nullptr;
-	        tables().reset();
-        },
+    .deinit = [] { tables().release([] { deluge::plugin::clap::resource_fallback() = nullptr; }); },
     .get_factory = [](const char* id) -> const void* {
 	    return std::strcmp(id, CLAP_PLUGIN_FACTORY_ID) == 0 ? &kFactory : nullptr;
     },

@@ -71,6 +71,36 @@ private:
 	std::filesystem::path root_;
 };
 
+/// @brief A module's one shared @p T, reference-counted across a CLAP entry's init and deinit: a host and a wrapper
+/// may each call them, so the first init makes it and only the last deinit destroys it.
+template <class T>
+class SharedOnce {
+public:
+	/// @return The one T, made on the first call.
+	[[nodiscard]] T* acquire() {
+		const std::scoped_lock lock{mutex_};
+		if (users_++ == 0) {
+			value_.emplace();
+		}
+		return &*value_;
+	}
+	/// @brief Drops one user; the last runs @p before_destroy, then destroys the T. An unmatched call does nothing.
+	template <class F>
+	void release(F before_destroy) {
+		const std::scoped_lock lock{mutex_};
+		if (users_ == 0 || --users_ != 0) {
+			return;
+		}
+		before_destroy();
+		value_.reset();
+	}
+
+private:
+	std::mutex mutex_;
+	std::size_t users_ = 0;
+	std::optional<T> value_;
+};
+
 /// @brief The C++ heap.
 class HeapMemory final : public Memory {
 public:

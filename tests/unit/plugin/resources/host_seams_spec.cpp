@@ -88,6 +88,34 @@ describe host_seams("the desktop's resource seams", ${
 		fs::remove_all(root);
 	});
 
+	it("makes a module's shared object once however often it is acquired, and frees it on the last release", _ {
+		struct Counted {
+			Counted() { ++made(); }
+			~Counted() { ++gone(); }
+			Counted(const Counted&) = delete;
+			Counted& operator=(const Counted&) = delete;
+			Counted(Counted&&) = delete;
+			Counted& operator=(Counted&&) = delete;
+			static int& made() { static int n = 0; return n; }
+			static int& gone() { static int n = 0; return n; }
+		};
+		res::SharedOnce<Counted> shared;
+		Counted* a = shared.acquire();
+		Counted* b = shared.acquire(); // a wrapper and its host both init
+		expect(a).to_equal(b);
+		expect(Counted::made()).to_equal(1);
+		int lasts = 0;
+		shared.release([&] { ++lasts; });
+		expect(Counted::gone()).to_equal(0); // the other user still has it
+		expect(lasts).to_equal(0);
+		shared.release([&] { ++lasts; });
+		expect(Counted::gone()).to_equal(1);
+		expect(lasts).to_equal(1);
+		shared.release([&] { ++lasts; }); // an unmatched deinit: ignored
+		expect(Counted::gone()).to_equal(1);
+		expect(lasts).to_equal(1);
+	});
+
 	it("allocates aligned from the heap", _ {
 		res::HeapMemory memory;
 		void* p = memory.allocate(1000, 64);
