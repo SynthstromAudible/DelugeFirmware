@@ -160,12 +160,14 @@ struct WfmStage {
 		std::array<V, kWfmOps> level{};                 ///< Each operator's last level signal (read · envelope).
 		std::array<V, kWfmOps> before{};                ///< The one before it.
 		std::array<dsp::fp::EnvBank<V>, kWfmOps> env{}; ///< Each operator's envelope.
-		V started{};                                    ///< 1 once its envelopes are gated on.
-		V release{};                                    ///< 1 + the next block's sample to release on; 0 for none.
-		dsp::fp::warp::DecimatorStateT<V> decimator{};  ///< The 2× → 1× filter.
+		std::array<V, kWfmOps> started{};               ///< Each operator's: 1 once its envelope is gated on.
+		V released{}; ///< 1 once the part is released: an operator not yet started stays at rest.
+		V release{};  ///< 1 + the next block's sample to release on; 0 for none.
+		dsp::fp::warp::DecimatorStateT<V> decimator{}; ///< The 2× → 1× filter.
 		// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name set_lane requires.
-		static constexpr auto fields = std::tuple{&StateT::phase,   &StateT::level,   &StateT::before,   &StateT::env,
-		                                          &StateT::started, &StateT::release, &StateT::decimator};
+		static constexpr auto fields =
+		    std::tuple{&StateT::phase,   &StateT::level,    &StateT::before,  &StateT::env,
+		               &StateT::started, &StateT::released, &StateT::release, &StateT::decimator};
 	};
 
 	/// @brief Each operator's envelope over a block: its level at the block's first render sample and its step a
@@ -179,7 +181,8 @@ struct WfmStage {
 	[[nodiscard]] static CoefficientsT<dsp::f32> coefficients(const Shared& /*shared*/, const NoteOn& /*on*/) {
 		return {};
 	}
-	/// @brief At rest; its envelopes are gated on by its first block, which carries their programs.
+	/// @brief At rest; each operator's envelope is gated on by the first block it runs in (which carries its program),
+	/// so an operator switched on during a held note starts then, and one switched on after the release stays at rest.
 	[[nodiscard]] static StateT<dsp::f32> start(const Shared& /*shared*/, const NoteOn& /*on*/) { return {}; }
 	/// @brief Every operator's envelope gated off on sample @p at of the next block (0: its first).
 	static void release(const Shared& /*shared*/, const CoefficientsT<dsp::f32>& /*coefficients*/,
@@ -242,14 +245,12 @@ struct WfmStage {
 		constexpr std::size_t kN = dsp::fp::kLanesOf<V>;
 		const auto total = static_cast<dsp::f32>(n * std::to_underlying(shared.rate));
 		std::array<int32_t, kN> release_at{};
-		std::array<bool, kN> fresh{};
+		std::array<bool, kN> released{};
 		for (std::size_t l = 0; l < kN; ++l) {
 			const dsp::f32 r = dsp::fp::lane_of(state.release, l);
 			release_at[l] = r > 0.f ? static_cast<int32_t>(r - 1.f) : -1;
-			fresh[l] = dsp::fp::lane_of(state.started, l) == 0.f;
+			released[l] = dsp::fp::lane_of(state.released, l) > 0.f;
 		}
-		state.release = V{0.f};
-		state.started = V{1.f};
 		Glide<V> g;
 		for (std::size_t k = 0; k < kWfmOps; ++k) {
 			if (!shared.topology.active[k]) {
@@ -261,14 +262,21 @@ struct WfmStage {
 				programs[l] =
 				    dsp::fp::adsr(dsp::fp::lane_of(o.attack, l), dsp::fp::lane_of(o.decay, l),
 				                  dsp::fp::lane_of(o.sustain, l), dsp::fp::lane_of(o.release, l), dsp::fp::Curves{});
-				if (fresh[l]) {
+				if (dsp::fp::lane_of(state.started[k], l) == 0.f && !released[l]) {
 					dsp::fp::env_start(programs[l], state.env[k], l);
 				}
 			}
+			state.started[k] = V{1.f};
 			g.from[k] = state.env[k].level;
 			dsp::fp::env_advance<V>(programs, state.env[k], n, release_at);
 			g.step[k] = (state.env[k].level - g.from[k]) * V{1.f / total};
 		}
+		for (std::size_t l = 0; l < kN; ++l) {
+			if (release_at[l] >= 0) {
+				dsp::fp::put_lane(state.released, l, 1.f);
+			}
+		}
+		state.release = V{0.f};
 		return g;
 	}
 

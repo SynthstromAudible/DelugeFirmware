@@ -350,6 +350,35 @@ describe wfm_voice_spec_body("Wavetable FM stage", ${
 		expect(peak).to_equal(0.f);
 	});
 
+	it("gates on an operator switched on during a held note, and leaves one switched on after release at rest", _ {
+		const auto switched_on = [](bool released) {
+			const WfmSound before = sound_of({0, 1}, {}, {{1, 0}}, {});
+			const WfmSound after = sound_of({0, 1, 2}, {}, {{1, 0}, {2, 1}}, {});
+			std::array<Part, 4> parts{part_for(0), part_for(1), part_for(2), part_for(3)};
+			const WfmStage::Shared s0 = wfm_shared_for(before);
+			const WfmStage::Shared s1 = wfm_shared_for(after);
+			const auto b0 = WfmStage::block<Pack<f32, 4>>(s0, controls_of<Pack<f32, 4>>(parts));
+			const auto b1 = WfmStage::block<Pack<f32, 4>>(s1, controls_of<Pack<f32, 4>>(parts));
+			WfmStage::StateT<Pack<f32, 4>> state{};
+			std::vector<Pack<f32, 4>> io(kBlock);
+			for (int b = 0; b < 2; ++b) {
+				WfmStage::render_block<Pack<f32, 4>>(s0, {}, b0, state, std::span<Pack<f32, 4>>{io});
+			}
+			if (released) {
+				for (std::size_t l = 0; l < 4; ++l) {
+					WfmStage::StateT<f32> one = deluge::dsp::get_lane<WfmStage::StateT<f32>>(state, l);
+					WfmStage::release(s0, {}, one, 0);
+					deluge::dsp::set_lane(state, l, one);
+				}
+				WfmStage::render_block<Pack<f32, 4>>(s0, {}, b0, state, std::span<Pack<f32, 4>>{io});
+			}
+			WfmStage::render_block<Pack<f32, 4>>(s1, {}, b1, state, std::span<Pack<f32, 4>>{io});
+			return state.env[2].level.get(0);
+		};
+		expect(switched_on(false)).to_be_greater_than(0.f);
+		expect(switched_on(true)).to_equal(0.f);
+	});
+
 	it("releases every operator's envelope on release", _ {
 		const WfmSound s = sound_of({0, 1}, {}, {{1, 0}}, {});
 		std::array<Part, 4> parts{part_for(0), part_for(1), part_for(2), part_for(3)};
