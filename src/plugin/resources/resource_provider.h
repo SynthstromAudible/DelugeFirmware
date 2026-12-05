@@ -36,15 +36,19 @@ namespace deluge::plugin::resources {
 
 /// @brief Leases on float wavetables. One entry per (kind, path), reference-counted by its leases: the first request
 /// queues its build on the job runner, and its view is published once the build is complete; the last release frees
-/// it (once any build of it has finished). A built-in's path carries its read rate (`builtin:<name>@<rate>`); the
-/// rate keys only a built-in that depends on it (Vowels), so the others build once whatever the rate.
+/// a file's (once any build of it has finished), so an edited file is read again, while a built built-in stays until
+/// the provider goes, so a host's reactivation (an offline bounce, a new buffer size) finds it ready. A built-in's
+/// path carries its read rate (`builtin:<name>@<rate>`); the rate keys only a built-in that depends on it (Vowels), so
+/// the others build once whatever the rate.
 /// @details request and release run on the main thread; view on any thread: a handle names one of kMaxLeases slots,
 /// read by acquire loads. Handles count up and are never reused while a lease could name them. The seams must
 /// outlive the provider, and the runner's queued jobs too (a job holds its entry and the seams, not the provider).
 class ResourceProvider final : public ResourceService {
 public:
-	/// @brief The leases held at once.
-	static constexpr std::size_t kMaxLeases = 1024;
+	/// @brief The leases held at once, across every instance sharing the provider: a request past it gets kNoResource
+	/// (its oscillator silent). A Wavetable FM instance holds at most 72 (4 layers × 6 tables × 3 live generations), so
+	/// this is over a hundred of them.
+	static constexpr std::size_t kMaxLeases = 8192;
 
 	ResourceProvider(JobRunner& runner, FileSource& files, Memory& memory);
 	~ResourceProvider() override;

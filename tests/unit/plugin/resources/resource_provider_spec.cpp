@@ -8,6 +8,7 @@
 
 #include <cppspec.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <functional>
@@ -43,7 +44,11 @@ struct QueueRunner final : res::JobRunner {
 /// Files from a map.
 struct MapFiles final : res::FileSource {
 	std::map<std::string, Samples> files;
+	std::function<void()> on_read; ///< Runs inside the build, as it reads: a release landing mid-build.
 	[[nodiscard]] std::optional<Samples> read(std::string_view path) override {
+		if (on_read) {
+			on_read();
+		}
 		const auto found = files.find(std::string{path});
 		if (found == files.end()) {
 			return std::nullopt;
@@ -109,10 +114,21 @@ describe resource_provider("the shared resource provider", ${
 		expect(v->samples).not_().to_be_null();
 	});
 
-	it("builds a shared path once and keeps it for the remaining lease", _ {
+	it("builds a built-in once whatever the rate, for every lease on it", _ {
 		Rig rig;
 		const ResourceHandle a = rig.provider.request(ResourceKind::FLOAT_WAVETABLE, "builtin:harmonic-scan@44100");
 		const ResourceHandle b = rig.provider.request(ResourceKind::FLOAT_WAVETABLE, "builtin:harmonic-scan@88200");
+		expect(rig.runner.jobs.size()).to_equal(std::size_t{1});
+		rig.runner.run_all();
+		expect(view_of(rig, a)).not_().to_be_null();
+		expect(view_of(rig, a)).to_equal(view_of(rig, b));
+	});
+
+	it("builds a shared path once and keeps it for the remaining lease", _ {
+		Rig rig;
+		rig.files.files["WT/A.wav"] = cycles_of(2);
+		const ResourceHandle a = rig.provider.request(ResourceKind::FLOAT_WAVETABLE, "WT/A.wav");
+		const ResourceHandle b = rig.provider.request(ResourceKind::FLOAT_WAVETABLE, "WT/A.wav");
 		expect(a).not_().to_equal(b);
 		expect(rig.runner.jobs.size()).to_equal(std::size_t{1});
 		rig.runner.run_all();
@@ -144,6 +160,46 @@ describe resource_provider("the shared resource provider", ${
 		rig.runner.run_all();
 		expect(view_of(rig, flat)->frames).to_equal(wt::frames_for(wt::Kind::PLAIN, 4));
 		expect(view_of(rig, rotating)->frames).to_equal(wt::frames_for(wt::Kind::ROTATING, 4));
+	});
+
+	it("keeps a built built-in after its last lease, so the next request has it at once", _ {
+		Rig rig;
+		const ResourceHandle a = rig.provider.request(ResourceKind::FLOAT_WAVETABLE, "builtin:sine-saw@44100");
+		rig.runner.run_all();
+		const void* built = rig.provider.view(a);
+		rig.provider.release(a); // a deactivate: every lease goes
+		expect(rig.memory.live).to_be_greater_than(0);
+		const ResourceHandle b = rig.provider.request(ResourceKind::FLOAT_WAVETABLE, "builtin:sine-saw@44100");
+		expect(rig.runner.jobs.size()).to_equal(std::size_t{0});
+		expect(rig.provider.view(b)).to_equal(built);
+	});
+
+	it("frees a table whose last lease goes while its build is running", _ {
+		Rig rig;
+		rig.files.files["WT/A.wav"] = cycles_of(2);
+		const ResourceHandle h = rig.provider.request(ResourceKind::FLOAT_WAVETABLE, "WT/A.wav");
+		rig.files.on_read = [&] { rig.provider.release(h); };
+		rig.runner.run_all();
+		expect(view_of(rig, h)).to_be_null();
+		expect(rig.memory.live).to_equal(0);
+		const ResourceHandle again = rig.provider.request(ResourceKind::FLOAT_WAVETABLE, "WT/A.wav");
+		expect(rig.runner.jobs.size()).to_equal(std::size_t{1}); // the orphan is not shared
+		rig.files.on_read = nullptr;
+		rig.runner.run_all();
+		expect(view_of(rig, again)).not_().to_be_null();
+	});
+
+	it("holds kMaxLeases leases at once, and refuses one more", _ {
+		Rig rig;
+		std::vector<ResourceHandle> held;
+		for (std::size_t i = 0; i < res::ResourceProvider::kMaxLeases; ++i) {
+			held.push_back(rig.provider.request(ResourceKind::FLOAT_WAVETABLE, "builtin:drawbars@44100"));
+		}
+		expect(res::ResourceProvider::kMaxLeases).to_be_greater_than(std::size_t{4095});
+		expect(std::ranges::count(held, kNoResource)).to_equal(0);
+		expect(rig.provider.request(ResourceKind::FLOAT_WAVETABLE, "builtin:drawbars@44100")).to_equal(kNoResource);
+		rig.provider.release(held[7]);
+		expect(rig.provider.request(ResourceKind::FLOAT_WAVETABLE, "builtin:drawbars@44100")).not_().to_equal(kNoResource);
 	});
 
 	it("frees a table whose last lease went while it built", _ {

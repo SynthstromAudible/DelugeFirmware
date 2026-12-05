@@ -50,6 +50,7 @@ struct ResourceProvider::Entry {
 	uint32_t leases = 0;                ///< Main thread.
 	std::atomic<bool> abandoned{false}; ///< Set when the last lease goes: a build not yet run skips.
 	std::atomic<bool> failed{false};    ///< Set when its build published nothing: the next request builds afresh.
+	bool builtin = false;               ///< A built-in: kept, once built, after its last lease.
 	std::atomic<const wt::View*> published{nullptr}; ///< &table once built.
 	wt::View table{};
 	void* samples = nullptr; ///< The table's samples, from memory.
@@ -241,6 +242,7 @@ ResourceHandle ResourceProvider::request(ResourceKind kind, std::string_view pat
 	}
 	if (!entry) {
 		entry = std::make_shared<Entry>(memory_);
+		entry->builtin = wt::parse_builtin(path).has_value();
 		entry->key = std::move(key);
 		runner_.run([e = entry, kind, p = std::string{path}, &files = files_, &memory = memory_] {
 			build(*e, kind, p, files, memory);
@@ -269,6 +271,9 @@ void ResourceProvider::release(ResourceHandle handle) {
 	const std::shared_ptr<Entry> entry = std::move(owners_[slot]);
 	owners_[slot].reset();
 	if (--entry->leases == 0) {
+		if (entry->builtin && entry->published.load(std::memory_order_acquire) != nullptr) {
+			return; // kept for the next request: entries_ holds it
+		}
 		entry->abandoned.store(true, std::memory_order_release);
 		// Only if the key still names this entry: a failed one may have been replaced
 		if (const auto found = entries_.find(entry->key); found != entries_.end() && found->second == entry) {
