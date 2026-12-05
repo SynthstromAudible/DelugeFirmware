@@ -38,6 +38,7 @@ namespace deluge::instruments::fp {
 inline constexpr std::size_t kMaxLayers = 4;      ///< Layers in one instrument.
 inline constexpr std::size_t kMaxPolyphony = 16;  ///< Voices in one layer.
 inline constexpr std::size_t kMaxRowParams = 144; ///< Params one engine row may publish.
+inline constexpr std::size_t kMaxRowTables = 6;   ///< Tables one layer's row may read (a Wavetable FM row's six).
 inline constexpr std::size_t kPathLength = 64;    ///< A resource path's longest form, with its terminator.
 inline constexpr uint32_t kLayerShift = 16;       ///< A layer's params are its row's ids plus layer << kLayerShift.
 inline constexpr uint32_t kLevelParam = 0x100;    ///< A layer's level, 0 to 1 (plus layer << kLayerShift).
@@ -119,8 +120,8 @@ struct State {
 		std::variant<typename Rows::Sound...> engine{}; ///< Which row plays the layer, and its sound.
 		KeyRange keys{};
 		VelocityRange velocities{};
-		uint8_t polyphony = 8;            ///< Voices, 1 to kMaxPolyphony.
-		std::array<Path, 2> wavetables{}; ///< Each oscillator's table, where its row reads one.
+		uint8_t polyphony = 8;                        ///< Voices, 1 to kMaxPolyphony.
+		std::array<Path, kMaxRowTables> wavetables{}; ///< Each oscillator's table, where its row reads one.
 		/// Its mod matrix's cables, the first cable_count: velocity and ENV 1 onto the parts' gain, for a new layer.
 		std::array<synth::matrix_float::Cable, synth::matrix_float::kMaxCables> cables{kVelocityCable, kEnvelopeCable};
 		uint8_t cable_count = 2;

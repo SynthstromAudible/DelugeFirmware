@@ -202,8 +202,12 @@ struct LayerRun {
 	bool inherited = false; ///< The pool came from the generation this one was built from (its `source`).
 	bool dirty = false;     ///< A param its Shared holds changed.
 	/// The generation's leases on each oscillator's table, and the views last read through them (audio tier).
-	std::array<plugin::ResourceHandle, 2> leases{plugin::kNoResource, plugin::kNoResource};
-	std::array<const void*, 2> views{};
+	std::array<plugin::ResourceHandle, kMaxRowTables> leases = [] {
+		std::array<plugin::ResourceHandle, kMaxRowTables> none{};
+		none.fill(plugin::kNoResource);
+		return none;
+	}();
+	std::array<const void*, kMaxRowTables> views{};
 	/// The layer's mod matrix: its program (built with the generation), its LFOs' and envelopes' kinds, and its
 	/// destinations' places: the row's params first (row_count of them), then level, pan, the four LFO rates, the
 	/// parts' gain (row_count + 6) and the envelopes' params (row_count + 7 + 5·envelope + stage).
