@@ -19,6 +19,7 @@
 
 #include "definitions_cxx.hpp"
 #include "model/action/action.h"
+#include "model/action/step_owner.h"
 #include "project/topology/ids.h"
 #include <cstddef>
 #include <cstdint>
@@ -41,6 +42,12 @@ public:
 	/// @param from_menu An Edit a menu makes: its step opens with the menu up, which a legacy menu edit's does not.
 	Action* getNewAction(ActionType newActionType, ActionAddition addToExistingIfPossible = ActionAddition::NOT_ALLOWED,
 	                     bool from_menu = false);
+	/// @brief [interaction] The step @p owner records into: its own, when every newer step is one may_record_behind()
+	///        allows past (a later pass's RECORD step); else a new step of @p type for it at the front. The step found
+	///        ends the redo history as any change does, and takes the view now as its after-state only when newest.
+	///        No screen gate and no view join apply.
+	/// @return The step, or null as getNewAction() gives it (no song, the arrangement records, no room).
+	Action* step_for(ActionType type, const StepOwner& owner);
 	void recordUnautomatedParamChange(ModelStackWithAutoParam const* modelStack,
 	                                  ActionType actionType = ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE);
 	void recordTempoChange(uint64_t timePerBigBefore, uint64_t timePerBigAfter);
@@ -72,7 +79,8 @@ public:
 	[[nodiscard]] std::size_t undo_memory_bytes() const noexcept;
 
 	/// @brief [interaction] While both lists together hold more than the budget, drops the oldest undo step, never the
-	///        newest (it may be open); then, if they still do, the whole redo list. Called where a step closes: when
+	///        newest (it may be open) nor the current pass's (its take may still record into it); then, if they still
+	///        do, the whole redo list. Called where a step closes: when
 	///        getNewAction() opens the next one, and on closeAction(). It walks every record, so not per record.
 	void enforce_budget();
 
@@ -89,8 +97,8 @@ public:
 	void redo();
 	bool allowedToDoReversion();
 	void notifyClipRecordingAborted(Clip* clip);
-	/// @brief [interaction] Deletes the newest step when it is a RECORD step holding only @p clip's recording start:
-	///        its take was aborted, so the step has nothing to undo.
+	/// @brief [interaction] Deletes the RECORD step holding only @p clip's recording start, its take aborted, so the
+	///        step has nothing to undo: the newest, or one behind it among steps opened for an owner.
 	void drop_step_of_start_only(deluge::project::ClipId clip);
 
 	Action* firstAction[2]{};
@@ -105,6 +113,12 @@ private:
 	uint32_t revertGeneration_ = 0;
 	void revertAction(Action* action, bool updateVisually, bool doNavigation, TimeType time);
 	void deleteLastActionIfEmpty();
+	/// @brief Opens a step of @p type at the front of the undo list, with the song's view state before it.
+	/// @param keep_newest_open Leave the step it goes in front of open (the caller closes it or not); else close it.
+	/// @return The step, or null when there is no room for it.
+	Action* open_step(ActionType type, bool keep_newest_open);
+	/// @brief Unlinks and frees the undo step @p link points at.
+	void delete_step(Action** link);
 	void deleteLastAction();
 
 	std::size_t budget_bytes_{kUndoBudgetBytes}; ///< What enforce_budget() keeps to.

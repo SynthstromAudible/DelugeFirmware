@@ -22,6 +22,7 @@
 
 #include "definitions_cxx.hpp"
 #include "model/action/clip_view_state.h"
+#include "model/action/step_owner.h"
 #include "model/consequence/consequence.h"
 #include "model/scale/note_set.h"
 #include "modulation/action/action_type.h" // ActionType (re-exported here so existing users are unaffected)
@@ -108,6 +109,10 @@ public:
 
 	/// The clip current when the step opened, by id: none when no clip was (a song not yet in a clip view).
 	std::optional<deluge::project::ClipId> current_clip;
+
+	/// What the step belongs to, when it was opened for an owner (ActionLogger::step_for()): none for a step opened by
+	/// type alone.
+	std::optional<StepOwner> owner;
 
 	Action* nextAction;
 	Consequence* firstConsequence;

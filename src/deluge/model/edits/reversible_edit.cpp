@@ -134,13 +134,14 @@ Error apply(Context& ctx, ReversibleEdit& edit, StepOpening opening, Action** st
 	deluge::modulation::LaneOperation operation;
 	deluge::modulation::commitRecording(ctx.song); // first: committing a take's values can open a step of its own
 	const Action* const newest = actionLogger.firstAction[BEFORE];
-	if (opening.join_same_scope_only && newest != nullptr && newest->type == opening.type) {
+	if (!opening.owner && opening.join_same_scope_only && newest != nullptr && newest->type == opening.type) {
 		const std::optional<MergeKey> key = edit.merge_key();
 		if (!key || merge_target(*newest, *key, edit.merge_scope()) == nullptr) {
 			actionLogger.closeAction(opening.type); // another row's or clip's run: a step of its own
 		}
 	}
-	Action* const opened = actionLogger.getNewAction(opening.type, opening.addition, opening.from_menu);
+	Action* const opened = opening.owner ? actionLogger.step_for(opening.type, *opening.owner)
+	                                     : actionLogger.getNewAction(opening.type, opening.addition, opening.from_menu);
 	if (opened == nullptr && opening.require_step) {
 		if (step != nullptr) {
 			*step = nullptr;
@@ -149,7 +150,7 @@ Error apply(Context& ctx, ReversibleEdit& edit, StepOpening opening, Action** st
 	}
 	bool cancelled = false;
 	const Error error = apply_and_record(ctx, edit, opened, true, &cancelled);
-	if (error != Error::NONE && opened != nullptr && opened != newest) {
+	if (error != Error::NONE && opened != nullptr && opened != newest && opened == actionLogger.firstAction[BEFORE]) {
 		actionLogger.drop_newest_step_if_empty(); // the step opened for an edit that changed nothing
 	}
 	if (error == Error::NONE && opened == nullptr && opening.break_history_without_step) {

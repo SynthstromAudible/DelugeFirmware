@@ -1,0 +1,182 @@
+// An undo step found by its owner: a recording pass records into its own step while every newer step is a later
+// pass's RECORD step; past another gesture's step, once undone, or once wiped, it opens a new step at the front.
+
+#include "gui/ui/ui.h"
+#include "gui/views/session_root.h"
+#include "model/action/action.h"
+#include "model/action/action_logger.h"
+#include "model/action/step_owner.h"
+#include "model/clip/instrument_clip.h"
+#include "model/consequence/consequence.h"
+#include "model/consequence/consequence_clip_begin_linear_record.h"
+#include "model/song/song.h"
+#include "playback/recording_pass.h"
+
+#include "support/song_fixture.h"
+
+#include "cppspec.hpp"
+
+#include "support/spec_main.h"
+
+#include <cstddef>
+#include <cstdint>
+
+using namespace deluge::ui::scenes;
+using deluge::playback::RecordingPass;
+
+namespace {
+
+/// A clean history with a view the root UI, the pass a fresh one.
+void fresh() {
+	changeRootUI(&sessionView);
+	actionLogger.deleteAllLogs();
+	actionLogger.reset_budget_for_test();
+	deluge::playback::begin_pass();
+}
+
+/// The number of undo steps.
+std::size_t undo_steps() {
+	std::size_t steps = 0;
+	for (const Action* step = actionLogger.firstAction[BEFORE]; step != nullptr; step = step->nextAction) {
+		steps++;
+	}
+	return steps;
+}
+
+/// Gives @p step a record, so no rule takes it for an empty step.
+void fill(Action* step, const Clip& clip) {
+	if (step != nullptr) {
+		step->add_consequence(make_consequence<ConsequenceClipBeginLinearRecord>(deluge::project::ClipId{clip.id()}));
+	}
+}
+
+/// The step @p pass records into.
+Action* step_of(RecordingPass pass) {
+	return actionLogger.step_for(ActionType::RECORD, StepOwner{pass});
+}
+
+} // namespace
+
+// clang-format off
+describe step_owner("an undo step found by its owner", ${
+	it("finds a pass's step past a later pass's RECORD step", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		fresh();
+		const RecordingPass first = deluge::playback::current_pass();
+		Action* const first_step = step_of(first);
+		fill(first_step, *f.clip);
+		deluge::playback::begin_pass();
+		Action* const later_step = step_of(deluge::playback::current_pass());
+		fill(later_step, *f.clip);
+		expect(later_step).not_().to_equal(first_step);
+		expect(step_of(first)).to_equal(first_step);
+		expect(actionLogger.firstAction[BEFORE]).to_equal(later_step);
+		expect(undo_steps()).to_equal(std::size_t{2});
+		fresh();
+	});
+
+	it("opens a new step at the front past another gesture's step", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		fresh();
+		const RecordingPass pass = deluge::playback::current_pass();
+		Action* const take_step = step_of(pass);
+		fill(take_step, *f.clip);
+		Action* const gesture = actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::NOT_ALLOWED);
+		fill(gesture, *f.clip);
+		Action* const again = step_of(pass);
+		expect(again).not_().to_equal(take_step);
+		expect(again).not_().to_equal(gesture);
+		expect(actionLogger.firstAction[BEFORE]).to_equal(again);
+		expect(undo_steps()).to_equal(std::size_t{3});
+		fresh();
+	});
+
+	it("opens a new step past another gesture's step, though its own is open behind a later pass's", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		fresh();
+		const RecordingPass first = deluge::playback::current_pass();
+		Action* const first_step = step_of(first);
+		fill(first_step, *f.clip);
+		deluge::playback::begin_pass();
+		fill(step_of(deluge::playback::current_pass()), *f.clip);
+		fill(actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::NOT_ALLOWED), *f.clip);
+		Action* const again = step_of(first);
+		expect(again).not_().to_equal(first_step);
+		expect(actionLogger.firstAction[BEFORE]).to_equal(again);
+		expect(undo_steps()).to_equal(std::size_t{4});
+		fresh();
+	});
+
+	it("opens a new step once its step is undone", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		fresh();
+		const RecordingPass pass = deluge::playback::current_pass();
+		fill(step_of(pass), *f.clip);
+		expect(actionLogger.revert(BEFORE, false, false)).to_equal(true);
+		Action* const again = step_of(pass);
+		expect(again).not_().to_be_null();
+		expect(again->firstConsequence).to_be_null();
+		expect(actionLogger.firstAction[AFTER]).to_be_null();
+		expect(undo_steps()).to_equal(std::size_t{1});
+		fresh();
+	});
+
+	it("opens a new step once the history is wiped", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		fresh();
+		const RecordingPass pass = deluge::playback::current_pass();
+		fill(step_of(pass), *f.clip);
+		actionLogger.deleteAllLogs();
+		Action* const again = step_of(pass);
+		expect(again).not_().to_be_null();
+		expect(again->firstConsequence).to_be_null();
+		expect(undo_steps()).to_equal(std::size_t{1});
+		fresh();
+	});
+
+	it("leaves a step that is not the newest its after-state", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		fresh();
+		const RecordingPass first = deluge::playback::current_pass();
+		Action* const first_step = step_of(first);
+		fill(first_step, *f.clip);
+		const int32_t scroll_after = first_step->xScrollClip[AFTER];
+		deluge::playback::begin_pass();
+		fill(step_of(deluge::playback::current_pass()), *f.clip);
+		f.song->persistentView.xScroll[NAVIGATION_CLIP] = scroll_after + 96;
+		expect(step_of(first)).to_equal(first_step);
+		expect(first_step->xScrollClip[AFTER]).to_equal(scroll_after);
+		f.song->persistentView.xScroll[NAVIGATION_CLIP] = scroll_after;
+		fresh();
+	});
+
+	it("spares the current pass's step when the budget drops the oldest", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		fresh();
+		Action* const take_step = step_of(deluge::playback::current_pass());
+		fill(take_step, *f.clip);
+		fill(actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::NOT_ALLOWED), *f.clip);
+		actionLogger.set_budget_for_test(1);
+		actionLogger.enforce_budget();
+		expect(undo_steps()).to_equal(std::size_t{2});
+		expect(actionLogger.firstAction[BEFORE]->nextAction).to_equal(take_step);
+		fresh();
+	});
+
+	it("drops an aborted take's start-only step that is not the newest", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		fresh();
+		Action* const aborted = step_of(deluge::playback::current_pass());
+		fill(aborted, *f.clip);
+		deluge::playback::begin_pass();
+		Action* const later = step_of(deluge::playback::current_pass());
+		later->add_consequence(make_consequence<ConsequenceClipBeginLinearRecord>(deluge::project::ClipId{f.clip->id() + 1}));
+		actionLogger.drop_step_of_start_only(deluge::project::ClipId{f.clip->id()});
+		expect(undo_steps()).to_equal(std::size_t{1});
+		expect(actionLogger.firstAction[BEFORE]).to_equal(later);
+		fresh();
+	});
+});
+// clang-format on
+
+DELUGE_SPEC(step_owner_spec, step_owner)
