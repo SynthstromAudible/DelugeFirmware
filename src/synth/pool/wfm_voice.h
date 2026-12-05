@@ -337,41 +337,6 @@ private:
 		return h;
 	}
 
-	/// Operator @p k 's read at @p phase and frame position @p y (a held operator's frame resolved once a block).
-	template <class V>
-	[[nodiscard]] [[gnu::always_inline]] static V read(const Shared& shared, const BlockT<V>& block,
-	                                                   const Held<V>& held, std::size_t k, dsp::fp::U32Of<V> phase,
-	                                                   V y) {
-#pragma clang fp contract(off) reassociate(off) reciprocal(off)
-		using P = dsp::fp::U32Of<V>;
-		if (shared.shape[k] == WfmShape::SINE) {
-			return wfm::sine_read<V>(phase);
-		}
-		const dsp::fp::wavetable::View* t = shared.table[k];
-		if (t == nullptr) {
-			return V{0.f};
-		}
-		const OpBlockT<V>& o = block.op[k];
-		const auto* base = reinterpret_cast<const std::byte*>(t->samples);
-		const dsp::fp::wavetable::Frame<V> frame =
-		    shared.topology.moving[k]
-		        ? dsp::fp::wavetable::frame_at<V>(o.row_bytes, dsp::fp::wavetable::stored_frames(t->frames), y)
-		        : held.frame[k];
-		if constexpr (dsp::fp::kLanesOf<V> == 4) {
-			const P n = phase >> (P{uint32_t{32}} - o.bits);
-			const P at = o.band + frame.row_offset + (n << 1);
-			return dsp::fp::wavetable::read_cell_at(base, at, held.rows[k], dsp::fp::to_unit(phase << o.bits), frame.ty)
-			       * o.gain;
-		}
-		else {
-			P row{};
-			for (std::size_t l = 0; l < dsp::fp::kLanesOf<V>; ++l) {
-				dsp::fp::put_lane(row, l, held.rows[k][l]);
-			}
-			return dsp::fp::wavetable::read_cell<V>(base, o.band, o.bits, row, frame, phase) * o.gain;
-		}
-	}
-
 	/// What one chunk's samples read: the block, its holds and glide, the squared phase depths, the levels the chunk
 	/// carries in (the last two of the chunk before), and where the chunk starts in the block.
 	template <class V>
@@ -382,51 +347,10 @@ private:
 		const Glide<V>* glide = nullptr;
 		StateT<V>* state = nullptr;
 		Scratch<V>* s = nullptr;
-		std::array<V, kWfmOps * kWfmOps> pd{}; ///< [from · kWfmOps + to]: wfm::phase_depth of the block's depth.
-		std::array<V, kWfmOps> prev{};         ///< Each operator's level one sample before the chunk.
-		std::array<V, kWfmOps> prev2{};        ///< Two samples before.
-		std::size_t i0 = 0;                    ///< The chunk's first render sample in the block.
-
-		/// Operator @p j 's level @p by samples before chunk sample @p i (1 or 2).
-		[[nodiscard]] [[gnu::always_inline]] V back(std::size_t j, std::size_t i, std::size_t by) const {
-			if (i >= by) {
-				return s->level[j][i - by];
-			}
-			return i + 1 == by ? prev[j] : prev2[j];
-		}
-		/// The level signal input @p in sends at chunk sample @p i, by the grid's timing.
-		[[nodiscard]] [[gnu::always_inline]] V level_of(const WfmInput& in, std::size_t i) const {
-#pragma clang fp contract(off) reassociate(off) reciprocal(off)
-			if (in.self) {
-				return wfm::self_level(back(in.from, i, 1), back(in.from, i, 2));
-			}
-			return in.delayed ? back(in.from, i, 1) : s->level[in.from][i];
-		}
+		std::array<V, kWfmOps> prev{};  ///< Each operator's level one sample before the chunk.
+		std::array<V, kWfmOps> prev2{}; ///< Two samples before.
+		std::size_t i0 = 0;             ///< The chunk's first render sample in the block.
 	};
-
-	/// Operator @p k 's level signal at chunk sample @p i: its inputs summed by ascending source, its read, its
-	/// envelope.
-	template <class V>
-	[[gnu::always_inline]] static void render_sample(Chunk<V>& c, std::size_t k, std::size_t i) {
-#pragma clang fp contract(off) reassociate(off) reciprocal(off)
-		const WfmTopology& t = c.shared->topology;
-		V pm{0.f};
-		V pp{0.f};
-		for (std::size_t q = 0; q < t.input_count[k]; ++q) {
-			const WfmInput& in = t.inputs[k][q];
-			const V send = c.level_of(in, i) * c.block->op[in.from].mod;
-			if (in.phase) {
-				pm = pm + (c.pd[(in.from * kWfmOps) + k] * send);
-			}
-			if (in.position) {
-				pp = pp + (c.block->position_depth[in.from][k] * send);
-			}
-		}
-		const V y = wfm::clamp_position(c.block->op[k].position + pp);
-		const V raw = read(*c.shared, *c.block, *c.held, k, c.state->phase[k] + wfm::phase_offset(pm), y);
-		c.s->level[k][i] = raw * wfm::env_at(c.glide->from[k], c.glide->step[k], static_cast<dsp::f32>(c.i0 + i));
-		c.state->phase[k] = c.state->phase[k] + c.block->op[k].inc;
-	}
 
 	/// How an operator reads its wave, resolved once a chunk.
 	enum class Path : uint8_t {
@@ -589,7 +513,7 @@ private:
 
 	/// Operator @p k outside any loop, op-major over @p m chunk samples: its constants, phase and inputs in locals
 	/// (its path and, up to 2, its input count template arguments), its output through a pointer nothing else in the
-	/// loop is reached by. render_sample's arithmetic in its order: the scalar reference's, bit for bit.
+	/// loop is reached by. The scalar reference's arithmetic in its order, bit for bit.
 	template <class V, Path kPath, std::size_t kInputs>
 	static void run_op(Chunk<V>& c, std::size_t k, std::size_t m) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
@@ -640,6 +564,105 @@ private:
 		}
 	}
 
+	/// Member @p q 's sample @p i of a loop (@p fi its render sample in the block): its inputs, read by its path, its
+	/// envelope; its phase stepped.
+	template <class V, std::size_t kMembers, bool kSteady>
+	[[gnu::always_inline]] static void
+	loop_sample(std::array<OpInputs<V, kWfmOps>, kMembers>& in, const std::array<OpRead<V>, kMembers>& rd,
+	            std::array<dsp::fp::U32Of<V>, kMembers>& phase, const std::array<dsp::fp::U32Of<V>, kMembers>& inc,
+	            const std::array<V, kMembers>& from, const std::array<V, kMembers>& glide,
+	            const std::array<V*, kMembers>& out, const std::array<Path, kMembers>& path, std::size_t q,
+	            std::size_t i, dsp::f32 fi) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		V pm{0.f};
+		V pp{0.f};
+		in[q].template sum<kSteady>(i, pm, pp);
+		const dsp::fp::U32Of<V> at = phase[q] + wfm::phase_offset(pm);
+		V raw{0.f};
+		switch (path[q]) {
+		case Path::SINE:
+			raw = rd[q].template read<Path::SINE>(at, pp);
+			break;
+		case Path::HELD:
+			raw = rd[q].template read<Path::HELD>(at, pp);
+			break;
+		case Path::MOVING:
+			raw = rd[q].template read<Path::MOVING>(at, pp);
+			break;
+		case Path::SILENT:
+			break;
+		}
+		out[q][i] = raw * wfm::env_at(from[q], glide[q], fi);
+		phase[q] = phase[q] + inc[q];
+	}
+
+	/// A loop of kMembers operators (@p run), sample by sample in index order over @p m chunk samples: each member's
+	/// inputs, read constants, phase and glide in locals.
+	template <class V, std::size_t kMembers>
+	static void run_loop(Chunk<V>& c, const WfmComponent& run, std::size_t m) {
+		using P = dsp::fp::U32Of<V>;
+		const WfmTopology& t = c.shared->topology;
+		std::array<OpInputs<V, kWfmOps>, kMembers> in;
+		std::array<OpRead<V>, kMembers> rd;
+		std::array<P, kMembers> phase{};
+		std::array<P, kMembers> inc{};
+		std::array<V, kMembers> from{};
+		std::array<V, kMembers> glide{};
+		std::array<V*, kMembers> out{};
+		std::array<Path, kMembers> path{};
+		for (std::size_t q = 0; q < kMembers; ++q) {
+			const std::size_t k = t.order[run.first + q];
+			in[q].fill(c, k, t.input_count[k]);
+			rd[q].fill(c, k);
+			phase[q] = c.state->phase[k];
+			inc[q] = c.block->op[k].inc;
+			from[q] = c.glide->from[k];
+			glide[q] = c.glide->step[k];
+			out[q] = c.s->level[k].data();
+			path[q] = path_of(*c.shared, k);
+		}
+		auto fi = static_cast<dsp::f32>(c.i0);
+		const std::size_t lead = std::min<std::size_t>(2, m);
+		for (std::size_t i = 0; i < lead; ++i, fi += 1.f) {
+			for (std::size_t q = 0; q < kMembers; ++q) {
+				loop_sample<V, kMembers, false>(in, rd, phase, inc, from, glide, out, path, q, i, fi);
+			}
+		}
+		for (std::size_t i = lead; i < m; ++i, fi += 1.f) {
+			for (std::size_t q = 0; q < kMembers; ++q) {
+				loop_sample<V, kMembers, true>(in, rd, phase, inc, from, glide, out, path, q, i, fi);
+			}
+		}
+		for (std::size_t q = 0; q < kMembers; ++q) {
+			c.state->phase[t.order[run.first + q]] = phase[q];
+		}
+	}
+
+	/// run_loop for @p run, its member count dispatched once a chunk.
+	template <class V>
+	static void run_loop_for(Chunk<V>& c, const WfmComponent& run, std::size_t m) {
+		switch (run.count) {
+		case 1:
+			run_loop<V, 1>(c, run, m);
+			break;
+		case 2:
+			run_loop<V, 2>(c, run, m);
+			break;
+		case 3:
+			run_loop<V, 3>(c, run, m);
+			break;
+		case 4:
+			run_loop<V, 4>(c, run, m);
+			break;
+		case 5:
+			run_loop<V, 5>(c, run, m);
+			break;
+		default:
+			run_loop<V, kWfmOps>(c, run, m);
+			break;
+		}
+	}
+
 	/// The schedule's components over @p m chunk samples: a loop's members sample by sample, any other operator
 	/// op-major.
 	template <class V>
@@ -648,11 +671,7 @@ private:
 		for (std::size_t r = 0; r < t.component_count; ++r) {
 			const WfmComponent& run = t.components[r];
 			if (run.loop) {
-				for (std::size_t i = 0; i < m; ++i) {
-					for (std::size_t q = 0; q < run.count; ++q) {
-						render_sample(c, t.order[run.first + q], i);
-					}
-				}
+				run_loop_for(c, run, m);
 				continue;
 			}
 			const std::size_t k = t.order[run.first];
@@ -705,12 +724,6 @@ private:
 		           .prev = state.level,
 		           .prev2 = state.before,
 		           .i0 = i0};
-		for (std::size_t k = 0; k < kWfmOps; ++k) {
-			for (std::size_t q = 0; q < t.input_count[k]; ++q) {
-				const std::size_t j = t.inputs[k][q].from;
-				c.pd[(j * kWfmOps) + k] = wfm::phase_depth(block.phase_depth[j][k]);
-			}
-		}
 		render_components(c, m);
 		mix_chunk(c, m);
 		for (std::size_t k = 0; k < kWfmOps; ++k) {
