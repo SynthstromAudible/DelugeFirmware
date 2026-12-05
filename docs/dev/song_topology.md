@@ -353,15 +353,19 @@ The render records no undo (P5-3d3b). Where it changes a take, it notes the chan
 - a finish's held-note lengthen and its move of a past-end note out of the take (`NOTE_LENGTHENED`, `NOTE_MOVED_OUT`);
 - a start's early notes (`NOTE_ADDED`);
 - an audio take's sample, whose record's state before goes in a small table of its own;
-- an aborted audio take;
-- a launch's end of the take's step (`TAKE_STEP_ENDED`).
+- an aborted audio take.
+
+Each change, and each recording begun, carries the recording pass it was noted in (`playback::RecordingPass`). A
+launch's step end begins the next pass (`playback::begin_pass()` in `Session::doLaunch`), as record start, play start
+and record off do.
 
 The interaction tier drains the channel where no gesture holds a step (`modulation::commit_take`). That is the commit
 before every job, an undo or redo, a live note's or pad's entry before its row is found, and an interaction-tier start.
-It drains after the take's values and before the recordings begun, so a launch closes one take's step before the next
-take's start. Each change's exact inverse is recorded by id into the take's RECORD step, as an Edit's is: a
-`RecordedNotes` entry merged into the take's run on its row, or a `ClipLengthState` that does not merge, so an instant
-stop later in the step keeps its own place.
+It drains after the take's values, then records the recordings begun. Each change's exact inverse is recorded by id
+into its pass's RECORD step (`ActionLogger::step_for`), as an Edit's is: a `RecordedNotes` entry merged into the take's
+run on its row, or a `ClipLengthState` that does not merge, so an instant stop later in the step keeps its own place.
+A change drained after the next pass began, or after the next take recorded on the interaction tier, still lands in
+its own pass's step, behind the later pass's.
 
 The render makes no row either. A note whose row the clip lacks (an early note on a new pitch, a moved note's row in
 the next overdub) waits on the channel, and the drain makes the row and adds it; its sound already played from the
@@ -434,8 +438,9 @@ records its own clip's addition and its instance in its RECORD step as the commi
 
 ## Open
 
-- **A take's step by the take** (P5-3e2): the drain records into the newest open RECORD step; the target is a step
-  the recording pass owns (`undo_architecture.md`).
+- **Gesture runs by owner**: a run of turns still finds its step as the newest step holding its run
+  (`join_same_scope_only`); it moves onto `ActionLogger::step_for` with an owner of its own, beside the recording pass
+  (`undo_architecture.md`).
 - **Launch commands queued to the render** (P5-4): `Session::apply` runs a `LaunchCommand` on the interaction tier,
   resolving its clip with `clipForId`. P5-4 queues the commands to the render, which resolves ids through its own index.
   Still writing launch state outside `Session`: a new clip's in `session_edits.cpp`, the arranger's
