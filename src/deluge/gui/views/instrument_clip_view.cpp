@@ -88,6 +88,7 @@
 #include "model/note/copied_note_row.h"
 #include "model/note/note.h"
 #include "model/note/note_row.h"
+#include "model/project_bridge/param_build.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/scale/utils.h"
@@ -5412,7 +5413,8 @@ doDisplayError:
 	SoundDrum* newDrum = new (memory) SoundDrum();
 	newDrum->setupAsSample(&paramManager);
 
-	modelStack->song->live.param_backup.backUp(newDrum, modelStack->song->getCurrentClip(), &paramManager, true);
+	// Its default params, parked in the model under (drum, clip) for the row's setDrum to take
+	deluge::bridge::park_params(*modelStack->song, newDrum, *modelStack->song->getCurrentClip(), paramManager, false);
 
 	newDrum->nameIsDiscardable = true;
 

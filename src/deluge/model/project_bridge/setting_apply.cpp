@@ -17,6 +17,7 @@
 
 #include "model/project_bridge/setting_apply.h"
 #include "model/project_bridge/controls_bridge.h"
+#include "model/project_bridge/param_held.h"
 #include "model/project_bridge/source_bridge.h"
 
 #include "effects/settings.h"
@@ -77,15 +78,14 @@ ModelStackWithSoundFlags* modelStackFor(void* memory, ::Sound& sound, ::Song& so
 			                                                          &noteRow->paramManager)
 			    ->addSoundFlags();
 		}
-		ParamManager* params = song.live.param_backup.getPreferablyWithClip(&drum, nullptr);
+		ParamManager* params = deluge::bridge::held_params(&drum, nullptr);
 		return params != nullptr
 		           ? setupModelStackWithThreeMainThingsButNoNoteRow(memory, &song, &drum, clip, params)->addSoundFlags()
 		           : nullptr;
 	}
 	auto& synth = static_cast<SoundInstrument&>(sound);
 	Clip* clip = synth.getActiveClip();
-	ParamManager* params =
-	    clip != nullptr ? &clip->paramManager : song.live.param_backup.getPreferablyWithClip(&synth, nullptr);
+	ParamManager* params = clip != nullptr ? &clip->paramManager : deluge::bridge::held_params(&synth, nullptr);
 	return params != nullptr
 	           ? setupModelStackWithThreeMainThingsButNoNoteRow(memory, &song, &synth, clip, params)->addSoundFlags()
 	           : nullptr;

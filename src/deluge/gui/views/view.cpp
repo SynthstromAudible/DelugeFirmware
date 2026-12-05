@@ -16,6 +16,7 @@
  */
 
 #include "gui/views/view.h"
+#include "model/project_bridge/param_held.h"
 
 #include "board_controls.hpp"
 #include "definitions_cxx.hpp"
@@ -2194,8 +2195,7 @@ getOut:
 			for (Drum* thisDrum : kit->drums()) {
 				if (thisDrum->type == DrumType::SOUND) {
 					SoundDrum* soundDrum = (SoundDrum*)thisDrum;
-					if (!modelStack->song->live.param_backup.getPreferablyWithClip(
-					        soundDrum, NULL)) { // If no backedUpParamManager...
+					if (!deluge::bridge::held_params(soundDrum, NULL)) { // If no backedUpParamManager...
 						if (!modelStack->song->findParamManagerForDrum(
 						        kit, soundDrum)) { // If no ParamManager with a NoteRow somewhere...
 

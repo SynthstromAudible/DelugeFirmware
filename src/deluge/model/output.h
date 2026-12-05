@@ -22,6 +22,7 @@
 #include "model/fx/reverb_candidate.h"
 #include "model/sample/sample_recorder.h"
 #include "modulation/params/param.h"
+#include "modulation/params/param_manager.h"
 #include "project/controller_mapping.h"
 #include "project/param_address.h"
 #include "storage/audio/audio_load_context.h"
@@ -29,6 +30,7 @@
 #include "util/c_string.h"
 #include "util/container/ordered_pos_vector.h"
 #include <cstdint>
+#include <list>
 #include <optional>
 
 class InstrumentClip;
@@ -101,6 +103,24 @@ class Output {
 public:
 	Output(OutputType newType);
 	virtual ~Output();
+	/// @brief The params this track plays while it has no clip, or nullptr when it holds none. Its own: built from the
+	/// model's (owner, none) lanes, or the set a clip left when it went.  [interaction] [audio]
+	[[nodiscard]] ParamManagerForTimeline* clipless_params() {
+		return clipless_params_.containsAnyMainParamCollections() ? &clipless_params_ : nullptr;
+	}
+	/// @brief The slot clipless_params() reads, empty or not: where a clipless set is put and taken from.
+	[[nodiscard]] ParamManagerForTimeline& clipless_slot() { return clipless_params_; }
+	/// Whether the clipless slot holds a view of a clip's parked lanes (main's first backup, played but not taken), not
+	/// the owner's clipless set. Set by bridge::park_params when the owner is left with no clip and no clipless set;
+	/// cleared by any write of the slot (hold_params, held_clip_gone, drop_held_params, a rebuild) and by a clip
+	/// attaching (bridge::take_parked), which discards the view and takes the parked lanes.
+	bool clipless_is_view_ = false;
+	/// Sets held for clips by id where no model key can hold them yet (a file read before the owner had its id, an
+	/// owner not adopted). Filled by bridge::hold_params with a clip; each clip's attach (bridge::take_parked) takes
+	/// its own; a clip gone for good leaves its set as the clipless set (held_clip_gone); drop_held_params and
+	/// drop_clip_keyed_params clear them.
+	std::list<std::pair<uint32_t, ParamManagerForTimeline>> held_for_clips_;
+
 	virtual bool matchesPreset(OutputType otherType, int32_t channel, int32_t channelSuffix, char const* otherName,
 	                           char const* dirPath) = 0;
 
@@ -325,4 +345,5 @@ protected:
 private:
 	/// Stable per-song serial identity; see id(). nullopt = standalone (not a song member) / unassigned.
 	std::optional<uint32_t> id_{};
+	ParamManagerForTimeline clipless_params_; ///< see clipless_params()
 };

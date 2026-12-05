@@ -19,6 +19,7 @@
 #include "model/output.h"
 #include "model/project_bridge/chain_bridge.h"
 #include "model/project_bridge/mapping_bridge.h"
+#include "model/project_bridge/param_held.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/project_bridge/song_serialization.h"
 #include "model/song/song.h"
@@ -394,7 +395,7 @@ void hibernationLeg(Song& song) {
 		failed++;
 		return;
 	}
-	song.live.param_backup.backUp(*kit, nullptr, &paramManager, true);
+	deluge::bridge::hold_params(*kit, nullptr, &paramManager, true);
 	song.addOutput(kit);
 	const HostOwner owner{.address = {.kind = ChainAddress::Kind::OUTPUT, .id = kit->id().value_or(0)},
 	                      .name = "hibernating kit"};

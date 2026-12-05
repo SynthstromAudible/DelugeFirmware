@@ -51,7 +51,7 @@ protected:
 
 	/// DOM-owned node store this set's AutoParams borrow. nullptr = not created yet (docForParam() creates it
 	/// on first access) or externally owned (see domStoreRef_). RAII-freed with the set; because the set is
-	/// heap-allocated and never relocates (a ParamBackup steal moves only the owning pointer), the store outlives
+	/// heap-allocated and never relocates (a receive() moves only the owning pointer), the store outlives
 	/// the clip and follows the params through backup/restore.
 	std::unique_ptr<deluge::project::DocParamSet> domStore_;
 

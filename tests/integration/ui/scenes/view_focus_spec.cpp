@@ -13,6 +13,7 @@
 #include "gui/views/knob_focus_from_stack.h"
 #include "gui/views/session_root.h"
 #include "gui/views/view.h"
+#include "model/project_bridge/param_held.h"
 
 #include "effects/reverb_presets.h"
 #include "gui/l10n/effect_names.h"
@@ -301,9 +302,9 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		ParamManagerForTimeline params;
 		auto* row = static_cast<SoundInstrument*>(StorageManager::createNewInstrument(OutputType::SYNTH, &params));
 		row->setupAsDefaultSynth(&params);
-		f.song->live.param_backup.backUp(*row, nullptr, &params, true);
+		deluge::bridge::hold_params(*row, nullptr, &params, true);
 		f.song->addOutput(row);
-		view.setActiveModControllableWithoutTimelineCounter(row, f.song->live.param_backup.getPreferablyWithClip(*row, nullptr));
+		view.setActiveModControllableWithoutTimelineCounter(row, deluge::bridge::held_params(*row, nullptr));
 		const ui::controls::KnobFocus want{.owner = ui::controls::SoundFocus{.slot = {project::SlotAddress::Kind::OUTPUT, *row->id()}}};
 		expect(focus().owner).to_equal(want.owner);
 		view.releaseActiveModControllable();
@@ -485,12 +486,12 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		ParamManagerForTimeline params;
 		auto* synth = static_cast<SoundInstrument*>(StorageManager::createNewInstrument(OutputType::SYNTH, &params));
 		synth->setupAsDefaultSynth(&params);
-		f.song->live.param_backup.backUp(*synth, nullptr, &params, true);
+		deluge::bridge::hold_params(*synth, nullptr, &params, true);
 		f.song->addOutput(synth);
 		const spec::SongFixture row{.song = f.song, .clip = nullptr, .instrument = synth};
 		(void)deluge::edits::modKnobModeFor(project::TrackAddress{*synth->id()}, 0);
 		view.setActiveModControllableWithoutTimelineCounter(synth,
-		                                                    f.song->live.param_backup.getPreferablyWithClip(*synth, nullptr));
+		                                                    deluge::bridge::held_params(*synth, nullptr));
 		const std::optional<int32_t> before = panOn(row, std::nullopt);
 		deluge::gui::ui::root_knobs::turn(0, 7);
 		expect(before.has_value()).to_be_true();
@@ -570,7 +571,7 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		ParamManagerForTimeline params;
 		auto* row = static_cast<SoundInstrument*>(StorageManager::createNewInstrument(OutputType::SYNTH, &params));
 		row->setupAsDefaultSynth(&params);
-		f.song->live.param_backup.backUp(*row, nullptr, &params, true);
+		deluge::bridge::hold_params(*row, nullptr, &params, true);
 		f.song->addOutput(row);
 		currentUIMode = UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION;
 		arrangerView.yPressedEffective = 2;

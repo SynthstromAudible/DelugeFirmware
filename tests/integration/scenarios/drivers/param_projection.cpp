@@ -22,7 +22,7 @@
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/lane_target.h"
-#include "model/project_bridge/param_backup.h"
+#include "model/project_bridge/param_held.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/automation/copied_param_automation.h" // engine clipboard type for the copy/paste oracle
 #include "modulation/midi/midi_param.h"
@@ -1806,8 +1806,8 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		      "midi: automation intact + owner-resolved after vector grow");
 	}
 
-	// The DOM store survives a ParamBackup steal -> restore. The store is anchored
-	// to the ParamSet (its RAII domStore_), and stealParamCollectionsFrom moves only the summary POINTER (the
+	// The DOM store survives being held by an owner and taken back. The store is anchored
+	// to the ParamSet (its RAII domStore_), and receive() moves only the summary POINTER (the
 	// ParamSet object never relocates), so owner-resolution keeps resolving the same store slots while parked and
 	// after restore. This is the golden-blind lifetime the load/save harness cannot see.
 	{
@@ -1830,15 +1830,14 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		setNodeIn(*livePat->docForParam(5), 0, 777, true);
 		void* patSetAddrBefore = livePat;
 
-		deluge::bridge::ParamBackup backup;
 		// An owner no song has adopted: parked by itself, as a row being read is.
 		void* drumMemory = GeneralMemoryAllocator::get().alloc(sizeof(SoundDrum));
 		auto* mc = new (drumMemory) SoundDrum();
 		const Clip* clipKey = nullptr;
 
 		// Steal the live manager's collections into the backup ("park" it, as clip teardown does).
-		backup.backUp(mc, clipKey, &live);
-		ParamManager* parked = backup.getForExactClip(mc, clipKey); // peek, no stealInto
+		deluge::bridge::hold_params(mc, clipKey, &live);
+		ParamManager* parked = deluge::bridge::held_params_exact(mc, clipKey); // peek, no stealInto
 		check(parked != nullptr, "steal: parked entry present");
 		UnpatchedParamSet* parkedUnp = parked->getUnpatchedParamSet();
 		check(static_cast<void*>(parkedUnp) == setAddrBefore, "steal: ParamSet object did not relocate");
@@ -1858,7 +1857,8 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		check(patStoreAddr->params[5].nodes.size() == 1, "steal: patched automation intact while parked");
 
 		// Restore back into the (now-emptied) live manager, as solicitParamManager does on re-add.
-		ParamManager* restored = backup.getForExactClip(mc, clipKey, &live); // steals collections back, erases entry
+		ParamManager* restored =
+		    deluge::bridge::held_params_exact(mc, clipKey, &live); // steals collections back, erases entry
 		check(restored == &live, "steal: restored into the live manager");
 		UnpatchedParamSet* restUnp = live.getUnpatchedParamSet();
 		check(static_cast<void*>(restUnp) == setAddrBefore, "steal: restored the same ParamSet object");
@@ -1870,7 +1870,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		      "steal: patched set + its store survived restore");
 		check(restPat->docForParam(5)->nodes.size() == 1 && restPat->docForParam(5)->nodes[0].value == 777,
 		      "steal: patched automation survived restore");
-		check(backup.getForExactClip(mc, clipKey) == nullptr, "steal: backup entry consumed by restore");
+		check(deluge::bridge::held_params_exact(mc, clipKey) == nullptr, "steal: backup entry consumed by restore");
 		// `live` (holding the ParamSet + its RAII DOM store) is destructed at scope exit: params_ die before
 		// domStore_, so nothing outlives the store — a clean teardown (no dangle / double free).
 	}

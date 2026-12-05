@@ -543,6 +543,15 @@ RULES = [
         ),
         "2026-12-04-p5-3e1-clip-ids-design.md",
     ),
+    # A param set not being played lives in the model: no song-wide backup of managers, no manager moved between
+    # owners, no MIDI clip parking its own
+    (
+        "param-backup",
+        "src/deluge/**",
+        "symbol",
+        r"\bParamBackup\b|\bparam_backup\b|\bstealParamCollectionsFrom\b|\bbackedUpParamManagerMIDI\b",
+        "2026-12-05-p5-4-param-state-design.md",
+    ),
     (
         # Outside the runtime and the bridge a param is named by its plugin id; the bridge alone maps it to the
         # runtime's (kind, index). Counted per file: the count may only fall.

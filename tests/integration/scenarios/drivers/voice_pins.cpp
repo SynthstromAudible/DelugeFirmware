@@ -34,6 +34,7 @@
 #include "model/edits/setting_edit.h"
 #include "model/fx/chain_params.h"
 #include "model/model_stack.h"
+#include "model/project_bridge/param_held.h"
 #include "model/song/song.h"
 #include "model/voice/voice_part.h"
 #include "modulation/params/param_manager.h"
@@ -444,7 +445,7 @@ int voice_pins_main(int /*argc*/, char** /*argv*/, Io io) {
 			return 1;
 		}
 		synth.sound = static_cast<SoundInstrument*>(instrument);
-		song->live.param_backup.backUp(*synth.sound, nullptr, &params, true);
+		deluge::bridge::hold_params(*synth.sound, nullptr, &params, true);
 		synth.clip = attachClip(synth.sound);
 		if (synth.clip == nullptr) {
 			std::fprintf(io.err, "voice_pins: no clip for a synth\n");

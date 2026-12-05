@@ -17,6 +17,8 @@
 
 #include "processing/sound/sound.h"
 #include "arp/params.h"
+#include "model/project_bridge/param_build.h"
+#include "model/project_bridge/param_held.h"
 #include "modulation/params/arp_param_set.h"
 
 #include "bench/render_profile.h"
@@ -2159,8 +2161,8 @@ bool Sound::learnModKnob(deluge::modulation::KnobTarget target, uint8_t whichKno
 void Sound::ensureInaccessibleParamPresetValuesWithoutKnobsAreZero(Song* song) {
 
 	// We gotta do this for any backedUpParamManagers too!
-	song->live.param_backup.forEachOf(
-	    deluge::bridge::backupOwnerOf(*this), [&](std::optional<uint32_t> clipId, ParamManager& params) {
+	deluge::bridge::for_each_held_of(
+	    deluge::bridge::holderOf(*this), [&](std::optional<uint32_t> clipId, ParamManager& params) {
 		    // A clip only an undo step holds is not in the song: its parked params take the clip-less form.
 		    Clip* clip = clipId ? song->clipForId(*clipId) : nullptr;
 		    if (clip) {
@@ -2173,6 +2175,14 @@ void Sound::ensureInaccessibleParamPresetValuesWithoutKnobsAreZero(Song* song) {
 			    ensureInaccessibleParamPresetValuesWithoutKnobsAreZeroWithMinimalDetails(&params, song);
 		    }
 	    });
+
+	// And the lanes the model parks for its clips that left it, as main's backups held them
+	deluge::bridge::ParamOwner owner =
+	    isDrum() ? deluge::bridge::ParamOwner{static_cast<Drum*>(static_cast<SoundDrum*>(this))}
+	             : deluge::bridge::ParamOwner{static_cast<Output*>(static_cast<SoundInstrument*>(this))};
+	deluge::bridge::for_each_parked(*song, owner, [&](ParamManagerForTimeline& params) {
+		ensureInaccessibleParamPresetValuesWithoutKnobsAreZeroWithMinimalDetails(&params, song);
+	});
 
 	song->ensureInaccessibleParamPresetValuesWithoutKnobsAreZero(this); // What does this do exactly, again?
 }
@@ -2439,9 +2449,8 @@ Error Sound::readFromFile(Deserializer& reader, ModelStackWithModControllable* m
 
 	// A sound with params files them with the Song
 	if (paramManager.containsAnyMainParamCollections()) {
-		modelStack->song->live.param_backup.backUp(deluge::bridge::backupOwnerOf(*this),
-		                                           (Clip*)modelStack->getTimelineCounterAllowNull(), &paramManager,
-		                                           true);
+		deluge::bridge::hold_params(deluge::bridge::holderOf(*this), (Clip*)modelStack->getTimelineCounterAllowNull(),
+		                            &paramManager, true);
 	}
 
 	// The sound plays what the file holds, as the decode makes it; the reader above set its runtime to the same, but

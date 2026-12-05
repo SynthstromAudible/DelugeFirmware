@@ -35,6 +35,8 @@
 #include "model/note/copied_note_row.h"
 #include "model/note/note.h"
 #include "model/project_bridge/lane_target.h"
+#include "model/project_bridge/param_build.h"
+#include "model/project_bridge/param_tree.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "modulation/automation/working_copies.h"
@@ -3148,19 +3150,6 @@ int8_t NoteRow::getColourOffset(InstrumentClip* clip) {
 	}
 }
 
-/*
-void NoteRow::setDrumToNull(ModelStackWithTimelineCounter const* modelStack) {
-    if (paramManager.containsAnyParamCollections()) {
-        modelStack->song->live.param_backup.backUp(*drum, (Clip*)modelStack->getTimelineCounter(),
-&paramManager);
-
-        paramManager.forgetParamCollections();
-    }
-
-    drum = NULL;
-}
-*/
-
 // If NULL or a gate drum, no need to supply a Kit
 // song not required if setting to NULL
 // Can handle NULL newParamManager.
@@ -3169,9 +3158,9 @@ void NoteRow::setDrum(Drum* newDrum, Kit* kit, ModelStackWithNoteRow* modelStack
                       bool backupOldParamManager) {
 
 	if (backupOldParamManager && paramManager.containsAnyMainParamCollections()) {
-		modelStack->song->live.param_backup.backUp(
-		    *drum, (Clip*)modelStack->getTimelineCounter(), &paramManager,
-		    false); // Don't steal expression params - we'll keep them here with this NoteRow.
+		// Its lanes stay in the model under (old drum, clip); its expression params stay here with this NoteRow
+		deluge::bridge::park_params(*modelStack->song, drum, *static_cast<Clip*>(modelStack->getTimelineCounter()),
+		                            paramManager);
 	}
 	else {
 		// Nothing else will own the main collections (or a MIDI or gate row's arp set, which is not backed up) - free
@@ -3184,7 +3173,7 @@ void NoteRow::setDrum(Drum* newDrum, Kit* kit, ModelStackWithNoteRow* modelStack
 	                            // set it permanently yet
 
 	if (newParamManager) {
-		paramManager.stealParamCollectionsFrom(newParamManager, true);
+		paramManager.receive(*newParamManager); // made for this row
 		if (paramManager.containsAnyParamCollectionsIncludingExpression()) {
 			trimParamManager(modelStack);
 		}
@@ -3214,8 +3203,8 @@ void NoteRow::setDrum(Drum* newDrum, Kit* kit, ModelStackWithNoteRow* modelStack
 
 				drum = soundDrum; // Better set this temporarily for this call. See comment above for why we
 				                  // can't set it permanently yet
-				bool success = modelStack->song->live.param_backup.getPreferablyWithClip(
-				    soundDrum, (Clip*)modelStack->getTimelineCounter(), &paramManager);
+				bool success = deluge::bridge::take_parked(
+				    *modelStack->song, soundDrum, *static_cast<Clip*>(modelStack->getTimelineCounter()), paramManager);
 				if (success) {
 					trimParamManager(modelStack);
 				}
@@ -3272,7 +3261,7 @@ void NoteRow::setDrum(Drum* newDrum, Kit* kit, ModelStackWithNoteRow* modelStack
 
 		// The SoundDrum's param manager is fully sourced here (steal / clone / restore / fresh): borrow-point its
 		// unpatched + patched sets at DOM stores. Idempotent, so a manager restored
-		// from ParamBackup (already bound; its store travelled with the ParamSet) is left untouched.
+		// from the model (already bound to its lanes) is left untouched.
 		paramManager.bindMainParamSetDomStores();
 
 		Clip* clip = (Clip*)modelStack->getTimelineCounter();
@@ -3299,6 +3288,8 @@ void NoteRow::setDrum(Drum* newDrum, Kit* kit, ModelStackWithNoteRow* modelStack
 
 	drum = newDrum;
 	sync_kit_row(); // `drum` is now the real newDrum (or nullptr) — mirror it into the DOM shadow.
+	deluge::bridge::bind_row_to_tree(modelStack->song->project, *static_cast<Clip*>(modelStack->getTimelineCounter()),
+	                                 *this);
 
 	if (drum) {
 		drum->noteRowAssignedTemp = true;

@@ -16,6 +16,7 @@
  */
 
 #include "scenarios/preset_fixture_loader.h"
+#include "model/project_bridge/param_held.h"
 #include "session_clips.h"
 #include "support/sound_fixtures.h"
 
@@ -104,7 +105,7 @@ bool writeSampleSynthPreset(const char* path, const char* samplePath) {
 	}
 	holder->filePath = samplePath;
 	deluge::edits::recordRanges(*synth, 0); // the set-up synth plays its state, which the save writes
-	currentSong->live.param_backup.backUp(*instrument, nullptr, &paramManager, true);
+	deluge::bridge::hold_params(*instrument, nullptr, &paramManager, true);
 	if (StorageManager::createXMLFile(path, smSerializer, /*mayOverwrite=*/true, /*displayErrors=*/false)
 	    != Error::NONE) {
 		return false;

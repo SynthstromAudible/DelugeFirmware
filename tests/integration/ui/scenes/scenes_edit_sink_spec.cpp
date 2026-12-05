@@ -5,6 +5,7 @@
 #include "fakes.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "model/project_bridge/param_held.h"
 #include "ui/scenes/bind/dispatch.h"
 #include "ui/scenes/bind/knob_focus.h"
 #include "ui/scenes/bind/ports/write_sink.h"
@@ -75,7 +76,7 @@ SoundDrum* add_drum_without_note_row(spec::SongFixture& f) {
 	params.setupWithPatching();
 	Sound::initParams(&params);
 	drum->setupAsSample(&params);
-	f.song->live.param_backup.backUp(drum, f.clip, &params, true);
+	deluge::bridge::hold_params(drum, f.clip, &params, true);
 	kit->addDrum(drum);
 	kit->select_drum(drum);
 	return drum;

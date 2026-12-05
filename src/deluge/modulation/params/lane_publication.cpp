@@ -258,16 +258,11 @@ void LanePublication::gone(ParamCollection& collection) {
 	// collection being destroyed is already out of the render's reach (or the collection itself would be read freed).
 	// Retiring would also hold back a load's wait for the outgoing song, whose collections go when it is freed.
 	// The staged and superseded snapshots share lanes with the published one, and the superseded one with the staged:
-	// each lane is freed with the first snapshot holding it.
+	// each lane is freed with the last snapshot holding it, so each check still reads the snapshots it compares with
+	// (the superseded first, then the staged, then the published).
 	const LaneSnapshot* published = collection.published_.exchange(nullptr);
 	const LaneSnapshot* staged = collection.staged_.exchange(nullptr);
 	const LaneSnapshot* superseded = collection.superseded_.exchange(nullptr);
-	if (published != nullptr) {
-		discardSnapshot(published, nullptr);
-	}
-	if (staged != nullptr) {
-		discardSnapshot(staged, published);
-	}
 	if (superseded != nullptr) {
 		for (const LaneSnapshot::Entry& entry : superseded->entries()) {
 			if (!shares(published, entry) && !shares(staged, entry)) {
@@ -275,6 +270,12 @@ void LanePublication::gone(ParamCollection& collection) {
 			}
 		}
 		LaneSnapshot::destroy(const_cast<LaneSnapshot*>(superseded));
+	}
+	if (staged != nullptr) {
+		discardSnapshot(staged, published);
+	}
+	if (published != nullptr) {
+		discardSnapshot(published, nullptr);
 	}
 }
 

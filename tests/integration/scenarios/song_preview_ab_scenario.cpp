@@ -55,6 +55,7 @@
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the
 ///       app's sources), so the Embassy host binary, which links `deluge_app`, can reach it. Inert unless called.
 
+#include "model/project_bridge/param_held.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 #include "support/sound_fixtures.h"
@@ -1310,7 +1311,7 @@ bool writeBlankSynthPresetFile(const char* path) {
 		return false;
 	}
 	static_cast<SoundInstrument*>(instrument)->setupAsBlankSynth(&paramManager, false);
-	currentSong->live.param_backup.backUp(*instrument, nullptr, &paramManager, true);
+	deluge::bridge::hold_params(*instrument, nullptr, &paramManager, true);
 
 	Error error = StorageManager::createXMLFile(path, smSerializer, /*mayOverwrite=*/true, /*displayErrors=*/false);
 	if (error != Error::NONE) {

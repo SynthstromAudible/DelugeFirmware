@@ -18,6 +18,7 @@
 #include "gui/ui/load/instrument_load.h"
 #include "gui/ui/load/preset_acquirer.h"
 #include "gui/ui/load/preset_load_session.h"
+#include "model/project_bridge/param_held.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
@@ -727,7 +728,7 @@ void InstrumentLoad::abandon() {
 	}
 	if (newDrum_ != nullptr) {
 		if (parsedUnderCurrentSong) {
-			currentSong->live.param_backup.deleteFor(newDrum_);
+			deluge::bridge::drop_held_params(newDrum_);
 		}
 		AudioEngine::retire(newDrum_);
 		newDrum_ = nullptr;

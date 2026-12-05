@@ -3,6 +3,7 @@
 ///        allows, what each load decides before it reads the card, a clone's name, and a revert that does nothing.
 ///        On `tests/fixtures/card-preset-load.card`.
 
+#include "model/project_bridge/param_held.h"
 #include "support/preset_card.h"
 #include "support/song_fixture.h"
 
@@ -145,7 +146,7 @@ describe preset_load_session("the preset browse session", $ {
 		sleeper->dirPath = "SYNTHS";
 		sleeper->name = "SYNT001";
 		sleeper->setupAsDefaultSynth(&params);
-		scope.song.song->live.param_backup.backUp(sleeper, nullptr, &params, true);
+		deluge::bridge::hold_params(sleeper, nullptr, &params, true);
 		scope.song.song->addOutput(sleeper);
 		scope.song.song->moveInstrumentToHibernationList(sleeper);
 		const InstrumentLoadDecision d = presetLoadSession.decide(Scope::browse("SYNT001", sleeper));

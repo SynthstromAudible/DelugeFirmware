@@ -25,6 +25,7 @@
 
 #include "memory/general_memory_allocator.h"
 #include "model/fx/chain_params.h"
+#include "model/project_bridge/param_held.h"
 #include "model/song/song.h"
 #include "modulation/params/param_set.h"
 #include "processing/sound/sound_drum.h"
@@ -100,7 +101,7 @@ int preset_parse_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		const Error error = StorageManager::parseSynthDrumDocument(document, currentSong, nullptr, &drum);
 		document.release();
 		check(error == Error::NONE && drum != nullptr, "a JSON synth preset reads into a kit row");
-		check(drum != nullptr && currentSong->live.param_backup.getPreferablyWithClip(drum, nullptr) != nullptr,
+		check(drum != nullptr && deluge::bridge::held_params(drum, nullptr) != nullptr,
 		      "a JSON synth preset read into a kit row has its params");
 	}
 	{
@@ -123,7 +124,7 @@ int preset_parse_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		check(error == Error::NONE && instrument != nullptr, "an old synth preset loads");
 		if (instrument != nullptr) {
 			auto* sound = static_cast<SoundInstrument*>(instrument);
-			ParamManager* manager = currentSong->live.param_backup.getPreferablyWithClip(sound, nullptr);
+			ParamManager* manager = deluge::bridge::held_params(sound, nullptr);
 			PatchedParamSet* patched = manager != nullptr ? manager->getPatchedParamSet() : nullptr;
 			check(patched != nullptr
 			          && patched->docForParam(deluge::modulation::params::LOCAL_LPF_RESONANCE)->current_value == 0,

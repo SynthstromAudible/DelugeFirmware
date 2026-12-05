@@ -29,6 +29,7 @@
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the app's sources).
 
 #include "model/clip/clip_writes.h"
+#include "model/project_bridge/param_held.h"
 #include "scenarios/support/render_block.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
@@ -505,7 +506,7 @@ InstrumentClip* makeSynthClip() {
 	}
 	auto* synth = static_cast<SoundInstrument*>(instrument);
 	synth->setupAsBlankSynth(&paramManager, false);
-	currentSong->live.param_backup.backUp(*synth, nullptr, &paramManager, true);
+	deluge::bridge::hold_params(*synth, nullptr, &paramManager, true);
 	deluge::storage::AcquireResult acquired;
 	acquired.instrument = synth;
 	acquired.loadedFromFile = true;
@@ -534,7 +535,7 @@ SoundDrum* makeDrum(Kit* kit) {
 	Sound::initParams(&paramManager);
 	kit->addDrum(drum);
 	drum->setupAsBlankSynth(&paramManager);
-	currentSong->live.param_backup.backUp(drum, nullptr, &paramManager, true);
+	deluge::bridge::hold_params(drum, nullptr, &paramManager, true);
 	return drum;
 }
 
@@ -547,7 +548,7 @@ InstrumentClip* makeKitClip() {
 		return nullptr;
 	}
 	auto* kit = static_cast<Kit*>(instrument);
-	currentSong->live.param_backup.backUp(*kit, nullptr, &kitParams, true);
+	deluge::bridge::hold_params(*kit, nullptr, &kitParams, true);
 	if (makeDrum(kit) == nullptr) {
 		return nullptr;
 	}
@@ -1066,13 +1067,13 @@ void editLeg() {
 		break;
 	}
 	case Leg::Relocate: {
-		// Automation in a synth's own store that never went through doc(), as a preset or a clone brings it: the
-		// render reaches it first. It must read it where it is and leave the relocation into the song's stores to the
-		// knob turned after.
+		// Automation written into a synth clip's store, as a preset or a clone brings it: the store is already the
+		// song's (every manager is bound to its tree key when made), the render reads it there and changes no store,
+		// and the knob turned after edits it in place.
 		g_step = "relocate";
 		constexpr int32_t kVolume = deluge::modulation::params::LOCAL_VOLUME;
-		if (paramResident(kVolume)) {
-			setupFailed("the synth's volume was already in the song's stores");
+		if (!paramResident(kVolume)) {
+			setupFailed("the synth's volume was not in the song's stores: its manager was made unbound");
 			break;
 		}
 		auto* synth = static_cast<SoundInstrument*>(g_clip->output);
@@ -1245,7 +1246,7 @@ void editLeg() {
 		}
 		auto* synth = static_cast<SoundInstrument*>(fresh);
 		synth->setupAsBlankSynth(&paramManager, false);
-		currentSong->live.param_backup.backUp(*synth, nullptr, &paramManager, true);
+		deluge::bridge::hold_params(*synth, nullptr, &paramManager, true);
 		currentSong->replaceInstrument(static_cast<Instrument*>(g_clip->output), fresh);
 		break;
 	}

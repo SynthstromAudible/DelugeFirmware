@@ -23,7 +23,9 @@
 #include "model/channel/recording_changes.h"
 #include "model/fx/chain_codec.h"
 #include "model/fx/chain_params.h"
+#include "model/project_bridge/param_build.h"
 #include "model/project_bridge/param_selection.h"
+#include "model/project_bridge/param_tree.h"
 #include "model/sample/clip_increment.h"
 #include "modulation/params/staged_repeat.h"
 #include "project/doc_audio_clip.h"
@@ -146,6 +148,7 @@ Error AudioClip::clone(ModelStackWithTimelineCounter* modelStack, bool shouldFla
 	newClip->activeIfNoSolo = false;
 	newClip->soloingInSessionMode = false;
 	newClip->output = output;
+	deluge::bridge::bind_clip_to_tree(modelStack->song->project, *newClip);
 
 	newClip->setAttack(attack());
 
@@ -1041,15 +1044,14 @@ void AudioClip::detachAudioClipFromOutput(Song* song, bool shouldRetainLinksToOu
 	// Normal case, where we're leaving ParamManager behind with old Output
 	if (!shouldTakeParamManagerWith) {
 doNormal:
-		song->live.param_backup.backUp(*output, this, &paramManager);
+		deluge::bridge::park_params(*song, output, *this, paramManager); // its lanes stay in the model, by the clip
 	}
 
 	// Or, special case where we're keeping the ParamManager
 	else {
 
 		// If our ParamManager was the only one that the old Output had, we have to clone it
-		if (!song->live.param_backup.getPreferablyWithClip(*output, this)
-		    && !song->getClipWithOutput(output, false, this)) {
+		if (output->clipless_params() == nullptr && !song->getClipWithOutput(output, false, this)) {
 
 			ParamManagerForTimeline newParamManager;
 			Error error = newParamManager.cloneParamCollectionsFrom(&paramManager, true);
@@ -1057,7 +1059,8 @@ doNormal:
 				goto doNormal; // If out of RAM, leave ParamManager behind
 			}
 
-			song->live.param_backup.backUp(*output, nullptr, &newParamManager);
+			output->clipless_slot().receive(newParamManager); // the old track's clipless set, its own copy
+			deluge::bridge::bind_clipless(*song, output);
 			// Obscure bug fixed, Oct 2022. Previously, we filed it away under not just the AudioOutput, but also
 			// this Clip. Perhaps that's still theoretically what we'd like to do? But, it caused an E170 because when
 			// we do a song swap and call Song::deleteSoundsWhichWontSound(), that calls
@@ -1497,13 +1500,14 @@ Error AudioClip::setOutput(ModelStackWithTimelineCounter* modelStack, Output* ne
 	}
 
 	// Bind the (freshly set up / cloned-from-favour) unpatched params to a DOM store. bindDomStore is
-	// idempotent, so a manager restored from ParamBackup (already bound, its store travelled with the ParamSet)
+	// idempotent, so a manager built from the model (already bound to its lanes)
 	// is left untouched.
 	if (paramManager.containsAnyMainParamCollections()) {
 		paramManager.getUnpatchedParamSet()->bindDomStore();
 	}
 
 	outputChanged(modelStack, newOutput);
+	deluge::bridge::bind_clip_to_tree(modelStack->song->project, *this);
 
 	return Error::NONE;
 }

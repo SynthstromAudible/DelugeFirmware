@@ -3,7 +3,7 @@
 // keeps them and moves under the owner's id with the adoption.
 
 #include "model/fx/chain_params.h"
-#include "model/project_bridge/param_backup.h"
+#include "model/project_bridge/param_held.h"
 
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/view.h"
@@ -54,7 +54,7 @@ using deluge::project::OwnerId;
 namespace params = deluge::modulation::params;
 
 // clang-format off
-describe param_backup("the song's param backup, by owner and clip id", ${
+describe param_backup("the song's param backup by owner and clip id; a track's clipless set held by the track", ${
 	it("an audio track with no clips keeps its saved params through a load", _ {
 		Song* const saved = currentSong;
 		Song* song = deluge::ui::scenes::spec::load_song(kAudioTrackNoClips);
@@ -67,16 +67,14 @@ describe param_backup("the song's param backup, by owner and clip id", ${
 				expect(audio->id().has_value()).to_be_true();
 			}
 			if (audio != nullptr && audio->id()) {
-				ParamManager* params = song->live.param_backup.getPreferablyWithClip(*audio, nullptr);
+				ParamManager* params = deluge::bridge::held_params(*audio, nullptr);
 				expect(params).not_().to_be_null();
+				expect(params).to_equal(static_cast<ParamManager*>(audio->clipless_params()));
 				if (params != nullptr) {
 					expect(params->getUnpatchedParamSet()->getValue(params::UNPATCHED_VOLUME))
 					    .to_equal(static_cast<int32_t>(0x30000000));
 				}
-				expect(song->live.param_backup.map.count({OwnerId::instrument(*audio->id()), std::nullopt}))
-				    .to_equal(size_t{1});
 			}
-			expect(song->live.param_backup.pending.empty()).to_be_true();
 		}
 		deluge::ui::scenes::spec::make_current(saved);
 	});
@@ -100,13 +98,12 @@ describe param_backup("the song's param backup, by owner and clip id", ${
 				expect(drum->id().has_value()).to_be_true();
 			}
 			expect(row->paramManager.containsAnyMainParamCollections()).to_be_true();
-			expect(f.song->live.param_backup.pending.empty()).to_be_true();
 		}
 		deluge::ui::scenes::spec::make_current(saved);
 		display = nullptr;
 	});
 
-	it("an owner not yet adopted is backed up by itself, and moves under its id when adopted", _ {
+	it("an owner's clipless set is held by the owner, adopted or not", _ {
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_kit_song();
 		Song* const saved = currentSong;
 		deluge::ui::scenes::spec::make_current(f.song);
@@ -115,16 +112,14 @@ describe param_backup("the song's param backup, by owner and clip id", ${
 		ParamManagerForTimeline params;
 		expect(params.setupWithPatching()).to_equal(Error::NONE);
 		Sound::initParams(&params);
-		f.song->live.param_backup.backUp(*drum, nullptr, &params, true);
-		expect(f.song->live.param_backup.pending.size()).to_equal(size_t{1});
-		expect(f.song->live.param_backup.getPreferablyWithClip(*drum, nullptr)).not_().to_be_null();
+		deluge::bridge::hold_params(*drum, nullptr, &params, true);
+		expect(drum->clipless_params()).not_().to_be_null();
+		expect(deluge::bridge::held_params(*drum, nullptr))
+		    .to_equal(static_cast<ParamManager*>(drum->clipless_params()));
 
 		static_cast<Kit*>(f.instrument)->addDrum(drum);
 		expect(drum->id().has_value()).to_be_true();
-		expect(f.song->live.param_backup.pending.empty()).to_be_true();
-		if (drum->id()) {
-			expect(f.song->live.param_backup.map.count({OwnerId::drum(*drum->id()), std::nullopt})).to_equal(size_t{1});
-		}
+		expect(drum->clipless_params()).not_().to_be_null();
 		deluge::ui::scenes::spec::make_current(saved);
 	});
 
@@ -138,11 +133,7 @@ describe param_backup("the song's param backup, by owner and clip id", ${
 		if (made != nullptr) {
 			expect(made->docOutput_).not_().to_be_null();
 			expect(made->id().has_value()).to_be_true();
-			expect(f.song->live.param_backup.pending.empty()).to_be_true();
-			if (made->id()) {
-				expect(f.song->live.param_backup.map.count({OwnerId::instrument(*made->id()), std::nullopt}))
-				    .to_equal(size_t{1});
-			}
+			expect(made->clipless_params()).not_().to_be_null();
 		}
 		deluge::ui::scenes::spec::make_current(saved);
 	});

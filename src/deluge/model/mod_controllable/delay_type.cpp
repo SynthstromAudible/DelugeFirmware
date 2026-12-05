@@ -26,7 +26,7 @@
 #include "model/note/note_row.h"
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/lane_target.h"
-#include "model/project_bridge/param_backup.h"
+#include "model/project_bridge/param_held.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
@@ -130,31 +130,40 @@ void forEachChain(Song& song, const std::function<void(EffectsOwner, ParamManage
 		    output->type == OutputType::SYNTH || output->type == OutputType::KIT || output->type == OutputType::AUDIO;
 		return hasChain ? deluge::model::effects_owner_of(deluge::model::owner_of(*output)) : std::nullopt;
 	};
-	// A backup's owner by its address, or (not yet adopted) itself.
-	const auto engineOf = [&](deluge::project::OwnerId owner) -> std::optional<EffectsOwner> {
-		if (owner.kind == deluge::project::OwnerId::Kind::DRUM) {
-			Drum* drum = deluge::bridge::drumWithId(song, owner.id);
-			return drum != nullptr && drum->type == DrumType::SOUND ? static_cast<SoundDrum*>(drum)->effectsOwner()
-			                                                        : std::nullopt;
-		}
-		Output* output = deluge::bridge::outputWithId(song, owner.id); // hibernating instruments too
-		return output != nullptr ? audioOwnerOf(output) : std::nullopt;
-	};
-	for (auto& [key, paramManager] : song.live.param_backup.map) {
-		if (const std::optional<EffectsOwner> owner = engineOf(key.owner)) {
-			visit(*owner, paramManager);
-		}
-	}
-	for (deluge::bridge::ParamBackup::Pending& entry : song.live.param_backup.pending) {
-		if (Output* output = entry.owner.output()) {
-			if (const std::optional<EffectsOwner> owner = audioOwnerOf(output)) {
-				visit(*owner, entry.params);
+	// Each track's clipless set, and each sound drum's, held by the owner (hibernating instruments too)
+	const auto clipless_of = [&](Output& output) {
+		if (ParamManagerForTimeline* clipless = output.clipless_params()) {
+			if (const std::optional<EffectsOwner> owner = audioOwnerOf(&output)) {
+				visit(*owner, *clipless);
 			}
 		}
-		else if (Drum* drum = entry.owner.drum(); drum->type == DrumType::SOUND) {
-			visit(*static_cast<SoundDrum*>(drum)->effectsOwner(), entry.params);
+		if (output.type == OutputType::KIT) {
+			for (Drum* drum : static_cast<Kit&>(output).drums()) {
+				if (drum->type == DrumType::SOUND) {
+					if (ParamManagerForTimeline* clipless = static_cast<SoundDrum*>(drum)->clipless_params()) {
+						visit(*static_cast<SoundDrum*>(drum)->effectsOwner(), *clipless);
+					}
+				}
+			}
 		}
+	};
+	for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
+		clipless_of(*output);
 	}
+	for (Output* output = song.live.media.first_hibernating_instrument; output != nullptr; output = output->next) {
+		clipless_of(*output);
+	}
+	// Each set an owner holds for a clip
+	deluge::bridge::for_each_held(song, [&](deluge::bridge::ParamHolder owner, uint32_t, ParamManager& params) {
+		if (Output* output = owner.output()) {
+			if (const std::optional<EffectsOwner> chain = audioOwnerOf(output)) {
+				visit(*chain, params);
+			}
+		}
+		else if (Drum* drum = owner.drum(); drum->type == DrumType::SOUND) {
+			visit(*static_cast<SoundDrum*>(drum)->effectsOwner(), params);
+		}
+	});
 }
 
 namespace {

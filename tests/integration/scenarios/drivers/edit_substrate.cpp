@@ -20,6 +20,7 @@
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
 #include "model/fx/chain_params.h"
+#include "model/project_bridge/param_held.h"
 #include <cstdio>
 
 #include "memory/general_memory_allocator.h"
@@ -971,7 +972,7 @@ void testBlankDxSynth(deluge::edits::Context& ctx) {
 	      "blank dx: its state is a DX7-mode sound on the init voice");
 	check(sound.getSynthMode() == SynthMode::DX7 && sound.dx7Patch.get() != nullptr,
 	      "blank dx: its runtime plays the DX7 engine");
-	ctx.song.live.param_backup.backUp(*synth, nullptr, &paramManager, true);
+	deluge::bridge::hold_params(*synth, nullptr, &paramManager, true);
 	ctx.song.addOutput(synth);
 	check(deluge::harness::soundIncoherence(sound, ctx.song).empty(), "blank dx: its record is what it plays");
 }
@@ -983,7 +984,7 @@ void testSetDxPatch(deluge::edits::Context& ctx) {
 	Instrument* synth = StorageManager::createNewInstrument(OutputType::SYNTH, &paramManager);
 	Sound& sound = *static_cast<SoundInstrument*>(synth);
 	static_cast<SoundInstrument*>(synth)->setupAsBlankSynth(&paramManager, true);
-	ctx.song.live.param_backup.backUp(*synth, nullptr, &paramManager, true);
+	deluge::bridge::hold_params(*synth, nullptr, &paramManager, true);
 	ctx.song.addOutput(synth);
 	const auto slot = deluge::bridge::slotAddressOf(sound);
 	check(slot.has_value(), "dx: the synth has a slot");
@@ -1026,7 +1027,7 @@ void testSetDxPatch(deluge::edits::Context& ctx) {
 
 	ParamManagerForTimeline otherParams;
 	Instrument* other = StorageManager::createNewInstrument(OutputType::SYNTH, &otherParams);
-	ctx.song.live.param_backup.backUp(*other, nullptr, &otherParams, true);
+	deluge::bridge::hold_params(*other, nullptr, &otherParams, true);
 	ctx.song.addOutput(other);
 	if (const auto otherSlot = deluge::bridge::slotAddressOf(*static_cast<SoundInstrument*>(other))) {
 		deluge::edits::SetDxPatch refused{*otherSlot, *patch};
@@ -1175,7 +1176,7 @@ void testPresetChangeHandsOverKnobs(deluge::edits::Context& ctx) {
 	ParamManagerForTimeline oldParams;
 	Instrument* oldSynth = StorageManager::createNewInstrument(OutputType::SYNTH, &oldParams);
 	// Their params go to the song's backups, as an instrument with no clip keeps them.
-	ctx.song.live.param_backup.backUp(*oldSynth, nullptr, &oldParams, true);
+	deluge::bridge::hold_params(*oldSynth, nullptr, &oldParams, true);
 	ctx.song.addOutput(oldSynth);
 	Sound& oldSound = *static_cast<SoundInstrument*>(oldSynth);
 	const auto oldAddress = deluge::bridge::controlsAddressOf(oldSound);
@@ -1194,7 +1195,7 @@ void testPresetChangeHandsOverKnobs(deluge::edits::Context& ctx) {
 
 	ParamManagerForTimeline newParams;
 	Instrument* newSynth = StorageManager::createNewInstrument(OutputType::SYNTH, &newParams);
-	ctx.song.live.param_backup.backUp(*newSynth, nullptr, &newParams, true);
+	deluge::bridge::hold_params(*newSynth, nullptr, &newParams, true);
 	oldSynth->editedByUser = true; // so it hibernates, keeping its record
 	ctx.song.replaceInstrument(oldSynth, newSynth);
 	check(ctx.song.live.media.first_hibernating_instrument == oldSynth, "handover: the old synth hibernates");

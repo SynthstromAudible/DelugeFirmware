@@ -29,6 +29,7 @@
 #include "model/fx/chain_codec.h"
 #include "model/fx/stutter_gesture.h"
 #include "model/model_stack.h"
+#include "model/project_bridge/param_held.h"
 #include "model/project_bridge/param_reads.h"
 #include "model/project_bridge/param_selection.h"
 #include "model/song/song.h"
@@ -438,7 +439,7 @@ bool AudioOutput::writeDataToFile(Serializer& writer, Clip* clipForSavingOutputO
 	// If no activeClip, that means no Clip has this Instrument, so there should be a backedUpParamManager that we
 	// should use / save
 	if (!activeClip) {
-		paramManager = song->live.param_backup.getPreferablyWithClip(this, NULL);
+		paramManager = deluge::bridge::held_params(this, NULL);
 	}
 
 	deluge::model::writeEffectTags(writer, *effectsOwner(), paramManager, true, song, ownControlsAddress());
@@ -499,14 +500,14 @@ Error AudioOutput::readFromFile(Deserializer& reader, Song* song, Clip* clip, in
 	deluge::model::readEffectsFromElement(*effectsOwner(), *element, song->getInputTickMagnitude());
 
 	if (paramManager.containsAnyMainParamCollections()) {
-		song->live.param_backup.backUp(this, NULL, &paramManager);
+		deluge::bridge::hold_params(this, NULL, &paramManager);
 	}
 
 	return Error::NONE;
 }
 
 void AudioOutput::deleteBackedUpParamManagers(Song* song) {
-	song->live.param_backup.deleteFor(this);
+	deluge::bridge::drop_held_params(this);
 }
 
 Clip* AudioOutput::createNewClipForArrangementRecording(ModelStack* modelStack) {

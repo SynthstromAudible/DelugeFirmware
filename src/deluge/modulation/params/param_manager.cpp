@@ -179,7 +179,15 @@ ramError2:
 }
 
 // Make sure other isn't NULL before you call this, you muppet.
-void ParamManager::stealParamCollectionsFrom(ParamManager* other, bool stealExpressionParams) {
+void ParamManager::receive(ParamManager& made) {
+	takeFrom(&made, true);
+}
+
+void ParamManager::receiveMains(ParamManager& made) {
+	takeFrom(&made, false);
+}
+
+void ParamManager::takeFrom(ParamManager* other, bool stealExpressionParams) {
 	if (!other) {
 		FREEZE_WITH_ERROR("E413");
 	}

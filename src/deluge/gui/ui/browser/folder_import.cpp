@@ -17,6 +17,7 @@
 
 #include "gui/ui/browser/folder_import.h"
 #include "model/edits/setting_edit.h"
+#include "model/project_bridge/param_build.h"
 
 #include "libdeluge/clock.h" // deluge_clock_now
 
@@ -983,7 +984,7 @@ getOut:
 				drum->setupAsSample(&paramManager);
 				kit->addDrum(drum);
 				drum->nameIsDiscardable = true;
-				currentSong->live.param_backup.backUp(drum, getCurrentClip(), &paramManager, true);
+				deluge::bridge::park_params(*currentSong, drum, *getCurrentClip(), paramManager, false); // for setDrum
 			}
 
 			AudioFileHolder* holder = range->getAudioFileHolder();

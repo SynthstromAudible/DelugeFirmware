@@ -19,6 +19,7 @@
 #include "model/fx/chain_params.h"
 #include "model/instrument/kit.h"
 #include "model/note/note_row.h"
+#include "model/project_bridge/param_held.h"
 #include "model/project_bridge/song_serialization.h"
 #include "model/song/song.h"
 #include "scenarios/drivers/driver.h"
@@ -108,8 +109,10 @@ long load_then_save(char* xml, size_t xmlLen, deluge::storage::DocumentFormat fo
 	}
 	currentSong = song; // load complete; some deep write paths consult the global
 
-	// Every backup the read made waits for its owner's id, and has it once the load is done.
-	if (!song->live.param_backup.pending.empty()) {
+	// Every set the read held for a clip was taken by that clip once the load is done.
+	int32_t held = 0;
+	deluge::bridge::for_each_held(*song, [&](deluge::bridge::ParamHolder, uint32_t, ParamManager&) { held++; });
+	if (held != 0) {
 		*loadErr = Error::BUG;
 		return -2;
 	}

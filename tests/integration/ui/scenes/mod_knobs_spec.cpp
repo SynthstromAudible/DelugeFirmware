@@ -34,6 +34,7 @@
 #include "board_controls.hpp"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "model/project_bridge/param_held.h"
 #include "modulation/automation/record_events.h"
 #include "modulation/params/arp_param_set.h"
 #include "ui/scenes/menu/context.h"
@@ -956,9 +957,9 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 			synth->dirPath = "SYNTHS";
 			synth->name = name;
 			synth->setupAsDefaultSynth(&params);
-			f.song->live.param_backup.backUp(*synth, nullptr, &params, true);
+			deluge::bridge::hold_params(*synth, nullptr, &params, true);
 			f.song->addOutput(synth);
-			ParamManager* backed = f.song->live.param_backup.getPreferablyWithClip(*synth, nullptr);
+			ParamManager* backed = deluge::bridge::held_params(*synth, nullptr);
 			seed_params(*backed, 1 << 28);
 			return std::pair{synth, backed};
 		};

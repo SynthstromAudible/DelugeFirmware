@@ -3,6 +3,7 @@
 ///        through its temp file, and the counters gates read; then what each job kind does once its document lands.
 ///        On `tests/fixtures/card-preset-browsers.card`, with the card written for real.
 
+#include "model/project_bridge/param_held.h"
 #include "support/popup_capture.h"
 #include "support/song_fixture.h"
 
@@ -163,7 +164,7 @@ describe document_saver("the document saver", $ {
 		sleeper->name = "SLEEPER";
 		sleeper->setupAsDefaultSynth(&params);
 		// A hibernating synth keeps its params backed up with the song, as one that lost its last clip does.
-		scope.song.song->live.param_backup.backUp(sleeper, nullptr, &params, true);
+		deluge::bridge::hold_params(sleeper, nullptr, &params, true);
 		scope.song.song->addOutput(sleeper);
 		scope.song.song->moveInstrumentToHibernationList(sleeper);
 		const auto asleep = [&] {

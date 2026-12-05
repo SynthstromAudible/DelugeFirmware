@@ -65,6 +65,8 @@
 #include "model/project_bridge/chain_bridge.h"
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/mapping_bridge.h"
+#include "model/project_bridge/param_build.h"
+#include "model/project_bridge/param_held.h"
 #include "model/project_bridge/param_reads.h"
 #include "model/project_bridge/param_selection.h"
 #include "model/project_bridge/slot_bridge.h"
@@ -469,29 +471,18 @@ void Song::deleteAllOutputs(Output** prevPointer) {
 }
 
 void Song::deleteAllBackedUpParamManagers() {
-	while (!live.param_backup.map.empty()) {
-		live.param_backup.map.erase(live.param_backup.map.begin());
-	}
-	while (!live.param_backup.pending.empty()) {
-		live.param_backup.pending.pop_front();
+	// The song is going: its clips may be gone already and its model goes whole, so only the sets owners hold for
+	// clips are let go here (the clipless sets go with their owners)
+	std::vector<deluge::bridge::ParamHolder> owners;
+	deluge::bridge::for_each_held(
+	    *this, [&](deluge::bridge::ParamHolder owner, uint32_t, ParamManager&) { owners.push_back(owner); });
+	for (deluge::bridge::ParamHolder owner : owners) {
+		deluge::bridge::held_of(owner)->clear();
 	}
 }
 
 void Song::deleteAllBackedUpParamManagersWithClips() {
-	for (auto it = live.param_backup.map.begin(); it != live.param_backup.map.end();) {
-		if (it->first.clip_id.has_value()) {
-			it = live.param_backup.map.erase(it);
-		}
-		else {
-			++it;
-		}
-	}
-	std::erase_if(live.param_backup.pending, [](const deluge::bridge::ParamBackup::Pending& entry) {
-		if (!entry.clip_id.has_value()) {
-			return false;
-		}
-		return true;
-	});
+	deluge::bridge::drop_clip_keyed_params(*this);
 }
 
 bool Song::completeBlankPreset(const deluge::storage::AcquireResult& acquired) {
@@ -1360,7 +1351,7 @@ void Song::adoptDrum(Drum* drum, bool arrive) {
 	if (arrive) {
 		drum_arrived(*drum);
 	}
-	live.param_backup.adopt(*drum); // its backups, made before it had its id here, go under its id now
+	deluge::bridge::bind_clipless(*this, drum); // its clipless set reads its (drum, none) lanes from here
 }
 
 bool Song::bind_drum_record(Drum& drum) {
@@ -1378,7 +1369,6 @@ bool Song::bind_drum_record(Drum& drum) {
 			static_cast<Sound&>(static_cast<SoundDrum&>(drum)).bindState(*state, record->instrument->routing);
 		}
 	}
-	live.param_backup.adopt(drum);
 	return true;
 }
 
@@ -1467,7 +1457,7 @@ void Song::adoptOutput(Output* output) {
 		deluge::bridge::recordArrivingOutput(*output, *this);
 	}
 	deluge::bridge::recordOutputChain(*output, *this); // a kit's or an audio track's effects are its record's too
-	live.param_backup.adopt(*output); // its backups, made before it had its id here, go under its id now
+	deluge::bridge::bind_clipless(*this, output);      // its clipless set reads its (output, none) lanes from here
 }
 
 // Drop an output's identity record on genuine destruction. Callers guard on currentSong && docOutput_
@@ -2048,7 +2038,7 @@ loadOutput:
 
 	// Bind each AudioClip's unpatched automation node storage to a DOM-owned store, like the song-global one below.
 	// Every edit and undo then operates on DOM-owned data and save reads it directly. The store lives on the
-	// heap-stable, never-relocating ParamSet, so it survives the clip through ParamBackup steal/restore. AudioClips
+	// heap-stable, never-relocating ParamSet, so it survives the clip. AudioClips
 	// carry a single unpatched set (a host chain's); instrument clips are bound further below.
 	for (ClipArray* clipArray : arrays) {
 		for (int32_t c = 0; c < std::ssize(*clipArray); c++) {
@@ -2065,9 +2055,9 @@ loadOutput:
 				}
 			}
 			// Relocate instrument-shared clip-level automation into the persistent tree, keyed by
-			// (instrument(output), clip), the persistent form of ParamBackup. Synth = unpatched + patched; kit
+			// (instrument(output), clip), the model's lanes for that clip. Synth = unpatched + patched; kit
 			// clip-level FX = unpatched only (a host chain's). Expression (MPE) is relocated too. Because
-			// stealParamCollectionsFrom moves only collection pointers, this external binding rides the ParamSet
+			// receive() moves only collection pointers, this external binding rides the ParamSet
 			// through every park / restore / clip-death re-key, so resolution survives all of it. MIDI CC stores stay
 			// inline until the per-clip binding below.
 			else if (thisClip->type == ClipType::INSTRUMENT && thisClip->output != nullptr
@@ -2097,6 +2087,7 @@ loadOutput:
 						// edits share it.
 						if (PatchCableSet* pcs = thisClip->paramManager.getPatchCableSet()) {
 							pcs->relocateDepthsInto(mgr.cable_depths);
+							pcs->relocateRecordsInto(mgr.cables);
 						}
 					}
 					// Relocate this manager's expression (MPE) automation into the tree at the same (instrument, clip)
@@ -2108,7 +2099,7 @@ loadOutput:
 					seedBendRangesFromEngine(*thisClip);
 					// Per-drum (NoteRow) automation for a kit clip, keyed (drum(drum id), clip). Each SoundDrum NoteRow
 					// holds its own manager (independent automation per (drum, clip) pair), parked as (SoundDrum, clip)
-					// in ParamBackup. The binding rides the ParamSet, as above.
+					// held for it. The binding rides the ParamSet, as above.
 					if (thisClip->output->type == OutputType::KIT) {
 						InstrumentClip* ic = static_cast<InstrumentClip*>(thisClip);
 						for (int32_t n = 0; n < std::ssize(ic->noteRows); n++) {
@@ -2136,6 +2127,7 @@ loadOutput:
 							// Per-drum cable depth lanes: the same (drum, clip) key.
 							if (PatchCableSet* dpcs = nr.paramManager.getPatchCableSet()) {
 								dpcs->relocateDepthsInto(dmgr.cable_depths);
+								dpcs->relocateRecordsInto(dmgr.cables);
 							}
 						}
 					}
@@ -2157,8 +2149,7 @@ loadOutput:
 			anyOutputsSoloingInArrangement = true;
 		}
 
-		if (thisOutput->loaded_instances.empty()
-		    && live.param_backup.getPreferablyWithClip(*thisOutput, nullptr) == nullptr
+		if (thisOutput->loaded_instances.empty() && deluge::bridge::held_params(*thisOutput, nullptr) == nullptr
 		    && thisOutput->type == OutputType::AUDIO) {
 			// This clip has no way to get a param manager, and no clips to help it out. Need to create a backup or
 			// things will go wrong later.
@@ -2167,7 +2158,7 @@ loadOutput:
 			paramManager.setupUnpatched();
 			deluge::model::initGlobalParams(&paramManager);
 
-			this->live.param_backup.backUp(*thisOutput, nullptr, &paramManager);
+			deluge::bridge::hold_params(*thisOutput, nullptr, &paramManager);
 		}
 
 		// Each instance the file held, its clip found by its index; one the file names wrongly is dropped
@@ -2299,7 +2290,7 @@ loadOutput:
 	// by now. bindMainParamSetDomStores binds unpatched (always) + patched (synth/drum only) and no-ops for MIDI/CV.
 	// For KIT clips the drum params live per-NoteRow, so bind each row's manager too (the kit clip-level manager is
 	// its unpatched-only global FX). ParamSets are heap-allocated, so their stores survive NoteRow relocation and
-	// ParamBackup steal.
+	// receive().
 	{
 		std::array<ClipArray*, 2> const instClipArrays{&live.clips.session_clips, &live.clips.arrangement_only_clips};
 		for (ClipArray* clipArray : instClipArrays) {
@@ -2328,9 +2319,9 @@ loadOutput:
 					// A MIDI_OUT clip manager holds a MIDIParamCollection (variable per-CC AutoParams) at
 					// summaries[0], not a ParamSet. Relocate its CC automation into the clip's per-clip tree store,
 					// keyed by Clip::id in project.clip_params like audio clips, because MIDI CC automation is
-					// per-clip (each InstrumentClip owns it; never instrument-shared, never in ParamBackup). doc()
-					// builds an OwnerId::clip(clip) / Kind::MIDI address for these. CV has no MIDIParamCollection and
-					// is skipped.
+					// per-clip (each InstrumentClip owns it; never instrument-shared, never held by an instrument).
+					// doc() builds an OwnerId::clip(clip) / Kind::MIDI address for these. CV has no MIDIParamCollection
+					// and is skipped.
 					if (thisClip->paramManager.containsAnyParamCollectionsIncludingExpression()) {
 						MIDIParamCollection* midi = thisClip->paramManager.getMIDIParamCollection();
 						// Clips always have a durable id (ctor-minted), so relocate keyed by it.
@@ -4169,54 +4160,8 @@ void Song::setupPatchingForAllParamManagers() {
 }
 
 void Song::deleteBackedUpParamManagersForClip(Clip* clip) {
-
 	AudioEngine::logAction("Song::deleteBackedUpParamManagersForClip");
-
-	const uint32_t clipId = clip->id();
-	for (auto it = live.param_backup.map.begin(); it != live.param_backup.map.end();) {
-		if (it->first.clip_id != clipId) {
-			++it;
-			continue;
-		}
-
-		const deluge::project::OwnerId owner = it->first.owner;
-
-		auto itNull = live.param_backup.map.find({owner, std::nullopt});
-
-		// If a no-Clip backup already exists for this owner, replace its contents with this one's
-		if (itNull != live.param_backup.map.end()) {
-			itNull->second.destructAndForgetParamCollections();
-			itNull->second.stealParamCollectionsFrom(&it->second);
-			it = live.param_backup.map.erase(it);
-		}
-
-		// Otherwise, just re-key this entry to the null Clip. extract() re-links the node without moving the
-		// ParamManager, and the re-inserted entry sorts before the current position, so it won't be revisited.
-		else {
-			auto node = live.param_backup.map.extract(it++);
-			node.key().clip_id = std::nullopt;
-			live.param_backup.map.insert(std::move(node));
-		}
-	}
-	// An owner not yet adopted keeps its clip's backups pending: the same, by the owner itself.
-	auto& pending = live.param_backup.pending;
-	for (auto it = pending.begin(); it != pending.end();) {
-		if (it->clip_id != clipId) {
-			++it;
-			continue;
-		}
-		auto itNull = std::ranges::find_if(pending, [&](const deluge::bridge::ParamBackup::Pending& entry) {
-			return entry.owner.is(it->owner) && !entry.clip_id;
-		});
-		if (itNull != pending.end()) {
-			itNull->params.destructAndForgetParamCollections();
-			itNull->params.stealParamCollectionsFrom(&it->params);
-			it = pending.erase(it);
-		}
-		else {
-			(it++)->clip_id = std::nullopt;
-		}
-	}
+	deluge::bridge::clip_destroyed(*this, *clip); // each owner's lanes for it become the owner's clipless lanes
 }
 
 // TODO: should we also check whether any arranger clips active and playing in session mode? For next function
@@ -4518,7 +4463,7 @@ void Song::sortOutWhichClipsAreActiveWithoutSendingPGMs(ModelStack* modelStack,
 		// Ok, back to the main task - if there's no activeClip...
 		else {
 			if (output->type == OutputType::SYNTH || output->type == OutputType::KIT) {
-				if (!live.param_backup.getPreferablyWithClip(*output, nullptr)) {
+				if (!deluge::bridge::held_params(*output, nullptr)) {
 #if ALPHA_OR_BETA_VERSION
 					deluge::base::notify::notice("E044");
 #endif
@@ -4539,8 +4484,8 @@ void Song::sortOutWhichClipsAreActiveWithoutSendingPGMs(ModelStack* modelStack,
 			for (Drum* thisDrum : kit->drums()) {
 				if (thisDrum->type == DrumType::SOUND) {
 					SoundDrum* soundDrum = (SoundDrum*)thisDrum;
-					if (!live.param_backup.getPreferablyWithClip(soundDrum,
-					                                             NULL)) { // If no backedUpParamManager...
+					if (!deluge::bridge::held_params(soundDrum,
+					                                 NULL)) { // If no backedUpParamManager...
 						if (!findParamManagerForDrum(kit,
 						                             soundDrum)) { // If no ParamManager with a NoteRow somewhere...
 							FREEZE_WITH_ERROR("E102");
@@ -4699,7 +4644,7 @@ void Song::ensureAllInstrumentsHaveAClipOrBackedUpParamManager(char const* error
 		if (getClipWithOutput(thisOutput)) {}
 
 		else {
-			if (!live.param_backup.getPreferablyWithClip(*thisOutput, nullptr)) {
+			if (!deluge::bridge::has_params(*this, thisOutput)) {
 				FREEZE_WITH_ERROR(errorMessageNormal);
 			}
 		}
@@ -4719,7 +4664,7 @@ void Song::ensureAllInstrumentsHaveAClipOrBackedUpParamManager(char const* error
 		}
 
 		else {
-			if (!live.param_backup.getPreferablyWithClip(*thisInstrument, nullptr)) {
+			if (!deluge::bridge::has_params(*this, static_cast<Output*>(thisInstrument))) {
 				FREEZE_WITH_ERROR(errorMessageHibernating);
 			}
 		}
@@ -5298,7 +5243,7 @@ AudioOutput* Song::createNewAudioOutput(Output* replaceOutput) {
 
 	deluge::model::initAudioClipParams(&newParamManager);
 
-	live.param_backup.backUp(*newOutput, nullptr, &newParamManager, true);
+	deluge::bridge::hold_params(*newOutput, nullptr, &newParamManager, true);
 
 	if (replaceOutput) {
 		replaceOutputLowLevel(newOutput, replaceOutput);

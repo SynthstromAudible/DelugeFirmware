@@ -4,6 +4,7 @@
 ///        hibernating one is listed too, and another type's or another folder's are not. On
 ///        `tests/fixtures/card-preset-load.card`.
 
+#include "model/project_bridge/param_held.h"
 #include "support/preset_card.h"
 #include "support/song_fixture.h"
 
@@ -49,7 +50,7 @@ struct Scope {
 		sleeper->dirPath = "SYNTHS";
 		sleeper->name = "SYNT001";
 		sleeper->setupAsDefaultSynth(&params);
-		song.song->live.param_backup.backUp(sleeper, nullptr, &params, true);
+		deluge::bridge::hold_params(sleeper, nullptr, &params, true);
 		song.song->addOutput(sleeper);
 		song.song->moveInstrumentToHibernationList(sleeper);
 		fx::make_current(song.song);
