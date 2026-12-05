@@ -61,6 +61,19 @@ This folder contains the interactive Deluge Companion app that is embedded in th
 - Capability taxonomy updates: `stores/capability_store.ts`
 - Data content updates: `data/shortcuts/**/*.md` then regenerate JSON
 
+## Generated shortcut pages
+
+`utils/convert-md-to-json.ts` also regenerates the shortcut tables in
+`src/content/docs/reference/shortcuts.mdx` and
+`src/content/docs/guidebook/appendix/a-quick-reference-commands.mdx` (via `utils/generate-shortcut-tables.ts`).
+It replaces everything between the `BEGIN/END GENERATED SHORTCUT TABLES` markers, so the companion markdown is
+the single source of truth: edit shortcuts here, never in those tables. This runs on `pnpm build` and in
+`pnpm dev` watch mode; to run it by hand use `pnpm run generate:companion-data`.
+
+`pnpm run check:companion-data` (part of `pnpm check`, which runs on website PRs) fails if the JSON or either
+page doesn't match the companion markdown, e.g. after a hand edit to a generated table or a companion change
+committed without regenerating.
+
 ## Shortcut markdown control names
 
 Control names in `shortcut` blocks are the `Control` enum names in `data/targets.ts` (case-insensitive).

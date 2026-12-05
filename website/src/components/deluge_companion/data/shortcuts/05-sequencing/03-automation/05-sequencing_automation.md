@@ -102,3 +102,23 @@ press(GRID), turn(PARAMETER)
 ```
 
 Press grid pad(s) to select a step or range of steps, then turn the gold knobs to adjust step automation. The pads do not need to stay held in this mode.
+
+# Select automation parameter
+
+#COMMUNITY #AUTOMATION #AUTOMATION_OVERVIEW #AUTOMATION_PARAMETER
+
+```shortcut
+press(GRID), hold(SHIFT) + press(GRID), turn(SELECT)
+```
+
+On the Automation Overview, press a parameter's pad to edit it. From the Automation Editor, hold Shift and press a parameter's shortcut pad, or turn Select to scroll through parameters.
+
+# Create automation ramp
+
+#COMMUNITY #AUTOMATION_PARAMETER
+
+```shortcut
+hold(GRID) + press(GRID)
+```
+
+In the Automation Editor, hold a pad and press a pad in another column to draw a smooth ramp between the two values.

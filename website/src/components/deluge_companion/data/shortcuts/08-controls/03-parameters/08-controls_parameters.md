@@ -121,13 +121,23 @@ Pastes the copied automation onto the parameter of the pushed gold knob.
 
 # Parameter change / lock per note in clip view
 
-#OFFICIAL #CLIP
+#OFFICIAL #COMMUNITY #CLIP #SYNTH #KIT
 
 ```shortcut
 hold(GRID_LIT) + turn(PARAMETER)
 ```
 
-Hold a note pad and turn a gold knob to set a parameter lock for that note.
+Hold one or more note pads and turn a gold knob to set a parameter lock for just those notes (up to 8 per note). Notes with locks are drawn white. Parameters shared by the whole sound (e.g. reverb, delay, mod FX) can't be locked and get step automation instead.
+
+# Delete parameter lock (Note Editor)
+
+#COMMUNITY #MENU #MENU_NOTE #SYNTH #KIT
+
+```shortcut
+hold(SHIFT) + press(SAVE)
+```
+
+In the Note Editor's PARAM LOCKS page (hold the note, press Select, then Cross to reach the second page), highlight a lock and press Shift + Save to delete it. Choose CLEAR ALL to remove every lock on the note.
 
 # Parameter change / lock per clip in session view or arranger view
 

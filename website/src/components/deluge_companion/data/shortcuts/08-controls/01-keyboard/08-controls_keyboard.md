@@ -82,3 +82,13 @@ turn(X)
 ```
 
 Changes keyboard note offset (scrolls the keyboard). In the isomorphic and in-key layouts, Shift + turning X changes the row step (interval between rows) instead.
+
+# Keyboard change root note
+
+#OFFICIAL #KEYBOARD #SYNTH #MIDI #CV
+
+```shortcut
+hold(SCALE) + turn(SELECT)
+```
+
+In keyboard view with scale mode on, hold Scale and turn Select to change the root note.

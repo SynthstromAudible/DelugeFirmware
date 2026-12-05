@@ -132,3 +132,13 @@ hold(SHIFT) + press(LEARN)
 ```
 
 Unlearns a MIDI Follow channel or device from the current MIDI Follow submenu.
+
+# Learn global MIDI command (e.g. LOOP, LAYERING LOOP, RESTART)
+
+#OFFICIAL #COMMUNITY #MENU #MENU_SETTINGS
+
+```shortcut
+hold(SHIFT) + press(SELECT), turn(SELECT), press(SELECT), hold(LEARN) + press(EXTERNAL)
+```
+
+Open SETTINGS > MIDI > COMMANDS, scroll to a command, then hold Learn and send the MIDI note / CC (for example from a footswitch). Turning Select or pressing Shift + Learn on the command clears it.

@@ -505,3 +505,13 @@ hold(SHIFT) + hold(Y) + turn(Y)
 ```
 
 Moves every note in the current clip up or down one step of the current scale. Other clips are not affected.
+
+# Move held notes by a semitone (accidentals)
+
+#COMMUNITY #SYNTH #MIDI #CV
+
+```shortcut
+hold(GRID_LIT) + hold(SHIFT) + turn(Y)
+```
+
+In a scale mode clip, hold one or more note pads, hold Shift and turn the vertical encoder to move the held notes up or down a semitone, out of the scale (as an accidental) or back into it. Nothing moves if a note would land on another note. Without a note held, Shift + turning vertical changes the clip colour.

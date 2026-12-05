@@ -317,4 +317,4 @@ Requires "Alternative Playback Start Behaviour" enabled. With playback off.
 press(CROSS)
 ```
 
-Toggles automatic scrolling during playback in Arranger View.
+Toggles automatic scrolling during playback in Arranger View. While it's on, pressing Play in Arranger View starts from the current screen, and holding the horizontal encoder + Play starts from the beginning instead.

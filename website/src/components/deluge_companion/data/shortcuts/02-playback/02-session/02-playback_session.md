@@ -238,3 +238,13 @@ hold(SONG) + turn(SELECT)
 ```
 
 Changes session view layout between rows and grid.
+
+# Move section (grid layout)
+
+#COMMUNITY #SESSION #SESSION_GRID
+
+```shortcut
+hold(AUDITION) + turn(Y)
+```
+
+In the Grid session layout, hold a section pad and turn the vertical encoder to move the section (and all its clips) up or down.
