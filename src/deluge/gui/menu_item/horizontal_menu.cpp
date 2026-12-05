@@ -327,7 +327,9 @@ void HorizontalMenu::selectEncoderAction(int32_t offset) {
 		return;
 	}
 
-	child->selectEncoderAction(offset * calcNextKnobSpeed(offset));
+	child->selectEncoderAction(acceleration().scaledOffset(offset, getSystemTime(),
+	                                                       deluge::hid::encoders::kHorizontalMenuAcceleration,
+	                                                       FlashStorage::black_encoder_multiplier));
 	focusChild(child);
 	displayNotification(child);
 }
@@ -635,10 +637,6 @@ void HorizontalMenu::renderColumnLabel(MenuItem* menuItem, int32_t labelY, int32
 deluge::hid::encoders::EncoderAcceleration& HorizontalMenu::acceleration() {
 	static deluge::hid::encoders::EncoderAcceleration state;
 	return state;
-}
-
-double HorizontalMenu::calcNextKnobSpeed(int8_t offset) {
-	return acceleration().advance(offset, getSystemTime(), deluge::hid::encoders::kHorizontalMenuAcceleration);
 }
 
 void HorizontalMenu::handleItemAction(MenuItem* menuItem) {
