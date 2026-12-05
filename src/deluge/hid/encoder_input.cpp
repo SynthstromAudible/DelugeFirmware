@@ -36,9 +36,6 @@
 
 namespace deluge::hid::encoders {
 
-uint32_t timeModEncoderLastTurned[2];
-static int8_t modEncoderInitialTurnDirection[2];
-
 static uint32_t timeNextSDTestAction = 0;
 static int32_t nextSDTestDirection = 1;
 
@@ -175,19 +172,8 @@ checkResult:
 			if (offset != 0) {
 				anything = true;
 
-				// Do it, only if
-				if (offset + modEncoderInitialTurnDirection[e] != 0) {
-					int8_t offset_accelerated = offset * encoder.calcNextKnobSpeed(offset);
-
-					getCurrentUI()->modEncoderAction(e, offset_accelerated);
-
-					modEncoderInitialTurnDirection[e] = 0;
-				}
-
-				// Otherwise, write this off as an accidental wiggle
-				else {
-					modEncoderInitialTurnDirection[e] = offset;
-				}
+				int32_t acceleratedOffset = static_cast<int32_t>(offset * encoder.calcNextKnobSpeed(offset));
+				getCurrentUI()->modEncoderAction(e, acceleratedOffset);
 			}
 		}
 	}

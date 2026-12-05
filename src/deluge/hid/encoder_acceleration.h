@@ -47,7 +47,9 @@ private:
 	int8_t last_offset_ = 0;
 };
 
-inline constexpr EncoderAcceleration::Tuning kGoldEncoderAcceleration{};
+// Keep deliberate turns at one step per edge. A gap of 35 ms also clears any
+// momentum left by a fast spin; sustained 20 ms intervals can still reach 3x.
+inline constexpr EncoderAcceleration::Tuning kGoldEncoderAcceleration{.speed_scale = 0.07, .reset_after = 0.035};
 inline constexpr EncoderAcceleration::Tuning kHorizontalMenuAcceleration{.max_multiplier = 5.0};
 
 } // namespace deluge::hid::encoders
