@@ -566,60 +566,79 @@ void record_recording_starts(::Song& song) {
 	record_taken_recording_starts(song);
 }
 
-void record_taken_recording_starts(::Song& song) {
-	const uint8_t count = std::exchange(g_taken_starts_count, 0);
-	if (std::exchange(g_taken_starts_overflowed, false)) {
-		actionLogger.note_record_failed();
-	}
-	if (count == 0) {
-		return;
-	}
-	const std::span<const StartNote> starts{g_taken_starts.data(), count};
-	// Each start in its pass's step, asked for again when the pass changes
-	Action* step = nullptr;
-	std::optional<playback::RecordingPass> step_pass;
-	const auto step_of = [&](playback::RecordingPass pass) {
-		if (step_pass != pass) {
-			step_pass = pass;
-			step = actionLogger.step_for(ActionType::RECORD, pass);
-			if (step == nullptr) {
-				actionLogger.note_record_failed();
-			}
+namespace {
+/// @return Whether @p pass comes after @p after (any pass does, after none).
+bool after_pass(playback::RecordingPass pass, std::optional<playback::RecordingPass> after) {
+	return !after || std::to_underlying(pass) > std::to_underlying(*after);
+}
+} // namespace
+
+std::optional<playback::RecordingPass> taken_start_pass_after(std::optional<playback::RecordingPass> after) {
+	std::optional<playback::RecordingPass> next;
+	for (const StartNote& start : std::span{g_taken_starts.data(), g_taken_starts_count}) {
+		if (after_pass(start.pass, after) && (!next || std::to_underlying(start.pass) < std::to_underlying(*next))) {
+			next = start.pass;
 		}
-		return step;
-	};
-	const auto oldest = [&](Action& into, ConsequenceRecord record) {
+	}
+	return next;
+}
+
+void record_taken_recording_starts_of(::Song& song, playback::RecordingPass pass) {
+	const std::span<const StartNote> starts{g_taken_starts.data(), g_taken_starts_count};
+	Action* step = nullptr;
+	const auto oldest = [&](ConsequenceRecord record) {
 		if (record) {
-			into.add_consequence_oldest(std::move(record));
+			step->add_consequence_oldest(std::move(record));
 		}
 		else {
 			actionLogger.note_record_failed();
 		}
 	};
 	// Newest first, each at the oldest end: the earliest start ends up oldest, as it began
-	for (uint8_t i = count; i > 0; i--) {
+	for (uint8_t i = starts.size(); i > 0; i--) {
 		const StartNote& start = starts[i - 1];
+		if (start.pass != pass) {
+			continue;
+		}
 		if (start.kind == RecordingStart::OVERDUB_NEW_OUTPUT || !song.project.topology.clips.contains(start.clip)) {
 			actionLogger.note_record_failed();
 			continue;
 		}
-		Action* const into = step_of(start.pass);
-		if (into == nullptr) {
-			continue;
+		if (step == nullptr) {
+			step = actionLogger.step_for(ActionType::RECORD, pass);
+			if (step == nullptr) {
+				actionLogger.note_record_failed();
+				return;
+			}
 		}
 		if (start.kind == RecordingStart::CLIP) {
-			oldest(*into, make_consequence<ConsequenceClipBeginLinearRecord>(start.clip));
+			oldest(make_consequence<ConsequenceClipBeginLinearRecord>(start.clip));
 			continue;
 		}
 		// Undo, walking back, stops the overdub, then removes it; redo adds it back, then turns it on
-		oldest(*into, make_consequence<ConsequenceOverdubBegun>(start.clip));
-		oldest(*into, make_consequence<ConsequenceEdit>(edits::make_inverse<edits::RemoveClip>(start.clip)));
-		into->xScrollClip[BEFORE] = 0; // for undoing looping, as a clip's existence was recorded
-		into->xScrollClip[AFTER] = 0;
+		oldest(make_consequence<ConsequenceOverdubBegun>(start.clip));
+		oldest(make_consequence<ConsequenceEdit>(edits::make_inverse<edits::RemoveClip>(start.clip)));
+		step->xScrollClip[BEFORE] = 0; // for undoing looping, as a clip's existence was recorded
+		step->xScrollClip[AFTER] = 0;
 	}
-	if (Action* const newest = actionLogger.firstAction[BEFORE]; newest != nullptr && newest == step) {
-		actionLogger.updateAction(newest); // its view's scroll, now the recording is in it
+	if (step != nullptr && step == actionLogger.firstAction[BEFORE]) {
+		actionLogger.updateAction(step); // its view's scroll, now the recording is in it
 	}
+}
+
+void end_taken_recording_starts() {
+	g_taken_starts_count = 0;
+	if (std::exchange(g_taken_starts_overflowed, false)) {
+		actionLogger.note_record_failed();
+	}
+}
+
+void record_taken_recording_starts(::Song& song) {
+	for (std::optional<playback::RecordingPass> pass = taken_start_pass_after(std::nullopt); pass;
+	     pass = taken_start_pass_after(pass)) {
+		record_taken_recording_starts_of(song, *pass);
+	}
+	end_taken_recording_starts();
 }
 
 bool note_dropped_clip(Clip& clip) {

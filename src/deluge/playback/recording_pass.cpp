@@ -29,7 +29,7 @@ std::atomic<uint32_t> g_pass{0};
 } // namespace
 
 RecordingPass current_pass() noexcept {
-	return RecordingPass{g_pass.load(std::memory_order_acquire)};
+	return RecordingPass{g_pass.load(std::memory_order_relaxed)};
 }
 
 void begin_pass() noexcept {

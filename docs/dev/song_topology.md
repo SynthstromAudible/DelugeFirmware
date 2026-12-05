@@ -361,11 +361,12 @@ and record off do.
 
 The interaction tier drains the channel where no gesture holds a step (`modulation::commit_take`). That is the commit
 before every job, an undo or redo, a live note's or pad's entry before its row is found, and an interaction-tier start.
-It drains after the take's values, then records the recordings begun. Each change's exact inverse is recorded by id
-into its pass's RECORD step (`ActionLogger::step_for`), as an Edit's is: a `RecordedNotes` entry merged into the take's
+It drains after the take's values, pass by pass, earliest first: each pass's changes, then its recordings begun. Each
+change's exact inverse is recorded by id into its pass's RECORD step (`ActionLogger::step_for`), as an Edit's is: a `RecordedNotes` entry merged into the take's
 run on its row, or a `ClipLengthState` that does not merge, so an instant stop later in the step keeps its own place.
 A change drained after the next pass began, or after the next take recorded on the interaction tier, still lands in
-its own pass's step, behind the later pass's.
+its own pass's step, behind the later pass's. The drain then closes the steps of every pass before the current one:
+nothing is left to note in them.
 
 The render makes no row either. A note whose row the clip lacks (an early note on a new pitch, a moved note's row in
 the next overdub) waits on the channel, and the drain makes the row and adds it; its sound already played from the

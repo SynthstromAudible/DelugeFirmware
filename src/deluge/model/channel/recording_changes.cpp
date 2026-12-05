@@ -311,14 +311,44 @@ void record_take(::Song& song) {
 		return; // a drain inside a drain: what is noted waits for the next
 	}
 	g_recording_take = true;
+	playback::RecordingPass taken_at{};
 	{
-		// In one moment: a take's changes and the starts noted with them, each recorded by its pass
+		// In one moment: a take's changes, the starts noted with them, and the pass then, before which nothing is left
+		// to note
 		AudioExcludedSection section;
 		take_recording_changes();
 		take_recording_starts();
+		taken_at = playback::current_pass();
 	}
-	record_taken_recording_changes(song);
-	record_taken_recording_starts(song);
+	const uint8_t count = std::exchange(g_taken_count, 0);
+	if (std::exchange(g_taken_overflowed, false)) {
+		actionLogger.note_record_failed();
+	}
+	const std::span<const RecordingChange> changes{g_taken_changes.data(), count};
+	// The earliest pass after @p after among the changes and starts taken
+	const auto pass_after = [&](std::optional<playback::RecordingPass> after) {
+		std::optional<playback::RecordingPass> next = taken_start_pass_after(after);
+		for (const RecordingChange& change : changes) {
+			if ((!after || std::to_underlying(change.pass) > std::to_underlying(*after))
+			    && (!next || std::to_underlying(change.pass) < std::to_underlying(*next))) {
+				next = change.pass;
+			}
+		}
+		return next;
+	};
+	// Pass by pass, earliest first, so an earlier pass's step is found or opened before a later one's: each pass's
+	// changes, then its starts
+	for (std::optional<playback::RecordingPass> pass = pass_after(std::nullopt); pass; pass = pass_after(pass)) {
+		DrainStep steps;
+		for (const RecordingChange& change : changes) {
+			if (change.pass == *pass && change.song == &song) { // another song's take went with that song
+				record_change(song, change, steps, g_taken_audio_takes);
+			}
+		}
+		record_taken_recording_starts_of(song, *pass);
+	}
+	end_taken_recording_starts();
+	actionLogger.close_passes_before(taken_at);
 	g_recording_take = false;
 }
 

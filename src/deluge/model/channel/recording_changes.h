@@ -105,9 +105,11 @@ void take_recording_changes();
 /// @brief [interaction] Records the changes take_recording_changes() took, as record_recording_changes() does.
 void record_taken_recording_changes(::Song& song);
 
-/// @brief [interaction] Records a take's noted changes, then the recordings begun, both taken off the channel in one
-///        moment, each into the step of the pass it was noted in. Only where no gesture holds a step; a drain inside a
-///        drain leaves what is noted for the next.
+/// @brief [interaction] Records a take's noted changes and the recordings begun, both taken off the channel in one
+///        moment, each into the step of the pass it was noted in: pass by pass, earliest first, each pass's changes
+///        before its starts. Then closes the steps of the passes before the one current when it took them: nothing
+///        is left to note in those. Only where no gesture holds a step; a drain inside a drain leaves what is noted
+///        for the next.
 void record_take(::Song& song);
 
 /// @brief [interaction] [audio] Forgets the noted changes of @p clip in the current song: its take was aborted.

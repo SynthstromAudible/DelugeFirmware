@@ -48,6 +48,9 @@ public:
 	///        No screen gate and no view join apply.
 	/// @return The step, or null as getNewAction() gives it (no song, the arrangement records, no room).
 	Action* step_for(ActionType type, const StepOwner& owner);
+	/// @brief [interaction] Closes every step of a pass before @p pass: nothing noted in those passes is left to drain,
+	///        so none records into them again. Called by the drain with the pass current when it took the channel.
+	void close_passes_before(deluge::playback::RecordingPass pass);
 	void recordUnautomatedParamChange(ModelStackWithAutoParam const* modelStack,
 	                                  ActionType actionType = ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE);
 	void recordTempoChange(uint64_t timePerBigBefore, uint64_t timePerBigAfter);
@@ -79,7 +82,7 @@ public:
 	[[nodiscard]] std::size_t undo_memory_bytes() const noexcept;
 
 	/// @brief [interaction] While both lists together hold more than the budget, drops the oldest undo step, never the
-	///        newest (it may be open) nor the current pass's open step (its take may still record into it); then, if
+	///        newest (it may be open) nor an open owner step (its pass may still record into it); then, if
 	///        they still do, the whole redo list. Called where a step closes: when getNewAction() opens the next one,
 	///        and on closeAction(). It walks every record, so not per record.
 	void enforce_budget();

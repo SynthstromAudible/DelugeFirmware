@@ -56,13 +56,15 @@ events become writes to the note records, and an undo applies a transaction's in
   - The render stamps each recording change and start with the pass it was noted in. Interaction-tier recorders use
     the current pass.
   - Every RECORD recorder records through `step_for`, so a change drained after the next pass began still reaches its
-    own pass's step. A root-view change mid-take no longer splits the take.
+    own pass's step. A root-view change mid-take does not split the take; the step keeps the view it began in.
   - The history stays linear. `may_record_behind` lets a pass record into its step only while every newer step is a
     later pass's RECORD step. After any other gesture's step, the pass's next change opens a new step for the same
     pass. Plan B's delta inverses relax that one rule to "always", making a take one entry across gestures.
+  - An earlier pass's step stays open behind a later pass's only until the drain has taken what was noted in it; the
+    drain then closes it, so after an undo no old take's step is open as the newest.
   - The logger's rules for the newest step hold for a step found by owner: it ends the redo history, takes the view as
-    its after-state only when newest, and the budget spares the current pass's open step. An aborted take's start-only
-    step is dropped wherever later passes' steps put it.
+    its after-state only when newest, and the budget spares every open pass step. An aborted take's start-only step is
+    dropped wherever later passes' steps put it.
 - **Gesture runs are still "the newest step holding my run"** (`join_same_scope_only`). They move onto `step_for` with
   an owner of their own next.
 - **Legacy records left:**

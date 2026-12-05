@@ -805,7 +805,7 @@ void Session::justAbortedSomeLinearRecording() {
 
 		// Exit RECORD mode, as indicated on LED
 		if (playbackHandler.recording == RecordingMode::NORMAL) {
-			playbackHandler.recording = RecordingMode::OFF;
+			playbackHandler.switch_recording_off();
 			playbackHandler.setLedStates();
 		}
 	}

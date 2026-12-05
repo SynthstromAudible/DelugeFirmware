@@ -6,6 +6,7 @@
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/action/step_owner.h"
+#include "model/channel/recording_changes.h"
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence.h"
 #include "model/consequence/consequence_clip_begin_linear_record.h"
@@ -147,6 +148,46 @@ describe step_owner("an undo step found by its owner", ${
 		expect(step_of(first)).to_equal(first_step);
 		expect(first_step->xScrollClip[AFTER]).to_equal(scroll_after);
 		f.song->persistentView.xScroll[NAVIGATION_CLIP] = scroll_after;
+		fresh();
+	});
+
+	it("closes an earlier pass's step once the drain has taken what was noted in it", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		fresh();
+		Action* const first_step = step_of(deluge::playback::current_pass());
+		fill(first_step, *f.clip);
+		deluge::playback::begin_pass();
+		fill(step_of(deluge::playback::current_pass()), *f.clip);
+		expect(first_step->openForAdditions).to_equal(true); // it may still take what the render noted in its pass
+		deluge::channel::record_take(*f.song);
+		expect(first_step->openForAdditions).to_equal(false);
+		fresh();
+	});
+
+	it("leaves no earlier pass's step open as the newest once the later one is undone", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		fresh();
+		Action* const first_step = step_of(deluge::playback::current_pass());
+		fill(first_step, *f.clip);
+		deluge::playback::begin_pass();
+		fill(step_of(deluge::playback::current_pass()), *f.clip);
+		expect(actionLogger.revert(BEFORE, false, false)).to_equal(true);
+		expect(actionLogger.firstAction[BEFORE]).to_equal(first_step);
+		expect(first_step->openForAdditions).to_equal(false);
+		fresh();
+	});
+
+	it("spares an earlier pass's open step, waiting for the drain, when the budget drops the oldest", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		fresh();
+		Action* const first_step = step_of(deluge::playback::current_pass());
+		fill(first_step, *f.clip);
+		deluge::playback::begin_pass();
+		fill(step_of(deluge::playback::current_pass()), *f.clip);
+		actionLogger.set_budget_for_test(1);
+		actionLogger.enforce_budget();
+		expect(undo_steps()).to_equal(std::size_t{2});
+		expect(actionLogger.firstAction[BEFORE]->nextAction).to_equal(first_step);
 		fresh();
 	});
 

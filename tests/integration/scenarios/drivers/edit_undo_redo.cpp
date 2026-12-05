@@ -2425,7 +2425,18 @@ void heldAndReversedTarget(Song* song) {
 
 /// A take's change noted on the render (an extend), then the next pass begun on the render (a launch, which starts a
 /// pending overdub) before the drain: the extend's inverse lands in the take's step, the overdub's start in its own.
-void passRaceTarget(Song* song) {
+/// With @p small_budget, the budget drops every step it may as the overdub's step opens: the take's, still waiting for
+/// the drain, is not one of them.
+void pass_race_leg(Song* song, bool small_budget) {
+	// The check's text, named for the variant: no allocation, which the driver's allocator may refuse mid-leg
+#define RACE_CHECK(text) (small_budget ? "pass race, small budget: " text : "pass race: " text)
+	/// Puts the budget back however the leg ends.
+	struct BudgetReset {
+		BudgetReset() = default;
+		BudgetReset(const BudgetReset&) = delete;
+		BudgetReset& operator=(const BudgetReset&) = delete;
+		~BudgetReset() { actionLogger.reset_budget_for_test(); }
+	} const budget_reset;
 	InstrumentClip* clip = start_take(song);
 	if (clip == nullptr) {
 		std::fprintf(io.out, "# no-pass-race-take\n");
@@ -2443,7 +2454,7 @@ void passRaceTarget(Song* song) {
 		end_take(song, clip);
 		return;
 	}
-	std::fprintf(io.out, "# target pass-race\n");
+	std::fprintf(io.out, small_budget ? "# target pass-race-small-budget\n" : "# target pass-race\n");
 	const uint32_t overdub_id = overdub->id();
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, song, clip);
@@ -2453,13 +2464,16 @@ void passRaceTarget(Song* song) {
 	clip->processCurrentPos(stack, 0); // the loop end: extended, noted for the drain
 	deluge::memory::noteRenderBlock(false);
 	const int32_t extended = clip->loopLength();
-	check(extended > length, "pass race: the take is extended at its end");
+	check(extended > length, RACE_CHECK("the take is extended at its end"));
 	clip->armState = ArmState::ON_NORMAL;
 	clip->lastProcessedPos = extended;
 	AudioEngine::audioSampleTimer += 2000;
 	deluge::memory::noteRenderBlock(true);
 	session.doLaunch(false); // the take ends, the overdub begins: the next pass, before the drain
 	deluge::memory::noteRenderBlock(false);
+	if (small_budget) {
+		actionLogger.set_budget_for_test(1);
+	}
 	{
 		// The overdub's length recorded on the interaction tier before the drain, as the instant stop records it: the
 		// overdub's pass
@@ -2468,25 +2482,31 @@ void passRaceTarget(Song* song) {
 		check(deluge::edits::set_recorded_length(ctx, deluge::project::ClipId{overdub_id},
 		                                         static_cast<uint32_t>(recording->loopLength() + 96))
 		          == Error::NONE,
-		      "pass race: the overdub's length recorded");
+		      RACE_CHECK("the overdub's length recorded"));
 	}
 	deluge::modulation::commitBeforeJob(*song);
 	const TakeState after = take_state(clip);
 	const TakeState overdub_after = take_state(song->clipForId(overdub_id));
-	check(undo_steps() == 2, "pass race: the take's step and the overdub's");
+	check(undo_steps() == 2, RACE_CHECK("the take's step and the overdub's"));
 	revert_checked(BEFORE, false, false);
-	check(song->clipForId(overdub_id) == nullptr, "pass race: undone, the overdub goes");
-	check(clip->loopLength() == extended, "pass race: undone, the overdub's step holds no extend of the take's");
+	check(song->clipForId(overdub_id) == nullptr, RACE_CHECK("undone, the overdub goes"));
+	check(clip->loopLength() == extended, RACE_CHECK("undone, the overdub's step holds no extend of the take's"));
 	revert_checked(BEFORE, false, false);
-	check(take_state(clip) == before, "pass race: undone, the take comes back, its extend with it");
+	check(take_state(clip) == before, RACE_CHECK("undone, the take comes back, its extend with it"));
 	revert_checked(AFTER, false, false);
-	check(take_state(clip) == after, "pass race: redone, the take");
+	check(take_state(clip) == after, RACE_CHECK("redone, the take"));
 	revert_checked(AFTER, false, false);
 	Clip* redone = song->clipForId(overdub_id);
-	check(redone != nullptr, "pass race: redone, the overdub");
-	check(redone != nullptr && take_state(redone) == overdub_after, "pass race: redone, the overdub's note");
+	check(redone != nullptr, RACE_CHECK("redone, the overdub"));
+	check(redone != nullptr && take_state(redone) == overdub_after, RACE_CHECK("redone, the overdub's note"));
 	end_take(song, redone);
 	end_take(song, clip);
+}
+#undef RACE_CHECK
+
+void passRaceTarget(Song* song) {
+	pass_race_leg(song, /*small_budget=*/false);
+	pass_race_leg(song, /*small_budget=*/true);
 }
 
 /// A take recording across a change of root view is one step: the step keeps the view it began in.
@@ -2575,7 +2595,42 @@ void passRecordOffTarget(Song* song) {
 	end_take(song, clip);
 }
 
-/// A long take under a small budget: older steps are dropped, the take's open step never is.
+/// An audio take aborted with nothing else recording switches record off: that ends the pass, so a take armed again
+/// is one of its own.
+void passAbortRecordOffTarget(Song* song) {
+	InstrumentClip* clip = start_take(song);
+	if (clip == nullptr) {
+		std::fprintf(io.out, "# no-pass-abort-record-off-take\n");
+		end_take(song, clip);
+		return;
+	}
+	live_on(song, clip, 60, 0);
+	live_off(song, clip, 60, 24);
+	{
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, song, clip);
+		clip->finishLinearRecording(stack, nullptr, 0); // nothing records linearly now
+	}
+	deluge::modulation::commitBeforeJob(*song);
+	if (clip->getCurrentlyRecordingLinearly() || playbackHandler.recording != RecordingMode::NORMAL) {
+		std::fprintf(io.out, "# pass abort record off: the take did not finish\n");
+		end_take(song, clip);
+		return;
+	}
+	std::fprintf(io.out, "# target pass-abort-record-off\n");
+	const deluge::playback::RecordingPass before = deluge::playback::current_pass();
+	session.justAbortedSomeLinearRecording();
+	if (playbackHandler.recording != RecordingMode::OFF) {
+		std::fprintf(io.out, "# pass abort record off: another clip of this song still records\n");
+		end_take(song, clip);
+		return;
+	}
+	check(deluge::playback::current_pass() != before, "pass abort record off: the pass ends");
+	end_take(song, clip);
+}
+
+/// A long take under a small budget, its step the newest throughout: older steps are dropped, the take's never. (An
+/// open step behind a newer one under the budget is the race leg's small-budget variant.)
 void passBudgetTarget(Song* song) {
 	InstrumentClip* clip = start_take(song);
 	if (clip == nullptr) {
@@ -6296,6 +6351,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	passViewChangeTarget(song);
 	passGestureTarget(song);
 	passRecordOffTarget(song);
+	passAbortRecordOffTarget(song);
 	passBudgetTarget(song);
 	passAbortTarget(song);
 	clipShiftByIdTarget(song);

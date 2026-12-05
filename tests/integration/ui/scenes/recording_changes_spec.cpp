@@ -5,6 +5,7 @@
 #include "gui/views/session_root.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
+#include "model/channel/instance_copy.h"
 #include "model/channel/recording_changes.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
@@ -28,6 +29,8 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <utility>
+#include <variant>
 
 using namespace deluge::ui::scenes;
 using deluge::channel::RecordingChange;
@@ -206,6 +209,28 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		expect(f.clip->loopLength()).to_equal(length * 2);
 		expect(actionLogger.revert(BEFORE, false, false)).to_equal(true);
 		expect(f.clip->loopLength()).to_equal(length);
+		fresh(*f.song);
+	});
+
+	it("records one drain's passes in order: an earlier pass's start before a later pass's change", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		fresh(*f.song);
+		deluge::channel::note_recording_start(*f.clip, deluge::channel::RecordingStart::CLIP);
+		deluge::playback::begin_pass(); // the next pass, before the drain
+		const int32_t length = f.clip->loopLength();
+		f.clip->setLoopLength(length * 2);
+		deluge::channel::note_recording_change(
+		    {.kind = Kind::CLIP_EXTENDED, .clip = id_of(*f.clip), .old_length = static_cast<uint32_t>(length)});
+		deluge::channel::record_take(*f.song);
+		const Action* newest = actionLogger.firstAction[BEFORE];
+		expect(newest).not_().to_be_null();
+		expect(newest != nullptr && newest->owner
+		           ? std::to_underlying(std::get<deluge::playback::RecordingPass>(*newest->owner))
+		           : uint32_t{0})
+		    .to_equal(std::to_underlying(deluge::playback::current_pass()));
+		const Action* older = newest != nullptr ? newest->nextAction : nullptr;
+		expect(older).not_().to_be_null();
+		expect(older != nullptr ? older->firstConsequence->type : 0).to_equal(Consequence::CLIP_BEGIN_LINEAR_RECORD);
 		fresh(*f.song);
 	});
 

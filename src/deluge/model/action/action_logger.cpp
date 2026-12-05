@@ -211,7 +211,7 @@ Action* ActionLogger::open_step(ActionType type, bool keep_newest_open) {
 	if (Clip* current = getCurrentClip(); current != nullptr) {
 		newAction->current_clip = deluge::project::ClipId{current->id()};
 	}
-	enforce_budget(); // the previous step is closed now
+	enforce_budget(); // the previous step is closed, or records behind this one only while its pass's notes drain
 	return newAction;
 }
 
@@ -273,6 +273,18 @@ Action* ActionLogger::step_for(ActionType type, const StepOwner& owner) {
 	}
 	updateAction(opened);
 	return opened;
+}
+
+void ActionLogger::close_passes_before(deluge::playback::RecordingPass pass) {
+	for (Action* step = firstAction[BEFORE]; step != nullptr; step = step->nextAction) {
+		if (!step->owner) {
+			continue;
+		}
+		if (const std::optional<deluge::playback::RecordingPass> step_pass = pass_of(*step->owner);
+		    step_pass && std::to_underlying(*step_pass) < std::to_underlying(pass)) {
+			step->openForAdditions = false;
+		}
+	}
 }
 
 void ActionLogger::updateAction(Action* newAction) {
@@ -884,14 +896,14 @@ void ActionLogger::enforce_budget() {
 		++deluge::modulation::renderUndoCloses;
 	}
 #endif
-	// The current pass's open step is spared wherever it is: its take may still record into it
-	const StepOwner current{deluge::playback::current_pass()};
+	// An open owner step is spared wherever it is: its pass may still record into it (the current pass, or an earlier
+	// one whose noted changes the drain has not taken yet)
 	std::size_t total = undo_memory_bytes();
 	while (total > budget_bytes_ && firstAction[BEFORE] != nullptr) {
 		// The oldest step that may go: never the newest (it may be open)
 		Action** droppable = nullptr;
 		for (Action** link = &firstAction[BEFORE]->nextAction; *link != nullptr; link = &(*link)->nextAction) {
-			if ((*link)->owner != current || !(*link)->openForAdditions) {
+			if (!(*link)->owner || !(*link)->openForAdditions) {
 				droppable = link;
 			}
 		}
