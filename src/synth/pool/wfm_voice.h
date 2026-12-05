@@ -428,6 +428,218 @@ private:
 		c.state->phase[k] = c.state->phase[k] + c.block->op[k].inc;
 	}
 
+	/// How an operator reads its wave, resolved once a chunk.
+	enum class Path : uint8_t {
+		SINE,   ///< The saw set's last band.
+		HELD,   ///< A table at its block's frame.
+		MOVING, ///< A table at a frame its position cells move.
+		SILENT, ///< A table that has not arrived.
+	};
+	static constexpr std::size_t kAnyInputs = kWfmOps + 1; ///< run_op's input count read at run time.
+
+	/// Operator @p k 's read path.
+	[[nodiscard]] static Path path_of(const Shared& shared, std::size_t k) {
+		if (shared.shape[k] == WfmShape::SINE) {
+			return Path::SINE;
+		}
+		if (shared.table[k] == nullptr) {
+			return Path::SILENT;
+		}
+		return shared.topology.moving[k] ? Path::MOVING : Path::HELD;
+	}
+
+	/// An op-major operator's inputs in locals: up to kMax, kCount of them (or `count` at run time).
+	template <class V, std::size_t kMax>
+	struct OpInputs {
+		std::size_t count = 0;
+		std::array<const V*, kMax> src{};
+		std::array<V, kMax> prev{};
+		std::array<V, kMax> prev2{};
+		std::array<V, kMax> mod{};
+		std::array<V, kMax> pd{};
+		std::array<V, kMax> pos{};
+		std::array<uint8_t, kMax> timing{}; ///< 0 the source's current sample, 1 its last, 2 its last two averaged.
+		std::array<bool, kMax> phase_cell{};
+		std::array<bool, kMax> position_cell{};
+
+		/// Operator @p k 's @p n inputs in chunk @p c.
+		[[gnu::always_inline]] void fill(const Chunk<V>& c, std::size_t k, std::size_t n) {
+			count = n;
+			for (std::size_t q = 0; q < n; ++q) {
+				const WfmInput& w = c.shared->topology.inputs[k][q];
+				src[q] = c.s->level[w.from].data();
+				prev[q] = c.prev[w.from];
+				prev2[q] = c.prev2[w.from];
+				mod[q] = c.block->op[w.from].mod;
+				pd[q] = wfm::phase_depth(c.block->phase_depth[w.from][k]);
+				pos[q] = c.block->position_depth[w.from][k];
+				timing[q] = static_cast<uint8_t>(w.self ? 2 : 0) + static_cast<uint8_t>(w.delayed && !w.self ? 1 : 0);
+				phase_cell[q] = w.phase;
+				position_cell[q] = w.position;
+			}
+		}
+		/// Input @p q 's level signal at chunk sample @p i before the chunk's third (its reads may reach the carry).
+		[[nodiscard]] [[gnu::always_inline]] V lead_level(std::size_t q, std::size_t i) const {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+			const V last = i >= 1 ? src[q][i - 1] : prev[q];
+			if (timing[q] == 1) {
+				return last;
+			}
+			V before = prev2[q];
+			if (i >= 2) {
+				before = src[q][i - 2];
+			}
+			else if (i == 1) {
+				before = prev[q];
+			}
+			return wfm::self_level(last, before);
+		}
+		/// Input @p q 's level signal at chunk sample @p i; kSteady when @p i ≥ 2.
+		template <bool kSteady>
+		[[nodiscard]] [[gnu::always_inline]] V level(std::size_t q, std::size_t i) const {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+			if (timing[q] == 0) {
+				return src[q][i];
+			}
+			if constexpr (kSteady) {
+				return timing[q] == 1 ? src[q][i - 1] : wfm::self_level(src[q][i - 1], src[q][i - 2]);
+			}
+			else {
+				return lead_level(q, i);
+			}
+		}
+		/// The phase and position modulation at chunk sample @p i, summed by ascending source.
+		template <bool kSteady>
+		[[gnu::always_inline]] void sum(std::size_t i, V& pm, V& pp) const {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+			for (std::size_t q = 0; q < count; ++q) {
+				const V send = level<kSteady>(q, i) * mod[q];
+				if (phase_cell[q]) {
+					pm = pm + (pd[q] * send);
+				}
+				if (position_cell[q]) {
+					pp = pp + (pos[q] * send);
+				}
+			}
+		}
+	};
+
+	/// An op-major operator's read constants in locals.
+	template <class V>
+	struct OpRead {
+		using P = dsp::fp::U32Of<V>;
+		static constexpr std::size_t kN = dsp::fp::kLanesOf<V>;
+		const std::byte* base = nullptr;
+		uint32_t stored = 0;
+		P band{uint32_t{0}};
+		P bits{uint32_t{11}};
+		V row_bytes{};
+		V gain{};
+		V position{};
+		std::array<uint32_t, kN> rows{};
+		dsp::fp::wavetable::Frame<V> frame{};
+
+		/// Operator @p k 's, in chunk @p c.
+		[[gnu::always_inline]] void fill(const Chunk<V>& c, std::size_t k) {
+			const OpBlockT<V>& o = c.block->op[k];
+			if (const dsp::fp::wavetable::View* table = c.shared->table[k]; table != nullptr) {
+				base = reinterpret_cast<const std::byte*>(table->samples);
+				stored = dsp::fp::wavetable::stored_frames(table->frames);
+			}
+			band = o.band;
+			bits = o.bits;
+			row_bytes = o.row_bytes;
+			gain = o.gain;
+			position = o.position;
+			rows = c.held->rows[k];
+			frame = c.held->frame[k];
+		}
+		/// The read at @p phase, @p pp the position modulation (a MOVING path's).
+		template <Path kPath>
+		[[nodiscard]] [[gnu::always_inline]] V read(P phase, V pp) const {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+			if constexpr (kPath == Path::SINE) {
+				return wfm::sine_read<V>(phase);
+			}
+			else if constexpr (kPath == Path::SILENT) {
+				return V{0.f};
+			}
+			else {
+				dsp::fp::wavetable::Frame<V> at_frame = frame;
+				if constexpr (kPath == Path::MOVING) {
+					at_frame = dsp::fp::wavetable::frame_at<V>(row_bytes, stored, wfm::clamp_position(position + pp));
+				}
+				if constexpr (kN == 4) {
+					const P n = phase >> (P{uint32_t{32}} - bits);
+					const P at = band + at_frame.row_offset + (n << 1);
+					return dsp::fp::wavetable::read_cell_at(base, at, rows, dsp::fp::to_unit(phase << bits),
+					                                        at_frame.ty)
+					       * gain;
+				}
+				else {
+					P row{};
+					for (std::size_t l = 0; l < kN; ++l) {
+						dsp::fp::put_lane(row, l, rows[l]);
+					}
+					return dsp::fp::wavetable::read_cell<V>(base, band, bits, row, at_frame, phase) * gain;
+				}
+			}
+		}
+	};
+
+	/// Operator @p k outside any loop, op-major over @p m chunk samples: its constants, phase and inputs in locals
+	/// (its path and, up to 2, its input count template arguments), its output through a pointer nothing else in the
+	/// loop is reached by. render_sample's arithmetic in its order: the scalar reference's, bit for bit.
+	template <class V, Path kPath, std::size_t kInputs>
+	static void run_op(Chunk<V>& c, std::size_t k, std::size_t m) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		using P = dsp::fp::U32Of<V>;
+		OpInputs<V, kInputs == kAnyInputs ? kWfmOps : kInputs> in;
+		in.fill(c, k, kInputs == kAnyInputs ? c.shared->topology.input_count[k] : kInputs);
+		OpRead<V> rd;
+		rd.fill(c, k);
+		P phase = c.state->phase[k];
+		const P inc = c.block->op[k].inc;
+		const V from = c.glide->from[k];
+		const V glide = c.glide->step[k];
+		V* __restrict out = c.s->level[k].data();
+		const auto sample = [&]<bool kSteady>(std::size_t i, dsp::f32 fi) __attribute__((always_inline)) {
+			V pm{0.f};
+			V pp{0.f};
+			in.template sum<kSteady>(i, pm, pp);
+			out[i] = rd.template read<kPath>(phase + wfm::phase_offset(pm), pp) * wfm::env_at(from, glide, fi);
+			phase = phase + inc;
+		};
+		auto fi = static_cast<dsp::f32>(c.i0);
+		const std::size_t lead = std::min<std::size_t>(2, m);
+		for (std::size_t i = 0; i < lead; ++i, fi += 1.f) {
+			sample.template operator()<false>(i, fi);
+		}
+		for (std::size_t i = lead; i < m; ++i, fi += 1.f) {
+			sample.template operator()<true>(i, fi);
+		}
+		c.state->phase[k] = phase;
+	}
+
+	/// run_op for operator @p k, its path and input count dispatched once a chunk.
+	template <class V, Path kPath>
+	static void run_op_for(Chunk<V>& c, std::size_t k, std::size_t m) {
+		switch (c.shared->topology.input_count[k]) {
+		case 0:
+			run_op<V, kPath, 0>(c, k, m);
+			break;
+		case 1:
+			run_op<V, kPath, 1>(c, k, m);
+			break;
+		case 2:
+			run_op<V, kPath, 2>(c, k, m);
+			break;
+		default:
+			run_op<V, kPath, kAnyInputs>(c, k, m);
+			break;
+		}
+	}
+
 	/// The schedule's components over @p m chunk samples: a loop's members sample by sample, any other operator
 	/// op-major.
 	template <class V>
@@ -444,8 +656,19 @@ private:
 				continue;
 			}
 			const std::size_t k = t.order[run.first];
-			for (std::size_t i = 0; i < m; ++i) {
-				render_sample(c, k, i);
+			switch (path_of(*c.shared, k)) {
+			case Path::SINE:
+				run_op_for<V, Path::SINE>(c, k, m);
+				break;
+			case Path::HELD:
+				run_op_for<V, Path::HELD>(c, k, m);
+				break;
+			case Path::MOVING:
+				run_op_for<V, Path::MOVING>(c, k, m);
+				break;
+			case Path::SILENT:
+				run_op_for<V, Path::SILENT>(c, k, m);
+				break;
 			}
 		}
 	}
