@@ -20,7 +20,7 @@ namespace {
 using namespace deluge::modulation;
 using enum l10n::String;
 
-constexpr int global = 0, follow = 1, sections = 2, firstTrack = 3;
+constexpr int global = 0, follow = 1, transpose = 2, sections = 3, firstTrack = 4;
 constexpr l10n::String commands[] = {STRING_FOR_RESTART,   STRING_FOR_PLAY,           STRING_FOR_RECORD,
                                      STRING_FOR_TAP_TEMPO, STRING_FOR_LOOP,           STRING_FOR_LAYERING_LOOP,
                                      STRING_FOR_UNDO,      STRING_FOR_REDO,           STRING_FOR_FILL,
@@ -87,6 +87,8 @@ std::string groupName(int group, Output* track) {
 		return l10n::get(STRING_FOR_COMMANDS);
 	case follow:
 		return l10n::get(STRING_FOR_FOLLOW_TITLE);
+	case transpose:
+		return l10n::get(STRING_FOR_TRANSPOSE);
 	case sections:
 		return l10n::get(STRING_FOR_SECTIONS);
 	default:
@@ -269,8 +271,10 @@ struct Mappings {
 	void collect(int group, Output* output) {
 		if (group == global) {
 			for (int i = 0; i < std::size(commands); ++i) {
-				add(midiEngine.globalMIDICommands[i],
-				    i == util::to_underlying(GlobalMIDICommand::TRANSPOSE) ? Source::Channel : Source::Command,
+				if (i == util::to_underlying(GlobalMIDICommand::TRANSPOSE)) {
+					continue;
+				}
+				add(midiEngine.globalMIDICommands[i], Source::Command,
 				    [&] { return std::string(l10n::get(commands[i])); });
 			}
 		}
@@ -286,6 +290,10 @@ struct Mappings {
 					return formatLabel(STRING_FOR_NUMBERED_TRACK, std::to_string(i - kNumMIDIFollowChannelTypes + 1));
 				});
 			}
+		}
+		else if (group == transpose) {
+			add(midiEngine.globalMIDICommands[util::to_underlying(GlobalMIDICommand::TRANSPOSE)], Source::Channel,
+			    [] { return std::string(l10n::get(STRING_FOR_CHANNEL)); });
 		}
 		else if (group == sections) {
 			for (int i = 0; i < kMaxNumSections; ++i) {

@@ -163,12 +163,11 @@ Here is a list of general improvements that have been made, ordered from newest 
   **4. `RELATIVE`<Badge text="c1.1" variant="tip" />:** The Deluge will increase/decrease its internal encoder position/Parameter value using the relative value changes (offset) sent by the controller. The controller must be actually sending relative value changes (127 for down and 1 for up) in order for this to work.
 
 - (#837) <Badge text="c1.1" variant="tip" /> `MIDI control over transpose / scale.`
-  - Accessed via external MIDI via a new learnable global MIDI command in `SETTINGS > MIDI > CMD > TRANSPOSE`. It
-    learns the entire channel, not just a single note.
+  - Set the external MIDI input in `Settings > MIDI > Learn > Transpose > Channel`. Turn SELECT to choose a channel or MPE zone, or hold LEARN and send a note or CC from the controller.
   - Accessed internally from a MIDI clip. Turn the channel to the end of the list past the MPE zones to 'Transpose'.
     Notes in this clip now alter the transposition of the song.
   - Clips not in scale mode are unaffected (similar to the existing transpose behaviour from the encoders).
-  - Configureable in `SETTINGS > MIDI > TRANSPOSE` between chromatic and in-scale transposition.
+  - Choose In-Key or Chromatic in `Settings > MIDI > Learn > Transpose > Mode`.
     - When set to `in-scale mode`:
       - an incoming MIDI note that is already in-scale will set the root note, and rotate the existing notes into
         place. Eg, starting in C major, an incoming D will set the root note to D, but keep the scale notes,

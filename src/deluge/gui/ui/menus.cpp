@@ -1157,13 +1157,17 @@ ToggleBool midiSelectKitRowMenu{STRING_FOR_SELECT_KIT_ROW, STRING_FOR_SELECT_KIT
 
 // MIDI transpose menu
 
-midi::Transpose midiTransposeMenu{STRING_FOR_TRANSPOSE};
+midi::InputChannel midiTransposeChannelMenu{
+    STRING_FOR_CHANNEL, STRING_FOR_CHANNEL,
+    midiEngine.globalMIDICommands[util::to_underlying(GlobalMIDICommand::TRANSPOSE)]};
+midi::Transpose midiTransposeModeMenu{STRING_FOR_MODE};
 
 Submenu midiTransposeSubmenu{
     STRING_FOR_TRANSPOSE,
     STRING_FOR_TRANSPOSE,
     {
-        &midiTransposeMenu,
+        &midiTransposeChannelMenu,
+        &midiTransposeModeMenu,
     },
 };
 
@@ -1177,15 +1181,14 @@ midi::Command redoMidiCommand{STRING_FOR_REDO, GlobalMIDICommand::REDO};
 midi::Command loopMidiCommand{STRING_FOR_LOOP, GlobalMIDICommand::LOOP};
 midi::Command loopContinuousLayeringMidiCommand{STRING_FOR_LAYERING_LOOP, GlobalMIDICommand::LOOP_CONTINUOUS_LAYERING};
 midi::Command fillMidiCommand{STRING_FOR_FILL, GlobalMIDICommand::FILL};
-midi::Command transposeMidiCommand{STRING_FOR_TRANSPOSE, GlobalMIDICommand::TRANSPOSE};
 midi::Command nextSongMidiCommand{STRING_FOR_SONG_LOAD_NEXT, GlobalMIDICommand::NEXT_SONG};
 midi::Command shiftMidiCommand{STRING_FOR_SHIFT, GlobalMIDICommand::SHIFT};
 
 Submenu midiCommandsMenu{
     STRING_FOR_COMMANDS,
     {&playMidiCommand, &playbackRestartMidiCommand, &recordMidiCommand, &tapMidiCommand, &undoMidiCommand,
-     &redoMidiCommand, &loopMidiCommand, &loopContinuousLayeringMidiCommand, &fillMidiCommand, &transposeMidiCommand,
-     &nextSongMidiCommand, &shiftMidiCommand},
+     &redoMidiCommand, &loopMidiCommand, &loopContinuousLayeringMidiCommand, &fillMidiCommand, &nextSongMidiCommand,
+     &shiftMidiCommand},
 };
 
 // MIDI device submenu - for after we've selected which device we want it for
@@ -1231,7 +1234,8 @@ Submenu midiClockMenu{
         &tempoMagnitudeMatchingMenu,
     },
 };
-midi::LearnMenu midiLearnSettingsMenu{STRING_FOR_LEARN, {&midi::learnListMenu, &midiFollowSubmenu, &midiCommandsMenu}};
+midi::LearnMenu midiLearnSettingsMenu{
+    STRING_FOR_LEARN, {&midi::learnListMenu, &midiFollowSubmenu, &midiCommandsMenu, &midiTransposeSubmenu}};
 Submenu midiMenu{
     STRING_FOR_MIDI,
     {
@@ -1239,7 +1243,6 @@ Submenu midiMenu{
         &midiLearnSettingsMenu,
         &midiSelectKitRowMenu,
         &midiThruMenu,
-        &midiTransposeMenu,
         &midiTakeoverMenu,
         &midiInputDifferentiationMenu,
         &midi::devicesMenu,
