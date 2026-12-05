@@ -73,6 +73,7 @@ add_subdirectory(${DELUGE_REPO_ROOT}/src/dsp ${CMAKE_BINARY_DIR}/libs/dsp EXCLUD
 add_subdirectory(${DELUGE_REPO_ROOT}/src/synth ${CMAKE_BINARY_DIR}/libs/synth EXCLUDE_FROM_ALL)
 # The float instrument, over the synth library's float voice pool.
 add_subdirectory(${DELUGE_REPO_ROOT}/src/instruments/float ${CMAKE_BINARY_DIR}/libs/instruments-float EXCLUDE_FROM_ALL)
+add_subdirectory(${DELUGE_REPO_ROOT}/src/plugin/resources ${CMAKE_BINARY_DIR}/libs/plugin-resources EXCLUDE_FROM_ALL)
 
 # The app's code the DSP library reaches outside itself, and the panic contract: the lookup tables, the noise stream, and a
 # freeze that records rather than halts. On the device these are app objects; here they are one archive, so a driver

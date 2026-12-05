@@ -135,6 +135,19 @@ system = [
     "clap/process.h",
 ]
 
+# The shared resource provider: leases on the plugin contract, tables built by the DSP library's wavetable builder.
+# Desktop hosts only (it holds a worker thread and reads the disk).
+[[library]]
+name = "plugin-resources"
+root = "src/plugin/resources"
+prefix = "plugin/resources/"
+may_include = [
+    "plugin/",
+    "dsp/",
+    "base/",
+    "serialization/",
+]
+
 # The arpeggiator's params: one table for every arp's owner, and the values an arp plays by.
 [[library]]
 name = "arp"

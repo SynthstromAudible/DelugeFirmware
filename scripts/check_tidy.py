@@ -48,6 +48,8 @@ LIBRARIES = {
     "src/serialization/": "/serialization/",
     "src/ui/controls/": "/controls/",
 }
+# Desktop-only sources: the device database's flags (no threads, no filesystem) cannot compile them.
+HOST_ONLY = ("src/plugin/resources/host_seams.",)
 SOURCE_SUFFIXES = {".cpp", ".cc", ".cxx"}
 HEADER_SUFFIXES = {".h", ".hpp", ".hh"}
 # Flags the device database carries that clang's front end does not accept.
@@ -57,6 +59,8 @@ HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
 
 
 def library_of(path: str) -> str | None:
+    if path.startswith(HOST_ONLY):
+        return None
     return next((root for root in LIBRARIES if path.startswith(root)), None)
 
 
