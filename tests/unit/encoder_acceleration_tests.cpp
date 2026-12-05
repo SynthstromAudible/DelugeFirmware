@@ -165,19 +165,19 @@ TEST(EncoderAccelerationTest, FastGoldTurnBuildsSpeedAndSlowingDownRestoresPreci
 				CHECK(multiplier < 2.0);
 			}
 		}
-		DOUBLES_EQUAL(3.0, multiplier, 0.000001);
+		DOUBLES_EQUAL(2.0, multiplier, 0.000001);
 		DOUBLES_EQUAL(1.0, gold.advance(direction, time + 0.100, kGoldEncoderAcceleration), 0.000001);
 	}
 }
 
-// Gold encoders must retain their 3x cap while horizontal-menu editing retains its 5x cap.
+// Fast gold turns allow two steps per edge; horizontal-menu editing allows five.
 TEST(EncoderAccelerationTest, TuningProfilesPreserveDifferentMaximums) {
 	EncoderAcceleration gold;
 	EncoderAcceleration horizontalMenu;
 	gold.advance(1, 1.0, kGoldEncoderAcceleration);
 	horizontalMenu.advance(1, 1.0, kHorizontalMenuAcceleration);
 
-	DOUBLES_EQUAL(3.0, gold.advance(1, 1.001, kGoldEncoderAcceleration), 0.000001);
+	DOUBLES_EQUAL(2.0, gold.advance(1, 1.001, kGoldEncoderAcceleration), 0.000001);
 	DOUBLES_EQUAL(5.0, horizontalMenu.advance(1, 1.001, kHorizontalMenuAcceleration), 0.000001);
 }
 
