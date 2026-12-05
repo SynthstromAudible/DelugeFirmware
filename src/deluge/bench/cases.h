@@ -87,6 +87,7 @@
 #include "synth/pool/owned_pool.h"
 #include "synth/pool/voice_pool.h"
 #include "synth/pool/warp_voice.h"
+#include "synth/pool/wfm_topology.h"
 
 #include <algorithm>
 #include <argon.hpp>
@@ -2639,6 +2640,55 @@ private:
 	FloatBenchFlush flush_;
 };
 
+/// @brief A Wavetable FM recipe the wfm list times (the probe of the Wavetable FM design, §5.1).
+enum class WfmRecipe : uint8_t {
+	ADDITIVE, ///< Six operators heard, no cells: 1×.
+	STACK,    ///< A DX-style chain 1 → 2 → … → 6, operator 6 the carrier: every send current.
+	FB2,      ///< A two-operator loop (1 ↔ 2) feeding a chain of four.
+	FB_ALL,   ///< All six in one loop (a ring, and operator 4 into itself).
+	POSFB,    ///< Position feedback on two wavetable operators, each phase-modulated by a sine.
+	POSMOD,   ///< Four sines moving two wavetable carriers' positions.
+};
+
+/// @brief One wfm case: a recipe under a schedule.
+struct WfmConfig {
+	WfmRecipe recipe = WfmRecipe::ADDITIVE;
+	synth::fp::Schedule schedule = synth::fp::Schedule::SPLIT;
+};
+
+/// @brief The Wavetable FM stage (synth::fp::WfmStage) over N parts, a block at a time.
+/// @details **Timed state:** each lane at its own pitch (110 Hz · 1.5^lane), position 0.35 + 0.15·lane, every
+/// depth 0.5; the operators' envelopes gated on in the first block and held at their sustain after it; phases, levels
+/// and the decimator carry from block to block from rest at setup, under flush-to-zero. Its WAVETABLE operators read a
+/// 64-frame table in the built layout whose samples are a hash (no table builder linked). The stage's state lives in
+/// wfm_cases.cpp's per-lane-type statics, set up afresh by every case. Cycles are per voice-sample at the output rate
+/// (`kLanes = N`).
+/// @tparam N 1, 2 or 4 parts.
+template <std::size_t N>
+class WfmCase {
+public:
+	static constexpr std::size_t kLanes = N; ///< The parts per block.
+
+	/// @brief A case of @p config.
+	explicit WfmCase(WfmConfig config) : config_{config} {}
+	/// @brief Builds the saw bands and the table, the sound's Shared and the block's values, and the state at rest.
+	/// @param n Block size, in output samples.
+	void setup(std::size_t n);
+	/// @brief Renders one block.
+	/// @param n Block size, in output samples; the size passed to setup().
+	void block(std::size_t n);
+	/// @return The largest magnitude in the last block rendered, over every lane (the specs' check that it sounds).
+	[[nodiscard]] dsp::f32 peak() const;
+
+private:
+	WfmConfig config_;
+	FloatBenchFlush flush_;
+	std::size_t n_ = 0;
+};
+
+/// @return @p c 's WfmCase's peak (WfmCase::peak), by its lane count.
+[[nodiscard]] dsp::f32 wfm_case_peak(const Case& c);
+
 /// @brief Lays out the float wavetable build's transforms (2^9 … 2^11 points) in the list's SDRAM scratch, builds
 /// their tables and the source's two cycles: call once before timing build_float_wavetable().
 void prepare_float_wavetable_build();
@@ -2934,6 +2984,10 @@ enum class CaseList : uint8_t {
 	/// squares, the leaky integrator, the expo decay), then the four drums assembled from them, the FM drum also
 	/// overdriven and with noise.
 	ANALOG_DRUM,
+	/// The calibration loop, the Wavetable FM stage's probe recipes (additive, a DX-style stack, a two-operator loop,
+	/// all six in a loop, position feedback, position modulation) under the split schedule at 1, 2 and 4 parts and
+	/// under the single loop at 4, then the feedback chain's two cases from the chain list, as in the delay list.
+	WFM,
 };
 
 /// @brief The case list a bench image runs: DELUGE_DSP_BENCH_CASES, as src/deluge/CMakeLists.txt defines it.
@@ -2993,6 +3047,8 @@ inline constexpr CaseList kBenchCaseList = CaseList::MACRO;
 inline constexpr CaseList kBenchCaseList = CaseList::LAYERED_DRUM;
 #elif defined(DELUGE_DSP_BENCH_ANALOG_DRUM)
 inline constexpr CaseList kBenchCaseList = CaseList::ANALOG_DRUM;
+#elif defined(DELUGE_DSP_BENCH_WFM)
+inline constexpr CaseList kBenchCaseList = CaseList::WFM;
 #else
 inline constexpr CaseList kBenchCaseList = CaseList::KERNELS;
 #endif

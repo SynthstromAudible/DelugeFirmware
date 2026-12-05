@@ -100,7 +100,11 @@ struct WfmPartControlsT {
 
 /// @brief The Wavetable FM voice source as a pool stage. See the file's description.
 struct WfmStage {
+#ifdef DELUGE_WFM_CHUNK
+	static constexpr std::size_t kChunk = DELUGE_WFM_CHUNK; ///< Output samples per inner render (a probe image's).
+#else
 	static constexpr std::size_t kChunk = 16; ///< Output samples per inner render.
+#endif
 
 	/// @brief The sound's choices, resolved for rendering (wfm_shared_for).
 	struct Shared {

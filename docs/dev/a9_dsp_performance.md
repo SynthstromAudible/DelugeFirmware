@@ -2190,6 +2190,40 @@ voice-sample at n = 128 (medians; captures `.superpowers/estate/bench/wfm-caps-{
 
 At n = 32 the cases moved −0.6 … +1.4 % and the unchanged digital control +1.77 %: placement.
 
+### The probe: schedule and chunk (T7)
+
+The `wfm` list times `WfmStage::render_block` over 1, 2 and 4 parts for six recipes (`WfmCase`,
+`src/deluge/bench/wfm_cases.cpp`), under the split schedule (op-major outside feedback loops, per sample inside) and
+the single loop (every operator per sample). Two images, `WfmStage::kChunk` = 16 and 32 output samples
+(`DELUGE_WFM_CHUNK`), three rounds each, interleaved, 2026-12-04, cycles per voice-sample at n = 128 (medians, every
+spread under 1 % but `wfm_posmod_split_1` at chunk 32, 4.8 %; captures `.superpowers/estate/bench/wfm-probe/`):
+
+| recipe | split 1 | split 2 | split 4 | single 4 | split 4, chunk 32 | single 4, chunk 32 |
+|---|---:|---:|---:|---:|---:|---:|
+| `additive` (6 ops, no cells, 1×; ops 2, 4, 6 tables) | 1,166.91 | 773.80 | 494.51 | 511.10 | 493.75 | 509.43 |
+| `stack` (1 → 2 → … → 6, op 6 a table) | 2,396.31 | 1,523.77 | 927.80 | 952.87 | 919.49 | 946.85 |
+| `fb2` (1 ↔ 2 loop, chain of four) | 2,709.25 | 1,781.71 | 1,147.21 | 1,163.67 | 1,153.41 | 1,177.77 |
+| `fb_all` (all six in a loop) | 2,834.30 | 1,829.37 | 1,127.67 | 1,128.33 | 1,142.63 | 1,143.66 |
+| `posfb` (position feedback on 2 tables, 4 ops) | 2,020.39 | 1,381.07 | 824.70 | 843.86 | 828.74 | 851.75 |
+| `posmod` (4 sines into 2 tables' positions) | 2,690.90 | 1,888.35 | 1,403.78 | 1,433.01 | 1,399.46 | 1,428.42 |
+| sum at 4 parts | | | 5,925.7 | 6,032.8 | 5,937.5 | 6,057.9 |
+
+Controls in both images: `calibration_loop` 32.02 / 32.03, `delay_feedback_chain_analog` 165.88, digital 12.35 /
+12.36.
+
+**Decision (2026-12-04):** the split schedule (lower at 4 parts on five of six recipes, equal on `fb_all`, 1.8 % lower
+summed) and chunk 16 (within 0.2 % of 32 summed; the smaller scratch). Both were already the defaults.
+
+- **The schedule matters little; the per-sample work does.** Six held flat reads at 1× (`additive`) cost 494 per
+  voice-sample at 4 parts, about 82 an operator against the bare read's 36 (T2b): the stage's one generic per-sample
+  function (`render_sample`, the input loop, the read's shape and position branches, the envelope glide, all per
+  sample) is the cost, not the reads. Specialising it (an operator's input count and its read path as template
+  arguments, per the design's §5.1) is the next lever, ahead of the two-bank interleave.
+- **A full patch** (`stack`, `fb2`, `fb_all`, `posmod`) costs 930 – 1,400 per voice-sample at 4 parts: about six to
+  nine voices on the A9 at 44.1 kHz, the design's first estimate rather than its hope.
+- **Mono costs 2.2 – 2.4 × Poly4 per voice** (`split_1` against `split_4`), past the design's 1.8 × trigger for samples
+  in lanes.
+
 ## Bench placement
 
 The bench's case state (`case_set()`, every list's cases in one object, about 55 KB) lives in SDRAM since 2026-11-10:
