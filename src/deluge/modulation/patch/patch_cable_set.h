@@ -69,6 +69,9 @@ public:
 	/// never allocates.
 	void relocateRecordsInto(std::vector<deluge::project::DocCable>& slot);
 	[[nodiscard]] bool recordsRelocated() const { return externalCables_ != nullptr; }
+	/// @brief Resolve the depths from @p slot, the owner's table, as they stand there: the model is the truth (a set
+	/// built from it). The set's own depths are dropped.
+	void bindDepthsExternal(std::vector<deluge::project::DocCableDepth>& slot);
 	/// @brief Resolve the depths from a copy this set owns, and stop writing the records through: the set no longer
 	/// depends on the owner's table (an owner without a tree key yet).
 	void ownExternalStores();

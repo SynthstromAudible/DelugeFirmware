@@ -78,6 +78,7 @@
 #include "model/note/note_row.h"
 #include "model/output.h"
 #include "model/project_bridge/lane_target.h"
+#include "model/project_bridge/param_build.h"
 #include "model/project_bridge/param_projection.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/project_bridge/param_tree.h"
@@ -6682,6 +6683,105 @@ void undoDetachPerKindTarget(Song* song) {
 	}
 }
 
+/// @return Whether every param @p manager holds plays its lane's base, and its summaries' automated flags are what its
+///         lanes say.
+bool plays_bases(ParamManager& manager) {
+	for (ParamCollectionSummary& summary : manager.summaries) {
+		ParamCollection* collection = summary.paramCollection;
+		if (collection == nullptr) {
+			break;
+		}
+		const deluge::plugin::ParamKind kind = collection->getParamKind();
+		if (kind == deluge::plugin::ParamKind::MIDI || kind == deluge::plugin::ParamKind::PATCH_CABLE) {
+			continue; // their played values are checked through the picture's lanes
+		}
+		auto& set = *static_cast<ParamSet*>(collection);
+		for (int32_t p = 0; p < set.getNumParams(); p++) {
+			const deluge::project::DocAutoParam* lane = set.findDocParamForKey(p);
+			if (lane == nullptr) {
+				continue;
+			}
+			if (set.params[p].played() != lane->current_value
+			    || set.params[p].isAutomated(*lane)
+			           != ((summary.whichParamsAreAutomated[p >> 5] & (uint32_t{1} << (p & 31))) != 0)) {
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
+/// Every listed clip's manager and drum row's, built afresh from the model at its key, equals the live one: the same
+/// lanes, cables and CCs; every param playing its base; bound to the tree. Out of memory, the build fails whole.
+void buildFromModelTarget(Song* song) {
+	int32_t built = 0;
+	const auto compare = [&](const deluge::bridge::ParamOwner& owner, Clip* clip, ParamManager& live, bool midi) {
+		const std::optional<deluge::bridge::ParamOwnerKey> key = deluge::bridge::tree_key_for(owner, clip);
+		if (!key) {
+			return;
+		}
+		ParamManagerForTimeline fresh;
+		check(deluge::bridge::build_from_model(song->project, owner, *key, fresh), "build-from-model: builds");
+		check(same_picture(picture_of(fresh, midi), picture_of(live, midi)),
+		      "build-from-model: the live manager's values");
+		check(plays_bases(fresh), "build-from-model: every param plays its base");
+		check(deluge::bridge::bound_to_tree(fresh), "build-from-model: bound to the tree");
+		built++;
+	};
+	for (Clip* clip : AllClips::everywhere(song)) {
+		if (clip->output == nullptr || clip->paramManager.summaries[0].paramCollection == nullptr) {
+			continue;
+		}
+		compare(clip->output, clip, clip->paramManager, clip->output->type == OutputType::MIDI_OUT);
+		if (clip->type == ClipType::INSTRUMENT && clip->output->type == OutputType::KIT) {
+			for (NoteRow& row : static_cast<InstrumentClip*>(clip)->noteRows) {
+				if (row.drum != nullptr && row.paramManager.summaries[0].paramCollection != nullptr) {
+					compare(row.drum, clip, row.paramManager, false);
+				}
+			}
+		}
+	}
+	// The lanes copied to a key no clip holds build the same manager there.
+	for (Clip* clip : AllClips::everywhere(song)) {
+		if (clip->output == nullptr || clip->output->type != OutputType::SYNTH || !clip->output->id()) {
+			continue;
+		}
+		const deluge::bridge::ParamOwnerKey from{
+		    deluge::project::BackedParamKey{deluge::project::OwnerId::instrument(*clip->output->id()), clip->id()}};
+		const deluge::project::BackedParamKey spare{deluge::project::OwnerId::instrument(*clip->output->id()),
+		                                            0xfffffff0u};
+		deluge::bridge::copy_lanes(song->project, from, deluge::bridge::ParamOwnerKey{spare});
+		ParamManagerForTimeline copied;
+		check(
+		    deluge::bridge::build_from_model(song->project, clip->output, deluge::bridge::ParamOwnerKey{spare}, copied),
+		    "copy-lanes: builds at the copy");
+		check(same_picture(picture_of(copied, false), picture_of(clip->paramManager, false)),
+		      "copy-lanes: the copy's manager has the source's values");
+		copied.destructAndForgetParamCollections();
+		song->project.backed_params.remove(spare.owner, spare.clip_id);
+		std::fprintf(io.out, "# target copy-lanes\n");
+		break;
+	}
+	// Out of memory part way: nothing is left half-built.
+	for (Clip* clip : AllClips::everywhere(song)) {
+		if (clip->output == nullptr || clip->output->type != OutputType::SYNTH) {
+			continue;
+		}
+		const std::optional<deluge::bridge::ParamOwnerKey> key = deluge::bridge::tree_key_for(clip->output, clip);
+		if (!key) {
+			continue;
+		}
+		ParamManagerForTimeline fresh;
+		deluge::memory::failNextAllocationOfSize(sizeof(PatchCableSet));
+		check(!deluge::bridge::build_from_model(song->project, clip->output, *key, fresh),
+		      "build-from-model: out of memory, it fails");
+		check(fresh.summaries[0].paramCollection == nullptr, "build-from-model: out of memory, nothing is left");
+		(void)deluge::memory::injectedAllocationFailure(sizeof(PatchCableSet)); // disarm, if the failure went unused
+		break;
+	}
+	std::fprintf(io.out, "# target build-from-model n=%d\n", built);
+}
+
 int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	io = driverIo;
 	if (argc < 2) {
@@ -6732,6 +6832,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 		}
 	}
 	cableRecordsInTreeTarget(song);
+	buildFromModelTarget(song);
 	universalIdsTarget(song); // first, on the pristine loaded song (before any target mutates clip/drum membership)
 	exactAddressTarget(song);
 	laneAgreementTarget(song);

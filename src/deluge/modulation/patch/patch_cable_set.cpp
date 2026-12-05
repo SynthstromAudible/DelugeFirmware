@@ -354,6 +354,12 @@ void PatchCableSet::relocateRecordsInto(std::vector<deluge::project::DocCable>& 
 	publishRecords();
 }
 
+void PatchCableSet::bindDepthsExternal(std::vector<deluge::project::DocCableDepth>& slot) {
+	EditGuard guard{ModelEdit::PARAM_STORE};
+	ownDepths_.clear();
+	externalDepths_ = &slot;
+}
+
 void PatchCableSet::ownExternalStores() {
 	if (externalDepths_ != nullptr) {
 		std::vector<deluge::project::DocCableDepth> own = *externalDepths_;
