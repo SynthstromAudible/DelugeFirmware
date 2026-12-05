@@ -108,7 +108,6 @@ public:
 		if (clip == nullptr || refused_while_recording_arrangement()) {
 			return;
 		}
-		actionLogger.deleteAllLogs();
 		// The sections in use (this clip's own aside), and the first unused one, are where the clip may go next.
 		std::array<bool, kMaxNumSections> used{};
 		for (::Clip* other : currentSong->live.clips.session_clips) {
@@ -124,8 +123,11 @@ public:
 			next = next + 1 == kMaxNumSections ? 0 : next + 1;
 		} while (!used[next]);
 		edits::Context ctx{*currentSong, currentSong->project};
-		edits::SetClipSection edit{clip, next};
-		edits::apply(ctx, edit);
+		edits::SetClipSection edit{address, next};
+		(void)edits::apply(ctx, edit,
+		                   edits::StepOpening{.type = ActionType::CLIP_EDIT,
+		                                      .addition = ActionAddition::ALLOWED,
+		                                      .join_same_scope_only = true});
 	}
 
 	void set_section_repeats(uint8_t section, int32_t repeats) override {
@@ -153,10 +155,13 @@ public:
 	}
 
 	void set_launch_style(project::ClipAddress address, project::LaunchStyle style) override {
-		if (::Clip* clip = clip_at(address)) {
+		if (clip_at(address) != nullptr) {
 			edits::Context ctx{*currentSong, currentSong->project};
-			edits::SetClipLaunchStyle edit{clip, style};
-			edits::apply(ctx, edit);
+			edits::SetClipLaunchStyle edit{address, style};
+			(void)edits::apply(ctx, edit,
+			                   edits::StepOpening{.type = ActionType::CLIP_EDIT,
+			                                      .addition = ActionAddition::ALLOWED,
+			                                      .join_same_scope_only = true});
 		}
 	}
 

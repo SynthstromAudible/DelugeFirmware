@@ -38,7 +38,9 @@ enum class MergeKey : uint8_t {
 	NOTE_PARAMS,    ///< A held turn on a set of notes: the step keeps the oldest snapshot (scoped by their rows).
 	ROW_PARAMS,     ///< A run of turns on one row's params: the step keeps the oldest state (scoped by the row).
 	CLIP_LENGTH, ///< A run of one clip's length turns: the step gathers its states, the oldest kept (scoped by clip).
-	RECORDED_NOTES, ///< A take's recorded notes on one row: exact changes, the newest first (scoped by row).
+	RECORDED_NOTES,    ///< A take's recorded notes on one row: exact changes, the newest first (scoped by row).
+	CLIP_SECTION,      ///< A run of one clip's section turns: the step keeps the oldest section (scoped by clip).
+	CLIP_LAUNCH_STYLE, ///< A visit's launch-style moves on one clip: the step keeps the oldest style (scoped by clip).
 };
 
 /// @brief An Edit that applies and returns its own inverse, as model data.

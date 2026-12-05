@@ -5257,7 +5257,8 @@ InstrumentClip* firstAddressableClip(Song* song) {
 	return nullptr;
 }
 
-// Set a clip's launch style via SetClipLaunchStyle (apply-only, non-undoable) + shadow check.
+// A clip's launch style set through the launch port twice in one visit: one step, undone to the style it began with and
+// redone to the last; the record holds it.
 void launchStyleTarget(Song* song) {
 	InstrumentClip* clip = firstAddressableClip(song);
 	if (clip == nullptr) {
@@ -5265,17 +5266,23 @@ void launchStyleTarget(Song* song) {
 		return;
 	}
 	std::fprintf(io.out, "# target launch-style\n");
-	LaunchStyle before = clip->launchStyle();
-	LaunchStyle target = (before == LaunchStyle::FILL) ? LaunchStyle::ONCE : LaunchStyle::FILL;
-
-	deluge::edits::Context ctx{*currentSong, currentSong->project};
-	deluge::edits::SetClipLaunchStyle edit{clip, target};
-	check(apply_checked(ctx, edit) == Error::NONE, "launch-style: apply succeeds");
-	checkLanesPublished(__LINE__);
-	check(clip->launchStyle() == target, "launch-style: accessor set");
-	// Loaded clips are bound: the accessor reads the tree DocClip, so resolveClip agrees.
-	deluge::project::DocClip* doc = song->project.resolveClip(*deluge::edits::clipAddressFor(*clip));
-	check(doc != nullptr && doc->launch_style == target, "launch-style: DocClip matches accessor");
+	actionLogger.deleteAllLogs();
+	const LaunchStyle before = clip->launchStyle();
+	const LaunchStyle first = before == LaunchStyle::FILL ? LaunchStyle::ONCE : LaunchStyle::FILL;
+	const LaunchStyle last = first == LaunchStyle::FILL ? LaunchStyle::ONCE : LaunchStyle::DEFAULT;
+	const deluge::project::ClipAddress address = *deluge::edits::clipAddressFor(*clip);
+	deluge::gui::shell_host::launch_actions().set_launch_style(address, first);
+	deluge::gui::shell_host::launch_actions().set_launch_style(address, last);
+	check(clip->launchStyle() == last, "launch-style: set");
+	deluge::project::DocClip* doc = song->project.resolveClip(address);
+	check(doc != nullptr && doc->launch_style == last, "launch-style: DocClip matches accessor");
+	check(actionLogger.firstAction[BEFORE] != nullptr && actionLogger.firstAction[BEFORE]->nextAction == nullptr,
+	      "launch-style: one step for the visit");
+	revert_checked(BEFORE, false, false);
+	check(clip->launchStyle() == before, "launch-style: undone to the style it began with");
+	revert_checked(AFTER, false, false);
+	check(clip->launchStyle() == last, "launch-style: redone");
+	actionLogger.deleteAllLogs();
 }
 
 // Nudge a clip's colour via SetClipColour (apply-only, non-undoable) + shadow check.
@@ -5323,24 +5330,37 @@ void universalIdsTarget(Song* song) {
 	check(bound == clips, "universal-ids: EVERY clip is bound to a DocClip (load flip is total)");
 }
 
-// Set a clip's section via SetClipSection (apply-only, non-undoable) + shadow check.
+// Three section-cycle turns on one clip, then one on another: the first clip's run is one step, undone to the section
+// it began on; the other clip's turn is a step of its own; redo is exact.
 void sectionTarget(Song* song) {
-	InstrumentClip* clip = firstAddressableClip(song);
-	if (clip == nullptr) {
-		std::fprintf(io.out, "# no-addressable-clip-for-section\n");
+	auto [a, b] = two_view_clips(song);
+	if (a == nullptr) {
+		std::fprintf(io.out, "# no-two-clips-for-section\n");
 		return;
 	}
 	std::fprintf(io.out, "# target section\n");
-	uint8_t target = (clip->section() == 2) ? 3 : 2; // any two distinct valid section indices
-
-	deluge::edits::Context ctx{*currentSong, currentSong->project};
-	deluge::edits::SetClipSection edit{clip, target};
-	check(apply_checked(ctx, edit) == Error::NONE, "section: apply succeeds");
-	checkLanesPublished(__LINE__);
-	check(clip->section() == target, "section: accessor set");
-	// Loaded clips are bound: the accessor reads the tree DocClip, so resolveClip agrees.
-	deluge::project::DocClip* doc = song->project.resolveClip(*deluge::edits::clipAddressFor(*clip));
-	check(doc != nullptr && doc->section == target, "section: DocClip matches accessor");
+	actionLogger.deleteAllLogs();
+	const uint8_t a_before = a->section();
+	const uint8_t b_before = b->section();
+	const deluge::project::ClipAddress a_address = *deluge::edits::clipAddressFor(*a);
+	const deluge::project::ClipAddress b_address = *deluge::edits::clipAddressFor(*b);
+	deluge::gui::shell_host::launch_actions().cycle_clip_section(a_address);
+	deluge::gui::shell_host::launch_actions().cycle_clip_section(a_address);
+	deluge::gui::shell_host::launch_actions().cycle_clip_section(a_address);
+	const uint8_t a_after = a->section();
+	deluge::gui::shell_host::launch_actions().cycle_clip_section(b_address);
+	const uint8_t b_after = b->section();
+	check(a_after != a_before || b_after != b_before, "section: the cycle moves a clip's section");
+	deluge::project::DocClip* doc = song->project.resolveClip(a_address);
+	check(doc != nullptr && doc->section == a_after, "section: DocClip matches accessor");
+	revert_checked(BEFORE, false, false);
+	check(b->section() == b_before && a->section() == a_after, "section: undone, the other clip's turn only");
+	revert_checked(BEFORE, false, false);
+	check(a->section() == a_before, "section: undone, the clip's run back to where it began");
+	revert_checked(AFTER, false, false);
+	revert_checked(AFTER, false, false);
+	check(a->section() == a_after && b->section() == b_after, "section: redone");
+	actionLogger.deleteAllLogs();
 }
 
 } // namespace

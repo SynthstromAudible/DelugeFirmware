@@ -1,14 +1,23 @@
 #include "model/edits/set_clip_launch_style.h"
 
 #include "model/clip/clip.h"
+#include "model/edits/row_notes.h"
+#include "model/song/song.h"
 
 namespace deluge::edits {
 
-Error SetClipLaunchStyle::apply(Context& /*ctx*/) {
-	// Launch style lives in the clip's DocClip; setLaunchStyle is the single writer (own store, or the tree store
-	// once adopted). Not undoable.
-	clip_->setLaunchStyle(newStyle_);
-	return Error::NONE;
+std::expected<Inverse, Error> SetClipLaunchStyle::apply(Context& ctx) {
+	::Clip* clip = ctx.song.clipForId(clip_.clip_id);
+	if (clip == nullptr) {
+		return std::unexpected(Error::BUG);
+	}
+	const LaunchStyle before = clip->launchStyle();
+	clip->setLaunchStyle(style_);
+	return make_inverse<SetClipLaunchStyle>(clip_, before);
+}
+
+uint64_t SetClipLaunchStyle::merge_scope() const noexcept {
+	return clip_scope(project::ClipId{clip_.clip_id});
 }
 
 } // namespace deluge::edits

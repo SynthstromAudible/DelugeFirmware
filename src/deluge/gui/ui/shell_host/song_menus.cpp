@@ -2,6 +2,7 @@
 /// @brief The song context menus, opened as the context menu scene through the guest. See `gui/ui/song_menus.h`.
 
 #include "gui/ui/song_menus.h"
+#include "util/launch_style_menu_open.h"
 #include "util/scale_list_open.h"
 
 #include "ui/scenes/context_menu/context_menu_scene.h"
@@ -95,6 +96,12 @@ bool scaleListOpen() {
 	return contextMenuIsUp()
 	       && deluge::ui::scenes::context_menu::context_menu_scene().descriptor_id()
 	              == deluge::ui::scenes::context_menu::DescriptorId::SelectScale;
+}
+
+bool launchStyleMenuOpen() {
+	return contextMenuIsUp()
+	       && deluge::ui::scenes::context_menu::context_menu_scene().descriptor_id()
+	              == deluge::ui::scenes::context_menu::DescriptorId::LaunchStyle;
 }
 
 bool contextMenuIsUp() {

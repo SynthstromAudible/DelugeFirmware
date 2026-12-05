@@ -54,6 +54,7 @@
 #include "playback/playhead_checks.h"
 #include "processing/engines/audio_engine.h"
 #include "util/functions.h"
+#include "util/launch_style_menu_open.h"
 #include "util/note_editor_open.h"
 #include "util/notify.h"
 #include "util/pattern_load_open.h"
@@ -117,10 +118,12 @@ Action* ActionLogger::getNewAction(ActionType newActionType, ActionAddition addT
 	// Exception for sound editor note row editor UI which can edit note rows on the grid
 	// Exception for the pattern load browser, which pastes into the clip's note rows
 	// Exception for the scale list, whose change of scale moves the clips' notes
+	// Exception for the clip-mode menu, whose launch-style change is an Edit
 	// Exception for a recording's step: a take is not a menu's edit, and records whatever is on the screen
 	if ((getCurrentUI() != getRootUI()) && newActionType != ActionType::RECORD
 	    && (!(deluge::gui::ui::noteEditorOpen() || deluge::gui::ui::noteRowEditorOpen()))
-	    && !deluge::gui::ui::patternLoadOpen() && !deluge::gui::ui::scaleListOpen()) {
+	    && !deluge::gui::ui::patternLoadOpen() && !deluge::gui::ui::scaleListOpen()
+	    && !deluge::gui::ui::launchStyleMenuOpen()) {
 		return nullptr;
 	}
 

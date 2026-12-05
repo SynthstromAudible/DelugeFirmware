@@ -9,6 +9,8 @@
 #include "gui/l10n/strings.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/ui.h"
+#include "model/action/action.h"
+#include "model/action/action_logger.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
@@ -126,6 +128,27 @@ describe context_menu_session("scenes/session the clip settings and launch style
 		    .to_equal(static_cast<int>(cm::DescriptorId::ClipSettings));
 		r.tap(ButtonId::Back);
 		expect(r.menu_up()).to_equal(false);
+	});
+
+	it("makes a visit's Clip Mode moves on one clip one undo step, back to the style it began with", _ {
+		ss::Rig rig{ss::SongKind::EightClips};
+		ShellRig r;
+		actionLogger.deleteAllLogs();
+		const LaunchStyle before = currentSong->live.clips.session_clips[2]->launchStyle();
+		r.open(clip_context(2), cm::DescriptorId::ClipSettings);
+		r.turn(1);
+		r.tap(ButtonId::SelectEnc);
+		r.turn(1);
+		r.turn(1);
+		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null();
+		expect(actionLogger.firstAction[BEFORE] != nullptr ? actionLogger.firstAction[BEFORE]->nextAction : nullptr)
+		    .to_be_null();
+		expect(actionLogger.revert(BEFORE, false, false)).to_equal(true);
+		expect(static_cast<int>(currentSong->live.clips.session_clips[2]->launchStyle()))
+		    .to_equal(static_cast<int>(before));
+		actionLogger.deleteAllLogs();
+		r.tap(ButtonId::Back);
+		r.tap(ButtonId::Back);
 	});
 
 	it("hands the held status pad's release to the session view, which ends its hold", _ {
