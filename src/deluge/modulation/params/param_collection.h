@@ -54,6 +54,8 @@ public:
 	static bool holdRegionValue(ModelStackWithAutoParam* modelStack, uint32_t pos, uint32_t length,
 	                            RegionInterpolation interpolation = {});
 	static bool controlsEditClipValue(ModelStackWithThreeMainThings const* modelStack);
+	// Whether a control's edit of this timeline's parameters records its automation: playback is recording into it.
+	static bool recordsAutomation(TimelineCounter const* timelineCounter);
 	// Collections choose which value layer their normal panel controls edit.
 	int32_t getValueForControl(ModelStackWithParamId const* modelStack);
 	virtual int32_t getValueForControl(int32_t paramId, ModelStackWithThreeMainThings const* modelStack) = 0;

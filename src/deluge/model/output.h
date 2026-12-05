@@ -131,6 +131,58 @@ public:
 	bool inValidState;
 	bool wasCreatedForAutoOverdub;
 	bool armedForRecording;
+	// While a song is written, MIDI input which would edit a parameter waits until it's written, and is then handled as
+	// if it had just arrived. The write services MIDI input, so an edit applied partway would be saved or not by
+	// whether what it edits was written yet, and the song wouldn't hold the state of any one moment. Gold knobs and the
+	// other controls already wait for the card routine to end. Waiting as raw messages, the input goes through every
+	// check an edit makes, against the state it then meets, rather than through an imitation of them. Live expression,
+	// MIDI thru and notes don't wait.
+	class SongWrite {
+	public:
+		explicit SongWrite(Song* song);
+		~SongWrite();
+		SongWrite(const SongWrite&) = delete;
+		SongWrite& operator=(const SongWrite&) = delete;
+		SongWrite(SongWrite&&) = delete;
+		SongWrite& operator=(SongWrite&&) = delete;
+		[[nodiscard]] static bool writing() { return writing_song != nullptr; }
+
+		// A message whose parameter edits wait, as received.
+		enum class Input : uint8_t { CC, PITCH_BEND };
+		struct WaitingInput {
+			MIDICable* cable;
+			Input kind;
+			uint8_t channel;
+			uint8_t data1;
+			uint8_t data2;
+		};
+		// A handler about to edit a parameter of timelineCounter from MIDI input asks this first. While a song is
+		// written it notes that the message is wanted and returns true: the handler stops there, as if it had used the
+		// message. Live expression the message carries is handled as it arrives. An edit recording automation into
+		// timelineCounter doesn't wait, as it needs the position it's made at: it stays in that clip, which writes it
+		// from a copy taken before its first write, or goes to the clone arrangement recording makes of it
+		// (addArrangementOnlyClip()). When the message comes back for the handlers which waited, the one which
+		// records is passed over.
+		[[nodiscard]] static bool waitForParameterInput(TimelineCounter const* timelineCounter);
+		// The MIDI dispatch brackets each message it hands the handlers, keeping it if one of them wanted it.
+		static void beginInput();
+		static void endInput(const WaitingInput& input);
+		// Handling the input which waited, once the song is written: only the parameter handlers run, as everything
+		// else was handled as it arrived. Undo records are taken under the save screen too.
+		[[nodiscard]] static bool replaying() { return replaying_; }
+		// Adds a clip which is only in the arrangement. While the song is written its clips have the indexes their
+		// instances are written with (Song::setupClipIndexesForSaving()), so one added then, e.g. cloned by
+		// arrangement recording, goes after them and takes the next index rather than moving them all up one.
+		static void addArrangementOnlyClip(Song* song, Clip* clip);
+		// MIDI input being handled while a song is written: what acts on it then is an edit recording automation.
+		[[nodiscard]] static bool recordingInput() { return writing() && handling_input_; }
+
+	private:
+		inline static Song* writing_song = nullptr;
+		inline static bool wanted_ = false;
+		inline static bool replaying_ = false;
+		inline static bool handling_input_ = false;
+	};
 	int16_t colour{0};
 
 	uint8_t modKnobMode;
@@ -270,3 +322,7 @@ protected:
 private:
 	uint8_t usbBus_{0};
 };
+
+// Handles MIDI input which waited for a song's write (Output::SongWrite) as if it had just arrived, through the
+// parameter handlers only. In the playback handler, which dispatches MIDI input.
+void replayParameterInput(const Output::SongWrite::WaitingInput& input);

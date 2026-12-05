@@ -1,6 +1,7 @@
 // MIDI input reaching the firmware's own instruments. Everything from PlaybackHandler::midiCCReceived() and
-// pitchBendReceived() to the parameter is the firmware's: the dispatch, each instrument's way of passing the message
-// on (SoundInstrument, Kit and its SoundDrums, AudioOutput), the learned-knob handlers and MIDI Follow.
+// pitchBendReceived() to the parameter is the firmware's: the dispatch (playback/parameter_input.cpp), each
+// instrument's way of passing the message on (SoundInstrument, Kit and its SoundDrums, AudioOutput), the
+// learned-knob handlers, MIDI Follow, and what holds an edit while a song is written (Output::SongWrite).
 #include "CppUTest/TestHarness.h"
 #include "gui/menu_item/patch_cable_strength/regular.h"
 #include "gui/menu_item/source_selection/regular.h"
@@ -205,12 +206,22 @@ public:
 		return audio_clip->paramManager.getUnpatchedParamSet()->params[unpatched].getCurrentValue();
 	}
 	// The synth's mod wheel: the expression its own use of CC 1 sets (MelodicInstrument::receivedCC()), which isn't
-	// an edit of a parameter.
+	// an edit of a parameter and so doesn't wait for a song's write.
 	[[nodiscard]] int32_t modWheel() const {
 		ExpressionParamSet* expression = synth_clip->paramManager.getExpressionParamSet();
 		return expression != nullptr ? expression->params[1].getCurrentValue() : 0;
 	}
 	static int32_t wheelAt(uint8_t value) { return static_cast<int32_t>(value) << 24; }
+	// A clip of the synth only in the arrangement, added as arrangement recording adds its clones
+	// (Output::SongWrite::addArrangementOnlyClip()). Its parameters are cloned from the synth's other clip
+	// (Clip::solicitParamManager()).
+	InstrumentClip* addArrangementClip() {
+		auto* clip = create<InstrumentClip>(song);
+		clip->loopLength = 96;
+		CHECK(clip->setInstrument(synth, song, nullptr) == Error::NONE);
+		Output::SongWrite::addArrangementOnlyClip(song, clip);
+		return clip;
+	}
 	// The four pans one CC is learned to in several tests: the synth's, the drum's, the kit's and the audio output's.
 	[[nodiscard]] std::array<int32_t, 4> pans() const {
 		return {ofSynth(params::LOCAL_PAN), ofDrum(params::LOCAL_PAN), ofKit(params::UNPATCHED_PAN),
@@ -229,6 +240,27 @@ public:
 	}
 };
 constexpr int32_t kFollowA = util::to_underlying(MIDIFollowChannelType::A);
+constexpr uint8_t kModWheel = 1;
+// The CCs MIDI Follow's Track channels take as a track's mute and solo (io/midi/midi_follow.cpp).
+constexpr uint8_t kTrackMute = 89;
+constexpr uint8_t kTrackSolo = 90;
+
+// The MIDI channel of the synth's Track channel, once each of the song's three outputs has one (channels 8 to 10).
+// Which output a Track channel has is the firmware's to say, so this finds the one whose mod wheel reaches the synth.
+uint8_t synthsTrackChannel(Instruments& world) {
+	for (int32_t t = 0; t < 3; ++t) {
+		world.follow(kNumMIDIFollowChannelTypes + t, static_cast<uint8_t>(8 + t));
+	}
+	for (uint8_t channel = 8; channel < 11; ++channel) {
+		world.cc(kModWheel, 50, channel);
+		if (world.modWheel() == Instruments::wheelAt(50)) {
+			world.cc(kModWheel, 0, channel);
+			return channel;
+		}
+	}
+	FAIL("no Track channel reaches the synth");
+	return 0;
+}
 
 // MIDI Follow's mapping of a CC to a sound's parameter, for a test, as the user's mapping file sets one.
 class FollowMapping {
@@ -299,8 +331,32 @@ TEST(InstrumentInputTests, AnAudioOutputPassesALearnedCCToItsKnobs) {
 	LONGS_EQUAL(0, world.ofAudio(params::UNPATCHED_PAN));
 }
 
+// One relative CC is learned to a synth, a drum, its kit and an audio output. While the song is written each edit
+// waits, and once it's written each is made once: the pans move one more step, not two.
+TEST(InstrumentInputTests, EveryInstrumentsLearnedEditWaitsForASongWriteAndIsMadeOnce) {
+	Instruments world;
+	world.learnPans(30, true);
+	world.cc(30, 1);
+	const auto step = world.pans();
+	for (int32_t pan : step) {
+		CHECK(pan > 0);
+	}
+	{
+		Output::SongWrite writing(world.song);
+		world.cc(30, 1);
+		const auto during = world.pans();
+		for (size_t i = 0; i < step.size(); ++i) {
+			LONGS_EQUAL(step.at(i), during.at(i));
+		}
+	}
+	const auto after = world.pans();
+	for (size_t i = 0; i < step.size(); ++i) {
+		LONGS_EQUAL(2 * step.at(i), after.at(i));
+	}
+}
+
 // Pitch bend learned to a parameter reaches a synth, a kit and an audio output through each one's forwarding
-// (offerReceivedPitchBendToLearnedParams()).
+// (offerReceivedPitchBendToLearnedParams()), waits for a song's write, and is then made.
 TEST(InstrumentInputTests, EveryInstrumentPassesLearnedPitchBendOn) {
 	Instruments world;
 	world.learn(*world.synth, kBend, params::LOCAL_PAN);
@@ -314,7 +370,13 @@ TEST(InstrumentInputTests, EveryInstrumentPassesLearnedPitchBendOn) {
 	for (int32_t pan : pans()) {
 		LONGS_EQUAL(Instruments::bent(0, 96), pan);
 	}
-	world.bend(0, 32);
+	{
+		Output::SongWrite writing(world.song);
+		world.bend(0, 32);
+		for (int32_t pan : pans()) {
+			LONGS_EQUAL(Instruments::bent(0, 96), pan);
+		}
+	}
 	for (int32_t pan : pans()) {
 		LONGS_EQUAL(Instruments::bent(0, 32), pan);
 	}
@@ -329,7 +391,11 @@ TEST(InstrumentInputTests, AKitPassesLearnedPitchBendToADrumsRow) {
 	world.bend(0, 96);
 	LONGS_EQUAL(Instruments::bent(0, 96), world.ofDrum(params::LOCAL_PAN));
 	LONGS_EQUAL(0, world.ofKit(params::UNPATCHED_PAN));
-	world.bend(0, 32);
+	{
+		Output::SongWrite writing(world.song);
+		world.bend(0, 32);
+		LONGS_EQUAL(Instruments::bent(0, 96), world.ofDrum(params::LOCAL_PAN));
+	}
 	LONGS_EQUAL(Instruments::bent(0, 32), world.ofDrum(params::LOCAL_PAN));
 }
 
@@ -366,6 +432,30 @@ TEST(InstrumentInputTests, MidiFollowTurnsTheCurrentClipsParameter) {
 	world.cc(pan_cc, 80, 5);
 	CHECK(world.ofAudio(params::UNPATCHED_PAN) != 0);
 	LONGS_EQUAL(turned, world.ofSynth(params::LOCAL_PAN));
+}
+
+// A MIDI Follow edit waits for a song's write. A fader moved away and back during the write ends where it began:
+// each message is taken from where the last one left the parameter, not from the value the write began with.
+TEST(InstrumentInputTests, AMidiFollowFaderMovedAndReturnedDuringASongWriteEndsWhereItBegan) {
+	Instruments world;
+	world.follow(kFollowA, 5);
+	constexpr uint8_t pan_cc = 10;
+	world.song->setCurrentClip(world.synth_clip);
+	world.cc(pan_cc, 64, 5);
+	LONGS_EQUAL(0, world.ofSynth(params::LOCAL_PAN));
+	{
+		Output::SongWrite writing(world.song);
+		world.cc(pan_cc, 72, 5);
+		world.cc(pan_cc, 64, 5);
+		LONGS_EQUAL(0, world.ofSynth(params::LOCAL_PAN));
+	}
+	LONGS_EQUAL(0, world.ofSynth(params::LOCAL_PAN));
+	{
+		Output::SongWrite writing(world.song);
+		world.cc(pan_cc, 72, 5);
+		LONGS_EQUAL(0, world.ofSynth(params::LOCAL_PAN));
+	}
+	CHECK(world.ofSynth(params::LOCAL_PAN) > 0);
 }
 
 // MIDI Follow's Track channels each send to one output's active clip. Which output a channel has is the firmware's
@@ -472,4 +562,182 @@ TEST(InstrumentInputTests, APatchCableRecreatedFromItsMenuHasThePolarityItShows)
 	soundEditor.currentParamManager = nullptr;
 	world.song->setCurrentClip(nullptr);
 	showNoUI();
+}
+
+// One relative CC is learned to the synth and to the kit's drum. The synth's clip records, so its edit is made as
+// the CC arrives during a song's write; the drum's waits. Each is made once: handling the message again for the
+// drum, once the song is written, passes over the synth.
+TEST(InstrumentInputTests, ARecordingSynthsEditIsntMadeAgainForAKitWhichWaited) {
+	Instruments world;
+	world.learn(*world.synth, 31, params::LOCAL_PAN, true);
+	world.learn(*world.drum, 31, params::LOCAL_PAN, true);
+	world.cc(31, 1);
+	const int32_t step = world.ofSynth(params::LOCAL_PAN);
+	CHECK(step > 0);
+	LONGS_EQUAL(step, world.ofDrum(params::LOCAL_PAN));
+
+	currentPlaybackMode = &session;
+	playbackHandler.playbackState = PLAYBACK_CLOCK_INTERNAL_ACTIVE;
+	// Playback sets each clip's position as it starts (Clip::setPos()); a clip's constructor leaves it unset.
+	world.synth_clip->lastProcessedPos = 0;
+	world.kit_clip->lastProcessedPos = 0;
+	playbackHandler.recording = RecordingMode::NORMAL;
+	playbackHandler.ticksLeftInCountIn = 0;
+	world.synth_clip->activeIfNoSolo = true;
+	world.synth_clip->armedForRecording = true;
+	world.kit_clip->armedForRecording = false;
+	int32_t synth_during = 0;
+	int32_t drum_during = 0;
+	{
+		Output::SongWrite writing(world.song);
+		world.cc(31, 1);
+		synth_during = world.ofSynth(params::LOCAL_PAN);
+		drum_during = world.ofDrum(params::LOCAL_PAN);
+	}
+	const int32_t synth_after = world.ofSynth(params::LOCAL_PAN);
+	const int32_t drum_after = world.ofDrum(params::LOCAL_PAN);
+	playbackHandler.playbackState = 0;
+	playbackHandler.recording = RecordingMode::OFF;
+
+	LONGS_EQUAL(2 * step, synth_during);
+	LONGS_EQUAL(step, drum_during);
+	LONGS_EQUAL(2 * step, synth_after);
+	LONGS_EQUAL(2 * step, drum_after);
+}
+
+// What a message does as it arrives, apart from editing a parameter, is done then, during a song's write or not.
+// When the message is handled again for an edit which waited, only that edit is made. Each test below has the
+// message kept for an edit, and something move on before the write ends, so a second handling would show.
+
+// A synth uses the mod wheel on its own channel as it arrives (PlaybackHandler::offerReceivedCCToParams() offers
+// each output the CC). An audio output's knob learned to the same CC waits. Before the write ends another
+// controller moves the wheel on: handling the first message again mustn't move it back.
+TEST(InstrumentInputTests, AnInstrumentsOwnUseOfACCIsntRepeatedForAnEditWhichWaited) {
+	Instruments world;
+	constexpr uint8_t channel = 3;
+	world.synth->midiInput.channelOrZone = channel;
+	world.learn(*world.audio, kModWheel, kPan, false, channel);
+	{
+		Output::SongWrite writing(world.song);
+		world.cc(kModWheel, 100, channel);
+		LONGS_EQUAL(Instruments::wheelAt(100), world.modWheel());
+		LONGS_EQUAL(0, world.ofAudio(params::UNPATCHED_PAN));
+		Instruments::ccFrom(world.other, kModWheel, 20, channel);
+		LONGS_EQUAL(Instruments::wheelAt(20), world.modWheel());
+	}
+	CHECK(world.ofAudio(params::UNPATCHED_PAN) != 0);
+	LONGS_EQUAL(Instruments::wheelAt(20), world.modWheel());
+}
+
+// MIDI Follow passes a CC on its channel to the current clip's instrument once it has edited the parameter mapped
+// to it. Here the mod wheel is mapped to pan: the pan's edit waits, the wheel is used as it arrives, and it isn't
+// used again when the message comes back for the pan.
+TEST(InstrumentInputTests, MidiFollowsPassToTheInstrumentIsntRepeated) {
+	Instruments world;
+	FollowMapping wheel_to_pan(kModWheel, params::LOCAL_PAN);
+	world.follow(kFollowA, 5);
+	world.song->setCurrentClip(world.synth_clip);
+	constexpr uint8_t own_channel = 3;
+	world.synth->midiInput.channelOrZone = own_channel;
+	{
+		Output::SongWrite writing(world.song);
+		world.cc(kModWheel, 100, 5);
+		LONGS_EQUAL(Instruments::wheelAt(100), world.modWheel());
+		LONGS_EQUAL(0, world.ofSynth(params::LOCAL_PAN));
+		// On the synth's own channel, which MIDI Follow doesn't take: nothing waits for this one.
+		world.cc(kModWheel, 20, own_channel);
+		LONGS_EQUAL(Instruments::wheelAt(20), world.modWheel());
+	}
+	CHECK(world.ofSynth(params::LOCAL_PAN) != 0);
+	LONGS_EQUAL(Instruments::wheelAt(20), world.modWheel());
+}
+
+// The same through a Track channel, which passes the CC to its output's instrument too.
+TEST(InstrumentInputTests, AMidiFollowTrackChannelsPassToTheInstrumentIsntRepeated) {
+	Instruments world;
+	FollowMapping wheel_to_pan(kModWheel, params::LOCAL_PAN);
+	const uint8_t track = synthsTrackChannel(world);
+	constexpr uint8_t own_channel = 3;
+	world.synth->midiInput.channelOrZone = own_channel;
+	const int32_t pan_before = world.ofSynth(params::LOCAL_PAN);
+	{
+		Output::SongWrite writing(world.song);
+		world.cc(kModWheel, 100, track);
+		LONGS_EQUAL(Instruments::wheelAt(100), world.modWheel());
+		LONGS_EQUAL(pan_before, world.ofSynth(params::LOCAL_PAN));
+		world.cc(kModWheel, 20, own_channel);
+		LONGS_EQUAL(Instruments::wheelAt(20), world.modWheel());
+	}
+	CHECK(world.ofSynth(params::LOCAL_PAN) != pan_before);
+	LONGS_EQUAL(Instruments::wheelAt(20), world.modWheel());
+}
+
+// A Track channel's mute CC toggles its output's clip as it arrives (Session::toggleClipStatus()). An audio
+// output's knob learned to the same CC on that channel waits. The clip is toggled once: handled again for the
+// knob, the message would toggle it back.
+TEST(InstrumentInputTests, AMidiFollowTrackMuteIsntRepeatedForAnEditWhichWaited) {
+	Instruments world;
+	const uint8_t track = synthsTrackChannel(world);
+	world.learn(*world.audio, kTrackMute, kPan, false, track);
+	const bool playing_before = world.synth_clip->activeIfNoSolo;
+
+	// Outside a write the CC toggles the clip each time.
+	world.cc(kTrackMute, 127, track);
+	CHECK(world.synth_clip->activeIfNoSolo != playing_before);
+	world.cc(kTrackMute, 127, track);
+	CHECK(world.synth_clip->activeIfNoSolo == playing_before);
+	const int32_t pan_before = world.ofAudio(params::UNPATCHED_PAN);
+	{
+		Output::SongWrite writing(world.song);
+		world.cc(kTrackMute, 100, track);
+		CHECK(world.synth_clip->activeIfNoSolo != playing_before);
+		LONGS_EQUAL(pan_before, world.ofAudio(params::UNPATCHED_PAN));
+	}
+	CHECK(world.ofAudio(params::UNPATCHED_PAN) != pan_before);
+	CHECK(world.synth_clip->activeIfNoSolo != playing_before);
+}
+
+// A Track channel's solo CC solos its output's clip as it arrives (Session::soloClipAction()), and a second one
+// takes the solo off. It isn't done again for a knob which waited.
+TEST(InstrumentInputTests, AMidiFollowTrackSoloIsntRepeatedForAnEditWhichWaited) {
+	Instruments world;
+	const uint8_t track = synthsTrackChannel(world);
+	world.learn(*world.audio, kTrackSolo, kPan, false, track);
+	CHECK_FALSE(world.synth_clip->soloingInSessionMode);
+
+	world.cc(kTrackSolo, 127, track);
+	CHECK(world.synth_clip->soloingInSessionMode);
+	world.cc(kTrackSolo, 127, track);
+	CHECK_FALSE(world.synth_clip->soloingInSessionMode);
+	const int32_t pan_before = world.ofAudio(params::UNPATCHED_PAN);
+	{
+		Output::SongWrite writing(world.song);
+		world.cc(kTrackSolo, 100, track);
+		CHECK(world.synth_clip->soloingInSessionMode);
+		LONGS_EQUAL(pan_before, world.ofAudio(params::UNPATCHED_PAN));
+	}
+	CHECK(world.ofAudio(params::UNPATCHED_PAN) != pan_before);
+	CHECK(world.synth_clip->soloingInSessionMode);
+}
+
+// A clip added to the arrangement while its song is written, e.g. the clone arrangement recording makes of a clip a
+// learned edit arrives for (Clip::possiblyCloneForArrangementRecording()), goes after the clips already there. They
+// keep the positions their instances are written with (Song::setupClipIndexesForSaving()).
+TEST(InstrumentInputTests, AClipAddedToTheArrangementDuringASongWriteGoesAfterTheOthers) {
+	Instruments world;
+	ClipArray& clips = world.song->arrangementOnlyClips;
+	InstrumentClip* first = world.addArrangementClip();
+	InstrumentClip* second = world.addArrangementClip();
+	CHECK(clips.getClipAtIndex(0) == second);
+	CHECK(clips.getClipAtIndex(1) == first);
+	{
+		Output::SongWrite writing(world.song);
+		InstrumentClip* during = world.addArrangementClip();
+		CHECK(clips.getClipAtIndex(0) == second);
+		CHECK(clips.getClipAtIndex(1) == first);
+		CHECK(clips.getClipAtIndex(2) == during);
+		LONGS_EQUAL(2, during->indexForSaving);
+	}
+	InstrumentClip* after = world.addArrangementClip();
+	CHECK(clips.getClipAtIndex(0) == after);
 }
