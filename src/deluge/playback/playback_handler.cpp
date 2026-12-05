@@ -63,6 +63,7 @@
 #include "playback/clock_output_scheduler.h"
 #include "playback/mode/arrangement.h"
 #include "playback/mode/session.h"
+#include "playback/tempo.h"
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/engines/cv_engine.h"
@@ -90,8 +91,9 @@ extern void songLoaded(Song* song);
 
 #define slowpassedTimePerInternalTickSlowness 8
 
-GlobalMIDICommand pendingGlobalMIDICommand = GlobalMIDICommand::NONE; // -1 means none
-int32_t pendingGlobalMIDICommandNumClustersWritten;
+// Defined with the learned commands (learned_commands.cpp).
+extern GlobalMIDICommand pendingGlobalMIDICommand;
+extern int32_t pendingGlobalMIDICommandNumClustersWritten;
 extern uint8_t currentlyAccessingCard;
 
 // FineTempoKnob variable
@@ -604,6 +606,7 @@ void PlaybackHandler::endPlayback() {
 	// Do this after calling currentPlaybackMode->endPlayback(), cos for arrangement that has to get the current
 	// tick, which needs to refer to which clock is active, which is stored in playbackState.
 	playbackState = 0;
+	currentSong->setParamsInAutomationMode(false);
 
 	// Nothing's going to play on into the Clusters we'd prefetched. Before any song swap, so it can delete Samples.
 	audioFileManager.releaseAllPrefetches();
@@ -2473,7 +2476,9 @@ float PlaybackHandler::getTempoBPMAtArrangementPos(int32_t pos) {
 	auto* tempo_param = currentSong->getModelStackWithParam(model_stack, params::UnpatchedGlobal::UNPATCHED_TEMPO);
 
 	if (tempo_param && tempo_param->autoParam) {
-		return tempo_param->autoParam->getValuePossiblyAtPos(pos, tempo_param) / 100.0f;
+		return static_cast<float>(
+		           deluge::tempo::clockValue(tempo_param->autoParam->getValuePossiblyAtPos(pos, tempo_param)))
+		       / 100.0f;
 	}
 
 	return calculateBPM(currentSong->getTimePerTimerTickFloat());
@@ -2482,8 +2487,11 @@ float PlaybackHandler::getTempoBPMAtArrangementPos(int32_t pos) {
 void PlaybackHandler::getTempoParamsAtArrangementPos(int32_t pos, int32_t* magnitude, int8_t* whichValue) {
 	float bpm = getTempoBPMAtArrangementPos(pos);
 	double scaledBPM = ldexp(static_cast<double>(bpm), currentSong->getInputTickMagnitude());
-	uint64_t timePer = static_cast<uint64_t>((110250.0 / scaledBPM) * 4294967296.0 + 0.5);
-	getTempoParamsFromTimePer(timePer, magnitude, whichValue);
+	double samples = std::clamp(110250.0 / scaledBPM, static_cast<double>(kMinTimePerTimerTick), 4294967295.0);
+	// Samples are positive; signed lround cannot represent the full uint64 timer range.
+	// NOLINTNEXTLINE(bugprone-incorrect-roundings)
+	auto time_per = static_cast<uint64_t>((samples * 4294967296.0) + 0.5);
+	getTempoParamsFromTimePer(time_per, magnitude, whichValue);
 }
 
 void PlaybackHandler::displayTempoFromParams(int32_t magnitude, int8_t whichValue) {
@@ -2681,7 +2689,7 @@ void PlaybackHandler::grabTempoFromClip(Clip* clip) {
 
 	uint64_t timePerBigBefore = currentSong->timePerTimerTickBig;
 
-	currentSong->setTempoFromNumSamples(timePerTick, false);
+	int64_t scalar_before = currentSong->setClockTempoFromNumSamples(timePerTick);
 
 	// Record that change, ourselves. We sent false above because that mechanism of recording it would do all this
 	// other stuff
@@ -2690,9 +2698,13 @@ void PlaybackHandler::grabTempoFromClip(Clip* clip) {
 		void* consMemory = GeneralMemoryAllocator::get().allocLowSpeed(sizeof(ConsequenceTempoChange));
 
 		if (consMemory) {
-			ConsequenceTempoChange* newConsequence =
-			    new (consMemory) ConsequenceTempoChange(timePerBigBefore, currentSong->timePerTimerTickBig);
-			action->addConsequence(newConsequence);
+			int64_t scalar_after = currentSong->paramManager.getUnpatchedParamSet()
+			                           ->getClipValueStorage(params::UNPATCHED_TEMPO)
+			                           ->getUnclampedValue();
+			// NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
+			auto* new_consequence = new (consMemory)
+			    ConsequenceTempoChange(timePerBigBefore, currentSong->timePerTimerTickBig, scalar_before, scalar_after);
+			action->addConsequence(new_consequence);
 		}
 	}
 
@@ -2716,7 +2728,7 @@ uint32_t PlaybackHandler::setTempoFromAudioClipLength(uint64_t loopLengthSamples
 	}
 	uint64_t timePerBigBefore = currentSong->timePerTimerTickBig;
 
-	currentSong->setTempoFromNumSamples(timePerTick, false);
+	int64_t scalar_before = currentSong->setClockTempoFromNumSamples(timePerTick);
 
 	// Record that change, ourselves. We sent false above because that mechanism of recording it would do all this
 	// other stuff
@@ -2725,9 +2737,13 @@ uint32_t PlaybackHandler::setTempoFromAudioClipLength(uint64_t loopLengthSamples
 		void* consMemory = GeneralMemoryAllocator::get().allocLowSpeed(sizeof(ConsequenceTempoChange));
 
 		if (consMemory) {
-			ConsequenceTempoChange* newConsequence =
-			    new (consMemory) ConsequenceTempoChange(timePerBigBefore, currentSong->timePerTimerTickBig);
-			action->addConsequence(newConsequence);
+			int64_t scalar_after = currentSong->paramManager.getUnpatchedParamSet()
+			                           ->getClipValueStorage(params::UNPATCHED_TEMPO)
+			                           ->getUnclampedValue();
+			// NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
+			auto* new_consequence = new (consMemory)
+			    ConsequenceTempoChange(timePerBigBefore, currentSong->timePerTimerTickBig, scalar_before, scalar_after);
+			action->addConsequence(new_consequence);
 		}
 	}
 
@@ -2877,9 +2893,10 @@ void PlaybackHandler::tapTempoButtonPress(bool useNormalTapTempoBehaviour) {
 
 		if (useNormalTapTempoBehaviour || (tapTempoNumPresses > 2)) {
 			actionLogger.closeAction(ActionType::TEMPO_CHANGE); // Don't add to previous action
-			currentSong->setTimePerTimerTick(timePerQuarterNoteBig / 3,
-			                                 true); // Put the fraction in the middle; it's more likely to be
-			                                        // accurate since we've been rounding down
+			uint64_t time_before = currentSong->timePerTimerTickBig;
+			// Put the fraction in the middle; it's more likely to be accurate since we've been rounding down
+			int64_t scalar_before = currentSong->setClockTempo(timePerQuarterNoteBig / 3);
+			actionLogger.recordTempoChange(time_before, currentSong->timePerTimerTickBig, &scalar_before);
 			actionLogger.closeAction(ActionType::TEMPO_CHANGE); // Don't allow next action to add to this one
 
 			commandDisplayTempo();
@@ -2892,83 +2909,6 @@ void PlaybackHandler::tapTempoButtonPress(bool useNormalTapTempoBehaviour) {
 	uiTimerManager.setTimer(TimerName::TAP_TEMPO_SWITCH_OFF, 1100);
 }
 
-// Returns whether the message has been used up by a command
-bool PlaybackHandler::tryGlobalMIDICommands(MIDICable& cable, int32_t channel, int32_t note) {
-
-	bool foundAnything = false;
-
-	for (int32_t c = 0; c < kNumGlobalMIDICommands; c++) {
-		GlobalMIDICommand command = static_cast<GlobalMIDICommand>(c);
-
-		if (midiEngine.globalMIDICommands[c].equalsChannelOrZone(&cable, channel)
-		    && command == GlobalMIDICommand::TRANSPOSE) {
-			foundAnything = true;
-			MIDITranspose::doTranspose(true, note);
-		}
-
-		else if (midiEngine.globalMIDICommands[c].equalsNoteOrCC(&cable, channel, note)) {
-			switch (command) {
-			case GlobalMIDICommand::PLAYBACK_RESTART:
-				if (recording != RecordingMode::ARRANGEMENT) {
-					forceResetPlayPos(currentSong, true);
-				}
-				break;
-
-			case GlobalMIDICommand::PLAY:
-				playButtonPressed(kMIDIKeyInputLatency);
-				break;
-
-			case GlobalMIDICommand::RECORD:
-				recordButtonPressed();
-				break;
-
-			case GlobalMIDICommand::LOOP:
-			case GlobalMIDICommand::LOOP_CONTINUOUS_LAYERING:
-				tryLoopCommand(command);
-				break;
-
-			case GlobalMIDICommand::REDO:
-			case GlobalMIDICommand::UNDO:
-				if (actionLogger.allowedToDoReversion()) {
-					// We're going to "pend" it rather than do it right now in any case.
-					// Firstly, we don't want to do it while we may be in some card access routine - e.g. by a
-					// SampleRecorder. Secondly, reversion can take a lot of time, and may want to call the audio
-					// routine - which is locked cos we're in it!
-					pendingGlobalMIDICommand = command;
-					pendingGlobalMIDICommandNumClustersWritten = 0;
-				}
-				break;
-
-			case GlobalMIDICommand::FILL:
-				currentSong->changeFillMode(true);
-				break;
-
-			case GlobalMIDICommand::NEXT_SONG:
-				currentSong->loadNextSong();
-				break;
-
-			case GlobalMIDICommand::SHIFT:
-				Buttons::commandToggleShift(true);
-				indicator_leds::setLedState(indicator_leds::LED::SHIFT, Buttons::isShiftButtonPressed());
-				break;
-
-			// case GlobalMIDICommand::TAP:
-			default:
-				if (getCurrentUI() == getRootUI()) {
-					if (currentUIMode == UI_MODE_NONE) {
-						tapTempoButtonPress(true);
-					}
-				}
-				break;
-			}
-
-			foundAnything = true;
-		}
-	}
-
-	return foundAnything;
-}
-
 void PlaybackHandler::tryLoopCommand(GlobalMIDICommand command) {
 	if (actionLogger.allowedToDoReversion()
 	    // Not quite sure if this describes exactly what we want but it'll do...
@@ -2977,32 +2917,6 @@ void PlaybackHandler::tryLoopCommand(GlobalMIDICommand command) {
 		    (command == GlobalMIDICommand::LOOP) ? OverDubType::Normal : OverDubType::ContinuousLayering;
 		loopCommand(overdubNature);
 	}
-}
-
-// Returns whether the message has been used up by a note-off command
-bool PlaybackHandler::tryGlobalMIDICommandsOff(MIDICable& cable, int32_t channel, int32_t note) {
-
-	bool foundAnything = false;
-
-	if (midiEngine.globalMIDICommands[util::to_underlying(GlobalMIDICommand::TRANSPOSE)].equalsChannelOrZone(&cable,
-	                                                                                                         channel)) {
-		MIDITranspose::doTranspose(false, note);
-		foundAnything = true;
-	}
-	// Check for FILL command at index [8]
-	else if (midiEngine.globalMIDICommands[util::to_underlying(GlobalMIDICommand::FILL)].equalsNoteOrCC(&cable, channel,
-	                                                                                                    note)) {
-		currentSong->changeFillMode(false);
-		foundAnything = true;
-	}
-	else if (midiEngine.globalMIDICommands[util::to_underlying(GlobalMIDICommand::SHIFT)].equalsNoteOrCC(
-	             &cable, channel, note)) {
-		Buttons::commandToggleShift(false);
-		indicator_leds::setLedState(indicator_leds::LED::SHIFT, Buttons::isShiftButtonPressed());
-		foundAnything = true;
-	}
-
-	return foundAnything;
 }
 
 void PlaybackHandler::programChangeReceived(MIDICable& cable, int32_t channel, int32_t program) {
@@ -3018,58 +2932,6 @@ void PlaybackHandler::programChangeReceived(MIDICable& cable, int32_t channel, i
 		offerNoteToLearnedThings(cable, true, channel + IS_A_PC, program);
 	}
 }
-bool PlaybackHandler::offerNoteToLearnedThings(MIDICable& cable, bool on, int32_t channel, int32_t note) {
-
-	// Otherwise, enact the relevant MIDI command, if it can be found
-
-	bool foundAnything = false;
-
-	// Check global function commands - Off variant checks note off for momentary commands
-	if (on) {
-		foundAnything = tryGlobalMIDICommands(cable, channel, note);
-	}
-	else {
-		foundAnything = tryGlobalMIDICommandsOff(cable, channel, note);
-	}
-
-	// Go through all sections
-	for (int32_t s = 0; s < kMaxNumSections; s++) {
-		if (currentSong->sections[s].launchMIDICommand.equalsNoteOrCC(&cable, channel, note)) {
-			if (on) {
-				if (arrangement.hasPlaybackActive()) {
-					switchToSession();
-				}
-				session.armSection(s, kMIDIKeyInputLatency);
-			}
-			foundAnything = true;
-		}
-	}
-
-	// Go through all Clips in session only
-	for (int32_t c = currentSong->sessionClips.getNumElements() - 1; c >= 0; c--) {
-		Clip* clip = currentSong->sessionClips.getClipAtIndex(c);
-
-		// Mute action on Clip?
-		if (clip->muteMIDICommand.equalsNoteOrCC(&cable, channel, note)) {
-			if (on) {
-
-				if (arrangement.hasPlaybackActive()) {
-					switchToSession();
-				}
-
-				// Beware - calling this might insert or delete a Clip!
-				session.toggleClipStatus(clip, &c, Buttons::isShiftButtonPressed(), kMIDIKeyInputLatency);
-
-				// use root UI in case this is called from performance view
-				sessionView.requestRendering(getRootUI(), 0, 0xFFFFFFFF);
-			}
-			foundAnything = true;
-		}
-	}
-
-	return foundAnything;
-}
-
 void PlaybackHandler::noteMessageReceived(MIDICable& cable, bool on, int32_t channel, int32_t note, int32_t velocity,
                                           bool* doingMidiThru) {
 	// If user assigning/learning MIDI commands, do that
@@ -3176,125 +3038,6 @@ void PlaybackHandler::switchToSession() {
 
 	if (getCurrentUI() == &sessionView) {
 		PadLEDs::reassessGreyout();
-	}
-}
-
-bool dealingWithReceivedMIDIPitchBendRightNow = false;
-
-void PlaybackHandler::pitchBendReceived(MIDICable& cable, uint8_t channel, uint8_t data1, uint8_t data2,
-                                        bool* doingMidiThru) {
-
-	bool isMPE = cable.ports[MIDI_DIRECTION_INPUT_TO_DELUGE].isChannelPartOfAnMPEZone(channel);
-
-	if (isMPE) {
-		cable.inputChannels[channel].defaultInputMPEValues[0] = (((uint32_t)data1 | ((uint32_t)data2 << 7)) - 8192)
-		                                                        << 2;
-	}
-	else {
-		// If the SoundEditor is the active UI, give it first dibs on the message
-		if (getCurrentUI() == &soundEditor) {
-			if (soundEditor.pitchBendReceived(cable, channel, data1, data2)) {
-				return;
-			}
-		}
-	}
-
-	char modelStackMemory[MODEL_STACK_MAX_SIZE];
-	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, currentSong);
-
-	dealingWithReceivedMIDIPitchBendRightNow = true;
-
-	// See if pitch bend received should be processed by midi follow mod
-	midiFollow.pitchBendReceived(cable, channel, data1, data2, doingMidiThru, modelStack);
-
-	// Go through all Outputs...
-	for (Output* thisOutput = currentSong->firstOutput; thisOutput; thisOutput = thisOutput->next) {
-
-		ModelStackWithTimelineCounter* modelStackWithTimelineCounter =
-		    modelStack->addTimelineCounter(thisOutput->getActiveClip());
-
-		bool usedForParam = false;
-
-		if (!isMPE && modelStackWithTimelineCounter->timelineCounterIsSet()) { // Do we still need to check this?
-			// See if it's learned to a parameter
-			usedForParam = thisOutput->offerReceivedPitchBendToLearnedParams(
-			    cable, channel, data1, data2,
-			    modelStackWithTimelineCounter); // NOTE: this call may change
-			                                    // modelStackWithTimelineCounter->timelineCounter etc!
-		}
-
-		if (!usedForParam) {
-			thisOutput->offerReceivedPitchBend(modelStackWithTimelineCounter, cable, channel, data1, data2,
-			                                   doingMidiThru);
-		}
-	}
-
-	dealingWithReceivedMIDIPitchBendRightNow = false;
-}
-
-void PlaybackHandler::midiCCReceived(MIDICable& cable, uint8_t channel, uint8_t ccNumber, uint8_t value,
-                                     bool* doingMidiThru) {
-	// true only if it's an MPE member channel, and therefore only used for per note expression
-	bool isMPE = cable.ports[MIDI_DIRECTION_INPUT_TO_DELUGE].isChannelPartOfAnMPEZone(channel);
-
-	if (isMPE) {
-		cable.inputChannels[channel].defaultInputMPEValues[1] = (value - 64) << 9;
-	}
-	else {
-		int32_t channelOrZone = cable.ports[MIDI_DIRECTION_INPUT_TO_DELUGE].channelToZone(channel);
-		// If the SoundEditor is the active UI, give it first dibs on the message
-		if (getCurrentUI() == &soundEditor && soundEditor.midiCCReceived(cable, channelOrZone, ccNumber, value)) {
-			return;
-		}
-		// then midi learn is second priority
-		else if (currentUIMode == UI_MODE_MIDI_LEARN) {
-			view.ccReceivedForMIDILearn(cable, channelOrZone, ccNumber, value);
-			// we don't want this learn to immediately trigger the thing it was learnt to so just return
-			return;
-		}
-		// check if it was learned to on/off commands (loop, drums, section launch etc.)
-		else if (offerNoteToLearnedThings(cable, value > 0, channelOrZone + IS_A_CC, ccNumber)) {
-			return;
-		}
-	}
-
-	char modelStackMemory[MODEL_STACK_MAX_SIZE];
-	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, currentSong);
-
-	// See if midi cc received should be processed by midi follow mode
-	midiFollow.midiCCReceived(cable, channel, ccNumber, value, doingMidiThru, modelStack);
-
-	// See if midi cc received has been learned to a song param
-	ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
-	    currentSong->setupModelStackWithSongAsTimelineCounter(modelStackMemory);
-	if (modelStackWithThreeMainThings) {
-		ModControllableAudio* modControllable = (ModControllableAudio*)modelStackWithThreeMainThings->modControllable;
-		if (modControllable) {
-			modControllable->offerReceivedCCToLearnedParamsForSong(cable, channel, ccNumber, value,
-			                                                       modelStackWithThreeMainThings);
-		}
-	}
-
-	// Go through all Outputs...
-	for (Output* thisOutput = currentSong->firstOutput; thisOutput; thisOutput = thisOutput->next) {
-
-		// If it has an activeClip... (Hmm, interesting, we don't allow MIDI control of params when no activeClip?
-		// Yeah this checks out, as the various offerReceivedCCToLearnedParams()'s require a timelineCounter, but
-		// this seems restrictive for the user...)
-		if (thisOutput->getActiveClip()) {
-
-			ModelStackWithTimelineCounter* modelStackWithTimelineCounter =
-			    modelStack->addTimelineCounter(thisOutput->getActiveClip());
-
-			if (!isMPE) {
-				// See if it's learned to a parameter
-				// NOTE: this call may change modelStackWithTimelineCounter->timelineCounter etc!
-				thisOutput->offerReceivedCCToLearnedParams(cable, channel, ccNumber, value,
-				                                           modelStackWithTimelineCounter);
-			}
-
-			thisOutput->offerReceivedCC(modelStackWithTimelineCounter, cable, channel, ccNumber, value, doingMidiThru);
-		}
 	}
 }
 

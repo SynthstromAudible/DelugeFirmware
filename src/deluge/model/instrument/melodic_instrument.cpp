@@ -647,7 +647,9 @@ void MelodicInstrument::processParamFromInputMIDIChannel(int32_t cc, int32_t new
 	    getParamToControlFromInputMIDIChannel(cc, modelStackWithThreeMainThings);
 
 	if (modelStackWithParam->autoParam) {
-		modelStackWithParam->autoParam->setValuePossiblyForRegion(
+		// Received input is a live value, like incoming expression, rather than an edit of the clip value or a
+		// linked baseline. A region being edited still takes it.
+		modelStackWithParam->autoParam->setLiveValuePossiblyForRegion(
 		    newValue, modelStackWithParam, modPos, modLength,
 		    false); // Don't delete nodes in linear run, cos this might need to be outputted as MIDI again
 	}
@@ -726,7 +728,8 @@ void MelodicInstrument::polyphonicExpressionEventPossiblyToRecord(ModelStackWith
 ModelStackWithAutoParam* MelodicInstrument::getModelStackWithParam(ModelStackWithTimelineCounter* modelStack,
                                                                    Clip* clip, int32_t paramID,
                                                                    deluge::modulation::params::Kind paramKind,
-                                                                   bool affectEntire, bool useMenuStack) {
+                                                                   bool affectEntire, bool useMenuStack,
+                                                                   bool allowCreation) {
 	ModelStackWithAutoParam* modelStackWithParam = nullptr;
 
 	ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
@@ -742,7 +745,7 @@ ModelStackWithAutoParam* MelodicInstrument::getModelStackWithParam(ModelStackWit
 		}
 
 		else if (paramKind == deluge::modulation::params::Kind::PATCH_CABLE) {
-			modelStackWithParam = modelStackWithThreeMainThings->getPatchCableAutoParamFromId(paramID);
+			modelStackWithParam = modelStackWithThreeMainThings->getPatchCableAutoParamFromId(paramID, allowCreation);
 		}
 		else if (paramKind == deluge::modulation::params::Kind::EXPRESSION) {
 

@@ -1,0 +1,6 @@
+# UBSan suppressions for ParameterTests: UBSAN_OPTIONS=suppressions=tests/unit/parameters/ubsan_suppressions.txt
+#
+# The Track Link fixture's sound is a ModControllableAudio. The firmware reaches it through Sound, whose sources the
+# tests don't build, where it recalculates patching and where a playing clip's parameter changes, so the vptr check
+# reports each as not a Sound.
+vptr_check:Sound

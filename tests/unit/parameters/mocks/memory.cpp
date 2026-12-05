@@ -24,6 +24,7 @@ std::vector<Allocation> allocations;
 size_t attempts = 0;
 size_t frees = 0;
 size_t fail_at = std::numeric_limits<size_t>::max();
+size_t fail_until = 0; // One past the last attempt to fail.
 uintptr_t addressValue(void const* address) {
 	// Comparing integer addresses avoids ordering unrelated allocation pointers.
 	// NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
@@ -38,9 +39,14 @@ namespace parameter_test {
 void resetAllocator() {
 	attempts = frees = 0;
 	fail_at = std::numeric_limits<size_t>::max();
+	fail_until = 0;
 }
 void failAllocationAfter(size_t successful_attempts) {
+	failAllocationsAfter(successful_attempts, 1);
+}
+void failAllocationsAfter(size_t successful_attempts, size_t failures) {
 	fail_at = attempts + successful_attempts;
+	fail_until = fail_at + failures;
 }
 size_t allocationAttempts() {
 	return attempts;
@@ -75,7 +81,8 @@ GeneralMemoryAllocator::GeneralMemoryAllocator() : lock(false) {
 // NOLINTBEGIN(readability-convert-member-functions-to-static)
 void* GeneralMemoryAllocator::alloc(uint32_t requiredSize, bool /*mayUseOnChipRam*/, bool /*makeStealable*/,
                                     void* /*thingNotToStealFrom*/) {
-	if (attempts++ == fail_at) {
+	size_t attempt = attempts++;
+	if (attempt >= fail_at && attempt < fail_until) {
 		return nullptr;
 	}
 	try {
@@ -105,6 +112,18 @@ void GeneralMemoryAllocator::dealloc(void* address) {
 uint32_t GeneralMemoryAllocator::getAllocatedSize(void* address) {
 	auto allocation = findAllocation(address);
 	if (allocation == allocations.end()) {
+#ifdef TEST_ALLOCATOR_SIZES_INTERIOR_ADDRESSES
+		// The firmware's String::set(String const*) asks for the size at a string's text, which is four bytes into
+		// its block, to check it has one. The firmware's allocator answers from whatever precedes the address; this
+		// answers with what's left of the block the address is in.
+		auto value = addressValue(address);
+		for (auto const& candidate : allocations) {
+			auto start = addressValue(candidate.memory.get());
+			if (value > start && value - start < candidate.size) {
+				return candidate.size - static_cast<uint32_t>(value - start);
+			}
+		}
+#endif
 		FAIL("Size requested for an unknown allocation");
 		std::abort();
 	}
@@ -134,6 +153,10 @@ extern "C" void freezeWithError(char const* errmsg) {
 	std::fputc('\n', stderr);
 	std::abort();
 }
-// Matches the production extern array declaration.
-// NOLINTNEXTLINE(cppcoreguidelines-avoid-c-arrays)
-alignas(CACHE_LINE_SIZE) char miscStringBuffer[kFilenameBufferSize];
+
+void* GeneralMemoryAllocator::allocExternal(uint32_t size) {
+	return alloc(size, false, false, nullptr);
+}
+int32_t GeneralMemoryAllocator::getRegion(void*) {
+	return MEMORY_REGION_EXTERNAL;
+}

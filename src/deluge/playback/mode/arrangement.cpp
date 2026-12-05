@@ -535,7 +535,7 @@ Error Arrangement::doUniqueCloneOnClipInstance(ClipInstance* clipInstance, int32
 	}
 
 	// Add to Song
-	currentSong->arrangementOnlyClips.insertClipAtIndex(newClip, 0);
+	Output::SongWrite::addArrangementOnlyClip(currentSong, newClip);
 
 	rowEdited(oldClip->output, clipInstance->pos, clipInstance->pos + clipInstance->length, clipInstance->clip,
 	          nullptr);

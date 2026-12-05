@@ -42,14 +42,18 @@
 #include "model/consequence/consequence_swing_change.h"
 #include "model/consequence/consequence_tempo_change.h"
 #include "model/instrument/kit.h"
+#include "model/output.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
+#include "modulation/patch/patch_cable_set.h"
 #include "playback/mode/arrangement.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "util/functions.h"
+#include <array>
+#include <memory>
 #include <new>
 #include <string.h>
 
@@ -83,20 +87,25 @@ void ActionLogger::deleteLastAction() {
 	delugeDealloc(toDelete);
 }
 
-Action* ActionLogger::getNewAction(ActionType newActionType, ActionAddition addToExistingIfPossible) {
+Action* ActionLogger::getNewAction(ActionType newActionType, ActionAddition addToExistingIfPossible,
+                                   ActionOrigin origin) {
 
 	if (!currentSong) {
 		return nullptr;
 	}
-	deleteLog(AFTER);
+	// A reset clears the redo history only once it has something to change.
+	if (origin != ActionOrigin::RESET_PARAM_VALUES) {
+		deleteLog(AFTER);
+	}
 
 	// If not on a View, not allowed!
 	// Exception for sound editor note editor UI which can edit notes on the grid
 	// Exception for sound editor note row editor UI which can edit note rows on the grid
 	// Exception for loadPatternUI which does edit note rows on the grid
-	if ((getCurrentUI() != getRootUI())
-	    && (!(getCurrentUI() == &soundEditor && (soundEditor.inNoteEditor() || soundEditor.inNoteRowEditor())))
-	    && (getCurrentUI() != &loadPatternUI)) {
+	if (!actionAllowedFromUI(getCurrentUI() == getRootUI(), getCurrentUI() == &soundEditor,
+	                         soundEditor.inNoteEditor() || soundEditor.inNoteRowEditor(),
+	                         getCurrentUI() == &loadPatternUI, origin,
+	                         Output::SongWrite::replaying() || Output::SongWrite::recordingInput())) {
 		return nullptr;
 	}
 
@@ -160,6 +169,9 @@ Action* ActionLogger::getNewAction(ActionType newActionType, ActionAddition addT
 			delugeDealloc(actionMemory);
 			return nullptr;
 		}
+
+		// The states start their lifetime here, zeroed: grabFromClip() only fills in an instrument clip's.
+		std::uninitialized_value_construct_n(clipStates, numClips);
 
 		newAction = new (actionMemory) Action(newActionType);
 		newAction->clipStates = clipStates;
@@ -242,10 +254,12 @@ ActionType ActionLogger::getParameterChangeActionType() const {
 	// parameter itself has no automation. Otherwise these edits (e.g. MIDI
 	// expression) split RECORD actions, repeatedly snapshotting the same note
 	// and automation data until undo history consumes all available memory.
-	if (playbackHandler.recording == RecordingMode::NORMAL && playbackHandler.isEitherClockActive()) {
-		return ActionType::RECORD;
-	}
-	return ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE;
+	return parameterChangeActionType(playbackHandler.recording == RecordingMode::NORMAL,
+	                                 playbackHandler.isEitherClockActive());
+}
+
+Action* ActionLogger::getParameterChangeAction(ActionOrigin origin) {
+	return getNewAction(getParameterChangeActionType(), ActionAddition::ALLOWED, origin);
 }
 
 void ActionLogger::recordUnautomatedParamChange(ModelStackWithAutoParam const* modelStack, ActionType actionType) {
@@ -265,6 +279,16 @@ void ActionLogger::recordUnautomatedParamChange(ModelStackWithAutoParam const* m
 	}
 
 	action->recordParamChangeIfNotAlreadySnapshotted(modelStack, false);
+}
+
+PLACE_SDRAM_TEXT void ActionLogger::recordClipValueChange(ModelStackWithAutoParam const* modelStack) {
+	if (!modelStack->paramCollection->shouldRecordUnautomatedParamChange(modelStack)) {
+		return;
+	}
+	Action* action = getNewAction(getParameterChangeActionType(), ActionAddition::ALLOWED);
+	if (action != nullptr) {
+		static_cast<void>(action->recordClipValueChange(modelStack));
+	}
 }
 
 void ActionLogger::recordSwingChange(int8_t swingBefore, int8_t swingAfter) {
@@ -289,26 +313,32 @@ void ActionLogger::recordSwingChange(int8_t swingBefore, int8_t swingAfter) {
 	}
 }
 
-void ActionLogger::recordTempoChange(uint64_t timePerBigBefore, uint64_t timePerBigAfter) {
-
+void ActionLogger::recordTempoChange(uint64_t timePerBigBefore, uint64_t timePerBigAfter, const int64_t* scalarBefore) {
+	// getNewAction() returns null without a current song, so read the scalar afterwards.
 	Action* action = getNewAction(ActionType::TEMPO_CHANGE, ActionAddition::ALLOWED);
 	if (!action) {
 		return;
 	}
+	int64_t scalar_after = currentSong->paramManager.getUnpatchedParamSet()
+	                           ->getClipValueStorage(deluge::modulation::params::UNPATCHED_TEMPO)
+	                           ->getUnclampedValue();
 
 	// See if there's a previous one we can update
 	if (action->firstConsequence) {
 		ConsequenceTempoChange* consequence = (ConsequenceTempoChange*)action->firstConsequence;
-		consequence->timePerBig[AFTER] = timePerBigAfter;
+		consequence->change.updateAfter(timePerBigAfter, scalar_after);
 	}
 	else {
 
 		void* consMemory = GeneralMemoryAllocator::get().allocLowSpeed(sizeof(ConsequenceTempoChange));
 
 		if (consMemory) {
-			ConsequenceTempoChange* newConsequence =
-			    new (consMemory) ConsequenceTempoChange(timePerBigBefore, timePerBigAfter);
-			action->addConsequence(newConsequence);
+			// Ownership passes to the action.
+			// NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
+			auto* new_consequence = new (consMemory)
+			    ConsequenceTempoChange(timePerBigBefore, timePerBigAfter,
+			                           scalarBefore != nullptr ? *scalarBefore : scalar_after, scalar_after);
+			action->addConsequence(new_consequence);
 		}
 	}
 }
@@ -339,7 +369,7 @@ Action* ActionLogger::recordPerformanceViewPress(FXColumnPress fxPressBefore[kDi
 // Clip resize. You must not call this during the card routine - though I've lost track of the exact reason why not - is
 // it just because we could then be in the middle of executing whichever function accessed the card and we don't know if
 // things will break?
-bool ActionLogger::revert(TimeType time, bool updateVisually, bool doNavigation) {
+PLACE_SDRAM_TEXT bool ActionLogger::revert(TimeType time, bool updateVisually, bool doNavigation) {
 	D_PRINTLN("ActionLogger::revert");
 
 	deleteLastActionIfEmpty();
@@ -354,6 +384,18 @@ bool ActionLogger::revert(TimeType time, bool updateVisually, bool doNavigation)
 		// If we're in a UI mode, and reverting this Action would mean changing UI, we have to disallow that.
 		if (toRevert->view != getRootUI() && !isNoUIModeActive()) {
 			return false;
+		}
+
+		// Memory each consequence's revert needs, held until every one has reverted, so none fails midway for it.
+		// Reserved before anything changes: without it, the action and the history stay as they were.
+		PatchingReservation reservation;
+		{
+			std::array<char, MODEL_STACK_MAX_SIZE> model_stack_memory{};
+			if (!toRevert->reservePatching(time, setupModelStackWithSong(model_stack_memory.data(), currentSong),
+			                               reservation)) {
+				display->displayError(Error::INSUFFICIENT_RAM);
+				return false;
+			}
 		}
 
 		firstAction[time] = firstAction[time]->nextAction;

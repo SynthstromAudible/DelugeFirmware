@@ -16,6 +16,7 @@
  */
 
 #pragma once
+#include "modulation/params/patch_cable_preset_values.h"
 
 #include "definitions_cxx.hpp"
 #include "deluge/dsp/granular/GranularProcessor.h"
@@ -33,6 +34,8 @@
 #include "modulation/params/param_descriptor.h"
 #include "modulation/params/param_set.h"
 #include "modulation/sidechain/sidechain.h"
+#include <bitset>
+#include <optional>
 
 class Clip;
 class Knob;
@@ -49,15 +52,58 @@ public:
 	ModControllableAudio();
 	virtual ~ModControllableAudio();
 	virtual void cloneFrom(ModControllableAudio* other);
+	// Copies the other's baselines, and whether they may be late.
+	void clonePresetsFrom(ModControllableAudio const& other);
+	bool bindPresetValues(ParamManager* manager) override;
+	bool isBoundToPresetValues(ParamManager* manager) override;
+	[[nodiscard]] bool presetValuesMayBeLate() const override { return presets_late_; }
+	void presetValuesEstablished() override { presets_late_ = false; }
+	[[nodiscard]] bool isQuantizedStuttering() const override { return stutterer.isQuantizedStutter(this); }
+	int32_t* reuseZeroPresetPatchCable(Song* song, uint32_t id);
+	// A preset saved the route with this polarity, which a reset recreating it gives it.
+	void notePresetPatchCablePolarity(uint32_t id, Polarity polarity);
+	// Undo gives the route's baseline back the polarity it had, or none known.
+	void restorePresetPatchCablePolarity(uint32_t id, std::optional<Polarity> polarity);
+	int32_t* getPresetValueStorage(deluge::modulation::params::Kind kind, int32_t id) override;
+	[[nodiscard]] const PatchCablePresetValues& getPresetPatchCableValues() const;
+	[[nodiscard]] int32_t getPresetValue(deluge::modulation::params::Kind kind, int32_t id) const;
 
+private:
+	// The preset baselines. Only read when a value changes outside playback, so they are kept
+	// in SDRAM, out of the object, allocated when first needed and never moved while it lives.
+	struct PresetValues {
+		PatchCablePresetValues patchCables;
+		std::array<int32_t, deluge::modulation::params::kNumParams> patched{};
+		std::array<int32_t, deluge::modulation::params::kMaxNumUnpatchedParams> unpatched{};
+		// Which fixed baselines are known: read from a song, or captured from the first clip bound to them.
+		std::bitset<deluge::modulation::params::kNumParams> patchedKnown;
+		std::bitset<deluge::modulation::params::kMaxNumUnpatchedParams> unpatchedKnown;
+		bool hasPatchCables = false;
+	};
+	PresetValues* presets_ = nullptr;
+	bool presets_late_ = false;
+	PresetValues* ensurePresets();
+	// Reads a song's route baselines into presets, or, without them, past them.
+	static void readPresetPatchCables(Deserializer& reader, PresetValues* presets);
+	void freePresets();
+	static void writeLayeredParamTags(Serializer& writer, ParamManager* paramManager);
+	static bool readLayeredParamTag(Deserializer& reader, char const* tagName, ParamManagerForTimeline* paramManager,
+	                                int32_t readAutomationUpToPos);
+
+public:
 	void processStutter(std::span<StereoSample> buffer, ParamManager* paramManager);
 	void processReverbSendAndVolume(std::span<StereoSample> buffer, int32_t* reverbBuffer, int32_t postFXVolume,
 	                                int32_t postReverbVolume, int32_t reverbSendAmount, int32_t pan = 0,
 	                                bool doAmplitudeIncrement = false);
 	void writeAttributesToFile(Serializer& writer);
-	void writeTagsToFile(Serializer& writer);
+	void writeTagsToFile(Serializer& writer, bool savingSong = true);
 	virtual Error readTagFromFile(Deserializer& reader, char const* tagName, ParamManagerForTimeline* paramManager,
 	                              int32_t readAutomationUpToPos, ArpeggiatorSettings* arpSettings, Song* song);
+	// Reads the baselines a song saves for the output: RESULT_TAG_UNUSED for another tag, and INSUFFICIENT_RAM
+	// without memory to hold them, as loading without them would lose them.
+	Error readPresetValuesTag(Deserializer& reader, char const* tagName);
+	// A song's baselines for the output, which readPresetValuesTag() reads back.
+	void writePresetValuesToFile(Serializer& writer) const;
 	void processSRRAndBitcrushing(std::span<StereoSample> buffer, int32_t* postFXVolume, ParamManager* paramManager);
 	static void writeParamAttributesToFile(Serializer& writer, ParamManager* paramManager, bool writeAutomation,
 	                                       int32_t* valuesForOverride = nullptr);
@@ -84,10 +130,6 @@ public:
 	                       uint8_t midiChannel, Song* song);
 	bool unlearnKnobs(ParamDescriptor paramDescriptor, Song* song);
 	virtual void ensureInaccessibleParamPresetValuesWithoutKnobsAreZero(Song* song) {} // Song may be NULL
-	bool isBitcrushingEnabled(ParamManager* paramManager);
-	bool isSRREnabled(ParamManager* paramManager);
-	bool hasBassAdjusted(ParamManager* paramManager);
-	bool hasTrebleAdjusted(ParamManager* paramManager);
 	ModelStackWithAutoParam* getParamFromMIDIKnob(MIDIKnob& knob, ModelStackWithThreeMainThings* modelStack) override;
 
 	// EQ
@@ -167,6 +209,8 @@ protected:
 	void disableGrain();
 
 private:
+	static bool isBitcrushingEnabled(int32_t value) { return value >= -2113929216; }
+	static bool isSRREnabled(int32_t value) { return value != INT32_MIN; }
 	void doEQ(bool doBass, bool doTreble, int32_t* inputL, int32_t* inputR, int32_t bassAmount, int32_t trebleAmount);
 	ModelStackWithThreeMainThings* addNoteRowIndexAndStuff(ModelStackWithTimelineCounter* modelStack,
 	                                                       int32_t noteRowIndex);
@@ -174,5 +218,5 @@ private:
 	void switchLPFModeWithOff();
 
 	void processGrainFX(std::span<StereoSample> buffer, int32_t modFXRate, int32_t modFXDepth, int32_t* postFXVolume,
-	                    UnpatchedParamSet* unpatchedParams, bool anySoundComingIn, q31_t verbAmount);
+	                    ParamManager* param_manager, bool anySoundComingIn, q31_t verbAmount);
 };

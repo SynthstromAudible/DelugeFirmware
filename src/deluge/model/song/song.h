@@ -223,7 +223,7 @@ public:
 	Instrument*
 	    firstHibernatingInstrument; // All Instruments have inValidState set to false when they're added to this list
 
-	OrderedResizeableArrayWithMultiWordKey backedUpParamManagers;
+	OrderedResizeableArrayWithMultiWordKey backedUpParamManagers{sizeof(BackedUpParamManager)};
 
 	uint32_t xZoom[2];  // Set default zoom at max zoom-out;
 	int32_t xScroll[2]; // Leave this as signed
@@ -280,8 +280,6 @@ public:
 	bool paramsInAutomationMode;
 
 	bool inClipMinderViewOnLoad; // Temp variable only valid while loading Song
-
-	int32_t unautomatedParamValues[deluge::modulation::params::kMaxNumUnpatchedParams];
 
 	String dirPath;
 
@@ -466,7 +464,17 @@ public:
 
 	// Tempo automation
 	void clearTempoAutomation();
-	void updateBPMFromAutomation();
+	void updateBPMFromAutomation(bool force = false);
+	// Set the clock directly, as tap tempo and tempo from an audio clip do. The clock itself stays
+	// exact. Unautomated tempo's scalar follows, as for an encoder edit, so leaving arrangement
+	// playback keeps this tempo. Automated tempo's scalar is left as it was, as the automation holds
+	// absolute tempos, so leaving arrangement playback returns to the scalar's tempo. Each returns
+	// the scalar before, for the undo record.
+	int64_t setClockTempo(uint64_t newTimeBig);
+	int64_t setClockTempoFromNumSamples(double newTempoSamples);
+	// Restore an exact clock for undo, once the tempo scalar is restored. Automation playback
+	// sets the clock again only when the automated tempo differs from it.
+	void restoreClockTempo(uint64_t timePerTimerTick);
 
 	float calculateBPM() {
 		float timePerTimerTick = getTimePerTimerTickFloat();
@@ -494,6 +502,10 @@ public:
 private:
 	void changeRootNote(int32_t newRootNote, InstrumentClip* clipToAvoidAdjustingScrollFor,
 	                    InstrumentClip* clipEnteringScaleMode);
+	// The tempo, in hundredths of a BPM, which the clock currently plays.
+	int32_t clockTempo();
+	void followClockWithTempoScalar();
+	void clockTempoSetDirectly();
 	ScaleMapper scaleMapper;
 	NoteSet userScaleNotes;
 	bool fillModeActive;

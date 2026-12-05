@@ -1439,8 +1439,9 @@ bool PerformanceView::setParameterValue(ModelStackWithThreeMainThings* modelStac
 			int32_t newParameterValue =
 			    modelStackWithParam->paramCollection->knobPosToParamValue(knobPos, modelStackWithParam);
 
-			modelStackWithParam->autoParam->setValuePossiblyForRegion(newParameterValue, modelStackWithParam,
-			                                                          view.modPos, view.modLength);
+			modelStackWithParam->autoParam->setLiveValuePossiblyForRegion(newParameterValue, modelStackWithParam,
+			                                                              static_cast<int32_t>(view.modPos),
+			                                                              static_cast<int32_t>(view.modLength));
 
 			if (!defaultEditingMode && params::isParamStutter(paramKind, paramID)
 			    && (fxPress[xDisplay].previousKnobPosition != knobPos)) {
@@ -1479,7 +1480,8 @@ void PerformanceView::getParameterValue(ModelStackWithThreeMainThings* modelStac
 		if (modelStackWithParam->getTimelineCounter()
 		    == view.activeModControllableModelStack.getTimelineCounterAllowNull()) {
 
-			int32_t value = modelStackWithParam->autoParam->getValuePossiblyAtPos(view.modPos, modelStackWithParam);
+			int32_t value = modelStackWithParam->paramCollection->getValueToShow(modelStackWithParam,
+			                                                                     static_cast<int32_t>(view.modPos));
 
 			int32_t knobPos = modelStackWithParam->paramCollection->paramValueToKnobPos(value, modelStackWithParam);
 
