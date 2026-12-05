@@ -813,13 +813,19 @@ void MidiFollow::midiCCReceivedForSpecificTrack(MIDICable& cable, uint8_t channe
 		if (clip != nullptr) {
 			if (ccNumber == MIDI_CC_MUTE) {
 				if (ccValue > 0) {
-					session.toggleClipStatus(clip, nullptr, Buttons::isShiftButtonPressed(), kMIDIKeyInputLatency);
+					session.apply({.kind = deluge::playback::LaunchCommand::Kind::TOGGLE,
+					               .clip = deluge::project::ClipId{clip->id()},
+					               .immediate = Buttons::isShiftButtonPressed(),
+					               .button_latency = kMIDIKeyInputLatency});
 				}
 				return;
 			}
 			else if (ccNumber == MIDI_CC_SOLO) {
 				if (ccValue > 0) {
-					session.soloClipAction(clip, Buttons::isShiftButtonPressed(), kMIDIKeyInputLatency);
+					session.apply({.kind = deluge::playback::LaunchCommand::Kind::SOLO,
+					               .clip = deluge::project::ClipId{clip->id()},
+					               .immediate = Buttons::isShiftButtonPressed(),
+					               .button_latency = kMIDIKeyInputLatency});
 				}
 				return;
 			}

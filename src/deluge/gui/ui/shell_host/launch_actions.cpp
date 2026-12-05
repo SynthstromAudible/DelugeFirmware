@@ -25,6 +25,8 @@
 
 #include <algorithm>
 #include <array>
+#include <utility>
+#include <vector>
 
 namespace deluge::gui::shell_host {
 
@@ -39,23 +41,29 @@ bool refused_while_recording_arrangement() {
 	return true;
 }
 
+using playback::LaunchCommand;
+
 class HostLaunchActions final : public ui::scenes::bind::LaunchActions {
 public:
 	void toggle(project::ClipAddress address, bool immediate) override {
-		if (::Clip* clip = clip_at(address)) {
-			session.toggleClipStatus(clip, nullptr, immediate, kInternalButtonPressLatency);
-		}
+		session.apply({.kind = LaunchCommand::Kind::TOGGLE,
+		               .clip = project::ClipId{address.clip_id},
+		               .immediate = immediate,
+		               .button_latency = kInternalButtonPressLatency});
 	}
 
 	void solo(project::ClipAddress address, bool immediate) override {
-		if (::Clip* clip = clip_at(address)) {
-			session.soloClipAction(clip, immediate, kInternalButtonPressLatency);
-		}
+		session.apply({.kind = LaunchCommand::Kind::SOLO,
+		               .clip = project::ClipId{address.clip_id},
+		               .immediate = immediate,
+		               .button_latency = kInternalButtonPressLatency});
 	}
 
 	void toggle_record_arm(project::ClipAddress address) override {
-		if (::Clip* clip = clip_at(address)) {
-			clip->armedForRecording = !clip->armedForRecording;
+		if (const ::Clip* clip = clip_at(address)) {
+			session.apply({.kind = LaunchCommand::Kind::SET_RECORD_ARM,
+			               .clip = project::ClipId{address.clip_id},
+			               .armed = !clip->armedForRecording});
 		}
 	}
 
@@ -64,8 +72,13 @@ public:
 		if (clip == nullptr) {
 			return false;
 		}
+		const auto set_armed = [&](bool armed) {
+			session.apply({.kind = LaunchCommand::Kind::SET_RECORD_ARM,
+			               .clip = project::ClipId{address.clip_id},
+			               .armed = armed});
+		};
 		if (!clip->armedForRecording) {
-			clip->armedForRecording = true;
+			set_armed(true);
 			if (clip->type == ClipType::AUDIO) {
 				edits::audioClipSettingFor(*static_cast<AudioClip*>(clip), "overdubsShouldCloneAudioTrack",
 				                           serialization::Value::makeNumber(0));
@@ -79,7 +92,7 @@ public:
 			currentSong->defaultAudioClipOverdubOutputCloning = 1;
 			return false;
 		}
-		clip->armedForRecording = false;
+		set_armed(false);
 		return true;
 	}
 
@@ -92,13 +105,22 @@ public:
 		}
 		currentSong->turnSoloingIntoJustPlaying(currentSong->project.arrangement.sections[section].num_repetitions
 		                                        > -1);
-		for (::Clip* clip : currentSong->live.clips.session_clips) {
-			if ((clip->section() == section) != clip->activeIfNoSolo) {
-				session.toggleClipStatus(clip, nullptr, true, kInternalButtonPressLatency);
+		// By id, taken first: a launch can take a pending overdub out of the list
+		std::vector<project::ClipId> clips;
+		clips.reserve(currentSong->live.clips.session_clips.size());
+		for (const ::Clip* clip : currentSong->live.clips.session_clips) {
+			clips.push_back(project::ClipId{clip->id()});
+		}
+		for (const project::ClipId id : clips) {
+			const ::Clip* clip = currentSong->clipForId(std::to_underlying(id));
+			if (clip == nullptr) {
+				continue;
 			}
-			else {
-				clip->armState = ArmState::OFF;
-			}
+			const bool toggles = (clip->section() == section) != clip->activeIfNoSolo;
+			session.apply({.kind = toggles ? LaunchCommand::Kind::TOGGLE : LaunchCommand::Kind::DISARM,
+			               .clip = id,
+			               .immediate = true,
+			               .button_latency = kInternalButtonPressLatency});
 		}
 		session.launchSchedulingMightNeedCancelling();
 	}
@@ -171,9 +193,7 @@ public:
 	}
 
 	void disarm(project::ClipAddress address) override {
-		if (::Clip* clip = clip_at(address)) {
-			clip->armState = ArmState::OFF;
-		}
+		session.apply({.kind = LaunchCommand::Kind::DISARM, .clip = project::ClipId{address.clip_id}});
 	}
 
 	void switch_to_session() override { playbackHandler.switchToSession(); }

@@ -394,7 +394,10 @@ std::expected<Clip*, EditRefusal> pending_overdub(Clip& source, int32_t index, O
 	// A source recording linearly (not tempoless) is armed to stop.
 	if (playbackHandler.isEitherClockActive() && source.getCurrentlyRecordingLinearly()
 	    && source.armState == ArmState::OFF) {
-		session.toggleClipStatus(&source, &index, false, kInternalButtonPressLatency);
+		// No pending overdub of its output exists (above), so the stop takes no clip out of the list: index holds
+		session.apply({.kind = playback::LaunchCommand::Kind::TOGGLE,
+		               .clip = project::ClipId{source.id()},
+		               .button_latency = kInternalButtonPressLatency});
 	}
 	Clip* overdub = currentSong->createPendingNextOverdubBelowClip(&source, index, nature);
 	if (overdub == nullptr) {

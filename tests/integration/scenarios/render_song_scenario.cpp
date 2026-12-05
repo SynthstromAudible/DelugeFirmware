@@ -1489,7 +1489,9 @@ void stepPlaying() {
 			g_report.fail("LAUNCH the song has no session clip %d", launch.clip);
 			continue;
 		}
-		session.toggleClipStatus(clips[launch.clip], nullptr, false, kInternalButtonPressLatency);
+		session.apply({.kind = deluge::playback::LaunchCommand::Kind::TOGGLE,
+		               .clip = deluge::project::ClipId{clips[launch.clip]->id()},
+		               .button_latency = kInternalButtonPressLatency});
 		printf("RS-LAUNCH block=%llu clip=%d\n", static_cast<unsigned long long>(g_blocksRendered), launch.clip);
 	}
 	if (g_undoMidTakeAt && !g_undoneMidTake && g_blocksRendered >= *g_undoMidTakeAt) {

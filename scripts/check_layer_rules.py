@@ -522,6 +522,27 @@ RULES = [
         ),
         "2026-12-01-p5-3-clips-design.md",
     ),
+    # A clip's launch state changes only in the engine: a gesture posts a LaunchCommand by id (Session::apply)
+    (
+        "launch-by-pointer",
+        (
+            "src/deluge/**",
+            "src/deluge/playback/**",
+            "src/deluge/model/consequence/**",
+            "src/deluge/model/clip/**",
+            "src/deluge/model/song/**",
+            "src/deluge/model/channel/**",
+            "src/deluge/model/output.*",
+        ),
+        "symbol",
+        (
+            r"(?:->|\.)\s*(?:armState|armedForRecording)\s*=(?!=)"
+            r"|\bsession\s*\.\s*(?:toggleClipStatus|soloClipAction|userWantsToUnsoloClip|armClipToStopAction"
+            r"|cancelArmingForClip|armClipLowLevel|unsoloClip|scheduleFillClip|userWantsToArmClipsToStartOrSolo"
+            r"|armClipToStartOrSoloUsingQuantization)\s*\("
+        ),
+        "2026-12-04-p5-3e1-clip-ids-design.md",
+    ),
     (
         # Outside the runtime and the bridge a param is named by its plugin id; the bridge alone maps it to the
         # runtime's (kind, index). Counted per file: the count may only fall.

@@ -80,14 +80,20 @@ public:
 				}
 			}
 			else {
-				session.toggleClipStatus(clip, nullptr, press.shift, kInternalButtonPressLatency);
+				session.apply({.kind = playback::LaunchCommand::Kind::TOGGLE,
+				               .clip = project::ClipId{clip->id()},
+				               .immediate = press.shift,
+				               .button_latency = kInternalButtonPressLatency});
 			}
 			break;
 		}
 		case SessionMacroKind::OUTPUT_CYCLE: {
 			::Output* output = m->output_id ? currentSong->outputForId(*m->output_id) : nullptr;
 			if (::Clip* next = view.findNextClipForOutput(output); next != nullptr) {
-				session.toggleClipStatus(next, nullptr, press.shift, kInternalButtonPressLatency);
+				session.apply({.kind = playback::LaunchCommand::Kind::TOGGLE,
+				               .clip = project::ClipId{next->id()},
+				               .immediate = press.shift,
+				               .button_latency = kInternalButtonPressLatency});
 			}
 			break;
 		}

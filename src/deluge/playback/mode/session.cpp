@@ -45,6 +45,7 @@
 #include <iterator>
 #include <optional>
 #include <string.h>
+#include <utility>
 // #include <algorithm>
 #include "gui/ui/load/song_loader.h"
 #include "hid/buttons.h"
@@ -1229,6 +1230,28 @@ void Session::toggleClipStatus(Clip* clip, int32_t* clipIndex, bool doInstant, i
 	}
 
 	armingChanged();
+}
+
+void Session::apply(const deluge::playback::LaunchCommand& command) {
+	using Kind = deluge::playback::LaunchCommand::Kind;
+	Clip* clip = currentSong->clipForId(std::to_underlying(command.clip));
+	if (clip == nullptr) {
+		return; // its clip went before the command reached the engine
+	}
+	switch (command.kind) {
+	case Kind::TOGGLE:
+		toggleClipStatus(clip, nullptr, command.immediate, command.button_latency);
+		break;
+	case Kind::SOLO:
+		soloClipAction(clip, command.immediate, command.button_latency);
+		break;
+	case Kind::SET_RECORD_ARM:
+		clip->armedForRecording = command.armed;
+		break;
+	case Kind::DISARM:
+		clip->armState = ArmState::OFF;
+		break;
+	}
 }
 
 // Beware - calling this might insert a Clip!
