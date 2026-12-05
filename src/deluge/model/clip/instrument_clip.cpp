@@ -95,6 +95,7 @@
 
 #include "model/project_bridge/topology_bridge.h"
 #include "playback/mode/playback_mode.h"
+#include "playback/recording_pass.h"
 
 using deluge::project::Iterance;
 
@@ -4872,8 +4873,10 @@ doNormal: // Wrap it back to the start.
 	if (const std::optional<deluge::project::NoteRowAddress> address = deluge::bridge::address_of(*this, *noteRow)) {
 		deluge::edits::RecordNoteOn edit{*address, quantizedPos, static_cast<uint8_t>(velocity), reversed};
 		deluge::edits::Context ctx{*modelStack->song, modelStack->song->project};
-		if (deluge::edits::apply(
-		        ctx, edit, deluge::edits::StepOpening{.type = ActionType::RECORD, .addition = ActionAddition::ALLOWED})
+		if (deluge::edits::apply(ctx, edit,
+		                         deluge::edits::StepOpening{.type = ActionType::RECORD,
+		                                                    .addition = ActionAddition::ALLOWED,
+		                                                    .owner = deluge::playback::current_pass()})
 		    == Error::NONE) {
 			distanceToNextNote = edit.distance_to_next();
 		}
@@ -4920,7 +4923,7 @@ doNormal: // Wrap it back to the start.
 		AutoParam* param = &mpeParams->params[m];
 		ModelStackWithAutoParam* modelStackWithAutoParam = modelStackWithParamCollection->addAutoParam(m, param);
 
-		Action* action = actionLogger.getNewAction(ActionType::RECORD, ActionAddition::ALLOWED);
+		Action* action = actionLogger.step_for(ActionType::RECORD, deluge::playback::current_pass());
 		if (action) {
 			action->recordParamChangeIfNotAlreadySnapshotted(modelStackWithAutoParam);
 		}
@@ -4998,9 +5001,10 @@ void InstrumentClip::recordNoteOff(ModelStackWithNoteRow* modelStack, int32_t ve
 			if (const std::optional<deluge::project::NoteRowAddress> address = deluge::bridge::address_of(*this, row)) {
 				deluge::edits::RecordNoteOff edit{*address, *end, lift};
 				deluge::edits::Context ctx{*modelStack->song, modelStack->song->project};
-				(void)deluge::edits::apply(
-				    ctx, edit,
-				    deluge::edits::StepOpening{.type = ActionType::RECORD, .addition = ActionAddition::ALLOWED});
+				(void)deluge::edits::apply(ctx, edit,
+				                           deluge::edits::StepOpening{.type = ActionType::RECORD,
+				                                                      .addition = ActionAddition::ALLOWED,
+				                                                      .owner = deluge::playback::current_pass()});
 			}
 			else {
 				deluge::edits::write_recorded_note_end(row, *end, lift); // a row undo cannot name: unrecorded

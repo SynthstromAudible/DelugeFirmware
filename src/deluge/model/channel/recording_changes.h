@@ -18,6 +18,7 @@
 
 #include "definitions_cxx.hpp"
 #include "model/note/note.h"
+#include "playback/recording_pass.h"
 #include "project/topology/ids.h"
 
 #include <array>
@@ -31,11 +32,11 @@ class Song;
 /// The changes the render makes to a recording take, on their way to undo.
 ///
 /// The render records no undo. Where it changes a take (its loop-end extend, a finish's lengthen and move, a start's
-/// early notes, an audio take's sample, a launch's end of the take's step), it notes the change here, in a fixed table
-/// it allocates nothing for. The interaction tier drains the table where no gesture holds a step (the commit before
-/// every job, an undo or redo, a live note's entry, an interaction-tier start) and records each change's exact inverse
-/// into the take's RECORD step by id, as an Edit's is recorded. A change that needs something the render does not make
-/// (a note whose row the clip lacks) is made by the drain too.
+/// early notes, an audio take's sample), it notes the change here, with the recording pass it was made in, in a fixed
+/// table it allocates nothing for. The interaction tier drains the table where no gesture holds a step (the commit
+/// before every job, an undo or redo, a live note's entry, an interaction-tier start) and records each change's exact
+/// inverse by id into its pass's RECORD step, as an Edit's is recorded. A change that needs something the render does
+/// not make (a note whose row the clip lacks) is made by the drain too.
 namespace deluge::channel {
 
 /// The changes noted between two drains.
@@ -57,22 +58,22 @@ struct RecordingChange {
 		NOTE_DEFERRED,       ///< The note @ref after waits for the drain to make the clip's row at @ref y and add it.
 		AUDIO_TAKE_FINISHED, ///< An audio take took its sample; its record's state before is entry @ref audio_take.
 		TAKE_ABORTED,        ///< An audio take was aborted: a step holding only its start goes.
-		TAKE_STEP_ENDED,     ///< The take's step ends: what follows goes in a step of its own.
 	};
 	Kind kind = Kind::NONE;
-	const ::Song* song = nullptr; ///< The song it was noted in (set when noted): clip ids are each song's own.
-	project::ClipId clip{};       ///< The take's clip.
-	project::NoteRowId row{};     ///< NOTE_LENGTHENED, NOTE_MOVED_OUT, NOTE_ADDED: the row.
-	int16_t y = 0;                ///< NOTE_DEFERRED: the pitch of the row to make.
-	bool record = true;           ///< NOTE_DEFERRED: whether its add is undone with the take (not a moved note's).
-	bool row_defaults = false;    ///< NOTE_DEFERRED: whether it takes the new row's probability, iterance and fill.
-	bool still_active = false;    ///< NOTE_DEFERRED: whether its note may still sound into the row; when not, the row
-	                              ///< ignores note-ons at its start, so the struck note is not played twice.
-	bool arrangement = false;     ///< Noted while recording the arrangement, which records no undo (set when noted).
-	uint8_t audio_take = 0;       ///< AUDIO_TAKE_FINISHED: its entry in the audio-takes table.
-	uint32_t old_length = 0;      ///< CLIP_EXTENDED: the length before.
-	Note before;                  ///< NOTE_LENGTHENED, NOTE_MOVED_OUT: the note as it was.
-	Note after;                   ///< NOTE_LENGTHENED, NOTE_ADDED, NOTE_DEFERRED: the note as it is.
+	const ::Song* song = nullptr;   ///< The song it was noted in (set when noted): clip ids are each song's own.
+	project::ClipId clip{};         ///< The take's clip.
+	project::NoteRowId row{};       ///< NOTE_LENGTHENED, NOTE_MOVED_OUT, NOTE_ADDED: the row.
+	int16_t y = 0;                  ///< NOTE_DEFERRED: the pitch of the row to make.
+	bool record = true;             ///< NOTE_DEFERRED: whether its add is undone with the take (not a moved note's).
+	bool row_defaults = false;      ///< NOTE_DEFERRED: whether it takes the new row's probability, iterance and fill.
+	bool still_active = false;      ///< NOTE_DEFERRED: whether its note may still sound into the row; when not, the row
+	                                ///< ignores note-ons at its start, so the struck note is not played twice.
+	bool arrangement = false;       ///< Noted while recording the arrangement, which records no undo (set when noted).
+	playback::RecordingPass pass{}; ///< The pass it was noted in (set when noted): its undo goes in that pass's step.
+	uint8_t audio_take = 0;         ///< AUDIO_TAKE_FINISHED: its entry in the audio-takes table.
+	uint32_t old_length = 0;        ///< CLIP_EXTENDED: the length before.
+	Note before;                    ///< NOTE_LENGTHENED, NOTE_MOVED_OUT: the note as it was.
+	Note after;                     ///< NOTE_LENGTHENED, NOTE_ADDED, NOTE_DEFERRED: the note as it is.
 };
 
 /// @brief An audio take's sample record before the take, in fixed buffers: what its undo puts back.
@@ -93,7 +94,7 @@ void note_recording_change(RecordingChange change);
 ///        in the audio-takes table. On a full table, or a state that does not fit, the history breaks at the drain.
 void note_audio_take_finished(const AudioClip& clip);
 
-/// @brief [interaction] Records every change noted in @p song, in order, into the take's RECORD step by id, and makes
+/// @brief [interaction] Records every change noted in @p song, in order, by id into its pass's RECORD step, and makes
 ///        the notes that waited for a row. Only where no gesture holds a step.
 void record_recording_changes(::Song& song);
 
@@ -105,8 +106,8 @@ void take_recording_changes();
 void record_taken_recording_changes(::Song& song);
 
 /// @brief [interaction] Records a take's noted changes, then the recordings begun, both taken off the channel in one
-///        moment: a launch's end of one take's step is never recorded after the next take's start. Only where no
-///        gesture holds a step; a drain inside a drain leaves what is noted for the next.
+///        moment, each into the step of the pass it was noted in. Only where no gesture holds a step; a drain inside a
+///        drain leaves what is noted for the next.
 void record_take(::Song& song);
 
 /// @brief [interaction] [audio] Forgets the noted changes of @p clip in the current song: its take was aborted.

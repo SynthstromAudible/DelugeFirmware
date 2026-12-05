@@ -73,6 +73,7 @@
 #include "playback/mode/session.h"
 #include "playback/move_section.h"
 #include "playback/playhead_checks.h"
+#include "playback/recording_pass.h"
 #include "playback/render_requests.h"
 #include "playback/trigger_clock_input.h"
 #include "processing/audio_output.h"
@@ -336,7 +337,7 @@ void PlaybackHandler::recordButtonPressed() {
 	if (isUIModeWithinRange(recordButtonUIModes)) {
 
 		if (recording == RecordingMode::OFF) {
-			actionLogger.closeAction(ActionType::RECORD);
+			deluge::playback::begin_pass(); // record start: what follows is a take of its own
 		}
 
 		// Disallow recording to begin if song pre-loaded
@@ -350,7 +351,7 @@ void PlaybackHandler::recordButtonPressed() {
 			recording = RecordingMode::NORMAL;
 		}
 		else {
-			recording = RecordingMode::OFF;
+			switch_recording_off();
 		}
 
 		if (recording == RecordingMode::OFF) {
@@ -613,7 +614,7 @@ void PlaybackHandler::setupPlayback(int32_t newPlaybackState, int32_t playFromPo
                                     bool shouldShiftAccordingToClipInstance,
                                     int32_t buttonPressLatencyForTempolessRecord) {
 
-	actionLogger.closeAction(ActionType::RECORD);
+	deluge::playback::begin_pass(); // play start: what is recorded from here is a take of its own
 
 	if (shouldShiftAccordingToClipInstance && currentPlaybackMode == &arrangement && rootUIIsClipMinderScreen()) {
 		playFromPos += currentSong->persistentView.lastClipInstanceEnteredStartPos;
@@ -2830,7 +2831,7 @@ void PlaybackHandler::finishTempolessRecording(bool shouldStartPlaybackAgain, in
 				}
 				foundAnyYet = true;
 				uint64_t loopLengthSamples = sampleHolder->getDurationInSamples(true);
-				action = actionLogger.getNewAction(ActionType::RECORD, ActionAddition::ALLOWED);
+				action = actionLogger.step_for(ActionType::RECORD, deluge::playback::current_pass());
 
 				ticksLong = setTempoFromAudioClipLength(loopLengthSamples, action);
 			}
@@ -2857,7 +2858,7 @@ void PlaybackHandler::finishTempolessRecording(bool shouldStartPlaybackAgain, in
 	}
 
 	if (shouldExitRecordMode && recording == RecordingMode::NORMAL) {
-		recording = RecordingMode::OFF;
+		switch_recording_off();
 		setLedStates();
 	}
 
@@ -2908,10 +2909,15 @@ int32_t PlaybackHandler::getTimeLeftInCountIn() {
 	return timeLeft;
 }
 
+void PlaybackHandler::switch_recording_off() {
+	recording = RecordingMode::OFF;
+	deluge::playback::begin_pass(); // record off ends the pass: armed again, a take is one of its own
+}
+
 void PlaybackHandler::stopAnyRecording() {
 	if (playbackState && recording != RecordingMode::OFF) {
 		bool wasRecordingArrangement = (recording == RecordingMode::ARRANGEMENT);
-		recording = RecordingMode::OFF;
+		switch_recording_off();
 
 		setLedStates();
 		if (wasRecordingArrangement) {
@@ -3411,7 +3417,7 @@ void PlaybackHandler::loopCommand(OverDubType overdubNature) {
 probablyExitRecordMode:
 		// Exit RECORD mode, as indicated on LED
 		if (playbackHandler.recording == RecordingMode::NORMAL) {
-			playbackHandler.recording = RecordingMode::OFF;
+			playbackHandler.switch_recording_off();
 			playbackHandler.setLedStates();
 		}
 	}
@@ -3501,7 +3507,7 @@ doCreateNextOverdub:
 
 						// Ron's suggestion - just exit out of record mode.
 						if (recording != RecordingMode::OFF) {
-							recording = RecordingMode::OFF;
+							switch_recording_off();
 						}
 
 						// Or if we weren't in record mode... heck, who knows, maybe just switch it back on?

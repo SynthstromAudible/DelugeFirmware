@@ -17,6 +17,7 @@
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
+#include "playback/recording_pass.h"
 
 #include "support/pattern_card.h"
 #include "support/song_fixture.h"
@@ -115,7 +116,8 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		deluge::edits::RecordNoteOn on{row, 0, 90, false};
 		expect(deluge::edits::apply(ctx, on,
 		                            deluge::edits::StepOpening{.type = ActionType::RECORD,
-		                                                       .addition = ActionAddition::ALLOWED}))
+		                                                       .addition = ActionAddition::ALLOWED,
+		                                                       .owner = StepOwner{deluge::playback::current_pass()}}))
 		    .to_equal(Error::NONE);
 		Note& recorded = f.clip->getNoteRowForYNote(60)->notes[0];
 		const Note before = recorded;
@@ -175,25 +177,35 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		fresh(*f.song);
 	});
 
-	it("ends the take's step where a launch ended it: what follows goes in a step of its own", _ {
+	it("records a change into the step of the pass it was noted in, though the next pass has begun", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		spec::add_note(f.clip, 60, 48, 12);
 		fresh(*f.song);
-		deluge::channel::note_recording_change(
-		    {.kind = Kind::CLIP_EXTENDED, .clip = id_of(*f.clip), .old_length = 96});
-		deluge::channel::note_recording_change({.kind = Kind::TAKE_STEP_ENDED});
-		deluge::channel::record_recording_changes(*f.song);
-		const Action* take = actionLogger.firstAction[BEFORE];
 		deluge::edits::Context ctx{*f.song, f.song->project};
-		deluge::edits::RecordNoteOn on{row_address(f, 60), 0, 90, false};
-		expect(deluge::edits::apply(ctx, on,
-		                            deluge::edits::StepOpening{.type = ActionType::RECORD,
-		                                                       .addition = ActionAddition::ALLOWED}))
-		    .to_equal(Error::NONE);
-		const Action* newest = actionLogger.firstAction[BEFORE];
-		expect(take).not_().to_be_null();
-		expect(newest).not_().to_equal(take);
-		expect(newest != nullptr ? newest->nextAction : nullptr).to_equal(take);
+		const auto record_note = [&](int32_t pos) {
+			deluge::edits::RecordNoteOn on{row_address(f, 60), pos, 90, false};
+			return deluge::edits::apply(ctx, on,
+			                            deluge::edits::StepOpening{.type = ActionType::RECORD,
+			                                                       .addition = ActionAddition::ALLOWED,
+			                                                       .owner = StepOwner{deluge::playback::current_pass()}});
+		};
+		expect(record_note(0)).to_equal(Error::NONE); // the take's step
+		const Action* take = actionLogger.firstAction[BEFORE];
+		const int32_t length = f.clip->loopLength();
+		f.clip->setLoopLength(length * 2);
+		deluge::channel::note_recording_change(
+		    {.kind = Kind::CLIP_EXTENDED, .clip = id_of(*f.clip), .old_length = static_cast<uint32_t>(length)});
+		deluge::playback::begin_pass(); // a launch's step end, before the drain
+		expect(record_note(24)).to_equal(Error::NONE); // the next pass's
+		const Action* next_pass = actionLogger.firstAction[BEFORE];
+		deluge::channel::record_recording_changes(*f.song);
+		expect(next_pass).not_().to_equal(take);
+		expect(actionLogger.firstAction[BEFORE]).to_equal(next_pass);
+		expect(next_pass != nullptr ? next_pass->nextAction : nullptr).to_equal(take);
+		expect(actionLogger.revert(BEFORE, false, false)).to_equal(true);
+		expect(f.clip->loopLength()).to_equal(length * 2);
+		expect(actionLogger.revert(BEFORE, false, false)).to_equal(true);
+		expect(f.clip->loopLength()).to_equal(length);
 		fresh(*f.song);
 	});
 

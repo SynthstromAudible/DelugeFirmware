@@ -330,7 +330,9 @@ void ActionLogger::recordUnautomatedParamChange(ModelStackWithAutoParam const* m
 		actionType = getParameterChangeActionType();
 	}
 
-	Action* action = getNewAction(actionType, ActionAddition::ALLOWED);
+	// While recording, the change goes in the pass's step
+	Action* action = actionType == ActionType::RECORD ? step_for(actionType, deluge::playback::current_pass())
+	                                                  : getNewAction(actionType, ActionAddition::ALLOWED);
 	if (!action) {
 		return;
 	}
@@ -882,14 +884,14 @@ void ActionLogger::enforce_budget() {
 		++deluge::modulation::renderUndoCloses;
 	}
 #endif
-	// The current pass's step is spared wherever it is: its take may still record into it
+	// The current pass's open step is spared wherever it is: its take may still record into it
 	const StepOwner current{deluge::playback::current_pass()};
 	std::size_t total = undo_memory_bytes();
 	while (total > budget_bytes_ && firstAction[BEFORE] != nullptr) {
 		// The oldest step that may go: never the newest (it may be open)
 		Action** droppable = nullptr;
 		for (Action** link = &firstAction[BEFORE]->nextAction; *link != nullptr; link = &(*link)->nextAction) {
-			if ((*link)->owner != current) {
+			if ((*link)->owner != current || !(*link)->openForAdditions) {
 				droppable = link;
 			}
 		}

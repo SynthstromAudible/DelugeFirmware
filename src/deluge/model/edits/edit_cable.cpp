@@ -26,6 +26,7 @@
 #include "model/project_bridge/param_selection.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "playback/recording_pass.h"
 #include "processing/sound/sound.h"
 
 #include <new>
@@ -38,7 +39,9 @@ void recordCableEdit(ModelStackWithThreeMainThings const* modelStack, CableEdit 
 	// The edit that caused it is the open Action, whatever its type; with none open, a parameter change's.
 	Action* action = actionLogger.firstAction[BEFORE];
 	if (action == nullptr || !action->openForAdditions) {
-		action = actionLogger.getNewAction(actionLogger.getParameterChangeActionType(), ActionAddition::ALLOWED);
+		const ActionType type = actionLogger.getParameterChangeActionType();
+		action = type == ActionType::RECORD ? actionLogger.step_for(type, playback::current_pass())
+		                                    : actionLogger.getNewAction(type, ActionAddition::ALLOWED);
 	}
 	if (action == nullptr) {
 		return;

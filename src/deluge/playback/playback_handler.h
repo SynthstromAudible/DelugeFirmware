@@ -206,6 +206,9 @@ public:
 	void reassessInputTickScaling();
 	void resyncInternalTicksToInputTicks(Song* song);
 	bool shouldRecordNotesNow();
+	/// @brief Switches record off from the record button, the stop or a loop command's exit: it ends the recording
+	///        pass, so a take armed again is one of its own.  [interaction]
+	void switch_recording_off();
 	void stopAnyRecording();
 	uint32_t getTimePerInternalTick();
 	uint64_t getTimePerInternalTickBig();

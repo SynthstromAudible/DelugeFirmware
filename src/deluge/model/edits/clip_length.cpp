@@ -16,6 +16,7 @@
 #include "model/song/song.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/playback_handler.h"
+#include "playback/recording_pass.h"
 #include "project/setting_group.h"
 #include "util/exceptions.h"
 
@@ -200,7 +201,10 @@ uint64_t SetAudioClipLength::merge_scope() const noexcept {
 
 Error set_recorded_length(Context& ctx, project::ClipId clip, uint32_t length) {
 	SetClipLength edit{project::ClipAddress{std::to_underlying(clip)}, length, /*may_resync=*/false};
-	return apply(ctx, edit, StepOpening{.type = ActionType::RECORD, .addition = ActionAddition::ALLOWED});
+	return apply(ctx, edit,
+	             StepOpening{.type = ActionType::RECORD,
+	                         .addition = ActionAddition::ALLOWED,
+	                         .owner = playback::current_pass()});
 }
 
 bool resume_trimmed_clip_run(Context& ctx, project::ClipId clip) {

@@ -79,9 +79,9 @@ public:
 	[[nodiscard]] std::size_t undo_memory_bytes() const noexcept;
 
 	/// @brief [interaction] While both lists together hold more than the budget, drops the oldest undo step, never the
-	///        newest (it may be open) nor the current pass's (its take may still record into it); then, if they still
-	///        do, the whole redo list. Called where a step closes: when
-	///        getNewAction() opens the next one, and on closeAction(). It walks every record, so not per record.
+	///        newest (it may be open) nor the current pass's open step (its take may still record into it); then, if
+	///        they still do, the whole redo list. Called where a step closes: when getNewAction() opens the next one,
+	///        and on closeAction(). It walks every record, so not per record.
 	void enforce_budget();
 
 #ifdef DELUGE_HOST

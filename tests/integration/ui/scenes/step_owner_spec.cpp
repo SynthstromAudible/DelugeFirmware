@@ -150,16 +150,21 @@ describe step_owner("an undo step found by its owner", ${
 		fresh();
 	});
 
-	it("spares the current pass's step when the budget drops the oldest", _ {
+	it("spares the current pass's open step when the budget drops the oldest, and drops it closed", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		fresh();
 		Action* const take_step = step_of(deluge::playback::current_pass());
 		fill(take_step, *f.clip);
 		fill(actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::NOT_ALLOWED), *f.clip);
+		// Open behind a newer step, as a take's step is once its pass may record behind any step
+		take_step->openForAdditions = true;
 		actionLogger.set_budget_for_test(1);
 		actionLogger.enforce_budget();
 		expect(undo_steps()).to_equal(std::size_t{2});
 		expect(actionLogger.firstAction[BEFORE]->nextAction).to_equal(take_step);
+		take_step->openForAdditions = false;
+		actionLogger.enforce_budget();
+		expect(undo_steps()).to_equal(std::size_t{1});
 		fresh();
 	});
 

@@ -52,6 +52,7 @@
 #include "playback/mode/session.h"
 #include "playback/move_section.h"
 #include "playback/playback_handler.h"
+#include "playback/recording_pass.h"
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
 #include "storage/audio/blocking_sample_load.h"
@@ -262,7 +263,7 @@ void AudioClip::finishLinearRecording(ModelStackWithTimelineCounter* modelStack,
 	}
 	else {
 		// Have to do this before setting currentlyRecordingLinearly to false, for vertical scroll reasons
-		Action* action = actionLogger.getNewAction(ActionType::RECORD, ActionAddition::ALLOWED);
+		Action* action = actionLogger.step_for(ActionType::RECORD, deluge::playback::current_pass());
 		if (action != nullptr && !isUnfinishedAutoOverdub) {
 			action->recordAudioClipSampleChange(this);
 		}

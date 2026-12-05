@@ -96,6 +96,7 @@
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
+#include "playback/recording_pass.h"
 #include "processing/sound/sound_drum.h"
 #include "project/doc_audio_clip.h"
 #include "project/iterance.h"
@@ -2422,14 +2423,6 @@ void heldAndReversedTarget(Song* song) {
 	end_take(song, clip);
 }
 
-/// Whether a recording's changes reach undo by the pass they were made in. The checks it guards fail until they do.
-constexpr bool kPassSteps = false;
-
-/// @brief A check that holds once recording changes reach undo by their pass: inverted until then.
-void check_by_pass(bool ok, const char* what) {
-	check(ok == kPassSteps, what);
-}
-
 /// A take's change noted on the render (an extend), then the next pass begun on the render (a launch, which starts a
 /// pending overdub) before the drain: the extend's inverse lands in the take's step, the overdub's start in its own.
 void passRaceTarget(Song* song) {
@@ -2468,17 +2461,14 @@ void passRaceTarget(Song* song) {
 	session.doLaunch(false); // the take ends, the overdub begins: the next pass, before the drain
 	deluge::memory::noteRenderBlock(false);
 	{
-		// A note recorded into the overdub on the interaction tier, before the drain: the overdub's pass
-		auto* recording = static_cast<InstrumentClip*>(song->clipForId(overdub_id));
-		alignas(ModelStackWithAutoParam) char row_memory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithTimelineCounter* row_stack = setupModelStackWithTimelineCounter(row_memory, song, recording);
-		ModelStackWithNoteRow* with_row = recording->getOrCreateNoteRowForYNote(67, row_stack);
+		// The overdub's length recorded on the interaction tier before the drain, as the instant stop records it: the
+		// overdub's pass
 		deluge::edits::Context ctx{*song, song->project};
-		deluge::edits::RecordNoteOn on{address_or_none(*with_row), 12, 90, false};
-		check(deluge::edits::apply(
-		          ctx, on, deluge::edits::StepOpening{.type = ActionType::RECORD, .addition = ActionAddition::ALLOWED})
+		const Clip* recording = song->clipForId(overdub_id);
+		check(deluge::edits::set_recorded_length(ctx, deluge::project::ClipId{overdub_id},
+		                                         static_cast<uint32_t>(recording->loopLength() + 96))
 		          == Error::NONE,
-		      "pass race: a note recorded into the overdub");
+		      "pass race: the overdub's length recorded");
 	}
 	deluge::modulation::commitBeforeJob(*song);
 	const TakeState after = take_state(clip);
@@ -2488,13 +2478,13 @@ void passRaceTarget(Song* song) {
 	check(song->clipForId(overdub_id) == nullptr, "pass race: undone, the overdub goes");
 	check(clip->loopLength() == extended, "pass race: undone, the overdub's step holds no extend of the take's");
 	revert_checked(BEFORE, false, false);
-	check_by_pass(take_state(clip) == before, "pass race: undone, the take comes back, its extend with it");
+	check(take_state(clip) == before, "pass race: undone, the take comes back, its extend with it");
 	revert_checked(AFTER, false, false);
-	check_by_pass(take_state(clip) == after, "pass race: redone, the take");
+	check(take_state(clip) == after, "pass race: redone, the take");
 	revert_checked(AFTER, false, false);
 	Clip* redone = song->clipForId(overdub_id);
-	check_by_pass(redone != nullptr, "pass race: redone, the overdub");
-	check_by_pass(redone != nullptr && take_state(redone) == overdub_after, "pass race: redone, the overdub's note");
+	check(redone != nullptr, "pass race: redone, the overdub");
+	check(redone != nullptr && take_state(redone) == overdub_after, "pass race: redone, the overdub's note");
 	end_take(song, redone);
 	end_take(song, clip);
 }
@@ -2517,9 +2507,9 @@ void passViewChangeTarget(Song* song) {
 	live_on(song, clip, 64, 48);
 	live_off(song, clip, 64, 60);
 	setRootUILowLevel(root);
-	check_by_pass(undo_steps() == 1, "pass view change: one step across the change of view");
+	check(undo_steps() == 1, "pass view change: one step across the change of view");
 	revert_checked(BEFORE, false, false);
-	check_by_pass(take_state(clip) == before, "pass view change: one undo brings the take back");
+	check(take_state(clip) == before, "pass view change: one undo brings the take back");
 	end_take(song, clip);
 }
 
@@ -2639,19 +2629,19 @@ void passAbortTarget(Song* song) {
 	std::fprintf(io.out, "# target pass-abort\n");
 	actionLogger.deleteAllLogs();
 	const auto start_step = [](Clip& clip) {
-		Action* step = actionLogger.getNewAction(ActionType::RECORD, ActionAddition::NOT_ALLOWED);
+		deluge::playback::begin_pass(); // each start its own pass
+		Action* step = actionLogger.step_for(ActionType::RECORD, StepOwner{deluge::playback::current_pass()});
 		if (step != nullptr) {
 			step->add_consequence(
 			    make_consequence<ConsequenceClipBeginLinearRecord>(deluge::project::ClipId{clip.id()}));
 		}
-		actionLogger.closeAction(ActionType::RECORD);
 		return step;
 	};
 	const Action* aborted_step = start_step(*aborted);
 	const Action* later_step = start_step(*later_clip);
 	check(aborted_step != nullptr && later_step != nullptr, "pass abort: both steps open");
 	actionLogger.drop_step_of_start_only(deluge::project::ClipId{aborted->id()});
-	check_by_pass(undo_steps() == 1, "pass abort: the aborted take's step goes");
+	check(undo_steps() == 1, "pass abort: the aborted take's step goes");
 	check(actionLogger.firstAction[BEFORE] == later_step, "pass abort: the later step stays");
 	actionLogger.deleteAllLogs();
 }
