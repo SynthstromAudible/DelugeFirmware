@@ -33,6 +33,13 @@ enum class Mode : uint8_t;
 }
 namespace FlashStorage {
 
+// Acceleration caps in hundredths of a step per encoder edge.
+inline constexpr uint16_t kMinEncoderMultiplier = 100;
+inline constexpr uint16_t kMaxGoldEncoderMultiplier = 300;
+inline constexpr uint16_t kMaxBlackEncoderMultiplier = 500;
+extern uint16_t goldEncoderMultiplier;
+extern uint16_t blackEncoderMultiplier;
+
 extern uint8_t defaultScale;
 extern bool audioClipRecordMargins;
 extern KeyboardLayout keyboardLayout;

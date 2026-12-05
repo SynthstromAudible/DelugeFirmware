@@ -133,8 +133,8 @@ public:
 
 	void clearCenterHold() { hold_at_center_ = false; }
 
-	/// Returns multiplier for encoder offset
-	double calcNextKnobSpeed(int8_t offset);
+	/// Apply gold-knob acceleration to the drained movement.
+	int32_t scaledOffset(int8_t offset);
 
 private:
 	std::atomic_int8_t pos = 0; ///< Written by the IRQ (apply_edges), drained by the encoder task.

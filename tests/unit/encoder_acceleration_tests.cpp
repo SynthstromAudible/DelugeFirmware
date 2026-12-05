@@ -181,6 +181,40 @@ TEST(EncoderAccelerationTest, TuningProfilesPreserveDifferentMaximums) {
 	DOUBLES_EQUAL(5.0, horizontalMenu.advance(1, 1.001, kHorizontalMenuAcceleration), 0.000001);
 }
 
+TEST(EncoderAccelerationTest, ConfiguredCapsAreAppliedToBothEncoderProfiles) {
+	for (const auto profile : {kGoldEncoderAcceleration, kHorizontalMenuAcceleration}) {
+		for (int direction : {-1, 1}) {
+			EncoderAcceleration encoder;
+			encoder.scaledOffset(direction, 1.0, profile, 100);
+			LONGS_EQUAL(direction, encoder.scaledOffset(direction, 1.001, profile, 100));
+			LONGS_EQUAL(direction * 3, encoder.scaledOffset(direction, 1.002, profile, 300));
+		}
+	}
+}
+
+TEST(EncoderAccelerationTest, FractionalCapCarriesHundredthsAcrossFastTicks) {
+	for (int direction : {-1, 1}) {
+		EncoderAcceleration encoder;
+		encoder.scaledOffset(direction, 1.0, kGoldEncoderAcceleration, 101);
+		int32_t travel = 0;
+		for (int tick = 1; tick <= 100; ++tick) {
+			travel += encoder.scaledOffset(direction, 1.0 + tick * 0.001, kGoldEncoderAcceleration, 101);
+		}
+		LONGS_EQUAL(direction * 101, travel);
+	}
+}
+
+TEST(EncoderAccelerationTest, FractionalCapClearsRemainderOnReversalAndIdle) {
+	EncoderAcceleration encoder;
+	encoder.scaledOffset(1, 1.0, kGoldEncoderAcceleration, 150);
+	LONGS_EQUAL(1, encoder.scaledOffset(1, 1.001, kGoldEncoderAcceleration, 150));
+	LONGS_EQUAL(-1, encoder.scaledOffset(-1, 1.002, kGoldEncoderAcceleration, 150));
+	LONGS_EQUAL(-1, encoder.scaledOffset(-1, 1.003, kGoldEncoderAcceleration, 150));
+	LONGS_EQUAL(-1, encoder.scaledOffset(-1, 1.100, kGoldEncoderAcceleration, 150));
+	LONGS_EQUAL(-1, encoder.scaledOffset(-1, 1.101, kGoldEncoderAcceleration, 150));
+	LONGS_EQUAL(-2, encoder.scaledOffset(-1, 1.102, kGoldEncoderAcceleration, 150));
+}
+
 // The horizontal-menu profile must accelerate below 300 ms and reset above that threshold.
 TEST(EncoderAccelerationTest, HorizontalMenuProfileUsesItsConfiguredResetThreshold) {
 	acceleration.advance(1, 1.0, kHorizontalMenuAcceleration);

@@ -172,7 +172,7 @@ checkResult:
 			if (offset != 0) {
 				anything = true;
 
-				int32_t acceleratedOffset = static_cast<int32_t>(offset * encoder.calcNextKnobSpeed(offset));
+				int32_t acceleratedOffset = encoder.scaledOffset(offset);
 				getCurrentUI()->modEncoderAction(e, acceleratedOffset);
 			}
 		}

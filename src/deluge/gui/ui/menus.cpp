@@ -67,6 +67,7 @@
 #include "gui/menu_item/dx/engine_select.h"
 #include "gui/menu_item/dx/global_params.h"
 #include "gui/menu_item/edit_name.h"
+#include "gui/menu_item/encoder_multiplier.h"
 #include "gui/menu_item/envelope/envelope_menu.h"
 #include "gui/menu_item/envelope/segment.h"
 #include "gui/menu_item/envelope/settings.h"
@@ -962,6 +963,13 @@ cv::Selection cvSelectionMenu{STRING_FOR_CV, STRING_FOR_CV_OUTPUTS};
 gate::Selection gateSelectionMenu{STRING_FOR_GATE, STRING_FOR_GATE_OUTPUTS};
 
 swing::Interval swingIntervalMenu{STRING_FOR_SWING_INTERVAL};
+
+EncoderMultiplier goldMultiplierMenu{STRING_FOR_GOLD_MULTIPLIER, FlashStorage::goldEncoderMultiplier,
+                                     FlashStorage::kMaxGoldEncoderMultiplier};
+EncoderMultiplier blackMultiplierMenu{STRING_FOR_BLACK_MULTIPLIER, FlashStorage::blackEncoderMultiplier,
+                                      FlashStorage::kMaxBlackEncoderMultiplier};
+Submenu accelerationSubmenu{STRING_FOR_ACCELERATION, {&goldMultiplierMenu, &blackMultiplierMenu}};
+Submenu encodersSubmenu{STRING_FOR_ENCODERS, {&accelerationSubmenu}};
 
 // Pads menu
 shortcuts::Version shortcutsVersionMenu{STRING_FOR_SHORTCUTS_VERSION, STRING_FOR_SHORTCUTS_VER_MENU_TITLE};
@@ -1894,6 +1902,7 @@ Submenu settingsRootMenu{
         &midiMenu,
         &usbAudioMenu,
         &defaultsSubmenu,
+        &encodersSubmenu,
         &padsSubmenu,
         &sampleBrowserPreviewModeMenu,
         &flashStatusMenu,
