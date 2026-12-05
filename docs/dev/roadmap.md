@@ -72,7 +72,7 @@ at language seams). That unlocks per-component language choice, CLAP, fault isol
 | P3a to c | Effect components: filters, compressor, sidechain, delay, mod FX, granular, stutter | Done |
 | P3d | Host-chain flip, UI on addresses, param tables, delete MCA/GE | 1b done; 1c done (MCA/GE deleted); 1d done (per-effect param tables) |
 | P4 | Clip player (live input is one mode) | Not started |
-| P5 | Topology + reconciler: track = chain, kit = a `Kit` of `KitRow`s, clip-scoped values, one mapping table | Step 1 records done |
+| P5 | Topology + reconciler: track = chain, kit = a `Kit` of `KitRow`s, clip-scoped values, one mapping table | P5-0 to P5-3 done; P5-4 (param state) in progress: a1, the param backup retired; then a2 (the lane player), b (offsets), c (Track Link, Reset), d (P5-3's handed-on items); P5-5 (track list) last |
 | P6 | Interface | Read half begun: `ui/scenes/bind` readers (P3d-1c step 2); see the UI read interface below |
 
 ### P3d-1c execution tree
@@ -308,7 +308,8 @@ until the legacy menus are gone; they are deleted, so the model deletions are un
 | Lane | 1 Ship the UI | 2 Retire legacy | 3 Topology, clips | 4 Long term |
 | --- | --- | --- | --- | --- |
 | UI shell | Done: 3b blockers, 3c flip, R1 read ratchet; flash-test 3a | Done: 3d legacy menus deleted, oracle specs frozen; R2 reads behind `bind` | Root-view program (small UIs, the big views with P5, then the shell as root and `ShellHostUI` deleted); kit rows and mapping-table UI; R3 readers on P5 ids | P6 interface (R4) |
-| Model | ModelStack plan, inventory of readers (shared with R1) | Delete MCA/GE, P3d-1d, stack out of param and undo paths | P5 topology + reconciler, stack out of clip and sequencer | ModelStack deleted |
+| Model | ModelStack plan, inventory of readers (shared with R1) | Delete MCA/GE, P3d-1d, stack out of param and undo paths | P5 topology + reconciler, stack out of clip and sequencer | Allocation-free render | 4 | P5-5's exit (structural); the resource families below (not P5) | (proposed) See "The allocation-free render" below |
+| ModelStack deleted |
 | Synth | Done: FM/DX7, wavetable, reverb, voice lift, M3 matrix | Track A 1 to 2 (MCA/GE, C4, C5a and C5b done; D7, C2, C5c and C5d; C3 with P5); Track B voice pool | Track A 3 and 4 done (the synth's state, voice ownership, the engine registry and the DX7 as a sound-level engine); Track A 5 (layout and CLAP arcs), engine stacking; SampleSource and P4 clip player; float instrument | Track A 6: L3 adapter, both instruments behind it; external `.clap` hosting |
 | Platform, storage | Device flash-tests, USB-MIDI fix push, live-bug triage | Tier B sync callers, tier D comments, FS-lock queue wait | Allocator redesign, libdeluge hard wall | Supervisor + MMU, warm restart |
 | Release, features | UI branch into `next`, nightly with both corpora | `next` to `main` PR, port #5049 follow-ups | Merge each phase, merge `main` into `next` often | Faster-than-real-time export |
@@ -340,6 +341,25 @@ until the legacy menus are gone; they are deleted, so the model deletions are un
 | Patch cable runtime (Patcher to a replacement mod matrix) | Done | n/a | M3: the q31 matrix program and evaluator, bit-exact (abd530faa) |
 | `OscType` switch to persistent per-voice engines | 3 | Track A step 3; bit-exact, since the q31 sound is frozen **(proposed)** | `renderOsc` deleted; VA and wavetable engines persist per voice-source; the note-on `OscType` dispatch remains until Track A step 4 part 2 |
 | `Voice`, `Sound::render` to `synth::Voice` | Done | n/a | Slices a to f done; the kernel is `deluge::synth::Voice`, held by `SoundVoice` |
+
+### The allocation-free render
+
+The render never allocates: `RP-ALLOC` (golden-synth's render-allocation count, reported but not gated today) becomes
+a gate at 0, and the render-thread allocator guard becomes a hard trap. Two groups of work stand before it; they touch
+different code and can run in parallel.
+
+1. **Structural (P5).** The render stops making or reshaping model objects: an instrument take's clip staged, not
+   cloned on the render ("the render stages, never makes"); linear recording's start at a count-in's end handed to the
+   interaction tier (`TODO.md`); the render's model writes (P5-4d); param state as published per-(instance, clip) sets
+   the lane player swaps by pointer, allocated on the interaction tier (P5-4a2); the render walking only the published
+   topology snapshot, its fallback lists gone (P5-5).
+2. **Resources and DSP (not P5)** (`docs/dev/rt_allocation_audit.md`, `TODO.md`): sample cluster slots on the render
+   (the slab pool); `ObjectPool` misses for voices, voice samples and stretchers; the 62 golden cases that allocate
+   (the pitch shifter's histories, the perc cache's first fill, sample-cache growth); the audio tier never evicting
+   (after the voice budget).
+
+The flat render plan (approach B: no engine object graph, state arrays keyed by id) follows P5's exit; the
+allocation-free render does not need it.
 
 ### Worktrees
 
