@@ -183,7 +183,7 @@ Error Instrument::setupDefaultAudioFileDir() {
 	return Error::NONE;
 }
 
-void Instrument::clearMonoExpression() {
+PLACE_SDRAM_TEXT void Instrument::clearMonoExpression() {
 
 	ParamManager* paramManager = getParamManager(currentSong); // Could be NULL, e.g. for CVInstruments with no Clips
 
