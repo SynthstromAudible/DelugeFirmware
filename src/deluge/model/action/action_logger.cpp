@@ -129,32 +129,17 @@ Action* ActionLogger::getNewAction(ActionType newActionType, ActionAddition addT
 
 	Action* newAction;
 
-	// If recording arrangement...
+	// Recording the arrangement records no undo
 	if (playbackHandler.recording == RecordingMode::ARRANGEMENT) {
 		return nullptr;
-
-		// If there's no action for that, we're really screwed, we'd better get out
-		if (!firstAction[BEFORE] || firstAction[BEFORE]->type != ActionType::ARRANGEMENT_RECORD) {
-			return nullptr;
-		}
-
-		// Only a couple of kinds of new actions are allowed to add to that action
-		if (newActionType == ActionType::SWING_CHANGE || newActionType == ActionType::TEMPO_CHANGE) {
-			newAction = firstAction[BEFORE];
-		}
-
-		// Otherwise, not allowed
-		else {
-			return nullptr;
-		}
 	}
 
 	// See if we can add to an existing action...
-	else if (addToExistingIfPossible != ActionAddition::NOT_ALLOWED && firstAction[BEFORE]
-	         && firstAction[BEFORE]->openForAdditions && firstAction[BEFORE]->type == newActionType
-	         && firstAction[BEFORE]->view == getRootUI()
-	         && (addToExistingIfPossible == ActionAddition::ALLOWED
-	             || firstAction[BEFORE]->creationTime == AudioEngine::audioSampleTimer)) {
+	if (addToExistingIfPossible != ActionAddition::NOT_ALLOWED && firstAction[BEFORE]
+	    && firstAction[BEFORE]->openForAdditions && firstAction[BEFORE]->type == newActionType
+	    && firstAction[BEFORE]->view == getRootUI()
+	    && (addToExistingIfPossible == ActionAddition::ALLOWED
+	        || firstAction[BEFORE]->creationTime == AudioEngine::audioSampleTimer)) {
 		newAction = firstAction[BEFORE];
 	}
 
