@@ -1,6 +1,7 @@
 #pragma once
 
 #include "memory/heaps.h"
+#include "model/action/step_owner.h"
 #include "model/edits/edit.h"
 #include "modulation/action/action_type.h"
 #include <concepts>
@@ -132,6 +133,9 @@ struct StepOpening {
 	/// The edit is a menu's (made with the menu up): its step opens though a menu is up, as a legacy menu edit's does
 	/// not.
 	bool from_menu = false;
+	/// What the step belongs to: with it, the step is the owner's (ActionLogger::step_for()), and @ref addition and
+	/// @ref join_same_scope_only do not apply.
+	std::optional<StepOwner> owner;
 };
 
 /// @brief As apply(Context&, ReversibleEdit&, Action*), opening the step after the take's values are committed.

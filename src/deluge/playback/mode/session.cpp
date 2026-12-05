@@ -36,6 +36,7 @@
 #include "playback/move_section.h"
 #include "playback/playback_handler.h"
 #include "playback/playhead_checks.h"
+#include "playback/recording_pass.h"
 #include "playback/render_requests.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/engines/cv_engine.h"
@@ -576,9 +577,9 @@ stopOnlyIfOutputTaken:
 		}
 	}
 
-	// Now's the point where old linear recording has ended, and new is yet to begin. So separate any Actions, for
-	// separate undoability: the step ends at the commit, in order with what was noted of the take
-	deluge::channel::note_recording_change({.kind = deluge::channel::RecordingChange::Kind::TAKE_STEP_ENDED});
+	// Now's the point where old linear recording has ended, and new is yet to begin: the next pass, so what was noted
+	// of the old take goes in its step and what the new takes record in one of their own
+	deluge::playback::begin_pass();
 
 	bool sectionWasJustLaunched = (lastSectionArmed < SECTION_OUT_OF_RANGE);
 	bool anyLinearRecordingAfter = false;
@@ -804,7 +805,7 @@ void Session::justAbortedSomeLinearRecording() {
 
 		// Exit RECORD mode, as indicated on LED
 		if (playbackHandler.recording == RecordingMode::NORMAL) {
-			playbackHandler.recording = RecordingMode::OFF;
+			playbackHandler.switch_recording_off();
 			playbackHandler.setLedStates();
 		}
 	}

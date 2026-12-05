@@ -41,6 +41,7 @@
 #include "modulation/params/param_collection_summary.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/staged_repeat.h"
+#include "playback/recording_pass.h"
 #include "processing/engines/audio_engine.h"
 #include "project/edit_guard.h"
 #include "project/param_automation.h"
@@ -235,7 +236,7 @@ WorkingCopy makeWorkingCopy(const bridge::LaneTarget& lane, size_t room, Hold ho
 		return {};
 	}
 	// The take's undo restores the lane as it was before the render wrote anything into its copy
-	if (Action* action = actionLogger.getNewAction(ActionType::RECORD, ActionAddition::ALLOWED)) {
+	if (Action* action = actionLogger.step_for(ActionType::RECORD, playback::current_pass())) {
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		action->recordParamChangeIfNotAlreadySnapshotted(bridge::stack_of(lane, memory));
 	}

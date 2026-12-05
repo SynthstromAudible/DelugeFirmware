@@ -92,14 +92,15 @@ std::size_t room_for(RecordingChange::Kind kind) {
 	return kind == RecordingChange::Kind::NOTE_DEFERRED ? kRecordingChanges : kRecordingChanges - kDeferredNoteRoom;
 }
 
-/// The undo step the drain records into: opened once per run of changes, and again after a step ends.
+/// The undo step the drain records into: its pass's, asked for once per run of one pass's changes.
 class DrainStep {
 public:
-	/// @return The take's RECORD step, or null: none opened (a menu up) breaks the history once.
-	Action* get() {
-		if (!asked_) {
+	/// @return The RECORD step of @p pass, or null: none opened (a menu up) breaks the history once per run.
+	Action* get(playback::RecordingPass pass) {
+		if (!asked_ || pass_ != pass) {
 			asked_ = true;
-			step_ = actionLogger.getNewAction(ActionType::RECORD, ActionAddition::ALLOWED);
+			pass_ = pass;
+			step_ = actionLogger.step_for(ActionType::RECORD, pass);
 			if (step_ == nullptr) {
 				actionLogger.note_record_failed();
 			}
@@ -111,15 +112,10 @@ public:
 		asked_ = false;
 		step_ = nullptr;
 	}
-	/// @brief The take's step ends here: the next change asks for another.
-	void end() {
-		actionLogger.closeAction(ActionType::RECORD);
-		asked_ = false;
-		step_ = nullptr;
-	}
 
 private:
 	bool asked_ = false;
+	playback::RecordingPass pass_{};
 	Action* step_ = nullptr;
 };
 
@@ -168,7 +164,7 @@ void make_deferred_note(::Song& song, ::Clip& clip, const RecordingChange& chang
 	if (!change.record || change.arrangement || !row_id) {
 		return;
 	}
-	Action* step = steps.get();
+	Action* step = steps.get(change.pass);
 	const int32_t index = row->notes.firstAtOrAfter(note.pos);
 	if (step != nullptr && index < std::ssize(row->notes)) {
 		record_entry(*step, project::NoteRowAddress{.clip = change.clip, .row = *row_id},
@@ -181,10 +177,6 @@ void record_change(::Song& song, const RecordingChange& change, DrainStep& steps
                    const std::array<AudioTakeBefore, kAudioTakes>& audio_takes) {
 	using Kind = RecordingChange::Kind;
 	if (change.kind == Kind::NONE) {
-		return;
-	}
-	if (change.kind == Kind::TAKE_STEP_ENDED) {
-		steps.end();
 		return;
 	}
 	::Clip* clip = song.clipForId(std::to_underlying(change.clip));
@@ -203,7 +195,7 @@ void record_change(::Song& song, const RecordingChange& change, DrainStep& steps
 	if (change.arrangement) {
 		return; // the arrangement's takes record no undo
 	}
-	Action* step = steps.get();
+	Action* step = steps.get(change.pass);
 	if (step == nullptr) {
 		return;
 	}
@@ -255,6 +247,7 @@ std::optional<AudioTakeBefore> AudioTakeBefore::of(const AudioClip& clip) {
 void note_recording_change(RecordingChange change) {
 	change.song = currentSong;
 	change.arrangement = playbackHandler.recording == RecordingMode::ARRANGEMENT;
+	change.pass = playback::current_pass();
 	TableWrite write;
 	const uint8_t count = g_changes_count.load(std::memory_order_relaxed);
 	if (count >= room_for(change.kind)) {
@@ -318,14 +311,44 @@ void record_take(::Song& song) {
 		return; // a drain inside a drain: what is noted waits for the next
 	}
 	g_recording_take = true;
+	playback::RecordingPass taken_at{};
 	{
-		// In one moment: a launch's end of one take's step is never recorded after the next take's start
+		// In one moment: a take's changes, the starts noted with them, and the pass then, before which nothing is left
+		// to note
 		AudioExcludedSection section;
 		take_recording_changes();
 		take_recording_starts();
+		taken_at = playback::current_pass();
 	}
-	record_taken_recording_changes(song);
-	record_taken_recording_starts(song);
+	const uint8_t count = std::exchange(g_taken_count, 0);
+	if (std::exchange(g_taken_overflowed, false)) {
+		actionLogger.note_record_failed();
+	}
+	const std::span<const RecordingChange> changes{g_taken_changes.data(), count};
+	// The earliest pass after @p after among the changes and starts taken
+	const auto pass_after = [&](std::optional<playback::RecordingPass> after) {
+		std::optional<playback::RecordingPass> next = taken_start_pass_after(after);
+		for (const RecordingChange& change : changes) {
+			if ((!after || std::to_underlying(change.pass) > std::to_underlying(*after))
+			    && (!next || std::to_underlying(change.pass) < std::to_underlying(*next))) {
+				next = change.pass;
+			}
+		}
+		return next;
+	};
+	// Pass by pass, earliest first, so an earlier pass's step is found or opened before a later one's: each pass's
+	// changes, then its starts
+	for (std::optional<playback::RecordingPass> pass = pass_after(std::nullopt); pass; pass = pass_after(pass)) {
+		DrainStep steps;
+		for (const RecordingChange& change : changes) {
+			if (change.pass == *pass && change.song == &song) { // another song's take went with that song
+				record_change(song, change, steps, g_taken_audio_takes);
+			}
+		}
+		record_taken_recording_starts_of(song, *pass);
+	}
+	end_taken_recording_starts();
+	actionLogger.close_passes_before(taken_at);
 	g_recording_take = false;
 }
 

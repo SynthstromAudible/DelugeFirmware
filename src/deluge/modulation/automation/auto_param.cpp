@@ -52,6 +52,7 @@
 #include "playback/move_section.h"
 #include "playback/playback_handler.h"
 #include "playback/playhead_checks.h"
+#include "playback/recording_pass.h"
 #include "processing/engines/audio_engine.h"
 #include "project/edit_guard.h"
 #include "project/param_automation.h"
@@ -329,7 +330,7 @@ void AutoParam::setCurrentValueInResponseToUserInput(int32_t value, const deluge
 				return;
 			}
 
-			Action* action = actionLogger.getNewAction(ActionType::RECORD, ActionAddition::ALLOWED);
+			Action* action = actionLogger.step_for(ActionType::RECORD, deluge::playback::current_pass());
 
 			const deluge::bridge::LaneTiming timing = deluge::bridge::lane_timing(lane);
 			if (livePos == -1) {

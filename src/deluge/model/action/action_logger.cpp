@@ -61,6 +61,7 @@
 #include "util/scale_list_open.h"
 #include <iterator>
 #include <new>
+#include <optional>
 #include <string.h>
 #include <utility>
 #include <vector>
@@ -144,68 +145,146 @@ Action* ActionLogger::getNewAction(ActionType newActionType, ActionAddition addT
 
 	// If we can't do that...
 	else {
-
-		deleteLastActionIfEmpty();
-
-		// Make sure we close off any existing action
-		if (firstAction[BEFORE]) {
-			firstAction[BEFORE]->openForAdditions = false;
-		}
-
-		// And make a new one
-		void* actionMemory = deluge::memory::alloc_sdram(sizeof(Action));
-
-		if (!actionMemory) {
-			D_PRINTLN("no ram to create new Action");
+		newAction = open_step(newActionType, /*keep_newest_open=*/false);
+		if (newAction == nullptr) {
 			return nullptr;
 		}
-
-		newAction = new (actionMemory) Action(newActionType);
-
-		// Each instrument clip's view state, by id: no room for it, no step
-		try {
-			for (Clip* clip : AllClips::everywhere(currentSong)) {
-				if (const std::optional<ClipViewState> state = ClipViewState::of(*clip)) {
-					newAction->clip_states.emplace_back(deluge::project::ClipId{clip->id()}, *state);
-				}
-			}
-		} catch (deluge::exception&) {
-			newAction->~Action();
-			delugeDealloc(actionMemory);
-			return nullptr;
-		}
-
-		// Only now put the new action into the list of undo actions - because in the above steps, we may have decided
-		// to delete it and get out (if we ran out of RAM while creating the ActionClipStates)
-		newAction->nextAction = firstAction[BEFORE];
-		firstAction[BEFORE] = newAction;
-
-		// And fill out all the snapshot stuff that the Action captures at a song-wide level
-		newAction->yScrollSongView[BEFORE] = currentSong->getYScrollSongViewWithoutPendingOverdubs();
-		newAction->xScrollClip[BEFORE] = currentSong->persistentView.xScroll[NAVIGATION_CLIP];
-		newAction->xZoomClip[BEFORE] = currentSong->persistentView.xZoom[NAVIGATION_CLIP];
-
-		newAction->yScrollArranger[BEFORE] = currentSong->persistentView.arrangementYScroll;
-		newAction->xScrollArranger[BEFORE] = currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT];
-		newAction->xZoomArranger[BEFORE] = currentSong->persistentView.xZoom[NAVIGATION_ARRANGEMENT];
-
-		newAction->modeNotes[BEFORE] = currentSong->project.scale.key.modeNotes;
-
-		newAction->tripletsOn = currentSong->persistentView.tripletsOn;
-		newAction->tripletsLevel = currentSong->persistentView.tripletsLevel;
-		// newAction->modKnobModeSongView = currentSong->modKnobMode;
-		newAction->affectEntireSongView = currentSong->persistentView.affectEntire;
-
-		newAction->view = getRootUI();
-		if (Clip* current = getCurrentClip(); current != nullptr) {
-			newAction->current_clip = deluge::project::ClipId{current->id()};
-		}
-		enforce_budget(); // the previous step is closed now
 	}
 
 	updateAction(newAction);
 
 	return newAction;
+}
+
+Action* ActionLogger::open_step(ActionType type, bool keep_newest_open) {
+	deleteLastActionIfEmpty();
+
+	// Make sure we close off any existing action, unless it may still record behind the new one
+	if (firstAction[BEFORE] && !keep_newest_open) {
+		firstAction[BEFORE]->openForAdditions = false;
+	}
+
+	// And make a new one
+	void* actionMemory = deluge::memory::alloc_sdram(sizeof(Action));
+
+	if (!actionMemory) {
+		D_PRINTLN("no ram to create new Action");
+		return nullptr;
+	}
+
+	Action* newAction = new (actionMemory) Action(type);
+
+	// Each instrument clip's view state, by id: no room for it, no step
+	try {
+		for (Clip* clip : AllClips::everywhere(currentSong)) {
+			if (const std::optional<ClipViewState> state = ClipViewState::of(*clip)) {
+				newAction->clip_states.emplace_back(deluge::project::ClipId{clip->id()}, *state);
+			}
+		}
+	} catch (deluge::exception&) {
+		newAction->~Action();
+		delugeDealloc(actionMemory);
+		return nullptr;
+	}
+
+	// Only now put the new action into the list of undo actions - because in the above steps, we may have decided to
+	// delete it and get out (if we ran out of RAM while creating the ActionClipStates)
+	newAction->nextAction = firstAction[BEFORE];
+	firstAction[BEFORE] = newAction;
+
+	// And fill out all the snapshot stuff that the Action captures at a song-wide level
+	newAction->yScrollSongView[BEFORE] = currentSong->getYScrollSongViewWithoutPendingOverdubs();
+	newAction->xScrollClip[BEFORE] = currentSong->persistentView.xScroll[NAVIGATION_CLIP];
+	newAction->xZoomClip[BEFORE] = currentSong->persistentView.xZoom[NAVIGATION_CLIP];
+
+	newAction->yScrollArranger[BEFORE] = currentSong->persistentView.arrangementYScroll;
+	newAction->xScrollArranger[BEFORE] = currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT];
+	newAction->xZoomArranger[BEFORE] = currentSong->persistentView.xZoom[NAVIGATION_ARRANGEMENT];
+
+	newAction->modeNotes[BEFORE] = currentSong->project.scale.key.modeNotes;
+
+	newAction->tripletsOn = currentSong->persistentView.tripletsOn;
+	newAction->tripletsLevel = currentSong->persistentView.tripletsLevel;
+	newAction->affectEntireSongView = currentSong->persistentView.affectEntire;
+
+	newAction->view = getRootUI();
+	if (Clip* current = getCurrentClip(); current != nullptr) {
+		newAction->current_clip = deluge::project::ClipId{current->id()};
+	}
+	enforce_budget(); // the previous step is closed, or records behind this one only while its pass's notes drain
+	return newAction;
+}
+
+namespace {
+
+/// @return The pass @p owner names, or none for an owner that is not a pass.
+std::optional<deluge::playback::RecordingPass> pass_of(const StepOwner& owner) {
+	if (const auto* pass = std::get_if<deluge::playback::RecordingPass>(&owner)) {
+		return *pass;
+	}
+	return std::nullopt;
+}
+
+/// @return Whether @p newer may stand in front of the step of @p owner while that step still records: a RECORD step of
+///         a later pass. Plan B's delta inverses relax this to "always".
+bool may_record_behind(const Action& newer, const StepOwner& owner) {
+	if (newer.type != ActionType::RECORD || !newer.owner) {
+		return false;
+	}
+	const std::optional<deluge::playback::RecordingPass> newer_pass = pass_of(*newer.owner);
+	const std::optional<deluge::playback::RecordingPass> pass = pass_of(owner);
+	return newer_pass && pass && std::to_underlying(*newer_pass) > std::to_underlying(*pass);
+}
+
+} // namespace
+
+Action* ActionLogger::step_for(ActionType type, const StepOwner& owner) {
+#if ALPHA_OR_BETA_VERSION
+	if (deluge::memory::onRenderTier()) {
+		++deluge::modulation::renderUndoCalls;
+	}
+#endif
+	deluge::playback::noteActionBegun();
+	if (!currentSong || playbackHandler.recording == RecordingMode::ARRANGEMENT) {
+		return nullptr;
+	}
+	for (Action* step = firstAction[BEFORE]; step != nullptr; step = step->nextAction) {
+		if (step->owner == owner && step->openForAdditions) {
+			deleteLog(AFTER); // a change recorded ends what there was to redo
+			if (step == firstAction[BEFORE]) {
+				updateAction(step); // a step behind a newer one keeps the view as its pass left it
+			}
+			return step;
+		}
+		if (!may_record_behind(*step, owner)) {
+			break;
+		}
+	}
+	deleteLog(AFTER);
+	Action* const opened = open_step(type, /*keep_newest_open=*/true);
+	if (opened == nullptr) {
+		return nullptr;
+	}
+	opened->owner = owner;
+	// The step it went in front of stays open only when its owner may still record behind it: an earlier pass's
+	if (Action* const older = opened->nextAction;
+	    older != nullptr && !(older->owner && may_record_behind(*opened, *older->owner))) {
+		older->openForAdditions = false;
+	}
+	updateAction(opened);
+	return opened;
+}
+
+void ActionLogger::close_passes_before(deluge::playback::RecordingPass pass) {
+	for (Action* step = firstAction[BEFORE]; step != nullptr; step = step->nextAction) {
+		if (!step->owner) {
+			continue;
+		}
+		if (const std::optional<deluge::playback::RecordingPass> step_pass = pass_of(*step->owner);
+		    step_pass && std::to_underlying(*step_pass) < std::to_underlying(pass)) {
+			step->openForAdditions = false;
+		}
+	}
 }
 
 void ActionLogger::updateAction(Action* newAction) {
@@ -263,7 +342,9 @@ void ActionLogger::recordUnautomatedParamChange(ModelStackWithAutoParam const* m
 		actionType = getParameterChangeActionType();
 	}
 
-	Action* action = getNewAction(actionType, ActionAddition::ALLOWED);
+	// While recording, the change goes in the pass's step
+	Action* action = actionType == ActionType::RECORD ? step_for(actionType, deluge::playback::current_pass())
+	                                                  : getNewAction(actionType, ActionAddition::ALLOWED);
 	if (!action) {
 		return;
 	}
@@ -815,18 +896,22 @@ void ActionLogger::enforce_budget() {
 		++deluge::modulation::renderUndoCloses;
 	}
 #endif
+	// An open owner step is spared wherever it is: its pass may still record into it (the current pass, or an earlier
+	// one whose noted changes the drain has not taken yet)
 	std::size_t total = undo_memory_bytes();
-	while (total > budget_bytes_ && firstAction[BEFORE] != nullptr && firstAction[BEFORE]->nextAction != nullptr) {
-		Action** link = &firstAction[BEFORE]->nextAction;
-		while ((*link)->nextAction != nullptr) {
-			link = &(*link)->nextAction;
+	while (total > budget_bytes_ && firstAction[BEFORE] != nullptr) {
+		// The oldest step that may go: never the newest (it may be open)
+		Action** droppable = nullptr;
+		for (Action** link = &firstAction[BEFORE]->nextAction; *link != nullptr; link = &(*link)->nextAction) {
+			if (!(*link)->owner || !(*link)->openForAdditions) {
+				droppable = link;
+			}
 		}
-		Action* oldest = *link;
-		*link = nullptr;
-		total -= oldest->memory_bytes();
-		oldest->prepareForDestruction(BEFORE, currentSong);
-		oldest->~Action();
-		delugeDealloc(oldest);
+		if (droppable == nullptr) {
+			break;
+		}
+		total -= (*droppable)->memory_bytes();
+		delete_step(droppable);
 	}
 	if (total > budget_bytes_) {
 		deleteLog(AFTER);
@@ -927,13 +1012,34 @@ void ActionLogger::notifyClipRecordingAborted(Clip* clip) {
 }
 
 void ActionLogger::drop_step_of_start_only(deluge::project::ClipId clip) {
-	if (firstAction[BEFORE] && firstAction[BEFORE]->type == ActionType::RECORD) {
-		Consequence* firstConsequence = firstAction[BEFORE]->firstConsequence;
-		// A RECORD Action can have no Consequences (e.g. one just made for an unfinished auto-overdub)
-		if (firstConsequence && !firstConsequence->next
-		    && firstConsequence->type == Consequence::CLIP_BEGIN_LINEAR_RECORD
-		    && static_cast<ConsequenceClipBeginLinearRecord*>(firstConsequence)->clip() == clip) {
-			deleteLastAction();
+	// The take's step is its pass's, wherever later passes' steps have put it; a step opened by type alone is looked
+	// at only when newest
+	for (Action** link = &firstAction[BEFORE]; *link != nullptr; link = &(*link)->nextAction) {
+		Action* const step = *link;
+		if (step->type == ActionType::RECORD) {
+			const Consequence* const first = step->firstConsequence;
+			// A RECORD Action can have no Consequences (e.g. one just made for an unfinished auto-overdub)
+			if (first != nullptr && first->next == nullptr && first->type == Consequence::CLIP_BEGIN_LINEAR_RECORD
+			    && static_cast<const ConsequenceClipBeginLinearRecord*>(first)->clip() == clip) {
+				delete_step(link);
+				return;
+			}
+		}
+		if (!step->owner) {
+			return;
 		}
 	}
+}
+
+void ActionLogger::delete_step(Action** link) {
+#if ALPHA_OR_BETA_VERSION
+	if (deluge::memory::onRenderTier()) {
+		++deluge::modulation::renderUndoCloses;
+	}
+#endif
+	Action* const step = *link;
+	*link = step->nextAction;
+	step->prepareForDestruction(BEFORE, currentSong);
+	step->~Action();
+	delugeDealloc(step);
 }
