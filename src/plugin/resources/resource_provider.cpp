@@ -47,8 +47,9 @@ struct ResourceProvider::Entry {
 
 	Memory* memory;
 	Key key;
-	uint32_t leases = 0;                             ///< Main thread.
-	std::atomic<bool> abandoned{false};              ///< Set when the last lease goes: a build not yet run skips.
+	uint32_t leases = 0;                ///< Main thread.
+	std::atomic<bool> abandoned{false}; ///< Set when the last lease goes: a build not yet run skips.
+	std::atomic<bool> failed{false};    ///< Set when its build published nothing: the next request builds afresh.
 	std::atomic<const wt::View*> published{nullptr}; ///< &table once built.
 	wt::View table{};
 	void* samples = nullptr; ///< The table's samples, from memory.
@@ -233,11 +234,19 @@ ResourceHandle ResourceProvider::request(ResourceKind kind, std::string_view pat
 	}
 	Key key{kind, key_path(path)};
 	std::shared_ptr<Entry>& entry = entries_[key];
+	// A failed build (a file not there yet, say) is not shared: this request builds afresh, the old entry held only
+	// by the leases that have it
+	if (entry && entry->failed.load(std::memory_order_acquire)) {
+		entry.reset();
+	}
 	if (!entry) {
 		entry = std::make_shared<Entry>(memory_);
 		entry->key = std::move(key);
 		runner_.run([e = entry, kind, p = std::string{path}, &files = files_, &memory = memory_] {
 			build(*e, kind, p, files, memory);
+			if (e->published.load(std::memory_order_relaxed) == nullptr) {
+				e->failed.store(true, std::memory_order_release);
+			}
 		});
 	}
 	++entry->leases;
@@ -261,7 +270,10 @@ void ResourceProvider::release(ResourceHandle handle) {
 	owners_[slot].reset();
 	if (--entry->leases == 0) {
 		entry->abandoned.store(true, std::memory_order_release);
-		entries_.erase(entry->key);
+		// Only if the key still names this entry: a failed one may have been replaced
+		if (const auto found = entries_.find(entry->key); found != entries_.end() && found->second == entry) {
+			entries_.erase(found);
+		}
 	}
 }
 

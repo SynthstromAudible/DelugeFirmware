@@ -174,6 +174,23 @@ describe resource_provider("the shared resource provider", ${
 		expect(rig.memory.live).to_equal(0);
 	});
 
+	it("builds a failed file again on the next request, while the old lease still holds it", _ {
+		Rig rig;
+		const ResourceHandle old = rig.provider.request(ResourceKind::FLOAT_WAVETABLE, "WT/late.wav");
+		rig.runner.run_all();
+		expect(view_of(rig, old)).to_be_null(); // not there yet
+		rig.files.files["WT/late.wav"] = cycles_of(2);
+		const ResourceHandle again = rig.provider.request(ResourceKind::FLOAT_WAVETABLE, "WT/late.wav");
+		expect(rig.runner.jobs.size()).to_equal(std::size_t{1});
+		rig.runner.run_all();
+		expect(view_of(rig, again)).not_().to_be_null();
+		rig.provider.release(old); // the failed entry goes; the new one stays
+		expect(view_of(rig, again)).not_().to_be_null();
+		const ResourceHandle third = rig.provider.request(ResourceKind::FLOAT_WAVETABLE, "WT/late.wav");
+		expect(rig.runner.jobs.size()).to_equal(std::size_t{0}); // built: shared, not rebuilt
+		expect(view_of(rig, third)).to_equal(view_of(rig, again));
+	});
+
 	it("never hands out a released handle again, and has no view for one it never gave", _ {
 		Rig rig;
 		const ResourceHandle a = rig.provider.request(ResourceKind::FLOAT_WAVETABLE, "builtin:sine-saw@44100");
