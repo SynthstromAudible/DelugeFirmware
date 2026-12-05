@@ -354,6 +354,16 @@ void PatchCableSet::relocateRecordsInto(std::vector<deluge::project::DocCable>& 
 	publishRecords();
 }
 
+void PatchCableSet::ownExternalStores() {
+	if (externalDepths_ != nullptr) {
+		std::vector<deluge::project::DocCableDepth> own = *externalDepths_;
+		EditGuard guard{ModelEdit::PARAM_STORE};
+		ownDepths_ = std::move(own);
+		externalDepths_ = nullptr;
+	}
+	externalCables_ = nullptr;
+}
+
 void PatchCableSet::publishRecords() {
 	if (externalCables_ == nullptr) {
 		return;

@@ -1,5 +1,6 @@
 #include "model/edits/param_address_for.h"
 #include "model/project_bridge/param_selection.h"
+#include "model/project_bridge/param_tree.h"
 
 #include "base/panic.h"        // FREEZE_WITH_ERROR
 #include "definitions_cxx.hpp" // ALPHA_OR_BETA_VERSION
@@ -200,6 +201,14 @@ deluge::project::DocAutoParam* relocateAndResolve(const ModelStackWithAutoParam&
 	// assignment into the slot and the rebind, so it sees the owner wholly before or wholly after. The render itself
 	// never relocates (ModelStackWithAutoParam::doc()).
 	ParamCollection* pc = modelStack.paramCollection;
+#if ALPHA_OR_BETA_VERSION
+	// Every clip's manager is bound to its tree key when it is made (bridge::bind_to_tree); a clip's collection found
+	// unbound here is one a make path missed. An expression set is made on demand (MPE input, with no owner in hand)
+	// and binds here on its first touch.
+	if (!pc->domStoreIsExternal() && !deluge::bridge::binds_on_first_touch(*pc)) {
+		FREEZE_WITH_ERROR("PBND");
+	}
+#endif
 	const bool isCable = deluge::bridge::isCableCollection(modelStack.paramCollection);
 	const bool isMidi = !isCable && address->space == deluge::project::ParamSpace::MIDI_CC;
 	auto* midi = isMidi ? static_cast<MIDIParamCollection*>(pc) : nullptr;

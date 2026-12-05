@@ -47,6 +47,7 @@
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/midi_command.h"
 #include "model/project_bridge/param_selection.h"
+#include "model/project_bridge/param_tree.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
@@ -162,7 +163,7 @@ void Kit::discard_pruned_drum(Song& song, Drum* drum) {
 		auto* soundDrum = static_cast<SoundDrum*>(drum);
 		song.live.param_backup.deleteFor(soundDrum);
 		if (std::optional<uint32_t> drumId = drum->id()) { // retire its tree stores
-			song.project.backed_params.removeOwner(deluge::project::OwnerId::drum(*drumId));
+			deluge::bridge::release_owner_lanes(song, deluge::project::OwnerId::drum(*drumId));
 		}
 		// No row plays the drum, so there is no note to stop: the render only reaches a drum in renderingDrums, and
 		// lets go of its voices when it lets go of the retired drum
@@ -1238,14 +1239,14 @@ void Kit::deleteBackedUpParamManagers(Song* song) {
 	// SoundDrum's per-drum stores (keyed by Drum::id), mirroring the param_backup purges. See
 	// SoundInstrument::deleteBackedUpParamManagers for the safety rationale. No-op when never saved (no id).
 	if (std::optional<uint32_t> ownId = id()) {
-		song->project.backed_params.removeOwner(deluge::project::OwnerId::instrument(*ownId));
+		deluge::bridge::release_owner_lanes(*song, deluge::project::OwnerId::instrument(*ownId));
 	}
 
 	for (Drum* thisDrum : drums()) {
 		if (thisDrum->type == DrumType::SOUND) {
 			song->live.param_backup.deleteFor(*thisDrum);
 			if (std::optional<uint32_t> drumId = thisDrum->id()) {
-				song->project.backed_params.removeOwner(deluge::project::OwnerId::drum(*drumId));
+				deluge::bridge::release_owner_lanes(*song, deluge::project::OwnerId::drum(*drumId));
 			}
 		}
 	}

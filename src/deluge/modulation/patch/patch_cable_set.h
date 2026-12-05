@@ -69,6 +69,9 @@ public:
 	/// never allocates.
 	void relocateRecordsInto(std::vector<deluge::project::DocCable>& slot);
 	[[nodiscard]] bool recordsRelocated() const { return externalCables_ != nullptr; }
+	/// @brief Resolve the depths from a copy this set owns, and stop writing the records through: the set no longer
+	/// depends on the owner's table (an owner without a tree key yet).
+	void ownExternalStores();
 	/// @brief The lanes of the cables' depths, keyed by depth id.
 	[[nodiscard]] const std::vector<deluge::project::DocCableDepth>& depthStore() const {
 		return externalDepths_ != nullptr ? *externalDepths_ : ownDepths_;

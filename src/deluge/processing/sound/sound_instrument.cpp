@@ -22,6 +22,7 @@
 #include "model/clip/instrument_clip.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
+#include "model/project_bridge/param_tree.h"
 #include "model/song/song.h"
 #include "model/voice/voice_part.h"
 #include "modulation/arpeggiator.h"
@@ -323,7 +324,7 @@ void SoundInstrument::deleteBackedUpParamManagers(Song* song) {
 	// ParamManager, and the instrument's clips are gone by the time an Output is deleted, so nothing is still bound
 	// to these stores. No-op when the instrument was never saved (no id).
 	if (std::optional<uint32_t> ownId = id()) {
-		song->project.backed_params.removeOwner(deluge::project::OwnerId::instrument(*ownId));
+		deluge::bridge::release_owner_lanes(*song, deluge::project::OwnerId::instrument(*ownId));
 	}
 }
 

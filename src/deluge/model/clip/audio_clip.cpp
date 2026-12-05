@@ -24,6 +24,7 @@
 #include "model/fx/chain_codec.h"
 #include "model/fx/chain_params.h"
 #include "model/project_bridge/param_selection.h"
+#include "model/project_bridge/param_tree.h"
 #include "model/sample/clip_increment.h"
 #include "modulation/params/staged_repeat.h"
 #include "project/doc_audio_clip.h"
@@ -146,6 +147,7 @@ Error AudioClip::clone(ModelStackWithTimelineCounter* modelStack, bool shouldFla
 	newClip->activeIfNoSolo = false;
 	newClip->soloingInSessionMode = false;
 	newClip->output = output;
+	deluge::bridge::bind_clip_to_tree(modelStack->song->project, *newClip);
 
 	newClip->setAttack(attack());
 
@@ -1504,6 +1506,7 @@ Error AudioClip::setOutput(ModelStackWithTimelineCounter* modelStack, Output* ne
 	}
 
 	outputChanged(modelStack, newOutput);
+	deluge::bridge::bind_clip_to_tree(modelStack->song->project, *this);
 
 	return Error::NONE;
 }

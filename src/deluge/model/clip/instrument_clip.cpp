@@ -46,6 +46,7 @@
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/param_selection.h"
+#include "model/project_bridge/param_tree.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/scale/note_set.h"
 #include "model/scale/preset_scales.h"
@@ -294,6 +295,7 @@ deleteClipAndGetOut:
 	}
 
 	modelStack->setTimelineCounter(newClip);
+	deluge::bridge::bind_clip_to_tree(modelStack->song->project, *newClip);
 
 	// The copy-assign above deep-copied each row (param manager + notes). Only flatten-reversing needs a
 	// per-row pass — flattenReverse() reverses notes/automation for effectively-reversed rows and collapses
@@ -1851,6 +1853,7 @@ Error InstrumentClip::setNonAudioInstrument(Instrument* newInstrument, Song* son
 	output = newInstrument;
 	deluge::bridge::mark_topology_dirty();
 	affectEntire = true; // Moved here from changeInstrument, March 2021
+	deluge::bridge::bind_clip_to_tree(song->project, *this);
 
 	return Error::NONE;
 }
@@ -2603,6 +2606,7 @@ Error InstrumentClip::setAudioInstrument(Instrument* newInstrument, Song* song, 
 	if (newInstrument->type == OutputType::SYNTH || newInstrument->type == OutputType::KIT) {
 		paramManager.bindMainParamSetDomStores();
 	}
+	deluge::bridge::bind_clip_to_tree(song->project, *this);
 
 	return Error::NONE;
 }

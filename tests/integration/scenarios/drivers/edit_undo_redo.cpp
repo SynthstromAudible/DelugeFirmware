@@ -80,6 +80,7 @@
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_projection.h"
 #include "model/project_bridge/param_stack.h"
+#include "model/project_bridge/param_tree.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/row_target.h"
 #include "model/project_bridge/song_serialization.h"
@@ -216,11 +217,50 @@ void check(bool ok, const char* what) {
 	}
 }
 
+/// Fails when a listed clip's manager, or a drum row's, does not read its lanes from the model's tree.
+void check_all_bound(const char* when) {
+	for (Clip* clip : AllClips::everywhere(currentSong)) {
+		if (clip->output == nullptr || !clip->output->id()) {
+			continue;
+		}
+		if (clip->paramManager.summaries[0].paramCollection != nullptr
+		    && !deluge::bridge::bound_to_tree(clip->paramManager)) {
+			int kind = -1;
+			for (ParamCollectionSummary& summary : clip->paramManager.summaries) {
+				if (summary.paramCollection == nullptr) {
+					break;
+				}
+				if (!summary.paramCollection->domStoreIsExternal()) {
+					kind = static_cast<int>(summary.paramCollection->getParamKind());
+					break;
+				}
+			}
+			std::fprintf(io.err,
+			             "BOUND FAIL after %s: a clip's manager is not bound to the tree (output %d, kind %d)\n", when,
+			             static_cast<int>(clip->output->type), kind);
+			failures++;
+			return;
+		}
+		if (clip->type != ClipType::INSTRUMENT || clip->output->type != OutputType::KIT) {
+			continue;
+		}
+		for (NoteRow& row : static_cast<InstrumentClip*>(clip)->noteRows) {
+			if (row.drum != nullptr && row.drum->id() && row.paramManager.summaries[0].paramCollection != nullptr
+			    && !deluge::bridge::bound_to_tree(row.paramManager)) {
+				std::fprintf(io.err, "BOUND FAIL after %s: a drum row's manager is not bound to the tree\n", when);
+				failures++;
+				return;
+			}
+		}
+	}
+}
+
 /// Fails when the current song's topology records differ from its runtime lists.
 void check_topology(const char* when) {
 	if (currentSong == nullptr) {
 		return;
 	}
+	check_all_bound(when);
 	if (const std::string what = deluge::harness::topology_incoherence(*currentSong); !what.empty()) {
 		std::fprintf(io.err, "TOPOLOGY FAIL after %s: %s\n", when, what.c_str());
 		failures++;

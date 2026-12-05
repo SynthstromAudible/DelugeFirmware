@@ -35,6 +35,7 @@
 #include "model/note/copied_note_row.h"
 #include "model/note/note.h"
 #include "model/project_bridge/lane_target.h"
+#include "model/project_bridge/param_tree.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "modulation/automation/working_copies.h"
@@ -3299,6 +3300,8 @@ void NoteRow::setDrum(Drum* newDrum, Kit* kit, ModelStackWithNoteRow* modelStack
 
 	drum = newDrum;
 	sync_kit_row(); // `drum` is now the real newDrum (or nullptr) — mirror it into the DOM shadow.
+	deluge::bridge::bind_row_to_tree(modelStack->song->project, *static_cast<Clip*>(modelStack->getTimelineCounter()),
+	                                 *this);
 
 	if (drum) {
 		drum->noteRowAssignedTemp = true;
