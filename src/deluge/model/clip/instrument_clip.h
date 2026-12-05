@@ -386,6 +386,10 @@ private:
 	friend class deluge::edits::AddNoteRow;
 	friend class deluge::edits::RemoveNoteRow;
 	void bindNoteRowStructure(NoteRow& nr);
+	/// @brief Gives a new @p row (bound, so its id is minted) its colour: `project::colour_offset_for` under
+	///        @p song's colour seed, keyed by its pitch in this clip, or by its row id in a kit. Not for a row a load,
+	///        a clone or an undo brings back with its own colour.
+	void colour_new_row(NoteRow& row, const Song& song);
 	/// @brief Bind @p nr to a copy of the record it had (its id and link kept): a row put back by an undo.
 	void bind_note_row_record(NoteRow& nr, const deluge::project::DocNoteRow& record);
 	/// @brief Erase a removed engine row's DocNoteRow from the DocClip pool and clear its back-pointer.

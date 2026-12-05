@@ -79,7 +79,7 @@ uint32_t NoteRow::nextSerial() {
 NoteRow::NoteRow(int16_t newY) {
 	y_ = newY;
 	muted_ = false;
-	colourOffset_ = random(71);
+	colourOffset_ = 0; // a new row takes its colour when it joins a clip (InstrumentClip::colour_new_row)
 	drum = nullptr;
 	firstOldDrumName = nullptr;
 	sequenced = false;

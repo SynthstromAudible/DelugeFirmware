@@ -2,10 +2,15 @@
 /// @brief A new clip's and row's colour: a hash of the song's colour seed and its key
 ///        (`project::colour_offset_for`), whatever random draws came before.
 
+#include "support/note_edit_rig.h"
 #include "support/session_rig.h"
+#include "support/song_load.h"
 
 #include "gui/ui/shell_host/shell_host.h"
 #include "model/clip/clip.h"
+#include "model/clip/instrument_clip.h"
+#include "model/model_stack.h"
+#include "model/note/note_row.h"
 #include "model/song/song.h"
 #include "project/colour_key.h"
 #include "ui/scenes/bind/ports/session_edits.h"
@@ -16,10 +21,14 @@
 
 #include <cstdint>
 #include <optional>
+#include <string>
+#include <vector>
 
 #include "support/spec_main.h"
 
 namespace ss = deluge::ui::test::session;
+namespace ne = deluge::ui::test::note_edit;
+namespace spec = deluge::ui::scenes::spec;
 namespace project = deluge::project;
 using deluge::project::TrackKind;
 using deluge::ui::scenes::bind::ClipPlace;
@@ -45,6 +54,49 @@ int16_t derived(uint32_t seed, const Clip& clip) {
 	return project::colour_offset_for(seed, project::ClipColourKey{project::ClipId{clip.id()}},
 	                                  project::kClipColourMax);
 }
+
+/// @brief The colour a new row with @p key takes under the current song's seed.
+int16_t derived_row(const project::ColourKey& key) {
+	return project::colour_offset_for(currentSong->colour_seed(), key, project::kRowColourMax);
+}
+
+/// @brief The current instrument clip's row for @p pitch, made if it has none.
+NoteRow* row_for_pitch(int32_t pitch) {
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithTimelineCounter* stack = currentSong->setupModelStackWithCurrentClip(memory);
+	return getCurrentInstrumentClip()->getOrCreateNoteRowForYNote(pitch, stack)->getNoteRowAllowNull();
+}
+
+/// @brief The colour offsets of @p clip's rows, bottom up.
+std::vector<int32_t> row_colours(const InstrumentClip& clip) {
+	std::vector<int32_t> out;
+	for (const NoteRow& row : clip.noteRows) {
+		out.push_back(row.colourOffset());
+	}
+	return out;
+}
+
+/// @brief A song file with one synth clip whose two rows were saved with colours 5 and 9.
+constexpr std::string_view kSavedRowsSong = R"(<?xml version="1.0" encoding="UTF-8"?>
+<song firmwareVersion="c1.2.0" earliestCompatibleFirmware="4.1.0-alpha" timePerTimerTick="229" timerTickFraction="-1342177280" inputTickMagnitude="2">
+	<instruments>
+		<sound presetName="SY1" presetFolder="SYNTHS" polyphonic="poly" voicePriority="1" mode="subtractive">
+			<osc1 type="square" transpose="0" cents="0" retrigPhase="-1" />
+			<osc2 type="square" transpose="0" cents="0" retrigPhase="-1" />
+			<unison num="1" detune="8" />
+		</sound>
+	</instruments>
+	<sessionClips>
+		<instrumentClip instrumentPresetName="SY1" instrumentPresetFolder="SYNTHS" length="1536" section="0" colourOffset="3">
+			<soundParams volume="0x4CCCCCA8" pan="0x00000000" lpfFrequency="0x7FFFFFFF" />
+			<noteRows>
+				<noteRow y="60" colourOffset="5" />
+				<noteRow y="62" colourOffset="9" />
+			</noteRows>
+		</instrumentClip>
+	</sessionClips>
+</song>
+)";
 
 } // namespace
 
@@ -76,6 +128,81 @@ describe colour_derivation("a new clip's and row's colour from the song's seed a
 		currentSong->set_colour_seed(before);
 		expect(clip).not_().to_equal(nullptr);
 		expect(clip->colourOffset()).to_equal(derived(7, *clip));
+	});
+
+	it("colours a new melodic row by its clip and pitch", _ {
+		ne::Rig rig{ne::SongKind::SYNTH};
+		NoteRow* row = row_for_pitch(100);
+		expect(row).not_().to_be_null("the new row");
+		const project::ClipId clip{getCurrentInstrumentClip()->id()};
+		expect(static_cast<int32_t>(row->colourOffset()))
+		    .to_equal(static_cast<int32_t>(derived_row(project::PitchRowColourKey{.clip = clip, .y = 100})));
+	});
+
+	it("gives a re-created melodic row its old colour", _ {
+		ne::Rig rig{ne::SongKind::SYNTH};
+		InstrumentClip* clip = getCurrentInstrumentClip();
+		const int32_t first = row_for_pitch(100)->colourOffset();
+		int32_t index = 0;
+		(void)clip->getNoteRowForYNote(100, &index);
+		(void)clip->detachNoteRowAtIndex(index);
+		expect(static_cast<int32_t>(row_for_pitch(100)->colourOffset())).to_equal(first);
+	});
+
+	it("colours a new kit row by its row id", _ {
+		ne::Rig rig{ne::SongKind::KIT};
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithTimelineCounter* stack = currentSong->setupModelStackWithCurrentClip(memory);
+		NoteRow* row = getCurrentInstrumentClip()->createNewNoteRowForKit(stack, false, nullptr);
+		expect(row).not_().to_be_null("the new kit row");
+		const std::optional<project::NoteRowId> id = row->row_id();
+		expect(id.has_value()).to_be_true("the row's id");
+		expect(static_cast<int32_t>(row->colourOffset()))
+		    .to_equal(static_cast<int32_t>(derived_row(project::KitRowColourKey{id.value_or(project::NoteRowId{})})));
+	});
+
+	it("colours rows a scale change makes", _ {
+		ne::Rig rig{ne::SongKind::SYNTH};
+		NoteRow* row = getCurrentInstrumentClip()->getNoteRowFromId(101);
+		expect(row).not_().to_be_null("the made row");
+		const project::ClipId clip{getCurrentInstrumentClip()->id()};
+		expect(static_cast<int32_t>(row->colourOffset()))
+		    .to_equal(static_cast<int32_t>(derived_row(project::PitchRowColourKey{.clip = clip, .y = 101})));
+	});
+
+	it("keeps a loaded song's saved colours", _ {
+		Song* song = spec::load_song(kSavedRowsSong);
+		expect(song).not_().to_be_null("the loaded song");
+		if (song == nullptr) {
+			return;
+		}
+		Clip* clip = song->live.clips.session_clips.empty() ? nullptr : song->live.clips.session_clips[0];
+		expect(clip).not_().to_be_null("the loaded clip");
+		if (clip == nullptr) {
+			return;
+		}
+		expect(static_cast<int32_t>(clip->colourOffset())).to_equal(3);
+		expect(row_colours(*static_cast<InstrumentClip*>(clip))).to_equal(std::vector<int32_t>{5, 9});
+	});
+
+	it("keeps a cloned clip's row colours", _ {
+		ne::Rig rig{ne::SongKind::SYNTH};
+		InstrumentClip* source = getCurrentInstrumentClip();
+		const std::vector<int32_t> before = row_colours(*source);
+		const auto made = deluge::gui::shell_host::session_edits().clone_clip(
+		    project::ClipAddress{.clip_id = source->id()}, ClipPlace{.row = 1});
+		expect(made.has_value()).to_be_true("the clone");
+		Clip* clone = nullptr;
+		for (Clip* c : currentSong->live.clips.session_clips) {
+			if (made && c->id() == made->clip_id) {
+				clone = c;
+			}
+		}
+		expect(clone).not_().to_be_null("the clone in the session");
+		if (clone == nullptr) {
+			return;
+		}
+		expect(row_colours(*static_cast<InstrumentClip*>(clone))).to_equal(before);
 	});
 });
 // clang-format on

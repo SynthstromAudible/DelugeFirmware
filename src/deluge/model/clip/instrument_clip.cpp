@@ -68,6 +68,7 @@
 #include "processing/engines/cv_engine.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/colour_key.h"
 #include "project/doc_note_row.h"
 #include "project/edit_guard.h"
 #include "project/iterance.h"
@@ -1267,6 +1268,7 @@ ModelStackWithNoteRow* InstrumentClip::getOrCreateNoteRowForYNote(int32_t yNote,
 		NoteRow* thisNoteRow = noteRows.insertNoteRowAtY(yNote, &noteRowIndex);
 		if (thisNoteRow != nullptr) { // enough RAM
 			bindNoteRowStructure(*thisNoteRow);
+			colour_new_row(*thisNoteRow, *modelStack->song);
 			modelStackWithNoteRow->setNoteRow(thisNoteRow, yNote);
 		}
 	}
@@ -1368,6 +1370,19 @@ void InstrumentClip::bindNoteRowStructure(NoteRow& nr) {
 	nr.sync_kit_row();
 }
 
+void InstrumentClip::colour_new_row(NoteRow& row, const Song& song) {
+	using namespace deluge::project;
+	if (output != nullptr && output->type == OutputType::KIT) {
+		if (const std::optional<NoteRowId> id = row.row_id()) {
+			row.setColourOffset(
+			    static_cast<int8_t>(colour_offset_for(song.colour_seed(), KitRowColourKey{*id}, kRowColourMax)));
+		}
+		return;
+	}
+	row.setColourOffset(static_cast<int8_t>(
+	    colour_offset_for(song.colour_seed(), PitchRowColourKey{.clip = ClipId{id()}, .y = row.y()}, kRowColourMax)));
+}
+
 void InstrumentClip::bind_note_row_record(NoteRow& nr, const deluge::project::DocNoteRow& record) {
 	if (docClip_ == nullptr) {
 		return;
@@ -1436,6 +1451,7 @@ NoteRow* InstrumentClip::make_row_at(int32_t y, deluge::project::NoteRowId id) {
 	if (row->docNoteRow_ != nullptr) {
 		row->docNoteRow_->row_id = id; // the id the undo record names
 	}
+	colour_new_row(*row, *currentSong);
 	return row;
 }
 
@@ -1448,6 +1464,7 @@ NoteRow* InstrumentClip::create_note_row_for_pitch(int32_t pitch) {
 	NoteRow* row = noteRows.insertNoteRowAtY(pitch);
 	if (row != nullptr) {
 		bindNoteRowStructure(*row);
+		colour_new_row(*row, *currentSong);
 	}
 	return row;
 }
@@ -1470,6 +1487,7 @@ NoteRow* InstrumentClip::createNewNoteRowForKit(ModelStackWithTimelineCounter* m
 	newNoteRow->setDrum(newDrum, (Kit*)output, modelStackWithNoteRow); // It might end up NULL. That's fine
 
 	bindNoteRowStructure(*newNoteRow);
+	colour_new_row(*newNoteRow, *modelStack->song);
 
 	if (atStart) {
 		yScroll++;
@@ -2082,6 +2100,7 @@ Error InstrumentClip::changeInstrument(ModelStackWithTimelineCounter* modelStack
 			NoteRow* newNoteRow = noteRows.insertNoteRowAtIndex(0);
 			if (newNoteRow) {
 				bindNoteRowStructure(*newNoteRow);
+				colour_new_row(*newNoteRow, *modelStack->song);
 			}
 		}
 
@@ -2330,6 +2349,7 @@ insertSomeAtBottom:
 
 			newNoteRow->setDrum(thisDrum, kit, modelStackWithNoteRow);
 			bindNoteRowStructure(*newNoteRow);
+			colour_new_row(*newNoteRow, *modelStack->song);
 			numNoteRowsInsertedAtBottom++;
 		}
 		yScroll += numNoteRowsInsertedAtBottom;
@@ -2404,6 +2424,7 @@ noUnassignedDrumsLeft:
 
 			newNoteRow->setDrum(nextPotentiallyUnassignedDrum, kit, modelStackWithNoteRow);
 			bindNoteRowStructure(*newNoteRow);
+			colour_new_row(*newNoteRow, *modelStack->song);
 		}
 	}
 }
@@ -3791,6 +3812,7 @@ NoteRow* InstrumentClip::getNoteRowFromId(int32_t id) {
 			noteRow = noteRows.insertNoteRowAtY(id);
 			if (noteRow) {
 				bindNoteRowStructure(*noteRow);
+				colour_new_row(*noteRow, *currentSong);
 			}
 		}
 		return noteRow;
