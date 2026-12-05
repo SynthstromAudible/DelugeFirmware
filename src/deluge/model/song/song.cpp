@@ -41,6 +41,7 @@
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
+#include "model/clip/new_colour.h"
 #include "model/clip/note_regrouper.h"
 #include "model/drum/midi_drum.h"
 #include "model/drum/non_audio_drum.h"
@@ -6066,7 +6067,7 @@ Clip* Song::replaceInstrumentClipWithAudioClip(Clip* oldClip, int32_t clipIndex)
 	deluge::bridge::applyPendingMappingOps(*this);                 // the render's writes land first
 	project.mappings.copy_clip_mute(oldClip->id(), newClip->id()); // the mute command it took
 	deluge::markMappingIndexStale();
-	newClip->setColourOffset(random(72));
+	newClip->setColourOffset(new_clip_colour(*this, *newClip));
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, this);
 	newClip->setOutput(modelStack->addTimelineCounter(newClip), newOutput);
