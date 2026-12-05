@@ -5,6 +5,7 @@
 
 #include "instruments/float/float_instrument.h"
 #include "instruments/float/rows/warp_row.h"
+#include "instruments/float/rows/wfm_row.h"
 #include "plugin/clap/hosted.h"
 #include "plugin/clap/make_plugin.h"
 #include "plugin/events.h"
@@ -166,6 +167,30 @@ struct DirectRig {
 	TestHost host;
 	Direct inst;
 	plugin::Transport transport{}; ///< The host's, moved on by each block while it plays.
+};
+
+/// @brief The float instrument over the warp and Wavetable FM rows.
+using WarpWfm = FloatInstrument<TestHost, WarpRow, WfmRow>;
+
+/// @brief The direct path over the warp and Wavetable FM rows.
+struct WfmRig {
+	explicit WfmRig(const WarpWfm::State& state = {}) {
+		std::ignore = inst.set_state(state);
+		std::ignore = inst.activate({.sample_rate = 44100.f, .max_block = kBlock}, host);
+		inst.start_processing();
+	}
+	WfmRig(const WfmRig&) = delete;
+	WfmRig& operator=(const WfmRig&) = delete;
+	WfmRig(WfmRig&&) = delete;
+	WfmRig& operator=(WfmRig&&) = delete;
+	~WfmRig() { inst.deactivate(); }
+	plugin::Status block(std::span<const plugin::Event> events, std::span<float> left, std::span<float> right,
+	                     plugin::NoteEnds<64>& ends) {
+		plugin::ProcessOut out{.left = left, .right = right, .note_ends = &ends};
+		return inst.process({.frames = kBlock, .events = events}, out);
+	}
+	TestHost host;
+	WarpWfm inst;
 };
 
 /// @brief The CLAP path: the same instrument made a clap_plugin_t, held by Hosted.

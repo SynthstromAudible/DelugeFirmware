@@ -21,6 +21,7 @@
 
 #include "instruments/float/float_instrument.h"
 #include "instruments/float/rows/warp_row.h"
+#include "instruments/float/rows/wfm_row.h"
 #include "plugin/clap/clap_host.h"
 #include "plugin/clap/make_plugin.h"
 
@@ -34,7 +35,8 @@
 namespace {
 
 template <class H>
-using WarpInstrument = deluge::instruments::fp::FloatInstrument<H, deluge::instruments::fp::WarpRow>;
+using WarpInstrument =
+    deluge::instruments::fp::FloatInstrument<H, deluge::instruments::fp::WarpRow, deluge::instruments::fp::WfmRow>;
 
 constexpr const char* kFeatures[] = {CLAP_PLUGIN_FEATURE_INSTRUMENT, CLAP_PLUGIN_FEATURE_SYNTHESIZER,
                                      CLAP_PLUGIN_FEATURE_STEREO, nullptr};

@@ -557,6 +557,53 @@ describe float_instrument("the float instrument", ${
 		expect(back.layers[0].wavetables[1].view()).to_equal(std::string_view{"WT/BASIC.wav"});
 	});
 
+	it("saves a warp layer's two table paths as two entries", _ {
+		Direct::State st = state_of(routed_sound());
+		st.layers[0].wavetables[0].set("A");
+		const auto value = Direct::encode(st, {});
+		const auto& tables = *value.find("layers")->items()[0].find("wavetables");
+		expect(tables.items().size()).to_equal(std::size_t{2});
+		expect(*deluge::serialization::text_of(&tables.items()[0])).to_equal(std::string{"A"});
+		expect(*deluge::serialization::text_of(&tables.items()[1])).to_equal(std::string{});
+	});
+
+	it("saves and reads six table paths", _ {
+		Direct::State st = state_of(routed_sound());
+		for (std::size_t k = 0; k < kMaxRowTables; ++k) {
+			st.layers[0].wavetables[k].set("t" + std::to_string(k));
+		}
+		const auto value = Direct::encode(st, {});
+		expect(value.find("layers")->items()[0].find("wavetables")->items().size()).to_equal(std::size_t{6});
+		Direct::State back;
+		expect(Direct::decode(value, back, {}).has_value()).to_equal(true);
+		for (std::size_t k = 0; k < kMaxRowTables; ++k) {
+			expect(std::string{back.layers[0].wavetables[k].view()}).to_equal("t" + std::to_string(k));
+		}
+	});
+
+	it("saves a fourth path with the empty ones before it", _ {
+		Direct::State st = state_of(routed_sound());
+		st.layers[0].wavetables[3].set("x");
+		const auto value = Direct::encode(st, {});
+		const auto& tables = *value.find("layers")->items()[0].find("wavetables");
+		expect(tables.items().size()).to_equal(std::size_t{4});
+		expect(*deluge::serialization::text_of(&tables.items()[0])).to_equal(std::string{});
+		expect(*deluge::serialization::text_of(&tables.items()[3])).to_equal(std::string{"x"});
+	});
+
+	it("reads a two-entry array into the first two slots and leaves the rest empty", _ {
+		Direct::State st = state_of(routed_sound());
+		st.layers[0].wavetables[1].set("B");
+		const auto value = Direct::encode(st, {});
+		Direct::State back;
+		back.layers[0].wavetables[4].set("stale");
+		expect(Direct::decode(value, back, {}).has_value()).to_equal(true);
+		expect(back.layers[0].wavetables[1].view()).to_equal(std::string_view{"B"});
+		for (std::size_t k = 2; k < kMaxRowTables; ++k) {
+			expect(back.layers[0].wavetables[k].empty()).to_equal(true);
+		}
+	});
+
 	it("makes a harder note louder by its default cable: a gain of velocity², times the level at any level", _ {
 		Script s;
 		s[0] = {note_on(0, 1, 60, 0.5f)};

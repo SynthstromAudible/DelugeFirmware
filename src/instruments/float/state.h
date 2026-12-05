@@ -35,16 +35,17 @@
 /// which picks code and memory. Continuous values are params.
 namespace deluge::instruments::fp {
 
-inline constexpr std::size_t kMaxLayers = 4;     ///< Layers in one instrument.
-inline constexpr std::size_t kMaxPolyphony = 16; ///< Voices in one layer.
-inline constexpr std::size_t kMaxRowParams = 32; ///< Params one engine row may publish.
-inline constexpr std::size_t kPathLength = 64;   ///< A resource path's longest form, with its terminator.
-inline constexpr uint32_t kLayerShift = 16;      ///< A layer's params are its row's ids plus layer << kLayerShift.
-inline constexpr uint32_t kLevelParam = 0x100;   ///< A layer's level, 0 to 1 (plus layer << kLayerShift).
-inline constexpr uint32_t kPanParam = 0x101;     ///< A layer's pan, −1 to 1 (plus layer << kLayerShift).
-inline constexpr uint32_t kDepthParam = 0x102;   ///< A layer's 16 depth slots, −1 to 1 (plus slot, plus the layer's).
-inline constexpr uint32_t kMacroParam = 0x112;   ///< A layer's 4 macros, 0 to 1 (plus macro, plus the layer's).
-inline constexpr uint32_t kLfoRateParam = 0x116; ///< A layer's 4 LFO rates in Hz (plus LFO, plus the layer's).
+inline constexpr std::size_t kMaxLayers = 4;      ///< Layers in one instrument.
+inline constexpr std::size_t kMaxPolyphony = 16;  ///< Voices in one layer.
+inline constexpr std::size_t kMaxRowParams = 144; ///< Params one engine row may publish.
+inline constexpr std::size_t kMaxRowTables = 6;   ///< Tables one layer's row may read (a Wavetable FM row's six).
+inline constexpr std::size_t kPathLength = 64;    ///< A resource path's longest form, with its terminator.
+inline constexpr uint32_t kLayerShift = 16;       ///< A layer's params are its row's ids plus layer << kLayerShift.
+inline constexpr uint32_t kLevelParam = 0x100;    ///< A layer's level, 0 to 1 (plus layer << kLayerShift).
+inline constexpr uint32_t kPanParam = 0x101;      ///< A layer's pan, −1 to 1 (plus layer << kLayerShift).
+inline constexpr uint32_t kDepthParam = 0x102;    ///< A layer's 16 depth slots, −1 to 1 (plus slot, plus the layer's).
+inline constexpr uint32_t kMacroParam = 0x112;    ///< A layer's 4 macros, 0 to 1 (plus macro, plus the layer's).
+inline constexpr uint32_t kLfoRateParam = 0x116;  ///< A layer's 4 LFO rates in Hz (plus LFO, plus the layer's).
 inline constexpr uint32_t kGainParam = 0x11A;    ///< A part's gain, 0 to 1, times the layer's level (plus the layer's).
 inline constexpr uint32_t kEnvParam = 0x11B;     ///< A layer's 4 envelopes' attack, hold, decay, sustain, release (plus
                                                  ///< 5·envelope + stage, plus the layer's).
@@ -119,8 +120,8 @@ struct State {
 		std::variant<typename Rows::Sound...> engine{}; ///< Which row plays the layer, and its sound.
 		KeyRange keys{};
 		VelocityRange velocities{};
-		uint8_t polyphony = 8;            ///< Voices, 1 to kMaxPolyphony.
-		std::array<Path, 2> wavetables{}; ///< Each oscillator's table, where its row reads one.
+		uint8_t polyphony = 8;                        ///< Voices, 1 to kMaxPolyphony.
+		std::array<Path, kMaxRowTables> wavetables{}; ///< Each oscillator's table, where its row reads one.
 		/// Its mod matrix's cables, the first cable_count: velocity and ENV 1 onto the parts' gain, for a new layer.
 		std::array<synth::matrix_float::Cable, synth::matrix_float::kMaxCables> cables{kVelocityCable, kEnvelopeCable};
 		uint8_t cable_count = 2;

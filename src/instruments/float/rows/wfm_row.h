@@ -1,0 +1,121 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+#pragma once
+
+#include "instruments/float/engine_row.h"
+#include "plugin/instrument.h"
+#include "serialization/value.h"
+#include "synth/pool/blep_voice.h"
+#include "synth/pool/wfm_voice.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <string_view>
+#include <tuple>
+
+/// @file
+/// @brief The Wavetable FM engine as a float engine row: six wavetable operators and their grid (the Wavetable FM
+/// source), an SVF and an envelope amplifier (the program the instrument hands it).
+namespace deluge::instruments::fp {
+
+/// @brief An operator's params, in its block of kWfmOpParams.
+enum class WfmOpParam : uint32_t {
+	COARSE,   ///< Ratio to the note, 0.5 to 32, snapped to 0.5, 1, 2, 3 … 32.
+	FINE,     ///< Semitones on the ratio, −1 to 1.
+	FIXED_HZ, ///< A fixed operator's pitch, 1 Hz to 10 kHz.
+	DETUNE,   ///< Cents, −50 to 50 (ratio or fixed).
+	POSITION, ///< Frame position, 0 to 1.
+	OUTPUT,   ///< Output level, 0 to 1.
+	MOD,      ///< Mod amount, 0 to 1.
+	ATTACK,   ///< Envelope times in seconds, sustain a level.
+	DECAY,
+	SUSTAIN,
+	RELEASE,
+};
+inline constexpr uint32_t kWfmOpParams = static_cast<uint32_t>(WfmOpParam::RELEASE) + 1; ///< An operator's params.
+inline constexpr uint32_t kWfmPhaseDepthBase = 66;     ///< Phase depths: + 6·from + to, 0 to 1.
+inline constexpr uint32_t kWfmPositionDepthBase = 102; ///< Position depths: + 6·from + to, −1 to 1.
+inline constexpr uint32_t kWfmCutoff = 138;            ///< The SVF's cutoff, Hz, 20 to 20000.
+inline constexpr uint32_t kWfmResonance = 139;         ///< The SVF's Q, 0.5 to 40.
+inline constexpr uint32_t kWfmParamCount = 140;        ///< The row's params.
+static_assert(kWfmPhaseDepthBase == synth::fp::kWfmOps * kWfmOpParams);
+
+/// @return Operator @p op 's param @p p 's id.
+[[nodiscard]] constexpr uint32_t wfm_op_param(std::size_t op, WfmOpParam p) {
+	return (static_cast<uint32_t>(op) * kWfmOpParams) + static_cast<uint32_t>(p);
+}
+
+namespace detail {
+/// @brief The Wavetable FM controls of each lane of V from the row's @p values (by id, a lane per part) and each lane's
+/// note in @p parts, under @p shared (which operators are pitched in Hz).
+template <class V>
+[[nodiscard]] synth::fp::WfmPartControlsT<V>
+wfm_controls(const synth::fp::WfmStage::Shared& shared, std::span<const V> values,
+             std::span<const PartInput, dsp::fp::kLanesOf<V>> parts, const RowContext& context);
+} // namespace detail
+
+/// @brief The Wavetable FM engine row.
+struct WfmRow {
+	static constexpr std::string_view kName = "wfm"; ///< The engine's name in files.
+	using Sound = synth::fp::WfmSound;
+	using Chain = synth::fp::WfmVoiceChain;
+	using Shared = std::tuple<synth::fp::WfmStage::Shared, synth::fp::SvfStage::Shared, synth::fp::AmpStage::Shared>;
+	using Settings = std::tuple<synth::fp::NoSettings, synth::fp::NoSettings, synth::fp::AmpStage::SettingsT>;
+	template <class V>
+	using BlocksT =
+	    std::tuple<synth::fp::WfmStage::BlockT<V>, synth::fp::SvfStage::BlockT<V>, synth::fp::AmpStage::BlockT<V>>;
+	using Blocks = BlocksT<dsp::f32>;
+
+	/// @brief Builds the saw bands the SINE operators read (once; off the audio tier).
+	static void prepare();
+	/// @return The row's params, ids 0 to kWfmParamCount − 1.
+	[[nodiscard]] static std::span<const plugin::FloatParam> params();
+	/// @return The pool's Shared for @p sound: its topology, waves, tables and rate.
+	[[nodiscard]] static Shared shared_for(const Sound& sound, std::span<const float> values,
+	                                       const RowContext& context);
+	/// @return The pool's settings: @p amp, the amp envelope's program.
+	[[nodiscard]] static Settings settings_for(const dsp::fp::Program& amp, const RowContext& context);
+	/// @return The bank costs a pool for @p sound books.
+	[[nodiscard]] static synth::fp::CostTable costs_for(const Sound& sound);
+	/// @brief A bank's block controls, lane l from the row's @p values (by id, as V) and the note of `parts[l]`.
+	template <class V>
+	static void controls(const Shared& shared, std::span<const V> values,
+	                     std::span<const PartInput, dsp::fp::kLanesOf<V>> parts, const RowContext& context,
+	                     BlocksT<V>& blocks);
+	/// @return @p sound as the state's value: each operator's on, shape and pitch mode, and the grid's cells.
+	[[nodiscard]] static serialization::Value encode_sound(const Sound& sound);
+	/// @brief Reads @p value into @p sound, keeping what it lacks. @return false on a value it cannot read.
+	static bool decode_sound(const serialization::Value& value, Sound& sound);
+	/// @return Whether operator @p k of @p sound reads a user wavetable: one that is on and a WAVETABLE.
+	[[nodiscard]] static bool reads_table(const Sound& sound, std::size_t k) {
+		return k < sound.ops.size() && sound.ops[k].on && sound.ops[k].shape == synth::fp::WfmShape::WAVETABLE;
+	}
+	/// @brief Gives operator @p k of @p sound its table's view (a `const dsp::fp::wavetable::View*`), or none.
+	static void set_table(Sound& sound, std::size_t k, const void* view) {
+		if (k < sound.ops.size()) {
+			sound.ops[k].table = static_cast<const dsp::fp::wavetable::View*>(view);
+		}
+	}
+	/// @return Whether a change to @p id rebuilds Shared: none of the row's params is a code path.
+	[[nodiscard]] static bool shared_param(plugin::ParamId /*id*/) { return false; }
+};
+
+static_assert(float_engine_row<WfmRow>);
+
+} // namespace deluge::instruments::fp

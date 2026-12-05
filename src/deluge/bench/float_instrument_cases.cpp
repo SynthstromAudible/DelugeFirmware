@@ -20,6 +20,7 @@
 #include "effects/kinds/svf.h"
 #include "instruments/float/float_instrument.h"
 #include "instruments/float/rows/warp_row.h"
+#include "instruments/float/rows/wfm_row.h"
 #include "memory/heaps.h"
 #include "plugin/clap/clap_host.h"
 #include "plugin/clap/ext/memory.h"
@@ -95,7 +96,7 @@ constexpr clap_plugin_descriptor_t kDescriptor{.clap_version = CLAP_VERSION,
                                                .features = nullptr};
 
 template <class H>
-using WarpInstrument = ifp::FloatInstrument<H, ifp::WarpRow>;
+using WarpInstrument = ifp::FloatInstrument<H, ifp::WarpRow, ifp::WfmRow>;
 using Direct = WarpInstrument<BenchHost>;
 
 /// The float_pool_warp list's PLAIN sound: osc 1 a saw with FM phase from osc 2 and a fold, osc 2 a triangle.

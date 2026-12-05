@@ -37,9 +37,10 @@
 
 /// @file
 /// @brief The float instrument's state as a value: `{"layers": [{"engine": <row name>, <row name>: <its sound>,
-/// "keys": [lo, hi], "velocities": [lo, hi], "polyphony": n, "wavetables": [path, path], "cables": [...],
-/// "lfos": [...], "slots": [{"id": n, "kind": <CLAP id>, "state": <the effect's>}], "nextSlotId": n}], "priority": n}`
-/// (cables and LFOs as matrix.h writes them; a slot cable's target `slot<id>:<param>`).
+/// "keys": [lo, hi], "velocities": [lo, hi], "polyphony": n, "wavetables": [path, path, ...] (at least two, up to the
+/// last in use), "cables": [...], "lfos": [...], "slots": [{"id": n, "kind": <CLAP id>, "state": <the effect's>}],
+/// "nextSlotId": n}], "priority": n}` (cables and LFOs as matrix.h writes them; a slot cable's target
+/// `slot<id>:<param>`).
 namespace deluge::instruments::fp {
 
 namespace detail {
@@ -119,20 +120,29 @@ template <class... Rows>
 		auto v = serialization::Value::makeMap();
 		std::visit(
 		    [&]<class Sound>(const Sound& sound) {
-			    std::ignore = ((std::same_as<Sound, typename Rows::Sound>
-			                        ? (v.set("engine", serialization::Value::makeScalar(std::string{Rows::kName})),
-			                           v.set(std::string{Rows::kName}, Rows::encode_sound(sound)),
-			                           v.set("cables", encode_cables<Rows>(layer)), true)
-			                        : false)
-			                   || ...);
+			    // The row whose sound this is (only its branch is instantiated for this sound)
+			    (
+			        [&] {
+				        if constexpr (std::same_as<Sound, typename Rows::Sound>) {
+					        v.set("engine", serialization::Value::makeScalar(std::string{Rows::kName}));
+					        v.set(std::string{Rows::kName}, Rows::encode_sound(sound));
+					        v.set("cables", encode_cables<Rows>(layer));
+				        }
+			        }(),
+			        ...);
 		    },
 		    layer.engine);
 		v.set("keys", detail::pair_of(layer.keys.low, layer.keys.high));
 		v.set("velocities", detail::pair_of(detail::milli(layer.velocities.low), detail::milli(layer.velocities.high)));
 		v.set("polyphony", serialization::Value::makeNumber(layer.polyphony));
+		// Up to the last path in use, and never fewer than two: a warp layer saves as it always has
+		std::size_t used = 2;
+		for (std::size_t k = 0; k < layer.wavetables.size(); ++k) {
+			used = layer.wavetables[k].empty() ? used : std::max(used, k + 1);
+		}
 		auto tables = serialization::Value::makeArray();
-		for (const Path& p : layer.wavetables) {
-			tables.append(serialization::Value::makeScalar(std::string{p.view()}));
+		for (std::size_t k = 0; k < used; ++k) {
+			tables.append(serialization::Value::makeScalar(std::string{layer.wavetables[k].view()}));
 		}
 		v.set("wavetables", std::move(tables));
 		v.set("lfos", encode_lfos(layer));
@@ -183,10 +193,11 @@ template <class... Rows, class Layer>
 		layer.polyphony = static_cast<uint8_t>(std::clamp<int32_t>(*poly, 1, kMaxPolyphony));
 	}
 	if (const serialization::Value* tables = v.find("wavetables"); tables != nullptr && tables->isArray()) {
-		for (std::size_t k = 0; k < std::min<std::size_t>(2, tables->items().size()); ++k) {
-			if (const std::string* path = serialization::text_of(tables->items().data() + k)) {
-				layer.wavetables[k].set(*path);
-			}
+		// The array is the whole list: a slot past its end is empty (the encoder leaves trailing empties out)
+		for (std::size_t k = 0; k < layer.wavetables.size(); ++k) {
+			const std::string* path =
+			    k < tables->items().size() ? serialization::text_of(tables->items().data() + k) : nullptr;
+			layer.wavetables[k].set(path != nullptr ? std::string_view{*path} : std::string_view{});
 		}
 	}
 	if (const serialization::Value* lfos = v.find("lfos"); lfos != nullptr && !decode_lfos(*lfos, layer)) {
@@ -210,9 +221,7 @@ template <class... Rows, class Layer>
 		if (const serialization::Value* cables = v.find("cables"); cables != nullptr) {
 			ok = decode_cables<R>(*cables, layer);
 		}
-		mf::Program program;
-		ok = ok && compile_layer<R>(layer, program) == mf::CompileError::NONE;
-		ok = ok && compile_slots(layer, program) == mf::CompileError::NONE;
+		ok = ok && layer_compiles<R>(layer);
 	});
 	return ok;
 }

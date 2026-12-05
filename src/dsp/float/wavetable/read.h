@@ -104,6 +104,25 @@ struct Cell {
 	return {.s00 = q15x4(lo[0]), .s01 = q15x4(lo[1]), .s10 = q15x4(hi[0]), .s11 = q15x4(hi[1])};
 }
 
+/// @brief Four voices' cells at bytes @p at (each lane's whole offset: band, frame row and sample), each frame row
+/// @p row bytes apart: as load_cell, but the offsets leave NEON once, two lanes per transfer (a 64-bit half to two core
+/// registers), and the strides are the core's already (a block's values, never moved out of a NEON register).
+[[nodiscard]] [[gnu::always_inline]] inline Cell<Pack<f32, 4>> load_cell_at(const std::byte* base, U32Pack<4> at,
+                                                                            const std::array<uint32_t, 4>& row) {
+	using H = ArgonHalf<int16_t>;
+	const auto halves = std::bit_cast<std::array<uint64_t, 2>>(at.v);
+	const std::array<uint32_t, 4> off{static_cast<uint32_t>(halves[0]), static_cast<uint32_t>(halves[0] >> 32U),
+	                                  static_cast<uint32_t>(halves[1]), static_cast<uint32_t>(halves[1] >> 32U)};
+	std::array<H, 2> lo{H{int16_t{0}}, H{int16_t{0}}};
+	std::array<H, 2> hi{H{int16_t{0}}, H{int16_t{0}}};
+	[&]<std::size_t... I>(std::index_sequence<I...>) __attribute__((always_inline)) {
+		((lo = H::template LoadToLaneInterleaved<I, 2>(lo, reinterpret_cast<const int16_t*>(base + off[I])),
+		  hi = H::template LoadToLaneInterleaved<I, 2>(hi, reinterpret_cast<const int16_t*>(base + off[I] + row[I]))),
+		 ...);
+	}(std::make_index_sequence<4>{});
+	return {.s00 = q15x4(lo[0]), .s01 = q15x4(lo[1]), .s10 = q15x4(hi[0]), .s11 = q15x4(hi[1])};
+}
+
 /// @brief A pack of other than four voices' cells: each lane's four scalar loads (no lane-load form is tuned for them).
 template <std::size_t N>
 requires(N != 4)
@@ -155,6 +174,19 @@ template <class V>
 	const V a = mul_add(c.s00, tx, c.s01 - c.s00);
 	const V b = mul_add(c.s10, tx, c.s11 - c.s10);
 	return mul_add(a, frame.ty, b - a);
+}
+
+/// @brief Four voices' bilinear reads from their cells at bytes @p at (band + frame row + 2 · sample index, formed in
+/// NEON by the caller), frame rows @p row bytes apart (held on the core), at phase fraction @p tx and frame fraction
+/// @p ty: read_cell's arithmetic in read_cell's order, unscaled (Q15 as f32).
+[[nodiscard]] [[gnu::always_inline]] inline Pack<f32, 4> read_cell_at(const std::byte* base, U32Pack<4> at,
+                                                                      const std::array<uint32_t, 4>& row,
+                                                                      Pack<f32, 4> tx, Pack<f32, 4> ty) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+	const detail::Cell<Pack<f32, 4>> c = detail::load_cell_at(base, at, row);
+	const Pack<f32, 4> a = mul_add(c.s00, tx, c.s01 - c.s00);
+	const Pack<f32, 4> b = mul_add(c.s10, tx, c.s11 - c.s10);
+	return mul_add(a, ty, b - a);
 }
 
 /// @brief The bilinear read at phase @p x and frame position @p y in [0, 1] of the band at @p band_byte_offset bytes

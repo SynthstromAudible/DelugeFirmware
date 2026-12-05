@@ -68,7 +68,9 @@ void evaluate_lanes(const Program& program, ModScope scope, const SourcesT<V>& s
 		const uint8_t t = pass.target[c];
 		depth[t] = clamp_lanes(depth[t] + (V{depths[pass.slot[c]]} * shaped(c)), -1.f, 1.f);
 	}
-	std::array<V, kMaxDestinations> m{};
+	// Written for the cabled destinations before any read: no value-initialisation
+	// NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init): the loop below writes what is read
+	std::array<V, kMaxDestinations> m;
 	for (std::size_t k = 0; k < pass.num_cabled; ++k) {
 		const uint8_t d = pass.cabled[k];
 		m[d] = V{program.dests[d].space.to_mod(bases[d])}; // a base is every lane's

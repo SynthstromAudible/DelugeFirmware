@@ -195,6 +195,14 @@ cold. The list also times `fp::Ladder` in both flavours as a processor over the 
 which every lane's `fp::Drift` reconfigures its whole chain at the start of each block, inside the timed region. The
 figures are in `docs/dev/a9_dsp_performance.md`.
 
+The `wfm` list times the Wavetable FM stage (`synth::fp::WfmStage::render_block`) for six recipes: `additive` (six
+operators heard, no cells, 1×), `stack` (a chain into operator 6), `fb2` (a two-operator loop and a chain of four),
+`fb_all` (all six in a loop), `posfb` (position feedback on two wavetable operators) and `posmod` (four sines moving
+two wavetable carriers' positions); each under the split schedule at 1, 2 and 4 parts (`_split_N`) and under the
+single loop at 4 (`_single_4`), beside the calibration loop and the two `delay_feedback_chain` controls. The wavetable
+operators read a 64-frame table whose samples are a hash (no table builder linked). `--define DELUGE_WFM_CHUNK=<n>`
+builds the stage with another chunk length (`WfmStage::kChunk`). Cycles are per voice-sample.
+
 The `float_warp` list times one warped oscillator (`fp::warp::Osc`) over four voices against today's table saw: with no
 slots at 1x and at 2x with its half-band decimator, each of seven warp modes and two slots stacked at 2x, phase
 modulation on one voice, SUPER (seven copies at 1×, a pulse, three copies, one voice, and beside PM and fold at

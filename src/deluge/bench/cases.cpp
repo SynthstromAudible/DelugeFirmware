@@ -1215,6 +1215,57 @@ std::span<const Case> float_warp_list() {
 	return float_warp.cases();
 }
 
+/// @brief The Wavetable FM list: the stage's probe recipes at 1 and 4 parts, and the pool's cost recipes.
+std::span<const Case> wfm_list() {
+	static const auto wfm = [] {
+		CaseArray<30> list;
+		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
+		DELUGE_BENCH_CASE(list, wfm_additive_split_1,
+		                  WfmCase<1>{{.recipe = WfmRecipe::ADDITIVE, .schedule = synth::fp::Schedule::SPLIT}});
+		DELUGE_BENCH_CASE(list, wfm_additive_split_4,
+		                  WfmCase<4>{{.recipe = WfmRecipe::ADDITIVE, .schedule = synth::fp::Schedule::SPLIT}});
+		DELUGE_BENCH_CASE(list, wfm_stack_split_1,
+		                  WfmCase<1>{{.recipe = WfmRecipe::STACK, .schedule = synth::fp::Schedule::SPLIT}});
+		DELUGE_BENCH_CASE(list, wfm_stack_split_4,
+		                  WfmCase<4>{{.recipe = WfmRecipe::STACK, .schedule = synth::fp::Schedule::SPLIT}});
+		DELUGE_BENCH_CASE(list, wfm_fb2_split_1,
+		                  WfmCase<1>{{.recipe = WfmRecipe::FB2, .schedule = synth::fp::Schedule::SPLIT}});
+		DELUGE_BENCH_CASE(list, wfm_fb2_split_4,
+		                  WfmCase<4>{{.recipe = WfmRecipe::FB2, .schedule = synth::fp::Schedule::SPLIT}});
+		DELUGE_BENCH_CASE(list, wfm_fb_all_split_1,
+		                  WfmCase<1>{{.recipe = WfmRecipe::FB_ALL, .schedule = synth::fp::Schedule::SPLIT}});
+		DELUGE_BENCH_CASE(list, wfm_fb_all_split_4,
+		                  WfmCase<4>{{.recipe = WfmRecipe::FB_ALL, .schedule = synth::fp::Schedule::SPLIT}});
+		DELUGE_BENCH_CASE(list, wfm_posfb_split_1,
+		                  WfmCase<1>{{.recipe = WfmRecipe::POSFB, .schedule = synth::fp::Schedule::SPLIT}});
+		DELUGE_BENCH_CASE(list, wfm_posfb_split_4,
+		                  WfmCase<4>{{.recipe = WfmRecipe::POSFB, .schedule = synth::fp::Schedule::SPLIT}});
+		DELUGE_BENCH_CASE(list, wfm_posmod_split_1,
+		                  WfmCase<1>{{.recipe = WfmRecipe::POSMOD, .schedule = synth::fp::Schedule::SPLIT}});
+		DELUGE_BENCH_CASE(list, wfm_posmod_split_4,
+		                  WfmCase<4>{{.recipe = WfmRecipe::POSMOD, .schedule = synth::fp::Schedule::SPLIT}});
+		DELUGE_BENCH_CASE(list, fp_pool_wfm_base_1, WfmPoolCase<1, WfmPoolRecipe::BASE>{});
+		DELUGE_BENCH_CASE(list, fp_pool_wfm_base_2, WfmPoolCase<2, WfmPoolRecipe::BASE>{});
+		DELUGE_BENCH_CASE(list, fp_pool_wfm_base_4, WfmPoolCase<4, WfmPoolRecipe::BASE>{});
+		DELUGE_BENCH_CASE(list, fp_pool_wfm_held2_1, WfmPoolCase<1, WfmPoolRecipe::HELD2>{});
+		DELUGE_BENCH_CASE(list, fp_pool_wfm_held2_2, WfmPoolCase<2, WfmPoolRecipe::HELD2>{});
+		DELUGE_BENCH_CASE(list, fp_pool_wfm_held2_4, WfmPoolCase<4, WfmPoolRecipe::HELD2>{});
+		DELUGE_BENCH_CASE(list, fp_pool_wfm_fm2_1, WfmPoolCase<1, WfmPoolRecipe::FM2>{});
+		DELUGE_BENCH_CASE(list, fp_pool_wfm_fm2_2, WfmPoolCase<2, WfmPoolRecipe::FM2>{});
+		DELUGE_BENCH_CASE(list, fp_pool_wfm_fm2_4, WfmPoolCase<4, WfmPoolRecipe::FM2>{});
+		DELUGE_BENCH_CASE(list, fp_pool_wfm_fm3_1, WfmPoolCase<1, WfmPoolRecipe::FM3>{});
+		DELUGE_BENCH_CASE(list, fp_pool_wfm_fm3_2, WfmPoolCase<2, WfmPoolRecipe::FM3>{});
+		DELUGE_BENCH_CASE(list, fp_pool_wfm_fm3_4, WfmPoolCase<4, WfmPoolRecipe::FM3>{});
+		DELUGE_BENCH_CASE(list, fp_pool_wfm_moving3_1, WfmPoolCase<1, WfmPoolRecipe::MOVING3>{});
+		DELUGE_BENCH_CASE(list, fp_pool_wfm_moving3_2, WfmPoolCase<2, WfmPoolRecipe::MOVING3>{});
+		DELUGE_BENCH_CASE(list, fp_pool_wfm_moving3_4, WfmPoolCase<4, WfmPoolRecipe::MOVING3>{});
+		DELUGE_BENCH_CASE(list, delay_feedback_chain_analog, DelayFeedbackChainAnalogCase{});
+		DELUGE_BENCH_CASE(list, delay_feedback_chain_digital, DelayFeedbackChainDigitalCase{});
+		return list;
+	}();
+	return wfm.cases();
+}
+
 /// @brief The float wavetable list: the read the layout probe chose.
 std::span<const Case> float_wavetable_list() {
 	static const auto float_wavetable = [] {
@@ -1523,6 +1574,9 @@ std::span<const Case> list_cases() {
 	else if constexpr (L == CaseList::FM) {
 		return fm_list();
 	}
+	else if constexpr (L == CaseList::WFM) {
+		return wfm_list();
+	}
 	else if constexpr (L == CaseList::GRANULAR) {
 		return granular_list();
 	}
@@ -1614,6 +1668,8 @@ std::span<const Case> cases(CaseList list) {
 		return list_cases<CaseList::LAYERED_DRUM>();
 	case CaseList::ANALOG_DRUM:
 		return list_cases<CaseList::ANALOG_DRUM>();
+	case CaseList::WFM:
+		return list_cases<CaseList::WFM>();
 	case CaseList::KERNELS:
 		break;
 	}

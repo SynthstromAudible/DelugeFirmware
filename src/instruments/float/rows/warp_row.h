@@ -96,11 +96,17 @@ struct WarpRow {
 	static bool decode_sound(const serialization::Value& value, Sound& sound);
 	/// @return Whether oscillator @p k of @p sound reads a user wavetable.
 	[[nodiscard]] static bool reads_table(const Sound& sound, std::size_t k) {
+		if (k >= sound.osc.size()) {
+			return false; // the layer asks for every table slot; the warp row has two oscillators
+		}
 		const auto shape = sound.osc[k].shape;
 		return shape == dsp::fp::warp::Shape::WAVETABLE || shape == dsp::fp::warp::Shape::WAVETABLE_2D;
 	}
 	/// @brief Gives oscillator @p k of @p sound its table's view (a `const dsp::fp::wavetable::View*`), or none.
 	static void set_table(Sound& sound, std::size_t k, const void* view) {
+		if (k >= sound.osc.size()) {
+			return;
+		}
 		sound.osc[k].table = static_cast<const dsp::fp::wavetable::View*>(view);
 	}
 	/// @return Whether a change to @p id rebuilds Shared: none of the row's params is a code path.
