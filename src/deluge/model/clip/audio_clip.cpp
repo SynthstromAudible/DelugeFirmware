@@ -23,6 +23,7 @@
 #include "model/channel/recording_changes.h"
 #include "model/fx/chain_codec.h"
 #include "model/fx/chain_params.h"
+#include "model/project_bridge/param_build.h"
 #include "model/project_bridge/param_selection.h"
 #include "model/project_bridge/param_tree.h"
 #include "model/sample/clip_increment.h"
@@ -1043,15 +1044,14 @@ void AudioClip::detachAudioClipFromOutput(Song* song, bool shouldRetainLinksToOu
 	// Normal case, where we're leaving ParamManager behind with old Output
 	if (!shouldTakeParamManagerWith) {
 doNormal:
-		song->live.param_backup.backUp(*output, this, &paramManager);
+		deluge::bridge::park_params(*song, output, *this, paramManager); // its lanes stay in the model, by the clip
 	}
 
 	// Or, special case where we're keeping the ParamManager
 	else {
 
 		// If our ParamManager was the only one that the old Output had, we have to clone it
-		if (!song->live.param_backup.getPreferablyWithClip(*output, this)
-		    && !song->getClipWithOutput(output, false, this)) {
+		if (output->clipless_params() == nullptr && !song->getClipWithOutput(output, false, this)) {
 
 			ParamManagerForTimeline newParamManager;
 			Error error = newParamManager.cloneParamCollectionsFrom(&paramManager, true);
@@ -1059,7 +1059,7 @@ doNormal:
 				goto doNormal; // If out of RAM, leave ParamManager behind
 			}
 
-			song->live.param_backup.backUp(*output, nullptr, &newParamManager);
+			output->clipless_slot().receive(newParamManager); // the old track's clipless set, its own copy
 			// Obscure bug fixed, Oct 2022. Previously, we filed it away under not just the AudioOutput, but also
 			// this Clip. Perhaps that's still theoretically what we'd like to do? But, it caused an E170 because when
 			// we do a song swap and call Song::deleteSoundsWhichWontSound(), that calls

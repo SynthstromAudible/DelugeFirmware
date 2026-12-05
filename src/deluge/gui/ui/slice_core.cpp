@@ -27,6 +27,7 @@
 #include "model/edits/setting_edit.h"
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
+#include "model/project_bridge/param_build.h"
 #include "model/sample/sample.h"
 #include "model/song/song.h"
 #include "model/voice/voice_part.h"
@@ -445,7 +446,7 @@ Error SliceCore::do_slice(int32_t sliceCount) {
 			}
 
 			// I moved this here, from being earlier/above. Is this fine?
-			currentSong->live.param_backup.backUp(newDrum, getCurrentClip(), &paramManager, true);
+			deluge::bridge::park_params(*currentSong, newDrum, *getCurrentClip(), paramManager); // for setDrum
 		}
 
 		// Make NoteRows for all these new Drums

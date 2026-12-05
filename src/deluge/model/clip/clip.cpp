@@ -33,6 +33,7 @@
 #include "model/edits/clip_address_for.h"
 #include "model/output.h"
 #include "model/project_bridge/midi_command.h"
+#include "model/project_bridge/param_build.h"
 #include "model/project_bridge/param_selection.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
@@ -618,7 +619,7 @@ Error Clip::undoDetachmentFromOutput(ModelStackWithTimelineCounter* modelStack) 
 
 	const deluge::model::LaneOwner owner = deluge::model::owner_of(*output);
 
-	bool success = modelStack->song->live.param_backup.getPreferablyWithClip(*output, this, &paramManager);
+	bool success = deluge::bridge::take_parked(*modelStack->song, output, *this, paramManager);
 
 	if (!success) {
 		if (ALPHA_OR_BETA_VERSION) {
@@ -922,6 +923,14 @@ yesMakeItActive:
 	}
 }
 
+namespace {
+/// Whether the model holds lanes for @p clip on @p output: what main's exact backup was.
+bool holdsOwnLanes(Song& song, Output& output, Clip& clip) {
+	const std::optional<deluge::bridge::ParamOwnerKey> key = deluge::bridge::tree_key_for(&output, &clip);
+	return key && deluge::bridge::find_tree_slot(song.project, *key) != nullptr;
+}
+} // namespace
+
 // Obviously don't call this for MIDI clips!
 Error Clip::solicitParamManager(Song* song, ParamManager* newParamManager, Clip* favourClipForCloningParamManager) {
 
@@ -932,7 +941,9 @@ Error Clip::solicitParamManager(Song* song, ParamManager* newParamManager, Clip*
 	}
 
 	if (newParamManager) {
-		paramManager.stealParamCollectionsFrom(newParamManager, true);
+		// A manager made for this clip (a default, a preset's): it becomes the clip's, and its lanes the model's
+		paramManager.receive(*newParamManager);
+		deluge::bridge::bind_clip_to_tree(song->project, *this);
 	}
 
 	if (!paramManager.containsAnyMainParamCollections()) {
@@ -944,7 +955,8 @@ Error Clip::solicitParamManager(Song* song, ParamManager* newParamManager, Clip*
 
 			// Let's first just see if there already was a *perfect* backed-up one for this *exact* Clip, that we could
 			// just have. If so, great, we're done.
-			if (song->live.param_backup.getForExactClip(*output, this, &paramManager)) {
+			if (holdsOwnLanes(*song, *output, *this)
+			    && deluge::bridge::take_parked(*song, output, *this, paramManager)) {
 trimFoundParamManager:
 				alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 				ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
@@ -963,7 +975,7 @@ trimFoundParamManager:
 		// If there wasn't one...
 		if (!paramManager.containsAnyMainParamCollections()) {
 
-			bool success = song->live.param_backup.getPreferablyWithClip(*output, this, &paramManager);
+			bool success = deluge::bridge::take_parked(*song, output, *this, paramManager);
 
 			if (success) {
 				goto trimFoundParamManager;

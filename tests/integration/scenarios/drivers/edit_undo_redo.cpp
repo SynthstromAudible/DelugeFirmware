@@ -262,6 +262,12 @@ void check_topology(const char* when) {
 		return;
 	}
 	check_all_bound(when);
+	if (ParamManager::steals != 0) {
+		std::fprintf(io.err, "STEAL FAIL after %s: %u param collections moved between managers\n", when,
+		             ParamManager::steals);
+		failures++;
+		ParamManager::steals = 0;
+	}
 	if (const std::string what = deluge::harness::topology_incoherence(*currentSong); !what.empty()) {
 		std::fprintf(io.err, "TOPOLOGY FAIL after %s: %s\n", when, what.c_str());
 		failures++;
@@ -6382,6 +6388,20 @@ void explain_difference(const ManagerPicture& a, const ManagerPicture& b, const 
 	if (a.cables != b.cables) {
 		std::fprintf(io.err, "  DIFF %s cables %zu/%zu\n", where, a.cables.size(), b.cables.size());
 	}
+	for (std::size_t i = 0; i < std::min(a.lanes.cable_depths.size(), b.lanes.cable_depths.size()); i++) {
+		if (a.lanes.cable_depths[i].depth != b.lanes.cable_depths[i].depth
+		    || !same_lane(a.lanes.cable_depths[i].amount, b.lanes.cable_depths[i].amount)) {
+			std::fprintf(io.err, "  DIFF %s depth %zu id %u/%u\n", where, i, a.lanes.cable_depths[i].depth.value,
+			             b.lanes.cable_depths[i].depth.value);
+		}
+	}
+	for (std::size_t i = 0; i < std::min(a.ccs.size(), b.ccs.size()); i++) {
+		if (a.ccs[i].cc != b.ccs[i].cc || !same_lane(a.ccs[i].param, b.ccs[i].param)) {
+			std::fprintf(io.err, "  DIFF %s cc %zu (%u/%u) base %d/%d nodes %zu/%zu\n", where, i, a.ccs[i].cc,
+			             b.ccs[i].cc, a.ccs[i].param.current_value, b.ccs[i].param.current_value,
+			             a.ccs[i].param.nodes.size(), b.ccs[i].param.nodes.size());
+		}
+	}
 	if (a.ccs.size() != b.ccs.size()) {
 		std::fprintf(io.err, "  DIFF %s ccs %zu/%zu\n", where, a.ccs.size(), b.ccs.size());
 	}
@@ -6711,6 +6731,13 @@ bool plays_bases(ParamManager& manager) {
 	return true;
 }
 
+/// @p manager's picture without its expression set, which stays with a clip and is never built from the model.
+ManagerPicture mains_picture(ParamManager& manager, bool midi) {
+	ManagerPicture picture = picture_of(manager, midi);
+	picture.lanes.expression.reset();
+	return picture;
+}
+
 /// Every listed clip's manager and drum row's, built afresh from the model at its key, equals the live one: the same
 /// lanes, cables and CCs; every param playing its base; bound to the tree. Out of memory, the build fails whole.
 void buildFromModelTarget(Song* song) {
@@ -6722,8 +6749,12 @@ void buildFromModelTarget(Song* song) {
 		}
 		ParamManagerForTimeline fresh;
 		check(deluge::bridge::build_from_model(song->project, owner, *key, fresh), "build-from-model: builds");
-		check(same_picture(picture_of(fresh, midi), picture_of(live, midi)),
-		      "build-from-model: the live manager's values");
+		const ManagerPicture built_picture = mains_picture(fresh, midi);
+		const ManagerPicture live_picture = mains_picture(live, midi);
+		check(same_picture(built_picture, live_picture), "build-from-model: the live manager's values");
+		if (!same_picture(built_picture, live_picture)) {
+			explain_difference(live_picture, built_picture, "build-from-model");
+		}
 		check(plays_bases(fresh), "build-from-model: every param plays its base");
 		check(deluge::bridge::bound_to_tree(fresh), "build-from-model: bound to the tree");
 		built++;
@@ -6755,7 +6786,7 @@ void buildFromModelTarget(Song* song) {
 		check(
 		    deluge::bridge::build_from_model(song->project, clip->output, deluge::bridge::ParamOwnerKey{spare}, copied),
 		    "copy-lanes: builds at the copy");
-		check(same_picture(picture_of(copied, false), picture_of(clip->paramManager, false)),
+		check(same_picture(mains_picture(copied, false), mains_picture(clip->paramManager, false)),
 		      "copy-lanes: the copy's manager has the source's values");
 		copied.destructAndForgetParamCollections();
 		song->project.backed_params.remove(spare.owner, spare.clip_id);
@@ -6814,6 +6845,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	playbackHandler.recording = RecordingMode::OFF;
 
 	std::fprintf(io.out, "# edit_undo_redo: %s\n", argv[1]);
+	ParamManager::steals = 0; // the gestures are checked, not the load
 
 	// The load mints instance ids in output order, then by position, as every load of the song does
 	{

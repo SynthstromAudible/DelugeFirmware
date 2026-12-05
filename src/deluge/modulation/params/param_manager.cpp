@@ -183,6 +183,21 @@ void ParamManager::stealParamCollectionsFrom(ParamManager* other, bool stealExpr
 	if (!other) {
 		FREEZE_WITH_ERROR("E413");
 	}
+	if (other->containsAnyParamCollectionsIncludingExpression()) {
+		steals++;
+	}
+	takeFrom(other, stealExpressionParams);
+}
+
+void ParamManager::receive(ParamManager& made) {
+	takeFrom(&made, true);
+}
+
+void ParamManager::receiveMains(ParamManager& made) {
+	takeFrom(&made, false);
+}
+
+void ParamManager::takeFrom(ParamManager* other, bool stealExpressionParams) {
 	// don't steal from ourselves
 	if (other == this) {
 		return;

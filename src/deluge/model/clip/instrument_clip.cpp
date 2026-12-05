@@ -45,6 +45,7 @@
 #include "model/project_bridge/arp_bridge.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/mapping_bridge.h"
+#include "model/project_bridge/param_build.h"
 #include "model/project_bridge/param_selection.h"
 #include "model/project_bridge/param_tree.h"
 #include "model/project_bridge/row_stack.h"
@@ -1826,14 +1827,14 @@ Error InstrumentClip::setNonAudioInstrument(Instrument* newInstrument, Song* son
 	// of getting bend ranges from other Clips with same Instrument? Though it's an obscure requirement that's probably
 	// hardly needed.
 	if (newParamManager) {
-		paramManager.stealParamCollectionsFrom(newParamManager, true);
+		paramManager.receive(*newParamManager); // made for this clip: it is the clip's
 	}
 
 	if (newInstrument->type == OutputType::MIDI_OUT) {
 		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithModControllable* modelStack =
 		    setupModelStackWithModControllable(modelStackMemory, song, this, deluge::model::owner_of(*newInstrument));
-		restoreBackedUpParamManagerMIDI(modelStack);
+		restoreBackedUpParamManagerMIDI(modelStack, newInstrument);
 		if (!paramManager.containsAnyMainParamCollections()) {
 			Error error = paramManager.setupMIDI();
 			if (error != Error::NONE) {
@@ -2425,10 +2426,7 @@ void InstrumentClip::unassignAllNoteRowsFromDrums(ModelStackWithTimelineCounter*
 			// If we're retaining links to Sounds, like if we're undo-ably "deleting" a Clip, just backup (and remove
 			// link to) the paramManager
 			if (shouldRetainLinksToSounds) {
-				if (thisNoteRow->paramManager.containsAnyMainParamCollections()) {
-					modelStack->song->live.param_backup.backUp(*thisNoteRow->drum, this, &thisNoteRow->paramManager,
-					                                           shouldBackUpExpressionParamsToo);
-				}
+				deluge::bridge::park_params(*modelStack->song, thisNoteRow->drum, *this, thisNoteRow->paramManager);
 			}
 
 			// Or, the more normal thing...
@@ -2452,8 +2450,7 @@ Error InstrumentClip::undoUnassignmentOfAllNoteRowsFromDrums(ModelStackWithTimel
 		NoteRow* noteRow = &noteRows[i];
 		if (noteRow->drum && noteRow->drum->type == DrumType::SOUND) {
 
-			bool success =
-			    modelStack->song->live.param_backup.getPreferablyWithClip(*noteRow->drum, this, &noteRow->paramManager);
+			bool success = deluge::bridge::take_parked(*modelStack->song, noteRow->drum, *this, noteRow->paramManager);
 
 			if (!success) {
 				if (ALPHA_OR_BETA_VERSION) {
@@ -2473,19 +2470,19 @@ Error InstrumentClip::undoUnassignmentOfAllNoteRowsFromDrums(ModelStackWithTimel
 // Do *not* use this function to set it to NULL if you don't want to completely delete the old one
 // I should make this "steal".
 void InstrumentClip::setBackedUpParamManagerMIDI(ParamManagerForTimeline* newOne) {
-	if (backedUpParamManagerMIDI.containsAnyMainParamCollections()) {
-		// Delete the old one
-		backedUpParamManagerMIDI.destructAndForgetParamCollections();
-	}
-	backedUpParamManagerMIDI.stealParamCollectionsFrom(newOne);
+	deluge::bridge::park_params(*currentSong, output, *this, *newOne); // the CC lanes stay in the model, by the clip
+	midi_lanes_parked_ = true;
 }
 
-void InstrumentClip::restoreBackedUpParamManagerMIDI(ModelStackWithModControllable* modelStack) {
-	if (!backedUpParamManagerMIDI.containsAnyMainParamCollections()) {
+void InstrumentClip::restoreBackedUpParamManagerMIDI(ModelStackWithModControllable* modelStack, Output* midiOutput) {
+	if (!midi_lanes_parked_) {
 		return;
 	}
-
-	paramManager.stealParamCollectionsFrom(&backedUpParamManagerMIDI);
+	midi_lanes_parked_ = false;
+	const deluge::bridge::ParamOwnerKey key{deluge::project::ClipId{id()}}; // a MIDI clip's lanes are its own
+	if (!deluge::bridge::build_from_model(modelStack->song->project, midiOutput, key, paramManager)) {
+		return;
+	}
 
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithThreeMainThings* modelStackWithThreeMainThings = modelStack->addParamManager(&paramManager);
@@ -2529,7 +2526,7 @@ void InstrumentClip::detachFromOutput(ModelStackWithTimelineCounter* modelStack,
 			                             shouldGrabMidiCommands, shouldBackUpExpressionParamsToo);
 		}
 
-		modelStack->song->live.param_backup.backUp(*output, this, &paramManager, shouldBackUpExpressionParamsToo);
+		deluge::bridge::park_params(*modelStack->song, output, *this, paramManager);
 	}
 
 	if (!shouldRetainLinksToOutput) {
@@ -2547,7 +2544,7 @@ Error InstrumentClip::undoDetachmentFromOutput(ModelStackWithTimelineCounter* mo
 
 		ModelStackWithModControllable* modelStackWithModControllable =
 		    modelStack->addModControllableButNoNoteRow(deluge::model::owner_of(*output));
-		restoreBackedUpParamManagerMIDI(modelStackWithModControllable);
+		restoreBackedUpParamManagerMIDI(modelStackWithModControllable, output);
 
 		if (!paramManager.containsAnyMainParamCollections()) {
 			if (ALPHA_OR_BETA_VERSION) {

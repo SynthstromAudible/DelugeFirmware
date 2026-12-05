@@ -22,7 +22,9 @@
 
 #include "model/project_bridge/param_tree.h"
 
+class Clip;
 class ParamManagerForTimeline;
+class Song;
 
 namespace deluge::bridge {
 
@@ -37,6 +39,26 @@ namespace deluge::bridge {
 /// @return False on allocation failure, with @p into left holding nothing.  [interaction]
 [[nodiscard]] bool build_from_model(project::Song& project, const ParamOwner& owner, const ParamOwnerKey& key,
                                     ParamManagerForTimeline& into);
+
+/// @brief @p manager leaves @p owner for @p clip: its lanes stay in the model at their key, and its main collections
+/// go (its expression set stays with the clip). An owner without a key yet parks it in the song's backup instead.
+/// [interaction]
+void park_params(::Song& song, const ParamOwner& owner, Clip& clip, ParamManagerForTimeline& manager);
+
+/// @brief @p into (holding at most an expression set) takes the params @p clip parks on @p owner, in main's order: its
+/// own parked lanes; else the owner's clipless set, moved in; else the first parked lanes of another of the owner's
+/// clips, moved to this clip's key. Built from the model, bound to the clip's key; not trimmed.
+/// @return False when there is nothing to take.  [interaction]
+[[nodiscard]] bool take_parked(::Song& song, const ParamOwner& owner, Clip& clip, ParamManagerForTimeline& into);
+
+/// @brief A clip is gone for good (@p clip, about to be destroyed): each owner's lanes for it become the owner's
+/// clipless lanes, replacing any (an audio clip's, its track's), and each such owner's clipless set is rebuilt from
+/// them. Expression is not taken.  [interaction]
+void clip_destroyed(::Song& song, Clip& clip);
+
+/// @brief Whether @p owner has params somewhere a clip can take them: its clipless set, the song's backup (an owner not
+/// adopted yet), or lanes the model parks for it.  [interaction]
+[[nodiscard]] bool has_params(::Song& song, const ParamOwner& owner);
 
 /// @brief Copy the lanes at @p from (cables and CCs included) to @p to, replacing any there.  [interaction]
 void copy_lanes(project::Song& project, const ParamOwnerKey& from, const ParamOwnerKey& to);

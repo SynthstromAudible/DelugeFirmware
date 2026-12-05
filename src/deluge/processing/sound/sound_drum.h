@@ -36,6 +36,9 @@ public:
 	}
 	/// @brief The slot clipless_params() reads, empty or not: where a clipless set is put and taken from.
 	[[nodiscard]] ParamManagerForTimeline& clipless_slot() { return clipless_params_; }
+	/// Whether the clipless slot holds a view of a clip's parked lanes (main's first backup, played but not taken), not
+	/// the owner's clipless set: an attaching clip discards it and takes the parked lanes.
+	bool clipless_is_view_ = false;
 
 	bool nameIsDiscardable = false;
 

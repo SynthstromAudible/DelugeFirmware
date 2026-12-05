@@ -45,7 +45,7 @@ ParamManager* takeOrGive(ParamManager& from, ParamManager* stealInto) {
 	if (stealInto == nullptr) {
 		return &from;
 	}
-	stealInto->stealParamCollectionsFrom(&from, true); // expression params too, if they're here (slightly rare)
+	stealInto->receive(from); // expression params too, if they're here (slightly rare)
 	return stealInto;
 }
 
@@ -197,7 +197,12 @@ void ParamBackup::backUp(BackupOwner owner, const ::Clip* clip, ParamManagerForT
 		}
 		// One that already existed has its contents destroyed and replaced.
 		slot->destructAndForgetParamCollections();
-		slot->stealParamCollectionsFrom(paramManager, shouldStealExpressionParamsToo);
+		if (shouldStealExpressionParamsToo) {
+			slot->receive(*paramManager); // held for an owner not adopted yet, or its clipless set
+		}
+		else {
+			slot->receiveMains(*paramManager);
+		}
 	} catch (deluge::exception&) {
 		// If RAM error, destroy paramManager
 		paramManager->destructAndForgetParamCollections();
@@ -221,7 +226,7 @@ void ParamBackup::clip_gone(::Song& song, uint32_t clipId) {
 	const auto make_clipless = [](ParamManagerForTimeline* clipless, ParamManager& from) {
 		if (clipless != nullptr) {
 			clipless->destructAndForgetParamCollections();
-			clipless->stealParamCollectionsFrom(&from);
+			clipless->receiveMains(from);
 		}
 	};
 	for (auto it = map.begin(); it != map.end();) {
@@ -264,7 +269,7 @@ void ParamBackup::adopt(BackupOwner owner) {
 		}
 		ParamManager& slot = map[project::BackedParamKey{*id, it->clip_id}];
 		slot.destructAndForgetParamCollections();
-		slot.stealParamCollectionsFrom(&it->params, true);
+		slot.receive(it->params);
 		it = pending.erase(it);
 	}
 }

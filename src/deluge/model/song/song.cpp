@@ -65,6 +65,7 @@
 #include "model/project_bridge/chain_bridge.h"
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/mapping_bridge.h"
+#include "model/project_bridge/param_build.h"
 #include "model/project_bridge/param_reads.h"
 #include "model/project_bridge/param_selection.h"
 #include "model/project_bridge/slot_bridge.h"
@@ -4172,7 +4173,7 @@ void Song::setupPatchingForAllParamManagers() {
 
 void Song::deleteBackedUpParamManagersForClip(Clip* clip) {
 	AudioEngine::logAction("Song::deleteBackedUpParamManagersForClip");
-	live.param_backup.clip_gone(*this, clip->id()); // each owner's backup for it becomes the owner's clipless set
+	deluge::bridge::clip_destroyed(*this, *clip); // each owner's lanes for it become the owner's clipless lanes
 }
 
 // TODO: should we also check whether any arranger clips active and playing in session mode? For next function
@@ -4655,7 +4656,7 @@ void Song::ensureAllInstrumentsHaveAClipOrBackedUpParamManager(char const* error
 		if (getClipWithOutput(thisOutput)) {}
 
 		else {
-			if (!live.param_backup.getPreferablyWithClip(*thisOutput, nullptr)) {
+			if (!deluge::bridge::has_params(*this, thisOutput)) {
 				FREEZE_WITH_ERROR(errorMessageNormal);
 			}
 		}
@@ -4675,7 +4676,7 @@ void Song::ensureAllInstrumentsHaveAClipOrBackedUpParamManager(char const* error
 		}
 
 		else {
-			if (!live.param_backup.getPreferablyWithClip(*thisInstrument, nullptr)) {
+			if (!deluge::bridge::has_params(*this, static_cast<Output*>(thisInstrument))) {
 				FREEZE_WITH_ERROR(errorMessageHibernating);
 			}
 		}

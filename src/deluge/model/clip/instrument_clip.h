@@ -132,7 +132,7 @@ public:
 	                                                            Sound* sound);
 	bool deleteSoundsWhichWontSound(Song* song) override;
 	void setBackedUpParamManagerMIDI(ParamManagerForTimeline* newOne);
-	void restoreBackedUpParamManagerMIDI(ModelStackWithModControllable* modelStack);
+	void restoreBackedUpParamManagerMIDI(ModelStackWithModControllable* modelStack, Output* midiOutput);
 	int32_t getNoteRowId(NoteRow* noteRow, int32_t noteRowIndex);
 	/// @brief The id of the row the ModelStack names by @p stack_id (a kit's row index, a synth's y), for a record that
 	///        must find its row again after the rows move.
@@ -158,6 +158,8 @@ public:
 	ArpeggiatorSettings arpSettings;
 
 	ParamManagerForTimeline backedUpParamManagerMIDI;
+	/// Whether this clip's CC lanes are parked in the model (it left a MIDI track), for its return to one to take them.
+	bool midi_lanes_parked_ = false;
 
 	bool inScaleMode; // Probably don't quiz this directly - call isScaleModeClip() instead
 
