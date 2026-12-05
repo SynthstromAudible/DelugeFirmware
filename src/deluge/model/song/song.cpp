@@ -107,6 +107,7 @@
 #include "storage/storage_manager.h"
 #include "storage/value.h"
 #include "storage/value_tree_deserializer.h"
+#include "util/colour_seed.h"
 #include "util/etl_string.h"
 #include "util/lookuptables/lookuptables.h"
 #include "util/notify.h"
@@ -123,6 +124,13 @@
 #include <type_traits>
 
 extern "C" {}
+
+extern "C" void deluge_seed_colours(uint32_t seed) {
+	deluge::pin_colour_seed(seed);
+	if (currentSong != nullptr) {
+		currentSong->set_colour_seed(seed);
+	}
+}
 
 namespace params = deluge::modulation::params;
 
@@ -203,6 +211,7 @@ Song::Song() {
 	g_retiredPendingAtLastConstruction.store(static_cast<int32_t>(AudioEngine::retiredPending()),
 	                                         std::memory_order_relaxed);
 	arrangementClipsMayLackInstances = false;
+	colourSeed_ = deluge::initial_colour_seed();
 	project.transport.inside_world_tick_magnitude = FlashStorage::defaultMagnitude;
 	project.transport.inside_world_tick_magnitude_offset_from_bpm = 0;
 	setSyncScalingClipRaw(nullptr);
@@ -388,6 +397,7 @@ void Song::setupDefault() {
 	runtimeView.inClipMinderViewOnLoad = true;
 
 	seedRandom();
+	colourSeed_ = deluge::initial_colour_seed();
 
 	setBPM(FlashStorage::drawDefaultRange(FlashStorage::DEFAULT_RANGE_TEMPO), false);
 	project.groove.swing_amount = FlashStorage::drawDefaultRange(FlashStorage::DEFAULT_RANGE_SWING_AMOUNT) - 50;

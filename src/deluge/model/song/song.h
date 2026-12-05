@@ -250,6 +250,11 @@ public:
 	// View/UI state used at runtime but never serialized (selection, transient flags).
 	RuntimeViewState runtimeView;
 
+	/// @brief The seed this song's new clips and rows take their colours from (`project::colour_offset_for`); not
+	///        saved, so a loaded song starts from `deluge::initial_colour_seed()` as a new one does.
+	[[nodiscard]] uint32_t colour_seed() const { return colourSeed_; }
+	void set_colour_seed(uint32_t seed) { colourSeed_ = seed; }
+
 	bool getAnyClipsSoloing() const;
 	Clip* getCurrentClip();
 	void setCurrentClip(Clip* clip) {
@@ -575,6 +580,7 @@ public:
 	ThresholdRecordingMode thresholdRecordingMode;
 
 private:
+	uint32_t colourSeed_{};
 	void changeRootNote(int32_t newRootNote, InstrumentClip* clipToAvoidAdjustingScrollFor,
 	                    InstrumentClip* clipEnteringScaleMode);
 	void inputTickScalePotentiallyJustChanged(uint32_t oldScale);
