@@ -20,7 +20,7 @@ They cover how each instrument passes a message on, and MIDI Follow's way to a p
 
 ## How it's built
 
-On the firmware above its hardware: see `../firmware/README.md`.
+On the firmware above its hardware, as the parameter tests are: see `../firmware/README.md`.
 
 ## What isn't covered
 

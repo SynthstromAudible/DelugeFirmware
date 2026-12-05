@@ -1,4 +1,4 @@
-# The firmware above its hardware, which the instrument tests build on: the instruments, the song,
+# The firmware above its hardware, which the instrument and parameter tests build on: the instruments, the song,
 # playback, the MIDI engine, the UI and what it draws into, built whole. What isn't built, the start-up, the drivers
 # and the audio engine the codec drives, stands in in the unbuilt_*.cpp files (unbuilt.h): each function with the
 # firmware's signature and each variable with its type and the firmware's value.
@@ -57,9 +57,6 @@ target_include_directories(FirmwareHost PUBLIC ${firmware_INCLUDES})
 # What the tests share in this directory: their leak checks.
 target_include_directories(FirmwareHost PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_definitions(FirmwareHost PUBLIC IN_UNIT_TESTS=1 CPPUTEST_MEM_LEAK_DETECTION_DISABLED)
-# The parameter tests' allocator, which leaves freezeWithError() and miscStringBuffer to the firmware, built whole.
-set_source_files_properties(../parameters/mocks/memory.cpp PROPERTIES COMPILE_DEFINITIONS
-  "TEST_BUILDS_WHOLE_FIRMWARE=1")
 target_compile_options(FirmwareHost PRIVATE -ffunction-sections -fdata-sections)
 target_link_libraries(FirmwareHost PUBLIC HostedFirmware CppUTestExt argon etl::etl)
 set_target_properties(FirmwareHost PROPERTIES CXX_STANDARD 23 CXX_STANDARD_REQUIRED ON)

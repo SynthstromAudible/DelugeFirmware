@@ -1,14 +1,14 @@
 # The firmware, built for the tests
 
-`InstrumentTests` (`../instruments`) is built on everything the firmware runs above its hardware, compiled from
-`src/deluge` as it is, with stand-ins for what's below it. A test then reaches the firmware's own instruments,
-clips, song, playback, action logger and UI, not copies or placeholders of them. Other tests can build on it too.
+`InstrumentTests` (`../instruments`) and `ParameterTests` (`../parameters`) are built on everything the firmware runs
+above its hardware, compiled from `src/deluge` as it is, with stand-ins for what's below it. A test then reaches
+the firmware's own instruments, clips, song, playback, action logger and UI, not copies or placeholders of them.
 
 ## Where it builds
 
 Only where the tests build 32-bit: on Linux, as in CI (`tests/CMakeLists.txt` adds `-m32` there). The firmware's
 kit, clip, note row and drum sources cast pointers to 32-bit integers, so they don't compile for a 64-bit host
-such as macOS. CTest runs it with the other tests.
+such as macOS. CTest runs both binaries with the other tests.
 
 ## What's built, and what stands in for the rest
 
@@ -42,13 +42,13 @@ such as macOS. CTest runs it with the other tests.
 ## Destruction and leaks
 
 Each test destroys the song it made, as the firmware does when it replaces one: the undo history first, then the
-song, which destroys its clips, instruments and drums. The runner then checks two things after every test
+song, which destroys its clips, instruments and drums. Each binary's runner then checks two things after every test
 (`leak_checks.h`):
 
 - The firmware has no more allocated than when the test began.
 - No sound is left in the audio engine's list of them, which each `Sound` joins and leaves.
 
-A sound which stayed in the list fails every test. The binary leaves
+A sound which stayed in the list fails every test. The binaries leave
 without running global destructors, which reach the SD card: the firmware never exits.
 
 A test which reaches firmware that isn't built fails with `Unbuilt firmware function called: <name>`: the test
