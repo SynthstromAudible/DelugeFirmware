@@ -46,6 +46,7 @@
 #include "model/instrument/kit.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/model_stack.h"
+#include "model/project_bridge/param_held.h"
 #include "model/scale/preset_scales.h"
 #include "model/song/note_spelling.h"
 #include "model/song/song.h"
@@ -222,7 +223,7 @@ gotError:
 	if (shouldReplaceWholeInstrument) {
 		// newInstrument->loadAllSamples(true); // There'll be no samples cos it's new and blank
 		//  This is how we feed a ParamManager into the replaceInstrument() function
-		currentSong->live.param_backup.backUp(*newInstrument, nullptr, &newParamManager, true);
+		deluge::bridge::hold_params(*newInstrument, nullptr, &newParamManager, true);
 		currentSong->replaceInstrument((Instrument*)clip->output, newInstrument, false);
 	}
 

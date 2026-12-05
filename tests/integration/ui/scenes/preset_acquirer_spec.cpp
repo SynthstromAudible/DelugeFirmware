@@ -3,6 +3,7 @@
 ///        counted once its walk is queued, and asks for nothing for an instrument that is no longer one of the song's
 ///        live outputs. On `tests/fixtures/card-preset-load.card`.
 
+#include "model/project_bridge/param_held.h"
 #include "support/preset_card.h"
 #include "support/song_fixture.h"
 
@@ -80,7 +81,7 @@ describe preset_acquirer("the preset acquirer", $ {
 		stray->dirPath = "SYNTHS";
 		stray->name = "SYNT000";
 		stray->setupAsDefaultSynth(&params);
-		scope.song.song->live.param_backup.backUp(stray, nullptr, &params, true);
+		deluge::bridge::hold_params(stray, nullptr, &params, true);
 		scope.song.song->addOutput(stray);
 		scope.song.song->moveInstrumentToHibernationList(stray);
 		expect(PresetAcquirer::isStillLive(stray)).to_be_false();

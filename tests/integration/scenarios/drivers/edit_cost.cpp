@@ -29,6 +29,7 @@
 #include "model/edits/set_engine_setting.h"
 #include "model/fx/chain_params.h"
 #include "model/instrument/instrument.h"
+#include "model/project_bridge/param_held.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/song/song.h"
 #include "modulation/params/param_manager.h"
@@ -83,7 +84,7 @@ int edit_cost_main(int /*argc*/, char** /*argv*/, Io io) {
 		std::fprintf(io.err, "edit_cost: no new synth\n");
 		return 0;
 	}
-	song->live.param_backup.backUp(*synth, nullptr, &paramManager, true);
+	deluge::bridge::hold_params(*synth, nullptr, &paramManager, true);
 	song->addOutput(synth);
 	const std::optional<deluge::project::SlotAddress> address =
 	    deluge::bridge::slotAddressOf(*static_cast<SoundInstrument*>(synth));

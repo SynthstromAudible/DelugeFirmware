@@ -36,14 +36,14 @@ class Sound;
 namespace deluge::bridge {
 
 /// @brief Whose params a backup holds: an output (a synth, a kit, an audio track) or a kit's drum, typed.
-class BackupOwner {
+class ParamHolder {
 public:
-	BackupOwner(::Output& output) : owner_(&output) {}
-	BackupOwner(::Drum& drum) : owner_(&drum) {}
+	ParamHolder(::Output& output) : owner_(&output) {}
+	ParamHolder(::Drum& drum) : owner_(&drum) {}
 	/// @param output An output, not null.
-	BackupOwner(::Output* output) : owner_(output) {}
+	ParamHolder(::Output* output) : owner_(output) {}
 	/// @param drum A drum, not null.
-	BackupOwner(::Drum* drum) : owner_(drum) {}
+	ParamHolder(::Drum* drum) : owner_(drum) {}
 
 	/// @brief The output this owner is, or null for a drum.
 	[[nodiscard]] ::Output* output() const;
@@ -55,7 +55,7 @@ public:
 	/// @brief The owner's address whenever it has an id, adopted or not.
 	[[nodiscard]] std::optional<project::OwnerId> any_id() const;
 	/// @brief Whether @p other is this owner.
-	[[nodiscard]] bool is(const BackupOwner& other) const { return owner_ == other.owner_; }
+	[[nodiscard]] bool is(const ParamHolder& other) const { return owner_ == other.owner_; }
 
 private:
 	std::variant<::Output*, ::Drum*> owner_;
@@ -64,7 +64,7 @@ private:
 /// @brief The backup owner a sound is: its synth track, or its kit row.
 /// @param sound A SoundInstrument or a SoundDrum.
 /// @return The typed owner.
-[[nodiscard]] BackupOwner backupOwnerOf(::Sound& sound);
+[[nodiscard]] ParamHolder holderOf(::Sound& sound);
 
 /// @brief Parked ParamManagers, keyed by owner and clip id.
 ///
@@ -77,50 +77,44 @@ private:
 /// The bulk-delete operations that cooperatively yield to the audio engine (`deleteBackedUpParamManagersForClip` and
 /// the two `deleteAll…`) are on the ::Song controller.
 /// @brief Where @p owner holds its clipless set: an output's, or a sound drum's; nullptr for another drum.
-[[nodiscard]] ParamManagerForTimeline* cliplessSlotOf(BackupOwner owner);
+[[nodiscard]] ParamManagerForTimeline* cliplessSlotOf(ParamHolder owner);
 
-struct ParamBackup {
-	/// @brief The set held for exactly @p clip by @p owner (its clipless set for a null clip), handed over into
-	/// @p stealInto when given.
-	/// @return The set (or @p stealInto), or nullptr if none.
-	ParamManager* getForExactClip(BackupOwner owner, const ::Clip* clip, ParamManager* stealInto = nullptr);
+/// @brief The set held for exactly @p clip by @p owner (its clipless set for a null clip), handed over into
+/// @p into when given.
+/// @return The set (or @p into), or nullptr if none.
+ParamManager* held_params_exact(ParamHolder owner, const ::Clip* clip, ParamManager* into = nullptr);
 
-	/// @brief The set @p owner holds for @p clip, else its clipless set, else the first it holds for another clip.
-	/// @return The set (or @p stealInto), or nullptr if none.
-	ParamManager* getPreferablyWithClip(BackupOwner owner, const ::Clip* clip, ParamManager* stealInto = nullptr);
+/// @brief The set @p owner holds for @p clip, else its clipless set, else the first it holds for another clip.
+/// @return The set (or @p into), or nullptr if none.
+ParamManager* held_params(ParamHolder owner, const ::Clip* clip, ParamManager* into = nullptr);
 
-	/// @brief Hold @p paramManager's collections for (owner, clip): its clipless set for a null clip.
-	void backUp(BackupOwner owner, const ::Clip* clip, ParamManagerForTimeline* paramManager,
-	            bool shouldStealExpressionParamsToo = false);
+/// @brief Hold @p made's collections for (owner, clip): its clipless set for a null clip.
+void hold_params(ParamHolder owner, const ::Clip* clip, ParamManagerForTimeline* made, bool withExpression = false);
 
-	/// @brief Let go of every set @p owner holds.
-	void deleteFor(BackupOwner owner);
+/// @brief Let go of every set @p owner holds.
+void drop_held_params(ParamHolder owner);
 
-	/// @brief A clip is gone for good: a set an owner holds for it becomes the owner's clipless set, replacing it.
-	void clip_gone(::Song& song, uint32_t clipId);
+/// @brief A clip is gone for good: a set an owner holds for it becomes the owner's clipless set, replacing it.
+void held_clip_gone(::Song& song, uint32_t clipId);
 
-	/// @brief Nothing: an owner holds its sets itself, whatever its id.
-	void adopt(BackupOwner /*owner*/) {}
+/// @brief Where @p owner holds sets for clips; nullptr for a drum other than a sound drum.
+[[nodiscard]] std::list<std::pair<uint32_t, ParamManagerForTimeline>>* held_of(ParamHolder owner);
 
-	/// @brief Visit every set @p owner holds: its clipless set (clip id nullopt), then each it holds for a clip.
-	template <typename Visit>
-	void forEachOf(BackupOwner owner, Visit visit) {
-		if (ParamManagerForTimeline* clipless = cliplessSlotOf(owner);
-		    clipless != nullptr && clipless->containsAnyMainParamCollections()) {
-			visit(std::optional<uint32_t>{}, *clipless);
-		}
-		if (auto* held = heldOf(owner)) {
-			for (auto& [clip, params] : *held) {
-				visit(std::optional<uint32_t>{clip}, params);
-			}
+/// @brief Visit every set @p owner holds: its clipless set (clip id nullopt), then each it holds for a clip.
+template <typename Visit>
+void for_each_held_of(ParamHolder owner, Visit visit) {
+	if (ParamManagerForTimeline* clipless = cliplessSlotOf(owner);
+	    clipless != nullptr && clipless->containsAnyMainParamCollections()) {
+		visit(std::optional<uint32_t>{}, *clipless);
+	}
+	if (auto* held = held_of(owner)) {
+		for (auto& [clip, params] : *held) {
+			visit(std::optional<uint32_t>{clip}, params);
 		}
 	}
+}
 
-	/// @brief Visit every set every owner in @p song holds for a clip, with its owner.
-	static void forEachHeld(::Song& song, deluge::base::function_ref<void(BackupOwner, uint32_t, ParamManager&)> visit);
-
-	/// @brief Where @p owner holds sets for clips; nullptr for a drum other than a sound drum.
-	[[nodiscard]] static std::list<std::pair<uint32_t, ParamManagerForTimeline>>* heldOf(BackupOwner owner);
-};
+/// @brief Visit every set every owner in @p song holds for a clip, with its owner.
+void for_each_held(::Song& song, deluge::base::function_ref<void(ParamHolder, uint32_t, ParamManager&)> visit);
 
 } // namespace deluge::bridge

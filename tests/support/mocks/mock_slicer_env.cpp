@@ -17,6 +17,7 @@
 
 #include "mock_slicer_env.h"
 #include "instruments/classic/state_access.h"
+#include "model/project_bridge/param_held.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/sound_target.h"
@@ -328,8 +329,7 @@ DELUGE_STUB_RET(stub_kitDrumAt, "_ZNK3Kit7drum_atEi", Drum*, static_cast<Drum*>(
 DELUGE_STUB_FN(stub_kitResetDrumTempValues, "_ZN3Kit19resetDrumTempValuesEv")
 DELUGE_STUB_FN(stub_kitAddDrum, "_ZN3Kit7addDrumEP4DrumP4Song")
 DELUGE_STUB_FN(stub_drumCtor, "_ZN4DrumC2EN6deluge7project8DrumTypeE")
-DELUGE_STUB_FN(stub_paramBackupBackUp,
-               "_ZN6deluge6bridge11ParamBackup6backUpENS0_11BackupOwnerEPK4ClipP23ParamManagerForTimelineb")
+DELUGE_STUB_FN(stub_holdParams, "_ZN6deluge6bridge11hold_paramsENS0_11ParamHolderEPK4ClipP23ParamManagerForTimelineb")
 DELUGE_STUB_FN(stub_parkParams,
                "_ZN6deluge6bridge11park_paramsER4SongRKSt7variantIJP6OutputP4DrumEER4ClipR23ParamManagerForTimeline")
 DELUGE_STUB_FN(stub_drumSetNameCString, "_ZN4Drum7setNameEPKc")

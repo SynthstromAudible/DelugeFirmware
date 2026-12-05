@@ -29,6 +29,7 @@
 ///
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the app's sources).
 
+#include "model/project_bridge/param_held.h"
 #include "scenarios/support/render_block.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
@@ -272,7 +273,7 @@ InstrumentClip* makeSynthClip() {
 	}
 	auto* synth = static_cast<SoundInstrument*>(instrument);
 	synth->setupAsBlankSynth(&paramManager, false);
-	currentSong->live.param_backup.backUp(*synth, nullptr, &paramManager, true);
+	deluge::bridge::hold_params(*synth, nullptr, &paramManager, true);
 	deluge::storage::AcquireResult acquired;
 	acquired.instrument = synth;
 	acquired.loadedFromFile = true;

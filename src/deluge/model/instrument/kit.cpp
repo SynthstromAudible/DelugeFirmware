@@ -46,6 +46,7 @@
 #include "model/note/note_row.h"
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/midi_command.h"
+#include "model/project_bridge/param_held.h"
 #include "model/project_bridge/param_selection.h"
 #include "model/project_bridge/param_tree.h"
 #include "model/project_bridge/row_stack.h"
@@ -161,7 +162,7 @@ std::optional<int32_t> Kit::index_of(const Drum* drum) const {
 void Kit::discard_pruned_drum(Song& song, Drum* drum) {
 	if (drum->type == DrumType::SOUND) {
 		auto* soundDrum = static_cast<SoundDrum*>(drum);
-		song.live.param_backup.deleteFor(soundDrum);
+		deluge::bridge::drop_held_params(soundDrum);
 		if (std::optional<uint32_t> drumId = drum->id()) { // retire its tree stores
 			deluge::bridge::release_owner_lanes(song, deluge::project::OwnerId::drum(*drumId));
 		}
@@ -246,7 +247,7 @@ bool Kit::writeDataToFile(Serializer& writer, Clip* clipForSavingOutputOnly, Son
 		// If no activeClip, that means no Clip has this Instrument, so there should be a backedUpParamManager that we
 		// should use
 		if (!activeClip) {
-			paramManager = song->live.param_backup.getPreferablyWithClip(this, NULL);
+			paramManager = deluge::bridge::held_params(this, NULL);
 		}
 	}
 
@@ -321,7 +322,7 @@ bool Kit::writeDataToFile(Serializer& writer, Clip* clipForSavingOutputOnly, Son
 		}
 		else if (!activeClip && thisDrum->type == DrumType::SOUND) {
 			// A kit no clip plays keeps every drum, a sound's params from its backup (skipped when it has none)
-			paramManagerForDrum = song->live.param_backup.getPreferablyWithClip(*thisDrum, NULL);
+			paramManagerForDrum = deluge::bridge::held_params(*thisDrum, NULL);
 			if (!paramManagerForDrum) {
 				continue;
 			}
@@ -485,7 +486,7 @@ doReadDrum:
 	deluge::model::readEffectsFromElement(*effectsOwner(), *element, song->getInputTickMagnitude());
 
 	if (paramManager.containsAnyMainParamCollections()) {
-		song->live.param_backup.backUp(this, clip, &paramManager, true);
+		deluge::bridge::hold_params(this, clip, &paramManager, true);
 	}
 
 	return Error::NONE;
@@ -1118,8 +1119,7 @@ void Kit::setupWithoutActiveClip(ModelStack* modelStack) {
 
 			SoundDrum* soundDrum = (SoundDrum*)thisDrum;
 
-			ParamManager* paramManager =
-			    modelStackWithTimelineCounter->song->live.param_backup.getPreferablyWithClip(soundDrum, nullptr);
+			ParamManager* paramManager = deluge::bridge::held_params(soundDrum, nullptr);
 			if (!paramManager) {
 				FREEZE_WITH_ERROR("E174");
 			}
@@ -1165,8 +1165,7 @@ void Kit::setupPatching(ModelStackWithTimelineCounter* modelStack) {
 
 				SoundDrum* soundDrum = (SoundDrum*)thisDrum;
 
-				ParamManager* paramManager =
-				    modelStack->song->live.param_backup.getPreferablyWithClip(soundDrum, nullptr);
+				ParamManager* paramManager = deluge::bridge::held_params(soundDrum, nullptr);
 				if (!paramManager) {
 					FREEZE_WITH_ERROR("E172");
 				}
@@ -1234,9 +1233,9 @@ void Kit::prepareForHibernationOrDeletion() {
 }
 
 void Kit::deleteBackedUpParamManagers(Song* song) {
-	song->live.param_backup.deleteFor(this);
+	deluge::bridge::drop_held_params(this);
 	// Retire the kit's clip-level-FX tree stores (keyed by Output::id) and, below, each
-	// SoundDrum's per-drum stores (keyed by Drum::id), mirroring the param_backup purges. See
+	// SoundDrum's per-drum stores (keyed by Drum::id), mirroring the held sets dropped above. See
 	// SoundInstrument::deleteBackedUpParamManagers for the safety rationale. No-op when never saved (no id).
 	if (std::optional<uint32_t> ownId = id()) {
 		deluge::bridge::release_owner_lanes(*song, deluge::project::OwnerId::instrument(*ownId));
@@ -1244,7 +1243,7 @@ void Kit::deleteBackedUpParamManagers(Song* song) {
 
 	for (Drum* thisDrum : drums()) {
 		if (thisDrum->type == DrumType::SOUND) {
-			song->live.param_backup.deleteFor(*thisDrum);
+			deluge::bridge::drop_held_params(*thisDrum);
 			if (std::optional<uint32_t> drumId = thisDrum->id()) {
 				deluge::bridge::release_owner_lanes(*song, deluge::project::OwnerId::drum(*drumId));
 			}
@@ -1928,7 +1927,7 @@ void Kit::offerBendRangeUpdate(ModelStack* modelStack, MIDICable& cable, int32_t
 				}
 			}
 			else {
-				// ParamManager* paramManager = modelStack->song->live.param_backup.getPreferablyWithClip(thisDrum,
+				// ParamManager* paramManager = deluge::bridge::held_params(thisDrum,
 				// NULL); // TODO...
 			}
 		}

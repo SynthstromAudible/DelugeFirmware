@@ -99,7 +99,7 @@ describe arp_param_set("an arp's param set", ${
 		expect(clone.getArpParamSet()->word(arp::param::kRhythm)).to_equal(12345);
 
 		ParamManager thief;
-		thief.stealParamCollectionsFrom(&source);
+		thief.receiveMains(source);
 		expect(thief.getArpParamSet() != nullptr).to_equal(true);
 		expect(thief.getArpParamSet()->word(arp::param::kRhythm)).to_equal(12345);
 		expect(source.getArpParamSet() == nullptr).to_equal(true);

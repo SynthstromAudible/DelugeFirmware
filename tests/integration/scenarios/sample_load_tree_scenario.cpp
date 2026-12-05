@@ -32,6 +32,7 @@
 #include "extern.h"
 #include "model/edits/set_source_ranges.h"
 #include "model/edits/setting_edit.h"
+#include "model/project_bridge/param_held.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/project_bridge/source_bridge.h"
 #include "scenarios/slot_coherence.h"
@@ -382,7 +383,7 @@ SoundDrum* addSampleDrum(Kit& kit, Clip* clip, const char* name, const char* sam
 	}
 	// A bound source saves its ranges from its record: reseed it, as the sample browser's claim does.
 	deluge::edits::recordRanges(*drum, 0);
-	currentSong->live.param_backup.backUp(drum, clip, &paramManager, true);
+	deluge::bridge::hold_params(drum, clip, &paramManager, true);
 	return drum;
 }
 
@@ -500,7 +501,7 @@ bool writeKitPreset(const char* path, std::initializer_list<std::pair<const char
 		return setupFailed("no kit for a preset");
 	}
 	auto* kit = static_cast<Kit*>(kitBase);
-	currentSong->live.param_backup.backUp(*kit, nullptr, &kitParams, true);
+	deluge::bridge::hold_params(*kit, nullptr, &kitParams, true);
 	for (const auto& [name, sample] : drums) {
 		if (addSampleDrum(*kit, nullptr, name, sample, /*load=*/false) == nullptr) {
 			return false;
@@ -526,7 +527,7 @@ bool writePresets() {
 	}
 	holder->filePath = kSynthPresetSample;
 	deluge::edits::recordRanges(*synth, 0); // the set-up synth plays its state, which the save writes
-	currentSong->live.param_backup.backUp(*synth, nullptr, &synthParams, true);
+	deluge::bridge::hold_params(*synth, nullptr, &synthParams, true);
 	if (!writeInstrumentDocument(*synth, kSynthPresetPath, "\n</sound>\n")) {
 		return false;
 	}

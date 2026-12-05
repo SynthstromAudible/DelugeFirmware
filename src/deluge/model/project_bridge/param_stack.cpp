@@ -17,6 +17,7 @@
 
 #include "model/project_bridge/param_stack.h"
 #include "model/fx/stutter_gesture.h"
+#include "model/project_bridge/param_held.h"
 
 #include "instruments/classic/cables.h"
 #include "model/clip/audio_clip.h"
@@ -277,7 +278,7 @@ OwnerStack backed_owner_stack_untyped(::Song& song, const project::ParamAddress&
 			return {};
 		}
 		auto* sound = static_cast<SoundDrum*>(drum);
-		ParamManager* params = song.live.param_backup.getPreferablyWithClip(*drum, nullptr);
+		ParamManager* params = deluge::bridge::held_params(*drum, nullptr);
 		return params != nullptr
 		           ? OwnerStack{setupModelStackWithThreeMainThingsButNoNoteRow(memory, &song, sound, nullptr, params),
 		                        Holder::SOUND}
@@ -298,7 +299,7 @@ OwnerStack backed_owner_stack_untyped(::Song& song, const project::ParamAddress&
 		                                   output->type == OutputType::MIDI_OUT ? Holder::MIDI_CLIP : Holder::NOTE_CLIP}
 		                      : OwnerStack{};
 	}
-	ParamManager* params = song.live.param_backup.getPreferablyWithClip(*output, nullptr);
+	ParamManager* params = deluge::bridge::held_params(*output, nullptr);
 	if (params == nullptr) {
 		return {};
 	}

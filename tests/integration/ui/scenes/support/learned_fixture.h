@@ -11,6 +11,7 @@
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
+#include "model/project_bridge/param_held.h"
 #include "model/song/song.h"
 #include "modulation/params/param_manager.h"
 #include "playback/playback_handler.h"
@@ -71,7 +72,7 @@ inline SoundInstrument* makeLooseSynth(Song& song) {
 	ParamManagerForTimeline params;
 	auto* synth = static_cast<SoundInstrument*>(StorageManager::createNewInstrument(OutputType::SYNTH, &params));
 	synth->setupAsDefaultSynth(&params);
-	song.live.param_backup.backUp(synth, nullptr, &params, true);
+	deluge::bridge::hold_params(synth, nullptr, &params, true);
 	return synth;
 }
 
@@ -108,7 +109,7 @@ inline SoundDrum* makeSoundDrum(SongFixture& f) {
 	params.setupWithPatching();
 	Sound::initParams(&params);
 	drum->setupAsSample(&params);
-	f.song->live.param_backup.backUp(drum, f.clip, &params, true);
+	deluge::bridge::hold_params(drum, f.clip, &params, true);
 	return drum;
 }
 

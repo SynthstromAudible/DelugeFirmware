@@ -28,6 +28,7 @@
 #include "instruments/classic/params.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
+#include "model/project_bridge/param_held.h"
 #include "processing/sound/sound_drum.h"
 #include "project/device_settings.h"
 #include "support/peak_seed.h"
@@ -476,7 +477,7 @@ describe menu_entry_roots("openMenu resolves the root each site's arguments name
 		params.setupWithPatching();
 		Sound::initParams(&params);
 		drum->setupAsSample(&params);
-		f.song->live.param_backup.backUp(drum, f.clip, &params, true);
+		deluge::bridge::hold_params(drum, f.clip, &params, true);
 		kit->addDrum(drum);
 		expect(kit->getFirstUnassignedDrum(static_cast<InstrumentClip*>(f.clip))).to_equal(drum);
 		setRootUILowLevel(&instrumentClipView);

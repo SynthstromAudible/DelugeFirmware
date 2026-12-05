@@ -1499,7 +1499,7 @@ Error AudioClip::setOutput(ModelStackWithTimelineCounter* modelStack, Output* ne
 	}
 
 	// Bind the (freshly set up / cloned-from-favour) unpatched params to a DOM store. bindDomStore is
-	// idempotent, so a manager restored from ParamBackup (already bound, its store travelled with the ParamSet)
+	// idempotent, so a manager built from the model (already bound to its lanes)
 	// is left untouched.
 	if (paramManager.containsAnyMainParamCollections()) {
 		paramManager.getUnpatchedParamSet()->bindDomStore();

@@ -22,6 +22,7 @@
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/midi_command.h"
+#include "model/project_bridge/param_held.h"
 #include "model/song/song.h"
 #include "modulation/params/param.h"
 #include "processing/audio_output.h"
@@ -110,7 +111,7 @@ SoundInstrument* makeLooseSynth(::Song& song) {
 	ParamManagerForTimeline params;
 	auto* synth = static_cast<SoundInstrument*>(StorageManager::createNewInstrument(OutputType::SYNTH, &params));
 	synth->setupAsDefaultSynth(&params);
-	song.live.param_backup.backUp(synth, nullptr, &params, true);
+	deluge::bridge::hold_params(synth, nullptr, &params, true);
 	return synth;
 }
 
@@ -120,7 +121,7 @@ Kit* makeLooseKit(::Song& song) {
 	params.setupUnpatched();
 	deluge::model::initGlobalParams(&params);
 	auto* kit = static_cast<Kit*>(StorageManager::createNewInstrument(OutputType::KIT, &params));
-	song.live.param_backup.backUp(kit, nullptr, &params, true);
+	deluge::bridge::hold_params(kit, nullptr, &params, true);
 	return kit;
 }
 

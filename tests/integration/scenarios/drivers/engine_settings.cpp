@@ -39,6 +39,7 @@
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
 #include "model/output.h"
+#include "model/project_bridge/param_held.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/project_bridge/song_serialization.h"
 #include "model/project_bridge/source_bridge.h"
@@ -959,7 +960,7 @@ int hibernationLeg(Song& song) {
 	}
 	// Its params go to the song's backups, as an instrument with no clip keeps them; a setting's side effects reach
 	// them.
-	song.live.param_backup.backUp(*synth, nullptr, &paramManager, true);
+	deluge::bridge::hold_params(*synth, nullptr, &paramManager, true);
 	song.addOutput(synth);
 	synth->editedByUser = true;
 	song.deleteOrHibernateOutput(synth);

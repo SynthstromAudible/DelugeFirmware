@@ -87,6 +87,7 @@
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/midi_command.h"
+#include "model/project_bridge/param_held.h"
 #include "model/project_bridge/song_serialization.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
@@ -785,7 +786,7 @@ std::string hibernationLeg(Stage& s) {
 	if (kit == nullptr) {
 		return "no kit to put to sleep";
 	}
-	s.song.live.param_backup.backUp(*kit, nullptr, &kitParams, true);
+	deluge::bridge::hold_params(*kit, nullptr, &kitParams, true);
 	s.song.addOutput(kit);
 	static_cast<Kit*>(kit)->addDrum(StorageManager::createNewDrum(DrumType::MIDI), &s.song);
 	const uint32_t kitId = *kit->id();
@@ -860,7 +861,7 @@ std::string rowRemovedLeg(Stage& s) {
 		return "no kit";
 	}
 	Kit& kit = *static_cast<Kit*>(instrument);
-	s.song.live.param_backup.backUp(kit, nullptr, &kitParams, true);
+	deluge::bridge::hold_params(kit, nullptr, &kitParams, true);
 	s.song.addOutput(&kit);
 	Drum* removed = StorageManager::createNewDrum(DrumType::MIDI);
 	Drum* kept = StorageManager::createNewDrum(DrumType::GATE);
@@ -1788,7 +1789,7 @@ int mapping_dispatch_main(int /*argc*/, char** /*argv*/, deluge::scenarios::driv
 		std::fprintf(io.err, "MAPPING-DISPATCH FAIL no kit to put to sleep\n");
 		return 1;
 	}
-	song.live.param_backup.backUp(*sleeper, nullptr, &sleeperParams, true);
+	deluge::bridge::hold_params(*sleeper, nullptr, &sleeperParams, true);
 	song.addOutput(sleeper);
 	static_cast<Kit*>(sleeper)->addDrum(StorageManager::createNewDrum(DrumType::MIDI), &song);
 	static_cast<Kit*>(sleeper)->addDrum(StorageManager::createNewDrum(DrumType::GATE), &song);

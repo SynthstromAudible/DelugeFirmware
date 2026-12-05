@@ -79,6 +79,7 @@
 #include "model/output.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_build.h"
+#include "model/project_bridge/param_held.h"
 #include "model/project_bridge/param_projection.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/project_bridge/param_tree.h"
@@ -262,12 +263,6 @@ void check_topology(const char* when) {
 		return;
 	}
 	check_all_bound(when);
-	if (ParamManager::steals != 0) {
-		std::fprintf(io.err, "STEAL FAIL after %s: %u param collections moved between managers\n", when,
-		             ParamManager::steals);
-		failures++;
-		ParamManager::steals = 0;
-	}
 	if (const std::string what = deluge::harness::topology_incoherence(*currentSong); !what.empty()) {
 		std::fprintf(io.err, "TOPOLOGY FAIL after %s: %s\n", when, what.c_str());
 		failures++;
@@ -5887,7 +5882,7 @@ void exactAddressTarget(Song* song) {
 		if (deluge::model::is_none(deluge::model::owner_of(*output))) {
 			continue;
 		}
-		if (ParamManager* backed = song->live.param_backup.getForExactClip(*output, nullptr)) {
+		if (ParamManager* backed = deluge::bridge::held_params_exact(*output, nullptr)) {
 			alignas(ModelStackWithAutoParam) char m[MODEL_STACK_MAX_SIZE];
 			sweepCollections(song,
 			                 setupModelStackWithThreeMainThingsButNoNoteRow(m, song, deluge::model::owner_of(*output),
@@ -5901,7 +5896,7 @@ void exactAddressTarget(Song* song) {
 			if (drum->type != DrumType::SOUND) {
 				continue;
 			}
-			if (ParamManager* backed = song->live.param_backup.getForExactClip(*drum, nullptr)) {
+			if (ParamManager* backed = deluge::bridge::held_params_exact(*drum, nullptr)) {
 				alignas(ModelStackWithAutoParam) char m[MODEL_STACK_MAX_SIZE];
 				sweepCollections(song,
 				                 setupModelStackWithThreeMainThingsButNoNoteRow(m, song, deluge::model::owner_of(*drum),
@@ -6312,7 +6307,7 @@ void newShapesTarget(Song* song) {
 void seed_clipless_set(Song& song, Output& output, ParamManagerForTimeline& manager) {
 	ParamManagerForTimeline copy;
 	if (copy.cloneParamCollectionsFrom(&manager, false) == Error::NONE) {
-		song.live.param_backup.backUp(&output, nullptr, &copy, true);
+		deluge::bridge::hold_params(&output, nullptr, &copy, true);
 	}
 }
 
@@ -6576,7 +6571,7 @@ void midiParkTarget(Song* song) {
 
 /// The values of @p output's clipless set (the set its track plays with no clip), or nullopt when it has none.
 std::optional<ManagerPicture> clipless_picture(Song& song, Output& output) {
-	ParamManager* set = song.live.param_backup.getForExactClip(&output, nullptr);
+	ParamManager* set = deluge::bridge::held_params_exact(&output, nullptr);
 	return set != nullptr ? std::optional{picture_of(*set, false)} : std::nullopt;
 }
 
@@ -6845,7 +6840,6 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	playbackHandler.recording = RecordingMode::OFF;
 
 	std::fprintf(io.out, "# edit_undo_redo: %s\n", argv[1]);
-	ParamManager::steals = 0; // the gestures are checked, not the load
 
 	// The load mints instance ids in output order, then by position, as every load of the song does
 	{

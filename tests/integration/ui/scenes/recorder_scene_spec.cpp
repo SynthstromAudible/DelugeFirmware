@@ -39,6 +39,7 @@
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_view.h"
 #include "model/fx/chain_params.h"
+#include "model/project_bridge/param_held.h"
 #include "support/global_guest_menu.h"
 #include "support/popup_capture.h"
 #include "ui/scenes/bind/ports/write_sink.h"
@@ -352,7 +353,7 @@ Kit* loose_kit(::Song& song) {
 	params.setupUnpatched();
 	deluge::model::initGlobalParams(&params);
 	auto* kit = static_cast<Kit*>(StorageManager::createNewInstrument(OutputType::KIT, &params));
-	song.live.param_backup.backUp(kit, nullptr, &params, true);
+	deluge::bridge::hold_params(kit, nullptr, &params, true);
 	return kit;
 }
 
@@ -361,7 +362,7 @@ SoundInstrument* loose_synth(::Song& song) {
 	ParamManagerForTimeline params;
 	auto* synth = static_cast<SoundInstrument*>(StorageManager::createNewInstrument(OutputType::SYNTH, &params));
 	synth->setupAsDefaultSynth(&params);
-	song.live.param_backup.backUp(synth, nullptr, &params, true);
+	deluge::bridge::hold_params(synth, nullptr, &params, true);
 	return synth;
 }
 

@@ -25,7 +25,7 @@
 #include "model/note/note_row.h"
 #include "model/output.h"
 #include "model/project_bridge/controls_bridge.h"
-#include "model/project_bridge/param_backup.h"
+#include "model/project_bridge/param_held.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
@@ -269,10 +269,10 @@ void park_params(::Song& song, const ParamOwner& owner, Clip& clip, ParamManager
 	if (!key) {
 		// Not adopted yet: the song's backup holds it by the owner itself
 		if (const auto* drum = std::get_if<Drum*>(&owner)) {
-			song.live.param_backup.backUp(*drum, &clip, &manager, false);
+			deluge::bridge::hold_params(*drum, &clip, &manager, false);
 		}
 		else {
-			song.live.param_backup.backUp(std::get<Output*>(owner), &clip, &manager, false);
+			deluge::bridge::hold_params(std::get<Output*>(owner), &clip, &manager, false);
 		}
 		return;
 	}
@@ -314,10 +314,10 @@ bool take_parked(::Song& song, const ParamOwner& owner, Clip& clip, ParamManager
 		// owner handed another's id before adoption takes its own params, not that one's parked lanes
 		ParamManager* taken = nullptr;
 		if (const auto* drum = std::get_if<Drum*>(&owner)) {
-			taken = song.live.param_backup.getPreferablyWithClip(*drum, &clip, &into);
+			taken = deluge::bridge::held_params(*drum, &clip, &into);
 		}
 		else {
-			taken = song.live.param_backup.getPreferablyWithClip(std::get<Output*>(owner), &clip, &into);
+			taken = deluge::bridge::held_params(std::get<Output*>(owner), &clip, &into);
 		}
 		if (taken != nullptr) {
 			if (key) {
@@ -333,12 +333,12 @@ bool take_parked(::Song& song, const ParamOwner& owner, Clip& clip, ParamManager
 	const auto from_backup = [&](bool exact) {
 		ParamManager* taken = nullptr;
 		if (const auto* drum = std::get_if<Drum*>(&owner)) {
-			taken = exact ? song.live.param_backup.getForExactClip(*drum, &clip, &into)
-			              : song.live.param_backup.getPreferablyWithClip(*drum, &clip, &into);
+			taken = exact ? deluge::bridge::held_params_exact(*drum, &clip, &into)
+			              : deluge::bridge::held_params(*drum, &clip, &into);
 		}
 		else {
-			taken = exact ? song.live.param_backup.getForExactClip(std::get<Output*>(owner), &clip, &into)
-			              : song.live.param_backup.getPreferablyWithClip(std::get<Output*>(owner), &clip, &into);
+			taken = exact ? deluge::bridge::held_params_exact(std::get<Output*>(owner), &clip, &into)
+			              : deluge::bridge::held_params(std::get<Output*>(owner), &clip, &into);
 		}
 		if (taken != nullptr) {
 			bind_to_tree(song.project, *key, into);
@@ -425,7 +425,7 @@ void clip_destroyed(::Song& song, Clip& clip) {
 			rebuild_clipless(project, drum, owner);
 		}
 	}
-	song.live.param_backup.clip_gone(song, clipId); // an owner not adopted yet: its pending backups
+	deluge::bridge::held_clip_gone(song, clipId); // an owner not adopted yet: its pending backups
 }
 
 void for_each_parked(::Song& song, const ParamOwner& owner,
@@ -454,10 +454,9 @@ bool has_params(::Song& song, const ParamOwner& owner) {
 	    clipless != nullptr && clipless->containsAnyMainParamCollections()) {
 		return true;
 	}
-	const bool backed =
-	    std::holds_alternative<Drum*>(owner)
-	        ? song.live.param_backup.getPreferablyWithClip(std::get<Drum*>(owner), nullptr) != nullptr
-	        : song.live.param_backup.getPreferablyWithClip(std::get<Output*>(owner), nullptr) != nullptr;
+	const bool backed = std::holds_alternative<Drum*>(owner)
+	                        ? deluge::bridge::held_params(std::get<Drum*>(owner), nullptr) != nullptr
+	                        : deluge::bridge::held_params(std::get<Output*>(owner), nullptr) != nullptr;
 	if (backed) {
 		return true;
 	}

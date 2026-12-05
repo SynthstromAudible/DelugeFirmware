@@ -26,7 +26,7 @@
 #include "model/note/note_row.h"
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/lane_target.h"
-#include "model/project_bridge/param_backup.h"
+#include "model/project_bridge/param_held.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
@@ -154,17 +154,16 @@ void forEachChain(Song& song, const std::function<void(EffectsOwner, ParamManage
 		clipless_of(*output);
 	}
 	// Each set an owner holds for a clip
-	deluge::bridge::ParamBackup::forEachHeld(
-	    song, [&](deluge::bridge::BackupOwner owner, uint32_t, ParamManager& params) {
-		    if (Output* output = owner.output()) {
-			    if (const std::optional<EffectsOwner> chain = audioOwnerOf(output)) {
-				    visit(*chain, params);
-			    }
-		    }
-		    else if (Drum* drum = owner.drum(); drum->type == DrumType::SOUND) {
-			    visit(*static_cast<SoundDrum*>(drum)->effectsOwner(), params);
-		    }
-	    });
+	deluge::bridge::for_each_held(song, [&](deluge::bridge::ParamHolder owner, uint32_t, ParamManager& params) {
+		if (Output* output = owner.output()) {
+			if (const std::optional<EffectsOwner> chain = audioOwnerOf(output)) {
+				visit(*chain, params);
+			}
+		}
+		else if (Drum* drum = owner.drum(); drum->type == DrumType::SOUND) {
+			visit(*static_cast<SoundDrum*>(drum)->effectsOwner(), params);
+		}
+	});
 }
 
 namespace {

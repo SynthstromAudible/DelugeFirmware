@@ -3,6 +3,7 @@
 // (and a read follows the take without making one), and marks the instrument edited.
 
 #include "model/edits/set_param_value.h"
+#include "model/project_bridge/param_held.h"
 
 #include "gui/ui/shell_host/host_ports.h"
 #include "instruments/classic/cables.h"
@@ -103,13 +104,13 @@ describe knob_writes("a gold knob's write by address", ${
 		ParamManagerForTimeline params;
 		auto* row = static_cast<SoundInstrument*>(StorageManager::createNewInstrument(OutputType::SYNTH, &params));
 		row->setupAsDefaultSynth(&params);
-		f.song->live.param_backup.backUp(*row, nullptr, &params, true);
+		deluge::bridge::hold_params(*row, nullptr, &params, true);
 		f.song->addOutput(row);
 		expect(row->id().has_value()).to_be_true();
 		const deluge::plugin::ParamId lpf = deluge::instruments::classic::param::kLpfFrequency;
 		const ParamAddress address{.owner = OwnerId::instrument(*row->id()), .space = ParamSpace::ENGINE, .id = lpf};
 		expect(turn(*f.song, address, 1 << 27)).to_be_true();
-		ParamManager* backed = f.song->live.param_backup.getPreferablyWithClip(*row, nullptr);
+		ParamManager* backed = deluge::bridge::held_params(*row, nullptr);
 		expect(backed).not_().to_be_null();
 		if (backed != nullptr) {
 			const std::optional<int32_t> index = deluge::bridge::runtimeIndexOf(deluge::modulation::params::Kind::PATCHED, lpf);
@@ -166,7 +167,7 @@ describe knob_writes("a gold knob's write by address", ${
 		ParamManagerForTimeline params;
 		auto* row = static_cast<SoundInstrument*>(StorageManager::createNewInstrument(OutputType::SYNTH, &params));
 		row->setupAsDefaultSynth(&params);
-		f.song->live.param_backup.backUp(*row, nullptr, &params, true);
+		deluge::bridge::hold_params(*row, nullptr, &params, true);
 		f.song->addOutput(row);
 		const ParamAddress address{.owner = OwnerId::instrument(*row->id()), .space = ParamSpace::ENGINE,
 		                           .id = deluge::instruments::classic::param::kLpfFrequency};

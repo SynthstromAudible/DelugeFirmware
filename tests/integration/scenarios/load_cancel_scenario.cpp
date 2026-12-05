@@ -42,6 +42,7 @@
 ///     (LC-REFUSED). The host build has no allocator leak count, so a leak shows as the preset's synth left in the
 ///     song, an orphaned param manager or a held sample lease.
 
+#include "model/project_bridge/param_held.h"
 #include "scenarios/guest_drive.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
@@ -247,12 +248,12 @@ int32_t orphanedParamManagers() {
 		for (Output* list : {currentSong->live.media.first_output,
 		                     static_cast<Output*>(currentSong->live.media.first_hibernating_instrument)}) {
 			for (Output* output = list; output != nullptr; output = output->next) {
-				if (matches(deluge::bridge::BackupOwner{output})) {
+				if (matches(deluge::bridge::ParamHolder{output})) {
 					return true;
 				}
 				if (output->type == OutputType::KIT) {
 					for (Drum* drum : static_cast<Kit*>(output)->drums()) {
-						if (matches(deluge::bridge::BackupOwner{drum})) {
+						if (matches(deluge::bridge::ParamHolder{drum})) {
 							return true;
 						}
 					}

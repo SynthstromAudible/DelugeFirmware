@@ -26,6 +26,7 @@
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the app's sources).
 
 #include "instruments/classic/deluge_synth.h"
+#include "model/project_bridge/param_held.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 #include "scenarios/support/tier_window.h"
@@ -635,7 +636,7 @@ SoundDrum* addSampleDrum(Kit& kit, const char* name, const char* samplePath) {
 	holder->filePath = samplePath;
 	// The fixture stands in for a claim, and records the drum's ranges as a claim does.
 	deluge::edits::recordRanges(*drum, 0);
-	currentSong->live.param_backup.backUp(drum, nullptr, &paramManager, true);
+	deluge::bridge::hold_params(drum, nullptr, &paramManager, true);
 	return drum;
 }
 
@@ -653,7 +654,7 @@ bool writeKitPreset(const char* path, const KitPresetDrum* drums, int32_t count)
 		return setupFailed("kit", "no kit for the preset");
 	}
 	auto* kit = static_cast<Kit*>(kitBase);
-	currentSong->live.param_backup.backUp(*kit, nullptr, &kitParams, true);
+	deluge::bridge::hold_params(*kit, nullptr, &kitParams, true);
 	for (int32_t i = 0; i < count; i++) {
 		if (addSampleDrum(*kit, drums[i].name, drums[i].samplePath) == nullptr) {
 			return false;
@@ -678,7 +679,7 @@ bool writeSynthPreset(const char* path) {
 		return setupFailed("import-multi", "no synth for the preset");
 	}
 	static_cast<SoundInstrument*>(instrument)->setupAsBlankSynth(&paramManager, false);
-	currentSong->live.param_backup.backUp(*instrument, nullptr, &paramManager, true);
+	deluge::bridge::hold_params(*instrument, nullptr, &paramManager, true);
 	Error error = StorageManager::createXMLFile(path, smSerializer, /*mayOverwrite=*/true, /*displayErrors=*/false);
 	if (error != Error::NONE) {
 		return setupFailed("import-multi", "the synth preset file could not be created");

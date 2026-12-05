@@ -16,6 +16,7 @@
  */
 
 #include "model/instrument/kit_reconciler.h"
+#include "model/project_bridge/param_held.h"
 #include "model/project_bridge/param_tree.h"
 
 #include "io/midi/mapping_index_stale.h"
@@ -125,7 +126,7 @@ void DrumHibernation::let_go(::Song& song, project::KitRowId id) {
 	if (drum == nullptr) {
 		return;
 	}
-	song.live.param_backup.deleteFor(drum);
+	deluge::bridge::drop_held_params(drum);
 	bridge::release_owner_lanes(song, project::OwnerId::drum(std::to_underlying(id)));
 	if (drum->docDrum_ != nullptr) {
 		song.removeDocDrum(drum);

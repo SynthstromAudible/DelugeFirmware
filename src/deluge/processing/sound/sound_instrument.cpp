@@ -22,6 +22,7 @@
 #include "model/clip/instrument_clip.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
+#include "model/project_bridge/param_held.h"
 #include "model/project_bridge/param_tree.h"
 #include "model/song/song.h"
 #include "model/voice/voice_part.h"
@@ -62,7 +63,7 @@ bool SoundInstrument::writeDataToFile(Serializer& writer, Clip* clipForSavingOut
 		// If no activeClip, that means no Clip has this Output, so there should be a backedUpParamManager that we
 		// should use
 		if (!activeClip) {
-			paramManager = song->live.param_backup.getPreferablyWithClip(this, NULL);
+			paramManager = deluge::bridge::held_params(this, NULL);
 		}
 		else {
 			paramManager = nullptr;
@@ -245,7 +246,7 @@ void SoundInstrument::setupPatching(ModelStackWithTimelineCounter* modelStack) {
 		ensureInaccessibleParamPresetValuesWithoutKnobsAreZero(modelStackWithThreeMainThings);
 	}
 	else {
-		paramManager = (ParamManagerForTimeline*)modelStack->song->live.param_backup.getPreferablyWithClip(this, NULL);
+		paramManager = (ParamManagerForTimeline*)deluge::bridge::held_params(this, NULL);
 		ensureInaccessibleParamPresetValuesWithoutKnobsAreZeroWithMinimalDetails(paramManager, modelStack->song);
 	}
 
@@ -293,8 +294,7 @@ void SoundInstrument::setupWithoutActiveClip(ModelStack* modelStack) {
 
 	setupPatching(modelStackWithTimelineCounter);
 
-	ParamManager* paramManager =
-	    modelStackWithTimelineCounter->song->live.param_backup.getPreferablyWithClip(this, NULL);
+	ParamManager* paramManager = deluge::bridge::held_params(this, NULL);
 	if (!paramManager) {
 		FREEZE_WITH_ERROR("E173");
 	}
@@ -318,7 +318,7 @@ void SoundInstrument::setupPatchingForAllParamManagers(Song* song) {
 }
 
 void SoundInstrument::deleteBackedUpParamManagers(Song* song) {
-	song->live.param_backup.deleteFor(this);
+	deluge::bridge::drop_held_params(this);
 	// Also retire this instrument's tree-resident automation stores (keyed by Output::id), so the persistent tree
 	// stays a faithful mirror of live owners. Safe here: deleteForModControllable above destroyed every parked
 	// ParamManager, and the instrument's clips are gone by the time an Output is deleted, so nothing is still bound

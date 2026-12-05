@@ -15,7 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "model/project_bridge/param_backup.h"
+#include "model/project_bridge/param_held.h"
 #include "model/project_bridge/controls_bridge.h"
 
 #include "model/clip/clip.h"
@@ -51,7 +51,7 @@ ParamManager* takeOrGive(ParamManager& from, ParamManager* stealInto) {
 
 } // namespace
 
-std::optional<project::OwnerId> BackupOwner::adopted() const {
+std::optional<project::OwnerId> ParamHolder::adopted() const {
 	if (const auto* output = std::get_if<::Output*>(&owner_)) {
 		return (*output)->docOutput_ != nullptr && (*output)->id()
 		           ? std::optional{project::OwnerId::instrument(*(*output)->id())}
@@ -61,7 +61,7 @@ std::optional<project::OwnerId> BackupOwner::adopted() const {
 	return drum->docDrum_ != nullptr && drum->id() ? std::optional{project::OwnerId::drum(*drum->id())} : std::nullopt;
 }
 
-std::optional<project::OwnerId> BackupOwner::any_id() const {
+std::optional<project::OwnerId> ParamHolder::any_id() const {
 	if (const auto* output = std::get_if<::Output*>(&owner_)) {
 		return (*output)->id() ? std::optional{project::OwnerId::instrument(*(*output)->id())} : std::nullopt;
 	}
@@ -69,17 +69,17 @@ std::optional<project::OwnerId> BackupOwner::any_id() const {
 	return drum->id() ? std::optional{project::OwnerId::drum(*drum->id())} : std::nullopt;
 }
 
-::Output* BackupOwner::output() const {
+::Output* ParamHolder::output() const {
 	const auto* output = std::get_if<::Output*>(&owner_);
 	return output != nullptr ? *output : nullptr;
 }
 
-::Drum* BackupOwner::drum() const {
+::Drum* ParamHolder::drum() const {
 	const auto* drum = std::get_if<::Drum*>(&owner_);
 	return drum != nullptr ? *drum : nullptr;
 }
 
-ParamManagerForTimeline* cliplessSlotOf(BackupOwner owner) {
+ParamManagerForTimeline* cliplessSlotOf(ParamHolder owner) {
 	if (::Output* output = owner.output()) {
 		return &output->clipless_slot();
 	}
@@ -87,14 +87,14 @@ ParamManagerForTimeline* cliplessSlotOf(BackupOwner owner) {
 	return drum->type == DrumType::SOUND ? &static_cast<::SoundDrum*>(drum)->clipless_slot() : nullptr;
 }
 
-BackupOwner backupOwnerOf(::Sound& sound) {
+ParamHolder holderOf(::Sound& sound) {
 	if (sound.isDrum()) {
-		return BackupOwner{static_cast<::Drum&>(static_cast<::SoundDrum&>(sound))};
+		return ParamHolder{static_cast<::Drum&>(static_cast<::SoundDrum&>(sound))};
 	}
-	return BackupOwner{static_cast<::Output&>(static_cast<::SoundInstrument&>(sound))};
+	return ParamHolder{static_cast<::Output&>(static_cast<::SoundInstrument&>(sound))};
 }
 
-std::list<std::pair<uint32_t, ParamManagerForTimeline>>* ParamBackup::heldOf(BackupOwner owner) {
+std::list<std::pair<uint32_t, ParamManagerForTimeline>>* held_of(ParamHolder owner) {
 	if (::Output* output = owner.output()) {
 		return &output->held_for_clips_;
 	}
@@ -102,14 +102,14 @@ std::list<std::pair<uint32_t, ParamManagerForTimeline>>* ParamBackup::heldOf(Bac
 	return drum->type == DrumType::SOUND ? &static_cast<::SoundDrum*>(drum)->held_for_clips_ : nullptr;
 }
 
-ParamManager* ParamBackup::getForExactClip(BackupOwner owner, const ::Clip* clip, ParamManager* stealInto) {
+ParamManager* held_params_exact(ParamHolder owner, const ::Clip* clip, ParamManager* stealInto) {
 	const std::optional<uint32_t> clipId = clipIdOf(clip);
 	if (!clipId) {
 		ParamManagerForTimeline* clipless = cliplessSlotOf(owner);
 		return clipless != nullptr && clipless->containsAnyMainParamCollections() ? takeOrGive(*clipless, stealInto)
 		                                                                          : nullptr;
 	}
-	auto* held = heldOf(owner);
+	auto* held = held_of(owner);
 	if (held == nullptr) {
 		return nullptr;
 	}
@@ -124,10 +124,10 @@ ParamManager* ParamBackup::getForExactClip(BackupOwner owner, const ::Clip* clip
 	return result;
 }
 
-ParamManager* ParamBackup::getPreferablyWithClip(BackupOwner owner, const ::Clip* clip, ParamManager* stealInto) {
+ParamManager* held_params(ParamHolder owner, const ::Clip* clip, ParamManager* stealInto) {
 	// Its set for the clip, else its clipless set, else the first it holds for another clip
 	if (clip != nullptr) {
-		if (ParamManager* exact = getForExactClip(owner, clip, stealInto)) {
+		if (ParamManager* exact = held_params_exact(owner, clip, stealInto)) {
 			return exact;
 		}
 	}
@@ -135,7 +135,7 @@ ParamManager* ParamBackup::getPreferablyWithClip(BackupOwner owner, const ::Clip
 	    clipless != nullptr && clipless->containsAnyMainParamCollections()) {
 		return takeOrGive(*clipless, stealInto);
 	}
-	auto* held = heldOf(owner);
+	auto* held = held_of(owner);
 	if (held == nullptr || held->empty()) {
 		return nullptr;
 	}
@@ -146,8 +146,8 @@ ParamManager* ParamBackup::getPreferablyWithClip(BackupOwner owner, const ::Clip
 	return result;
 }
 
-void ParamBackup::backUp(BackupOwner owner, const ::Clip* clip, ParamManagerForTimeline* paramManager,
-                         bool shouldStealExpressionParamsToo) {
+void hold_params(ParamHolder owner, const ::Clip* clip, ParamManagerForTimeline* paramManager,
+                 bool shouldStealExpressionParamsToo) {
 	if (!paramManager->containsAnyMainParamCollections()) {
 		return;
 	}
@@ -157,7 +157,7 @@ void ParamBackup::backUp(BackupOwner owner, const ::Clip* clip, ParamManagerForT
 		if (!clipId) {
 			slot = cliplessSlotOf(owner);
 		}
-		else if (auto* held = heldOf(owner)) {
+		else if (auto* held = held_of(owner)) {
 			auto it = std::ranges::find_if(*held, [&](const auto& entry) { return entry.first == *clipId; });
 			slot = it != held->end() ? &it->second : &held->emplace_back(*clipId, ParamManagerForTimeline{}).second;
 		}
@@ -177,26 +177,25 @@ void ParamBackup::backUp(BackupOwner owner, const ::Clip* clip, ParamManagerForT
 	}
 }
 
-void ParamBackup::deleteFor(BackupOwner owner) {
+void drop_held_params(ParamHolder owner) {
 	if (ParamManagerForTimeline* clipless = cliplessSlotOf(owner)) {
 		clipless->destructAndForgetParamCollections();
 	}
-	if (auto* held = heldOf(owner)) {
+	if (auto* held = held_of(owner)) {
 		held->clear();
 	}
 }
 
-void ParamBackup::forEachHeld(::Song& song,
-                              deluge::base::function_ref<void(BackupOwner, uint32_t, ParamManager&)> visit) {
+void for_each_held(::Song& song, deluge::base::function_ref<void(ParamHolder, uint32_t, ParamManager&)> visit) {
 	const auto visitOutput = [&](::Output& output) {
 		for (auto& [clip, params] : output.held_for_clips_) {
-			visit(BackupOwner{output}, clip, params);
+			visit(ParamHolder{output}, clip, params);
 		}
 		if (output.type == OutputType::KIT) {
 			for (::Drum* drum : static_cast<::Kit&>(output).drums()) {
 				if (drum->type == DrumType::SOUND) {
 					for (auto& [clip, params] : static_cast<::SoundDrum*>(drum)->held_for_clips_) {
-						visit(BackupOwner{*drum}, clip, params);
+						visit(ParamHolder{*drum}, clip, params);
 					}
 				}
 			}
@@ -210,9 +209,9 @@ void ParamBackup::forEachHeld(::Song& song,
 	}
 }
 
-void ParamBackup::clip_gone(::Song& song, uint32_t clipId) {
-	std::vector<std::pair<BackupOwner, ParamManager*>> gone;
-	forEachHeld(song, [&](BackupOwner owner, uint32_t clip, ParamManager& params) {
+void held_clip_gone(::Song& song, uint32_t clipId) {
+	std::vector<std::pair<ParamHolder, ParamManager*>> gone;
+	for_each_held(song, [&](ParamHolder owner, uint32_t clip, ParamManager& params) {
 		if (clip == clipId) {
 			gone.emplace_back(owner, &params);
 		}
@@ -222,7 +221,7 @@ void ParamBackup::clip_gone(::Song& song, uint32_t clipId) {
 			clipless->destructAndForgetParamCollections();
 			clipless->receiveMains(*params);
 		}
-		auto* held = heldOf(owner);
+		auto* held = held_of(owner);
 		std::erase_if(*held, [&](const auto& entry) { return entry.first == clipId; });
 	}
 }

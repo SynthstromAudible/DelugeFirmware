@@ -7,7 +7,6 @@
 #include "model/instrument/kit_reconciler.h"
 #include "model/project_bridge/clips.h"
 #include "model/project_bridge/media_pool.h"
-#include "model/project_bridge/param_backup.h"
 #include "modulation/params/param.h"
 
 #include <array>
@@ -30,9 +29,6 @@ struct SongLive {
 	/// Snapshot of the global unpatched param values, captured while a param is held in automation mode so the live
 	/// (overridden) value can be restored afterwards.
 	std::array<int32_t, deluge::modulation::params::kMaxNumUnpatchedParams> unautomated_param_values{};
-	/// Parked ParamManagers, keyed by their owner's address and clip id; for a given owner the null-clip entry sorts
-	/// first. Node-based, so a ParamManager never moves in memory.
-	deluge::bridge::ParamBackup param_backup;
 	/// Drums whose kit rows are gone, kept so a row re-added takes its drum back (the kit-row reconciler's).
 	deluge::model::DrumHibernation drum_hibernation;
 	/// Clips the model no longer holds, kept so a clip re-added under its id takes its object back (the clips stage's).

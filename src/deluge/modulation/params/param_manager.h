@@ -99,14 +99,11 @@ public:
 	/// @brief The arp's set alone (a MIDI or gate kit row's): it does not count as a main collection.
 	Error setupArpOnly(deluge::arp::Owner arp);
 
-	void stealParamCollectionsFrom(ParamManager* other, bool stealExpressionParams = false);
 	/// @brief Take the collections of @p made, a manager made for this one (a default, a preset's), emptying it. This
 	/// manager keeps its own expression set if it has one, else takes @p made's.
 	void receive(ParamManager& made);
 	/// @brief receive(), leaving @p made's expression set with it.
 	void receiveMains(ParamManager& made);
-	/// Collections moved between managers by stealParamCollectionsFrom (host checks: a gesture moves none).
-	static inline uint32_t steals = 0;
 	Error cloneParamCollectionsFrom(ParamManager const* other, bool copyAutomation, bool cloneExpressionParams = false,
 	                                int32_t reverseDirectionWithLength = 0);
 	/// @brief Reverse all collections' automation in place.
@@ -230,7 +227,7 @@ private:
 	}
 
 private:
-	/// @brief stealParamCollectionsFrom's and receive's body.
+	/// @brief receive()'s and receiveMains()' body.
 	void takeFrom(ParamManager* other, bool stealExpressionParams);
 };
 

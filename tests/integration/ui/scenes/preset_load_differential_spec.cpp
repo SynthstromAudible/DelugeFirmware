@@ -12,6 +12,7 @@
 /// legacy's UI stack while the scene is up. UI timers never fire in this harness, so the side drives what they would:
 /// the instrument load's job after every step, and the long-press deadline where a case holds a button.
 
+#include "model/project_bridge/param_held.h"
 #include "support/board_buttons.h"
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
@@ -164,7 +165,7 @@ struct SongScope {
 			sleeper->name = spec.hibernating;
 			sleeper->setupAsDefaultSynth(&params);
 			// A hibernating synth keeps its params backed up with the song, as one that lost its last clip does.
-			song.song->live.param_backup.backUp(sleeper, nullptr, &params, true);
+			deluge::bridge::hold_params(sleeper, nullptr, &params, true);
 			song.song->addOutput(sleeper);
 			song.song->moveInstrumentToHibernationList(sleeper);
 		}

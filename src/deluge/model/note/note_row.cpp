@@ -3151,17 +3151,7 @@ int8_t NoteRow::getColourOffset(InstrumentClip* clip) {
 }
 
 /*
-void NoteRow::setDrumToNull(ModelStackWithTimelineCounter const* modelStack) {
-    if (paramManager.containsAnyParamCollections()) {
-        modelStack->song->live.param_backup.backUp(*drum, (Clip*)modelStack->getTimelineCounter(),
-&paramManager);
-
-        paramManager.forgetParamCollections();
-    }
-
-    drum = NULL;
-}
-*/
+ */
 
 // If NULL or a gate drum, no need to supply a Kit
 // song not required if setting to NULL
@@ -3274,7 +3264,7 @@ void NoteRow::setDrum(Drum* newDrum, Kit* kit, ModelStackWithNoteRow* modelStack
 
 		// The SoundDrum's param manager is fully sourced here (steal / clone / restore / fresh): borrow-point its
 		// unpatched + patched sets at DOM stores. Idempotent, so a manager restored
-		// from ParamBackup (already bound; its store travelled with the ParamSet) is left untouched.
+		// from the model (already bound to its lanes) is left untouched.
 		paramManager.bindMainParamSetDomStores();
 
 		Clip* clip = (Clip*)modelStack->getTimelineCounter();

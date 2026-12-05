@@ -3,7 +3,7 @@
 // keeps them and moves under the owner's id with the adoption.
 
 #include "model/fx/chain_params.h"
-#include "model/project_bridge/param_backup.h"
+#include "model/project_bridge/param_held.h"
 
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/view.h"
@@ -67,7 +67,7 @@ describe param_backup("the song's param backup by owner and clip id; a track's c
 				expect(audio->id().has_value()).to_be_true();
 			}
 			if (audio != nullptr && audio->id()) {
-				ParamManager* params = song->live.param_backup.getPreferablyWithClip(*audio, nullptr);
+				ParamManager* params = deluge::bridge::held_params(*audio, nullptr);
 				expect(params).not_().to_be_null();
 				expect(params).to_equal(static_cast<ParamManager*>(audio->clipless_params()));
 				if (params != nullptr) {
@@ -112,9 +112,9 @@ describe param_backup("the song's param backup by owner and clip id; a track's c
 		ParamManagerForTimeline params;
 		expect(params.setupWithPatching()).to_equal(Error::NONE);
 		Sound::initParams(&params);
-		f.song->live.param_backup.backUp(*drum, nullptr, &params, true);
+		deluge::bridge::hold_params(*drum, nullptr, &params, true);
 		expect(drum->clipless_params()).not_().to_be_null();
-		expect(f.song->live.param_backup.getPreferablyWithClip(*drum, nullptr))
+		expect(deluge::bridge::held_params(*drum, nullptr))
 		    .to_equal(static_cast<ParamManager*>(drum->clipless_params()));
 
 		static_cast<Kit*>(f.instrument)->addDrum(drum);

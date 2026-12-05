@@ -27,6 +27,7 @@
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/controls_bridge.h"
+#include "model/project_bridge/param_held.h"
 #include "model/project_bridge/param_selection.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
@@ -167,7 +168,7 @@ World makeWorld() {
 	ParamManagerForTimeline loose;
 	w.asleep = static_cast<SoundInstrument*>(StorageManager::createNewInstrument(OutputType::SYNTH, &loose));
 	w.asleep->setupAsDefaultSynth(&loose);
-	w.song->live.param_backup.backUp(w.asleep, nullptr, &loose, true);
+	deluge::bridge::hold_params(w.asleep, nullptr, &loose, true);
 	w.song->addOutput(w.asleep);
 	w.idle = addSynth(w.song);
 	w.audioClip = spec::detail::place<AudioClip>(*w.song);

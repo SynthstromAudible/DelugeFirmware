@@ -13,6 +13,7 @@
 #include "model/model_stack.h"
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/mapping_bridge.h"
+#include "model/project_bridge/param_held.h"
 #include "model/project_bridge/song_serialization.h"
 #include "model/song/song.h"
 #include "modulation/knob_target.h"
@@ -99,7 +100,7 @@ SoundInstrument* makeLooseSynth(::Song& song) {
 	ParamManagerForTimeline params;
 	auto* synth = static_cast<SoundInstrument*>(StorageManager::createNewInstrument(OutputType::SYNTH, &params));
 	synth->setupAsDefaultSynth(&params);
-	song.live.param_backup.backUp(synth, nullptr, &params, true);
+	deluge::bridge::hold_params(synth, nullptr, &params, true);
 	return synth;
 }
 
@@ -401,9 +402,9 @@ describe learned_knob_load("a sound's learned knobs as a load reads them", ${
 		expect(int(parked.setupWithPatching())).to_equal(int(Error::NONE), "the parked params' setup");
 		Sound::initParams(&parked);
 		seedPitch(parked);
-		f.song->live.param_backup.backUp(f.instrument, nullptr, &parked, true);
+		deluge::bridge::hold_params(f.instrument, nullptr, &parked, true);
 		ParamManager* backed = nullptr;
-		f.song->live.param_backup.forEachOf(f.instrument, [&](std::optional<uint32_t> clip, ParamManager& manager) {
+		deluge::bridge::for_each_held_of(f.instrument, [&](std::optional<uint32_t> clip, ParamManager& manager) {
 			if (!clip) {
 				backed = &manager;
 			}
