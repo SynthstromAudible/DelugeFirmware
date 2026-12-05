@@ -25,8 +25,6 @@
 
 #include <algorithm>
 #include <array>
-#include <utility>
-#include <vector>
 
 namespace deluge::gui::shell_host {
 
@@ -105,22 +103,17 @@ public:
 		}
 		currentSong->turnSoloingIntoJustPlaying(currentSong->project.arrangement.sections[section].num_repetitions
 		                                        > -1);
-		// By id, taken first: a launch can take a pending overdub out of the list
-		std::vector<project::ClipId> clips;
-		clips.reserve(currentSong->live.clips.session_clips.size());
-		for (const ::Clip* clip : currentSong->live.clips.session_clips) {
-			clips.push_back(project::ClipId{clip->id()});
-		}
-		for (const project::ClipId id : clips) {
-			const ::Clip* clip = currentSong->clipForId(std::to_underlying(id));
-			if (clip == nullptr) {
-				continue;
-			}
+		ClipArray& clips = currentSong->live.clips.session_clips;
+		for (int32_t i = 0; i < std::ssize(clips); i++) {
+			::Clip* clip = clips[i];
 			const bool toggles = (clip->section() == section) != clip->activeIfNoSolo;
 			session.apply({.kind = toggles ? LaunchCommand::Kind::TOGGLE : LaunchCommand::Kind::DISARM,
-			               .clip = id,
+			               .clip = project::ClipId{clip->id()},
 			               .immediate = true,
 			               .button_latency = kInternalButtonPressLatency});
+			// A launch can take a pending overdub out of the list, this clip too: go on after it, wherever it is now
+			const int32_t at = clips.getIndexForClip(clip);
+			i = at >= 0 ? at : i - 1;
 		}
 		session.launchSchedulingMightNeedCancelling();
 	}
@@ -180,10 +173,12 @@ public:
 		if (clip_at(address) != nullptr) {
 			edits::Context ctx{*currentSong, currentSong->project};
 			edits::SetClipLaunchStyle edit{address, style};
+			// The clip-mode menu's: it follows the cursor, so a run of its moves on one clip is one step
 			(void)edits::apply(ctx, edit,
 			                   edits::StepOpening{.type = ActionType::CLIP_EDIT,
 			                                      .addition = ActionAddition::ALLOWED,
-			                                      .join_same_scope_only = true});
+			                                      .join_same_scope_only = true,
+			                                      .from_menu = true});
 		}
 	}
 

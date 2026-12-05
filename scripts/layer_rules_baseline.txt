@@ -8,10 +8,11 @@ src/deluge/gui/ui/browser/sample_preview.cpp	no-param-kind-outside-runtime	5
 src/deluge/gui/ui/shell_automation_glue.cpp	no-param-kind-outside-runtime	1
 src/deluge/gui/ui/shell_host/learn_sink.cpp	no-param-kind-outside-runtime	1
 src/deluge/gui/ui/shell_host/session_edits.cpp	clip-list-writes	3
-src/deluge/gui/ui/shell_host/session_edits.cpp	launch-by-pointer	1
+src/deluge/gui/ui/shell_host/session_edits.cpp	launch-by-pointer	4
 src/deluge/gui/ui/slice_core.cpp	no-param-kind-outside-runtime	8
 src/deluge/gui/ui/sound_target.cpp	no-param-kind-outside-runtime	1
 src/deluge/gui/views/accidental_rows.cpp	note-row-stacks	1
+src/deluge/gui/views/arranger_view.cpp	launch-by-pointer	2
 src/deluge/gui/views/automation/editor_layout.h	no-param-kind-outside-runtime	1
 src/deluge/gui/views/automation/editor_layout/mod_controllable.cpp	no-param-kind-outside-runtime	23
 src/deluge/gui/views/automation/editor_layout/mod_controllable.h	no-param-kind-outside-runtime	5
@@ -88,7 +89,7 @@ src/deluge/processing/engines/audio_engine.cpp	model-calls-ui	2
 src/deluge/processing/recording/foreground_recording.cpp	model-calls-display	3
 src/deluge/processing/recording/foreground_recording.cpp	model-calls-ui	5
 src/deluge/processing/sound/sound_drum.cpp	model-calls-ui	1
-src/deluge/processing/stem_export/stem_export.cpp	launch-by-pointer	2
+src/deluge/processing/stem_export/stem_export.cpp	launch-by-pointer	6
 src/deluge/processing/stem_export/stem_export.cpp	model-calls-display	1
 src/deluge/processing/stem_export/stem_export.cpp	model-calls-ui	9
 src/deluge/storage/audio/async_sample_load.cpp	model-calls-display	1

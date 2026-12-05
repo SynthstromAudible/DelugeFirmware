@@ -4054,14 +4054,16 @@ void clipStatesTarget(Song* song) {
 	          deluge::edits::StepOpening{.type = ActionType::CLIP_EDIT, .addition = ActionAddition::NOT_ALLOWED})
 	          == Error::NONE,
 	      "clip states: the move applies");
-	actionLogger.updateAction(actionLogger.firstAction[BEFORE]); // the scrolls after: as the view left them
+	a->yScroll = 15; // the step's scrolls after: as the view left them
+	b->yScroll = 19;
+	actionLogger.updateAction(actionLogger.firstAction[BEFORE]);
 	a->yScroll = 77;
 	b->yScroll = 88;
 	check(actionLogger.revert(BEFORE, false, true), "clip states: undone");
 	check(a->yScroll == 5 && a->wrapEditLevel == 96, "clip states: undone, the moved clip has its own state");
 	check(b->yScroll == 9 && b->wrapEditLevel == 48, "clip states: undone, the other clip has its own state");
 	check(actionLogger.revert(AFTER, false, true), "clip states: redone");
-	check(a->yScroll == 5 && b->yScroll == 9, "clip states: redone, each clip has its own state");
+	check(a->yScroll == 15 && b->yScroll == 19, "clip states: redone, each clip has its scroll after the step");
 	actionLogger.deleteAllLogs();
 }
 
@@ -4131,6 +4133,27 @@ void currentClipGoneTarget(Song* song) {
 	}
 	check(null_or_held(song, getCurrentClip()), "current clip gone: undone, no freed clip is current");
 	actionLogger.deleteAllLogs();
+
+	// Again with the undo drawn, from the arranger: a step made in the gone clip's view takes no animation into it
+	Clip* overdub_again = song->createPendingNextOverdubBelowClip(a, at, OverDubType::Normal);
+	if (overdub_again != nullptr && overdub_again != a) {
+		RootUI* const root_before = getRootUI();
+		song->setCurrentClip(overdub_again);
+		setRootUILowLevel(&instrumentClipView); // the step made in the clip's view
+		Action* drawn = actionLogger.getNewAction(ActionType::CLIP_EDIT, ActionAddition::NOT_ALLOWED);
+		(void)deluge::channel::note_dropped_clip(*overdub_again);
+		deluge::channel::remove_dropped_clips(*song);
+		setRootUILowLevel(&arrangerView);
+		if (drawn != nullptr) {
+			(void)actionLogger.revert(BEFORE, true, true);
+		}
+		check(null_or_held(song, getCurrentClip()), "current clip gone: undone in view, no freed clip is current");
+		check(getRootUI() == &arrangerView, "current clip gone: undone in view, the arranger stays");
+		actionLogger.deleteAllLogs();
+		if (root_before != nullptr) {
+			setRootUILowLevel(root_before);
+		}
+	}
 	if (before != nullptr && null_or_held(song, before)) {
 		song->setCurrentClip(before);
 	}
@@ -5257,7 +5280,7 @@ InstrumentClip* firstAddressableClip(Song* song) {
 	return nullptr;
 }
 
-// A clip's launch style set through the launch port twice in one visit: one step, undone to the style it began with and
+// A clip's launch style set through the launch port twice in a run: one step, undone to the style it began with and
 // redone to the last; the record holds it.
 void launchStyleTarget(Song* song) {
 	InstrumentClip* clip = firstAddressableClip(song);
@@ -5277,7 +5300,7 @@ void launchStyleTarget(Song* song) {
 	deluge::project::DocClip* doc = song->project.resolveClip(address);
 	check(doc != nullptr && doc->launch_style == last, "launch-style: DocClip matches accessor");
 	check(actionLogger.firstAction[BEFORE] != nullptr && actionLogger.firstAction[BEFORE]->nextAction == nullptr,
-	      "launch-style: one step for the visit");
+	      "launch-style: one step for the run");
 	revert_checked(BEFORE, false, false);
 	check(clip->launchStyle() == before, "launch-style: undone to the style it began with");
 	revert_checked(AFTER, false, false);
@@ -5344,13 +5367,20 @@ void sectionTarget(Song* song) {
 	const uint8_t b_before = b->section();
 	const deluge::project::ClipAddress a_address = *deluge::edits::clipAddressFor(*a);
 	const deluge::project::ClipAddress b_address = *deluge::edits::clipAddressFor(*b);
-	deluge::gui::shell_host::launch_actions().cycle_clip_section(a_address);
-	deluge::gui::shell_host::launch_actions().cycle_clip_section(a_address);
-	deluge::gui::shell_host::launch_actions().cycle_clip_section(a_address);
+	// A run of turns on the first clip, until it is in another section than it began in (the cycle can come round)
+	int32_t turns = 0;
+	while (turns < 2 || (a->section() == a_before && turns < 8)) {
+		deluge::gui::shell_host::launch_actions().cycle_clip_section(a_address);
+		turns++;
+	}
 	const uint8_t a_after = a->section();
+	check(a_after != a_before, "section: the run moves the clip's section");
+	check(actionLogger.firstAction[BEFORE] != nullptr && actionLogger.firstAction[BEFORE]->nextAction == nullptr,
+	      "section: the run is one step");
 	deluge::gui::shell_host::launch_actions().cycle_clip_section(b_address);
 	const uint8_t b_after = b->section();
-	check(a_after != a_before || b_after != b_before, "section: the cycle moves a clip's section");
+	check(actionLogger.firstAction[BEFORE] != nullptr && actionLogger.firstAction[BEFORE]->nextAction != nullptr,
+	      "section: another clip's turn is a step of its own");
 	deluge::project::DocClip* doc = song->project.resolveClip(a_address);
 	check(doc != nullptr && doc->section == a_after, "section: DocClip matches accessor");
 	revert_checked(BEFORE, false, false);

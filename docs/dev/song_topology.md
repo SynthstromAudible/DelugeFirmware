@@ -383,8 +383,8 @@ in the audio clip's view) is one `CLIP_EDIT` step per turn. An instrument clip c
 A launch, solo, record-arm or disarm from outside the engine is a `playback::LaunchCommand` naming its clip by id,
 which `Session::apply` carries out (P5-3e1). Launch state is the engine's runtime state, not model data, and no launch is
 an undo step; the `launch-by-pointer` layer rule keeps gestures from writing it. A clip's section and launch style are
-model data, changed by reversible Edits: a run of section turns on one clip is one step, and so are a visit's moves in
-the clip-mode menu.
+model data, changed by reversible Edits: a run of section turns on one clip is one step, and so is a run of the
+clip-mode menu's moves on one clip.
 
 A recording begun at a launch records its undo by id: the render notes the start on the channel
 (`channel::note_recording_start`), and the commit before the next job (or an undo's, or at once on the interaction

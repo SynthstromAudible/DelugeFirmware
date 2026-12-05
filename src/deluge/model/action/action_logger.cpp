@@ -53,8 +53,8 @@
 #include "playback/playback_handler.h"
 #include "playback/playhead_checks.h"
 #include "processing/engines/audio_engine.h"
+#include "util/exceptions.h"
 #include "util/functions.h"
-#include "util/launch_style_menu_open.h"
 #include "util/note_editor_open.h"
 #include "util/notify.h"
 #include "util/pattern_load_open.h"
@@ -100,7 +100,7 @@ void ActionLogger::deleteLastAction() {
 	delugeDealloc(toDelete);
 }
 
-Action* ActionLogger::getNewAction(ActionType newActionType, ActionAddition addToExistingIfPossible) {
+Action* ActionLogger::getNewAction(ActionType newActionType, ActionAddition addToExistingIfPossible, bool from_menu) {
 #if ALPHA_OR_BETA_VERSION
 	if (deluge::memory::onRenderTier()) {
 		++deluge::modulation::renderUndoCalls;
@@ -118,12 +118,11 @@ Action* ActionLogger::getNewAction(ActionType newActionType, ActionAddition addT
 	// Exception for sound editor note row editor UI which can edit note rows on the grid
 	// Exception for the pattern load browser, which pastes into the clip's note rows
 	// Exception for the scale list, whose change of scale moves the clips' notes
-	// Exception for the clip-mode menu, whose launch-style change is an Edit
+	// Exception for a menu's Edit, made with the menu up: undoable as any Edit is
 	// Exception for a recording's step: a take is not a menu's edit, and records whatever is on the screen
-	if ((getCurrentUI() != getRootUI()) && newActionType != ActionType::RECORD
+	if ((getCurrentUI() != getRootUI()) && newActionType != ActionType::RECORD && !from_menu
 	    && (!(deluge::gui::ui::noteEditorOpen() || deluge::gui::ui::noteRowEditorOpen()))
-	    && !deluge::gui::ui::patternLoadOpen() && !deluge::gui::ui::scaleListOpen()
-	    && !deluge::gui::ui::launchStyleMenuOpen()) {
+	    && !deluge::gui::ui::patternLoadOpen() && !deluge::gui::ui::scaleListOpen()) {
 		return nullptr;
 	}
 
@@ -366,6 +365,11 @@ void ActionLogger::revertAction(Action* action, bool updateVisually, bool doNavi
 	::Clip* step_clip =
 	    action->current_clip ? currentSong->clipForId(std::to_underlying(*action->current_clip)) : nullptr;
 	std::vector<std::size_t> states_after_revert;
+	try {
+		states_after_revert.reserve(action->clip_states.size());
+	} catch (deluge::exception&) {
+		// No room: clips the revert brings back keep the view state they had
+	}
 
 	Animation whichAnimation = Animation::NONE;
 	uint32_t songZoomBeforeTransition = currentSong->persistentView.xZoom[NAVIGATION_CLIP];
@@ -390,8 +394,10 @@ void ActionLogger::revertAction(Action* action, bool updateVisually, bool doNavi
 		// We only want to display one animation
 
 		// A browser can undo its preview while still open. Restore the data underneath it without navigating
-		// away or treating the overlay as a TimelineView for scroll/zoom animations.
-		if (updateVisually && getCurrentUI() == getRootUI()) {
+		// away or treating the overlay as a TimelineView for scroll/zoom animations. A step whose clip the song does
+		// not hold now (the revert may bring it back) takes no animation: they enter or change to that clip
+		const bool step_clip_held = !action->current_clip || step_clip != nullptr;
+		if (updateVisually && getCurrentUI() == getRootUI() && step_clip_held) {
 
 			// Switching between session / arranger
 			if (action->view == &sessionView && getCurrentUI() == &arrangerView) {
@@ -476,7 +482,9 @@ void ActionLogger::revertAction(Action* action, bool updateVisually, bool doNavi
 			const auto& [id, state] = action->clip_states[i];
 			::Clip* clip = currentSong->clipForId(std::to_underlying(id));
 			if (clip == nullptr) {
-				states_after_revert.push_back(i);
+				if (states_after_revert.size() < states_after_revert.capacity()) {
+					states_after_revert.push_back(i);
+				}
 			}
 			else if (clip->type == ClipType::INSTRUMENT) {
 				// The gold knobs edit the selected row's params unless they act on the whole clip

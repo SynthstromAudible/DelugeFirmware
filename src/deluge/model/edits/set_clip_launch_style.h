@@ -8,7 +8,7 @@
 
 namespace deluge::edits {
 
-/// @brief Set a clip's launch style: the clip-mode menu, which follows its cursor. A visit's moves on one clip are one
+/// @brief Set a clip's launch style: the clip-mode menu, which follows its cursor. A run of moves on one clip is one
 ///        step, which undo takes back to the style it began with.
 class SetClipLaunchStyle final : public ReversibleEdit {
 public:

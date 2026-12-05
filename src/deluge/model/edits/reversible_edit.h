@@ -40,7 +40,7 @@ enum class MergeKey : uint8_t {
 	CLIP_LENGTH, ///< A run of one clip's length turns: the step gathers its states, the oldest kept (scoped by clip).
 	RECORDED_NOTES,    ///< A take's recorded notes on one row: exact changes, the newest first (scoped by row).
 	CLIP_SECTION,      ///< A run of one clip's section turns: the step keeps the oldest section (scoped by clip).
-	CLIP_LAUNCH_STYLE, ///< A visit's launch-style moves on one clip: the step keeps the oldest style (scoped by clip).
+	CLIP_LAUNCH_STYLE, ///< A run of one clip's launch-style moves: the step keeps the oldest style (scoped by clip).
 };
 
 /// @brief An Edit that applies and returns its own inverse, as model data.
@@ -129,6 +129,9 @@ struct StepOpening {
 	/// Refuse the edit, with nothing changed, when no step can open (a menu is up, the arrangement records, no room): a
 	/// gesture that was never made without its undo.
 	bool require_step = false;
+	/// The edit is a menu's (made with the menu up): its step opens though a menu is up, as a legacy menu edit's does
+	/// not.
+	bool from_menu = false;
 };
 
 /// @brief As apply(Context&, ReversibleEdit&, Action*), opening the step after the take's values are committed.

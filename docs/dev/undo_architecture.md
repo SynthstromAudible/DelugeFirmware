@@ -46,7 +46,8 @@ events become writes to the note records, and an undo applies a transaction's in
     record holds a `Clip*` (P5-3e1);
   - a clip's section and launch style are reversible Edits (P5-3e1).
 - **Still screen-gated:** every other step. `ActionLogger::getNewAction` refuses a step while a menu is the current UI,
-  except for the note editors, the pattern loader, the scale list, the clip-mode menu and recording. The rule protects against legacy menu
+  except for the note editors, the pattern loader, the scale list, recording, and an Edit made from a menu
+  (`StepOpening::from_menu`, the clip-mode menu's). The rule protects against legacy menu
   edits that record nothing. It goes once every menu edit is an Edit.
 - **A take's step is still the newest RECORD step.** The drain records into whatever RECORD step is open or opens one.
   Keying it by the recording pass is P5-3e2.

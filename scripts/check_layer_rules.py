@@ -536,7 +536,7 @@ RULES = [
         ),
         "symbol",
         (
-            r"(?:->|\.)\s*(?:armState|armedForRecording)\s*=(?!=)"
+            r"(?:->|\.)\s*(?:armState|armedForRecording|activeIfNoSolo|soloingInSessionMode)\s*=(?!=)"
             r"|\bsession\s*\.\s*(?:toggleClipStatus|soloClipAction|userWantsToUnsoloClip|armClipToStopAction"
             r"|cancelArmingForClip|armClipLowLevel|unsoloClip|scheduleFillClip|userWantsToArmClipsToStartOrSolo"
             r"|armClipToStartOrSoloUsingQuantization)\s*\("

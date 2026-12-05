@@ -3110,8 +3110,9 @@ bool PlaybackHandler::offerNoteToLearnedThings(MIDICable& cable, bool on, int32_
 			foundAnything = true;
 		}
 		else if (const auto* mute = std::get_if<deluge::project::ClipMuteTarget>(&hit.target)) {
-			// By its id: a toggle before this one may have taken a clip out of the list, this one included
-			if (currentSong->clipForId(mute->clip_id) == nullptr) {
+			// A session clip, by its id: a toggle before this one may have taken a clip out of the list, this one too
+			if (!std::ranges::any_of(currentSong->live.clips.session_clips,
+			                         [&](const Clip* clip) { return clip->id() == mute->clip_id; })) {
 				continue;
 			}
 
@@ -3448,21 +3449,19 @@ probablyExitRecordMode:
 		anyGotArmedToStop = false;
 
 		{
-			// Each session clip recording, by id, taken first: arming one to stop can take a pending overdub out of the
-			// list
-			std::vector<deluge::project::ClipId> to_stop;
-			for (Clip* clip : currentSong->live.clips.session_clips) {
+			// For each Clip in session, from the bottom: arming one to stop can take a pending overdub out of the list,
+			// so the walk goes on from where the clip is after it
+			ClipArray& clips = currentSong->live.clips.session_clips;
+			for (int32_t c = std::ssize(clips) - 1; c >= 0; c--) {
+				Clip* clip = clips[c];
 				if (clip->armState == ArmState::OFF && clip->getCurrentlyRecordingLinearly()) {
-					to_stop.push_back(deluge::project::ClipId{clip->id()});
-				}
-			}
-			for (auto it = to_stop.rbegin(); it != to_stop.rend(); ++it) {
-				Clip* clip = currentSong->clipForId(std::to_underlying(*it));
-				if (clip != nullptr && clip->armState == ArmState::OFF && clip->getCurrentlyRecordingLinearly()) {
 					anyGotArmedToStop = true;
 					session.apply({.kind = deluge::playback::LaunchCommand::Kind::TOGGLE,
-					               .clip = *it,
+					               .clip = deluge::project::ClipId{clip->id()},
 					               .button_latency = kMIDIKeyInputLatency});
+					if (const int32_t at = clips.getIndexForClip(clip); at >= 0) {
+						c = std::min(c, at);
+					}
 				}
 			}
 		}
