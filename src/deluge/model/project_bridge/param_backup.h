@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "base/function_ref.h"
 #include "modulation/params/param_manager.h" // ParamManager (stored by value)
 #include "project/backed_params.h"           // BackedParamKey
 #include "util/containers.h"                 // deluge::fast_map
@@ -79,79 +80,47 @@ private:
 [[nodiscard]] ParamManagerForTimeline* cliplessSlotOf(BackupOwner owner);
 
 struct ParamBackup {
-	/// @brief A backup whose owner is not adopted yet.
-	struct Pending {
-		BackupOwner owner;
-		std::optional<uint32_t> clip_id;
-		ParamManager params;
-	};
-
-	deluge::fast_map<project::BackedParamKey, ParamManager> map;
-	std::list<Pending> pending; ///< a list, so a ParamManager it hands out stays put
-
-	/// @brief The backed-up ParamManager for exactly (owner, clip), or nullptr.
-	///
-	/// If @p stealInto is given, the entry's collections are moved into it and the entry erased.
-	/// @param owner     The owner.
-	/// @param clip      The clip; null for the owner's own (no-clip) entry.
-	/// @param stealInto Optional destination to move the entry's collections into.
-	/// @return The entry (or @p stealInto when stolen into), or nullptr if none.
+	/// @brief The set held for exactly @p clip by @p owner (its clipless set for a null clip), handed over into
+	/// @p stealInto when given.
+	/// @return The set (or @p stealInto), or nullptr if none.
 	ParamManager* getForExactClip(BackupOwner owner, const ::Clip* clip, ParamManager* stealInto = nullptr);
 
-	/// @brief A backed-up ParamManager for @p owner: the entry for exactly @p clip if there is one, else the owner's
-	///        first entry (its no-clip entry when present).
-	///
-	/// If @p stealInto is given, the entry is moved into it and erased.
-	/// @param owner     The owner.
-	/// @param clip      The clip whose own entry is preferred; may be null.
-	/// @param stealInto Optional destination to move the entry into.
-	/// @return The entry (or @p stealInto when stolen into), or nullptr if none.
+	/// @brief The set @p owner holds for @p clip, else its clipless set, else the first it holds for another clip.
+	/// @return The set (or @p stealInto), or nullptr if none.
 	ParamManager* getPreferablyWithClip(BackupOwner owner, const ::Clip* clip, ParamManager* stealInto = nullptr);
 
-	/// @brief Stash @p paramManager under (owner, clip), stealing its param collections.
-	/// @param owner                          The owner.
-	/// @param clip                           The clip; null for the owner's own entry.
-	/// @param paramManager                   The manager whose collections are stolen.
-	/// @param shouldStealExpressionParamsToo Whether to steal the expression params as well.
+	/// @brief Hold @p paramManager's collections for (owner, clip): its clipless set for a null clip.
 	void backUp(BackupOwner owner, const ::Clip* clip, ParamManagerForTimeline* paramManager,
 	            bool shouldStealExpressionParamsToo = false);
 
-	/// @brief Erase every entry belonging to @p owner, by its id and pending alike.
-	/// @param owner The owner.
+	/// @brief Let go of every set @p owner holds.
 	void deleteFor(BackupOwner owner);
 
-	/// @brief A clip is gone for good: each owner's backup for it becomes the owner's clipless set (held by the owner),
-	/// replacing the one there.
-	/// @param song The song, to find each owner by its id.
-	/// @param clipId The clip's id.
+	/// @brief A clip is gone for good: a set an owner holds for it becomes the owner's clipless set, replacing it.
 	void clip_gone(::Song& song, uint32_t clipId);
 
-	/// @brief Move @p owner's pending entries into the map under its id, now that its song has adopted it.
-	/// @param owner The owner, adopted.
-	void adopt(BackupOwner owner);
+	/// @brief Nothing: an owner holds its sets itself, whatever its id.
+	void adopt(BackupOwner /*owner*/) {}
 
-	/// @brief Every entry of @p owner, by its key: the map's entries for its id when it is adopted, else its pending
-	///        entries (keyed by its id if it has one, else by a null owner).
-	/// @param owner The owner.
-	/// @param visit Called with (clip id, params) for each entry.
+	/// @brief Visit every set @p owner holds: its clipless set (clip id nullopt), then each it holds for a clip.
 	template <typename Visit>
 	void forEachOf(BackupOwner owner, Visit visit) {
 		if (ParamManagerForTimeline* clipless = cliplessSlotOf(owner);
 		    clipless != nullptr && clipless->containsAnyMainParamCollections()) {
 			visit(std::optional<uint32_t>{}, *clipless);
 		}
-		if (const std::optional<project::OwnerId> id = owner.adopted()) {
-			for (auto it = map.lower_bound({*id, std::nullopt}); it != map.end() && it->first.owner == *id; ++it) {
-				visit(it->first.clip_id, it->second);
-			}
-			return;
-		}
-		for (Pending& entry : pending) {
-			if (entry.owner.is(owner)) {
-				visit(entry.clip_id, entry.params);
+		if (auto* held = heldOf(owner)) {
+			for (auto& [clip, params] : *held) {
+				visit(std::optional<uint32_t>{clip}, params);
 			}
 		}
 	}
+
+	/// @brief Visit every set every owner in @p song holds for a clip, with its owner.
+	static void forEachHeld(::Song& song, deluge::base::function_ref<void(BackupOwner, uint32_t, ParamManager&)> visit);
+
+	/// @brief Where @p owner holds sets for clips; nullptr for a drum other than a sound drum.
+	[[nodiscard]] static std::list<std::pair<uint32_t, ParamManagerForTimeline>>* heldOf(BackupOwner owner);
 };
 
 } // namespace deluge::bridge

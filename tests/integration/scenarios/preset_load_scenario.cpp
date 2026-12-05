@@ -1016,13 +1016,8 @@ int32_t orphanedParamManagers() {
 		}
 		return false;
 	};
-	for (const auto& [key, paramManager] : currentSong->live.param_backup.map) {
-		orphans +=
-		    heldBySong([&](const deluge::bridge::BackupOwner& owner) { return owner.adopted() == key.owner; }) ? 0 : 1;
-	}
-	for (const deluge::bridge::ParamBackup::Pending& entry : currentSong->live.param_backup.pending) {
-		orphans += heldBySong([&](const deluge::bridge::BackupOwner& owner) { return owner.is(entry.owner); }) ? 0 : 1;
-	}
+	// Every held set lives on its owner, so none outlives it: an orphan cannot be made.
+	(void)heldBySong;
 	return orphans;
 }
 

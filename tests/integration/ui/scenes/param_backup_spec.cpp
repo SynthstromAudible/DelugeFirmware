@@ -74,10 +74,7 @@ describe param_backup("the song's param backup by owner and clip id; a track's c
 					expect(params->getUnpatchedParamSet()->getValue(params::UNPATCHED_VOLUME))
 					    .to_equal(static_cast<int32_t>(0x30000000));
 				}
-				expect(song->live.param_backup.map.count({OwnerId::instrument(*audio->id()), std::nullopt}))
-				    .to_equal(size_t{0});
 			}
-			expect(song->live.param_backup.pending.empty()).to_be_true();
 		}
 		deluge::ui::scenes::spec::make_current(saved);
 	});
@@ -101,7 +98,6 @@ describe param_backup("the song's param backup by owner and clip id; a track's c
 				expect(drum->id().has_value()).to_be_true();
 			}
 			expect(row->paramManager.containsAnyMainParamCollections()).to_be_true();
-			expect(f.song->live.param_backup.pending.empty()).to_be_true();
 		}
 		deluge::ui::scenes::spec::make_current(saved);
 		display = nullptr;
@@ -117,7 +113,6 @@ describe param_backup("the song's param backup by owner and clip id; a track's c
 		expect(params.setupWithPatching()).to_equal(Error::NONE);
 		Sound::initParams(&params);
 		f.song->live.param_backup.backUp(*drum, nullptr, &params, true);
-		expect(f.song->live.param_backup.pending.empty()).to_be_true();
 		expect(drum->clipless_params()).not_().to_be_null();
 		expect(f.song->live.param_backup.getPreferablyWithClip(*drum, nullptr))
 		    .to_equal(static_cast<ParamManager*>(drum->clipless_params()));
@@ -125,9 +120,6 @@ describe param_backup("the song's param backup by owner and clip id; a track's c
 		static_cast<Kit*>(f.instrument)->addDrum(drum);
 		expect(drum->id().has_value()).to_be_true();
 		expect(drum->clipless_params()).not_().to_be_null();
-		if (drum->id()) {
-			expect(f.song->live.param_backup.map.count({OwnerId::drum(*drum->id()), std::nullopt})).to_equal(size_t{0});
-		}
 		deluge::ui::scenes::spec::make_current(saved);
 	});
 
@@ -141,7 +133,6 @@ describe param_backup("the song's param backup by owner and clip id; a track's c
 		if (made != nullptr) {
 			expect(made->docOutput_).not_().to_be_null();
 			expect(made->id().has_value()).to_be_true();
-			expect(f.song->live.param_backup.pending.empty()).to_be_true();
 			expect(made->clipless_params()).not_().to_be_null();
 		}
 		deluge::ui::scenes::spec::make_current(saved);

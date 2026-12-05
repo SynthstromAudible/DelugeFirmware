@@ -470,29 +470,17 @@ void Song::deleteAllOutputs(Output** prevPointer) {
 }
 
 void Song::deleteAllBackedUpParamManagers() {
-	while (!live.param_backup.map.empty()) {
-		live.param_backup.map.erase(live.param_backup.map.begin());
-	}
-	while (!live.param_backup.pending.empty()) {
-		live.param_backup.pending.pop_front();
-	}
+	// Every set an owner holds goes with the owner; the clips' are dropped here as their callers expect
+	deleteAllBackedUpParamManagersWithClips();
 }
 
 void Song::deleteAllBackedUpParamManagersWithClips() {
-	for (auto it = live.param_backup.map.begin(); it != live.param_backup.map.end();) {
-		if (it->first.clip_id.has_value()) {
-			it = live.param_backup.map.erase(it);
-		}
-		else {
-			++it;
-		}
+	std::vector<deluge::bridge::BackupOwner> owners;
+	deluge::bridge::ParamBackup::forEachHeld(
+	    *this, [&](deluge::bridge::BackupOwner owner, uint32_t, ParamManager&) { owners.push_back(owner); });
+	for (deluge::bridge::BackupOwner owner : owners) {
+		deluge::bridge::ParamBackup::heldOf(owner)->clear();
 	}
-	std::erase_if(live.param_backup.pending, [](const deluge::bridge::ParamBackup::Pending& entry) {
-		if (!entry.clip_id.has_value()) {
-			return false;
-		}
-		return true;
-	});
 }
 
 bool Song::completeBlankPreset(const deluge::storage::AcquireResult& acquired) {

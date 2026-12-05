@@ -20,6 +20,7 @@
 /// @file
 /// @brief A param manager built from the model: the lanes at a tree key are the truth, and the manager plays them.
 
+#include "base/function_ref.h"
 #include "model/project_bridge/param_tree.h"
 
 class Clip;
@@ -55,6 +56,11 @@ void park_params(::Song& song, const ParamOwner& owner, Clip& clip, ParamManager
 /// clipless lanes, replacing any (an audio clip's, its track's), and each such owner's clipless set is rebuilt from
 /// them. Expression is not taken.  [interaction]
 void clip_destroyed(::Song& song, Clip& clip);
+
+/// @brief Call @p visit with a manager built over each of @p owner's parked lanes (bound to them, so what it writes
+/// lands there), the manager dropped after.  [interaction]
+void for_each_parked(::Song& song, const ParamOwner& owner,
+                     deluge::base::function_ref<void(ParamManagerForTimeline&)> visit);
 
 /// @brief Whether @p owner has params somewhere a clip can take them: its clipless set, the song's backup (an owner not
 /// adopted yet), or lanes the model parks for it.  [interaction]

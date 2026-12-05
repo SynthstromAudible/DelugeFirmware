@@ -97,9 +97,8 @@ Counts count(Song& song) {
 			}
 		}
 	}
-	for (auto& [key, manager] : song.live.param_backup.map) {
-		counts.add(manager);
-	}
+	deluge::bridge::ParamBackup::forEachHeld(
+	    song, [&](deluge::bridge::BackupOwner, uint32_t, ParamManager& manager) { counts.add(manager); });
 	return counts;
 }
 

@@ -428,6 +428,27 @@ void clip_destroyed(::Song& song, Clip& clip) {
 	song.live.param_backup.clip_gone(song, clipId); // an owner not adopted yet: its pending backups
 }
 
+void for_each_parked(::Song& song, const ParamOwner& owner,
+                     deluge::base::function_ref<void(ParamManagerForTimeline&)> visit) {
+	const std::optional<project::OwnerId> id = owner_id(owner);
+	if (!id) {
+		return;
+	}
+	std::vector<ParamOwnerKey> keys;
+	auto& entries = song.project.backed_params.by_owner;
+	for (auto it = entries.lower_bound({*id, std::nullopt}); it != entries.end() && it->first.owner == *id; ++it) {
+		if (it->first.clip_id && parked(song, owner, *it->first.clip_id)) {
+			keys.emplace_back(it->first);
+		}
+	}
+	for (const ParamOwnerKey& key : keys) {
+		ParamManagerForTimeline lanes;
+		if (build_from_model(song.project, owner, key, lanes)) {
+			visit(lanes);
+		}
+	}
+}
+
 bool has_params(::Song& song, const ParamOwner& owner) {
 	if (ParamManagerForTimeline* clipless = clipless_slot_of(owner);
 	    clipless != nullptr && clipless->containsAnyMainParamCollections()) {

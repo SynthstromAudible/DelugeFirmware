@@ -17,6 +17,7 @@
 
 #include "processing/sound/sound.h"
 #include "arp/params.h"
+#include "model/project_bridge/param_build.h"
 #include "modulation/params/arp_param_set.h"
 
 #include "bench/render_profile.h"
@@ -2173,6 +2174,14 @@ void Sound::ensureInaccessibleParamPresetValuesWithoutKnobsAreZero(Song* song) {
 			    ensureInaccessibleParamPresetValuesWithoutKnobsAreZeroWithMinimalDetails(&params, song);
 		    }
 	    });
+
+	// And the lanes the model parks for its clips that left it, as main's backups held them
+	deluge::bridge::ParamOwner owner =
+	    isDrum() ? deluge::bridge::ParamOwner{static_cast<Drum*>(static_cast<SoundDrum*>(this))}
+	             : deluge::bridge::ParamOwner{static_cast<Output*>(static_cast<SoundInstrument*>(this))};
+	deluge::bridge::for_each_parked(*song, owner, [&](ParamManagerForTimeline& params) {
+		ensureInaccessibleParamPresetValuesWithoutKnobsAreZeroWithMinimalDetails(&params, song);
+	});
 
 	song->ensureInaccessibleParamPresetValuesWithoutKnobsAreZero(this); // What does this do exactly, again?
 }

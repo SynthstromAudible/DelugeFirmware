@@ -23,6 +23,7 @@
 #include "modulation/arpeggiator.h"
 #include "processing/sound/sound.h"
 #include "util/c_string.h"
+#include <list>
 #include <string>
 
 class ModelStackWithTimelineCounter;
@@ -39,6 +40,9 @@ public:
 	/// Whether the clipless slot holds a view of a clip's parked lanes (main's first backup, played but not taken), not
 	/// the owner's clipless set: an attaching clip discards it and takes the parked lanes.
 	bool clipless_is_view_ = false;
+	/// Sets held for clips by id where no model key can hold them yet (a file read before the owner had its id, an
+	/// owner not adopted): each clip's attach takes its own, as main took a pending backup.
+	std::list<std::pair<uint32_t, ParamManagerForTimeline>> held_for_clips_;
 
 	bool nameIsDiscardable = false;
 
