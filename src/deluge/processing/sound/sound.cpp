@@ -5343,8 +5343,10 @@ ModelStackWithAutoParam* Sound::getParamFromMIDIKnob(MIDIKnob& knob, ModelStackW
 	ModelStackWithParamId* modelStackWithParamId =
 	    modelStack->addParamCollectionAndId(summary->paramCollection, summary, paramId);
 
-	ModelStackWithAutoParam* modelStackWithAutoParam = summary->paramCollection->getAutoParamFromId(
-	    modelStackWithParamId, true); // Allow patch cable creation. TODO: think this through better...
+	// A route the clip lacks isn't created by looking it up: the edit which writes it creates it
+	// (ParamCollection::setValueFromControl()), so a CC short of MIDI takeover's pickup value creates nothing.
+	ModelStackWithAutoParam* modelStackWithAutoParam =
+	    summary->paramCollection->getAutoParamFromId(modelStackWithParamId);
 
 	return modelStackWithAutoParam;
 }

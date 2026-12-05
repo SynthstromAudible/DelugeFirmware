@@ -28,7 +28,8 @@ such as macOS. CTest runs both binaries with the other tests.
   connected: no card is in, there's no USB controller, and with no codec no audio runs, so the audio routine has
   nothing to render. Anything else fails the test which calls it, naming the function (`unbuilt.h`).
 - **The display.** `host_services.cpp` points the firmware's `display` at the tests' own, as start-up points it at
-  the OLED or seven-segment display: it keeps an error for the test to read and fails on anything else shown.
+  the OLED or seven-segment display: it keeps an error or popup for the test to read and fails on anything else
+  shown. Like the OLED, it chooses English, so the firmware's strings can be read.
 - **Portability.** The firmware's sources build for the host as they are, but for three lines: `std::max` given
   both an `int32_t` and a `long` (`gui/ui/ui.cpp`), a header of the firmware's C library (`rhythm.h`), and the byte
   swaps, which are ARM instructions on the device and the compiler's builtins elsewhere (`util/functions.h`).

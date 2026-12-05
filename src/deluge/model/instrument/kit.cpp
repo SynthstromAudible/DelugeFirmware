@@ -2034,12 +2034,12 @@ gotParamManager:
 /// for a kit we have two types of automation: with Affect Entire and without Affect Entire
 ModelStackWithAutoParam* Kit::getModelStackWithParam(ModelStackWithTimelineCounter* modelStack, Clip* clip,
                                                      int32_t paramID, params::Kind paramKind, bool affectEntire,
-                                                     bool useMenuStack) {
+                                                     bool useMenuStack, bool allowCreation) {
 	if (affectEntire) {
 		return getModelStackWithParamForKit(modelStack, clip, paramID, paramKind, useMenuStack);
 	}
 	else {
-		return getModelStackWithParamForKitRow(modelStack, clip, paramID, paramKind, useMenuStack);
+		return getModelStackWithParamForKitRow(modelStack, clip, paramID, paramKind, useMenuStack, allowCreation);
 	}
 }
 
@@ -2071,7 +2071,7 @@ ModelStackWithAutoParam* Kit::getModelStackWithParamForKit(ModelStackWithTimelin
 /// for a kit with affect entire off, we are automating information at the noterow level
 ModelStackWithAutoParam* Kit::getModelStackWithParamForKitRow(ModelStackWithTimelineCounter* modelStack, Clip* clip,
                                                               int32_t paramID, params::Kind paramKind,
-                                                              bool useMenuStack) {
+                                                              bool useMenuStack, bool allowCreation) {
 	ModelStackWithAutoParam* modelStackWithParam = nullptr;
 
 	if (selectedDrum && selectedDrum->type == DrumType::SOUND) { // no automation for MIDI or CV kit drum types
@@ -2099,7 +2099,8 @@ ModelStackWithAutoParam* Kit::getModelStackWithParamForKitRow(ModelStackWithTime
 				}
 
 				else if (paramKind == deluge::modulation::params::Kind::PATCH_CABLE) {
-					modelStackWithParam = modelStackWithThreeMainThings->getPatchCableAutoParamFromId(paramID);
+					modelStackWithParam =
+					    modelStackWithThreeMainThings->getPatchCableAutoParamFromId(paramID, allowCreation);
 				}
 				else if (paramKind == params::Kind::EXPRESSION) {
 					modelStackWithParam = modelStackWithThreeMainThings->getExpressionAutoParamFromID(paramID);

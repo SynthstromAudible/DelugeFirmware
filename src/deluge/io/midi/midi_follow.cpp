@@ -1086,14 +1086,11 @@ void MidiFollow::handleReceivedCC(MIDICable& cable, ModelStackWithTimelineCounte
 		bool noteLock = (held == HeldNoteLock::LOCK);
 
 		// get current value
-		if (noteLock) {}
-		else if (isStepEditing) {
-			currentValue = modelStackWithParam->autoParam->getValuePossiblyAtPos(modPos, modelStackWithParam);
-		}
-		else {
-			// The value feedback reports (sendCCWithoutModelStackForMidiFollowFeedback()), so pickup works from
-			// where the controller shows the parameter.
-			currentValue = modelStackWithParam->paramCollection->getValueForFollow(modelStackWithParam);
+		// The value feedback reports (sendCCWithoutModelStackForMidiFollowFeedback()), so pickup works from where the
+		// controller shows the parameter.
+		if (!noteLock) {
+			currentValue = modelStackWithParam->paramCollection->getValueToShow(
+			    modelStackWithParam, isStepEditing ? static_cast<int32_t>(modPos) : -1);
 		}
 
 		// convert current value to knobPos to compare to cc value being received
@@ -1346,14 +1343,11 @@ void MidiFollow::sendCCWithoutModelStackForMidiFollowFeedback(bool isAutomation)
 					           != HeldNoteLock::NONE) {
 						// A held note's parameter lock
 					}
-					else if (isStepEditing) {
-						currentValue =
-						    modelStackWithParam->autoParam->getValuePossiblyAtPos(modPos, modelStackWithParam);
-					}
 					else {
 						// What the mod-encoder indicators show, which an incoming CC is picked up from (see
-						// handleReceivedCC()): during playback, the value playing.
-						currentValue = modelStackWithParam->paramCollection->getValueForFollow(modelStackWithParam);
+						// handleReceivedCC()).
+						currentValue = modelStackWithParam->paramCollection->getValueToShow(
+						    modelStackWithParam, isStepEditing ? static_cast<int32_t>(modPos) : -1);
 					}
 
 					// convert current value to a knob position

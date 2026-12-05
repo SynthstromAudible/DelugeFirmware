@@ -1480,7 +1480,9 @@ void PerformanceView::getParameterValue(ModelStackWithThreeMainThings* modelStac
 		if (modelStackWithParam->getTimelineCounter()
 		    == view.activeModControllableModelStack.getTimelineCounterAllowNull()) {
 
-			int32_t value = modelStackWithParam->autoParam->getValuePossiblyAtPos(view.modPos, modelStackWithParam);
+			// Performance view sets the value playing (setParameterValue()), which it reads back to show and turn from.
+			int32_t value = modelStackWithParam->autoParam->getValuePossiblyAtPos(static_cast<int32_t>(view.modPos),
+			                                                                      modelStackWithParam);
 
 			int32_t knobPos = modelStackWithParam->paramCollection->paramValueToKnobPos(value, modelStackWithParam);
 

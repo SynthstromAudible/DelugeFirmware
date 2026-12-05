@@ -995,7 +995,8 @@ int32_t View::calculateKnobPosForModEncoderTurn(ModelStackWithAutoParam* modelSt
 
 // get's modelStackWithParam for use with Gold Knobs and ModEncoderAction above
 // also used with ModButtonAction to display name's of parameters assigned to gold knobs
-ModelStackWithAutoParam* View::getModelStackWithParam(int32_t whichModEncoder, bool& noteTailsAllowedBefore) {
+ModelStackWithAutoParam* View::getModelStackWithParam(int32_t whichModEncoder, bool& noteTailsAllowedBefore,
+                                                      bool forEdit) {
 	ModelStackWithAutoParam* modelStackWithParam = nullptr;
 
 	if (activeModControllableModelStack.modControllable) {
@@ -1029,7 +1030,12 @@ ModelStackWithAutoParam* View::getModelStackWithParam(int32_t whichModEncoder, b
 		}
 
 		modelStackWithParam = activeModControllableModelStack.modControllable->getParamFromModEncoder(
-		    whichModEncoder, &activeModControllableModelStack);
+		    whichModEncoder, &activeModControllableModelStack, false);
+		// Only an edit creates a parameter the clip lacks.
+		if (forEdit && modelStackWithParam != nullptr && modelStackWithParam->autoParam == nullptr) {
+			modelStackWithParam = activeModControllableModelStack.modControllable->getParamFromModEncoder(
+			    whichModEncoder, &activeModControllableModelStack);
+		}
 	}
 
 	return modelStackWithParam;
@@ -1041,8 +1047,10 @@ void View::getParameterNameFromModEncoder(int32_t whichModEncoder, char* paramet
 	parameterName[0] = '\0';
 	parameterName[29] = '\0'; // strncpy(..., 29) below doesn't terminate a 29-char name
 	bool noteTailsAllowedBefore;
-	ModelStackWithAutoParam* modelStackWithParam = getModelStackWithParam(whichModEncoder, noteTailsAllowedBefore);
-	if (modelStackWithParam && modelStackWithParam->autoParam) {
+	// Naming the knob's parameter creates nothing: a route or MIDI CC the clip lacks still has its name.
+	ModelStackWithAutoParam* modelStackWithParam =
+	    getModelStackWithParam(whichModEncoder, noteTailsAllowedBefore, false);
+	if (modelStackWithParam != nullptr && modelStackWithParam->paramCollection != nullptr) {
 		params::Kind kind = modelStackWithParam->paramCollection->getParamKind();
 
 		if (kind == params::Kind::PATCH_CABLE) {
@@ -1443,9 +1451,10 @@ void View::modEncoderButtonAction(uint8_t whichModEncoder, bool on) {
 }
 
 void View::modEncoderButtonAction_deleteAutomation(uint8_t whichModEncoder) {
+	// A parameter the clip lacks has no automation to delete, so it isn't created to find that out.
 	ModelStackWithAutoParam* modelStackWithParam =
-	    activeModControllableModelStack.modControllable->getParamFromModEncoder(whichModEncoder,
-	                                                                            &activeModControllableModelStack);
+	    activeModControllableModelStack.modControllable->getParamFromModEncoder(
+	        whichModEncoder, &activeModControllableModelStack, false);
 
 	if (modelStackWithParam && modelStackWithParam->autoParam) {
 		Action* action = actionLogger.getNewAction(ActionType::AUTOMATION_DELETE, ActionAddition::NOT_ALLOWED);
@@ -1504,15 +1513,31 @@ void View::setKnobIndicatorLevel(uint8_t whichModEncoder) {
 	int32_t knob_pos = kKnobPosOffset;
 	bool isBipolar = false;
 	auto* param_collection = modelStackWithParam->paramCollection;
-	auto kind = param_collection != nullptr ? param_collection->getParamKind() : params::Kind::NONE;
-	bool editing_region = modLength != 0 && modelStackWithParam->timelineCounterIsSet();
+	auto kind = (param_collection != nullptr) ? param_collection->getParamKind() : params::Kind::NONE;
+	bool editing_region = (modLength != 0u) && modelStackWithParam->timelineCounterIsSet();
 	bool show_control_value = !editing_region && !playbackHandler.isEitherClockActive();
-	if (modelStackWithParam->autoParam != nullptr && param_collection != nullptr) {
-		int32_t value;
-		if (instrumentClipView.noteLocks.getHeldValue(modelStackWithParam, &value) == HeldNoteLock::NONE) {
-			value = show_control_value ? param_collection->getValueForControl(modelStackWithParam)
-			                           : modelStackWithParam->autoParam->getValuePossiblyAtPos(
-			                                 static_cast<int32_t>(modPos), modelStackWithParam);
+	// The lookup creates nothing, so a MIDI CC the clip lacks shows the value a control reads of it.
+	bool shows_missing_param = kind == params::Kind::MIDI;
+
+	if (param_collection != nullptr && ((modelStackWithParam->autoParam != nullptr) || shows_missing_param)) {
+		int32_t value = 0;
+		// Held note pads show their lock instead.
+		bool held_note =
+		    (modelStackWithParam->autoParam != nullptr)
+		    && instrumentClipView.noteLocks.getHeldValue(modelStackWithParam, &value) != HeldNoteLock::NONE;
+		if (!held_note && show_control_value) {
+			// Stopped controls show the clip scalar, not the last automation value.
+			if (modelStackWithParam->autoParam != nullptr) {
+				value = param_collection->getValueForControl(modelStackWithParam);
+			}
+			else {
+				auto* instrument = static_cast<MIDIInstrument*>(modelStackWithParam->modControllable);
+				value = (instrument != nullptr) ? instrument->getPresetMidiValue(modelStackWithParam->paramId) : 0;
+			}
+		}
+		else if (!held_note) {
+			value = param_collection->getValueToShow(modelStackWithParam,
+			                                         modLength != 0u ? static_cast<int32_t>(modPos) : -1);
 		}
 		isBipolar = isParamBipolar(kind, modelStackWithParam->paramId);
 		knob_pos = param_collection->paramValueToKnobPos(value, modelStackWithParam);
