@@ -1215,59 +1215,50 @@ std::span<const Case> float_warp_list() {
 	return float_warp.cases();
 }
 
-/// @brief The Wavetable FM list: the stage's probe recipes, split at 1, 2 and 4 parts and single at 4.
+/// @brief The Wavetable FM list: the stage's probe recipes at 1 and 4 parts, and the pool's cost recipes.
 std::span<const Case> wfm_list() {
 	static const auto wfm = [] {
-		CaseArray<27> list;
+		CaseArray<30> list;
 		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
 		DELUGE_BENCH_CASE(list, wfm_additive_split_1,
 		                  WfmCase<1>{{.recipe = WfmRecipe::ADDITIVE, .schedule = synth::fp::Schedule::SPLIT}});
-		DELUGE_BENCH_CASE(list, wfm_additive_split_2,
-		                  WfmCase<2>{{.recipe = WfmRecipe::ADDITIVE, .schedule = synth::fp::Schedule::SPLIT}});
 		DELUGE_BENCH_CASE(list, wfm_additive_split_4,
 		                  WfmCase<4>{{.recipe = WfmRecipe::ADDITIVE, .schedule = synth::fp::Schedule::SPLIT}});
 		DELUGE_BENCH_CASE(list, wfm_stack_split_1,
 		                  WfmCase<1>{{.recipe = WfmRecipe::STACK, .schedule = synth::fp::Schedule::SPLIT}});
-		DELUGE_BENCH_CASE(list, wfm_stack_split_2,
-		                  WfmCase<2>{{.recipe = WfmRecipe::STACK, .schedule = synth::fp::Schedule::SPLIT}});
 		DELUGE_BENCH_CASE(list, wfm_stack_split_4,
 		                  WfmCase<4>{{.recipe = WfmRecipe::STACK, .schedule = synth::fp::Schedule::SPLIT}});
 		DELUGE_BENCH_CASE(list, wfm_fb2_split_1,
 		                  WfmCase<1>{{.recipe = WfmRecipe::FB2, .schedule = synth::fp::Schedule::SPLIT}});
-		DELUGE_BENCH_CASE(list, wfm_fb2_split_2,
-		                  WfmCase<2>{{.recipe = WfmRecipe::FB2, .schedule = synth::fp::Schedule::SPLIT}});
 		DELUGE_BENCH_CASE(list, wfm_fb2_split_4,
 		                  WfmCase<4>{{.recipe = WfmRecipe::FB2, .schedule = synth::fp::Schedule::SPLIT}});
 		DELUGE_BENCH_CASE(list, wfm_fb_all_split_1,
 		                  WfmCase<1>{{.recipe = WfmRecipe::FB_ALL, .schedule = synth::fp::Schedule::SPLIT}});
-		DELUGE_BENCH_CASE(list, wfm_fb_all_split_2,
-		                  WfmCase<2>{{.recipe = WfmRecipe::FB_ALL, .schedule = synth::fp::Schedule::SPLIT}});
 		DELUGE_BENCH_CASE(list, wfm_fb_all_split_4,
 		                  WfmCase<4>{{.recipe = WfmRecipe::FB_ALL, .schedule = synth::fp::Schedule::SPLIT}});
 		DELUGE_BENCH_CASE(list, wfm_posfb_split_1,
 		                  WfmCase<1>{{.recipe = WfmRecipe::POSFB, .schedule = synth::fp::Schedule::SPLIT}});
-		DELUGE_BENCH_CASE(list, wfm_posfb_split_2,
-		                  WfmCase<2>{{.recipe = WfmRecipe::POSFB, .schedule = synth::fp::Schedule::SPLIT}});
 		DELUGE_BENCH_CASE(list, wfm_posfb_split_4,
 		                  WfmCase<4>{{.recipe = WfmRecipe::POSFB, .schedule = synth::fp::Schedule::SPLIT}});
 		DELUGE_BENCH_CASE(list, wfm_posmod_split_1,
 		                  WfmCase<1>{{.recipe = WfmRecipe::POSMOD, .schedule = synth::fp::Schedule::SPLIT}});
-		DELUGE_BENCH_CASE(list, wfm_posmod_split_2,
-		                  WfmCase<2>{{.recipe = WfmRecipe::POSMOD, .schedule = synth::fp::Schedule::SPLIT}});
 		DELUGE_BENCH_CASE(list, wfm_posmod_split_4,
 		                  WfmCase<4>{{.recipe = WfmRecipe::POSMOD, .schedule = synth::fp::Schedule::SPLIT}});
-		DELUGE_BENCH_CASE(list, wfm_additive_single_4,
-		                  WfmCase<4>{{.recipe = WfmRecipe::ADDITIVE, .schedule = synth::fp::Schedule::SINGLE}});
-		DELUGE_BENCH_CASE(list, wfm_stack_single_4,
-		                  WfmCase<4>{{.recipe = WfmRecipe::STACK, .schedule = synth::fp::Schedule::SINGLE}});
-		DELUGE_BENCH_CASE(list, wfm_fb2_single_4,
-		                  WfmCase<4>{{.recipe = WfmRecipe::FB2, .schedule = synth::fp::Schedule::SINGLE}});
-		DELUGE_BENCH_CASE(list, wfm_fb_all_single_4,
-		                  WfmCase<4>{{.recipe = WfmRecipe::FB_ALL, .schedule = synth::fp::Schedule::SINGLE}});
-		DELUGE_BENCH_CASE(list, wfm_posfb_single_4,
-		                  WfmCase<4>{{.recipe = WfmRecipe::POSFB, .schedule = synth::fp::Schedule::SINGLE}});
-		DELUGE_BENCH_CASE(list, wfm_posmod_single_4,
-		                  WfmCase<4>{{.recipe = WfmRecipe::POSMOD, .schedule = synth::fp::Schedule::SINGLE}});
+		DELUGE_BENCH_CASE(list, fp_pool_wfm_base_1, WfmPoolCase<1, WfmPoolRecipe::BASE>{});
+		DELUGE_BENCH_CASE(list, fp_pool_wfm_base_2, WfmPoolCase<2, WfmPoolRecipe::BASE>{});
+		DELUGE_BENCH_CASE(list, fp_pool_wfm_base_4, WfmPoolCase<4, WfmPoolRecipe::BASE>{});
+		DELUGE_BENCH_CASE(list, fp_pool_wfm_held2_1, WfmPoolCase<1, WfmPoolRecipe::HELD2>{});
+		DELUGE_BENCH_CASE(list, fp_pool_wfm_held2_2, WfmPoolCase<2, WfmPoolRecipe::HELD2>{});
+		DELUGE_BENCH_CASE(list, fp_pool_wfm_held2_4, WfmPoolCase<4, WfmPoolRecipe::HELD2>{});
+		DELUGE_BENCH_CASE(list, fp_pool_wfm_fm2_1, WfmPoolCase<1, WfmPoolRecipe::FM2>{});
+		DELUGE_BENCH_CASE(list, fp_pool_wfm_fm2_2, WfmPoolCase<2, WfmPoolRecipe::FM2>{});
+		DELUGE_BENCH_CASE(list, fp_pool_wfm_fm2_4, WfmPoolCase<4, WfmPoolRecipe::FM2>{});
+		DELUGE_BENCH_CASE(list, fp_pool_wfm_fm3_1, WfmPoolCase<1, WfmPoolRecipe::FM3>{});
+		DELUGE_BENCH_CASE(list, fp_pool_wfm_fm3_2, WfmPoolCase<2, WfmPoolRecipe::FM3>{});
+		DELUGE_BENCH_CASE(list, fp_pool_wfm_fm3_4, WfmPoolCase<4, WfmPoolRecipe::FM3>{});
+		DELUGE_BENCH_CASE(list, fp_pool_wfm_moving3_1, WfmPoolCase<1, WfmPoolRecipe::MOVING3>{});
+		DELUGE_BENCH_CASE(list, fp_pool_wfm_moving3_2, WfmPoolCase<2, WfmPoolRecipe::MOVING3>{});
+		DELUGE_BENCH_CASE(list, fp_pool_wfm_moving3_4, WfmPoolCase<4, WfmPoolRecipe::MOVING3>{});
 		DELUGE_BENCH_CASE(list, delay_feedback_chain_analog, DelayFeedbackChainAnalogCase{});
 		DELUGE_BENCH_CASE(list, delay_feedback_chain_digital, DelayFeedbackChainDigitalCase{});
 		return list;

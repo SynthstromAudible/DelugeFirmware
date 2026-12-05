@@ -88,6 +88,7 @@
 #include "synth/pool/voice_pool.h"
 #include "synth/pool/warp_voice.h"
 #include "synth/pool/wfm_topology.h"
+#include "synth/pool/wfm_voice.h"
 
 #include <algorithm>
 #include <argon.hpp>
@@ -2686,6 +2687,40 @@ private:
 	std::size_t n_ = 0;
 };
 
+/// @brief The wfm list's pool recipes: what each adds over the one before, so the cost tables are differences.
+enum class WfmPoolRecipe : uint8_t {
+	BASE,    ///< One sine operator heard, no cells: 1×.
+	HELD2,   ///< BASE and a wavetable operator holding its frame: 1×.
+	FM2,     ///< Two sines, 2 into 1: 2×.
+	FM3,     ///< FM2 and a third sine, 3 into 2: 2×.
+	MOVING3, ///< FM3 with operator 1 a wavetable whose position operator 3 moves: 2×.
+};
+
+/// @brief The wfm cases' pool: the Wavetable FM voice, up to 4 parts, blocks up to kMaxBlock.
+using FloatWfmPool = synth::fp::OwnedPool<synth::fp::WfmVoiceChain, 4, kMaxBlock>;
+
+/// @brief The Wavetable FM voice (its operators, the SVF and the amplifier) through fp::VoicePool with kParts parts
+/// held.
+/// @details **Timed state:** kRecipe's sound (WfmPoolRecipe), parts p = 0 … kParts − 1 noted on at setup (note
+/// 60 + p) and rendered into sustain; while timed the pool writes every part's block values and renders. The wavetable
+/// operators read the wfm cases' hashed 64-frame table. Cycles are per voice-sample.
+/// @tparam kParts 1, 2 or 4.
+/// @tparam kRecipe The sound.
+template <std::size_t kParts, WfmPoolRecipe kRecipe>
+class WfmPoolCase {
+public:
+	static constexpr std::size_t kLanes = kParts; ///< The parts per block.
+	/// @brief Sets the pool up afresh for the recipe and renders its parts into sustain.
+	/// @param n Block size, in samples.
+	void setup(std::size_t n);
+	/// @brief Renders one block.
+	/// @param n Block size, in samples; the size passed to setup().
+	void block(std::size_t n);
+
+private:
+	FloatBenchFlush flush_;
+};
+
 /// @return @p c 's WfmCase's peak (WfmCase::peak), by its lane count.
 [[nodiscard]] dsp::f32 wfm_case_peak(const Case& c);
 
@@ -2985,8 +3020,9 @@ enum class CaseList : uint8_t {
 	/// overdriven and with noise.
 	ANALOG_DRUM,
 	/// The calibration loop, the Wavetable FM stage's probe recipes (additive, a DX-style stack, a two-operator loop,
-	/// all six in a loop, position feedback, position modulation) under the split schedule at 1, 2 and 4 parts and
-	/// under the single loop at 4, then the feedback chain's two cases from the chain list, as in the delay list.
+	/// all six in a loop, position feedback, position modulation) at 1 and 4 parts, the voice through the pool for the
+	/// cost tables' recipes (WfmPoolRecipe) at 1, 2 and 4 parts, then the feedback chain's two cases from the chain
+	/// list, as in the delay list.
 	WFM,
 };
 

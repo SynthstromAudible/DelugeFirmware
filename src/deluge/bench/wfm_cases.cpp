@@ -21,16 +21,20 @@
 #include "bench/cases.h"
 
 #include "board_config.h" // PLACE_SDRAM_BSS
+#include "dsp/float/envelope/envelope.h"
 #include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/wavetable/table.h"
+#include "memory/heaps.h"
 #include "synth/pool/wfm_voice.h"
 
 #include <algorithm>
 #include <array>
+#include <cassert>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
+#include <memory>
 #include <span>
 
 namespace deluge::bench {
@@ -210,6 +214,129 @@ dsp::f32 WfmCase<N>::peak() const {
 template class WfmCase<1>;
 template class WfmCase<2>;
 template class WfmCase<4>;
+
+namespace {
+
+constexpr std::size_t kSustainSamples = 8192;
+
+/// @brief The pool, made in the app's on-chip heap as a host makes one (a pool with its fade slots is more than the
+/// image's static on-chip RAM has room for).
+class WfmHeapPool {
+public:
+	WfmHeapPool() = default;
+	WfmHeapPool(const WfmHeapPool&) = delete;
+	WfmHeapPool& operator=(const WfmHeapPool&) = delete;
+	WfmHeapPool(WfmHeapPool&&) = delete;
+	WfmHeapPool& operator=(WfmHeapPool&&) = delete;
+	~WfmHeapPool() { reset(); }
+	FloatWfmPool& emplace() {
+		reset();
+		void* memory = memory::alloc_fast(sizeof(FloatWfmPool), alignof(FloatWfmPool));
+		assert(memory != nullptr && "the bench image's heap holds the pool");
+		pool_ = std::construct_at(static_cast<FloatWfmPool*>(memory));
+		return *pool_;
+	}
+	FloatWfmPool& operator*() const { return *pool_; }
+
+private:
+	void reset() {
+		if (pool_ != nullptr) {
+			std::destroy_at(pool_);
+			memory::dealloc(pool_);
+			pool_ = nullptr;
+		}
+	}
+	FloatWfmPool* pool_ = nullptr;
+};
+
+WfmHeapPool wfm_pool_storage;
+synth::fp::WfmStage::Shared wfm_pool_shared{};
+
+[[nodiscard]] WfmSound pool_sound(WfmPoolRecipe recipe) {
+	switch (recipe) {
+	case WfmPoolRecipe::BASE:
+		return sound_of({0}, {}, {}, {});
+	case WfmPoolRecipe::HELD2:
+		return sound_of({0, 1}, {1}, {}, {});
+	case WfmPoolRecipe::FM2:
+		return sound_of({0, 1}, {}, {{1, 0}}, {});
+	case WfmPoolRecipe::FM3:
+		return sound_of({0, 1, 2}, {}, {{1, 0}, {2, 1}}, {});
+	case WfmPoolRecipe::MOVING3:
+		return sound_of({0, 1, 2}, {0}, {{1, 0}, {2, 1}}, {{2, 0}});
+	}
+	return WfmSound{};
+}
+
+/// One part's block values: its note's pitch, operators heard at 0.4 and sending at 0.7, every depth ½, the envelopes
+/// held at 0.7 after a 10-sample attack; the SVF half open; the amplifier at 0.5.
+void wfm_pool_controls(const FloatWfmPool::Part& part, FloatWfmPool::Blocks& blocks) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+	constexpr std::array<dsp::f32, kWfmOps> kRatio{1.f, 2.f, 3.f, 0.5f, 1.5f, 5.f};
+	const dsp::f32 note = (440.f * std::exp2((part.on.note - 69.f) / 12.f)) / kSampleRate;
+	synth::fp::WfmPartControlsT<dsp::f32> c;
+	for (std::size_t k = 0; k < kWfmOps; ++k) {
+		c.op[k] = {.frequency = note * kRatio[k],
+		           .position = 0.5f,
+		           .out = 0.4f,
+		           .mod = 0.7f,
+		           .attack = 10.f,
+		           .decay = 1000.f,
+		           .sustain = 0.7f,
+		           .release = 1000.f};
+		for (std::size_t i = 0; i < kWfmOps; ++i) {
+			c.phase_depth[k][i] = 0.5f;
+			c.position_depth[k][i] = 0.5f;
+		}
+	}
+	std::get<0>(blocks) = WfmStage::block<dsp::f32>(wfm_pool_shared, c);
+	std::get<1>(blocks) = synth::fp::SvfStage::block({.cutoff = 0.2f, .q = 0.8f});
+	std::get<2>(blocks).gain = 0.5f;
+}
+
+} // namespace
+
+template <std::size_t kParts, WfmPoolRecipe kRecipe>
+void WfmPoolCase<kParts, kRecipe>::setup(std::size_t n) {
+	flush_.enable();
+	dsp::fp::build_saw_bands();
+	wfm_pool_shared = synth::fp::wfm_shared_for(pool_sound(kRecipe));
+	FloatWfmPool& pool = wfm_pool_storage.emplace();
+	pool.set_shared({wfm_pool_shared, synth::fp::SvfStage::Shared{}, synth::fp::AmpStage::Shared{}});
+	pool.set_settings({synth::fp::NoSettings{}, synth::fp::NoSettings{},
+	                   synth::fp::AmpStage::SettingsT{
+	                       .program = dsp::fp::Envelope::coefficients({.program = float_voice_program(0)})}});
+	pool.set_fade_samples(static_cast<dsp::f32>(n));
+	for (std::size_t p = 0; p < kParts; ++p) {
+		std::ignore = pool.note_on({.note = 60.f + static_cast<dsp::f32>(p)}, static_cast<uint32_t>(p + 1));
+	}
+	[[maybe_unused]] const auto flush = FloatBenchFlush::scope();
+	for (std::size_t done = 0; done < kSustainSamples; done += n) {
+		pool.render(n, wfm_pool_controls);
+	}
+}
+
+template <std::size_t kParts, WfmPoolRecipe kRecipe>
+void WfmPoolCase<kParts, kRecipe>::block(std::size_t n) {
+	[[maybe_unused]] const auto flush = flush_.scope();
+	(*wfm_pool_storage).render(n, wfm_pool_controls);
+}
+
+template class WfmPoolCase<1, WfmPoolRecipe::BASE>;
+template class WfmPoolCase<2, WfmPoolRecipe::BASE>;
+template class WfmPoolCase<4, WfmPoolRecipe::BASE>;
+template class WfmPoolCase<1, WfmPoolRecipe::HELD2>;
+template class WfmPoolCase<2, WfmPoolRecipe::HELD2>;
+template class WfmPoolCase<4, WfmPoolRecipe::HELD2>;
+template class WfmPoolCase<1, WfmPoolRecipe::FM2>;
+template class WfmPoolCase<2, WfmPoolRecipe::FM2>;
+template class WfmPoolCase<4, WfmPoolRecipe::FM2>;
+template class WfmPoolCase<1, WfmPoolRecipe::FM3>;
+template class WfmPoolCase<2, WfmPoolRecipe::FM3>;
+template class WfmPoolCase<4, WfmPoolRecipe::FM3>;
+template class WfmPoolCase<1, WfmPoolRecipe::MOVING3>;
+template class WfmPoolCase<2, WfmPoolRecipe::MOVING3>;
+template class WfmPoolCase<4, WfmPoolRecipe::MOVING3>;
 
 dsp::f32 wfm_case_peak(const Case& c) {
 	switch (c.lanes) {

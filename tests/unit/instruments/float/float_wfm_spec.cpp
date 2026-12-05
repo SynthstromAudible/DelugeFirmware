@@ -41,29 +41,6 @@ namespace sfp = deluge::synth::fp;
 namespace warp = deluge::dsp::fp::warp;
 namespace mf = deluge::synth::matrix_float;
 
-using WarpWfm = FloatInstrument<TestHost, WarpRow, WfmRow>;
-
-/// The direct path over the warp and wfm rows.
-struct WfmRig {
-	explicit WfmRig(const WarpWfm::State& state = {}) {
-		std::ignore = inst.set_state(state);
-		std::ignore = inst.activate({.sample_rate = 44100.f, .max_block = kBlock}, host);
-		inst.start_processing();
-	}
-	WfmRig(const WfmRig&) = delete;
-	WfmRig& operator=(const WfmRig&) = delete;
-	WfmRig(WfmRig&&) = delete;
-	WfmRig& operator=(WfmRig&&) = delete;
-	~WfmRig() { inst.deactivate(); }
-	plugin::Status block(std::span<const plugin::Event> events, std::span<float> left, std::span<float> right,
-	                     plugin::NoteEnds<64>& ends) {
-		plugin::ProcessOut out{.left = left, .right = right, .note_ends = &ends};
-		return inst.process({.frames = kBlock, .events = events}, out);
-	}
-	TestHost host;
-	WarpWfm inst;
-};
-
 [[nodiscard]] plugin::Event note_on(plugin::NoteId id, int16_t key) {
 	return {.offset = 0, .body = plugin::NoteOn{.note_id = id, .key = key}};
 }

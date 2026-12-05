@@ -515,18 +515,20 @@ private:
 /// @brief The Wavetable FM voice: the operators, an SVF, an envelope amplifier.
 using WfmVoiceChain = std::tuple<WfmStage, SvfStage, AmpStage>;
 
-/// @brief One bank's fixed part of a Wavetable FM voice (the SVF, the amplifier, the decimator), cycles per sample on
-/// the A9 at n = 128. Provisional: 0 until the pool's cases measure it (the probe timed the stage alone).
-inline constexpr CostTable kWfmBaseCosts{.mono = 0.f, .poly2 = 0.f, .poly4 = 0.f};
-/// @brief One operator at 1× holding its frame (no position cell), per bank: the probe's `additive` recipe (six such
-/// operators) over six, 2026-12-04 (docs/dev/a9_dsp_performance.md, "The probe: schedule and chunk").
-inline constexpr CostTable kWfmHeldOpCosts{.mono = 194.49f, .poly2 = 257.93f, .poly4 = 329.67f};
-/// @brief One operator at 2× holding its frame, per bank: the probe's `stack` recipe (six operators, five receiving)
-/// over six.
-inline constexpr CostTable kWfmOpCosts{.mono = 399.39f, .poly2 = 507.92f, .poly4 = 618.53f};
-/// @brief One operator at 2× reading a moving frame (a position cell reaches it), per bank: the probe's `posmod`
-/// recipe less its four held operators (kWfmOpCosts), over two.
-inline constexpr CostTable kWfmMovingOpCosts{.mono = 546.67f, .poly2 = 1272.51f, .poly4 = 1570.62f};
+/// @brief One bank's fixed part of a Wavetable FM voice at 1× (the pool, the SVF, the amplifier), cycles per sample on
+/// the A9 at n = 128: the `wfm` list's pool recipes, 2026-12-04 — `fp_pool_wfm_base_N` (one sine heard) less one held
+/// operator (`held2` − `base`) (docs/dev/a9_dsp_performance.md, "The pool's costs"). Every table here is a bank's.
+inline constexpr CostTable kWfmBaseCosts{.mono = 72.80f, .poly2 = 93.90f, .poly4 = 257.48f};
+/// @brief The same at 2× (the decimator too): `fm2` less two 2× operators, and at least kWfmBaseCosts (Poly4's
+/// difference came 3 % under it, within the derivation's error).
+inline constexpr CostTable kWfmBase2xCosts{.mono = 128.22f, .poly2 = 115.96f, .poly4 = 257.48f};
+/// @brief One operator at 1× holding its frame (no position cell): `held2` − `base` (a wavetable operator).
+inline constexpr CostTable kWfmHeldOpCosts{.mono = 212.41f, .poly2 = 276.48f, .poly4 = 315.92f};
+/// @brief One operator at 2× holding its frame: `fm3` − `fm2` (a third sine, receiving).
+inline constexpr CostTable kWfmOpCosts{.mono = 381.89f, .poly2 = 488.20f, .poly4 = 606.52f};
+/// @brief One operator at 2× reading a moving frame (a position cell reaches it): `moving3` − `fm3`, plus the 2×
+/// operator it replaced.
+inline constexpr CostTable kWfmMovingOpCosts{.mono = 632.93f, .poly2 = 940.88f, .poly4 = 1098.64f};
 
 /// @brief The bank costs a pool for @p sound books: the base, and each operator that runs by its class at the rate
 /// (a moving one at 1× under dire at half its 2× cost).
@@ -534,7 +536,7 @@ inline constexpr CostTable kWfmMovingOpCosts{.mono = 546.67f, .poly2 = 1272.51f,
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 	const WfmStage::Shared shared = wfm_shared_for(sound);
 	const bool x2 = shared.rate == dsp::fp::warp::Rate::X2;
-	CostTable c = kWfmBaseCosts;
+	CostTable c = x2 ? kWfmBase2xCosts : kWfmBaseCosts;
 	const auto add = [&](const CostTable& t, dsp::f32 share) {
 		c = {.mono = c.mono + (t.mono * share),
 		     .poly2 = c.poly2 + (t.poly2 * share),

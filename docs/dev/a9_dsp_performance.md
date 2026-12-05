@@ -2224,6 +2224,37 @@ summed) and chunk 16 (within 0.2 % of 32 summed; the smaller scratch). Both were
 - **Mono costs 2.2 – 2.4 × Poly4 per voice** (`split_1` against `split_4`), past the design's 1.8 × trigger for samples
   in lanes.
 
+The `wfm` list was then cut to the probe's recipes at 1 and 4 parts (the figures above stand) to make room for the pool's.
+
+### The pool's costs (T10)
+
+The Wavetable FM voice (operators, SVF, amplifier) through `fp::VoicePool` held at 1, 2 and 4 parts (`WfmPoolCase`):
+each recipe adds one thing over the one before, so the bank cost tables are differences. `wfm` list, one image (chunk
+16), three rounds, 2026-12-04, cycles per voice-sample at n = 128 (medians, spreads under 0.2 %; captures
+`.superpowers/estate/bench/wfm-pool/`):
+
+| case | 1 part | 2 parts | 4 parts |
+|---|---:|---:|---:|
+| `fp_pool_wfm_base` (one sine heard, 1×) | 285.21 | 185.19 | 143.35 |
+| `fp_pool_wfm_held2` (and a wavetable operator holding its frame, 1×) | 497.62 | 323.43 | 222.33 |
+| `fp_pool_wfm_fm2` (two sines, 2 into 1, 2×) | 892.00 | 546.18 | 365.87 |
+| `fp_pool_wfm_fm3` (and a third, 3 into 2, 2×) | 1,273.89 | 790.28 | 517.50 |
+| `fp_pool_wfm_moving3` (fm3, operator 1 a wavetable whose position 3 moves) | 1,524.93 | 1,016.62 | 640.53 |
+
+The tables (`synth::fp::kWfm*Costs`, cycles per sample of one bank): base 1× (base − (held2 − base)) 72.80 / 93.90 /
+257.48; base 2× (fm2 − 2 · op) 128.22 / 115.96 / 257.48 (Poly4's difference, 250.44, came under the 1× base: taken as
+the 1× base); a held operator at 1× (held2 − base) 212.41 / 276.48 / 315.92; an operator at 2× (fm3 − fm2) 381.89 /
+488.20 / 606.52; a moving operator at 2× (moving3 − fm3 + op) 632.93 / 940.88 / 1,098.64. They give fm3 at 4 parts
+2,077 against the measured 2,070, and moving3 2,569 against 2,562.
+
+- **A full patch** (six operators receiving at 2×, none moving) books 257 + 6 × 607 ≈ 3,900 cycles a Poly4 bank:
+  about 975 a voice-sample, nine voices if the A9 (about 9,070 cycles a sample at 44.1 kHz) had nothing else to do;
+  with two moving operators, about seven.
+- **The design's follow-on triggers both fired.** The feedback cases sit at 53 – 56 % issue-empty at 4 parts
+  (`wfm_fb2_split_4` 55.9 %, `wfm_fb_all_split_4` 53.0 %), past the 50 % trigger for the two-bank interleave; Mono costs
+  2.4 × Poly4 per voice (`fm3`, and 2.36 × on `fb2`), past the 1.8 × trigger for samples in lanes. Ahead of both, the
+  stage's generic per-sample function (the probe above) is the larger lever.
+
 ## Bench placement
 
 The bench's case state (`case_set()`, every list's cases in one object, about 55 KB) lives in SDRAM since 2026-11-10:
