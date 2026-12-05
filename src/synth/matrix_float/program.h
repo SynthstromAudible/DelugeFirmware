@@ -28,7 +28,7 @@
 /// first. Immutable once compiled; it lives inline in the layer, no allocation.
 namespace deluge::synth::matrix_float {
 
-inline constexpr std::size_t kMaxDestinations = 64; ///< A layer's modulatable params: a row's and the layer's own.
+inline constexpr std::size_t kMaxDestinations = 176; ///< A layer's modulatable params: a row's and the layer's own.
 
 /// @brief One modulatable param of a layer.
 struct Destination {

@@ -2120,6 +2120,17 @@ Every spread is under 1.2 cycles. What follows:
   voice-sample at a 128 block (40 a frame for the layer), 26.3 at 32: about 2.6 k cycles a block (the slot program, the
   event list, one C-ABI call) and about 19 a frame (the layer buffer's clear and add). No internal direct-call path is
   needed.
+- **The modal kind, sped up** (`fp::ModalResonator`, 2026-12-04, against `next` c235e2b02, three rounds): four lanes of
+  16 modes rendered modes outer and the block inner, so a group's state stays in registers, and a glide voiced once a
+  block, each mode's g and k moving linearly across it and its terms the SVF's for them (one reciprocal a group-sample:
+  terms blended linearly between two pitches would be no SVF, and damped a ringing mode by up to 39 dB on a fifth).
+  Cycles per sample: the resonator 1,144 / 1,031 / 975 at 32 / 64 / 128 (`Mono<ModalBank<64>>` 3,188 / 2,732 / 2,504;
+  `Bank<ModalBank<16>, 4>` 1,669 / 1,563 / 1,510), gliding every block 2,789 / 2,350 / 2,131 (the re-voicing every
+  16-sample run it replaced measured 4,714 in the spike). In the instrument, the
+  modal slot costs the layer about 1,178 cycles a frame at a 128 block (2,664 before) and 1,521 at 32 (3,471): 2.3×.
+  Two groups of four interleaved for latency were slower (1,318 against 986): they spill. At fixed settings the
+  output is `Bank<ModalBank<16>, 4>`'s bit for bit, within 1e-5 of the peak of `Mono<ModalBank<64>>`'s. A resonator
+  is about 8.2 KB (the `Mono` was about 3.3 KB): 4 KB of it the per-sample lane sums for a 128-sample block.
 - **The kinds are dearer than first guessed**, per frame of the layer: the SVF 152 cycles (stereo, one lane each of a
   `Pack<f32, 2>`, the coefficients ramped per sample), the string 541, the 64-mode modal bank 2664 (a `Mono`, not a
   bank of lanes). The kinds' `cost_per_sample` now give these; the ladder's is scaled from the SVF's until measured.
@@ -2150,6 +2161,162 @@ compiler's `vmla` keeps device output equal, bit for bit, to the host's.
 **Not forced.** `mul_add`'s unfused path stays `a + (b * c)`, which the compiler turns into `vmla` where it judges it
 pays; forcing `vmla` everywhere through inline asm would overrule that choice and hide the operation from the
 scheduler, and is not measured.
+
+## Wavetable FM
+
+The Wavetable FM engine row (`docs/superpowers/specs/2026-12-04-wavetable-fm-engine-design.md`) publishes 140 params,
+each a matrix destination, so the float instrument's caps rose: `kMaxRowParams` 32 → 144, `mf::kMaxDestinations`
+64 → 176. A slot chain keeps its own cap, `kMaxSlotDestinations` = 64, and the validation programs (the codec's, the
+state check's) compile out of line in `layer_compiles`: with the wider program held inline, `ClapPlugin::decode`
+reserved 9,204 B and `compile_slots` 9,076 B of stack, past the placement check's 8,192 B. A program is now 5,124 B;
+the warp instrument (`FloatInstrument<TestHost, WarpRow>`, host build) 372,416 B.
+
+The per-block work walks the row's and the program's counts, not the caps: the part pass's destinations, the bank's
+`modulated` and `row` arrays (no longer value-initialised each block) and the evaluator's mod-space array. The
+`float_instrument` list before (77ab29c63) and after, three rounds each, interleaved, 2026-12-04, cycles per
+voice-sample at n = 128 (medians; captures `.superpowers/estate/bench/wfm-caps-{before,after}/`):
+
+| case | before | after | |
+|---|---:|---:|---:|
+| `fp_instrument_warp_1` | 699.80 | 697.81 | −0.28 % |
+| `fp_instrument_warp_4` | 310.96 | 310.71 | −0.08 % |
+| `fp_instrument_direct_4` | 306.70 | 308.21 | +0.49 % |
+| `fp_instrument_direct_4_matrix` | 319.61 | 320.41 | +0.25 % |
+| `fp_instrument_direct_4_envelopes` | 335.01 | 334.77 | −0.07 % |
+| `fp_instrument_direct_4_svf_slot` | 356.25 | 357.50 | +0.35 % |
+| `fp_instrument_direct_4_string_slot` | 442.34 | 443.88 | +0.35 % |
+| `fp_instrument_direct_4_modal_slot` | 602.51 | 602.20 | −0.05 % |
+| control `delay_feedback_chain_digital` | 12.36 | 12.45 | +0.73 % |
+
+At n = 32 the cases moved −0.6 … +1.4 % and the unchanged digital control +1.77 %: placement.
+
+### The probe: schedule and chunk (T7)
+
+The `wfm` list times `WfmStage::render_block` over 1, 2 and 4 parts for six recipes (`WfmCase`,
+`src/deluge/bench/wfm_cases.cpp`), under the split schedule (op-major outside feedback loops, per sample inside) and
+the single loop (every operator per sample). Two images, `WfmStage::kChunk` = 16 and 32 output samples
+(`DELUGE_WFM_CHUNK`), three rounds each, interleaved, 2026-12-04, cycles per voice-sample at n = 128 (medians, every
+spread under 1 % but `wfm_posmod_split_1` at chunk 32, 4.8 %; captures `.superpowers/estate/bench/wfm-probe/`):
+
+| recipe | split 1 | split 2 | split 4 | single 4 | split 4, chunk 32 | single 4, chunk 32 |
+|---|---:|---:|---:|---:|---:|---:|
+| `additive` (6 ops, no cells, 1×; ops 2, 4, 6 tables) | 1,166.91 | 773.80 | 494.51 | 511.10 | 493.75 | 509.43 |
+| `stack` (1 → 2 → … → 6, op 6 a table) | 2,396.31 | 1,523.77 | 927.80 | 952.87 | 919.49 | 946.85 |
+| `fb2` (1 ↔ 2 loop, chain of four) | 2,709.25 | 1,781.71 | 1,147.21 | 1,163.67 | 1,153.41 | 1,177.77 |
+| `fb_all` (all six in a loop) | 2,834.30 | 1,829.37 | 1,127.67 | 1,128.33 | 1,142.63 | 1,143.66 |
+| `posfb` (position feedback on 2 tables, 4 ops) | 2,020.39 | 1,381.07 | 824.70 | 843.86 | 828.74 | 851.75 |
+| `posmod` (4 sines into 2 tables' positions) | 2,690.90 | 1,888.35 | 1,403.78 | 1,433.01 | 1,399.46 | 1,428.42 |
+| sum at 4 parts | | | 5,925.7 | 6,032.8 | 5,937.5 | 6,057.9 |
+
+Controls in both images: `calibration_loop` 32.02 / 32.03, `delay_feedback_chain_analog` 165.88, digital 12.35 /
+12.36.
+
+**Decision (2026-12-04):** the split schedule (lower at 4 parts on five of six recipes, equal on `fb_all`, 1.8 % lower
+summed) and chunk 16 (within 0.2 % of 32 summed; the smaller scratch). Both were already the defaults.
+
+- **The schedule matters little; the per-sample work does.** Six held flat reads at 1× (`additive`) cost 494 per
+  voice-sample at 4 parts, about 82 an operator against the bare read's 36 (T2b): the stage's one generic per-sample
+  function (`render_sample`, the input loop, the read's shape and position branches, the envelope glide, all per
+  sample) is the cost, not the reads. Specialising it (an operator's input count and its read path as template
+  arguments, per the design's §5.1) is the next lever, ahead of the two-bank interleave.
+- **A full patch** (`stack`, `fb2`, `fb_all`, `posmod`) costs 930 – 1,400 per voice-sample at 4 parts: about six to
+  nine voices on the A9 at 44.1 kHz, the design's first estimate rather than its hope.
+- **Mono costs 2.2 – 2.4 × Poly4 per voice** (`split_1` against `split_4`), past the design's 1.8 × trigger for samples
+  in lanes.
+
+The `wfm` list was then cut to the probe's recipes at 1 and 4 parts (the figures above stand) to make room for the pool's.
+
+### The pool's costs (T10)
+
+The Wavetable FM voice (operators, SVF, amplifier) through `fp::VoicePool` held at 1, 2 and 4 parts (`WfmPoolCase`):
+each recipe adds one thing over the one before, so the bank cost tables are differences. `wfm` list, one image (chunk
+16), three rounds, 2026-12-04, cycles per voice-sample at n = 128 (medians, spreads under 0.2 %; captures
+`.superpowers/estate/bench/wfm-pool/`):
+
+| case | 1 part | 2 parts | 4 parts |
+|---|---:|---:|---:|
+| `fp_pool_wfm_base` (one sine heard, 1×) | 285.21 | 185.19 | 143.35 |
+| `fp_pool_wfm_held2` (and a wavetable operator holding its frame, 1×) | 497.62 | 323.43 | 222.33 |
+| `fp_pool_wfm_fm2` (two sines, 2 into 1, 2×) | 892.00 | 546.18 | 365.87 |
+| `fp_pool_wfm_fm3` (and a third, 3 into 2, 2×) | 1,273.89 | 790.28 | 517.50 |
+| `fp_pool_wfm_moving3` (fm3, operator 1 a wavetable whose position 3 moves) | 1,524.93 | 1,016.62 | 640.53 |
+
+The tables (`synth::fp::kWfm*Costs`, cycles per sample of one bank): base 1× (base − (held2 − base)) 72.80 / 93.90 /
+257.48; base 2× (fm2 − 2 · op) 128.22 / 115.96 / 257.48 (Poly4's difference, 250.44, came under the 1× base: taken as
+the 1× base); a held operator at 1× (held2 − base) 212.41 / 276.48 / 315.92; an operator at 2× (fm3 − fm2) 381.89 /
+488.20 / 606.52; a moving operator at 2× (moving3 − fm3 + op) 632.93 / 940.88 / 1,098.64. They give fm3 at 4 parts
+2,077 against the measured 2,070, and moving3 2,569 against 2,562.
+
+- **A full patch** (six operators receiving at 2×, none moving) books 257 + 6 × 607 ≈ 3,900 cycles a Poly4 bank:
+  about 975 a voice-sample, nine voices if the A9 (about 9,070 cycles a sample at 44.1 kHz) had nothing else to do;
+  with two moving operators, about seven.
+- **The design's follow-on triggers both fired.** The feedback cases sit at 53 – 56 % issue-empty at 4 parts
+  (`wfm_fb2_split_4` 55.9 %, `wfm_fb_all_split_4` 53.0 %), past the 50 % trigger for the two-bank interleave; Mono costs
+  2.4 × Poly4 per voice (`fm3`, and 2.36 × on `fb2`), past the 1.8 × trigger for samples in lanes. Ahead of both, the
+  stage's generic per-sample function (the probe above) is the larger lever.
+
+### The stage's loops, specialised
+
+At the device's flags (`-mllvm=-inline-threshold=5`) the stage's per-sample path stayed out of line: every
+operator-sample called `render_sample` (saving nine core and four NEON registers), `read`, and per input
+`Chunk::level_of` and `Chunk::back`, each reloading the block's values through the chunk. Each fix below is its own
+image, measured against the one before, three rounds each, interleaved; every one bit-exact against the scalar
+reference (`wfm_voice_spec`). Captures `.superpowers/estate/bench/wfm-opt/`.
+
+| fix | what | against the one before |
+|---|---|---|
+| A | the SINE operator's band start a constant (it is a loop, `band_offset`) | ±1 %: the image's LTO had folded it |
+| B | the per-sample path `[[gnu::always_inline]]` | −11 … −26 % everywhere |
+| C | an op-major operator's loop by read path and input count, its constants in locals, the chunk's run structs prepared per chunk | **reverted**: Poly4 +7 … +43 % (4.8 KB of run structs zeroed a chunk; stores through `V*` aliasing the structs' `V` members, so every constant reloaded each sample) |
+| C′ | the same with no per-chunk structs: locals in `run_op`, the output through a `__restrict` pointer | −16 … −52 % on op-major operators; loops unchanged |
+| D | a loop's members' constants in locals, by member count (1 – 6); the per-sample path gone | −2 … −13 % (loops most) |
+| E | an operator's inputs as two sums (phase, position), each source at a fixed offset | **reverted**: +2 … +21 % (the larger state) |
+| F | the SINE read as a degree-9 polynomial in NEON (no gather) | **reverted**: Poly4 +2 … +12 %, Mono +18 … +45 % (the scalar VFP's polynomial is slower than the table) |
+
+From before A to after D, cycles per voice-sample at n = 128:
+
+| case | before | after | |
+|---|---:|---:|---:|
+| `wfm_additive_split_1` / `_4` | 1,168.19 / 498.28 | 422.22 / 282.55 | −64 % / −43 % |
+| `wfm_stack_split_1` / `_4` | 2,395.40 / 936.60 | 1,132.92 / 605.43 | −53 % / −35 % |
+| `wfm_fb2_split_1` / `_4` | 2,729.91 / 1,156.38 | 1,550.50 / 895.96 | −43 % / −23 % |
+| `wfm_fb_all_split_1` / `_4` | 2,870.65 / 1,142.66 | 1,905.33 / 912.29 | −34 % / −20 % |
+| `wfm_posfb_split_1` / `_4` | 2,023.53 / 826.32 | 1,224.59 / 575.93 | −39 % / −30 % |
+| `wfm_posmod_split_1` / `_4` | 2,691.20 / 1,409.15 | 1,294.72 / 985.66 | −52 % / −30 % |
+| `fp_pool_wfm_fm3_1` / `_4` | 1,274.86 / 516.98 | 622.33 / 329.76 | −51 % / −36 % |
+
+The cost tables follow (`kWfm*Costs`, from nine rounds of the D image, as before by differences): base 1× 87.42 /
+104.78 / 223.12; base 2× 97.99 / 104.78 / 223.12 (Poly2's and Poly4's 2× differences came under the 1× base: taken as
+it); a held operator 80.30 / 135.22 / 186.08; an operator at 2× 174.78 / 283.70 / 382.68; a moving operator 399.94 /
+588.28 / 846.68. They book fm3 at 4 parts 1,371 against the measured 1,319 and moving3 1,835 against 1,783 (3 – 4 %
+over). A full patch (six operators at 2×) now books about 2,520 cycles a Poly4 bank, 630 a voice-sample: about
+fourteen voices if the A9 had nothing else to do, against nine before.
+
+- **Feedback loops at 4 parts gained least** (−20 % for `fb_all`): every member waits on the one before it each
+  sample. The two-bank interleave (the design's §5.1) is still their lever; issue-empty is 52 – 57 % on the pool's 2×
+  recipes.
+- **The SINE read's gather** (eight scalar loads and four NEON → core moves per four lanes) is the larger part of a
+  sine operator's read; the polynomial does not beat it on this core.
+
+**Samples in lanes for one voice (G).** A Mono bank's operator outside any loop reads only rendered buffers (it has no
+self input), so its samples are independent: `run_lanes` renders four consecutive samples a `Pack<f32, 4>` (lane j's
+phase the phase plus j increments, exact as the u32 sum wraps; its envelope index fi + j), each lane the one-voice
+step's arithmetic, bit-exact. Against D, three rounds each, interleaved, n = 128: Mono −3 … −29 % (`wfm_stack_split_1`
+1,132.66 → 806.38, `wfm_posmod_split_1` 1,293.30 → 948.97, `fp_pool_wfm_fm3_1` 621.85 → 496.83,
+`fp_pool_wfm_moving3_1` 847.32 → 628.28; loops alone, `wfm_fb_all_split_1`, −5.6 %), Poly2 and Poly4 unchanged. Mono
+now costs 1.3 – 1.5 × Poly4 per voice (was 1.9 – 2.4 ×), under the design's 1.8 × trigger. The Mono column of the cost
+tables follows: base 1× 90.12, base 2× 138.78, a held operator 72.98, an operator at 2× 119.35, a moving operator
+250.80 (fm3 at 1 part 496.8 against the measured 496.83).
+
+**Two banks' loops interleaved (H, reverted).** A `render_pair` rendered two Poly4 banks' feedback loops member by
+member, each bank's step followed by the other's (the design's two-bank interleave), measured before any pool change
+on 8 parts (`wfm_*_seq_8` against `wfm_*_pair_8`), three rounds, n = 128: `fb_all` 986.10 → 1,093.72 (+11 %), `fb2`
+926.27 → 998.34 (+8 %), the loop-free `stack` 590.86 → 610.32 (+3 %), issue-empty higher in each. The A9 issues in
+order: two chains overlap only where their instructions interleave, and the compiler schedules each member's step as
+its own block, so the pair adds only the second loop's live state (its six members' locals spilled, and the frame of
+`run_loop2` past 8 KB until the carried levels were read from the chunk, which itself cost Mono loops 7 – 17 %). An
+interleave would have to be at the instruction level (one step body over both banks' values), which the stage's
+structure does not give.
 
 ## Bench placement
 

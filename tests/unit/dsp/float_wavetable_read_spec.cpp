@@ -20,6 +20,8 @@
 
 #include "dsp/float/wavetable/read.h"
 
+#include <array>
+#include <bit>
 #include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
@@ -104,6 +106,40 @@ describe float_wavetable_read_spec_body("float wavetable read", ${
 			                                                              wavetable::stored_frames(t64.view.frames), xs, ys);
 			for (std::size_t l = 0; l < 4; ++l) {
 				expect(got.get(l)).to_equal(wavetable::read_view<f32>(t64.view, band[l], x[l], y[l]));
+			}
+		}
+	});
+	it("reads a cell from core-side strides as read_cell does, bit for bit", _ {
+		std::mt19937 rng{13};
+		std::uniform_real_distribution<float> dy{0.f, 1.f};
+		const auto* base = reinterpret_cast<const std::byte*>(t64.view.samples);
+		const uint32_t stored = wavetable::stored_frames(t64.view.frames);
+		for (int i = 0; i < 10000; ++i) {
+			U32Pack<4> off{};
+			U32Pack<4> bits{};
+			U32Pack<4> row{};
+			Pack<f32, 4> row_f{};
+			U32Pack<4> xs{};
+			Pack<f32, 4> ys{};
+			std::array<uint32_t, 4> core_row{};
+			for (std::size_t l = 0; l < 4; ++l) {
+				const std::size_t band = rng() % kSawBands;
+				off.set(l, static_cast<uint32_t>(2 * wavetable::band_offset(t64.view.frames, band)));
+				bits.set(l, band_bits(band));
+				core_row[l] = static_cast<uint32_t>(2 * wavetable::row_samples(band));
+				row.set(l, core_row[l]);
+				row_f.set(l, static_cast<f32>(core_row[l]));
+				xs.set(l, static_cast<uint32_t>(rng()));
+				ys.set(l, i == 0 ? 0.f : (i == 1 ? 1.f : dy(rng)));
+			}
+			const wavetable::Frame<Pack<f32, 4>> frame = wavetable::frame_at<Pack<f32, 4>>(row_f, stored, ys);
+			const U32Pack<4> n = xs >> (U32Pack<4>{uint32_t{32}} - bits);
+			const U32Pack<4> at = off + frame.row_offset + (n << 1);
+			const Pack<f32, 4> tx = to_unit(xs << bits);
+			const Pack<f32, 4> got = wavetable::read_cell_at(base, at, core_row, tx, frame.ty);
+			const Pack<f32, 4> want = wavetable::read_cell<Pack<f32, 4>>(base, off, bits, row, frame, xs);
+			for (std::size_t l = 0; l < 4; ++l) {
+				expect(std::bit_cast<uint32_t>(got.get(l))).to_equal(std::bit_cast<uint32_t>(want.get(l)));
 			}
 		}
 	});

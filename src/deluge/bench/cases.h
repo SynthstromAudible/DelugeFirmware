@@ -87,6 +87,8 @@
 #include "synth/pool/owned_pool.h"
 #include "synth/pool/voice_pool.h"
 #include "synth/pool/warp_voice.h"
+#include "synth/pool/wfm_topology.h"
+#include "synth/pool/wfm_voice.h"
 
 #include <algorithm>
 #include <argon.hpp>
@@ -1881,6 +1883,114 @@ private:
 	VaShapeConfig config_;
 };
 
+/// @brief One FM engine case's operators, feedback, unison and levels.
+/// @details Each field picks the kernel paths a block runs through, so each case times a different mix of them: the
+/// NEON sine and FM loops (no feedback), the scalar feedback loops, the scalar modulator chain, and the stereo pan.
+struct FmConfig {
+	uint8_t modulators; ///< How many modulators sound: 0 (plain carriers), 1 (modulator 0) or 2.
+	bool chain;         ///< Modulator 1 modulates modulator 0 rather than the carriers.
+	bool carrier_fb;    ///< The carriers have feedback.
+	bool modulator_fb;  ///< The modulators have feedback.
+	uint8_t unison;     ///< Unison parts, 1 to 8.
+	bool stereo;        ///< The unison parts spread across the stereo field.
+	bool ramp;          ///< Every level changes each block, so the amplitudes ramp rather than hold.
+};
+
+/// @brief Two carriers alone, held: the NEON sine.
+inline constexpr FmConfig kFmCarriers{.modulators = 0,
+                                      .chain = false,
+                                      .carrier_fb = false,
+                                      .modulator_fb = false,
+                                      .unison = 1,
+                                      .stereo = false,
+                                      .ramp = false};
+/// @brief Two carriers alone, ramping: the NEON sine with the ramp's lanes.
+inline constexpr FmConfig kFmCarriersRamp{.modulators = 0,
+                                          .chain = false,
+                                          .carrier_fb = false,
+                                          .modulator_fb = false,
+                                          .unison = 1,
+                                          .stereo = false,
+                                          .ramp = true};
+/// @brief Modulator 0 into two carriers, held: the NEON sine, then the NEON FM.
+inline constexpr FmConfig kFmMod1{.modulators = 1,
+                                  .chain = false,
+                                  .carrier_fb = false,
+                                  .modulator_fb = false,
+                                  .unison = 1,
+                                  .stereo = false,
+                                  .ramp = false};
+/// @brief Both modulators beside each other into two carriers, ramping.
+inline constexpr FmConfig kFmMod2Ramp{.modulators = 2,
+                                      .chain = false,
+                                      .carrier_fb = false,
+                                      .modulator_fb = false,
+                                      .unison = 1,
+                                      .stereo = false,
+                                      .ramp = true};
+/// @brief Modulator 1 into modulator 0 into two carriers, no feedback: modulator 0 takes the scalar FM loop.
+inline constexpr FmConfig kFmModChain{.modulators = 2,
+                                      .chain = true,
+                                      .carrier_fb = false,
+                                      .modulator_fb = false,
+                                      .unison = 1,
+                                      .stereo = false,
+                                      .ramp = false};
+/// @brief Both modulators into two carriers with feedback: the carriers take the scalar feedback loop.
+inline constexpr FmConfig kFmCarrierFb{.modulators = 2,
+                                       .chain = false,
+                                       .carrier_fb = true,
+                                       .modulator_fb = false,
+                                       .unison = 1,
+                                       .stereo = false,
+                                       .ramp = false};
+/// @brief The chain with feedback on every operator: all four operators take the scalar feedback loops.
+inline constexpr FmConfig kFmAllFb{.modulators = 2,
+                                   .chain = true,
+                                   .carrier_fb = true,
+                                   .modulator_fb = true,
+                                   .unison = 1,
+                                   .stereo = false,
+                                   .ramp = false};
+/// @brief Both modulators into two carriers, no feedback, in four unison parts spread in stereo.
+inline constexpr FmConfig kFmUnison4Stereo{.modulators = 2,
+                                           .chain = false,
+                                           .carrier_fb = false,
+                                           .modulator_fb = false,
+                                           .unison = 4,
+                                           .stereo = true,
+                                           .ramp = false};
+/// @brief The chain with feedback on every operator, in four unison parts spread in stereo: the heaviest FM voice.
+inline constexpr FmConfig kFmUnison4AllFbStereo{.modulators = 2,
+                                                .chain = true,
+                                                .carrier_fb = true,
+                                                .modulator_fb = true,
+                                                .unison = 4,
+                                                .stereo = true,
+                                                .ramp = false};
+
+/// @brief An FM voice's block as the voice renders it: `synth::FMEngine::render` over a held note (60) at the case's
+/// operators, feedback and unison, then the modulator levels stored for the next block as the voice stores them.
+/// @details Setup works out the note's phase increments through the engine (as a note-on does, without starting the
+/// sources, which FM does not render) and clears the levels' de-zipper. A ramping case swaps every level between two
+/// values each block, so every block ramps; a held case keeps them, so after the first block every level holds.
+class FmCase {
+public:
+	/// @brief A case of @p config.
+	/// @param config The case's configuration.
+	constexpr explicit FmCase(const FmConfig& config) : config_{config} {}
+
+	/// @brief Sets up the rig's engine, voice and levels for this case, for blocks of @p n samples.
+	/// @param n Block size to set up for, in samples.
+	void setup(std::size_t n);
+	/// @brief Renders one block of the size it was set up for.
+	/// @param n Block size, in samples; the size passed to setup().
+	void block(std::size_t n);
+
+private:
+	FmConfig config_;
+};
+
 /// @brief One FFT case's transform.
 struct FftConfig {
 	bool inverse;      ///< Inverse (bins to samples) rather than forward.
@@ -2531,6 +2641,89 @@ private:
 	FloatBenchFlush flush_;
 };
 
+/// @brief A Wavetable FM recipe the wfm list times (the probe of the Wavetable FM design, §5.1).
+enum class WfmRecipe : uint8_t {
+	ADDITIVE, ///< Six operators heard, no cells: 1×.
+	STACK,    ///< A DX-style chain 1 → 2 → … → 6, operator 6 the carrier: every send current.
+	FB2,      ///< A two-operator loop (1 ↔ 2) feeding a chain of four.
+	FB_ALL,   ///< All six in one loop (a ring, and operator 4 into itself).
+	POSFB,    ///< Position feedback on two wavetable operators, each phase-modulated by a sine.
+	POSMOD,   ///< Four sines moving two wavetable carriers' positions.
+};
+
+/// @brief One wfm case: a recipe under a schedule.
+struct WfmConfig {
+	WfmRecipe recipe = WfmRecipe::ADDITIVE;
+	synth::fp::Schedule schedule = synth::fp::Schedule::SPLIT;
+};
+
+/// @brief The Wavetable FM stage (synth::fp::WfmStage) over N parts, a block at a time.
+/// @details **Timed state:** each lane at its own pitch (110 Hz · 1.5^lane), position 0.35 + 0.15·lane, every
+/// depth 0.5; the operators' envelopes gated on in the first block and held at their sustain after it; phases, levels
+/// and the decimator carry from block to block from rest at setup, under flush-to-zero. Its WAVETABLE operators read a
+/// 64-frame table in the built layout whose samples are a hash (no table builder linked). The stage's state lives in
+/// wfm_cases.cpp's per-lane-type statics, set up afresh by every case. Cycles are per voice-sample at the output rate
+/// (`kLanes = N`).
+/// @tparam N 1, 2 or 4 parts.
+template <std::size_t N>
+class WfmCase {
+public:
+	static constexpr std::size_t kLanes = N; ///< The parts per block.
+
+	/// @brief A case of @p config.
+	explicit WfmCase(WfmConfig config) : config_{config} {}
+	/// @brief Builds the saw bands and the table, the sound's Shared and the block's values, and the state at rest.
+	/// @param n Block size, in output samples.
+	void setup(std::size_t n);
+	/// @brief Renders one block.
+	/// @param n Block size, in output samples; the size passed to setup().
+	void block(std::size_t n);
+	/// @return The largest magnitude in the last block rendered, over every lane (the specs' check that it sounds).
+	[[nodiscard]] dsp::f32 peak() const;
+
+private:
+	WfmConfig config_;
+	FloatBenchFlush flush_;
+	std::size_t n_ = 0;
+};
+
+/// @brief The wfm list's pool recipes: what each adds over the one before, so the cost tables are differences.
+enum class WfmPoolRecipe : uint8_t {
+	BASE,    ///< One sine operator heard, no cells: 1×.
+	HELD2,   ///< BASE and a wavetable operator holding its frame: 1×.
+	FM2,     ///< Two sines, 2 into 1: 2×.
+	FM3,     ///< FM2 and a third sine, 3 into 2: 2×.
+	MOVING3, ///< FM3 with operator 1 a wavetable whose position operator 3 moves: 2×.
+};
+
+/// @brief The wfm cases' pool: the Wavetable FM voice, up to 4 parts, blocks up to kMaxBlock.
+using FloatWfmPool = synth::fp::OwnedPool<synth::fp::WfmVoiceChain, 4, kMaxBlock>;
+
+/// @brief The Wavetable FM voice (its operators, the SVF and the amplifier) through fp::VoicePool with kParts parts
+/// held.
+/// @details **Timed state:** kRecipe's sound (WfmPoolRecipe), parts p = 0 … kParts − 1 noted on at setup (note
+/// 60 + p) and rendered into sustain; while timed the pool writes every part's block values and renders. The wavetable
+/// operators read the wfm cases' hashed 64-frame table. Cycles are per voice-sample.
+/// @tparam kParts 1, 2 or 4.
+/// @tparam kRecipe The sound.
+template <std::size_t kParts, WfmPoolRecipe kRecipe>
+class WfmPoolCase {
+public:
+	static constexpr std::size_t kLanes = kParts; ///< The parts per block.
+	/// @brief Sets the pool up afresh for the recipe and renders its parts into sustain.
+	/// @param n Block size, in samples.
+	void setup(std::size_t n);
+	/// @brief Renders one block.
+	/// @param n Block size, in samples; the size passed to setup().
+	void block(std::size_t n);
+
+private:
+	FloatBenchFlush flush_;
+};
+
+/// @return @p c 's WfmCase's peak (WfmCase::peak), by its lane count.
+[[nodiscard]] dsp::f32 wfm_case_peak(const Case& c);
+
 /// @brief Lays out the float wavetable build's transforms (2^9 … 2^11 points) in the list's SDRAM scratch, builds
 /// their tables and the source's two cycles: call once before timing build_float_wavetable().
 void prepare_float_wavetable_build();
@@ -2757,6 +2950,10 @@ enum class CaseList : uint8_t {
 	/// The calibration loop, a DX7 voice's block through the voice adapter in each engine, then the feedback chain's
 	/// two cases from the chain list, as in the delay list.
 	DX7,
+	/// The calibration loop, the 4-op FM engine's block (`synth::FMEngine::render`) over each mix of its kernel paths:
+	/// plain carriers, modulators beside each other and chained, feedback on the carriers and on every operator, and
+	/// four unison parts in stereo, then the feedback chain's two cases from the chain list, as in the delay list.
+	FM,
 	/// The calibration loop, each home's effect chain runtime beside its sequence written out over the same
 	/// components, then the feedback chain's two cases from the chain list, as in the delay list.
 	FX_CHAINS,
@@ -2822,6 +3019,11 @@ enum class CaseList : uint8_t {
 	/// squares, the leaky integrator, the expo decay), then the four drums assembled from them, the FM drum also
 	/// overdriven and with noise.
 	ANALOG_DRUM,
+	/// The calibration loop, the Wavetable FM stage's probe recipes (additive, a DX-style stack, a two-operator loop,
+	/// all six in a loop, position feedback, position modulation) at 1 and 4 parts, the voice through the pool for the
+	/// cost tables' recipes (WfmPoolRecipe) at 1, 2 and 4 parts, then the feedback chain's two cases from the chain
+	/// list, as in the delay list.
+	WFM,
 };
 
 /// @brief The case list a bench image runs: DELUGE_DSP_BENCH_CASES, as src/deluge/CMakeLists.txt defines it.
@@ -2845,6 +3047,8 @@ inline constexpr CaseList kBenchCaseList = CaseList::STUTTER;
 inline constexpr CaseList kBenchCaseList = CaseList::REVERB;
 #elif defined(DELUGE_DSP_BENCH_DX7)
 inline constexpr CaseList kBenchCaseList = CaseList::DX7;
+#elif defined(DELUGE_DSP_BENCH_FM)
+inline constexpr CaseList kBenchCaseList = CaseList::FM;
 #elif defined(DELUGE_DSP_BENCH_FX_CHAINS)
 inline constexpr CaseList kBenchCaseList = CaseList::FX_CHAINS;
 #elif defined(DELUGE_DSP_BENCH_FFT_FORWARD)
@@ -2879,6 +3083,8 @@ inline constexpr CaseList kBenchCaseList = CaseList::MACRO;
 inline constexpr CaseList kBenchCaseList = CaseList::LAYERED_DRUM;
 #elif defined(DELUGE_DSP_BENCH_ANALOG_DRUM)
 inline constexpr CaseList kBenchCaseList = CaseList::ANALOG_DRUM;
+#elif defined(DELUGE_DSP_BENCH_WFM)
+inline constexpr CaseList kBenchCaseList = CaseList::WFM;
 #else
 inline constexpr CaseList kBenchCaseList = CaseList::KERNELS;
 #endif

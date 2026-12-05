@@ -60,8 +60,9 @@ struct RowContext {
 /// numbered from 0; values holds them by id. encode_sound and decode_sound write and read the sound in the instrument's
 /// state (decode keeps what the value lacks; false on a value it cannot read). prepare() builds what the row's voices
 /// read and no one else does yet (tables), once, off the audio tier; a second call does nothing. reads_table says
-/// whether oscillator k of a sound reads a user table (the layer then leases its path); set_table gives it the table's
-/// view (a ResourceKind::FLOAT_WAVETABLE view, or null: silence).
+/// whether oscillator k (any k below kMaxRowTables: a row answers false past its own) of a sound reads a user table
+/// (the layer then leases its path); set_table gives it the table's view (a ResourceKind::FLOAT_WAVETABLE view, or
+/// null: silence).
 template <class R>
 concept float_engine_row =
     requires(const R::Sound& sound, const R::Shared& shared, std::span<const float> values,

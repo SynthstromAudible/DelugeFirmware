@@ -3,6 +3,7 @@
 
 #include "instruments/float/float_instrument.h"
 #include "instruments/float/rows/warp_row.h"
+#include "instruments/float/rows/wfm_row.h"
 #include "plugin/clap/ext/budget.h"
 
 #include "test_host.h"
@@ -136,6 +137,29 @@ describe float_budget("the float instrument in the host's budget", ${
 		expect(r.ends.size()).to_equal(std::size_t{1});
 		expect(r.end_blocks[0]).to_equal(std::size_t{4});
 		expect(peak(r.left, 4 * kBlock, 6 * kBlock)).to_equal(0.f);
+	});
+
+	it("books a wfm layer by its active operators' classes and rate", _ {
+		// Six moving operators at 2× book more than two held ones at 1×; each note at its marginal cost
+		sfp::WfmSound six;
+		for (std::size_t k = 0; k < sfp::kWfmOps; ++k) {
+			six.ops[k].on = true;
+			six.ops[k].shape = sfp::WfmShape::WAVETABLE;
+			six.position_cells[(k + 1) % sfp::kWfmOps][k] = true;
+		}
+		sfp::WfmSound two;
+		two.phase_cells = {};
+		expect(WfmRow::costs_for(six).poly4).to_be_greater_than(WfmRow::costs_for(two).poly4);
+		expect(sfp::kWfmBaseCosts.mono).to_be_greater_than(0.f);
+		expect(sfp::kWfmBase2xCosts.mono).to_be_greater_than(sfp::kWfmBaseCosts.mono);
+		WarpWfm::State st;
+		st.layers[0].engine = six;
+		WfmRig rig{st};
+		Script s;
+		s[0] = {note_on(1, 60)};
+		std::ignore = run(rig, s, 1);
+		const sfp::CostTable c = WfmRow::costs_for(six);
+		expect(rig.host.admitted.back()).to_equal(static_cast<uint32_t>((c.mono * static_cast<float>(kBlock)) + 3200.f));
 	});
 
 	it("rates nothing when silent", _ {

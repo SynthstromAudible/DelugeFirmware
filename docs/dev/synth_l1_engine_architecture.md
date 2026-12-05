@@ -168,8 +168,10 @@ The float instrument (`src/instruments/float`, `FloatInstrument<H, Rows...>`) is
 **whole voice chain**: a pool chain type (a tuple of stages), its `Sound` (the choices that pick code, which become the
 pool's `Shared`), the values a part takes at its start (its settings: the envelope's program, from the envelope's
 params), its own params numbered from 0, the per-part block controls it writes each block, and the bank costs
-it books (`engine_row.h`, concept `float_engine_row`). The warp engine is the first row (`rows/warp_row.h`). A
-Deluge-style voice is a generator stage before the shared SVF and amplifier; a drum or modal engine owns its whole
+it books (`engine_row.h`, concept `float_engine_row`). The warp engine is the first row (`rows/warp_row.h`); Wavetable
+FM is the second (`rows/wfm_row.h`: six wavetable or sine operators, each heard at its output level and sending at its
+mod amount through a phase-and-position grid, `synth/pool/wfm_voice.h`). A layer's table paths are up to six, one per
+operator that reads a table, and the row params a host addresses are layer 1's row's. A Deluge-style voice is a generator stage before the shared SVF and amplifier; a drum or modal engine owns its whole
 chain. Delay-line kernels (string, comb, bore, modal resonators) are not pool stages: they are slots after the voices
 are summed, so the pool never holds memory a lane move would leave behind.
 

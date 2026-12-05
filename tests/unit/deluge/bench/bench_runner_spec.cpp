@@ -22,6 +22,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -452,6 +453,22 @@ const std::vector<std::string_view> kDx7CaseNames{
     "delay_feedback_chain_digital",
 };
 
+/// The FM engine list's names, in order.
+const std::vector<std::string_view> kFmCaseNames{
+    "calibration_loop",
+    "fm_carriers",
+    "fm_carriers_ramp",
+    "fm_mod1",
+    "fm_mod2_ramp",
+    "fm_mod_chain",
+    "fm_carrier_fb",
+    "fm_all_fb",
+    "fm_unison4_stereo",
+    "fm_unison4_all_fb_stereo",
+    "delay_feedback_chain_analog",
+    "delay_feedback_chain_digital",
+};
+
 /// The FFT forward list's names, in order.
 const std::vector<std::string_view> kFftForwardCaseNames{
     "calibration_loop", "fft_fwd_16",   "fft_fwd_32",   "fft_fwd_64",   "fft_fwd_128",  "fft_fwd_256",
@@ -548,6 +565,8 @@ const std::vector<std::string_view> kPhysicalCaseNames{
     "fp_modal_64_poly4",
     "fp_modal_64_bank4",
     "fp_modal_64_configure",
+    "fp_modal_resonator_64",
+    "fp_modal_resonator_64_glide",
     "fp_string_plain_mono_contiguous",
     "fp_string_plain_mono_interleaved",
     "fp_string_plain_poly4_contiguous",
@@ -777,6 +796,19 @@ const std::vector<std::string_view> kFloatInstrumentCaseNames{
     "fp_instrument_direct_4_modal_slot",
     "delay_feedback_chain_analog",
     "delay_feedback_chain_digital",
+};
+
+const std::vector<std::string_view> kWfmCaseNames{
+    "calibration_loop",      "wfm_additive_split_1",        "wfm_additive_split_4",
+    "wfm_stack_split_1",     "wfm_stack_split_4",           "wfm_fb2_split_1",
+    "wfm_fb2_split_4",       "wfm_fb_all_split_1",          "wfm_fb_all_split_4",
+    "wfm_posfb_split_1",     "wfm_posfb_split_4",           "wfm_posmod_split_1",
+    "wfm_posmod_split_4",    "fp_pool_wfm_base_1",          "fp_pool_wfm_base_2",
+    "fp_pool_wfm_base_4",    "fp_pool_wfm_held2_1",         "fp_pool_wfm_held2_2",
+    "fp_pool_wfm_held2_4",   "fp_pool_wfm_fm2_1",           "fp_pool_wfm_fm2_2",
+    "fp_pool_wfm_fm2_4",     "fp_pool_wfm_fm3_1",           "fp_pool_wfm_fm3_2",
+    "fp_pool_wfm_fm3_4",     "fp_pool_wfm_moving3_1",       "fp_pool_wfm_moving3_2",
+    "fp_pool_wfm_moving3_4", "delay_feedback_chain_analog", "delay_feedback_chain_digital",
 };
 
 const std::vector<std::string_view> kFxChainCaseNames{
@@ -1414,6 +1446,7 @@ describe bench_runner("The DSP benchmark runner", ${
 		                                     std::pair{CaseList::STUTTER, kStutterCaseNames},
 		                                     std::pair{CaseList::REVERB, kReverbCaseNames},
 		                                     std::pair{CaseList::DX7, kDx7CaseNames},
+		                                     std::pair{CaseList::FM, kFmCaseNames},
 		                                     std::pair{CaseList::FX_CHAINS, kFxChainCaseNames},
 		                                     std::pair{CaseList::FFT_FORWARD, kFftForwardCaseNames},
 		                                     std::pair{CaseList::FFT_INVERSE, kFftInverseCaseNames},
@@ -1430,7 +1463,8 @@ describe bench_runner("The DSP benchmark runner", ${
 		                                     std::pair{CaseList::PHYSICAL, kPhysicalCaseNames},
 		                                     std::pair{CaseList::MACRO, kMacroCaseNames},
 		                                     std::pair{CaseList::LAYERED_DRUM, kLayeredDrumCaseNames},
-		                                     std::pair{CaseList::ANALOG_DRUM, kAnalogDrumCaseNames}}) {
+		                                     std::pair{CaseList::ANALOG_DRUM, kAnalogDrumCaseNames},
+		                                     std::pair{CaseList::WFM, kWfmCaseNames}}) {
 				std::vector<std::string_view> names;
 				for (const Case& c : cases(list)) {
 					names.push_back(c.name);
@@ -1438,6 +1472,26 @@ describe bench_runner("The DSP benchmark runner", ${
 					expect(c.name.size()).to_be_greater_than(std::size_t{0});
 				}
 				expect(names).to_equal(expected);
+			}
+		});
+
+		it("renders every wfm case finite and sounding, at its lanes", _ {
+			for (const Case& c : cases(CaseList::WFM)) {
+				if (!c.name.starts_with("wfm_")) {
+					continue;
+				}
+				// The component by position: cppspec's `context` macro would rewrite the member's name
+				const auto& [name, component, setup, block, lanes] = c;
+				setup(component, 128);
+				for (int b = 0; b < 4; ++b) {
+					block(component, 128);
+				}
+				const dsp::f32 peak = wfm_case_peak(c);
+				expect(std::isfinite(peak)).to_equal(true);
+				expect(peak).to_be_greater_than(0.f);
+				expect(c.lanes).to_equal(c.name.ends_with("_1") ? std::size_t{1}
+				                         : c.name.ends_with("_2") ? std::size_t{2}
+				                                                  : std::size_t{4});
 			}
 		});
 
@@ -1480,6 +1534,9 @@ describe bench_runner("The DSP benchmark runner", ${
 			for (const Case& c : cases(CaseList::DX7)) {
 				expect(c.lanes).to_equal(std::size_t{1} + (c.name.starts_with("delay_feedback_chain") ? 1 : 0));
 			}
+			for (const Case& c : cases(CaseList::FM)) {
+				expect(c.lanes).to_equal(std::size_t{1} + (c.name.starts_with("delay_feedback_chain") ? 1 : 0));
+			}
 			for (const Case& c : cases(CaseList::VA_SHAPES)) {
 				expect(c.lanes).to_equal(std::size_t{1} + (c.name.starts_with("delay_feedback_chain") ? 1 : 0));
 			}
@@ -1508,6 +1565,7 @@ describe bench_runner("The DSP benchmark runner", ${
 		                                     std::pair{CaseList::STUTTER, kStutterCaseNames},
 		                                     std::pair{CaseList::REVERB, kReverbCaseNames},
 		                                     std::pair{CaseList::DX7, kDx7CaseNames},
+		                                     std::pair{CaseList::FM, kFmCaseNames},
 		                                     std::pair{CaseList::FX_CHAINS, kFxChainCaseNames},
 		                                     std::pair{CaseList::FFT_FORWARD, kFftForwardCaseNames},
 		                                     std::pair{CaseList::FFT_INVERSE, kFftInverseCaseNames},
@@ -1524,7 +1582,8 @@ describe bench_runner("The DSP benchmark runner", ${
 		                                     std::pair{CaseList::PHYSICAL, kPhysicalCaseNames},
 		                                     std::pair{CaseList::MACRO, kMacroCaseNames},
 		                                     std::pair{CaseList::LAYERED_DRUM, kLayeredDrumCaseNames},
-		                                     std::pair{CaseList::ANALOG_DRUM, kAnalogDrumCaseNames}}) {
+		                                     std::pair{CaseList::ANALOG_DRUM, kAnalogDrumCaseNames},
+		                                     std::pair{CaseList::WFM, kWfmCaseNames}}) {
 				lines.clear();
 				counters.reset();
 				const RunConfig config{.block_sizes = kBlockSizes};

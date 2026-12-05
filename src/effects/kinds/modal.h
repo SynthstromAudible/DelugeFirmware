@@ -17,26 +17,28 @@
 
 #pragma once
 
-#include "dsp/core/mono.h"
 #include "dsp/float/physical/modal_bank.h"
+#include "dsp/float/physical/modal_resonator.h"
 #include "dsp/float/physical/voicing.h"
 #include "effects/kinds/kind_support.h"
 #include "plugin/effect.h"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <span>
 
 /// @file
-/// @brief deluge.fx.modal: fp::ModalBank<64> as a slot kind, excited by the mono sum of its input, its pitch a param.
+/// @brief deluge.fx.modal: a 64-mode fp::ModalResonator as a slot kind, excited by the mono sum of its input, its pitch
+/// a param.
 namespace deluge::effects::kinds {
 
-/// @brief A 64-mode resonator (MI's modal voicing over fp::ModalBank<64>): the input's mono sum excites it; the
-/// spread places its modes between the left and right outputs; dry/wet mixes the input back.
-/// @details Its state is the bank's (no line memory); its block buffers come from the host, FAST. The bank ramps its
-/// gains across a block itself; a pitch change is voiced in kGlideRun-sample runs across the next block, the other
-/// knobs once a block.
+/// @brief A 64-mode resonator (MI's modal voicing over fp::ModalResonator, four lanes of 16 modes): the input's mono
+/// sum excites it; the spread places its modes between the left and right outputs; dry/wet mixes the input back.
+/// @details Its state is the resonator's (no line memory); its block buffers come from the host, FAST. It is voiced
+/// once a block, at the block's knobs: a block whose knobs (pitch included) moved glides to them, the resonator ramping
+/// its modes' filter terms and gains across the block.
 template <class H>
 class ModalFx {
 	using Kernel = dsp::fp::ModalBank<64>;
@@ -90,7 +92,7 @@ public:
 		if (scratch_ == nullptr) {
 			return false;
 		}
-		mono_.reset();
+		resonator_.reset();
 		fresh_ = true;
 		return true;
 	}
@@ -107,7 +109,7 @@ public:
 	void start_processing() {}
 	void stop_processing() {}
 	/// Measured on the A9 (docs/dev/a9_dsp_performance.md, "The slot chain (F3a-1)").
-	[[nodiscard]] uint32_t cost_per_sample() const { return 2660; }
+	[[nodiscard]] uint32_t cost_per_sample() const { return 1180; }
 
 	plugin::Status process(plugin::EffectBlock& block) {
 		values_.take(block.events);
@@ -127,19 +129,26 @@ public:
 		const float input_peak = block_peak(dry_left, dry_right);
 		const Knobs target{values_[kPitch],   values_[kStructure], values_[kBrightness],
 		                   values_[kDamping], values_[kPosition],  values_[kSpread]};
+		// Voiced once a block (once a piece of the resonator's block), at its knobs: a change glides across the block,
+		// each piece to the knobs at its end; the first voicing takes at once
+		const Knobs from = knobs_;
+		const bool moving = !fresh_ && target != knobs_;
 		if (fresh_) {
-			knobs_ = target;
-			voice(knobs_);
+			voice(target, dsp::fp::TermChange::JUMP);
 			fresh_ = false;
 		}
-		const Knobs from = knobs_;
-		// Every knob glides: in runs whenever any moved this block
-		glide_runs(
-		    from != target, n, [&](uint32_t k, uint32_t runs) { voice(Knobs::between(from, target, k, runs)); },
-		    [&](uint32_t at, uint32_t count) {
-			    mono_.render_block(in.subspan(at, count), block.left.subspan(at, count),
-			                       block.right.subspan(at, count));
-		    });
+		constexpr uint32_t kPiece = dsp::fp::ModalResonator::kMaxBlock;
+		const uint32_t pieces = (n + kPiece - 1) / kPiece;
+		for (uint32_t p = 0; p < pieces; ++p) {
+			if (moving) {
+				voice(p + 1 == pieces ? target : Knobs::between(from, target, p + 1, pieces),
+				      dsp::fp::TermChange::GLIDE);
+			}
+			const uint32_t at = p * kPiece;
+			const uint32_t count = std::min(kPiece, n - at);
+			resonator_.render_block(in.subspan(at, count), block.left.subspan(at, count),
+			                        block.right.subspan(at, count));
+		}
 		knobs_ = target;
 		mix_.start(values_[plugin::kDryWetParam], n);
 		for (uint32_t i = 0; i < n; ++i) {
@@ -148,7 +157,7 @@ public:
 		}
 		const plugin::Status status = settle(block, input_peak, 1e-5f);
 		if (status == plugin::Status::SLEEP) {
-			mono_.reset();
+			resonator_.reset();
 		}
 		return status;
 	}
@@ -163,15 +172,16 @@ private:
 		float position = 0.f;
 		float spread = 0.f;
 		bool operator==(const Knobs&) const = default;
-		/// @return @p from moved @p k runs of @p runs towards @p to, knob by knob.
-		[[nodiscard]] static Knobs between(const Knobs& from, const Knobs& to, uint32_t k, uint32_t runs) {
-			return {glide_at(from.pitch, to.pitch, k, runs),           glide_at(from.structure, to.structure, k, runs),
-			        glide_at(from.brightness, to.brightness, k, runs), glide_at(from.damping, to.damping, k, runs),
-			        glide_at(from.position, to.position, k, runs),     glide_at(from.spread, to.spread, k, runs)};
+		/// @return @p from moved @p k of @p parts towards @p to, knob by knob.
+		[[nodiscard]] static Knobs between(const Knobs& from, const Knobs& to, uint32_t k, uint32_t parts) {
+			return {
+			    glide_at(from.pitch, to.pitch, k, parts),           glide_at(from.structure, to.structure, k, parts),
+			    glide_at(from.brightness, to.brightness, k, parts), glide_at(from.damping, to.damping, k, parts),
+			    glide_at(from.position, to.position, k, parts),     glide_at(from.spread, to.spread, k, parts)};
 		}
 	};
 
-	void voice(const Knobs& knobs) {
+	void voice(const Knobs& knobs, dsp::fp::TermChange change) {
 		Kernel::Settings s{};
 		dsp::fp::voicing::modal_voicing<64>({.sample_rate = sample_rate_,
 		                                     .frequency_hz = pitch_hz(knobs.pitch),
@@ -182,7 +192,9 @@ private:
 		                                     .spread = knobs.spread,
 		                                     .resolution = 64},
 		                                    s);
-		mono_.configure(s);
+		std::array<dsp::fp::ModalBank<16>::Settings, 4> lanes{};
+		dsp::fp::voicing::deinterleave_modes<16>(s, lanes);
+		resonator_.configure(lanes, change);
 	}
 
 	H* host_ = nullptr;
@@ -193,7 +205,7 @@ private:
 	float* scratch_ = nullptr;
 	bool fresh_ = true;
 	Knobs knobs_{};
-	dsp::Mono<Kernel> mono_;
+	dsp::fp::ModalResonator resonator_;
 	DryWet mix_;
 };
 
