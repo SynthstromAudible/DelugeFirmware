@@ -253,8 +253,9 @@ render does, and when one is not it derives every code again from its lane, ends
 re-sorts; no row writer knows the arpeggiator exists. A lane with no row in the active clip does not play, as on main.
 
 A detached drum is not destroyed: `model::DrumHibernation` (one per song) keeps it whole, bound to its record with its
-params backed up and its automation and mappings kept, so an undo that re-adds its row takes the same drum back. It is
-let go of (record, backed-up params, automation owner, mappings, then the drum retired) when nothing can re-add its row:
+params' lanes kept in the model and its automation and mappings kept, so an undo that re-adds its row takes the same
+drum back. It is let go of (record, its lanes, automation owner, mappings, then the drum retired) when nothing can re-add
+its row:
 the undo record that could is dropped unapplied, its kit is replaced or deleted, or the song goes. A save prunes drums
 no row plays the same way.
 
@@ -436,6 +437,30 @@ its start removes instances before their clips, and its end records, in its step
 arrangement-only clip it made and then a removal of each instance it added, so undo and redo keep clips and instances
 valid both ways. Undoing a take also restores the song automation the take trimmed from its start. A linear take
 records its own clip's addition and its instance in its RECORD step as the commit applies them.
+
+## Param sets not being played (P5-4a1)
+
+A param set not being played lives only in the model: its lanes stay at their tree key (`BackedParams` by (instrument
+or drum, clip), `ClipParams` by clip), and every manager is bound to its key when it is made
+(`model/project_bridge/param_tree.h`). Patch-cable records live in the model beside their depth lanes.
+
+- **A clip leaving its owner** (a delete, an instrument change, a row losing its drum, a MIDI clip leaving a MIDI track)
+  drops its manager's main collections (`bridge::park_params`); its expression set stays with the clip.
+- **A clip joining an owner** takes its params in main's order (`bridge::take_parked`): its own parked lanes; else the
+  owner's clipless set, moved in; else the first parked lanes of another of the owner's clips, moved to its key; else a
+  clone of the favoured clip's or a sibling's manager. A manager is built from the model by `bridge::build_from_model`.
+- **A track (or sound drum) with no clip** plays a manager it owns (`Output::clipless_params()`,
+  `SoundDrum::clipless_params()`); left with no clip and no clipless set, it plays a view of its first parked lanes,
+  which a clip attaching ends.
+- **A clip gone for good** (`bridge::clip_destroyed`): each owner's lanes for it become the owner's clipless lanes,
+  replacing any (the clip's replaces the none), without its expression; an audio clip's become its track's.
+- **Sets read before an owner has a key** (a preset loaded for a clip) are held by the owner itself
+  (`held_for_clips_`, `model/project_bridge/param_held.h`) until that clip takes them.
+- An owner's death moves every listed clip's binding off its lanes before they go (`bridge::release_owner_lanes`).
+
+No manager moves between owners: `stealParamCollectionsFrom` and the song-wide `ParamBackup` are gone, and the
+`param-backup` layer rule holds them at zero. `ParamManager::receive` takes a manager made for this one (a default, a
+preset's).
 
 ## Open
 

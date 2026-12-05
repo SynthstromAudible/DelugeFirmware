@@ -72,7 +72,7 @@ at language seams). That unlocks per-component language choice, CLAP, fault isol
 | P3a to c | Effect components: filters, compressor, sidechain, delay, mod FX, granular, stutter | Done |
 | P3d | Host-chain flip, UI on addresses, param tables, delete MCA/GE | 1b done; 1c done (MCA/GE deleted); 1d done (per-effect param tables) |
 | P4 | Clip player (live input is one mode) | Not started |
-| P5 | Topology + reconciler: track = chain, kit = a `Kit` of `KitRow`s, clip-scoped values, one mapping table | P5-0 to P5-3 done; P5-4 (param state) in progress: a1, the param backup retired; then a2 (the lane player), b (offsets), c (Track Link, Reset), d (P5-3's handed-on items); P5-5 (track list) last |
+| P5 | Topology + reconciler: track = chain, kit = a `Kit` of `KitRow`s, clip-scoped values, one mapping table | P5-0 to P5-3 done; P5-4 (param state) in progress: a1 done (the param backup retired); then a2 (the lane player), b (offsets), c (Track Link, Reset), d (P5-3's handed-on items); P5-5 (track list) last |
 | P6 | Interface | Read half begun: `ui/scenes/bind` readers (P3d-1c step 2); see the UI read interface below |
 
 ### P3d-1c execution tree
@@ -333,11 +333,11 @@ until the legacy menus are gone; they are deleted, so the model deletions are un
 | Legacy menus (SoundEditor, menu_item) | 2 | 3b closed, 3a flash-tested, oracle specs frozen | Deleted |
 | `ModControllableAudio`, `GlobalEffectable` | 2 | Legacy menus gone | Deleted |
 | ModelStack stage 1: params by address | 2 | MCA/GE gone; automation recording, the notify chain and AutoParam projection re-keyed; `Consequence::revert` keeps its stack until the new undo | S1a done: a param address resolves to a `bridge::LaneTarget` with a typed owner; the param Edits, param undo, the projections and lane swaps, and the model's cable owner reads use it; owners have their ids from adoption. S1b done: the stack's owner slot is a typed `model::LaneOwner` and `ModControllable` is deleted. S1c done: the notify chain (every `notifyParamModifiedInSomeWay`, the clip's `expectEvent`, the sound's smoothing, the delay's hook and its deferred notify) reads a `LaneTarget` on either tier, and `no-new-model-stack-in-params` counts the stack names left under `modulation/`. S1d done: recording takes a `LaneTarget` on both tiers; a recorded write names its working copy by a slot handle with a generation, so the render resolves no address (`paramStackOnRender` is gone); the clip's timing for a write comes from `bridge::lane_timing`. Stage 1 is complete but for undo's API, which waits for the new undo |
-| ModelStack stage 2: clip, note-row, sequencer chain on ids | 3 | P5 topology and reconciler | kit-row addressing done (P5-2d: row bridge, kit by lane, `note-row-stacks` ratchet); note editing and clip launch (P5-3), lane timing (P5-4) left |
+| ModelStack stage 2: clip, note-row, sequencer chain on ids | 3 | P5 topology and reconciler | kit-row addressing done (P5-2d: row bridge, kit by lane, `note-row-stacks` ratchet); note editing and clip launch (P5-3) done; P5-4a1: no manager moves between owners (the param backup and steals gone); lane timing (P5-4a2, the lane player) left |
 | Scenes' direct runtime reads (54 files) | 2 | 3d (done); R1 ratchet (done) | Readers exist for settings, slots and chains; (proposed) |
 | `ShellHostUI`, the legacy UI hosting the shell | 3 | R2; P5 topology for the big views | The root-view program |
 | ModelStack deleted | 4 | P6; the wave-1 inventory shows no readers left | (proposed) |
-| Patch cable data | Done | n/a | In instrument state, per slot and clip (P2c) |
+| Patch cable data | Done | n/a | Per clip in the model beside the depth lanes (`DocParamManager::cables`, P5-4a1) |
 | Patch cable runtime (Patcher to a replacement mod matrix) | Done | n/a | M3: the q31 matrix program and evaluator, bit-exact (abd530faa) |
 | `OscType` switch to persistent per-voice engines | 3 | Track A step 3; bit-exact, since the q31 sound is frozen **(proposed)** | `renderOsc` deleted; VA and wavetable engines persist per voice-source; the note-on `OscType` dispatch remains until Track A step 4 part 2 |
 | `Voice`, `Sound::render` to `synth::Voice` | Done | n/a | Slices a to f done; the kernel is `deluge::synth::Voice`, held by `SoundVoice` |
