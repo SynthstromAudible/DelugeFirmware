@@ -16,6 +16,7 @@ They cover how each instrument passes a message on, and MIDI Follow's way to a p
 | `AKitPassesALearnedCCToItsOwnKnobsAndItsDrums` | A kit offers a CC to its own knobs and to each row's drum |
 | `AnAudioOutputPassesALearnedCCToItsKnobs` | An audio output's learned knob is turned |
 | `EveryInstrumentPassesLearnedPitchBendOn` | Learned pitch bend reaches a synth, a kit and an audio output |
+| `AKitPassesLearnedPitchBendToADrumsRow` | Learned pitch bend sets a drum's parameter in its row |
 | `MidiFollowTurnsTheCurrentClipsParameter` | MIDI Follow reaches a synth, a kit's drum, a kit with affect-entire, and an audio output |
 | `EachMidiFollowTrackChannelTurnsOneOutput` | Each Track channel turns one output, no two the same |
 

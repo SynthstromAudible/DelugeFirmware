@@ -360,6 +360,19 @@ TEST(InstrumentInputTests, EveryInstrumentPassesLearnedPitchBendOn) {
 	}
 }
 
+// Pitch bend learned to a kit drum's parameter sets it in the drum's row, as a CC learned to it does. The kit names
+// the row to its drum; without it the drum's parameter was looked up among the kit's own, which has none of them
+// (firmware error E411).
+TEST(InstrumentInputTests, AKitPassesLearnedPitchBendToADrumsRow) {
+	Instruments world;
+	world.learn(*world.drum, kBend, params::LOCAL_PAN);
+	world.bend(0, 96);
+	LONGS_EQUAL(Instruments::bent(0, 96), world.ofDrum(params::LOCAL_PAN));
+	LONGS_EQUAL(0, world.ofKit(params::UNPATCHED_PAN));
+	world.bend(0, 32);
+	LONGS_EQUAL(Instruments::bent(0, 32), world.ofDrum(params::LOCAL_PAN));
+}
+
 // MIDI Follow sends a CC to the parameter mapped to it in the clip the UI is in, through that clip's instrument
 // (Output::getModelStackWithParam()): a synth's sound, a kit's selected drum or, with affect-entire, the kit itself,
 // and an audio output.
