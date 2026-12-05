@@ -1,4 +1,4 @@
-// The instrument tests build everything the firmware runs above its hardware. The unbuilt_*.cpp files stand in for
+// The tests built on the firmware build everything it runs above its hardware. The unbuilt_*.cpp files stand in for
 // what's left: start-up, the scheduler, the firmware's own allocator, the audio engine, the drivers, the SD card below
 // its file system and ARM-only signal processing. Each function has the firmware's own signature, taken from the
 // firmware's header, so a change to one stops the build, and each variable its type and the value the firmware gives

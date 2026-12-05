@@ -40,9 +40,11 @@ add_subdirectory(oled_handshake)
 add_subdirectory(cv_gate)
 add_subdirectory(spec)
 add_subdirectory(unit)
-# The firmware's instruments, built whole: their sources need 32-bit pointers, as the firmware's are.
+# The tests built on the firmware above its hardware: its sources need 32-bit pointers, as the firmware's are.
 if (UNIX AND NOT APPLE)
+    add_subdirectory(unit/firmware)
     add_subdirectory(unit/instruments)
+    add_subdirectory(unit/parameters)
 endif ()
 add_subdirectory(hardware)
 
