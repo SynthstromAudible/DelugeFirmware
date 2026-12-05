@@ -217,6 +217,29 @@ void Action::recordParamChangeDefinitely(ModelStackWithAutoParam const* modelSta
 	}
 }
 
+PLACE_SDRAM_TEXT bool Action::recordClipValueChange(ModelStackWithAutoParam const* modelStack) {
+	// A snapshot of the whole parameter, or its clip value recorded earlier, already restores what this change
+	// replaces.
+	if (containsConsequenceParamChange(modelStack->paramCollection, modelStack->paramId)) {
+		return true;
+	}
+	for (Consequence* cons = firstConsequence; cons != nullptr; cons = cons->next) {
+		if (cons->type == Consequence::CLIP_VALUE_CHANGE
+		    && static_cast<ConsequenceClipValueChange*>(cons)->records(modelStack->paramCollection,
+		                                                               modelStack->paramId)) {
+			return true;
+		}
+	}
+	void* memory = GeneralMemoryAllocator::get().allocLowSpeed(sizeof(ConsequenceClipValueChange));
+	if (memory == nullptr) {
+		return false;
+	}
+	// Ownership passes to the action, which destroys and deallocates the consequence.
+	// NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
+	addConsequence(new (memory) ConsequenceClipValueChange(modelStack));
+	return true;
+}
+
 bool Action::containsConsequenceNoteArrayChange(InstrumentClip* clip, int32_t noteRowId, bool moveToFrontIfFound) {
 
 	for (Consequence** prevPointer = &firstConsequence; *prevPointer; prevPointer = &(*prevPointer)->next) {

@@ -55,7 +55,7 @@ public:
 			PatchedParam::readCurrentValue();
 			return;
 		}
-		const int32_t value = soundEditor.currentParamManager->getPatchedParamSet()->getValue(getP());
+		const int32_t value = getControlValue();
 		this->setValue(oneWay() ? std::max<int32_t>(computeCurrentValueForHalfPrecisionMenuItem(value), 0)
 		                        : computeCurrentValueForPan(value));
 	}
