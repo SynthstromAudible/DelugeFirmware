@@ -471,8 +471,14 @@ void Song::deleteAllOutputs(Output** prevPointer) {
 }
 
 void Song::deleteAllBackedUpParamManagers() {
-	// Every set an owner holds goes with the owner; the clips' are dropped here as their callers expect
-	deleteAllBackedUpParamManagersWithClips();
+	// The song is going: its clips may be gone already and its model goes whole, so only the sets owners hold for
+	// clips are let go here (the clipless sets go with their owners)
+	std::vector<deluge::bridge::ParamHolder> owners;
+	deluge::bridge::for_each_held(
+	    *this, [&](deluge::bridge::ParamHolder owner, uint32_t, ParamManager&) { owners.push_back(owner); });
+	for (deluge::bridge::ParamHolder owner : owners) {
+		deluge::bridge::held_of(owner)->clear();
+	}
 }
 
 void Song::deleteAllBackedUpParamManagersWithClips() {
