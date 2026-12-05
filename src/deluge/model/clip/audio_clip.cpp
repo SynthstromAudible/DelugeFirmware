@@ -977,7 +977,7 @@ void AudioClip::posReachedEnd(ModelStackWithTimelineCounter* modelStack) {
 
 		newClip->section = 255;
 
-		modelStack->song->arrangementOnlyClips.insertClipAtIndex(newClip, 0); // Can't fail - checked above
+		Output::SongWrite::addArrangementOnlyClip(modelStack->song, newClip); // Can't fail - checked above
 
 		clipInstanceI++;
 

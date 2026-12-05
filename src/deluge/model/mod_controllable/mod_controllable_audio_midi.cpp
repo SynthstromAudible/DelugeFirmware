@@ -104,6 +104,10 @@ bool ModControllableAudio::offerReceivedCCToLearnedParamsForClip(MIDICable& cabl
 		if (knob.midiInput.equalsNoteOrCC(&cable, channel, ccNumber)) {
 
 			messageUsed = true;
+			// While a song is written the edit waits for it (Output::SongWrite).
+			if (Output::SongWrite::waitForParameterInput(modelStack->getTimelineCounterAllowNull())) {
+				return true;
+			}
 
 			// See if this message is evidence that the knob is not "relative"
 			if (value >= 16 && value < 112) {
@@ -216,6 +220,11 @@ bool ModControllableAudio::offerReceivedCCToLearnedParamsForSong(
 		if (knob.midiInput.equalsNoteOrCC(&cable, channel, ccNumber)) {
 
 			messageUsed = true;
+			// While a song is written the edit waits for it (Output::SongWrite).
+			if (Output::SongWrite::waitForParameterInput(
+			        modelStackWithThreeMainThings->getTimelineCounterAllowNull())) {
+				return true;
+			}
 
 			// See if this message is evidence that the knob is not "relative"
 			if (value >= 16 && value < 112) {
@@ -326,6 +335,10 @@ bool ModControllableAudio::offerReceivedPitchBendToLearnedParams(MIDICable& cabl
 		                                  128)) { // I've got 128 representing pitch bend here... why again?
 
 			messageUsed = true;
+			// While a song is written the edit waits for it (Output::SongWrite).
+			if (Output::SongWrite::waitForParameterInput(modelStack->getTimelineCounterAllowNull())) {
+				return true;
+			}
 
 			// Only if this exact TimelineCounter is having automation step-edited, we can set the value for just a
 			// region.
