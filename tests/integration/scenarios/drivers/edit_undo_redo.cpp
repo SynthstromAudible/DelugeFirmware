@@ -3277,6 +3277,18 @@ void audioClipSetSampleTarget(Song* song) {
 	check(clip->sampleHolder.endPos == newEndPos, "set-sample: endPos set (sampleHolder)");
 	check(clip->docAudioClip_->end_pos == newEndPos, "set-sample: endPos set (docAudioClip_)");
 
+	// The record names its clip: another clip current and the clip moved in the list, undo still finds it
+	ClipArray& session = song->live.clips.session_clips;
+	Clip* const current_before = getCurrentClip();
+	if (std::ssize(session) > 1) {
+		Clip* other = session[0] != clip ? session[0] : session[1];
+		deluge::edits::Context ctx{*song, song->project};
+		deluge::edits::MoveClip move{deluge::project::ClipId{clip->id()},
+		                             static_cast<int32_t>(std::ssize(session)) - 1};
+		check(deluge::edits::apply(ctx, move, nullptr) == Error::NONE, "set-sample: the clip moves (no step)");
+		song->setCurrentClip(other);
+	}
+
 	revert_checked(BEFORE, false, false);
 	checkLanesPublished(__LINE__);
 	check(clip->sampleHolder.filePath.empty(), "set-sample: undo restores empty filePath (sampleHolder)");
@@ -3284,6 +3296,11 @@ void audioClipSetSampleTarget(Song* song) {
 	      "set-sample: undo restores empty filePath (docAudioClip_ round-trip)");
 	check(clip->sampleHolder.endPos == oldEndPos, "set-sample: undo restores endPos (sampleHolder)");
 	check(clip->docAudioClip_->end_pos == oldEndPos, "set-sample: undo restores endPos (docAudioClip_ round-trip)");
+	revert_checked(AFTER, false, false);
+	check(clip->sampleHolder.filePath == newFilePath, "set-sample: redo sets the filePath again");
+	check(clip->sampleHolder.endPos == newEndPos, "set-sample: redo sets the endPos again");
+	actionLogger.deleteAllLogs();
+	song->setCurrentClip(current_before);
 }
 
 constexpr deluge::edits::StepOpening kTempoStep{.type = ActionType::TEMPO_CHANGE,

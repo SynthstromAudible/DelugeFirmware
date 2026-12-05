@@ -209,7 +209,7 @@ void Action::recordAudioClipSampleChange(AudioClip* clip) {
 	// for some unknown reason this doesn't work on live looping?
 	void* consMemory = deluge::memory::alloc_sdram(sizeof(ConsequenceAudioClipSetSample));
 	if (consMemory) {
-		ConsequenceAudioClipSetSample* cons = new (consMemory) ConsequenceAudioClipSetSample(clip);
+		ConsequenceAudioClipSetSample* cons = new (consMemory) ConsequenceAudioClipSetSample(*clip);
 		addConsequence(cons);
 	}
 	else {
