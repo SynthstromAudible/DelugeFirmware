@@ -47,7 +47,7 @@ hold(SHIFT) + hold(LEARN) + turn(Y)
 hold(CLIP) + turn(SELECT)
 ```
 
-Changes the pad refresh rate, which can help when video recording the pads.
+Changes the pad refresh rate, which can help when video recording the pads. Pressing the Clip button also changes view (in Song view it enters the current clip; in clip view and Arranger view it switches to Automation View), but keep holding it and turn Select and the refresh rate still changes.
 
 # Metronome
 

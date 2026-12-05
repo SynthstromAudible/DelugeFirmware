@@ -8,8 +8,10 @@ sub-capability-order: 4
 #OFFICIAL #SYNTH #KIT
 
 ```shortcut
-hold(SHIFT) + press(GRID)
+hold(SHIFT) + press(WAVEFORM)
 ```
+
+Hold Shift and press one of the two top-left "Waveform" pads (first column for oscillator 1's sample, second column for oscillator 2's) to open the waveform view.
 
 # Change start
 

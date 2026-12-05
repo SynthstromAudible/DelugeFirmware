@@ -91,6 +91,10 @@ export const shortcutControlDescriptions: Record<Control, string> = {
   [Control.OSC_TYPE]: "'Oscillator Type' grid pads",
   [Control.VOICE_POLYPHONY]: "'Voice Polyphony' grid pad",
   [Control.QWERTY]: "QWERTY keyboard overlay",
+  [Control.PLAY_DIRECTION]: "'Play Direction' grid pad",
+  [Control.WAVEFORM]: "'Waveform' grid pad (top-left)",
+  [Control.AUTOMATION_INTERPOLATION]: "'Interpolation' grid pad",
+  [Control.AUTOMATION_PAD_SELECTION]: "'Pad Selection' grid pad",
 }
 
 // Returns sentence with leading character capitalized.

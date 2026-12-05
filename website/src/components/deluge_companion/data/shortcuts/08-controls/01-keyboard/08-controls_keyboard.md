@@ -58,10 +58,10 @@ Moves vertically through scale degrees in the chord keyboard.
 #COMMUNITY #KEYBOARD #SYNTH #MIDI #CV
 
 ```shortcut
-hold(GRID) + turn(X)
+hold(GRID) + hold(X) + turn(X)
 ```
 
-Changes voicing for all chords in the selected row.
+Changes voicing for all chords in the selected row. Turning X without pushing it transposes the chord instead.
 
 # Keyboard scale / root
 
@@ -78,7 +78,17 @@ Changes keyboard scale or root from keyboard view.
 #OFFICIAL #KEYBOARD #SYNTH #MIDI #CV
 
 ```shortcut
-hold(SHIFT) + turn(X)
+turn(X)
 ```
 
-Changes keyboard note offset.
+Changes keyboard note offset (scrolls the keyboard). In the isomorphic and in-key layouts, Shift + turning X changes the row step (interval between rows) instead.
+
+# Keyboard change root note
+
+#OFFICIAL #KEYBOARD #SYNTH #MIDI #CV
+
+```shortcut
+hold(SCALE) + turn(SELECT)
+```
+
+In keyboard view with scale mode on, hold Scale and turn Select to change the root note.

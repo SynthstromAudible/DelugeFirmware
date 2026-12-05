@@ -54,7 +54,7 @@ In the community firmware, pressing the circular buttons between the gold dials 
 #OFFICIAL
 
 ```shortcut
-press(PARAMBUTTON2), press(UPPER_PARAM)
+press(MOD_CUTOFF), press(UPPER_PARAM)
 ```
 
 Select Cutoff / Res parameter bank. Press upper gold dial to toggle between LPF, HPF and EQ.
@@ -64,7 +64,7 @@ Select Cutoff / Res parameter bank. Press upper gold dial to toggle between LPF,
 #OFFICIAL
 
 ```shortcut
-press(PARAMBUTTON2), press(LOWER_PARAM)
+press(MOD_CUTOFF), press(LOWER_PARAM)
 ```
 
 Select Cutoff / Res parameter bank. Press lower gold dial when parameter bank is set to LPF or HPF to cycle between LPF or HPF modes.
@@ -117,7 +117,7 @@ Automation is copied one parameter at a time at the current zoom level. You can 
 hold(SHIFT) + hold(LEARN) + press(PARAMETER)
 ```
 
-Press Select to cancel section switching during countdown.
+Pastes the copied automation onto the parameter of the pushed gold knob.
 
 # Parameter change / lock per note in clip view
 
@@ -164,7 +164,7 @@ When the relevant parameter is selected, this toggles the paired lower FX option
 #OFFICIAL
 
 ```shortcut
-press(PARAMBUTTON7), hold(UPPER_PARAM)
+press(MOD_STUTTER), hold(UPPER_PARAM)
 ```
 
 Select stutter parameter bank and hold down upper gold dial to engage stutter.
@@ -174,7 +174,7 @@ Select stutter parameter bank and hold down upper gold dial to engage stutter.
 #OFFICIAL
 
 ```shortcut
-press(PARAMBUTTON7), press(UPPER_PARAM) + turn(UPPER_PARAM)
+press(MOD_STUTTER), hold(UPPER_PARAM) + turn(UPPER_PARAM)
 ```
 
 Select stutter parameter bank and hold down upper gold dial to engage stutter. Turn upper gold dial while stutter is engaged to change stutter rate at same time as stutter.

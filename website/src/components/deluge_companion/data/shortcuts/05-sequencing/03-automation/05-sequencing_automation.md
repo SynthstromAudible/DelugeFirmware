@@ -28,10 +28,10 @@ Opens or closes the Automation View Editor for the selected parameter while in a
 #COMMUNITY #AUTOMATION_PARAMETER #AUTOMATION_VELOCITY
 
 ```shortcut
-press(ENTIRE), hold(SHIFT) + press(CLIP), hold(AUDITION) + press(CLIP)
+hold(SHIFT) + press(CLIP), hold(AUDITION) + press(CLIP), hold(SHIFT) + press(SONG)
 ```
 
-Returns to Automation Overview from Automation Editor or Note Velocity Editor.
+Returns to Automation Overview from Automation Editor or Note Velocity Editor. From the Automation Editor (not the Note Velocity Editor), pressing Affect Entire also returns to the overview.
 
 # Clear Automation in Automation View
 
@@ -48,20 +48,20 @@ Clears all automations in the selected context
 #COMMUNITY #AUTOMATION_PARAMETER
 
 ```shortcut
-hold(SHIFT) + press(GRID_LIT)
+hold(SHIFT) + press(AUTOMATION_INTERPOLATION)
 ```
 
-Toggles interpolation in Automation View.
+Hold Shift and press the second pad from the top in the first column to toggle interpolation in Automation View.
 
 # Toggle Automation View Pad Selection Mode
 
 #COMMUNITY #AUTOMATION_PARAMETER
 
 ```shortcut
-hold(SHIFT) + press(GRID_UNLIT)
+hold(SHIFT) + press(AUTOMATION_PAD_SELECTION)
 ```
 
-Toggles pad selection mode in Automation View.
+Hold Shift and press the top pad in the first column to toggle pad selection mode in Automation View.
 
 # Enter Step Automation
 
@@ -98,7 +98,27 @@ Hold note / step and send external midi cc to adjust automation at the selected 
 #COMMUNITY #AUTOMATION_PARAMETER
 
 ```shortcut
-hold(GRID), turn(PARAMETER)
+press(GRID), turn(PARAMETER)
 ```
 
-Press grid pad(s) to select step or range of steps and turn gold knobs to adjust step automation
+Press grid pad(s) to select a step or range of steps, then turn the gold knobs to adjust step automation. The pads do not need to stay held in this mode.
+
+# Select automation parameter
+
+#COMMUNITY #AUTOMATION #AUTOMATION_OVERVIEW #AUTOMATION_PARAMETER
+
+```shortcut
+press(GRID), hold(SHIFT) + press(GRID), turn(SELECT)
+```
+
+On the Automation Overview, press a parameter's pad to edit it. From the Automation Editor, hold Shift and press a parameter's shortcut pad, or turn Select to scroll through parameters.
+
+# Create automation ramp
+
+#COMMUNITY #AUTOMATION_PARAMETER
+
+```shortcut
+hold(GRID) + press(GRID)
+```
+
+In the Automation Editor, hold a pad and press a pad in another column to draw a smooth ramp between the two values.
