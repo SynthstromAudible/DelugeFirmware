@@ -15,18 +15,63 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #pragma once
+#include "gui/menu_item/analog_sound.h"
 #include "gui/menu_item/formatted_title.h"
 #include "gui/menu_item/source/patched_param.h"
+#include "gui/menu_item/value_scaling.h"
+#include "modulation/params/param_set.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/synth_mode_traits.h"
+#include <algorithm>
 
 namespace deluge::gui::menu_item::osc::source {
+/// In SynthMode::VIRTUAL_ANALOG this is the oscillator's colour. The square's is bipolar like a pan (as
+/// osc::PulseWidth's timbre), 0 in the middle, which is where a wave index of 0 lands. The sine's goes one way
+/// (analogColourIsOneWay()): 0 to 50 over the param's upper half, as a pulse width's menu outside this mode, so a wave
+/// index of 0 is its 0, the plain sine, and anything below that (left from the square's negative side, say) shows as 0,
+/// which is how it sounds
 class WaveIndex final : public menu_item::source::PatchedParam, public FormattedTitle {
 public:
 	WaveIndex(l10n::String name, l10n::String title_format_str, int32_t newP, uint8_t source_id)
-	    : PatchedParam(name, newP, source_id), FormattedTitle(title_format_str, source_id + 1) {}
+	    : PatchedParam(name, newP, source_id), FormattedTitle(title_format_str, source_id + 1),
+	      analog_title_(l10n::String::STRING_FOR_OSC_COLOUR_MENU_TITLE, source_id + 1) {}
 
-	[[nodiscard]] std::string_view getTitle() const override { return FormattedTitle::title(); }
+	[[nodiscard]] std::string_view getName() const override {
+		return editingAnalogSound() ? l10n::getView(l10n::String::STRING_FOR_COLOUR) : PatchedParam::getName();
+	}
+	[[nodiscard]] std::string_view getTitle() const override {
+		return editingAnalogSound() ? analog_title_.title() : FormattedTitle::title();
+	}
+
+	int32_t getFinalValue() override {
+		if (oneWay()) {
+			return computeFinalValueForHalfPrecisionMenuItem(this->getValue());
+		}
+		return editingAnalogSound() ? computeFinalValueForPan(this->getValue()) : PatchedParam::getFinalValue();
+	}
+
+	void readCurrentValue() override {
+		if (!editingAnalogSound()) {
+			PatchedParam::readCurrentValue();
+			return;
+		}
+		const int32_t value = soundEditor.currentParamManager->getPatchedParamSet()->getValue(getP());
+		this->setValue(oneWay() ? std::max<int32_t>(computeCurrentValueForHalfPrecisionMenuItem(value), 0)
+		                        : computeCurrentValueForPan(value));
+	}
+
+	[[nodiscard]] int32_t getMinValue() const override {
+		if (oneWay()) {
+			return 0;
+		}
+		return editingAnalogSound() ? kMinMenuRelativeValue : PatchedParam::getMinValue();
+	}
+	[[nodiscard]] int32_t getMaxValue() const override {
+		if (oneWay()) {
+			return kMaxMenuValue;
+		}
+		return editingAnalogSound() ? kMaxMenuRelativeValue : PatchedParam::getMaxValue();
+	}
 
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
 		const auto sound = static_cast<Sound*>(modControllable);
@@ -34,11 +79,28 @@ public:
 		if (!synth_mode::oscTypeApplies(sound->synthMode)) {
 			return false;
 		}
+		if (synth_mode::usesAnalogOscillators(sound->synthMode)) {
+			// The sine and square take a colour, the saw doesn't (voice_virtual_analog.cpp's modelFor())
+			return source.oscType == OscType::SINE || source.oscType == OscType::SQUARE
+			       || source.oscType == OscType::ANALOG_SQUARE;
+		}
 		// The supersaw uses it for spread
 		return source.oscType == OscType::SUPERSAW
 		       || (source.oscType == OscType::WAVETABLE && source.hasAtLeastOneAudioFileLoaded());
 	}
 
-	[[nodiscard]] RenderingStyle getRenderingStyle() const override { return SLIDER; }
+	[[nodiscard]] RenderingStyle getRenderingStyle() const override {
+		return editingAnalogSound() && !oneWay() ? PAN : SLIDER;
+	}
+
+private:
+	/// Whether it's a virtual analog sine's colour, which goes one way. Asked each time rather than kept: the
+	/// oscillator's type can change between one reading of the menu and the next
+	[[nodiscard]] bool oneWay() const {
+		const Sound* sound = soundEditor.currentSound;
+		return sound != nullptr && analogColourIsOneWay(sound->synthMode, sound->sources[source_id_].oscType);
+	}
+
+	FormattedTitle analog_title_;
 };
 } // namespace deluge::gui::menu_item::osc::source

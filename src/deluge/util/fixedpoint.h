@@ -54,6 +54,17 @@ static inline q31_t multiply_32x32_rshift32(q31_t a, q31_t b) {
 	return out;
 }
 
+// The unsigned counterpart of multiply_32x32_rshift32: the high 32 bits of two unsigned 32-bit numbers' 64-bit
+// product, (a * b) >> 32. For operands that use the whole unsigned range (a phase, a UQ32 fraction), which smmul would
+// read as negative from 2^31 up
+static inline uint32_t multiply_u32xu32_rshift32(uint32_t a, uint32_t b) __attribute__((always_inline, unused));
+static inline uint32_t multiply_u32xu32_rshift32(uint32_t a, uint32_t b) {
+	uint32_t low;
+	uint32_t high;
+	asm("umull %0, %1, %2, %3" : "=&r"(low), "=&r"(high) : "r"(a), "r"(b));
+	return high;
+}
+
 // This multiplies two numbers in signed Q31 fixed point and rounds the result
 static inline q31_t multiply_32x32_rshift32_rounded(q31_t a, q31_t b) __attribute__((always_inline, unused));
 static inline q31_t multiply_32x32_rshift32_rounded(q31_t a, q31_t b) {
@@ -142,6 +153,12 @@ static inline float q31_to_float(q31_t value) {
 
 static inline q31_t multiply_32x32_rshift32(q31_t a, q31_t b) {
 	return (int32_t)(((int64_t)a * b) >> 32);
+}
+
+// The unsigned counterpart of multiply_32x32_rshift32: the high 32 bits of two unsigned 32-bit numbers' 64-bit
+// product
+static inline uint32_t multiply_u32xu32_rshift32(uint32_t a, uint32_t b) {
+	return (uint32_t)(((uint64_t)a * b) >> 32);
 }
 
 // This multiplies two numbers in signed Q31 fixed point and rounds the result

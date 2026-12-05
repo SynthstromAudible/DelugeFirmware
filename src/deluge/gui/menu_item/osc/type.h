@@ -46,7 +46,29 @@ public:
 
 	bool mayUseDx() const { return sourceId_ == 0; }
 
+	/// SynthMode::VIRTUAL_ANALOG offers only the waves its engine has a core for, in this order
+	static constexpr std::array kAnalogTypes{OscType::SINE, OscType::SQUARE, OscType::SAW};
+
+	static bool analog() { return synth_mode::usesAnalogOscillators(soundEditor.currentSound->synthMode); }
+
+	/// Which of kAnalogTypes @p type plays as (the engine's own rule: see voice_virtual_analog.cpp)
+	static int32_t analogIndex(OscType type) {
+		switch (type) {
+		case OscType::SINE:
+			return 0;
+		case OscType::SQUARE:
+		case OscType::ANALOG_SQUARE:
+			return 1;
+		default:
+			return 2;
+		}
+	}
+
 	void readCurrentValue() override {
+		if (analog()) {
+			setValue(analogIndex(soundEditor.currentSound->sources[sourceId_].oscType));
+			return;
+		}
 		int32_t rawVal = static_cast<int32_t>(soundEditor.currentSound->sources[sourceId_].oscType);
 		if (!mayUseDx() && rawVal > static_cast<int32_t>(OscType::DX7)) {
 			rawVal -= 1;
@@ -55,8 +77,9 @@ public:
 	}
 	void writeCurrentValue() override {
 		OscType oldValue = soundEditor.currentSound->sources[sourceId_].oscType;
-		auto newValue = getValue<OscType>();
-		if (!mayUseDx() && static_cast<int32_t>(newValue) >= static_cast<int32_t>(OscType::DX7)) {
+		auto newValue =
+		    analog() ? kAnalogTypes[std::clamp<int32_t>(getValue(), 0, kAnalogTypes.size() - 1)] : getValue<OscType>();
+		if (!analog() && !mayUseDx() && static_cast<int32_t>(newValue) >= static_cast<int32_t>(OscType::DX7)) {
 			newValue = static_cast<OscType>(static_cast<int32_t>(newValue) + 1);
 		}
 
@@ -87,6 +110,9 @@ public:
 	deluge::vector<std::string_view> getOptions(OptType optType) override {
 		(void)optType;
 		using enum l10n::String;
+		if (analog()) {
+			return {l10n::getView(STRING_FOR_SINE), l10n::getView(STRING_FOR_SQUARE), l10n::getView(STRING_FOR_SAW)};
+		}
 		deluge::vector options = {
 		    l10n::getView(STRING_FOR_SINE),          //<
 		    l10n::getView(STRING_FOR_TRIANGLE),      //<
