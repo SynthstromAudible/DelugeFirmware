@@ -126,6 +126,14 @@ struct DocCableDepth {
 /// @brief Value-typed document form of one MIDI-CC automation lane: the CC number that identifies it (the ordered
 /// MIDIParamVector keys by cc) plus its automatable value. Keyed by identity (cc), like patch cables by
 /// (from,dest) — the CC vector reorders on every learn, so index is not stable.
+/// @brief One patch cable of a clip's patching: its depth's id (which names its source and destination; the lane of
+/// that id in cable_depths is its depth) and its polarity (0 unipolar, 1 bipolar).
+struct DocCable {
+	deluge::plugin::ParamId depth{};
+	uint8_t polarity{1};
+	bool operator==(const DocCable&) const = default;
+};
+
 struct DocMidiParam {
 	uint8_t cc{};
 	DocAutoParam param;
@@ -146,6 +154,8 @@ struct DocParamManager {
 	/// The arp's params (arp/params.h), where the owner holds an arp.
 	std::optional<DocParamSet> arp;
 	std::vector<DocCableDepth> cable_depths;
+	/// The clip's cables in the order the routing compile leaves them (the order a save walks): its patching.
+	std::vector<DocCable> cables;
 	std::vector<DocMidiParam> midi_params;
 
 	/// @brief The lane of the engine param @p id (a param in a block, or a cable's depth), or nullptr when none holds

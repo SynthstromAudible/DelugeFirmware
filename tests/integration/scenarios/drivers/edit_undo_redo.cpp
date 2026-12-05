@@ -598,6 +598,57 @@ void driveNoteEdits(Song* song, InstrumentClip* clip, NoteRow* noteRow, int32_t 
 
 // Each cable topology op through EditCable -> undo -> redo on a real synth clip: undo restores the records (order
 // included) and the depth lanes, and redo re-applies them. Then create-on-edit: a depth written to a missing cable adds
+
+/// @return Whether the model's cable list at @p key equals @p set's records: each cable's depth id and polarity, in the
+///         records' order. A key the model doesn't hold agrees only with no cables.
+bool tree_cables_agree(Song& song, const deluge::project::OwnerId& owner, std::optional<uint32_t> clip,
+                       const PatchCableSet& set) {
+	const deluge::project::DocParamManager* doc = song.project.backed_params.find(owner, clip);
+	const auto records = set.records().records();
+	if (doc == nullptr) {
+		return records.empty();
+	}
+	if (doc->cables.size() != records.size()) {
+		return false;
+	}
+	for (std::size_t i = 0; i < records.size(); i++) {
+		if (doc->cables[i].depth.value
+		        != static_cast<uint32_t>(PatchCableSet::getParamId(records[i].target, records[i].source))
+		    || doc->cables[i].polarity != static_cast<uint8_t>(records[i].polarity)) {
+			return false;
+		}
+	}
+	return true;
+}
+
+/// Every loaded synth clip's and sound row's cables are in the model, beside their depth lanes.
+void cableRecordsInTreeTarget(Song* song) {
+	int32_t checked = 0;
+	for (Clip* clip : AllClips::everywhere(song)) {
+		if (clip->type != ClipType::INSTRUMENT || clip->output == nullptr || !clip->output->id()) {
+			continue;
+		}
+		if (clip->output->type == OutputType::SYNTH) {
+			check(tree_cables_agree(*song, deluge::project::OwnerId::instrument(*clip->output->id()), clip->id(),
+			                        *clip->paramManager.getPatchCableSet()),
+			      "cable-records: a synth clip's cables are in the model");
+			checked++;
+		}
+		else if (clip->output->type == OutputType::KIT) {
+			for (NoteRow& row : static_cast<InstrumentClip*>(clip)->noteRows) {
+				if (row.drum != nullptr && row.drum->type == DrumType::SOUND && row.drum->id()
+				    && row.paramManager.containsAnyMainParamCollections()) {
+					check(tree_cables_agree(*song, deluge::project::OwnerId::drum(*row.drum->id()), clip->id(),
+					                        *row.paramManager.getPatchCableSet()),
+					      "cable-records: a sound row's cables are in the model");
+					checked++;
+				}
+			}
+		}
+	}
+	std::fprintf(io.out, "# target cable-records-in-tree n=%d\n", checked);
+}
+
 // it in the same Action, so one undo takes back both.
 void cableTarget(Song* song) {
 	InstrumentClip* clip = nullptr;
@@ -634,10 +685,14 @@ void cableTarget(Song* song) {
 	checkLanesPublished(__LINE__);
 	const deluge::instruments::classic::CableRecords after = cables.records();
 	check(after.size() == before.size() + 1, "cable add: one more record");
+	const deluge::project::OwnerId synthOwner = deluge::project::OwnerId::instrument(clip->output->id().value_or(0));
+	check(tree_cables_agree(*song, synthOwner, clip->id(), cables), "cable add: the model holds the new cable");
 	revert_checked(BEFORE, false, false);
 	checkLanesPublished(__LINE__);
 	check(cables.records() == before, "cable add: undo restores the records");
+	check(tree_cables_agree(*song, synthOwner, clip->id(), cables), "cable add: undone in the model too");
 	revert_checked(AFTER, false, false);
+	check(tree_cables_agree(*song, synthOwner, clip->id(), cables), "cable add: redone in the model too");
 	checkLanesPublished(__LINE__);
 	check(cables.records() == after, "cable add: redo re-adds in the same order");
 
@@ -6636,6 +6691,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 			}
 		}
 	}
+	cableRecordsInTreeTarget(song);
 	universalIdsTarget(song); // first, on the pristine loaded song (before any target mutates clip/drum membership)
 	exactAddressTarget(song);
 	laneAgreementTarget(song);

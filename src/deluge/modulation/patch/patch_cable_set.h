@@ -64,6 +64,11 @@ public:
 	/// @brief Move the set's own depth lanes into @p slot, the owner's table, and resolve from it from now on.
 	void relocateDepthsInto(std::vector<deluge::project::DocCableDepth>& slot);
 	[[nodiscard]] bool depthsRelocated() const { return externalDepths_ != nullptr; }
+	/// @brief Write the records into @p slot, the owner's cable list, and keep it equal to them from now on: every
+	/// change to the records is written through. The slot's capacity is reserved for kMaxNumPatchCables, so a write
+	/// never allocates.
+	void relocateRecordsInto(std::vector<deluge::project::DocCable>& slot);
+	[[nodiscard]] bool recordsRelocated() const { return externalCables_ != nullptr; }
 	/// @brief The lanes of the cables' depths, keyed by depth id.
 	[[nodiscard]] const std::vector<deluge::project::DocCableDepth>& depthStore() const {
 		return externalDepths_ != nullptr ? *externalDepths_ : ownDepths_;
@@ -214,6 +219,10 @@ private:
 
 	std::vector<deluge::project::DocCableDepth> ownDepths_;
 	std::vector<deluge::project::DocCableDepth>* externalDepths_ = nullptr;
+	/// The owner's cable list the records are written through to; null until relocateRecordsInto().
+	std::vector<deluge::project::DocCable>* externalCables_ = nullptr;
+	/// @brief Write the records through to the owner's cable list, when relocated and when they differ from it.
+	void publishRecords();
 	std::vector<deluge::project::DocCableDepth>& depths() {
 		return externalDepths_ != nullptr ? *externalDepths_ : ownDepths_;
 	}

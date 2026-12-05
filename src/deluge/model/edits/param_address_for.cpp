@@ -224,6 +224,7 @@ deluge::project::DocAutoParam* relocateAndResolve(const ModelStackWithAutoParam&
 		auto* pcs = static_cast<PatchCableSet*>(pc);
 		if (!pcs->depthsRelocated()) {
 			pcs->relocateDepthsInto(mgr->cable_depths);
+			pcs->relocateRecordsInto(mgr->cables);
 		}
 	}
 	else if (midi != nullptr) {
