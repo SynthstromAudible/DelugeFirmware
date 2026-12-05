@@ -120,12 +120,16 @@ template <class... Rows>
 		auto v = serialization::Value::makeMap();
 		std::visit(
 		    [&]<class Sound>(const Sound& sound) {
-			    std::ignore = ((std::same_as<Sound, typename Rows::Sound>
-			                        ? (v.set("engine", serialization::Value::makeScalar(std::string{Rows::kName})),
-			                           v.set(std::string{Rows::kName}, Rows::encode_sound(sound)),
-			                           v.set("cables", encode_cables<Rows>(layer)), true)
-			                        : false)
-			                   || ...);
+			    // The row whose sound this is (only its branch is instantiated for this sound)
+			    (
+			        [&] {
+				        if constexpr (std::same_as<Sound, typename Rows::Sound>) {
+					        v.set("engine", serialization::Value::makeScalar(std::string{Rows::kName}));
+					        v.set(std::string{Rows::kName}, Rows::encode_sound(sound));
+					        v.set("cables", encode_cables<Rows>(layer));
+				        }
+			        }(),
+			        ...);
 		    },
 		    layer.engine);
 		v.set("keys", detail::pair_of(layer.keys.low, layer.keys.high));

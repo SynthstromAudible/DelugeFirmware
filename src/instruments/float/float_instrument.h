@@ -565,14 +565,16 @@ private:
 		return false;
 	}
 
-	/// The published params for @p state: the first row's and the layer's own, then every layer's slot params.
+	/// The published params for @p state: layer 1's row's and the layer's own, then every layer's slot params.
 	void publish(const State& state) {
 		Published& p = published_; // in place: the list is kilobytes
 		p.count = 0;
-		using First = std::tuple_element_t<0, std::tuple<Rows...>>;
-		for (const plugin::FloatParam& row : First::params()) {
-			p.params[p.count++] = row;
-		}
+		// The row params a host addresses (unshifted ids) are layer 1's: its own row's, whichever engine it plays
+		with_row<Rows...>(state.layers[0].engine.index(), [&]<class R> {
+			for (const plugin::FloatParam& row : R::params()) {
+				p.params[p.count++] = row;
+			}
+		});
 		for (const plugin::FloatParam& own : kLayerParams) {
 			p.params[p.count++] = own;
 		}
