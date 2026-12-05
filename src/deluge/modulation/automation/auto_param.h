@@ -18,6 +18,7 @@
 #pragma once
 #include "definitions_cxx.hpp"
 #include "model/action/action.h"
+#include "modulation/automation/region_interpolation.h"
 #include "modulation/params/param_node_vector.h"
 #include "storage/storage_manager.h"
 #include <cstdint>
@@ -51,10 +52,12 @@ public:
 	                                          bool mayDeleteNodesInLinearRun = true, bool isMPE = false);
 	int32_t processCurrentPos(ModelStackWithAutoParam const* modelStack, bool reversed, bool didPinpong,
 	                          bool mayInterpolate = true, bool mustUpdateValueAtEveryNode = false);
+	// interpolation is the region's edges': only the automation editor asks for it.
 	void setValueForRegion(uint32_t pos, uint32_t length, int32_t value, ModelStackWithAutoParam const* modelStack,
-	                       ActionType actionType = ActionType::NOTE_EDIT);
+	                       ActionType actionType = ActionType::NOTE_EDIT, RegionInterpolation interpolation = {});
 	void setValuePossiblyForRegion(int32_t value, ModelStackWithAutoParam const* modelStack, int32_t pos,
-	                               int32_t length, bool mayDeleteNodesInLinearRun = true);
+	                               int32_t length, bool mayDeleteNodesInLinearRun = true,
+	                               RegionInterpolation interpolation = {});
 	int32_t getValueAtPos(uint32_t pos, ModelStackWithAutoParam const* modelStack, bool reversed = false);
 	/// tick the interolator by a number of samples - used for internal synths
 	bool tickSamples(int32_t numSamples, bool use_float_interpolation);
