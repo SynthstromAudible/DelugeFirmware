@@ -972,7 +972,11 @@ Error PatchCableSet::clone(ParamCollection*& result, bool copyAutomation, int32_
 void PatchCableSet::stripAutomation() {
 	deluge::modulation::endTake(*this); // a take ends for lanes edited all at once
 	for (int32_t c = 0; c < numUsablePatchCables; c++) {
-		docForParam(c)->nodes.clear();
+		deluge::project::DocAutoParam& lane = *docForParam(c);
+		if (!lane.nodes.empty()) {
+			lane.nodes.clear();
+			deluge::project::set_base(lane, patchCables[c].param.played()); // it keeps the depth it plays
+		}
 	}
 }
 

@@ -173,7 +173,11 @@ void ParamSet::stripAutomation() {
 	deluge::modulation::endTake(*this); // a take ends for lanes edited all at once
 	int32_t numParams = getNumParams();
 	for (int32_t p = 0; p < numParams; p++) {
-		docForParam(p)->nodes.clear();
+		deluge::project::DocAutoParam& lane = *docForParam(p);
+		if (!lane.nodes.empty()) {
+			lane.nodes.clear();
+			deluge::project::set_base(lane, params[p].played()); // it keeps the value it plays: its value now
+		}
 	}
 }
 

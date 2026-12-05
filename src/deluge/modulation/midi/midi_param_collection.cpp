@@ -202,7 +202,11 @@ Error MIDIParamCollection::clone(ParamCollection*& result, bool copyAutomation,
 void MIDIParamCollection::stripAutomation() {
 	deluge::modulation::endTake(*this); // a take ends for lanes edited all at once
 	for (int32_t i = 0; i < std::ssize(params); i++) {
-		docForParam(i)->nodes.clear();
+		deluge::project::DocAutoParam& lane = *docForParam(i);
+		if (!lane.nodes.empty()) {
+			lane.nodes.clear();
+			deluge::project::set_base(lane, params[i].param.played()); // it keeps the value it plays
+		}
 	}
 }
 
