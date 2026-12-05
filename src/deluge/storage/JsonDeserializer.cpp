@@ -80,6 +80,21 @@ bool JsonDeserializer::skipWhiteSpace(bool commasToo) {
 	return false;
 }
 
+bool JsonDeserializer::valueIsNested() {
+	char next = 0;
+	return skipWhiteSpace(false) && peekChar(&next) && (next == '{' || next == '[');
+}
+
+bool JsonDeserializer::valueIsInteger() {
+	char next = 0;
+	return skipWhiteSpace(false) && peekChar(&next) && ((next >= '0' && next <= '9') || next == '-');
+}
+
+bool JsonDeserializer::valueIsString() {
+	char next = 0;
+	return skipWhiteSpace(false) && peekChar(&next) && next == '"';
+}
+
 char JsonDeserializer::unescape(char inchar) {
 	char thisChar;
 	if (inchar != '\\')
@@ -388,6 +403,15 @@ int32_t JsonDeserializer::readInt() {
 		number += (thisChar - '0');
 	}
 getOut:
+	// A fraction or exponent, as another program might write, is passed over: the number reads as its integer digits,
+	// and the reader is left at the value's end rather than inside it.
+	if (peekChar(&thisChar) && (thisChar == '.' || thisChar == 'e' || thisChar == 'E')) {
+		while (peekChar(&thisChar)
+		       && ((thisChar >= '0' && thisChar <= '9') || thisChar == '.' || thisChar == 'e' || thisChar == 'E'
+		           || thisChar == '+' || thisChar == '-')) {
+			readChar(&thisChar);
+		}
+	}
 	readState = JsonState::ValueRead;
 	if (isNegative) {
 		if (number >= 2147483648) {
@@ -514,8 +538,10 @@ bool JsonDeserializer::match(char const ch) {
 }
 
 void JsonDeserializer::exitTag(char const* exitTagName, bool closeObject) {
-	if (closeObject) {
-		match('}');
+	if (closeObject && match('}')) {
+		// An empty object has no child value to change KeyRead to ValueRead.
+		// Its closing brace completes the value just as a scalar read would.
+		readState = JsonState::ValueRead;
 	}
 	if (readState == JsonState::ValueRead)
 		return;
@@ -530,29 +556,45 @@ void JsonDeserializer::exitTag(char const* exitTagName, bool closeObject) {
 	skipWhiteSpace();
 	char leadingChar, trailingChar, currentChar, balanceCtr = 1;
 	readChar(&leadingChar);
-	// Strings are easy.
+	// A string ends at its first unescaped quote.
 	if (leadingChar == '"') {
-		skipUntilChar('"');
+		bool escaped = false;
+		while (readChar(&currentChar) && (escaped || currentChar != '"')) {
+			escaped = !escaped && currentChar == '\\';
+		}
 		return;
 	}
 	if (leadingChar == '[')
 		trailingChar = ']';
 	else if (leadingChar == '{')
 		trailingChar = '}';
-	else if ((leadingChar == '-') || (leadingChar >= '0' && leadingChar <= '9')) {
-		// The other possibility is a number
-		readInt(); // skip the number.
+	else {
+		// Numbers, in any form such as 1.5 or -2e3, and literals (true, false,
+		// null) have no matching closing character. Stop at the next structural
+		// delimiter, leaving it for the enclosing object/array reader.
+		while (peekChar(&currentChar) && currentChar != ',' && currentChar != '}' && currentChar != ']') {
+			readChar(&currentChar);
+		}
 		return;
 	}
-	else {
-		D_PRINTLN("Malformed value encountered.");
-	}
 
+	// Braces and brackets inside strings don't count.
+	bool in_string = false;
+	bool escaped = false;
 	while ((balanceCtr > 0) && readChar(&currentChar)) {
-		if (currentChar == leadingChar)
+		if (in_string) {
+			in_string = escaped || currentChar != '"';
+			escaped = !escaped && currentChar == '\\';
+		}
+		else if (currentChar == '"') {
+			in_string = true;
+		}
+		else if (currentChar == leadingChar) {
 			balanceCtr++;
-		else if (currentChar == trailingChar)
+		}
+		else if (currentChar == trailingChar) {
 			balanceCtr--;
+		}
 	}
 }
 

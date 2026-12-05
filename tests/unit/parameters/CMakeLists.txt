@@ -7,6 +7,9 @@ add_executable(ParameterTests
   string_tests.cpp
   patch_cable_read_tests.cpp
   auto_param_tests.cpp
+  parameter_io_tests.cpp
+  parameter_save_tests.cpp
+  parameter_control_value_tests.cpp
   ../../32bit_unit_tests/container/lazy_param_node_vector.cpp)
 target_include_directories(ParameterTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_options(ParameterTests PRIVATE -ffunction-sections -fdata-sections)

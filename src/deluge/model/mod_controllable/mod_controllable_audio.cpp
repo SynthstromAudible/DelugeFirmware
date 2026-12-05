@@ -37,14 +37,19 @@
 #include "model/clip/instrument_clip.h"
 #include "model/note/note_row.h"
 #include "model/song/song.h"
+#include "modulation/automation/auto_param_snapshot.h"
 #include "modulation/knob.h"
 #include "modulation/params/param_set.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
+#include "storage/parameter_value_io.h"
 #include "storage/storage_manager.h"
 #include "util/fast_divide.h"
 #include <algorithm>
 #include <arm_neon.h>
+#include <array>
+#include <charconv>
+#include <utility>
 
 namespace params = deluge::modulation::params;
 
@@ -88,9 +93,11 @@ ModControllableAudio::ModControllableAudio() {
 ModControllableAudio::~ModControllableAudio() {
 	// delay.discardBuffers(); // No! The DelayBuffers will themselves destruct and do this
 	delete grainFX;
+	freePresets();
 }
 
 void ModControllableAudio::cloneFrom(ModControllableAudio* other) {
+	clonePresetsFrom(*other);
 	lpfMode = other->lpfMode;
 	hpfMode = other->hpfMode;
 	clippingAmount = other->clippingAmount;
@@ -142,55 +149,45 @@ void ModControllableAudio::initParams(ParamManager* paramManager) {
 	unpatchedParams->params[params::UNPATCHED_COMPRESSOR_THRESHOLD].setCurrentValueBasicForSetup(0);
 }
 
-bool ModControllableAudio::hasBassAdjusted(ParamManager* paramManager) {
-	UnpatchedParamSet* unpatchedParams = paramManager->getUnpatchedParamSet();
-	return (unpatchedParams->getValue(params::UNPATCHED_BASS) != 0);
-}
-
-bool ModControllableAudio::hasTrebleAdjusted(ParamManager* paramManager) {
-	UnpatchedParamSet* unpatchedParams = paramManager->getUnpatchedParamSet();
-	return (unpatchedParams->getValue(params::UNPATCHED_TREBLE) != 0);
-}
-
 void ModControllableAudio::processFX(std::span<StereoSample> buffer, ModFXType modFXType, int32_t modFXRate,
                                      int32_t modFXDepth, const Delay::State& delayWorkingState, int32_t* postFXVolume,
                                      ParamManager* paramManager, bool anySoundComingIn, q31_t reverbSendAmount) {
-
-	UnpatchedParamSet* unpatchedParams = paramManager->getUnpatchedParamSet();
+	const auto values = paramManager->unpatchedRenderValues();
 
 	// Mod FX -----------------------------------------------------------------------------------
 	if (modFXType == ModFXType::GRAIN) {
-		processGrainFX(buffer, modFXRate, modFXDepth, postFXVolume, unpatchedParams, anySoundComingIn,
-		               reverbSendAmount);
+		processGrainFX(buffer, modFXRate, modFXDepth, postFXVolume, paramManager, anySoundComingIn, reverbSendAmount);
 	}
 	else {
-		modfx.processModFX(buffer, modFXType, modFXRate, modFXDepth, postFXVolume, unpatchedParams, anySoundComingIn);
+		modfx.processModFX(buffer, modFXType, modFXRate, modFXDepth, postFXVolume, paramManager, anySoundComingIn);
 	}
 
 	// EQ -------------------------------------------------------------------------------------
-	bool thisDoBass = hasBassAdjusted(paramManager);
-	bool thisDoTreble = hasTrebleAdjusted(paramManager);
+	const int32_t bass = values.get(params::UNPATCHED_BASS);
+	const int32_t treble = values.get(params::UNPATCHED_TREBLE);
+	bool this_do_bass = bass != 0;
+	bool this_do_treble = treble != 0;
 
 	// Bass. No-change represented by 0. Off completely represented by -536870912
-	int32_t positive = (unpatchedParams->getValue(params::UNPATCHED_BASS) >> 1) + 1073741824;
+	int32_t positive = (bass >> 1) + 1073741824;
 	int32_t bassAmount = (multiply_32x32_rshift32_rounded(positive, positive) << 1) - 536870912;
 
 	// Treble. No-change represented by 536870912
-	positive = (unpatchedParams->getValue(params::UNPATCHED_TREBLE) >> 1) + 1073741824;
+	positive = (treble >> 1) + 1073741824;
 	int32_t trebleAmount = multiply_32x32_rshift32_rounded(positive, positive) << 1;
 
-	if (thisDoBass || thisDoTreble) {
+	if (this_do_bass || this_do_treble) {
 
-		if (thisDoBass) {
-			bassFreq = getExp(120000000, (unpatchedParams->getValue(params::UNPATCHED_BASS_FREQ) >> 5) * 6);
+		if (this_do_bass) {
+			bassFreq = getExp(120000000, (values.get(params::UNPATCHED_BASS_FREQ) >> 5) * 6);
 		}
 
-		if (thisDoTreble) {
-			trebleFreq = getExp(700000000, (unpatchedParams->getValue(params::UNPATCHED_TREBLE_FREQ) >> 5) * 6);
+		if (this_do_treble) {
+			trebleFreq = getExp(700000000, (values.get(params::UNPATCHED_TREBLE_FREQ) >> 5) * 6);
 		}
 
 		for (StereoSample& sample : buffer) {
-			doEQ(thisDoBass, thisDoTreble, &sample.l, &sample.r, bassAmount, trebleAmount);
+			doEQ(this_do_bass, this_do_treble, &sample.l, &sample.r, bassAmount, trebleAmount);
 		}
 	}
 
@@ -198,8 +195,8 @@ void ModControllableAudio::processFX(std::span<StereoSample> buffer, ModFXType m
 	delay.process(buffer, delayWorkingState);
 }
 void ModControllableAudio::processGrainFX(std::span<StereoSample> buffer, int32_t modFXRate, int32_t modFXDepth,
-                                          int32_t* postFXVolume, UnpatchedParamSet* unpatchedParams,
-                                          bool anySoundComingIn, q31_t verbAmount) {
+                                          int32_t* postFXVolume, ParamManager* param_manager, bool anySoundComingIn,
+                                          q31_t verbAmount) {
 	// this shouldn't be possible but just in case
 	if (anySoundComingIn && !grainFX) [[unlikely]] {
 		enableGrain();
@@ -207,10 +204,10 @@ void ModControllableAudio::processGrainFX(std::span<StereoSample> buffer, int32_
 
 	if (grainFX) {
 		int32_t reverbSendAmountAndPostFXVolume = multiply_32x32_rshift32(*postFXVolume, verbAmount) << 5;
-		grainFX->processGrainFX(buffer, modFXRate, modFXDepth,
-		                        unpatchedParams->getValue(params::UNPATCHED_MOD_FX_OFFSET),
-		                        unpatchedParams->getValue(params::UNPATCHED_MOD_FX_FEEDBACK), postFXVolume,
-		                        anySoundComingIn, currentSong->calculateBPM(), reverbSendAmountAndPostFXVolume);
+		grainFX->processGrainFX(
+		    buffer, modFXRate, modFXDepth, param_manager->getUnpatchedValueForRender(params::UNPATCHED_MOD_FX_OFFSET),
+		    param_manager->getUnpatchedValueForRender(params::UNPATCHED_MOD_FX_FEEDBACK), postFXVolume,
+		    anySoundComingIn, currentSong->calculateBPM(), reverbSendAmountAndPostFXVolume);
 	}
 }
 
@@ -320,33 +317,26 @@ void ModControllableAudio::processReverbSendAndVolume(std::span<StereoSample> bu
 	postReverbVolumeLastTime = postReverbVolume;
 }
 
-bool ModControllableAudio::isBitcrushingEnabled(ParamManager* paramManager) {
-	UnpatchedParamSet* unpatchedParams = paramManager->getUnpatchedParamSet();
-	return (unpatchedParams->getValue(params::UNPATCHED_BITCRUSHING) >= -2113929216);
-}
-
-bool ModControllableAudio::isSRREnabled(ParamManager* paramManager) {
-	UnpatchedParamSet* unpatchedParams = paramManager->getUnpatchedParamSet();
-	return (unpatchedParams->getValue(params::UNPATCHED_SAMPLE_RATE_REDUCTION) != -2147483648);
-}
-
 void ModControllableAudio::processSRRAndBitcrushing(std::span<StereoSample> buffer, int32_t* postFXVolume,
                                                     ParamManager* paramManager) {
+	const auto values = paramManager->unpatchedRenderValues();
+
 	uint32_t bitCrushMaskForSRR = 0xFFFFFFFF;
 
-	bool srrEnabled = isSRREnabled(paramManager);
+	const int32_t srr_value = values.get(params::UNPATCHED_SAMPLE_RATE_REDUCTION);
+	const int32_t bitcrushing_value = values.get(params::UNPATCHED_BITCRUSHING);
+	bool srr_enabled = isSRREnabled(srr_value);
 
 	// Bitcrushing ------------------------------------------------------------------------------
-	if (isBitcrushingEnabled(paramManager)) {
-		uint32_t positivePreset =
-		    (paramManager->getUnpatchedParamSet()->getValue(params::UNPATCHED_BITCRUSHING) + 2147483648) >> 29;
-		if (positivePreset > 4) {
-			*postFXVolume >>= (positivePreset - 4);
+	if (isBitcrushingEnabled(bitcrushing_value)) {
+		uint32_t positive_preset = (bitcrushing_value + 2147483648) >> 29;
+		if (positive_preset > 4) {
+			*postFXVolume >>= static_cast<int32_t>(positive_preset - 4);
 		}
 
 		// If not also doing SRR
-		if (!srrEnabled) {
-			uint32_t mask = 0xFFFFFFFF << (19 + (positivePreset));
+		if (!srr_enabled) {
+			uint32_t mask = 0xFFFFFFFF << (19 + (positive_preset));
 			for (StereoSample& sample : buffer) {
 				sample.l &= mask;
 				sample.r &= mask;
@@ -354,12 +344,12 @@ void ModControllableAudio::processSRRAndBitcrushing(std::span<StereoSample> buff
 		}
 
 		else {
-			bitCrushMaskForSRR = 0xFFFFFFFF << (18 + (positivePreset));
+			bitCrushMaskForSRR = 0xFFFFFFFF << (18 + (positive_preset));
 		}
 	}
 
 	// Sample rate reduction -------------------------------------------------------------------------------------
-	if (srrEnabled) {
+	if (srr_enabled) {
 
 		// Set up for first time
 		if (!sampleRateReductionOnLastTime) {
@@ -372,11 +362,12 @@ void ModControllableAudio::processSRRAndBitcrushing(std::span<StereoSample> buff
 		// This function, slightly unusually, uses 22 bits to represent "1". That's 4194304. I tried using 24, but stuff
 		// started clipping off where I needed it if sample rate too low
 
-		uint32_t positivePreset =
-		    paramManager->getUnpatchedParamSet()->getValue(params::UNPATCHED_SAMPLE_RATE_REDUCTION) + 2147483648;
-		int32_t lowSampleRateIncrement = getExp(4194304, (positivePreset >> 3));
-		int32_t highSampleRateIncrement = ((uint32_t)0xFFFFFFFF / (lowSampleRateIncrement >> 6)) << 6;
-		// int32_t highSampleRateIncrement = getExp(4194304, -(int32_t)(positivePreset >> 3)); // This would work too
+		uint32_t positive_preset = srr_value + 2147483648;
+		int32_t low_sample_rate_increment = getExp(4194304, static_cast<int32_t>(positive_preset >> 3));
+		auto high_sample_rate_increment =
+		    static_cast<int32_t>((uint32_t{0xFFFFFFFF} / (low_sample_rate_increment >> 6)) << 6);
+		// auto high_sample_rate_increment = getExp(4194304, -(int32_t)(positive_preset >> 3)); // This would work
+		// too
 
 		// Work in locals, which the compiler would otherwise have to reload after every store to the buffer
 		uint32_t lowPos = lowSampleRatePos;
@@ -401,12 +392,14 @@ void ModControllableAudio::processSRRAndBitcrushing(std::span<StereoSample> buff
 				grabbed.r &= bitCrushMaskForSRR;
 
 				// Set the "time" at which we want to "grab" our next sample for down-conversion.
-				lowPos += lowSampleRateIncrement;
+				lowPos += low_sample_rate_increment;
 
 				// "Re-sync" the up-conversion spinner.
 				// I previously had it using strength2 instead of "lowSampleRatePos & 16777215", but that just works
 				// better. Ah, writing the massive explanation would take ages.
-				highPos = multiply_32x32_rshift32_rounded(lowPos & 4194303, highSampleRateIncrement << 8) << 2;
+				highPos = multiply_32x32_rshift32_rounded(static_cast<int32_t>(lowPos & 4194303),
+				                                          high_sample_rate_increment << 8)
+				          << 2;
 			}
 			lowPos -= 4194304; // We're one step closer to grabbing our next sample for down-conversion
 			last = sample;
@@ -422,7 +415,7 @@ void ModControllableAudio::processSRRAndBitcrushing(std::span<StereoSample> buff
 			            + multiply_32x32_rshift32_rounded(grabbed.r, strength2 << 9))
 			           << 2;
 
-			highPos += highSampleRateIncrement;
+			highPos += high_sample_rate_increment;
 		}
 
 		lowSampleRatePos = lowPos;
@@ -480,7 +473,10 @@ void ModControllableAudio::writeAttributesToFile(Serializer& writer) {
 	}
 }
 
-void ModControllableAudio::writeTagsToFile(Serializer& writer) {
+void ModControllableAudio::writeTagsToFile(Serializer& writer, bool savingSong) {
+	if (savingSong) {
+		writePresetValuesToFile(writer);
+	}
 	// Delay
 	writer.writeOpeningTagBeginning("delay");
 	writer.writeAttribute("pingPong", delay.pingPong);
@@ -554,6 +550,10 @@ void ModControllableAudio::writeTagsToFile(Serializer& writer) {
 
 void ModControllableAudio::writeParamAttributesToFile(Serializer& writer, ParamManager* paramManager,
                                                       bool writeAutomation, int32_t* valuesForOverride) {
+	// A song holds the parameters in the tags writeParamTagsToFile() writes.
+	if (writeAutomation) {
+		return;
+	}
 	UnpatchedParamSet* unpatchedParams = paramManager->getUnpatchedParamSet();
 
 	unpatchedParams->writeParamAsAttribute(writer, "stutterRate", params::UNPATCHED_STUTTER_RATE, writeAutomation,
@@ -599,8 +599,87 @@ void ModControllableAudio::writeParamAttributesToFile(Serializer& writer, ParamM
 	                                       writeAutomation);
 }
 
+// A song holds a fixed collection's parameters in one tag, keyed by name. Each one's string holds its whole state.
+void ModControllableAudio::writeLayeredParamTags(Serializer& writer, ParamManager* paramManager) {
+	for (auto* summary = paramManager->summaries; summary->paramCollection != nullptr; ++summary) {
+		auto kind = summary->paramCollection->getParamKind();
+		bool patched = kind == params::Kind::PATCHED;
+		if (!patched && kind != params::Kind::UNPATCHED_SOUND && kind != params::Kind::UNPATCHED_GLOBAL) {
+			continue;
+		}
+		auto* set = static_cast<ParamSet*>(summary->paramCollection);
+		params::ParamType first = patched ? 0 : params::UNPATCHED_START;
+		writer.writeOpeningTagBeginning(patched ? "layeredPatchedParams" : "layeredUnpatchedParams");
+		for (int32_t p = 0; p < set->getNumParams(); ++p) {
+			char const* name = params::paramKeyForFile(kind, first + p);
+			if (strcmp(name, "none") == 0) {
+				continue;
+			}
+			// Copy each parameter just before writing it: writing can run playback and MIDI input, which may change
+			// it.
+			AutoParamSnapshot copy;
+			if (!copy.take(set->params[p], set->getClipValueStorage(p))) {
+				// The copy then has no curve. Fail the save.
+				writer.reportError(Error::INSUFFICIENT_RAM);
+			}
+			writer.insertCommaIfNeeded();
+			writer.write("\n");
+			writer.printIndents();
+			writer.writeTagNameAndSeperator(name);
+			writer.write("\"");
+			copy.param().writeLayeredToFile(writer);
+			writer.write("\"");
+		}
+		writer.closeTag();
+	}
+}
+
+// Reads a tag written by writeLayeredParamTags(). Returns whether tagName was one.
+bool ModControllableAudio::readLayeredParamTag(Deserializer& reader, char const* tagName,
+                                               ParamManagerForTimeline* paramManager, int32_t readAutomationUpToPos) {
+	bool patched = strcmp(tagName, "layeredPatchedParams") == 0;
+	if (!patched && strcmp(tagName, "layeredUnpatchedParams") != 0) {
+		return false;
+	}
+	ParamCollectionSummary* summary = paramManager->getUnpatchedParamSetSummary();
+	if (patched) {
+		summary =
+		    paramManager->getExpressionParamSetOffset() >= 3 ? paramManager->getPatchedParamSetSummary() : nullptr;
+	}
+	auto* set = (summary != nullptr) ? static_cast<ParamSet*>(summary->paramCollection) : nullptr;
+	readNamedParameterObject(reader, patched ? "layeredPatchedParams" : "layeredUnpatchedParams",
+	                         [&](char const* name, Deserializer& value) {
+		                         if (set == nullptr) {
+			                         return;
+		                         }
+		                         auto kind = set->getParamKind();
+		                         params::ParamType id = util::to_underlying(params::GLOBAL_NONE);
+		                         if (kind == params::Kind::PATCHED || kind == params::Kind::UNPATCHED_SOUND
+		                             || kind == params::Kind::UNPATCHED_GLOBAL) {
+			                         id = params::fileKeyToParam(kind, name);
+		                         }
+		                         else {
+			                         // A set whose owner hasn't named its kind yet. A name belongs to one kind only.
+			                         id = params::fileKeyToParam(params::Kind::UNPATCHED_SOUND, name);
+			                         if (id == util::to_underlying(params::GLOBAL_NONE)) {
+				                         id = params::fileKeyToParam(params::Kind::UNPATCHED_GLOBAL, name);
+			                         }
+		                         }
+		                         int32_t p = patched ? id : id - params::UNPATCHED_START;
+		                         if (id != util::to_underlying(params::GLOBAL_NONE) && p >= 0 && p < set->getNumParams()
+		                             && value.valueIsString()) {
+			                         set->readLayeredParam(value, summary, p, readAutomationUpToPos);
+		                         }
+	                         });
+	return true;
+}
+
 void ModControllableAudio::writeParamTagsToFile(Serializer& writer, ParamManager* paramManager, bool writeAutomation,
                                                 int32_t* valuesForOverride) {
+	if (writeAutomation) {
+		writeLayeredParamTags(writer, paramManager);
+		return;
+	}
 	UnpatchedParamSet* unpatchedParams = paramManager->getUnpatchedParamSet();
 
 	writer.writeOpeningTagBeginning("equalizer");
@@ -619,6 +698,10 @@ bool ModControllableAudio::readParamTagFromFile(Deserializer& reader, char const
                                                 ParamManagerForTimeline* paramManager, int32_t readAutomationUpToPos) {
 	ParamCollectionSummary* unpatchedParamsSummary = paramManager->getUnpatchedParamSetSummary();
 	UnpatchedParamSet* unpatchedParams = (UnpatchedParamSet*)unpatchedParamsSummary->paramCollection;
+
+	if (readLayeredParamTag(reader, tagName, paramManager, readAutomationUpToPos)) {
+		return true;
+	}
 
 	if (!strcmp(tagName, "equalizer")) {
 		reader.match('{');
@@ -785,6 +868,10 @@ Error ModControllableAudio::readTagFromFile(Deserializer& reader, char const* ta
                                             ArpeggiatorSettings* arpSettings, Song* song) {
 
 	int32_t p;
+
+	if (Error result = readPresetValuesTag(reader, tagName); result != Error::RESULT_TAG_UNUSED) {
+		return result;
+	}
 
 	if (!strcmp(tagName, "lpfMode")) {
 		lpfMode = stringToLPFType(reader.readTagOrAttributeValue());
@@ -990,9 +1077,9 @@ doReadPatchedParam:
 			if (reader.match('{') && !strcmp(tagName, "midiKnob")) {
 
 				MIDICable* cable = nullptr;
-				uint8_t channel;
-				uint8_t ccNumber;
-				bool relative;
+				uint8_t channel = 0;
+				uint8_t cc_number = 0;
+				bool relative = false;
 				uint8_t p = params::GLOBAL_NONE;
 				PatchSource s = PatchSource::NOT_AVAILABLE;
 				PatchSource s2 = PatchSource::NOT_AVAILABLE;
@@ -1004,11 +1091,11 @@ doReadPatchedParam:
 					else if (!strcmp(tagName, "channel")) {
 						channel = reader.readTagOrAttributeValueInt();
 					}
-					else if (!strcmp(tagName, "ccNumber")) {
-						ccNumber = reader.readTagOrAttributeValueInt();
+					else if (strcmp(tagName, "ccNumber") == 0) {
+						cc_number = reader.readTagOrAttributeValueInt();
 					}
 					else if (!strcmp(tagName, "relative")) {
-						relative = reader.readTagOrAttributeValueInt();
+						relative = reader.readTagOrAttributeValueInt() != 0;
 					}
 					else if (!strcmp(tagName, "controlsParam")) {
 						// if the unpatched kind for the current mod controllable is sound then we also want to check
@@ -1034,7 +1121,7 @@ doReadPatchedParam:
 						MIDIKnob& new_knob = midi_knobs.emplace_back();
 						new_knob.midiInput.cable = cable;
 						new_knob.midiInput.channelOrZone = channel;
-						new_knob.midiInput.noteOrCC = ccNumber;
+						new_knob.midiInput.noteOrCC = cc_number;
 						new_knob.relative = relative;
 
 						if (s == PatchSource::NOT_AVAILABLE) {

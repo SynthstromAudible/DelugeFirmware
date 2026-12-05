@@ -491,6 +491,11 @@ gotError:
 	    filePathDuringWrite.get(),
 	    writeJsonFlag ? "{\"song\": {\n" : "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<song\n", "\n</song>\n");
 	if (error != Error::NONE) {
+		// A write which couldn't be done fully, e.g. for lack of memory, leaves a closed, incomplete file: remove it,
+		// so neither it nor a temporary file stays. Other errors may leave the file open.
+		if (error == Error::INSUFFICIENT_RAM) {
+			f_unlink(filePathDuringWrite.get());
+		}
 		goto gotError;
 	}
 

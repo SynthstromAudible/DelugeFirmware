@@ -32,6 +32,8 @@ class TimelineCounter;
 class Output;
 class Clip;
 class ModelStackWithAutoParam;
+class ModelStackWithThreeMainThings;
+class ClipParamValue;
 class ModelStackWithParamId;
 class ModelStackWithParamCollection;
 class ParamCollectionSummary;
@@ -40,6 +42,21 @@ class ParamCollection {
 public:
 	ParamCollection(int32_t newObjectSize, ParamCollectionSummary* summary);
 	virtual ~ParamCollection();
+
+	virtual ClipParamValue* getClipValueStorage(int32_t /*paramId*/) { return nullptr; }
+	static bool controlsEditClipValue(ModelStackWithThreeMainThings const* modelStack);
+	// Collections choose which value layer their normal panel controls edit.
+	virtual int32_t getValueForControl(ModelStackWithAutoParam const* modelStack);
+	// A MIDI controller following the parameter (MIDI Follow) shows what the mod-encoder indicators do: the value
+	// playing while a control edits an automated parameter's clip value during playback, otherwise the layer a control
+	// edits.
+	bool controlFollowsPlayingValue(ModelStackWithAutoParam const* modelStack);
+	int32_t getValueForFollow(ModelStackWithAutoParam const* modelStack);
+	// Sets a value a controller following the parameter sent. One following the value playing sets the clip value
+	// under the curve so the curve plays that value, moving the rest of the curve with it.
+	void setValueFromFollow(int32_t value, ModelStackWithAutoParam const* modelStack);
+	void setValueFromControl(int32_t value, ModelStackWithAutoParam const* modelStack, int32_t pos = 0,
+	                         int32_t length = 0, bool mayDeleteNodesInLinearRun = true);
 
 	virtual void beenCloned(bool copyAutomation, int32_t reverseDirectionWithLength = 0) = 0;
 

@@ -33,6 +33,7 @@
 #include "modulation/params/param_descriptor.h"
 #include "modulation/params/param_set.h"
 #include "modulation/sidechain/sidechain.h"
+#include <bitset>
 
 class Clip;
 class Knob;
@@ -49,15 +50,43 @@ public:
 	ModControllableAudio();
 	virtual ~ModControllableAudio();
 	virtual void cloneFrom(ModControllableAudio* other);
+	// Copies the other's baselines.
+	void clonePresetsFrom(ModControllableAudio const& other);
+	void bindPresetValues(ParamManager* manager) override;
+	bool isBoundToPresetValues(ParamManager* manager) override;
+	int32_t* getPresetValueStorage(deluge::modulation::params::Kind kind, int32_t id) override;
+	[[nodiscard]] int32_t getPresetValue(deluge::modulation::params::Kind kind, int32_t id) const;
 
+private:
+	// The preset baselines. Only read when a value changes outside playback, so they are kept
+	// in SDRAM, out of the object, allocated when first needed and never moved while it lives.
+	struct PresetValues {
+		std::array<int32_t, deluge::modulation::params::kNumParams> patched{};
+		std::array<int32_t, deluge::modulation::params::kMaxNumUnpatchedParams> unpatched{};
+		// Which fixed baselines are known: read from a song, or captured from the first clip bound to them.
+		std::bitset<deluge::modulation::params::kNumParams> patchedKnown;
+		std::bitset<deluge::modulation::params::kMaxNumUnpatchedParams> unpatchedKnown;
+	};
+	PresetValues* presets_ = nullptr;
+	PresetValues* ensurePresets();
+	void freePresets();
+	static void writeLayeredParamTags(Serializer& writer, ParamManager* paramManager);
+	static bool readLayeredParamTag(Deserializer& reader, char const* tagName, ParamManagerForTimeline* paramManager,
+	                                int32_t readAutomationUpToPos);
+
+public:
 	void processStutter(std::span<StereoSample> buffer, ParamManager* paramManager);
 	void processReverbSendAndVolume(std::span<StereoSample> buffer, int32_t* reverbBuffer, int32_t postFXVolume,
 	                                int32_t postReverbVolume, int32_t reverbSendAmount, int32_t pan = 0,
 	                                bool doAmplitudeIncrement = false);
 	void writeAttributesToFile(Serializer& writer);
-	void writeTagsToFile(Serializer& writer);
+	void writeTagsToFile(Serializer& writer, bool savingSong = true);
 	virtual Error readTagFromFile(Deserializer& reader, char const* tagName, ParamManagerForTimeline* paramManager,
 	                              int32_t readAutomationUpToPos, ArpeggiatorSettings* arpSettings, Song* song);
+	// Reads the baselines a song saves for the output: RESULT_TAG_UNUSED for another tag.
+	Error readPresetValuesTag(Deserializer& reader, char const* tagName);
+	// A song's baselines for the output, which readPresetValuesTag() reads back.
+	void writePresetValuesToFile(Serializer& writer) const;
 	void processSRRAndBitcrushing(std::span<StereoSample> buffer, int32_t* postFXVolume, ParamManager* paramManager);
 	static void writeParamAttributesToFile(Serializer& writer, ParamManager* paramManager, bool writeAutomation,
 	                                       int32_t* valuesForOverride = nullptr);
@@ -87,10 +116,6 @@ public:
 	/// Whether the LPF slot offers the lowpass gate (FilterMode::LPG), which only a voice can run: its level is the
 	/// voice's VCA. So a Sound (a synth or a kit row) does, and the filters of kits, audio clips and the song don't
 	[[nodiscard]] virtual bool offersLowpassGate() const { return false; }
-	bool isBitcrushingEnabled(ParamManager* paramManager);
-	bool isSRREnabled(ParamManager* paramManager);
-	bool hasBassAdjusted(ParamManager* paramManager);
-	bool hasTrebleAdjusted(ParamManager* paramManager);
 	ModelStackWithAutoParam* getParamFromMIDIKnob(MIDIKnob& knob, ModelStackWithThreeMainThings* modelStack) override;
 
 	// EQ
@@ -170,6 +195,8 @@ protected:
 	void disableGrain();
 
 private:
+	static bool isBitcrushingEnabled(int32_t value) { return value >= -2113929216; }
+	static bool isSRREnabled(int32_t value) { return value != INT32_MIN; }
 	void doEQ(bool doBass, bool doTreble, int32_t* inputL, int32_t* inputR, int32_t bassAmount, int32_t trebleAmount);
 	ModelStackWithThreeMainThings* addNoteRowIndexAndStuff(ModelStackWithTimelineCounter* modelStack,
 	                                                       int32_t noteRowIndex);
@@ -177,5 +204,5 @@ private:
 	void switchLPFModeWithOff();
 
 	void processGrainFX(std::span<StereoSample> buffer, int32_t modFXRate, int32_t modFXDepth, int32_t* postFXVolume,
-	                    UnpatchedParamSet* unpatchedParams, bool anySoundComingIn, q31_t verbAmount);
+	                    ParamManager* param_manager, bool anySoundComingIn, q31_t verbAmount);
 };

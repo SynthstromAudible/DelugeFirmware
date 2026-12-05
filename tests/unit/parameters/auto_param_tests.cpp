@@ -1,64 +1,743 @@
 #include "CppUTest/TestHarness.h"
+#include "memory/general_memory_allocator.h"
 #include "mocks/attribute_io.h"
-#include "modulation/automation/auto_param.h"
+#include "mocks/memory.h"
+#include "modulation/automation/auto_param_data.h"
 #include "modulation/params/param_node.h"
-#include <type_traits>
-#include <utility>
-
-// Ordinary callers cannot recover mutable live storage.
-static_assert(!std::is_convertible_v<AutoParam*, AutoParamData*>);
-static_assert(std::is_same_v<decltype(std::declval<AutoParam&>().data()), const AutoParamData&>);
-template <typename T>
-concept HasMutableNodes = requires(T& param) { param.editNodes(); };
-static_assert(!HasMutableNodes<AutoParam>);
-static_assert(std::is_same_v<decltype(std::declval<AutoParam&>().nodeAt(0)), const ParamNode*>);
-static_assert(!HasMutableNodes<const AutoParamData>);
+#include "modulation/patch/patch_cable.h"
+#include "storage/preset_save_values.h"
 
 TEST_GROUP(AutoParamTests) {
+	int32_t preset = 100;
+	ClipParamValue clip;
 	AutoParamData param;
+
+	void setup() override {
+		clip.setValue(preset);
+		clip.bindPreset(&preset);
+		param.bindClipValue(&clip);
+		clip.setValue(125);
+	}
+
 	void teardown() override {
 		param.deleteAutomationBasicForSetup();
 	}
+
 	void addCurve() {
 		CHECK(param.setNodeAtPos(0, 135, false) >= 0);
 		CHECK(param.setNodeAtPos(16, 155, true) >= 0);
 	}
 };
-TEST(AutoParamTests, InterpolatesNodes) {
+
+// A parameter without automation takes its value from its clip value and follows each change to it; otherwise a clip's
+// edits to the parameter wouldn't reach the sound.
+TEST(AutoParamTests, UnautomatedValueFollowsClipScalar) {
+	CHECK_EQUAL(125, param.getCurrentValue());
+	clip.setValue(145);
+	CHECK_EQUAL(145, param.getCurrentValue());
+}
+
+// Automation nodes are stored as offsets from the clip value rather than as absolute values, so the curve can follow a
+// later change to the clip value or to the baseline beneath it.
+TEST(AutoParamTests, NodesStoreOffsetsFromClipScalar) {
 	addCurve();
+	CHECK_EQUAL(10, param.editNodes().getElement(0)->offset);
+	CHECK_EQUAL(30, param.editNodes().getElement(1)->offset);
+}
+
+// Interpolating between relative nodes gives the absolute value between them, and playback taking that value sets the
+// parameter's current value while leaving its clip value, which the nodes are relative to, unchanged.
+TEST(AutoParamTests, InterpolatesRelativeNodes) {
+	addCurve();
+	// The same core evaluator is called by the model-stack playback wrapper.
 	CHECK_EQUAL(145, param.getValueAtPos(8, 32));
 	CHECK(param.grabValueFromPos(8, 32));
 	CHECK_EQUAL(145, param.getCurrentValue());
+	CHECK_EQUAL(125, param.getClipValue());
 }
-TEST(AutoParamTests, WritesCurrentValueAndNodes) {
+
+// Changing the clip value shifts the whole automated curve by the same amount without rewriting any node, so editing an
+// automated parameter moves its curve rather than flattening or distorting it.
+TEST(AutoParamTests, ClipScalarChangeShiftsCurveWithoutRewritingNodes) {
+	addCurve();
+	clip.setValue(145);
+	CHECK_EQUAL(165, param.getValueAtPos(8, 32));
+	CHECK_EQUAL(10, param.editNodes().getElement(0)->offset);
+	CHECK_EQUAL(30, param.editNodes().getElement(1)->offset);
+}
+
+// A change to the output's baseline moves the clip value and its automated curve with it, leaving the nodes' stored
+// offsets untouched, so a preset edit reaches every clip's automation.
+TEST(AutoParamTests, PresetChangeShiftsCurveWithoutRewritingNodes) {
+	addCurve();
+	preset = 110;
+	CHECK_EQUAL(135, param.getClipValue());
+	CHECK_EQUAL(155, param.getValueAtPos(8, 32));
+	CHECK_EQUAL(10, param.editNodes().getElement(0)->offset);
+}
+
+// Setting the clip value back to the baseline keeps the automation, now relative to the baseline: returning a clip to
+// its preset's value mustn't delete or flatten its curve.
+TEST(AutoParamTests, RestoringScalarToPresetRetainsRelativeCurve) {
+	addCurve();
+	clip.setValue(preset);
+	CHECK_EQUAL(120, param.getValueAtPos(8, 32));
+	CHECK_EQUAL(2, param.editNodes().getNumElements());
+}
+
+// Deleting automation returns the parameter to its clip value, discarding the value playback last took from the curve,
+// so clearing automation doesn't leave the parameter stuck where the curve happened to be.
+TEST(AutoParamTests, DeleteAutomationRestoresScalarFromBeforeAutomation) {
+	addCurve();
+	param.grabValueFromPos(8, 32);
+	param.deleteAutomationBasicForSetup();
+	CHECK_FALSE(param.isAutomated());
+	CHECK_EQUAL(125, param.getCurrentValue());
+	CHECK_EQUAL(0, param.getAutomationOffset());
+}
+
+// The legacy parameter string holds the value playback last took from the curve, then each node as an absolute value
+// with its position and interpolation flag, the form existing files use, rather than the offsets held in memory.
+TEST(AutoParamTests, WritesEvaluatedValueAndAbsoluteNodes) {
 	addCurve();
 	param.grabValueFromPos(8, 32);
 	MemorySerializer writer;
 	param.writeToFile(writer, true);
 	STRCMP_EQUAL("0x0000009100000087000000000000009B80000010", writer.bytes.c_str());
 }
-TEST(AutoParamTests, ReadsCurrentValueAndNodes) {
+
+// Reading the legacy string's absolute nodes, then restoring the clip value saved separately
+// (AutoParamData::setClipValueKeepingCurve()), gives back the relative nodes and values the parameter had when written,
+// so a song saved in that form loads with its automation unchanged.
+TEST(AutoParamTests, ReadingAbsoluteNodesAndRestoringScalarReconstructsOffsets) {
 	MemoryDeserializer reader;
 	reader.bytes = "0x0000009100000087000000000000009B80000010";
 	CHECK(param.readFromFile(reader, 32) == Error::NONE);
+	param.setClipValueKeepingCurve(125);
 	CHECK_EQUAL(145, param.getCurrentValue());
+	CHECK_EQUAL(125, param.getClipValue());
+	CHECK_EQUAL(10, param.editNodes().getElement(0)->offset);
+	CHECK_EQUAL(30, param.editNodes().getElement(1)->offset);
 	CHECK_EQUAL(145, param.getValueAtPos(8, 32));
 }
-TEST(AutoParamTests, ReadsLegacyScalar) {
+
+// A value written in decimal, as older files have it, reads as the parameter's value and removes any automation already
+// there, e.g. on a cloned parameter manager being overwritten, which would otherwise keep a curve the file lacks.
+TEST(AutoParamTests, ReadsLegacyDecimalScalarAndRemovesExistingCurve) {
+	addCurve();
 	MemoryDeserializer reader;
 	reader.bytes = "-12345";
 	CHECK(param.readFromFile(reader, 32) == Error::NONE);
 	CHECK_EQUAL(-12345, param.getCurrentValue());
+	CHECK_FALSE(param.isAutomated());
 }
 
-TEST(AutoParamTests, EditingInterfaceUpdatesTheLiveParameterWithReadOnlyInspection) {
-	AutoParam live;
-	const auto& data = live.data();
-	CHECK_EQUAL(0, data.nodeCount());
-	POINTERS_EQUAL(nullptr, live.nodeStorageIdentity());
-	CHECK(live.setNodeAtPos(0, 100, false) >= 0);
-	CHECK(live.setNodeAtPos(16, 200, true) >= 0);
-	CHECK_EQUAL(2, data.nodeCount());
-	CHECK_EQUAL(100, data.nodeAt(0)->value);
-	CHECK_EQUAL(150, live.getValueAtPos(8, 32));
+// Interpolation from the last node to the first wraps across the loop end, so automation ramps smoothly from the end of
+// a clip back to its start rather than jumping.
+TEST(AutoParamTests, InterpolatesAcrossLoopBoundary) {
+	CHECK(param.setNodeAtPos(4, 135, true) >= 0);
+	CHECK(param.setNodeAtPos(20, 155, true) >= 0);
+	CHECK_EQUAL(140, param.getValueAtPos(0, 32));
+	CHECK_EQUAL(145, param.getValueAtPos(28, 32));
+	CHECK_EQUAL(135, param.getValueAtPos(4, 32));
+}
+
+// On a timeline without a loop (an infinite length), the value before the first node is the first node's and after the
+// last node the last node's, rather than interpolating towards a wrap which never comes.
+TEST(AutoParamTests, InfiniteTimelineHoldsEndpointsOutsideCurve) {
+	CHECK(param.setNodeAtPos(4, 135, true) >= 0);
+	CHECK(param.setNodeAtPos(20, 155, true) >= 0);
+	CHECK_EQUAL(135, param.getValueAtPos(0, INT32_MAX));
+	CHECK_EQUAL(155, param.getValueAtPos(28, INT32_MAX));
+}
+
+// Exactly at a stepped (non-interpolated) node, forward playback takes the node's new value and reverse playback the
+// value before it, so a clip played backwards steps at the same place as forwards.
+TEST(AutoParamTests, ReversePlaybackSelectsLeftValueAtSteppedNode) {
+	CHECK(param.setNodeAtPos(0, 135, false) >= 0);
+	CHECK(param.setNodeAtPos(16, 155, false) >= 0);
+	CHECK_EQUAL(155, param.getValueAtPos(16, 32, false));
+	CHECK_EQUAL(135, param.getValueAtPos(16, 32, true));
+}
+
+// After its automation is deleted, the parameter stays bound to its clip value and follows baseline changes, and a
+// curve recorded afterwards is relative to that clip value again; otherwise a parameter whose automation was cleared
+// would stop following its preset.
+TEST(AutoParamTests, DeletingAndRecreatingCurveRetainsClipBinding) {
+	addCurve();
+	param.grabValueFromPos(8, 32);
+	param.deleteAutomationBasicForSetup();
+	POINTERS_EQUAL(nullptr, param.editNodes().get());
+	preset = 110;
+	CHECK_EQUAL(135, param.getCurrentValue());
+	CHECK(param.setNodeAtPos(0, 155, false) >= 0);
+	param.grabValueFromPos(0, 32);
+	CHECK_EQUAL(155, param.getCurrentValue());
+	CHECK_EQUAL(20, param.getAutomationOffset());
+	param.deleteAutomationBasicForSetup();
+	CHECK_EQUAL(135, param.getCurrentValue());
+}
+
+// A parameter without a clip value, as MIDI and unbound patch cables use, holds any 32-bit value, including both
+// extremes, without allocating curve storage, so an unautomated parameter costs no memory for it.
+TEST(AutoParamTests, UnboundParametersKeepFullWidthValuesWithoutAllocating) {
+	AutoParamData standalone;
+	standalone.setCurrentValueBasicForSetup(INT32_MIN);
+	CHECK_EQUAL(INT32_MIN, standalone.getCurrentValue());
+	POINTERS_EQUAL(nullptr, standalone.editNodes().get());
+	standalone.setCurrentValueBasicForSetup(INT32_MAX);
+	CHECK_EQUAL(INT32_MAX, standalone.getCurrentValue());
+	POINTERS_EQUAL(nullptr, standalone.editNodes().get());
+}
+
+// Undo and redo swap the parameter's curve and clip value with the recorded ones, each restoring exactly what was
+// recorded, while the parameter stays bound to its clip value, so a value restored still follows a later baseline
+// change.
+TEST(AutoParamTests, UndoAndRedoSwapCurveOwnershipWithoutLosingScalarBinding) {
+	addCurve();
+	param.grabValueFromPos(8, 32);
+	AutoParamState state;
+	state.value = 99;
+	state.clipValue = 99;
+	state.nodeBase = 99;
+	param.swapStateBasicForSetup(&state);
+	CHECK_FALSE(param.isAutomated());
+	CHECK_EQUAL(99, param.getCurrentValue());
+	CHECK_EQUAL(2, state.nodes.getNumElements());
+	preset = 110;
+	CHECK_EQUAL(109, param.getCurrentValue());
+	param.swapStateBasicForSetup(&state);
+	CHECK(param.isAutomated());
+	CHECK_EQUAL(125, param.getClipValue());
+	CHECK_EQUAL(145, param.getCurrentValue());
+	CHECK_EQUAL(10, param.editNodes().getElement(0)->offset);
+	CHECK_EQUAL(30, param.editNodes().getElement(1)->offset);
+	param.swapStateBasicForSetup(&state);
+	CHECK_FALSE(param.isAutomated());
+	CHECK_EQUAL(109, param.getCurrentValue());
+}
+
+// Reading a parameter for its clip value (AutoParamData::getValueForClip()), as a collection does, gives the curve's
+// value shifted to the current clip value and baseline, even after a baseline change nobody announced, and the clip
+// value itself once automation is deleted, so no cache needs invalidating first.
+TEST(AutoParamTests, CollectionReadFollowsBaseChangesWithoutCacheInvalidation) {
+	CHECK_EQUAL(125, param.getValueForClip(clip.getValue()));
+	addCurve();
+	param.grabValueFromPos(8, 32);
+	CHECK_EQUAL(145, param.getValueForClip(clip.getValue()));
+	preset = 110;
+	CHECK_EQUAL(155, param.getValueForClip(clip.getValue()));
+	clip.setValue(160);
+	CHECK_EQUAL(180, param.getValueForClip(clip.getValue()));
+	param.deleteAutomationBasicForSetup();
+	CHECK_EQUAL(160, param.getValueForClip(clip.getValue()));
+}
+
+// A render read of an automated parameter (AutoParamData::getValueForRender()) follows an announced baseline change
+// (parameterBaselinesChanged()) and a clip value change, which announces itself, rather than reusing the curve's value
+// evaluated before; a stale evaluation would play the curve at the old preset or clip value.
+TEST(AutoParamTests, RenderReadReusesCurveValueUntilABaselineChanges) {
+	addCurve();
+	param.grabValueFromPos(8, 32);
+	CHECK_EQUAL(145, param.getValueForRender());
+	CHECK_EQUAL(145, param.getCurrentValue());
+	// Baseline storage is written directly, then announced.
+	preset = 110;
+	parameterBaselinesChanged();
+	CHECK_EQUAL(155, param.getValueForRender());
+	CHECK_EQUAL(155, param.getCurrentValue());
+	// Clip value edits announce themselves.
+	clip.setValue(160);
+	CHECK_EQUAL(180, param.getValueForRender());
+	CHECK_EQUAL(180, param.getCurrentValue());
+}
+
+// A curve left allocated without nodes, as an edit may briefly leave one, renders the clip value rather than the value
+// last evaluated from its deleted nodes.
+TEST(AutoParamTests, RenderReadOfAnEmptiedCurveFollowsTheClipValue) {
+	addCurve();
+	param.grabValueFromPos(8, 32);
+	CHECK_EQUAL(145, param.getValueForRender());
+	// An edit may briefly leave an allocated curve without nodes.
+	param.editNodes().deleteAtIndex(0, param.nodeCount(), false);
+	CHECK(param.nodeStorageIdentity() != nullptr);
+	CHECK_EQUAL(125, param.getValueForRender());
+}
+
+// After a parameter is bound to a different clip value, its render read is evaluated against the new binding rather
+// than reusing the value evaluated against the old one.
+TEST(AutoParamTests, RenderReadFollowsANewBinding) {
+	addCurve();
+	param.grabValueFromPos(8, 32);
+	CHECK_EQUAL(145, param.getValueForRender());
+	ClipParamValue other;
+	other.bindPreset(&preset);
+	other.setValue(200);
+	param.bindClipValue(&other);
+	// Nodes keep their absolute values when the binding changes.
+	CHECK_EQUAL(param.getValueForClip(other.getValue()), param.getValueForRender());
+	param.bindClipValue(&clip);
+}
+
+// A cloned curve doesn't carry over its source's evaluated value: a copy bound to a different clip value renders its
+// own value and the source keeps its own, where a reused evaluation would render the copy at the source's value.
+TEST(AutoParamTests, CloneDoesNotReuseTheSourceEvaluation) {
+	addCurve();
+	param.grabValueFromPos(8, 32);
+	CHECK_EQUAL(145, param.getValueForRender());
+	LazyParamNodeVector curve;
+	CHECK(curve.cloneFrom(&param.editNodes()));
+	CHECK_FALSE(curve.get()->value.isCurrent());
+	curve.empty();
+	ClipParamValue other_clip;
+	other_clip.bindPreset(&preset);
+	other_clip.setValue(150);
+	AutoParamData copy;
+	copy.bindClipValue(&other_clip);
+	copy.cloneFrom(&param, true);
+	CHECK_EQUAL(copy.getValueForClip(other_clip.getValue()), copy.getValueForRender());
+	CHECK_EQUAL(145, param.getValueForRender());
+	copy.deleteAutomationBasicForSetup();
+}
+
+// Undoing a curve change keeps the live interpolation increment, its remainder and the override time, which belong to
+// playback rather than to the curve, so an undo during playback doesn't make a ramp jump or cancel an override.
+TEST(AutoParamTests, UndoKeepsLiveInterpolationAndOverrideContext) {
+	AutoParamState state;
+	CHECK_EQUAL(0, param.setNodeAtPos(0, 100, false));
+	param.captureState(state, false);
+	param.editNodes().get()->valueIncrementPerHalfTick = 123;
+	param.editNodes().get()->interpolation_increment_remainder_float_ = 0.25f;
+	param.editNodes().get()->renewedOverridingAtTime = 456;
+	param.swapStateBasicForSetup(&state);
+	CHECK_EQUAL(123, param.editNodes().get()->valueIncrementPerHalfTick);
+	DOUBLES_EQUAL(0.25, param.editNodes().get()->interpolation_increment_remainder_float_, 0);
+	CHECK_EQUAL(456, param.editNodes().get()->renewedOverridingAtTime);
+	state.nodes.empty();
+}
+
+// Removing a parameter's clip value binding makes it standalone, starting at zero, and rebases its nodes so they keep
+// their absolute values; the standalone value then holds any 32-bit value.
+TEST(AutoParamTests, ClearingBindingActivatesStandaloneValueAndRebasesNodes) {
+	addCurve();
+	param.bindClipValue(nullptr);
+	CHECK_EQUAL(0, param.getCurrentValue());
+	CHECK_EQUAL(135, param.getValueAtPos(0, 32));
+	param.setCurrentValueBasicForSetup(INT32_MIN);
+	CHECK_EQUAL(INT32_MIN, param.getCurrentValue());
+}
+
+// Trimming a curve to its first nodes (AutoParamData::copyNodesForTrim()) leaves the original intact for the undo
+// record and keeps the nodes' offsets and interpolation, the current value and the live playback state. Undo and redo
+// then swap between the full and trimmed curves, so shortening a clip during playback neither jumps its value nor loses
+// the nodes cut.
+TEST(AutoParamTests, UndoableTrimPreservesPlaybackStateAndSupportsUndoRedo) {
+	addCurve();
+	CHECK(param.setNodeAtPos(32, 175, true) >= 0);
+	CHECK(param.grabValueFromPos(8, 48));
+	param.editNodes().get()->valueIncrementPerHalfTick = 123;
+	param.editNodes().get()->interpolation_increment_remainder_float_ = 0.25f;
+	param.editNodes().get()->renewedOverridingAtTime = 456;
+
+	AutoParamState before;
+	LazyParamNodeVector trimmed;
+	CHECK(param.copyNodesForTrim(2, trimmed) == Error::NONE);
+	// Preparing the replacement must leave the original intact for the undo snapshot.
+	CHECK_EQUAL(3, param.editNodes().getNumElements());
+	CHECK_EQUAL(145, param.getCurrentValue());
+	param.captureState(before, true);
+	param.editNodes().swapStateWith(&trimmed);
+
+	CHECK_EQUAL(2, param.editNodes().getNumElements());
+	CHECK_EQUAL(0, param.editNodes().getElement(0)->pos);
+	CHECK_EQUAL(16, param.editNodes().getElement(1)->pos);
+	CHECK_EQUAL(10, param.editNodes().getElement(0)->offset);
+	CHECK_EQUAL(30, param.editNodes().getElement(1)->offset);
+	CHECK(param.editNodes().getElement(1)->interpolated);
+	CHECK_EQUAL(125, param.getClipValue());
+	CHECK_EQUAL(20, param.getAutomationOffset());
+	CHECK_EQUAL(145, param.getCurrentValue());
+	CHECK_EQUAL(123, param.editNodes().get()->valueIncrementPerHalfTick);
+	DOUBLES_EQUAL(0.25, param.editNodes().get()->interpolation_increment_remainder_float_, 0);
+	CHECK_EQUAL(456, param.editNodes().get()->renewedOverridingAtTime);
+
+	param.swapStateBasicForSetup(&before);
+	CHECK_EQUAL(3, param.editNodes().getNumElements());
+	CHECK_EQUAL(175, param.getNodeValue(param.editNodes().getElement(2)));
+	CHECK_EQUAL(145, param.getCurrentValue());
+	param.swapStateBasicForSetup(&before);
+	CHECK_EQUAL(2, param.editNodes().getNumElements());
+	CHECK_EQUAL(145, param.getCurrentValue());
+	CHECK_EQUAL(123, param.editNodes().get()->valueIncrementPerHalfTick);
+	CHECK_EQUAL(456, param.editNodes().get()->renewedOverridingAtTime);
+}
+
+// A trimmed curve keeps the float interpolation increment and its remainder, the override time, and its offset from the
+// clip value, so it goes on interpolating smoothly and following a baseline change afterwards.
+TEST(AutoParamTests, UndoableTrimPreservesFloatInterpolationAndRelativeOffset) {
+	addCurve();
+	CHECK(param.setNodeAtPos(32, 175, true) >= 0);
+	CHECK(param.grabValueFromPos(8, 48));
+	param.editNodes().get()->value_increment_per_half_tick_float = 1.5f;
+	param.editNodes().get()->interpolation_increment_remainder_float_ = 0.75f;
+	param.editNodes().get()->renewedOverridingAtTime = 789;
+	LazyParamNodeVector trimmed;
+	CHECK(param.copyNodesForTrim(2, trimmed) == Error::NONE);
+	param.editNodes().swapStateWith(&trimmed);
+	CHECK_EQUAL(145, param.getCurrentValue());
+	DOUBLES_EQUAL(1.5, param.editNodes().get()->value_increment_per_half_tick_float, 0);
+	DOUBLES_EQUAL(0.75, param.editNodes().get()->interpolation_increment_remainder_float_, 0);
+	CHECK_EQUAL(789, param.editNodes().get()->renewedOverridingAtTime);
+	preset += 10;
+	CHECK_EQUAL(155, param.getCurrentValue());
+	CHECK_EQUAL(20, param.getAutomationOffset());
+}
+
+// Undo restores a clip value's whole offset even when a linked baseline change has pushed the value past the 32-bit
+// range, in either direction, so when the baseline returns the clip value is where it was rather than clamped.
+TEST(AutoParamTests, UndoPreservesScalarOvershootAfterLinkedBaselineChange) {
+	for (int direction : {-1, 1}) {
+		preset = 0;
+		clip.setValue(direction * 100);
+		preset = direction > 0 ? INT32_MAX : INT32_MIN;
+		AutoParamState state;
+		param.captureState(state, false);
+		clip.setValue(0);
+		param.swapStateBasicForSetup(&state);
+		CHECK_EQUAL(direction * 100, clip.getOffset());
+		preset = 0;
+		CHECK_EQUAL(direction * 100, param.getCurrentValue());
+		param.swapStateBasicForSetup(&state);
+		param.swapStateBasicForSetup(&state);
+		CHECK_EQUAL(direction * 100, param.getCurrentValue());
+	}
+}
+
+// Undo restores an automated parameter's whole clip offset past a saturated baseline, along with its nodes' relative
+// offsets, so its curve returns to where it was when the baseline does.
+TEST(AutoParamTests, UndoPreservesAutomatedScalarOvershootAndRelativeNodes) {
+	preset = 0;
+	clip.setValue(100);
+	CHECK(param.setNodeAtPos(0, 110, false) >= 0);
+	param.setCurrentValueBasicForSetup(110);
+	preset = INT32_MAX;
+	AutoParamState state;
+	param.captureState(state, false);
+	clip.setValue(0);
+	param.swapStateBasicForSetup(&state);
+	CHECK_EQUAL(100, clip.getOffset());
+	CHECK_EQUAL(10, param.editNodes().getElement(0)->offset);
+	preset = 0;
+	CHECK_EQUAL(110, param.getCurrentValue());
+	param.swapStateBasicForSetup(&state);
+	param.swapStateBasicForSetup(&state);
+	CHECK_EQUAL(110, param.getCurrentValue());
+}
+
+// The layered parameter string keeps a clip value past the 32-bit range and each node's offset and interpolation
+// exactly, so a saved song reloads with its automation where it was once the baseline returns. Before playback, the
+// loaded value is the curve's at the loop start, not at the position playback had reached when saved.
+TEST(AutoParamTests, LayeredStringRoundTripsSaturatedCurveAndScalar) {
+	clip.setValue(INT32_MAX - 100);
+	CHECK(param.setNodeAtPos(0, INT32_MAX, false) >= 0);
+	CHECK(param.setNodeAtPos(16, INT32_MAX - 50, true) >= 0);
+	preset += 1000;
+	param.grabValueFromPos(8, 32);
+	int64_t scalar = param.getUnclampedClipValue();
+	MemorySerializer written;
+	param.writeLayeredToFile(written);
+	param.deleteAutomationBasicForSetup();
+	clip.setValue(0);
+	MemoryDeserializer reader;
+	reader.bytes = written.bytes;
+	CHECK(param.readLayeredFromFile(reader, 32) == Error::NONE);
+	CHECK_EQUAL(scalar, param.getUnclampedClipValue());
+	CHECK_EQUAL(2, param.editNodes().getNumElements());
+	CHECK_EQUAL(100, param.editNodes().getElement(0)->offset);
+	CHECK_FALSE(param.editNodes().getElement(0)->interpolated);
+	CHECK_EQUAL(50, param.editNodes().getElement(1)->offset);
+	CHECK(param.editNodes().getElement(1)->interpolated);
+	// The value before playback is the curve's at the loop start, not at the position saved.
+	CHECK_EQUAL(100, param.getAutomationOffset());
+	preset -= 1000;
+	CHECK_EQUAL(INT32_MAX - 100, param.getClipValue());
+	CHECK_EQUAL(INT32_MAX - 50, param.getValueAtPos(16, 32));
+}
+
+// The layered string writes each value as 8 hex digits, using the wide form of 'w' and 16 digits only for one past the
+// 32-bit range, keeping song files compact while still holding such values.
+TEST(AutoParamTests, LayeredStringUsesNarrowValuesUnlessTheyOverflow) {
+	CHECK(param.setNodeAtPos(16, 135, true) >= 0);
+	MemorySerializer narrow;
+	param.writeLayeredToFile(narrow);
+	STRCMP_EQUAL("1:0000007D800000100000000A", narrow.bytes.c_str());
+	clip.setUnclampedValue(int64_t{INT32_MAX} + 1);
+	MemorySerializer wide;
+	param.writeLayeredToFile(wide);
+	STRCMP_EQUAL("1:w0000000080000000800000100000000A", wide.bytes.c_str());
+}
+
+// A curve's nodes are read into room reserved for all the string still holds, as the legacy reader does, rather than
+// growing the curve as each is read.
+TEST(AutoParamTests, LayeredStringReservesRoomForItsNodesAtOnce) {
+	constexpr int32_t kNodes = 200;
+	for (int32_t i = 0; i < kNodes; ++i) {
+		CHECK(param.setNodeAtPos(i, 135 + i, (i % 2) != 0) >= 0);
+	}
+	MemorySerializer written;
+	param.writeLayeredToFile(written);
+	param.deleteAutomationBasicForSetup();
+	MemoryDeserializer reader;
+	reader.bytes = written.bytes;
+	const size_t before = parameter_test::allocationAttempts();
+	CHECK(param.readLayeredFromFile(reader, kNodes) == Error::NONE);
+	// The curve and its nodes.
+	LONGS_EQUAL(2, parameter_test::allocationAttempts() - before);
+	LONGS_EQUAL(kNodes, param.editNodes().getNumElements());
+	LONGS_EQUAL(135 + kNodes - 1, param.getValueAtPos(kNodes - 1, kNodes));
+}
+
+// The room reserved is for the shortest encoding of a node. A curve of wide offsets, 25 characters a node, has fewer
+// nodes than that, and gives the rest back: it would otherwise keep half as much again as its nodes use.
+TEST(AutoParamTests, LayeredStringOfWideOffsetsKeepsOnlyItsNodes) {
+	constexpr int32_t kNodes = 200;
+	clip.setValue(INT32_MAX);
+	for (int32_t i = 0; i < kNodes; ++i) {
+		CHECK(param.setNodeAtPos(i, INT32_MIN + i, false) >= 0);
+	}
+	MemorySerializer written;
+	param.writeLayeredToFile(written);
+	LONGS_EQUAL(10 + 25 * kNodes, written.bytes.size());
+	MemoryDeserializer reader;
+	reader.bytes = written.bytes;
+	CHECK(param.readLayeredFromFile(reader, kNodes) == Error::NONE);
+	LONGS_EQUAL(kNodes, param.nodeCount());
+	LONGS_EQUAL(INT32_MIN + kNodes - 1, param.getValueAtPos(kNodes - 1, kNodes));
+	// Growth keeps a few spare nodes; the reservation was for 113 more.
+	const auto bytes = GeneralMemoryAllocator::get().getAllocatedSize(param.editNodes().getElement(0));
+	CHECK_TEXT(bytes <= (kNodes + 16) * sizeof(ParamNode),
+	           StringFromFormat("%d nodes keep %u bytes", kNodes, static_cast<unsigned>(bytes)).asCharString());
+}
+
+// A curve read up to a limit gives back the room reserved for the nodes past it.
+TEST(AutoParamTests, LayeredStringCutShortKeepsOnlyTheNodesItRead) {
+	constexpr int32_t kNodes = 200;
+	for (int32_t i = 0; i < kNodes; ++i) {
+		CHECK(param.setNodeAtPos(i, i + 100, false) >= 0);
+	}
+	MemorySerializer written;
+	param.writeLayeredToFile(written);
+	MemoryDeserializer reader;
+	reader.bytes = written.bytes;
+	CHECK(param.readLayeredFromFile(reader, 1) == Error::NONE);
+	LONGS_EQUAL(1, param.nodeCount());
+	LONGS_EQUAL(100, param.getValueAtPos(0, 1));
+	const auto bytes = GeneralMemoryAllocator::get().getAllocatedSize(param.editNodes().getElement(0));
+	CHECK_TEXT(bytes <= 16 * sizeof(ParamNode),
+	           StringFromFormat("One node keeps %u bytes", static_cast<unsigned>(bytes)).asCharString());
+}
+
+// Reading the layered string drops nodes at or past the read limit, e.g. beyond the clip's length, while the clip value
+// and the nodes before it keep their values, even near the bottom of the range.
+TEST(AutoParamTests, LayeredStringDropsNodesPastTheReadLimit) {
+	clip.setValue(INT32_MIN + 100);
+	CHECK(param.setNodeAtPos(0, INT32_MIN, false) >= 0);
+	CHECK(param.setNodeAtPos(16, INT32_MIN + 50, true) >= 0);
+	preset -= 1000;
+	MemorySerializer written;
+	param.writeLayeredToFile(written);
+	MemoryDeserializer reader;
+	reader.bytes = written.bytes;
+	CHECK(param.readLayeredFromFile(reader, 8) == Error::NONE);
+	CHECK_EQUAL(1, param.editNodes().getNumElements());
+	CHECK_EQUAL(-100, param.editNodes().getElement(0)->offset);
+	preset += 1000;
+	CHECK_EQUAL(INT32_MIN + 100, param.getClipValue());
+	CHECK_EQUAL(INT32_MIN, param.getValueAtPos(0, 8));
+}
+
+// Cloning a parameter keeps all of a clip value past the 32-bit range rather than its clamped value, so a copied clip
+// holds exactly its source's value, including the part hidden by saturation.
+TEST(AutoParamTests, CloningPreservesUnclampedScalar) {
+	clip.setUnclampedValue(int64_t{INT32_MAX} + 1000);
+	ClipParamValue destination;
+	AutoParamData cloned;
+	cloned.bindClipValue(&destination);
+	cloned.cloneFrom(&param, true);
+	CHECK_EQUAL(param.getUnclampedClipValue(), cloned.getUnclampedClipValue());
+	cloned.deleteAutomationBasicForSetup();
+}
+
+// Saving a preset makes the saved value the new baseline, and each clip bound to it is first rebased
+// (ClipParamValue::preserveBeforePresetChange()) so its clip value, curve and any value past the range stay as they
+// were, while values bound to other baselines are untouched. A clip then set to the baseline is at the saved value.
+TEST(AutoParamTests, SavingPresetRebasesClipsWithoutChangingScalarOrCurve) {
+	addCurve();
+	param.grabValueFromPos(8, 32);
+	ClipParamValue saturated;
+	saturated.bindPreset(&preset);
+	saturated.setUnclampedValue(int64_t{INT32_MAX} + 500);
+	int32_t unrelatedPreset = 50;
+	ClipParamValue unrelated;
+	unrelated.bindPreset(&unrelatedPreset);
+	unrelated.setValue(60);
+	int32_t saved = param.getCurrentValue();
+	clip.preserveBeforePresetChange(&preset, saved);
+	saturated.preserveBeforePresetChange(&preset, saved);
+	unrelated.preserveBeforePresetChange(&preset, saved);
+	preset = saved;
+	CHECK_EQUAL(145, preset);
+	CHECK_EQUAL(125, clip.getValue());
+	CHECK_EQUAL(145, param.getCurrentValue());
+	CHECK_EQUAL(10, param.editNodes().getElement(0)->offset);
+	CHECK_EQUAL(int64_t{INT32_MAX} + 500, saturated.getUnclampedValue());
+	CHECK_EQUAL(60, unrelated.getValue());
+	clip.setValue(preset);
+	CHECK_EQUAL(145, param.getClipValue());
+	CHECK_EQUAL(165, param.getCurrentValue());
+}
+
+// With a read limit of zero, as when automation isn't to be read, the layered string gives only the clip value and the
+// parameter is left without automation.
+TEST(AutoParamTests, LayeredStringReadsNoNodesWhenAutomationIsNotRead) {
+	addCurve();
+	MemorySerializer written;
+	param.writeLayeredToFile(written);
+	MemoryDeserializer reader;
+	reader.bytes = written.bytes;
+	CHECK(param.readLayeredFromFile(reader, 0) == Error::NONE);
+	CHECK_EQUAL(125, param.getClipValue());
+	CHECK_FALSE(param.isAutomated());
+}
+
+// The layered string's hex digits read in either case, as the format allows, and a character which isn't one is
+// corrupt, leaving the parameter as it was, rather than read as some other value.
+TEST(AutoParamTests, LayeredStringsReadHexDigitsInEitherCase) {
+	MemoryDeserializer input;
+	input.bytes = "1:0000000f";
+	CHECK(param.readLayeredFromFile(input, 32) == Error::NONE);
+	LONGS_EQUAL(15, param.getClipValue());
+	MemoryDeserializer corrupt;
+	corrupt.bytes = "1:0000000g";
+	CHECK(param.readLayeredFromFile(corrupt, 32) == Error::FILE_UNSUPPORTED);
+	LONGS_EQUAL(15, param.getClipValue());
+}
+
+// A truncated, later-version, legacy-format or otherwise malformed layered string is rejected as unsupported and leaves
+// the parameter's clip value and curve as they were, rather than loading part of it.
+TEST(AutoParamTests, MalformedLayeredStringDoesNotChangeLoadedValue) {
+	addCurve();
+	for (char const* bytes : {"1:0000", "2:0000007D", "0x0000007D", "1:w00000000"}) {
+		MemoryDeserializer reader;
+		reader.bytes = bytes;
+		CHECK(param.readLayeredFromFile(reader, 32) == Error::FILE_UNSUPPORTED);
+		CHECK_EQUAL(125, param.getClipValue());
+		CHECK_EQUAL(2, param.editNodes().getNumElements());
+	}
+}
+
+// While a preset saves, the value recorded for a parameter (PresetSaveValues) is the one written to the file, even if
+// automation advances before the save finishes, and writing leaves the baseline alone; otherwise the new baseline would
+// differ from the preset saved.
+TEST(AutoParamTests, PresetSaveRetainsSerializedValueWhileAutomationAdvances) {
+	addCurve();
+	param.grabValueFromPos(0, 32);
+	PresetSaveValues saved;
+	MemorySerializer writer;
+	// Collection writers record the value they serialized under their own ID.
+	PresetSaveValues::record(nullptr, 7, param.writeToFile(writer, false));
+	param.grabValueFromPos(16, 32);
+	CHECK_EQUAL(155, param.getCurrentValue());
+	CHECK(saved.error() == Error::NONE);
+	CHECK(saved.find(nullptr, 7).has_value());
+	CHECK_EQUAL(135, *saved.find(nullptr, 7));
+	STRCMP_EQUAL("0x00000087", writer.bytes.c_str());
+	CHECK_EQUAL(100, preset);
+}
+
+// Writing a parameter with its automation, as a song save does, records nothing for a preset save and leaves the
+// baseline alone, so saving a song can't change a preset's value.
+TEST(AutoParamTests, SavingSongDoesNotCaptureOrChangePresetBaseline) {
+	addCurve();
+	PresetSaveValues saved;
+	MemorySerializer writer;
+	// Only collection writers record, and only when not writing automation.
+	param.writeToFile(writer, true);
+	CHECK_FALSE(saved.find(nullptr, 0).has_value());
+	CHECK_EQUAL(100, preset);
+}
+
+// The preset save record keeps each parameter's value under its collection and ID, for many parameters of several
+// collections recorded in any order, and the last value written for a parameter is the one kept.
+TEST(AutoParamTests, PresetSaveSnapshotIndexesMultipleParametersAndKeepsLastWrittenValue) {
+	// Only the identity of a collection is used; it is never dereferenced.
+	std::array<int32_t, 2> owners{};
+	// NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
+	const auto* first = reinterpret_cast<const ParamCollection*>(&owners[0]);
+	// NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
+	const auto* second = reinterpret_cast<const ParamCollection*>(&owners[1]);
+	PresetSaveValues saved;
+	for (int32_t i = 63; i >= 0; --i) {
+		PresetSaveValues::record(first, i, i * 10);
+		PresetSaveValues::record(second, i, i * -10);
+	}
+	PresetSaveValues::record(first, 31, -123);
+	CHECK(saved.error() == Error::NONE);
+	for (int32_t i = 0; i < 64; ++i) {
+		CHECK(saved.find(first, i).has_value());
+		CHECK_EQUAL(i == 31 ? -123 : i * 10, *saved.find(first, i));
+		CHECK_EQUAL(i * -10, *saved.find(second, i));
+	}
+	CHECK_FALSE(saved.find(first, 64).has_value());
+}
+
+// The layered string holds a clip value and node offset far beyond any difference of two 32-bit values, as rebased
+// curves can reach, so they reload exactly rather than clamped.
+TEST(AutoParamTests, LayeredStringRetainsValuesBeyondEndpointDifferences) {
+	constexpr int64_t wide = int64_t{1} << 40;
+	clip.setUnclampedValue(wide);
+	CHECK(param.setNodeAtPos(0, 100, false) >= 0);
+	param.editNodes().getElement(0)->offset = -wide;
+	MemorySerializer written;
+	param.writeLayeredToFile(written);
+	param.deleteAutomationBasicForSetup();
+	clip.setValue(0);
+	MemoryDeserializer reader;
+	reader.bytes = written.bytes;
+	CHECK(param.readLayeredFromFile(reader, 32) == Error::NONE);
+	CHECK_EQUAL(wide, param.getUnclampedClipValue());
+	CHECK_EQUAL(-wide, param.editNodes().getElement(0)->offset);
+}
+
+// A node's packed offset (ParamNodeOffset) stores every value in its range exactly, including 33-bit differences, and
+// saturates at its limits rather than wrapping, so an extreme offset can't become one of the opposite sign.
+TEST(AutoParamTests, PackedNodeOffsetsRoundTripAndSaturate) {
+	ParamNode node;
+	for (int64_t value : {int64_t{0}, int64_t{-1}, int64_t{INT32_MIN} - INT32_MAX, int64_t{UINT32_MAX} + 1,
+	                      ParamNodeOffset::kMin, ParamNodeOffset::kMax}) {
+		node.offset = value;
+		CHECK_EQUAL(value, static_cast<int64_t>(node.offset));
+	}
+	node.offset = INT64_MAX;
+	CHECK_EQUAL(ParamNodeOffset::kMax, static_cast<int64_t>(node.offset));
+	node.offset = INT64_MIN;
+	CHECK_EQUAL(ParamNodeOffset::kMin, static_cast<int64_t>(node.offset));
+	node.offset = ParamNodeOffset::kMax - 1;
+	node.offset += 5;
+	CHECK_EQUAL(ParamNodeOffset::kMax, static_cast<int64_t>(node.offset));
+}
+
+// A node offset in the layered string beyond what node storage holds ends the read of the curve there, keeping the clip
+// value read before it, rather than storing a wrapped or saturated node.
+TEST(AutoParamTests, LayeredStringStopsAtOffsetsBeyondNodeStorage) {
+	CHECK(param.setNodeAtPos(0, 100, false) >= 0);
+	MemorySerializer written;
+	param.writeLayeredToFile(written);
+	// Replace the node's 8-digit offset with a value node storage cannot hold.
+	written.bytes.replace(written.bytes.size() - 8, 8, "w0100000000000000");
+	MemoryDeserializer reader;
+	reader.bytes = written.bytes;
+	CHECK(param.readLayeredFromFile(reader, 32) == Error::NONE);
+	CHECK_EQUAL(125, param.getClipValue());
+	CHECK_FALSE(param.isAutomated());
 }

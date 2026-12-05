@@ -155,7 +155,7 @@ bool ModControllableAudio::offerReceivedCCToLearnedParamsForClip(MIDICable& cabl
 					currentValue = modelStackWithParam->autoParam->getValuePossiblyAtPos(modPos, modelStackWithParam);
 				}
 				else {
-					currentValue = modelStackWithParam->autoParam->getCurrentValue();
+					currentValue = modelStackWithParam->paramCollection->getValueForControl(modelStackWithParam);
 				}
 
 				// convert current value to knobPos to compare to cc value being received
@@ -180,8 +180,8 @@ bool ModControllableAudio::offerReceivedCCToLearnedParamsForClip(MIDICable& cabl
 					instrumentClipView.noteLocks.setHeldValue(modelStackWithParam, newValue);
 				}
 				else {
-					modelStackWithParam->autoParam->setLiveValuePossiblyForRegion(newValue, modelStackWithParam, modPos,
-					                                                              modLength);
+					modelStackWithParam->paramCollection->setValueFromControl(newValue, modelStackWithParam, modPos,
+					                                                          modLength);
 				}
 
 				// if you're in automation view and editing the same parameter that was just updated
@@ -260,7 +260,7 @@ bool ModControllableAudio::offerReceivedCCToLearnedParamsForSong(
 					currentValue = modelStackWithParam->autoParam->getValuePossiblyAtPos(modPos, modelStackWithParam);
 				}
 				else {
-					currentValue = modelStackWithParam->autoParam->getCurrentValue();
+					currentValue = modelStackWithParam->paramCollection->getValueForControl(modelStackWithParam);
 				}
 
 				// convert current value to knobPos to compare to cc value being received
@@ -285,8 +285,8 @@ bool ModControllableAudio::offerReceivedCCToLearnedParamsForSong(
 					instrumentClipView.noteLocks.setHeldValue(modelStackWithParam, newValue);
 				}
 				else {
-					modelStackWithParam->autoParam->setLiveValuePossiblyForRegion(newValue, modelStackWithParam, modPos,
-					                                                              modLength);
+					modelStackWithParam->paramCollection->setValueFromControl(newValue, modelStackWithParam, modPos,
+					                                                          modLength);
 				}
 
 				// check if you're currently editing the same learned param in automation view or
@@ -365,8 +365,8 @@ bool ModControllableAudio::offerReceivedPitchBendToLearnedParams(MIDICable& cabl
 					instrumentClipView.noteLocks.setHeldValue(modelStackWithParam, newValue);
 				}
 				else if (held == HeldNoteLock::NONE) {
-					modelStackWithParam->autoParam->setLiveValuePossiblyForRegion(newValue, modelStackWithParam, modPos,
-					                                                              modLength);
+					modelStackWithParam->paramCollection->setValueFromControl(newValue, modelStackWithParam, modPos,
+					                                                          modLength);
 				}
 				return true;
 			}

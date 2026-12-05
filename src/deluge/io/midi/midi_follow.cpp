@@ -1099,7 +1099,9 @@ void MidiFollow::handleReceivedCC(MIDICable& cable, ModelStackWithTimelineCounte
 			currentValue = modelStackWithParam->autoParam->getValuePossiblyAtPos(modPos, modelStackWithParam);
 		}
 		else {
-			currentValue = modelStackWithParam->autoParam->getCurrentValue();
+			// The value feedback reports (sendCCWithoutModelStackForMidiFollowFeedback()), so pickup works from
+			// where the controller shows the parameter.
+			currentValue = modelStackWithParam->paramCollection->getValueForFollow(modelStackWithParam);
 		}
 
 		// convert current value to knobPos to compare to cc value being received
@@ -1119,9 +1121,12 @@ void MidiFollow::handleReceivedCC(MIDICable& cable, ModelStackWithTimelineCounte
 			if (noteLock) {
 				instrumentClipView.noteLocks.setHeldValue(modelStackWithParam, newValue);
 			}
+			else if (isStepEditing) {
+				modelStackWithParam->paramCollection->setValueFromControl(newValue, modelStackWithParam, modPos,
+				                                                          modLength);
+			}
 			else {
-				modelStackWithParam->autoParam->setLiveValuePossiblyForRegion(newValue, modelStackWithParam, modPos,
-				                                                              modLength);
+				modelStackWithParam->paramCollection->setValueFromFollow(newValue, modelStackWithParam);
 			}
 
 			// check if you're currently editing the same learned param in automation view or
@@ -1354,7 +1359,9 @@ void MidiFollow::sendCCWithoutModelStackForMidiFollowFeedback(bool isAutomation)
 						    modelStackWithParam->autoParam->getValuePossiblyAtPos(modPos, modelStackWithParam);
 					}
 					else {
-						currentValue = modelStackWithParam->autoParam->getCurrentValue();
+						// What the mod-encoder indicators show, which an incoming CC is picked up from (see
+						// handleReceivedCC()): during playback, the value playing.
+						currentValue = modelStackWithParam->paramCollection->getValueForFollow(modelStackWithParam);
 					}
 
 					// convert current value to a knob position

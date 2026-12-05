@@ -1199,7 +1199,8 @@ void Song::writeToFile() {
 	writer.writeOpeningTagBeginning("song", true, false);
 
 	writer.writeFirmwareVersion();
-	writer.writeEarliestCompatibleFirmwareVersion("4.1.0-alpha");
+	// Songs hold their parameters in strings which earlier firmware doesn't read.
+	writer.writeEarliestCompatibleFirmwareVersion("c1.4.0");
 
 	writer.writeAttribute("previewNumPads", 144);
 	writer.insertCommaIfNeeded();
@@ -2172,6 +2173,12 @@ loadOutput:
 	}
 	swingInterval = std::min(swingInterval, (uint8_t)9);
 
+	// A song loads into session playback, which plays the song's own values, so reading leaves no automation offset.
+	// Arrangement playback sets the offsets from the curves. The tempo then follows the clock the file saved.
+	UnpatchedParamSet* song_params = paramManager.getUnpatchedParamSet();
+	for (int32_t p = 0; p < song_params->getNumParams(); ++p) {
+		song_params->params[p].clearAutomationOffset();
+	}
 	setTimePerTimerTick(newTimePerTimerTick);
 
 	// make sure the bpm param matches the ticks in case something went wrong? ref issue 2455, possible cause is invalid
@@ -2209,21 +2216,11 @@ loadOutput:
 
 			ModelStackWithTimelineCounter* modelStackWithTimelineCounter = modelStack->addTimelineCounter(thisClip);
 
+			// An old song's unsynced arpeggiator rates were converted as they were read: a clip's own in
+			// InstrumentClip::readFromFile(), a synth's in Sound::readFromFile().
 			Error error = thisClip->claimOutput(modelStackWithTimelineCounter);
 			if (error != Error::NONE) {
 				return error;
-			}
-
-			// Correct different non-synced rates of old song files
-			// In a perfect world, we'd do this for Kits, MIDI and CV too
-			if (song_firmware_version < FirmwareVersion::official({1, 5, 0, "pretest"})
-			    && thisClip->output->type == OutputType::SYNTH) {
-				if (((InstrumentClip*)thisClip)->arpSettings.mode != ArpMode::OFF
-				    && !((InstrumentClip*)thisClip)->arpSettings.syncLevel) {
-					ParamManagerForTimeline* thisParamManager = &thisClip->paramManager;
-					thisParamManager->getPatchedParamSet()->params[params::GLOBAL_ARP_RATE].shiftValues((1 << 30)
-					                                                                                    + (1 << 28));
-				}
 			}
 		}
 	}
@@ -2545,8 +2542,7 @@ void Song::renderAudio(std::span<StereoSample> outputBuffer, int32_t* reverbBuff
 	// int32_t volumePostFX = getParamNeutralValue(params::GLOBAL_VOLUME_POST_FX);
 	int32_t volumePostFX =
 	    getFinalParameterValueVolume(
-	        134217728,
-	        cableToLinearParamShortcut(paramManager.getUnpatchedParamSet()->getValue(params::UNPATCHED_VOLUME)))
+	        134217728, cableToLinearParamShortcut(paramManager.getUnpatchedValueForRender(params::UNPATCHED_VOLUME)))
 	    >> kSongVolumeAdjustmentShift;
 
 	// A "post-FX volume" calculation also happens in audioDriver.render(), which is a bit more relevant really
@@ -2603,18 +2599,17 @@ void Song::renderAudio(std::span<StereoSample> outputBuffer, int32_t* reverbBuff
 	Delay::State delayWorkingState = globalEffectable.createDelayWorkingState(paramManager);
 
 	int32_t postReverbVolume = paramNeutralValues[params::GLOBAL_VOLUME_POST_REVERB_SEND];
-	int32_t reverbSendAmount =
-	    getFinalParameterValueVolume(paramNeutralValues[params::GLOBAL_REVERB_AMOUNT],
-	                                 cableToLinearParamShortcut(paramManager.getUnpatchedParamSet()->getValue(
-	                                     params::UNPATCHED_REVERB_SEND_AMOUNT)));
+	int32_t reverb_send_amount = getFinalParameterValueVolume(
+	    paramNeutralValues[params::GLOBAL_REVERB_AMOUNT],
+	    cableToLinearParamShortcut(paramManager.getUnpatchedValueForRender(params::UNPATCHED_REVERB_SEND_AMOUNT)));
 
 	// don't bother checking if sound is coming in - its just to save resources and if nothing is being rendered we
 	// don't need to
 	globalEffectable.processFXForGlobalEffectable(outputBuffer, &volumePostFX, &paramManager, delayWorkingState, true,
-	                                              reverbSendAmount >> 3);
+	                                              reverb_send_amount >> 3);
 
 	globalEffectable.processReverbSendAndVolume(outputBuffer, reverbBuffer, volumePostFX, postReverbVolume,
-	                                            reverbSendAmount >> 1);
+	                                            reverb_send_amount >> 1);
 	AudioEngine::logAction("done global effectables");
 
 	if (playbackHandler.isEitherClockActive() && !playbackHandler.ticksLeftInCountIn
@@ -3221,7 +3216,12 @@ void Song::setBPM(float tempoBPM, bool shouldLogAction) {
 		                           arrangerView.getMaxLength());
 	}
 
-	tempoParam->autoParam->setLiveValuePossiblyForRegion(intTempo, tempoParam, pos, length);
+	if (length == 0 && !shouldLogAction) {
+		tempoParam->autoParam->setCurrentValueWithNoReversionOrRecording(tempoParam, intTempo);
+	}
+	else {
+		tempoParam->paramCollection->setValueFromControl(intTempo, tempoParam, pos, length);
+	}
 	setBPMInner(tempoBPM, shouldLogAction);
 }
 
@@ -3985,6 +3985,8 @@ void Song::backUpParamManager(ModControllableAudio* modControllable, Clip* clip,
 	if (!paramManager->containsAnyMainParamCollections()) {
 		return;
 	}
+
+	modControllable->bindPresetValues(paramManager);
 
 	uint32_t keyWords[2];
 	keyWords[0] = (uint32_t)modControllable;
@@ -6172,10 +6174,10 @@ ModelStackWithAutoParam* Song::getModelStackWithParam(ModelStackWithThreeMainThi
 void Song::updateBPMFromAutomation() {
 	// There seems to be a param manager bug where it occasionally reports unautomated params as 0 so just ignore
 	// that
-	int32_t currentTempo = currentSong->paramManager.getUnpatchedParamSet()->getValue(params::UNPATCHED_TEMPO);
-	if (currentTempo && currentTempo != intBPM) {
-		setBPMInner((float)currentTempo / 100, false);
-		intBPM = currentTempo;
+	int32_t current_tempo = currentSong->paramManager.getUnpatchedValueForRender(params::UNPATCHED_TEMPO);
+	if (current_tempo != 0 && current_tempo != intBPM) {
+		setBPMInner((float)current_tempo / 100, false);
+		intBPM = current_tempo;
 	}
 }
 

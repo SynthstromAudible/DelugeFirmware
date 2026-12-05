@@ -300,6 +300,13 @@ char const* paramNameForFile(Kind kind, ParamType param, bool forMidiFollowFile 
 /// As with paramNameForFile, the returned ParamType is offset by UNPATCHED_START for unpatched params.
 ParamType fileStringToParam(Kind kind, char const* name, bool allowPatched);
 
+/// The name a song keys parameter p of a collection of this kind by, with unpatched params offset by UNPATCHED_START.
+/// It's paramNameForFile(), which also names the song's tempo, and "none" for a parameter the collection doesn't use.
+char const* paramKeyForFile(Kind kind, ParamType param);
+
+/// The parameter of a collection of this kind keyed by name in a song, offset as for paramKeyForFile(), or GLOBAL_NONE.
+ParamType fileKeyToParam(Kind kind, char const* name);
+
 /// Magic number which represents an invalid or missing param type
 constexpr uint32_t kNoParamID = 0xFFFFFFFF;
 

@@ -30,12 +30,20 @@
 #include "modulation/params/param_set.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
+#include <array>
 
 namespace deluge::gui::menu_item {
 
+int32_t UnpatchedParam::getControlValue() {
+	std::array<char, MODEL_STACK_MAX_SIZE> model_stack_memory_storage{};
+	char* model_stack_memory = model_stack_memory_storage.data();
+	auto* model_stack = soundEditor.getCurrentModelStack(model_stack_memory);
+	auto* param_set = soundEditor.currentParamManager->getUnpatchedParamSet();
+	return param_set->getValueForControl(getP(), model_stack);
+}
+
 void UnpatchedParam::readCurrentValue() {
-	this->setValue(computeCurrentValueForStandardMenuItem(
-	    soundEditor.currentParamManager->getUnpatchedParamSet()->getValue(getP())));
+	this->setValue(computeCurrentValueForStandardMenuItem(getControlValue()));
 }
 
 ModelStackWithAutoParam* UnpatchedParam::getModelStack(void* memory) {
@@ -61,18 +69,19 @@ void UnpatchedParam::writeCurrentValue() {
 				ModelStackWithAutoParam* modelStackForSoundDrum =
 				    getModelStackFromSoundDrum(modelStackMemoryForSoundDrum, soundDrum)
 				        ->getUnpatchedAutoParamFromId(getP());
-				modelStackForSoundDrum->autoParam->setValueForLiveInput(value, modelStackForSoundDrum);
+				modelStackForSoundDrum->paramCollection->setValueFromControl(value, modelStackForSoundDrum);
 			}
 		}
 	}
 	// Or, the normal case of just one sound
 	else {
-		modelStackWithParam->autoParam->setValueForLiveInput(value, modelStackWithParam);
+		modelStackWithParam->paramCollection->setValueFromControl(value, modelStackWithParam);
 	}
 
-	// send midi follow feedback
-	int32_t knobPos = modelStackWithParam->paramCollection->paramValueToKnobPos(value, modelStackWithParam);
-	view.sendMidiFollowFeedback(modelStackWithParam, knobPos);
+	// send midi follow feedback: what the controller follows, e.g. the value playing over the edited clip value
+	int32_t knob_pos = modelStackWithParam->paramCollection->paramValueToKnobPos(
+	    modelStackWithParam->paramCollection->getValueForFollow(modelStackWithParam), modelStackWithParam);
+	view.sendMidiFollowFeedback(modelStackWithParam, knob_pos);
 
 	if (getRootUI() == &automationView) {
 		int32_t p = modelStackWithParam->paramId;

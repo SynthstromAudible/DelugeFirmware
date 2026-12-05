@@ -32,6 +32,7 @@
 #include "modulation/params/param_collection.h"
 #include "modulation/params/param_set.h"
 #include "playback/playback_handler.h"
+#include "storage/preset_save_values.h"
 #include "storage/storage_manager.h"
 #include "util/comparison.h"
 #include "util/firmware_version.h"
@@ -750,49 +751,48 @@ ohNo:
 }
 
 void GlobalEffectable::setupFilterSetConfig(int32_t* postFXVolume, ParamManager* paramManager) {
+	// The frequency and morph values are used by both conversion and enable checks.
+	const int32_t lpf_frequency_value = paramManager->getUnpatchedValueForRender(params::UNPATCHED_LPF_FREQ);
+	const int32_t lpf_morph_value = paramManager->getUnpatchedValueForRender(params::UNPATCHED_LPF_MORPH);
+	const int32_t hpf_frequency_value = paramManager->getUnpatchedValueForRender(params::UNPATCHED_HPF_FREQ);
+	const int32_t hpf_morph_value = paramManager->getUnpatchedValueForRender(params::UNPATCHED_HPF_MORPH);
 
-	UnpatchedParamSet* unpatchedParams = paramManager->getUnpatchedParamSet();
-
-	int32_t lpfFrequency =
-	    conversions.lpfFrequency(unpatchedParams->getValue(params::UNPATCHED_LPF_FREQ), [](int32_t v) {
-		    return getFinalParameterValueExp(paramNeutralValues[params::LOCAL_LPF_FREQ], cableToExpParamShortcut(v));
-	    });
+	int32_t lpf_frequency = conversions.lpfFrequency(lpf_frequency_value, [](int32_t v) {
+		return getFinalParameterValueExp(paramNeutralValues[params::LOCAL_LPF_FREQ], cableToExpParamShortcut(v));
+	});
 	int32_t lpfResonance =
-	    conversions.lpfResonance(unpatchedParams->getValue(params::UNPATCHED_LPF_RES), [](int32_t v) {
+	    conversions.lpfResonance(paramManager->getUnpatchedValueForRender(params::UNPATCHED_LPF_RES), [](int32_t v) {
 		    return getFinalParameterValueLinear(paramNeutralValues[params::LOCAL_LPF_RESONANCE],
 		                                        cableToLinearParamShortcut(v));
 	    });
-	int32_t lpfMorph = conversions.lpfMorph(unpatchedParams->getValue(params::UNPATCHED_LPF_MORPH), [](int32_t v) {
+	int32_t lpf_morph = conversions.lpfMorph(lpf_morph_value, [](int32_t v) {
 		return getFinalParameterValueLinear(paramNeutralValues[params::LOCAL_LPF_MORPH], cableToExpParamShortcut(v));
 	});
-	int32_t hpfFrequency =
-	    conversions.hpfFrequency(unpatchedParams->getValue(params::UNPATCHED_HPF_FREQ), [](int32_t v) {
-		    return getFinalParameterValueExp(paramNeutralValues[params::LOCAL_HPF_FREQ], cableToExpParamShortcut(v));
-	    });
+	int32_t hpf_frequency = conversions.hpfFrequency(hpf_frequency_value, [](int32_t v) {
+		return getFinalParameterValueExp(paramNeutralValues[params::LOCAL_HPF_FREQ], cableToExpParamShortcut(v));
+	});
 	int32_t hpfResonance =
-	    conversions.hpfResonance(unpatchedParams->getValue(params::UNPATCHED_HPF_RES), [](int32_t v) {
+	    conversions.hpfResonance(paramManager->getUnpatchedValueForRender(params::UNPATCHED_HPF_RES), [](int32_t v) {
 		    return getFinalParameterValueLinear(paramNeutralValues[params::LOCAL_HPF_RESONANCE],
 		                                        cableToLinearParamShortcut(v));
 	    });
-	int32_t hpfMorph = conversions.hpfMorph(unpatchedParams->getValue(params::UNPATCHED_HPF_MORPH), [](int32_t v) {
+	int32_t hpf_morph = conversions.hpfMorph(hpf_morph_value, [](int32_t v) {
 		return getFinalParameterValueLinear(paramNeutralValues[params::LOCAL_HPF_MORPH], cableToExpParamShortcut(v));
 	});
 
-	bool doLPF = (lpfMode == FilterMode::TRANSISTOR_24DB_DRIVE
-	              || unpatchedParams->getValue(params::UNPATCHED_LPF_FREQ) < 2147483602
-	              || unpatchedParams->getValue(params::UNPATCHED_LPF_MORPH) > NEGATIVE_ONE_Q31);
-	bool doHPF = unpatchedParams->getValue(params::UNPATCHED_HPF_FREQ) > NEGATIVE_ONE_Q31
-	             || unpatchedParams->getValue(params::UNPATCHED_HPF_MORPH) > NEGATIVE_ONE_Q31;
-	FilterMode lpfModeForRender = doLPF ? lpfMode : FilterMode::OFF;
+	bool do_lpf = (lpfMode == FilterMode::TRANSISTOR_24DB_DRIVE || lpf_frequency_value < 2147483602
+	               || lpf_morph_value > NEGATIVE_ONE_Q31);
+	bool do_hpf = hpf_frequency_value > NEGATIVE_ONE_Q31 || hpf_morph_value > NEGATIVE_ONE_Q31;
+	FilterMode lpf_mode_for_render = do_lpf ? lpfMode : FilterMode::OFF;
 	// The lowpass gate needs a voice (see offersLowpassGate), and isn't offered here; should one get in anyway (copied
 	// over from a sound, say), run the nearest lowpass, as a file with it loads (ModControllableAudio::readTagFromFile)
-	if (lpfModeForRender == FilterMode::LPG) [[unlikely]] {
-		lpfModeForRender = FilterMode::TRANSISTOR_12DB;
+	if (lpf_mode_for_render == FilterMode::LPG) [[unlikely]] {
+		lpf_mode_for_render = FilterMode::TRANSISTOR_12DB;
 	}
-	FilterMode hpfModeForRender = doHPF ? hpfMode : FilterMode::OFF;
+	FilterMode hpf_mode_for_render = do_hpf ? hpfMode : FilterMode::OFF;
 	*postFXVolume =
-	    filterSet.setConfig(lpfFrequency, lpfResonance, lpfModeForRender, lpfMorph, hpfFrequency, hpfResonance,
-	                        hpfModeForRender, hpfMorph, *postFXVolume, filterRoute, false, NULL);
+	    filterSet.setConfig(lpf_frequency, lpfResonance, lpf_mode_for_render, lpf_morph, hpf_frequency, hpfResonance,
+	                        hpf_mode_for_render, hpf_morph, *postFXVolume, filterRoute, false, nullptr);
 }
 
 [[gnu::hot]] void GlobalEffectable::processFilters(std::span<StereoSample> buffer) {
@@ -816,11 +816,15 @@ void GlobalEffectable::writeTagsToFile(Serializer& writer, ParamManager* paramMa
 		writer.writeClosingTag("defaultParams");
 	}
 
-	ModControllableAudio::writeTagsToFile(writer);
+	ModControllableAudio::writeTagsToFile(writer, writeAutomation);
 }
 
 void GlobalEffectable::writeParamAttributesToFile(Serializer& writer, ParamManager* paramManager, bool writeAutomation,
                                                   int32_t* valuesForOverride) {
+	// A song holds the parameters in the tags writeParamTagsToFile() writes.
+	if (writeAutomation) {
+		return;
+	}
 
 	UnpatchedParamSet* unpatchedParams = paramManager->getUnpatchedParamSet();
 
@@ -831,14 +835,23 @@ void GlobalEffectable::writeParamAttributesToFile(Serializer& writer, ParamManag
 	unpatchedParams->writeParamAsAttribute(writer, "pan", params::UNPATCHED_PAN, writeAutomation, false,
 	                                       valuesForOverride);
 
+	// Loading the preset leaves an omitted parameter at the default it holds now, so a preset save records that.
 	if (unpatchedParams->params[params::UNPATCHED_PITCH_ADJUST].containsSomething(0)) {
 		unpatchedParams->writeParamAsAttribute(writer, "pitchAdjust", params::UNPATCHED_PITCH_ADJUST, writeAutomation,
 		                                       false, valuesForOverride);
+	}
+	else {
+		PresetSaveValues::record(unpatchedParams, params::UNPATCHED_PITCH_ADJUST,
+		                         unpatchedParams->params[params::UNPATCHED_PITCH_ADJUST].getCurrentValue());
 	}
 
 	if (unpatchedParams->params[params::UNPATCHED_SIDECHAIN_VOLUME].containsSomething(-2147483648)) {
 		unpatchedParams->writeParamAsAttribute(writer, "sidechainCompressorVolume", params::UNPATCHED_SIDECHAIN_VOLUME,
 		                                       writeAutomation, false, valuesForOverride);
+	}
+	else {
+		PresetSaveValues::record(unpatchedParams, params::UNPATCHED_SIDECHAIN_VOLUME,
+		                         unpatchedParams->params[params::UNPATCHED_SIDECHAIN_VOLUME].getCurrentValue());
 	}
 
 	unpatchedParams->writeParamAsAttribute(writer, "sidechainCompressorShape", params::UNPATCHED_SIDECHAIN_SHAPE,
@@ -865,6 +878,10 @@ void GlobalEffectable::writeParamAttributesToFile(Serializer& writer, ParamManag
 
 void GlobalEffectable::writeParamTagsToFile(Serializer& writer, ParamManager* paramManager, bool writeAutomation,
                                             int32_t* valuesForOverride) {
+	if (writeAutomation) {
+		ModControllableAudio::writeParamTagsToFile(writer, paramManager, true);
+		return;
+	}
 
 	UnpatchedParamSet* unpatchedParams = paramManager->getUnpatchedParamSet();
 
@@ -1116,16 +1133,17 @@ void GlobalEffectable::compensateVolumeForResonance(ParamManagerForTimeline* par
 }
 
 ModFXType GlobalEffectable::getActiveModFXType(ParamManager* paramManager) {
+	if (modFXType_ == ModFXType::NONE) {
+		return ModFXType::NONE;
+	}
 	ModFXType modFXTypeNow = modFXType_;
 
-	UnpatchedParamSet* unpatchedParams = paramManager->getUnpatchedParamSet();
-
 	if ((currentModFXParam == ModFXParam::DEPTH
-	     && unpatchedParams->getValue(params::UNPATCHED_MOD_FX_DEPTH) == -2147483648)
+	     && paramManager->getUnpatchedValueForRender(params::UNPATCHED_MOD_FX_DEPTH) == -2147483648)
 	    || (currentModFXParam == ModFXParam::FEEDBACK
-	        && unpatchedParams->getValue(params::UNPATCHED_MOD_FX_FEEDBACK) == -2147483648)
+	        && paramManager->getUnpatchedValueForRender(params::UNPATCHED_MOD_FX_FEEDBACK) == -2147483648)
 	    || (currentModFXParam == ModFXParam::OFFSET
-	        && unpatchedParams->getValue(params::UNPATCHED_MOD_FX_OFFSET) == -2147483648)) {
+	        && paramManager->getUnpatchedValueForRender(params::UNPATCHED_MOD_FX_OFFSET) == -2147483648)) {
 		modFXTypeNow = ModFXType::NONE;
 	}
 	return modFXTypeNow;
@@ -1135,10 +1153,9 @@ Delay::State GlobalEffectable::createDelayWorkingState(ParamManager& paramManage
                                                        bool soundComingIn) {
 
 	Delay::State delayWorkingState;
-	UnpatchedParamSet* unpatchedParams = paramManager.getUnpatchedParamSet();
 
-	delayWorkingState.delayFeedbackAmount =
-	    conversions.delayFeedback(unpatchedParams->getValue(params::UNPATCHED_DELAY_AMOUNT), [](int32_t v) {
+	delayWorkingState.delayFeedbackAmount = conversions.delayFeedback(
+	    paramManager.getUnpatchedValueForRender(params::UNPATCHED_DELAY_AMOUNT), [](int32_t v) {
 		    return getFinalParameterValueLinear(paramNeutralValues[params::GLOBAL_DELAY_FEEDBACK],
 		                                        cableToLinearParamShortcut(v));
 	    });
@@ -1147,7 +1164,7 @@ Delay::State GlobalEffectable::createDelayWorkingState(ParamManager& paramManage
 		    std::min(delayWorkingState.delayFeedbackAmount, (int32_t)(1 << 30) - (1 << 26));
 	}
 	delayWorkingState.userDelayRate =
-	    conversions.delayRate(unpatchedParams->getValue(params::UNPATCHED_DELAY_RATE), [](int32_t v) {
+	    conversions.delayRate(paramManager.getUnpatchedValueForRender(params::UNPATCHED_DELAY_RATE), [](int32_t v) {
 		    return getFinalParameterValueExp(paramNeutralValues[params::GLOBAL_DELAY_RATE], cableToExpParamShortcut(v));
 	    });
 	uint32_t timePerTickInverse = playbackHandler.getTimePerInternalTickInverse(true);
@@ -1159,30 +1176,35 @@ Delay::State GlobalEffectable::createDelayWorkingState(ParamManager& paramManage
 void GlobalEffectable::processFXForGlobalEffectable(std::span<StereoSample> buffer, int32_t* postFXVolume,
                                                     ParamManager* paramManager, const Delay::State& delayWorkingState,
                                                     bool anySoundComingIn, q31_t verbAmount) {
-	UnpatchedParamSet* unpatchedParams = paramManager->getUnpatchedParamSet();
 
-	int32_t modFXRate = conversions.modFXRate(unpatchedParams->getValue(params::UNPATCHED_MOD_FX_RATE), [](int32_t v) {
-		return getFinalParameterValueExp(paramNeutralValues[params::GLOBAL_MOD_FX_RATE], cableToExpParamShortcut(v));
-	});
-	int32_t modFXDepth =
-	    conversions.modFXDepth(unpatchedParams->getValue(params::UNPATCHED_MOD_FX_DEPTH), [](int32_t v) {
-		    return getFinalParameterValueVolume(paramNeutralValues[params::GLOBAL_MOD_FX_DEPTH],
-		                                        cableToLinearParamShortcut(v));
-	    });
-
-	ModFXType modFXTypeNow = getActiveModFXType(paramManager);
+	ModFXType mod_fx_type = getActiveModFXType(paramManager);
+	int32_t mod_fx_rate = 0;
+	int32_t mod_fx_depth = 0;
+	// NONE never consumes these parameters; automation still advances in the playback path.
+	if (mod_fx_type != ModFXType::NONE) {
+		mod_fx_rate = conversions.modFXRate(
+		    paramManager->getUnpatchedValueForRender(params::UNPATCHED_MOD_FX_RATE), [](int32_t v) {
+			    return getFinalParameterValueExp(paramNeutralValues[params::GLOBAL_MOD_FX_RATE],
+			                                     cableToExpParamShortcut(v));
+		    });
+		mod_fx_depth = conversions.modFXDepth(
+		    paramManager->getUnpatchedValueForRender(params::UNPATCHED_MOD_FX_DEPTH), [](int32_t v) {
+			    return getFinalParameterValueVolume(paramNeutralValues[params::GLOBAL_MOD_FX_DEPTH],
+			                                        cableToLinearParamShortcut(v));
+		    });
+	}
 
 	// For GlobalEffectables, mod FX buffer memory is allocated here in the rendering routine - this might seem
 	// strange, but it's because unlike for Sounds, the effect can be switched on and off by changing a parameter
 	// like "depth".
 	// TODO: this saves a tiny amount of memory at the cost of needing allocations during the audio render cycle...
 	// seems kinda dumb
-	if (util::one_of(modFXTypeNow, {ModFXType::CHORUS_STEREO, ModFXType::CHORUS, ModFXType::FLANGER, ModFXType::WARBLE,
-	                                ModFXType::DIMENSION})) {
+	if (util::one_of(mod_fx_type, {ModFXType::CHORUS_STEREO, ModFXType::CHORUS, ModFXType::FLANGER, ModFXType::WARBLE,
+	                               ModFXType::DIMENSION})) {
 		modfx.setupBuffer();
 		disableGrain();
 	}
-	else if (modFXTypeNow == ModFXType::GRAIN) {
+	else if (mod_fx_type == ModFXType::GRAIN) {
 		if (anySoundComingIn && !grainFX) {
 			enableGrain();
 		}
@@ -1192,7 +1214,7 @@ void GlobalEffectable::processFXForGlobalEffectable(std::span<StereoSample> buff
 		disableGrain();
 	}
 
-	processFX(buffer, modFXTypeNow, modFXRate, modFXDepth, delayWorkingState, postFXVolume, paramManager,
+	processFX(buffer, mod_fx_type, mod_fx_rate, mod_fx_depth, delayWorkingState, postFXVolume, paramManager,
 	          anySoundComingIn, verbAmount);
 }
 

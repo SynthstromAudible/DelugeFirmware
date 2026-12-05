@@ -1,9 +1,11 @@
 # Parameter unit tests
 
 These tests check the parameter code against the production sources in `src/deluge`, not copies of them. There are
-55 parameter tests, in the binaries described below.
+122 parameter tests, in the binaries described below.
 
-They cover how a parameter manager owns its collections, and the AutoParam storage the layered values are built on.
+They cover how a parameter's value is built from its layers (an output's baseline, a clip's offset from it, and
+automation relative to the clip value), how those layers are stored, edited, saved, loaded and rendered, and
+along with the bugs found while building them.
 
 ## At a glance
 
@@ -15,6 +17,9 @@ They cover how a parameter manager owns its collections, and the AutoParam stora
 | `dropped_cable_read_tests.cpp` | `ParameterTests` | `DroppedCableReadTests` | Dropping the patch cables a full sound can't hold without reading them |
 | `auto_param_tests.cpp` | `ParameterTests` | `AutoParamTests` | Automation curves, their storage, undo, evaluation and file strings |
 | `../parameter_value_tests.cpp` | `UnitTests` | `ParameterValueTests`, `AutomationValueTests` | The value classes' layered arithmetic |
+| `parameter_control_value_tests.cpp` | `ParameterTests` | `ParameterControlValueTests` | Which layer a control reads and edits |
+| `parameter_io_tests.cpp` | `ParameterTests` | `ParameterIOTests` | The JSON and XML parameter readers |
+| `parameter_save_tests.cpp` | `ParameterTests` | `ParameterSaveTests` | Writing parameters to files, and loading them back |
 | `tests/32bit_unit_tests/container/` lazy-vector cases | `ParameterTests` | as in `SmallPointerTests` | Curve ownership and the clip-binding tag, from the same source as `SmallPointerTests` |
 
 ## How the tests guard against regressions
@@ -23,6 +28,9 @@ They cover how a parameter manager owns its collections, and the AutoParam stora
   (`../firmware`), as `InstrumentTests` is: the parameter code, the instruments, clips, song, playback, action logger
   and UI. Only what's below the hardware stands in (`../firmware/unbuilt.h`). No parameter, manager or collection
   algorithm is copied into the tests, so a test can't pass against a copy that has drifted from the firmware.
+- **A test for each bug found.** Most tests past the basic value model were written for a bug found in review or
+  testing. Each was checked to fail with its fix removed, so it would catch the bug coming back. The categories
+  below say which kinds of bug each group guards against.
 - **Every allocation can fail.** The host allocator can fail a chosen allocation (`failAllocationAfter()`). Tests
   which loop over every allocation point check that an operation which runs out of memory either completes or
   changes nothing, and reports the failure.
@@ -30,6 +38,21 @@ They cover how a parameter manager owns its collections, and the AutoParam stora
   runner checks after **every** test that it left no firmware allocation behind (`../firmware/leak_checks.h`).
 - **No silent services.** Below the hardware, a question is answered as with nothing connected, and anything else
   fails the test which reaches it, naming the function (`../firmware/unbuilt.h`).
+
+### Bugs these tests were written for
+
+These are the kinds of bug found in review or testing which the tests now guard against. Each test was checked to
+fail with its fix removed.
+
+| Bug | How it showed | Tests |
+| --- | --- | --- |
+| A parameter changing while the file was written | A saved value mixing two states, a CC written twice, or a polarity paired with another cable's strength | `LayeredStringIsWrittenFromOneCopyWhileTheParameterChanges`<br>`ExpressionAutomationStartedDuringSaveIsWrittenFromOneCopy`<br>`PresetSaveRetainsSerializedValueWhileAutomationAdvances` |
+| A load losing data without saying so | A curve shortened, or baselines missing, after loading without memory | `LayeredStringReportsNodesItCouldNotHold` |
+| The JSON reader losing the fields after one it didn't know | Parameters after an unknown field, string, literal, decimal number or object value didn't load | `UnknownJsonFieldsAreSkippedWithoutLosingNextParameter`<br>`UnknownJsonValuesIgnoreBracesAndQuotesInStrings`<br>`UnknownJsonLiteralsDoNotConsumeFollowingParameters`<br>`UnknownJsonNumbersDoNotConsumeFollowingParameters`<br>`EmptyJsonParameterTableDoesNotConsumeNextValue`<br>`ANestedJsonParameterValueIsSkippedWhole`<br>`ANestedJsonNamedParameterValueIsSkippedWhole` |
+| The JSON reader reading a value of another type | A known parameter's string, boolean or null value, or a number with a fraction or exponent, left the reader inside it, losing the parameters and fields after it | `AJsonParameterValueOfAnotherTypeIsSkippedWhole`<br>`ASongsJsonBaselineOfAnotherTypeIsSkippedWhole`<br>`ALayeredJsonParameterOfAnotherTypeIsSkippedWhole` |
+| A song string or CC read wrongly | Lower-case hex loaded as another value, an unreadable CC string changed the CC, or an older song's CC wasn't sent on the first play | `LayeredStringsReadHexDigitsInEitherCase` |
+| A value past a parameter's range clamped by an edit | A hidden overshoot lost, so the value came back wrong after moving into range | `ClipEditRetainsUnclampedCurveOvershoot`<br>`UndoPreservesScalarOvershootAfterLinkedBaselineChange`<br>`RebindingSamePresetPreservesClippedOvershoot` |
+| A loaded curve keeping room it doesn't use | A curve of wide offsets kept half as much memory again as its nodes, and one read up to a limit the room of every node in the file | `LayeredStringOfWideOffsetsKeepsOnlyItsNodes`<br>`LayeredStringCutShortKeepsOnlyTheNodesItRead` |
 
 ## Test categories
 
@@ -68,6 +91,7 @@ them back into range, and ramps that stall or wrap.
 | `RebindingPreservesSaturatedClipAdjustment` | ParameterValueTests | Rebinding preserves saturated clip adjustment. |
 | `DetachingFullWidthAdjustmentRetainsBothSigns` | ParameterValueTests | Detaching full width adjustment retains both signs. |
 | `RebindingToOppositeExtremePreservesUnclampedValue` | ParameterValueTests | Rebinding to opposite extreme preserves unclamped value. |
+| `AdvancingACurrentValueMatchesFullEvaluation` | ParameterValueTests | Advancing a current value matches full evaluation. |
 
 ### Manager ownership
 
@@ -103,44 +127,206 @@ changed, and leaks under memory pressure.
 | `MIDISetupReplacesPatchedBlockAndPreservesExpression` | ParamManagerTests | MIDI setup replaces patched block and preserves expression. |
 | `EmptyAndExpressionOnlyManagersCanBeCloned` | ParamManagerTests | Empty and expression only managers can be cloned. |
 | `CloneWithoutAutomationKeepsValuesButDoesNotShareNodes` | ParamManagerTests | Clone without automation keeps values but does not share nodes. |
+| `CloneKeepsAnUnautomatedParameterSaturatedOffset` | ParamManagerTests | Clone keeps an unautomated parameter saturated offset. |
 | `ProductionSorterKeepsRecordsTogether` | ParamManagerTests | The collection source links QuickSorter. Exercise its host pointer arithmetic with records so the test also checks that sorting preserves payloads. |
 
 ### Automation curves
 
-**Intent.** Automation nodes, their interpolation, and reading and writing them, through the production
-AutoParam operations.
+**Intent.** Automation nodes are stored as offsets from the clip value, so moving the clip value or its baseline
+moves the whole curve without rewriting the nodes. These tests check the curves' evaluation and editing.
 
-**Detects.** Interpolation between nodes picking the wrong value, and nodes read or written wrongly.
+**Detects.** A clip-value or baseline change which rewrites nodes, or doesn't move the curve; deleting automation
+revealing the wrong value; interpolation across the loop boundary, an infinite timeline or reverse playback picking
+the wrong value; a deleted and recreated curve losing its clip binding; a clone sharing or losing its curve.
 
 **Guards against.** Automation that plays differently after an edit, a copy or a reload.
 
 | Test | Group | What it checks |
 | --- | --- | --- |
-| `InterpolatesNodes` | AutoParamTests | Interpolates nodes. |
+| `UnautomatedValueFollowsClipScalar` | AutoParamTests | Unautomated value follows clip scalar. |
+| `NodesStoreOffsetsFromClipScalar` | AutoParamTests | Nodes store offsets from clip scalar. |
+| `InterpolatesRelativeNodes` | AutoParamTests | Interpolates relative nodes. |
+| `ClipScalarChangeShiftsCurveWithoutRewritingNodes` | AutoParamTests | Clip scalar change shifts curve without rewriting nodes. |
+| `PresetChangeShiftsCurveWithoutRewritingNodes` | AutoParamTests | Preset change shifts curve without rewriting nodes. |
+| `RestoringScalarToPresetRetainsRelativeCurve` | AutoParamTests | Restoring scalar to preset retains relative curve. |
+| `DeleteAutomationRestoresScalarFromBeforeAutomation` | AutoParamTests | Delete automation restores scalar from before automation. |
+| `ReadingAbsoluteNodesAndRestoringScalarReconstructsOffsets` | AutoParamTests | Reading absolute nodes and restoring scalar reconstructs offsets. |
+| `InterpolatesAcrossLoopBoundary` | AutoParamTests | Interpolates across loop boundary. |
+| `InfiniteTimelineHoldsEndpointsOutsideCurve` | AutoParamTests | Infinite timeline holds endpoints outside curve. |
+| `ReversePlaybackSelectsLeftValueAtSteppedNode` | AutoParamTests | Reverse playback selects left value at stepped node. |
+| `DeletingAndRecreatingCurveRetainsClipBinding` | AutoParamTests | Deleting and recreating curve retains clip binding. |
+| `UnboundParametersKeepFullWidthValuesWithoutAllocating` | AutoParamTests | Unbound parameters keep full width values without allocating. |
+| `ClearingBindingActivatesStandaloneValueAndRebasesNodes` | AutoParamTests | Clearing binding activates standalone value and rebases nodes. |
+| `CloningPreservesUnclampedScalar` | AutoParamTests | Cloning preserves unclamped scalar. |
+
+### Undo of values and curves
+
+**Intent.** Undo swaps a parameter's curve and values with a snapshot. These tests check what the swap keeps and what
+it exchanges.
+
+**Detects.** Undo losing the clip-value binding or the live interpolation and override context; an undoable trim
+losing playback state, float interpolation or its relative offset; undo after a baseline change dropping a hidden
+overshoot; reusing a zero baseline slot disturbing routes bound to another.
+
+**Guards against.** Undo and redo that leave a parameter sounding different from before the edit, especially after
+a shared baseline has moved in between.
+
+The trim tests call the production replacement-vector preparation `AutoParam::trimToLength()` uses, then exercise the
+real vector ownership and undo and redo state exchange, without the UI's action logger or a clip-length UI.
+
+| Test | Group | What it checks |
+| --- | --- | --- |
+| `UndoAndRedoSwapCurveOwnershipWithoutLosingScalarBinding` | AutoParamTests | Undo and redo swap curve ownership without losing scalar binding. |
+| `UndoKeepsLiveInterpolationAndOverrideContext` | AutoParamTests | Undo keeps live interpolation and override context. |
+| `UndoableTrimPreservesPlaybackStateAndSupportsUndoRedo` | AutoParamTests | Undoable trim preserves playback state and supports undo redo. |
+| `UndoableTrimPreservesFloatInterpolationAndRelativeOffset` | AutoParamTests | Undoable trim preserves float interpolation and relative offset. |
+| `UndoPreservesScalarOvershootAfterLinkedBaselineChange` | AutoParamTests | Undo preserves scalar overshoot after linked baseline change. |
+| `UndoPreservesAutomatedScalarOvershootAndRelativeNodes` | AutoParamTests | Undo preserves automated scalar overshoot and relative nodes. |
+
+### Evaluation cache and render values
+
+**Intent.** A curve reuses its evaluated value until a baseline changes, and
+rendering reads an unautomated parameter's clip value directly.
+
+**Detects.** A stale value read after a baseline, clip value or binding change, or after a curve is emptied; a
+clone reusing its source's evaluation.
+
+**Guards against.** Audio playing an old value after an edit, and the CPU cost of resolving every collection again on
+each tick.
+
+| Test | Group | What it checks |
+| --- | --- | --- |
+| `CollectionReadFollowsBaseChangesWithoutCacheInvalidation` | AutoParamTests | Collection read follows base changes without cache invalidation. |
+| `RenderReadReusesCurveValueUntilABaselineChanges` | AutoParamTests | Render read reuses curve value until a baseline changes. |
+| `RenderReadOfAnEmptiedCurveFollowsTheClipValue` | AutoParamTests | Render read of an emptied curve follows the clip value. |
+| `RenderReadFollowsANewBinding` | AutoParamTests | Render read follows a new binding. |
+| `CloneDoesNotReuseTheSourceEvaluation` | AutoParamTests | Clone does not reuse the source evaluation. |
+
+### Control routing
+
+**Intent.** A control reads and edits the right layer: the clip value normally,
+the automation while recording, and a region when one is selected. These tests call the production
+control-value reader and scalar-edit operation.
+
+**Detects.** Reads which need an AutoParam, or allocate a curve or a MIDI CC, just to read a value; an edit of the
+clip value which disturbs the curve or the live interpolation state, or loses an overshoot; a patch cable behaving
+differently from a fixed parameter.
+
+**Guards against.** Knobs and menus that jump when touched, or that change something other than what they show.
+
+| Test | Group | What it checks |
+| --- | --- | --- |
+| `ScalarReadsDoNotRequireAutomationOrAllocateCurveStorage` | ParameterControlValueTests | Scalar reads do not require automation or allocate curve storage. |
+| `AutomatedControlReadsChoosePresetClipOrLiveValue` | ParameterControlValueTests | Automated control reads choose preset clip or live value. |
+| `ClipEditPreservesCurveAndLiveInterpolationState` | ParameterControlValueTests | Clip edit preserves curve and live interpolation state. |
+| `ClipEditRetainsUnclampedCurveOvershoot` | ParameterControlValueTests | Clip edit retains unclamped curve overshoot. |
+| `EditingInterfaceUpdatesTheLiveParameterWithReadOnlyInspection` | ParameterControlValueTests | Editing interface updates the live parameter with read only inspection. |
 
 ### File strings
 
-**Intent.** Reading and writing a parameter's value and nodes as file attributes.
+**Intent.** Each parameter is saved as one versioned string: the unclamped clip value, then each node's position
+and offset. These tests round-trip those strings through the production writer and reader.
 
-**Detects.** Values or nodes that don't survive being written and read back.
+**Detects.** Values that don't survive a round trip, including saturated curves, wide values and packed node
+offsets; nodes past the read limit or beyond node storage being kept; a malformed string changing the loaded value.
 
 **Guards against.** Songs that load differently from how they were saved.
 
 | Test | Group | What it checks |
 | --- | --- | --- |
-| `WritesCurrentValueAndNodes` | AutoParamTests | Writes current value and nodes. |
-| `ReadsCurrentValueAndNodes` | AutoParamTests | Reads current value and nodes. |
-| `ReadsLegacyScalar` | AutoParamTests | Reads legacy scalar. |
+| `WritesEvaluatedValueAndAbsoluteNodes` | AutoParamTests | Writes evaluated value and absolute nodes. |
+| `ReadsLegacyDecimalScalarAndRemovesExistingCurve` | AutoParamTests | Reads legacy decimal scalar and removes existing curve. |
+| `LayeredStringRoundTripsSaturatedCurveAndScalar` | AutoParamTests | Layered string round trips saturated curve and scalar. |
+| `LayeredStringUsesNarrowValuesUnlessTheyOverflow` | AutoParamTests | Layered string uses narrow values unless they overflow. |
+| `LayeredStringReservesRoomForItsNodesAtOnce` | AutoParamTests | A curve's nodes are read into room reserved for all the string still holds, as the legacy reader does, rather than growing the curve as each is read. |
+| `LayeredStringOfWideOffsetsKeepsOnlyItsNodes` | AutoParamTests | The room reserved is for the shortest encoding of a node. A curve of wide offsets, 25 characters a node, has fewer nodes than that, and gives the rest back: it would otherwise keep half as much again as its nodes use. |
+| `LayeredStringCutShortKeepsOnlyTheNodesItRead` | AutoParamTests | A curve read up to a limit gives back the room reserved for the nodes past it. |
+| `LayeredStringDropsNodesPastTheReadLimit` | AutoParamTests | Layered string drops nodes past the read limit. |
+| `LayeredStringReadsNoNodesWhenAutomationIsNotRead` | AutoParamTests | Layered string reads no nodes when automation is not read. |
+| `LayeredStringsReadHexDigitsInEitherCase` | AutoParamTests | The layered string's hex digits read in either case, as the format allows, and a character which isn't one is corrupt, leaving the parameter as it was, rather than read as some other value. |
+| `MalformedLayeredStringDoesNotChangeLoadedValue` | AutoParamTests | Malformed layered string does not change loaded value. |
+| `LayeredStringRetainsValuesBeyondEndpointDifferences` | AutoParamTests | Layered string retains values beyond endpoint differences. |
+| `PackedNodeOffsetsRoundTripAndSaturate` | AutoParamTests | Packed node offsets round trip and saturate. |
+| `LayeredStringStopsAtOffsetsBeyondNodeStorage` | AutoParamTests | Layered string stops at offsets beyond node storage. |
 
-### Access boundaries
+### File readers
 
-**Intent.** AutoParam's node vector and playback state change only through its own operations.
+**Intent.** The JSON and XML parameter readers read parameter tables and skip what they don't know without losing
+what follows.
 
-**Detects.** A live parameter edited through its data view rather than its own interface.
+**Detects.** A reader which consumes the next field after an empty table, an unknown field, a string containing braces
+or quotes, a literal or a number such as `1.5`; route IDs which aren't canonical; full-width IDs read wrongly.
+
+**Guards against.** Songs which silently lose parameters after a field another firmware version wrote.
 
 | Test | Group | What it checks |
 | --- | --- | --- |
-| `EditingInterfaceUpdatesTheLiveParameterWithReadOnlyInspection` | AutoParamTests | Editing interface updates the live parameter with read only inspection. |
+| `JsonExpressionDataLoadsAutomationAndTheFollowingField` | ParamManagerTests | JSON expression data loads automation and the following field. |
+| `EmptyJsonExpressionDataLeavesTheFollowingField` | ParamManagerTests | Empty JSON expression data leaves the following field. |
+| `JsonParameterTablesReadValuesAndLeaveFollowingSibling` | ParameterIOTests | JSON parameter tables read values and leave following sibling. |
+| `EmptyJsonParameterTableDoesNotConsumeNextValue` | ParameterIOTests | Empty JSON parameter table does not consume next value. |
+| `UnknownJsonFieldsAreSkippedWithoutLosingNextParameter` | ParameterIOTests | Unknown JSON fields are skipped without losing next parameter. |
+| `UnknownJsonValuesIgnoreBracesAndQuotesInStrings` | ParameterIOTests | Unknown JSON values ignore braces and quotes in strings. |
+| `UnknownJsonLiteralsDoNotConsumeFollowingParameters` | ParameterIOTests | Unknown JSON literals do not consume following parameters. |
+| `UnknownJsonNumbersDoNotConsumeFollowingParameters` | ParameterIOTests | An unknown field's number is skipped whole, in any form, not only as an integer. |
+| `ANestedJsonParameterValueIsSkippedWhole` | ParameterIOTests | A known parameter's value which is an object or array, as a later format might write, is skipped whole: read as a number, it would leave the reader inside it, losing the parameters and fields after it. |
+| `ANestedJsonNamedParameterValueIsSkippedWhole` | ParameterIOTests | A table keyed by name, as a song's baselines are, skips a nested value whole too, keeping the fields after it. |
+| `AJsonParameterValueOfAnotherTypeIsSkippedWhole` | ParameterIOTests | A value of another type than a table holds, e.g. a later format's string or a boolean, or one of an ID the table doesn't hold, is skipped whole, keeping the parameters and fields after it. A number with a fraction or exponent reads as its integer digits. |
+| `ASongsJsonBaselineOfAnotherTypeIsSkippedWhole` | ParameterIOTests | A song's baselines which aren't integers are skipped whole, keeping the baselines and fields after them. |
+| `ALayeredJsonParameterOfAnotherTypeIsSkippedWhole` | ParameterIOTests | A song's layered parameter which isn't a string is skipped whole, rather than read on to the next quote, into the parameters after it. |
+| `XmlParameterTablesUseTheSameReaderAndPreserveSiblings` | ParameterIOTests | XML parameter tables use the same reader and preserve siblings. |
+
+### Saving and loading
+
+**Intent.** Saving runs the audio and MIDI routines, which can change parameters while the file is written. These
+tests write songs and presets through the production writers while parameters change, and load them back.
+
+**Detects.** A string written from a parameter which changed partway through; a CC written twice, or missed, when one
+is added during the save; a route's polarity written from a different cable than its strength; a preset saving a
+route's layered value rather than the strength heard; a depth route of a missing route lost; a curve the loader can't
+hold silently shortened instead of failing the load.
+
+**Guards against.** Saved files that don't match what was playing, and loads that lose data without saying so.
+
+| Test | Group | What it checks |
+| --- | --- | --- |
+| `ExpressionAutomationStartedDuringSaveIsWrittenFromOneCopy` | ParameterSaveTests | Expression automation started during save is written from one copy. |
+| `LayeredStringIsWrittenFromOneCopyWhileTheParameterChanges` | ParameterSaveTests | Layered string is written from one copy while the parameter changes. |
+| `LayeredStringReportsNodesItCouldNotHold` | ParameterSaveTests | Layered string reports nodes it could not hold. |
+| `UnreadableJsonStringsLeaveFollowingParametersReadable` | ParameterSaveTests | Unreadable JSON strings leave following parameters readable. |
+| `UnreadableXmlStringsLeaveFollowingParametersReadable` | ParameterSaveTests | Unreadable XML strings leave following parameters readable. |
+
+### Preset save rebasing
+
+**Intent.** Saving a preset makes its values the new baseline. Other clips keep their offsets and relative curves, so
+their values move with it.
+
+**Detects.** The saved clip's values or curve changing; another clip losing a hidden overshoot; the baseline taken
+from a value automation moved during the save; a song save changing a baseline.
+
+**Guards against.** Other clips' sounds changing unexpectedly when a preset is saved.
+
+| Test | Group | What it checks |
+| --- | --- | --- |
+| `SavingPresetRebasesClipsWithoutChangingScalarOrCurve` | AutoParamTests | Saving preset rebases clips without changing scalar or curve. |
+| `PresetSaveRetainsSerializedValueWhileAutomationAdvances` | AutoParamTests | Preset save retains serialized value while automation advances. |
+| `SavingSongDoesNotCaptureOrChangePresetBaseline` | AutoParamTests | Saving song does not capture or change preset baseline. |
+| `PresetSaveSnapshotIndexesMultipleParametersAndKeepsLastWrittenValue` | AutoParamTests | Preset save snapshot indexes multiple parameters and keeps last written value. |
+
+### Converting old files
+
+**Intent.** Converting an old file's value converts an automated parameter's clip value together with its nodes.
+
+**Detects.** A conversion which moves the curve but not the clip value under it, so removing the automation later
+reveals the unconverted value.
+
+**Guards against.** Old songs changing sound when their automation is deleted.
+
+| Test | Group | What it checks |
+| --- | --- | --- |
+| `ShiftingAnAutomatedValueShiftsWhatRemovingTheAutomationLeaves` | ParamManagerTests | Converting an old song's automated value converts its clip value too, which removing the automation leaves. |
+| `ShiftingAnAutomatedVolumeShiftsWhatRemovingTheAutomationLeaves` | ParamManagerTests | Shifting an automated volume shifts what removing the automation leaves. |
+| `ConvertingAutomatedAftertouchConvertsWhatRemovingTheAutomationLeaves` | ParamManagerTests | Converting an old MIDI song's automated aftertouch to channel pressure converts its clip value too. |
 
 ### Patch cable reading
 
@@ -186,6 +372,10 @@ into its block, where the firmware's allocator would read the string's count as 
 ### What isn't covered
 
 - Firmware allocator size classes, voice stealing, and playback or UI behaviour.
+- Physical encoder input, whole UI transactions and menu commands. Changing a `ClipParamValue` directly tests that
+  value object, not its callers.
+- Whole-song loading and physical SD IO: there's no card, so the readers and writers are tested on their own.
+- Whole-song save, reset and stop routing through the UIs, which is checked in the emulator (delugemu).
 
 ## Running
 

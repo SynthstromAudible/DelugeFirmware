@@ -2423,6 +2423,18 @@ void InstrumentClip::writeDataToFile(Serializer& writer, Song* song) {
 	}
 }
 
+namespace {
+// Before 1.5, an unsynced arp rate's number meant a different rate, which a song converts as it loads.
+bool arpRateConverts(ArpeggiatorSettings const& settings) {
+	return settings.mode != ArpMode::OFF && settings.syncLevel == SYNC_LEVEL_NONE;
+}
+// Whether a synth converted its own rate as it was read (Sound::readFromFile()), by its own arp settings.
+bool synthConvertedArpRate(Output* output) {
+	return output != nullptr && output->type == OutputType::SYNTH
+	       && arpRateConverts(static_cast<SoundInstrument*>(output)->defaultArpSettings);
+}
+} // namespace
+
 Error InstrumentClip::readFromFile(Deserializer& reader, Song* song) {
 
 	Error error;
@@ -2453,6 +2465,9 @@ someError:
 	String instrumentPresetName;
 	String instrumentPresetDirPath;
 	bool dirPathHasBeenSpecified = false;
+	// Whether the clip's arp rate is converted already: taken from its synth, or from another clip, which converted
+	// theirs, or not, as they were read.
+	bool arp_rate_converted = false;
 
 	int32_t readAutomationUpToPos = kMaxSequenceLength;
 
@@ -2768,8 +2783,11 @@ createNewParamManager:
 				if (error != Error::NONE) {
 					goto someError;
 				}
+				arp_rate_converted = synthConvertedArpRate(output);
 			}
-			Sound::readParamsFromFile(reader, &paramManager, readAutomationUpToPos);
+			if (Sound::readParamsFromFile(reader, &paramManager, readAutomationUpToPos)) {
+				arp_rate_converted = false;
+			}
 		}
 
 		else if (!strcmp(tagName, "kitParams")) {
@@ -2846,6 +2864,7 @@ doReadExpressionParam:
 			ExpressionParamSet* expressionParams = (ExpressionParamSet*)summary->paramCollection;
 			if (expressionParams) {
 				expressionParams->readFromFile(reader, summary, readAutomationUpToPos);
+				continue; // It exits the tag itself.
 			}
 		}
 
@@ -2872,6 +2891,7 @@ doReadBendRange:
 		reader.exitTag();
 	}
 	reader.match('}'); // Close values object.
+
 	// Some stuff for song files before V2.0, where the Instrument would have been loaded at this point
 
 	// For song files from before V2.0, where Instruments were stored within the Clip (which was called a Track back
@@ -2909,6 +2929,7 @@ doReadBendRange:
 				bool success = song->getBackedUpParamManagerPreferablyWithClip((ModControllableAudio*)modControllable,
 				                                                               this, &paramManager);
 				if (success) {
+					arp_rate_converted = synthConvertedArpRate(output);
 					char modelStackMemory[MODEL_STACK_MAX_SIZE];
 					ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
 					    setupModelStackWithThreeMainThingsButNoNoteRow(modelStackMemory, song, modControllable, this,
@@ -2946,11 +2967,27 @@ doReadBendRange:
 						if (error != Error::NONE) {
 							goto someError;
 						}
+						// That clip noted whether its rate is converted, which its own settings don't show if it took
+						// the rate from its synth.
+						arp_rate_converted = instrumentWasLoadedByReferenceFromClip->arp_rate_converted_on_load_;
 					}
 				}
 			}
 		}
 	}
+
+	// Correct different non-synced rates of old song files
+	// In a perfect world, we'd do this for Kits, MIDI and CV too
+	// Converted as they're read, as a synth's own are (Sound::readFromFile()), before claiming the output binds them to
+	// a baseline. A rate taken from the synth, or from another clip, may be converted already.
+	if (song_firmware_version
+	        < FirmwareVersion::official({.major = 1, .minor = 5, .patch = 0, .pre_release = "pretest"})
+	    && (output != nullptr ? output->type : outputTypeWhileLoading) == OutputType::SYNTH
+	    && paramManager.containsAnyMainParamCollections() && !arp_rate_converted && arpRateConverts(arpSettings)) {
+		paramManager.getPatchedParamSet()->params[params::GLOBAL_ARP_RATE].shiftValues((1 << 30) + (1 << 28));
+		arp_rate_converted = true;
+	}
+	arp_rate_converted_on_load_ = arp_rate_converted;
 
 	// Pre V3.2.0 (and also for some of 3.2's alpha phase), bend range wasn't adjustable, wasn't written in the file,
 	// and was always 12.
@@ -4133,6 +4170,17 @@ haveNoDrum:
 		}
 	}
 
+	if (auto* owner = output->toModControllable()) {
+		owner->bindPresetValues(&paramManager);
+	}
+	if (output->type == OutputType::KIT) {
+		for (int32_t i = 0; i < noteRows.getNumElements(); ++i) {
+			auto* row = noteRows.getElement(i);
+			if ((row->drum != nullptr) && row->drum->type == DrumType::SOUND) {
+				static_cast<SoundDrum*>(row->drum)->bindPresetValues(&row->paramManager);
+			}
+		}
+	}
 	return Error::NONE;
 }
 

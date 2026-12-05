@@ -17,9 +17,19 @@
 
 #include "modulation/params/param_collection.h"
 #include "definitions_cxx.hpp"
+#include "gui/views/view.h"
+#include "hid/display/display.h"
+#include "model/action/action_logger.h"
+#include "model/clip/clip.h"
 #include "model/model_stack.h"
+#include "model/output.h"
+#include "model/song/song.h"
+#include "model/timeline_counter.h"
 #include "modulation/automation/auto_param.h"
+#include "modulation/params/param_control.h"
+#include "modulation/params/param_control_value.h"
 #include "modulation/params/param_manager.h"
+#include "playback/playback_handler.h"
 
 ParamCollection::ParamCollection(int32_t newObjectSize, ParamCollectionSummary* summary) : objectSize(newObjectSize) {
 	for (int32_t i = 0; i < kMaxNumUnsignedIntegerstoRepAllParams; i++) { // Just do both even if we're only using one.
@@ -32,6 +42,85 @@ ParamCollection::ParamCollection(int32_t newObjectSize, ParamCollectionSummary* 
 }
 
 ParamCollection::~ParamCollection() {
+}
+
+bool ParamCollection::controlsEditClipValue(ModelStackWithThreeMainThings const* modelStack) {
+	bool recording_automation = playbackHandler.isEitherClockActive() && (playbackHandler.ticksLeftInCountIn == 0)
+	                            && playbackHandler.recording != RecordingMode::OFF && modelStack->timelineCounterIsSet()
+	                            && modelStack->getTimelineCounter()->armedForRecording
+	                            && modelStack->getTimelineCounter()->isPlayingAutomationNow();
+	return !recording_automation;
+}
+
+int32_t ParamCollection::getValueForControl(ModelStackWithAutoParam const* modelStack) {
+	using namespace deluge::modulation::params;
+	auto* clip = getClipValueStorage(modelStack->paramId);
+	auto layer = controlLayer(getParamKind(), clip != nullptr, controlsEditClipValue(modelStack), false);
+	return readControlValue(layer, clip, layer == ControlLayer::LIVE ? &modelStack->autoParam->data() : nullptr);
+}
+
+PLACE_SDRAM_TEXT bool ParamCollection::controlFollowsPlayingValue(ModelStackWithAutoParam const* modelStack) {
+	using namespace deluge::modulation::params;
+	// As live input, only a parameter whose automation is playing now: not one of a clip held while another plays.
+	if (modelStack->autoParam == nullptr || !modelStack->autoParam->isAutomated()
+	    || !playbackHandler.isEitherClockActive()
+	    || (modelStack->timelineCounterIsSet() && !modelStack->getTimelineCounter()->isPlayingAutomationNow())) {
+		return false;
+	}
+	return controlLayer(getParamKind(), getClipValueStorage(modelStack->paramId) != nullptr,
+	                    controlsEditClipValue(modelStack), false)
+	       == ControlLayer::CLIP;
+}
+
+PLACE_SDRAM_TEXT int32_t ParamCollection::getValueForFollow(ModelStackWithAutoParam const* modelStack) {
+	return controlFollowsPlayingValue(modelStack) ? modelStack->autoParam->getCurrentValue()
+	                                              : getValueForControl(modelStack);
+}
+
+PLACE_SDRAM_TEXT void ParamCollection::setValueFromFollow(int32_t value, ModelStackWithAutoParam const* modelStack) {
+	using namespace deluge::modulation::params;
+	// Absolute automation, e.g. the song's tempo, takes the value as live input does.
+	if (controlFollowsPlayingValue(modelStack) && !hasAbsoluteAutomation(getParamKind(), modelStack->paramId)) {
+		// The clip value under the curve which plays the value sent. Solved from the curve's whole offset, not by how
+		// far the clamped value playing moved, so a curve pushed past the range doesn't lose what lies past it, and
+		// sending the same value again changes nothing.
+		int64_t target = int64_t{value} - modelStack->autoParam->getAutomationOffset();
+		value = ClipParamValue::resolve(target);
+	}
+	setValueFromControl(value, modelStack);
+}
+
+PLACE_SDRAM_TEXT void ParamCollection::setValueFromControl(int32_t value, ModelStackWithAutoParam const* modelStack,
+                                                           int32_t pos, int32_t length,
+                                                           bool mayDeleteNodesInLinearRun) {
+	using namespace deluge::modulation::params;
+	auto* clip = getClipValueStorage(modelStack->paramId);
+	auto layer = controlLayer(getParamKind(), clip != nullptr, controlsEditClipValue(modelStack), false,
+	                          length != 0 && modelStack->timelineCounterIsSet());
+	// An edit of absolute automation overrides or records it, like live input, rather than moving it with the scalar.
+	bool absolute = hasAbsoluteAutomation(getParamKind(), modelStack->paramId);
+	// Avoid even resolving AutoParam for a scalar edit which changes nothing.
+	if (layer == ControlLayer::CLIP && !absolute && clip != nullptr && value == clip->getValue()) {
+		return;
+	}
+	auto* param_stack = getAutoParamFromId(modelStack->addAutoParam(nullptr), true);
+	if (param_stack->autoParam == nullptr) {
+		display->displayError(Error::INSUFFICIENT_RAM);
+		return;
+	}
+	if (layer == ControlLayer::REGION) {
+		param_stack->autoParam->setValueForRegion(pos, length, value, param_stack);
+		return;
+	}
+	if (layer == ControlLayer::LIVE || !param_stack->autoParam->isAutomated() || absolute) {
+		param_stack->autoParam->setValueForLiveInput(value, param_stack, -1, mayDeleteNodesInLinearRun);
+		return;
+	}
+	actionLogger.recordUnautomatedParamChange(param_stack);
+	int32_t old_value =
+	    setClipValueFromControl(*getClipValueStorage(modelStack->paramId), param_stack->autoParam->data(), value);
+	view.notifyParamAutomationOccurred(param_stack->paramManager);
+	notifyParamModifiedInSomeWay(param_stack, old_value, false, true, true);
 }
 
 void ParamCollection::notifyParamModifiedInSomeWay(ModelStackWithAutoParam const* modelStack, int32_t oldValue,

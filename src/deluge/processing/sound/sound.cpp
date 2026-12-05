@@ -1614,11 +1614,9 @@ void Sound::noteOn(ModelStackWithThreeMainThings* modelStack, ArpeggiatorBase* a
 		return;
 	}
 
-	UnpatchedParamSet* unpatchedParams = paramManager->getUnpatchedParamSet();
-
 	ArpeggiatorSettings* arpSettings = getArpSettings();
 	if (arpSettings != nullptr) {
-		arpSettings->updateParamsFromUnpatchedParamSet(unpatchedParams);
+		arpSettings->updateParamsFromParamManager(paramManager);
 	}
 
 	getArpBackInTimeAfterSkippingRendering(arpSettings); // Have to do this before telling the arp to noteOn()
@@ -2360,9 +2358,9 @@ void Sound::getThingWithMostReverb(Sound** soundWithMostReverb, ParamManager** p
 	    && patchedParams->params[params::GLOBAL_REVERB_AMOUNT].containsSomething(-2147483648)) {
 
 		// We deliberately don't use the LPF'ed param here
-		int32_t reverbHere = patchedParams->getValue(params::GLOBAL_REVERB_AMOUNT);
-		if (*highestReverbAmountFound < reverbHere) {
-			*highestReverbAmountFound = reverbHere;
+		int32_t reverb_here = paramManager->getPatchedValueForRender(params::GLOBAL_REVERB_AMOUNT);
+		if (*highestReverbAmountFound < reverb_here) {
+			*highestReverbAmountFound = reverb_here;
 			*soundWithMostReverb = this;
 			*paramManagerWithMostReverb = paramManager;
 			*globalEffectableWithMostReverb = nullptr;
@@ -2431,7 +2429,7 @@ void Sound::doParamLPF(int32_t numSamples, ModelStackWithSoundFlags* modelStack)
 
 	int32_t oldValue = paramLPF.currentValue;
 
-	int32_t diff = (modelStack->paramManager->getPatchedParamSet()->getValue(paramLPF.p) >> 8) - (oldValue >> 8);
+	int32_t diff = (modelStack->paramManager->getPatchedValueForRender(paramLPF.p) >> 8) - (oldValue >> 8);
 
 	if (diff == 0) {
 		stopParamLPF(modelStack);
@@ -2454,7 +2452,7 @@ void Sound::stopParamLPF(ModelStackWithSoundFlags* modelStack) {
 		                            // for the current value
 		if (modelStack) {
 			patchedParamPresetValueChanged(p, modelStack, paramLPF.currentValue,
-			                               modelStack->paramManager->getPatchedParamSet()->getValue(p));
+			                               modelStack->paramManager->getPatchedValueForRender(p));
 		}
 	}
 }
@@ -2542,7 +2540,7 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 
 		int32_t old = globalSourceValues[patchSourceSidechainUnderlying];
 		globalSourceValues[patchSourceSidechainUnderlying] = sidechain.render(
-		    output.size(), paramManager->getUnpatchedParamSet()->getValue(params::UNPATCHED_SIDECHAIN_SHAPE));
+		    output.size(), paramManager->getUnpatchedValueForRender(params::UNPATCHED_SIDECHAIN_SHAPE));
 		uint32_t anyChange = (old != globalSourceValues[patchSourceSidechainUnderlying]);
 		sourcesChanged |= anyChange << patchSourceSidechainUnderlying;
 	}
@@ -2562,20 +2560,20 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 
 	// Arpeggiator
 
-	UnpatchedParamSet* unpatchedParams = paramManager->getUnpatchedParamSet();
-
 	ArpeggiatorSettings* arpSettings = getArpSettings();
 	ArpReturnInstruction instruction;
 
 	if (arpSettings != nullptr && arpSettings->mode != ArpMode::OFF) {
 		// Only the arp reads these here. With it off, noteOn() refreshes them before it uses them, so don't touch
 		// them (cold memory) every render
-		arpSettings->updateParamsFromUnpatchedParamSet(unpatchedParams);
-		uint32_t gateThreshold = (uint32_t)unpatchedParams->getValue(params::UNPATCHED_ARP_GATE) + 2147483648;
+		arpSettings->updateParamsFromParamManager(paramManager);
+		uint32_t gate_threshold =
+		    static_cast<uint32_t>(paramManager->getUnpatchedValueForRender(params::UNPATCHED_ARP_GATE)) + 2147483648;
 		uint32_t phaseIncrement =
 		    arpSettings->getPhaseIncrement(paramFinalValues[params::GLOBAL_ARP_RATE - params::FIRST_GLOBAL]);
 
-		getArp()->render(arpSettings, &instruction, output.size(), gateThreshold, phaseIncrement);
+		getArp()->render(arpSettings, &instruction, static_cast<int32_t>(output.size()), gate_threshold,
+		                 phaseIncrement);
 	}
 	bool atLeastOneOff = false;
 	for (int32_t n = 0; n < ARP_MAX_INSTRUCTION_NOTES; n++) {
@@ -2682,7 +2680,7 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 		std::erase_if(voices_, [](const ActiveVoice& voice) { return voice->shouldBeDeleted(); });
 
 		// We know that nothing's patched to pan, so can read it in this very basic way.
-		int32_t pan = paramManager->getPatchedParamSet()->getValue(params::LOCAL_PAN) >> 1;
+		int32_t pan = paramManager->getPatchedValueForRender(params::LOCAL_PAN) >> 1;
 		int32_t amplitudeL, amplitudeR;
 		bool doPanning = AudioEngine::renderInStereo && shouldDoPanning(pan, &amplitudeL, &amplitudeR);
 
@@ -2741,9 +2739,9 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 
 	processReverbSendAndVolume(sound_stereo, reverbBuffer, postFXVolume, postReverbVolume, reverbSendAmount, 0, true);
 
-	q31_t compThreshold = paramManager->getUnpatchedParamSet()->getValue(params::UNPATCHED_COMPRESSOR_THRESHOLD);
-	compressor.setThreshold(compThreshold);
-	if (compThreshold > 0) {
+	q31_t comp_threshold = paramManager->getUnpatchedValueForRender(params::UNPATCHED_COMPRESSOR_THRESHOLD);
+	compressor.setThreshold(comp_threshold);
+	if (comp_threshold > 0) {
 		compressor.renderVolNeutral(sound_stereo, postFXVolume);
 	}
 	else {
@@ -3207,11 +3205,12 @@ void Sound::applyTemplate(deluge::SoundTemplate soundTemplate, ModelStackWithThr
 		envelopeConfig[1] = {.mode = mode, .follow = env2Follow};
 	};
 
-	// Through the model stack, so it records into automation like turning the knob would
+	// Through the parameter's control, so it edits the same layer as turning the knob would: the clip value, or
+	// automation while recording
 	auto setRawParam = [&](int32_t p, int32_t value) {
 		ModelStackWithAutoParam* modelStackWithParam = modelStack->getPatchedAutoParamFromId(p);
 		if (modelStackWithParam->autoParam != nullptr) {
-			modelStackWithParam->autoParam->setValueForLiveInput(value, modelStackWithParam);
+			modelStackWithParam->paramCollection->setValueFromControl(value, modelStackWithParam);
 		}
 	};
 	auto setParam = [&](int32_t p, int32_t userValue) { setRawParam(p, getParamFromUserValue(p, userValue)); };
@@ -3236,8 +3235,8 @@ void Sound::applyTemplate(deluge::SoundTemplate soundTemplate, ModelStackWithThr
 		ModelStackWithAutoParam* modelStackWithParam =
 		    patchCableSet->getAutoParamFromId(cablesModelStack()->addParamId(cable.data), true);
 		if (modelStackWithParam->autoParam != nullptr) {
-			modelStackWithParam->autoParam->setValueForLiveInput(getParamFromUserValue(params::PATCH_CABLE, userAmount),
-			                                                     modelStackWithParam);
+			patchCableSet->setValueFromControl(getParamFromUserValue(params::PATCH_CABLE, userAmount),
+			                                   modelStackWithParam);
 		}
 	};
 	auto addExpressionCables = [&] {
@@ -3575,17 +3574,20 @@ bool Sound::hasFilters() {
 	return (lpfMode != FilterMode::OFF || hpfMode != FilterMode::OFF);
 }
 
-void Sound::readParamsFromFile(Deserializer& reader, ParamManagerForTimeline* paramManager,
+bool Sound::readParamsFromFile(Deserializer& reader, ParamManagerForTimeline* paramManager,
                                int32_t readAutomationUpToPos) {
 	char const* tagName;
+	bool read_arp_rate = false;
 	reader.match('{');
 	while (*(tagName = reader.readNextTagOrAttributeName())) {
+		read_arp_rate = read_arp_rate || strcmp(tagName, "arpeggiatorRate") == 0;
 		if (readParamTagFromFile(reader, tagName, paramManager, readAutomationUpToPos)) {}
 		else {
 			reader.exitTag(tagName);
 		}
 	}
 	reader.match('}');
+	return read_arp_rate;
 }
 
 // paramManager only required for old old song files, or for presets (because you'd be wanting to extract the
@@ -3624,6 +3626,17 @@ Error Sound::readFromFile(Deserializer& reader, ModelStackWithModControllable* m
 	if (paramManager.containsAnyMainParamCollections()) {
 		if (song_firmware_version < FirmwareVersion::official({1, 2, 0})) {
 			compensateVolumeForResonance(modelStack->addParamManager(&paramManager));
+		}
+
+		// Before 1.5, an unsynced arp rate's number meant a different rate, which a song converts as it loads. A
+		// synth's clips convert theirs as they're read (InstrumentClip::readFromFile()). Convert the synth's own here,
+		// as it's read, like the conversions above, before backing it up takes it as the baseline of its clips' values.
+		// A clip taking these, without a rate of its own, converts them only if its own arp needs it and this didn't.
+		if (song_firmware_version
+		        < FirmwareVersion::official({.major = 1, .minor = 5, .patch = 0, .pre_release = "pretest"})
+		    && !isDrum() && modelStack->song == preLoadedSong && !preLoadedSongIsComplete && arpSettings != nullptr
+		    && arpSettings->mode != ArpMode::OFF && arpSettings->syncLevel == SYNC_LEVEL_NONE) {
+			paramManager.getPatchedParamSet()->params[params::GLOBAL_ARP_RATE].shiftValues((1 << 30) + (1 << 28));
 		}
 
 		possiblySetupDefaultExpressionPatching(&paramManager);
@@ -3669,8 +3682,9 @@ void Sound::compensateVolumeForResonance(ModelStackWithThreeMainThings* modelSta
 
 		PatchedParamSet* patchedParams = modelStack->paramManager->getPatchedParamSet();
 
-		int32_t compensation = interpolateTableSigned(patchedParams->getValue(params::LOCAL_LPF_RESONANCE) + 2147483648,
-		                                              32, oldResonanceCompensation, 3);
+		int32_t compensation = interpolateTableSigned(
+		    modelStack->paramManager->getPatchedValueForRender(params::LOCAL_LPF_RESONANCE) + 2147483648, 32,
+		    oldResonanceCompensation, 3);
 		float compensationDB = (float)compensation / (1024 << 16);
 
 		if (compensationDB > 0.1) {
@@ -3690,10 +3704,10 @@ void Sound::compensateVolumeForResonance(ModelStackWithThreeMainThings* modelSta
 		// If no LPF on, and resonance is at 50%, set it to 0%
 		if (!patchCableSet->doesParamHaveSomethingPatchedToIt(params::LOCAL_LPF_FREQ)
 		    && !patchedParams->params[params::LOCAL_LPF_FREQ].isAutomated()
-		    && patchedParams->params[params::LOCAL_LPF_FREQ].getCurrentValue() >= 2147483602
+		    && modelStack->paramManager->getPatchedValueForRender(params::LOCAL_LPF_FREQ) >= 2147483602
 		    && !patchedParams->params[params::LOCAL_LPF_RESONANCE].isAutomated()
-		    && patchedParams->params[params::LOCAL_LPF_RESONANCE].getCurrentValue() <= 0
-		    && patchedParams->params[params::LOCAL_LPF_RESONANCE].getCurrentValue() >= -23) {
+		    && modelStack->paramManager->getPatchedValueForRender(params::LOCAL_LPF_RESONANCE) <= 0
+		    && modelStack->paramManager->getPatchedValueForRender(params::LOCAL_LPF_RESONANCE) >= -23) {
 			patchedParams->params[params::LOCAL_LPF_RESONANCE].setCurrentValueBasicForSetup(-2147483648);
 		}
 	}
@@ -4428,6 +4442,13 @@ bool Sound::readParamTagFromFile(Deserializer& reader, char const* tagName, Para
 }
 
 void Sound::writeParamsToFile(Serializer& writer, ParamManager* paramManager, bool writeAutomation) {
+	// A song holds the parameters in the tags ModControllableAudio::writeParamTagsToFile() writes.
+	if (writeAutomation) {
+		writer.writeOpeningTagEnd();
+		paramManager->getPatchCableSet()->writePatchCablesToFile(writer, true);
+		ModControllableAudio::writeParamTagsToFile(writer, paramManager, true);
+		return;
+	}
 
 	PatchedParamSet* patchedParams = paramManager->getPatchedParamSet();
 	UnpatchedParamSet* unpatchedParams = paramManager->getUnpatchedParamSet();
@@ -4687,7 +4708,7 @@ void Sound::writeToFile(Serializer& writer, bool savingSong, ParamManager* param
 	writer.writeAttribute("noteForDrum", outputMidiNoteForDrum);
 	writer.closeTag();
 
-	ModControllableAudio::writeTagsToFile(writer);
+	ModControllableAudio::writeTagsToFile(writer, savingSong);
 }
 
 int16_t Sound::getMaxOscTranspose(InstrumentClip* clip) {
@@ -4765,10 +4786,9 @@ bool Sound::envelopeHasSustainCurrently(int32_t e, ParamManagerForTimeline* para
 		break;
 	}
 
-	PatchedParamSet* patchedParams = paramManager->getPatchedParamSet();
 	auto value = [&](int32_t p) {
 		std::optional<int32_t> locked = locks != nullptr ? locks->get(p) : std::nullopt;
-		return locked.value_or(patchedParams->getValue(p));
+		return locked.value_or(paramManager->getPatchedValueForRender(p));
 	};
 
 	// These params are fetched "pre-LPF"
@@ -4800,8 +4820,9 @@ bool Sound::envelopeHasSustainEver(int32_t e, ParamManagerForTimeline* paramMana
 	                    : patchedParams->params[params::LOCAL_ENV_0_SUSTAIN + e].containsSomething(-2147483648))
 	       || (!decayLock && patchedParams->params[params::LOCAL_ENV_0_DECAY + e].isAutomated())
 	       || (!releaseLock && patchedParams->params[params::LOCAL_ENV_0_RELEASE + e].isAutomated())
-	       || (decayLock ? *decayLock : patchedParams->getValue(params::LOCAL_ENV_0_DECAY + e))
-	              > (releaseLock ? *releaseLock : patchedParams->getValue(params::LOCAL_ENV_0_RELEASE + e));
+	       || (decayLock ? *decayLock : paramManager->getPatchedValueForRender(params::LOCAL_ENV_0_DECAY + e))
+	              > (releaseLock ? *releaseLock
+	                             : paramManager->getPatchedValueForRender(params::LOCAL_ENV_0_RELEASE + e));
 }
 
 void Sound::modButtonAction(uint8_t whichModButton, bool on, ParamManagerForTimeline* paramManager) {
