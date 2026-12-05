@@ -38,6 +38,7 @@
 #include <cstdint>
 #include <new>
 #include <span>
+#include <tuple>
 #include <utility>
 
 /// @file
@@ -111,6 +112,7 @@ struct WfmStage {
 		WfmTopology topology{};                                       ///< The grid compiled.
 		std::array<WfmShape, kWfmOps> shape{};                        ///< Each operator's wave.
 		std::array<const dsp::fp::wavetable::View*, kWfmOps> table{}; ///< Each WAVETABLE operator's table.
+		std::array<bool, kWfmOps> fixed{};                            ///< Each operator pitched in Hz (the row's).
 		dsp::fp::warp::Rate rate = dsp::fp::warp::Rate::X1;           ///< 2× when any cell is on, unless dire.
 		bool operator==(const Shared&) const = default;
 	};
@@ -503,10 +505,53 @@ private:
 		on[k] = sound.ops[k].on;
 		shared.shape[k] = sound.ops[k].shape;
 		shared.table[k] = sound.ops[k].shape == WfmShape::WAVETABLE ? sound.ops[k].table : nullptr;
+		shared.fixed[k] = sound.ops[k].fixed;
 	}
 	shared.topology = compile_topology(on, sound.phase_cells, sound.position_cells, schedule);
 	shared.rate = shared.topology.any_cell && !sound.dire ? dsp::fp::warp::Rate::X2 : dsp::fp::warp::Rate::X1;
 	return shared;
+}
+
+/// @brief The Wavetable FM voice: the operators, an SVF, an envelope amplifier.
+using WfmVoiceChain = std::tuple<WfmStage, SvfStage, AmpStage>;
+
+/// @brief One bank's fixed part of a Wavetable FM voice (the SVF, the amplifier, the decimator), cycles per sample on
+/// the A9 at n = 128. Provisional: 0 until the pool's cases measure it (the probe timed the stage alone).
+inline constexpr CostTable kWfmBaseCosts{.mono = 0.f, .poly2 = 0.f, .poly4 = 0.f};
+/// @brief One operator at 1× holding its frame (no position cell), per bank: the probe's `additive` recipe (six such
+/// operators) over six, 2026-12-04 (docs/dev/a9_dsp_performance.md, "The probe: schedule and chunk").
+inline constexpr CostTable kWfmHeldOpCosts{.mono = 194.49f, .poly2 = 257.93f, .poly4 = 329.67f};
+/// @brief One operator at 2× holding its frame, per bank: the probe's `stack` recipe (six operators, five receiving)
+/// over six.
+inline constexpr CostTable kWfmOpCosts{.mono = 399.39f, .poly2 = 507.92f, .poly4 = 618.53f};
+/// @brief One operator at 2× reading a moving frame (a position cell reaches it), per bank: the probe's `posmod`
+/// recipe less its four held operators (kWfmOpCosts), over two.
+inline constexpr CostTable kWfmMovingOpCosts{.mono = 546.67f, .poly2 = 1272.51f, .poly4 = 1570.62f};
+
+/// @brief The bank costs a pool for @p sound books: the base, and each operator that runs by its class at the rate
+/// (a moving one at 1× under dire at half its 2× cost).
+[[nodiscard]] inline CostTable wfm_costs_for(const WfmSound& sound) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+	const WfmStage::Shared shared = wfm_shared_for(sound);
+	const bool x2 = shared.rate == dsp::fp::warp::Rate::X2;
+	CostTable c = kWfmBaseCosts;
+	const auto add = [&](const CostTable& t, dsp::f32 share) {
+		c = {.mono = c.mono + (t.mono * share),
+		     .poly2 = c.poly2 + (t.poly2 * share),
+		     .poly4 = c.poly4 + (t.poly4 * share)};
+	};
+	for (std::size_t k = 0; k < kWfmOps; ++k) {
+		if (!shared.topology.active[k]) {
+			continue;
+		}
+		if (shared.topology.moving[k]) {
+			add(kWfmMovingOpCosts, x2 ? 1.f : 0.5f);
+		}
+		else {
+			add(x2 ? kWfmOpCosts : kWfmHeldOpCosts, 1.f);
+		}
+	}
+	return c;
 }
 
 } // namespace deluge::synth::fp
