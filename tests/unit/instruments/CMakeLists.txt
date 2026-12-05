@@ -1,0 +1,12 @@
+# The firmware's instruments: synths, kits with their drums, audio outputs, their clips, the song, and the MIDI input
+# which reaches them, built on the firmware above its hardware (../firmware). The classes are the firmware's, so what's
+# tested includes how each passes MIDI input on.
+add_executable(InstrumentTests
+  RunAllTests.cpp
+  instrument_input_tests.cpp)
+target_compile_options(InstrumentTests PRIVATE -ffunction-sections -fdata-sections)
+target_link_libraries(InstrumentTests PRIVATE FirmwareHost)
+target_link_options(InstrumentTests PRIVATE -Wl,--gc-sections)
+set_target_properties(InstrumentTests PROPERTIES CXX_STANDARD 23 CXX_STANDARD_REQUIRED ON)
+add_test(NAME InstrumentTests COMMAND InstrumentTests)
+set_tests_properties(InstrumentTests PROPERTIES LABELS "instruments" TIMEOUT 60)

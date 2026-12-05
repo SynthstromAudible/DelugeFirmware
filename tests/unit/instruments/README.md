@@ -1,0 +1,30 @@
+# Instrument tests
+
+`InstrumentTests` runs MIDI input through the firmware's own instruments: a synth (`SoundInstrument`), a kit with
+a sound drum (`Kit`, `SoundDrum`), and an audio output (`AudioOutput`), each with its real clip, in a real `Song`.
+A test's CC or pitch bend enters where the MIDI engine hands it to the firmware, at
+`PlaybackHandler::midiCCReceived()` or `pitchBendReceived()`, and everything from there to the parameter is the
+firmware's code.
+
+They cover how each instrument passes a message on, and MIDI Follow's way to a parameter through
+`Output::getModelStackWithParam()`.
+
+| Test | Shows |
+| --- | --- |
+| `ASynthPassesALearnedCCToItsSound` | A synth's learned knob is turned through `SoundInstrument` |
+| `AKitPassesALearnedCCToItsOwnKnobsAndItsDrums` | A kit offers a CC to its own knobs and to each row's drum |
+| `AnAudioOutputPassesALearnedCCToItsKnobs` | An audio output's learned knob is turned |
+| `EveryInstrumentPassesLearnedPitchBendOn` | Learned pitch bend reaches a synth, a kit and an audio output |
+| `MidiFollowTurnsTheCurrentClipsParameter` | MIDI Follow reaches a synth, a kit's drum, a kit with affect-entire, and an audio output |
+| `EachMidiFollowTrackChannelTurnsOneOutput` | Each Track channel turns one output, no two the same |
+
+## How it's built
+
+On the firmware above its hardware: see `../firmware/README.md`.
+
+## What isn't covered
+
+- No audio is rendered and no note is played. The tests send CCs and pitch bend only.
+- MIDI and CV instruments, and MPE. A member channel's CC to an instrument goes through the same check as the mod
+  wheel's test covers, but no test sends one.
+- The MIDI engine before it hands a message over: running status, the cables' own handling, MIDI thru.
