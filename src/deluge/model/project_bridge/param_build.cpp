@@ -37,6 +37,7 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
+#include "processing/sound/sound_instrument.h"
 #include "project/song.h"
 
 namespace deluge::bridge {
@@ -178,6 +179,13 @@ bool build_from_model(project::Song& project, const ParamOwner& owner, const Par
 			into.destructAndForgetMainParamCollections();
 			return false;
 		}
+	}
+	// A sound's cables play once their routing is compiled, as a manager carried over kept it compiled
+	if (shape_of(owner) == Shape::SOUND) {
+		Sound* sound = std::holds_alternative<Drum*>(owner)
+		                   ? static_cast<Sound*>(static_cast<SoundDrum*>(std::get<Drum*>(owner)))
+		                   : static_cast<Sound*>(static_cast<SoundInstrument*>(std::get<Output*>(owner)));
+		into.getPatchCableSet()->setupPatching(*sound, into);
 	}
 	return true;
 }
