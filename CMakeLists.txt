@@ -200,6 +200,10 @@ add_compile_options(
     # ASM stuff
     $<$<COMPILE_LANGUAGE:ASM>:-x>
     $<$<COMPILE_LANGUAGE:ASM>:assembler-with-cpp>
+
+    # GCC's NEON builtin types, for CLion's code engine (empty to the compiler: see the header)
+    $<$<COMPILE_LANGUAGE:C,CXX>:-include>
+    $<$<COMPILE_LANGUAGE:C,CXX>:${CMAKE_SOURCE_DIR}/src/clion_neon_builtins.h>
 )
 
 # Add libraries

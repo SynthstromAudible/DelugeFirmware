@@ -93,6 +93,16 @@ export const shortcutControlGroups: ShortcutControlGroup[] = [
       { id: Control.NAME, title: "Name Grid Pad" },
       { id: Control.OSC_TYPE, title: "Oscillator Type Grid Pads" },
       { id: Control.VOICE_POLYPHONY, title: "Voice Polyphony Grid Pad" },
+      { id: Control.PLAY_DIRECTION, title: "Play Direction Grid Pad" },
+      { id: Control.WAVEFORM, title: "Waveform Grid Pads" },
+      {
+        id: Control.AUTOMATION_INTERPOLATION,
+        title: "Automation Interpolation Grid Pad",
+      },
+      {
+        id: Control.AUTOMATION_PAD_SELECTION,
+        title: "Automation Pad Selection Grid Pad",
+      },
     ],
   },
 ]

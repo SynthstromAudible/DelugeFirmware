@@ -1,0 +1,162 @@
+---
+title: Complex Synth Mode
+---
+
+import { Badge } from "@astrojs/starlight/components"
+
+<Badge text="c1.4 Feature" variant="tip" />
+
+`COMPLEX` (`COMP` on 7SEG) is a fourth synth mode. Each oscillator is a west coast style "Complex oscillator" with a
+carrier and a modulator wave.
+
+## Description
+
+Each voice is two pairs:
+
+- `OSCILLATOR 1` with `MODULATOR 1`
+- `OSCILLATOR 2` with `MODULATOR 2`
+
+Each oscillator has a `TYPE`, currently `SINE`, `SQUARE` or `SAW`, and up to three controls that change the shape of its wave:
+`TIMBRE`, `COLOUR` and `SHAPE`. Controls that aren't used for a particular wave are hidden.
+
+Each modulator also has a `TYPE`, currently `OFF`, `FM`, `SYNC` or `RINGMOD`, and three controls: `RATIO`, level, and
+`SHAPE`. What they do depends on the type.
+
+### Where to find it
+
+- Choose the mode in the sound's `MASTER` menu, `SYNTH MODE > COMPLEX`, or with the `SYNTH MODE` shortcut pad.
+- The oscillator and modulator menus are the same menus the other modes use, renamed in this mode:
+
+| Menu                             | In this mode                                   | Range                    | Shortcut name        |
+| -------------------------------- | ---------------------------------------------- | ------------------------ | -------------------- |
+| `OSCILLATOR 1 / 2 > TYPE`        | `SINE`, `SQUARE` or `SAW`                      |                          |                      |
+| `OSCILLATOR 1 / 2 > TIMBRE`      | the oscillator's timbre (`PULSE WIDTH` before) | -25 to +25               | `OSC1 PULSE WIDTH`   |
+| `OSCILLATOR 1 / 2 > COLOUR`      | the oscillator's colour (`WAVE INDEX` before)  | -25 to +25, sine 0 to 50 | `OSC1 WAVE POSITION` |
+| `OSCILLATOR 1 / 2 > SHAPE`       | the oscillator's shape (`FEEDBACK` before)     | 0 to 50                  | `OSC1 FEEDBACK`      |
+| `MODULATOR 1 / 2 > TYPE`         | `OFF`, `FM`, `SYNC` or `RINGMOD`               |                          |                      |
+| `MODULATOR 1 / 2 > RATIO`        | the modulator's ratio (`TRANSPOSE` before)     | 0.01 to 32.00            | `FM MOD1 PITCH`      |
+| `MODULATOR 1 / 2 > SHAPE`        | the modulator's shape (`FEEDBACK` before)      | 0 to 50                  | `FM MOD1 FEEDBACK`   |
+| `OSC MIXER > MOD1 / MOD2 COLOUR` | the modulator's level (`FM MOD LEVEL` before)  | 0 to 50                  | `FM MOD1 LEVEL`      |
+
+(The patch cable destinations keep their names from the other modes for now)
+
+- `TIMBRE` and `COLOUR` are bipolar for saw/square. 0 is the plain wave and the two sides do different things.
+- `RATIO` is the modulator's pitch as a multiple of its oscillator's: 1.00 is the same pitch, 2.00 an octave up, 1.50 a
+  fifth up. Turning it steps by 0.50: use :key[Turn Horizontal] to pick a finer or coarser digit. A patch cable to the
+  modulator's pitch (`FM MOD1 PITCH`) multiplies the ratio, so an envelope or LFO can sweep it. Patch cables to a
+  modulator's pitch or `SHAPE` only take effect while its level is above 0.
+- `RETRIGGER PHASE` works for the oscillators and the modulators as in the FM mode. With whole-number ratios it
+  decides where the modulator's cycle lines up with the oscillators which changes the sound of `FM` and `RINGMOD`.
+- `OSCILLATOR SYNC` isn't used in this mode. Use a modulator set to `SYNC` instead.
+
+## Oscillators
+
+### Saw
+
+A rising ramp that drops once a cycle.
+
+- `TIMBRE` (-25 to +25) adds a second, smaller jump that moves through the cycle, much as pulse width moves the edge of
+  a square. Sweeping it moves a series of notches through the harmonics.
+  - At 0 it's the plain saw.
+  - Above 0 the second jump is a drop. It comes in at the end of the cycle and moves earlier as `TIMBRE` rises, to a
+    tenth of the way through the cycle at +25. It grows to half the size of the main drop by about +6, then stays that
+    size.
+  - Below 0 it's a rise instead, which puts the notches between the ones the positive side makes: a different sound, not
+    a mirror image.
+- `SHAPE` (0 to 50) bends each ramp into an S: steeper in the middle and flatter at the ends, for a rounder sound with
+  less top end.
+- `COLOUR` isn't used.
+
+![A saw oscillator at TIMBRE -25, 0 and +25, with SHAPE at 0: at -25 a second, smaller rise a tenth of the way through each cycle; 0 is the plain saw; at +25 a second, smaller drop a tenth of the way through.](./assets/complex_synth/saw-timbre.svg)
+
+![A saw oscillator at SHAPE 0, 25 and 50, with TIMBRE at 0: each ramp bends into an S, steeper in the middle and flatter at the ends.](./assets/complex_synth/saw-shape.svg)
+
+### Square
+
+A pulse: high for part of each cycle, low for the rest.
+
+- `TIMBRE` (-25 to +25) is the pulse width: how much of the cycle is spent high. At 0 it's a square (half the cycle),
+  at -25 the pulse is high for 5% of the cycle, and at +25 for 95%.
+- `COLOUR` (-25 to +25) adds a smooth, nearly sinusoidal bump to the pulse, centred on its high part, or takes one
+  away. It adds no new edges.
+  - Above 0 it adds to the fundamental, for a warmer, rounder sound. At +25 the square is close to a sine with steps in
+    it.
+  - Below 0 it takes the fundamental away, for a hollow, nasal pulse. With `TIMBRE` at 0, -25 removes the fundamental
+    entirely.
+- `SHAPE` isn't used.
+
+![A square oscillator at TIMBRE -25, 0 and +25, with COLOUR at 0: the pulse is high for 5% of the cycle, for half, and for 95%. The wave stays centred on zero, so the narrow pulses reach close to +2 or -2.](./assets/complex_synth/square-timbre.svg)
+
+![A square oscillator at COLOUR -25, 0 and +25, with TIMBRE at 0: -25 has a deep wobble that cancels the fundamental, 0 is the plain square, +25 rounds the square toward a sine with steps in it.](./assets/complex_synth/square-colour.svg)
+
+### Sine
+
+A sine wave with its own feedback.
+
+- `SHAPE` (0 to 50) is the sine's self-fm feedback. It takes it from a pure sine at 0, its rise grows
+  steeper and its fall slower, until at 50 it's close to a (falling) saw.
+- `COLOUR` (0 to 50) blends the sine toward its cube: a third harmonic comes in and the wave's peaks grow narrower
+  while it flattens around the zero crossings.
+- `TIMBRE` isn't used.
+
+![A sine oscillator at COLOUR 0, 25 and 50, with SHAPE at 0: 0 is the plain sine, and the peaks narrow and the wave flattens around zero as COLOUR rises.](./assets/complex_synth/sine-colour.svg)
+
+![A sine oscillator at SHAPE 0, 25 and 50, with COLOUR at 0: the rise steepens and the fall slows until at 50 it's close to a falling saw.](./assets/complex_synth/sine-shape.svg)
+
+## Modulators
+
+### Off
+
+The oscillator plays on its own.
+
+### FM
+
+The modulator is a sine at `RATIO` times the oscillator's pitch, and it phase modulates the oscillator: it pushes the
+point the oscillator reads its wave from back and forth, which bends the wave and adds harmonics.
+
+- `COLOUR` (0 to 50, the level) sets how far the modulator pushes.
+- `RATIO` (0.01 to 32.00) is the modulator's pitch. Whole-number ratios keep the wave repeating once a cycle.
+  Others make it repeat less often (0.50 and 1.50 every two cycles), or never, for inharmonic, bell-like sounds.
+- `SHAPE` (0 to 50) is the modulator's own feedback
+
+![A saw under an FM modulator at COLOUR 0, 25 and 50, with RATIO 1.00 and SHAPE 0: 0 is the plain saw; at 25 the wave folds into a few jagged peaks a cycle; at 50 it folds over many times a cycle.](./assets/complex_synth/fm-level.svg)
+
+![A saw under an FM modulator at RATIO 0.50, 1.00 and 2.00, with COLOUR 20 and SHAPE 0: higher ratios bend the wave more times a cycle, and 0.50 repeats every two cycles.](./assets/complex_synth/fm-ratio.svg)
+
+![A saw under an FM modulator at SHAPE 0, 25 and 50, with RATIO 1.00 and COLOUR 20: as SHAPE rises the bending turns lopsided, like a saw.](./assets/complex_synth/fm-shape.svg)
+
+### Sync
+
+Hard sync: the modulator runs at the oscillator's pitch, and every time it starts a new cycle the oscillator's wave
+restarts from the beginning. The oscillator itself runs at `RATIO` times that pitch so you hear the note's pitch, and
+`RATIO` changes the tone. Sweeping the ratio (with an envelope or LFO patched to `FM MOD1 PITCH`, and the modulator's
+level above 0 so the cable takes effect) gives the classic sync sweep.
+
+- `RATIO` (0.01 to 32.00) is how much faster than the note the oscillator runs. Above 1 is the usual sync sound: the
+  wave runs through more than one cycle and is cut off part way. At 1 it's the plain oscillator. Below 1 the
+  oscillator's cycle is cut short before it finishes.
+- The level (`COLOUR`) and `SHAPE` aren't used. Unlike `FM` and `RINGMOD`, `SYNC` works with its level at 0.
+
+![A saw under a SYNC modulator at RATIO 0.50, 1.00 and 2.00: at 0.50 each cycle is cut off halfway up the ramp; at 1.00 it's the plain saw; at 2.00 the ramp runs twice a cycle and restarts with each cycle of the note.](./assets/complex_synth/sync-ratio.svg)
+
+### Ringmod
+
+Ring modulation: the modulator is a sine at `RATIO` times the oscillator's pitch, and the oscillator's output is
+multiplied by it. Each harmonic of the oscillator splits into two, one the modulator's pitch above it and one below,
+which gives metallic, clangorous tones.
+
+- `COLOUR` (0 to 50, the level) is the depth. At low levels the oscillator stays in under the new tones (amplitude
+  modulation): 0.04 of the way at 10, 0.16 of the way at 20, a quarter of the way at 25. At 50 it's a full ring
+  modulator, and the oscillator's own pitch is gone. At 0 the modulator
+  is off.
+- `RATIO` (0.01 to 32.00) is the modulator's pitch, so how far apart the new tones are.
+- `SHAPE` (0 to 50) is the modulator's own feedback, as for `FM`: the sine grows harmonics, and each one adds tones of
+  its own.
+
+![A saw under a RINGMOD modulator at COLOUR 0, 25 and 50, with RATIO 1.00 and SHAPE 0: 0 is the plain saw; at 25 the modulator bends the saw; at 50 only the ring modulated wave is left, smaller and rounder.](./assets/complex_synth/ring-level.svg)
+
+![A saw under a RINGMOD modulator at RATIO 0.50, 1.00 and 2.00, with COLOUR 25 (a quarter depth) and SHAPE 0: the saw with a ripple from a sine that runs half, one and two cycles in each of the saw's, so 0.50 repeats every two cycles.](./assets/complex_synth/ring-ratio.svg)
+
+![A saw under a RINGMOD modulator at SHAPE 0, 25 and 50, with RATIO 1.00 and COLOUR 25 (a quarter depth): the ripple on the saw changes shape a little as the modulator's sine turns toward a saw.](./assets/complex_synth/ring-shape.svg)
+
+{/* The pictures are made by tests/spec/va_waveform_svg.py from the engine itself: see that script to re-run it. */}

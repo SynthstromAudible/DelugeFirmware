@@ -279,6 +279,11 @@ export const CONTROLS = ControlData.parse({
     display: "Cutoff/Res",
     didYouMean: ["Cutoff", "Res", "Resonance"],
   },
+  AttackRelease: {
+    toAction: labelledButtonToAction(),
+    display: "Attack/Release",
+    didYouMean: ["Attack", "Release"],
+  },
   DelayTimeAmount: {
     toAction: labelledButtonToAction(),
     display: "Delay Time/Amount",
@@ -298,6 +303,11 @@ export const CONTROLS = ControlData.parse({
     toAction: labelledButtonToAction(),
     display: "Stutter/Custom 1",
     didYouMean: ["Stutter", "Custom1"],
+  },
+  Custom23: {
+    toAction: labelledButtonToAction(),
+    display: "Custom 2/3",
+    didYouMean: ["Custom2", "Custom3"],
   },
 
   // Knobs

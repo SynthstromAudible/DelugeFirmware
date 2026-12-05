@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 748 136" width="748" height="136" role="img" aria-label="A saw under a sync modulator at Ratio 0.50, 1.00 and 2.00">
+<title>A saw under a sync modulator at Ratio 0.50, 1.00 and 2.00</title>
+<style>:root{--bg:#fcfcfb;--ink:#0b0b0b;--rule:#d6d5cf;--zero:#a3a29b;--wave:#2a78d6}@media (prefers-color-scheme:dark){:root{--bg:#1a1a19;--ink:#f0efec;--rule:#3a3936;--zero:#6b6a64;--wave:#3987e5}}</style>
+<rect width="100%" height="100%" rx="8" fill="var(--bg)"/>
+<text x="12.0" y="25.0" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" fill="var(--ink)">Ratio 0.50</text>
+<rect x="12.0" y="32.0" width="236" height="92" fill="none" stroke="var(--rule)" stroke-width="1"/>
+<line x1="12.0" y1="55.0" x2="248.0" y2="55.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="12.0" y1="101.0" x2="248.0" y2="101.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="90.7" y1="32.0" x2="90.7" y2="124.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="169.3" y1="32.0" x2="169.3" y2="124.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="12.0" y1="78.0" x2="248.0" y2="78.0" stroke="var(--zero)" stroke-width="1"/>
+<polyline points="12.00,89.50 12.31,100.91 90.46,78.09 91.08,100.91 169.23,78.09 169.85,100.91 248.00,78.09" fill="none" stroke="var(--wave)" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="256.0" y="25.0" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" fill="var(--ink)">Ratio 1.00</text>
+<rect x="256.0" y="32.0" width="236" height="92" fill="none" stroke="var(--rule)" stroke-width="1"/>
+<line x1="256.0" y1="55.0" x2="492.0" y2="55.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="256.0" y1="101.0" x2="492.0" y2="101.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="334.7" y1="32.0" x2="334.7" y2="124.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="413.3" y1="32.0" x2="413.3" y2="124.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="256.0" y1="78.0" x2="492.0" y2="78.0" stroke="var(--zero)" stroke-width="1"/>
+<polyline points="256.00,78.00 256.31,100.82 334.46,55.18 335.08,100.82 413.23,55.18 413.85,100.82 492.00,55.18" fill="none" stroke="var(--wave)" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="500.0" y="25.0" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" fill="var(--ink)">Ratio 2.00</text>
+<rect x="500.0" y="32.0" width="236" height="92" fill="none" stroke="var(--rule)" stroke-width="1"/>
+<line x1="500.0" y1="55.0" x2="736.0" y2="55.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="500.0" y1="101.0" x2="736.0" y2="101.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="578.7" y1="32.0" x2="578.7" y2="124.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="657.3" y1="32.0" x2="657.3" y2="124.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="500.0" y1="78.0" x2="736.0" y2="78.0" stroke="var(--zero)" stroke-width="1"/>
+<polyline points="500.00,78.00 500.31,100.64 539.08,55.36 539.69,100.64 578.46,55.36 579.08,100.64 617.85,55.36 618.46,100.64 657.23,55.36 657.85,100.64 696.62,55.36 697.23,100.64 736.00,55.36" fill="none" stroke="var(--wave)" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>
