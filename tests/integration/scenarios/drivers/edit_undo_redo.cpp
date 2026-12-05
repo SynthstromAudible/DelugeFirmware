@@ -26,6 +26,7 @@
 #include "memory/heaps.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
+#include "model/channel/instance_copy.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
@@ -3994,6 +3995,130 @@ void kitRowGesturesTarget(Song* song) {
 /// clip dragged up one place. Each undone and redone, with the same clip object back each time. The arranger's move to
 /// the session reads its pressed pad, so its Edit is pinned by clip_edits_spec; the gestures that make or drop a track,
 /// the grid's and the delete of a clip with arrangement instances are not undoable yet.
+/// Two session instrument clips on different outputs, neither recording nor the sync-scaling clip: their view states
+/// stay apart (a kit's selected row is its kit's). Null when the song has no two.
+std::pair<InstrumentClip*, InstrumentClip*> two_view_clips(Song* song) {
+	InstrumentClip* first = nullptr;
+	for (Clip* clip : song->live.clips.session_clips) {
+		if (clip->type != ClipType::INSTRUMENT || clip->output == nullptr || clip->getCurrentlyRecordingLinearly()
+		    || clip == song->getSyncScalingClip()) {
+			continue;
+		}
+		if (first == nullptr) {
+			first = static_cast<InstrumentClip*>(clip);
+		}
+		else if (clip->output != first->output) {
+			return {first, static_cast<InstrumentClip*>(clip)};
+		}
+	}
+	return {nullptr, nullptr};
+}
+
+/// A step that reorders two clips, with their view states changed after it opened: undo and redo with navigation give
+/// each clip its own state back, wherever the clips are.
+void clipStatesTarget(Song* song) {
+	auto [a, b] = two_view_clips(song);
+	if (a == nullptr) {
+		std::fprintf(io.out, "# no-two-clips-for-states\n");
+		return;
+	}
+	std::fprintf(io.out, "# target clip-states\n");
+	actionLogger.deleteAllLogs();
+	a->yScroll = 5;
+	a->wrapEditLevel = 96;
+	b->yScroll = 9;
+	b->wrapEditLevel = 48;
+	ClipArray& session = song->live.clips.session_clips;
+	const int32_t b_at = session.getIndexForClip(b);
+	deluge::edits::Context ctx{*song, song->project};
+	deluge::edits::MoveClip move{deluge::project::ClipId{a->id()}, b_at};
+	check(deluge::edits::apply(
+	          ctx, move,
+	          deluge::edits::StepOpening{.type = ActionType::CLIP_EDIT, .addition = ActionAddition::NOT_ALLOWED})
+	          == Error::NONE,
+	      "clip states: the move applies");
+	actionLogger.updateAction(actionLogger.firstAction[BEFORE]); // the scrolls after: as the view left them
+	a->yScroll = 77;
+	b->yScroll = 88;
+	check(actionLogger.revert(BEFORE, false, true), "clip states: undone");
+	check(a->yScroll == 5 && a->wrapEditLevel == 96, "clip states: undone, the moved clip has its own state");
+	check(b->yScroll == 9 && b->wrapEditLevel == 48, "clip states: undone, the other clip has its own state");
+	check(actionLogger.revert(AFTER, false, true), "clip states: redone");
+	check(a->yScroll == 5 && b->yScroll == 9, "clip states: redone, each clip has its own state");
+	actionLogger.deleteAllLogs();
+}
+
+/// A step that changes a clip's view state and then removes it: undo with navigation brings it back with its state.
+void clipBroughtBackTarget(Song* song) {
+	auto [a, b] = two_view_clips(song);
+	if (a == nullptr) {
+		return;
+	}
+	std::fprintf(io.out, "# target clip-brought-back\n");
+	actionLogger.deleteAllLogs();
+	a->yScroll = 5;
+	a->wrapEditLevel = 96;
+	const uint32_t id = a->id();
+	Action* step = actionLogger.getNewAction(ActionType::CLIP_EDIT, ActionAddition::NOT_ALLOWED);
+	check(step != nullptr, "brought back: a step opens");
+	if (step == nullptr) {
+		return;
+	}
+	a->yScroll = 77;
+	a->wrapEditLevel = 12;
+	deluge::edits::Context ctx{*song, song->project};
+	deluge::edits::RemoveClip remove{deluge::project::ClipId{id}};
+	check(deluge::edits::apply(ctx, remove, step) == Error::NONE, "brought back: the clip is removed");
+	check(actionLogger.revert(BEFORE, false, true), "brought back: undone");
+	auto* back = static_cast<InstrumentClip*>(song->clipForId(id));
+	check(back != nullptr && back->yScroll == 5 && back->wrapEditLevel == 96,
+	      "brought back: undone, the clip has its state from before the step");
+	actionLogger.deleteAllLogs();
+}
+
+/// Whether @p clip is null or a clip @p song holds: never a clip that was freed.
+bool null_or_held(Song* song, Clip* clip) {
+	if (clip == nullptr) {
+		return true;
+	}
+	for (Clip* held : AllClips::everywhere(song)) {
+		if (held == clip) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/// A step opened in a pending overdub that is then dropped: undo with navigation leaves no freed clip current.
+void currentClipGoneTarget(Song* song) {
+	auto [a, b] = two_view_clips(song);
+	if (a == nullptr) {
+		return;
+	}
+	const int32_t at = song->live.clips.session_clips.getIndexForClip(a);
+	Clip* overdub = song->createPendingNextOverdubBelowClip(a, at, OverDubType::Normal);
+	if (overdub == nullptr || overdub == a) {
+		std::fprintf(io.out, "# current-clip-gone: no pending overdub in this song\n");
+		return;
+	}
+	std::fprintf(io.out, "# target current-clip-gone\n");
+	Clip* const before = getCurrentClip();
+	actionLogger.deleteAllLogs();
+	song->setCurrentClip(overdub);
+	Action* step = actionLogger.getNewAction(ActionType::CLIP_EDIT, ActionAddition::NOT_ALLOWED);
+	check(step != nullptr, "current clip gone: a step opens");
+	(void)deluge::channel::note_dropped_clip(*overdub);
+	deluge::channel::remove_dropped_clips(*song);
+	if (step != nullptr) {
+		(void)actionLogger.revert(BEFORE, false, true);
+	}
+	check(null_or_held(song, getCurrentClip()), "current clip gone: undone, no freed clip is current");
+	actionLogger.deleteAllLogs();
+	if (before != nullptr && null_or_held(song, before)) {
+		song->setCurrentClip(before);
+	}
+}
+
 void clipListsTarget(Song* song) {
 	ClipArray& session = song->live.clips.session_clips;
 	int32_t at = -1;
@@ -5922,6 +6047,9 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	check(deluge::modulation::laneSplits == 0, "every lane the interaction tier resolved is the render's");
 #endif
 	clipListsTarget(song);
+	clipStatesTarget(song);
+	clipBroughtBackTarget(song);
+	currentClipGoneTarget(song);
 	arrangerClipsTarget(song);
 	sessionDeleteWithInstancesTarget(song);
 	recordingStartTarget(song);

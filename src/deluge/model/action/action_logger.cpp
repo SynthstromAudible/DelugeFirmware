@@ -29,7 +29,7 @@
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
-#include "model/action/action_clip_state.h"
+#include "model/action/clip_view_state.h"
 #include "model/channel/instance_copy.h"
 #include "model/channel/recording_changes.h"
 #include "model/clip/audio_clip.h"
@@ -61,6 +61,8 @@
 #include <iterator>
 #include <new>
 #include <string.h>
+#include <utility>
+#include <vector>
 
 ActionLogger actionLogger{};
 
@@ -171,26 +173,20 @@ Action* ActionLogger::getNewAction(ActionType newActionType, ActionAddition addT
 			return nullptr;
 		}
 
-		// Store states of every Clip in existence
-		int32_t numClips = std::ssize(currentSong->live.clips.session_clips)
-		                   + std::ssize(currentSong->live.clips.arrangement_only_clips);
+		newAction = new (actionMemory) Action(newActionType);
 
-		ActionClipState* clipStates = (ActionClipState*)deluge::memory::alloc_sdram(numClips * sizeof(ActionClipState));
-
-		if (!clipStates) {
+		// Each instrument clip's view state, by id: no room for it, no step
+		try {
+			for (Clip* clip : AllClips::everywhere(currentSong)) {
+				if (const std::optional<ClipViewState> state = ClipViewState::of(*clip)) {
+					newAction->clip_states.emplace_back(deluge::project::ClipId{clip->id()}, *state);
+				}
+			}
+		} catch (deluge::exception&) {
+			newAction->~Action();
 			delugeDealloc(actionMemory);
 			return nullptr;
 		}
-
-		newAction = new (actionMemory) Action(newActionType);
-		newAction->clipStates = clipStates;
-
-		int32_t i = 0;
-		for (Clip* clip : AllClips::everywhere(currentSong)) {
-			newAction->clipStates[i++].grabFromClip(clip);
-		}
-
-		newAction->numClipStates = numClips;
 
 		// Only now put the new action into the list of undo actions - because in the above steps, we may have decided
 		// to delete it and get out (if we ran out of RAM while creating the ActionClipStates)
@@ -214,7 +210,9 @@ Action* ActionLogger::getNewAction(ActionType newActionType, ActionAddition addT
 		newAction->affectEntireSongView = currentSong->persistentView.affectEntire;
 
 		newAction->view = getRootUI();
-		newAction->currentClip = getCurrentClip();
+		if (Clip* current = getCurrentClip(); current != nullptr) {
+			newAction->current_clip = deluge::project::ClipId{current->id()};
+		}
 		enforce_budget(); // the previous step is closed now
 	}
 
@@ -224,28 +222,24 @@ Action* ActionLogger::getNewAction(ActionType newActionType, ActionAddition addT
 }
 
 void ActionLogger::updateAction(Action* newAction) {
-	// Update ActionClipStates for each Clip
-	if (newAction->numClipStates) {
-
-		// If number of Clips has changed, discard
-		if (newAction->numClipStates
-		    != std::ssize(currentSong->live.clips.session_clips)
-		           + std::ssize(currentSong->live.clips.arrangement_only_clips)) {
-			newAction->numClipStates = 0;
-			delugeDealloc(newAction->clipStates);
-			newAction->clipStates = nullptr;
-			D_PRINTLN("discarded clip states");
+	// Each kept clip's scroll after the step, by id. This runs at every recorded note: the states were taken in the
+	// walk's order, so each clip is looked for where the last one was found first
+	auto& states = newAction->clip_states;
+	std::size_t expected = 0;
+	for (Clip* clip : AllClips::everywhere(currentSong)) {
+		if (clip->type != ClipType::INSTRUMENT || states.empty()) {
+			continue;
 		}
-
-		else {
-			// NOTE: i ranges over all clips, not just instrument clips
-			int32_t i = 0;
-			for (Clip* clip : AllClips::everywhere(currentSong)) {
-				if (clip->type == ClipType::INSTRUMENT) {
-					newAction->clipStates[i].yScrollSessionView[AFTER] = ((InstrumentClip*)clip)->yScroll;
-				}
-				i++;
+		const deluge::project::ClipId id{clip->id()};
+		std::size_t at = expected < states.size() && states[expected].first == id ? expected : states.size();
+		for (std::size_t i = 0; at == states.size() && i < states.size(); i++) {
+			if (states[i].first == id) {
+				at = i;
 			}
+		}
+		if (at < states.size()) {
+			states[at].second.y_scroll[AFTER] = static_cast<InstrumentClip*>(clip)->yScroll;
+			expected = at + 1;
 		}
 	}
 
@@ -379,6 +373,12 @@ enum class Animation {
 void ActionLogger::revertAction(Action* action, bool updateVisually, bool doNavigation, TimeType time) {
 	currentSong->deletePendingOverdubs();
 
+	// The step's clip and its clips' view states, by id: those the song holds now are brought back before the revert,
+	// where undo's animations draw them; those the revert brings back, after it
+	::Clip* step_clip =
+	    action->current_clip ? currentSong->clipForId(std::to_underlying(*action->current_clip)) : nullptr;
+	std::vector<std::size_t> states_after_revert;
+
 	Animation whichAnimation = Animation::NONE;
 	uint32_t songZoomBeforeTransition = currentSong->persistentView.xZoom[NAVIGATION_CLIP];
 	uint32_t arrangerZoomBeforeTransition = currentSong->persistentView.xZoom[NAVIGATION_ARRANGEMENT];
@@ -446,7 +446,7 @@ void ActionLogger::revertAction(Action* action, bool updateVisually, bool doNavi
 			}
 
 			// Or if we've changed Clip but ended up back in the same view...
-			else if (getCurrentUI()->toClipMinder() && getCurrentClip() != action->currentClip) {
+			else if (getCurrentUI()->toClipMinder() && getCurrentClip() != step_clip) {
 				whichAnimation = Animation::CHANGE_CLIP;
 			}
 
@@ -484,41 +484,17 @@ void ActionLogger::revertAction(Action* action, bool updateVisually, bool doNavi
 		currentSong->persistentView.xZoom[NAVIGATION_ARRANGEMENT] = action->xZoomArranger[time];
 
 		// Restore states of each Clip
-		if (action->numClipStates) {
-			int32_t totalNumClips = std::ssize(currentSong->live.clips.session_clips)
-			                        + std::ssize(currentSong->live.clips.arrangement_only_clips);
-			if (action->numClipStates == totalNumClips) {
-
-				// NOTE: i ranges over all clips, not just instrument clips
-				int32_t i = 0;
-
-				for (Clip* clip : AllClips::everywhere(currentSong)) {
-					// clip->modKnobMode = action->clipStates[i].modKnobMode;
-					if (clip->type == ClipType::INSTRUMENT) {
-						InstrumentClip* instrumentClip = (InstrumentClip*)clip;
-						instrumentClip->yScroll = action->clipStates[i].yScrollSessionView[time];
-						instrumentClip->affectEntire = action->clipStates[i].affectEntire;
-						instrumentClip->wrapEditing = action->clipStates[i].wrapEditing;
-						instrumentClip->wrapEditLevel = action->clipStates[i].wrapEditLevel;
-
-						if (clip->output->type == OutputType::KIT) {
-							Kit* kit = (Kit*)clip->output;
-							Drum* currentSelectedDrum = kit->selected_drum();
-							const std::optional<uint32_t> selected = action->clipStates[i].selected_drum;
-							kit->select_drum(selected ? kit->drumWithId(*selected) : nullptr);
-							// if affect entire is disabled and we've updated drum selection
-							// need to update the mod controllable context that the gold knobs are editing
-							if (!instrumentClip->affectEntire && currentSelectedDrum != kit->selected_drum()) {
-								view.setActiveModControllableTimelineCounter(instrumentClip);
-							}
-						}
-					}
-
-					i++;
-				}
+		for (std::size_t i = 0; i < action->clip_states.size(); i++) {
+			const auto& [id, state] = action->clip_states[i];
+			::Clip* clip = currentSong->clipForId(std::to_underlying(id));
+			if (clip == nullptr) {
+				states_after_revert.push_back(i);
 			}
-			else {
-				D_PRINTLN("clip states wrong number so not restoring");
+			else if (clip->type == ClipType::INSTRUMENT) {
+				// The gold knobs edit the selected row's params unless they act on the whole clip
+				if (state.restore(*static_cast<InstrumentClip*>(clip), time)) {
+					view.setActiveModControllableTimelineCounter(clip);
+				}
 			}
 		}
 
@@ -578,17 +554,16 @@ otherOption:
 			sessionTransitionToSessionView();
 		}
 
-		else if (whichAnimation == Animation::SESSION_TO_CLIP_MINDER) {
-			sessionTransitionToViewForClip(action->currentClip);
+		else if (whichAnimation == Animation::SESSION_TO_CLIP_MINDER && step_clip != nullptr) {
+			sessionTransitionToViewForClip(step_clip);
 			goto currentClipSwitchedOver; // Skip the below - our call to transitionToViewForClip will switch it over
 			                              // for us
 		}
 
 		// Swap currentClip over. Can only do this after calling transitionToSessionView(). Previously, we did this much
 		// earlier, causing a crash. Hopefully moving it later here is ok...
-		if (action->currentClip) { // If song just loaded and we hadn't been into ClipMinder yet, this would be NULL,
-			                       // and we don't want to set currentSong->currentClip back to this
-			currentSong->setCurrentClip(action->currentClip);
+		if (step_clip != nullptr) { // none for a song not yet in a clip view, or a clip the revert brings back
+			currentSong->setCurrentClip(step_clip);
 		}
 	}
 
@@ -606,6 +581,25 @@ currentClipSwitchedOver:
 	}
 	// The walk is whole: its lanes and topology go to the render once, now, before the playback mode re-reads them
 	deluge::modulation::publishOperationNow();
+
+	// The clips the revert brought back: their view states, and the step's clip if it was one of them
+	if (doNavigation) {
+		for (const std::size_t i : states_after_revert) {
+			const auto& [id, state] = action->clip_states[i];
+			::Clip* clip = currentSong->clipForId(std::to_underlying(id));
+			if (clip != nullptr && clip->type == ClipType::INSTRUMENT) {
+				// The gold knobs edit the selected row's params unless they act on the whole clip
+				if (state.restore(*static_cast<InstrumentClip*>(clip), time)) {
+					view.setActiveModControllableTimelineCounter(clip);
+				}
+			}
+		}
+		if (step_clip == nullptr && action->current_clip) {
+			if (::Clip* clip = currentSong->clipForId(std::to_underlying(*action->current_clip))) {
+				currentSong->setCurrentClip(clip);
+			}
+		}
+	}
 
 	// Some "animations", we prefer to do after we've reverted the action
 	if (whichAnimation == Animation::ENTER_KEYBOARD_VIEW) {

@@ -238,10 +238,10 @@ Error apply_clip_length(Context& ctx, ReversibleEdit& edit, project::ClipId clip
 	const ::Action* newest = actionLogger.firstAction[BEFORE];
 	// A paste being built takes the turn: a lengthening of another clip than the paste's opens a step of its own
 	const bool pasting = newest != nullptr && newest->type == ActionType::PATTERN_PASTE;
-	const ActionAddition paste_addition =
-	    type == ActionType::CLIP_LENGTH_INCREASE && newest != nullptr && newest->currentClip != found
-	        ? ActionAddition::NOT_ALLOWED
-	        : ActionAddition::ALLOWED;
+	const ActionAddition paste_addition = type == ActionType::CLIP_LENGTH_INCREASE && newest != nullptr
+	                                              && newest->current_clip != deluge::project::ClipId{found->id()}
+	                                          ? ActionAddition::NOT_ALLOWED
+	                                          : ActionAddition::ALLOWED;
 	const StepOpening opening =
 	    pasting ? StepOpening{.type = ActionType::PATTERN_PASTE, .addition = paste_addition}
 	            : StepOpening{.type = type, .addition = ActionAddition::ALLOWED, .join_same_scope_only = true};
