@@ -6,7 +6,9 @@
 #include "gui/menu_item/source_selection/regular.h"
 #include "gui/ui/sound_editor.h"
 #include "gui/ui/ui.h"
+#include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
+#include "gui/views/view.h"
 #include "hid/button.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_engine.h"
@@ -396,6 +398,43 @@ TEST(InstrumentInputTests, EachMidiFollowTrackChannelTurnsOneOutput) {
 	CHECK_FALSE(turned_by_any[1]);
 	CHECK(turned_by_any[2]);
 	CHECK(turned_by_any[3]);
+}
+
+// A learned knob turned while a region of its clip is step-edited sets the region as a step, also while the
+// automation editor is shown with its interpolation on: that's for what the editor's grid and gold knobs write
+// (AutomationEditorLayoutModControllable::editorInterpolation()), not every region write made while it's up.
+TEST(InstrumentInputTests, ALearnedKnobsRegionWriteStepsWhileTheAutomationEditorIsShown) {
+	Instruments world;
+	world.learn(*world.synth, 33, params::LOCAL_PAN);
+	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+	ModelStackWithAutoParam* lane = world.stack(memory)
+	                                    ->addTimelineCounter(world.synth_clip)
+	                                    ->addOtherTwoThingsButNoNoteRow(world.synth, &world.synth_clip->paramManager)
+	                                    ->getPatchedAutoParamFromId(params::LOCAL_PAN);
+	AutoParam* pan = lane->autoParam;
+	// A curve with a node either side of the region.
+	CHECK(pan->setNodeAtPos(0, 0, false) >= 0);
+	CHECK(pan->setNodeAtPos(72, 0, false) >= 0);
+
+	setRootUILowLevel(&automationView);
+	automationView.interpolationBefore = true;
+	automationView.interpolationAfter = true;
+	view.activeModControllableModelStack.setTimelineCounter(world.synth_clip);
+	view.modPos = 24;
+	view.modLength = 24;
+	world.cc(33, 127);
+	int32_t in = pan->getValuePossiblyAtPos(12, lane);
+	int32_t out = pan->getValuePossiblyAtPos(30, lane);
+	int32_t region = pan->getValuePossiblyAtPos(24, lane);
+	view.modLength = 0;
+	view.modPos = 0xFFFFFFFF;
+	view.activeModControllableModelStack.setTimelineCounter(nullptr);
+	automationView.initInterpolation();
+	showNoUI();
+
+	CHECK(region > 0);
+	CHECK_EQUAL(0, in);
+	CHECK_EQUAL(region, out);
 }
 
 // The patch cable strength menu creates a route with the polarity it shows. Turned down to zero, the route is

@@ -18,7 +18,6 @@
 #include "modulation/automation/auto_param.h"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
-#include "gui/views/automation_view.h"
 #include "gui/views/view.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
@@ -1004,9 +1003,10 @@ bool AutoParam::tickTicks(int32_t numTicks, bool use_float_interpolation) {
 }
 
 void AutoParam::setValuePossiblyForRegion(int32_t value, ModelStackWithAutoParam const* modelStack, int32_t pos,
-                                          int32_t length, bool mayDeleteNodesInLinearRun) {
+                                          int32_t length, bool mayDeleteNodesInLinearRun,
+                                          RegionInterpolation interpolation) {
 	if (length && modelStack->timelineCounterIsSet()) {
-		setValueForRegion(pos, length, value, modelStack);
+		setValueForRegion(pos, length, value, modelStack, ActionType::NOTE_EDIT, interpolation);
 	}
 	else {
 		setCurrentValueInResponseToUserInput(value, modelStack, true, -1, mayDeleteNodesInLinearRun);
@@ -1106,7 +1106,8 @@ setupNode:
 }
 
 void AutoParam::setValueForRegion(uint32_t pos, uint32_t length, int32_t value,
-                                  ModelStackWithAutoParam const* modelStack, ActionType actionType) {
+                                  ModelStackWithAutoParam const* modelStack, ActionType actionType,
+                                  RegionInterpolation interpolation) {
 
 	int32_t oldValue = currentValue;
 	bool automatedBefore = isAutomated();
@@ -1151,17 +1152,8 @@ void AutoParam::setValueForRegion(uint32_t pos, uint32_t length, int32_t value,
 		nodes.testSequentiality("E441");
 #endif
 
-		// automation interpolation
-		// when this feature is enabled, interpolation is enforced on manual automation editing in the automation
-		// instrument clip view
-
-		if (getRootUI() == &automationView) {
-			firstI = homogenizeRegion(modelStack, pos, length, value, automationView.interpolationBefore,
-			                          automationView.interpolationAfter, effectiveLength, false);
-		}
-		else {
-			firstI = homogenizeRegion(modelStack, pos, length, value, false, false, effectiveLength, false);
-		}
+		firstI = homogenizeRegion(modelStack, static_cast<int32_t>(pos), static_cast<int32_t>(length), value,
+		                          interpolation.before, interpolation.after, effectiveLength, false);
 
 		if (firstI == -1) {
 			return;
