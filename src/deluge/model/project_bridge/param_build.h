@@ -42,9 +42,10 @@ namespace deluge::bridge {
                                     ParamManagerForTimeline& into);
 
 /// @brief @p manager leaves @p owner for @p clip: its lanes stay in the model at their key, and its main collections
-/// go (its expression set stays with the clip). An owner without a key yet parks it in the song's backup instead.
-/// [interaction]
-void park_params(::Song& song, const ParamOwner& owner, Clip& clip, ParamManagerForTimeline& manager);
+/// go (its expression set stays with the clip, on a store of its own). An owner without a key yet holds the set itself.
+/// An owner left with no clip and no clipless set gets a view of its first parked lanes unless @p view is false (a new
+/// drum parking its defaults for the row that takes them at once).  [interaction]
+void park_params(::Song& song, const ParamOwner& owner, Clip& clip, ParamManagerForTimeline& manager, bool view = true);
 
 /// @brief @p into (holding at most an expression set) takes the params @p clip parks on @p owner, in main's order: its
 /// own parked lanes; else the owner's clipless set, moved in; else the first parked lanes of another of the owner's
@@ -61,6 +62,18 @@ void clip_destroyed(::Song& song, Clip& clip);
 /// lands there), the manager dropped after.  [interaction]
 void for_each_parked(::Song& song, const ParamOwner& owner,
                      deluge::base::function_ref<void(ParamManagerForTimeline&)> visit);
+
+/// @brief Bind @p owner's clipless set to its (owner, none) lanes, once the owner has its id: the manager's lanes
+/// become the model's there. Does nothing for an owner without an id or a clipless set.  [interaction]
+void bind_clipless(::Song& song, const ParamOwner& owner);
+
+/// @brief Bind every owner's clipless set in @p song (bind_clipless), sound drums included.  [interaction]
+void bind_all_clipless(::Song& song);
+
+/// @brief Drop every set held or parked for a clip (before a load frees RAM): sets owners hold for clips, the lanes the
+/// model parks for clips no listed clip plays, views of them, and MIDI clips' parked lanes. Clipless sets stay.
+/// [interaction]
+void drop_clip_keyed_params(::Song& song);
 
 /// @brief Whether @p owner has params somewhere a clip can take them: its clipless set, the song's backup (an owner not
 /// adopted yet), or lanes the model parks for it.  [interaction]

@@ -476,12 +476,7 @@ void Song::deleteAllBackedUpParamManagers() {
 }
 
 void Song::deleteAllBackedUpParamManagersWithClips() {
-	std::vector<deluge::bridge::ParamHolder> owners;
-	deluge::bridge::for_each_held(
-	    *this, [&](deluge::bridge::ParamHolder owner, uint32_t, ParamManager&) { owners.push_back(owner); });
-	for (deluge::bridge::ParamHolder owner : owners) {
-		deluge::bridge::held_of(owner)->clear();
-	}
+	deluge::bridge::drop_clip_keyed_params(*this);
 }
 
 bool Song::completeBlankPreset(const deluge::storage::AcquireResult& acquired) {
@@ -1350,6 +1345,7 @@ void Song::adoptDrum(Drum* drum, bool arrive) {
 	if (arrive) {
 		drum_arrived(*drum);
 	}
+	deluge::bridge::bind_clipless(*this, drum); // its clipless set reads its (drum, none) lanes from here
 }
 
 bool Song::bind_drum_record(Drum& drum) {
@@ -1455,6 +1451,7 @@ void Song::adoptOutput(Output* output) {
 		deluge::bridge::recordArrivingOutput(*output, *this);
 	}
 	deluge::bridge::recordOutputChain(*output, *this); // a kit's or an audio track's effects are its record's too
+	deluge::bridge::bind_clipless(*this, output);      // its clipless set reads its (output, none) lanes from here
 }
 
 // Drop an output's identity record on genuine destruction. Callers guard on currentSong && docOutput_

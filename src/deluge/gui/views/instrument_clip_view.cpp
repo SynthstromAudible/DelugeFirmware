@@ -5414,7 +5414,7 @@ doDisplayError:
 	newDrum->setupAsSample(&paramManager);
 
 	// Its default params, parked in the model under (drum, clip) for the row's setDrum to take
-	deluge::bridge::park_params(*modelStack->song, newDrum, *modelStack->song->getCurrentClip(), paramManager);
+	deluge::bridge::park_params(*modelStack->song, newDrum, *modelStack->song->getCurrentClip(), paramManager, false);
 
 	newDrum->nameIsDiscardable = true;
 

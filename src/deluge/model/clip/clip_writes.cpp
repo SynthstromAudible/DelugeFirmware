@@ -16,6 +16,7 @@
  */
 
 #include "model/clip/clip_writes.h"
+#include "model/project_bridge/param_build.h"
 #include "model/project_bridge/param_tree.h"
 
 #include "libdeluge/system.h"
@@ -108,6 +109,7 @@ void adopt_all(::Song& song) {
 			bridge::bind_clip_to_tree(song.project, *clip); // as adopt binds one
 		}
 	}
+	bridge::bind_all_clipless(song); // and every owner's clipless set, now every id is final
 	RecordOperation operation{song};
 	Topology& topology = song.project.topology;
 	topology.session_clips.clear();

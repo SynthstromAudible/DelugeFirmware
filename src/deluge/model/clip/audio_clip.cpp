@@ -1060,6 +1060,7 @@ doNormal:
 			}
 
 			output->clipless_slot().receive(newParamManager); // the old track's clipless set, its own copy
+			deluge::bridge::bind_clipless(*song, output);
 			// Obscure bug fixed, Oct 2022. Previously, we filed it away under not just the AudioOutput, but also
 			// this Clip. Perhaps that's still theoretically what we'd like to do? But, it caused an E170 because when
 			// we do a song swap and call Song::deleteSoundsWhichWontSound(), that calls

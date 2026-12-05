@@ -446,7 +446,7 @@ Error SliceCore::do_slice(int32_t sliceCount) {
 			}
 
 			// I moved this here, from being earlier/above. Is this fine?
-			deluge::bridge::park_params(*currentSong, newDrum, *getCurrentClip(), paramManager); // for setDrum
+			deluge::bridge::park_params(*currentSong, newDrum, *getCurrentClip(), paramManager, false); // for setDrum
 		}
 
 		// Make NoteRows for all these new Drums

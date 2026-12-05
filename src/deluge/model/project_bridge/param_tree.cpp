@@ -72,51 +72,58 @@ project::DocParamManager* find_tree_slot(project::Song& project, const ParamOwne
 }
 
 void bind_to_tree(project::Song& project, const ParamOwnerKey& key, ParamManager& manager) {
-	// Whatever allocates is done before the slots are touched: an engine set's own store, the CC lanes' copy.
-	for (ParamCollectionSummary& summary : manager.summaries) {
-		ParamCollection* collection = summary.paramCollection;
-		if (collection == nullptr) {
-			break;
-		}
-		if (collection->getParamKind() != params::Kind::PATCH_CABLE
-		    && collection->getParamKind() != params::Kind::MIDI) {
-			static_cast<ParamSet*>(collection)->bindDomStore();
-		}
-	}
-	project::EditGuard guard{project::ModelEdit::PARAM_STORE};
+	// Whatever allocates is done before the render is held off: the slot itself, an engine set's own store, the copies
+	// of the manager's lanes, the cable list's room. The section only moves them in and rebinds.
 	project::DocParamManager& slot = tree_slot(project, key);
+	struct SetCopy {
+		ParamSet* set;
+		std::optional<project::DocParamSet>* store;
+		project::DocParamSet lanes;
+	};
+	std::vector<SetCopy> sets;
+	std::optional<std::vector<project::DocMidiParam>> ccs;
+	MIDIParamCollection* midi = nullptr;
+	PatchCableSet* cables = nullptr;
 	for (ParamCollectionSummary& summary : manager.summaries) {
 		ParamCollection* collection = summary.paramCollection;
 		if (collection == nullptr) {
 			break;
 		}
 		switch (collection->getParamKind()) {
-		case params::Kind::PATCH_CABLE: {
-			auto* cables = static_cast<PatchCableSet*>(collection);
-			cables->relocateDepthsInto(slot.cable_depths);
-			cables->relocateRecordsInto(slot.cables);
+		case params::Kind::PATCH_CABLE:
+			cables = static_cast<PatchCableSet*>(collection);
+			slot.cables.reserve(kMaxNumPatchCables);
 			break;
-		}
-		case params::Kind::MIDI: {
-			auto* midi = static_cast<MIDIParamCollection*>(collection);
+		case params::Kind::MIDI:
+			midi = static_cast<MIDIParamCollection*>(collection);
 			if (midi->domMidi() != &slot.midi_params) {
-				std::vector<project::DocMidiParam> lanes = toDocMidiParams(*midi);
-				slot.midi_params = std::move(lanes);
-				midi->bindDomMidiExternal(&slot.midi_params);
+				ccs = toDocMidiParams(*midi);
 			}
 			break;
-		}
 		default: {
 			auto* set = static_cast<ParamSet*>(collection);
 			std::optional<project::DocParamSet>* store = storeFor(slot, set->getParamKind());
 			if (store == nullptr || (store->has_value() && set->domStore() == &**store)) {
 				break;
 			}
-			*store = *set->domStore(); // the manager's lanes replace the slot's
-			set->bindDomStoreExternal(&**store);
+			set->bindDomStore();
+			sets.push_back({set, store, *set->domStore()}); // the manager's lanes replace the slot's
 			break;
 		}
 		}
+	}
+	project::EditGuard guard{project::ModelEdit::PARAM_STORE};
+	for (SetCopy& copy : sets) {
+		*copy.store = std::move(copy.lanes);
+		copy.set->bindDomStoreExternal(&**copy.store);
+	}
+	if (ccs) {
+		slot.midi_params = std::move(*ccs);
+		midi->bindDomMidiExternal(&slot.midi_params);
+	}
+	if (cables != nullptr) {
+		cables->relocateDepthsInto(slot.cable_depths);
+		cables->relocateRecordsInto(slot.cables);
 	}
 }
 

@@ -79,6 +79,19 @@ std::optional<project::OwnerId> ParamHolder::any_id() const {
 	return drum != nullptr ? *drum : nullptr;
 }
 
+namespace {
+/// The owner's "its clipless slot holds a view" flag, cleared when the slot is written; nullptr for a drum with no
+/// slot.
+void clear_view(ParamHolder owner) {
+	if (::Output* output = owner.output()) {
+		output->clipless_is_view_ = false;
+	}
+	else if (::Drum* drum = owner.drum(); drum->type == DrumType::SOUND) {
+		static_cast<::SoundDrum*>(drum)->clipless_is_view_ = false;
+	}
+}
+} // namespace
+
 ParamManagerForTimeline* cliplessSlotOf(ParamHolder owner) {
 	if (::Output* output = owner.output()) {
 		return &output->clipless_slot();
@@ -156,6 +169,7 @@ void hold_params(ParamHolder owner, const ::Clip* clip, ParamManagerForTimeline*
 		ParamManager* slot = nullptr;
 		if (!clipId) {
 			slot = cliplessSlotOf(owner);
+			clear_view(owner); // a set put here is the owner's clipless set, not a view
 		}
 		else if (auto* held = held_of(owner)) {
 			auto it = std::ranges::find_if(*held, [&](const auto& entry) { return entry.first == *clipId; });
@@ -180,6 +194,7 @@ void hold_params(ParamHolder owner, const ::Clip* clip, ParamManagerForTimeline*
 void drop_held_params(ParamHolder owner) {
 	if (ParamManagerForTimeline* clipless = cliplessSlotOf(owner)) {
 		clipless->destructAndForgetParamCollections();
+		clear_view(owner);
 	}
 	if (auto* held = held_of(owner)) {
 		held->clear();
@@ -220,6 +235,7 @@ void held_clip_gone(::Song& song, uint32_t clipId) {
 		if (ParamManagerForTimeline* clipless = cliplessSlotOf(owner)) {
 			clipless->destructAndForgetParamCollections();
 			clipless->receiveMains(*params);
+			clear_view(owner);
 		}
 		auto* held = held_of(owner);
 		std::erase_if(*held, [&](const auto& entry) { return entry.first == clipId; });

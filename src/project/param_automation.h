@@ -123,9 +123,6 @@ struct DocCableDepth {
 	DocAutoParam amount;
 };
 
-/// @brief Value-typed document form of one MIDI-CC automation lane: the CC number that identifies it (the ordered
-/// MIDIParamVector keys by cc) plus its automatable value. Keyed by identity (cc), like patch cables by
-/// (from,dest) — the CC vector reorders on every learn, so index is not stable.
 /// @brief One patch cable of a clip's patching: its depth's id (which names its source and destination; the lane of
 /// that id in cable_depths is its depth) and its polarity (0 unipolar, 1 bipolar).
 struct DocCable {
@@ -134,6 +131,9 @@ struct DocCable {
 	bool operator==(const DocCable&) const = default;
 };
 
+/// @brief Value-typed document form of one MIDI-CC automation lane: the CC number that identifies it (the ordered
+/// MIDIParamVector keys by cc) plus its automatable value. Keyed by identity (cc), like patch cables by
+/// (from,dest) — the CC vector reorders on every learn, so index is not stable.
 struct DocMidiParam {
 	uint8_t cc{};
 	DocAutoParam param;

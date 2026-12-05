@@ -3150,9 +3150,6 @@ int8_t NoteRow::getColourOffset(InstrumentClip* clip) {
 	}
 }
 
-/*
- */
-
 // If NULL or a gate drum, no need to supply a Kit
 // song not required if setting to NULL
 // Can handle NULL newParamManager.

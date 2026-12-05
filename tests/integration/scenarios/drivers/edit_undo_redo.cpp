@@ -6808,6 +6808,74 @@ void buildFromModelTarget(Song* song) {
 	std::fprintf(io.out, "# target build-from-model n=%d\n", built);
 }
 
+/// Fix pass: a parked clip's expression set resolves from a store it owns, so no slot the model drops dangles under it.
+void parkedExpressionOwnedTarget(Song* song) {
+	Clip* found = deletable_session_clip(song, OutputType::SYNTH);
+	if (found == nullptr || !found->paramManager.ensureExpressionParamSetExists()) {
+		std::fprintf(io.out, "# no-synth-clip-for-parked-expression\n");
+		return;
+	}
+	std::fprintf(io.out, "# target parked-expression-owned\n");
+	auto* clip = static_cast<InstrumentClip*>(found);
+	ExpressionParamSet* expression = clip->paramManager.getExpressionParamSet();
+	if (const std::optional<deluge::bridge::ParamOwnerKey> key = deluge::bridge::tree_key_for(clip->output, clip)) {
+		deluge::bridge::bind_to_tree(song->project, *key, clip->paramManager); // its expression bound into the slot
+	}
+	const uint32_t id = clip->id();
+	actionLogger.deleteAllLogs();
+	check(deluge::gui::session_model::remove_clip(*clip, true).has_value(), "parked-expression: the clip goes");
+	ExpressionParamSet* parked = clip->paramManager.getExpressionParamSet();
+	check(parked != nullptr && !parked->domStoreIsExternal(), "parked-expression: the parked clip owns its expression");
+	(void)expression;
+	revert_checked(BEFORE, false, false);
+	check(song->clipForId(id) != nullptr, "parked-expression: undo brings it back");
+	actionLogger.deleteAllLogs();
+}
+
+/// Fix pass: every clipless set an owner holds reads its lanes from the model at (owner, none).
+void cliplessBoundTarget(Song* song) {
+	int32_t checked = 0;
+	const auto check_one = [&](const deluge::bridge::ParamOwner& owner, ParamManagerForTimeline* clipless) {
+		if (clipless == nullptr) {
+			return;
+		}
+		const std::optional<deluge::bridge::ParamOwnerKey> key = deluge::bridge::tree_key_for(owner, nullptr);
+		if (!key) {
+			return;
+		}
+		check(deluge::bridge::find_tree_slot(song->project, *key) != nullptr
+		          && deluge::bridge::bound_to_tree(*clipless),
+		      "clipless-bound: an owner's clipless set reads its (owner, none) lanes");
+		checked++;
+	};
+	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+		check_one(output, output->clipless_params());
+		if (output->type == OutputType::KIT) {
+			for (Drum* drum : static_cast<Kit*>(output)->drums()) {
+				if (drum->type == DrumType::SOUND) {
+					check_one(drum, static_cast<SoundDrum*>(drum)->clipless_params());
+				}
+			}
+		}
+	}
+	std::fprintf(io.out, "# target clipless-bound n=%d\n", checked);
+}
+
+/// Fix pass: dropping every clip-keyed set (before a load) drops the lanes the model parks for clips and the views too.
+void dropWithClipsTarget(Song* song) {
+	std::fprintf(io.out, "# target drop-with-clips\n");
+	actionLogger.deleteAllLogs();
+	deluge::bridge::drop_clip_keyed_params(*song);
+	int32_t parked = 0;
+	int32_t views = 0;
+	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+		deluge::bridge::for_each_parked(*song, output, [&](ParamManagerForTimeline&) { parked++; });
+		views += output->clipless_is_view_ ? 1 : 0;
+	}
+	check(parked == 0, "drop-with-clips: no parked lanes are left");
+	check(views == 0, "drop-with-clips: no view of parked lanes is left");
+}
+
 int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	io = driverIo;
 	if (argc < 2) {
@@ -6859,6 +6927,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	}
 	cableRecordsInTreeTarget(song);
 	buildFromModelTarget(song);
+	cliplessBoundTarget(song);
 	universalIdsTarget(song); // first, on the pristine loaded song (before any target mutates clip/drum membership)
 	exactAddressTarget(song);
 	laneAgreementTarget(song);
@@ -7020,8 +7089,10 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	audioDragTarget(song);
 	audioOutputNavTarget(song);
 	clipDestroyedTarget(song);
-	kitRowsHomeTarget(song);        // late: it moves a kit to the front of the output list
-	instance_cascades_target(song); // last: it removes a session clip
+	kitRowsHomeTarget(song); // late: it moves a kit to the front of the output list
+	parkedExpressionOwnedTarget(song);
+	instance_cascades_target(song); // it removes a session clip
+	dropWithClipsTarget(song);      // last: it drops every parked set
 	std::free(xml);
 	std::fprintf(io.out, "EUR-SNAPSHOT stale=%d\n", static_cast<int>(g_lanesStale));
 	return (failures != 0 || g_lanesStale != 0) ? 3 : 0;

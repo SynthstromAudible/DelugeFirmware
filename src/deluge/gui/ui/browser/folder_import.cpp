@@ -984,7 +984,7 @@ getOut:
 				drum->setupAsSample(&paramManager);
 				kit->addDrum(drum);
 				drum->nameIsDiscardable = true;
-				deluge::bridge::park_params(*currentSong, drum, *getCurrentClip(), paramManager); // for setDrum
+				deluge::bridge::park_params(*currentSong, drum, *getCurrentClip(), paramManager, false); // for setDrum
 			}
 
 			AudioFileHolder* holder = range->getAudioFileHolder();
