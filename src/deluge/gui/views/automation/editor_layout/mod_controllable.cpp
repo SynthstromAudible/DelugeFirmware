@@ -693,7 +693,7 @@ bool AutomationEditorLayoutModControllable::automationModEncoderActionForSelecte
 			}
 		}
 
-		uint32_t squareStart = 0;
+		int32_t square_start = 0;
 
 		int32_t xScroll = currentSong->xScroll[getNavSysId()];
 		int32_t xZoom = currentSong->xZoom[getNavSysId()];
@@ -702,22 +702,22 @@ bool AutomationEditorLayoutModControllable::automationModEncoderActionForSelecte
 		// nodes position
 		if (getMultiPadPressSelected() && (whichModEncoder == 1)) {
 			int32_t squareRightEdge = getPosFromSquare(xDisplay + 1, xScroll, xZoom);
-			squareStart = std::min(effectiveLength, squareRightEdge) - kParamNodeWidth;
+			square_start = std::min(effectiveLength, squareRightEdge) - kParamNodeWidth;
 		}
 		else {
-			squareStart = getPosFromSquare(xDisplay, xScroll, xZoom);
+			square_start = getPosFromSquare(xDisplay, xScroll, xZoom);
 		}
 
-		if (squareStart < effectiveLength) {
+		if (square_start >= 0 && square_start < effectiveLength) {
 
-			int32_t knobPos = getAutomationParameterKnobPos(modelStackWithParam, squareStart);
+			int32_t knob_pos = getAutomationParameterKnobPos(modelStackWithParam, static_cast<uint32_t>(square_start));
 
-			int32_t new_knob_pos = view.calculateKnobPosForModEncoderTurn(modelStackWithParam, knobPos, offset);
+			int32_t new_knob_pos = view.calculateKnobPosForModEncoderTurn(modelStackWithParam, knob_pos, offset);
 
 			// use default interpolation settings
 			initInterpolation();
 
-			setAutomationParameterValue(modelStackWithParam, new_knob_pos, squareStart, xDisplay, effectiveLength,
+			setAutomationParameterValue(modelStackWithParam, new_knob_pos, square_start, xDisplay, effectiveLength,
 			                            xScroll, xZoom, true);
 
 			view.potentiallyMakeItHarderToTurnKnob(whichModEncoder, modelStackWithParam, new_knob_pos);

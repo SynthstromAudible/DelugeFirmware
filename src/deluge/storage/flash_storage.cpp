@@ -23,7 +23,6 @@
 #include "gui/menu_item/colour.h"
 #include "gui/ui/sound_editor.h"
 #include "hid/display/display.h"
-#include "hid/encoder_acceleration.h"
 #include "hid/led/pad_leds.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
@@ -232,11 +231,6 @@ enum Entries {
 201-202: gold encoder acceleration cap in hundredths, little endian
 203-204: black encoder acceleration cap in hundredths, little endian
 */
-
-constexpr uint16_t kDefaultGoldEncoderMultiplier = hid::encoders::kGoldEncoderAcceleration.max_multiplier * 100;
-constexpr uint16_t kDefaultBlackEncoderMultiplier = hid::encoders::kHorizontalMenuAcceleration.max_multiplier * 100;
-constinit uint16_t gold_encoder_multiplier = kDefaultGoldEncoderMultiplier;
-constinit uint16_t black_encoder_multiplier = kDefaultBlackEncoderMultiplier;
 
 uint8_t defaultScale;
 bool audioClipRecordMargins;
