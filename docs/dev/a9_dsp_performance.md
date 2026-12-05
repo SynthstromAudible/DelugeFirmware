@@ -2308,6 +2308,16 @@ now costs 1.3 – 1.5 × Poly4 per voice (was 1.9 – 2.4 ×), under the design'
 tables follows: base 1× 90.12, base 2× 138.78, a held operator 72.98, an operator at 2× 119.35, a moving operator
 250.80 (fm3 at 1 part 496.8 against the measured 496.83).
 
+**Two banks' loops interleaved (H, reverted).** A `render_pair` rendered two Poly4 banks' feedback loops member by
+member, each bank's step followed by the other's (the design's two-bank interleave), measured before any pool change
+on 8 parts (`wfm_*_seq_8` against `wfm_*_pair_8`), three rounds, n = 128: `fb_all` 986.10 → 1,093.72 (+11 %), `fb2`
+926.27 → 998.34 (+8 %), the loop-free `stack` 590.86 → 610.32 (+3 %), issue-empty higher in each. The A9 issues in
+order: two chains overlap only where their instructions interleave, and the compiler schedules each member's step as
+its own block, so the pair adds only the second loop's live state (its six members' locals spilled, and the frame of
+`run_loop2` past 8 KB until the carried levels were read from the chunk, which itself cost Mono loops 7 – 17 %). An
+interleave would have to be at the instruction level (one step body over both banks' values), which the stage's
+structure does not give.
+
 ## Bench placement
 
 The bench's case state (`case_set()`, every list's cases in one object, about 55 KB) lives in SDRAM since 2026-11-10:
