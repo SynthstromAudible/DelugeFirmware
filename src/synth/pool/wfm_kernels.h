@@ -80,9 +80,10 @@ template <class V>
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 	using P = dsp::fp::U32Of<V>;
 	constexpr std::size_t kBand = dsp::fp::kSawBands - 1;
-	return dsp::fp::read_band<V>(dsp::fp::saw_bands(), P{static_cast<uint32_t>(dsp::fp::band_offset(kBand))},
-	                             P{dsp::fp::band_bits(kBand)}, phase)
-	       * V{-std::numbers::pi_v<f32> / 2.f};
+	// Constants, folded here: band_offset is a loop, called each sample if left to run
+	constexpr auto kStart = static_cast<uint32_t>(dsp::fp::band_offset(kBand));
+	constexpr uint32_t kBits = dsp::fp::band_bits(kBand);
+	return dsp::fp::read_band<V>(dsp::fp::saw_bands(), P{kStart}, P{kBits}, phase) * V{-std::numbers::pi_v<f32> / 2.f};
 }
 
 /// @brief An envelope's level @p i render samples into a block that glides from @p start by @p step a sample.

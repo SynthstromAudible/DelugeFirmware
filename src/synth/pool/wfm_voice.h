@@ -339,8 +339,9 @@ private:
 
 	/// Operator @p k 's read at @p phase and frame position @p y (a held operator's frame resolved once a block).
 	template <class V>
-	[[nodiscard]] static V read(const Shared& shared, const BlockT<V>& block, const Held<V>& held, std::size_t k,
-	                            dsp::fp::U32Of<V> phase, V y) {
+	[[nodiscard]] [[gnu::always_inline]] static V read(const Shared& shared, const BlockT<V>& block,
+	                                                   const Held<V>& held, std::size_t k, dsp::fp::U32Of<V> phase,
+	                                                   V y) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		using P = dsp::fp::U32Of<V>;
 		if (shared.shape[k] == WfmShape::SINE) {
@@ -387,14 +388,14 @@ private:
 		std::size_t i0 = 0;                    ///< The chunk's first render sample in the block.
 
 		/// Operator @p j 's level @p by samples before chunk sample @p i (1 or 2).
-		[[nodiscard]] V back(std::size_t j, std::size_t i, std::size_t by) const {
+		[[nodiscard]] [[gnu::always_inline]] V back(std::size_t j, std::size_t i, std::size_t by) const {
 			if (i >= by) {
 				return s->level[j][i - by];
 			}
 			return i + 1 == by ? prev[j] : prev2[j];
 		}
 		/// The level signal input @p in sends at chunk sample @p i, by the grid's timing.
-		[[nodiscard]] V level_of(const WfmInput& in, std::size_t i) const {
+		[[nodiscard]] [[gnu::always_inline]] V level_of(const WfmInput& in, std::size_t i) const {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 			if (in.self) {
 				return wfm::self_level(back(in.from, i, 1), back(in.from, i, 2));
@@ -406,7 +407,7 @@ private:
 	/// Operator @p k 's level signal at chunk sample @p i: its inputs summed by ascending source, its read, its
 	/// envelope.
 	template <class V>
-	static void render_sample(Chunk<V>& c, std::size_t k, std::size_t i) {
+	[[gnu::always_inline]] static void render_sample(Chunk<V>& c, std::size_t k, std::size_t i) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		const WfmTopology& t = c.shared->topology;
 		V pm{0.f};
