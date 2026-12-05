@@ -16,14 +16,17 @@
  */
 
 /// @file
-/// @brief The float instrument's CLAP entry: one plugin, the float instrument over the warp row, made by the same
-/// adapter the firmware hosts it through.
+/// @brief The float instrument's CLAP entry: one plugin, the float instrument over the warp and Wavetable FM rows, made
+/// by the same adapter the firmware hosts it through. Its tables (built-ins and WAV files) come from a resource
+/// provider the module owns, registered as the adapter's fallback when the DAW offers no deluge.resources.
 
 #include "instruments/float/float_instrument.h"
 #include "instruments/float/rows/warp_row.h"
 #include "instruments/float/rows/wfm_row.h"
 #include "plugin/clap/clap_host.h"
 #include "plugin/clap/make_plugin.h"
+#include "plugin/resources/host_seams.h"
+#include "plugin/resources/resource_provider.h"
 
 #include <clap/entry.h>
 #include <clap/factory/plugin-factory.h>
@@ -31,6 +34,7 @@
 #include <clap/version.h>
 
 #include <cstring>
+#include <optional>
 
 namespace {
 
@@ -52,6 +56,28 @@ const clap_plugin_descriptor_t kDescriptor{.clap_version = CLAP_VERSION,
                                            .description = "The Deluge's float instrument: the warp engine.",
                                            .features = kFeatures};
 
+/// The module's tables: a worker thread, the disk (relative paths from DiskFiles::default_root()) and the heap, under
+/// one provider every instance shares. Made in init, gone in deinit. Destroyed bottom up: the provider, then the runner
+/// (joining its running job, dropping the rest), and only then the files and memory those jobs use.
+struct Tables {
+	deluge::plugin::resources::HeapMemory memory;
+	deluge::plugin::resources::DiskFiles files{deluge::plugin::resources::DiskFiles::default_root()};
+	deluge::plugin::resources::ThreadRunner runner;
+	deluge::plugin::resources::ResourceProvider provider{runner, files, memory};
+	Tables() = default;
+	~Tables() = default;
+	Tables(const Tables&) = delete;
+	Tables& operator=(const Tables&) = delete;
+	Tables(Tables&&) = delete;
+	Tables& operator=(Tables&&) = delete;
+};
+
+/// The module's one Tables, while it is loaded.
+std::optional<Tables>& tables() {
+	static std::optional<Tables> t;
+	return t;
+}
+
 const clap_plugin_factory_t kFactory{
     .get_plugin_count = [](const clap_plugin_factory_t* /*factory*/) { return 1U; },
     .get_plugin_descriptor = [](const clap_plugin_factory_t* /*factory*/,
@@ -71,8 +97,17 @@ extern "C" {
 // NOLINTNEXTLINE(readability-identifier-naming): CLAP's entry symbol
 CLAP_EXPORT const clap_plugin_entry_t clap_entry{
     .clap_version = CLAP_VERSION,
-    .init = [](const char* /*path*/) { return true; },
-    .deinit = [] {},
+    .init =
+        [](const char* /*path*/) {
+	        tables().emplace();
+	        deluge::plugin::clap::resource_fallback() = &tables()->provider;
+	        return true;
+        },
+    .deinit =
+        [] {
+	        deluge::plugin::clap::resource_fallback() = nullptr;
+	        tables().reset();
+        },
     .get_factory = [](const char* id) -> const void* {
 	    return std::strcmp(id, CLAP_PLUGIN_FACTORY_ID) == 0 ? &kFactory : nullptr;
     },

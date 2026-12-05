@@ -3,6 +3,7 @@
 
 #include "plugin/clap/hosted.h"
 #include "plugin/clap/make_plugin.h"
+#include "plugin/resource_service.h"
 
 #include "test_clap_host.h"
 
@@ -16,6 +17,7 @@
 #include <cstdint>
 #include <cstring>
 #include <string>
+#include <string_view>
 #include <variant>
 #include <vector>
 
@@ -118,10 +120,74 @@ struct Rig {
 	std::vector<float> right;
 };
 
+/// A lease service that records what reaches it.
+struct FakeService final : deluge::plugin::ResourceService {
+	std::vector<std::string> requested;
+	std::vector<deluge::plugin::ResourceHandle> released;
+	mutable int views = 0;
+	[[nodiscard]] deluge::plugin::ResourceHandle request(deluge::plugin::ResourceKind /*kind*/,
+	                                                     std::string_view path) override {
+		requested.emplace_back(path);
+		return 500 + static_cast<deluge::plugin::ResourceHandle>(requested.size());
+	}
+	void release(deluge::plugin::ResourceHandle handle) override { released.push_back(handle); }
+	[[nodiscard]] const void* view(deluge::plugin::ResourceHandle /*handle*/) const override {
+		++views;
+		return this;
+	}
+};
+
+/// Registers @p service as the fallback while it lives.
+struct Registered {
+	explicit Registered(deluge::plugin::ResourceService* service) { resource_fallback() = service; }
+	~Registered() { resource_fallback() = nullptr; }
+	Registered(const Registered&) = delete;
+	Registered& operator=(const Registered&) = delete;
+	Registered(Registered&&) = delete;
+	Registered& operator=(Registered&&) = delete;
+};
+
 } // namespace
 
 // clang-format off
 describe clap_adapter("an instrument behind CLAP's ABI", ${
+	it("leases through the DAW's resources when it has them", _ {
+		TestClapHost host;
+		FakeService fallback;
+		const Registered registered{&fallback};
+		ClapHost h{&host.host};
+		const auto lease = h.request(deluge::plugin::ResourceKind::FLOAT_WAVETABLE, "WT/A.wav");
+		expect(host.leases.size()).to_equal(std::size_t{1});
+		expect(fallback.requested.size()).to_equal(std::size_t{0});
+		h.release(lease);
+		expect(fallback.released.size()).to_equal(std::size_t{0});
+	});
+
+	it("leases through the fallback when the DAW has none", _ {
+		TestClapHost host;
+		host.offer_resources = false;
+		FakeService fallback;
+		const Registered registered{&fallback};
+		ClapHost h{&host.host};
+		const auto lease = h.request(deluge::plugin::ResourceKind::FLOAT_WAVETABLE, "builtin:vowels@88200");
+		expect(lease).to_equal(deluge::plugin::ResourceHandle{501});
+		expect(fallback.requested).to_equal(std::vector<std::string>{"builtin:vowels@88200"});
+		expect(h.view(lease)).to_equal(static_cast<const void*>(&fallback));
+		expect(fallback.views).to_equal(1);
+		h.release(lease);
+		expect(fallback.released).to_equal(std::vector<deluge::plugin::ResourceHandle>{501});
+		expect(host.leases.size()).to_equal(std::size_t{0});
+	});
+
+	it("has no resources when the DAW has none and nothing is registered", _ {
+		TestClapHost host;
+		host.offer_resources = false;
+		ClapHost h{&host.host};
+		const auto lease = h.request(deluge::plugin::ResourceKind::FLOAT_WAVETABLE, "WT/A.wav");
+		expect(lease).to_equal(deluge::plugin::kNoResource);
+		expect(h.view(lease)).to_be_null();
+	});
+
 	it("converts CLAP note, expression, param and MIDI events to ours, in order", _ {
 		Rig rig;
 		ClapList in;
