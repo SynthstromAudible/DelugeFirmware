@@ -6151,10 +6151,6 @@ void Song::displayMasterTransposeInterval() {
 	display->displayPopup(popupMsg.c_str());
 }
 
-ModelStackWithThreeMainThings* Song::setupModelStackWithSongAsTimelineCounter(void* memory) {
-	return setupModelStackWithThreeMainThingsButNoNoteRow(memory, this, &globalEffectable, this, &paramManager);
-}
-
 ModelStackWithTimelineCounter* Song::setupModelStackWithCurrentClip(void* memory) {
 	return setupModelStackWithTimelineCounter(memory, this, currentClip);
 }
