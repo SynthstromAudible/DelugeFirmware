@@ -2,7 +2,7 @@
 // built into a table the reader reads.
 
 #include "dsp/float/osc/saw_bands.h"
-#include "dsp/float/wavetable/builtin.h"
+#include "dsp/float/wavetable/builtin/builtin.h"
 #include "dsp/float/wavetable/table.h"
 
 #include <cppspec.hpp>

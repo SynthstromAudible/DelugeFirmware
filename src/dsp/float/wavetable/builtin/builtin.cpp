@@ -14,7 +14,7 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#include "dsp/float/wavetable/builtin.h"
+#include "dsp/float/wavetable/builtin/builtin.h"
 
 #include "dsp/float/fft/complex.h"
 #include "dsp/float/fft/real_fft.h"

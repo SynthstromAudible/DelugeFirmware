@@ -18,7 +18,7 @@
 
 #include "dsp/float/fft/complex.h"
 #include "dsp/float/wavetable/build_transforms.h"
-#include "dsp/float/wavetable/builtin.h"
+#include "dsp/float/wavetable/builtin/builtin.h"
 #include "dsp/float/wavetable/table.h"
 #include "dsp/float/wavetable/table_builder.h"
 
