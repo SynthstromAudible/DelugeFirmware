@@ -2298,6 +2298,16 @@ fourteen voices if the A9 had nothing else to do, against nine before.
 - **The SINE read's gather** (eight scalar loads and four NEON → core moves per four lanes) is the larger part of a
   sine operator's read; the polynomial does not beat it on this core.
 
+**Samples in lanes for one voice (G).** A Mono bank's operator outside any loop reads only rendered buffers (it has no
+self input), so its samples are independent: `run_lanes` renders four consecutive samples a `Pack<f32, 4>` (lane j's
+phase the phase plus j increments, exact as the u32 sum wraps; its envelope index fi + j), each lane the one-voice
+step's arithmetic, bit-exact. Against D, three rounds each, interleaved, n = 128: Mono −3 … −29 % (`wfm_stack_split_1`
+1,132.66 → 806.38, `wfm_posmod_split_1` 1,293.30 → 948.97, `fp_pool_wfm_fm3_1` 621.85 → 496.83,
+`fp_pool_wfm_moving3_1` 847.32 → 628.28; loops alone, `wfm_fb_all_split_1`, −5.6 %), Poly2 and Poly4 unchanged. Mono
+now costs 1.3 – 1.5 × Poly4 per voice (was 1.9 – 2.4 ×), under the design's 1.8 × trigger. The Mono column of the cost
+tables follows: base 1× 90.12, base 2× 138.78, a held operator 72.98, an operator at 2× 119.35, a moving operator
+250.80 (fm3 at 1 part 496.8 against the measured 496.83).
+
 ## Bench placement
 
 The bench's case state (`case_set()`, every list's cases in one object, about 55 KB) lives in SDRAM since 2026-11-10:

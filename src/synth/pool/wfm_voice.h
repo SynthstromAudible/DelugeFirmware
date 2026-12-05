@@ -810,18 +810,19 @@ using WfmVoiceChain = std::tuple<WfmStage, SvfStage, AmpStage>;
 /// @brief One bank's fixed part of a Wavetable FM voice at 1× (the pool, the SVF, the amplifier), cycles per sample on
 /// the A9 at n = 128: the `wfm` list's pool recipes after the stage's specialised loops, 2026-12-05, nine rounds —
 /// `fp_pool_wfm_base_N` (one sine heard) less one held operator (`held2` − `base`) (docs/dev/a9_dsp_performance.md,
-/// "The stage's loops, specialised"). Every table here is a bank's.
-inline constexpr CostTable kWfmBaseCosts{.mono = 87.42f, .poly2 = 104.78f, .poly4 = 223.12f};
+/// "The stage's loops, specialised"; the Mono column after samples in lanes, three rounds). Every table here is a
+/// bank's.
+inline constexpr CostTable kWfmBaseCosts{.mono = 90.12f, .poly2 = 104.78f, .poly4 = 223.12f};
 /// @brief The same at 2× (the decimator too): `fm2` less two 2× operators, and at least kWfmBaseCosts (Poly2's and
 /// Poly4's differences came under it, within the derivation's error).
-inline constexpr CostTable kWfmBase2xCosts{.mono = 97.99f, .poly2 = 104.78f, .poly4 = 223.12f};
+inline constexpr CostTable kWfmBase2xCosts{.mono = 138.78f, .poly2 = 104.78f, .poly4 = 223.12f};
 /// @brief One operator at 1× holding its frame (no position cell): `held2` − `base` (a wavetable operator).
-inline constexpr CostTable kWfmHeldOpCosts{.mono = 80.30f, .poly2 = 135.22f, .poly4 = 186.08f};
+inline constexpr CostTable kWfmHeldOpCosts{.mono = 72.98f, .poly2 = 135.22f, .poly4 = 186.08f};
 /// @brief One operator at 2× holding its frame: `fm3` − `fm2` (a third sine, receiving).
-inline constexpr CostTable kWfmOpCosts{.mono = 174.78f, .poly2 = 283.70f, .poly4 = 382.68f};
+inline constexpr CostTable kWfmOpCosts{.mono = 119.35f, .poly2 = 283.70f, .poly4 = 382.68f};
 /// @brief One operator at 2× reading a moving frame (a position cell reaches it): `moving3` − `fm3`, plus the 2×
 /// operator it replaced.
-inline constexpr CostTable kWfmMovingOpCosts{.mono = 399.94f, .poly2 = 588.28f, .poly4 = 846.68f};
+inline constexpr CostTable kWfmMovingOpCosts{.mono = 250.80f, .poly2 = 588.28f, .poly4 = 846.68f};
 
 /// @brief The bank costs a pool for @p sound books: the base, and each operator that runs by its class at the rate
 /// (a moving one at 1× under dire at half its 2× cost).
