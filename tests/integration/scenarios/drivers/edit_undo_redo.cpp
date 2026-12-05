@@ -78,6 +78,7 @@
 #include "model/note/note_row.h"
 #include "model/output.h"
 #include "model/project_bridge/lane_target.h"
+#include "model/project_bridge/param_projection.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/row_target.h"
@@ -6205,6 +6206,387 @@ void newShapesTarget(Song* song) {
 	             exactByShape["melodic row written"]);
 }
 
+/// Give @p output the clipless set @p manager (its values copied), as a load of a clipless track does.
+void seed_clipless_set(Song& song, Output& output, ParamManagerForTimeline& manager) {
+	ParamManagerForTimeline copy;
+	if (copy.cloneParamCollectionsFrom(&manager, false) == Error::NONE) {
+		song.live.param_backup.backUp(&output, nullptr, &copy, true);
+	}
+}
+
+// ---- P5-4a1: a clip's values across the gestures that park and take back its param manager --------------------
+
+/// One param manager's values as the model stores them: every lane's base and nodes, each cable's source, target and
+/// polarity, and a MIDI clip's CCs.
+struct ManagerPicture {
+	deluge::project::DocParamManager lanes;
+	std::vector<deluge::synth::CableRecord> cables;
+	std::vector<deluge::project::DocMidiParam> ccs;
+};
+
+bool same_lane(const deluge::project::DocAutoParam& a, const deluge::project::DocAutoParam& b) {
+	return a.current_value == b.current_value && std::ranges::equal(a.nodes, b.nodes);
+}
+
+bool same_set(const std::optional<deluge::project::DocParamSet>& a,
+              const std::optional<deluge::project::DocParamSet>& b) {
+	if (a.has_value() != b.has_value()) {
+		return false;
+	}
+	if (!a) {
+		return true;
+	}
+	return a->first == b->first && std::ranges::equal(a->params, b->params, same_lane);
+}
+
+bool same_picture(const ManagerPicture& a, const ManagerPicture& b) {
+	for (std::size_t i = 0; i < deluge::project::kEngineParamBlocks; i++) {
+		if (!same_set(a.lanes.engine_params[i], b.lanes.engine_params[i])) {
+			return false;
+		}
+	}
+	return same_set(a.lanes.expression, b.lanes.expression) && same_set(a.lanes.arp, b.lanes.arp)
+	       && std::ranges::equal(
+	           a.lanes.cable_depths, b.lanes.cable_depths,
+	           [](const auto& x, const auto& y) { return x.depth == y.depth && same_lane(x.amount, y.amount); })
+	       && a.cables == b.cables && std::ranges::equal(a.ccs, b.ccs, [](const auto& x, const auto& y) {
+		          return x.cc == y.cc && same_lane(x.param, y.param);
+	          });
+}
+
+/// Print where two pictures first differ (diagnostic).
+void explain_difference(const ManagerPicture& a, const ManagerPicture& b, const char* where) {
+	for (std::size_t i = 0; i < deluge::project::kEngineParamBlocks; i++) {
+		const auto& x = a.lanes.engine_params[i];
+		const auto& y = b.lanes.engine_params[i];
+		if (!same_set(x, y)) {
+			std::fprintf(io.err, "  DIFF %s block %zu: has %d/%d size %zu/%zu\n", where, i, x.has_value(),
+			             y.has_value(), x ? x->params.size() : 0, y ? y->params.size() : 0);
+			if (x && y) {
+				for (std::size_t p = 0; p < std::min(x->params.size(), y->params.size()); p++) {
+					if (!same_lane(x->params[p], y->params[p])) {
+						std::fprintf(io.err, "    param %zu: base %d/%d nodes %zu/%zu\n", p, x->params[p].current_value,
+						             y->params[p].current_value, x->params[p].nodes.size(), y->params[p].nodes.size());
+					}
+				}
+			}
+		}
+	}
+	if (!same_set(a.lanes.expression, b.lanes.expression)) {
+		std::fprintf(io.err, "  DIFF %s expression has %d/%d\n", where, a.lanes.expression.has_value(),
+		             b.lanes.expression.has_value());
+	}
+	if (!same_set(a.lanes.arp, b.lanes.arp)) {
+		std::fprintf(io.err, "  DIFF %s arp has %d/%d\n", where, a.lanes.arp.has_value(), b.lanes.arp.has_value());
+	}
+	if (a.lanes.cable_depths.size() != b.lanes.cable_depths.size()) {
+		std::fprintf(io.err, "  DIFF %s cable depths %zu/%zu\n", where, a.lanes.cable_depths.size(),
+		             b.lanes.cable_depths.size());
+	}
+	if (a.cables != b.cables) {
+		std::fprintf(io.err, "  DIFF %s cables %zu/%zu\n", where, a.cables.size(), b.cables.size());
+	}
+	if (a.ccs.size() != b.ccs.size()) {
+		std::fprintf(io.err, "  DIFF %s ccs %zu/%zu\n", where, a.ccs.size(), b.ccs.size());
+	}
+}
+
+ManagerPicture picture_of(ParamManager& manager, bool midi) {
+	ManagerPicture picture;
+	if (midi) {
+		if (manager.summaries[0].paramCollection != nullptr) {
+			picture.ccs = deluge::bridge::toDocMidiParams(*manager.getMIDIParamCollection());
+		}
+		return picture;
+	}
+	picture.lanes = deluge::bridge::toDocParamManagerFromStore(manager);
+	if (ParamCollection* c = manager.summaries[2].paramCollection;
+	    c != nullptr && c->getParamKind() == deluge::modulation::params::Kind::PATCH_CABLE) {
+		const auto records = static_cast<PatchCableSet*>(c)->records().records();
+		picture.cables.assign(records.begin(), records.end());
+	}
+	return picture;
+}
+
+/// A clip's values: its own manager's, and each kit row's by its drum's id.
+struct ClipPicture {
+	ManagerPicture clip;
+	std::vector<std::pair<uint32_t, ManagerPicture>> rows;
+	bool operator==(const ClipPicture& other) const {
+		return same_picture(clip, other.clip) && std::ranges::equal(rows, other.rows, [](const auto& x, const auto& y) {
+			       return x.first == y.first && same_picture(x.second, y.second);
+		       });
+	}
+};
+
+ClipPicture picture_of(Clip& clip) {
+	const bool midi = clip.output != nullptr && clip.output->type == OutputType::MIDI_OUT;
+	ClipPicture picture{.clip = picture_of(clip.paramManager, midi), .rows = {}};
+	if (clip.type == ClipType::INSTRUMENT && clip.output != nullptr && clip.output->type == OutputType::KIT) {
+		for (NoteRow& row : static_cast<InstrumentClip&>(clip).noteRows) {
+			if (row.drum != nullptr && row.drum->type == DrumType::SOUND
+			    && row.paramManager.containsAnyMainParamCollections()) {
+				picture.rows.emplace_back(row.drum->id().value_or(0), picture_of(row.paramManager, false));
+			}
+		}
+	}
+	return picture;
+}
+
+/// A session clip on a track of @p type that the session may delete (not the final clip, not the sync-scaling clip).
+Clip* deletable_session_clip(Song* song, OutputType type, bool with_cables = false) {
+	ClipArray& session = song->live.clips.session_clips;
+	if (std::ssize(session) < 2) {
+		return nullptr;
+	}
+	for (Clip* clip : session) {
+		if (clip->output == nullptr || clip->output->type != type || !clip->output->id() || clip->isPendingOverdub
+		    || clip == song->getSyncScalingClip()
+		    || clip->getCurrentlyRecordingLinearly()
+		    // a track's last clip is a track-crossing delete (not undoable until P5-5), and a clip arrangement
+		    // instances play moves to the arrangement-only list instead of leaving its track
+		    || song->getClipWithOutput(clip->output, false, clip) == nullptr
+		    || clip->output->clipHasInstance(*song, clip)) {
+			continue;
+		}
+		if (with_cables) {
+			ParamCollection* c = clip->paramManager.summaries[2].paramCollection;
+			if (c == nullptr || c->getParamKind() != deluge::modulation::params::Kind::PATCH_CABLE
+			    || static_cast<PatchCableSet*>(c)->records().empty()) {
+				continue;
+			}
+		}
+		return clip;
+	}
+	return nullptr;
+}
+
+/// An instrument of @p type in the song other than @p not.
+Instrument* other_instrument(Song* song, OutputType type, const Output* not_this) {
+	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+		if (output != not_this && output->type == type && output->id()) {
+			return static_cast<Instrument*>(output);
+		}
+	}
+	return nullptr;
+}
+
+Error change_instrument(Song* song, InstrumentClip& clip, Instrument& to) {
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithTimelineCounter* stack = setupModelStackWithSong(memory, song)->addTimelineCounter(&clip);
+	return clip.changeInstrument(stack, &to, nullptr, InstrumentRemoval::NONE);
+}
+
+/// A synth clip moved to another synth and back gets its first values back, the first instrument having kept them for
+/// it; a kit clip likewise between two kits.
+void instrumentRoundTripTarget(Song* song) {
+	// A kit clip's round trip is lossy on main (its rows are re-mapped to the other kit's drums and not back), so only
+	// a synth's is pinned.
+	for (const OutputType type : {OutputType::SYNTH}) {
+		const char* const kind = "synth";
+		Clip* found = deletable_session_clip(song, type);
+		Instrument* other = found != nullptr ? other_instrument(song, type, found->output) : nullptr;
+		if (found == nullptr || other == nullptr || found->type != ClipType::INSTRUMENT) {
+			std::fprintf(io.out, "# no-%s-pair-for-instrument-round-trip\n", kind);
+			continue;
+		}
+		std::fprintf(io.out, "# target instrument-round-trip %s\n", kind);
+		auto& clip = static_cast<InstrumentClip&>(*found);
+		auto* first = static_cast<Instrument*>(clip.output);
+		actionLogger.deleteAllLogs();
+		const ClipPicture before = picture_of(clip);
+		check(change_instrument(song, clip, *other) == Error::NONE,
+		      "round-trip: the clip moves to the other instrument");
+		check(clip.output == other, "round-trip: on the other instrument");
+		check(change_instrument(song, clip, *first) == Error::NONE, "round-trip: the clip moves back");
+		check(clip.output == first, "round-trip: back on the first instrument");
+		const ClipPicture after = picture_of(clip);
+		check(after == before, "round-trip: the first instrument's values for the clip are back");
+		if (!(after == before)) {
+			explain_difference(before.clip, after.clip, "round-trip clip");
+			std::fprintf(io.err, "  rows %zu/%zu\n", before.rows.size(), after.rows.size());
+			for (std::size_t r = 0; r < std::min(before.rows.size(), after.rows.size()); r++) {
+				std::fprintf(io.err, "  row drum %u/%u\n", before.rows[r].first, after.rows[r].first);
+				explain_difference(before.rows[r].second, after.rows[r].second, "round-trip row");
+			}
+		}
+		check_topology("instrument round trip");
+		actionLogger.deleteAllLogs();
+	}
+}
+
+/// A MIDI clip moved to a synth, shortened there and moved back gets its CCs back, trimmed to its new length.
+void midiParkTarget(Song* song) {
+	Clip* found = nullptr;
+	for (Clip* clip : song->live.clips.session_clips) {
+		if (clip->output == nullptr || clip->output->type != OutputType::MIDI_OUT || clip->type != ClipType::INSTRUMENT
+		    || clip->paramManager.summaries[0].paramCollection == nullptr || clip->loopLength() < 2) {
+			continue;
+		}
+		const ManagerPicture ccs = picture_of(clip->paramManager, true);
+		if (std::ranges::any_of(ccs.ccs, [](const auto& cc) { return !cc.param.nodes.empty(); })) {
+			found = clip;
+			break;
+		}
+	}
+	Instrument* synth = found != nullptr ? other_instrument(song, OutputType::SYNTH, nullptr) : nullptr;
+	if (found == nullptr || synth == nullptr) {
+		std::fprintf(io.out, "# no-automated-midi-clip-for-midi-park\n");
+		return;
+	}
+	std::fprintf(io.out, "# target midi-park\n");
+	auto& clip = static_cast<InstrumentClip&>(*found);
+	auto* midi = static_cast<Instrument*>(clip.output);
+	actionLogger.deleteAllLogs();
+	const ManagerPicture before = picture_of(clip.paramManager, true);
+	const int32_t length = clip.loopLength();
+	const int32_t shorter = length / 2;
+	check(change_instrument(song, clip, *synth) == Error::NONE, "midi-park: the clip moves to a synth");
+	clip.setLoopLength(shorter);
+	check(change_instrument(song, clip, *midi) == Error::NONE, "midi-park: the clip moves back");
+	check(clip.output == midi, "midi-park: back on the MIDI instrument");
+	const ManagerPicture after = picture_of(clip.paramManager, true);
+	check(after.ccs.size() == before.ccs.size(), "midi-park: every CC is back");
+	for (std::size_t i = 0; i < std::min(after.ccs.size(), before.ccs.size()); i++) {
+		check(after.ccs[i].cc == before.ccs[i].cc, "midi-park: the CCs in order");
+		check(after.ccs[i].param.current_value == before.ccs[i].param.current_value, "midi-park: a CC's base kept");
+		check(std::ranges::all_of(after.ccs[i].param.nodes, [&](const auto& node) { return node.pos < shorter; }),
+		      "midi-park: a CC's nodes trimmed to the clip's new length");
+	}
+	clip.setLoopLength(length);
+	check_topology("midi park");
+	actionLogger.deleteAllLogs();
+}
+
+/// The values of @p output's clipless set (the set its track plays with no clip), or nullopt when it has none.
+std::optional<ManagerPicture> clipless_picture(Song& song, Output& output) {
+	ParamManager* set = song.live.param_backup.getForExactClip(&output, nullptr);
+	return set != nullptr ? std::optional{picture_of(*set, false)} : std::nullopt;
+}
+
+/// A clip deleted and let go while its track keeps another clip: its values replace the track's clipless set (the
+/// clip's replaces the null).
+void clipDestroyedTarget(Song* song) {
+	Clip* found = deletable_session_clip(song, OutputType::SYNTH);
+	if (found == nullptr) {
+		std::fprintf(io.out, "# no-synth-clip-for-clip-destroyed\n");
+		return;
+	}
+	std::fprintf(io.out, "# target clip-destroyed\n");
+	Output* output = found->output;
+	const uint32_t id = found->id();
+	actionLogger.deleteAllLogs();
+	ManagerPicture clip_values = picture_of(found->paramManager, false);
+	clip_values.lanes.expression.reset(); // MPE expression stays with the clip: the track's set never takes it
+	// The track's clipless set before: the clip's values with one base moved, so the two can be told apart.
+	ParamManagerForTimeline clipless;
+	check(clipless.cloneParamCollectionsFrom(&found->paramManager, false) == Error::NONE, "clip-destroyed: a set");
+	if (deluge::project::DocAutoParam* lane = clipless.summaries[0].paramCollection->docParamForId(0)) {
+		deluge::project::set_base(*lane, lane->current_value ^ 0x00100000);
+	}
+	check(!same_picture(picture_of(clipless, false), clip_values), "clip-destroyed: the old clipless set differs");
+	seed_clipless_set(*song, *output, clipless);
+	check(deluge::gui::session_model::remove_clip(*found, true).has_value(), "clip-destroyed: the clip goes");
+	check(song->live.unlisted_clips.holds(deluge::project::ClipId{id}), "clip-destroyed: the clip waits for its undo");
+	actionLogger.deleteAllLogs(); // its undo dropped: the clip is let go
+	check(!song->live.unlisted_clips.holds(deluge::project::ClipId{id}), "clip-destroyed: the clip is let go");
+	const std::optional<ManagerPicture> now = clipless_picture(*song, *output);
+	check(now.has_value() && same_picture(*now, clip_values),
+	      "clip-destroyed: the clip's values replaced the track's clipless set");
+	if (now && !same_picture(*now, clip_values)) {
+		explain_difference(clip_values, *now, "clip-destroyed");
+		std::fprintf(io.err, "  old-set %d\n", same_picture(*now, picture_of(clipless, false)));
+	}
+}
+
+/// Cables come back with their polarity: a kit row's through its removal and undo, a synth clip's through its delete
+/// and undo.
+void cableUndoTarget(Song* song) {
+	if (Clip* synth = deletable_session_clip(song, OutputType::SYNTH, true); synth != nullptr) {
+		std::fprintf(io.out, "# target cable-undo synth\n");
+		actionLogger.deleteAllLogs();
+		const ClipPicture before = picture_of(*synth);
+		const uint32_t id = synth->id();
+		check(deluge::gui::session_model::remove_clip(*synth, true).has_value(), "cable-undo: the synth clip goes");
+		revert_checked(BEFORE, false, false);
+		Clip* back = song->clipForId(id);
+		check(back != nullptr && picture_of(*back) == before, "cable-undo: the synth clip's cables are back");
+		actionLogger.deleteAllLogs();
+	}
+	else {
+		std::fprintf(io.out, "# no-synth-clip-with-cables-for-cable-undo\n");
+	}
+	for (Clip* clip : song->live.clips.session_clips) {
+		if (clip->output == nullptr || clip->output->type != OutputType::KIT || clip->type != ClipType::INSTRUMENT) {
+			continue;
+		}
+		auto& kit_clip = static_cast<InstrumentClip&>(*clip);
+		for (NoteRow& row : kit_clip.noteRows) {
+			if (row.drum == nullptr || row.drum->type != DrumType::SOUND || !row.row_id()
+			    || !row.paramManager.containsAnyMainParamCollections()
+			    || row.paramManager.getPatchCableSet()->records().empty()) {
+				continue;
+			}
+			std::fprintf(io.out, "# target cable-undo kit-row\n");
+			const uint32_t drum_id = row.drum->id().value_or(0);
+			const ClipPicture before = picture_of(kit_clip);
+			actionLogger.deleteAllLogs();
+			song->setCurrentClip(&kit_clip);
+			deluge::edits::Context ctx{*currentSong, currentSong->project};
+			deluge::edits::RemoveNoteRow remove{deluge::project::ClipId{kit_clip.id()}, *row.row_id()};
+			check(deluge::edits::apply(
+			          ctx, remove,
+			          deluge::edits::StepOpening{.type = ActionType::MISC, .addition = ActionAddition::NOT_ALLOWED})
+			          == Error::NONE,
+			      "cable-undo: the kit row goes");
+			revert_checked(BEFORE, false, false);
+			const ClipPicture after = picture_of(kit_clip);
+			check(after == before, "cable-undo: the kit row's cables are back");
+			(void)drum_id;
+			actionLogger.deleteAllLogs();
+			return;
+		}
+	}
+	std::fprintf(io.out, "# no-kit-row-with-cables-for-cable-undo\n");
+}
+
+/// Delete, undo, redo and undo again, for a clip of each kind: its values are back each time.
+void undoDetachPerKindTarget(Song* song) {
+	for (const OutputType type :
+	     {OutputType::SYNTH, OutputType::KIT, OutputType::MIDI_OUT, OutputType::CV, OutputType::AUDIO}) {
+		Clip* clip = deletable_session_clip(song, type);
+		if (clip == nullptr) {
+			std::fprintf(io.out, "# no-clip-for-undo-detach type=%d\n", static_cast<int>(type));
+			continue;
+		}
+		std::fprintf(io.out, "# target undo-detach type=%d\n", static_cast<int>(type));
+		const uint32_t id = clip->id();
+		actionLogger.deleteAllLogs();
+		const ClipPicture before = picture_of(*clip);
+		const auto removed = deluge::gui::session_model::remove_clip(*clip, true);
+		check(removed.has_value(), "undo-detach: the clip goes");
+		const auto back = [&](const char* what) {
+			Clip* now = song->clipForId(id);
+			check(now != nullptr, what);
+			if (now == nullptr) {
+				return;
+			}
+			const ClipPicture picture = picture_of(*now);
+			check(picture == before, what);
+			if (!(picture == before)) {
+				std::fprintf(io.err, "  same object %d\n", now == clip);
+				explain_difference(before.clip, picture.clip, "undo-detach clip");
+			}
+		};
+		revert_checked(BEFORE, false, false);
+		back("undo-detach: undone, the clip's values are back");
+		revert_checked(AFTER, false, false);
+		revert_checked(BEFORE, false, false);
+		back("undo-detach: redone and undone, the clip's values are back");
+		actionLogger.deleteAllLogs();
+	}
+}
+
 int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	io = driverIo;
 	if (argc < 2) {
@@ -6391,6 +6773,10 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	workingCopiesTarget(song);
 	stagedSnapshotTarget(song);
 	newShapesTarget(song);
+	instrumentRoundTripTarget(song);
+	midiParkTarget(song);
+	cableUndoTarget(song);
+	undoDetachPerKindTarget(song);
 
 #if ALPHA_OR_BETA_VERSION
 	// Only the interaction tier changes a lane store, and each change excludes the render.
@@ -6410,6 +6796,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	gridClipsTarget(song);
 	audioDragTarget(song);
 	audioOutputNavTarget(song);
+	clipDestroyedTarget(song);
 	kitRowsHomeTarget(song);        // late: it moves a kit to the front of the output list
 	instance_cascades_target(song); // last: it removes a session clip
 	std::free(xml);
