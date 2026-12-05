@@ -3,6 +3,7 @@
 
 #include "instruments/float/float_instrument.h"
 #include "instruments/float/rows/warp_row.h"
+#include "instruments/float/rows/wfm_row.h"
 #include "synth/pool/owned_pool.h"
 
 #include "test_host.h"
@@ -115,6 +116,72 @@ describe float_resources("the float instrument's wavetables", ${
 		expect(rig.inst.set_state(table_state("WT/B.wav"))).to_equal(true);
 		expect(rig.host.released.size()).to_equal(std::size_t{1});
 		expect(rig.host.released[0]).to_equal(std::string{"WT/A.wav"});
+	});
+
+	it("asks for a built-in at its read rate", _ {
+		Direct::State s = table_state("builtin:vowels");
+		auto& sound = std::get<sfp::WarpSound>(s.layers[0].engine);
+		sound.osc[0].slots[0] = sfp::WarpSlotSound{.mode = warp::Mode::FM_PHASE, .modulator = sfp::Modulator::OTHER_OSC};
+		DirectRig rig{s};
+		expect(rig.host.leases.size()).to_equal(std::size_t{1});
+		expect(rig.host.leases.begin()->second).to_equal(std::string{"builtin:vowels@88200"});
+		expect(static_cast<int>(rig.host.kinds.begin()->second))
+		    .to_equal(static_cast<int>(plugin::ResourceKind::FLOAT_WAVETABLE));
+	});
+
+	it("asks for a rotating table for WAVETABLE_2D, and a file without a rate", _ {
+		Direct::State s = table_state("WT/A.wav");
+		std::get<sfp::WarpSound>(s.layers[0].engine).osc[0].shape = warp::Shape::WAVETABLE_2D;
+		DirectRig rig{s};
+		expect(rig.host.leases.begin()->second).to_equal(std::string{"WT/A.wav"});
+		expect(static_cast<int>(rig.host.kinds.begin()->second))
+		    .to_equal(static_cast<int>(plugin::ResourceKind::FLOAT_WAVETABLE_2D));
+	});
+
+	it("re-leases with the new kind when a shape moves between flat and rotating", _ {
+		DirectRig rig{table_state("WT/A.wav")};
+		Direct::State rotating = table_state("WT/A.wav");
+		std::get<sfp::WarpSound>(rotating.layers[0].engine).osc[0].shape = warp::Shape::WAVETABLE_2D;
+		expect(rig.inst.set_state(rotating)).to_equal(true);
+		std::ignore = run(rig, {}, 1);
+		expect(rig.inst.set_state(rotating)).to_equal(true); // frees the flat generation
+		std::size_t rotating_requests = 0;
+		for (const auto& [lease, kind] : rig.host.kinds) {
+			rotating_requests += kind == plugin::ResourceKind::FLOAT_WAVETABLE_2D ? 1 : 0;
+		}
+		expect(rotating_requests).to_be_greater_than(std::size_t{0});
+		expect(rig.host.released.size()).to_be_greater_than(std::size_t{0});
+		expect(rig.host.released[0]).to_equal(std::string{"WT/A.wav"});
+	});
+
+	it("gives a new warp layer built-in table paths, leased only while a shape reads one", _ {
+		const Direct::State s{};
+		expect(std::string{s.layers[0].wavetables[0].view()}).to_equal(std::string{"builtin:sine-saw"});
+		expect(std::string{s.layers[0].wavetables[1].view()}).to_equal(std::string{"builtin:sine-saw"});
+		DirectRig rig{s};
+		expect(rig.host.leases.size()).to_equal(std::size_t{0});
+	});
+
+	it("gives a new Wavetable FM layer its six built-ins", _ {
+		using Wfm = deluge::instruments::fp::State<WarpRow, WfmRow>;
+		const Wfm::Layer layer = deluge::instruments::fp::layer_for<WfmRow, WarpRow, WfmRow>();
+		const std::array<std::string_view, 6> want{"builtin:sine-saw", "builtin:harmonic-scan", "builtin:vowels",
+		                                           "builtin:drawbars", "builtin:sine-saw",      "builtin:harmonic-scan"};
+		for (std::size_t k = 0; k < want.size(); ++k) {
+			expect(std::string{layer.wavetables[k].view()}).to_equal(std::string{want[k]});
+		}
+		expect(std::holds_alternative<sfp::WfmSound>(layer.engine)).to_equal(true);
+	});
+
+	it("reads a saved empty path back empty", _ {
+		Direct::State saved{};
+		saved.layers[0].wavetables[0].set("");
+		saved.layers[0].wavetables[1].set("");
+		const auto value = Direct::encode(saved, {});
+		Direct::State back{};
+		expect(Direct::decode(value, back, {}).has_value()).to_equal(true);
+		expect(back.layers[0].wavetables[0].empty()).to_equal(true);
+		expect(back.layers[0].wavetables[1].empty()).to_equal(true);
 	});
 
 	it("releases every lease when deactivated", _ {

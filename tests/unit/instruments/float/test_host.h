@@ -95,11 +95,13 @@ struct TestHost {
 		allocations.erase(p);
 		::operator delete(p, std::align_val_t{64});
 	}
-	[[nodiscard]] plugin::ResourceHandle request(plugin::ResourceKind /*kind*/, std::string_view path) {
+	[[nodiscard]] plugin::ResourceHandle request(plugin::ResourceKind kind, std::string_view path) {
 		const uint32_t lease = next_lease++;
 		leases[lease] = std::string{path};
+		kinds[lease] = kind;
 		return lease;
 	}
+	std::map<uint32_t, plugin::ResourceKind> kinds; ///< Each lease's kind, as requested (kept after release).
 	void release(plugin::ResourceHandle handle) {
 		const auto found = leases.find(handle);
 		if (found != leases.end()) {
