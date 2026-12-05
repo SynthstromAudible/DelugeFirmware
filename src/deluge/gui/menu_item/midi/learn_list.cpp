@@ -383,7 +383,10 @@ void LearnList::refresh() try {
 		auto append = [&](int group, Output* output) {
 			Mappings mappings;
 			mappings.collect(group, output);
-			rows.push_back({.text = groupName(group, output), .track = output, .count = mappings.count});
+			if (mappings.count > 0) {
+				rows.push_back(
+				    {.text = groupName(group, output), .track = output, .count = mappings.count, .group = group});
+			}
 		};
 		forEachGroup(append);
 	}
@@ -478,7 +481,7 @@ MenuItem* LearnList::selectButtonPress() {
 	}
 	details->song = currentSong;
 	details->categoryTrack = rows[selected].track;
-	details->category = selected;
+	details->category = rows[selected].group;
 	details->categoryTitle = std::move(rows[selected].text);
 	return details;
 }
@@ -491,8 +494,8 @@ void LearnList::unlearnAction() {
 	if (!allowsLearnMode()) {
 		return;
 	}
-	int group = details ? selected : category;
 	auto& row = rows[selected];
+	int group = details ? row.group : category;
 	Output* track = details ? row.track : categoryTrack;
 	if (song == currentSong && trackStillExists(track)) {
 		Mappings{.remove = details ? -1 : selected, .selectedMapping = row.mapping, .clearGroup = details != nullptr}

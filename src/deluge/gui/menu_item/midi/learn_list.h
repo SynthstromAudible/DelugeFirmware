@@ -15,6 +15,7 @@ struct LearnListRow {
 	const LearnedMIDI* mapping = nullptr;
 	Output* track = nullptr;
 	int count = 0;
+	int group = 0;
 };
 
 class LearnList final : public MenuItem {
