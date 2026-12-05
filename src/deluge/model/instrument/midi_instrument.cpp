@@ -115,7 +115,8 @@ bool MIDIInstrument::modEncoderButtonAction(uint8_t whichModEncoder, bool on,
 bool MIDIInstrument::doesAutomationExistOnMIDIParam(ModelStackWithThreeMainThings* modelStack, int32_t cc) {
 	bool automationExists = false;
 
-	ModelStackWithAutoParam* modelStackWithAutoParam = getParamToControlFromInputMIDIChannel(cc, modelStack);
+	// Asking creates nothing: a CC the clip lacks has no automation.
+	ModelStackWithAutoParam* modelStackWithAutoParam = getParamForCC(cc, modelStack, false);
 	if (modelStackWithAutoParam->autoParam) {
 		automationExists = modelStackWithAutoParam->autoParam->isAutomated();
 	}
@@ -218,7 +219,7 @@ noParam:
 
 	int32_t paramId = modKnobCCAssignments[modKnobMode * kNumPhysicalModKnobs + whichModEncoder];
 
-	return getParamToControlFromInputMIDIChannel(paramId, modelStack);
+	return getParamForCC(paramId, modelStack, allowCreation);
 }
 
 // modelStack->autoParam will be NULL in this rare case!!
@@ -234,6 +235,11 @@ int32_t MIDIInstrument::getKnobPosForNonExistentParam(int32_t whichModEncoder, M
 
 ModelStackWithAutoParam*
 MIDIInstrument::getParamToControlFromInputMIDIChannel(int32_t cc, ModelStackWithThreeMainThings* modelStack) {
+	return getParamForCC(cc, modelStack, true);
+}
+
+ModelStackWithAutoParam* MIDIInstrument::getParamForCC(int32_t cc, ModelStackWithThreeMainThings* modelStack,
+                                                       bool allowCreation) {
 	// ensure that we are trying to create a param for a valid cc number
 	bool is_cc_valid = ((cc >= 0) && (cc < kNumCCExpression));
 
@@ -273,10 +279,8 @@ expressionParam:
 	ModelStackWithParamId* modelStackWithParamId =
 	    modelStack->addParamCollectionAndId(summary->paramCollection, summary, paramId);
 
-	return summary->paramCollection->getAutoParamFromId(
-	    modelStackWithParamId,
-	    true); // Yes we do want to force creating it even if we're not recording - so the level indicator can update
-	           // for the user
+	// Only an edit creates a CC the clip lacks: looking one up to show it, or to find out about it, creates nothing.
+	return summary->paramCollection->getAutoParamFromId(modelStackWithParamId, allowCreation);
 }
 
 void MIDIInstrument::ccReceivedFromInputMIDIChannel(int32_t cc, int32_t value,
@@ -898,8 +902,8 @@ int32_t MIDIInstrument::getFirstUnusedCC(ModelStackWithThreeMainThings* modelSta
 	// stopAt may never be reached (e.g. it's an unlabeled CC while unlabeled CCs are hidden), so also stop once
 	// the search wraps back around to where it started.
 	do {
-		ModelStackWithAutoParam* modelStackWithAutoParam =
-		    getParamToControlFromInputMIDIChannel(proposedCC, modelStack);
+		// Looking creates nothing: a CC the clip lacks is unused.
+		ModelStackWithAutoParam* modelStackWithAutoParam = getParamForCC(proposedCC, modelStack, false);
 		if (!modelStackWithAutoParam->autoParam || !modelStackWithAutoParam->autoParam->isAutomated()) {
 			return proposedCC;
 		}
@@ -913,7 +917,8 @@ int32_t MIDIInstrument::getFirstUnusedCC(ModelStackWithThreeMainThings* modelSta
 Error MIDIInstrument::moveAutomationToDifferentCC(int32_t oldCC, int32_t newCC,
                                                   ModelStackWithThreeMainThings* modelStack) {
 
-	ModelStackWithAutoParam* modelStackWithAutoParam = getParamToControlFromInputMIDIChannel(oldCC, modelStack);
+	// A CC the clip lacks has nothing to move, so isn't created to find that out.
+	ModelStackWithAutoParam* modelStackWithAutoParam = getParamForCC(oldCC, modelStack, false);
 
 	AutoParam* oldParam = modelStackWithAutoParam->autoParam;
 	if (!oldParam) {
@@ -1413,7 +1418,8 @@ void MIDIInstrument::combineMPEtoMono(int32_t value32, int32_t expressionDimensi
 ModelStackWithAutoParam* MIDIInstrument::getModelStackWithParam(ModelStackWithTimelineCounter* modelStack, Clip* clip,
                                                                 int32_t paramID,
                                                                 deluge::modulation::params::Kind paramKind,
-                                                                bool affectEntire, bool useMenuStack) {
+                                                                bool affectEntire, bool useMenuStack,
+                                                                bool allowCreation) {
 	ModelStackWithAutoParam* modelStackWithParam = nullptr;
 
 	ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
@@ -1424,7 +1430,7 @@ ModelStackWithAutoParam* MIDIInstrument::getModelStackWithParam(ModelStackWithTi
 
 		if (paramManager && paramManager->containsAnyParamCollectionsIncludingExpression()) {
 
-			modelStackWithParam = getParamToControlFromInputMIDIChannel(paramID, modelStackWithThreeMainThings);
+			modelStackWithParam = getParamForCC(paramID, modelStackWithThreeMainThings, allowCreation);
 		}
 	}
 

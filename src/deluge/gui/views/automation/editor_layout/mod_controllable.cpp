@@ -96,9 +96,11 @@ void AutomationEditorLayoutModControllable::renderAutomationEditor(
     ModelStackWithAutoParam* modelStackWithParam, Clip* clip, RGB image[][kDisplayWidth + kSideBarWidth],
     uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth], int32_t renderWidth, int32_t xScroll, uint32_t xZoom,
     int32_t effectiveLength, int32_t xDisplay, bool drawUndefinedArea, params::Kind kind, bool isBipolar) {
-	if (modelStackWithParam && modelStackWithParam->autoParam) {
+	// A route or MIDI CC the clip lacks draws as unautomated, at the value a turn edits.
+	if (modelStackWithParam && (modelStackWithParam->autoParam || modelStackWithParam->paramCollection)) {
 		renderAutomationColumn(modelStackWithParam, image, occupancyMask, effectiveLength, xDisplay,
-		                       modelStackWithParam->autoParam->isAutomated(), xScroll, xZoom, kind, isBipolar);
+		                       modelStackWithParam->autoParam && modelStackWithParam->autoParam->isAutomated(), xScroll,
+		                       xZoom, kind, isBipolar);
 	}
 	if (drawUndefinedArea) {
 		renderUndefinedArea(xScroll, xZoom, effectiveLength, image, occupancyMask, renderWidth,
@@ -844,7 +846,7 @@ void AutomationEditorLayoutModControllable::pasteAutomation(ModelStackWithAutoPa
 
 	float scaleFactor = (float)pastedAutomationWidth / getCopiedParamAutomation()->width;
 
-	if (modelStackWithParam && modelStackWithParam->autoParam) {
+	if (createParamForWrite(modelStackWithParam)) {
 		Action* action = actionLogger.getNewAction(ActionType::AUTOMATION_PASTE);
 
 		if (action) {
@@ -909,12 +911,21 @@ uint32_t AutomationEditorLayoutModControllable::getMiddlePosFromSquare(int32_t x
 
 // this function obtains a parameters value and converts it to a knobPos
 // the knobPos is used for rendering the current parameter values in the automation editor
+int32_t AutomationEditorLayoutModControllable::getSelectedPos(int32_t effectiveLength) {
+	if (getPadSelectionOn() && getLeftPadSelectedX() != kNoSelection) {
+		return static_cast<int32_t>(getMiddlePosFromSquare(getLeftPadSelectedX(), effectiveLength,
+		                                                   currentSong->xScroll[getNavSysId()],
+		                                                   currentSong->xZoom[getNavSysId()]));
+	}
+	return view.modLength != 0u ? static_cast<int32_t>(view.modPos) : -1;
+}
+
 // it's also used for obtaining the start and end position values for a multi pad press
 // and also used for increasing/decreasing parameter values with the mod encoders
 int32_t AutomationEditorLayoutModControllable::getAutomationParameterKnobPos(ModelStackWithAutoParam* modelStack,
                                                                              uint32_t squareStart) {
 	// obtain value corresponding to the two pads that were pressed in a multi pad press action
-	int32_t currentValue = modelStack->autoParam->getValuePossiblyAtPos(squareStart, modelStack);
+	int32_t currentValue = modelStack->paramCollection->getValueToShow(modelStack, static_cast<int32_t>(squareStart));
 	int32_t knobPos = modelStack->paramCollection->paramValueToKnobPos(currentValue, modelStack);
 
 	return knobPos;
@@ -1083,6 +1094,19 @@ void AutomationEditorLayoutModControllable::updateAutomationModPosition(ModelSta
 	}
 }
 
+// An edit about to write the clip's automation, a press writing a pad's region or a paste with something to paste,
+// creates a route or MIDI CC the clip lacks. Called once the edit is known to write: a press past the clip's end,
+// selecting a pad, or a paste with nothing copied creates nothing.
+bool AutomationEditorLayoutModControllable::createParamForWrite(ModelStackWithAutoParam* modelStack) {
+	if (modelStack == nullptr) {
+		return false;
+	}
+	if (modelStack->autoParam == nullptr && modelStack->paramCollection != nullptr) {
+		static_cast<void>(modelStack->paramCollection->getAutoParamFromId(modelStack, true));
+	}
+	return modelStack->autoParam != nullptr;
+}
+
 // takes care of setting the automation value for the single pad that was pressed
 void AutomationEditorLayoutModControllable::handleAutomationSinglePadPress(ModelStackWithAutoParam* modelStackWithParam,
                                                                            Clip* clip, int32_t xDisplay,
@@ -1132,11 +1156,11 @@ void AutomationEditorLayoutModControllable::handleAutomationParameterChange(
 		}
 	}
 
-	else if (modelStackWithParam && modelStackWithParam->autoParam) {
+	else if (modelStackWithParam) {
 
 		uint32_t squareStart = getPosFromSquare(xDisplay, xScroll, xZoom);
 
-		if (squareStart < effectiveLength) {
+		if (squareStart < effectiveLength && createParamForWrite(modelStackWithParam)) {
 			// use default interpolation settings
 			initInterpolation();
 
@@ -1226,7 +1250,7 @@ void AutomationEditorLayoutModControllable::handleAutomationMultiPadPress(
 		return;
 	}
 
-	if (modelStackWithParam && modelStackWithParam->autoParam) {
+	if (createParamForWrite(modelStackWithParam)) {
 		int32_t firstPadLeftEdge = getPosFromSquare(firstPadX, xScroll, xZoom);
 		int32_t secondPadRightEdge = getPosFromSquare(secondPadX + 1, xScroll, xZoom);
 
@@ -1365,7 +1389,8 @@ void AutomationEditorLayoutModControllable::renderAutomationDisplayForMultiPadPr
 		return;
 	}
 
-	if (modelStackWithParam && modelStackWithParam->autoParam) {
+	// A route or MIDI CC the clip lacks shows the value a turn edits at both ends, as the grid draws it.
+	if (modelStackWithParam && (modelStackWithParam->autoParam || modelStackWithParam->paramCollection)) {
 		int32_t firstPadLeftEdge = getPosFromSquare(getLeftPadSelectedX(), xScroll, xZoom);
 		int32_t secondPadRightEdge = getPosFromSquare(getRightPadSelectedX() + 1, xScroll, xZoom);
 

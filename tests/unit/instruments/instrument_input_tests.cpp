@@ -564,6 +564,59 @@ TEST(InstrumentInputTests, APatchCableRecreatedFromItsMenuHasThePolarityItShows)
 	showNoUI();
 }
 
+// A gold knob assigned to a route the synth lacks. Naming the knob's parameter, as holding it does, and drawing its
+// indicator create nothing, so they take none of the clip's cable slots; turning the knob creates the route
+// (View::getModelStackWithParam()).
+TEST(InstrumentInputTests, AGoldKnobCreatesARouteTheSoundLacksOnlyWhenTurned) {
+	Instruments world;
+	ParamDescriptor route;
+	route.setToHaveParamAndSource(params::LOCAL_PAN, PatchSource::LFO_GLOBAL_1);
+	world.synth->modKnobs[*world.synth->getModKnobMode()][0].paramDescriptor = route;
+	PatchCableSet* cables = world.synth_clip->paramManager.getPatchCableSet();
+	const int32_t before = cables->numPatchCables;
+	view.setActiveModControllableTimelineCounter(world.synth_clip);
+
+	std::array<char, 30> name{};
+	view.getParameterNameFromModEncoder(0, name.data());
+	CHECK(name.front() != '\0');
+	view.setKnobIndicatorLevel(0);
+	LONGS_EQUAL(before, cables->numPatchCables);
+
+	view.modEncoderAction(0, 1);
+	LONGS_EQUAL(before + 1, cables->numPatchCables);
+	ParamDescriptor pan;
+	pan.setToHaveParamOnly(params::LOCAL_PAN);
+	CHECK(cables->getPatchCableIndex(PatchSource::LFO_GLOBAL_1, pan) != kNoSelection);
+}
+
+// The automation editor looks a route up to draw it, select it or show its value, and creates it only for an edit
+// which writes it (AutomationView::getModelStackWithParamForClip()). A route the clip lacks shows the value a turn
+// edits: none.
+TEST(InstrumentInputTests, TheAutomationEditorCreatesARouteOnlyForAnEdit) {
+	Instruments world;
+	ParamDescriptor route;
+	route.setToHaveParamAndSource(params::LOCAL_PAN, PatchSource::LFO_GLOBAL_1);
+	const auto id = static_cast<int32_t>(route.data);
+	PatchCableSet* cables = world.synth_clip->paramManager.getPatchCableSet();
+	const int32_t before = cables->numPatchCables;
+	// The editor shows the current clip.
+	world.song->setCurrentClip(world.synth_clip);
+	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+	auto* stack = world.stack(memory)->addTimelineCounter(world.synth_clip);
+
+	ModelStackWithAutoParam* looked =
+	    automationView.getModelStackWithParamForClip(stack, world.synth_clip, id, params::Kind::PATCH_CABLE);
+	CHECK(looked->autoParam == nullptr);
+	CHECK(looked->paramCollection == cables);
+	LONGS_EQUAL(0, looked->paramCollection->getValueToShow(looked, -1));
+	LONGS_EQUAL(before, cables->numPatchCables);
+
+	ModelStackWithAutoParam* edited =
+	    automationView.getModelStackWithParamForClip(stack, world.synth_clip, id, params::Kind::PATCH_CABLE, true);
+	CHECK(edited->autoParam != nullptr);
+	LONGS_EQUAL(before + 1, cables->numPatchCables);
+}
+
 // One relative CC is learned to the synth and to the kit's drum. The synth's clip records, so its edit is made as
 // the CC arrives during a song's write; the drum's waits. Each is made once: handling the message again for the
 // drum, once the song is written, passes over the synth.

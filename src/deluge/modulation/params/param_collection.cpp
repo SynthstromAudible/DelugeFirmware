@@ -116,6 +116,12 @@ PLACE_SDRAM_TEXT int32_t ParamCollection::getValueForFollow(ModelStackWithAutoPa
 	                                              : getValueForControl(modelStack);
 }
 
+PLACE_SDRAM_TEXT int32_t ParamCollection::getValueToShow(ModelStackWithAutoParam* modelStack, int32_t pos) {
+	// A route or CC the clip lacks has no automation to read: it shows the value a control reads.
+	return pos >= 0 && modelStack->autoParam != nullptr ? modelStack->autoParam->getValueAtPos(pos, modelStack)
+	                                                    : getValueForFollow(modelStack);
+}
+
 PLACE_SDRAM_TEXT void ParamCollection::setValueFromFollow(int32_t value, ModelStackWithAutoParam const* modelStack) {
 	using namespace deluge::modulation::params;
 	// Absolute automation, e.g. the song's tempo, takes the value as live input does.

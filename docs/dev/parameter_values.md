@@ -546,6 +546,47 @@ already wait for the card routine to end.
   `ARecordingSynthsEditIsntMadeAgainForAKitWhichWaited` and
   `AClipAddedToTheArrangementDuringASongWriteGoesAfterTheOthers`, and a test for each of the five checks above.
 
+### What a control shows
+
+`ParamCollection::getValueToShow()`. Every control shows, and picks up from, the same value of a parameter:
+
+- at a position a pad, region or held note selects, its automation's value there. The automation editor's is the
+  middle of the pad selected in pad selection mode (`AutomationEditorLayoutModControllable::getSelectedPos()`), as a
+  press there shows; elsewhere it's the region a held note selects (`View::modPos`);
+- otherwise `getValueForFollow()`: the value playing of a clip playing its automation during playback, else the
+  clip value a turn edits. A clip selected while another plays shows its clip value, not the last value its
+  automation reached.
+
+Its readers: the gold knob indicators (`View::setKnobIndicatorLevel()`), the automation editor's readout, LEDs and
+pad values (`AutomationView::displayAutomation()`, `getAutomationParameterKnobPos()`), performance view's readout,
+note locks' read of an unlocked note, and MIDI Follow's pickup and feedback. Edits read the layer they edit
+(`getValueForControl()`), and performance view's restore the live value it overrides. A route the clip lacks is
+shown by `TheAutomationEditorCreatesARouteOnlyForAnEdit`.
+
+### Only an edit creates a parameter
+
+A route or MIDI CC is created by an edit. Looking one up to show it, or to find out about it, creates nothing:
+created in the clip, it would take a cable slot there, and play and save there.
+
+- Creation is asked for: `ModelStackWithThreeMainThings::getPatchCableAutoParamFromId()`,
+  `Output::getModelStackWithParam()` and `AutomationView::getModelStackWithParamForClip()` create only with
+  `allowCreation`, which defaults to false, and `MIDIInstrument::getParamForCC()` takes it. A new caller which doesn't
+  ask creates nothing.
+- What creates: a press writing a pad's region in the automation editor, or a paste, each creating where it writes
+  (`createParamForWrite()`), so not for a pad past the clip's end or with nothing to paste; and an edit
+  without a pad, which looks the parameter up to create it: the gold knobs and the automation editor's encoder.
+  Learned knobs, live input, undo, templates and moving a MIDI CC's automation create through their own paths.
+- What doesn't: drawing the automation editor's grid, overview and displays, selecting a pad, releasing one,
+  shortcuts, copying, deleting and shifting automation, the knob indicators and the name of a knob's parameter, and
+  the MIDI clip's CC searches (`getFirstUnusedCC()`, `doesAutomationExistOnMIDIParam()`, the CC a move takes
+  automation from).
+- So display treats a parameter with a collection as there, lane or not: the overview shows a MIDI CC the clip hasn't
+  used as available, as it does a route the clip lacks, and the grid and readouts draw it unautomated at the value a
+  turn edits. Two selected pads show that value at both ends.
+- Copying a parameter the clip lacks still empties the clipboard and says there's nothing to copy, and pasting
+  with nothing copied says so, without creating it, from both of the editor's copy and paste shortcuts.
+- Tested by `AGoldKnobCreatesARouteTheSoundLacksOnlyWhenTurned` and `TheAutomationEditorCreatesARouteOnlyForAnEdit`.
+
 ## Validation and costs
 
 See [the parameter tests](../../tests/unit/parameters/README.md) for the CI-executable production-code tests.
