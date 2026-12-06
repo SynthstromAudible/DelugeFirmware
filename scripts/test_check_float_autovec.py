@@ -4,7 +4,15 @@
 # Licensed under the GNU General Public License v3 or later; see LICENSE.
 """check_float_autovec.py: which units it compiles, how it rewrites their commands, which remarks it counts, and
 (with a clang for armv7a on the path) that the remark it looks for is the one Clang gives a plain float loop and
-withholds from a marked one."""
+withholds from a marked one.
+
+Gate float-autovec-selftest:
+    the check takes a multi-config tree's Release C and C++ units only; it drops a unit's output, dependency files
+    and -flto=thin and asks for the vectorizer's analysis remarks; it counts each site of either float refusal ("unsafe
+    FP support", or a reduction it may not reorder) once and no other remark; and, with clang for armv7a, a plain
+    float loop and a float sum each draw the refusal while a loop marked vectorize(enable) or
+    vectorize(disable) interleave(disable) draws none
+"""
 
 from __future__ import annotations
 
