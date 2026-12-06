@@ -2,6 +2,7 @@
 // shaper's and filter/amp's blocks for the params and the note, a bank's lanes as one part each; none is in Shared, and
 // the amp program it is given (the layer's ENV 1) becomes its settings.
 
+#include "filter_amp_matchers.h"
 #include "instruments/float/engine_row.h"
 #include "instruments/float/rows/warp_row.h"
 #include "serialization/tree.h"
@@ -31,6 +32,7 @@ using namespace deluge::instruments::fp;
 constexpr std::size_t kToneBlock = 64;
 namespace sfp = deluge::synth::fp;
 namespace warp = deluge::dsp::fp::warp;
+using deluge::test::filter_amp_is;
 
 [[nodiscard]] std::vector<float> defaults() {
 	std::vector<float> v;
@@ -57,17 +59,6 @@ void set(std::vector<float>& values, WarpParam p, float v) {
 [[nodiscard]] sfp::WarpPartControls controls_for(std::span<const float> values, const PartInput& part,
                                                  const RowContext& rc) {
 	return detail::warp_controls<float>(values, std::span<const PartInput, 1>{&part, 1}, rc);
-}
-
-/// Whether one filter/amp block @p a equals @p b field by field, bit for bit (the SVF's mode byte is padded, so not
-/// by memcmp); @p lane reads a field of @p a.
-template <class A, class Lane>
-[[nodiscard]] bool filter_amp_is(const A& a, const sfp::FilterAmpStage::BlockT<float>& b, const Lane& lane) {
-	const auto bits = [](float x) { return std::bit_cast<uint32_t>(x); };
-	return lane(a.svf.k) == bits(b.svf.k) && lane(a.svf.a1) == bits(b.svf.a1) && lane(a.svf.a2) == bits(b.svf.a2)
-	       && lane(a.svf.a3) == bits(b.svf.a3) && lane(a.gain) == bits(b.gain) && lane(a.level) == bits(b.level)
-	       && lane(a.colour) == bits(b.colour) && lane(a.short_decay) == bits(b.short_decay)
-	       && lane(a.decay_tail) == bits(b.decay_tail) && lane(a.attack) == bits(b.attack);
 }
 
 /// Whether lane @p l of the bank's @p bank holds one part's @p one, bit for bit: the warp block whole (no padding),
