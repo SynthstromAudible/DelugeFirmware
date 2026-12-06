@@ -1065,6 +1065,10 @@ void MidiFollow::handleReceivedCC(MIDICable& cable, ModelStackWithTimelineCounte
 		}
 
 		timelineCounter->possiblyCloneForArrangementRecording(&modelStackWithTimelineCounter);
+		// Arrangement recording records into the take it cloned from the clip, which the model stack now has.
+		if (clip != nullptr) {
+			clip = static_cast<Clip*>(modelStackWithTimelineCounter.getTimelineCounter());
+		}
 	}
 
 	// directly access the parameter from the CC number
