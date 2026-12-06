@@ -596,7 +596,7 @@ void View::instrumentMidiLearnPadPressed(bool on, Instrument* instrument) {
 
 	else if (thingPressedForMidiLearn == MidiLearn::INSTRUMENT_INPUT) {
 		if (deleteMidiCommandOnRelease) {
-			clearMelodicInstrumentMonoExpressionIfPossible(); // In case it gets "stuck".
+			instrumentPressedForMIDILearn->clearMonoExpression(); // In case it gets "stuck".
 			learnedThing->clear();
 			instrument->beenEdited(false);
 		}
@@ -735,7 +735,7 @@ isMPEZone:
 
 			// We need to reset the expression params, in case they've gotten stuck. This was mostly prone to happening
 			// when doing the "learn MPE input" multi-finger trick.
-			clearMelodicInstrumentMonoExpressionIfPossible();
+			instrumentPressedForMIDILearn->clearMonoExpression();
 
 			learnedThing->channelOrZone = channelOrZone;
 			learnedThing->cable = &cable;
@@ -748,28 +748,6 @@ isMPEZone:
 			}
 
 			break;
-		}
-	}
-}
-
-void View::clearMelodicInstrumentMonoExpressionIfPossible() {
-
-	ParamManager* paramManager = instrumentPressedForMIDILearn->getParamManager(
-	    currentSong); // Could be NULL, e.g. for CVInstruments with no Clips
-
-	if (paramManager) {
-		ParamCollectionSummary* expressionParamsSummary = paramManager->getExpressionParamSetSummary();
-		ExpressionParamSet* expressionParams = (ExpressionParamSet*)expressionParamsSummary->paramCollection;
-		if (expressionParams) {
-
-			char modelStackMemory[MODEL_STACK_MAX_SIZE];
-			ModelStackWithParamCollection* modelStack =
-			    setupModelStackWithSong(modelStackMemory, currentSong)
-			        ->addTimelineCounter(instrumentPressedForMIDILearn->getActiveClip()) // Could be NULL
-			        ->addOtherTwoThingsButNoNoteRow(instrumentPressedForMIDILearn->toModControllable(), paramManager)
-			        ->addParamCollection(expressionParams, expressionParamsSummary);
-
-			expressionParams->clearValues(modelStack);
 		}
 	}
 }
