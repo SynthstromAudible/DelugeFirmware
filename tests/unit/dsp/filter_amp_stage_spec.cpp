@@ -241,6 +241,27 @@ describe filter_amp_stage_spec_body("FilterAmpStage", ${
 		to_be_at_most(expect(relative_rms(fa, ref)), 0.05);
 	});
 
+	it("steps FOLLOW's envelope in the envelope's own runs, as AmpStage's, bit for bit, whatever its control points", _ {
+		const FA::Shared shared{.path = FilterAmpPath::LPG_FOLLOW};
+		const NoteOn on{.note = 60.f};
+		const auto c = FA::coefficients(shared, settings(), on);
+		auto state = FA::start(shared, settings(), on);
+		const AmpStage::Shared amp_shared{};
+		const auto amp_c = AmpStage::coefficients(amp_shared, settings(), on);
+		auto amp_state = AmpStage::start(amp_shared, settings(), on);
+		for (std::size_t k = 0; k < 40; ++k) {
+			if (k == 20) {
+				FA::release(shared, c, state, 0);
+				AmpStage::release(amp_shared, amp_c, amp_state, 0);
+			}
+			std::vector<f32> io(kBlock, 0.25f);
+			FA::render_block(shared, c, block(), state, std::span{io});
+			std::vector<f32> e(kBlock, 1.f);
+			AmpStage::render_block(amp_shared, amp_c, AmpStage::BlockT<f32>{.gain = 1.f}, amp_state, std::span{e});
+			expect(std::bit_cast<uint32_t>(state.gate.e_last)).to_equal(std::bit_cast<uint32_t>(e.back()));
+		}
+	});
+
 	it("reads the envelope at its control points: a followed part's first 8 samples are silent", _ {
 		{
 			const std::vector<f32> ones(kBlock, 1.f);

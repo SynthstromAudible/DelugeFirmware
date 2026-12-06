@@ -148,6 +148,8 @@ struct FilterAmpStage {
 		V s1{};          ///< The filter's band-pass integrator.
 		V s2{};          ///< Its low-pass integrator.
 		V chunk_left{};  ///< Samples to the next control point; 0 at one.
+		V env_left{};    ///< Samples left in the envelope's own run; 0 when it must be prepared again.
+		V block_left{};  ///< Samples left in the block: what the envelope's next run may span.
 		V short_rate{};  ///< The block's: the vactrol's short decay over a chunk.
 		V tail_rate{};   ///< Its tail over a chunk.
 		V attack_rate{}; ///< A strike's rise over a chunk.
@@ -155,10 +157,11 @@ struct FilterAmpStage {
 		V out_level{};   ///< The level: FOLLOW's target scale, STRIKE's output gain.
 		// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name set_lane requires.
 		static constexpr auto fields =
-		    std::tuple{&GateT::level,     &GateT::rising,      &GateT::e_last, &GateT::gain,       &GateT::g,
-		               &GateT::h,         &GateT::bleed,       &GateT::d_gain, &GateT::d_g,        &GateT::d_h,
-		               &GateT::d_bleed,   &GateT::s1,          &GateT::s2,     &GateT::chunk_left, &GateT::short_rate,
-		               &GateT::tail_rate, &GateT::attack_rate, &GateT::colour, &GateT::out_level};
+		    std::tuple{&GateT::level,      &GateT::rising,     &GateT::e_last,    &GateT::gain,        &GateT::g,
+		               &GateT::h,          &GateT::bleed,      &GateT::d_gain,    &GateT::d_g,         &GateT::d_h,
+		               &GateT::d_bleed,    &GateT::s1,         &GateT::s2,        &GateT::chunk_left,  &GateT::env_left,
+		               &GateT::block_left, &GateT::short_rate, &GateT::tail_rate, &GateT::attack_rate, &GateT::colour,
+		               &GateT::out_level};
 	};
 	/// @brief Every path's state; only the path's is stepped.
 	template <class V>
@@ -232,34 +235,51 @@ struct FilterAmpStage {
 			                  Lpg::coefficients({.colour = dsp::fp::lane_of(block.colour, l)}).colour);
 		}
 		state.gate.out_level = dsp::clamp_lanes(dsp::or_if_nan(block.level, 0.F), 0.F, 1.F);
+		// A block starts the envelope's run afresh (a release or a fade between blocks moves its gates).
+		state.gate.env_left = V{0.F};
+		state.gate.block_left = V{static_cast<dsp::f32>(n)};
 		return {};
 	}
-	/// @brief The envelope's run, and on the LPG paths no further than any lane's next control point.
+	/// @brief The envelope's run, and on the LPG paths no further than any lane's next control point. There the
+	/// envelope's own run is kept across control points (env_left), so it is worked out only where it ends.
 	template <class V>
 	[[nodiscard]] static std::size_t run_length(const Shared& shared, const CoefficientsT<V>& coefficients,
 	                                            const StateT<V>& state, std::size_t n) {
-		const std::size_t envelope = dsp::kernel_ops::run_length<Envelope>(coefficients, state.envelope, n);
 		if (shared.path == FilterAmpPath::SVF_AMP) {
-			return envelope;
+			return dsp::kernel_ops::run_length<Envelope>(coefficients, state.envelope, n);
 		}
-		std::size_t m = envelope;
+		std::size_t m = envelope_due(state.gate)
+		                    ? dsp::kernel_ops::run_length<Envelope>(coefficients, state.envelope, n)
+		                    : std::min(n, lane_count(state.gate.env_left));
 		for (std::size_t l = 0; l < dsp::fp::kLanesOf<V>; ++l) {
 			const auto left = static_cast<std::size_t>(dsp::fp::lane_of(state.gate.chunk_left, l));
 			m = std::min(m, left == 0 ? kControlRate : left);
 		}
 		return std::max<std::size_t>(m, 1);
 	}
-	/// @brief Enters the envelope's run of @p m samples; on the LPG paths, each lane at a control point steps its
-	/// vactrol once and sets its ramps to the new point over the chunk, then every lane counts the run off its chunk.
+	/// @brief Enters the envelope's run of @p m samples. On the LPG paths the envelope enters its own run only where
+	/// the last one ended, prepared for all of it (so it steps as AmpStage's does, whatever the control points); each
+	/// lane at a control point steps its vactrol once and sets its ramps to the new point over the chunk; every lane
+	/// counts the run off its chunk, the envelope's run and the block.
 	template <class V>
 	static void prepare_run(const Shared& shared, const CoefficientsT<V>& coefficients, StateT<V>& state,
 	                        std::size_t m) {
-		dsp::kernel_ops::prepare_run<Envelope>(coefficients, state.envelope, m);
 		if (shared.path == FilterAmpPath::SVF_AMP) {
+			dsp::kernel_ops::prepare_run<Envelope>(coefficients, state.envelope, m);
 			return;
 		}
-		control_point(shared.path == FilterAmpPath::LPG_STRIKE, state.gate);
-		state.gate.chunk_left = state.gate.chunk_left - V{static_cast<dsp::f32>(m)};
+		GateT<V>& gate = state.gate;
+		if (envelope_due(gate)) {
+			const std::size_t run =
+			    dsp::kernel_ops::run_length<Envelope>(coefficients, state.envelope, lane_count(gate.block_left));
+			dsp::kernel_ops::prepare_run<Envelope>(coefficients, state.envelope, run);
+			gate.env_left = V{static_cast<dsp::f32>(run)};
+		}
+		control_point(shared.path == FilterAmpPath::LPG_STRIKE, gate);
+		const V samples{static_cast<dsp::f32>(m)};
+		gate.chunk_left = gate.chunk_left - samples;
+		gate.env_left = gate.env_left - samples;
+		gate.block_left = gate.block_left - samples;
 	}
 
 	/// @brief One sample on path @p P (with the SVF's response @p M on SVF_AMP).
@@ -322,6 +342,22 @@ struct FilterAmpStage {
 	}
 
 private:
+	/// @brief Whether the envelope's run has ended on any lane (they share one: it is prepared for all lanes at once).
+	template <class V>
+	[[nodiscard]] static bool envelope_due(const GateT<V>& gate) {
+		for (std::size_t l = 0; l < dsp::fp::kLanesOf<V>; ++l) {
+			if (dsp::fp::lane_of(gate.env_left, l) < 0.5F) {
+				return true;
+			}
+		}
+		return false;
+	}
+	/// @brief A count every lane holds alike (the envelope's run, the block), as samples.
+	template <class V>
+	[[nodiscard]] static std::size_t lane_count(V count) {
+		return static_cast<std::size_t>(dsp::fp::lane_of(count, 0));
+	}
+
 	/// MI's vactrol rise over a chunk of kControlRate = 8: 0.6 per 12 samples, 1 − 0.4^(8/12) = 1 − ∛0.16.
 	static constexpr auto kRiseRate = static_cast<dsp::f32>(1.0 - dsp::fp::detail::nth_root(0.16, 3));
 	static_assert(kControlRate == 8, "kRiseRate is worked out for a chunk of 8");
