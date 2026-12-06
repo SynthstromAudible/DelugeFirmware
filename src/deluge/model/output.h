@@ -17,6 +17,8 @@
 
 #pragma once
 
+#include "processing/players/sound_player.h"
+
 #include "definitions_cxx.hpp"
 #include "hid/button.h"
 #include "model/fx/reverb_candidate.h"
@@ -346,4 +348,11 @@ private:
 	/// Stable per-song serial identity; see id(). nullopt = standalone (not a song member) / unassigned.
 	std::optional<uint32_t> id_{};
 	ParamManagerForTimeline clipless_params_; ///< see clipless_params()
+
+public:
+	/// @brief What a kit's own FX and arp, or an audio track's chain, plays, held for the render.
+	[[nodiscard]] deluge::players::TrackPlayer& track_player() { return track_player_; }
+
+private:
+	deluge::players::TrackPlayer track_player_; ///< see track_player()
 };

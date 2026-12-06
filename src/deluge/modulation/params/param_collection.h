@@ -54,6 +54,9 @@ struct LaneSnapshot;
 class LanePublication;
 class WorkingCopies;
 } // namespace deluge::modulation
+namespace deluge::players {
+class Binding;
+}
 
 class ParamCollection {
 public:
@@ -142,6 +145,8 @@ public:
 
 	virtual bool mayParamInterpolate(int32_t paramId);
 	virtual bool shouldInterpolateWithFloat(ModelStackWithParamId const* modelStack) { return false; }
+	/// @brief Whether lane @p key interpolates in float (tempo): those that need more accuracy or have a small range.
+	[[nodiscard]] virtual bool interpolatesWithFloat(int32_t key) { return false; }
 	virtual bool shouldParamIndicateMiddleValue(ModelStackWithParamId const* modelStack) { return false; }
 	virtual bool shouldRecordUnautomatedParamChange(ModelStackWithParamId const* modelStack) { return true; }
 	virtual int32_t paramValueToKnobPos(int32_t paramValue, ModelStackWithAutoParam* modelStack);
@@ -199,6 +204,10 @@ public:
 	/// @brief Which collection this is, of all made since boot: a request made on the render names it by this and its
 	///        address, so a collection made later at the same address is not taken for it.
 	[[nodiscard]] uint32_t serial() const { return serial_; }
+	/// @brief The player bound to this collection's published set, told before the collection goes.
+	[[nodiscard]] deluge::players::Binding* binding() const { return binding_; }
+	/// @brief [interaction] or [render] Record @p binding as the player reading this set (nullptr: none).
+	void setBinding(deluge::players::Binding* binding) { binding_ = binding; }
 
 	/// @brief [render] or [interaction] Whether any of this collection's lanes is being recorded into a working copy
 	///        (modulation/automation/working_copies.h).
@@ -231,4 +240,6 @@ private:
 	uint32_t serial_; ///< see serial()
 	/// [interaction] -> [render] The working copies of this collection's lanes, changed with the render held off.
 	uint8_t workingCopies_ = 0;
+	/// The player reading this set; a copy starts with none.
+	deluge::players::Binding* binding_{};
 };

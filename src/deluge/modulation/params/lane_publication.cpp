@@ -37,6 +37,7 @@
 #include "playback/move_section.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/binding.h"
 #include "processing/sound/sound_drum.h"
 #include "project/edit_guard.h"
 #include "util/spsc_ring.h"
@@ -270,6 +271,11 @@ void LanePublication::made(ParamCollection& /*collection*/) {
 }
 
 void LanePublication::gone(ParamCollection& collection) {
+	// The player reading this set stops before its snapshots are freed
+	if (deluge::players::Binding* binding = collection.binding()) {
+		AudioExcludedSection section;
+		binding->sourceGone(collection);
+	}
 	// Freed now, not retired: the render reaches a snapshot only through its collection, within a block, and a
 	// collection being destroyed is already out of the render's reach (or the collection itself would be read freed).
 	// Retiring would also hold back a load's wait for the outgoing song, whose collections go when it is freed.

@@ -17,6 +17,8 @@
 
 #pragma once
 
+#include "processing/players/sound_player.h"
+
 #include "bench/render_profile.h"
 #include "definitions_cxx.hpp"
 #include "libdeluge/system.h"
@@ -249,6 +251,8 @@ struct SoundVoiceHost {
 class Sound : public virtual Voiced {
 public:
 	Sound();
+	/// @brief What this sound plays, held for the render: bound to its playing clip's (or row's) set, or its track set.
+	[[nodiscard]] deluge::players::SoundPlayer& player() { return player_; }
 	~Sound() override {
 		const bool liveVoices = !synth_.voices().empty();
 		if (liveVoices) {
@@ -706,4 +710,7 @@ private:
 	deluge::instruments::classic::DelugeSynth::Instance<SoundVoiceHost> synth_{voiceHost_};
 
 	static void noteVoicesEdit();
+
+private:
+	deluge::players::SoundPlayer player_; ///< see player()
 };

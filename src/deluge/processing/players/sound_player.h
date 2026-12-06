@@ -1,0 +1,132 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+#pragma once
+
+#include "arp/params.h"
+#include "arp/values.h"
+#include "definitions_cxx.hpp"
+#include "modulation/params/param.h"
+#include "processing/players/binding.h"
+#include "processing/players/played_set.h"
+#include <cstdint>
+
+class ParamManagerForTimeline;
+namespace deluge::modulation {
+class CompiledRouting;
+}
+
+namespace deluge::players {
+
+/// @brief The sets a sound plays: its unpatched, patched, cable and arp sets, and (until a2c) their manager.
+struct SoundSources {
+	PublishedSource unpatched;
+	PublishedSource patched;
+	PublishedSource cables;
+	PublishedSource arp;
+	ParamManagerForTimeline* manager{};
+};
+/// @brief The sets a track plays (a kit's own FX and arp, an audio track's): unpatched, and arp for a kit.
+struct TrackSources {
+	PublishedSource unpatched;
+	PublishedSource arp;
+	ParamManagerForTimeline* manager{};
+};
+
+/// @brief The track set and the clip set a player binds to: it plays the clip set when it has one, else the track set
+///        (the owner's clipless set). P5-4b reads both and resolves.
+template <class S>
+struct Bound {
+	S track;
+	S clip;
+	[[nodiscard]] const S& playing() const { return clip.unpatched.bound() ? clip : track; }
+};
+
+/// @brief [interaction] The sets of @p manager, a sound's (set up with patching).
+[[nodiscard]] SoundSources soundSourcesOf(ParamManagerForTimeline& manager);
+/// @brief [interaction] The sets of @p manager, a track's (set up unpatched).
+[[nodiscard]] TrackSources trackSourcesOf(ParamManagerForTimeline& manager);
+
+/// @brief What a sound plays — a synth's or a sound drum's — held for the render: its played values in the engine's
+///        layout, stepped over the published sets it is bound to.
+class SoundPlayer final : public Binding {
+public:
+	SoundPlayer() = default;
+	SoundPlayer(const SoundPlayer&) = delete;
+	SoundPlayer& operator=(const SoundPlayer&) = delete;
+	~SoundPlayer();
+
+	/// @brief Bind to @p sources and derive every value at @p at. Overrides and latches are cleared.
+	void bind(const Bound<SoundSources>& sources, const Position& at);
+	/// @brief Bind to nothing: the values stay as they are.
+	void unbind();
+	/// @brief Whether it reads @p collection.
+	[[nodiscard]] bool bound_to(const ParamCollection& collection) const;
+	/// @brief Follow what the bound sets play now, after a publish or a staged swap.
+	void follow(const Position& at);
+
+	[[nodiscard]] int32_t unpatched(int32_t p) const { return unpatched_.value(p); }
+	[[nodiscard]] int32_t patched(int32_t p) const { return patched_.value(p); }
+	/// @brief The depth of cable @p c, in the routing's cable order.
+	[[nodiscard]] int32_t depth(int32_t c) const { return cables_.value(c); }
+	[[nodiscard]] arp::Values arp_values() const;
+	/// @brief The compiled routing of the cables it plays, held while bound.
+	[[nodiscard]] const modulation::CompiledRouting* routing() const { return routing_; }
+	/// @brief Whether patched param @p p holds something other than @p neutral: automated, or away from it.
+	[[nodiscard]] bool contains_something(int32_t p, uint32_t neutral) const;
+	[[nodiscard]] const Bound<SoundSources>& sources() const { return sources_; }
+
+	void sourceGone(const ParamCollection& collection) override;
+
+private:
+	void hold_routing(const modulation::CompiledRouting* routing);
+	void bind_cables(const PublishedSource& source, const Position& at);
+
+	Bound<SoundSources> sources_;
+	PlayedSet<modulation::params::kMaxNumUnpatchedParams> unpatched_;
+	PlayedSet<modulation::params::kNumParams> patched_;
+	PlayedSet<kMaxNumPatchCables> cables_;
+	PlayedSet<arp::kParamCount> arp_;
+	const modulation::CompiledRouting* routing_{};
+};
+
+/// @brief What a track plays — a kit's own FX and arp, an audio track's chain — held for the render.
+class TrackPlayer final : public Binding {
+public:
+	TrackPlayer() = default;
+	TrackPlayer(const TrackPlayer&) = delete;
+	TrackPlayer& operator=(const TrackPlayer&) = delete;
+	~TrackPlayer();
+
+	void bind(const Bound<TrackSources>& sources, const Position& at);
+	void unbind();
+	[[nodiscard]] bool bound_to(const ParamCollection& collection) const;
+	void follow(const Position& at);
+
+	[[nodiscard]] int32_t unpatched(int32_t p) const { return unpatched_.value(p); }
+	[[nodiscard]] arp::Values arp_values() const;
+	[[nodiscard]] const Bound<TrackSources>& sources() const { return sources_; }
+
+	void sourceGone(const ParamCollection& collection) override;
+
+private:
+	Bound<TrackSources> sources_;
+	PlayedSet<modulation::params::kMaxNumUnpatchedParams> unpatched_;
+	PlayedSet<arp::kParamCount> arp_;
+};
+
+} // namespace deluge::players
