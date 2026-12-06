@@ -6219,11 +6219,34 @@ void routingPublishedTarget(Song* song) {
 		check(published != nullptr && std::ranges::equal(published->cables(), cables.records().records()), what);
 	};
 	agrees("routing-published: the loaded set's snapshot holds its routing and records");
-	// A recompile that leaves the records as they are still gives the snapshot the new routing
+	// A recompile that routes the same keeps the routing and marks nothing; one that routes differently with the
+	// records as they are (a cable made unusable) still gives the snapshot the new routing
 	const deluge::modulation::CompiledRouting* loaded = cables.compiled();
+	if (loaded == nullptr) {
+		return;
+	}
+	loaded->hold(); // so a replaced routing cannot be freed and its block handed to the new one
+	const modulation::LaneSnapshot* loadedSnapshot = cables.published();
 	cables.setupPatching(*static_cast<SoundInstrument*>(clip->output), clip->paramManager);
-	check(loaded == nullptr || cables.compiled() != loaded, "routing-published: a recompile makes a new routing");
-	agrees("routing-published: a recompile with the same records publishes its routing");
+	modulation::publishDirtyLanes(true);
+	check(cables.compiled() == loaded && cables.published() == loadedSnapshot,
+	      "routing-published: a recompile that routes the same keeps the routing and the snapshot");
+	if (cables.numUsablePatchCables > 0) {
+		std::bitset<kMaxNumPatchCables> fewer;
+		for (int32_t c = 0; c < cables.numUsablePatchCables - 1; c++) {
+			fewer.set(c);
+		}
+		const deluge::instruments::classic::CableRecords records = cables.records();
+		cables.setupPatching(*clip->paramManager.getPatchCableSetSummary(), fewer);
+		check(cables.compiled() != loaded,
+		      "routing-published: a recompile that routes differently makes a new routing");
+		if (cables.records() == records) {
+			agrees("routing-published: a new routing with the same records publishes");
+		}
+		cables.setupPatching(*static_cast<SoundInstrument*>(clip->output), clip->paramManager);
+		agrees("routing-published: the restored routing publishes");
+	}
+	loaded->let_go();
 
 	const deluge::synth::CableTarget cutoff = deluge::synth::CableTarget::param(params::LOCAL_LPF_FREQ);
 	if (cables.records().find(PatchSource::RANDOM, cutoff).has_value()) {

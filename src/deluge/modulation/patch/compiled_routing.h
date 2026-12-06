@@ -53,6 +53,9 @@ public:
 	[[nodiscard]] uint32_t sources_patched(int32_t globality) const { return sources_patched_[globality]; }
 	/// @brief How many cables the compile found usable: they come first in the set's order.
 	[[nodiscard]] uint8_t num_usable() const { return num_usable_; }
+	/// @brief Whether @p build, for @p numCables cables, routes exactly as this does: the same destinations, routed
+	///        cables, sources and usable count, which the program is compiled from.
+	[[nodiscard]] bool routes_as(const synth::RoutingBuild& build, uint8_t numCables) const;
 	/// @brief The routing as the matrix compiler reads it.
 	[[nodiscard]] synth::PatchRouting routing() const {
 		return {{destinations_[0], destinations_[1]}, {sources_patched_[0], sources_patched_[1]}, cables_};
@@ -78,6 +81,7 @@ private:
 	const synth::RoutedCable* cables_{};
 	std::array<uint32_t, 2> sources_patched_{};
 	uint8_t num_usable_{};
+	uint8_t num_cables_{};
 };
 
 } // namespace deluge::modulation

@@ -81,7 +81,40 @@ const CompiledRouting* CompiledRouting::make(const synth::RoutingBuild& build, u
 		routing->cables_ = cables;
 	}
 	routing->num_usable_ = build.num_usable;
+	routing->num_cables_ = numCables;
 	return routing;
+}
+
+bool CompiledRouting::routes_as(const synth::RoutingBuild& build, uint8_t numCables) const {
+	if (numCables != num_cables_ || build.num_usable != num_usable_) {
+		return false;
+	}
+	for (std::size_t g = 0; g < 2; g++) {
+		if (build.sources_patched[g] != sources_patched_[g]) {
+			return false;
+		}
+		const uint8_t count = build.num_destinations[g];
+		const synth::RoutedDestination* mine = destinations_[g];
+		if ((count == 0) != (mine == nullptr)) {
+			return false;
+		}
+		// count + 1: the terminator, which has no sources, too
+		for (uint8_t d = 0; mine != nullptr && d <= count; d++) {
+			const synth::RoutedDestination& theirs = build.destinations[g][d];
+			if (!(mine[d].target == theirs.target) || mine[d].sources != theirs.sources
+			    || mine[d].first_cable != theirs.first_cable || mine[d].end_cable != theirs.end_cable) {
+				return false;
+			}
+		}
+	}
+	for (uint8_t c = 0; c < numCables; c++) {
+		const synth::RoutedCable& theirs = build.cables[c];
+		if (cables_[c].source != theirs.source || cables_[c].polarity != theirs.polarity
+		    || cables_[c].range_index != theirs.range_index) {
+			return false;
+		}
+	}
+	return true;
 }
 
 void CompiledRouting::hold() const {

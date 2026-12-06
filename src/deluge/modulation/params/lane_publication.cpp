@@ -362,24 +362,38 @@ void LanePublication::mark(ParamCollection& collection) {
 
 bool LanePublication::matches(ParamCollection& collection) {
 	const LaneSnapshot* published = collection.published();
-	uint32_t lanes = 0;
-	bool same = true;
-	collection.forEachLane([&](int32_t key, const project::DocAutoParam& lane) {
-		lanes++;
-		const PublishedLane* mine = (published != nullptr) ? published->find(key) : nullptr;
-		same = same && mine != nullptr && mine->equals(lane);
-	});
-	if (published == nullptr || !same || lanes != published->count) {
+	if (published == nullptr) {
 		return false;
 	}
+	// One walk of every lane: its base against the base table, in step while the walk visits keys in the table's
+	// (ascending) order and looked up when it does not (a cable set's cables), and a lane with nodes against its entry
+	const std::span<const LaneSnapshot::Base> table = published->bases();
+	size_t next = 0;
+	uint32_t lanes = 0;
 	uint32_t bases = 0;
-	collection.forEachBase([&](int32_t key, int32_t base) {
+	bool same = true;
+	collection.forEachStoredLane([&](int32_t key, const project::DocAutoParam& lane) {
+		if (!same) {
+			return;
+		}
 		bases++;
-		same = same && published->base(key) == std::optional<int32_t>{base};
+		if (next < table.size() && table[next].key == key) {
+			same = table[next++].value == lane.current_value;
+		}
+		else {
+			same = published->base(key) == std::optional<int32_t>{lane.current_value};
+		}
+		if (same && !lane.nodes.empty()) {
+			lanes++;
+			const PublishedLane* mine = published->find(key);
+			same = mine != nullptr && mine->equals(lane);
+		}
 	});
+	if (!same || lanes != published->count || bases != published->baseCount) {
+		return false;
+	}
 	const CableStructure cables = collection.cableStructure();
-	return same && bases == published->baseCount && published->routing() == cables.routing
-	       && std::ranges::equal(published->cables(), cables.records);
+	return published->routing() == cables.routing && std::ranges::equal(published->cables(), cables.records);
 }
 
 LaneSnapshot* buildSnapshot(LaneSource lanes, BaseSource bases, const LaneSnapshot* old, CableStructure cables) {

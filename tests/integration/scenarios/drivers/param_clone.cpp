@@ -183,6 +183,13 @@ int param_clone_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		const deluge::modulation::CompiledRouting* routing = pcs->compiled();
 		check(routing != nullptr && routing->destinations(0 /*GLOBALITY_LOCAL*/) != nullptr,
 		      "pcs clone: the source has a routing with a local destination");
+		if (routing != nullptr) {
+			routing->hold(); // so a replaced routing cannot be freed and its block handed to the new one
+			pcs->setupPatching(*pm.getPatchCableSetSummary(), std::bitset<kMaxNumPatchCables>{}.set(0));
+			check(pcs->compiled() == routing && routing->holders() == 2u,
+			      "pcs clone: a recompile that routes the same keeps the routing");
+			routing->let_go();
+		}
 
 		ParamCollection* cloned = nullptr;
 		Error e = pcs->clone(cloned, /*copyAutomation=*/true);
@@ -192,7 +199,7 @@ int param_clone_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 			check(clonedPcs->compiled() == routing, "pcs clone: the clone shares the routing");
 			check(routing->holders() == 2u, "pcs clone: the source and the clone each hold the routing");
 			const uint32_t sources = routing->destinations(0)[0].sources;
-			pcs->setupPatching(*pm.getPatchCableSetSummary(), std::bitset<kMaxNumPatchCables>{}.set(0));
+			pcs->setupPatching(*pm.getPatchCableSetSummary(), std::bitset<kMaxNumPatchCables>{});
 			check(pcs->compiled() != routing, "pcs clone: a recompile gives the source a new routing");
 			check(clonedPcs->compiled() == routing && routing->destinations(0)[0].sources == sources,
 			      "pcs clone: the clone's routing is untouched by the source's recompile");
@@ -220,7 +227,7 @@ int param_clone_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		      "pcs snapshot: the snapshot holds the set's records");
 		if (snapshot != nullptr && routing != nullptr) {
 			const uint8_t usable = routing->num_usable();
-			pcs->setupPatching(*pm.getPatchCableSetSummary(), std::bitset<kMaxNumPatchCables>{}.set(0));
+			pcs->setupPatching(*pm.getPatchCableSetSummary(), std::bitset<kMaxNumPatchCables>{});
 			check(pcs->compiled() != routing, "pcs snapshot: the recompile replaces the set's routing");
 			check(snapshot->routing()->num_usable() == usable && snapshot->routing()->program() != nullptr,
 			      "pcs snapshot: the replaced routing lives while the snapshot holds it");

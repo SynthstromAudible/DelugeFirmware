@@ -261,6 +261,13 @@ void PatchCableSet::setPolarity(uint8_t c, Polarity polarity) {
 }
 
 void PatchCableSet::permuteCables(std::span<const uint8_t> order) {
+	bool moves = false;
+	for (size_t c = 0; c < order.size(); c++) {
+		moves = moves || order[c] != c;
+	}
+	if (!moves) {
+		return; // the order they are in: nothing moves, nothing to republish
+	}
 	records_.permute(order);
 	publishRecords();
 	// cur[c]: the original index of the cable now at c; where[o]: where original cable o now is.
@@ -474,8 +481,6 @@ void PatchCableSet::setupPatching(ParamCollectionSummary& summary, std::bitset<k
 	AudioExcludedSection section;
 	deluge::noteStructuralEdit(deluge::StructuralContainer::PATCH_CABLES);
 
-	dropRouting();
-
 	// The compile is the main thread's alone, and never nests.
 	static deluge::synth::RoutingBuild build;
 	deluge::synth::compile_routing(records_.records(), usable, build);
@@ -484,16 +489,21 @@ void PatchCableSet::setupPatching(ParamCollectionSummary& summary, std::bitset<k
 			FREEZE_WITH_ERROR("E434");
 		}
 	}
-	// Without the routing the cables cannot play, so none are installed
-	const deluge::modulation::CompiledRouting* compiled =
-	    deluge::modulation::CompiledRouting::make(build, numPatchCables);
-	if (compiled == nullptr) {
-		return;
+	if (compiled_ == nullptr || !compiled_->routes_as(build, numPatchCables)) {
+		// A new routing, which the set's snapshot takes at the next publish; one that routes the same is kept, so a
+		// recompile that changes nothing republishes nothing
+		dropRouting();
+		// Without the routing the cables cannot play, so none are installed
+		const deluge::modulation::CompiledRouting* compiled =
+		    deluge::modulation::CompiledRouting::make(build, numPatchCables);
+		if (compiled == nullptr) {
+			return;
+		}
+		compiled_ = compiled;
+		deluge::modulation::markLanesChanged(*this);
 	}
 	permuteCables(std::span{build.order}.first(build.num_cables));
 	numUsablePatchCables = build.num_usable;
-	compiled_ = compiled;
-	deluge::modulation::markLanesChanged(*this);
 
 	// The cables have moved, so which are automated or interpolating is found again.
 	summary.resetAutomationRecord(kNumUnsignedIntegersToRepPatchCables - 1);
