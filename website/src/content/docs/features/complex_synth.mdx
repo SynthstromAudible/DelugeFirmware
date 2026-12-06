@@ -67,9 +67,7 @@ A rising ramp that drops once a cycle.
   less top end.
 - `COLOUR` isn't used.
 
-![A saw oscillator at TIMBRE -25, 0 and +25, with SHAPE at 0: at -25 a second, smaller rise a tenth of the way through each cycle; 0 is the plain saw; at +25 a second, smaller drop a tenth of the way through.](./assets/complex_synth/saw-timbre.svg)
-
-![A saw oscillator at SHAPE 0, 25 and 50, with TIMBRE at 0: each ramp bends into an S, steeper in the middle and flatter at the ends.](./assets/complex_synth/saw-shape.svg)
+![A saw oscillator in a grid, TIMBRE -25, 0 and +25 across and SHAPE 0, 25 and 50 down. Across: at -25 a second, smaller rise a tenth of the way through each cycle; at 0 the plain saw; at +25 a second, smaller drop a tenth of the way through. Down: each ramp bends into an S, steeper in the middle and flatter at the ends, and the second jump stays where it is.](./assets/complex_synth/saw.svg)
 
 ### Square
 
@@ -85,9 +83,7 @@ A pulse: high for part of each cycle, low for the rest.
     entirely.
 - `SHAPE` isn't used.
 
-![A square oscillator at TIMBRE -25, 0 and +25, with COLOUR at 0: the pulse is high for 5% of the cycle, for half, and for 95%. The wave stays centred on zero, so the narrow pulses reach close to +2 or -2.](./assets/complex_synth/square-timbre.svg)
-
-![A square oscillator at COLOUR -25, 0 and +25, with TIMBRE at 0: -25 has a deep wobble that cancels the fundamental, 0 is the plain square, +25 rounds the square toward a sine with steps in it.](./assets/complex_synth/square-colour.svg)
+![A square oscillator in a grid, TIMBRE -25, 0 and +25 across and COLOUR -25, 0 and +25 down. The middle row is the plain pulse, high for 5% of the cycle, for half, and for 95%; it stays centred on zero, so the narrow pulses reach close to +2 or -2. The middle column is the square: at COLOUR -25 a deep wobble that cancels the fundamental, at +25 rounded toward a sine with steps in it. In the corners the narrow pulses become a smaller, nearly sinusoidal wave with a short step where the pulse was.](./assets/complex_synth/square.svg)
 
 ### Sine
 
@@ -99,9 +95,7 @@ A sine wave with its own feedback.
   while it flattens around the zero crossings.
 - `TIMBRE` isn't used.
 
-![A sine oscillator at COLOUR 0, 25 and 50, with SHAPE at 0: 0 is the plain sine, and the peaks narrow and the wave flattens around zero as COLOUR rises.](./assets/complex_synth/sine-colour.svg)
-
-![A sine oscillator at SHAPE 0, 25 and 50, with COLOUR at 0: the rise steepens and the fall slows until at 50 it's close to a falling saw.](./assets/complex_synth/sine-shape.svg)
+![A sine oscillator in a grid, COLOUR 0, 25 and 50 across and SHAPE 0, 25 and 50 down. Across: the peaks narrow and the wave flattens around zero. Down: the rise steepens and the fall slows until at SHAPE 50 it's close to a falling saw. At COLOUR 50 and SHAPE 50 it's a falling saw that pauses flat as it crosses zero.](./assets/complex_synth/sine.svg)
 
 ## Modulators
 
