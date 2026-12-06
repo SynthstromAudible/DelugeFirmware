@@ -31,6 +31,7 @@
 #include "synth/pool/filter_amp_stage.h"
 
 #include <array>
+#include <bit>
 #include <cmath>
 #include <cppspec.hpp>
 #include <cstddef>
@@ -106,6 +107,17 @@ using Lpg = dsp::fp::LowPassGate;
 	return out;
 }
 
+/// RMS of a − b over the RMS of b.
+[[nodiscard]] double relative_rms(const std::vector<f32>& a, const std::vector<f32>& b) {
+	double e = 0.0;
+	double r = 0.0;
+	for (std::size_t i = 0; i < a.size(); ++i) {
+		e += (static_cast<double>(a[i]) - b[i]) * (static_cast<double>(a[i]) - b[i]);
+		r += static_cast<double>(b[i]) * b[i];
+	}
+	return std::sqrt(e / r);
+}
+
 } // namespace
 
 // clang-format off
@@ -178,7 +190,7 @@ describe filter_amp_stage_spec_body("FilterAmpStage", ${
 		}
 	});
 
-	it("is the envelope into a vactrol into a gate on LPG_FOLLOW", _ {
+	it("follows the per-sample envelope, vactrol and gate on LPG_FOLLOW, at its 8-sample control rate", _ {
 		const std::vector<f32> fa = through_stage({.path = FilterAmpPath::LPG_FOLLOW}, in, 20);
 		const NoteOn on{.note = 60.f};
 		const AmpStage::Shared amp_shared{};
@@ -203,10 +215,10 @@ describe filter_amp_stage_spec_body("FilterAmpStage", ${
 			lpg.render_block(dsp::fp::Signal{in.data() + at, kBlock}, dsp::fp::Signal{s},
 			                 dsp::fp::Buffer{ref.data() + at, kBlock});
 		}
-		expect(fa).to_equal(ref);
+		to_be_at_most(expect(relative_rms(fa, ref)), 0.05);
 	});
 
-	it("strikes at note-on on LPG_STRIKE, and its release changes nothing", _ {
+	it("strikes at note-on on LPG_STRIKE as the per-sample vactrol and gate do, at its control rate; release changes nothing", _ {
 		const FA::Shared shared{.path = FilterAmpPath::LPG_STRIKE};
 		const std::vector<f32> fa = through_stage(shared, in, 3);
 		expect(fa).to_equal(through_stage(shared, in, 1000));
@@ -226,7 +238,73 @@ describe filter_amp_stage_spec_body("FilterAmpStage", ${
 				ref[i] = ref[i] * b.level;
 			}
 		}
-		expect(fa).to_equal(ref);
+		to_be_at_most(expect(relative_rms(fa, ref)), 0.05);
+	});
+
+	it("reads the envelope at its control points: a followed part's first 8 samples are silent", _ {
+		{
+			const std::vector<f32> ones(kBlock, 1.f);
+			const std::vector<f32> out = through_stage({.path = FilterAmpPath::LPG_FOLLOW}, ones, 1000);
+			for (std::size_t i = 0; i < FA::kControlRate; ++i) {
+				expect(out[i]).to_equal(0.f);
+			}
+			f32 later = 0.f;
+			for (std::size_t i = FA::kControlRate; i < kBlock; ++i) {
+				later = std::max(later, std::fabs(out[i]));
+			}
+			expect(later).to_be_greater_than(0.f);
+		}
+	});
+
+	// A lane's run is cut at every lane's control point, and the envelope's arithmetic depends on where its runs are cut
+	// (a Poly lane is a scalar copy stepped at the lanes' split): STRIKE, which steps no envelope, is each lane alone bit
+	// for bit; FOLLOW within 2^-16 of each lane's peak, the pool specs' bound for an enveloped part.
+	it("renders lanes at different control phases each as it would alone: STRIKE bit for bit, FOLLOW within 2^-16 of its peak", _ {
+		using P4 = dsp::Pack<f32, 4>;
+		for (const auto path : {FilterAmpPath::LPG_STRIKE, FilterAmpPath::LPG_FOLLOW}) {
+			const FA::Shared shared{.path = path};
+			const NoteOn on{.note = 60.f};
+			const auto c = FA::coefficients(shared, settings(), on);
+			// Lane l first renders 3·l samples alone, so the four sit at different points in their chunks.
+			std::array<FA::StateT<f32>, 4> alone{};
+			std::array<std::vector<f32>, 4> lanes{};
+			FA::CoefficientsT<P4> pc{};
+			FA::StateT<P4> ps{};
+			FA::BlockT<P4> pb{};
+			for (std::size_t l = 0; l < 4; ++l) {
+				alone[l] = FA::start(shared, settings(), on);
+				lanes[l] = noise(3 * kBlock, 0x300 + static_cast<uint32_t>(l));
+				std::vector<f32> lead(3 * l, 0.5f);
+				FA::render_block(shared, c, block(), alone[l], std::span{lead});
+				dsp::set_lane(pc, l, c);
+				dsp::set_lane(ps, l, alone[l]);
+				dsp::set_lane(pb, l, block());
+			}
+			std::vector<P4> io(kBlock);
+			for (std::size_t at = 0; at < 3 * kBlock; at += kBlock) {
+				for (std::size_t i = 0; i < kBlock; ++i) {
+					for (std::size_t l = 0; l < 4; ++l) {
+						io[i].set(l, lanes[l][at + i]);
+					}
+				}
+				FA::render_block(shared, pc, pb, ps, std::span{io});
+				for (std::size_t l = 0; l < 4; ++l) {
+					std::vector<f32> solo(lanes[l].begin() + static_cast<std::ptrdiff_t>(at),
+					                      lanes[l].begin() + static_cast<std::ptrdiff_t>(at + kBlock));
+					FA::render_block(shared, c, block(), alone[l], std::span{solo});
+					f32 peak = 0.f;
+					f32 worst = 0.f;
+					for (std::size_t i = 0; i < kBlock; ++i) {
+						peak = std::max(peak, std::fabs(solo[i]));
+						worst = std::max(worst, std::fabs(io[i].get(l) - solo[i]));
+						if (path == FilterAmpPath::LPG_STRIKE) {
+							expect(std::bit_cast<uint32_t>(io[i].get(l))).to_equal(std::bit_cast<uint32_t>(solo[i]));
+						}
+					}
+					to_be_at_most(expect(worst), peak * (1.f / 65536.f));
+				}
+			}
+		}
 	});
 
 	it("finishes on STRIKE once the gate has closed, and not on its first block", _ {
@@ -257,7 +335,7 @@ describe filter_amp_stage_spec_body("FilterAmpStage", ${
 	it("finishes on FOLLOW only once both the envelope and the vactrol have", _ {
 		FA::StateT<f32> state{};
 		expect(FA::finished(state)).to_equal(true);
-		state.vactrol.level = 0.5f;
+		state.gate.level = 0.5f;
 		expect(FA::finished(state)).to_equal(false);
 	});
 
@@ -278,9 +356,9 @@ describe filter_amp_stage_spec_body("FilterAmpStage", ${
 
 	it("ends a part once its vactrol is under -80 dB", _ {
 		FA::StateT<f32> state{};
-		state.vactrol.level = 5e-5f;
+		state.gate.level = 5e-5f;
 		expect(FA::finished(state)).to_equal(true);
-		state.vactrol.level = 2e-4f;
+		state.gate.level = 2e-4f;
 		expect(FA::finished(state)).to_equal(false);
 	});
 

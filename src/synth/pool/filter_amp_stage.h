@@ -34,6 +34,7 @@
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
+#include <numbers>
 #include <span>
 #include <tuple>
 
@@ -74,8 +75,14 @@ struct VactrolRates {
 /// those two stages bit for bit. **LPG_FOLLOW**: the envelope (the amp program the instrument hands the row: ENV 1's
 /// when POOLED, a hold under HOLD, a gate under GATE) times the level is fp::Vactrol LEVEL's target; its state opens
 /// fp::LowPassGate on the input. Under HOLD the target is the hold, so the gate sits open and the envelopes act after
-/// the pool. **LPG_STRIKE**: the part's start arms fp::Vactrol PING at its first sample; the gate's output times the
-/// level; its release does nothing. The vactrol's rates, the gate's colour and the strike's attack come per block.
+/// the pool. **LPG_STRIKE**: the part's start sets the vactrol rising (fp::Vactrol PING's rise by its attack, to 1,
+/// then its fall); the gate's output times the level. The vactrol's rates, the gate's colour and the strike's attack
+/// come per block. **The LPG paths run at a control rate** (kControlRate, 8 samples): at each control point the vactrol
+/// steps once with MI's rates over the chunk (FOLLOW toward the envelope's last value times the level), and the gate's
+/// gain, filter g and h, and bleed ramp linearly to the new point across the chunk, so no tangent or reciprocal runs
+/// per sample. Measured against the per-sample kernels: 0.7 % RMS on a gated note; 2.6× cheaper for one voice
+/// (docs/dev/a9_dsp_performance.md, "Pool stages"). Each lane keeps its own chunk phase; a run stops at any lane's
+/// control point.
 /// **A Shared change restarts the stage** (the pool rebuilds a stage whose Shared changed): a held part re-attacks, a
 /// released one restarts its release, a struck one is struck again. Unlike today's AmpStage, whose empty Shared no
 /// edit changes. A released part switched to SVF_AMP or LPG_FOLLOW restarts its release from 0: it is cut over the
@@ -118,36 +125,64 @@ struct FilterAmpStage {
 		    std::tuple{&BlockT::gain,        &BlockT::svf,        &BlockT::level, &BlockT::colour,
 		               &BlockT::short_decay, &BlockT::decay_tail, &BlockT::attack};
 	};
+	/// The LPG paths' control rate: the vactrol steps and the gate's coefficients are worked out once per this many
+	/// samples, and ramped across them (MI's voice runs its vactrol per 12-sample block).
+	static constexpr std::size_t kControlRate = 8;
+
+	/// @brief The LPG paths' gate: the vactrol, the ramps toward the last control point, the filter, and the block's
+	/// control values (written by begin, read at each control point), over V.
+	template <class V>
+	struct GateT {
+		V level{};  ///< The vactrol's s.
+		V rising{}; ///< 1 while a strike rises, else 0.
+		V e_last{}; ///< FOLLOW: the envelope's last value, the vactrol's target at the next control point.
+		V gain{};   ///< The gate's gain, ramping.
+		V g{};      ///< The filter's g, ramping.
+		V h{};      ///< The filter's h, ramping.
+		V bleed{};  ///< The bleed past the filter, ramping.
+		V d_gain{}; ///< The ramps' per-sample steps.
+		V d_g{};
+		V d_h{};
+		V d_bleed{};
+		V s1{};          ///< The filter's band-pass integrator.
+		V s2{};          ///< Its low-pass integrator.
+		V chunk_left{};  ///< Samples to the next control point; 0 at one.
+		V short_rate{};  ///< The block's: the vactrol's short decay over a chunk.
+		V tail_rate{};   ///< Its tail over a chunk.
+		V attack_rate{}; ///< A strike's rise over a chunk.
+		V colour{};      ///< The gate's colour.
+		V out_level{};   ///< The level: FOLLOW's target scale, STRIKE's output gain.
+		// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name set_lane requires.
+		static constexpr auto fields =
+		    std::tuple{&GateT::level,     &GateT::rising,      &GateT::e_last, &GateT::gain,       &GateT::g,
+		               &GateT::h,         &GateT::bleed,       &GateT::d_gain, &GateT::d_g,        &GateT::d_h,
+		               &GateT::d_bleed,   &GateT::s1,          &GateT::s2,     &GateT::chunk_left, &GateT::short_rate,
+		               &GateT::tail_rate, &GateT::attack_rate, &GateT::colour, &GateT::out_level};
+	};
 	/// @brief Every path's state; only the path's is stepped.
 	template <class V>
 	struct StateT {
 		Envelope::StateT<V> envelope{}; ///< SVF_AMP's and FOLLOW's envelope.
 		Svf::StateT<V> svf{};           ///< SVF_AMP's filter.
-		Vactrol::StateT<V> vactrol{};   ///< The LPG paths' vactrol.
-		Lpg::StateT<V> lpg{};           ///< The LPG paths' gate.
+		GateT<V> gate{};                ///< The LPG paths' vactrol and gate.
 		// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name set_lane requires.
-		static constexpr auto fields = std::tuple{&StateT::envelope, &StateT::svf, &StateT::vactrol, &StateT::lpg};
+		static constexpr auto fields = std::tuple{&StateT::envelope, &StateT::svf, &StateT::gate};
 	};
-	/// @brief The block's prepared values: the vactrol's and the gate's coefficients, the gate's colour ramp, the
-	/// level.
+	/// @brief Nothing prepared per block for the step: the LPG's block values live in the gate's state.
 	template <class V>
-	struct StepT {
-		Vactrol::CoefficientsT<V> vactrol{}; ///< The clamped rates and attack.
-		Lpg::CoefficientsT<V> lpg{};         ///< The clamped colour.
-		Lpg::BlockT<V> lpg_ramp{};           ///< The colour ramp's step.
-		V level{};                           ///< The clamped level.
-	};
+	using StepT = NoStep;
 
 	/// @brief The part's program.
 	[[nodiscard]] static CoefficientsT<dsp::f32> coefficients(const Shared& /*shared*/, const SettingsT& settings,
 	                                                          const NoteOn& /*on*/) {
 		return settings.program;
 	}
-	/// @brief From rest: SVF_AMP and FOLLOW gate the envelope on, STRIKE arms the vactrol at the part's first sample.
+	/// @brief From rest: SVF_AMP and FOLLOW gate the envelope on, STRIKE starts the vactrol rising at its first control
+	/// point.
 	[[nodiscard]] static StateT<dsp::f32> start(const Shared& shared, const SettingsT& settings, const NoteOn& /*on*/) {
 		StateT<dsp::f32> state{};
 		if (shared.path == FilterAmpPath::LPG_STRIKE) {
-			Vactrol::trigger(state.vactrol, 0);
+			state.gate.rising = 1.F;
 		}
 		else {
 			Envelope::gate_on(settings.program, state.envelope);
@@ -169,46 +204,61 @@ struct FilterAmpStage {
 	/// @brief The envelope at rest and the vactrol closed (see the struct's description).
 	[[nodiscard]] static bool finished(const StateT<dsp::f32>& state) {
 		const bool envelope_done = state.envelope.index < 0.F && !(state.envelope.gap_left > 0.F);
-		const bool vactrol_closed =
-		    state.vactrol.level < kSilent && !(state.vactrol.rising > 0.5F) && !(state.vactrol.countdown >= 0.F);
+		const bool vactrol_closed = state.gate.level < kSilent && !(state.gate.rising > 0.5F);
 		return envelope_done && vactrol_closed;
 	}
 
-	/// @brief The block's vactrol and gate coefficients, lane by lane through the kernels' own clamps, and the level.
+	/// @brief The envelope's block; on the LPG paths, the block's control values into the gate's state: the vactrol's
+	/// rates through its own clamps, over a chunk, the colour and level clamped.
 	template <class V>
 	[[nodiscard]] static StepT<V> begin(const Shared& shared, const CoefficientsT<V>& coefficients,
 	                                    const BlockT<V>& block, StateT<V>& state, std::size_t n) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		static_cast<void>(dsp::kernel_ops::prepare_block<Envelope>(coefficients, state.envelope, n));
-		StepT<V> step{};
 		if (shared.path == FilterAmpPath::SVF_AMP) {
-			return step;
+			return {};
 		}
-		const Vactrol::Mode mode =
-		    shared.path == FilterAmpPath::LPG_STRIKE ? Vactrol::Mode::PING : Vactrol::Mode::LEVEL;
+		constexpr auto kChunk = static_cast<dsp::f32>(kControlRate);
 		for (std::size_t l = 0; l < dsp::fp::kLanesOf<V>; ++l) {
-			dsp::place_lane(step.vactrol, l,
-			                Vactrol::coefficients({.attack = dsp::fp::lane_of(block.attack, l),
-			                                       .short_decay = dsp::fp::lane_of(block.short_decay, l),
-			                                       .decay_tail = dsp::fp::lane_of(block.decay_tail, l),
-			                                       .mode = mode}));
-			dsp::place_lane(step.lpg, l, Lpg::coefficients({.colour = dsp::fp::lane_of(block.colour, l)}));
+			const Vactrol::Coefficients c =
+			    Vactrol::coefficients({.attack = dsp::fp::lane_of(block.attack, l),
+			                           .short_decay = dsp::fp::lane_of(block.short_decay, l),
+			                           .decay_tail = dsp::fp::lane_of(block.decay_tail, l)});
+			dsp::fp::put_lane(state.gate.short_rate, l, c.short_decay * kChunk);
+			dsp::fp::put_lane(state.gate.tail_rate, l, c.decay_tail * kChunk);
+			dsp::fp::put_lane(state.gate.attack_rate, l, c.attack * kChunk);
+			dsp::fp::put_lane(state.gate.colour, l,
+			                  Lpg::coefficients({.colour = dsp::fp::lane_of(block.colour, l)}).colour);
 		}
-		step.vactrol.mode = mode;
-		step.lpg_ramp = Lpg::prepare(step.lpg, state.lpg, n);
-		step.level = dsp::clamp_lanes(dsp::or_if_nan(block.level, 0.F), 0.F, 1.F);
-		return step;
+		state.gate.out_level = dsp::clamp_lanes(dsp::or_if_nan(block.level, 0.F), 0.F, 1.F);
+		return {};
 	}
-	/// @brief The envelope's run: at most @p n samples before any lane's segment changes.
+	/// @brief The envelope's run, and on the LPG paths no further than any lane's next control point.
 	template <class V>
-	[[nodiscard]] static std::size_t run_length(const Shared& /*shared*/, const CoefficientsT<V>& coefficients,
+	[[nodiscard]] static std::size_t run_length(const Shared& shared, const CoefficientsT<V>& coefficients,
 	                                            const StateT<V>& state, std::size_t n) {
-		return dsp::kernel_ops::run_length<Envelope>(coefficients, state.envelope, n);
+		const std::size_t envelope = dsp::kernel_ops::run_length<Envelope>(coefficients, state.envelope, n);
+		if (shared.path == FilterAmpPath::SVF_AMP) {
+			return envelope;
+		}
+		std::size_t m = envelope;
+		for (std::size_t l = 0; l < dsp::fp::kLanesOf<V>; ++l) {
+			const auto left = static_cast<std::size_t>(dsp::fp::lane_of(state.gate.chunk_left, l));
+			m = std::min(m, left == 0 ? kControlRate : left);
+		}
+		return std::max<std::size_t>(m, 1);
 	}
-	/// @brief Enters the envelope's run of @p m samples.
+	/// @brief Enters the envelope's run of @p m samples; on the LPG paths, each lane at a control point steps its
+	/// vactrol once and sets its ramps to the new point over the chunk, then every lane counts the run off its chunk.
 	template <class V>
-	static void prepare_run(const Shared& /*shared*/, const CoefficientsT<V>& coefficients, StateT<V>& state,
+	static void prepare_run(const Shared& shared, const CoefficientsT<V>& coefficients, StateT<V>& state,
 	                        std::size_t m) {
 		dsp::kernel_ops::prepare_run<Envelope>(coefficients, state.envelope, m);
+		if (shared.path == FilterAmpPath::SVF_AMP) {
+			return;
+		}
+		control_point(shared.path == FilterAmpPath::LPG_STRIKE, state.gate);
+		state.gate.chunk_left = state.gate.chunk_left - V{static_cast<dsp::f32>(m)};
 	}
 
 	/// @brief One sample on path @p P (with the SVF's response @p M on SVF_AMP).
@@ -216,22 +266,18 @@ struct FilterAmpStage {
 	struct Stepper {
 		template <class V>
 		[[nodiscard, gnu::always_inline]] static V step(const CoefficientsT<V>& coefficients, const BlockT<V>& block,
-		                                                const StepT<V>& prepared, StateT<V>& state, V x) {
+		                                                const StepT<V>& /*prepared*/, StateT<V>& state, V x) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 			if constexpr (P == FilterAmpPath::SVF_AMP) {
 				const V y = Svf::template step<M, V>(block.svf, dsp::EmptyBlock{}, state.svf, x);
 				return (y * Envelope::template step<V>(coefficients, dsp::EmptyBlock{}, state.envelope)) * block.gain;
 			}
-			else if constexpr (P == FilterAmpPath::LPG_FOLLOW) {
-				const V e = Envelope::template step<V>(coefficients, dsp::EmptyBlock{}, state.envelope);
-				const V s = Vactrol::template step<Vactrol::Mode::LEVEL, V>(prepared.vactrol, dsp::EmptyBlock{},
-				                                                            state.vactrol, e * prepared.level);
-				return Lpg::template step<V>(prepared.lpg, prepared.lpg_ramp, state.lpg, x, s);
-			}
 			else {
-				const V s = Vactrol::template step<Vactrol::Mode::PING, V>(prepared.vactrol, dsp::EmptyBlock{},
-				                                                           state.vactrol, V{0.F});
-				return Lpg::template step<V>(prepared.lpg, prepared.lpg_ramp, state.lpg, x, s) * prepared.level;
+				if constexpr (P == FilterAmpPath::LPG_FOLLOW) {
+					state.gate.e_last = Envelope::template step<V>(coefficients, dsp::EmptyBlock{}, state.envelope);
+				}
+				const V y = gate_step(state.gate, x);
+				return P == FilterAmpPath::LPG_STRIKE ? y * state.gate.out_level : y;
 			}
 		}
 	};
@@ -272,6 +318,84 @@ struct FilterAmpStage {
 				dsp::detail::copy_stepped(state, looped);
 			}
 		});
+	}
+
+private:
+	/// MI's vactrol rise over a chunk of kControlRate = 8: 0.6 per 12 samples, 1 − 0.4^(8/12) = 1 − ∛0.16.
+	static constexpr auto kRiseRate = static_cast<dsp::f32>(1.0 - dsp::fp::detail::nth_root(0.16, 3));
+	static_assert(kControlRate == 8, "kRiseRate is worked out for a chunk of 8");
+
+	/// @brief The lanes at a control point (chunk_left 0) step their vactrol once, MI's rates over the chunk: a strike
+	/// rises by its attack to 1 then falls; FOLLOW falls or rises toward the envelope's last value times the level.
+	/// Their gain, g, h and bleed then ramp from where they are to the new point's over the chunk.
+	template <class V>
+	[[gnu::always_inline]] static void control_point(bool strike, GateT<V>& gate) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		using dsp::reciprocal;
+		using dsp::select;
+		const V zero{0.F};
+		const V one{1.F};
+		const auto at = gate.chunk_left < V{0.5F};
+		V level = gate.level;
+		V rising = gate.rising;
+		V target{};
+		if (strike) {
+			const auto rising_now = rising > V{0.5F};
+			const V raised = level + gate.attack_rate;
+			const auto topped = raised >= one;
+			level = select(rising_now, select(topped, one, raised), level);
+			rising = select(rising_now, select(topped, zero, one), zero);
+			target = select(rising > V{0.5F}, level, zero);
+		}
+		else {
+			target = dsp::clamp_lanes(dsp::or_if_nan(gate.e_last * gate.out_level, 0.F), 0.F, 1.F);
+		}
+		const V error = target - level;
+		const V level_2 = level * level;
+		const V falling = dsp::clamp_lanes(gate.short_rate + ((one - (level_2 * level_2)) * gate.tail_rate), 0.F, 1.F);
+		level = level + (select(error > zero, V{kRiseRate}, falling) * error);
+		// The gate at the new point, as fp::LowPassGate works it out from the vactrol's s.
+		constexpr dsp::f32 kPi = std::numbers::pi_v<dsp::f32>;
+		constexpr auto kDirty =
+		    static_cast<dsp::f32>(3.736e-01 * std::numbers::pi * std::numbers::pi * std::numbers::pi);
+		constexpr dsp::f32 kR = 1.F / 0.4F;
+		const V s_2 = level * level;
+		const V f = (V{0.003F} + (V{0.3F} * (s_2 * s_2))) + (gate.colour * V{0.04F});
+		const V g = f * (V{kPi} + ((V{kDirty} * f) * f));
+		const V h = reciprocal((one + (V{kR} * g)) + (g * g));
+		const V tail = one - level;
+		const V tail_2 = tail * tail;
+		const V bleed = ((tail_2 + ((one - tail_2) * gate.colour)) * gate.colour) * gate.colour;
+		const V per_sample{1.F / static_cast<dsp::f32>(kControlRate)};
+		gate.level = select(at, level, gate.level);
+		gate.rising = select(at, rising, gate.rising);
+		gate.d_gain = select(at, (level - gate.gain) * per_sample, gate.d_gain);
+		gate.d_g = select(at, (g - gate.g) * per_sample, gate.d_g);
+		gate.d_h = select(at, (h - gate.h) * per_sample, gate.d_h);
+		gate.d_bleed = select(at, (bleed - gate.bleed) * per_sample, gate.d_bleed);
+		gate.chunk_left = select(at, V{static_cast<dsp::f32>(kControlRate)}, gate.chunk_left);
+	}
+
+	/// @brief One sample through the gate: the ramps a step on, the input (held to ±16, NaN taking 0) times the gain,
+	/// through the filter at g and h (stmlib's SVF low-pass, Q 0.4), the bleed mixed back.
+	template <class V>
+	[[nodiscard, gnu::always_inline]] static V gate_step(GateT<V>& gate, V x_in) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		using dsp::min;
+		using dsp::select;
+		constexpr dsp::f32 kR = 1.F / 0.4F;
+		gate.gain = gate.gain + gate.d_gain;
+		gate.g = gate.g + gate.d_g;
+		gate.h = gate.h + gate.d_h;
+		gate.bleed = gate.bleed + gate.d_bleed;
+		const V x = min(select(x_in > V{-16.F}, x_in, select(x_in < V{-15.F}, V{-16.F}, V{0.F})), V{16.F});
+		const V u = x * gate.gain;
+		const V hp = (((u - (V{kR} * gate.s1)) - (gate.g * gate.s1)) - gate.s2) * gate.h;
+		const V bp = (gate.g * hp) + gate.s1;
+		gate.s1 = (gate.g * hp) + bp;
+		const V lp = (gate.g * bp) + gate.s2;
+		gate.s2 = (gate.g * bp) + lp;
+		return lp + ((u - lp) * gate.bleed);
 	}
 };
 
