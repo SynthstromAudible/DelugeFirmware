@@ -329,6 +329,42 @@ TEST(InstrumentInputTests, AKitPassesALearnedCCToItsOwnKnobsAndItsDrums) {
 	LONGS_EQUAL(0, world.ofKit(params::UNPATCHED_PAN));
 }
 
+// The automation editor's right encoder turns the last step of two pads selected. Where both pads are past the clip's
+// end there's no step of theirs to turn: the clip's last step, which the selection's end is clamped to, isn't theirs,
+// so the turn leaves the clip's automation as it was.
+TEST(InstrumentInputTests, TheAutomationEditorsRightEncoderLeavesAClipAloneOnTwoPadsPastItsEnd) {
+	Instruments world;
+	world.song->setCurrentClip(world.synth_clip);
+	// Two pads of the grid's sixteen span the clip.
+	world.synth_clip->loopLength = 24;
+	world.song->xZoom[NAVIGATION_CLIP] = 12;
+	world.song->xScroll[NAVIGATION_CLIP] = 0;
+	world.synth_clip->lastSelectedParamID = params::LOCAL_PAN;
+	world.synth_clip->lastSelectedParamKind = params::Kind::PATCHED;
+	automationView.onArrangerView = false;
+	automationView.navSysId = NAVIGATION_CLIP;
+	automationView.initPadSelection();
+	automationView.padSelectionOn = true;
+	deluge::gui::setRootUILowLevel(&automationView);
+	AutoParam& pan = world.synth_clip->paramManager.getPatchedParamSet()->params[params::LOCAL_PAN];
+	const int32_t before = pan.getCurrentValue();
+
+	automationView.padAction(4, 4, 127);
+	automationView.padAction(5, 4, 127);
+	const bool both_selected = automationView.multiPadPressSelected;
+	automationView.modEncoderAction(1, 1);
+	automationView.padAction(5, 4, 0);
+	automationView.padAction(4, 4, 0);
+	automationView.initPadSelection();
+	automationView.padSelectionOn = false;
+	world.song->setCurrentClip(nullptr);
+	showNoUI();
+
+	CHECK(both_selected);
+	CHECK_FALSE(pan.isAutomated());
+	LONGS_EQUAL(before, pan.getCurrentValue());
+}
+
 // An audio output passes a learned CC to its own knobs (AudioOutput::offerReceivedCCToLearnedParams()).
 TEST(InstrumentInputTests, AnAudioOutputPassesALearnedCCToItsKnobs) {
 	Instruments world;
