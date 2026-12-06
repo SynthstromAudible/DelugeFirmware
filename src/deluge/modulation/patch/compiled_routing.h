@@ -20,6 +20,7 @@
 #include "synth/matrix/program.h"
 #include "synth/modulation/patch_routing.h"
 #include <array>
+#include <atomic>
 #include <cstdint>
 
 namespace deluge::modulation {
@@ -27,9 +28,11 @@ namespace deluge::modulation {
 /// @brief One compile of a sound's cables, immutable once built: the matrix program, the destinations of each
 ///        globality, the routed cables, the sources patched and the usable count. One block in fast memory.
 ///
-/// Shared by the cable set that compiled it and the snapshots published from that set. Every holder lets go on the
-/// interaction tier: the set with the render held off (the render reads the routing only through the set), a snapshot
-/// once it is retired. The last to let go frees it.
+/// Shared by the cable set that compiled it, the sets copied from it and the snapshots published from them. Holders
+/// come and go on both tiers: the render copies a set when it makes an arrangement take's clip (and destroys the copy
+/// when the take cannot be kept), while the interaction tier holds for a publish and lets go when a snapshot is
+/// reclaimed, without holding the render off. So the count is atomic. The render reads the routing only through a set,
+/// which replaces it with the render held off; the last holder to let go frees it.
 class CompiledRouting {
 public:
 	/// @brief [interaction] A routing compiled from @p build, for @p numCables cables, held once by the caller.
@@ -55,10 +58,12 @@ public:
 		return {{destinations_[0], destinations_[1]}, {sources_patched_[0], sources_patched_[1]}, cables_};
 	}
 
-	/// @brief [interaction] One more holder.
+	/// @brief [render] or [interaction] One more holder.
 	void hold() const;
-	/// @brief [interaction] One holder fewer; the last frees it.
+	/// @brief [render] or [interaction] One holder fewer; the last frees it.
 	void let_go() const;
+	/// @brief How many hold it now, for the specs that pin its lifetime.
+	[[nodiscard]] uint32_t holders() const { return holders_.load(std::memory_order_relaxed); }
 
 	CompiledRouting(const CompiledRouting&) = delete;
 	CompiledRouting& operator=(const CompiledRouting&) = delete;
@@ -67,7 +72,7 @@ private:
 	CompiledRouting() = default;
 	~CompiledRouting() = default;
 
-	mutable uint32_t holders_{1};
+	mutable std::atomic<uint32_t> holders_{1};
 	const synth::matrix::MatrixProgram* program_{};
 	std::array<const synth::RoutedDestination*, 2> destinations_{};
 	const synth::RoutedCable* cables_{};

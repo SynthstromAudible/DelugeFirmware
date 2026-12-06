@@ -85,11 +85,12 @@ const CompiledRouting* CompiledRouting::make(const synth::RoutingBuild& build, u
 }
 
 void CompiledRouting::hold() const {
-	holders_++;
+	holders_.fetch_add(1, std::memory_order_relaxed);
 }
 
 void CompiledRouting::let_go() const {
-	if (--holders_ == 0) {
+	// acq_rel: every holder's reads happen before the last one frees it
+	if (holders_.fetch_sub(1, std::memory_order_acq_rel) == 1) {
 		auto* self = const_cast<CompiledRouting*>(this);
 		self->~CompiledRouting();
 		deluge::memory::dealloc(self);

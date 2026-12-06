@@ -221,7 +221,8 @@ base, nodes or not (`LaneSnapshot::bases()`, by the same key: a set's params by 
 their source and destination, CCs by CC number), and a sound's cable snapshot holds the cable records in their routing
 order and the compiled routing (`CompiledRouting`, `modulation/patch/compiled_routing.h`). The routing is immutable and
 shared: `PatchCableSet::setupPatching()` compiles a new one with the render held off and lets go of the old, a cable
-set's copy holds the same one, and each snapshot holds the one it was built with; the last holder frees it. The render
+set's copy (the render's arrangement-take clones among them) holds the same one, and each snapshot holds the one it
+was built with; the count is atomic, as holders come and go on both tiers, and the last holder frees it. The render
 does not read the bases, records or routing from the snapshot yet: it plays the engine's played values and the set's
 routing, which the lane player (P5-4a2b) replaces. Every lane read on the render -- the
 cursor's next node, the value at a position, whether a param is automated -- goes through `ParamCollection::playedLane()`
@@ -240,9 +241,9 @@ redo -- publishes when it ends, and each app-loop job's end publishes and settle
 operation a collection's storage may be mid-change, and a caller may hold a lane across several writes. Publishing
 walks every param manager the render can play (the song's, each clip's, each note row's, each track's and sound drum's
 clipless set, the sample preview's), so a collection parked in undo history, or a hibernating instrument's, is never
-read; for each marked collection whose lanes, bases, cable records or routing differ from its snapshot it builds a new one, sharing the lanes that
-did not change, swaps it in with the render held off, and brings the collection's next event forward so the render
-re-reads at its next block. A song is published before it is handed to the render (the load's arm, a cleared song's
+read; for each marked collection whose lanes, bases, cable records or routing differ from its snapshot it builds a
+new one, sharing the lanes that did not change, swaps it in with the render held off, and brings the collection's
+next event forward so the render re-reads at its next block. A song is published before it is handed to the render (the load's arm, a cleared song's
 swap, the boot song). The replaced snapshot and lanes are retired (`AudioEngine::retireMemory`, freed two blocks on);
 a destroyed collection's are freed at once, being out of the render's reach with it. Out of memory, the old snapshot
 stays published and the collection stays marked.

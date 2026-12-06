@@ -16,8 +16,6 @@
  */
 #pragma once
 
-#pragma once
-
 #include "synth/modulation/cable.h"
 #include <span>
 

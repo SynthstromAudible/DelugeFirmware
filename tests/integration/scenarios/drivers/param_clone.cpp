@@ -190,11 +190,13 @@ int param_clone_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		if (cloned != nullptr && routing != nullptr) {
 			PatchCableSet* clonedPcs = static_cast<PatchCableSet*>(cloned);
 			check(clonedPcs->compiled() == routing, "pcs clone: the clone shares the routing");
+			check(routing->holders() == 2u, "pcs clone: the source and the clone each hold the routing");
 			const uint32_t sources = routing->destinations(0)[0].sources;
 			pcs->setupPatching(*pm.getPatchCableSetSummary(), std::bitset<kMaxNumPatchCables>{}.set(0));
 			check(pcs->compiled() != routing, "pcs clone: a recompile gives the source a new routing");
 			check(clonedPcs->compiled() == routing && routing->destinations(0)[0].sources == sources,
 			      "pcs clone: the clone's routing is untouched by the source's recompile");
+			check(routing->holders() == 1u, "pcs clone: the recompile let go of the source's hold only");
 		}
 	}
 
@@ -213,6 +215,7 @@ int param_clone_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		    [&](deluge::modulation::BaseVisit visit) { pcs->forEachBase(visit); }, nullptr, pcs->cableStructure());
 		check(snapshot != nullptr && snapshot->routing() == routing && routing != nullptr,
 		      "pcs snapshot: the snapshot holds the set's routing");
+		check(routing != nullptr && routing->holders() == 2u, "pcs snapshot: the set and the snapshot each hold it");
 		check(snapshot != nullptr && std::ranges::equal(snapshot->cables(), pcs->records().records()),
 		      "pcs snapshot: the snapshot holds the set's records");
 		if (snapshot != nullptr && routing != nullptr) {
@@ -221,6 +224,7 @@ int param_clone_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 			check(pcs->compiled() != routing, "pcs snapshot: the recompile replaces the set's routing");
 			check(snapshot->routing()->num_usable() == usable && snapshot->routing()->program() != nullptr,
 			      "pcs snapshot: the replaced routing lives while the snapshot holds it");
+			check(routing->holders() == 1u, "pcs snapshot: only the snapshot holds the replaced routing");
 			deluge::modulation::discardSnapshot(snapshot, nullptr);
 		}
 	}

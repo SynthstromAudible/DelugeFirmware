@@ -242,9 +242,8 @@ private:
 	/// any dropped. @return false, with nothing changed, if the storage couldn't be allocated.
 	bool resizeCables(uint8_t count);
 	void swapCables(int32_t c1, int32_t c2);
-	/// @brief Let go of the compiled routing, leaving none; the set's snapshot is republished at the next publish
-	/// point.
-	///        Called with the render held off, or on a set the render cannot reach.
+	/// @brief Let go of the compiled routing, leaving none, with the render held off or on a set it cannot reach.
+	/// @details The set's snapshot is republished at the next publish point.
 	void dropRouting();
 
 	/// The routing setupPatching() compiled, held by this set; shared with its published snapshots.

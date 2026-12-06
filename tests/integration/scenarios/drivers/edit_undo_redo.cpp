@@ -6213,7 +6213,9 @@ void routingPublishedTarget(Song* song) {
 	const auto agrees = [&](const char* what) {
 		modulation::publishDirtyLanes(true);
 		const modulation::LaneSnapshot* published = cables.published();
-		check(published != nullptr && published->routing() == cables.compiled(), what);
+		check(published != nullptr && published->routing() == cables.compiled()
+		          && (cables.numPatchCables == 0 || published->routing() != nullptr),
+		      what);
 		check(published != nullptr && std::ranges::equal(published->cables(), cables.records().records()), what);
 	};
 	agrees("routing-published: the loaded set's snapshot holds its routing and records");
@@ -6225,6 +6227,7 @@ void routingPublishedTarget(Song* song) {
 
 	const deluge::synth::CableTarget cutoff = deluge::synth::CableTarget::param(params::LOCAL_LPF_FREQ);
 	if (cables.records().find(PatchSource::RANDOM, cutoff).has_value()) {
+		std::fprintf(io.out, "# random-to-cutoff-present-for-routing-published\n");
 		return;
 	}
 	const modulation::LaneSnapshot* before = cables.published();
@@ -6352,6 +6355,22 @@ void cliplessPublishedTarget(Song* song) {
 		drumUnpublished += (summary.paramCollection->published() == nullptr) ? 1 : 0;
 	}
 	check(drumUnpublished == 0, "clipless-published: a sound drum's clipless set is published");
+	ParamCollection* drumCollection = slot.summaries[0].paramCollection;
+	int32_t drumKey = -1;
+	drumCollection->forEachBase([&](int32_t k, int32_t) { drumKey = (drumKey < 0) ? k : drumKey; });
+	if (deluge::project::DocAutoParam* drumLane =
+	        drumKey >= 0 ? drumCollection->findDocParamForKey(drumKey) : nullptr) {
+		const int32_t drumWritten = drumLane->current_value + 45678;
+		{
+			deluge::project::EditGuard guard{deluge::project::ModelEdit::PARAM_STORE};
+			drumLane->current_value = drumWritten;
+		}
+		modulation::markLanesChanged(*drumCollection);
+		modulation::publishDirtyLanes(true);
+		check(drumCollection->published() != nullptr
+		          && drumCollection->published()->base(drumKey) == std::optional<int32_t>{drumWritten},
+		      "clipless-published: a base written to a drum's clipless set is published");
+	}
 	slot.destructAndForgetParamCollections();
 	check(modulation::checkPublished(*song) == 0, "clipless-published: nothing stale once the drum's set is gone");
 }
