@@ -29,6 +29,7 @@
 #include "synth/pool/bank_shapes.h"
 #include "synth/pool/blep_voice.h"
 #include "synth/pool/stage.h"
+#include "synth/pool/tone.h"
 #include "synth/pool/wfm_kernels.h"
 #include "synth/pool/wfm_topology.h"
 
@@ -75,6 +76,7 @@ struct WfmSound {
 	}();
 	CellMask position_cells{};
 	bool dire = false; ///< CPU pressure: render at 1× with the grid kept.
+	ToneSound tone{};  ///< The shaper slot's kind and the filter/amp's path.
 	bool operator==(const WfmSound&) const = default;
 };
 
@@ -806,6 +808,10 @@ private:
 
 /// @brief The Wavetable FM voice: the operators, an SVF, an envelope amplifier.
 using WfmVoiceChain = std::tuple<WfmStage, SvfStage, AmpStage>;
+
+/// @brief The WFM row's voice: the Wavetable FM stage, the shaper slot, the filter/amp. On NONE and SVF_AMP it renders
+/// as WfmVoiceChain does, bit for bit.
+using WfmToneChain = std::tuple<WfmStage, ShaperStage, FilterAmpStage>;
 
 /// @brief One bank's fixed part of a Wavetable FM voice at 1× (the pool, the SVF, the amplifier), cycles per sample on
 /// the A9 at n = 128: the `wfm` list's pool recipes after the stage's specialised loops, 2026-12-05, nine rounds —

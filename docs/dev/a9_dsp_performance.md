@@ -2318,6 +2318,58 @@ its own block, so the pair adds only the second loop's live state (its six membe
 interleave would have to be at the instruction level (one step body over both banks' values), which the stage's
 structure does not give.
 
+## Pool stages: shaper and filter/amp
+
+The `float_pool_stages` list (`DELUGE_DSP_BENCH_CASES=float_pool_stages`, `FloatTonePoolCase` in
+`src/deluge/bench/float_pool_cases.cpp`) times the warp row's voice through the pool on `WarpToneChain` (the warp
+source, `ShaperStage`, `FilterAmpStage`) against today's `WarpVoiceChain` (`fp_pool_warp_N`), the PLAIN sound at 1, 2 and
+4 parts. The shaper runs at amount 0.6; the LPG at level 0.8, colour 1 and decay 1, so a struck part stays open through
+the timing.
+
+**Measured** on 2026-12-06 (5083f7da5: the shaper block-only, the LPG paths at their 8-sample control rate with the
+envelope kept in its own runs, each tone case's blocks built as a row builds them on its path; case state in SDRAM),
+medians of three runs of one image, n = 128, cycles per voice-sample; the runs agree to within 0.9 cycles.
+
+| Case | 1 part | 2 parts | 4 parts |
+|---|---:|---:|---:|
+| `fp_pool_warp_N` (today's chain) | 609.88 | 403.61 | 265.05 |
+| `fp_tone_plain_N` (NONE, SVF_AMP) | 612.10 | 405.52 | 266.25 |
+| `fp_tone_follow_N` (LPG followed) | 720.09 | 474.21 | 311.91 |
+| `fp_tone_strike_N` (LPG struck) | 723.31 | 461.82 | 305.70 |
+| `fp_tone_fold_N` | 749.22 | 503.92 | 324.76 |
+| `fp_tone_fold2_N` | 748.77 | 502.68 | 325.12 |
+| `fp_tone_parabolic_N` | 703.39 | 466.63 | 300.13 |
+| `fp_tone_table_N` | 730.05 | 482.38 | 324.36 |
+| `fp_tone_crush_N` | 734.32 | 490.28 | 305.69 |
+| `fp_tone_drive_N` | 674.74 | 454.36 | 292.97 |
+
+Controls: `calibration_loop` 32.03, `delay_feedback_chain_analog` 165.91, `delay_feedback_chain_digital` 12.39.
+
+- **The tone chain costs a little with nothing chosen:** 2.22, 1.91 and 1.20 cycles per voice-sample over today's chain
+  at 1, 2 and 4 parts, apart from the runs' spread but within what code placement moves between images (today's chain
+  itself read 608 to 615 for one part across this list's images). The shaper is block-only, so on NONE it returns at
+  once; what is left is the filter/amp's larger stage state in the fused tail and its per-block dispatch.
+  `synth::fp::kToneChainCosts` books it. An earlier build with a steppable shaper compiled the fused tail for every kind
+  times every filter/amp variant, and the `float_instrument` image overflowed SRAM by 422 KB.
+- **The LPG at its control rate** adds 108 (followed) and 111 (struck) cycles a sample over the SVF and amplifier for
+  one part, 46 and 39 a voice at four. Run per sample (the vactrol and the gate's tangent and refined reciprocal
+  every sample) it added 207 and 261 for one part, 81 and 76 a voice at four. The control rate is the spike's ramped
+  R = 8 (`spike/lpg-control-rate`: 0.7 % RMS from the per-sample kernels on a gated note; standalone, 260 → 100 cycles
+  for one voice). A PTM trace of one followed voice (range-filtered to the pool's code) put the rest of its cost in
+  the fused loop (89 cycles a sample against the plain voice's 30: the envelope, the ramps and the gate's filter, a
+  serial chain) and, per 8-sample chunk, the control point (276 cycles) and the run's entry (88); a first build also
+  re-prepared the envelope at every control point (another 248 cycles a chunk), which keeping the envelope in its own
+  runs removed (139 → 108 cycles a sample for one followed part).
+- **The shapers cost 63 to 137 cycles for one part**, DRIVE and PARABOLIC (arithmetic only) the least, the folds (a
+  Hermite read of four points a sample) the most; at four parts the folds and TABLE are the dearest per voice (58 to 61).
+- `synth::fp::tone_costs` books each row's tone from these: the chain's own, then the kind's and the path's, each case
+  less `fp_tone_plain_N` times its parts (`kToneShaperCosts`, `kToneFilterAmpCosts` in `src/synth/pool/tone.h`), added
+  by `WarpRow::costs_for` and `WfmRow::costs_for`. WFM books the same tables: the stages are the same, measured on the
+  warp voice.
+- **The `float_instrument` list's image does not link with the tone stages:** its base has about 8 KB of SRAM left
+  (`.init_array` ends at 0x202e9020, the RTT reserve starts at 0x202eb000), so the instrument-level comparison waits on
+  room in that image.
+
 ## Bench placement
 
 The bench's case state (`case_set()`, every list's cases in one object, about 55 KB) lives in SDRAM since 2026-11-10:

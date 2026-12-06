@@ -26,6 +26,7 @@
 #include "synth/pool/bank_shapes.h"
 #include "synth/pool/blep_voice.h"
 #include "synth/pool/stage.h"
+#include "synth/pool/tone.h"
 
 #include <algorithm>
 #include <array>
@@ -71,6 +72,7 @@ struct WarpSound {
 	std::array<WarpOscSound, 2> osc{}; ///< The two oscillators.
 	bool noise = false;                ///< Noise rendered: mixed, or read by a slot.
 	bool dire = false;                 ///< CPU pressure: render at 1× with the warps kept.
+	ToneSound tone{};                  ///< The shaper slot's kind and the filter/amp's path.
 };
 
 /// @brief The block values for the warp source of each lane of V (a part per lane): what the matrix gives it.
@@ -407,6 +409,10 @@ private:
 /// @brief The warp voice: the warp source, an SVF, an envelope amplifier.
 using WarpVoiceChain = std::tuple<WarpStage, SvfStage, AmpStage>;
 
+/// @brief The warp row's voice: the warp source, the shaper slot, the filter/amp. On NONE and SVF_AMP it renders as
+/// WarpVoiceChain does, bit for bit.
+using WarpToneChain = std::tuple<WarpStage, ShaperStage, FilterAmpStage>;
+
 /// @brief One bank of the warp voice (a saw with FM phase from a triangle and a fold, through the SVF and amplifier),
 /// cycles per sample on the A9 at n = 128: the `float_pool_warp` bench list (`fp_pool_warp_1`, 2 × `fp_pool_warp_2`,
 /// 4 × `fp_pool_warp_4`), the SVF and amplifier fused after the warp stage, measured 2026-12-02 (every table here);
@@ -436,10 +442,6 @@ inline constexpr CostTable kWarpSuperWavetableVoiceCosts{.mono = 1605.46f, .poly
 inline constexpr CostTable kWarpSuperWarpedWavetableVoiceCosts{.mono = 6051.46f, .poly2 = 8400.82f, .poly4 = 12236.84f};
 
 namespace detail {
-/// Each lane count's @p a + @p b.
-[[nodiscard]] constexpr CostTable sum_of(const CostTable& a, const CostTable& b) {
-	return {.mono = a.mono + b.mono, .poly2 = a.poly2 + b.poly2, .poly4 = a.poly4 + b.poly4};
-}
 /// The table an oscillator on a wavetable shape books: SUPER's (at the sound's rate: @p warped is a 2× sound) if it
 /// has SUPER, else its shape's.
 [[nodiscard]] constexpr const CostTable& wavetable_cost(const WarpOscSound& osc, bool warped) {
@@ -478,7 +480,7 @@ namespace detail {
 	}
 	for (const WarpOscSound& osc : sound.osc) {
 		if (osc.shape == warp::Shape::WAVETABLE || osc.shape == warp::Shape::WAVETABLE_2D) {
-			cost = detail::sum_of(cost, detail::wavetable_cost(osc, warped));
+			cost = cost + detail::wavetable_cost(osc, warped);
 			any = true;
 		}
 	}
