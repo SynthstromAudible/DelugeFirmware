@@ -250,6 +250,11 @@ public:
 	// View/UI state used at runtime but never serialized (selection, transient flags).
 	RuntimeViewState runtimeView;
 
+	/// @brief The seed this song's new clips and rows take their colours from (`project::colour_offset_for`); not
+	///        saved, so a loaded song starts from `deluge::initial_colour_seed()` as a new one does.
+	[[nodiscard]] uint32_t colour_seed() const { return colourSeed_; }
+	void set_colour_seed(uint32_t seed) { colourSeed_ = seed; }
+
 	bool getAnyClipsSoloing() const;
 	Clip* getCurrentClip();
 	void setCurrentClip(Clip* clip) {
@@ -575,6 +580,7 @@ public:
 	ThresholdRecordingMode thresholdRecordingMode;
 
 private:
+	uint32_t colourSeed_{};
 	void changeRootNote(int32_t newRootNote, InstrumentClip* clipToAvoidAdjustingScrollFor,
 	                    InstrumentClip* clipEnteringScaleMode);
 	void inputTickScalePotentiallyJustChanged(uint32_t oldScale);
@@ -601,6 +607,10 @@ private:
 };
 
 extern Song* currentSong;
+
+/// @brief Pins the colour seed (see `deluge::pin_colour_seed`) and gives it to the current song, if there is one.
+///        Apart from `deluge_seed_noise`, so varying the audio's seed never moves a colour.
+extern "C" void deluge_seed_colours(uint32_t seed);
 extern Song* preLoadedSong;
 /// [interaction] -> [render] Whether preLoadedSong is complete and may be swapped in. preLoadedSong is published while
 /// it is still being built (code that runs during loading looks at it), and the render's launch-event swap can run at

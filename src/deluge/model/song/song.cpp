@@ -41,6 +41,7 @@
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
+#include "model/clip/new_colour.h"
 #include "model/clip/note_regrouper.h"
 #include "model/drum/midi_drum.h"
 #include "model/drum/non_audio_drum.h"
@@ -109,6 +110,7 @@
 #include "storage/storage_manager.h"
 #include "storage/value.h"
 #include "storage/value_tree_deserializer.h"
+#include "util/colour_seed.h"
 #include "util/etl_string.h"
 #include "util/lookuptables/lookuptables.h"
 #include "util/notify.h"
@@ -125,6 +127,13 @@
 #include <type_traits>
 
 extern "C" {}
+
+extern "C" void deluge_seed_colours(uint32_t seed) {
+	deluge::pin_colour_seed(seed);
+	if (currentSong != nullptr) {
+		currentSong->set_colour_seed(seed);
+	}
+}
 
 namespace params = deluge::modulation::params;
 
@@ -205,6 +214,7 @@ Song::Song() {
 	g_retiredPendingAtLastConstruction.store(static_cast<int32_t>(AudioEngine::retiredPending()),
 	                                         std::memory_order_relaxed);
 	arrangementClipsMayLackInstances = false;
+	colourSeed_ = deluge::initial_colour_seed();
 	project.transport.inside_world_tick_magnitude = FlashStorage::defaultMagnitude;
 	project.transport.inside_world_tick_magnitude_offset_from_bpm = 0;
 	setSyncScalingClipRaw(nullptr);
@@ -390,6 +400,7 @@ void Song::setupDefault() {
 	runtimeView.inClipMinderViewOnLoad = true;
 
 	seedRandom();
+	colourSeed_ = deluge::initial_colour_seed();
 
 	setBPM(FlashStorage::drawDefaultRange(FlashStorage::DEFAULT_RANGE_TEMPO), false);
 	project.groove.swing_amount = FlashStorage::drawDefaultRange(FlashStorage::DEFAULT_RANGE_SWING_AMOUNT) - 50;
@@ -6001,7 +6012,7 @@ Clip* Song::replaceInstrumentClipWithAudioClip(Clip* oldClip, int32_t clipIndex)
 	deluge::bridge::applyPendingMappingOps(*this);                 // the render's writes land first
 	project.mappings.copy_clip_mute(oldClip->id(), newClip->id()); // the mute command it took
 	deluge::markMappingIndexStale();
-	newClip->setColourOffset(random(72));
+	newClip->setColourOffset(new_clip_colour(*this, *newClip));
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, this);
 	newClip->setOutput(modelStack->addTimelineCounter(newClip), newOutput);
