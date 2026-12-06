@@ -316,6 +316,19 @@ describe wfm_row_spec_body("the Wavetable FM engine row", ${
 		expect(WfmRow::reads_table(s, 6)).to_equal(false);
 	});
 
+	it("books a tone's measured cost over the sound's", _ {
+		const sfp::WfmSound plain = busy_sound();
+		sfp::WfmSound toned = plain;
+		toned.tone = {.shaper = sfp::ShaperKind::FOLD, .filter_amp = sfp::FilterAmpPath::LPG_STRIKE};
+		const sfp::CostTable a = WfmRow::costs_for(plain);
+		const sfp::CostTable b = WfmRow::costs_for(toned);
+		const sfp::CostTable chain = sfp::tone_costs(sfp::ToneSound{});
+		const sfp::CostTable extra = sfp::tone_costs(toned.tone);
+		expect(extra.poly4).to_be_greater_than(chain.poly4);
+		expect(b.poly4).to_be_within(1e-3f).of(a.poly4 + (extra.poly4 - chain.poly4));
+		expect(b.mono).to_be_within(1e-3f).of(a.mono + (extra.mono - chain.mono));
+	});
+
 	it("books more for a moving operator than a held one, and 2× for any cell", _ {
 		sfp::WfmSound additive;
 		additive.phase_cells = {};

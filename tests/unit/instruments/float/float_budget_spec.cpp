@@ -37,8 +37,9 @@ namespace warp = deluge::dsp::fp::warp;
 	return (2U << 30) + (count << 27) + ((released ? 4U : 3U) << 24) + ((0U - order) & 0xFFFFFFU);
 }
 
-[[nodiscard]] const sfp::CostTable& costs() {
-	return sfp::kWarpVoiceCosts;
+/// The saw sound's bank costs: the warp voice's with its tone chain's (NONE, SVF_AMP).
+[[nodiscard]] sfp::CostTable costs() {
+	return sfp::warp_costs_for(sfp::WarpSound{});
 }
 
 } // namespace

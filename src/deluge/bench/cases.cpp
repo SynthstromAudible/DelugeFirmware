@@ -1461,6 +1461,50 @@ std::span<const Case> macro_list() {
 	return macro.cases();
 }
 
+/// @brief The pool stages list: the warp voice on today's chain and on the tone chain per tone.
+std::span<const Case> float_pool_stages_list() {
+	using Kind = synth::fp::ShaperKind;
+	using Path = synth::fp::FilterAmpPath;
+	static const auto stages = [] {
+		CaseArray<33> list;
+		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
+		DELUGE_BENCH_CASE(list, fp_pool_warp_1, FloatWarpPoolCase<1>{});
+		DELUGE_BENCH_CASE(list, fp_pool_warp_2, FloatWarpPoolCase<2>{});
+		DELUGE_BENCH_CASE(list, fp_pool_warp_4, FloatWarpPoolCase<4>{});
+		DELUGE_BENCH_CASE(list, fp_tone_plain_1, FloatTonePoolCase<1, Kind::NONE, Path::SVF_AMP>{});
+		DELUGE_BENCH_CASE(list, fp_tone_plain_2, FloatTonePoolCase<2, Kind::NONE, Path::SVF_AMP>{});
+		DELUGE_BENCH_CASE(list, fp_tone_plain_4, FloatTonePoolCase<4, Kind::NONE, Path::SVF_AMP>{});
+		DELUGE_BENCH_CASE(list, fp_tone_follow_1, FloatTonePoolCase<1, Kind::NONE, Path::LPG_FOLLOW>{});
+		DELUGE_BENCH_CASE(list, fp_tone_follow_2, FloatTonePoolCase<2, Kind::NONE, Path::LPG_FOLLOW>{});
+		DELUGE_BENCH_CASE(list, fp_tone_follow_4, FloatTonePoolCase<4, Kind::NONE, Path::LPG_FOLLOW>{});
+		DELUGE_BENCH_CASE(list, fp_tone_strike_1, FloatTonePoolCase<1, Kind::NONE, Path::LPG_STRIKE>{});
+		DELUGE_BENCH_CASE(list, fp_tone_strike_2, FloatTonePoolCase<2, Kind::NONE, Path::LPG_STRIKE>{});
+		DELUGE_BENCH_CASE(list, fp_tone_strike_4, FloatTonePoolCase<4, Kind::NONE, Path::LPG_STRIKE>{});
+		DELUGE_BENCH_CASE(list, fp_tone_fold_1, FloatTonePoolCase<1, Kind::FOLD, Path::SVF_AMP>{});
+		DELUGE_BENCH_CASE(list, fp_tone_fold_2, FloatTonePoolCase<2, Kind::FOLD, Path::SVF_AMP>{});
+		DELUGE_BENCH_CASE(list, fp_tone_fold_4, FloatTonePoolCase<4, Kind::FOLD, Path::SVF_AMP>{});
+		DELUGE_BENCH_CASE(list, fp_tone_fold2_1, FloatTonePoolCase<1, Kind::FOLD_2, Path::SVF_AMP>{});
+		DELUGE_BENCH_CASE(list, fp_tone_fold2_2, FloatTonePoolCase<2, Kind::FOLD_2, Path::SVF_AMP>{});
+		DELUGE_BENCH_CASE(list, fp_tone_fold2_4, FloatTonePoolCase<4, Kind::FOLD_2, Path::SVF_AMP>{});
+		DELUGE_BENCH_CASE(list, fp_tone_parabolic_1, FloatTonePoolCase<1, Kind::PARABOLIC, Path::SVF_AMP>{});
+		DELUGE_BENCH_CASE(list, fp_tone_parabolic_2, FloatTonePoolCase<2, Kind::PARABOLIC, Path::SVF_AMP>{});
+		DELUGE_BENCH_CASE(list, fp_tone_parabolic_4, FloatTonePoolCase<4, Kind::PARABOLIC, Path::SVF_AMP>{});
+		DELUGE_BENCH_CASE(list, fp_tone_table_1, FloatTonePoolCase<1, Kind::TABLE, Path::SVF_AMP>{});
+		DELUGE_BENCH_CASE(list, fp_tone_table_2, FloatTonePoolCase<2, Kind::TABLE, Path::SVF_AMP>{});
+		DELUGE_BENCH_CASE(list, fp_tone_table_4, FloatTonePoolCase<4, Kind::TABLE, Path::SVF_AMP>{});
+		DELUGE_BENCH_CASE(list, fp_tone_crush_1, FloatTonePoolCase<1, Kind::CRUSH, Path::SVF_AMP>{});
+		DELUGE_BENCH_CASE(list, fp_tone_crush_2, FloatTonePoolCase<2, Kind::CRUSH, Path::SVF_AMP>{});
+		DELUGE_BENCH_CASE(list, fp_tone_crush_4, FloatTonePoolCase<4, Kind::CRUSH, Path::SVF_AMP>{});
+		DELUGE_BENCH_CASE(list, fp_tone_drive_1, FloatTonePoolCase<1, Kind::DRIVE, Path::SVF_AMP>{});
+		DELUGE_BENCH_CASE(list, fp_tone_drive_2, FloatTonePoolCase<2, Kind::DRIVE, Path::SVF_AMP>{});
+		DELUGE_BENCH_CASE(list, fp_tone_drive_4, FloatTonePoolCase<4, Kind::DRIVE, Path::SVF_AMP>{});
+		DELUGE_BENCH_CASE(list, delay_feedback_chain_analog, DelayFeedbackChainAnalogCase{});
+		DELUGE_BENCH_CASE(list, delay_feedback_chain_digital, DelayFeedbackChainDigitalCase{});
+		return list;
+	}();
+	return stages.cases();
+}
+
 /// @brief The layered-drum kernels list.
 std::span<const Case> layered_drum_list() {
 	static const auto layered_drum = [] {
@@ -1534,6 +1578,9 @@ std::span<const Case> list_cases() {
 	}
 	else if constexpr (L == CaseList::MACRO) {
 		return macro_list();
+	}
+	else if constexpr (L == CaseList::FLOAT_POOL_STAGES) {
+		return float_pool_stages_list();
 	}
 	else if constexpr (L == CaseList::LAYERED_DRUM) {
 		return layered_drum_list();
@@ -1664,6 +1711,8 @@ std::span<const Case> cases(CaseList list) {
 		return list_cases<CaseList::PHYSICAL>();
 	case CaseList::MACRO:
 		return list_cases<CaseList::MACRO>();
+	case CaseList::FLOAT_POOL_STAGES:
+		return list_cases<CaseList::FLOAT_POOL_STAGES>();
 	case CaseList::LAYERED_DRUM:
 		return list_cases<CaseList::LAYERED_DRUM>();
 	case CaseList::ANALOG_DRUM:

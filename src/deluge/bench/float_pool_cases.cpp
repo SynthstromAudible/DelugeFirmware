@@ -26,6 +26,7 @@
 
 #include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/osc/tri_bands.h"
+#include "dsp/float/shaping/macro_curves.h"
 #include "memory/heaps.h"
 
 #include <array>
@@ -293,6 +294,79 @@ void FloatWarpPoolCase<kParts, kDire, kSound>::block(std::size_t n) {
 	[[maybe_unused]] const auto flush = flush_.scope();
 	float_warp_pool_storage->render(n, warp_pool_controls);
 }
+
+namespace {
+/// @brief The pool every tone case sets up afresh.
+HeapPool<FloatTonePool> float_tone_pool_storage;
+
+/// @brief A tone case's block values: the warp source's as warp_pool_controls writes them, the shaper at 0.6, the SVF
+/// as theirs, the LPG at level 0.8, colour 1 and decay 1.
+void tone_pool_controls(const FloatTonePool::Part& part, FloatTonePool::Blocks& blocks) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+	const dsp::f32 t = part.on.note - 60.f;
+	const dsp::f32 f = 0.0041f + (0.0137f * t);
+	synth::fp::WarpPartControls c;
+	c.osc = {dsp::fp::warp::OscSettings{.frequency = f}, dsp::fp::warp::OscSettings{.frequency = f * 0.5f}};
+	c.slots[0] = {dsp::fp::warp::SlotSettings{.depth = 0.6f, .wet = 1.f},
+	              dsp::fp::warp::SlotSettings{.depth = 0.3f, .wet = 1.f}};
+	c.level1 = 0.6f;
+	c.level2 = 0.4f;
+	std::get<0>(blocks) = synth::fp::WarpStage::block(warp_shared, c);
+	std::get<1>(blocks) = synth::fp::ShaperStage::block(0.6f);
+	const synth::fp::VactrolRates rates = synth::fp::vactrol_rates(1.f, 1.f, 44100.f);
+	std::get<2>(blocks) = {.gain = 0.3f + (0.2f * t),
+	                       .svf = dsp::fp::Svf::coefficients({.cutoff = 0.03f + (0.05f * t), .q = 0.8f + t}),
+	                       .level = 0.8f,
+	                       .colour = 1.f,
+	                       .short_decay = rates.short_decay,
+	                       .decay_tail = rates.decay_tail,
+	                       .attack = 2.f * f};
+}
+} // namespace
+
+template <std::size_t kParts, synth::fp::ShaperKind kShaper, synth::fp::FilterAmpPath kPath>
+void FloatTonePoolCase<kParts, kShaper, kPath>::setup(std::size_t n) {
+	flush_.enable();
+	dsp::fp::build_saw_bands();
+	dsp::fp::build_tri_bands();
+	dsp::fp::build_macro_curves();
+	warp_shared = synth::fp::warp_shared_for(warp_sound(WarpPoolSound::PLAIN, false));
+	FloatTonePool& pool = float_tone_pool_storage.emplace();
+	pool.set_shared({warp_shared, synth::fp::ShaperStage::Shared{.kind = kShaper},
+	                 synth::fp::FilterAmpStage::Shared{.path = kPath}});
+	pool.set_settings({synth::fp::NoSettings{}, synth::fp::NoSettings{},
+	                   synth::fp::FilterAmpStage::SettingsT{
+	                       .program = dsp::fp::Envelope::coefficients({.program = float_voice_program(0)})}});
+	pool.set_fade_samples(static_cast<dsp::f32>(n));
+	for (std::size_t p = 0; p < kParts; ++p) {
+		std::ignore = pool.note_on({.note = 60.f + static_cast<dsp::f32>(p)}, static_cast<uint32_t>(p + 1));
+	}
+	[[maybe_unused]] const auto flush = FloatBenchFlush::scope();
+	for (std::size_t done = 0; done < kSustainSamples; done += n) {
+		pool.render(n, tone_pool_controls);
+	}
+}
+
+template <std::size_t kParts, synth::fp::ShaperKind kShaper, synth::fp::FilterAmpPath kPath>
+void FloatTonePoolCase<kParts, kShaper, kPath>::block(std::size_t n) {
+	[[maybe_unused]] const auto flush = flush_.scope();
+	float_tone_pool_storage->render(n, tone_pool_controls);
+}
+
+#define DELUGE_TONE_CASES(KIND, PATH)                                                                                  \
+	template class FloatTonePoolCase<1, synth::fp::ShaperKind::KIND, synth::fp::FilterAmpPath::PATH>;                  \
+	template class FloatTonePoolCase<2, synth::fp::ShaperKind::KIND, synth::fp::FilterAmpPath::PATH>;                  \
+	template class FloatTonePoolCase<4, synth::fp::ShaperKind::KIND, synth::fp::FilterAmpPath::PATH>;
+DELUGE_TONE_CASES(NONE, SVF_AMP)
+DELUGE_TONE_CASES(NONE, LPG_FOLLOW)
+DELUGE_TONE_CASES(NONE, LPG_STRIKE)
+DELUGE_TONE_CASES(FOLD, SVF_AMP)
+DELUGE_TONE_CASES(FOLD_2, SVF_AMP)
+DELUGE_TONE_CASES(PARABOLIC, SVF_AMP)
+DELUGE_TONE_CASES(TABLE, SVF_AMP)
+DELUGE_TONE_CASES(CRUSH, SVF_AMP)
+DELUGE_TONE_CASES(DRIVE, SVF_AMP)
+#undef DELUGE_TONE_CASES
 
 template <std::size_t kParts>
 void FloatWarpEntryCase<kParts>::setup(std::size_t n) {

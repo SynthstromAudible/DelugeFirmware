@@ -234,6 +234,13 @@ and SCAN, the 2D shape with SUPER alone and with SUPER beside a blended warp), e
 (`synth::fp::kWarpVoiceCosts`, `kWarpSuperVoiceCosts`, `kWarpSuperWarpedVoiceCosts`, and the four wavetable tables), are in
 `docs/dev/a9_dsp_performance.md`.
 
+The `float_pool_stages` list times the warp row's voice through the pool with the tone stages (`WarpToneChain`: the
+warp source, `ShaperStage`, `FilterAmpStage`): the PLAIN sound at 1, 2 and 4 parts on today's chain (`fp_pool_warp_N`,
+`WarpVoiceChain`) and on the tone chain at NONE and SVF_AMP (`fp_tone_plain_N`), the LPG followed and struck
+(`fp_tone_follow_N`, `fp_tone_strike_N`) and each shaper kind on SVF_AMP (`fp_tone_<kind>_N`), per voice-sample. The first
+two show what the tone chain costs when unused; the rest less `fp_tone_plain_N` are the deltas `synth::fp::tone_costs`
+books (`kToneShaperCosts`, `kToneFilterAmpCosts`). The figures are in `docs/dev/a9_dsp_performance.md`, "Pool stages".
+
 **The float wavetable load check.** `tools/bench_image.py --out X.elf --no-bench --define DELUGE_WAVETABLE_LOAD_BENCH=ON`
 builds an image that, once the card is ready, writes `DELUGE/WTCACHE/BENCH.WAV`, loads it as each float wavetable kind
 twice (built and cached, then adopted from the cache) through the audio file manager, and deletes its files;

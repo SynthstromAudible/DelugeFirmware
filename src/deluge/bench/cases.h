@@ -2828,6 +2828,25 @@ private:
 	FloatBenchFlush flush_;
 };
 
+/// @brief The float_pool_stages cases' pool: the warp row's voice (the warp source, the shaper slot, the filter/amp).
+using FloatTonePool = synth::fp::OwnedPool<synth::fp::WarpToneChain, 4, kMaxBlock>;
+
+/// @brief The warp voice's PLAIN sound through fp::VoicePool on the tone chain, its shaper kind @p kShaper (amount 0.6)
+/// and filter/amp path @p kPath (the LPG at level 0.8, colour 1, decay 1, so a struck part stays open through the
+/// timing), kParts parts held as FloatWarpPoolCase holds them. Cycles are per voice-sample.
+template <std::size_t kParts, synth::fp::ShaperKind kShaper, synth::fp::FilterAmpPath kPath>
+class FloatTonePoolCase {
+public:
+	static constexpr std::size_t kLanes = kParts; ///< The parts per block.
+	/// @brief Builds the band sets and the curves, sets the tone pool up afresh and renders its parts into sustain.
+	void setup(std::size_t n);
+	/// @brief Renders one block.
+	void block(std::size_t n);
+
+private:
+	FloatBenchFlush flush_;
+};
+
 /// @brief The warp voice through fp::VoicePool with kParts notes starting mid-block every block.
 /// @details **Timed state:** the PLAIN sound of FloatWarpPoolCase; each block chokes the last block's kParts notes
 /// (they fade over the block in their bank) and notes on kParts more at sample 37 (n − 1 for a shorter block), which
@@ -3011,6 +3030,10 @@ enum class CaseList : uint8_t {
 	/// the terrain, the vactrol and low-pass gate, the low/high SVF, and rsqrt two ways, in Mono and Poly at 4, then
 	/// the feedback chain's two cases from the chain list, as in the delay list.
 	MACRO,
+	/// The calibration loop, the warp voice's PLAIN sound through the pool at 1, 2 and 4 parts on today's chain
+	/// (fp_pool_warp_N) and on the tone chain per tone: NONE and SVF_AMP, the LPG followed and struck, each shaper kind
+	/// on SVF_AMP; then the feedback chain's two cases from the chain list.
+	FLOAT_POOL_STAGES,
 	/// The calibration loop, the layered drum's kernels: the input comb, the saturating loop and the bore in Mono and
 	/// Poly at 4, the through-zero FM carrier (sine, saw) in Mono and Poly at 4, the random slope, the Chamberlin
 	/// filter, the part stage (fold, BIT, drive) and the envelope's offset gates in Poly at 4.
@@ -3079,6 +3102,8 @@ inline constexpr CaseList kBenchCaseList = CaseList::FLOAT_INSTRUMENT;
 inline constexpr CaseList kBenchCaseList = CaseList::PHYSICAL;
 #elif defined(DELUGE_DSP_BENCH_MACRO)
 inline constexpr CaseList kBenchCaseList = CaseList::MACRO;
+#elif defined(DELUGE_DSP_BENCH_FLOAT_POOL_STAGES)
+inline constexpr CaseList kBenchCaseList = CaseList::FLOAT_POOL_STAGES;
 #elif defined(DELUGE_DSP_BENCH_LAYERED_DRUM)
 inline constexpr CaseList kBenchCaseList = CaseList::LAYERED_DRUM;
 #elif defined(DELUGE_DSP_BENCH_ANALOG_DRUM)

@@ -20,9 +20,11 @@
 #include "dsp/core/sample.h"
 #include "dsp/float/filter/svf.h"
 #include "dsp/float/osc/u32_pack.h"
+#include "synth/pool/bank_shapes.h"
 #include "synth/pool/filter_amp_stage.h"
 #include "synth/pool/shaper_stage.h"
 
+#include <array>
 #include <cstddef>
 
 /// @file
@@ -36,6 +38,41 @@ struct ToneSound {
 	FilterAmpPath filter_amp = FilterAmpPath::SVF_AMP; ///< The filter/amp's path.
 	bool operator==(const ToneSound&) const = default;
 };
+
+// Cycles per sample of a bank on the A9 at n = 128, medians of three runs of the float_pool_stages list, 2026-12-06
+// (docs/dev/a9_dsp_performance.md, "Pool stages"): each a case less its reference, times its parts.
+
+/// @brief What the tone chain costs over today's SVF and amp stages with nothing chosen (NONE, SVF_AMP):
+/// fp_tone_plain_N less fp_pool_warp_N. The larger stage states a bank carries.
+inline constexpr CostTable kToneChainCosts{.mono = 1.95f, .poly2 = 6.64f, .poly4 = 8.92f};
+/// @brief What each shaper kind adds over NONE, by ShaperKind: fp_tone_<kind>_N less fp_tone_plain_N.
+inline constexpr std::array<CostTable, 7> kToneShaperCosts{{
+    {},                                                    // NONE
+    {.mono = 135.31f, .poly2 = 168.50f, .poly4 = 256.64f}, // FOLD
+    {.mono = 132.08f, .poly2 = 167.24f, .poly4 = 261.12f}, // FOLD_2
+    {.mono = 75.02f, .poly2 = 105.36f, .poly4 = 147.60f},  // PARABOLIC
+    {.mono = 112.15f, .poly2 = 143.88f, .poly4 = 297.28f}, // TABLE
+    {.mono = 121.88f, .poly2 = 157.48f, .poly4 = 170.20f}, // CRUSH
+    {.mono = 60.02f, .poly2 = 83.70f, .poly4 = 117.36f},   // DRIVE
+}};
+/// @brief What each filter/amp path adds over SVF_AMP, by FilterAmpPath: fp_tone_follow_N and fp_tone_strike_N less
+/// fp_tone_plain_N.
+inline constexpr std::array<CostTable, 3> kToneFilterAmpCosts{{
+    {},                                                    // SVF_AMP
+    {.mono = 239.06f, .poly2 = 218.02f, .poly4 = 306.12f}, // LPG_FOLLOW
+    {.mono = 227.21f, .poly2 = 229.98f, .poly4 = 311.04f}, // LPG_STRIKE
+}};
+
+/// @brief What a row's tone chain adds to its bank costs over today's SVF and amp stages: the chain's own, then its
+/// shaper kind's and its filter/amp path's.
+[[nodiscard]] constexpr CostTable tone_costs(const ToneSound& tone) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+	const CostTable& s = kToneShaperCosts[static_cast<std::size_t>(tone.shaper)];
+	const CostTable& f = kToneFilterAmpCosts[static_cast<std::size_t>(tone.filter_amp)];
+	return {.mono = (kToneChainCosts.mono + s.mono) + f.mono,
+	        .poly2 = (kToneChainCosts.poly2 + s.poly2) + f.poly2,
+	        .poly4 = (kToneChainCosts.poly4 + s.poly4) + f.poly4};
+}
 
 /// @brief The values a row's tone blocks come from, over V (a lane per part).
 template <class V>

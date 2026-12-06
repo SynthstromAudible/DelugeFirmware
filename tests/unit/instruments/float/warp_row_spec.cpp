@@ -320,6 +320,32 @@ describe warp_row("the warp engine row", ${
 		}
 	});
 
+	it("books its tone chain's measured cost: the chain's own for the default, more for every choice", _ {
+		const sfp::CostTable chain = sfp::tone_costs(sfp::ToneSound{});
+		expect(chain.mono).to_equal(sfp::kToneChainCosts.mono);
+		expect(chain.poly4).to_equal(sfp::kToneChainCosts.poly4);
+		to_be_at_least(expect(chain.mono), 0.f);
+		const sfp::CostTable plain = sfp::kWarpVoiceCosts;
+		for (const auto tone : {sfp::ToneSound{.filter_amp = sfp::FilterAmpPath::LPG_FOLLOW},
+		                        sfp::ToneSound{.filter_amp = sfp::FilterAmpPath::LPG_STRIKE},
+		                        sfp::ToneSound{.shaper = sfp::ShaperKind::FOLD},
+		                        sfp::ToneSound{.shaper = sfp::ShaperKind::FOLD_2},
+		                        sfp::ToneSound{.shaper = sfp::ShaperKind::PARABOLIC},
+		                        sfp::ToneSound{.shaper = sfp::ShaperKind::TABLE},
+		                        sfp::ToneSound{.shaper = sfp::ShaperKind::CRUSH},
+		                        sfp::ToneSound{.shaper = sfp::ShaperKind::DRIVE}}) {
+			sfp::WarpSound toned = sound();
+			toned.tone = tone;
+			const sfp::CostTable got = WarpRow::costs_for(toned);
+			const sfp::CostTable extra = sfp::tone_costs(tone);
+			expect(extra.mono).to_be_greater_than(chain.mono);
+			expect(extra.poly4).to_be_greater_than(chain.poly4);
+			expect(got.mono).to_equal(plain.mono + extra.mono);
+			expect(got.poly2).to_equal(plain.poly2 + extra.poly2);
+			expect(got.poly4).to_equal(plain.poly4 + extra.poly4);
+		}
+	});
+
 	it("books the warp sound's costs", _ {
 		const sfp::CostTable got = WarpRow::costs_for(sound());
 		const sfp::CostTable want = sfp::warp_costs_for(sound());

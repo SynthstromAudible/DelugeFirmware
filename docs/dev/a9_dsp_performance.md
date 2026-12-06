@@ -2318,6 +2318,45 @@ its own block, so the pair adds only the second loop's live state (its six membe
 interleave would have to be at the instruction level (one step body over both banks' values), which the stage's
 structure does not give.
 
+## Pool stages: shaper and filter/amp
+
+The `float_pool_stages` list (`DELUGE_DSP_BENCH_CASES=float_pool_stages`, `FloatTonePoolCase` in
+`src/deluge/bench/float_pool_cases.cpp`) times the warp row's voice through the pool on `WarpToneChain` (the warp
+source, `ShaperStage`, `FilterAmpStage`) against today's `WarpVoiceChain` (`fp_pool_warp_N`), the PLAIN sound at 1, 2 and
+4 parts. The shaper runs at amount 0.6; the LPG at level 0.8, colour 1 and decay 1, so a struck part stays open through
+the timing.
+
+**Measured** on 2026-12-06 (1ac51467c and the bench list on top, case state in SDRAM), medians of three runs of one
+image, n = 128, cycles per voice-sample; the runs agree to within 0.8 cycles.
+
+| Case | 1 part | 2 parts | 4 parts |
+|---|---:|---:|---:|
+| `fp_pool_warp_N` (today's chain) | 614.78 | 408.39 | 264.54 |
+| `fp_tone_plain_N` (NONE, SVF_AMP) | 616.73 | 411.71 | 266.77 |
+| `fp_tone_follow_N` (LPG followed) | 855.79 | 520.72 | 343.30 |
+| `fp_tone_strike_N` (LPG struck) | 843.94 | 526.70 | 344.53 |
+| `fp_tone_fold_N` | 752.04 | 495.96 | 330.93 |
+| `fp_tone_fold2_N` | 748.81 | 495.33 | 332.05 |
+| `fp_tone_parabolic_N` | 691.75 | 464.39 | 303.67 |
+| `fp_tone_table_N` | 728.88 | 483.65 | 341.09 |
+| `fp_tone_crush_N` | 738.61 | 490.45 | 309.32 |
+| `fp_tone_drive_N` | 676.75 | 453.56 | 296.11 |
+
+Controls: `calibration_loop` 32.03, `delay_feedback_chain_analog` 165.91, `delay_feedback_chain_digital` 12.39.
+
+- **The tone chain costs a little with nothing chosen:** 1.95, 3.32 and 2.23 cycles per voice-sample over today's chain
+  at 1, 2 and 4 parts (0.3 to 0.8 %), apart from the runs' spread. It reads as a per-block cost of the larger stage
+  states a bank carries (about 250 cycles a block for one part), not a per-sample one. `synth::fp::kToneChainCosts`
+  books it.
+- **The LPG costs more than the SVF and amplifier it replaces:** 239 cycles a sample for one part, 77 a voice at four
+  (its gate's tangent and refined reciprocal every sample, and the vactrol). Followed and struck cost the same to within
+  a few percent.
+- **The shapers cost 60 to 135 cycles for one part**, DRIVE and PARABOLIC (arithmetic only) the least, the folds (a
+  Hermite read of four points a sample) the most; at four parts TABLE's two-curve read is the dearest per voice (74).
+- `synth::fp::tone_costs` books each row's tone from these: the chain's own, then the kind's and the path's, each case
+  less `fp_tone_plain_N` times its parts (`kToneShaperCosts`, `kToneFilterAmpCosts` in `src/synth/pool/tone.h`). WFM
+  books the same tables: the stages are the same, measured on the warp voice.
+
 ## Bench placement
 
 The bench's case state (`case_set()`, every list's cases in one object, about 55 KB) lives in SDRAM since 2026-11-10:
