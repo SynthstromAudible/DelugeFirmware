@@ -15,11 +15,11 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-// fixed::fft's tables built as the firmware builds float code (-O2 -funsafe-math-optimizations, set in CMake), against
+// fixed::fft's tables built with unsafe-math float flags (-O2 -funsafe-math-optimizations, set in CMake), against
 // the tables recorded under the same flags.
-#define TWIDDLES_SHIPPING 1
+#define TWIDDLES_UNSAFE_MATH 1
 #include "twiddles_body.h" // NOLINT(bugprone-suspicious-include)
 
 #include "support/spec_main.h"
 
-DELUGE_SPEC(twiddles_shipping_spec, twiddles)
+DELUGE_SPEC(twiddles_unsafe_math_spec, twiddles)

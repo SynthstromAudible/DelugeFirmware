@@ -34,7 +34,7 @@
 
 using namespace deluge::dsp;
 
-// As float_envelope_spec: the twin built with the device's float flags holds the kernels to IEEE order.
+// As float_envelope_spec: the twin built with unsafe-math float flags holds the kernels to IEEE order.
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 
 namespace {

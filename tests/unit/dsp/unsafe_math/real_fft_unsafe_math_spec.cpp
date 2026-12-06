@@ -15,11 +15,11 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-// fixed::fft::RealFft built as the firmware builds float code (-O2 -funsafe-math-optimizations, set in CMake), against
+// fixed::fft::RealFft built with unsafe-math float flags (-O2 -funsafe-math-optimizations, set in CMake), against
 // the transforms recorded under the same flags.
-#define REAL_FFT_SHIPPING 1
+#define REAL_FFT_UNSAFE_MATH 1
 #include "real_fft_body.h" // NOLINT(bugprone-suspicious-include)
 
 #include "support/spec_main.h"
 
-DELUGE_SPEC(real_fft_shipping_spec, real_fft)
+DELUGE_SPEC(real_fft_unsafe_math_spec, real_fft)

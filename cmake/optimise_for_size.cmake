@@ -1,7 +1,6 @@
 # Builds code off the audio path for size in the device's optimised configs, where the image must fit
 # in on-chip SRAM (docs/dev/image_size.md). -Oz survives ThinLTO as each function's `minsize`
-# attribute. Host trees keep their usual level: the build uses -funsafe-math-optimizations, so a
-# different level could move a golden.
+# attribute. Host trees keep their usual level.
 include_guard(GLOBAL)
 
 # deluge_optimise_target_for_size(<target>): every source of <target>.

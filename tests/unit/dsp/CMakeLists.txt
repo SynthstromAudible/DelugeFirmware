@@ -1,7 +1,7 @@
 # The DSP library and synth specs built with the tree's own flags: on the x86 host (NEON through SIMDe), on the A9 under
 # qemu (its own NEON) and on the host under UBSan, so every assertion that holds on both architectures is also an
 # x86-against-NEON check of a vector kernel. The specs held to other flags build beside them, one driver per
-# directory: fused/ (an FMA target's -mfma), unsafe_math/ (the device's float flags) and arm/ (the A9's own assembly).
+# directory: fused/ (an FMA target's -mfma), unsafe_math/ (unsafe-math float flags) and arm/ (the A9's own assembly).
 # README.md says how to add one.
 if(DELUGE_TEST_TREE STREQUAL "host" AND NOT (UNIX AND NOT APPLE))
   # The specs assume the -m32 host build the Linux host tree is, as the host sim's DSP does. The triangle distribution

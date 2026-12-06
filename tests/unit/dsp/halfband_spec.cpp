@@ -35,7 +35,7 @@
 
 using namespace deluge::dsp;
 
-// The spec's own float arithmetic rounds as written, as the decimator's does, so its twin built with the device's
+// The spec's own float arithmetic rounds as written, as the decimator's does, so its twin built with unsafe-math
 // float flags (halfband_unsafe_math_spec) holds it to the same results.
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 
