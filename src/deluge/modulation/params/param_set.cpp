@@ -870,11 +870,12 @@ deluge::project::DocAutoParam* ParamSet::laneToAppendTo(int32_t paramId) {
 	return paramId >= 0 && paramId < numParams_ ? docForParam(paramId) : nullptr;
 }
 
-void ParamSet::forEachLane(deluge::base::function_ref<void(int32_t, const deluge::project::DocAutoParam&)> visit) {
+void ParamSet::forEachStoredLane(
+    deluge::base::function_ref<void(int32_t, const deluge::project::DocAutoParam&)> visit) {
 	// The lanes the render's lookup finds: the bound store's, or an unbound set's params' own
 	for (int32_t p = 0; p < numParams_; p++) {
 		const deluge::project::DocAutoParam* lane = findDocParamForKey(p);
-		if (lane != nullptr && !lane->nodes.empty()) {
+		if (lane != nullptr) {
 			visit(p, *lane);
 		}
 	}

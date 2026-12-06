@@ -102,6 +102,7 @@
 #include "playback/playback_handler.h"
 #include "playback/recording_pass.h"
 #include "processing/sound/sound_drum.h"
+#include "processing/sound/sound_instrument.h"
 #include "project/doc_audio_clip.h"
 #include "project/iterance.h"
 #include "project/note_params.h"
@@ -6058,8 +6059,9 @@ void stagedSnapshotTarget(Song* song) {
 		return;
 	}
 	const auto lanes = [&](modulation::LaneVisit visit) { collection.forEachLane(visit); };
+	const auto bases = [&](modulation::BaseVisit visit) { collection.forEachBase(visit); };
 
-	const modulation::LaneSnapshot* same = modulation::buildSnapshot(lanes, published);
+	const modulation::LaneSnapshot* same = modulation::buildSnapshot(lanes, bases, published);
 	bool holdsAll = same != nullptr && same->count == published->count && same->count > 0;
 	bool sharesAll = holdsAll;
 	collection.forEachLane([&](int32_t key, const deluge::project::DocAutoParam& model) {
@@ -6078,7 +6080,7 @@ void stagedSnapshotTarget(Song* song) {
 		deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
 		(void)deluge::project::setNodeAtPos(*lane->doc(), clip->loopLength() / 4, 1 << 27, false);
 	}
-	const modulation::LaneSnapshot* changed = modulation::buildSnapshot(lanes, published);
+	const modulation::LaneSnapshot* changed = modulation::buildSnapshot(lanes, bases, published);
 	const modulation::PublishedLane* copied = changed != nullptr ? changed->find(lane->paramId) : nullptr;
 	check(copied != nullptr && copied != published->find(lane->paramId) && copied->equals(*lane->doc()),
 	      "staged-snapshot: a changed lane is copied");
@@ -6090,6 +6092,310 @@ void stagedSnapshotTarget(Song* song) {
 	modulation::markLanesChanged(collection);
 	modulation::publishDirtyLanes(true);
 	check(modulation::checkPublished(*song) == 0, "staged-snapshot: the change publishes as before");
+}
+
+// Every published snapshot holds every lane's base under the key its lanes use, nodes or not: a base edited with the
+// clock stopped on a lane without nodes is in the next snapshot, and a snapshot that cannot be built leaves the
+// published one in place until the next publish.
+void basePublishedTarget(Song* song) {
+	namespace modulation = deluge::modulation;
+	std::fprintf(io.out, "# target base-published\n");
+	modulation::publishDirtyLanes(true);
+	const auto basesOf = [](ParamCollection& collection) {
+		std::vector<modulation::LaneSnapshot::Base> bases;
+		collection.forEachBase([&](int32_t key, int32_t value) { bases.push_back({.key = key, .value = value}); });
+		std::ranges::sort(bases, {}, &modulation::LaneSnapshot::Base::key);
+		return bases;
+	};
+	const auto holds = [&](ParamCollection& collection) {
+		const modulation::LaneSnapshot* published = collection.published();
+		const std::vector<modulation::LaneSnapshot::Base> model = basesOf(collection);
+		return published != nullptr && std::ranges::equal(published->bases(), model, [](const auto& a, const auto& b) {
+			       return a.key == b.key && a.value == b.value;
+		       });
+	};
+	int32_t collections = 0;
+	int32_t differing = 0;
+	for (Clip* clip : AllClips::everywhere(song)) {
+		for (ParamCollectionSummary& summary : clip->paramManager.summaries) {
+			if (summary.paramCollection == nullptr) {
+				break;
+			}
+			if (summary.paramCollection->published() == nullptr) {
+				continue;
+			}
+			collections++;
+			differing += holds(*summary.paramCollection) ? 0 : 1;
+		}
+	}
+	check(collections > 0, "base-published: the song publishes collections");
+	check(differing == 0, "base-published: each snapshot holds every lane's base");
+
+	InstrumentClip* clip = nullptr;
+	for (Clip* candidate : song->live.clips.session_clips) {
+		if (candidate->type == ClipType::INSTRUMENT && candidate->output != nullptr
+		    && candidate->output->type == OutputType::SYNTH) {
+			clip = static_cast<InstrumentClip*>(candidate);
+			break;
+		}
+	}
+	if (clip == nullptr) {
+		std::fprintf(io.out, "# no-synth-clip-for-base-published\n");
+		return;
+	}
+	alignas(ModelStackWithAutoParam) char m[MODEL_STACK_MAX_SIZE];
+	ModelStackWithAutoParam* lane =
+	    setupModelStackWithThreeMainThingsIncludingNoteRow(m, song, clip, 0, nullptr,
+	                                                       deluge::model::owner_of(*clip->output), &clip->paramManager)
+	        ->getUnpatchedAutoParamFromId(params::UNPATCHED_PORTAMENTO);
+	if (lane == nullptr || lane->autoParam == nullptr || lane->autoParam->isAutomated(*lane->doc())) {
+		std::fprintf(io.out, "# no-plain-portamento-for-base-published\n");
+		return;
+	}
+	ParamCollection& collection = *lane->paramCollection;
+	const std::optional<deluge::project::ParamAddress> address = deluge::edits::addressFor(*lane);
+	check(address.has_value(), "base-published: portamento has an address");
+	if (!address) {
+		return;
+	}
+	deluge::edits::Context ctx{*song, song->project};
+	const int32_t edited = lane->doc()->current_value + 23456789;
+	deluge::edits::SetParamValue write{*address, edited, 0, 0, deluge::edits::SetParamValue::Resolve::EXACT};
+	apply_checked(ctx, write);
+	modulation::publishDirtyLanes(true);
+	const modulation::LaneSnapshot* published = collection.published();
+	check(published != nullptr && published->base(params::UNPATCHED_PORTAMENTO) == std::optional<int32_t>{edited},
+	      "base-published: a plain base edited while stopped is published");
+	check(modulation::checkPublished(*song) == 0, "base-published: every snapshot equals the model after the edit");
+
+	// Out of memory: the snapshot cannot be made, the published one stays, and the next publish takes the edit
+	const uint32_t failuresBefore = modulation::publishFailures;
+	const size_t snapshotSize = sizeof(modulation::LaneSnapshot)
+	                            + (published->count * sizeof(modulation::LaneSnapshot::Entry))
+	                            + (basesOf(collection).size() * sizeof(modulation::LaneSnapshot::Base));
+	deluge::memory::failNextAllocationOfSize(snapshotSize);
+	const int32_t again = edited + 1;
+	deluge::edits::SetParamValue retry{*address, again, 0, 0, deluge::edits::SetParamValue::Resolve::EXACT};
+	apply_checked(ctx, retry); // the operation's end publishes, and that build fails
+	check(collection.published() == published, "base-published: a failed build keeps the published snapshot");
+	check(modulation::publishFailures == failuresBefore + 1, "base-published: the failure is counted");
+	check(!deluge::memory::allocationFailurePending(), "base-published: the build tried the snapshot's allocation");
+	modulation::publishDirtyLanes(true);
+	check(collection.published() != nullptr
+	          && collection.published()->base(params::UNPATCHED_PORTAMENTO) == std::optional<int32_t>{again},
+	      "base-published: the next publish takes the edit");
+	check(modulation::checkPublished(*song) == 0, "base-published: nothing stale after the retry");
+}
+
+// A sound's cable snapshot holds its records and the compiled routing it shares with the set: each cable edit's
+// publish carries the new routing and records together, and a routing an older snapshot holds outlives the compile
+// that replaced it.
+void routingPublishedTarget(Song* song) {
+	namespace modulation = deluge::modulation;
+	InstrumentClip* clip = nullptr;
+	for (Clip* candidate : song->live.clips.session_clips) {
+		if (candidate->type == ClipType::INSTRUMENT && candidate->output != nullptr
+		    && candidate->output->type == OutputType::SYNTH) {
+			clip = static_cast<InstrumentClip*>(candidate);
+			break;
+		}
+	}
+	if (clip == nullptr) {
+		std::fprintf(io.out, "# no-synth-clip-for-routing-published\n");
+		return;
+	}
+	std::fprintf(io.out, "# target routing-published\n");
+	alignas(ModelStackWithAutoParam) char mem[MODEL_STACK_MAX_SIZE]{};
+	ModelStackWithThreeMainThings* ms = setupModelStackWithThreeMainThingsButNoNoteRow(
+	    mem, song, deluge::model::owner_of(*clip->output), clip, &clip->paramManager);
+	PatchCableSet& cables = *clip->paramManager.getPatchCableSet();
+	deluge::edits::Context ctx{*song, song->project};
+	const auto agrees = [&](const char* what) {
+		modulation::publishDirtyLanes(true);
+		const modulation::LaneSnapshot* published = cables.published();
+		check(published != nullptr && published->routing() == cables.compiled()
+		          && (cables.numPatchCables == 0 || published->routing() != nullptr),
+		      what);
+		check(published != nullptr && std::ranges::equal(published->cables(), cables.records().records()), what);
+	};
+	agrees("routing-published: the loaded set's snapshot holds its routing and records");
+	// A recompile that routes the same keeps the routing and marks nothing; one that routes differently with the
+	// records as they are (a cable made unusable) still gives the snapshot the new routing
+	const deluge::modulation::CompiledRouting* loaded = cables.compiled();
+	if (loaded == nullptr) {
+		return;
+	}
+	loaded->hold(); // so a replaced routing cannot be freed and its block handed to the new one
+	const modulation::LaneSnapshot* loadedSnapshot = cables.published();
+	cables.setupPatching(*static_cast<SoundInstrument*>(clip->output), clip->paramManager);
+	modulation::publishDirtyLanes(true);
+	check(cables.compiled() == loaded && cables.published() == loadedSnapshot,
+	      "routing-published: a recompile that routes the same keeps the routing and the snapshot");
+	if (cables.numUsablePatchCables > 0) {
+		std::bitset<kMaxNumPatchCables> fewer;
+		for (int32_t c = 0; c < cables.numUsablePatchCables - 1; c++) {
+			fewer.set(c);
+		}
+		const deluge::instruments::classic::CableRecords records = cables.records();
+		cables.setupPatching(*clip->paramManager.getPatchCableSetSummary(), fewer);
+		check(cables.compiled() != loaded,
+		      "routing-published: a recompile that routes differently makes a new routing");
+		if (cables.records() == records) {
+			agrees("routing-published: a new routing with the same records publishes");
+		}
+		cables.setupPatching(*static_cast<SoundInstrument*>(clip->output), clip->paramManager);
+		agrees("routing-published: the restored routing publishes");
+	}
+	loaded->let_go();
+
+	const deluge::synth::CableTarget cutoff = deluge::synth::CableTarget::param(params::LOCAL_LPF_FREQ);
+	if (cables.records().find(PatchSource::RANDOM, cutoff).has_value()) {
+		std::fprintf(io.out, "# random-to-cutoff-present-for-routing-published\n");
+		return;
+	}
+	const modulation::LaneSnapshot* before = cables.published();
+	const modulation::CompiledRouting* held = before != nullptr ? before->routing() : nullptr;
+	const uint8_t heldUsable = held != nullptr ? held->num_usable() : 0;
+	deluge::edits::EditCable add =
+	    deluge::edits::EditCable::add(ms, {PatchSource::RANDOM, cutoff, deluge::synth::CablePolarity::BIPOLAR});
+	{
+		// Held off the publish: the compile has replaced the set's routing, the old snapshot still holds its own
+		const modulation::LaneOperation operation;
+		check(apply_checked(ctx, add) == Error::NONE, "routing-published: add applies");
+		check(held == nullptr || cables.compiled() != held, "routing-published: the add compiles a new routing");
+		check(held == nullptr || (cables.published() == before && held->num_usable() == heldUsable),
+		      "routing-published: the replaced routing lives while a snapshot holds it");
+	}
+	agrees("routing-published: an added cable publishes its routing and records");
+
+	const size_t added = *cables.records().find(PatchSource::RANDOM, cutoff);
+	deluge::edits::EditCable polarity =
+	    deluge::edits::EditCable::setPolarity(ms, added, deluge::synth::CablePolarity::UNIPOLAR);
+	apply_checked(ctx, polarity);
+	agrees("routing-published: a polarity change publishes");
+
+	const deluge::synth::CableTarget resonance = deluge::synth::CableTarget::param(params::LOCAL_LPF_RESONANCE);
+	if (!cables.records().find(PatchSource::RANDOM, resonance).has_value()) {
+		deluge::edits::EditCable reroute =
+		    deluge::edits::EditCable::reroute(ms, *cables.records().find(PatchSource::RANDOM, cutoff), resonance);
+		apply_checked(ctx, reroute);
+		agrees("routing-published: a reroute publishes");
+	}
+	const std::optional<size_t> last = cables.records().find(PatchSource::RANDOM, resonance).has_value()
+	                                       ? cables.records().find(PatchSource::RANDOM, resonance)
+	                                       : cables.records().find(PatchSource::RANDOM, cutoff);
+	if (last) {
+		deluge::edits::EditCable remove = deluge::edits::EditCable::remove(ms, *last);
+		apply_checked(ctx, remove);
+		agrees("routing-published: a removal publishes");
+	}
+	check(modulation::checkPublished(*song) == 0, "routing-published: nothing stale after the cable edits");
+}
+
+// Every set the render can play is published, a track's or a drum's clipless set among them: each has a snapshot that
+// equals the model, and a base written to one reaches its snapshot at the next publish.
+void cliplessPublishedTarget(Song* song) {
+	namespace modulation = deluge::modulation;
+	std::fprintf(io.out, "# target clipless-published\n");
+	std::vector<ParamManagerForTimeline*> clipless;
+	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+		if (ParamManagerForTimeline* params = output->clipless_params()) {
+			clipless.push_back(params);
+		}
+		if (output->type == OutputType::KIT) {
+			for (Drum* drum : static_cast<Kit*>(output)->drums()) {
+				if (drum->type == DrumType::SOUND) {
+					if (ParamManagerForTimeline* params = static_cast<SoundDrum*>(drum)->clipless_params()) {
+						clipless.push_back(params);
+					}
+				}
+			}
+		}
+	}
+	if (clipless.empty()) {
+		std::fprintf(io.out, "# no-clipless-set\n");
+		return;
+	}
+	modulation::publishDirtyLanes(true);
+	int32_t unpublished = 0;
+	for (ParamManagerForTimeline* params : clipless) {
+		for (ParamCollectionSummary& summary : params->summaries) {
+			if (summary.paramCollection == nullptr) {
+				break;
+			}
+			unpublished += (summary.paramCollection->published() == nullptr) ? 1 : 0;
+		}
+	}
+	check(unpublished == 0, "clipless-published: every clipless collection has a snapshot");
+	check(modulation::checkPublished(*song) == 0, "clipless-published: each equals the model");
+
+	ParamCollection* collection = clipless.front()->summaries[0].paramCollection;
+	int32_t key = -1;
+	collection->forEachBase([&](int32_t k, int32_t) { key = (key < 0) ? k : key; });
+	deluge::project::DocAutoParam* lane = key >= 0 ? collection->findDocParamForKey(key) : nullptr;
+	if (lane == nullptr) {
+		return;
+	}
+	const int32_t written = lane->current_value + 34567;
+	{
+		deluge::project::EditGuard guard{deluge::project::ModelEdit::PARAM_STORE};
+		lane->current_value = written;
+	}
+	modulation::markLanesChanged(*collection);
+	modulation::publishDirtyLanes(true);
+	check(collection->published() != nullptr && collection->published()->base(key) == std::optional<int32_t>{written},
+	      "clipless-published: a base written to a clipless set is published");
+
+	// A sound drum's clipless set is walked too: one given to a drum with a row (which the render does not play) for
+	// the check, then taken away
+	SoundDrum* drum = nullptr;
+	for (Output* output = song->live.media.first_output; output != nullptr && drum == nullptr; output = output->next) {
+		if (output->type != OutputType::KIT) {
+			continue;
+		}
+		for (Drum* candidate : static_cast<Kit*>(output)->drums()) {
+			if (candidate->type == DrumType::SOUND
+			    && static_cast<SoundDrum*>(candidate)->clipless_params() == nullptr) {
+				drum = static_cast<SoundDrum*>(candidate);
+				break;
+			}
+		}
+	}
+	if (drum == nullptr) {
+		return;
+	}
+	ParamManagerForTimeline& slot = drum->clipless_slot();
+	if (slot.setupWithPatching() != Error::NONE) {
+		return;
+	}
+	Sound::initParams(&slot);
+	modulation::publishDirtyLanes(true);
+	int32_t drumUnpublished = 0;
+	for (ParamCollectionSummary& summary : slot.summaries) {
+		if (summary.paramCollection == nullptr) {
+			break;
+		}
+		drumUnpublished += (summary.paramCollection->published() == nullptr) ? 1 : 0;
+	}
+	check(drumUnpublished == 0, "clipless-published: a sound drum's clipless set is published");
+	ParamCollection* drumCollection = slot.summaries[0].paramCollection;
+	int32_t drumKey = -1;
+	drumCollection->forEachBase([&](int32_t k, int32_t) { drumKey = (drumKey < 0) ? k : drumKey; });
+	if (deluge::project::DocAutoParam* drumLane =
+	        drumKey >= 0 ? drumCollection->findDocParamForKey(drumKey) : nullptr) {
+		const int32_t drumWritten = drumLane->current_value + 45678;
+		{
+			deluge::project::EditGuard guard{deluge::project::ModelEdit::PARAM_STORE};
+			drumLane->current_value = drumWritten;
+		}
+		modulation::markLanesChanged(*drumCollection);
+		modulation::publishDirtyLanes(true);
+		check(drumCollection->published() != nullptr
+		          && drumCollection->published()->base(drumKey) == std::optional<int32_t>{drumWritten},
+		      "clipless-published: a base written to a drum's clipless set is published");
+	}
+	slot.destructAndForgetParamCollections();
+	check(modulation::checkPublished(*song) == 0, "clipless-published: nothing stale once the drum's set is gone");
 }
 
 // The MPE value a played note sends, written through its Edit with the clock stopped: the lane takes it, and one undo
@@ -7064,6 +7370,9 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	recordExpressionTarget(song);
 	workingCopiesTarget(song);
 	stagedSnapshotTarget(song);
+	basePublishedTarget(song);
+	routingPublishedTarget(song);
+	cliplessPublishedTarget(song);
 	newShapesTarget(song);
 	instrumentRoundTripTarget(song);
 	midiParkTarget(song);

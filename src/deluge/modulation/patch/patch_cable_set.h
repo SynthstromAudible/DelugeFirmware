@@ -20,6 +20,7 @@
 #include "definitions_cxx.hpp"
 #include "instruments/classic/cable_records.h"
 #include "modulation/params/param_collection.h"
+#include "modulation/patch/compiled_routing.h"
 #include "modulation/patch/patch_cable.h"
 #include "project/param_automation.h"
 #include "synth/matrix/program.h"
@@ -82,8 +83,11 @@ public:
 	deluge::project::DocAutoParam* docParamForId(int32_t paramId) override;
 	/// @copydoc ParamCollection::findDocParamForKey
 	deluge::project::DocAutoParam* findDocParamForKey(int32_t paramId) override;
-	/// @copydoc ParamCollection::forEachLane
-	void forEachLane(deluge::base::function_ref<void(int32_t, const deluge::project::DocAutoParam&)> visit) override;
+	/// @copydoc ParamCollection::cableStructure
+	[[nodiscard]] deluge::modulation::CableStructure cableStructure() const override;
+	/// @copydoc ParamCollection::forEachStoredLane
+	void
+	forEachStoredLane(deluge::base::function_ref<void(int32_t, const deluge::project::DocAutoParam&)> visit) override;
 	/// @copydoc ParamCollection::forEachAppendedKey
 	void forEachAppendedKey(ParamCollection& other, const ParamCollectionSummary& otherSummary,
 	                        deluge::base::function_ref<void(int32_t)> visit) override;
@@ -170,20 +174,25 @@ public:
 	void grabVelocityToLevelFromMIDICable(MIDICable& cable);
 	PatchCable* getPatchCableFromVelocityToLevel();
 
-	deluge::synth::RoutedDestination* getDestinationForParam(int32_t p);
-	/// @brief The compiled routing, as the matrix compiler reads it.
+	const deluge::synth::RoutedDestination* getDestinationForParam(int32_t p);
+	/// @brief The compiled routing, as the matrix compiler reads it; empty when there is none.
 	[[nodiscard]] deluge::synth::PatchRouting routing() const {
-		return {{destinations[0], destinations[1]},
-		        {sourcesPatchedToAnything[0], sourcesPatchedToAnything[1]},
-		        routedCables_};
+		return compiled_ != nullptr ? compiled_->routing() : deluge::synth::PatchRouting{};
+	}
+	/// @brief The routing setupPatching() last compiled, which the set's published snapshot shares.
+	/// @return It, or nullptr before setupPatching(), after it found no memory, or after a drop of a usable cable.
+	[[nodiscard]] const deluge::modulation::CompiledRouting* compiled() const { return compiled_; }
+
+	/// @brief The cables compiled for the matrix evaluator; null when there is no compiled routing.
+	[[nodiscard]] const deluge::synth::matrix::MatrixProgram* program() const {
+		return compiled_ != nullptr ? compiled_->program() : nullptr;
+	}
+	/// @brief The sources any cable of @p globality reads, one bit per source; 0 with no compiled routing.
+	[[nodiscard]] uint32_t sourcesPatchedToAnything(int32_t globality) const {
+		return compiled_ != nullptr ? compiled_->sources_patched(globality) : 0;
 	}
 
-	/// @brief The cables compiled for the matrix evaluator; null when the compile found no storage.
-	[[nodiscard]] const deluge::synth::matrix::MatrixProgram* program() const { return program_; }
-
 	deluge::modulation::params::Kind getParamKind() override { return deluge::modulation::params::Kind::PATCH_CABLE; }
-
-	uint32_t sourcesPatchedToAnything[2]{}; // Only valid after setupPatching()
 
 	/// @brief The cables, numPatchCables of them, in storage sized to fit; null when there are none.
 	///
@@ -194,13 +203,6 @@ public:
 	uint8_t numUsablePatchCables{};
 	/// How many cables there are. Changed only through appendCable() and truncateCables().
 	uint8_t numPatchCables{};
-
-	deluge::synth::RoutedDestination* destinations[2]{};
-	/// One per cable, as the compile routed it: its source, polarity and range link. Fitted to the cables, freed with
-	/// the Destinations.
-	deluge::synth::RoutedCable* routedCables_{};
-	/// The matrix program compiled with the routing, in a block sized to fit it; freed with the Destinations.
-	const deluge::synth::matrix::MatrixProgram* program_{};
 
 	/// @brief Drop every cable from index @p count on, shrinking the storage to fit the rest.
 	///
@@ -240,12 +242,12 @@ private:
 	/// any dropped. @return false, with nothing changed, if the storage couldn't be allocated.
 	bool resizeCables(uint8_t count);
 	void swapCables(int32_t c1, int32_t c2);
-	void freeDestinationMemory(bool destructing);
-	/// @brief Deep-copy a sentinel-terminated Destination array (terminated by an entry with sources == 0).
-	/// @param src The array to copy; may be nullptr.
-	/// @return The copy, or nullptr if @p src is nullptr.
-	/// @note Throws deluge::exception::BAD_ALLOC on OOM.
-	static deluge::synth::RoutedDestination* cloneDestinations(deluge::synth::RoutedDestination const* src);
+	/// @brief Let go of the compiled routing, leaving none, with the render held off or on a set it cannot reach.
+	/// @details The set's snapshot is republished at the next publish point.
+	void dropRouting();
+
+	/// The routing setupPatching() compiled, held by this set; shared with its published snapshots.
+	const deluge::modulation::CompiledRouting* compiled_{};
 };
 
 /// @brief The record of a runtime cable's topology.

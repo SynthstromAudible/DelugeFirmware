@@ -44,7 +44,7 @@ public:
 		return params_->getPatchCableSet()->isSourcePatchedToSomething(source);
 	}
 	[[nodiscard, gnu::always_inline]] uint32_t sources_wired(Globality scope) const {
-		return params_->getPatchCableSet()->sourcesPatchedToAnything[scope];
+		return params_->getPatchCableSet()->sourcesPatchedToAnything(scope);
 	}
 	[[nodiscard, gnu::always_inline]] bool can_sound(int32_t param) const {
 		PatchedParamSet& patched = *params_->getPatchedParamSet();

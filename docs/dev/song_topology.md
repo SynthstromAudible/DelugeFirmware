@@ -462,6 +462,14 @@ No manager moves between owners: `stealParamCollectionsFrom` and the song-wide `
 `param-backup` layer rule holds them at zero. `ParamManager::receive` takes a manager made for this one (a default, a
 preset's).
 
+## Complete published sets (P5-4a2a)
+
+Every set the render can play is published whole: each snapshot holds every lane's base beside the automated lanes, a
+sound's cable snapshot holds its records and its compiled routing (shared with the set, `CompiledRouting`), and the
+publish walk takes in the tracks' and sound drums' clipless sets and the sample preview's manager
+(`docs/dev/params.md`, "How the render reaches a lane"). Nothing on the render reads these yet: the lane player
+(P5-4a2b) plays from them, and the interaction tier's played-value writes stop with the per-clip managers (P5-4a2c).
+
 ## Open
 
 - **Gesture runs by owner**: a run of turns still finds its step as the newest step holding its run

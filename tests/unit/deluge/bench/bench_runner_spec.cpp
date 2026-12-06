@@ -496,6 +496,7 @@ const std::vector<std::string_view> kModMatrixCaseNames{
     "envelope_decay_x64",
     "delay_feedback_chain_analog",
     "delay_feedback_chain_digital",
+    "publish_patched_set",
 };
 
 /// The virtual-analog shapes list's names, in order.

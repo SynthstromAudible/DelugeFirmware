@@ -2109,6 +2109,15 @@ private:
 	ModMatrixKind kind_;
 };
 
+/// @brief What one base edit costs to publish: a synth's patched set with one automated lane, snapshotted after each
+/// base change and the snapshot freed (the publish's build, without the swap or the retire).
+/// @details The figure to compare is cycles per block (cycles / k): the block size does not change the work.
+class PublishCase {
+public:
+	void setup(std::size_t n);
+	void block(std::size_t n);
+};
+
 /// @brief The float kernels' bench settings, one struct per kernel: the kernel, its settings for a lane and block, and
 /// whether the settings change every block.
 struct FloatOnePoleSettings {
