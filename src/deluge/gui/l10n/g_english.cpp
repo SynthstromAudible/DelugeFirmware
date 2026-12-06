@@ -182,6 +182,8 @@ Language english{
         {STRING_FOR_ONCE_LAUNCH, "Once"},
         {STRING_FOR_LOAD_ALL, "Load all"},
         {STRING_FOR_SLICE, "Slice"},
+        {STRING_FOR_SLICE_LOOP_ONLY, "Loop only"},
+        {STRING_FOR_SLICE_WHOLE_FILE, "Whole file"},
         {STRING_FOR_MULTISAMPLES, "Multisamples"},
         {STRING_FOR_BASIC, "Basic"},
         {STRING_FOR_SINGLE_CYCLE, "Single-cycle"},

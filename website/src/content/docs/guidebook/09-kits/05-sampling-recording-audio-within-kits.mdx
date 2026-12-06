@@ -18,10 +18,8 @@ guidebook:
 import Figure from "../../../../components/guidebook/Figure.astro"
 import fig_fig_9_5_1 from "../../../../assets/guidebook/figs/09-kits__05-sampling-recording-audio-within-kits--1.svg?raw"
 import fig_fig_9_5_2 from "../../../../assets/guidebook/figs/09-kits__05-sampling-recording-audio-within-kits--2.svg?raw"
-
-import { Steps } from "@astrojs/starlight/components"
+import { Badge, Steps } from "@astrojs/starlight/components"
 import StepFocus from "../../../../components/guidebook/StepFocus.astro"
-import { Badge } from "@astrojs/starlight/components"
 import Unwritten from "../../../../components/guidebook/Unwritten.astro"
 import VersionNote from "../../../../components/guidebook/VersionNote.astro"
 
@@ -104,6 +102,15 @@ Kits are a great environment for sampling audio. Samples can be recorded and arr
   See [Sample Slice Default
   Mode](/features/community_features#319---sample-slice-default-mode).
 </VersionNote>
+
+### Slicing just the loop <Badge text="C1.4" variant="tip" />
+
+Some samples have extra data saved in the file to indicate which portion should be looped. When you press :key[Select] to slice one of these samples, a menu asks what to slice:
+
+- ‘LOOP ONLY’ (the default) divides just the loop into slices, so each slice starts on its beat.
+- ‘WHOLE FILE’ divides the entire sample, including the audio before and after the loop.
+
+If the looped portion of a file is exactly 4 (or whatever) number of bars then slicing the whole file can make it sound out of time. If you notice that happening try reslicing just the loop points instead
 
 ## Lazy chop manual slicing audio in a kit
 
