@@ -16,9 +16,11 @@
  */
 
 #include "instruments/float/rows/wfm_row.h"
+#include "instruments/float/rows/tone_codec.h"
 
 #include "dsp/float/envelope/envelope.h"
 #include "dsp/float/osc/saw_bands.h"
+#include "dsp/float/shaping/macro_curves.h"
 #include "serialization/tree.h"
 
 #include <algorithm>
@@ -77,6 +79,10 @@ constexpr std::array<Name, kWfmParamCount> kNames = [] {
 	}
 	names[kWfmCutoff] = name_of("cutoff");
 	names[kWfmResonance] = name_of("resonance");
+	names[kWfmShaperAmount] = name_of("shaperAmount");
+	names[kWfmLpgLevel] = name_of("lpgLevel");
+	names[kWfmLpgColour] = name_of("lpgColour");
+	names[kWfmLpgDecay] = name_of("lpgDecay");
 	return names;
 }();
 
@@ -166,6 +172,17 @@ constexpr std::array<FloatParam, kWfmParamCount> kParams = [] {
 	                    .min = 0.5f,
 	                    .max = 40.f,
 	                    .default_value = 0.70710678f};
+	const auto unit = [](uint32_t id, float default_value) {
+		return FloatParam{.id = ParamId{id},
+		                  .name = std::string_view{kNames[id].data()},
+		                  .min = 0.f,
+		                  .max = 1.f,
+		                  .default_value = default_value};
+	};
+	p[kWfmShaperAmount] = unit(kWfmShaperAmount, 0.f);
+	p[kWfmLpgLevel] = unit(kWfmLpgLevel, 1.f);
+	p[kWfmLpgColour] = unit(kWfmLpgColour, 0.5f);
+	p[kWfmLpgDecay] = unit(kWfmLpgDecay, 0.5f);
 	return p;
 }();
 
@@ -280,6 +297,7 @@ detail::wfm_controls(const synth::fp::WfmStage::Shared& shared, std::span<const 
 
 void WfmRow::prepare() {
 	dsp::fp::build_saw_bands();
+	dsp::fp::build_macro_curves(); // the shaper's FOLD, FOLD_2 and TABLE read them
 }
 
 std::span<const FloatParam> WfmRow::params() {
@@ -288,12 +306,13 @@ std::span<const FloatParam> WfmRow::params() {
 
 WfmRow::Shared WfmRow::shared_for(const Sound& sound, std::span<const float> /*values*/,
                                   const RowContext& /*context*/) {
-	return {synth::fp::wfm_shared_for(sound), synth::fp::SvfStage::Shared{}, synth::fp::AmpStage::Shared{}};
+	return {synth::fp::wfm_shared_for(sound), synth::fp::ShaperStage::Shared{.kind = sound.tone.shaper},
+	        synth::fp::FilterAmpStage::Shared{.path = sound.tone.filter_amp}};
 }
 
 WfmRow::Settings WfmRow::settings_for(const dsp::fp::Program& amp, const RowContext& /*context*/) {
 	return {synth::fp::NoSettings{}, synth::fp::NoSettings{},
-	        synth::fp::AmpStage::SettingsT{.program = dsp::fp::Envelope::coefficients({.program = amp})}};
+	        synth::fp::FilterAmpStage::SettingsT{.program = dsp::fp::Envelope::coefficients({.program = amp})}};
 }
 
 synth::fp::CostTable WfmRow::costs_for(const Sound& sound) {
@@ -313,6 +332,7 @@ serialization::Value WfmRow::encode_sound(const Sound& sound) {
 	out.set("ops", std::move(ops));
 	out.set("phase", encode_mask(sound.phase_cells));
 	out.set("position", encode_mask(sound.position_cells));
+	encode_tone(sound.tone, out);
 	return out;
 }
 
@@ -338,6 +358,7 @@ bool WfmRow::decode_sound(const serialization::Value& value, Sound& sound) {
 	    position != nullptr && !decode_mask(*position, sound.position_cells)) {
 		return false;
 	}
+	decode_tone(value, sound.tone);
 	return true;
 }
 
@@ -348,10 +369,19 @@ void WfmRow::controls(const Shared& shared, std::span<const V> values,
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 	std::get<0>(blocks) = synth::fp::WfmStage::block<V>(
 	    std::get<0>(shared), detail::wfm_controls<V>(std::get<0>(shared), values, parts, context));
-	// The cutoff over the sample rate is a multiply by its reciprocal: within an ulp of the quotient
-	std::get<1>(blocks) = synth::fp::SvfStage::block(dsp::fp::Svf::SettingsT<V>{
-	    .cutoff = at(values, kWfmCutoff) * V{1.f / context.sample_rate}, .q = at(values, kWfmResonance)});
-	std::get<2>(blocks).gain = V{1.f}; // velocity reaches the level by the layer's mod matrix (its default cable)
+	V pitch{};
+	for (std::size_t l = 0; l < parts.size(); ++l) {
+		const float note = parts[l].on.note + parts[l].tuning;
+		dsp::fp::put_lane(pitch, l, 440.f * std::exp2((note - 69.f) / 12.f) / context.sample_rate);
+	}
+	synth::fp::tone_blocks<V>({.cutoff_hz = at(values, kWfmCutoff),
+	                           .q = at(values, kWfmResonance),
+	                           .shaper_amount = at(values, kWfmShaperAmount),
+	                           .level = at(values, kWfmLpgLevel),
+	                           .colour = at(values, kWfmLpgColour),
+	                           .decay = at(values, kWfmLpgDecay),
+	                           .pitch = pitch},
+	                          context.sample_rate, std::get<1>(blocks), std::get<2>(blocks));
 }
 
 // The bank widths the pool renders: one part, Poly2, Poly4

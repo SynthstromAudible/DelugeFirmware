@@ -53,7 +53,11 @@ inline constexpr uint32_t kWfmPhaseDepthBase = 66;     ///< Phase depths: + 6·f
 inline constexpr uint32_t kWfmPositionDepthBase = 102; ///< Position depths: + 6·from + to, −1 to 1.
 inline constexpr uint32_t kWfmCutoff = 138;            ///< The SVF's cutoff, Hz, 20 to 20000.
 inline constexpr uint32_t kWfmResonance = 139;         ///< The SVF's Q, 0.5 to 40.
-inline constexpr uint32_t kWfmParamCount = 140;        ///< The row's params.
+inline constexpr uint32_t kWfmShaperAmount = 140;      ///< The shaper slot's amount, 0 to 1.
+inline constexpr uint32_t kWfmLpgLevel = 141;          ///< The LPG's level, 0 to 1.
+inline constexpr uint32_t kWfmLpgColour = 142;         ///< The LPG's colour, 0 to 1.
+inline constexpr uint32_t kWfmLpgDecay = 143;          ///< The LPG's decay, 0 to 1.
+inline constexpr uint32_t kWfmParamCount = 144;        ///< The row's params: kMaxRowParams exactly.
 static_assert(kWfmPhaseDepthBase == synth::fp::kWfmOps * kWfmOpParams);
 
 /// @return Operator @p op 's param @p p 's id.
@@ -74,15 +78,16 @@ wfm_controls(const synth::fp::WfmStage::Shared& shared, std::span<const V> value
 struct WfmRow {
 	static constexpr std::string_view kName = "wfm"; ///< The engine's name in files.
 	using Sound = synth::fp::WfmSound;
-	using Chain = synth::fp::WfmVoiceChain;
-	using Shared = std::tuple<synth::fp::WfmStage::Shared, synth::fp::SvfStage::Shared, synth::fp::AmpStage::Shared>;
-	using Settings = std::tuple<synth::fp::NoSettings, synth::fp::NoSettings, synth::fp::AmpStage::SettingsT>;
+	using Chain = synth::fp::WfmToneChain;
+	using Shared =
+	    std::tuple<synth::fp::WfmStage::Shared, synth::fp::ShaperStage::Shared, synth::fp::FilterAmpStage::Shared>;
+	using Settings = std::tuple<synth::fp::NoSettings, synth::fp::NoSettings, synth::fp::FilterAmpStage::SettingsT>;
 	template <class V>
-	using BlocksT =
-	    std::tuple<synth::fp::WfmStage::BlockT<V>, synth::fp::SvfStage::BlockT<V>, synth::fp::AmpStage::BlockT<V>>;
+	using BlocksT = std::tuple<synth::fp::WfmStage::BlockT<V>, synth::fp::ShaperStage::BlockT<V>,
+	                           synth::fp::FilterAmpStage::BlockT<V>>;
 	using Blocks = BlocksT<dsp::f32>;
 
-	/// @brief Builds the saw bands the SINE operators read (once; off the audio tier).
+	/// @brief Builds the saw bands the SINE operators read and the shaper's curves (once; off the audio tier).
 	static void prepare();
 	/// @return The row's params, ids 0 to kWfmParamCount − 1.
 	[[nodiscard]] static std::span<const plugin::FloatParam> params();
