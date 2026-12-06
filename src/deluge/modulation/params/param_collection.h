@@ -18,6 +18,7 @@
 #pragma once
 
 #include "base/function_ref.h"
+#include "modulation/params/cable_structure.h"
 #include "modulation/params/param.h"
 #include "project/lane_view.h"
 
@@ -159,6 +160,10 @@ public:
 	///        cable set's cables by the paramId of their source and destination (which no reordering changes), a CC
 	///        collection's CCs by CC number.
 	void forEachBase(deluge::base::function_ref<void(int32_t key, int32_t base)> visit);
+	/// @brief [interaction] What a snapshot of this collection holds beside its lanes: a sound's cable set's routing
+	/// and
+	///        records; nothing for any other collection.
+	[[nodiscard]] virtual deluge::modulation::CableStructure cableStructure() const { return {}; }
 
 	/// @brief [render] or [interaction] Call @p visit with the key of each lane of this collection that a repeat of
 	///        @p other, a collection of the same kind, appends to: each lane @p other has to repeat. Reads no lane.

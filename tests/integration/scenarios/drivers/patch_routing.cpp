@@ -182,8 +182,9 @@ uint32_t foldSet(uint32_t h, const PatchCableSet& set) {
 		h = fold(h, static_cast<uint32_t>(rangeLink(set, c)));
 	}
 	for (int32_t g = 0; g < 2; g++) {
-		h = fold(h, set.sourcesPatchedToAnything[g]);
-		for (const deluge::synth::RoutedDestination* d = set.destinations[g]; d != nullptr && d->sources != 0; d++) {
+		h = fold(h, set.sourcesPatchedToAnything(g));
+		for (const deluge::synth::RoutedDestination* d = set.routing().destinations[g]; d != nullptr && d->sources != 0;
+		     d++) {
 			h = fold(h, idWord(d->target.word));
 			h = fold(h, d->sources);
 			h = fold(h, d->first_cable);
@@ -252,10 +253,10 @@ bool agrees(const Topology& t, const PatchCableSet& set, int32_t seed) {
 		}
 	}
 	for (int32_t g = 0; g < 2; g++) {
-		if (b.sources_patched[g] != set.sourcesPatchedToAnything[g]) {
+		if (b.sources_patched[g] != set.sourcesPatchedToAnything(g)) {
 			return fail("sources patched");
 		}
-		const deluge::synth::RoutedDestination* d = set.destinations[g];
+		const deluge::synth::RoutedDestination* d = set.routing().destinations[g];
 		for (int32_t k = 0; k < b.num_destinations[g]; k++, d++) {
 			const deluge::synth::RoutedDestination& r = b.destinations[g][k];
 			if (d == nullptr || r.target.word != d->target.word || r.sources != d->sources

@@ -102,6 +102,7 @@
 #include "playback/playback_handler.h"
 #include "playback/recording_pass.h"
 #include "processing/sound/sound_drum.h"
+#include "processing/sound/sound_instrument.h"
 #include "project/doc_audio_clip.h"
 #include "project/iterance.h"
 #include "project/note_params.h"
@@ -6186,6 +6187,85 @@ void basePublishedTarget(Song* song) {
 	check(modulation::checkPublished(*song) == 0, "base-published: nothing stale after the retry");
 }
 
+// A sound's cable snapshot holds its records and the compiled routing it shares with the set: each cable edit's
+// publish carries the new routing and records together, and a routing an older snapshot holds outlives the compile
+// that replaced it.
+void routingPublishedTarget(Song* song) {
+	namespace modulation = deluge::modulation;
+	InstrumentClip* clip = nullptr;
+	for (Clip* candidate : song->live.clips.session_clips) {
+		if (candidate->type == ClipType::INSTRUMENT && candidate->output != nullptr
+		    && candidate->output->type == OutputType::SYNTH) {
+			clip = static_cast<InstrumentClip*>(candidate);
+			break;
+		}
+	}
+	if (clip == nullptr) {
+		std::fprintf(io.out, "# no-synth-clip-for-routing-published\n");
+		return;
+	}
+	std::fprintf(io.out, "# target routing-published\n");
+	alignas(ModelStackWithAutoParam) char mem[MODEL_STACK_MAX_SIZE]{};
+	ModelStackWithThreeMainThings* ms = setupModelStackWithThreeMainThingsButNoNoteRow(
+	    mem, song, deluge::model::owner_of(*clip->output), clip, &clip->paramManager);
+	PatchCableSet& cables = *clip->paramManager.getPatchCableSet();
+	deluge::edits::Context ctx{*song, song->project};
+	const auto agrees = [&](const char* what) {
+		modulation::publishDirtyLanes(true);
+		const modulation::LaneSnapshot* published = cables.published();
+		check(published != nullptr && published->routing() == cables.compiled(), what);
+		check(published != nullptr && std::ranges::equal(published->cables(), cables.records().records()), what);
+	};
+	agrees("routing-published: the loaded set's snapshot holds its routing and records");
+	// A recompile that leaves the records as they are still gives the snapshot the new routing
+	const deluge::modulation::CompiledRouting* loaded = cables.compiled();
+	cables.setupPatching(*static_cast<SoundInstrument*>(clip->output), clip->paramManager);
+	check(loaded == nullptr || cables.compiled() != loaded, "routing-published: a recompile makes a new routing");
+	agrees("routing-published: a recompile with the same records publishes its routing");
+
+	const deluge::synth::CableTarget cutoff = deluge::synth::CableTarget::param(params::LOCAL_LPF_FREQ);
+	if (cables.records().find(PatchSource::RANDOM, cutoff).has_value()) {
+		return;
+	}
+	const modulation::LaneSnapshot* before = cables.published();
+	const modulation::CompiledRouting* held = before != nullptr ? before->routing() : nullptr;
+	const uint8_t heldUsable = held != nullptr ? held->num_usable() : 0;
+	deluge::edits::EditCable add =
+	    deluge::edits::EditCable::add(ms, {PatchSource::RANDOM, cutoff, deluge::synth::CablePolarity::BIPOLAR});
+	{
+		// Held off the publish: the compile has replaced the set's routing, the old snapshot still holds its own
+		const modulation::LaneOperation operation;
+		check(apply_checked(ctx, add) == Error::NONE, "routing-published: add applies");
+		check(held == nullptr || cables.compiled() != held, "routing-published: the add compiles a new routing");
+		check(held == nullptr || (cables.published() == before && held->num_usable() == heldUsable),
+		      "routing-published: the replaced routing lives while a snapshot holds it");
+	}
+	agrees("routing-published: an added cable publishes its routing and records");
+
+	const size_t added = *cables.records().find(PatchSource::RANDOM, cutoff);
+	deluge::edits::EditCable polarity =
+	    deluge::edits::EditCable::setPolarity(ms, added, deluge::synth::CablePolarity::UNIPOLAR);
+	apply_checked(ctx, polarity);
+	agrees("routing-published: a polarity change publishes");
+
+	const deluge::synth::CableTarget resonance = deluge::synth::CableTarget::param(params::LOCAL_LPF_RESONANCE);
+	if (!cables.records().find(PatchSource::RANDOM, resonance).has_value()) {
+		deluge::edits::EditCable reroute =
+		    deluge::edits::EditCable::reroute(ms, *cables.records().find(PatchSource::RANDOM, cutoff), resonance);
+		apply_checked(ctx, reroute);
+		agrees("routing-published: a reroute publishes");
+	}
+	const std::optional<size_t> last = cables.records().find(PatchSource::RANDOM, resonance).has_value()
+	                                       ? cables.records().find(PatchSource::RANDOM, resonance)
+	                                       : cables.records().find(PatchSource::RANDOM, cutoff);
+	if (last) {
+		deluge::edits::EditCable remove = deluge::edits::EditCable::remove(ms, *last);
+		apply_checked(ctx, remove);
+		agrees("routing-published: a removal publishes");
+	}
+	check(modulation::checkPublished(*song) == 0, "routing-published: nothing stale after the cable edits");
+}
+
 // The MPE value a played note sends, written through its Edit with the clock stopped: the lane takes it, and one undo
 // gives back what it was (the engine's own unautomated-change record).
 void recordExpressionTarget(Song* song) {
@@ -7159,6 +7239,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	workingCopiesTarget(song);
 	stagedSnapshotTarget(song);
 	basePublishedTarget(song);
+	routingPublishedTarget(song);
 	newShapesTarget(song);
 	instrumentRoundTripTarget(song);
 	midiParkTarget(song);

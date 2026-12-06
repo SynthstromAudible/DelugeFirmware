@@ -1,0 +1,78 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+#pragma once
+
+#include "synth/matrix/program.h"
+#include "synth/modulation/patch_routing.h"
+#include <array>
+#include <cstdint>
+
+namespace deluge::modulation {
+
+/// @brief One compile of a sound's cables, immutable once built: the matrix program, the destinations of each
+///        globality, the routed cables, the sources patched and the usable count. One block in fast memory.
+///
+/// Shared by the cable set that compiled it and the snapshots published from that set. Every holder lets go on the
+/// interaction tier: the set with the render held off (the render reads the routing only through the set), a snapshot
+/// once it is retired. The last to let go frees it.
+class CompiledRouting {
+public:
+	/// @brief [interaction] A routing compiled from @p build, for @p numCables cables, held once by the caller.
+	/// @return It, or nullptr when out of memory.
+	static const CompiledRouting* make(const synth::RoutingBuild& build, uint8_t numCables);
+
+	/// @brief The matrix program compiled with the routing.
+	[[nodiscard]] const synth::matrix::MatrixProgram* program() const { return program_; }
+	/// @brief The destinations of @p globality, sorted by target word and ended by one with no sources.
+	/// @return Them, or nullptr when that globality has none.
+	[[nodiscard]] const synth::RoutedDestination* destinations(int32_t globality) const {
+		return destinations_[globality];
+	}
+	/// @brief One per cable, as the compile routed it.
+	/// @return Them, or nullptr when there are no cables.
+	[[nodiscard]] const synth::RoutedCable* cables() const { return cables_; }
+	/// @brief The sources any cable of @p globality reads, one bit per source.
+	[[nodiscard]] uint32_t sources_patched(int32_t globality) const { return sources_patched_[globality]; }
+	/// @brief How many cables the compile found usable: they come first in the set's order.
+	[[nodiscard]] uint8_t num_usable() const { return num_usable_; }
+	/// @brief The routing as the matrix compiler reads it.
+	[[nodiscard]] synth::PatchRouting routing() const {
+		return {{destinations_[0], destinations_[1]}, {sources_patched_[0], sources_patched_[1]}, cables_};
+	}
+
+	/// @brief [interaction] One more holder.
+	void hold() const;
+	/// @brief [interaction] One holder fewer; the last frees it.
+	void let_go() const;
+
+	CompiledRouting(const CompiledRouting&) = delete;
+	CompiledRouting& operator=(const CompiledRouting&) = delete;
+
+private:
+	CompiledRouting() = default;
+	~CompiledRouting() = default;
+
+	mutable uint32_t holders_{1};
+	const synth::matrix::MatrixProgram* program_{};
+	std::array<const synth::RoutedDestination*, 2> destinations_{};
+	const synth::RoutedCable* cables_{};
+	std::array<uint32_t, 2> sources_patched_{};
+	uint8_t num_usable_{};
+};
+
+} // namespace deluge::modulation

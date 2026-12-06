@@ -18,6 +18,7 @@
 
 #include "base/function_ref.h"
 #include "definitions_cxx.hpp"
+#include "modulation/params/lane_snapshot.h"
 
 #include <cstdint>
 
@@ -71,10 +72,11 @@ using BaseVisit = deluge::base::function_ref<void(int32_t key, int32_t base)>;
 /// A set of bases: called with a visit, it visits each.
 using BaseSource = deluge::base::function_ref<void(BaseVisit)>;
 
-/// @brief [interaction] A snapshot of the lanes @p lanes visits and the bases @p bases visits, sharing each lane @p old
-///        holds unchanged and copying the rest. Not published: publish it, or free it with discardSnapshot().
+/// @brief [interaction] A snapshot of the lanes @p lanes visits and the bases @p bases visits, holding @p cables,
+///        sharing each lane @p old holds unchanged and copying the rest. Not published: publish it, or free it with
+///        discardSnapshot().
 /// @return It, or nullptr when out of memory.
-LaneSnapshot* buildSnapshot(LaneSource lanes, BaseSource bases, const LaneSnapshot* old);
+LaneSnapshot* buildSnapshot(LaneSource lanes, BaseSource bases, const LaneSnapshot* old, CableStructure cables = {});
 /// @brief [interaction] Free @p snapshot, which the render cannot reach, and each of its lanes @p kept does not share.
 void discardSnapshot(const LaneSnapshot* snapshot, const LaneSnapshot* kept);
 /// @brief [interaction] Free @p snapshot, which the render may be reading in its current block, and each of its lanes

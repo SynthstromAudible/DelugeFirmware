@@ -290,8 +290,9 @@ bool LanePublication::stage(ParamCollection& collection, LaneSource lanes, uint3
 	}
 	// Nothing is staged now, so the render cannot swap: the published snapshot stays as it is while this builds
 	// The bases are the collection's own: a repeat appends nodes, never a base
-	LaneSnapshot* staged =
-	    buildSnapshot(lanes, [&](BaseVisit visit) { collection.forEachBase(visit); }, collection.published());
+	LaneSnapshot* staged = buildSnapshot(
+	    lanes, [&](BaseVisit visit) { collection.forEachBase(visit); }, collection.published(),
+	    collection.cableStructure());
 	if (staged == nullptr) {
 		return false;
 	}
@@ -360,15 +361,17 @@ bool LanePublication::matches(ParamCollection& collection) {
 		bases++;
 		same = same && published->base(key) == std::optional<int32_t>{base};
 	});
-	return same && bases == published->baseCount;
+	const CableStructure cables = collection.cableStructure();
+	return same && bases == published->baseCount && published->routing() == cables.routing
+	       && std::ranges::equal(published->cables(), cables.records);
 }
 
-LaneSnapshot* buildSnapshot(LaneSource lanes, BaseSource bases, const LaneSnapshot* old) {
+LaneSnapshot* buildSnapshot(LaneSource lanes, BaseSource bases, const LaneSnapshot* old, CableStructure cables) {
 	uint32_t count = 0;
 	lanes([&](int32_t, const project::DocAutoParam&) { count++; });
 	uint32_t baseCount = 0;
 	bases([&](int32_t, int32_t) { baseCount++; });
-	LaneSnapshot* next = LaneSnapshot::make(count, baseCount);
+	LaneSnapshot* next = LaneSnapshot::make(count, baseCount, cables);
 	if (next == nullptr) {
 		return nullptr;
 	}
@@ -427,8 +430,9 @@ bool LanePublication::publish(ParamCollection& collection, ParamManagerForTimeli
 		return true;
 	}
 	const LaneSnapshot* old = collection.published();
-	LaneSnapshot* next = buildSnapshot([&](LaneVisit visit) { collection.forEachLane(visit); },
-	                                   [&](BaseVisit visit) { collection.forEachBase(visit); }, old);
+	LaneSnapshot* next =
+	    buildSnapshot([&](LaneVisit visit) { collection.forEachLane(visit); },
+	                  [&](BaseVisit visit) { collection.forEachBase(visit); }, old, collection.cableStructure());
 	if (next == nullptr) {
 		return false;
 	}

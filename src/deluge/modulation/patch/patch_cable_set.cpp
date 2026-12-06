@@ -28,6 +28,7 @@
 #include "model/project_bridge/patch_cable_words.h"
 #include "modulation/automation/working_copies.h"
 #include "modulation/params/lane_publication.h"
+#include "modulation/params/lane_snapshot.h"
 #include "modulation/patch/patch_cable.h"
 #include "playback/mode/playback_mode.h"
 #include "plugin/types/param_mapping.h"
@@ -75,26 +76,11 @@ void unflagCable(uint32_t* flags, int32_t c) {
 	flags[idx] &= ~((uint32_t)1 << (c & 31));
 }
 
-inline void PatchCableSet::freeDestinationMemory(bool destructing) {
-	for (int32_t g = 0; g < 2; g++) {
-		if (destinations[g]) {
-			delugeDealloc(destinations[g]);
-			if (!destructing) {
-				destinations[g] = nullptr;
-			}
-		}
-	}
-	if (program_ != nullptr) {
-		delugeDealloc(const_cast<deluge::synth::matrix::MatrixProgram*>(program_));
-		if (!destructing) {
-			program_ = nullptr;
-		}
-	}
-	if (routedCables_ != nullptr) {
-		delugeDealloc(routedCables_);
-		if (!destructing) {
-			routedCables_ = nullptr;
-		}
+void PatchCableSet::dropRouting() {
+	if (compiled_ != nullptr) {
+		compiled_->let_go();
+		compiled_ = nullptr;
+		deluge::modulation::markLanesChanged(*this);
 	}
 }
 
@@ -102,7 +88,9 @@ PatchCableSet::PatchCableSet(ParamCollectionSummary* summary) : ParamCollection(
 }
 
 PatchCableSet::~PatchCableSet() {
-	freeDestinationMemory(true);
+	if (compiled_ != nullptr) {
+		compiled_->let_go();
+	}
 	for (int32_t c = 0; c < numPatchCables; c++) {
 		patchCables[c].~PatchCable();
 	}
@@ -127,9 +115,7 @@ bool PatchCableSet::resizeCables(uint8_t count) {
 			AudioExcludedSection section;
 			deluge::noteStructuralEdit(deluge::StructuralContainer::PATCH_CABLES);
 			if (count < numUsablePatchCables) {
-				freeDestinationMemory(false);
-				sourcesPatchedToAnything[GLOBALITY_LOCAL] = 0;
-				sourcesPatchedToAnything[GLOBALITY_GLOBAL] = 0;
+				dropRouting();
 				numUsablePatchCables = count;
 			}
 			numPatchCables = count;
@@ -155,9 +141,7 @@ bool PatchCableSet::resizeCables(uint8_t count) {
 		}
 		if (count < numUsablePatchCables) {
 			// The Destinations may refer to a dropped cable. No patching until setupPatching() runs again.
-			freeDestinationMemory(false);
-			sourcesPatchedToAnything[GLOBALITY_LOCAL] = 0;
-			sourcesPatchedToAnything[GLOBALITY_GLOBAL] = 0;
+			dropRouting();
 			numUsablePatchCables = count;
 		}
 		patchCables = storage;
@@ -371,6 +355,7 @@ void PatchCableSet::ownExternalStores() {
 }
 
 void PatchCableSet::publishRecords() {
+	deluge::modulation::markLanesChanged(*this); // the snapshot holds the records too
 	if (externalCables_ == nullptr) {
 		return;
 	}
@@ -424,8 +409,8 @@ deluge::project::DocAutoParam* PatchCableSet::findDocParamForKey(int32_t paramId
 }
 
 bool PatchCableSet::isSourcePatchedToSomething(PatchSource s) {
-	uint32_t sourcesPatchedToSomething =
-	    sourcesPatchedToAnything[GLOBALITY_LOCAL] | sourcesPatchedToAnything[GLOBALITY_GLOBAL];
+	const uint32_t sourcesPatchedToSomething =
+	    sourcesPatchedToAnything(GLOBALITY_LOCAL) | sourcesPatchedToAnything(GLOBALITY_GLOBAL);
 	return sourcesPatchedToSomething & (1 << util::to_underlying(s));
 }
 
@@ -452,19 +437,18 @@ void PatchCableSet::swapCables(int32_t c1, int32_t c2) {
 	memcpy(&patchCables[c2], &temp, sizeof(PatchCable));
 }
 
-deluge::synth::RoutedDestination* PatchCableSet::getDestinationForParam(int32_t p) {
-	int32_t globality = (p < params::FIRST_GLOBAL) ? GLOBALITY_LOCAL : GLOBALITY_GLOBAL;
-
-	// Special case - no Destinations at all
-	if (!destinations[globality]) {
+const deluge::synth::RoutedDestination* PatchCableSet::getDestinationForParam(int32_t p) {
+	const int32_t globality = (p < params::FIRST_GLOBAL) ? GLOBALITY_LOCAL : GLOBALITY_GLOBAL;
+	const deluge::synth::RoutedDestination* destinations =
+	    (compiled_ != nullptr) ? compiled_->destinations(globality) : nullptr;
+	if (destinations == nullptr) {
 		return nullptr;
 	}
 
 	const deluge::synth::CableTarget target = deluge::synth::CableTarget::param(static_cast<uint8_t>(p));
 
 	// TODO: don't just linear search. But then, there won't be more than like 4 Destinations usually....
-	for (deluge::synth::RoutedDestination* destination = &destinations[globality][0]; destination->sources;
-	     destination++) {
+	for (const deluge::synth::RoutedDestination* destination = destinations; destination->sources; destination++) {
 		if (destination->target == target) {
 			return destination;
 		}
@@ -490,26 +474,7 @@ void PatchCableSet::setupPatching(ParamCollectionSummary& summary, std::bitset<k
 	AudioExcludedSection section;
 	deluge::noteStructuralEdit(deluge::StructuralContainer::PATCH_CABLES);
 
-	freeDestinationMemory(false);
-	for (int32_t g = 0; g < 2; g++) {
-		destinations[g] = static_cast<deluge::synth::RoutedDestination*>(
-		    deluge::memory::alloc_fast(sizeof(deluge::synth::RoutedDestination) * (kMaxNumPatchCables + 1)));
-		if (!destinations[g]) {
-			if (g == 1) {
-				delugeDealloc(destinations[0]);
-				destinations[0] = nullptr;
-			}
-			return;
-		}
-	}
-	if (numPatchCables != 0) {
-		routedCables_ = static_cast<deluge::synth::RoutedCable*>(
-		    deluge::memory::alloc_fast(sizeof(deluge::synth::RoutedCable) * numPatchCables));
-		if (routedCables_ == nullptr) {
-			freeDestinationMemory(false);
-			return;
-		}
-	}
+	dropRouting();
 
 	// The compile is the main thread's alone, and never nests.
 	static deluge::synth::RoutingBuild build;
@@ -519,32 +484,16 @@ void PatchCableSet::setupPatching(ParamCollectionSummary& summary, std::bitset<k
 			FREEZE_WITH_ERROR("E434");
 		}
 	}
-	// The matrix program, compiled from the same routing; without it the cables cannot play, so none are installed
-	const std::size_t program_bytes = deluge::synth::matrix::program_size(build);
-	void* program_block = deluge::memory::alloc_fast(program_bytes, alignof(deluge::synth::matrix::MatrixProgram));
-	if (program_block == nullptr) {
-		freeDestinationMemory(false);
+	// Without the routing the cables cannot play, so none are installed
+	const deluge::modulation::CompiledRouting* compiled =
+	    deluge::modulation::CompiledRouting::make(build, numPatchCables);
+	if (compiled == nullptr) {
 		return;
 	}
-	program_ = deluge::synth::matrix::compile_program(build, {static_cast<std::byte*>(program_block), program_bytes});
-
 	permuteCables(std::span{build.order}.first(build.num_cables));
 	numUsablePatchCables = build.num_usable;
-
-	std::copy_n(build.cables.begin(), numPatchCables, routedCables_);
-	for (int32_t g = 0; g < 2; g++) {
-		sourcesPatchedToAnything[g] = build.sources_patched[g];
-		const int32_t count = build.num_destinations[g];
-		if (count == 0) {
-			delugeDealloc(destinations[g]);
-			destinations[g] = nullptr;
-			continue;
-		}
-		if (count < kMaxNumPatchCables) {
-			deluge::memory::shrink(destinations[g], sizeof(deluge::synth::RoutedDestination) * (count + 1));
-		}
-		std::copy_n(build.destinations[g].begin(), count + 1, destinations[g]);
-	}
+	compiled_ = compiled;
+	deluge::modulation::markLanesChanged(*this);
 
 	// The cables have moved, so which are automated or interpolating is found again.
 	summary.resetAutomationRecord(kNumUnsignedIntegersToRepPatchCables - 1);
@@ -829,37 +778,8 @@ void PatchCableSet::processCurrentPos(ModelStackWithParamCollection* modelStack,
 	}
 }
 
-deluge::synth::RoutedDestination* PatchCableSet::cloneDestinations(deluge::synth::RoutedDestination const* src) {
-	if (src == nullptr) {
-		return nullptr;
-	}
-	// Sized to the list, including its terminator
-	int32_t numEntries = 1;
-	while (src[numEntries - 1].sources) {
-		numEntries++;
-	}
-	auto* dst = static_cast<deluge::synth::RoutedDestination*>(
-	    deluge::memory::alloc_fast(sizeof(deluge::synth::RoutedDestination) * numEntries));
-	if (dst == nullptr) {
-		throw deluge::exception::BAD_ALLOC;
-	}
-	deluge::synth::RoutedDestination* to = dst;
-	deluge::synth::RoutedDestination const* from = src;
-	while (true) {
-		*to = *from; // trivially copyable
-		if (!from->sources) {
-			break; // copied the terminating "0" entry
-		}
-		from++;
-		to++;
-	}
-	return dst;
-}
-
 PatchCableSet::PatchCableSet(PatchCableSet const& other)
     : ParamCollection(other), numUsablePatchCables(other.numUsablePatchCables), numPatchCables(other.numPatchCables) {
-	sourcesPatchedToAnything[GLOBALITY_LOCAL] = other.sourcesPatchedToAnything[GLOBALITY_LOCAL];
-	sourcesPatchedToAnything[GLOBALITY_GLOBAL] = other.sourcesPatchedToAnything[GLOBALITY_GLOBAL];
 
 	// This set's own cable storage, sized to fit. Nothing renders a set under construction, so no exclusion.
 	if (numPatchCables != 0) {
@@ -899,38 +819,10 @@ PatchCableSet::PatchCableSet(PatchCableSet const& other)
 			records_.append(recordOf(patchCables[c]));
 		}
 
-		// Deep-copy the destination arrays last, so a throw leaves only the cables to clean up.
-		destinations[GLOBALITY_LOCAL] = cloneDestinations(other.destinations[GLOBALITY_LOCAL]);
-		try {
-			destinations[GLOBALITY_GLOBAL] = cloneDestinations(other.destinations[GLOBALITY_GLOBAL]);
-			if (other.routedCables_ != nullptr && numPatchCables != 0) {
-				routedCables_ = static_cast<deluge::synth::RoutedCable*>(
-				    deluge::memory::alloc_fast(sizeof(deluge::synth::RoutedCable) * numPatchCables));
-				if (routedCables_ == nullptr) {
-					throw deluge::exception::BAD_ALLOC;
-				}
-				std::copy_n(other.routedCables_, numPatchCables, routedCables_);
-			}
-			if (other.program_ != nullptr) {
-				void* block =
-				    deluge::memory::alloc_fast(other.program_->bytes, alignof(deluge::synth::matrix::MatrixProgram));
-				if (block == nullptr) {
-					throw deluge::exception::BAD_ALLOC;
-				}
-				program_ = deluge::synth::matrix::copy_program(*other.program_,
-				                                               {static_cast<std::byte*>(block), other.program_->bytes});
-			}
-		} catch (deluge::exception&) {
-			if (routedCables_ != nullptr) {
-				delugeDealloc(routedCables_);
-			}
-			if (destinations[GLOBALITY_LOCAL]) {
-				delugeDealloc(destinations[GLOBALITY_LOCAL]);
-			}
-			if (destinations[GLOBALITY_GLOBAL]) {
-				delugeDealloc(destinations[GLOBALITY_GLOBAL]);
-			}
-			throw;
+		// The routing is immutable: the copy shares it. Last, so a throw has nothing more to undo.
+		compiled_ = other.compiled_;
+		if (compiled_ != nullptr) {
+			compiled_->hold();
 		}
 	} catch (deluge::exception&) {
 		for (int32_t c = 0; c < built; c++) {
@@ -1213,6 +1105,10 @@ void PatchCableSet::forEachAppendedKey(ParamCollection& other, const ParamCollec
 			visit(getParamId(patchCables[c].destination, patchCables[c].from));
 		}
 	}
+}
+
+deluge::modulation::CableStructure PatchCableSet::cableStructure() const {
+	return {.routing = compiled_, .records = records_.records()};
 }
 
 void PatchCableSet::forEachStoredLane(

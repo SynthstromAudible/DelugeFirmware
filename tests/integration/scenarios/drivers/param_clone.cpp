@@ -21,11 +21,14 @@
 #include "model/note/note.h"
 #include "model/note/note_row.h"
 #include "modulation/automation/auto_param.h"
+#include "modulation/params/lane_publication.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "storage/storage_manager.h"
 
+#include <algorithm>
+#include <bitset>
 #include <cstdint>
 #include <cstdio>
 
@@ -168,41 +171,57 @@ int param_clone_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		}
 	}
 
-	// (b5) PatchCableSet::clone() deep-copies the destinations[] pointer arrays (distinct heap, equal contents).
+	// (b5) PatchCableSet::clone() shares the source's compiled routing, which is immutable: the clone holds it, so it
+	//      outlives a recompile of the source.
 	{
 		ParamManagerForTimeline pm;
 		check(pm.setupWithPatching() == Error::NONE, "pcs clone: pm setup");
 		PatchCableSet* pcs = pm.getPatchCableSet();
 		pcs->appendCable(
 		    {PatchSource::ENVELOPE_0, deluge::synth::CableTarget::param(7), deluge::synth::CablePolarity::BIPOLAR});
-		pcs->numUsablePatchCables = 1;
+		pcs->setupPatching(*pm.getPatchCableSetSummary(), std::bitset<kMaxNumPatchCables>{}.set(0));
+		const deluge::modulation::CompiledRouting* routing = pcs->compiled();
+		check(routing != nullptr && routing->destinations(0 /*GLOBALITY_LOCAL*/) != nullptr,
+		      "pcs clone: the source has a routing with a local destination");
 
-		// Build a sentinel-terminated (sources==0) Destination array on the allocator so the dtor can free it.
-		auto* dests = static_cast<deluge::synth::RoutedDestination*>(
-		    deluge::memory::alloc_fast(sizeof(deluge::synth::RoutedDestination) * 2));
-		check(dests != nullptr, "pcs clone: dests alloc");
-		if (dests != nullptr) {
-			dests[0].sources = 0b101;
-			dests[0].first_cable = 0;
-			dests[0].end_cable = 1;
-			dests[1].sources = 0; // terminator
-			pcs->destinations[0 /*GLOBALITY_LOCAL*/] = dests;
+		ParamCollection* cloned = nullptr;
+		Error e = pcs->clone(cloned, /*copyAutomation=*/true);
+		check(e == Error::NONE && cloned != nullptr, "pcs clone: clone ok");
+		if (cloned != nullptr && routing != nullptr) {
+			PatchCableSet* clonedPcs = static_cast<PatchCableSet*>(cloned);
+			check(clonedPcs->compiled() == routing, "pcs clone: the clone shares the routing");
+			const uint32_t sources = routing->destinations(0)[0].sources;
+			pcs->setupPatching(*pm.getPatchCableSetSummary(), std::bitset<kMaxNumPatchCables>{}.set(0));
+			check(pcs->compiled() != routing, "pcs clone: a recompile gives the source a new routing");
+			check(clonedPcs->compiled() == routing && routing->destinations(0)[0].sources == sources,
+			      "pcs clone: the clone's routing is untouched by the source's recompile");
+		}
+	}
 
-			ParamCollection* cloned = nullptr;
-			Error e = pcs->clone(cloned, /*copyAutomation=*/true);
-			check(e == Error::NONE && cloned != nullptr, "pcs clone: clone ok");
-			if (cloned != nullptr) {
-				PatchCableSet* clonedPcs = static_cast<PatchCableSet*>(cloned);
-				check(clonedPcs->destinations[0 /*GLOBALITY_LOCAL*/] != nullptr, "pcs clone: dests present");
-				check(clonedPcs->destinations[0 /*GLOBALITY_LOCAL*/] != pcs->destinations[0 /*GLOBALITY_LOCAL*/],
-				      "pcs clone: dests distinct pointer");
-				check(clonedPcs->destinations[0 /*GLOBALITY_LOCAL*/][0].sources == 0b101,
-				      "pcs clone: dests contents copied");
-				// Mutate source; clone must not move.
-				pcs->destinations[0 /*GLOBALITY_LOCAL*/][0].sources = 0b111;
-				check(clonedPcs->destinations[0 /*GLOBALITY_LOCAL*/][0].sources == 0b101,
-				      "pcs clone: dests independent");
-			}
+	// (b6) A snapshot of a cable set holds its routing: the set's recompile lets go of it, the snapshot keeps it whole,
+	//      and freeing the snapshot lets go last.
+	{
+		ParamManagerForTimeline pm;
+		check(pm.setupWithPatching() == Error::NONE, "pcs snapshot: pm setup");
+		PatchCableSet* pcs = pm.getPatchCableSet();
+		pcs->appendCable(
+		    {PatchSource::ENVELOPE_0, deluge::synth::CableTarget::param(7), deluge::synth::CablePolarity::BIPOLAR});
+		pcs->setupPatching(*pm.getPatchCableSetSummary(), std::bitset<kMaxNumPatchCables>{}.set(0));
+		const deluge::modulation::CompiledRouting* routing = pcs->compiled();
+		const deluge::modulation::LaneSnapshot* snapshot = deluge::modulation::buildSnapshot(
+		    [&](deluge::modulation::LaneVisit visit) { pcs->forEachLane(visit); },
+		    [&](deluge::modulation::BaseVisit visit) { pcs->forEachBase(visit); }, nullptr, pcs->cableStructure());
+		check(snapshot != nullptr && snapshot->routing() == routing && routing != nullptr,
+		      "pcs snapshot: the snapshot holds the set's routing");
+		check(snapshot != nullptr && std::ranges::equal(snapshot->cables(), pcs->records().records()),
+		      "pcs snapshot: the snapshot holds the set's records");
+		if (snapshot != nullptr && routing != nullptr) {
+			const uint8_t usable = routing->num_usable();
+			pcs->setupPatching(*pm.getPatchCableSetSummary(), std::bitset<kMaxNumPatchCables>{}.set(0));
+			check(pcs->compiled() != routing, "pcs snapshot: the recompile replaces the set's routing");
+			check(snapshot->routing()->num_usable() == usable && snapshot->routing()->program() != nullptr,
+			      "pcs snapshot: the replaced routing lives while the snapshot holds it");
+			deluge::modulation::discardSnapshot(snapshot, nullptr);
 		}
 	}
 
