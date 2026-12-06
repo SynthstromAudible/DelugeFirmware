@@ -59,6 +59,7 @@ if(DELUGE_DSP_BENCH AND NOT DELUGE_HOST)
     ${CMAKE_CURRENT_LIST_DIR}/bench/wfm_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/fft_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/mod_matrix_cases.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/bench/publish_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/envelope_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/va_shape_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/chain_cases.cpp
