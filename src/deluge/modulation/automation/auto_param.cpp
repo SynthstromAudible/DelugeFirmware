@@ -68,54 +68,28 @@
 #include <string>
 #include <utility>
 
-#define SAMPLES_TO_CLEAR_AFTER_RECORD 8820          // 200ms
-#define SAMPLES_TO_IGNORE_AFTER_BEGIN_OVERRIDE 9200 // 200ms + a bit
-#define TIME_TO_INTERPOLATE_WITHIN 6615             // 150ms
-
-// These refer to how many samples to wait *after* the override length, which is specified above.
-// And these only apply if we hit a non-interpolated node (which, remember, is all of them for MIDI CCs
-#define UNINTERPOLATED_NODE_CANCELS_OVERRIDING_AFTER_SAMPLES                                                           \
-	6630 // 150ms. Only seems to have an effect for MIDI, which is confusing me...
+#define TIME_TO_INTERPOLATE_WITHIN 6615 // 150ms
 
 // AutoParam is a pure interpolation cursor: it holds no node storage. Node data lives in the DOM, resolved per-op via
-// the owner (ModelStackWithAutoParam::doc()). played_ is the RT cursor.
-AutoParam::AutoParam() {
-	played_ = 0;
-	resetInterpolationIncrement();
-	renewedOverridingAtTime = 0;
-}
+// the owner (ModelStackWithAutoParam::doc()). play_.value is the RT cursor.
+AutoParam::AutoParam() = default;
 
-AutoParam::AutoParam(AutoParam const& other) : played_(other.played_) {
-	resetInterpolationIncrement();
-	renewedOverridingAtTime = 0;
+AutoParam::AutoParam(AutoParam const& other) : play_{.value = other.play_.value} {
 }
 
 AutoParam& AutoParam::operator=(AutoParam const& other) {
 	if (this == &other) {
 		return *this;
 	}
-	played_ = other.played_;
-	resetInterpolationIncrement();
-	renewedOverridingAtTime = 0;
+	play_ = deluge::project::lane_play::PlayState{.value = other.play_.value};
 	return *this;
 }
 
-AutoParam::AutoParam(AutoParam&& other) noexcept
-    : played_(other.played_), valueIncrementPerHalfTick(other.valueIncrementPerHalfTick),
-      value_increment_per_half_tick_float(other.value_increment_per_half_tick_float),
-      interpolation_increment_remainder_float(other.interpolation_increment_remainder_float),
-      renewedOverridingAtTime(other.renewedOverridingAtTime) {
+AutoParam::AutoParam(AutoParam&& other) noexcept : play_{other.play_} {
 }
 
 AutoParam& AutoParam::operator=(AutoParam&& other) noexcept {
-	if (this == &other) {
-		return *this;
-	}
-	played_ = other.played_;
-	valueIncrementPerHalfTick = other.valueIncrementPerHalfTick;
-	value_increment_per_half_tick_float = other.value_increment_per_half_tick_float;
-	interpolation_increment_remainder_float = other.interpolation_increment_remainder_float;
-	renewedOverridingAtTime = other.renewedOverridingAtTime;
+	play_ = other.play_;
 	return *this;
 }
 
@@ -219,17 +193,17 @@ void AutoParam::init(deluge::project::DocAutoParam& doc) {
 }
 
 void AutoParam::copyOverridingFrom(AutoParam* otherParam) {
-	if (otherParam->renewedOverridingAtTime) {
-		renewedOverridingAtTime = otherParam->renewedOverridingAtTime;
+	if (otherParam->play_.overriding) {
+		play_.overriding = otherParam->play_.overriding;
 		resetInterpolationIncrement();
 	}
-	played_ = otherParam->played_;
+	play_.value = otherParam->play_.value;
 }
 
 // This is mostly for "expression" params, which we frequently want to bump back to 0 - often when there is no
 // automation, or when playback is stopped.
 void AutoParam::setCurrentValueWithNoReversionOrRecording(ModelStackWithAutoParam const* modelStack, int32_t value) {
-	int32_t oldValue = played_;
+	int32_t oldValue = play_.value;
 	if (deluge::memory::onRenderTier()) {
 		// The render writes no model lane: it plays the value now. A lane being recorded takes it as the base of the
 		// render's working copy; any other asks the interaction tier to make it the base. The base the render sees is
@@ -287,7 +261,7 @@ void freezeOnRejectedRegion([[maybe_unused]] const deluge::project::DocAutoParam
 } // namespace
 
 // Clip not required, but if you don't supply it, you can't record anything.
-// You can assume that this will always change the played_.
+// You can assume that this will always change the play_.value.
 // livePos may be supplied as -1, meaning get it live. Or, you can override this by specifying one.
 // The main purpose of mayDeleteNodesInLinearRun is so that it can be prevented from happening for MPE recording - even
 // though MPE will normally interpolate for internal synths, we want to preserve the original MIDI as closely as
@@ -303,7 +277,7 @@ void AutoParam::setCurrentValueInResponseToUserInput(int32_t value, const deluge
 	ModelStackWithAutoParam* stack = deluge::bridge::stack_of(lane, memory);
 	deluge::project::DocAutoParam& doc = *deluge::bridge::doc_of(lane);
 	auto& nodesRef = doc.nodes;
-	int32_t oldValue = played_;
+	int32_t oldValue = play_.value;
 	bool automatedBefore = isAutomated(doc);
 	bool automationChanged = false;
 	bool recorded = false; // the write went to the render as a recorded value
@@ -341,7 +315,8 @@ void AutoParam::setCurrentValueInResponseToUserInput(int32_t value, const deluge
 			// 1. While recording, any nodes in that region are going to be ignored anyway.
 			// 2. If recording is exited, we want to have a 0.2s transition before going back to the next node
 			uint32_t timePerInternalTick = playbackHandler.getTimePerInternalTick();
-			int32_t ticksToClear = (uint16_t)SAMPLES_TO_CLEAR_AFTER_RECORD / timePerInternalTick;
+			int32_t ticksToClear =
+			    (uint16_t)deluge::project::lane_play::kSamplesToClearAfterRecord / timePerInternalTick;
 
 			// If the Clip is too short to meaningfully record anything / not cause an error
 			int32_t effectiveLength = timing.loop_length;
@@ -396,7 +371,7 @@ void AutoParam::setCurrentValueInResponseToUserInput(int32_t value, const deluge
 #endif
 				}
 				if (!doMPEMode) {
-					renewedOverridingAtTime = 1; // Latch - until we come to the next node
+					play_.overriding = 1; // Latch - until we come to the next node
 				}
 				// Played now, before the render can move it on. Its base is the kernel's to write, after it has read
 				// the old one for where the cleared stretch returns to.
@@ -422,7 +397,7 @@ void AutoParam::setCurrentValueInResponseToUserInput(int32_t value, const deluge
 	//
 	// If still unautomated (or not currently playing), record value change. A recorded value automates the lane.
 	if ((!recorded && nodesRef.empty()) || !isPlaying) {
-		if (value != played_) {
+		if (value != play_.value) {
 			actionLogger.recordUnautomatedParamChange(stack);
 		}
 	}
@@ -568,69 +543,8 @@ void AutoParam::projectRegionFromStore(const deluge::bridge::LaneTarget& lane, i
 
 bool AutoParam::deleteRedundantNodeInLinearRun(deluge::project::DocAutoParam& doc, int32_t lastNodeInRunI,
                                                int32_t effectiveLength, bool mayLoopAroundBackToEnd) {
-	// Its index comes from the caller's edit: that edit and this one are one compound edit.
-	deluge::noteStructuralEdit(deluge::StructuralContainer::NODE_KERNEL);
-
-	if (std::ssize(doc.nodes) < 3) {
-		return false;
-	}
-
-	ParamNode* lastNodeInRun = &doc.nodes[lastNodeInRunI];
-
-	// But first, now that we've moved on from prevNode, see if prevNode concluded a linear run of nodes for which we
-	// can now delete the middle node
-	int32_t middleNodeInRunI = lastNodeInRunI - 1;
-	if (middleNodeInRunI == -1) {
-		if (!mayLoopAroundBackToEnd) {
-			return false;
-		}
-		middleNodeInRunI = std::ssize(doc.nodes) - 1;
-	}
-	ParamNode* middleNodeInRun = &doc.nodes[middleNodeInRunI];
-
-	if (lastNodeInRun->interpolated || !middleNodeInRun->interpolated) {
-
-		int32_t firstNodeInRunI = middleNodeInRunI - 1;
-		if (firstNodeInRunI == -1) {
-			if (!mayLoopAroundBackToEnd) {
-				return false;
-			}
-			firstNodeInRunI = std::ssize(doc.nodes) - 1;
-		}
-		ParamNode* firstNodeInRun = &doc.nodes[firstNodeInRunI];
-
-		if (middleNodeInRun->value == firstNodeInRun->value
-		    && (middleNodeInRun->value == lastNodeInRun->value || !middleNodeInRun->interpolated)) {
-removeMiddleNodeInRun:
-			doc.nodes.erase(doc.nodes.begin() + middleNodeInRunI);
-			return true;
-		}
-
-		else if (middleNodeInRun->interpolated) {
-
-			// float timeFraction = (float)howFarAfter(middleNodeInRun->pos, firstNodeInRun->pos, clip) /
-			// howFarAfter(prevNode->pos, firstNodeInRun->pos, clip);
-			float valueFraction = (float)((middleNodeInRun->value >> 1) - (firstNodeInRun->value >> 1))
-			                      / ((lastNodeInRun->value >> 1) - (firstNodeInRun->value >> 1));
-
-			int32_t distanceFirstToLast = lastNodeInRun->pos - firstNodeInRun->pos;
-			if (distanceFirstToLast <= 0) {
-				distanceFirstToLast += effectiveLength;
-			}
-
-			int32_t distanceFirstToMiddle = middleNodeInRun->pos - firstNodeInRun->pos;
-			if (distanceFirstToMiddle <= 0) {
-				distanceFirstToMiddle += effectiveLength;
-			}
-
-			// If nodes lay in a straight line (approximately)
-			if (round(valueFraction * distanceFirstToLast) == distanceFirstToMiddle) {
-
-				goto removeMiddleNodeInRun;
-			}
-		}
-	}
-	return false;
+	return deluge::project::lane_play::delete_redundant_node_in_linear_run(doc, lastNodeInRunI, effectiveLength,
+	                                                                       mayLoopAroundBackToEnd);
 }
 
 // action is optional. If you don't supply it, consequences won't be recorded
@@ -668,433 +582,79 @@ void AutoParam::deleteAutomation(Action* action, ModelStackWithAutoParam const* 
 void AutoParam::deleteAutomationBasicForSetup(deluge::project::DocAutoParam& doc) {
 	doc.nodes.clear();
 	resetInterpolationIncrement();
-	renewedOverridingAtTime = 0;
+	play_.overriding = 0;
 }
-
-#define OVERRIDE_DURATION_MAGNITUDE_INTERPOLATING 15 // Means 2^x audio samples in length
 
 int32_t AutoParam::processCurrentPos(ModelStackWithAutoParam const* modelStack, bool reversed, bool didPinpong,
                                      bool mayInterpolate, bool mustUpdateValueAtEveryNode) {
-	deluge::project::LaneView lane = modelStack->laneView();
-
-	// If no automation...
+	namespace lane_play = deluge::project::lane_play;
+	const deluge::project::LaneView lane = modelStack->laneView();
 	if (lane.empty()) {
-		return 2147483647;
+		return lane_play::kNoNextNode;
 	}
 
-	int32_t currentPos = modelStack->getLastProcessedPos();
-	int32_t effectiveLength = modelStack->getLoopLength();
-
-	// No node should be at or past the length (see the self-repair at the end). Playing a published lane, which it
-	// cannot change, the render plays it without that node and asks the interaction tier to erase it.
+	// While recording, the lane plays (and the latch writes) its working copy; otherwise the render plays the published
+	// lane, which it cannot change
 	deluge::project::DocAutoParam* recordingCopy =
 	    deluge::memory::onRenderTier()
 	        ? deluge::modulation::workingCopy(*modelStack->paramCollection, modelStack->paramId)
 	        : nullptr;
 	const bool playsPublished = deluge::memory::onRenderTier() && recordingCopy == nullptr;
-	if (playsPublished && lane[lane.size() - 1].pos >= effectiveLength) {
+	const bool recording = playbackHandler.isCurrentlyRecording();
+	const int32_t effectiveLength = modelStack->getLoopLength();
+	const lane_play::Context where{
+	    .pos = modelStack->getLastProcessedPos(),
+	    .length = effectiveLength,
+	    .reversed = reversed,
+	    .pingponged = didPinpong,
+	    .may_interpolate = mayInterpolate,
+	    .must_update_at_every_node = mustUpdateValueAtEveryNode,
+	    .float_interpolation = useFloatInterpolation(modelStack),
+	    .now = AudioEngine::audioSampleTimer,
+	    .recording =
+	        {
+	            .active = recording,
+	            .arranging_song = playbackHandler.recording == RecordingMode::ARRANGEMENT
+	                              && modelStack->getTimelineCounter() == modelStack->song,
+	            .ticks_to_clear = recording ? static_cast<int32_t>((uint16_t)lane_play::kSamplesToClearAfterRecord
+	                                                               / playbackHandler.getTimePerInternalTick())
+	                                        : 0,
+	            .cut_pos = recording ? modelStack->getPosAtWhichPlaybackWillCut() : 0,
+	        },
+	};
+	// The kernel indexes the lane it is handed into the copy it writes: while recording they are one lane
+	if constexpr (ALPHA_OR_BETA_VERSION) {
+		if (recordingCopy != nullptr && lane.nodes.data() != recordingCopy->nodes.data()) {
+			FREEZE_WITH_ERROR("E483");
+		}
+	}
+	const lane_play::Step step = lane_play::step(lane, play_, where, recordingCopy, playsPublished);
+	if (step.stray) {
 		deluge::modulation::requestStrayNodeErased(*modelStack->paramCollection, modelStack->paramId,
 		                                           lane[lane.size() - 1].pos);
-		lane.nodes = lane.nodes.first(lane.nodes.size() - 1);
-		if (lane.empty()) {
-			return 2147483647;
-		}
+	}
+	if (step.copy_written) {
+		deluge::modulation::noteWorkingCopyWritten(*recordingCopy);
+	}
+	if (step.latched_without_copy) {
+		deluge::modulation::noteLatchWithoutCopy();
+	}
+	if (step.old_value.has_value()) {
+		deluge::bridge::notify_modified(*modelStack, *step.old_value, false, true, true);
 	}
 
-	// Find next node - here or further along in our direction
-	// The search "direction" is an offset on the lower-bound index: -1 when reversed (the old LESS), else 0
-	int32_t searchDirection = -(int32_t)reversed;
-	int32_t searchPos = currentPos + (int32_t)reversed;
-	int32_t iJustReached = lane.first_at_or_after(searchPos) + searchDirection;
-	if (iJustReached < 0) {
-		iJustReached += lane.size();
-	}
-	else if (iJustReached >= lane.size()) {
-		iJustReached = 0;
-	}
-
-	const ParamNode* nodeJustReached = &lane[iJustReached];
-	int32_t howFarUntilThisNode = nodeJustReached->pos - currentPos;
-
-	// If we haven't reached the next node yet...
-	if (howFarUntilThisNode) {
-		if (reversed) {
-			howFarUntilThisNode =
-			    -howFarUntilThisNode; // Adjust for direction. No need to do until we know we're returning.
-		}
-		if (howFarUntilThisNode < 0) {
-			howFarUntilThisNode += effectiveLength;
-		}
-		return howFarUntilThisNode;
-	}
-
-	int32_t valueJustReached = nodeJustReached->value;
-	bool noNeedToJumpToValue = nodeJustReached->interpolated && mayInterpolate;
-
-	// Ok, if we're here, we just reached the node!
-
-	/*
-	    D_PRINTLN("");
-	    D_PRINT("at node: ");
-	    D_PRINT(nodeJustReached->pos);
-	    D_PRINT(", ");
-	    D_PRINT(nodeJustReached->value);
-	    if (nodeJustReached->interpolated) D_PRINT(", interp");
-	    D_PRINTLN("");
-	    if (renewedOverridingAtTime) D_PRINTLN("overriding");
-	*/
-
-	// Stop any pre-existing interpolation (though we might set up some more, below)
-	resetInterpolationIncrement();
-
-	// Now start thinking about the *next* node, which we'll get to in a while
-	int32_t iRight = iJustReached + 1;
-	if (iRight >= lane.size()) {
-		iRight = 0;
-	}
-
-	const ParamNode* nextNodeInOurDirection;
-
-	if (reversed) {
-		int32_t iLeft = iJustReached - 1;
-		if (iLeft < 0) {
-			iLeft += lane.size();
-		}
-		const ParamNode* nodeToLeft = &lane[iLeft];
-
-		if (!noNeedToJumpToValue) {
-			valueJustReached = nodeToLeft->value; // At the time of this condition, weInterpolatedHere still means the
-			                                      // interpolation to our *left*.
-		}
-		// noNeedToJumpToValue = noNeedToJumpToValue || nodeToRight->interpolated; 	// If playing reversed, we probably
-		// want to jump directly to the value of the node to the left,
-		//  unless from the node right here there's a slope left *and* a slope right (cos if there's
-		//  no slope right we'll already be at the correct value from before).
-		nextNodeInOurDirection = nodeToLeft;
-	}
-	else {
-		const ParamNode* nodeToRight = &lane[iRight];
-		nextNodeInOurDirection = nodeToRight;
-	}
-
-	// If overriding...
-	if (renewedOverridingAtTime) {
-
-		int32_t timeSinceOverrideEnd;
-		bool shouldCancelOverridingNow;
-
-		// If latched...
-		if (renewedOverridingAtTime == 1) {
-
-			// If recording, we need to actually modify the node we just reached.
-			if (playbackHandler.isCurrentlyRecording()) {
-				goto recordOverNodeJustReached;
-			}
-
-			// If not recording, but we're still latching, well latching is only meant to happen as a result of
-			// recording, so they must have just cancelled recording. So, exit out of latching and just give them normal
-			// overriding.
-			else {
-				renewedOverridingAtTime = AudioEngine::audioSampleTimer
-				                          - SAMPLES_TO_CLEAR_AFTER_RECORD; // Copied from below. Specifics don't really
-				                                                           // matter - this is a rare case
-				if (renewedOverridingAtTime <= 1) {
-					renewedOverridingAtTime = 0xFFFFFFFF;
-				}
-				goto getOut; // Nothing else to do. We don't want to even obey any automation just now.
-			}
-		}
-
-		timeSinceOverrideEnd =
-		    AudioEngine::audioSampleTimer - (uint32_t)renewedOverridingAtTime - SAMPLES_TO_IGNORE_AFTER_BEGIN_OVERRIDE;
-
-		// If we overrode (turned the knob) less than 0.2s ago and are not recording, then we don't want to obey any
-		// automation at all
-		if (timeSinceOverrideEnd <= 0 && !playbackHandler.isCurrentlyRecording()) {
-			goto getOut;
-		}
-
-		// if (timeSinceOverrideEnd >= UNINTERPOLATED_NODE_CANCELS_OVERRIDING_AFTER_SAMPLES * 2) goto
-		// yesCancelOverriding; // Fix I played with in Aug 2021, seems good - I think that if it's been "quite a
-		// while", this new node should just cancel overriding no matter what, right?
-
-		// If not interpolating, let it choose to get out of overriding before looking at doing recording (I'm not 100%
-		// sure that this was the best way...)
-		shouldCancelOverridingNow =
-		    mayInterpolate
-		        ? !nextNodeInOurDirection->interpolated
-		              && timeSinceOverrideEnd >= UNINTERPOLATED_NODE_CANCELS_OVERRIDING_AFTER_SAMPLES
-		        : // For non-MIDI params, this actually doesn't appear necessary and overriding instead gets cancelled
-		          // like 70 lines below. But I've left it here for safety. This whole function is so complicated...
-		        timeSinceOverrideEnd
-		            >= UNINTERPOLATED_NODE_CANCELS_OVERRIDING_AFTER_SAMPLES; // Whereas for MIDI CCs, for some reason I
-		                                                                     // now can't work out, this is crucial and
-		                                                                     // cancelling won't happen until this time
-		                                                                     // - but perhaps only for knob-recorded
-		                                                                     // automation, not per-step automation?
-		                                                                     // God.
-
-		if (shouldCancelOverridingNow) {
-yesCancelOverriding:
-			renewedOverridingAtTime = 0;
-			D_PRINTLN("cancel overriding, basic way");
-		}
-
-		// Otherwise...
-		else {
-
-			// If recording, modify the node we just reached to resemble the drifting-back-to-the-automation that's
-			// happening live, now
-			if (playbackHandler.isCurrentlyRecording()) {
-recordOverNodeJustReached:
-				// Recording: the render writes the lane's working copy, which the interaction tier made (taking the
-				// take's undo snapshot) when the lane was recorded into or overridden. A lane without one is played,
-				// not written.
-				deluge::project::DocAutoParam* copy = recordingCopy;
-				if (copy == nullptr) {
-					deluge::modulation::noteLatchWithoutCopy();
-					goto getOut;
-				}
-				deluge::modulation::noteWorkingCopyWritten(*copy);
-				deluge::project::DocAutoParam& written = *copy;
-				auto& nodesRef = written.nodes;
-				ParamNode& reached = nodesRef[iJustReached];
-				nodeJustReached = &reached;
-
-				int32_t ticksTilNextNode = nextNodeInOurDirection->pos - nodeJustReached->pos;
-				if (reversed) {
-					ticksTilNextNode = -ticksTilNextNode;
-				}
-				if (ticksTilNextNode < 0) {
-					ticksTilNextNode += effectiveLength;
-				}
-
-				// I used to add 3 onto the end of this cos it helped with ensuring a nice drift-back when we didn't
-				// have any latching. But now we do so it's unnecessary...
-				// ...and also, adding any extra constant on here causes latching to sometimes cancel, because an actual
-				// record action homogenizes a region that doesn't include that extra constant bit of length, so can
-				// cause a next tick to happen soon enough to cause latching to cancel, just below
-				int32_t ticksToClear =
-				    (uint16_t)SAMPLES_TO_CLEAR_AFTER_RECORD / playbackHandler.getTimePerInternalTick();
-
-				int32_t posOverridingEnds;
-				int32_t valueOverridingEnds;
-
-				// If next node too far away...
-				bool newNodeShouldBeInterpolated = true;
-				bool insertingNodeAtEndOfClearing = (ticksTilNextNode > ticksToClear);
-				if (insertingNodeAtEndOfClearing) {
-
-					// Special case for song params for recording session->arrangement. TODO: think about reversing for
-					// this
-					if (playbackHandler.recording == RecordingMode::ARRANGEMENT
-					    && modelStack->getTimelineCounter() == modelStack->song) {
-
-						// If there's already a node at 0, we don't need to do anything
-						if (nodesRef.firstAtOrAfter(1) - 1 >= 0) {
-							insertingNodeAtEndOfClearing = false; // Set this to false, but that doesn't mean we want to
-							                                      // do the "else" condition below, so skip past it
-							goto adjustNodeJustReached;
-						}
-
-						// Alright, there was no node at 0, so proceed to add one there
-						posOverridingEnds = 0;
-						newNodeShouldBeInterpolated = false;
-					}
-
-					// Or, normal case - we need to insert a node where the overriding ends
-					else {
-						if (reversed) {
-							ticksToClear = -ticksToClear; // From here on, ticksToClear is negative if we're reversing.
-							                              // But we only use it one more time.
-						}
-						posOverridingEnds = nodeJustReached->pos + ticksToClear;
-						int32_t posAtWhichClipWillCut = modelStack->getPosAtWhichPlaybackWillCut();
-
-						// If eating past the point where the Clip will cut, just make sure don't put anything past
-						// that. And don't interpolate. If recording to arrangement, do this too, and it'll have the
-						// reverse effect - extending overriding out to the "end of time" at 2147483647
-						if (reversed) {
-							if (posOverridingEnds <= posAtWhichClipWillCut) {
-								posOverridingEnds = posAtWhichClipWillCut;
-								// TODO: could make it not interpolate and set its value to our new value?
-							}
-
-							// May need to wrap pos back around to the start.
-							if (posOverridingEnds < 0) {
-								posOverridingEnds += effectiveLength;
-							}
-						}
-
-						else {
-							if (posOverridingEnds >= posAtWhichClipWillCut) {
-								posOverridingEnds = posAtWhichClipWillCut;
-								newNodeShouldBeInterpolated = false;
-							}
-
-							// May need to wrap pos back around to the start.
-							if (posOverridingEnds >= effectiveLength) {
-								posOverridingEnds -= effectiveLength;
-							}
-						}
-					}
-
-					valueOverridingEnds = getValueAtPos(posOverridingEnds, modelStack, reversed);
-				}
-
-				// Or if next node's actually coming up quite soon, cancel latching if it was on
-				else {
-					if (renewedOverridingAtTime == 1) {
-
-						// If the upcoming node is non-interpolated, we want no overriding at all so we can jump
-						// directly to it
-						if (!nextNodeInOurDirection->interpolated) {
-							renewedOverridingAtTime = 0;
-							// That's how overriding is most often cancelled for non-MIDI params. But for some reason,
-							// MIDI CCs, even if we removed their overriding cancellation code above, don't seem
-							// affected by this...
-						}
-
-						// Or if it is interpolated, we'll just do regular overriding so we can drift into it
-						else {
-							// Pretend that it began SAMPLES_TO_CLEAR_AFTER_RECORD samples ago - because we had to wait
-							// that long to get to this node just now after we recorded a value
-							renewedOverridingAtTime = AudioEngine::audioSampleTimer - SAMPLES_TO_CLEAR_AFTER_RECORD;
-							if (renewedOverridingAtTime <= 1) {
-								renewedOverridingAtTime = 0xFFFFFFFF;
-							}
-						}
-						D_PRINTLN("cancel latching");
-					}
-				}
-
-adjustNodeJustReached:
-				// D_PRINTLN("adjusting node value");
-				if (!didPinpong) {
-					reached.value = played_;
-				}
-				reached.interpolated = true;
-				// TODO: if reversing, should we set the one to the right to interpolating too?
-				noNeedToJumpToValue = true;
-
-				bool needToReGetNextNode = false;
-
-				// Having changed that node's value, there's a chance it may have made the node before it redundant
-				if (!reversed) {
-					needToReGetNextNode = deleteRedundantNodeInLinearRun(
-					    written, iJustReached,
-					    effectiveLength); // Shouldn't I make it so this doesn't get called for MPE?
-				}
-
-				if (insertingNodeAtEndOfClearing) {
-					int32_t iNew = nodesRef.insertSorted(posOverridingEnds)
-					                   .value_or(-1); // Can only do this now, after updating nodeJustReached, above
-					if (iNew != -1) {
-						// The insert shifted the later nodes and may have moved the array, and nodeJustReached is read
-						// again below when reversed. (Only reversed: otherwise a redundant node may have been deleted
-						// above, so iJustReached isn't valid any more - and isn't needed.)
-						if (reversed) {
-							if (iNew <= iJustReached) {
-								iJustReached++;
-							}
-							nodeJustReached = &nodesRef[iJustReached];
-						}
-						iRight = iNew;
-						ParamNode& inserted = nodesRef[iRight];
-						inserted.value = valueOverridingEnds;
-						inserted.interpolated = newNodeShouldBeInterpolated;
-						nextNodeInOurDirection = &inserted;
-
-						/*
-						D_PRINTLN("new one:  %d ,  %d", posOverridingEnds, valueOverridingEnds);
-						*/
-						if (!reversed) {
-							needToReGetNextNode = deleteRedundantNodeInLinearRun(
-							    written, iRight,
-							    effectiveLength); // If returns false, storage wasn't changed, and we've got the next
-							                      // node right here! Shouldn't I make it so this doesn't get called for
-							                      // MPE?
-						}
-					}
-				}
-
-				// Figure out what's the next node, again - because we just possibly deleted a node, and that's possibly
-				// changed the storage
-				if (needToReGetNextNode) { // Not doing this if reversed.
-					iRight = nodesRef.firstAtOrAfter(currentPos + 1);
-					if (iRight == std::ssize(nodesRef)) {
-						iRight = 0;
-					}
-					nextNodeInOurDirection = &nodesRef[iRight];
-				}
-
-#if ENABLE_SEQUENTIALITY_TESTS
-				nodesRef.testSequentiality("eeee");
-#endif
-			}
-		}
-	}
-
-	// If this node we've just reached wasn't interpolated, and automation is not overridden (which may have only just
-	// become the case), we need to jump to the node's value. (Or, it'll be the value of the node to the left if the
-	// node here isn't interpolated.)
-	if ((!noNeedToJumpToValue || mustUpdateValueAtEveryNode) && !renewedOverridingAtTime) {
-		int32_t oldValue = played_;
-		played_ = valueJustReached;
-
-		// The call to notifyParamModifiedInSomeWay() below normally has the ability to delete this AutoParam, which we
-		// want it not to. It won't if we still contain automation, which I think we have to... Let's just verify that.
-#if ALPHA_OR_BETA_VERSION
-		if (!isAutomated(modelStack->laneView())) {
-			FREEZE_WITH_ERROR("E372");
-		}
-#endif
-		deluge::bridge::notify_modified(*modelStack, oldValue, false, true, true);
-	}
-
-	if (mayInterpolate) {
-		if ((reversed ? nodeJustReached : nextNodeInOurDirection)->interpolated) {
-			setupInterpolation(modelStack, nextNodeInOurDirection, effectiveLength, currentPos, reversed);
-		}
-	}
-
-getOut:
-	int32_t ticksTilNextNode = nextNodeInOurDirection->pos - currentPos;
-	if (reversed) {
-		ticksTilNextNode = -ticksTilNextNode;
-	}
-	if (ticksTilNextNode <= 0) {
-		ticksTilNextNode += effectiveLength;
-	}
-
-	// Ok, no node should be at or past the effectiveLength. Sometimes somehow this is still happening - see
-	// https://forums.synthstrom.com/discussion/4499/v4-0-0-beta8-freeze-while-recording-long-mpe-clips-jjjj I'm so
-	// sorry, but I'm going to just make it manually fix itself, here.
-	// Playing a published lane, the render left such a node out above; it erases it from its own working copy, and the
-	// interaction tier from the model.
-	if (!playsPublished) {
+	// No node should be at or past the length: a lane it can change (the model's, or a working copy) loses it here
+	if (step.at_node && !playsPublished) {
 		deluge::project::DocAutoParam& repaired = (recordingCopy != nullptr) ? *recordingCopy : *modelStack->doc();
 		auto& nodesRef = repaired.nodes;
-		if (!nodesRef.empty()) {
-			int32_t i = std::ssize(nodesRef) - 1;
-			ParamNode* rightmostNode = &nodesRef[i];
-			if (rightmostNode->pos >= effectiveLength) {
-				nodesRef.erase(nodesRef.begin() + i);
-				if (recordingCopy != nullptr) {
-					deluge::modulation::noteWorkingCopyWritten(*recordingCopy);
-				}
-				// FREEZE_WITH_ERROR("jjjj"); // drbourbon got! And Quixotic7, on V4.0.0-beta8.
+		if (!nodesRef.empty() && nodesRef[std::ssize(nodesRef) - 1].pos >= effectiveLength) {
+			nodesRef.erase(nodesRef.begin() + (std::ssize(nodesRef) - 1));
+			if (recordingCopy != nullptr) {
+				deluge::modulation::noteWorkingCopyWritten(*recordingCopy);
 			}
 		}
 	}
-
-	return ticksTilNextNode;
-}
-
-/// identifies if a parameter is currently interpolating
-/// the value increment is used to increment / decrement the parameters current value
-bool AutoParam::hasInterpolationIncrement() {
-	return valueIncrementPerHalfTick != 0 || value_increment_per_half_tick_float != 0.0f;
+	return step.ticks_to_next;
 }
 
 namespace {
@@ -1111,7 +671,7 @@ void writeCursor(Write write) {
 } // namespace
 
 void AutoParam::cancelOverriding() {
-	writeCursor([&] { renewedOverridingAtTime = 0; });
+	writeCursor([&] { deluge::project::lane_play::cancel_override(play_); });
 }
 
 void AutoParam::overrideFromNow(const deluge::bridge::LaneTarget& lane) {
@@ -1119,229 +679,31 @@ void AutoParam::overrideFromNow(const deluge::bridge::LaneTarget& lane) {
 	if (playbackHandler.recording != RecordingMode::OFF && !deluge::memory::onRenderTier()) {
 		(void)deluge::modulation::makeWorkingCopy(lane, deluge::modulation::kNodesPerRecordedWrite);
 	}
-	writeCursor([&] {
-		renewedOverridingAtTime = AudioEngine::audioSampleTimer;
-		if (renewedOverridingAtTime <= 1) {
-			renewedOverridingAtTime = 0xFFFFFFFF;
-		}
-	});
+	writeCursor([&] { deluge::project::lane_play::override_from(play_, AudioEngine::audioSampleTimer); });
 }
 
 void AutoParam::stopInterpolating() {
 	writeCursor([&] { resetInterpolationIncrement(); });
 }
 
-/// resets interpolation increment to zero (can happen if we reached parameter value limits)
-/// or if we've reached another node in which case we'll be re-calculating the increment
-void AutoParam::resetInterpolationIncrement() {
-	valueIncrementPerHalfTick = 0;
-	value_increment_per_half_tick_float = 0.0f;
-	interpolation_increment_remainder_float = 0.0f;
-}
-
-/// reverse the interpolation increment in case we're now interpolating backwards to the previous node
+/// Reverse the interpolation, now moving back toward the previous node.
 void AutoParam::reverseInterpolationIncrement() {
-	valueIncrementPerHalfTick = -valueIncrementPerHalfTick;
-	value_increment_per_half_tick_float = -value_increment_per_half_tick_float;
-	interpolation_increment_remainder_float = -interpolation_increment_remainder_float;
+	play_.increment_per_half_tick = -play_.increment_per_half_tick;
+	play_.increment_float = -play_.increment_float;
+	play_.remainder_float = -play_.remainder_float;
 }
 
-/// identifies if the current parameter should use float interpolation (e.g. tempo)
-/// used with parameters that require more accuracy and/or have a smaller internal value range
+/// Whether the param interpolates in float (tempo): those that need more accuracy or have a small value range.
 bool AutoParam::useFloatInterpolation(ModelStackWithAutoParam const* modelStack) {
 	return modelStack->paramCollection->shouldInterpolateWithFloat(modelStack);
 }
 
-// You now much check before calling this that interpolation should happen at all
-void AutoParam::setupInterpolation(ModelStackWithAutoParam const* modelStack, const ParamNode* nextNodeInOurDirection,
-                                   int32_t effectiveLength, int32_t currentPos, bool reversed) {
-
-	if (renewedOverridingAtTime == 1) {
-		return; // If it's latched-until-next-node-hit, we're not allowed to interpolate.
-	}
-
-	int32_t halfDistance = (nextNodeInOurDirection->value >> 1) - (played_ >> 1);
-
-	if (!halfDistance) {
-		return;
-	}
-
-	int32_t ticksTilNextNode = nextNodeInOurDirection->pos - currentPos;
-	if (reversed) {
-		ticksTilNextNode = -ticksTilNextNode;
-	}
-
-	if (ticksTilNextNode <= 0) {
-		ticksTilNextNode += effectiveLength;
-	}
-
-	bool use_float_interpolation = useFloatInterpolation(modelStack);
-
-	calculateInterpolationIncrement(halfDistance, ticksTilNextNode, use_float_interpolation);
-
-	// If automation still overridden (at least to some extent), limit how fast interpolation can occur
-	if (renewedOverridingAtTime) {
-
-		int32_t timeSinceOverridden =
-		    AudioEngine::audioSampleTimer - (uint32_t)renewedOverridingAtTime - SAMPLES_TO_IGNORE_AFTER_BEGIN_OVERRIDE;
-
-		// If overriding was renewed aaages ago, we can just stop that.
-		if (timeSinceOverridden >= (1 << OVERRIDE_DURATION_MAGNITUDE_INTERPOLATING)) {
-			renewedOverridingAtTime = 0;
-		}
-
-		// Or if still going...
-		else {
-			timeSinceOverridden = std::max(timeSinceOverridden, (int32_t)0);
-
-			int32_t limit = timeSinceOverridden << (26 - OVERRIDE_DURATION_MAGNITUDE_INTERPOLATING);
-			potentiallyOverrideInterpolationIncrement(limit, use_float_interpolation);
-		}
-	}
-}
-
-/// calculates the amount to increment / decrement the current parameter value to interpolate to
-/// the next node's parameter value
-void AutoParam::calculateInterpolationIncrement(int32_t half_distance, int32_t ticks_til_next_node,
-                                                bool use_float_interpolation) {
-	if (use_float_interpolation) [[unlikely]] {
-		value_increment_per_half_tick_float = (float)half_distance / (float)ticks_til_next_node;
-	}
-	else {
-		valueIncrementPerHalfTick = half_distance / ticks_til_next_node;
-	}
-}
-
-/// used to limit how fast you interpolate
-void AutoParam::potentiallyOverrideInterpolationIncrement(int32_t limit, bool use_float_interpolation) {
-	if (use_float_interpolation) [[unlikely]] {
-		if (value_increment_per_half_tick_float > (float)limit) {
-			value_increment_per_half_tick_float = (float)limit;
-		}
-		else if (value_increment_per_half_tick_float < (float)-limit) {
-			value_increment_per_half_tick_float = (float)-limit;
-		}
-		else {
-			// If we didn't even have to limit it, there's no need to be overriding anymore
-			renewedOverridingAtTime = 0;
-		}
-	}
-	else {
-		if (valueIncrementPerHalfTick > limit) {
-			valueIncrementPerHalfTick = limit;
-		}
-		else if (valueIncrementPerHalfTick < -limit) {
-			valueIncrementPerHalfTick = -limit;
-		}
-		else {
-			// If we didn't even have to limit it, there's no need to be overriding anymore
-			renewedOverridingAtTime = 0;
-		}
-	}
-}
-
-/// used with float interpolation to accumulate increments between whole values
-/// so that you know when to increment the current parameter value by a whole value
-int32_t AutoParam::consumeFloatInterpolationIncrement(float value_increment) {
-	// accumulate float increments
-	interpolation_increment_remainder_float += value_increment;
-
-	// truncate the accumulated float increment so it's just the whole value
-	// (e.g. round 1.1 down to 1, or round 0.1 down to 0)
-	float whole_value_increment = truncf(interpolation_increment_remainder_float);
-
-	// subtract whole value from the accumulated amount to get the remainder (e.g. 1.1 - 1 = .1)
-	interpolation_increment_remainder_float -= whole_value_increment;
-
-	// return whole value increment (e.g. 1 or 0)
-	return (int32_t)whole_value_increment;
-}
-
-/// applies the whole value increment and resets interpolation increment if we've reached current value limits
-bool AutoParam::applyValueIncrement(int32_t value_increment) {
-	// if increment is 0, return false --> current value won't change
-	if (value_increment == 0) {
-		return false;
-	}
-
-	// store current value (so we can check if it changed below)
-	int32_t oldValue = played_;
-
-	// add value increment, clamp within the int32 limits (-2147483648, 2147483647). played_ and the increment are the
-	// lane's stored words, Q31 only for the saturating add
-	played_ = add_sat(deluge::dsp::Q<31>::from_raw(played_), deluge::dsp::Q<31>::from_raw(value_increment)).raw();
-
-	// check if overflow occurred (e.g. increment would push current value over limit)
-	bool overflow_occurred = (value_increment > 0 && oldValue > INT32_MAX - value_increment)
-	                         || (value_increment < 0 && oldValue < INT32_MIN - value_increment);
-
-	// if overflow occurred, reset interpolation increment
-	if (overflow_occurred) {
-		resetInterpolationIncrement();
-	}
-
-	// return if we changed the current value
-	return (played_ != oldValue);
-}
-
-/// multiplies a per-half-tick increment by a number of half ticks, clamping to the int32 range rather than wrapping.
-/// A steep increment (a short segment covering a big value change) times a large number of skipped ticks overflows an
-/// int32 easily, and a wrapped increment sends played_ in the wrong direction entirely.
-static int32_t saturatingIncrement(int32_t incrementPerHalfTick, int64_t halfTicks) {
-	int64_t increment = (int64_t)incrementPerHalfTick * halfTicks;
-	return (int32_t)std::clamp<int64_t>(increment, INT32_MIN, INT32_MAX);
-}
-
 bool AutoParam::tickSamples(int32_t numSamples) {
-	// if we don't have any interpolation to apply, return false
-	if (!hasInterpolationIncrement()) {
-		return false;
-	}
-
-	int32_t value_increment = 0;
-
-	// non-float interpolation
-	if (valueIncrementPerHalfTick != 0) [[likely]] {
-		value_increment = saturatingIncrement(
-		    // the increment per half tick times the tick inverse read as Q31, rounded: the increment per sample
-		    mul_r(deluge::dsp::Q<31>::from_raw(valueIncrementPerHalfTick),
-		          deluge::dsp::Q<31>::from_raw(playbackHandler.getTimePerInternalTickInverse()))
-		        .raw(),
-		    (int64_t)6 * numSamples);
-	}
-	// float interpolation
-	else {
-		float half_ticks =
-		    (float)playbackHandler.getTimePerInternalTickInverse() * (1.0f / 4294967296.0f) * 6.0f * numSamples;
-		value_increment = consumeFloatInterpolationIncrement(value_increment_per_half_tick_float * half_ticks);
-	}
-
-	// potentially update current value
-	// return if we've changed the current value
-	return applyValueIncrement(value_increment);
+	return deluge::project::lane_play::tick_samples(play_, numSamples, playbackHandler.getTimePerInternalTickInverse());
 }
 
 bool AutoParam::tickTicks(int32_t numTicks) {
-	// if we don't have any interpolation to apply, return false
-	if (!hasInterpolationIncrement()) {
-		return false;
-	}
-
-	int32_t value_increment = 0;
-	int64_t half_ticks = (int64_t)numTicks * 2;
-
-	// non-float interpolation
-	if (valueIncrementPerHalfTick != 0) [[likely]] {
-		value_increment = saturatingIncrement(valueIncrementPerHalfTick, half_ticks);
-	}
-	// float interpolation
-	else {
-		value_increment = consumeFloatInterpolationIncrement(value_increment_per_half_tick_float * (float)half_ticks);
-	}
-
-	// potentially update current value
-	// return if we've changed the current value
-	return applyValueIncrement(value_increment);
+	return deluge::project::lane_play::tick_ticks(play_, numTicks);
 }
 
 void AutoParam::setValuePossiblyForRegion(int32_t value, const deluge::bridge::LaneTarget& lane, int32_t pos,
@@ -1363,7 +725,7 @@ void AutoParam::deleteNodesWithinRegion(ModelStackWithAutoParam const* modelStac
 	if (!isAutomated(*modelStack->doc())) {
 		return;
 	}
-	int32_t oldValue = played_;
+	int32_t oldValue = play_.value;
 	int32_t effectiveLength = modelStack->getLoopLength();
 	Action* action = actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED);
 	if (length >= effectiveLength) {
@@ -1397,7 +759,7 @@ void AutoParam::setValueForRegion(uint32_t pos, uint32_t length, int32_t value, 
 	deluge::project::DocAutoParam& doc = *deluge::bridge::doc_of(lane);
 	auto& nodesRef = doc.nodes;
 
-	int32_t oldValue = played_;
+	int32_t oldValue = play_.value;
 	bool automatedBefore = isAutomated(doc);
 	bool automationChanged = false;
 
@@ -1531,51 +893,25 @@ int32_t AutoParam::getValueAtPos(uint32_t pos, ModelStackWithAutoParam const* mo
 	return deluge::project::getValueAtPos(modelStack->laneView(), pos, modelStack->getLoopLength(), reversed);
 }
 
-// Returns whether a change was made to played_
+// Returns whether a change was made to play_.value
 bool AutoParam::grabValueFromPos(uint32_t pos, ModelStackWithAutoParam const* modelStack) {
 	deluge::playback::notePositionWrite();
-	if (modelStack->laneView().empty()) {
-		return false;
-	}
-
-	int32_t oldValue = played_;
-	played_ = getValueAtPos(pos, modelStack);
-	return (played_ != oldValue);
+	return deluge::project::lane_play::grab(modelStack->laneView(), play_, static_cast<int32_t>(pos),
+	                                        modelStack->getLoopLength());
 }
 
 void AutoParam::setPlayPos(uint32_t pos, ModelStackWithAutoParam const* modelStack, bool reversed) {
 	deluge::playback::notePositionWrite();
 	const deluge::project::LaneView lane = modelStack->laneView();
-
-	resetInterpolationIncrement(); // We may calculate this, below
-	renewedOverridingAtTime = 0;
-	if (!lane.empty()) {
-		int32_t oldValue = played_;
-		played_ = getValueAtPos(pos, modelStack, reversed);
-
-		// Get next node
-		int32_t rightI = lane.first_at_or_after(pos + (int32_t)!reversed);
-		if (rightI == lane.size()) {
-			rightI = 0;
-		}
-		const ParamNode* nextNodeOurDirection =
-		    &lane[rightI]; // This will initially point to the node to the right, regardless of direction;
-		                   // it'll be corrected to left if we're reversed below.
-
-		if (nextNodeOurDirection->interpolated) {
-
-			if (reversed) {
-				int32_t leftI = rightI - 1;
-				if (leftI < 0) {
-					leftI += lane.size();
-				}
-				nextNodeOurDirection = &lane[leftI];
-			}
-
-			// Setup interpolation from the pos we're at now
-			setupInterpolation(modelStack, nextNodeOurDirection, modelStack->getLoopLength(), pos, reversed);
-		}
-
+	const int32_t oldValue = play_.value;
+	const deluge::project::lane_play::Context where{
+	    .pos = static_cast<int32_t>(pos),
+	    .length = lane.empty() ? 0 : modelStack->getLoopLength(),
+	    .reversed = reversed,
+	    .float_interpolation = !lane.empty() && useFloatInterpolation(modelStack),
+	    .now = AudioEngine::audioSampleTimer,
+	};
+	if (deluge::project::lane_play::seek(lane, play_, where)) {
 		deluge::bridge::notify_modified(*modelStack, oldValue, false, true, true);
 	}
 }
@@ -1706,7 +1042,7 @@ void AutoParam::writeToFile(deluge::project::DocAutoParam const& doc, Serializer
 
 	writer.write("0x");
 
-	int32_t valueNow = (valueForOverride && isAutomated(doc)) ? *valueForOverride : played_;
+	int32_t valueNow = (valueForOverride && isAutomated(doc)) ? *valueForOverride : play_.value;
 
 	intToHex(valueNow, buffer);
 	writer.write(buffer);
@@ -1772,7 +1108,7 @@ bool AutoParam::containsSomething(deluge::project::LaneView lane, uint32_t neutr
 	if (isAutomated(lane)) {
 		return true;
 	}
-	uint32_t* a = (uint32_t*)&played_;
+	uint32_t* a = (uint32_t*)&play_.value;
 	return (*a != (uint32_t)neutralValue);
 }
 
@@ -1801,8 +1137,8 @@ void AutoParam::swapState(AutoParamState* state, const deluge::bridge::LaneTarge
 	auto& nodesRef = modelStack->doc()->nodes;
 	bool automatedBefore = isAutomated(*modelStack->doc());
 
-	int32_t oldValueHere = played_;
-	played_ = state->value;
+	int32_t oldValueHere = play_.value;
+	play_.value = state->value;
 	state->value = oldValueHere;
 	const int32_t oldBase = modelStack->doc()->current_value;
 	deluge::project::set_base(*modelStack->doc(), state->base);
@@ -1942,11 +1278,11 @@ void AutoParam::paste(int32_t startPos, int32_t endPos, float scaleFactor, Model
 		}
 	}
 
-	// TODO: should played_ instantly change if we're playing?
+	// TODO: should play_.value instantly change if we're playing?
 
 	nodesRef.testSequentiality("E440");
 
-	deluge::bridge::notify_modified(*modelStack, played_, true, automatedBefore, isAutomated(*modelStack->doc()));
+	deluge::bridge::notify_modified(*modelStack, play_.value, true, automatedBefore, isAutomated(*modelStack->doc()));
 }
 
 void AutoParam::copy(int32_t startPos, int32_t endPos, CopiedParamAutomation* copiedParamAutomation, bool isPatchCable,
@@ -2210,7 +1546,8 @@ void AutoParam::insertStolenNodes(ModelStackWithAutoParam const* modelStack, int
 		}
 	}
 
-	deluge::bridge::notify_modified(*modelStack, played_, true, wasAutomatedBefore, isAutomated(*modelStack->doc()));
+	deluge::bridge::notify_modified(*modelStack, play_.value, true, wasAutomatedBefore,
+	                                isAutomated(*modelStack->doc()));
 
 	nodesRef.testSequentiality("E423");
 }

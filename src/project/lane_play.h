@@ -1,0 +1,123 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+#pragma once
+
+#include "project/lane_view.h"
+#include "project/param_automation.h"
+
+#include <cstdint>
+#include <optional>
+
+/// The cursor that plays a lane: a play state stepped over a read-only view of the lane's nodes. It reaches no
+/// collection and notifies nothing; while recording it writes only the working copy it is handed.
+namespace deluge::project::lane_play {
+
+inline constexpr uint32_t kSamplesToClearAfterRecord = 8820;                      ///< 200 ms
+inline constexpr uint32_t kSamplesToIgnoreAfterBeginOverride = 9200;              ///< 200 ms and a little
+inline constexpr int32_t kUninterpolatedNodeCancelsOverridingAfterSamples = 6630; ///< 150 ms
+inline constexpr int32_t kOverrideDurationMagnitudeInterpolating = 15; ///< an override eases out over 2^15 samples
+inline constexpr int32_t kNoNextNode = 2147483647;                     ///< a lane with no nodes has no next one
+
+/// @brief What a lane plays now and how it moves: its value, its interpolation toward the next node, its override.
+struct PlayState {
+	int32_t value{};
+	int32_t increment_per_half_tick{};
+	float increment_float{};
+	float remainder_float{};
+	uint32_t overriding{}; ///< 0 off, 1 latched until a node, else the sample time the override began
+	/// @brief Whether it is moving toward a node.
+	[[nodiscard]] bool interpolating() const { return increment_per_half_tick != 0 || increment_float != 0.0f; }
+	/// @brief Stop moving: the value stays where it is.
+	void stop_interpolating() {
+		increment_per_half_tick = 0;
+		increment_float = 0.0f;
+		remainder_float = 0.0f;
+	}
+};
+
+/// @brief The recording facts the drift-back reads.
+struct Recording {
+	bool active{};         ///< recording now
+	bool arranging_song{}; ///< recording to the arrangement, and the lane is the song's
+	int32_t ticks_to_clear{};
+	int32_t cut_pos{}; ///< where playback will cut
+};
+
+/// @brief Where and how a lane is played.
+struct Context {
+	int32_t pos{};    ///< the last processed position
+	int32_t length{}; ///< the loop length (kNoNextNode for none)
+	bool reversed{};
+	bool pingponged{};
+	bool may_interpolate{true};
+	bool must_update_at_every_node{};
+	bool float_interpolation{}; ///< the lane interpolates in float (a param whose owner asks for it)
+	uint32_t now{};             ///< the audio sample timer
+	Recording recording{};
+};
+
+/// @brief Play @p lane from @p where's position: its value there, interpolating toward the next node in the direction
+///        of play. Cancels any override; a lane with no nodes keeps its value.
+/// @return Whether it played the lane (it has nodes): the caller then notifies, as for any value it set.
+bool seek(LaneView lane, PlayState& state, const Context& where);
+/// @brief Take @p lane's value at @p pos, leaving the interpolation and override as they are.
+/// @return Whether the value changed (false for a lane with no nodes, which keeps its value).
+bool grab(LaneView lane, PlayState& state, int32_t pos, int32_t length);
+/// @brief Move an interpolation on by @p samples at @p time_per_tick_inverse (Q31 ticks per sample).
+/// @return Whether the value changed.
+bool tick_samples(PlayState& state, int32_t samples, int32_t time_per_tick_inverse);
+/// @brief Move an interpolation on by @p ticks.
+/// @return Whether the value changed.
+bool tick_ticks(PlayState& state, int32_t ticks);
+/// @brief Set up the interpolation from @p state's value toward @p next, at @p pos, as an override eases out.
+void setup_interpolation(PlayState& state, const ParamNode& next, int32_t length, int32_t pos, bool reversed,
+                         bool float_interpolation, uint32_t now);
+/// @brief What one step of the cursor did, for the caller to act on.
+struct Step {
+	int32_t ticks_to_next{kNoNextNode};
+	bool at_node{};                   ///< the cursor reached a node (the caller's checks on the lane's end run then)
+	std::optional<int32_t> old_value; ///< set when the cursor jumped to a node's value (the caller notifies)
+	bool stray{};                ///< a trailing node at or past the length was played without (the caller posts it)
+	bool copy_written{};         ///< the drift-back wrote the working copy
+	bool latched_without_copy{}; ///< a latch reached a node while recording with no working copy to write
+};
+
+/// @brief The cursor at @p where's position: nothing until a node is reached; at a node, the jump, the override and
+///        latch rules, and the interpolation toward the next node; while recording with @p copy, the drift-back that
+///        writes the reached node, inserts one where the clearing ends and deletes redundant nodes in a run, in @p
+///        copy.
+/// @param lane What plays: the published lane, or a lane the caller may change (the model's on the interaction tier).
+///        With @p copy, it must be @p copy's own nodes: the reached node is found in @p lane and written in @p copy.
+/// @param plays_published Whether @p lane is a published lane, which cannot change: a trailing node at or past the
+///        length is then played without, and flagged.
+Step step(LaneView lane, PlayState& state, const Context& where, DocAutoParam* copy, bool plays_published);
+
+/// @brief Delete the node before @p last_i when it lies on the straight or flat run to it.
+/// @param could_loop_back Whether the run may wrap from the lane's start back to its end.
+/// @return Whether a node was deleted.
+bool delete_redundant_node_in_linear_run(DocAutoParam& lane, int32_t last_i, int32_t length,
+                                         bool could_loop_back = true);
+
+/// @brief Override the lane from @p now: the value set by hand holds for a moment before the lane is followed again.
+void override_from(PlayState& state, uint32_t now);
+/// @brief Latch the lane: it holds its value until the cursor reaches a node.
+void latch(PlayState& state);
+/// @brief Stop overriding and latching.
+void cancel_override(PlayState& state);
+
+} // namespace deluge::project::lane_play

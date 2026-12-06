@@ -13,6 +13,12 @@ add_library(deluge_project STATIC ${deluge_project_SOURCES})
 # The model's codecs and edits run on the UI tier, off the audio path.
 include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/optimise_for_size.cmake)
 deluge_optimise_target_for_size(deluge_project)
+# Except the lane cursor, which plays every automated param on the audio path: it builds at the speed level the rest of
+# playback builds at (docs/dev/image_size.md), the later -O2 overriding the target's -Oz.
+if(CMAKE_SYSTEM_NAME STREQUAL "Generic")
+  set_property(SOURCE ${CMAKE_CURRENT_LIST_DIR}/lane_play.cpp APPEND PROPERTY COMPILE_OPTIONS
+                                                                "$<$<CONFIG:Release,RelWithDebInfo>:-O2>")
+endif()
 
 # Headers are included as "project/..."; the include root is src/ (this directory's parent).
 target_include_directories(deluge_project PUBLIC ${CMAKE_CURRENT_LIST_DIR}/..)
