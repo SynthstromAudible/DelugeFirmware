@@ -289,7 +289,9 @@ bool LanePublication::stage(ParamCollection& collection, LaneSource lanes, uint3
 		return false;
 	}
 	// Nothing is staged now, so the render cannot swap: the published snapshot stays as it is while this builds
-	LaneSnapshot* staged = buildSnapshot(lanes, collection.published());
+	// The bases are the collection's own: a repeat appends nodes, never a base
+	LaneSnapshot* staged =
+	    buildSnapshot(lanes, [&](BaseVisit visit) { collection.forEachBase(visit); }, collection.published());
 	if (staged == nullptr) {
 		return false;
 	}
@@ -350,16 +352,34 @@ bool LanePublication::matches(ParamCollection& collection) {
 		const PublishedLane* mine = (published != nullptr) ? published->find(key) : nullptr;
 		same = same && mine != nullptr && mine->equals(lane);
 	});
-	return published != nullptr && same && lanes == published->count;
+	if (published == nullptr || !same || lanes != published->count) {
+		return false;
+	}
+	uint32_t bases = 0;
+	collection.forEachBase([&](int32_t key, int32_t base) {
+		bases++;
+		same = same && published->base(key) == std::optional<int32_t>{base};
+	});
+	return same && bases == published->baseCount;
 }
 
-LaneSnapshot* buildSnapshot(LaneSource lanes, const LaneSnapshot* old) {
+LaneSnapshot* buildSnapshot(LaneSource lanes, BaseSource bases, const LaneSnapshot* old) {
 	uint32_t count = 0;
 	lanes([&](int32_t, const project::DocAutoParam&) { count++; });
-	LaneSnapshot* next = LaneSnapshot::make(count);
+	uint32_t baseCount = 0;
+	bases([&](int32_t, int32_t) { baseCount++; });
+	LaneSnapshot* next = LaneSnapshot::make(count, baseCount);
 	if (next == nullptr) {
 		return nullptr;
 	}
+	std::span<LaneSnapshot::Base> baseTable = next->basesToFill();
+	uint32_t basesFilled = 0;
+	bases([&](int32_t key, int32_t base) {
+		if (basesFilled < baseTable.size()) {
+			baseTable[basesFilled++] = {.key = key, .value = base};
+		}
+	});
+	std::ranges::sort(baseTable, {}, &LaneSnapshot::Base::key);
 	// Each lane the old snapshot holds unchanged is shared; the rest are copied
 	std::span<LaneSnapshot::Entry> entries = next->entriesToFill();
 	uint32_t filled = 0;
@@ -407,7 +427,8 @@ bool LanePublication::publish(ParamCollection& collection, ParamManagerForTimeli
 		return true;
 	}
 	const LaneSnapshot* old = collection.published();
-	LaneSnapshot* next = buildSnapshot([&](LaneVisit visit) { collection.forEachLane(visit); }, old);
+	LaneSnapshot* next = buildSnapshot([&](LaneVisit visit) { collection.forEachLane(visit); },
+	                                   [&](BaseVisit visit) { collection.forEachBase(visit); }, old);
 	if (next == nullptr) {
 		return false;
 	}

@@ -82,8 +82,9 @@ public:
 	deluge::project::DocAutoParam* docParamForId(int32_t paramId) override;
 	/// @copydoc ParamCollection::findDocParamForKey
 	deluge::project::DocAutoParam* findDocParamForKey(int32_t paramId) override;
-	/// @copydoc ParamCollection::forEachLane
-	void forEachLane(deluge::base::function_ref<void(int32_t, const deluge::project::DocAutoParam&)> visit) override;
+	/// @copydoc ParamCollection::forEachStoredLane
+	void
+	forEachStoredLane(deluge::base::function_ref<void(int32_t, const deluge::project::DocAutoParam&)> visit) override;
 	/// @copydoc ParamCollection::forEachAppendedKey
 	void forEachAppendedKey(ParamCollection& other, const ParamCollectionSummary& otherSummary,
 	                        deluge::base::function_ref<void(int32_t)> visit) override;

@@ -6058,8 +6058,9 @@ void stagedSnapshotTarget(Song* song) {
 		return;
 	}
 	const auto lanes = [&](modulation::LaneVisit visit) { collection.forEachLane(visit); };
+	const auto bases = [&](modulation::BaseVisit visit) { collection.forEachBase(visit); };
 
-	const modulation::LaneSnapshot* same = modulation::buildSnapshot(lanes, published);
+	const modulation::LaneSnapshot* same = modulation::buildSnapshot(lanes, bases, published);
 	bool holdsAll = same != nullptr && same->count == published->count && same->count > 0;
 	bool sharesAll = holdsAll;
 	collection.forEachLane([&](int32_t key, const deluge::project::DocAutoParam& model) {
@@ -6078,7 +6079,7 @@ void stagedSnapshotTarget(Song* song) {
 		deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
 		(void)deluge::project::setNodeAtPos(*lane->doc(), clip->loopLength() / 4, 1 << 27, false);
 	}
-	const modulation::LaneSnapshot* changed = modulation::buildSnapshot(lanes, published);
+	const modulation::LaneSnapshot* changed = modulation::buildSnapshot(lanes, bases, published);
 	const modulation::PublishedLane* copied = changed != nullptr ? changed->find(lane->paramId) : nullptr;
 	check(copied != nullptr && copied != published->find(lane->paramId) && copied->equals(*lane->doc()),
 	      "staged-snapshot: a changed lane is copied");
@@ -6090,6 +6091,99 @@ void stagedSnapshotTarget(Song* song) {
 	modulation::markLanesChanged(collection);
 	modulation::publishDirtyLanes(true);
 	check(modulation::checkPublished(*song) == 0, "staged-snapshot: the change publishes as before");
+}
+
+// Every published snapshot holds every lane's base under the key its lanes use, nodes or not: a base edited with the
+// clock stopped on a lane without nodes is in the next snapshot, and a snapshot that cannot be built leaves the
+// published one in place until the next publish.
+void basePublishedTarget(Song* song) {
+	namespace modulation = deluge::modulation;
+	std::fprintf(io.out, "# target base-published\n");
+	modulation::publishDirtyLanes(true);
+	const auto basesOf = [](ParamCollection& collection) {
+		std::vector<modulation::LaneSnapshot::Base> bases;
+		collection.forEachBase([&](int32_t key, int32_t value) { bases.push_back({.key = key, .value = value}); });
+		std::ranges::sort(bases, {}, &modulation::LaneSnapshot::Base::key);
+		return bases;
+	};
+	const auto holds = [&](ParamCollection& collection) {
+		const modulation::LaneSnapshot* published = collection.published();
+		const std::vector<modulation::LaneSnapshot::Base> model = basesOf(collection);
+		return published != nullptr && std::ranges::equal(published->bases(), model, [](const auto& a, const auto& b) {
+			       return a.key == b.key && a.value == b.value;
+		       });
+	};
+	int32_t collections = 0;
+	int32_t differing = 0;
+	for (Clip* clip : AllClips::everywhere(song)) {
+		for (ParamCollectionSummary& summary : clip->paramManager.summaries) {
+			if (summary.paramCollection == nullptr) {
+				break;
+			}
+			if (summary.paramCollection->published() == nullptr) {
+				continue;
+			}
+			collections++;
+			differing += holds(*summary.paramCollection) ? 0 : 1;
+		}
+	}
+	check(collections > 0, "base-published: the song publishes collections");
+	check(differing == 0, "base-published: each snapshot holds every lane's base");
+
+	InstrumentClip* clip = nullptr;
+	for (Clip* candidate : song->live.clips.session_clips) {
+		if (candidate->type == ClipType::INSTRUMENT && candidate->output != nullptr
+		    && candidate->output->type == OutputType::SYNTH) {
+			clip = static_cast<InstrumentClip*>(candidate);
+			break;
+		}
+	}
+	if (clip == nullptr) {
+		std::fprintf(io.out, "# no-synth-clip-for-base-published\n");
+		return;
+	}
+	alignas(ModelStackWithAutoParam) char m[MODEL_STACK_MAX_SIZE];
+	ModelStackWithAutoParam* lane =
+	    setupModelStackWithThreeMainThingsIncludingNoteRow(m, song, clip, 0, nullptr,
+	                                                       deluge::model::owner_of(*clip->output), &clip->paramManager)
+	        ->getUnpatchedAutoParamFromId(params::UNPATCHED_PORTAMENTO);
+	if (lane == nullptr || lane->autoParam == nullptr || lane->autoParam->isAutomated(*lane->doc())) {
+		std::fprintf(io.out, "# no-plain-portamento-for-base-published\n");
+		return;
+	}
+	ParamCollection& collection = *lane->paramCollection;
+	const std::optional<deluge::project::ParamAddress> address = deluge::edits::addressFor(*lane);
+	check(address.has_value(), "base-published: portamento has an address");
+	if (!address) {
+		return;
+	}
+	deluge::edits::Context ctx{*song, song->project};
+	const int32_t edited = lane->doc()->current_value + 23456789;
+	deluge::edits::SetParamValue write{*address, edited, 0, 0, deluge::edits::SetParamValue::Resolve::EXACT};
+	apply_checked(ctx, write);
+	modulation::publishDirtyLanes(true);
+	const modulation::LaneSnapshot* published = collection.published();
+	check(published != nullptr && published->base(params::UNPATCHED_PORTAMENTO) == std::optional<int32_t>{edited},
+	      "base-published: a plain base edited while stopped is published");
+	check(modulation::checkPublished(*song) == 0, "base-published: every snapshot equals the model after the edit");
+
+	// Out of memory: the snapshot cannot be made, the published one stays, and the next publish takes the edit
+	const uint32_t failuresBefore = modulation::publishFailures;
+	const size_t snapshotSize = sizeof(modulation::LaneSnapshot)
+	                            + (published->count * sizeof(modulation::LaneSnapshot::Entry))
+	                            + (basesOf(collection).size() * sizeof(modulation::LaneSnapshot::Base));
+	deluge::memory::failNextAllocationOfSize(snapshotSize);
+	const int32_t again = edited + 1;
+	deluge::edits::SetParamValue retry{*address, again, 0, 0, deluge::edits::SetParamValue::Resolve::EXACT};
+	apply_checked(ctx, retry); // the operation's end publishes, and that build fails
+	check(collection.published() == published, "base-published: a failed build keeps the published snapshot");
+	check(modulation::publishFailures == failuresBefore + 1, "base-published: the failure is counted");
+	check(!deluge::memory::allocationFailurePending(), "base-published: the build tried the snapshot's allocation");
+	modulation::publishDirtyLanes(true);
+	check(collection.published() != nullptr
+	          && collection.published()->base(params::UNPATCHED_PORTAMENTO) == std::optional<int32_t>{again},
+	      "base-published: the next publish takes the edit");
+	check(modulation::checkPublished(*song) == 0, "base-published: nothing stale after the retry");
 }
 
 // The MPE value a played note sends, written through its Edit with the clock stopped: the lane takes it, and one undo
@@ -7064,6 +7158,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	recordExpressionTarget(song);
 	workingCopiesTarget(song);
 	stagedSnapshotTarget(song);
+	basePublishedTarget(song);
 	newShapesTarget(song);
 	instrumentRoundTripTarget(song);
 	midiParkTarget(song);

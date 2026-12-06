@@ -148,9 +148,17 @@ public:
 	virtual void notifyPingpongOccurred(ModelStackWithParamCollection* modelStack);
 	virtual deluge::modulation::params::Kind getParamKind() = 0;
 
-	/// @brief [interaction] Call @p visit with each of this collection's lanes that has nodes, by its paramId (the key
+	/// @brief [interaction] Call @p visit with each of this collection's lanes, nodes or not, by its paramId (the key
 	///        its published snapshot is searched by), in any order.
-	virtual void forEachLane(deluge::base::function_ref<void(int32_t, const deluge::project::DocAutoParam&)> visit) {}
+	virtual void
+	forEachStoredLane(deluge::base::function_ref<void(int32_t, const deluge::project::DocAutoParam&)> visit) {}
+	/// @brief [interaction] Call @p visit with each of this collection's lanes that has nodes, by its paramId, in any
+	///        order.
+	void forEachLane(deluge::base::function_ref<void(int32_t, const deluge::project::DocAutoParam&)> visit);
+	/// @brief [interaction] Call @p visit with every lane's key and base, nodes or not: a set's params by param id, a
+	///        cable set's cables by the paramId of their source and destination (which no reordering changes), a CC
+	///        collection's CCs by CC number.
+	void forEachBase(deluge::base::function_ref<void(int32_t key, int32_t base)> visit);
 
 	/// @brief [render] or [interaction] Call @p visit with the key of each lane of this collection that a repeat of
 	///        @p other, a collection of the same kind, appends to: each lane @p other has to repeat. Reads no lane.

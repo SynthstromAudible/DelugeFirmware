@@ -1215,11 +1215,12 @@ void PatchCableSet::forEachAppendedKey(ParamCollection& other, const ParamCollec
 	}
 }
 
-void PatchCableSet::forEachLane(deluge::base::function_ref<void(int32_t, const deluge::project::DocAutoParam&)> visit) {
+void PatchCableSet::forEachStoredLane(
+    deluge::base::function_ref<void(int32_t, const deluge::project::DocAutoParam&)> visit) {
 	for (int32_t c = 0; c < numPatchCables; c++) {
 		const int32_t paramId = getParamId(patchCables[c].destination, patchCables[c].from);
 		const deluge::project::DocAutoParam* lane = findDocParamForKey(paramId);
-		if (lane != nullptr && !lane->nodes.empty()) {
+		if (lane != nullptr) {
 			visit(paramId, *lane);
 		}
 	}

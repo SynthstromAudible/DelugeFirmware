@@ -421,12 +421,12 @@ void MIDIParamCollection::forEachAppendedKey(ParamCollection& other, const Param
 	}
 }
 
-void MIDIParamCollection::forEachLane(
+void MIDIParamCollection::forEachStoredLane(
     deluge::base::function_ref<void(int32_t, const deluge::project::DocAutoParam&)> visit) {
 	for (int32_t i = 0; i < std::ssize(params); i++) {
 		const int32_t cc = params[i].cc;
 		const deluge::project::DocAutoParam* lane = findDocParamForKey(cc);
-		if (lane != nullptr && !lane->nodes.empty()) {
+		if (lane != nullptr) {
 			visit(cc, *lane);
 		}
 	}

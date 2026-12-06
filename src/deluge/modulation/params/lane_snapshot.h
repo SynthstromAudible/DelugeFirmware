@@ -21,6 +21,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <optional>
 #include <span>
 
 namespace deluge::modulation {
@@ -49,14 +50,21 @@ struct PublishedLane {
 };
 
 /// @brief A collection's lanes as the render plays them, immutable once published: each lane that has nodes, by its
-///        paramId, which no re-patch or MIDI learn changes. One allocation in SDRAM, the entries after the header.
+///        paramId, which no re-patch or MIDI learn changes, and every lane's base by the same key. One allocation in
+///        SDRAM: the header, the entries, then the bases.
 struct alignas(alignof(void*)) LaneSnapshot {
 	struct Entry {
 		int32_t key; ///< the lane's paramId
 		const PublishedLane* lane;
 	};
 
-	uint32_t count; ///< entries, ascending by key; only lanes with nodes
+	/// One lane's base, nodes or not.
+	struct Base {
+		int32_t key; ///< the lane's paramId
+		int32_t value;
+	};
+	uint32_t count;     ///< entries, ascending by key; only lanes with nodes
+	uint32_t baseCount; ///< bases, ascending by key; every lane
 
 	/// @brief The lane published under @p key.
 	/// @return It, or nullptr when that lane has no nodes.
@@ -64,11 +72,19 @@ struct alignas(alignof(void*)) LaneSnapshot {
 	/// @brief Every entry, ascending by key.
 	[[nodiscard]] std::span<const Entry> entries() const;
 
-	/// @brief [interaction] Room for @p count entries, for a builder to fill before it is published.
+	/// @brief Every lane's base, ascending by key.
+	[[nodiscard]] std::span<const Base> bases() const;
+	/// @brief The base published under @p key.
+	/// @return It, or nullopt when the collection has no such lane.
+	[[nodiscard]] std::optional<int32_t> base(int32_t key) const;
+	/// @brief [interaction] Room for @p count entries and @p baseCount bases, for a builder to fill before it is
+	///        published.
 	/// @return It, or nullptr when out of memory.
-	static LaneSnapshot* make(uint32_t count);
+	static LaneSnapshot* make(uint32_t count, uint32_t baseCount);
 	/// @brief The entries of a snapshot being built.
 	[[nodiscard]] std::span<Entry> entriesToFill();
+	/// @brief The bases of a snapshot being built.
+	[[nodiscard]] std::span<Base> basesToFill();
 	/// @brief Free a snapshot made by make() (not its lanes); the destroy function AudioEngine::retireMemory() takes.
 	static void destroy(void* snapshot);
 };

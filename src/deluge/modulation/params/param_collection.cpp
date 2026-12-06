@@ -71,6 +71,19 @@ deluge::project::LaneView ParamCollection::playedLane(int32_t paramId) {
 	return (lane != nullptr) ? deluge::project::LaneView::of(*lane) : deluge::project::LaneView{};
 }
 
+void ParamCollection::forEachLane(
+    deluge::base::function_ref<void(int32_t, const deluge::project::DocAutoParam&)> visit) {
+	forEachStoredLane([&](int32_t key, const deluge::project::DocAutoParam& lane) {
+		if (!lane.nodes.empty()) {
+			visit(key, lane);
+		}
+	});
+}
+
+void ParamCollection::forEachBase(deluge::base::function_ref<void(int32_t key, int32_t base)> visit) {
+	forEachStoredLane([&](int32_t key, const deluge::project::DocAutoParam& lane) { visit(key, lane.current_value); });
+}
+
 void ParamCollection::forEachLaneAppended(
     ParamCollection& other, const ParamCollectionSummary& otherSummary, int32_t oldLength,
     int32_t reverseThisRepeatWithLength, bool pingpongingGenerally,
