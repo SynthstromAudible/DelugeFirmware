@@ -48,7 +48,10 @@ using dsp::f32;
 
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 
-static_assert(steppable_stage<ShaperStage> && !has_finished<ShaperStage> && !has_release<ShaperStage>);
+// Block-only: a pool renders it a whole block before the fused tail, so the tail is compiled for the filter/amp's
+// paths alone, not for every kind times every path.
+static_assert(pool_stage<ShaperStage> && !steppable_stage<ShaperStage>);
+static_assert(!has_finished<ShaperStage> && !has_release<ShaperStage>);
 
 namespace {
 

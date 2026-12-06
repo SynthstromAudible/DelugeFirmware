@@ -49,7 +49,7 @@ enum class ShaperKind : uint8_t {
 	CRUSH,     ///< fp::BitCrush: a quantiser to a whole number of levels.
 	DRIVE,     ///< fp::ClipDrive: the layered drum's hard-clipped drive.
 };
-/// The kinds a stage's step is made for.
+/// The kinds a stage's block loop is made for.
 using ShaperKinds = dsp::ModeList<ShaperKind::NONE, ShaperKind::FOLD, ShaperKind::FOLD_2, ShaperKind::PARABOLIC,
                                   ShaperKind::TABLE, ShaperKind::CRUSH, ShaperKind::DRIVE>;
 
@@ -93,16 +93,6 @@ struct ShaperStage {
 		static constexpr auto fields =
 		    std::tuple{&StateT::folder, &StateT::table, &StateT::crush, &StateT::drive, &StateT::wet};
 	};
-	/// @brief The block's ramp steps: the kind's kernel's and the wet's.
-	template <class V>
-	struct StepT {
-		Folder::BlockT<V> folder{}; ///< Its ramps' steps.
-		Table::BlockT<V> table{};   ///< Its ramp's step.
-		Crush::BlockT<V> crush{};   ///< Its ramp's step.
-		Drive::BlockT<V> drive{};   ///< Its ramp's step.
-		V wet{};                    ///< The wet's step.
-	};
-
 	/// @brief One part's block for @p amount.
 	[[nodiscard]] static BlockT<dsp::f32> block(dsp::f32 amount) { return {.amount = amount}; }
 	/// @brief A bank's block for @p amount, a lane per part.
@@ -116,6 +106,33 @@ struct ShaperStage {
 	}
 	/// @brief A part starts with every ramp at 0.
 	[[nodiscard]] static StateT<dsp::f32> start(const Shared& /*shared*/, const NoteOn& /*on*/) { return {}; }
+
+	/// @brief @p io shaped in place, a whole block: the stage has no per-sample form, so a pool renders it before its
+	/// fused tail and compiles that tail for the stages after it alone. NONE leaves @p io as it is.
+	template <class V>
+	static void render_block(const Shared& shared, const CoefficientsT<V>& coefficients, const BlockT<V>& block,
+	                         StateT<V>& state, std::span<V> io) {
+		if (shared.kind == ShaperKind::NONE) {
+			return;
+		}
+		const StepT<V> prepared = begin(shared, coefficients, block, state, io.size());
+		with_stepper(shared, [&]<class St>(const St& /*stepper*/) {
+			for (V& y : io) {
+				y = St::template step<V>(coefficients, block, prepared, state, y);
+			}
+		});
+	}
+
+private:
+	/// @brief The block's ramp steps: the kind's kernel's and the wet's.
+	template <class V>
+	struct StepT {
+		Folder::BlockT<V> folder{}; ///< Its ramps' steps.
+		Table::BlockT<V> table{};   ///< Its ramp's step.
+		Crush::BlockT<V> crush{};   ///< Its ramp's step.
+		Drive::BlockT<V> drive{};   ///< Its ramp's step.
+		V wet{};                    ///< The wet's step.
+	};
 
 	/// @brief The kind's kernel's ramp steps and the wet's, to this block's amount over @p n samples.
 	template <class V>
@@ -147,17 +164,6 @@ struct ShaperStage {
 		}
 		return step;
 	}
-	/// @brief No runs: the whole block.
-	template <class V>
-	[[nodiscard]] static std::size_t run_length(const Shared& /*shared*/, const CoefficientsT<V>& /*coefficients*/,
-	                                            const StateT<V>& /*state*/, std::size_t n) {
-		return n;
-	}
-	/// @brief Nothing to enter: one run.
-	template <class V>
-	static void prepare_run(const Shared& /*shared*/, const CoefficientsT<V>& /*coefficients*/, StateT<V>& /*state*/,
-	                        std::size_t /*m*/) {}
-
 	/// @brief One sample through kind @p K, blended by the wet.
 	template <ShaperKind K>
 	struct Stepper {
@@ -211,19 +217,6 @@ struct ShaperStage {
 		    // NOLINTNEXTLINE(readability-redundant-lambda-parameter-list): the attribute needs the list
 		    [&]<ShaperKind K>() __attribute__((always_inline)) { f(Stepper<K>{}); });
 	}
-	/// @brief @p io shaped in place.
-	template <class V>
-	static void render_block(const Shared& shared, const CoefficientsT<V>& coefficients, const BlockT<V>& block,
-	                         StateT<V>& state, std::span<V> io) {
-		const StepT<V> prepared = begin(shared, coefficients, block, state, io.size());
-		with_stepper(shared, [&]<class St>(const St& /*stepper*/) {
-			for (V& y : io) {
-				y = St::template step<V>(coefficients, block, prepared, state, y);
-			}
-		});
-	}
-
-private:
 	/// @brief BitCrush's levels for amount @p a in [0, 1]: 2^24 − 1 at 0, 6 at 1, log-linear between.
 	template <class V>
 	[[nodiscard]] static V crush_levels(V a) {
@@ -239,6 +232,6 @@ private:
 	}
 };
 
-static_assert(steppable_stage<ShaperStage>);
+static_assert(pool_stage<ShaperStage> && !steppable_stage<ShaperStage>);
 
 } // namespace deluge::synth::fp
