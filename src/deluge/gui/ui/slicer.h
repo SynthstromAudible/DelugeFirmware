@@ -20,6 +20,8 @@
 #include "gui/ui/ui.h"
 #include "hid/button.h"
 
+class Sample;
+
 #define SLICER_MODE_REGION 0
 #define SLICER_MODE_MANUAL 1
 #define MAX_MANUAL_SLICES 64
@@ -59,14 +61,17 @@ public:
 
 	int16_t numClips;
 
+	/// Makes the slices and leaves the browser. In region mode, loopRegionOnly cuts just the file's loop region, if it
+	/// has one, rather than the whole file. False if it failed, with the slicer still open.
+	bool doSlice(bool loopRegionOnly);
+
 	// ui
 	UIType getUIType() override { return UIType::SLICER; }
 
 private:
 	// 7SEG Only
 	void redraw();
-
-	void doSlice();
+	static bool hasLoopRegion(Sample* sample);
 };
 
 extern Slicer slicer;
