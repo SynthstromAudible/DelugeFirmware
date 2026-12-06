@@ -263,6 +263,32 @@ void pack_specs(auto& self) {
 			expect(both.get(i)).to_equal((i % 2 == 1) && ((i / 2) % 2 == 1));
 		}
 	});
+	it("moves lanes up and down with zeros in, and broadcasts a lane", _ {
+		Pack<f32, N> a{};
+		for (std::size_t l = 0; l < N; ++l) {
+			a.set(l, static_cast<f32>(l + 1));
+		}
+		const auto up = shift_up<1>(a);
+		const auto down = shift_down<1>(a);
+		const auto last = broadcast<N - 1>(a);
+		for (std::size_t l = 0; l < N; ++l) {
+			expect(up.get(l)).to_equal(l == 0 ? 0.f : static_cast<f32>(l));
+			expect(down.get(l)).to_equal(l == N - 1 ? 0.f : static_cast<f32>(l + 2));
+			expect(last.get(l)).to_equal(static_cast<f32>(N));
+			expect(shift_up<0>(a).get(l)).to_equal(a.get(l));
+			expect(shift_down<0>(a).get(l)).to_equal(a.get(l));
+		}
+		if constexpr (N == 4) {
+			const auto up3 = shift_up<3>(a);
+			const auto down2 = shift_down<2>(a);
+			const auto first = broadcast<0>(a);
+			expect(std::array{up3.get(0), up3.get(1), up3.get(2), up3.get(3)}).to_equal(std::array{0.f, 0.f, 0.f, 1.f});
+			expect(std::array{down2.get(0), down2.get(1), down2.get(2), down2.get(3)})
+			    .to_equal(std::array{3.f, 4.f, 0.f, 0.f});
+			expect(first.get(3)).to_equal(1.f);
+		}
+	});
+
 	it("transposes and transposes back", _ {
 		std::array<Pack<f32, N>, N> m{};
 		for (std::size_t r = 0; r < N; ++r) {
