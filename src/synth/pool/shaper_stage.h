@@ -54,7 +54,8 @@ using ShaperKinds = dsp::ModeList<ShaperKind::NONE, ShaperKind::FOLD, ShaperKind
                                   ShaperKind::TABLE, ShaperKind::CRUSH, ShaperKind::DRIVE>;
 
 /// @brief One shaping kernel, its kind per sound and its amount per block, blended into the dry signal by the amount:
-/// `x + wet·(shaped − x)`, so amount 0 is the input exactly and amount 1 the kernel at full depth, fully wet.
+/// `x + wet·(shaped − x)`, so amount 0 is the input exactly (from note-on and after a sweep back to 0; a −0.0 sample
+/// comes out as +0.0) and amount 1 the kernel at full depth, fully wet.
 /// @details The amount (clamped to [0, 1], NaN taking 0) sets both: wet rises to 1 by amount 0.25, and the depth runs
 /// over the kernel's range, Folder's gain (FOLD, FOLD_2) or amount (PARABOLIC) to 0.5, TableShaper's shape and
 /// ClipDrive's drive to 1, BitCrush's levels from 2^24 − 1 down to 6 on a log scale. Each kernel ramps its own

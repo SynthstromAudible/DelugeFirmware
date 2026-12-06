@@ -269,7 +269,17 @@ describe warp_row("the warp engine row", ${
 		WarpRow::prepare();
 		const auto values = defaults();
 		const RowContext rc{.sample_rate = 44100.f, .max_block = kToneBlock};
-		for (const bool released : {false, true}) {
+		// A held part switched to FOLLOW re-attacks; a released one switched to STRIKE is struck again; a released one
+		// switched to FOLLOW restarts its release from 0, cut over the crossfade, and ends.
+		struct Switch {
+			bool released;
+			sfp::FilterAmpPath to;
+		};
+		for (const Switch sw : {Switch{.released = false, .to = sfp::FilterAmpPath::LPG_FOLLOW},
+		                        Switch{.released = true, .to = sfp::FilterAmpPath::LPG_STRIKE},
+		                        Switch{.released = true, .to = sfp::FilterAmpPath::LPG_FOLLOW}}) {
+			const bool released = sw.released;
+			const bool to_follow = released && sw.to == sfp::FilterAmpPath::LPG_FOLLOW;
 			sfp::WarpSound s = sound();
 			sfp::OwnedPool<WarpRow::Chain, 8, kToneBlock> pool{WarpRow::costs_for(s)};
 			WarpRow::Shared shared = WarpRow::shared_for(s, values, rc);
@@ -285,7 +295,7 @@ describe warp_row("the warp engine row", ${
 					pool.release(voice);
 				}
 				if (b == 5) {
-					s.tone.filter_amp = released ? sfp::FilterAmpPath::LPG_STRIKE : sfp::FilterAmpPath::LPG_FOLLOW;
+					s.tone.filter_amp = sw.to;
 					shared = WarpRow::shared_for(s, values, rc);
 					pool.set_shared(shared);
 				}
@@ -308,7 +318,9 @@ describe warp_row("the warp engine row", ${
 				}
 			}
 			expect(finite).to_equal(true);
-			to_be_at_least(expect(after), 1e-3f);
+			if (!to_follow) {
+				to_be_at_least(expect(after), 1e-3f);
+			}
 			if (released) {
 				expect(pool.live_parts()).to_equal(std::size_t{0});
 			}
@@ -337,6 +349,10 @@ describe warp_row("the warp engine row", ${
 	});
 
 	it("books its tone chain's measured cost: the chain's own for the default, more for every choice", _ {
+		const sfp::CostTable sum = sfp::CostTable{.mono = 1.f, .poly2 = 2.f, .poly4 = 3.f} + sfp::CostTable{.mono = 4.f, .poly2 = 5.f, .poly4 = 6.f};
+		expect(sum.mono).to_equal(5.f);
+		expect(sum.poly2).to_equal(7.f);
+		expect(sum.poly4).to_equal(9.f);
 		const sfp::CostTable chain = sfp::tone_costs(sfp::ToneSound{});
 		expect(chain.mono).to_equal(sfp::kToneChainCosts.mono);
 		expect(chain.poly4).to_equal(sfp::kToneChainCosts.poly4);

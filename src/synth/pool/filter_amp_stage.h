@@ -78,7 +78,8 @@ struct VactrolRates {
 /// level; its release does nothing. The vactrol's rates, the gate's colour and the strike's attack come per block.
 /// **A Shared change restarts the stage** (the pool rebuilds a stage whose Shared changed): a held part re-attacks, a
 /// released one restarts its release, a struck one is struck again. Unlike today's AmpStage, whose empty Shared no
-/// edit changes.
+/// edit changes. A released part switched to SVF_AMP or LPG_FOLLOW restarts its release from 0: it is cut over the
+/// crossfade block.
 /// **Finished** from the state alone, whatever the path: the envelope at rest and the vactrol closed (its level under
 /// kSilent, not rising, no strike pending). On SVF_AMP the vactrol never leaves rest, so that is AmpStage's test.
 struct FilterAmpStage {
@@ -87,8 +88,10 @@ struct FilterAmpStage {
 	using Vactrol = dsp::fp::Vactrol;
 	using Lpg = dsp::fp::LowPassGate;
 
-	/// The vactrol level under which the gate's output is below 1e-5 of full scale: a part closed there has ended.
-	static constexpr dsp::f32 kSilent = 1e-5F;
+	/// The vactrol level under which a part has ended: −80 dB, where the gate passes at most 1e-4 of its input (the
+	/// vactrol's long MI tail falls about one e-fold in 3 s at decay 1, so a lower floor would hold voices for
+	/// seconds).
+	static constexpr dsp::f32 kSilent = 1e-4F;
 
 	/// @brief The sound's path and the SVF's response.
 	struct Shared {
@@ -151,12 +154,11 @@ struct FilterAmpStage {
 		}
 		return state;
 	}
-	/// @brief Gated off as AmpStage is, at once for @p at 0, else on sample @p at of the next block; STRIKE ignores it.
-	static void release(const Shared& shared, const CoefficientsT<dsp::f32>& coefficients, StateT<dsp::f32>& state,
+	/// @brief Gated off as AmpStage is, at once for @p at 0, else on sample @p at of the next block, on every path:
+	/// STRIKE does not read its envelope, but a part gated on under another path and switched without a restart must
+	/// still come to rest, or it would never finish.
+	static void release(const Shared& /*shared*/, const CoefficientsT<dsp::f32>& coefficients, StateT<dsp::f32>& state,
 	                    uint32_t at) {
-		if (shared.path == FilterAmpPath::LPG_STRIKE) {
-			return;
-		}
 		if (at == 0) {
 			Envelope::gate_off(coefficients, state.envelope);
 		}
@@ -184,12 +186,12 @@ struct FilterAmpStage {
 		const Vactrol::Mode mode =
 		    shared.path == FilterAmpPath::LPG_STRIKE ? Vactrol::Mode::PING : Vactrol::Mode::LEVEL;
 		for (std::size_t l = 0; l < dsp::fp::kLanesOf<V>; ++l) {
-			put_lane(step.vactrol, l,
-			         Vactrol::coefficients({.attack = dsp::fp::lane_of(block.attack, l),
-			                                .short_decay = dsp::fp::lane_of(block.short_decay, l),
-			                                .decay_tail = dsp::fp::lane_of(block.decay_tail, l),
-			                                .mode = mode}));
-			put_lane(step.lpg, l, Lpg::coefficients({.colour = dsp::fp::lane_of(block.colour, l)}));
+			dsp::place_lane(step.vactrol, l,
+			                Vactrol::coefficients({.attack = dsp::fp::lane_of(block.attack, l),
+			                                       .short_decay = dsp::fp::lane_of(block.short_decay, l),
+			                                       .decay_tail = dsp::fp::lane_of(block.decay_tail, l),
+			                                       .mode = mode}));
+			dsp::place_lane(step.lpg, l, Lpg::coefficients({.colour = dsp::fp::lane_of(block.colour, l)}));
 		}
 		step.vactrol.mode = mode;
 		step.lpg_ramp = Lpg::prepare(step.lpg, state.lpg, n);
@@ -270,18 +272,6 @@ struct FilterAmpStage {
 				dsp::detail::copy_stepped(state, looped);
 			}
 		});
-	}
-
-private:
-	/// @brief Writes @p scalar into lane @p lane of @p packed: the whole of it for one part.
-	template <class P, class S>
-	static void put_lane(P& packed, std::size_t lane, const S& scalar) {
-		if constexpr (std::same_as<P, S>) {
-			packed = scalar;
-		}
-		else {
-			dsp::set_lane(packed, lane, scalar);
-		}
 	}
 };
 

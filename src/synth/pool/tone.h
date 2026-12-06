@@ -69,9 +69,7 @@ inline constexpr std::array<CostTable, 3> kToneFilterAmpCosts{{
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 	const CostTable& s = kToneShaperCosts[static_cast<std::size_t>(tone.shaper)];
 	const CostTable& f = kToneFilterAmpCosts[static_cast<std::size_t>(tone.filter_amp)];
-	return {.mono = (kToneChainCosts.mono + s.mono) + f.mono,
-	        .poly2 = (kToneChainCosts.poly2 + s.poly2) + f.poly2,
-	        .poly4 = (kToneChainCosts.poly4 + s.poly4) + f.poly4};
+	return (kToneChainCosts + s) + f;
 }
 
 /// @brief The values a row's tone blocks come from, over V (a lane per part).

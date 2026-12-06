@@ -30,6 +30,7 @@
 #include "synth/pool/shaper_stage.h"
 
 #include <array>
+#include <bit>
 #include <cmath>
 #include <cppspec.hpp>
 #include <cstddef>
@@ -112,6 +113,23 @@ describe shaper_stage_spec_body("ShaperStage", ${
 	it("is the input, bit for bit, at amount 0 in every kind", _ {
 		for (const ShaperKind kind : kKinds) {
 			expect(through_stage(kind, 0.f, in)).to_equal(in);
+		}
+	});
+
+	it("is the input again, bit for bit, once its amount is swept back to 0", _ {
+		for (const ShaperKind kind : kKinds) {
+			ShaperStage::StateT<f32> state{};
+			const ShaperStage::Shared shared{.kind = kind};
+			std::vector<f32> io = in;
+			ShaperStage::render_block(shared, {}, ShaperStage::block(0.6f), state, std::span{io}.first(kBlock));
+			std::vector<f32> back = in;
+			ShaperStage::render_block(shared, {}, ShaperStage::block(0.f), state, std::span{back}.first(kBlock));
+			std::vector<f32> after(in.begin() + kBlock, in.end());
+			const std::vector<f32> want = after;
+			ShaperStage::render_block(shared, {}, ShaperStage::block(0.f), state, std::span{after});
+			for (std::size_t i = 0; i < want.size(); ++i) {
+				expect(std::bit_cast<uint32_t>(after[i])).to_equal(std::bit_cast<uint32_t>(want[i]));
+			}
 		}
 	});
 

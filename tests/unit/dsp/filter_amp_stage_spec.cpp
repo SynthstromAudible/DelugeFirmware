@@ -250,7 +250,7 @@ describe filter_amp_stage_spec_body("FilterAmpStage", ${
 		}
 		to_be_at_most(expect(first), finished.size() - 1);
 		for (std::size_t i = first * kBlock; i < (first + 1) * kBlock; ++i) {
-			to_be_at_most(expect(std::fabs(out[i])), 1e-5f);
+			to_be_at_most(expect(std::fabs(out[i])), 1e-4f);
 		}
 	});
 
@@ -258,6 +258,29 @@ describe filter_amp_stage_spec_body("FilterAmpStage", ${
 		FA::StateT<f32> state{};
 		expect(FA::finished(state)).to_equal(true);
 		state.vactrol.level = 0.5f;
+		expect(FA::finished(state)).to_equal(false);
+	});
+
+	it("releases its envelope on every path, so a part gated before a switch to STRIKE still ends", _ {
+		const NoteOn on{.note = 60.f};
+		auto state = FA::start({.path = FilterAmpPath::LPG_FOLLOW}, settings(), on);
+		const FA::Shared strike{.path = FilterAmpPath::LPG_STRIKE};
+		const auto c = FA::coefficients(strike, settings(), on);
+		FA::release(strike, c, state, 0);
+		std::vector<f32> io(kBlock, 0.f);
+		bool ended = false;
+		for (std::size_t b = 0; b < 4000 && !ended; ++b) {
+			FA::render_block(strike, c, block(), state, std::span{io});
+			ended = FA::finished(state);
+		}
+		expect(ended).to_equal(true);
+	});
+
+	it("ends a part once its vactrol is under -80 dB", _ {
+		FA::StateT<f32> state{};
+		state.vactrol.level = 5e-5f;
+		expect(FA::finished(state)).to_equal(true);
+		state.vactrol.level = 2e-4f;
 		expect(FA::finished(state)).to_equal(false);
 	});
 

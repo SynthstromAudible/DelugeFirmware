@@ -52,6 +52,7 @@ template <class E, std::size_t N>
 	return std::nullopt;
 }
 
+/// The word @p words gives the enum value @p value, as a state's scalar.
 template <class E, std::size_t N>
 [[nodiscard]] serialization::Value word(const std::array<std::string_view, N>& words, E value) {
 	return serialization::Value::makeScalar(std::string{words[static_cast<std::size_t>(value)]});

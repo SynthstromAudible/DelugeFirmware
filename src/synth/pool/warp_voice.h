@@ -442,10 +442,6 @@ inline constexpr CostTable kWarpSuperWavetableVoiceCosts{.mono = 1605.46f, .poly
 inline constexpr CostTable kWarpSuperWarpedWavetableVoiceCosts{.mono = 6051.46f, .poly2 = 8400.82f, .poly4 = 12236.84f};
 
 namespace detail {
-/// Each lane count's @p a + @p b.
-[[nodiscard]] constexpr CostTable sum_of(const CostTable& a, const CostTable& b) {
-	return {.mono = a.mono + b.mono, .poly2 = a.poly2 + b.poly2, .poly4 = a.poly4 + b.poly4};
-}
 /// The table an oscillator on a wavetable shape books: SUPER's (at the sound's rate: @p warped is a 2× sound) if it
 /// has SUPER, else its shape's.
 [[nodiscard]] constexpr const CostTable& wavetable_cost(const WarpOscSound& osc, bool warped) {
@@ -484,7 +480,7 @@ namespace detail {
 	}
 	for (const WarpOscSound& osc : sound.osc) {
 		if (osc.shape == warp::Shape::WAVETABLE || osc.shape == warp::Shape::WAVETABLE_2D) {
-			cost = detail::sum_of(cost, detail::wavetable_cost(osc, warped));
+			cost = cost + detail::wavetable_cost(osc, warped);
 			any = true;
 		}
 	}

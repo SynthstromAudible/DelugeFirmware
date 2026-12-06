@@ -586,21 +586,6 @@ private:
 		}
 		return {first, n};
 	}
-
-	/// Writes scalar @p scalar into lane @p lane of @p packed (a plain copy for a Mono bank).
-	template <class S, class P>
-	static void put(P& packed, std::size_t lane, const S& scalar) {
-		if constexpr (std::same_as<P, S>) {
-			assert(lane == 0);
-			packed = scalar;
-		}
-		else if constexpr (std::same_as<S, dsp::f32>) {
-			packed.set(lane, scalar);
-		}
-		else {
-			dsp::set_lane(packed, lane, scalar);
-		}
-	}
 	/// Lane @p lane of @p packed as a scalar (a plain copy for a Mono bank).
 	template <class S, class P>
 	[[nodiscard]] static S take(const P& packed, std::size_t lane) {
@@ -619,18 +604,18 @@ private:
 	template <class B>
 	static void write_lane(B& bank, std::size_t lane, const Lane& from) {
 		[&]<std::size_t... I>(std::index_sequence<I...>) {
-			(put(std::get<I>(bank.coefficients), lane, std::get<I>(from.coefficients)), ...);
-			(put(std::get<I>(bank.block), lane, std::get<I>(from.block)), ...);
-			(put(std::get<I>(bank.state), lane, std::get<I>(from.state)), ...);
+			(dsp::place_lane(std::get<I>(bank.coefficients), lane, std::get<I>(from.coefficients)), ...);
+			(dsp::place_lane(std::get<I>(bank.block), lane, std::get<I>(from.block)), ...);
+			(dsp::place_lane(std::get<I>(bank.state), lane, std::get<I>(from.state)), ...);
 		}(std::index_sequence_for<Stages...>{});
-		put(bank.ramp_from, lane, from.ramp.from);
-		put(bank.ramp_step, lane, from.ramp.step);
-		put(bank.ramp_start, lane, from.ramp.start);
+		dsp::place_lane(bank.ramp_from, lane, from.ramp.from);
+		dsp::place_lane(bank.ramp_step, lane, from.ramp.step);
+		dsp::place_lane(bank.ramp_start, lane, from.ramp.start);
 		bank.ramping = bank.ramping || from.ramp.step != 0.f;
-		put(bank.gain_left, lane, from.gain_left);
-		put(bank.gain_right, lane, from.gain_right);
-		put(bank.gain_known, lane, from.gain_known);
-		put(bank.part_state, lane, from.part_state);
+		dsp::place_lane(bank.gain_left, lane, from.gain_left);
+		dsp::place_lane(bank.gain_right, lane, from.gain_right);
+		dsp::place_lane(bank.gain_known, lane, from.gain_known);
+		dsp::place_lane(bank.part_state, lane, from.part_state);
 	}
 	template <class B>
 	[[nodiscard]] static Lane read_lane(const B& bank, std::size_t lane) {
@@ -1093,7 +1078,7 @@ private:
 			controls(part, blocks);
 		}
 		[&]<std::size_t... I>(std::index_sequence<I...>) {
-			(put(std::get<I>(bank.block), k, std::get<I>(blocks)), ...);
+			(dsp::place_lane(std::get<I>(bank.block), k, std::get<I>(blocks)), ...);
 		}(std::index_sequence_for<Stages...>{});
 	}
 
@@ -1222,9 +1207,9 @@ private:
 			set_lane_value(sink.right_gain, k, from_right);
 			set_lane_value(sink.left_step, k, (g.left - from_left) / samples);
 			set_lane_value(sink.right_step, k, (g.right - from_right) / samples);
-			put(bank.gain_left, k, g.left);
-			put(bank.gain_right, k, g.right);
-			put(bank.gain_known, k, empty ? 0.f : 1.f);
+			dsp::place_lane(bank.gain_left, k, g.left);
+			dsp::place_lane(bank.gain_right, k, g.right);
+			dsp::place_lane(bank.gain_known, k, empty ? 0.f : 1.f);
 		}
 		return sink;
 	}
@@ -1297,7 +1282,8 @@ private:
 				continue;
 			}
 			for (std::size_t i = 0; i < n; ++i) {
-				put(bank.buffer[i], k, take<dsp::f32>(bank.buffer[i], k) + take<dsp::f32>(old.buffer[i], k));
+				dsp::place_lane(bank.buffer[i], k,
+				                take<dsp::f32>(bank.buffer[i], k) + take<dsp::f32>(old.buffer[i], k));
 			}
 		}
 	}
@@ -1310,9 +1296,9 @@ private:
 	}
 	template <class B>
 	static void write_ramp(B& bank, std::size_t k, const GainRamp& r) {
-		put(bank.ramp_from, k, r.from);
-		put(bank.ramp_step, k, r.step);
-		put(bank.ramp_start, k, r.start);
+		dsp::place_lane(bank.ramp_from, k, r.from);
+		dsp::place_lane(bank.ramp_step, k, r.step);
+		dsp::place_lane(bank.ramp_start, k, r.start);
 	}
 
 	/// @p f(bank) for each bank the layout uses, Poly4 banks first.
