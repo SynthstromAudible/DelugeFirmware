@@ -154,6 +154,20 @@ void write_ws(std::size_t c, F formula) {
 	return 0.7 * sum / (0.3 + std::fabs(sum));
 }
 
+/// The wavefolder curves' x at point @p k: k/256 − 1, the last point repeating the one before it.
+[[nodiscard]] double fold_x(std::size_t k) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+	const std::size_t at = std::min(k, kFoldCurveSize - 2);
+	return (static_cast<double>(at) / 256.0) - 1.0;
+}
+
+/// lookup_tables.py's fold before its normalisation, at x: a sine fold windowed into an arctangent.
+[[nodiscard]] double fold_at(double x) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+	const double window = fp::detail::exp_negative(8.0 * x * x); // exp(−4x²)²
+	return (sin_pi(8.0 * x) * window) + (atan_any(3.0 * x) * (1.0 - window));
+}
+
 } // namespace
 
 void build_macro_curves() {
@@ -175,23 +189,21 @@ void build_macro_curves() {
 	});
 	write_ws(4, [](double x) { return sin_pi(x * 1.5); });
 
-	// The wavefolder curves, over x = k/256 − 1, the last point repeating the one before it.
-	std::array<double, kFoldCurveSize> fold{};
-	std::array<double, kFoldCurveSize> fold_two{};
+	// The wavefolder curves, over x = k/256 − 1, the last point repeating the one before it: a pass for their peaks,
+	// then one writing each point over its peak. The points are computed twice rather than kept, which would take
+	// two kFoldCurveSize arrays of doubles (8 KB) of stack, past the placement check's frame limit.
 	double fold_peak = 0.0;
 	double fold_two_peak = 0.0;
 	for (std::size_t k = 0; k < kFoldCurveSize; ++k) {
-		const std::size_t at = std::min(k, kFoldCurveSize - 2);
-		const double x = (static_cast<double>(at) / 256.0) - 1.0;
-		const double window = fp::detail::exp_negative(8.0 * x * x); // exp(−4x²)²
-		fold[k] = (sin_pi(8.0 * x) * window) + (atan_any(3.0 * x) * (1.0 - window));
-		fold_peak = std::max(fold_peak, std::fabs(fold[k]));
-		fold_two[k] = fold_two_at(x);
-		fold_two_peak = k == 0 ? fold_two[k] : std::max(fold_two_peak, fold_two[k]);
+		const double x = fold_x(k);
+		fold_peak = std::max(fold_peak, std::fabs(fold_at(x)));
+		const double two = fold_two_at(x);
+		fold_two_peak = k == 0 ? two : std::max(fold_two_peak, two);
 	}
 	for (std::size_t k = 0; k < kFoldCurveSize; ++k) {
-		detail::fold_curve_storage[k] = static_cast<f32>(fold[k] / fold_peak);
-		detail::fold_curve_storage[kFoldCurveSize + k] = static_cast<f32>(fold_two[k] / fold_two_peak);
+		const double x = fold_x(k);
+		detail::fold_curve_storage[k] = static_cast<f32>(fold_at(x) / fold_peak);
+		detail::fold_curve_storage[kFoldCurveSize + k] = static_cast<f32>(fold_two_at(x) / fold_two_peak);
 	}
 	detail::macro_curves_built = true;
 }

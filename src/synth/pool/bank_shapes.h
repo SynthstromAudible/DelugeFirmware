@@ -58,6 +58,12 @@ struct CostTable {
 	dsp::f32 mono = 0.f;  ///< A Mono bank.
 	dsp::f32 poly2 = 0.f; ///< A Poly2 bank.
 	dsp::f32 poly4 = 0.f; ///< A Poly4 bank.
+
+	/// @brief Both tables' costs added, shape by shape: a voice's and what its parts add.
+	[[nodiscard]] friend constexpr CostTable operator+(const CostTable& a, const CostTable& b) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		return {.mono = a.mono + b.mono, .poly2 = a.poly2 + b.poly2, .poly4 = a.poly4 + b.poly4};
+	}
 };
 
 /// @brief Cycles per sample of rendering @p shapes.

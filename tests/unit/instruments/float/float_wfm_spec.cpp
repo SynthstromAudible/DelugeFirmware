@@ -145,13 +145,13 @@ describe float_wfm("the float instrument's Wavetable FM layers", ${
 		expect(std::string{back.layers[0].wavetables[5].view()}).to_equal(std::string{"WT/T5.wav"});
 	});
 
-	it("publishes a wfm layer's 140 params", _ {
+	it("publishes a wfm layer's 144 params", _ {
 		WfmRig rig{wfm_state()};
 		std::size_t row = 0;
 		for (const plugin::FloatParam& p : rig.inst.params()) {
 			row += p.id.value < kMaxRowParams ? 1 : 0;
 		}
-		expect(row).to_equal(std::size_t{140});
+		expect(row).to_equal(std::size_t{144});
 	});
 
 	it("modulates a grid depth from a cable", _ {

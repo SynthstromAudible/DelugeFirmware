@@ -583,6 +583,43 @@ const std::vector<std::string_view> kPhysicalCaseNames{
     "delay_feedback_chain_digital",
 };
 
+/// The pool stages list's names, in order: the warp voice on today's chain, then on the tone chain per tone.
+const std::vector<std::string_view> kFloatPoolStagesCaseNames{
+    "calibration_loop",
+    "fp_pool_warp_1",
+    "fp_pool_warp_2",
+    "fp_pool_warp_4",
+    "fp_tone_plain_1",
+    "fp_tone_plain_2",
+    "fp_tone_plain_4",
+    "fp_tone_follow_1",
+    "fp_tone_follow_2",
+    "fp_tone_follow_4",
+    "fp_tone_strike_1",
+    "fp_tone_strike_2",
+    "fp_tone_strike_4",
+    "fp_tone_fold_1",
+    "fp_tone_fold_2",
+    "fp_tone_fold_4",
+    "fp_tone_fold2_1",
+    "fp_tone_fold2_2",
+    "fp_tone_fold2_4",
+    "fp_tone_parabolic_1",
+    "fp_tone_parabolic_2",
+    "fp_tone_parabolic_4",
+    "fp_tone_table_1",
+    "fp_tone_table_2",
+    "fp_tone_table_4",
+    "fp_tone_crush_1",
+    "fp_tone_crush_2",
+    "fp_tone_crush_4",
+    "fp_tone_drive_1",
+    "fp_tone_drive_2",
+    "fp_tone_drive_4",
+    "delay_feedback_chain_analog",
+    "delay_feedback_chain_digital",
+};
+
 /// The Macro primitives list's names, in order.
 const std::vector<std::string_view> kMacroCaseNames{
     "calibration_loop",
@@ -1463,6 +1500,7 @@ describe bench_runner("The DSP benchmark runner", ${
 		                                     std::pair{CaseList::FLOAT_INSTRUMENT, kFloatInstrumentCaseNames},
 		                                     std::pair{CaseList::PHYSICAL, kPhysicalCaseNames},
 		                                     std::pair{CaseList::MACRO, kMacroCaseNames},
+		                                     std::pair{CaseList::FLOAT_POOL_STAGES, kFloatPoolStagesCaseNames},
 		                                     std::pair{CaseList::LAYERED_DRUM, kLayeredDrumCaseNames},
 		                                     std::pair{CaseList::ANALOG_DRUM, kAnalogDrumCaseNames},
 		                                     std::pair{CaseList::WFM, kWfmCaseNames}}) {
@@ -1582,6 +1620,7 @@ describe bench_runner("The DSP benchmark runner", ${
 		                                     std::pair{CaseList::FLOAT_INSTRUMENT, kFloatInstrumentCaseNames},
 		                                     std::pair{CaseList::PHYSICAL, kPhysicalCaseNames},
 		                                     std::pair{CaseList::MACRO, kMacroCaseNames},
+		                                     std::pair{CaseList::FLOAT_POOL_STAGES, kFloatPoolStagesCaseNames},
 		                                     std::pair{CaseList::LAYERED_DRUM, kLayeredDrumCaseNames},
 		                                     std::pair{CaseList::ANALOG_DRUM, kAnalogDrumCaseNames},
 		                                     std::pair{CaseList::WFM, kWfmCaseNames}}) {

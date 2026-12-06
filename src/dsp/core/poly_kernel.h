@@ -21,6 +21,7 @@
 #include "dsp/core/sample.h"
 
 #include <array>
+#include <cassert>
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
@@ -242,6 +243,23 @@ void get_lane_at(const P& packed, std::size_t lane, S& scalar, std::index_sequen
 template <class S, class P>
 void set_lane(P& packed, std::size_t lane, const S& scalar) {
 	detail::set_lane_at(packed, lane, scalar, std::make_index_sequence<std::tuple_size_v<decltype(S::fields)>>{});
+}
+
+/// @brief Writes @p scalar into lane @p lane of @p packed, whatever its width: the whole of it for one lane (a Mono
+/// bank's plain struct, @p lane 0), one f32 lane, or set_lane's fields.
+template <class P, class S>
+void place_lane(P& packed, std::size_t lane, const S& scalar) {
+	if constexpr (std::same_as<P, S>) {
+		assert(lane == 0);
+		static_cast<void>(lane);
+		packed = scalar;
+	}
+	else if constexpr (std::same_as<S, f32>) {
+		packed.set(lane, scalar);
+	}
+	else {
+		set_lane(packed, lane, scalar);
+	}
 }
 
 /// @brief Lane @p lane of @p packed's fields, written over @p scalar: the fields, at every depth, are the lane's; the

@@ -55,7 +55,7 @@ namespace warp = deluge::dsp::fp::warp;
 	const auto values = defaults();
 	sfp::WarpSound sound;
 	sound.osc[0].shape = warp::Shape::WAVETABLE;
-	sfp::OwnedPool<sfp::WarpVoiceChain, 8, kBlock> pool{WarpRow::costs_for(sound)};
+	sfp::OwnedPool<WarpRow::Chain, 8, kBlock> pool{WarpRow::costs_for(sound)};
 	WarpRow::Shared shared = WarpRow::shared_for(sound, values, rc);
 	pool.set_shared(shared);
 	pool.set_settings(WarpRow::settings_for(default_amp(), rc));
