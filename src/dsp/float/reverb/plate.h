@@ -313,7 +313,8 @@ private:
 		const float tail = at(m, w, line, static_cast<int32_t>(line.length) - 1);
 		const float feedback = head + (tail * scale);
 		at(m, w, line, 0) = feedback;
-		return (feedback * -scale) + tail;
+		// tail − feedback·scale, bit for bit (feedback·−scale) + tail: a multiply-subtract by the positive scale
+		return tail - (feedback * scale);
 	}
 	/// @brief The float one-pole the loop and output filters use: y += c × (x − y), returning y.
 	[[nodiscard]] [[gnu::always_inline]] static float one_pole(float& y, float x, float coefficient) {
@@ -345,9 +346,8 @@ private:
 		const float read = interpolate(m, w, line, offset);
 		acc += read * scale;
 		at(m, w, line, 0) = acc;
-		acc *= -scale;
-		acc += read;
-		return acc;
+		// read − acc·scale, bit for bit (acc·−scale) + read: a multiply-subtract by the positive scale
+		return read - (acc * scale);
 	}
 	/// @return A plain delay over @p line: the head written, the tail (length frames ago) out.
 	[[nodiscard]] [[gnu::always_inline]] static float delay(float* m, int32_t w, Line line, float acc) {
