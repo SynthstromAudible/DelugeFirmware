@@ -24,6 +24,7 @@
 #include "modulation/patch/compiled_routing.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "processing/engines/audio_engine.h"
+#include "synth/matrix/program.h"
 #include <algorithm>
 
 namespace deluge::players {
@@ -223,6 +224,37 @@ arp::Values SoundPlayer::arp_values() const {
 	return values_of(arp_);
 }
 
+uint8_t SoundPlayer::usable_cables() const {
+	return routing_ != nullptr ? routing_->num_usable() : 0;
+}
+
+const synth::matrix::MatrixProgram* SoundPlayer::program() const {
+	return routing_ != nullptr ? routing_->program() : nullptr;
+}
+
+const synth::RoutedDestination* SoundPlayer::destination(int32_t p) const {
+	return destination_in(routing_, p);
+}
+
+uint32_t SoundPlayer::sources_patched(int32_t globality) const {
+	return routing_ != nullptr ? routing_->sources_patched(globality) : 0;
+}
+
+uint8_t SoundPlayer::cable_index(PatchSource source, synth::CableTarget target) const {
+	const int32_t key = PatchCableSet::getParamId(target, source);
+	for (int32_t c = 0; c < cables_.count(); c++) {
+		if (cables_.key(c) == key) {
+			return static_cast<uint8_t>(c);
+		}
+	}
+	return 255;
+}
+
+const ExpressionParamSet* SoundPlayer::expression() const {
+	ParamManagerForTimeline* manager = sources_.playing().manager;
+	return manager != nullptr ? manager->getExpressionParamSet() : nullptr;
+}
+
 bool SoundPlayer::contains_something(int32_t p, uint32_t neutral) const {
 	return patched_.automated(p) || static_cast<uint32_t>(patched_.value(p)) != neutral;
 }
@@ -260,6 +292,11 @@ bool TrackPlayer::bound_to(const ParamCollection& collection) const {
 void TrackPlayer::follow(const Position& at) {
 	unpatched_.follow(at);
 	arp_.follow(at);
+}
+
+const ExpressionParamSet* TrackPlayer::expression() const {
+	ParamManagerForTimeline* manager = sources_.playing().manager;
+	return manager != nullptr ? manager->getExpressionParamSet() : nullptr;
 }
 
 arp::Values TrackPlayer::arp_values() const {

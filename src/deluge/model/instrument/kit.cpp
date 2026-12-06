@@ -888,7 +888,8 @@ void Kit::renderOutput(ModelStack* modelStack, std::span<StereoSample> output, d
 	// render kit row without kit affect entire FX (but leave in kit affect entire pitch adjustment)
 	if (stemExport.processStarted && (stemExport.currentStemExportType == StemExportType::DRUM)
 	    && !stemExport.includeKitFX) [[unlikely]] {
-		deluge::model::RenderAdjustments adjustments = channel_.bypassAdjustments(*paramManager, reverbAmountAdjust);
+		const deluge::players::ManagerReads kitReads{*paramManager};
+		deluge::model::RenderAdjustments adjustments = channel_.bypassAdjustments(kitReads, reverbAmountAdjust);
 		channel_.rendered_last_time =
 		    renderContent(modelStackWithTimelineCounter, output, nullptr, reverbBuffer, adjustments,
 		                  sideChainHitPending, shouldLimitDelayFeedback, isClipActive, 134217728, 134217728);

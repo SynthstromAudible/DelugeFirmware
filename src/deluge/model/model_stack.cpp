@@ -202,8 +202,9 @@ bool ModelStackWithParamId::isParam(Kind kind, ParamType id) {
 bool ModelStackWithSoundFlags::checkSourceEverActiveDisregardingMissingSample(int32_t s) {
 	int32_t flagValue = soundFlags[SOUND_FLAG_SOURCE_0_ACTIVE_DISREGARDING_MISSING_SAMPLE + s];
 	if (flagValue == FLAG_TBD) {
-		flagValue = (&deluge::model::sound_of(owner))
-		                ->isSourceActiveEverDisregardingMissingSample(s, (ParamManagerForTimeline*)paramManager);
+		Sound& sound = deluge::model::sound_of(owner);
+		const deluge::players::ManagerReads managerReads{*paramManager};
+		flagValue = sound.isSourceActiveEverDisregardingMissingSample(s, sound.reads(managerReads));
 		soundFlags[SOUND_FLAG_SOURCE_0_ACTIVE_DISREGARDING_MISSING_SAMPLE + s] = flagValue;
 	}
 	return flagValue;

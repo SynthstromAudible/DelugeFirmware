@@ -22,6 +22,7 @@
 #include "definitions_cxx.hpp"
 #include "modulation/params/param.h"
 #include "processing/players/binding.h"
+#include "processing/players/param_reads.h"
 #include "processing/players/played_set.h"
 #include <cstdint>
 
@@ -63,7 +64,7 @@ struct Bound {
 
 /// @brief What a sound plays — a synth's or a sound drum's — held for the render: its played values in the engine's
 ///        layout, stepped over the published sets it is bound to.
-class SoundPlayer final : public Binding {
+class SoundPlayer final : public Binding, public ParamReads {
 public:
 	SoundPlayer() = default;
 	SoundPlayer(const SoundPlayer&) = delete;
@@ -79,15 +80,26 @@ public:
 	/// @brief Follow what the bound sets play now, after a publish or a staged swap.
 	void follow(const Position& at);
 
-	[[nodiscard]] int32_t unpatched(int32_t p) const { return unpatched_.value(p); }
-	[[nodiscard]] int32_t patched(int32_t p) const { return patched_.value(p); }
-	/// @brief The depth of cable @p c, in the routing's cable order.
-	[[nodiscard]] int32_t depth(int32_t c) const { return cables_.value(c); }
-	[[nodiscard]] arp::Values arp_values() const;
+	[[nodiscard]] bool bound() const { return unpatched_.bound(); }
+	[[nodiscard]] int32_t unpatched(int32_t p) const override { return unpatched_.value(p); }
+	[[nodiscard]] int32_t patched(int32_t p) const override { return patched_.value(p); }
+	[[nodiscard]] int32_t depth(int32_t c) const override { return cables_.value(c); }
+	[[nodiscard]] uint8_t usable_cables() const override;
+	[[nodiscard]] arp::Values arp_values() const override;
+	[[nodiscard]] bool has_arp() const override { return arp_.bound(); }
+	[[nodiscard]] const synth::matrix::MatrixProgram* program() const override;
+	[[nodiscard]] const synth::RoutedDestination* destination(int32_t p) const override;
+	[[nodiscard]] uint32_t sources_patched(int32_t globality) const override;
+	[[nodiscard]] bool contains_something(int32_t p, uint32_t neutral) const override;
+	[[nodiscard]] bool automated(int32_t p) const override { return patched_.automated(p); }
+	[[nodiscard]] bool unpatched_automated(int32_t p) const override { return unpatched_.automated(p); }
+	[[nodiscard]] bool unpatched_contains_something(int32_t p, uint32_t neutral) const override {
+		return unpatched_.automated(p) || static_cast<uint32_t>(unpatched_.value(p)) != neutral;
+	}
+	[[nodiscard]] uint8_t cable_index(PatchSource source, synth::CableTarget target) const override;
+	[[nodiscard]] const ExpressionParamSet* expression() const override;
 	/// @brief The compiled routing of the cables it plays, held while bound.
 	[[nodiscard]] const modulation::CompiledRouting* routing() const { return routing_; }
-	/// @brief Whether patched param @p p holds something other than @p neutral: automated, or away from it.
-	[[nodiscard]] bool contains_something(int32_t p, uint32_t neutral) const;
 	[[nodiscard]] const Bound<SoundSources>& sources() const { return sources_; }
 
 	void sourceGone(const ParamCollection& collection) override;
@@ -105,7 +117,7 @@ private:
 };
 
 /// @brief What a track plays — a kit's own FX and arp, an audio track's chain — held for the render.
-class TrackPlayer final : public Binding {
+class TrackPlayer final : public Binding, public ParamReads {
 public:
 	TrackPlayer() = default;
 	TrackPlayer(const TrackPlayer&) = delete;
@@ -117,8 +129,26 @@ public:
 	[[nodiscard]] bool bound_to(const ParamCollection& collection) const;
 	void follow(const Position& at);
 
-	[[nodiscard]] int32_t unpatched(int32_t p) const { return unpatched_.value(p); }
-	[[nodiscard]] arp::Values arp_values() const;
+	[[nodiscard]] bool bound() const { return unpatched_.bound(); }
+	[[nodiscard]] int32_t unpatched(int32_t p) const override { return unpatched_.value(p); }
+	[[nodiscard]] int32_t patched(int32_t /*p*/) const override { return 0; }
+	[[nodiscard]] int32_t depth(int32_t /*c*/) const override { return 0; }
+	[[nodiscard]] uint8_t usable_cables() const override { return 0; }
+	[[nodiscard]] arp::Values arp_values() const override;
+	[[nodiscard]] bool has_arp() const override { return arp_.bound(); }
+	[[nodiscard]] const synth::matrix::MatrixProgram* program() const override { return nullptr; }
+	[[nodiscard]] const synth::RoutedDestination* destination(int32_t /*p*/) const override { return nullptr; }
+	[[nodiscard]] uint32_t sources_patched(int32_t /*globality*/) const override { return 0; }
+	[[nodiscard]] bool contains_something(int32_t /*p*/, uint32_t /*neutral*/) const override { return false; }
+	[[nodiscard]] bool automated(int32_t /*p*/) const override { return false; }
+	[[nodiscard]] bool unpatched_automated(int32_t p) const override { return unpatched_.automated(p); }
+	[[nodiscard]] bool unpatched_contains_something(int32_t p, uint32_t neutral) const override {
+		return unpatched_.automated(p) || static_cast<uint32_t>(unpatched_.value(p)) != neutral;
+	}
+	[[nodiscard]] uint8_t cable_index(PatchSource /*source*/, synth::CableTarget /*target*/) const override {
+		return 255;
+	}
+	[[nodiscard]] const ExpressionParamSet* expression() const override;
 	[[nodiscard]] const Bound<TrackSources>& sources() const { return sources_; }
 
 	void sourceGone(const ParamCollection& collection) override;

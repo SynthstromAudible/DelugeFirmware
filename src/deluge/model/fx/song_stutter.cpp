@@ -75,6 +75,11 @@ void SongStutter::end() {
 }
 
 StutterInput stutterInput(const deluge::effects::ChainCore& owner, ParamManager* paramManager) {
+	return stutterInput(owner, deluge::players::ManagerReads{*paramManager}, paramManager);
+}
+
+StutterInput stutterInput(const deluge::effects::ChainCore& owner, const deluge::players::ParamReads& reads,
+                          ParamManager* paramManager) {
 	if (currentSong == nullptr) {
 		return {};
 	}
@@ -84,9 +89,9 @@ StutterInput stutterInput(const deluge::effects::ChainCore& owner, ParamManager*
 		return {};
 	}
 	return {.stutter = playing,
-	        .rate = static_cast<uint32_t>(stutterRate(paramManager, stutter.lastQuantizedKnobDiff,
-	                                                  currentSong->getInputTickMagnitude(),
-	                                                  playbackHandler.getTimePerInternalTickInverse()))};
+	        .rate = static_cast<uint32_t>(stutterRate(
+	            reads.unpatched(params::UNPATCHED_STUTTER_RATE), paramManager, stutter.lastQuantizedKnobDiff,
+	            currentSong->getInputTickMagnitude(), playbackHandler.getTimePerInternalTickInverse()))};
 }
 
 bool stutterRateIndicatesMiddle(const deluge::effects::StutterState& owner, bool stuttering) {
@@ -97,8 +102,13 @@ bool stutterRateIndicatesMiddle(const deluge::effects::StutterState& owner, bool
 }
 
 int32_t stutterRate(ParamManager* paramManager, int32_t knobDiff, int32_t magnitude, uint32_t timePerTickInverse) {
+	return stutterRate(paramManager->getUnpatchedParamSet()->getValue(params::UNPATCHED_STUTTER_RATE), paramManager,
+	                   knobDiff, magnitude, timePerTickInverse);
+}
+
+int32_t stutterRate(int32_t paramValue, ParamManager* paramManager, int32_t knobDiff, int32_t magnitude,
+                    uint32_t timePerTickInverse) {
 	UnpatchedParamSet* unpatchedParams = paramManager->getUnpatchedParamSet();
-	int32_t paramValue = unpatchedParams->getValue(params::UNPATCHED_STUTTER_RATE);
 
 	// A quantized stutter's note length is a knob offset (zero for a free stutter), added in knob positions and held
 	// to the knob's range.
