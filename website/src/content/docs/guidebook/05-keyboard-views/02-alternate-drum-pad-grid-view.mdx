@@ -23,8 +23,6 @@ import fig_fig_5_2_1 from "../../../../assets/guidebook/figs/05-keyboard-views__
 import { Steps } from "@astrojs/starlight/components"
 import StepFocus from "../../../../components/guidebook/StepFocus.astro"
 import { Badge } from "@astrojs/starlight/components"
-import Unwritten from "../../../../components/guidebook/Unwritten.astro"
-import VersionNote from "../../../../components/guidebook/VersionNote.astro"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
@@ -78,12 +76,17 @@ This is available by pressing :key[Keyboard] when in Kit View
 
 </Steps>
 
-{/* TODO(kate): CHANGELOG.mdx: L369, L371 */}
+<span id="drum-keyboard-zoom-levels"></span>
 
-<VersionNote version="C1.3" label="Drum keyboard zoom levels" />
+<Badge text="C1.3" variant="tip" /> The size of the drum pads can be changed,
+from one pad per drum up to a single drum filling the whole grid. Hold
+:key[Shift + Turn Horizontal], or :key[Press Turn Horizontal], to zoom in and
+out.
+
+At zoom level 1 each drum is a single pad, so there is no room for a velocity range and it instead plays at the default velocity or at the velocity you tap with if [mic velocity](/guidebook/21-settings-and-system/01-system-settings#mic-velocity) is on.
 
 ## Loading and selecting from the drum keyboard <Badge text="C1.2" variant="tip" />
 
-{/* TODO(kate): CHANGELOG.mdx: L669, L673, L683, L684, L686 */}
+Pressing a drum pad in the drum keyboard also selects that drum, as pressing its audition pad does in clip view. With :key[AffectEntire] off, the gold knobs then edit the drum you last played, so you can shape each sound without leaving the keyboard.
 
-<Unwritten />
+To load a different sample into a drum, hold one of its pads and press :key[Load] or :key[Kit]. This opens the sample browser for that drum. When you create a new kit from the drum keyboard, the browser opens so you can choose the first sample.
