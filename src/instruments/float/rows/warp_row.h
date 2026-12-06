@@ -29,8 +29,8 @@
 #include <tuple>
 
 /// @file
-/// @brief The warp engine as a float engine row: the warp source, an SVF and an envelope amplifier (the program the
-/// instrument hands it: ENV 1's, or a gate).
+/// @brief The warp engine as a float engine row: the warp source, the shaper slot and the filter/amp (an SVF and an
+/// envelope amplifier, or a low-pass gate; the amp program the instrument hands it: ENV 1's, or a gate).
 namespace deluge::instruments::fp {
 
 /// @brief The warp row's params, by id.
@@ -49,8 +49,12 @@ enum class WarpParam : uint32_t {
 	SLOT2B_WET,     ///< Osc 2 slot B's dry/wet, 0 to 1.
 	CUTOFF,         ///< The SVF's cutoff, Hz, 20 to 20000.
 	RESONANCE,      ///< The SVF's Q, 0.5 to 40.
+	SHAPER_AMOUNT,  ///< The shaper slot's amount, 0 to 1.
+	LPG_LEVEL,      ///< The LPG's level: its vactrol's target (FOLLOW) or strike (STRIKE), 0 to 1.
+	LPG_COLOUR,     ///< The LPG's colour, 0 to 1.
+	LPG_DECAY,      ///< The LPG's decay, 0 to 1.
 };
-inline constexpr uint32_t kWarpParamCount = static_cast<uint32_t>(WarpParam::RESONANCE) + 1;
+inline constexpr uint32_t kWarpParamCount = static_cast<uint32_t>(WarpParam::LPG_DECAY) + 1;
 
 namespace detail {
 /// @brief The warp controls of each lane of V from the row's @p values (by id, a lane per part) and each lane's note
@@ -65,12 +69,13 @@ template <class V>
 struct WarpRow {
 	static constexpr std::string_view kName = "warp"; ///< The engine's name in files.
 	using Sound = synth::fp::WarpSound;
-	using Chain = synth::fp::WarpVoiceChain;
-	using Shared = std::tuple<synth::fp::WarpStage::Shared, synth::fp::SvfStage::Shared, synth::fp::AmpStage::Shared>;
-	using Settings = std::tuple<synth::fp::NoSettings, synth::fp::NoSettings, synth::fp::AmpStage::SettingsT>;
+	using Chain = synth::fp::WarpToneChain;
+	using Shared =
+	    std::tuple<synth::fp::WarpStage::Shared, synth::fp::ShaperStage::Shared, synth::fp::FilterAmpStage::Shared>;
+	using Settings = std::tuple<synth::fp::NoSettings, synth::fp::NoSettings, synth::fp::FilterAmpStage::SettingsT>;
 	template <class V>
-	using BlocksT =
-	    std::tuple<synth::fp::WarpStage::BlockT<V>, synth::fp::SvfStage::BlockT<V>, synth::fp::AmpStage::BlockT<V>>;
+	using BlocksT = std::tuple<synth::fp::WarpStage::BlockT<V>, synth::fp::ShaperStage::BlockT<V>,
+	                           synth::fp::FilterAmpStage::BlockT<V>>;
 	using Blocks = BlocksT<dsp::f32>;
 
 	/// @brief Builds the saw and triangle bands the warp oscillator reads (once; off the audio tier).
@@ -90,7 +95,7 @@ struct WarpRow {
 	static void controls(const Shared& shared, std::span<const V> values,
 	                     std::span<const PartInput, dsp::fp::kLanesOf<V>> parts, const RowContext& context,
 	                     BlocksT<V>& blocks);
-	/// @return @p sound as the state's value: each oscillator's shape, slots and SUPER count, and the noise.
+	/// @return @p sound as the state's value: each oscillator's shape, slots and SUPER count, the noise and the tone.
 	[[nodiscard]] static serialization::Value encode_sound(const Sound& sound);
 	/// @brief Reads @p value into @p sound, keeping what it lacks. @return false on a value it cannot read.
 	static bool decode_sound(const serialization::Value& value, Sound& sound);

@@ -82,7 +82,7 @@ template <class Edit>
 std::vector<float> pool_mix(uint32_t offset, std::size_t at, const Edit& edit, std::size_t blocks) {
 	const auto values = defaults();
 	const RowContext rc{.sample_rate = 44100.f, .max_block = kBlock};
-	sfp::OwnedPool<sfp::WarpVoiceChain, 8, kBlock> pool{WarpRow::costs_for(routed_sound())};
+	sfp::OwnedPool<WarpRow::Chain, 8, kBlock> pool{WarpRow::costs_for(routed_sound())};
 	const WarpRow::Shared shared = WarpRow::shared_for(routed_sound(), values, rc);
 	pool.set_shared(shared);
 	pool.set_settings(WarpRow::settings_for(default_amp(), rc));
@@ -123,7 +123,7 @@ std::vector<float> pool_mix(uint32_t offset, std::size_t at, const Edit& edit, s
 /// The bare warp pool playing note 60 at @p velocity with row @p values, mixed at @p gain on both sides.
 std::vector<float> bare(const std::vector<float>& values, float velocity, float gain, std::size_t blocks) {
 	const RowContext rc{.sample_rate = 44100.f, .max_block = kBlock};
-	sfp::OwnedPool<sfp::WarpVoiceChain, 8, kBlock> pool{WarpRow::costs_for(routed_sound())};
+	sfp::OwnedPool<WarpRow::Chain, 8, kBlock> pool{WarpRow::costs_for(routed_sound())};
 	const WarpRow::Shared shared = WarpRow::shared_for(routed_sound(), values, rc);
 	pool.set_shared(shared);
 	pool.set_settings(WarpRow::settings_for(default_amp(), rc));
@@ -222,7 +222,7 @@ describe float_instrument("the float instrument", ${
 		expect(r.paths_differ).to_equal(std::size_t{0});
 
 		const RowContext rc{.sample_rate = 44100.f, .max_block = kBlock};
-		sfp::OwnedPool<sfp::WarpVoiceChain, 8, kBlock> pool{WarpRow::costs_for(routed_sound())};
+		sfp::OwnedPool<WarpRow::Chain, 8, kBlock> pool{WarpRow::costs_for(routed_sound())};
 		const WarpRow::Shared shared = WarpRow::shared_for(routed_sound(), values, rc);
 		pool.set_shared(shared);
 		pool.set_settings(WarpRow::settings_for(default_amp(), rc));

@@ -16,10 +16,12 @@
  */
 
 #include "instruments/float/rows/warp_row.h"
+#include "instruments/float/rows/tone_codec.h"
 
 #include "dsp/float/envelope/envelope.h"
 #include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/osc/tri_bands.h"
+#include "dsp/float/shaping/macro_curves.h"
 #include "plugin/types/param_mapping.h"
 #include "serialization/tree.h"
 
@@ -82,6 +84,10 @@ constexpr std::array<FloatParam, kWarpParamCount> kParams{{
      .default_value = 20000.f,
      .space = plugin::ModSpace::LOG},
     {.id = id_of(WarpParam::RESONANCE), .name = "resonance", .min = 0.5f, .max = 40.f, .default_value = 0.70710678f},
+    {.id = id_of(WarpParam::SHAPER_AMOUNT), .name = "shaperAmount", .min = 0.f, .max = 1.f, .default_value = 0.f},
+    {.id = id_of(WarpParam::LPG_LEVEL), .name = "lpgLevel", .min = 0.f, .max = 1.f, .default_value = 1.f},
+    {.id = id_of(WarpParam::LPG_COLOUR), .name = "lpgColour", .min = 0.f, .max = 1.f, .default_value = 0.5f},
+    {.id = id_of(WarpParam::LPG_DECAY), .name = "lpgDecay", .min = 0.f, .max = 1.f, .default_value = 0.5f},
 }};
 
 template <class V>
@@ -154,6 +160,7 @@ synth::fp::WarpPartControlsT<V> detail::warp_controls(std::span<const V> values,
 void WarpRow::prepare() {
 	dsp::fp::build_saw_bands();
 	dsp::fp::build_tri_bands();
+	dsp::fp::build_macro_curves(); // the shaper's FOLD, FOLD_2 and TABLE read them
 }
 
 std::span<const FloatParam> WarpRow::params() {
@@ -162,12 +169,13 @@ std::span<const FloatParam> WarpRow::params() {
 
 WarpRow::Shared WarpRow::shared_for(const Sound& sound, std::span<const float> /*values*/,
                                     const RowContext& /*context*/) {
-	return {synth::fp::warp_shared_for(sound), synth::fp::SvfStage::Shared{}, synth::fp::AmpStage::Shared{}};
+	return {synth::fp::warp_shared_for(sound), synth::fp::ShaperStage::Shared{.kind = sound.tone.shaper},
+	        synth::fp::FilterAmpStage::Shared{.path = sound.tone.filter_amp}};
 }
 
 WarpRow::Settings WarpRow::settings_for(const dsp::fp::Program& amp, const RowContext& /*context*/) {
 	return {synth::fp::NoSettings{}, synth::fp::NoSettings{},
-	        synth::fp::AmpStage::SettingsT{.program = dsp::fp::Envelope::coefficients({.program = amp})}};
+	        synth::fp::FilterAmpStage::SettingsT{.program = dsp::fp::Envelope::coefficients({.program = amp})}};
 }
 
 serialization::Value WarpRow::encode_sound(const Sound& sound) {
@@ -188,6 +196,7 @@ serialization::Value WarpRow::encode_sound(const Sound& sound) {
 		out.set(k == 0 ? "osc1" : "osc2", std::move(o));
 	}
 	out.set("noise", serialization::Value::makeNumber(sound.noise ? 1 : 0));
+	encode_tone(sound.tone, out);
 	return out;
 }
 
@@ -227,6 +236,7 @@ bool WarpRow::decode_sound(const serialization::Value& value, Sound& sound) {
 	if (const auto noise = serialization::int_of(value.find("noise"))) {
 		sound.noise = *noise != 0;
 	}
+	decode_tone(value, sound.tone);
 	return true;
 }
 
@@ -241,10 +251,19 @@ void WarpRow::controls(const Shared& shared, std::span<const V> values,
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 	std::get<0>(blocks) =
 	    synth::fp::WarpStage::block(std::get<0>(shared), detail::warp_controls<V>(values, parts, context));
-	// The cutoff over the sample rate is a multiply by its reciprocal: within an ulp of the quotient
-	std::get<1>(blocks) = synth::fp::SvfStage::block(dsp::fp::Svf::SettingsT<V>{
-	    .cutoff = at(values, WarpParam::CUTOFF) * V{1.f / context.sample_rate}, .q = at(values, WarpParam::RESONANCE)});
-	std::get<2>(blocks).gain = V{1.f}; // velocity reaches the level by the layer's mod matrix (its default cable)
+	V pitch{};
+	for (std::size_t l = 0; l < parts.size(); ++l) {
+		const float note = parts[l].on.note + parts[l].tuning;
+		dsp::fp::put_lane(pitch, l, 440.f * std::exp2((note - 69.f) / 12.f) / context.sample_rate);
+	}
+	synth::fp::tone_blocks<V>({.cutoff_hz = at(values, WarpParam::CUTOFF),
+	                           .q = at(values, WarpParam::RESONANCE),
+	                           .shaper_amount = at(values, WarpParam::SHAPER_AMOUNT),
+	                           .level = at(values, WarpParam::LPG_LEVEL),
+	                           .colour = at(values, WarpParam::LPG_COLOUR),
+	                           .decay = at(values, WarpParam::LPG_DECAY),
+	                           .pitch = pitch},
+	                          context.sample_rate, std::get<1>(blocks), std::get<2>(blocks));
 }
 
 // The bank widths the pool renders: one part, Poly2, Poly4
