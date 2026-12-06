@@ -1,0 +1,33 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+#pragma once
+
+/// @file
+/// @brief DELUGE_VECTORIZE_FLOAT_LOOP: lets Clang put the float loop after it on ARMv7 NEON.
+/// @details On ARMv7 Clang's loop vectorizer treats float vectorization as unsafe (NEON flushes denormals) and takes
+/// a float loop only when every operation carries all the fast-math flags, which the build's
+/// -funsafe-math-optimizations does not give; `#pragma clang loop vectorize(enable)` is the loop saying it accepts
+/// NEON's flush-to-zero lanes. The macro is that pragma on an optimised ARMv7 build and nothing elsewhere: a host or
+/// unoptimised build may not vectorize the loop at all, and there the request would fail as an error
+/// (-Wpass-failed under -Werror). scripts/check_float_autovec.py finds the float loops that need it.
+
+#if defined(__clang__) && defined(__ARM_NEON) && !defined(__aarch64__) && defined(__OPTIMIZE__)
+#define DELUGE_VECTORIZE_FLOAT_LOOP _Pragma("clang loop vectorize(enable)")
+#else
+#define DELUGE_VECTORIZE_FLOAT_LOOP
+#endif

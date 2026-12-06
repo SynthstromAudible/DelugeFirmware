@@ -141,6 +141,7 @@ BuildError TableBuilder::add_cycle() {
 	std::fill_n(out, kSpectrumFloats, 0.f);
 	const std::size_t harmonics = std::min((n / bin_step) / 2, kTopHarmonic);
 	const f32 scale = 2.f / static_cast<f32>(n);
+#pragma clang loop vectorize(disable) interleave(disable) // strided bins, once a table: nothing to gain
 	for (std::size_t h = 1; h <= harmonics; ++h) {
 		const fft::Complex x = scratch_.bins[h * bin_step];
 		const bool nyquist = (h * bin_step * 2 == n);
@@ -197,6 +198,7 @@ BuildError TableBuilder::finish(std::span<int16_t> table, std::span<f32, kSawBan
 		const auto synthesise = [&](uint32_t frame) {
 			const f32* in = band_spectra + (static_cast<std::size_t>(frame) * band_stride);
 			// The unscaled inverse makes x_n = Σ Re(2X_h e^(2πihn/N)): each amplitude halves into X_h.
+#pragma clang loop vectorize(disable) interleave(disable) // a short unpack before an FFT: nothing to gain
 			for (std::size_t h = 1; h <= top; ++h) {
 				bins[h] = {.r = in[2 * h] * 0.5f, .i = in[(2 * h) + 1] * 0.5f};
 			}

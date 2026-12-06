@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "dsp/core/vectorize.h"
 #include "dsp/float/physical/modal_bank.h"
 #include "dsp/float/physical/modal_resonator.h"
 #include "dsp/float/physical/voicing.h"
@@ -121,6 +122,7 @@ public:
 		const std::span<float> dry_left{scratch_, n};
 		const std::span<float> dry_right{scratch_ + max_block_, n};
 		const std::span<float> in{scratch_ + (2 * max_block_), n};
+		DELUGE_VECTORIZE_FLOAT_LOOP
 		for (uint32_t i = 0; i < n; ++i) {
 			dry_left[i] = block.left[i];
 			dry_right[i] = block.right[i];

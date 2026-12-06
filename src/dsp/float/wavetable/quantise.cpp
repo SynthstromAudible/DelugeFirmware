@@ -71,6 +71,7 @@ void quantise(std::span<const f32> samples, f32 scale, std::span<int16_t> out) {
 		const V rounded = clamped.Add(rounder).Subtract(rounder);
 		rounded.ConvertTo<int32_t>().Narrow().StoreTo(out.data() + n);
 	}
+#pragma clang loop vectorize(disable) interleave(disable) // at most three samples
 	for (std::size_t n = whole; n < samples.size(); ++n) {
 		out[n] = quantise_one(samples[n], scale);
 	}

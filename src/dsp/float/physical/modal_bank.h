@@ -21,6 +21,7 @@
 #include "dsp/core/pack_f32.h"
 #include "dsp/core/sample.h"
 #include "dsp/core/stereo_of.h"
+#include "dsp/core/vectorize.h"
 #include "dsp/float/filter/svf.h"
 #include "dsp/float/math/detail.h"
 
@@ -123,6 +124,7 @@ struct ModalBank {
 	/// @brief The clamped settings.
 	[[nodiscard]] static Coefficients coefficients(const Settings& settings) {
 		Coefficients c{};
+		DELUGE_VECTORIZE_FLOAT_LOOP
 		for (std::size_t i = 0; i < M; ++i) {
 			const ModeSettings& m = settings.modes[i];
 			// Each comparison fails on NaN, which so takes the lower bound (0 for a gain).
