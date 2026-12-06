@@ -23,6 +23,7 @@
 #include "memory/heaps.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
+#include "model/instrument/kit.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/clip_iterators.h"
@@ -36,6 +37,7 @@
 #include "playback/move_section.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/sound/sound_drum.h"
 #include "project/edit_guard.h"
 #include "util/spsc_ring.h"
 
@@ -102,9 +104,10 @@ void retireReserved(const LaneSnapshot& snapshot, const LaneSnapshot* kept) {
 	AudioEngine::retireMemory(const_cast<LaneSnapshot*>(&snapshot), &LaneSnapshot::destroy);
 }
 
-/// Call @p visit with every collection of every param manager @p song plays -- its own, each clip's and each note
-/// row's -- and that manager. A collection parked in undo history or awaiting retirement is not among them: its stores
-/// may already be gone.
+/// Call @p visit with every collection of every param manager the render can play -- @p song's own, each clip's, each
+/// note row's, each track's and sound drum's clipless set, and the sample preview's -- and that manager. A collection
+/// parked in undo history or awaiting retirement is not among them: its stores may already be gone. Nor is a
+/// hibernating instrument's clipless set: nothing plays it.
 void forEachPlayedCollection(Song& song,
                              deluge::base::function_ref<void(ParamCollection&, ParamManagerForTimeline&)> visit) {
 	auto visitManager = [&](ParamManagerForTimeline& manager) {
@@ -129,6 +132,19 @@ void forEachPlayedCollection(Song& song,
 	}
 	for (Clip* clip : deluge::channel::pending_made_clips(song)) {
 		visitClip(clip); // a take the render made since the last commit plays too
+	}
+	for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
+		visitManager(output->clipless_slot());
+		if (output->type == OutputType::KIT) {
+			for (Drum* drum : static_cast<Kit*>(output)->drums()) {
+				if (drum->type == DrumType::SOUND) {
+					visitManager(static_cast<SoundDrum*>(drum)->clipless_slot());
+				}
+			}
+		}
+	}
+	if (AudioEngine::paramManagerForSamplePreview != nullptr) {
+		visitManager(*AudioEngine::paramManagerForSamplePreview);
 	}
 }
 /// What the render asks the interaction tier to do to a lane.

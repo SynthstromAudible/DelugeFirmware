@@ -363,6 +363,8 @@ inline deluge::synth::VoiceClock voiceClock() {
 	return deluge::synth::VoiceClock{&nextVoiceState};
 }
 extern SoundDrum* sampleForPreview;
+/// The params the sample preview plays; set up once at init.
+extern ParamManagerForTimeline* paramManagerForSamplePreview;
 extern int32_t reverbSidechainVolume;
 extern int32_t reverbSidechainShape;
 extern int32_t reverbPan;

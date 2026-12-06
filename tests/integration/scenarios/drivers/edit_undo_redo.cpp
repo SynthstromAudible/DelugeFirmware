@@ -6266,6 +6266,96 @@ void routingPublishedTarget(Song* song) {
 	check(modulation::checkPublished(*song) == 0, "routing-published: nothing stale after the cable edits");
 }
 
+// Every set the render can play is published, a track's or a drum's clipless set among them: each has a snapshot that
+// equals the model, and a base written to one reaches its snapshot at the next publish.
+void cliplessPublishedTarget(Song* song) {
+	namespace modulation = deluge::modulation;
+	std::fprintf(io.out, "# target clipless-published\n");
+	std::vector<ParamManagerForTimeline*> clipless;
+	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+		if (ParamManagerForTimeline* params = output->clipless_params()) {
+			clipless.push_back(params);
+		}
+		if (output->type == OutputType::KIT) {
+			for (Drum* drum : static_cast<Kit*>(output)->drums()) {
+				if (drum->type == DrumType::SOUND) {
+					if (ParamManagerForTimeline* params = static_cast<SoundDrum*>(drum)->clipless_params()) {
+						clipless.push_back(params);
+					}
+				}
+			}
+		}
+	}
+	if (clipless.empty()) {
+		std::fprintf(io.out, "# no-clipless-set\n");
+		return;
+	}
+	modulation::publishDirtyLanes(true);
+	int32_t unpublished = 0;
+	for (ParamManagerForTimeline* params : clipless) {
+		for (ParamCollectionSummary& summary : params->summaries) {
+			if (summary.paramCollection == nullptr) {
+				break;
+			}
+			unpublished += (summary.paramCollection->published() == nullptr) ? 1 : 0;
+		}
+	}
+	check(unpublished == 0, "clipless-published: every clipless collection has a snapshot");
+	check(modulation::checkPublished(*song) == 0, "clipless-published: each equals the model");
+
+	ParamCollection* collection = clipless.front()->summaries[0].paramCollection;
+	int32_t key = -1;
+	collection->forEachBase([&](int32_t k, int32_t) { key = (key < 0) ? k : key; });
+	deluge::project::DocAutoParam* lane = key >= 0 ? collection->findDocParamForKey(key) : nullptr;
+	if (lane == nullptr) {
+		return;
+	}
+	const int32_t written = lane->current_value + 34567;
+	{
+		deluge::project::EditGuard guard{deluge::project::ModelEdit::PARAM_STORE};
+		lane->current_value = written;
+	}
+	modulation::markLanesChanged(*collection);
+	modulation::publishDirtyLanes(true);
+	check(collection->published() != nullptr && collection->published()->base(key) == std::optional<int32_t>{written},
+	      "clipless-published: a base written to a clipless set is published");
+
+	// A sound drum's clipless set is walked too: one given to a drum with a row (which the render does not play) for
+	// the check, then taken away
+	SoundDrum* drum = nullptr;
+	for (Output* output = song->live.media.first_output; output != nullptr && drum == nullptr; output = output->next) {
+		if (output->type != OutputType::KIT) {
+			continue;
+		}
+		for (Drum* candidate : static_cast<Kit*>(output)->drums()) {
+			if (candidate->type == DrumType::SOUND
+			    && static_cast<SoundDrum*>(candidate)->clipless_params() == nullptr) {
+				drum = static_cast<SoundDrum*>(candidate);
+				break;
+			}
+		}
+	}
+	if (drum == nullptr) {
+		return;
+	}
+	ParamManagerForTimeline& slot = drum->clipless_slot();
+	if (slot.setupWithPatching() != Error::NONE) {
+		return;
+	}
+	Sound::initParams(&slot);
+	modulation::publishDirtyLanes(true);
+	int32_t drumUnpublished = 0;
+	for (ParamCollectionSummary& summary : slot.summaries) {
+		if (summary.paramCollection == nullptr) {
+			break;
+		}
+		drumUnpublished += (summary.paramCollection->published() == nullptr) ? 1 : 0;
+	}
+	check(drumUnpublished == 0, "clipless-published: a sound drum's clipless set is published");
+	slot.destructAndForgetParamCollections();
+	check(modulation::checkPublished(*song) == 0, "clipless-published: nothing stale once the drum's set is gone");
+}
+
 // The MPE value a played note sends, written through its Edit with the clock stopped: the lane takes it, and one undo
 // gives back what it was (the engine's own unautomated-change record).
 void recordExpressionTarget(Song* song) {
@@ -7240,6 +7330,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	stagedSnapshotTarget(song);
 	basePublishedTarget(song);
 	routingPublishedTarget(song);
+	cliplessPublishedTarget(song);
 	newShapesTarget(song);
 	instrumentRoundTripTarget(song);
 	midiParkTarget(song);
