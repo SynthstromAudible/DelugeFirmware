@@ -296,6 +296,37 @@ struct Pack<f32, N> {
 		auto whole = a.v.template ConvertTo<int32_t>();
 		return Pack{whole.template ConvertTo<float>()};
 	}
+	/// @brief @p a's lanes moved up by @p K: lane i is a's lane i − K, the lowest K lanes zero. No float arithmetic: a
+	/// vext against zero.
+	template <std::size_t K>
+	requires(K < N)
+	[[nodiscard]] [[gnu::always_inline]] friend Pack shift_up(Pack a) {
+		if constexpr (K == 0) {
+			return a;
+		}
+		else {
+			return Pack{Vector{0.f}.template Extract<static_cast<int>(N - K)>(a.v)};
+		}
+	}
+	/// @brief @p a's lanes moved down by @p K: lane i is a's lane i + K, the highest K lanes zero. No float arithmetic:
+	/// a vext against zero.
+	template <std::size_t K>
+	requires(K < N)
+	[[nodiscard]] [[gnu::always_inline]] friend Pack shift_down(Pack a) {
+		if constexpr (K == 0) {
+			return a;
+		}
+		else {
+			return Pack{a.v.template Extract<static_cast<int>(K)>(Vector{0.f})};
+		}
+	}
+	/// @brief @p a's lane @p K in every lane. No float arithmetic: a vdup from the lane.
+	template <std::size_t K>
+	requires(K < N)
+	[[nodiscard]] [[gnu::always_inline]] friend Pack broadcast(Pack a) {
+		Vector lanes = a.v;
+		return Pack{Vector{lanes.template GetLane<K>()}};
+	}
 	/// @brief @p a where @p m holds, @p b elsewhere.
 	[[nodiscard]] [[gnu::always_inline]] friend Pack select(Mask<N> m, Pack a, Pack b) {
 		// A predicate's Select, not the mask's bit blend: the optimiser keeps it as a select (vbsl), where nested
