@@ -580,7 +580,7 @@ void overriddenAtRecordStartCase(InstrumentClip* clip, ModelStackWithAutoParam* 
 	AudioEngine::audioSampleTimer += 100;
 	lane->autoParam->setCurrentValueInResponseToUserInput(500000000, deluge::bridge::target_of(*lane, std::nullopt),
 	                                                      true, len / 8, true, false);
-	const bool overriding = lane->autoParam->renewedOverridingAtTime != 0
+	const bool overriding = lane->autoParam->overriding() != 0
 	                        && deluge::modulation::workingCopy(*lane->paramCollection, lane->paramId) == nullptr;
 	const Take beforeTake = takeOf(lane);
 	actionLogger.firstAction[BEFORE] = nullptr;
@@ -689,7 +689,7 @@ void undoWhileOverridingCase(InstrumentClip* clip, ModelStackWithAutoParam* lane
 	recordAt(lane, 300000000, len / 8);
 	actionLogger.closeAction(ActionType::RECORD);
 	actionLogger.revert(BEFORE, false, false);
-	const bool overriding = lane->autoParam->renewedOverridingAtTime != 0
+	const bool overriding = lane->autoParam->overriding() != 0
 	                        && deluge::modulation::workingCopy(*lane->paramCollection, lane->paramId) == nullptr;
 	deluge::modulation::commitBeforeJob(*currentSong);
 	const bool copied = deluge::modulation::workingCopy(*lane->paramCollection, lane->paramId) != nullptr;

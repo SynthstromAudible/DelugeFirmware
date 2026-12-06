@@ -19,6 +19,7 @@
 #include "definitions_cxx.hpp"
 #include "modulation/action/action_type.h" // ActionType (used as a default-argument value below)
 #include "modulation/params/param_node_vector.h"
+#include "project/lane_play.h"        // deluge::project::lane_play (the cursor that plays a lane)
 #include "project/lane_view.h"        // deluge::project::LaneView (the lane the render plays)
 #include "project/param_automation.h" // deluge::project::DocAutoParam (held by value)
 #include "project/param_edit.h"       // deluge::project::RegionWriteResult (projectRegionFromStore)
@@ -180,23 +181,23 @@ public:
 	void setCurrentValueWithNoReversionOrRecording(ModelStackWithAutoParam const* modelStack, int32_t value);
 
 	/// @brief The value the param plays now: its lane at the playhead, else its base, as the cursor last left it.
-	[[nodiscard]] int32_t played() const { return played_; }
-	inline int32_t getCurrentValue() const { return played_; }
+	[[nodiscard]] int32_t played() const { return play_.value; }
+	inline int32_t getCurrentValue() const { return play_.value; }
 	int32_t getValuePossiblyAtPos(int32_t pos, ModelStackWithAutoParam* modelStack);
 	void notifyPingpongOccurred();
 
 	/// @brief Write @p lane's base (the model's value) and play it: edits, file reads, setup defaults.
 	void setBase(deluge::project::DocAutoParam& lane, int32_t value) {
 		deluge::project::set_base(lane, value);
-		played_ = value;
+		play_.value = value;
 	}
 	/// @brief Play @p lane's base: the cursor projected from the model after a read or a rebuild.
-	void playBase(const deluge::project::DocAutoParam& lane) { played_ = lane.current_value; }
+	void playBase(const deluge::project::DocAutoParam& lane) { play_.value = lane.current_value; }
 	/// @brief The legacy instrument's rule before a value-touching kernel: the played value becomes the base.
-	void adoptPlayedAsBase(deluge::project::DocAutoParam& lane) const { deluge::project::set_base(lane, played_); }
+	void adoptPlayedAsBase(deluge::project::DocAutoParam& lane) const { deluge::project::set_base(lane, play_.value); }
 	/// @brief Play @p value without touching the base: a transient effect (stutter, a sample preview's adopted
 	/// volume), or what a lane played carried across a rebuild of its owner.
-	void setPlayed(int32_t value) { played_ = value; }
+	void setPlayed(int32_t value) { play_.value = value; }
 
 	inline bool isAutomated(const deluge::project::DocAutoParam& doc) { return std::ssize(doc.nodes) != 0; }
 	inline bool isAutomated(deluge::project::LaneView lane) { return !lane.empty(); }
@@ -217,22 +218,17 @@ public:
 	// all automation node data. If a param has no nodes, its base value is played.
 
 private:
-	/// The played value: written by the executor (playback, interpolation, the latch), by projections from the model
-	/// (setBase, playBase) and by setPlayed; the base lives in the lane's `current_value`.
-	int32_t played_;
+	/// What the param plays and how it moves: the played value (written by the executor, by projections from the model
+	/// and by setPlayed; the base lives in the lane's `current_value`), its interpolation and its override or latch.
+	/// Stepped by the lane_play kernel.
+	deluge::project::lane_play::PlayState play_{};
 
 public:
-	// interpolation to calculate current value
-	bool hasInterpolationIncrement();
-	void resetInterpolationIncrement();
-	int32_t valueIncrementPerHalfTick;
-	float value_increment_per_half_tick_float;
-	float interpolation_increment_remainder_float;
-
-	uint32_t renewedOverridingAtTime; // If 0, it's off. If 1, it's latched until we hit some nodes / automation
-
-	// "Latching" happens when you start recording values, but then stops if you arrive at any pre-existing values. So
-	// it only works in empty stretches of time.
+	[[nodiscard]] bool hasInterpolationIncrement() const { return play_.interpolating(); }
+	void resetInterpolationIncrement() { play_.stop_interpolating(); }
+	/// @brief The override: 0 off, 1 latched until a node is reached (which only happens in empty stretches while
+	///        recording), else the sample time it began.
+	[[nodiscard]] uint32_t overriding() const { return play_.overriding; }
 
 private:
 	friend void deluge::modulation::applyRecordEvents(::Song& song);
@@ -248,12 +244,6 @@ private:
 	void setupInterpolation(ModelStackWithAutoParam const* modelStack, const ParamNode* nextNode,
 	                        int32_t effectiveLength, int32_t currentPos, bool reversed);
 
-	// interpolation to calculate current value
 	bool useFloatInterpolation(ModelStackWithAutoParam const* modelStack);
-	void calculateInterpolationIncrement(int32_t half_distance, int32_t ticks_til_next_node,
-	                                     bool use_float_interpolation);
-	void potentiallyOverrideInterpolationIncrement(int32_t limit, bool use_float_interpolation);
 	void reverseInterpolationIncrement();
-	int32_t consumeFloatInterpolationIncrement(float value_increment);
-	bool applyValueIncrement(int32_t value_increment);
 };

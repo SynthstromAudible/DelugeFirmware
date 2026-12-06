@@ -410,7 +410,7 @@ void copyOverriddenLanes(Song& song) {
 				}
 				summary.paramCollection->forEachLane([&](int32_t paramId, const project::DocAutoParam&) {
 					const std::optional<bridge::LaneTarget> lane = laneIn(owner, summary, paramId);
-					if (lane && lane->auto_param->renewedOverridingAtTime != 0) {
+					if (lane && lane->auto_param->overriding() != 0) {
 						overridden.push_back({&summary, paramId});
 					}
 				});
