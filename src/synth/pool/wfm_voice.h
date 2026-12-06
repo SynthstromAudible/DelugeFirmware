@@ -853,9 +853,7 @@ inline constexpr CostTable kWfmMovingOpCosts{.mono = 250.80f, .poly2 = 588.28f, 
 			add(x2 ? kWfmOpCosts : kWfmHeldOpCosts, 1.f);
 		}
 	}
-	return {.mono = c.mono + tone_costs(sound.tone).mono,
-	        .poly2 = c.poly2 + tone_costs(sound.tone).poly2,
-	        .poly4 = c.poly4 + tone_costs(sound.tone).poly4};
+	return c;
 }
 
 } // namespace deluge::synth::fp

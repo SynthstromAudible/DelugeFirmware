@@ -316,7 +316,9 @@ WfmRow::Settings WfmRow::settings_for(const dsp::fp::Program& amp, const RowCont
 }
 
 synth::fp::CostTable WfmRow::costs_for(const Sound& sound) {
-	return synth::fp::wfm_costs_for(sound);
+	const synth::fp::CostTable voice = synth::fp::wfm_costs_for(sound);
+	const synth::fp::CostTable tone = synth::fp::tone_costs(sound.tone);
+	return {.mono = voice.mono + tone.mono, .poly2 = voice.poly2 + tone.poly2, .poly4 = voice.poly4 + tone.poly4};
 }
 
 serialization::Value WfmRow::encode_sound(const Sound& sound) {

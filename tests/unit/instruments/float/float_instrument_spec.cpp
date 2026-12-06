@@ -536,7 +536,7 @@ describe float_instrument("the float instrument", ${
 		Script s;
 		s[0] = {note_on(0, 1, 60)};
 		std::ignore = run(rig, s, 1);
-		const sfp::CostTable c = sfp::warp_costs_for(super);
+		const sfp::CostTable c = WarpRow::costs_for(super);
 		expect(rig.host.admitted.back())
 		    .to_equal(static_cast<uint32_t>((c.mono * static_cast<float>(kBlock)) + 3200.f));
 	});

@@ -39,7 +39,7 @@ namespace warp = deluge::dsp::fp::warp;
 
 /// The saw sound's bank costs: the warp voice's with its tone chain's (NONE, SVF_AMP).
 [[nodiscard]] sfp::CostTable costs() {
-	return sfp::warp_costs_for(sfp::WarpSound{});
+	return WarpRow::costs_for(sfp::WarpSound{});
 }
 
 } // namespace

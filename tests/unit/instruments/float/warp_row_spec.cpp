@@ -348,9 +348,10 @@ describe warp_row("the warp engine row", ${
 
 	it("books the warp sound's costs", _ {
 		const sfp::CostTable got = WarpRow::costs_for(sound());
-		const sfp::CostTable want = sfp::warp_costs_for(sound());
-		expect(got.mono).to_equal(want.mono);
-		expect(got.poly4).to_equal(want.poly4);
+		const sfp::CostTable voice = sfp::warp_costs_for(sound());
+		const sfp::CostTable tone = sfp::tone_costs(sound().tone);
+		expect(got.mono).to_equal(voice.mono + tone.mono);
+		expect(got.poly4).to_equal(voice.poly4 + tone.poly4);
 	});
 });
 // clang-format on

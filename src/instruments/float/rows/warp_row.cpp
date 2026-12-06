@@ -241,7 +241,9 @@ bool WarpRow::decode_sound(const serialization::Value& value, Sound& sound) {
 }
 
 synth::fp::CostTable WarpRow::costs_for(const Sound& sound) {
-	return synth::fp::warp_costs_for(sound);
+	const synth::fp::CostTable voice = synth::fp::warp_costs_for(sound);
+	const synth::fp::CostTable tone = synth::fp::tone_costs(sound.tone);
+	return {.mono = voice.mono + tone.mono, .poly2 = voice.poly2 + tone.poly2, .poly4 = voice.poly4 + tone.poly4};
 }
 
 template <class V>

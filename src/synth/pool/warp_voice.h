@@ -488,7 +488,7 @@ namespace detail {
 			any = true;
 		}
 	}
-	return detail::sum_of(any ? cost : kWarpVoiceCosts, tone_costs(sound.tone));
+	return any ? cost : kWarpVoiceCosts;
 }
 
 } // namespace deluge::synth::fp
