@@ -127,7 +127,7 @@ function(deluge_test_library_variant library suffix)
   target_compile_options(${variant} PRIVATE "$<$<COMPILE_LANGUAGE:C,CXX>:${arg_OPTIONS}>")
 endfunction()
 
-# The flag sets the dsp specs are held to beside the tree's own: the device's float flags, and the fused multiply-add an
+# The flag sets the dsp specs are held to beside the tree's own: unsafe-math float flags, and the fused multiply-add an
 # FMA target runs (x86 only: the A9 has none and an arm64 host rejects -mfma).
 set(DELUGE_TEST_UNSAFE_MATH_OPTIONS -O2 -funsafe-math-optimizations)
 set(DELUGE_TEST_FMA_OPTIONS -mfma)

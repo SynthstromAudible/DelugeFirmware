@@ -168,7 +168,6 @@ add_compile_options($<$<COMPILE_LANGUAGE:CXX>:-isystem${DELUGE_CXX_INCLUDE}/arm-
 
 add_compile_options(
   -fmessage-length=0
-  -funsafe-math-optimizations # required to use NEON instead of VFPv3 for floating point
 )
 
 # validateParams()'s static_assert in modulation/params/param.cpp walks far

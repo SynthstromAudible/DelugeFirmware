@@ -41,8 +41,8 @@
 /// **The scalar and the pack round alike.** Every float operation here, scalar or packed, is written in this file's
 /// own function bodies, each opening with `#pragma clang fp contract(off) reassociate(off) reciprocal(off)`. Clang
 /// fixes an instruction's float semantics in the function body that contains it, and inlining keeps them, so these
-/// operations neither fuse, reorder nor take a reciprocal, whatever float flags the including file is built with (the
-/// device's `-funsafe-math-optimizations` among them). That is why the pack's lanes are a GNU vector
+/// operations neither fuse, reorder nor take a reciprocal, whatever float flags the including file is built with (a
+/// `-funsafe-math-optimizations` build's among them). That is why the pack's lanes are a GNU vector
 /// (@ref detail::F32Lanes) whose `+`, `−` and `*` are written here: Argon's and arm_neon.h's operations, and SIMDe's on
 /// a host, are bodies in their own headers, compiled under the including file's flags. On a NEON target the vector
 /// operations are the NEON instructions. The fused @ref mul_add is the exact `fma` in either form.
@@ -51,7 +51,7 @@
 /// ignored on 32-bit ARM). It licenses only rewrites that treat a zero's sign as insignificant, and the operations here
 /// (+, −, ·, the comparisons, select; no division) carry a zero's sign into nothing but other zeros, so at worst a lane
 /// and its scalar reference could differ in the sign of a zero; the unsafe-math specs
-/// (tests/unit/dsp/unsafe_math/*_unsafe_math_spec.cpp) hold them bit for bit under the device's flags.
+/// (tests/unit/dsp/unsafe_math/*_unsafe_math_spec.cpp) hold them bit for bit under those flags.
 ///
 /// A lane of a pack's result is then bit for bit the scalar result under flush-to-zero (fp::FlushToZero), which ARMv7
 /// NEON always applies. The scalar overloads here (mul_add, abs, sum) complete the set so that a kernel step written

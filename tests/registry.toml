@@ -2241,6 +2241,32 @@ areas = ["tooling"]
 run = ["python3", "-m", "unittest", "test_check_doc_hygiene"]
 
 [[harness]]
+name = "float-autovec"
+path = "."
+level = "unit"
+runner = "script"
+kind = "regression"
+status = "gate"
+gates = "no float loop in the device build is left scalar by Clang's ARMv7 rule: each is vectorized or marked DELUGE_VECTORIZE_FLOAT_LOOP or vectorize(disable)"
+areas = ["tooling", "dsp", "effects"]
+build = []
+run = ["python3", "scripts/check_float_autovec.py"]
+requires = ["cmake", "clang"]
+tier = "nightly"
+job = "tooling"
+# Every Release unit of the device build compiled once at -j16, its tree configured.
+runtime_s = 240
+
+[[harness]]
+name = "float-autovec-selftest"
+template = "unittest"
+path = "scripts"
+gates = "the float-autovec check compiles the Release units without ThinLTO and counts Clang's unsafe-FP remark, which a plain float loop draws and a marked one does not"
+areas = ["tooling"]
+run = ["python3", "-m", "unittest", "test_check_float_autovec"]
+requires = ["clang"]
+
+[[harness]]
 name = "spec-comparisons-selftest"
 template = "unittest"
 path = "scripts"

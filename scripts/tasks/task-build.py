@@ -185,7 +185,6 @@ def device_cxx_env(root: Path, config: str) -> dict[str, str]:
         "-mfloat-abi=hard",
         "-mthumb",
         "-mlittle-endian",
-        "-funsafe-math-optimizations",
         "-stdlib=libstdc++",
         f"--sysroot={sysroot}",
         f"--gcc-toolchain={gcc}",

@@ -17,6 +17,8 @@
 
 #include "effects/slot_chain.h"
 
+#include "dsp/core/vectorize.h"
+
 #include "plugin/plugin.h"
 
 #include <clap/ext/params.h>
@@ -293,9 +295,12 @@ plugin::Status crossfade(SlotChain* from, SlotChain* to, std::span<float> left, 
 		if (to != nullptr) {
 			status = busier(status, to->run(l, r, transport, piece_events, nullptr, shared));
 		}
+		// Equal gain: the outputs are correlated; the new chain alone at the block's last sample. The ramp multiplies
+		// by 1/n (NEON has no divide).
+		const float inv_n = 1.f / static_cast<float>(n);
+		DELUGE_VECTORIZE_FLOAT_LOOP
 		for (std::size_t i = 0; i < m; ++i) {
-			// Equal gain: the outputs are correlated; the new chain alone at the block's last sample
-			const float t = static_cast<float>(start + i + 1) / static_cast<float>(n);
+			const float t = static_cast<float>(start + i + 1) * inv_n;
 			l[i] = (l[i] * t) + (old_left[i] * (1.f - t));
 			r[i] = (r[i] * t) + (old_right[i] * (1.f - t));
 		}

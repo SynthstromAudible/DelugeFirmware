@@ -40,7 +40,7 @@
 
 using namespace deluge::dsp;
 
-// The spec's own float arithmetic rounds as written, as the kernels' does, so its twin built with the device's float
+// The spec's own float arithmetic rounds as written, as the kernels' does, so its twin built with unsafe-math float
 // flags (float_oscillators_unsafe_math_spec) holds the kernels to the same records. The headers above pin themselves.
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 

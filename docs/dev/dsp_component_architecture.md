@@ -769,7 +769,7 @@ the codec and the UI.
   table, the MkI log-sine and exp tables) is built once at 44.1 kHz by `generate`, with the same libm calls in the same
   order the engine always made, and owned by `DxEngine` in its heap block, allocated on first DX use. Every lookup
   (`lookup.h`) and kernel that reads them takes a `const Tables*` in its Coefficients, as the delay is lent its tape:
-  no table is rodata, because the build's `-funsafe-math-optimizations` and two libms must not move a word, and
+  no table is rodata, because a `-funsafe-math-optimizations` build and two libms must not move a word, and
   `generate` is pinned against the verbatim reference word for word.
 - **The buses lent the same way.** The two intermediate buses operators render into are one `dx7::Buses`, owned by
   `DxEngine` and passed to `Graph::render_block` and `Voice::render_block` per block: voices render one at a time, and a
@@ -1392,8 +1392,8 @@ Two rules on the arithmetic itself, because a float kernel's result depends on h
   reciprocal(off)`, and so does each of `Pack<f32, N>`'s operations, which `core/pack_f32.h` writes on a GNU vector
   in its own bodies rather than through Argon or `arm_neon.h`, whose bodies would compile under the including
   translation unit's flags. Clang fixes an operation's float semantics where its body is compiled, so the compiler
-  neither fuses, reorders nor takes a reciprocal on its own, whatever flags the including translation unit has (the
-  device's `-funsafe-math-optimizations` among them). Their `_unsafe_math` spec twins hold every lane to `Mono`
+  neither fuses, reorders nor takes a reciprocal on its own, whatever flags the including translation unit has (a
+  `-funsafe-math-optimizations` build's among them). Their `_unsafe_math` spec twins hold every lane to `Mono`
   under those flags. No-signed-zeros stays set under them (`#pragma float_control(precise, on)` is ignored on 32-bit
   ARM); it can change at most the sign of a zero. Output is bit-identical across machines per fusion policy (the
   unfused host build equals the A9); fused against unfused is held to a tolerance spec.
@@ -2249,10 +2249,10 @@ them on x86, ARM and under UBSan.
 - **`Twiddles`** (`twiddles.h`): the factor list and the stage and real-split twiddles, laid out over one block the
   caller lends (`storage_bytes`, `lay_out`), generated in three stages (`factor`, `generate_stage_twiddles`,
   `generate_super_twiddles`) so a loader can yield between them. The phase is float arithmetic and cos/sin take it as
-  a double, in NE10's operand order, because the tables differ when that order changes: the firmware builds float code
-  with `-funsafe-math-optimizations`, under which NE10's tables differ from the plain build's from 32 points up, and
-  `twiddles_shipping_spec` holds the tables at those flags to the records made at them. In the shipping image both
-  generators compile to NE10's float sequence: the same reciprocal of the length, multiply order, conversions and
+  a double, in NE10's operand order, because the tables differ when that order changes: under `-funsafe-math-optimizations` NE10's
+  tables differ from the plain build's from 32 points up, and `twiddles_unsafe_math_spec` holds the tables at those
+  flags to the records made at them; the firmware builds without it, so `twiddles_spec`'s plain records are the
+  device's tables. Under that flag both generators compile to NE10's float sequence: the same reciprocal of the length, multiply order, conversions and
   cos, floor, sin, floor calls (NE10's `vmla.f64` is a `vmul.f64` and a `vadd.f64` here, which round the same: the
   A9's VFPv3 has no fused multiply-add).
 - **`RealFft`** (`real_fft.h`): forward from 2^m samples to 2^(m−1)+1 bins and inverse back, over lent tables and

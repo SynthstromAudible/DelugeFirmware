@@ -16,6 +16,7 @@
  */
 
 #include "dsp/float/wavetable/frame_map.h"
+#include "dsp/core/vectorize.h"
 
 #include <algorithm>
 #include <argon.hpp>
@@ -126,6 +127,7 @@ void block_product(const f32* matrix, uint32_t rows, uint32_t inner, Columns src
 		std::fill_n(out, width, 0.f);
 		for (uint32_t j = 0; j < inner; ++j) {
 			const f32* in = src.base + (j * src.stride);
+			DELUGE_VECTORIZE_FLOAT_LOOP
 			for (std::size_t x = 0; x < width; ++x) {
 				out[x] = out[x] + (m[j] * in[x]);
 			}

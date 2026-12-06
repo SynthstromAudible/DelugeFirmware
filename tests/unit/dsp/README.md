@@ -15,7 +15,7 @@ one ctest test per spec file, named after the file. `core/` is the fixed-point c
 | --- | --- | --- | --- |
 | `.` | `dsp_specs` | host, arm, ubsan (`triangle_distribution_spec`: host) | the tree's |
 | `fused/` | `dsp_fused_specs` | host, ubsan (x86 hosts) | `-mfma`: the fused policy an FMA target runs |
-| `unsafe_math/` | `dsp_unsafe_math_specs` | host, arm, ubsan | `-O2 -funsafe-math-optimizations`: the device's float flags |
+| `unsafe_math/` | `dsp_unsafe_math_specs` | host, arm, ubsan | `-O2 -funsafe-math-optimizations`: unsafe-math float flags |
 | `arm/` | `dsp_arm_specs` | arm | the A9's own assembly |
 
 The drivers link the libraries as each tree builds them (`tests/support/cmake/libs.cmake`): `deluge_dsp_fixed`,

@@ -21,18 +21,16 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// `CMakeToolchainDeluge.cmake`'s `ARCH_FLAGS`, plus `-funsafe-math-optimizations` (required for
-/// NEON rather than VFPv3 floating point).
+/// `CMakeToolchainDeluge.cmake`'s `ARCH_FLAGS`.
 ///
 /// Shared by the host verify compile and the device compile so the two cannot drift apart.
-const ARM_ARCH_FLAGS: [&str; 7] = [
+const ARM_ARCH_FLAGS: [&str; 6] = [
     "-mcpu=cortex-a9",
     "-mfpu=neon",
     "-mfloat-abi=hard",
     "-mthumb",
     "-mthumb-interwork",
     "-mlittle-endian",
-    "-funsafe-math-optimizations",
 ];
 
 // Must match the revisions in `cmake/deps.cmake`.

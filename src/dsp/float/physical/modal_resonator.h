@@ -95,7 +95,19 @@ public:
 		for (std::size_t i = 0; i < b_.bound; ++i) {
 			glide ? group<true>(i, in) : group<false>(i, in);
 		}
-		for (std::size_t t = 0; t < n; ++t) {
+		// Each sample's four lane sums in lane order, ((a0 + a1) + a2) + a3: four samples at a time as a transpose and
+		// three pack adds (the same additions in the same order), the rest one at a time.
+		std::size_t t = 0;
+		for (; t + 4 <= n; t += 4) {
+			std::array<V, 4> l{acc_left_[t], acc_left_[t + 1], acc_left_[t + 2], acc_left_[t + 3]};
+			std::array<V, 4> r{acc_right_[t], acc_right_[t + 1], acc_right_[t + 2], acc_right_[t + 3]};
+			transpose(l);
+			transpose(r);
+			(((l[0] + l[1]) + l[2]) + l[3]).store(&left[t]);
+			(((r[0] + r[1]) + r[2]) + r[3]).store(&right[t]);
+		}
+#pragma clang loop vectorize(disable) interleave(disable) // at most three samples
+		for (; t < n; ++t) {
 			left[t] = ((acc_left_[t].get(0) + acc_left_[t].get(1)) + acc_left_[t].get(2)) + acc_left_[t].get(3);
 			right[t] = ((acc_right_[t].get(0) + acc_right_[t].get(1)) + acc_right_[t].get(2)) + acc_right_[t].get(3);
 		}

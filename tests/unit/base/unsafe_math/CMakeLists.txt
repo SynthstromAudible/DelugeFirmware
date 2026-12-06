@@ -1,4 +1,4 @@
-# divide.h's specs under the device's float flags (-O2 -funsafe-math-optimizations), under which the compiler may
+# divide.h's specs under unsafe-math float flags (-O2 -funsafe-math-optimizations), under which the compiler may
 # multiply by the reciprocal instead of dividing: every quotient must still be exact. A host tree off Linux builds none.
 if(DELUGE_TEST_TREE STREQUAL "host" AND NOT (UNIX AND NOT APPLE))
   return()
