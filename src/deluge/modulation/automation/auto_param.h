@@ -241,8 +241,6 @@ private:
 	static void writeRecordedValue(deluge::project::DocAutoParam& lane, const deluge::modulation::RecordEvent& event);
 	static bool deleteRedundantNodeInLinearRun(deluge::project::DocAutoParam& doc, int32_t lastNodeInRunI,
 	                                           int32_t effectiveLength, bool mayLoopAroundBackToEnd = true);
-	void setupInterpolation(ModelStackWithAutoParam const* modelStack, const ParamNode* nextNode,
-	                        int32_t effectiveLength, int32_t currentPos, bool reversed);
 
 	bool useFloatInterpolation(ModelStackWithAutoParam const* modelStack);
 	void reverseInterpolationIncrement();

@@ -21,6 +21,7 @@
 #include "project/param_automation.h"
 
 #include <cstdint>
+#include <optional>
 
 /// The cursor that plays a lane: a play state stepped over a read-only view of the lane's nodes. It reaches no
 /// collection and notifies nothing; while recording it writes only the working copy it is handed.
@@ -86,6 +87,31 @@ bool tick_ticks(PlayState& state, int32_t ticks);
 /// @brief Set up the interpolation from @p state's value toward @p next, at @p pos, as an override eases out.
 void setup_interpolation(PlayState& state, const ParamNode& next, int32_t length, int32_t pos, bool reversed,
                          bool float_interpolation, uint32_t now);
+/// @brief What one step of the cursor did, for the caller to act on.
+struct Step {
+	int32_t ticks_to_next{kNoNextNode};
+	bool at_node{};                   ///< the cursor reached a node (the caller's checks on the lane's end run then)
+	std::optional<int32_t> old_value; ///< set when the cursor jumped to a node's value (the caller notifies)
+	bool stray{};                ///< a trailing node at or past the length was played without (the caller posts it)
+	bool copy_written{};         ///< the drift-back wrote the working copy
+	bool latched_without_copy{}; ///< a latch reached a node while recording with no working copy to write
+};
+
+/// @brief The cursor at @p where's position: nothing until a node is reached; at a node, the jump, the override and
+///        latch rules, and the interpolation toward the next node; while recording with @p copy, the drift-back that
+///        writes the reached node, inserts one where the clearing ends and deletes redundant nodes in a run, in @p
+///        copy.
+/// @param lane What plays: @p copy's nodes while recording with a copy, else the published lane.
+/// @param plays_published Whether @p lane is a published lane, which cannot change: a trailing node at or past the
+///        length is then played without, and flagged.
+Step step(LaneView lane, PlayState& state, const Context& where, DocAutoParam* copy, bool plays_published);
+
+/// @brief Delete the node before @p last_i when it lies on the straight or flat run to it.
+/// @param could_loop_back Whether the run may wrap from the lane's start back to its end.
+/// @return Whether a node was deleted.
+bool delete_redundant_node_in_linear_run(DocAutoParam& lane, int32_t last_i, int32_t length,
+                                         bool could_loop_back = true);
+
 /// @brief Override the lane from @p now: the value set by hand holds for a moment before the lane is followed again.
 void override_from(PlayState& state, uint32_t now);
 /// @brief Latch the lane: it holds its value until the cursor reaches a node.

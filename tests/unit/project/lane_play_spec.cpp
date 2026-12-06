@@ -5,6 +5,7 @@
 #include <cppspec.hpp>
 #include <cstdint>
 #include <limits>
+#include <optional>
 
 using deluge::project::DocAutoParam;
 using deluge::project::LaneView;
@@ -33,7 +34,7 @@ play::Context at(int32_t pos, bool reversed = false) {
 } // namespace
 
 // clang-format off
-describe lane_play("a lane's play state, seeked and ticked", ${
+describe lane_play("a lane's play state, seeked, ticked and stepped", ${
 	it("seeks between stepped nodes to the left node's value, not interpolating", _ {
 		DocAutoParam lane = lane_of({{0, 1000, false}, {48, 2000, false}});
 		play::PlayState state;
@@ -119,6 +120,115 @@ describe lane_play("a lane's play state, seeked and ticked", ${
 		expect(state.overriding).to_equal(1u);
 		play::cancel_override(state);
 		expect(state.overriding).to_equal(0u);
+	});
+
+	it("waits until the next node, returning the ticks to it", _ {
+		DocAutoParam lane = lane_of({{0, 1000, false}, {48, 2000, false}});
+		play::PlayState state{.value = 1000};
+		play::Step step = play::step(LaneView::of(lane), state, at(10), nullptr, true);
+		expect(step.ticks_to_next).to_equal(38);
+		expect(step.old_value.has_value()).to_equal(false);
+	});
+
+	it("jumps at a stepped node and returns the ticks to the next", _ {
+		DocAutoParam lane = lane_of({{0, 1000, false}, {48, 2000, false}});
+		play::PlayState state{.value = 1000};
+		play::Step step = play::step(LaneView::of(lane), state, at(48), nullptr, true);
+		expect(state.value).to_equal(2000);
+		expect(step.old_value.value_or(0)).to_equal(1000);
+		expect(step.ticks_to_next).to_equal(48);
+	});
+
+	it("does not jump at an interpolated node unless every node must update", _ {
+		DocAutoParam lane = lane_of({{0, 1000, false}, {48, 2000, true}});
+		play::PlayState state{.value = 1000};
+		expect(play::step(LaneView::of(lane), state, at(48), nullptr, true).old_value.has_value()).to_equal(false);
+		play::Context every = at(48);
+		every.must_update_at_every_node = true;
+		expect(play::step(LaneView::of(lane), state, every, nullptr, true).old_value.value_or(0)).to_equal(1000);
+		expect(state.value).to_equal(2000);
+	});
+
+	it("reversed, wraps to the node at the start and takes the value on its left", _ {
+		DocAutoParam lane = lane_of({{0, 1000, false}, {48, 2000, false}});
+		play::PlayState state{.value = 1000};
+		play::Step step = play::step(LaneView::of(lane), state, at(0, true), nullptr, true);
+		expect(state.value).to_equal(2000);
+		expect(step.ticks_to_next).to_equal(48);
+	});
+
+	it("holds an override inside its window", _ {
+		DocAutoParam lane = lane_of({{0, 1000, false}, {48, 2000, false}});
+		play::Context where = at(48);
+		play::PlayState state{.value = 1500, .overriding = where.now - 100};
+		play::Step step = play::step(LaneView::of(lane), state, where, nullptr, true);
+		expect(state.value).to_equal(1500);
+		expect(state.overriding).to_equal(where.now - 100);
+		expect(step.ticks_to_next).to_equal(48);
+	});
+
+	it("cancels an old override at a stepped node, then jumps", _ {
+		DocAutoParam lane = lane_of({{0, 1000, false}, {48, 2000, false}});
+		play::PlayState state{.value = 1500, .overriding = 5};
+		(void)play::step(LaneView::of(lane), state, at(48), nullptr, true);
+		expect(state.overriding).to_equal(0u);
+		expect(state.value).to_equal(2000);
+	});
+
+	it("limits the increment toward an interpolated node while an override eases out", _ {
+		DocAutoParam lane = lane_of({{0, 1000, false}, {48, 1000000, true}});
+		play::Context where = at(0);
+		const uint32_t stamp = where.now - play::kSamplesToIgnoreAfterBeginOverride - 1;
+		play::PlayState state{.value = 1000, .overriding = stamp};
+		(void)play::step(LaneView::of(lane), state, where, nullptr, true);
+		expect(state.increment_per_half_tick).to_equal(1 << (26 - play::kOverrideDurationMagnitudeInterpolating));
+		expect(state.overriding).to_equal(stamp);
+	});
+
+	it("recording a latch, writes the reached node and inserts one where the clearing ends", _ {
+		DocAutoParam copy = lane_of({{0, 1000, false}, {48, 2000, false}});
+		play::Context where = at(48);
+		where.recording = {.active = true, .ticks_to_clear = 10, .cut_pos = 1000};
+		play::PlayState state{.value = 1500, .overriding = 1};
+		play::Step step = play::step(LaneView::of(copy), state, where, &copy, false);
+		expect(copy.nodes.size()).to_equal(3);
+		expect(copy.nodes[1].value).to_equal(1500);
+		expect(copy.nodes[1].interpolated).to_equal(true);
+		expect(copy.nodes[2].pos).to_equal(58);
+		expect(copy.nodes[2].value).to_equal(2000);
+		expect(copy.nodes[2].interpolated).to_equal(true);
+		expect(step.copy_written).to_equal(true);
+		expect(step.ticks_to_next).to_equal(10);
+		expect(state.overriding).to_equal(1u);
+	});
+
+	it("recording a latch before the cut, ends the clearing at the cut with a stepped node", _ {
+		DocAutoParam copy = lane_of({{0, 1000, false}, {48, 2000, false}});
+		play::Context where = at(48);
+		where.recording = {.active = true, .ticks_to_clear = 10, .cut_pos = 55};
+		play::PlayState state{.value = 1500, .overriding = 1};
+		play::Step step = play::step(LaneView::of(copy), state, where, &copy, false);
+		expect(copy.nodes[2].pos).to_equal(55);
+		expect(copy.nodes[2].interpolated).to_equal(false);
+		expect(step.ticks_to_next).to_equal(7);
+	});
+
+	it("recording a latch with no working copy, writes nothing and says so", _ {
+		DocAutoParam lane = lane_of({{0, 1000, false}, {48, 2000, false}});
+		play::Context where = at(48);
+		where.recording = {.active = true, .ticks_to_clear = 10, .cut_pos = 1000};
+		play::PlayState state{.value = 1500, .overriding = 1};
+		play::Step step = play::step(LaneView::of(lane), state, where, nullptr, true);
+		expect(step.latched_without_copy).to_equal(true);
+		expect(lane.nodes.size()).to_equal(2);
+	});
+
+	it("plays a published lane without a trailing node at or past the length, and flags it", _ {
+		DocAutoParam lane = lane_of({{0, 1000, false}, {48, 2000, false}, {96, 3000, false}});
+		play::PlayState state{.value = 1000};
+		play::Step step = play::step(LaneView::of(lane), state, at(10), nullptr, true);
+		expect(step.stray).to_equal(true);
+		expect(step.ticks_to_next).to_equal(38);
 	});
 });
 

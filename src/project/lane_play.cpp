@@ -16,6 +16,7 @@
  */
 
 #include "project/lane_play.h"
+#include "project/edit_guard.h"
 #include "project/param_edit.h"
 
 #include <algorithm>
@@ -182,6 +183,279 @@ bool tick_ticks(PlayState& state, int32_t ticks) {
 	        ? saturating_increment(state.increment_per_half_tick, half_ticks)
 	        : consume_float_increment(state, state.increment_float * static_cast<float>(half_ticks));
 	return apply_increment(state, increment);
+}
+
+namespace {
+
+/// The latch's end: it eases out from the clearing time before now (0 and 1 mean off and latched).
+void end_latch(PlayState& state, uint32_t now) {
+	state.overriding = now - kSamplesToClearAfterRecord;
+	if (state.overriding <= 1) {
+		state.overriding = 0xFFFFFFFF;
+	}
+}
+
+/// What follows the override rules at a reached node.
+enum class Then : uint8_t { PLAY, LEAVE, RECORD };
+
+} // namespace
+
+Step step(LaneView lane, PlayState& state, const Context& where, DocAutoParam* copy, bool plays_published) {
+	Step result;
+	if (lane.empty()) {
+		return result;
+	}
+	const int32_t pos = where.pos;
+	const int32_t length = where.length;
+	const bool reversed = where.reversed;
+
+	// No node should be at or past the length; a published lane, which cannot change, plays without it
+	if (plays_published && lane[lane.size() - 1].pos >= length) {
+		result.stray = true;
+		lane.nodes = lane.nodes.first(lane.nodes.size() - 1);
+		if (lane.empty()) {
+			return result;
+		}
+	}
+
+	// The node here or next in the direction of play: reversed, the search is one to the left of the lower bound
+	int32_t i_reached = lane.first_at_or_after(pos + static_cast<int32_t>(reversed)) - static_cast<int32_t>(reversed);
+	if (i_reached < 0) {
+		i_reached += lane.size();
+	}
+	else if (i_reached >= lane.size()) {
+		i_reached = 0;
+	}
+	const ParamNode* reached = &lane[i_reached];
+	if (int32_t until = reached->pos - pos; until != 0) {
+		if (reversed) {
+			until = -until;
+		}
+		if (until < 0) {
+			until += length;
+		}
+		result.ticks_to_next = until;
+		return result;
+	}
+
+	result.at_node = true;
+	int32_t value_reached = reached->value;
+	bool no_jump = reached->interpolated && where.may_interpolate;
+	state.stop_interpolating();
+
+	int32_t i_right = (i_reached + 1 >= lane.size()) ? 0 : i_reached + 1;
+	const ParamNode* next = &lane[i_right];
+	if (reversed) {
+		const int32_t i_left = (i_reached == 0) ? lane.size() - 1 : i_reached - 1;
+		if (!no_jump) {
+			value_reached = lane[i_left].value; // reversed, a stepped stretch plays the value on its left
+		}
+		next = &lane[i_left];
+	}
+
+	Then then = Then::PLAY;
+	if (state.overriding == 1) {
+		// Latched: recording writes over the node; otherwise the latch ends here, and nothing else happens yet
+		if (where.recording.active) {
+			then = Then::RECORD;
+		}
+		else {
+			end_latch(state, where.now);
+			then = Then::LEAVE;
+		}
+	}
+	else if (state.overriding != 0) {
+		const auto since_end = static_cast<int32_t>(where.now - state.overriding - kSamplesToIgnoreAfterBeginOverride);
+		if (since_end <= 0 && !where.recording.active) {
+			then = Then::LEAVE;
+		}
+		else {
+			const bool cancel = (!where.may_interpolate || !next->interpolated)
+			                    && since_end >= kUninterpolatedNodeCancelsOverridingAfterSamples;
+			if (cancel) {
+				state.overriding = 0;
+			}
+			else if (where.recording.active) {
+				then = Then::RECORD;
+			}
+		}
+	}
+
+	if (then == Then::RECORD) {
+		if (copy == nullptr) {
+			result.latched_without_copy = true;
+			then = Then::LEAVE;
+		}
+		else {
+			result.copy_written = true;
+			auto& nodes = copy->nodes;
+			ParamNode& written = nodes[i_reached];
+			reached = &written;
+
+			int32_t ticks_til_next = next->pos - reached->pos;
+			if (reversed) {
+				ticks_til_next = -ticks_til_next;
+			}
+			if (ticks_til_next < 0) {
+				ticks_til_next += length;
+			}
+			int32_t ticks_to_clear = where.recording.ticks_to_clear;
+			int32_t ends_pos = 0;
+			int32_t ends_value = 0;
+			bool interpolate_new = true;
+			const bool clears_past_next = ticks_til_next > ticks_to_clear;
+			bool inserting = clears_past_next;
+			if (clears_past_next) {
+				bool value_needed = true;
+				if (where.recording.arranging_song) {
+					// Recording the song's lane into the arrangement: one node at the start, and only if none is there
+					if (nodes.firstAtOrAfter(1) - 1 >= 0) {
+						inserting = false;
+						value_needed = false;
+					}
+					else {
+						ends_pos = 0;
+						interpolate_new = false;
+					}
+				}
+				else {
+					if (reversed) {
+						ticks_to_clear = -ticks_to_clear;
+					}
+					ends_pos = reached->pos + ticks_to_clear;
+					const int32_t cut = where.recording.cut_pos;
+					if (reversed) {
+						ends_pos = std::max(ends_pos, cut);
+						if (ends_pos < 0) {
+							ends_pos += length;
+						}
+					}
+					else {
+						if (ends_pos >= cut) {
+							ends_pos = cut;
+							interpolate_new = false;
+						}
+						if (ends_pos >= length) {
+							ends_pos -= length;
+						}
+					}
+				}
+				if (value_needed) {
+					ends_value = getValueAtPos(LaneView::of(*copy), static_cast<uint32_t>(ends_pos), length, reversed);
+				}
+			}
+			else if (state.overriding == 1) {
+				// The next node is within the clearing: the latch ends, easing out only toward an interpolated node
+				if (!next->interpolated) {
+					state.overriding = 0;
+				}
+				else {
+					end_latch(state, where.now);
+				}
+			}
+
+			if (!where.pingponged) {
+				written.value = state.value;
+			}
+			written.interpolated = true;
+			no_jump = true;
+			bool reget_next = !reversed && delete_redundant_node_in_linear_run(*copy, i_reached, length);
+			if (inserting) {
+				if (const int32_t i_new = nodes.insertSorted(ends_pos).value_or(-1); i_new != -1) {
+					if (reversed) {
+						if (i_new <= i_reached) {
+							i_reached++;
+						}
+						reached = &nodes[i_reached];
+					}
+					i_right = i_new;
+					ParamNode& inserted = nodes[i_right];
+					inserted.value = ends_value;
+					inserted.interpolated = interpolate_new;
+					next = &inserted;
+					if (!reversed) {
+						reget_next = delete_redundant_node_in_linear_run(*copy, i_right, length);
+					}
+				}
+			}
+			if (reget_next) {
+				i_right = nodes.firstAtOrAfter(pos + 1);
+				if (i_right == std::ssize(nodes)) {
+					i_right = 0;
+				}
+				next = &nodes[i_right];
+			}
+		}
+	}
+
+	if (then != Then::LEAVE) {
+		if ((!no_jump || where.must_update_at_every_node) && state.overriding == 0) {
+			result.old_value = state.value;
+			state.value = value_reached;
+		}
+		if (where.may_interpolate && (reversed ? reached : next)->interpolated) {
+			setup_interpolation(state, *next, length, pos, reversed, where.float_interpolation, where.now);
+		}
+	}
+
+	int32_t ticks = next->pos - pos;
+	if (reversed) {
+		ticks = -ticks;
+	}
+	if (ticks <= 0) {
+		ticks += length;
+	}
+	result.ticks_to_next = ticks;
+	return result;
+}
+
+bool delete_redundant_node_in_linear_run(DocAutoParam& lane, int32_t last_i, int32_t length, bool could_loop_back) {
+	deluge_model_note_structural_edit(static_cast<uint8_t>(ModelEdit::NODE_KERNEL));
+	auto& nodes = lane.nodes;
+	const auto count = static_cast<int32_t>(std::ssize(nodes));
+	if (count < 3) {
+		return false;
+	}
+	const ParamNode& last = nodes[last_i];
+	int32_t middle_i = last_i - 1;
+	if (middle_i == -1) {
+		if (!could_loop_back) {
+			return false;
+		}
+		middle_i = count - 1;
+	}
+	const ParamNode& middle = nodes[middle_i];
+	if (!last.interpolated && middle.interpolated) {
+		return false;
+	}
+	int32_t first_i = middle_i - 1;
+	if (first_i == -1) {
+		if (!could_loop_back) {
+			return false;
+		}
+		first_i = count - 1;
+	}
+	const ParamNode& first = nodes[first_i];
+	bool redundant = middle.value == first.value && (middle.value == last.value || !middle.interpolated);
+	if (!redundant && middle.interpolated) {
+		// On the straight line from first to last: its share of the rise matches its share of the distance
+		const float value_fraction = static_cast<float>((middle.value >> 1) - (first.value >> 1))
+		                             / static_cast<float>((last.value >> 1) - (first.value >> 1));
+		int32_t first_to_last = last.pos - first.pos;
+		if (first_to_last <= 0) {
+			first_to_last += length;
+		}
+		int32_t first_to_middle = middle.pos - first.pos;
+		if (first_to_middle <= 0) {
+			first_to_middle += length;
+		}
+		redundant =
+		    std::round(value_fraction * static_cast<float>(first_to_last)) == static_cast<float>(first_to_middle);
+	}
+	if (redundant) {
+		nodes.erase(nodes.begin() + middle_i);
+	}
+	return redundant;
 }
 
 void override_from(PlayState& state, uint32_t now) {
