@@ -24,12 +24,15 @@
 #include "modulation/params/param.h"
 #include "util/d_string.h"
 #include <cstdint>
+#include <optional>
+#include <span>
 
 class InstrumentClip;
 class Song;
 class Clip;
 class ParamManagerForTimeline;
 class Kit;
+class SoundDrum;
 class Sound;
 class StereoSample;
 class TimelineCounter;
@@ -38,11 +41,17 @@ class GlobalEffectableForClip;
 class ModelStack;
 class ModelStackWithTimelineCounter;
 class ModelStackWithAutoParam;
+class ModelStackWithParamId;
 class MIDICable;
 class LearnedMIDI;
 class ParamManager;
 class Serializer;
 class Deserializer;
+class PresetSaveValues;
+class PatchCableSet;
+class PatchingReservation;
+class ModelStackWithThreeMainThings;
+enum class Polarity : uint8_t;
 
 inline const char* outputTypeToString(OutputType type) {
 	switch (type) {
@@ -85,6 +94,30 @@ public:
 	virtual bool matchesPreset(OutputType otherType, int32_t channel, int32_t channelSuffix, char const* otherName,
 	                           char const* dirPath) = 0;
 
+	// Make the saved values the in-memory baseline. Either every baseline is rebased or,
+	// when storage cannot be prepared, none is.
+	Error captureSavedPreset(Song* song, Clip* clip, PresetSaveValues& saved);
+	// The same for one sound drum, after saving its kit row as a sound preset.
+	Error captureSavedDrumPreset(Song* song, SoundDrum* drum, ParamManager* manager, PresetSaveValues& saved);
+	// Makes value the parameter's baseline. saved, the manager whose values were saved, keeps them.
+	// Every other clip, note row and backup keeps its offset and relative curve, so its value moves with
+	// the baseline. A route created in one takes the polarity saved. Call preparePresetParameter() first.
+	Error rebasePresetParameter(Song* song, ModControllable* owner, deluge::modulation::params::Kind kind, int32_t id,
+	                            int32_t value, ParamManager* saved, std::optional<Polarity> polarity = std::nullopt);
+	// Value-neutral: allocates any clip storage the rebase will need.
+	Error preparePresetParameter(Song* song, ModControllable* owner, deluge::modulation::params::Kind kind, int32_t id,
+	                             int32_t value);
+	// A live clip deletes a route left with no offset, automation or baseline when it's notified of the change. The
+	// owner's backed-up managers aren't notified, so this deletes theirs.
+	static void deleteEmptyBackedUpRoutes(Song* song, ModControllable* owner, int32_t id);
+	// A route created without its baseline moving isn't announced, so an active clip's sound recalculates its
+	// patching to the route's destination, as it does when a route is deleted.
+	void recalculateActivePatching(Song* song, ModControllable* owner, int32_t id);
+	// Announces each clip value a baseline change from previous has moved. Values in preserved did not move.
+	// offset_shift is the amount every other bound value's offset was shifted along with the baseline.
+	Error announcePresetParameterChange(Song* song, ModControllable* owner, deluge::modulation::params::Kind kind,
+	                                    int32_t id, int32_t previous, const ParamManager* preserved,
+	                                    int64_t offset_shift = 0);
 	ClipInstanceVector clipInstances;
 	[[nodiscard]] Clip* getActiveClip() const;
 	/// Which multitrack USB bus this track goes to instead of the main mix: 0 for none (the main mix), or 1 to
@@ -105,6 +138,116 @@ public:
 	bool inValidState;
 	bool wasCreatedForAutoOverdub;
 	bool armedForRecording;
+	// Output settings are public throughout the existing firmware model.
+	// NOLINTNEXTLINE(cppcoreguidelines-non-private-member-variables-in-classes)
+	bool trackLink{false};
+	// offset_shift also moves every value bound to the baseline, for an undo record whose baseline
+	// could not hold the whole of a rebase's difference.
+	Error setPresetParameter(Song* song, ModControllable* owner, deluge::modulation::params::Kind kind, int32_t id,
+	                         int32_t value, bool recordUndo = true, int64_t offset_shift = 0);
+	// While one lives, a route a linked edit creates takes this polarity, e.g. the one a menu shows, rather than its
+	// baseline's. Routes which already exist keep theirs. One made for the edited clip's route gives that route's
+	// polarity, read when the edit creates routes, or else the polarity of the one made around it, if any.
+	class CreatedRoutePolarity {
+	public:
+		explicit CreatedRoutePolarity(Polarity polarity) : outer_(active_scope), chosen_(polarity) {
+			active_scope = this;
+		}
+		CreatedRoutePolarity(PatchCableSet* edited, int32_t id) : outer_(active_scope), edited_(edited), id_(id) {
+			active_scope = this;
+		}
+		~CreatedRoutePolarity() { active_scope = outer_; }
+		CreatedRoutePolarity(const CreatedRoutePolarity&) = delete;
+		CreatedRoutePolarity& operator=(const CreatedRoutePolarity&) = delete;
+		CreatedRoutePolarity(CreatedRoutePolarity&&) = delete;
+		CreatedRoutePolarity& operator=(CreatedRoutePolarity&&) = delete;
+		[[nodiscard]] static std::optional<Polarity> current();
+
+	private:
+		CreatedRoutePolarity* outer_;
+		PatchCableSet* edited_{};
+		int32_t id_{};
+		std::optional<Polarity> chosen_;
+		inline static CreatedRoutePolarity* active_scope = nullptr;
+	};
+	// While a song is written, MIDI input which would edit a parameter waits until it's written, and is then handled as
+	// if it had just arrived. The write services MIDI input, so an edit applied partway would be saved or not by
+	// whether what it edits was written yet, and the song wouldn't hold the state of any one moment. An edit of a
+	// shared baseline would leave the clips written before it and after it disagreeing. Gold knobs and the other
+	// controls already wait for the card routine to end. Waiting as raw messages, the input goes through every check an
+	// edit makes, against the state it then meets, rather than through an imitation of them. Live expression, MIDI thru
+	// and notes don't wait.
+	class SongWrite {
+	public:
+		explicit SongWrite(Song* song);
+		~SongWrite();
+		SongWrite(const SongWrite&) = delete;
+		SongWrite& operator=(const SongWrite&) = delete;
+		SongWrite(SongWrite&&) = delete;
+		SongWrite& operator=(SongWrite&&) = delete;
+		[[nodiscard]] static bool writing() { return writing_song != nullptr; }
+
+		// A message whose parameter edits wait, as received.
+		enum class Input : uint8_t { CC, PITCH_BEND };
+		struct WaitingInput {
+			MIDICable* cable;
+			Input kind;
+			uint8_t channel;
+			uint8_t data1;
+			uint8_t data2;
+		};
+		// A handler about to edit a parameter of timelineCounter from MIDI input asks this first. While a song is
+		// written it notes that the message is wanted and returns true: the handler stops there, as if it had used the
+		// message. Live expression the message carries is handled as it arrives. An edit recording automation into
+		// timelineCounter doesn't wait, as it needs the position it's made at: it stays in that clip, which writes it
+		// from a copy taken before its first write, or goes to the clone arrangement recording makes of it
+		// (addArrangementOnlyClip()). When the message comes back for the handlers which waited, the one which
+		// records is passed over.
+		[[nodiscard]] static bool waitForParameterInput(TimelineCounter const* timelineCounter);
+		// The MIDI dispatch brackets each message it hands the handlers, keeping it if one of them wanted it.
+		static void beginInput();
+		static void endInput(const WaitingInput& input);
+		// Handling the input which waited, once the song is written: only the parameter handlers run, as everything
+		// else was handled as it arrived. Undo records are taken under the save screen too.
+		[[nodiscard]] static bool replaying() { return replaying_; }
+		// Adds a clip which is only in the arrangement. While the song is written its clips have the indexes their
+		// instances are written with (Song::setupClipIndexesForSaving()), so one added then, e.g. cloned by
+		// arrangement recording, goes after them and takes the next index rather than moving them all up one.
+		static void addArrangementOnlyClip(Song* song, Clip* clip);
+		// MIDI input being handled while a song is written: what acts on it then is an edit recording automation.
+		[[nodiscard]] static bool recordingInput() { return writing() && handling_input_; }
+
+	private:
+		inline static Song* writing_song = nullptr;
+		inline static bool wanted_ = false;
+		inline static bool replaying_ = false;
+		inline static bool handling_input_ = false;
+	};
+	// Makes value the baseline stored at preset and announces it, creating no parameters and recording no undo.
+	Error applyPresetParameter(Song* song, ModControllable* owner, deluge::modulation::params::Kind kind, int32_t id,
+	                           int32_t* preset, int32_t value, int64_t offset_shift);
+	// Whether a control's edit of the patch route or MIDI CC it addresses goes to the linked baseline while this clip
+	// lacks it. The setter then creates it in every clip sharing the output once all of them have room, unless the
+	// edit clears a route, so the control mustn't create it first. An edit of a region stays in its clip.
+	static bool linkedEditCreatesRoute(ModelStackWithParamId const* modelStack, bool region);
+	// A control recalling a linked route's shared strength, e.g. a MIDI knob sent its position, creates the route
+	// in clips lacking it, at the full strength the position approximates.
+	static Error recallLinkedRoute(ModelStackWithParamId const* modelStack);
+	// Whether linked edits, as a sound template makes, can create each of the routes ids in every clip and backup
+	// sharing the edited clip's output which lacks it, reserving the patching of each. The routes of emptied, the
+	// edited clip's cables, are deleted first, so it needs room for all of them. Each route also needs a slot in the
+	// owner's table of shared strengths. Every clip and backup is bound to the baselines first, even for no routes,
+	// so the template's linked edits can't then fail for memory. True without Track Link.
+	static bool linkedRoutesFit(ModelStackWithThreeMainThings const* modelStack, std::span<const int32_t> ids,
+	                            PatchCableSet const* emptied, PatchingReservation& reservation);
+	// A preset save moved this baseline by difference. Undo records hold absolute baselines, so shift
+	// those for this parameter by the same amount: undoing a linked edit then still moves the baseline
+	// as much as the edit did. A record keeps any part its baseline can't hold as an offset shift.
+	void rebasePresetHistory(ModControllable* owner, deluge::modulation::params::Kind kind, int32_t id,
+	                         int64_t difference);
+	// Adds shift to every clip, note row and backup value bound to preset, keeping its curve relative.
+	static void shiftPresetOffsets(Song* song, deluge::modulation::params::Kind kind, int32_t id, const int32_t* preset,
+	                               int64_t shift);
 	int16_t colour{0};
 
 	uint8_t modKnobMode;
@@ -199,9 +342,11 @@ public:
 	void endArrangementPlayback(Song* song, int32_t actualEndPos, uint32_t timeRemainder);
 	bool recordingInArrangement;
 
+	// Looking up a route or MIDI CC the clip lacks creates nothing unless allowCreation: only an edit creates one.
 	virtual ModelStackWithAutoParam* getModelStackWithParam(ModelStackWithTimelineCounter* modelStack, Clip* clip,
 	                                                        int32_t paramID, deluge::modulation::params::Kind paramKind,
-	                                                        bool affectEntire, bool useMenuStack) = 0;
+	                                                        bool affectEntire, bool useMenuStack,
+	                                                        bool allowCreation = false) = 0;
 	virtual bool needsEarlyPlayback() const { return false; }
 	bool hasRecorder() { return recorder; }
 	bool shouldRenderInSong() { return !(recorderIsEchoing); }
@@ -244,3 +389,7 @@ protected:
 private:
 	uint8_t usbBus_{0};
 };
+
+// Handles MIDI input which waited for a song's write (Output::SongWrite) as if it had just arrived, through the
+// parameter handlers only. In the playback handler, which dispatches MIDI input.
+void replayParameterInput(const Output::SongWrite::WaitingInput& input);

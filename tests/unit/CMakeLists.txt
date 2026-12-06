@@ -34,6 +34,11 @@ else ()
 endif ()
 
 FetchContent_MakeAvailable(CppUTest)
+if (TESTS_UBSAN)
+    # The test framework's own undefined behaviour, e.g. its 32-bit timer overflowing, is its to fix.
+    target_compile_options(CppUTest PRIVATE -fno-sanitize=all)
+    target_compile_options(CppUTestExt PRIVATE -fno-sanitize=all)
+endif ()
 
 file(GLOB_RECURSE deluge_SOURCES
         # Mock implementations
@@ -43,6 +48,7 @@ file(GLOB_RECURSE deluge_SOURCES
         ../../src/deluge/util/lookuptables.cpp
         ../../src/deluge/util/waves.cpp
         ../../src/deluge/modulation/lfo.cpp
+        ../../src/deluge/modulation/params/param_value.cpp
         # For value scaling
         ../../src/deluge/gui/menu_item/value_scaling.cpp
         # For scale tests
@@ -74,6 +80,8 @@ file(GLOB_RECURSE deluge_SOURCES
         # For MIDI message / queue tests
         ../../src/deluge/model/midi/message.cpp
         ../../src/deluge/io/midi/midi_queue.cpp
+        # For integer formatting tests
+        ../../src/deluge/util/format_integer.c
         # For FFT magnitude tests
         ../../src/deluge/util/fast_pythag.cpp
         # For note parameter lock tests
@@ -93,8 +101,10 @@ add_executable(UnitTests
         scale_tests.cpp
         accidentals_tests.cpp
         value_scaling_tests.cpp
+        parameter_value_tests.cpp
         clip_iterator_tests.cpp
         function_tests.cpp
+        int_to_string_tests.cpp
         volume_param_gain_tests.cpp
         db_shift_tests.cpp
         sync_tests.cpp
@@ -148,5 +158,3 @@ target_compile_definitions(UnitTests PRIVATE MIC_VELOCITY_TEST_DATA="${CMAKE_CUR
 target_compile_options(UnitTests PUBLIC
         $<$<COMPILE_LANGUAGE:CXX>:-fpermissive>
 )
-
-add_subdirectory(parameters)

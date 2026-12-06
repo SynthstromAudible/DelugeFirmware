@@ -28,7 +28,7 @@ ConsequenceArrangerParamsTimeInserted::ConsequenceArrangerParamsTimeInserted(int
 	length = newLength;
 }
 
-Error ConsequenceArrangerParamsTimeInserted::revert(TimeType time, ModelStack* modelStack) {
+PLACE_SDRAM_TEXT Error ConsequenceArrangerParamsTimeInserted::revert(TimeType time, ModelStack* modelStack) {
 
 	ParamCollectionSummary* unpatchedParamsSummary = modelStack->song->paramManager.getUnpatchedParamSetSummary();
 
@@ -36,9 +36,10 @@ Error ConsequenceArrangerParamsTimeInserted::revert(TimeType time, ModelStack* m
 	    modelStack->song->setupModelStackWithSongAsTimelineCounter(modelStack)
 	        ->addParamCollectionSummary(unpatchedParamsSummary);
 
+	// Undoing moves the nodes back. Cutting the time out would keep a ramp across it as it was stretched.
 	if (time == BEFORE) {
 		((ParamSet*)modelStackWithParamCollection->paramCollection)
-		    ->deleteTime(modelStackWithParamCollection, pos, length);
+		    ->removeInsertedTime(modelStackWithParamCollection, pos, length);
 	}
 	else {
 		((ParamSet*)modelStackWithParamCollection->paramCollection)

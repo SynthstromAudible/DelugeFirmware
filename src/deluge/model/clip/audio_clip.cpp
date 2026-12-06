@@ -977,7 +977,7 @@ void AudioClip::posReachedEnd(ModelStackWithTimelineCounter* modelStack) {
 
 		newClip->section = 255;
 
-		modelStack->song->arrangementOnlyClips.insertClipAtIndex(newClip, 0); // Can't fail - checked above
+		Output::SongWrite::addArrangementOnlyClip(modelStack->song, newClip); // Can't fail - checked above
 
 		clipInstanceI++;
 
@@ -1308,6 +1308,7 @@ Error AudioClip::claimOutput(ModelStackWithTimelineCounter* modelStack) {
 		return Error::FILE_CORRUPTED;
 	}
 
+	output->toModControllable()->bindPresetValues(&paramManager);
 	return Error::NONE;
 }
 

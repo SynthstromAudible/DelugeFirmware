@@ -38,6 +38,10 @@ int32_t getPreviousKnobPos(int32_t knobPos, MIDIKnob* knob = nullptr, bool doing
 /// based on the midi takeover default setting of RELATIVE, JUMP, PICKUP, or SCALE
 /// this function will calculate the knob position that the deluge parameter that the midi cc
 /// received is learned to should be set at based on the midi cc value received
+int32_t MidiTakeover::knobPosFromCC(int32_t ccValue) {
+	return ccValue < kMaxMIDIValue ? ccValue - 64 : 64;
+}
+
 int32_t MidiTakeover::calculateKnobPos(MIDICable& cable, int32_t knobPos, int32_t ccValue, MIDIKnob* knob,
                                        bool doingMidiFollow, int32_t ccNumber, bool isStepEditing) {
 	/*
@@ -55,10 +59,7 @@ int32_t MidiTakeover::calculateKnobPos(MIDICable& cable, int32_t knobPos, int32_
 
 	*/
 
-	int32_t midiKnobPos = 64;
-	if (ccValue < kMaxMIDIValue) {
-		midiKnobPos = ccValue - 64;
-	}
+	int32_t midiKnobPos = knobPosFromCC(ccValue);
 
 	// we'll first set newKnobPos equal to current knobPos
 	// if newKnobPos should be updated it will happen below

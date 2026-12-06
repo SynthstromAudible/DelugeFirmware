@@ -946,8 +946,9 @@ Output* MidiFollow::midiCCReceivedForSelectedOrActiveClip(MIDICable& cable, uint
 		}
 		// for these cc's, always use the active clip for the output selected
 		clip = getActiveClip(modelStack);
-		// these cc's are only relevant for instrument clips
-		if (clip && clip->type == ClipType::INSTRUMENT) {
+		// these cc's are only relevant for instrument clips. Input which waited for a song's write
+		// (Output::SongWrite) was offered to them as it arrived.
+		if (clip && clip->type == ClipType::INSTRUMENT && !Output::SongWrite::replaying()) {
 			ModelStackWithTimelineCounter* modelStackWithTimelineCounter = modelStack->addTimelineCounter(clip);
 			if (modelStackWithTimelineCounter) {
 				if (clip->output->type == OutputType::KIT) {
@@ -980,14 +981,16 @@ void MidiFollow::midiCCReceivedForSpecificTrack(MIDICable& cable, uint8_t channe
 		bool isCVClip = false;
 
 		if (clip != nullptr) {
+			// Commands, and instruments' use of a CC, were handled as it arrived, so input which waited for a song's
+			// write (Output::SongWrite) only edits parameters.
 			if (ccNumber == MIDI_CC_MUTE) {
-				if (ccValue > 0) {
+				if (ccValue > 0 && !Output::SongWrite::replaying()) {
 					session.toggleClipStatus(clip, nullptr, Buttons::isShiftButtonPressed(), kMIDIKeyInputLatency);
 				}
 				return;
 			}
 			else if (ccNumber == MIDI_CC_SOLO) {
-				if (ccValue > 0) {
+				if (ccValue > 0 && !Output::SongWrite::replaying()) {
 					session.soloClipAction(clip, Buttons::isShiftButtonPressed(), kMIDIKeyInputLatency);
 				}
 				return;
@@ -1023,7 +1026,7 @@ void MidiFollow::midiCCReceivedForSpecificTrack(MIDICable& cable, uint8_t channe
 					}
 				}
 			}
-			if (clip->type == ClipType::INSTRUMENT) {
+			if (clip->type == ClipType::INSTRUMENT && !Output::SongWrite::replaying()) {
 				ModelStackWithTimelineCounter* modelStackWithTimelineCounter = modelStack->addTimelineCounter(clip);
 				if (modelStackWithTimelineCounter) {
 					if (specific_track->type == OutputType::KIT) {
@@ -1048,6 +1051,11 @@ void MidiFollow::midiCCReceivedForSpecificTrack(MIDICable& cable, uint8_t channe
 /// to determine if the cc intends to control a song level or clip level parameter
 void MidiFollow::handleReceivedCC(MIDICable& cable, ModelStackWithTimelineCounter& modelStackWithTimelineCounter,
                                   Clip* clip, int32_t ccNumber, int32_t ccValue) {
+	// A CC which edits a parameter waits while a song is written (Output::SongWrite).
+	if ((ccToSoundParam[ccNumber] != PARAM_ID_NONE || ccToGlobalParam[ccNumber] != PARAM_ID_NONE)
+	    && Output::SongWrite::waitForParameterInput(modelStackWithTimelineCounter.getTimelineCounterAllowNull())) {
+		return;
+	}
 
 	int32_t modPos = 0;
 	int32_t modLength = 0;
@@ -1090,12 +1098,11 @@ void MidiFollow::handleReceivedCC(MIDICable& cable, ModelStackWithTimelineCounte
 		bool noteLock = (held == HeldNoteLock::LOCK);
 
 		// get current value
-		if (noteLock) {}
-		else if (isStepEditing) {
-			currentValue = modelStackWithParam->autoParam->getValuePossiblyAtPos(modPos, modelStackWithParam);
-		}
-		else {
-			currentValue = modelStackWithParam->autoParam->getCurrentValue();
+		// The value feedback reports (sendCCWithoutModelStackForMidiFollowFeedback()), so pickup works from where the
+		// controller shows the parameter.
+		if (!noteLock) {
+			currentValue = modelStackWithParam->paramCollection->getValueToShow(
+			    modelStackWithParam, isStepEditing ? static_cast<int32_t>(modPos) : -1);
 		}
 
 		// convert current value to knobPos to compare to cc value being received
@@ -1115,9 +1122,12 @@ void MidiFollow::handleReceivedCC(MIDICable& cable, ModelStackWithTimelineCounte
 			if (noteLock) {
 				instrumentClipView.noteLocks.setHeldValue(modelStackWithParam, newValue);
 			}
-			else {
-				modelStackWithParam->autoParam->setValuePossiblyForRegion(newValue, modelStackWithParam, modPos,
+			else if (isStepEditing) {
+				modelStackWithParam->paramCollection->setValueFromControl(newValue, modelStackWithParam, modPos,
 				                                                          modLength);
+			}
+			else {
+				modelStackWithParam->paramCollection->setValueFromFollow(newValue, modelStackWithParam);
 			}
 
 			// check if you're currently editing the same learned param in automation view or
@@ -1345,12 +1355,11 @@ void MidiFollow::sendCCWithoutModelStackForMidiFollowFeedback(bool isAutomation)
 					           != HeldNoteLock::NONE) {
 						// A held note's parameter lock
 					}
-					else if (isStepEditing) {
-						currentValue =
-						    modelStackWithParam->autoParam->getValuePossiblyAtPos(modPos, modelStackWithParam);
-					}
 					else {
-						currentValue = modelStackWithParam->autoParam->getCurrentValue();
+						// What the mod-encoder indicators show, which an incoming CC is picked up from (see
+						// handleReceivedCC()).
+						currentValue = modelStackWithParam->paramCollection->getValueToShow(
+						    modelStackWithParam, isStepEditing ? static_cast<int32_t>(modPos) : -1);
 					}
 
 					// convert current value to a knob position

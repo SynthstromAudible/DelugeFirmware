@@ -17,7 +17,14 @@
 
 #pragma once
 
+#include "definitions_cxx.hpp"
+#include <array>
 #include <cstdint>
+
+class ModelStackWithThreeMainThings;
+class PatchCable;
+class PatchCableSet;
+class PatchingReservation;
 
 namespace deluge {
 
@@ -30,5 +37,24 @@ enum class SoundTemplate : uint8_t {
 	SAMPLE, ///< What a new kit row gets: sample oscillators, AR envelopes, no filters
 	DX7,    ///< What a new DX7 synth gets: the DX7 engine on oscillator 1
 };
+
+struct CableDefault {
+	PatchSource source;
+	int32_t param;
+	int8_t userAmount;
+};
+
+/// The expression cables a new sound gets: pressure to volume, and Y to the brightness control for the synth mode
+std::array<CableDefault, 2> defaultExpressionCables(SynthMode synthMode);
+
+/// Whether the MPE template drops the cable. Its envelopes carry the expression, so it drops cables which would apply
+/// it a second time: pressure to volume (envelope 1 is the volume envelope), Y to anything envelope 2 is patched to,
+/// and cables adjusting those cables' depth.
+bool mpeTemplateDropsCable(const PatchCable& cable, PatchCableSet& cables);
+
+/// Whether applying the template to a sound in synthMode fits, reserving the patching it rebuilds: the edited clip's,
+/// only where the template changes its cables, and with Track Link every clip's it adds routes to.
+bool soundTemplateFits(SoundTemplate soundTemplate, SynthMode synthMode,
+                       ModelStackWithThreeMainThings const* modelStack, PatchingReservation& reservation);
 
 } // namespace deluge

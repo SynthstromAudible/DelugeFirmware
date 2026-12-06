@@ -19,6 +19,7 @@
 #include "definitions_cxx.hpp"
 #include "modulation/params/param.h"
 
+class ParamManager;
 class ParamManagerForTimeline;
 class ParamManagerForTimeline;
 class InstrumentClip;
@@ -41,6 +42,20 @@ class ModControllable {
 public:
 	ModControllable() = default;
 	virtual ~ModControllable() = default;
+	// False without memory for the baselines, leaving every baseline the manager reads zero.
+	virtual bool bindPresetValues(ParamManager* /*manager*/) { return true; }
+	// Whether binding the manager to this owner's baselines would change nothing.
+	virtual bool isBoundToPresetValues(ParamManager* /*manager*/) { return true; }
+	// Whether the baselines may have been taken from values edited since they should have been: binding once failed
+	// for memory, so a later bind took the values as they were then.
+	[[nodiscard]] virtual bool presetValuesMayBeLate() const { return false; }
+	// A preset save just set every baseline to a value saved, so none is late any more.
+	virtual void presetValuesEstablished() {}
+	// A quantized stutter centres the stutter rate's clip value while it runs.
+	[[nodiscard]] virtual bool isQuantizedStuttering() const { return false; }
+	virtual int32_t* getPresetValueStorage(deluge::modulation::params::Kind /*kind*/, int32_t /*id*/) {
+		return nullptr;
+	}
 	virtual bool modEncoderButtonAction(uint8_t whichModEncoder, bool on, ModelStackWithThreeMainThings* modelStack) {
 		return false;
 	} // Returns whether Instrument was changed

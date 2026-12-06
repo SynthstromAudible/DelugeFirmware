@@ -37,7 +37,19 @@ struct MPEOutputMemberChannel {
 
 class MIDIInstrument final : public NonAudioInstrument {
 public:
+	bool bindPresetValues(ParamManager* manager) override;
+	bool isBoundToPresetValues(ParamManager* manager) override;
+	[[nodiscard]] bool presetValuesMayBeLate() const override { return presets_late_; }
+	void presetValuesEstablished() override { presets_late_ = false; }
+	int32_t* getPresetValueStorage(deluge::modulation::params::Kind kind, int32_t id) override;
+	[[nodiscard]] int32_t getPresetMidiValue(uint8_t cc) const {
+		return presetMidiValues_ != nullptr && cc < kNumPresetMidiValues ? presetMidiValues_[cc] : 0;
+	}
+
 	MIDIInstrument();
+	~MIDIInstrument() override;
+	MIDIInstrument(const MIDIInstrument&) = delete;
+	MIDIInstrument& operator=(const MIDIInstrument&) = delete;
 
 	void ccReceivedFromInputMIDIChannel(int32_t cc, int32_t value, ModelStackWithTimelineCounter* modelStack) override;
 
@@ -46,6 +58,8 @@ public:
 	bool setActiveClip(ModelStackWithTimelineCounter* modelStack, PgmChangeSend maySendMIDIPGMs) override;
 	bool writeDataToFile(Serializer& writer, Clip* clipForSavingOutputOnly, Song* song) override;
 	bool readTagFromFile(Deserializer& reader, char const* tagName) override;
+	// Fails if a tag couldn't be held, e.g. the preset baselines without memory for them.
+	Error readFromFile(Deserializer& reader, Song* song, Clip* clip, int32_t readAutomationUpToPos) override;
 	Error readModKnobAssignmentsFromFile(int32_t readAutomationUpToPos,
 	                                     ParamManagerForTimeline* paramManager = nullptr);
 
@@ -86,12 +100,14 @@ public:
 	bool modEncoderButtonAction(uint8_t whichModEncoder, bool on, ModelStackWithThreeMainThings* modelStack) override;
 	void modButtonAction(uint8_t whichModButton, bool on, ParamManagerForTimeline* paramManager) override;
 	ModelStackWithAutoParam* getParamFromModEncoder(int32_t whichModEncoder, ModelStackWithThreeMainThings* modelStack,
-	                                                bool allowCreation = true) override;
+	                                                bool allowCreation = false) override;
 	uint8_t* getModKnobMode() override { return &modKnobMode; }
 
 	int32_t getKnobPosForNonExistentParam(int32_t whichModEncoder, ModelStackWithAutoParam* modelStack) override;
 	ModelStackWithAutoParam* getParamToControlFromInputMIDIChannel(int32_t cc,
 	                                                               ModelStackWithThreeMainThings* modelStack) override;
+	static ModelStackWithAutoParam* getParamForCC(int32_t cc, ModelStackWithThreeMainThings* modelStack,
+	                                              bool allowCreation);
 	bool doesAutomationExistOnMIDIParam(ModelStackWithThreeMainThings* modelStack, int32_t cc);
 	int32_t getOutputMasterChannel();
 
@@ -131,7 +147,8 @@ public:
 
 	ModelStackWithAutoParam* getModelStackWithParam(ModelStackWithTimelineCounter* modelStack, Clip* clip,
 	                                                int32_t paramID, deluge::modulation::params::Kind paramKind,
-	                                                bool affectEntire, bool useMenuStack) override;
+	                                                bool affectEntire, bool useMenuStack,
+	                                                bool allowCreation = false) override;
 
 	bool valueChangedEnoughToMatter(int32_t old_value, int32_t new_value, deluge::modulation::params::Kind kind,
 	                                uint32_t paramID) override {
@@ -155,6 +172,20 @@ protected:
 	void monophonicExpressionEvent(int32_t newValue, int32_t expressionDimension) override;
 
 private:
+	// The real CCs, then the internal bend, aftertouch and Y-axis numbers a MIDI clip's parameters use,
+	// and CC_NUMBER_NONE.
+	static constexpr int32_t kNumPresetMidiValues = kNumCCNumbersIncludingFake;
+	// Clip values bind to these baselines, so the block never moves once allocated.
+	// It is allocated in SDRAM on first use; until then every baseline reads as zero.
+	int32_t* presetMidiValues_ = nullptr;
+	bool hasPresetMidiValues_ = false;
+	// Binding failed for memory before the baselines were captured, so a later capture may take edited values.
+	bool presets_late_ = false;
+	Error presetMidiValuesReadError_ = Error::NONE;
+	bool ensurePresetMidiValues();
+	void writePresetMidiValuesToFile(Serializer& writer, Clip* clipForSavingOutputOnly) const;
+	void readPresetMidiValuesFromFile(Deserializer& reader);
+
 	void sendMonophonicExpressionEvent(int32_t expressionDimension);
 	void combineMPEtoMono(int32_t value32, int32_t expressionDimension);
 	void outputAllMPEValuesOnMemberChannel(int16_t const* mpeValuesToUse, int32_t outputMemberChannel);

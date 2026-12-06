@@ -49,6 +49,19 @@ public:
 	void processCurrentPos(ModelStackWithParamCollection* modelStack, int32_t ticksSkipped, bool reversed,
 	                       bool didPingpong, bool mayInterpolate) override;
 	void remotelySwapParamState(AutoParamState* state, ModelStackWithParamId* modelStack) override;
+	// While one exists with silent set, a change to a clip not active on its output isn't transmitted.
+	class InactiveClipsSilent {
+	public:
+		explicit InactiveClipsSilent(bool silence) : previous_(silent) { silent = previous_ || silence; }
+		~InactiveClipsSilent() { silent = previous_; }
+		InactiveClipsSilent(const InactiveClipsSilent&) = delete;
+		InactiveClipsSilent& operator=(const InactiveClipsSilent&) = delete;
+
+	private:
+		friend class MIDIParamCollection;
+		inline static bool silent = false;
+		bool previous_;
+	};
 	void deleteAllAutomation(Action* action, ModelStackWithParamCollection* modelStack) override;
 	Error makeInterpolatedCCsGoodAgain(int32_t clipLength);
 	void grabValuesFromPos(uint32_t pos, ModelStackWithParamCollection* modelStack) override;
@@ -56,12 +69,21 @@ public:
 	                                     ModelStackWithParamCollection* modelStack) override;
 	ModelStackWithAutoParam* getAutoParamFromId(ModelStackWithParamId* modelStack, bool allowCreation = true) override;
 	static int32_t autoparamValueToCC(int32_t newValue);
+	// Reads a parameter of this collection's clip from its saved layers. Its current value stays its clip value, as a
+	// song saved without layers loads it, rather than the curve's start. What an external synth last received is
+	// unknown, so the first playback start after loading sends each automated CC's value, even an unchanged one.
+	Error readLayeredParam(AutoParam& param, Deserializer& reader, int32_t readAutomationUpToPos);
+	// Reads a parameter of this collection's clip saved in the format before layers. Its first playback after loading
+	// sends it too.
+	Error readLegacyParam(AutoParam& param, Deserializer& reader, int32_t readAutomationUpToPos);
+	// Whether the next playback start sends each automated CC's value, as none has been sent since loading.
+	[[nodiscard]] bool sendsEveryValueOnPlay() const { return unsent_since_load_; }
 
 	void cloneFrom(ParamCollection* otherParamSet, bool copyAutomation);
 	void beenCloned(bool copyAutomation, int32_t reverseDirectionWithLength) override;
 	void sendMIDI(MIDISource source, int32_t channel, int32_t cc, int32_t newValue, int32_t midiOutputFilter);
-	void notifyParamModifiedInSomeWay(ModelStackWithAutoParam const* modelStack, int32_t oldValue,
-	                                  bool automationChanged, bool automatedBefore, bool automatedNow) override;
+	void notifyParamValueModified(ModelStackWithAutoParam const* modelStack, int32_t oldValue, int32_t newValue,
+	                              bool automationChanged, bool automatedBefore, bool automatedNow) override;
 	bool mayParamInterpolate(int32_t paramId) override;
 	int32_t knobPosToParamValue(int32_t knobPos, ModelStackWithAutoParam* modelStack) override;
 	void notifyPingpongOccurred(ModelStackWithParamCollection* modelStack) override;
@@ -71,8 +93,20 @@ public:
 
 	deluge::modulation::params::Kind getParamKind() override { return deluge::modulation::params::Kind::MIDI; }
 
+	ClipParamValue* getClipValueStorage(int32_t cc) override;
+	// Only the CC's own curve reads its clip value, and the collection holds no resolved render values.
+	void clipValueChanged(ModelStackWithAutoParam const* modelStack) override;
+	using ParamCollection::getValueForControl;
+	int32_t getValueForControl(int32_t cc, ModelStackWithThreeMainThings const* modelStack) override;
+	// Delete a CC's entry and any automation, for undoing the entry's creation.
+	void deleteParam(int32_t cc);
 	MIDIParamVector params;
 
 private:
 	void deleteAllParams(Action* action = NULL, bool deleteStorageToo = true);
+	bool unsent_since_load_ = false;
+	// While playback starts after a load: every value an automated CC takes is sent.
+	bool sending_every_value_ = false;
+	// Whether that start sent anything: one which can't, e.g. with the output muted, leaves them all to the next.
+	bool sent_every_value_ = false;
 };

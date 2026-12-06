@@ -19,8 +19,12 @@
 #include "definitions_cxx.hpp"
 #include "modulation/params/param_collection.h"
 #include "modulation/patch/patch_cable.h"
+#include <algorithm>
+#include <array>
+#include <optional>
 
 class Song;
+struct PatchCablePresetValues;
 class ModelStackWithParamCollection;
 class ModelStackWithThreeMainThings;
 class LearnedMIDI;
@@ -38,25 +42,103 @@ struct Destination {
 	uint8_t endCable;
 };
 
+class PatchCableSet;
+
+// Destination tables reserved ahead for the patch cable sets an operation will add routes to or delete routes from,
+// so rebuilding their patching can't fail midway for memory. While it lives, a reserved set rebuilds into one pair of
+// full-size tables, which the reservation shortens to fit when it ends.
+class PatchingReservation {
+public:
+	PatchingReservation();
+	~PatchingReservation();
+	PatchingReservation(const PatchingReservation&) = delete;
+	PatchingReservation& operator=(const PatchingReservation&) = delete;
+	PatchingReservation(PatchingReservation&&) = delete;
+	PatchingReservation& operator=(PatchingReservation&&) = delete;
+	// False without memory for the set's tables. A set an enclosing reservation holds needs nothing more.
+	bool add(PatchCableSet* set);
+	// As add(), for an operation which will create a route in the set: also false if, with the routes reserved
+	// already, it has no free cable slot.
+	bool addRoute(PatchCableSet* set);
+	// As add(), for an operation which will delete a route from the set before those after it create theirs, giving
+	// them its slot.
+	bool removeRoute(PatchCableSet* set);
+	// Distinguishes this reservation from earlier ones, e.g. for an operation which must count something once.
+	[[nodiscard]] uint32_t serial() const { return serial_; }
+
+private:
+	friend class PatchCableSet;
+	struct Entry {
+		PatchCableSet* set;
+		std::array<Destination*, 2> tables;
+		bool installed;
+		int32_t routes;
+	};
+	static Entry* find(const PatchCableSet* set);
+	Entry* entries_{nullptr};
+	int32_t count_{0};
+	int32_t capacity_{0};
+	PatchingReservation* previous_;
+	uint32_t serial_;
+	inline static PatchingReservation* active = nullptr;
+	inline static uint32_t next_serial = 1;
+};
+
 class PatchCableSet final : public ParamCollection {
 public:
+	// A summary word past the cables' marks whether any cable patching can't use now keeps a curve, so the collection
+	// counts as automated for edits of the clip's timeline, though only usable cables play.
+	static constexpr int32_t kDormantCurvesWord = kNumUnsignedIntegersToRepPatchCables;
+	static_assert(kDormantCurvesWord < kMaxNumUnsignedIntegerstoRepAllParams);
 	PatchCableSet(ParamCollectionSummary* summary);
 	~PatchCableSet() override;
 
-	void setupPatching(ModelStackWithParamCollection const* modelStack);
+	ClipParamValue* getClipValueStorage(int32_t paramId) override;
+	using ParamCollection::getValueForControl;
+	int32_t getValueForControl(int32_t paramId, ModelStackWithThreeMainThings const* modelStack) override;
+	void bindPresetValues(const PatchCablePresetValues* values);
+	void detachPresetSlot(const int32_t* slot);
+	// False without memory, leaving no patching, or, if keepPatchingOnFailure, the patching as it was. A set a
+	// PatchingReservation holds can't fail.
+	bool setupPatching(ModelStackWithParamCollection const* modelStack, bool keepPatchingOnFailure = false);
 	bool doesDestinationDescriptorHaveAnyCables(ParamDescriptor destinationParamDescriptor);
 	uint8_t getPatchCableIndex(PatchSource from, ParamDescriptor destinationParamDescriptor,
 	                           ModelStackWithParamCollection const* modelStack = nullptr,
 	                           bool createIfNotFound = false);
-	void deletePatchCable(ModelStackWithParamCollection const* modelStack, uint8_t c);
+	// False without memory to rebuild the patching, leaving the cable and the patching as they were.
+	bool deletePatchCable(ModelStackWithParamCollection const* modelStack, uint8_t c);
+	// Delete a route and recalculate patching to its destination, for undoing the route's creation.
+	// False if the route is still there, without memory to rebuild the patching.
+	bool deleteRoute(ModelStackWithParamCollection const* modelStack, int32_t paramId);
 	bool patchCableIsUsable(uint8_t c, ModelStackWithThreeMainThings const* modelStack);
 	int32_t getModifiedPatchCableAmount(int32_t c, int32_t p);
+	// The strength rendering uses: one load while no value has changed outside playback.
+	[[nodiscard]] int32_t getStrengthForRender(int32_t c) const {
+		if (resolvedVersion_ != parameter_value_epoch) [[unlikely]] {
+			refreshResolved();
+		}
+#ifdef PARAMETER_RESOLVED_VERIFY
+		parameterVerifyReads = parameterVerifyReads + 1;
+		// A held ramp is left held, as in verifyRenderValue().
+		if (patchCables[c].param.holdsRampIn(&resolvedStrengths_[c])) {
+			parameterVerifyHeldReads = parameterVerifyHeldReads + 1;
+		}
+		else if (std::clamp(resolvedStrengths_[c], -PatchCable::kMaxStrength, PatchCable::kMaxStrength)
+		         != patchCables[c].getValue()) {
+			parameterVerifyMismatches = parameterVerifyMismatches + 1;
+			parameterVerifyLastMismatch = 0xC0000000U | static_cast<uint32_t>(c);
+		}
+#endif
+		return std::clamp(resolvedStrengths_[c], -PatchCable::kMaxStrength, PatchCable::kMaxStrength);
+	}
 	void removeAllPatchingToParam(ModelStackWithParamCollection* modelStack, uint8_t p);
 	bool isSourcePatchedToSomething(PatchSource s);
 	bool isSourcePatchedToSomethingManuallyCheckCables(PatchSource s);
 	bool doesParamHaveSomethingPatchedToIt(int32_t p);
 
 	void tickSamples(int32_t numSamples, ModelStackWithParamCollection* modelStack) override;
+	void clipValueChanged(ModelStackWithAutoParam const* modelStack) override;
+	int32_t* resolvedValueSlot(int32_t paramId) override;
 	void tickTicks(int32_t numSamples, ModelStackWithParamCollection* modelStack) override {};
 	void setPlayPos(uint32_t pos, ModelStackWithParamCollection* modelStack, bool reversed) override;
 	void playbackHasEnded(ModelStackWithParamCollection* modelStack) override;
@@ -88,8 +170,8 @@ public:
 
 	AutoParam* getParam(int32_t paramId);
 
-	void notifyParamModifiedInSomeWay(ModelStackWithAutoParam const* modelStack, int32_t oldValue,
-	                                  bool automationChanged, bool automatedBefore, bool automatedNow) override;
+	void notifyParamValueModified(ModelStackWithAutoParam const* modelStack, int32_t oldValue, int32_t newValue,
+	                              bool automationChanged, bool automatedBefore, bool automatedNow) override;
 	void notifyPingpongOccurred(ModelStackWithParamCollection* modelStack) override;
 
 	int32_t paramValueToKnobPos(int32_t paramValue, ModelStackWithAutoParam* modelStack) override;
@@ -116,8 +198,23 @@ public:
 	bool shouldParamIndicateMiddleValue(ModelStackWithParamId const* modelStack) override { return true; };
 
 	static void dissectParamId(uint32_t paramId, ParamDescriptor* destinationParamDescriptor, PatchSource* s);
+	// Whether a route ID, e.g. one read from a file, names a source and destination patching can use.
+	static bool isValidParamId(uint32_t paramId);
+	// The polarity of the route, if the set has it.
+	[[nodiscard]] std::optional<Polarity> routePolarity(int32_t paramId);
 
 private:
+	[[gnu::noinline]] void refreshResolved() const;
+	// Unclamped cable strengths, refreshed whenever the value version moves; playback
+	// loops keep the cables they advance up to date.
+	mutable std::array<int32_t, kMaxNumPatchCables> resolvedStrengths_{};
+	mutable uint32_t resolvedVersion_ = 0;
+	uint32_t tickedBaselineEpoch_ = 0;
+	const PatchCablePresetValues* presetValues_ = nullptr;
 	void swapCables(int32_t c1, int32_t c2);
+	void storeHeldRamps();
 	void freeDestinationMemory(bool destructing);
+	// Shortens tables a reservation held at full size to fit the destinations, freeing empty ones.
+	void fitReservedDestinations();
+	friend class PatchingReservation;
 };
