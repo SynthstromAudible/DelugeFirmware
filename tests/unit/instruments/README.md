@@ -19,6 +19,7 @@ They cover how each instrument passes a message on, and MIDI Follow's way to a p
 | `EveryInstrumentPassesLearnedPitchBendOn` | Learned pitch bend reaches a synth, a kit and an audio output |
 | `AKitPassesLearnedPitchBendToADrumsRow` | Learned pitch bend sets a drum's parameter in its row |
 | `MidiFollowTurnsTheCurrentClipsParameter` | MIDI Follow reaches a synth, a kit's drum, a kit with affect-entire, and an audio output |
+| `MidiFollowRecordsArrangementAutomationIntoTheTake` | A CC MIDI Follow sends during arrangement recording records into the take, not the session clip |
 | `EachMidiFollowTrackChannelTurnsOneOutput` | Each Track channel turns one output, no two the same |
 
 ## How it's built

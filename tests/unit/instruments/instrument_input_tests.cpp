@@ -445,6 +445,48 @@ TEST(InstrumentInputTests, MidiFollowTurnsTheCurrentClipsParameter) {
 	LONGS_EQUAL(turned, world.ofSynth(params::LOCAL_PAN));
 }
 
+// Arrangement recording records a session clip's automation into the take it makes of it in the arrangement
+// (Clip::possiblyCloneForArrangementRecording()). A CC MIDI Follow sends to the clip goes to the take too: the
+// session clip keeps the automation it had.
+TEST(InstrumentInputTests, MidiFollowRecordsArrangementAutomationIntoTheTake) {
+	Instruments world;
+	world.follow(kFollowA, 5);
+	FollowMapping pan(20, params::LOCAL_PAN);
+	world.song->setCurrentClip(world.synth_clip);
+	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+	// The take arrangement recording has made of the synth's clip, and is recording into.
+	auto* take = create<InstrumentClip>(world.song);
+	take->loopLength = 96;
+	CHECK(take->setInstrument(world.synth, world.song, nullptr) == Error::NONE);
+	CHECK(world.song->arrangementOnlyClips.insertClipAtIndex(take, 0) == Error::NONE);
+	take->section = 255;
+	take->beingRecordedFromClip = world.synth_clip;
+	world.synth->setActiveClip(world.stack(memory)->addTimelineCounter(take), PgmChangeSend::NEVER);
+	for (Clip* clip : {static_cast<Clip*>(world.synth_clip), static_cast<Clip*>(take)}) {
+		// Playback sets each clip's position as it starts (Clip::setPos()); a clip's constructor leaves it unset.
+		clip->lastProcessedPos = 0;
+		clip->activeIfNoSolo = true;
+		clip->armedForRecording = true;
+	}
+	currentPlaybackMode = &session;
+	playbackHandler.playbackState = PLAYBACK_CLOCK_INTERNAL_ACTIVE;
+	playbackHandler.recording = RecordingMode::ARRANGEMENT;
+	playbackHandler.ticksLeftInCountIn = 0;
+
+	world.cc(20, 100, 5);
+	const bool session_automated =
+	    world.synth_clip->paramManager.getPatchedParamSet()->params[params::LOCAL_PAN].isAutomated();
+	const bool take_automated = take->paramManager.getPatchedParamSet()->params[params::LOCAL_PAN].isAutomated();
+	playbackHandler.playbackState = 0;
+	playbackHandler.recording = RecordingMode::OFF;
+	currentPlaybackMode = nullptr;
+	world.song->setCurrentClip(nullptr);
+	take->beingRecordedFromClip = nullptr;
+
+	CHECK_FALSE(session_automated);
+	CHECK(take_automated);
+}
+
 // MIDI Follow's Track channels each send to one output's active clip. Which output a channel has is the firmware's
 // to say (MidiFollow::getTracks()); here each of three channels turns one instrument, and no two the same one.
 TEST(InstrumentInputTests, EachMidiFollowTrackChannelTurnsOneOutput) {
