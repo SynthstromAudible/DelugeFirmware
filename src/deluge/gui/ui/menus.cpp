@@ -1157,17 +1157,15 @@ ToggleBool midiSelectKitRowMenu{STRING_FOR_SELECT_KIT_ROW, STRING_FOR_SELECT_KIT
 
 // MIDI transpose menu
 
-midi::InputChannel midiTransposeChannelMenu{
-    STRING_FOR_CHANNEL, STRING_FOR_CHANNEL,
-    midiEngine.globalMIDICommands[util::to_underlying(GlobalMIDICommand::TRANSPOSE)]};
-midi::Transpose midiTransposeModeMenu{STRING_FOR_MODE};
+midi::TransposeChannel midi_transpose_channel_menu{STRING_FOR_CHANNEL, STRING_FOR_CHANNEL};
+midi::Transpose midi_transpose_mode_menu{STRING_FOR_MODE};
 
 Submenu midiTransposeSubmenu{
     STRING_FOR_TRANSPOSE,
     STRING_FOR_TRANSPOSE,
     {
-        &midiTransposeChannelMenu,
-        &midiTransposeModeMenu,
+        &midi_transpose_channel_menu,
+        &midi_transpose_mode_menu,
     },
 };
 
@@ -1234,13 +1232,14 @@ Submenu midiClockMenu{
         &tempoMagnitudeMatchingMenu,
     },
 };
-midi::LearnMenu midiLearnSettingsMenu{
-    STRING_FOR_LEARN, {&midi::learnListMenu, &midiFollowSubmenu, &midiCommandsMenu, &midiTransposeSubmenu}};
+midi::LearnList midi_mapping_details;
+midi::LearnList midi_mappings{&midi_mapping_details};
+midi::LearnMenu midi_learn_settings_menu{midi_mappings, midiFollowSubmenu, midiCommandsMenu, midiTransposeSubmenu};
 Submenu midiMenu{
     STRING_FOR_MIDI,
     {
         &midiClockMenu,
-        &midiLearnSettingsMenu,
+        &midi_learn_settings_menu,
         &midiSelectKitRowMenu,
         &midiThruMenu,
         &midiTakeoverMenu,

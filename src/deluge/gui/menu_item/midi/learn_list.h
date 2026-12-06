@@ -3,6 +3,7 @@
 
 #include "gui/menu_item/submenu.h"
 #include "util/containers.h"
+#include <array>
 #include <string>
 
 class LearnedMIDI;
@@ -20,14 +21,14 @@ struct LearnListRow {
 
 class LearnList final : public MenuItem {
 public:
-	explicit LearnList(LearnList* details = nullptr) : MenuItem(l10n::String::STRING_FOR_MAPPINGS), details(details) {}
+	explicit LearnList(LearnList* details = nullptr) : MenuItem(l10n::String::STRING_FOR_MAPPINGS), details_(details) {}
 	void beginSession(MenuItem* from) override;
 	void selectEncoderAction(int32_t offset) override;
 	MenuItem* selectButtonPress() override;
 	void drawPixelsForOled() override;
 	bool allowsLearnMode() override;
 	void unlearnAction() override;
-	std::string_view getTitle() const override;
+	[[nodiscard]] std::string_view getTitle() const override;
 	void endSession() override;
 	void updateTotal();
 	void drawName() override;
@@ -37,21 +38,23 @@ public:
 private:
 	void refresh();
 	void redraw();
-	LearnList* details;
-	char totalText[12]{};
-	int selected = 0;
-	int category = 0;
-	Output* categoryTrack = nullptr;
-	Song* song = nullptr;
-	std::string categoryTitle;
-	deluge::vector<LearnListRow> rows;
+	LearnList* details_;
+	std::array<char, 12> total_text_{};
+	int selected_ = 0;
+	int category_ = 0;
+	Output* category_track_ = nullptr;
+	Song* song_ = nullptr;
+	std::string category_title_;
+	deluge::vector<LearnListRow> rows_;
 };
 
 class LearnMenu final : public Submenu {
 public:
-	using Submenu::Submenu;
+	LearnMenu(LearnList& mappings, MenuItem& follow, MenuItem& commands, MenuItem& transpose)
+	    : Submenu(l10n::String::STRING_FOR_LEARN, {&mappings, &follow, &commands, &transpose}), mappings_(&mappings) {}
 	void beginSession(MenuItem* from) override;
-};
 
-extern LearnList learnListMenu;
+private:
+	LearnList* mappings_;
+};
 } // namespace deluge::gui::menu_item::midi

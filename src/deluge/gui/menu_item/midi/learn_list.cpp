@@ -12,6 +12,7 @@
 #include "processing/audio_output.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "util/d_stringbuf.h"
 #include "util/exceptions.h"
 #include "util/functions.h"
 
@@ -21,10 +22,10 @@ using namespace deluge::modulation;
 using enum l10n::String;
 
 constexpr int global = 0, follow = 1, transpose = 2, sections = 3, firstTrack = 4;
-constexpr l10n::String commands[] = {STRING_FOR_RESTART,   STRING_FOR_PLAY,           STRING_FOR_RECORD,
-                                     STRING_FOR_TAP_TEMPO, STRING_FOR_LOOP,           STRING_FOR_LAYERING_LOOP,
-                                     STRING_FOR_UNDO,      STRING_FOR_REDO,           STRING_FOR_FILL,
-                                     STRING_FOR_TRANSPOSE, STRING_FOR_SONG_LOAD_NEXT, STRING_FOR_SHIFT};
+constexpr std::array commands{STRING_FOR_RESTART,   STRING_FOR_PLAY,           STRING_FOR_RECORD,
+                              STRING_FOR_TAP_TEMPO, STRING_FOR_LOOP,           STRING_FOR_LAYERING_LOOP,
+                              STRING_FOR_UNDO,      STRING_FOR_REDO,           STRING_FOR_FILL,
+                              STRING_FOR_TRANSPOSE, STRING_FOR_SONG_LOAD_NEXT, STRING_FOR_SHIFT};
 static_assert(std::size(commands) == util::to_underlying(GlobalMIDICommand::LAST));
 
 // Use the same * placeholder as formatted menu titles, also allowing named clips and drums.
@@ -45,9 +46,9 @@ std::string trackName(Output& track, int number) {
 		auto& midi = static_cast<MIDIInstrument&>(track);
 		int channel = midi.getChannel();
 		if (channel < 16) {
-			char slot[12];
-			slotToString(channel + 1, midi.channelSuffix, slot, 1);
-			return std::string(l10n::get(STRING_FOR_MIDI)) + ' ' + slot;
+			std::array<char, 12> slot{};
+			slotToString(channel + 1, midi.channelSuffix, slot.data(), 1);
+			return std::string(l10n::get(STRING_FOR_MIDI)) + ' ' + slot.data();
 		}
 		if (channel == MIDI_CHANNEL_MPE_LOWER_ZONE) {
 			return l10n::get(STRING_FOR_MPE_LOWER_SHORT);
@@ -58,7 +59,7 @@ std::string trackName(Output& track, int number) {
 		return l10n::get(STRING_FOR_TRANSPOSE);
 	}
 	if (track.type == OutputType::CV) {
-		int channel = static_cast<NonAudioInstrument&>(track).getChannel();
+		const auto channel = static_cast<NonAudioInstrument&>(track).getChannel();
 		if (channel >= 2) {
 			return l10n::get(STRING_FOR_CV_BOTH);
 		}
@@ -92,19 +93,19 @@ std::string groupName(int group, Output* track) {
 	case sections:
 		return l10n::get(STRING_FOR_SECTIONS);
 	default:
-		if (!track) {
+		if (track == nullptr) {
 			return l10n::get(STRING_FOR_SONG);
 		}
 		return formatLabel(STRING_FOR_NAMED_TRACK, trackName(*track, group - firstTrack + 1));
 	}
 }
 
-enum class Source { Command, Channel, Knob };
+enum class Source { COMMAND, CHANNEL, KNOB };
 
 std::string sourceText(const LearnedMIDI& input, Source source) {
 	int channel = input.channelOrZone;
 	std::string message;
-	if (source == Source::Command || (source == Source::Channel && channel >= IS_A_CC)) {
+	if (source == Source::COMMAND || (source == Source::CHANNEL && channel >= IS_A_CC)) {
 		auto type = STRING_FOR_NOTE;
 		if (channel >= IS_A_PC) {
 			channel -= IS_A_PC;
@@ -116,11 +117,11 @@ std::string sourceText(const LearnedMIDI& input, Source source) {
 		}
 		message = l10n::get(type);
 		message += ' ';
-		if (source == Source::Command) {
+		if (source == Source::COMMAND) {
 			message += std::to_string(input.noteOrCC) + " ";
 		}
 	}
-	else if (source == Source::Knob) {
+	else if (source == Source::KNOB) {
 		message = input.noteOrCC == 128
 		              ? std::string(l10n::get(STRING_FOR_PITCH_BEND))
 		              : std::string(l10n::get(STRING_FOR_MIDI_CC_SHORT)) + ' ' + std::to_string(input.noteOrCC);
@@ -136,7 +137,7 @@ std::string sourceText(const LearnedMIDI& input, Source source) {
 		message += l10n::get(STRING_FOR_MIDI_CHANNEL_SHORT);
 		message += ' ' + std::to_string(channel + 1);
 	}
-	if (input.cable) {
+	if (input.cable != nullptr) {
 		message += " ";
 		message += input.cable->getDisplayName();
 	}
@@ -147,25 +148,25 @@ std::string sourceText(const LearnedMIDI& input, Source source) {
 struct Mappings {
 	deluge::vector<LearnListRow>* rows = nullptr;
 	int remove = -1;
-	const LearnedMIDI* selectedMapping = nullptr;
-	bool clearGroup = false;
+	const LearnedMIDI* selected_mapping = nullptr;
+	bool clear_group = false;
 	int count = 0;
 	Instrument* instrument = nullptr;
 
 	template <class Label>
-	void add(LearnedMIDI& input, Source source, Label label, bool markEdited = false) {
+	void add(LearnedMIDI& input, Source source, Label label, bool mark_edited = false) {
 		if (!input.containsSomething()) {
 			return;
 		}
-		if (rows) {
-			rows->push_back({label() + "  " + sourceText(input, source), &input});
+		if (rows != nullptr) {
+			rows->push_back({.text = label() + "  " + sourceText(input, source), .mapping = &input});
 		}
-		if ((count++ == remove && selectedMapping == &input) || clearGroup) {
-			if (instrument && &input == &instrument->midiInput) {
+		if ((count++ == remove && selected_mapping == &input) || clear_group) {
+			if (instrument != nullptr && &input == &instrument->midiInput) {
 				instrument->clearMonoExpression();
 			}
 			input.clear();
-			if (markEdited && instrument) {
+			if (mark_edited && instrument != nullptr) {
 				instrument->beenEdited(false);
 			}
 		}
@@ -174,20 +175,11 @@ struct Mappings {
 	void knobs(ModControllableAudio& owner, params::Kind kind, const std::string& prefix = {}) {
 		auto& knobs = owner.midi_knobs;
 		int first = count;
-		count += knobs.size();
-		if (knobs.empty()) {
-			return;
-		}
-		if (clearGroup) {
-			knobs.clear();
-		}
-		else if (remove >= first && remove < count && selectedMapping == &knobs[remove - first].midiInput) {
-			knobs.erase(knobs.begin() + (remove - first));
-		}
-		else if (rows) {
+		count += static_cast<int>(knobs.size());
+		if (rows != nullptr) {
 			for (const auto& knob : knobs) {
 				auto desc = knob.paramDescriptor;
-				int id = desc.getJustTheParam();
+				auto id = desc.getJustTheParam();
 				std::string label = prefix;
 				if (desc.hasSecondSource()) {
 					label += getSourceDisplayNameForOLED(desc.getSecondSourceFromTop());
@@ -200,38 +192,35 @@ struct Mappings {
 				label += id >= params::UNPATCHED_START
 				             ? params::getParamDisplayName(kind, id - params::UNPATCHED_START, &owner)
 				             : params::getParamDisplayName(params::Kind::PATCHED, id, &owner);
-				rows->push_back({label + "  " + sourceText(knob.midiInput, Source::Knob), &knob.midiInput});
+				rows->push_back(
+				    {.text = label + "  " + sourceText(knob.midiInput, Source::KNOB), .mapping = &knob.midiInput});
 			}
 			return;
+		}
+		if (knobs.empty()) {
+			return;
+		}
+		if (clear_group) {
+			knobs.clear();
+		}
+		else if (remove >= first && remove < count && selected_mapping == &knobs[remove - first].midiInput) {
+			knobs.erase(knobs.begin() + (remove - first));
 		}
 		else {
 			return;
 		}
 		owner.ensureInaccessibleParamPresetValuesWithoutKnobsAreZero(currentSong);
-		if (instrument) {
+		if (instrument != nullptr) {
 			instrument->beenEdited(false);
 		}
 	}
 
-	void track(Output& output) {
-		if (output.type != OutputType::AUDIO) {
-			instrument = static_cast<Instrument*>(&output);
-			add(
-			    instrument->midiInput, Source::Channel,
-			    [&] {
-				    if (output.type == OutputType::KIT) {
-					    int rootNote = instrument->midiInput.noteOrCC;
-					    return formatLabel(STRING_FOR_KIT_INPUT_ROOT, std::to_string(rootNote == 255 ? 0 : rootNote));
-				    }
-				    return std::string(l10n::get(STRING_FOR_INPUT));
-			    },
-			    true);
-		}
+	void clipMutes(Output& output) {
 		for (auto* clips : {&currentSong->sessionClips, &currentSong->arrangementOnlyClips}) {
 			for (int i = 0; i < clips->getNumElements(); ++i) {
 				auto* clip = clips->getClipAtIndex(i);
 				if (clip->output == &output) {
-					add(clip->muteMIDICommand, Source::Command, [&] {
+					add(clip->muteMIDICommand, Source::COMMAND, [&] {
 						auto label = clips == &currentSong->sessionClips ? STRING_FOR_CLIP_MUTE
 						                                                 : STRING_FOR_ARRANGEMENT_CLIP_MUTE;
 						return formatLabel(label, clip->name.isEmpty() ? std::to_string(i + 1) : clip->name.get());
@@ -239,50 +228,65 @@ struct Mappings {
 				}
 			}
 		}
-		switch (output.type) {
-		case OutputType::SYNTH:
-			knobs(static_cast<SoundInstrument&>(output), params::Kind::UNPATCHED_SOUND);
-			break;
-		case OutputType::AUDIO:
-			knobs(static_cast<AudioOutput&>(output), params::Kind::UNPATCHED_GLOBAL);
-			break;
-		case OutputType::KIT: {
-			auto& kit = static_cast<Kit&>(output);
-			knobs(kit, params::Kind::UNPATCHED_GLOBAL);
-			for (auto* drum = kit.firstDrum; drum; drum = drum->next) {
-				add(
-				    drum->midiInput, Source::Command,
-				    [&] { return formatLabel(STRING_FOR_DRUM_INPUT, drum->getDrumName()); }, true);
-				add(
-				    drum->muteMIDICommand, Source::Command,
-				    [&] { return formatLabel(STRING_FOR_DRUM_MUTE, drum->getDrumName()); }, true);
-				if (drum->type == DrumType::SOUND) {
-					knobs(static_cast<SoundDrum&>(*drum), params::Kind::UNPATCHED_SOUND,
-					      rows ? drum->getDrumName() + " " : "");
-				}
-			}
-			break;
+	}
+
+	void track(Output& output) {
+		if (output.type != OutputType::AUDIO) {
+			instrument = static_cast<Instrument*>(&output);
+			add(
+			    instrument->midiInput, Source::CHANNEL,
+			    [&] {
+				    if (output.type == OutputType::KIT) {
+					    int root_note = instrument->midiInput.noteOrCC;
+					    return formatLabel(STRING_FOR_KIT_INPUT_ROOT, std::to_string(root_note == 255 ? 0 : root_note));
+				    }
+				    return std::string(l10n::get(STRING_FOR_INPUT));
+			    },
+			    true);
 		}
-		default:
-			break;
+		clipMutes(output);
+		if (output.type == OutputType::SYNTH) {
+			knobs(static_cast<SoundInstrument&>(output), params::Kind::UNPATCHED_SOUND);
+			return;
+		}
+		if (output.type == OutputType::AUDIO) {
+			knobs(static_cast<AudioOutput&>(output), params::Kind::UNPATCHED_GLOBAL);
+			return;
+		}
+		if (output.type != OutputType::KIT) {
+			return;
+		}
+		auto& kit = static_cast<Kit&>(output);
+		knobs(kit, params::Kind::UNPATCHED_GLOBAL);
+		for (auto* drum = kit.firstDrum; drum != nullptr; drum = drum->next) {
+			add(
+			    drum->midiInput, Source::COMMAND,
+			    [&] { return formatLabel(STRING_FOR_DRUM_INPUT, drum->getDrumName()); }, true);
+			add(
+			    drum->muteMIDICommand, Source::COMMAND,
+			    [&] { return formatLabel(STRING_FOR_DRUM_MUTE, drum->getDrumName()); }, true);
+			if (drum->type == DrumType::SOUND) {
+				knobs(static_cast<SoundDrum&>(*drum), params::Kind::UNPATCHED_SOUND,
+				      rows != nullptr ? drum->getDrumName() + " " : "");
+			}
 		}
 	}
 
 	void collect(int group, Output* output) {
 		if (group == global) {
-			for (int i = 0; i < std::size(commands); ++i) {
+			for (size_t i = 0; i < commands.size(); ++i) {
 				if (i == util::to_underlying(GlobalMIDICommand::TRANSPOSE)) {
 					continue;
 				}
-				add(midiEngine.globalMIDICommands[i], Source::Command,
+				add(midiEngine.globalMIDICommands[i], Source::COMMAND,
 				    [&] { return std::string(l10n::get(commands[i])); });
 			}
 		}
 		else if (group == follow) {
-			for (int i = 0; i < kNumMIDIFollowChannelTypesIncludingTracks; ++i) {
-				add(midiEngine.midiFollowChannelType[i], Source::Channel, [&] {
-					constexpr l10n::String channels[] = {STRING_FOR_FOLLOW_CHANNEL_A, STRING_FOR_FOLLOW_CHANNEL_B,
-					                                     STRING_FOR_FOLLOW_CHANNEL_C};
+			for (size_t i = 0; i < kNumMIDIFollowChannelTypesIncludingTracks; ++i) {
+				add(midiEngine.midiFollowChannelType[i], Source::CHANNEL, [&] {
+					constexpr std::array channels{STRING_FOR_FOLLOW_CHANNEL_A, STRING_FOR_FOLLOW_CHANNEL_B,
+					                              STRING_FOR_FOLLOW_CHANNEL_C};
 					static_assert(std::size(channels) == kNumMIDIFollowChannelTypes);
 					if (i < kNumMIDIFollowChannelTypes) {
 						return std::string(l10n::get(channels[i]));
@@ -292,16 +296,18 @@ struct Mappings {
 			}
 		}
 		else if (group == transpose) {
-			add(midiEngine.globalMIDICommands[util::to_underlying(GlobalMIDICommand::TRANSPOSE)], Source::Channel,
+			add(midiEngine.globalMIDICommands[util::to_underlying(GlobalMIDICommand::TRANSPOSE)], Source::CHANNEL,
 			    [] { return std::string(l10n::get(STRING_FOR_CHANNEL)); });
 		}
 		else if (group == sections) {
-			for (int i = 0; i < kMaxNumSections; ++i) {
-				add(currentSong->sections[i].launchMIDICommand, Source::Command,
-				    [&] { return formatLabel(STRING_FOR_NUMBERED_SECTION, std::to_string(i + 1)); });
+			int number = 1;
+			for (auto& section : currentSong->sections) {
+				add(section.launchMIDICommand, Source::COMMAND,
+				    [&] { return formatLabel(STRING_FOR_NUMBERED_SECTION, std::to_string(number)); });
+				++number;
 			}
 		}
-		else if (output) {
+		else if (output != nullptr) {
 			track(*output);
 		}
 		else {
@@ -316,7 +322,7 @@ void forEachGroup(Visitor visit) {
 		visit(group, nullptr);
 	}
 	int group = firstTrack;
-	for (auto* output = currentSong->firstOutput; output; output = output->next) {
+	for (auto* output = currentSong->firstOutput; output != nullptr; output = output->next) {
 		visit(group++, output);
 	}
 	if (!currentSong->globalEffectable.midi_knobs.empty()) {
@@ -325,10 +331,10 @@ void forEachGroup(Visitor visit) {
 }
 
 bool trackStillExists(Output* track) {
-	if (!track) {
+	if (track == nullptr) {
 		return true;
 	}
-	for (auto* output = currentSong->firstOutput; output; output = output->next) {
+	for (auto* output = currentSong->firstOutput; output != nullptr; output = output->next) {
 		if (output == track) {
 			return true;
 		}
@@ -336,64 +342,64 @@ bool trackStillExists(Output* track) {
 	return false;
 }
 
-LearnList detailsMenu;
 } // namespace
 
-LearnList learnListMenu{&detailsMenu};
-
 void LearnMenu::beginSession(MenuItem* from) {
-	learnListMenu.updateTotal();
+	mappings_->updateTotal();
 	Submenu::beginSession(from);
 }
 
 void LearnList::updateTotal() {
 	Mappings mappings;
 	forEachGroup([&](int group, Output* output) { mappings.collect(group, output); });
-	intToString(mappings.count, totalText);
+	intToString(mappings.count, total_text_.data());
 }
 
 void LearnList::drawName() {
-	char label[32];
-	snprintf(label, sizeof(label), "%s %s", l10n::get(name), totalText);
-	display->setScrollingText(label);
+	std::array<char, 32> buffer{};
+	StringBuf label{buffer.data(), buffer.size()};
+	label.append(l10n::get(name));
+	label.append(" ");
+	label.append(total_text_.data());
+	display->setScrollingText(label.data());
 }
 
 int32_t LearnList::getSubmenuItemTypeRenderLength() {
-	return hid::display::OLED::main.getStringWidthInPixels(totalText, kTextSpacingY) + 2 * kTextSpacingX;
+	return hid::display::OLED::main.getStringWidthInPixels(total_text_.data(), kTextSpacingY) + (2 * kTextSpacingX);
 }
 
 void LearnList::renderSubmenuItemTypeForOled(int32_t yPixel) {
-	hid::display::OLED::main.drawStringAlignRight(totalText, yPixel, kTextSpacingX, kTextSpacingY,
+	hid::display::OLED::main.drawStringAlignRight(total_text_.data(), yPixel, kTextSpacingX, kTextSpacingY,
 	                                              OLED_MAIN_WIDTH_PIXELS - kTextSpacingX);
 }
 
 void LearnList::beginSession(MenuItem* from) {
-	if (details) {
-		song = currentSong;
+	if (details_ != nullptr) {
+		song_ = currentSong;
 	}
-	if (!from) {
-		selected = 0;
+	if (from == nullptr) {
+		selected_ = 0;
 	}
 	refresh();
 }
 
 void LearnList::refresh() try {
-	rows.clear();
-	if (details) {
+	rows_.clear();
+	if (details_ != nullptr) {
 		auto append = [&](int group, Output* output) {
 			Mappings mappings;
 			mappings.collect(group, output);
 			if (mappings.count > 0) {
-				rows.push_back(
+				rows_.push_back(
 				    {.text = groupName(group, output), .track = output, .count = mappings.count, .group = group});
 			}
 		};
 		forEachGroup(append);
 	}
-	else if (song == currentSong && trackStillExists(categoryTrack)) {
-		Mappings{.rows = &rows}.collect(category, categoryTrack);
+	else if (song_ == currentSong && trackStillExists(category_track_)) {
+		Mappings{.rows = &rows_}.collect(category_, category_track_);
 	}
-	selected = std::clamp(selected, 0, std::max(0, int(rows.size()) - 1));
+	selected_ = std::clamp(selected_, 0, std::max(0, static_cast<int>(rows_.size()) - 1));
 	redraw();
 }
 
@@ -401,8 +407,8 @@ catch (deluge::exception e) {
 	if (e != deluge::exception::BAD_ALLOC) {
 		throw;
 	}
-	rows.clear();
-	selected = 0;
+	rows_.clear();
+	selected_ = 0;
 	display->displayError(Error::INSUFFICIENT_RAM);
 }
 
@@ -411,109 +417,114 @@ void LearnList::redraw() {
 		renderUIsForOled();
 	}
 	else {
-		if (rows.empty()) {
+		if (rows_.empty()) {
 			display->setText(l10n::get(STRING_FOR_NONE));
 			return;
 		}
-		auto& row = rows[selected];
+		auto& row = rows_[selected_];
 		// The seven-segment scrolling layer stores its position in an int8_t.
-		char line[INT8_MAX + 1];
-		char suffix[12] = {};
-		if (details) {
+		std::array<char, INT8_MAX + 1> line{};
+		std::array<char, 12> suffix{};
+		if (details_ != nullptr) {
 			suffix[0] = ' ';
-			intToString(row.count, suffix + 1);
+			intToString(row.count, suffix.data() + 1);
 		}
-		int length = std::min(row.text.size(), INT8_MAX - strlen(suffix));
-		memcpy(line, row.text.data(), length);
-		strcpy(line + length, suffix);
-		display->setScrollingText(line);
+		const size_t suffix_length = strlen(suffix.data());
+		const size_t length = std::min(row.text.size(), line.size() - 1 - suffix_length);
+		memcpy(line.data(), row.text.data(), length);
+		memcpy(line.data() + length, suffix.data(), suffix_length + 1);
+		display->setScrollingText(line.data());
 	}
 }
 
 void LearnList::selectEncoderAction(int32_t offset) {
-	selected = std::clamp<int32_t>(selected + offset, 0, std::max(0, int(rows.size()) - 1));
+	selected_ = std::clamp<int32_t>(selected_ + offset, 0, std::max(0, static_cast<int>(rows_.size()) - 1));
 	redraw();
 }
 
 void LearnList::drawPixelsForOled() {
 	std::array<std::string_view, kOLEDMenuNumOptionsVisible> visible;
-	if (rows.empty()) {
+	if (rows_.empty()) {
 		visible[0] = l10n::get(STRING_FOR_NONE);
 		drawItemsForOled(std::span(visible).first(1), -1);
 		return;
 	}
-	int start = std::clamp(selected - 1, 0, std::max(0, int(rows.size()) - int(visible.size())));
-	int length = std::min(int(rows.size()) - start, int(visible.size()));
+	int start =
+	    std::clamp(selected_ - 1, 0, std::max(0, static_cast<int>(rows_.size()) - static_cast<int>(visible.size())));
+	int length = std::min(static_cast<int>(rows_.size()) - start, static_cast<int>(visible.size()));
 	for (int i = 0; i < length; ++i) {
-		visible[i] = rows[start + i].text;
+		visible[i] = rows_[start + i].text;
 	}
-	if (!details) {
-		drawItemsForOled(std::span(visible).first(length), selected - start);
+	if (details_ == nullptr) {
+		drawItemsForOled(std::span(visible).first(length), selected_ - start);
 		return;
 	}
 	// Keep counts visible even while the selected track name scrolls.
 	auto& canvas = hid::display::OLED::main;
 	for (int i = 0; i < length; ++i) {
 		auto label = visible[i];
-		char count[12];
-		intToString(rows[start + i].count, count);
+		std::array<char, 12> count{};
+		intToString(rows_[start + i].count, count.data());
 		int right = OLED_MAIN_WIDTH_PIXELS - kTextSpacingX;
-		int labelEnd = right - canvas.getStringWidthInPixels(count, kTextSpacingY) - kTextSpacingX;
-		int y = OLED_MAIN_TOPMOST_PIXEL + (OLED_MAIN_HEIGHT_PIXELS == 64 ? 15 : 14) + i * kTextSpacingY;
-		canvas.drawString(label, kTextSpacingX, y, kTextSpacingX, kTextSpacingY, 0, labelEnd - kTextSpacingX);
-		canvas.drawStringAlignRight(count, y, kTextSpacingX, kTextSpacingY, right);
-		if (i + start == selected) {
+		int label_end = right - canvas.getStringWidthInPixels(count.data(), kTextSpacingY) - kTextSpacingX;
+		int y = OLED_MAIN_TOPMOST_PIXEL + (OLED_MAIN_HEIGHT_PIXELS == 64 ? 15 : 14) + (i * kTextSpacingY);
+		canvas.drawString(label, kTextSpacingX, y, kTextSpacingX, kTextSpacingY, 0, label_end - kTextSpacingX);
+		canvas.drawStringAlignRight(count.data(), y, kTextSpacingX, kTextSpacingY, right);
+		if (i + start == selected_) {
 			canvas.invertLeftEdgeForMenuHighlighting(0, OLED_MAIN_WIDTH_PIXELS, y, y + 8);
-			hid::display::OLED::setupSideScroller(0, label, kTextSpacingX, labelEnd, y, y + 8, kTextSpacingX,
+			hid::display::OLED::setupSideScroller(0, label, kTextSpacingX, label_end, y, y + 8, kTextSpacingX,
 			                                      kTextSpacingY, true);
 		}
 	}
 }
 
 MenuItem* LearnList::selectButtonPress() {
-	if (!details || rows.empty()) {
-		return NO_NAVIGATION;
-	}
-	if (song != currentSong || !trackStillExists(rows[selected].track)) {
-		song = currentSong;
+	if (details_ != nullptr && !rows_.empty()) {
+		auto& row = rows_[selected_];
+		if (song_ == currentSong && trackStillExists(row.track)) {
+			details_->song_ = currentSong;
+			details_->category_track_ = row.track;
+			details_->category_ = row.group;
+			details_->category_title_ = std::move(row.text);
+			return details_;
+		}
+		song_ = currentSong;
 		refresh();
-		return NO_NAVIGATION;
 	}
-	details->song = currentSong;
-	details->categoryTrack = rows[selected].track;
-	details->category = rows[selected].group;
-	details->categoryTitle = std::move(rows[selected].text);
-	return details;
+	// SoundEditor uses this pointer sentinel to keep the current menu open.
+	return NO_NAVIGATION; // NOLINT(cppcoreguidelines-pro-type-cstyle-cast)
 }
 
 bool LearnList::allowsLearnMode() {
-	return soundEditor.getCurrentMenuItem() == this && !rows.empty();
+	return soundEditor.getCurrentMenuItem() == this && !rows_.empty();
 }
 
 void LearnList::unlearnAction() {
 	if (!allowsLearnMode()) {
 		return;
 	}
-	auto& row = rows[selected];
-	int group = details ? row.group : category;
-	Output* track = details ? row.track : categoryTrack;
-	if (song == currentSong && trackStillExists(track)) {
-		Mappings{.remove = details ? -1 : selected, .selectedMapping = row.mapping, .clearGroup = details != nullptr}
+	auto& row = rows_[selected_];
+	int group = details_ != nullptr ? row.group : category_;
+	Output* track = details_ != nullptr ? row.track : category_track_;
+	if (song_ == currentSong && trackStillExists(track)) {
+		Mappings{.remove = details_ != nullptr ? -1 : selected_,
+		         .selected_mapping = row.mapping,
+		         .clear_group = details_ != nullptr}
 		    .collect(group, track);
 		view.setKnobIndicatorLevels();
 	}
-	if (details) {
-		song = currentSong;
+	if (details_ != nullptr) {
+		song_ = currentSong;
 	}
 	refresh();
 }
 
 std::string_view LearnList::getTitle() const {
-	return details ? MenuItem::getTitle() : std::string_view(categoryTitle);
+	return details_ != nullptr ? MenuItem::getTitle() : std::string_view(category_title_);
 }
 
 void LearnList::endSession() {
-	deluge::vector<LearnListRow>().swap(rows);
+	deluge::vector<LearnListRow>().swap(rows_);
 	MenuItem::endSession();
 }
 } // namespace deluge::gui::menu_item::midi

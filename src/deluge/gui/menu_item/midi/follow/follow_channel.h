@@ -16,13 +16,21 @@
  */
 
 #pragma once
+#include "gui/menu_item/formatted_title.h"
 #include "gui/menu_item/midi/input_channel.h"
+#include "io/midi/midi_engine.h"
 
 namespace deluge::gui::menu_item::midi {
 class FollowChannel : public InputChannel {
 public:
 	FollowChannel(l10n::String name, l10n::String title, MIDIFollowChannelType type)
-	    : InputChannel(name, title, midiEngine.midiFollowChannelType[util::to_underlying(type)]) {}
+	    : InputChannel(name, title), type_(type) {}
+
+private:
+	[[nodiscard]] LearnedMIDI& input() const override {
+		return midiEngine.midiFollowChannelType[util::to_underlying(type_)];
+	}
+	MIDIFollowChannelType type_;
 };
 
 class FollowChannelTrack : public FollowChannel, FormattedTitle {

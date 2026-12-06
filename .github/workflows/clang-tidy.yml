@@ -87,12 +87,17 @@ jobs:
           python3 - <<'PYTHON'
           import json
           import shlex
+          import subprocess
           from pathlib import Path
 
           database = Path("build/compile_commands.json")
           commands = json.loads(database.read_text())
           includes = [arg.removeprefix("--extra-arg-before=")
                       for arg in shlex.split(Path("system_includes.txt").read_text())]
+          # clang-tidy needs Clang's ARM intrinsics. GCC's arm_acle.h and
+          # arm_neon.h use GCC-only builtins and break type resolution.
+          resource_dir = subprocess.check_output(["clang-19", "-print-resource-dir"], text=True).strip()
+          includes.insert(0, f"-isystem{resource_dir}/include")
           for command in commands:
               arguments = command.get("arguments") or shlex.split(command["command"])
               if "arm-none-eabi" in arguments[0]:

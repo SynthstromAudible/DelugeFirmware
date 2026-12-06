@@ -19,67 +19,62 @@
 #include "gui/menu_item/integer.h"
 #include "gui/ui/sound_editor.h"
 #include "hid/display/oled.h"
-#include "io/midi/midi_engine.h"
-
-class MIDICable;
+#include "io/midi/learned_midi.h"
+#include "io/midi/midi_device_manager.h"
+#include <array>
 
 namespace deluge::gui::menu_item::midi {
 class InputChannel : public Integer {
 public:
-	InputChannel(l10n::String name, l10n::String title, LearnedMIDI& input) : Integer(name, title), midiInput(input) {}
+	using Integer::Integer;
 
 	void readCurrentValue() override {
 		// Older transpose assignments can carry a CC or program-change offset in the channel.
-		int channel = midiInput.channelOrZone;
+		int channel = input().channelOrZone;
 		this->setValue(channel == MIDI_CHANNEL_NONE ? channel : channel % NUM_CHANNELS);
 	}
-	void writeCurrentValue() override { midiInput.channelOrZone = this->getValue(); }
+	void writeCurrentValue() override { input().channelOrZone = this->getValue(); }
 	[[nodiscard]] int32_t getMaxValue() const override { return NUM_CHANNELS; }
 	bool allowsLearnMode() override { return true; }
 
-	void drawInteger(int32_t textWidth, int32_t textHeight, int32_t yPixel) override {
+	void drawInteger(int32_t /*textWidth*/, int32_t /*textHeight*/, int32_t /*yPixel*/) override {
 		deluge::hid::display::oled_canvas::Canvas& canvas = hid::display::OLED::main;
 
-		yPixel = 20;
+		int y_pixel = 20;
 
-		char const* differentiationString;
-		if (MIDIDeviceManager::differentiatingInputsByDevice) {
-			differentiationString = l10n::get(l10n::String::STRING_FOR_INPUT_DIFFERENTIATION_ON);
+		auto differentiation = MIDIDeviceManager::differentiatingInputsByDevice
+		                           ? l10n::String::STRING_FOR_INPUT_DIFFERENTIATION_ON
+		                           : l10n::String::STRING_FOR_INPUT_DIFFERENTIATION_OFF;
+		canvas.drawString(l10n::get(differentiation), 0, y_pixel, kTextSpacingX, kTextSizeYUpdated);
+
+		y_pixel += kTextSpacingY;
+
+		char const* device_string = l10n::get(l10n::String::STRING_FOR_FOLLOW_DEVICE_UNASSIGNED);
+		if (input().cable != nullptr) {
+			device_string = input().cable->getDisplayName();
 		}
-		else {
-			differentiationString = l10n::get(l10n::String::STRING_FOR_INPUT_DIFFERENTIATION_OFF);
-		}
-		canvas.drawString(differentiationString, 0, yPixel, kTextSpacingX, kTextSizeYUpdated);
+		canvas.drawString(device_string, 0, y_pixel, kTextSpacingX, kTextSizeYUpdated);
+		deluge::hid::display::OLED::setupSideScroller(0, device_string, kTextSpacingX, OLED_MAIN_WIDTH_PIXELS, y_pixel,
+		                                              y_pixel + 8, kTextSpacingX, kTextSpacingY, false);
 
-		yPixel += kTextSpacingY;
+		y_pixel += kTextSpacingY;
 
-		char const* deviceString = l10n::get(l10n::String::STRING_FOR_FOLLOW_DEVICE_UNASSIGNED);
-		if (midiInput.cable) {
-			deviceString = midiInput.cable->getDisplayName();
-		}
-		canvas.drawString(deviceString, 0, yPixel, kTextSpacingX, kTextSizeYUpdated);
-		deluge::hid::display::OLED::setupSideScroller(0, deviceString, kTextSpacingX, OLED_MAIN_WIDTH_PIXELS, yPixel,
-		                                              yPixel + 8, kTextSpacingX, kTextSpacingY, false);
-
-		yPixel += kTextSpacingY;
-
-		char const* channelText;
+		auto channel_label = l10n::String::STRING_FOR_CHANNEL;
 		if (this->getValue() == MIDI_CHANNEL_MPE_LOWER_ZONE) {
-			channelText = l10n::get(l10n::String::STRING_FOR_MPE_LOWER_ZONE);
+			channel_label = l10n::String::STRING_FOR_MPE_LOWER_ZONE;
 		}
 		else if (this->getValue() == MIDI_CHANNEL_MPE_UPPER_ZONE) {
-			channelText = l10n::get(l10n::String::STRING_FOR_MPE_UPPER_ZONE);
+			channel_label = l10n::String::STRING_FOR_MPE_UPPER_ZONE;
 		}
 		else if (this->getValue() == MIDI_CHANNEL_NONE) {
-			channelText = l10n::get(l10n::String::STRING_FOR_FOLLOW_CHANNEL_UNASSIGNED);
+			channel_label = l10n::String::STRING_FOR_FOLLOW_CHANNEL_UNASSIGNED;
 		}
 		else {
-			channelText = l10n::get(l10n::String::STRING_FOR_CHANNEL);
-			char buffer[12];
-			intToString(this->getValue() + 1, buffer, 1);
-			canvas.drawString(buffer, kTextSpacingX * 8, yPixel, kTextSpacingX, kTextSizeYUpdated);
+			std::array<char, 12> buffer{};
+			intToString(this->getValue() + 1, buffer.data(), 1);
+			canvas.drawString(buffer.data(), kTextSpacingX * 8, y_pixel, kTextSpacingX, kTextSizeYUpdated);
 		}
-		canvas.drawString(channelText, 0, yPixel, kTextSpacingX, kTextSizeYUpdated);
+		canvas.drawString(l10n::get(channel_label), 0, y_pixel, kTextSpacingX, kTextSizeYUpdated);
 	}
 
 	void drawValue() override {
@@ -93,7 +88,7 @@ public:
 			display->setText(l10n::get(l10n::String::STRING_FOR_NONE));
 		}
 		else {
-			display->setTextAsNumber(this->getValue() + 1);
+			display->setTextAsNumber(static_cast<int16_t>(this->getValue() + 1));
 		}
 	}
 
@@ -110,17 +105,18 @@ public:
 			this->setValue(this->getValue() + offset);
 			if ((this->getValue() >= NUM_CHANNELS) || (this->getValue() < 0)) {
 				this->setValue(MIDI_CHANNEL_NONE);
-				midiInput.clear();
+				input().clear();
 				renderDisplay();
 				return;
 			}
 		}
-		Number::selectEncoderAction(offset);
+		// Integer would apply the encoder offset a second time. Commit the channel selected above.
+		Number::selectEncoderAction(offset); // NOLINT(bugprone-parent-virtual-call)
 	}
 
 	void unlearnAction() override {
 		this->setValue(MIDI_CHANNEL_NONE);
-		midiInput.clear();
+		input().clear();
 		if (soundEditor.getCurrentMenuItem() == this) {
 			renderDisplay();
 		}
@@ -129,10 +125,10 @@ public:
 		}
 	}
 
-	bool learnNoteOn(MIDICable& cable, int32_t channel, int32_t noteCode) override {
+	bool learnNoteOn(MIDICable& cable, int32_t channel, int32_t /*noteCode*/) override {
 		this->setValue(channel);
-		midiInput.cable = &cable;
-		midiInput.channelOrZone = channel;
+		input().cable = &cable;
+		input().channelOrZone = channel;
 
 		if (soundEditor.getCurrentMenuItem() == this) {
 			renderDisplay();
@@ -144,7 +140,7 @@ public:
 		return true;
 	}
 
-	void learnCC(MIDICable& cable, int32_t channel, int32_t ccNumber, int32_t value) override {
+	void learnCC(MIDICable& cable, int32_t channel, int32_t ccNumber, int32_t /*value*/) override {
 		learnNoteOn(cable, channel, ccNumber);
 	}
 
@@ -158,7 +154,7 @@ public:
 	}
 
 private:
-	LearnedMIDI& midiInput;
+	[[nodiscard]] virtual LearnedMIDI& input() const = 0;
 };
 
 } // namespace deluge::gui::menu_item::midi

@@ -26,6 +26,8 @@
 #include "processing/engines/audio_engine.h"
 #include "storage/audio/audio_file_manager.h"
 #include "storage/storage_manager.h"
+#include <array>
+#include <cstddef>
 #include <cstring>
 #include <new>
 
@@ -184,22 +186,18 @@ Error Instrument::setupDefaultAudioFileDir() {
 }
 
 PLACE_SDRAM_TEXT void Instrument::clearMonoExpression() {
-
-	ParamManager* paramManager = getParamManager(currentSong); // Could be NULL, e.g. for CVInstruments with no Clips
-
-	if (paramManager) {
-		ParamCollectionSummary* expressionParamsSummary = paramManager->getExpressionParamSetSummary();
-		ExpressionParamSet* expressionParams = (ExpressionParamSet*)expressionParamsSummary->paramCollection;
-		if (expressionParams) {
-
-			char modelStackMemory[MODEL_STACK_MAX_SIZE];
-			ModelStackWithParamCollection* modelStack =
-			    setupModelStackWithSong(modelStackMemory, currentSong)
-			        ->addTimelineCounter(getActiveClip()) // Could be NULL
-			        ->addOtherTwoThingsButNoNoteRow(toModControllable(), paramManager)
-			        ->addParamCollection(expressionParams, expressionParamsSummary);
-
-			expressionParams->clearValues(modelStack);
-		}
+	auto* manager = getParamManager(currentSong);
+	if (manager == nullptr) { // A CV instrument may have no clips.
+		return;
 	}
+	auto* expression = manager->getExpressionParamSet();
+	if (expression == nullptr) {
+		return;
+	}
+	alignas(ModelStackWithAutoParam) std::array<std::byte, MODEL_STACK_MAX_SIZE> memory{};
+	auto* stack = setupModelStackWithSong(memory.data(), currentSong)
+	                  ->addTimelineCounter(getActiveClip())
+	                  ->addOtherTwoThingsButNoNoteRow(toModControllable(), manager)
+	                  ->addParamCollection(expression, manager->getExpressionParamSetSummary());
+	expression->clearValues(stack);
 }
