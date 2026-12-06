@@ -66,12 +66,12 @@ template <class V>
 		return series(f) * std::bit_cast<f32>(static_cast<uint32_t>(n + 127) << 23);
 	}
 	else {
-		constexpr std::size_t kN = dsp::fp::kLanesOf<V>;
+		using U = dsp::fp::U32Of<V>;
 		x = clamp_lanes(x, -126.f, 126.f);
-		const auto n = __builtin_convertvector((x + V{128.5f}).v, dsp::detail::I32Lanes<kN>) - 128;
-		const V f = x - V{__builtin_convertvector(n, dsp::detail::F32Lanes<kN>)};
-		const auto bits = __builtin_convertvector(n + 127, dsp::detail::U32Lanes<kN>) << 23;
-		return series(f) * V{std::bit_cast<dsp::detail::F32Lanes<kN>>(bits)};
+		// As the scalar's: n's lanes are int32 bits, and the wrapping u32 arithmetic is int32's
+		const U n = dsp::fp::to_int_bits(x + V{128.5f}) - U{128U};
+		const V f = x - dsp::fp::from_int_bits(n);
+		return series(f) * dsp::fp::from_bits((n + U{127U}) << 23);
 	}
 }
 

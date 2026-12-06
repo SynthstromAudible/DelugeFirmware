@@ -47,9 +47,7 @@ template <class V>
 		return static_cast<uint32_t>(static_cast<int32_t>(scaled)) << 8U;
 	}
 	else {
-		constexpr std::size_t kN = dsp::fp::kLanesOf<V>;
-		const auto ints = __builtin_convertvector(scaled.v, dsp::detail::I32Lanes<kN>);
-		return dsp::fp::U32Pack<kN>{std::bit_cast<dsp::detail::U32Lanes<kN>>(ints)} << 8;
+		return dsp::fp::to_int_bits(scaled) << 8;
 	}
 }
 
