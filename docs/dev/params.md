@@ -108,7 +108,7 @@ cursor's: the lane at the playhead, interpolated, latched or overridden. How the
 `LaneView` with a `Context` (position, loop length, direction, the sample time and the recording facts) — `seek`,
 `grab`, `step` (which, while recording, writes the drift-back into the lane's working copy), `tick_samples`,
 `tick_ticks` and the override calls. It reaches no collection and notifies nothing: `AutoParam` holds a `PlayState`,
-builds the `Context` from its ModelStack and notifies, and the lane player (P5-4a2b1b) will call the same kernel.
+builds the `Context` from its ModelStack and notifies; anything else that plays a lane calls the same kernel.
 The cursor is written by the executor
 (playback, interpolation, the latch), by the interaction tier's playhead moves (each with the render held off, reading
 lanes the render's way: [playback_moves.md](playback_moves.md)), by an edit's `stopInterpolating()`, `overrideFromNow()`

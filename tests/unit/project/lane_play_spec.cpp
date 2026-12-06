@@ -1,6 +1,7 @@
 #include "model_hooks_for_tests.h"
 #include "project/lane_play.h"
 #include "project/lane_view.h"
+#include "project/param_edit.h"
 
 #include <cppspec.hpp>
 #include <cstdint>
@@ -221,6 +222,131 @@ describe lane_play("a lane's play state, seeked, ticked and stepped", ${
 		play::Step step = play::step(LaneView::of(lane), state, where, nullptr, true);
 		expect(step.latched_without_copy).to_equal(true);
 		expect(lane.nodes.size()).to_equal(2);
+	});
+
+	it("seeks reversed across the loop start toward the last node", _ {
+		DocAutoParam lane = lane_of({{0, 1000, true}, {48, 2000, true}});
+		play::PlayState state;
+		(void)play::seek(LaneView::of(lane), state, at(60, true));
+		expect(state.increment_per_half_tick).to_equal(((2000 >> 1) - (state.value >> 1)) / 12);
+	});
+
+	it("seeks with float interpolation into the float increment only", _ {
+		DocAutoParam lane = lane_of({{0, 1000, false}, {48, 2000, true}});
+		play::PlayState state;
+		play::Context where = at(0);
+		where.float_interpolation = true;
+		(void)play::seek(LaneView::of(lane), state, where);
+		expect(state.increment_per_half_tick).to_equal(0);
+		expect(state.increment_float).to_equal(static_cast<float>((2000 >> 1) - (1000 >> 1)) / 48.0f);
+	});
+
+	it("ticks a float interpolation by samples at the tick rate", _ {
+		// 2^30 is a quarter tick per sample: 4 samples are 6 half ticks
+		play::PlayState state{.increment_float = 0.5f};
+		(void)play::tick_samples(state, 4, 1 << 30);
+		expect(state.value).to_equal(3);
+	});
+
+	it("ends a latch at a node when not recording, and leaves the value", _ {
+		DocAutoParam lane = lane_of({{0, 1000, false}, {48, 2000, false}});
+		play::Context where = at(48);
+		play::PlayState state{.value = 1500, .overriding = 1};
+		play::Step step = play::step(LaneView::of(lane), state, where, nullptr, true);
+		expect(state.overriding).to_equal(where.now - play::kSamplesToClearAfterRecord);
+		expect(state.value).to_equal(1500);
+		expect(step.old_value.has_value()).to_equal(false);
+	});
+
+	it("recording a latch whose next node is inside the clearing, ends the latch toward an interpolated node", _ {
+		DocAutoParam copy = lane_of({{0, 1000, false}, {48, 2000, false}, {52, 2000, true}});
+		play::Context where = at(48);
+		where.recording = {.active = true, .ticks_to_clear = 10, .cut_pos = 1000};
+		play::PlayState state{.value = 1500, .overriding = 1};
+		(void)play::step(LaneView::of(copy), state, where, &copy, false);
+		expect(copy.nodes.size()).to_equal(3);
+		expect(copy.nodes[1].value).to_equal(1500);
+		expect(state.overriding).to_equal(where.now - play::kSamplesToClearAfterRecord);
+	});
+
+	it("recording a latch whose next node is inside the clearing, cancels it toward a stepped node", _ {
+		DocAutoParam copy = lane_of({{0, 1000, false}, {48, 2000, false}, {52, 2000, false}});
+		play::Context where = at(48);
+		where.recording = {.active = true, .ticks_to_clear = 10, .cut_pos = 1000};
+		play::PlayState state{.value = 1500, .overriding = 1};
+		(void)play::step(LaneView::of(copy), state, where, &copy, false);
+		expect(state.overriding).to_equal(0u);
+	});
+
+	it("recording, a pingpong leaves the reached node's value", _ {
+		DocAutoParam copy = lane_of({{0, 1000, false}, {48, 2000, false}});
+		play::Context where = at(48);
+		where.pingponged = true;
+		where.recording = {.active = true, .ticks_to_clear = 10, .cut_pos = 1000};
+		play::PlayState state{.value = 1500, .overriding = 1};
+		(void)play::step(LaneView::of(copy), state, where, &copy, false);
+		expect(copy.nodes[1].value).to_equal(2000);
+		expect(copy.nodes[1].interpolated).to_equal(true);
+	});
+
+	it("recording the song's lane into the arrangement, inserts one stepped node at the start", _ {
+		DocAutoParam copy = lane_of({{48, 2000, false}, {90, 3000, false}});
+		play::Context where = at(48);
+		where.recording = {.active = true, .arranging_song = true, .ticks_to_clear = 10, .cut_pos = 1000};
+		play::PlayState state{.value = 1500, .overriding = 1};
+		play::Step step = play::step(LaneView::of(copy), state, where, &copy, false);
+		expect(copy.nodes.size()).to_equal(3);
+		expect(copy.nodes[0].pos).to_equal(0);
+		expect(copy.nodes[0].value).to_equal(3000);
+		expect(copy.nodes[0].interpolated).to_equal(false);
+		expect(step.ticks_to_next).to_equal(48);
+	});
+
+	it("recording the song's lane into the arrangement, inserts nothing when a node is at the start", _ {
+		DocAutoParam copy = lane_of({{0, 500, false}, {48, 2000, false}, {90, 3000, false}});
+		play::Context where = at(48);
+		where.recording = {.active = true, .arranging_song = true, .ticks_to_clear = 10, .cut_pos = 1000};
+		play::PlayState state{.value = 1500, .overriding = 1};
+		play::Step step = play::step(LaneView::of(copy), state, where, &copy, false);
+		expect(copy.nodes.size()).to_equal(3);
+		expect(copy.nodes[1].value).to_equal(1500);
+		expect(step.ticks_to_next).to_equal(42);
+	});
+
+	it("recording, deletes a node the write left on a straight run and finds the next node again", _ {
+		DocAutoParam copy = lane_of({{0, 1000, true}, {24, 1500, true}, {48, 2000, false}});
+		play::Context where = at(48);
+		where.recording = {.active = true, .ticks_to_clear = 100, .cut_pos = 1000};
+		play::PlayState state{.value = 2000, .overriding = 1};
+		play::Step step = play::step(LaneView::of(copy), state, where, &copy, false);
+		expect(copy.nodes.size()).to_equal(2);
+		expect(copy.nodes[1].pos).to_equal(48);
+		expect(step.ticks_to_next).to_equal(48);
+	});
+
+	it("recording reversed, inserts where the clearing ends to the left and keeps the reached node", _ {
+		DocAutoParam copy = lane_of({{0, 1000, false}, {48, 2000, false}});
+		const int32_t endsValue = deluge::project::getValueAtPos(LaneView::of(copy), 38, 96, true);
+		play::Context where = at(48, true);
+		where.recording = {.active = true, .ticks_to_clear = 10, .cut_pos = 0};
+		play::PlayState state{.value = 1500, .overriding = 1};
+		play::Step step = play::step(LaneView::of(copy), state, where, &copy, false);
+		expect(copy.nodes.size()).to_equal(3);
+		expect(copy.nodes[1].pos).to_equal(38);
+		expect(copy.nodes[1].value).to_equal(endsValue);
+		expect(copy.nodes[1].interpolated).to_equal(true);
+		expect(copy.nodes[2].value).to_equal(1500);
+		expect(step.ticks_to_next).to_equal(10);
+	});
+
+	it("recording reversed, ends the clearing at the cut", _ {
+		DocAutoParam copy = lane_of({{0, 1000, false}, {48, 2000, false}});
+		play::Context where = at(48, true);
+		where.recording = {.active = true, .ticks_to_clear = 10, .cut_pos = 45};
+		play::PlayState state{.value = 1500, .overriding = 1};
+		play::Step step = play::step(LaneView::of(copy), state, where, &copy, false);
+		expect(copy.nodes[1].pos).to_equal(45);
+		expect(step.ticks_to_next).to_equal(3);
 	});
 
 	it("plays a published lane without a trailing node at or past the length, and flags it", _ {

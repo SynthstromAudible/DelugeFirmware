@@ -70,9 +70,6 @@
 
 #define TIME_TO_INTERPOLATE_WITHIN 6615 // 150ms
 
-// These refer to how many samples to wait *after* the override length, which is specified above.
-// And these only apply if we hit a non-interpolated node (which, remember, is all of them for MIDI CCs
-
 // AutoParam is a pure interpolation cursor: it holds no node storage. Node data lives in the DOM, resolved per-op via
 // the owner (ModelStackWithAutoParam::doc()). play_.value is the RT cursor.
 AutoParam::AutoParam() = default;
@@ -625,6 +622,12 @@ int32_t AutoParam::processCurrentPos(ModelStackWithAutoParam const* modelStack, 
 	            .cut_pos = recording ? modelStack->getPosAtWhichPlaybackWillCut() : 0,
 	        },
 	};
+	// The kernel indexes the lane it is handed into the copy it writes: while recording they are one lane
+	if constexpr (ALPHA_OR_BETA_VERSION) {
+		if (recordingCopy != nullptr && lane.nodes.data() != recordingCopy->nodes.data()) {
+			FREEZE_WITH_ERROR("E483");
+		}
+	}
 	const lane_play::Step step = lane_play::step(lane, play_, where, recordingCopy, playsPublished);
 	if (step.stray) {
 		deluge::modulation::requestStrayNodeErased(*modelStack->paramCollection, modelStack->paramId,
@@ -654,8 +657,6 @@ int32_t AutoParam::processCurrentPos(ModelStackWithAutoParam const* modelStack, 
 	return step.ticks_to_next;
 }
 
-/// identifies if a parameter is currently interpolating
-/// the value increment is used to increment / decrement the parameters current value
 namespace {
 /// @brief Run @p write, a write of the render's cursor state: as it is on the render, else with the render held off.
 template <typename Write>
@@ -685,34 +686,16 @@ void AutoParam::stopInterpolating() {
 	writeCursor([&] { resetInterpolationIncrement(); });
 }
 
-/// resets interpolation increment to zero (can happen if we reached parameter value limits)
-/// or if we've reached another node in which case we'll be re-calculating the increment
-/// reverse the interpolation increment in case we're now interpolating backwards to the previous node
+/// Reverse the interpolation, now moving back toward the previous node.
 void AutoParam::reverseInterpolationIncrement() {
 	play_.increment_per_half_tick = -play_.increment_per_half_tick;
 	play_.increment_float = -play_.increment_float;
 	play_.remainder_float = -play_.remainder_float;
 }
 
-/// identifies if the current parameter should use float interpolation (e.g. tempo)
-/// used with parameters that require more accuracy and/or have a smaller internal value range
+/// Whether the param interpolates in float (tempo): those that need more accuracy or have a small value range.
 bool AutoParam::useFloatInterpolation(ModelStackWithAutoParam const* modelStack) {
 	return modelStack->paramCollection->shouldInterpolateWithFloat(modelStack);
-}
-
-// You now much check before calling this that interpolation should happen at all
-/// calculates the amount to increment / decrement the current parameter value to interpolate to
-/// the next node's parameter value
-/// used to limit how fast you interpolate
-/// used with float interpolation to accumulate increments between whole values
-/// so that you know when to increment the current parameter value by a whole value
-/// applies the whole value increment and resets interpolation increment if we've reached current value limits
-/// multiplies a per-half-tick increment by a number of half ticks, clamping to the int32 range rather than wrapping.
-/// A steep increment (a short segment covering a big value change) times a large number of skipped ticks overflows an
-/// int32 easily, and a wrapped increment sends play_.value in the wrong direction entirely.
-static int32_t saturatingIncrement(int32_t incrementPerHalfTick, int64_t halfTicks) {
-	int64_t increment = (int64_t)incrementPerHalfTick * halfTicks;
-	return (int32_t)std::clamp<int64_t>(increment, INT32_MIN, INT32_MAX);
 }
 
 bool AutoParam::tickSamples(int32_t numSamples) {

@@ -101,7 +101,8 @@ struct Step {
 ///        latch rules, and the interpolation toward the next node; while recording with @p copy, the drift-back that
 ///        writes the reached node, inserts one where the clearing ends and deletes redundant nodes in a run, in @p
 ///        copy.
-/// @param lane What plays: @p copy's nodes while recording with a copy, else the published lane.
+/// @param lane What plays: the published lane, or a lane the caller may change (the model's on the interaction tier).
+///        With @p copy, it must be @p copy's own nodes: the reached node is found in @p lane and written in @p copy.
 /// @param plays_published Whether @p lane is a published lane, which cannot change: a trailing node at or past the
 ///        length is then played without, and flagged.
 Step step(LaneView lane, PlayState& state, const Context& where, DocAutoParam* copy, bool plays_published);
