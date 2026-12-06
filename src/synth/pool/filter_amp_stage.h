@@ -81,7 +81,7 @@ struct VactrolRates {
 /// steps once with MI's rates over the chunk (FOLLOW toward the envelope's last value times the level), and the gate's
 /// gain, filter g and h, and bleed ramp linearly to the new point across the chunk, so no tangent or reciprocal runs
 /// per sample. Against the per-sample kernels: 0.7 % RMS on a gated note; over the SVF and amplifier, one part's gate
-/// costs 139 (FOLLOW) and 142 (STRIKE) cycles a sample where per sample it cost 207 and 261
+/// costs 108 (FOLLOW) and 111 (STRIKE) cycles a sample where per sample it cost 207 and 261
 /// (docs/dev/a9_dsp_performance.md, "Pool stages"). Each lane keeps its own chunk phase; a run stops at any lane's
 /// control point.
 /// **A Shared change restarts the stage** (the pool rebuilds a stage whose Shared changed): a held part re-attacks, a
