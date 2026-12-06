@@ -2326,36 +2326,43 @@ source, `ShaperStage`, `FilterAmpStage`) against today's `WarpVoiceChain` (`fp_p
 4 parts. The shaper runs at amount 0.6; the LPG at level 0.8, colour 1 and decay 1, so a struck part stays open through
 the timing.
 
-**Measured** on 2026-12-06 (1ac51467c and the bench list on top, case state in SDRAM), medians of three runs of one
-image, n = 128, cycles per voice-sample; the runs agree to within 0.8 cycles.
+**Measured** on 2026-12-06 (a2bbc97ec, the shaper block-only and each tone case's blocks built as a row builds them
+on its path; case state in SDRAM), medians of three runs of one image, n = 128, cycles per voice-sample; the runs agree
+to within 0.9 cycles.
 
 | Case | 1 part | 2 parts | 4 parts |
 |---|---:|---:|---:|
-| `fp_pool_warp_N` (today's chain) | 614.78 | 408.39 | 264.54 |
-| `fp_tone_plain_N` (NONE, SVF_AMP) | 616.73 | 411.71 | 266.77 |
-| `fp_tone_follow_N` (LPG followed) | 855.79 | 520.72 | 343.30 |
-| `fp_tone_strike_N` (LPG struck) | 843.94 | 526.70 | 344.53 |
-| `fp_tone_fold_N` | 752.04 | 495.96 | 330.93 |
-| `fp_tone_fold2_N` | 748.81 | 495.33 | 332.05 |
-| `fp_tone_parabolic_N` | 691.75 | 464.39 | 303.67 |
-| `fp_tone_table_N` | 728.88 | 483.65 | 341.09 |
-| `fp_tone_crush_N` | 738.61 | 490.45 | 309.32 |
-| `fp_tone_drive_N` | 676.75 | 453.56 | 296.11 |
+| `fp_pool_warp_N` (today's chain) | 608.37 | 403.45 | 263.49 |
+| `fp_tone_plain_N` (NONE, SVF_AMP) | 611.95 | 407.30 | 267.11 |
+| `fp_tone_follow_N` (LPG followed) | 819.20 | 516.85 | 348.47 |
+| `fp_tone_strike_N` (LPG struck) | 873.22 | 522.78 | 343.32 |
+| `fp_tone_fold_N` | 748.75 | 505.41 | 325.63 |
+| `fp_tone_fold2_N` | 748.49 | 504.44 | 326.36 |
+| `fp_tone_parabolic_N` | 703.55 | 468.49 | 301.29 |
+| `fp_tone_table_N` | 728.62 | 484.06 | 327.95 |
+| `fp_tone_crush_N` | 734.01 | 492.00 | 306.53 |
+| `fp_tone_drive_N` | 674.70 | 455.99 | 294.03 |
 
-Controls: `calibration_loop` 32.03, `delay_feedback_chain_analog` 165.91, `delay_feedback_chain_digital` 12.39.
+Controls: `calibration_loop` 32.02, `delay_feedback_chain_analog` 165.91, `delay_feedback_chain_digital` 12.39.
 
-- **The tone chain costs a little with nothing chosen:** 1.95, 3.32 and 2.23 cycles per voice-sample over today's chain
-  at 1, 2 and 4 parts (0.3 to 0.8 %), apart from the runs' spread. It reads as a per-block cost of the larger stage
-  states a bank carries (about 250 cycles a block for one part), not a per-sample one. `synth::fp::kToneChainCosts`
-  books it.
-- **The LPG costs more than the SVF and amplifier it replaces:** 239 cycles a sample for one part, 77 a voice at four
-  (its gate's tangent and refined reciprocal every sample, and the vactrol). Followed and struck cost the same to within
-  a few percent.
-- **The shapers cost 60 to 135 cycles for one part**, DRIVE and PARABOLIC (arithmetic only) the least, the folds (a
-  Hermite read of four points a sample) the most; at four parts TABLE's two-curve read is the dearest per voice (74).
+- **The tone chain costs a little with nothing chosen:** 3.58, 3.85 and 3.62 cycles per voice-sample over today's chain
+  at 1, 2 and 4 parts (0.6 to 1.4 %), apart from the runs' spread but within what code placement moves between images
+  (today's chain itself read 608 to 615 for one part across this list's three images). The shaper is block-only, so on
+  NONE it returns at once; what is left is the filter/amp's larger stage state in the fused tail and its per-block
+  dispatch. `synth::fp::kToneChainCosts` books it. An earlier build with a steppable shaper compiled the fused tail for
+  every kind times every filter/amp variant, and the `float_instrument` image overflowed SRAM by 422 KB.
+- **The LPG costs more than the SVF and amplifier it replaces:** about 210 to 260 cycles a sample for one part, 76 to 81
+  a voice at four (its gate's tangent and refined reciprocal every sample, the vactrol, and the vactrol's rates per
+  part per block).
+- **The shapers cost 63 to 137 cycles for one part**, DRIVE and PARABOLIC (arithmetic only) the least, the folds (a
+  Hermite read of four points a sample) the most; at four parts the folds and TABLE are the dearest per voice (58 to 61).
 - `synth::fp::tone_costs` books each row's tone from these: the chain's own, then the kind's and the path's, each case
-  less `fp_tone_plain_N` times its parts (`kToneShaperCosts`, `kToneFilterAmpCosts` in `src/synth/pool/tone.h`). WFM
-  books the same tables: the stages are the same, measured on the warp voice.
+  less `fp_tone_plain_N` times its parts (`kToneShaperCosts`, `kToneFilterAmpCosts` in `src/synth/pool/tone.h`), added
+  by `WarpRow::costs_for` and `WfmRow::costs_for`. WFM books the same tables: the stages are the same, measured on the
+  warp voice.
+- **The `float_instrument` list's image does not link with the tone stages:** its base has about 8 KB of SRAM left
+  (`.init_array` ends at 0x202e9020, the RTT reserve starts at 0x202eb000), so the instrument-level comparison waits on
+  room in that image.
 
 ## Bench placement
 

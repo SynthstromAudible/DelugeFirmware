@@ -43,24 +43,24 @@ struct ToneSound {
 // (docs/dev/a9_dsp_performance.md, "Pool stages"): each a case less its reference, times its parts.
 
 /// @brief What the tone chain costs over today's SVF and amp stages with nothing chosen (NONE, SVF_AMP):
-/// fp_tone_plain_N less fp_pool_warp_N. The larger stage states a bank carries.
-inline constexpr CostTable kToneChainCosts{.mono = 1.95f, .poly2 = 6.64f, .poly4 = 8.92f};
+/// fp_tone_plain_N less fp_pool_warp_N.
+inline constexpr CostTable kToneChainCosts{.mono = 3.58f, .poly2 = 7.70f, .poly4 = 14.48f};
 /// @brief What each shaper kind adds over NONE, by ShaperKind: fp_tone_<kind>_N less fp_tone_plain_N.
 inline constexpr std::array<CostTable, 7> kToneShaperCosts{{
     {},                                                    // NONE
-    {.mono = 135.31f, .poly2 = 168.50f, .poly4 = 256.64f}, // FOLD
-    {.mono = 132.08f, .poly2 = 167.24f, .poly4 = 261.12f}, // FOLD_2
-    {.mono = 75.02f, .poly2 = 105.36f, .poly4 = 147.60f},  // PARABOLIC
-    {.mono = 112.15f, .poly2 = 143.88f, .poly4 = 297.28f}, // TABLE
-    {.mono = 121.88f, .poly2 = 157.48f, .poly4 = 170.20f}, // CRUSH
-    {.mono = 60.02f, .poly2 = 83.70f, .poly4 = 117.36f},   // DRIVE
+    {.mono = 136.80f, .poly2 = 196.22f, .poly4 = 234.08f}, // FOLD
+    {.mono = 136.54f, .poly2 = 194.28f, .poly4 = 237.00f}, // FOLD_2
+    {.mono = 91.60f, .poly2 = 122.38f, .poly4 = 136.72f},  // PARABOLIC
+    {.mono = 116.67f, .poly2 = 153.52f, .poly4 = 243.36f}, // TABLE
+    {.mono = 122.06f, .poly2 = 169.40f, .poly4 = 157.68f}, // CRUSH
+    {.mono = 62.75f, .poly2 = 97.38f, .poly4 = 107.68f},   // DRIVE
 }};
 /// @brief What each filter/amp path adds over SVF_AMP, by FilterAmpPath: fp_tone_follow_N and fp_tone_strike_N less
 /// fp_tone_plain_N.
 inline constexpr std::array<CostTable, 3> kToneFilterAmpCosts{{
     {},                                                    // SVF_AMP
-    {.mono = 239.06f, .poly2 = 218.02f, .poly4 = 306.12f}, // LPG_FOLLOW
-    {.mono = 227.21f, .poly2 = 229.98f, .poly4 = 311.04f}, // LPG_STRIKE
+    {.mono = 207.25f, .poly2 = 219.10f, .poly4 = 325.44f}, // LPG_FOLLOW
+    {.mono = 261.27f, .poly2 = 230.96f, .poly4 = 304.84f}, // LPG_STRIKE
 }};
 
 /// @brief What a row's tone chain adds to its bank costs over today's SVF and amp stages: the chain's own, then its
