@@ -524,8 +524,8 @@ private:
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		using V4 = dsp::Pack<dsp::f32, 4>;
 		using P4 = dsp::fp::U32Pack<4>;
-		const P4 steps{dsp::detail::U32Lanes<4>{0U, inc, 2U * inc, 3U * inc}};
-		const V4 offsets{dsp::detail::F32Lanes<4>{0.f, 1.f, 2.f, 3.f}};
+		const P4 steps = P4::of(0U, inc, 2U * inc, 3U * inc);
+		const V4 offsets = V4::of(0.f, 1.f, 2.f, 3.f);
 		OpRead<V4> rd4;
 		rd4.base = rd.base;
 		rd4.stored = rd.stored;

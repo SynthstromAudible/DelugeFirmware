@@ -384,12 +384,12 @@ private:
 			}
 		}
 		const std::array<V, kOutputs> y = step_inputs<M>(c, block, s, memory, x, std::make_index_sequence<kInputs>{});
+		// Each live lane stored from the vector (a lane store), not read out to a scalar store: read out, the optimiser
+		// moves the last arithmetic into each lane's branch as scalar code.
 		for (std::size_t o = 0; o < kOutputs; ++o) {
-			for (std::size_t l = 0; l < N; ++l) {
-				if ((parked & bit(l)) == 0) {
-					p.out[o][l][i] = y[o].get(l);
-				}
-			}
+			[&]<std::size_t... L>(std::index_sequence<L...>) __attribute__((always_inline)) {
+				((((parked & bit(L)) == 0) ? y[o].template store_lane<L>(&p.out[o][L][i]) : void()), ...);
+			}(std::make_index_sequence<N>{});
 		}
 	}
 

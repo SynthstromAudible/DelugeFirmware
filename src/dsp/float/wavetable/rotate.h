@@ -62,8 +62,7 @@ template <class V>
 	}
 	else {
 		const V scaled = cycles * V{16777216.f};
-		const auto ints = __builtin_convertvector(scaled.v, dsp::detail::I32Lanes<kLanesOf<V>>);
-		return U32Of<V>{std::bit_cast<dsp::detail::U32Lanes<kLanesOf<V>>>(ints) << 8};
+		return to_int_bits(scaled) << 8;
 	}
 }
 

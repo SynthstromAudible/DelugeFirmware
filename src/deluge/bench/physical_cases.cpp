@@ -20,6 +20,7 @@
 #include "bench/cases.h"
 #include "board_config.h"
 #include "dsp/fixed/noise/noise.h"
+#include "dsp/float/osc/u32_pack.h"
 #include "dsp/float/physical/voicing.h"
 
 #include <algorithm>
@@ -293,9 +294,7 @@ void ReciprocalCase<Hardware>::block(std::size_t n) {
 		}
 		else {
 			// The portable seed: the exponent negated through the bits (0x7EF311C7 − bits), then three Newton steps.
-			using Bits = dsp::detail::U32Lanes<4>;
-			const Bits seed = 0x7EF311C7U - std::bit_cast<Bits>(x.v);
-			r = P{std::bit_cast<P::Lanes>(seed)};
+			r = dsp::fp::from_bits(dsp::fp::U32Pack<4>{0x7EF311C7U} - dsp::fp::bits(x));
 			for (int k = 0; k < 3; ++k) {
 				r = r * (P{2.f} - (x * r));
 			}

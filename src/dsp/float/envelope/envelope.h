@@ -187,7 +187,7 @@ inline constexpr std::size_t kLanes = sizeof(V) / sizeof(f32);
 }
 template <std::size_t N>
 [[nodiscard, gnu::always_inline]] inline uint32_t lane_bits(const Pack<f32, N>& v, std::size_t l) {
-	return std::bit_cast<std::array<uint32_t, N>>(v.v)[l];
+	return bits(v).get(l);
 }
 
 /// @brief The least lane of @p v.
@@ -197,12 +197,10 @@ template <std::size_t N>
 template <std::size_t N>
 [[nodiscard, gnu::always_inline]] inline f32 least(Pack<f32, N> v) {
 	if constexpr (N == 4) {
-		const Pack<f32, 2> low{__builtin_shufflevector(v.v, v.v, 0, 1)};
-		const Pack<f32, 2> high{__builtin_shufflevector(v.v, v.v, 2, 3)};
-		return least(min(low, high));
+		return least(min(low(v), high(v)));
 	}
 	else {
-		return min(v, Pack<f32, 2>{__builtin_shufflevector(v.v, v.v, 1, 0)}).get(0);
+		return min(v, swapped(v)).get(0);
 	}
 }
 } // namespace detail

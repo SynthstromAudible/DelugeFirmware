@@ -31,21 +31,18 @@
 #include <cstring>
 #include <limits>
 
-#ifdef __ARM_NEON
-#include <arm_neon.h>
-#endif
+#include <argon.hpp>
 
 /// @file
-/// @brief Pack<f32, 2> and Pack<f32, 4> on a NEON d or q register, and mul_add, fused where the target can.
+/// @brief Pack<f32, 2> and Pack<f32, 4> on a NEON d or q register, as Argon's vectors, and mul_add, fused where the
+/// target can.
 ///
-/// **The scalar and the pack round alike.** Every float operation here, scalar or packed, is written in this file's
-/// own function bodies, each opening with `#pragma clang fp contract(off) reassociate(off) reciprocal(off)`. Clang
-/// fixes an instruction's float semantics in the function body that contains it, and inlining keeps them, so these
-/// operations neither fuse, reorder nor take a reciprocal, whatever float flags the including file is built with (a
-/// `-funsafe-math-optimizations` build's among them). That is why the pack's lanes are a GNU vector
-/// (@ref detail::F32Lanes) whose `+`, `−` and `*` are written here: Argon's and arm_neon.h's operations, and SIMDe's on
-/// a host, are bodies in their own headers, compiled under the including file's flags. On a NEON target the vector
-/// operations are the NEON instructions. The fused @ref mul_add is the exact `fma` in either form.
+/// **The scalar and the pack round alike.** Clang fixes an instruction's float semantics in the function body that
+/// contains it, and inlining keeps them. The pack's arithmetic is Argon's, whose float operator bodies open with
+/// `#pragma clang fp contract(off) reassociate(off) reciprocal(off)` (ARGON_STRICT_FLOAT), and the scalar operations
+/// here open with the same pragma, so neither fuses, reorders nor takes a reciprocal, whatever float flags the
+/// including file is built with (a `-funsafe-math-optimizations` build's among them). On a NEON target Argon's
+/// operations are the NEON instructions; on a host, SIMDe's. The fused @ref mul_add is the exact `fma` in either form.
 ///
 /// The one flag the pragma cannot clear is no-signed-zeros (`#pragma float_control(precise, on)`, which would, is
 /// ignored on 32-bit ARM). It licenses only rewrites that treat a zero's sign as insignificant, and the operations here
@@ -121,11 +118,11 @@ inline constexpr bool kFusedMulAdd = detail::has_fused_mul_add();
 [[nodiscard]] [[gnu::always_inline]] inline f32 reciprocal(f32 x) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 #ifdef __ARM_NEON
-	const float32x2_t v = vdup_n_f32(x);
-	float32x2_t e = vrecpe_f32(v);
-	e = vmul_f32(e, vrecps_f32(v, e));
-	e = vmul_f32(e, vrecps_f32(v, e));
-	return vget_lane_f32(e, 0);
+	const ArgonHalf<float> v{x};
+	ArgonHalf<float> e = v.ReciprocalEstimate();
+	e = e.Multiply(v.ReciprocalStep(e));
+	e = e.Multiply(v.ReciprocalStep(e));
+	return e.GetLane(0).Get();
 #else
 	f32 e = recip_estimate(x);
 	e = e * recip_step(x, e);
@@ -142,11 +139,11 @@ inline constexpr bool kFusedMulAdd = detail::has_fused_mul_add();
 [[nodiscard]] [[gnu::always_inline]] inline f32 rsqrt(f32 x) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 #ifdef __ARM_NEON
-	const float32x2_t v = vdup_n_f32(x);
-	float32x2_t e = vrsqrte_f32(v);
-	e = vmul_f32(e, vrsqrts_f32(vmul_f32(v, e), e));
-	e = vmul_f32(e, vrsqrts_f32(vmul_f32(v, e), e));
-	return vget_lane_f32(e, 0);
+	const ArgonHalf<float> v{x};
+	ArgonHalf<float> e = v.ReciprocalSqrtEstimate();
+	e = e.Multiply(v.Multiply(e).ReciprocalSqrtStep(e));
+	e = e.Multiply(v.Multiply(e).ReciprocalSqrtStep(e));
+	return e.GetLane(0).Get();
 #else
 	f32 e = rsqrt_estimate(x);
 	e = e * rsqrt_step(x * e, e);
@@ -174,124 +171,149 @@ inline constexpr bool kFusedMulAdd = detail::has_fused_mul_add();
 }
 
 namespace detail {
-/// N f32 lanes as a GNU vector: a q register for 4, a d register for 2.
+/// The Argon vector of N lanes of @p T: a q register's Argon<T> for 4 32-bit lanes, a d register's ArgonHalf<T> for 2.
+template <class T, std::size_t N>
+struct ArgonOf;
+template <class T>
+struct ArgonOf<T, 4> {
+	using type = Argon<T>;
+};
+template <class T>
+struct ArgonOf<T, 2> {
+	using type = ArgonHalf<T>;
+};
+/// N f32 lanes as Argon's vector.
 template <std::size_t N>
-using F32Lanes = f32 __attribute__((vector_size(N * sizeof(f32))));
-/// The same lanes' bits.
+using ArgonF32 = ArgonOf<float, N>::type;
+/// N u32 lanes as Argon's vector: a mask's lanes, and U32Pack's.
 template <std::size_t N>
-using U32Lanes = uint32_t __attribute__((vector_size(N * sizeof(uint32_t))));
-/// N int32 lanes, the same width as F32Lanes<N>.
+using ArgonU32 = ArgonOf<uint32_t, N>::type;
+/// N i32 lanes as Argon's vector.
 template <std::size_t N>
-using I32Lanes = int32_t __attribute__((vector_size(N * sizeof(int32_t))));
+using ArgonI32 = ArgonOf<int32_t, N>::type;
 } // namespace detail
 
 /// @brief The per-lane result of a comparison of two Pack<f32, N>, which @ref select reads.
 template <std::size_t N>
 requires(N == 2 || N == 4)
 struct Mask {
-	/// All ones in a lane where the comparison held, zero elsewhere: the vector comparison's own result type.
-	decltype(detail::F32Lanes<N>{} < detail::F32Lanes<N>{}) bits;
+	/// All ones in a lane where the comparison held, zero elsewhere.
+	detail::ArgonU32<N> bits;
 
 	/// @brief Whether the comparison held in lane @p i. No float arithmetic: a read of the lane's bits.
-	[[nodiscard]] [[gnu::always_inline]] bool get(std::size_t i) const { return bits[i] != 0; }
+	[[nodiscard]] [[gnu::always_inline]] bool get(std::size_t i) const { return bits.GetLane(i).Get() != 0; }
 
 	/// @brief The lanes where both @p a and @p b hold. No float arithmetic: an AND of the lanes' bits.
-	[[nodiscard]] [[gnu::always_inline]] friend Mask operator&(Mask a, Mask b) { return {a.bits & b.bits}; }
+	[[nodiscard]] [[gnu::always_inline]] friend Mask operator&(Mask a, Mask b) { return {a.bits.BitwiseAnd(b.bits)}; }
 
 	/// @brief The lanes where either @p a or @p b holds. No float arithmetic: an OR of the lanes' bits.
-	[[nodiscard]] [[gnu::always_inline]] friend Mask operator|(Mask a, Mask b) { return {a.bits | b.bits}; }
+	[[nodiscard]] [[gnu::always_inline]] friend Mask operator|(Mask a, Mask b) { return {a.bits.BitwiseOr(b.bits)}; }
 };
 
-/// @brief N f32 lanes on one NEON register.
-/// @details min and max are `a > b ? b : a` and `a < b ? b : a`, as the scalar ones, not the hardware's, which differ
-/// at equal operands (±0) and NaN.
+/// @brief N f32 lanes on one NEON register, as Argon's vector.
+/// @details Argon's float arithmetic opens with clang's strict pragma (ARGON_STRICT_FLOAT), so a lane rounds as its
+/// scalar counterpart whatever the including file's float flags. min and max are `a > b ? b : a` and `a < b ? b : a`,
+/// as the scalar ones (Argon's `b.Min(a)` and `b.Max(a)`), not the hardware's, which differ at equal operands (±0) and
+/// NaN.
 template <std::size_t N>
 requires(N == 2 || N == 4)
 struct Pack<f32, N> {
-	using Lanes = detail::F32Lanes<N>; ///< The vector.
-	Lanes v;                           ///< The lanes.
+	using Vector = detail::ArgonF32<N>;      ///< The Argon vector.
+	static constexpr std::size_t kLanes = N; ///< The lanes.
+	Vector v;                                ///< The lanes.
 
 	Pack() = default;
 	/// @brief @p x in every lane, as Pack<T, N>'s converting constructor: a scalar operand broadcasts.
 	template <std::same_as<f32> U>
 	// A scalar converts implicitly, so that one expression compiles for a scalar and for a pack.
 	// NOLINTNEXTLINE(google-explicit-constructor,cppcoreguidelines-explicit-constructor,hicpp-explicit-conversions)
-	[[gnu::always_inline]] Pack(U x) {
-		for (std::size_t i = 0; i < N; ++i) {
-			v[i] = x;
-		}
-	}
+	[[gnu::always_inline]] Pack(U x) : v{x} {}
 	/// @brief The lanes of @p x.
-	[[gnu::always_inline]] explicit Pack(Lanes x) : v{x} {}
+	[[gnu::always_inline]] explicit Pack(Vector x) : v{x} {}
 
+	/// @brief Lanes 0 … N−1 from @p lanes, in order.
+	template <std::same_as<f32>... L>
+	requires(sizeof...(L) == N)
+	[[nodiscard]] [[gnu::always_inline]] static Pack of(L... lanes) {
+		return Pack{Vector{lanes...}};
+	}
 	[[nodiscard]] [[gnu::always_inline]] static Pack broadcast(f32 x) { return Pack{x}; }
 	/// @brief Lanes 0 … N−1 from @p p[0] … @p p[N−1].
-	[[nodiscard]] [[gnu::always_inline]] static Pack load(const f32* p) {
-		Pack r;
-		std::memcpy(&r.v, p, sizeof(Lanes));
-		return r;
-	}
+	[[nodiscard]] [[gnu::always_inline]] static Pack load(const f32* p) { return Pack{Vector::Load(p)}; }
 	/// @brief Lanes 0 … N−1 to @p p[0] … @p p[N−1].
-	[[gnu::always_inline]] void store(f32* p) const { std::memcpy(p, &v, sizeof(Lanes)); }
+	[[gnu::always_inline]] void store(f32* p) const { v.StoreTo(p); }
 	/// @brief Lane @p i.
-	[[nodiscard]] [[gnu::always_inline]] f32 get(std::size_t i) const { return v[i]; }
+	[[nodiscard]] [[gnu::always_inline]] f32 get(std::size_t i) const { return v.GetLane(i).Get(); }
 	/// @brief Sets lane @p i to @p x.
-	[[gnu::always_inline]] void set(std::size_t i, f32 x) { v[i] = x; }
+	[[gnu::always_inline]] void set(std::size_t i, f32 x) { v = v.GetLane(i).Set(x); }
+	/// @brief Stores lane @p L to @p p (vst1 to a lane): the vector is consumed as a vector, so the arithmetic that
+	/// made it is not scalarised into each lane's store, as reading the lane out (get) lets the optimiser do.
+	template <std::size_t L>
+	requires(L < N)
+	[[gnu::always_inline]] void store_lane(f32* p) const {
+		Vector lanes = v;
+		lanes.template StoreLaneTo<static_cast<int>(L)>(p);
+	}
 
-	[[nodiscard]] [[gnu::always_inline]] friend Pack operator+(Pack a, Pack b) {
-#pragma clang fp contract(off) reassociate(off) reciprocal(off)
-		return Pack{a.v + b.v};
-	}
-	[[nodiscard]] [[gnu::always_inline]] friend Pack operator-(Pack a, Pack b) {
-#pragma clang fp contract(off) reassociate(off) reciprocal(off)
-		return Pack{a.v - b.v};
-	}
-	[[nodiscard]] [[gnu::always_inline]] friend Pack operator*(Pack a, Pack b) {
-#pragma clang fp contract(off) reassociate(off) reciprocal(off)
-		return Pack{a.v * b.v};
-	}
-	/// @brief @p a + @p b · @p c in each lane, as the scalar @ref mul_add.
+	[[nodiscard]] [[gnu::always_inline]] friend Pack operator+(Pack a, Pack b) { return Pack{a.v.Add(b.v)}; }
+	[[nodiscard]] [[gnu::always_inline]] friend Pack operator-(Pack a, Pack b) { return Pack{a.v.Subtract(b.v)}; }
+	[[nodiscard]] [[gnu::always_inline]] friend Pack operator*(Pack a, Pack b) { return Pack{a.v.Multiply(b.v)}; }
+	/// @brief @p a + @p b · @p c in each lane, as the scalar @ref mul_add: fused where the target has the instruction.
 	[[nodiscard]] [[gnu::always_inline]] friend Pack mul_add(Pack a, Pack b, Pack c) {
-#pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		if constexpr (kFusedMulAdd) {
-			return Pack{__builtin_elementwise_fma(b.v, c.v, a.v)};
+			return Pack{a.v.MultiplyAddFused(b.v, c.v)};
 		}
 		else {
-			return Pack{a.v + (b.v * c.v)};
+			return Pack{a.v.MultiplyAdd(b.v, c.v)};
 		}
 	}
-	[[nodiscard]] [[gnu::always_inline]] friend Pack min(Pack a, Pack b) { return select(a > b, b, a); }
-	[[nodiscard]] [[gnu::always_inline]] friend Pack max(Pack a, Pack b) { return select(a < b, b, a); }
-	/// @brief |@p a|: the sign bit cleared, as std::fabs and vabs do.
+	[[nodiscard]] [[gnu::always_inline]] friend Pack min(Pack a, Pack b) { return Pack{b.v.Min(a.v)}; }
+	[[nodiscard]] [[gnu::always_inline]] friend Pack max(Pack a, Pack b) { return Pack{b.v.Max(a.v)}; }
+	/// @brief |@p a|: the sign bit cleared, as std::fabs and vabs do (a bitwise and, so a host's SIMDe, whose vabs
+	/// need not clear a zero's or a denormal's sign, agrees).
 	[[nodiscard]] [[gnu::always_inline]] friend Pack abs(Pack a) {
-		using Bits = detail::U32Lanes<N>;
-		return Pack{std::bit_cast<Lanes>(std::bit_cast<Bits>(a.v) & 0x7fffffffU)};
+		const detail::ArgonU32<N> magnitude = a.v.template As<uint32_t>().BitwiseAnd(detail::ArgonU32<N>{0x7fffffffU});
+		return Pack{magnitude.template As<float>()};
 	}
-	[[nodiscard]] [[gnu::always_inline]] friend Mask<N> operator<(Pack a, Pack b) { return {a.v < b.v}; }
-	[[nodiscard]] [[gnu::always_inline]] friend Mask<N> operator>(Pack a, Pack b) { return {a.v > b.v}; }
-	[[nodiscard]] [[gnu::always_inline]] friend Mask<N> operator<=(Pack a, Pack b) { return {a.v <= b.v}; }
-	[[nodiscard]] [[gnu::always_inline]] friend Mask<N> operator>=(Pack a, Pack b) { return {a.v >= b.v}; }
+	[[nodiscard]] [[gnu::always_inline]] friend Mask<N> operator<(Pack a, Pack b) {
+		return {a.v.LessThan(b.v).ToMask()};
+	}
+	[[nodiscard]] [[gnu::always_inline]] friend Mask<N> operator>(Pack a, Pack b) {
+		return {a.v.GreaterThan(b.v).ToMask()};
+	}
+	[[nodiscard]] [[gnu::always_inline]] friend Mask<N> operator<=(Pack a, Pack b) {
+		return {a.v.LessThanOrEqual(b.v).ToMask()};
+	}
+	[[nodiscard]] [[gnu::always_inline]] friend Mask<N> operator>=(Pack a, Pack b) {
+		return {a.v.GreaterThanOrEqual(b.v).ToMask()};
+	}
 	/// @brief The integer part of each lane of @p a, which must be in [0, 2^23): ⌊a⌋ there. Exact: a convert to int32
 	/// and back, so the Cortex-A9 (no vrndm) needs no per-lane library call.
 	[[nodiscard]] [[gnu::always_inline]] friend Pack trunc_nonnegative(Pack a) {
-		using Ints = detail::I32Lanes<N>;
 		for (std::size_t i = 0; i < N; ++i) {
-			assert(a.v[i] >= 0.f && a.v[i] < 8388608.f);
+			assert(a.get(i) >= 0.f && a.get(i) < 8388608.f);
 		}
-		return Pack{__builtin_convertvector(__builtin_convertvector(a.v, Ints), Lanes)};
+		auto whole = a.v.template ConvertTo<int32_t>();
+		return Pack{whole.template ConvertTo<float>()};
 	}
 	/// @brief @p a where @p m holds, @p b elsewhere.
 	[[nodiscard]] [[gnu::always_inline]] friend Pack select(Mask<N> m, Pack a, Pack b) {
-		return Pack{m.bits ? a.v : b.v};
+		// A predicate's Select, not the mask's bit blend: the optimiser keeps it as a select (vbsl), where nested
+		// blends fold into AND/BIC/ORR and change how it unrolls the loops around them.
+		return Pack{argon::Predicate<typename detail::ArgonU32<N>::vector_type>::FromMask(m.bits).Select(a.v, b.v)};
 	}
 	/// @brief Lane i is `base[index.get(i)]`. No float arithmetic: N scalar loads.
 	/// @pre Every index is a non-negative integer held in f32 and inside the table (asserted in debug builds up to
 	/// non-negativity and integrality; the upper bound is the caller's).
 	[[nodiscard]] [[gnu::always_inline]] friend Pack gather(const f32* base, Pack index) {
+		// The indices converted as one vector (vcvt) and read out as integers (vmov r, d[x]): converted lane by lane,
+		// the compiler scalarises the arithmetic that made them too. Not through to_array either: a NEON store read
+		// back by scalar loads stalls the A9.
+		auto at = index.v.template ConvertTo<uint32_t>();
 		std::array<f32, N> out;
 		for (std::size_t i = 0; i < N; ++i) {
-			assert(index.v[i] >= 0.f && index.v[i] == std::floor(index.v[i]));
-			out[i] = base[static_cast<std::size_t>(index.v[i])];
+			assert(index.get(i) >= 0.f && index.get(i) == std::floor(index.get(i)));
+			out[i] = base[at.GetLane(i).Get()];
 		}
 		return load(out.data());
 	}
@@ -299,49 +321,40 @@ struct Pack<f32, N> {
 	/// two lanes share an index the higher lane's value is the one left.
 	/// @pre As @ref gather's.
 	[[gnu::always_inline]] friend void scatter(f32* base, Pack index, Pack value) {
+		auto at = index.v.template ConvertTo<uint32_t>(); // as gather's
 		for (std::size_t i = 0; i < N; ++i) {
-			assert(index.v[i] >= 0.f && index.v[i] == std::floor(index.v[i]));
-			base[static_cast<std::size_t>(index.v[i])] = value.v[i];
+			assert(index.get(i) >= 0.f && index.get(i) == std::floor(index.get(i)));
+			base[at.GetLane(i).Get()] = value.get(i);
 		}
 	}
 	/// @brief The largest lane, as a chain of the scalar max from lane 0. No rounding; NaN-free lanes assumed
 	/// (asserted).
 	[[nodiscard]] [[gnu::always_inline]] friend f32 max_lane(Pack a) {
-		f32 m = a.v[0];
+		f32 m = a.get(0);
 		for (std::size_t i = 0; i < N; ++i) {
-			assert(!std::isnan(a.v[i]));
-			m = m < a.v[i] ? a.v[i] : m;
+			const f32 x = a.get(i);
+			assert(!std::isnan(x));
+			m = m < x ? x : m;
 		}
 		return m;
 	}
 	/// @brief Each lane's reciprocal, as the scalar @ref reciprocal takes it: VRECPE and two VRECPS steps on NEON,
 	/// their emulation lane by lane elsewhere.
 	[[nodiscard]] [[gnu::always_inline]] friend Pack reciprocal(Pack x) {
-#pragma clang fp contract(off) reassociate(off) reciprocal(off)
 #ifdef __ARM_NEON
-		if constexpr (N == 4) {
-			const auto in = std::bit_cast<float32x4_t>(x.v);
-			float32x4_t e = vrecpeq_f32(in);
-			e = vmulq_f32(e, vrecpsq_f32(in, e));
-			e = vmulq_f32(e, vrecpsq_f32(in, e));
-			return Pack{std::bit_cast<Lanes>(e)};
-		}
-		else {
-			const auto in = std::bit_cast<float32x2_t>(x.v);
-			float32x2_t e = vrecpe_f32(in);
-			e = vmul_f32(e, vrecps_f32(in, e));
-			e = vmul_f32(e, vrecps_f32(in, e));
-			return Pack{std::bit_cast<Lanes>(e)};
-		}
+		Vector e = x.v.ReciprocalEstimate();
+		e = e.Multiply(x.v.ReciprocalStep(e));
+		e = e.Multiply(x.v.ReciprocalStep(e));
+		return Pack{e};
 #else
 		Pack e;
 		for (std::size_t i = 0; i < N; ++i) {
-			e.v[i] = recip_estimate(x.v[i]);
+			e.set(i, recip_estimate(x.get(i)));
 		}
 		for (int round = 0; round < 2; ++round) {
 			Pack step;
 			for (std::size_t i = 0; i < N; ++i) {
-				step.v[i] = recip_step(x.v[i], e.v[i]);
+				step.set(i, recip_step(x.get(i), e.get(i)));
 			}
 			e = e * step;
 		}
@@ -351,32 +364,21 @@ struct Pack<f32, N> {
 	/// @brief Each lane's reciprocal square root, as the scalar @ref rsqrt takes it: VRSQRTE and two VRSQRTS steps on
 	/// NEON, their emulation lane by lane elsewhere.
 	[[nodiscard]] [[gnu::always_inline]] friend Pack rsqrt(Pack x) {
-#pragma clang fp contract(off) reassociate(off) reciprocal(off)
 #ifdef __ARM_NEON
-		if constexpr (N == 4) {
-			const auto in = std::bit_cast<float32x4_t>(x.v);
-			float32x4_t e = vrsqrteq_f32(in);
-			e = vmulq_f32(e, vrsqrtsq_f32(vmulq_f32(in, e), e));
-			e = vmulq_f32(e, vrsqrtsq_f32(vmulq_f32(in, e), e));
-			return Pack{std::bit_cast<Lanes>(e)};
-		}
-		else {
-			const auto in = std::bit_cast<float32x2_t>(x.v);
-			float32x2_t e = vrsqrte_f32(in);
-			e = vmul_f32(e, vrsqrts_f32(vmul_f32(in, e), e));
-			e = vmul_f32(e, vrsqrts_f32(vmul_f32(in, e), e));
-			return Pack{std::bit_cast<Lanes>(e)};
-		}
+		Vector e = x.v.ReciprocalSqrtEstimate();
+		e = e.Multiply(x.v.Multiply(e).ReciprocalSqrtStep(e));
+		e = e.Multiply(x.v.Multiply(e).ReciprocalSqrtStep(e));
+		return Pack{e};
 #else
 		Pack e;
 		for (std::size_t i = 0; i < N; ++i) {
-			e.v[i] = rsqrt_estimate(x.v[i]);
+			e.set(i, rsqrt_estimate(x.get(i)));
 		}
 		for (int round = 0; round < 2; ++round) {
 			const Pack xe = x * e;
 			Pack step;
 			for (std::size_t i = 0; i < N; ++i) {
-				step.v[i] = rsqrt_step(xe.v[i], e.v[i]);
+				step.set(i, rsqrt_step(xe.get(i), e.get(i)));
 			}
 			e = e * step;
 		}
@@ -386,9 +388,9 @@ struct Pack<f32, N> {
 	/// @brief The lanes' sum, lane 0 first, then each next lane added in order.
 	[[nodiscard]] [[gnu::always_inline]] friend f32 sum(Pack a) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-		f32 s = a.v[0];
+		f32 s = a.get(0);
 		for (std::size_t i = 1; i < N; ++i) {
-			s = s + a.v[i];
+			s = s + a.get(i);
 		}
 		return s;
 	}
@@ -401,49 +403,39 @@ template <class V>
 	if constexpr (std::same_as<V, f32>) {
 		return 0.f;
 	}
+	else if constexpr (V::kLanes == 4) {
+		return V::of(0.f, 1.f, 2.f, 3.f);
+	}
 	else {
-		V r;
-		for (std::size_t i = 0; i < sizeof(typename V::Lanes) / sizeof(f32); ++i) {
-			r.set(i, static_cast<f32>(i));
-		}
-		return r;
+		return V::of(0.f, 1.f);
 	}
 }
 
+/// @brief Lanes 0 and 1 of @p v.
+[[nodiscard]] [[gnu::always_inline]] inline Pack<f32, 2> low(Pack<f32, 4> v) {
+	return Pack<f32, 2>{v.v.GetLow()};
+}
+/// @brief Lanes 2 and 3 of @p v.
+[[nodiscard]] [[gnu::always_inline]] inline Pack<f32, 2> high(Pack<f32, 4> v) {
+	return Pack<f32, 2>{v.v.GetHigh()};
+}
+/// @brief @p v's two lanes swapped.
+[[nodiscard]] [[gnu::always_inline]] inline Pack<f32, 2> swapped(Pack<f32, 2> v) {
+	return Pack<f32, 2>{v.v.Reverse64bit()};
+}
+
 /// @brief Whether any lane of @p m holds. No float arithmetic: an OR of the lanes' bits.
-/// @details On NEON the lanes reduce in the vector domain (a pairwise maximum of the unsigned lanes) so that one lane
-/// crosses to the core; compilers otherwise turn the OR into a per-lane bit gather, and reading a lane costs a transfer
-/// on the A9.
+/// @details The lanes reduce in the vector domain (the halves ORed, then a pairwise maximum of the unsigned lanes) so
+/// that one lane crosses to the core; reading every lane costs a transfer each on the A9.
 template <std::size_t N>
 [[nodiscard]] [[gnu::always_inline]] inline bool any(Mask<N> m) {
-#ifdef __ARM_NEON
 	if constexpr (N == 4) {
-		const uint32x4_t u = vreinterpretq_u32_s32(m.bits);
-#ifdef __aarch64__
-		return vmaxvq_u32(u) != 0;
-#else
-		const uint32x2_t halves = vorr_u32(vget_low_u32(u), vget_high_u32(u));
-		return vget_lane_u32(vpmax_u32(halves, halves), 0) != 0;
-#endif
+		const detail::ArgonU32<2> halves = m.bits.GetLow().BitwiseOr(m.bits.GetHigh());
+		return halves.PairwiseMax(halves).GetLane(0).Get() != 0;
 	}
 	else {
-		const uint32x2_t u = vreinterpret_u32_s32(m.bits);
-#ifdef __aarch64__
-		return vmaxv_u32(u) != 0;
-#else
-		return vget_lane_u32(vpmax_u32(u, u), 0) != 0;
-#endif
+		return m.bits.PairwiseMax(m.bits).GetLane(0).Get() != 0;
 	}
-#else
-	if constexpr (N == 4) {
-		const auto halves =
-		    __builtin_shufflevector(m.bits, m.bits, 0, 1) | __builtin_shufflevector(m.bits, m.bits, 2, 3);
-		return (halves | __builtin_shufflevector(halves, halves, 1, 0))[0] != 0;
-	}
-	else {
-		return (m.bits | __builtin_shufflevector(m.bits, m.bits, 1, 0))[0] != 0;
-	}
-#endif
 }
 
 /// @brief Transposes @p m in place: lane c of row r becomes lane r of row c.
@@ -451,21 +443,18 @@ template <std::size_t N>
 [[gnu::always_inline]] inline void transpose(std::array<Pack<f32, N>, N>& m) {
 	using P = Pack<f32, N>;
 	if constexpr (N == 2) {
-		const auto r0 = __builtin_shufflevector(m[0].v, m[1].v, 0, 2);
-		const auto r1 = __builtin_shufflevector(m[0].v, m[1].v, 1, 3);
-		m[0] = P{r0};
-		m[1] = P{r1};
+		const auto rows = m[0].v.ZipWith(m[1].v);
+		m[0] = P{rows[0]};
+		m[1] = P{rows[1]};
 	}
 	else {
 		// Rows a, b, c, d: transpose each 2×2 block of a with b and of c with d (vtrn), then pair the blocks' halves.
-		const auto ab_even = __builtin_shufflevector(m[0].v, m[1].v, 0, 4, 2, 6); // a0 b0 a2 b2
-		const auto ab_odd = __builtin_shufflevector(m[0].v, m[1].v, 1, 5, 3, 7);  // a1 b1 a3 b3
-		const auto cd_even = __builtin_shufflevector(m[2].v, m[3].v, 0, 4, 2, 6); // c0 d0 c2 d2
-		const auto cd_odd = __builtin_shufflevector(m[2].v, m[3].v, 1, 5, 3, 7);  // c1 d1 c3 d3
-		m[0] = P{__builtin_shufflevector(ab_even, cd_even, 0, 1, 4, 5)};
-		m[1] = P{__builtin_shufflevector(ab_odd, cd_odd, 0, 1, 4, 5)};
-		m[2] = P{__builtin_shufflevector(ab_even, cd_even, 2, 3, 6, 7)};
-		m[3] = P{__builtin_shufflevector(ab_odd, cd_odd, 2, 3, 6, 7)};
+		const auto ab = m[0].v.TransposeWith(m[1].v); // a0 b0 a2 b2 | a1 b1 a3 b3
+		const auto cd = m[2].v.TransposeWith(m[3].v); // c0 d0 c2 d2 | c1 d1 c3 d3
+		m[0] = P{ab[0].GetLow().CombineWith(cd[0].GetLow())};
+		m[1] = P{ab[1].GetLow().CombineWith(cd[1].GetLow())};
+		m[2] = P{ab[0].GetHigh().CombineWith(cd[0].GetHigh())};
+		m[3] = P{ab[1].GetHigh().CombineWith(cd[1].GetHigh())};
 	}
 }
 
