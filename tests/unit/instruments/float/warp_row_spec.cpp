@@ -208,7 +208,9 @@ describe warp_row("the warp engine row", ${
 		set(values, WarpParam::CUTOFF, 1200.f);
 		set(values, WarpParam::RESONANCE, 3.f);
 		const RowContext rc{.sample_rate = 48000.f};
-		const WarpRow::Shared shared = WarpRow::shared_for(sound(), values, rc);
+		sfp::WarpSound lpg = sound();
+		lpg.tone.filter_amp = sfp::FilterAmpPath::LPG_FOLLOW;
+		const WarpRow::Shared shared = WarpRow::shared_for(lpg, values, rc);
 		const PartInput part{.on = {.note = 60.f}, .tuning = 0.5f};
 		WarpRow::Blocks blocks{};
 		WarpRow::controls<float>(shared, values, std::span<const PartInput, 1>{&part, 1}, rc, blocks);
@@ -217,10 +219,24 @@ describe warp_row("the warp engine row", ${
 		const float pitch = 440.f * std::exp2((60.5f - 69.f) / 12.f) / 48000.f;
 		sfp::tone_blocks<float>({.cutoff_hz = 1200.f, .q = 3.f, .shaper_amount = 0.3f, .level = 0.8f, .colour = 0.25f,
 		                         .decay = 0.6f, .pitch = pitch},
-		                        48000.f, shaper, filter_amp);
+		                        48000.f, sfp::FilterAmpPath::LPG_FOLLOW, shaper, filter_amp);
 		expect(std::get<1>(blocks).amount).to_equal(shaper.amount);
 		const auto bits = [](float x) { return std::bit_cast<uint32_t>(x); };
 		expect(filter_amp_is(std::get<2>(blocks), filter_amp, bits)).to_equal(true);
+		expect(std::get<2>(blocks).gain).to_equal(1.f);
+	});
+
+	it("writes no LPG values on SVF_AMP: no vactrol rates and no pitch each block", _ {
+		const RowContext rc{.sample_rate = 48000.f};
+		const WarpRow::Shared shared = WarpRow::shared_for(sound(), defaults(), rc);
+		const PartInput part{.on = {.note = 60.f}};
+		WarpRow::Blocks blocks{};
+		const auto values = defaults();
+		WarpRow::controls<float>(shared, values, std::span<const PartInput, 1>{&part, 1}, rc, blocks);
+		expect(std::get<2>(blocks).short_decay).to_equal(0.f);
+		expect(std::get<2>(blocks).decay_tail).to_equal(0.f);
+		expect(std::get<2>(blocks).attack).to_equal(0.f);
+		expect(std::get<2>(blocks).level).to_equal(0.f);
 		expect(std::get<2>(blocks).gain).to_equal(1.f);
 	});
 

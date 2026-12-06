@@ -86,17 +86,22 @@ struct ToneParamsT {
 	V pitch{};         ///< The part's f0/fs: the strike's attack is MI's 2·f0/fs.
 };
 
-/// @brief The shaper's and the filter/amp's blocks from @p p: the SVF's cutoff over the sample rate as a multiply by
-/// its reciprocal (as the rows built it before the tone stages), unit gain (velocity reaches the level by the layer's
-/// matrix), the vactrol's rates lane by lane from the decay and colour.
+/// @brief The shaper's and the filter/amp's blocks from @p p for a sound on @p path: the shaper's amount, the SVF's
+/// cutoff over the sample rate as a multiply by its reciprocal (as the rows built it before the tone stages) and unit
+/// gain (velocity reaches the level by the layer's matrix); on the LPG paths also the level, colour, strike attack and
+/// the vactrol's rates, lane by lane. SVF_AMP leaves the LPG fields as they were: it reads none of them, and their
+/// rates cost two exp2 a lane.
 template <class V>
-void tone_blocks(const ToneParamsT<V>& p, float sample_rate, ShaperStage::BlockT<V>& shaper,
+void tone_blocks(const ToneParamsT<V>& p, float sample_rate, FilterAmpPath path, ShaperStage::BlockT<V>& shaper,
                  FilterAmpStage::BlockT<V>& filter_amp) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 	shaper = ShaperStage::block<V>(p.shaper_amount);
 	filter_amp.gain = V{1.F};
 	filter_amp.svf =
 	    dsp::fp::Svf::coefficients(dsp::fp::Svf::SettingsT<V>{.cutoff = p.cutoff_hz * V{1.F / sample_rate}, .q = p.q});
+	if (path == FilterAmpPath::SVF_AMP) {
+		return;
+	}
 	filter_amp.level = p.level;
 	filter_amp.colour = p.colour;
 	filter_amp.attack = p.pitch * V{2.F};

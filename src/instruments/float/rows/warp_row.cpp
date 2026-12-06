@@ -17,6 +17,7 @@
 
 #include "instruments/float/rows/warp_row.h"
 #include "instruments/float/rows/tone_codec.h"
+#include "instruments/float/rows/tone_controls.h"
 
 #include "dsp/float/envelope/envelope.h"
 #include "dsp/float/osc/saw_bands.h"
@@ -253,19 +254,15 @@ void WarpRow::controls(const Shared& shared, std::span<const V> values,
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 	std::get<0>(blocks) =
 	    synth::fp::WarpStage::block(std::get<0>(shared), detail::warp_controls<V>(values, parts, context));
-	V pitch{};
-	for (std::size_t l = 0; l < parts.size(); ++l) {
-		const float note = parts[l].on.note + parts[l].tuning;
-		dsp::fp::put_lane(pitch, l, 440.f * std::exp2((note - 69.f) / 12.f) / context.sample_rate);
-	}
-	synth::fp::tone_blocks<V>({.cutoff_hz = at(values, WarpParam::CUTOFF),
-	                           .q = at(values, WarpParam::RESONANCE),
-	                           .shaper_amount = at(values, WarpParam::SHAPER_AMOUNT),
-	                           .level = at(values, WarpParam::LPG_LEVEL),
-	                           .colour = at(values, WarpParam::LPG_COLOUR),
-	                           .decay = at(values, WarpParam::LPG_DECAY),
-	                           .pitch = pitch},
-	                          context.sample_rate, std::get<1>(blocks), std::get<2>(blocks));
+	const auto id = [](WarpParam p) { return static_cast<uint32_t>(p); };
+	tone_controls<V>(std::get<2>(shared).path,
+	                 {.cutoff = id(WarpParam::CUTOFF),
+	                  .resonance = id(WarpParam::RESONANCE),
+	                  .shaper_amount = id(WarpParam::SHAPER_AMOUNT),
+	                  .lpg_level = id(WarpParam::LPG_LEVEL),
+	                  .lpg_colour = id(WarpParam::LPG_COLOUR),
+	                  .lpg_decay = id(WarpParam::LPG_DECAY)},
+	                 values, parts, context, std::get<1>(blocks), std::get<2>(blocks));
 }
 
 // The bank widths the pool renders: one part, Poly2, Poly4

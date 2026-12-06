@@ -209,7 +209,9 @@ describe wfm_row_spec_body("the Wavetable FM engine row", ${
 		values[kWfmLpgDecay] = 0.6f;
 		values[kWfmCutoff] = 1200.f;
 		values[kWfmResonance] = 3.f;
-		const WfmRow::Shared shared = WfmRow::shared_for(busy_sound(), values, kContext);
+		sfp::WfmSound lpg = busy_sound();
+		lpg.tone.filter_amp = sfp::FilterAmpPath::LPG_STRIKE;
+		const WfmRow::Shared shared = WfmRow::shared_for(lpg, values, kContext);
 		const PartInput part{.on = {.note = 60.f}, .tuning = 0.5f};
 		WfmRow::Blocks blocks{};
 		WfmRow::controls<float>(shared, values, std::span<const PartInput, 1>{&part, 1}, kContext, blocks);
@@ -218,7 +220,7 @@ describe wfm_row_spec_body("the Wavetable FM engine row", ${
 		const float pitch = 440.f * std::exp2((60.5f - 69.f) / 12.f) / kContext.sample_rate;
 		sfp::tone_blocks<float>({.cutoff_hz = 1200.f, .q = 3.f, .shaper_amount = 0.3f, .level = 0.8f, .colour = 0.25f,
 		                         .decay = 0.6f, .pitch = pitch},
-		                        kContext.sample_rate, shaper, filter_amp);
+		                        kContext.sample_rate, sfp::FilterAmpPath::LPG_STRIKE, shaper, filter_amp);
 		expect(std::get<1>(blocks).amount).to_equal(shaper.amount);
 		const auto bits = [](float x) { return std::bit_cast<uint32_t>(x); };
 		expect(deluge::test::filter_amp_is(std::get<2>(blocks), filter_amp, bits)).to_equal(true);

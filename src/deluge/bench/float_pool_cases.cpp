@@ -299,10 +299,13 @@ namespace {
 /// @brief The pool every tone case sets up afresh.
 HeapPool<FloatTonePool> float_tone_pool_storage;
 
-/// @brief A tone case's block values: the warp source's as warp_pool_controls writes them, the shaper at 0.6, the SVF
+/// @brief A tone case's block values, as a row writes them on path @p kPath (tone_blocks: the LPG's rates and the
+/// strike's attack only on its paths): the warp source's as warp_pool_controls writes them, the shaper at 0.6, the SVF
 /// as theirs, the LPG at level 0.8, colour 1 and decay 1.
+template <synth::fp::FilterAmpPath kPath>
 void tone_pool_controls(const FloatTonePool::Part& part, FloatTonePool::Blocks& blocks) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
+	constexpr dsp::f32 kRate = 44100.f;
 	const dsp::f32 t = part.on.note - 60.f;
 	const dsp::f32 f = 0.0041f + (0.0137f * t);
 	synth::fp::WarpPartControls c;
@@ -312,15 +315,14 @@ void tone_pool_controls(const FloatTonePool::Part& part, FloatTonePool::Blocks& 
 	c.level1 = 0.6f;
 	c.level2 = 0.4f;
 	std::get<0>(blocks) = synth::fp::WarpStage::block(warp_shared, c);
-	std::get<1>(blocks) = synth::fp::ShaperStage::block(0.6f);
-	const synth::fp::VactrolRates rates = synth::fp::vactrol_rates(1.f, 1.f, 44100.f);
-	std::get<2>(blocks) = {.gain = 0.3f + (0.2f * t),
-	                       .svf = dsp::fp::Svf::coefficients({.cutoff = 0.03f + (0.05f * t), .q = 0.8f + t}),
-	                       .level = 0.8f,
-	                       .colour = 1.f,
-	                       .short_decay = rates.short_decay,
-	                       .decay_tail = rates.decay_tail,
-	                       .attack = 2.f * f};
+	synth::fp::tone_blocks<dsp::f32>({.cutoff_hz = (0.03f + (0.05f * t)) * kRate,
+	                                  .q = 0.8f + t,
+	                                  .shaper_amount = 0.6f,
+	                                  .level = 0.8f,
+	                                  .colour = 1.f,
+	                                  .decay = 1.f,
+	                                  .pitch = kPath == synth::fp::FilterAmpPath::SVF_AMP ? 0.f : f},
+	                                 kRate, kPath, std::get<1>(blocks), std::get<2>(blocks));
 }
 } // namespace
 
@@ -343,14 +345,14 @@ void FloatTonePoolCase<kParts, kShaper, kPath>::setup(std::size_t n) {
 	}
 	[[maybe_unused]] const auto flush = FloatBenchFlush::scope();
 	for (std::size_t done = 0; done < kSustainSamples; done += n) {
-		pool.render(n, tone_pool_controls);
+		pool.render(n, tone_pool_controls<kPath>);
 	}
 }
 
 template <std::size_t kParts, synth::fp::ShaperKind kShaper, synth::fp::FilterAmpPath kPath>
 void FloatTonePoolCase<kParts, kShaper, kPath>::block(std::size_t n) {
 	[[maybe_unused]] const auto flush = flush_.scope();
-	float_tone_pool_storage->render(n, tone_pool_controls);
+	float_tone_pool_storage->render(n, tone_pool_controls<kPath>);
 }
 
 #define DELUGE_TONE_CASES(KIND, PATH)                                                                                  \

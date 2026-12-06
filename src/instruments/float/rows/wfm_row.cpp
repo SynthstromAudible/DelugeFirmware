@@ -17,6 +17,7 @@
 
 #include "instruments/float/rows/wfm_row.h"
 #include "instruments/float/rows/tone_codec.h"
+#include "instruments/float/rows/tone_controls.h"
 
 #include "dsp/float/envelope/envelope.h"
 #include "dsp/float/osc/saw_bands.h"
@@ -371,19 +372,14 @@ void WfmRow::controls(const Shared& shared, std::span<const V> values,
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 	std::get<0>(blocks) = synth::fp::WfmStage::block<V>(
 	    std::get<0>(shared), detail::wfm_controls<V>(std::get<0>(shared), values, parts, context));
-	V pitch{};
-	for (std::size_t l = 0; l < parts.size(); ++l) {
-		const float note = parts[l].on.note + parts[l].tuning;
-		dsp::fp::put_lane(pitch, l, 440.f * std::exp2((note - 69.f) / 12.f) / context.sample_rate);
-	}
-	synth::fp::tone_blocks<V>({.cutoff_hz = at(values, kWfmCutoff),
-	                           .q = at(values, kWfmResonance),
-	                           .shaper_amount = at(values, kWfmShaperAmount),
-	                           .level = at(values, kWfmLpgLevel),
-	                           .colour = at(values, kWfmLpgColour),
-	                           .decay = at(values, kWfmLpgDecay),
-	                           .pitch = pitch},
-	                          context.sample_rate, std::get<1>(blocks), std::get<2>(blocks));
+	tone_controls<V>(std::get<2>(shared).path,
+	                 {.cutoff = kWfmCutoff,
+	                  .resonance = kWfmResonance,
+	                  .shaper_amount = kWfmShaperAmount,
+	                  .lpg_level = kWfmLpgLevel,
+	                  .lpg_colour = kWfmLpgColour,
+	                  .lpg_decay = kWfmLpgDecay},
+	                 values, parts, context, std::get<1>(blocks), std::get<2>(blocks));
 }
 
 // The bank widths the pool renders: one part, Poly2, Poly4
