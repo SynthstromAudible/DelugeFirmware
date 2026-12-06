@@ -1373,10 +1373,11 @@ void InstrumentClip::bindNoteRowStructure(NoteRow& nr) {
 void InstrumentClip::colour_new_row(NoteRow& row, const Song& song) {
 	using namespace deluge::project;
 	if (output != nullptr && output->type == OutputType::KIT) {
-		if (const std::optional<NoteRowId> id = row.row_id()) {
-			row.setColourOffset(
-			    static_cast<int8_t>(colour_offset_for(song.colour_seed(), KitRowColourKey{*id}, kRowColourMax)));
-		}
+		// A row bound with no topology has no id (no song's row does): its clip and y key it instead
+		const std::optional<NoteRowId> row_id = row.row_id();
+		const ColourKey key = row_id ? ColourKey{KitRowColourKey{*row_id}}
+		                             : ColourKey{PitchRowColourKey{.clip = ClipId{id()}, .y = row.y()}};
+		row.setColourOffset(static_cast<int8_t>(colour_offset_for(song.colour_seed(), key, kRowColourMax)));
 		return;
 	}
 	row.setColourOffset(static_cast<int8_t>(

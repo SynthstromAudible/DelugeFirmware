@@ -9,6 +9,9 @@
 #include "gui/ui/shell_host/shell_host.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/edit.h"
+#include "model/edits/kit_row_edits.h"
+#include "model/edits/row_notes.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/song/song.h"
@@ -159,6 +162,51 @@ describe colour_derivation("a new clip's and row's colour from the song's seed a
 		expect(id.has_value()).to_be_true("the row's id");
 		expect(static_cast<int32_t>(row->colourOffset()))
 		    .to_equal(static_cast<int32_t>(derived_row(project::KitRowColourKey{id.value_or(project::NoteRowId{})})));
+	});
+
+	it("colours a kit row an Edit adds, as the add-drum gesture does for a MIDI or gate drum", _ {
+		ne::Rig rig{ne::SongKind::KIT};
+		InstrumentClip* clip = getCurrentInstrumentClip();
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		deluge::edits::AddNoteRow add{project::ClipId{clip->id()}, static_cast<int32_t>(std::ssize(clip->noteRows)),
+		                              std::nullopt};
+		expect(deluge::edits::apply(ctx, add, nullptr)).to_equal(Error::NONE);
+		const std::optional<project::NoteRowId> id = add.id();
+		expect(id.has_value()).to_be_true("the added row's id");
+		const NoteRow* row = nullptr;
+		for (const NoteRow& r : clip->noteRows) {
+			if (r.row_id() == id) {
+				row = &r;
+			}
+		}
+		expect(row).not_().to_be_null("the added row");
+		if (row == nullptr || !id) {
+			return;
+		}
+		expect(static_cast<int32_t>(row->colourOffset()))
+		    .to_equal(static_cast<int32_t>(derived_row(project::KitRowColourKey{*id})));
+	});
+
+	it("gives a melodic row an undo makes again its old colour", _ {
+		ne::Rig rig{ne::SongKind::SYNTH};
+		InstrumentClip* clip = getCurrentInstrumentClip();
+		NoteRow* made = row_for_pitch(100);
+		const int32_t first = made->colourOffset();
+		const std::optional<project::NoteRowId> id = made->row_id();
+		expect(id.has_value()).to_be_true("the row's id");
+		int32_t index = 0;
+		(void)clip->getNoteRowForYNote(100, &index);
+		(void)clip->detachNoteRowAtIndex(index);
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		deluge::edits::SetRowNotes undo{project::NoteRowAddress{.clip = project::ClipId{clip->id()},
+		                                                        .row = id.value_or(project::NoteRowId{})},
+		                                100, false, NoteVector{}, std::nullopt, std::nullopt, 0};
+		expect(deluge::edits::apply(ctx, undo, nullptr)).to_equal(Error::NONE);
+		const NoteRow* again = clip->getNoteRowForYNote(100);
+		expect(again).not_().to_be_null("the row made again");
+		if (again != nullptr) {
+			expect(static_cast<int32_t>(again->colourOffset())).to_equal(first);
+		}
 	});
 
 	it("colours rows a scale change makes", _ {

@@ -17,7 +17,3 @@ namespace deluge {
 void pin_colour_seed(std::optional<uint32_t> seed);
 
 } // namespace deluge
-
-/// @brief Pins the colour seed (see @ref deluge::pin_colour_seed) and gives it to the current song, if there is one.
-///        Apart from @ref deluge_seed_noise, so varying the audio's seed never moves a colour.
-extern "C" void deluge_seed_colours(uint32_t seed);
