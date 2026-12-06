@@ -55,14 +55,16 @@ class Command(unittest.TestCase):
 
 
 class Remarks(unittest.TestCase):
-    def test_counts_only_the_unsafe_fp_remark_once_a_site(self):
+    def test_counts_the_two_float_refusals_once_a_site(self):
         root = Path("/repo")
         output = (
             "/repo/src/a.h:10:3: remark: loop not vectorized: loop not vectorized due to unsafe FP support. [x]\n"
             "/repo/src/a.h:10:3: remark: loop not vectorized: loop not vectorized due to unsafe FP support. [x]\n"
             "/repo/src/b.h:4:5: remark: loop not vectorized: could not determine number of loop iterations [x]\n"
+            "/repo/src/c.h:7:2: remark: loop not vectorized: cannot prove it is safe to reorder floating-point "
+            "operations; allow reordering by specifying ... [x]\n"
         )
-        self.assertEqual(check.remarks(output, root), {"src/a.h:10:3"})
+        self.assertEqual(check.remarks(output, root), {"src/a.h:10:3", "src/c.h:7:2"})
 
 
 @unittest.skipUnless(shutil.which("clang"), "needs clang")
@@ -73,7 +75,6 @@ class Clang(unittest.TestCase):
         "-mfpu=neon",
         "-mfloat-abi=hard",
         "-O2",
-        "-funsafe-math-optimizations",
     ]
 
     def remarks_for(self, source: str) -> set[str]:
@@ -92,6 +93,10 @@ class Clang(unittest.TestCase):
 
     def test_a_plain_float_loop_draws_the_remark(self):
         source = "void f(float* restrict o, const float* restrict a, int n) { for (int i = 0; i < n; ++i) o[i] = a[i] * 2.f; }\n"
+        self.assertEqual(len(self.remarks_for(source)), 1)
+
+    def test_a_float_sum_draws_the_remark(self):
+        source = "float f(const float* a, int n) { float s = 0; for (int i = 0; i < n; ++i) s += a[i]; return s; }\n"
         self.assertEqual(len(self.remarks_for(source)), 1)
 
     def test_a_marked_float_loop_does_not(self):

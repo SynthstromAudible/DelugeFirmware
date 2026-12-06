@@ -20,10 +20,12 @@
 /// @file
 /// @brief DELUGE_VECTORIZE_FLOAT_LOOP: lets Clang put the float loop after it on ARMv7 NEON.
 /// @details On ARMv7 Clang's loop vectorizer treats float vectorization as unsafe (NEON flushes denormals) and takes
-/// a float loop only when every operation carries all the fast-math flags, which the build's
-/// -funsafe-math-optimizations does not give; `#pragma clang loop vectorize(enable)` is the loop saying it accepts
-/// NEON's flush-to-zero lanes. The macro is that pragma on an optimised ARMv7 build and nothing elsewhere: a host or
-/// unoptimised build may not vectorize the loop at all, and there the request would fail as an error
+/// a float loop only when every operation carries all the fast-math flags, which the build does not set;
+/// `#pragma clang loop vectorize(enable)` is the loop saying it accepts NEON's flush-to-zero lanes. On a reduction (a
+/// sum, a dot product) it also lets Clang reorder the additions into lanes, so the result rounds differently from the
+/// written order: mark a reduction only where that order does not matter. The macro is that pragma on an optimised
+/// ARMv7 build and nothing elsewhere: a host or unoptimised build may not vectorize the loop at all, and there the
+/// request would fail as an error
 /// (-Wpass-failed under -Werror). scripts/check_float_autovec.py finds the float loops that need it.
 
 #if defined(__clang__) && defined(__ARM_NEON) && !defined(__aarch64__) && defined(__OPTIMIZE__)

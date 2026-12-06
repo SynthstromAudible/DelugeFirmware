@@ -7,15 +7,17 @@
 
 On ARMv7, Clang's loop vectorizer puts a float loop on NEON only when every float operation in it carries all the
 fast-math flags (NEON flushes denormals, so it treats float vectorization as unsafe), or when the loop says
-`#pragma clang loop vectorize(enable)`. The build's -funsafe-math-optimizations is enough for GCC but not for Clang,
-so such a loop stays scalar silently, and the vectorizer's only trace is the remark
-"loop not vectorized due to unsafe FP support".
+`#pragma clang loop vectorize(enable)`. No float flag short of -ffast-math lets it (the build sets none), so such a
+loop stays scalar silently, and the vectorizer's only trace is the remark "loop not vectorized due to unsafe FP
+support". A float reduction (a sum, a dot product) also needs its additions reordered, which a target without the
+NEON gate reports as "cannot prove it is safe to reorder floating-point operations"; the check counts both.
 
 This check compiles every Release translation unit of the device build (its compile_commands.json, configuring the
 tree with `./dbt configure` first if it has none) to nothing with -Rpass-analysis=loop-vectorize, without -flto=thin
 so that each unit's own pipeline vectorizes (ThinLTO defers it to the link), and fails on any such remark. A loop it
 names either gets DELUGE_VECTORIZE_FLOAT_LOOP (dsp/core/vectorize.h: the vectorize(enable) pragma on an optimised
-ARMv7 build; its lanes then flush denormals, as every NEON float op does) or, where vectorizing it gains nothing,
+ARMv7 build; its lanes then flush denormals, as every NEON float op does, and a reduction's sum is reordered into
+lanes, so it rounds differently) or, where vectorizing it gains nothing or the sum's order must hold,
 `#pragma clang loop vectorize(disable) interleave(disable)`.
 
 Usage:
@@ -26,8 +28,9 @@ Usage:
 
 Gate float-autovec:
     no loop in a Release translation unit of the device build draws Clang's "loop not vectorized due to unsafe FP
-    support" remark: every float loop the vectorizer could take is vectorized, or marked DELUGE_VECTORIZE_FLOAT_LOOP
-    or `#pragma clang loop vectorize(disable) interleave(disable)`
+    support" or "cannot prove it is safe to reorder floating-point operations" remark: every float loop the
+    vectorizer could take is vectorized, or marked DELUGE_VECTORIZE_FLOAT_LOOP or
+    `#pragma clang loop vectorize(disable) interleave(disable)`
 """
 
 from __future__ import annotations
@@ -43,9 +46,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 COMMANDS = ROOT / "build" / "compile_commands.json"
+# The vectorizer's two float refusals: ARMv7's NEON gate (checked first, so on this target a reduction draws it too),
+# and the reordering a reduction needs, which a target without that gate reports.
 REMARK = re.compile(
-    r"^(?P<file>[^:\n]+):(?P<line>\d+):(?P<col>\d+): remark: loop not vectorized: loop not vectorized "
-    r"due to unsafe FP support",
+    r"^(?P<file>[^:\n]+):(?P<line>\d+):(?P<col>\d+): remark: loop not vectorized: (?:loop not vectorized "
+    r"due to unsafe FP support|cannot prove it is safe to reorder floating-point operations)",
     re.MULTILINE,
 )
 SOURCES = (".c", ".cc", ".cpp", ".cxx")
@@ -90,7 +95,8 @@ def remark_command(command: str) -> list[str]:
 
 
 def remarks(output: str, root: Path = ROOT) -> set[str]:
-    """Each "unsafe FP support" remark in @p output as a path relative to @p root, with its line and column."""
+    """Each float refusal in @p output (unsafe FP support, or a reduction it may not reorder) as a path relative to
+    @p root, with its line and column."""
     found = set()
     for m in REMARK.finditer(output):
         path = Path(m["file"])
