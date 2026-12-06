@@ -2,8 +2,8 @@
  "Cordae": {
   "frames": 384000,
   "peak": 2147483392,
-  "rms_db": -17.56,
-  "sha256": "509e89234093cb7e31a2a0af895170e36b40f2720585447cd348b98a51e8412a"
+  "rms_db": -17.58,
+  "sha256": "f51662a09f1dff110b37c5c0786334ce839370bd8c38fe3d3fe90e19a706044e"
  },
  "RS_AUDIO_CENTS": {
   "frames": 384000,
