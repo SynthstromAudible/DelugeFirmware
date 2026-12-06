@@ -103,7 +103,13 @@ it) and the reads beside an edit, both for the model stack's retirement to move.
 
 A lane's base (`DocAutoParam::current_value`, written only through `project::set_base`) is the model's: what the param
 plays where it has no automation, and what a file saves. Its played value (`AutoParam::played()`) is the engine
-cursor's: the lane at the playhead, interpolated, latched or overridden. The cursor is written by the executor
+cursor's: the lane at the playhead, interpolated, latched or overridden. How the cursor moves is one kernel,
+`project/lane_play.h`: a `PlayState` (the played value, the interpolation, the override or latch) stepped over a
+`LaneView` with a `Context` (position, loop length, direction, the sample time and the recording facts) — `seek`,
+`grab`, `step` (which, while recording, writes the drift-back into the lane's working copy), `tick_samples`,
+`tick_ticks` and the override calls. It reaches no collection and notifies nothing: `AutoParam` holds a `PlayState`,
+builds the `Context` from its ModelStack and notifies, and the lane player (P5-4a2b1b) will call the same kernel.
+The cursor is written by the executor
 (playback, interpolation, the latch), by the interaction tier's playhead moves (each with the render held off, reading
 lanes the render's way: [playback_moves.md](playback_moves.md)), by an edit's `stopInterpolating()`, `overrideFromNow()`
 and `cancelOverriding()` (each with the render held off), and by four named operations:
