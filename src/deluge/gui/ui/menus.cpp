@@ -66,7 +66,6 @@
 #include "gui/menu_item/dx/engine_select.h"
 #include "gui/menu_item/dx/global_params.h"
 #include "gui/menu_item/edit_name.h"
-#include "gui/menu_item/encoder_multiplier.h"
 #include "gui/menu_item/envelope/envelope_menu.h"
 #include "gui/menu_item/envelope/segment.h"
 #include "gui/menu_item/eq/eq_menu.h"
@@ -987,13 +986,6 @@ PLACE_SDRAM_BSS gate::Selection gateSelectionMenu{STRING_FOR_GATE, STRING_FOR_GA
 
 PLACE_SDRAM_BSS swing::Interval swingIntervalMenu{STRING_FOR_SWING_INTERVAL};
 
-EncoderMultiplier gold_multiplier_menu{STRING_FOR_GOLD_MULTIPLIER, FlashStorage::gold_encoder_multiplier,
-                                       FlashStorage::kMaxGoldEncoderMultiplier};
-EncoderMultiplier black_multiplier_menu{STRING_FOR_BLACK_MULTIPLIER, FlashStorage::black_encoder_multiplier,
-                                        FlashStorage::kMaxBlackEncoderMultiplier};
-Submenu acceleration_submenu{STRING_FOR_ACCELERATION, {&gold_multiplier_menu, &black_multiplier_menu}};
-Submenu encoders_submenu{STRING_FOR_ENCODERS, {&acceleration_submenu}};
-
 // Pads menu
 PLACE_SDRAM_BSS shortcuts::Version shortcutsVersionMenu{STRING_FOR_SHORTCUTS_VERSION,
                                                         STRING_FOR_SHORTCUTS_VER_MENU_TITLE};
@@ -1910,7 +1902,6 @@ PLACE_SDRAM_BSS Submenu settingsRootMenu{
         &triggerClockMenu,
         &midiMenu,
         &defaultsSubmenu,
-        &encoders_submenu,
         &padsSubmenu,
         &sampleBrowserPreviewModeMenu,
         &flashStatusMenu,

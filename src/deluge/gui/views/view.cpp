@@ -895,30 +895,13 @@ void View::modEncoderAction_existentParam(int32_t whichModEncoder, int32_t offse
 				source2 = paramDescriptor.getTopLevelSource();
 			}
 		}
-<<<<<<< HEAD
-		displayModEncoderValuePopup(kind, modelStackWithParam->paramId, newKnobPos, source1, source2);
-=======
-		displayModEncoderValuePopup(kind, modelStackWithParam->paramId, new_knob_pos, source1, source2, heldPadEdit);
->>>>>>> 936d8d56f (Fix/ gold knob centering, stutter display and encoder acceleration (#5391))
+		displayModEncoderValuePopup(kind, modelStackWithParam->paramId, new_knob_pos, source1, source2);
 	}
 
 	if (new_knob_pos == knobPos) {
 		return;
 	}
 
-<<<<<<< HEAD
-=======
-	if (noteLock) {
-		instrumentClipView.noteLocks.setHeldValue(
-		    modelStackWithParam,
-		    modelStackWithParam->paramCollection->knobPosToParamValue(new_knob_pos, modelStackWithParam));
-		sendMidiFollowFeedback(modelStackWithParam, new_knob_pos);
-		setKnobIndicatorLevel(whichModEncoder);
-		potentiallyMakeItHarderToTurnKnob(whichModEncoder, modelStackWithParam, new_knob_pos);
-		return;
-	}
-
->>>>>>> 936d8d56f (Fix/ gold knob centering, stutter display and encoder acceleration (#5391))
 	// midi follow and midi feedback enabled
 	// re-send midi cc because learned parameter value has changed
 	sendMidiFollowFeedback(modelStackWithParam, new_knob_pos);

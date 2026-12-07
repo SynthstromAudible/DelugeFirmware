@@ -86,5 +86,6 @@ private:
 	static MenuPermission initializeItem(MenuItem* menuItem);
 
 	static deluge::hid::encoders::EncoderAcceleration& acceleration();
+	double calcNextKnobSpeed(int8_t offset);
 };
 } // namespace deluge::gui::menu_item

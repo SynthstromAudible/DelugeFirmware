@@ -1367,19 +1367,4 @@ void AutomationEditorLayoutModControllable::renderAutomationDisplayForMultiPadPr
 	}
 }
 
-<<<<<<< HEAD
-// used to calculate new knobPos when you turn the mod encoders (gold knobs)
-int32_t AutomationEditorLayoutModControllable::calculateAutomationKnobPosForModEncoderTurn(
-    ModelStackWithAutoParam* modelStackWithParam, int32_t knobPos, int32_t offset) {
-
-	params::Kind kind = modelStackWithParam->paramCollection->getParamKind();
-
-	int32_t newKnobPos = view.calculateKnobPosForModEncoderTurn(kind, knobPos, offset);
-
-	return newKnobPos;
-}
-=======
-} // namespace deluge::gui
->>>>>>> 936d8d56f (Fix/ gold knob centering, stutter display and encoder acceleration (#5391))
-
 //}; // namespace deluge::gui::views::automation::editor_layout
