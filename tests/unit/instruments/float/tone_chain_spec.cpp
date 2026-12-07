@@ -77,7 +77,7 @@ template <class Row, class OldChain>
 	sfp::OwnedPool<typename Row::Chain, 8, kBlock> tone{Row::costs_for(sound)};
 	sfp::OwnedPool<OldChain, 8, kBlock> old{Row::costs_for(sound)};
 	tone.set_shared(shared);
-	tone.set_settings(Row::settings_for(program, rc));
+	tone.set_settings(Row::settings_for(sound, program, rc));
 	old.set_shared({std::get<0>(shared), sfp::SvfStage::Shared{}, sfp::AmpStage::Shared{}});
 	old.set_settings(
 	    {sfp::NoSettings{}, sfp::NoSettings{},

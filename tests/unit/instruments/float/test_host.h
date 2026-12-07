@@ -78,9 +78,13 @@ struct TestHost {
 	}
 	[[nodiscard]] int32_t direness() const { return 0; }
 	[[nodiscard]] uint32_t clock() const { return ++const_cast<TestHost*>(this)->tick; }
-	bool refuse_large = false; ///< Every LARGE allocation fails (a host out of SDRAM).
+	bool refuse_large = false;  ///< Every LARGE allocation fails (a host out of SDRAM).
+	bool refuse_render = false; ///< Every RENDER allocation fails (a host out of on-chip SRAM).
+	std::vector<std::pair<std::size_t, std::size_t>> spills; ///< Each spill the instrument told: its layer and bytes.
+	void note_spill(std::size_t layer, std::size_t bytes) { spills.emplace_back(layer, bytes); }
 	[[nodiscard]] void* allocate(std::size_t bytes, std::size_t align, plugin::Placement where) {
-		if (refuse_large && where == plugin::Placement::LARGE) {
+		if ((refuse_large && where == plugin::Placement::LARGE)
+		    || (refuse_render && where == plugin::Placement::RENDER)) {
 			return nullptr;
 		}
 		void* p = ::operator new(bytes, std::align_val_t{std::max<std::size_t>(align, 64)}, std::nothrow);

@@ -141,7 +141,7 @@ describe warp_row("the warp engine row", ${
 	it("builds the amp program it is given into the settings, as fp::Envelope's coefficients", _ {
 		const RowContext rc{};
 		const auto program = deluge::dsp::fp::adsr(4410.f, 300.f, 0.5f, 900.f, {});
-		const auto a = std::get<2>(WarpRow::settings_for(program, rc)).program;
+		const auto a = std::get<2>(WarpRow::settings_for(sfp::WarpSound{}, program, rc)).program;
 		const auto b = deluge::dsp::fp::Envelope::coefficients({.program = program});
 		expect(std::memcmp(&a, &b, sizeof a)).to_equal(0);
 	});
@@ -284,7 +284,7 @@ describe warp_row("the warp engine row", ${
 			sfp::OwnedPool<WarpRow::Chain, 8, kToneBlock> pool{WarpRow::costs_for(s)};
 			WarpRow::Shared shared = WarpRow::shared_for(s, values, rc);
 			pool.set_shared(shared);
-			pool.set_settings(WarpRow::settings_for(deluge::dsp::fp::adsr(400.f, 3000.f, 0.6f, 4000.f, {}), rc));
+			pool.set_settings(WarpRow::settings_for(s, deluge::dsp::fp::adsr(400.f, 3000.f, 0.6f, 4000.f, {}), rc));
 			const uint32_t voice = pool.note_on({.note = 60.f, .velocity = 1.f}, 1);
 			std::vector<float> left(kToneBlock);
 			std::vector<float> right(kToneBlock);

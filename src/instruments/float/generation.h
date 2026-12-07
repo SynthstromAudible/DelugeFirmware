@@ -182,6 +182,7 @@ struct RowPool {
 	static_assert(std::same_as<typename R::Settings, typename Pool::Settings>);
 	Pool* pool = nullptr;
 	R::Shared shared{};
+	R::Sound sound{}; ///< The sound the Shared and the parts' settings were last built from.
 };
 
 /// @brief Calls `f.template operator()<R>()` for the row at @p index of Rows.
@@ -197,10 +198,14 @@ struct LayerRun {
 	std::variant<std::monostate, RowPool<Rows>...> pool{};
 	/// The pool's allocation. The generation that plays the pool last frees it: one whose layer is handed on does not.
 	void* memory = nullptr;
-	uint8_t polyphony = 0;  ///< The pool's polyphony.
-	bool handed_on = false; ///< A newer generation plays this pool: this one must not fade or free it.
-	bool inherited = false; ///< The pool came from the generation this one was built from (its `source`).
-	bool dirty = false;     ///< A param its Shared holds changed.
+	/// The slots' lines (capacity × line_stride), for an engine that keeps a line per voice; freed with `memory`.
+	void* lines = nullptr;
+	std::size_t line_bytes = 0; ///< The engine's bytes per slot the lines were made for.
+	bool lines_spilled = false; ///< RENDER had no room: the lines are LARGE (counted, never moved).
+	uint8_t polyphony = 0;      ///< The pool's polyphony.
+	bool handed_on = false;     ///< A newer generation plays this pool: this one must not fade or free it.
+	bool inherited = false;     ///< The pool came from the generation this one was built from (its `source`).
+	bool dirty = false;         ///< A param its Shared holds changed.
 	/// The generation's leases on each oscillator's table, and the views last read through them (audio tier).
 	std::array<plugin::ResourceHandle, kMaxRowTables> leases = [] {
 		std::array<plugin::ResourceHandle, kMaxRowTables> none{};
@@ -222,6 +227,9 @@ struct LayerRun {
 	std::array<float, 5> amp_base_params{};
 	std::array<uint32_t, 4> amp_base_stamp{};
 	AmpMode amp_base_mode = AmpMode::NONE;
+	/// The sound changed (rebuild_shared): the pool's settings are rebuilt at the next block whatever ENV 1 does, as
+	/// settings_for reads the sound's per-part choices (a resonator's kinds).
+	bool settings_stale = true;
 	/// A block's voices with a part whose gain envelopes rested, and with one still sounding (audio tier): a voice
 	/// none of whose parts still sounds fades after the block renders.
 	std::array<uint32_t, 64> resting{};
@@ -411,6 +419,8 @@ struct LayerRun {
 				    using R = P::Row;
 				    const auto& sound = std::get<typename R::Sound>(layer.engine);
 				    p.shared = R::shared_for(sound, values, context);
+				    p.sound = sound;
+				    settings_stale = true;
 				    p.pool->set_shared(p.shared);
 				    p.pool->set_costs(R::costs_for(sound));
 				    p.pool->set_fade_samples(static_cast<float>(context.max_block)); // a fade is the host's block
@@ -441,13 +451,15 @@ struct LayerRun {
 				    std::copy_n(pass.bases.begin() + static_cast<std::ptrdiff_t>(row_count + 7), 5,
 				                base_params.begin());
 				    const std::array<uint32_t, 4> env1 = env_stamp(envelopes[0]);
-				    if (amp_base_mode != base_mode
+				    if (settings_stale || amp_base_mode != base_mode
 				        || std::bit_cast<std::array<uint32_t, 5>>(base_params)
 				               != std::bit_cast<std::array<uint32_t, 5>>(amp_base_params)
 				        || amp_base_stamp != env1) {
-					    p.pool->set_settings(R::settings_for(amp_program(base_mode, base_params, context), context));
+					    p.pool->set_settings(
+					        R::settings_for(p.sound, amp_program(base_mode, base_params, context), context));
 					    amp_base_params = base_params;
 					    amp_base_stamp = env1;
+					    settings_stale = false;
 					    amp_base_mode = base_mode;
 				    }
 				    std::size_t num_resting = 0;
@@ -484,7 +496,7 @@ struct LayerRun {
 					        for (std::size_t k = 0; k < kN; ++k) {
 						        inputs[k] = lanes[k].input;
 						        if (parts[k] != nullptr) {
-							        hand_amp<R>(parts[k]->released, state, k, modulated, context, settings[k]);
+							        hand_amp<R>(p.sound, parts[k]->released, state, k, modulated, context, settings[k]);
 							        note_ending(*parts[k], state, k, num_resting, num_sounding);
 						        }
 					        }
@@ -589,7 +601,7 @@ struct LayerRun {
 	/// 1's own, rebuilt when its params or settings change (a knob, an LFO, velocity onto attack reach a held note); a
 	/// hold or a gate when the mode changes. A released part entering ENV 1's program or a gate is released again.
 	template <class R, class V, class Settings>
-	void hand_amp(bool released, PartModT<V>& state, std::size_t k,
+	void hand_amp(const R::Sound& sound, bool released, PartModT<V>& state, std::size_t k,
 	              const std::array<V, mf::kMaxDestinations>& modulated, const RowContext& context,
 	              Settings& settings) const {
 		const AmpMode mode = amp_mode_at(dsp::fp::lane_of(state.amp_depth, k));
@@ -616,7 +628,7 @@ struct LayerRun {
 		else if (was == mode) {
 			return;
 		}
-		settings.settings = R::settings_for(amp_program(mode, env1, context), context);
+		settings.settings = R::settings_for(sound, amp_program(mode, env1, context), context);
 		settings.changed = true;
 		settings.release = released && was != AmpMode::NONE && was != mode && mode != AmpMode::HOLD;
 	}
@@ -998,7 +1010,10 @@ struct Generation {
 			const bool same_row = from != nullptr && l < from->layer_count && from->layers[l].pool.index() == row + 1;
 			LayerRun<Rows...>& matrix = matrix_scratch_;
 			keep_matrix(matrix, layers[l]);
-			if (same_row && from->layers[l].polyphony == polyphony) {
+			std::size_t line_bytes = 0;
+			with_row<Rows...>(row,
+			                  [&]<class R> { line_bytes = R::line_bytes(std::get<typename R::Sound>(layer.engine)); });
+			if (same_row && from->layers[l].polyphony == polyphony && from->layers[l].line_bytes == line_bytes) {
 				inherit(l, from->layers[l]);
 				keep_matrix(layers[l], matrix);
 				lease(l, host);
@@ -1064,6 +1079,7 @@ struct Generation {
 			if (layers[l].inherited && from != nullptr) {
 				from->layers[l].handed_on = false;
 				layers[l].memory = nullptr; // from owns it again
+				layers[l].lines = nullptr;
 			}
 		}
 		free(host);
@@ -1105,6 +1121,9 @@ struct Generation {
 				    },
 				    run.pool);
 				host.free(run.memory);
+				if (run.lines != nullptr) {
+					host.free(run.lines);
+				}
 			}
 			for (const plugin::ResourceHandle h : run.leases) {
 				if (h != plugin::kNoResource) {
@@ -1143,6 +1162,9 @@ private:
 		    },
 		    given.pool);
 		layers[l].memory = given.memory;
+		layers[l].lines = given.lines;
+		layers[l].line_bytes = given.line_bytes;
+		layers[l].lines_spilled = given.lines_spilled;
 		layers[l].polyphony = given.polyphony;
 		layers[l].layer_mod = given.layer_mod;
 		layers[l].inherited = true;
@@ -1184,9 +1206,43 @@ private:
 		// The allocation is raw bytes from the host: the pool object is made at its head, its storage after.
 		Pool* pool = std::construct_at(static_cast<Pool*>(memory), std::span<std::byte>{base + kHead, storage},
 		                               polyphony, R::costs_for(sound));
+		// The slots' lines, for an engine that keeps a line per voice: memory class R (RENDER), or LARGE when R has no
+		// room, the whole pool's together and counted. Each slot's region is a cache line past its bytes, rounded, so
+		// consecutive slots sit in different cache sets.
+		const std::size_t line_bytes = R::line_bytes(sound);
+		void* lines = nullptr;
+		bool spilled = false;
+		if (line_bytes != 0) {
+			constexpr std::size_t kLine = 32;
+			const std::size_t stride = (((line_bytes + kLine - 1) / kLine) * kLine) + kLine;
+			const std::size_t slots = pool->capacity() * stride; // a multiple of kLine: the scratch follows aligned
+			const std::size_t total = slots + (synth::fp::kLineScratchFloats * sizeof(float));
+			lines = host.allocate(total, kLine, plugin::Placement::RENDER);
+			if (lines == nullptr) {
+				lines = host.allocate(total, kLine, plugin::Placement::LARGE);
+				spilled = true;
+			}
+			if (lines == nullptr) {
+				std::destroy_at(pool);
+				host.free(memory);
+				return false;
+			}
+			if constexpr (requires { host.note_spill(l, total); }) {
+				if (spilled) {
+					host.note_spill(l, total); // the host logs it or puts it in its memory report: never silent
+				}
+			}
+			auto* line_base = static_cast<std::byte*>(lines);
+			pool->set_lines({.base = line_base,
+			                 .stride = stride,
+			                 .scratch = reinterpret_cast<float*>(line_base + slots)}); // NOLINT(*-reinterpret-cast)
+		}
 		reset_run(layers[l]);
 		layers[l].pool = RowPool<R>{.pool = pool, .shared = {}};
 		layers[l].memory = memory;
+		layers[l].lines = lines;
+		layers[l].line_bytes = line_bytes;
+		layers[l].lines_spilled = spilled;
 		layers[l].polyphony = polyphony;
 		// NOLINTNEXTLINE(*-reinterpret-cast): raw host bytes
 		layers[l].layer_mod = std::construct_at(reinterpret_cast<LayerMod*>(base + mod_at));

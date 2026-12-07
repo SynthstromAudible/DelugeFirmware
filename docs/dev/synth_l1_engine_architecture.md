@@ -170,10 +170,11 @@ pool's `Shared`), the values a part takes at its start (its settings: the envelo
 params), its own params numbered from 0, the per-part block controls it writes each block, and the bank costs
 it books (`engine_row.h`, concept `float_engine_row`). The warp engine is the first row (`rows/warp_row.h`); Wavetable
 FM is the second (`rows/wfm_row.h`: six wavetable or sine operators, each heard at its output level and sending at its
-mod amount through a phase-and-position grid, `synth/pool/wfm_voice.h`). A layer's table paths are up to six, one per
+mod amount through a phase-and-position grid, `synth/pool/wfm_voice.h`); the resonator engine is the third
+(`rows/resonator_row.h`: an exciter into a per-voice resonator, below). A layer's table paths are up to six, one per
 operator that reads a table, and the row params a host addresses are layer 1's row's. A Deluge-style voice is a generator stage before the shared SVF and amplifier; a drum or modal engine owns its whole
-chain. Delay-line kernels (string, comb, bore, modal resonators) are not pool stages: they are slots after the voices
-are summed, so the pool never holds memory a lane move would leave behind.
+chain. A delay-line kernel may be a pool stage when its line belongs to the part's **slot**, not its lane (below,
+"Per-voice lines"); a layer-wide resonator is still a slot after the voices are summed.
 
 **Layers and pools.** The instrument's state is structure: up to four layers, each a row's sound, key and velocity
 ranges, polyphony and table paths. Continuous values are params (a layer's row params are the row's ids plus
@@ -303,6 +304,30 @@ alone equals the slice's `Mono` chain bit for bit. In a bank its envelope runs a
 its lanes), so a pooled part stays within 2^-18 of its solo render (`voice_pool_chain_spec`); without the envelope it
 is exact in any packing. Its bank costs on the A9 are `kBlepVoiceCosts`; the figures are in
 `docs/dev/a9_dsp_performance.md` ("Float voice pool").
+
+**Per-voice lines.** A pool stage may keep a line per part (`has_lines`, `synth/pool/stage.h`): its `render_block`
+takes the pool's `Lines`, one region per slot (`polyphony + kFadeSlots` of them), each a cache line past the line's
+bytes, rounded, so consecutive slots sit in different cache sets. A part keeps its slot for its life, so its line
+survives every lane move with no copy; the pool sets `NoteOn::slot` when the part takes its slot, and a line stage keeps
+the slot plus one in its state, so a parked lane (value-initialised) touches no line. A line stage renders whole blocks,
+before any fused tail, and keeps nothing in `Shared`: the crossfade's copy and the bank then step it alike over the same
+line (asserted). An engine declares its bytes per slot (`line_bytes(sound)`); the generation allocates the pool's lines
+with `plugin::Placement::RENDER`, on-chip SRAM only (memory class R in the memory layout design), and when there is no
+room takes the whole pool's lines from SDRAM and counts the spill (`FloatInstrument::lines_spilled`), never moving them
+while the pool lives. A pool is kept across states only while its engine, polyphony and bytes per slot are unchanged. A
+line nobody cleared is never heard: the kernel reads anything older than what it has written since its start as
+silence. The FIR string prefetches its lines into L1, so a spilled pool costs about 6 % more at 16 voices (11.8 %
+without; the L2's settings don't help): `docs/dev/a9_dsp_performance.md`, "Per-voice lines".
+
+**The resonator voice** (`src/synth/pool/resonator_stage.h`, `resonator_voice.h`) is the resonator engine's source:
+an exciter (a noise burst, a mallet or particles, `dsp/float/physical/exciters.h`) into a resonator (the FIR string,
+`dsp/float/physical/fir_string.h`; more kinds to come), each live lane's part rendered alone, lanes as time, over its
+slot's line, a Poly bank's columns reaching its vectors through a transpose; then the shaper and the filter/amp. The
+exciter and resonator kinds are the sound's settings, taken at a part's start (`settings_for` takes the sound), so an
+edit reaches the next note and a ringing one carries on; a kind needing a different line size builds a new pool, whose
+swap fades the held notes. The string glides to each block's pitch; once released its loop gain falls by the release
+damping, and the part finishes when its output has stayed under −100 dBFS for four blocks after its release. The noise
+seeds from the note, not the slot, so a pooled part is its solo render bit for bit.
 
 **The warp voice** (`src/synth/pool/warp_voice.h`) is the warp engine's voice source as a stage before the same SVF and
 amplifier. Per chunk of 32 output samples it renders the dry oscillators the routing reads first (the other oscillator

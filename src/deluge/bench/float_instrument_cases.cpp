@@ -19,6 +19,7 @@
 
 #include "effects/kinds/svf.h"
 #include "instruments/float/float_instrument.h"
+#include "instruments/float/rows/resonator_row.h"
 #include "instruments/float/rows/warp_row.h"
 #include "instruments/float/rows/wfm_row.h"
 #include "memory/heaps.h"
@@ -33,6 +34,7 @@
 #include <array>
 #include <cassert>
 #include <cstring>
+#include <libdeluge/system.h>
 #include <memory>
 #include <optional>
 
@@ -45,6 +47,19 @@ namespace ifp = instruments::fp;
 /// Samples rendered at setup, into the envelope's sustain (as float_pool_cases.cpp's cases).
 constexpr std::size_t kSustainSamples = 8192;
 
+/// @brief @p bytes from the app's heaps for @p where: FAST on-chip else SDRAM, LARGE SDRAM, RENDER on-chip only.
+[[nodiscard]] void* allocate_at(std::size_t bytes, std::size_t align, plugin::Placement where) {
+	switch (where) {
+	case plugin::Placement::FAST:
+		return memory::alloc_fast(bytes, align);
+	case plugin::Placement::RENDER:
+		return memory::alloc_sram(bytes, align);
+	case plugin::Placement::LARGE:
+		break;
+	}
+	return memory::alloc_sdram(bytes, align);
+}
+
 /// @brief The bench's host: memory from the app's heaps at the alignment asked (fast is on-chip, else SDRAM), every
 /// note admitted, a counting clock, no resources.
 struct BenchHost {
@@ -52,9 +67,13 @@ struct BenchHost {
 	[[nodiscard]] int32_t direness() const { return 0; }
 	[[nodiscard]] uint32_t clock() const { return ++tick; }
 	[[nodiscard]] void* allocate(std::size_t bytes, std::size_t align, plugin::Placement where) {
-		return where == plugin::Placement::FAST ? memory::alloc_fast(bytes, align) : memory::alloc_sdram(bytes, align);
+		return allocate_at(bytes, align, where);
 	}
 	void free(void* p) { memory::dealloc(p); }
+	/// @brief A layer's per-voice lines found no on-chip room and came from SDRAM: said in the capture's log.
+	void note_spill(std::size_t /*layer*/, std::size_t /*bytes*/) {
+		deluge_log("bench: float lines spilled to SDRAM\n");
+	}
 	void request_main() {}
 	[[nodiscard]] plugin::ResourceHandle request(plugin::ResourceKind /*kind*/, std::string_view /*path*/) {
 		return plugin::kNoResource;
@@ -67,8 +86,7 @@ struct BenchHost {
 /// @brief The same host as a clap_host_t: deluge.memory only (no budget: the adapter admits every note).
 const plugin::clap::DelugeMemory kBenchMemory{
     .allocate = [](const clap_host_t* /*h*/, size_t bytes, size_t align, uint8_t placement) -> void* {
-	    return placement == static_cast<uint8_t>(plugin::Placement::FAST) ? memory::alloc_fast(bytes, align)
-	                                                                      : memory::alloc_sdram(bytes, align);
+	    return allocate_at(bytes, align, static_cast<plugin::Placement>(placement));
     },
     .free = [](const clap_host_t* /*h*/, void* p) { memory::dealloc(p); },
 };
@@ -96,7 +114,7 @@ constexpr clap_plugin_descriptor_t kDescriptor{.clap_version = CLAP_VERSION,
                                                .features = nullptr};
 
 template <class H>
-using WarpInstrument = ifp::FloatInstrument<H, ifp::WarpRow, ifp::WfmRow>;
+using WarpInstrument = ifp::FloatInstrument<H, ifp::WarpRow, ifp::WfmRow, ifp::ResonatorRow>;
 using Direct = WarpInstrument<BenchHost>;
 
 /// The float_pool_warp list's PLAIN sound: osc 1 a saw with FM phase from osc 2 and a fold, osc 2 a triangle.

@@ -58,7 +58,11 @@ public:
 	using Settings = std::tuple<deluge::synth::fp::settings_t<Stages>...>;
 	using Blocks = std::tuple<typename Stages::template BlockT<f32>...>;
 
-	Solo(const Shared& shared, const Settings& settings, const NoteOn& on) : shared_{shared} {
+	/// A part alone, with @p line_bytes of line of its own for a chain with a line stage: it starts as slot 0, so its
+	/// line stages find that line wherever the pool put the part.
+	Solo(const Shared& shared, const Settings& settings, NoteOn on, std::size_t line_bytes = 0)
+	    : shared_{shared}, lines_(line_bytes), line_bytes_{line_bytes} {
+		on.slot = 0;
 		each([&]<std::size_t I, class S>() {
 			std::get<I>(coefficients_) =
 			    deluge::synth::fp::coefficients_for<S>(std::get<I>(shared_), std::get<I>(settings), on);
@@ -113,6 +117,16 @@ public:
 	}
 	/// A fade as the pool's: a gain ramp falling to 0 over @p samples from sample @p at of the next block.
 	void fade(f32 samples, uint32_t at = 0) { ramp_ = GainRamp::falling(ramp_, samples, at); }
+	/// Whether any stage says the part has finished sounding, as the pool asks.
+	[[nodiscard]] bool finished() const {
+		bool done = false;
+		each([&]<std::size_t I, class S>() {
+			if constexpr (deluge::synth::fp::has_finished<S>) {
+				done = done || S::finished(std::get<I>(state_));
+			}
+		});
+		return done;
+	}
 	/// The gain ramp, as the pool's lane would hold it.
 	[[nodiscard]] const GainRamp& ramp() const { return ramp_; }
 	/// One block of @p length samples (kBlock by default), stage by stage, with @p blocks as the block values, times
@@ -121,8 +135,15 @@ public:
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		std::array<f32, kBlock> io{};
 		each([&]<std::size_t I, class S>() {
-			S::render_block(std::get<I>(shared_), std::get<I>(coefficients_), std::get<I>(blocks), std::get<I>(state_),
-			                std::span<f32>{io}.first(length));
+			if constexpr (deluge::synth::fp::has_lines<S>) {
+				S::render_block(std::get<I>(shared_), std::get<I>(coefficients_), std::get<I>(blocks),
+				                std::get<I>(state_), std::span<f32>{io}.first(length),
+				                deluge::synth::fp::Lines{.base = lines_.data(), .stride = line_bytes_});
+			}
+			else {
+				S::render_block(std::get<I>(shared_), std::get<I>(coefficients_), std::get<I>(blocks),
+				                std::get<I>(state_), std::span<f32>{io}.first(length));
+			}
 		});
 		if (ramp_.step != 0.f) {
 			for (std::size_t i = 0; i < length; ++i) {
@@ -142,6 +163,8 @@ private:
 	}
 
 	Shared shared_;
+	std::vector<std::byte> lines_; ///< The part's own line, for a chain with a line stage (a copy has its own).
+	std::size_t line_bytes_ = 0;
 	std::tuple<typename Stages::template CoefficientsT<f32>...> coefficients_{};
 	std::tuple<typename Stages::template StateT<f32>...> state_{};
 	GainRamp ramp_{};
@@ -178,6 +201,17 @@ struct Harness {
 	std::size_t compared = 0;                             ///< Samples compared.
 	f32 worst = 0.f;                                      ///< The largest |pool − solo|.
 	f32 peak = 0.f;                                       ///< The largest |solo|, the scale of a gain error.
+
+	std::size_t line_bytes = 0;   ///< Each slot's line, for a chain with a line stage.
+	std::vector<std::byte> lines; ///< The pool's lines, capacity × line_bytes.
+	std::vector<f32> scratch;     ///< The pool's line scratch.
+	/// Gives the pool @p bytes of line per slot and its scratch, and each Solo its own line.
+	void use_lines(std::size_t bytes) {
+		line_bytes = bytes;
+		lines.assign(pool.capacity() * bytes, std::byte{0});
+		scratch.assign(deluge::synth::fp::kLineScratchFloats, 0.f);
+		pool.set_lines({.base = lines.data(), .stride = bytes, .scratch = scratch.data()});
+	}
 
 	/// The settings the pool's parts and their Solos start with from now.
 	void set_settings(const typename Pool::Settings& s) {
@@ -249,7 +283,7 @@ struct Harness {
 				return; // not started
 			}
 			const Key key{part.voice, part.on.unison_part};
-			auto [entry, fresh] = solos.try_emplace(key, shared, settings, part.on);
+			auto [entry, fresh] = solos.try_emplace(key, shared, settings, part.on, line_bytes);
 			const uint32_t k = part.on.offset;
 			const auto own = [k](Pending p) { return p.own ? p.at : (p.at > k ? p.at - k : 0U); };
 			if (fresh) {

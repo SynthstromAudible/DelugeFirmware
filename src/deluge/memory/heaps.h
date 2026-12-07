@@ -133,6 +133,9 @@ bool allocationFailurePending();
 /// SRAM-preferred (small allocs to the frunk heap) with SDRAM fallback (== the old
 /// allocMaxSpeed).
 void* alloc_fast(std::size_t size, std::size_t align = 16);
+/// On-chip SRAM only: the fast internal heap, null when it has no room (alloc_fast would fall back to SDRAM). For the
+/// render's working set (memory class R), whose owner counts a refusal.
+void* alloc_sram(std::size_t size, std::size_t align = 16);
 /// General SDRAM (== the old allocLowSpeed / allocExternal).
 void* alloc_sdram(std::size_t size, std::size_t align = 16);
 /// Non-stealable external SDRAM (== the old allocExternal; one heap now).

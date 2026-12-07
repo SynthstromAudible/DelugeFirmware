@@ -1375,7 +1375,7 @@ std::span<const Case> float_instrument_list() {
 /// @brief The physical-modelling list.
 std::span<const Case> physical_list() {
 	static const auto physical = [] {
-		CaseArray<22> list;
+		CaseArray<34> list;
 		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
 		DELUGE_BENCH_CASE(list, fp_modal_16_mono, ModalMonoCase<16>{});
 		DELUGE_BENCH_CASE(list, fp_modal_32_mono, ModalMonoCase<32>{});
@@ -1404,6 +1404,18 @@ std::span<const Case> physical_list() {
 		DELUGE_BENCH_CASE(list, fp_string_low_poly4, StringPolyCase<dsp::fp::delay::Layout::CONTIGUOUS, false, true>{});
 		DELUGE_BENCH_CASE(list, fp_reciprocal_hw_poly4, ReciprocalCase<true>{});
 		DELUGE_BENCH_CASE(list, fp_reciprocal_portable_poly4, ReciprocalCase<false>{});
+		DELUGE_BENCH_CASE(list, fp_fir_lines_sram_1, FirLinesCase<false, 1>{});
+		DELUGE_BENCH_CASE(list, fp_fir_lines_sram_4, FirLinesCase<false, 4>{});
+		DELUGE_BENCH_CASE(list, fp_fir_lines_sram_16, FirLinesCase<false, 16>{});
+		DELUGE_BENCH_CASE(list, fp_fir_lines_sdram_1, FirLinesCase<true, 1>{});
+		DELUGE_BENCH_CASE(list, fp_fir_lines_sdram_4, FirLinesCase<true, 4>{});
+		DELUGE_BENCH_CASE(list, fp_fir_lines_sdram_16, FirLinesCase<true, 16>{});
+		DELUGE_BENCH_CASE(list, fp_pool_resonator_1, FloatResonatorPoolCase<1, false>{});
+		DELUGE_BENCH_CASE(list, fp_pool_resonator_2, FloatResonatorPoolCase<2, false>{});
+		DELUGE_BENCH_CASE(list, fp_pool_resonator_4, FloatResonatorPoolCase<4, false>{});
+		DELUGE_BENCH_CASE(list, fp_pool_resonator_glide_1, FloatResonatorPoolCase<1, true>{});
+		DELUGE_BENCH_CASE(list, fp_pool_resonator_glide_2, FloatResonatorPoolCase<2, true>{});
+		DELUGE_BENCH_CASE(list, fp_pool_resonator_glide_4, FloatResonatorPoolCase<4, true>{});
 		DELUGE_BENCH_CASE(list, delay_feedback_chain_analog, DelayFeedbackChainAnalogCase{});
 		DELUGE_BENCH_CASE(list, delay_feedback_chain_digital, DelayFeedbackChainDigitalCase{});
 		return list;

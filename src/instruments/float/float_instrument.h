@@ -132,6 +132,14 @@ public:
 	}
 	/// @return The state last set.
 	[[nodiscard]] const State& state() const { return state_; }
+	/// @return Whether layer @p layer's per-voice lines, in the state last set, spilled from on-chip SRAM (memory class
+	/// R) to SDRAM: counted, for the memory report and the specs.
+	[[nodiscard]] bool lines_spilled(std::size_t layer) const {
+		if (latest_ < 0 || layer >= kMaxLayers) {
+			return false;
+		}
+		return gens_[static_cast<std::size_t>(latest_)].layers[layer].lines_spilled;
+	}
 
 	bool activate(const plugin::Activate& activate, H& host) {
 		if (activate.max_block > kMaxBlock) {

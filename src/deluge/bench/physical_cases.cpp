@@ -60,6 +60,13 @@ constexpr std::size_t kStretchFloats =
     dsp::fp::delay::storage_size<Layout::CONTIGUOUS, dsp::Pack<f32, 4>>(kStretchLength);
 PLACE_SDRAM_BSS std::array<f32, kStringFloats + kStretchFloats> string_lines;
 
+/// The FIR string cases' lines, one per voice: the same arrays in on-chip SRAM and in SDRAM, so the cases differ only
+/// in where the lines are.
+constexpr std::size_t kFirLineFloats = dsp::fp::FirString<true>::kLineFloats;
+constexpr std::size_t kFirVoices = 16;
+alignas(16) std::array<std::array<f32, kFirLineFloats>, kFirVoices> fir_lines_sram{};
+alignas(16) PLACE_SDRAM_BSS std::array<std::array<f32, kFirLineFloats>, kFirVoices> fir_lines_sdram;
+
 /// Flush-to-zero for the list, set at the first case's setup on the device.
 FloatBenchFlush physical_flush;
 
@@ -315,6 +322,32 @@ template class StringPolyCase<Layout::CONTIGUOUS, true>;
 template class StringPolyCase<Layout::INTERLEAVED, false>;
 template class StringPolyCase<Layout::INTERLEAVED, true>;
 template class StringPolyCase<Layout::CONTIGUOUS, false, true>;
+template <bool Sdram, std::size_t N>
+void FirLinesCase<Sdram, N>::setup(std::size_t /*n*/) {
+	static_assert(N <= kFirVoices);
+	prepare_list();
+	for (std::size_t v = 0; v < N; ++v) {
+		states_[v] = dsp::fp::FirString<true>::start((110.f * (1.f + (static_cast<f32>(v) / 16.f))) / kRate);
+	}
+}
+
+template <bool Sdram, std::size_t N>
+void FirLinesCase<Sdram, N>::block(std::size_t n) {
+	[[maybe_unused]] const auto flush = physical_flush.scope();
+	for (std::size_t v = 0; v < N; ++v) {
+		auto& line = Sdram ? fir_lines_sdram[v] : fir_lines_sram[v];
+		dsp::fp::FirString<true> string{std::span{line}, states_[v]};
+		string.set_tone(0.998f, 0.2f);
+		string.render(excitation_stream(v % 4, n).data(), output_stream(v % 8, n).data(), n);
+	}
+}
+
+template class FirLinesCase<false, 1>;
+template class FirLinesCase<false, 4>;
+template class FirLinesCase<false, 16>;
+template class FirLinesCase<true, 1>;
+template class FirLinesCase<true, 4>;
+template class FirLinesCase<true, 16>;
 template class ReciprocalCase<true>;
 template class ReciprocalCase<false>;
 

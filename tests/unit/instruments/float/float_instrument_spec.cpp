@@ -85,7 +85,7 @@ std::vector<float> pool_mix(uint32_t offset, std::size_t at, const Edit& edit, s
 	sfp::OwnedPool<WarpRow::Chain, 8, kBlock> pool{WarpRow::costs_for(routed_sound())};
 	const WarpRow::Shared shared = WarpRow::shared_for(routed_sound(), values, rc);
 	pool.set_shared(shared);
-	pool.set_settings(WarpRow::settings_for(default_amp(), rc));
+	pool.set_settings(WarpRow::settings_for(routed_sound(), default_amp(), rc));
 	const uint32_t voice = pool.note_on({.note = 60.f, .velocity = 1.f, .offset = offset}, 1);
 	std::vector<float> left(blocks * kBlock, 0.f);
 	std::vector<float> right(blocks * kBlock, 0.f);
@@ -126,7 +126,7 @@ std::vector<float> bare(const std::vector<float>& values, float velocity, float 
 	sfp::OwnedPool<WarpRow::Chain, 8, kBlock> pool{WarpRow::costs_for(routed_sound())};
 	const WarpRow::Shared shared = WarpRow::shared_for(routed_sound(), values, rc);
 	pool.set_shared(shared);
-	pool.set_settings(WarpRow::settings_for(default_amp(), rc));
+	pool.set_settings(WarpRow::settings_for(routed_sound(), default_amp(), rc));
 	pool.set_fade_samples(static_cast<float>(kBlock));
 	std::ignore = pool.note_on({.note = 60.f, .velocity = velocity}, 1);
 	std::vector<float> left(blocks * kBlock, 0.f);
@@ -225,7 +225,7 @@ describe float_instrument("the float instrument", ${
 		sfp::OwnedPool<WarpRow::Chain, 8, kBlock> pool{WarpRow::costs_for(routed_sound())};
 		const WarpRow::Shared shared = WarpRow::shared_for(routed_sound(), values, rc);
 		pool.set_shared(shared);
-		pool.set_settings(WarpRow::settings_for(default_amp(), rc));
+		pool.set_settings(WarpRow::settings_for(routed_sound(), default_amp(), rc));
 		std::ignore = pool.note_on({.note = 60.f, .velocity = 1.f}, 1);
 		std::size_t differ = 0;
 		for (std::size_t b = 0; b < 8; ++b) {

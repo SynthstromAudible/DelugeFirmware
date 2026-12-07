@@ -174,7 +174,8 @@ WarpRow::Shared WarpRow::shared_for(const Sound& sound, std::span<const float> /
 	        synth::fp::FilterAmpStage::Shared{.path = sound.tone.filter_amp}};
 }
 
-WarpRow::Settings WarpRow::settings_for(const dsp::fp::Program& amp, const RowContext& /*context*/) {
+WarpRow::Settings WarpRow::settings_for(const Sound& /*sound*/, const dsp::fp::Program& amp,
+                                        const RowContext& /*context*/) {
 	return {synth::fp::NoSettings{}, synth::fp::NoSettings{},
 	        synth::fp::FilterAmpStage::SettingsT{.program = dsp::fp::Envelope::coefficients({.program = amp})}};
 }
