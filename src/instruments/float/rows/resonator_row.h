@@ -1,0 +1,96 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+#pragma once
+
+#include "instruments/float/engine_row.h"
+#include "plugin/instrument.h"
+#include "serialization/value.h"
+#include "synth/pool/resonator_voice.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <string_view>
+#include <tuple>
+
+/// @file
+/// @brief The float instrument's resonator engine row: an exciter into a resonator per voice (the FIR string first),
+/// its lines in the pool's slots, then the shaper and the filter/amp.
+namespace deluge::instruments::fp {
+
+inline constexpr uint32_t kResonatorExciterLevel = 0;   ///< The exciter's level, 0 to 1.
+inline constexpr uint32_t kResonatorExciterShape = 1;   ///< The exciter's shape, 0 to 1: decay, width or density.
+inline constexpr uint32_t kResonatorFeedback = 2;       ///< The loop's gain a pass, 0.9 to 0.9999.
+inline constexpr uint32_t kResonatorBrightness = 3;     ///< The loop's brightness, 0 (darkest) to 1.
+inline constexpr uint32_t kResonatorReleaseDamping = 4; ///< Once released, the loop's gain falls by this share.
+inline constexpr uint32_t kResonatorCutoff = 5;         ///< The SVF's cutoff, Hz, 20 to 20000.
+inline constexpr uint32_t kResonatorResonance = 6;      ///< The SVF's Q, 0.5 to 40.
+inline constexpr uint32_t kResonatorShaperAmount = 7;   ///< The shaper slot's amount, 0 to 1.
+inline constexpr uint32_t kResonatorLpgLevel = 8;       ///< The LPG's level, 0 to 1.
+inline constexpr uint32_t kResonatorLpgColour = 9;      ///< The LPG's colour, 0 to 1.
+inline constexpr uint32_t kResonatorLpgDecay = 10;      ///< The LPG's decay, 0 to 1.
+inline constexpr uint32_t kResonatorParamCount = 11;    ///< The row's params.
+
+/// @brief The resonator engine row.
+struct ResonatorRow {
+	static constexpr std::string_view kName = "resonator"; ///< The engine's name in files.
+	using Sound = synth::fp::ResonatorSound;
+	using Chain = synth::fp::ResonatorToneChain;
+	using Shared = std::tuple<synth::fp::ResonatorStage::Shared, synth::fp::ShaperStage::Shared,
+	                          synth::fp::FilterAmpStage::Shared>;
+	using Settings =
+	    std::tuple<synth::fp::ResonatorStage::SettingsT, synth::fp::NoSettings, synth::fp::FilterAmpStage::SettingsT>;
+	template <class V>
+	using BlocksT = std::tuple<synth::fp::ResonatorStage::BlockT<V>, synth::fp::ShaperStage::BlockT<V>,
+	                           synth::fp::FilterAmpStage::BlockT<V>>;
+	using Blocks = BlocksT<dsp::f32>;
+
+	/// @brief Builds the shaper's curves (once; off the audio tier).
+	static void prepare();
+	/// @return The row's params, ids 0 to kResonatorParamCount − 1.
+	[[nodiscard]] static std::span<const plugin::FloatParam> params();
+	/// @return The pool's Shared for @p sound: the tone's kinds (the resonator keeps none).
+	[[nodiscard]] static Shared shared_for(const Sound& sound, std::span<const float> values,
+	                                       const RowContext& context);
+	/// @return The pool's settings: @p sound's kinds, which each part takes at its start, and @p amp.
+	[[nodiscard]] static Settings settings_for(const Sound& sound, const dsp::fp::Program& amp,
+	                                           const RowContext& context);
+	/// @return Each slot's line for @p sound's resonator, in bytes.
+	[[nodiscard]] static std::size_t line_bytes(const Sound& sound) {
+		return synth::fp::ResonatorStage::line_bytes(sound.resonator);
+	}
+	/// @return The bank costs a pool for @p sound books.
+	[[nodiscard]] static synth::fp::CostTable costs_for(const Sound& sound);
+	/// @brief A bank's block controls, lane l from the row's @p values (by id, as V) and the note of `parts[l]`.
+	template <class V>
+	static void controls(const Shared& shared, std::span<const V> values,
+	                     std::span<const PartInput, dsp::fp::kLanesOf<V>> parts, const RowContext& context,
+	                     BlocksT<V>& blocks);
+	/// @return @p sound as the state's value: its exciter and resonator, and its tone.
+	[[nodiscard]] static serialization::Value encode_sound(const Sound& sound);
+	/// @brief Reads @p value into @p sound, keeping what it lacks. @return false on a value or kind it cannot read.
+	static bool decode_sound(const serialization::Value& value, Sound& sound);
+	/// @return No table: the resonator reads none.
+	[[nodiscard]] static bool reads_table(const Sound& /*sound*/, std::size_t /*k*/) { return false; }
+	static void set_table(Sound& /*sound*/, std::size_t /*k*/, const void* /*view*/) {}
+	/// @return Whether a change to @p id rebuilds Shared: none of the row's params is a code path.
+	[[nodiscard]] static bool shared_param(plugin::ParamId /*id*/) { return false; }
+};
+
+static_assert(float_engine_row<ResonatorRow>);
+
+} // namespace deluge::instruments::fp

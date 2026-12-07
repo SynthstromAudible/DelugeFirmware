@@ -50,7 +50,7 @@ constexpr std::size_t kLineBytes = ResonatorStage::line_bytes(ResonatorKind::FIR
 /// The block values each case plays with: a string at the note's pitch.
 f32 g_feedback = 0.995f;
 f32 g_damping = 0.f;
-f32 g_shape = 2000.f; ///< A burst's decay, a mallet's width or the particles' density, as the kind reads it.
+f32 g_shape = 0.665f; ///< 0 to 1, as each kind reads it: a burst's decay of 2,000 samples here.
 
 template <class Part, class Blocks>
 void controls(const Part& part, Blocks& blocks) {
@@ -132,7 +132,7 @@ struct Played {
 // clang-format off
 describe resonator_stage_spec_body("ResonatorStage", ${
 	deluge::dsp::fp::FlushToZero ftz;
-	before_each([] { g_feedback = 0.995f; g_damping = 0.f; g_shape = 2000.f; });
+	before_each([] { g_feedback = 0.995f; g_damping = 0.f; g_shape = 0.665f; });
 
 	it("rings at the note's pitch", _ {
 		g_feedback = 0.999f;
@@ -190,7 +190,7 @@ describe resonator_stage_spec_body("ResonatorStage", ${
 	});
 
 	it("does not end a held note in a silent block", _ {
-		g_shape = 1e-6f; // particles almost never fire: most blocks are silent
+		g_shape = 0.f; // particles at 1e-4 a sample: most blocks are silent
 		const Played p = play(ExciterKind::PARTICLES, 60.f, 64);
 		for (const bool f : p.finished) {
 			expect(f).to_equal(false);
@@ -204,7 +204,7 @@ describe resonator_stage_spec_body("ResonatorStage", ${
 			h->block();
 		}
 		h->set_settings({ResonatorStage::SettingsT{.exciter = ExciterKind::MALLET}});
-		g_shape = 40.f;
+		g_shape = 0.475f; // a mallet 40 samples wide
 		std::ignore = h->pool.note_on({.note = 59.f, .velocity = 0.8f}, 2);
 		for (int b = 0; b < 4; ++b) {
 			h->block();

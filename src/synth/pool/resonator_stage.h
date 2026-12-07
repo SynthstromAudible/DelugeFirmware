@@ -95,7 +95,7 @@ struct ResonatorStage {
 		V brightness{};      ///< The damping FIR's b, [0, 0.25].
 		V release_damping{}; ///< Once released, the loop's gain falls by this share, [0, 1].
 		V exciter_level{};   ///< The exciter's level (times the velocity).
-		V exciter_shape{};   ///< A burst's decay and a mallet's width (samples), the particles' chance a sample.
+		V exciter_shape{};   ///< 0 to 1, read by each part's exciter kind (exciter_scale).
 		// NOLINTNEXTLINE(readability-identifier-naming)
 		static constexpr auto fields =
 		    std::tuple{&BlockT::frequency,       &BlockT::feedback,      &BlockT::brightness,
@@ -129,6 +129,21 @@ struct ResonatorStage {
 		               &StateT::mallet_phase, &StateT::mallet_left, &StateT::chance,       &StateT::height,
 		               &StateT::released,     &StateT::quiet};
 	};
+
+	/// @return @p shape (0 to 1) as @p kind reads it: a burst falls 60 dB over 50 to 12,800 samples, a mallet strikes
+	/// 4 to 512 samples wide, particles fire with a chance of 1e-4 to 0.1 a sample.
+	[[nodiscard]] static f32 exciter_scale(ExciterKind kind, f32 shape) {
+		const f32 s = std::clamp(shape, 0.f, 1.f);
+		switch (kind) {
+		case ExciterKind::BURST:
+			return 50.f * std::exp2(8.f * s);
+		case ExciterKind::MALLET:
+			return 4.f * std::exp2(7.f * s);
+		case ExciterKind::PARTICLES:
+			break;
+		}
+		return 1e-4f * std::pow(10.f, 3.f * s);
+	}
 
 	static CoefficientsT<f32> coefficients(const Shared& /*shared*/, const SettingsT& settings, const NoteOn& on) {
 		return {.velocity = on.velocity,
@@ -202,8 +217,9 @@ private:
 		const bool first = lane_of(st.started, l) == 0;
 		const f32 frequency = lane_of(b.frequency, l);
 		const f32 level = lane_of(b.exciter_level, l) * lane_of(c.velocity, l);
-		const f32 shape = lane_of(b.exciter_shape, l);
-		switch (static_cast<ExciterKind>(lane_of(c.exciter, l))) {
+		const auto kind = static_cast<ExciterKind>(lane_of(c.exciter, l));
+		const f32 shape = exciter_scale(kind, lane_of(b.exciter_shape, l));
+		switch (kind) {
 		case ExciterKind::BURST: {
 			dsp::fp::exciter::NoiseBurstState e{
 			    .noise = lane_of(st.noise, l), .level = lane_of(st.burst_level, l), .step = lane_of(st.burst_step, l)};
