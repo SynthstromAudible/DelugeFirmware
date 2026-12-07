@@ -121,10 +121,14 @@ public:
 	void stepped(const ParamCollection& collection, int32_t key, const lane_play::Context& where, bool plays_published,
 	             bool copy_written, const lane_play::PlayState& manager) override;
 	void ticked_ticks(const ParamCollection& collection, int32_t ticks) override;
+	void sought(const ParamCollection& collection, int32_t key, const lane_play::Context& where) override;
+	void grabbed(const ParamCollection& collection, int32_t key, int32_t pos, int32_t length) override;
+	[[nodiscard]] std::optional<int32_t> played(const ParamCollection& collection, int32_t key) const override;
+	[[nodiscard]] bool overriding(const ParamCollection& collection, int32_t key) const override;
 	/// @brief [render] Whether @p command is for a lane of a set this player is bound to.
 	[[nodiscard]] bool serves(const struct PlayerCommand& command) const;
 	/// @brief [render] Apply @p command to its lane's cursor.
-	void apply(const struct PlayerCommand& command);
+	void apply(const struct PlayerCommand& command) override;
 	/// @brief [render] Take each bound lane's cursor from its collection's manager (the shadow's bind).
 	void adopt_cursors();
 	/// @brief [render] Move each lane's interpolation on by @p samples (the block's ticks).
@@ -188,10 +192,14 @@ public:
 	void stepped(const ParamCollection& collection, int32_t key, const lane_play::Context& where, bool plays_published,
 	             bool copy_written, const lane_play::PlayState& manager) override;
 	void ticked_ticks(const ParamCollection& collection, int32_t ticks) override;
+	void sought(const ParamCollection& collection, int32_t key, const lane_play::Context& where) override;
+	void grabbed(const ParamCollection& collection, int32_t key, int32_t pos, int32_t length) override;
+	[[nodiscard]] std::optional<int32_t> played(const ParamCollection& collection, int32_t key) const override;
+	[[nodiscard]] bool overriding(const ParamCollection& collection, int32_t key) const override;
 	/// @brief [render] Whether @p command is for a lane of a set this player is bound to.
 	[[nodiscard]] bool serves(const struct PlayerCommand& command) const;
 	/// @brief [render] Apply @p command to its lane's cursor.
-	void apply(const struct PlayerCommand& command);
+	void apply(const struct PlayerCommand& command) override;
 	/// @brief [render] Take each bound lane's cursor from its collection's manager (the shadow's bind).
 	void adopt_cursors();
 	/// @brief [render] Move each lane's interpolation on by @p samples (the block's ticks).

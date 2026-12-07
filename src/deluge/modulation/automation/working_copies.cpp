@@ -43,6 +43,7 @@
 #include "modulation/params/staged_repeat.h"
 #include "playback/recording_pass.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/playing_value.h"
 #include "project/edit_guard.h"
 #include "project/param_automation.h"
 #include "project/param_edit.h"
@@ -410,7 +411,10 @@ void copyOverriddenLanes(Song& song) {
 				}
 				summary.paramCollection->forEachLane([&](int32_t paramId, const project::DocAutoParam&) {
 					const std::optional<bridge::LaneTarget> lane = laneIn(owner, summary, paramId);
-					if (lane && lane->auto_param->overriding() != 0) {
+					// The player's cursor, where one plays the lane: overrides are the executor's
+					if (lane
+					    && players::playingOverride(*summary.paramCollection, paramId)
+					           .value_or(lane->auto_param->overriding() != 0)) {
 						overridden.push_back({&summary, paramId});
 					}
 				});

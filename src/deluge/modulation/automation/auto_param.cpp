@@ -923,8 +923,13 @@ int32_t AutoParam::getValueAtPos(uint32_t pos, ModelStackWithAutoParam const* mo
 // Returns whether a change was made to play_.value
 bool AutoParam::grabValueFromPos(uint32_t pos, ModelStackWithAutoParam const* modelStack) {
 	deluge::playback::notePositionWrite();
-	return deluge::project::lane_play::grab(modelStack->laneView(), play_, static_cast<int32_t>(pos),
-	                                        modelStack->getLoopLength());
+	const bool changed = deluge::project::lane_play::grab(modelStack->laneView(), play_, static_cast<int32_t>(pos),
+	                                                      modelStack->getLoopLength());
+	if (deluge::players::Binding* binding = modelStack->paramCollection->binding()) {
+		binding->grabbed(*modelStack->paramCollection, modelStack->paramId, static_cast<int32_t>(pos),
+		                 modelStack->getLoopLength());
+	}
+	return changed;
 }
 
 void AutoParam::setPlayPos(uint32_t pos, ModelStackWithAutoParam const* modelStack, bool reversed) {
@@ -938,7 +943,12 @@ void AutoParam::setPlayPos(uint32_t pos, ModelStackWithAutoParam const* modelSta
 	    .float_interpolation = !lane.empty() && useFloatInterpolation(modelStack),
 	    .now = AudioEngine::audioSampleTimer,
 	};
-	if (deluge::project::lane_play::seek(lane, play_, where)) {
+	const bool moved = deluge::project::lane_play::seek(lane, play_, where);
+	// The player plays from where the playhead now is, as the manager does
+	if (deluge::players::Binding* binding = modelStack->paramCollection->binding()) {
+		binding->sought(*modelStack->paramCollection, modelStack->paramId, where);
+	}
+	if (moved) {
 		deluge::bridge::notify_modified(*modelStack, oldValue, false, true, true);
 	}
 }

@@ -1,4 +1,5 @@
 #include "gui/ui/shell_host/shell_host.h"
+#include "processing/players/playing_value.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/views/view.h"
@@ -150,8 +151,14 @@ std::optional<int32_t> HostControlFacts::param_value(const deluge::project::Para
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithAutoParam* stack = deluge::bridge::paramStackFollowingTake(*currentSong, address, memory);
 	// A param the owner does not hold yet (a cable not made) comes back as a stack with no lane.
-	return stack != nullptr && stack->autoParam != nullptr ? std::optional{stack->autoParam->getCurrentValue()}
-	                                                       : std::nullopt;
+	if (stack == nullptr || stack->autoParam == nullptr) {
+		return std::nullopt;
+	}
+	// What plays now: the player's, where one plays the lane
+	if (const std::optional<int32_t> playing = deluge::players::playingValue(*stack->paramCollection, stack->paramId)) {
+		return playing;
+	}
+	return stack->autoParam->getCurrentValue();
 }
 
 bool HostControlFacts::param_automated(const deluge::project::ParamAddress& address) const {
@@ -173,8 +180,11 @@ std::optional<int32_t> HostControlFacts::clip_param_value(const deluge::project:
 	if (stack == nullptr || stack->autoParam == nullptr) {
 		return std::nullopt;
 	}
-	return pos ? stack->autoParam->getValuePossiblyAtPos(static_cast<int32_t>(*pos), stack)
-	           : stack->autoParam->getCurrentValue();
+	if (pos) {
+		return stack->autoParam->getValuePossiblyAtPos(static_cast<int32_t>(*pos), stack);
+	}
+	return deluge::players::playingValue(*stack->paramCollection, stack->paramId)
+	    .value_or(stack->autoParam->getCurrentValue());
 }
 
 std::span<const deluge::ui::controls::PlayingOutput> HostControlFacts::playing_outputs() const {

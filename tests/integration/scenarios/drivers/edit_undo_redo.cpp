@@ -12,6 +12,7 @@
 // no audio-engine pump). recording=OFF so the pre-log opens the Action. Assertions compare currentValue + nodes,
 // NOT doc()->current_value (undo does not restore the store scalar).
 
+#include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/session_model.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
@@ -104,6 +105,7 @@
 #include "playback/recording_pass.h"
 #include "processing/players/player_block.h"
 #include "processing/players/player_commands.h"
+#include "processing/players/playing_value.h"
 #include "processing/players/sound_player.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
@@ -6255,6 +6257,22 @@ void playerSwitchTarget(Song* song) {
 		check(synth.player().patched(kKey) != 12345 || patched.playedLane(kKey).empty(),
 		      "player-switch: the switch re-derives the overridden lane");
 		check(patched.params[kKey].overriding() == managerOverride, "player-switch: the manager keeps its override");
+		// The value shown is the one that plays: the player's, not a value only the manager holds
+		const int32_t managerHeld = patched.params[kKey].getCurrentValue();
+		patched.params[kKey].setPlayed(synth.player().patched(kKey) ^ 0x5A5A);
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithAutoParam* lane =
+		    setupModelStackWithThreeMainThingsButNoNoteRow(memory, song, deluge::model::owner_of(synth),
+		                                                   output->getActiveClip(), &manager)
+		        ->getPatchedAutoParamFromId(kKey);
+		if (const std::optional<deluge::project::ParamAddress> address = deluge::edits::addressFor(*lane)) {
+			const std::optional<int32_t> shown = deluge::gui::shell_host::host_ports().controls->param_value(*address);
+			check(shown == std::optional{synth.player().patched(kKey)},
+			      "player-switch: the value shown is the player's after the switch");
+			check(deluge::players::playingValue(*song, *address) == std::optional{synth.player().patched(kKey)},
+			      "player-switch: the playing value at the address is the player's");
+		}
+		patched.params[kKey].setPlayed(managerHeld);
 		break;
 	}
 

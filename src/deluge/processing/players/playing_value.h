@@ -1,0 +1,40 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+#pragma once
+
+#include "project/param_address.h"
+#include <cstdint>
+#include <optional>
+
+class ParamCollection;
+class Song;
+
+namespace deluge::players {
+
+/// @brief [interaction] The value lane @p key of @p collection plays now, from the player bound to it (a collection
+///        has one only while its instance plays it); nullopt when no player plays it, and the manager's is the value.
+[[nodiscard]] std::optional<int32_t> playingValue(const ParamCollection& collection, int32_t key);
+
+/// @brief [interaction] As playingValue() for the lane at @p address in @p song.
+[[nodiscard]] std::optional<int32_t> playingValue(::Song& song, const project::ParamAddress& address);
+
+/// @brief [interaction] Whether the player playing lane @p key of @p collection overrides it; nullopt when none plays
+/// it.
+[[nodiscard]] std::optional<bool> playingOverride(const ParamCollection& collection, int32_t key);
+
+} // namespace deluge::players

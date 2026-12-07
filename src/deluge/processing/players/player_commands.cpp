@@ -19,6 +19,7 @@
 #include "model/song/song.h"
 #include "modulation/params/param_collection.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/binding.h"
 #include "util/spsc_ring.h"
 
 namespace deluge::players {
@@ -46,16 +47,21 @@ bool postPlayerCommand(const PlayerCommand& command) {
 
 void postPlayed(ParamCollection& collection, int32_t key, PlayerCommand::Kind kind, int32_t value, uint32_t overriding,
                 bool keeps_interpolation) {
-	if (collection.binding() == nullptr) {
+	Binding* binding = collection.binding();
+	if (binding == nullptr) {
 		return;
 	}
-	(void)postPlayerCommand({.kind = kind,
-	                         .collection = &collection,
-	                         .serial = collection.serial(),
-	                         .key = key,
-	                         .value = value,
-	                         .overriding = overriding,
-	                         .keeps_interpolation = keeps_interpolation});
+	const PlayerCommand command{.kind = kind,
+	                            .collection = &collection,
+	                            .serial = collection.serial(),
+	                            .key = key,
+	                            .value = value,
+	                            .overriding = overriding,
+	                            .keeps_interpolation = keeps_interpolation};
+	// Applied now, with the render held off, so what the interaction tier reads next (the value shown, the next
+	// edit's old value) is what plays; the render plays it from its next block
+	AudioExcludedSection section;
+	binding->apply(command);
 }
 
 bool popPlayerCommand(PlayerCommand& command) {

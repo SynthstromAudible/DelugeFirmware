@@ -18,6 +18,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 
 class ParamCollection;
 namespace deluge::project::lane_play {
@@ -40,6 +41,17 @@ public:
 	///        player then takes the manager's cursor, @p manager, since one lane has one writer.
 	virtual void stepped(const ParamCollection& collection, int32_t key, const project::lane_play::Context& where,
 	                     bool plays_published, bool copy_written, const project::lane_play::PlayState& manager) = 0;
+	/// @brief The manager sought lane @p key of @p collection at @p where (a playhead move, a clip's position set): the
+	///        player seeks its cursor there too. [interaction] only with the render held off.
+	virtual void sought(const ParamCollection& collection, int32_t key, const project::lane_play::Context& where) = 0;
+	/// @brief The manager grabbed lane @p key's value at @p pos of a loop @p length long: the player does too.
+	virtual void grabbed(const ParamCollection& collection, int32_t key, int32_t pos, int32_t length) = 0;
+	/// @brief The value the player plays on lane @p key of @p collection, if it has a slot for it.
+	[[nodiscard]] virtual std::optional<int32_t> played(const ParamCollection& collection, int32_t key) const = 0;
+	/// @brief Whether the player's cursor on lane @p key of @p collection overrides it (or latches).
+	[[nodiscard]] virtual bool overriding(const ParamCollection& collection, int32_t key) const = 0;
+	/// @brief Apply @p command, for a lane of a collection it is bound to. [interaction] only with the render held off.
+	virtual void apply(const struct PlayerCommand& command) = 0;
 	/// @brief [render] The manager ticked @p collection's interpolation by @p ticks.
 	virtual void ticked_ticks(const ParamCollection& collection, int32_t ticks) = 0;
 

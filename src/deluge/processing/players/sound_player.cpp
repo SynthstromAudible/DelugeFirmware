@@ -226,6 +226,17 @@ bool serves_of(const PlayerCommand& command, const Sets&... sets) {
 	        || ...);
 }
 
+/// The cursor of lane @p key in whichever of @p sets reads @p collection, or nullptr.
+template <class... Sets>
+const lane_play::PlayState* cursor_in(const ParamCollection& collection, int32_t key, const Sets&... sets) {
+	const lane_play::PlayState* found = nullptr;
+	(void)((sets.bound() && sets.source().collection() == &collection && sets.slot_of(key) >= 0
+	            ? (found = &sets.state(sets.slot_of(key)), true)
+	            : false)
+	       || ...);
+	return found;
+}
+
 /// Call @p fn with the set of @p sets that reads @p collection.
 template <class Fn, class... Sets>
 void with_set(const ParamCollection& collection, Fn fn, Sets&... sets) {
@@ -406,6 +417,39 @@ void SoundPlayer::apply(const PlayerCommand& command) {
 	with_set(*command.collection, [&](auto& set) { apply_to(set, command); }, unpatched_, patched_, cables_, arp_);
 }
 
+void SoundPlayer::sought(const ParamCollection& collection, int32_t key, const lane_play::Context& where) {
+	with_set(
+	    collection,
+	    [&](auto& set) {
+		    if (const int32_t slot = set.slot_of(key); slot >= 0) {
+			    (void)lane_play::seek(set.source().lane(key), set.state(slot), where);
+			    set.set_synced(slot);
+		    }
+	    },
+	    unpatched_, patched_, cables_, arp_);
+}
+
+void SoundPlayer::grabbed(const ParamCollection& collection, int32_t key, int32_t pos, int32_t length) {
+	with_set(
+	    collection,
+	    [&](auto& set) {
+		    if (const int32_t slot = set.slot_of(key); slot >= 0) {
+			    (void)lane_play::grab(set.source().lane(key), set.state(slot), pos, length);
+		    }
+	    },
+	    unpatched_, patched_, cables_, arp_);
+}
+
+std::optional<int32_t> SoundPlayer::played(const ParamCollection& collection, int32_t key) const {
+	const lane_play::PlayState* cursor = cursor_in(collection, key, unpatched_, patched_, cables_, arp_);
+	return cursor != nullptr ? std::optional{cursor->value} : std::nullopt;
+}
+
+bool SoundPlayer::overriding(const ParamCollection& collection, int32_t key) const {
+	const lane_play::PlayState* cursor = cursor_in(collection, key, unpatched_, patched_, cables_, arp_);
+	return cursor != nullptr && cursor->overriding != 0;
+}
+
 void SoundPlayer::adopt_cursors() {
 	adopt_of(unpatched_);
 	adopt_of(patched_);
@@ -495,6 +539,39 @@ bool TrackPlayer::serves(const PlayerCommand& command) const {
 
 void TrackPlayer::apply(const PlayerCommand& command) {
 	with_set(*command.collection, [&](auto& set) { apply_to(set, command); }, unpatched_, arp_);
+}
+
+void TrackPlayer::sought(const ParamCollection& collection, int32_t key, const lane_play::Context& where) {
+	with_set(
+	    collection,
+	    [&](auto& set) {
+		    if (const int32_t slot = set.slot_of(key); slot >= 0) {
+			    (void)lane_play::seek(set.source().lane(key), set.state(slot), where);
+			    set.set_synced(slot);
+		    }
+	    },
+	    unpatched_, arp_);
+}
+
+void TrackPlayer::grabbed(const ParamCollection& collection, int32_t key, int32_t pos, int32_t length) {
+	with_set(
+	    collection,
+	    [&](auto& set) {
+		    if (const int32_t slot = set.slot_of(key); slot >= 0) {
+			    (void)lane_play::grab(set.source().lane(key), set.state(slot), pos, length);
+		    }
+	    },
+	    unpatched_, arp_);
+}
+
+std::optional<int32_t> TrackPlayer::played(const ParamCollection& collection, int32_t key) const {
+	const lane_play::PlayState* cursor = cursor_in(collection, key, unpatched_, arp_);
+	return cursor != nullptr ? std::optional{cursor->value} : std::nullopt;
+}
+
+bool TrackPlayer::overriding(const ParamCollection& collection, int32_t key) const {
+	const lane_play::PlayState* cursor = cursor_in(collection, key, unpatched_, arp_);
+	return cursor != nullptr && cursor->overriding != 0;
 }
 
 void TrackPlayer::adopt_cursors() {

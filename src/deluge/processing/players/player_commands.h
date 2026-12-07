@@ -56,7 +56,8 @@ void applyPlayerCommands(::Song& song);
 bool popPlayerCommand(PlayerCommand& command);
 
 /// @brief [interaction] Tell the player of lane @p key of @p collection, if one is bound, that it now plays @p value
-///        (overriding from @p overriding, for an OVERRIDE), as @p kind says. Nothing when no player reads it.
+///        (overriding from @p overriding, for an OVERRIDE), as @p kind says: applied at once with the render held off.
+///        Nothing when no player reads it.
 void postPlayed(ParamCollection& collection, int32_t key, PlayerCommand::Kind kind, int32_t value,
                 uint32_t overriding = 0, bool keeps_interpolation = false);
 
