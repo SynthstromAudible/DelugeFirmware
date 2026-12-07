@@ -71,6 +71,9 @@ struct ResRig {
 [[nodiscard]] plugin::Event note_off(plugin::NoteId id) {
 	return {.offset = 0, .body = plugin::NoteOff{.note_id = id, .key = plugin::kAnyKey}};
 }
+[[nodiscard]] plugin::Event setting(uint32_t id, float value) {
+	return {.offset = 0, .body = plugin::ParamValue{.id = plugin::ParamId{id}, .value = value}};
+}
 [[nodiscard]] Resonant::State resonator_state(const sfp::ResonatorSound& sound = {}) {
 	Resonant::State s;
 	s.layers[0].engine = sound;
@@ -233,6 +236,95 @@ describe float_resonator("the float instrument's resonator layers", ${
 			differ += fresh[i] != edited[i] ? 1 : 0;
 		}
 		expect(differ).to_equal(std::size_t{0});
+	});
+
+	it("plays the next note with the exciter a setting param chose", _ {
+		ResRig edited{resonator_state()};
+		Script set;
+		set[0] = {setting(kResonatorExciter, 1.f)};
+		std::ignore = run(edited, set, 2);
+		expect(edited.host.main_requests).to_be_greater_than(0U);
+		edited.inst.on_main_thread();
+		expect(edited.inst.value(plugin::ParamId{kResonatorExciter})).to_equal(1.f);
+		expect(static_cast<int>(std::get<sfp::ResonatorSound>(edited.inst.state().layers[0].engine).exciter))
+		    .to_equal(static_cast<int>(sfp::ExciterKind::MALLET));
+		ResRig fresh{resonator_state({.exciter = sfp::ExciterKind::MALLET})};
+		std::ignore = run(fresh, {}, 2);
+		Script s;
+		s[0] = {note_on(1, 57)};
+		const std::vector<float> a = run(edited, s, 6).left;
+		const std::vector<float> b = run(fresh, s, 6).left;
+		std::size_t differ = 0;
+		for (std::size_t i = 0; i < a.size(); ++i) {
+			differ += a[i] != b[i] ? 1 : 0;
+		}
+		expect(differ).to_equal(std::size_t{0});
+	});
+
+	it("keeps a ringing note's exciter across the setting edit", _ {
+		const auto played = [](bool edit) {
+			ResRig rig{resonator_state()};
+			Script s;
+			s[0] = {note_on(1, 57)};
+			if (edit) {
+				s[2] = {setting(kResonatorExciter, 2.f)};
+			}
+			std::vector<float> out = run(rig, s, 3).left;
+			rig.inst.on_main_thread();
+			const std::vector<float> more = run(rig, {}, 8).left;
+			out.insert(out.end(), more.begin(), more.end());
+			return out;
+		};
+		const std::vector<float> plain = played(false);
+		const std::vector<float> edited = played(true);
+		std::size_t differ = 0;
+		for (std::size_t i = 0; i < plain.size(); ++i) {
+			differ += plain[i] != edited[i] ? 1 : 0;
+		}
+		expect(differ).to_equal(std::size_t{0});
+	});
+
+	it("rounds and clamps a setting value, and ignores one not a number", _ {
+		ResRig rig{resonator_state()};
+		for (const auto& [sent, kept] : {std::pair{1.4f, 1.f}, std::pair{-3.f, 0.f}, std::pair{7.f, 2.f},
+		                                 std::pair{std::nanf(""), 2.f}}) {
+			Script s;
+			s[0] = {setting(kResonatorExciter, sent)};
+			std::ignore = run(rig, s, 1);
+			rig.inst.on_main_thread();
+			expect(rig.inst.value(plugin::ParamId{kResonatorExciter})).to_equal(kept);
+			expect(static_cast<float>(std::get<sfp::ResonatorSound>(rig.inst.state().layers[0].engine).exciter))
+			    .to_equal(kept);
+		}
+	});
+
+	it("applies a setting edit to the state still pending", _ {
+		ResRig rig{resonator_state()};
+		std::ignore = run(rig, {}, 1);
+		Resonant::State next = resonator_state();
+		next.layers[0].polyphony = 5;
+		expect(rig.inst.set_state(next)).to_equal(true); // handed over, not yet taken: no block since
+		const std::array<plugin::Event, 1> events{setting(kResonatorExciter, 2.f)};
+		plugin::ProcessOut out{};
+		std::ignore = rig.inst.process({.frames = 0, .events = events}, out);
+		rig.inst.on_main_thread();
+		expect(static_cast<int>(rig.inst.state().layers[0].polyphony)).to_equal(5);
+		expect(static_cast<int>(std::get<sfp::ResonatorSound>(rig.inst.state().layers[0].engine).exciter))
+		    .to_equal(static_cast<int>(sfp::ExciterKind::GRAINS));
+	});
+
+	it("publishes its kinds as named, unautomated settings", _ {
+		const auto params = ResonatorRow::params();
+		expect(params.size()).to_equal(std::size_t{16});
+		const plugin::FloatParam& exciter = params[kResonatorExciter];
+		expect(std::string{exciter.name}).to_equal(std::string{"exciter"});
+		expect(exciter.max).to_equal(2.f);
+		expect(exciter.flags.has(plugin::ParamFlag::SETTING)).to_equal(true);
+		expect(exciter.flags.has(plugin::ParamFlag::ENUM)).to_equal(true);
+		expect(std::string{exciter.choices[2]}).to_equal(std::string{"Grains"});
+		const plugin::FloatParam& resonator = params[kResonatorResonator];
+		expect(std::string{resonator.name}).to_equal(std::string{"resonator"});
+		expect(std::string{resonator.choices[0]}).to_equal(std::string{"String"});
 	});
 
 	it("keeps a ringing note as it was across an exciter edit", _ {

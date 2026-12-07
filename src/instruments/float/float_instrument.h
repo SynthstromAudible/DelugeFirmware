@@ -33,6 +33,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <climits>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -86,6 +87,11 @@ public:
 	}
 
 	FloatInstrument() {
+		for (auto& layer : pending_settings_) {
+			for (std::atomic<int16_t>& v : layer) {
+				v.store(kNoSetting, std::memory_order_relaxed);
+			}
+		}
 		reset_values();
 		publish(state_);
 	}
@@ -242,6 +248,7 @@ public:
 		if (host_ != nullptr) {
 			reclaim();
 		}
+		apply_settings();
 	}
 
 	plugin::Status process(const plugin::ProcessIn& in, plugin::ProcessOut& out) {
@@ -577,6 +584,20 @@ private:
 	void publish(const State& state) {
 		Published& p = published_; // in place: the list is kilobytes
 		p.count = 0;
+		// A setting's value is its layer's sound's
+		for (std::size_t l = 0; l < kMaxLayers; ++l) {
+			with_row<Rows...>(state.layers[l].engine.index(), [&]<class R> {
+				if constexpr (requires(const R::Sound& s) { R::setting_value(s, plugin::ParamId{}); }) {
+					const auto& sound = std::get<typename R::Sound>(state.layers[l].engine);
+					for (const plugin::FloatParam& param : R::params()) {
+						if (param.flags.has(plugin::ParamFlag::SETTING)) {
+							shown_[l][param.id.value].store(R::setting_value(sound, param.id),
+							                                std::memory_order_relaxed);
+						}
+					}
+				}
+			});
+		}
 		// The row params a host addresses (unshifted ids) are layer 1's: its own row's, whichever engine it plays
 		with_row<Rows...>(state.layers[0].engine.index(), [&]<class R> {
 			for (const plugin::FloatParam& row : R::params()) {
@@ -722,6 +743,21 @@ private:
 		if (local >= kMaxRowParams) {
 			return;
 		}
+		if (const plugin::FloatParam* p = row_param(layer, local);
+		    p != nullptr && p->flags.has(plugin::ParamFlag::SETTING)) {
+			// A setting picks code: it rewrites the layer's sound, through set_state on the interaction tier (a kind
+			// can change what the pool allocates). Shown at once; it reaches the next notes once applied.
+			const float step = std::clamp(std::round(e.value), p->min, p->max);
+			shown_[layer][local].store(step, std::memory_order_relaxed);
+			pending_settings_[layer][local].store(static_cast<int16_t>(step), std::memory_order_release);
+			if (host_ != nullptr) {
+				host_->request_main();
+			}
+			else {
+				apply_settings(); // inactive: a flush on the interaction tier itself
+			}
+			return;
+		}
 		const float v = clamp_row_value(layer, local, e.value);
 		values_.row[layer][local] = v;
 		shown_[layer][local].store(v, std::memory_order_relaxed);
@@ -751,6 +787,45 @@ private:
 		}
 		else if (local < kMaxRowParams) {
 			values_.row_mod[layer][local] = e.amount;
+		}
+	}
+
+	/// @return Row param @p local of the row whose values layer @p layer holds, or null.
+	[[nodiscard]] const plugin::FloatParam* row_param(uint32_t layer, uint32_t local) const {
+		const plugin::FloatParam* found = nullptr;
+		with_row<Rows...>(static_cast<std::size_t>(values_row_[layer]), [&]<class R> {
+			for (const plugin::FloatParam& p : R::params()) {
+				found = p.id.value == local ? &p : found;
+			}
+		});
+		return found;
+	}
+
+	/// The setting values the audio tier took, written into the newest state (interaction tier): each layer's sound
+	/// rewritten by its row, then set_state, which keeps or rebuilds the pools as the new sound needs.
+	void apply_settings() {
+		std::optional<State> next;
+		bool changed = false;
+		for (std::size_t l = 0; l < kMaxLayers; ++l) {
+			for (std::size_t local = 0; local < kMaxRowParams; ++local) {
+				const int16_t v = pending_settings_[l][local].exchange(kNoSetting, std::memory_order_acq_rel);
+				if (v == kNoSetting) {
+					continue;
+				}
+				if (!next) {
+					next = state_; // the newest: a state handed over and not yet taken included
+				}
+				with_row<Rows...>(next->layers[l].engine.index(), [&]<class R> {
+					if constexpr (requires(R::Sound& s) { R::set_setting(s, plugin::ParamId{}, 0.f); }) {
+						changed = R::set_setting(std::get<typename R::Sound>(next->layers[l].engine),
+						                         plugin::ParamId{static_cast<uint32_t>(local)}, static_cast<float>(v))
+						          || changed;
+					}
+				});
+			}
+		}
+		if (changed) {
+			std::ignore = set_state(*next);
 		}
 	}
 
@@ -945,8 +1020,12 @@ private:
 	int latest_ = -1;              ///< The generation last handed over (interaction tier).
 	std::atomic<int> pending_{-1}; ///< A generation set_state built that the audio tier has not taken.
 	NoteMap notes_;
-	LayerValues values_{};                     ///< The params' values (audio tier).
-	std::array<int, kMaxLayers> values_row_{}; ///< The row whose params each layer's values hold.
+	LayerValues values_{};                           ///< The params' values (audio tier).
+	std::array<int, kMaxLayers> values_row_{};       ///< The row whose params each layer's values hold.
+	static constexpr int16_t kNoSetting = INT16_MIN; ///< No setting value waiting.
+	/// Each layer's setting values the audio tier took and the interaction tier has yet to write into the state
+	/// (apply_settings), by row param id; kNoSetting where none waits.
+	std::array<std::array<std::atomic<int16_t>, kMaxRowParams>, kMaxLayers> pending_settings_{};
 	std::array<std::array<std::atomic<float>, kMaxRowParams>, kMaxLayers> shown_{};        ///< The same, for value().
 	std::array<std::array<std::atomic<float>, kLayerParamCount>, kMaxLayers> shown_own_{}; ///< For value().
 	plugin::NoteEnds<64>* ends_ = nullptr; ///< This block's NoteEnds, while it renders.

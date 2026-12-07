@@ -38,9 +38,11 @@
 #include <algorithm>
 #include <atomic>
 #include <bit>
+#include <cctype>
 #include <charconv>
 #include <climits>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -325,6 +327,19 @@ private:
 		apply(flushed_.events());
 	}
 
+	/// @return The step of @p param's choices @p value names (rounded), or none: a param without choices, or a value
+	/// off their range.
+	static std::optional<std::size_t> choice_of(const FloatParam& param, double value) {
+		if (param.choices.empty() || !std::isfinite(value)) {
+			return std::nullopt;
+		}
+		const double k = std::round(value - static_cast<double>(param.min));
+		if (k < 0.0 || k >= static_cast<double>(param.choices.size())) {
+			return std::nullopt;
+		}
+		return static_cast<std::size_t>(k);
+	}
+
 	/// Writes @p value to three decimals into @p text (@p size bytes, terminated), in whole-number arithmetic: the
 	/// float formatting code is large on the device. @return false when it does not fit.
 	static bool format_thousandths(double value, char* text, uint32_t size) {
@@ -607,7 +622,8 @@ private:
 		        const FloatParam& param = all[index];
 		        *info = clap_param_info_t{};
 		        info->id = param.id.value;
-		        info->flags = CLAP_PARAM_IS_AUTOMATABLE;
+		        // A setting picks code (a kind): saved, stepped by hand, never automated
+		        info->flags = param.flags.has(ParamFlag::SETTING) ? 0U : CLAP_PARAM_IS_AUTOMATABLE;
 		        if (param.flags.has(ParamFlag::STEPPED)) {
 			        info->flags |= CLAP_PARAM_IS_STEPPED;
 		        }
@@ -627,15 +643,38 @@ private:
 	        },
 	    .value_to_text =
 	        [](const clap_plugin_t* p, clap_id id, double value, char* text, uint32_t size) {
-		        if (self(p).param(id) == nullptr) {
+		        const FloatParam* param = self(p).param(id);
+		        if (param == nullptr) {
 			        return false;
+		        }
+		        if (const std::optional<std::size_t> k = choice_of(*param, value)) {
+			        const std::string_view name = param->choices[*k];
+			        if (name.size() + 1 > size) {
+				        return false;
+			        }
+			        std::memcpy(text, name.data(), name.size());
+			        text[name.size()] = '\0';
+			        return true;
 		        }
 		        return format_thousandths(value, text, size);
 	        },
 	    .text_to_value =
 	        [](const clap_plugin_t* p, clap_id id, const char* text, double* value) {
-		        if (self(p).param(id) == nullptr) {
+		        const FloatParam* param = self(p).param(id);
+		        if (param == nullptr) {
 			        return false;
+		        }
+		        // A choice by its name, in any case; else a number
+		        for (std::size_t k = 0; k < param->choices.size(); ++k) {
+			        const std::string_view name = param->choices[k];
+			        if (std::strlen(text) == name.size()
+			            && std::equal(name.begin(), name.end(), text, [](char a, char b) {
+				               return std::tolower(static_cast<unsigned char>(a))
+				                      == std::tolower(static_cast<unsigned char>(b));
+			               })) {
+				        *value = static_cast<double>(param->min) + static_cast<double>(k);
+				        return true;
+			        }
 		        }
 		        char* end = nullptr;
 		        *value = std::strtod(text, &end);

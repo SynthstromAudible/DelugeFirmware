@@ -49,7 +49,11 @@ inline constexpr uint32_t kResonatorShaperAmount = 10;  ///< The shaper slot's a
 inline constexpr uint32_t kResonatorLpgLevel = 11;      ///< The LPG's level, 0 to 1.
 inline constexpr uint32_t kResonatorLpgColour = 12;     ///< The LPG's colour, 0 to 1.
 inline constexpr uint32_t kResonatorLpgDecay = 13;      ///< The LPG's decay, 0 to 1.
-inline constexpr uint32_t kResonatorParamCount = 14;    ///< The row's params.
+// The kinds, as settings: stepped by name, saved with the sound, never automated or cabled; an edit rewrites the
+// sound, so it reaches the next notes.
+inline constexpr uint32_t kResonatorExciter = 14;    ///< The exciter kind: Noise, Mallet, Grains (ExciterKind).
+inline constexpr uint32_t kResonatorResonator = 15;  ///< The resonator kind: String (ResonatorKind).
+inline constexpr uint32_t kResonatorParamCount = 16; ///< The row's params.
 
 /// @brief The resonator engine row.
 struct ResonatorRow {
@@ -93,6 +97,11 @@ struct ResonatorRow {
 	/// @return No table: the resonator reads none.
 	[[nodiscard]] static bool reads_table(const Sound& /*sound*/, std::size_t /*k*/) { return false; }
 	static void set_table(Sound& /*sound*/, std::size_t /*k*/, const void* /*view*/) {}
+	/// @brief Sets setting param @p id of @p sound to step @p value (rounded, held to its kinds). @return Whether the
+	/// sound changed: false for an id that is not a setting, or the kind it already has.
+	static bool set_setting(Sound& sound, plugin::ParamId id, float value);
+	/// @return Setting param @p id's step in @p sound (0 for an id that is not a setting).
+	[[nodiscard]] static float setting_value(const Sound& sound, plugin::ParamId id);
 	/// @return Whether a change to @p id rebuilds Shared: none of the row's params is a code path.
 	[[nodiscard]] static bool shared_param(plugin::ParamId /*id*/) { return false; }
 };

@@ -222,9 +222,17 @@ struct Recorder {
 		return {};
 	}
 	static std::span<const FloatParam> params() {
-		static constexpr std::array<FloatParam, 2> kParams{
+		static constexpr std::array<std::string_view, 3> kKinds{"Noise", "Mallet", "Grains"};
+		static constexpr std::array<FloatParam, 3> kParams{
 		    FloatParam{.id = ParamId{3}, .name = "three", .min = -1.f, .max = 1.f, .default_value = 0.f},
 		    FloatParam{.id = ParamId{9}, .name = "nine", .min = 0.f, .max = 10.f, .default_value = 2.f},
+		    FloatParam{.id = ParamId{12},
+		               .name = "kind",
+		               .min = 0.f,
+		               .max = 2.f,
+		               .default_value = 0.f,
+		               .flags = ParamFlags{ParamFlag::STEPPED} | ParamFlag::ENUM | ParamFlag::SETTING,
+		               .choices = kKinds},
 		};
 		return kParams;
 	}
