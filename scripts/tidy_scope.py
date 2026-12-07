@@ -12,10 +12,12 @@ check_shape.py counts the principle-3 checks (SHAPE_CHECKS) over whole files.
 
 from __future__ import annotations
 
+import functools
 import json
 import os
 import re
 import shlex
+import shutil
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
@@ -34,10 +36,22 @@ SHAPE_CHECKS: tuple[str, ...] = (
     "cppcoreguidelines-use-enum-class",
 )
 
+# The other names clang-tidy runs a shape check under. A config that enables a family (cppcoreguidelines-*) enables
+# the alias too, so turning a shape check off means turning its aliases off.
+SHAPE_ALIASES: dict[str, tuple[str, ...]] = {
+    "modernize-avoid-c-arrays": (
+        "cppcoreguidelines-avoid-c-arrays",
+        "hicpp-avoid-c-arrays",
+    ),
+}
+
 SOURCE_SUFFIXES = frozenset({".c", ".cc", ".cpp", ".cxx"})
 HEADER_SUFFIXES = frozenset({".h", ".hh", ".hpp"})
-# Vendor and build output, and a crate's C ABI header directory (include/, rule 8): C, not the C++ house style.
-SKIPPED_SEGMENTS = frozenset({"target", "build", "third_party", "include"})
+# Vendor code, wherever it sits.
+SKIPPED_SEGMENTS = frozenset({"third_party"})
+# Inside a crate (a directory holding Cargo.toml): its C ABI header directory (include/, rule 8) and its build output.
+# C, or generated, not the C++ house style. A C++ library's own include/ is judged.
+CRATE_SEGMENTS = frozenset({"include", "target", "build"})
 # The platform directory holds the device crate and the host BSP's shims of system headers, not a C++ library.
 SKIPPED_DIRECTORIES = frozenset({"platform"})
 
@@ -53,6 +67,10 @@ DIAGNOSTIC = re.compile(
 )
 
 
+# An error clang-tidy reports with no file position: a missing input, a flag the driver refuses.
+UNLOCATED_ERROR = re.compile(r"^error: .*\[clang-diagnostic-error\]$")
+
+
 @dataclass(frozen=True)
 class Finding:
     file: str
@@ -61,7 +79,25 @@ class Finding:
     message: str
 
 
-def in_scope(config: check_layers.Config, rel_path: str) -> bool:
+def shape_check_of(check: str) -> str | None:
+    """The shape check @p check is, by its own name or an alias, or None."""
+    if check in SHAPE_CHECKS:
+        return check
+    return next(
+        (shape for shape, aliases in SHAPE_ALIASES.items() if check in aliases), None
+    )
+
+
+def general_checks() -> str:
+    """A --checks value turning off every shape check and its aliases: general lint only."""
+    names = [
+        *SHAPE_CHECKS,
+        *(alias for aliases in SHAPE_ALIASES.values() for alias in aliases),
+    ]
+    return ",".join("-" + name for name in names)
+
+
+def in_scope(config: check_layers.Config, repo: Path, rel_path: str) -> bool:
     """Whether @p rel_path is a C or C++ file of a src/ directory the table lists, outside the legacy tree."""
     path = Path(rel_path)
     parts = path.parts
@@ -73,7 +109,13 @@ def in_scope(config: check_layers.Config, rel_path: str) -> bool:
         return False
     if parts[1] not in config.tree.directories or parts[1] in SKIPPED_DIRECTORIES:
         return False
-    return not SKIPPED_SEGMENTS.intersection(parts[2:-1])
+    if SKIPPED_SEGMENTS.intersection(parts[2:-1]):
+        return False
+    return not any(
+        part in CRATE_SEGMENTS and (repo.joinpath(*parts[:i]) / "Cargo.toml").is_file()
+        for i, part in enumerate(parts[:-1])
+        if i >= 2
+    )
 
 
 def scope_files(config: check_layers.Config, repo: Path) -> list[str]:
@@ -82,7 +124,7 @@ def scope_files(config: check_layers.Config, repo: Path) -> list[str]:
     if not src.is_dir():
         return []
     files = (p.relative_to(repo).as_posix() for p in src.rglob("*") if p.is_file())
-    return sorted(f for f in files if in_scope(config, f))
+    return sorted(f for f in files if in_scope(config, repo, f))
 
 
 def flags_for(
@@ -133,8 +175,26 @@ def flags_for(
     return entry["directory"], kept
 
 
+def find_tidy(env: dict[str, str], on_path: str | None, cache_root: Path) -> str:
+    """The clang-tidy to run: $CLANG_TIDY if set; else the one on PATH at TIDY_VERSION; else the one pre-commit's
+    clang-tidy hook installed at TIDY_VERSION; else the one on PATH (whose version the caller then refuses)."""
+    if env.get("CLANG_TIDY"):
+        return env["CLANG_TIDY"]
+    if on_path and tidy_version(on_path) == TIDY_VERSION:
+        return on_path
+    for candidate in sorted(cache_root.glob("*/py_env-*/bin/clang-tidy")):
+        if tidy_version(str(candidate)) == TIDY_VERSION:
+            return str(candidate)
+    return on_path or "clang-tidy"
+
+
+@functools.cache
 def tidy_binary() -> str:
-    return os.environ.get("CLANG_TIDY", "clang-tidy")
+    return find_tidy(
+        dict(os.environ),
+        shutil.which("clang-tidy"),
+        Path.home() / ".cache" / "pre-commit",
+    )
 
 
 def tidy_version(binary: str) -> str:
@@ -148,17 +208,22 @@ def tidy_version(binary: str) -> str:
     return match.group(1) if match else ""
 
 
-def run_tidy(
+def tidy_command(
     repo: Path,
     rel_path: str,
-    directory: str,
     flags: list[str],
     checks: str | None,
-    line_ranges: list[list[int]] | None = None,
-) -> str:
-    """clang-tidy's output for @p rel_path, its diagnostics limited to that file, with @p checks if given."""
+    line_ranges: list[list[int]] | None,
+) -> list[str]:
+    """The clang-tidy command for @p rel_path: its diagnostics limited to that file, @p checks if given, and no error
+    limit, so error-level warnings past clang's default 20 never stop the file being judged."""
     absolute = str(repo / rel_path)
-    command = [tidy_binary(), "--quiet", f"--header-filter=^{re.escape(absolute)}$"]
+    command = [
+        tidy_binary(),
+        "--quiet",
+        f"--header-filter=^{re.escape(absolute)}$",
+        "--extra-arg=-ferror-limit=0",
+    ]
     if checks is not None:
         command.append(f"--checks={checks}")
     if line_ranges is not None:
@@ -168,9 +233,24 @@ def run_tidy(
     command += [absolute, "--"]
     if Path(rel_path).suffix in HEADER_SUFFIXES:
         command += ["-x", "c++-header"]
-    command += flags
+    return command + flags
+
+
+def run_tidy(
+    repo: Path,
+    rel_path: str,
+    directory: str,
+    flags: list[str],
+    checks: str | None,
+    line_ranges: list[list[int]] | None = None,
+) -> str:
+    """clang-tidy's output for @p rel_path (tidy_command's)."""
     result = subprocess.run(
-        command, cwd=directory, capture_output=True, text=True, check=False
+        tidy_command(repo, rel_path, flags, checks, line_ranges),
+        cwd=directory,
+        capture_output=True,
+        text=True,
+        check=False,
     )
     return result.stdout + result.stderr
 
@@ -186,6 +266,9 @@ def parse_findings(
     findings: list[Finding] = []
     errors: list[str] = []
     for line in output.splitlines():
+        if UNLOCATED_ERROR.match(line):
+            errors.append(line)
+            continue
         match = DIAGNOSTIC.match(line)
         if not match:
             continue

@@ -8,7 +8,7 @@
 The libraries are the src/ directories scripts/layers.toml lists, the legacy tree excepted (tidy_scope.in_scope).
 Each file is checked with the .clang-tidy that governs it: src/.clang-tidy, plus a library's own stricter one where
 it has one. Only the staged lines are checked, so general lint is cleaned as code is touched rather than all at once.
-The principle-3 checks (tidy_scope.SHAPE_CHECKS) are left out: check_shape.py counts them over whole files.
+The principle-3 checks (tidy_scope.SHAPE_CHECKS, and their aliases) are left out: check_shape.py counts them over whole files.
 
 Each file is checked on its own: a source file with its library's compile flags (the libraries are unity-built,
 so their sources are not compile-database entries), a header as a C++ header with the same flags, which also
@@ -35,9 +35,9 @@ from pathlib import Path
 
 import check_layers
 from tidy_scope import (
-    SHAPE_CHECKS,
     TIDY_VERSION,
     flags_for,
+    general_checks,
     in_scope,
     parse_findings,
     run_tidy,
@@ -48,7 +48,7 @@ from tidy_scope import (
 REPO = Path(__file__).resolve().parent.parent
 DATABASE = REPO / "build" / "compile_commands.json"
 # General lint only: the shape checks are check_shape.py's.
-GENERAL_CHECKS = ",".join("-" + check for check in SHAPE_CHECKS)
+GENERAL_CHECKS = general_checks()
 
 HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
 
@@ -99,7 +99,9 @@ def main() -> int:
     options = parser.parse_args()
 
     config = check_layers.load_config(REPO / "scripts" / "layers.toml")
-    files = [f for f in options.files if in_scope(config, f) and (REPO / f).exists()]
+    files = [
+        f for f in options.files if in_scope(config, REPO, f) and (REPO / f).exists()
+    ]
     if not files:
         return 0
     if not DATABASE.exists():

@@ -12,8 +12,9 @@ count may not rise above its row; a file with no row allows none. A file clang-t
 its counts, because no findings from it prove nothing.
 
 --update rewrites the baseline from a full sweep. It lowers rows and drops fixed ones; it refuses to raise a row, to
-write a row for a file that had none (unless the file is a rename of one that had it, or the baseline is being
-recorded for the first time), and to write any row for a library the table marks clean.
+write a row for a file that had none (unless the file is a rename of one that had it, or no baseline file exists yet:
+the first recording), and to write any row for a library the table marks clean. A library marked clean allows no
+finding at all, whatever rows remain. Rows of files that no longer exist fail the check; --prune drops them.
 
 Needs build/compile_commands.json (`./dbt configure`) and clang-tidy at tidy_scope.TIDY_VERSION ($CLANG_TIDY, else
 the one on PATH; the pre-commit hook installs it).
@@ -23,6 +24,12 @@ Usage:
     scripts/check_shape.py --all            # check every file in scope
     scripts/check_shape.py --all --update   # rewrite the baseline
     scripts/check_shape.py --all --list     # print every count as file<TAB>check<TAB>count
+    scripts/check_shape.py --prune          # drop the rows of files that no longer exist
+
+Gate shape:
+    every library outside the legacy tree, checked whole file by whole file with clang-tidy's principle-3 checks,
+    has no more findings per file and check than scripts/tidy_baseline.txt holds; a file clang-tidy cannot parse, a
+    row for a file that no longer exists, and any finding in a library marked clean all fail
 """
 
 from __future__ import annotations
@@ -47,6 +54,7 @@ from tidy_scope import (
     parse_findings,
     run_tidy,
     scope_files,
+    shape_check_of,
     tidy_binary,
     tidy_version,
 )
@@ -60,7 +68,14 @@ Runner = Callable[[str], tuple[list[Finding], list[str]]]
 
 def canonical_check(check: str) -> str | None:
     """The shape check @p check names, among clang-tidy's comma-joined aliases, or None if it names none."""
-    return next((name for name in check.split(",") if name in SHAPE_CHECKS), None)
+    return next(
+        (
+            shape
+            for name in check.split(",")
+            if (shape := shape_check_of(name)) is not None
+        ),
+        None,
+    )
 
 
 def shape_counts(findings: Iterable[Finding]) -> Counts:
@@ -72,27 +87,46 @@ def shape_counts(findings: Iterable[Finding]) -> Counts:
     return dict(counts)
 
 
-def problems(counts: Counts, baseline: Counts, checked: set[str]) -> list[str]:
-    """Each count of a checked file above its baseline row (a missing row allows none)."""
+def problems(
+    counts: Counts, baseline: Counts, checked: set[str], clean: set[str] = frozenset()
+) -> list[str]:
+    """Each count of a checked file above its baseline row (a missing row, or a clean library, allows none)."""
+    with_rows = {file for file, _ in baseline}
     found = []
     for (file, check), count in sorted(counts.items()):
-        allowed = baseline.get((file, check), 0)
+        allowed = 0 if file in clean else baseline.get((file, check), 0)
         if file in checked and count > allowed:
-            found.append(
+            message = (
                 f"{file}: {check} count {count} > baseline {allowed} "
                 "(code outside src/deluge is house style: north star principle 3)"
             )
+            if file not in with_rows and file not in clean:
+                message += (
+                    "; if this file is a rename of one with rows, stage the rename (git add) and run "
+                    "scripts/check_shape.py --all --update to carry them"
+                )
+            found.append(message)
     return found
 
 
+def stale_rows(baseline: Counts, repo: Path) -> list[str]:
+    """The baseline's files that no longer exist."""
+    return sorted({file for file, _ in baseline if not (repo / file).is_file()})
+
+
 def updated(
-    counts: Counts, baseline: Counts, renames: dict[str, str], clean: set[str]
+    counts: Counts,
+    baseline: Counts,
+    renames: dict[str, str],
+    clean: set[str],
+    first: bool = False,
 ) -> tuple[Counts, list[str]]:
     """The baseline a full sweep's @p counts make, and what it refuses to record.
 
-    @p renames maps a renamed file's new path to its old one; @p clean is the files of libraries marked clean.
+    @p renames maps a renamed file's new path to its old one; @p clean is the files of libraries marked clean;
+    @p first records everything, and is true only when no baseline file exists (an empty one holds every file at
+    none).
     """
-    first = not baseline
     new: Counts = {}
     refused: list[str] = []
     for (file, check), count in sorted(counts.items()):
@@ -177,6 +211,11 @@ def main(argv: list[str] | None = None, run: Runner | None = None) -> int:
     parser.add_argument(
         "--list", action="store_true", help="print every count (with --all)"
     )
+    parser.add_argument(
+        "--prune",
+        action="store_true",
+        help="drop the baseline rows of files that no longer exist (runs no clang-tidy)",
+    )
     parser.add_argument("--repo", type=Path, default=REPO, help=argparse.SUPPRESS)
     parser.add_argument("--baseline", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
@@ -187,10 +226,25 @@ def main(argv: list[str] | None = None, run: Runner | None = None) -> int:
     repo = args.repo
     config = check_layers.load_config(repo / "scripts" / "layers.toml")
     baseline_path = args.baseline or repo / "scripts" / "tidy_baseline.txt"
+    baseline = check_layers.load_baseline(baseline_path)
+    stale = stale_rows(baseline, repo)
+    if args.prune:
+        write_baseline(
+            baseline_path,
+            {key: n for key, n in baseline.items() if key[0] not in stale},
+        )
+        print(f"dropped the rows of {len(stale)} file(s) that no longer exist")
+        return 0
+    if stale and not args.update:
+        for file in stale:
+            print(
+                f"{file}: baseline rows for a file that no longer exists; run scripts/check_shape.py --prune"
+            )
+        return 1
     files = (
         scope_files(config, repo)
         if args.all
-        else [f for f in args.files if in_scope(config, f)]
+        else [f for f in args.files if in_scope(config, repo, f)]
     )
     if not files:
         return 0
@@ -218,15 +272,15 @@ def main(argv: list[str] | None = None, run: Runner | None = None) -> int:
             print(f"{file}\t{check}\t{count}")
         return 0
 
-    baseline = check_layers.load_baseline(baseline_path)
+    clean = {
+        f
+        for f in files
+        if (library := check_layers.owner(config, f)) is not None and library.clean
+    }
     if args.update:
-        clean = {
-            f
-            for f in files
-            if (library := check_layers.owner(config, f)) is not None and library.clean
-        }
+        first = not baseline_path.exists()
         new, refused = updated(
-            counts, baseline, staged_renames(repo) if baseline else {}, clean
+            counts, baseline, {} if first else staged_renames(repo), clean, first=first
         )
         if refused:
             print("\n".join(refused))
@@ -241,7 +295,7 @@ def main(argv: list[str] | None = None, run: Runner | None = None) -> int:
         )
         return 0
 
-    found = problems(counts, baseline, set(files))
+    found = problems(counts, baseline, set(files), clean)
     if found:
         print("\n".join(found))
         print(

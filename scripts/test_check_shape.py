@@ -70,6 +70,20 @@ class Comparing(unittest.TestCase):
     def test_rows_of_unchecked_files_are_ignored(self):
         self.assertEqual(cs.problems({}, {("other.h", NAMING): 9}, {"a.h"}), [])
 
+    def test_a_clean_librarys_file_allows_none_whatever_its_rows(self):
+        found = cs.problems(
+            {("a.h", NAMING): 1}, {("a.h", NAMING): 1}, {"a.h"}, clean={"a.h"}
+        )
+        self.assertEqual(len(found), 1)
+
+    def test_a_file_with_no_rows_names_the_rename_recovery(self):
+        [message] = cs.problems({("moved.h", NAMING): 1}, {}, {"moved.h"})
+        self.assertIn("--all --update", message)
+
+    def test_a_file_with_rows_does_not(self):
+        [message] = cs.problems({("a.h", NAMING): 2}, {("a.h", NAMING): 1}, {"a.h"})
+        self.assertNotIn("--all --update", message)
+
 
 class Updating(unittest.TestCase):
     def test_lowers_a_row_and_drops_a_zero(self):
@@ -89,9 +103,13 @@ class Updating(unittest.TestCase):
         self.assertEqual(len(refused), 1)
         self.assertIn("new.h", refused[0])
 
-    def test_records_everything_into_an_empty_baseline(self):
+    def test_records_everything_on_a_first_recording(self):
         counts = {("a.h", NAMING): 2, ("b.h", ARRAYS): 1}
-        self.assertEqual(cs.updated(counts, {}, {}, set()), (counts, []))
+        self.assertEqual(cs.updated(counts, {}, {}, set(), first=True), (counts, []))
+
+    def test_an_empty_baseline_is_not_a_first_recording(self):
+        _, refused = cs.updated({("a.h", NAMING): 1}, {}, {}, set())
+        self.assertEqual(len(refused), 1)
 
     def test_carries_a_renamed_files_rows(self):
         new, refused = cs.updated(
@@ -173,6 +191,26 @@ class CommandLine(unittest.TestCase):
             self.run_main("--all", "--update", findings=[f("src/lib/a.h", NAMING)]), 0
         )
         self.assertIn(f"src/lib/a.h\t{NAMING}\t1", self.baseline.read_text())
+
+    def test_update_onto_a_header_only_baseline_refuses_new_findings(self):
+        self.baseline.write_text("# header\n")
+        rc = self.run_main("--all", "--update", findings=[f("src/lib/a.h", NAMING)])
+        self.assertEqual(rc, 1)
+        self.assertNotIn("src/lib/a.h", self.baseline.read_text())
+
+    def test_a_row_for_a_deleted_file_fails(self):
+        self.baseline.write_text(f"# header\nsrc/lib/gone.h\t{NAMING}\t2\n")
+        self.assertEqual(self.run_main("src/lib/a.h"), 1)
+
+    def test_prune_drops_rows_of_deleted_files_without_running_clang_tidy(self):
+        self.baseline.write_text(
+            f"# header\nsrc/lib/a.h\t{NAMING}\t1\nsrc/lib/gone.h\t{NAMING}\t2\n"
+        )
+        self.assertEqual(self.run_main("--prune"), 0)
+        self.assertEqual(self.called, [])
+        text = self.baseline.read_text()
+        self.assertIn("src/lib/a.h", text)
+        self.assertNotIn("gone.h", text)
 
     def test_update_refuses_a_row_in_a_clean_library(self):
         self.repo.plant("src/lib/inner/c.h", "\n")

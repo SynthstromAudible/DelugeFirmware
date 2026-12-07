@@ -28,39 +28,51 @@ class Scope(unittest.TestCase):
         self.repo.close()
 
     def test_a_library_file_is_in_scope(self):
-        self.assertTrue(ts.in_scope(self.config, "src/lib/a.h"))
+        self.assertTrue(ts.in_scope(self.config, self.repo.root, "src/lib/a.h"))
 
     def test_the_legacy_tree_is_not(self):
-        self.assertFalse(ts.in_scope(self.config, "src/deluge/a.cpp"))
+        self.assertFalse(ts.in_scope(self.config, self.repo.root, "src/deluge/a.cpp"))
 
     def test_a_src_root_file_is_not(self):
-        self.assertFalse(ts.in_scope(self.config, "src/definitions.h"))
+        self.assertFalse(ts.in_scope(self.config, self.repo.root, "src/definitions.h"))
 
-    def test_vendor_and_build_segments_are_not(self):
-        for path in (
-            "src/lib/third_party/x.h",
-            "src/lib/target/x.h",
-            "src/lib/build/x.h",
-        ):
-            self.assertFalse(ts.in_scope(self.config, path), path)
+    def test_vendor_segments_are_not(self):
+        for path in ("src/lib/third_party/x.h", "src/lib/sub/third_party/y.h"):
+            self.assertFalse(ts.in_scope(self.config, self.repo.root, path), path)
 
     def test_only_c_family_suffixes(self):
-        self.assertFalse(ts.in_scope(self.config, "src/lib/notes.md"))
-        self.assertFalse(ts.in_scope(self.config, "src/lib/crate.rs"))
+        self.assertFalse(ts.in_scope(self.config, self.repo.root, "src/lib/notes.md"))
+        self.assertFalse(ts.in_scope(self.config, self.repo.root, "src/lib/crate.rs"))
 
     def test_a_directory_the_table_does_not_list_is_not(self):
-        self.assertFalse(ts.in_scope(self.config, "src/stray/a.h"))
+        self.assertFalse(ts.in_scope(self.config, self.repo.root, "src/stray/a.h"))
 
     def test_a_crates_c_abi_header_is_not(self):
+        self.repo.plant("src/lib/crate/Cargo.toml", "[package]\n")
         self.assertFalse(
-            ts.in_scope(self.config, "src/lib/crate/include/deluge_lib_crate.h")
+            ts.in_scope(
+                self.config, self.repo.root, "src/lib/crate/include/deluge_lib_crate.h"
+            )
+        )
+
+    def test_a_crates_build_output_is_not(self):
+        self.repo.plant("src/lib/crate/Cargo.toml", "[package]\n")
+        self.assertFalse(
+            ts.in_scope(self.config, self.repo.root, "src/lib/crate/target/gen.h")
+        )
+
+    def test_an_include_directory_of_a_cpp_library_is(self):
+        self.assertTrue(
+            ts.in_scope(self.config, self.repo.root, "src/lib/include/lib/api.h")
         )
 
     def test_the_platform_directory_is_not(self):
         repo = Repo(TABLE + '\n[[directory]]\npath = "platform"\n')
         try:
             self.assertFalse(
-                ts.in_scope(repo.config(), "src/platform/host/compat/arm_neon.h")
+                ts.in_scope(
+                    repo.config(), repo.root, "src/platform/host/compat/arm_neon.h"
+                )
             )
         finally:
             repo.close()
@@ -77,6 +89,81 @@ class Scope(unittest.TestCase):
             ts.scope_files(self.config, self.repo.root),
             ["src/lib/a.h", "src/lib/b.cpp"],
         )
+
+
+class Binary(unittest.TestCase):
+    """Where the gates find clang-tidy at the pinned version."""
+
+    def setUp(self):
+        import tempfile
+
+        self._tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self._tmp.name)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def fake(self, rel: str, version: str) -> str:
+        path = self.dir / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(f"#!/bin/sh\necho 'LLVM version {version}'\n")
+        path.chmod(0o755)
+        return str(path)
+
+    def test_clang_tidy_env_wins(self):
+        chosen = self.fake("env/clang-tidy", "1.0.0")
+        self.assertEqual(ts.find_tidy({"CLANG_TIDY": chosen}, None, self.dir), chosen)
+
+    def test_the_path_binary_at_the_pinned_version(self):
+        on_path = self.fake("path/clang-tidy", ts.TIDY_VERSION)
+        self.assertEqual(ts.find_tidy({}, on_path, self.dir / "cache"), on_path)
+
+    def test_the_pre_commit_install_when_the_path_binary_differs(self):
+        on_path = self.fake("path/clang-tidy", "99.0.0")
+        hooked = self.fake(
+            "cache/repoabc/py_env-python3/bin/clang-tidy", ts.TIDY_VERSION
+        )
+        self.assertEqual(ts.find_tidy({}, on_path, self.dir / "cache"), hooked)
+
+    def test_the_path_binary_when_nothing_matches(self):
+        on_path = self.fake("path/clang-tidy", "99.0.0")
+        self.assertEqual(ts.find_tidy({}, on_path, self.dir / "cache"), on_path)
+
+
+class Command(unittest.TestCase):
+    def test_clang_never_stops_at_its_error_limit(self):
+        # error-level warnings past clang's default limit of 20 would stop the file being judged
+        command = ts.tidy_command(Path("/r"), "src/lib/a.cpp", ["-DX"], None, None)
+        self.assertIn("--extra-arg=-ferror-limit=0", command)
+
+    def test_a_header_is_read_as_a_cpp_header(self):
+        command = ts.tidy_command(Path("/r"), "src/lib/a.h", ["-DX"], "-*,x", None)
+        self.assertEqual(command[-3:], ["-x", "c++-header", "-DX"])
+        self.assertIn("--checks=-*,x", command)
+
+
+class Checks(unittest.TestCase):
+    def test_general_checks_turn_off_every_shape_check_and_its_aliases(self):
+        turned_off = set(ts.general_checks().split(","))
+        for check in (
+            *ts.SHAPE_CHECKS,
+            "cppcoreguidelines-avoid-c-arrays",
+            "hicpp-avoid-c-arrays",
+        ):
+            self.assertIn("-" + check, turned_off)
+
+    def test_an_alias_names_its_shape_check(self):
+        self.assertEqual(
+            ts.shape_check_of("cppcoreguidelines-avoid-c-arrays"),
+            "modernize-avoid-c-arrays",
+        )
+        self.assertEqual(
+            ts.shape_check_of("hicpp-avoid-c-arrays"), "modernize-avoid-c-arrays"
+        )
+        self.assertEqual(
+            ts.shape_check_of("modernize-avoid-c-arrays"), "modernize-avoid-c-arrays"
+        )
+        self.assertIsNone(ts.shape_check_of("modernize-use-nodiscard"))
 
 
 class Parsing(unittest.TestCase):
@@ -122,6 +209,20 @@ class Parsing(unittest.TestCase):
         findings, errors = ts.parse_findings(out, self.repo, "src/lib/a.h")
         self.assertEqual(findings, [])
         self.assertEqual(len(errors), 1)
+
+    def test_an_error_without_a_location_is_an_error(self):
+        out = "error: no such file or directory: '/r/src/lib/gone.h' [clang-diagnostic-error]\n"
+        self.assertEqual(len(ts.parse_findings(out, self.repo, "src/lib/a.h")[1]), 1)
+
+    def test_error_while_processing_after_error_level_warnings_is_not_an_error(self):
+        # clang-tidy prints it after any error-level diagnostic, including a warning a flag raises to an error,
+        # which does not stop the file being judged
+        out = (
+            f"{self.abs('src/lib/a.h')}:9:1: error: missing field 'x' initializer "
+            "[clang-diagnostic-missing-designated-field-initializers]\n"
+            "Error while processing /r/src/lib/a.h.\n"
+        )
+        self.assertEqual(ts.parse_findings(out, self.repo, "src/lib/a.h")[1], [])
 
     def test_an_error_level_check_finding_is_a_finding(self):
         out = f"{self.abs('src/lib/a.h')}:2:1: error: invalid case style for macro [readability-identifier-naming]\n"

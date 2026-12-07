@@ -17,6 +17,11 @@ Usage:
     scripts/check_moves.py                  # the staged changes
     scripts/check_moves.py --branch next    # every change since the branch left next, so a copy spread over
                                             # several commits is still one copy
+
+Gate moves:
+    no file the branch adds outside src/deluge is a 70%-or-closer copy of a file in it, by git's rename and copy
+    detection over every file (no rename limit), unless a [[moved]] entry with a reason names the pair; a skipped
+    detection fails rather than passing unproven
 """
 
 from __future__ import annotations
@@ -41,9 +46,29 @@ class Move:
     dest: str
 
 
+class DetectionSkipped(RuntimeError):
+    """git gave up on inexact copy detection, so an absent copy proves nothing."""
+
+
+# The warnings git prints, to stderr only, when it gives up on inexact rename or copy detection.
+SKIP_WARNINGS = (
+    "rename detection was skipped",
+    "renameLimit",
+    "only found copies from modified paths",
+)
+
+
+def detection_skipped(stderr: str) -> bool:
+    return any(warning in stderr for warning in SKIP_WARNINGS)
+
+
 def git_moves(repo: Path, diff_args: list[str]) -> list[Move]:
-    """Every rename and copy git finds in the diff @p diff_args names, at THRESHOLD percent or more."""
-    out = subprocess.run(
+    """Every rename and copy git finds in the diff @p diff_args names, at THRESHOLD percent or more.
+
+    -l0 lifts diff.renameLimit: --find-copies-harder makes every file a copy source, and past the limit git would
+    silently find exact copies only. If git still reports skipping detection, DetectionSkipped is raised.
+    """
+    result = subprocess.run(
         [
             "git",
             "diff",
@@ -51,6 +76,7 @@ def git_moves(repo: Path, diff_args: list[str]) -> list[Move]:
             f"-M{THRESHOLD}%",
             f"-C{THRESHOLD}%",
             "--find-copies-harder",
+            "-l0",
             "--name-status",
             "-z",
         ],
@@ -58,7 +84,10 @@ def git_moves(repo: Path, diff_args: list[str]) -> list[Move]:
         capture_output=True,
         text=True,
         check=True,
-    ).stdout
+    )
+    if detection_skipped(result.stderr):
+        raise DetectionSkipped(result.stderr.strip())
+    out = result.stdout
     fields = out.split("\0")
     moves = []
     i = 0
@@ -76,9 +105,10 @@ def load_allowed(table: Path) -> set[tuple[str, str]]:
     """The (from, to) pairs scripts/layers.toml's [[moved]] entries let through; each must say why."""
     allowed = set()
     for entry in tomllib.loads(table.read_text()).get("moved", []):
-        if not entry.get("reason"):
+        missing = [key for key in ("from", "to", "reason") if not entry.get(key)]
+        if missing:
             raise ValueError(
-                f"{table}: a [[moved]] entry for {entry.get('from')} says no reason"
+                f"{table}: a [[moved]] entry for {entry.get('from')} has no {', '.join(missing)}"
             )
         allowed.add((entry["from"], entry["to"]))
     return allowed
@@ -119,8 +149,26 @@ def main(argv: list[str] | None = None) -> int:
     repo = args.repo
     table = repo / "scripts" / "layers.toml"
     legacy = check_layers.load_config(table).tree.legacy
-    diff_args = [merge_base(repo, args.branch), "HEAD"] if args.branch else ["--cached"]
-    found = legacy_moves(git_moves(repo, diff_args), legacy, load_allowed(table))
+    if args.branch:
+        try:
+            diff_args = [merge_base(repo, args.branch), "HEAD"]
+        except subprocess.CalledProcessError:
+            print(
+                f"check_moves: no merge base with {args.branch} (fetch it, or name the remote's, e.g. origin/next)",
+                file=sys.stderr,
+            )
+            return 2
+    else:
+        diff_args = ["--cached"]
+    try:
+        moves = git_moves(repo, diff_args)
+    except DetectionSkipped as skipped:
+        print(
+            f"check_moves: git skipped copy detection, so copies cannot be ruled out:\n{skipped}",
+            file=sys.stderr,
+        )
+        return 1
+    found = legacy_moves(moves, legacy, load_allowed(table))
     for move in found:
         print(
             f"{move.dest}: a {move.similarity}% copy of {move.source}; "

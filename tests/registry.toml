@@ -2436,7 +2436,7 @@ kind = "unit"
 status = "gate"
 gates = "every library outside the legacy tree only loses principle-3 findings (house names, C arrays, mutable globals, macros, unscoped enums), over whole files"
 areas = ["all"]
-run = ["pre-commit", "run", "shape", "--all-files"]
+run = ["python3", "scripts/check_shape.py", "--all"]
 tier = "pr"
 job = "tooling"
 runtime_s = 260
@@ -2803,7 +2803,7 @@ paths = ["tools/deluge-upgrade/**", "tests/golden/upgrade/**"]
 [area.test-support]
 paths = ["tests/support/**", "tests/trees/**"]
 [area.tooling]
-paths = ["scripts/**", "tools/*.py", "tools/testdata/**", "tools/audible_window/**", "tools/deluge_trace/**",
+paths = ["scripts/**", "src/.clang-tidy", "src/deluge/.clang-tidy", "tools/*.py", "tools/testdata/**", "tools/audible_window/**", "tools/deluge_trace/**",
          "tools/envelope_records/**"]
 
 [no-gate]

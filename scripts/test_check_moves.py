@@ -129,6 +129,31 @@ class Staged(unittest.TestCase):
         with self.assertRaises(ValueError):
             cm.load_allowed(table)
 
+    def test_an_inexact_copy_is_found_past_gits_rename_limit(self):
+        self.repo.git("config", "diff.renameLimit", "1")
+        for i in range(3):
+            self.repo.commit(
+                f"src/deluge/other_{i}.cpp", BODY.replace("legacy", f"other{i}")
+            )
+        self.repo.commit("src/deluge/a.cpp", BODY)
+        for i in range(3):
+            self.repo.stage(
+                f"src/lib/new_{i}.cpp", UNRELATED.replace("kRewritten", f"kNew{i}_")
+            )
+        lines = BODY.splitlines(keepends=True)
+        lines[:4] = [f"int reworded_{i} = 0;\n" for i in range(4)]
+        self.repo.stage("src/lib/a.cpp", "".join(lines))
+        self.assertEqual(self.run_main(), 1)
+
+    def test_an_allow_row_without_a_to_is_refused(self):
+        table = self.repo.root / "scripts" / "layers.toml"
+        table.write_text(
+            TABLE_WITH_OTHER
+            + '\n[[moved]]\nfrom = "src/deluge/a.cpp"\nreason = "vendor"\n'
+        )
+        with self.assertRaises(ValueError):
+            cm.load_allowed(table)
+
     def test_nothing_staged_passes(self):
         self.assertEqual(self.run_main(), 0)
 
@@ -163,6 +188,34 @@ class Branch(unittest.TestCase):
         ):
             rc = cm.main(["--repo", str(self.repo.root), "--branch", "main"])
         self.assertEqual(rc, 0)
+
+
+class SkippedDetection(unittest.TestCase):
+    def test_gits_skip_warnings_are_skips(self):
+        for warning in (
+            "warning: exhaustive rename detection was skipped due to too many files.",
+            "warning: you may want to set your diff.renameLimit variable to at least 1525 and retry the command.",
+            "warning: only found copies from modified paths due to too many files.",
+        ):
+            self.assertTrue(cm.detection_skipped(warning), warning)
+
+    def test_quiet_stderr_is_not(self):
+        self.assertFalse(cm.detection_skipped(""))
+
+
+class MissingBase(unittest.TestCase):
+    def test_a_missing_base_exits_two_naming_it(self):
+        repo = GitRepo()
+        try:
+            with (
+                contextlib.redirect_stdout(io.StringIO()),
+                contextlib.redirect_stderr(io.StringIO()) as err,
+            ):
+                rc = cm.main(["--repo", str(repo.root), "--branch", "nowhere"])
+            self.assertEqual(rc, 2)
+            self.assertIn("nowhere", err.getvalue())
+        finally:
+            repo.close()
 
 
 class Reporting(unittest.TestCase):
