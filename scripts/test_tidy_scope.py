@@ -57,8 +57,13 @@ class Scope(unittest.TestCase):
         )
 
     def test_the_platform_directory_is_not(self):
-        config = Repo(TABLE + '\n[[directory]]\npath = "platform"\n').config()
-        self.assertFalse(ts.in_scope(config, "src/platform/host/compat/arm_neon.h"))
+        repo = Repo(TABLE + '\n[[directory]]\npath = "platform"\n')
+        try:
+            self.assertFalse(
+                ts.in_scope(repo.config(), "src/platform/host/compat/arm_neon.h")
+            )
+        finally:
+            repo.close()
 
     def test_scope_files_lists_the_tree_sorted(self):
         for rel in (

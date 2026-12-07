@@ -53,13 +53,29 @@ repos:
         files: ^(src/|tests/|include/|scripts/(check_layers\.py|layers\.toml|layers_baseline\.txt|test_check_layers\.py))
       - id: clang-tidy
         name: clang-tidy on the changed lines of the libraries
-        description: the DSP library, synth, effects, the instrument, plugin, serialization and controls meet .clang-tidy on every line a commit changes
+        description: every library outside the legacy tree meets .clang-tidy's general lint on every line a commit changes (the shape checks are the shape hook's)
         entry: python3 scripts/check_tidy.py
         language: python
         additional_dependencies: ["clang-tidy==23.1.4"]
         types_or: [c, c++]
-        files: ^src/(dsp|synth|effects|instruments|plugin|serialization|ui/controls)/
+        files: ^src/(?!deluge/)
         require_serial: true
+      - id: shape
+        name: the libraries outside the legacy tree only lose shape findings
+        description: house names, no C arrays, mutable globals, macros or unscoped enums, counted over whole files against scripts/tidy_baseline.txt
+        entry: python3 scripts/check_shape.py
+        language: python
+        additional_dependencies: ["clang-tidy==23.1.4"]
+        types_or: [c, c++]
+        files: ^src/(?!deluge/)
+        require_serial: true
+      - id: moves
+        name: nothing leaves src/deluge by copy
+        description: a file added outside the legacy tree that git pairs with a legacy file at 70% similarity or more fails
+        entry: python3 scripts/check_moves.py
+        language: system
+        pass_filenames: false
+        files: ^src/
       - id: model-words
         name: the model names no plugin's state
         description: no file of the model may name a sound record or one of the Deluge instrument's words
