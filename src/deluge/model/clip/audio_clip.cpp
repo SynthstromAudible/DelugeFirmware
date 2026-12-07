@@ -536,6 +536,14 @@ void AudioClip::setupPlaybackBounds() {
 	}
 }
 
+void AudioClip::setSampleMarker(uint64_t& marker, uint64_t position) {
+	marker = position;
+	bool reversed = sampleControls.isCurrentlyReversed();
+	if (sampleHolder.audioFile && &marker == (reversed ? &sampleHolder.endPos : &sampleHolder.startPos)) {
+		sampleHolder.claimClusterReasons(reversed, CLUSTER_LOAD_IMMEDIATELY_OR_ENQUEUE);
+	}
+}
+
 void AudioClip::sampleZoneChanged(ModelStackWithTimelineCounter const* modelStack) {
 	if (voiceSample) {
 
