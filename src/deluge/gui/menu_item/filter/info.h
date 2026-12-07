@@ -70,12 +70,16 @@ public:
 	}
 	FilterParamType getFilterParamType() const { return type; }
 	FilterSlot getSlot() const { return slot; }
-	/// Returns morphname for morph parameters, and the alt argument for others.
+	/// Returns morphname for morph parameters, the lowpass gate's name for its resonance knob (its cell's speed), and
+	/// the alt argument for others.
 	[[nodiscard]] std::string_view getMorphNameOr(std::string_view alt, bool shortName = false) const {
 		if (type == FilterParamType::MORPH) {
 			using enum l10n::String;
 			auto filt = dsp::filter::SpecificFilter(getMode());
 			return l10n::getView(filt.getMorphName(shortName));
+		}
+		if (type == FilterParamType::RESONANCE && getMode() == ::FilterMode::LPG) {
+			return l10n::getView(dsp::filter::SpecificFilter(::FilterMode::LPG).getResonanceName(shortName));
 		}
 		return alt;
 	}

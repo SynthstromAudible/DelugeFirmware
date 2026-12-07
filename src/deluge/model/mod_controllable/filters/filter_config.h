@@ -132,6 +132,14 @@ public:
 
 	specificFilterType getType() { return type; }
 
+	/// What the resonance knob is for this filter, where it isn't resonance: the lowpass gate's is its cell's speed
+	[[nodiscard]] l10n::String getResonanceName(bool shortName = false) const {
+		if (family == FilterFamily::LPG) {
+			return shortName ? l10n::String::STRING_FOR_SPEED_SHORT : l10n::String::STRING_FOR_SPEED;
+		}
+		return l10n::String::STRING_FOR_RESONANCE;
+	}
+
 	[[nodiscard]] l10n::String getMorphName(bool shortName = false) const {
 
 		switch (family) {
@@ -139,6 +147,8 @@ public:
 			return l10n::String::STRING_FOR_DRIVE;
 		case FilterFamily::HP_LADDER:
 			return l10n::String::STRING_FOR_FM;
+		case FilterFamily::LPG: // filter only -> combo -> VCA only (see LpgFilter)
+			return l10n::String::STRING_FOR_COMBO;
 		case FilterFamily::SVF:
 			return shortName ? l10n::String::STRING_FOR_MORPH_SHORT : l10n::String::STRING_FOR_MORPH;
 		default:
