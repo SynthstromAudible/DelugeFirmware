@@ -197,6 +197,11 @@ private:
 					set_pitch(period);
 				}
 			}
+			// Each group, the tap-read and write streams' lines 64 bytes ahead into L1: a voice pool's lines may live
+			// in SDRAM, and 16 voices' lines outgrow the L1 (16 voices: refills 4.5 → 1.2 a sample, SDRAM +11.8 % →
+			// +5.8 % over SRAM). The L2's own prefetch is already on and its settings don't reach the L1.
+			__builtin_prefetch(line_.data() + ((write - newest_ - kTaps + 16) & kMask));
+			__builtin_prefetch(line_.data() + ((write + 16) & kMask), 1);
 			[[maybe_unused]] const P written = P{static_cast<f32>(filled)} + lanes;
 			const auto at = [&](std::size_t k) __attribute__((always_inline)) {
 				const P taps = P::load(line_.data() + ((write - newest_ - k) & kMask));
