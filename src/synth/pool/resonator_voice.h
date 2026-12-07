@@ -42,6 +42,6 @@ using ResonatorToneChain = std::tuple<ResonatorStage, ShaperStage, FilterAmpStag
 /// voices' costs) and before tone_costs adds its tone chain: the FIR string gliding (any pitch movement glides), struck
 /// by a burst, its line in on-chip SRAM: fp_pool_resonator_glide_{1,2,4} times the bank's parts, less kToneChainCosts
 /// (docs/dev/a9_dsp_performance.md, "Per-voice lines").
-inline constexpr CostTable kResonatorCosts{.mono = 90.29f, .poly2 = 151.18f, .poly4 = 288.0f};
+inline constexpr CostTable kResonatorCosts{.mono = 103.96f, .poly2 = 178.14f, .poly4 = 342.52f};
 
 } // namespace deluge::synth::fp

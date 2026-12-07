@@ -2346,14 +2346,23 @@ arrays in on-chip SRAM and in SDRAM. Cycles a sample of all N:
 - So the lines are memory class R: `RENDER` placement, spilled whole to SDRAM, and counted.
 
 **The resonator voice through the pool.** `fp_pool_resonator[_glide]_{1,2,4}`: ResonatorRow's chain (the resonator
-stage, the shaper at NONE, the SVF and amp), a burst-struck string per part, lines in on-chip SRAM. Cycles a
-voice-sample:
+stage, the shaper at NONE, the SVF and amp), a burst-struck string per part at the engine's defaults (a 2 s decay, the
+pickup at 0.3), lines in on-chip SRAM. Cycles a voice-sample (the pickup off, before it: 75.1 / 61.3 / 57.0 held,
+92.5 / 77.5 / 73.2 gliding):
 
 | Parts | Held | Gliding (vibrato every block) |
 |---|---:|---:|
-| 1 | 75.1 | 92.5 |
-| 2 | 61.3 | 77.5 |
-| 4 | 57.0 | 73.2 |
+| 1 | 89.5 | 106.2 |
+| 2 | 74.3 | 91.0 |
+| 4 | 70.3 | 86.8 |
+
+- **The pickup and the decay cost about 13.5 cycles a voice-sample.** The pickup's post-pass is about ten quad NEON
+  operations every four samples (two cycles each on the A9's 64-bit datapath) plus its loads. Per part per block it
+  adds a `sinf`, two divides, and the decay's `exp2f`. Its first form moved a scalar into the vector unit every group
+  (the unwritten-memory mask's ages) and cost about 21: masking only while the line fills, with the ages stepping as a
+  vector, took 7.5 off. Position 0 skips it.
+- The string's lines cases, which play no pickup, cost 0.3–1.5 % more than before (1 to 16 voices): the
+  pickup's off-test and bookkeeping in `render`.
 
 - The engine books the gliding figures (`kResonatorCosts`, less `kToneChainCosts`).
 - One voice pays for a lone voice's transposeless render and a Mono bank's overheads. Four share the bank's
