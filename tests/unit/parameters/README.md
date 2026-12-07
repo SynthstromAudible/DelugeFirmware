@@ -18,6 +18,14 @@ The manager tests cover:
 - Ownership transfer, existing destination collections, both expression-transfer policies, and self-transfer.
 - Failures allocating the main block or expression block, preserving existing ownership and cleaning up partial work.
 
+The patch cable reader tests (`patch_cable_read_tests.cpp`) read a sound's cables through the firmware's own JSON
+reader, as a song or preset gives them:
+
+- `CablesPastTheLimitAreNotedForTheLoadToShow`: a file with more cables than a sound holds loads those that fit, and
+  notes what it dropped for the load to show once it's finished, rather than showing it as it's read, which a loading
+  animation after the read would hide.
+- `CablesWithinTheLimitNoteNothingDropped`: a file within the limit loads every cable and notes nothing dropped.
+
 The firmware's own allocator isn't built: `mocks/memory.cpp` stands in for it.
 It tracks live blocks and frees, rejects interior/duplicate frees, and supports
 allocation-failure injection. A CppUTest plugin checks after **every** test,
