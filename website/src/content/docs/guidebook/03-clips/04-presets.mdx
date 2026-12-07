@@ -1,5 +1,6 @@
 ---
 title: "3.4 Presets"
+description: "Selecting, loading and saving synth, kit and MIDI presets."
 sidebar:
   order: 3
 banner:
@@ -20,8 +21,6 @@ import Figure from "../../../../components/guidebook/Figure.astro"
 import fig_fig_3_4_1 from "../../../../assets/guidebook/figs/03-clips__04-presets--1.svg?raw"
 import fig_fig_3_4_2 from "../../../../assets/guidebook/figs/03-clips__04-presets--2.svg?raw"
 import { Badge } from "@astrojs/starlight/components"
-import Unwritten from "../../../../components/guidebook/Unwritten.astro"
-import VersionNote from "../../../../components/guidebook/VersionNote.astro"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
@@ -156,9 +155,9 @@ Any new presets saved are available in the library for selection when loading. T
 
 </Steps>
 
-{/* TODO(kate): CHANGELOG.mdx: L801; Not confirmed in the changelog: confirm before writing. */}
+<span id="preset-changes-apply-to-every-clip"></span>
 
-<VersionNote version="C1.1" label="Preset changes apply to every clip" />
+When you change the preset from session view (or arranger view), every clip that uses that instrument changes with it <Badge text="C1.1" variant="tip" />. To change the preset for just one clip, do it in clip view instead.
 
 ## Changing a tracks preset when in arranger view
 
@@ -187,15 +186,27 @@ or
 
 ## MIDI presets <Badge text="C1.1" variant="tip" />
 
-{/* TODO(kate): community_features: 4.7.1; CHANGELOG.mdx: L830 */}
+You can save a MIDI clip's set-up as a preset and load it into other MIDI clips and songs, in the same way as synth and kit presets. A MIDI preset stores the MIDI channel, the CCs learned to the gold knobs and any names you've given to CCs. MIDI presets are saved in the `MIDI` folder on the SD card.
 
-<Unwritten>
-  See [Save/Load MIDI
-  Presets](/features/community_features#471---saveload-midi-presets).
-</Unwritten>
+<Steps>
+
+1. In a MIDI clip, press :key[Save + MIDI] to save the current set-up as a preset. Name it with the alphanumeric keyboard and press :key[Save] to confirm.
+2. To load a MIDI preset, press :key[Load + MIDI], choose the preset and press :key[Load].
+
+</Steps>
+
+See [Save/Load MIDI Presets](/features/community_features#471---saveload-midi-presets) for the details.
 
 ## Saving a kit row as a synth preset <Badge text="C1.1" variant="tip" />
 
-{/* TODO(kate): CHANGELOG.mdx: L835 */}
+You can save the sound on a kit row as a synth preset, for example to play a drum sound melodically in a synth clip.
 
-<Unwritten />
+<Steps>
+
+1. In a kit clip, hold :key[Save].
+2. Press the :key[Audition Pad] of the row you want to save. The save browser opens in the `SYNTHS` folder.
+3. Name the preset with the alphanumeric keyboard and press :key[Save] to confirm.
+
+</Steps>
+
+This works for rows that play samples or synth sounds, not for MIDI or gate rows.
