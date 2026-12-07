@@ -6460,6 +6460,37 @@ void expressionReactsOnceTarget(Song* song) {
 	}
 }
 
+// A note's release lets go of its row's expression on the row's player too: an override the note-on made (as a
+// recorded note-on or live MPE posts it) is cancelled where it plays, so the lane is retaken at the next step.
+void releaseCancelsOnceTarget(Song* song) {
+	namespace players = deluge::players;
+	std::fprintf(io.out, "# target release-cancels-once\n");
+	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+		if (output->type != OutputType::SYNTH || output->getActiveClip() == nullptr) {
+			continue;
+		}
+		auto& synth = *static_cast<SoundInstrument*>(output);
+		auto* clip = static_cast<InstrumentClip*>(output->getActiveClip());
+		if (clip->noteRows.empty()) {
+			continue;
+		}
+		NoteRow& row = clip->noteRows[0];
+		if (!row.paramManager.ensureExpressionParamSetExists()) {
+			continue;
+		}
+		ExpressionParamSet& set = *row.paramManager.getExpressionParamSet();
+		synth.expression_player().reserve_rows(static_cast<int32_t>(std::ssize(clip->noteRows)));
+		synth.expression_player().bind(clip);
+		check(set.binding() == &synth.expression_player(), "release-cancels-once: the row plays from its instrument");
+		players::postPlayed(set, 1, players::PlayerCommand::Kind::OVERRIDE, 0x10000000, 0x1000);
+		check(set.binding()->overriding(set, 1), "release-cancels-once: the note-on overrides the row's lane");
+		set.cancelAllOverriding(); // the release
+		check(!set.binding()->overriding(set, 1), "release-cancels-once: the release lets go where it plays");
+		actionLogger.deleteAllLogs();
+		return;
+	}
+}
+
 // One reaction per change: an edit to a playing sound's patched param reacts once, from its player.
 void playerReactionTarget(Song* song) {
 	namespace players = deluge::players;
@@ -8089,6 +8120,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	playerSwitchTarget(song);
 	playerEventsTarget(song);
 	expressionReactsOnceTarget(song);
+	releaseCancelsOnceTarget(song);
 	playerReactionTarget(song);
 	playerShownTarget(song);
 	playerCommandRaceTarget(song);

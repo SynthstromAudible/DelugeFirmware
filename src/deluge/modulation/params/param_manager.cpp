@@ -432,6 +432,8 @@ bool ParamManager::ensureExpressionParamSetExists(bool forDrum) {
 
 		summaries[offset].paramCollection = new (memory) ExpressionParamSet(&summaries[offset], forDrum);
 		summaries[offset + 1] = {0};
+		// A new set to play: its instrument's expression player takes it at the render's next block start
+		ParamCollection::noteSetChanged();
 	}
 	return true;
 }
