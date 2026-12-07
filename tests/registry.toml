@@ -1273,6 +1273,27 @@ areas = ["platform", "host-app", "storage", "model", "dsp", "synth", "effects", 
 env = { RENDER_GENERATED = "RS_MIDI_MPE", RENDER_LAUNCH = "300:3", RENDER_RECORD_OUTPUTS = "1" }
 
 [[harness]]
+name = "render-midi-cc"
+template = "render-song"
+gates = "a MIDI clip's CC lanes, stepped and interpolated across a launch between its clips, send the CCs recorded"
+areas = ["platform", "host-app", "storage", "model", "dsp", "synth", "effects", "ui-browser", "render-data"]
+env = { RENDER_GENERATED = "RS_MIDI_CC", RENDER_LAUNCH = "300:3", RENDER_RECORD_OUTPUTS = "1" }
+
+[[harness]]
+name = "render-kit-midi-rows"
+template = "render-song"
+gates = "a kit's MIDI and gate drum rows, their arp and expression automated, send the MIDI and voltages recorded"
+areas = ["platform", "host-app", "storage", "model", "dsp", "synth", "effects", "ui-browser", "render-data"]
+env = { RENDER_GENERATED = "RS_KIT_MIDI_ROWS", RENDER_RECORD_OUTPUTS = "1" }
+
+[[harness]]
+name = "render-cv-arp"
+template = "render-song"
+gates = "a CV clip's arpeggiator, reading its clip's arp set, sets the voltages and gates recorded"
+areas = ["platform", "host-app", "storage", "model", "dsp", "synth", "effects", "ui-browser", "render-data"]
+env = { RENDER_GENERATED = "RS_CV_ARP", RENDER_RECORD_OUTPUTS = "1" }
+
+[[harness]]
 name = "render-cv-expression"
 template = "render-song"
 gates = "a CV instrument's mono pitch bend and row Y set the voltages recorded"

@@ -399,6 +399,30 @@ audio, so the gate records its outputs (RENDER_RECORD_OUTPUTS): RS-MIDI-OUT, eve
 record made on next, where the managers stepped the expression; a message sent twice, late or reordered changes it. Its
 dry twin RS_MIDI_MPE_DRY has no expression and must send differently.
 
+## render-midi-cc
+
+a MIDI clip's CC lanes, stepped and interpolated across a launch between its clips, send the CCs recorded: a generated
+song (tests/golden/render/songs/make_render_song.py --song RS_MIDI_CC) whose MIDI instrument plays a clip with CC 74
+ramping and CC 1 stepping, then a second clip of it (RENDER_LAUNCH) whose lanes sit at other values, so the launch's
+seek sends each CC that differs at the new position, as next does. The gate records its outputs
+(RENDER_RECORD_OUTPUTS, RS-MIDI-OUT) against the record made on next. Its dry twin RS_MIDI_CC_DRY has no CC lanes and
+must send differently.
+
+## render-kit-midi-rows
+
+a kit's MIDI and gate drum rows, their arp and expression automated, send the MIDI and voltages recorded: a generated
+song (tests/golden/render/songs/make_render_song.py --song RS_KIT_MIDI_ROWS) whose kit holds a MIDI drum row (its Y
+sliding, its arp rate stepping) and a gate drum row (its pressure stepping, its arp rate ramping). The gate records its
+outputs against the record made on next. Its dry twin RS_KIT_MIDI_ROWS_DRY has no row automation and must send
+differently.
+
+## render-cv-arp
+
+a CV clip's arpeggiator, reading its clip's arp set, sets the voltages recorded: a generated song
+(tests/golden/render/songs/make_render_song.py --song RS_CV_ARP) whose CV instrument's clip holds two notes under its
+arpeggiator. The gate records its outputs (RS-CV) against the record made on next. Its dry twin RS_CV_ARP_DRY has the
+arpeggiator off and must write differently.
+
 ## render-cv-expression
 
 a CV instrument's mono pitch bend and row Y set the voltages recorded: a generated song

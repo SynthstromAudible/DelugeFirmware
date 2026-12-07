@@ -886,6 +886,106 @@ def cv_expression_parts(dry: bool = False) -> tuple[str, str]:
     return instrument, clip
 
 
+def _cc_lanes(lanes: list[tuple[int, str]]) -> str:
+    """A MIDI clip's CC lanes, as a song saves them: each CC number and its automated value."""
+    params = "".join(
+        f"\t\t\t\t<param>\n\t\t\t\t\t<cc>{cc}</cc>\n\t\t\t\t\t<value>{value}</value>\n\t\t\t\t</param>\n"
+        for cc, value in lanes
+    )
+    return f"<midiParams>\n{params}\t\t\t</midiParams>"
+
+
+# A MIDI instrument with two clips whose CC lanes (74 and 1) ramp and step at different values; the second is launched
+# mid-render, so what is sent covers the stepping, the ticks' interpolation and a launch's seek (each CC whose value
+# differs at the new position is sent, as next does).
+def midi_cc_parts(dry: bool = False) -> tuple[str, str]:
+    """The MIDI instrument and its two clips (no CC lanes, when @p dry)."""
+    instrument = '\t\t<midiChannel channel="2" suffix="-1" />\n'
+    note_rows = lambda note: (
+        f'\t\t\t\t<noteRow y="{note}" noteDataWithSplitProb="0x00000000{CLIP_TICKS:08X}404014000000" />\n'
+    )
+    first = _expression_clip(
+        'midiChannel="2"',
+        True,
+        ""
+        if dry
+        else _cc_lanes(
+            [
+                (74, _ramped(0x00000000, 0x60000000, 384)),
+                (1, _stepped(0x20000000, 0x50000000, 192)),
+            ]
+        ),
+        note_rows(60),
+    )
+    second = _expression_clip(
+        'midiChannel="2"',
+        False,
+        ""
+        if dry
+        else _cc_lanes(
+            [
+                (74, _ramped(0x70000000, 0x10000000, 576)),
+                (1, _stepped(0x60000000, 0x00000000, 96)),
+            ]
+        ),
+        note_rows(64),
+    )
+    return instrument, first + second
+
+
+# A kit with a MIDI drum and a gate drum, each row holding its note with its own expression (the MIDI row's Y sliding,
+# the gate row's pressure stepping) and an automated arp rate in its row params, so the rows' arp and expression sets
+# are stepped while it plays.
+MIDI_DRUM = """\
+				<midiOutput name="{name}" id="{id}" channel="3" note="{note}" />
+"""
+
+
+def kit_midi_rows_song(voices: list[tuple[str, str, int]], dry: bool = False) -> str:
+    """The kit and its clip (no row automation, when @p dry)."""
+    drums = MIDI_DRUM.format(name="RSM", id=1, note=60) + GATE_DRUM.format(
+        name="RSG", id=2
+    )
+
+    def row(drum_id: int, expression: str, rate: str) -> str:
+        params = (
+            ""
+            if dry
+            else (
+                f'\t\t\t\t\t<soundParams arpeggiatorRate="{rate}" />\n'
+                f"\t\t\t\t\t<expressionData {expression} />\n"
+            )
+        )
+        return KIT_ROW.format(
+            drum_id=drum_id, position=0, length=CLIP_TICKS, params=params
+        )
+
+    rows = row(
+        1,
+        f'yExpression="{_ramped(0x00000000, 0x60000000, 384)}"',
+        _stepped(0x00000000, 0x40000000, 192),
+    ) + row(
+        2,
+        f'pressure="{_stepped(0x10000000, 0x50000000, 96)}"',
+        _ramped(0x20000000, 0x60000000, 576),
+    )
+    clip = KIT_CLIP.format(ticks=CLIP_TICKS, rows=rows, **DRY)
+    return song_xml(voices, instruments=KIT.format(drums=drums, **DRY), clips=clip)
+
+
+# A CV instrument whose clip's arpeggiator is on over two held notes: the arp's reading of its clip's arp set reaches
+# the voltages and gates.
+def cv_arp_parts(dry: bool = False) -> tuple[str, str]:
+    """The CV instrument and its clip (its arpeggiator off, when @p dry)."""
+    instrument = '\t\t<cvChannel channel="1" cv2Source="0" />\n'
+    rows = "".join(
+        f'\t\t\t\t<noteRow y="{note}" noteDataWithSplitProb="0x00000000{CLIP_TICKS:08X}404014000000" />\n'
+        for note in (60, 67)
+    )
+    clip = _expression_clip('cvChannel="1"', True, "" if dry else KIT_ARP, rows)
+    return instrument, clip
+
+
 # A synth playing a clip with its cutoff open, and a second clip of the same synth, stopped, whose cutoff ramps down
 # over the second half of the loop and back up across the loop point: launched, it starts mid-way up that ramp, where
 # the switch takes the value at the clip's position and how it moves on (a seek), not only the value (a grab).
@@ -1744,6 +1844,12 @@ SONGS = {
     "RS_ARRANGE_TAKE_AUTOMATED": lambda v: arrange_take_song(v, MASTER_ARRANGER),
     "RS_MPE_AUTOMATION": lambda v: parts_song(v, [mpe_automation_parts()]),
     "RS_MIDI_MPE": lambda v: parts_song(v, [midi_mpe_parts()]),
+    "RS_MIDI_CC": lambda v: parts_song(v, [midi_cc_parts()]),
+    "RS_MIDI_CC_DRY": lambda v: parts_song(v, [midi_cc_parts(dry=True)]),
+    "RS_KIT_MIDI_ROWS": lambda v: kit_midi_rows_song(v),
+    "RS_KIT_MIDI_ROWS_DRY": lambda v: kit_midi_rows_song(v, dry=True),
+    "RS_CV_ARP": lambda v: parts_song(v, [cv_arp_parts()]),
+    "RS_CV_ARP_DRY": lambda v: parts_song(v, [cv_arp_parts(dry=True)]),
     "RS_CV_EXPRESSION": lambda v: parts_song(v, [cv_expression_parts()]),
     "RS_MIDI_MPE_DRY": lambda v: parts_song(v, [midi_mpe_parts(dry=True)]),
     "RS_CV_EXPRESSION_DRY": lambda v: parts_song(v, [cv_expression_parts(dry=True)]),
