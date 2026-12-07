@@ -17,7 +17,7 @@
 
 #pragma once
 
-// The kind of undoable action. Split out of the heavy model/action/action.h (which pulls model/scale/note_set
+// The kind of undoable action. Split out of the heavy model/action/action.h (which pulls music/note_set
 // for an Action member) into this leaf so modulation/ code — notably AutoParam, which takes an ActionType as a
 // default-argument value, and through it the synth core via ParamSet — can name it without reaching into
 // model/. model/action/action.h re-includes this, so its existing users are unaffected.

@@ -48,6 +48,7 @@
 #include "deluge_storage_sample_peaks.h"
 #include "deluge_storage_sample_reader.h"
 #include "deluge_storage_sample_source.h"
+#include "libdeluge/storage_busy.h"
 #include "model/sample/sample_cache.h"
 #include "model/sample/sample_reader_bridge.h"
 #include "model/song/song.h"
@@ -63,7 +64,6 @@
 #include "storage/storage_manager.h"
 #include "storage/wave_table/float_wave_table.h"
 #include "storage/wave_table/wave_table.h"
-#include "sync/sd_access.h"
 #include "util/boot.h"
 #include "util/string.h"
 #include "util/try.h"
@@ -1711,7 +1711,7 @@ void AudioFileManager::backgroundWaveformScan() {
 	}
 	if (sidecarsEnabled_) {
 		const bool cardReady =
-		    !cardEjected && !cardDisabled && !deluge::sync::sd_busy() && !AudioEngine::audioTicksHeld();
+		    !cardEjected && !cardDisabled && !deluge_storage_fs_busy() && !AudioEngine::audioTicksHeld();
 		peakSidecars_.tick(audioFiles, cardReady);
 	}
 }

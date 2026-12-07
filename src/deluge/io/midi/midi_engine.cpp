@@ -28,6 +28,7 @@
 #include "io/midi/midi_follow.h"
 #include "io/midi/sysex.h"
 #include "libdeluge/midi_io.h"
+#include "libdeluge/storage_busy.h"
 #include "libdeluge/system.h"
 #include "mem_functions.h"
 #include "midi/usb_event.h" // deluge_midi protocol lib: USB-MIDI event-packet decode
@@ -35,7 +36,6 @@
 #include "playback/mode/playback_mode.h"
 #include "processing/engines/audio_engine.h"
 #include "storage/smsysex.h"
-#include "sync/sd_access.h"
 #include "util/notify.h"
 #include "version.h"
 #include <algorithm>
@@ -491,7 +491,7 @@ void MidiEngine::check_incoming_usb() {
 void MidiEngine::checkIncomingUsbMidi() {
 
 	if (!usbCurrentlyInitialized
-	    || deluge::sync::sd_busy()) { // hack to avoid SysEx handlers clashing with other sd-card activity.
+	    || deluge_storage_fs_busy()) { // hack to avoid SysEx handlers clashing with other sd-card activity.
 		// D_PRINTLN("checkIncomingUsbMidi seeing sd_busy()"); -- left commented out on purpose. This is
 		// the "midi routine" task, scheduled at a 0.001s target / 0.0005s backoff (deluge.cpp:544-545),
 		// i.e. close to 1kHz -- and ENABLE_TEXT_OUTPUT is on for Debug/RelWithDebInfo (CMakeLists.txt),
