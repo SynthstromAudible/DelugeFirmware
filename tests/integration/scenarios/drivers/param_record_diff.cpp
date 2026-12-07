@@ -259,10 +259,11 @@ uint32_t renderUndoCallsNow() {
 #endif
 }
 
-// Step @p lane at its clip's position as the render steps it: through the player playing its set, where one does (its
-// lanes all due now), else through its manager.
+// Step @p lane at its clip's position as the render's block steps it: its start (the players follow what changed),
+// then the player playing its set, where one does (its lanes all due now), else its manager.
 void stepLane(ModelStackWithAutoParam* lane, bool reversed) {
 	if (deluge::players::Binding* player = lane->paramCollection->binding()) {
+		deluge::players::playBlock(*currentSong); // the block's start: the player follows what changed, as the render's
 		player->schedule_all_now();
 		player->schedule_now(*lane->paramCollection);
 		(void)player->advance(deluge::players::advanceAt(*lane, 0, reversed, false, true));
