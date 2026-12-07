@@ -91,9 +91,7 @@ A rising ramp that drops once a cycle.
   less top end.
 - `COLOUR` isn't used.
 
-![A saw oscillator at TIMBRE -25, 0 and +25, with SHAPE at 0: at -25 a second, smaller rise a tenth of the way through each cycle; 0 is the plain saw; at +25 a second, smaller drop a tenth of the way through.](./assets/complex_synth/saw-timbre.svg)
-
-![A saw oscillator at SHAPE 0, 25 and 50, with TIMBRE at 0: each ramp bends into an S, steeper in the middle and flatter at the ends.](./assets/complex_synth/saw-shape.svg)
+![A saw oscillator in a grid, TIMBRE -25, 0 and +25 across and SHAPE 0, 25 and 50 down. Across: at -25 a second, smaller rise a tenth of the way through each cycle; at 0 the plain saw; at +25 a second, smaller drop a tenth of the way through. Down: each ramp bends into an S, steeper in the middle and flatter at the ends, and the second jump stays where it is.](./assets/complex_synth/saw.svg)
 
 ### Square
 
@@ -109,9 +107,7 @@ A pulse: high for part of each cycle, low for the rest.
     entirely.
 - `SHAPE` isn't used.
 
-![A square oscillator at TIMBRE -25, 0 and +25, with COLOUR at 0: the pulse is high for 5% of the cycle, for half, and for 95%. The wave stays centred on zero, so the narrow pulses reach close to +2 or -2.](./assets/complex_synth/square-timbre.svg)
-
-![A square oscillator at COLOUR -25, 0 and +25, with TIMBRE at 0: -25 has a deep wobble that cancels the fundamental, 0 is the plain square, +25 rounds the square toward a sine with steps in it.](./assets/complex_synth/square-colour.svg)
+![A square oscillator in a grid, TIMBRE -25, 0 and +25 across and COLOUR -25, 0 and +25 down. The middle row is the plain pulse, high for 5% of the cycle, for half, and for 95%; it stays centred on zero, so the narrow pulses reach close to +2 or -2. The middle column is the square: at COLOUR -25 a deep wobble that cancels the fundamental, at +25 rounded toward a sine with steps in it. In the corners the narrow pulses become a smaller, nearly sinusoidal wave with a short step where the pulse was.](./assets/complex_synth/square.svg)
 
 ### Sine
 
@@ -123,9 +119,7 @@ A sine wave with its own feedback.
   while it flattens around the zero crossings.
 - `TIMBRE` isn't used.
 
-![A sine oscillator at COLOUR 0, 25 and 50, with SHAPE at 0: 0 is the plain sine, and the peaks narrow and the wave flattens around zero as COLOUR rises.](./assets/complex_synth/sine-colour.svg)
-
-![A sine oscillator at SHAPE 0, 25 and 50, with COLOUR at 0: the rise steepens and the fall slows until at 50 it's close to a falling saw.](./assets/complex_synth/sine-shape.svg)
+![A sine oscillator in a grid, COLOUR 0, 25 and 50 across and SHAPE 0, 25 and 50 down. Across: the peaks narrow and the wave flattens around zero. Down: the rise steepens and the fall slows until at SHAPE 50 it's close to a falling saw. At COLOUR 50 and SHAPE 50 it's a falling saw that pauses flat as it crosses zero.](./assets/complex_synth/sine.svg)
 
 ## Modulators
 
@@ -143,9 +137,7 @@ point the oscillator reads its wave from back and forth, which bends the wave an
   Others make it repeat less often (0.50 and 1.50 every two cycles), or never, for inharmonic, bell-like sounds.
 - `SHAPE` (0 to 50) is the modulator's own feedback
 
-![A saw under an FM modulator at COLOUR 0, 25 and 50, with RATIO 1.00 and SHAPE 0: 0 is the plain saw; at 25 the wave folds into a few jagged peaks a cycle; at 50 it folds over many times a cycle.](./assets/complex_synth/fm-level.svg)
-
-![A saw under an FM modulator at RATIO 0.50, 1.00 and 2.00, with COLOUR 20 and SHAPE 0: higher ratios bend the wave more times a cycle, and 0.50 repeats every two cycles.](./assets/complex_synth/fm-ratio.svg)
+![A saw under an FM modulator in a grid, COLOUR 10, 20 and 30 across and RATIO 0.50, 1.00 and 2.00 down, with SHAPE 0. More level bends the wave further, and a higher ratio bends it more times a cycle, so at 30 and 2.00 it folds into dense, jagged peaks. At 10 the saw keeps its drop and only its ramp bends: one way then the other over two cycles at 0.50, into an S at 1.00, and twice a cycle at 2.00. At 0.50 every level repeats every two cycles.](./assets/complex_synth/fm.svg)
 
 ![A saw under an FM modulator at SHAPE 0, 25 and 50, with RATIO 1.00 and COLOUR 20: as SHAPE rises the bending turns lopsided, like a saw.](./assets/complex_synth/fm-shape.svg)
 
@@ -177,9 +169,7 @@ which gives metallic, clangorous tones.
 - `SHAPE` (0 to 50) is the modulator's own feedback, as for `FM`: the sine grows harmonics, and each one adds tones of
   its own.
 
-![A saw under a RINGMOD modulator at COLOUR 0, 25 and 50, with RATIO 1.00 and SHAPE 0: 0 is the plain saw; at 25 the modulator bends the saw; at 50 only the ring modulated wave is left, rounder.](./assets/complex_synth/ring-level.svg)
-
-![A saw under a RINGMOD modulator at RATIO 0.50, 1.00 and 2.00, with COLOUR 25 (a quarter depth) and SHAPE 0: the saw with a ripple from a sine that runs half, one and two cycles in each of the saw's, so 0.50 repeats every two cycles.](./assets/complex_synth/ring-ratio.svg)
+![A saw under a RINGMOD modulator in a grid, COLOUR 0, 25 and 50 across and RATIO 0.50, 1.00 and 2.00 down, with SHAPE 0. At 0 it's the plain saw whatever the ratio. At 25 (a quarter depth) the saw carries a ripple from a sine that runs half, one and two cycles in each of the saw's. At 50 only the ring modulated wave is left, rounder, with a kink where the saw drops and more bumps a cycle as the ratio rises. At 0.50 it repeats every two cycles.](./assets/complex_synth/ring.svg)
 
 ![A saw under a RINGMOD modulator at SHAPE 0, 25 and 50, with RATIO 1.00 and COLOUR 25 (a quarter depth): the ripple on the saw changes shape a little as the modulator's sine turns toward a saw.](./assets/complex_synth/ring-shape.svg)
 
