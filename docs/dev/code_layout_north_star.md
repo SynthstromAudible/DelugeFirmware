@@ -225,6 +225,86 @@ The existing programs (the UI read interface, the model line, the synth's tracks
 `src/deluge` is deleted when it is empty; `app/` is the composition root from its first file, never a rename of the
 legacy tree.
 
+## When a piece leaves
+
+Step 4 says extraction lands in place; this says when.
+
+**A unit of `src/deluge` leaves once its includes fit its destination.** It fits when it includes only libraries at
+or below its destination's layer and legacy units that leave before it. From then on, cleaning it in place costs what
+the rewrite costs, and only the rewrite shrinks the legacy tree.
+
+**Until then, work on it in place cuts dependencies and nothing else.** Names, sentinels, out-params, C arrays and
+globals are fixed by the rewrite on the way out (principle 3); fixing them in place does that work twice. Cutting an
+upward edge (a typed owner in place of a stack, a notice in place of a display call) is never wasted: it is what makes
+the unit fit.
+
+**New types are born at their final paths**, even while legacy code is their only caller; `src/deluge` may include
+them.
+
+Every plan that touches `src/deluge` says which kind it is:
+
+- an **untangling** plan, naming the upward edges it cuts; or
+- an **extraction** plan, rewriting a unit that already fits into its destination, with its own spec, its goldens or
+  parity, and the file ratchet going down.
+
+### Where the tree stands (audit of 2026-12-07)
+
+A *unit* is a second-level directory of `src/deluge` (`model/clip`; `util/` for `util`'s own files), given its
+destination's layer from the legacy table above. Every quoted include is resolved the way the build resolves it. An
+include that reaches a legacy unit or a library of a higher layer than the includer's destination is an *upward edge*.
+`bench/` and `harness/` are test code and left out.
+
+**The tree is one cycle.** 58 of the 70 units (1,081 of 1,109 files) form one strongly connected component: each
+reaches every other through includes. None of them can leave on its own. The cycle breaks only as its upward edges
+are cut: 902 include lines.
+
+**Nine units fit by their includes.** None is in its final form yet. Fitting means nothing blocks the rewrite, not
+that the unit can move as it is:
+
+| unit | files | depends on | what leaving takes |
+|---|---|---|---|
+| `model/scale` | 6 | `music/` only | **done** (`refactor/legacy-facades`): forwarding shims, deleted; their includers name `music/` |
+| `gui/fonts` | 1 | `ui/gfx/` only | **done**: a facade, deleted |
+| `sync/` (`sd_access`) | 2 | `libdeluge` only | **done**: one forwarding call, inlined; its callers ask `deluge_storage_fs_busy()` |
+| `processing/metronome` | 2 | `dsp/` only | a small rewrite into `host/`, deferred until a host library exists for a bigger reason: a namespace, one naming style, a typed `Q<27>` volume, no bare default |
+| `version/` | 4 | nothing | not a move. Its readers sit below `app/` (storage, MIDI, the C fault dump) and the emulator rewrites its globals; the release version becomes one constexpr value in `serialization/`, the build identity a `libdeluge` call the image's linker supplies. Its own spec |
+| `runtime/` (`app_loop`) | 2 | `libdeluge` only | a rewrite: no global loop or global clock, no `kNoJob`/`kNever` sentinels, house naming. The scheduler type sits below `app/`, which owns the instance |
+| `io/` root (`file`, `stream`, `c_path`, `stall_bound`) | 6 | `runtime/` only | a rewrite into `storage/files/`, after `runtime/`: the request/collect calls return values instead of filling out-params, and no C-ABI status crosses the C++ API |
+| `model/snapshot` | 2 | `project/` only | probably not leaving at all. It is the legacy engine's write path into the model, its context is a ModelStack's reads, and it goes with ModelStack stage 2 |
+| `modulation/action` | 1 | nothing | not leaving. The legacy undo's action kinds go with the legacy undo; `commands/` gets what the new undo designs |
+
+`deluge.h` and `extern.h` include nothing but are not free: they declare definitions that live in the cycle
+(`zeroMPEValues`, `readButtonsAndPads`, `picFirmwareVersion`, `factoryReset`, the console log). Each symbol leaves with
+its owner.
+
+**The cycle's upward edges**, grouped by the includer's destination:
+
+| includer | upward lines | they reach | the work that cuts them |
+|---|---|---|---|
+| vocabulary: `util/`, `memory/`, `io/debug` | 21, in eight files | the display, l10n, colour, the audio engine, the card's cluster | consumer-owned interfaces (a debug sink, a string sink); `util/functions.cpp`'s policy moves up to its callers |
+| param vocabulary: `modulation/params` | 77, plus includes of `project/`, `synth/`, `instruments/` and `host/chains/` | clips, songs, the players, the bridge | splitting it into `plugin/types/` (the vocabulary) and `host/` (the runtime) |
+| audio: `processing/sound`, `processing/engines`, `model/fx`, `model/voice`, `modulation/patch` and their neighbours | 226 | the bridge, the players, samples, songs, the views | synth Track A, up to the L3 adapter (step 6) |
+| model: `model/edits`, `model/project_bridge`, `model/action`, `model/consequence`, `model/note`, `model/topology` | 379 | clips, songs, instruments, playback | P5 and ModelStack stage 2 |
+| runtime to UI: `model/clip`, `playback/`, `storage/`, `io/midi` and others | 184 | `gui/views`, the display, l10n, LEDs | the notify queue (`base/notify`): a display call becomes a notice the UI reads |
+| UI to app: `gui/`, `hid/` | 15 | `extern.h`, `deluge.h` | dissolving those two headers |
+
+**The order the cycle breaks in:**
+
+1. The units that fit leave now: the two facades are deleted, and the rest are rewritten into their destinations.
+   `model/snapshot` and `modulation/action` stay until the ModelStack and the legacy undo they serve are gone.
+2. The vocabulary's 21 lines are cut; `util/`, `memory/` and `io/debug` then fit `base/` and are rewritten into it.
+   Much of `util/` is replaced by the standard library rather than rewritten.
+3. The runtime-to-UI and UI-to-app edges are cut (199 lines). `gui/` and `hid/` are then the top of the legacy
+   tree, and the model and runtime no longer include them. That lets the root-view program extract the UI without
+   pulling the model with it.
+4. Inside the model-and-audio lump, Track A and P5 cut the audio units free of the bridge, the players and the
+   model. The classic instrument (`processing/sound` and its neighbours) leaves into `instruments/classic/` once its
+   edges to the bridge, the players and `model/sample` are gone; the model units leave into `project/`, `commands/`
+   and `host/sequencer/` as ModelStack stage 2 finishes.
+
+The audit counts includes, not symbols. A unit that fits by its includes can still reach a global through an
+`extern` declaration, which the extraction plan's spec checks.
+
 ## Open
 
 - The instruments' names, `classic` and `modern`, are working names.
