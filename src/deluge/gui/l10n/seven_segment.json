@@ -67,8 +67,15 @@
         "STRING_FOR_FILL_LAUNCH": "FILL",
         "STRING_FOR_ONCE_LAUNCH": "ONCE",
 
+<<<<<<< HEAD
         "STRING_FOR_LOAD_ALL": "ALL",
         "STRING_FOR_SLICE": "SLICE",
+=======
+      "STRING_FOR_LOAD_ALL": "ALL",
+      "STRING_FOR_SLICE": "SLICE",
+      "STRING_FOR_SLICE_LOOP_ONLY": "LOOP",
+      "STRING_FOR_SLICE_WHOLE_FILE": "FILE",
+>>>>>>> 10150db77 (Add option to slice the loop region only. Allows loops captured with loop margins or threshold recording to be sliced (#5401))
 
         "STRING_FOR_MULTISAMPLES": "MULTI",
         "STRING_FOR_BASIC": "BASIC",
