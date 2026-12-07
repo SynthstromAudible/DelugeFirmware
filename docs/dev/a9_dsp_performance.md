@@ -1981,7 +1981,39 @@ Every output is bit for bit what it was; the kernels' digests did not move.
 - **A one-step reciprocal** (VRECPE and one VRECPS, about 17 bits, 7.7e-6 relative) then saves 2.4 cycles for one
   voice and 3.5 a voice in Poly4, at an error of −110 dB against the two-step gate and 1.6e-6 against MI's. Not
   taken: it changes the digest for too little.
-- **Poly4's gate is now the larger lever:** 68 cycles a channel-sample, 44 of them idle.
+- **Poly4's gate stays at 68 cycles a channel-sample, 44 of them idle**, and is near what its arithmetic costs (next).
+
+### NEON float op costs, and the Poly4 gate
+
+**Measured** on 2026-12-07 with throwaway inline-asm cases (eight Q-register instructions a sample, in one register
+chain or across eight independent registers), cycles per instruction; two runs agree exactly.
+
+| Q-register op | latency (dependent) | throughput (independent) |
+|---|---:|---:|
+| `vmul.f32` | 4 | 2 |
+| `vadd.f32` | 4 | 2 |
+| `vrecpe.f32` | 4 | 2 |
+| `vrecps.f32` | 9 | 2 |
+| `vcgt.f32` | 4 | 2 |
+| `vbsl` | 2 | 2 |
+
+So `reciprocal` (VRECPE and two VRECPS steps, with their multiplies) has 30 cycles of latency, and every Q float op
+holds the NEON issue for 2 cycles.
+
+- **The Poly4 gate step is mostly issue, not waiting.** A two-pass Poly gate (each 16-frame chunk's taps taken for two
+  frames at a time, then the two integrators frame by frame) was bit for bit `Poly<LowPassGate, 4>` and cost 66.8
+  against 68.4. The PTM trace splits it: the taps loop 806 cycles per four frames (50.4 a channel-sample), the
+  filter loop 248 (15.5). The taps loop's issue alone, from the table and the load and store costs above, is about
+  615 of its 806 cycles: some 170 Q float ops at 2, 16 Q stores of the taps at 6.5, 19 reloads of constants that do
+  not fit in the 16 Q registers, and the transposes. Overlapping chains can only take the remaining ~190, which bounds
+  this design near 53 a channel-sample: not taken, for a Poly hook and asm barriers.
+- **The compiler takes interleaved chains apart.** Two frames' taps written stage by stage (as `step_chains` writes
+  the DX7's three) still came out one chain after the other, with spills. Only an empty `asm volatile` taking both
+  chains' values (`"+w"`) at every stage, the reciprocal's steps included, held them interleaved. In `mono_block`'s
+  pass that bought 4% (108.3 to 103.9 for one lane), also not taken.
+- **A pass timed alone can be dead code.** The taps pass timed without the filter read 34, not 50: nothing read its
+  taps, so the compiler deleted their stores and the arithmetic only the filter uses. Check the loop's instruction
+  mix before trusting a part-timing.
 
 ## Layered-drum slice
 
