@@ -141,4 +141,4 @@ Unlearns a MIDI Follow channel or device from the current MIDI Follow submenu.
 hold(SHIFT) + press(SELECT), turn(SELECT), press(SELECT), hold(LEARN) + press(EXTERNAL)
 ```
 
-Open SETTINGS > MIDI > COMMANDS, scroll to a command, then hold Learn and send the MIDI note / CC (for example from a footswitch). Turning Select or pressing Shift + Learn on the command clears it.
+Open SETTINGS > MIDI > LEARN > COMMANDS, scroll to a command, then hold Learn and send the MIDI note / CC (for example from a footswitch). Turning Select or pressing Shift + Learn on the command clears it.

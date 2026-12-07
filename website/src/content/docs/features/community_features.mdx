@@ -163,12 +163,11 @@ Here is a list of general improvements that have been made, ordered from newest 
   **4. `RELATIVE`<Badge text="c1.1" variant="tip" />:** The Deluge will increase/decrease its internal encoder position/Parameter value using the relative value changes (offset) sent by the controller. The controller must be actually sending relative value changes (127 for down and 1 for up) in order for this to work.
 
 - (#837) <Badge text="c1.1" variant="tip" /> `MIDI control over transpose / scale.`
-  - Accessed via external MIDI via a new learnable global MIDI command in `SETTINGS > MIDI > CMD > TRANSPOSE`. It
-    learns the entire channel, not just a single note.
+  - Set the external MIDI input in `Settings > MIDI > Learn > Transpose > Channel`. Turn SELECT to choose a channel or MPE zone, or hold LEARN and send a note or CC from the controller.
   - Accessed internally from a MIDI clip. Turn the channel to the end of the list past the MPE zones to 'Transpose'.
     Notes in this clip now alter the transposition of the song.
   - Clips not in scale mode are unaffected (similar to the existing transpose behaviour from the encoders).
-  - Configureable in `SETTINGS > MIDI > TRANSPOSE` between chromatic and in-scale transposition.
+  - Choose In-Key or Chromatic in `Settings > MIDI > Learn > Transpose > Mode`.
     - When set to `in-scale mode`:
       - an incoming MIDI note that is already in-scale will set the root note, and rotate the existing notes into
         place. Eg, starting in C major, an incoming D will set the root note to D, but keep the scale notes,
@@ -199,11 +198,11 @@ Here is a list of general improvements that have been made, ordered from newest 
   - Comes with a MIDI feedback mode to send updated parameter values on the MIDI follow channel for learned MIDI cc's.
     Feedback is sent whenever you change context on the deluge and whenever parameter values for the active context
     are changed.
-  - Settings related to MIDI Follow Mode can be found in `SETTINGS > MIDI > MIDI-FOLLOW`.
+  - Settings related to MIDI Follow Mode can be found in `SETTINGS > MIDI > LEARN > FOLLOW`.
   - (#976) For users of Loopy Pro, you will find a MIDI Follow template in this
     folder: [MIDI Follow Mode Loopy Pro Template]
     - It is setup to send and receive on channel 15 when the Deluge is connected via USB (and detected as “Deluge Port
-      1”), so you must go to your Deluge, and do Shift + Select to enter the main menu, go to MIDI -> MIDI-FOLLOW -> CHANNEL A,
+      1”), so you must go to your Deluge, and do Shift + Select to enter the main menu, go to `MIDI > LEARN > FOLLOW > CHANNEL > CHANNEL A`,
       and set it to 15. In case your port is detected with a different name in Loopy (it could happen if the language of your
       iOS device is not English), like for example "Deluge **Puerto** 1" (in Spanish), you can always transfer the existing
       midi bindings from one port to the other by going to Loopy's Menu -> Control Settings -> Current Project -> Default ->
@@ -217,7 +216,7 @@ Here is a list of general improvements that have been made, ordered from newest 
       Pages "A" and "B" are just the "user facing" controls, tied to the stepped dials from the other two pages.
     - **How to setup Feedback:** In Loopy, go to Menu -> Control Settings -> MIDI Devices section -> Deluge Port 1 -> make sure
       that Feedback switch is enabled.
-      In your Deluge, do Shift + Select to enter the main menu, go to MIDI -> MIDI-FOLLOW -> FEEDBACK. Here you can select the
+      In your Deluge, do Shift + Select to enter the main menu, go to `MIDI > LEARN > FOLLOW > FEEDBACK`. Here you can select the
       Channel to send feedback to, the Rate at which feedback is sent for Automation, and you must set Filter Responses to DISABLED.
   - (#1053) For users of Touch OSC, you will find a MIDI Follow template in this
     folder: [MIDI Follow Mode Touch OSC Template]
@@ -838,7 +837,7 @@ Additional synchronization modes accessible through `SYNC` shortcuts for `ARP`, 
   probability range. Notes set to `FILL` are only played when fill mode is active. These notes will be highlighted in
   bright blue color when the Fill button is held. There are two ways to activate `FILL` mode - set it as a Global MIDI
   Command and/or set it to override the front panel `SYNC-SCALING` button. For Global MIDI Commands go
-  to `SETTINGS > MIDI > CMD > FILL`. To override to `SYNC-SCALING`, set `SETTINGS > COMMUNITY FEATURES > SYNC`
+  to `SETTINGS > MIDI > LEARN > COMMANDS > FILL`. To override to `SYNC-SCALING`, set `SETTINGS > COMMUNITY FEATURES > SYNC`
   to `FILL`. The orignal :key[SyncScaling] function is moved to :key[Shift + SyncScaling].
 - (#994) <Badge text="c1.1" variant="tip" /> Additionaly, there is also the Not Fill Mode, which is right before the `FILL` setting in the probability
   selector. On the OLED Deluge, this is shown as `NOT FILL`, and on 7-SEG Deluge, this will be shown as `FILL.` (with a
