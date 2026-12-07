@@ -1415,6 +1415,7 @@ NoteRow* InstrumentClip::attachNoteRow(NoteRow&& row, std::optional<deluge::proj
 	if (!noteRows.insertAt(at)) {
 		return nullptr;
 	}
+	ParamCollection::noteSetChanged(); // the rows after it moved: their players re-point at the next block start
 	noteRows[at] = std::move(row);
 	bindNoteRowStructure(noteRows[at]);
 	if (id && noteRows[at].docNoteRow_ != nullptr) {

@@ -788,6 +788,8 @@ bool Kit::renderContent(ModelStackWithTimelineCounter* modelStack, std::span<Ste
 	if (playbackHandler.isEitherClockActive() && !playbackHandler.ticksLeftInCountIn && isClipActive) {
 
 		NoteRowVector* noteRows = &((InstrumentClip*)activeClip)->noteRows;
+		// The sound-drum rows' expression: the kit's expression player ticks it
+		expression_player().tick_samples(static_cast<int32_t>(buffer.size()));
 
 		for (int32_t i = 0; i < std::ssize(*noteRows); i++) {
 			NoteRow* thisNoteRow = &(*noteRows)[i];
@@ -795,7 +797,8 @@ bool Kit::renderContent(ModelStackWithTimelineCounter* modelStack, std::span<Ste
 			// Just don't bother ticking other ones for now - their MPE doesn't need to interpolate.
 			if (thisNoteRow->drum && thisNoteRow->drum->type == DrumType::SOUND) {
 				static_cast<SoundDrum*>(thisNoteRow->drum)->player().tick_samples(static_cast<int32_t>(buffer.size()));
-				// The row's other sets are the drum's player's to tick: its manager ticks what is left (its expression)
+				// The row's other sets are the drum's player's and the kit's expression player's: its manager ticks
+				// what no player plays
 				if (deluge::players::paramsToTick(thisNoteRow->paramManager)) {
 					ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
 					    modelStack->addNoteRow(i, thisNoteRow)

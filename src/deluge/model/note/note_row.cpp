@@ -48,6 +48,7 @@
 #include "playback/playhead_checks.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/player_block.h"
+#include "processing/players/playing_value.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/doc_note.h"
@@ -3853,7 +3854,7 @@ void NoteRow::getMPEValues(ModelStackWithNoteRow* modelStack, int16_t* mpeValues
 	}
 
 	for (int32_t m = 0; m < kNumExpressionDimensions; m++) {
-		mpeValues[m] = mpeParams->params[m].getCurrentValue() >> 16;
+		mpeValues[m] = deluge::players::shownValue(*mpeParams, m) >> 16; // what plays: the row's player where one does
 	}
 }
 

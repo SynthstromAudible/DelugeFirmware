@@ -66,7 +66,10 @@
 ///     in (deluge::effects::delay_off_silenced_blocks); the check requires none.
 ///   - `RS-DELAY-ARENA shortfalls=<n> regions=<r> jobs=<j>`: tapes the render could not take from the delay arena
 ///     (the check requires none), the regions it holds at the end, and how often its job maintained it.
-///   - `RS-PLAYER-MANAGERS steps=<n> ticks=<m>`: the lanes a manager stepped and ticked in a set a player plays (host
+///   - `RS-PLAYER-BINDINGS stale=<n>`: blocks in which a player played other sets than its instance renders from with
+///     no event announced, the walk playBlock no longer makes (host); a failure on any.
+///   - `RS-PLAYER-MANAGERS steps=<n> ticks=<m> expression=<e>`: the lanes a manager stepped and ticked in a set a
+///   player plays (host
 ///     builds; the check requires none: a sound family's sets are its players' alone).
 ///   - `RS-STUTTER block=<b> begin|end owner=<o>` and `RS-STUTTER block=<b> rate=<v> owner=<o>`: a stutter begun or
 ///     ended, or its rate turned (RENDER_STUTTER, RENDER_STUTTER_RATE). After the run,
@@ -103,6 +106,9 @@
 ///   - `RS-MODEL fill_delay_ms=<n> fill_read_us=<n> burst=<start>:<blocks>:<ms>`: the storage model it ran under.
 ///   - `RS-ALLOC render_allocations=<n>`: audio-tier allocations made while the output was captured, counted as
 ///     render_preset counts its own; a gate may hold it to a ceiling (`RENDER_ALLOC_MAX`, read by the check).
+///   - `RS-MIDI-OUT messages=<n> hash=<16 hex>`, `RS-CV writes=<n> hash=<16 hex>`: every MIDI message and CV voltage
+///     sent while the output was captured, counted and digested in order (util/output_trace.h); a gate may record them
+///     (`RENDER_RECORD_OUTPUTS`, read by the check).
 ///   - `RS-RESULT failures=<n>`.
 
 #include "scenarios/drum_rebuild.h"
@@ -160,6 +166,7 @@
 #include "processing/players/player_block.h"
 #include "processing/players/playing_value.h"
 #include "scenarios/slot_coherence.h"
+#include "util/output_trace.h"
 #include "util/structural_edit_probe.h"
 
 #include <algorithm>
@@ -1426,6 +1433,8 @@ void stepPlay() {
 		inputRoutine();
 	}
 	g_allocationBase = deluge::memory::audioTierAllocations();
+	deluge::output_trace::midi.reset(); // what the render sends while the output is captured (RS-MIDI-OUT, RS-CV)
+	deluge::output_trace::cv.reset();
 	deluge_host_capture_start();
 	if (g_arrangeRecord) {
 		if (g_undoTake || g_undoMidTakeAt) {
@@ -1797,10 +1806,15 @@ void report() {
 	       deluge::players::playerLateBinds);
 	printf("RS-PLAYER-TAKELOOP loops=%u kept=%u\n", deluge::players::playerTakeLoops,
 	       deluge::players::playerTakeLoopChanges);
-	printf("RS-PLAYER-MANAGERS steps=%u ticks=%u\n", deluge::players::soundFamilyManagerSteps,
-	       deluge::players::soundFamilyManagerTicks);
-	if (deluge::players::soundFamilyManagerSteps != 0 || deluge::players::soundFamilyManagerTicks != 0) {
+	printf("RS-PLAYER-MANAGERS steps=%u ticks=%u expression=%u\n", deluge::players::soundFamilyManagerSteps,
+	       deluge::players::soundFamilyManagerTicks, deluge::players::expressionManagerSteps);
+	if (deluge::players::soundFamilyManagerSteps != 0 || deluge::players::soundFamilyManagerTicks != 0
+	    || deluge::players::expressionManagerSteps != 0) {
 		g_report.fail("PLAYER-MANAGERS a manager stepped or ticked a set a player plays");
+	}
+	printf("RS-PLAYER-BINDINGS stale=%u\n", deluge::players::playerStaleBindings);
+	if (deluge::players::playerStaleBindings != 0) {
+		g_report.fail("PLAYER-BINDINGS an edit changed what a player should play without announcing it");
 	}
 	if (deluge::players::playerManagerReads != 0) {
 		g_report.fail("PLAYER-READS the render read a sound-family instance's manager, no player playing it");
@@ -1842,6 +1856,10 @@ void report() {
 #endif
 	}
 	printf("RS-ALLOC render_allocations=%u\n", g_allocations);
+	printf("RS-MIDI-OUT messages=%u hash=%016llx\n", deluge::output_trace::midi.count,
+	       static_cast<unsigned long long>(deluge::output_trace::midi.hash));
+	printf("RS-CV writes=%u hash=%016llx\n", deluge::output_trace::cv.count,
+	       static_cast<unsigned long long>(deluge::output_trace::cv.hash));
 	g_report.printResult();
 	g_stage = Stage::Done;
 }

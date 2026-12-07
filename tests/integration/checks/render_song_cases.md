@@ -389,6 +389,24 @@ next events; the record was made on the managers' stepping, so a player that cam
 the player's sets (RS-PLAYER-MANAGERS), changes the render. Its dry twin RS_MPE_AUTOMATION_DRY holds the cutoff where
 it starts, with no expression.
 
+## render-midi-mpe
+
+a MIDI instrument's per-row MPE and mono expression, stepped and interpolated across a launch between its clips, sends
+the MIDI recorded: a generated song (tests/golden/render/songs/make_render_song.py --song RS_MIDI_MPE) whose MIDI
+instrument on the lower MPE zone plays a clip holding two notes whose rows bend and slide under a clip-wide channel
+pressure, then a second clip of it (RENDER_LAUNCH) with its own row and pressure ramps. A MIDI instrument renders no
+audio, so the gate records its outputs (RENDER_RECORD_OUTPUTS): RS-MIDI-OUT, every message sent in order, against the
+record made on next, where the managers stepped the expression; a message sent twice, late or reordered changes it. Its
+dry twin RS_MIDI_MPE_DRY has no expression and must send differently.
+
+## render-cv-expression
+
+a CV instrument's mono pitch bend and row Y set the voltages recorded: a generated song
+(tests/golden/render/songs/make_render_song.py --song RS_CV_EXPRESSION) whose CV instrument's clip ramps its pitch bend
+(mono expression) and steps its row's Y (CV 2 follows Y). The gate records its outputs (RENDER_RECORD_OUTPUTS): RS-CV,
+every voltage written in order, against the record made on next. Its dry twin RS_CV_EXPRESSION_DRY has no expression
+and must write differently.
+
 ## player-launch-seek
 
 a synth clip launched mid-way up its cutoff's ramp plays the ramp from there, as the switch routine seeks it: a generated

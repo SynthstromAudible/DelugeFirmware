@@ -43,6 +43,11 @@ public:
 	/// @return The ticks to its next event, or nothing when no lane it plays is automated (a manager with no automation
 	///         is not stepped, and gives the clip no next event).
 	virtual std::optional<int32_t> advance(const struct Advance& advance) = 0;
+	/// @brief [render] Step the set this binding plays from @p collection: one that keeps a schedule per set (the
+	///        expression player's rows, each at its own position) steps that set alone; the rest step all they play.
+	virtual std::optional<int32_t> advance_set(const ParamCollection& /*collection*/, const struct Advance& advance) {
+		return this->advance(advance);
+	}
 	/// @brief [render] Whether any lane it plays is automated (advance() would step something): a clip or row with
 	///        none, and no automated expression, is not stepped, as a manager with no automation was not.
 	[[nodiscard]] virtual bool has_automation() = 0;

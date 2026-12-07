@@ -42,6 +42,7 @@
 #include "plugin/types/param.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/player_block.h"
+#include "processing/players/player_commands.h"
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound.h"
 #include "project/edit_guard.h"
@@ -735,6 +736,13 @@ void ExpressionParamSet::notifyParamModifiedInSomeWay(const deluge::bridge::Lane
 	if (!clip->isActiveOnOutput()) {
 		return;
 	}
+	// A set a player plays reacts from its player (ExpressionPlayer), once per change it plays
+	if (binding() != nullptr) {
+		return;
+	}
+#if ALPHA_OR_BETA_VERSION
+	deluge::players::expressionManagerReactions++;
+#endif
 
 	NoteRow* noteRow = lane.note_row;
 	int32_t current_value = lane.auto_param->getCurrentValue();
@@ -830,6 +838,8 @@ void ExpressionParamSet::cancelAllOverriding() {
 	for (int32_t p = 0; p < kNumExpressionDimensions; p++) {
 		AutoParam* param = &params[p];
 		param->cancelOverriding();
+		// A note's release: where a player plays the row, it lets go there (the lane is retaken at the next step)
+		deluge::players::postPlayed(*this, p, deluge::players::PlayerCommand::Kind::CANCEL_OVERRIDES, 0);
 	}
 }
 

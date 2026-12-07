@@ -22,8 +22,10 @@
 #include "definitions_cxx.hpp"
 #include "modulation/params/param.h"
 #include "processing/players/binding.h"
+#include "processing/players/lane_engine.h"
 #include "processing/players/param_reads.h"
 #include "processing/players/played_set.h"
+#include <array>
 #include <cstdint>
 
 class ParamManager;
@@ -35,13 +37,6 @@ class CompiledRouting;
 }
 
 namespace deluge::players {
-
-/// @brief A player's countdown to its next event, and the ticks since it last looked at its sets, as its manager kept.
-struct Schedule {
-	int32_t ticks_til_next{};
-	int32_t ticks_skipped{};
-	Position at; ///< where it last played (its bind or its last advance)
-};
 
 /// @brief The sets a sound plays: its unpatched, patched, cable and arp sets, and (until a2c) their manager.
 struct SoundSources {
@@ -120,7 +115,7 @@ public:
 	std::optional<int32_t> advance(const Advance& advance) override;
 	[[nodiscard]] bool has_automation() override;
 	void schedule_now(const ParamCollection& collection) override;
-	void schedule_all_now() override { schedule_.ticks_til_next = 0; }
+	void schedule_all_now() override { engine_.schedule_now(); }
 	void pingponged(const ParamCollection& collection) override;
 	void sought(const ParamCollection& collection, int32_t key, const lane_play::Context& where) override;
 	void grabbed(const ParamCollection& collection, int32_t key, int32_t pos, int32_t length) override;
@@ -148,7 +143,9 @@ private:
 	PlayedSet<arp::kParamCount> arp_;
 	const modulation::CompiledRouting* routing_{};
 	Sound* owner_{};
-	Schedule schedule_;
+	LaneEngine engine_;
+	/// The sets the engine steps, in the order a manager stepped its collections.
+	[[nodiscard]] std::array<PlayedSetCore*, 4> sets() { return {&unpatched_, &patched_, &cables_, &arp_}; }
 };
 
 /// @brief What a track plays — a kit's own FX and arp, an audio track's chain — held for the render.
@@ -192,7 +189,7 @@ public:
 	std::optional<int32_t> advance(const Advance& advance) override;
 	[[nodiscard]] bool has_automation() override;
 	void schedule_now(const ParamCollection& collection) override;
-	void schedule_all_now() override { schedule_.ticks_til_next = 0; }
+	void schedule_all_now() override { engine_.schedule_now(); }
 	void pingponged(const ParamCollection& collection) override;
 	void sought(const ParamCollection& collection, int32_t key, const lane_play::Context& where) override;
 	void grabbed(const ParamCollection& collection, int32_t key, int32_t pos, int32_t length) override;
@@ -225,7 +222,9 @@ private:
 	Bound<TrackSources> sources_;
 	PlayedSet<modulation::params::kMaxNumUnpatchedParams> unpatched_;
 	PlayedSet<arp::kParamCount> arp_;
-	Schedule schedule_;
+	LaneEngine engine_;
+	/// The sets the engine steps, in the order a manager stepped its collections.
+	[[nodiscard]] std::array<PlayedSetCore*, 2> sets() { return {&unpatched_, &arp_}; }
 };
 
 } // namespace deluge::players

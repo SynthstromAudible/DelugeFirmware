@@ -35,6 +35,7 @@
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/player_block.h"
+#include "processing/players/playing_value.h"
 #include "project/doc_clip.h"
 #include "storage/audio/audio_file_manager.h"
 #include "storage/storage_manager.h"
@@ -129,30 +130,21 @@ void SoundInstrument::renderOutput(ModelStack* modelStack, std::span<StereoSampl
 
 	if (playbackHandler.isEitherClockActive() && !playbackHandler.ticksLeftInCountIn && isClipActive) {
 		player().tick_samples(static_cast<int32_t>(output.size()));
-		// The clip's other sets are the player's to tick: its manager ticks what is left (its expression)
+		// The clip's and its rows' expression: the instrument's expression player ticks it
+		expression_player().tick_samples(static_cast<int32_t>(output.size()));
+		// Whatever no player plays, its manager ticks
 		ParamManagerForTimeline& clipParams = *modelStackWithThreeMainThings->paramManager->toForTimeline();
 		if (deluge::players::paramsToTick(clipParams)) {
 			deluge::players::tickParams(clipParams, *modelStackWithThreeMainThings,
 			                            static_cast<int32_t>(output.size()));
 		}
-
-		// Do the ParamManagers of each NoteRow, too
-		for (int32_t i = 0; i < std::ssize(((InstrumentClip*)activeClip)->noteRows); i++) {
-			NoteRow* thisNoteRow = &((InstrumentClip*)activeClip)->noteRows[i];
-			// No time to call the proper function and do error checking, sorry.
-			ParamCollectionSummary* expressionParamsSummary = &thisNoteRow->paramManager.summaries[0];
-			bool result = false;
-			if constexpr (kNumExpressionDimensions > 32) {
-				result = expressionParamsSummary->whichParamsAreInterpolating[0]
-				         || expressionParamsSummary->whichParamsAreInterpolating[1];
-			}
-			else {
-				result = expressionParamsSummary->whichParamsAreInterpolating[0];
-			}
-			if (result) {
-				modelStackWithThreeMainThings->setNoteRow(thisNoteRow, thisNoteRow->y());
-				modelStackWithThreeMainThings->paramManager = &thisNoteRow->paramManager;
-				thisNoteRow->paramManager.tickSamples(output.size(), modelStackWithThreeMainThings);
+		// A row its instrument's player has no room for yet is its manager's to tick
+		for (NoteRow& row : static_cast<InstrumentClip*>(activeClip)->noteRows) {
+			if (deluge::players::paramsToTick(row.paramManager)) {
+				modelStackWithThreeMainThings->setNoteRow(&row, row.y());
+				modelStackWithThreeMainThings->paramManager = &row.paramManager;
+				deluge::players::tickParams(row.paramManager, *modelStackWithThreeMainThings,
+				                            static_cast<int32_t>(output.size()));
 			}
 		}
 	}
@@ -215,7 +207,7 @@ bool SoundInstrument::setActiveClip(ModelStackWithTimelineCounter* modelStack, P
 			ExpressionParamSet* expressionParams = paramManager->getExpressionParamSet();
 			if (expressionParams) {
 				for (int32_t i = 0; i < kNumExpressionDimensions; i++) {
-					monophonicExpressionValues[i] = expressionParams->params[i].getCurrentValue();
+					monophonicExpressionValues[i] = deluge::players::shownValue(*expressionParams, i); // what plays
 				}
 			}
 			else {
