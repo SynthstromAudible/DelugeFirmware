@@ -2329,9 +2329,9 @@ arrays in on-chip SRAM and in SDRAM. Cycles a sample of all N:
 
 | Voices | SRAM | SDRAM | SDRAM, before the kernel's prefetch |
 |---|---:|---:|---:|
-| 1 | 33.0 | 33.0 | 32.6 (SRAM 32.5) |
-| 4 | 133.5 | 134.1 | 138.8 (SRAM 132.9) |
-| 16 | 539.1 | 568.7 (+5.5 %) | 603.0 (+11.8 %) |
+| 1 | 33.3 | 33.3 | 32.6 (SRAM 32.5) |
+| 4 | 134.3 | 135.2 | 138.8 (SRAM 132.9) |
+| 16 | 542.5 | 571.8 (+5.4 %) | 603.0 (+11.8 %) |
 
 - At 16 voices the lines (131 KB) outgrow the L1, and every voice refills about 36 lines a block: about 4.5 a sample.
   From SDRAM each costs about four times as long. Writes cause about 45 % of the refills: write-allocate fetches each
@@ -2351,9 +2351,9 @@ voice-sample:
 
 | Parts | Held | Gliding (vibrato every block) |
 |---|---:|---:|
-| 1 | 81.8 | 97.2 |
-| 2 | 66.4 | 81.2 |
-| 4 | 62.3 | 77.1 |
+| 1 | 75.1 | 92.5 |
+| 2 | 61.3 | 77.5 |
+| 4 | 57.0 | 73.2 |
 
 - The engine books the gliding figures (`kResonatorCosts`, less `kToneChainCosts`).
 - One voice pays for a lone voice's transposeless render and a Mono bank's overheads. Four share the bank's
