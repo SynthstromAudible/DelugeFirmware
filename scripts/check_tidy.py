@@ -3,18 +3,19 @@
 #
 # This file is part of The Synthstrom Audible Deluge Firmware.
 # Licensed under the GNU General Public License v3 or later; see LICENSE.
-"""clang-tidy on the lines a commit changes, in the libraries that hold themselves to the house style.
+"""clang-tidy on the lines a commit changes, in every library outside the legacy tree.
 
-The libraries (the DSP library, synth, effects, the Deluge instrument, plugin, serialization) are checked with the
-.clang-tidy that governs each file: the repo root's, plus the library's own stricter one where it has one. Only
-the staged lines are checked, so legacy code is cleaned as it is touched rather than all at once.
+The libraries are the src/ directories scripts/layers.toml lists, the legacy tree excepted (tidy_scope.in_scope).
+Each file is checked with the .clang-tidy that governs it: src/.clang-tidy, plus a library's own stricter one where
+it has one. Only the staged lines are checked, so general lint is cleaned as code is touched rather than all at once.
+The principle-3 checks (tidy_scope.SHAPE_CHECKS, and their aliases) are left out: check_shape.py counts them over whole files.
 
 Each file is checked on its own: a source file with its library's compile flags (the libraries are unity-built,
 so their sources are not compile-database entries), a header as a C++ header with the same flags, which also
-holds every header to compiling standalone. Any finding fails the check.
+holds every header to compiling standalone. Any finding, or any compiler error, fails the check.
 
 Needs build/compile_commands.json (`./dbt configure`). The pre-commit hook installs the pinned clang-tidy;
-run by hand, the clang-tidy on PATH must be that version.
+run by hand, the clang-tidy on PATH (or $CLANG_TIDY) must be that version.
 
 Usage:
     scripts/check_tidy.py FILE...           # check the staged lines of FILE...
@@ -27,69 +28,29 @@ import argparse
 import json
 import os
 import re
-import shlex
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import check_layers
+from tidy_scope import (
+    TIDY_VERSION,
+    flags_for,
+    general_checks,
+    in_scope,
+    parse_findings,
+    run_tidy,
+    tidy_binary,
+    tidy_version,
+)
+
 REPO = Path(__file__).resolve().parent.parent
 DATABASE = REPO / "build" / "compile_commands.json"
-TIDY_VERSION = "23.1.4"
+# General lint only: the shape checks are check_shape.py's.
+GENERAL_CHECKS = general_checks()
 
-# Library source roots, each with a path fragment that picks its compile flags out of the database.
-LIBRARIES = {
-    "src/dsp/": "/src/dsp/",
-    "src/synth/": "/synth/",
-    "src/effects/": "/src/effects/",
-    "src/instruments/classic/": "/instruments/classic/",
-    "src/instruments/float/": "/instruments/float/",
-    "src/plugin/": "/src/dsp/",  # header-only: any library's flags see it
-    "src/serialization/": "/serialization/",
-    "src/ui/controls/": "/controls/",
-}
-SOURCE_SUFFIXES = {".cpp", ".cc", ".cxx"}
-HEADER_SUFFIXES = {".h", ".hpp", ".hh"}
-# Flags the device database carries that clang's front end does not accept.
-DROPPED_FLAGS = {"-mthumb-interwork", "-fdevirtualize-at-ltrans", "-fuse-linker-plugin"}
-FINDING = re.compile(r"^(?P<path>[^:]+):(?P<line>\d+):\d+: (?:warning|error): ")
 HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
-
-
-def library_of(path: str) -> str | None:
-    return next((root for root in LIBRARIES if path.startswith(root)), None)
-
-
-def flags_for(database: list[dict], library: str) -> tuple[str, list[str]]:
-    """The directory and arguments of one of @p library's compile commands, minus the input and output."""
-    fragment = LIBRARIES[library]
-    entry = next(
-        (
-            e
-            for e in database
-            if fragment in e["file"] or fragment in e.get("output", "")
-        ),
-        None,
-    )
-    if entry is None:
-        entry = next(e for e in database if "/src/dsp/" in e["file"])
-    args = entry.get("arguments") or shlex.split(entry["command"])
-    kept, skip = [], False
-    for arg in args[1:]:
-        if skip:
-            skip = False
-            continue
-        if arg in ("-o", "-c", "-MF", "-MT", "-MQ"):
-            skip = arg != "-c"
-            continue
-        if (
-            arg in DROPPED_FLAGS
-            or arg == entry["file"]
-            or arg.endswith((".cxx", ".cpp", ".cc"))
-        ):
-            continue
-        kept.append(arg)
-    return entry["directory"], kept
 
 
 _STAGED: dict[str, list[list[int]]] | None = None
@@ -125,44 +86,6 @@ def staged_lines(path: str) -> list[list[int]]:
     return _STAGED.get(path, [])
 
 
-def check(
-    path: str, directory: str, flags: list[str], ranges: list[list[int]] | None
-) -> list[str]:
-    absolute = str(REPO / path)
-    command = ["clang-tidy", "--quiet", f"--header-filter=^{re.escape(absolute)}$"]
-    if ranges is not None:
-        command.append(
-            "--line-filter=" + json.dumps([{"name": absolute, "lines": ranges}])
-        )
-    command.append(absolute)
-    command.append("--")
-    if Path(path).suffix in HEADER_SUFFIXES:
-        command += ["-x", "c++-header"]
-    command += flags
-    result = subprocess.run(
-        command, cwd=directory, capture_output=True, text=True, check=False
-    )
-    findings, keep = [], False
-    for line in (result.stdout + result.stderr).splitlines():
-        match = FINDING.match(line)
-        if match:
-            keep = os.path.realpath(match.group("path")) == os.path.realpath(absolute)
-        if keep and not line.endswith(" generated."):
-            findings.append(line)
-    return findings
-
-
-def tidy_version() -> str:
-    try:
-        out = subprocess.run(
-            ["clang-tidy", "--version"], capture_output=True, text=True, check=True
-        ).stdout
-    except (OSError, subprocess.CalledProcessError):
-        return ""
-    match = re.search(r"version (\d+\.\d+\.\d+)", out)
-    return match.group(1) if match else ""
-
-
 def main() -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -175,12 +98,9 @@ def main() -> int:
     )
     options = parser.parse_args()
 
+    config = check_layers.load_config(REPO / "scripts" / "layers.toml")
     files = [
-        f
-        for f in options.files
-        if library_of(f)
-        and Path(f).suffix in SOURCE_SUFFIXES | HEADER_SUFFIXES
-        and (REPO / f).exists()
+        f for f in options.files if in_scope(config, REPO, f) and (REPO / f).exists()
     ]
     if not files:
         return 0
@@ -190,7 +110,7 @@ def main() -> int:
             file=sys.stderr,
         )
         return 1
-    version = tidy_version()
+    version = tidy_version(tidy_binary())
     if version != TIDY_VERSION:
         print(
             f"check_tidy: clang-tidy {TIDY_VERSION} is required (found {version or 'none'})",
@@ -205,19 +125,25 @@ def main() -> int:
         ranges = None if options.all_lines else staged_lines(path)
         if ranges == []:
             continue
-        directory, flags = flags_for(database, library_of(path))
+        directory, flags = flags_for(database, config, path)
         jobs.append((path, directory, flags, ranges))
 
+    def check(job: tuple[str, str, list[str], list[list[int]] | None]) -> list[str]:
+        path, directory, flags, ranges = job
+        found, errors = parse_findings(
+            run_tidy(REPO, path, directory, flags, GENERAL_CHECKS, ranges), REPO, path
+        )
+        return errors + [
+            f"{REPO / f.file}:{f.line}: {f.message} [{f.check}]" for f in found
+        ]
+
     with ThreadPoolExecutor(max_workers=os.cpu_count() or 4) as pool:
-        results = list(pool.map(lambda job: check(*job), jobs))
+        results = list(pool.map(check, jobs))
 
     findings = [line for result in results for line in result]
     if findings:
         print("\n".join(findings))
-        print(
-            f"\ncheck_tidy: {sum(1 for l in findings if FINDING.match(l))} finding(s)",
-            file=sys.stderr,
-        )
+        print(f"\ncheck_tidy: {len(findings)} finding(s)", file=sys.stderr)
         return 1
     return 0
 

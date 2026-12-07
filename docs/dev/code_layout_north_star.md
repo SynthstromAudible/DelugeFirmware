@@ -183,7 +183,9 @@ The legacy tree's destinations:
 3. **Includes are bare paths from `src/`.** Vendor headers are system includes from `third_party/` (`<gsl/…>`,
    `<clap/…>`); the C ABI is `"libdeluge/…"`.
 4. **One dependency table, one checker.** `scripts/layers.toml` lists every library and what it may include; one
-   path-based checker reads it. Every library-boundary rule is a row in that table, and allowlists only shrink.
+   path-based checker reads it. Every library-boundary rule is a row in that table, and allowlists only shrink. The
+   shape gate (`scripts/check_shape.py`) holds every library outside `src/deluge` to the principle-3 checks over whole
+   files, on a baseline that only falls.
 5. **No new top-level directories.** The checker refuses a `src/<dir>` the table does not name, and any file at the
    `src/` root.
 6. **No include path resolves under both roots.** Legacy code includes relative to `src/deluge/`, which precedes
@@ -191,14 +193,15 @@ The legacy tree's destinations:
    The checker refuses any relative path present under both. The check is per file, so a new `src/storage/` can
    grow beside the legacy `storage/`.
 7. **`src/deluge` only shrinks.** A ratchet on its file count refuses additions; code leaves it only by rewrite into
-   its destination; only `app/` includes it.
+   its destination, and the move gate (`scripts/check_moves.py`) refuses a copy out of it; only `app/` includes it.
 8. **Rust crates live in their layer.** Each crate's directory holds its `Cargo.toml`; the root `Cargo.toml` is a
    workspace over every in-tree crate (the `src/**` libraries, the device image, the harnesses and the differentials),
    with one lock. A crate is named `deluge_<path>`; a crate's C header, if it has one, is `include/<crate name>.h`
    in the crate's directory, and C++ reaches the crate only through it. A crate header includes the platform's types
    as `libdeluge/types.h` and `libdeluge/abi.h`.
 9. **Tests mirror sources** under `tests/<level>/`; the registry (`tests/registry.toml`) names them by path.
-10. **C++23 or later outside `src/deluge`**, and every library has a README stating its rules.
+10. **C++23 or later outside `src/deluge`**, in the house names of `src/.clang-tidy` (enumerators `CamelCase`,
+    constants `kCamelCase`), and every library has a README stating its rules, which `check_layers.py` counts.
 
 ## Getting there
 
