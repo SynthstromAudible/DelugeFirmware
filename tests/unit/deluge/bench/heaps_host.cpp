@@ -33,6 +33,9 @@ constexpr std::size_t kAlign = 64;
 void* alloc_sram(std::size_t size, std::size_t align) {
 	return align <= kAlign ? ::operator new(size, std::align_val_t{kAlign}, std::nothrow) : nullptr;
 }
+void* alloc_sdram(std::size_t size, std::size_t align) {
+	return align <= kAlign ? ::operator new(size, std::align_val_t{kAlign}, std::nothrow) : nullptr;
+}
 void* alloc_fast(std::size_t size, std::size_t align) {
 	return align <= kAlign ? ::operator new(size, std::align_val_t{kAlign}, std::nothrow) : nullptr;
 }

@@ -85,6 +85,7 @@
 #include "dsp/float/wavetable/table.h"
 #include "synth/pool/blep_voice.h"
 #include "synth/pool/owned_pool.h"
+#include "synth/pool/resonator_voice.h"
 #include "synth/pool/voice_pool.h"
 #include "synth/pool/warp_voice.h"
 #include "synth/pool/wfm_topology.h"
@@ -2848,6 +2849,25 @@ class FloatTonePoolCase {
 public:
 	static constexpr std::size_t kLanes = kParts; ///< The parts per block.
 	/// @brief Builds the band sets and the curves, sets the tone pool up afresh and renders its parts into sustain.
+	void setup(std::size_t n);
+	/// @brief Renders one block.
+	void block(std::size_t n);
+
+private:
+	FloatBenchFlush flush_;
+};
+
+/// @brief The resonator voice (ResonatorRow's chain) through fp::VoicePool: a burst-struck FIR string per part, its
+/// line in on-chip SRAM as the pool's RENDER placement gives it, the shaper at NONE and the SVF and amp.
+using FloatResonatorPool = synth::fp::OwnedPool<synth::fp::ResonatorToneChain, 4, kMaxBlock>;
+/// @details **Timed state:** kParts parts held into sustain, each rendering its exciter (a 2,000-sample burst) and its
+/// string; with @p kGlide every part's pitch moves each block (vibrato), so the string glides as any pitch movement
+/// makes it. Cycles are per voice-sample: the engine's per-bank costs are these times the bank's parts.
+template <std::size_t kParts, bool kGlide>
+class FloatResonatorPoolCase {
+public:
+	static constexpr std::size_t kLanes = kParts; ///< The parts per block.
+	/// @brief Sets the resonator pool up afresh, its lines in on-chip SRAM, and renders its parts into sustain.
 	void setup(std::size_t n);
 	/// @brief Renders one block.
 	void block(std::size_t n);

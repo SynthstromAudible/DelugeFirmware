@@ -2318,6 +2318,49 @@ its own block, so the pair adds only the second loop's live state (its six membe
 interleave would have to be at the instruction level (one step body over both banks' values), which the stage's
 structure does not give.
 
+## Per-voice lines
+
+The float pool's per-voice delay lines (`synth/pool/stage.h`, `has_lines`; `docs/dev/synth_l1_engine_architecture.md`,
+"Per-voice lines"), measured on the rig on 2026-12-07 (the `physical` list, three rounds agreeing within 0.4 %, sanity
+passed, n = 128).
+
+**Where the lines live.** `fp_fir_lines_{sram,sdram}_{1,4,16}`: N held FIR strings, each over its own line, the same
+arrays in on-chip SRAM and in SDRAM. Cycles a sample of all N:
+
+| Voices | SRAM | SDRAM | SDRAM, before the kernel's prefetch |
+|---|---:|---:|---:|
+| 1 | 33.0 | 33.0 | 32.6 (SRAM 32.5) |
+| 4 | 133.5 | 134.1 | 138.8 (SRAM 132.9) |
+| 16 | 539.1 | 568.7 (+5.5 %) | 603.0 (+11.8 %) |
+
+- At 16 voices the lines (131 KB) outgrow the L1, and every voice refills about 36 lines a block: about 4.5 a sample.
+  From SDRAM each costs about four times as long. Writes cause about 45 % of the refills: write-allocate fetches each
+  line before the string overwrites it.
+- The kernel prefetches its read and write streams 64 bytes ahead each group, which cuts the refills to 1.2 a sample.
+  That costs one voice 0.5 cycles a sample.
+- The L2 controller (an L2C-310 r3p2; A9 r3p0) boots with its data and instruction prefetch on at offset 0. No
+  setting helps: double linefill and the A9's L2 hint move this case by at most 0.6 %, and an offset of 7 costs 2 %.
+  The figures are in `.superpowers/estate/l2pf/`.
+- Staggering consecutive lines by a cache line removes about 10 % of the refills, a 0.3 % gain. The pool strides its
+  slots that way anyway.
+- So the lines are memory class R: `RENDER` placement, spilled whole to SDRAM, and counted.
+
+**The resonator voice through the pool.** `fp_pool_resonator[_glide]_{1,2,4}`: ResonatorRow's chain (the resonator
+stage, the shaper at NONE, the SVF and amp), a burst-struck string per part, lines in on-chip SRAM. Cycles a
+voice-sample:
+
+| Parts | Held | Gliding (vibrato every block) |
+|---|---:|---:|
+| 1 | 81.8 | 97.2 |
+| 2 | 66.4 | 81.2 |
+| 4 | 62.3 | 77.1 |
+
+- The engine books the gliding figures (`kResonatorCosts`, less `kToneChainCosts`).
+- One voice pays for a lone voice's transposeless render and a Mono bank's overheads. Four share the bank's
+  per-block work, at about 4 cycles a voice-sample for the Poly4 transpose.
+- Against the spike's figures (FIR string 24.4 held, 42.4 gliding, burst 9.0), the rest is the SVF and amp and the
+  pool. That is about a sixth of a warp voice.
+
 ## Pool stages: shaper and filter/amp
 
 The `float_pool_stages` list (`DELUGE_DSP_BENCH_CASES=float_pool_stages`, `FloatTonePoolCase` in

@@ -585,6 +585,12 @@ const std::vector<std::string_view> kPhysicalCaseNames{
     "fp_fir_lines_sdram_1",
     "fp_fir_lines_sdram_4",
     "fp_fir_lines_sdram_16",
+    "fp_pool_resonator_1",
+    "fp_pool_resonator_2",
+    "fp_pool_resonator_4",
+    "fp_pool_resonator_glide_1",
+    "fp_pool_resonator_glide_2",
+    "fp_pool_resonator_glide_4",
     "delay_feedback_chain_analog",
     "delay_feedback_chain_digital",
 };

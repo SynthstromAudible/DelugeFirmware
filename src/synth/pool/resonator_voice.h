@@ -38,9 +38,10 @@ struct ResonatorSound {
 /// @brief The resonator voice: its source, then the shaper and the filter/amp, as the other float engines'.
 using ResonatorToneChain = std::tuple<ResonatorStage, ShaperStage, FilterAmpStage>;
 
-/// @brief The resonator source's bank costs on the A9, cycles a sample a bank, before the tone stages: the FIR string
-/// gliding (any pitch movement glides) with its exciter, a part at a time, from the resonator spikes' bench until the
-/// engine's own (docs/dev/a9_dsp_performance.md).
-inline constexpr CostTable kResonatorCosts{.mono = 60.f, .poly2 = 120.f, .poly4 = 240.f};
+/// @brief The resonator voice's bank costs on the A9, cycles a sample a bank, with the SVF and amp (as the other
+/// voices' costs) and before tone_costs adds its tone chain: the FIR string gliding (any pitch movement glides), struck
+/// by a burst, its line in on-chip SRAM: fp_pool_resonator_glide_{1,2,4} times the bank's parts, less kToneChainCosts
+/// (docs/dev/a9_dsp_performance.md, "Per-voice lines").
+inline constexpr CostTable kResonatorCosts{.mono = 94.97f, .poly2 = 158.58f, .poly4 = 303.76f};
 
 } // namespace deluge::synth::fp
