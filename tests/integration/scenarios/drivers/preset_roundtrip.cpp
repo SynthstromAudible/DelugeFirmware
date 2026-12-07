@@ -27,10 +27,9 @@
 #include "model/instrument/instrument.h"
 #include "model/song/song.h"
 #include "scenarios/drivers/driver.h"
+#include "serialization/release_version.h"
 #include "storage/storage_manager.h"
 #include "storage/tree_document.h"
-#include "util/firmware_version.h"
-#include "version.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -109,7 +108,8 @@ bool writeJson(std::string_view bytes, OutputType type, bool isJson, const char*
 	bool ok = open != std::string::npos;
 	if (ok) {
 		// The save opens the document with `{"sound": {`: the stamp goes first, as the document's own member.
-		text.insert(open + 1, std::string("\n\"firmwareVersion\": \"") + kFirmwareVersionStringShort + "\",");
+		text.insert(open + 1, std::string("\n\"firmwareVersion\": \"")
+		                          + std::string{deluge::serialization::kReleaseShortString} + "\",");
 		FILE* f = std::fopen(path, "wb");
 		ok = f != nullptr && std::fwrite(text.data(), 1, text.size(), f) == text.size();
 		if (f != nullptr) {

@@ -47,10 +47,9 @@
 #include "util/notify.h"
 
 #include "etl/string.h"
-#include "util/firmware_version.h"
+#include "serialization/release_version.h"
 #include "util/functions.h"
 #include "util/try.h"
-#include "version.h"
 #include <string.h>
 
 #include "libdeluge/display.h"

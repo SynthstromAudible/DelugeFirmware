@@ -35,9 +35,9 @@
 #include "model/song/song.h"
 #include "playback/mode/playback_mode.h"
 #include "processing/engines/audio_engine.h"
+#include "serialization/release_version.h"
 #include "storage/smsysex.h"
 #include "util/notify.h"
-#include "version.h"
 #include <algorithm>
 
 extern "C" {
@@ -417,7 +417,8 @@ void MidiEngine::midiSysexReceived(MIDICable& cable, uint8_t* data, int32_t len)
 			    // 14bit device family member LSB, MSB
 			    0, 0,
 			    // Four byte firmware version in human readable order
-			    FIRMWARE_VERSION_MAJOR, FIRMWARE_VERSION_MINOR, FIRMWARE_VERSION_PATCH, 0, SysEx::SYSEX_END};
+			    deluge::serialization::kReleaseVersion.major, deluge::serialization::kReleaseVersion.minor,
+			    deluge::serialization::kReleaseVersion.patch, 0, SysEx::SYSEX_END};
 			cable.sendSysex(reply, sizeof(reply));
 		}
 		return;

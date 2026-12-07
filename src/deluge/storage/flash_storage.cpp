@@ -32,7 +32,7 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/engines/cv_engine.h"
 #include "processing/metronome/metronome.h"
-#include "util/firmware_version.h"
+#include "serialization/release_version.h"
 #include "util/functions.h"
 #include "util/misc.h"
 #include "util/notify.h"

@@ -44,13 +44,13 @@
 #include "processing/sound/sound_instrument.h"
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/tree_load.h"
+#include "serialization/release_version.h"
 #include "serialization/tree.h"
 #include "serialization/write_json.h"
 #include "storage/storage_manager.h"
 #include "storage/tree_document.h"
 #include "storage/value_serializer.h"
 #include "storage/value_tree_deserializer.h"
-#include "util/firmware_version.h"
 
 #include <cstdio>
 #include <cstdlib>
