@@ -38,6 +38,7 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 
 /// @file
 /// @brief The macro list's cases: the Macro engine's primitive kernels (MI's macro-oscillator families A, B, C and I)
@@ -159,9 +160,16 @@ private:
 	std::array<dsp::fp::Buffer, 4> out_;
 };
 
+/// @brief What an LpgVactrolCase times.
+enum class LpgPart : uint8_t {
+	BOTH,    ///< The vactrol into the gate.
+	VACTROL, ///< The vactrol alone.
+	GATE,    ///< The gate alone, on a vactrol output rendered once in setup.
+};
+
 /// @brief A vactrol (LEVEL, from the noise's magnitude) into a low-pass gate on the noise: every model's last stage,
-/// in Mono (one lane) or Poly at four. Cycles per channel-sample.
-template <std::size_t N>
+/// in Mono (one lane) or Poly at four, both kernels or either alone. Cycles per channel-sample.
+template <std::size_t N, LpgPart P = LpgPart::BOTH>
 class LpgVactrolCase {
 public:
 	static constexpr std::size_t kLanes = N; ///< The voices.

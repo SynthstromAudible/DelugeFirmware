@@ -222,8 +222,8 @@ void TerrainCase::block(std::size_t /*n*/) {
 	terrain_.render_block(x_, y_, out_);
 }
 
-template <std::size_t N>
-void LpgVactrolCase<N>::setup(std::size_t n) {
+template <std::size_t N, LpgPart P>
+void LpgVactrolCase<N, P>::setup(std::size_t n) {
 	prepare_list();
 	const dsp::fp::Vactrol::Settings vactrol{
 	    .attack = 0.01f, .short_decay = 0.003f, .decay_tail = -0.002f, .mode = dsp::fp::Vactrol::Mode::LEVEL};
@@ -238,18 +238,36 @@ void LpgVactrolCase<N>::setup(std::size_t n) {
 	}
 	vactrol_.configure(vactrol);
 	lpg_.configure({.colour = 0.5f});
+	if constexpr (P == LpgPart::GATE) {
+		// The gate alone reads a real vactrol output, rendered here once: the vactrol's states are left where it ends.
+		[[maybe_unused]] const auto flush = macro_flush.scope();
+		if constexpr (N == 1) {
+			vactrol_.render_block(level_[0], s_[0]);
+		}
+		else {
+			vactrol_poly_.render_block(level_, s_);
+		}
+	}
 }
 
-template <std::size_t N>
-void LpgVactrolCase<N>::block(std::size_t /*n*/) {
+template <std::size_t N, LpgPart P>
+void LpgVactrolCase<N, P>::block(std::size_t /*n*/) {
 	[[maybe_unused]] const auto flush = macro_flush.scope();
 	if constexpr (N == 1) {
-		vactrol_.render_block(level_[0], s_[0]);
-		lpg_.render_block(audio_[0], s_in_[0], out_[0]);
+		if constexpr (P != LpgPart::GATE) {
+			vactrol_.render_block(level_[0], s_[0]);
+		}
+		if constexpr (P != LpgPart::VACTROL) {
+			lpg_.render_block(audio_[0], s_in_[0], out_[0]);
+		}
 	}
 	else {
-		vactrol_poly_.render_block(level_, s_);
-		lpg_poly_.render_block(audio_, s_in_, out_);
+		if constexpr (P != LpgPart::GATE) {
+			vactrol_poly_.render_block(level_, s_);
+		}
+		if constexpr (P != LpgPart::VACTROL) {
+			lpg_poly_.render_block(audio_, s_in_, out_);
+		}
 	}
 }
 
@@ -322,6 +340,10 @@ template class MacroPolyCase<macro_settings::GrainletOsc>;
 template class MacroPolyCase<macro_settings::ZOsc>;
 template class LpgVactrolCase<1>;
 template class LpgVactrolCase<4>;
+template class LpgVactrolCase<1, LpgPart::VACTROL>;
+template class LpgVactrolCase<4, LpgPart::VACTROL>;
+template class LpgVactrolCase<1, LpgPart::GATE>;
+template class LpgVactrolCase<4, LpgPart::GATE>;
 template class RsqrtCase<true>;
 template class RsqrtCase<false>;
 
