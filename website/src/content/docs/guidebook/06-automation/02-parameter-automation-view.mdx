@@ -21,7 +21,6 @@ import fig_fig_6_2_1 from "../../../../assets/guidebook/figs/06-automation__02-p
 import { Steps } from "@astrojs/starlight/components"
 import StepFocus from "../../../../components/guidebook/StepFocus.astro"
 import { Badge } from "@astrojs/starlight/components"
-import Unwritten from "../../../../components/guidebook/Unwritten.astro"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
@@ -184,18 +183,44 @@ In MIDI clips the automation overview shows every MIDI CC that can be automated 
 
 ## Patch cables, bipolar display and interpolation <Badge text="C1.1" variant="tip" />
 
-{/* TODO(kate): Features page: /features/automation_view; community_features: 4.3.5; CHANGELOG.mdx: L780 */}
+Patch cables (modulation depths) can be automated like any other parameter. Open the patch cable's menu in the sound editor, the one showing `SOURCE -> DESTINATION`, and press :key[Clip] to open the automation editor for that cable. While in the automation editor, :key[Turn Select] also scrolls through every patch cable the sound has, after the regular parameters.
 
-<Unwritten>See [Automation View](/features/automation_view).</Unwritten>
+You can also open the automation editor straight from any automatable parameter's menu. With the menu open, press :key[Clip] (or :key[Song] in arranger) and the grid shows that parameter's automation while you stay in the menu. When you leave the menu you return to the view you came from.
+
+Patch cables and other bipolar parameters, such as pan and pitch, are drawn from the middle of the column outwards:
+
+- At the middle value no pads are lit.
+- Positive values light the top four pads, rising towards the top as the value increases.
+- Negative values light the bottom four pads, reaching down as the value decreases.
+
+For a patch cable the bottom pad sets -50 and the top pad +50. To set the middle value (0), press the two middle pads of a column together. More generally, pressing any two pads in one column sets the value halfway between them. When you fine-tune with the gold knobs, their LEDs blink as you reach the middle value and the knob resists turning past it.
+
+Two shortcut pads in the first column of the grid toggle editing modes, and blink while their mode is on:
+
+- :key[Shift + Interpolation Pad] (second pad from the top) turns interpolation on or off. Interpolation only affects ramps you enter by holding one pad and pressing another. Set whether it starts on in `SETTINGS > DEFAULTS > AUTOMATION > INTERPOLATION`.
+- :key[Shift + Waveform Pad] (the top pad) turns pad selection mode on or off. In pad selection mode, pressing pads selects steps instead of changing them, so you can check a step's value and fine-tune it with the gold knobs.
 
 ## MPE expression, vibrato and sidechain cables <Badge text="C1.3" variant="tip" />
 
-{/* TODO(kate): Features page: /features/automation_view; community_features: 4.3.5; CHANGELOG.mdx: L354 */}
+In synth, MIDI and CV clips, and kit rows with :key[AffectEntire] off, the three channel expression controls can be automated: X (pitch bend), Y (mod wheel) and Z (channel pressure, or aftertouch). They sit on the corner pads of the last two columns in the automation overview: X at the top of the second last column, Y at the top of the last column and Z at the bottom of the last column. These are clip-wide expression values. Per-note MPE recorded from an MPE controller is still not edited in automation view.
 
-<Unwritten>See [Automation View](/features/automation_view).</Unwritten>
+Two patch cables have their own shortcut pads in the automation overview and the automation editor: :key[Vibrato Pad] (LFO 1 to pitch) and :key[Volume Ducking Pad] (sidechain to volume). Press either pad in the overview, or :key[Shift + Pad] in the editor, to automate that cable.
+
+The velocity pad in the automation overview now selects Velocity Spread, a randomizer parameter that can be automated (see [Probabilities, spread and lock](/guidebook/08-arpeggiator/01-arpeggiator#probabilities-spread-and-lock)). To edit note velocities, hold an :key[Audition Pad] and press the velocity pad to open [Velocity View](/guidebook/06-automation/03-velocity-view).
 
 ## Copying and pasting automation <Badge text="C1.3" variant="tip" />
 
-{/* TODO(kate): Features page: /features/automation_view; community_features: 4.3.5; CHANGELOG.mdx: L360 */}
+In the automation editor you can copy the automation of the parameter you're editing and paste it onto another parameter, another clip or another part of the timeline. Only what is visible on the grid is copied, so zoom and scroll first to choose the section you want.
 
-<Unwritten>See [Automation View](/features/automation_view).</Unwritten>
+<Steps>
+
+1. Open the automation editor for the parameter you want to copy.
+2. Hold :key[Learn] and press :key[Horizontal]. The display shows AUTOMATION COPIED.
+3. Select the parameter to paste onto, and scroll to where the automation should go.
+4. Hold :key[Shift + Learn] and press :key[Horizontal]. The display shows AUTOMATION PASTED.
+
+</Steps>
+
+This is the same shortcut that copies and pastes notes in clip view. Holding :key[Learn] or :key[Shift + Learn] and pressing a gold knob also copies and pastes, as before.
+
+See [Automation View](/features/automation_view) for the details.

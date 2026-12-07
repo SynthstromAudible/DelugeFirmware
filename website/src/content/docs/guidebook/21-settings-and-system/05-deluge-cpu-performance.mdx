@@ -15,7 +15,7 @@ guidebook:
   mergeStatus: "unreviewed"
 ---
 
-import VersionNote from "../../../../components/guidebook/VersionNote.astro"
+import { Badge } from "@astrojs/starlight/components"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
@@ -27,12 +27,11 @@ Unaffected sample voices are very light on the CPU. This has been tested with a 
 
 The Deluge’s analog-modelled oscillator types and drive filter consume a little more CPU than the other types, but not enormously more.
 
-{/* TODO(kate): community_features: 3.34; CHANGELOG.mdx: L721 */}
+To see how many voices your song uses, open `SETTINGS > VOICE USAGE` <Badge text="C1.3" variant="tip" /> while it plays. It shows the number of voices sounding now (`LIVE`), the average (`AVG`) and the highest (`MAX`) since you opened it.
 
-<VersionNote version="C1.1" label="Voice count display">
-  See [Polyphony / Voice
-  Count](/features/community_features#334---polyphony--voice-count).
-</VersionNote>
+<span id="voice-count-display"></span>
+
+You can also limit how many voices a polyphonic sound may use, so that one sound can't take more than its share. Press :key[Select] in a synth clip (or a kit clip with a sound row selected and :key[AffectEntire] off) and set `VOICE > MAX VOICES` <Badge text="C1.1" variant="tip" /> (`VCNT` on 7SEG). It can be set from 1 to 16, or `OFF` for no limit. New synths start with 8 voices. When a sound reaches its limit, a new note ends one of its sounding voices to make room. In a kit, hold :key[AffectEntire] while changing it to set it for every polyphonic row. See [Polyphony / Voice Count](/features/community_features#334---polyphony--voice-count) for the details.
 
 ## Considerations for CPU power
 

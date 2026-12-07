@@ -18,8 +18,7 @@ guidebook:
 import Figure from "../../../../components/guidebook/Figure.astro"
 import fig_fig_10_2_1 from "../../../../assets/guidebook/figs/10-modulation__02-modulation-routing-advanced--1.svg?raw"
 import fig_fig_10_2_2 from "../../../../assets/guidebook/figs/10-modulation__02-modulation-routing-advanced--2.svg?raw"
-import { Badge } from "@astrojs/starlight/components"
-import Unwritten from "../../../../components/guidebook/Unwritten.astro"
+import { Badge, Steps } from "@astrojs/starlight/components"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
@@ -53,6 +52,21 @@ As per example 1, plus also demonstrates multiple modulators LFO and ENV 1 to on
 
 ## Unipolar and bipolar cables <Badge text="C1.3" variant="tip" />
 
-{/* TODO(kate): CHANGELOG.mdx: L122, L125 */}
+Each patch cable is either bipolar or unipolar. A bipolar cable moves the destination both ways around its own
+setting: an LFO pushes it up and down, and velocity raises it for notes above the middle and lowers it for notes
+below. A unipolar cable only moves the destination one way from its setting, up for a positive amount and down for a
+negative one: an LFO then sweeps from the setting upwards, and velocity has no effect at 0 and the full amount at 127.
 
-<Unwritten />
+<Steps>
+
+1. Open the patch cable's amount, either with the shortcuts above or through the destination's modulation menu.
+2. Press and turn :key[Select]: turn right for unipolar or left for bipolar.
+3. On OLED you can also press :key[MIDI] for bipolar or :key[CV] for unipolar. The display shows `BI` or `UNI`, and
+   the MIDI or CV button lights to match. On 7SEG the display briefly shows `UPLR` or `BPLR`, and a dot at the
+   right of the value means the cable is unipolar.
+
+</Steps>
+
+New cables use the polarity set in `SETTINGS > DEFAULTS > PATCH CABLE POLARITY`, which is bipolar unless you change
+it. A few sources don't follow it: aftertouch cables start unipolar, sidechain cables start bipolar, and X and Y (mod
+wheel and MPE Y) are always bipolar and can't be switched.

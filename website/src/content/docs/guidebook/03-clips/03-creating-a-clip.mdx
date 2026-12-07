@@ -1,5 +1,6 @@
 ---
 title: "3.3 Creating a Clip"
+description: "Creating synth, kit, MIDI, CV and audio clips in clip view and session view."
 sidebar:
   order: 2
 banner:
@@ -84,8 +85,6 @@ import Figure from "../../../../components/guidebook/Figure.astro"
 import fig_fig_3_3_1 from "../../../../assets/guidebook/figs/03-clips__03-creating-a-clip--1.svg?raw"
 import fig_fig_3_3_2 from "../../../../assets/guidebook/figs/03-clips__03-creating-a-clip--2.svg?raw"
 import { Badge } from "@astrojs/starlight/components"
-import Unwritten from "../../../../components/guidebook/Unwritten.astro"
-import VersionNote from "../../../../components/guidebook/VersionNote.astro"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
@@ -190,12 +189,9 @@ It is recommended to organise your samples in a folder that can be recognised in
 
 </Steps>
 
-{/* TODO(kate): community_features: 3.27; CHANGELOG.mdx: L624, L625, L626 */}
+<span id="default-clip-type"></span>
 
-<VersionNote version="C1.2" label="Default clip type">
-  See [Updated UI for Creating New Clips in New Tracks in Session Grid
-  View](/features/community_features#327---updated-ui-for-creating-new-clips-in-new-tracks-in-session-grid-view).
-</VersionNote>
+New clips are no longer always synth clips <Badge text="C1.2" variant="tip" />: they're created with the type set in `SETTINGS > DEFAULTS > UI > CLIP TYPE`, and in grid view you can pick the type as you create the clip. See [New-clip type picker](#new-clip-type-picker) below.
 
 ## Creating an audio clip in session view
 
@@ -248,9 +244,20 @@ It is recommended to organise your samples in a folder that can be recognised in
 
 ## New-clip type picker <Badge text="C1.2" variant="tip" />
 
-{/* TODO(kate): community_features: 3.27, 3.32; CHANGELOG.mdx: L620, L622, L624, L626 */}
+When you create a clip in a new track in session view, the Deluge needs to know what type of clip to make. Two settings in `SETTINGS > DEFAULTS > UI > CLIP TYPE` decide this:
 
-<Unwritten>
-  See [Updated UI for Creating New Clips in New Tracks in Session Grid
-  View](/features/community_features#327---updated-ui-for-creating-new-clips-in-new-tracks-in-session-grid-view).
-</Unwritten>
+- `NEW CLIP TYPE`: the type a new clip is created as: `SYNTH` (the default), `KIT`, `MIDI`, `CV` or `AUDIO`.
+- `USE LAST CLIP TYPE`: when on (the default), each new clip is created with the type you created last, which makes it quick to add several clips of the same type. `NEW CLIP TYPE` is then used only until you've created your first clip since switching the Deluge on.
+
+In session grid view, you can also choose the type as you create each clip. When you press an empty pad in the first empty track column, the display shows the type it's about to create and that type's button blinks.
+
+<Steps>
+
+1. Press :key[Song] to go to session view, and switch to grid view if needed.
+2. To create a clip of the default type, tap a pad in the first empty track column.
+3. To choose a different type, press and hold the pad instead. While holding it, turn :key[Select] to step through `AUDIO`, `SYNTH`, `KIT`, `MIDI` and `CV`, then release the pad or press :key[Select] to create it. Alternatively, press :key[Synth], :key[Kit], :key[MIDI] or :key[CV] while holding the pad to create that type straight away.
+4. To cancel, press :key[Back] while you're still holding the pad.
+
+</Steps>
+
+In session row view there's no picker: tapping an empty row uses the default or last clip type. Because audio and CV clips can't be changed into other types afterwards, row view creates a synth clip instead whenever that type would be `AUDIO` or `CV`. See [Updated UI for Creating New Clips in New Tracks in Session Grid View](/features/community_features#327---updated-ui-for-creating-new-clips-in-new-tracks-in-session-grid-view) and [Updated UI for Creating New Clips in Session Row View](/features/community_features#332---updated-ui-for-creating-new-clips-in-session-row-view) for the details.

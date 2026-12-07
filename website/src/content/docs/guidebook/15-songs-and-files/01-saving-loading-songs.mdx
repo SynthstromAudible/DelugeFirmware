@@ -16,11 +16,9 @@ guidebook:
 ---
 
 import StepFocus from "../../../../components/guidebook/StepFocus.astro"
-import { Steps } from "@astrojs/starlight/components"
+import { Badge, Steps } from "@astrojs/starlight/components"
 import Figure from "../../../../components/guidebook/Figure.astro"
 import fig_fig_15_1_1 from "../../../../assets/guidebook/figs/15-songs-and-files__01-saving-loading-songs--1.svg?raw"
-import { Badge } from "@astrojs/starlight/components"
-import Unwritten from "../../../../components/guidebook/Unwritten.astro"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
@@ -144,15 +142,30 @@ or
 
 ## Startup song <Badge text="C1.1" variant="tip" />
 
-{/* TODO(kate): community_features: 3.13; CHANGELOG.mdx: L762, L765 */}
+By default the Deluge starts with a new, empty song. You can make it load a song instead, so you can carry on where you left off or start every session from your own template.
 
-<Unwritten>
-  See [Automatically load the last open/saved song or user-defined template at
-  startup.](/features/community_features#313---automatically-load-the-last-opensaved-song-or-user-defined-template-at-startup).
-</Unwritten>
+<Steps>
+
+1. Press :key[Shift + Select] to open the settings menu.
+2. Go to `DEFAULTS > STARTUP SONG`.
+3. :key[Turn Select] to choose a mode and press :key[Select] to confirm:
+   - `NEW SONG`: an empty song, as before. This is the default.
+   - `TEMPLATE SONG (DEFAULT.XML)`: loads `SONGS/DEFAULT.XML`. If the file doesn't exist, the Deluge creates it from the empty song the next time it starts. Edit and save over `DEFAULT` to make it your own template. The template opens without a name, so saving asks you for a new one rather than overwriting the template.
+   - `LAST OPENED SONG`: loads the song you last loaded.
+   - `LAST SAVED SONG`: loads the song you last saved.
+
+</Steps>
+
+If the chosen song is missing, the Deluge loads the template instead if there is one, or otherwise starts with an empty song.
+
+If a song crashes the Deluge while it loads at startup, the Deluge turns the feature off on the next start and shows `Startup fault F1`. It leaves a marker file named `__STARTUP_OFF_CHECK_` followed by the song's path in the `SONGS` folder. Startup loading stays off until you delete that file (from the song browser or on a computer), or until the startup mode points at a different song. If the Deluge still won't start, hold :key[Select] while powering on. This is a factory reset: it puts all settings back to their defaults, including `STARTUP SONG`, so the Deluge starts with a new song.
+
+See [Automatically load the last open/saved song or user-defined template at startup](/features/community_features#313---automatically-load-the-last-opensaved-song-or-user-defined-template-at-startup) for the details.
 
 ## Load next song command <Badge text="C1.3" variant="tip" />
 
-{/* TODO(kate): CHANGELOG.mdx: L428 */}
+The `LOAD NEXT SONG` global MIDI command lets a footswitch or controller step through a set list without touching the Deluge. Learn it in `MIDI > COMMANDS > LOAD NEXT SONG` like the other global commands (see [Global MIDI Commands](/guidebook/18-midi/04-global-midi-commands)).
 
-<Unwritten />
+When the command arrives while the Deluge is playing, it queues the next song in the same folder as the current song. The new song starts when the current one reaches the end of its loop, just as if you had loaded it with :key[Load] during playback. After the last song in the folder it goes back to the first. The command does nothing when playback is stopped, or while an audio export or a sample recording is running.
+
+Name or number your songs in set-list order, and keep each set in its own folder.

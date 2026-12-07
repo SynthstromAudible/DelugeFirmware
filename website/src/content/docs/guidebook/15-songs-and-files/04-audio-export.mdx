@@ -1,5 +1,6 @@
 ---
 title: "15.4 Audio Export"
+description: "Render clips, tracks, kit drums or a full mixdown to WAV files on the SD card."
 sidebar:
   order: 3
 guidebook:
@@ -13,21 +14,78 @@ guidebook:
 ---
 
 import StepFocus from "../../../../components/guidebook/StepFocus.astro"
-import { Badge } from "@astrojs/starlight/components"
-import Unwritten from "../../../../components/guidebook/Unwritten.astro"
+import { Badge, Steps } from "@astrojs/starlight/components"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
 <StepFocus />
 
+Audio export renders the parts of a song to WAV files on the SD card, one file per clip, track or drum, ready to load into a computer.
+
 ## Exporting clips and tracks <Badge text="C1.2" variant="tip" />
 
-{/* TODO(kate): Features page: /features/audio_export; community_features: 3.23; CHANGELOG.mdx: L548, L550, L551 */}
+What gets exported depends on the view you start from:
 
-<Unwritten>See [Audio Export](/features/audio_export).</Unwritten>
+- In song view (session), each clip is exported to its own file.
+- In arranger view, each track is exported to its own file, playing from the start to the end of the arrangement. Muted tracks are left out.
+
+MIDI and CV clips are always left out and need to be manually recorded.
+
+<Steps>
+
+1. Make sure playback and recording are both stopped.
+2. Press :key[Save + Record]. Alternatively press :key[Select] to open the song menu, go to `EXPORT AUDIO` and press :key[Select] on `START EXPORT`.
+3. The Deluge plays each clip or track in turn and the display shows the progress.
+4. When `Export Done!` appears, press :key[Select], :key[Back] or any :key[Pad] to close the message.
+
+</Steps>
+
+To stop part way, press :key[Back], then press :key[Select] to confirm `Cancel Export?`.
+
+The files go in `SAMPLES/EXPORTS`, in a folder named after the song (`UNSAVED` if the song has no name yet), then a `CLIPS` or `TRACKS` folder for the export. Exporting the same song again makes a new numbered folder, such as `TRACKS-00`, so earlier exports are never overwritten. Clip exports carry a loop point marking the clip's length, so they loop correctly when loaded into a DAW.
+
+### Export settings
+
+The settings are in `EXPORT AUDIO > CONFIGURE EXPORT` in the song menu:
+
+- `NORMALIZATION` (default off): raises each file so its loudest peak is at 0 dB.
+- `EXPORT TO SILENCE` (default on): keeps recording after the clip or track ends until the sound dies away, so reverb and delay tails aren't cut off. With it off, the tail of one file can spill into the start of the next.
+- `SONG FX` (default off): includes the song's master effects, the ones you get with :key[AffectEntire] on in song or arranger view.
+- `OFFLINE RENDERING` (default on): renders faster than real time, and you won't hear anything while it works. Turn it off to render in real time.
+
+See [Audio Export](/features/audio_export) for the details and troubleshooting.
 
 ## Mixdown, kit drums and file names <Badge text="C1.3" variant="tip" />
 
-{/* TODO(kate): Features page: /features/audio_export; community_features: 3.23; CHANGELOG.mdx: L237, L239, L240 */}
+### Mixdown
 
-<Unwritten>See [Audio Export](/features/audio_export).</Unwritten>
+With `EXPORT MIXDOWN` turned on in `EXPORT AUDIO > CONFIGURE EXPORT`, exporting from arranger view records all the unmuted tracks together into one stereo file instead of a file per track. It is off by default and has no effect in song view. The mixdown goes in the `TRACKS` folder.
+
+### Exporting kit drums
+
+In a kit clip you can export each kit row to its own file. This also makes it possible to multi-sample an external instrument: give each kit row a MIDI note output, record the instrument through an audio clip, and export the drums.
+
+<Steps>
+
+1. Open the kit clip in clip view, with playback and recording stopped.
+2. Press :key[Save + Record]. Alternatively turn :key[AffectEntire] on, press :key[Select] and go to `ACTIONS > EXPORT AUDIO > START EXPORT`.
+3. Each drum plays to the end of its row and is saved to a `DRUMS` folder inside the song's export folder.
+
+</Steps>
+
+Muted and empty rows are left out. Like clip exports, each file carries a loop point at the row's length. The kit's own `EXPORT AUDIO > CONFIGURE EXPORT` menu adds `KIT FX` (default off), to include the kit's effects, and has its own `NORMALIZATION` setting, which is on by default for drum exports. Its other settings are shared with the song menu.
+
+### File names
+
+Each file is named from the clip or track type, the export type, the track or kit name, the song's tempo, root note and scale, and a file number:
+
+```
+SYNTH_CLIP_BASSLINE_120BPM_C-MAJOR_000.WAV
+KIT_TRACK_DRUMS_120BPM_C-MAJOR_001.WAV
+KIT_DRUM_DRUMS_KICK_120BPM_C-MAJOR_000.WAV
+MIXDOWN_120BPM_C-MAJOR.WAV
+```
+
+Avoid special characters in track names. If a name makes a file name too long, the export stops with `Export stopped: name too long`; shorten the name and export again.
+
+See [Audio Export](/features/audio_export) for the details and the multi-sampling templates.

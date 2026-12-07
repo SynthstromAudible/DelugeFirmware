@@ -1,5 +1,6 @@
 ---
 title: "2.4 Menus"
+description: "Moving around the Deluge menus, toggle and horizontal menus, and layered shortcuts."
 sidebar:
   order: 3
 guidebook:
@@ -14,45 +15,46 @@ guidebook:
 
 import StepFocus from "../../../../components/guidebook/StepFocus.astro"
 import { Badge } from "@astrojs/starlight/components"
-import Unwritten from "../../../../components/guidebook/Unwritten.astro"
-import VersionNote from "../../../../components/guidebook/VersionNote.astro"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
 <StepFocus />
 
+Press :key[Shift + Select] to open the settings menu, or :key[Select] in clip view to open the sound editor for the current clip. Turn :key[Select] to move through the items, press :key[Select] to enter one, and press :key[Back] to go back up a level.
+
+<span id="exit-menus-by-holding-back"></span>
+<span id="exit-menus-with-song"></span>
+
+To leave a menu straight away, hold :key[Back] for a moment <Badge text="C1.1" variant="tip" />, or press :key[Song] <Badge text="C1.3" variant="tip" />. Holding :key[Back] closes the menu and returns you to the view you opened it from. :key[Song] closes the menu and takes you to arranger view if that's where you last were, or to session view otherwise.
+
 ## Toggle menus <Badge text="C1.2" variant="tip" />
 
-{/* TODO(kate): community_features: 3.26 */}
+Items that are simply on or off can be switched without entering them. Scroll to the item and press :key[Select] to toggle it. On OLED, a checkbox after the item's name shows whether it's on. On 7SEG, a dot after the name shows it's on.
 
-<Unwritten>
-  See [Updated UI for Interacting with Toggle Menu's and Sub
-  Menu's](/features/community_features#326---updated-ui-for-interacting-with-toggle-menus-and-sub-menus).
-</Unwritten>
+On OLED, items that open a submenu end with `>`. See [Updated UI for Interacting with Toggle Menus and Sub Menus](/features/community_features#326---updated-ui-for-interacting-with-toggle-menus-and-sub-menus) for the details.
 
 ## Horizontal menus <Badge text="C1.3" variant="tip" />
 
-{/* TODO(kate): community_features: 2.2; CHANGELOG.mdx: L176, L200, L202, L203, L207, L208 */}
+On OLED, many sound editor menus show several related settings side by side on one screen, for example an oscillator, an envelope or the arpeggiator.
 
-<Unwritten>
-  See [Horizontal Menus](/features/community_features#22---horizontal-menus).
-</Unwritten>
+Each page shows up to four settings, one above each of the :key[Synth], :key[Kit], :key[MIDI] and :key[CV] buttons.
+
+- Press :key[Synth], :key[Kit], :key[MIDI] or :key[CV] to select the setting above it. The button's LED shows which one is selected.
+- Turn :key[Select] to change the selected setting's value.
+- Press :key[CrossScreen] for the next page and :key[Scale] for the previous page. Their LEDs light when the menu has more than one page.
+- Press :key[Shift + CrossScreen] or :key[Shift + Scale] to move to the next or previous related menu, for example from envelope 1 to envelope 2.
+- Some settings, such as oscillator transpose, can be fine-tuned with :key[Press Turn Select] or :key[Shift + Turn Select].
+
+See [Horizontal Menus](/features/community_features#22---horizontal-menus) for the details.
 
 ## Layered shortcuts <Badge text="C1.3" variant="tip" />
 
-{/* TODO(kate): community_features: 2.3; CHANGELOG.mdx: L84, L86, L114, L118 */}
+Some shortcut pads lead to more than one menu. Hold :key[Shift] and press the shortcut pad to open its first menu as usual, then press the same pad again, still with :key[Shift], to switch to the second one. Pressing it again switches back. While you're in a second-layer menu, its shortcut pad blinks yellow.
 
-<Unwritten>
-  See [Layered Shortcuts](/features/community_features#23---layered-shortcuts).
-</Unwritten>
+- `ENV` shortcuts: envelope 1 and envelope 3, and envelope 2 and envelope 4.
+- `LFO` shortcuts: LFO 1 and LFO 3, and LFO 2 and LFO 4.
+- `UNISON NUMBER`: unison number and unison stereo spread.
+- `COMPRESSOR THRESHOLD`: compressor threshold and compressor ratio.
+- `STUTTER RATE`: stutter rate and stutter direction.
 
-{/* TODO(kate): community_features: 3.22; CHANGELOG.mdx: L745 */}
-
-<VersionNote version="C1.1" label="Exit menus by holding Back">
-  See [Exit menus by holding
-  back](/features/community_features#322---exit-menus-by-holding-back).
-</VersionNote>
-
-{/* TODO(kate): CHANGELOG.mdx: L150 */}
-
-<VersionNote version="C1.3" label="Exit menus with Song" />
+The envelope and LFO modulation source shortcuts are layered in the same way. Everything under a layered shortcut can also be reached through the menus. See [Layered Shortcuts](/features/community_features#23---layered-shortcuts) for the details.

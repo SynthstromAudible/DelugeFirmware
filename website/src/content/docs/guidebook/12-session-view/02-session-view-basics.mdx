@@ -19,7 +19,7 @@ import fig_fig_12_2_1_a from "../../../../assets/guidebook/figs/12-session-view_
 
 import Figure from "../../../../components/guidebook/Figure.astro"
 import fig_fig_12_2_1 from "../../../../assets/guidebook/figs/12-session-view__02-session-view-basics--1.svg?raw"
-import VersionNote from "../../../../components/guidebook/VersionNote.astro"
+import { Badge } from "@astrojs/starlight/components"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
@@ -57,9 +57,8 @@ First time entering session view only one clip will be present. Clips can be cre
 
 {/* /aside fig-12.2-1 */}
 
-{/* TODO(kate): community_features: 4.1.8; CHANGELOG.mdx: L694, L803, L805 */}
+## VU meter <Badge text="C1.1" variant="tip" />
 
-<VersionNote version="C1.1" label="VU meter">
-  See [Added VU Meter rendering to Song / Arranger
-  View](/features/community_features#418---added-vu-meter-rendering-to-song--arranger-view).
-</VersionNote>
+The sidebar can show a stereo level meter for the whole song in session, arranger and performance views, so you can watch the master output while you mix. To show it, turn :key[AffectEntire] on, select the :key[LevelPan] mod button, then press :key[LevelPan] again. The button blinks while the meter is on; press it again to hide the meter. Selecting a different mod button, turning :key[AffectEntire] off or leaving the view also hides it.
+
+The two sidebar columns are the left and right channels: the bottom five pads are green, the next two orange and the top one red. The red pad lights when the output clips and the orange pad below it shows soft clipping. To avoid clipping altogether, keep the meter at or below the third pad from the top (-4.5 dB). See [Added VU Meter rendering to Song / Arranger View](/features/community_features#418---added-vu-meter-rendering-to-song--arranger-view) for the level of each pad.

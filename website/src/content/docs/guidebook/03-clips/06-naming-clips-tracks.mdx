@@ -1,5 +1,6 @@
 ---
 title: "3.6 Naming Clips & Tracks"
+description: "Naming clips and renaming tracks in clip, session and arranger views."
 sidebar:
   order: 5
 guidebook:
@@ -14,29 +15,39 @@ guidebook:
 
 import StepFocus from "../../../../components/guidebook/StepFocus.astro"
 import { Badge } from "@astrojs/starlight/components"
-import Unwritten from "../../../../components/guidebook/Unwritten.astro"
-import VersionNote from "../../../../components/guidebook/VersionNote.astro"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
 <StepFocus />
 
+Unless renamed tracks take their name from the preset they use, or from their MIDI or CV channel.
+
 ## Clip names <Badge text="C1.2" variant="tip" />
 
-{/* TODO(kate): community_features: 3.35; CHANGELOG.mdx: L583, L615, L616 */}
+Every clip, including audio clips, can also be named. A clip's name must be unique within its track. On OLED, the clip's name is shown under the track name, prefixed with its section number, for example `2: CHORUS`.
 
-<Unwritten>
-  See [Clip Names](/features/community_features#335---clip-names).
-</Unwritten>
+You can name a clip in two ways:
+
+- In session view, through the `CLIP SETTINGS` menu: hold the clip's pad in grid view, or its :key[Launch Pad] in row view, press :key[Select] and choose `CLIP NAME`. See [Clip Settings menu](/guidebook/03-clips/10-clip-modes#clip-settings-menu).
+- In clip view, through the `EDIT NAME` menu described below.
+
+Type the name with the alphanumeric keyboard and press :key[Select] or the enter pad to confirm.
+
+When you copy a clip, its name is copied too. If the track already has a clip with that name, a number is added to make it unique, for example `BRIDGE2`.
+
+In arranger view on OLED, hold a clip on a track and turn :key[Select] to switch it to another of the track's clips. See [Clip Names](/features/community_features#335---clip-names) for the details.
 
 ## Edit Name menu <Badge text="C1.3" variant="tip" />
 
-{/* TODO(kate): community_features: 3.35; CHANGELOG.mdx: L42, L69, L70 */}
+In clip view, :key[Shift + Name Pad] opens the `ACTIONS > EDIT NAME` menu, which has two items:
 
-<Unwritten>
-  See [Clip Names](/features/community_features#335---clip-names).
-</Unwritten>
+- `EDIT TRACK NAME`: renames the track.
+- `EDIT CLIP NAME`: names the current clip.
 
-{/* TODO(kate): CHANGELOG.mdx: L656 */}
+The same menu is in the sound editor under `ACTIONS`. In a kit, turn :key[AffectEntire] on first: with it off, :key[Shift + Name Pad] renames the selected kit row instead. With :key[AffectEntire] on, the menu is also in `KIT FX > ACTIONS`.
 
-<VersionNote version="C1.2" label="Renaming MIDI tracks in arranger" />
+## Renaming tracks in arranger view
+
+<span id="renaming-midi-tracks-in-arranger"></span>
+
+In arranger view, hold a track's :key[Audition Pad] and press the :key[Name Pad] shortcut to rename the track. This works for synth, kit, MIDI <Badge text="C1.2" variant="tip" /> and audio tracks, but not CV tracks.

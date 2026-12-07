@@ -16,11 +16,9 @@ guidebook:
 ---
 
 import StepFocus from "../../../../components/guidebook/StepFocus.astro"
-import { Steps } from "@astrojs/starlight/components"
+import { Badge, Steps } from "@astrojs/starlight/components"
 import Figure from "../../../../components/guidebook/Figure.astro"
 import fig_fig_18_2_2 from "../../../../assets/guidebook/figs/18-midi__02-midi-hardware-configuration--2.svg?raw"
-import { Badge } from "@astrojs/starlight/components"
-import Unwritten from "../../../../components/guidebook/Unwritten.astro"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
@@ -149,6 +147,11 @@ Settings for MIDI are contained in the general setting menu, accessed by pressin
 
 ## Per-device MIDI thru and relative CC <Badge text="C1.3" variant="tip" />
 
-{/* TODO(kate): community_features: 3.3; CHANGELOG.mdx: L411, L412, L413, L414, L415, L416 */}
+Each MIDI port the Deluge knows about has its own settings under `SETTINGS > MIDI > DEVICES`. The list always starts with `DIN PORTS`. If the deluge is connected to a computer you will then see `UPSTREAM USB PORT 1` and `UPSTREAM USB PORT 2`. Otherwise you will see any devices connected to the USB host port.
 
-<Unwritten>See [MIDI](/features/community_features#33---midi).</Unwritten>
+Select a device to see its settings: `MPE`, `VELOCITY`, `CLOCK OUT`, `CLOCK IN`, `USE RELATIVE CC` and `MIDI-THRU`.
+
+- `MIDI-THRU` sets whether MIDI arriving from this device is passed on to the MIDI outputs. A device that hasn't been set up yet takes its starting value from the global `SETTINGS > MIDI > MIDI-THRU` setting. Once the device has its own setting, the global setting no longer affects it.
+- `USE RELATIVE CC` makes the Deluge treat ordinary CCs from this device as relative changes, whatever the global takeover mode is. Use it for controllers with endless encoders that send 1 for a step up and 127 for a step down. Expression messages such as pitch bend, aftertouch and MPE are not affected. This lets you mix a relative controller and an absolute one on the same MIDI channel, including with MIDI follow.
+
+Device settings are saved in `SETTINGS/MIDIDevices.XML` on the SD card. `SETTINGS > ACTIONS > RESET SETTINGS > RESET MIDI DEVICES` returns every device to its defaults (see [Reset settings](/guidebook/21-settings-and-system/01-system-settings#reset-settings-workflow)). See [MIDI](/features/community_features#33---midi) for the details.

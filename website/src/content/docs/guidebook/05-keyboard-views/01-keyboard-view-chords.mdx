@@ -19,11 +19,8 @@ import Figure from "../../../../components/guidebook/Figure.astro"
 import fig_fig_5_1_1 from "../../../../assets/guidebook/figs/05-keyboard-views__01-keyboard-view-chords--1.svg?raw"
 import fig_fig_5_1_2 from "../../../../assets/guidebook/figs/05-keyboard-views__01-keyboard-view-chords--2.svg?raw"
 import fig_fig_5_1_3 from "../../../../assets/guidebook/figs/05-keyboard-views__01-keyboard-view-chords--3.svg?raw"
-
-import { Steps } from "@astrojs/starlight/components"
+import { Badge, Steps } from "@astrojs/starlight/components"
 import StepFocus from "../../../../components/guidebook/StepFocus.astro"
-import { Badge } from "@astrojs/starlight/components"
-import Unwritten from "../../../../components/guidebook/Unwritten.astro"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
@@ -102,26 +99,63 @@ The option to set the UI options and defaults for keyboard views exists in the s
 
 </Steps>
 
+## Highlighting incoming notes
+
+When `SETTINGS > COMMUNITY FEATURES > HIGHLIGHT INCOMING NOTES` is on, the in-key, isomorphic and piano layouts light up the notes the clip's instrument receives over MIDI, for example from a controller learned to it. The brightness of each pad follows the note's velocity, so you can see what is being played on the connected keyboard. The setting is on by default.
+
 ## Sidebar controls <Badge text="C1.1" variant="tip" />
 
-{/* TODO(kate): community_features: 4.4.1.5; CHANGELOG.mdx: L844 */}
+In keyboard view the two sidebar columns become performance controls instead of audition pads. Each column has its own control, chosen from the list below. By default the left column is VELOCITY (red) and the right column is MOD WHEEL (blue).
 
-<Unwritten>
-  See [Selectable Sidebar
-  Controls](/features/community_features#4415---selectable-sidebar-controls).
-</Unwritten>
+To change a column's control, hold the top pad of the column and :key[Turn Horizontal]. The display shows the name of each control as you go. The two columns can't hold the same control.
+
+- **Velocity** (red): sets the velocity of the notes you play. Hold a pad to play at that velocity while it's held and return to default when you let go. Tap a pad to make its velocity the new default. To set the range of the column, hold the top or bottom pad and :key[Turn Vertical].
+- **Modwheel** (blue): sets the mod wheel (Y) value in the same way, with the same hold, tap and range controls.
+- **Chords** (green): hold or tap a pad to choose a chord: 5th, Sus2, Minor, Major, Sus4, Minor7, Dom7 or Major7, all in closed root position. Each note you play becomes the root of that chord. Tap the current chord again to go back to single notes. This control isn't offered in the chord keyboard layouts.
+- **Song Chord Memory** (cyan): hold a chord on the main pads and press a sidebar pad to store it, then press that pad to play the chord back. You can play over the stored chords. :key[Shift + Pad] clears a stored chord. Song chord memory is shared by every clip and saved with the song.
+- **Clip Chord Memory** (purple): works the same way, but the chords belong to the current clip only.
+- **Scales** (yellow): hold a pad to change the scale temporarily, or tap it to make that scale the new one. The pads start with the first seven scale modes; hold a pad and :key[Turn Vertical] to put any scale on it. If the notes already in your clips don't fit the new scale, the display shows CAN'T.
+- **Song macros**: plays the song's macros. See [Song Macros](/guidebook/12-session-view/07-song-macros).
+- **DX operators**: only offered on a DX7 synth. See [DX7 Synth](/guidebook/07-synthesizers/08-dx7-synth).
+
+Holding a velocity or mod wheel pad only changes the value while it's held. If you would rather a held pad stayed at its value, turn the momentary behaviour off with `SETTINGS > DEFAULTS > UI > KEYBOARD > SIDEBAR CONTROLS > MOMENTARY VELOCITY` and `MOMENTARY MODWHEEL`.
+
+Because the sidebar is now used for controls, pressing a sidebar pad no longer exits the menus in keyboard view. To get that behaviour back, turn on `SETTINGS > COMMUNITY FEATURES > KB VIEW SIDEBAR MENU EXIT`; the top left sidebar pad then exits the `SETTINGS` and `SOUND` menus.
+
+See [Selectable Sidebar Controls](/features/community_features#4415---selectable-sidebar-controls) for the details.
 
 ## Chord keyboard and chord library <Badge text="C1.2" variant="tip" />
 
-{/* TODO(kate): Features page: /features/chord_keyboard; community_features: 4.4.1.6, 4.4.1.7; CHANGELOG.mdx: L678, L679 */}
+Two extra keyboard layouts are built for playing chords with one finger. They are still experimental, so they are hidden until you turn on `SETTINGS > COMMUNITY FEATURES > CHORD KEYBOARDS`. Then, in a synth, MIDI or CV clip, press :key[Keyboard] and hold :key[Keyboard + Turn Select] until the display shows CHORD (CORK on 7SEG) or CHORD LIBRARY (CORL).
 
-<Unwritten>See [Chord Keyboard](/features/chord_keyboard).</Unwritten>
+### Chord keyboard
+
+The chord keyboard lays out chords built from the song's scale. It only works with the modes of the major scale (major, minor, dorian, phrygian, lydian, mixolydian and locrian). Entering it turns the clip's scale mode off and it can't be turned back on in this layout, but the chords still follow the song's scale and root note. :key[Turn Horizontal] or :key[Turn Vertical] to move up or down by scale degrees.
+
+The chords take up the first 14 columns. The top two pads of the rightmost main column choose the mode: the top pad (blue) for row mode and the pad below it (purple) for column mode. :key[Shift + Turn Horizontal] also switches between them.
+
+- **Column mode** (the default) puts chords that do the same job in the same column, so you can swap one for another. In a major scale the first column holds versions of the I chord, the second versions of the ii chord, and so on. Some of these voicings use notes outside the scale.
+- **Row mode**, based on the Launchpad Pro's chord mode, spreads the notes of each scale degree across a row so you can build your own chords by pressing several pads. The simpler intervals are on the left and the more unusual ones on the right. The last column plays a triad on the row's root.
+
+Pads are coloured by chord quality: blue for major, purple for minor, cyan for dominant, green for diminished, greyish blue for augmented and yellow for anything else.
+
+### Chord library
+
+The chord library gives each column a root note, all twelve notes in turn, with a different chord on each row: root notes on the bottom row, then major triads, minor triads and so on upwards. Each column has its own colour, repeating every octave. :key[Turn Horizontal] to change the root notes and :key[Turn Vertical] to reach more chords. To change the voicing, hold a pad and :key[Press Turn Horizontal]; this changes the voicing of every chord on that row. The display shows the name of each chord as you play it.
+
+In scale mode, the chords whose notes are all in the scale are bright and the others are dimmed. Recording chords with notes outside the scale while scale mode is on adds those notes to the song's scale.
+
+See [Chord Keyboard and Library](/features/chord_keyboard) for the details, including the intervals used in row mode and how the chord names are written.
 
 ## Piano keyboard <Badge text="C1.3" variant="tip" />
 
-{/* TODO(kate): community_features: 4.4.1.8; CHANGELOG.mdx: L377 */}
+The PIANO layout (PIAN on 7SEG) turns the grid into a classic piano keyboard. Each pair of rows is one keyboard, with the white keys on the lower row and the black keys on the row above. Each pair starts an octave above the one below, so the screen covers about five octaves, each in its own colour.
 
-<Unwritten>
-  See [Display Piano Keyboard
-  Layout](/features/community_features#4418---display-piano-keyboard-layout).
-</Unwritten>
+- :key[Turn Vertical] to move up or down an octave.
+- :key[Turn Horizontal] to start the keyboard on a different white key than C.
+- In scale mode the notes of the scale are brighter than the others, and the root note is the brightest.
+- The notes you play are also lit in the other octaves, and incoming MIDI notes are highlighted.
+
+Select it with :key[Keyboard + Turn Select], or make it the default layout in `SETTINGS > DEFAULTS > UI > KEYBOARD > LAYOUT`.
+
+See [Display Piano Keyboard Layout](/features/community_features#4418---display-piano-keyboard-layout) for the details.

@@ -15,9 +15,8 @@ guidebook:
   mergeStatus: "unreviewed"
 ---
 
-import { Steps } from "@astrojs/starlight/components"
+import { Badge, Steps } from "@astrojs/starlight/components"
 import StepFocus from "../../../../components/guidebook/StepFocus.astro"
-import VersionNote from "../../../../components/guidebook/VersionNote.astro"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
@@ -53,11 +52,21 @@ More in-depth details of the controls will come later. Some of the basic and fun
 
 </Steps>
 
-Note that turning the :key[Select] encoder will scroll to navigate menu options. To jump +/-5 options and speed up scrolling use :key[Shift] + Encoder, i.e. Hold :key[Shift + Turn Select]
+## Scrolling through menus
 
-{/* TODO(kate): community_features: 3.20; CHANGELOG.mdx: L734 */}
+Turning the :key[Select] encoder scrolls through menu options and values. To jump 5 options or steps at a time, hold :key[Shift] while turning: :key[Shift + Turn Select].
 
-<VersionNote version="C1.1" label="Hold press time">
-  See [Default Hold Press
-  Time](/features/community_features#320---default-hold-press-time).
-</VersionNote>
+## Gold encoder values
+
+When you turn a gold encoder, a pop-up shows the parameter's value (on OLED it also shows its name).
+
+## Shift button <Badge text="C1.0" variant="tip" />
+
+:key[Shift] normally works only while you hold it. Two community features change this, both off by default:
+
+- `SETTINGS > COMMUNITY FEATURES > STICKY SHIFT`: a quick tap on :key[Shift] locks shift on until you tap it again. Holding :key[Shift] while you press another button still works as a normal, momentary shift.
+- `SETTINGS > COMMUNITY FEATURES > LIGHT SHIFT`: the :key[Shift] LED lights while shift is active. Turning sticky shift on also turns this on so you can see when shift is locked. You can turn it off again afterwards if it bothers you.
+
+<span id="hold-press-time"></span>
+
+Whether a press counts as a tap or a hold is set by `SETTINGS > DEFAULTS > HOLD PRESS TIME` <Badge text="C1.1" variant="tip" />. It runs from 50 MS to 1 SEC in 50 ms steps with the default at 100 MS. The same setting is used by sticky shift, the performance view pads and the keyboard view sidebar controls. See [Default Hold Press Time](/features/community_features#320---default-hold-press-time) for the details.

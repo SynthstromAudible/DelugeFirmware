@@ -1,5 +1,6 @@
 ---
 title: "21.6 OLED Display"
+description: "OLED display options, including 7SEG emulation, rounded corners and the saving animation."
 sidebar:
   order: 5
 guidebook:
@@ -14,8 +15,6 @@ guidebook:
 
 import StepFocus from "../../../../components/guidebook/StepFocus.astro"
 import { Badge } from "@astrojs/starlight/components"
-import Unwritten from "../../../../components/guidebook/Unwritten.astro"
-import VersionNote from "../../../../components/guidebook/VersionNote.astro"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
@@ -23,18 +22,22 @@ import VersionNote from "../../../../components/guidebook/VersionNote.astro"
 
 ## 7SEG emulation <Badge text="C1.1" variant="tip" />
 
-{/* TODO(kate): CHANGELOG.mdx: L752 */}
+A Deluge with an OLED display can imitate the four-character 7SEG display of earlier Deluges. This is useful for seeing how something looks on a 7SEG Deluge, for example when helping someone who has one, or if you simply prefer the plainer display. Choose the mode in `SETTINGS > COMMUNITY FEATURES > EMULATED DISPLAY`:
 
-<Unwritten />
+- `OLED`: the normal display. This is the default.
+- `TOGGLE`: press :key[Shift + LearnInput + AffectEntire] to switch between the OLED display and the emulated 7SEG display at any time.
+- `7SEG`: the Deluge starts up with the emulated 7SEG display. The same shortcut switches back to the OLED display until the next start-up.
 
-{/* TODO(kate): CHANGELOG.mdx: L540 */}
+Menus and messages then use their 7SEG names, as listed throughout this guidebook. A Deluge with a 7SEG display has the same setting, with the choices the other way round, but it needs an app that mirrors the display over USB to show the OLED screen (see [SysEx](/guidebook/18-midi/15-sysex-lumi#sysex)).
 
-<VersionNote version="C1.2" label="Fonts" />
+<span id="fonts"></span>
 
-{/* TODO(kate): PRs: #4793; Not confirmed in the changelog: confirm before writing. */}
+The OLED fonts and character spacing were redrawn in <Badge text="C1.2" variant="tip" /> to make text clearer and neater.
 
-<VersionNote version="C1.3" label="Rounded corners" />
+<span id="rounded-corners"></span>
 
-{/* TODO(kate): CHANGELOG.mdx: L172, L174 */}
+Menu highlights, value boxes and pop-ups on the OLED have rounded corners <Badge text="C1.3" variant="tip" />. If you prefer square corners, turn off `SETTINGS > COMMUNITY FEATURES > ROUNDED CORNERS`.
 
-<VersionNote version="C1.3" label="Saving animation" />
+<span id="saving-animation"></span>
+
+While the Deluge saves or loads a file, a small animation plays in the top right corner of the OLED <Badge text="C1.3" variant="tip" />, so you can keep reading the display while you browse presets.

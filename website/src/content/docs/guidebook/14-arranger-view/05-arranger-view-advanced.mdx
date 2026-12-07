@@ -16,10 +16,7 @@ guidebook:
 ---
 
 import StepFocus from "../../../../components/guidebook/StepFocus.astro"
-import { Steps } from "@astrojs/starlight/components"
-import { Badge } from "@astrojs/starlight/components"
-import Unwritten from "../../../../components/guidebook/Unwritten.astro"
-import VersionNote from "../../../../components/guidebook/VersionNote.astro"
+import { Badge, Steps } from "@astrojs/starlight/components"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
@@ -72,37 +69,52 @@ Arranger view is a powerful persona and view within Deluge. Understanding the ba
 
 </Steps>
 
-{/* TODO(kate): CHANGELOG.mdx: L530 */}
+<span id="playing-from-the-scroll-position"></span>
 
-<VersionNote version="C1.2" label="Playing from the scroll position" />
+With playback stopped, :key[Play] starts the arrangement from the beginning and :key[Horizontal + Play] starts it from the current scroll position, the left edge of the screen.
+
+Two things swap these round, so that :key[Play] on its own starts from where you're looking and :key[Horizontal + Play] starts from the beginning <Badge text="C1.2" variant="tip" />:
+
+- Turning on `SETTINGS > COMMUNITY FEATURES > ALTERNATIVE PLAYBACK START BEHAVIOUR` (`STAR` on 7SEG), which works in every view.
+- Having cross screen auto scroll on in arranger view.
+
+See [Playback Start (Restart) Behaviour](/features/playback_start_restart_behaviour) for every combination.
 
 ## Clip rendering <Badge text="C1.2" variant="tip" />
 
-{/* TODO(kate): CHANGELOG.mdx: L662, L664 */}
+Clip instances are drawn so that you can read their shape at a glance.
 
-<Unwritten />
+- The **head**, the first pad of an instance, is lit brightly in the clip's colour.
+- **Loop points**, the pads where the clip starts again when the instance is longer than the clip, are lit dimly in the clip's colour.
+- The **tail**, the pads in between, is lit dimly in a paler version of the clip's colour.
+
+White (arranger-only) clip instances follow the same pattern in white, with a dimmer tail instead of a paler one.
 
 ## Starting from a held clip pad <Badge text="C1.3" variant="tip" />
 
-{/* TODO(kate): community_features: 3.30; CHANGELOG.mdx: L253, L273, L277 */}
+To hear the arrangement from a particular point, hold a pad of a clip instance there and press :key[Play]. Playback starts from the pad you're holding, whatever the playback start settings are. If the arrangement is already playing, it restarts from that pad.
 
-<Unwritten>
-  See [Added ability to Start / Restart Playback from Specific Clip Pad in
-  Arranger
-  View](/features/community_features#330---added-ability-to-start--restart-playback-from-specific-clip-pad-in-arranger-view).
-</Unwritten>
+See [Added ability to Start / Restart Playback from Specific Clip Pad in Arranger View](/features/community_features#330---added-ability-to-start--restart-playback-from-specific-clip-pad-in-arranger-view) and [Playback Start (Restart) Behaviour](/features/playback_start_restart_behaviour) for the details.
 
 ## Tempo automation <Badge text="C1.2" variant="tip" />
 
-{/* TODO(kate): CHANGELOG.mdx: L655; PRs: #4942 */}
+The song tempo can be automated in the arrangement, for a tempo change between sections, a slow-down at the end or a gradual build.
 
-<Unwritten />
+<Steps>
+
+1. In arranger view, press :key[Record] and then :key[Play] to start recording into the arrangement.
+2. :key[Turn Tempo] (or :key[Press Turn Tempo] for the other step size) as the arrangement plays. The tempo changes are recorded where they happen.
+3. Press :key[Play] to stop.
+
+</Steps>
+
+You can also set the tempo at a specific point without recording <Badge text="C1.3" variant="tip" />. Hold the pad of a clip instance at that point and :key[Turn Tempo]. The first turn shows the tempo at that position; turning again changes it from there up to the next tempo change. This doesn't work while the Deluge is following an external clock.
+
+To remove all tempo automation from the song, press :key[Shift + Tempo].
 
 ## Inserting and deleting time with automation <Badge text="C1.3" variant="tip" />
 
-{/* TODO(kate): CHANGELOG.mdx: L255, L345 */}
-
-<Unwritten />
+When you insert or delete time with :key[Shift + Turn Horizontal] (see [Inserting or deleting time slots in arranger](/guidebook/14-arranger-view/03-arranger-view-basics#inserting-or-deleting-time-slots-in-arranger)), the song's arrangement automation moves with the clip instances, including tempo automation and the song-level effects. Time is inserted or deleted at the left edge of the screen, and you can't do it while the arrangement is playing.
 
 :::note[See also]
 
