@@ -18,7 +18,8 @@ The table holds four kinds of entry, and this script checks each:
 - the tree ([tree] and [[directory]]): no directory under src/ that the table does not list, no file at the src/
   root it does not list, and no file under src/ at a path the legacy tree also has, because the legacy root precedes
   src/ on the include path and one of the two would be shadowed;
-- the legacy tree's source-file count, which may only fall.
+- the legacy tree's source-file count, which may only fall;
+- every library's README (rule 10): a library without README.md at its root counts one, held by the baseline.
 
 Usage:
     scripts/check_layers.py            # check, exit 1 on any violation
@@ -66,6 +67,7 @@ PLAIN_INCLUDE = re.compile(
 ANY_INCLUDE = re.compile(r'^\s*#\s*include\s*[<"]([^">]+)[>"]')
 QUOTED_INCLUDE = re.compile(r'^\s*#\s*include\s*"([^"]+)"')
 LEGACY_RULE = "legacy-shrinks"
+README_RULE = "library-readme"
 
 # The C++23 standard library headers, including the C compatibility headers (<cstdint>, not <stdint.h>).
 STANDARD_HEADERS = frozenset(
@@ -186,7 +188,8 @@ class Library:
     """A declared-dependency library: where it lives, its own include prefix, and what else it may include.
 
     A may_include entry ending in "/" admits every header under it; any other entry admits that one header. system
-    lists the non-C++ headers (C headers, intrinsics) it may include in angle brackets.
+    lists the non-C++ headers (C headers, intrinsics) it may include in angle brackets. clean marks a library with
+    no shape findings left, which check_shape.py then holds at none.
     """
 
     name: str
@@ -194,6 +197,7 @@ class Library:
     prefix: str
     may_include: tuple[str, ...] = ()
     system: tuple[str, ...] = ()
+    clean: bool = False
 
 
 @dataclass(frozen=True)
@@ -244,6 +248,7 @@ def load_config(path: Path) -> Config:
             prefix=entry["prefix"],
             may_include=tuple(entry.get("may_include", ())),
             system=tuple(entry.get("system", ())),
+            clean=entry.get("clean", False),
         )
         for entry in raw.get("library", [])
     )
@@ -547,11 +552,15 @@ def legacy_count(config: Config, repo: Path) -> int:
 def all_counts(config: Config, repo: Path) -> dict[tuple[str, str], int]:
     counts = rule_counts(config, repo)
     counts[(config.tree.legacy, LEGACY_RULE)] = legacy_count(config, repo)
+    for library in config.libraries:
+        counts[(library.root, README_RULE)] = (
+            0 if (repo / library.root / "README.md").is_file() else 1
+        )
     return counts
 
 
 def is_shrink_only(config: Config, rule_name: str) -> bool:
-    return rule_name == LEGACY_RULE or any(
+    return rule_name in (LEGACY_RULE, README_RULE) or any(
         rule.name == rule_name and rule.shrink_only for rule in config.rules
     )
 
@@ -559,6 +568,8 @@ def is_shrink_only(config: Config, rule_name: str) -> bool:
 def reason_of(config: Config, rule_name: str) -> str:
     if rule_name == LEGACY_RULE:
         return "the legacy tree only shrinks: code leaves it by rewrite, and nothing is added"
+    if rule_name == README_RULE:
+        return "every library has a README stating its rules (rule 10)"
     return next((rule.reason for rule in config.rules if rule.name == rule_name), "")
 
 
