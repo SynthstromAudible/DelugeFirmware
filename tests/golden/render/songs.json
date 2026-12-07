@@ -131,6 +131,14 @@
   "rms_db": -19.6,
   "sha256": "6a826bc4f7e7aebbe42ec9e90e203d90522f76a935816e44dcda3d5441d6cf4c"
  },
+ "RS_CV_ARP": {
+  "cv": "279:42ffe55161f38325",
+  "frames": 384000,
+  "midi": "420:fe8a0cb4a5860247",
+  "peak": 142080256,
+  "rms_db": -31.24,
+  "sha256": "8b419d0eb4b25734b337cf59161f2a169347ee8b92abe2e576411e5e6dafefc6"
+ },
  "RS_CV_EXPRESSION": {
   "cv": "1675:4e95d6bff618ecea",
   "frames": 384000,
@@ -288,6 +296,14 @@
   "peak": 177762560,
   "rms_db": -31.16,
   "sha256": "03d894119f5a50fd0e489427ced66f9ae45e5ada31c955fef0ed78b2db42e73a"
+ },
+ "RS_MIDI_CC": {
+  "cv": "0:cbf29ce484222325",
+  "frames": 384000,
+  "midi": "534:5ef40f20f8a8a653",
+  "peak": 142080256,
+  "rms_db": -31.24,
+  "sha256": "950dd1eb8765db9388bd2fad4e1c88fcbd8099f941bb948ff665c5ca15b0d9db"
  },
  "RS_MIDI_MPE": {
   "cv": "0:cbf29ce484222325",
