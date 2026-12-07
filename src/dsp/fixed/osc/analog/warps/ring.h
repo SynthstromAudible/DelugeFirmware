@@ -16,6 +16,7 @@
  */
 #pragma once
 
+#include "dsp/core/neon_estimates.h"
 #include "dsp/fixed/osc/analog/cores/sine.h"
 #include "dsp/fixed/osc/analog/driver.h"
 #include "dsp/fixed/osc/analog/warp.h"
@@ -29,10 +30,16 @@ namespace deluge::dsp::fixed::analog {
 /// Ring modulation: a sine at a ratio of its oscillator's pitch, multiplying its oscillator's output.
 ///
 /// - Timbre is the ratio, as FM's: 1 is the oscillator's pitch, 2 an octave up, 1.5 a fifth.
-/// - Colour is the depth, ramped across the block: the oscillator times 1 − d + d · sine, with d = |colour| (to 1). At
-///   0 the oscillator's left as it is; at 1 it's a full ring modulator, every partial of the oscillator split into a
-///   sum and a difference tone either side of it, the sine's pitch apart, and the oscillator itself gone; between, the
-///   oscillator stays in under its sidebands (amplitude modulation).
+/// - Colour is the depth, ramped across the block: the oscillator times g · (1 − d + d · sine), with d = |colour| (to
+///   1). At 0 the oscillator's left as it is; at 1 it's a full ring modulator, every partial of the oscillator split
+///   into a sum and a difference tone either side of it, the sine's pitch apart, and the oscillator itself gone;
+///   between, the oscillator stays in under its sidebands (amplitude modulation).
+/// - g keeps the level where it was at every depth: 1 / √((1 − d)² + d²/2), as a sine unrelated to the oscillator
+///   takes (1 − d)² + d²/2 of its power. Without it, a full ring modulator is 3 dB down and the dip deepest at d = ⅔,
+///   4.8 dB. It's 1 at 0, √3 at ⅔ and √2 at 1, and the multiplier's peak (where the sine's at its top) is g itself:
+///   at most √3, so a square comes out at up to ±1.73, inside the ±2 a unit can reach (a narrow pulse's already near
+///   it). Where the sine lines up with the oscillator (a sine at a ratio of 1, a saw at 0.5) the level's off by as
+///   much as they're correlated, as it was before: a sine at a ratio of 1 comes out 1.8 dB up at full depth.
 /// - Shape is the sine's own feedback, as FM's (FeedbackSineCore): the sine grows harmonics, and each makes sidebands
 ///   of its own.
 ///
@@ -48,21 +55,38 @@ struct RingWarp {
 		return ratio_increment(pitch, params.timbre.start);
 	}
 
+	/// What the oscillator and the sine are each multiplied by at depth @p depth, lanewise: g · (1 − d) and g · d (see
+	/// above). g by NEON's estimate and a Newton step (neon::reciprocal_sqrt<1>(), as the cores' levels): within about
+	/// 2e-5, 0.0002 dB. (1 − d)² + d²/2 is from ⅓ to 1, where the estimate's good
+	struct Amounts {
+		Argon<float> dry;  ///< g · (1 − d)
+		Argon<float> sine; ///< g · d
+	};
+	[[gnu::always_inline]] static Amounts amounts(Argon<float> depth) {
+		const Argon<float> dry = Argon<float>{1.f} - depth;
+		const Argon<float> power = (dry * dry).MultiplyAdd(depth * depth, Argon<float>{0.5f});
+		const Argon<float> gain = neon::reciprocal_sqrt<1>(power);
+		return {dry * gain, depth * gain};
+	}
+
 	/// Renders the sine (@p state, at @p increment) over an @p n sample block straight into @p multipliers, what each
-	/// of its oscillator's output samples is multiplied by (room for n rounded up to 4): 1 + d · (sine − 1), the depth
-	/// d ramped across the block. The oscillator's own pass then reads them (Multiplied). The sine itself is never
-	/// stored. One sample late, as every unit.
+	/// of its oscillator's output samples is multiplied by (room for n rounded up to 4): g · (1 − d) + g · d · sine,
+	/// the two amounts each ramped across the block from the depth's ends. The oscillator's own pass then reads them
+	/// (Multiplied). The sine itself is never stored. One sample late, as every unit.
 	/// @param per_n 1 / @p n
 	[[gnu::noinline]] static void render(const BlockParams& params, uint32_t increment, int32_t n, float per_n,
 	                                     UnitState& state, float* multipliers) {
-		// The depth, |colour| to 1, at the block's start and end (lanes 0 and 1, the shape after it in the others): as
-		// a vector, as std::min would wait on the VFP's flags (vmrs)
-		const Argon<float> ends = Argon<float>::Load(&params.colour.start).Absolute().Min(Argon<float>{1.f});
-		StreamedRamp depth{ends, per_n};
+		// The depth, |colour| to 1, at the block's start and end (lanes 0 and 1, the shape after it in the others,
+		// harmless): as a vector, as std::min would wait on the VFP's flags (vmrs). Its amounts first, so the
+		// estimate's chain of dependent steps runs under the sine's coeffs and the stream's setup
+		const Argon<float> depth = Argon<float>::Load(&params.colour.start).Absolute().Min(Argon<float>{1.f});
+		const Amounts ends = amounts(depth);
 		const Core::Coeffs coeffs = Core::coeffs(params);
+		StreamedRamp dry{ends.dry, per_n};
+		StreamedRamp sine{ends.sine, per_n};
 		PlainRamp ramp;
 		state.held = stream_unit<Core>(coeffs, n, increment, ramp, state, [&]<class V>(int32_t i, V samples) {
-			V{1.f}.MultiplyAdd(samples - V{1.f}, depth.template next<V>()).StoreTo(multipliers + i);
+			dry.template next<V>().MultiplyAdd(samples, sine.template next<V>()).StoreTo(multipliers + i);
 		});
 	}
 };

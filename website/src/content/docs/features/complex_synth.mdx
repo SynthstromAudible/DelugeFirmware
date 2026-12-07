@@ -147,13 +147,13 @@ which gives metallic, clangorous tones.
 
 - `COLOUR` (0 to 50, the level) is the depth. At low levels the oscillator stays in under the new tones (amplitude
   modulation): 0.04 of the way at 10, 0.16 of the way at 20, a quarter of the way at 25. At 50 it's a full ring
-  modulator, and the oscillator's own pitch is gone. At 0 the modulator
-  is off.
+  modulator, and the oscillator's own pitch is gone. At 0 the modulator is off. The loudness stays about the same at
+  every depth.
 - `RATIO` (0.01 to 32.00) is the modulator's pitch, so how far apart the new tones are.
 - `SHAPE` (0 to 50) is the modulator's own feedback, as for `FM`: the sine grows harmonics, and each one adds tones of
   its own.
 
-![A saw under a RINGMOD modulator at COLOUR 0, 25 and 50, with RATIO 1.00 and SHAPE 0: 0 is the plain saw; at 25 the modulator bends the saw; at 50 only the ring modulated wave is left, smaller and rounder.](./assets/complex_synth/ring-level.svg)
+![A saw under a RINGMOD modulator at COLOUR 0, 25 and 50, with RATIO 1.00 and SHAPE 0: 0 is the plain saw; at 25 the modulator bends the saw; at 50 only the ring modulated wave is left, rounder.](./assets/complex_synth/ring-level.svg)
 
 ![A saw under a RINGMOD modulator at RATIO 0.50, 1.00 and 2.00, with COLOUR 25 (a quarter depth) and SHAPE 0: the saw with a ripple from a sine that runs half, one and two cycles in each of the saw's, so 0.50 repeats every two cycles.](./assets/complex_synth/ring-ratio.svg)
 
