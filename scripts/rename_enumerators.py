@@ -6,21 +6,24 @@
 """Rename an enum's enumerators by the compiler's errors.
 
 A name like `Kind::SLOT` belongs to dozens of enums, so a text substitution cannot tell its callers apart; the
-compiler can. Rename the enumerators in the enum's definition by hand, then run this: it runs each build, takes every
+compiler can. Rename the enumerators in the enum's definition by hand, then run this: it builds each CMake tree
+(`cmake --build DIR [--config CONFIG] -- -k 0`), takes every
 `no member named '<OLD>' in '<enum>'` error for the enum and the names in the map, replaces the name at the error's
-line and column, and builds again, until every build passes or a round finds nothing to fix.
+line and column (a relative path is read from the tree's directory, where ninja runs the compiler), and builds again,
+until every tree builds or a round finds nothing to fix.
 
 It edits only a place whose text is the name it replaces, and reads every file of a round before it writes any, so a refusal
 leaves the tree untouched. A `use of undeclared identifier` (a caller behind `using enum`) is printed for a hand fix.
 
 Usage:
     scripts/rename_enumerators.py --enum deluge::plugin::Status --map CONTINUE=Continue --map TAIL=Tail \\
-        --build "cmake --build build/test-host --config Debug -- -k 0" [--build "…"]
+        --tree build:Release --tree build/test-host:Debug --tree build/test-arm
 """
 
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import subprocess
 import sys
@@ -44,15 +47,18 @@ class Fix:
     new: str
 
 
-def fixes(build_output: str, enum: str, mapping: dict[str, str]) -> list[Fix]:
-    """Each place @p build_output says lacks one of @p mapping's old names in @p enum, once."""
+def fixes(
+    build_output: str, enum: str, mapping: dict[str, str], base: str = ""
+) -> list[Fix]:
+    """Each place @p build_output says lacks one of @p mapping's old names in @p enum, once; a relative path is read
+    from @p base, the directory the compiler ran in."""
     found: dict[Fix, None] = {}
     for m in NO_MEMBER.finditer(build_output):
         if m.group("enum") == enum and m.group("old") in mapping:
             old = m.group("old")
             found[
                 Fix(
-                    m.group("file"),
+                    os.path.normpath(os.path.join(base, m.group("file"))),
                     int(m.group("line")),
                     int(m.group("column")),
                     old,
@@ -64,9 +70,10 @@ def fixes(build_output: str, enum: str, mapping: dict[str, str]) -> list[Fix]:
 
 def apply(fixes: list[Fix], repo: Path) -> list[str]:
     """Make @p fixes (paths relative to @p repo, or absolute); the problems, with nothing written, if any refuses."""
-    by_file: dict[Path, list[Fix]] = {}
+    by_file: dict[Path, dict[tuple[int, int, str, str], Fix]] = {}
     for fix in fixes:
-        by_file.setdefault(repo / fix.file, []).append(fix)
+        path = Path(os.path.realpath(repo / fix.file))
+        by_file.setdefault(path, {})[(fix.line, fix.column, fix.old, fix.new)] = fix
     problems: list[str] = []
     rewritten: dict[Path, str] = {}
     for path, file_fixes in by_file.items():
@@ -74,7 +81,7 @@ def apply(fixes: list[Fix], repo: Path) -> list[str]:
             problems.append(f"{path}: no such file")
             continue
         lines = path.read_text().splitlines(keepends=True)
-        for fix in sorted(file_fixes, key=lambda f: (f.line, -f.column)):
+        for fix in sorted(file_fixes.values(), key=lambda f: (f.line, -f.column)):
             start = fix.column - 1
             text = lines[fix.line - 1] if fix.line <= len(lines) else ""
             if text[start : start + len(fix.old)] != fix.old or re.match(
@@ -99,28 +106,34 @@ def main(argv: list[str] | None = None) -> int:
         "--enum", required=True, help="the enum's qualified name, as clang prints it"
     )
     parser.add_argument("--map", action="append", required=True, metavar="OLD=New")
-    parser.add_argument("--build", action="append", required=True, metavar="COMMAND")
+    parser.add_argument(
+        "--tree", action="append", required=True, metavar="DIR[:CONFIG]"
+    )
     args = parser.parse_args(argv)
     mapping = dict(pair.split("=", 1) for pair in args.map)
 
     while True:
-        outputs, failed = [], False
-        for command in args.build:
+        outputs, found, failed = [], {}, False
+        for tree in args.tree:
+            directory, _, config = tree.partition(":")
+            command = ["cmake", "--build", directory]
+            command += ["--config", config] if config else []
             result = subprocess.run(
-                command,
-                shell=True,
+                [*command, "--", "-k", "0"],
                 cwd=REPO,
                 capture_output=True,
                 text=True,
                 check=False,
             )
-            outputs.append(result.stdout + result.stderr)
+            out = result.stdout + result.stderr
+            outputs.append(out)
+            found.update(dict.fromkeys(fixes(out, args.enum, mapping, base=directory)))
             failed |= result.returncode != 0
         if not failed:
-            print("every build passes")
+            print("every tree builds")
             return 0
         output = "\n".join(outputs)
-        round_fixes = fixes(output, args.enum, mapping)
+        round_fixes = list(found)
         if not round_fixes:
             print("\n".join(dict.fromkeys(ERROR.findall(output))))
             print(

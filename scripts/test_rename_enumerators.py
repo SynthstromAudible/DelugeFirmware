@@ -50,6 +50,21 @@ class Parsing(unittest.TestCase):
         )
         self.assertEqual(len(fixes(line * 2, E, {"TAIL": "Tail"})), 1)
 
+    def test_a_relative_path_is_read_from_the_build_tree(self):
+        out = "../../src/a.cpp:3:9: error: no member named 'TAIL' in 'deluge::plugin::Status'\n"
+        self.assertEqual(
+            fixes(out, E, {"TAIL": "Tail"}, base="build/test-host"),
+            [Fix("src/a.cpp", 3, 9, "TAIL", "Tail")],
+        )
+
+    def test_one_place_seen_from_two_trees_is_one_fix(self):
+        a = "../src/a.h:3:9: error: no member named 'TAIL' in 'deluge::plugin::Status'\n"
+        b = "../../src/a.h:3:9: error: no member named 'TAIL' in 'deluge::plugin::Status'\n"
+        found = fixes(a, E, {"TAIL": "Tail"}, base="build") + fixes(
+            b, E, {"TAIL": "Tail"}, base="build/test-arm"
+        )
+        self.assertEqual(set(found), {Fix("src/a.h", 3, 9, "TAIL", "Tail")})
+
 
 class Applying(unittest.TestCase):
     def setUp(self):
@@ -77,6 +92,18 @@ class Applying(unittest.TestCase):
         )
         self.assertEqual(problems, [])
         self.assertEqual(path.read_text(), "a(S::Tail, S::Tail);\n")
+
+    def test_one_place_named_absolute_and_relative_is_fixed_once(self):
+        path = self.plant("x = Status::TAIL;\n")
+        problems = apply(
+            [
+                Fix("a.cpp", 1, 13, "TAIL", "Tail"),
+                Fix(str(path), 1, 13, "TAIL", "Tail"),
+            ],
+            self.root,
+        )
+        self.assertEqual(problems, [])
+        self.assertEqual(path.read_text(), "x = Status::Tail;\n")
 
     def test_apply_refuses_a_column_that_is_not_the_old_name(self):
         path = self.plant("x = Status::TAIL;\n")
