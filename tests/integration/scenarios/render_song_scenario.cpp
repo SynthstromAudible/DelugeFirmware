@@ -103,6 +103,9 @@
 ///   - `RS-MODEL fill_delay_ms=<n> fill_read_us=<n> burst=<start>:<blocks>:<ms>`: the storage model it ran under.
 ///   - `RS-ALLOC render_allocations=<n>`: audio-tier allocations made while the output was captured, counted as
 ///     render_preset counts its own; a gate may hold it to a ceiling (`RENDER_ALLOC_MAX`, read by the check).
+///   - `RS-MIDI-OUT messages=<n> hash=<16 hex>`, `RS-CV writes=<n> hash=<16 hex>`: every MIDI message and CV voltage
+///     sent while the output was captured, counted and digested in order (util/output_trace.h); a gate may record them
+///     (`RENDER_RECORD_OUTPUTS`, read by the check).
 ///   - `RS-RESULT failures=<n>`.
 
 #include "scenarios/drum_rebuild.h"
@@ -160,6 +163,7 @@
 #include "processing/players/player_block.h"
 #include "processing/players/playing_value.h"
 #include "scenarios/slot_coherence.h"
+#include "util/output_trace.h"
 #include "util/structural_edit_probe.h"
 
 #include <algorithm>
@@ -1426,6 +1430,8 @@ void stepPlay() {
 		inputRoutine();
 	}
 	g_allocationBase = deluge::memory::audioTierAllocations();
+	deluge::output_trace::midi.reset(); // what the render sends while the output is captured (RS-MIDI-OUT, RS-CV)
+	deluge::output_trace::cv.reset();
 	deluge_host_capture_start();
 	if (g_arrangeRecord) {
 		if (g_undoTake || g_undoMidTakeAt) {
@@ -1842,6 +1848,10 @@ void report() {
 #endif
 	}
 	printf("RS-ALLOC render_allocations=%u\n", g_allocations);
+	printf("RS-MIDI-OUT messages=%u hash=%016llx\n", deluge::output_trace::midi.count,
+	       static_cast<unsigned long long>(deluge::output_trace::midi.hash));
+	printf("RS-CV writes=%u hash=%016llx\n", deluge::output_trace::cv.count,
+	       static_cast<unsigned long long>(deluge::output_trace::cv.hash));
 	g_report.printResult();
 	g_stage = Stage::Done;
 }

@@ -57,6 +57,9 @@ adds what depends on the song, and why each check is here:
                       unswitched must render differently, or the switches never reached the render.
     RS-PCM            the rendered output, against its record in tests/golden/render/songs.json: the same
                       record the synth golden masters keep (sha256, frames, peak, rms_db).
+    RS-MIDI-OUT/RS-CV a gate that records its outputs (RENDER_RECORD_OUTPUTS=1) only: every MIDI message and CV
+                      voltage the firmware sent while playing, as a count and an order-sensitive digest, kept in the
+                      same record (midi, cv). A MIDI or CV instrument renders no audio, so its PCM alone pins nothing.
 
 By default the song is generated for each run by tests/golden/render/songs/make_render_song.py, so the card holds
 exactly the bytes the record was made from. An entry that names its own RENDER_SONG plays that song from its
@@ -103,6 +106,29 @@ SWITCHES = (
     "RENDER_CLIP_RESIZE",
     "RENDER_PLAY_FROM",
 )
+
+
+def _output_records(gate, result) -> dict | None:
+    """The MIDI and CV outputs' digests (RS-MIDI-OUT, RS-CV), for an entry that records them (RENDER_RECORD_OUTPUTS=1):
+    every message and voltage the render sent, in order, so a change of what is sent or of its order is a finding."""
+    out = {}
+    for tag, key, count_name in (
+        ("RS-MIDI-OUT ", "midi", "messages"),
+        ("RS-CV ", "cv", "writes"),
+    ):
+        line = result.last(tag)
+        count = int_field(line, count_name)
+        digest = field(line, "hash")
+        if count is None or digest is None:
+            gate.fail(f"{tag.strip()} — no {tag}{count_name}= hash= line")
+            return None
+        out[key] = f"{count}:{digest}"
+    if out["midi"].startswith("0:") and out["cv"].startswith("0:"):
+        gate.fail(
+            "RS-MIDI-OUT/RS-CV — the entry records outputs but the render sent no MIDI and no CV"
+        )
+        return None
+    return out
 
 
 def _pcm_record(pcm: bytes) -> dict:
@@ -551,6 +577,11 @@ def run(gate):
     gate.say(
         f"RS-PCM sha256={record['sha256']} frames={record['frames']} peak={record['peak']} rms_db={record['rms_db']}"
     )
+    if gate.env.get("RENDER_RECORD_OUTPUTS") == "1":
+        outputs = _output_records(gate, result)
+        if outputs is None:
+            return
+        record.update(outputs)
     records_path = gate.root / RECORDS
     if golden_update.updating(gate.env):
         if not gate.failures:

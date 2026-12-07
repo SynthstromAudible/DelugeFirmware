@@ -37,6 +37,7 @@
 #include "storage/smsysex.h"
 #include "sync/sd_access.h"
 #include "util/notify.h"
+#include "util/output_trace.h"
 #include "version.h"
 #include <algorithm>
 
@@ -179,6 +180,7 @@ void MidiEngine::sendMidi(MIDISource source, MIDIMessage message, int32_t filter
 	}
 	*eventStackTop_ = source;
 	++eventStackTop_;
+	deluge::output_trace::noteMidi(message.statusType, message.channel, message.data1, message.data2);
 
 	bool sendDIN = MIDIDeviceManager::dinMIDIPorts.wantsToOutputMIDIOnChannel(message, filter);
 	if (sendUSB || sendDIN) {
