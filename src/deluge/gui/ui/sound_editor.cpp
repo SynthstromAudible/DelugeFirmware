@@ -252,8 +252,6 @@ bool SoundEditor::renderMainPads(uint32_t whichRows, RGB image[][kDisplayWidth +
                                  uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth], bool drawUndefinedArea) {
 
 	if (!image) {
-		D_PRINTLN("no image");
-
 		return should_render_shortcut_overlay();
 	}
 	// Restore the underlying UI grey-out when the overlay disappears.

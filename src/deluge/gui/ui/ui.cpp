@@ -293,6 +293,16 @@ void renderingNeededRegardlessOfUI(uint32_t whichMainRows, uint32_t whichSideRow
 	whichSideRowsNeedRendering |= whichSideRows;
 }
 
+UI* getUIShowingColumn(int32_t x) {
+	for (int32_t u = numUIsOpen - 1; u >= 0; u--) {
+		UI* thisUI = uiNavigationHierarchy[u];
+		if (x < kDisplayWidth ? thisUI->renderMainPads() : thisUI->renderSidebar()) {
+			return thisUI;
+		}
+	}
+	return nullptr;
+}
+
 void uiNeedsRendering(UI* ui, uint32_t whichMainRows, uint32_t whichSideRows) {
 
 	// We might be in the middle of an audio routine or something, so just see whether the selected bit of the UI is
