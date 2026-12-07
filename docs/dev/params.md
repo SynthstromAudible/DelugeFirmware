@@ -228,9 +228,9 @@ their source and destination, CCs by CC number), and a sound's cable snapshot ho
 order and the compiled routing (`CompiledRouting`, `modulation/patch/compiled_routing.h`). The routing is immutable and
 shared: `PatchCableSet::setupPatching()` compiles a new one with the render held off and lets go of the old, a cable
 set's copy (the render's arrangement-take clones among them) holds the same one, and each snapshot holds the one it
-was built with; the count is atomic, as holders come and go on both tiers, and the last holder frees it. The render
-does not read the bases, records or routing from the snapshot yet: it plays the engine's played values and the set's
-routing, which the lane player (P5-4a2b) replaces. Every lane read on the render -- the
+was built with; the count is atomic, as holders come and go on both tiers, and the last holder frees it. A sound-family
+instance's render reads them through its player ("The players" below); the rest of the render plays the engine's
+played values and the set's routing. Every lane read on the render -- the
 cursor's next node, the value at a position, whether a param is automated -- goes through `ParamCollection::playedLane()`
 (or `ModelStackWithAutoParam::laneView()`), a read-only `project::LaneView`. A lane with no nodes is an empty view,
 base 0; every reader stops there. A lane being recorded plays its working copy instead ("Recording while playing"
@@ -285,6 +285,44 @@ either; edit-undo-redo also drives a render-tier miss on an unbound set and chec
 structural-edit probe's `PARAM_STORE` render count gates the render's store changes (`RP-STORE`, `RS-STORE`,
 param-record-diff per block, edit-undo-redo). edit-undo-redo checks over the corpus, before and after its targets'
 mutations, that every unpatched and patched lane the render's lookup finds is the one the owner's address resolves to.
+
+## The players (P5-4a2b1b)
+
+The render plays each sound-family instance from its player (`processing/players/`): a `SoundPlayer` for each sound
+(a synth, each sound drum: its unpatched, patched, cable and arp sets) and a `TrackPlayer` for each output's own
+chain (a kit's FX and arp, an audio track's). A player holds a `lane_play::PlayState` per param, in fixed arrays sized
+by the engine's counts, stepped over the lanes of the sets it is bound to through `PublishedSource` handles: lanes as
+`playedLane()` gives them (the working copy while recording, else the published snapshot), bases from the published
+bases, a cable set's records and routing from its snapshot (the routing held while bound). Each collection records the
+player bound to it (`ParamCollection::binding()`); a collection that goes unbinds it first.
+
+- **What reads it.** Every render reader takes `players::ParamReads` (`unpatched(p)`, `patched(p)`, `depth(c)`, the arp
+  values, the routing's program and destinations, ...). `Sound::reads()` and `Output::track_reads()` give the player on
+  the render tier when it plays the sets the render would read; the interaction tier keeps its manager
+  (`ManagerReads`). A render read that finds no player playing it is counted (`playerManagerReads`, alpha).
+- **The switch routine.** `Output::bindPlayer()` (a synth, a kit's `bindTrack`/`bindDrum`, an audio track) binds the
+  players to the sets the output now plays (its active clip's, a row's, else its clipless set), derives every value
+  where the clip stands (an automated lane `seek`s, any other takes its base; overrides cleared), then does the switch
+  work from the player (`performInitialPatching`, the reverb). `setActiveClip` and `setupWithoutActiveClip` call it;
+  at each block's start `players::playBlock` binds any player whose instance's sets moved without it (counted,
+  `playerLateBinds`). The audio take loop keeps every played value across its rebind (`TrackPlayer::keep`).
+- **Stepping.** The player steps each lane where its manager does, with the same `Context` (`Binding::stepped`, from
+  `AutoParam::processCurrentPos`), and follows its manager's seeks and grabs (a playhead move); it ticks at the block's
+  tick sites. While recording the manager writes the working copy's drift-back and the player takes its cursor on
+  those steps (one writer per lane). A lane whose nodes change keeps its cursor and meets them at the next node, as a
+  manager's does.
+- **What the snapshot does not carry** reaches the player as a `PlayerCommand` (`OVERRIDE`, `LATCH`, `TEMPORARY`,
+  `CANCEL_OVERRIDES`): every interaction-tier write of a played value, applied at once with the render held off (the
+  binding found from the collection), so the interaction tier's next read is what plays.
+- **The value playing now** (`players::playingValue`): the shown facts, `SetParamValue`'s and `SetPatchCable`'s old
+  value and the take's overridden lanes read the player playing the lane, else the manager.
+- **Shadow.** In alpha builds every block compares each player with its manager (`playerShadowMismatches`, the lanes a
+  switch moved counted apart): render songs print `RS-PLAYER-SHADOW` and `RS-PLAYER-READS`.
+
+Still the managers': the Sound's reactions to a value change (the param LPF, `recalculatePatchingToParam`, the arp
+rate, the reverb flag) run from the managers' notifies, which read the player on the render; the managers step beside
+the players and hold the interaction tier's values; expression, MIDI and gate rows and bend ranges (P5-4a2b2). The
+managers' stepping, and the dispatch of those reactions, move to the players there.
 
 ## The descriptor
 
