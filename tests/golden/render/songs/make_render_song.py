@@ -806,6 +806,30 @@ def mpe_automation_parts(dry: bool = False) -> tuple[str, str]:
     )
 
 
+# A synth playing a clip with its cutoff open, and a second clip of the same synth, stopped, whose cutoff ramps down
+# over the second half of the loop and back up across the loop point: launched, it starts mid-way up that ramp, where
+# the switch takes the value at the clip's position and how it moves on (a seek), not only the value (a grab).
+LAUNCH_SEEK_RAMP = f"0x{0x40000000:08X}{0x60000000:08X}{192 | 0x80000000:08X}{0x08000000:08X}{1344 | 0x80000000:08X}"
+
+
+def launch_seek_parts(dry: bool = False) -> tuple[str, str]:
+    """The synth with its playing clip and the clip to launch (its cutoff held, when @p dry): its instrument and both
+    clips."""
+    playing = CLIP.format(name="RSL", ticks=CLIP_TICKS, note=67)
+    launched = (
+        CLIP.replace('isPlaying="1"', 'isPlaying="0"')
+        .replace(
+            'lpfFrequency="0x7FFFFFFF" lpfResonance="0x80000000"',
+            f'lpfFrequency="{"0x40000000" if dry else LAUNCH_SEEK_RAMP}" lpfResonance="0x40000000"',
+        )
+        .format(name="RSL", ticks=CLIP_TICKS, note=64)
+    )
+    return (
+        SOUND.format(name="RSL", file="SAMPLES/RS/B.WAV", frames=RATE * SAMPLE_SECONDS),
+        playing + launched,
+    )
+
+
 def reverb_override_song(
     voices: list[tuple[str, str, int]], track_leads: bool, dry: bool
 ) -> str:
@@ -1639,6 +1663,8 @@ SONGS = {
     # RS_ARRANGE_TAKE with the master's params automated over two bars, for a take's undo to restore what it trimmed.
     "RS_ARRANGE_TAKE_AUTOMATED": lambda v: arrange_take_song(v, MASTER_ARRANGER),
     "RS_MPE_AUTOMATION": lambda v: parts_song(v, [mpe_automation_parts()]),
+    "RS_LAUNCH_SEEK": lambda v: parts_song(v, [launch_seek_parts()]),
+    "RS_LAUNCH_SEEK_DRY": lambda v: parts_song(v, [launch_seek_parts(dry=True)]),
     "RS_MPE_AUTOMATION_DRY": lambda v: parts_song(v, [mpe_automation_parts(dry=True)]),
     "RS_KIT_FX": lambda v: kit_song(v, FX),
     "RS_KIT_DRY": lambda v: kit_song(v, DRY),

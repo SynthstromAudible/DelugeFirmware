@@ -389,6 +389,15 @@ next events; the record was made on the managers' stepping, so a player that cam
 the player's sets (RS-PLAYER-MANAGERS), changes the render. Its dry twin RS_MPE_AUTOMATION_DRY holds the cutoff where
 it starts, with no expression.
 
+## player-launch-seek
+
+a synth clip launched mid-way up its cutoff's ramp plays the ramp from there, as the switch routine seeks it: a generated
+song (tests/golden/render/songs/make_render_song.py --song RS_LAUNCH_SEEK) whose synth plays a clip with its cutoff open
+while a second clip of the same synth waits, its cutoff ramping down over the second half of the loop and back up across
+the loop point. Launched (RENDER_LAUNCH), it starts at its loop point, mid-way up that ramp: the switch routine binds the
+synth's player to it and seeks there (the value and how it moves toward the next node), where the managers took the
+value alone and held it to the next node. Its dry twin RS_LAUNCH_SEEK_DRY holds the cutoff.
+
 ## render-pingpong-stereo-sweep
 
 ping-pong delays render as recorded in stereo, crossing channels while their rates step through new buffers: a generated

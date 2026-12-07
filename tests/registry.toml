@@ -1266,6 +1266,13 @@ areas = ["platform", "host-app", "storage", "model", "dsp", "synth", "effects", 
 env = { RENDER_GENERATED = "RS_MPE_AUTOMATION" }
 
 [[harness]]
+name = "player-launch-seek"
+template = "render-song"
+gates = "a synth clip launched mid-way up its cutoff's ramp plays the ramp from there, as the switch routine seeks it"
+areas = ["platform", "host-app", "storage", "model", "dsp", "synth", "effects", "ui-browser", "render-data"]
+env = { RENDER_GENERATED = "RS_LAUNCH_SEEK", RENDER_LAUNCH = "300:3" }
+
+[[harness]]
 name = "render-pingpong-stereo-sweep"
 template = "render-song"
 gates = "ping-pong delays render as recorded in stereo, crossing channels while their rates step through new buffers"
