@@ -312,6 +312,17 @@ void* alloc_fast(std::size_t size, std::size_t align) {
 	}
 	return track_alloc(finalize(p, size), size, __builtin_return_address(0));
 }
+void* alloc_sram(std::size_t size, std::size_t align) {
+	countIfAudioTier();
+#ifdef DELUGE_HOST
+	if (injectedAllocationFailure(size)) {
+		return nullptr; // host-only test seam (memory/heaps.h)
+	}
+#endif
+	init_heaps();
+	void* p = deluge_alloc(g_sram, size, align); // fast internal SRAM, no fallback
+	return track_alloc(finalize(p, size), size, __builtin_return_address(0));
+}
 void* alloc_sdram(std::size_t size, std::size_t align) {
 	countIfAudioTier();
 #ifdef DELUGE_HOST

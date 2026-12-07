@@ -90,8 +90,10 @@ inline constexpr ResourceHandle kNoResource = 0; ///< No lease: its view is null
 
 /// @brief Where memory should live.
 enum class Placement : uint8_t {
-	FAST,  ///< On-chip SRAM, else SDRAM.
-	LARGE, ///< SDRAM.
+	FAST,   ///< On-chip SRAM, else SDRAM.
+	LARGE,  ///< SDRAM.
+	RENDER, ///< On-chip SRAM only, null when there is none: the render's working set (memory class R). The caller
+	        ///< decides what a refusal means (a float pool spills its lines to LARGE and counts it).
 };
 
 /// @brief What a host gives an instrument: the budget, the voice clock, memory and resources. allocate, free,

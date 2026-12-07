@@ -74,7 +74,8 @@ concept float_engine_row =
 	    { R::kName } -> std::convertible_to<std::string_view>;
 	    { R::params() } -> std::same_as<std::span<const plugin::FloatParam>>;
 	    { R::shared_for(sound, values, context) } -> std::same_as<typename R::Shared>;
-	    { R::settings_for(amp, context) } -> std::same_as<typename R::Settings>;
+	    { R::settings_for(sound, amp, context) } -> std::same_as<typename R::Settings>;
+	    { R::line_bytes(sound) } -> std::same_as<std::size_t>;
 	    { R::costs_for(sound) } -> std::same_as<synth::fp::CostTable>;
 	    R::template controls<float>(shared, values, part, context, blocks);
 	    R::template controls<dsp::Pack<float, 2>>(shared, pair_values, pair, context, pair_blocks);

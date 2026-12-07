@@ -95,7 +95,10 @@ struct WfmRow {
 	[[nodiscard]] static Shared shared_for(const Sound& sound, std::span<const float> values,
 	                                       const RowContext& context);
 	/// @return The pool's settings: @p amp, the amp envelope's program.
-	[[nodiscard]] static Settings settings_for(const dsp::fp::Program& amp, const RowContext& context);
+	[[nodiscard]] static Settings settings_for(const Sound& sound, const dsp::fp::Program& amp,
+	                                           const RowContext& context);
+	/// @return No line per voice: the engine keeps none.
+	[[nodiscard]] static std::size_t line_bytes(const Sound& /*sound*/) { return 0; }
 	/// @return The bank costs a pool for @p sound books.
 	[[nodiscard]] static synth::fp::CostTable costs_for(const Sound& sound);
 	/// @brief A bank's block controls, lane l from the row's @p values (by id, as V) and the note of `parts[l]`.

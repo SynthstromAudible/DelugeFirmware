@@ -45,6 +45,19 @@ namespace ifp = instruments::fp;
 /// Samples rendered at setup, into the envelope's sustain (as float_pool_cases.cpp's cases).
 constexpr std::size_t kSustainSamples = 8192;
 
+/// @brief @p bytes from the app's heaps for @p where: FAST on-chip else SDRAM, LARGE SDRAM, RENDER on-chip only.
+[[nodiscard]] void* allocate_at(std::size_t bytes, std::size_t align, plugin::Placement where) {
+	switch (where) {
+	case plugin::Placement::FAST:
+		return memory::alloc_fast(bytes, align);
+	case plugin::Placement::RENDER:
+		return memory::alloc_sram(bytes, align);
+	case plugin::Placement::LARGE:
+		break;
+	}
+	return memory::alloc_sdram(bytes, align);
+}
+
 /// @brief The bench's host: memory from the app's heaps at the alignment asked (fast is on-chip, else SDRAM), every
 /// note admitted, a counting clock, no resources.
 struct BenchHost {
@@ -52,7 +65,7 @@ struct BenchHost {
 	[[nodiscard]] int32_t direness() const { return 0; }
 	[[nodiscard]] uint32_t clock() const { return ++tick; }
 	[[nodiscard]] void* allocate(std::size_t bytes, std::size_t align, plugin::Placement where) {
-		return where == plugin::Placement::FAST ? memory::alloc_fast(bytes, align) : memory::alloc_sdram(bytes, align);
+		return allocate_at(bytes, align, where);
 	}
 	void free(void* p) { memory::dealloc(p); }
 	void request_main() {}
@@ -67,8 +80,7 @@ struct BenchHost {
 /// @brief The same host as a clap_host_t: deluge.memory only (no budget: the adapter admits every note).
 const plugin::clap::DelugeMemory kBenchMemory{
     .allocate = [](const clap_host_t* /*h*/, size_t bytes, size_t align, uint8_t placement) -> void* {
-	    return placement == static_cast<uint8_t>(plugin::Placement::FAST) ? memory::alloc_fast(bytes, align)
-	                                                                      : memory::alloc_sdram(bytes, align);
+	    return allocate_at(bytes, align, static_cast<plugin::Placement>(placement));
     },
     .free = [](const clap_host_t* /*h*/, void* p) { memory::dealloc(p); },
 };
