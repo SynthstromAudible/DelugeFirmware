@@ -134,15 +134,11 @@ void step_slot(PlayedSetCore& set, int32_t key, const lane_play::Context& where,
 }
 
 void tick_samples_of(PlayedSetCore& set, int32_t samples, int32_t time_per_tick_inverse) {
-	for (int32_t s = 0; s < set.count(); s++) {
-		(void)lane_play::tick_samples(set.state(s), samples, time_per_tick_inverse);
-	}
+	set.tick_samples(samples, time_per_tick_inverse);
 }
 
 void tick_ticks_of(PlayedSetCore& set, int32_t ticks) {
-	for (int32_t s = 0; s < set.count(); s++) {
-		(void)lane_play::tick_ticks(set.state(s), ticks);
-	}
+	set.tick_ticks(ticks);
 }
 
 int32_t mismatches_of(const PlayedSetCore& set, ShadowMismatch* first, int32_t& switched) {

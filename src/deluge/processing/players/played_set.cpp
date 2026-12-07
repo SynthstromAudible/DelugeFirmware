@@ -78,6 +78,7 @@ int32_t PlayedSetCore::keep_from(std::span<const int32_t> keys, std::span<const 
 			if (keys[o] == slot.key) {
 				changed += slot.state.value != states[o].value ? 1 : 0;
 				slot.state = states[o];
+				mark_moving(static_cast<int32_t>(&slot - slots_.data()));
 				slot.stale = false;
 				break;
 			}
@@ -98,6 +99,33 @@ int32_t PlayedSetCore::slot_of(int32_t key) const {
 	return -1;
 }
 
+template <class Tick>
+void PlayedSetCore::tick_moving(Tick tick) {
+	for (std::size_t w = 0; w < moving_.size(); w++) {
+		uint32_t bits = moving_[w];
+		while (bits != 0u) {
+			const int32_t bit = __builtin_ctz(bits);
+			bits &= bits - 1;
+			const auto s = static_cast<int32_t>(w * 32) + bit;
+			lane_play::PlayState& state = slots_[s].state;
+			if (s >= count_ || !state.interpolating()) {
+				moving_[w] &= ~(1u << bit); // still: no tick looks at it until it may move again
+				continue;
+			}
+			tick(state);
+		}
+	}
+}
+
+void PlayedSetCore::tick_samples(int32_t samples, int32_t time_per_tick_inverse) {
+	tick_moving(
+	    [&](lane_play::PlayState& state) { (void)lane_play::tick_samples(state, samples, time_per_tick_inverse); });
+}
+
+void PlayedSetCore::tick_ticks(int32_t ticks) {
+	tick_moving([&](lane_play::PlayState& state) { (void)lane_play::tick_ticks(state, ticks); });
+}
+
 void PlayedSetCore::derive(PlayedSlot& slot, const Position& at) {
 	const project::LaneView lane = source_.lane(slot.key);
 	slot.lane_data = lane.empty() ? nullptr : lane.nodes.data();
@@ -109,6 +137,7 @@ void PlayedSetCore::derive(PlayedSlot& slot, const Position& at) {
 		return;
 	}
 	(void)lane_play::seek(lane, slot.state, play_context(at, slot.float_interpolation));
+	mark_moving(static_cast<int32_t>(&slot - slots_.data()));
 }
 
 } // namespace deluge::players

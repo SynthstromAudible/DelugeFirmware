@@ -333,6 +333,7 @@ void LanePublication::swap(ParamCollection& collection) {
 	collection.superseded_.store(collection.published_.exchange(staged, std::memory_order_acq_rel),
 	                             std::memory_order_release);
 	collection.publications_.fetch_add(1, std::memory_order_release);
+	ParamCollection::noteSetChanged();
 }
 
 bool LanePublication::settleStaged(ParamCollection& collection) {
@@ -489,6 +490,7 @@ bool LanePublication::publish(ParamCollection& collection, ParamManagerForTimeli
 		deluge::playback::MaskedSpan span{"publishLanes"};
 		collection.published_.store(next, std::memory_order_release);
 		collection.publications_.fetch_add(1, std::memory_order_release);
+		ParamCollection::noteSetChanged();
 		if (old != nullptr) { // a first publish replaces the model the render read, which holds the same lanes
 			collection.ticksTilNextEvent = 0;
 			manager.ticksTilNextEvent = 0;

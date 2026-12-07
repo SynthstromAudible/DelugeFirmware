@@ -202,6 +202,10 @@ public:
 	/// @brief [render] or [interaction] How many snapshots this collection has published: a change says its published
 	///        lanes changed.
 	[[nodiscard]] uint32_t publications() const { return publications_.load(std::memory_order_acquire); }
+	/// @brief Changes anywhere to what any set plays (a publish, a staged swap, a working copy made or dropped): one
+	///        number the render reads once a block before looking at each set.
+	[[nodiscard]] static uint32_t anySetChanges() { return anySetChanges_.load(std::memory_order_acquire); }
+	static void noteSetChanged() { anySetChanges_.fetch_add(1, std::memory_order_release); }
 
 	/// @brief Which collection this is, of all made since boot: a request made on the render names it by this and its
 	///        address, so a collection made later at the same address is not taken for it.
@@ -239,6 +243,7 @@ private:
 	/// [interaction] or [render] Counted at each snapshot published or swapped in: unlike the snapshot's address, never
 	/// the same for two snapshots.
 	std::atomic<uint32_t> publications_{0};
+	static inline std::atomic<uint32_t> anySetChanges_{0};
 	/// [interaction] Marked changed since the job last settled: the next walk of the song republishes it.
 	bool lanesDirty_ = false;
 	uint32_t serial_; ///< see serial()

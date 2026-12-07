@@ -100,19 +100,19 @@ ParamManagerForTimeline* own_sets(Output& output) {
 	return static_cast<ParamManagerForTimeline*>(bridge::held_params(output, nullptr));
 }
 
-/// Call @p visit with each sound-family player of @p song, the sets its instance renders from, where its clip (or
-/// row) stands, and its switch routine.
+/// Call @p visit with each sound-family player of @p song, the sets its instance renders from, its clip and row (where
+/// it stands, worked out only when needed), and its switch routine.
 template <class Visit>
 void forEachPlayer(::Song& song, Visit visit) {
 	for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
 		Clip* clip = output->getActiveClip();
 		if (output->type == OutputType::SYNTH) {
 			auto& synth = *static_cast<SoundInstrument*>(output);
-			visit(synth.player(), own_sets(*output), positionOf(clip, nullptr), [&] { synth.bindPlayer(); });
+			visit(synth.player(), own_sets(*output), clip, nullptr, [&] { synth.bindPlayer(); });
 		}
 		else if (output->type == OutputType::KIT) {
 			auto& kit = *static_cast<Kit*>(output);
-			visit(kit.track_player(), own_sets(*output), positionOf(clip, nullptr), [&] { kit.bindTrack(); });
+			visit(kit.track_player(), own_sets(*output), clip, nullptr, [&] { kit.bindTrack(); });
 			if (clip != nullptr) {
 				// The drums the clip plays, by its rows (a drum with no row is not rendered while it plays)
 				for (NoteRow& row : static_cast<InstrumentClip*>(clip)->noteRows) {
@@ -120,22 +120,21 @@ void forEachPlayer(::Song& song, Visit visit) {
 						continue;
 					}
 					auto& sound = *static_cast<SoundDrum*>(row.drum);
-					visit(sound.player(), &row.paramManager, positionOf(clip, &row), [&] { kit.bindDrum(sound); });
+					visit(sound.player(), &row.paramManager, clip, &row, [&] { kit.bindDrum(sound); });
 				}
 			}
 			else {
 				for (Drum* drum : kit.drums()) {
 					if (drum->type == DrumType::SOUND) {
 						auto& sound = *static_cast<SoundDrum*>(drum);
-						visit(sound.player(), sound.clipless_params(), positionOf(nullptr, nullptr),
-						      [&] { kit.bindDrum(sound); });
+						visit(sound.player(), sound.clipless_params(), nullptr, nullptr, [&] { kit.bindDrum(sound); });
 					}
 				}
 			}
 		}
 		else if (output->type == OutputType::AUDIO) {
 			auto& audio = *static_cast<AudioOutput*>(output);
-			visit(audio.track_player(), own_sets(*output), positionOf(clip, nullptr), [&] { audio.bindPlayer(); });
+			visit(audio.track_player(), own_sets(*output), clip, nullptr, [&] { audio.bindPlayer(); });
 		}
 	}
 }
@@ -151,11 +150,16 @@ void bindTo(TrackPlayer& player, ParamManagerForTimeline* manager, bool of_clip,
 }
 
 void playBlock(::Song& song) {
+	// Nothing any set plays changed since the last block: the players have nothing to follow
+	static uint32_t followed = ~0u;
+	const uint32_t changes = ParamCollection::anySetChanges();
+	const bool changed = changes != followed;
+	followed = changes;
 #if ALPHA_OR_BETA_VERSION && defined(DELUGE_HOST)
 	uint32_t mismatches = 0;
 	int32_t switched = 0;
 #endif
-	forEachPlayer(song, [&](auto& player, ParamManagerForTimeline* manager, const Position& at, auto&& rebind) {
+	forEachPlayer(song, [&](auto& player, ParamManagerForTimeline* manager, Clip* clip, NoteRow* row, auto&& rebind) {
 		if (manager == nullptr || !manager->containsAnyMainParamCollections()) {
 			return;
 		}
@@ -169,7 +173,9 @@ void playBlock(::Song& song) {
 			if (player.sources().playing().manager != manager) {
 				player.repoint(manager); // its row moved: the same sets, held elsewhere
 			}
-			player.follow(at);
+			if (changed) {
+				player.follow(positionOf(clip, row));
+			}
 		}
 #if ALPHA_OR_BETA_VERSION && defined(DELUGE_HOST)
 		// The shadow: a test harness's check, so its per-block walk costs no device build anything

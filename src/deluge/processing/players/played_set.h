@@ -85,7 +85,11 @@ public:
 
 	[[nodiscard]] int32_t value(int32_t slot) const { return slots_[slot].state.value; }
 	[[nodiscard]] bool automated(int32_t slot) const { return slots_[slot].lane_size != 0; }
-	[[nodiscard]] lane_play::PlayState& state(int32_t slot) { return slots_[slot].state; }
+	/// @brief Slot @p slot's cursor, to change: it may move now, so the ticks look at it.
+	[[nodiscard]] lane_play::PlayState& state(int32_t slot) {
+		mark_moving(slot);
+		return slots_[slot].state;
+	}
 	[[nodiscard]] const lane_play::PlayState& state(int32_t slot) const { return slots_[slot].state; }
 	[[nodiscard]] bool float_interpolation(int32_t slot) const { return slots_[slot].float_interpolation; }
 	/// @brief Whether slot @p slot's cursor has been stepped at a node (or taken) since a bind derived it: a seek after
@@ -99,15 +103,22 @@ public:
 	int32_t keep_from(std::span<const int32_t> keys, std::span<const lane_play::PlayState> states);
 	/// @brief The slot lane @p key plays in, or -1.
 	[[nodiscard]] int32_t slot_of(int32_t key) const;
+	/// @brief Move each interpolating cursor on by @p samples (or @p ticks), looking only at slots that may be moving.
+	void tick_samples(int32_t samples, int32_t time_per_tick_inverse);
+	void tick_ticks(int32_t ticks);
 
 protected:
-	explicit PlayedSetCore(std::span<PlayedSlot> slots) : slots_(slots) {}
+	PlayedSetCore(std::span<PlayedSlot> slots, std::span<uint32_t> moving) : slots_(slots), moving_(moving) {}
 	~PlayedSetCore() = default;
 
 private:
 	void derive(PlayedSlot& slot, const Position& at);
+	void mark_moving(int32_t slot) { moving_[static_cast<std::size_t>(slot) >> 5] |= 1u << (slot & 31); }
+	template <class Tick>
+	void tick_moving(Tick tick);
 
 	std::span<PlayedSlot> slots_;
+	std::span<uint32_t> moving_; ///< a bit per slot whose cursor may be interpolating
 	PublishedSource source_;
 	uint32_t generation_{};
 	int32_t count_{};
@@ -117,7 +128,7 @@ private:
 template <std::size_t N>
 class PlayedSet final : public PlayedSetCore {
 public:
-	PlayedSet() : PlayedSetCore(storage_) {}
+	PlayedSet() : PlayedSetCore(storage_, moving_) {}
 	[[nodiscard]] Cursors<N> cursors() const {
 		Cursors<N> kept;
 		kept.count = count();
@@ -131,6 +142,7 @@ public:
 
 private:
 	std::array<PlayedSlot, N> storage_{};
+	std::array<uint32_t, (N + 31) / 32> moving_{};
 };
 
 /// @brief The kernel's context at @p at, for a lane that interpolates in float or not.
