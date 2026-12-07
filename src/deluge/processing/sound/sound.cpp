@@ -3191,7 +3191,7 @@ void Sound::applyTemplate(deluge::SoundTemplate soundTemplate, ModelStackWithThr
 			missing += static_cast<int32_t>(cables->getPatchCableIndex(source, destination) == 255);
 		}
 		if (cables->numPatchCables + missing > kMaxNumPatchCables) {
-			display->displayError(Error::INSUFFICIENT_RAM);
+			display->displayError(Error::TOO_MANY_PATCH_CABLES);
 			return;
 		}
 	}
