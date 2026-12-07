@@ -1,0 +1,213 @@
+# Copyright © 2026 Synthstrom Audible Limited
+#
+# This file is part of The Synthstrom Audible Deluge Firmware.
+# Licensed under the GNU General Public License v3 or later; see LICENSE.
+"""Tests for check_shape.py: the principle-3 checks counted per file against a baseline that only falls.
+
+Gate gates-selftest:
+    the shape gate counts each check once per finding, holds a file to its baseline row per check, allows a new file
+    none, fails a file clang-tidy could not parse, carries a renamed file's rows, and never raises a row or writes one
+    for a clean library
+"""
+
+from __future__ import annotations
+
+import contextlib
+import io
+import subprocess
+import unittest
+
+import check_shape as cs
+import tidy_scope as ts
+from test_check_layers import TABLE, Repo
+
+NAMING = "readability-identifier-naming"
+ARRAYS = "modernize-avoid-c-arrays"
+
+
+def f(file: str, check: str, line: int = 1) -> ts.Finding:
+    return ts.Finding(file, line, check, "m")
+
+
+class Counting(unittest.TestCase):
+    def test_counts_per_file_and_check(self):
+        self.assertEqual(
+            cs.shape_counts([f("a.h", NAMING), f("a.h", NAMING), f("a.h", ARRAYS)]),
+            {("a.h", NAMING): 2, ("a.h", ARRAYS): 1},
+        )
+
+    def test_an_aliased_check_counts_once_under_its_configured_name(self):
+        self.assertEqual(
+            cs.shape_counts(
+                [f("a.h", "cppcoreguidelines-avoid-c-arrays,modernize-avoid-c-arrays")]
+            ),
+            {("a.h", ARRAYS): 1},
+        )
+
+    def test_a_check_outside_the_five_is_not_counted(self):
+        self.assertEqual(cs.shape_counts([f("a.h", "modernize-use-nodiscard")]), {})
+
+
+class Comparing(unittest.TestCase):
+    def test_at_the_baseline_passes(self):
+        self.assertEqual(
+            cs.problems({("a.h", NAMING): 2}, {("a.h", NAMING): 2}, {"a.h"}), []
+        )
+
+    def test_above_the_baseline_fails_naming_file_check_and_counts(self):
+        [message] = cs.problems({("a.h", NAMING): 3}, {("a.h", NAMING): 2}, {"a.h"})
+        for part in ("a.h", NAMING, "3", "2"):
+            self.assertIn(part, message)
+
+    def test_a_new_file_allows_none(self):
+        self.assertEqual(len(cs.problems({("new.h", ARRAYS): 1}, {}, {"new.h"})), 1)
+
+    def test_one_check_cannot_pay_for_another(self):
+        self.assertEqual(
+            len(cs.problems({("a.h", ARRAYS): 1}, {("a.h", NAMING): 5}, {"a.h"})), 1
+        )
+
+    def test_rows_of_unchecked_files_are_ignored(self):
+        self.assertEqual(cs.problems({}, {("other.h", NAMING): 9}, {"a.h"}), [])
+
+
+class Updating(unittest.TestCase):
+    def test_lowers_a_row_and_drops_a_zero(self):
+        new, refused = cs.updated(
+            {("a.h", NAMING): 1}, {("a.h", NAMING): 3, ("a.h", ARRAYS): 2}, {}, set()
+        )
+        self.assertEqual((new, refused), ({("a.h", NAMING): 1}, []))
+
+    def test_refuses_to_raise_a_row(self):
+        _, refused = cs.updated({("a.h", NAMING): 4}, {("a.h", NAMING): 3}, {}, set())
+        self.assertEqual(len(refused), 1)
+
+    def test_refuses_a_new_file_with_findings(self):
+        _, refused = cs.updated(
+            {("a.h", NAMING): 1, ("new.h", ARRAYS): 1}, {("a.h", NAMING): 1}, {}, set()
+        )
+        self.assertEqual(len(refused), 1)
+        self.assertIn("new.h", refused[0])
+
+    def test_records_everything_into_an_empty_baseline(self):
+        counts = {("a.h", NAMING): 2, ("b.h", ARRAYS): 1}
+        self.assertEqual(cs.updated(counts, {}, {}, set()), (counts, []))
+
+    def test_carries_a_renamed_files_rows(self):
+        new, refused = cs.updated(
+            {("b.h", NAMING): 2}, {("a.h", NAMING): 2}, {"b.h": "a.h"}, set()
+        )
+        self.assertEqual((new, refused), ({("b.h", NAMING): 2}, []))
+
+    def test_a_renamed_file_may_not_gain_findings(self):
+        _, refused = cs.updated(
+            {("b.h", NAMING): 3}, {("a.h", NAMING): 2}, {"b.h": "a.h"}, set()
+        )
+        self.assertEqual(len(refused), 1)
+
+    def test_refuses_any_row_in_a_clean_library(self):
+        _, refused = cs.updated({("a.h", NAMING): 1}, {("a.h", NAMING): 1}, {}, {"a.h"})
+        self.assertEqual(len(refused), 1)
+
+    def test_drops_rows_of_deleted_files(self):
+        new, refused = cs.updated({}, {("gone.h", NAMING): 2}, {}, set())
+        self.assertEqual((new, refused), ({}, []))
+
+
+class CommandLine(unittest.TestCase):
+    def setUp(self):
+        self.repo = Repo(
+            TABLE.replace(
+                'prefix = "lib/inner/"', 'prefix = "lib/inner/"\nclean = true'
+            )
+        )
+        self.repo.plant("src/lib/a.h", "\n")
+        self.baseline = self.repo.root / "scripts" / "tidy_baseline.txt"
+        self.called: list[str] = []
+
+    def tearDown(self):
+        self.repo.close()
+
+    def run_main(self, *args: str, findings=(), errors=()) -> int:
+        def run(path: str):
+            self.called.append(path)
+            return [x for x in findings if x.file == path], list(errors)
+
+        with (
+            contextlib.redirect_stdout(io.StringIO()),
+            contextlib.redirect_stderr(io.StringIO()),
+        ):
+            return cs.main(["--repo", str(self.repo.root), *args], run=run)
+
+    def test_at_the_baseline_passes(self):
+        self.baseline.write_text(f"# header\nsrc/lib/a.h\t{NAMING}\t1\n")
+        self.assertEqual(
+            self.run_main("src/lib/a.h", findings=[f("src/lib/a.h", NAMING)]), 0
+        )
+
+    def test_above_the_baseline_fails(self):
+        self.baseline.write_text("# header\n")
+        self.assertEqual(
+            self.run_main("src/lib/a.h", findings=[f("src/lib/a.h", NAMING)]), 1
+        )
+
+    def test_an_unparsed_file_fails_even_with_no_findings(self):
+        self.baseline.write_text("# header\n")
+        self.assertEqual(
+            self.run_main("src/lib/a.h", errors=["a.h:1:1: error: file not found"]), 1
+        )
+
+    def test_out_of_scope_files_are_skipped(self):
+        self.repo.plant("src/deluge/x.cpp", "\n")
+        self.assertEqual(self.run_main("src/deluge/x.cpp"), 0)
+        self.assertEqual(self.called, [])
+
+    def test_all_checks_every_file_in_scope(self):
+        self.repo.plant("src/lib/b.cpp", "\n")
+        self.baseline.write_text("# header\n")
+        self.assertEqual(self.run_main("--all"), 0)
+        self.assertEqual(sorted(self.called), ["src/lib/a.h", "src/lib/b.cpp"])
+
+    def test_all_with_update_writes_the_first_baseline(self):
+        self.assertEqual(
+            self.run_main("--all", "--update", findings=[f("src/lib/a.h", NAMING)]), 0
+        )
+        self.assertIn(f"src/lib/a.h\t{NAMING}\t1", self.baseline.read_text())
+
+    def test_update_refuses_a_row_in_a_clean_library(self):
+        self.repo.plant("src/lib/inner/c.h", "\n")
+        self.baseline.write_text(f"# header\nsrc/lib/a.h\t{NAMING}\t1\n")
+        rc = self.run_main(
+            "--all",
+            "--update",
+            findings=[f("src/lib/a.h", NAMING), f("src/lib/inner/c.h", NAMING)],
+        )
+        self.assertEqual(rc, 1)
+        self.assertNotIn("inner", self.baseline.read_text())
+
+    def test_update_needs_all(self):
+        self.assertEqual(self.run_main("src/lib/a.h", "--update"), 2)
+
+
+class Renames(unittest.TestCase):
+    def test_staged_renames_reads_git(self):
+        repo = Repo()
+        try:
+            root = str(repo.root)
+            repo.plant("src/lib/a.h", "".join(f"int line_{i};\n" for i in range(40)))
+            git = lambda *a: subprocess.run(
+                ["git", "-C", root, *a], check=True, capture_output=True
+            )
+            git("init", "-q")
+            git("-c", "user.name=t", "-c", "user.email=t@t", "add", ".")
+            git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "base")
+            git("mv", "src/lib/a.h", "src/lib/b.h")
+            self.assertEqual(
+                cs.staged_renames(repo.root), {"src/lib/b.h": "src/lib/a.h"}
+            )
+        finally:
+            repo.close()
+
+
+if __name__ == "__main__":
+    unittest.main()
