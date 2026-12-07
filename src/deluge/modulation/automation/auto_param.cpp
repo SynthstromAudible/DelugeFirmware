@@ -621,6 +621,7 @@ int32_t AutoParam::processCurrentPos(ModelStackWithAutoParam const* modelStack, 
 	if (lane.empty()) {
 		return lane_play::kNoNextNode;
 	}
+	deluge::players::noteManagerPlayback(); // a manager stepping an automated lane (the probe: zero once none does)
 
 	// While recording, the lane plays (and the latch writes) its working copy; otherwise the render plays the published
 	// lane, which it cannot change
@@ -717,11 +718,20 @@ bool AutoParam::useFloatInterpolation(ModelStackWithAutoParam const* modelStack)
 }
 
 bool AutoParam::tickSamples(int32_t numSamples) {
-	return deluge::project::lane_play::tick_samples(play_, numSamples, playbackHandler.getTimePerInternalTickInverse());
+	const bool moved =
+	    deluge::project::lane_play::tick_samples(play_, numSamples, playbackHandler.getTimePerInternalTickInverse());
+	if (moved) {
+		deluge::players::noteManagerPlayback();
+	}
+	return moved;
 }
 
 bool AutoParam::tickTicks(int32_t numTicks) {
-	return deluge::project::lane_play::tick_ticks(play_, numTicks);
+	const bool moved = deluge::project::lane_play::tick_ticks(play_, numTicks);
+	if (moved) {
+		deluge::players::noteManagerPlayback();
+	}
+	return moved;
 }
 
 void AutoParam::setValuePossiblyForRegion(int32_t value, const deluge::bridge::LaneTarget& lane, int32_t pos,

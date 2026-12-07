@@ -74,6 +74,8 @@ void tickParams(ParamManagerForTimeline& manager, ModelStackWithThreeMainThings&
 /// @brief A manager stepped (or ticked) a lane of @p collection in playback: counted (host) when a player plays the
 ///        set, an expression set aside.
 void noteManagerStep(ParamCollection& collection);
+/// The probe (host): a manager stepped an automated lane or a tick moved one, whatever its set.
+void noteManagerPlayback();
 void noteManagerTick(ParamCollection& collection);
 
 #if ALPHA_OR_BETA_VERSION
@@ -89,6 +91,8 @@ extern uint32_t soundFamilyManagerSteps;
 extern uint32_t soundFamilyManagerTicks;
 /// Manager steps of an expression set a player plays (a melodic instrument's clip or row, a sound drum's row): host.
 extern uint32_t expressionManagerSteps;
+/// Every manager step and tick of a lane during playback, whatever its set (host): zero once no manager plays.
+extern uint32_t managerRenderSteps;
 /// Reactions an expression set's manager made to a change (each one its player should have made, once bound).
 extern uint32_t expressionManagerReactions;
 /// Value changes a player dispatched to its owner (the Sound's reactions, the view flag).

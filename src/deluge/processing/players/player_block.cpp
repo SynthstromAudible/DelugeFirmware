@@ -46,6 +46,7 @@ uint32_t playerManagerReads = 0;
 uint32_t soundFamilyManagerSteps = 0;
 uint32_t soundFamilyManagerTicks = 0;
 uint32_t expressionManagerSteps = 0;
+uint32_t managerRenderSteps = 0;
 uint32_t expressionManagerReactions = 0;
 uint32_t playerReactions = 0;
 uint32_t soundLpfReactions = 0;
@@ -85,6 +86,12 @@ void noteManagerTick([[maybe_unused]] ParamCollection& collection) {
 	if (soundFamilySet(collection)) {
 		soundFamilyManagerTicks++;
 	}
+#endif
+}
+
+void noteManagerPlayback() {
+#if ALPHA_OR_BETA_VERSION && defined(DELUGE_HOST)
+	managerRenderSteps++; // every manager step or moving tick of a lane, whatever its set
 #endif
 }
 
