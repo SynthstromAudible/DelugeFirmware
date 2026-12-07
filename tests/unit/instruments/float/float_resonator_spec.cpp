@@ -24,12 +24,18 @@
 
 #include "test_host.h"
 
+#include <array>
 #include <cmath>
 #include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
+#include <numbers>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
+
+#include "support/matchers/value_matchers.h"
 
 namespace {
 
@@ -69,6 +75,19 @@ struct ResRig {
 	Resonant::State s;
 	s.layers[0].engine = sound;
 	return s;
+}
+/// The magnitude of @p y's component at @p f cycles a sample over [from, from + n), Hann-windowed.
+[[nodiscard]] double bin(const std::vector<float>& y, std::size_t from, std::size_t n, double f) {
+	double re = 0.0;
+	double im = 0.0;
+	for (std::size_t k = 0; k < n; ++k) {
+		const double w =
+		    0.5 - (0.5 * std::cos(2.0 * std::numbers::pi * static_cast<double>(k) / static_cast<double>(n)));
+		const double a = 2.0 * std::numbers::pi * f * static_cast<double>(k);
+		re += w * y[from + k] * std::cos(a);
+		im -= w * y[from + k] * std::sin(a);
+	}
+	return std::hypot(re, im);
 }
 [[nodiscard]] bool finite(const std::vector<float>& x) {
 	for (const float v : x) {
@@ -114,13 +133,75 @@ describe float_resonator("the float instrument's resonator layers", ${
 		expect(ResonatorRow::decode_sound(v, sound)).to_equal(false);
 	});
 
-	it("modulates its feedback from a cable", _ {
+	it("publishes the macros by id", _ {
+		const std::array<std::string_view, 14> names{"exciterLevel", "exciterShape", "decay",        "brightness",
+		                                             "position",     "structure",    "character",    "releaseDamping",
+		                                             "cutoff",       "resonance",    "shaperAmount", "lpgLevel",
+		                                             "lpgColour",    "lpgDecay"};
+		const auto params = ResonatorRow::params();
+		for (std::size_t k = 0; k < names.size(); ++k) {
+			expect(params[k].id.value).to_equal(static_cast<uint32_t>(k));
+			expect(std::string{params[k].name}).to_equal(std::string{names[k]});
+		}
+		const plugin::FloatParam& decay = params[kResonatorDecay];
+		expect(decay.min).to_equal(0.05f);
+		expect(decay.max).to_equal(30.f);
+		expect(decay.default_value).to_equal(2.f);
+		expect(static_cast<int>(decay.space)).to_equal(static_cast<int>(plugin::ModSpace::LOG));
+		expect(params[kResonatorPosition].default_value).to_equal(0.3f);
+		expect(params[kResonatorStructure].default_value).to_equal(0.5f);
+		expect(params[kResonatorCharacter].default_value).to_equal(0.5f);
+	});
+
+	it("saves the kinds as their new words", _ {
+		const auto value = ResonatorRow::encode_sound({.exciter = sfp::ExciterKind::MALLET, .resonator = sfp::ResonatorKind::STRING});
+		expect(*deluge::serialization::text_of(value.find("exciter"))).to_equal(std::string{"mallet"});
+		expect(*deluge::serialization::text_of(value.find("resonator"))).to_equal(std::string{"string"});
+		for (const sfp::ExciterKind kind : {sfp::ExciterKind::NOISE, sfp::ExciterKind::GRAINS}) {
+			sfp::ResonatorSound back{.exciter = sfp::ExciterKind::MALLET};
+			expect(ResonatorRow::decode_sound(ResonatorRow::encode_sound({.exciter = kind}), back)).to_equal(true);
+			expect(static_cast<int>(back.exciter)).to_equal(static_cast<int>(kind));
+		}
+		expect(*deluge::serialization::text_of(ResonatorRow::encode_sound({.exciter = sfp::ExciterKind::NOISE}).find("exciter")))
+		    .to_equal(std::string{"noise"});
+		expect(*deluge::serialization::text_of(ResonatorRow::encode_sound({.exciter = sfp::ExciterKind::GRAINS}).find("exciter")))
+		    .to_equal(std::string{"grains"});
+	});
+
+	it("refuses the old words", _ {
+		for (const auto& [key, word] : {std::pair{"exciter", "burst"}, std::pair{"exciter", "particles"},
+		                                std::pair{"resonator", "firString"}}) {
+			sfp::ResonatorSound sound;
+			auto v = deluge::serialization::Value::makeMap();
+			v.set(key, deluge::serialization::Value::makeScalar(std::string{word}));
+			expect(ResonatorRow::decode_sound(v, sound)).to_equal(false);
+		}
+	});
+
+	it("rings the same time at two pitches through the engine", _ {
+		const auto fall = [](int16_t key) {
+			ResRig rig{resonator_state()};
+			Script s;
+			s[0] = {{.offset = 0, .body = plugin::ParamValue{.id = plugin::ParamId{kResonatorDecay}, .value = 1.f}},
+			        {.offset = 0, .body = plugin::ParamValue{.id = plugin::ParamId{kResonatorBrightness}, .value = 1.f}},
+			        {.offset = 0, .body = plugin::ParamValue{.id = plugin::ParamId{kResonatorPosition}, .value = 0.f}},
+			        note_on(1, key)};
+			const std::vector<float> y = run(rig, s, 260).left; // 64-sample blocks: past 2048 + 11025 + 2048
+			const double f = 440.0 * std::exp2((key - 69.0) / 12.0) / 44100.0;
+			return 20.0 * std::log10(bin(y, 2048, 2048, f) / bin(y, 2048 + 11025, 2048, f));
+		};
+		const double low = fall(45);
+		const double high = fall(69);
+		to_be_at_most(expect(std::fabs(low - high) / high), 0.1);
+	});
+
+	it("modulates its decay from a cable", _ {
 		const auto played = [](bool cabled) {
 			Resonant::State st = resonator_state();
 			if (cabled) {
 				auto& layer = st.layers[0];
 				layer.cables[layer.cable_count++] =
-				    mf::Cable{.source = mf::Source::VELOCITY, .target = static_cast<uint16_t>(kResonatorFeedback), .slot = 1};
+				    mf::Cable{.source = mf::Source::VELOCITY, .target = static_cast<uint16_t>(kResonatorDecay), .slot = 1};
 			}
 			ResRig rig{st};
 			Script s;
@@ -130,7 +211,7 @@ describe float_resonator("the float instrument's resonator layers", ${
 		};
 		const std::vector<float> plain = played(false);
 		const std::vector<float> cabled = played(true);
-		// Feedback pulled down by the cable: the string has died away where the plain one still rings
+		// Decay pulled down by the cable: the string has died away where the plain one still rings
 		expect(peak(cabled, 32 * kBlock, 40 * kBlock)).to_be_less_than(peak(plain, 32 * kBlock, 40 * kBlock) * 0.5f);
 	});
 

@@ -46,7 +46,7 @@ constexpr std::size_t kBlock = 128;
 constexpr f32 kRate = 44100.f;
 using Chain = std::tuple<ResonatorStage>;
 using Pool = OwnedPool<Chain, 16, kBlock>;
-constexpr std::size_t kLineBytes = ResonatorStage::line_bytes(ResonatorKind::FIR_STRING);
+constexpr std::size_t kLineBytes = ResonatorStage::line_bytes(ResonatorKind::STRING);
 
 /// The decay, in seconds, that gives the loop gain @p gain a pass at @p note: T60 = −3·P / (fs·log10 g).
 [[nodiscard]] f32 decay_for(f32 gain, f32 note) {
@@ -74,10 +74,10 @@ void controls(const Part& part, Blocks& blocks) {
 }
 
 using Harness = pool_harness::Harness<Pool, kBlock>;
-[[nodiscard]] std::unique_ptr<Harness> harness(ExciterKind exciter = ExciterKind::BURST) {
+[[nodiscard]] std::unique_ptr<Harness> harness(ExciterKind exciter = ExciterKind::NOISE) {
 	auto h = std::make_unique<Harness>(Pool::Shared{}, &controls<Pool::Part, Pool::Blocks>);
 	h->use_lines(kLineBytes);
-	h->set_settings({ResonatorStage::SettingsT{.exciter = exciter, .resonator = ResonatorKind::FIR_STRING}});
+	h->set_settings({ResonatorStage::SettingsT{.exciter = exciter, .resonator = ResonatorKind::STRING}});
 	return h;
 }
 
@@ -166,18 +166,18 @@ describe resonator_stage_spec_body("ResonatorStage", ${
 
 	it("rings at the note's pitch", _ {
 		g_decay = decay_for(0.999f, 57.f);
-		const Played p = play(ExciterKind::BURST, 57.f, 64); // A3, 220 Hz
+		const Played p = play(ExciterKind::NOISE, 57.f, 64); // A3, 220 Hz
 		const double expected = kRate / 220.0;
 		const double cents = 1200.0 * std::log2(expected / period(p.out, 2048, 2048, expected));
 		to_be_at_most(expect(std::fabs(cents)), 1.0);
 	});
 
 	it("plays every pooled part as its solo render, kinds per part, across re-lays and Poly4's transpose", _ {
-		auto h = harness(ExciterKind::BURST);
+		auto h = harness(ExciterKind::NOISE);
 		uint32_t order = 0;
 		std::vector<Pool::VoiceId> v;
 		for (std::size_t k = 0; k < 6; ++k) {
-			h->set_settings({ResonatorStage::SettingsT{.exciter = k % 2 == 0 ? ExciterKind::BURST : ExciterKind::MALLET}});
+			h->set_settings({ResonatorStage::SettingsT{.exciter = k % 2 == 0 ? ExciterKind::NOISE : ExciterKind::MALLET}});
 			v.push_back(h->pool.note_on({.note = 48.f + (3.f * static_cast<f32>(k)), .velocity = 0.6f}, ++order));
 			h->block();
 			h->block();
@@ -193,9 +193,9 @@ describe resonator_stage_spec_body("ResonatorStage", ${
 
 	it("damps a released string", _ {
 		g_decay = decay_for(0.999f, 57.f);
-		const Played held = play(ExciterKind::BURST, 57.f, 48, 8);
+		const Played held = play(ExciterKind::NOISE, 57.f, 48, 8);
 		g_damping = 0.5f;
-		const Played damped = play(ExciterKind::BURST, 57.f, 48, 8);
+		const Played damped = play(ExciterKind::NOISE, 57.f, 48, 8);
 		const std::size_t from = 8 * kBlock;
 		const std::size_t to = from + 4096;
 		to_be_at_most(expect(energy(damped.out, from, to)), 0.1 * energy(held.out, from, to));
@@ -203,7 +203,7 @@ describe resonator_stage_spec_body("ResonatorStage", ${
 
 	it("ends a released voice once quiet, and never before its release", _ {
 		g_decay = decay_for(0.9f, 69.f);
-		const Played p = play(ExciterKind::BURST, 69.f, 200, 40);
+		const Played p = play(ExciterKind::NOISE, 69.f, 200, 40);
 		for (std::size_t k = 0; k < 40; ++k) {
 			expect(p.finished[k]).to_equal(false);
 		}
@@ -224,7 +224,7 @@ describe resonator_stage_spec_body("ResonatorStage", ${
 		g_brightness = 0.f; // the FIR [0, 1, 0]: the loop loses only its gain
 		g_shape = 0.f;      // a 50-sample burst
 		for (const f32 note : {45.f, 69.f}) {
-			const Played p = play(ExciterKind::BURST, note, 420);
+			const Played p = play(ExciterKind::NOISE, note, 420);
 			// The fundamental's level half a second apart: the decay is its T60 (the high harmonics, which the read's
 			// interpolation damps each pass, die sooner)
 			const double f = 440.0 * std::exp2((note - 69.0) / 12.0) / kRate;
@@ -235,7 +235,7 @@ describe resonator_stage_spec_body("ResonatorStage", ${
 
 	it("caps the gain on a top note at a long decay", _ {
 		g_decay = 30.f;
-		const Played p = play(ExciterKind::BURST, 117.7f, 64); // a period of 6 samples
+		const Played p = play(ExciterKind::NOISE, 117.7f, 64); // a period of 6 samples
 		std::size_t finite = 0;
 		for (const f32 y : p.out) {
 			finite += std::isfinite(y) ? 1 : 0;
@@ -246,7 +246,7 @@ describe resonator_stage_spec_body("ResonatorStage", ${
 
 	it("falls silent quickly at the shortest decay", _ {
 		g_decay = 0.05f;
-		const Played p = play(ExciterKind::BURST, 33.f, 200, 4);
+		const Played p = play(ExciterKind::NOISE, 33.f, 200, 4);
 		std::size_t finite = 0;
 		for (const f32 y : p.out) {
 			finite += std::isfinite(y) ? 1 : 0;
@@ -256,9 +256,9 @@ describe resonator_stage_spec_body("ResonatorStage", ${
 	});
 
 	it("reaches the pickup", _ {
-		const Played off = play(ExciterKind::BURST, 57.f, 16);
+		const Played off = play(ExciterKind::NOISE, 57.f, 16);
 		g_position = 0.5f;
-		const Played on = play(ExciterKind::BURST, 57.f, 16);
+		const Played on = play(ExciterKind::NOISE, 57.f, 16);
 		std::size_t differ = 0;
 		for (std::size_t i = 0; i < off.out.size(); ++i) {
 			differ += off.out[i] != on.out[i] ? 1 : 0;
@@ -268,14 +268,14 @@ describe resonator_stage_spec_body("ResonatorStage", ${
 
 	it("does not end a held note in a silent block", _ {
 		g_shape = 0.f; // particles at 1e-4 a sample: most blocks are silent
-		const Played p = play(ExciterKind::PARTICLES, 60.f, 64);
+		const Played p = play(ExciterKind::GRAINS, 60.f, 64);
 		for (const bool f : p.finished) {
 			expect(f).to_equal(false);
 		}
 	});
 
 	it("reaches the next note with a kind edit and leaves the ringing one", _ {
-		auto h = harness(ExciterKind::BURST);
+		auto h = harness(ExciterKind::NOISE);
 		std::ignore = h->pool.note_on({.note = 52.f, .velocity = 0.8f}, 1);
 		for (int b = 0; b < 3; ++b) {
 			h->block();

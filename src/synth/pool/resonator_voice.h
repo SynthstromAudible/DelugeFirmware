@@ -29,8 +29,8 @@ namespace deluge::synth::fp {
 
 /// @brief A resonator sound's choices: the kinds a part takes at its start, and the tone.
 struct ResonatorSound {
-	ExciterKind exciter = ExciterKind::BURST;
-	ResonatorKind resonator = ResonatorKind::FIR_STRING;
+	ExciterKind exciter = ExciterKind::NOISE;
+	ResonatorKind resonator = ResonatorKind::STRING;
 	ToneSound tone{}; ///< The shaper slot's kind and the filter/amp's path.
 	bool operator==(const ResonatorSound&) const = default;
 };

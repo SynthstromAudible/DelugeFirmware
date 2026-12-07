@@ -39,14 +39,14 @@ namespace deluge::synth::fp {
 
 /// @brief What strikes or drives the resonator.
 enum class ExciterKind : uint8_t {
-	BURST,     ///< White noise falling 60 dB over its shape (samples).
-	MALLET,    ///< A smooth strike its shape (samples) wide.
-	PARTICLES, ///< Dust: impulses with its shape the chance a sample.
+	NOISE,  ///< Noise: white noise falling 60 dB over its shape (samples).
+	MALLET, ///< Mallet: a smooth strike its shape (samples) wide.
+	GRAINS, ///< Grains: dust, impulses with its shape the chance a sample.
 };
 
 /// @brief What rings.
 enum class ResonatorKind : uint8_t {
-	FIR_STRING, ///< fp::FirString: a plucked string, its loop FIR only.
+	STRING, ///< String: fp::FirString, a plucked string, its loop FIR only.
 };
 
 /// @brief An exciter into a resonator, per part: a block-only pool stage with a line per part (has_lines).
@@ -72,8 +72,8 @@ struct ResonatorStage {
 	};
 	/// @brief The sound's kinds, taken by each part at its start.
 	struct SettingsT {
-		ExciterKind exciter = ExciterKind::BURST;
-		ResonatorKind resonator = ResonatorKind::FIR_STRING;
+		ExciterKind exciter = ExciterKind::NOISE;
+		ResonatorKind resonator = ResonatorKind::STRING;
 		bool operator==(const SettingsT&) const = default;
 	};
 	template <class V>
@@ -136,11 +136,11 @@ struct ResonatorStage {
 	[[nodiscard]] static f32 exciter_scale(ExciterKind kind, f32 shape) {
 		const f32 s = std::clamp(shape, 0.f, 1.f);
 		switch (kind) {
-		case ExciterKind::BURST:
+		case ExciterKind::NOISE:
 			return 50.f * std::exp2(8.f * s);
 		case ExciterKind::MALLET:
 			return 4.f * std::exp2(7.f * s);
-		case ExciterKind::PARTICLES:
+		case ExciterKind::GRAINS:
 			break;
 		}
 		return 1e-4f * std::pow(10.f, 3.f * s);
@@ -233,7 +233,7 @@ private:
 		const auto kind = static_cast<ExciterKind>(lane_of(c.exciter, l));
 		const f32 shape = exciter_scale(kind, lane_of(b.exciter_shape, l));
 		switch (kind) {
-		case ExciterKind::BURST: {
+		case ExciterKind::NOISE: {
 			dsp::fp::exciter::NoiseBurstState e{
 			    .noise = lane_of(st.noise, l), .level = lane_of(st.burst_level, l), .step = lane_of(st.burst_step, l)};
 			dsp::fp::exciter::NoiseBurst<true> exciter{e};
@@ -262,7 +262,7 @@ private:
 			put_lane(st.mallet_left, l, e.left);
 			break;
 		}
-		case ExciterKind::PARTICLES: {
+		case ExciterKind::GRAINS: {
 			dsp::fp::exciter::ParticlesState e{.chance = lane_of(st.chance, l), .height = lane_of(st.height, l)};
 			dsp::fp::exciter::Particles<true> exciter{e};
 			exciter.configure(shape, level);

@@ -39,10 +39,10 @@ using synth::fp::ExciterKind;
 using synth::fp::ResonatorKind;
 
 /// The words a state writes for each kind, in the enum's order.
-constexpr std::array<std::string_view, 3> kExciterWords{"burst", "mallet", "particles"};
-constexpr std::array<std::string_view, 1> kResonatorWords{"firString"};
-static_assert(static_cast<std::size_t>(ExciterKind::PARTICLES) + 1 == kExciterWords.size());
-static_assert(static_cast<std::size_t>(ResonatorKind::FIR_STRING) + 1 == kResonatorWords.size());
+constexpr std::array<std::string_view, 3> kExciterWords{"noise", "mallet", "grains"};
+constexpr std::array<std::string_view, 1> kResonatorWords{"string"};
+static_assert(static_cast<std::size_t>(ExciterKind::GRAINS) + 1 == kExciterWords.size());
+static_assert(static_cast<std::size_t>(ResonatorKind::STRING) + 1 == kResonatorWords.size());
 
 /// The kind @p words names at @p key of @p map: nullopt for a missing key (kept), false through @p ok for an unknown
 /// word.
@@ -66,8 +66,16 @@ template <class E, std::size_t N>
 constexpr std::array<FloatParam, kResonatorParamCount> kParams{{
     {.id = ParamId{kResonatorExciterLevel}, .name = "exciterLevel", .default_value = 0.8f},
     {.id = ParamId{kResonatorExciterShape}, .name = "exciterShape", .default_value = 0.5f},
-    {.id = ParamId{kResonatorFeedback}, .name = "feedback", .min = 0.9f, .max = 0.9999f, .default_value = 0.996f},
+    {.id = ParamId{kResonatorDecay},
+     .name = "decay",
+     .min = 0.05f,
+     .max = 30.f,
+     .default_value = 2.f,
+     .space = ModSpace::LOG},
     {.id = ParamId{kResonatorBrightness}, .name = "brightness", .default_value = 0.5f},
+    {.id = ParamId{kResonatorPosition}, .name = "position", .default_value = 0.3f},
+    {.id = ParamId{kResonatorStructure}, .name = "structure", .default_value = 0.5f},
+    {.id = ParamId{kResonatorCharacter}, .name = "character", .default_value = 0.5f},
     {.id = ParamId{kResonatorReleaseDamping}, .name = "releaseDamping", .default_value = 0.5f},
     {.id = ParamId{kResonatorCutoff},
      .name = "cutoff",
@@ -146,12 +154,8 @@ void ResonatorRow::controls(const Shared& shared, std::span<const V> values,
 		dsp::fp::put_lane(source.frequency, l, 440.f * std::exp2((note - 69.f) / 12.f) / context.sample_rate);
 	}
 	source.exciter_shape = values[kResonatorExciterShape]; // each part's kind reads it (ResonatorStage::exciter_scale)
-	// Until the decay param: the decay that gives the feedback param's gain at each part's own period
-	for (std::size_t l = 0; l < parts.size(); ++l) {
-		const float period = 1.f / dsp::fp::lane_of(source.frequency, l);
-		const float gain = dsp::fp::lane_of(values[kResonatorFeedback], l);
-		dsp::fp::put_lane(source.decay, l, -3.f * period / std::log10(gain));
-	}
+	source.decay = values[kResonatorDecay] * V{context.sample_rate}; // seconds to samples: each part's gain from it
+	source.position = values[kResonatorPosition];
 	source.brightness = (V{1.f} - values[kResonatorBrightness]) * V{0.25f}; // the FIR's b: 0.25 the darkest
 	source.release_damping = values[kResonatorReleaseDamping];
 	source.exciter_level = values[kResonatorExciterLevel];
