@@ -55,6 +55,7 @@ XMLDeserializer::XMLDeserializer() {
 
 void XMLDeserializer::reset() {
 	resetReader();
+	clearDroppedData();
 	// Prep to read first Cluster shortly
 	fileReadBufferCurrentPos = Cluster::size;
 	currentReadBufferEndPos = Cluster::size;

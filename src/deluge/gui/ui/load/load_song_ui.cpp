@@ -571,6 +571,7 @@ swapDone:
 	currentUIMode = UI_MODE_NONE;
 
 	display->removeWorkingAnimation();
+	StorageManager::displayDroppedData();
 
 	// for the song we just loaded, let's check if there's any midi labels we should load
 	for (Output* thisOutput = currentSong->firstOutput; thisOutput; thisOutput = thisOutput->next) {

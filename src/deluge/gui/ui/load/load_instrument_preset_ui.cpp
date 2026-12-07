@@ -642,6 +642,7 @@ void LoadInstrumentPresetUI::revertToInitialPreset() {
 			}
 
 			initialInstrument->loadAllAudioFiles(true);
+			StorageManager::displayDroppedData();
 		}
 	}
 
@@ -969,6 +970,7 @@ giveUsedError:
 
 		return error;
 	}
+	StorageManager::displayDroppedData();
 
 	if (newInstrumentWasHibernating) {
 		currentSong->removeInstrumentFromHibernationList(newInstrument);
@@ -1149,6 +1151,7 @@ Error LoadInstrumentPresetUI::performLoadSynthToKit() {
 	view.setActiveModControllableTimelineCounter(instrumentClipToLoadFor);
 
 	display->removeLoadingAnimation();
+	StorageManager::displayDroppedData();
 	return Error::NONE;
 }
 // Previously called "exitAndResetInstrumentToInitial()". Does just that.

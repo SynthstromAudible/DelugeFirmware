@@ -1656,6 +1656,7 @@ Error setPresetOrNextUnlaunchedOne(InstrumentClip* clip, OutputType outputType, 
 	newInstrument->loadAllAudioFiles(true);
 
 	display->removeWorkingAnimation();
+	StorageManager::displayDroppedData();
 
 	if (copyDrumsFromClip) {
 		error = clip->setAudioInstrument(newInstrument, currentSong, true, nullptr); // Does a setupPatching()

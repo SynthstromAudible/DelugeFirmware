@@ -851,6 +851,7 @@ Instrument* ArrangerView::createNewInstrument(OutputType newOutputType, bool* in
 		display->displayError(error);
 		return nullptr;
 	}
+	StorageManager::displayDroppedData();
 
 	if (isHibernating) {
 		currentSong->removeInstrumentFromHibernationList(newInstrument);

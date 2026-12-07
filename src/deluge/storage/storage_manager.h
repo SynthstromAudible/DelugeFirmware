@@ -25,6 +25,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <utility>
 
 extern "C" {
 #include "fatfs/ff.h"
@@ -207,6 +208,16 @@ public:
 
 	virtual void reset() = 0;
 
+	// Notes something a read had to drop, e.g. patch cables past the limit, to show once the load has finished
+	// (StorageManager::displayDroppedData()): shown at once, a loading animation after the read would hide it.
+	void noteDroppedData(Error error) {
+		if (dropped_data_ == Error::NONE) {
+			dropped_data_ = error;
+		}
+	}
+	// What a read since the file opened dropped, cleared once taken.
+	Error takeDroppedData() { return std::exchange(dropped_data_, Error::NONE); }
+
 	Error readTagOrAttributeValueString(std::string& string) {
 		String tmp;
 		Error error = readTagOrAttributeValueString(&tmp);
@@ -215,6 +226,12 @@ public:
 		}
 		return error;
 	}
+
+protected:
+	void clearDroppedData() { dropped_data_ = Error::NONE; }
+
+private:
+	Error dropped_data_ = Error::NONE;
 };
 
 class FileDeserializer : public Deserializer, public FileReader {
@@ -395,6 +412,9 @@ bool checkSDInitialized();
 Instrument* createNewInstrument(OutputType newOutputType, ParamManager* getParamManager = nullptr);
 Error loadInstrumentFromFile(Song* song, InstrumentClip* clip, OutputType outputType, bool mayReadSamplesFromFiles,
                              Instrument** getInstrument, FilePointer* filePointer, String* name, String* dirPath);
+// Shows what the last file read had to drop (Deserializer::noteDroppedData()), once its load has finished, after any
+// loading animation.
+void displayDroppedData();
 Instrument* createNewNonAudioInstrument(OutputType outputType, int32_t slot, int32_t subSlot);
 
 Error openMidiDeviceDefinitionFile(FilePointer* filePointer);

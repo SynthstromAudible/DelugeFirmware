@@ -553,6 +553,12 @@ Error StorageManager::loadFavouriteFile(FilePointer* filePointer, String* fileNa
 	return Error::NONE;
 }
 
+void StorageManager::displayDroppedData() {
+	Error dropped = smDeserializer.takeDroppedData();
+	Error json_dropped = smJsonDeserializer.takeDroppedData();
+	display->displayError(dropped != Error::NONE ? dropped : json_dropped);
+}
+
 /**
  * Special function to read a synth preset into a sound drum
  */

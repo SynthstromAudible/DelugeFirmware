@@ -49,6 +49,7 @@ JsonDeserializer::JsonDeserializer(uint8_t* inbuf, size_t buflen) : FileDeserial
 
 void JsonDeserializer::reset() {
 	resetReader();
+	clearDroppedData();
 	if (!memoryBased) {
 		// Prep to read first Cluster shortly
 		fileReadBufferCurrentPos = Cluster::size;
