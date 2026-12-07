@@ -13,3 +13,19 @@ pub fn identity_from(head: Option<&str>, status: Option<&str>) -> (String, bool)
         None => (String::from("unknown"), false),
     }
 }
+
+/// The identity `scripts/tasks/build_identity.py` wrote for this build: the commit on the first line, `1` or `0` for
+/// the dirty flag on the second. `None` when the text is not that.
+pub fn identity_from_file(text: &str) -> Option<(String, bool)> {
+    let mut lines = text.lines();
+    let commit = lines
+        .next()
+        .map(str::trim)
+        .filter(|commit| !commit.is_empty())?;
+    let dirty = match lines.next().map(str::trim)? {
+        "1" => true,
+        "0" => false,
+        _ => return None,
+    };
+    Some((String::from(commit), dirty))
+}

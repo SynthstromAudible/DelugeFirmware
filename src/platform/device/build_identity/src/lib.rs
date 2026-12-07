@@ -10,7 +10,7 @@ use core::ffi::c_char;
 #[path = "identity.rs"]
 mod identity;
 #[cfg(test)]
-use identity::identity_from;
+use identity::{identity_from, identity_from_file};
 
 /// `DelugeBuildIdentity` (include/libdeluge/build_identity.h): `sys` re-exports this type under the header's name.
 #[repr(C)]
@@ -72,5 +72,24 @@ mod tests {
             identity_from(Some("abc1234"), Some("")),
             (String::from("abc1234"), false)
         );
+    }
+
+    #[test]
+    fn an_identity_file_gives_its_commit_and_dirty_flag() {
+        assert_eq!(
+            identity_from_file("abc1234\n1\n"),
+            Some((String::from("abc1234"), true))
+        );
+        assert_eq!(
+            identity_from_file("abc1234\n0\n"),
+            Some((String::from("abc1234"), false))
+        );
+    }
+
+    #[test]
+    fn a_malformed_identity_file_is_refused() {
+        assert_eq!(identity_from_file(""), None);
+        assert_eq!(identity_from_file("abc1234\n"), None);
+        assert_eq!(identity_from_file("abc1234\nyes\n"), None);
     }
 }

@@ -15,24 +15,8 @@ include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/library_warnings.cmake)
 deluge_library_warnings(deluge_serialization)
 
 # The release version (serialization/release_version.h), from the enclosing project's version and RELEASE_TYPE, at
-# configure time only: no git, so no commit rebuilds anything. A tree with no project version reports 0.0.0, and one
-# with no RELEASE_TYPE (the host sim, the spec trees) has no prerelease and is not a release.
-foreach(part MAJOR MINOR PATCH)
-  if("${PROJECT_VERSION_${part}}" STREQUAL "")
-    set(RELEASE_VERSION_${part} 0)
-  else()
-    set(RELEASE_VERSION_${part} ${PROJECT_VERSION_${part}})
-  endif()
-endforeach()
-if(RELEASE_TYPE STREQUAL "release")
-  set(RELEASE_IS_RELEASE true)
-  set(RELEASE_PRERELEASE "")
-elseif(DEFINED RELEASE_TYPE AND NOT RELEASE_TYPE STREQUAL "")
-  set(RELEASE_IS_RELEASE false)
-  set(RELEASE_PRERELEASE "-${RELEASE_TYPE}")
-else()
-  set(RELEASE_IS_RELEASE false)
-  set(RELEASE_PRERELEASE "")
-endif()
-configure_file(release_version.h.in ${CMAKE_CURRENT_BINARY_DIR}/generated/serialization/release_version.h @ONLY)
+# configure time only (cmake/release_version.cmake).
+include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/release_version.cmake)
+deluge_configure_release_version(${CMAKE_CURRENT_LIST_DIR}/release_version.h.in
+                                 ${CMAKE_CURRENT_BINARY_DIR}/generated/serialization/release_version.h)
 target_include_directories(deluge_serialization PUBLIC ${CMAKE_CURRENT_BINARY_DIR}/generated)

@@ -49,8 +49,8 @@ if(APPLE AND NOT CMAKE_CXX_COMPILER AND NOT DEFINED ENV{CXX})
     endif()
 endif()
 
-# VERSION mirrors the firmware top-level (project(Deluge VERSION ...)) so the
-# generated util/firmware_version.h gets non-empty PROJECT_VERSION_* components.
+# VERSION mirrors the firmware top-level (project(Deluge VERSION ...)) so the generated
+# serialization/release_version.h reports the firmware's version (cmake/release_version.cmake).
 project(DelugeHostSim VERSION 1.4.0 LANGUAGES C CXX)
 include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/ccache.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/deps.cmake)
