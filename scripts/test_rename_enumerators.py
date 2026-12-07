@@ -1,0 +1,96 @@
+# Copyright © 2026 Synthstrom Audible Limited
+#
+# This file is part of The Synthstrom Audible Deluge Firmware.
+# Licensed under the GNU General Public License v3 or later; see LICENSE.
+"""Tests for rename_enumerators.py: an enumerator rename driven by the compiler's errors.
+
+Gate gates-selftest:
+    the rename tool fixes only the errors about the enum it renames and only the names in its map, once per place,
+    and refuses a place whose text is not the name it replaces, leaving every file untouched
+"""
+
+from __future__ import annotations
+
+import tempfile
+import unittest
+from pathlib import Path
+
+from rename_enumerators import Fix, apply, fixes
+
+E = "deluge::plugin::Status"
+
+
+class Parsing(unittest.TestCase):
+    def test_a_no_member_error_for_the_enum_is_a_fix(self):
+        out = "src/a.cpp:12:28: error: no member named 'CONTINUE' in 'deluge::plugin::Status'\n"
+        self.assertEqual(
+            fixes(out, E, {"CONTINUE": "Continue"}),
+            [Fix("src/a.cpp", 12, 28, "CONTINUE", "Continue")],
+        )
+
+    def test_a_did_you_mean_suffix_still_parses(self):
+        out = "src/a.cpp:3:9: error: no member named 'TAIL' in 'deluge::plugin::Status'; did you mean 'Tail'?\n"
+        self.assertEqual(
+            fixes(out, E, {"TAIL": "Tail"}), [Fix("src/a.cpp", 3, 9, "TAIL", "Tail")]
+        )
+
+    def test_another_enums_error_is_not_ours(self):
+        out = "src/a.cpp:3:9: error: no member named 'SLOT' in 'deluge::ui::controls::Physical::Kind'\n"
+        self.assertEqual(
+            fixes(out, "deluge::ui::controls::Logical::Kind", {"SLOT": "Slot"}), []
+        )
+
+    def test_a_name_outside_the_map_is_not_a_fix(self):
+        out = "src/a.cpp:3:9: error: no member named 'OTHER' in 'deluge::plugin::Status'\n"
+        self.assertEqual(fixes(out, E, {"TAIL": "Tail"}), [])
+
+    def test_repeated_errors_give_one_fix(self):
+        line = (
+            "src/a.h:3:9: error: no member named 'TAIL' in 'deluge::plugin::Status'\n"
+        )
+        self.assertEqual(len(fixes(line * 2, E, {"TAIL": "Tail"})), 1)
+
+
+class Applying(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.root = Path(self.dir.name)
+
+    def tearDown(self):
+        self.dir.cleanup()
+
+    def plant(self, text: str) -> Path:
+        path = self.root / "a.cpp"
+        path.write_text(text)
+        return path
+
+    def test_apply_replaces_the_token_at_the_column(self):
+        path = self.plant("int y;\nx = Status::TAIL;\n")
+        self.assertEqual(apply([Fix("a.cpp", 2, 13, "TAIL", "Tail")], self.root), [])
+        self.assertEqual(path.read_text(), "int y;\nx = Status::Tail;\n")
+
+    def test_two_fixes_on_one_line_both_land(self):
+        path = self.plant("a(S::TAIL, S::TAIL);\n")
+        problems = apply(
+            [Fix("a.cpp", 1, 6, "TAIL", "Tail"), Fix("a.cpp", 1, 15, "TAIL", "Tail")],
+            self.root,
+        )
+        self.assertEqual(problems, [])
+        self.assertEqual(path.read_text(), "a(S::Tail, S::Tail);\n")
+
+    def test_apply_refuses_a_column_that_is_not_the_old_name(self):
+        path = self.plant("x = Status::TAIL;\n")
+        problems = apply(
+            [
+                Fix("a.cpp", 1, 13, "TAIL", "Tail"),
+                Fix("a.cpp", 1, 1, "TAIL", "Tail"),
+            ],
+            self.root,
+        )
+        self.assertEqual(len(problems), 1)
+        self.assertIn("a.cpp:1:1", problems[0])
+        self.assertEqual(path.read_text(), "x = Status::TAIL;\n")
+
+
+if __name__ == "__main__":
+    unittest.main()

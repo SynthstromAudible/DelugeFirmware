@@ -1,0 +1,143 @@
+#!/usr/bin/env python3
+# Copyright © 2026 Synthstrom Audible Limited
+#
+# This file is part of The Synthstrom Audible Deluge Firmware.
+# Licensed under the GNU General Public License v3 or later; see LICENSE.
+"""Rename an enum's enumerators by the compiler's errors.
+
+A name like `Kind::SLOT` belongs to dozens of enums, so a text substitution cannot tell its callers apart; the
+compiler can. Rename the enumerators in the enum's definition by hand, then run this: it runs each build, takes every
+`no member named '<OLD>' in '<enum>'` error for the enum and the names in the map, replaces the name at the error's
+line and column, and builds again, until every build passes or a round finds nothing to fix.
+
+It edits only a place whose text is the name it replaces, and reads every file of a round before it writes any, so a refusal
+leaves the tree untouched. A `use of undeclared identifier` (a caller behind `using enum`) is printed for a hand fix.
+
+Usage:
+    scripts/rename_enumerators.py --enum deluge::plugin::Status --map CONTINUE=Continue --map TAIL=Tail \\
+        --build "cmake --build build/test-host --config Debug -- -k 0" [--build "…"]
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+import subprocess
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+NO_MEMBER = re.compile(
+    r"^(?P<file>[^:\n]+):(?P<line>\d+):(?P<column>\d+): error: no member named '(?P<old>\w+)' in '(?P<enum>[\w:]+)'",
+    re.MULTILINE,
+)
+ERROR = re.compile(r"^[^:\n]+:\d+:\d+: error: .*$", re.MULTILINE)
+
+
+@dataclass(frozen=True)
+class Fix:
+    file: str
+    line: int
+    column: int
+    old: str
+    new: str
+
+
+def fixes(build_output: str, enum: str, mapping: dict[str, str]) -> list[Fix]:
+    """Each place @p build_output says lacks one of @p mapping's old names in @p enum, once."""
+    found: dict[Fix, None] = {}
+    for m in NO_MEMBER.finditer(build_output):
+        if m.group("enum") == enum and m.group("old") in mapping:
+            old = m.group("old")
+            found[
+                Fix(
+                    m.group("file"),
+                    int(m.group("line")),
+                    int(m.group("column")),
+                    old,
+                    mapping[old],
+                )
+            ] = None
+    return list(found)
+
+
+def apply(fixes: list[Fix], repo: Path) -> list[str]:
+    """Make @p fixes (paths relative to @p repo, or absolute); the problems, with nothing written, if any refuses."""
+    by_file: dict[Path, list[Fix]] = {}
+    for fix in fixes:
+        by_file.setdefault(repo / fix.file, []).append(fix)
+    problems: list[str] = []
+    rewritten: dict[Path, str] = {}
+    for path, file_fixes in by_file.items():
+        if not path.is_file():
+            problems.append(f"{path}: no such file")
+            continue
+        lines = path.read_text().splitlines(keepends=True)
+        for fix in sorted(file_fixes, key=lambda f: (f.line, -f.column)):
+            start = fix.column - 1
+            text = lines[fix.line - 1] if fix.line <= len(lines) else ""
+            if text[start : start + len(fix.old)] != fix.old or re.match(
+                r"\w", text[start + len(fix.old) : start + len(fix.old) + 1]
+            ):
+                problems.append(
+                    f"{fix.file}:{fix.line}:{fix.column}: the text there is not {fix.old}"
+                )
+                continue
+            lines[fix.line - 1] = text[:start] + fix.new + text[start + len(fix.old) :]
+        rewritten[path] = "".join(lines)
+    if problems:
+        return problems
+    for path, text in rewritten.items():
+        path.write_text(text)
+    return []
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument(
+        "--enum", required=True, help="the enum's qualified name, as clang prints it"
+    )
+    parser.add_argument("--map", action="append", required=True, metavar="OLD=New")
+    parser.add_argument("--build", action="append", required=True, metavar="COMMAND")
+    args = parser.parse_args(argv)
+    mapping = dict(pair.split("=", 1) for pair in args.map)
+
+    while True:
+        outputs, failed = [], False
+        for command in args.build:
+            result = subprocess.run(
+                command,
+                shell=True,
+                cwd=REPO,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            outputs.append(result.stdout + result.stderr)
+            failed |= result.returncode != 0
+        if not failed:
+            print("every build passes")
+            return 0
+        output = "\n".join(outputs)
+        round_fixes = fixes(output, args.enum, mapping)
+        if not round_fixes:
+            print("\n".join(dict.fromkeys(ERROR.findall(output))))
+            print(
+                "rename_enumerators: the builds fail with nothing left to fix",
+                file=sys.stderr,
+            )
+            return 1
+        problems = apply(round_fixes, REPO)
+        if problems:
+            print("\n".join(problems))
+            print(
+                "rename_enumerators: refused; nothing written this round",
+                file=sys.stderr,
+            )
+            return 1
+        print(f"fixed {len(round_fixes)} place(s); building again")
+
+
+if __name__ == "__main__":
+    sys.exit(main())
