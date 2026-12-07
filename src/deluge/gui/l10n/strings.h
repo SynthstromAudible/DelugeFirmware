@@ -145,6 +145,8 @@ enum class String : size_t {
 	// gui/context_menu/sample_browser/kit.cpp
 	STRING_FOR_LOAD_ALL,
 	STRING_FOR_SLICE,
+	STRING_FOR_SLICE_LOOP_ONLY,
+	STRING_FOR_SLICE_WHOLE_FILE,
 
 	// gui/context_menu/sample_browser/synth.cpp
 	STRING_FOR_MULTISAMPLES,
