@@ -479,7 +479,7 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 		ne::TwinRun run{ne::SongKind::SYNTH};
 		run.begin();
 		InstrumentClip* clip = getCurrentInstrumentClip();
-		MusicalKey& key = currentSong->project.scale.key;
+		deluge::music::MusicalKey& key = currentSong->project.scale.key;
 		const int16_t root = key.rootNote;
 		for (const bool flats : {false, true}) {
 			// the first root, from the song's, in the spelling wanted

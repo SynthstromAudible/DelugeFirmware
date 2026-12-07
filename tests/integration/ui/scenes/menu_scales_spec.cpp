@@ -28,8 +28,8 @@
 
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
-#include "model/scale/preset_scales.h"
 #include "model/song/song.h"
+#include "music/preset_scales.h"
 #include "storage/flash_storage.h"
 
 #include "support/menu_scales_fixtures.h"
@@ -234,11 +234,11 @@ describe menu_scales_table("scenes::menu the two scale checklists: the table", $
 		const std::string count = table().value("scales", "count");
 		expect(count.find_first_not_of("0123456789")).to_equal(std::string::npos);
 		const size_t rows = count.empty() ? 0 : std::stoul(count);
-		expect(rows).to_equal(static_cast<size_t>(NUM_PRESET_SCALES));
-		const size_t listed = std::min(rows, static_cast<size_t>(NUM_PRESET_SCALES));
+		expect(rows).to_equal(static_cast<size_t>(deluge::music::NUM_PRESET_SCALES));
+		const size_t listed = std::min(rows, static_cast<size_t>(deluge::music::NUM_PRESET_SCALES));
 		for (size_t i = 0; i < listed; i++) {
 			const std::string path = "scales/" + std::to_string(i);
-			expect(path + " " + std::string{scalelikeNames[i]}).to_equal(path + " " + table().value(path, "name"));
+			expect(path + " " + std::string{deluge::music::scalelikeNames[i]}).to_equal(path + " " + table().value(path, "name"));
 		}
 		Rig r;
 		ScalesGuard guard;
@@ -258,7 +258,7 @@ describe menu_scales_table("scenes::menu the two scale checklists: the table", $
 describe menu_scales_write("scenes::menu the two scale checklists: the write", $ {
 	it("toggles the row the cursor is on, exactly where main toggles it", _ {
 		select_language();
-		for (const int32_t row : {0, 1, 4, static_cast<int32_t>(LAST_PRESET_SCALE)}) {
+		for (const int32_t row : {0, 1, 4, static_cast<int32_t>(deluge::music::LAST_PRESET_SCALE)}) {
 			Rig r;
 			ScalesGuard guard;
 
@@ -374,7 +374,7 @@ describe menu_scales_write("scenes::menu the two scale checklists: the write", $
 
 		currentSong->project.scale.disabled_preset_scales = sentinel_bits();
 		FlashStorage::defaultDisabledPresetScales = ~sentinel_bits(); // deliberately the complement
-		for (size_t i = 0; i < NUM_PRESET_SCALES; i++) {
+		for (size_t i = 0; i < deluge::music::NUM_PRESET_SCALES; i++) {
 			expect(song_item->is_disabled(ctx, i)).to_equal(bool{currentSong->project.scale.disabled_preset_scales[i]});
 			expect(default_item->is_disabled(ctx, i)).to_equal(bool{FlashStorage::defaultDisabledPresetScales[i]});
 			// The complement makes "read the wrong bitset" a failure at every index rather than at
@@ -391,7 +391,7 @@ describe menu_scales_write("scenes::menu the two scale checklists: the write", $
 		ScalesGuard guard;
 		const MenuContext empty{};
 		const auto* song_item = dynamic_cast<const nodes::ActiveScalesItem*>(nodes::active_scales.custom);
-		for (size_t i = 0; i < NUM_PRESET_SCALES; i++) {
+		for (size_t i = 0; i < deluge::music::NUM_PRESET_SCALES; i++) {
 			expect(song_item->is_disabled(empty, i)).to_be_false();
 		}
 		song_item->set_disabled(empty, 3, true);
@@ -402,7 +402,7 @@ describe menu_scales_write("scenes::menu the two scale checklists: the write", $
 describe menu_scales_pixels("scenes::menu the two scale checklists: pixels", $ {
 	it("draws exactly what main's ActiveScaleMenu draws, at three cursor positions", _ {
 		select_language();
-		for (const int32_t row : {0, 4, static_cast<int32_t>(LAST_PRESET_SCALE)}) {
+		for (const int32_t row : {0, 4, static_cast<int32_t>(deluge::music::LAST_PRESET_SCALE)}) {
 			Rig r; // builds the song the port reads through `currentSong`
 			ScalesGuard guard;
 
@@ -414,7 +414,7 @@ describe menu_scales_pixels("scenes::menu the two scale checklists: pixels", $ {
 			r.shell.tick(at + 10);
 			const std::string port = below_bezel(r.fake.pbm(0));
 
-			const std::string name = row == static_cast<int32_t>(LAST_PRESET_SCALE) ? "last" : std::to_string(row);
+			const std::string name = row == static_cast<int32_t>(deluge::music::LAST_PRESET_SCALE) ? "last" : std::to_string(row);
 			const std::string frozen = frozen_panel("menu_scales_" + name);
 			expect(frozen.empty()).to_be_false();
 			expect(port).to_equal(below_bezel(frozen));
@@ -435,7 +435,7 @@ describe menu_scales_pixels("scenes::menu the two scale checklists: pixels", $ {
 		expect(static_cast<int32_t>(list[scene().state().depth].cursor)).to_equal(5);
 		r.turn(10, 20);
 		r.shell.tick(25);
-		expect(static_cast<int32_t>(list[scene().state().depth].cursor)).to_equal(static_cast<int32_t>(LAST_PRESET_SCALE));
+		expect(static_cast<int32_t>(list[scene().state().depth].cursor)).to_equal(static_cast<int32_t>(deluge::music::LAST_PRESET_SCALE));
 		r.shell.on_board_event(DelugeInputEvent{DELUGE_EVENT_BUTTON, 8, 0, 0}, 30);
 	});
 

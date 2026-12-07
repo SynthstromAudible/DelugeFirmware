@@ -91,7 +91,6 @@
 #include "model/project_bridge/param_build.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/project_bridge/row_stack.h"
-#include "model/scale/utils.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
@@ -101,6 +100,7 @@
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "music/spelling.h"
+#include "music/utils.h"
 #include "playback/mode/arrangement.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/move_section.h"
@@ -5583,7 +5583,7 @@ int32_t InstrumentClipView::setupForEnteringScaleMode(int32_t newRootNote, int32
 		// If there's a root-note (or its octave) currently onscreen, pin animation to that
 		for (int32_t i = 0; i < kDisplayHeight; i++) {
 			int32_t thisNote = getCurrentInstrumentClip()->getYNoteFromYDisplay(i, currentSong);
-			if (isSameNote(newRootNote, thisNote)) {
+			if (deluge::music::isSameNote(newRootNote, thisNote)) {
 				pinAnimationToYDisplay = i;
 				pinAnimationToYNote = thisNote;
 				goto doneLookingForRootNoteOnScreen;
@@ -5702,7 +5702,7 @@ int32_t InstrumentClipView::setupForExitingScaleMode() {
 	bool foundRootNoteOnScreen = false;
 	for (int32_t i = 0; i < kDisplayHeight; i++) {
 		int32_t yNote = getCurrentInstrumentClip()->getYNoteFromYDisplay(i, currentSong);
-		if (isSameNote(currentSong->project.scale.key.rootNote, yNote)) {
+		if (deluge::music::isSameNote(currentSong->project.scale.key.rootNote, yNote)) {
 			scrollAdjust = yNote - i - getCurrentInstrumentClip()->yScroll;
 			foundRootNoteOnScreen = true;
 			break;
@@ -5971,7 +5971,7 @@ drawNormally:
 			if (currentUIMode == UI_MODE_SCALE_MODE_BUTTON_PRESSED) {
 				if (flashDefaultRootNoteOn) {
 					int32_t yNote = getCurrentInstrumentClip()->getYNoteFromYDisplay(yDisplay, currentSong);
-					if (isSameNote(yNote, defaultRootNote)) {
+					if (deluge::music::isSameNote(yNote, defaultRootNote)) {
 						thisColour = rowColour[yDisplay];
 						return;
 					}
@@ -5982,7 +5982,7 @@ drawNormally:
 				{
 					// If this is the root note, indicate
 					int32_t yNote = getCurrentInstrumentClip()->getYNoteFromYDisplay(yDisplay, currentSong);
-					if (isSameNote(yNote, currentSong->project.scale.key.rootNote)) {
+					if (deluge::music::isSameNote(yNote, currentSong->project.scale.key.rootNote)) {
 						thisColour = rowColour[yDisplay];
 					}
 					else {
@@ -7068,7 +7068,7 @@ void InstrumentClipView::fillOffScreenImageStores() {
 		// state that only exists for onscreen rows.
 		if (getCurrentOutputType() != OutputType::KIT) {
 			int32_t yNote = getCurrentInstrumentClip()->getYNoteFromYDisplay(yDisplay, currentSong);
-			if (isSameNote(yNote, currentSong->project.scale.key.rootNote)) {
+			if (deluge::music::isSameNote(yNote, currentSong->project.scale.key.rootNote)) {
 				int32_t colourOffset = 0;
 				if (NoteRow* noteRow = getCurrentInstrumentClip()->getNoteRowOnScreen(yDisplay, currentSong)) {
 					colourOffset = noteRow->getColourOffset(getCurrentInstrumentClip());

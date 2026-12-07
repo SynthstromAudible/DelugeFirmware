@@ -50,10 +50,6 @@
 #include "model/project_bridge/param_selection.h"
 #include "model/project_bridge/param_tree.h"
 #include "model/project_bridge/row_stack.h"
-#include "model/scale/note_set.h"
-#include "model/scale/preset_scales.h"
-#include "model/scale/scale_change.h"
-#include "model/scale/utils.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
 #include "modulation/arpeggiator.h"
@@ -65,7 +61,11 @@
 #include "modulation/params/staged_repeat.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "music/accidentals.h"
+#include "music/note_set.h"
+#include "music/preset_scales.h"
+#include "music/scale_change.h"
 #include "music/spelling.h"
+#include "music/utils.h"
 #include "playback/move_section.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/engines/cv_engine.h"
@@ -146,7 +146,7 @@ InstrumentClip::InstrumentClip(Song& song, bool initViewFromSong, uint32_t loade
 
 	affectEntire = true;
 
-	inScaleMode = flashStorageCodeToScale(FlashStorage::defaultScale) != NO_SCALE;
+	inScaleMode = deluge::music::flashStorageCodeToScale(FlashStorage::defaultScale) != deluge::music::NO_SCALE;
 	onKeyboardScreen = false;
 
 	if (initViewFromSong) {
@@ -1504,7 +1504,7 @@ RGB InstrumentClip::getMainColourFromY(int32_t yNote, int8_t noteRowColourOffset
 	return RGB::fromHue((yNote + colourOffset() + noteRowColourOffset) * -8 / 3);
 }
 
-std::expected<bool, Error> InstrumentClip::replaceMusicalMode(const ScaleChange& changes,
+std::expected<bool, Error> InstrumentClip::replaceMusicalMode(const deluge::music::ScaleChange& changes,
                                                               ModelStackWithTimelineCounter* modelStack,
                                                               deluge::music::AccidentalHandling accidentalHandling,
                                                               int32_t pendingTranspose,
@@ -1529,7 +1529,8 @@ std::expected<bool, Error> InstrumentClip::replaceMusicalMode(const ScaleChange&
 	return restructured;
 }
 
-void InstrumentClip::seeWhatNotesWithinOctaveArePresent(NoteSet& notesWithinOctavePresent, MusicalKey key) const {
+void InstrumentClip::seeWhatNotesWithinOctaveArePresent(deluge::music::NoteSet& notesWithinOctavePresent,
+                                                        deluge::music::MusicalKey key) const {
 	for (const NoteRow& row : noteRows) {
 		if (!row.hasNoNotes()) {
 			notesWithinOctavePresent.add(key.intervalOf(row.getNoteCode()));
@@ -1537,7 +1538,7 @@ void InstrumentClip::seeWhatNotesWithinOctaveArePresent(NoteSet& notesWithinOcta
 	}
 }
 
-void InstrumentClip::seeWhatAnchorsWithinOctaveArePresent(NoteSet& anchorsWithinOctavePresent,
+void InstrumentClip::seeWhatAnchorsWithinOctaveArePresent(deluge::music::NoteSet& anchorsWithinOctavePresent,
                                                           const deluge::music::MusicalKey& key,
                                                           const deluge::music::MusicalKey& lineageKey) const {
 	const deluge::music::SpelledKey spelledLineageKey{lineageKey};
@@ -1612,7 +1613,7 @@ bool InstrumentClip::nudgeNotesVertically(int32_t direction, VerticalNudgeType t
 		return false;
 	}
 
-	const MusicalKey& key = modelStack->song->project.scale.key;
+	const deluge::music::MusicalKey& key = modelStack->song->project.scale.key;
 	int32_t numModeNotes = key.modeNotes.count();
 
 	int32_t change = direction > 0 ? 1 : -1;
@@ -1740,7 +1741,7 @@ bool InstrumentClip::nudgeNotesVertically(int32_t direction, VerticalNudgeType t
 	if (perNote) {
 		// The nudge as a semitone shift per scale degree; the mode stays. Accidentals follow their anchor, and rows
 		// landing on each other merge. Without room to plan it the rows stay where they were.
-		ScaleChange nudge;
+		deluge::music::ScaleChange nudge;
 		nudge.source = key.modeNotes;
 		nudge.target = key.modeNotes;
 		for (int32_t degree = 0; degree < numModeNotes; degree++) {
@@ -3437,7 +3438,7 @@ void InstrumentClip::prepNoteRowsForExitingKitMode(Song* song) {
 
 	NoteRow* chosenNoteRow = nullptr;
 	int32_t chosenNoteRowIndex;
-	MusicalKey key = song->project.scale.key;
+	deluge::music::MusicalKey key = song->project.scale.key;
 
 	// If we're in scale mode...
 	if (inScaleMode) {

@@ -27,16 +27,16 @@
 #include "model/instrument/instrument.h"
 #include "model/output.h"
 #include "model/project_bridge/song_live.h"
-#include "model/scale/musical_key.h"
-#include "model/scale/note_set.h"
-#include "model/scale/preset_scales.h"
-#include "model/scale/scale_change.h"
-#include "model/scale/scale_mapper.h"
 #include "model/song/song_view_state.h"
 #include "model/timeline_counter.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/sync.h"
+#include "music/musical_key.h"
+#include "music/note_set.h"
+#include "music/preset_scales.h"
+#include "music/scale_change.h"
+#include "music/scale_mapper.h"
 #include "project/owner_plugin.h"
 #include "project/song.h"
 #include "storage/flash_storage.h"
@@ -136,7 +136,7 @@ public:
 	void rotateMusicalMode(int8_t change, int32_t pendingTranspose = 0, DetachedRowsSink* sink = nullptr);
 	/// Changes the musical mode of all scale mode clips: their notes move (NoteRegrouper), and the key's scale becomes
 	/// the change's target. @return The first clip's error, whose notes then stay where they were.
-	Error replaceMusicalMode(const ScaleChange& changes, bool affectMIDITranspose,
+	Error replaceMusicalMode(const deluge::music::ScaleChange& changes, bool affectMIDITranspose,
 	                         deluge::music::AccidentalHandling accidentalHandling, int32_t pendingTranspose = 0,
 	                         DetachedRowsSink* sink = nullptr);
 	ParamManagerForTimeline* findParamManagerForDrum(Kit* kit, Drum* drum, Clip* stopTraversalAtClip = nullptr);
@@ -153,14 +153,14 @@ public:
 	// Scale-related methods
 
 	/// Changes to next applicable scale.
-	Scale cycleThroughScales(DetachedRowsSink* sink = nullptr);
+	deluge::music::Scale cycleThroughScales(DetachedRowsSink* sink = nullptr);
 	/// Returns current scale
 	/// Changes to requested scale, will return the scale if successfull, or NO_SCALE if change
 	/// could not be completed.
-	Scale setScale(Scale newScale, DetachedRowsSink* sink = nullptr);
+	deluge::music::Scale setScale(deluge::music::Scale newScale, DetachedRowsSink* sink = nullptr);
 	/// Changes scale to the requested notes. Returns true if successful. If the notes are not a preset
 	/// scale, defines the scale as the new user scale.
-	bool setScaleNotes(NoteSet newScale, DetachedRowsSink* sink = nullptr);
+	bool setScaleNotes(deluge::music::NoteSet newScale, DetachedRowsSink* sink = nullptr);
 	/// Learns a user scale from notes in scale mode clips.
 	/// Returns true if the song has a user scale.
 	/// Sets root note of key. If the previous scale no longer fits, changes to a new implied scale, which
@@ -172,11 +172,12 @@ public:
 	void setRootNoteForClipEnteringScaleMode(int32_t newRootNote, InstrumentClip& clip);
 	/// Returns a NoteSet with every pitch in use in scale mode clips, accidentals included, as intervals above the
 	/// root.
-	NoteSet notesInScaleModeClips();
+	deluge::music::NoteSet notesInScaleModeClips();
 	/// Returns a NoteSet with the in-key notes in use in scale mode clips, as intervals above the root: each note
 	/// counts as its lineage anchor under @p lineageKey (music/accidentals.h), so an accidental counts as the in-key
 	/// note it hangs off. @p clipToSkip, if given, is not counted.
-	NoteSet anchorsInScaleModeClips(const MusicalKey& lineageKey, InstrumentClip* clipToSkip = nullptr);
+	deluge::music::NoteSet anchorsInScaleModeClips(const deluge::music::MusicalKey& lineageKey,
+	                                               InstrumentClip* clipToSkip = nullptr);
 
 	void setTempoFromNumSamples(double newTempoSamples, bool shouldLogAction);
 	void setupDefault();
