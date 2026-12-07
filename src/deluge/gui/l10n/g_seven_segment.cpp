@@ -121,6 +121,7 @@ Language seven_segment{
         {STRING_FOR_DRIVE, "Drive"},
         {STRING_FOR_SVF_BAND, "SV_B"},
         {STRING_FOR_SVF_NOTCH, "SV_N"},
+        {STRING_FOR_LPG, "LPG"},
         {STRING_FOR_HPLADDER, "HP_L"},
         {STRING_FOR_12DB_LADDER, "LA12"},
         {STRING_FOR_24DB_LADDER, "LA24"},

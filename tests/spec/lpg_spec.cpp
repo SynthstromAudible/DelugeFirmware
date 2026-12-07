@@ -1,3 +1,4 @@
+#include "dsp/filter/lpg.h"
 #include "dsp/filter/lpg_kernel.h"
 
 #include "cppspec.hpp"

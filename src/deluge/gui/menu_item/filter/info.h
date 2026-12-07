@@ -52,9 +52,10 @@ public:
 			return util::to_underlying(soundEditor.currentModControllable->hpfMode) - kFirstHPFMode;
 		}
 		else {
-			// Off is located past the HPFLadder, which isn't an option for the low pass filter (should it be?)
-			int32_t selection = util::to_underlying(soundEditor.currentModControllable->lpfMode);
-			return std::min(selection, kNumLPFModes);
+			// Off is located past the HPFLadder, which isn't an option for the low pass filter (should it be?), and the
+			// lowpass gate only where there are voices
+			ModControllableAudio* modControllable = soundEditor.currentModControllable;
+			return lpfModeToOption(modControllable->lpfMode, modControllable->offersLowpassGate());
 		}
 	}
 	void setMode(int32_t value) const { setModeForModControllable(value, soundEditor.currentModControllable); }
@@ -64,12 +65,7 @@ public:
 		}
 		else {
 			// num lpf modes counts off but there's HPF modes in the middle
-			if (value >= kNumLPFModes) {
-				modControllable->lpfMode = FilterMode::OFF;
-			}
-			else {
-				modControllable->lpfMode = static_cast<FilterMode>(value);
-			}
+			modControllable->lpfMode = optionToLPFMode(value, modControllable->offersLowpassGate());
 		}
 	}
 	FilterParamType getFilterParamType() const { return type; }

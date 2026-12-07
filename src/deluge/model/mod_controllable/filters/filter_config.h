@@ -20,14 +20,17 @@
 #include "definitions_cxx.hpp"
 #include "gui/l10n/strings.h"
 #include "util/misc.h"
+#include <algorithm>
 
 // non namespaced
 enum class FilterMode {
 	TRANSISTOR_12DB,
 	TRANSISTOR_24DB,
 	TRANSISTOR_24DB_DRIVE, // filter logic relies on ladders being first and contiguous
-	SVF_BAND,              // first HPF mode
-	SVF_NOTCH,             // last LPF mode
+	LPG,       // Lowpass gate: LPF slot and voices only, so it sits before the first HPF mode (see lpfModeToOption).
+	           // Songs store modes by name (filterMap), not number
+	SVF_BAND,  // first HPF mode
+	SVF_NOTCH, // last LPF mode
 	HPLADDER,
 	OFF, // Keep last as a sentinel. Signifies that the filter is not on, used for filter reset logic
 };
@@ -38,6 +41,20 @@ constexpr FilterMode lastLpfMode = FilterMode::SVF_NOTCH;
 constexpr FilterMode firstHPFMode = FilterMode::SVF_BAND;
 constexpr int32_t kFirstHPFMode = util::to_underlying(FilterMode::SVF_BAND);
 constexpr int32_t kNumHPFModes = util::to_underlying(FilterMode::OFF) - kFirstHPFMode;
+
+/// The LPF slot's menu lists its modes in FilterMode's order, with Off last. The lowpass gate is only offered where
+/// there are voices to run it (synths and kit rows: ModControllableAudio::offersLowpassGate), so elsewhere - kits'
+/// own filters, audio clips, the song - it's left out and the options after it move up one.
+constexpr int32_t lpfModeToOption(FilterMode mode, bool withLowpassGate) {
+	int32_t option = std::min<int32_t>(util::to_underlying(mode), kNumLPFModes); // Off sits past the HPF-only modes
+	return (!withLowpassGate && option > util::to_underlying(FilterMode::LPG)) ? option - 1 : option;
+}
+constexpr FilterMode optionToLPFMode(int32_t option, bool withLowpassGate) {
+	if (!withLowpassGate && option >= util::to_underlying(FilterMode::LPG)) {
+		option++;
+	}
+	return (option >= kNumLPFModes) ? FilterMode::OFF : static_cast<FilterMode>(option);
+}
 enum class FilterRoute {
 	HIGH_TO_LOW,
 	LOW_TO_HIGH,
@@ -54,10 +71,12 @@ FilterMode stringToLPFType(char const* string);
 
 namespace deluge::dsp::filter {
 
-enum class FilterFamily { LP_LADDER, SVF, HP_LADDER, NONE };
-constexpr uint8_t kNumFamilies = 3;
+// in FilterMode's order (SpecificFilter::toMode() counts through them)
+enum class FilterFamily { LP_LADDER, LPG, SVF, HP_LADDER, NONE };
+constexpr uint8_t kNumFamilies = 4;
 enum LpLadderType { LP12, LP24, DRIVE };
 constexpr uint8_t kNumLadders = 3;
+constexpr uint8_t kNumLPGs = 1;
 enum SVFType { BAND, NOTCH };
 constexpr uint8_t kNumSVF = 2;
 enum HPFType { HP12 };
@@ -65,7 +84,7 @@ constexpr uint8_t kNumHPLadders = 1;
 
 using specificFilterType = uint8_t;
 // must match order of filter family declaration for indexing to work
-constexpr uint8_t numForVariant[kNumFamilies] = {kNumLadders, kNumSVF, kNumHPLadders};
+constexpr uint8_t numForVariant[kNumFamilies] = {kNumLadders, kNumLPGs, kNumSVF, kNumHPLadders};
 
 /// A filters family (types which can all share an implementation for toggling) and specific type within that family
 class SpecificFilter {
@@ -101,6 +120,10 @@ public:
 		case FilterMode::TRANSISTOR_24DB_DRIVE:
 			family = FilterFamily::LP_LADDER;
 			type = LpLadderType::DRIVE;
+			break;
+		case FilterMode::LPG:
+			family = FilterFamily::LPG;
+			type = 0;
 			break;
 		}
 	}
