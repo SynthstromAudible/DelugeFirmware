@@ -38,6 +38,14 @@ The allocator deliberately declines in-place growth and shrinking; these tests
 do not validate firmware allocator size classes, voice stealing, or playback/UI
 behavior. They also do not provide comprehensive AutoParam value/serialization coverage.
 
+The dropped cable tests (`dropped_cable_read_tests.cpp`) read a sound's cables past the limit through the firmware's
+own JSON reader:
+
+- `ACablePastTheLimitIsDroppedUnread`: a cable read once every slot is used is dropped without reading its
+  automation, so reading it costs no memory, however long its automation.
+- `ADepthCableWithoutRoomIsDroppedUnread`: a cable controlling a route's depth without a slot for itself and the
+  route is dropped the same way, and the route still loads.
+
 ## Running
 
 The firmware's sources need 32-bit pointers, so the tests are built only where the tests build 32-bit: on Linux, as

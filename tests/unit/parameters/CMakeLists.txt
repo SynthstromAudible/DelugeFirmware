@@ -2,6 +2,7 @@
 # logger and UI are the firmware's, so these need the 32-bit host it's built for.
 add_executable(ParameterTests
   RunAllTests.cpp
+  dropped_cable_read_tests.cpp
   param_manager_tests.cpp
   string_tests.cpp
   patch_cable_read_tests.cpp
