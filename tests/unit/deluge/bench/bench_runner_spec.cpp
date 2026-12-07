@@ -579,6 +579,12 @@ const std::vector<std::string_view> kPhysicalCaseNames{
     "fp_string_low_poly4",
     "fp_reciprocal_hw_poly4",
     "fp_reciprocal_portable_poly4",
+    "fp_fir_lines_sram_1",
+    "fp_fir_lines_sram_4",
+    "fp_fir_lines_sram_16",
+    "fp_fir_lines_sdram_1",
+    "fp_fir_lines_sdram_4",
+    "fp_fir_lines_sdram_16",
     "delay_feedback_chain_analog",
     "delay_feedback_chain_digital",
 };

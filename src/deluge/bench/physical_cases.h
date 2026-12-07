@@ -23,6 +23,7 @@
 #include "dsp/core/poly.h"
 #include "dsp/core/sample.h"
 #include "dsp/float/delay/delay_line.h"
+#include "dsp/float/physical/fir_string.h"
 #include "dsp/float/physical/modal_bank.h"
 #include "dsp/float/physical/modal_resonator.h"
 #include "dsp/float/physical/string.h"
@@ -155,6 +156,19 @@ private:
 	std::array<dsp::fp::Signal, 4> noise_;
 	std::array<dsp::fp::Buffer, 4> out_;
 	std::array<dsp::fp::Buffer, 4> aux_;
+};
+
+/// @brief @p N held fp::FirString voices (lanes as time) at 110·(1 + v/16) Hz, each over its own line and state,
+/// driven by the excitation stream: the lines in on-chip SRAM, or (@p Sdram) in SDRAM, as a voice pool's slot-owned
+/// lines would be. Cycles per sample of all N: what the lines' placement costs.
+template <bool Sdram, std::size_t N>
+class FirLinesCase {
+public:
+	void setup(std::size_t n);
+	void block(std::size_t n);
+
+private:
+	std::array<dsp::fp::FirStringState, N> states_{};
 };
 
 /// @brief 1/x over Pack<f32, 4>, a block of four-lane frames: NEON's estimate refined twice (@p Hardware, the
