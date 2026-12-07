@@ -16,6 +16,7 @@
  */
 
 #include "model/instrument/kit.h"
+#include "board_config.h" // PLACE_SDRAM_TEXT: thread-mode work
 #include "definitions_cxx.hpp"
 #include "dsp/core/stereo_sample.h"
 #include "gui/ui/ui.h"
@@ -60,6 +61,7 @@
 #include "playback/mode/playback_mode.h"
 #include "playback/mode/session.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/player_block.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/stem_export/stem_export.h"
 #include "project/topology/topology.h"
@@ -792,6 +794,7 @@ bool Kit::renderContent(ModelStackWithTimelineCounter* modelStack, std::span<Ste
 
 			// Just don't bother ticking other ones for now - their MPE doesn't need to interpolate.
 			if (thisNoteRow->drum && thisNoteRow->drum->type == DrumType::SOUND) {
+				static_cast<SoundDrum*>(thisNoteRow->drum)->player().tick_samples(static_cast<int32_t>(buffer.size()));
 
 				// No time to call the proper function and do error checking, sorry.
 				ParamCollectionSummary* patchedParamsSummary = &thisNoteRow->paramManager.summaries[1];
@@ -888,14 +891,17 @@ void Kit::renderOutput(ModelStack* modelStack, std::span<StereoSample> output, d
 	// render kit row without kit affect entire FX (but leave in kit affect entire pitch adjustment)
 	if (stemExport.processStarted && (stemExport.currentStemExportType == StemExportType::DRUM)
 	    && !stemExport.includeKitFX) [[unlikely]] {
-		deluge::model::RenderAdjustments adjustments = channel_.bypassAdjustments(*paramManager, reverbAmountAdjust);
+		const deluge::players::ManagerReads kitReads{*paramManager};
+		deluge::model::RenderAdjustments adjustments =
+		    channel_.bypassAdjustments(track_reads(kitReads), reverbAmountAdjust);
 		channel_.rendered_last_time =
 		    renderContent(modelStackWithTimelineCounter, output, nullptr, reverbBuffer, adjustments,
 		                  sideChainHitPending, shouldLimitDelayFeedback, isClipActive, 134217728, 134217728);
 	}
 	// render kit row with kit affect entire FX
 	else {
-		channel_.render(modelStackWithTimelineCounter, *paramManager, output,
+		const deluge::players::ManagerReads kitReads{*paramManager};
+		channel_.render(modelStackWithTimelineCounter, track_reads(kitReads), *paramManager, output,
 		                {.reverb_buffer = reverbBuffer,
 		                 .reverb_amount_adjust = reverbAmountAdjust,
 		                 .side_chain_hit_pending = sideChainHitPending,
@@ -909,6 +915,9 @@ void Kit::renderOutput(ModelStack* modelStack, std::span<StereoSample> output, d
 			                                     *c.adjustments, c.side_chain_hit_pending,
 			                                     c.should_limit_delay_feedback, c.is_clip_active, 134217728, 134217728);
 		                });
+		if (playbackHandler.isEitherClockActive() && !playbackHandler.ticksLeftInCountIn && isClipActive) {
+			track_player().tick_samples(static_cast<int32_t>(output.size()));
+		}
 	}
 
 	// For Midi and Gate rows, we need to call the render method of the arpeggiator post-output
@@ -918,8 +927,8 @@ void Kit::renderOutput(ModelStack* modelStack, std::span<StereoSample> output, d
 namespace {
 /// @brief Give the kit's own arp its arp set's values for this block, less those the kit's arp does not play (so a
 ///        followed CC cannot move them).
-void playKitArpValues(ArpeggiatorSettings& arp, ParamManager& paramManager) {
-	arp.values = paramManager.getArpParamSet()->values();         // every kit's manager holds its arp's set
+void playKitArpValues(ArpeggiatorSettings& arp, const deluge::players::ParamReads& reads) {
+	arp.values = reads.arp_values();                              // every kit's sets hold its arp's set
 	constexpr int32_t kOff = std::numeric_limits<int32_t>::min(); // an unsigned field's 0
 	arp.values.set(deluge::arp::param::kChordPolyphony, kOff);
 	arp.values.set(deluge::arp::param::kChordProbability, kOff);
@@ -934,13 +943,15 @@ void Kit::setupAndRenderArpPreOutput(ModelStackWithTimelineCounter* modelStackWi
 		return;
 	}
 	rederive_arp();
-	playKitArpValues(*arpSettings, *paramManager);
+	const deluge::players::ManagerReads kitReads{*paramManager};
+	const deluge::players::ParamReads& reads = track_reads(kitReads);
+	playKitArpValues(*arpSettings, reads);
 
 	if (arpSettings->mode != ArpMode::OFF) {
 		uint32_t gateThreshold = arpSettings->values.unsigned_word(deluge::arp::param::kGate);
 		// The kit's arp set holds the rate as the knob, Q31 (playKitArpValues copied the same word).
-		uint32_t phaseIncrement = arpSettings->getPhaseIncrement(ArpeggiatorSettings::rate_from_knob(
-		    paramManager->getArpParamSet()->getKnob(static_cast<int32_t>(deluge::arp::param::kRate.value))));
+		uint32_t phaseIncrement = arpSettings->getPhaseIncrement(
+		    ArpeggiatorSettings::rate_from_knob(reads.arp_knob(deluge::arp::param::kRate)));
 
 		ArpReturnInstruction kitInstruction;
 		arpeggiator.render(arpSettings, &kitInstruction, output.size(), gateThreshold, phaseIncrement);
@@ -1123,11 +1134,9 @@ void Kit::setupWithoutActiveClip(ModelStack* modelStack) {
 			if (!paramManager) {
 				FREEZE_WITH_ERROR("E174");
 			}
-
-			soundDrum->performInitialPatching(
-			    soundDrum->matrixBlock(*(ParamManagerForTimeline*)paramManager, Sound::PresetGather::ALL));
 		}
 	}
+	bindPlayer();
 
 	Instrument::setupWithoutActiveClip(modelStack);
 }
@@ -1188,6 +1197,9 @@ void Kit::setupPatching(ModelStackWithTimelineCounter* modelStack) {
 
 bool Kit::setActiveClip(ModelStackWithTimelineCounter* modelStack, PgmChangeSend maySendMIDIPGMs) {
 	bool clipChanged = Instrument::setActiveClip(modelStack, maySendMIDIPGMs);
+	if (clipChanged && modelStack == nullptr) {
+		bindPlayer(); // no clip: the players leave the old clip's sets
+	}
 
 	if (clipChanged) {
 
@@ -1202,17 +1214,10 @@ bool Kit::setActiveClip(ModelStackWithTimelineCounter* modelStack, PgmChangeSend
 
 					thisNoteRow->drum->noteRowAssignedTemp = true;
 					thisNoteRow->drum->earlyNoteVelocity = 0;
-
-					if (thisNoteRow->drum->type == DrumType::SOUND) {
-
-						SoundDrum* soundDrum = (SoundDrum*)thisNoteRow->drum;
-
-						soundDrum->performInitialPatching(
-						    soundDrum->matrixBlock(thisNoteRow->paramManager, Sound::PresetGather::ALL));
-					}
 				}
 			}
 		}
+		bindPlayer();
 		for (Drum* thisDrum : drums()) {
 			if (!thisDrum->noteRowAssignedTemp) {
 				thisDrum->drumWontBeRenderedForAWhile();
@@ -1222,6 +1227,36 @@ bool Kit::setActiveClip(ModelStackWithTimelineCounter* modelStack, PgmChangeSend
 		AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
 	}
 	return clipChanged;
+}
+
+void Kit::bindPlayer() {
+	bindTrack();
+	for (Drum* drum : drums()) {
+		if (drum->type == DrumType::SOUND) {
+			bindDrum(*static_cast<SoundDrum*>(drum));
+		}
+	}
+	AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
+}
+
+void Kit::bindTrack() {
+	AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
+	auto* sets = activeClip != nullptr
+	                 ? &activeClip->paramManager
+	                 : static_cast<ParamManagerForTimeline*>(deluge::bridge::held_params(*this, nullptr));
+	deluge::players::bindTo(track_player(), sets, activeClip != nullptr,
+	                        deluge::players::positionOf(activeClip, nullptr));
+}
+
+void Kit::bindDrum(SoundDrum& drum) {
+	NoteRow* row = activeClip != nullptr ? static_cast<InstrumentClip*>(activeClip)->getNoteRowForDrum(&drum) : nullptr;
+	ParamManagerForTimeline* sets = row != nullptr          ? &row->paramManager
+	                                : activeClip != nullptr ? nullptr
+	                                                        : drum.clipless_params();
+	deluge::players::bindTo(drum.player(), sets, row != nullptr, deluge::players::positionOf(activeClip, row));
+	if (drum.player().bound()) {
+		drum.performInitialPatching(drum.matrixBlock(drum.player(), Sound::PresetGather::ALL));
+	}
 }
 
 void Kit::prepareForHibernationOrDeletion() {
@@ -1270,7 +1305,8 @@ int32_t Kit::doTickForwardForArp(ModelStack* modelStack, int32_t currentPos) {
 	ArpeggiatorSettings* arpSettings = getArpSettings();
 
 	rederive_arp();
-	playKitArpValues(*arpSettings, *paramManager);
+	const deluge::players::ManagerReads kitReads{*paramManager};
+	playKitArpValues(*arpSettings, track_reads(kitReads));
 
 	ArpReturnInstruction kitInstruction;
 	int32_t ticksTilNextKitArpEvent =
@@ -1545,7 +1581,8 @@ deluge::model::ReverbCandidate Kit::reverbCandidate(deluge::model::ReverbCandida
 		return best;
 	}
 	// The kit's own send first, then its drums', in note-row order.
-	best = channel_.reverbCandidate(best, activeClip->paramManager);
+	const deluge::players::ManagerReads kitReads{activeClip->paramManager};
+	best = channel_.reverbCandidate(best, track_reads(kitReads));
 	auto* clip = static_cast<InstrumentClip*>(activeClip);
 	for (int32_t i = 0; i < std::ssize(clip->noteRows); i++) {
 		NoteRow* thisNoteRow = &clip->noteRows[i];

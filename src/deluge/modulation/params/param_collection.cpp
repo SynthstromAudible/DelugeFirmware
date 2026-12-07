@@ -29,6 +29,7 @@
 #include "modulation/params/param_manager.h"
 #include "playback/move_section.h"
 #include "plugin/types/param_mapping.h"
+#include "processing/players/player_commands.h"
 #include "project/param_edit.h"
 #include <algorithm>
 #include <vector>
@@ -119,6 +120,13 @@ void ParamCollection::notifyParamModifiedInSomeWay(const deluge::bridge::LaneTar
                                                    bool automationChanged, bool automatedBefore, bool automatedNow) {
 
 	bool currentValueChanged = (oldValue != lane.auto_param->getCurrentValue());
+	// An interaction-tier write (an edit, an undo's restore, a menu): the player playing this set plays what the
+	// manager now does, from its next block, and the interaction tier's next read sees it
+	if (binding_ != nullptr && currentValueChanged && !deluge::memory::onRenderTier()) {
+		const deluge::project::lane_play::PlayState& cursor = lane.auto_param->play_state();
+		deluge::players::postPlayed(*this, lane.param_id, deluge::players::PlayerCommand::Kind::TEMPORARY, cursor.value,
+		                            0, cursor.interpolating());
+	}
 	if (currentValueChanged || automationChanged) {
 		lane.manager->notifyParamModifiedInSomeWay(lane, currentValueChanged, automationChanged, automatedNow);
 	}

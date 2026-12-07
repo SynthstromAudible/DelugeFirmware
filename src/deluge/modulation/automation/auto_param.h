@@ -182,6 +182,8 @@ public:
 
 	/// @brief The value the param plays now: its lane at the playhead, else its base, as the cursor last left it.
 	[[nodiscard]] int32_t played() const { return play_.value; }
+	/// @brief [render] The cursor: the value played, its interpolation, its override or latch.
+	[[nodiscard]] const deluge::project::lane_play::PlayState& play_state() const { return play_; }
 	inline int32_t getCurrentValue() const { return play_.value; }
 	int32_t getValuePossiblyAtPos(int32_t pos, ModelStackWithAutoParam* modelStack);
 	void notifyPingpongOccurred();

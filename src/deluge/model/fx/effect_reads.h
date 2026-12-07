@@ -17,6 +17,8 @@
 
 #pragma once
 
+#include "processing/players/param_reads.h"
+
 /// @file
 /// @brief An owner's unpatched effect params read by its table's ids: the words and knobs the effects take.
 
@@ -43,15 +45,15 @@ using bridge::unpatchedIndex;
 /// @param set The owner's unpatched params.
 /// @param ids The owner's filter ids (host::chains::kFilterIds).
 /// @return The words.
-[[nodiscard]] inline effects::Filter::Words filterWords(UnpatchedParamSet& set,
+[[nodiscard]] inline effects::Filter::Words filterWords(const players::ParamReads& set,
                                                         const std::array<plugin::ParamId, 6>& ids) {
 	return {
-	    .lpf_frequency = set.getValue(unpatchedIndex(ids[0])),
-	    .lpf_resonance = set.getValue(unpatchedIndex(ids[1])),
-	    .lpf_morph = set.getValue(unpatchedIndex(ids[2])),
-	    .hpf_frequency = set.getValue(unpatchedIndex(ids[3])),
-	    .hpf_resonance = set.getValue(unpatchedIndex(ids[4])),
-	    .hpf_morph = set.getValue(unpatchedIndex(ids[5])),
+	    .lpf_frequency = set.unpatched(unpatchedIndex(ids[0])),
+	    .lpf_resonance = set.unpatched(unpatchedIndex(ids[1])),
+	    .lpf_morph = set.unpatched(unpatchedIndex(ids[2])),
+	    .hpf_frequency = set.unpatched(unpatchedIndex(ids[3])),
+	    .hpf_resonance = set.unpatched(unpatchedIndex(ids[4])),
+	    .hpf_morph = set.unpatched(unpatchedIndex(ids[5])),
 	};
 }
 
@@ -59,13 +61,13 @@ using bridge::unpatchedIndex;
 /// @param set The owner's unpatched params.
 /// @param ids The owner's mod FX ids (host::chains::kModFxIds).
 /// @return The words.
-[[nodiscard]] inline effects::ModFx::Words modFxWords(UnpatchedParamSet& set,
+[[nodiscard]] inline effects::ModFx::Words modFxWords(const players::ParamReads& set,
                                                       const std::array<plugin::ParamId, 4>& ids) {
 	return {
-	    .rate = set.getValue(unpatchedIndex(ids[0])),
-	    .depth = set.getValue(unpatchedIndex(ids[1])),
-	    .offset = set.getValue(unpatchedIndex(ids[2])),
-	    .feedback = set.getValue(unpatchedIndex(ids[3])),
+	    .rate = set.unpatched(unpatchedIndex(ids[0])),
+	    .depth = set.unpatched(unpatchedIndex(ids[1])),
+	    .offset = set.unpatched(unpatchedIndex(ids[2])),
+	    .feedback = set.unpatched(unpatchedIndex(ids[3])),
 	};
 }
 
@@ -73,13 +75,13 @@ using bridge::unpatchedIndex;
 /// @param set The owner's unpatched params.
 /// @param ids The owner's EQ ids (host::chains::kEqIds, instruments::classic::kEqIds).
 /// @return The knobs.
-[[nodiscard]] inline effects::EqualizerParams eqKnobs(UnpatchedParamSet& set,
+[[nodiscard]] inline effects::EqualizerParams eqKnobs(const players::ParamReads& set,
                                                       const std::array<plugin::ParamId, 4>& ids) {
 	return {
-	    .bass = set.getKnob(unpatchedIndex(ids[0])),
-	    .treble = set.getKnob(unpatchedIndex(ids[1])),
-	    .bass_frequency = set.getKnob(unpatchedIndex(ids[2])),
-	    .treble_frequency = set.getKnob(unpatchedIndex(ids[3])),
+	    .bass = set.knob(unpatchedIndex(ids[0])),
+	    .treble = set.knob(unpatchedIndex(ids[1])),
+	    .bass_frequency = set.knob(unpatchedIndex(ids[2])),
+	    .treble_frequency = set.knob(unpatchedIndex(ids[3])),
 	};
 }
 
@@ -87,11 +89,11 @@ using bridge::unpatchedIndex;
 /// @param set The owner's unpatched params.
 /// @param ids The owner's bitcrush ids (host::chains::kBitcrushIds, instruments::classic::kBitcrushIds).
 /// @return The knobs.
-[[nodiscard]] inline effects::BitcrushParams bitcrushKnobs(UnpatchedParamSet& set,
+[[nodiscard]] inline effects::BitcrushParams bitcrushKnobs(const players::ParamReads& set,
                                                            const std::array<plugin::ParamId, 2>& ids) {
 	return {
-	    .bitcrush = set.getKnob(unpatchedIndex(ids[0])),
-	    .sample_rate_reduction = set.getKnob(unpatchedIndex(ids[1])),
+	    .bitcrush = set.knob(unpatchedIndex(ids[0])),
+	    .sample_rate_reduction = set.knob(unpatchedIndex(ids[1])),
 	};
 }
 

@@ -156,6 +156,9 @@ public:
 	void notifyPingpongOccurred(ModelStackWithParamCollection* modelStack) final;
 
 	int32_t getNumParams() { return numParams_; }
+	[[nodiscard]] const AutoParam* cursorFor(int32_t key) const override {
+		return (key >= 0 && key < numParams_) ? &params[key] : nullptr;
+	}
 
 	ModelStackWithAutoParam* getAutoParamFromId(ModelStackWithParamId* modelStack, bool allowCreation = true) final;
 	void notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& lane, int32_t oldValue, bool automationChanged,
@@ -182,6 +185,7 @@ public:
 	UnpatchedParamSet(UnpatchedParamSet const& other);
 	Error clone(ParamCollection*& result, bool copyAutomation, int32_t reverseDirectionWithLength = 0) const override;
 	bool shouldInterpolateWithFloat(ModelStackWithParamId const* modelStack) override;
+	[[nodiscard]] bool interpolatesWithFloat(int32_t key) override;
 	bool shouldParamIndicateMiddleValue(ModelStackWithParamId const* modelStack) override;
 	bool shouldRecordUnautomatedParamChange(ModelStackWithParamId const* modelStack) override;
 	deluge::modulation::params::Kind getParamKind() override { return kind; }

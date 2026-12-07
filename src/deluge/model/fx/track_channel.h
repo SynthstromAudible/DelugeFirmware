@@ -17,6 +17,8 @@
 
 #pragma once
 
+#include "processing/players/param_reads.h"
+
 #include "base/function_ref.h"
 #include "definitions_cxx.hpp"
 #include "dsp/core/stereo_sample.h"
@@ -56,13 +58,13 @@ struct ChannelBlock {
 /// memory) every block was most of what skipping it cost.
 class RenderAdjustments {
 public:
-	/// @param paramManager The params the volume and pitch adjust are read from.
+	/// @param reads The params the volume and pitch adjust are read from; they outlive the adjustments.
 	/// @param conversions The channel's remembered conversions.
 	/// @param reverb_amount_adjust The song's reverb send scaling for this output, Q27 (2^27 is 1).
 	/// @param reverb_follows_volume Whether the content's reverb send is scaled by the channel's volume.
-	RenderAdjustments(ParamManager& paramManager, ChainConversions& conversions, int32_t reverb_amount_adjust,
+	RenderAdjustments(const players::ParamReads& reads, ChainConversions& conversions, int32_t reverb_amount_adjust,
 	                  bool reverb_follows_volume)
-	    : param_manager_(paramManager), conversions_(conversions), reverb_amount_adjust_(reverb_amount_adjust),
+	    : reads_(reads), conversions_(conversions), reverb_amount_adjust_(reverb_amount_adjust),
 	      reverb_follows_volume_(reverb_follows_volume) {}
 
 	/// @return The channel's volume adjustment (volume_from_knob), Q27.
@@ -74,7 +76,7 @@ public:
 	[[nodiscard]] int32_t reverbAmount();
 
 private:
-	ParamManager& param_manager_;
+	const players::ParamReads& reads_;
 	ChainConversions& conversions_;
 	int32_t reverb_amount_adjust_;
 	bool reverb_follows_volume_;
@@ -138,10 +140,14 @@ public:
 	/// automation ticks. Once the content has gone silent and the chain's tails have died away, the chain is skipped
 	/// until the content renders again. Unlike usual, @p modelStack's timeline counter may be null.
 	/// @param modelStack The track's model stack.
-	/// @param paramManager The active clip's params (or the track's, with no clip).
+	/// @param reads The params the track plays (its player, or the active clip's manager).
+	/// @param paramManager The active clip's params (or the track's, with no clip): the automation it ticks.
 	/// @param output The song's mix, which the channel adds into.
 	/// @param block The block's inputs from the track.
 	/// @param content The track's content render (drums, an audio clip).
+	void render(ModelStackWithTimelineCounter* modelStack, const players::ParamReads& reads, ParamManager& paramManager,
+	            std::span<dsp::StereoSample> output, const ChannelBlock& block, Content content);
+	/// @brief As render() with reads, the values read from @p paramManager.
 	void render(ModelStackWithTimelineCounter* modelStack, ParamManager& paramManager,
 	            std::span<dsp::StereoSample> output, const ChannelBlock& block, Content content);
 
@@ -150,14 +156,15 @@ public:
 	/// @param best The best so far.
 	/// @param paramManager The active clip's params.
 	/// @return The new best.
+	[[nodiscard]] ReverbCandidate reverbCandidate(ReverbCandidate best, const players::ParamReads& reads) const;
 	[[nodiscard]] ReverbCandidate reverbCandidate(ReverbCandidate best, ParamManagerForTimeline& paramManager) const;
 
 	/// @brief The block's adjustments for content rendered outside the chain (a drum stem exported without the kit's
 	/// FX): the pitch adjust as usual, the reverb send not scaled by the channel's volume.
-	/// @param paramManager The active clip's params (or the track's, with no clip).
+	/// @param reads The params the track plays; they outlive the adjustments.
 	/// @param reverb_amount_adjust The song's reverb send scaling for this output, Q27.
-	[[nodiscard]] RenderAdjustments bypassAdjustments(ParamManager& paramManager, int32_t reverb_amount_adjust) {
-		return {paramManager, conversions_, reverb_amount_adjust, false};
+	[[nodiscard]] RenderAdjustments bypassAdjustments(const players::ParamReads& reads, int32_t reverb_amount_adjust) {
+		return {reads, conversions_, reverb_amount_adjust, false};
 	}
 
 	/// Whether the track's content rendered last block: the delay starts or stops on it.
@@ -169,13 +176,13 @@ private:
 	                         const ChannelBlock& block);
 	/// @brief How long the mod FX and the compressor keep sounding once their input is silent, in samples; 0 when
 	///        neither is on.
-	[[nodiscard]] int32_t samplesUntilTailsEnd(ParamManager& paramManager);
+	[[nodiscard]] int32_t samplesUntilTailsEnd(const players::ParamReads& reads);
 	/// @brief Starts skipping the chain once the content rendered nothing, the delay has no repeats left, nothing
 	///        stutters or records the track (@p held), and the mod FX and compressor tails have died away.
-	void reassessSkipping(ParamManager& paramManager, bool held);
+	void reassessSkipping(const players::ParamReads& reads, bool held);
 	void startSkipping();
 	/// @brief Back from skipping: the mod FX's LFO and the sidechain catch up with the time skipped.
-	void stopSkipping(ParamManager& paramManager);
+	void stopSkipping(const players::ParamReads& reads);
 
 	EffectsBinding binding_;
 	ChainView view_;

@@ -54,6 +54,9 @@ struct LaneSnapshot;
 class LanePublication;
 class WorkingCopies;
 } // namespace deluge::modulation
+namespace deluge::players {
+class Binding;
+}
 
 class ParamCollection {
 public:
@@ -142,6 +145,8 @@ public:
 
 	virtual bool mayParamInterpolate(int32_t paramId);
 	virtual bool shouldInterpolateWithFloat(ModelStackWithParamId const* modelStack) { return false; }
+	/// @brief Whether lane @p key interpolates in float (tempo): those that need more accuracy or have a small range.
+	[[nodiscard]] virtual bool interpolatesWithFloat(int32_t key) { return false; }
 	virtual bool shouldParamIndicateMiddleValue(ModelStackWithParamId const* modelStack) { return false; }
 	virtual bool shouldRecordUnautomatedParamChange(ModelStackWithParamId const* modelStack) { return true; }
 	virtual int32_t paramValueToKnobPos(int32_t paramValue, ModelStackWithAutoParam* modelStack);
@@ -163,6 +168,8 @@ public:
 	/// @brief [interaction] What a snapshot of this collection holds beside its lanes.
 	/// @return A sound's cable set's routing and records; nothing for any other collection.
 	[[nodiscard]] virtual deluge::modulation::CableStructure cableStructure() const { return {}; }
+	/// @brief [render] The engine's cursor on lane @p key (what this collection's manager plays), or nullptr.
+	[[nodiscard]] virtual const AutoParam* cursorFor(int32_t key) const { return nullptr; }
 
 	/// @brief [render] or [interaction] Call @p visit with the key of each lane of this collection that a repeat of
 	///        @p other, a collection of the same kind, appends to: each lane @p other has to repeat. Reads no lane.
@@ -195,14 +202,24 @@ public:
 	/// @brief [render] or [interaction] How many snapshots this collection has published: a change says its published
 	///        lanes changed.
 	[[nodiscard]] uint32_t publications() const { return publications_.load(std::memory_order_acquire); }
+	/// @brief Changes anywhere to what any set plays (a publish, a staged swap, a working copy made or dropped): one
+	///        number the render reads once a block before looking at each set.
+	[[nodiscard]] static uint32_t anySetChanges() { return anySetChanges_.load(std::memory_order_acquire); }
+	static void noteSetChanged() { anySetChanges_.fetch_add(1, std::memory_order_release); }
 
 	/// @brief Which collection this is, of all made since boot: a request made on the render names it by this and its
 	///        address, so a collection made later at the same address is not taken for it.
 	[[nodiscard]] uint32_t serial() const { return serial_; }
+	/// @brief The player bound to this collection's published set, told before the collection goes.
+	[[nodiscard]] deluge::players::Binding* binding() const { return binding_; }
+	/// @brief [interaction] or [render] Record @p binding as the player reading this set (nullptr: none).
+	void setBinding(deluge::players::Binding* binding) { binding_ = binding; }
 
 	/// @brief [render] or [interaction] Whether any of this collection's lanes is being recorded into a working copy
 	///        (modulation/automation/working_copies.h).
 	[[nodiscard]] bool hasWorkingCopies() const { return workingCopies_ != 0; }
+	/// @brief How many times a working copy of one of its lanes was made or dropped (wrapping): what plays changed.
+	[[nodiscard]] uint32_t workingCopyChanges() const { return workingCopyChanges_; }
 
 	const int32_t objectSize;
 	int32_t ticksTilNextEvent{};
@@ -226,9 +243,13 @@ private:
 	/// [interaction] or [render] Counted at each snapshot published or swapped in: unlike the snapshot's address, never
 	/// the same for two snapshots.
 	std::atomic<uint32_t> publications_{0};
+	static inline std::atomic<uint32_t> anySetChanges_{0};
 	/// [interaction] Marked changed since the job last settled: the next walk of the song republishes it.
 	bool lanesDirty_ = false;
 	uint32_t serial_; ///< see serial()
 	/// [interaction] -> [render] The working copies of this collection's lanes, changed with the render held off.
 	uint8_t workingCopies_ = 0;
+	uint32_t workingCopyChanges_ = 0;
+	/// The player reading this set; a copy starts with none.
+	deluge::players::Binding* binding_{};
 };

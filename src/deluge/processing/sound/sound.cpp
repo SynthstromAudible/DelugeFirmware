@@ -89,7 +89,6 @@
 #include "processing/render_scratch.h"
 #include "processing/sound/fx_section_inputs.h"
 #include "processing/sound/param_dump.h"
-#include "processing/sound/param_manager_view.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/param_automation.h"
@@ -417,20 +416,18 @@ void Sound::patchedParamPresetValueChanged(uint8_t p, ModelStackWithSoundFlags* 
 	}
 }
 
-deluge::synth::matrix::MatrixBlock Sound::matrixBlock(ParamManager& paramManager, PresetGather gather) const {
+deluge::synth::matrix::MatrixBlock Sound::matrixBlock(const deluge::players::ParamReads& reads,
+                                                      PresetGather gather) const {
 	deluge::synth::matrix::MatrixBlock block; // only what the gather fills is read
-	PatchCableSet& cables = *paramManager.getPatchCableSet();
-	block.program = cables.program();
-	PatchedParamSet& patched = *paramManager.getPatchedParamSet();
+	block.program = reads.program();
 	// The arp rate's base is the arp's own param; the patched slot of its destination holds nothing
 	const auto preset = [&](int32_t p) {
 		if (p != params::GLOBAL_ARP_RATE) {
-			return patched.getKnob(p);
+			return reads.patched_knob(p);
 		}
 		// A manager with no arp plays the arp's starting rate, zero
 		static_assert(deluge::arp::default_value(deluge::arp::Owner::SOUND, deluge::arp::param::kRate) == 0);
-		ArpParamSet* arp = paramManager.getArpParamSet();
-		return arp != nullptr ? arp->getKnob(deluge::arp::param::kRate.value) : deluge::dsp::Q<31>{};
+		return reads.arp_knob(deluge::arp::param::kRate);
 	};
 	if (gather == PresetGather::ALL) {
 		for (int32_t p = 0; p < deluge::modulation::params::kNumParams; p++) {
@@ -450,8 +447,9 @@ deluge::synth::matrix::MatrixBlock Sound::matrixBlock(ParamManager& paramManager
 		// The smoothed value is the knob's stored word
 		block.preset_values[paramLPF.p] = deluge::dsp::Q<31>::from_raw(paramLPF.currentValue);
 	}
-	for (int32_t c = 0; c < cables.numUsablePatchCables; c++) {
-		block.depths[c] = cables.patchCables[c].depth();
+	const int32_t usable = reads.usable_cables();
+	for (int32_t c = 0; c < usable; c++) {
+		block.depths[c] = reads.cable_depth(c);
 	}
 	return block;
 }
@@ -462,8 +460,12 @@ void Sound::performInitialPatching(const deluge::synth::matrix::MatrixBlock& blo
 }
 
 void Sound::recalculatePatchingToParam(uint8_t p, ParamManager* paramManager) {
+	const deluge::players::ManagerReads managerReads{*paramManager};
+	recalculatePatchingToParam(p, reads(managerReads));
+}
 
-	const deluge::synth::RoutedDestination* destination = paramManager->getPatchCableSet()->getDestinationForParam(p);
+void Sound::recalculatePatchingToParam(uint8_t p, const deluge::players::ParamReads& reads) {
+	const deluge::synth::RoutedDestination* destination = reads.destination(p);
 	if (destination != nullptr) {
 		// Pretend those sources have changed, and the param will update - for
 		// each Voice too if local.
@@ -476,12 +478,12 @@ void Sound::recalculatePatchingToParam(uint8_t p, ParamManager* paramManager) {
 	// Whether global...
 	if (p >= params::FIRST_GLOBAL) {
 		deluge::synth::matrix::Evaluator<deluge::synth::matrix::MatrixFixed>::run_uncabled_param(
-		    matrixPass(), matrixBlock(*paramManager, PresetGather::ALL), p);
+		    matrixPass(), matrixBlock(reads, PresetGather::ALL), p);
 		return;
 	}
 
 	// Or local (do to each voice)...
-	const deluge::synth::matrix::MatrixBlock block = matrixBlock(*paramManager, PresetGather::ALL);
+	const deluge::synth::matrix::MatrixBlock block = matrixBlock(reads, PresetGather::ALL);
 	AudioExcludedSection section; // the render walks and edits this Sound's voices
 	for (SoundVoice* voice : synth_.voices().list()) {
 		voice->kernel.recalculate_param_with_no_cables(p, block);
@@ -842,19 +844,19 @@ void Sound::noteOn(ModelStackWithThreeMainThings* modelStack, ArpeggiatorBase* a
                    int32_t velocity, int32_t fromMIDIChannel) {
 
 	ParamManagerForTimeline* paramManager = (ParamManagerForTimeline*)modelStack->paramManager;
+	const deluge::players::ManagerReads managerReads{*paramManager};
 
 	ModelStackWithSoundFlags* modelStackWithSoundFlags = modelStack->addSoundFlags();
 
 	if (!((getSynthMode() == SynthMode::RINGMOD) || (modelStackWithSoundFlags->checkSourceEverActive(0))
 	      || (modelStackWithSoundFlags->checkSourceEverActive(1))
-	      || (paramManager->getPatchedParamSet()->params[params::LOCAL_NOISE_VOLUME].containsSomething(
-	          paramManager->getPatchedParamSet()->playedLane(params::LOCAL_NOISE_VOLUME), -2147483648)))) [[unlikely]] {
+	      || reads(managerReads).can_sound(params::LOCAL_NOISE_VOLUME))) [[unlikely]] {
 		return;
 	}
 
 	ArpeggiatorSettings* arpSettings = getArpSettings();
 	if (arpSettings != nullptr) {
-		arpSettings->values = paramManager->getArpParamSet()->values();
+		arpSettings->values = reads(managerReads).arp_values();
 	}
 
 	getArpBackInTimeAfterSkippingRendering(arpSettings); // Have to do this before telling the arp to noteOn()
@@ -920,7 +922,7 @@ static_assert(std::tuple_size_v<decltype(deluge::synth::NoteFacts::source_active
               "a note's facts name each source");
 
 deluge::synth::NoteFacts Sound::noteFacts(ModelStackWithSoundFlags* modelStack) {
-	auto* paramManager = static_cast<ParamManagerForTimeline*>(modelStack->paramManager);
+	const deluge::players::ManagerReads managerReads{*modelStack->paramManager};
 	const ArpeggiatorSettings* arpSettings = getArpSettings();
 	deluge::synth::NoteFacts facts{
 	    .note_tails_allowed = allowNoteTails(modelStack, true),
@@ -932,7 +934,7 @@ deluge::synth::NoteFacts Sound::noteFacts(ModelStackWithSoundFlags* modelStack) 
 	                    || synth_.config().voicing.polyphony == PolyphonyMode::MONO)
 	                   && !isDrum() && facts.note_tails_counting_loops;
 	for (int32_t s = 0; s < kNumSources; s++) {
-		facts.source_active_now[s] = isSourceActiveCurrently(s, paramManager);
+		facts.source_active_now[s] = isSourceActiveCurrently(s, reads(managerReads));
 	}
 	return facts;
 }
@@ -1177,14 +1179,13 @@ bool Sound::allowNoteTails(ModelStackWithSoundFlags* modelStack, bool disregardS
 	}
 
 	// If no sustain ever, we definitely can't have tails
-	if (!envelopeHasSustainEver(0, (ParamManagerForTimeline*)modelStack->paramManager)) {
+	const deluge::players::ManagerReads managerReads{*modelStack->paramManager};
+	if (!envelopeHasSustainEver(0, reads(managerReads))) {
 		return false;
 	}
 
 	// After that if not subtractive (so no samples) or there's some noise, we definitely can have tails
-	if (getSynthMode() != SynthMode::SUBTRACTIVE
-	    || modelStack->paramManager->getPatchedParamSet()->params[params::LOCAL_NOISE_VOLUME].containsSomething(
-	        modelStack->paramManager->getPatchedParamSet()->playedLane(params::LOCAL_NOISE_VOLUME), -2147483648)) {
+	if (getSynthMode() != SynthMode::SUBTRACTIVE || reads(managerReads).can_sound(params::LOCAL_NOISE_VOLUME)) {
 		return true;
 	}
 
@@ -1344,59 +1345,51 @@ bool Sound::allowsVeryLateNoteStart(InstrumentClip* clip, ParamManagerForTimelin
 }
 
 // In DX7 mode source 0 is the DX7, whose level is its own, and source 1 is none
-bool Sound::isSourceActiveCurrently(int32_t s, ParamManagerForTimeline* paramManager) {
+bool Sound::isSourceActiveCurrently(int32_t s, const deluge::players::ParamReads& reads) {
 	if (getSynthMode() == SynthMode::DX7) {
-		return s == 0 && getSmoothedPatchedParamValue(params::LOCAL_DX7_LEVEL, *paramManager) != -2147483648;
+		return s == 0 && getSmoothedPatchedParamValue(params::LOCAL_DX7_LEVEL, reads) != -2147483648;
 	}
 	return (getSynthMode() == SynthMode::RINGMOD
-	        || getSmoothedPatchedParamValue(params::LOCAL_OSC_A_VOLUME + s, *paramManager) != -2147483648)
+	        || getSmoothedPatchedParamValue(params::LOCAL_OSC_A_VOLUME + s, reads) != -2147483648)
 	       && (!playsSlots() || oscType(s) != OscType::SAMPLE || sourceResources[s].hasAtLeastOneAudioFileLoaded());
 }
 
-bool Sound::isSourceActiveEverDisregardingMissingSample(int32_t s, ParamManager* paramManager) {
+bool Sound::isSourceActiveEverDisregardingMissingSample(int32_t s, const deluge::players::ParamReads& reads) {
 	if (getSynthMode() == SynthMode::DX7) {
-		return s == 0
-		       && paramManager->getPatchedParamSet()->params[params::LOCAL_DX7_LEVEL].containsSomething(
-		           paramManager->getPatchedParamSet()->playedLane(params::LOCAL_DX7_LEVEL), -2147483648);
+		return s == 0 && reads.can_sound(params::LOCAL_DX7_LEVEL);
 	}
-	return (getSynthMode() == SynthMode::RINGMOD
-	        || paramManager->getPatchedParamSet()->params[params::LOCAL_OSC_A_VOLUME + s].containsSomething(
-	            paramManager->getPatchedParamSet()->playedLane(params::LOCAL_OSC_A_VOLUME + s), -2147483648)
-	        || renderingOscillatorSyncEver(paramManager));
+	return (getSynthMode() == SynthMode::RINGMOD || reads.can_sound(params::LOCAL_OSC_A_VOLUME + s)
+	        || renderingOscillatorSyncEver(reads));
 }
 
-bool Sound::isSourceActiveEver(int32_t s, ParamManager* paramManager) {
-	return isSourceActiveEverDisregardingMissingSample(s, paramManager)
+bool Sound::isSourceActiveEver(int32_t s, const deluge::players::ParamReads& reads) {
+	return isSourceActiveEverDisregardingMissingSample(s, reads)
 	       && (!playsSlots() || oscType(s) != OscType::SAMPLE || sourceResources[s].hasAtLeastOneAudioFileLoaded());
 }
 
-bool Sound::isNoiseActiveEver(ParamManagerForTimeline* paramManager) {
-	return (playsSlots()
-	        && paramManager->getPatchedParamSet()->params[params::LOCAL_NOISE_VOLUME].containsSomething(
-	            paramManager->getPatchedParamSet()->playedLane(params::LOCAL_NOISE_VOLUME), -2147483648));
+bool Sound::isNoiseActiveEver(const deluge::players::ParamReads& reads) {
+	return playsSlots() && reads.can_sound(params::LOCAL_NOISE_VOLUME);
 }
 
-bool Sound::renderingOscillatorSyncCurrently(ParamManagerForTimeline* paramManager) {
+bool Sound::renderingOscillatorSyncCurrently(const deluge::players::ParamReads& reads) {
 	if (!synth_.config().engine.osc_sync) {
 		return false;
 	}
 	if (!playsSlots()) {
 		return false;
 	}
-	return (getSmoothedPatchedParamValue(params::LOCAL_OSC_B_VOLUME, *paramManager) != -2147483648
+	return (getSmoothedPatchedParamValue(params::LOCAL_OSC_B_VOLUME, reads) != -2147483648
 	        || getSynthMode() == SynthMode::RINGMOD);
 }
 
-bool Sound::renderingOscillatorSyncEver(ParamManager* paramManager) {
+bool Sound::renderingOscillatorSyncEver(const deluge::players::ParamReads& reads) {
 	if (!synth_.config().engine.osc_sync) {
 		return false;
 	}
 	if (!playsSlots()) {
 		return false;
 	}
-	return (paramManager->getPatchedParamSet()->params[params::LOCAL_OSC_B_VOLUME].containsSomething(
-	            paramManager->getPatchedParamSet()->playedLane(params::LOCAL_OSC_B_VOLUME), -2147483648)
-	        || getSynthMode() == SynthMode::RINGMOD);
+	return reads.can_sound(params::LOCAL_OSC_B_VOLUME) || getSynthMode() == SynthMode::RINGMOD;
 }
 
 void Sound::sampleZoneChanged(MarkerType markerType, int32_t s, ModelStackWithSoundFlags* modelStack) {
@@ -1495,35 +1488,30 @@ yupStartSkipping:
 }
 
 deluge::model::ReverbCandidate Sound::reverbCandidate(deluge::model::ReverbCandidate best,
-                                                      ParamManagerForTimeline& paramManager) {
-	PatchedParamSet* patchedParams = paramManager.getPatchedParamSet();
-	if (patchedParams->params[params::GLOBAL_REVERB_AMOUNT].isAutomated(
-	        patchedParams->playedLane(params::GLOBAL_REVERB_AMOUNT))
-	    || !patchedParams->params[params::GLOBAL_REVERB_AMOUNT].containsSomething(
-	        patchedParams->playedLane(params::GLOBAL_REVERB_AMOUNT), -2147483648)) {
+                                                      const deluge::players::ParamReads& reads) {
+	if (reads.automated(params::GLOBAL_REVERB_AMOUNT) || !reads.can_sound(params::GLOBAL_REVERB_AMOUNT)) {
 		return best;
 	}
 	// We deliberately don't use the LPF'ed param here
-	const int32_t reverbHere = patchedParams->getValue(params::GLOBAL_REVERB_AMOUNT);
+	const int32_t reverbHere = reads.patched(params::GLOBAL_REVERB_AMOUNT);
 	if (!deluge::model::beats(reverbHere, best)) {
 		return best;
 	}
 
 	// The duck's depth is the sidechain's cable to the post-reverb volume, if there is one.
-	PatchCableSet* patchCableSet = paramManager.getPatchCableSet();
-	const int32_t whichCable = patchCableSet->getPatchCableIndex(
+	const int32_t whichCable = reads.cable_index(
 	    PatchSource::SIDECHAIN, deluge::synth::CableTarget::param(params::GLOBAL_VOLUME_POST_REVERB_SEND));
 	// The duck reads the cable's Q30 depth word as its Q29 depth
-	const auto depth = (whichCable != 255)
-	                       ? deluge::dsp::reinterpret_bits<deluge::dsp::Q<29>>(deluge::synth::modified_depth(
-	                             patchCableSet->patchCables[whichCable].depth(), PatchSource::SIDECHAIN,
-	                             params::GLOBAL_VOLUME_POST_REVERB_SEND))
-	                       : deluge::dsp::Q<29>{};
+	const auto depth =
+	    (whichCable != 255)
+	        ? deluge::dsp::reinterpret_bits<deluge::dsp::Q<29>>(deluge::synth::modified_depth(
+	              reads.cable_depth(whichCable), PatchSource::SIDECHAIN, params::GLOBAL_VOLUME_POST_REVERB_SEND))
+	        : deluge::dsp::Q<29>{};
 	return {
 	    .amount = reverbHere,
 	    .found = true,
 	    .duck_depth = depth,
-	    .duck_shape = paramManager.getUnpatchedParamSet()->getKnob(params::UNPATCHED_SIDECHAIN_SHAPE),
+	    .duck_shape = reads.knob(params::UNPATCHED_SIDECHAIN_SHAPE),
 	    .rates = renderEffects().sidechain,
 	};
 }
@@ -1585,7 +1573,8 @@ void Sound::doParamLPF(int32_t numSamples, ModelStackWithSoundFlags* modelStack)
 
 	int32_t oldValue = paramLPF.currentValue;
 
-	int32_t diff = (modelStack->paramManager->getPatchedParamSet()->getValue(paramLPF.p) >> 8) - (oldValue >> 8);
+	int32_t diff =
+	    (reads(deluge::players::ManagerReads{*modelStack->paramManager}).patched(paramLPF.p) >> 8) - (oldValue >> 8);
 
 	if (diff == 0) {
 		stopParamLPF(modelStack);
@@ -1608,7 +1597,7 @@ void Sound::stopParamLPF(ModelStackWithSoundFlags* modelStack) {
 		                            // for the current value
 		if (modelStack) {
 			patchedParamPresetValueChanged(p, modelStack, paramLPF.currentValue,
-			                               modelStack->paramManager->getPatchedParamSet()->getValue(p));
+			                               reads(deluge::players::ManagerReads{*modelStack->paramManager}).patched(p));
 		}
 	}
 }
@@ -1648,7 +1637,8 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 	}
 
 	ParamManagerForTimeline* paramManager = (ParamManagerForTimeline*)modelStack->paramManager;
-	const ParamManagerView paramView{*paramManager};
+	const deluge::players::ManagerReads managerReads{*paramManager};
+	const deluge::players::ParamReads& paramView = reads(managerReads);
 
 	// Do global LFO
 	if (paramView.wired(PatchSource::LFO_GLOBAL_1)) {
@@ -1713,7 +1703,7 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 		const uint32_t t0 = deluge::bench::render_profile::cycles();
 #endif
 		deluge::synth::matrix::Evaluator<deluge::synth::matrix::MatrixFixed>::run(
-		    matrixPass(), matrixBlock(*paramManager, PresetGather::ROUTED), soundSourcesChanged);
+		    matrixPass(), matrixBlock(paramView, PresetGather::ROUTED), soundSourcesChanged);
 		deluge::param_dump::plane(GLOBALITY_GLOBAL, this, nullptr, params.param_final_values);
 #if defined(DELUGE_STREAM_BENCH)
 		deluge::bench::render_profile::g_totals.sound_patch += deluge::bench::render_profile::cycles() - t0;
@@ -1732,15 +1722,13 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 
 	// Arpeggiator
 
-	UnpatchedParamSet* unpatchedParams = paramManager->getUnpatchedParamSet();
-
 	ArpeggiatorSettings* arpSettings = getArpSettings();
 	ArpReturnInstruction instruction;
 
 	if (arpSettings != nullptr && arpSettings->mode != ArpMode::OFF) {
 		// Only the arp reads these here. With it off, noteOn() refreshes them before it uses them, so don't touch
 		// them (cold memory) every render
-		arpSettings->values = paramManager->getArpParamSet()->values();
+		arpSettings->values = paramView.arp_values();
 		uint32_t gateThreshold = arpSettings->values.unsigned_word(deluge::arp::param::kGate);
 		uint32_t phaseIncrement = arpSettings->getPhaseIncrement(
 		    deluge::synth::matrix::global_param_value<params::GLOBAL_ARP_RATE>(params.param_final_values));
@@ -1811,10 +1799,10 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 		    .lpf_mode = renderEffects().filter.lpf_mode,
 		    .hpf_mode = renderEffects().filter.hpf_mode,
 		    .filter_route = renderEffects().filter.route,
-		    .lpf_morph = getSmoothedPatchedParamValue(params::LOCAL_LPF_MORPH, *paramManager),
-		    .lpf_freq = getSmoothedPatchedParamValue(params::LOCAL_LPF_FREQ, *paramManager),
-		    .hpf_morph = getSmoothedPatchedParamValue(params::LOCAL_HPF_MORPH, *paramManager),
-		    .hpf_freq = getSmoothedPatchedParamValue(params::LOCAL_HPF_FREQ, *paramManager),
+		    .lpf_morph = getSmoothedPatchedParamValue(params::LOCAL_LPF_MORPH, paramView),
+		    .lpf_freq = getSmoothedPatchedParamValue(params::LOCAL_LPF_FREQ, paramView),
+		    .hpf_morph = getSmoothedPatchedParamValue(params::LOCAL_HPF_MORPH, paramView),
+		    .hpf_freq = getSmoothedPatchedParamValue(params::LOCAL_HPF_FREQ, paramView),
 		    .lpf_modulated = paramView.modulated(params::LOCAL_LPF_FREQ),
 		    .hpf_modulated = paramView.modulated(params::LOCAL_HPF_FREQ),
 		    .noise_can_sound = paramView.can_sound(params::LOCAL_NOISE_VOLUME),
@@ -1830,13 +1818,13 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 		    .expression_sources_changed = expressionSourcesChangedAtSynthLevel,
 		    .monophonic_expression_values = monophonicExpressionValues,
 		    .clipping_amount = renderEffects().saturation.clipping_amount,
-		    .doing_osc_sync = renderingOscillatorSyncCurrently(paramManager),
+		    .doing_osc_sync = renderingOscillatorSyncCurrently(paramView),
 		    .global_source_values = params.source_values,
 		    .note_tails_allowed = allowNoteTails(modelStackWithSoundFlags, true),
 		};
 		for (int32_t s = 0; s < kNumSources; s++) {
 			facts.source_ever_active[s] = modelStackWithSoundFlags->checkSourceEverActive(s);
-			facts.source_active_currently[s] = isSourceActiveCurrently(s, paramManager);
+			facts.source_active_currently[s] = isSourceActiveCurrently(s, paramView);
 		}
 		// The DX7 is source 0 in DX7 mode, active by its own level
 		facts.dx7_active_currently = getSynthMode() == SynthMode::DX7 && facts.source_active_currently[0];
@@ -1846,7 +1834,7 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 
 		// The matrix's per-block input. Sound-level + stable across the voice loop (the param sets are fixed and
 		// paramLPF is only mutated after the loop), so build it once here rather than per voice.
-		const deluge::synth::matrix::MatrixBlock controlBlock = matrixBlock(*paramManager, PresetGather::ROUTED);
+		const deluge::synth::matrix::MatrixBlock controlBlock = matrixBlock(paramView, PresetGather::ROUTED);
 
 #if defined(DELUGE_STREAM_BENCH)
 		voiceHost_.benchFrames = sound_mono.size();
@@ -1872,7 +1860,7 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 		                      voicesRendered * static_cast<uint32_t>(sound_mono.size()));
 
 		// We know that nothing's patched to pan, so can read it in this very basic way.
-		const dsp::Q<31> pan = halve_floor(paramManager->getPatchedParamSet()->getKnob(params::LOCAL_PAN));
+		const dsp::Q<31> pan = halve_floor(paramView.patched_knob(params::LOCAL_PAN));
 		dsp::fixed::PanAmplitudes amplitudes{};
 		bool doPanning = false;
 		if (AudioEngine::renderInStereo) {
@@ -1918,10 +1906,10 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 	}
 
 	checkStack("delay");
-	if (fxSection_.process(
-	        sound_stereo,
-	        fxSectionInputs(*this, *paramManager, delayWorkingState, !synth_.voices().empty(), reverbSendAmount),
-	        {reverbBuffer, sound_stereo.size()})) {
+	if (fxSection_.process(sound_stereo,
+	                       fxSectionInputs(*this, paramView, *paramManager, delayWorkingState, !synth_.voices().empty(),
+	                                       reverbSendAmount),
+	                       {reverbBuffer, sound_stereo.size()})) {
 		AudioEngine::timeThereWasLastSomeReverb = AudioEngine::audioSampleTimer;
 	}
 
@@ -2804,34 +2792,24 @@ std::optional<bool> holds_by_mode(deluge::synth::EnvelopeMode mode) {
 }
 } // namespace
 
-bool Sound::envelopeHasSustainCurrently(int32_t e, ParamManagerForTimeline* paramManager) {
+bool Sound::envelopeHasSustainCurrently(int32_t e, const deluge::players::ParamReads& reads) {
 	if (const std::optional<bool> holds = holds_by_mode(config().envelopes[e].mode)) {
 		return *holds;
 	}
-
-	PatchedParamSet* patchedParams = paramManager->getPatchedParamSet();
 
 	// These params are fetched "pre-LPF"
-	return (patchedParams->getValue(params::LOCAL_ENV_0_SUSTAIN + e) != -2147483648
-	        || patchedParams->getValue(params::LOCAL_ENV_0_DECAY + e)
-	               > patchedParams->getValue(params::LOCAL_ENV_0_RELEASE + e));
+	return (reads.patched(params::LOCAL_ENV_0_SUSTAIN + e) != -2147483648
+	        || reads.patched(params::LOCAL_ENV_0_DECAY + e) > reads.patched(params::LOCAL_ENV_0_RELEASE + e));
 }
 
-bool Sound::envelopeHasSustainEver(int32_t e, ParamManagerForTimeline* paramManager) {
+bool Sound::envelopeHasSustainEver(int32_t e, const deluge::players::ParamReads& reads) {
 	if (const std::optional<bool> holds = holds_by_mode(config().envelopes[e].mode)) {
 		return *holds;
 	}
 
-	PatchedParamSet* patchedParams = paramManager->getPatchedParamSet();
-
-	return (patchedParams->params[params::LOCAL_ENV_0_SUSTAIN + e].containsSomething(
-	            patchedParams->playedLane(params::LOCAL_ENV_0_SUSTAIN + e), -2147483648)
-	        || patchedParams->params[params::LOCAL_ENV_0_DECAY + e].isAutomated(
-	            patchedParams->playedLane(params::LOCAL_ENV_0_DECAY + e))
-	        || patchedParams->params[params::LOCAL_ENV_0_RELEASE + e].isAutomated(
-	            patchedParams->playedLane(params::LOCAL_ENV_0_RELEASE + e))
-	        || patchedParams->getValue(params::LOCAL_ENV_0_DECAY + e)
-	               > patchedParams->getValue(params::LOCAL_ENV_0_RELEASE + e));
+	return (reads.can_sound(params::LOCAL_ENV_0_SUSTAIN + e) || reads.automated(params::LOCAL_ENV_0_DECAY + e)
+	        || reads.automated(params::LOCAL_ENV_0_RELEASE + e)
+	        || reads.patched(params::LOCAL_ENV_0_DECAY + e) > reads.patched(params::LOCAL_ENV_0_RELEASE + e));
 }
 
 // modelStack may be NULL
@@ -2917,7 +2895,7 @@ bool Sound::renderingVoicesInStereo(ModelStackWithSoundFlags* modelStack) {
 		return true;
 	}
 
-	if (modelStack->paramManager->getPatchCableSet()->doesParamHaveSomethingPatchedToIt(params::LOCAL_PAN)) {
+	if (reads(deluge::players::ManagerReads{*modelStack->paramManager}).modulated(params::LOCAL_PAN)) {
 		return true;
 	}
 

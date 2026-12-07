@@ -186,9 +186,7 @@ bool Sound::voiceSampleZoneChanged(SoundVoice& voice, ModelStackWithSoundFlags& 
 	}
 
 	// If none of this source still active, and no noise, see if the other source still has any...
-	if (!anyStillActive
-	    && !paramManager->getPatchedParamSet()->params[params::LOCAL_NOISE_VOLUME].containsSomething(
-	        paramManager->getPatchedParamSet()->playedLane(params::LOCAL_NOISE_VOLUME), -2147483648)) {
+	if (!anyStillActive && !reads(deluge::players::ManagerReads{*paramManager}).can_sound(params::LOCAL_NOISE_VOLUME)) {
 
 		s = 1 - s;
 

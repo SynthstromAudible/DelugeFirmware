@@ -615,7 +615,11 @@ Error ExpressionParamSet::clone(ParamCollection*& result, bool copyAutomation,
 }
 
 bool UnpatchedParamSet::shouldInterpolateWithFloat(ModelStackWithParamId const* modelStack) {
-	return params::hasParamFlag(getParamKind(), modelStack->paramId, deluge::plugin::ParamFlag::FLOAT_INTERPOLATION);
+	return interpolatesWithFloat(modelStack->paramId);
+}
+
+bool UnpatchedParamSet::interpolatesWithFloat(int32_t key) {
+	return params::hasParamFlag(getParamKind(), key, deluge::plugin::ParamFlag::FLOAT_INTERPOLATION);
 }
 
 bool UnpatchedParamSet::shouldParamIndicateMiddleValue(ModelStackWithParamId const* modelStack) {

@@ -16,6 +16,7 @@
  */
 
 #include "processing/audio_output.h"
+#include "board_config.h" // PLACE_SDRAM_TEXT: thread-mode work
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "dsp/core/fixed_point.h"
@@ -38,6 +39,7 @@
 #include "playback/mode/playback_mode.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/player_block.h"
 #include "project/audio_input.h"
 #include "project/doc_output.h" // complete DocOutput type for the identity record
 #include "storage/audio/audio_file.h"
@@ -182,7 +184,8 @@ void AudioOutput::renderOutput(ModelStack* modelStack, std::span<StereoSample> o
 
 	ModelStackWithTimelineCounter* modelStackWithTimelineCounter = modelStack->addTimelineCounter(activeClip);
 
-	channel_.render(modelStackWithTimelineCounter, *paramManager, output,
+	const deluge::players::ManagerReads managerReads{*paramManager};
+	channel_.render(modelStackWithTimelineCounter, track_reads(managerReads), *paramManager, output,
 	                {.reverb_buffer = reverbBuffer,
 	                 .reverb_amount_adjust = reverbAmountAdjust,
 	                 .side_chain_hit_pending = sideChainHitPending,
@@ -196,6 +199,9 @@ void AudioOutput::renderOutput(ModelStack* modelStack, std::span<StereoSample> o
 		                                     *c.adjustments, c.side_chain_hit_pending, c.should_limit_delay_feedback,
 		                                     c.is_clip_active, deluge::dsp::q<30>(0.125), deluge::dsp::q<30>(0.125));
 	                });
+	if (playbackHandler.isEitherClockActive() && !playbackHandler.ticksLeftInCountIn && isClipActive) {
+		track_player().tick_samples(static_cast<int32_t>(output.size()));
+	}
 }
 
 void AudioOutput::resetEnvelope() {
@@ -405,7 +411,11 @@ void AudioOutput::cutAllSound() {
 }
 
 deluge::model::ReverbCandidate AudioOutput::reverbCandidate(deluge::model::ReverbCandidate best) {
-	return activeClip ? channel_.reverbCandidate(best, activeClip->paramManager) : best;
+	if (activeClip == nullptr) {
+		return best;
+	}
+	const deluge::players::ManagerReads managerReads{activeClip->paramManager};
+	return channel_.reverbCandidate(best, track_reads(managerReads));
 }
 
 // Unlike for Instruments, AudioOutputs will only be written as part of a Song, so clipForSavingOutputOnly will always
@@ -550,10 +560,19 @@ bool AudioOutput::setActiveClip(ModelStackWithTimelineCounter* modelStack, PgmCh
 	bool clipChanged = Output::setActiveClip(modelStack, maySendMIDIPGMs);
 
 	if (clipChanged) {
-		AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
+		bindPlayer();
 	}
 
 	return clipChanged;
+}
+
+void AudioOutput::bindPlayer() {
+	auto* sets = activeClip != nullptr
+	                 ? &activeClip->paramManager
+	                 : static_cast<ParamManagerForTimeline*>(deluge::bridge::held_params(*this, nullptr));
+	deluge::players::bindTo(track_player(), sets, activeClip != nullptr,
+	                        deluge::players::positionOf(activeClip, nullptr));
+	AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
 }
 
 bool AudioOutput::isSkippingRendering() {

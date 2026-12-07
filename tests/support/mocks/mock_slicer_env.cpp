@@ -323,6 +323,8 @@ DELUGE_STUB_FN(stub_releaseDelayMemory, "_ZN6deluge5model18releaseDelayMemoryERN
 DELUGE_STUB_FN(stub_endStutterIfStuttering, "_ZN6deluge5model22endStutterIfStutteringERKNS_7effects9ChainCoreE")
 DELUGE_STUB_FN(stub_modFxDtor, "_ZN6deluge7effects5ModFxD1Ev")
 DELUGE_STUB_FN(stub_granularDtor, "_ZN6deluge7effects8GranularD1Ev")
+// ~Sound lets its player go; the slicer never binds one.
+DELUGE_STUB_FN(stub_soundPlayerDtor, "_ZN6deluge7players11SoundPlayerD1Ev")
 DELUGE_STUB_FN(stub_sampleHolderForVoiceClaimClusterReasons, "_ZN20SampleHolderForVoice19claimClusterReasonsEbi")
 DELUGE_STUB_FN(stub_paramManagerForTimelineCtor, "_ZN23ParamManagerForTimelineC1Ev")
 DELUGE_STUB_RET(stub_kitDrumAt, "_ZNK3Kit7drum_atEi", Drum*, static_cast<Drum*>(g_drum.get()))

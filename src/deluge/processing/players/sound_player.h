@@ -1,0 +1,228 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+#pragma once
+
+#include "arp/params.h"
+#include "arp/values.h"
+#include "definitions_cxx.hpp"
+#include "modulation/params/param.h"
+#include "processing/players/binding.h"
+#include "processing/players/param_reads.h"
+#include "processing/players/played_set.h"
+#include <cstdint>
+
+class ParamManager;
+class ParamManagerForTimeline;
+namespace deluge::modulation {
+class CompiledRouting;
+}
+
+namespace deluge::players {
+
+/// @brief The first lane a shadow comparison found playing another value than its manager.
+struct ShadowMismatch {
+	const ParamCollection* collection{};
+	int32_t key{};
+	int32_t player{};
+	int32_t manager{};
+	uint32_t block{};             ///< the shadow's block count when it was found
+	int32_t player_increment{};   ///< the player's interpolation, per half tick
+	int32_t manager_increment{};  ///< the manager's
+	uint32_t player_overriding{}; ///< the player's override word
+	uint32_t manager_overriding{};
+	bool automated{}; ///< whether the player's lane has nodes
+};
+
+/// @brief The sets a sound plays: its unpatched, patched, cable and arp sets, and (until a2c) their manager.
+struct SoundSources {
+	PublishedSource unpatched;
+	PublishedSource patched;
+	PublishedSource cables;
+	PublishedSource arp;
+	ParamManagerForTimeline* manager{};
+};
+/// @brief The sets a track plays (a kit's own FX and arp, an audio track's): unpatched, and arp for a kit.
+struct TrackSources {
+	PublishedSource unpatched;
+	PublishedSource arp;
+	ParamManagerForTimeline* manager{};
+};
+
+/// @brief The track set and the clip set a player binds to: it plays the clip set when it has one, else the track set
+///        (the owner's clipless set). P5-4b reads both and resolves.
+template <class S>
+struct Bound {
+	S track;
+	S clip;
+	[[nodiscard]] const S& playing() const { return clip.unpatched.bound() ? clip : track; }
+};
+
+/// @brief [interaction] The sets of @p manager, a sound's (set up with patching).
+[[nodiscard]] SoundSources soundSourcesOf(ParamManagerForTimeline& manager);
+/// @brief [interaction] The sets of @p manager, a track's (set up unpatched).
+[[nodiscard]] TrackSources trackSourcesOf(ParamManagerForTimeline& manager);
+
+/// @brief What a sound plays — a synth's or a sound drum's — held for the render: its played values in the engine's
+///        layout, stepped over the published sets it is bound to.
+class SoundPlayer final : public Binding, public ParamReads {
+public:
+	SoundPlayer() = default;
+	SoundPlayer(const SoundPlayer&) = delete;
+	SoundPlayer& operator=(const SoundPlayer&) = delete;
+	~SoundPlayer();
+
+	/// @brief Bind to @p sources and derive every value at @p at. Overrides and latches are cleared.
+	void bind(const Bound<SoundSources>& sources, const Position& at);
+	/// @brief Bind to nothing: the values stay as they are.
+	void unbind();
+	/// @brief Whether it reads @p collection.
+	[[nodiscard]] bool bound_to(const ParamCollection& collection) const;
+	/// @brief Follow what the bound sets play now, after a publish or a staged swap.
+	void follow(const Position& at);
+
+	[[nodiscard]] bool bound() const { return unpatched_.bound(); }
+	[[nodiscard]] int32_t unpatched(int32_t p) const override { return unpatched_.value(p); }
+	[[nodiscard]] int32_t patched(int32_t p) const override { return patched_.value(p); }
+	[[nodiscard]] int32_t depth(int32_t c) const override { return cables_.value(c); }
+	[[nodiscard]] uint8_t usable_cables() const override;
+	[[nodiscard]] arp::Values arp_values() const override;
+	[[nodiscard]] bool has_arp() const override { return arp_.bound(); }
+	[[nodiscard]] const synth::matrix::MatrixProgram* program() const override;
+	[[nodiscard]] const synth::RoutedDestination* destination(int32_t p) const override;
+	[[nodiscard]] uint32_t sources_patched(int32_t globality) const override;
+	[[nodiscard]] bool contains_something(int32_t p, uint32_t neutral) const override;
+	[[nodiscard]] bool automated(int32_t p) const override { return patched_.automated(p); }
+	[[nodiscard]] bool unpatched_automated(int32_t p) const override { return unpatched_.automated(p); }
+	[[nodiscard]] bool unpatched_contains_something(int32_t p, uint32_t neutral) const override {
+		return unpatched_.automated(p) || static_cast<uint32_t>(unpatched_.value(p)) != neutral;
+	}
+	[[nodiscard]] uint8_t cable_index(PatchSource source, synth::CableTarget target) const override;
+	[[nodiscard]] const ExpressionParamSet* expression() const override;
+	/// @brief The compiled routing of the cables it plays, held while bound.
+	[[nodiscard]] const modulation::CompiledRouting* routing() const { return routing_; }
+	[[nodiscard]] const Bound<SoundSources>& sources() const { return sources_; }
+
+	void sourceGone(const ParamCollection& collection) override;
+	void stepped(const ParamCollection& collection, int32_t key, const lane_play::Context& where, bool plays_published,
+	             bool copy_written, const lane_play::PlayState& manager) override;
+	void ticked_ticks(const ParamCollection& collection, int32_t ticks) override;
+	void sought(const ParamCollection& collection, int32_t key, const lane_play::Context& where) override;
+	void grabbed(const ParamCollection& collection, int32_t key, int32_t pos, int32_t length) override;
+	[[nodiscard]] std::optional<int32_t> played(const ParamCollection& collection, int32_t key) const override;
+	[[nodiscard]] bool overriding(const ParamCollection& collection, int32_t key) const override;
+	/// @brief [render] Apply @p command to its lane's cursor.
+	void apply(const struct PlayerCommand& command) override;
+	/// @brief [render] Move each lane's interpolation on by @p samples (the block's ticks).
+	void tick_samples(int32_t samples);
+	/// @brief Whether it plays @p manager's sets.
+	[[nodiscard]] bool plays(const ParamManager& manager) const;
+	/// @brief The sets it plays are now held by @p manager (a row moved): nothing else changes.
+	void repoint(ParamManagerForTimeline* manager);
+	/// @brief How many lanes play another value than their manager does since a bind moved them (switch) and not yet
+	///        stepped at a node, counted apart in @p switched.
+	[[nodiscard]] int32_t mismatches(ShadowMismatch* first, int32_t& switched) const;
+	/// @brief [render] How many bound lanes play another value than their manager does, the first noted in @p first.
+	[[nodiscard]] int32_t mismatches(struct ShadowMismatch* first) const;
+
+private:
+	void hold_routing(const modulation::CompiledRouting* routing);
+	void bind_cables(const PublishedSource& source, const Position& at);
+
+	Bound<SoundSources> sources_;
+	PlayedSet<modulation::params::kMaxNumUnpatchedParams> unpatched_;
+	PlayedSet<modulation::params::kNumParams> patched_;
+	PlayedSet<kMaxNumPatchCables> cables_;
+	PlayedSet<arp::kParamCount> arp_;
+	const modulation::CompiledRouting* routing_{};
+};
+
+/// @brief What a track plays — a kit's own FX and arp, an audio track's chain — held for the render.
+class TrackPlayer final : public Binding, public ParamReads {
+public:
+	TrackPlayer() = default;
+	TrackPlayer(const TrackPlayer&) = delete;
+	TrackPlayer& operator=(const TrackPlayer&) = delete;
+	~TrackPlayer();
+
+	void bind(const Bound<TrackSources>& sources, const Position& at);
+	void unbind();
+	[[nodiscard]] bool bound_to(const ParamCollection& collection) const;
+	void follow(const Position& at);
+
+	[[nodiscard]] bool bound() const { return unpatched_.bound(); }
+	[[nodiscard]] int32_t unpatched(int32_t p) const override { return unpatched_.value(p); }
+	[[nodiscard]] int32_t patched(int32_t /*p*/) const override { return 0; }
+	[[nodiscard]] int32_t depth(int32_t /*c*/) const override { return 0; }
+	[[nodiscard]] uint8_t usable_cables() const override { return 0; }
+	[[nodiscard]] arp::Values arp_values() const override;
+	[[nodiscard]] bool has_arp() const override { return arp_.bound(); }
+	[[nodiscard]] const synth::matrix::MatrixProgram* program() const override { return nullptr; }
+	[[nodiscard]] const synth::RoutedDestination* destination(int32_t /*p*/) const override { return nullptr; }
+	[[nodiscard]] uint32_t sources_patched(int32_t /*globality*/) const override { return 0; }
+	[[nodiscard]] bool contains_something(int32_t /*p*/, uint32_t /*neutral*/) const override { return false; }
+	[[nodiscard]] bool automated(int32_t /*p*/) const override { return false; }
+	[[nodiscard]] bool unpatched_automated(int32_t p) const override { return unpatched_.automated(p); }
+	[[nodiscard]] bool unpatched_contains_something(int32_t p, uint32_t neutral) const override {
+		return unpatched_.automated(p) || static_cast<uint32_t>(unpatched_.value(p)) != neutral;
+	}
+	[[nodiscard]] uint8_t cable_index(PatchSource /*source*/, synth::CableTarget /*target*/) const override {
+		return 255;
+	}
+	[[nodiscard]] const ExpressionParamSet* expression() const override;
+	[[nodiscard]] const Bound<TrackSources>& sources() const { return sources_; }
+
+	void sourceGone(const ParamCollection& collection) override;
+	void stepped(const ParamCollection& collection, int32_t key, const lane_play::Context& where, bool plays_published,
+	             bool copy_written, const lane_play::PlayState& manager) override;
+	void ticked_ticks(const ParamCollection& collection, int32_t ticks) override;
+	void sought(const ParamCollection& collection, int32_t key, const lane_play::Context& where) override;
+	void grabbed(const ParamCollection& collection, int32_t key, int32_t pos, int32_t length) override;
+	[[nodiscard]] std::optional<int32_t> played(const ParamCollection& collection, int32_t key) const override;
+	[[nodiscard]] bool overriding(const ParamCollection& collection, int32_t key) const override;
+	/// @brief [render] Apply @p command to its lane's cursor.
+	void apply(const struct PlayerCommand& command) override;
+	/// @brief [render] Move each lane's interpolation on by @p samples (the block's ticks).
+	void tick_samples(int32_t samples);
+	/// @brief Whether it plays @p manager's sets.
+	[[nodiscard]] bool plays(const ParamManager& manager) const;
+	/// @brief The sets it plays are now held by @p manager (a row moved): nothing else changes.
+	void repoint(ParamManagerForTimeline* manager);
+	/// @brief How many lanes play another value than their manager does since a bind moved them (switch) and not yet
+	///        stepped at a node, counted apart in @p switched.
+	[[nodiscard]] int32_t mismatches(ShadowMismatch* first, int32_t& switched) const;
+	/// @brief [render] How many bound lanes play another value than their manager does, the first noted in @p first.
+	[[nodiscard]] int32_t mismatches(struct ShadowMismatch* first) const;
+
+	/// @brief Its played values, kept across a rebind.
+	struct Kept {
+		Cursors<modulation::params::kMaxNumUnpatchedParams> unpatched;
+		Cursors<arp::kParamCount> arp;
+	};
+	[[nodiscard]] Kept kept() const { return {unpatched_.cursors(), arp_.cursors()}; }
+	/// @brief [render] After a rebind that must not change what plays (the audio take loop's next take): each lane
+	///        plays on with the cursor it had in @p kept.
+	/// @return How many lanes the rebind had given another value.
+	int32_t keep(const Kept& kept);
+
+private:
+	Bound<TrackSources> sources_;
+	PlayedSet<modulation::params::kMaxNumUnpatchedParams> unpatched_;
+	PlayedSet<arp::kParamCount> arp_;
+};
+
+} // namespace deluge::players

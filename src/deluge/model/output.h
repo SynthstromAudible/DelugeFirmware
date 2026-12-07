@@ -17,6 +17,8 @@
 
 #pragma once
 
+#include "processing/players/sound_player.h"
+
 #include "definitions_cxx.hpp"
 #include "hid/button.h"
 #include "model/fx/reverb_candidate.h"
@@ -346,4 +348,24 @@ private:
 	/// Stable per-song serial identity; see id(). nullopt = standalone (not a song member) / unassigned.
 	std::optional<uint32_t> id_{};
 	ParamManagerForTimeline clipless_params_; ///< see clipless_params()
+
+public:
+	/// @brief What this output's own chain plays (a kit's FX and arp, an audio track's), or nullptr for an output
+	///        whose chain is its sound's (a synth) or that has none (MIDI, CV).
+	[[nodiscard]] virtual const deluge::players::TrackPlayer* trackPlayer() const { return nullptr; }
+	/// @brief What this track's chain plays from: on the render, its player when it plays @p manager's sets; else
+	///        @p manager's reads.
+	[[nodiscard]] const deluge::players::ParamReads& track_reads(const deluge::players::ManagerReads& manager) const {
+		const deluge::players::TrackPlayer* player = trackPlayer();
+		if (deluge::players::onRenderTier() && player != nullptr && player->plays(manager.manager())) {
+			return *player;
+		}
+		deluge::players::noteManagerRead();
+		return manager;
+	}
+	/// @brief [render], or [interaction] with the render held off. The switch routine: bind the players to the sets
+	///        this output now plays (its active clip's, a row's, else its clipless set), derive every value there (an
+	///        automated lane seeks to where the clip stands, any other takes its base; overrides cleared), then the
+	///        switch work from the players (patching, the reverb).
+	virtual void bindPlayer() {}
 };

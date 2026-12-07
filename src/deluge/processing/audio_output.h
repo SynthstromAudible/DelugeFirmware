@@ -61,6 +61,10 @@ public:
 	Error readFromFile(Deserializer& reader, Song* song, Clip* clip, int32_t readAutomationUpToPos) override;
 	bool writeDataToFile(Serializer& writer, Clip* clipForSavingOutputOnly, Song* song) override;
 	void deleteBackedUpParamManagers(Song* song) override;
+	void bindPlayer() override;
+	/// @brief What this output's own chain plays, held for the render.
+	[[nodiscard]] deluge::players::TrackPlayer& track_player() { return track_player_; }
+	[[nodiscard]] const deluge::players::TrackPlayer* trackPlayer() const override { return &track_player_; }
 	bool setActiveClip(ModelStackWithTimelineCounter* modelStack,
 	                   PgmChangeSend maySendMIDIPGMs = PgmChangeSend::ONCE) override;
 	bool isSkippingRendering() override;
@@ -188,4 +192,7 @@ private:
 	                   deluge::dsp::Q<30> amplitudeAtEnd);
 	/// The audio track's channel strip: the chain its clip renders into, its settings and view.
 	deluge::model::TrackChannel channel_;
+
+private:
+	deluge::players::TrackPlayer track_player_; ///< see track_player()
 };

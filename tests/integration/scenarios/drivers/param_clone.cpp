@@ -25,6 +25,8 @@
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "processing/players/sound_player.h"
+#include "processing/sound/sound.h"
 #include "storage/storage_manager.h"
 
 #include <algorithm>
@@ -234,6 +236,22 @@ int param_clone_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 			check(routing->holders() == 1u, "pcs snapshot: only the snapshot holds the replaced routing");
 			deluge::modulation::discardSnapshot(snapshot, nullptr);
 		}
+	}
+
+	// (b7) A player bound to a manager's sets is unbound when they go, before their snapshots are freed: it never reads
+	//      them after (the asan variant catches a read of a freed snapshot or routing)
+	{
+		deluge::players::SoundPlayer player;
+		ParamManagerForTimeline pm;
+		check(pm.setupWithPatching() == Error::NONE, "player lifetime: pm setup");
+		Sound::initParams(&pm);
+		deluge::modulation::publishParamManager(pm);
+		player.bind({.clip = deluge::players::soundSourcesOf(pm)}, {});
+		ParamCollection& patched = *pm.getPatchedParamSet();
+		check(player.bound_to(patched), "player lifetime: bound");
+		pm.destructAndForgetParamCollections();
+		check(!player.bound_to(patched), "player lifetime: unbound when the sets go");
+		player.follow({});
 	}
 
 	// (d) NoteRow deep-copy ctor: notes + param manager deep-copied and independent; drum pointer shared;

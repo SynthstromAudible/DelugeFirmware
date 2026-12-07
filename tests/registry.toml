@@ -43,7 +43,7 @@ runner = "scenario"
 kind = "property"
 status = "gate"
 scenario = "render_song"
-markers = ["RS-LOADED", "RS-RENDER", "RS-VOICES", "RS-TIER-SYNC-AUDIO", "RS-STREAM", "RS-UNDERRUN", "RS-CAPTURE"]
+markers = ["RS-LOADED", "RS-RENDER", "RS-VOICES", "RS-TIER-SYNC-AUDIO", "RS-STREAM", "RS-UNDERRUN", "RS-CAPTURE", "RS-PLAYER-SHADOW"]
 result = "RS-RESULT failures=0"
 check = "tests/integration/checks/render_song.py"
 builds = ["golden-vt-render"]
@@ -2136,6 +2136,21 @@ check = "tests/integration/checks/arrangement_take_launches.py"
 env = { RENDER_ARRANGE_RECORD = "1", RENDER_UNDO_TAKE = "1", RENDER_KNOB = "100:audio:lpf:536870912,150:kit:volume:-536870912", RENDER_LAUNCH = "300:0,800:1,1250:0,1700:2" }
 baseline = ["tests/golden/arrangement_take_launches"]
 tier = "nightly"
+job = "render"
+runtime_s = 20
+
+[[harness]]
+name = "player-override"
+template = "scenario"
+kind = "regression"
+gates = "a knob turned over a kit row's automation while playing overrides it in the row's player as in its manager"
+areas = ["platform", "host-app", "storage", "model", "dsp", "synth", "effects", "ui-browser", "render-data"]
+scenario = "render_song"
+markers = ["RS-LOADED", "RS-RENDER", "RS-SOURCE-EDIT", "RS-KNOB", "RS-PLAYER-SHADOW"]
+result = "RS-RESULT failures=0"
+check = "tests/integration/checks/player_override.py"
+env = { RENDER_SOURCE_EDIT = "50", RENDER_KNOB = "300:row:lpf:536870912,700:row:lpf:-536870912" }
+tier = "pr"
 job = "render"
 runtime_s = 20
 

@@ -23,8 +23,10 @@
 #include "modulation/params/param_set.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/param_reads.h"
 #include "processing/sound/sound.h"
 #include "storage/multi_range/multi_range.h"
+#include <optional>
 #include <span>
 
 namespace params = deluge::modulation::params;
@@ -36,6 +38,12 @@ NoteSetup note_setup_for(SoundVoice& voice, Sound& sound, ParamManagerForTimelin
                          ModelStackWithSoundFlags& flags, int32_t noteAfterArpeggiation, uint32_t sampleSyncLength,
                          int32_t ticksLate, bool forNoteChange) {
 	NoteSetup setup;
+	// What the sound plays from, read as it renders
+	std::optional<deluge::players::ManagerReads> managerReads;
+	if (paramManager != nullptr) {
+		managerReads.emplace(*paramManager);
+	}
+	const deluge::players::ParamReads* reads = managerReads ? &sound.reads(*managerReads) : nullptr;
 	const SynthMode synthMode = sound.getSynthMode();
 
 	if (!forNoteChange) {
@@ -85,24 +93,23 @@ NoteSetup note_setup_for(SoundVoice& voice, Sound& sound, ParamManagerForTimelin
 			}
 		}
 
-		setup.porta = sound.config().voicing.polyphony != PolyphonyMode::LEGATO
-		              && paramManager->getUnpatchedParamSet()->getValue(
-		                     deluge::bridge::unpatchedIndex(deluge::instruments::classic::param::kPortamento))
-		                     != -2147483648
-		              && sound.lastNoteCode != deluge::synth::kNoLastNote;
+		setup.porta =
+		    sound.config().voicing.polyphony != PolyphonyMode::LEGATO
+		    && reads->unpatched(deluge::bridge::unpatchedIndex(deluge::instruments::classic::param::kPortamento))
+		           != -2147483648
+		    && sound.lastNoteCode != deluge::synth::kNoLastNote;
 		for (int32_t e = 0; e < kNumEnvelopes; e++) {
 			setup.attack_is_zero[e] =
-			    paramManager->getPatchedParamSet()->getValue(
-			        deluge::bridge::patchedIndex(deluge::instruments::classic::param::kEnv1Attack) + e)
+			    static_cast<uint32_t>(
+			        reads->patched(deluge::bridge::patchedIndex(deluge::instruments::classic::param::kEnv1Attack) + e))
 			    == -2147483648u;
 		}
 		std::copy_n(sound.params.source_values.begin(), setup.global_source_values.size(),
 		            setup.global_source_values.begin());
-		setup.initial_patching = sound.matrixBlock(*paramManager, Sound::PresetGather::ALL);
+		setup.initial_patching = sound.matrixBlock(*reads, Sound::PresetGather::ALL);
 	}
-	else if (paramManager != nullptr) {
-		setup.porta = paramManager->getUnpatchedParamSet()->getValue(
-		                  deluge::bridge::unpatchedIndex(deluge::instruments::classic::param::kPortamento))
+	else if (reads != nullptr) {
+		setup.porta = reads->unpatched(deluge::bridge::unpatchedIndex(deluge::instruments::classic::param::kPortamento))
 		              != -2147483648;
 	}
 
@@ -137,8 +144,7 @@ NoteSetup note_setup_for(SoundVoice& voice, Sound& sound, ParamManagerForTimelin
 		for (int32_t m = 0; m < kNumModulators; m++) {
 			setup.modulator_audible[m] =
 			    sound.getSmoothedPatchedParamValue(
-			        deluge::bridge::patchedIndex(deluge::instruments::classic::param::kModulator1Volume) + m,
-			        *paramManager)
+			        deluge::bridge::patchedIndex(deluge::instruments::classic::param::kModulator1Volume) + m, *reads)
 			    != -2147483648;
 		}
 	}
@@ -157,7 +163,8 @@ ReleaseInfo release_info_for(Sound& sound, ParamManagerForTimeline* paramManager
 	};
 	if (noteTailsAllowed) {
 		for (int32_t e = 0; e < kNumEnvelopes; e++) {
-			release.envelope_has_sustain[e] = sound.envelopeHasSustainCurrently(e, paramManager);
+			const deluge::players::ManagerReads managerReads{*paramManager};
+			release.envelope_has_sustain[e] = sound.envelopeHasSustainCurrently(e, sound.reads(managerReads));
 		}
 	}
 	for (int32_t s = 0; s < kNumSources; s++) {

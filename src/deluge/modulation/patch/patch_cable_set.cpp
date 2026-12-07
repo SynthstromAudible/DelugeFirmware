@@ -761,6 +761,15 @@ ModelStackWithAutoParam* PatchCableSet::getAutoParamFromId(ModelStackWithParamId
 	return modelStack->addAutoParam(index == 255 ? nullptr : &patchCables[index].param);
 }
 
+const AutoParam* PatchCableSet::cursorFor(int32_t key) const {
+	for (int32_t c = 0; c < numPatchCables; c++) {
+		if (getParamId(patchCables[c].destination, patchCables[c].from) == key) {
+			return &patchCables[c].param;
+		}
+	}
+	return nullptr;
+}
+
 void PatchCableSet::processCurrentPos(ModelStackWithParamCollection* modelStack, int32_t ticksSkipped, bool reversed,
                                       bool didPingpong, bool mayInterpolate) {
 

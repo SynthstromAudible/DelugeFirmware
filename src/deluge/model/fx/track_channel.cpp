@@ -36,6 +36,7 @@
 #include <algorithm>
 #include <cstring>
 #include <functional>
+#include <limits>
 
 namespace params = deluge::modulation::params;
 
@@ -51,10 +52,11 @@ TrackChannel::~TrackChannel() {
 	releaseDelayMemory(chain_.core().delay());
 }
 
-[[gnu::hot]] void TrackChannel::render(ModelStackWithTimelineCounter* modelStack, ParamManager& paramManager,
-                                       std::span<StereoSample> output, const ChannelBlock& block, Content content) {
+[[gnu::hot]] void TrackChannel::render(ModelStackWithTimelineCounter* modelStack, const players::ParamReads& reads,
+                                       ParamManager& paramManager, std::span<StereoSample> output,
+                                       const ChannelBlock& block, Content content) {
 	// Read from the params only once something asks: an idle track's content renders nothing
-	RenderAdjustments adjustments{paramManager, conversions_, block.reverb_amount_adjust, true};
+	RenderAdjustments adjustments{reads, conversions_, block.reverb_amount_adjust, true};
 
 	alignas(CACHE_LINE_SIZE) StereoSample channel_memory[SSI_TX_BUFFER_NUM_SAMPLES];
 	memset(channel_memory, 0, sizeof(StereoSample) * output.size());
@@ -87,20 +89,20 @@ TrackChannel::~TrackChannel() {
 			tickParamAutomation(modelStack, paramManager, output.size(), block);
 			return;
 		}
-		stopSkipping(paramManager);
+		stopSkipping(reads);
 	}
 
 	// The delay takes in sound from this block's render
 	rendered_last_time = rendered;
 	effects::Delay::State delay =
-	    delayWorkingState(paramManager, core().delay(), binding_.renderEffects().delay,
-	                      block.should_limit_delay_feedback, rendered_last_time, conversions_);
+	    delayWorkingState(reads, core().delay(), binding_.renderEffects().delay, block.should_limit_delay_feedback,
+	                      rendered_last_time, conversions_);
 	if (block.output_type == OutputType::AUDIO) {
 		delay.analog_saturation = 5;
 	}
 
 	const effects::TrackChainInputs in =
-	    trackChainInputs(*this, paramManager, adjustments.volume(), block.reverb_amount_adjust,
+	    trackChainInputs(*this, reads, paramManager, adjustments.volume(), block.reverb_amount_adjust,
 	                     block.side_chain_hit_pending, delay, block.output_type, conversions_);
 	effects::TrackBlock levels = chain_.begin_block(in, output.size());
 
@@ -122,7 +124,7 @@ TrackChannel::~TrackChannel() {
 
 	tickParamAutomation(modelStack, paramManager, output.size(), block);
 
-	reassessSkipping(paramManager, recording || stuttering);
+	reassessSkipping(reads, recording || stuttering);
 }
 
 void TrackChannel::tickParamAutomation(ModelStackWithTimelineCounter* modelStack, ParamManager& paramManager,
@@ -142,8 +144,8 @@ void TrackChannel::tickParamAutomation(ModelStackWithTimelineCounter* modelStack
 	}
 }
 
-int32_t TrackChannel::samplesUntilTailsEnd(ParamManager& paramManager) {
-	const ModFXType modFXType = activeModFXType(binding_, paramManager);
+int32_t TrackChannel::samplesUntilTailsEnd(const players::ParamReads& reads) {
+	const ModFXType modFXType = activeModFXType(binding_, reads);
 	if (modFXType == ModFXType::NONE && core().compressor().dsp().threshold() <= dsp::Q<31>{}) {
 		return 0;
 	}
@@ -153,14 +155,14 @@ int32_t TrackChannel::samplesUntilTailsEnd(ParamManager& paramManager) {
 	return std::max(modFXSamples, static_cast<int32_t>(core().compressor().dsp().release_ms() * 44));
 }
 
-void TrackChannel::reassessSkipping(ParamManager& paramManager, bool held) {
+void TrackChannel::reassessSkipping(const players::ParamReads& reads, bool held) {
 	const bool silent = !rendered_last_time && core().delay().repeatsUntilAbandon() == 0u && !held;
 	if (!silent) {
 		start_skipping_at_ = 0;
 		return;
 	}
 
-	const int32_t waitSamples = samplesUntilTailsEnd(paramManager);
+	const int32_t waitSamples = samplesUntilTailsEnd(reads);
 	if (waitSamples == 0) {
 		start_skipping_at_ = 0;
 		startSkipping();
@@ -179,8 +181,7 @@ void TrackChannel::reassessSkipping(ParamManager& paramManager, bool held) {
 
 dsp::Q<27> RenderAdjustments::volume() {
 	if (!have_volume_) {
-		volume_ = conversions_.volume(param_manager_.getUnpatchedParamSet()->getKnob(params::UNPATCHED_VOLUME),
-		                              volume_from_knob);
+		volume_ = conversions_.volume(reads_.knob(params::UNPATCHED_VOLUME), volume_from_knob);
 		have_volume_ = true;
 	}
 	return volume_;
@@ -188,8 +189,7 @@ dsp::Q<27> RenderAdjustments::volume() {
 
 dsp::Q<24> RenderAdjustments::pitch() {
 	if (!have_pitch_) {
-		pitch_ = conversions_.pitch_adjust(
-		    param_manager_.getUnpatchedParamSet()->getKnob(params::UNPATCHED_PITCH_ADJUST), pitch_adjust_from_knob);
+		pitch_ = conversions_.pitch_adjust(reads_.knob(params::UNPATCHED_PITCH_ADJUST), pitch_adjust_from_knob);
 		have_pitch_ = true;
 	}
 	return pitch_;
@@ -210,12 +210,12 @@ void TrackChannel::startSkipping() {
 	core().granular().startSkippingRendering();
 }
 
-void TrackChannel::stopSkipping(ParamManager& paramManager) {
+void TrackChannel::stopSkipping(const players::ParamReads& reads) {
 	// Catch up what would have moved on meanwhile, as a sound coming back from skipping does
 	const uint32_t timeOff = AudioEngine::audioSampleTimer - time_started_skipping_;
 	if (timeOff != 0u) {
-		const int32_t modFXRate = effects::final_value(
-		    effects::ModFx::kParams[0], paramManager.getUnpatchedParamSet()->getValue(params::UNPATCHED_MOD_FX_RATE));
+		const int32_t modFXRate =
+		    effects::final_value(effects::ModFx::kParams[0], reads.unpatched(params::UNPATCHED_MOD_FX_RATE));
 		core().mod_fx().tick(static_cast<int32_t>(timeOff), modFXRate);
 
 		if (AudioEngine::sizeLastSideChainHit != 0) {
@@ -230,23 +230,31 @@ void TrackChannel::stopSkipping(ParamManager& paramManager) {
 	skipping_ = false;
 }
 
+void TrackChannel::render(ModelStackWithTimelineCounter* modelStack, ParamManager& paramManager,
+                          std::span<StereoSample> output, const ChannelBlock& block, Content content) {
+	const players::ManagerReads reads{paramManager};
+	render(modelStack, reads, paramManager, output, block, content);
+}
+
 ReverbCandidate TrackChannel::reverbCandidate(ReverbCandidate best, ParamManagerForTimeline& paramManager) const {
-	UnpatchedParamSet* unpatchedParams = paramManager.getUnpatchedParamSet();
-	if (unpatchedParams->params[params::UNPATCHED_REVERB_SEND_AMOUNT].isAutomated(
-	        unpatchedParams->playedLane(params::UNPATCHED_REVERB_SEND_AMOUNT))
-	    || !unpatchedParams->params[params::UNPATCHED_REVERB_SEND_AMOUNT].containsSomething(
-	        unpatchedParams->playedLane(params::UNPATCHED_REVERB_SEND_AMOUNT), -2147483648)) {
+	return reverbCandidate(best, players::ManagerReads{paramManager});
+}
+
+ReverbCandidate TrackChannel::reverbCandidate(ReverbCandidate best, const players::ParamReads& reads) const {
+	if (reads.unpatched_automated(params::UNPATCHED_REVERB_SEND_AMOUNT)
+	    || !reads.unpatched_contains_something(params::UNPATCHED_REVERB_SEND_AMOUNT,
+	                                           static_cast<uint32_t>(std::numeric_limits<int32_t>::min()))) {
 		return best;
 	}
-	const int32_t reverbHere = unpatchedParams->getValue(params::UNPATCHED_REVERB_SEND_AMOUNT);
+	const int32_t reverbHere = reads.unpatched(params::UNPATCHED_REVERB_SEND_AMOUNT);
 	if (!beats(reverbHere, best)) {
 		return best;
 	}
 	return {
 	    .amount = reverbHere,
 	    .found = true,
-	    .duck_depth = sidechainDepth(paramManager),
-	    .duck_shape = unpatchedParams->getKnob(params::UNPATCHED_SIDECHAIN_SHAPE),
+	    .duck_depth = sidechainDepth(reads),
+	    .duck_shape = reads.knob(params::UNPATCHED_SIDECHAIN_SHAPE),
 	    .rates = binding_.renderEffects().sidechain,
 	};
 }

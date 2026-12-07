@@ -7,6 +7,7 @@
 #include "modulation/automation/auto_param.h"
 #include "modulation/automation/record_events.h"
 #include "modulation/patch/patch_cable.h"
+#include "processing/players/playing_value.h"
 #include "project/song.h"
 
 namespace deluge::edits {
@@ -21,7 +22,8 @@ Error SetPatchCable::apply(Context& ctx) {
 	ModelStackWithAutoParam* stack = deluge::bridge::stack_of(*lane, memory);
 	if (write_ == Write::SETUP) {
 		// The value alone, into the record and the engine's cursor: no undo step, no automation.
-		const int32_t oldValue = stack->autoParam->getCurrentValue();
+		const int32_t oldValue = deluge::players::playingValue(*stack->paramCollection, stack->paramId)
+		                             .value_or(stack->autoParam->getCurrentValue());
 		if (ctx.model.resolveParam(cable_) != nullptr) {
 			deluge::snapshot::ParamSnapshot::applyPatch(ctx.model, cable_, value_, 0, 0, std::nullopt);
 			stack->autoParam->projectScalarFromStore(*lane, oldValue, /*isPlaying=*/false);

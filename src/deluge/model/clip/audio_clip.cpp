@@ -57,6 +57,7 @@
 #include "playback/recording_pass.h"
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/player_block.h"
 #include "storage/audio/blocking_sample_load.h"
 #include "storage/storage_manager.h"
 #include "synth/sources/sample/sample_stretcher.h"
@@ -1016,11 +1017,21 @@ void AudioClip::posReachedEnd(ModelStackWithTimelineCounter* modelStack) {
 		(void)deluge::channel::begin_take_instance(*output, *newClip, arrangementRecordPos, loopLength());
 
 		newClip->activeIfNoSolo = false; // And now, we want it to actually be false
+		// The next take plays on as this one played: every played value, not only the overrides
+		deluge::players::TrackPlayer& player = static_cast<AudioOutput*>(output)->track_player();
+		const deluge::players::TrackPlayer::Kept played = player.kept();
 		output->setActiveClip(modelStack, PgmChangeSend::NEVER);
 
 		newClip->setPos(modelStack, 0, false); // Tell it to *not* use "live pos"
 
 		newClip->paramManager.getUnpatchedParamSet()->copyOverridingFrom(paramManager.getUnpatchedParamSet());
+		const int32_t lost = player.keep(played);
+#if ALPHA_OR_BETA_VERSION
+		deluge::players::playerTakeLoops++;
+		deluge::players::playerTakeLoopChanges += static_cast<uint32_t>(lost);
+#else
+		(void)lost;
+#endif
 	}
 }
 

@@ -16,6 +16,7 @@
  */
 
 #include "processing/sound/sound_instrument.h"
+#include "board_config.h" // PLACE_SDRAM_TEXT: thread-mode work
 #include "definitions_cxx.hpp"
 #include "dsp/core/stereo_sample.h"
 #include "gui/views/view.h"
@@ -33,6 +34,7 @@
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/player_block.h"
 #include "project/doc_clip.h"
 #include "storage/audio/audio_file_manager.h"
 #include "storage/storage_manager.h"
@@ -126,6 +128,7 @@ void SoundInstrument::renderOutput(ModelStack* modelStack, std::span<StereoSampl
 	}
 
 	if (playbackHandler.isEitherClockActive() && !playbackHandler.ticksLeftInCountIn && isClipActive) {
+		player().tick_samples(static_cast<int32_t>(output.size()));
 
 		// No time to call the proper function and do error checking, sorry.
 		ParamCollectionSummary* patchedParamsSummary = &modelStackWithThreeMainThings->paramManager->summaries[1];
@@ -263,12 +266,15 @@ bool SoundInstrument::setActiveClip(ModelStackWithTimelineCounter* modelStack, P
 
 	bool clipChanged = MelodicInstrument::setActiveClip(modelStack, maySendMIDIPGMs);
 
+	if (clipChanged && modelStack == nullptr) {
+		bindPlayer(); // no clip: the player leaves the old clip's sets
+	}
 	if (clipChanged) {
 		AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
 
 		if (modelStack) {
 			ParamManager* paramManager = &modelStack->getTimelineCounter()->paramManager;
-			performInitialPatching(matrixBlock(*paramManager, PresetGather::ALL));
+			bindPlayer();
 
 			// Grab mono expression params
 			ExpressionParamSet* expressionParams = paramManager->getExpressionParamSet();
@@ -298,7 +304,7 @@ void SoundInstrument::setupWithoutActiveClip(ModelStack* modelStack) {
 	if (!paramManager) {
 		FREEZE_WITH_ERROR("E173");
 	}
-	performInitialPatching(matrixBlock(*paramManager, PresetGather::ALL));
+	bindPlayer();
 
 	// Clear mono expression params
 	for (int32_t i = 0; i < kNumExpressionDimensions; i++) {
@@ -307,6 +313,17 @@ void SoundInstrument::setupWithoutActiveClip(ModelStack* modelStack) {
 	expressionSourcesChangedAtSynthLevel.set();
 
 	Instrument::setupWithoutActiveClip(modelStack);
+}
+
+void SoundInstrument::bindPlayer() {
+	auto* sets = activeClip != nullptr
+	                 ? &activeClip->paramManager
+	                 : static_cast<ParamManagerForTimeline*>(deluge::bridge::held_params(this, nullptr));
+	deluge::players::bindTo(player(), sets, activeClip != nullptr, deluge::players::positionOf(activeClip, nullptr));
+	if (player().bound()) {
+		performInitialPatching(matrixBlock(player(), PresetGather::ALL));
+	}
+	AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
 }
 
 void SoundInstrument::prepareForHibernationOrDeletion() {
@@ -425,7 +442,8 @@ int32_t SoundInstrument::doTickForwardForArp(ModelStack* modelStack, int32_t cur
 	        ->addOtherTwoThingsButNoNoteRow(this, getParamManager(modelStack->song));
 
 	ArpeggiatorSettings* arpSettings = getArpSettings();
-	arpSettings->values = modelStackWithThreeMainThings->paramManager->getArpParamSet()->values();
+	const deluge::players::ManagerReads managerReads{*modelStackWithThreeMainThings->paramManager};
+	arpSettings->values = reads(managerReads).arp_values();
 
 	ArpReturnInstruction instruction;
 
