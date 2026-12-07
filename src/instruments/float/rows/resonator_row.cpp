@@ -146,7 +146,12 @@ void ResonatorRow::controls(const Shared& shared, std::span<const V> values,
 		dsp::fp::put_lane(source.frequency, l, 440.f * std::exp2((note - 69.f) / 12.f) / context.sample_rate);
 	}
 	source.exciter_shape = values[kResonatorExciterShape]; // each part's kind reads it (ResonatorStage::exciter_scale)
-	source.feedback = values[kResonatorFeedback];
+	// Until the decay param: the decay that gives the feedback param's gain at each part's own period
+	for (std::size_t l = 0; l < parts.size(); ++l) {
+		const float period = 1.f / dsp::fp::lane_of(source.frequency, l);
+		const float gain = dsp::fp::lane_of(values[kResonatorFeedback], l);
+		dsp::fp::put_lane(source.decay, l, -3.f * period / std::log10(gain));
+	}
 	source.brightness = (V{1.f} - values[kResonatorBrightness]) * V{0.25f}; // the FIR's b: 0.25 the darkest
 	source.release_damping = values[kResonatorReleaseDamping];
 	source.exciter_level = values[kResonatorExciterLevel];

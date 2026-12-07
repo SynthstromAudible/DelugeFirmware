@@ -30,6 +30,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <numbers>
 #include <tuple>
 #include <vector>
 
@@ -47,17 +48,26 @@ using Chain = std::tuple<ResonatorStage>;
 using Pool = OwnedPool<Chain, 16, kBlock>;
 constexpr std::size_t kLineBytes = ResonatorStage::line_bytes(ResonatorKind::FIR_STRING);
 
+/// The decay, in seconds, that gives the loop gain @p gain a pass at @p note: T60 = −3·P / (fs·log10 g).
+[[nodiscard]] f32 decay_for(f32 gain, f32 note) {
+	const double period = kRate / (440.0 * std::exp2((note - 69.0) / 12.0));
+	return static_cast<f32>(-3.0 * period / (kRate * std::log10(static_cast<double>(gain))));
+}
+
 /// The block values each case plays with: a string at the note's pitch.
-f32 g_feedback = 0.995f;
+f32 g_decay = 5.27f; ///< Seconds: a gain of 0.995 a pass at note 60.
 f32 g_damping = 0.f;
+f32 g_brightness = 0.2f;
+f32 g_position = 0.f;
 f32 g_shape = 0.665f; ///< 0 to 1, as each kind reads it: a burst's decay of 2,000 samples here.
 
 template <class Part, class Blocks>
 void controls(const Part& part, Blocks& blocks) {
 	auto& b = std::get<0>(blocks);
 	b.frequency = (440.f * std::exp2((part.on.note - 69.f) / 12.f)) / kRate;
-	b.feedback = g_feedback;
-	b.brightness = 0.2f;
+	b.decay = g_decay * kRate;
+	b.brightness = g_brightness;
+	b.position = g_position;
 	b.release_damping = g_damping;
 	b.exciter_level = 1.f;
 	b.exciter_shape = g_shape;
@@ -93,6 +103,20 @@ struct Played {
 		p.finished.push_back(solo.finished());
 	}
 	return p;
+}
+
+/// The magnitude of @p y's component at @p f cycles a sample over [from, from + n), Hann-windowed.
+[[nodiscard]] double bin(const std::vector<f32>& y, std::size_t from, std::size_t n, double f) {
+	double re = 0.0;
+	double im = 0.0;
+	for (std::size_t k = 0; k < n; ++k) {
+		const double w =
+		    0.5 - (0.5 * std::cos(2.0 * std::numbers::pi * static_cast<double>(k) / static_cast<double>(n)));
+		const double a = 2.0 * std::numbers::pi * f * static_cast<double>(k);
+		re += w * y[from + k] * std::cos(a);
+		im -= w * y[from + k] * std::sin(a);
+	}
+	return std::hypot(re, im);
 }
 
 [[nodiscard]] double energy(const std::vector<f32>& y, std::size_t from, std::size_t to) {
@@ -132,10 +156,16 @@ struct Played {
 // clang-format off
 describe resonator_stage_spec_body("ResonatorStage", ${
 	deluge::dsp::fp::FlushToZero ftz;
-	before_each([] { g_feedback = 0.995f; g_damping = 0.f; g_shape = 0.665f; });
+	before_each([] {
+		g_decay = 5.27f;
+		g_damping = 0.f;
+		g_brightness = 0.2f;
+		g_position = 0.f;
+		g_shape = 0.665f;
+	});
 
 	it("rings at the note's pitch", _ {
-		g_feedback = 0.999f;
+		g_decay = decay_for(0.999f, 57.f);
 		const Played p = play(ExciterKind::BURST, 57.f, 64); // A3, 220 Hz
 		const double expected = kRate / 220.0;
 		const double cents = 1200.0 * std::log2(expected / period(p.out, 2048, 2048, expected));
@@ -162,7 +192,7 @@ describe resonator_stage_spec_body("ResonatorStage", ${
 	});
 
 	it("damps a released string", _ {
-		g_feedback = 0.999f;
+		g_decay = decay_for(0.999f, 57.f);
 		const Played held = play(ExciterKind::BURST, 57.f, 48, 8);
 		g_damping = 0.5f;
 		const Played damped = play(ExciterKind::BURST, 57.f, 48, 8);
@@ -172,7 +202,7 @@ describe resonator_stage_spec_body("ResonatorStage", ${
 	});
 
 	it("ends a released voice once quiet, and never before its release", _ {
-		g_feedback = 0.9f;
+		g_decay = decay_for(0.9f, 69.f);
 		const Played p = play(ExciterKind::BURST, 69.f, 200, 40);
 		for (std::size_t k = 0; k < 40; ++k) {
 			expect(p.finished[k]).to_equal(false);
@@ -187,6 +217,53 @@ describe resonator_stage_spec_body("ResonatorStage", ${
 			tail = std::max(tail, std::fabs(p.out[i]));
 		}
 		to_be_at_most(expect(tail), ResonatorStage::kQuietFloor);
+	});
+
+	it("rings 60 dB down in the decay whatever the pitch", _ {
+		g_decay = 1.f;
+		g_brightness = 0.f; // the FIR [0, 1, 0]: the loop loses only its gain
+		g_shape = 0.f;      // a 50-sample burst
+		for (const f32 note : {45.f, 69.f}) {
+			const Played p = play(ExciterKind::BURST, note, 420);
+			// The fundamental's level half a second apart: the decay is its T60 (the high harmonics, which the read's
+			// interpolation damps each pass, die sooner)
+			const double f = 440.0 * std::exp2((note - 69.0) / 12.0) / kRate;
+			const double fall = 20.0 * std::log10(bin(p.out, 2048, 2048, f) / bin(p.out, 2048 + 22050, 2048, f));
+			to_be_at_most(expect(std::fabs(fall - 30.0) / 30.0), 0.1);
+		}
+	});
+
+	it("caps the gain on a top note at a long decay", _ {
+		g_decay = 30.f;
+		const Played p = play(ExciterKind::BURST, 117.7f, 64); // a period of 6 samples
+		std::size_t finite = 0;
+		for (const f32 y : p.out) {
+			finite += std::isfinite(y) ? 1 : 0;
+		}
+		expect(finite).to_equal(p.out.size());
+		to_be_at_most(expect(energy(p.out, 60 * kBlock, 64 * kBlock)), energy(p.out, 16 * kBlock, 20 * kBlock));
+	});
+
+	it("falls silent quickly at the shortest decay", _ {
+		g_decay = 0.05f;
+		const Played p = play(ExciterKind::BURST, 33.f, 200, 4);
+		std::size_t finite = 0;
+		for (const f32 y : p.out) {
+			finite += std::isfinite(y) ? 1 : 0;
+		}
+		expect(finite).to_equal(p.out.size());
+		expect(p.finished[4 + 172]).to_equal(true); // half a second after its release
+	});
+
+	it("reaches the pickup", _ {
+		const Played off = play(ExciterKind::BURST, 57.f, 16);
+		g_position = 0.5f;
+		const Played on = play(ExciterKind::BURST, 57.f, 16);
+		std::size_t differ = 0;
+		for (std::size_t i = 0; i < off.out.size(); ++i) {
+			differ += off.out[i] != on.out[i] ? 1 : 0;
+		}
+		expect(differ).to_be_greater_than(std::size_t{1000});
 	});
 
 	it("does not end a held note in a silent block", _ {

@@ -383,8 +383,9 @@ void resonator_pool_controls(const FloatResonatorPool::Part& part, FloatResonato
 	const dsp::f32 vibrato = kGlide ? 0.1f * static_cast<dsp::f32>(resonator_block % 8) : 0.f; // semitones
 	auto& s = std::get<0>(blocks);
 	s.frequency = (440.f * std::exp2(((part.on.note + vibrato) - 69.f) / 12.f)) / kRate;
-	s.feedback = 0.996f;
+	s.decay = 2.f * kRate; // the engine's defaults: a 2 s ring, the pickup at 0.3
 	s.brightness = 0.125f;
+	s.position = 0.3f;
 	s.release_damping = 0.5f;
 	s.exciter_level = 0.8f;
 	s.exciter_shape = 0.665f; // a 2,000-sample burst

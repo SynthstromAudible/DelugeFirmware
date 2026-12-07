@@ -91,14 +91,15 @@ struct ResonatorStage {
 	template <class V>
 	struct BlockT {
 		V frequency{};       ///< f0/fs, the part's pitch this block: the string glides to it.
-		V feedback{};        ///< The loop's gain a pass, [0, 0.9999].
+		V decay{};           ///< Samples to fall 60 dB: each part's loop gain comes from it and its own period.
 		V brightness{};      ///< The damping FIR's b, [0, 0.25].
+		V position{};        ///< The pickup's position along the string, 0 to 1 (0 and 1: none).
 		V release_damping{}; ///< Once released, the loop's gain falls by this share, [0, 1].
 		V exciter_level{};   ///< The exciter's level (times the velocity).
 		V exciter_shape{};   ///< 0 to 1, read by each part's exciter kind (exciter_scale).
 		// NOLINTNEXTLINE(readability-identifier-naming)
 		static constexpr auto fields =
-		    std::tuple{&BlockT::frequency,       &BlockT::feedback,      &BlockT::brightness,
+		    std::tuple{&BlockT::frequency,       &BlockT::decay,         &BlockT::brightness,   &BlockT::position,
 		               &BlockT::release_damping, &BlockT::exciter_level, &BlockT::exciter_shape};
 	};
 	template <class V>
@@ -202,6 +203,16 @@ struct ResonatorStage {
 		}
 	}
 
+	/// @return The loop gain a pass that falls 60 dB in @p decay samples at @p frequency's period (clamped as the
+	/// string clamps it): 10^(−3·P / decay), at most the string's 0.9999 (a top note's longest ring, ~9 s at P = 6).
+	[[nodiscard]] static f32 loop_gain(f32 frequency, f32 decay) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		constexpr f32 kLog2Of1000 = 9.965784f; // 3·log2(10)
+		const f32 period =
+		    std::clamp(1.f / std::max(frequency, 1e-6f), 6.f, static_cast<f32>(dsp::fp::FirString<true>::kLength - 8));
+		return std::clamp(std::exp2(-kLog2Of1000 * period / std::max(decay, 1.f)), 0.f, 0.9999f);
+	}
+
 private:
 	/// Lane @p l's part, alone: its exciter into its resonator over its slot's line, @p n samples into @p out.
 	template <class V>
@@ -268,11 +279,12 @@ private:
 		                                                            .write = lane_of(st.write, l),
 		                                                            .filled = lane_of(st.filled, l)};
 		const bool released = lane_of(st.released, l) != 0;
-		const f32 feedback =
-		    released ? lane_of(b.feedback, l) * (1.f - lane_of(b.release_damping, l)) : lane_of(b.feedback, l);
+		const f32 gain = loop_gain(frequency, lane_of(b.decay, l));
+		const f32 feedback = released ? gain * (1.f - lane_of(b.release_damping, l)) : gain;
 		auto* line = reinterpret_cast<f32*>(at); // NOLINT(*-reinterpret-cast): the slot's region holds the line
 		String string{std::span<f32, String::kLineFloats>{line, String::kLineFloats}, s};
 		string.set_tone(feedback, lane_of(b.brightness, l));
+		string.set_pickup(lane_of(b.position, l));
 		if (!first) {
 			string.glide_to(frequency);
 		}
