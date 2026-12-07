@@ -19,6 +19,7 @@
 
 #include "bench/cases.h"
 #include "dsp/fixed/noise/noise.h"
+#include "dsp/float/osc/u32_pack.h"
 #include "dsp/float/shaping/macro_curves.h"
 
 #include <array>
@@ -288,9 +289,7 @@ void RsqrtCase<Hardware>::block(std::size_t n) {
 		}
 		else {
 			// The portable seed: 0x5F3759DF − bits/2, then three Newton steps r ← r·(1.5 − x/2·r²).
-			using Bits = dsp::detail::U32Lanes<4>;
-			const Bits seed = 0x5F3759DFU - (std::bit_cast<Bits>(x.v) >> 1U);
-			r = P{std::bit_cast<P::Lanes>(seed)};
+			r = dsp::fp::from_bits(dsp::fp::U32Pack<4>{0x5F3759DFU} - (dsp::fp::bits(x) >> 1));
 			const P half = x * P{0.5f};
 			for (int k = 0; k < 3; ++k) {
 				r = r * (P{1.5f} - ((half * r) * r));

@@ -62,7 +62,7 @@ template <class V>
 		return 1;
 	}
 	else {
-		return sizeof(typename V::Lanes) / sizeof(f32);
+		return V::kLanes;
 	}
 }
 

@@ -35,9 +35,9 @@ const ARM_ARCH_FLAGS: [&str; 6] = [
 
 // Must match the revisions in `cmake/deps.cmake`.
 const ARGON_URL: &str = "https://github.com/stellar-aria/argon";
-const ARGON_SHA: &str = "8ad157c1dd3ccc31490a6e9ab5474c1d73b130e4";
-const SIMDE_URL: &str = "https://github.com/simd-everywhere/simde";
-const SIMDE_SHA: &str = "c86a433df3086512b0b12240defa9d9ddcc9decf"; // == tag v0.8.4-rc3
+const ARGON_SHA: &str = "ad8e9fcf7f479a267126a128e8bbac34a641cbc2";
+const SIMDE_URL: &str = "https://github.com/stellar-aria/simde";
+const SIMDE_SHA: &str = "f8768bd93b7c2790937c83c05762ace78cbe4c7d"; // stellar-aria deluge: master bf2fb00 + the vabs and vcvtq_u32_f32 fixes
 
 fn main() {
     let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));

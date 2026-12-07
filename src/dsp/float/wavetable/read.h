@@ -45,8 +45,7 @@ namespace detail {
 }
 template <std::size_t N>
 [[nodiscard]] [[gnu::always_inline]] inline U32Pack<N> to_u32(Pack<f32, N> x) {
-	const auto ints = __builtin_convertvector(x.v, dsp::detail::I32Lanes<N>);
-	return U32Pack<N>{std::bit_cast<dsp::detail::U32Lanes<N>>(ints)};
+	return to_int_bits(x);
 }
 
 [[nodiscard]] [[gnu::always_inline]] inline f32 lower(f32 a, f32 b) {
@@ -84,7 +83,7 @@ struct Cell {
 [[nodiscard]] [[gnu::always_inline]] inline Pack<f32, 4> q15x4(ArgonHalf<int16_t> v) {
 	const std::array<ArgonHalf<int16_t>, 2> z = ArgonHalf<int16_t>{int16_t{0}}.ZipWith(v);
 	const Argon<int32_t> top = Argon<int16_t>::Combine(z[0], z[1]).As<int32_t>();
-	return Pack<f32, 4>{std::bit_cast<dsp::detail::F32Lanes<4>>(top.ConvertTo<float, 31>().vec())};
+	return Pack<f32, 4>{top.ConvertTo<float, 31>()};
 }
 
 /// @brief Four voices' cells at bytes @p at: per lane, two `vld2.16` to the lane (a sample and its neighbour each, in
@@ -110,7 +109,8 @@ struct Cell {
 [[nodiscard]] [[gnu::always_inline]] inline Cell<Pack<f32, 4>> load_cell_at(const std::byte* base, U32Pack<4> at,
                                                                             const std::array<uint32_t, 4>& row) {
 	using H = ArgonHalf<int16_t>;
-	const auto halves = std::bit_cast<std::array<uint64_t, 2>>(at.v);
+	const Argon<uint64_t> pairs = at.v.As<uint64_t>();
+	const std::array<uint64_t, 2> halves{pairs.GetLane(0).Get(), pairs.GetLane(1).Get()};
 	const std::array<uint32_t, 4> off{static_cast<uint32_t>(halves[0]), static_cast<uint32_t>(halves[0] >> 32U),
 	                                  static_cast<uint32_t>(halves[1]), static_cast<uint32_t>(halves[1] >> 32U)};
 	std::array<H, 2> lo{H{int16_t{0}}, H{int16_t{0}}};
