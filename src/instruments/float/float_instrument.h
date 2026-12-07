@@ -88,7 +88,7 @@ public:
 
 	FloatInstrument() {
 		for (auto& layer : pending_settings_) {
-			for (std::atomic<int16_t>& v : layer) {
+			for (std::atomic<uint32_t>& v : layer) {
 				v.store(kNoSetting, std::memory_order_relaxed);
 			}
 		}
@@ -196,6 +196,10 @@ public:
 	/// starts at its new kind's defaults; the edit that changes a kind (with_slot_kind) drops the cables onto the old
 	/// one.
 	bool set_state(const State& next) {
+		if (!applying_settings_) {
+			// A state the host sets wins over the setting edits taken before it (apply_settings drops them)
+			state_serial_.fetch_add(1, std::memory_order_acq_rel);
+		}
 		const State state = without_unresolved_slot_cables(next);
 		// Cables the matrix refuses are refused before anything changes: the state, a pending generation, memory
 		if (!matrix_takes<Rows...>(state)) {
@@ -584,8 +588,9 @@ private:
 	void publish(const State& state) {
 		Published& p = published_; // in place: the list is kilobytes
 		p.count = 0;
-		// A setting's value is its layer's sound's
+		// A setting's value is its layer's sound's, and its row the one a setting edit is read by
 		for (std::size_t l = 0; l < kMaxLayers; ++l) {
+			settings_row_[l].store(static_cast<int>(state.layers[l].engine.index()), std::memory_order_release);
 			with_row<Rows...>(state.layers[l].engine.index(), [&]<class R> {
 				if constexpr (requires(const R::Sound& s) { R::setting_value(s, plugin::ParamId{}); }) {
 					const auto& sound = std::get<typename R::Sound>(state.layers[l].engine);
@@ -743,13 +748,15 @@ private:
 		if (local >= kMaxRowParams) {
 			return;
 		}
-		if (const plugin::FloatParam* p = row_param(layer, local);
-		    p != nullptr && p->flags.has(plugin::ParamFlag::SETTING)) {
+		if (const plugin::FloatParam* p = setting_param(layer, local); p != nullptr) {
 			// A setting picks code: it rewrites the layer's sound, through set_state on the interaction tier (a kind
-			// can change what the pool allocates). Shown at once; it reaches the next notes once applied.
+			// can change what the pool allocates). Shown at once; it reaches the next notes once applied, unless a
+			// state the host sets first replaces it (the serial it was taken under).
 			const float step = std::clamp(std::round(e.value), p->min, p->max);
 			shown_[layer][local].store(step, std::memory_order_relaxed);
-			pending_settings_[layer][local].store(static_cast<int16_t>(step), std::memory_order_release);
+			const uint32_t serial = state_serial_.load(std::memory_order_acquire) & 0xFFFFU;
+			pending_settings_[layer][local].store((serial << 16) | static_cast<uint16_t>(static_cast<int16_t>(step)),
+			                                      std::memory_order_release);
 			if (host_ != nullptr) {
 				host_->request_main();
 			}
@@ -790,12 +797,13 @@ private:
 		}
 	}
 
-	/// @return Row param @p local of the row whose values layer @p layer holds, or null.
-	[[nodiscard]] const plugin::FloatParam* row_param(uint32_t layer, uint32_t local) const {
+	/// @return Row param @p local when it is a setting of the row layer @p layer plays in the newest state (the one
+	/// the host was shown: a state set while inactive, or handed over and not yet taken, included), or null.
+	[[nodiscard]] const plugin::FloatParam* setting_param(uint32_t layer, uint32_t local) const {
 		const plugin::FloatParam* found = nullptr;
-		with_row<Rows...>(static_cast<std::size_t>(values_row_[layer]), [&]<class R> {
+		with_row<Rows...>(static_cast<std::size_t>(settings_row_[layer].load(std::memory_order_acquire)), [&]<class R> {
 			for (const plugin::FloatParam& p : R::params()) {
-				found = p.id.value == local ? &p : found;
+				found = p.id.value == local && p.flags.has(plugin::ParamFlag::SETTING) ? &p : found;
 			}
 		});
 		return found;
@@ -806,12 +814,14 @@ private:
 	void apply_settings() {
 		std::optional<State> next;
 		bool changed = false;
+		const uint32_t serial = state_serial_.load(std::memory_order_acquire) & 0xFFFFU;
 		for (std::size_t l = 0; l < kMaxLayers; ++l) {
 			for (std::size_t local = 0; local < kMaxRowParams; ++local) {
-				const int16_t v = pending_settings_[l][local].exchange(kNoSetting, std::memory_order_acq_rel);
-				if (v == kNoSetting) {
-					continue;
+				const uint32_t taken = pending_settings_[l][local].exchange(kNoSetting, std::memory_order_acq_rel);
+				if (taken == kNoSetting || (taken >> 16) != serial) {
+					continue; // none, or taken before a state the host set since
 				}
+				const auto v = static_cast<int16_t>(static_cast<uint16_t>(taken & 0xFFFFU));
 				if (!next) {
 					next = state_; // the newest: a state handed over and not yet taken included
 				}
@@ -825,7 +835,9 @@ private:
 			}
 		}
 		if (changed) {
+			applying_settings_ = true;
 			std::ignore = set_state(*next);
+			applying_settings_ = false;
 		}
 	}
 
@@ -1020,12 +1032,16 @@ private:
 	int latest_ = -1;              ///< The generation last handed over (interaction tier).
 	std::atomic<int> pending_{-1}; ///< A generation set_state built that the audio tier has not taken.
 	NoteMap notes_;
-	LayerValues values_{};                           ///< The params' values (audio tier).
-	std::array<int, kMaxLayers> values_row_{};       ///< The row whose params each layer's values hold.
-	static constexpr int16_t kNoSetting = INT16_MIN; ///< No setting value waiting.
+	LayerValues values_{};                             ///< The params' values (audio tier).
+	std::array<int, kMaxLayers> values_row_{};         ///< The row whose params each layer's values hold.
+	static constexpr uint32_t kNoSetting = UINT32_MAX; ///< No setting value waiting.
 	/// Each layer's setting values the audio tier took and the interaction tier has yet to write into the state
-	/// (apply_settings), by row param id; kNoSetting where none waits.
-	std::array<std::array<std::atomic<int16_t>, kMaxRowParams>, kMaxLayers> pending_settings_{};
+	/// (apply_settings), by row param id: the state serial's low 16 bits it was taken under, then the step;
+	/// kNoSetting where none waits.
+	std::array<std::array<std::atomic<uint32_t>, kMaxRowParams>, kMaxLayers> pending_settings_{};
+	std::array<std::atomic<int>, kMaxLayers> settings_row_{}; ///< The row each layer plays in the newest state.
+	std::atomic<uint32_t> state_serial_{0}; ///< States the host has set: an edit taken before one is dropped.
+	bool applying_settings_ = false;        ///< set_state called by apply_settings, which keeps the serial.
 	std::array<std::array<std::atomic<float>, kMaxRowParams>, kMaxLayers> shown_{};        ///< The same, for value().
 	std::array<std::array<std::atomic<float>, kLayerParamCount>, kMaxLayers> shown_own_{}; ///< For value().
 	plugin::NoteEnds<64>* ends_ = nullptr; ///< This block's NoteEnds, while it renders.

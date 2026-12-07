@@ -111,6 +111,7 @@ struct ResonatorStage {
 		V last_o{};
 		U<V> write{};
 		U<V> filled{};
+		V pickup{};
 		U<V> noise{}; ///< NoiseBurstState.
 		V burst_level{};
 		V burst_step{};
@@ -123,12 +124,25 @@ struct ResonatorStage {
 		U<V> released{}; ///< The part's note is off.
 		U<V> quiet{};    ///< Blocks since its release with its output under kQuietFloor.
 		// NOLINTNEXTLINE(readability-identifier-naming)
-		static constexpr auto fields =
-		    std::tuple{&StateT::line,         &StateT::started,     &StateT::period,       &StateT::last_y,
-		               &StateT::last_o,       &StateT::write,       &StateT::filled,       &StateT::noise,
-		               &StateT::burst_level,  &StateT::burst_step,  &StateT::mallet_level, &StateT::mallet_inv_width,
-		               &StateT::mallet_phase, &StateT::mallet_left, &StateT::chance,       &StateT::height,
-		               &StateT::released,     &StateT::quiet};
+		static constexpr auto fields = std::tuple{&StateT::line,
+		                                          &StateT::started,
+		                                          &StateT::period,
+		                                          &StateT::last_y,
+		                                          &StateT::last_o,
+		                                          &StateT::write,
+		                                          &StateT::filled,
+		                                          &StateT::pickup,
+		                                          &StateT::noise,
+		                                          &StateT::burst_level,
+		                                          &StateT::burst_step,
+		                                          &StateT::mallet_level,
+		                                          &StateT::mallet_inv_width,
+		                                          &StateT::mallet_phase,
+		                                          &StateT::mallet_left,
+		                                          &StateT::chance,
+		                                          &StateT::height,
+		                                          &StateT::released,
+		                                          &StateT::quiet};
 	};
 
 	/// @return @p shape (0 to 1) as @p kind reads it: a burst falls 60 dB over 50 to 12,800 samples, a mallet strikes
@@ -277,7 +291,8 @@ private:
 		                                                            .last_y = lane_of(st.last_y, l),
 		                                                            .last_o = lane_of(st.last_o, l),
 		                                                            .write = lane_of(st.write, l),
-		                                                            .filled = lane_of(st.filled, l)};
+		                                                            .filled = lane_of(st.filled, l),
+		                                                            .pickup = lane_of(st.pickup, l)};
 		const bool released = lane_of(st.released, l) != 0;
 		const f32 gain = loop_gain(frequency, lane_of(b.decay, l));
 		const f32 feedback = released ? gain * (1.f - lane_of(b.release_damping, l)) : gain;
@@ -294,6 +309,7 @@ private:
 		put_lane(st.last_o, l, s.last_o);
 		put_lane(st.write, l, s.write);
 		put_lane(st.filled, l, s.filled);
+		put_lane(st.pickup, l, s.pickup);
 		put_lane(st.started, l, uint32_t{1});
 		if (released) {
 			f32 peak = 0.f;

@@ -378,6 +378,56 @@ describe fir_string_spec_body("FirString", ${
 		to_be_at_most(expect(worst), 1e-5);
 	});
 
+	it("holds the fundamental's level on a top note at a low position", _ {
+		// P = 8: at position 0.05 the tap clamps to a sample, which is position 0.125 of this string
+		const fp::FirString<true>::Settings s{.frequency = 0.125f, .feedback = 0.999f, .brightness = 0.05f};
+		const std::vector<f32> in = pluck(8192);
+		const double low = 20.0 * std::log10(bin(picked<true>(s, 0.05f, in), 2048, 4096, 0.125));
+		const double mid = 20.0 * std::log10(bin(picked<true>(s, 0.3f, in), 2048, 4096, 0.125));
+		to_be_at_most(expect(std::fabs(low - mid)), 3.0);
+	});
+
+	it("keeps the fundamental's level through the pickup's fade-in", _ {
+		const fp::FirString<true>::Settings s{.frequency = 0.01f, .feedback = 0.999f, .brightness = 0.05f};
+		const std::vector<f32> in = pluck(8192);
+		const double off = 20.0 * std::log10(bin(picked<true>(s, std::nullopt, in), 2048, 4096, 0.01));
+		for (const f32 at : {0.01f, 0.025f, 0.04f}) {
+			const double on = 20.0 * std::log10(bin(picked<true>(s, at, in), 2048, 4096, 0.01));
+			to_be_at_most(expect(std::fabs(on - off)), 2.0);
+		}
+	});
+
+	it("crossfades a position change across the block", _ {
+		const fp::FirString<true>::Settings s{.frequency = 0.001f, .feedback = 0.999f, .brightness = 0.05f};
+		const std::vector<f32> in = pluck(256);
+		const auto two = [&](f32 first, f32 second) {
+			Voice<true> voice{s, first};
+			std::vector<f32> out(256);
+			voice.view().render(in.data(), out.data(), 128);
+			voice.pickup = second;
+			voice.view().render(in.data() + 128, out.data() + 128, 128);
+			return out;
+		};
+		const std::vector<f32> a = two(0.1f, 0.1f);
+		const std::vector<f32> b = two(0.4f, 0.4f);
+		const std::vector<f32> c = two(0.1f, 0.4f);
+		// The block starts at the old position's output, and reaches the new one's by its last sample
+		to_be_at_most(expect(std::fabs(static_cast<double>(c[128]) - a[128])),
+		              (std::fabs(static_cast<double>(a[128]) - b[128]) / 32.0) + 1e-7);
+		to_be_at_most(expect(std::fabs(static_cast<double>(c[255]) - b[255])), 1e-6);
+		const fp::FirString<false>::Settings t{.frequency = s.frequency, .feedback = s.feedback, .brightness = s.brightness};
+		Voice<false> scalar{t, 0.1f};
+		std::vector<f32> d(256);
+		scalar.view().render(in.data(), d.data(), 128);
+		scalar.pickup = 0.4f;
+		scalar.view().render(in.data() + 128, d.data() + 128, 128);
+		double worst = 0.0;
+		for (std::size_t i = 0; i < 256; ++i) {
+			worst = std::max(worst, std::fabs(static_cast<double>(c[i]) - d[i]));
+		}
+		to_be_at_most(expect(worst), 1e-5);
+	});
+
 	it("renders a length that is not a multiple of 4", _ {
 		const fp::FirString<true>::Settings s{.frequency = 220.f / kRate, .feedback = 0.998f, .brightness = 0.2f};
 		const std::vector<f32> in = pluck(127 * 16);

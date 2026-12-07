@@ -29,6 +29,7 @@
 #include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <numbers>
 #include <string>
 #include <string_view>
@@ -311,6 +312,48 @@ describe float_resonator("the float instrument's resonator layers", ${
 		expect(static_cast<int>(rig.inst.state().layers[0].polyphony)).to_equal(5);
 		expect(static_cast<int>(std::get<sfp::ResonatorSound>(rig.inst.state().layers[0].engine).exciter))
 		    .to_equal(static_cast<int>(sfp::ExciterKind::GRAINS));
+	});
+
+	it("applies a setting edit made while inactive to the sound the host loaded", _ {
+		auto inst = std::make_unique<Resonant>(); // a fresh instance's layer plays warp, the first row
+		expect(inst->set_state(resonator_state())).to_equal(true);
+		const std::array<plugin::Event, 1> events{setting(kResonatorExciter, 1.f)};
+		plugin::ProcessOut out{};
+		std::ignore = inst->process({.frames = 0, .events = events}, out);
+		expect(static_cast<int>(std::get<sfp::ResonatorSound>(inst->state().layers[0].engine).exciter))
+		    .to_equal(static_cast<int>(sfp::ExciterKind::MALLET));
+	});
+
+	it("applies a setting edit to a resonator state not yet taken over a warp one", _ {
+		ResRig rig{Resonant::State{}};
+		std::ignore = run(rig, {}, 1);
+		expect(rig.inst.set_state(resonator_state())).to_equal(true);
+		const std::array<plugin::Event, 1> events{setting(kResonatorExciter, 2.f)};
+		plugin::ProcessOut out{};
+		std::ignore = rig.inst.process({.frames = 0, .events = events}, out);
+		rig.inst.on_main_thread();
+		expect(static_cast<int>(std::get<sfp::ResonatorSound>(rig.inst.state().layers[0].engine).exciter))
+		    .to_equal(static_cast<int>(sfp::ExciterKind::GRAINS));
+	});
+
+	it("lets a state the host loads win over a setting edit taken before it", _ {
+		ResRig rig{resonator_state()};
+		Script s;
+		s[0] = {setting(kResonatorExciter, 1.f)};
+		std::ignore = run(rig, s, 1);
+		expect(rig.inst.set_state(resonator_state({.exciter = sfp::ExciterKind::GRAINS}))).to_equal(true);
+		rig.inst.on_main_thread();
+		expect(static_cast<int>(std::get<sfp::ResonatorSound>(rig.inst.state().layers[0].engine).exciter))
+		    .to_equal(static_cast<int>(sfp::ExciterKind::GRAINS));
+	});
+
+	it("refuses a cable onto a setting", _ {
+		ResRig rig{resonator_state()};
+		Resonant::State st = resonator_state();
+		auto& layer = st.layers[0];
+		layer.cables[layer.cable_count++] =
+		    mf::Cable{.source = mf::Source::VELOCITY, .target = static_cast<uint16_t>(kResonatorExciter), .slot = 1};
+		expect(rig.inst.set_state(st)).to_equal(false);
 	});
 
 	it("publishes its kinds as named, unautomated settings", _ {

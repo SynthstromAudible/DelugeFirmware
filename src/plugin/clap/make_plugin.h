@@ -627,6 +627,9 @@ private:
 		        if (param.flags.has(ParamFlag::STEPPED)) {
 			        info->flags |= CLAP_PARAM_IS_STEPPED;
 		        }
+		        if (param.flags.has(ParamFlag::ENUM)) {
+			        info->flags |= CLAP_PARAM_IS_ENUM; // a host can offer its named steps as a list
+		        }
 		        copy_name(param.name, info->name);
 		        info->min_value = static_cast<double>(param.min);
 		        info->max_value = static_cast<double>(param.max);

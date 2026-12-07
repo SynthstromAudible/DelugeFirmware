@@ -252,6 +252,7 @@ describe clap_adapter("an instrument behind CLAP's ABI", ${
 		expect(info.id).to_equal(12U);
 		expect(info.flags & CLAP_PARAM_IS_AUTOMATABLE).to_equal(0U);
 		expect(info.flags & CLAP_PARAM_IS_STEPPED).to_equal(static_cast<uint32_t>(CLAP_PARAM_IS_STEPPED));
+		expect(info.flags & CLAP_PARAM_IS_ENUM).to_equal(static_cast<uint32_t>(CLAP_PARAM_IS_ENUM));
 		std::array<char, 32> text{};
 		expect(params->value_to_text(rig.plugin, 12, 2.0, text.data(), text.size())).to_equal(true);
 		expect(std::string{text.data()}).to_equal(std::string{"Grains"});
