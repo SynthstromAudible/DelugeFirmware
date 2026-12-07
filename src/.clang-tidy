@@ -6,6 +6,9 @@
 # lower_case; private members end in _; every constexpr and static const object kCamelCase; traits, concepts and _v
 # variable templates as the standard library spells them; namespaces lower_case; macros UPPER_CASE, and rare.
 #
+# clang-tidy's CamelCase is `^[A-Z][a-zA-Z0-9]*$`, which a one-word ALL-CAPS enumerator (CONTINUE) matches; the shape
+# gate's house check (scripts/enumerator_case.py) counts those.
+#
 # src/deluge/.clang-tidy turns this back off: the legacy tree is rewritten on the way out, not linted to the shape.
 InheritParentConfig: true
 Checks: >

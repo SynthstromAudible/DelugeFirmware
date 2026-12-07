@@ -2439,7 +2439,7 @@ template = "unittest"
 path = "scripts"
 gates = "the shape gate holds each file to its baseline per check, and the move gate refuses a copy out of src/deluge"
 areas = ["tooling"]
-run = ["python3", "-m", "unittest", "test_tidy_scope", "test_check_shape", "test_check_moves"]
+run = ["python3", "-m", "unittest", "test_tidy_scope", "test_check_shape", "test_check_moves", "test_enumerator_case"]
 
 [[harness]]
 name = "shape"
