@@ -15,12 +15,14 @@ guidebook:
   mergeStatus: "unreviewed"
 ---
 
+import StepFocus from "../../../../components/guidebook/StepFocus.astro"
 import Figure from "../../../../components/guidebook/Figure.astro"
 import fig_fig_16_5_1 from "../../../../assets/guidebook/figs/16-audio__05-audio-inputs--1.svg?raw"
-import { Badge } from "@astrojs/starlight/components"
-import Unwritten from "../../../../components/guidebook/Unwritten.astro"
+import { Badge, Steps } from "@astrojs/starlight/components"
 
 <div data-pagefind-filter="source:guidebook" hidden />
+
+<StepFocus />
 
 Audio clips are recorded into Deluge from within session view or arranger View. Deluge records audio through the mic or stereo line-in.
 
@@ -57,18 +59,37 @@ Several audio input options are available for recording.
 
 ## Track input and track FX <Badge text="C1.2" variant="tip" />
 
-{/* TODO(kate): community_features: 3.17; CHANGELOG.mdx: L485 */}
+An audio clip can record from another track in the song rather than from the inputs or the whole mix. Use it to bounce one synth or kit to audio while everything else keeps playing, or to run an instrument through an audio clip's effects.
 
-<Unwritten>
-  See [Select Audio Clip Source and
-  Monitoring](/features/community_features#317---select-audio-clip-source-and-monitoring).
-</Unwritten>
+You can choose the source from inside the audio clip, as well as with :key[LearnInput + Pad] in song view:
+
+<Steps>
+
+1. Open the audio clip and press :key[Select] to open its menu.
+2. Go to `AUDIO SOURCE` and press :key[Select].
+3. :key[Turn Select] to choose a source. Along with the inputs in the table above, the list has `DELUGE MIX (NO FX)` (MIX), `DELUGE OUTPUT (FX)` (OUTPUT) and `SPECIFIC TRACK`.
+4. For `SPECIFIC TRACK`, choose the track to record from in the `SPECIFIC TRACK` menu, just below `AUDIO SOURCE`. When you open the source list from song view, you can also press any :key[Pad] of the track you want instead.
+
+</Steps>
+
+An audio clip can't record from itself, or from a MIDI or CV track.
+
+When the audio clip's output mode is `SAMPLER` or `LOOPER/FX` (see below), the source track is heard only through the audio clip. It picks up the clip's effects and level, so you can play a synth through the audio track's effects. In `PLAYER` mode the source track plays as normal and the audio clip only records it.
 
 ## Output modes and monitoring <Badge text="C1.3" variant="tip" />
 
-{/* TODO(kate): community_features: 3.17; CHANGELOG.mdx: L39 */}
+Each audio track has an output mode, which sets both whether you hear its input and how overdubs are recorded. It takes the place of the monitored (dot) inputs in the table above.
 
-<Unwritten>
-  See [Select Audio Clip Source and
-  Monitoring](/features/community_features#317---select-audio-clip-source-and-monitoring).
-</Unwritten>
+- `PLAYER`: no monitoring. Overdubs are recorded into new clips. Use it to play back audio files, or to record when you monitor through an external mixer. New audio tracks start in this mode.
+- `SAMPLER`: you hear the input while the clip is empty and while it records; once the clip holds audio, monitoring turns off so you hear only the recording. Overdubs are recorded into new clips. Use it to sample from a running audio stream.
+- `LOOPER/FX`: monitoring is always on. Overdubs are recorded into the same clip, on top of what is already there. Use it for live looping, or to use the audio track as an effects processor for its input.
+
+To change the mode:
+
+- In audio clip view, :key[Turn Select].
+- In song row view, hold the clip's :key[Pad] and :key[Turn Select].
+- In arranger view, hold the track's :key[Audition Pad] and :key[Turn Select].
+
+On 7SEG the modes show as `PLAY`, `SAMP` and `LOOP`.
+
+See [Select Audio Clip Source and Monitoring](/features/community_features#317---select-audio-clip-source-and-monitoring) for the details, and [Recording and Looping in Session Row View](/features/recording_looping_in_row_view) for how the modes work with the different ways of recording.
