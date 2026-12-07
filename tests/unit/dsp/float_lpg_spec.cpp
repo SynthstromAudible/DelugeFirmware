@@ -318,6 +318,83 @@ describe float_lpg_spec_body("fp::Vactrol and fp::LowPassGate", ${
 		}
 	});
 
+	it("Mono's block loop equals a loop of step, bit for bit, in place too", _ {
+		fp::FlushToZero ftz;
+		const std::vector<f32> x = noise(4000, 11);
+		std::vector<f32> s(x.size());
+		for (std::size_t i = 0; i < s.size(); ++i) {
+			s[i] = 0.5f + (0.7f * std::sin(0.001f * static_cast<f32>(i))); // sweeps past both clamps
+		}
+		Mono<Lpg> mono{};
+		Mono<Lpg> in_place{};
+		Lpg::State st{};
+		std::vector<f32> a(x.size());
+		std::vector<f32> b(x.size());
+		std::vector<f32> c = x; // rendered over its own audio
+		const std::array<std::size_t, 6> sizes{37, 128, 1, 64, 3, 100};
+		std::size_t at = 0;
+		for (std::size_t k = 0; at < x.size(); ++k) {
+			const std::size_t n = std::min(sizes[k % sizes.size()], x.size() - at);
+			const Lpg::Settings settings{.colour = (k % 2 == 0) ? 0.9f : 0.1f}; // a ramp every block
+			mono.configure(settings);
+			in_place.configure(settings);
+			mono.render_block(fp::Signal{x.data() + at, n}, fp::Signal{s.data() + at, n}, fp::Buffer{a.data() + at, n});
+			in_place.render_block(fp::Signal{c.data() + at, n}, fp::Signal{s.data() + at, n},
+			                      fp::Buffer{c.data() + at, n});
+			const Lpg::Coefficients co = Lpg::coefficients(settings);
+			const Lpg::Block block = Lpg::prepare(co, st, n);
+			for (std::size_t i = at; i < at + n; ++i) {
+				b[i] = Lpg::step<f32>(co, block, st, x[i], s[i]);
+			}
+			at += n;
+		}
+		bool same = true;
+		for (std::size_t i = 0; i < a.size(); ++i) {
+			same = same && std::bit_cast<uint32_t>(a[i]) == std::bit_cast<uint32_t>(b[i]) &&
+			       std::bit_cast<uint32_t>(c[i]) == std::bit_cast<uint32_t>(b[i]);
+		}
+		expect(same).to_equal(true);
+	});
+
+	it("the vactrol's Mono block loop equals a loop of step, bit for bit, in place too", _ {
+		fp::FlushToZero ftz;
+		std::vector<f32> x = noise(4000, 12);
+		for (std::size_t i = 0; i < x.size(); i += 97) {
+			x[i] = std::numeric_limits<f32>::quiet_NaN(); // the clamp's NaN rule, in the packs and the tail
+		}
+		for (const Vactrol::Mode mode : {Vactrol::Mode::LEVEL, Vactrol::Mode::PING}) {
+			const Vactrol::Settings settings = rates(110.f, 0.4f, 0.5f, 1.f, mode);
+			Mono<Vactrol> mono{settings};
+			Mono<Vactrol> in_place{settings};
+			const Vactrol::Coefficients co = Vactrol::coefficients(settings);
+			Vactrol::State st{};
+			mono.on<&Vactrol::trigger>(5U);
+			in_place.on<&Vactrol::trigger>(5U);
+			Vactrol::trigger(st, 5U);
+			std::vector<f32> a(x.size());
+			std::vector<f32> b(x.size());
+			std::vector<f32> c = x;
+			const std::array<std::size_t, 6> sizes{37, 128, 1, 64, 3, 100};
+			std::size_t at = 0;
+			for (std::size_t k = 0; at < x.size(); ++k) {
+				const std::size_t n = std::min(sizes[k % sizes.size()], x.size() - at);
+				mono.render_block(fp::Signal{x.data() + at, n}, fp::Buffer{a.data() + at, n});
+				in_place.render_block(fp::Signal{c.data() + at, n}, fp::Buffer{c.data() + at, n});
+				for (std::size_t i = at; i < at + n; ++i) {
+					b[i] = (mode == Vactrol::Mode::LEVEL) ? Vactrol::step<Vactrol::Mode::LEVEL, f32>(co, {}, st, x[i])
+					                                      : Vactrol::step<Vactrol::Mode::PING, f32>(co, {}, st, x[i]);
+				}
+				at += n;
+			}
+			bool same = true;
+			for (std::size_t i = 0; i < a.size(); ++i) {
+				same = same && std::bit_cast<uint32_t>(a[i]) == std::bit_cast<uint32_t>(b[i]) &&
+				       std::bit_cast<uint32_t>(c[i]) == std::bit_cast<uint32_t>(b[i]);
+			}
+			expect(same).to_equal(true);
+		}
+	});
+
 	it("NaN settings clamp", _ {
 		fp::FlushToZero ftz;
 		constexpr f32 kNaN = std::numeric_limits<f32>::quiet_NaN();

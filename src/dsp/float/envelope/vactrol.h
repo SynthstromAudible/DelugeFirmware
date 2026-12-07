@@ -25,7 +25,9 @@
 #include "dsp/float/math/events.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <tuple>
 #include <type_traits>
@@ -145,19 +147,72 @@ struct Vactrol {
 			target = select(s.rising > V{0.5F}, s.level, zero);
 		}
 		else {
-			target = min(select(x > zero, x, zero), one);
+			target = level_target(x);
 		}
-		const V error = target - s.level;
-		const V level_2 = s.level * s.level;
+		return follow(c, s.level, target);
+	}
+
+	/// @brief One lane's block (see @ref has_mono_block), bit for bit the loop of step. In LEVEL, each chunk's targets
+	/// are clamped four samples a pack, all read before any output is written (so @p x may be @p out), then the
+	/// one-pole follows them; PING, which ignores its input, is the loop of step.
+	template <Mode M>
+	static void mono_block(const Coefficients& c, const EmptyBlock& b, State& s, f32* out, std::ptrdiff_t n,
+	                       const f32* x) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		if constexpr (M == Mode::PING) {
+			for (std::ptrdiff_t i = 0; i < n; ++i) {
+				out[i] = step<M, f32>(c, b, s, x[i]);
+			}
+		}
+		else {
+			using P = Pack<f32, 4>;
+			constexpr std::ptrdiff_t kChunk = 32;
+			// Scratch, left uninitialised: each chunk writes every entry it reads.
+			// NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)
+			alignas(16) std::array<f32, kChunk> target;
+			f32 level = s.level;
+			for (std::ptrdiff_t base = 0; base < n; base += kChunk) {
+				const std::ptrdiff_t m = std::min(kChunk, n - base);
+				std::ptrdiff_t i = 0;
+				for (; i + 4 <= m; i += 4) {
+					level_target(P::load(x + base + i)).store(&target[i]);
+				}
+				for (; i < m; ++i) {
+					target[i] = level_target(x[base + i]);
+				}
+				for (std::ptrdiff_t k = 0; k < m; ++k) {
+					out[base + k] = follow(c, level, target[k]);
+				}
+			}
+			s.level = level;
+		}
+	}
+
+private:
+	/// @brief LEVEL's target from its input @p x, over V: @p x within [0, 1], NaN taking 0.
+	template <class V>
+	[[nodiscard]] [[gnu::always_inline]] static V level_target(V x) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		const V zero{0.F};
+		return min(select(x > zero, x, zero), V{1.F});
+	}
+
+	/// @brief The one-pole: @p level moved towards @p target, quickly up and by the s-dependent fall down; returns it.
+	template <class V>
+	[[nodiscard]] [[gnu::always_inline]] static V follow(const CoefficientsT<V>& c, V& level, V target) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		const V zero{0.F};
+		const V one{1.F};
+		const V error = target - level;
+		const V level_2 = level * level;
 		const V level_4 = level_2 * level_2;
 		// In [0, 1] by coefficients(), so no setting can make the one-pole overshoot or run away.
 		const V falling = c.short_decay + ((one - level_4) * c.decay_tail);
 		const V coefficient = select(error > zero, V{kRise}, falling);
-		s.level = s.level + (coefficient * error);
-		return s.level;
+		level = level + (coefficient * error);
+		return level;
 	}
 
-private:
 	/// @brief @p x within [0, 1], NaN taking 0.
 	[[nodiscard]] static f32 unit(f32 x) { return x >= 0.F ? std::min(x, 1.F) : 0.F; }
 };
