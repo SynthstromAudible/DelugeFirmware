@@ -270,7 +270,7 @@ that the unit can move as it is:
 | `gui/fonts` | 1 | `ui/gfx/` only | **done**: a facade, deleted |
 | `sync/` (`sd_access`) | 2 | `libdeluge` only | **done**: one forwarding call, inlined; its callers ask `deluge_storage_fs_busy()` |
 | `processing/metronome` | 2 | `dsp/` only | a small rewrite into `host/`, deferred until a host library exists for a bigger reason: a namespace, one naming style, a typed `Q<27>` volume, no bare default |
-| `version/` | 4 | nothing | not a move. Its readers sit below `app/` (storage, MIDI, the C fault dump) and the emulator rewrites its globals; the release version becomes one constexpr value in `serialization/`, the build identity a `libdeluge` call the image's linker supplies. Its own spec |
+| `version/` | 4 | nothing | **done** (`feat/versioning`): the release version is constexpr in `serialization/release_version.h`, the build identity is `libdeluge`'s `deluge_build_identity()`, supplied by the device crate, and the C++ build runs no git |
 | `runtime/` (`app_loop`) | 2 | `libdeluge` only | a rewrite: no global loop or global clock, no `kNoJob`/`kNever` sentinels, house naming. The scheduler type sits below `app/`, which owns the instance |
 | `io/` root (`file`, `stream`, `c_path`, `stall_bound`) | 6 | `runtime/` only | a rewrite into `storage/files/`, after `runtime/`: the request/collect calls return values instead of filling out-params, and no C-ABI status crosses the C++ API |
 | `model/snapshot` | 2 | `project/` only | probably not leaving at all. It is the legacy engine's write path into the model, its context is a ModelStack's reads, and it goes with ModelStack stage 2 |

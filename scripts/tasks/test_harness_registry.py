@@ -1133,28 +1133,21 @@ class BuildsTest(unittest.TestCase):
             "CMAKE_CXX_COMPILER:FILEPATH=/usr/bin/clang++\n" + extra
         )
 
-    def test_test_trees_configure_version_off(self):
+    def test_test_trees_pass_no_version_define(self):
+        # The trees once embedded a constant version through -DDELUGE_VERSION_FROM_GIT=OFF; no option is left to set.
         root = Path(tempfile.mkdtemp())
         known = tb.products(root)
         for name in self.TEST_TREES:
             configure = known[name].steps(root)[0]
             self.assertEqual(configure.what, "configure", name)
-            self.assertIn("-DDELUGE_VERSION_FROM_GIT=OFF", configure.argv, name)
+            self.assertFalse(
+                any("DELUGE_VERSION_FROM_GIT" in arg for arg in configure.argv), name
+            )
 
-    def test_existing_tree_without_the_define_reconfigures(self):
+    def test_a_configured_tree_does_not_reconfigure(self):
         root = Path(tempfile.mkdtemp())
         (root / "src/platform/host").mkdir(parents=True)
         self._configured_tree(root, tb.HOST_APP_TREE)
-        steps = tb.products(root)["host-app"].steps(root)
-        self.assertEqual([s.what for s in steps], ["configure", "build"])
-        self.assertTrue((root / tb.HOST_APP_TREE).is_dir())
-
-    def test_tree_with_the_define_does_not_reconfigure(self):
-        root = Path(tempfile.mkdtemp())
-        (root / "src/platform/host").mkdir(parents=True)
-        self._configured_tree(
-            root, tb.HOST_APP_TREE, "DELUGE_VERSION_FROM_GIT:BOOL=OFF\n"
-        )
         steps = tb.products(root)["host-app"].steps(root)
         self.assertEqual([s.what for s in steps], ["build"])
 

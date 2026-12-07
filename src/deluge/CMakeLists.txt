@@ -1,6 +1,4 @@
-configure_file(util/firmware_version.h.in util/firmware_version.h @ONLY)
 add_subdirectory(gui/l10n)
-add_subdirectory(version)
 
 # Add the sources to the target
 file(GLOB_RECURSE deluge_SOURCES CONFIGURE_DEPENDS
@@ -91,7 +89,6 @@ endif()
 add_library(deluge_app OBJECT
   ${deluge_SOURCES}
 )
-add_dependencies(deluge_app deluge_version)
 
 # The UI, input, file and project-edit code, and stem export, are built for size: none runs per sample.
 # Excluded: storage's sample streaming, cluster cache and multisample ranges, which voices read while they
@@ -114,7 +111,6 @@ if(NOT DELUGE_HOST)
 endif()
 
 target_include_directories(deluge_app PUBLIC
-    ${deluge_version_INCLUDES}
     ${CMAKE_CURRENT_BINARY_DIR}
     ${CMAKE_CURRENT_LIST_DIR}
     ${SHARED_INCLUDE}

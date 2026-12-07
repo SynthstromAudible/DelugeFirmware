@@ -31,13 +31,12 @@ tree="$out/host-app"
 target="$out/target"
 binary="$target/harness/golden_vt_render"
 
-# The files reported, the test trees' defines and golden_vt_render's cargo command, from stretcher_coverage.py.
+# The files reported and golden_vt_render's cargo command, from stretcher_coverage.py.
 mapfile -t files < <(python3 scripts/tasks/stretcher_coverage.py files)
-mapfile -t tree_defines < <(python3 scripts/tasks/stretcher_coverage.py tree-defines)
 mapfile -t cargo_build < <(python3 scripts/tasks/stretcher_coverage.py cargo-build)
 
 # A failure inside the substitutions above does not trip set -e, and an empty files list makes llvm-cov report the whole binary.
-for list in files tree_defines cargo_build; do
+for list in files cargo_build; do
 	declare -n ref="$list"
 	(( ${#ref[@]} )) || { echo "stretcher_coverage.sh: stretcher_coverage.py gave an empty $list list" >&2; exit 1; }
 	unset -n ref
@@ -48,8 +47,7 @@ mkdir -p "$out"
 if [[ " $steps " == *" build "* ]]; then
 	cmake -S src/platform/host -B "$tree" -G Ninja \
 		-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
-		-DCMAKE_C_FLAGS="$cov_flags" -DCMAKE_CXX_FLAGS="$cov_flags" \
-		"${tree_defines[@]}"
+		-DCMAKE_C_FLAGS="$cov_flags" -DCMAKE_CXX_FLAGS="$cov_flags"
 	targets=$(python3 -c 'import sys; sys.path.insert(0, "scripts/tasks"); import test_builds; print(" ".join(test_builds.HOST_APP_TARGETS))')
 	# shellcheck disable=SC2086
 	ninja -C "$tree" -j "${STRETCHER_COVERAGE_JOBS:-8}" $targets
