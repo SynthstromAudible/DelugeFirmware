@@ -59,7 +59,8 @@ namespace detail {
 /// 0.6 per block taken to one sample, 1 − 0.4^(1/12); the falling one is short_decay + (1 − s⁴)·decay_tail, MI's
 /// formula held to [0, 1], whose rates (and attack) the model layer computes from MI's voice formulas with a block
 /// size of 1.
-/// A trigger fires at its sample offset through a @ref Countdown; a retrigger mid-decay rises from where s is.
+/// A trigger fires at its sample offset through a @ref Countdown; a retrigger mid-decay rises from where s is. LEVEL
+/// ignores triggers and leaves the countdown where it is, so one sent in LEVEL counts down once the mode is PING.
 struct Vactrol {
 	using value_type = f32; ///< A sample.
 	using step_type = f32;  ///< One step per sample.
@@ -79,8 +80,9 @@ struct Vactrol {
 		f32 attack = 0.01F;      ///< PING's rise per sample, clamped to (0, 1]; NaN, 0 and below take 1 (an instant
 		                         ///< rise): a rate of 0 would hold a triggered gate open forever.
 		f32 short_decay = 0.01F; ///< The falling coefficient's base, clamped to [0, 1]; NaN takes 0.
-		f32 decay_tail = 0.F;    ///< Its tail at s = 0, clamped to [−1, 1]; NaN takes 0. MI's is negative: the
-		                         ///< tail minus short_decay, so the coefficient shrinks as s falls.
+		f32 decay_tail = 0.F;    ///< Its tail at s = 0, clamped so short_decay + decay_tail is in [0, 1]; NaN takes
+		                         ///< 0. MI's is negative: the tail minus short_decay, so the coefficient shrinks as
+		                         ///< s falls.
 		Mode mode = Mode::PING;  ///< What drives the target.
 	};
 
@@ -110,9 +112,14 @@ struct Vactrol {
 
 	/// @brief The clamped rates.
 	[[nodiscard]] static Coefficients coefficients(const Settings& settings) {
+		const f32 short_decay = unit(settings.short_decay);
+		// The falling coefficient short_decay + (1 − s⁴)·decay_tail is linear in (1 − s⁴) ∈ [0, 1], so holding both its
+		// ends, short_decay and short_decay + decay_tail, to [0, 1] holds it there for every s: step needs no clamp.
 		return {.attack = settings.attack > 0.F ? std::min(settings.attack, 1.F) : 1.F,
-		        .short_decay = unit(settings.short_decay),
-		        .decay_tail = std::isnan(settings.decay_tail) ? 0.F : std::clamp(settings.decay_tail, -1.F, 1.F),
+		        .short_decay = short_decay,
+		        .decay_tail = std::isnan(settings.decay_tail)
+		                          ? 0.F
+		                          : std::clamp(settings.decay_tail, -short_decay, 1.F - short_decay),
 		        .mode = settings.mode};
 	}
 
@@ -127,9 +134,9 @@ struct Vactrol {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		const V zero{0.F};
 		const V one{1.F};
-		const auto fire = Countdown<V>::fires(s.countdown);
 		V target{};
 		if constexpr (M == Mode::PING) {
+			const auto fire = Countdown<V>::fires(s.countdown);
 			const auto rising = select(fire, one, s.rising) > V{0.5F};
 			const V raised = s.level + c.attack;
 			const auto topped = detail::both(rising, raised >= one);
@@ -143,8 +150,8 @@ struct Vactrol {
 		const V error = target - s.level;
 		const V level_2 = s.level * s.level;
 		const V level_4 = level_2 * level_2;
-		// The falling coefficient is held to [0, 1], so no setting can make the one-pole overshoot or run away.
-		const V falling = min(max(c.short_decay + ((one - level_4) * c.decay_tail), zero), one);
+		// In [0, 1] by coefficients(), so no setting can make the one-pole overshoot or run away.
+		const V falling = c.short_decay + ((one - level_4) * c.decay_tail);
 		const V coefficient = select(error > zero, V{kRise}, falling);
 		s.level = s.level + (coefficient * error);
 		return s.level;
