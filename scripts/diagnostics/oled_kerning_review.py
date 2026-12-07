@@ -73,7 +73,7 @@ def build(directory, source_path=None):
 #include <iostream>
 #include <string_view>
 #include <vector>
-#include "gui/fonts/fonts.h"
+#include "ui/gfx/oled/fonts/fonts.h"
 constexpr int OLED_MAIN_WIDTH_PIXELS = 128;
 constexpr int OLED_MAIN_HEIGHT_PIXELS = 48;
 constexpr int kTextSpacingX = 6;
@@ -119,10 +119,11 @@ int main(int argc, char** argv) {
             "-std=c++20",
             "-O1",
             "-I" + str(ROOT / "src/deluge"),
+            "-I" + str(ROOT / "src"),
             str(cpp),
             "-x",
             "c++",
-            str(ROOT / "src/deluge/gui/fonts/fonts.c"),
+            str(ROOT / "src/ui/gfx/oled/fonts/fonts.c"),
             "-o",
             str(binary),
         ],
