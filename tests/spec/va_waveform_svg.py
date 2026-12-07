@@ -6,7 +6,8 @@ engine's own render_part(). This script says which settings to render, in the me
 engine's (as voice_virtual_analog.cpp does), and writes each figure as an SVG of panels, each three periods of the
 pitch heard, all on the same axes and labelled with the swept controls' values only (each image's alt text on the
 page says what they show). An oscillator's figure is a three by three grid of its two controls, each at its menu's
-minimum, middle and maximum; a modulator's is a row of three, one control swept. Standard library only.
+minimum, middle and maximum, and FM's and ring's a grid of the level against the ratio; the rest are a row of
+three, one control swept. Standard library only.
 
 Re-run it whenever the engine changes. From the repository root:
 
@@ -123,24 +124,31 @@ ONE_WAY = ((0, 25, 50), str)
 # The ratio's menu goes 0.01 to 32.00, but its ends show little (at 0.01 the modulator hardly moves in three cycles,
 # at 32.00 it's too dense to read): an octave down, unison and an octave up instead
 RATIO = ((0.5, 1.0, 2.0), lambda r: f"{r:.2f}")
+# FM's level, likewise: at 0 it's the plain oscillator whatever the ratio, and above about 30 the wave folds too many
+# times a cycle to read, so the grid sweeps the part of the menu where it's still clear what's going on
+FM_LEVEL = ((10, 20, 30), str)
 
 
-def grid(model, across, down):
-    """A figure's panels: oscillator `model` with two of its controls swept against each other, in rows of COLUMNS.
-    `across` and `down` are each (Panel's name for the control, its label, its values): `across` changes along each
-    row, `down` from row to row, and everything else stays at its default."""
+def grid(model, across, down, **held):
+    """A figure's panels: oscillator `model` with two controls (its own or its modulator's) swept against each other,
+    in rows of COLUMNS. `across` and `down` are each (Panel's name for the control, its label, its values): `across`
+    changes along each row, `down` from row to row, and everything else stays at `held` or its default."""
     (x, x_name, (x_settings, x_show)), (y, y_name, (y_settings, y_show)) = across, down
     assert len(x_settings) == COLUMNS
     return [
-        Panel(f"{x_name} {x_show(xv)}, {y_name} {y_show(yv)}", model, **{x: xv, y: yv})
+        Panel(
+            f"{x_name} {x_show(xv)}, {y_name} {y_show(yv)}",
+            model,
+            **{**held, x: xv, y: yv},
+        )
         for yv in y_settings
         for xv in x_settings
     ]
 
 
 def warped(warp, control, name, values, **held):
-    """A figure's panels: a plain saw under a `warp` warper whose `control` is at each of `values`' settings, as
-    osc()."""
+    """A figure's panels: a plain saw under a `warp` warper whose `control` is at each of `values`' settings, everything
+    else at `held` or its default."""
     settings, show = values
     return [
         Panel(f"{name} {show(v)}", "saw", warp=warp, **{**held, control: v})
@@ -157,9 +165,10 @@ MARGIN = 12
 GAP = 8
 
 # Each figure: its file name, a description (the SVG's accessible name) and its panels. An oscillator's is a grid of
-# its two controls, each at its minimum, middle and maximum. A modulator's is one control at its minimum, middle and
-# maximum (a ratio at 0.50, 1.00 and 2.00), the rest held at their defaults (ratio 1.00, level 0 and shape 0), but for
-# the level where it would leave the swept control nothing to do. Each image's alt text on the page says what's held
+# its two controls, each at its minimum, middle and maximum; FM's and ring's is a grid of the level (FM's at 10, 20
+# and 30) against the ratio (0.50, 1.00 and 2.00), on a plain saw. The rest are one control at its minimum, middle and maximum (a ratio at 0.50,
+# 1.00 and 2.00), the others held at their defaults (ratio 1.00, level 0 and shape 0), but for the level where it would
+# leave the swept control nothing to do. Each image's alt text on the page says what's held
 FIGURES = [
     (
         "saw",
@@ -177,14 +186,11 @@ FIGURES = [
         grid("sine", ("colour", "Colour", ONE_WAY), ("shape", "Shape", ONE_WAY)),
     ),
     (
-        "fm-ratio",
-        "A saw under an FM modulator at level 20, at Ratio 0.50, 1.00 and 2.00",
-        warped("fm", "ratio", "Ratio", RATIO, level=20),
-    ),
-    (
-        "fm-level",
-        "A saw under an FM modulator at Ratio 1.00, at level (Colour) 0, 25 and 50",
-        warped("fm", "level", "Colour", ONE_WAY),
+        "fm",
+        "A saw under an FM modulator at level (Colour) 10, 20 and 30 (across) and Ratio 0.50, 1.00 and 2.00 (down)",
+        grid(
+            "saw", ("level", "Colour", FM_LEVEL), ("ratio", "Ratio", RATIO), warp="fm"
+        ),
     ),
     (
         "fm-shape",
@@ -197,14 +203,11 @@ FIGURES = [
         warped("sync", "ratio", "Ratio", RATIO),
     ),
     (
-        "ring-ratio",
-        "A saw under a ring modulator at level 25, at Ratio 0.50, 1.00 and 2.00",
-        warped("ring", "ratio", "Ratio", RATIO, level=25),
-    ),
-    (
-        "ring-level",
-        "A saw under a ring modulator at Ratio 1.00, at level (Colour) 0, 25 and 50",
-        warped("ring", "level", "Colour", ONE_WAY),
+        "ring",
+        "A saw under a ring modulator at level (Colour) 0, 25 and 50 (across) and Ratio 0.50, 1.00 and 2.00 (down)",
+        grid(
+            "saw", ("level", "Colour", ONE_WAY), ("ratio", "Ratio", RATIO), warp="ring"
+        ),
     ),
     (
         "ring-shape",
