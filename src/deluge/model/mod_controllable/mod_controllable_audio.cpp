@@ -788,6 +788,12 @@ Error ModControllableAudio::readTagFromFile(Deserializer& reader, char const* ta
 
 	if (!strcmp(tagName, "lpfMode")) {
 		lpfMode = stringToLPFType(reader.readTagOrAttributeValue());
+		// The lowpass gate needs a voice (offersLowpassGate). A kit's, audio clip's or song's filter saved with it (it
+		// isn't offered there, so only a hand-edited file would have it) gets the nearest lowpass: the 12 dB ladder,
+		// the same slope
+		if (lpfMode == FilterMode::LPG && !offersLowpassGate()) {
+			lpfMode = FilterMode::TRANSISTOR_12DB;
+		}
 		reader.exitTag("lpfMode");
 	}
 	else if (!strcmp(tagName, "hpfMode")) {
@@ -1507,6 +1513,9 @@ char const* ModControllableAudio::getFilterTypeDisplayName(FilterType currentFil
 
 void ModControllableAudio::switchLPFMode() {
 	lpfMode = static_cast<FilterMode>((util::to_underlying(lpfMode) + 1) % kNumLPFModes);
+	if (lpfMode == FilterMode::LPG && !offersLowpassGate()) { // only where there are voices to run it
+		lpfMode = static_cast<FilterMode>(util::to_underlying(lpfMode) + 1);
+	}
 }
 
 // for future use with FM
@@ -1545,6 +1554,8 @@ char const* ModControllableAudio::getLPFModeDisplayName() {
 		return l10n::get(STRING_FOR_24DB_LADDER);
 	case FilterMode::TRANSISTOR_24DB_DRIVE:
 		return l10n::get(STRING_FOR_DRIVE);
+	case FilterMode::LPG:
+		return l10n::get(STRING_FOR_LPG);
 	case FilterMode::SVF_BAND:
 		return l10n::get(STRING_FOR_SVF_BAND);
 	case FilterMode::SVF_NOTCH:

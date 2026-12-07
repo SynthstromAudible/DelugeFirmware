@@ -49,6 +49,23 @@ Each modulator also has a `TYPE`, currently `OFF`, `FM`, `SYNC` or `RINGMOD`, an
   decides where the modulator's cycle lines up with the oscillators which changes the sound of `FM` and `RINGMOD`.
 - `OSCILLATOR SYNC` isn't used in this mode. Use a modulator set to `SYNC` instead.
 
+### Filter
+
+Choosing the mode sets the low-pass filter to `LOWPASS GATE` (`LPG` on 7SEG), a complex oscillator's classic partner,
+and the high-pass filter to `SVF BANDPASS` (which costs nothing until its frequency comes up from 0). The gate is a
+vactrol low-pass gate: the sound's VCA and a 12dB low-pass on one control, a cell lit by the level the note would play
+at (the volume, with velocity, aftertouch and anything else patched to it, times envelope 1). The note gets darker as it
+gets quieter, and the cell is quick to light and slow to go dark.
+
+- `LPF > FREQUENCY` is the brightness with the cell fully lit (volume at its default, a velocity of 64): harder notes
+  are brighter. In this mode it runs from about 23 Hz to 16 kHz.
+- `LPF > SPEED` (the resonance) is how quickly the cell goes dark: from almost at once at 0 to a couple of seconds at 50.
+- `LPF > COMBO` (the morph) is how much the cell sets the level as well as the cutoff: the cutoff only at 0, nearly all
+  of the level at 50, with some filtering always left.
+
+Try envelope 1 with attack, decay and sustain at 0 and some release (a strike), `SPEED` at 40 and `COMBO` at 25. Any
+other low-pass mode can be chosen as usual.
+
 ## Oscillators
 
 ### Saw

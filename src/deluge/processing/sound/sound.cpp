@@ -2650,6 +2650,7 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 		q31_t hpfFreq = getSmoothedPatchedParamValue(params::LOCAL_HPF_FREQ, *paramManager);
 		bool doLPF = thisHasFilters
 		             && (lpfMode == FilterMode::TRANSISTOR_24DB_DRIVE
+		                 || lpfMode == FilterMode::LPG // the voice's VCA, and its cell is lit by the envelope
 		                 || paramManager->getPatchCableSet()->doesParamHaveSomethingPatchedToIt(params::LOCAL_LPF_FREQ)
 		                 || (lpfFreq < 0x7FFFFFD2) || (lpfMorph > std::numeric_limits<q31_t>::min()));
 		bool doHPF =
@@ -3398,13 +3399,15 @@ void Sound::setSynthMode(SynthMode value, Song* song) {
 			hpfMode = FilterMode::OFF;
 			break;
 		case SynthMode::VIRTUAL_ANALOG:
-			// saw oscillators, each FM'd by its warper at ratio 1.00, through SVF band filters
+			// saw oscillators, each FM'd by its warper at ratio 1.00, through a lowpass gate: a complex oscillator's
+			// classic partner. The HPF slot stays an SVF band, which costs nothing until its knob comes up from the
+			// bottom (Sound::render skips it there)
 			for (Source& source : sources) {
 				source.setOscType(OscType::SAW);
 			}
 			analogWarpTypes.fill(AnalogWarpType::FM);
 			analogWarpRatios.fill(100); // 1.00
-			lpfMode = FilterMode::SVF_BAND;
+			lpfMode = FilterMode::LPG;
 			hpfMode = FilterMode::SVF_BAND;
 			break;
 		case SynthMode::SUBTRACTIVE:

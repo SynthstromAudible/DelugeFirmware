@@ -84,6 +84,9 @@ public:
 	                       uint8_t midiChannel, Song* song);
 	bool unlearnKnobs(ParamDescriptor paramDescriptor, Song* song);
 	virtual void ensureInaccessibleParamPresetValuesWithoutKnobsAreZero(Song* song) {} // Song may be NULL
+	/// Whether the LPF slot offers the lowpass gate (FilterMode::LPG), which only a voice can run: its level is the
+	/// voice's VCA. So a Sound (a synth or a kit row) does, and the filters of kits, audio clips and the song don't
+	[[nodiscard]] virtual bool offersLowpassGate() const { return false; }
 	bool isBitcrushingEnabled(ParamManager* paramManager);
 	bool isSRREnabled(ParamManager* paramManager);
 	bool hasBassAdjusted(ParamManager* paramManager);
