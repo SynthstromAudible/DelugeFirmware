@@ -227,6 +227,32 @@ describe fir_string_spec_body("FirString", ${
 		}
 	});
 
+	it("glides down to the shortest period without its newest tap reaching the group it writes", _ {
+		// From 6.9 samples to the clamp at 6 in uneven steps: the accumulated period can round under 6, which without
+		// a clamp in set_pitch gives a tap only 3 samples old, read by lane 3 before its group writes it.
+		for (const f32 from : {6.9f, 7.3f, 6.37f}) {
+			const fp::FirString<true>::Settings s{.frequency = 1.f / from, .feedback = 0.999f, .brightness = 0.1f};
+			const std::vector<f32> in = pluck(127 * 24);
+			const auto glided = [&]<bool Neon>() {
+				Voice<Neon> voice{{.frequency = s.frequency, .feedback = s.feedback, .brightness = s.brightness}};
+				std::vector<f32> out(in.size());
+				for (std::size_t at = 0; at < in.size(); at += 127) {
+					auto string = voice.view();
+					string.glide_to(0.4f); // past the top of the range: the period clamps at 6
+					string.render(in.data() + at, out.data() + at, 127);
+				}
+				return out;
+			};
+			const std::vector<f32> neon = glided.template operator()<true>();
+			const std::vector<f32> scalar = glided.template operator()<false>();
+			double worst = 0.0;
+			for (std::size_t i = 0; i < in.size(); ++i) {
+				worst = std::max(worst, std::fabs(static_cast<double>(neon[i]) - scalar[i]));
+			}
+			to_be_at_most(expect(worst), 1e-5);
+		}
+	});
+
 	it("renders a length that is not a multiple of 4", _ {
 		const fp::FirString<true>::Settings s{.frequency = 220.f / kRate, .feedback = 0.998f, .brightness = 0.2f};
 		const std::vector<f32> in = pluck(127 * 16);

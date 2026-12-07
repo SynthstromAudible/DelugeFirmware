@@ -227,6 +227,9 @@ struct LayerRun {
 	std::array<float, 5> amp_base_params{};
 	std::array<uint32_t, 4> amp_base_stamp{};
 	AmpMode amp_base_mode = AmpMode::NONE;
+	/// The sound changed (rebuild_shared): the pool's settings are rebuilt at the next block whatever ENV 1 does, as
+	/// settings_for reads the sound's per-part choices (a resonator's kinds).
+	bool settings_stale = true;
 	/// A block's voices with a part whose gain envelopes rested, and with one still sounding (audio tier): a voice
 	/// none of whose parts still sounds fades after the block renders.
 	std::array<uint32_t, 64> resting{};
@@ -417,6 +420,7 @@ struct LayerRun {
 				    const auto& sound = std::get<typename R::Sound>(layer.engine);
 				    p.shared = R::shared_for(sound, values, context);
 				    p.sound = sound;
+				    settings_stale = true;
 				    p.pool->set_shared(p.shared);
 				    p.pool->set_costs(R::costs_for(sound));
 				    p.pool->set_fade_samples(static_cast<float>(context.max_block)); // a fade is the host's block
@@ -447,7 +451,7 @@ struct LayerRun {
 				    std::copy_n(pass.bases.begin() + static_cast<std::ptrdiff_t>(row_count + 7), 5,
 				                base_params.begin());
 				    const std::array<uint32_t, 4> env1 = env_stamp(envelopes[0]);
-				    if (amp_base_mode != base_mode
+				    if (settings_stale || amp_base_mode != base_mode
 				        || std::bit_cast<std::array<uint32_t, 5>>(base_params)
 				               != std::bit_cast<std::array<uint32_t, 5>>(amp_base_params)
 				        || amp_base_stamp != env1) {
@@ -455,6 +459,7 @@ struct LayerRun {
 					        R::settings_for(p.sound, amp_program(base_mode, base_params, context), context));
 					    amp_base_params = base_params;
 					    amp_base_stamp = env1;
+					    settings_stale = false;
 					    amp_base_mode = base_mode;
 				    }
 				    std::size_t num_resting = 0;
@@ -1210,7 +1215,8 @@ private:
 		if (line_bytes != 0) {
 			constexpr std::size_t kLine = 32;
 			const std::size_t stride = (((line_bytes + kLine - 1) / kLine) * kLine) + kLine;
-			const std::size_t total = pool->capacity() * stride;
+			const std::size_t slots = pool->capacity() * stride; // a multiple of kLine: the scratch follows aligned
+			const std::size_t total = slots + (synth::fp::kLineScratchFloats * sizeof(float));
 			lines = host.allocate(total, kLine, plugin::Placement::RENDER);
 			if (lines == nullptr) {
 				lines = host.allocate(total, kLine, plugin::Placement::LARGE);
@@ -1221,7 +1227,15 @@ private:
 				host.free(memory);
 				return false;
 			}
-			pool->set_lines({.base = static_cast<std::byte*>(lines), .stride = stride});
+			if constexpr (requires { host.note_spill(l, total); }) {
+				if (spilled) {
+					host.note_spill(l, total); // the host logs it or puts it in its memory report: never silent
+				}
+			}
+			auto* line_base = static_cast<std::byte*>(lines);
+			pool->set_lines({.base = line_base,
+			                 .stride = stride,
+			                 .scratch = reinterpret_cast<float*>(line_base + slots)}); // NOLINT(*-reinterpret-cast)
 		}
 		reset_run(layers[l]);
 		layers[l].pool = RowPool<R>{.pool = pool, .shared = {}};

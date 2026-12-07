@@ -34,6 +34,7 @@
 #include <array>
 #include <cassert>
 #include <cstring>
+#include <libdeluge/system.h>
 #include <memory>
 #include <optional>
 
@@ -69,6 +70,10 @@ struct BenchHost {
 		return allocate_at(bytes, align, where);
 	}
 	void free(void* p) { memory::dealloc(p); }
+	/// @brief A layer's per-voice lines found no on-chip room and came from SDRAM: said in the capture's log.
+	void note_spill(std::size_t /*layer*/, std::size_t /*bytes*/) {
+		deluge_log("bench: float lines spilled to SDRAM\n");
+	}
 	void request_main() {}
 	[[nodiscard]] plugin::ResourceHandle request(plugin::ResourceKind /*kind*/, std::string_view /*path*/) {
 		return plugin::kNoResource;

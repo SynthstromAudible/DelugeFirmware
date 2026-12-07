@@ -167,6 +167,17 @@ public:
 
 	/// @brief Whether a stage keeps a line per part (has_lines): the pool then needs set_lines before a part renders.
 	static constexpr bool kHasLines = (has_lines<Stages> || ...);
+	/// @brief The stages a crossing render must give the same input and controls in its copy and its bank: every stage
+	/// up to and including the last line stage (0 without one), since both renders step a line stage over the same
+	/// line.
+	static constexpr std::size_t kLineBound = [] {
+		constexpr std::array<bool, sizeof...(Stages)> kLines{has_lines<Stages>...};
+		std::size_t bound = 0;
+		for (std::size_t k = 0; k < kLines.size(); ++k) {
+			bound = kLines[k] ? k + 1 : bound;
+		}
+		return bound;
+	}();
 	static_assert(
 	    [] {
 		    constexpr std::array<bool, sizeof...(Stages)> kLines{has_lines<Stages>...};
@@ -289,6 +300,7 @@ public:
 	/// with those that may still be, would be more than it can name at the next edge (far more notes in one block
 	/// than its polyphony).
 	VoiceId note_on(NoteOn on, uint32_t order) {
+		assert((!kHasLines || lines_.base != nullptr) && "a chain with a line stage needs set_lines before a note");
 		assert(on.unison_count >= 1 && on.unison_count <= polyphony_);
 		// Every voice that has not started may yet be dropped (stolen or faded), and each dropped one is named at the
 		// next edge: they must all fit dropped_ (a voice has a part at least, so parts bound it)
@@ -1192,6 +1204,15 @@ private:
 			old = prepare_old(bank, n);
 		}
 		write_controls(bank, controls);
+		if constexpr (kLineBound > 0) {
+			if (old != nullptr) [[unlikely]] {
+				// The copy writes a line stage's line before the bank reads it: up to the last line stage both render
+				// with this block's controls, so they write the same samples.
+				[&]<std::size_t... I>(std::index_sequence<I...>) {
+					((std::get<I>(old->block) = std::get<I>(bank.block)), ...);
+				}(std::make_index_sequence<kLineBound>{});
+			}
+		}
 		const auto sink = make_sink(bank);
 		using Sink = decltype(sink);
 		if (old != nullptr) [[unlikely]] {
@@ -1237,10 +1258,11 @@ private:
 	/// restart and rise. @return The copy.
 	template <class B>
 	[[gnu::noinline]] B* prepare_old(B& bank, std::size_t n) {
-		// The copy and the bank both render a line stage over its slot's line this block: that is sound only while the
-		// stage carries on (its Shared unchanged), when both step it alike and write the same samples.
+		// The copy and the bank both render a line stage over its slot's line this block: sound only while every stage
+		// up to it carries on (its Shared unchanged), so both give it the same input; render_live_bank gives them the
+		// same controls.
 		[&]<std::size_t... I>(std::index_sequence<I...>) {
-			((has_lines<Stages> ? assert(std::get<I>(old_shared_) == std::get<I>(shared_)) : void()), ...);
+			((I < kLineBound ? assert(std::get<I>(old_shared_) == std::get<I>(shared_)) : void()), ...);
 		}(std::index_sequence_for<Stages...>{});
 		B* old = copy_to_scratch(bank);
 		const auto samples = static_cast<dsp::f32>(n);

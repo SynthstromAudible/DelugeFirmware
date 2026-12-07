@@ -364,7 +364,8 @@ constexpr std::size_t kResonatorStride =
     (((synth::fp::ResonatorStage::line_bytes(synth::fp::ResonatorKind::FIR_STRING) + 31) / 32) * 32) + 32;
 std::byte* resonator_lines() {
 	static std::byte* lines = [] {
-		const std::size_t bytes = (4 + synth::fp::kFadeSlots) * kResonatorStride; // the pool's capacity
+		const std::size_t bytes = ((4 + synth::fp::kFadeSlots) * kResonatorStride) // the pool's capacity
+		                          + (synth::fp::kLineScratchFloats * sizeof(dsp::f32));
 		void* p = memory::alloc_sram(bytes, 32);
 		if (p == nullptr) {
 			p = memory::alloc_sdram(bytes, 32); // a spill: the figures then read SDRAM's
@@ -404,7 +405,10 @@ void FloatResonatorPoolCase<kParts, kGlide>::setup(std::size_t n) {
 	flush_.enable();
 	dsp::fp::build_macro_curves();
 	FloatResonatorPool& pool = float_resonator_pool_storage.emplace();
-	pool.set_lines({.base = resonator_lines(), .stride = kResonatorStride});
+	pool.set_lines({.base = resonator_lines(),
+	                .stride = kResonatorStride,
+	                .scratch = reinterpret_cast<dsp::f32*>( // NOLINT(*-reinterpret-cast)
+	                    resonator_lines() + ((4 + synth::fp::kFadeSlots) * kResonatorStride))});
 	pool.set_shared({synth::fp::ResonatorStage::Shared{},
 	                 synth::fp::ShaperStage::Shared{.kind = synth::fp::ShaperKind::NONE},
 	                 synth::fp::FilterAmpStage::Shared{.path = synth::fp::FilterAmpPath::SVF_AMP}});

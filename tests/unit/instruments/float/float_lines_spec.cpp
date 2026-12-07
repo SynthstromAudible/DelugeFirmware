@@ -62,6 +62,11 @@ struct LineRig {
 	~LineRig() { inst.deactivate(); }
 };
 
+/// A pool's lines allocation for @p slots slots of @p stride: the slots' regions, then the line scratch.
+[[nodiscard]] constexpr std::size_t lines_of(std::size_t slots, std::size_t stride) {
+	return (slots * stride) + (sfp::kLineScratchFloats * sizeof(float));
+}
+
 /// The host's allocations at @p where of @p bytes.
 [[nodiscard]] std::size_t count(const TestHost& host, plugin::Placement where, std::size_t bytes) {
 	std::size_t n = 0;
@@ -79,13 +84,14 @@ describe float_lines("the float instrument's per-voice lines", ${
 		g_line_bytes = 256;
 		auto rig = std::make_unique<LineRig>();
 		expect(rig->activate(line_state(8))).to_be_true();
-		expect(count(rig->host, plugin::Placement::RENDER, 12 * 288)).to_equal(std::size_t{1}); // 8 + 4 fade slots
+		expect(count(rig->host, plugin::Placement::RENDER, lines_of(12, 288))).to_equal(std::size_t{1}); // 8 + 4 fade slots
 		for (const auto& [p, a] : rig->host.allocations) {
 			if (a.placement == plugin::Placement::RENDER) {
 				expect(reinterpret_cast<std::uintptr_t>(p) % 32).to_equal(std::uintptr_t{0}); // NOLINT(*-reinterpret-cast)
 			}
 		}
 		expect(rig->inst.lines_spilled(0)).to_be_false();
+		expect(rig->host.spills.size()).to_equal(std::size_t{0});
 	});
 
 	it("spills the whole pool's lines to LARGE when RENDER fails, and counts it", _ {
@@ -93,9 +99,12 @@ describe float_lines("the float instrument's per-voice lines", ${
 		auto rig = std::make_unique<LineRig>();
 		rig->host.refuse_render = true;
 		expect(rig->activate(line_state(8))).to_be_true();
-		expect(count(rig->host, plugin::Placement::RENDER, 12 * 288)).to_equal(std::size_t{0});
-		expect(count(rig->host, plugin::Placement::LARGE, 12 * 288)).to_equal(std::size_t{1});
+		expect(count(rig->host, plugin::Placement::RENDER, lines_of(12, 288))).to_equal(std::size_t{0});
+		expect(count(rig->host, plugin::Placement::LARGE, lines_of(12, 288))).to_equal(std::size_t{1});
 		expect(rig->inst.lines_spilled(0)).to_be_true();
+		expect(rig->host.spills.size()).to_equal(std::size_t{1}); // and told its host, which can log or report it
+		expect(rig->host.spills[0].first).to_equal(std::size_t{0});
+		expect(rig->host.spills[0].second).to_equal(lines_of(12, 288));
 	});
 
 	it("keeps the pool and its lines when the bytes are unchanged", _ {
@@ -113,7 +122,7 @@ describe float_lines("the float instrument's per-voice lines", ${
 		expect(rig->activate(line_state(8))).to_be_true();
 		g_line_bytes = 512;
 		expect(rig->inst.set_state(line_state(8))).to_be_true();
-		expect(count(rig->host, plugin::Placement::RENDER, 12 * 544)).to_equal(std::size_t{1});
+		expect(count(rig->host, plugin::Placement::RENDER, lines_of(12, 544))).to_equal(std::size_t{1});
 	});
 
 	it("refuses a state whose lines cannot be allocated, keeping nothing of it", _ {

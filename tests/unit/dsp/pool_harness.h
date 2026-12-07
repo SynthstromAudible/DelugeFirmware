@@ -204,11 +204,13 @@ struct Harness {
 
 	std::size_t line_bytes = 0;   ///< Each slot's line, for a chain with a line stage.
 	std::vector<std::byte> lines; ///< The pool's lines, capacity × line_bytes.
-	/// Gives the pool @p bytes of line per slot, and each Solo its own.
+	std::vector<f32> scratch;     ///< The pool's line scratch.
+	/// Gives the pool @p bytes of line per slot and its scratch, and each Solo its own line.
 	void use_lines(std::size_t bytes) {
 		line_bytes = bytes;
 		lines.assign(pool.capacity() * bytes, std::byte{0});
-		pool.set_lines({.base = lines.data(), .stride = bytes});
+		scratch.assign(deluge::synth::fp::kLineScratchFloats, 0.f);
+		pool.set_lines({.base = lines.data(), .stride = bytes, .scratch = scratch.data()});
 	}
 
 	/// The settings the pool's parts and their Solos start with from now.

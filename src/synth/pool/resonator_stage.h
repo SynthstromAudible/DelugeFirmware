@@ -175,17 +175,19 @@ struct ResonatorStage {
 			render_part(c, b, st, 0, io.data(), n, lines);
 		}
 		else {
-			assert(n <= kColumn);
-			alignas(16) static constinit std::array<std::array<f32, kColumn>, kN> columns{};
+			// The pool's own scratch, not a static: pools on other threads (a desktop host's) render at once.
+			assert(n <= kColumn && lines.scratch != nullptr);
+			static_assert(kN * kColumn <= kLineScratchFloats);
+			const auto column = [&](std::size_t l) { return lines.scratch + (l * kColumn); };
 			for (std::size_t l = 0; l < kN; ++l) {
-				render_part(c, b, st, l, columns[l].data(), n, lines);
+				render_part(c, b, st, l, column(l), n, lines);
 			}
 			// Lane l's column holds its samples; the bank's vectors hold a sample's lanes: a transpose of each group.
 			std::size_t i = 0;
 			for (; i + kN <= n; i += kN) {
 				std::array<V, kN> m;
 				for (std::size_t r = 0; r < kN; ++r) {
-					m[r] = V::load(columns[r].data() + i);
+					m[r] = V::load(column(r) + i);
 				}
 				dsp::transpose(m);
 				for (std::size_t t = 0; t < kN; ++t) {
@@ -194,7 +196,7 @@ struct ResonatorStage {
 			}
 			for (; i < n; ++i) {
 				for (std::size_t l = 0; l < kN; ++l) {
-					io[i].set(l, columns[l][i]);
+					io[i].set(l, column(l)[i]);
 				}
 			}
 		}

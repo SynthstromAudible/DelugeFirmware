@@ -76,8 +76,16 @@ public:
 		s_->level = level;
 		s_->step = std::pow(10.f, -3.f / std::max(decay, 1.f));
 	}
+	/// The level under which the burst has ended (−140 dB): it renders silence and draws no more noise.
+	static constexpr f32 kEnded = 1e-7f;
+
 	void render(f32* out, std::size_t n) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		if (s_->level < kEnded) {
+			s_->level = 0.f;
+			std::fill_n(out, n, 0.f);
+			return;
+		}
 		Lcg noise{.x = s_->noise};
 		std::size_t i = 0;
 		if constexpr (Neon) {

@@ -125,6 +125,53 @@ struct EchoStage {
 	}
 };
 
+/// A line stage that makes its own input and recirculates it: each sample writes x · mix + echo / 2 into its line and
+/// outputs it, the echo kDelay = 8 samples back (shorter than a block, so a block reads what it wrote), x a ramp of its
+/// own. Its line depends on the block's mix, as a resonator's on its feedback.
+struct LoopStage {
+	static constexpr uint32_t kLength = 64;
+	static constexpr uint32_t kDelay = 8;
+	static constexpr std::size_t kLineBytes = kLength * sizeof(f32);
+	using Shared = EchoStage::Shared;
+	template <class V>
+	using CoefficientsT = EchoStage::CoefficientsT<V>;
+	template <class V>
+	using BlockT = EchoStage::BlockT<V>;
+	template <class V>
+	using StateT = EchoStage::StateT<V>;
+	static CoefficientsT<f32> coefficients(const Shared& shared, const NoteOn& on) {
+		return EchoStage::coefficients(shared, on);
+	}
+	static StateT<f32> start(const Shared& shared, const NoteOn& on) { return EchoStage::start(shared, on); }
+	template <class V>
+	static void render_block(const Shared& /*shared*/, const CoefficientsT<V>& c, const BlockT<V>& b, StateT<V>& st,
+	                         std::span<V> io, const Lines& lines) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		for (std::size_t l = 0; l < deluge::dsp::fp::kLanesOf<V>; ++l) {
+			std::byte* at = lines.at(echo_lane(st.line, l));
+			if (at == nullptr) {
+				continue;
+			}
+			auto* line = reinterpret_cast<f32*>(at); // NOLINT(*-reinterpret-cast)
+			uint32_t write = echo_lane(st.write, l);
+			uint32_t filled = echo_lane(st.filled, l);
+			const f32 gain = echo_lane(c.gain, l);
+			const f32 mix = echo_lane(b.mix, l);
+			for (V& y : io) {
+				const f32 x = gain * (0.25f + (static_cast<f32>(write % 37) / 64.f));
+				const f32 echo = filled >= kDelay ? line[(write + kLength - kDelay) % kLength] : 0.f;
+				const f32 v = (x * mix) + (echo * 0.5f);
+				line[write % kLength] = v;
+				write = (write + 1) % kLength;
+				filled = std::min(filled + 1, kLength);
+				put_echo_lane(y, l, v);
+			}
+			put_echo_lane(st.write, l, write);
+			put_echo_lane(st.filled, l, filled);
+		}
+	}
+};
+
 /// A ramp a part's own (its note and unison part), then its echo.
 using Chain = std::tuple<pool_harness::BlockOnly<pool_fake::Ramp>, EchoStage>;
 template <std::size_t kPolyphony>
@@ -241,24 +288,35 @@ describe voice_pool_lines_spec_body("VoicePool lines", ${
 		expect(h->mismatches).to_equal(std::size_t{0});
 	});
 
-	it("crosses a held part over an edit to another stage's Shared, its line carried", _ {
-		auto pool = std::make_unique<Pool>();
-		std::vector<std::byte> lines(pool->capacity() * EchoStage::kLineBytes);
-		pool->set_lines({.base = lines.data(), .stride = EchoStage::kLineBytes});
-		pool->set_shared(kShared);
+	it("crosses a held part over an edit to a later stage's Shared while its line stage's controls change", _ {
+		using LoopChain = std::tuple<LoopStage, pool_harness::BlockOnly<pool_fake::Gate>>;
+		using LoopPool = OwnedPool<LoopChain, 16, kBlock>;
+		static uint32_t block = 0; // the controls move every block: the mix the line is written with
+		const auto controls = [](const LoopPool::Part& /*part*/, LoopPool::Blocks& b) {
+			std::get<0>(b).mix = 0.3f + (0.1f * static_cast<f32>(block % 5));
+			std::get<1>(b).gain = 1.f;
+		};
+		const LoopPool::Shared shared{};
+		const LoopPool::Shared edited{LoopStage::Shared{}, pool_fake::Gate::Shared{.release_samples = 90.f}};
+		auto pool = std::make_unique<LoopPool>();
+		std::vector<std::byte> lines(pool->capacity() * LoopStage::kLineBytes);
+		pool->set_lines({.base = lines.data(), .stride = LoopStage::kLineBytes});
+		pool->set_shared(shared);
 		const NoteOn on{.note = 60.f, .velocity = 0.8f};
 		std::ignore = pool->note_on(on, 1);
-		pool_harness::Solo<Chain, kBlock> solo{kShared, {}, on, EchoStage::kLineBytes};
-		Pool::Blocks blocks{};
-		echo_controls(Pool::Part{.on = on}, blocks);
-		for (int b = 0; b < 3; ++b) {
-			pool->render(kBlock, &echo_controls<Pool::Part, Pool::Blocks>);
+		pool_harness::Solo<LoopChain, kBlock> solo{shared, {}, on, LoopStage::kLineBytes};
+		LoopPool::Blocks blocks{};
+		block = 0;
+		for (; block < 3; ++block) {
+			pool->render(kBlock, +controls);
+			controls(LoopPool::Part{.on = on}, blocks);
 			std::ignore = solo.block(blocks);
 		}
-		pool->set_shared(kFlipped);
-		pool->render(kBlock, &echo_controls<Pool::Part, Pool::Blocks>);
+		pool->set_shared(edited);
+		pool->render(kBlock, +controls);
+		controls(LoopPool::Part{.on = on}, blocks);
 		auto old = solo.crossing_out(static_cast<f32>(kBlock));
-		auto fresh = solo.crossed(kFlipped, {}, on, static_cast<f32>(kBlock));
+		auto fresh = solo.crossed(edited, {}, on, static_cast<f32>(kBlock));
 		const auto a = old.block(blocks);
 		const auto b = fresh.block(blocks);
 		std::size_t differ = 0;
@@ -266,7 +324,9 @@ describe voice_pool_lines_spec_body("VoicePool lines", ${
 			differ += pool->output(0, i) != b[i] + a[i] ? 1 : 0;
 		}
 		expect(differ).to_equal(std::size_t{0});
-		pool->render(kBlock, &echo_controls<Pool::Part, Pool::Blocks>);
+		++block;
+		pool->render(kBlock, +controls);
+		controls(LoopPool::Part{.on = on}, blocks);
 		const auto c = fresh.block(blocks);
 		differ = 0;
 		for (std::size_t i = 0; i < kBlock; ++i) {

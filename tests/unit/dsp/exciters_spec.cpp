@@ -149,6 +149,25 @@ describe exciters_spec_body("the exciters", ${
 		to_be_at_most(expect(std::fabs(static_cast<double>(starts) - 320.0)), 1.0);
 	});
 
+	it("stops a burst once it falls under -140 dB: silent, its noise no longer drawn", _ {
+		for (const bool neon : {true, false}) {
+			ex::NoiseBurstState st{};
+			if (neon) {
+				ex::NoiseBurst<true>{st}.trigger(1.f, 100.f); // 60 dB a hundred samples: under -140 dB by sample 234
+			}
+			else {
+				ex::NoiseBurst<false>{st}.trigger(1.f, 100.f);
+			}
+			const std::vector<f32> y = neon ? render<ex::NoiseBurst<true>>(st, 512) : render<ex::NoiseBurst<false>>(st, 512);
+			for (std::size_t i = 256; i < y.size(); ++i) {
+				expect(y[i]).to_equal(0.f);
+			}
+			const uint32_t drawn = st.noise;
+			std::ignore = neon ? render<ex::NoiseBurst<true>>(st, 128) : render<ex::NoiseBurst<false>>(st, 128);
+			expect(st.noise).to_equal(drawn);
+		}
+	});
+
 	it("renders through a view rebuilt every block as through one view, to the level's rounding", _ {
 		ex::NoiseBurstState per_block{};
 		ex::NoiseBurstState whole{};

@@ -134,6 +134,26 @@ describe float_resonator("the float instrument's resonator layers", ${
 		expect(peak(cabled, 32 * kBlock, 40 * kBlock)).to_be_less_than(peak(plain, 32 * kBlock, 40 * kBlock) * 0.5f);
 	});
 
+	it("plays the next note with the new exciter after an edit", _ {
+		const auto played = [](bool edited) {
+			ResRig rig{resonator_state(edited ? sfp::ResonatorSound{} : sfp::ResonatorSound{.exciter = sfp::ExciterKind::MALLET})};
+			std::ignore = run(rig, {}, 2);
+			if (edited) {
+				std::ignore = rig.inst.set_state(resonator_state({.exciter = sfp::ExciterKind::MALLET}));
+			}
+			Script s;
+			s[0] = {note_on(1, 57)};
+			return run(rig, s, 6).left;
+		};
+		const std::vector<float> fresh = played(false);
+		const std::vector<float> edited = played(true);
+		std::size_t differ = 0;
+		for (std::size_t i = 0; i < fresh.size(); ++i) {
+			differ += fresh[i] != edited[i] ? 1 : 0;
+		}
+		expect(differ).to_equal(std::size_t{0});
+	});
+
 	it("keeps a ringing note as it was across an exciter edit", _ {
 		const auto played = [&](bool edited) {
 			ResRig rig{resonator_state()};

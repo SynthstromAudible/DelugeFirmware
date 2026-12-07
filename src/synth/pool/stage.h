@@ -49,11 +49,15 @@ struct NoteOn {
 	uint32_t slot = 0;         ///< The part's pool slot, set by the pool when the part takes it.
 };
 
+/// @brief A pool's line scratch, in floats: a block of four lanes' columns (a Poly4 bank's parts rendered alone).
+inline constexpr std::size_t kLineScratchFloats = 4 * 128;
+
 /// @brief The lines a pool's slots own, one region of @p stride bytes each, for stages that keep a per-part line (a
 /// delay line): a region belongs to the slot, not the lane, so a part's line survives its lane moves untouched.
 struct Lines {
-	std::byte* base = nullptr; ///< Slot 0's region.
-	std::size_t stride = 0;    ///< Bytes from one slot's region to the next.
+	std::byte* base = nullptr;   ///< Slot 0's region.
+	std::size_t stride = 0;      ///< Bytes from one slot's region to the next.
+	dsp::f32* scratch = nullptr; ///< kLineScratchFloats of the pool's own, for a line stage's per-block work.
 	/// @return The region of the slot @p ref − 1, or null for @p ref 0. A line stage keeps its part's slot plus one
 	/// (NoteOn::slot + 1) in its state, so a parked lane, value-initialised, touches no line.
 	[[nodiscard]] std::byte* at(uint32_t ref) const {

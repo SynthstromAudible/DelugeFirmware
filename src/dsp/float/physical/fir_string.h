@@ -132,7 +132,9 @@ private:
 	/// FIR times the loop gain as shifted multiply-adds. Both forms build their taps here.
 	[[gnu::always_inline]] void set_pitch(f32 period) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-		const f32 read = period - 1.f;
+		// The clamp again: a glide's accumulated period can round just under 6, which would make the newest tap 3
+		// samples old, inside the group being written.
+		const f32 read = std::clamp(period, 6.f, static_cast<f32>(kLength - 8)) - 1.f;
 		const auto whole = static_cast<std::size_t>(read);
 		const P t{read - static_cast<f32>(whole)};
 		// Weights for the samples at delays whole − 1 … whole + 2, as cubics in t.
