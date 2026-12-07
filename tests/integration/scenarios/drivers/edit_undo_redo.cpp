@@ -6403,6 +6403,86 @@ void playerReactionTarget(Song* song) {
 	}
 }
 
+// The value shown is the one that plays: a playing set's from its player (whatever its manager holds), a set no
+// player plays from its manager.
+void playerShownTarget(Song* song) {
+	namespace players = deluge::players;
+	std::fprintf(io.out, "# target player-shown\n");
+	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+		if (output->type != OutputType::SYNTH || output->getActiveClip() == nullptr) {
+			continue;
+		}
+		auto& synth = *static_cast<SoundInstrument*>(output);
+		synth.bindPlayer();
+		constexpr int32_t kKey = deluge::modulation::params::LOCAL_LPF_FREQ;
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithAutoParam* lane = setupModelStackWithThreeMainThingsButNoNoteRow(
+		                                    memory, song, deluge::model::owner_of(synth), output->getActiveClip(),
+		                                    &output->getActiveClip()->paramManager)
+		                                    ->getPatchedAutoParamFromId(kKey);
+		const int32_t held = lane->autoParam->getCurrentValue();
+		lane->autoParam->setPlayed(synth.player().patched(kKey) ^ 0x2468);
+		check(players::shownValue(*lane) == synth.player().patched(kKey),
+		      "player-shown: a playing set shows its player");
+		check(players::shownValue(*lane->paramCollection, kKey) == synth.player().patched(kKey),
+		      "player-shown: by collection too");
+		lane->autoParam->setPlayed(held);
+		break;
+	}
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithAutoParam* tempo =
+	    song->setupModelStackWithSongAsTimelineCounter(memory)->getUnpatchedAutoParamFromId(
+	        deluge::modulation::params::UNPATCHED_TEMPO);
+	if (tempo != nullptr && tempo->autoParam != nullptr) {
+		check(players::shownValue(*tempo) == tempo->autoParam->getCurrentValue(),
+		      "player-shown: a set no player plays shows its manager");
+	}
+}
+
+// A command after a publish the render has not followed yet: the render's next block keeps the commanded value (it
+// does not take the older published base over it).
+void playerCommandRaceTarget(Song* song) {
+	namespace players = deluge::players;
+	std::fprintf(io.out, "# target player-command-race\n");
+	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+		if (output->type != OutputType::SYNTH || output->getActiveClip() == nullptr) {
+			continue;
+		}
+		auto& synth = *static_cast<SoundInstrument*>(output);
+		synth.bindPlayer();
+		PatchedParamSet& patched = *output->getActiveClip()->paramManager.getPatchedParamSet();
+		constexpr int32_t kKey = deluge::modulation::params::LOCAL_LPF_FREQ;
+		deluge::project::DocAutoParam* lane = patched.findDocParamForKey(kKey);
+		if (lane == nullptr || !lane->nodes.empty()) {
+			continue;
+		}
+		const int32_t held = lane->current_value;
+		const uint32_t shadowBefore = players::playerShadowMismatches; // the values here are the test's own
+		{
+			deluge::project::EditGuard guard{deluge::project::ModelEdit::PARAM_STORE};
+			lane->current_value = held ^ 0x01000000; // an older edit's base, published but not yet followed
+		}
+		deluge::modulation::markLanesChanged(patched);
+		deluge::modulation::publishDirtyLanes(true);
+		players::postPlayed(patched, kKey, players::PlayerCommand::Kind::TEMPORARY, held ^ 0x02000000);
+		{
+			AudioExcludedSection section;
+			players::playBlock(*song);
+		}
+		check(synth.player().patched(kKey) == (held ^ 0x02000000),
+		      "player-command-race: the render keeps the commanded value over an older publish");
+		{
+			deluge::project::EditGuard guard{deluge::project::ModelEdit::PARAM_STORE};
+			lane->current_value = held;
+		}
+		deluge::modulation::markLanesChanged(patched);
+		deluge::modulation::publishDirtyLanes(true);
+		synth.bindPlayer();
+		players::playerShadowMismatches = shadowBefore;
+		return;
+	}
+}
+
 // Every published snapshot holds every lane's base under the key its lanes use, nodes or not: a base edited with the
 // clock stopped on a lane without nodes is in the next snapshot, and a snapshot that cannot be built leaves the
 // published one in place until the next publish.
@@ -7682,6 +7762,8 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	playerBindTarget(song);
 	playerSwitchTarget(song);
 	playerReactionTarget(song);
+	playerShownTarget(song);
+	playerCommandRaceTarget(song);
 	basePublishedTarget(song);
 	routingPublishedTarget(song);
 	cliplessPublishedTarget(song);

@@ -27,6 +27,7 @@
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "processing/players/playing_value.h"
 #include <algorithm>
 #include <cstdint>
 
@@ -47,7 +48,7 @@ DocParamSet toDocParamSet(ParamSet& paramSet) {
 	// The doc holds its lanes in id order; p is the runtime's index
 	for (int32_t p = 0; p < numParams; p++) {
 		doc.params[*laneIndexOf(doc, paramSet.getParamKind(), p)] =
-		    toDocAutoParam(paramSet.params[p].played(), paramSet.docForParam(p)->nodes);
+		    toDocAutoParam(deluge::players::shownValue(paramSet, p), paramSet.docForParam(p)->nodes);
 	}
 	return doc;
 }

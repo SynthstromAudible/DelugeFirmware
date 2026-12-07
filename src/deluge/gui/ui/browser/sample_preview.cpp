@@ -10,6 +10,7 @@
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
+#include "processing/players/playing_value.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/source_resources.h"
@@ -79,7 +80,8 @@ AudioEngine::PreviewVolume targetPreviewVolume(const PreviewSound& target) {
 	if (target.kit && target.clip != nullptr) {
 		ParamManagerForTimeline& kitParamManager = target.clip->paramManager;
 		if (kitParamManager.containsAnyParamCollectionsIncludingExpression()) {
-			int32_t kitVolumeParam = kitParamManager.getUnpatchedParamSet()->getValue(params::UNPATCHED_VOLUME);
+			int32_t kitVolumeParam =
+			    deluge::players::shownValue(*kitParamManager.getUnpatchedParamSet(), params::UNPATCHED_VOLUME);
 			// The kit's output stage halves its volume, adds a baseline and passes through the filter set's gain
 			// adjustment - about -6 dB at neutral kit volume.
 			outputGainPos = multiplyGainPos(

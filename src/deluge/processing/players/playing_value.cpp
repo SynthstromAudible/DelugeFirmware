@@ -17,7 +17,9 @@
 
 #include "processing/players/playing_value.h"
 #include "board_config.h" // PLACE_SDRAM_TEXT: thread-mode work
+#include "model/model_stack.h"
 #include "model/project_bridge/param_stack.h"
+#include "modulation/automation/auto_param.h"
 #include "modulation/params/param_collection.h"
 #include "processing/players/binding.h"
 
@@ -33,7 +35,31 @@ PLACE_SDRAM_TEXT std::optional<int32_t> playingValue(::Song& song, const project
 	return lane && lane->collection != nullptr ? playingValue(*lane->collection, lane->param_id) : std::nullopt;
 }
 
-PLACE_SDRAM_TEXT std::optional<bool> playingOverride(const ParamCollection& collection, int32_t key) {
+PLACE_SDRAM_TEXT int32_t shownValue(const ParamCollection& collection, int32_t key) {
+	if (const std::optional<int32_t> playing = playingValue(collection, key)) {
+		return *playing;
+	}
+	const AutoParam* cursor = collection.cursorFor(key);
+	return cursor != nullptr ? cursor->getCurrentValue() : 0;
+}
+
+int32_t shownValue(const ModelStackWithAutoParam& stack) {
+	if (stack.paramCollection != nullptr) {
+		if (const std::optional<int32_t> playing = playingValue(*stack.paramCollection, stack.paramId)) {
+			return *playing;
+		}
+	}
+	return stack.autoParam != nullptr ? stack.autoParam->getCurrentValue() : 0;
+}
+
+int32_t valuePossiblyAtPos(ModelStackWithAutoParam& stack, int32_t pos) {
+	if (pos < 0 || stack.autoParam == nullptr) {
+		return shownValue(stack);
+	}
+	return stack.autoParam->getValueAtPos(pos, &stack);
+}
+
+std::optional<bool> playingOverride(const ParamCollection& collection, int32_t key) {
 	const Binding* binding = collection.binding();
 	if (binding == nullptr || !binding->played(collection, key)) {
 		return std::nullopt;

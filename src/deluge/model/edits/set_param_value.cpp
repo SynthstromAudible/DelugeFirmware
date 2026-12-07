@@ -31,7 +31,7 @@ namespace deluge::edits {
 namespace {
 /// The value the lane plays now: its player's where one plays it, else its manager's.
 int32_t playingNow(const ModelStackWithAutoParam& stack) {
-	return players::playingValue(*stack.paramCollection, stack.paramId).value_or(stack.autoParam->getCurrentValue());
+	return players::shownValue(stack);
 }
 } // namespace
 

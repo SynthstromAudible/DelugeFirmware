@@ -17,6 +17,7 @@
 
 #include "model/fx/song_stutter.h"
 #include "dsp/core/fixed_point.h"
+#include "processing/players/playing_value.h"
 
 #include "libdeluge/system.h" // AudioExcludedSection
 #include "model/mod_controllable/mod_fx_allocator.h"
@@ -102,8 +103,9 @@ bool stutterRateIndicatesMiddle(const deluge::effects::StutterState& owner, bool
 }
 
 int32_t stutterRate(ParamManager* paramManager, int32_t knobDiff, int32_t magnitude, uint32_t timePerTickInverse) {
-	return stutterRate(paramManager->getUnpatchedParamSet()->getValue(params::UNPATCHED_STUTTER_RATE), paramManager,
-	                   knobDiff, magnitude, timePerTickInverse);
+	return stutterRate(
+	    deluge::players::shownValue(*paramManager->getUnpatchedParamSet(), params::UNPATCHED_STUTTER_RATE),
+	    paramManager, knobDiff, magnitude, timePerTickInverse);
 }
 
 int32_t stutterRate(int32_t paramValue, ParamManager* paramManager, int32_t knobDiff, int32_t magnitude,

@@ -181,6 +181,9 @@ void apply_to(PlayedSetCore& set, const PlayerCommand& command) {
 	if (s < 0) {
 		return;
 	}
+	// A publish the render has not followed yet is older than this command: followed first, so the render's next
+	// block cannot take its base over the value this plays
+	set.follow(Position{});
 	const int32_t before = set.value(s);
 	lane_play::PlayState& state = set.state(s);
 	switch (command.kind) {
@@ -494,6 +497,7 @@ TrackPlayer::TrackPlayer(Output& owner) : owner_(&owner) {
 }
 
 void TrackPlayer::changed(SetKind kind, int32_t key, int32_t old_value, int32_t new_value) {
+
 #if ALPHA_OR_BETA_VERSION
 	playerReactions++;
 #endif

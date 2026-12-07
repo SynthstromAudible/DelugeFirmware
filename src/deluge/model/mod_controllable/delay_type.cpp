@@ -36,6 +36,7 @@
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
 #include "processing/audio_output.h"
+#include "processing/players/playing_value.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "util/functions.h"
@@ -63,7 +64,7 @@ bool paramLifted(ParamSet& set, int32_t id, const ParamBefore& before) {
 	if (&param == before.param) {
 		return before.value != kFeedbackMinimum || before.automated;
 	}
-	if (param.getCurrentValue() != kFeedbackMinimum) {
+	if (deluge::players::shownValue(set, id) != kFeedbackMinimum) {
 		return true;
 	}
 	const deluge::project::DocAutoParam* doc = set.docForParam(id);
@@ -291,8 +292,9 @@ std::size_t reserveIn(ParamManager& paramManager, bool sound, const deluge::effe
 		return 0;
 	}
 	// The render's rate with no cable or modulation on it.
-	const int32_t value = sound ? paramManager.getPatchedParamSet()->getValue(params::GLOBAL_DELAY_RATE)
-	                            : paramManager.getUnpatchedParamSet()->getValue(params::UNPATCHED_DELAY_RATE);
+	const int32_t value =
+	    sound ? deluge::players::shownValue(*paramManager.getPatchedParamSet(), params::GLOBAL_DELAY_RATE)
+	          : deluge::players::shownValue(*paramManager.getUnpatchedParamSet(), params::UNPATCHED_DELAY_RATE);
 	const int32_t userRate = deluge::effects::final_value(deluge::effects::Delay::kRate, value);
 	const int32_t rate = deluge::effects::synced_delay_rate(userRate, settings, timePerInternalTickInverse);
 	return deluge::effects::tape_shape(static_cast<uint32_t>(rate), true).frames;
