@@ -38,7 +38,6 @@
 #include "storage/readback_check.h"
 #include "storage/storage_manager.h"
 #include "storage/wave_table/wave_table.h"
-#include "sync/sd_access.h"
 #include "util/boot.h"
 #include "util/functions.h"
 #include "util/string.h"

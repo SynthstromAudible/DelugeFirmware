@@ -379,7 +379,7 @@ reason = "the legacy tree reaches the scenes and the shell only through the host
 
 [[rule]]
 name = "model-includes-ui"
-files = ["src/deluge/{model,playback,processing,storage,io,modulation,memory,sync,util}/**"]
+files = ["src/deluge/{model,playback,processing,storage,io,modulation,memory,util}/**"]
 pattern = '^(gui/(?!l10n/)|hid/)'
 reason = "the model and the engine raise notifications; they do not include the UI"
 

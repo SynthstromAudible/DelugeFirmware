@@ -45,6 +45,7 @@
 #include "io/midi/midi_follow.h"
 #include "io/midi/midi_transpose.h"
 #include "libdeluge/audio_io.h"
+#include "libdeluge/storage_busy.h"
 #include "libdeluge/system.h"
 #include "memory/general_memory_allocator.h"
 #include "model/action/action.h"
@@ -87,7 +88,6 @@
 #include "storage/audio/audio_file_manager.h"
 #include "storage/flash_storage.h"
 #include "storage/storage_manager.h"
-#include "sync/sd_access.h"
 #include "util/cfunctions.h"
 #include "util/etl_string.h"
 #include "util/functions.h"
@@ -216,7 +216,7 @@ void PlaybackHandler::slowRoutine() {
 	}
 
 	// See if any MIDI commands are pending which couldn't be actioned before (see comments in tryGlobalMIDICommands())
-	if (pendingGlobalMIDICommand != GlobalMIDICommand::NONE && deluge::sync::sd_busy()) {
+	if (pendingGlobalMIDICommand != GlobalMIDICommand::NONE && deluge_storage_fs_busy()) {
 		deluge::runtime::appLoop.requestAt(slowJob, deluge::runtime::nowUs() + kSlowRetryUs);
 		return;
 	}
