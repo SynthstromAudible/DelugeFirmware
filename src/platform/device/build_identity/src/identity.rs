@@ -1,0 +1,15 @@
+//! Reading git's answers into an identity: shared by the build script, which asks git, and the tests.
+use std::string::String;
+
+/// The commit and dirty flag git's answers make: `head` is `git rev-parse --short HEAD`'s output, `status` is
+/// `git status --porcelain`'s, each `None` when git failed. Outside a work tree the commit is "unknown" and the tree
+/// clean, so a build from an exported tarball still builds.
+pub fn identity_from(head: Option<&str>, status: Option<&str>) -> (String, bool) {
+    match head.map(str::trim).filter(|head| !head.is_empty()) {
+        Some(head) => (
+            String::from(head),
+            status.is_some_and(|status| !status.trim().is_empty()),
+        ),
+        None => (String::from("unknown"), false),
+    }
+}

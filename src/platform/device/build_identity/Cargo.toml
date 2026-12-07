@@ -1,0 +1,18 @@
+# The commit and work-tree state the image was built from, behind `deluge_build_identity()`
+# (include/libdeluge/build_identity.h). Its own crate so that a commit recompiles only this and relinks: the device
+# crate reading git itself would recompile all of it per commit.
+[package]
+name = "deluge_platform_build_identity"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+publish = false
+build = "build.rs"
+
+[features]
+## Read git for the identity, and on every build. The device crate enables it for `dbt sim`; a device image
+## (target_os "none") reads git without it. Every other build is the fixed `test`, clean, and never reruns the script.
+git = []
+
+[lib]
+crate-type = ["rlib"]
