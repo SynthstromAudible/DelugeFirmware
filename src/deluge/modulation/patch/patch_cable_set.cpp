@@ -827,6 +827,9 @@ void PatchCableSet::readPatchCablesFromFile(Deserializer& reader, int32_t readAu
 			reader.match('{'); // inner object value.
 			int32_t numCablesAtStartOfThing = numPatchCables;
 			bool skippedDepthCable = false;
+			// Without a slot, the cable is dropped: its amount and automation aren't read, so their value is skipped
+			// as an unknown field's is.
+			bool no_slot = numPatchCables >= kMaxNumPatchCables;
 
 			PatchSource source = PatchSource::NONE;
 			ParamDescriptor destinationParamDescriptor;
@@ -846,7 +849,9 @@ void PatchCableSet::readPatchCablesFromFile(Deserializer& reader, int32_t readAu
 					    params::Kind::UNPATCHED_SOUND, reader.readTagOrAttributeValue(), true));
 				}
 				else if (!strcmp(tagName, "amount")) {
-					tempParam.readFromFile(reader, readAutomationUpToPos);
+					if (!no_slot) {
+						tempParam.readFromFile(reader, readAutomationUpToPos);
+					}
 				}
 				else if (!strcmp(tagName, "rangeAdjustable")) { // Files before V3.2 had this
 					rangeAdjustable = reader.readTagOrAttributeValueInt();
@@ -862,12 +867,16 @@ void PatchCableSet::readPatchCablesFromFile(Deserializer& reader, int32_t readAu
 							PatchSource rangeSource = PatchSource::NONE;
 							AutoParam tempRangeParam;
 							Polarity rangePolarity = Polarity::BIPOLAR;
+							// A slot for this cable and the one whose depth it controls, or it's dropped unread.
+							bool no_range_slot = numPatchCables >= kMaxNumPatchCables - 1;
 							while (*(tagName = reader.readNextTagOrAttributeName())) {
 								if (!strcmp(tagName, "source")) {
 									rangeSource = stringToSource(reader.readTagOrAttributeValue());
 								}
 								else if (!strcmp(tagName, "amount")) {
-									tempRangeParam.readFromFile(reader, readAutomationUpToPos);
+									if (!no_range_slot) {
+										tempRangeParam.readFromFile(reader, readAutomationUpToPos);
+									}
 								}
 								else if (!strcmp(tagName, "polarity")) {
 									rangePolarity = stringToPolarity(reader.readTagOrAttributeValue());
@@ -876,18 +885,15 @@ void PatchCableSet::readPatchCablesFromFile(Deserializer& reader, int32_t readAu
 							}
 							reader.match('}'); // leave value
 							reader.match('}'); // leave box.
-							if (rangeSource != PatchSource::NONE && tempRangeParam.containsSomething(0)) {
+							if (no_range_slot) {
+								skippedDepthCable |= rangeSource != PatchSource::NONE;
+							}
+							else if (rangeSource != PatchSource::NONE && tempRangeParam.containsSomething(0)) {
 								// Ensure no previous patch cable matches this combination
 								for (int32_t c = numCablesAtStartOfThing; c < numPatchCables; c++) {
 									if (patchCables[c].from == rangeSource) {
 										goto doneWithThisRangeCable;
 									}
-								}
-
-								// Reserve a slot for the cable whose depth this one controls.
-								if (numPatchCables >= kMaxNumPatchCables - 1) {
-									skippedDepthCable = true;
-									goto doneWithThisRangeCable;
 								}
 
 								// And write this range-adjusting cable's details
@@ -905,7 +911,11 @@ doneWithThisRangeCable:
 				reader.match(']');
 				reader.exitTag();
 			}
-			if (source != PatchSource::NONE && !destinationParamDescriptor.isNull() && tempParam.containsSomething(0)) {
+			if (no_slot) {
+				skippedCables |= source != PatchSource::NONE && !destinationParamDescriptor.isNull();
+			}
+			else if (source != PatchSource::NONE && !destinationParamDescriptor.isNull()
+			         && tempParam.containsSomething(0)) {
 				// Just make sure this cable is allowed in some capacity
 				// Deactivated because maySourcePatchToParam() is a Sound function, and this probably isn't really
 				// necessary anyway
@@ -926,10 +936,7 @@ doneWithThisRangeCable:
 					}
 				}
 
-				if (numPatchCables >= kMaxNumPatchCables) {
-					skippedCables = true;
-					goto abandonThisCable;
-				}
+				// Its depth cables were read only while they left it a slot.
 				skippedCables |= skippedDepthCable;
 
 				if (rangeAdjustable) {
