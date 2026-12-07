@@ -28,6 +28,8 @@
 #include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
+#include <numbers>
+#include <optional>
 #include <random>
 #include <span>
 #include <vector>
@@ -60,15 +62,45 @@ struct Voice {
 	alignas(16) std::array<f32, String::kLineFloats> line{};
 	fp::FirStringState state{};
 	typename String::Settings settings{};
+	std::optional<f32> pickup; ///< The pickup's position each view takes, when set.
 
-	explicit Voice(const typename String::Settings& s) : state{String::start(s.frequency)}, settings{s} {}
-	/// A view with the voice's tone, at its state's period.
+	explicit Voice(const typename String::Settings& s, std::optional<f32> at = std::nullopt)
+	    : state{String::start(s.frequency)}, settings{s}, pickup{at} {}
+	/// A view with the voice's tone and pickup, at its state's period.
 	[[nodiscard]] String view() {
 		String string{std::span{line}, state};
 		string.set_tone(settings.feedback, settings.brightness);
+		if (pickup) {
+			string.set_pickup(*pickup);
+		}
 		return string;
 	}
 };
+
+/// Plays @p in from @p s with the pickup at @p at (none: never set), in 128-sample blocks.
+template <bool Neon, class S>
+[[nodiscard]] std::vector<f32> picked(const S& s, std::optional<f32> at, const std::vector<f32>& in) {
+	Voice<Neon> voice{{.frequency = s.frequency, .feedback = s.feedback, .brightness = s.brightness}, at};
+	std::vector<f32> out(in.size());
+	for (std::size_t i = 0; i < in.size(); i += 128) {
+		voice.view().render(in.data() + i, out.data() + i, std::min<std::size_t>(128, in.size() - i));
+	}
+	return out;
+}
+
+/// The magnitude of @p y's component at @p f cycles a sample over [from, from + n), Hann-windowed.
+[[nodiscard]] double bin(const std::vector<f32>& y, std::size_t from, std::size_t n, double f) {
+	double re = 0.0;
+	double im = 0.0;
+	for (std::size_t k = 0; k < n; ++k) {
+		const double w =
+		    0.5 - (0.5 * std::cos(2.0 * std::numbers::pi * static_cast<double>(k) / static_cast<double>(n)));
+		const double a = 2.0 * std::numbers::pi * f * static_cast<double>(k);
+		re += w * y[from + k] * std::cos(a);
+		im -= w * y[from + k] * std::sin(a);
+	}
+	return std::hypot(re, im);
+}
 
 template <bool Neon>
 [[nodiscard]] std::vector<f32> play(const typename fp::FirString<Neon>::Settings& s, const std::vector<f32>& in,
@@ -251,6 +283,99 @@ describe fir_string_spec_body("FirString", ${
 			}
 			to_be_at_most(expect(worst), 1e-5);
 		}
+	});
+
+	it("leaves the output bit-equal at position 0", _ {
+		const fp::FirString<true>::Settings s{.frequency = 0.01f, .feedback = 0.998f, .brightness = 0.1f};
+		const std::vector<f32> in = pluck(4096);
+		const std::vector<f32> off = picked<true>(s, std::nullopt, in);
+		const std::vector<f32> zero = picked<true>(s, 0.f, in);
+		std::size_t differ = 0;
+		for (std::size_t i = 0; i < in.size(); ++i) {
+			differ += std::bit_cast<uint32_t>(off[i]) != std::bit_cast<uint32_t>(zero[i]) ? 1 : 0;
+		}
+		expect(differ).to_equal(std::size_t{0});
+	});
+
+	it("removes the even harmonics at position 0.5", _ {
+		const fp::FirString<true>::Settings s{.frequency = 0.01f, .feedback = 0.999f, .brightness = 0.05f};
+		const std::vector<f32> in = pluck(8192);
+		const auto ratio_db = [&](std::optional<f32> at) {
+			const std::vector<f32> y = picked<true>(s, at, in);
+			return 20.0 * std::log10(bin(y, 2048, 4096, 0.02) / bin(y, 2048, 4096, 0.01));
+		};
+		to_be_at_most(expect(ratio_db(0.5f)), -30.0);
+		to_be_at_least(expect(ratio_db(std::nullopt)), -20.0);
+	});
+
+	it("keeps the fundamental's level across positions", _ {
+		const fp::FirString<true>::Settings s{.frequency = 0.01f, .feedback = 0.999f, .brightness = 0.05f};
+		const std::vector<f32> in = pluck(8192);
+		std::vector<double> levels;
+		for (const f32 at : {0.1f, 0.2f, 0.3f, 0.5f}) {
+			levels.push_back(20.0 * std::log10(bin(picked<true>(s, at, in), 2048, 4096, 0.01)));
+		}
+		const auto [lo, hi] = std::minmax_element(levels.begin(), levels.end());
+		to_be_at_most(expect(*hi - *lo), 3.0);
+	});
+
+	it("agrees NEON and scalar with the pickup on", _ {
+		const std::vector<f32> in = pluck(127 * 40);
+		for (const f32 at : {0.3f, 0.97f}) {
+			for (const bool gliding : {false, true}) {
+				const fp::FirString<true>::Settings s{.frequency = 0.0123f, .feedback = 0.998f, .brightness = 0.1f};
+				const auto run = [&]<bool Neon>() {
+					Voice<Neon> voice{{.frequency = s.frequency, .feedback = s.feedback, .brightness = s.brightness}, at};
+					std::vector<f32> out(in.size());
+					for (std::size_t i = 0; i < in.size(); i += 127) {
+						auto string = voice.view();
+						if (gliding) {
+							string.glide_to(0.0123f + (static_cast<f32>(i) * 1e-6f));
+						}
+						string.render(in.data() + i, out.data() + i, 127);
+					}
+					return out;
+				};
+				const std::vector<f32> neon = run.template operator()<true>();
+				const std::vector<f32> scalar = run.template operator()<false>();
+				double worst = 0.0;
+				for (std::size_t i = 0; i < in.size(); ++i) {
+					worst = std::max(worst, std::fabs(static_cast<double>(neon[i]) - scalar[i]));
+				}
+				to_be_at_most(expect(worst), 1e-5);
+			}
+		}
+	});
+
+	it("reads a dirty line as silence with the pickup on", _ {
+		const fp::FirString<true>::Settings s{.frequency = 0.005f, .feedback = 0.998f, .brightness = 0.1f};
+		Voice<true> voice{s, 0.3f};
+		voice.line.fill(1e3f);
+		const std::vector<f32> in = pluck(256);
+		std::vector<f32> out(in.size());
+		for (std::size_t i = 0; i < in.size(); i += 128) {
+			voice.view().render(in.data() + i, out.data() + i, 128);
+		}
+		double worst = 0.0;
+		for (const f32 y : out) {
+			worst = std::max(worst, std::fabs(static_cast<double>(y)));
+		}
+		to_be_at_most(expect(worst), 2.0);
+	});
+
+	it("clamps the tap at a sample on the top notes", _ {
+		const fp::FirString<true>::Settings s{.frequency = 1.f / 6.f, .feedback = 0.999f, .brightness = 0.1f};
+		const std::vector<f32> in = pluck(127 * 8);
+		const std::vector<f32> neon = picked<true>(s, 0.05f, in);
+		const std::vector<f32> scalar = picked<false>(s, 0.05f, in);
+		double worst = 0.0;
+		std::size_t finite = 0;
+		for (std::size_t i = 0; i < in.size(); ++i) {
+			worst = std::max(worst, std::fabs(static_cast<double>(neon[i]) - scalar[i]));
+			finite += std::isfinite(neon[i]) ? 1 : 0;
+		}
+		expect(finite).to_equal(in.size());
+		to_be_at_most(expect(worst), 1e-5);
 	});
 
 	it("renders a length that is not a multiple of 4", _ {

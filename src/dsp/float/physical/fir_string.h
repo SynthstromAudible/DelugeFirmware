@@ -25,6 +25,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <numbers>
 #include <span>
 
 /// @file
@@ -90,6 +91,9 @@ public:
 		brightness_ = std::clamp(brightness, 0.f, 0.25f);
 		set_pitch(state_->period);
 	}
+	/// @brief Puts the pickup at @p position along the string, 0 to 1 (0 and 1, at the ends: off, the output as
+	/// without one). The output combs the line with its sample position·period back, as a pickup there hears it.
+	void set_pickup(f32 position) { position_ = std::clamp(position, 0.f, 1.f); }
 	/// @brief Glides the period linearly to @p frequency's across the next render.
 	void glide_to(f32 frequency) { target_ = period_of(frequency); }
 
@@ -100,6 +104,8 @@ public:
 		const bool gliding = target_ != state_->period;
 		const f32 step = gliding ? (target_ - state_->period) / std::ceil(static_cast<f32>(n) / kGlideRate) : 0.f;
 		f32 period = state_->period;
+		const uint32_t first_write = state_->write;
+		const uint32_t first_filled = state_->filled;
 		std::size_t i = 0;
 		if constexpr (Neon) {
 			const std::size_t groups = n & ~std::size_t{3};
@@ -118,6 +124,7 @@ public:
 		}
 		render_scalar(in, out, i, n, period, gliding, step);
 		state_->period = target_;
+		pick_up(out, n, first_write, first_filled);
 	}
 
 private:
@@ -245,6 +252,54 @@ private:
 		}
 	}
 
+	/// The pickup, over the block just written (its first sample at ring position @p first, @p filled written before
+	/// it): c = g·(y − y[−D]), D = p·P samples back (p folded to [0, 0.5], P the target period, D ≥ 1), read linearly
+	/// with unwritten taps as 0, and g = 1 / 2·sin(π·max(p, 0.05)) holding the fundamental's level; mixed in by
+	/// w = min(1, p / 0.05), so the first 5 % fades in. Every tap is in the past, so Neon steps four at a time.
+	void pick_up(f32* out, std::size_t n, uint32_t first, uint32_t filled) const {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		const f32 folded = position_ <= 0.5f ? position_ : 1.f - position_;
+		const f32 w = std::min(1.f, folded / 0.05f);
+		if (!(w > 0.f)) {
+			return; // off: the output as without a pickup, bit for bit
+		}
+		constexpr std::size_t kMask = kLength - 1;
+		const f32 g = 1.f / (2.f * std::sin(std::numbers::pi_v<f32> * std::max(folded, 0.05f)));
+		const f32 d = std::max(1.f, folded * target_);
+		const auto whole = static_cast<std::size_t>(d);
+		const f32 frac = d - static_cast<f32>(whole);
+		const f32 keep = 1.f - w;
+		const f32 near = 1.f - frac;
+		std::size_t i = 0;
+		if constexpr (Neon) {
+			const P lanes = P::of(0.f, 1.f, 2.f, 3.f);
+			for (; i + 4 <= n; i += 4) {
+				const std::size_t at = first + i;
+				const P y = P::load(line_.data() + (at & kMask));
+				// Lane l's sample is i + l into the block, filled + i + l after the first written: its tap k back is
+				// written once that reaches k.
+				const P age = P{static_cast<f32>(filled + i)} + lanes;
+				const P a =
+				    select(age >= P{static_cast<f32>(whole)}, P::load(line_.data() + ((at - whole) & kMask)), P{0.f});
+				const P b = select(age >= P{static_cast<f32>(whole + 1)},
+				                   P::load(line_.data() + ((at - whole - 1) & kMask)), P{0.f});
+				const P tap = mul_add(a * P{near}, b, P{frac});
+				const P c = (y - tap) * P{g};
+				mul_add(P::load(out + i) * P{keep}, c, P{w}).store(out + i);
+			}
+		}
+		for (; i < n; ++i) {
+			const std::size_t at = first + i;
+			const auto age = static_cast<std::size_t>(filled) + i;
+			const f32 y = line_[at & kMask];
+			const f32 a = age >= whole ? line_[(at - whole) & kMask] : 0.f;
+			const f32 b = age >= whole + 1 ? line_[(at - whole - 1) & kMask] : 0.f;
+			const f32 tap = mul_add(a * near, b, frac);
+			const f32 c = (y - tap) * g;
+			out[i] = mul_add(out[i] * keep, c, w);
+		}
+	}
+
 	/// The group's four samples at @p write: one vector store where the ring neither wraps nor needs its mirror.
 	[[gnu::always_inline]] void store(std::size_t write, P y) {
 		if (write >= kMirror && write + 4 <= kLength) {
@@ -299,6 +354,7 @@ private:
 	f32 brightness_ = 0.25f;
 	f32 feedback_ = 0.995f;
 	f32 target_ = 100.f; ///< The period the next render glides to.
+	f32 position_ = 0.f; ///< The pickup's position, 0 to 1: 0 and 1 off.
 	std::size_t newest_ = 4;
 };
 
