@@ -125,7 +125,14 @@ public:
 		}
 		render_scalar(in, out, i, n, period, gliding, step);
 		state_->period = target_;
-		pick_up(out, n, first_write, first_filled);
+		// Off and was off (the ends, or before any position): no call, so the plain string pays only this test
+		const auto off = [](f32 p) { return p <= 0.f || p >= 1.f; };
+		if (off(position_) && (state_->pickup < 0.f || off(state_->pickup))) {
+			state_->pickup = position_;
+		}
+		else {
+			pick_up(out, n, first_write, first_filled);
+		}
 	}
 
 private:

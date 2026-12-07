@@ -2352,17 +2352,17 @@ pickup at 0.3), lines in on-chip SRAM. Cycles a voice-sample (the pickup off, be
 
 | Parts | Held | Gliding (vibrato every block) |
 |---|---:|---:|
-| 1 | 89.5 | 106.2 |
-| 2 | 74.3 | 91.0 |
-| 4 | 70.3 | 86.8 |
+| 1 | 91.0 | 108.1 |
+| 2 | 76.3 | 92.5 |
+| 4 | 72.5 | 88.6 |
 
-- **The pickup and the decay cost about 13.5 cycles a voice-sample.** The pickup's post-pass is about ten quad NEON
+- **The pickup and the decay cost about 15.5 cycles a voice-sample.** The pickup's post-pass is about ten quad NEON
   operations every four samples (two cycles each on the A9's 64-bit datapath) plus its loads. Per part per block it
   adds a `sinf`, two divides, and the decay's `exp2f`. Its first form moved a scalar into the vector unit every group
   (the unwritten-memory mask's ages) and cost about 21: masking only while the line fills, with the ages stepping as a
-  vector, took 7.5 off. Position 0 skips it.
-- The string's lines cases, which play no pickup, cost 0.3–1.5 % more than before (1 to 16 voices): the
-  pickup's off-test and bookkeeping in `render`.
+  vector, took 7.5 off. Its level and fade fixes and the crossfade of a position change (only in a block where the
+  position moved) added about 2 back. Position 0 or 1 skips it: an inline test in `render`, no call.
+- The string's lines cases, which play no pickup, are within 0.3 % of before (1 to 16 voices).
 
 - The engine books the gliding figures (`kResonatorCosts`, less `kToneChainCosts`).
 - One voice pays for a lone voice's transposeless render and a Mono bank's overheads. Four share the bank's
