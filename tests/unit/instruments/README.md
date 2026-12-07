@@ -22,6 +22,7 @@ They cover how each instrument passes a message on, and MIDI Follow's way to a p
 | `MidiFollowTurnsTheCurrentClipsParameter` | MIDI Follow reaches a synth, a kit's drum, a kit with affect-entire, and an audio output |
 | `MidiFollowRecordsArrangementAutomationIntoTheTake` | A CC MIDI Follow sends during arrangement recording records into the take, not the session clip |
 | `EachMidiFollowTrackChannelTurnsOneOutput` | Each Track channel turns one output, no two the same |
+| `AHorizontalMenuLeavesARefusedCableEditsErrorShowing` | Turning Vibrato on a synth with every cable slot used and without that route shows too many patch cables, which the Master menu leaves showing rather than replacing it with a notification; with a free slot, the edit is made and notified |
 
 ## How it's built
 

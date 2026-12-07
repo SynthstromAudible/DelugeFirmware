@@ -2,6 +2,9 @@
 // pitchBendReceived() to the parameter is the firmware's: the dispatch, each instrument's way of passing the message
 // on (SoundInstrument, Kit and its SoundDrums, AudioOutput), the learned-knob handlers and MIDI Follow.
 #include "CppUTest/TestHarness.h"
+#include "firmware_host.h"
+#include "gui/menu_item/horizontal_menu.h"
+#include "gui/menu_item/patch_cable_strength/fixed.h"
 #include "gui/menu_item/patch_cable_strength/regular.h"
 #include "gui/menu_item/source_selection/regular.h"
 #include "gui/ui/sound_editor.h"
@@ -21,6 +24,7 @@
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/output.h"
+#include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
@@ -553,4 +557,55 @@ TEST(InstrumentInputTests, EachMidiFollowTrackChannelTurnsOneOutput) {
 	CHECK_FALSE(turned_by_any[1]);
 	CHECK(turned_by_any[2]);
 	CHECK(turned_by_any[3]);
+}
+
+// The sound editor's Master menu and its Vibrato item, which menus.cpp defines without declaring.
+namespace deluge::gui {
+// NOLINTBEGIN(readability-identifier-naming,cppcoreguidelines-avoid-non-const-global-variables)
+extern menu_item::HorizontalMenu soundMasterMenu;
+extern menu_item::patch_cable_strength::Fixed vibratoMenu;
+// NOLINTEND(readability-identifier-naming,cppcoreguidelines-avoid-non-const-global-variables)
+} // namespace deluge::gui
+
+// A horizontal menu notifies the value an item's edit sets. Turning Vibrato, a patch cable's strength, on a synth
+// with every cable slot used and without that route is refused, showing too many patch cables, which the menu leaves
+// showing rather than replacing it with a notification of the value the edit didn't change. With a free slot, the
+// edit creates the route and the menu notifies its value.
+TEST(InstrumentInputTests, AHorizontalMenuLeavesARefusedCableEditsErrorShowing) {
+	using deluge::gui::soundMasterMenu;
+	using deluge::gui::vibratoMenu;
+	Instruments world;
+	setRootUILowLevel(&instrumentClipView);
+	world.song->setCurrentClip(world.synth_clip);
+	soundEditor.currentSound = world.synth;
+	soundEditor.currentModControllable = world.synth;
+	soundEditor.currentParamManager = &world.synth_clip->paramManager;
+	PatchCableSet* cables = world.synth_clip->paramManager.getPatchCableSet();
+	for (int32_t p = params::LOCAL_OSC_A_VOLUME; cables->numPatchCables < kMaxNumPatchCables; ++p) {
+		cables->patchCables[cables->numPatchCables++].setup(PatchSource::VELOCITY, p, 0x10000000);
+	}
+	const uint32_t horizontal = runtimeFeatureSettings.get(RuntimeFeatureSettingType::HorizontalMenus);
+	runtimeFeatureSettings.set(RuntimeFeatureSettingType::HorizontalMenus, RuntimeFeatureStateToggle::On);
+	soundMasterMenu.beginSession(&vibratoMenu);
+	vibratoMenu.readCurrentValue();
+	firmware_host::shownError() = Error::NONE;
+	firmware_host::notificationsShown() = 0;
+	soundMasterMenu.selectEncoderAction(1);
+	CHECK(firmware_host::shownError() == Error::TOO_MANY_PATCH_CABLES);
+	CHECK_EQUAL(0, firmware_host::notificationsShown());
+
+	--cables->numPatchCables;
+	firmware_host::shownError() = Error::NONE;
+	soundMasterMenu.selectEncoderAction(1);
+	CHECK(firmware_host::shownError() == Error::NONE);
+	CHECK_EQUAL(1, firmware_host::notificationsShown());
+	CHECK(cables->getPatchCableIndex(PatchSource::LFO_GLOBAL_1, vibratoMenu.getDestinationDescriptor())
+	      != kNoSelection);
+
+	runtimeFeatureSettings.set(RuntimeFeatureSettingType::HorizontalMenus, horizontal);
+	soundEditor.currentSound = nullptr;
+	soundEditor.currentModControllable = nullptr;
+	soundEditor.currentParamManager = nullptr;
+	world.song->setCurrentClip(nullptr);
+	showNoUI();
 }
