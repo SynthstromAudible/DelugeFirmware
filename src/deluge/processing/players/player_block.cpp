@@ -88,10 +88,14 @@ void bind_with(Player& player, ParamManagerForTimeline* manager, bool of_clip, c
 	player.bind(sources, at);
 }
 
-/// The sets an output's own player plays: its active clip's, else its clipless set.
+/// The sets an output's own player plays: its active clip's, else its clipless set (the held-set lookup only when it
+/// has none: it searches, and this runs every block).
 ParamManagerForTimeline* own_sets(Output& output) {
 	if (Clip* clip = output.getActiveClip()) {
 		return &clip->paramManager;
+	}
+	if (ParamManagerForTimeline* clipless = output.clipless_params()) {
+		return clipless;
 	}
 	return static_cast<ParamManagerForTimeline*>(bridge::held_params(output, nullptr));
 }
@@ -109,17 +113,24 @@ void forEachPlayer(::Song& song, Visit visit) {
 		else if (output->type == OutputType::KIT) {
 			auto& kit = *static_cast<Kit*>(output);
 			visit(kit.track_player(), own_sets(*output), positionOf(clip, nullptr), [&] { kit.bindTrack(); });
-			for (Drum* drum : kit.drums()) {
-				if (drum->type != DrumType::SOUND) {
-					continue;
+			if (clip != nullptr) {
+				// The drums the clip plays, by its rows (a drum with no row is not rendered while it plays)
+				for (NoteRow& row : static_cast<InstrumentClip*>(clip)->noteRows) {
+					if (row.drum == nullptr || row.drum->type != DrumType::SOUND) {
+						continue;
+					}
+					auto& sound = *static_cast<SoundDrum*>(row.drum);
+					visit(sound.player(), &row.paramManager, positionOf(clip, &row), [&] { kit.bindDrum(sound); });
 				}
-				auto& sound = *static_cast<SoundDrum*>(drum);
-				NoteRow* row = clip != nullptr ? static_cast<InstrumentClip*>(clip)->getNoteRowForDrum(drum) : nullptr;
-				if (clip != nullptr && row == nullptr) {
-					continue; // not rendered while this clip plays
+			}
+			else {
+				for (Drum* drum : kit.drums()) {
+					if (drum->type == DrumType::SOUND) {
+						auto& sound = *static_cast<SoundDrum*>(drum);
+						visit(sound.player(), sound.clipless_params(), positionOf(nullptr, nullptr),
+						      [&] { kit.bindDrum(sound); });
+					}
 				}
-				visit(sound.player(), row != nullptr ? &row->paramManager : sound.clipless_params(),
-				      positionOf(clip, row), [&] { kit.bindDrum(sound); });
 			}
 		}
 		else if (output->type == OutputType::AUDIO) {

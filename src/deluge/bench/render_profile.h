@@ -21,6 +21,7 @@ struct Totals {
 	uint64_t voice_render_by_kind[4]; ///< voice_render's cycles, split by VoiceKind.
 	uint64_t voice_frames_by_kind[4]; ///< Voice-frames rendered (voices × window frames), split by VoiceKind.
 	uint32_t stolen_voices;           ///< Voices a note-on over budget stole.
+	uint64_t players;                 ///< Cycles in the players' block work (players::playBlock).
 };
 
 extern Totals g_totals;
