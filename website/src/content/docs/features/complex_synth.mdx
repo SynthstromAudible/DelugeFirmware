@@ -16,8 +16,15 @@ Each voice is two pairs:
 - `OSCILLATOR 1` with `MODULATOR 1`
 - `OSCILLATOR 2` with `MODULATOR 2`
 
-Each oscillator has a `TYPE`, currently `SINE`, `SQUARE` or `SAW`, and up to three controls that change the shape of its wave:
-`TIMBRE`, `COLOUR` and `SHAPE`. Controls that aren't used for a particular wave are hidden.
+Each oscillator has a `TYPE`, currently `SINE`, `SQUARE` or `SAW`, and up to three controls that change the shape of
+its wave. Each control does the same kind of thing on every wave:
+
+- `TIMBRE` moves where the wave jumps within its cycle, sweeping a set of notches through its harmonics.
+- `COLOUR` adds or takes away a smooth harmonic, changing the body of the sound without adding brightness.
+- `SHAPE` bends the wave between its jumps.
+
+A wave only has the controls that make sense for it: a sine has no jumps, so no `TIMBRE`, and a square is flat between
+its jumps, so no `SHAPE`. Controls that aren't used for a particular wave are hidden.
 
 Each modulator also has a `TYPE`, currently `OFF`, `FM`, `SYNC` or `RINGMOD`, and three controls: `RATIO`, level, and
 `SHAPE`. What they do depends on the type.
