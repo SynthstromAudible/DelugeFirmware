@@ -493,6 +493,7 @@ enum class Error {
 	INVALID_SYSEX_FORMAT,
 	POS_PAST_STRING,
 	FILE_NOT_SAVED,
+	TOO_MANY_PATCH_CABLES,
 };
 
 enum class SampleRepeatMode {

@@ -18,6 +18,7 @@ Language english{
         {EMPTY_STRING, ""},
         {STRING_FOR_ERROR_INSUFFICIENT_RAM, "Insufficient RAM"},
         {STRING_FOR_ERROR_INSUFFICIENT_RAM_FOR_FOLDER_CONTENTS_SIZE, "Too many files in folder"},
+        {STRING_FOR_ERROR_TOO_MANY_PATCH_CABLES, "Too many patch cables"},
         {STRING_FOR_ERROR_SD_CARD, "SD card error"},
         {STRING_FOR_ERROR_SD_CARD_NOT_PRESENT, "No SD card present"},
         {STRING_FOR_ERROR_SD_CARD_NO_FILESYSTEM, "Please use FAT32-formatted card"},

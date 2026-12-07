@@ -335,6 +335,7 @@ void Sound::setupDefaultExpressionPatching(ParamManager* paramManager) {
 	PatchCableSet* patchCableSet = paramManager->getPatchCableSet();
 	for (auto [source, p, userAmount] : defaultExpressionCables(synthMode)) {
 		if (patchCableSet->numPatchCables >= kMaxNumPatchCables) {
+			display->displayError(Error::TOO_MANY_PATCH_CABLES);
 			return;
 		}
 		patchCableSet->patchCables[patchCableSet->numPatchCables++].setup(
@@ -3180,6 +3181,22 @@ void Sound::applyTemplate(deluge::SoundTemplate soundTemplate, ModelStackWithThr
 	using deluge::SoundTemplate;
 	using deluge::modulation::EnvelopeFollow;
 	using deluge::modulation::EnvelopeMode;
+
+	// Each cable a template adds where the sound lacks it needs a free slot. Checked before changing anything, so the
+	// template applies whole or not at all. The DX7 and sample templates delete the sound's cables first.
+	if (soundTemplate == SoundTemplate::ADSR || soundTemplate == SoundTemplate::DRUM) {
+		PatchCableSet* cables = modelStack->paramManager->getPatchCableSet();
+		int32_t missing = 0;
+		for (auto [source, p, userAmount] : defaultExpressionCables(synthMode)) {
+			ParamDescriptor destination;
+			destination.setToHaveParamOnly(p);
+			missing += static_cast<int32_t>(cables->getPatchCableIndex(source, destination) == 255);
+		}
+		if (cables->numPatchCables + missing > kMaxNumPatchCables) {
+			display->displayError(Error::TOO_MANY_PATCH_CABLES);
+			return;
+		}
+	}
 
 	// Changing modes, oscillators and cables under sounding notes isn't worth the edge cases - Synth Mode does the same
 	killAllVoices();
