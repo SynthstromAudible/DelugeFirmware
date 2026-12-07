@@ -36,7 +36,10 @@ SHAPE_CHECKS: tuple[str, ...] = (
 
 SOURCE_SUFFIXES = frozenset({".c", ".cc", ".cpp", ".cxx"})
 HEADER_SUFFIXES = frozenset({".h", ".hh", ".hpp"})
-SKIPPED_SEGMENTS = frozenset({"target", "build", "third_party"})
+# Vendor and build output, and a crate's C ABI header directory (include/, rule 8): C, not the C++ house style.
+SKIPPED_SEGMENTS = frozenset({"target", "build", "third_party", "include"})
+# The platform directory holds the device crate and the host BSP's shims of system headers, not a C++ library.
+SKIPPED_DIRECTORIES = frozenset({"platform"})
 
 # Flags the device database carries that clang's front end does not accept.
 DROPPED_FLAGS = frozenset(
@@ -68,7 +71,7 @@ def in_scope(config: check_layers.Config, rel_path: str) -> bool:
         return False
     if rel_path.startswith(config.tree.legacy.rstrip("/") + "/"):
         return False
-    if parts[1] not in config.tree.directories:
+    if parts[1] not in config.tree.directories or parts[1] in SKIPPED_DIRECTORIES:
         return False
     return not SKIPPED_SEGMENTS.intersection(parts[2:-1])
 
@@ -88,9 +91,11 @@ def flags_for(
     """The directory and arguments to compile @p rel_path with, minus the input and output.
 
     The libraries are unity-built, so their own files are not database entries: a file takes an entry naming its
-    library's root, else the app's (an entry under the legacy tree), whose include path sees every library.
+    library's root in the same language (a C file a C entry, anything else a C++ one), else the app's (an entry under
+    the legacy tree), whose include path sees every library.
     """
     library = check_layers.owner(config, rel_path)
+    is_c = Path(rel_path).suffix == ".c"
     entry = None
     if library is not None:
         fragment = "/" + library.root.removeprefix("src/").rstrip("/") + "/"
@@ -98,7 +103,8 @@ def flags_for(
             (
                 e
                 for e in database
-                if fragment in e["file"] or fragment in e.get("output", "")
+                if (fragment in e["file"] or fragment in e.get("output", ""))
+                and (Path(e["file"]).suffix == ".c") == is_c
             ),
             None,
         )

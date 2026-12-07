@@ -16,7 +16,7 @@ import unittest
 from pathlib import Path
 
 import tidy_scope as ts
-from test_check_layers import Repo
+from test_check_layers import TABLE, Repo
 
 
 class Scope(unittest.TestCase):
@@ -50,6 +50,15 @@ class Scope(unittest.TestCase):
 
     def test_a_directory_the_table_does_not_list_is_not(self):
         self.assertFalse(ts.in_scope(self.config, "src/stray/a.h"))
+
+    def test_a_crates_c_abi_header_is_not(self):
+        self.assertFalse(
+            ts.in_scope(self.config, "src/lib/crate/include/deluge_lib_crate.h")
+        )
+
+    def test_the_platform_directory_is_not(self):
+        config = Repo(TABLE + '\n[[directory]]\npath = "platform"\n').config()
+        self.assertFalse(ts.in_scope(config, "src/platform/host/compat/arm_neon.h"))
 
     def test_scope_files_lists_the_tree_sorted(self):
         for rel in (
@@ -152,6 +161,37 @@ class Flags(unittest.TestCase):
         directory, flags = ts.flags_for(db, self.config, "src/lib/a.h")
         self.assertEqual(directory, "/b/app")
         self.assertIn("-DAPP", flags)
+
+    def test_a_cpp_file_takes_a_cpp_entry_over_a_c_one(self):
+        db = [
+            {
+                "directory": "/b/c",
+                "file": "/r/src/lib/x.c",
+                "arguments": ["cc", "-DC", "-c", "/r/src/lib/x.c"],
+            },
+            {
+                "directory": "/b/cpp",
+                "file": "/r/src/lib/y.cpp",
+                "arguments": ["cc", "-DCPP", "-c", "/r/src/lib/y.cpp"],
+            },
+        ]
+        self.assertEqual(ts.flags_for(db, self.config, "src/lib/a.h")[0], "/b/cpp")
+        self.assertEqual(ts.flags_for(db, self.config, "src/lib/z.c")[0], "/b/c")
+
+    def test_a_cpp_file_of_a_library_with_only_c_entries_takes_the_app_entry(self):
+        db = [
+            {
+                "directory": "/b/c",
+                "file": "/r/src/lib/x.c",
+                "arguments": ["cc", "-DC", "-c", "/r/src/lib/x.c"],
+            },
+            {
+                "directory": "/b/app",
+                "file": "/r/src/deluge/m.cpp",
+                "arguments": ["cc", "-DAPP", "-c", "/r/src/deluge/m.cpp"],
+            },
+        ]
+        self.assertEqual(ts.flags_for(db, self.config, "src/lib/a.h")[0], "/b/app")
 
     def test_input_output_and_dependency_flags_are_dropped(self):
         db = [
