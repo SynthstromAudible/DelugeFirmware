@@ -1837,7 +1837,10 @@ int32_t NoteRow::processCurrentPos(ModelStackWithNoteRow* modelStack, int32_t ti
 
 	// Do paramManager. A sound drum's sets are its player's: one no switch has bound yet is bound now, where it stands
 	if (drum != nullptr && drum->type == DrumType::SOUND && deluge::players::playerOf(paramManager) == nullptr
-	    && clip->output->type == OutputType::KIT) {
+	    && clip->output->type == OutputType::KIT && clip->output->getActiveClip() == clip) {
+#if ALPHA_OR_BETA_VERSION
+		deluge::players::playerDemandBinds++;
+#endif
 		static_cast<Kit*>(clip->output)->bindDrum(*static_cast<SoundDrum*>(drum));
 	}
 	const bool automated = paramManager.mightContainAutomation();

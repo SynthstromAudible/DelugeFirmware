@@ -100,6 +100,10 @@ public:
 	///        its nodes plays its base, and any other lane takes a new base.
 	void follow(const Position& at);
 
+	/// @brief [interaction] As follow(), the bases alone: a slot with no nodes takes a new published base, and the
+	/// lanes
+	///        and the publish itself are left for the render's follow (off the render a lane reads the model's).
+	void follow_bases();
 	[[nodiscard]] int32_t value(int32_t slot) const { return slots_[slot].state.value; }
 	[[nodiscard]] bool automated(int32_t slot) const { return slots_[slot].lane_size != 0; }
 	/// @brief Slot @p slot's cursor, to change: it may move now, so the ticks look at it.
@@ -157,9 +161,6 @@ public:
 	/// @brief Host test instrumentation: the manager's cursor of each slot whose base is held apart from it takes
 	///        kPoison, so an interaction reader left reading a bound set's manager reads that, not a played value.
 	void poison_cursors() const;
-	/// @brief Host test instrumentation: each slot's manager cursor takes the value the slot plays (at an unbind, so a
-	///        set no player plays reads true again).
-	void restore_cursors() const;
 #endif
 	/// @brief Turn each interpolating cursor round (a ping-pong), as a manager's set turns its interpolating params.
 	void reverse_interpolations();

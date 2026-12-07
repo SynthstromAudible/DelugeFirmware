@@ -71,6 +71,24 @@ void PlayedSetCore::follow(const Position& /*at*/) {
 	}
 }
 
+void PlayedSetCore::follow_bases() {
+	if (!source_.bound() || source_.generation() == generation_) {
+		return;
+	}
+	for (PlayedSlot& slot : slots_.first(static_cast<std::size_t>(count_))) {
+		if (slot.lane_size != 0) {
+			continue;
+		}
+		const int32_t base = source_.base(slot.key);
+		if (base != slot.base) {
+			const int32_t before = slot.state.value;
+			slot.state.value = base; // a new base; a value played over the old one (a TEMPORARY) stays
+			slot.base = base;
+			report(static_cast<int32_t>(&slot - slots_.data()), before);
+		}
+	}
+}
+
 void PlayedSetCore::copy_cursors(std::span<int32_t> keys, std::span<lane_play::PlayState> states) const {
 	for (int32_t s = 0; s < count_; s++) {
 		keys[s] = slots_[s].key;
@@ -169,17 +187,6 @@ void PlayedSetCore::poison_cursors() const {
 	}
 }
 
-void PlayedSetCore::restore_cursors() const {
-	if (!source_.bound()) {
-		return;
-	}
-	for (const PlayedSlot& slot : slots_.first(static_cast<std::size_t>(count_))) {
-		if (AutoParam* cursor = manager_cursor(source_, slot.key);
-		    cursor != nullptr && cursor->play_state().value == kPoison) {
-			cursor->setPlayed(slot.state.value);
-		}
-	}
-}
 #endif
 
 void PlayedSetCore::reverse_interpolations() {

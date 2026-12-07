@@ -23,9 +23,12 @@
 #include "modulation/params/param_set.h"
 #include "modulation/patch/compiled_routing.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "processing/engines/audio_engine.h"
 #include "processing/players/playing_value.h"
 #include "storage/flash_storage.h"
 #include "synth/voice/param_view.h"
+
+#include <optional>
 
 namespace deluge::players {
 
@@ -61,6 +64,11 @@ arp::Values ManagerReads::arp_values() const {
 	const ArpParamSet* arp = manager_->getArpParamSet();
 	if (arp == nullptr) {
 		return {};
+	}
+	// One set of values: off the render, with the render held off while a player plays them (it moves them per block)
+	std::optional<AudioExcludedSection> section;
+	if (!onRenderTier() && arp->binding() != nullptr) {
+		section.emplace();
 	}
 	arp::Values values;
 	for (std::size_t i = 0; i < arp::kParamCount; i++) {

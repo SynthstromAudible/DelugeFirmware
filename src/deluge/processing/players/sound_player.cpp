@@ -181,6 +181,15 @@ void step_lane(PlayedSetCore& set, int32_t s, const Advance& advance) {
 	set.report(s, before);
 }
 
+/// Tell each collection @p sets are bound to that it was last played at @p at (it is being unbound).
+void note_played_to(std::initializer_list<PlayedSetCore*> sets, const Position& at) {
+	for (PlayedSetCore* set : sets) {
+		if (set->bound()) {
+			set->source().collection()->notePlayedTo(at.pos, at.length);
+		}
+	}
+}
+
 /// Step each of @p sets due by now, as ParamManagerForTimeline::processCurrentPos stepped its collections: the
 /// player's countdown and each set's, ticking by ticks first where it may not interpolate.
 std::optional<int32_t> advance_sets(Schedule& schedule, const Advance& advance,
@@ -191,6 +200,7 @@ std::optional<int32_t> advance_sets(Schedule& schedule, const Advance& advance,
 	if (std::ranges::none_of(sets, [](const PlayedSetCore* set) { return set->bound() && set->any_automated(); })) {
 		return std::nullopt;
 	}
+	schedule.at = advance.at;
 	schedule.ticks_skipped += advance.ticks_since_last;
 	schedule.ticks_til_next -= advance.ticks_since_last;
 	if (schedule.ticks_til_next > 0) {
@@ -230,9 +240,14 @@ void apply_to(PlayedSetCore& set, const PlayerCommand& command) {
 	if (s < 0) {
 		return;
 	}
-	// A publish the render has not followed yet is older than this command: followed first, so the render's next
-	// block cannot take its base over the value this plays
-	set.follow(Position{});
+	// A publish the render has not followed yet is older than this command: its bases are taken first, so the render's
+	// next block cannot take one over the value this plays (off the render, the lanes are left to the render's follow)
+	if (memory::onRenderTier()) {
+		set.follow(Position{});
+	}
+	else {
+		set.follow_bases();
+	}
 	const int32_t before = set.value(s);
 	lane_play::PlayState& state = set.state(s);
 	switch (command.kind) {
@@ -346,7 +361,7 @@ SoundPlayer::~SoundPlayer() {
 void SoundPlayer::bind(const Bound<SoundSources>& sources, const Position& at) {
 	unbind();
 	sources_ = sources;
-	schedule_ = {}; // a new bind looks at its sets at the next advance
+	schedule_ = {.at = at}; // a new bind looks at its sets at the next advance
 	const SoundSources& playing = sources_.playing();
 	bind_params(unpatched_, playing.unpatched, at, true);
 	bind_params(patched_, playing.patched, at, false);
@@ -403,12 +418,7 @@ void SoundPlayer::hold_routing(const modulation::CompiledRouting* routing) {
 }
 
 void SoundPlayer::unbind() {
-#ifdef DELUGE_HOST
-	for (const PlayedSetCore* set :
-	     std::initializer_list<const PlayedSetCore*>{&unpatched_, &patched_, &cables_, &arp_}) {
-		set->restore_cursors();
-	}
-#endif
+	note_played_to({&unpatched_, &patched_, &cables_, &arp_}, schedule_.at);
 	mark(sources_.track, nullptr, this);
 	mark(sources_.clip, nullptr, this);
 	sources_ = {};
@@ -580,7 +590,7 @@ TrackPlayer::~TrackPlayer() {
 void TrackPlayer::bind(const Bound<TrackSources>& sources, const Position& at) {
 	unbind();
 	sources_ = sources;
-	schedule_ = {}; // a new bind looks at its sets at the next advance
+	schedule_ = {.at = at}; // a new bind looks at its sets at the next advance
 	const TrackSources& playing = sources_.playing();
 	bind_params(unpatched_, playing.unpatched, at, true);
 	bind_params(arp_, playing.arp, at, false);
@@ -597,10 +607,7 @@ void TrackPlayer::poison() const {
 }
 
 void TrackPlayer::unbind() {
-#ifdef DELUGE_HOST
-	unpatched_.restore_cursors();
-	arp_.restore_cursors();
-#endif
+	note_played_to({&unpatched_, &arp_}, schedule_.at);
 	mark(sources_.track, nullptr, this);
 	mark(sources_.clip, nullptr, this);
 	sources_ = {};

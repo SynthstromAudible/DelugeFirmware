@@ -214,10 +214,9 @@ describe notify_target("a param notify through a lane target", ${
 			alignas(ModelStackWithAutoParam) char a[MODEL_STACK_MAX_SIZE];
 			ModelStackWithAutoParam* stack = patched_param(f, a, params::LOCAL_OSC_A_VOLUME);
 			stack->autoParam->setCurrentValueWithNoReversionOrRecording(stack, std::numeric_limits<int32_t>::max());
-			// The playing sound's player makes the reaction, on the values it plays
+			// A write's crossing is the model's: its notify re-patches, for a set a player plays too
 			const auto play = [&](int32_t value) {
-				deluge::players::postPlayed(*stack->paramCollection, params::LOCAL_OSC_A_VOLUME,
-				                            deluge::players::PlayerCommand::Kind::TEMPORARY, value);
+				stack->autoParam->setCurrentValueWithNoReversionOrRecording(stack, value);
 			};
 			const uint32_t before = deluge::notedStructuralEdits(deluge::StructuralContainer::PATCH_CABLES);
 			play(std::numeric_limits<int32_t>::max() - 1);

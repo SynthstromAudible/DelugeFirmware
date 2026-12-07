@@ -37,6 +37,9 @@ namespace deluge::players {
 /// @brief [interaction] The value lane @p key of @p collection plays now: its player's, where one plays it; else its
 ///        manager's (a set no player plays now: one not playing, expression, MIDI, the song's).
 [[nodiscard]] int32_t shownValue(const ParamCollection& collection, int32_t key);
+/// @brief Whether lane @p key of @p collection holds something other than @p neutral: automated (the model's lane has
+///        nodes), or its value playing away from @p neutral.
+[[nodiscard]] bool containsSomething(const ParamCollection& collection, int32_t key, uint32_t neutral);
 /// @copydoc shownValue(const ParamCollection&, int32_t)
 [[nodiscard]] int32_t shownValue(const ModelStackWithAutoParam& stack);
 /// @brief [interaction] The lane's value at @p pos (an unautomated lane's reads as its view does), or, @p pos negative,

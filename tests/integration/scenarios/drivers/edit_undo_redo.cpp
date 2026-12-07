@@ -6476,6 +6476,241 @@ void playerCommandRaceTarget(Song* song) {
 	}
 }
 
+// A source's level made automated, its value still silent, makes a cable into it usable: the crossing is the model's
+// (its automation appearing), which a player's value report cannot see, so the manager's notify runs setupPatching
+// for a set a player plays too.
+void sourceSilenceTarget(Song* song) {
+	std::fprintf(io.out, "# target source-silence\n");
+	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+		if (output->type != OutputType::SYNTH || output->getActiveClip() == nullptr) {
+			continue;
+		}
+		auto& synth = *static_cast<SoundInstrument*>(output);
+		if (synth.getSynthMode() != SynthMode::SUBTRACTIVE) {
+			continue;
+		}
+		Clip* clip = output->getActiveClip();
+		synth.bindPlayer();
+		deluge::modulation::publishDirtyLanes(true);
+		alignas(ModelStackWithAutoParam) char mem[MODEL_STACK_MAX_SIZE]{};
+		ModelStackWithThreeMainThings* ms = setupModelStackWithThreeMainThingsButNoNoteRow(
+		    mem, song, deluge::model::owner_of(synth), clip, &clip->paramManager);
+		alignas(ModelStackWithAutoParam) char laneMem[MODEL_STACK_MAX_SIZE]{};
+		ModelStackWithAutoParam* noise = setupModelStackWithThreeMainThingsButNoNoteRow(
+		                                     laneMem, song, deluge::model::owner_of(synth), clip, &clip->paramManager)
+		                                     ->getPatchedAutoParamFromId(params::LOCAL_NOISE_VOLUME);
+		if (noise == nullptr || noise->autoParam == nullptr || !noise->doc()->nodes.empty()) {
+			continue;
+		}
+		const std::optional<deluge::project::ParamAddress> address = deluge::edits::addressFor(*noise);
+		if (!address) {
+			continue;
+		}
+		PatchCableSet& cables = *clip->paramManager.getPatchCableSet();
+		const deluge::synth::CableTarget target = deluge::synth::CableTarget::param(params::LOCAL_NOISE_VOLUME);
+		deluge::edits::Context ctx{*song, song->project};
+		const auto fresh = [] {
+			actionLogger.firstAction[BEFORE] = nullptr;
+			actionLogger.firstAction[AFTER] = nullptr;
+		};
+		int32_t applied = 0;
+		// Silent and unautomated, with a cable from the first local LFO into it: the cable is not usable
+		fresh();
+		deluge::edits::SetParamValue silence{*address, std::numeric_limits<int32_t>::min(), 0, 0,
+		                                     deluge::edits::SetParamValue::Resolve::EXACT};
+		applied += apply_checked(ctx, silence) == Error::NONE ? 1 : 0;
+		fresh();
+		ModelStackWithAutoParam* depth = deluge::edits::cableDepthForEdit(ms, PatchSource::LFO_LOCAL_1, target);
+		if (depth == nullptr) {
+			return;
+		}
+		deluge::edits::SetParamValue cable{*deluge::edits::addressFor(*depth), 1 << 28, 0, 0,
+		                                   deluge::edits::SetParamValue::Resolve::EXACT};
+		applied += apply_checked(ctx, cable) == Error::NONE ? 1 : 0;
+		deluge::modulation::publishDirtyLanes(true);
+		const auto usable = [&] {
+			const std::optional<size_t> c = cables.records().find(PatchSource::LFO_LOCAL_1, target);
+			return c.has_value() && static_cast<int32_t>(*c) < cables.numUsablePatchCables;
+		};
+		check(!usable(), "source-silence: a cable into a silent source is not usable");
+		// Automated over a region, the source can sound: its cable becomes usable
+		fresh();
+		deluge::edits::SetParamValue region{*address, 0, 0, clip->loopLength() / 4,
+		                                    deluge::edits::SetParamValue::Resolve::EXACT};
+		applied += apply_checked(ctx, region) == Error::NONE ? 1 : 0;
+		deluge::modulation::publishDirtyLanes(true);
+		check(usable(), "source-silence: automating the source makes its cable usable");
+		for (int32_t a = 0; a < applied; a++) {
+			revert_checked(BEFORE, false, false);
+		}
+		deluge::modulation::publishDirtyLanes(true);
+		return;
+	}
+}
+
+// A cable's played depth changing raises the reverb's recompute, as the cable set's notify did on every change: an
+// automated cable to the reverb amount re-picks the reverb candidate.
+void cableReverbTarget(Song* song) {
+	namespace players = deluge::players;
+	std::fprintf(io.out, "# target cable-reverb\n");
+	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+		if (output->type != OutputType::SYNTH || output->getActiveClip() == nullptr) {
+			continue;
+		}
+		auto& synth = *static_cast<SoundInstrument*>(output);
+		synth.bindPlayer();
+		PatchCableSet& cables = *output->getActiveClip()->paramManager.getPatchCableSet();
+		if (cables.numPatchCables == 0) {
+			continue;
+		}
+		const int32_t key = PatchCableSet::getParamId(cables.patchCables[0].destination, cables.patchCables[0].from);
+		const std::optional<int32_t> held = players::playingValue(cables, key);
+		if (!held) {
+			continue;
+		}
+		AudioEngine::mustUpdateReverbParamsBeforeNextRender = false;
+		players::postPlayed(cables, key, players::PlayerCommand::Kind::TEMPORARY, *held ^ 0x00100000);
+		check(AudioEngine::mustUpdateReverbParamsBeforeNextRender,
+		      "cable-reverb: a cable's change raises the reverb flag");
+		players::postPlayed(cables, key, players::PlayerCommand::Kind::TEMPORARY, *held);
+		return;
+	}
+}
+
+// A clip a player played and plays no longer (another clip of its synth launched) shows its lanes at the position it
+// was last played: an automated lane's value there, any other its base, never its manager's cursor (which no step has
+// moved since the bind).
+void unplayedClipShowsLaneTarget(Song* song) {
+	namespace players = deluge::players;
+	std::fprintf(io.out, "# target unplayed-clip-shows-lane\n");
+	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+		if (output->type != OutputType::SYNTH || output->getActiveClip() == nullptr) {
+			continue;
+		}
+		auto& synth = *static_cast<SoundInstrument*>(output);
+		Clip* clip = output->getActiveClip();
+		PatchedParamSet& patched = *clip->paramManager.getPatchedParamSet();
+		int32_t key = -1;
+		for (int32_t p = 0; p < patched.getNumParams() && key < 0; p++) {
+			const deluge::project::DocAutoParam* lane = patched.findDocParamForKey(p);
+			if (lane != nullptr && std::ssize(lane->nodes) >= 2) {
+				key = p;
+			}
+		}
+		if (key < 0) {
+			continue;
+		}
+		const deluge::project::DocAutoParam& lane = *patched.findDocParamForKey(key);
+		const int32_t length = clip->loopLength();
+		const int32_t pos = (lane.nodes[0].pos + lane.nodes[1].pos) / 2; // between its first two nodes
+		const int32_t held = clip->lastProcessedPos;
+		clip->lastProcessedPos = pos;
+		synth.bindPlayer();      // played there
+		synth.player().unbind(); // and no longer
+		patched.params[key].setPlayed(deluge::project::getValueAtPos(deluge::project::LaneView::of(lane),
+		                                                             static_cast<uint32_t>(pos), length, false)
+		                              ^ 0x01234567); // a cursor no step moved
+		const int32_t expected = deluge::project::getValueAtPos(deluge::project::LaneView::of(lane),
+		                                                        static_cast<uint32_t>(pos), length, false);
+		check(players::shownValue(patched, key) == expected,
+		      "unplayed-clip-shows-lane: an automated lane shows its value where it was last played");
+		clip->lastProcessedPos = held;
+		synth.bindPlayer();
+		return;
+	}
+}
+
+// A command on the interaction tier after a publish the render has not followed, the model since changed again: the
+// render still follows that publish's lanes (the command takes only its bases), so a lane the snapshot automates plays
+// as automated though the model's lane, unpublished, has lost its nodes.
+void commandKeepsPublishTarget(Song* song) {
+	namespace players = deluge::players;
+	std::fprintf(io.out, "# target command-keeps-publish\n");
+	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+		if (output->type != OutputType::SYNTH || output->getActiveClip() == nullptr) {
+			continue;
+		}
+		auto& synth = *static_cast<SoundInstrument*>(output);
+		PatchedParamSet& patched = *output->getActiveClip()->paramManager.getPatchedParamSet();
+		constexpr int32_t kAutomated = deluge::modulation::params::LOCAL_LPF_FREQ;
+		constexpr int32_t kCommanded = deluge::modulation::params::LOCAL_LPF_RESONANCE;
+		deluge::project::DocAutoParam* lane = patched.findDocParamForKey(kAutomated);
+		if (lane == nullptr || !lane->nodes.empty() || !patched.findDocParamForKey(kCommanded)) {
+			continue;
+		}
+		synth.bindPlayer();
+		deluge::modulation::publishDirtyLanes(true);
+		{
+			AudioExcludedSection section;
+			deluge::memory::noteRenderBlock(true); // the render's block: its lanes are the snapshot's
+			players::playBlock(*song);
+			deluge::memory::noteRenderBlock(false);
+		}
+		const deluge::project::DocAutoParam kept = *lane;
+		const int32_t length = output->getActiveClip()->loopLength();
+		{
+			deluge::project::EditGuard guard{deluge::project::ModelEdit::PARAM_STORE};
+			deluge::project::setNodeAtPos(*lane, 0, 1 << 28, true);
+			deluge::project::setNodeAtPos(*lane, length / 2, -(1 << 28), true);
+		}
+		deluge::modulation::markLanesChanged(patched);
+		deluge::modulation::publishDirtyLanes(true); // the render has not followed it yet
+		{
+			deluge::project::EditGuard guard{deluge::project::ModelEdit::PARAM_STORE};
+			lane->nodes.clear(); // the model moves on, unpublished
+		}
+		const std::optional<int32_t> resonance = players::playingValue(patched, kCommanded);
+		players::postPlayed(patched, kCommanded, players::PlayerCommand::Kind::TEMPORARY,
+		                    resonance.value_or(0) ^ 0x00100000);
+		{
+			AudioExcludedSection section;
+			deluge::memory::noteRenderBlock(true); // the render's block: its lanes are the snapshot's
+			players::playBlock(*song);
+			deluge::memory::noteRenderBlock(false);
+		}
+		check(synth.player().automated(kAutomated),
+		      "command-keeps-publish: the render follows the publish's lanes after a command");
+		{
+			deluge::project::EditGuard guard{deluge::project::ModelEdit::PARAM_STORE};
+			*lane = kept;
+		}
+		deluge::modulation::markLanesChanged(patched);
+		deluge::modulation::publishDirtyLanes(true);
+		synth.bindPlayer();
+		return;
+	}
+}
+
+// A sound drum's row of a kit clip that is not the kit's active one does not bind the drum's player when it steps: the
+// player plays the active clip's row, and a bind there would rebind (and re-patch) at every step.
+void inactiveRowBindsNothingTarget(Song* song) {
+	namespace players = deluge::players;
+	std::fprintf(io.out, "# target inactive-row-binds-nothing\n");
+	for (Clip* candidate : song->live.clips.session_clips) {
+		if (candidate->type != ClipType::INSTRUMENT || candidate->output == nullptr
+		    || candidate->output->type != OutputType::KIT || candidate->output->getActiveClip() == candidate) {
+			continue;
+		}
+		auto* clip = static_cast<InstrumentClip*>(candidate);
+		for (int32_t i = 0; i < std::ssize(clip->noteRows); i++) {
+			NoteRow& row = clip->noteRows[i];
+			if (row.drum == nullptr || row.drum->type != DrumType::SOUND
+			    || players::playerOf(row.paramManager) != nullptr) {
+				continue;
+			}
+			alignas(ModelStackWithNoteRow) char mem[MODEL_STACK_MAX_SIZE]{};
+			ModelStackWithNoteRow* ms =
+			    setupModelStackWithTimelineCounter(mem, song, clip)->addNoteRow(clip->getNoteRowId(&row, i), &row);
+			PendingNoteOnList pending{};
+			const uint32_t before = players::playerDemandBinds;
+			(void)row.processCurrentPos(ms, 0, &pending);
+			check(players::playerDemandBinds == before,
+			      "inactive-row-binds-nothing: a row of an inactive clip binds nothing");
+			return;
+		}
+	}
+}
+
 // Every published snapshot holds every lane's base under the key its lanes use, nodes or not: a base edited with the
 // clock stopped on a lane without nodes is in the next snapshot, and a snapshot that cannot be built leaves the
 // published one in place until the next publish.
@@ -7757,6 +7992,11 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	playerReactionTarget(song);
 	playerShownTarget(song);
 	playerCommandRaceTarget(song);
+	sourceSilenceTarget(song);
+	cableReverbTarget(song);
+	unplayedClipShowsLaneTarget(song);
+	commandKeepsPublishTarget(song);
+	inactiveRowBindsNothingTarget(song);
 	basePublishedTarget(song);
 	routingPublishedTarget(song);
 	cliplessPublishedTarget(song);

@@ -658,6 +658,34 @@ void PatchedParamSet::notifyParamModifiedInSomeWay(const deluge::bridge::LaneTar
                                                    bool automationChanged, bool automatedBefore, bool automatedNow) {
 	ParamSet::notifyParamModifiedInSomeWay(lane, oldValue, automationChanged, automatedBefore, automatedNow);
 
+	// Because some patch cables are marked as "unusable" under certain circumstances, see if those circumstances have
+	// changed. The model's crossing (its automation appearing or going, or a value written across silence), seen here
+	// for a set a player plays too: a player's report of its played value cannot see automation appear
+	switch (lane.param_id) {
+	case params::LOCAL_OSC_A_VOLUME:
+	case params::LOCAL_OSC_B_VOLUME:
+	case params::LOCAL_DX7_LEVEL:
+	case params::LOCAL_NOISE_VOLUME:
+	case params::LOCAL_MODULATOR_0_VOLUME:
+	case params::LOCAL_MODULATOR_1_VOLUME:
+	case params::LOCAL_CARRIER_0_FEEDBACK:
+	case params::LOCAL_CARRIER_1_FEEDBACK:
+	case params::LOCAL_MODULATOR_0_FEEDBACK:
+	case params::LOCAL_MODULATOR_1_FEEDBACK: {
+		constexpr uint32_t kSilent = static_cast<uint32_t>(std::numeric_limits<int32_t>::min());
+		const bool containsSomethingNow =
+		    automatedNow || static_cast<uint32_t>(deluge::players::shownValue(*this, lane.param_id)) != kSilent;
+		const bool containedSomethingBefore = AutoParam::containedSomethingBefore(automatedBefore, oldValue, kSilent);
+		if (containedSomethingBefore != containsSomethingNow) {
+			// Only this ParamManager's patching changes: its param preset value is the one that moved.
+			lane.manager->getPatchCableSet()->setupPatching(deluge::model::sound_of(lane.owner), *lane.manager);
+		}
+		break;
+	}
+	default:
+		break;
+	}
+
 	// A set a player plays: the player makes the Sound's reactions (Sound::playedValueChanged)
 	if (binding() != nullptr) {
 		return;
@@ -674,28 +702,6 @@ void PatchedParamSet::notifyParamModifiedInSomeWay(const deluge::bridge::LaneTar
 			if (lane.param_id == params::GLOBAL_REVERB_AMOUNT) {
 				AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
 			}
-		}
-	}
-
-	// Because some patch cables are marked as "unusable" under certain circumstances, see if those circumstances have
-	// changed
-	switch (lane.param_id) {
-	case params::LOCAL_OSC_A_VOLUME:
-	case params::LOCAL_OSC_B_VOLUME:
-	case params::LOCAL_DX7_LEVEL:
-	case params::LOCAL_NOISE_VOLUME:
-	case params::LOCAL_MODULATOR_0_VOLUME:
-	case params::LOCAL_MODULATOR_1_VOLUME:
-	case params::LOCAL_CARRIER_0_FEEDBACK:
-	case params::LOCAL_CARRIER_1_FEEDBACK:
-	case params::LOCAL_MODULATOR_0_FEEDBACK:
-	case params::LOCAL_MODULATOR_1_FEEDBACK:
-		bool containsSomethingNow = lane.auto_param->containsSomething(*deluge::bridge::doc_of(lane), -2147483648);
-		bool containedSomethingBefore = AutoParam::containedSomethingBefore(automatedBefore, oldValue, -2147483648);
-		if (containedSomethingBefore != containsSomethingNow) {
-
-			// Only this ParamManager's patching changes: its param preset value is the one that moved.
-			lane.manager->getPatchCableSet()->setupPatching(deluge::model::sound_of(lane.owner), *lane.manager);
 		}
 	}
 }

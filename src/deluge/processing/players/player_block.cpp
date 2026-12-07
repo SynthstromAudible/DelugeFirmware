@@ -38,6 +38,7 @@ namespace deluge::players {
 
 #if ALPHA_OR_BETA_VERSION
 uint32_t playerLateBinds = 0;
+uint32_t playerDemandBinds = 0;
 uint32_t playerManagerReads = 0;
 uint32_t soundFamilyManagerSteps = 0;
 uint32_t soundFamilyManagerTicks = 0;

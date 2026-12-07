@@ -74,6 +74,8 @@ void noteManagerStep(ParamCollection& collection);
 void noteManagerTick(ParamCollection& collection);
 
 #if ALPHA_OR_BETA_VERSION
+/// Binds a clip's or row's step made because no switch routine had bound its player.
+extern uint32_t playerDemandBinds;
 /// Binds playBlock made because no switch routine had: each a switch path that does not call bindPlayer.
 extern uint32_t playerLateBinds;
 /// Render reads that fell back to a manager for want of a player playing it.

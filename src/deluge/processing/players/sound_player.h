@@ -40,6 +40,7 @@ namespace deluge::players {
 struct Schedule {
 	int32_t ticks_til_next{};
 	int32_t ticks_skipped{};
+	Position at; ///< where it last played (its bind or its last advance)
 };
 
 /// @brief The sets a sound plays: its unpatched, patched, cable and arp sets, and (until a2c) their manager.

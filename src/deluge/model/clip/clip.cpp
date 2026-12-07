@@ -410,6 +410,9 @@ playingForwardNow:
 	const bool soundFamily =
 	    output->type == OutputType::SYNTH || output->type == OutputType::KIT || output->type == OutputType::AUDIO;
 	if (soundFamily && deluge::players::playerOf(paramManager) == nullptr && output->getActiveClip() == this) {
+#if ALPHA_OR_BETA_VERSION
+		deluge::players::playerDemandBinds++;
+#endif
 		output->bindPlayer();
 	}
 	const bool automated = paramManager.mightContainAutomation();
