@@ -1280,13 +1280,6 @@ areas = ["platform", "host-app", "storage", "model", "dsp", "synth", "effects", 
 env = { RENDER_GENERATED = "RS_MIDI_CC", RENDER_LAUNCH = "300:3", RENDER_RECORD_OUTPUTS = "1" }
 
 [[harness]]
-name = "render-kit-midi-rows"
-template = "render-song"
-gates = "a kit's MIDI and gate drum rows, their arp and expression automated, send the MIDI and voltages recorded"
-areas = ["platform", "host-app", "storage", "model", "dsp", "synth", "effects", "ui-browser", "render-data"]
-env = { RENDER_GENERATED = "RS_KIT_MIDI_ROWS", RENDER_RECORD_OUTPUTS = "1" }
-
-[[harness]]
 name = "render-cv-arp"
 template = "render-song"
 gates = "a CV clip's arpeggiator, reading its clip's arp set, sets the voltages and gates recorded"

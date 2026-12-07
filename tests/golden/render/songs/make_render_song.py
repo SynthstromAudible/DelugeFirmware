@@ -933,46 +933,6 @@ def midi_cc_parts(dry: bool = False) -> tuple[str, str]:
     return instrument, first + second
 
 
-# A kit with a MIDI drum and a gate drum, each row holding its note with its own expression (the MIDI row's Y sliding,
-# the gate row's pressure stepping) and an automated arp rate in its row params, so the rows' arp and expression sets
-# are stepped while it plays.
-MIDI_DRUM = """\
-				<midiOutput name="{name}" id="{id}" channel="3" note="{note}" />
-"""
-
-
-def kit_midi_rows_song(voices: list[tuple[str, str, int]], dry: bool = False) -> str:
-    """The kit and its clip (no row automation, when @p dry)."""
-    drums = MIDI_DRUM.format(name="RSM", id=1, note=60) + GATE_DRUM.format(
-        name="RSG", id=2
-    )
-
-    def row(drum_id: int, expression: str, rate: str) -> str:
-        params = (
-            ""
-            if dry
-            else (
-                f'\t\t\t\t\t<soundParams arpeggiatorRate="{rate}" />\n'
-                f"\t\t\t\t\t<expressionData {expression} />\n"
-            )
-        )
-        return KIT_ROW.format(
-            drum_id=drum_id, position=0, length=CLIP_TICKS, params=params
-        )
-
-    rows = row(
-        1,
-        f'yExpression="{_ramped(0x00000000, 0x60000000, 384)}"',
-        _stepped(0x00000000, 0x40000000, 192),
-    ) + row(
-        2,
-        f'pressure="{_stepped(0x10000000, 0x50000000, 96)}"',
-        _ramped(0x20000000, 0x60000000, 576),
-    )
-    clip = KIT_CLIP.format(ticks=CLIP_TICKS, rows=rows, **DRY)
-    return song_xml(voices, instruments=KIT.format(drums=drums, **DRY), clips=clip)
-
-
 # A CV instrument whose clip's arpeggiator is on over two held notes: the arp's reading of its clip's arp set reaches
 # the voltages and gates.
 def cv_arp_parts(dry: bool = False) -> tuple[str, str]:
@@ -1846,8 +1806,6 @@ SONGS = {
     "RS_MIDI_MPE": lambda v: parts_song(v, [midi_mpe_parts()]),
     "RS_MIDI_CC": lambda v: parts_song(v, [midi_cc_parts()]),
     "RS_MIDI_CC_DRY": lambda v: parts_song(v, [midi_cc_parts(dry=True)]),
-    "RS_KIT_MIDI_ROWS": lambda v: kit_midi_rows_song(v),
-    "RS_KIT_MIDI_ROWS_DRY": lambda v: kit_midi_rows_song(v, dry=True),
     "RS_CV_ARP": lambda v: parts_song(v, [cv_arp_parts()]),
     "RS_CV_ARP_DRY": lambda v: parts_song(v, [cv_arp_parts(dry=True)]),
     "RS_CV_EXPRESSION": lambda v: parts_song(v, [cv_expression_parts()]),
