@@ -66,6 +66,8 @@
 ///     in (deluge::effects::delay_off_silenced_blocks); the check requires none.
 ///   - `RS-DELAY-ARENA shortfalls=<n> regions=<r> jobs=<j>`: tapes the render could not take from the delay arena
 ///     (the check requires none), the regions it holds at the end, and how often its job maintained it.
+///   - `RS-PLAYER-SHADOW blocks=<n> mismatches=<m>`: the blocks the players' shadow compared and the lanes, summed
+///     over them, whose player played another value than its manager (the check requires none; the first is printed).
 ///   - `RS-STUTTER block=<b> begin|end owner=<o>` and `RS-STUTTER block=<b> rate=<v> owner=<o>`: a stutter begun or
 ///     ended, or its rate turned (RENDER_STUTTER, RENDER_STUTTER_RATE). After the run,
 ///     `RS-STUTTER applied=<n> asked=<m> stuttered=<k>`: a failure unless every begin and end was made, an owner
@@ -155,6 +157,7 @@
 #include "playback/playback_handler.h"
 #include "playback/playhead_checks.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/player_block.h"
 #include "scenarios/slot_coherence.h"
 #include "util/structural_edit_probe.h"
 
@@ -711,15 +714,17 @@ void readPlayFrom() {
 /// arrangement's start, and a knob turned on one (RENDER_KNOB) clones it into a take that repeats it at each loop end.
 bool g_arrangeRecord = false;
 
-/// RENDER_KNOB: `<block>:<synth|kit|audio>:<lpf|volume>:<value>,...`, ascending; empty by default. At each block,
+/// RENDER_KNOB: `<block>:<synth|kit|audio|row>:<lpf|volume>:<value>,...`, ascending; empty by default. At each block,
 /// counted from playback's start, the low-pass cutoff or the volume of that output's session clip is set to @c value
 /// (signed Q31) as a knob turns it: by its SetParamValue Edit, written where a knob writes (into the take while the
-/// arrangement records the clip).
+/// arrangement records the clip). `row` turns the session kit clip's first row's sound (the lane RENDER_SOURCE_EDIT
+/// automates): over automation while playing, the knob overrides it until a node.
 struct KnobTurn {
 	uint64_t block;
 	OutputType type;
 	bool lpf;
 	int32_t value;
+	bool row = false;
 };
 std::vector<KnobTurn> g_knobAt;
 
@@ -795,15 +800,15 @@ void readArrangeRecord() {
 		unsigned long long block = 0;
 		long long value = 0;
 		if (std::sscanf(item.c_str(), "%llu:%7[a-z]:%7[a-z]:%lld", &block, type, param, &value) != 4) {
-			g_report.fail("KNOB a knob turn is not <block>:<synth|kit|audio>:<lpf|volume>:<value>");
+			g_report.fail("KNOB a knob turn is not <block>:<synth|kit|audio|row>:<lpf|volume>:<value>");
 			continue;
 		}
 		const std::string kind = type;
 		g_knobAt.push_back({block,
-		                    kind == "synth" ? OutputType::SYNTH
-		                    : kind == "kit" ? OutputType::KIT
-		                                    : OutputType::AUDIO,
-		                    std::strcmp(param, "lpf") == 0, static_cast<int32_t>(value)});
+		                    kind == "synth"                    ? OutputType::SYNTH
+		                    : (kind == "kit" || kind == "row") ? OutputType::KIT
+		                                                       : OutputType::AUDIO,
+		                    std::strcmp(param, "lpf") == 0, static_cast<int32_t>(value), kind == "row"});
 	}
 }
 
@@ -959,8 +964,36 @@ Clip* sessionClipOf(OutputType type) {
 	return nullptr;
 }
 
+/// @brief Turn the session kit clip's first row's knob (@p turn names its param) at render block @p block.
+void turnRowKnob(uint64_t block, const KnobTurn& turn) {
+	auto* clip = static_cast<InstrumentClip*>(sessionClipOf(OutputType::KIT));
+	NoteRow* row = clip != nullptr && !clip->noteRows.empty() ? &clip->noteRows[0] : nullptr;
+	if (row == nullptr || row->drum == nullptr) {
+		g_report.fail("KNOB the song has no session kit clip with a drum row");
+		return;
+	}
+	namespace params = deluge::modulation::params;
+	const int32_t id = turn.lpf ? params::LOCAL_LPF_FREQ : params::LOCAL_VOLUME;
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithAutoParam* lane =
+	    setupModelStackWithThreeMainThingsIncludingNoteRow(memory, currentSong, clip, clip->getNoteRowId(row, 0), row,
+	                                                       deluge::model::owner_of(*row->drum), &row->paramManager)
+	        ->getPatchedAutoParamFromId(id);
+	deluge::edits::Context context{*currentSong, currentSong->project};
+	deluge::edits::SetParamValue edit{*deluge::edits::addressFor(*lane), turn.value, 0, 0,
+	                                  deluge::edits::SetParamValue::Resolve::WRITE};
+	const bool applied = deluge::edits::apply(context, edit) == Error::NONE;
+	g_knobsApplied += applied ? 1 : 0;
+	printf("RS-KNOB block=%llu param=%d value=%d row=1 applied=%d\n", static_cast<unsigned long long>(block), id,
+	       turn.value, applied ? 1 : 0);
+}
+
 /// @brief Turn @p turn's knob at render block @p block.
 void turnKnob(uint64_t block, const KnobTurn& turn) {
+	if (turn.row) {
+		turnRowKnob(block, turn);
+		return;
+	}
 	Clip* clip = sessionClipOf(turn.type);
 	if (clip == nullptr) {
 		g_report.fail("KNOB the song has no session clip of the output a knob turn names");
@@ -1756,6 +1789,20 @@ void report() {
 	}
 	if (deluge::modulation::laneRequestOverflows != 0) {
 		g_report.fail("SNAPSHOT a lane request the render made found the queue full");
+	}
+	printf("RS-PLAYER-SHADOW blocks=%u mismatches=%u\n", deluge::players::playerShadowBlocks,
+	       deluge::players::playerShadowMismatches);
+	if (deluge::players::playerShadowMismatches != 0) {
+		const deluge::players::ShadowMismatch& first = deluge::players::playerShadowFirst;
+		printf("RS-PLAYER-SHADOW first block=%u automated=%d increments=%d/%d overriding=%u/%u\n", first.block,
+		       first.automated ? 1 : 0, first.player_increment, first.manager_increment, first.player_overriding,
+		       first.manager_overriding);
+		printf("RS-PLAYER-SHADOW first kind=%d key=%d player=%d manager=%d\n",
+		       first.collection != nullptr
+		           ? static_cast<int>(const_cast<ParamCollection*>(first.collection)->getParamKind())
+		           : -1,
+		       first.key, first.player, first.manager);
+		g_report.fail("PLAYER-SHADOW a player played another value than its manager");
 	}
 	printf("RS-LANES splits=%u\n", deluge::modulation::laneSplits);
 	if (deluge::modulation::laneSplits != 0) {

@@ -32,6 +32,7 @@
 #include "modulation/params/tick_interpolation.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
+#include "processing/players/binding.h"
 #include <new>
 
 ParamManager::ParamManager() {
@@ -511,6 +512,9 @@ void ParamManagerForTimeline::processCurrentPos(ModelStackWithThreeMainThings* m
 		// MIDI output means expression values well outside 0-127.
 		if (!mayInterpolate && (summary->whichParamsAreInterpolating[0] != 0u)) {
 			summary->paramCollection->tickTicks(ticksSkipped, modelStackWithParamCollection);
+			if (deluge::players::Binding* binding = summary->paramCollection->binding()) {
+				binding->ticked_ticks(*summary->paramCollection, ticksSkipped);
+			}
 		}
 
 		summary->paramCollection->processCurrentPos(modelStackWithParamCollection, ticksSkipped, reversed, didPingpong,
@@ -646,6 +650,10 @@ void ParamManagerForTimeline::tickSamples(int32_t numSamples, ModelStackWithThre
 		ModelStackWithParamCollection* modelStackWithParamCollection =
 		    modelStack->addParamCollection(summary->paramCollection, summary);
 		summary->paramCollection->tickSamples(numSamples, modelStackWithParamCollection);
+		if (deluge::players::Binding* binding = summary->paramCollection->binding()) {
+			binding->ticked_samples(*summary->paramCollection, numSamples,
+			                        playbackHandler.getTimePerInternalTickInverse());
+		}
 		summary++;
 	} while (summary->paramCollection);
 }

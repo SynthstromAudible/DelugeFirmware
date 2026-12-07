@@ -156,6 +156,9 @@ public:
 	void notifyPingpongOccurred(ModelStackWithParamCollection* modelStack) final;
 
 	int32_t getNumParams() { return numParams_; }
+	[[nodiscard]] const AutoParam* cursorFor(int32_t key) const override {
+		return (key >= 0 && key < numParams_) ? &params[key] : nullptr;
+	}
 
 	ModelStackWithAutoParam* getAutoParamFromId(ModelStackWithParamId* modelStack, bool allowCreation = true) final;
 	void notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& lane, int32_t oldValue, bool automationChanged,

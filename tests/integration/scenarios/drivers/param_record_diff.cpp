@@ -55,6 +55,7 @@
 #include "playback/mode/arrangement.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/player_block.h"
 #include "project/edit_guard.h"
 #include "project/param_automation.h"
 #include "project/param_edit.h"
@@ -207,6 +208,12 @@ void renderBlockStart() {
 	}
 	if (deluge::modulation::unheldLaneWrites != 0) {
 		std::fprintf(io.err, "the render's unheld lane was written\n");
+		probeFailed = true;
+	}
+	if (deluge::players::playerShadowMismatches != 0) {
+		const deluge::players::ShadowMismatch& first = deluge::players::playerShadowFirst;
+		std::fprintf(io.err, "players played %u values their managers did not (first key %d: %d against %d)\n",
+		             deluge::players::playerShadowMismatches, first.key, first.player, first.manager);
 		probeFailed = true;
 	}
 #endif

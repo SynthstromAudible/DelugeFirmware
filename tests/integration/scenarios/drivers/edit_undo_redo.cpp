@@ -102,6 +102,7 @@
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "playback/recording_pass.h"
+#include "processing/players/player_block.h"
 #include "processing/players/sound_player.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
@@ -7514,6 +7515,12 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	// The interaction tier's lanes are the render's, after every target's mutations too.
 	laneAgreementTarget(song);
 	check(deluge::modulation::laneSplits == 0, "every lane the interaction tier resolved is the render's");
+	if (deluge::players::playerShadowMismatches != 0) {
+		std::fprintf(io.out, "# player-shadow mismatches=%u first key=%d player=%d manager=%d\n",
+		             deluge::players::playerShadowMismatches, deluge::players::playerShadowFirst.key,
+		             deluge::players::playerShadowFirst.player, deluge::players::playerShadowFirst.manager);
+	}
+	check(deluge::players::playerShadowMismatches == 0, "each player played what its manager did, every block");
 #endif
 	clipListsTarget(song);
 	clipStatesTarget(song);

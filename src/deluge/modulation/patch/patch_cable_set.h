@@ -85,6 +85,7 @@ public:
 	deluge::project::DocAutoParam* findDocParamForKey(int32_t paramId) override;
 	/// @copydoc ParamCollection::cableStructure
 	[[nodiscard]] deluge::modulation::CableStructure cableStructure() const override;
+	[[nodiscard]] const AutoParam* cursorFor(int32_t key) const override;
 	/// @copydoc ParamCollection::forEachStoredLane
 	void
 	forEachStoredLane(deluge::base::function_ref<void(int32_t, const deluge::project::DocAutoParam&)> visit) override;

@@ -33,6 +33,20 @@ class CompiledRouting;
 
 namespace deluge::players {
 
+/// @brief The first lane a shadow comparison found playing another value than its manager.
+struct ShadowMismatch {
+	const ParamCollection* collection{};
+	int32_t key{};
+	int32_t player{};
+	int32_t manager{};
+	uint32_t block{};             ///< the shadow's block count when it was found
+	int32_t player_increment{};   ///< the player's interpolation, per half tick
+	int32_t manager_increment{};  ///< the manager's
+	uint32_t player_overriding{}; ///< the player's override word
+	uint32_t manager_overriding{};
+	bool automated{}; ///< whether the player's lane has nodes
+};
+
 /// @brief The sets a sound plays: its unpatched, patched, cable and arp sets, and (until a2c) their manager.
 struct SoundSources {
 	PublishedSource unpatched;
@@ -103,6 +117,18 @@ public:
 	[[nodiscard]] const Bound<SoundSources>& sources() const { return sources_; }
 
 	void sourceGone(const ParamCollection& collection) override;
+	void stepped(const ParamCollection& collection, int32_t key, const lane_play::Context& where, bool plays_published,
+	             bool copy_written, const lane_play::PlayState& manager) override;
+	void ticked_samples(const ParamCollection& collection, int32_t samples, int32_t time_per_tick_inverse) override;
+	void ticked_ticks(const ParamCollection& collection, int32_t ticks) override;
+	/// @brief [render] Whether @p command is for a lane of a set this player is bound to.
+	[[nodiscard]] bool serves(const struct PlayerCommand& command) const;
+	/// @brief [render] Apply @p command to its lane's cursor.
+	void apply(const struct PlayerCommand& command);
+	/// @brief [render] Take each bound lane's cursor from its collection's manager (the shadow's bind).
+	void adopt_cursors();
+	/// @brief [render] How many bound lanes play another value than their manager does, the first noted in @p first.
+	[[nodiscard]] int32_t mismatches(struct ShadowMismatch* first) const;
 
 private:
 	void hold_routing(const modulation::CompiledRouting* routing);
@@ -152,6 +178,18 @@ public:
 	[[nodiscard]] const Bound<TrackSources>& sources() const { return sources_; }
 
 	void sourceGone(const ParamCollection& collection) override;
+	void stepped(const ParamCollection& collection, int32_t key, const lane_play::Context& where, bool plays_published,
+	             bool copy_written, const lane_play::PlayState& manager) override;
+	void ticked_samples(const ParamCollection& collection, int32_t samples, int32_t time_per_tick_inverse) override;
+	void ticked_ticks(const ParamCollection& collection, int32_t ticks) override;
+	/// @brief [render] Whether @p command is for a lane of a set this player is bound to.
+	[[nodiscard]] bool serves(const struct PlayerCommand& command) const;
+	/// @brief [render] Apply @p command to its lane's cursor.
+	void apply(const struct PlayerCommand& command);
+	/// @brief [render] Take each bound lane's cursor from its collection's manager (the shadow's bind).
+	void adopt_cursors();
+	/// @brief [render] How many bound lanes play another value than their manager does, the first noted in @p first.
+	[[nodiscard]] int32_t mismatches(struct ShadowMismatch* first) const;
 
 private:
 	Bound<TrackSources> sources_;

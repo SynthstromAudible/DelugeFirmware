@@ -54,6 +54,8 @@
 #include "playback/playhead_checks.h"
 #include "playback/recording_pass.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/binding.h"
+#include "processing/players/player_commands.h"
 #include "project/edit_guard.h"
 #include "project/param_automation.h"
 #include "project/param_edit.h" // the DOM kernels the engine edit ops forward to
@@ -376,6 +378,10 @@ void AutoParam::setCurrentValueInResponseToUserInput(int32_t value, const deluge
 				// Played now, before the render can move it on. Its base is the kernel's to write, after it has read
 				// the old one for where the cleared stretch returns to.
 				setPlayed(value);
+				deluge::players::postPlayed(*lane.collection, lane.param_id,
+				                            doMPEMode ? deluge::players::PlayerCommand::Kind::TEMPORARY
+				                                      : deluge::players::PlayerCommand::Kind::LATCH,
+				                            value);
 				automationChanged = true;
 				recorded = true;
 			}
@@ -409,6 +415,11 @@ getOut:
 		setBase(*deluge::bridge::doc_of(lane), value);
 		deluge::modulation::postLaneCommand(lane, {.kind = deluge::modulation::LaneCommand::Kind::BASE, .value = value},
 		                                    0);
+		// Over the lane's nodes, the value plays until the override ends: the snapshot does not hold that
+		if (isPlaying && !deluge::bridge::doc_of(lane)->nodes.empty()) {
+			deluge::players::postPlayed(*lane.collection, lane.param_id, deluge::players::PlayerCommand::Kind::OVERRIDE,
+			                            play_.value, play_.overriding);
+		}
 	}
 	bool automatedNow = recorded || isAutomated(*deluge::bridge::doc_of(lane));
 	lane.collection->notifyParamModifiedInSomeWay(lane, oldValue, automationChanged, automatedBefore, automatedNow);
@@ -513,6 +524,10 @@ void AutoParam::projectScalarFromStore(const deluge::bridge::LaneTarget& lane, i
 		overrideFromNow(lane);
 	}
 	playBase(*modelStack->doc());
+	if (isPlaying && !nodesRef.empty()) {
+		deluge::players::postPlayed(*lane.collection, lane.param_id, deluge::players::PlayerCommand::Kind::OVERRIDE,
+		                            play_.value, play_.overriding);
+	}
 	bool automatedNow = isAutomated(*modelStack->doc());
 	lane.collection->notifyParamModifiedInSomeWay(lane, oldValue, false, automatedNow, automatedNow);
 }
@@ -536,6 +551,10 @@ void AutoParam::projectRegionFromStore(const deluge::bridge::LaneTarget& lane, i
 		view.notifyParamAutomationOccurred(modelStack->paramManager);
 	}
 	playBase(*modelStack->doc());
+	// The cursor moved here, not by the snapshot: the player is told
+	deluge::players::postPlayed(*lane.collection, lane.param_id, deluge::players::PlayerCommand::Kind::TEMPORARY,
+	                            play_.value, 0,
+	                            result.currentValueEffect != RegionCurrentValueEffect::SetAndResetInterp);
 	bool automatedNow = isAutomated(*modelStack->doc());
 	lane.collection->notifyParamModifiedInSomeWay(lane, oldValue, result.automationChanged, automatedBefore,
 	                                              automatedNow);
@@ -629,6 +648,10 @@ int32_t AutoParam::processCurrentPos(ModelStackWithAutoParam const* modelStack, 
 		}
 	}
 	const lane_play::Step step = lane_play::step(lane, play_, where, recordingCopy, playsPublished);
+	if (deluge::players::Binding* binding = modelStack->paramCollection->binding()) {
+		binding->stepped(*modelStack->paramCollection, modelStack->paramId, where, playsPublished, step.copy_written,
+		                 play_);
+	}
 	if (step.stray) {
 		deluge::modulation::requestStrayNodeErased(*modelStack->paramCollection, modelStack->paramId,
 		                                           lane[lane.size() - 1].pos);

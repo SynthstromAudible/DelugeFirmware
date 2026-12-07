@@ -65,9 +65,10 @@ public:
 	[[nodiscard]] int32_t count() const { return count_; }
 	[[nodiscard]] int32_t key(int32_t slot) const { return keys_[slot]; }
 
-	/// @brief Follow what the source plays now, if it changed since the last look: a lane newly automated seeks at
-	///        @p at; one that lost its nodes takes its base; an automated lane whose nodes changed seeks again unless
-	///        it is overriding; any other lane takes its base.
+	/// @brief Follow what the source plays now, if it changed since the last look: a lane whose nodes changed (newly
+	///        automated, recorded, edited, republished) keeps its cursor, which meets the new nodes at the next one it
+	///        reaches, as a manager's does (an edit that moves the cursor at once says so by command); one that lost
+	///        its nodes, and any other lane, takes its base.
 	void follow(const Position& at) {
 		if (!source_.bound() || source_.generation() == generation_) {
 			return;
@@ -85,8 +86,9 @@ public:
 					states_[s].stop_interpolating();
 				}
 			}
-			else if (!was_automated || (changed && states_[s].overriding == 0)) {
-				derive(s, at);
+			else if (changed) {
+				lane_data_[s] = lane.nodes.data();
+				lane_size_[s] = lane.size();
 			}
 		}
 	}
@@ -96,6 +98,18 @@ public:
 	[[nodiscard]] lane_play::PlayState& state(int32_t slot) { return states_[slot]; }
 	[[nodiscard]] const lane_play::PlayState& state(int32_t slot) const { return states_[slot]; }
 	[[nodiscard]] bool float_interpolation(int32_t slot) const { return float_[slot]; }
+	/// @brief The slot lane @p key plays in, or -1.
+	[[nodiscard]] int32_t slot_of(int32_t key) const {
+		if (key >= 0 && key < count_ && keys_[key] == key) {
+			return key; // a param set's slots are its params
+		}
+		for (int32_t s = 0; s < count_; s++) {
+			if (keys_[s] == key) {
+				return s;
+			}
+		}
+		return -1;
+	}
 
 private:
 	void derive(int32_t s, const Position& at) {

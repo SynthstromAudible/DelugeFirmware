@@ -25,6 +25,7 @@
 #include "model/fx/chain_inputs.h"
 #include "model/project_bridge/param_reads.h"
 #include "modulation/params/staged_repeat.h"
+#include "processing/players/player_block.h"
 #include "util/notify.h"
 
 #include "chrono"
@@ -1148,6 +1149,7 @@ static void renderAppBlock(const DelugeStereoSample* in, DelugeStereoSample* out
 		size_t numSamples = frames - produced;
 		if (currentSong != nullptr) {
 			deluge::modulation::applyRecordEvents(*currentSong);
+			deluge::players::playBlock(*currentSong);
 		}
 		tickSongFinalizeWindows(numSamples);
 
@@ -1753,6 +1755,7 @@ uint32_t routine() {
 				deluge::memory::RenderBlock renderBlock;
 				if (currentSong != nullptr) {
 					deluge::modulation::applyRecordEvents(*currentSong);
+					deluge::players::playBlock(*currentSong);
 				}
 				useImmediateOutputStamps();
 				tickSongFinalizeWindows(numSamples);

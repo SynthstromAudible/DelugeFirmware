@@ -16,6 +16,7 @@
  */
 
 #include "processing/players/sound_player.h"
+#include "modulation/automation/auto_param.h"
 #include "modulation/params/arp_param_set.h"
 #include "modulation/params/cable_structure.h"
 #include "modulation/params/lane_snapshot.h"
@@ -24,6 +25,7 @@
 #include "modulation/patch/compiled_routing.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/player_commands.h"
 #include "synth/matrix/program.h"
 #include <algorithm>
 
@@ -106,6 +108,119 @@ arp::Values values_of(const PlayedSet<arp::kParamCount>& set) {
 		values.words[i] = set.value(static_cast<int32_t>(i));
 	}
 	return values;
+}
+
+/// Step slot @p key of @p set as its manager did (see Binding::stepped).
+template <std::size_t N>
+void step_slot(PlayedSet<N>& set, int32_t key, const lane_play::Context& where, bool plays_published, bool copy_written,
+               const lane_play::PlayState& manager) {
+	const int32_t s = set.slot_of(key);
+	if (s < 0) {
+		return;
+	}
+	if (copy_written) {
+		set.state(s) = manager; // the manager wrote the lane: one writer
+		return;
+	}
+	(void)lane_play::step(set.source().lane(key), set.state(s), where, nullptr, plays_published);
+}
+
+template <std::size_t N>
+void tick_samples_of(PlayedSet<N>& set, int32_t samples, int32_t time_per_tick_inverse) {
+	for (int32_t s = 0; s < set.count(); s++) {
+		(void)lane_play::tick_samples(set.state(s), samples, time_per_tick_inverse);
+	}
+}
+
+template <std::size_t N>
+void tick_ticks_of(PlayedSet<N>& set, int32_t ticks) {
+	for (int32_t s = 0; s < set.count(); s++) {
+		(void)lane_play::tick_ticks(set.state(s), ticks);
+	}
+}
+
+template <std::size_t N>
+void adopt_of(PlayedSet<N>& set) {
+	if (!set.bound()) {
+		return;
+	}
+	const ParamCollection& collection = *set.source().collection();
+	for (int32_t s = 0; s < set.count(); s++) {
+		if (const AutoParam* cursor = collection.cursorFor(set.key(s))) {
+			set.state(s) = cursor->play_state();
+		}
+	}
+}
+
+template <std::size_t N>
+int32_t mismatches_of(const PlayedSet<N>& set, ShadowMismatch* first) {
+	if (!set.bound()) {
+		return 0;
+	}
+	const ParamCollection& collection = *set.source().collection();
+	int32_t count = 0;
+	for (int32_t s = 0; s < set.count(); s++) {
+		const AutoParam* cursor = collection.cursorFor(set.key(s));
+		if (cursor != nullptr && cursor->getCurrentValue() != set.value(s)) {
+			if (count == 0 && first != nullptr && first->collection == nullptr) {
+				*first = {.collection = &collection,
+				          .key = set.key(s),
+				          .player = set.value(s),
+				          .manager = cursor->getCurrentValue(),
+				          .player_increment = set.state(s).increment_per_half_tick,
+				          .manager_increment = cursor->play_state().increment_per_half_tick,
+				          .player_overriding = set.state(s).overriding,
+				          .manager_overriding = cursor->play_state().overriding,
+				          .automated = set.automated(s)};
+			}
+			count++;
+		}
+	}
+	return count;
+}
+
+/// Apply @p command to its slot of @p set.
+template <std::size_t N>
+void apply_to(PlayedSet<N>& set, const PlayerCommand& command) {
+	const int32_t s = set.slot_of(command.key);
+	if (s < 0) {
+		return;
+	}
+	lane_play::PlayState& state = set.state(s);
+	switch (command.kind) {
+	case PlayerCommand::Kind::OVERRIDE:
+		state.stop_interpolating();
+		state.value = command.value;
+		state.overriding = command.overriding;
+		break;
+	case PlayerCommand::Kind::LATCH:
+		state.stop_interpolating();
+		state.value = command.value;
+		lane_play::latch(state);
+		break;
+	case PlayerCommand::Kind::TEMPORARY:
+		if (!command.keeps_interpolation) {
+			state.stop_interpolating();
+		}
+		state.value = command.value;
+		break;
+	case PlayerCommand::Kind::CANCEL_OVERRIDES:
+		lane_play::cancel_override(state);
+		break;
+	}
+}
+
+template <class... Sets>
+bool serves_of(const PlayerCommand& command, const Sets&... sets) {
+	return ((sets.bound() && sets.source().collection() == command.collection
+	         && command.collection->serial() == command.serial)
+	        || ...);
+}
+
+/// Call @p fn with the set of @p sets that reads @p collection.
+template <class Fn, class... Sets>
+void with_set(const ParamCollection& collection, Fn fn, Sets&... sets) {
+	(void)((sets.bound() && sets.source().collection() == &collection ? (fn(sets), true) : false) || ...);
 }
 
 } // namespace
@@ -263,6 +378,43 @@ void SoundPlayer::sourceGone(const ParamCollection& /*collection*/) {
 	unbind();
 }
 
+void SoundPlayer::stepped(const ParamCollection& collection, int32_t key, const lane_play::Context& where,
+                          bool plays_published, bool copy_written, const lane_play::PlayState& manager) {
+	with_set(
+	    collection, [&](auto& set) { step_slot(set, key, where, plays_published, copy_written, manager); }, unpatched_,
+	    patched_, cables_, arp_);
+}
+
+void SoundPlayer::ticked_samples(const ParamCollection& collection, int32_t samples, int32_t time_per_tick_inverse) {
+	with_set(
+	    collection, [&](auto& set) { tick_samples_of(set, samples, time_per_tick_inverse); }, unpatched_, patched_,
+	    cables_, arp_);
+}
+
+void SoundPlayer::ticked_ticks(const ParamCollection& collection, int32_t ticks) {
+	with_set(collection, [&](auto& set) { tick_ticks_of(set, ticks); }, unpatched_, patched_, cables_, arp_);
+}
+
+bool SoundPlayer::serves(const PlayerCommand& command) const {
+	return serves_of(command, unpatched_, patched_, cables_, arp_);
+}
+
+void SoundPlayer::apply(const PlayerCommand& command) {
+	with_set(*command.collection, [&](auto& set) { apply_to(set, command); }, unpatched_, patched_, cables_, arp_);
+}
+
+void SoundPlayer::adopt_cursors() {
+	adopt_of(unpatched_);
+	adopt_of(patched_);
+	adopt_of(cables_);
+	adopt_of(arp_);
+}
+
+int32_t SoundPlayer::mismatches(ShadowMismatch* first) const {
+	return mismatches_of(unpatched_, first) + mismatches_of(patched_, first) + mismatches_of(cables_, first)
+	       + mismatches_of(arp_, first);
+}
+
 TrackPlayer::~TrackPlayer() {
 	unbind();
 }
@@ -305,6 +457,38 @@ arp::Values TrackPlayer::arp_values() const {
 
 void TrackPlayer::sourceGone(const ParamCollection& /*collection*/) {
 	unbind();
+}
+
+void TrackPlayer::stepped(const ParamCollection& collection, int32_t key, const lane_play::Context& where,
+                          bool plays_published, bool copy_written, const lane_play::PlayState& manager) {
+	with_set(
+	    collection, [&](auto& set) { step_slot(set, key, where, plays_published, copy_written, manager); }, unpatched_,
+	    arp_);
+}
+
+void TrackPlayer::ticked_samples(const ParamCollection& collection, int32_t samples, int32_t time_per_tick_inverse) {
+	with_set(collection, [&](auto& set) { tick_samples_of(set, samples, time_per_tick_inverse); }, unpatched_, arp_);
+}
+
+void TrackPlayer::ticked_ticks(const ParamCollection& collection, int32_t ticks) {
+	with_set(collection, [&](auto& set) { tick_ticks_of(set, ticks); }, unpatched_, arp_);
+}
+
+bool TrackPlayer::serves(const PlayerCommand& command) const {
+	return serves_of(command, unpatched_, arp_);
+}
+
+void TrackPlayer::apply(const PlayerCommand& command) {
+	with_set(*command.collection, [&](auto& set) { apply_to(set, command); }, unpatched_, arp_);
+}
+
+void TrackPlayer::adopt_cursors() {
+	adopt_of(unpatched_);
+	adopt_of(arp_);
+}
+
+int32_t TrackPlayer::mismatches(ShadowMismatch* first) const {
+	return mismatches_of(unpatched_, first) + mismatches_of(arp_, first);
 }
 
 } // namespace deluge::players

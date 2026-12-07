@@ -22,6 +22,7 @@
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "playback/playback_handler.h"
+#include "processing/players/player_commands.h"
 
 namespace deluge::model {
 
@@ -86,12 +87,17 @@ void endStutter(ParamManagerForTimeline* paramManager) {
 			if (stutter.playing.quantized) {
 				// Set back the value it had just before stuttering so orange LEDs are redrawn.
 				unpatchedParams->params[params::UNPATCHED_STUTTER_RATE].setPlayed(stutter.valueBeforeStuttering);
+				deluge::players::postPlayed(*unpatchedParams, params::UNPATCHED_STUTTER_RATE,
+				                            deluge::players::PlayerCommand::Kind::TEMPORARY,
+				                            stutter.valueBeforeStuttering);
 			}
 			else {
 				// Regular Stutter FX (if below middle value, reset it back to middle). Not an Edit: like the quantized
 				// restore above, it puts the knob back where the gesture expects it, and records nothing
 				if (unpatchedParams->getValue(params::UNPATCHED_STUTTER_RATE) < 0) {
 					unpatchedParams->params[params::UNPATCHED_STUTTER_RATE].setPlayed(0);
+					deluge::players::postPlayed(*unpatchedParams, params::UNPATCHED_STUTTER_RATE,
+					                            deluge::players::PlayerCommand::Kind::TEMPORARY, 0);
 				}
 			}
 		}
