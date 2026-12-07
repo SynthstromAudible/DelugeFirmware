@@ -118,6 +118,7 @@ public:
 	void sourceGone(const ParamCollection& collection) override;
 	void changed(SetKind kind, int32_t key, int32_t old_value, int32_t new_value) override;
 	std::optional<int32_t> advance(const Advance& advance) override;
+	[[nodiscard]] bool has_automation() override;
 	void schedule_now(const ParamCollection& collection) override;
 	void schedule_all_now() override { schedule_.ticks_til_next = 0; }
 	void pingponged(const ParamCollection& collection) override;
@@ -189,6 +190,7 @@ public:
 	void sourceGone(const ParamCollection& collection) override;
 	void changed(SetKind kind, int32_t key, int32_t old_value, int32_t new_value) override;
 	std::optional<int32_t> advance(const Advance& advance) override;
+	[[nodiscard]] bool has_automation() override;
 	void schedule_now(const ParamCollection& collection) override;
 	void schedule_all_now() override { schedule_.ticks_til_next = 0; }
 	void pingponged(const ParamCollection& collection) override;

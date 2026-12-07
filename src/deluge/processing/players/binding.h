@@ -43,6 +43,9 @@ public:
 	/// @return The ticks to its next event, or nothing when no lane it plays is automated (a manager with no automation
 	///         is not stepped, and gives the clip no next event).
 	virtual std::optional<int32_t> advance(const struct Advance& advance) = 0;
+	/// @brief [render] Whether any lane it plays is automated (advance() would step something): a clip or row with
+	///        none, and no automated expression, is not stepped, as a manager with no automation was not.
+	[[nodiscard]] virtual bool has_automation() = 0;
 	/// @brief The countdown to @p collection's next event was cut short (its automation changed, a seek, a ping-pong,
 	///        a publish): the player steps the set it plays the collection in at its next advance.
 	virtual void schedule_now(const ParamCollection& collection) = 0;

@@ -415,8 +415,10 @@ playingForwardNow:
 #endif
 		output->bindPlayer();
 	}
+	// Stepped where there is automation to step, as a manager was: its own sets', or the player's
 	const bool automated = paramManager.mightContainAutomation();
-	if (automated || deluge::players::playerOf(paramManager) != nullptr) {
+	deluge::players::Binding* const player = deluge::players::playerOf(paramManager);
+	if (automated || (player != nullptr && player->has_automation())) {
 		ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
 		    modelStack->addOtherTwoThingsButNoNoteRow(deluge::model::owner_of(*output), &paramManager);
 

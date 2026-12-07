@@ -190,14 +190,22 @@ void note_played_to(std::initializer_list<PlayedSetCore*> sets, const Position& 
 	}
 }
 
+/// Whether any of @p sets has an automated lane, a set read from the model (which a recording changes with no publish)
+/// recounted first.
+bool sets_automated(std::initializer_list<PlayedSetCore*> sets) {
+	bool any = false;
+	for (PlayedSetCore* set : sets) {
+		set->recount_automation();
+		any = any || (set->bound() && set->any_automated());
+	}
+	return any;
+}
+
 /// Step each of @p sets due by now, as ParamManagerForTimeline::processCurrentPos stepped its collections: the
 /// player's countdown and each set's, ticking by ticks first where it may not interpolate.
 std::optional<int32_t> advance_sets(Schedule& schedule, const Advance& advance,
                                     std::initializer_list<PlayedSetCore*> sets) {
-	for (PlayedSetCore* set : sets) {
-		set->recount_automation();
-	}
-	if (std::ranges::none_of(sets, [](const PlayedSetCore* set) { return set->bound() && set->any_automated(); })) {
+	if (!sets_automated(sets)) {
 		return std::nullopt;
 	}
 	schedule.at = advance.at;
@@ -494,6 +502,10 @@ void SoundPlayer::sourceGone(const ParamCollection& /*collection*/) {
 	unbind();
 }
 
+bool SoundPlayer::has_automation() {
+	return sets_automated({&unpatched_, &patched_, &cables_, &arp_});
+}
+
 std::optional<int32_t> SoundPlayer::advance(const Advance& advance) {
 	return advance_sets(schedule_, advance, {&unpatched_, &patched_, &cables_, &arp_});
 }
@@ -647,6 +659,10 @@ void TrackPlayer::repoint(ParamManagerForTimeline* manager) {
 
 void TrackPlayer::sourceGone(const ParamCollection& /*collection*/) {
 	unbind();
+}
+
+bool TrackPlayer::has_automation() {
+	return sets_automated({&unpatched_, &arp_});
 }
 
 std::optional<int32_t> TrackPlayer::advance(const Advance& advance) {
