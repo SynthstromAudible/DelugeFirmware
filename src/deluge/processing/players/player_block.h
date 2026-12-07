@@ -20,11 +20,15 @@
 #include "definitions_cxx.hpp"
 #include "processing/players/sound_player.h"
 #include <cstdint>
+#include <optional>
 
 class Song;
 class Clip;
 class NoteRow;
 class ParamManagerForTimeline;
+class ParamCollection;
+class ModelStackWithNoteRow;
+class ModelStackWithThreeMainThings;
 
 namespace deluge::players {
 
@@ -43,20 +47,47 @@ void bindTo(SoundPlayer& player, ParamManagerForTimeline* manager, bool of_clip,
 /// @copydoc bindTo(SoundPlayer&, ParamManagerForTimeline*, bool, const Position&)
 void bindTo(TrackPlayer& player, ParamManagerForTimeline* manager, bool of_clip, const Position& at);
 
+/// @brief The player playing @p manager's sets, or nullptr.
+[[nodiscard]] Binding* playerOf(ParamManagerForTimeline& manager);
+/// @brief [render] Step the sets @p manager holds at @p stack, as its processCurrentPos() did: a player playing them
+///        advances them, the manager stepping its expression set alone; else the manager steps them all.
+/// @return The ticks to the earlier next event, or nothing when neither has automation to step.
+[[nodiscard]] std::optional<int32_t> stepParams(ParamManagerForTimeline& manager, ModelStackWithThreeMainThings& stack,
+                                                int32_t ticksSinceLast, bool reversed, bool didPingpong,
+                                                bool mayInterpolate);
+
+/// @brief Whether @p manager has params to tick this block: its expression set's, where a player plays its other sets
+///        (which the player ticks); else any of its sets'.
+[[nodiscard]] bool paramsToTick(ParamManagerForTimeline& manager);
+/// @brief [render] Tick @p manager's params by @p samples at @p stack (see paramsToTick).
+void tickParams(ParamManagerForTimeline& manager, ModelStackWithThreeMainThings& stack, int32_t samples);
+
+/// @brief The recording facts a lane stepped at @p stack takes (as AutoParam::processCurrentPos took them).
+[[nodiscard]] project::lane_play::Recording recordingAt(const ModelStackWithNoteRow& stack);
+/// @brief What a clip or row at @p stack hands its player: the arguments its manager took, and the recording facts.
+[[nodiscard]] Advance advanceAt(const ModelStackWithNoteRow& stack, int32_t ticksSinceLast, bool reversed,
+                                bool didPingpong, bool mayInterpolate);
+
+/// @brief A manager stepped (or ticked) a lane of @p collection in playback: counted (host) when a player plays the
+///        set, an expression set aside.
+void noteManagerStep(ParamCollection& collection);
+void noteManagerTick(ParamCollection& collection);
+
 #if ALPHA_OR_BETA_VERSION
-/// Blocks the shadow compared.
-extern uint32_t playerShadowBlocks;
-/// Lanes, summed over the blocks, whose player played another value than its manager, a switch aside.
-extern uint32_t playerShadowMismatches;
-/// Lanes, summed over the blocks, that differ because a switch derived the player (a seek) where the manager grabbed,
-/// until the lane next reaches a node.
-extern uint32_t playerShadowSwitched;
-/// The first mismatch.
-extern ShadowMismatch playerShadowFirst;
+/// Binds a clip's or row's step made because no switch routine had bound its player.
+extern uint32_t playerDemandBinds;
 /// Binds playBlock made because no switch routine had: each a switch path that does not call bindPlayer.
 extern uint32_t playerLateBinds;
 /// Render reads that fell back to a manager for want of a player playing it.
 extern uint32_t playerManagerReads;
+/// Lanes a manager stepped, and ticked, on the render in a set a player plays (host builds): each should be the
+/// player's alone.
+extern uint32_t soundFamilyManagerSteps;
+extern uint32_t soundFamilyManagerTicks;
+/// Value changes a player dispatched to its owner (the Sound's reactions, the view flag).
+extern uint32_t playerReactions;
+/// Param LPF reactions the Sound made (notifyValueChangeViaLPF), whoever asked.
+extern uint32_t soundLpfReactions;
 /// The audio take loop's rebinds, and the played values they changed (each a value the next take lost).
 extern uint32_t playerTakeLoops;
 extern uint32_t playerTakeLoopChanges;

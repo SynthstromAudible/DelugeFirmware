@@ -31,6 +31,7 @@
 #include "modulation/params/param_set.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/player_block.h"
 #include "synth/matrix/param_format.h" // param_neutral
 #include "util/functions.h"
 #include <algorithm>
@@ -130,16 +131,12 @@ TrackChannel::~TrackChannel() {
 void TrackChannel::tickParamAutomation(ModelStackWithTimelineCounter* modelStack, ParamManager& paramManager,
                                        size_t frames, const ChannelBlock& block) {
 	if (playbackHandler.isEitherClockActive() && (playbackHandler.ticksLeftInCountIn == 0) && block.is_clip_active) {
-		auto& interpolating_params = paramManager.getUnpatchedParamSetSummary()->whichParamsAreInterpolating;
-		const ParamCollectionSummary* arp = paramManager.getArpParamSetSummary(); // a kit's own arp
-		const bool result =
-		    ((params::kMaxNumUnpatchedParams > 32) ? (interpolating_params[0] != 0u || interpolating_params[1] != 0u)
-		                                           : (interpolating_params[0] != 0u))
-		    || (arp != nullptr && arp->whichParamsAreInterpolating[0] != 0u);
-		if (result) {
+		// The track's sets are its player's to tick: its manager ticks what is left
+		ParamManagerForTimeline& params = *paramManager.toForTimeline();
+		if (deluge::players::paramsToTick(params)) {
 			ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
 			    modelStack->addOtherTwoThingsButNoNoteRow(block.tick_owner, &paramManager);
-			paramManager.toForTimeline()->tickSamples(frames, modelStackWithThreeMainThings);
+			deluge::players::tickParams(params, *modelStackWithThreeMainThings, static_cast<int32_t>(frames));
 		}
 	}
 }

@@ -55,7 +55,9 @@
 #include "playback/recording_pass.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/binding.h"
+#include "processing/players/player_block.h"
 #include "processing/players/player_commands.h"
+#include "processing/players/playing_value.h"
 #include "project/edit_guard.h"
 #include "project/param_automation.h"
 #include "project/param_edit.h" // the DOM kernels the engine edit ops forward to
@@ -205,7 +207,7 @@ void AutoParam::copyOverridingFrom(AutoParam* otherParam) {
 // This is mostly for "expression" params, which we frequently want to bump back to 0 - often when there is no
 // automation, or when playback is stopped.
 void AutoParam::setCurrentValueWithNoReversionOrRecording(ModelStackWithAutoParam const* modelStack, int32_t value) {
-	int32_t oldValue = play_.value;
+	const int32_t oldValue = deluge::players::shownValue(*modelStack); // what plays: the player's, where one plays it
 	if (deluge::memory::onRenderTier()) {
 		// The render writes no model lane: it plays the value now. A lane being recorded takes it as the base of the
 		// render's working copy; any other asks the interaction tier to make it the base. The base the render sees is
@@ -279,7 +281,7 @@ void AutoParam::setCurrentValueInResponseToUserInput(int32_t value, const deluge
 	ModelStackWithAutoParam* stack = deluge::bridge::stack_of(lane, memory);
 	deluge::project::DocAutoParam& doc = *deluge::bridge::doc_of(lane);
 	auto& nodesRef = doc.nodes;
-	int32_t oldValue = play_.value;
+	const int32_t oldValue = deluge::players::shownValue(*stack); // what plays: the player's, where one plays it
 	bool automatedBefore = isAutomated(doc);
 	bool automationChanged = false;
 	bool recorded = false; // the write went to the render as a recorded value
@@ -627,7 +629,6 @@ int32_t AutoParam::processCurrentPos(ModelStackWithAutoParam const* modelStack, 
 	        ? deluge::modulation::workingCopy(*modelStack->paramCollection, modelStack->paramId)
 	        : nullptr;
 	const bool playsPublished = deluge::memory::onRenderTier() && recordingCopy == nullptr;
-	const bool recording = playbackHandler.isCurrentlyRecording();
 	const int32_t effectiveLength = modelStack->getLoopLength();
 	const lane_play::Context where{
 	    .pos = modelStack->getLastProcessedPos(),
@@ -638,16 +639,7 @@ int32_t AutoParam::processCurrentPos(ModelStackWithAutoParam const* modelStack, 
 	    .must_update_at_every_node = mustUpdateValueAtEveryNode,
 	    .float_interpolation = useFloatInterpolation(modelStack),
 	    .now = AudioEngine::audioSampleTimer,
-	    .recording =
-	        {
-	            .active = recording,
-	            .arranging_song = playbackHandler.recording == RecordingMode::ARRANGEMENT
-	                              && modelStack->getTimelineCounter() == modelStack->song,
-	            .ticks_to_clear = recording ? static_cast<int32_t>((uint16_t)lane_play::kSamplesToClearAfterRecord
-	                                                               / playbackHandler.getTimePerInternalTick())
-	                                        : 0,
-	            .cut_pos = recording ? modelStack->getPosAtWhichPlaybackWillCut() : 0,
-	        },
+	    .recording = deluge::players::recordingAt(*modelStack),
 	};
 	// The kernel indexes the lane it is handed into the copy it writes: while recording they are one lane
 	if constexpr (ALPHA_OR_BETA_VERSION) {
@@ -655,11 +647,8 @@ int32_t AutoParam::processCurrentPos(ModelStackWithAutoParam const* modelStack, 
 			FREEZE_WITH_ERROR("E483");
 		}
 	}
+	deluge::players::noteManagerStep(*modelStack->paramCollection);
 	const lane_play::Step step = lane_play::step(lane, play_, where, recordingCopy, playsPublished);
-	if (deluge::players::Binding* binding = modelStack->paramCollection->binding()) {
-		binding->stepped(*modelStack->paramCollection, modelStack->paramId, where, playsPublished, step.copy_written,
-		                 play_);
-	}
 	if (step.stray) {
 		deluge::modulation::requestStrayNodeErased(*modelStack->paramCollection, modelStack->paramId,
 		                                           lane[lane.size() - 1].pos);
@@ -719,9 +708,7 @@ void AutoParam::stopInterpolating() {
 
 /// Reverse the interpolation, now moving back toward the previous node.
 void AutoParam::reverseInterpolationIncrement() {
-	play_.increment_per_half_tick = -play_.increment_per_half_tick;
-	play_.increment_float = -play_.increment_float;
-	play_.remainder_float = -play_.remainder_float;
+	deluge::project::lane_play::reverse_interpolation(play_);
 }
 
 /// Whether the param interpolates in float (tempo): those that need more accuracy or have a small value range.
@@ -756,7 +743,7 @@ void AutoParam::deleteNodesWithinRegion(ModelStackWithAutoParam const* modelStac
 	if (!isAutomated(*modelStack->doc())) {
 		return;
 	}
-	int32_t oldValue = play_.value;
+	const int32_t oldValue = deluge::players::shownValue(*modelStack); // what plays: the player's, where one plays it
 	int32_t effectiveLength = modelStack->getLoopLength();
 	Action* action = actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED);
 	if (length >= effectiveLength) {
@@ -767,7 +754,7 @@ void AutoParam::deleteNodesWithinRegion(ModelStackWithAutoParam const* modelStac
 			action->recordParamChangeIfNotAlreadySnapshotted(modelStack, false);
 		}
 		deluge::project::DocAutoParam* doc = modelStack->doc();
-		adoptPlayedAsBase(*doc);
+		deluge::project::set_base(*doc, oldValue); // the value playing becomes the base
 		deluge::project::deleteNodesWithinRegion(*doc, pos, length, effectiveLength);
 		playBase(*doc);
 	}
@@ -790,7 +777,7 @@ void AutoParam::setValueForRegion(uint32_t pos, uint32_t length, int32_t value, 
 	deluge::project::DocAutoParam& doc = *deluge::bridge::doc_of(lane);
 	auto& nodesRef = doc.nodes;
 
-	int32_t oldValue = play_.value;
+	const int32_t oldValue = deluge::players::shownValue(*stack); // what plays: the player's, where one plays it
 	bool automatedBefore = isAutomated(doc);
 	bool automationChanged = false;
 
@@ -1159,8 +1146,8 @@ bool AutoParam::containedSomethingBefore(bool wasAutomatedBefore, uint32_t value
 
 // The kernel works on the lane's base. The legacy instrument runs it on what the param plays now, so the played value
 // becomes the base first, and the result is played.
-void AutoParam::shiftValues(deluge::project::DocAutoParam& doc, int32_t offset) {
-	adoptPlayedAsBase(doc);
+void AutoParam::shiftValues(deluge::project::DocAutoParam& doc, int32_t offset, int32_t played) {
+	deluge::project::set_base(doc, played);
 	deluge::project::shiftValues(doc, offset);
 	playBase(doc);
 }
@@ -1178,7 +1165,8 @@ void AutoParam::swapState(AutoParamState* state, const deluge::bridge::LaneTarge
 	auto& nodesRef = modelStack->doc()->nodes;
 	bool automatedBefore = isAutomated(*modelStack->doc());
 
-	int32_t oldValueHere = play_.value;
+	// What plays now (the player's, where one plays the lane): the value a redo puts back, and the change's old value
+	const int32_t oldValueHere = deluge::players::shownValue(*modelStack);
 	play_.value = state->value;
 	state->value = oldValueHere;
 	const int32_t oldBase = modelStack->doc()->current_value;

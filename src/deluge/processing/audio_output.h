@@ -194,5 +194,5 @@ private:
 	deluge::model::TrackChannel channel_;
 
 private:
-	deluge::players::TrackPlayer track_player_; ///< see track_player()
+	deluge::players::TrackPlayer track_player_{*this}; ///< see track_player()
 };

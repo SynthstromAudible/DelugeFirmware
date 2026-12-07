@@ -10,6 +10,7 @@
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
+#include "processing/players/playing_value.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/source_resources.h"
@@ -53,15 +54,18 @@ AudioEngine::PreviewVolume targetPreviewVolume(const PreviewSound& target) {
 	}
 
 	PatchedParamSet* targetParams = target.params->getPatchedParamSet();
-	previewVolume.volumePostFX = targetParams->getValue(params::GLOBAL_VOLUME_POST_FX);
-	previewVolume.localVolume = targetParams->getValue(params::LOCAL_VOLUME);
+	// What the target plays: its player's values where one plays its sets
+	previewVolume.volumePostFX = deluge::players::shownValue(*targetParams, params::GLOBAL_VOLUME_POST_FX);
+	previewVolume.localVolume = deluge::players::shownValue(*targetParams, params::LOCAL_VOLUME);
 
 	// The preview drum always notes on at velocity 64, so matching both the depth and the polarity of this cable makes
 	// the preview's final per-voice volume match the target's. The polarity matters as much as the depth: at velocity
 	// 64 a bipolar cable contributes nothing, while a unipolar one contributes about half its depth.
 	PatchCable* velocityCable = targetVelocityToVolumeCable(target.params);
 	if (velocityCable != nullptr) {
-		previewVolume.velocityCableDepth = velocityCable->param.getCurrentValue();
+		previewVolume.velocityCableDepth =
+		    deluge::players::shownValue(*target.params->getPatchCableSet(),
+		                                PatchCableSet::getParamId(velocityCable->destination, velocityCable->from));
 		previewVolume.velocityCablePolarity = velocityCable->polarity;
 	}
 	else {
@@ -79,7 +83,8 @@ AudioEngine::PreviewVolume targetPreviewVolume(const PreviewSound& target) {
 	if (target.kit && target.clip != nullptr) {
 		ParamManagerForTimeline& kitParamManager = target.clip->paramManager;
 		if (kitParamManager.containsAnyParamCollectionsIncludingExpression()) {
-			int32_t kitVolumeParam = kitParamManager.getUnpatchedParamSet()->getValue(params::UNPATCHED_VOLUME);
+			int32_t kitVolumeParam =
+			    deluge::players::shownValue(*kitParamManager.getUnpatchedParamSet(), params::UNPATCHED_VOLUME);
 			// The kit's output stage halves its volume, adds a baseline and passes through the filter set's gain
 			// adjustment - about -6 dB at neutral kit volume.
 			outputGainPos = multiplyGainPos(

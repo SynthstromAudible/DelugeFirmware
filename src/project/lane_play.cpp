@@ -173,6 +173,12 @@ bool tick_samples(PlayState& state, int32_t samples, int32_t time_per_tick_inver
 	return apply_increment(state, increment);
 }
 
+void reverse_interpolation(PlayState& state) {
+	state.increment_per_half_tick = -state.increment_per_half_tick;
+	state.increment_float = -state.increment_float;
+	state.remainder_float = -state.remainder_float;
+}
+
 bool tick_ticks(PlayState& state, int32_t ticks) {
 	if (!state.interpolating()) {
 		return false;

@@ -128,9 +128,9 @@ void appendRepeat(uint32_t repeat, int32_t offset, ManagerWalk walk) {
 				    }
 			    });
 			    markLanesChanged(collection);
-			    collection.ticksTilNextEvent = 0;
+			    collection.scheduleNow();
 		    });
-		mine.ticksTilNextEvent = 0;
+		mine.scheduleNow();
 	});
 }
 
@@ -263,8 +263,8 @@ bool swapRepeats(TakeRepeats& repeats, int32_t offset, ManagerWalk walk) {
 		forEachCollection(mine, [&](ParamCollection& collection) {
 			if (LanePublication::canSwap(collection)) {
 				LanePublication::swap(collection);
-				collection.ticksTilNextEvent = 0;
-				mine.ticksTilNextEvent = 0;
+				collection.scheduleNow();
+				mine.scheduleNow();
 			}
 		});
 	});

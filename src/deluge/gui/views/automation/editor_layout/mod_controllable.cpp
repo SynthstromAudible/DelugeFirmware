@@ -38,6 +38,7 @@
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/playback_handler.h"
+#include "processing/players/playing_value.h"
 #include "util/etl_string.h"
 
 using namespace deluge;
@@ -844,7 +845,7 @@ int32_t AutomationEditorLayoutModControllable::getAutomationParameterKnobPos(Mod
 	// obtain value corresponding to the two pads that were pressed in a multi pad press action; a cable that does not
 	// exist yet reads zero
 	int32_t currentValue =
-	    modelStack->autoParam != nullptr ? modelStack->autoParam->getValuePossiblyAtPos(squareStart, modelStack) : 0;
+	    modelStack->autoParam != nullptr ? deluge::players::valuePossiblyAtPos(*modelStack, squareStart) : 0;
 	int32_t knobPos = modelStack->paramCollection->paramValueToKnobPos(currentValue, modelStack);
 
 	return knobPos;
@@ -913,7 +914,7 @@ void AutomationEditorLayoutModControllable::setAutomationParameterValue(ModelSta
 	// create a node to the left with the current interpolation status
 	int32_t squareNodeLeftStart = squareStart - kParamNodeWidth;
 	if (squareNodeLeftStart >= 0) {
-		int32_t currentValue = modelStack->autoParam->getValuePossiblyAtPos(squareNodeLeftStart, modelStack);
+		int32_t currentValue = deluge::players::valuePossiblyAtPos(*modelStack, squareNodeLeftStart);
 		deluge::edits::Context leftEditCtx{*currentSong, currentSong->project};
 		if (const std::optional<deluge::project::ParamAddress> leftEditAddress =
 		        deluge::edits::addressFor(*modelStack)) {
@@ -926,7 +927,7 @@ void AutomationEditorLayoutModControllable::setAutomationParameterValue(ModelSta
 	// create a node to the right with the current interpolation status
 	int32_t squareNodeRightStart = squareStart + kParamNodeWidth;
 	if (squareNodeRightStart < effectiveLength) {
-		int32_t currentValue = modelStack->autoParam->getValuePossiblyAtPos(squareNodeRightStart, modelStack);
+		int32_t currentValue = deluge::players::valuePossiblyAtPos(*modelStack, squareNodeRightStart);
 		deluge::edits::Context rightEditCtx{*currentSong, currentSong->project};
 		if (const std::optional<deluge::project::ParamAddress> rightEditAddress =
 		        deluge::edits::addressFor(*modelStack)) {

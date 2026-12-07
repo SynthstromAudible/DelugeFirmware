@@ -233,6 +233,12 @@
   "rms_db": -31.2,
   "sha256": "cd561c4c6dca2e6855a38b25b155e3d244b0e577ab877dd0d8885edfb1783c8e"
  },
+ "RS_LAUNCH_SEEK": {
+  "frames": 384000,
+  "peak": 424908800,
+  "rms_db": -29.13,
+  "sha256": "5f9ed687cc784e75839c3e46cfaa7b427d58a15403a4aad830005c0437c36049"
+ },
  "RS_LOW_CLIP": {
   "frames": 384000,
   "peak": 316588800,
@@ -310,6 +316,12 @@
   "peak": 1806309888,
   "rms_db": -11.96,
   "sha256": "c90ae82fbe300bae22997359a1d13a28039cc677547e79ce2c2dbb314f5dce8e"
+ },
+ "RS_MPE_AUTOMATION": {
+  "frames": 384000,
+  "peak": 396019712,
+  "rms_db": -28.75,
+  "sha256": "a13e54f9c86f5bfe88e52e677362fb30cc11547d41eab5cad1f21b08481412bf"
  },
  "RS_PINGPONG_SWEEP": {
   "frames": 384000,

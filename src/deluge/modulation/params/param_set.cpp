@@ -41,6 +41,8 @@
 #include "modulation/patch/patch_cable_set.h"
 #include "plugin/types/param.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/player_block.h"
+#include "processing/players/playing_value.h"
 #include "processing/sound/sound.h"
 #include "project/edit_guard.h"
 #include "project/param_automation.h"
@@ -169,6 +171,12 @@ deluge::project::DocAutoParam* ParamSet::findDocParamForKey(int32_t index) {
 	return lane ? &domStoreRef_->params[*lane] : nullptr;
 }
 
+void ParamSet::takePlayedValuesFrom(const ParamSet& from) {
+	for (int32_t p = 0; p < getNumParams(); p++) {
+		params[p].setPlayed(deluge::players::shownValue(from, p));
+	}
+}
+
 void ParamSet::stripAutomation() {
 	deluge::modulation::endTake(*this); // a take ends for lanes edited all at once
 	int32_t numParams = getNumParams();
@@ -212,7 +220,7 @@ void ParamSet::notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& la
 
 void ParamSet::shiftParamValues(int32_t p, int32_t offset) {
 	deluge::modulation::endTake(*this); // a take ends for lanes edited all at once
-	params[p].shiftValues(*docForParam(p), offset);
+	params[p].shiftValues(*docForParam(p), offset, deluge::players::shownValue(*this, p));
 }
 
 void ParamSet::paramHasAutomationNow(ParamCollectionSummary* summary, int32_t p) {
@@ -273,6 +281,7 @@ void ParamSet::tickSamples(int32_t numSamples, ModelStackWithParamCollection* mo
 
 	AutoParam* param = &params[p];
 
+	deluge::players::noteManagerTick(*this);
 	int32_t oldValue = param->getCurrentValue();
 	bool shouldNotify = param->tickSamples(numSamples);
 	if (shouldNotify) { // Should always actually be true...
@@ -288,6 +297,7 @@ void ParamSet::tickTicks(int32_t numTicks, ModelStackWithParamCollection* modelS
 
 	AutoParam* param = &params[p];
 
+	deluge::players::noteManagerTick(*this);
 	int32_t oldValue = param->getCurrentValue();
 	bool shouldNotify = param->tickTicks(numTicks);
 	if (shouldNotify) { // Should always actually be true...
@@ -306,7 +316,6 @@ void ParamSet::setPlayPos(uint32_t pos, ModelStackWithParamCollection* modelStac
 	AutoParam* param = &params[p];
 	ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(p, param);
 
-	int32_t oldValue = param->getCurrentValue();
 	param->setPlayPos(pos, modelStackWithAutoParam, reversed); // May change interpolation state
 
 	checkWhetherParamHasInterpolationNow(modelStack, p);
@@ -355,8 +364,8 @@ void ParamSet::grabValuesFromPos(uint32_t pos, ModelStackWithParamCollection* mo
 
 	AutoParam* param = &params[p];
 
-	int32_t oldValue = param->getCurrentValue();
 	ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(p, param);
+	const int32_t oldValue = deluge::players::shownValue(*modelStackWithAutoParam); // what played before the grab
 	bool shouldNotify = param->grabValueFromPos(pos, modelStackWithAutoParam);
 	if (shouldNotify) {
 		deluge::bridge::notify_modified(*modelStackWithAutoParam, oldValue, false, true, true);
@@ -389,7 +398,7 @@ void ParamSet::trimToLength(uint32_t newLength, ModelStackWithParamCollection* m
 
 	FOR_EACH_PARAM_END
 
-	ticksTilNextEvent = 0;
+	scheduleNow();
 }
 
 void ParamSet::deleteAutomationForParamBasicForSetup(ModelStackWithParamCollection* modelStack, int32_t p) {
@@ -532,6 +541,7 @@ Error UnpatchedParamSet::clone(ParamCollection*& result, bool copyAutomation,
 		delugeDealloc(mem);
 		return Error::INSUFFICIENT_RAM;
 	}
+	clone->takePlayedValuesFrom(*this);
 	if (!copyAutomation) {
 		clone->stripAutomation();
 	}
@@ -564,6 +574,7 @@ Error PatchedParamSet::clone(ParamCollection*& result, bool copyAutomation, int3
 		delugeDealloc(mem);
 		return Error::INSUFFICIENT_RAM;
 	}
+	clone->takePlayedValuesFrom(*this);
 	if (!copyAutomation) {
 		clone->stripAutomation();
 	}
@@ -598,6 +609,7 @@ Error ExpressionParamSet::clone(ParamCollection*& result, bool copyAutomation,
 		delugeDealloc(mem);
 		return Error::INSUFFICIENT_RAM;
 	}
+	clone->takePlayedValuesFrom(*this);
 	if (!copyAutomation) {
 		clone->stripAutomation();
 	}
@@ -646,6 +658,38 @@ void PatchedParamSet::notifyParamModifiedInSomeWay(const deluge::bridge::LaneTar
                                                    bool automationChanged, bool automatedBefore, bool automatedNow) {
 	ParamSet::notifyParamModifiedInSomeWay(lane, oldValue, automationChanged, automatedBefore, automatedNow);
 
+	// Because some patch cables are marked as "unusable" under certain circumstances, see if those circumstances have
+	// changed. The model's crossing (its automation appearing or going, or a value written across silence), seen here
+	// for a set a player plays too: a player's report of its played value cannot see automation appear
+	switch (lane.param_id) {
+	case params::LOCAL_OSC_A_VOLUME:
+	case params::LOCAL_OSC_B_VOLUME:
+	case params::LOCAL_DX7_LEVEL:
+	case params::LOCAL_NOISE_VOLUME:
+	case params::LOCAL_MODULATOR_0_VOLUME:
+	case params::LOCAL_MODULATOR_1_VOLUME:
+	case params::LOCAL_CARRIER_0_FEEDBACK:
+	case params::LOCAL_CARRIER_1_FEEDBACK:
+	case params::LOCAL_MODULATOR_0_FEEDBACK:
+	case params::LOCAL_MODULATOR_1_FEEDBACK: {
+		constexpr uint32_t kSilent = static_cast<uint32_t>(std::numeric_limits<int32_t>::min());
+		const bool containsSomethingNow =
+		    automatedNow || static_cast<uint32_t>(deluge::players::shownValue(*this, lane.param_id)) != kSilent;
+		const bool containedSomethingBefore = AutoParam::containedSomethingBefore(automatedBefore, oldValue, kSilent);
+		if (containedSomethingBefore != containsSomethingNow) {
+			// Only this ParamManager's patching changes: its param preset value is the one that moved.
+			lane.manager->getPatchCableSet()->setupPatching(deluge::model::sound_of(lane.owner), *lane.manager);
+		}
+		break;
+	}
+	default:
+		break;
+	}
+
+	// A set a player plays: the player makes the Sound's reactions (Sound::playedValueChanged)
+	if (binding() != nullptr) {
+		return;
+	}
 	// If the Clip is active (or there isn't one)...
 	if (lane.timeline == nullptr || static_cast<Clip*>(lane.timeline)->isActiveOnOutput()) {
 		int32_t current_value = lane.auto_param->getCurrentValue();
@@ -658,28 +702,6 @@ void PatchedParamSet::notifyParamModifiedInSomeWay(const deluge::bridge::LaneTar
 			if (lane.param_id == params::GLOBAL_REVERB_AMOUNT) {
 				AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
 			}
-		}
-	}
-
-	// Because some patch cables are marked as "unusable" under certain circumstances, see if those circumstances have
-	// changed
-	switch (lane.param_id) {
-	case params::LOCAL_OSC_A_VOLUME:
-	case params::LOCAL_OSC_B_VOLUME:
-	case params::LOCAL_DX7_LEVEL:
-	case params::LOCAL_NOISE_VOLUME:
-	case params::LOCAL_MODULATOR_0_VOLUME:
-	case params::LOCAL_MODULATOR_1_VOLUME:
-	case params::LOCAL_CARRIER_0_FEEDBACK:
-	case params::LOCAL_CARRIER_1_FEEDBACK:
-	case params::LOCAL_MODULATOR_0_FEEDBACK:
-	case params::LOCAL_MODULATOR_1_FEEDBACK:
-		bool containsSomethingNow = lane.auto_param->containsSomething(*deluge::bridge::doc_of(lane), -2147483648);
-		bool containedSomethingBefore = AutoParam::containedSomethingBefore(automatedBefore, oldValue, -2147483648);
-		if (containedSomethingBefore != containsSomethingNow) {
-
-			// Only this ParamManager's patching changes: its param preset value is the one that moved.
-			lane.manager->getPatchCableSet()->setupPatching(deluge::model::sound_of(lane.owner), *lane.manager);
 		}
 	}
 }

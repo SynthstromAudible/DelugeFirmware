@@ -19,6 +19,7 @@
 
 #include "processing/players/published_source.h"
 #include "project/lane_play.h"
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -27,6 +28,9 @@
 namespace deluge::players {
 namespace lane_play = project::lane_play;
 
+/// @brief What a host build writes into a bound set's manager cursors: no played value a scene could take for it.
+inline constexpr int32_t kPoison = 0x5EED5EED;
+
 /// @brief Where and how a player is played: the timeline position and direction, the lane facts aside.
 struct Position {
 	int32_t pos{};
@@ -34,6 +38,18 @@ struct Position {
 	bool reversed{};
 	bool pingponged{};
 	bool may_interpolate{true};
+};
+
+/// @brief Which of an instance's sets a slot is in, for whoever reacts to its changes.
+enum class SetKind : uint8_t { UNPATCHED, PATCHED, CABLES, ARP };
+
+/// @brief Told when a slot's played value changes (not at a bind, whose switch work covers it).
+class ChangeSink {
+public:
+	virtual void changed(SetKind kind, int32_t key, int32_t old_value, int32_t new_value) = 0;
+
+protected:
+	~ChangeSink() = default;
 };
 
 /// @brief One played slot: a lane's key, its cursor, and what the set last saw of the lane.
@@ -71,6 +87,7 @@ public:
 	void unbind() {
 		source_ = {};
 		count_ = 0;
+		automated_ = 0;
 	}
 	[[nodiscard]] bool bound() const { return source_.bound(); }
 	[[nodiscard]] const PublishedSource& source() const { return source_; }
@@ -83,6 +100,10 @@ public:
 	///        its nodes plays its base, and any other lane takes a new base.
 	void follow(const Position& at);
 
+	/// @brief [interaction] As follow(), the bases alone: a slot with no nodes takes a new published base, and the
+	/// lanes
+	///        and the publish itself are left for the render's follow (off the render a lane reads the model's).
+	void follow_bases();
 	[[nodiscard]] int32_t value(int32_t slot) const { return slots_[slot].state.value; }
 	[[nodiscard]] bool automated(int32_t slot) const { return slots_[slot].lane_size != 0; }
 	/// @brief Slot @p slot's cursor, to change: it may move now, so the ticks look at it.
@@ -103,6 +124,46 @@ public:
 	int32_t keep_from(std::span<const int32_t> keys, std::span<const lane_play::PlayState> states);
 	/// @brief The slot lane @p key plays in, or -1.
 	[[nodiscard]] int32_t slot_of(int32_t key) const;
+	/// @brief Tell @p sink of each change to a slot's value, as a set of kind @p kind.
+	void listen(ChangeSink* sink, SetKind kind) {
+		sink_ = sink;
+		kind_ = kind;
+	}
+	/// @brief Slot @p slot played @p before: tell the sink if its value is now another.
+	void report(int32_t slot, int32_t before) const {
+		if (sink_ != nullptr && slots_[slot].state.value != before) {
+			sink_->changed(kind_, slots_[slot].key, before, slots_[slot].state.value);
+		}
+	}
+	/// @brief [render] Recount which slots' lanes have nodes where the lanes come from the model, which a recording
+	///        changes with no publish to follow.
+	void recount_automation();
+	/// @brief Whether any slot's lane is automated (has nodes), as the manager's summary says its set is.
+	[[nodiscard]] bool any_automated() const { return automated_ != 0; }
+	/// @brief Whether any of the first 32 slots is interpolating: the manager's check before it ticks by ticks.
+	[[nodiscard]] bool interpolating_low() const;
+	/// @brief [render] Count @p ticks off the countdown to the set's next event, as a manager's set does.
+	/// @return Whether it ran out: the set steps now, and its steps bring the countdown in (bring_in).
+	bool due(int32_t ticks) {
+		ticks_til_next_ -= ticks;
+		if (ticks_til_next_ > 0) {
+			return false;
+		}
+		ticks_til_next_ = lane_play::kNoNextNode;
+		return true;
+	}
+	/// @brief A lane stepped has its next event in @p ticks.
+	void bring_in(int32_t ticks) { ticks_til_next_ = std::min(ticks_til_next_, ticks); }
+	[[nodiscard]] int32_t ticks_til_next() const { return ticks_til_next_; }
+	/// @brief The set steps at its next advance (its manager's countdown was cut short).
+	void schedule_now() { ticks_til_next_ = 0; }
+#ifdef DELUGE_HOST
+	/// @brief Host test instrumentation: the manager's cursor of each slot whose base is held apart from it takes
+	///        kPoison, so an interaction reader left reading a bound set's manager reads that, not a played value.
+	void poison_cursors() const;
+#endif
+	/// @brief Turn each interpolating cursor round (a ping-pong), as a manager's set turns its interpolating params.
+	void reverse_interpolations();
 	/// @brief Move each interpolating cursor on by @p samples (or @p ticks), looking only at slots that may be moving.
 	void tick_samples(int32_t samples, int32_t time_per_tick_inverse);
 	void tick_ticks(int32_t ticks);
@@ -119,9 +180,13 @@ private:
 
 	std::span<PlayedSlot> slots_;
 	std::span<uint32_t> moving_; ///< a bit per slot whose cursor may be interpolating
+	ChangeSink* sink_{};
+	SetKind kind_{SetKind::UNPATCHED};
 	PublishedSource source_;
 	uint32_t generation_{};
 	int32_t count_{};
+	int32_t automated_{};      ///< slots whose lane has nodes
+	int32_t ticks_til_next_{}; ///< the countdown to the set's next event, as its manager's set kept it
 };
 
 /// @brief A PlayedSetCore with room for @p N slots.

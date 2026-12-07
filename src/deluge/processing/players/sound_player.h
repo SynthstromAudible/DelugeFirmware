@@ -27,6 +27,8 @@
 #include <cstdint>
 
 class ParamManager;
+class Sound;
+class Output;
 class ParamManagerForTimeline;
 namespace deluge::modulation {
 class CompiledRouting;
@@ -34,18 +36,11 @@ class CompiledRouting;
 
 namespace deluge::players {
 
-/// @brief The first lane a shadow comparison found playing another value than its manager.
-struct ShadowMismatch {
-	const ParamCollection* collection{};
-	int32_t key{};
-	int32_t player{};
-	int32_t manager{};
-	uint32_t block{};             ///< the shadow's block count when it was found
-	int32_t player_increment{};   ///< the player's interpolation, per half tick
-	int32_t manager_increment{};  ///< the manager's
-	uint32_t player_overriding{}; ///< the player's override word
-	uint32_t manager_overriding{};
-	bool automated{}; ///< whether the player's lane has nodes
+/// @brief A player's countdown to its next event, and the ticks since it last looked at its sets, as its manager kept.
+struct Schedule {
+	int32_t ticks_til_next{};
+	int32_t ticks_skipped{};
+	Position at; ///< where it last played (its bind or its last advance)
 };
 
 /// @brief The sets a sound plays: its unpatched, patched, cable and arp sets, and (until a2c) their manager.
@@ -79,9 +74,12 @@ struct Bound {
 
 /// @brief What a sound plays — a synth's or a sound drum's — held for the render: its played values in the engine's
 ///        layout, stepped over the published sets it is bound to.
-class SoundPlayer final : public Binding, public ParamReads {
+class SoundPlayer final : public Binding, public ParamReads, public ChangeSink {
 public:
-	SoundPlayer() = default;
+	/// @param owner The sound it plays, told of each change to a value it plays (its reactions).
+	explicit SoundPlayer(Sound& owner);
+	/// @brief A player no sound owns (a test's probe): it reacts to nothing.
+	SoundPlayer();
 	SoundPlayer(const SoundPlayer&) = delete;
 	SoundPlayer& operator=(const SoundPlayer&) = delete;
 	~SoundPlayer();
@@ -118,9 +116,12 @@ public:
 	[[nodiscard]] const Bound<SoundSources>& sources() const { return sources_; }
 
 	void sourceGone(const ParamCollection& collection) override;
-	void stepped(const ParamCollection& collection, int32_t key, const lane_play::Context& where, bool plays_published,
-	             bool copy_written, const lane_play::PlayState& manager) override;
-	void ticked_ticks(const ParamCollection& collection, int32_t ticks) override;
+	void changed(SetKind kind, int32_t key, int32_t old_value, int32_t new_value) override;
+	std::optional<int32_t> advance(const Advance& advance) override;
+	[[nodiscard]] bool has_automation() override;
+	void schedule_now(const ParamCollection& collection) override;
+	void schedule_all_now() override { schedule_.ticks_til_next = 0; }
+	void pingponged(const ParamCollection& collection) override;
 	void sought(const ParamCollection& collection, int32_t key, const lane_play::Context& where) override;
 	void grabbed(const ParamCollection& collection, int32_t key, int32_t pos, int32_t length) override;
 	[[nodiscard]] std::optional<int32_t> played(const ParamCollection& collection, int32_t key) const override;
@@ -131,13 +132,10 @@ public:
 	void tick_samples(int32_t samples);
 	/// @brief Whether it plays @p manager's sets.
 	[[nodiscard]] bool plays(const ParamManager& manager) const;
+	/// @brief Host builds: poison its bound sets' manager cursors (PlayedSetCore::poison_cursors); else nothing.
+	void poison() const;
 	/// @brief The sets it plays are now held by @p manager (a row moved): nothing else changes.
 	void repoint(ParamManagerForTimeline* manager);
-	/// @brief How many lanes play another value than their manager does since a bind moved them (switch) and not yet
-	///        stepped at a node, counted apart in @p switched.
-	[[nodiscard]] int32_t mismatches(ShadowMismatch* first, int32_t& switched) const;
-	/// @brief [render] How many bound lanes play another value than their manager does, the first noted in @p first.
-	[[nodiscard]] int32_t mismatches(struct ShadowMismatch* first) const;
 
 private:
 	void hold_routing(const modulation::CompiledRouting* routing);
@@ -149,12 +147,15 @@ private:
 	PlayedSet<kMaxNumPatchCables> cables_;
 	PlayedSet<arp::kParamCount> arp_;
 	const modulation::CompiledRouting* routing_{};
+	Sound* owner_{};
+	Schedule schedule_;
 };
 
 /// @brief What a track plays — a kit's own FX and arp, an audio track's chain — held for the render.
-class TrackPlayer final : public Binding, public ParamReads {
+class TrackPlayer final : public Binding, public ParamReads, public ChangeSink {
 public:
-	TrackPlayer() = default;
+	/// @param owner The output whose chain it plays (its changes reach the view).
+	explicit TrackPlayer(Output& owner);
 	TrackPlayer(const TrackPlayer&) = delete;
 	TrackPlayer& operator=(const TrackPlayer&) = delete;
 	~TrackPlayer();
@@ -187,9 +188,12 @@ public:
 	[[nodiscard]] const Bound<TrackSources>& sources() const { return sources_; }
 
 	void sourceGone(const ParamCollection& collection) override;
-	void stepped(const ParamCollection& collection, int32_t key, const lane_play::Context& where, bool plays_published,
-	             bool copy_written, const lane_play::PlayState& manager) override;
-	void ticked_ticks(const ParamCollection& collection, int32_t ticks) override;
+	void changed(SetKind kind, int32_t key, int32_t old_value, int32_t new_value) override;
+	std::optional<int32_t> advance(const Advance& advance) override;
+	[[nodiscard]] bool has_automation() override;
+	void schedule_now(const ParamCollection& collection) override;
+	void schedule_all_now() override { schedule_.ticks_til_next = 0; }
+	void pingponged(const ParamCollection& collection) override;
 	void sought(const ParamCollection& collection, int32_t key, const lane_play::Context& where) override;
 	void grabbed(const ParamCollection& collection, int32_t key, int32_t pos, int32_t length) override;
 	[[nodiscard]] std::optional<int32_t> played(const ParamCollection& collection, int32_t key) const override;
@@ -200,13 +204,10 @@ public:
 	void tick_samples(int32_t samples);
 	/// @brief Whether it plays @p manager's sets.
 	[[nodiscard]] bool plays(const ParamManager& manager) const;
+	/// @brief Host builds: poison its bound sets' manager cursors (PlayedSetCore::poison_cursors); else nothing.
+	void poison() const;
 	/// @brief The sets it plays are now held by @p manager (a row moved): nothing else changes.
 	void repoint(ParamManagerForTimeline* manager);
-	/// @brief How many lanes play another value than their manager does since a bind moved them (switch) and not yet
-	///        stepped at a node, counted apart in @p switched.
-	[[nodiscard]] int32_t mismatches(ShadowMismatch* first, int32_t& switched) const;
-	/// @brief [render] How many bound lanes play another value than their manager does, the first noted in @p first.
-	[[nodiscard]] int32_t mismatches(struct ShadowMismatch* first) const;
 
 	/// @brief Its played values, kept across a rebind.
 	struct Kept {
@@ -220,9 +221,11 @@ public:
 	int32_t keep(const Kept& kept);
 
 private:
+	Output* owner_;
 	Bound<TrackSources> sources_;
 	PlayedSet<modulation::params::kMaxNumUnpatchedParams> unpatched_;
 	PlayedSet<arp::kParamCount> arp_;
+	Schedule schedule_;
 };
 
 } // namespace deluge::players

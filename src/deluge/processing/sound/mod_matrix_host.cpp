@@ -19,6 +19,7 @@
 #include "modulation/params/param_manager.h"
 #include "modulation/patch/patch_cable.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "processing/players/playing_value.h"
 #include "processing/sound/sound.h"
 
 ModMatrixHost::ModMatrixHost(Sound& sound, ParamManager& paramManager)
@@ -118,8 +119,8 @@ std::optional<CableEdit> ModMatrixHost::settleDepth(size_t index, bool clipActiv
 	if (index >= cables_.records().size()) {
 		return std::nullopt;
 	}
-	const bool holdsSomething =
-	    cables_.patchCables[index].param.containsSomething(*cables_.docForParam(static_cast<int32_t>(index)), 0);
+	const bool holdsSomething = deluge::players::containsSomething(
+	    cables_, PatchCableSet::getParamId(cables_.patchCables[index].destination, cables_.patchCables[index].from), 0);
 	if (!deluge::instruments::classic::settles(holdsSomething, clipActive)) {
 		return std::nullopt;
 	}

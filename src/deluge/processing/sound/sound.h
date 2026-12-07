@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "base/function_ref.h"
 #include "processing/players/sound_player.h"
 
 #include "bench/render_profile.h"
@@ -254,7 +255,8 @@ public:
 	/// @brief What this sound plays, held for the render: bound to its playing clip's (or row's) set, or its track set.
 	[[nodiscard]] deluge::players::SoundPlayer& player() { return player_; }
 	/// @brief What this sound plays from: on the render, its player when it plays @p manager's sets; else (the
-	///        interaction tier, or no player playing it: counted) @p manager's reads.
+	///        interaction tier, whose routing is the model's now, or no player playing it: counted) @p manager's reads,
+	///        whose values are the player's where one plays the sets.
 	[[nodiscard]] const deluge::players::ParamReads& reads(const deluge::players::ManagerReads& manager) const {
 		if (deluge::players::onRenderTier() && player_.plays(manager.manager())) {
 			return player_;
@@ -500,19 +502,19 @@ public:
 	void voiceUnassigned(ModelStackWithSoundFlags* modelStack);
 	bool isSourceActiveCurrently(int32_t s, const deluge::players::ParamReads& reads);
 	bool isSourceActiveCurrently(int32_t s, ParamManagerForTimeline* paramManager) {
-		return isSourceActiveCurrently(s, deluge::players::ManagerReads{*paramManager});
+		return isSourceActiveCurrently(s, reads(deluge::players::ManagerReads{*paramManager}));
 	}
 	bool isSourceActiveEverDisregardingMissingSample(int32_t s, const deluge::players::ParamReads& reads);
 	bool isSourceActiveEverDisregardingMissingSample(int32_t s, ParamManager* paramManager) {
-		return isSourceActiveEverDisregardingMissingSample(s, deluge::players::ManagerReads{*paramManager});
+		return isSourceActiveEverDisregardingMissingSample(s, reads(deluge::players::ManagerReads{*paramManager}));
 	}
 	bool isSourceActiveEver(int32_t s, const deluge::players::ParamReads& reads);
 	bool isSourceActiveEver(int32_t s, ParamManager* paramManager) {
-		return isSourceActiveEver(s, deluge::players::ManagerReads{*paramManager});
+		return isSourceActiveEver(s, reads(deluge::players::ManagerReads{*paramManager}));
 	}
 	bool isNoiseActiveEver(const deluge::players::ParamReads& reads);
 	bool isNoiseActiveEver(ParamManagerForTimeline* paramManager) {
-		return isNoiseActiveEver(deluge::players::ManagerReads{*paramManager});
+		return isNoiseActiveEver(reads(deluge::players::ManagerReads{*paramManager}));
 	}
 	void noteOn(ModelStackWithThreeMainThings* modelStack, ArpeggiatorBase* arpeggiator, int32_t noteCode,
 	            int16_t const* mpeValues, uint32_t sampleSyncLength = 0, int32_t ticksLate = 0,
@@ -548,19 +550,19 @@ public:
 	deluge::storage::Walk walkSourceDemands(deluge::storage::SampleLoadVisitor& visitor);
 	bool envelopeHasSustainCurrently(int32_t e, const deluge::players::ParamReads& reads);
 	bool envelopeHasSustainCurrently(int32_t e, ParamManagerForTimeline* paramManager) {
-		return envelopeHasSustainCurrently(e, deluge::players::ManagerReads{*paramManager});
+		return envelopeHasSustainCurrently(e, reads(deluge::players::ManagerReads{*paramManager}));
 	}
 	bool envelopeHasSustainEver(int32_t e, const deluge::players::ParamReads& reads);
 	bool envelopeHasSustainEver(int32_t e, ParamManagerForTimeline* paramManager) {
-		return envelopeHasSustainEver(e, deluge::players::ManagerReads{*paramManager});
+		return envelopeHasSustainEver(e, reads(deluge::players::ManagerReads{*paramManager}));
 	}
 	bool renderingOscillatorSyncCurrently(const deluge::players::ParamReads& reads);
 	bool renderingOscillatorSyncCurrently(ParamManagerForTimeline* paramManager) {
-		return renderingOscillatorSyncCurrently(deluge::players::ManagerReads{*paramManager});
+		return renderingOscillatorSyncCurrently(reads(deluge::players::ManagerReads{*paramManager}));
 	}
 	bool renderingOscillatorSyncEver(const deluge::players::ParamReads& reads);
 	bool renderingOscillatorSyncEver(ParamManager* paramManager) {
-		return renderingOscillatorSyncEver(deluge::players::ManagerReads{*paramManager});
+		return renderingOscillatorSyncEver(reads(deluge::players::ManagerReads{*paramManager}));
 	}
 	void setupAsBlankSynth(ParamManager* paramManager, bool is_dx = false);
 	void setupAsDefaultSynth(ParamManager* paramManager);
@@ -625,6 +627,17 @@ public:
 
 	void notifyValueChangeViaLPF(int32_t p, bool shouldDoParamLPF, const deluge::bridge::LaneTarget& lane,
 	                             int32_t oldValue, int32_t newValue, bool fromAutomation);
+	/// @brief As notifyValueChangeViaLPF() with a lane, the owner stack built by @p ownerStack into the memory given.
+	void notifyValueChangeViaLPF(int32_t p, bool shouldDoParamLPF,
+	                             deluge::base::function_ref<ModelStackWithThreeMainThings*(void*)> ownerStack,
+	                             int32_t oldValue, int32_t newValue, bool fromAutomation);
+	/// @brief A value this sound's player plays changed from @p old_value to @p new_value: the sound's reactions (the
+	///        param LPF, the patching, the arp rate, the reverb, the view), which the managers no longer make for the
+	///        sets a player plays. [render], or [interaction] with the render held off (a command).
+	void playedValueChanged(deluge::players::SetKind kind, int32_t key, int32_t old_value, int32_t new_value);
+	/// @brief The stack of this sound as its owner plays it, with @p manager's params, in @p memory
+	/// (MODEL_STACK_MAX_SIZE).
+	[[nodiscard]] virtual ModelStackWithThreeMainThings* playerOwnerStack(void* memory, ParamManager* manager) = 0;
 	void deleteMultiRange(int32_t s, int32_t r);
 	void wontBeRenderedForAWhile();
 	virtual ArpeggiatorBase* getArp() = 0;
@@ -759,5 +772,5 @@ private:
 	static void noteVoicesEdit();
 
 private:
-	deluge::players::SoundPlayer player_; ///< see player()
+	deluge::players::SoundPlayer player_{*this}; ///< see player()
 };

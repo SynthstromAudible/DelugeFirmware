@@ -134,6 +134,9 @@ public:
 	void generateRepeats(ModelStackWithParamCollection* modelStack, uint32_t oldLength, uint32_t newLength,
 	                     bool shouldPingpong) final;
 	void stripAutomation() override;
+	/// @brief Each param's cursor takes what @p from plays for it now (its player's value where one plays it): a copy
+	///        holds the values playing, not @p from's manager cursors, which a player playing @p from does not step.
+	void takePlayedValuesFrom(const ParamSet& from);
 	void flattenReverseAutomation(int32_t reverseDirectionWithLength) override;
 	void copyOverridingFrom(ParamSet* otherParamSet);
 	/// Knob positions through the param's mapping kind in its plugin table; STANDARD for a param with none.

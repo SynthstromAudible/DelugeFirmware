@@ -18,6 +18,7 @@
 #include "model/project_bridge/param_stack.h"
 #include "model/fx/stutter_gesture.h"
 #include "model/project_bridge/param_held.h"
+#include "processing/players/playing_value.h"
 
 #include "instruments/classic/cables.h"
 #include "model/clip/audio_clip.h"
@@ -531,7 +532,7 @@ std::optional<int32_t> paramValueAt(::Song& song, const project::ParamAddress& a
 	if (stack == nullptr || stack->autoParam == nullptr) {
 		return std::nullopt;
 	}
-	return stack->autoParam->getValuePossiblyAtPos(static_cast<int32_t>(pos), stack);
+	return players::valuePossiblyAtPos(*stack, static_cast<int32_t>(pos));
 }
 
 ModelStackWithThreeMainThings* knobOwnerStackAt(::Song& song, const ui::controls::KnobFocus& focus, void* memory) {

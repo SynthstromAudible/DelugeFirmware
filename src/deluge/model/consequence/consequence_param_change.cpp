@@ -24,6 +24,7 @@
 #include "model/song/song.h"
 #include "modulation/params/param_collection.h"
 #include "modulation/params/param_node_vector.h"
+#include "processing/players/playing_value.h"
 #include "util/exceptions.h"
 #include "util/functions.h"
 #include <new>
@@ -33,7 +34,7 @@ ConsequenceParamChange::ConsequenceParamChange(deluge::project::ParamAddress add
     : address(address) {
 	type = Consequence::PARAM_CHANGE;
 
-	state.value = modelStack->autoParam->played();
+	state.value = deluge::players::shownValue(*modelStack); // what plays: the player's, where one plays the lane
 	state.base = modelStack->doc()->current_value;
 
 	// Either steal the data...

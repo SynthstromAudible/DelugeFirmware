@@ -379,6 +379,25 @@ response's history as the last analog block did and the analog blocks after resu
 synths, compared with its record in tests/golden/render/songs.json; the same song rendered unswitched must render
 differently (RS-SWITCH), so the switches reach the render
 
+## render-mpe-automation
+
+a synth whose cutoff its player steps and whose clip expression its manager steps renders as recorded: a generated song
+(tests/golden/render/songs/make_render_song.py --song RS_MPE_AUTOMATION) holding one synth note for the whole clip, its
+low-pass cutoff ramping over the first half bar and its clip's pitch bend ramping and pressure stepping beside it. The
+cutoff is the synth's player's to step and the expression its manager's, so the clip comes back at the earlier of their
+next events; the record was made on the managers' stepping, so a player that came back late, or a manager left stepping
+the player's sets (RS-PLAYER-MANAGERS), changes the render. Its dry twin RS_MPE_AUTOMATION_DRY holds the cutoff where
+it starts, with no expression.
+
+## player-launch-seek
+
+a synth clip launched mid-way up its cutoff's ramp plays the ramp from there, as the switch routine seeks it: a generated
+song (tests/golden/render/songs/make_render_song.py --song RS_LAUNCH_SEEK) whose synth plays a clip with its cutoff open
+while a second clip of the same synth waits, its cutoff ramping down over the second half of the loop and back up across
+the loop point. Launched (RENDER_LAUNCH), it starts at its loop point, mid-way up that ramp: the switch routine binds the
+synth's player to it and seeks there (the value and how it moves toward the next node), where the managers took the
+value alone and held it to the next node. Its dry twin RS_LAUNCH_SEEK_DRY holds the cutoff.
+
 ## render-pingpong-stereo-sweep
 
 ping-pong delays render as recorded in stereo, crossing channels while their rates step through new buffers: a generated

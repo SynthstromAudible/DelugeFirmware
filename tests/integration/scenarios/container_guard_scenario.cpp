@@ -92,6 +92,8 @@
 #include "playback/playback_handler.h"
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/player_commands.h"
+#include "processing/players/playing_value.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
@@ -128,6 +130,14 @@ extern void setUIForLoadedSong(Song* song);
 DELUGE_SCENARIO_DECLARE(container_guard);
 
 namespace {
+
+/// Put @p unpatched's stutter rate at @p value as an interaction write does: in its cursor and in the player playing
+/// it.
+void seedStutterRate(UnpatchedParamSet& unpatched, int32_t value) {
+	unpatched.params[deluge::modulation::params::UNPATCHED_STUTTER_RATE].setPlayed(value);
+	deluge::players::postPlayed(unpatched, deluge::modulation::params::UNPATCHED_STUTTER_RATE,
+	                            deluge::players::PlayerCommand::Kind::TEMPORARY, value);
+}
 
 using deluge::StructuralContainer;
 using deluge::scenarios::ScenarioReport;
@@ -1792,14 +1802,13 @@ void editLeg() {
 		// stutter, no stutter UI mode, and the snap of the stutter-rate param undone.
 		deluge::model::SongStutter& stutter = currentSong->live.stutter;
 		UnpatchedParamSet* unpatched = g_clip->paramManager.getUnpatchedParamSet();
-		auto& rateParam = unpatched->params[deluge::modulation::params::UNPATCHED_STUTTER_RATE];
 		// A knob position of 20 snaps to 32nds: the rate of knob position 8.
 		const int32_t before = unpatched->knobPosToParamValue(20, nullptr);
-		rateParam.setPlayed(0);
+		seedStutterRate(*unpatched, 0);
 		const auto rate = static_cast<uint32_t>(
 		    deluge::model::stutterRate(&g_clip->paramManager, 8, currentSong->getInputTickMagnitude(),
 		                               playbackHandler.getTimePerInternalTickInverse()));
-		rateParam.setPlayed(before);
+		seedStutterRate(*unpatched, before);
 		const bool quantized = currentSong->live.master_channel.binding().effects().stutter.quantized
 		                       && g_kit->effectsOwner()->effects().stutter.use_song_stutter;
 		deluge::memory::failNextAllocationOfSize(deluge::effects::tape_shape(rate, true).frames
@@ -1808,8 +1817,9 @@ void editLeg() {
 		const bool injected = quantized && !deluge::memory::allocationFailurePending();
 		const bool stuttering = stutter.active();
 		const bool uiMode = isUIModeActive(UI_MODE_STUTTERING);
-		const bool restored = unpatched->getValue(deluge::modulation::params::UNPATCHED_STUTTER_RATE) == before
-		                      && stutter.lastQuantizedKnobDiff == 0;
+		const bool restored =
+		    deluge::players::shownValue(*unpatched, deluge::modulation::params::UNPATCHED_STUTTER_RATE) == before
+		    && stutter.lastQuantizedKnobDiff == 0;
 		renderBlocks(2);
 		printf("CG-STUTTEROOM injected=%d stuttering=%d uiMode=%d restored=%d\n", injected ? 1 : 0, stuttering ? 1 : 0,
 		       uiMode ? 1 : 0, restored ? 1 : 0);
@@ -1830,8 +1840,7 @@ void editLeg() {
 		}
 		UnpatchedParamSet* unpatched = paramManager.getUnpatchedParamSet();
 		// A knob position of 20 snaps to 32nds, knob position 8: the snap's offset from the param is -12.
-		unpatched->params[deluge::modulation::params::UNPATCHED_STUTTER_RATE].setPlayed(
-		    unpatched->knobPosToParamValue(20, nullptr));
+		seedStutterRate(*unpatched, unpatched->knobPosToParamValue(20, nullptr));
 		deluge::model::beginStutter(*lone->effectsOwner(), paramManager);
 		const bool began = stutter.isStuttering(lone->core()) && stutter.lastQuantizedKnobDiff == 8 - 20;
 		AudioEngine::retire(static_cast<Output*>(lone));

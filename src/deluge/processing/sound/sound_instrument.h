@@ -29,6 +29,7 @@ class ModelStackWithThreeMainThings;
 
 class SoundInstrument final : public Sound, public MelodicInstrument {
 public:
+	ModelStackWithThreeMainThings* playerOwnerStack(void* memory, ParamManager* manager) override;
 	SoundInstrument();
 	bool writeDataToFile(Serializer& writer, Clip* clipForSavingOutputOnly, Song* song) override;
 	Error readFromFile(Deserializer& reader, Song* song, Clip* clip, int32_t readAutomationUpToPos) override;

@@ -60,6 +60,7 @@
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_projection.h"
 #include "model/project_bridge/patch_cable_words.h"
+#include "processing/players/playing_value.h"
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/param_stores.h"
 #include "scenarios/drivers/tree_load.h"
@@ -623,7 +624,10 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 		auto cableScalarOk = [](ParamManagerForTimeline& pm) {
 			PatchCableSet* pcs = pm.getPatchCableSet();
 			for (int32_t c = 0; c < pcs->numPatchCables; c++) {
-				if (pcs->docForParam(c)->current_value != pcs->patchCables[c].param.played()) {
+				const int32_t key =
+				    PatchCableSet::getParamId(pcs->patchCables[c].destination, pcs->patchCables[c].from);
+				const deluge::project::DocAutoParam* lane = pcs->docForParam(c);
+				if (lane->nodes.empty() && lane->current_value != deluge::players::shownValue(*pcs, key)) {
 					return false;
 				}
 			}
@@ -639,7 +643,10 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 			}
 			for (int32_t p = 0; p < s->getNumParams(); p++) {
 				const deluge::project::DocAutoParam* lane = s->findDocParamForKey(p);
-				if (lane == nullptr || lane->current_value != s->params[p].played()) {
+				// The scalar is what plays where the lane has no nodes: a bound set's player's (its manager's cursor is
+				// not read once a player plays it); an automated lane plays its nodes at the clip's position instead
+				if (lane == nullptr
+				    || (lane->nodes.empty() && lane->current_value != deluge::players::shownValue(*s, p))) {
 					return false;
 				}
 			}

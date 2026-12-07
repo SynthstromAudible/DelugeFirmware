@@ -154,11 +154,7 @@ std::optional<int32_t> HostControlFacts::param_value(const deluge::project::Para
 	if (stack == nullptr || stack->autoParam == nullptr) {
 		return std::nullopt;
 	}
-	// What plays now: the player's, where one plays the lane
-	if (const std::optional<int32_t> playing = deluge::players::playingValue(*stack->paramCollection, stack->paramId)) {
-		return playing;
-	}
-	return stack->autoParam->getCurrentValue();
+	return deluge::players::shownValue(*stack); // what plays now: the player's, where one plays the lane
 }
 
 bool HostControlFacts::param_automated(const deluge::project::ParamAddress& address) const {
@@ -181,10 +177,9 @@ std::optional<int32_t> HostControlFacts::clip_param_value(const deluge::project:
 		return std::nullopt;
 	}
 	if (pos) {
-		return stack->autoParam->getValuePossiblyAtPos(static_cast<int32_t>(*pos), stack);
+		return deluge::players::valuePossiblyAtPos(*stack, static_cast<int32_t>(*pos));
 	}
-	return deluge::players::playingValue(*stack->paramCollection, stack->paramId)
-	    .value_or(stack->autoParam->getCurrentValue());
+	return deluge::players::shownValue(*stack);
 }
 
 std::span<const deluge::ui::controls::PlayingOutput> HostControlFacts::playing_outputs() const {

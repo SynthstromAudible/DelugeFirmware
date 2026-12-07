@@ -286,45 +286,64 @@ structural-edit probe's `PARAM_STORE` render count gates the render's store chan
 param-record-diff per block, edit-undo-redo). edit-undo-redo checks over the corpus, before and after its targets'
 mutations, that every unpatched and patched lane the render's lookup finds is the one the owner's address resolves to.
 
-## The players (P5-4a2b1b)
+## The players (P5-4a2b1b, P5-4a2b2a)
 
 The render plays each sound-family instance from its player (`processing/players/`): a `SoundPlayer` for each sound
 (a synth, each sound drum: its unpatched, patched, cable and arp sets) and a `TrackPlayer` for each output's own
 chain (a kit's FX and arp, an audio track's). A player holds a `lane_play::PlayState` per param, in fixed arrays sized
 by the engine's counts, stepped over the lanes of the sets it is bound to through `PublishedSource` handles: lanes as
-`playedLane()` gives them (the working copy while recording, else the published snapshot), bases from the published
-bases, a cable set's records and routing from its snapshot (the routing held while bound). Each collection records the
-player bound to it (`ParamCollection::binding()`); a collection that goes unbinds it first.
+`playedLane()` gives them (the working copy while recording, the published snapshot, or in record mode the model's),
+bases from the published bases, a cable set's records and routing from its snapshot (the routing held while bound).
+Each collection records the player bound to it (`ParamCollection::binding()`, and `playedByPlayers()` once one ever
+was); a collection that goes unbinds it first. The managers no longer step or tick a sound family's sets.
 
 - **What reads it.** Every render reader takes `players::ParamReads` (`unpatched(p)`, `patched(p)`, `depth(c)`, the arp
   values, the routing's program and destinations, ...). `Sound::reads()` and `Output::track_reads()` give the player on
-  the render tier when it plays the sets the render would read; the interaction tier keeps its manager
-  (`ManagerReads`). A render read that finds no player playing it is counted (`playerManagerReads`, alpha).
+  the render tier when it plays the sets the render would read. Elsewhere they give `ManagerReads`, whose structure
+  (routing, cable order, automation) is the model's as it stands (a cable just made routes before its publish) and
+  whose values are the player's where one plays the sets (`players::shownValue`). A render read that finds no player
+  playing it is counted (`playerManagerReads`, alpha).
 - **The switch routine.** `Output::bindPlayer()` (a synth, a kit's `bindTrack`/`bindDrum`, an audio track) binds the
   players to the sets the output now plays (its active clip's, a row's, else its clipless set), derives every value
   where the clip stands (an automated lane `seek`s, any other takes its base; overrides cleared), then does the switch
   work from the player (`performInitialPatching`, the reverb). `setActiveClip` and `setupWithoutActiveClip` call it;
-  at each block's start `players::playBlock` binds any player whose instance's sets moved without it (counted,
-  `playerLateBinds`). A player plays a set, not a manager: a row added, deleted or moved moves its manager, and the
-  player only re-points to it, keeping its cursors. The audio take loop keeps every played value across its rebind
-  (`TrackPlayer::keep`), and a cable relayout (a cable added, removed or re-polarised) each surviving cable's cursor.
-- **Stepping.** The player steps each lane where its manager does, with the same `Context` (`Binding::stepped`, from
-  `AutoParam::processCurrentPos`), and follows its manager's seeks and grabs (a playhead move); it ticks at the block's
-  tick sites. While recording the manager writes the working copy's drift-back and the player takes its cursor on
-  those steps (one writer per lane). A lane whose nodes change keeps its cursor and meets them at the next node, as a
-  manager's does.
+  a clip or row whose player no switch has bound binds it when it next steps, and each block's start
+  (`players::playBlock`) binds any player whose instance's sets moved without it (counted, `playerLateBinds`). A player
+  plays a set, not a manager: a row added, deleted or moved moves its manager, and the player only re-points to it,
+  keeping its cursors. The audio take loop keeps every played value across its rebind (`TrackPlayer::keep`), and a
+  cable relayout (a cable added, removed or re-polarised) each surviving cable's cursor.
+- **Stepping.** A clip's or row's `processCurrentPos` hands its player what its manager took (`players::stepParams`,
+  an `Advance`): the player keeps the manager's schedule, its own countdown and each set's, and steps each automated
+  lane due, reporting its next event; the manager steps its expression set alone (`processCurrentPos` with `only`) and
+  the clip comes back at the earlier of the two. Every site that cuts a manager's or a collection's countdown short (an
+  automation edit, a seek, a publish, a staged repeat) calls `scheduleNow()`, which tells the player
+  (`Binding::schedule_now` / `schedule_all_now`); a ping-pong turns its interpolations (`Binding::pingponged`); a set
+  read from the model recounts its automated lanes before each advance (a recording changes them with no publish). It
+  follows the managers' seeks and grabs (a playhead move, `Binding::sought`/`grabbed`). While recording it writes the
+  drift-back into the lane's working copy, with the checks around it: the stray trailing node, the latch with no copy,
+  E483. It ticks at the block's tick sites, where the manager ticks only its expression (`players::paramsToTick`). A
+  lane whose nodes change keeps its cursor and meets them at the next node, as a manager's does.
+- **The reactions.** A change to a value a player plays (a step, a tick, a seek or grab, a command, a follow) is
+  reported to its owner (`ChangeSink`): a `SoundPlayer`'s Sound runs `playedValueChanged` (the param LPF,
+  `recalculatePatchingToParam`, the arp rate, the reverb flag, `setupPatching` on a source crossing silence, the view
+  flag), a `TrackPlayer`'s output the view flag. The managers' notifies keep what is not the Sound's (the view flag,
+  `expectEvent`, the automation summaries): no change reacts twice.
 - **What the snapshot does not carry** reaches the player as a `PlayerCommand` (`OVERRIDE`, `LATCH`, `TEMPORARY`,
   `CANCEL_OVERRIDES`): every interaction-tier write of a played value, applied at once with the render held off (the
-  binding found from the collection), so the interaction tier's next read is what plays.
-- **The value playing now** (`players::playingValue`): the shown facts, `SetParamValue`'s and `SetPatchCable`'s old
-  value and the take's overridden lanes read the player playing the lane, else the manager.
-- **Shadow.** In host builds every block compares each player with its manager (`playerShadowMismatches`, the lanes a
-  switch moved counted apart): render songs print `RS-PLAYER-SHADOW` and `RS-PLAYER-READS`. Device builds skip it.
+  binding found from the collection), the command first following any publish the render has not followed yet, so the
+  interaction tier's next read is what plays.
+- **The value playing now** (`players::shownValue`, `playingValue`): every interaction reader of a played value — the
+  shown facts, the knob's old value, the automation editor, an edit's old value and its consequence, the delay and
+  stutter reactions, a clone's values (`takePlayedValuesFrom`), the old values `AutoParam`'s edits notify with — reads
+  the player playing the lane, else the manager. An interaction write still writes the manager's cursor (until
+  P5-4a2c); nothing reads it back as a played value.
+- **The checks.** Render songs and the drivers count every manager step or tick of a set a player plays
+  (`RS-PLAYER-MANAGERS`, which must be zero). Host builds write `players::kPoison` into a bound set's manager cursors
+  at each bind and block (restored at an unbind), so a reader left reading a manager reads that, not a played value.
+  Device builds do neither.
 
-Still the managers': the Sound's reactions to a value change (the param LPF, `recalculatePatchingToParam`, the arp
-rate, the reverb flag) run from the managers' notifies, which read the player on the render; the managers step beside
-the players and hold the interaction tier's values; expression, MIDI and gate rows and bend ranges (P5-4a2b2). The
-managers' stepping, and the dispatch of those reactions, move to the players there.
+Still the managers': expression, MIDI and gate rows and bend ranges (P5-4a2b2b); the interaction tier's writes, undo by
+address and the managers themselves (P5-4a2c).
 
 ## The descriptor
 

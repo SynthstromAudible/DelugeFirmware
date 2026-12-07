@@ -4,13 +4,12 @@
 the session kit clip's first row's low-pass cutoff early on (RENDER_SOURCE_EDIT) and then turns that row's cutoff knob
 while playing, not recording (RENDER_KNOB `row`): over the lane's nodes the knob overrides them until a node, which the
 lane's snapshot does not hold and reaches the row's player as a command. The scenario prints:
-    RS-KNOB           each turn, and whether its Edit applied.
-    RS-PLAYER-SHADOW  the blocks the players' shadow compared and the lanes whose player played another value than its
-                      manager: the scenario fails a run with any.
+    RS-KNOB            each turn, whether its Edit applied, and the value the row's player plays at once.
+    RS-PLAYER-MANAGERS the lanes a manager stepped or ticked in a set a player plays: the scenario fails a run with any.
 
 Gate player-override:
-    a knob turned over a kit row's automation while playing overrides it in the row's player as in its manager: every
-    knob turn applies (RS-KNOB) and no player plays another value than its manager in any block (RS-PLAYER-SHADOW)
+    a knob turned over a kit row's automation while playing overrides it in the row's player: every knob turn applies
+    and the row's player plays its value at once (RS-KNOB), and no manager steps the row's sets (RS-PLAYER-MANAGERS)
 """
 
 import importlib.util
@@ -47,6 +46,10 @@ def run(gate):
     for line in turns:
         if int_field(line, "applied") != 1:
             gate.fail(f"RS-KNOB — a knob turn's Edit did not apply: {line}")
-    shadow = result.starting("RS-PLAYER-SHADOW blocks=")
-    if not shadow or int_field(shadow[0], "blocks") == 0:
-        gate.fail("RS-PLAYER-SHADOW — the shadow compared no block")
+        elif int_field(line, "played") != int_field(line, "value"):
+            gate.fail(
+                f"RS-KNOB — the row's player does not play the turn's value: {line}"
+            )
+    managers = result.starting("RS-PLAYER-MANAGERS steps=")
+    if not managers:
+        gate.fail("RS-PLAYER-MANAGERS — the scenario printed no manager count")

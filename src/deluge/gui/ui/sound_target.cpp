@@ -34,6 +34,7 @@
 #include "modulation/automation/auto_param.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
+#include "processing/players/playing_value.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/source_resources.h"
 #include "storage/multi_range/multi_range.h"
@@ -120,7 +121,8 @@ void resetSilentOscVolume(const SoundTarget& target) {
 	    modelStack->addParam(paramSet, summary, paramId, &paramSet->params[paramId]);
 
 	// Only the current ParamManager's: another one holding the same sound keeps its own level.
-	if (!modelStackWithParam->autoParam->containsSomething(*modelStackWithParam->doc(), -2147483648)) {
+	if (!deluge::players::containsSomething(*modelStackWithParam->paramCollection, modelStackWithParam->paramId,
+	                                        static_cast<uint32_t>(-2147483648))) {
 		if (const std::optional<deluge::project::ParamAddress> address =
 		        deluge::edits::addressFor(*modelStackWithParam)) {
 			deluge::edits::Context ctx{*currentSong, currentSong->project};

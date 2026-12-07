@@ -34,6 +34,7 @@ Error ArpParamSet::clone(ParamCollection*& result, bool copy_automation, int32_t
 		delugeDealloc(mem);
 		return Error::INSUFFICIENT_RAM;
 	}
+	clone->takePlayedValuesFrom(*this);
 	if (!copy_automation) {
 		clone->stripAutomation();
 	}
@@ -77,7 +78,8 @@ void ArpParamSet::set_words(const deluge::arp::Values& values) {
 void ArpParamSet::notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& lane, int32_t oldValue,
                                                bool automationChanged, bool automatedBefore, bool automatedNow) {
 	ParamSet::notifyParamModifiedInSomeWay(lane, oldValue, automationChanged, automatedBefore, automatedNow);
-	if (owner_ != deluge::arp::Owner::SOUND || lane.param_id != static_cast<int32_t>(deluge::arp::param::kRate.value)) {
+	if (owner_ != deluge::arp::Owner::SOUND || lane.param_id != static_cast<int32_t>(deluge::arp::param::kRate.value)
+	    || binding() != nullptr) { // a set a player plays: the player recalculates (Sound::playedValueChanged)
 		return;
 	}
 	// As a patched param's change reaches the matrix: only while the sound plays this clip (or there is no clip)

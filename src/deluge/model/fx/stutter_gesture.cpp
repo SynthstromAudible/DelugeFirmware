@@ -23,6 +23,7 @@
 #include "modulation/params/param_set.h"
 #include "playback/playback_handler.h"
 #include "processing/players/player_commands.h"
+#include "processing/players/playing_value.h"
 
 namespace deluge::model {
 
@@ -37,7 +38,7 @@ void beginStutter(EffectsOwner owner, ParamManagerForTimeline& paramManager) {
 	                                            ? currentSong->live.master_channel.binding().effects().stutter
 	                                            : owner.effects().stutter;
 	UnpatchedParamSet* unpatchedParams = paramManager.getUnpatchedParamSet();
-	const int32_t paramValue = unpatchedParams->getValue(params::UNPATCHED_STUTTER_RATE);
+	const int32_t paramValue = deluge::players::shownValue(*unpatchedParams, params::UNPATCHED_STUTTER_RATE);
 	const int32_t knobDiffBefore = stutter.lastQuantizedKnobDiff;
 	if (settings.quantized) {
 		const int32_t basePos = unpatchedParams->paramValueToKnobPos(paramValue, nullptr);
@@ -94,7 +95,7 @@ void endStutter(ParamManagerForTimeline* paramManager) {
 			else {
 				// Regular Stutter FX (if below middle value, reset it back to middle). Not an Edit: like the quantized
 				// restore above, it puts the knob back where the gesture expects it, and records nothing
-				if (unpatchedParams->getValue(params::UNPATCHED_STUTTER_RATE) < 0) {
+				if (deluge::players::shownValue(*unpatchedParams, params::UNPATCHED_STUTTER_RATE) < 0) {
 					unpatchedParams->params[params::UNPATCHED_STUTTER_RATE].setPlayed(0);
 					deluge::players::postPlayed(*unpatchedParams, params::UNPATCHED_STUTTER_RATE,
 					                            deluge::players::PlayerCommand::Kind::TEMPORARY, 0);

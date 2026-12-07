@@ -20,6 +20,7 @@
 #include "model/project_bridge/param_build.h"
 #include "model/project_bridge/param_held.h"
 #include "modulation/params/arp_param_set.h"
+#include "processing/players/player_block.h"
 
 #include "bench/render_profile.h"
 #include "definitions_cxx.hpp"
@@ -86,6 +87,7 @@
 #include "plugin/types/param_mapping.h"
 #include "processing/dx7/dx_engine.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/playing_value.h"
 #include "processing/render_scratch.h"
 #include "processing/sound/fx_section_inputs.h"
 #include "processing/sound/param_dump.h"
@@ -706,8 +708,8 @@ PatchCableAcceptance Sound::maySourcePatchToParam(PatchSource s, uint8_t p, Para
 			return PatchCableAcceptance::DISALLOWED;
 		}
 		return (isSourceActiveEver(0, paramManager)
-		        && patchedParams->params[params::LOCAL_CARRIER_0_FEEDBACK].containsSomething(
-		            *patchedParams->docForParam(params::LOCAL_CARRIER_0_FEEDBACK), -2147483648))
+		        && deluge::players::containsSomething(*patchedParams, params::LOCAL_CARRIER_0_FEEDBACK,
+		                                              static_cast<uint32_t>(-2147483648)))
 		           ? PatchCableAcceptance::ALLOWED
 		           : PatchCableAcceptance::EDITABLE;
 
@@ -731,8 +733,8 @@ PatchCableAcceptance Sound::maySourcePatchToParam(PatchSource s, uint8_t p, Para
 			return PatchCableAcceptance::DISALLOWED;
 		}
 		return (isSourceActiveEver(1, paramManager)
-		        && patchedParams->params[params::LOCAL_CARRIER_1_FEEDBACK].containsSomething(
-		            *patchedParams->docForParam(params::LOCAL_CARRIER_1_FEEDBACK), -2147483648))
+		        && deluge::players::containsSomething(*patchedParams, params::LOCAL_CARRIER_1_FEEDBACK,
+		                                              static_cast<uint32_t>(-2147483648)))
 		           ? PatchCableAcceptance::ALLOWED
 		           : PatchCableAcceptance::EDITABLE;
 
@@ -740,8 +742,8 @@ PatchCableAcceptance Sound::maySourcePatchToParam(PatchSource s, uint8_t p, Para
 		if (!playsSlots()) {
 			return PatchCableAcceptance::DISALLOWED;
 		}
-		return (patchedParams->params[params::LOCAL_NOISE_VOLUME].containsSomething(
-		           *patchedParams->docForParam(params::LOCAL_NOISE_VOLUME), -2147483648))
+		return (deluge::players::containsSomething(*patchedParams, params::LOCAL_NOISE_VOLUME,
+		                                           static_cast<uint32_t>(-2147483648)))
 		           ? PatchCableAcceptance::ALLOWED
 		           : PatchCableAcceptance::EDITABLE;
 
@@ -770,8 +772,8 @@ PatchCableAcceptance Sound::maySourcePatchToParam(PatchSource s, uint8_t p, Para
 		if (getSynthMode() != SynthMode::FM) {
 			return PatchCableAcceptance::DISALLOWED;
 		}
-		return (patchedParams->params[params::LOCAL_MODULATOR_0_VOLUME].containsSomething(
-		           *patchedParams->docForParam(params::LOCAL_MODULATOR_0_VOLUME), -2147483648))
+		return (deluge::players::containsSomething(*patchedParams, params::LOCAL_MODULATOR_0_VOLUME,
+		                                           static_cast<uint32_t>(-2147483648)))
 		           ? PatchCableAcceptance::ALLOWED
 		           : PatchCableAcceptance::EDITABLE;
 
@@ -779,10 +781,10 @@ PatchCableAcceptance Sound::maySourcePatchToParam(PatchSource s, uint8_t p, Para
 		if (getSynthMode() != SynthMode::FM) {
 			return PatchCableAcceptance::DISALLOWED;
 		}
-		return (patchedParams->params[params::LOCAL_MODULATOR_0_VOLUME].containsSomething(
-		            *patchedParams->docForParam(params::LOCAL_MODULATOR_0_VOLUME), -2147483648)
-		        && patchedParams->params[params::LOCAL_MODULATOR_0_FEEDBACK].containsSomething(
-		            *patchedParams->docForParam(params::LOCAL_MODULATOR_0_FEEDBACK), -2147483648))
+		return (deluge::players::containsSomething(*patchedParams, params::LOCAL_MODULATOR_0_VOLUME,
+		                                           static_cast<uint32_t>(-2147483648))
+		        && deluge::players::containsSomething(*patchedParams, params::LOCAL_MODULATOR_0_FEEDBACK,
+		                                              static_cast<uint32_t>(-2147483648)))
 		           ? PatchCableAcceptance::ALLOWED
 		           : PatchCableAcceptance::EDITABLE;
 
@@ -791,8 +793,8 @@ PatchCableAcceptance Sound::maySourcePatchToParam(PatchSource s, uint8_t p, Para
 		if (getSynthMode() != SynthMode::FM) {
 			return PatchCableAcceptance::DISALLOWED;
 		}
-		return (patchedParams->params[params::LOCAL_MODULATOR_1_VOLUME].containsSomething(
-		           *patchedParams->docForParam(params::LOCAL_MODULATOR_1_VOLUME), -2147483648))
+		return (deluge::players::containsSomething(*patchedParams, params::LOCAL_MODULATOR_1_VOLUME,
+		                                           static_cast<uint32_t>(-2147483648)))
 		           ? PatchCableAcceptance::ALLOWED
 		           : PatchCableAcceptance::EDITABLE;
 
@@ -800,10 +802,10 @@ PatchCableAcceptance Sound::maySourcePatchToParam(PatchSource s, uint8_t p, Para
 		if (getSynthMode() != SynthMode::FM) {
 			return PatchCableAcceptance::DISALLOWED;
 		}
-		return (patchedParams->params[params::LOCAL_MODULATOR_1_VOLUME].containsSomething(
-		            *patchedParams->docForParam(params::LOCAL_MODULATOR_1_VOLUME), -2147483648)
-		        && patchedParams->params[params::LOCAL_MODULATOR_1_FEEDBACK].containsSomething(
-		            *patchedParams->docForParam(params::LOCAL_MODULATOR_1_FEEDBACK), -2147483648))
+		return (deluge::players::containsSomething(*patchedParams, params::LOCAL_MODULATOR_1_VOLUME,
+		                                           static_cast<uint32_t>(-2147483648))
+		        && deluge::players::containsSomething(*patchedParams, params::LOCAL_MODULATOR_1_FEEDBACK,
+		                                              static_cast<uint32_t>(-2147483648)))
 		           ? PatchCableAcceptance::ALLOWED
 		           : PatchCableAcceptance::EDITABLE;
 
@@ -1520,6 +1522,17 @@ deluge::model::ReverbCandidate Sound::reverbCandidate(deluge::model::ReverbCandi
 // knob right now
 void Sound::notifyValueChangeViaLPF(int32_t p, bool shouldDoParamLPF, const deluge::bridge::LaneTarget& lane,
                                     int32_t oldValue, int32_t newValue, bool fromAutomation) {
+	notifyValueChangeViaLPF(
+	    p, shouldDoParamLPF, [&](void* memory) { return deluge::bridge::owner_stack_of(lane, memory); }, oldValue,
+	    newValue, fromAutomation);
+}
+
+void Sound::notifyValueChangeViaLPF(int32_t p, bool shouldDoParamLPF,
+                                    deluge::base::function_ref<ModelStackWithThreeMainThings*(void*)> ownerStack,
+                                    int32_t oldValue, int32_t newValue, bool fromAutomation) {
+#if ALPHA_OR_BETA_VERSION
+	deluge::players::soundLpfReactions++;
+#endif
 
 	if (skippingRendering) {
 		goto dontDoLPF;
@@ -1541,7 +1554,7 @@ void Sound::notifyValueChangeViaLPF(int32_t p, bool shouldDoParamLPF, const delu
 			// If it was a different param, tell it to stop so that we can have it
 			if (paramLPF.p != p) {
 				alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-				stopParamLPF(deluge::bridge::owner_stack_of(lane, modelStackMemory)->addSoundFlags());
+				stopParamLPF(ownerStack(modelStackMemory)->addSoundFlags());
 			}
 
 			// Otherwise, keep its current state, and just tell it it's going somewhere new
@@ -1560,9 +1573,46 @@ changeWhereParamLPFGoing:
 	else {
 dontDoLPF:
 		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithThreeMainThings* modelStackCopy = deluge::bridge::owner_stack_of(lane, modelStackMemory);
+		ModelStackWithThreeMainThings* modelStackCopy = ownerStack(modelStackMemory);
 
 		patchedParamPresetValueChanged(p, modelStackCopy->addSoundFlags(), oldValue, newValue);
+	}
+}
+
+void Sound::playedValueChanged(deluge::players::SetKind kind, int32_t key, int32_t old_value, int32_t new_value) {
+	using deluge::players::SetKind;
+	ParamManagerForTimeline* manager = player_.sources().playing().manager;
+	if (manager == nullptr) {
+		return;
+	}
+	manager->tellViewPlayedValueChanged();
+	switch (kind) {
+	case SetKind::PATCHED: {
+		notifyValueChangeViaLPF(
+		    key, true, [&](void* memory) { return playerOwnerStack(memory, manager); }, old_value, new_value, false);
+		const bool automated = player_.automated(key);
+		if (key == params::GLOBAL_REVERB_AMOUNT && !automated) {
+			AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
+		}
+		// A source crossing silence is the model's to see (PatchedParamSet's notify: its automation appearing or
+		// going), so it never runs setupPatching from the render
+		break;
+	}
+	case SetKind::CABLES: {
+		PatchSource source;
+		deluge::synth::CableTarget destination;
+		PatchCableSet::dissectParamId(key, &destination, &source);
+		recalculatePatchingToParam(destination.param_index(), manager);
+		AudioEngine::mustUpdateReverbParamsBeforeNextRender = true; // as the cable set's notify did on every change
+		break;
+	}
+	case SetKind::ARP:
+		if (key == static_cast<int32_t>(deluge::arp::param::kRate.value)) {
+			recalculatePatchingToParam(params::GLOBAL_ARP_RATE, manager);
+		}
+		break;
+	case SetKind::UNPATCHED:
+		break;
 	}
 }
 

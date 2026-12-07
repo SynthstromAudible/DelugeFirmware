@@ -237,17 +237,29 @@ public:
 	ParamManagerForTimeline(ParamManagerForTimeline&&) noexcept = default;
 	ParamManagerForTimeline& operator=(ParamManagerForTimeline&&) noexcept = default;
 
-	void tickSamples(int32_t numSamples, ModelStackWithThreeMainThings* modelStack);
+	/// @param only The one set to tick (its expression set, where a player ticks the others), or nullptr for all.
+	void tickSamples(int32_t numSamples, ModelStackWithThreeMainThings* modelStack,
+	                 ParamCollectionSummary* only = nullptr);
 	void setPlayPos(uint32_t pos, ModelStackWithThreeMainThings* modelStack, bool reversed);
 	void expectNoFurtherTicks(ModelStackWithThreeMainThings* modelStack);
+	/// @brief Cut the countdown to its next event short, and the countdowns of the players playing its sets.
+	void scheduleNow();
 	void grabValuesFromPos(uint32_t pos, ModelStackWithThreeMainThings* modelStack);
 	void generateRepeats(ModelStackWithThreeMainThings* modelStack, uint32_t oldLength, uint32_t newLength,
 	                     bool shouldPingpong);
 	void trimToLength(uint32_t newLength, ModelStackWithThreeMainThings* modelStack, Action* action,
 	                  bool maySetupPatching = true);
 
+	/// @param only The one set to step (its expression set, where a player steps the others), or nullptr for all.
 	void processCurrentPos(ModelStackWithThreeMainThings* modelStack, int32_t ticksSinceLast, bool reversed,
-	                       bool didPingpong = false, bool mayInterpolate = true);
+	                       bool didPingpong = false, bool mayInterpolate = true,
+	                       ParamCollectionSummary* only = nullptr);
+	/// @brief Its expression set's summary, or nullptr where it holds none.
+	[[nodiscard]] ParamCollectionSummary* expressionSummaryIfAny();
+	/// @brief Whether its expression set holds any automation (mightContainAutomation() of that set alone).
+	[[nodiscard]] bool expressionMightContainAutomation();
+	/// @brief Whether any of its expression set's params is interpolating.
+	[[nodiscard]] bool expressionInterpolating();
 	void expectEvent(TimelineCounter* timeline);
 
 	void shiftHorizontally(ModelStackWithThreeMainThings* modelStack, int32_t amount, int32_t effectiveLength);
@@ -258,6 +270,9 @@ public:
 	void notifyPingpongOccurred(ModelStackWithThreeMainThings* modelStack);
 	void ensureSomeParamCollections(); // Freezes if empty - the DEFINITELY_SOME loops require at least one
 	bool mightContainAutomation();
+	/// @brief A value played from these params changed: the view hears of it (a player's reactions, which may not
+	///        include the UI themselves).
+	void tellViewPlayedValueChanged();
 
 	ParamManagerForTimeline* toForTimeline() override;
 

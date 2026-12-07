@@ -24,6 +24,7 @@
 
 #include "cppspec.hpp"
 
+#include "processing/players/player_commands.h"
 #include "support/spec_main.h"
 
 #include <cstdint>
@@ -87,6 +88,11 @@ describe arp_rate_matrix("a sound's arp rate, from its arp's set", ${
 		manager.getArpParamSet()->set_word(arp::param::kRate, kArpWord);
 		PatchedParamSet& patched = *manager.getPatchedParamSet();
 		patched.params[params::GLOBAL_ARP_RATE].setBase(*patched.docForParam(params::GLOBAL_ARP_RATE), kPatchedWord);
+		// The writes reach the player playing the sets, as an interaction write's do
+		deluge::players::postPlayed(*manager.getArpParamSet(), static_cast<int32_t>(arp::param::kRate.value),
+		                            deluge::players::PlayerCommand::Kind::TEMPORARY, kArpWord);
+		deluge::players::postPlayed(patched, params::GLOBAL_ARP_RATE, deluge::players::PlayerCommand::Kind::TEMPORARY,
+		                            kPatchedWord);
 		const deluge::synth::matrix::MatrixBlock block = synth->matrixBlock(manager, Sound::PresetGather::ALL);
 		expect(block.preset_value(params::GLOBAL_ARP_RATE).raw()).to_equal(kArpWord);
 		currentSong = before;

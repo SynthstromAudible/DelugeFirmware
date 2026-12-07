@@ -17,17 +17,24 @@
 
 #include "processing/players/sound_player.h"
 #include "board_config.h" // PLACE_SDRAM_TEXT: thread-mode work
+#include "memory/heaps.h"
+#include "model/output.h"
 #include "modulation/automation/auto_param.h"
+#include "modulation/automation/working_copies.h"
 #include "modulation/params/arp_param_set.h"
 #include "modulation/params/cable_structure.h"
+#include "modulation/params/lane_publication.h"
 #include "modulation/params/lane_snapshot.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
+#include "modulation/params/tick_interpolation.h"
 #include "modulation/patch/compiled_routing.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/player_block.h"
 #include "processing/players/player_commands.h"
+#include "processing/sound/sound.h"
 #include "synth/matrix/program.h"
 #include <algorithm>
 #include <initializer_list>
@@ -116,59 +123,123 @@ arp::Values values_of(const PlayedSetCore& set) {
 	return values;
 }
 
-/// Step slot @p key of @p set as its manager did (see Binding::stepped).
-void step_slot(PlayedSetCore& set, int32_t key, const lane_play::Context& where, bool plays_published,
-               bool copy_written, const lane_play::PlayState& manager) {
-	const int32_t s = set.slot_of(key);
-	if (s < 0) {
-		return;
-	}
-	if (copy_written) {
-		set.state(s) = manager; // the manager wrote the lane: one writer
-		set.set_synced(s);
-		return;
-	}
-	if (lane_play::step(set.source().lane(key), set.state(s), where, nullptr, plays_published).at_node) {
-		set.set_synced(s);
-	}
-}
-
 void tick_samples_of(PlayedSetCore& set, int32_t samples, int32_t time_per_tick_inverse) {
 	set.tick_samples(samples, time_per_tick_inverse);
 }
 
-void tick_ticks_of(PlayedSetCore& set, int32_t ticks) {
-	set.tick_ticks(ticks);
-}
-
-int32_t mismatches_of(const PlayedSetCore& set, ShadowMismatch* first, int32_t& switched) {
-	if (!set.bound()) {
-		return 0;
+/// Step slot @p s of @p set at @p advance's position, as AutoParam::processCurrentPos stepped its lane: the published
+/// lane, or while recording its working copy with the drift-back written into it, the stray trailing node erased.
+void step_lane(PlayedSetCore& set, int32_t s, const Advance& advance) {
+	ParamCollection& collection = *set.source().collection();
+	const int32_t key = set.key(s);
+	const project::LaneView lane = set.source().lane(key);
+	if (lane.empty()) {
+		return;
 	}
-	const ParamCollection& collection = *set.source().collection();
-	int32_t count = 0;
-	for (int32_t s = 0; s < set.count(); s++) {
-		const AutoParam* cursor = collection.cursorFor(set.key(s));
-		if (cursor != nullptr && cursor->getCurrentValue() != set.value(s)) {
-			if (!set.synced(s)) {
-				switched++;
-				continue;
-			}
-			if (count == 0 && first != nullptr && first->collection == nullptr) {
-				*first = {.collection = &collection,
-				          .key = set.key(s),
-				          .player = set.value(s),
-				          .manager = cursor->getCurrentValue(),
-				          .player_increment = set.state(s).increment_per_half_tick,
-				          .manager_increment = cursor->play_state().increment_per_half_tick,
-				          .player_overriding = set.state(s).overriding,
-				          .manager_overriding = cursor->play_state().overriding,
-				          .automated = set.automated(s)};
-			}
-			count++;
+	// While recording, the lane plays (and the latch writes) its working copy; otherwise the render plays the published
+	// lane, which it cannot change
+	project::DocAutoParam* copy = memory::onRenderTier() ? modulation::workingCopy(collection, key) : nullptr;
+	const bool plays_published = memory::onRenderTier() && copy == nullptr;
+	lane_play::Context where = play_context(advance.at, set.float_interpolation(s));
+	where.may_interpolate = true; // a manager's set stepped each lane interpolating: it ticked by ticks itself
+	where.recording = advance.recording;
+	// The kernel indexes the lane it is handed into the copy it writes: while recording they are one lane
+	if constexpr (ALPHA_OR_BETA_VERSION) {
+		if (copy != nullptr && lane.nodes.data() != copy->nodes.data()) {
+			FREEZE_WITH_ERROR("E483");
 		}
 	}
-	return count;
+	const int32_t before = set.value(s);
+	const lane_play::Step step = lane_play::step(lane, set.state(s), where, copy, plays_published);
+	if (step.at_node) {
+		set.set_synced(s);
+	}
+	if (step.stray) {
+		modulation::requestStrayNodeErased(collection, key, lane[lane.size() - 1].pos);
+	}
+	if (step.copy_written) {
+		modulation::noteWorkingCopyWritten(*copy);
+	}
+	if (step.latched_without_copy) {
+		modulation::noteLatchWithoutCopy();
+	}
+	// No node should be at or past the length: a lane it can change (a working copy, or the model's off the render)
+	// loses it here
+	if (step.at_node && !plays_published) {
+		project::DocAutoParam* repaired = copy != nullptr ? copy : collection.findDocParamForKey(key);
+		if (repaired != nullptr) {
+			auto& nodes = repaired->nodes;
+			if (!nodes.empty() && nodes[std::ssize(nodes) - 1].pos >= where.length) {
+				nodes.erase(nodes.begin() + (std::ssize(nodes) - 1));
+				if (copy != nullptr) {
+					modulation::noteWorkingCopyWritten(*copy);
+				}
+			}
+		}
+	}
+	set.bring_in(step.ticks_to_next);
+	set.report(s, before);
+}
+
+/// Tell each collection @p sets are bound to that it was last played at @p at (it is being unbound).
+void note_played_to(std::initializer_list<PlayedSetCore*> sets, const Position& at) {
+	for (PlayedSetCore* set : sets) {
+		if (set->bound()) {
+			set->source().collection()->notePlayedTo(at.pos, at.length);
+		}
+	}
+}
+
+/// Whether any of @p sets has an automated lane, a set read from the model (which a recording changes with no publish)
+/// recounted first.
+bool sets_automated(std::initializer_list<PlayedSetCore*> sets) {
+	bool any = false;
+	for (PlayedSetCore* set : sets) {
+		set->recount_automation();
+		any = any || (set->bound() && set->any_automated());
+	}
+	return any;
+}
+
+/// Step each of @p sets due by now, as ParamManagerForTimeline::processCurrentPos stepped its collections: the
+/// player's countdown and each set's, ticking by ticks first where it may not interpolate.
+std::optional<int32_t> advance_sets(Schedule& schedule, const Advance& advance,
+                                    std::initializer_list<PlayedSetCore*> sets) {
+	if (!sets_automated(sets)) {
+		return std::nullopt;
+	}
+	schedule.at = advance.at;
+	schedule.ticks_skipped += advance.ticks_since_last;
+	schedule.ticks_til_next -= advance.ticks_since_last;
+	if (schedule.ticks_til_next > 0) {
+		return schedule.ticks_til_next;
+	}
+	schedule.ticks_til_next = lane_play::kNoNextNode;
+	const bool by_ticks = !advance.at.may_interpolate;
+	for (PlayedSetCore* set : sets) {
+		if (!set->bound() || !set->any_automated()) {
+			continue;
+		}
+		// Ticks skipped belong to the span just finished, before a node reached now sets up the next one's increment
+		if (by_ticks && set->interpolating_low()) {
+			set->tick_ticks(schedule.ticks_skipped);
+		}
+		if (set->due(schedule.ticks_skipped)) {
+			for (int32_t s = 0; s < set->count(); s++) {
+				if (set->automated(s)) {
+					step_lane(*set, s, advance);
+				}
+			}
+		}
+		// A node that just started an interpolation brings it back every few ticks to move it on
+		if (by_ticks && set->interpolating_low()) {
+			schedule.ticks_til_next = std::min(schedule.ticks_til_next,
+			                                   ticksTilNextTickInterpolation(playbackHandler.getTimePerInternalTick()));
+		}
+		schedule.ticks_til_next = std::min(schedule.ticks_til_next, set->ticks_til_next());
+	}
+	schedule.ticks_skipped = 0;
+	return schedule.ticks_til_next;
 }
 
 /// Apply @p command to its slot of @p set.
@@ -177,6 +248,15 @@ void apply_to(PlayedSetCore& set, const PlayerCommand& command) {
 	if (s < 0) {
 		return;
 	}
+	// A publish the render has not followed yet is older than this command: its bases are taken first, so the render's
+	// next block cannot take one over the value this plays (off the render, the lanes are left to the render's follow)
+	if (memory::onRenderTier()) {
+		set.follow(Position{});
+	}
+	else {
+		set.follow_bases();
+	}
+	const int32_t before = set.value(s);
 	lane_play::PlayState& state = set.state(s);
 	switch (command.kind) {
 	case PlayerCommand::Kind::OVERRIDE:
@@ -199,6 +279,7 @@ void apply_to(PlayedSetCore& set, const PlayerCommand& command) {
 		lane_play::cancel_override(state);
 		break;
 	}
+	set.report(s, before);
 }
 
 /// Whichever of @p sets reads @p collection, or nullptr: one loop, not a copy of the caller's work per set.
@@ -261,6 +342,26 @@ TrackSources trackSourcesOf(ParamManagerForTimeline& manager) {
 	return sources;
 }
 
+SoundPlayer::SoundPlayer() {
+	unpatched_.listen(this, SetKind::UNPATCHED);
+	patched_.listen(this, SetKind::PATCHED);
+	cables_.listen(this, SetKind::CABLES);
+	arp_.listen(this, SetKind::ARP);
+}
+
+SoundPlayer::SoundPlayer(Sound& owner) : SoundPlayer() {
+	owner_ = &owner;
+}
+
+void SoundPlayer::changed(SetKind kind, int32_t key, int32_t old_value, int32_t new_value) {
+#if ALPHA_OR_BETA_VERSION
+	playerReactions++;
+#endif
+	if (owner_ != nullptr) {
+		owner_->playedValueChanged(kind, key, old_value, new_value);
+	}
+}
+
 SoundPlayer::~SoundPlayer() {
 	unbind();
 }
@@ -268,6 +369,7 @@ SoundPlayer::~SoundPlayer() {
 void SoundPlayer::bind(const Bound<SoundSources>& sources, const Position& at) {
 	unbind();
 	sources_ = sources;
+	schedule_ = {.at = at}; // a new bind looks at its sets at the next advance
 	const SoundSources& playing = sources_.playing();
 	bind_params(unpatched_, playing.unpatched, at, true);
 	bind_params(patched_, playing.patched, at, false);
@@ -275,6 +377,16 @@ void SoundPlayer::bind(const Bound<SoundSources>& sources, const Position& at) {
 	bind_cables(playing.cables, at);
 	mark(sources_.track, this, this);
 	mark(sources_.clip, this, this);
+	poison();
+}
+
+void SoundPlayer::poison() const {
+#ifdef DELUGE_HOST
+	for (const PlayedSetCore* set :
+	     std::initializer_list<const PlayedSetCore*>{&unpatched_, &patched_, &cables_, &arp_}) {
+		set->poison_cursors();
+	}
+#endif
 }
 
 void SoundPlayer::bind_cables(const PublishedSource& source, const Position& at) {
@@ -314,6 +426,7 @@ void SoundPlayer::hold_routing(const modulation::CompiledRouting* routing) {
 }
 
 void SoundPlayer::unbind() {
+	note_played_to({&unpatched_, &patched_, &cables_, &arp_}, schedule_.at);
 	mark(sources_.track, nullptr, this);
 	mark(sources_.clip, nullptr, this);
 	sources_ = {};
@@ -389,15 +502,20 @@ void SoundPlayer::sourceGone(const ParamCollection& /*collection*/) {
 	unbind();
 }
 
-void SoundPlayer::stepped(const ParamCollection& collection, int32_t key, const lane_play::Context& where,
-                          bool plays_published, bool copy_written, const lane_play::PlayState& manager) {
-	with_set(
-	    collection, [&](PlayedSetCore& set) { step_slot(set, key, where, plays_published, copy_written, manager); },
-	    unpatched_, patched_, cables_, arp_);
+bool SoundPlayer::has_automation() {
+	return sets_automated({&unpatched_, &patched_, &cables_, &arp_});
 }
 
-void SoundPlayer::ticked_ticks(const ParamCollection& collection, int32_t ticks) {
-	with_set(collection, [&](PlayedSetCore& set) { tick_ticks_of(set, ticks); }, unpatched_, patched_, cables_, arp_);
+std::optional<int32_t> SoundPlayer::advance(const Advance& advance) {
+	return advance_sets(schedule_, advance, {&unpatched_, &patched_, &cables_, &arp_});
+}
+
+void SoundPlayer::schedule_now(const ParamCollection& collection) {
+	with_set(collection, [](PlayedSetCore& set) { set.schedule_now(); }, unpatched_, patched_, cables_, arp_);
+}
+
+void SoundPlayer::pingponged(const ParamCollection& collection) {
+	with_set(collection, [](PlayedSetCore& set) { set.reverse_interpolations(); }, unpatched_, patched_, cables_, arp_);
 }
 
 void SoundPlayer::apply(const PlayerCommand& command) {
@@ -410,8 +528,10 @@ void SoundPlayer::sought(const ParamCollection& collection, int32_t key, const l
 	    collection,
 	    [&](PlayedSetCore& set) {
 		    if (const int32_t slot = set.slot_of(key); slot >= 0) {
+			    const int32_t before = set.value(slot);
 			    (void)lane_play::seek(set.source().lane(key), set.state(slot), where);
 			    set.set_synced(slot);
+			    set.report(slot, before);
 		    }
 	    },
 	    unpatched_, patched_, cables_, arp_);
@@ -422,7 +542,9 @@ void SoundPlayer::grabbed(const ParamCollection& collection, int32_t key, int32_
 	    collection,
 	    [&](PlayedSetCore& set) {
 		    if (const int32_t slot = set.slot_of(key); slot >= 0) {
+			    const int32_t before = set.value(slot);
 			    (void)lane_play::grab(set.source().lane(key), set.state(slot), pos, length);
+			    set.report(slot, before);
 		    }
 	    },
 	    unpatched_, patched_, cables_, arp_);
@@ -436,11 +558,6 @@ std::optional<int32_t> SoundPlayer::played(const ParamCollection& collection, in
 bool SoundPlayer::overriding(const ParamCollection& collection, int32_t key) const {
 	const lane_play::PlayState* cursor = cursor_in(collection, key, unpatched_, patched_, cables_, arp_);
 	return cursor != nullptr && cursor->overriding != 0;
-}
-
-int32_t SoundPlayer::mismatches(ShadowMismatch* first, int32_t& switched) const {
-	return mismatches_of(unpatched_, first, switched) + mismatches_of(patched_, first, switched)
-	       + mismatches_of(cables_, first, switched) + mismatches_of(arp_, first, switched);
 }
 
 void SoundPlayer::tick_samples(int32_t samples) {
@@ -458,6 +575,26 @@ bool SoundPlayer::plays(const ParamManager& manager) const {
 	       && sources_.playing().unpatched.collection() == const_cast<ParamManager&>(manager).getUnpatchedParamSet();
 }
 
+TrackPlayer::TrackPlayer(Output& owner) : owner_(&owner) {
+	unpatched_.listen(this, SetKind::UNPATCHED);
+	arp_.listen(this, SetKind::ARP);
+}
+
+void TrackPlayer::changed(SetKind kind, int32_t key, int32_t old_value, int32_t new_value) {
+
+#if ALPHA_OR_BETA_VERSION
+	playerReactions++;
+#endif
+	// A kit's own FX and arp and an audio track's chain react to nothing but the view
+	(void)kind;
+	(void)key;
+	(void)old_value;
+	(void)new_value;
+	if (ParamManagerForTimeline* manager = sources_.playing().manager) {
+		manager->tellViewPlayedValueChanged();
+	}
+}
+
 TrackPlayer::~TrackPlayer() {
 	unbind();
 }
@@ -465,14 +602,24 @@ TrackPlayer::~TrackPlayer() {
 void TrackPlayer::bind(const Bound<TrackSources>& sources, const Position& at) {
 	unbind();
 	sources_ = sources;
+	schedule_ = {.at = at}; // a new bind looks at its sets at the next advance
 	const TrackSources& playing = sources_.playing();
 	bind_params(unpatched_, playing.unpatched, at, true);
 	bind_params(arp_, playing.arp, at, false);
 	mark(sources_.track, this, this);
 	mark(sources_.clip, this, this);
+	poison();
+}
+
+void TrackPlayer::poison() const {
+#ifdef DELUGE_HOST
+	unpatched_.poison_cursors();
+	arp_.poison_cursors();
+#endif
 }
 
 void TrackPlayer::unbind() {
+	note_played_to({&unpatched_, &arp_}, schedule_.at);
 	mark(sources_.track, nullptr, this);
 	mark(sources_.clip, nullptr, this);
 	sources_ = {};
@@ -514,15 +661,20 @@ void TrackPlayer::sourceGone(const ParamCollection& /*collection*/) {
 	unbind();
 }
 
-void TrackPlayer::stepped(const ParamCollection& collection, int32_t key, const lane_play::Context& where,
-                          bool plays_published, bool copy_written, const lane_play::PlayState& manager) {
-	with_set(
-	    collection, [&](PlayedSetCore& set) { step_slot(set, key, where, plays_published, copy_written, manager); },
-	    unpatched_, arp_);
+bool TrackPlayer::has_automation() {
+	return sets_automated({&unpatched_, &arp_});
 }
 
-void TrackPlayer::ticked_ticks(const ParamCollection& collection, int32_t ticks) {
-	with_set(collection, [&](PlayedSetCore& set) { tick_ticks_of(set, ticks); }, unpatched_, arp_);
+std::optional<int32_t> TrackPlayer::advance(const Advance& advance) {
+	return advance_sets(schedule_, advance, {&unpatched_, &arp_});
+}
+
+void TrackPlayer::schedule_now(const ParamCollection& collection) {
+	with_set(collection, [](PlayedSetCore& set) { set.schedule_now(); }, unpatched_, arp_);
+}
+
+void TrackPlayer::pingponged(const ParamCollection& collection) {
+	with_set(collection, [](PlayedSetCore& set) { set.reverse_interpolations(); }, unpatched_, arp_);
 }
 
 void TrackPlayer::apply(const PlayerCommand& command) {
@@ -534,8 +686,10 @@ void TrackPlayer::sought(const ParamCollection& collection, int32_t key, const l
 	    collection,
 	    [&](PlayedSetCore& set) {
 		    if (const int32_t slot = set.slot_of(key); slot >= 0) {
+			    const int32_t before = set.value(slot);
 			    (void)lane_play::seek(set.source().lane(key), set.state(slot), where);
 			    set.set_synced(slot);
+			    set.report(slot, before);
 		    }
 	    },
 	    unpatched_, arp_);
@@ -546,7 +700,9 @@ void TrackPlayer::grabbed(const ParamCollection& collection, int32_t key, int32_
 	    collection,
 	    [&](PlayedSetCore& set) {
 		    if (const int32_t slot = set.slot_of(key); slot >= 0) {
+			    const int32_t before = set.value(slot);
 			    (void)lane_play::grab(set.source().lane(key), set.state(slot), pos, length);
+			    set.report(slot, before);
 		    }
 	    },
 	    unpatched_, arp_);
@@ -560,10 +716,6 @@ std::optional<int32_t> TrackPlayer::played(const ParamCollection& collection, in
 bool TrackPlayer::overriding(const ParamCollection& collection, int32_t key) const {
 	const lane_play::PlayState* cursor = cursor_in(collection, key, unpatched_, arp_);
 	return cursor != nullptr && cursor->overriding != 0;
-}
-
-int32_t TrackPlayer::mismatches(ShadowMismatch* first, int32_t& switched) const {
-	return mismatches_of(unpatched_, first, switched) + mismatches_of(arp_, first, switched);
 }
 
 void TrackPlayer::tick_samples(int32_t samples) {

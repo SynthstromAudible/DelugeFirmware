@@ -315,5 +315,5 @@ private:
 	deluge::model::DrumPool pool_; ///< the kit's drums, owned, by id
 
 private:
-	deluge::players::TrackPlayer track_player_; ///< see track_player()
+	deluge::players::TrackPlayer track_player_{*this}; ///< see track_player()
 };
