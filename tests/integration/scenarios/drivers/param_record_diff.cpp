@@ -216,6 +216,11 @@ void renderBlockStart() {
 		             deluge::players::soundFamilyManagerSteps, deluge::players::soundFamilyManagerTicks);
 		probeFailed = true;
 	}
+	if (deluge::players::playerStaleBindings != 0) {
+		std::fprintf(io.err, "%u blocks found a player playing sets no event announced\n",
+		             deluge::players::playerStaleBindings);
+		probeFailed = true;
+	}
 #endif
 }
 

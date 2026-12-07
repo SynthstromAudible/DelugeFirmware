@@ -47,6 +47,9 @@ uint32_t soundLpfReactions = 0;
 uint32_t playerTakeLoops = 0;
 uint32_t playerTakeLoopChanges = 0;
 #endif
+#ifdef DELUGE_HOST
+uint32_t playerStaleBindings = 0;
+#endif
 
 void noteManagerRead() {
 #if ALPHA_OR_BETA_VERSION
@@ -259,6 +262,20 @@ void playBlock(::Song& song) {
 	const uint32_t changes = ParamCollection::anySetChanges();
 	const bool changed = changes != followed;
 	followed = changes;
+	if (!changed) {
+		// Nothing was published and no structure changed (a row, a drum, a clip's sets: each edit announces itself
+		// through ParamCollection::noteSetChanged): every player already plays what it should, so no walk
+#ifdef DELUGE_HOST
+		forEachPlayer(song, [&](auto& player, ParamManagerForTimeline* manager, Clip*, NoteRow*, auto&&) {
+			if (manager != nullptr && manager->containsAnyMainParamCollections()
+			    && (!player.plays(*manager) || player.sources().playing().manager != manager)) {
+				playerStaleBindings++; // an edit that changed what a player should play without announcing it
+			}
+			player.poison(); // a reader left reading the manager reads the sentinel, every block
+		});
+#endif
+		return;
+	}
 	forEachPlayer(song, [&](auto& player, ParamManagerForTimeline* manager, Clip* clip, NoteRow* row, auto&& rebind) {
 		if (manager == nullptr || !manager->containsAnyMainParamCollections()) {
 			return;

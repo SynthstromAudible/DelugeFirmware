@@ -91,6 +91,11 @@ extern uint32_t soundLpfReactions;
 /// The audio take loop's rebinds, and the played values they changed (each a value the next take lost).
 extern uint32_t playerTakeLoops;
 extern uint32_t playerTakeLoopChanges;
+#ifdef DELUGE_HOST
+/// Blocks in which a player played other sets than its instance renders from, with no event announced (host net for
+/// the walk playBlock no longer makes each block: RS-PLAYER-BINDINGS).
+extern uint32_t playerStaleBindings;
+#endif
 #endif
 
 } // namespace deluge::players

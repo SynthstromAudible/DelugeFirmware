@@ -6362,6 +6362,62 @@ void playerSwitchTarget(Song* song) {
 	}
 }
 
+// Players bind on events: a row moved, removed and put back while its kit plays, then one block start (no per-block
+// walk any more): every sound drum's player plays its own row's sets, and no block found a binding no edit announced.
+void playerEventsTarget(Song* song) {
+	namespace players = deluge::players;
+	std::fprintf(io.out, "# target player-events\n");
+	const auto block = [&] {
+		AudioExcludedSection section;
+		players::playBlock(*song);
+	};
+	const auto rows_played = [&](InstrumentClip& clip, const char* what) {
+		for (NoteRow& row : clip.noteRows) {
+			if (row.drum != nullptr && row.drum->type == DrumType::SOUND) {
+				const auto& player = static_cast<SoundDrum*>(row.drum)->player();
+				check(player.plays(row.paramManager) && player.sources().playing().manager == &row.paramManager, what);
+			}
+		}
+	};
+	constexpr deluge::edits::StepOpening kStep{.type = ActionType::NOTE_EDIT, .addition = ActionAddition::NOT_ALLOWED};
+	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+		if (output->type != OutputType::KIT || output->getActiveClip() == nullptr) {
+			continue;
+		}
+		auto* clip = static_cast<InstrumentClip*>(output->getActiveClip());
+		std::optional<deluge::project::NoteRowId> sound;
+		int32_t sounds = 0;
+		for (NoteRow& row : clip->noteRows) {
+			if (row.drum != nullptr && row.drum->type == DrumType::SOUND && row.row_id()) {
+				sound = sound ? sound : row.row_id();
+				sounds++;
+			}
+		}
+		if (sounds < 2) {
+			continue;
+		}
+		block(); // settled: every player bound to what the render plays
+		const uint32_t stale = players::playerStaleBindings;
+		deluge::edits::Context ctx{*song, song->project};
+		const deluge::project::ClipId clipId{clip->id()};
+		deluge::edits::MoveNoteRow move{clipId, *sound, static_cast<int32_t>(std::ssize(clip->noteRows)) - 1};
+		check(deluge::edits::apply(ctx, move, kStep) == Error::NONE, "player-events: a row moves");
+		block();
+		rows_played(*clip, "player-events: a moved row's drum plays its row");
+		deluge::edits::RemoveNoteRow remove{clipId, *sound};
+		check(deluge::edits::apply(ctx, remove, kStep) == Error::NONE, "player-events: a row goes");
+		block();
+		rows_played(*clip, "player-events: the rows left play theirs");
+		revert_checked(BEFORE, false, false);
+		block();
+		rows_played(*clip, "player-events: a row put back plays at once");
+		block();
+		check(players::playerStaleBindings == stale, "player-events: every change was announced");
+		actionLogger.deleteAllLogs();
+		return;
+	}
+}
+
 // One reaction per change: an edit to a playing sound's patched param reacts once, from its player.
 void playerReactionTarget(Song* song) {
 	namespace players = deluge::players;
@@ -7989,6 +8045,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	stagedSnapshotTarget(song);
 	playerBindTarget(song);
 	playerSwitchTarget(song);
+	playerEventsTarget(song);
 	playerReactionTarget(song);
 	playerShownTarget(song);
 	playerCommandRaceTarget(song);
@@ -8019,6 +8076,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	}
 	check(deluge::players::soundFamilyManagerSteps == 0 && deluge::players::soundFamilyManagerTicks == 0,
 	      "no manager stepped or ticked a set a player plays");
+	check(deluge::players::playerStaleBindings == 0, "every change to what a player plays was announced");
 #endif
 	clipListsTarget(song);
 	clipStatesTarget(song);
