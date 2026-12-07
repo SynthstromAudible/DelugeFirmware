@@ -238,12 +238,14 @@ ModelStackWithAutoParam* PatchCableStrength::getModelStack(void* memory, bool al
 }
 
 void PatchCableStrength::writeCurrentValue() {
+	last_edit_refused_ = false;
 	char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithAutoParam* modelStackWithParam = getModelStack(modelStackMemory, true);
 	if (!modelStackWithParam->autoParam) {
 		readCurrentValue();
 		if (modelStackWithParam->paramManager->getPatchCableSet()->numPatchCables >= kMaxNumPatchCables) {
 			display->displayError(Error::TOO_MANY_PATCH_CABLES);
+			last_edit_refused_ = true;
 		}
 		return;
 	}

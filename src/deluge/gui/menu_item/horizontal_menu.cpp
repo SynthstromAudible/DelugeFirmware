@@ -331,7 +331,9 @@ void HorizontalMenu::selectEncoderAction(int32_t offset) {
 	                                                       deluge::hid::encoders::kHorizontalMenuAcceleration,
 	                                                       FlashStorage::black_encoder_multiplier));
 	focusChild(child);
-	displayNotification(child);
+	if (!child->lastEditRefused()) {
+		displayNotification(child);
+	}
 }
 
 void HorizontalMenu::displayNotification(MenuItem* menuItem) {
