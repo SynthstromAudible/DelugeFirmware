@@ -9,8 +9,10 @@ include_roots = ["src/deluge", "src"]
 legacy = "src/deluge"
 # The trees the rules' globs are matched over: the firmware and the specs and tests that drive it.
 scan_roots = ["src", "tests"]
-# The files at the src/ root. Each is dissolved into its owner.
+# The files at the src/ root. Each is dissolved into its owner, but for the build's list and the house shape's
+# clang-tidy config (src/.clang-tidy, which every library outside the legacy tree inherits).
 root_files = [
+    ".clang-tidy",
     "CMakeLists.txt",
     "arm_neon_shim.h",
     "board_config.h",
