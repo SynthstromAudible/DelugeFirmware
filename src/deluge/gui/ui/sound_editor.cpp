@@ -2315,26 +2315,6 @@ AudioFileHolder* SoundEditor::getCurrentAudioFileHolder() {
 }
 
 ModelStackWithThreeMainThings* SoundEditor::getCurrentModelStack(void* memory) {
-<<<<<<< HEAD
-	InstrumentClip* clip = getCurrentInstrumentClip();
-	Instrument* instrument = getCurrentInstrument();
-
-	if (!rootUIIsClipMinderScreen()) {
-		return currentSong->setupModelStackWithSongAsTimelineCounter(memory);
-	}
-	else if (instrument->type == OutputType::KIT && clip->affectEntire) {
-		ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(memory);
-
-		return modelStack->addOtherTwoThingsButNoNoteRow(currentModControllable, currentParamManager);
-	}
-	else {
-		NoteRow* noteRow = nullptr;
-		int32_t noteRowIndex;
-		if (instrument->type == OutputType::KIT) {
-			Drum* selectedDrum = ((Kit*)instrument)->selectedDrum;
-			if (selectedDrum) {
-				noteRow = clip->getNoteRowForDrum(selectedDrum, &noteRowIndex);
-=======
 	if (!rootUIIsClipMinderScreen()) {
 		return currentSong->setupModelStackWithSongAsTimelineCounter(memory);
 	}
@@ -2350,7 +2330,6 @@ ModelStackWithThreeMainThings* SoundEditor::getCurrentModelStack(void* memory) {
 			if (noteRow) {
 				return modelStack->addNoteRow(noteRowIndex, noteRow)
 				    ->addOtherTwoThings(currentModControllable, currentParamManager);
->>>>>>> 2158bcf26 (Fix audio clip FX editor crash and playback after trimming (#5392))
 			}
 		}
 	}
