@@ -502,19 +502,19 @@ public:
 	void voiceUnassigned(ModelStackWithSoundFlags* modelStack);
 	bool isSourceActiveCurrently(int32_t s, const deluge::players::ParamReads& reads);
 	bool isSourceActiveCurrently(int32_t s, ParamManagerForTimeline* paramManager) {
-		return isSourceActiveCurrently(s, deluge::players::ManagerReads{*paramManager});
+		return isSourceActiveCurrently(s, reads(deluge::players::ManagerReads{*paramManager}));
 	}
 	bool isSourceActiveEverDisregardingMissingSample(int32_t s, const deluge::players::ParamReads& reads);
 	bool isSourceActiveEverDisregardingMissingSample(int32_t s, ParamManager* paramManager) {
-		return isSourceActiveEverDisregardingMissingSample(s, deluge::players::ManagerReads{*paramManager});
+		return isSourceActiveEverDisregardingMissingSample(s, reads(deluge::players::ManagerReads{*paramManager}));
 	}
 	bool isSourceActiveEver(int32_t s, const deluge::players::ParamReads& reads);
 	bool isSourceActiveEver(int32_t s, ParamManager* paramManager) {
-		return isSourceActiveEver(s, deluge::players::ManagerReads{*paramManager});
+		return isSourceActiveEver(s, reads(deluge::players::ManagerReads{*paramManager}));
 	}
 	bool isNoiseActiveEver(const deluge::players::ParamReads& reads);
 	bool isNoiseActiveEver(ParamManagerForTimeline* paramManager) {
-		return isNoiseActiveEver(deluge::players::ManagerReads{*paramManager});
+		return isNoiseActiveEver(reads(deluge::players::ManagerReads{*paramManager}));
 	}
 	void noteOn(ModelStackWithThreeMainThings* modelStack, ArpeggiatorBase* arpeggiator, int32_t noteCode,
 	            int16_t const* mpeValues, uint32_t sampleSyncLength = 0, int32_t ticksLate = 0,
@@ -550,19 +550,19 @@ public:
 	deluge::storage::Walk walkSourceDemands(deluge::storage::SampleLoadVisitor& visitor);
 	bool envelopeHasSustainCurrently(int32_t e, const deluge::players::ParamReads& reads);
 	bool envelopeHasSustainCurrently(int32_t e, ParamManagerForTimeline* paramManager) {
-		return envelopeHasSustainCurrently(e, deluge::players::ManagerReads{*paramManager});
+		return envelopeHasSustainCurrently(e, reads(deluge::players::ManagerReads{*paramManager}));
 	}
 	bool envelopeHasSustainEver(int32_t e, const deluge::players::ParamReads& reads);
 	bool envelopeHasSustainEver(int32_t e, ParamManagerForTimeline* paramManager) {
-		return envelopeHasSustainEver(e, deluge::players::ManagerReads{*paramManager});
+		return envelopeHasSustainEver(e, reads(deluge::players::ManagerReads{*paramManager}));
 	}
 	bool renderingOscillatorSyncCurrently(const deluge::players::ParamReads& reads);
 	bool renderingOscillatorSyncCurrently(ParamManagerForTimeline* paramManager) {
-		return renderingOscillatorSyncCurrently(deluge::players::ManagerReads{*paramManager});
+		return renderingOscillatorSyncCurrently(reads(deluge::players::ManagerReads{*paramManager}));
 	}
 	bool renderingOscillatorSyncEver(const deluge::players::ParamReads& reads);
 	bool renderingOscillatorSyncEver(ParamManager* paramManager) {
-		return renderingOscillatorSyncEver(deluge::players::ManagerReads{*paramManager});
+		return renderingOscillatorSyncEver(reads(deluge::players::ManagerReads{*paramManager}));
 	}
 	void setupAsBlankSynth(ParamManager* paramManager, bool is_dx = false);
 	void setupAsDefaultSynth(ParamManager* paramManager);
