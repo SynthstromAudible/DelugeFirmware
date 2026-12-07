@@ -34,6 +34,7 @@ Error ArpParamSet::clone(ParamCollection*& result, bool copy_automation, int32_t
 		delugeDealloc(mem);
 		return Error::INSUFFICIENT_RAM;
 	}
+	clone->takePlayedValuesFrom(*this);
 	if (!copy_automation) {
 		clone->stripAutomation();
 	}

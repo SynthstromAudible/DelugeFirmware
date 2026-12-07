@@ -795,80 +795,14 @@ bool Kit::renderContent(ModelStackWithTimelineCounter* modelStack, std::span<Ste
 			// Just don't bother ticking other ones for now - their MPE doesn't need to interpolate.
 			if (thisNoteRow->drum && thisNoteRow->drum->type == DrumType::SOUND) {
 				static_cast<SoundDrum*>(thisNoteRow->drum)->player().tick_samples(static_cast<int32_t>(buffer.size()));
-
-				// No time to call the proper function and do error checking, sorry.
-				ParamCollectionSummary* patchedParamsSummary = &thisNoteRow->paramManager.summaries[1];
-
-				bool anyInterpolating = false;
-				if constexpr (deluge::modulation::params::kNumParams > 64) {
-					anyInterpolating = patchedParamsSummary->whichParamsAreInterpolating[0]
-					                   || patchedParamsSummary->whichParamsAreInterpolating[1]
-					                   || patchedParamsSummary->whichParamsAreInterpolating[2];
-				}
-				else {
-					anyInterpolating = patchedParamsSummary->whichParamsAreInterpolating[0]
-					                   || patchedParamsSummary->whichParamsAreInterpolating[1];
-				}
-				if (anyInterpolating) {
-yesTickParamManager:
+				// The row's other sets are the drum's player's to tick: its manager ticks what is left (its expression)
+				if (deluge::players::paramsToTick(thisNoteRow->paramManager)) {
 					ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
 					    modelStack->addNoteRow(i, thisNoteRow)
 					        ->addOtherTwoThings((SoundDrum*)thisNoteRow->drum, &thisNoteRow->paramManager);
-					thisNoteRow->paramManager.tickSamples(buffer.size(), modelStackWithThreeMainThings);
-					continue;
+					deluge::players::tickParams(thisNoteRow->paramManager, *modelStackWithThreeMainThings,
+					                            static_cast<int32_t>(buffer.size()));
 				}
-
-				// Try other options too.
-
-				// No time to call the proper function and do error checking, sorry.
-				ParamCollectionSummary* unpatchedParamsSummary = &thisNoteRow->paramManager.summaries[0];
-				if constexpr (deluge::instruments::classic::kParamBlocks[1].count > 32) {
-					if (unpatchedParamsSummary->whichParamsAreInterpolating[0]
-					    || unpatchedParamsSummary->whichParamsAreInterpolating[1]) {
-						goto yesTickParamManager;
-					}
-				}
-				else {
-					if (unpatchedParamsSummary->whichParamsAreInterpolating[0]) {
-						goto yesTickParamManager;
-					}
-				}
-
-				// No time to call the proper function and do error checking, sorry.
-				ParamCollectionSummary* patchCablesSummary = &thisNoteRow->paramManager.summaries[2];
-				if constexpr (kMaxNumPatchCables > 32) {
-					if (patchCablesSummary->whichParamsAreInterpolating[0]
-					    || patchCablesSummary->whichParamsAreInterpolating[1]) {
-						goto yesTickParamManager;
-					}
-				}
-				else {
-					if (patchCablesSummary->whichParamsAreInterpolating[0]) {
-						goto yesTickParamManager;
-					}
-				}
-
-				// The arp's params interpolate as the unpatched ones do.
-				if (ParamCollectionSummary* arpSummary = thisNoteRow->paramManager.getArpParamSetSummary();
-				    arpSummary != nullptr && arpSummary->whichParamsAreInterpolating[0]) {
-					goto yesTickParamManager;
-				}
-
-				ParamCollectionSummary* expressionParamsSummary =
-				    thisNoteRow->paramManager.getExpressionParamSetSummary();
-				if constexpr (kNumExpressionDimensions > 32) {
-					if (expressionParamsSummary->whichParamsAreInterpolating[0]
-					    || expressionParamsSummary->whichParamsAreInterpolating[1]) {
-						goto yesTickParamManager;
-					}
-				}
-				else {
-					if (expressionParamsSummary->whichParamsAreInterpolating[0]) {
-						goto yesTickParamManager;
-					}
-				}
-				// Was that right? Until Jan 2022 I didn't have it checking for expression params automation here for
-				// some reason...
 			}
 		}
 	}

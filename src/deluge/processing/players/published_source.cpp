@@ -17,6 +17,7 @@
 
 #include "processing/players/published_source.h"
 #include "modulation/automation/auto_param.h"
+#include "modulation/params/lane_publication.h"
 #include "modulation/params/lane_snapshot.h"
 #include "modulation/params/param_collection.h"
 #include "project/param_automation.h"
@@ -39,6 +40,16 @@ int32_t PublishedSource::base(int32_t key) const {
 	// A lane the model does not hold (a default never written): what the engine plays for it, as the render played
 	const AutoParam* cursor = collection_->cursorFor(key);
 	return cursor != nullptr ? cursor->getCurrentValue() : 0;
+}
+
+bool PublishedSource::reads_model() const {
+	return modulation::snapshotToPlay(*collection_) == nullptr;
+}
+
+bool PublishedSource::base_held(int32_t key) const {
+	const modulation::LaneSnapshot* published = collection_->published();
+	return (published != nullptr && published->base(key).has_value())
+	       || collection_->findDocParamForKey(key) != nullptr;
 }
 
 const modulation::LaneSnapshot* PublishedSource::snapshot() const {

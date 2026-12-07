@@ -138,7 +138,7 @@ public:
 	/// @brief Whether @p lane is automated or this param plays other than @p neutralValue.
 	bool containsSomething(deluge::project::LaneView lane, uint32_t neutralValue = 0);
 	static bool containedSomethingBefore(bool wasAutomatedBefore, uint32_t valueBefore, uint32_t neutralValue = 0);
-	void shiftValues(deluge::project::DocAutoParam& doc, int32_t offset);
+	void shiftValues(deluge::project::DocAutoParam& doc, int32_t offset, int32_t played);
 	void shiftHorizontally(deluge::project::DocAutoParam& doc, int32_t amount, int32_t effectiveLength);
 	/// @brief Swap @p state (an undo record's value, base and nodes) with the lane's own, and notify.
 	/// @param state The state to swap in; on return, the lane's previous state.

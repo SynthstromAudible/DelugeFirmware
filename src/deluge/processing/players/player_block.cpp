@@ -19,27 +19,28 @@
 #include "memory/heaps.h"
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/kit.h"
+#include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/param_held.h"
 #include "model/song/song.h"
 #include "modulation/params/param_manager.h"
+#include "playback/playback_handler.h"
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 
 #include "board_config.h" // PLACE_SDRAM_TEXT: thread-mode work
+#include <algorithm>
 #include <optional>
 
 namespace deluge::players {
 
 #if ALPHA_OR_BETA_VERSION
-uint32_t playerShadowBlocks = 0;
-uint32_t playerShadowMismatches = 0;
-uint32_t playerShadowSwitched = 0;
-ShadowMismatch playerShadowFirst{};
 uint32_t playerLateBinds = 0;
 uint32_t playerManagerReads = 0;
+uint32_t soundFamilyManagerSteps = 0;
+uint32_t soundFamilyManagerTicks = 0;
 uint32_t playerReactions = 0;
 uint32_t soundLpfReactions = 0;
 uint32_t playerTakeLoops = 0;
@@ -54,8 +55,108 @@ void noteManagerRead() {
 #endif
 }
 
+namespace {
+[[maybe_unused]] bool soundFamilySet(ParamCollection& collection) {
+	// Any tier: a playback step is the render's work, which a host harness may run outside its render block. Only a
+	// player's sets are ever played by one: an expression set never is
+	return collection.playedByPlayers();
+}
+} // namespace
+
+void noteManagerStep([[maybe_unused]] ParamCollection& collection) {
+#if ALPHA_OR_BETA_VERSION && defined(DELUGE_HOST)
+	if (soundFamilySet(collection)) {
+		soundFamilyManagerSteps++;
+	}
+#endif
+}
+
+void noteManagerTick([[maybe_unused]] ParamCollection& collection) {
+#if ALPHA_OR_BETA_VERSION && defined(DELUGE_HOST)
+	if (soundFamilySet(collection)) {
+		soundFamilyManagerTicks++;
+	}
+#endif
+}
+
 bool onRenderTier() {
 	return memory::onRenderTier();
+}
+
+Binding* playerOf(ParamManagerForTimeline& manager) {
+	ParamCollection* first = manager.summaries[0].paramCollection;
+	return first != nullptr ? first->binding() : nullptr;
+}
+
+std::optional<int32_t> stepParams(ParamManagerForTimeline& manager, ModelStackWithThreeMainThings& stack,
+                                  int32_t ticksSinceLast, bool reversed, bool didPingpong, bool mayInterpolate) {
+	Binding* player = playerOf(manager);
+	if (player == nullptr) {
+		if (!manager.mightContainAutomation()) {
+			return std::nullopt;
+		}
+		manager.processCurrentPos(&stack, ticksSinceLast, reversed, didPingpong, mayInterpolate);
+		return manager.ticksTilNextEvent;
+	}
+	std::optional<int32_t> next;
+	if (manager.expressionMightContainAutomation()) {
+		manager.processCurrentPos(&stack, ticksSinceLast, reversed, didPingpong, mayInterpolate,
+		                          manager.expressionSummaryIfAny());
+		next = manager.ticksTilNextEvent;
+	}
+	if (const std::optional<int32_t> played =
+	        player->advance(advanceAt(stack, ticksSinceLast, reversed, didPingpong, mayInterpolate))) {
+		next = std::min(next.value_or(*played), *played);
+	}
+	return next;
+}
+
+bool paramsToTick(ParamManagerForTimeline& manager) {
+	if (playerOf(manager) != nullptr) {
+		return manager.expressionInterpolating();
+	}
+	for (ParamCollectionSummary* summary = manager.summaries; summary->paramCollection != nullptr; summary++) {
+		if (std::ranges::any_of(summary->whichParamsAreInterpolating, [](uint32_t word) { return word != 0u; })) {
+			return true;
+		}
+	}
+	return false;
+}
+
+void tickParams(ParamManagerForTimeline& manager, ModelStackWithThreeMainThings& stack, int32_t samples) {
+	if (playerOf(manager) != nullptr) {
+		if (ParamCollectionSummary* expression = manager.expressionSummaryIfAny()) {
+			manager.tickSamples(samples, &stack, expression);
+		}
+	}
+	else {
+		manager.tickSamples(samples, &stack);
+	}
+}
+
+project::lane_play::Recording recordingAt(const ModelStackWithNoteRow& stack) {
+	namespace lane_play = project::lane_play;
+	const bool recording = playbackHandler.isCurrentlyRecording();
+	return {
+	    .active = recording,
+	    .arranging_song =
+	        playbackHandler.recording == RecordingMode::ARRANGEMENT && stack.getTimelineCounter() == stack.song,
+	    .ticks_to_clear = recording ? static_cast<int32_t>((uint16_t)lane_play::kSamplesToClearAfterRecord
+	                                                       / playbackHandler.getTimePerInternalTick())
+	                                : 0,
+	    .cut_pos = recording ? stack.getPosAtWhichPlaybackWillCut() : 0,
+	};
+}
+
+Advance advanceAt(const ModelStackWithNoteRow& stack, int32_t ticksSinceLast, bool reversed, bool didPingpong,
+                  bool mayInterpolate) {
+	return {.ticks_since_last = ticksSinceLast,
+	        .at = {.pos = stack.getLastProcessedPos(),
+	               .length = stack.getLoopLength(),
+	               .reversed = reversed,
+	               .pingponged = didPingpong,
+	               .may_interpolate = mayInterpolate},
+	        .recording = recordingAt(stack)};
 }
 
 Position positionOf(Clip* clip, NoteRow* row) {
@@ -157,10 +258,6 @@ void playBlock(::Song& song) {
 	const uint32_t changes = ParamCollection::anySetChanges();
 	const bool changed = changes != followed;
 	followed = changes;
-#if ALPHA_OR_BETA_VERSION && defined(DELUGE_HOST)
-	uint32_t mismatches = 0;
-	int32_t switched = 0;
-#endif
 	forEachPlayer(song, [&](auto& player, ParamManagerForTimeline* manager, Clip* clip, NoteRow* row, auto&& rebind) {
 		if (manager == nullptr || !manager->containsAnyMainParamCollections()) {
 			return;
@@ -179,22 +276,10 @@ void playBlock(::Song& song) {
 				player.follow(positionOf(clip, row));
 			}
 		}
-#if ALPHA_OR_BETA_VERSION && defined(DELUGE_HOST)
-		// The shadow: a test harness's check, so its per-block walk costs no device build anything
-		if (player.bound()) {
-			const bool had = playerShadowFirst.collection != nullptr;
-			mismatches += player.mismatches(&playerShadowFirst, switched);
-			if (!had && playerShadowFirst.collection != nullptr) {
-				playerShadowFirst.block = playerShadowBlocks;
-			}
-		}
+#ifdef DELUGE_HOST
+		player.poison(); // a reader left reading the manager reads the sentinel
 #endif
 	});
-#if ALPHA_OR_BETA_VERSION && defined(DELUGE_HOST)
-	playerShadowBlocks++;
-	playerShadowMismatches += mismatches;
-	playerShadowSwitched += static_cast<uint32_t>(switched);
-#endif
 }
 
 } // namespace deluge::players

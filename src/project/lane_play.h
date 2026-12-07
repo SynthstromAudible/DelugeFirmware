@@ -84,6 +84,8 @@ bool tick_samples(PlayState& state, int32_t samples, int32_t time_per_tick_inver
 /// @brief Move an interpolation on by @p ticks.
 /// @return Whether the value changed.
 bool tick_ticks(PlayState& state, int32_t ticks);
+/// @brief Turn an interpolation round, as the direction of play turns at a ping-pong.
+void reverse_interpolation(PlayState& state);
 /// @brief Set up the interpolation from @p state's value toward @p next, at @p pos, as an override eases out.
 void setup_interpolation(PlayState& state, const ParamNode& next, int32_t length, int32_t pos, bool reversed,
                          bool float_interpolation, uint32_t now);

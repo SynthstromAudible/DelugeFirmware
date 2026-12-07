@@ -17,16 +17,20 @@
 
 #pragma once
 
+#include "processing/players/played_set.h"
 #include <cstdint>
 #include <optional>
 
 class ParamCollection;
-namespace deluge::project::lane_play {
-struct PlayState;
-struct Context;
-} // namespace deluge::project::lane_play
 
 namespace deluge::players {
+
+/// @brief What a clip or row hands its player each time it processes its position: what its manager took.
+struct Advance {
+	int32_t ticks_since_last{};
+	Position at;                               ///< the clip's or row's position, its loop's length and direction
+	project::lane_play::Recording recording{}; ///< recording now, and where playback will cut
+};
 
 /// @brief What is bound to a collection's published set: told when the collection goes, before its snapshots are
 ///        freed, so it stops reading them.
@@ -34,13 +38,20 @@ class Binding {
 public:
 	/// @brief [interaction] or [render] @p collection is going (the render held off, or out of its reach).
 	virtual void sourceGone(const ParamCollection& collection) = 0;
-	/// @brief [render] The manager stepped lane @p key of @p collection at @p where: the player steps its own cursor
-	///        on the lane there too (shadow, P5-4a2b1b Task 3).
-	/// @param plays_published Whether the lane is the published one (not a working copy), as the manager played it.
-	/// @param copy_written Whether the manager's step wrote the lane's working copy (the recording drift-back): the
-	///        player then takes the manager's cursor, @p manager, since one lane has one writer.
-	virtual void stepped(const ParamCollection& collection, int32_t key, const project::lane_play::Context& where,
-	                     bool plays_published, bool copy_written, const project::lane_play::PlayState& manager) = 0;
+	/// @brief [render] Step each automated lane due by now, as the manager stepped its sets: its own countdown to the
+	///        next event (the minimum over its lanes), the drift-back written while recording.
+	/// @return The ticks to its next event, or nothing when no lane it plays is automated (a manager with no automation
+	///         is not stepped, and gives the clip no next event).
+	virtual std::optional<int32_t> advance(const struct Advance& advance) = 0;
+	/// @brief The countdown to @p collection's next event was cut short (its automation changed, a seek, a ping-pong,
+	///        a publish): the player steps the set it plays the collection in at its next advance.
+	virtual void schedule_now(const ParamCollection& collection) = 0;
+	/// @brief Play turned round on @p collection (a ping-pong): the player turns each interpolation of the set it plays
+	///        the collection in, as the manager turns its own.
+	virtual void pingponged(const ParamCollection& collection) = 0;
+	/// @brief The countdown to the manager's next event was cut short: the player looks at its sets at its next
+	/// advance.
+	virtual void schedule_all_now() = 0;
 	/// @brief The manager sought lane @p key of @p collection at @p where (a playhead move, a clip's position set): the
 	///        player seeks its cursor there too. [interaction] only with the render held off.
 	virtual void sought(const ParamCollection& collection, int32_t key, const project::lane_play::Context& where) = 0;
@@ -52,8 +63,6 @@ public:
 	[[nodiscard]] virtual bool overriding(const ParamCollection& collection, int32_t key) const = 0;
 	/// @brief Apply @p command, for a lane of a collection it is bound to. [interaction] only with the render held off.
 	virtual void apply(const struct PlayerCommand& command) = 0;
-	/// @brief [render] The manager ticked @p collection's interpolation by @p ticks.
-	virtual void ticked_ticks(const ParamCollection& collection, int32_t ticks) = 0;
 
 protected:
 	~Binding() = default;

@@ -33,7 +33,9 @@
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
 #include "processing/players/binding.h"
+#include <algorithm>
 #include <new>
+#include <span>
 
 ParamManager::ParamManager() {
 	for (auto& summary : summaries) {
@@ -491,46 +493,74 @@ void ParamManagerForTimeline::ensureSomeParamCollections() {
 
 // You'll usually want to call mightContainAutomation() before bothering with this, to save time.
 void ParamManagerForTimeline::processCurrentPos(ModelStackWithThreeMainThings* modelStack, int32_t ticksSinceLast,
-                                                bool reversed, bool didPingpong, bool mayInterpolate) {
-
-	ensureSomeParamCollections(); // If you're going to delete this and allow none, make sure you replace the "do" below
-	                              // with its "while".
+                                                bool reversed, bool didPingpong, bool mayInterpolate,
+                                                ParamCollectionSummary* only) {
+	ensureSomeParamCollections(); // the walk below needs at least one
 
 	ticksSkipped += ticksSinceLast;
 	ticksTilNextEvent -= ticksSinceLast;
 
-	if (ticksTilNextEvent <= 0) {
-
-		ticksTilNextEvent = 2147483647;
-
-		FOR_EACH_AUTOMATED_PARAM_COLLECTION_DEFINITELY_SOME_START
-
-		// If we can't interpolate by samples then we'll interpolate by ticks instead. This has to happen *before*
-		// processCurrentPos(), because that may reach a node and set up a new increment for the span we're about to
-		// begin - whereas the ticks we've skipped belong to the span we've just finished. Applying them to the new
-		// increment sends the value far past its target (a whole inter-node gap's worth of a few-tick ramp), which for
-		// MIDI output means expression values well outside 0-127.
-		if (!mayInterpolate && (summary->whichParamsAreInterpolating[0] != 0u)) {
-			summary->paramCollection->tickTicks(ticksSkipped, modelStackWithParamCollection);
-			if (deluge::players::Binding* binding = summary->paramCollection->binding()) {
-				binding->ticked_ticks(*summary->paramCollection, ticksSkipped);
-			}
-		}
-
-		summary->paramCollection->processCurrentPos(modelStackWithParamCollection, ticksSkipped, reversed, didPingpong,
-		                                            true);
-		// Re-check after processCurrentPos(): if a node has just started some interpolation, we need to come back every
-		// tick (or every few at very fast tempos) to advance it. The min below still brings us back for the next node.
-		if (!mayInterpolate && (summary->whichParamsAreInterpolating[0] != 0u)) {
-			ticksTilNextEvent =
-			    std::min(ticksTilNextEvent, ticksTilNextTickInterpolation(playbackHandler.getTimePerInternalTick()));
-		}
-		ticksTilNextEvent = std::min(ticksTilNextEvent, summary->paramCollection->ticksTilNextEvent);
-
-		FOR_EACH_AUTOMATED_PARAM_COLLECTION_DEFINITELY_SOME_END
-
-		ticksSkipped = 0;
+	if (ticksTilNextEvent > 0) {
+		return;
 	}
+	ticksTilNextEvent = 2147483647;
+
+	for (ParamCollectionSummary* summary = only != nullptr ? only : summaries; summary->paramCollection != nullptr;
+	     summary++) {
+		if (summary->containsAutomation()) {
+			auto* modelStackWithParamCollection = modelStack->addParamCollectionSummary(summary);
+			// If we can't interpolate by samples then we'll interpolate by ticks instead. This has to happen *before*
+			// processCurrentPos(), because that may reach a node and set up a new increment for the span we're about
+			// to begin - whereas the ticks we've skipped belong to the span we've just finished. Applying them to the
+			// new increment sends the value far past its target (a whole inter-node gap's worth of a few-tick ramp),
+			// which for MIDI output means expression values well outside 0-127.
+			if (!mayInterpolate && (summary->whichParamsAreInterpolating[0] != 0u)) {
+				summary->paramCollection->tickTicks(ticksSkipped, modelStackWithParamCollection);
+			}
+
+			summary->paramCollection->processCurrentPos(modelStackWithParamCollection, ticksSkipped, reversed,
+			                                            didPingpong, true);
+			// Re-check after processCurrentPos(): if a node has just started some interpolation, we need to come back
+			// every tick (or every few at very fast tempos) to advance it. The min below still brings us back for the
+			// next node.
+			if (!mayInterpolate && (summary->whichParamsAreInterpolating[0] != 0u)) {
+				ticksTilNextEvent = std::min(ticksTilNextEvent,
+				                             ticksTilNextTickInterpolation(playbackHandler.getTimePerInternalTick()));
+			}
+			ticksTilNextEvent = std::min(ticksTilNextEvent, summary->paramCollection->ticksTilNextEvent);
+		}
+		if (only != nullptr) {
+			break;
+		}
+	}
+
+	ticksSkipped = 0;
+}
+
+ParamCollectionSummary* ParamManagerForTimeline::expressionSummaryIfAny() {
+	if (getExpressionParamSetOffset() == 0) {
+		return nullptr;
+	}
+	ParamCollectionSummary* summary = getExpressionParamSetSummary();
+	return summary->paramCollection != nullptr
+	               && summary->paramCollection->getParamKind() == deluge::modulation::params::Kind::EXPRESSION
+	           ? summary
+	           : nullptr;
+}
+
+bool ParamManagerForTimeline::expressionMightContainAutomation() {
+	ParamCollectionSummary* expression = expressionSummaryIfAny();
+	return expression != nullptr && expression->containsAutomation();
+}
+
+bool ParamManagerForTimeline::expressionInterpolating() {
+	ParamCollectionSummary* expression = expressionSummaryIfAny();
+	if (expression == nullptr) {
+		return false;
+	}
+	return std::ranges::any_of(
+	    std::span{expression->whichParamsAreInterpolating}.first((kNumExpressionDimensions + 31) / 32),
+	    [](uint32_t word) { return word != 0u; });
 }
 
 void ParamManagerForTimeline::tellViewPlayedValueChanged() {
@@ -539,7 +569,7 @@ void ParamManagerForTimeline::tellViewPlayedValueChanged() {
 
 void ParamManagerForTimeline::expectEvent(TimelineCounter* timeline) {
 	if (playbackHandler.isEitherClockActive() && (!timeline || timeline->isPlayingAutomationNow())) {
-		ticksTilNextEvent = 0;
+		scheduleNow();
 		if (timeline) {
 			timeline->expectEvent();
 		}
@@ -643,19 +673,19 @@ void ParamManagerForTimeline::generateRepeats(ModelStackWithThreeMainThings* mod
 }
 
 // Note: you must only call this if playbackHandler.isEitherClockActive()
-void ParamManagerForTimeline::tickSamples(int32_t numSamples, ModelStackWithThreeMainThings* modelStack) {
+void ParamManagerForTimeline::tickSamples(int32_t numSamples, ModelStackWithThreeMainThings* modelStack,
+                                          ParamCollectionSummary* only) {
 	ensureSomeParamCollections(); // If you're going to delete this and allow none, make sure you replace the "do" below
 	                              // with its "while".
 
 	// Beware - for efficiency, the caller of this sometimes pre-checks whether to even call this at all
 
-	ParamCollectionSummary* summary = summaries;
+	ParamCollectionSummary* summary = only != nullptr ? only : summaries;
 	do {
-		ModelStackWithParamCollection* modelStackWithParamCollection =
-		    modelStack->addParamCollection(summary->paramCollection, summary);
+		auto* modelStackWithParamCollection = modelStack->addParamCollection(summary->paramCollection, summary);
 		summary->paramCollection->tickSamples(numSamples, modelStackWithParamCollection);
 		summary++;
-	} while (summary->paramCollection);
+	} while (only == nullptr && summary->paramCollection);
 }
 
 void ParamManagerForTimeline::nudgeAutomationHorizontallyAtPos(int32_t pos, int32_t offset, int32_t lengthBeforeLoop,
@@ -702,7 +732,16 @@ void ParamManagerForTimeline::notifyPingpongOccurred(ModelStackWithThreeMainThin
 	summary->paramCollection->notifyPingpongOccurred(modelStackWithParamCollection);
 	FOR_EACH_AUTOMATED_PARAM_COLLECTION_DEFINITELY_SOME_END
 
+	scheduleNow();
+}
+
+void ParamManagerForTimeline::scheduleNow() {
 	ticksTilNextEvent = 0;
+	for (ParamCollectionSummary* summary = summaries; summary->paramCollection != nullptr; summary++) {
+		if (deluge::players::Binding* binding = summary->paramCollection->binding()) {
+			binding->schedule_all_now();
+		}
+	}
 }
 
 void ParamManagerForTimeline::expectNoFurtherTicks(ModelStackWithThreeMainThings* modelStack) {

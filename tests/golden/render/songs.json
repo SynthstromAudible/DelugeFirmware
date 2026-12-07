@@ -311,6 +311,12 @@
   "rms_db": -11.96,
   "sha256": "c90ae82fbe300bae22997359a1d13a28039cc677547e79ce2c2dbb314f5dce8e"
  },
+ "RS_MPE_AUTOMATION": {
+  "frames": 384000,
+  "peak": 396019712,
+  "rms_db": -28.75,
+  "sha256": "a13e54f9c86f5bfe88e52e677362fb30cc11547d41eab5cad1f21b08481412bf"
+ },
  "RS_PINGPONG_SWEEP": {
   "frames": 384000,
   "peak": 1187418368,

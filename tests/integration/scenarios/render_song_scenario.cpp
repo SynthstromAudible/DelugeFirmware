@@ -66,8 +66,8 @@
 ///     in (deluge::effects::delay_off_silenced_blocks); the check requires none.
 ///   - `RS-DELAY-ARENA shortfalls=<n> regions=<r> jobs=<j>`: tapes the render could not take from the delay arena
 ///     (the check requires none), the regions it holds at the end, and how often its job maintained it.
-///   - `RS-PLAYER-SHADOW blocks=<n> mismatches=<m>`: the blocks the players' shadow compared and the lanes, summed
-///     over them, whose player played another value than its manager (the check requires none; the first is printed).
+///   - `RS-PLAYER-MANAGERS steps=<n> ticks=<m>`: the lanes a manager stepped and ticked in a set a player plays (host
+///     builds; the check requires none: a sound family's sets are its players' alone).
 ///   - `RS-STUTTER block=<b> begin|end owner=<o>` and `RS-STUTTER block=<b> rate=<v> owner=<o>`: a stutter begun or
 ///     ended, or its rate turned (RENDER_STUTTER, RENDER_STUTTER_RATE). After the run,
 ///     `RS-STUTTER applied=<n> asked=<m> stuttered=<k>`: a failure unless every begin and end was made, an owner
@@ -158,6 +158,7 @@
 #include "playback/playhead_checks.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/player_block.h"
+#include "processing/players/playing_value.h"
 #include "scenarios/slot_coherence.h"
 #include "util/structural_edit_probe.h"
 
@@ -984,8 +985,10 @@ void turnRowKnob(uint64_t block, const KnobTurn& turn) {
 	                                  deluge::edits::SetParamValue::Resolve::WRITE};
 	const bool applied = deluge::edits::apply(context, edit) == Error::NONE;
 	g_knobsApplied += applied ? 1 : 0;
-	printf("RS-KNOB block=%llu param=%d value=%d row=1 applied=%d\n", static_cast<unsigned long long>(block), id,
-	       turn.value, applied ? 1 : 0);
+	// The turn reaches the row's player at once: what it plays now
+	const std::optional<int32_t> played = deluge::players::playingValue(*row->paramManager.getPatchedParamSet(), id);
+	printf("RS-KNOB block=%llu param=%d value=%d row=1 applied=%d played=%d\n", static_cast<unsigned long long>(block),
+	       id, turn.value, applied ? 1 : 0, played.value_or(-1));
 }
 
 /// @brief Turn @p turn's knob at render block @p block.
@@ -1790,26 +1793,17 @@ void report() {
 	if (deluge::modulation::laneRequestOverflows != 0) {
 		g_report.fail("SNAPSHOT a lane request the render made found the queue full");
 	}
-	printf("RS-PLAYER-SHADOW blocks=%u mismatches=%u switched=%u\n", deluge::players::playerShadowBlocks,
-	       deluge::players::playerShadowMismatches, deluge::players::playerShadowSwitched);
 	printf("RS-PLAYER-READS manager_reads=%u late_binds=%u\n", deluge::players::playerManagerReads,
 	       deluge::players::playerLateBinds);
 	printf("RS-PLAYER-TAKELOOP loops=%u kept=%u\n", deluge::players::playerTakeLoops,
 	       deluge::players::playerTakeLoopChanges);
+	printf("RS-PLAYER-MANAGERS steps=%u ticks=%u\n", deluge::players::soundFamilyManagerSteps,
+	       deluge::players::soundFamilyManagerTicks);
+	if (deluge::players::soundFamilyManagerSteps != 0 || deluge::players::soundFamilyManagerTicks != 0) {
+		g_report.fail("PLAYER-MANAGERS a manager stepped or ticked a set a player plays");
+	}
 	if (deluge::players::playerManagerReads != 0) {
 		g_report.fail("PLAYER-READS the render read a sound-family instance's manager, no player playing it");
-	}
-	if (deluge::players::playerShadowMismatches != 0) {
-		const deluge::players::ShadowMismatch& first = deluge::players::playerShadowFirst;
-		printf("RS-PLAYER-SHADOW first block=%u automated=%d increments=%d/%d overriding=%u/%u\n", first.block,
-		       first.automated ? 1 : 0, first.player_increment, first.manager_increment, first.player_overriding,
-		       first.manager_overriding);
-		printf("RS-PLAYER-SHADOW first kind=%d key=%d player=%d manager=%d\n",
-		       first.collection != nullptr
-		           ? static_cast<int>(const_cast<ParamCollection*>(first.collection)->getParamKind())
-		           : -1,
-		       first.key, first.player, first.manager);
-		g_report.fail("PLAYER-SHADOW a player played another value than its manager");
 	}
 	printf("RS-LANES splits=%u\n", deluge::modulation::laneSplits);
 	if (deluge::modulation::laneSplits != 0) {

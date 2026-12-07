@@ -25,7 +25,7 @@
 
 namespace deluge::players {
 
-PLACE_SDRAM_TEXT std::optional<int32_t> playingValue(const ParamCollection& collection, int32_t key) {
+std::optional<int32_t> playingValue(const ParamCollection& collection, int32_t key) {
 	const Binding* binding = collection.binding();
 	return binding != nullptr ? binding->played(collection, key) : std::nullopt;
 }
@@ -35,7 +35,8 @@ PLACE_SDRAM_TEXT std::optional<int32_t> playingValue(::Song& song, const project
 	return lane && lane->collection != nullptr ? playingValue(*lane->collection, lane->param_id) : std::nullopt;
 }
 
-PLACE_SDRAM_TEXT int32_t shownValue(const ParamCollection& collection, int32_t key) {
+// Not in SDRAM: the render reaches both through ManagerReads
+int32_t shownValue(const ParamCollection& collection, int32_t key) {
 	if (const std::optional<int32_t> playing = playingValue(collection, key)) {
 		return *playing;
 	}

@@ -29,6 +29,7 @@
 #include "modulation/params/param_manager.h"
 #include "playback/move_section.h"
 #include "plugin/types/param_mapping.h"
+#include "processing/players/binding.h"
 #include "processing/players/player_commands.h"
 #include "project/param_edit.h"
 #include <algorithm>
@@ -132,7 +133,7 @@ void ParamCollection::notifyParamModifiedInSomeWay(const deluge::bridge::LaneTar
 	}
 
 	if (automationChanged && automatedNow) {
-		ticksTilNextEvent = 0;
+		scheduleNow();
 	}
 
 	// The interaction tier's writes only: a render writer (automation playback) never lifts a delay from OFF, and an
@@ -162,10 +163,20 @@ int32_t ParamCollection::knobPosToParamValue(int32_t knobPos, ModelStackWithAuto
 	return deluge::plugin::from_knob(deluge::plugin::MappingKind::STANDARD, knobPos);
 }
 
-void ParamCollection::setPlayPos(uint32_t pos, ModelStackWithParamCollection* modelStack, bool reversed) {
+void ParamCollection::scheduleNow() {
 	ticksTilNextEvent = 0;
+	if (binding_ != nullptr) {
+		binding_->schedule_now(*this);
+	}
+}
+
+void ParamCollection::setPlayPos(uint32_t pos, ModelStackWithParamCollection* modelStack, bool reversed) {
+	scheduleNow();
 }
 
 void ParamCollection::notifyPingpongOccurred(ModelStackWithParamCollection* modelStack) {
-	ticksTilNextEvent = 0;
+	scheduleNow();
+	if (binding_ != nullptr) {
+		binding_->pingponged(*this);
+	}
 }

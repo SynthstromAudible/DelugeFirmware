@@ -213,7 +213,14 @@ public:
 	/// @brief The player bound to this collection's published set, told before the collection goes.
 	[[nodiscard]] deluge::players::Binding* binding() const { return binding_; }
 	/// @brief [interaction] or [render] Record @p binding as the player reading this set (nullptr: none).
-	void setBinding(deluge::players::Binding* binding) { binding_ = binding; }
+	void setBinding(deluge::players::Binding* binding) {
+		binding_ = binding;
+		playedByPlayers_ = playedByPlayers_ || binding != nullptr;
+	}
+	/// @brief Cut the countdown to this collection's next event short, and its player's to the set it plays it in.
+	void scheduleNow();
+	/// @brief Whether a player has ever been bound to this set: a sound family's, which its manager no longer steps.
+	[[nodiscard]] bool playedByPlayers() const { return playedByPlayers_; }
 
 	/// @brief [render] or [interaction] Whether any of this collection's lanes is being recorded into a working copy
 	///        (modulation/automation/working_copies.h).
@@ -252,4 +259,5 @@ private:
 	uint32_t workingCopyChanges_ = 0;
 	/// The player reading this set; a copy starts with none.
 	deluge::players::Binding* binding_{};
+	bool playedByPlayers_{};
 };

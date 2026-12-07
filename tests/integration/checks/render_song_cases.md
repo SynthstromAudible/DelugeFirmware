@@ -379,6 +379,16 @@ response's history as the last analog block did and the analog blocks after resu
 synths, compared with its record in tests/golden/render/songs.json; the same song rendered unswitched must render
 differently (RS-SWITCH), so the switches reach the render
 
+## render-mpe-automation
+
+a synth whose cutoff its player steps and whose clip expression its manager steps renders as recorded: a generated song
+(tests/golden/render/songs/make_render_song.py --song RS_MPE_AUTOMATION) holding one synth note for the whole clip, its
+low-pass cutoff ramping over the first half bar and its clip's pitch bend ramping and pressure stepping beside it. The
+cutoff is the synth's player's to step and the expression its manager's, so the clip comes back at the earlier of their
+next events; the record was made on the managers' stepping, so a player that came back late, or a manager left stepping
+the player's sets (RS-PLAYER-MANAGERS), changes the render. Its dry twin RS_MPE_AUTOMATION_DRY holds the cutoff where
+it starts, with no expression.
+
 ## render-pingpong-stereo-sweep
 
 ping-pong delays render as recorded in stereo, crossing channels while their rates step through new buffers: a generated

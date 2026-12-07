@@ -44,10 +44,12 @@
 #include "playback/move_section.h"
 #include "playback/playback_handler.h"
 #include "playback/playhead_checks.h"
+#include "processing/players/player_block.h"
 #include "processing/sound/sound_instrument.h"
 #include "storage/storage_manager.h"
 #include "storage/value.h"
 #include "util/notify.h"
+#include <algorithm>
 #include <atomic>
 #include <initializer_list>
 #include <new>
@@ -404,19 +406,26 @@ playingForwardNow:
 		}
 	}
 
-	if (paramManager.mightContainAutomation()) {
+	// A sound-family instance's sets are its player's: one no switch has bound yet is bound now, where it stands
+	const bool soundFamily =
+	    output->type == OutputType::SYNTH || output->type == OutputType::KIT || output->type == OutputType::AUDIO;
+	if (soundFamily && deluge::players::playerOf(paramManager) == nullptr && output->getActiveClip() == this) {
+		output->bindPlayer();
+	}
+	const bool automated = paramManager.mightContainAutomation();
+	if (automated || deluge::players::playerOf(paramManager) != nullptr) {
 		ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
 		    modelStack->addOtherTwoThingsButNoNoteRow(deluge::model::owner_of(*output), &paramManager);
 
-		if (didPingpong) {
+		if (didPingpong && automated) {
 			paramManager.notifyPingpongOccurred(modelStackWithThreeMainThings);
 		}
 
 		bool mayInterpolate = (output->type != OutputType::MIDI_OUT && output->type != OutputType::CV);
-		paramManager.processCurrentPos(modelStackWithThreeMainThings, ticksSinceLast, currentlyPlayingReversed,
-		                               didPingpong, mayInterpolate);
-		if (paramManager.ticksTilNextEvent < playbackHandler.swungTicksTilNextEvent) {
-			playbackHandler.swungTicksTilNextEvent = paramManager.ticksTilNextEvent;
+		if (const std::optional<int32_t> next =
+		        deluge::players::stepParams(paramManager, *modelStackWithThreeMainThings, ticksSinceLast,
+		                                    currentlyPlayingReversed, didPingpong, mayInterpolate)) {
+			playbackHandler.swungTicksTilNextEvent = std::min(playbackHandler.swungTicksTilNextEvent, *next);
 		}
 	}
 

@@ -75,6 +75,7 @@
 #include <vector>
 
 #include "model/project_bridge/param_ids.h"
+#include "processing/players/playing_value.h"
 #include "scenarios/drivers/driver.h"
 
 // A live scheduler global (playback_handler.cpp). When true, PlaybackHandler::expectEvent() no-ops instead of
@@ -126,7 +127,7 @@ static void dumpParam(const char* label, ModelStackWithAutoParam* msap) {
 	// The nodes are owner-resolved via the ModelStack (the song-global param is bound to the DOM store), not read
 	// off the engine AutoParam, which holds no pointer into DOM node data.
 	const auto& nodes = msap->doc()->nodes;
-	std::fprintf(io.out, "%s cv=%ld nodes=%d:", label, (long)msap->autoParam->getCurrentValue(),
+	std::fprintf(io.out, "%s cv=%ld nodes=%d:", label, (long)deluge::players::shownValue(*msap),
 	             (int)std::ssize(nodes));
 	for (int32_t i = 0; i < std::ssize(nodes); i++) {
 		const ParamNode& n = nodes[i];
@@ -210,10 +211,9 @@ void renderBlockStart() {
 		std::fprintf(io.err, "the render's unheld lane was written\n");
 		probeFailed = true;
 	}
-	if (deluge::players::playerShadowMismatches != 0) {
-		const deluge::players::ShadowMismatch& first = deluge::players::playerShadowFirst;
-		std::fprintf(io.err, "players played %u values their managers did not (first key %d: %d against %d)\n",
-		             deluge::players::playerShadowMismatches, first.key, first.player, first.manager);
+	if (deluge::players::soundFamilyManagerSteps != 0 || deluge::players::soundFamilyManagerTicks != 0) {
+		std::fprintf(io.err, "managers stepped %u and ticked %u lanes of sets players play\n",
+		             deluge::players::soundFamilyManagerSteps, deluge::players::soundFamilyManagerTicks);
 		probeFailed = true;
 	}
 #endif
@@ -259,6 +259,18 @@ uint32_t renderUndoCallsNow() {
 #endif
 }
 
+// Step @p lane at its clip's position as the render steps it: through the player playing its set, where one does (its
+// lanes all due now), else through its manager.
+void stepLane(ModelStackWithAutoParam* lane, bool reversed) {
+	if (deluge::players::Binding* player = lane->paramCollection->binding()) {
+		player->schedule_all_now();
+		player->schedule_now(*lane->paramCollection);
+		(void)player->advance(deluge::players::advanceAt(*lane, 0, reversed, false, true));
+		return;
+	}
+	lane->autoParam->processCurrentPos(lane, reversed, false, true, false);
+}
+
 // Run the script through the live-record path. With @p loopLength non-zero the positions scale to 0..5/6 of the loop,
 // so a clip of any length records the same shape.
 void recordScript(ModelStackWithAutoParam* msap, int32_t loopLength, bool mpe) {
@@ -280,7 +292,7 @@ void tickLatch(ModelStackWithAutoParam* msap, std::span<const int32_t> positions
 		lastProcessedPos = pos;
 		AudioEngine::audioSampleTimer += 2000;
 		deluge::memory::noteRenderBlock(true);
-		msap->autoParam->processCurrentPos(msap, reversed, false, true, false);
+		stepLane(msap, reversed);
 		deluge::memory::noteRenderBlock(false);
 		deluge::modulation::commitBeforeJob(*currentSong);
 		char label[32];
@@ -303,8 +315,9 @@ struct Take {
 };
 
 Take takeOf(ModelStackWithAutoParam* lane) {
-	return {
-	    {lane->doc()->nodes.begin(), lane->doc()->nodes.end()}, lane->doc()->current_value, lane->autoParam->played()};
+	return {{lane->doc()->nodes.begin(), lane->doc()->nodes.end()},
+	        lane->doc()->current_value,
+	        deluge::players::shownValue(*lane)};
 }
 
 // One clip lane: record the script, then undo the take (which gives back the lane, its base included) and redo it.
@@ -319,9 +332,9 @@ void clipCase(const char* name, ModelStackWithAutoParam* msap, Clip* clip, bool 
 	const uint32_t undoBefore = renderUndoCallsNow();
 	const uint32_t growthsBefore = renderNodeGrowthsNow();
 	recordScript(msap, clip->loopLength(), mpe);
-	if (msap->doc()->current_value != msap->autoParam->played()) {
+	if (msap->doc()->current_value != deluge::players::shownValue(*msap)) {
 		std::fprintf(io.err, "%s: base %ld, played %ld after recording\n", name, (long)msap->doc()->current_value,
-		             (long)msap->autoParam->played());
+		             (long)deluge::players::shownValue(*msap));
 		probeFailed = true;
 	}
 	probeFailed |= renderLoggedUndo(undoBefore, name);
@@ -599,7 +612,7 @@ void overriddenAtRecordStartCase(InstrumentClip* clip, ModelStackWithAutoParam* 
 	clip->lastProcessedPos = len / 2;
 	AudioEngine::audioSampleTimer += 2000;
 	deluge::memory::noteRenderBlock(true);
-	lane->autoParam->processCurrentPos(lane, false, false, true, false);
+	stepLane(lane, false);
 	deluge::memory::noteRenderBlock(false);
 	deluge::modulation::commitBeforeJob(*currentSong);
 	const bool latched = !(takeOf(lane) == beforeTake);
@@ -648,7 +661,7 @@ void baseWhileOverridingCase(InstrumentClip* clip, ModelStackWithAutoParam* lane
 	clip->lastProcessedPos = len / 2;
 	AudioEngine::audioSampleTimer += 2000;
 	deluge::memory::noteRenderBlock(true);
-	lane->autoParam->processCurrentPos(lane, false, false, true, false);
+	stepLane(lane, false);
 	deluge::memory::noteRenderBlock(false);
 	deluge::modulation::commitBeforeJob(*currentSong);
 	clip->armedForRecording = true;
@@ -892,7 +905,7 @@ int param_record_diff_main(int argc, char** argv, Io driverIo) {
 	// Capture the pre-record state (empty nodes + initial value) for the undo test below. AutoParamState is the
 	// snapshot an Action holds for undo; swapState(&state) swaps it with the live param.
 	AutoParamState undoState;
-	undoState.value = ap.getCurrentValue();
+	undoState.value = deluge::players::shownValue(*msap);
 	undoState.base = msap->doc()->current_value;
 
 	const uint32_t undoBefore = renderUndoCallsNow();
@@ -904,9 +917,9 @@ int param_record_diff_main(int argc, char** argv, Io driverIo) {
 
 	// The engine edit method also writes the owner's DOM store scalar, so save can read the store. After the recorded
 	// edits, the store's current_value must equal the engine cursor. To stderr so the stdout baseline is unaffected.
-	if (msap->doc()->current_value != ap.getCurrentValue()) {
+	if (msap->doc()->current_value != deluge::players::shownValue(*msap)) {
 		std::fprintf(io.err, "PHASE1 FAIL: store current_value=%ld != engine currentValue=%ld\n",
-		             (long)msap->doc()->current_value, (long)ap.getCurrentValue());
+		             (long)msap->doc()->current_value, (long)deluge::players::shownValue(*msap));
 		return 3;
 	}
 
@@ -938,7 +951,7 @@ int param_record_diff_main(int argc, char** argv, Io driverIo) {
 		playbackHandler.lastSwungTickActioned = pos;
 		AudioEngine::audioSampleTimer += 2000;
 		deluge::memory::noteRenderBlock(true);
-		ap.processCurrentPos(msap, false, false, true, false);
+		stepLane(msap, false);
 		deluge::memory::noteRenderBlock(false);
 		deluge::modulation::commitBeforeJob(*currentSong);
 		char label[32];

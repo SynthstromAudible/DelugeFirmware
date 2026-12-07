@@ -492,8 +492,8 @@ bool LanePublication::publish(ParamCollection& collection, ParamManagerForTimeli
 		collection.publications_.fetch_add(1, std::memory_order_release);
 		ParamCollection::noteSetChanged();
 		if (old != nullptr) { // a first publish replaces the model the render read, which holds the same lanes
-			collection.ticksTilNextEvent = 0;
-			manager.ticksTilNextEvent = 0;
+			collection.scheduleNow();
+			manager.scheduleNow();
 		}
 	}
 

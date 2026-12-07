@@ -17,6 +17,8 @@
 
 #include "processing/players/played_set.h"
 #include "board_config.h" // PLACE_SDRAM_TEXT: thread-mode work
+#include "modulation/automation/auto_param.h"
+#include "modulation/params/param_collection.h"
 #include <algorithm>
 
 namespace deluge::players {
@@ -25,6 +27,8 @@ void PlayedSetCore::bind(const PublishedSource& source, std::span<const int32_t>
                          std::span<const bool> float_slots) {
 	source_ = source;
 	count_ = static_cast<int32_t>(std::min(keys.size(), slots_.size()));
+	automated_ = 0;
+	ticks_til_next_ = 0; // a new bind steps at the next advance: early is harmless, late is not
 	for (int32_t s = 0; s < count_; s++) {
 		PlayedSlot& slot = slots_[s];
 		slot.key = keys[s];
@@ -42,6 +46,7 @@ void PlayedSetCore::follow(const Position& /*at*/) {
 	for (PlayedSlot& slot : slots_.first(static_cast<std::size_t>(count_))) {
 		const project::LaneView lane = source_.lane(slot.key);
 		const bool was_automated = slot.lane_size != 0;
+		automated_ += (lane.empty() ? 0 : 1) - (was_automated ? 1 : 0);
 		if (lane.empty()) {
 			slot.lane_data = nullptr;
 			slot.lane_size = 0;
@@ -101,6 +106,28 @@ int32_t PlayedSetCore::slot_of(int32_t key) const {
 	return -1;
 }
 
+void PlayedSetCore::recount_automation() {
+	if (!source_.bound() || !source_.reads_model()) {
+		return;
+	}
+	automated_ = 0;
+	for (PlayedSlot& slot : slots_.first(static_cast<std::size_t>(count_))) {
+		const project::LaneView lane = source_.lane(slot.key);
+		slot.lane_data = lane.empty() ? nullptr : lane.nodes.data();
+		slot.lane_size = lane.size();
+		automated_ += lane.empty() ? 0 : 1;
+	}
+}
+
+bool PlayedSetCore::interpolating_low() const {
+	for (const PlayedSlot& slot : slots_.first(static_cast<std::size_t>(std::min(count_, 32)))) {
+		if (slot.state.interpolating()) {
+			return true;
+		}
+	}
+	return false;
+}
+
 template <class Tick>
 void PlayedSetCore::tick_moving(Tick tick) {
 	for (std::size_t w = 0; w < moving_.size(); w++) {
@@ -121,6 +148,44 @@ void PlayedSetCore::tick_moving(Tick tick) {
 	}
 }
 
+#ifdef DELUGE_HOST
+namespace {
+/// The manager's cursor of lane @p key of @p source's collection, to write (host test instrumentation only).
+AutoParam* manager_cursor(const PublishedSource& source, int32_t key) {
+	return const_cast<AutoParam*>(source.collection()->cursorFor(key));
+}
+} // namespace
+
+void PlayedSetCore::poison_cursors() const {
+	if (!source_.bound()) {
+		return;
+	}
+	for (const PlayedSlot& slot : slots_.first(static_cast<std::size_t>(count_))) {
+		if (source_.base_held(slot.key)) {
+			if (AutoParam* cursor = manager_cursor(source_, slot.key)) {
+				cursor->setPlayed(kPoison);
+			}
+		}
+	}
+}
+
+void PlayedSetCore::restore_cursors() const {
+	if (!source_.bound()) {
+		return;
+	}
+	for (const PlayedSlot& slot : slots_.first(static_cast<std::size_t>(count_))) {
+		if (AutoParam* cursor = manager_cursor(source_, slot.key);
+		    cursor != nullptr && cursor->play_state().value == kPoison) {
+			cursor->setPlayed(slot.state.value);
+		}
+	}
+}
+#endif
+
+void PlayedSetCore::reverse_interpolations() {
+	tick_moving([](lane_play::PlayState& state) { lane_play::reverse_interpolation(state); });
+}
+
 void PlayedSetCore::tick_samples(int32_t samples, int32_t time_per_tick_inverse) {
 	tick_moving(
 	    [&](lane_play::PlayState& state) { (void)lane_play::tick_samples(state, samples, time_per_tick_inverse); });
@@ -136,6 +201,7 @@ void PlayedSetCore::derive(PlayedSlot& slot, const Position& at) {
 	slot.lane_size = lane.size();
 	slot.stale = !lane.empty();
 	slot.base = source_.base(slot.key);
+	automated_ += lane.empty() ? 0 : 1;
 	if (lane.empty()) {
 		slot.state = lane_play::PlayState{.value = slot.base};
 		return;

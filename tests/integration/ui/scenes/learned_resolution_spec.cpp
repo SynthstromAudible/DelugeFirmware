@@ -57,6 +57,7 @@
 
 #include "cppspec.hpp"
 
+#include "processing/players/playing_value.h"
 #include "support/spec_main.h"
 
 namespace spec = deluge::ui::scenes::spec;
@@ -106,7 +107,7 @@ ParamAddress cableOf(const spec::SongFixture& f, const Clip& clip) {
 std::optional<int32_t> valueOf(Song& song, const ParamAddress& address) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	const ModelStackWithAutoParam* stack = deluge::bridge::paramStackAt(song, address, memory);
-	return stack != nullptr && stack->autoParam != nullptr ? std::optional<int32_t>{stack->autoParam->getCurrentValue()}
+	return stack != nullptr && stack->autoParam != nullptr ? std::optional<int32_t>{deluge::players::shownValue(*stack)}
 	                                                       : std::nullopt;
 }
 

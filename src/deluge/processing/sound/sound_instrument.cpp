@@ -129,76 +129,11 @@ void SoundInstrument::renderOutput(ModelStack* modelStack, std::span<StereoSampl
 
 	if (playbackHandler.isEitherClockActive() && !playbackHandler.ticksLeftInCountIn && isClipActive) {
 		player().tick_samples(static_cast<int32_t>(output.size()));
-
-		// No time to call the proper function and do error checking, sorry.
-		ParamCollectionSummary* patchedParamsSummary = &modelStackWithThreeMainThings->paramManager->summaries[1];
-		bool anyInterpolating = false;
-		if constexpr (params::kNumParams > 64) {
-			anyInterpolating = patchedParamsSummary->whichParamsAreInterpolating[0]
-			                   || patchedParamsSummary->whichParamsAreInterpolating[1]
-			                   || patchedParamsSummary->whichParamsAreInterpolating[2];
-		}
-		else {
-			anyInterpolating = patchedParamsSummary->whichParamsAreInterpolating[0]
-			                   || patchedParamsSummary->whichParamsAreInterpolating[1];
-		}
-		if (anyInterpolating) {
-yesTickParamManagerForClip:
-			modelStackWithThreeMainThings->paramManager->toForTimeline()->tickSamples(output.size(),
-			                                                                          modelStackWithThreeMainThings);
-		}
-		else {
-
-			// Try other options too.
-
-			// No time to call the proper function and do error checking, sorry.
-			ParamCollectionSummary* unpatchedParamsSummary = &modelStackWithThreeMainThings->paramManager->summaries[0];
-			if constexpr (params::UNPATCHED_SOUND_MAX_NUM > 32) {
-				if (unpatchedParamsSummary->whichParamsAreInterpolating[0]
-				    || unpatchedParamsSummary->whichParamsAreInterpolating[1]) {
-					goto yesTickParamManagerForClip;
-				}
-			}
-			else {
-				if (unpatchedParamsSummary->whichParamsAreInterpolating[0]) {
-					goto yesTickParamManagerForClip;
-				}
-			}
-
-			// No time to call the proper function and do error checking, sorry.
-			ParamCollectionSummary* patchCablesSummary = &modelStackWithThreeMainThings->paramManager->summaries[2];
-			if constexpr (kMaxNumPatchCables > 32) {
-				if (patchCablesSummary->whichParamsAreInterpolating[0]
-				    || patchCablesSummary->whichParamsAreInterpolating[1]) {
-					goto yesTickParamManagerForClip;
-				}
-			}
-			else {
-				if (patchCablesSummary->whichParamsAreInterpolating[0]) {
-					goto yesTickParamManagerForClip;
-				}
-			}
-
-			// The arp's params interpolate as the unpatched ones do.
-			if (ParamCollectionSummary* arpSummary =
-			        modelStackWithThreeMainThings->paramManager->getArpParamSetSummary();
-			    arpSummary != nullptr && arpSummary->whichParamsAreInterpolating[0]) {
-				goto yesTickParamManagerForClip;
-			}
-
-			ParamCollectionSummary* expressionParamsSummary =
-			    modelStackWithThreeMainThings->paramManager->getExpressionParamSetSummary();
-			if constexpr (kNumExpressionDimensions > 32) {
-				if (expressionParamsSummary->whichParamsAreInterpolating[0]
-				    || expressionParamsSummary->whichParamsAreInterpolating[1]) {
-					goto yesTickParamManagerForClip;
-				}
-			}
-			else {
-				if (expressionParamsSummary->whichParamsAreInterpolating[0]) {
-					goto yesTickParamManagerForClip;
-				}
-			}
+		// The clip's other sets are the player's to tick: its manager ticks what is left (its expression)
+		ParamManagerForTimeline& clipParams = *modelStackWithThreeMainThings->paramManager->toForTimeline();
+		if (deluge::players::paramsToTick(clipParams)) {
+			deluge::players::tickParams(clipParams, *modelStackWithThreeMainThings,
+			                            static_cast<int32_t>(output.size()));
 		}
 
 		// Do the ParamManagers of each NoteRow, too

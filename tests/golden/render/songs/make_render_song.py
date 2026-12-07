@@ -774,6 +774,38 @@ def override_synth_parts() -> tuple[str, str]:
     return sound, clip
 
 
+# A synth holding its note for the whole clip, its low-pass cutoff ramping over the first half bar and its clip's
+# expression automated beside it: the pitch bend ramping over the first bar and a half, the pressure stepping up at the
+# second beat. The cutoff is the player's to step and the expression its manager's, so the clip comes back at the
+# earlier of their next events.
+MPE_AUTOMATION_CLIP = CLIP.replace(
+    'lpfFrequency="0x7FFFFFFF" lpfResonance="0x80000000"',
+    f'lpfFrequency="{_ramped(0x20000000, 0x70000000, 384)}" lpfResonance="0x40000000"',
+).replace(
+    'section="0">',
+    'section="0">\n\t\t\t<expressionData '
+    f'pitchBend="{_ramped(0x00000000, 0x20000000, 576)}" '
+    f'channelPressure="{_stepped(0x00000000, 0x40000000, 192)}" />',
+    1,
+)
+
+
+# Its dry twin: the cutoff and resonance held where the automated cutoff starts, and no expression.
+MPE_AUTOMATION_DRY_CLIP = CLIP.replace(
+    'lpfFrequency="0x7FFFFFFF" lpfResonance="0x80000000"',
+    'lpfFrequency="0x20000000" lpfResonance="0x40000000"',
+)
+
+
+def mpe_automation_parts(dry: bool = False) -> tuple[str, str]:
+    """A synth with its cutoff and its clip's expression automated (held, when @p dry): its instrument and its clip."""
+    clip = MPE_AUTOMATION_DRY_CLIP if dry else MPE_AUTOMATION_CLIP
+    return (
+        SOUND.format(name="RSM", file="SAMPLES/RS/B.WAV", frames=RATE * SAMPLE_SECONDS),
+        clip.format(name="RSM", ticks=CLIP_TICKS, note=67),
+    )
+
+
 def reverb_override_song(
     voices: list[tuple[str, str, int]], track_leads: bool, dry: bool
 ) -> str:
@@ -1606,6 +1638,8 @@ SONGS = {
     "RS_ARRANGE_TAKE": arrange_take_song,
     # RS_ARRANGE_TAKE with the master's params automated over two bars, for a take's undo to restore what it trimmed.
     "RS_ARRANGE_TAKE_AUTOMATED": lambda v: arrange_take_song(v, MASTER_ARRANGER),
+    "RS_MPE_AUTOMATION": lambda v: parts_song(v, [mpe_automation_parts()]),
+    "RS_MPE_AUTOMATION_DRY": lambda v: parts_song(v, [mpe_automation_parts(dry=True)]),
     "RS_KIT_FX": lambda v: kit_song(v, FX),
     "RS_KIT_DRY": lambda v: kit_song(v, DRY),
     "RS_KIT_ARP": lambda v: kit_arp_song(v),

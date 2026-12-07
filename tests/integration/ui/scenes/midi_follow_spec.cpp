@@ -52,6 +52,7 @@
 
 #include "cppspec.hpp"
 
+#include "processing/players/playing_value.h"
 #include "support/spec_main.h"
 
 using namespace deluge;
@@ -101,7 +102,7 @@ int32_t knobPosOf(Song& song, const ParamAddress& address) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithAutoParam* stack = deluge::bridge::paramStackExact(song, address, memory);
 	return stack != nullptr && stack->autoParam != nullptr
-	           ? stack->paramCollection->paramValueToKnobPos(stack->autoParam->getCurrentValue(), stack)
+	           ? stack->paramCollection->paramValueToKnobPos(deluge::players::shownValue(*stack), stack)
 	           : INT32_MIN;
 }
 

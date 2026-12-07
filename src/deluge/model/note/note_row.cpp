@@ -47,6 +47,7 @@
 #include "playback/playback_handler.h"
 #include "playback/playhead_checks.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/player_block.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/doc_note.h"
@@ -1834,12 +1835,17 @@ int32_t NoteRow::processCurrentPos(ModelStackWithNoteRow* modelStack, int32_t ti
 
 	int32_t ticksTilNextParamManagerEvent = 2147483647;
 
-	// Do paramManager
-	if (paramManager.mightContainAutomation()) {
+	// Do paramManager. A sound drum's sets are its player's: one no switch has bound yet is bound now, where it stands
+	if (drum != nullptr && drum->type == DrumType::SOUND && deluge::players::playerOf(paramManager) == nullptr
+	    && clip->output->type == OutputType::KIT) {
+		static_cast<Kit*>(clip->output)->bindDrum(*static_cast<SoundDrum*>(drum));
+	}
+	const bool automated = paramManager.mightContainAutomation();
+	if (automated || deluge::players::playerOf(paramManager) != nullptr) {
 		ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
 		    modelStack->addOtherTwoThingsAutomaticallyGivenNoteRow();
 
-		if (didPingpong) {
+		if (didPingpong && automated) {
 			paramManager.notifyPingpongOccurred(modelStackWithThreeMainThings);
 		}
 
@@ -1847,9 +1853,11 @@ int32_t NoteRow::processCurrentPos(ModelStackWithNoteRow* modelStack, int32_t ti
 		// We'll not interpolate for CV, just for efficiency. Since our CV output steps are limited anyway, this
 		// is probably reasonably reasonable.
 
-		paramManager.processCurrentPos(modelStackWithThreeMainThings, ticksSinceLast, playingReversedNow, didPingpong,
-		                               mayInterpolate);
-		ticksTilNextParamManagerEvent = paramManager.ticksTilNextEvent;
+		if (const std::optional<int32_t> next =
+		        deluge::players::stepParams(paramManager, *modelStackWithThreeMainThings, ticksSinceLast,
+		                                    playingReversedNow, didPingpong, mayInterpolate)) {
+			ticksTilNextParamManagerEvent = *next;
+		}
 	}
 
 	int32_t ticksTilNextNoteEvent = 2147483647;

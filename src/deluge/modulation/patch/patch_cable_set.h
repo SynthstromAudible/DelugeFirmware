@@ -148,6 +148,8 @@ public:
 	                       bool didPingpong, bool mayInterpolate) override;
 	Error clone(ParamCollection*& result, bool copyAutomation, int32_t reverseDirectionWithLength = 0) const override;
 	void stripAutomation() override;
+	/// @brief As ParamSet::takePlayedValuesFrom(), for each cable's depth.
+	void takePlayedValuesFrom(const PatchCableSet& from);
 	void flattenReverseAutomation(int32_t reverseDirectionWithLength) override;
 	ParamManagerForTimeline* getParamManager();
 

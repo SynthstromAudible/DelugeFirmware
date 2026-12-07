@@ -16,12 +16,14 @@
  */
 
 #include "processing/players/param_reads.h"
+#include "arp/params.h"
 #include "board_config.h" // PLACE_SDRAM_TEXT: thread-mode work
 #include "modulation/params/arp_param_set.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "modulation/patch/compiled_routing.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "processing/players/playing_value.h"
 #include "storage/flash_storage.h"
 #include "synth/voice/param_view.h"
 
@@ -35,16 +37,20 @@ std::array<uint8_t, 2> ParamReads::bend_ranges() const {
 	return {ranges[BEND_RANGE_MAIN], ranges[BEND_RANGE_FINGER_LEVEL]};
 }
 
+// The played values are the player's where one plays the manager's sets (the manager no longer steps them), else its
+// cursors'
+
 int32_t ManagerReads::unpatched(int32_t p) const {
-	return manager_->getUnpatchedParamSet()->getValue(p);
+	return shownValue(*manager_->getUnpatchedParamSet(), p);
 }
 
 int32_t ManagerReads::patched(int32_t p) const {
-	return manager_->getPatchedParamSet()->getValue(p);
+	return shownValue(*manager_->getPatchedParamSet(), p);
 }
 
 int32_t ManagerReads::depth(int32_t c) const {
-	return manager_->getPatchCableSet()->patchCables[c].param.getCurrentValue();
+	const PatchCableSet& cables = *manager_->getPatchCableSet();
+	return shownValue(cables, PatchCableSet::getParamId(cables.patchCables[c].destination, cables.patchCables[c].from));
 }
 
 uint8_t ManagerReads::usable_cables() const {
@@ -53,7 +59,14 @@ uint8_t ManagerReads::usable_cables() const {
 
 arp::Values ManagerReads::arp_values() const {
 	const ArpParamSet* arp = manager_->getArpParamSet();
-	return arp != nullptr ? arp->values() : arp::Values{};
+	if (arp == nullptr) {
+		return {};
+	}
+	arp::Values values;
+	for (std::size_t i = 0; i < arp::kParamCount; i++) {
+		values.words[i] = shownValue(*arp, static_cast<int32_t>(i));
+	}
+	return values;
 }
 
 bool ManagerReads::has_arp() const {
@@ -74,7 +87,8 @@ uint32_t ManagerReads::sources_patched(int32_t globality) const {
 
 bool ManagerReads::contains_something(int32_t p, uint32_t neutral) const {
 	PatchedParamSet& patched = *manager_->getPatchedParamSet();
-	return patched.params[p].containsSomething(patched.playedLane(p), neutral);
+	return patched.params[p].isAutomated(patched.playedLane(p))
+	       || static_cast<uint32_t>(shownValue(patched, p)) != neutral;
 }
 
 bool ManagerReads::automated(int32_t p) const {
@@ -89,7 +103,8 @@ bool ManagerReads::unpatched_automated(int32_t p) const {
 
 bool ManagerReads::unpatched_contains_something(int32_t p, uint32_t neutral) const {
 	UnpatchedParamSet& unpatched = *manager_->getUnpatchedParamSet();
-	return unpatched.params[p].containsSomething(unpatched.playedLane(p), neutral);
+	return unpatched.params[p].isAutomated(unpatched.playedLane(p))
+	       || static_cast<uint32_t>(shownValue(unpatched, p)) != neutral;
 }
 
 uint8_t ManagerReads::cable_index(PatchSource source, synth::CableTarget target) const {

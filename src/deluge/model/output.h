@@ -354,7 +354,7 @@ public:
 	///        whose chain is its sound's (a synth) or that has none (MIDI, CV).
 	[[nodiscard]] virtual const deluge::players::TrackPlayer* trackPlayer() const { return nullptr; }
 	/// @brief What this track's chain plays from: on the render, its player when it plays @p manager's sets; else
-	///        @p manager's reads.
+	///        @p manager's reads, whose values are the player's where one plays the sets.
 	[[nodiscard]] const deluge::players::ParamReads& track_reads(const deluge::players::ManagerReads& manager) const {
 		const deluge::players::TrackPlayer* player = trackPlayer();
 		if (deluge::players::onRenderTier() && player != nullptr && player->plays(manager.manager())) {

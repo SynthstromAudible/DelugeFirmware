@@ -39,6 +39,11 @@ public:
 	[[nodiscard]] project::LaneView lane(int32_t key) const;
 	/// @brief The base of lane @p key: the published one, else the model's (a collection not yet published).
 	[[nodiscard]] int32_t base(int32_t key) const;
+	/// @brief Whether its lanes come from the model (record mode, or a collection not yet published): they may change
+	///        with no publish.
+	[[nodiscard]] bool reads_model() const;
+	/// @brief Whether lane @p key's base is held apart from the engine's cursor (published, or in the model).
+	[[nodiscard]] bool base_held(int32_t key) const;
 	/// @brief The published snapshot, or nullptr before the first publish.
 	[[nodiscard]] const modulation::LaneSnapshot* snapshot() const;
 	/// @brief A number that changes when what the set plays may have: a publish, a staged swap, a working copy made or

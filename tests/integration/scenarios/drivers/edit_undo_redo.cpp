@@ -426,7 +426,7 @@ struct Snapshot {
 };
 Snapshot snapshotOf(ModelStackWithAutoParam* msap) {
 	Snapshot s;
-	s.currentValue = msap->autoParam->getCurrentValue();
+	s.currentValue = deluge::players::shownValue(*msap);
 	s.base = msap->doc()->current_value;
 	const auto& nodes = msap->doc()->nodes;
 	for (int32_t i = 0; i < std::ssize(nodes); i++) {
@@ -566,7 +566,7 @@ void scriptEditUndoRedo(const char* label, Song* song, ModelStackWithAutoParam* 
 	check(song->project.resolveParam(*addr) == msap->doc(), "resolveParam(addr) == doc() (addressed path is live)");
 
 	Snapshot pre = snapshotOf(msap);
-	int32_t newValue = msap->autoParam->getCurrentValue() + 12345678; // guaranteed != current
+	int32_t newValue = deluge::players::shownValue(*msap) + 12345678; // guaranteed != current
 
 	// (2) Forward: the Edit funnels the mutation and pre-logs its ConsequenceParamChange.
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
@@ -826,7 +826,10 @@ void cableTarget(Song* song) {
 	revert_checked(AFTER, false, false);
 	checkLanesPublished(__LINE__);
 	const std::optional<size_t> created = cables.records().find(PatchSource::RANDOM, cutoff);
-	check(created.has_value() && cables.patchCables[*created].param.getCurrentValue() == (1 << 28),
+	check(created.has_value()
+	          && deluge::players::shownValue(cables, PatchCableSet::getParamId(cables.patchCables[*created].destination,
+	                                                                           cables.patchCables[*created].from))
+	                 == (1 << 28),
 	      "create-on-edit: redo restores the depth");
 
 	// Delete-at-zero: depth 0, no automation, active clip; one undo restores the cable and its depth.
@@ -846,8 +849,12 @@ void cableTarget(Song* song) {
 		checkLanesPublished(__LINE__);
 		check(cables.records() == live, "delete-at-zero: one undo restores the cable in order");
 		const std::optional<size_t> back = cables.records().find(PatchSource::RANDOM, cutoff);
-		check(back.has_value() && cables.patchCables[*back].param.getCurrentValue() == (1 << 28),
-		      "delete-at-zero: undo restores the depth");
+		check(
+		    back.has_value()
+		        && deluge::players::shownValue(cables, PatchCableSet::getParamId(cables.patchCables[*back].destination,
+		                                                                         cables.patchCables[*back].from))
+		               == (1 << 28),
+		    "delete-at-zero: undo restores the depth");
 	}
 	else {
 		check(cables.records().find(PatchSource::RANDOM, cutoff).has_value(),
@@ -6110,11 +6117,11 @@ void playerBindTarget(Song* song) {
 	deluge::modulation::publishDirtyLanes(true);
 	int32_t bound = 0;
 	int32_t mismatches = 0;
-	// A manager's automated lane plays what it last grabbed while stopped, so an automated lane is compared with its
-	// value at the position, the rest with what the manager plays
-	const auto expected = [](ParamCollection& set, int32_t key, int32_t played, const players::Position& at) {
+	// An automated lane is compared with its value at the position, the rest with their base (the managers no longer
+	// play them: a bound set's cursor holds nothing played)
+	const auto expected = [](ParamCollection& set, int32_t key, const players::Position& at) {
 		const deluge::project::LaneView lane = set.playedLane(key);
-		return lane.empty() ? played
+		return lane.empty() ? players::PublishedSource{set}.base(key)
 		                    : deluge::project::getValueAtPos(lane, static_cast<uint32_t>(at.pos), at.length, false);
 	};
 	const auto compare = [&](players::SoundPlayer& player, ParamManagerForTimeline& manager,
@@ -6122,23 +6129,21 @@ void playerBindTarget(Song* song) {
 		bound++;
 		UnpatchedParamSet& unpatched = *manager.getUnpatchedParamSet();
 		for (int32_t p = 0; p < unpatched.getNumParams(); p++) {
-			mismatches +=
-			    (player.unpatched(p) != expected(unpatched, p, unpatched.params[p].getCurrentValue(), at)) ? 1 : 0;
+			mismatches += (player.unpatched(p) != expected(unpatched, p, at)) ? 1 : 0;
 		}
 		PatchedParamSet& patched = *manager.getPatchedParamSet();
 		for (int32_t p = 0; p < patched.getNumParams(); p++) {
-			mismatches += (player.patched(p) != expected(patched, p, patched.params[p].getCurrentValue(), at)) ? 1 : 0;
+			mismatches += (player.patched(p) != expected(patched, p, at)) ? 1 : 0;
 		}
 		PatchCableSet& cables = *manager.getPatchCableSet();
 		for (int32_t c = 0; c < cables.numPatchCables; c++) {
 			const int32_t key =
 			    PatchCableSet::getParamId(cables.patchCables[c].destination, cables.patchCables[c].from);
-			mismatches +=
-			    (player.depth(c) != expected(cables, key, cables.patchCables[c].param.getCurrentValue(), at)) ? 1 : 0;
+			mismatches += (player.depth(c) != expected(cables, key, at)) ? 1 : 0;
 		}
 		if (ArpParamSet* arp = manager.getArpParamSet()) {
 			for (int32_t k = 0; k < static_cast<int32_t>(deluge::arp::kParamCount); k++) {
-				mismatches += (player.arp_values().words[k] != expected(*arp, k, arp->values().words[k], at)) ? 1 : 0;
+				mismatches += (player.arp_values().words[k] != expected(*arp, k, at)) ? 1 : 0;
 			}
 		}
 	};
@@ -6182,7 +6187,8 @@ void playerBindTarget(Song* song) {
 		compare(*b.player, *b.manager, at);
 	}
 	check(bound > 0 || binds.empty(), "player-bind: players were bound");
-	check(mismatches == 0, "player-bind: each player holds what its set's manager plays");
+	check(mismatches == 0, "player-bind: each player holds its lanes at the position (an automated lane's value there, "
+	                       "any other its base)");
 	if (binds.empty()) {
 		return;
 	}
@@ -6241,13 +6247,6 @@ void playerSwitchTarget(Song* song) {
 	namespace players = deluge::players;
 	std::fprintf(io.out, "# target player-switch\n");
 	deluge::modulation::publishDirtyLanes(true);
-	// Its blocks bind players the earlier targets left unbound (their manager-only played values are lost at a bind,
-	// as at any switch) and hold deliberate player-only overrides: its own checks judge them, not the shadow
-	const uint32_t shadowBefore = players::playerShadowMismatches;
-	struct RestoreShadow {
-		uint32_t value;
-		~RestoreShadow() { deluge::players::playerShadowMismatches = value; }
-	} restoreShadow{shadowBefore};
 	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
 		if (output->type != OutputType::SYNTH || output->getActiveClip() == nullptr) {
 			continue;
@@ -6297,12 +6296,10 @@ void playerSwitchTarget(Song* song) {
 			deluge::edits::SetPatchCable make{cable, 1 << 28, Polarity::BIPOLAR};
 			if (deluge::edits::apply(ctx, make) == Error::NONE) {
 				deluge::modulation::publishDirtyLanes(true);
-				const uint32_t shadowBefore = players::playerShadowMismatches; // the override is the player's alone
 				{
 					AudioExcludedSection section;
 					players::playBlock(*song);
 				}
-				players::playerShadowMismatches = shadowBefore;
 				check(players::playingValue(cables, held) == std::optional{7777},
 				      "player-switch: a cable relayout keeps a cable's cursor");
 			}
@@ -6347,12 +6344,10 @@ void playerSwitchTarget(Song* song) {
 			check(!drum.player().bound_to(*rowSet), "player-switch: a deleted row leaves its drum's player");
 			if (after != nullptr) {
 				const uint32_t lateBefore = players::playerLateBinds;
-				const uint32_t shadowBefore = players::playerShadowMismatches; // the override is the player's alone
 				{
 					AudioExcludedSection section;
 					players::playBlock(*song);
 				}
-				players::playerShadowMismatches = shadowBefore;
 				check(players::playerLateBinds == lateBefore, "player-switch: a moved row is not a switch");
 				check(after->player().patched(deluge::modulation::params::LOCAL_LPF_FREQ) == 4321,
 				      "player-switch: a moved row's drum keeps its override");
@@ -6386,7 +6381,7 @@ void playerReactionTarget(Song* song) {
 		if (!address || !lane->laneView().empty()) {
 			continue; // an unautomated lane: one edit is one value change
 		}
-		const int32_t value = lane->autoParam->getCurrentValue() ^ 0x01000000;
+		const int32_t value = deluge::players::shownValue(*lane) ^ 0x01000000;
 		const uint32_t lpfBefore = players::soundLpfReactions;
 		const uint32_t playerBefore = players::playerReactions;
 		deluge::edits::Context ctx{*song, song->project};
@@ -6420,7 +6415,7 @@ void playerShownTarget(Song* song) {
 		                                    memory, song, deluge::model::owner_of(synth), output->getActiveClip(),
 		                                    &output->getActiveClip()->paramManager)
 		                                    ->getPatchedAutoParamFromId(kKey);
-		const int32_t held = lane->autoParam->getCurrentValue();
+		const int32_t held = deluge::players::shownValue(*lane);
 		lane->autoParam->setPlayed(synth.player().patched(kKey) ^ 0x2468);
 		check(players::shownValue(*lane) == synth.player().patched(kKey),
 		      "player-shown: a playing set shows its player");
@@ -6457,7 +6452,6 @@ void playerCommandRaceTarget(Song* song) {
 			continue;
 		}
 		const int32_t held = lane->current_value;
-		const uint32_t shadowBefore = players::playerShadowMismatches; // the values here are the test's own
 		{
 			deluge::project::EditGuard guard{deluge::project::ModelEdit::PARAM_STORE};
 			lane->current_value = held ^ 0x01000000; // an older edit's base, published but not yet followed
@@ -6478,7 +6472,6 @@ void playerCommandRaceTarget(Song* song) {
 		deluge::modulation::markLanesChanged(patched);
 		deluge::modulation::publishDirtyLanes(true);
 		synth.bindPlayer();
-		players::playerShadowMismatches = shadowBefore;
 		return;
 	}
 }
@@ -6808,17 +6801,17 @@ void recordExpressionTarget(Song* song) {
 			continue;
 		}
 		std::fprintf(io.out, "# target record-expression\n");
-		const int32_t before = lane->autoParam->getCurrentValue();
+		const int32_t before = deluge::players::shownValue(*lane);
 		actionLogger.firstAction[BEFORE] = nullptr;
 		actionLogger.firstAction[AFTER] = nullptr;
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
 		deluge::edits::RecordExpressionValue edit{*address, before + 1234567, 0, false};
 		check(apply_checked(ctx, edit) == Error::NONE, "record-expression: applies");
 		checkLanesPublished(__LINE__);
-		check(lane->autoParam->getCurrentValue() == before + 1234567, "record-expression: the lane takes the value");
+		check(deluge::players::shownValue(*lane) == before + 1234567, "record-expression: the lane takes the value");
 		revert_checked(BEFORE, false, false);
 		checkLanesPublished(__LINE__);
-		check(lane->autoParam->getCurrentValue() == before, "record-expression: undo gives the value back");
+		check(deluge::players::shownValue(*lane) == before, "record-expression: undo gives the value back");
 		return;
 	}
 	std::fprintf(io.out, "# no-synth-clip-for-expression\n");
@@ -6853,9 +6846,9 @@ void undoAcrossClipDeleteTarget(Song* song) {
 			auto valueNow = [&]() -> std::optional<int32_t> {
 				alignas(ModelStackWithAutoParam) char e[MODEL_STACK_MAX_SIZE];
 				ModelStackWithAutoParam* found = deluge::bridge::paramStackExact(*song, *address, e);
-				return found != nullptr ? std::optional{found->autoParam->getCurrentValue()} : std::nullopt;
+				return found != nullptr ? std::optional{deluge::players::shownValue(*found)} : std::nullopt;
 			};
-			const int32_t before = lane->autoParam->getCurrentValue();
+			const int32_t before = deluge::players::shownValue(*lane);
 			actionLogger.firstAction[BEFORE] = nullptr;
 			actionLogger.firstAction[AFTER] = nullptr;
 			deluge::edits::Context ctx{*currentSong, currentSong->project};
@@ -6978,7 +6971,7 @@ void newShapesTarget(Song* song) {
 			if (!address) {
 				continue;
 			}
-			const int32_t before = lane->autoParam->getCurrentValue();
+			const int32_t before = deluge::players::shownValue(*lane);
 			actionLogger.firstAction[BEFORE] = nullptr;
 			actionLogger.firstAction[AFTER] = nullptr;
 			deluge::edits::Context ctx{*currentSong, currentSong->project};
@@ -6986,10 +6979,10 @@ void newShapesTarget(Song* song) {
 			                                  deluge::edits::SetParamValue::Resolve::EXACT};
 			check(apply_checked(ctx, edit) == Error::NONE, "melodic row: the write applies");
 			checkLanesPublished(__LINE__);
-			check(lane->autoParam->getCurrentValue() == before + 7654321, "melodic row: the lane takes the value");
+			check(deluge::players::shownValue(*lane) == before + 7654321, "melodic row: the lane takes the value");
 			revert_checked(BEFORE, false, false);
 			checkLanesPublished(__LINE__);
-			check(lane->autoParam->getCurrentValue() == before, "melodic row: undo gives the value back");
+			check(deluge::players::shownValue(*lane) == before, "melodic row: undo gives the value back");
 			exactByShape["melodic row written"]++;
 		}
 		break;
@@ -7780,19 +7773,12 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	// The interaction tier's lanes are the render's, after every target's mutations too.
 	laneAgreementTarget(song);
 	check(deluge::modulation::laneSplits == 0, "every lane the interaction tier resolved is the render's");
-	if (deluge::players::playerShadowMismatches != 0) {
-		const deluge::players::ShadowMismatch& first = deluge::players::playerShadowFirst;
-		std::fprintf(io.out,
-		             "# player-shadow mismatches=%u first key=%d player=%d manager=%d kind=%d automated=%d "
-		             "overriding=%u/%u increments=%d/%d block=%u\n",
-		             deluge::players::playerShadowMismatches, first.key, first.player, first.manager,
-		             first.collection != nullptr
-		                 ? static_cast<int>(const_cast<ParamCollection*>(first.collection)->getParamKind())
-		                 : -1,
-		             first.automated ? 1 : 0, first.player_overriding, first.manager_overriding, first.player_increment,
-		             first.manager_increment, first.block);
+	if (deluge::players::soundFamilyManagerSteps != 0 || deluge::players::soundFamilyManagerTicks != 0) {
+		std::fprintf(io.out, "# sound-family managers steps=%u ticks=%u\n", deluge::players::soundFamilyManagerSteps,
+		             deluge::players::soundFamilyManagerTicks);
 	}
-	check(deluge::players::playerShadowMismatches == 0, "each player played what its manager did, every block");
+	check(deluge::players::soundFamilyManagerSteps == 0 && deluge::players::soundFamilyManagerTicks == 0,
+	      "no manager stepped or ticked a set a player plays");
 #endif
 	clipListsTarget(song);
 	clipStatesTarget(song);

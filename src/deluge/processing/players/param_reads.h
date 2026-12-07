@@ -99,7 +99,8 @@ protected:
 	~ParamReads() = default;
 };
 
-/// @brief The reads on a manager, as the render has always read it.
+/// @brief The reads on a manager: its structure (routing, cable order, automation) as the model holds it now, and the
+///        values playing (its player's, where one plays its sets: the manager no longer steps them).
 class ManagerReads final : public ParamReads {
 public:
 	explicit ManagerReads(ParamManager& manager) : manager_(&manager) {}

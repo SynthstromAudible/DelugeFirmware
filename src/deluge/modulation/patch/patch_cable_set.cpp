@@ -33,6 +33,8 @@
 #include "playback/mode/playback_mode.h"
 #include "plugin/types/param_mapping.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/player_block.h"
+#include "processing/players/playing_value.h"
 #include "processing/sound/mod_matrix_host.h"
 #include "processing/sound/sound.h"
 #include "project/edit_guard.h"
@@ -638,6 +640,7 @@ void PatchCableSet::tickSamples(int32_t numSamples, ModelStackWithParamCollectio
 
 	ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(paramId, param);
 
+	deluge::players::noteManagerTick(*this);
 	int32_t oldValue = param->getCurrentValue();
 	bool shouldNotify = param->tickSamples(numSamples);
 	if (shouldNotify) { // Should always actually be true...
@@ -732,7 +735,7 @@ void PatchCableSet::trimToLength(uint32_t newLength, ModelStackWithParamCollecti
 		setupPatching(deluge::model::sound_of(modelStack->owner), *modelStack->paramManager);
 	}
 
-	ticksTilNextEvent = 0;
+	scheduleNow();
 }
 
 void PatchCableSet::shiftHorizontally(ModelStackWithParamCollection* modelStack, int32_t amount,
@@ -864,6 +867,7 @@ Error PatchCableSet::clone(ParamCollection*& result, bool copyAutomation, int32_
 		delugeDealloc(mem);
 		return Error::INSUFFICIENT_RAM;
 	}
+	clone->takePlayedValuesFrom(*this);
 	if (!copyAutomation) {
 		clone->stripAutomation();
 	}
@@ -878,6 +882,13 @@ Error PatchCableSet::clone(ParamCollection*& result, bool copyAutomation, int32_
 	}
 	result = clone;
 	return Error::NONE;
+}
+
+void PatchCableSet::takePlayedValuesFrom(const PatchCableSet& from) {
+	for (int32_t c = 0; c < numPatchCables; c++) {
+		patchCables[c].param.setPlayed(
+		    deluge::players::shownValue(from, getParamId(patchCables[c].destination, patchCables[c].from)));
+	}
 }
 
 void PatchCableSet::stripAutomation() {

@@ -469,7 +469,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 					setNodeIn(apDoc, n.pos, n.value, n.interpolated);
 					deluge::project::setNodeAtPos(doc, n.pos, n.value, n.interpolated);
 				}
-				ap.shiftValues(*(&apDoc), offset);
+				ap.shiftValues(*(&apDoc), offset, vc.currentValue);
 				deluge::project::shiftValues(doc, offset);
 				check(ap.played() == doc.current_value, "shiftValues: current_value matches engine oracle");
 				expectDocMatchesEngine(apDoc, doc, "shiftValues: nodes match engine oracle");

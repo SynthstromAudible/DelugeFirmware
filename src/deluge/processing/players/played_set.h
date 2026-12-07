@@ -19,6 +19,7 @@
 
 #include "processing/players/published_source.h"
 #include "project/lane_play.h"
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -26,6 +27,9 @@
 
 namespace deluge::players {
 namespace lane_play = project::lane_play;
+
+/// @brief What a host build writes into a bound set's manager cursors: no played value a scene could take for it.
+inline constexpr int32_t kPoison = 0x5EED5EED;
 
 /// @brief Where and how a player is played: the timeline position and direction, the lane facts aside.
 struct Position {
@@ -83,6 +87,7 @@ public:
 	void unbind() {
 		source_ = {};
 		count_ = 0;
+		automated_ = 0;
 	}
 	[[nodiscard]] bool bound() const { return source_.bound(); }
 	[[nodiscard]] const PublishedSource& source() const { return source_; }
@@ -126,6 +131,38 @@ public:
 			sink_->changed(kind_, slots_[slot].key, before, slots_[slot].state.value);
 		}
 	}
+	/// @brief [render] Recount which slots' lanes have nodes where the lanes come from the model, which a recording
+	///        changes with no publish to follow.
+	void recount_automation();
+	/// @brief Whether any slot's lane is automated (has nodes), as the manager's summary says its set is.
+	[[nodiscard]] bool any_automated() const { return automated_ != 0; }
+	/// @brief Whether any of the first 32 slots is interpolating: the manager's check before it ticks by ticks.
+	[[nodiscard]] bool interpolating_low() const;
+	/// @brief [render] Count @p ticks off the countdown to the set's next event, as a manager's set does.
+	/// @return Whether it ran out: the set steps now, and its steps bring the countdown in (bring_in).
+	bool due(int32_t ticks) {
+		ticks_til_next_ -= ticks;
+		if (ticks_til_next_ > 0) {
+			return false;
+		}
+		ticks_til_next_ = lane_play::kNoNextNode;
+		return true;
+	}
+	/// @brief A lane stepped has its next event in @p ticks.
+	void bring_in(int32_t ticks) { ticks_til_next_ = std::min(ticks_til_next_, ticks); }
+	[[nodiscard]] int32_t ticks_til_next() const { return ticks_til_next_; }
+	/// @brief The set steps at its next advance (its manager's countdown was cut short).
+	void schedule_now() { ticks_til_next_ = 0; }
+#ifdef DELUGE_HOST
+	/// @brief Host test instrumentation: the manager's cursor of each slot whose base is held apart from it takes
+	///        kPoison, so an interaction reader left reading a bound set's manager reads that, not a played value.
+	void poison_cursors() const;
+	/// @brief Host test instrumentation: each slot's manager cursor takes the value the slot plays (at an unbind, so a
+	///        set no player plays reads true again).
+	void restore_cursors() const;
+#endif
+	/// @brief Turn each interpolating cursor round (a ping-pong), as a manager's set turns its interpolating params.
+	void reverse_interpolations();
 	/// @brief Move each interpolating cursor on by @p samples (or @p ticks), looking only at slots that may be moving.
 	void tick_samples(int32_t samples, int32_t time_per_tick_inverse);
 	void tick_ticks(int32_t ticks);
@@ -147,6 +184,8 @@ private:
 	PublishedSource source_;
 	uint32_t generation_{};
 	int32_t count_{};
+	int32_t automated_{};      ///< slots whose lane has nodes
+	int32_t ticks_til_next_{}; ///< the countdown to the set's next event, as its manager's set kept it
 };
 
 /// @brief A PlayedSetCore with room for @p N slots.

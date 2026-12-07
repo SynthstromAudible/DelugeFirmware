@@ -41,6 +41,8 @@
 #include "modulation/patch/patch_cable_set.h"
 #include "plugin/types/param.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/player_block.h"
+#include "processing/players/playing_value.h"
 #include "processing/sound/sound.h"
 #include "project/edit_guard.h"
 #include "project/param_automation.h"
@@ -169,6 +171,12 @@ deluge::project::DocAutoParam* ParamSet::findDocParamForKey(int32_t index) {
 	return lane ? &domStoreRef_->params[*lane] : nullptr;
 }
 
+void ParamSet::takePlayedValuesFrom(const ParamSet& from) {
+	for (int32_t p = 0; p < getNumParams(); p++) {
+		params[p].setPlayed(deluge::players::shownValue(from, p));
+	}
+}
+
 void ParamSet::stripAutomation() {
 	deluge::modulation::endTake(*this); // a take ends for lanes edited all at once
 	int32_t numParams = getNumParams();
@@ -212,7 +220,7 @@ void ParamSet::notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& la
 
 void ParamSet::shiftParamValues(int32_t p, int32_t offset) {
 	deluge::modulation::endTake(*this); // a take ends for lanes edited all at once
-	params[p].shiftValues(*docForParam(p), offset);
+	params[p].shiftValues(*docForParam(p), offset, deluge::players::shownValue(*this, p));
 }
 
 void ParamSet::paramHasAutomationNow(ParamCollectionSummary* summary, int32_t p) {
@@ -273,6 +281,7 @@ void ParamSet::tickSamples(int32_t numSamples, ModelStackWithParamCollection* mo
 
 	AutoParam* param = &params[p];
 
+	deluge::players::noteManagerTick(*this);
 	int32_t oldValue = param->getCurrentValue();
 	bool shouldNotify = param->tickSamples(numSamples);
 	if (shouldNotify) { // Should always actually be true...
@@ -288,6 +297,7 @@ void ParamSet::tickTicks(int32_t numTicks, ModelStackWithParamCollection* modelS
 
 	AutoParam* param = &params[p];
 
+	deluge::players::noteManagerTick(*this);
 	int32_t oldValue = param->getCurrentValue();
 	bool shouldNotify = param->tickTicks(numTicks);
 	if (shouldNotify) { // Should always actually be true...
@@ -306,7 +316,6 @@ void ParamSet::setPlayPos(uint32_t pos, ModelStackWithParamCollection* modelStac
 	AutoParam* param = &params[p];
 	ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(p, param);
 
-	int32_t oldValue = param->getCurrentValue();
 	param->setPlayPos(pos, modelStackWithAutoParam, reversed); // May change interpolation state
 
 	checkWhetherParamHasInterpolationNow(modelStack, p);
@@ -355,8 +364,8 @@ void ParamSet::grabValuesFromPos(uint32_t pos, ModelStackWithParamCollection* mo
 
 	AutoParam* param = &params[p];
 
-	int32_t oldValue = param->getCurrentValue();
 	ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(p, param);
+	const int32_t oldValue = deluge::players::shownValue(*modelStackWithAutoParam); // what played before the grab
 	bool shouldNotify = param->grabValueFromPos(pos, modelStackWithAutoParam);
 	if (shouldNotify) {
 		deluge::bridge::notify_modified(*modelStackWithAutoParam, oldValue, false, true, true);
@@ -389,7 +398,7 @@ void ParamSet::trimToLength(uint32_t newLength, ModelStackWithParamCollection* m
 
 	FOR_EACH_PARAM_END
 
-	ticksTilNextEvent = 0;
+	scheduleNow();
 }
 
 void ParamSet::deleteAutomationForParamBasicForSetup(ModelStackWithParamCollection* modelStack, int32_t p) {
@@ -532,6 +541,7 @@ Error UnpatchedParamSet::clone(ParamCollection*& result, bool copyAutomation,
 		delugeDealloc(mem);
 		return Error::INSUFFICIENT_RAM;
 	}
+	clone->takePlayedValuesFrom(*this);
 	if (!copyAutomation) {
 		clone->stripAutomation();
 	}
@@ -564,6 +574,7 @@ Error PatchedParamSet::clone(ParamCollection*& result, bool copyAutomation, int3
 		delugeDealloc(mem);
 		return Error::INSUFFICIENT_RAM;
 	}
+	clone->takePlayedValuesFrom(*this);
 	if (!copyAutomation) {
 		clone->stripAutomation();
 	}
@@ -598,6 +609,7 @@ Error ExpressionParamSet::clone(ParamCollection*& result, bool copyAutomation,
 		delugeDealloc(mem);
 		return Error::INSUFFICIENT_RAM;
 	}
+	clone->takePlayedValuesFrom(*this);
 	if (!copyAutomation) {
 		clone->stripAutomation();
 	}
