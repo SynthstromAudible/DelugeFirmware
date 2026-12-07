@@ -21,6 +21,14 @@ root_files = [
     "mem_functions.h",
 ]
 
+# Files that leave the legacy tree as they are, which the move gate lets through (scripts/check_moves.py). Only a
+# vendor file into third_party/ or platform/, or new code written in the legacy tree, belongs here; rows are only
+# removed.
+# [[moved]]
+# from = "src/deluge/…"
+# to = "src/…"
+# reason = "…"
+
 [[directory]]
 path = "deluge"
 target = "legacy: shrinks to zero by rewrite, then is deleted"
