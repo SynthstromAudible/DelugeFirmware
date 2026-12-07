@@ -96,12 +96,12 @@ Kits are a great environment for sampling audio. Samples can be recorded and arr
   page={209}
 />
 
-{/* TODO(kate): community_features: 3.19; CHANGELOG.mdx: L836 */}
+<span id="default-slice-mode"></span>
 
-<VersionNote version="C1.1" label="Default slice mode">
-  See [Sample Slice Default
-  Mode](/features/community_features#319---sample-slice-default-mode).
-</VersionNote>
+<Badge text="C1.1" variant="tip" /> New slices get the playback mode set in `SETTINGS > DEFAULTS > SAMPLE SLICE MODE`:
+`CUT`, `ONCE`, `LOOP` or `STRETCH`. The default is `CUT`. Slices shorter than about two seconds are set to `ONCE`
+whatever this setting says. See [Sample Slice Default
+Mode](/features/community_features#319---sample-slice-default-mode) for the details.
 
 ### Slicing just the loop <Badge text="c1.3" variant="tip" />
 
@@ -159,8 +159,21 @@ Slice Pads
 
 ## Sounds sending MIDI notes <Badge text="C1.3" variant="tip" />
 
-{/* TODO(kate): community_features: 4.5.10; CHANGELOG.mdx: L307, L425 */}
+A synth or a sample row in a kit can send a MIDI note every time it plays, as well as making its own sound. Use it to
+double a kit row with an external drum machine, or a synth line with a hardware synth, without a separate MIDI clip.
 
-<Unwritten>
-  See [Send Midi](/features/community_features#4510---send-midi).
-</Unwritten>
+<Steps>
+
+1. Open the sound menu for the synth or kit row: press :key[Select] (in a kit, select the row with its
+   :key[Audition Pad] first, with :key[AffectEntire] off).
+2. :key[Turn Select] to `MIDI` and press :key[Select].
+3. Set `CHANNEL` to the MIDI channel to send on, 1 to 16. `OFF` (the default) sends nothing.
+4. For a kit row, set `NOTE` to the note number to send, 0 to 127. The default is 60.
+5. Press :key[Back] to leave the menu.
+
+</Steps>
+
+Notes are sent after the arpeggiator, so arpeggiated notes are sent too, and channel and polyphonic aftertouch are
+passed on. MPE expression isn't sent. Hold :key[AffectEntire] while turning :key[Select] to set the
+channel or note for every sound row in the kit. See [Send Midi](/features/community_features#4510---send-midi) for the
+details.

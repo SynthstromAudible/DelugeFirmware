@@ -22,7 +22,6 @@ import fig_fig_4_5_3 from "../../../../assets/guidebook/figs/04-sequencing__05-n
 
 import { Badge, Steps } from "@astrojs/starlight/components"
 import StepFocus from "../../../../components/guidebook/StepFocus.astro"
-import VersionNote from "../../../../components/guidebook/VersionNote.astro"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
@@ -52,12 +51,13 @@ Several basic characteristics of notes can be changed in settings. These include
 
 Deluge pads are not velocity sensitive. The default velocity is 64 but this default level can be changed in the settings options under the defaults menu.
 
-{/* TODO(kate): community_features: 2.1; CHANGELOG.mdx: L373 */}
+<span id="velocity-shown-as-brightness"></span>
 
-<VersionNote version="C1.3" label="Velocity shown as brightness">
-  See [Velocity
-  Rendering](/features/community_features#21---velocity-rendering).
-</VersionNote>
+<Badge text="C1.3" variant="tip" /> You can see each note's velocity in the
+grid: the brighter a note's first pad (its head) compared with the dimmer pads
+of its tail, the higher its velocity. See [Velocity
+Rendering](/features/community_features#21---velocity-rendering) for the
+details.
 
 ## Setting a note to repeat
 

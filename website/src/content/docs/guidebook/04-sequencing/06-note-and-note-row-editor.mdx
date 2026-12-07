@@ -1,5 +1,6 @@
 ---
 title: "4.6 Note and Note Row Editor"
+description: "Menus for editing the velocity, probability, iterance and fill of selected notes, or of a whole note row."
 sidebar:
   order: 5
 guidebook:
@@ -13,17 +14,63 @@ guidebook:
 ---
 
 import StepFocus from "../../../../components/guidebook/StepFocus.astro"
-import { Badge } from "@astrojs/starlight/components"
-import Unwritten from "../../../../components/guidebook/Unwritten.astro"
+import { Badge, Steps } from "@astrojs/starlight/components"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
-<StepFocus />
-
 <Badge text="C1.3" variant="tip" />
 
-{/* TODO(kate): Features page: /features/note_noterow_editor; community_features: 4.3.12 */}
+The note editor and note row editor are menus for the settings that belong to notes like velocity, probability, iterance and fill. They show these settings together and let you move from note to note, or row to row, without leaving the menu. They are also where you set custom iterance steps.
 
-<Unwritten>
-  See [Note and Note Row Editor](/features/note_noterow_editor).
-</Unwritten>
+Probability and iterance can also be changed without the menus: hold a note or an :key[Audition Pad] and turn :key[Select] anticlockwise for probability or clockwise for iterance. See [4.7 Note Creativity](/guidebook/04-sequencing/07-note-creativity-probability-iteration-dependance) for what each setting does.
+
+<StepFocus />
+
+## Using the note editor
+
+<Steps>
+
+1. In a synth, kit, MIDI or CV clip, hold one or more note :key[Pad]s and press :key[Select]. The note editor opens with those notes selected.
+2. :key[Turn Select] to choose a setting and press :key[Select] to edit it:
+   - `VELOCITY`: 1 to 127.
+   - `PROBABILITY`: the chance of the note playing, from 5% to 100%.
+   - `ITERANCE`: which repeats of the clip the note plays on, for example `1 of 4`. Choose `CUSTOM` and press :key[Select] to pick the repeats yourself (see [Custom iterance](#custom-iterance)).
+   - `FILL`: `OFF`, `FILL` (plays only while fill is active) or `NOT FILL` (plays only while fill is not active).
+   - `PARAM LOCKS` <Badge text="C1.4" variant="tip" />: the selected note's parameter locks (see [Locking a sound setting on a note](/guidebook/04-sequencing/05-note-characteristics#locking-a-sound-setting-on-a-note)).
+3. To edit other notes, press them on the grid. The selected notes pulse, and notes whose probability, iterance or fill have been changed from the default are shown yellow. Hold several pads to select several notes.
+4. Scroll with :key[Turn Vertical] and :key[Turn Horizontal], and zoom with :key[Press Turn Horizontal], to reach notes that aren't on screen.
+5. Press :key[Back] to leave the menu, or press any pad in the sidebar.
+
+</Steps>
+
+When several notes are selected, the menu shows the value of the left-most one, and a change applies to all of them. While a note is selected you can also do what you could do while holding it, such as :key[Press Turn Vertical] to set its note repeats.
+
+## Custom iterance
+
+The iterance presets play a note on one repeat out of a cycle of 2 to 8. With custom iterance you choose any combination, for example the 1st and 3rd of every 4 repeats.
+
+<Steps>
+
+1. In the note editor or note row editor, go to `ITERANCE`.
+2. :key[Turn Select] clockwise past the presets to `CUSTOM` and press :key[Select].
+3. Set `DIVISOR` to the length of the cycle, from 1 to 8 repeats.
+4. One `ITERATION` setting appears for each repeat in the cycle. Switch on the repeats the note should play on.
+
+</Steps>
+
+## Using the note row editor
+
+<Steps>
+
+1. Hold a row's :key[Audition Pad] and press :key[Select]. The note row editor opens for that row, and its audition pad blinks.
+2. :key[Turn Select] to choose a setting and press :key[Select] to edit it:
+   - `PLAY DIRECTION`: the row's own play direction, or `NONE` to follow the clip.
+   - `PROBABILITY`, `ITERANCE` and `FILL`: set that value for every note in the row at once.
+3. To edit another row, press its :key[Audition Pad] or :key[Turn Vertical]. While the editor is open the audition pads select rows silently instead of playing them.
+4. Press :key[Back] to leave the menu.
+
+</Steps>
+
+While you're editing a row's probability, iterance or fill, hold one or more note :key[Pad]s to change that setting for just those notes, and let go to return to the row.
+
+See [Note and Note Row Editor](/features/note_noterow_editor) for the details.

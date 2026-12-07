@@ -1,5 +1,6 @@
 ---
 title: "6.3 Velocity View"
+description: "Velocity view turns the grid into one note row so you can draw and edit note velocities like automation."
 sidebar:
   order: 2
 guidebook:
@@ -14,7 +15,6 @@ guidebook:
 
 import StepFocus from "../../../../components/guidebook/StepFocus.astro"
 import { Badge, Steps } from "@astrojs/starlight/components"
-import Unwritten from "../../../../components/guidebook/Unwritten.astro"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
@@ -22,11 +22,49 @@ import Unwritten from "../../../../components/guidebook/Unwritten.astro"
 
 <Badge text="C1.2" variant="tip" />
 
-{/* TODO(kate): Features page: /features/automation_view_velocity_editor; community_features: 4.3.10; CHANGELOG.mdx: L587, L589, L590 */}
+Velocity view shows a single note row (or kit row) across the whole grid, with each column a step and the height of the column the velocity of the note on that step. You edit velocities by pressing pads, the same way you edit a parameter in [automation view](/guidebook/06-automation/02-parameter-automation-view), and you can add and remove notes as you go. This makes it quick to draw accents, crescendos and ghost notes.
 
-<Unwritten>
-  See [Velocity View](/features/automation_view_velocity_editor).
-</Unwritten>
+Columns run from blue at low velocity to red at high velocity. The bottom pad of a column is velocity 1 and the top pad 127.
+
+## Opening velocity view
+
+<Steps>
+
+1. In clip view or automation view, hold the :key[Audition Pad] of the row you want to edit.
+2. Press the velocity :key[Pad] (the velocity patch source pad in the last column). The grid shows the velocities of that row.
+3. To edit another row, press its :key[Audition Pad] or :key[Turn Vertical].
+4. To leave, press :key[Clip] to go back to clip view, or press :key[Shift + Clip] to go to the automation overview.
+
+</Steps>
+
+## Editing velocities and notes
+
+- Press a pad in an empty column to add a note at that velocity.
+- Press a pad in a column with a note to change the note's velocity.
+- Press the top lit pad of a column (the pad at the note's current velocity) briefly to remove the note.
+- Hold two pads in the same column to set the velocity halfway between them.
+- To ramp the velocity across several notes, hold a pad in a column that has a note, then press a pad in another column that has a note. Every note in between is set along the ramp.
+- Press :key[CrossScreen] to edit across several screens, when the clip or row is longer than one screen.
+
+Hold the top lit pad of a note to select it, as you would hold a note in clip view. While it's held:
+
+- :key[Turn Horizontal] to fine-tune its velocity.
+- :key[Turn Select] left for its probability, right for its iterance.
+- Press :key[SyncScaling] to change its fill setting (if `SETTINGS > COMMUNITY FEATURES > SYNC SCALING ACTION` is set to `FILL`).
+- :key[Press Turn Vertical] to change its note repeats.
+
+## Editing the whole row
+
+The row controls from clip view also work here, as long as no note is held:
+
+- :key[Audition Pad + Turn Select] left or right to change the row's probability or iterance.
+- :key[Audition Pad + Press Turn Vertical] to fill the row with Euclidean rhythms.
+- :key[Press Turn Vertical] to transpose the row.
+- :key[Audition Pad + Turn Horizontal] to change the length of the row, and :key[Shift + Turn Horizontal] to change the length of the clip.
+- :key[Vertical + Turn Horizontal] or :key[Audition Pad + Press Turn Horizontal] to rotate the row.
+- :key[Horizontal + Back] to clear the notes in the row.
+
+See [Velocity View](/features/automation_view_velocity_editor) for the details.
 
 ## Editing every note row at once <Badge text="C1.4" variant="tip" />
 

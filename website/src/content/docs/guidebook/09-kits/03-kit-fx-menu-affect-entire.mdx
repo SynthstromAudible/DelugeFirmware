@@ -1,5 +1,6 @@
 ---
 title: "9.3 Kit FX Menu & Affect Entire"
+description: "Edit the effects that apply to a whole kit in the Kit FX menu, and change a setting for every sound row at once by holding Affect Entire."
 sidebar:
   order: 2
 guidebook:
@@ -13,8 +14,7 @@ guidebook:
 ---
 
 import StepFocus from "../../../../components/guidebook/StepFocus.astro"
-import { Badge } from "@astrojs/starlight/components"
-import Unwritten from "../../../../components/guidebook/Unwritten.astro"
+import { Badge, Steps } from "@astrojs/starlight/components"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
@@ -22,12 +22,46 @@ import Unwritten from "../../../../components/guidebook/Unwritten.astro"
 
 ## Affect-entire editing <Badge text="C1.1" variant="tip" />
 
-{/* TODO(kate): community_features: 3.6; CHANGELOG.mdx: L834, L892 */}
+A kit has its own set of effects that sit after all of its sound rows: filters, EQ, delay, reverb send, mod FX,
+distortion, stutter, a sidechain and a compressor. When :key[AffectEntire] is on, the gold knobs change these kit
+effects rather than the selected row. The Kit FX menu gives you all of the kit's settings, not just the ones on the
+gold knobs.
 
-<Unwritten>See [Kits](/features/community_features#36---kits).</Unwritten>
+<Steps>
+
+1. In kit clip view, press :key[AffectEntire]. The button lights.
+2. Press :key[Select]. The `KIT FX` menu opens.
+3. :key[Turn Select] to choose a submenu: `ACTIONS` (rename the kit, export stems), `MASTER` (level, pan and
+   pitch), `KIT ARPEGGIATOR`, `COMPRESSOR`, `FILTERS`, `FX` (EQ, delay, reverb, stutter, mod FX and distortion),
+   `SIDECHAIN` and `USB BUS`.
+4. Press :key[Select] to open it and adjust a setting with :key[Turn Select].
+5. Press :key[Back] to leave the menu.
+
+</Steps>
+
+With :key[AffectEntire] on, :key[Shift] plus a shortcut pad opens the kit's version of that parameter too, where the
+kit has one. With :key[AffectEntire] off, :key[Select] opens the selected row's sound menu as before.
+
+Kit FX parameters can be MIDI learned in the same way as a sound's parameters: open the parameter in the
+`KIT FX` menu, hold :key[LearnInput] and move the controller. See [Kits](/features/community_features#36---kits)
+for the details.
 
 ## Batch editing of all parameters <Badge text="C1.3" variant="tip" />
 
-{/* TODO(kate): community_features: 3.6; CHANGELOG.mdx: L312, L355, L423 */}
+When you are editing one sound row in the sound menu, you can apply the change to every sound row in the kit
+instead. Hold :key[AffectEntire] while you turn :key[Select]: the :key[AffectEntire] button blinks to show the edit is
+going to every row. Release it to go back to editing just the selected row.
 
-<Unwritten>See [Kits](/features/community_features#36---kits).</Unwritten>
+<Steps>
+
+1. Select a row with its :key[Audition Pad] and press :key[Select] (or use a :key[Shift] shortcut) to open the
+   parameter you want.
+2. Hold :key[AffectEntire]. It blinks.
+3. :key[Turn Select]. Every sound row in the kit takes the new value.
+4. Release :key[AffectEntire].
+
+</Steps>
+
+This works for almost all sound parameters. The exceptions are `OSCILLATOR TYPE` and patch cable amounts, which
+always change one row at a time. MIDI and gate rows are not changed. If the button doesn't blink when you hold it,
+the open item can't be batch edited. See [Kits](/features/community_features#36---kits) for the details.

@@ -1,5 +1,6 @@
 ---
 title: "18.5 MIDI Follow & Feedback"
+description: "MIDI follow sends notes and CCs from an external controller to whichever clip you are working on, with feedback to keep the controller in step."
 sidebar:
   order: 4
 guidebook:
@@ -13,8 +14,7 @@ guidebook:
 ---
 
 import StepFocus from "../../../../components/guidebook/StepFocus.astro"
-import { Badge } from "@astrojs/starlight/components"
-import Unwritten from "../../../../components/guidebook/Unwritten.astro"
+import { Badge, Steps } from "@astrojs/starlight/components"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
@@ -22,12 +22,39 @@ import Unwritten from "../../../../components/guidebook/Unwritten.astro"
 
 ## MIDI follow <Badge text="C1.1" variant="tip" />
 
-{/* TODO(kate): Features page: /features/midi_follow_mode; community_features: 3.3; CHANGELOG.mdx: L695, L779, L902, L904 */}
+MIDI follow lets you set up an external controller once and have it play and control whichever clip you are working on. Notes and CCs arriving on a MIDI follow channel go to the active clip: the clip you are in, the clip you are holding in song or arranger view, or otherwise the last clip you selected. You don't need to learn the controller again for each new song, clip or preset, and your existing MIDI learning keeps working alongside it.
 
-<Unwritten>See [MIDI Follow Mode](/features/midi_follow_mode).</Unwritten>
+<Steps>
+
+1. Press :key[Shift + Select] and go to `MIDI > MIDI-FOLLOW > CHANNEL`.
+2. Select `CHANNEL A` and :key[Turn Select] to set the channel your controller sends on (1 to 16, or an MPE zone). Alternatively hold :key[LearnInput] and send a note or CC from the controller to learn its channel and device.
+3. Play your controller. Notes play the active clip, and mapped CCs change its parameters.
+
+</Steps>
+
+`CHANNEL B` and `CHANNEL C` work the same way, so you can follow with up to three controllers or channels at once. Press :key[Shift + LearnInput] in a channel's menu to unlearn it. With no channel set, MIDI follow is off. If you use `SETTINGS > MIDI > DIFFERENTIATE INPUTS`, learn the channel with :key[LearnInput] so that only that device is followed.
+
+- **Kits**: notes go to the kit's rows, with `KIT ROOT NOTE` (default 36, C1) playing the bottom row and each note above it playing the next row up. Hold :key[LearnInput] in this menu and play a note to set it. With `SETTINGS > MIDI > SELECT KIT ROW` on, playing a kit row also selects it, so the controller's CCs then control that row.
+- **CCs**: each CC is mapped to a Deluge parameter in `SETTINGS/MIDIFollow.XML` on the SD card. If the file isn't there when the Deluge starts, it is created with a default set of mappings, and you can edit it to suit your controller. CCs control the parameters of the current context: a synth, a kit row or the whole kit (depending on :key[AffectEntire]), or an audio clip. MIDI follow does not control song parameters.
+- **Pop-ups**: with `DISPLAY PARAM` on, the display shows the parameter name and value as CCs arrive.
+
+**MIDI feedback** sends the current values of the mapped parameters back to your controller, so motorised faders, LED rings and apps stay in step with the Deluge. It is sent when you change clip or preset and when you change a mapped parameter on the Deluge. Set it up in `MIDI-FOLLOW > FEEDBACK`:
+
+- `CHANNEL`: which follow channel to send feedback on, or `NONE` (the default) to turn feedback off.
+- `AUTOMATION FEEDBACK`: also send automated parameter values as they play, at a `LOW`, `MEDIUM` or `HIGH` rate, or `DISABLED`. Sending automation is hard work for the MIDI output, so choose a slower rate if you notice lag.
+- `FILTER RESPONSES`: ignore a CC that arrives within one second of sending feedback for it. Turn this on for apps such as Loopy Pro or Drambo that echo feedback back to the Deluge, which can cause lag or a feedback loop. Leave it off if you want to control the Deluge from the same device while it receives automation feedback.
+
+`SETTINGS > ACTIONS > RESET SETTINGS > RESET MIDI FOLLOW` returns all MIDI follow settings to their defaults. In grid view, the selected clip pulses, which shows which clip MIDI follow is controlling.
+
+Ready-made controller templates for Loopy Pro, TouchOSC, Electra One and others are listed on the feature page. See [MIDI Follow Mode](/features/midi_follow_mode) for the details.
 
 ## Per-track control and mute/solo CCs <Badge text="C1.3" variant="tip" />
 
-{/* TODO(kate): Features page: /features/midi_follow_mode; community_features: 3.3; CHANGELOG.mdx: L60, L62, L142, L278, L432, L436 */}
+As well as the A, B and C channels, which follow whatever you are working on, MIDI follow has sixteen track channels. Each one always controls the active clip of one track, so a controller can work as a mixer for up to sixteen tracks at once. Set them in `MIDI > MIDI-FOLLOW > CHANNEL`, in the `CHANNEL TRACK` entries after `CHANNEL C`. Track 1 is the bottom track in arranger view and the leftmost track in grid view.
 
-<Unwritten>See [MIDI Follow Mode](/features/midi_follow_mode).</Unwritten>
+Notes and CCs on a track channel go to that track's active clip in the same way as on the A, B and C channels. Two extra CCs work only on track channels:
+
+- **CC 89** toggles mute of the track's active clip. Send any value above 0. With :key[Shift] held (on the Deluge or with the `SHIFT` MIDI command), the mute happens straight away instead of at the next launch point.
+- **CC 90** toggles solo of the track's active clip. Send any value above 0.
+
+For feedback, set `FEEDBACK > CHANNEL` to `TRACK` to send the values of the selected track on its own track channel. `TRACK + A`, `TRACK + B` and `TRACK + C` send to the track channel first and then to the chosen regular channel as well. See [MIDI Follow Mode](/features/midi_follow_mode) for the details.
