@@ -46,6 +46,19 @@ struct NoteOn {
 	uint32_t unison_part = 0;  ///< This part's index in its voice.
 	uint32_t unison_count = 1; ///< The voice's parts.
 	uint32_t offset = 0;       ///< The sample of the next block it starts on.
+	uint32_t slot = 0;         ///< The part's pool slot, set by the pool when the part takes it.
+};
+
+/// @brief The lines a pool's slots own, one region of @p stride bytes each, for stages that keep a per-part line (a
+/// delay line): a region belongs to the slot, not the lane, so a part's line survives its lane moves untouched.
+struct Lines {
+	std::byte* base = nullptr; ///< Slot 0's region.
+	std::size_t stride = 0;    ///< Bytes from one slot's region to the next.
+	/// @return The region of the slot @p ref − 1, or null for @p ref 0. A line stage keeps its part's slot plus one
+	/// (NoteOn::slot + 1) in its state, so a parked lane, value-initialised, touches no line.
+	[[nodiscard]] std::byte* at(uint32_t ref) const {
+		return ref == 0 ? nullptr : base + (std::size_t{ref - 1} * stride);
+	}
 };
 
 /// @brief A stage with sound values a part takes at its start (an envelope's program): its `SettingsT`.
@@ -84,6 +97,14 @@ concept starts_parts =
 	    { S::start(shared, settings, on) } -> std::same_as<typename S::template StateT<dsp::f32>>;
     });
 
+/// @brief A stage with a line per part: its render_block also takes the pool's Lines. It renders a whole block
+/// (it has no step form), so it sits before any fused tail; its state keeps NoteOn::slot + 1 (Lines::at).
+template <class S>
+concept has_lines =
+    requires(const S::Shared& shared, const S::template CoefficientsT<dsp::f32>& coefficients,
+             const S::template BlockT<dsp::f32>& block, S::template StateT<dsp::f32>& state, std::span<dsp::f32> io,
+             const Lines& lines) { S::render_block(shared, coefficients, block, state, io, lines); };
+
 /// @brief One stage of a pool's chain.
 /// @details `Shared` is the sound's code-path choices (modes, shapes, the rate, table views), the same for every lane
 /// and compared (`==`) so the pool knows which stages an edit changes; `SettingsT`, when a stage has one, is the
@@ -92,9 +113,10 @@ concept starts_parts =
 /// so a lane moves between banks of any width. A value-initialised lane renders silence stably: that is a parked lane.
 template <class S>
 concept pool_stage = std::equality_comparable<typename S::Shared> && starts_parts<S>
-                     && requires(const S::Shared& shared, const S::template CoefficientsT<dsp::f32>& coefficients,
-                                 const S::template BlockT<dsp::f32>& block, S::template StateT<dsp::f32>& state,
-                                 std::span<dsp::f32> io) { S::render_block(shared, coefficients, block, state, io); }
+                     && (requires(const S::Shared& shared, const S::template CoefficientsT<dsp::f32>& coefficients,
+                                  const S::template BlockT<dsp::f32>& block, S::template StateT<dsp::f32>& state,
+                                  std::span<dsp::f32> io) { S::render_block(shared, coefficients, block, state, io); }
+                         || has_lines<S>)
                      && dsp::detail::declares_fields<typename S::template CoefficientsT<dsp::f32>>
                      && dsp::detail::declares_fields<typename S::template CoefficientsT<dsp::Pack<dsp::f32, 4>>>
                      && dsp::detail::declares_fields<typename S::template BlockT<dsp::f32>>

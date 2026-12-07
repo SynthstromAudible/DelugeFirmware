@@ -165,6 +165,20 @@ public:
 		return k;
 	}();
 
+	/// @brief Whether a stage keeps a line per part (has_lines): the pool then needs set_lines before a part renders.
+	static constexpr bool kHasLines = (has_lines<Stages> || ...);
+	static_assert(
+	    [] {
+		    constexpr std::array<bool, sizeof...(Stages)> kLines{has_lines<Stages>...};
+		    for (std::size_t k = kFusedFrom; k < kLines.size(); ++k) {
+			    if (kLines[k]) {
+				    return false;
+			    }
+		    }
+		    return true;
+	    }(),
+	    "a line stage renders a whole block: it sits before the fused tail");
+
 	/// @brief Where a part's lane is.
 	struct Address {
 		Width width = Width::NONE; ///< NONE while unplaced.
@@ -259,6 +273,9 @@ public:
 	/// @brief The sound's settings: a part takes the settings in effect at the edge that admits it (a note waiting for
 	/// that edge takes these); a held part keeps its own.
 	void set_settings(const Settings& settings) { settings_ = settings; }
+	/// @brief The slots' lines (capacity() regions of lines.stride bytes from lines.base), for a chain with a line
+	/// stage. Set it outside the render; the pool never frees what it points at.
+	void set_lines(Lines lines) { lines_ = lines; }
 	/// @brief A fade's length in samples (the host's block): a fade started from now on falls to 0 over it.
 	void set_fade_samples(dsp::f32 samples) {
 		assert(samples >= 1.f);
@@ -688,6 +705,7 @@ private:
 			}
 			Part& part = parts_[slot];
 			part = waiting_[w];
+			part.on.slot = static_cast<uint32_t>(slot);
 			part.at = {};
 			part.entry = part.on.offset;
 			part.entering = part.entry > 0;
@@ -1219,6 +1237,11 @@ private:
 	/// restart and rise. @return The copy.
 	template <class B>
 	[[gnu::noinline]] B* prepare_old(B& bank, std::size_t n) {
+		// The copy and the bank both render a line stage over its slot's line this block: that is sound only while the
+		// stage carries on (its Shared unchanged), when both step it alike and write the same samples.
+		[&]<std::size_t... I>(std::index_sequence<I...>) {
+			((has_lines<Stages> ? assert(std::get<I>(old_shared_) == std::get<I>(shared_)) : void()), ...);
+		}(std::index_sequence_for<Stages...>{});
 		B* old = copy_to_scratch(bank);
 		const auto samples = static_cast<dsp::f32>(n);
 		for (std::size_t k = 0; k < bank.part.size(); ++k) {
@@ -1484,9 +1507,19 @@ private:
 	[[gnu::always_inline]] void render_bank_into(B& bank, std::size_t n, const Sink& sink, const Shared& shared) {
 		auto io = std::span{bank.buffer.data(), n};
 		[&]<std::size_t... I>(std::index_sequence<I...>) {
-			(Stage<I>::render_block(std::get<I>(shared), std::get<I>(bank.coefficients), std::get<I>(bank.block),
-			                        std::get<I>(bank.state), io),
-			 ...);
+			(
+			    [&] {
+				    if constexpr (has_lines<Stage<I>>) {
+					    assert(lines_.base != nullptr);
+					    Stage<I>::render_block(std::get<I>(shared), std::get<I>(bank.coefficients),
+					                           std::get<I>(bank.block), std::get<I>(bank.state), io, lines_);
+				    }
+				    else {
+					    Stage<I>::render_block(std::get<I>(shared), std::get<I>(bank.coefficients),
+					                           std::get<I>(bank.block), std::get<I>(bank.state), io);
+				    }
+			    }(),
+			    ...);
 		}(std::make_index_sequence<kFusedFrom>{});
 		if constexpr (kFusedFrom < sizeof...(Stages)) {
 			render_tail(bank, n, sink, shared, std::make_index_sequence<sizeof...(Stages) - kFusedFrom>{});
@@ -1572,6 +1605,7 @@ private:
 	bool crossfading_ = false;  ///< A part crosses over this block.
 	bool releases_due_ = false; ///< A part's release_due is set.
 	Settings settings_{};
+	Lines lines_{}; ///< The slots' lines, for a chain with a line stage.
 	/// The controls' scratch for parts' own settings, a lane's each: no copy a block.
 	std::array<PartSettings, 4> bank_settings_{};
 	std::span<Part> parts_;
