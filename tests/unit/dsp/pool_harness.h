@@ -117,6 +117,16 @@ public:
 	}
 	/// A fade as the pool's: a gain ramp falling to 0 over @p samples from sample @p at of the next block.
 	void fade(f32 samples, uint32_t at = 0) { ramp_ = GainRamp::falling(ramp_, samples, at); }
+	/// Whether any stage says the part has finished sounding, as the pool asks.
+	[[nodiscard]] bool finished() const {
+		bool done = false;
+		each([&]<std::size_t I, class S>() {
+			if constexpr (deluge::synth::fp::has_finished<S>) {
+				done = done || S::finished(std::get<I>(state_));
+			}
+		});
+		return done;
+	}
 	/// The gain ramp, as the pool's lane would hold it.
 	[[nodiscard]] const GainRamp& ramp() const { return ramp_; }
 	/// One block of @p length samples (kBlock by default), stage by stage, with @p blocks as the block values, times
