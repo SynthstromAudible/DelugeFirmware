@@ -42,6 +42,7 @@ members = [
     "src/storage/sample/peaks",
     "src/storage/sample/source",
     "src/platform/device",
+    "src/platform/device/build_identity",
     "src/platform/host/link",
     "tests/trees/host/rust",
     "tests/harness/golden_vt_render",

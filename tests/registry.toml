@@ -1663,9 +1663,9 @@ level = "unit"
 runner = "cargo"
 kind = "unit"
 status = "gate"
-gates = "every #[test] in the core libraries: the allocator, the resource manager and the sample crates"
+gates = "every #[test] in the core libraries: the allocator, the resource manager, the sample crates and the build identity"
 areas = ["platform", "storage"]
-run = ["cargo", "nextest", "run", "--profile", "ci", "-p", "deluge_base_alloc", "-p", "deluge_storage_resource", "-p", "deluge_test_rust", "-p", "deluge_storage_sample_source", "-p", "deluge_storage_sample_fill", "-p", "deluge_storage_sample_reader", "-p", "deluge_storage_sample_peaks", "-p", "deluge_storage_stream"]
+run = ["cargo", "nextest", "run", "--profile", "ci", "-p", "deluge_base_alloc", "-p", "deluge_storage_resource", "-p", "deluge_test_rust", "-p", "deluge_storage_sample_source", "-p", "deluge_storage_sample_fill", "-p", "deluge_storage_sample_reader", "-p", "deluge_storage_sample_peaks", "-p", "deluge_storage_stream", "-p", "deluge_platform_build_identity"]
 junit = "${CARGO_TARGET_DIR}/nextest/ci/junit.xml"
 requires = ["cargo", "cargo-nextest"]
 tier = "pr"
@@ -2461,7 +2461,7 @@ template = "unittest"
 path = "scripts/tasks"
 gates = "this registry's loader, selection and probes, the SDRAM packer, four source checkers, Cargo members, crate-header lists, temp-dir removal, coverage-tool seams"
 areas = ["tooling"]
-run = ["python3", "-m", "unittest", "test_harness_registry", "test_test_selection", "test_golden_update", "test_sdram_pack", "test_check_setting_menus", "test_check_layer_rules", "test_check_test_support_names", "test_cargo_workspace", "test_run_scratch", "test_check_abi_surface", "test_stretcher_coverage", "test_placement"]
+run = ["python3", "-m", "unittest", "test_harness_registry", "test_test_selection", "test_golden_update", "test_sdram_pack", "test_check_setting_menus", "test_check_layer_rules", "test_check_test_support_names", "test_cargo_workspace", "test_run_scratch", "test_check_abi_surface", "test_stretcher_coverage", "test_placement", "test_build_identity", "test_release_version_cmake"]
 
 [[harness]]
 name = "render-preset-selftest"
@@ -2751,7 +2751,7 @@ run = ["python3", "-m", "unittest", "discover", "-p", "test_*.py"]
 # change.
 [area.platform]
 paths = ["src/platform/**", "include/libdeluge/**", "src/base/**", "src/deluge/memory/**", "src/deluge/runtime/**", "src/deluge/harness/**",
-         "src/deluge/version/**", "src/deluge/deluge.*", "src/deluge/extern.h", "src/*.h", "src/*.hpp",
+         "src/deluge/deluge.*", "src/deluge/extern.h", "src/*.h", "src/*.hpp",
          "tests/unit/base/**", "tests/unit/harness/**", "tests/component/fuzz/**"]
 # Shared by the golden_vt_render gates: the host app harness, the scenario table and its helpers, the default card.
 # Each gate's own driver, card and check reach only it.

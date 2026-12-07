@@ -60,7 +60,8 @@
 #include "cppspec.hpp"
 #include "support/matchers/value_matchers.h"
 
-#include <version.h> // kFirmwareVersionString -- the real firmware_version CustomItem's own draw
+#include "serialization/display_version.h"
+#include "serialization/release_version.h"
 
 #include <algorithm>
 #include <array>
@@ -94,6 +95,12 @@ using deluge::ui::shell::UiEvent;
 extern uint16_t batteryMV;
 
 namespace {
+
+/// What a host test build's UI shows: the release version, and the fixed identity every host build but the emulator
+/// reports (commit "test", clean).
+const deluge::serialization::DisplayVersion kTestFirmwareVersion =
+    deluge::serialization::display_version(deluge::serialization::kReleaseVersion, deluge::serialization::kPrerelease,
+                                           deluge::serialization::kIsRelease, "test", false);
 
 namespace nodes = deluge::ui::scenes::menu::nodes;
 
@@ -657,7 +664,7 @@ describe menu_scene_info_and_custom("scenes::menu::MenuScene Kind::Custom input,
 		// Legacy: `MenuItem::renderOLED()` (title, then `drawPixelsForOled()`) ->
 		// `firmware::Version::drawPixelsForOled`'s `drawStringCentredShrinkIfNecessary(str, 22, 18, 20)`.
 		rig.reference.draw_screen_title(deluge::l10n::getView(String::STRING_FOR_FIRMWARE_VER_MENU_TITLE));
-		rig.reference.draw_string_centred_shrink_if_necessary(kFirmwareVersionString, 22, 18, 20);
+		rig.reference.draw_string_centred_shrink_if_necessary(std::string{kTestFirmwareVersion.view()}.c_str(), 22, 18, 20);
 		expect(rig.pbm()).to_equal(rig.reference_pbm());
 	});
 

@@ -32,6 +32,7 @@
 #include "block_device.h"
 #include "board.h"
 #include "boot.h"
+#include "build_identity.h"
 #include "card.h"
 #include "channel.h"
 #include "clock.h"

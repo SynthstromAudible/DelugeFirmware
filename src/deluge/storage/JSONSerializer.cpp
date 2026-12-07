@@ -32,13 +32,12 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "serialization/release_version.h"
 #include "serialization/value.h"
 #include "storage/audio/audio_file_manager.h"
 #include "storage/storage_manager.h"
-#include "util/firmware_version.h"
 #include "util/functions.h"
 #include "util/try.h"
-#include "version.h"
 #include <string.h>
 
 /*******************************************************************************

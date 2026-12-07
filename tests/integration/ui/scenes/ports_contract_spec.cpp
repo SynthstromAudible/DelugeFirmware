@@ -53,7 +53,8 @@
 #include "storage/cluster/cluster.h"
 #include "storage/multi_range/multisample_range.h"
 
-#include <version.h>
+#include "serialization/display_version.h"
+#include "serialization/release_version.h"
 
 #include <algorithm>
 #include <array>
@@ -82,6 +83,12 @@ extern uint16_t batteryMV;
 using bind::WaveformAddress;
 
 namespace {
+
+/// What a host test build's UI shows: the release version, and the fixed identity every host build but the emulator
+/// reports (commit "test", clean).
+const deluge::serialization::DisplayVersion kTestFirmwareVersion =
+    deluge::serialization::display_version(deluge::serialization::kReleaseVersion, deluge::serialization::kPrerelease,
+                                           deluge::serialization::kIsRelease, "test", false);
 
 constexpr size_t kClusterSize = 32768;
 constexpr int32_t kNumClusters = 32;
@@ -291,7 +298,7 @@ describe ports_contract_host("the app's ports keep the contract their fakes keep
 			expect(bind::contract::ui_facts_are_stable(*p.ui)).to_be_true();
 			expect(bind::contract::firmware_version_is_a_stable_view(*p.ui)).to_be_true();
 			// The legacy sources themselves; the voltage is set to a value the ADC could report, then put back.
-			expect(std::string{p.ui->firmware_version()}).to_equal(std::string{kFirmwareVersionString});
+			expect(std::string{p.ui->firmware_version()}).to_equal(std::string{kTestFirmwareVersion.view()});
 			const uint16_t saved_mv = batteryMV;
 			batteryMV = 3712;
 			expect(p.ui->battery_millivolts()).to_equal(3712);

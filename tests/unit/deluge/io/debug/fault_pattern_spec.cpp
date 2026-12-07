@@ -1,4 +1,5 @@
 #include "io/debug/fault_pattern.h"
+#include "libdeluge/build_identity.h"
 #include "libdeluge/fault.h"
 
 #include "cppspec.hpp"
@@ -110,7 +111,11 @@ uint32_t address(uint32_t& word) {
 	return static_cast<uint32_t>(reinterpret_cast<uintptr_t>(&word));
 }
 
+/// The identity deluge_build_identity() reports; a spec may set its commit.
+DelugeBuildIdentity identity{"a1b2", false};
+
 void reset() {
+	identity = DelugeBuildIdentity{"a1b2", false};
 	sent.clear();
 	flushes = 0;
 	stack = {};
@@ -120,7 +125,9 @@ void reset() {
 } // namespace
 
 extern "C" {
-char const* kCommitShort = "a1b2";
+const DelugeBuildIdentity* deluge_build_identity(void) noexcept {
+	return &identity;
+}
 
 void deluge_fault_ranges(DelugeFaultRanges* out) noexcept {
 	*out = DelugeFaultRanges{};
@@ -171,6 +178,12 @@ describe fault_pattern("deluge_fault_pattern_draw", $ {
 		expect(pointerAt(pairs, 3).colour).to_equal(std::string{"cyan"});
 		expect(commit(pairs).value).to_equal(uint32_t{0xa1b2});
 		expect(flushes).to_equal(1);
+	});
+
+	it("draws a commit that is not hex, as a build outside a git work tree reports it, as zeros", _{
+		identity.commit = "unknown";
+		deluge_fault_pattern_draw(0x1234, DELUGE_CPU_FAULT_UNDEFINED, 0x2001, 0);
+		expect(commit(columnPairs()).value).to_equal(uint32_t{0x0000});
 	});
 
 	it("draws a data abort's data address in white, after the faulting instruction", _{

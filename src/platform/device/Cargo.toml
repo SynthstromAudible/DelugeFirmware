@@ -26,6 +26,8 @@ path = "src/bin/card-manifest.rs"
 required-features = ["host-runtime"]
 
 [dependencies]
+# deluge_build_identity(): the commit and dirty flag, from git for the device image and `sim`, fixed elsewhere.
+deluge_platform_build_identity = { path = "build_identity" }
 embassy-sync = "0.8.0"
 embassy-futures = "0.1.2"
 log = "0.4"
@@ -177,7 +179,7 @@ host_app = [
 
 ## The emulator (`dbt sim`): the host app runs as the brain of deluge-sdk's desktop simulator, in
 ## one process.
-sim = ["host_app", "dep:deluge-simulator", "deluge-bsp/host-panel"]
+sim = ["host_app", "dep:deluge-simulator", "deluge-bsp/host-panel", "deluge_platform_build_identity/git"]
 
 [build-dependencies]
 # The link of the host-built C++ app, and the link helpers the device link shares.

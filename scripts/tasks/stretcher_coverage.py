@@ -2,9 +2,9 @@
 
 stretcher_coverage.py files
     Prints the repo-relative source files the report covers (SCOPE), one a line.
-stretcher_coverage.py tree-defines | cargo-build
-    Prints, one argument a line, the CMake defines and the cargo command build/host-app and golden_vt_render are built
-    with (scripts/tasks/test_builds.py), so the coverage trees build as the test trees do.
+stretcher_coverage.py cargo-build
+    Prints, one argument a line, the cargo command golden_vt_render is built with (scripts/tasks/test_builds.py), so the
+    coverage trees build as the test trees do.
 stretcher_coverage.py run <golden_vt_render> <out-dir>
     Runs golden-synth (narrowed by the caller's RENDER_PRESET_FILTER, if set) and every render-song gate whose output is
     compared with tests/golden/render/songs.json against the instrumented binary, through the gates' own checks. Each
@@ -343,16 +343,10 @@ def main() -> int:
     if sys.argv[1:] == ["files"]:
         print("\n".join(SCOPE))
         return 0
-    if sys.argv[1:] in (["tree-defines"], ["cargo-build"]):
+    if sys.argv[1:] == ["cargo-build"]:
         import test_builds as tb
 
-        print(
-            "\n".join(
-                tb.TEST_TREE_DEFINES
-                if sys.argv[1] == "tree-defines"
-                else tb.GOLDEN_CARGO_BUILD
-            )
-        )
+        print("\n".join(tb.GOLDEN_CARGO_BUILD))
         return 0
     if len(sys.argv) == 4 and sys.argv[1] == "run":
         return run(Path(sys.argv[2]), Path(sys.argv[3]))

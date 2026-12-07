@@ -28,6 +28,7 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
+import build_identity
 import sdram_pack
 import util
 import zero_sections
@@ -509,7 +510,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         # crates) for the device target too, not only the BSP.
         cargo_args += ["--", "-D", "warnings"]
 
-    env = {**os.environ, **device_cxx_env(root, config)}
+    # The commit and dirty flag, rewritten only when they change, so a build with nothing changed stays fresh.
+    env = {
+        **os.environ,
+        **device_cxx_env(root, config),
+        **build_identity.identity_env(root, root / "build"),
+    }
     result = subprocess.run(cargo_args, cwd=root, env=env, check=False).returncode
     if result != 0 or args.clippy:
         return result

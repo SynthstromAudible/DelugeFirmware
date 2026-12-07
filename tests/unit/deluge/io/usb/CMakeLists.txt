@@ -9,4 +9,6 @@ deluge_specs_driver(io_usb_specs TREES host
     ${_app}
     ${DELUGE_REPO_ROOT}/src
     ${DELUGE_REPO_ROOT}/tests/support/mocks
+  # The release version its headers reach through storage_manager.h (serialization/release_version.h, generated).
+  LIBRARIES deluge_serialization
 )

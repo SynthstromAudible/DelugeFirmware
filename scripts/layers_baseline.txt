@@ -1,7 +1,7 @@
 # Include-layer baseline: file<TAB>rule<TAB>count. A count may only fall.
 src/arp	library-readme	1
 src/base	library-readme	1
-src/deluge	legacy-shrinks	1153
+src/deluge	legacy-shrinks	1152
 src/deluge/io/midi/device_specific/midi_device_lumi_keys.cpp	model-includes-ui	1
 src/deluge/io/midi/device_specific/midi_device_lumi_keys.h	model-includes-ui	1
 src/deluge/io/midi/midi_device_manager.cpp	model-includes-ui	1

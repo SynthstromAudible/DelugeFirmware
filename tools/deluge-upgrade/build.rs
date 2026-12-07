@@ -1,5 +1,5 @@
 //! The version the upgrader stamps its output with is the one the firmware stamps its own saves with:
-//! `c` and the project version of the repository's CMakeLists.txt (src/deluge/version/CMakeLists.txt).
+//! `c` and the project version of the repository's CMakeLists.txt (cmake/release_version.cmake spells it).
 
 fn main() {
     let cmake = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../CMakeLists.txt");

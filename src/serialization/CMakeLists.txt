@@ -2,7 +2,7 @@
 # firmware version a document records.
 # Standard library only (plus base/panic.h); scripts/check_layers.py (its library in scripts/layers.toml) enforces that
 # with no allowlist.
-add_library(deluge_serialization STATIC parse_xml.cpp parse_json.cpp semver.cpp firmware_version.cpp write_json.cpp
+add_library(deluge_serialization STATIC parse_xml.cpp parse_json.cpp semver.cpp firmware_version.cpp display_version.cpp write_json.cpp
             schema/value_writer.cpp schema/value_reader.cpp schema/walk_context.cpp schema/plugin_node.cpp
             schema/traversal.cpp schema/dump.cpp)
 # Parsing and writing documents is load/save work, off the audio path.
@@ -13,3 +13,10 @@ target_include_directories(deluge_serialization PUBLIC ${CMAKE_CURRENT_LIST_DIR}
 target_compile_features(deluge_serialization PUBLIC cxx_std_23)
 include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/library_warnings.cmake)
 deluge_library_warnings(deluge_serialization)
+
+# The release version (serialization/release_version.h), from the enclosing project's version and RELEASE_TYPE, at
+# configure time only (cmake/release_version.cmake).
+include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/release_version.cmake)
+deluge_configure_release_version(${CMAKE_CURRENT_LIST_DIR}/release_version.h.in
+                                 ${CMAKE_CURRENT_BINARY_DIR}/generated/serialization/release_version.h)
+target_include_directories(deluge_serialization PUBLIC ${CMAKE_CURRENT_BINARY_DIR}/generated)
