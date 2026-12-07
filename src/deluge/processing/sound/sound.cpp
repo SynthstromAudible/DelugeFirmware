@@ -335,6 +335,7 @@ void Sound::setupDefaultExpressionPatching(ParamManager* paramManager) {
 	PatchCableSet* patchCableSet = paramManager->getPatchCableSet();
 	for (auto [source, p, userAmount] : defaultExpressionCables(synthMode)) {
 		if (patchCableSet->numPatchCables >= kMaxNumPatchCables) {
+			display->displayError(Error::TOO_MANY_PATCH_CABLES);
 			return;
 		}
 		patchCableSet->patchCables[patchCableSet->numPatchCables++].setup(
@@ -2650,6 +2651,7 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 		q31_t hpfFreq = getSmoothedPatchedParamValue(params::LOCAL_HPF_FREQ, *paramManager);
 		bool doLPF = thisHasFilters
 		             && (lpfMode == FilterMode::TRANSISTOR_24DB_DRIVE
+		                 || lpfMode == FilterMode::LPG // the voice's VCA, and its cell is lit by the envelope
 		                 || paramManager->getPatchCableSet()->doesParamHaveSomethingPatchedToIt(params::LOCAL_LPF_FREQ)
 		                 || (lpfFreq < 0x7FFFFFD2) || (lpfMorph > std::numeric_limits<q31_t>::min()));
 		bool doHPF =
@@ -3180,6 +3182,22 @@ void Sound::applyTemplate(deluge::SoundTemplate soundTemplate, ModelStackWithThr
 	using deluge::modulation::EnvelopeFollow;
 	using deluge::modulation::EnvelopeMode;
 
+	// Each cable a template adds where the sound lacks it needs a free slot. Checked before changing anything, so the
+	// template applies whole or not at all. The DX7 and sample templates delete the sound's cables first.
+	if (soundTemplate == SoundTemplate::ADSR || soundTemplate == SoundTemplate::DRUM) {
+		PatchCableSet* cables = modelStack->paramManager->getPatchCableSet();
+		int32_t missing = 0;
+		for (auto [source, p, userAmount] : defaultExpressionCables(synthMode)) {
+			ParamDescriptor destination;
+			destination.setToHaveParamOnly(p);
+			missing += static_cast<int32_t>(cables->getPatchCableIndex(source, destination) == 255);
+		}
+		if (cables->numPatchCables + missing > kMaxNumPatchCables) {
+			display->displayError(Error::TOO_MANY_PATCH_CABLES);
+			return;
+		}
+	}
+
 	// Changing modes, oscillators and cables under sounding notes isn't worth the edge cases - Synth Mode does the same
 	killAllVoices();
 
@@ -3398,13 +3416,15 @@ void Sound::setSynthMode(SynthMode value, Song* song) {
 			hpfMode = FilterMode::OFF;
 			break;
 		case SynthMode::VIRTUAL_ANALOG:
-			// saw oscillators, each FM'd by its warper at ratio 1.00, through SVF band filters
+			// saw oscillators, each FM'd by its warper at ratio 1.00, through a lowpass gate: a complex oscillator's
+			// classic partner. The HPF slot stays an SVF band, which costs nothing until its knob comes up from the
+			// bottom (Sound::render skips it there)
 			for (Source& source : sources) {
 				source.setOscType(OscType::SAW);
 			}
 			analogWarpTypes.fill(AnalogWarpType::FM);
 			analogWarpRatios.fill(100); // 1.00
-			lpfMode = FilterMode::SVF_BAND;
+			lpfMode = FilterMode::LPG;
 			hpfMode = FilterMode::SVF_BAND;
 			break;
 		case SynthMode::SUBTRACTIVE:

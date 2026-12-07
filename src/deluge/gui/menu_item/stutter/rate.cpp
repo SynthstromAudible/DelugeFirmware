@@ -17,6 +17,7 @@
 #include "rate.h"
 #include "deluge.h"
 #include "gui/ui/sound_editor.h"
+#include "gui/ui/ui.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
 #include "model/song/song.h"
@@ -27,7 +28,7 @@ std::vector<const char*> Rate::optionLabels{"4ths", "8ths", "16ths", "32nds", "6
 std::vector<int32_t> Rate::optionValues{0, 12, 25, 37, 50};
 
 void Rate::selectEncoderAction(int32_t offset) {
-	if (!isStutterQuantized()) {
+	if (!usesQuantizedDivisions()) {
 		return UnpatchedParam::selectEncoderAction(offset);
 	}
 
@@ -42,7 +43,7 @@ void Rate::selectEncoderAction(int32_t offset) {
 
 // For 7SEG display
 void Rate::drawValue() {
-	if (!isStutterQuantized()) {
+	if (!usesQuantizedDivisions()) {
 		return UnpatchedParam::drawValue();
 	}
 
@@ -51,8 +52,8 @@ void Rate::drawValue() {
 }
 
 void Rate::drawPixelsForOled() {
-	if (!isStutterQuantized()) {
-		return UnpatchedParam::drawValue();
+	if (!usesQuantizedDivisions()) {
+		return UnpatchedParam::drawPixelsForOled();
 	}
 
 	const char* label = getQuantizedOptionLabel();
@@ -61,7 +62,7 @@ void Rate::drawPixelsForOled() {
 }
 
 void Rate::renderInHorizontalMenu(const SlotPosition& slot) {
-	if (!isStutterQuantized()) {
+	if (!usesQuantizedDivisions()) {
 		return UnpatchedParam::renderInHorizontalMenu(slot);
 	}
 
@@ -71,13 +72,17 @@ void Rate::renderInHorizontalMenu(const SlotPosition& slot) {
 }
 
 void Rate::getNotificationValue(StringBuf& valueBuf) {
-	if (!isStutterQuantized()) {
+	if (!usesQuantizedDivisions()) {
 		return valueBuf.appendInt(getValue());
 	}
 	valueBuf.append(getQuantizedOptionLabel());
 }
 
-bool Rate::isStutterQuantized() {
+bool Rate::usesQuantizedDivisions() {
+	// Once stutter starts, the rate is a continuous adjustment relative to the latched division.
+	if (isUIModeActive(UI_MODE_STUTTERING)) {
+		return false;
+	}
 	if (soundEditor.currentModControllable->stutterConfig.useSongStutter) {
 		return currentSong->globalEffectable.stutterConfig.quantized;
 	}

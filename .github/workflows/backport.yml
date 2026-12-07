@@ -1,43 +1,104 @@
 name: Backport
 
-# Fixes land on main first. Labelling a PR `backport: release/X.Y` (before or
-# after it merges) opens a cherry-pick PR against that release branch.
+# Fixes land on main first. A merged PR labelled `backport: release/X.Y` gets a
+# cherry-pick PR against that release branch. A PR that closes an issue labelled
+# `affects: release/X.Y` gets that label automatically when it merges.
+#
+# This deliberately avoids pull_request_target: nothing a PR author does can start a job
+# here. The write-token jobs only run for pushes to main (a maintainer merged), on a
+# schedule, or by hand, and they only ever check out main.
+#
+# - push: backports the PRs that were just merged.
+# - schedule: sweeps recently merged PRs and backports any that were missed (failed run,
+#   label added after merging). Skips PRs labelled `backport: conflict`.
+# - workflow_dispatch: backports one PR now, e.g. right after labelling it, or to retry.
 
 on:
-  pull_request_target:
+  push:
     branches: [main]
-    types: [closed, labeled]
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: "Number of the merged PR to backport (must already have its backport: label)"
+        required: true
+  pull_request:
+    paths:
+      - .github/labels.yml
+      - .github/scripts/backport_plan.py
+      - .github/scripts/test_backport_plan.py
+      - .github/workflows/backport.yml
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 jobs:
-  backport:
-    name: Backport to release branch
-    # Only merged PRs; for `labeled`, only backport labels.
-    if: >-
-      github.event.pull_request.merged == true &&
-      (github.event.action == 'closed' ||
-       startsWith(github.event.label.name, 'backport: release/'))
+  test:
+    name: Test backport planning
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      # The action cherry-picks in this working tree. pull_request_target checks out
-      # the base branch, so no PR code runs here; the action fetches the PR commits itself.
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install pyyaml
+      - run: python .github/scripts/test_backport_plan.py
+
+  plan:
+    name: Find PRs to backport
+    # Forks have no release branches to backport to.
+    if: github.event_name != 'pull_request' && github.repository == 'SynthstromAudible/DelugeFirmware'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    outputs:
+      prs: ${{ steps.plan.outputs.prs }}
+    steps:
       - uses: actions/checkout@v7
         with:
+          ref: main
+          persist-credentials: false
+      - id: plan
+        run: python3 .github/scripts/backport_plan.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ inputs.pr }}
+
+  backport:
+    name: "Backport #${{ matrix.pr.number }}"
+    needs: plan
+    if: needs.plan.outputs.prs != '' && needs.plan.outputs.prs != '[]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    strategy:
+      fail-fast: false
+      matrix:
+        pr: ${{ fromJSON(needs.plan.outputs.prs) }}
+    steps:
+      # The action cherry-picks in this working tree; it fetches the PR commits itself.
+      - uses: actions/checkout@v7
+        with:
+          ref: main
           fetch-depth: 0
       - uses: korthout/backport-action@v5
         id: backport
         with:
+          source_pr_number: ${{ matrix.pr.number }}
           # `backport: release/1.3` -> target branch `release/1.3`
           label_pattern: '^backport: (release/\d+\.\d+)$'
+          # Keep in sync with BRANCH in .github/scripts/backport_plan.py.
           branch_name: backport-${pull_number}-to-${target_branch}
           pull_title: '[${target_branch}] ${pull_title}'
           pull_description: |
             Backport of #${pull_number} to `${target_branch}`.
 
-            Cherry-picked from ${{ github.event.pull_request.merge_commit_sha }}.
+            Cherry-picked from ${{ matrix.pr.merge_sha }}.
             Hardware-test before merging if the original touched the audio path or
             song-file loading.
           add_labels: 'backport: pr'
@@ -56,9 +117,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           CREATED: ${{ steps.backport.outputs.created_pull_numbers }}
-          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          PR_TITLE: ${{ github.event.pull_request.title }}
+          MERGE_SHA: ${{ matrix.pr.merge_sha }}
+          PR_NUMBER: ${{ matrix.pr.number }}
+          PR_TITLE: ${{ matrix.pr.title }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -86,11 +147,13 @@ jobs:
               fi
             fi
           done
+      # The scheduled sweep skips PRs with this label, so a failing backport is not
+      # retried every night; fix it by hand or re-run with workflow_dispatch.
       - name: Flag failed backports
         if: failure()
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_NUMBER: ${{ matrix.pr.number }}
         run: |
           gh pr edit "$PR_NUMBER" \
             --repo "$GITHUB_REPOSITORY" --add-label "backport: conflict"

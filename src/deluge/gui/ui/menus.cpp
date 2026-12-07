@@ -67,6 +67,7 @@
 #include "gui/menu_item/dx/engine_select.h"
 #include "gui/menu_item/dx/global_params.h"
 #include "gui/menu_item/edit_name.h"
+#include "gui/menu_item/encoder_multiplier.h"
 #include "gui/menu_item/envelope/envelope_menu.h"
 #include "gui/menu_item/envelope/segment.h"
 #include "gui/menu_item/envelope/settings.h"
@@ -111,6 +112,7 @@
 #include "gui/menu_item/midi/follow/follow_feedback_automation.h"
 #include "gui/menu_item/midi/follow/follow_feedback_channel_type.h"
 #include "gui/menu_item/midi/follow/follow_kit_root_note.h"
+#include "gui/menu_item/midi/learn_list.h"
 #include "gui/menu_item/midi/mpe_to_mono.h"
 #include "gui/menu_item/midi/pgm.h"
 #include "gui/menu_item/midi/program.h"
@@ -969,6 +971,13 @@ gate::Selection gateSelectionMenu{STRING_FOR_GATE, STRING_FOR_GATE_OUTPUTS};
 
 swing::Interval swingIntervalMenu{STRING_FOR_SWING_INTERVAL};
 
+EncoderMultiplier gold_multiplier_menu{STRING_FOR_GOLD_MULTIPLIER, FlashStorage::gold_encoder_multiplier,
+                                       FlashStorage::kMaxGoldEncoderMultiplier};
+EncoderMultiplier black_multiplier_menu{STRING_FOR_BLACK_MULTIPLIER, FlashStorage::black_encoder_multiplier,
+                                        FlashStorage::kMaxBlackEncoderMultiplier};
+Submenu acceleration_submenu{STRING_FOR_ACCELERATION, {&gold_multiplier_menu, &black_multiplier_menu}};
+Submenu encoders_submenu{STRING_FOR_ENCODERS, {&acceleration_submenu}};
+
 // Pads menu
 shortcuts::Version shortcutsVersionMenu{STRING_FOR_SHORTCUTS_VERSION, STRING_FOR_SHORTCUTS_VER_MENU_TITLE};
 menu_item::keyboard::Layout keyboardLayoutMenu{STRING_FOR_KEYBOARD_FOR_TEXT, STRING_FOR_KEY_LAYOUT};
@@ -1162,13 +1171,15 @@ ToggleBool midiSelectKitRowMenu{STRING_FOR_SELECT_KIT_ROW, STRING_FOR_SELECT_KIT
 
 // MIDI transpose menu
 
-midi::Transpose midiTransposeMenu{STRING_FOR_TRANSPOSE};
+midi::TransposeChannel midi_transpose_channel_menu{STRING_FOR_CHANNEL, STRING_FOR_CHANNEL};
+midi::Transpose midi_transpose_mode_menu{STRING_FOR_MODE};
 
 Submenu midiTransposeSubmenu{
     STRING_FOR_TRANSPOSE,
     STRING_FOR_TRANSPOSE,
     {
-        &midiTransposeMenu,
+        &midi_transpose_channel_menu,
+        &midi_transpose_mode_menu,
     },
 };
 
@@ -1182,16 +1193,14 @@ midi::Command redoMidiCommand{STRING_FOR_REDO, GlobalMIDICommand::REDO};
 midi::Command loopMidiCommand{STRING_FOR_LOOP, GlobalMIDICommand::LOOP};
 midi::Command loopContinuousLayeringMidiCommand{STRING_FOR_LAYERING_LOOP, GlobalMIDICommand::LOOP_CONTINUOUS_LAYERING};
 midi::Command fillMidiCommand{STRING_FOR_FILL, GlobalMIDICommand::FILL};
-midi::Command transposeMidiCommand{STRING_FOR_TRANSPOSE, GlobalMIDICommand::TRANSPOSE};
 midi::Command nextSongMidiCommand{STRING_FOR_SONG_LOAD_NEXT, GlobalMIDICommand::NEXT_SONG};
 midi::Command shiftMidiCommand{STRING_FOR_SHIFT, GlobalMIDICommand::SHIFT};
 
 Submenu midiCommandsMenu{
     STRING_FOR_COMMANDS,
-    STRING_FOR_MIDI_COMMANDS,
     {&playMidiCommand, &playbackRestartMidiCommand, &recordMidiCommand, &tapMidiCommand, &undoMidiCommand,
-     &redoMidiCommand, &loopMidiCommand, &loopContinuousLayeringMidiCommand, &fillMidiCommand, &transposeMidiCommand,
-     &nextSongMidiCommand, &shiftMidiCommand},
+     &redoMidiCommand, &loopMidiCommand, &loopContinuousLayeringMidiCommand, &fillMidiCommand, &nextSongMidiCommand,
+     &shiftMidiCommand},
 };
 
 // MIDI device submenu - for after we've selected which device we want it for
@@ -1237,16 +1246,17 @@ Submenu midiClockMenu{
         &tempoMagnitudeMatchingMenu,
     },
 };
+midi::LearnList midi_mapping_details;
+midi::LearnList midi_mappings{&midi_mapping_details};
+midi::LearnMenu midi_learn_settings_menu{midi_mappings, midiFollowSubmenu, midiCommandsMenu, midiTransposeSubmenu};
 Submenu midiMenu{
     STRING_FOR_MIDI,
     {
         &midiClockMenu,
-        &midiFollowSubmenu,
+        &midi_learn_settings_menu,
         &midiSelectKitRowMenu,
         &midiThruMenu,
-        &midiTransposeMenu,
         &midiTakeoverMenu,
-        &midiCommandsMenu,
         &midiInputDifferentiationMenu,
         &midi::devicesMenu,
     },
@@ -1916,6 +1926,7 @@ Submenu settingsRootMenu{
         &midiMenu,
         &usbAudioMenu,
         &defaultsSubmenu,
+        &encoders_submenu,
         &padsSubmenu,
         &sampleBrowserPreviewModeMenu,
         &flashStatusMenu,

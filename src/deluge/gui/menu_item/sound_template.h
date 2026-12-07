@@ -22,6 +22,7 @@
 #include "gui/menu_item/submenu.h"
 #include "gui/ui/sound_editor.h"
 #include "gui/views/view.h"
+#include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
@@ -104,8 +105,11 @@ private:
 	static void apply(SoundTemplate chosen) {
 		if (currentUIMode == UI_MODE_HOLDING_AFFECT_ENTIRE_IN_SOUND_EDITOR && soundEditor.editingKitRow()) {
 			Kit* kit = getCurrentKit();
+			InstrumentClip* clip = getCurrentInstrumentClip();
 			for (Drum* thisDrum = kit->firstDrum; thisDrum != nullptr; thisDrum = thisDrum->next) {
-				if (thisDrum->type == DrumType::SOUND) {
+				// A kit shared by several clips can have drums with rows only in others, whose parameters this clip
+				// doesn't have.
+				if (thisDrum->type == DrumType::SOUND && clip->getNoteRowForDrum(thisDrum) != nullptr) {
 					auto* soundDrum = static_cast<SoundDrum*>(thisDrum);
 					char modelStackMemory[MODEL_STACK_MAX_SIZE];
 					soundDrum->applyTemplate(chosen, getModelStackFromSoundDrum(modelStackMemory, soundDrum));

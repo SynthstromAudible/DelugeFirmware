@@ -19,9 +19,8 @@ import Figure from "../../../../components/guidebook/Figure.astro"
 import fig_fig_9_4_1 from "../../../../assets/guidebook/figs/09-kits__04-kit-presets-samples--1.svg?raw"
 import fig_fig_9_4_2 from "../../../../assets/guidebook/figs/09-kits__04-kit-presets-samples--2.svg?raw"
 
-import { Steps } from "@astrojs/starlight/components"
+import { Badge, Steps } from "@astrojs/starlight/components"
 import StepFocus from "../../../../components/guidebook/StepFocus.astro"
-import VersionNote from "../../../../components/guidebook/VersionNote.astro"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
@@ -59,31 +58,37 @@ The pad shortcut for the file browser :key[Shift + Browse Pad] can also be used 
 
 ## Drum randomizer - adding random samples to a kit
 
+The drum randomizer swaps a row's sample for a random one from the same folder as its current sample, which is a
+quick way to audition variations of a kit.
+
 <Steps>
 
 1. Press :key[Clip] to select clip view. Clip button illuminates blue.
 2. Ensure a kit is loaded and :key[Kit] selected.
-3. Press [AUDITION] + [RANDOM], where the AUDITION is a pad representing the kit sound to randomize and Random is the designated grid pad button. Multiple rows can be selected together to randomise several kit sounds at the same time.
-4. A random sample will be loaded into the selected drum kit row. The sample will be chosen from the current folder i.e. same folder as the existing sample.
-5. This feature is limited to 25 files and can be turned off in the Settings &gt; Community Features to help manage performance. +
+3. Hold :key[Load] and press the RANDOM :key[Pad]. A random sample from the same folder as the existing sample is
+   loaded into the selected row.
+4. To randomize several rows at once, hold their :key[Audition Pad]s as well: :key[Load + Audition Pad + Pad]
+   (RANDOM).
+5. To randomize every active row (rows that are not muted and have notes), hold :key[Load + AffectEntire] and press
+   the RANDOM :key[Pad].
 
 </Steps>
 
 <Figure id="fig-9.4-2" src={fig_fig_9_4_2} alt={"Diagram: +"} page={124} />
 
-{/* TODO(kate): community_features: 4.6.2; CHANGELOG.mdx: L837, L838, L840 */}
+<span id="drum-randomizer-without-a-limit"></span>
 
-<VersionNote version="C1.1" label="Drum randomizer without a limit">
-  See [Drum Randomizer / Load Random
-  Samples](/features/community_features#462---drum-randomizer--load-random-samples).
-</VersionNote>
+The randomizer only changes sample rows: synth, MIDI and gate rows, and rows without a sample, are left alone. The
+row is renamed after its new sample and its sound settings are kept. <Badge text="C1.1" variant="tip" /> There is no
+limit on the number of files in the folder. The randomizer is on by
+default and can be turned off in `SETTINGS > COMMUNITY FEATURES > DRUM RANDOMIZER`.
 
-{/* TODO(kate): community_features: 4.6.2; CHANGELOG.mdx: L313 */}
+<span id="new-drum-randomizer-shortcuts"></span>
 
-<VersionNote version="C1.3" label="New drum randomizer shortcuts">
-  See [Drum Randomizer / Load Random
-  Samples](/features/community_features#462---drum-randomizer--load-random-samples).
-</VersionNote>
+<Badge text="C1.3" variant="tip" /> All the randomizer shortcuts start by
+holding :key[Load]. See [Drum Randomizer / Load Random
+Samples](/features/community_features#462---drum-randomizer--load-random-samples)
+for the details.
 
 ## Adding a synth-based preset to a kit row
 

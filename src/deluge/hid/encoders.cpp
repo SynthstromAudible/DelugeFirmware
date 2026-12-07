@@ -18,6 +18,7 @@
 #include "hid/encoders.h"
 #include "OSLikeStuff/timers_interrupts/timers_interrupts.h"
 #include "hid/encoder_quadrature.h"
+#include "storage/flash_storage.h"
 #include <algorithm>
 
 extern "C" {
@@ -29,8 +30,9 @@ namespace deluge::hid::encoders {
 
 TaskID EncoderTaskID = -1;
 
-double ContinuousEncoder::calcNextKnobSpeed(int8_t offset) {
-	return acceleration_.advance(offset, getSystemTime(), kGoldEncoderAcceleration);
+int32_t ContinuousEncoder::scaledOffset(int8_t offset) {
+	return acceleration_.scaledOffset(offset, getSystemTime(), kGoldEncoderAcceleration,
+	                                  FlashStorage::gold_encoder_multiplier);
 }
 
 // ── Named encoder globals ──────────────────────────────────────────────────

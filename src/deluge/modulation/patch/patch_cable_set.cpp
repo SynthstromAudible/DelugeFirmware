@@ -18,6 +18,7 @@
 #include "modulation/patch/patch_cable_set.h"
 #include "definitions_cxx.hpp"
 #include "gui/views/view.h"
+#include "hid/display/display.h"
 #include "io/midi/midi_device.h"
 #include "memory/general_memory_allocator.h"
 #include "model/action/action_logger.h"
@@ -814,6 +815,7 @@ done:
 
 void PatchCableSet::readPatchCablesFromFile(Deserializer& reader, int32_t readAutomationUpToPos) {
 	numPatchCables = 0;
+	bool skippedCables = false;
 
 	// These are for loading in old-format presets, back when only one "range adjustable cable" was allowed.
 	PatchSource rangeAdjustableCableS = PatchSource::NOT_AVAILABLE;
@@ -821,11 +823,11 @@ void PatchCableSet::readPatchCablesFromFile(Deserializer& reader, int32_t readAu
 
 	char const* tagName;
 	reader.match('[');
-	while (reader.match('{') && *(tagName = reader.readNextTagOrAttributeName())
-	       && numPatchCables < kMaxNumPatchCables) { // box and name.
+	while (reader.match('{') && *(tagName = reader.readNextTagOrAttributeName())) { // box and name.
 		if (!strcmp(tagName, "patchCable")) {
 			reader.match('{'); // inner object value.
 			int32_t numCablesAtStartOfThing = numPatchCables;
+			bool skippedDepthCable = false;
 
 			PatchSource source = PatchSource::NONE;
 			ParamDescriptor destinationParamDescriptor;
@@ -855,8 +857,7 @@ void PatchCableSet::readPatchCablesFromFile(Deserializer& reader, int32_t readAu
 				}
 				else if (!strcmp(tagName, "depthControlledBy")) {
 					reader.match('[');
-					while (reader.match('{') && *(tagName = reader.readNextTagOrAttributeName())
-					       && numPatchCables < kMaxNumPatchCables - 1) {
+					while (reader.match('{') && *(tagName = reader.readNextTagOrAttributeName())) {
 						if (!strcmp(tagName, "patchCable")) {
 							reader.match('{');
 							PatchSource rangeSource = PatchSource::NONE;
@@ -882,6 +883,12 @@ void PatchCableSet::readPatchCablesFromFile(Deserializer& reader, int32_t readAu
 									if (patchCables[c].from == rangeSource) {
 										goto doneWithThisRangeCable;
 									}
+								}
+
+								// Reserve a slot for the cable whose depth this one controls.
+								if (numPatchCables >= kMaxNumPatchCables - 1) {
+									skippedDepthCable = true;
+									goto doneWithThisRangeCable;
 								}
 
 								// And write this range-adjusting cable's details
@@ -919,6 +926,12 @@ doneWithThisRangeCable:
 						goto abandonThisCable;
 					}
 				}
+
+				if (numPatchCables >= kMaxNumPatchCables) {
+					skippedCables = true;
+					goto abandonThisCable;
+				}
+				skippedCables |= skippedDepthCable;
 
 				if (rangeAdjustable) {
 					rangeAdjustableCableS = source;
@@ -961,6 +974,10 @@ abandonThisCable:
 				                                                                  rangeAdjustableCableS);
 			}
 		}
+	}
+
+	if (skippedCables) {
+		display->displayError(Error::TOO_MANY_PATCH_CABLES);
 	}
 }
 

@@ -1,5 +1,6 @@
 ---
 title: "21.2 Community Features Menu"
+description: "The Community Features menu turns individual community firmware features and behaviours on and off."
 sidebar:
   order: 1
 guidebook:
@@ -13,18 +14,57 @@ guidebook:
 ---
 
 import StepFocus from "../../../../components/guidebook/StepFocus.astro"
-import { Badge } from "@astrojs/starlight/components"
-import Unwritten from "../../../../components/guidebook/Unwritten.astro"
+import { Badge, Steps } from "@astrojs/starlight/components"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
+Some community firmware features change how familiar buttons behave, or aren't to everyone's taste. `SETTINGS > COMMUNITY FEATURES` (`FEAT` on 7SEG) lets you turn each of them on or off, so you can keep the Deluge working the way you're used to. The rest of the `SETTINGS` menu is described in [21.1 System Settings](/guidebook/21-settings-and-system/01-system-settings).
+
 <StepFocus />
 
-<Badge text="C1.3" variant="tip" />
+## Changing a community feature setting
 
-{/* TODO(kate): community_features: 5; CHANGELOG.mdx: L41, L141, L178, L219 */}
+<Steps>
 
-<Unwritten>
-  See [Community Features Menu (aka Runtime
-  Settings)](/features/community_features#5-community-features-menu-aka-runtime-settings).
-</Unwritten>
+1. Press :key[Shift + Select] to open the settings menu.
+2. :key[Turn Select] to `COMMUNITY FEATURES` and press :key[Select].
+3. :key[Turn Select] to the feature. For an on/off feature, press :key[Select] to switch it; on OLED the checkbox shows whether it's on, and on 7SEG a dot after the name does. For a feature with more choices, press :key[Select], :key[Turn Select] to the option and press :key[Select] again.
+4. Press :key[Back] to go back. The settings are saved when you leave the settings menu.
+
+</Steps>
+
+The settings are saved in `SETTINGS/CommunityFeatures.XML` on the SD card, so they stay with the card. `SETTINGS > ACTIONS > RESET SETTINGS > RESET COMMUNITY FEATURES` puts them all back to their defaults (see [Reset-settings workflow](/guidebook/21-settings-and-system/01-system-settings#reset-settings-workflow)).
+
+## The settings <Badge text="C1.3" variant="tip" />
+
+The settings are listed in menu order, with their OLED and 7SEG names and their defaults.
+
+| OLED name                               | 7SEG | Default      | What it does                                                                                                                                                                                                                                                                                                                                |
+| --------------------------------------- | ---- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DRUM RANDOMIZER`                       | DRUM | On           | Enables the [drum randomizer](/guidebook/09-kits/04-kit-presets-samples#drum-randomizer---adding-random-samples-to-a-kit) shortcut in kits (:key[Load] + the random pad).                                                                                                                                                                   |
+| `FINE TEMPO KNOB`                       | TEMP | On           | When on, turning :key[Tempo] changes the tempo by 1 BPM and pressing and turning it makes larger steps. Off swaps the two. See [Manually setting the tempo](/guidebook/04-sequencing/03-tempo-swing#manually-setting-the-tempo).                                                                                                            |
+| `QUANTIZE`                              | QUAN | On           | Enables the [quantize and humanize](/guidebook/04-sequencing/05-note-characteristics#quantizing--humanizing-instrument-clip-rows) shortcut, :key[Audition Pad] + :key[Tempo].                                                                                                                                                               |
+| `CATCH NOTES`                           | CATC | On           | When you launch a clip part way through, the Deluge plays notes that would already be sounding, late, so they aren't lost. Turn it off for cleaner switching between clips. See [Catch notes](/guidebook/12-session-view/05-launching#catch-notes).                                                                                         |
+| `DELETE UNUSED KIT ROWS`                | UNUS | On           | Enables :key[Kit + Shift + Save], which deletes every kit row that has no notes. See [Deleting kit rows in the sequencer](/guidebook/09-kits/02-kit-basics#deleting-kit-rows-in-the-sequencer).                                                                                                                                             |
+| `ALTERNATIVE GOLDEN KNOB DELAY PARAMS`  | DELA | Off          | Makes the gold knob clicks for delay change its sync type and rate instead of ping-pong and analog. See [Alternative gold knob delay parameters](/guidebook/11-effects/06-delay#alternative-gold-knob-delay-parameters).                                                                                                                    |
+| `ALLOW INSECURE DEVELOP SYSEX MESSAGES` | SYSX | Off          | For firmware developers: allows test firmware to be loaded over USB, and shows the key the loading tool needs. Leave it off otherwise. See [SysEx](/guidebook/18-midi/15-sysex-lumi#sysex).                                                                                                                                                 |
+| `SYNC SCALING ACTION`                   | SCAL | Sync Scaling | `FILL MODE` (`FILL`) makes :key[SyncScaling] a fill button; sync scaling moves to :key[Shift + SyncScaling]. See [Configuring the manual fill option](/guidebook/04-sequencing/07-note-creativity-probability-iteration-dependance#configuring-the-manual-fill-option).                                                                     |
+| `HIGHLIGHT INCOMING NOTES`              | HIGH | On           | Keyboard views light the pads for incoming MIDI notes, with brightness showing velocity. See [Highlighting incoming notes](/guidebook/05-keyboard-views/01-keyboard-view-chords#highlighting-incoming-notes).                                                                                                                               |
+| `DISPLAY NORNS LAYOUT`                  | NORN | Off          | Adds a keyboard layout that works as a grid for monome norns (with the midigrid mod): notes on channel 16 light pads white, with velocity as brightness.                                                                                                                                                                                    |
+| `STICKY SHIFT`                          | STSH | Off          | A quick tap on :key[Shift] locks shift on until the next tap. Turning it on also turns on `LIGHT SHIFT`. See [Shift button](/guidebook/02-basics/02-general-operating-controls#shift-button).                                                                                                                                               |
+| `LIGHT SHIFT`                           | LGSH | Off          | The :key[Shift] LED lights while shift is active.                                                                                                                                                                                                                                                                                           |
+| `DX7 ENGINE`                            | DX7  | Off          | DX7 is always available as an oscillator type; this turns on its shortcuts: :key[StutterCustom1 + Synth] for a new DX7 synth, the grid pads as parameter shortcuts in the DX7 editor, and the DX7 column in the keyboard sidebar. See [DX7 engine](/guidebook/07-synthesizers/08-dx7-synth#dx7-engine).                                     |
+| `EMULATED DISPLAY`                      | EMUL | OLED or 7SEG | `TOGGLE` lets :key[Shift + LearnInput + AffectEntire] switch between the OLED and 7SEG displays at any time. The third choice starts the Deluge with the other display. The default is the display your Deluge has. See [7SEG emulation](/guidebook/21-settings-and-system/06-oled-display#7seg-emulation).                                 |
+| `KB VIEW SIDEBAR MENU EXIT`             | EXIT | Off          | In keyboard view, pressing the top left sidebar pad while in the `SETTINGS` or `SOUND` menu leaves the menu straight away. See [Sidebar controls](/guidebook/05-keyboard-views/01-keyboard-view-chords#sidebar-controls).                                                                                                                   |
+| `LAUNCH EVENT PLAYHEAD`                 | PLAY | On           | In grid view and performance view, shows a playhead during the last bar before a clip or section launch. See [Launch playhead and bars remaining](/guidebook/12-session-view/05-launching#launch-playhead-and-bars-remaining).                                                                                                              |
+| `CHORD KEYBOARDS`                       | CHRD | Off          | Adds the chord keyboard and chord library layouts to keyboard view. See [Chord keyboard and chord library](/guidebook/05-keyboard-views/01-keyboard-view-chords#chord-keyboard-and-chord-library).                                                                                                                                          |
+| `ALTERNATIVE PLAYBACK START BEHAVIOUR`  | STAR | Off          | Swaps :key[Play] and :key[Horizontal + Play] when starting playback, so :key[Play] starts from where you are. See [Playback Start (Restart) Behaviour](/features/playback_start_restart_behaviour).                                                                                                                                         |
+| `GRID VIEW LOOP LAYER PADS`             | LOOP | Off          | Lights two sidebar pads in grid view for the `LOOP` and `LAYERING LOOP` commands. See [Grid loop pads](/guidebook/17-looping/03-basic-looping#grid-loop-pads).                                                                                                                                                                              |
+| `ALTERNATIVE TAP TEMPO BEHAVIOUR`       | TAPT | Off          | Tap tempo needs four presses of :key[TapTempo] before it changes the tempo, so a stray press doesn't. See [Setting the tempo using tap tempo](/guidebook/04-sequencing/03-tempo-swing#setting-the-tempo-using-tap-tempo).                                                                                                                   |
+| `HORIZONTAL MENUS`                      | none | On           | OLED only: shows several related settings side by side. See [Horizontal menus](/guidebook/02-basics/04-menus#horizontal-menus).                                                                                                                                                                                                             |
+| `ROUNDED CORNERS`                       | none | On           | OLED only: draws rounded corners on menus and pop-ups. See [Rounded corners](/guidebook/21-settings-and-system/06-oled-display#rounded-corners).                                                                                                                                                                                            |
+| `TRIM FROM START OF AUDIO CLIPS`        | TRIM | On           | Lets you trim an audio clip from its start without reversing it. See [Trimming from the start](/guidebook/16-audio/09-quick-editing-audio-in-clip-view#trimming-from-the-start).                                                                                                                                                            |
+| `SHOW BATTERY LEVEL`                    | BATT | On           | Shows `BATTERY LEVEL` in the `SETTINGS` menu. See [21.1 System Settings](/guidebook/21-settings-and-system/01-system-settings#battery-display).                                                                                                                                                                                             |
+| `SHORTCUT OVERLAY`                      | OVER | Menu only    | Colours the shortcut pads while you hold :key[Shift]: `OFF`, `ON - MENU ONLY` (`MENU`) in the sound editor, or `ON - MENU + CLIP` (`FULL`) in clip view as well. See [Sound editor: editing parameters using shortcuts](/guidebook/07-synthesizers/05-sound-editor-synthesizer-parameters#sound-editor-editing-parameters-using-shortcuts). |
+
+`HORIZONTAL MENUS` and `ROUNDED CORNERS` only change the OLED display, so they are hidden while the Deluge is showing the 7SEG display. See [Community Features Menu (aka Runtime Settings)](/features/community_features#5-community-features-menu-aka-runtime-settings) for the details.

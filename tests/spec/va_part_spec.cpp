@@ -1,6 +1,7 @@
 #include "dsp/fixed/osc/analog/driver.h"
 #include "dsp/fixed/osc/analog/part.h"
 #include "dsp/fixed/osc/analog/warps/fm.h"
+#include "dsp/fixed/osc/analog/warps/ring.h"
 
 #include "cppspec.hpp"
 
@@ -131,6 +132,13 @@ void reference_pair(std::span<int64_t> out, const OscillatorSetup* setup, const 
 	                                     ? ramped(std::min(colour_start * analog::FmWarp::kMaxDepth, 63.f),
 	                                              std::min(colour_end * analog::FmWarp::kMaxDepth, 63.f), n)
 	                                     : ramped(std::min(colour_start, 1.f), std::min(colour_end, 1.f), n);
+	// Ring's multiplier is dry + sine_amount · sine, each amount ramped from the depth's ends (RingWarp::amounts(),
+	// whose gain is by NEON's estimate, so taken from it as the cores' coeffs are: the ring specs check it keeps the
+	// level)
+	analog::RingWarp::Amounts ring_ends = analog::RingWarp::amounts( // (not const: GetLane() needs it so)
+	    Argon<float>{std::min(colour_start, 1.f), std::min(colour_end, 1.f), 0.f, 0.f});
+	const std::vector<float> dry = ramped(ring_ends.dry.GetLane<0>(), ring_ends.dry.GetLane<1>(), n);
+	const std::vector<float> sine_amount = ramped(ring_ends.sine.GetLane<0>(), ring_ends.sine.GetLane<1>(), n);
 
 	std::vector<float> naive(n);
 	std::vector<double> correction(n + 1, 0.); // [k + 1] is sample k's, [0] the held sample's
@@ -198,7 +206,7 @@ void reference_pair(std::span<int64_t> out, const OscillatorSetup* setup, const 
 		const float late = k == 0 ? state.held : naive[k - 1];
 		float level = gain[k];
 		if (type == WarpType::RING) {
-			level = level * (1.f + ((sine[k] - 1.f) * depth[k]));
+			level = level * (dry[k] + (sine[k] * sine_amount[k]));
 		}
 		out[k] += static_cast<int64_t>(late * level) + static_cast<int64_t>(correction[k] * level);
 	}
@@ -384,37 +392,60 @@ int64_t worst_difference(const Scenario& scenario) {
 /// or on the wrong side of its crossing, is 10^6 steps or more
 constexpr int64_t kRounding = 1 << 15;
 
-/// The RMS of a sine carrier ring modulated by its warper at @p depth (its colour), over its RMS unmodulated
+/// A sine carrier, 256 samples a period, under a warper of type @p type at @p depth (its colour) and an irrational
+/// ratio, so the two don't lock and what's measured is the long run: 500 periods of it
+std::vector<double> ring_render(WarpType type, float depth) {
+	UnitState osc = UnitState::starting_at(0);
+	UnitState warp = UnitState::starting_at(0x40000000);
+	auto ramp = [](float value) { return BlockParams::Ramp{.start = value, .end = value}; };
+	const OscillatorSetup setup{
+	    .model = Model::SINE,
+	    .increment = 0x01000000u,
+	    .params = {.timbre = ramp(0), .colour = ramp(0), .shape = ramp(0)},
+	    .gain = ramp(0x1p30f),
+	    .band_limit = false,
+	    .state = &osc,
+	};
+	const std::array<WarperSetup, 2> warpers{
+	    WarperSetup{.type = type,
+	                .params = {.timbre = ramp(1.41421356f), .colour = ramp(depth), .shape = ramp(0)},
+	                .state = &warp},
+	    WarperSetup{}};
+	std::vector<int32_t> block(64);
+	std::vector<double> samples;
+	samples.reserve(2000 * block.size());
+	for (int b = 0; b < 2000; b++) {
+		render({&setup, nullptr}, warpers, 64, block);
+		samples.insert(samples.end(), block.begin(), block.end());
+	}
+	return samples;
+}
+
+/// The RMS of a sine carrier ring modulated by its warper at @p depth, over its RMS unmodulated
 double ring_level(float depth) {
-	auto rms = [&](WarpType type) {
-		UnitState osc = UnitState::starting_at(0);
-		UnitState warp = UnitState::starting_at(0x40000000);
-		auto ramp = [](float value) { return BlockParams::Ramp{.start = value, .end = value}; };
-		const OscillatorSetup setup{
-		    .model = Model::SINE,
-		    .increment = 0x01000000u,
-		    .params = {.timbre = ramp(0), .colour = ramp(0), .shape = ramp(0)},
-		    .gain = ramp(0x1p30f),
-		    .band_limit = false,
-		    .state = &osc,
-		};
-		// An irrational ratio, so the two don't lock and the level is the long-run one
-		const std::array<WarperSetup, 2> warpers{
-		    WarperSetup{.type = type,
-		                .params = {.timbre = ramp(1.41421356f), .colour = ramp(depth), .shape = ramp(0)},
-		                .state = &warp},
-		    WarperSetup{}};
-		std::vector<int32_t> block(64);
+	auto rms = [](const std::vector<double>& samples) {
 		double sum = 0;
-		for (int b = 0; b < 2000; b++) {
-			render({&setup, nullptr}, warpers, 64, block);
-			for (const int32_t sample : block) {
-				sum += static_cast<double>(sample) * static_cast<double>(sample);
-			}
+		for (const double sample : samples) {
+			sum += sample * sample;
 		}
 		return std::sqrt(sum);
 	};
-	return rms(WarpType::RING) / rms(WarpType::OFF);
+	return rms(ring_render(WarpType::RING, depth)) / rms(ring_render(WarpType::OFF, 0.f));
+}
+
+/// How much of a sine carrier is left ring modulated at @p depth, over how much there is unmodulated: the amplitude at
+/// its pitch, through a Hann window, so the sidebands either side (an irrational number of bins away) don't leak in
+double ring_carrier_left(float depth) {
+	auto at_carrier = [](const std::vector<double>& samples) {
+		const double n = static_cast<double>(samples.size());
+		std::complex<double> sum = 0;
+		for (size_t k = 0; k < samples.size(); k++) {
+			const double window = 0.5 - (0.5 * std::cos(2 * M_PI * static_cast<double>(k) / n));
+			sum += samples[k] * window * std::polar(1.0, -2 * M_PI * static_cast<double>(k) / 256);
+		}
+		return std::abs(sum);
+	};
+	return at_carrier(ring_render(WarpType::RING, depth)) / at_carrier(ring_render(WarpType::OFF, 0.f));
 }
 
 /// A saw synced by its warper at @p ratio, its oscillator at a period of 64 samples: the most any sample differs from
@@ -865,12 +896,18 @@ describe va_part("Virtual analog part", $ {
 	});
 
 	context("ring", _ {
-		it("multiplies by the warper's sine at full depth, and by 1 at none", _ {
-			// A sine times an unrelated sine has half the power: √½ the level. At none, the carrier as it was
-			expect(ring_level(1.f)).to_be_between(0.69, 0.725);
+		it("keeps the carrier's level at every depth, against a sine unrelated to it", _ {
+			// Unscaled, a sine times an unrelated sine has half the power, and halfway (½ + ½ sine) ⅜: g makes up
+			// both, so the level's the carrier's from none (where g is 1, and the carrier is as it was) to full
 			expect(ring_level(0.f)).to_be_between(0.9999, 1.0001);
-			// Halfway, the multiplier ½ + ½ sine: power ½ · (¼ + ⅛) against ½
-			expect(ring_level(0.5f)).to_be_between(0.60, 0.625);
+			for (const float depth : {0.1f, 0.25f, 0.5f, 2.f / 3.f, 0.9f, 1.f}) {
+				expect(ring_level(depth)).to_be_between(0.98, 1.02);
+			}
+		});
+		it("multiplies by the warper's sine alone at full depth", _ {
+			// Only the sidebands are left: a sine carrier times a sine is two sines, at their sum and difference
+			// pitches, and nothing at the carrier's
+			expect(ring_carrier_left(1.f)).to_be_less_than(1e-3);
 		});
 	});
 
