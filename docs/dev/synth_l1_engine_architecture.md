@@ -320,7 +320,7 @@ silence. The FIR string prefetches its lines into L1, so a spilled pool costs ab
 without; the L2's settings don't help): `docs/dev/a9_dsp_performance.md`, "Per-voice lines".
 
 **The resonator voice** (`src/synth/pool/resonator_stage.h`, `resonator_voice.h`) is the resonator engine's source:
-an exciter (a noise burst, a mallet or particles, `dsp/float/physical/exciters.h`) into a resonator (the FIR string,
+an exciter (Noise, Mallet or Grains, `dsp/float/physical/exciters.h`) into a resonator (String, the FIR string,
 `dsp/float/physical/fir_string.h`; more kinds to come), each live lane's part rendered alone, lanes as time, over its
 slot's line, a Poly bank's columns reaching its vectors through a transpose; then the shaper and the filter/amp. The
 exciter and resonator kinds are the sound's settings, taken at a part's start (`settings_for` takes the sound), so an
@@ -328,6 +328,18 @@ edit reaches the next note and a ringing one carries on; a kind needing a differ
 swap fades the held notes. The string glides to each block's pitch; once released its loop gain falls by the release
 damping, and the part finishes when its output has stayed under −100 dBFS for four blocks after its release. The noise
 seeds from the note, not the slot, so a pooled part is its solo render bit for bit.
+
+**The resonator's params are macros** (`docs/superpowers/specs/2026-12-07-resonator-macros-design.md`): one set every
+resonator kind reads its own way, as Mutable Instruments' Rings does, so a param's id, saved value and cables mean the
+same control whatever the kind. They are exciter level and shape, decay (seconds to fall 60 dB, whatever the pitch:
+each part's loop gain is 10^(−3·P / decay) from its own period), brightness, position, structure, character and
+release damping, then the tone six. The String reads position as a pickup: its output combs the line with its sample
+position·period back, the level held, position 0 the plain string. Structure and character wait for the kinds that
+read them (Modal's shape and material, Bowed's bow pressure). **The kinds are settings**: `exciter` and `resonator`,
+row params flagged `STEPPED | ENUM | SETTING` with named steps (`FloatParam::choices`). A host steps them by name and
+never automates them; a value for one doesn't land in the layer's values but goes to the interaction tier
+(`request_main`), where the instrument writes it into the newest state through the row's `set_setting` and
+`set_state`. So a kind edit reaches the next notes, and one that changes the line size gets its new pool there.
 
 **The warp voice** (`src/synth/pool/warp_voice.h`) is the warp engine's voice source as a stage before the same SVF and
 amplifier. Per chunk of 32 output samples it renders the dry oscillators the routing reads first (the other oscillator

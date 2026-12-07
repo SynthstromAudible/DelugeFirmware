@@ -272,21 +272,17 @@ private:
 		const f32 near = 1.f - frac;
 		std::size_t i = 0;
 		if constexpr (Neon) {
-			const P lanes = P::of(0.f, 1.f, 2.f, 3.f);
-			for (; i + 4 <= n; i += 4) {
-				const std::size_t at = first + i;
-				const P y = P::load(line_.data() + (at & kMask));
-				// Lane l's sample is i + l into the block, filled + i + l after the first written: its tap k back is
-				// written once that reaches k.
-				const P age = P{static_cast<f32>(filled + i)} + lanes;
-				const P a =
-				    select(age >= P{static_cast<f32>(whole)}, P::load(line_.data() + ((at - whole) & kMask)), P{0.f});
-				const P b = select(age >= P{static_cast<f32>(whole + 1)},
-				                   P::load(line_.data() + ((at - whole - 1) & kMask)), P{0.f});
-				const P tap = mul_add(a * P{near}, b, P{frac});
-				const P c = (y - tap) * P{g};
-				mul_add(P::load(out + i) * P{keep}, c, P{w}).store(out + i);
+			// The masking is a template argument, and the lanes' ages step as a vector: a scalar moved into the
+			// vector unit each group (or a VFP compare) stalls the A9's NEON pipeline.
+			const std::size_t groups = n & ~std::size_t{3};
+			const Pickup k{.g = g, .w = w, .keep = keep, .near = near, .frac = frac, .whole = whole};
+			if (static_cast<std::size_t>(filled) > whole) {
+				pick_lanes<false>(out, groups, first, filled, k);
 			}
+			else {
+				pick_lanes<true>(out, groups, first, filled, k);
+			}
+			i = groups;
 		}
 		for (; i < n; ++i) {
 			const std::size_t at = first + i;
@@ -297,6 +293,47 @@ private:
 			const f32 tap = mul_add(a * near, b, frac);
 			const f32 c = (y - tap) * g;
 			out[i] = mul_add(out[i] * keep, c, w);
+		}
+	}
+
+	/// The pickup's per-block values.
+	struct Pickup {
+		f32 g;             ///< The level that holds the fundamental.
+		f32 w;             ///< The comb's share of the output.
+		f32 keep;          ///< 1 − w.
+		f32 near;          ///< 1 − frac: the nearer tap's weight.
+		f32 frac;          ///< The tap's fraction past whole.
+		std::size_t whole; ///< The tap's whole samples back.
+	};
+	/// The pickup four samples a step over [0, @p end). Masking: a tap older than the samples written reads 0.
+	template <bool Masking>
+	void pick_lanes(f32* out, std::size_t end, uint32_t first, uint32_t filled, const Pickup& k) const {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		constexpr std::size_t kMask = kLength - 1;
+		const f32* line = line_.data();
+		const P g{k.g};
+		const P w{k.w};
+		const P keep{k.keep};
+		const P near{k.near};
+		const P frac{k.frac};
+		[[maybe_unused]] const P older{static_cast<f32>(k.whole)};
+		[[maybe_unused]] const P oldest{static_cast<f32>(k.whole + 1)};
+		[[maybe_unused]] const P four{4.f};
+		// Lane l's sample is filled + l after the first written: its tap k back is written once that reaches k
+		[[maybe_unused]] P age = P{static_cast<f32>(filled)} + P::of(0.f, 1.f, 2.f, 3.f);
+		for (std::size_t i = 0; i < end; i += 4) {
+			const std::size_t at = first + i;
+			const P y = P::load(line + (at & kMask));
+			P a = P::load(line + ((at - k.whole) & kMask));
+			P b = P::load(line + ((at - k.whole - 1) & kMask));
+			if constexpr (Masking) {
+				a = select(age >= older, a, P{0.f});
+				b = select(age >= oldest, b, P{0.f});
+				age = age + four;
+			}
+			const P tap = mul_add(a * near, b, frac);
+			const P c = (y - tap) * g;
+			mul_add(P::load(out + i) * keep, c, w).store(out + i);
 		}
 	}
 
