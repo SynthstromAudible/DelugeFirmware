@@ -16,6 +16,7 @@
  */
 
 #include "processing/players/sound_player.h"
+#include "board_config.h" // PLACE_SDRAM_TEXT: thread-mode work
 #include "modulation/automation/auto_param.h"
 #include "modulation/params/arp_param_set.h"
 #include "modulation/params/cable_structure.h"
@@ -29,50 +30,49 @@
 #include "processing/players/player_commands.h"
 #include "synth/matrix/program.h"
 #include <algorithm>
+#include <initializer_list>
 
 namespace deluge::players {
 
 namespace {
 
+/// The most params a param set has.
+constexpr std::size_t kMaxParams =
+    std::max<std::size_t>(modulation::params::kNumParams, modulation::params::kMaxNumUnpatchedParams);
+
 /// Keys 0 .. count - 1: a param set's lanes are keyed by their param.
-template <std::size_t N>
 std::span<const int32_t> param_keys(int32_t count) {
 	static constexpr auto kKeys = [] {
-		std::array<int32_t, N> keys{};
-		for (std::size_t i = 0; i < N; i++) {
+		std::array<int32_t, kMaxParams> keys{};
+		for (std::size_t i = 0; i < kMaxParams; i++) {
 			keys[i] = static_cast<int32_t>(i);
 		}
 		return keys;
 	}();
-	return std::span<const int32_t>{kKeys}.first(static_cast<std::size_t>(std::clamp<int32_t>(count, 0, N)));
+	return std::span<const int32_t>{kKeys}.first(
+	    static_cast<std::size_t>(std::clamp<int32_t>(count, 0, static_cast<int32_t>(kMaxParams))));
 }
 
 int32_t count_of(const PublishedSource& source) {
 	return source.bound() ? static_cast<ParamSet*>(source.collection())->getNumParams() : 0;
 }
 
-/// Which of a set's params interpolate in float (tempo).
-template <std::size_t N>
-std::array<bool, N> float_slots(const PublishedSource& source, int32_t count) {
-	std::array<bool, N> slots{};
-	if (source.bound()) {
-		for (int32_t p = 0; p < count && p < static_cast<int32_t>(N); p++) {
-			slots[p] = source.collection()->interpolatesWithFloat(p);
-		}
-	}
-	return slots;
-}
-
 /// Bind @p set to @p source, a param set: a slot per param.
-template <std::size_t N>
-void bind_params(PlayedSet<N>& set, const PublishedSource& source, const Position& at, bool floats) {
+void bind_params(PlayedSetCore& set, const PublishedSource& source, const Position& at, bool floats) {
 	if (!source.bound()) {
 		set.unbind();
 		return;
 	}
-	const int32_t count = count_of(source);
-	const std::array<bool, N> slots = floats ? float_slots<N>(source, count) : std::array<bool, N>{};
-	set.bind(source, param_keys<N>(count), at, std::span<const bool>{slots}.first(static_cast<std::size_t>(count)));
+	const int32_t count = std::min(count_of(source), static_cast<int32_t>(kMaxParams));
+	// Which of its params interpolate in float (tempo)
+	std::array<bool, kMaxParams> slots{};
+	if (floats) {
+		for (int32_t p = 0; p < count; p++) {
+			slots[p] = source.collection()->interpolatesWithFloat(p);
+		}
+	}
+	set.bind(source, param_keys(count), at,
+	         floats ? std::span<const bool>{slots}.first(static_cast<std::size_t>(count)) : std::span<const bool>{});
 }
 
 /// Record @p binding on each collection of @p sources, or clear it where it is @p binding.
@@ -81,6 +81,11 @@ void mark(const S& sources, Binding* binding, Binding* self) {
 	const auto one = [&](const PublishedSource& source) {
 		if (ParamCollection* collection = source.collection()) {
 			if (binding != nullptr || collection->binding() == self) {
+				// One player per set: one bound before is told it no longer reads it
+				if (Binding* previous = collection->binding();
+				    binding != nullptr && previous != nullptr && previous != self) {
+					previous->sourceGone(*collection);
+				}
 				collection->setBinding(binding);
 			}
 		}
@@ -103,7 +108,7 @@ bool reads(const S& sources, const ParamCollection& collection) {
 	return found;
 }
 
-arp::Values values_of(const PlayedSet<arp::kParamCount>& set) {
+arp::Values values_of(const PlayedSetCore& set) {
 	arp::Values values;
 	for (std::size_t i = 0; i < arp::kParamCount; i++) {
 		values.words[i] = set.value(static_cast<int32_t>(i));
@@ -112,9 +117,8 @@ arp::Values values_of(const PlayedSet<arp::kParamCount>& set) {
 }
 
 /// Step slot @p key of @p set as its manager did (see Binding::stepped).
-template <std::size_t N>
-void step_slot(PlayedSet<N>& set, int32_t key, const lane_play::Context& where, bool plays_published, bool copy_written,
-               const lane_play::PlayState& manager) {
+void step_slot(PlayedSetCore& set, int32_t key, const lane_play::Context& where, bool plays_published,
+               bool copy_written, const lane_play::PlayState& manager) {
 	const int32_t s = set.slot_of(key);
 	if (s < 0) {
 		return;
@@ -129,36 +133,19 @@ void step_slot(PlayedSet<N>& set, int32_t key, const lane_play::Context& where, 
 	}
 }
 
-template <std::size_t N>
-void tick_samples_of(PlayedSet<N>& set, int32_t samples, int32_t time_per_tick_inverse) {
+void tick_samples_of(PlayedSetCore& set, int32_t samples, int32_t time_per_tick_inverse) {
 	for (int32_t s = 0; s < set.count(); s++) {
 		(void)lane_play::tick_samples(set.state(s), samples, time_per_tick_inverse);
 	}
 }
 
-template <std::size_t N>
-void tick_ticks_of(PlayedSet<N>& set, int32_t ticks) {
+void tick_ticks_of(PlayedSetCore& set, int32_t ticks) {
 	for (int32_t s = 0; s < set.count(); s++) {
 		(void)lane_play::tick_ticks(set.state(s), ticks);
 	}
 }
 
-template <std::size_t N>
-void adopt_of(PlayedSet<N>& set) {
-	if (!set.bound()) {
-		return;
-	}
-	const ParamCollection& collection = *set.source().collection();
-	for (int32_t s = 0; s < set.count(); s++) {
-		if (const AutoParam* cursor = collection.cursorFor(set.key(s))) {
-			set.state(s) = cursor->play_state();
-			set.set_synced(s);
-		}
-	}
-}
-
-template <std::size_t N>
-int32_t mismatches_of(const PlayedSet<N>& set, ShadowMismatch* first, int32_t& switched) {
+int32_t mismatches_of(const PlayedSetCore& set, ShadowMismatch* first, int32_t& switched) {
 	if (!set.bound()) {
 		return 0;
 	}
@@ -189,8 +176,7 @@ int32_t mismatches_of(const PlayedSet<N>& set, ShadowMismatch* first, int32_t& s
 }
 
 /// Apply @p command to its slot of @p set.
-template <std::size_t N>
-void apply_to(PlayedSet<N>& set, const PlayerCommand& command) {
+void apply_to(PlayedSetCore& set, const PlayerCommand& command) {
 	const int32_t s = set.slot_of(command.key);
 	if (s < 0) {
 		return;
@@ -219,28 +205,32 @@ void apply_to(PlayedSet<N>& set, const PlayerCommand& command) {
 	}
 }
 
-template <class... Sets>
-bool serves_of(const PlayerCommand& command, const Sets&... sets) {
-	return ((sets.bound() && sets.source().collection() == command.collection
-	         && command.collection->serial() == command.serial)
-	        || ...);
+/// Whichever of @p sets reads @p collection, or nullptr: one loop, not a copy of the caller's work per set.
+[[gnu::noinline]] PlayedSetCore* set_reading(const ParamCollection& collection,
+                                             std::initializer_list<PlayedSetCore*> sets) {
+	for (PlayedSetCore* set : sets) {
+		if (set->bound() && set->source().collection() == &collection) {
+			return set;
+		}
+	}
+	return nullptr;
 }
 
 /// The cursor of lane @p key in whichever of @p sets reads @p collection, or nullptr.
 template <class... Sets>
 const lane_play::PlayState* cursor_in(const ParamCollection& collection, int32_t key, const Sets&... sets) {
-	const lane_play::PlayState* found = nullptr;
-	(void)((sets.bound() && sets.source().collection() == &collection && sets.slot_of(key) >= 0
-	            ? (found = &sets.state(sets.slot_of(key)), true)
-	            : false)
-	       || ...);
-	return found;
+	const PlayedSetCore* set =
+	    set_reading(collection, {const_cast<PlayedSetCore*>(static_cast<const PlayedSetCore*>(&sets))...});
+	const int32_t slot = set != nullptr ? set->slot_of(key) : -1;
+	return slot >= 0 ? &set->state(slot) : nullptr;
 }
 
 /// Call @p fn with the set of @p sets that reads @p collection.
 template <class Fn, class... Sets>
 void with_set(const ParamCollection& collection, Fn fn, Sets&... sets) {
-	(void)((sets.bound() && sets.source().collection() == &collection ? (fn(sets), true) : false) || ...);
+	if (PlayedSetCore* set = set_reading(collection, {static_cast<PlayedSetCore*>(&sets)...})) {
+		fn(*set);
+	}
 }
 
 } // namespace
@@ -319,10 +309,12 @@ void SoundPlayer::hold_routing(const modulation::CompiledRouting* routing) {
 	if (routing != nullptr) {
 		routing->hold();
 	}
-	if (routing_ != nullptr) {
-		routing_->let_go();
-	}
+	// The new one is ours before the old one is let go: letting go may free it
+	const modulation::CompiledRouting* old = routing_;
 	routing_ = routing;
+	if (old != nullptr) {
+		old->let_go();
+	}
 }
 
 void SoundPlayer::unbind() {
@@ -348,7 +340,10 @@ void SoundPlayer::follow(const Position& at) {
 	const PublishedSource& cables = sources_.playing().cables;
 	const modulation::LaneSnapshot* snapshot = cables.bound() ? cables.snapshot() : nullptr;
 	if (snapshot != nullptr && snapshot->routing() != routing_) {
+		// Each cable that survives the relayout plays on from its cursor; a new one derives where the clip stands
+		const Cursors<kMaxNumPatchCables> kept = cables_.cursors();
 		bind_cables(cables, at);
+		(void)cables_.keep_from(kept);
 	}
 	else {
 		cables_.follow(at);
@@ -401,26 +396,23 @@ void SoundPlayer::sourceGone(const ParamCollection& /*collection*/) {
 void SoundPlayer::stepped(const ParamCollection& collection, int32_t key, const lane_play::Context& where,
                           bool plays_published, bool copy_written, const lane_play::PlayState& manager) {
 	with_set(
-	    collection, [&](auto& set) { step_slot(set, key, where, plays_published, copy_written, manager); }, unpatched_,
-	    patched_, cables_, arp_);
+	    collection, [&](PlayedSetCore& set) { step_slot(set, key, where, plays_published, copy_written, manager); },
+	    unpatched_, patched_, cables_, arp_);
 }
 
 void SoundPlayer::ticked_ticks(const ParamCollection& collection, int32_t ticks) {
-	with_set(collection, [&](auto& set) { tick_ticks_of(set, ticks); }, unpatched_, patched_, cables_, arp_);
-}
-
-bool SoundPlayer::serves(const PlayerCommand& command) const {
-	return serves_of(command, unpatched_, patched_, cables_, arp_);
+	with_set(collection, [&](PlayedSetCore& set) { tick_ticks_of(set, ticks); }, unpatched_, patched_, cables_, arp_);
 }
 
 void SoundPlayer::apply(const PlayerCommand& command) {
-	with_set(*command.collection, [&](auto& set) { apply_to(set, command); }, unpatched_, patched_, cables_, arp_);
+	with_set(
+	    *command.collection, [&](PlayedSetCore& set) { apply_to(set, command); }, unpatched_, patched_, cables_, arp_);
 }
 
 void SoundPlayer::sought(const ParamCollection& collection, int32_t key, const lane_play::Context& where) {
 	with_set(
 	    collection,
-	    [&](auto& set) {
+	    [&](PlayedSetCore& set) {
 		    if (const int32_t slot = set.slot_of(key); slot >= 0) {
 			    (void)lane_play::seek(set.source().lane(key), set.state(slot), where);
 			    set.set_synced(slot);
@@ -432,7 +424,7 @@ void SoundPlayer::sought(const ParamCollection& collection, int32_t key, const l
 void SoundPlayer::grabbed(const ParamCollection& collection, int32_t key, int32_t pos, int32_t length) {
 	with_set(
 	    collection,
-	    [&](auto& set) {
+	    [&](PlayedSetCore& set) {
 		    if (const int32_t slot = set.slot_of(key); slot >= 0) {
 			    (void)lane_play::grab(set.source().lane(key), set.state(slot), pos, length);
 		    }
@@ -450,13 +442,6 @@ bool SoundPlayer::overriding(const ParamCollection& collection, int32_t key) con
 	return cursor != nullptr && cursor->overriding != 0;
 }
 
-void SoundPlayer::adopt_cursors() {
-	adopt_of(unpatched_);
-	adopt_of(patched_);
-	adopt_of(cables_);
-	adopt_of(arp_);
-}
-
 int32_t SoundPlayer::mismatches(ShadowMismatch* first, int32_t& switched) const {
 	return mismatches_of(unpatched_, first, switched) + mismatches_of(patched_, first, switched)
 	       + mismatches_of(cables_, first, switched) + mismatches_of(arp_, first, switched);
@@ -471,7 +456,10 @@ void SoundPlayer::tick_samples(int32_t samples) {
 }
 
 bool SoundPlayer::plays(const ParamManager& manager) const {
-	return bound() && static_cast<const ParamManager*>(sources_.playing().manager) == &manager;
+	// By the set it reads, not the manager's address: a row's manager moves with the row (a row added, deleted or
+	// moved), its collections do not
+	return bound()
+	       && sources_.playing().unpatched.collection() == const_cast<ParamManager&>(manager).getUnpatchedParamSet();
 }
 
 TrackPlayer::~TrackPlayer() {
@@ -518,6 +506,14 @@ int32_t TrackPlayer::keep(const Kept& kept) {
 	return unpatched_.keep_from(kept.unpatched) + arp_.keep_from(kept.arp);
 }
 
+void SoundPlayer::repoint(ParamManagerForTimeline* manager) {
+	(sources_.clip.unpatched.bound() ? sources_.clip : sources_.track).manager = manager;
+}
+
+void TrackPlayer::repoint(ParamManagerForTimeline* manager) {
+	(sources_.clip.unpatched.bound() ? sources_.clip : sources_.track).manager = manager;
+}
+
 void TrackPlayer::sourceGone(const ParamCollection& /*collection*/) {
 	unbind();
 }
@@ -525,26 +521,22 @@ void TrackPlayer::sourceGone(const ParamCollection& /*collection*/) {
 void TrackPlayer::stepped(const ParamCollection& collection, int32_t key, const lane_play::Context& where,
                           bool plays_published, bool copy_written, const lane_play::PlayState& manager) {
 	with_set(
-	    collection, [&](auto& set) { step_slot(set, key, where, plays_published, copy_written, manager); }, unpatched_,
-	    arp_);
+	    collection, [&](PlayedSetCore& set) { step_slot(set, key, where, plays_published, copy_written, manager); },
+	    unpatched_, arp_);
 }
 
 void TrackPlayer::ticked_ticks(const ParamCollection& collection, int32_t ticks) {
-	with_set(collection, [&](auto& set) { tick_ticks_of(set, ticks); }, unpatched_, arp_);
-}
-
-bool TrackPlayer::serves(const PlayerCommand& command) const {
-	return serves_of(command, unpatched_, arp_);
+	with_set(collection, [&](PlayedSetCore& set) { tick_ticks_of(set, ticks); }, unpatched_, arp_);
 }
 
 void TrackPlayer::apply(const PlayerCommand& command) {
-	with_set(*command.collection, [&](auto& set) { apply_to(set, command); }, unpatched_, arp_);
+	with_set(*command.collection, [&](PlayedSetCore& set) { apply_to(set, command); }, unpatched_, arp_);
 }
 
 void TrackPlayer::sought(const ParamCollection& collection, int32_t key, const lane_play::Context& where) {
 	with_set(
 	    collection,
-	    [&](auto& set) {
+	    [&](PlayedSetCore& set) {
 		    if (const int32_t slot = set.slot_of(key); slot >= 0) {
 			    (void)lane_play::seek(set.source().lane(key), set.state(slot), where);
 			    set.set_synced(slot);
@@ -556,7 +548,7 @@ void TrackPlayer::sought(const ParamCollection& collection, int32_t key, const l
 void TrackPlayer::grabbed(const ParamCollection& collection, int32_t key, int32_t pos, int32_t length) {
 	with_set(
 	    collection,
-	    [&](auto& set) {
+	    [&](PlayedSetCore& set) {
 		    if (const int32_t slot = set.slot_of(key); slot >= 0) {
 			    (void)lane_play::grab(set.source().lane(key), set.state(slot), pos, length);
 		    }
@@ -574,11 +566,6 @@ bool TrackPlayer::overriding(const ParamCollection& collection, int32_t key) con
 	return cursor != nullptr && cursor->overriding != 0;
 }
 
-void TrackPlayer::adopt_cursors() {
-	adopt_of(unpatched_);
-	adopt_of(arp_);
-}
-
 int32_t TrackPlayer::mismatches(ShadowMismatch* first, int32_t& switched) const {
 	return mismatches_of(unpatched_, first, switched) + mismatches_of(arp_, first, switched);
 }
@@ -590,7 +577,10 @@ void TrackPlayer::tick_samples(int32_t samples) {
 }
 
 bool TrackPlayer::plays(const ParamManager& manager) const {
-	return bound() && static_cast<const ParamManager*>(sources_.playing().manager) == &manager;
+	// By the set it reads, not the manager's address: a row's manager moves with the row (a row added, deleted or
+	// moved), its collections do not
+	return bound()
+	       && sources_.playing().unpatched.collection() == const_cast<ParamManager&>(manager).getUnpatchedParamSet();
 }
 
 } // namespace deluge::players

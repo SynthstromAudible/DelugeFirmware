@@ -23,6 +23,7 @@
 #include "gui/views/session_root.h"
 #include "gui/views/view.h"
 #include "hid/display/display.h"
+#include "instruments/classic/cables.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
@@ -64,6 +65,7 @@
 #include "model/edits/set_euclidean_events.h"
 #include "model/edits/set_note_row_length.h"
 #include "model/edits/set_param_value.h"
+#include "model/edits/set_patch_cable.h"
 #include "model/edits/set_swing.h"
 #include "model/edits/set_tempo.h"
 #include "model/edits/shift_clip.h"
@@ -6206,6 +6208,13 @@ void playerBindTarget(Song* song) {
 			deluge::modulation::publishDirtyLanes(true);
 			first.player->follow({.length = 2147483647, .may_interpolate = true});
 			check(first.player->patched(plain) == written, "player-bind: a published base reaches the player");
+			// Back as it was: the write went round the manager, which still plays the old base
+			{
+				deluge::project::EditGuard guard{deluge::project::ModelEdit::PARAM_STORE};
+				lane->current_value = written - 54321;
+			}
+			deluge::modulation::markLanesChanged(patched);
+			deluge::modulation::publishDirtyLanes(true);
 		}
 	}
 
@@ -6232,6 +6241,13 @@ void playerSwitchTarget(Song* song) {
 	namespace players = deluge::players;
 	std::fprintf(io.out, "# target player-switch\n");
 	deluge::modulation::publishDirtyLanes(true);
+	// Its blocks bind players the earlier targets left unbound (their manager-only played values are lost at a bind,
+	// as at any switch) and hold deliberate player-only overrides: its own checks judge them, not the shadow
+	const uint32_t shadowBefore = players::playerShadowMismatches;
+	struct RestoreShadow {
+		uint32_t value;
+		~RestoreShadow() { deluge::players::playerShadowMismatches = value; }
+	} restoreShadow{shadowBefore};
 	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
 		if (output->type != OutputType::SYNTH || output->getActiveClip() == nullptr) {
 			continue;
@@ -6241,16 +6257,7 @@ void playerSwitchTarget(Song* song) {
 		synth.bindPlayer();
 		PatchedParamSet& patched = *manager.getPatchedParamSet();
 		constexpr int32_t kKey = deluge::modulation::params::LOCAL_LPF_FREQ;
-		(void)players::postPlayerCommand({.kind = players::PlayerCommand::Kind::OVERRIDE,
-		                                  .collection = &patched,
-		                                  .serial = patched.serial(),
-		                                  .key = kKey,
-		                                  .value = 12345,
-		                                  .overriding = 0x1000});
-		{
-			AudioExcludedSection section;
-			players::applyPlayerCommands(*song);
-		}
+		players::postPlayed(patched, kKey, players::PlayerCommand::Kind::OVERRIDE, 12345, 0x1000);
 		check(synth.player().patched(kKey) == 12345, "player-switch: the override reaches the player");
 		const uint32_t managerOverride = patched.params[kKey].overriding();
 		synth.bindPlayer();
@@ -6273,6 +6280,35 @@ void playerSwitchTarget(Song* song) {
 			      "player-switch: the playing value at the address is the player's");
 		}
 		patched.params[kKey].setPlayed(managerHeld);
+
+		// A cable added while playing lays the cables out again: a cable already there plays on from its cursor
+		PatchCableSet& cables = *manager.getPatchCableSet();
+		const std::optional<deluge::plugin::ParamId> depth = deluge::instruments::classic::cable_depth_id(
+		    deluge::instruments::classic::PatchSource::LFO_GLOBAL_1, deluge::instruments::classic::param::kArpRate);
+		if (cables.numPatchCables > 0 && depth && output->id()) {
+			const int32_t held =
+			    PatchCableSet::getParamId(cables.patchCables[0].destination, cables.patchCables[0].from);
+			players::postPlayed(cables, held, players::PlayerCommand::Kind::OVERRIDE, 7777, 0x1000);
+			const deluge::project::ParamAddress cable{.owner = deluge::project::OwnerId::instrument(*output->id()),
+			                                          .space = deluge::project::ParamSpace::ENGINE,
+			                                          .id = *depth,
+			                                          .clip_id = output->getActiveClip()->id()};
+			deluge::edits::Context ctx{*song, song->project};
+			deluge::edits::SetPatchCable make{cable, 1 << 28, Polarity::BIPOLAR};
+			if (deluge::edits::apply(ctx, make) == Error::NONE) {
+				deluge::modulation::publishDirtyLanes(true);
+				const uint32_t shadowBefore = players::playerShadowMismatches; // the override is the player's alone
+				{
+					AudioExcludedSection section;
+					players::playBlock(*song);
+				}
+				players::playerShadowMismatches = shadowBefore;
+				check(players::playingValue(cables, held) == std::optional{7777},
+				      "player-switch: a cable relayout keeps a cable's cursor");
+			}
+			actionLogger.deleteAllLogs();
+			synth.bindPlayer(); // the override was the player's alone: back to what its manager plays
+		}
 		break;
 	}
 
@@ -6288,12 +6324,40 @@ void playerSwitchTarget(Song* song) {
 				continue;
 			}
 			auto& drum = *static_cast<SoundDrum*>(row.drum);
+			{
+				AudioExcludedSection section;
+				players::playBlock(*song); // every player bound to what it plays, as the render leaves them
+			}
 			kit.bindDrum(drum);
 			const ParamCollection* rowSet = row.paramManager.getPatchedParamSet();
+			// A row after it, moved down by the delete: its drum's player plays on, its override kept
+			SoundDrum* after = nullptr;
+			for (int32_t j = i + 1; j < std::ssize(clip->noteRows) && after == nullptr; j++) {
+				if (clip->noteRows[j].drum != nullptr && clip->noteRows[j].drum->type == DrumType::SOUND) {
+					after = static_cast<SoundDrum*>(clip->noteRows[j].drum);
+					kit.bindDrum(*after);
+					PatchedParamSet& set = *clip->noteRows[j].paramManager.getPatchedParamSet();
+					players::postPlayed(set, deluge::modulation::params::LOCAL_LPF_FREQ,
+					                    players::PlayerCommand::Kind::OVERRIDE, 4321, 0x1000);
+				}
+			}
 			check(drum.player().bound_to(*rowSet), "player-switch: the drum plays its row");
 			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 			clip->deleteNoteRow(setupModelStackWithTimelineCounter(memory, song, clip), i);
 			check(!drum.player().bound_to(*rowSet), "player-switch: a deleted row leaves its drum's player");
+			if (after != nullptr) {
+				const uint32_t lateBefore = players::playerLateBinds;
+				const uint32_t shadowBefore = players::playerShadowMismatches; // the override is the player's alone
+				{
+					AudioExcludedSection section;
+					players::playBlock(*song);
+				}
+				players::playerShadowMismatches = shadowBefore;
+				check(players::playerLateBinds == lateBefore, "player-switch: a moved row is not a switch");
+				check(after->player().patched(deluge::modulation::params::LOCAL_LPF_FREQ) == 4321,
+				      "player-switch: a moved row's drum keeps its override");
+				kit.bindDrum(*after); // the override was the player's alone: back to what its manager plays
+			}
 			kit.bindDrum(drum);
 			check(!drum.player().bound() || drum.player().plays(*drum.clipless_params()),
 			      "player-switch: the drum binds to what the kit renders it from");
@@ -7598,9 +7662,16 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	laneAgreementTarget(song);
 	check(deluge::modulation::laneSplits == 0, "every lane the interaction tier resolved is the render's");
 	if (deluge::players::playerShadowMismatches != 0) {
-		std::fprintf(io.out, "# player-shadow mismatches=%u first key=%d player=%d manager=%d\n",
-		             deluge::players::playerShadowMismatches, deluge::players::playerShadowFirst.key,
-		             deluge::players::playerShadowFirst.player, deluge::players::playerShadowFirst.manager);
+		const deluge::players::ShadowMismatch& first = deluge::players::playerShadowFirst;
+		std::fprintf(io.out,
+		             "# player-shadow mismatches=%u first key=%d player=%d manager=%d kind=%d automated=%d "
+		             "overriding=%u/%u increments=%d/%d block=%u\n",
+		             deluge::players::playerShadowMismatches, first.key, first.player, first.manager,
+		             first.collection != nullptr
+		                 ? static_cast<int>(const_cast<ParamCollection*>(first.collection)->getParamKind())
+		                 : -1,
+		             first.automated ? 1 : 0, first.player_overriding, first.manager_overriding, first.player_increment,
+		             first.manager_increment, first.block);
 	}
 	check(deluge::players::playerShadowMismatches == 0, "each player played what its manager did, every block");
 #endif

@@ -1018,13 +1018,14 @@ void AudioClip::posReachedEnd(ModelStackWithTimelineCounter* modelStack) {
 
 		newClip->activeIfNoSolo = false; // And now, we want it to actually be false
 		// The next take plays on as this one played: every played value, not only the overrides
-		const deluge::players::TrackPlayer::Kept played = output->track_player().kept();
+		deluge::players::TrackPlayer& player = static_cast<AudioOutput*>(output)->track_player();
+		const deluge::players::TrackPlayer::Kept played = player.kept();
 		output->setActiveClip(modelStack, PgmChangeSend::NEVER);
 
 		newClip->setPos(modelStack, 0, false); // Tell it to *not* use "live pos"
 
 		newClip->paramManager.getUnpatchedParamSet()->copyOverridingFrom(paramManager.getUnpatchedParamSet());
-		const int32_t lost = output->track_player().keep(played);
+		const int32_t lost = player.keep(played);
 #if ALPHA_OR_BETA_VERSION
 		deluge::players::playerTakeLoops++;
 		deluge::players::playerTakeLoopChanges += static_cast<uint32_t>(lost);

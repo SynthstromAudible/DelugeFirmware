@@ -20,11 +20,10 @@
 #include <cstdint>
 
 class ParamCollection;
-class Song;
 
 namespace deluge::players {
 
-/// @brief [interaction] -> [render] A value the snapshot must not hold, for the player of a lane: what a knob, a
+/// @brief [interaction] A value the snapshot must not hold, for the player of a lane: what a knob, a
 /// learned
 ///        CC or a cable does to the played value while playing, which the executor owns (north star).
 struct PlayerCommand {
@@ -43,17 +42,6 @@ struct PlayerCommand {
 	uint32_t overriding{};      ///< OVERRIDE: when the override began, as the kernel's PlayState holds it
 	bool keeps_interpolation{}; ///< TEMPORARY: the cursor keeps moving as it was (an edit away from the playhead)
 };
-
-/// @brief [interaction] Queue @p command for the render, which applies it at the start of its next block.
-/// @return false when the ring was full and the command was applied here, with the render held off.
-bool postPlayerCommand(const PlayerCommand& command);
-
-/// @brief [render] Apply the queued commands to the players of @p song's instances bound to their collections; one for
-///        a collection no player is bound to is dropped. [interaction] only with the render held off.
-void applyPlayerCommands(::Song& song);
-
-/// @brief [render] The next queued command, if any.
-bool popPlayerCommand(PlayerCommand& command);
 
 /// @brief [interaction] Tell the player of lane @p key of @p collection, if one is bound, that it now plays @p value
 ///        (overriding from @p overriding, for an OVERRIDE), as @p kind says: applied at once with the render held off.

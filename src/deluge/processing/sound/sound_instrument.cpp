@@ -16,6 +16,7 @@
  */
 
 #include "processing/sound/sound_instrument.h"
+#include "board_config.h" // PLACE_SDRAM_TEXT: thread-mode work
 #include "definitions_cxx.hpp"
 #include "dsp/core/stereo_sample.h"
 #include "gui/views/view.h"
@@ -265,6 +266,9 @@ bool SoundInstrument::setActiveClip(ModelStackWithTimelineCounter* modelStack, P
 
 	bool clipChanged = MelodicInstrument::setActiveClip(modelStack, maySendMIDIPGMs);
 
+	if (clipChanged && modelStack == nullptr) {
+		bindPlayer(); // no clip: the player leaves the old clip's sets
+	}
 	if (clipChanged) {
 		AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
 
@@ -438,7 +442,8 @@ int32_t SoundInstrument::doTickForwardForArp(ModelStack* modelStack, int32_t cur
 	        ->addOtherTwoThingsButNoNoteRow(this, getParamManager(modelStack->song));
 
 	ArpeggiatorSettings* arpSettings = getArpSettings();
-	arpSettings->values = modelStackWithThreeMainThings->paramManager->getArpParamSet()->values();
+	const deluge::players::ManagerReads managerReads{*modelStackWithThreeMainThings->paramManager};
+	arpSettings->values = reads(managerReads).arp_values();
 
 	ArpReturnInstruction instruction;
 

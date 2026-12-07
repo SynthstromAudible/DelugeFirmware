@@ -16,23 +16,24 @@
  */
 
 #include "processing/players/playing_value.h"
+#include "board_config.h" // PLACE_SDRAM_TEXT: thread-mode work
 #include "model/project_bridge/param_stack.h"
 #include "modulation/params/param_collection.h"
 #include "processing/players/binding.h"
 
 namespace deluge::players {
 
-std::optional<int32_t> playingValue(const ParamCollection& collection, int32_t key) {
+PLACE_SDRAM_TEXT std::optional<int32_t> playingValue(const ParamCollection& collection, int32_t key) {
 	const Binding* binding = collection.binding();
 	return binding != nullptr ? binding->played(collection, key) : std::nullopt;
 }
 
-std::optional<int32_t> playingValue(::Song& song, const project::ParamAddress& address) {
+PLACE_SDRAM_TEXT std::optional<int32_t> playingValue(::Song& song, const project::ParamAddress& address) {
 	const std::optional<bridge::LaneTarget> lane = bridge::lane_at(song, address);
 	return lane && lane->collection != nullptr ? playingValue(*lane->collection, lane->param_id) : std::nullopt;
 }
 
-std::optional<bool> playingOverride(const ParamCollection& collection, int32_t key) {
+PLACE_SDRAM_TEXT std::optional<bool> playingOverride(const ParamCollection& collection, int32_t key) {
 	const Binding* binding = collection.binding();
 	if (binding == nullptr || !binding->played(collection, key)) {
 		return std::nullopt;

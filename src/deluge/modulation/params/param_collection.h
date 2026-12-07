@@ -214,6 +214,8 @@ public:
 	/// @brief [render] or [interaction] Whether any of this collection's lanes is being recorded into a working copy
 	///        (modulation/automation/working_copies.h).
 	[[nodiscard]] bool hasWorkingCopies() const { return workingCopies_ != 0; }
+	/// @brief How many times a working copy of one of its lanes was made or dropped (wrapping): what plays changed.
+	[[nodiscard]] uint32_t workingCopyChanges() const { return workingCopyChanges_; }
 
 	const int32_t objectSize;
 	int32_t ticksTilNextEvent{};
@@ -242,6 +244,7 @@ private:
 	uint32_t serial_; ///< see serial()
 	/// [interaction] -> [render] The working copies of this collection's lanes, changed with the render held off.
 	uint8_t workingCopies_ = 0;
+	uint32_t workingCopyChanges_ = 0;
 	/// The player reading this set; a copy starts with none.
 	deluge::players::Binding* binding_{};
 };

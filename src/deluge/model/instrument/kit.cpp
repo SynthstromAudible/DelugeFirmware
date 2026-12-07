@@ -16,6 +16,7 @@
  */
 
 #include "model/instrument/kit.h"
+#include "board_config.h" // PLACE_SDRAM_TEXT: thread-mode work
 #include "definitions_cxx.hpp"
 #include "dsp/core/stereo_sample.h"
 #include "gui/ui/ui.h"
@@ -926,8 +927,8 @@ void Kit::renderOutput(ModelStack* modelStack, std::span<StereoSample> output, d
 namespace {
 /// @brief Give the kit's own arp its arp set's values for this block, less those the kit's arp does not play (so a
 ///        followed CC cannot move them).
-void playKitArpValues(ArpeggiatorSettings& arp, ParamManager& paramManager) {
-	arp.values = paramManager.getArpParamSet()->values();         // every kit's manager holds its arp's set
+void playKitArpValues(ArpeggiatorSettings& arp, const deluge::players::ParamReads& reads) {
+	arp.values = reads.arp_values();                              // every kit's sets hold its arp's set
 	constexpr int32_t kOff = std::numeric_limits<int32_t>::min(); // an unsigned field's 0
 	arp.values.set(deluge::arp::param::kChordPolyphony, kOff);
 	arp.values.set(deluge::arp::param::kChordProbability, kOff);
@@ -942,13 +943,15 @@ void Kit::setupAndRenderArpPreOutput(ModelStackWithTimelineCounter* modelStackWi
 		return;
 	}
 	rederive_arp();
-	playKitArpValues(*arpSettings, *paramManager);
+	const deluge::players::ManagerReads kitReads{*paramManager};
+	const deluge::players::ParamReads& reads = track_reads(kitReads);
+	playKitArpValues(*arpSettings, reads);
 
 	if (arpSettings->mode != ArpMode::OFF) {
 		uint32_t gateThreshold = arpSettings->values.unsigned_word(deluge::arp::param::kGate);
 		// The kit's arp set holds the rate as the knob, Q31 (playKitArpValues copied the same word).
-		uint32_t phaseIncrement = arpSettings->getPhaseIncrement(ArpeggiatorSettings::rate_from_knob(
-		    paramManager->getArpParamSet()->getKnob(static_cast<int32_t>(deluge::arp::param::kRate.value))));
+		uint32_t phaseIncrement = arpSettings->getPhaseIncrement(
+		    ArpeggiatorSettings::rate_from_knob(reads.arp_knob(deluge::arp::param::kRate)));
 
 		ArpReturnInstruction kitInstruction;
 		arpeggiator.render(arpSettings, &kitInstruction, output.size(), gateThreshold, phaseIncrement);
@@ -1194,6 +1197,9 @@ void Kit::setupPatching(ModelStackWithTimelineCounter* modelStack) {
 
 bool Kit::setActiveClip(ModelStackWithTimelineCounter* modelStack, PgmChangeSend maySendMIDIPGMs) {
 	bool clipChanged = Instrument::setActiveClip(modelStack, maySendMIDIPGMs);
+	if (clipChanged && modelStack == nullptr) {
+		bindPlayer(); // no clip: the players leave the old clip's sets
+	}
 
 	if (clipChanged) {
 
@@ -1234,6 +1240,7 @@ void Kit::bindPlayer() {
 }
 
 void Kit::bindTrack() {
+	AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
 	auto* sets = activeClip != nullptr
 	                 ? &activeClip->paramManager
 	                 : static_cast<ParamManagerForTimeline*>(deluge::bridge::held_params(*this, nullptr));
@@ -1298,7 +1305,8 @@ int32_t Kit::doTickForwardForArp(ModelStack* modelStack, int32_t currentPos) {
 	ArpeggiatorSettings* arpSettings = getArpSettings();
 
 	rederive_arp();
-	playKitArpValues(*arpSettings, *paramManager);
+	const deluge::players::ManagerReads kitReads{*paramManager};
+	playKitArpValues(*arpSettings, track_reads(kitReads));
 
 	ArpReturnInstruction kitInstruction;
 	int32_t ticksTilNextKitArpEvent =

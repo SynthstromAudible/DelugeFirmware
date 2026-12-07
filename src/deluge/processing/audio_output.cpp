@@ -16,6 +16,7 @@
  */
 
 #include "processing/audio_output.h"
+#include "board_config.h" // PLACE_SDRAM_TEXT: thread-mode work
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "dsp/core/fixed_point.h"

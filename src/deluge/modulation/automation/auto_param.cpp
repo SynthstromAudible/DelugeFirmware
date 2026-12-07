@@ -594,6 +594,10 @@ void AutoParam::deleteAutomation(Action* action, ModelStackWithAutoParam const* 
 
 	stopInterpolating();
 	cancelOverriding();
+	if (!deluge::memory::onRenderTier()) {
+		deluge::players::postPlayed(*modelStack->paramCollection, modelStack->paramId,
+		                            deluge::players::PlayerCommand::Kind::CANCEL_OVERRIDES, 0);
+	}
 
 	if (shouldNotify && wasAutomated) {
 		deluge::bridge::notify_modified(*modelStack, getCurrentValue(), true, true, false);

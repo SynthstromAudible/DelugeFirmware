@@ -28,10 +28,10 @@ class ParamManagerForTimeline;
 
 namespace deluge::players {
 
-/// @brief [render] The players' work at the start of each block, with the record events: the commands posted to them
-///        are applied, each sound-family instance whose player does not play the sets it renders from is bound by its
-///        switch routine (a switch the routine was not called at: counted), each player follows its sets, and each is
-///        compared with its manager.
+/// @brief [render] The players' work at the start of each block, with the record events: each sound-family instance
+/// whose player does not play the sets it renders from is bound by its
+///        switch routine (a switch the routine was not called at: counted), each player follows its sets, and (host
+///        builds) each is compared with its manager.
 void playBlock(::Song& song);
 
 /// @brief Where @p clip (nullptr: none) stands, or @p row in it when the row plays on its own: where a bind derives.

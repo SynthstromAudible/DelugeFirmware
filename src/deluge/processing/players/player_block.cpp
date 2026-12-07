@@ -24,9 +24,12 @@
 #include "model/song/song.h"
 #include "modulation/params/param_manager.h"
 #include "processing/audio_output.h"
-#include "processing/players/player_commands.h"
+#include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+
+#include "board_config.h" // PLACE_SDRAM_TEXT: thread-mode work
+#include <optional>
 
 namespace deluge::players {
 
@@ -71,6 +74,11 @@ namespace {
 template <class Player, class Sources>
 void bind_with(Player& player, ParamManagerForTimeline* manager, bool of_clip, const Position& at,
                Sources (*sources_of)(ParamManagerForTimeline&)) {
+	// A bind is many writes the render must not see half made: on the interaction tier the render is held off
+	std::optional<AudioExcludedSection> section;
+	if (!memory::onRenderTier()) {
+		section.emplace();
+	}
 	if (manager == nullptr || !manager->containsAnyMainParamCollections()) {
 		player.unbind();
 		return;
@@ -88,18 +96,19 @@ ParamManagerForTimeline* own_sets(Output& output) {
 	return static_cast<ParamManagerForTimeline*>(bridge::held_params(output, nullptr));
 }
 
-/// Call @p visit with each sound-family player of @p song, the sets its instance renders from, and its switch routine.
+/// Call @p visit with each sound-family player of @p song, the sets its instance renders from, where its clip (or
+/// row) stands, and its switch routine.
 template <class Visit>
 void forEachPlayer(::Song& song, Visit visit) {
 	for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
 		Clip* clip = output->getActiveClip();
 		if (output->type == OutputType::SYNTH) {
 			auto& synth = *static_cast<SoundInstrument*>(output);
-			visit(synth.player(), own_sets(*output), [&] { synth.bindPlayer(); });
+			visit(synth.player(), own_sets(*output), positionOf(clip, nullptr), [&] { synth.bindPlayer(); });
 		}
 		else if (output->type == OutputType::KIT) {
 			auto& kit = *static_cast<Kit*>(output);
-			visit(kit.track_player(), own_sets(*output), [&] { kit.bindTrack(); });
+			visit(kit.track_player(), own_sets(*output), positionOf(clip, nullptr), [&] { kit.bindTrack(); });
 			for (Drum* drum : kit.drums()) {
 				if (drum->type != DrumType::SOUND) {
 					continue;
@@ -110,11 +119,12 @@ void forEachPlayer(::Song& song, Visit visit) {
 					continue; // not rendered while this clip plays
 				}
 				visit(sound.player(), row != nullptr ? &row->paramManager : sound.clipless_params(),
-				      [&] { kit.bindDrum(sound); });
+				      positionOf(clip, row), [&] { kit.bindDrum(sound); });
 			}
 		}
 		else if (output->type == OutputType::AUDIO) {
-			visit(output->track_player(), own_sets(*output), [&] { output->bindPlayer(); });
+			auto& audio = *static_cast<AudioOutput*>(output);
+			visit(audio.track_player(), own_sets(*output), positionOf(clip, nullptr), [&] { audio.bindPlayer(); });
 		}
 	}
 }
@@ -129,24 +139,12 @@ void bindTo(TrackPlayer& player, ParamManagerForTimeline* manager, bool of_clip,
 	bind_with(player, manager, of_clip, at, &trackSourcesOf);
 }
 
-void applyPlayerCommands(::Song& song) {
-	PlayerCommand command;
-	for (std::size_t n = 0; n < 64 && popPlayerCommand(command); n++) {
-		forEachPlayer(song, [&](auto& player, ParamManagerForTimeline* /*manager*/, auto&& /*rebind*/) {
-			if (player.bound() && player.serves(command)) {
-				player.apply(command);
-			}
-		});
-	}
-}
-
 void playBlock(::Song& song) {
-	applyPlayerCommands(song);
-#if ALPHA_OR_BETA_VERSION
+#if ALPHA_OR_BETA_VERSION && defined(DELUGE_HOST)
 	uint32_t mismatches = 0;
 	int32_t switched = 0;
 #endif
-	forEachPlayer(song, [&](auto& player, ParamManagerForTimeline* manager, auto&& rebind) {
+	forEachPlayer(song, [&](auto& player, ParamManagerForTimeline* manager, const Position& at, auto&& rebind) {
 		if (manager == nullptr || !manager->containsAnyMainParamCollections()) {
 			return;
 		}
@@ -157,9 +155,13 @@ void playBlock(::Song& song) {
 			rebind();
 		}
 		else {
-			player.follow({});
+			if (player.sources().playing().manager != manager) {
+				player.repoint(manager); // its row moved: the same sets, held elsewhere
+			}
+			player.follow(at);
 		}
-#if ALPHA_OR_BETA_VERSION
+#if ALPHA_OR_BETA_VERSION && defined(DELUGE_HOST)
+		// The shadow: a test harness's check, so its per-block walk costs no device build anything
 		if (player.bound()) {
 			const bool had = playerShadowFirst.collection != nullptr;
 			mismatches += player.mismatches(&playerShadowFirst, switched);
@@ -169,7 +171,7 @@ void playBlock(::Song& song) {
 		}
 #endif
 	});
-#if ALPHA_OR_BETA_VERSION
+#if ALPHA_OR_BETA_VERSION && defined(DELUGE_HOST)
 	playerShadowBlocks++;
 	playerShadowMismatches += mismatches;
 	playerShadowSwitched += static_cast<uint32_t>(switched);

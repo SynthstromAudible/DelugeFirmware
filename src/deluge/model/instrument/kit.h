@@ -139,6 +139,9 @@ public:
 	void bindPlayer() override;
 	/// @brief The kit's own player's part of the switch routine.
 	void bindTrack();
+	/// @brief What this output's own chain plays, held for the render.
+	[[nodiscard]] deluge::players::TrackPlayer& track_player() { return track_player_; }
+	[[nodiscard]] const deluge::players::TrackPlayer* trackPlayer() const override { return &track_player_; }
 	/// @brief @p drum's part of the switch routine: bound to its row in the active clip, else its clipless set (none
 	///        while the clip has no row for it), its patching from its player.
 	void bindDrum(SoundDrum& drum);
@@ -310,4 +313,7 @@ private:
 	/// The song whose track's record holds the kit's rows (kit_record found them there); null while the kit holds them.
 	mutable Song* rows_song_{nullptr};
 	deluge::model::DrumPool pool_; ///< the kit's drums, owned, by id
+
+private:
+	deluge::players::TrackPlayer track_player_; ///< see track_player()
 };

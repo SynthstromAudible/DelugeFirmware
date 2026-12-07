@@ -125,16 +125,14 @@ public:
 	void grabbed(const ParamCollection& collection, int32_t key, int32_t pos, int32_t length) override;
 	[[nodiscard]] std::optional<int32_t> played(const ParamCollection& collection, int32_t key) const override;
 	[[nodiscard]] bool overriding(const ParamCollection& collection, int32_t key) const override;
-	/// @brief [render] Whether @p command is for a lane of a set this player is bound to.
-	[[nodiscard]] bool serves(const struct PlayerCommand& command) const;
 	/// @brief [render] Apply @p command to its lane's cursor.
 	void apply(const struct PlayerCommand& command) override;
-	/// @brief [render] Take each bound lane's cursor from its collection's manager (the shadow's bind).
-	void adopt_cursors();
 	/// @brief [render] Move each lane's interpolation on by @p samples (the block's ticks).
 	void tick_samples(int32_t samples);
 	/// @brief Whether it plays @p manager's sets.
 	[[nodiscard]] bool plays(const ParamManager& manager) const;
+	/// @brief The sets it plays are now held by @p manager (a row moved): nothing else changes.
+	void repoint(ParamManagerForTimeline* manager);
 	/// @brief How many lanes play another value than their manager does since a bind moved them (switch) and not yet
 	///        stepped at a node, counted apart in @p switched.
 	[[nodiscard]] int32_t mismatches(ShadowMismatch* first, int32_t& switched) const;
@@ -196,16 +194,14 @@ public:
 	void grabbed(const ParamCollection& collection, int32_t key, int32_t pos, int32_t length) override;
 	[[nodiscard]] std::optional<int32_t> played(const ParamCollection& collection, int32_t key) const override;
 	[[nodiscard]] bool overriding(const ParamCollection& collection, int32_t key) const override;
-	/// @brief [render] Whether @p command is for a lane of a set this player is bound to.
-	[[nodiscard]] bool serves(const struct PlayerCommand& command) const;
 	/// @brief [render] Apply @p command to its lane's cursor.
 	void apply(const struct PlayerCommand& command) override;
-	/// @brief [render] Take each bound lane's cursor from its collection's manager (the shadow's bind).
-	void adopt_cursors();
 	/// @brief [render] Move each lane's interpolation on by @p samples (the block's ticks).
 	void tick_samples(int32_t samples);
 	/// @brief Whether it plays @p manager's sets.
 	[[nodiscard]] bool plays(const ParamManager& manager) const;
+	/// @brief The sets it plays are now held by @p manager (a row moved): nothing else changes.
+	void repoint(ParamManagerForTimeline* manager);
 	/// @brief How many lanes play another value than their manager does since a bind moved them (switch) and not yet
 	///        stepped at a node, counted apart in @p switched.
 	[[nodiscard]] int32_t mismatches(ShadowMismatch* first, int32_t& switched) const;
@@ -214,10 +210,10 @@ public:
 
 	/// @brief Its played values, kept across a rebind.
 	struct Kept {
-		PlayedSet<modulation::params::kMaxNumUnpatchedParams> unpatched;
-		PlayedSet<arp::kParamCount> arp;
+		Cursors<modulation::params::kMaxNumUnpatchedParams> unpatched;
+		Cursors<arp::kParamCount> arp;
 	};
-	[[nodiscard]] Kept kept() const { return {unpatched_, arp_}; }
+	[[nodiscard]] Kept kept() const { return {unpatched_.cursors(), arp_.cursors()}; }
 	/// @brief [render] After a rebind that must not change what plays (the audio take loop's next take): each lane
 	///        plays on with the cursor it had in @p kept.
 	/// @return How many lanes the rebind had given another value.

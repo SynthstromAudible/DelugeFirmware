@@ -350,13 +350,15 @@ private:
 	ParamManagerForTimeline clipless_params_; ///< see clipless_params()
 
 public:
-	/// @brief What a kit's own FX and arp, or an audio track's chain, plays, held for the render.
-	[[nodiscard]] deluge::players::TrackPlayer& track_player() { return track_player_; }
+	/// @brief What this output's own chain plays (a kit's FX and arp, an audio track's), or nullptr for an output
+	///        whose chain is its sound's (a synth) or that has none (MIDI, CV).
+	[[nodiscard]] virtual const deluge::players::TrackPlayer* trackPlayer() const { return nullptr; }
 	/// @brief What this track's chain plays from: on the render, its player when it plays @p manager's sets; else
 	///        @p manager's reads.
 	[[nodiscard]] const deluge::players::ParamReads& track_reads(const deluge::players::ManagerReads& manager) const {
-		if (deluge::players::onRenderTier() && track_player_.plays(manager.manager())) {
-			return track_player_;
+		const deluge::players::TrackPlayer* player = trackPlayer();
+		if (deluge::players::onRenderTier() && player != nullptr && player->plays(manager.manager())) {
+			return *player;
 		}
 		deluge::players::noteManagerRead();
 		return manager;
@@ -366,7 +368,4 @@ public:
 	///        automated lane seeks to where the clip stands, any other takes its base; overrides cleared), then the
 	///        switch work from the players (patching, the reverb).
 	virtual void bindPlayer() {}
-
-private:
-	deluge::players::TrackPlayer track_player_; ///< see track_player()
 };

@@ -305,7 +305,9 @@ player bound to it (`ParamCollection::binding()`); a collection that goes unbind
   where the clip stands (an automated lane `seek`s, any other takes its base; overrides cleared), then does the switch
   work from the player (`performInitialPatching`, the reverb). `setActiveClip` and `setupWithoutActiveClip` call it;
   at each block's start `players::playBlock` binds any player whose instance's sets moved without it (counted,
-  `playerLateBinds`). The audio take loop keeps every played value across its rebind (`TrackPlayer::keep`).
+  `playerLateBinds`). A player plays a set, not a manager: a row added, deleted or moved moves its manager, and the
+  player only re-points to it, keeping its cursors. The audio take loop keeps every played value across its rebind
+  (`TrackPlayer::keep`), and a cable relayout (a cable added, removed or re-polarised) each surviving cable's cursor.
 - **Stepping.** The player steps each lane where its manager does, with the same `Context` (`Binding::stepped`, from
   `AutoParam::processCurrentPos`), and follows its manager's seeks and grabs (a playhead move); it ticks at the block's
   tick sites. While recording the manager writes the working copy's drift-back and the player takes its cursor on
@@ -316,8 +318,8 @@ player bound to it (`ParamCollection::binding()`); a collection that goes unbind
   binding found from the collection), so the interaction tier's next read is what plays.
 - **The value playing now** (`players::playingValue`): the shown facts, `SetParamValue`'s and `SetPatchCable`'s old
   value and the take's overridden lanes read the player playing the lane, else the manager.
-- **Shadow.** In alpha builds every block compares each player with its manager (`playerShadowMismatches`, the lanes a
-  switch moved counted apart): render songs print `RS-PLAYER-SHADOW` and `RS-PLAYER-READS`.
+- **Shadow.** In host builds every block compares each player with its manager (`playerShadowMismatches`, the lanes a
+  switch moved counted apart): render songs print `RS-PLAYER-SHADOW` and `RS-PLAYER-READS`. Device builds skip it.
 
 Still the managers': the Sound's reactions to a value change (the param LPF, `recalculatePatchingToParam`, the arp
 rate, the reverb flag) run from the managers' notifies, which read the player on the render; the managers step beside

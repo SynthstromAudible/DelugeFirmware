@@ -221,6 +221,7 @@ bool release(Pick pick) {
 
 void WorkingCopies::count(ParamCollection& collection, int32_t delta) {
 	collection.workingCopies_ = static_cast<uint8_t>(collection.workingCopies_ + delta);
+	collection.workingCopyChanges_++;
 }
 
 WorkingCopy makeWorkingCopy(const bridge::LaneTarget& lane, size_t room, Hold hold) {

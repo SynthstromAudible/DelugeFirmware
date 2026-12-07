@@ -16,6 +16,7 @@
  */
 
 #include "processing/players/published_source.h"
+#include "modulation/automation/auto_param.h"
 #include "modulation/params/lane_snapshot.h"
 #include "modulation/params/param_collection.h"
 #include "project/param_automation.h"
@@ -32,8 +33,12 @@ int32_t PublishedSource::base(int32_t key) const {
 			return *base;
 		}
 	}
-	const project::DocAutoParam* lane = collection_->findDocParamForKey(key);
-	return lane != nullptr ? lane->current_value : 0;
+	if (const project::DocAutoParam* lane = collection_->findDocParamForKey(key)) {
+		return lane->current_value;
+	}
+	// A lane the model does not hold (a default never written): what the engine plays for it, as the render played
+	const AutoParam* cursor = collection_->cursorFor(key);
+	return cursor != nullptr ? cursor->getCurrentValue() : 0;
 }
 
 const modulation::LaneSnapshot* PublishedSource::snapshot() const {
@@ -41,7 +46,7 @@ const modulation::LaneSnapshot* PublishedSource::snapshot() const {
 }
 
 uint32_t PublishedSource::generation() const {
-	return (collection_->publications() << 1) | (collection_->hasWorkingCopies() ? 1u : 0u);
+	return (collection_->publications() << 16) ^ collection_->workingCopyChanges();
 }
 
 } // namespace deluge::players

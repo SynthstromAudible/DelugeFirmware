@@ -36,25 +36,37 @@ struct Position {
 	bool may_interpolate{true};
 };
 
-/// @brief One set's played values: a slot per param in the engine's layout, each slot's play state stepped over the
-///        lane its key names in the bound source. Fixed size: nothing is allocated after it is made.
+/// @brief One played slot: a lane's key, its cursor, and what the set last saw of the lane.
+struct PlayedSlot {
+	int32_t key{};
+	lane_play::PlayState state{};
+	const project::ParamNode* lane_data{}; ///< the lane's nodes when last looked at (compared, never read)
+	int32_t lane_size{};
+	int32_t base{};             ///< the published base when last looked at
+	bool float_interpolation{}; ///< the lane interpolates in float
+	bool stale{}; ///< derived by a bind and not yet stepped at a node (or taken); all-zero, so a set clears by memset
+};
+
+/// @brief Each slot's key and cursor, kept across a rebind.
 template <std::size_t N>
-class PlayedSet {
+struct Cursors {
+	std::array<int32_t, N> keys{};
+	std::array<lane_play::PlayState, N> states{};
+	int32_t count{};
+};
+
+/// @brief One set's played values: a slot per param in the engine's layout, each slot's play state stepped over the
+///        lane its key names in the bound source. The slots are its owner's (PlayedSet): nothing is allocated.
+class PlayedSetCore {
 public:
+	PlayedSetCore(const PlayedSetCore&) = delete;
+	PlayedSetCore& operator=(const PlayedSetCore&) = delete;
+
 	/// @brief Bind to @p source with a slot per key in @p keys, and derive every slot at @p at: an automated lane seeks
 	///        there, any other lane takes its base. Overrides and latches are cleared.
 	/// @param float_slots Whether each slot interpolates in float (indexed like @p keys; empty for none).
 	void bind(const PublishedSource& source, std::span<const int32_t> keys, const Position& at,
-	          std::span<const bool> float_slots = {}) {
-		source_ = source;
-		count_ = static_cast<int32_t>(std::min(keys.size(), N));
-		for (int32_t s = 0; s < count_; s++) {
-			keys_[s] = keys[s];
-			float_[s] = !float_slots.empty() && float_slots[s];
-			derive(s, at);
-		}
-		generation_ = source_.generation();
-	}
+	          std::span<const bool> float_slots = {});
 	/// @brief Bind to nothing: the slots keep their values and are no longer stepped.
 	void unbind() {
 		source_ = {};
@@ -63,103 +75,65 @@ public:
 	[[nodiscard]] bool bound() const { return source_.bound(); }
 	[[nodiscard]] const PublishedSource& source() const { return source_; }
 	[[nodiscard]] int32_t count() const { return count_; }
-	[[nodiscard]] int32_t key(int32_t slot) const { return keys_[slot]; }
+	[[nodiscard]] int32_t key(int32_t slot) const { return slots_[slot].key; }
 
 	/// @brief Follow what the source plays now, if it changed since the last look: a lane whose nodes changed (newly
 	///        automated, recorded, edited, republished) keeps its cursor, which meets the new nodes at the next one it
 	///        reaches, as a manager's does (an edit that moves the cursor at once says so by command); one that lost
-	///        its nodes, and any other lane, takes its base.
-	void follow(const Position& at) {
-		if (!source_.bound() || source_.generation() == generation_) {
-			return;
-		}
-		generation_ = source_.generation();
-		for (int32_t s = 0; s < count_; s++) {
-			const project::LaneView lane = source_.lane(keys_[s]);
-			const bool was_automated = lane_size_[s] != 0;
-			const bool changed = lane.nodes.data() != lane_data_[s] || lane.size() != lane_size_[s];
-			if (lane.empty()) {
-				lane_data_[s] = nullptr;
-				lane_size_[s] = 0;
-				states_[s].value = source_.base(keys_[s]);
-				if (was_automated) {
-					states_[s].stop_interpolating();
-				}
-			}
-			else if (changed) {
-				lane_data_[s] = lane.nodes.data();
-				lane_size_[s] = lane.size();
-			}
-		}
-	}
+	///        its nodes plays its base, and any other lane takes a new base.
+	void follow(const Position& at);
 
-	[[nodiscard]] int32_t value(int32_t slot) const { return states_[slot].value; }
-	[[nodiscard]] bool automated(int32_t slot) const { return lane_size_[slot] != 0; }
-	[[nodiscard]] lane_play::PlayState& state(int32_t slot) { return states_[slot]; }
-	[[nodiscard]] const lane_play::PlayState& state(int32_t slot) const { return states_[slot]; }
-	[[nodiscard]] bool float_interpolation(int32_t slot) const { return float_[slot]; }
+	[[nodiscard]] int32_t value(int32_t slot) const { return slots_[slot].state.value; }
+	[[nodiscard]] bool automated(int32_t slot) const { return slots_[slot].lane_size != 0; }
+	[[nodiscard]] lane_play::PlayState& state(int32_t slot) { return slots_[slot].state; }
+	[[nodiscard]] const lane_play::PlayState& state(int32_t slot) const { return slots_[slot].state; }
+	[[nodiscard]] bool float_interpolation(int32_t slot) const { return slots_[slot].float_interpolation; }
 	/// @brief Whether slot @p slot's cursor has been stepped at a node (or taken) since a bind derived it: a seek after
 	///        a switch and a manager's grab differ until then.
-	[[nodiscard]] bool synced(int32_t slot) const { return synced_[slot]; }
-	void set_synced(int32_t slot) { synced_[slot] = true; }
-	/// @brief Take each slot's cursor from @p other's slot of the same key, where it has one.
+	[[nodiscard]] bool synced(int32_t slot) const { return !slots_[slot].stale; }
+	void set_synced(int32_t slot) { slots_[slot].stale = false; }
+	/// @brief Copy each slot's key and cursor into @p keys and @p states (at least count() long).
+	void copy_cursors(std::span<int32_t> keys, std::span<lane_play::PlayState> states) const;
+	/// @brief Take each slot's cursor from the kept slot of the same key, where there is one.
 	/// @return How many slots took another value than they held.
-	int32_t keep_from(const PlayedSet& other) {
-		int32_t changed = 0;
-		for (int32_t s = 0; s < count_; s++) {
-			const int32_t o = other.slot_of(keys_[s]);
-			if (o >= 0) {
-				changed += states_[s].value != other.states_[o].value ? 1 : 0;
-				states_[s] = other.states_[o];
-				synced_[s] = true;
-			}
-		}
-		return changed;
-	}
+	int32_t keep_from(std::span<const int32_t> keys, std::span<const lane_play::PlayState> states);
 	/// @brief The slot lane @p key plays in, or -1.
-	[[nodiscard]] int32_t slot_of(int32_t key) const {
-		if (key >= 0 && key < count_ && keys_[key] == key) {
-			return key; // a param set's slots are its params
-		}
-		for (int32_t s = 0; s < count_; s++) {
-			if (keys_[s] == key) {
-				return s;
-			}
-		}
-		return -1;
-	}
+	[[nodiscard]] int32_t slot_of(int32_t key) const;
+
+protected:
+	explicit PlayedSetCore(std::span<PlayedSlot> slots) : slots_(slots) {}
+	~PlayedSetCore() = default;
 
 private:
-	void derive(int32_t s, const Position& at) {
-		const project::LaneView lane = source_.lane(keys_[s]);
-		lane_data_[s] = lane.empty() ? nullptr : lane.nodes.data();
-		lane_size_[s] = lane.size();
-		synced_[s] = lane.empty();
-		if (lane.empty()) {
-			states_[s] = lane_play::PlayState{.value = source_.base(keys_[s])};
-			return;
-		}
-		(void)lane_play::seek(lane, states_[s], context(s, at));
-	}
-	[[nodiscard]] lane_play::Context context(int32_t s, const Position& at) const;
+	void derive(PlayedSlot& slot, const Position& at);
 
+	std::span<PlayedSlot> slots_;
 	PublishedSource source_;
 	uint32_t generation_{};
 	int32_t count_{};
-	std::array<int32_t, N> keys_{};
-	std::array<lane_play::PlayState, N> states_{};
-	std::array<const project::ParamNode*, N> lane_data_{};
-	std::array<int32_t, N> lane_size_{};
-	std::array<bool, N> float_{};
-	std::array<bool, N> synced_{};
 };
 
-/// @brief The kernel's context for slot @p s at @p at.
-lane_play::Context play_context(const Position& at, bool float_interpolation);
-
+/// @brief A PlayedSetCore with room for @p N slots.
 template <std::size_t N>
-lane_play::Context PlayedSet<N>::context(int32_t s, const Position& at) const {
-	return play_context(at, float_[s]);
-}
+class PlayedSet final : public PlayedSetCore {
+public:
+	PlayedSet() : PlayedSetCore(storage_) {}
+	[[nodiscard]] Cursors<N> cursors() const {
+		Cursors<N> kept;
+		kept.count = count();
+		copy_cursors(kept.keys, kept.states);
+		return kept;
+	}
+	int32_t keep_from(const Cursors<N>& kept) {
+		return PlayedSetCore::keep_from(std::span{kept.keys}.first(static_cast<std::size_t>(kept.count)),
+		                                std::span{kept.states}.first(static_cast<std::size_t>(kept.count)));
+	}
+
+private:
+	std::array<PlayedSlot, N> storage_{};
+};
+
+/// @brief The kernel's context at @p at, for a lane that interpolates in float or not.
+lane_play::Context play_context(const Position& at, bool float_interpolation);
 
 } // namespace deluge::players

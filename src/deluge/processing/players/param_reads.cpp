@@ -16,6 +16,7 @@
  */
 
 #include "processing/players/param_reads.h"
+#include "board_config.h" // PLACE_SDRAM_TEXT: thread-mode work
 #include "modulation/params/arp_param_set.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
