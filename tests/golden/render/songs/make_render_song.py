@@ -828,8 +828,8 @@ def _expression_clip(attributes: str, playing: bool, mono: str, rows: str) -> st
 # A MIDI instrument on the lower MPE zone with two clips, each holding two notes whose rows bend and slide (per-row MPE)
 # under a clip-wide channel pressure (mono expression): the second clip is launched mid-render, so what the render sends
 # covers the stepping, the ramps' interpolation and a switch between clips of one instrument.
-def midi_mpe_parts() -> tuple[str, str]:
-    """The MIDI instrument and its two clips."""
+def midi_mpe_parts(dry: bool = False) -> tuple[str, str]:
+    """The MIDI instrument and its two clips (no expression, when @p dry)."""
     instrument = '\t\t<mpeZone zone="lower" suffix="-1" />\n'
     first = _expression_clip(
         'midiChannel="16"',
@@ -859,12 +859,16 @@ def midi_mpe_parts() -> tuple[str, str]:
             _stepped(0x00000000, 0x7FFFFFFF, 48),
         ),
     )
+    if dry:
+        first, second = (
+            re.sub(r"\s*<expressionData [^>]*/>", "", c) for c in (first, second)
+        )
     return instrument, first + second
 
 
 # A CV instrument with its clip's pitch bend ramping (mono expression) and its row's Y stepping (CV 2 follows Y).
-def cv_expression_parts() -> tuple[str, str]:
-    """The CV instrument and its clip."""
+def cv_expression_parts(dry: bool = False) -> tuple[str, str]:
+    """The CV instrument and its clip (no expression, when @p dry)."""
     instrument = '\t\t<cvChannel channel="0" cv2Source="1" />\n'
     clip = _expression_clip(
         'cvChannel="0"',
@@ -877,6 +881,8 @@ def cv_expression_parts() -> tuple[str, str]:
             _stepped(0x00000000, 0x60000000, 96),
         ),
     )
+    if dry:
+        clip = re.sub(r"\s*<expressionData [^>]*/>", "", clip)
     return instrument, clip
 
 
@@ -1739,6 +1745,8 @@ SONGS = {
     "RS_MPE_AUTOMATION": lambda v: parts_song(v, [mpe_automation_parts()]),
     "RS_MIDI_MPE": lambda v: parts_song(v, [midi_mpe_parts()]),
     "RS_CV_EXPRESSION": lambda v: parts_song(v, [cv_expression_parts()]),
+    "RS_MIDI_MPE_DRY": lambda v: parts_song(v, [midi_mpe_parts(dry=True)]),
+    "RS_CV_EXPRESSION_DRY": lambda v: parts_song(v, [cv_expression_parts(dry=True)]),
     "RS_LAUNCH_SEEK": lambda v: parts_song(v, [launch_seek_parts()]),
     "RS_LAUNCH_SEEK_DRY": lambda v: parts_song(v, [launch_seek_parts(dry=True)]),
     "RS_MPE_AUTOMATION_DRY": lambda v: parts_song(v, [mpe_automation_parts(dry=True)]),

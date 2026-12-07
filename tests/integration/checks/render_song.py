@@ -558,7 +558,18 @@ def run(gate):
         if not gate.require_standard(dry_result):
             return
         _check_width(gate, dry_result, dry)
-        if dry_path.read_bytes() == pcm:
+        if gate.env.get("RENDER_RECORD_OUTPUTS") == "1":
+            # A MIDI or CV instrument's expression changes what is sent, not the audio: the twins' outputs must differ
+            sent = [
+                (r.last("RS-MIDI-OUT "), r.last("RS-CV ")) for r in (result, dry_result)
+            ]
+            if sent[0] == sent[1]:
+                gate.fail(
+                    f"RS-FX — the expression changed nothing sent: {generated} sends as {dry}"
+                )
+            else:
+                gate.say(f"RS-FX {generated} sends differently from {dry}")
+        elif dry_path.read_bytes() == pcm:
             gate.fail(
                 f"RS-FX — the effects changed nothing: {generated} renders as {dry}"
             )
