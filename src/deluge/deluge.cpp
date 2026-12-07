@@ -296,10 +296,10 @@ void queueEvent(QueuedEvent event) {
 	queuedEvent(eventQueueCount++) = event;
 }
 
-/// Whether a press on (x, y) plays notes at the velocity it was pressed with, in the UI it's going to: keyboard view's
-/// main pads (in a layout that uses it), and the audition pads in clip and automation view. Only these are measured.
+/// Whether a press on (x, y) plays notes at the velocity it was pressed with (keyboard or audition pads with an
+/// instrument)
 bool padUsesVelocity(int32_t x, int32_t y) {
-	UI* ui = getCurrentUI();
+	UI* ui = getUIShowingColumn(x);
 	if (ui == &keyboardScreen) {
 		return keyboardScreen.padUsesVelocity(x, y);
 	}
