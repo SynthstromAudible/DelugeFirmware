@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "base/function_ref.h"
 #include "processing/players/sound_player.h"
 
 #include "bench/render_profile.h"
@@ -625,6 +626,17 @@ public:
 
 	void notifyValueChangeViaLPF(int32_t p, bool shouldDoParamLPF, const deluge::bridge::LaneTarget& lane,
 	                             int32_t oldValue, int32_t newValue, bool fromAutomation);
+	/// @brief As notifyValueChangeViaLPF() with a lane, the owner stack built by @p ownerStack into the memory given.
+	void notifyValueChangeViaLPF(int32_t p, bool shouldDoParamLPF,
+	                             deluge::base::function_ref<ModelStackWithThreeMainThings*(void*)> ownerStack,
+	                             int32_t oldValue, int32_t newValue, bool fromAutomation);
+	/// @brief A value this sound's player plays changed from @p old_value to @p new_value: the sound's reactions (the
+	///        param LPF, the patching, the arp rate, the reverb, the view), which the managers no longer make for the
+	///        sets a player plays. [render], or [interaction] with the render held off (a command).
+	void playedValueChanged(deluge::players::SetKind kind, int32_t key, int32_t old_value, int32_t new_value);
+	/// @brief The stack of this sound as its owner plays it, with @p manager's params, in @p memory
+	/// (MODEL_STACK_MAX_SIZE).
+	[[nodiscard]] virtual ModelStackWithThreeMainThings* playerOwnerStack(void* memory, ParamManager* manager) = 0;
 	void deleteMultiRange(int32_t s, int32_t r);
 	void wontBeRenderedForAWhile();
 	virtual ArpeggiatorBase* getArp() = 0;
@@ -759,5 +771,5 @@ private:
 	static void noteVoicesEdit();
 
 private:
-	deluge::players::SoundPlayer player_; ///< see player()
+	deluge::players::SoundPlayer player_{*this}; ///< see player()
 };

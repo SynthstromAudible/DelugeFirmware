@@ -533,6 +533,10 @@ void ParamManagerForTimeline::processCurrentPos(ModelStackWithThreeMainThings* m
 	}
 }
 
+void ParamManagerForTimeline::tellViewPlayedValueChanged() {
+	view.notifyParamAutomationOccurred(this);
+}
+
 void ParamManagerForTimeline::expectEvent(TimelineCounter* timeline) {
 	if (playbackHandler.isEitherClockActive() && (!timeline || timeline->isPlayingAutomationNow())) {
 		ticksTilNextEvent = 0;

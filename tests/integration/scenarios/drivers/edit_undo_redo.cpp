@@ -6367,6 +6367,42 @@ void playerSwitchTarget(Song* song) {
 	}
 }
 
+// One reaction per change: an edit to a playing sound's patched param reacts once, from its player.
+void playerReactionTarget(Song* song) {
+	namespace players = deluge::players;
+	std::fprintf(io.out, "# target player-reaction\n");
+	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+		if (output->type != OutputType::SYNTH || output->getActiveClip() == nullptr) {
+			continue;
+		}
+		auto& synth = *static_cast<SoundInstrument*>(output);
+		synth.bindPlayer();
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithAutoParam* lane = setupModelStackWithThreeMainThingsButNoNoteRow(
+		                                    memory, song, deluge::model::owner_of(synth), output->getActiveClip(),
+		                                    &output->getActiveClip()->paramManager)
+		                                    ->getPatchedAutoParamFromId(deluge::modulation::params::LOCAL_LPF_FREQ);
+		const std::optional<deluge::project::ParamAddress> address = deluge::edits::addressFor(*lane);
+		if (!address || !lane->laneView().empty()) {
+			continue; // an unautomated lane: one edit is one value change
+		}
+		const int32_t value = lane->autoParam->getCurrentValue() ^ 0x01000000;
+		const uint32_t lpfBefore = players::soundLpfReactions;
+		const uint32_t playerBefore = players::playerReactions;
+		deluge::edits::Context ctx{*song, song->project};
+		deluge::edits::SetParamValue edit{*address, value, 0, 0, deluge::edits::SetParamValue::Resolve::WRITE};
+		if (deluge::edits::apply(ctx, edit) != Error::NONE) {
+			continue;
+		}
+		check(players::soundLpfReactions - lpfBefore == 1, "player-reaction: one LPF reaction for one edit");
+		check(players::playerReactions - playerBefore == 1, "player-reaction: the player made it");
+		check(synth.player().patched(deluge::modulation::params::LOCAL_LPF_FREQ) == value,
+		      "player-reaction: the player plays the edit");
+		actionLogger.deleteAllLogs();
+		return;
+	}
+}
+
 // Every published snapshot holds every lane's base under the key its lanes use, nodes or not: a base edited with the
 // clock stopped on a lane without nodes is in the next snapshot, and a snapshot that cannot be built leaves the
 // published one in place until the next publish.
@@ -7645,6 +7681,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	stagedSnapshotTarget(song);
 	playerBindTarget(song);
 	playerSwitchTarget(song);
+	playerReactionTarget(song);
 	basePublishedTarget(song);
 	routingPublishedTarget(song);
 	cliplessPublishedTarget(song);

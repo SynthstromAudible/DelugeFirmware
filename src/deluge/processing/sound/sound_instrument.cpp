@@ -315,6 +315,12 @@ void SoundInstrument::setupWithoutActiveClip(ModelStack* modelStack) {
 	Instrument::setupWithoutActiveClip(modelStack);
 }
 
+ModelStackWithThreeMainThings* SoundInstrument::playerOwnerStack(void* memory, ParamManager* manager) {
+	return setupModelStackWithSong(memory, currentSong)
+	    ->addTimelineCounter(activeClip)
+	    ->addOtherTwoThingsButNoNoteRow(deluge::model::owner_of(*static_cast<Output*>(this)), manager);
+}
+
 void SoundInstrument::bindPlayer() {
 	auto* sets = activeClip != nullptr
 	                 ? &activeClip->paramManager

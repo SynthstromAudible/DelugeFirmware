@@ -30,6 +30,7 @@ class ModelStackWithTimelineCounter;
 
 class SoundDrum final : public Sound, public Drum, public RenderingDrumsLink {
 public:
+	ModelStackWithThreeMainThings* playerOwnerStack(void* memory, ParamManager* manager) override;
 	/// @brief The params this drum plays while its kit has no clip with its row, or nullptr when it holds none. Its
 	/// own: built from the model's (owner, none) lanes, or the set a clip left when it went.  [interaction] [audio]
 	[[nodiscard]] ParamManagerForTimeline* clipless_params() {

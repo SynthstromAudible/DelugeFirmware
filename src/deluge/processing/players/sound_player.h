@@ -27,6 +27,8 @@
 #include <cstdint>
 
 class ParamManager;
+class Sound;
+class Output;
 class ParamManagerForTimeline;
 namespace deluge::modulation {
 class CompiledRouting;
@@ -79,9 +81,12 @@ struct Bound {
 
 /// @brief What a sound plays — a synth's or a sound drum's — held for the render: its played values in the engine's
 ///        layout, stepped over the published sets it is bound to.
-class SoundPlayer final : public Binding, public ParamReads {
+class SoundPlayer final : public Binding, public ParamReads, public ChangeSink {
 public:
-	SoundPlayer() = default;
+	/// @param owner The sound it plays, told of each change to a value it plays (its reactions).
+	explicit SoundPlayer(Sound& owner);
+	/// @brief A player no sound owns (a test's probe): it reacts to nothing.
+	SoundPlayer();
 	SoundPlayer(const SoundPlayer&) = delete;
 	SoundPlayer& operator=(const SoundPlayer&) = delete;
 	~SoundPlayer();
@@ -118,6 +123,7 @@ public:
 	[[nodiscard]] const Bound<SoundSources>& sources() const { return sources_; }
 
 	void sourceGone(const ParamCollection& collection) override;
+	void changed(SetKind kind, int32_t key, int32_t old_value, int32_t new_value) override;
 	void stepped(const ParamCollection& collection, int32_t key, const lane_play::Context& where, bool plays_published,
 	             bool copy_written, const lane_play::PlayState& manager) override;
 	void ticked_ticks(const ParamCollection& collection, int32_t ticks) override;
@@ -149,12 +155,14 @@ private:
 	PlayedSet<kMaxNumPatchCables> cables_;
 	PlayedSet<arp::kParamCount> arp_;
 	const modulation::CompiledRouting* routing_{};
+	Sound* owner_{};
 };
 
 /// @brief What a track plays — a kit's own FX and arp, an audio track's chain — held for the render.
-class TrackPlayer final : public Binding, public ParamReads {
+class TrackPlayer final : public Binding, public ParamReads, public ChangeSink {
 public:
-	TrackPlayer() = default;
+	/// @param owner The output whose chain it plays (its changes reach the view).
+	explicit TrackPlayer(Output& owner);
 	TrackPlayer(const TrackPlayer&) = delete;
 	TrackPlayer& operator=(const TrackPlayer&) = delete;
 	~TrackPlayer();
@@ -187,6 +195,7 @@ public:
 	[[nodiscard]] const Bound<TrackSources>& sources() const { return sources_; }
 
 	void sourceGone(const ParamCollection& collection) override;
+	void changed(SetKind kind, int32_t key, int32_t old_value, int32_t new_value) override;
 	void stepped(const ParamCollection& collection, int32_t key, const lane_play::Context& where, bool plays_published,
 	             bool copy_written, const lane_play::PlayState& manager) override;
 	void ticked_ticks(const ParamCollection& collection, int32_t ticks) override;
@@ -220,6 +229,7 @@ public:
 	int32_t keep(const Kept& kept);
 
 private:
+	Output* owner_;
 	Bound<TrackSources> sources_;
 	PlayedSet<modulation::params::kMaxNumUnpatchedParams> unpatched_;
 	PlayedSet<arp::kParamCount> arp_;

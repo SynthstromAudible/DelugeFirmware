@@ -46,6 +46,7 @@ void PlayedSetCore::follow(const Position& /*at*/) {
 			slot.lane_data = nullptr;
 			slot.lane_size = 0;
 			const int32_t base = source_.base(slot.key);
+			const int32_t before = slot.state.value;
 			if (was_automated) {
 				// Its nodes gone, it plays its base: no interpolation, no override over nodes it no longer has
 				slot.state.value = base;
@@ -56,6 +57,7 @@ void PlayedSetCore::follow(const Position& /*at*/) {
 				slot.state.value = base; // a new base; a value played over the old one (a TEMPORARY) stays
 			}
 			slot.base = base;
+			report(static_cast<int32_t>(&slot - slots_.data()), before);
 		}
 		else if (lane.nodes.data() != slot.lane_data || lane.size() != slot.lane_size) {
 			slot.lane_data = lane.nodes.data();
@@ -112,7 +114,9 @@ void PlayedSetCore::tick_moving(Tick tick) {
 				moving_[w] &= ~(1u << bit); // still: no tick looks at it until it may move again
 				continue;
 			}
+			const int32_t before = state.value;
 			tick(state);
+			report(s, before);
 		}
 	}
 }

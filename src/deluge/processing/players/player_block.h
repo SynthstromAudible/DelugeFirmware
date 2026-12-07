@@ -57,6 +57,10 @@ extern ShadowMismatch playerShadowFirst;
 extern uint32_t playerLateBinds;
 /// Render reads that fell back to a manager for want of a player playing it.
 extern uint32_t playerManagerReads;
+/// Value changes a player dispatched to its owner (the Sound's reactions, the view flag).
+extern uint32_t playerReactions;
+/// Param LPF reactions the Sound made (notifyValueChangeViaLPF), whoever asked.
+extern uint32_t soundLpfReactions;
 /// The audio take loop's rebinds, and the played values they changed (each a value the next take lost).
 extern uint32_t playerTakeLoops;
 extern uint32_t playerTakeLoopChanges;

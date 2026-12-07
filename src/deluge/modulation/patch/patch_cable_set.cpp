@@ -980,7 +980,8 @@ void PatchCableSet::notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarge
 
 	ParamCollection::notifyParamModifiedInSomeWay(lane, oldValue, automationChanged, automatedBefore, automatedNow);
 
-	if (lane.timeline == nullptr || static_cast<Clip*>(lane.timeline)->isActiveOnOutput()) {
+	// A set a player plays: the player recalculates the patching (Sound::playedValueChanged)
+	if (binding() == nullptr && (lane.timeline == nullptr || static_cast<Clip*>(lane.timeline)->isActiveOnOutput())) {
 		int32_t currentValue = lane.auto_param->getCurrentValue();
 		bool currentValueChanged = (oldValue != currentValue);
 

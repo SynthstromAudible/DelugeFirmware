@@ -40,6 +40,8 @@ uint32_t playerShadowSwitched = 0;
 ShadowMismatch playerShadowFirst{};
 uint32_t playerLateBinds = 0;
 uint32_t playerManagerReads = 0;
+uint32_t playerReactions = 0;
+uint32_t soundLpfReactions = 0;
 uint32_t playerTakeLoops = 0;
 uint32_t playerTakeLoopChanges = 0;
 #endif

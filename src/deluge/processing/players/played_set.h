@@ -36,6 +36,18 @@ struct Position {
 	bool may_interpolate{true};
 };
 
+/// @brief Which of an instance's sets a slot is in, for whoever reacts to its changes.
+enum class SetKind : uint8_t { UNPATCHED, PATCHED, CABLES, ARP };
+
+/// @brief Told when a slot's played value changes (not at a bind, whose switch work covers it).
+class ChangeSink {
+public:
+	virtual void changed(SetKind kind, int32_t key, int32_t old_value, int32_t new_value) = 0;
+
+protected:
+	~ChangeSink() = default;
+};
+
 /// @brief One played slot: a lane's key, its cursor, and what the set last saw of the lane.
 struct PlayedSlot {
 	int32_t key{};
@@ -103,6 +115,17 @@ public:
 	int32_t keep_from(std::span<const int32_t> keys, std::span<const lane_play::PlayState> states);
 	/// @brief The slot lane @p key plays in, or -1.
 	[[nodiscard]] int32_t slot_of(int32_t key) const;
+	/// @brief Tell @p sink of each change to a slot's value, as a set of kind @p kind.
+	void listen(ChangeSink* sink, SetKind kind) {
+		sink_ = sink;
+		kind_ = kind;
+	}
+	/// @brief Slot @p slot played @p before: tell the sink if its value is now another.
+	void report(int32_t slot, int32_t before) const {
+		if (sink_ != nullptr && slots_[slot].state.value != before) {
+			sink_->changed(kind_, slots_[slot].key, before, slots_[slot].state.value);
+		}
+	}
 	/// @brief Move each interpolating cursor on by @p samples (or @p ticks), looking only at slots that may be moving.
 	void tick_samples(int32_t samples, int32_t time_per_tick_inverse);
 	void tick_ticks(int32_t ticks);
@@ -119,6 +142,8 @@ private:
 
 	std::span<PlayedSlot> slots_;
 	std::span<uint32_t> moving_; ///< a bit per slot whose cursor may be interpolating
+	ChangeSink* sink_{};
+	SetKind kind_{SetKind::UNPATCHED};
 	PublishedSource source_;
 	uint32_t generation_{};
 	int32_t count_{};

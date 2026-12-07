@@ -23,7 +23,10 @@
 #include "mem_functions.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
+#include "model/clip/instrument_clip.h"
 #include "model/instrument/kit.h"
+#include "model/lane_owner.h"
+#include "model/model_stack.h"
 #include "model/project_bridge/arp_bridge.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/song/song.h"
@@ -218,4 +221,12 @@ void SoundDrum::drumWontBeRenderedForAWhile() {
 
 std::string SoundDrum::getDrumName() {
 	return name();
+}
+
+ModelStackWithThreeMainThings* SoundDrum::playerOwnerStack(void* memory, ParamManager* manager) {
+	// The kit's active clip (the reactions read the params and the sound, not the row)
+	Clip* clip = kit != nullptr ? kit->getActiveClip() : nullptr;
+	return setupModelStackWithSong(memory, currentSong)
+	    ->addTimelineCounter(clip)
+	    ->addOtherTwoThingsButNoNoteRow(deluge::model::owner_of(*static_cast<Drum*>(this)), manager);
 }

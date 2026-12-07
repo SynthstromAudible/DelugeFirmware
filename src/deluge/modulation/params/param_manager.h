@@ -258,6 +258,9 @@ public:
 	void notifyPingpongOccurred(ModelStackWithThreeMainThings* modelStack);
 	void ensureSomeParamCollections(); // Freezes if empty - the DEFINITELY_SOME loops require at least one
 	bool mightContainAutomation();
+	/// @brief A value played from these params changed: the view hears of it (a player's reactions, which may not
+	///        include the UI themselves).
+	void tellViewPlayedValueChanged();
 
 	ParamManagerForTimeline* toForTimeline() override;
 

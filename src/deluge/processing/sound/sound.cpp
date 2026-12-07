@@ -20,6 +20,7 @@
 #include "model/project_bridge/param_build.h"
 #include "model/project_bridge/param_held.h"
 #include "modulation/params/arp_param_set.h"
+#include "processing/players/player_block.h"
 
 #include "bench/render_profile.h"
 #include "definitions_cxx.hpp"
@@ -1520,6 +1521,17 @@ deluge::model::ReverbCandidate Sound::reverbCandidate(deluge::model::ReverbCandi
 // knob right now
 void Sound::notifyValueChangeViaLPF(int32_t p, bool shouldDoParamLPF, const deluge::bridge::LaneTarget& lane,
                                     int32_t oldValue, int32_t newValue, bool fromAutomation) {
+	notifyValueChangeViaLPF(
+	    p, shouldDoParamLPF, [&](void* memory) { return deluge::bridge::owner_stack_of(lane, memory); }, oldValue,
+	    newValue, fromAutomation);
+}
+
+void Sound::notifyValueChangeViaLPF(int32_t p, bool shouldDoParamLPF,
+                                    deluge::base::function_ref<ModelStackWithThreeMainThings*(void*)> ownerStack,
+                                    int32_t oldValue, int32_t newValue, bool fromAutomation) {
+#if ALPHA_OR_BETA_VERSION
+	deluge::players::soundLpfReactions++;
+#endif
 
 	if (skippingRendering) {
 		goto dontDoLPF;
@@ -1541,7 +1553,7 @@ void Sound::notifyValueChangeViaLPF(int32_t p, bool shouldDoParamLPF, const delu
 			// If it was a different param, tell it to stop so that we can have it
 			if (paramLPF.p != p) {
 				alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-				stopParamLPF(deluge::bridge::owner_stack_of(lane, modelStackMemory)->addSoundFlags());
+				stopParamLPF(ownerStack(modelStackMemory)->addSoundFlags());
 			}
 
 			// Otherwise, keep its current state, and just tell it it's going somewhere new
@@ -1560,9 +1572,64 @@ changeWhereParamLPFGoing:
 	else {
 dontDoLPF:
 		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithThreeMainThings* modelStackCopy = deluge::bridge::owner_stack_of(lane, modelStackMemory);
+		ModelStackWithThreeMainThings* modelStackCopy = ownerStack(modelStackMemory);
 
 		patchedParamPresetValueChanged(p, modelStackCopy->addSoundFlags(), oldValue, newValue);
+	}
+}
+
+void Sound::playedValueChanged(deluge::players::SetKind kind, int32_t key, int32_t old_value, int32_t new_value) {
+	using deluge::players::SetKind;
+	ParamManagerForTimeline* manager = player_.sources().playing().manager;
+	if (manager == nullptr) {
+		return;
+	}
+	manager->tellViewPlayedValueChanged();
+	switch (kind) {
+	case SetKind::PATCHED: {
+		notifyValueChangeViaLPF(
+		    key, true, [&](void* memory) { return playerOwnerStack(memory, manager); }, old_value, new_value, false);
+		const bool automated = player_.automated(key);
+		if (key == params::GLOBAL_REVERB_AMOUNT && !automated) {
+			AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
+		}
+		// A source's level crossing silence makes its cables usable or not (as PatchedParamSet's notify did)
+		switch (key) {
+		case params::LOCAL_OSC_A_VOLUME:
+		case params::LOCAL_OSC_B_VOLUME:
+		case params::LOCAL_DX7_LEVEL:
+		case params::LOCAL_NOISE_VOLUME:
+		case params::LOCAL_MODULATOR_0_VOLUME:
+		case params::LOCAL_MODULATOR_1_VOLUME:
+		case params::LOCAL_CARRIER_0_FEEDBACK:
+		case params::LOCAL_CARRIER_1_FEEDBACK:
+		case params::LOCAL_MODULATOR_0_FEEDBACK:
+		case params::LOCAL_MODULATOR_1_FEEDBACK: {
+			constexpr int32_t kSilent = std::numeric_limits<int32_t>::min();
+			if ((automated || old_value != kSilent) != (automated || new_value != kSilent)) {
+				manager->getPatchCableSet()->setupPatching(*this, *manager);
+			}
+			break;
+		}
+		default:
+			break;
+		}
+		break;
+	}
+	case SetKind::CABLES: {
+		PatchSource source;
+		deluge::synth::CableTarget destination;
+		PatchCableSet::dissectParamId(key, &destination, &source);
+		recalculatePatchingToParam(destination.param_index(), manager);
+		break;
+	}
+	case SetKind::ARP:
+		if (key == static_cast<int32_t>(deluge::arp::param::kRate.value)) {
+			recalculatePatchingToParam(params::GLOBAL_ARP_RATE, manager);
+		}
+		break;
+	case SetKind::UNPATCHED:
+		break;
 	}
 }
 

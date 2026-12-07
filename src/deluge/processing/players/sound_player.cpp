@@ -17,6 +17,7 @@
 
 #include "processing/players/sound_player.h"
 #include "board_config.h" // PLACE_SDRAM_TEXT: thread-mode work
+#include "model/output.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/params/arp_param_set.h"
 #include "modulation/params/cable_structure.h"
@@ -27,7 +28,9 @@
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/player_block.h"
 #include "processing/players/player_commands.h"
+#include "processing/sound/sound.h"
 #include "synth/matrix/program.h"
 #include <algorithm>
 #include <initializer_list>
@@ -123,14 +126,15 @@ void step_slot(PlayedSetCore& set, int32_t key, const lane_play::Context& where,
 	if (s < 0) {
 		return;
 	}
+	const int32_t before = set.value(s);
 	if (copy_written) {
 		set.state(s) = manager; // the manager wrote the lane: one writer
 		set.set_synced(s);
-		return;
 	}
-	if (lane_play::step(set.source().lane(key), set.state(s), where, nullptr, plays_published).at_node) {
+	else if (lane_play::step(set.source().lane(key), set.state(s), where, nullptr, plays_published).at_node) {
 		set.set_synced(s);
 	}
+	set.report(s, before);
 }
 
 void tick_samples_of(PlayedSetCore& set, int32_t samples, int32_t time_per_tick_inverse) {
@@ -177,6 +181,7 @@ void apply_to(PlayedSetCore& set, const PlayerCommand& command) {
 	if (s < 0) {
 		return;
 	}
+	const int32_t before = set.value(s);
 	lane_play::PlayState& state = set.state(s);
 	switch (command.kind) {
 	case PlayerCommand::Kind::OVERRIDE:
@@ -199,6 +204,7 @@ void apply_to(PlayedSetCore& set, const PlayerCommand& command) {
 		lane_play::cancel_override(state);
 		break;
 	}
+	set.report(s, before);
 }
 
 /// Whichever of @p sets reads @p collection, or nullptr: one loop, not a copy of the caller's work per set.
@@ -259,6 +265,26 @@ TrackSources trackSourcesOf(ParamManagerForTimeline& manager) {
 		sources.arp = PublishedSource{*arp};
 	}
 	return sources;
+}
+
+SoundPlayer::SoundPlayer() {
+	unpatched_.listen(this, SetKind::UNPATCHED);
+	patched_.listen(this, SetKind::PATCHED);
+	cables_.listen(this, SetKind::CABLES);
+	arp_.listen(this, SetKind::ARP);
+}
+
+SoundPlayer::SoundPlayer(Sound& owner) : SoundPlayer() {
+	owner_ = &owner;
+}
+
+void SoundPlayer::changed(SetKind kind, int32_t key, int32_t old_value, int32_t new_value) {
+#if ALPHA_OR_BETA_VERSION
+	playerReactions++;
+#endif
+	if (owner_ != nullptr) {
+		owner_->playedValueChanged(kind, key, old_value, new_value);
+	}
 }
 
 SoundPlayer::~SoundPlayer() {
@@ -410,8 +436,10 @@ void SoundPlayer::sought(const ParamCollection& collection, int32_t key, const l
 	    collection,
 	    [&](PlayedSetCore& set) {
 		    if (const int32_t slot = set.slot_of(key); slot >= 0) {
+			    const int32_t before = set.value(slot);
 			    (void)lane_play::seek(set.source().lane(key), set.state(slot), where);
 			    set.set_synced(slot);
+			    set.report(slot, before);
 		    }
 	    },
 	    unpatched_, patched_, cables_, arp_);
@@ -422,7 +450,9 @@ void SoundPlayer::grabbed(const ParamCollection& collection, int32_t key, int32_
 	    collection,
 	    [&](PlayedSetCore& set) {
 		    if (const int32_t slot = set.slot_of(key); slot >= 0) {
+			    const int32_t before = set.value(slot);
 			    (void)lane_play::grab(set.source().lane(key), set.state(slot), pos, length);
+			    set.report(slot, before);
 		    }
 	    },
 	    unpatched_, patched_, cables_, arp_);
@@ -456,6 +486,25 @@ bool SoundPlayer::plays(const ParamManager& manager) const {
 	// moved), its collections do not
 	return bound()
 	       && sources_.playing().unpatched.collection() == const_cast<ParamManager&>(manager).getUnpatchedParamSet();
+}
+
+TrackPlayer::TrackPlayer(Output& owner) : owner_(&owner) {
+	unpatched_.listen(this, SetKind::UNPATCHED);
+	arp_.listen(this, SetKind::ARP);
+}
+
+void TrackPlayer::changed(SetKind kind, int32_t key, int32_t old_value, int32_t new_value) {
+#if ALPHA_OR_BETA_VERSION
+	playerReactions++;
+#endif
+	// A kit's own FX and arp and an audio track's chain react to nothing but the view
+	(void)kind;
+	(void)key;
+	(void)old_value;
+	(void)new_value;
+	if (ParamManagerForTimeline* manager = sources_.playing().manager) {
+		manager->tellViewPlayedValueChanged();
+	}
 }
 
 TrackPlayer::~TrackPlayer() {
@@ -534,8 +583,10 @@ void TrackPlayer::sought(const ParamCollection& collection, int32_t key, const l
 	    collection,
 	    [&](PlayedSetCore& set) {
 		    if (const int32_t slot = set.slot_of(key); slot >= 0) {
+			    const int32_t before = set.value(slot);
 			    (void)lane_play::seek(set.source().lane(key), set.state(slot), where);
 			    set.set_synced(slot);
+			    set.report(slot, before);
 		    }
 	    },
 	    unpatched_, arp_);
@@ -546,7 +597,9 @@ void TrackPlayer::grabbed(const ParamCollection& collection, int32_t key, int32_
 	    collection,
 	    [&](PlayedSetCore& set) {
 		    if (const int32_t slot = set.slot_of(key); slot >= 0) {
+			    const int32_t before = set.value(slot);
 			    (void)lane_play::grab(set.source().lane(key), set.state(slot), pos, length);
+			    set.report(slot, before);
 		    }
 	    },
 	    unpatched_, arp_);

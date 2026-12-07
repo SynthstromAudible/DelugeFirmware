@@ -646,6 +646,10 @@ void PatchedParamSet::notifyParamModifiedInSomeWay(const deluge::bridge::LaneTar
                                                    bool automationChanged, bool automatedBefore, bool automatedNow) {
 	ParamSet::notifyParamModifiedInSomeWay(lane, oldValue, automationChanged, automatedBefore, automatedNow);
 
+	// A set a player plays: the player makes the Sound's reactions (Sound::playedValueChanged)
+	if (binding() != nullptr) {
+		return;
+	}
 	// If the Clip is active (or there isn't one)...
 	if (lane.timeline == nullptr || static_cast<Clip*>(lane.timeline)->isActiveOnOutput()) {
 		int32_t current_value = lane.auto_param->getCurrentValue();
