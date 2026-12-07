@@ -39,14 +39,14 @@ namespace deluge::synth::fp {
 
 /// @brief What strikes or drives the resonator.
 enum class ExciterKind : uint8_t {
-	BURST,     ///< White noise falling 60 dB over its shape (samples).
-	MALLET,    ///< A smooth strike its shape (samples) wide.
-	PARTICLES, ///< Dust: impulses with its shape the chance a sample.
+	NOISE,  ///< Noise: white noise falling 60 dB over its shape (samples).
+	MALLET, ///< Mallet: a smooth strike its shape (samples) wide.
+	GRAINS, ///< Grains: dust, impulses with its shape the chance a sample.
 };
 
 /// @brief What rings.
 enum class ResonatorKind : uint8_t {
-	FIR_STRING, ///< fp::FirString: a plucked string, its loop FIR only.
+	STRING, ///< String: fp::FirString, a plucked string, its loop FIR only.
 };
 
 /// @brief An exciter into a resonator, per part: a block-only pool stage with a line per part (has_lines).
@@ -72,8 +72,8 @@ struct ResonatorStage {
 	};
 	/// @brief The sound's kinds, taken by each part at its start.
 	struct SettingsT {
-		ExciterKind exciter = ExciterKind::BURST;
-		ResonatorKind resonator = ResonatorKind::FIR_STRING;
+		ExciterKind exciter = ExciterKind::NOISE;
+		ResonatorKind resonator = ResonatorKind::STRING;
 		bool operator==(const SettingsT&) const = default;
 	};
 	template <class V>
@@ -91,14 +91,15 @@ struct ResonatorStage {
 	template <class V>
 	struct BlockT {
 		V frequency{};       ///< f0/fs, the part's pitch this block: the string glides to it.
-		V feedback{};        ///< The loop's gain a pass, [0, 0.9999].
+		V decay{};           ///< Samples to fall 60 dB: each part's loop gain comes from it and its own period.
 		V brightness{};      ///< The damping FIR's b, [0, 0.25].
+		V position{};        ///< The pickup's position along the string, 0 to 1 (0 and 1: none).
 		V release_damping{}; ///< Once released, the loop's gain falls by this share, [0, 1].
 		V exciter_level{};   ///< The exciter's level (times the velocity).
 		V exciter_shape{};   ///< 0 to 1, read by each part's exciter kind (exciter_scale).
 		// NOLINTNEXTLINE(readability-identifier-naming)
 		static constexpr auto fields =
-		    std::tuple{&BlockT::frequency,       &BlockT::feedback,      &BlockT::brightness,
+		    std::tuple{&BlockT::frequency,       &BlockT::decay,         &BlockT::brightness,   &BlockT::position,
 		               &BlockT::release_damping, &BlockT::exciter_level, &BlockT::exciter_shape};
 	};
 	template <class V>
@@ -110,6 +111,7 @@ struct ResonatorStage {
 		V last_o{};
 		U<V> write{};
 		U<V> filled{};
+		V pickup{};
 		U<V> noise{}; ///< NoiseBurstState.
 		V burst_level{};
 		V burst_step{};
@@ -122,12 +124,25 @@ struct ResonatorStage {
 		U<V> released{}; ///< The part's note is off.
 		U<V> quiet{};    ///< Blocks since its release with its output under kQuietFloor.
 		// NOLINTNEXTLINE(readability-identifier-naming)
-		static constexpr auto fields =
-		    std::tuple{&StateT::line,         &StateT::started,     &StateT::period,       &StateT::last_y,
-		               &StateT::last_o,       &StateT::write,       &StateT::filled,       &StateT::noise,
-		               &StateT::burst_level,  &StateT::burst_step,  &StateT::mallet_level, &StateT::mallet_inv_width,
-		               &StateT::mallet_phase, &StateT::mallet_left, &StateT::chance,       &StateT::height,
-		               &StateT::released,     &StateT::quiet};
+		static constexpr auto fields = std::tuple{&StateT::line,
+		                                          &StateT::started,
+		                                          &StateT::period,
+		                                          &StateT::last_y,
+		                                          &StateT::last_o,
+		                                          &StateT::write,
+		                                          &StateT::filled,
+		                                          &StateT::pickup,
+		                                          &StateT::noise,
+		                                          &StateT::burst_level,
+		                                          &StateT::burst_step,
+		                                          &StateT::mallet_level,
+		                                          &StateT::mallet_inv_width,
+		                                          &StateT::mallet_phase,
+		                                          &StateT::mallet_left,
+		                                          &StateT::chance,
+		                                          &StateT::height,
+		                                          &StateT::released,
+		                                          &StateT::quiet};
 	};
 
 	/// @return @p shape (0 to 1) as @p kind reads it: a burst falls 60 dB over 50 to 12,800 samples, a mallet strikes
@@ -135,11 +150,11 @@ struct ResonatorStage {
 	[[nodiscard]] static f32 exciter_scale(ExciterKind kind, f32 shape) {
 		const f32 s = std::clamp(shape, 0.f, 1.f);
 		switch (kind) {
-		case ExciterKind::BURST:
+		case ExciterKind::NOISE:
 			return 50.f * std::exp2(8.f * s);
 		case ExciterKind::MALLET:
 			return 4.f * std::exp2(7.f * s);
-		case ExciterKind::PARTICLES:
+		case ExciterKind::GRAINS:
 			break;
 		}
 		return 1e-4f * std::pow(10.f, 3.f * s);
@@ -202,6 +217,16 @@ struct ResonatorStage {
 		}
 	}
 
+	/// @return The loop gain a pass that falls 60 dB in @p decay samples at @p frequency's period (clamped as the
+	/// string clamps it): 10^(−3·P / decay), at most the string's 0.9999 (a top note's longest ring, ~9 s at P = 6).
+	[[nodiscard]] static f32 loop_gain(f32 frequency, f32 decay) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		constexpr f32 kLog2Of1000 = 9.965784f; // 3·log2(10)
+		const f32 period =
+		    std::clamp(1.f / std::max(frequency, 1e-6f), 6.f, static_cast<f32>(dsp::fp::FirString<true>::kLength - 8));
+		return std::clamp(std::exp2(-kLog2Of1000 * period / std::max(decay, 1.f)), 0.f, 0.9999f);
+	}
+
 private:
 	/// Lane @p l's part, alone: its exciter into its resonator over its slot's line, @p n samples into @p out.
 	template <class V>
@@ -222,7 +247,7 @@ private:
 		const auto kind = static_cast<ExciterKind>(lane_of(c.exciter, l));
 		const f32 shape = exciter_scale(kind, lane_of(b.exciter_shape, l));
 		switch (kind) {
-		case ExciterKind::BURST: {
+		case ExciterKind::NOISE: {
 			dsp::fp::exciter::NoiseBurstState e{
 			    .noise = lane_of(st.noise, l), .level = lane_of(st.burst_level, l), .step = lane_of(st.burst_step, l)};
 			dsp::fp::exciter::NoiseBurst<true> exciter{e};
@@ -251,7 +276,7 @@ private:
 			put_lane(st.mallet_left, l, e.left);
 			break;
 		}
-		case ExciterKind::PARTICLES: {
+		case ExciterKind::GRAINS: {
 			dsp::fp::exciter::ParticlesState e{.chance = lane_of(st.chance, l), .height = lane_of(st.height, l)};
 			dsp::fp::exciter::Particles<true> exciter{e};
 			exciter.configure(shape, level);
@@ -266,13 +291,15 @@ private:
 		                                                            .last_y = lane_of(st.last_y, l),
 		                                                            .last_o = lane_of(st.last_o, l),
 		                                                            .write = lane_of(st.write, l),
-		                                                            .filled = lane_of(st.filled, l)};
+		                                                            .filled = lane_of(st.filled, l),
+		                                                            .pickup = lane_of(st.pickup, l)};
 		const bool released = lane_of(st.released, l) != 0;
-		const f32 feedback =
-		    released ? lane_of(b.feedback, l) * (1.f - lane_of(b.release_damping, l)) : lane_of(b.feedback, l);
+		const f32 gain = loop_gain(frequency, lane_of(b.decay, l));
+		const f32 feedback = released ? gain * (1.f - lane_of(b.release_damping, l)) : gain;
 		auto* line = reinterpret_cast<f32*>(at); // NOLINT(*-reinterpret-cast): the slot's region holds the line
 		String string{std::span<f32, String::kLineFloats>{line, String::kLineFloats}, s};
 		string.set_tone(feedback, lane_of(b.brightness, l));
+		string.set_pickup(lane_of(b.position, l));
 		if (!first) {
 			string.glide_to(frequency);
 		}
@@ -282,6 +309,7 @@ private:
 		put_lane(st.last_o, l, s.last_o);
 		put_lane(st.write, l, s.write);
 		put_lane(st.filled, l, s.filled);
+		put_lane(st.pickup, l, s.pickup);
 		put_lane(st.started, l, uint32_t{1});
 		if (released) {
 			f32 peak = 0.f;

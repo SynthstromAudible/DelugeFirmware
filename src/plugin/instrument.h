@@ -47,6 +47,8 @@ struct FloatParam {
 	ParamFlags flags{};                // NOLINT(readability-redundant-member-init)
 	ModSpace space = ModSpace::LINEAR; ///< Where modulation adds.
 	ModScope scope = ModScope::PART;   ///< Per part or per layer.
+	/// An ENUM param's step names, step k at the value min + k (shown and typed by them); empty: a number.
+	std::span<const std::string_view> choices{}; // NOLINT(readability-redundant-member-init): a row leaves it out
 };
 
 /// @brief What activation fixes until deactivation.

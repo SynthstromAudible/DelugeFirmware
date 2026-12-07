@@ -638,6 +638,15 @@ template <class Layer>
 /// compiles into is kilobytes, kept off its callers' frames (the codec's, the state checks').
 template <class R, class Layer>
 [[nodiscard]] [[gnu::noinline]] bool layer_compiles(const Layer& layer) {
+	// A setting picks code and is never cabled
+	for (std::size_t c = 0; c < layer.cable_count; ++c) {
+		const mf::Cable& cable = layer.cables[c];
+		for (const plugin::FloatParam& p : R::params()) {
+			if (!cable.to_depth && p.id.value == cable.target && p.flags.has(plugin::ParamFlag::SETTING)) {
+				return false;
+			}
+		}
+	}
 	mf::Program program;
 	return compile_layer<R>(layer, program) == mf::CompileError::NONE
 	       && compile_slots(layer, program) == mf::CompileError::NONE;

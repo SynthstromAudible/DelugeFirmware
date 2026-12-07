@@ -29,8 +29,8 @@ namespace deluge::synth::fp {
 
 /// @brief A resonator sound's choices: the kinds a part takes at its start, and the tone.
 struct ResonatorSound {
-	ExciterKind exciter = ExciterKind::BURST;
-	ResonatorKind resonator = ResonatorKind::FIR_STRING;
+	ExciterKind exciter = ExciterKind::NOISE;
+	ResonatorKind resonator = ResonatorKind::STRING;
 	ToneSound tone{}; ///< The shaper slot's kind and the filter/amp's path.
 	bool operator==(const ResonatorSound&) const = default;
 };
@@ -42,6 +42,6 @@ using ResonatorToneChain = std::tuple<ResonatorStage, ShaperStage, FilterAmpStag
 /// voices' costs) and before tone_costs adds its tone chain: the FIR string gliding (any pitch movement glides), struck
 /// by a burst, its line in on-chip SRAM: fp_pool_resonator_glide_{1,2,4} times the bank's parts, less kToneChainCosts
 /// (docs/dev/a9_dsp_performance.md, "Per-voice lines").
-inline constexpr CostTable kResonatorCosts{.mono = 90.29f, .poly2 = 151.18f, .poly4 = 288.0f};
+inline constexpr CostTable kResonatorCosts{.mono = 105.83f, .poly2 = 181.08f, .poly4 = 349.76f};
 
 } // namespace deluge::synth::fp

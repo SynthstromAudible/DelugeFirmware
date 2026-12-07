@@ -218,7 +218,7 @@ describe clap_adapter("an instrument behind CLAP's ABI", ${
 		const auto* params =
 		    static_cast<const clap_plugin_params_t*>(rig.plugin->get_extension(rig.plugin, CLAP_EXT_PARAMS));
 		expect(params != nullptr).to_equal(true);
-		expect(params->count(rig.plugin)).to_equal(2U);
+		expect(params->count(rig.plugin)).to_equal(3U);
 		clap_param_info_t info{};
 		expect(params->get_info(rig.plugin, 1, &info)).to_equal(true);
 		expect(info.id).to_equal(9U);
@@ -241,6 +241,28 @@ describe clap_adapter("an instrument behind CLAP's ABI", ${
 		expect(params->value_to_text(rig.plugin, 9, 1234.5678, text.data(), text.size())).to_equal(true);
 		expect(std::string{text.data()}).to_equal(std::string{"1234.568"});
 		expect(params->value_to_text(rig.plugin, 9, 1.0, text.data(), 4)).to_equal(false); // "1.000" needs 6
+	});
+
+	it("names a setting's steps and leaves it unautomated", _ {
+		Rig rig;
+		const auto* params =
+		    static_cast<const clap_plugin_params_t*>(rig.plugin->get_extension(rig.plugin, CLAP_EXT_PARAMS));
+		clap_param_info_t info{};
+		expect(params->get_info(rig.plugin, 2, &info)).to_equal(true);
+		expect(info.id).to_equal(12U);
+		expect(info.flags & CLAP_PARAM_IS_AUTOMATABLE).to_equal(0U);
+		expect(info.flags & CLAP_PARAM_IS_STEPPED).to_equal(static_cast<uint32_t>(CLAP_PARAM_IS_STEPPED));
+		expect(info.flags & CLAP_PARAM_IS_ENUM).to_equal(static_cast<uint32_t>(CLAP_PARAM_IS_ENUM));
+		std::array<char, 32> text{};
+		expect(params->value_to_text(rig.plugin, 12, 2.0, text.data(), text.size())).to_equal(true);
+		expect(std::string{text.data()}).to_equal(std::string{"Grains"});
+		double value = -1.0;
+		expect(params->text_to_value(rig.plugin, 12, "mallet", &value)).to_equal(true);
+		expect(value).to_equal(1.0);
+		expect(params->text_to_value(rig.plugin, 12, "2", &value)).to_equal(true);
+		expect(value).to_equal(2.0);
+		expect(params->get_info(rig.plugin, 1, &info)).to_equal(true);
+		expect(info.flags & CLAP_PARAM_IS_AUTOMATABLE).to_equal(static_cast<uint32_t>(CLAP_PARAM_IS_AUTOMATABLE));
 	});
 
 	it("allocates through the host's memory and frees it all", _ {

@@ -32,18 +32,28 @@
 /// its lines in the pool's slots, then the shaper and the filter/amp.
 namespace deluge::instruments::fp {
 
+// The macros: one set every resonator kind reads its own way
+// (docs/superpowers/specs/2026-12-07-resonator-macros-design.md), so a param's id, saved value and cables mean the same
+// control whatever the kind. Stable from here on.
 inline constexpr uint32_t kResonatorExciterLevel = 0;   ///< The exciter's level, 0 to 1.
 inline constexpr uint32_t kResonatorExciterShape = 1;   ///< The exciter's shape, 0 to 1: decay, width or density.
-inline constexpr uint32_t kResonatorFeedback = 2;       ///< The loop's gain a pass, 0.9 to 0.9999.
+inline constexpr uint32_t kResonatorDecay = 2;          ///< Seconds to fall 60 dB, 0.05 to 30, whatever the pitch.
 inline constexpr uint32_t kResonatorBrightness = 3;     ///< The loop's brightness, 0 (darkest) to 1.
-inline constexpr uint32_t kResonatorReleaseDamping = 4; ///< Once released, the loop's gain falls by this share.
-inline constexpr uint32_t kResonatorCutoff = 5;         ///< The SVF's cutoff, Hz, 20 to 20000.
-inline constexpr uint32_t kResonatorResonance = 6;      ///< The SVF's Q, 0.5 to 40.
-inline constexpr uint32_t kResonatorShaperAmount = 7;   ///< The shaper slot's amount, 0 to 1.
-inline constexpr uint32_t kResonatorLpgLevel = 8;       ///< The LPG's level, 0 to 1.
-inline constexpr uint32_t kResonatorLpgColour = 9;      ///< The LPG's colour, 0 to 1.
-inline constexpr uint32_t kResonatorLpgDecay = 10;      ///< The LPG's decay, 0 to 1.
-inline constexpr uint32_t kResonatorParamCount = 11;    ///< The row's params.
+inline constexpr uint32_t kResonatorPosition = 4;       ///< Where it is heard or struck, 0 to 1 (String: a pickup).
+inline constexpr uint32_t kResonatorStructure = 5;      ///< The kind's structure, 0 to 1 (String: none yet).
+inline constexpr uint32_t kResonatorCharacter = 6;      ///< The kind's character, 0 to 1 (String: none yet).
+inline constexpr uint32_t kResonatorReleaseDamping = 7; ///< Once released, the loop's gain falls by this share.
+inline constexpr uint32_t kResonatorCutoff = 8;         ///< The SVF's cutoff, Hz, 20 to 20000.
+inline constexpr uint32_t kResonatorResonance = 9;      ///< The SVF's Q, 0.5 to 40.
+inline constexpr uint32_t kResonatorShaperAmount = 10;  ///< The shaper slot's amount, 0 to 1.
+inline constexpr uint32_t kResonatorLpgLevel = 11;      ///< The LPG's level, 0 to 1.
+inline constexpr uint32_t kResonatorLpgColour = 12;     ///< The LPG's colour, 0 to 1.
+inline constexpr uint32_t kResonatorLpgDecay = 13;      ///< The LPG's decay, 0 to 1.
+// The kinds, as settings: stepped by name, saved with the sound, never automated or cabled; an edit rewrites the
+// sound, so it reaches the next notes.
+inline constexpr uint32_t kResonatorExciter = 14;    ///< The exciter kind: Noise, Mallet, Grains (ExciterKind).
+inline constexpr uint32_t kResonatorResonator = 15;  ///< The resonator kind: String (ResonatorKind).
+inline constexpr uint32_t kResonatorParamCount = 16; ///< The row's params.
 
 /// @brief The resonator engine row.
 struct ResonatorRow {
@@ -87,6 +97,11 @@ struct ResonatorRow {
 	/// @return No table: the resonator reads none.
 	[[nodiscard]] static bool reads_table(const Sound& /*sound*/, std::size_t /*k*/) { return false; }
 	static void set_table(Sound& /*sound*/, std::size_t /*k*/, const void* /*view*/) {}
+	/// @brief Sets setting param @p id of @p sound to step @p value (rounded, held to its kinds). @return Whether the
+	/// sound changed: false for an id that is not a setting, or the kind it already has.
+	static bool set_setting(Sound& sound, plugin::ParamId id, float value);
+	/// @return Setting param @p id's step in @p sound (0 for an id that is not a setting).
+	[[nodiscard]] static float setting_value(const Sound& sound, plugin::ParamId id);
 	/// @return Whether a change to @p id rebuilds Shared: none of the row's params is a code path.
 	[[nodiscard]] static bool shared_param(plugin::ParamId /*id*/) { return false; }
 };
