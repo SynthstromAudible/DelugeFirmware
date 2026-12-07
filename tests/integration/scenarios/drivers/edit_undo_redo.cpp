@@ -6436,9 +6436,9 @@ void expressionReactsOnceTarget(Song* song) {
 		if (lane == nullptr || lane->autoParam == nullptr || !lane->laneView().empty()) {
 			continue; // an unautomated lane: one edit is one value change
 		}
-		synth.expression_player().reserve_rows(static_cast<int32_t>(std::ssize(clip->noteRows)));
-		synth.expression_player().bind(clip); // a set created by the stack above joins the clip's player
-		check(lane->paramCollection->binding() == &synth.expression_player(),
+		synth.clip_player().reserve_rows(static_cast<int32_t>(std::ssize(clip->noteRows)));
+		synth.clip_player().bind(clip); // a set created by the stack above joins the clip's player
+		check(lane->paramCollection->binding() == &synth.clip_player(),
 		      "expression-reacts-once: the clip's expression plays from its instrument");
 		const std::optional<deluge::project::ParamAddress> address = deluge::edits::addressFor(*lane);
 		if (!address) {
@@ -6479,9 +6479,9 @@ void releaseCancelsOnceTarget(Song* song) {
 			continue;
 		}
 		ExpressionParamSet& set = *row.paramManager.getExpressionParamSet();
-		synth.expression_player().reserve_rows(static_cast<int32_t>(std::ssize(clip->noteRows)));
-		synth.expression_player().bind(clip);
-		check(set.binding() == &synth.expression_player(), "release-cancels-once: the row plays from its instrument");
+		synth.clip_player().reserve_rows(static_cast<int32_t>(std::ssize(clip->noteRows)));
+		synth.clip_player().bind(clip);
+		check(set.binding() == &synth.clip_player(), "release-cancels-once: the row plays from its instrument");
 		players::postPlayed(set, 1, players::PlayerCommand::Kind::OVERRIDE, 0x10000000, 0x1000);
 		check(set.binding()->overriding(set, 1), "release-cancels-once: the note-on overrides the row's lane");
 		set.cancelAllOverriding(); // the release
@@ -6510,7 +6510,7 @@ void expressionRowsFollowEditsTarget(Song* song) {
 		if (std::ssize(clip->noteRows) < 2) {
 			continue;
 		}
-		players::ExpressionPlayer& player = synth.expression_player();
+		players::ClipPlayer& player = synth.clip_player();
 		const auto owner_of_set = [&](const ParamCollection* set) -> const NoteRow* {
 			for (const NoteRow& row : clip->noteRows) {
 				if (const_cast<NoteRow&>(row).paramManager.getExpressionParamSet() == set) {
@@ -6607,7 +6607,7 @@ void expressionRoomTarget(Song* song) {
 		if (clip->noteRows.empty()) {
 			continue;
 		}
-		players::ExpressionPlayer& player = synth.expression_player();
+		players::ClipPlayer& player = synth.clip_player();
 		const auto block = [&] {
 			AudioExcludedSection section;
 			players::playBlock(*song);

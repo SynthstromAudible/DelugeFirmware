@@ -47,9 +47,9 @@ bool Instrument::setActiveClip(ModelStackWithTimelineCounter* modelStack, PgmCha
 		// Room for the clip's rows where the render is not running this (a launch on the render binds into the room
 		// the interaction tier made for the instrument's clips: players::reserveExpressionRoom)
 		if (clip != nullptr && !deluge::memory::onRenderTier()) {
-			expressionPlayer_.reserve_rows(static_cast<int32_t>(std::ssize(clip->noteRows)));
+			clipPlayer_.reserve_rows(static_cast<int32_t>(std::ssize(clip->noteRows)));
 		}
-		expressionPlayer_.bind(clip);
+		clipPlayer_.bind(clip);
 	}
 	return clipChanged;
 }

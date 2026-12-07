@@ -736,7 +736,7 @@ void ExpressionParamSet::notifyParamModifiedInSomeWay(const deluge::bridge::Lane
 	if (!clip->isActiveOnOutput()) {
 		return;
 	}
-	// A set a player plays reacts from its player (ExpressionPlayer), once per change it plays
+	// A set a player plays reacts from its player (ClipPlayer), once per change it plays
 	if (binding() != nullptr) {
 		return;
 	}

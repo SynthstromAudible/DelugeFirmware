@@ -131,7 +131,7 @@ void SoundInstrument::renderOutput(ModelStack* modelStack, std::span<StereoSampl
 	if (playbackHandler.isEitherClockActive() && !playbackHandler.ticksLeftInCountIn && isClipActive) {
 		player().tick_samples(static_cast<int32_t>(output.size()));
 		// The clip's and its rows' expression: the instrument's expression player ticks it
-		expression_player().tick_samples(static_cast<int32_t>(output.size()));
+		clip_player().tick_samples(static_cast<int32_t>(output.size()));
 		// Whatever no player plays, its manager ticks
 		ParamManagerForTimeline& clipParams = *modelStackWithThreeMainThings->paramManager->toForTimeline();
 		if (deluge::players::paramsToTick(clipParams)) {

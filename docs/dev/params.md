@@ -294,7 +294,7 @@ chain (a kit's FX and arp, an audio track's). A player holds a `lane_play::PlayS
 by the engine's counts, stepped over the lanes of the sets it is bound to through `PublishedSource` handles: lanes as
 `playedLane()` gives them (the working copy while recording, the published snapshot, or in record mode the model's),
 bases from the published bases, a cable set's records and routing from its snapshot (the routing held while bound).
-Each instrument (a synth, a MIDI or CV track, a kit) also holds an `ExpressionPlayer` for its active clip: a block per
+Each instrument (a synth, a MIDI or CV track, a kit) also holds an `ClipPlayer` for its active clip: a block per
 expression set it plays (a melodic clip's own mono set, each melodic row's, each sound-drum row's), each on its own
 schedule since a row may play from its own position. Every player steps on one `LaneEngine` (its countdowns, the step
 of each due lane, the tick interpolation, the drift-back): an owner differs only in its sets, how it indexes their

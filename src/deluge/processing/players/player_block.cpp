@@ -29,7 +29,7 @@
 #include "playback/playback_handler.h"
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
-#include "processing/players/expression_player.h"
+#include "processing/players/clip_player.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 
@@ -278,7 +278,7 @@ void forEachPlayer(::Song& song, Visit visit) {
 
 /// Call @p visit with each instrument's expression player and the clip it should play (its active instrument clip).
 template <class Visit>
-void forEachExpressionPlayer(::Song& song, Visit visit) {
+void forEachClipPlayer(::Song& song, Visit visit) {
 	for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
 		if (output->type != OutputType::SYNTH && output->type != OutputType::KIT && output->type != OutputType::MIDI_OUT
 		    && output->type != OutputType::CV) {
@@ -286,7 +286,7 @@ void forEachExpressionPlayer(::Song& song, Visit visit) {
 		}
 		auto& instrument = *static_cast<Instrument*>(output);
 		if (auto* clip = static_cast<InstrumentClip*>(output->getActiveClip())) {
-			visit(instrument.expression_player(), *clip);
+			visit(instrument.clip_player(), *clip);
 		}
 	}
 }
@@ -319,7 +319,7 @@ void reserveExpressionRoom(::Song& song) {
 		if (type == OutputType::SYNTH || type == OutputType::KIT || type == OutputType::MIDI_OUT
 		    || type == OutputType::CV) {
 			grew = static_cast<Instrument*>(clip->output)
-			           ->expression_player()
+			           ->clip_player()
 			           .reserve_rows(static_cast<int32_t>(std::ssize(static_cast<InstrumentClip*>(clip)->noteRows)))
 			       || grew;
 		}
@@ -348,7 +348,7 @@ void playBlock(::Song& song) {
 			}
 			player.poison(); // a reader left reading the manager reads the sentinel, every block
 		});
-		forEachExpressionPlayer(song, [&](ExpressionPlayer& player, InstrumentClip& clip) {
+		forEachClipPlayer(song, [&](ClipPlayer& player, InstrumentClip& clip) {
 			if (!player.plays(clip)) {
 				playerStaleBindings++;
 			}
@@ -357,7 +357,7 @@ void playBlock(::Song& song) {
 #endif
 		return;
 	}
-	forEachExpressionPlayer(song, [&](ExpressionPlayer& player, InstrumentClip& clip) {
+	forEachClipPlayer(song, [&](ClipPlayer& player, InstrumentClip& clip) {
 		if (!player.plays(clip)) {
 			player.bind(&clip); // its rows changed: the same sets keep where they stand, new rows join
 		}

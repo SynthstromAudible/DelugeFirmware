@@ -15,7 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "processing/players/expression_player.h"
+#include "processing/players/clip_player.h"
 #include "libdeluge/system.h"
 #include "memory/heaps.h"
 #include "model/clip/instrument_clip.h"
@@ -70,11 +70,11 @@ bool rowExpressionPlayed(const InstrumentClip& clip, const NoteRow& row) {
 	}
 }
 
-ExpressionPlayer::~ExpressionPlayer() {
+ClipPlayer::~ClipPlayer() {
 	unbind();
 }
 
-bool ExpressionPlayer::reserve_rows(int32_t rows) {
+bool ClipPlayer::reserve_rows(int32_t rows) {
 	if (rows <= row_capacity()) {
 		return false;
 	}
@@ -82,40 +82,42 @@ bool ExpressionPlayer::reserve_rows(int32_t rows) {
 	AudioExcludedSection section;
 	rows_.reserve(static_cast<std::size_t>(rows));
 	while (row_capacity() < rows) {
-		auto block = std::make_unique<Block>();
+		auto block = std::make_unique<RowBlock>();
 		block->owner = this;
-		block->set.listen(block.get(), SetKind::EXPRESSION);
+		block->set().listen(block.get(), SetKind::EXPRESSION);
 		rows_.push_back(std::move(block));
 	}
 	return true;
 }
 
-void ExpressionPlayer::bind_block(Block& block, ParamCollection& collection, NoteRow* row) {
+void ClipPlayer::bind_block(Block& block, const BlockKind& kind, ParamCollection& collection, NoteRow* row) {
 	if (Binding* previous = collection.binding(); previous != nullptr && previous != this) {
 		previous->sourceGone(collection); // one player per set
 	}
 	block.owner = this;
+	block.kind = &kind;
 	block.row = row;
 	block.is_row = row != nullptr;
 	const Position at = positionOf(clip_, row);
 	block.engine.reset(at);
-	block.set.bind(PublishedSource{collection}, kKeys, at, {});
+	block.set().listen(&block, kind.kind);
+	block.set().bind(PublishedSource{collection}, kind.keys(collection), at, {});
 	collection.setBinding(this);
 }
 
 template <class Fn>
-void ExpressionPlayer::for_each_bound(Fn fn) {
-	if (mono_.set.bound()) {
+void ClipPlayer::for_each_bound(Fn fn) {
+	if (mono_.set().bound()) {
 		fn(mono_);
 	}
 	for (int32_t i = 0; i < rows_bound_; i++) {
-		if (rows_[i]->set.bound()) {
+		if (rows_[i]->set().bound()) {
 			fn(*rows_[i]);
 		}
 	}
 }
 
-void ExpressionPlayer::bind(InstrumentClip* clip) {
+void ClipPlayer::bind(InstrumentClip* clip) {
 	// A bind is many writes the render must not see half made: on the interaction tier the render is held off
 	std::optional<AudioExcludedSection> section;
 	if (!memory::onRenderTier()) {
@@ -129,14 +131,14 @@ void ExpressionPlayer::bind(InstrumentClip* clip) {
 		return;
 	}
 	mono_.owner = this;
-	mono_.set.listen(&mono_, SetKind::EXPRESSION);
+	mono_.set().listen(&mono_, SetKind::EXPRESSION);
 	if (ParamCollection* set = clipExpressionPlayed(*clip_) ? expression_of(clip_->paramManager) : nullptr) {
-		if (mono_.set.source().collection() != set) {
-			bind_block(mono_, *set, nullptr);
+		if (mono_.set().source().collection() != set) {
+			bind_block(mono_, kMonoExpression, *set, nullptr);
 		}
 	}
-	else if (mono_.set.bound()) {
-		mono_.set.unbind();
+	else if (mono_.set().bound()) {
+		mono_.set().unbind();
 	}
 	// The same clip again (its rows changed): a row whose set is played already keeps its block and where it stands,
 	// pointed at the row where it now is; a block whose set is gone is freed; a new row takes a free block where there
@@ -160,13 +162,13 @@ void ExpressionPlayer::bind(InstrumentClip* clip) {
 			i++;
 			continue;
 		}
-		if (block.set.bound()) {
-			ParamCollection* old = block.set.source().collection();
+		if (block.set().bound()) {
+			ParamCollection* old = block.set().source().collection();
 			old->notePlayedTo(block.engine.at().pos, block.engine.at().length);
 			if (old->binding() == this) {
 				old->setBinding(nullptr);
 			}
-			block.set.unbind();
+			block.set().unbind();
 		}
 		std::swap(rows_[i], rows_[rows_bound_ - 1]);
 		rows_bound_--;
@@ -180,13 +182,13 @@ void ExpressionPlayer::bind(InstrumentClip* clip) {
 		if (rows_bound_ >= row_capacity()) {
 			break; // no room: the rest stay on their managers until room is made (reserveExpressionRoom announces it)
 		}
-		bind_block(*rows_[rows_bound_], *set, &row);
+		bind_block(*rows_[rows_bound_], kRowExpression, *set, &row);
 		rows_bound_++;
 	}
 	pointed_ = ParamCollection::anySetChanges();
 }
 
-void ExpressionPlayer::repoint() {
+void ClipPlayer::repoint() {
 	const uint32_t changes = ParamCollection::anySetChanges();
 	if (changes == pointed_ || clip_ == nullptr) {
 		return;
@@ -195,11 +197,11 @@ void ExpressionPlayer::repoint() {
 	for (int32_t i = 0; i < rows_bound_; i++) {
 		Block& block = *rows_[i];
 		block.row = nullptr;
-		if (!block.set.bound()) {
+		if (!block.set().bound()) {
 			continue;
 		}
 		for (NoteRow& row : clip_->noteRows) {
-			if (row.paramManager.getExpressionParamSet() == block.set.source().collection()) {
+			if (row.paramManager.getExpressionParamSet() == block.set().source().collection()) {
 				block.row = &row;
 				break;
 			}
@@ -207,21 +209,21 @@ void ExpressionPlayer::repoint() {
 	}
 }
 
-void ExpressionPlayer::unbind() {
+void ClipPlayer::unbind() {
 	std::optional<AudioExcludedSection> section;
 	if (!memory::onRenderTier()) {
 		section.emplace();
 	}
 	const auto release = [&](Block& block) {
-		if (!block.set.bound()) {
+		if (!block.set().bound()) {
 			return;
 		}
-		ParamCollection* collection = block.set.source().collection();
+		ParamCollection* collection = block.set().source().collection();
 		collection->notePlayedTo(block.engine.at().pos, block.engine.at().length);
 		if (collection->binding() == this) {
 			collection->setBinding(nullptr);
 		}
-		block.set.unbind();
+		block.set().unbind();
 		block.row = nullptr;
 	};
 	release(mono_);
@@ -232,13 +234,13 @@ void ExpressionPlayer::unbind() {
 	clip_ = nullptr;
 }
 
-bool ExpressionPlayer::plays(const InstrumentClip& clip) const {
+bool ClipPlayer::plays(const InstrumentClip& clip) const {
 	if (clip_ != &clip) {
 		return false;
 	}
 	ParamCollection* own =
 	    clipExpressionPlayed(clip) ? const_cast<InstrumentClip&>(clip).paramManager.getExpressionParamSet() : nullptr;
-	if (own != nullptr ? mono_.set.source().collection() != own : mono_.set.bound()) {
+	if (own != nullptr ? mono_.set().source().collection() != own : mono_.set().bound()) {
 		return false;
 	}
 	int32_t played = 0;
@@ -263,148 +265,158 @@ bool ExpressionPlayer::plays(const InstrumentClip& clip) const {
 	return played == rows_bound_;
 }
 
-std::optional<int32_t> ExpressionPlayer::row_value(const NoteRow& row, int32_t dimension) const {
-	const_cast<ExpressionPlayer*>(this)->repoint();
+std::optional<int32_t> ClipPlayer::row_value(const NoteRow& row, int32_t dimension) const {
+	const_cast<ClipPlayer*>(this)->repoint();
 	for (int32_t i = 0; i < rows_bound_; i++) {
-		if (rows_[i]->row == &row && rows_[i]->set.bound()) {
-			return rows_[i]->set.value(dimension);
+		if (rows_[i]->row == &row && rows_[i]->set().bound()) {
+			return rows_[i]->set().value(dimension);
 		}
 	}
 	return std::nullopt;
 }
 
-void ExpressionPlayer::tick_samples(int32_t samples) {
+void ClipPlayer::tick_samples(int32_t samples) {
 	for_each_bound([&](Block& block) {
-		PlayedSetCore* set = &block.set;
+		PlayedSetCore* set = &block.set();
 		block.engine.tick_samples(samples, std::span<PlayedSetCore* const>{&set, 1});
 	});
 }
 
-const NoteRow* ExpressionPlayer::row_of(const ParamCollection& collection) const {
-	const_cast<ExpressionPlayer*>(this)->repoint();
+const NoteRow* ClipPlayer::row_of(const ParamCollection& collection) const {
+	const_cast<ClipPlayer*>(this)->repoint();
 	const Block* block = block_of(collection);
 	return block != nullptr ? block->row : nullptr;
 }
 
-bool ExpressionPlayer::current(const ParamCollection& collection) const {
+bool ClipPlayer::current(const ParamCollection& collection) const {
 	const Block* block = block_of(collection);
-	return block != nullptr && block->set.current();
+	return block != nullptr && block->set().current();
 }
 
-void ExpressionPlayer::follow() {
+void ClipPlayer::follow() {
 	repoint();
-	for_each_bound([&](Block& block) { block.set.follow(positionOf(clip_, block.row)); });
+	for_each_bound([&](Block& block) { block.set().follow(positionOf(clip_, block.row)); });
 }
 
-void ExpressionPlayer::poison() const {
+void ClipPlayer::poison() const {
 #ifdef DELUGE_HOST
-	const_cast<ExpressionPlayer*>(this)->for_each_bound([](Block& block) { block.set.poison_cursors(); });
+	const_cast<ClipPlayer*>(this)->for_each_bound([](Block& block) { block.set().poison_cursors(); });
 #endif
 }
 
-ExpressionPlayer::Block* ExpressionPlayer::block_of(const ParamCollection& collection) {
-	if (mono_.set.bound() && mono_.set.source().collection() == &collection) {
+ClipPlayer::Block* ClipPlayer::block_of(const ParamCollection& collection) {
+	if (mono_.set().bound() && mono_.set().source().collection() == &collection) {
 		return &mono_;
 	}
 	for (int32_t i = 0; i < rows_bound_; i++) {
-		if (rows_[i]->set.bound() && rows_[i]->set.source().collection() == &collection) {
+		if (rows_[i]->set().bound() && rows_[i]->set().source().collection() == &collection) {
 			return rows_[i].get();
 		}
 	}
 	return nullptr;
 }
 
-const ExpressionPlayer::Block* ExpressionPlayer::block_of(const ParamCollection& collection) const {
-	return const_cast<ExpressionPlayer*>(this)->block_of(collection);
+const ClipPlayer::Block* ClipPlayer::block_of(const ParamCollection& collection) const {
+	return const_cast<ClipPlayer*>(this)->block_of(collection);
 }
 
-void ExpressionPlayer::sourceGone(const ParamCollection& collection) {
+void ClipPlayer::sourceGone(const ParamCollection& collection) {
 	if (Block* block = block_of(collection)) {
-		block->set.unbind();
+		block->set().unbind();
 		block->row = nullptr;
 	}
 }
 
-std::optional<int32_t> ExpressionPlayer::advance(const Advance& /*advance*/) {
+std::optional<int32_t> ClipPlayer::advance(const Advance& /*advance*/) {
 	return std::nullopt; // each set keeps its own schedule: advance_set steps it
 }
 
-std::optional<int32_t> ExpressionPlayer::advance_set(const ParamCollection& collection, const Advance& advance) {
+std::optional<int32_t> ClipPlayer::advance_set(const ParamCollection& collection, const Advance& advance) {
 	Block* block = block_of(collection);
 	if (block == nullptr) {
 		return std::nullopt;
 	}
-	PlayedSetCore* set = &block->set;
+	PlayedSetCore* set = &block->set();
 	return block->engine.advance(advance, std::span<PlayedSetCore* const>{&set, 1});
 }
 
-bool ExpressionPlayer::has_automation() {
+bool ClipPlayer::has_automation() {
 	bool any = false;
 	for_each_bound([&](Block& block) {
-		PlayedSetCore* set = &block.set;
+		PlayedSetCore* set = &block.set();
 		any = any || block.engine.has_automation(std::span<PlayedSetCore* const>{&set, 1});
 	});
 	return any;
 }
 
-void ExpressionPlayer::schedule_now(const ParamCollection& collection) {
+void ClipPlayer::schedule_now(const ParamCollection& collection) {
 	if (Block* block = block_of(collection)) {
-		block->set.schedule_now();
+		block->set().schedule_now();
 	}
 }
 
-void ExpressionPlayer::pingponged(const ParamCollection& collection) {
+void ClipPlayer::pingponged(const ParamCollection& collection) {
 	if (Block* block = block_of(collection)) {
-		block->set.reverse_interpolations();
+		block->set().reverse_interpolations();
 	}
 }
 
-void ExpressionPlayer::schedule_all_now() {
+void ClipPlayer::schedule_all_now() {
 	for_each_bound([](Block& block) { block.engine.schedule_now(); });
 }
 
-void ExpressionPlayer::sought(const ParamCollection& collection, int32_t key,
-                              const project::lane_play::Context& where) {
+void ClipPlayer::sought(const ParamCollection& collection, int32_t key, const project::lane_play::Context& where) {
 	if (Block* block = block_of(collection)) {
-		seekSlot(block->set, key, where);
+		seekSlot(block->set(), key, where);
 	}
 }
 
-void ExpressionPlayer::grabbed(const ParamCollection& collection, int32_t key, int32_t pos, int32_t length) {
+void ClipPlayer::grabbed(const ParamCollection& collection, int32_t key, int32_t pos, int32_t length) {
 	if (Block* block = block_of(collection)) {
-		grabSlot(block->set, key, pos, length);
+		grabSlot(block->set(), key, pos, length);
 	}
 }
 
-std::optional<int32_t> ExpressionPlayer::played(const ParamCollection& collection, int32_t key) const {
+std::optional<int32_t> ClipPlayer::played(const ParamCollection& collection, int32_t key) const {
 	const Block* block = block_of(collection);
-	const int32_t slot = block != nullptr ? block->set.slot_of(key) : -1;
-	return slot >= 0 ? std::optional{block->set.value(slot)} : std::nullopt;
+	const int32_t slot = block != nullptr ? block->set().slot_of(key) : -1;
+	return slot >= 0 ? std::optional{block->set().value(slot)} : std::nullopt;
 }
 
-bool ExpressionPlayer::overriding(const ParamCollection& collection, int32_t key) const {
+bool ClipPlayer::overriding(const ParamCollection& collection, int32_t key) const {
 	const Block* block = block_of(collection);
-	const int32_t slot = block != nullptr ? block->set.slot_of(key) : -1;
-	return slot >= 0 && block->set.state(slot).overriding != 0;
+	const int32_t slot = block != nullptr ? block->set().slot_of(key) : -1;
+	return slot >= 0 && block->set().state(slot).overriding != 0;
 }
 
-void ExpressionPlayer::apply(const PlayerCommand& command) {
+void ClipPlayer::apply(const PlayerCommand& command) {
 	if (Block* block = block_of(*command.collection)) {
-		applyCommand(block->set, command);
+		applyCommand(block->set(), command);
 	}
 }
 
-void ExpressionPlayer::Block::changed(SetKind /*kind*/, int32_t key, int32_t old_value, int32_t new_value) {
+void ClipPlayer::Block::changed(SetKind /*kind*/, int32_t key, int32_t old_value, int32_t new_value) {
 #if ALPHA_OR_BETA_VERSION
 	playerReactions++;
 #endif
 	owner->repoint(); // the row this set is now in, if rows moved since
 	InstrumentClip* clip = owner->clip_;
-	if (clip == nullptr || !clip->isActiveOnOutput() || (is_row && row == nullptr)) {
+	if (kind == nullptr || clip == nullptr || !clip->isActiveOnOutput() || (is_row && row == nullptr)) {
 		return;
 	}
-	// The receiver the set's manager told, as ExpressionParamSet::notifyParamModifiedInSomeWay does
-	const model::ExpressionReceiver receiver = model::expressionReceiverOf(*clip, row);
+	kind->react(*owner, row, key, old_value, new_value);
+}
+
+namespace {
+std::span<const int32_t> expression_keys(const ParamCollection& /*collection*/) {
+	return kKeys;
+}
+
+/// The receiver the set's manager told, as ExpressionParamSet::notifyParamModifiedInSomeWay does: the row's drum, or
+/// the clip's instrument (a row's per-note event, or the clip's mono event).
+void react_expression(ClipPlayer& player, NoteRow* row, int32_t key, int32_t old_value, int32_t new_value) {
+	InstrumentClip& clip = *player.clip();
+	const model::ExpressionReceiver receiver = model::expressionReceiverOf(clip, row);
 	if (receiver.drum != nullptr) {
 		if (old_value != new_value) {
 			receiver.drum->polyphonicExpressionEventOnChannelOrNote(new_value, key, row->y(), MIDICharacteristic::NOTE);
@@ -419,7 +431,13 @@ void ExpressionPlayer::Block::changed(SetKind /*kind*/, int32_t key, int32_t old
 			receiver.melodic->monophonicExpressionEvent(new_value, key);
 		}
 	}
-	(row != nullptr ? row->paramManager : clip->paramManager).tellViewPlayedValueChanged();
+	(row != nullptr ? row->paramManager : clip.paramManager).tellViewPlayedValueChanged();
 }
+} // namespace
+
+const BlockKind kMonoExpression{
+    .kind = SetKind::EXPRESSION, .keys = &expression_keys, .react = &react_expression, .reports_seek = false};
+const BlockKind kRowExpression{
+    .kind = SetKind::EXPRESSION, .keys = &expression_keys, .react = &react_expression, .reports_seek = false};
 
 } // namespace deluge::players

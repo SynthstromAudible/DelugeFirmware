@@ -33,16 +33,32 @@ class NoteRow;
 
 namespace deluge::players {
 
+class ClipPlayer;
+
+/// @brief What a clip player's block plays and how it reacts, as data: its set kind, the keys of its slots for a
+///        collection, its reaction to a change it plays (the clip's or row's receiver, a CC send, ...), and whether a
+///        bind or seek reports what it changes (the CCs do: a launch sends each that differs, as their notify did).
+struct BlockKind {
+	SetKind kind;
+	std::span<const int32_t> (*keys)(const ParamCollection& collection);
+	void (*react)(ClipPlayer& player, NoteRow* row, int32_t key, int32_t old_value, int32_t new_value);
+	bool reports_seek;
+};
+
+/// The clip's own expression set (mono expression) and a row's (per-note expression).
+extern const BlockKind kMonoExpression;
+extern const BlockKind kRowExpression;
+
 /// @brief What an instrument's active clip plays of its expression: the clip's own set (mono expression, a melodic
 ///        clip's) and each note row's (per-note expression: a melodic row's, a kit's sound-drum row's), each on its own
 ///        schedule, since a row may play from its own position. The instrument holds it; a set's player reacts to its
 ///        changes as the set's manager did (the clip's or row's receiver: its instrument, or the row's drum).
-class ExpressionPlayer final : public Binding {
+class ClipPlayer final : public Binding {
 public:
-	explicit ExpressionPlayer(Instrument& owner) : owner_(owner) {}
-	ExpressionPlayer(const ExpressionPlayer&) = delete;
-	ExpressionPlayer& operator=(const ExpressionPlayer&) = delete;
-	~ExpressionPlayer();
+	explicit ClipPlayer(Instrument& owner) : owner_(owner) {}
+	ClipPlayer(const ClipPlayer&) = delete;
+	ClipPlayer& operator=(const ClipPlayer&) = delete;
+	~ClipPlayer();
 
 	/// @brief [interaction, the render held off] Room for @p rows rows (grown, never shrunk): a bind on the render
 	///        plays only the rows it has room for.
@@ -84,17 +100,31 @@ public:
 	void apply(const PlayerCommand& command) override;
 
 private:
-	/// One set played on its own schedule, reacting for its row (null: the clip's own set).
-	struct Block final : ChangeSink {
-		ExpressionPlayer* owner{};
+	/// One set played on its own schedule, reacting for its row (null: the clip's own set) as its kind says.
+	struct Block : ChangeSink {
+		ClipPlayer* owner{};
+		const BlockKind* kind{};
 		NoteRow* row{}; ///< refreshed from the set after an announced change (repoint): rows move
 		bool is_row{};  ///< a row's set (row null then means the row is gone: it reacts to nothing)
-		PlayedSet<kNumExpressionDimensions> set;
 		LaneEngine engine;
+		virtual PlayedSetCore& set() = 0;
+		[[nodiscard]] const PlayedSetCore& set() const { return const_cast<Block*>(this)->set(); }
 		void changed(SetKind kind, int32_t key, int32_t old_value, int32_t new_value) override;
-	};
 
-	void bind_block(Block& block, ParamCollection& collection, NoteRow* row);
+	protected:
+		~Block() = default;
+	};
+	/// A block whose set has room for @p N slots.
+	template <std::size_t N>
+	struct SizedBlock final : Block {
+		PlayedSet<N> storage;
+		using Block::set;
+		PlayedSetCore& set() override { return storage; }
+	};
+	/// A row's block: room for the most slots a row's kinds key.
+	using RowBlock = SizedBlock<kNumExpressionDimensions>;
+
+	void bind_block(Block& block, const BlockKind& kind, ParamCollection& collection, NoteRow* row);
 	/// Point each row block at the row holding its set, if a change was announced since it last looked: a row inserted,
 	/// deleted or moved moves the rows after it, and a reaction (on either tier) must not reach a moved row's
 	/// neighbour.
@@ -106,8 +136,8 @@ private:
 
 	Instrument& owner_;
 	InstrumentClip* clip_{};
-	Block mono_;
-	std::vector<std::unique_ptr<Block>> rows_; ///< room made off the render; the first rows_bound_ are bound
+	SizedBlock<kNumExpressionDimensions> mono_;
+	std::vector<std::unique_ptr<RowBlock>> rows_; ///< room made off the render; the first rows_bound_ are bound
 	int32_t rows_bound_{};
 	uint32_t pointed_{~0u}; ///< the announcement count the row pointers were last checked at
 };
