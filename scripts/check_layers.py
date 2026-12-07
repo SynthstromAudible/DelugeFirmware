@@ -219,6 +219,7 @@ class Rule:
 class Tree:
     include_roots: tuple[str, ...]
     legacy: str
+    legacy_shrinks: bool
     scan_roots: tuple[str, ...]
     directories: tuple[str, ...]
     root_files: tuple[str, ...]
@@ -237,6 +238,7 @@ def load_config(path: Path) -> Config:
     tree = Tree(
         include_roots=tuple(t.get("include_roots", ("src/deluge", "src"))),
         legacy=t.get("legacy", "src/deluge"),
+        legacy_shrinks=t.get("legacy_shrinks", True),
         scan_roots=tuple(t.get("scan_roots", ("src", "tests"))),
         directories=tuple(d["path"] for d in raw.get("directory", [])),
         root_files=tuple(t.get("root_files", ())),
@@ -551,7 +553,8 @@ def legacy_count(config: Config, repo: Path) -> int:
 
 def all_counts(config: Config, repo: Path) -> dict[tuple[str, str], int]:
     counts = rule_counts(config, repo)
-    counts[(config.tree.legacy, LEGACY_RULE)] = legacy_count(config, repo)
+    if config.tree.legacy_shrinks:
+        counts[(config.tree.legacy, LEGACY_RULE)] = legacy_count(config, repo)
     for library in config.libraries:
         counts[(library.root, README_RULE)] = (
             0 if (repo / library.root / "README.md").is_file() else 1

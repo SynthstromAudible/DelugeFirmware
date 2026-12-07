@@ -7,6 +7,9 @@
 # The roots the build searches for a quoted include, in the build's order: the legacy tree comes before src/.
 include_roots = ["src/deluge", "src"]
 legacy = "src/deluge"
+# Whether the legacy tree's source-file count may only fall (rule legacy-shrinks). Off while the core refactoring still
+# adds new code to the legacy tree (the players, P5-4); set true again to hold the count to its baseline.
+legacy_shrinks = false
 # The trees the rules' globs are matched over: the firmware and the specs and tests that drive it.
 scan_roots = ["src", "tests"]
 # The files at the src/ root. Each is dissolved into its owner, but for the build's list and the house shape's
