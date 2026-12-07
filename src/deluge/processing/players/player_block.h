@@ -37,6 +37,9 @@ namespace deluge::players {
 ///        switch routine (a switch the routine was not called at: counted), each player follows its sets, and (host
 ///        builds) each is compared with its manager.
 void playBlock(::Song& song);
+/// [interaction] Room in each instrument's expression player for the most rows any of its clips has, so a launch on
+/// the render binds every row it plays with no allocation. Walks the clips only after an announced change.
+void reserveExpressionRoom(::Song& song);
 
 /// @brief Where @p clip (nullptr: none) stands, or @p row in it when the row plays on its own: where a bind derives.
 [[nodiscard]] Position positionOf(Clip* clip, NoteRow* row);
@@ -84,6 +87,10 @@ extern uint32_t playerManagerReads;
 /// player's alone.
 extern uint32_t soundFamilyManagerSteps;
 extern uint32_t soundFamilyManagerTicks;
+/// Manager steps of an expression set a player plays (a melodic instrument's clip or row, a sound drum's row): host.
+extern uint32_t expressionManagerSteps;
+/// Reactions an expression set's manager made to a change (each one its player should have made, once bound).
+extern uint32_t expressionManagerReactions;
 /// Value changes a player dispatched to its owner (the Sound's reactions, the view flag).
 extern uint32_t playerReactions;
 /// Param LPF reactions the Sound made (notifyValueChangeViaLPF), whoever asked.

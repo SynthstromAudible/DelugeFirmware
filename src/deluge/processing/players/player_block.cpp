@@ -18,15 +18,18 @@
 #include "processing/players/player_block.h"
 #include "memory/heaps.h"
 #include "model/clip/instrument_clip.h"
+#include "model/instrument/instrument.h"
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/param_held.h"
+#include "model/song/clip_iterators.h"
 #include "model/song/song.h"
 #include "modulation/params/param_manager.h"
 #include "playback/playback_handler.h"
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/expression_player.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 
@@ -42,6 +45,8 @@ uint32_t playerDemandBinds = 0;
 uint32_t playerManagerReads = 0;
 uint32_t soundFamilyManagerSteps = 0;
 uint32_t soundFamilyManagerTicks = 0;
+uint32_t expressionManagerSteps = 0;
+uint32_t expressionManagerReactions = 0;
 uint32_t playerReactions = 0;
 uint32_t soundLpfReactions = 0;
 uint32_t playerTakeLoops = 0;
@@ -88,54 +93,72 @@ bool onRenderTier() {
 }
 
 Binding* playerOf(ParamManagerForTimeline& manager) {
+	// The instance's player: its first set's (an expression set's player is its instrument's, asked apart)
 	ParamCollection* first = manager.summaries[0].paramCollection;
-	return first != nullptr ? first->binding() : nullptr;
+	return first != nullptr && first != manager.getExpressionParamSet() ? first->binding() : nullptr;
 }
+
+namespace {
+/// Whether the expression set @p stack's manager holds is one a player plays (a2b2b1): a melodic instrument's clip or
+/// row, or a sound drum's row; a MIDI or gate drum's row is not (a2b2b2).
+[[maybe_unused]] bool expressionIsPlayers(const ModelStackWithThreeMainThings& stack) {
+	if (const NoteRow* row = stack.getNoteRowAllowNull(); row != nullptr && row->drum != nullptr) {
+		return row->drum->type == DrumType::SOUND;
+	}
+	const auto* clip = static_cast<const Clip*>(stack.getTimelineCounterAllowNull());
+	if (clip == nullptr || clip->output == nullptr) {
+		return false;
+	}
+	const OutputType type = clip->output->type;
+	return type == OutputType::SYNTH || type == OutputType::MIDI_OUT || type == OutputType::CV;
+}
+
+/// The probe: @p manager is about to step its expression set itself, where a player should play it.
+void noteExpressionStep([[maybe_unused]] ParamManagerForTimeline& manager,
+                        [[maybe_unused]] const ModelStackWithThreeMainThings& stack) {
+#if ALPHA_OR_BETA_VERSION && defined(DELUGE_HOST)
+	if (manager.unplayedExpressionAutomated() && expressionIsPlayers(stack)) {
+		expressionManagerSteps++;
+	}
+#endif
+}
+} // namespace
 
 std::optional<int32_t> stepParams(ParamManagerForTimeline& manager, ModelStackWithThreeMainThings& stack,
                                   int32_t ticksSinceLast, bool reversed, bool didPingpong, bool mayInterpolate) {
-	Binding* player = playerOf(manager);
-	if (player == nullptr) {
-		if (!manager.mightContainAutomation()) {
-			return std::nullopt;
-		}
-		manager.processCurrentPos(&stack, ticksSinceLast, reversed, didPingpong, mayInterpolate);
-		return manager.ticksTilNextEvent;
-	}
 	std::optional<int32_t> next;
-	if (manager.expressionMightContainAutomation()) {
-		manager.processCurrentPos(&stack, ticksSinceLast, reversed, didPingpong, mayInterpolate,
-		                          manager.expressionSummaryIfAny());
-		next = manager.ticksTilNextEvent;
+	const auto earliest = [&](std::optional<int32_t> ticks) {
+		if (ticks) {
+			next = std::min(next.value_or(*ticks), *ticks);
+		}
+	};
+	Binding* player = playerOf(manager);
+	ParamCollection* expression = manager.getExpressionParamSet();
+	Binding* expressionPlayer = expression != nullptr ? expression->binding() : nullptr;
+	if (player != nullptr || expressionPlayer != nullptr) {
+		const Advance advance = advanceAt(stack, ticksSinceLast, reversed, didPingpong, mayInterpolate);
+		if (player != nullptr) {
+			earliest(player->advance(advance));
+		}
+		if (expressionPlayer != nullptr && expressionPlayer != player) {
+			earliest(expressionPlayer->advance_set(*expression, advance));
+		}
 	}
-	if (const std::optional<int32_t> played =
-	        player->advance(advanceAt(stack, ticksSinceLast, reversed, didPingpong, mayInterpolate))) {
-		next = std::min(next.value_or(*played), *played);
+	// What no player plays, its manager steps (a MIDI clip's CCs, a MIDI drum row's sets, until a2b2b2)
+	if (manager.unplayedMightContainAutomation()) {
+		noteExpressionStep(manager, stack);
+		manager.processCurrentPos(&stack, ticksSinceLast, reversed, didPingpong, mayInterpolate, true);
+		earliest(manager.ticksTilNextEvent);
 	}
 	return next;
 }
 
 bool paramsToTick(ParamManagerForTimeline& manager) {
-	if (playerOf(manager) != nullptr) {
-		return manager.expressionInterpolating();
-	}
-	for (ParamCollectionSummary* summary = manager.summaries; summary->paramCollection != nullptr; summary++) {
-		if (std::ranges::any_of(summary->whichParamsAreInterpolating, [](uint32_t word) { return word != 0u; })) {
-			return true;
-		}
-	}
-	return false;
+	return manager.unplayedInterpolating();
 }
 
 void tickParams(ParamManagerForTimeline& manager, ModelStackWithThreeMainThings& stack, int32_t samples) {
-	if (playerOf(manager) != nullptr) {
-		if (ParamCollectionSummary* expression = manager.expressionSummaryIfAny()) {
-			manager.tickSamples(samples, &stack, expression);
-		}
-	}
-	else {
-		manager.tickSamples(samples, &stack);
-	}
+	manager.tickSamples(samples, &stack, true);
 }
 
 project::lane_play::Recording recordingAt(const ModelStackWithNoteRow& stack) {
@@ -246,6 +269,21 @@ void forEachPlayer(::Song& song, Visit visit) {
 	}
 }
 
+/// Call @p visit with each instrument's expression player and the clip it should play (its active instrument clip).
+template <class Visit>
+void forEachExpressionPlayer(::Song& song, Visit visit) {
+	for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
+		if (output->type != OutputType::SYNTH && output->type != OutputType::KIT && output->type != OutputType::MIDI_OUT
+		    && output->type != OutputType::CV) {
+			continue;
+		}
+		auto& instrument = *static_cast<Instrument*>(output);
+		if (auto* clip = static_cast<InstrumentClip*>(output->getActiveClip())) {
+			visit(instrument.expression_player(), *clip);
+		}
+	}
+}
+
 } // namespace
 
 void bindTo(SoundPlayer& player, ParamManagerForTimeline* manager, bool of_clip, const Position& at) {
@@ -254,6 +292,29 @@ void bindTo(SoundPlayer& player, ParamManagerForTimeline* manager, bool of_clip,
 
 void bindTo(TrackPlayer& player, ParamManagerForTimeline* manager, bool of_clip, const Position& at) {
 	bind_with(player, manager, of_clip, at, &trackSourcesOf);
+}
+
+void reserveExpressionRoom(::Song& song) {
+	static uint32_t seen = ~0u;
+	static const ::Song* seenSong = nullptr;
+	const uint32_t changes = ParamCollection::anySetChanges();
+	if (changes == seen && seenSong == &song) {
+		return;
+	}
+	seen = changes;
+	seenSong = &song;
+	for (Clip* clip : AllClips::everywhere(&song)) {
+		if (clip->type != ClipType::INSTRUMENT || clip->output == nullptr) {
+			continue;
+		}
+		const OutputType type = clip->output->type;
+		if (type == OutputType::SYNTH || type == OutputType::KIT || type == OutputType::MIDI_OUT
+		    || type == OutputType::CV) {
+			static_cast<Instrument*>(clip->output)
+			    ->expression_player()
+			    .reserve_rows(static_cast<int32_t>(std::ssize(static_cast<InstrumentClip*>(clip)->noteRows)));
+		}
+	}
 }
 
 void playBlock(::Song& song) {
@@ -273,9 +334,26 @@ void playBlock(::Song& song) {
 			}
 			player.poison(); // a reader left reading the manager reads the sentinel, every block
 		});
+		forEachExpressionPlayer(song, [&](ExpressionPlayer& player, InstrumentClip& clip) {
+			if (!player.plays(clip)) {
+				playerStaleBindings++;
+			}
+			player.poison();
+		});
 #endif
 		return;
 	}
+	forEachExpressionPlayer(song, [&](ExpressionPlayer& player, InstrumentClip& clip) {
+		if (!player.plays(clip)) {
+			player.bind(&clip); // its rows changed: the same sets keep where they stand, new rows join
+		}
+		else {
+			player.follow();
+		}
+#ifdef DELUGE_HOST
+		player.poison();
+#endif
+	});
 	forEachPlayer(song, [&](auto& player, ParamManagerForTimeline* manager, Clip* clip, NoteRow* row, auto&& rebind) {
 		if (manager == nullptr || !manager->containsAnyMainParamCollections()) {
 			return;

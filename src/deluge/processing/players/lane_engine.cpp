@@ -23,6 +23,7 @@
 #include "modulation/params/param_collection.h"
 #include "modulation/params/tick_interpolation.h"
 #include "playback/playback_handler.h"
+#include "processing/players/player_commands.h"
 #include <algorithm>
 
 namespace deluge::players {
@@ -135,6 +136,63 @@ std::optional<int32_t> advance_sets(Schedule& schedule, const Advance& advance, 
 }
 
 } // namespace
+
+/// Apply @p command to its slot of @p set.
+void applyCommand(PlayedSetCore& set, const PlayerCommand& command) {
+	const int32_t s = set.slot_of(command.key);
+	if (s < 0) {
+		return;
+	}
+	// A publish the render has not followed yet is older than this command: its bases are taken first, so the render's
+	// next block cannot take one over the value this plays (off the render, the lanes are left to the render's follow)
+	if (memory::onRenderTier()) {
+		set.follow(Position{});
+	}
+	else {
+		set.follow_bases();
+	}
+	const int32_t before = set.value(s);
+	lane_play::PlayState& state = set.state(s);
+	switch (command.kind) {
+	case PlayerCommand::Kind::OVERRIDE:
+		state.stop_interpolating();
+		state.value = command.value;
+		state.overriding = command.overriding;
+		break;
+	case PlayerCommand::Kind::LATCH:
+		state.stop_interpolating();
+		state.value = command.value;
+		lane_play::latch(state);
+		break;
+	case PlayerCommand::Kind::TEMPORARY:
+		if (!command.keeps_interpolation) {
+			state.stop_interpolating();
+		}
+		state.value = command.value;
+		break;
+	case PlayerCommand::Kind::CANCEL_OVERRIDES:
+		lane_play::cancel_override(state);
+		break;
+	}
+	set.report(s, before);
+}
+
+void seekSlot(PlayedSetCore& set, int32_t key, const lane_play::Context& where) {
+	if (const int32_t slot = set.slot_of(key); slot >= 0) {
+		const int32_t before = set.value(slot);
+		(void)lane_play::seek(set.source().lane(key), set.state(slot), where);
+		set.set_synced(slot);
+		set.report(slot, before);
+	}
+}
+
+void grabSlot(PlayedSetCore& set, int32_t key, int32_t pos, int32_t length) {
+	if (const int32_t slot = set.slot_of(key); slot >= 0) {
+		const int32_t before = set.value(slot);
+		(void)lane_play::grab(set.source().lane(key), set.state(slot), pos, length);
+		set.report(slot, before);
+	}
+}
 
 std::optional<int32_t> LaneEngine::advance(const Advance& advance, std::span<PlayedSetCore* const> sets) {
 	return advance_sets(schedule_, advance, sets);

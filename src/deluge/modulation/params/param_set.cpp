@@ -735,6 +735,13 @@ void ExpressionParamSet::notifyParamModifiedInSomeWay(const deluge::bridge::Lane
 	if (!clip->isActiveOnOutput()) {
 		return;
 	}
+	// A set a player plays reacts from its player (ExpressionPlayer), once per change it plays
+	if (binding() != nullptr) {
+		return;
+	}
+#if ALPHA_OR_BETA_VERSION
+	deluge::players::expressionManagerReactions++;
+#endif
 
 	NoteRow* noteRow = lane.note_row;
 	int32_t current_value = lane.auto_param->getCurrentValue();

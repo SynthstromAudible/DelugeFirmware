@@ -1269,14 +1269,14 @@ env = { RENDER_GENERATED = "RS_MPE_AUTOMATION" }
 name = "render-midi-mpe"
 template = "render-song"
 gates = "a MIDI instrument's per-row MPE and mono expression, stepped and interpolated across a launch between its clips, sends the MIDI recorded"
-areas = ["platform", "host-app", "storage", "model", "midi", "ui-browser", "render-data"]
+areas = ["platform", "host-app", "storage", "model", "dsp", "synth", "effects", "ui-browser", "render-data"]
 env = { RENDER_GENERATED = "RS_MIDI_MPE", RENDER_LAUNCH = "300:3", RENDER_RECORD_OUTPUTS = "1" }
 
 [[harness]]
 name = "render-cv-expression"
 template = "render-song"
 gates = "a CV instrument's mono pitch bend and row Y set the voltages recorded"
-areas = ["platform", "host-app", "storage", "model", "cv", "ui-browser", "render-data"]
+areas = ["platform", "host-app", "storage", "model", "dsp", "synth", "effects", "ui-browser", "render-data"]
 env = { RENDER_GENERATED = "RS_CV_EXPRESSION", RENDER_RECORD_OUTPUTS = "1" }
 
 [[harness]]

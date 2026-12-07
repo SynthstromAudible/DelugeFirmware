@@ -32,6 +32,13 @@ struct Schedule {
 	Position at; ///< where it last played (its bind or its last advance)
 };
 
+/// @brief Apply @p command to its slot of @p set (a player's played-value write: override, latch, temporary, cancel).
+void applyCommand(PlayedSetCore& set, const struct PlayerCommand& command);
+/// @brief Seek slot @p key of @p set to @p where, as a manager's seek of its lane (mirrored by the player).
+void seekSlot(PlayedSetCore& set, int32_t key, const project::lane_play::Context& where);
+/// @brief Grab slot @p key of @p set's value at @p pos of a loop @p length, as a manager's grab.
+void grabSlot(PlayedSetCore& set, int32_t key, int32_t pos, int32_t length);
+
 /// @brief The step and tick semantics every player shares: one owner's schedule over the sets it hands in, stepped as
 ///        ParamManagerForTimeline::processCurrentPos stepped its collections (their countdowns, tick interpolation
 ///        where it may not interpolate, the recording's drift-back). An owner differs only in its sets, how it indexes

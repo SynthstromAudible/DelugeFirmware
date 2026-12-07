@@ -41,7 +41,7 @@ struct Position {
 };
 
 /// @brief Which of an instance's sets a slot is in, for whoever reacts to its changes.
-enum class SetKind : uint8_t { UNPATCHED, PATCHED, CABLES, ARP };
+enum class SetKind : uint8_t { UNPATCHED, PATCHED, CABLES, ARP, EXPRESSION };
 
 /// @brief Told when a slot's played value changes (not at a bind, whose switch work covers it).
 class ChangeSink {

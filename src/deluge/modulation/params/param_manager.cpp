@@ -494,7 +494,7 @@ void ParamManagerForTimeline::ensureSomeParamCollections() {
 // You'll usually want to call mightContainAutomation() before bothering with this, to save time.
 void ParamManagerForTimeline::processCurrentPos(ModelStackWithThreeMainThings* modelStack, int32_t ticksSinceLast,
                                                 bool reversed, bool didPingpong, bool mayInterpolate,
-                                                ParamCollectionSummary* only) {
+                                                bool onlyUnplayed) {
 	ensureSomeParamCollections(); // the walk below needs at least one
 
 	ticksSkipped += ticksSinceLast;
@@ -505,8 +505,10 @@ void ParamManagerForTimeline::processCurrentPos(ModelStackWithThreeMainThings* m
 	}
 	ticksTilNextEvent = 2147483647;
 
-	for (ParamCollectionSummary* summary = only != nullptr ? only : summaries; summary->paramCollection != nullptr;
-	     summary++) {
+	for (ParamCollectionSummary* summary = summaries; summary->paramCollection != nullptr; summary++) {
+		if (onlyUnplayed && summary->paramCollection->binding() != nullptr) {
+			continue; // a player steps it
+		}
 		if (summary->containsAutomation()) {
 			auto* modelStackWithParamCollection = modelStack->addParamCollectionSummary(summary);
 			// If we can't interpolate by samples then we'll interpolate by ticks instead. This has to happen *before*
@@ -529,38 +531,37 @@ void ParamManagerForTimeline::processCurrentPos(ModelStackWithThreeMainThings* m
 			}
 			ticksTilNextEvent = std::min(ticksTilNextEvent, summary->paramCollection->ticksTilNextEvent);
 		}
-		if (only != nullptr) {
-			break;
-		}
 	}
 
 	ticksSkipped = 0;
 }
 
-ParamCollectionSummary* ParamManagerForTimeline::expressionSummaryIfAny() {
-	if (getExpressionParamSetOffset() == 0) {
-		return nullptr;
+bool ParamManagerForTimeline::unplayedMightContainAutomation() {
+	for (ParamCollectionSummary* summary = summaries; summary->paramCollection != nullptr; summary++) {
+		if (summary->paramCollection->binding() == nullptr && summary->containsAutomation()) {
+			return true;
+		}
 	}
-	ParamCollectionSummary* summary = getExpressionParamSetSummary();
-	return summary->paramCollection != nullptr
-	               && summary->paramCollection->getParamKind() == deluge::modulation::params::Kind::EXPRESSION
-	           ? summary
-	           : nullptr;
+	return false;
 }
 
-bool ParamManagerForTimeline::expressionMightContainAutomation() {
-	ParamCollectionSummary* expression = expressionSummaryIfAny();
-	return expression != nullptr && expression->containsAutomation();
+bool ParamManagerForTimeline::unplayedInterpolating() {
+	for (ParamCollectionSummary* summary = summaries; summary->paramCollection != nullptr; summary++) {
+		if (summary->paramCollection->binding() == nullptr
+		    && std::ranges::any_of(summary->whichParamsAreInterpolating, [](uint32_t word) { return word != 0u; })) {
+			return true;
+		}
+	}
+	return false;
 }
 
-bool ParamManagerForTimeline::expressionInterpolating() {
-	ParamCollectionSummary* expression = expressionSummaryIfAny();
-	if (expression == nullptr) {
+bool ParamManagerForTimeline::unplayedExpressionAutomated() {
+	if (getExpressionParamSetOffset() == 0) {
 		return false;
 	}
-	return std::ranges::any_of(
-	    std::span{expression->whichParamsAreInterpolating}.first((kNumExpressionDimensions + 31) / 32),
-	    [](uint32_t word) { return word != 0u; });
+	ParamCollectionSummary* summary = getExpressionParamSetSummary();
+	return summary->paramCollection != nullptr && summary->paramCollection->binding() == nullptr
+	       && summary->containsAutomation();
 }
 
 void ParamManagerForTimeline::tellViewPlayedValueChanged() {
@@ -674,18 +675,20 @@ void ParamManagerForTimeline::generateRepeats(ModelStackWithThreeMainThings* mod
 
 // Note: you must only call this if playbackHandler.isEitherClockActive()
 void ParamManagerForTimeline::tickSamples(int32_t numSamples, ModelStackWithThreeMainThings* modelStack,
-                                          ParamCollectionSummary* only) {
+                                          bool onlyUnplayed) {
 	ensureSomeParamCollections(); // If you're going to delete this and allow none, make sure you replace the "do" below
 	                              // with its "while".
 
 	// Beware - for efficiency, the caller of this sometimes pre-checks whether to even call this at all
 
-	ParamCollectionSummary* summary = only != nullptr ? only : summaries;
+	ParamCollectionSummary* summary = summaries;
 	do {
-		auto* modelStackWithParamCollection = modelStack->addParamCollection(summary->paramCollection, summary);
-		summary->paramCollection->tickSamples(numSamples, modelStackWithParamCollection);
+		if (!onlyUnplayed || summary->paramCollection->binding() == nullptr) {
+			auto* modelStackWithParamCollection = modelStack->addParamCollection(summary->paramCollection, summary);
+			summary->paramCollection->tickSamples(numSamples, modelStackWithParamCollection);
+		}
 		summary++;
-	} while (only == nullptr && summary->paramCollection);
+	} while (summary->paramCollection);
 }
 
 void ParamManagerForTimeline::nudgeAutomationHorizontallyAtPos(int32_t pos, int32_t offset, int32_t lengthBeforeLoop,

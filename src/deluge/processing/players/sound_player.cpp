@@ -132,46 +132,6 @@ void note_played_to(std::initializer_list<PlayedSetCore*> sets, const Position& 
 	}
 }
 
-/// Apply @p command to its slot of @p set.
-void apply_to(PlayedSetCore& set, const PlayerCommand& command) {
-	const int32_t s = set.slot_of(command.key);
-	if (s < 0) {
-		return;
-	}
-	// A publish the render has not followed yet is older than this command: its bases are taken first, so the render's
-	// next block cannot take one over the value this plays (off the render, the lanes are left to the render's follow)
-	if (memory::onRenderTier()) {
-		set.follow(Position{});
-	}
-	else {
-		set.follow_bases();
-	}
-	const int32_t before = set.value(s);
-	lane_play::PlayState& state = set.state(s);
-	switch (command.kind) {
-	case PlayerCommand::Kind::OVERRIDE:
-		state.stop_interpolating();
-		state.value = command.value;
-		state.overriding = command.overriding;
-		break;
-	case PlayerCommand::Kind::LATCH:
-		state.stop_interpolating();
-		state.value = command.value;
-		lane_play::latch(state);
-		break;
-	case PlayerCommand::Kind::TEMPORARY:
-		if (!command.keeps_interpolation) {
-			state.stop_interpolating();
-		}
-		state.value = command.value;
-		break;
-	case PlayerCommand::Kind::CANCEL_OVERRIDES:
-		lane_play::cancel_override(state);
-		break;
-	}
-	set.report(s, before);
-}
-
 /// Whichever of @p sets reads @p collection, or nullptr: one loop, not a copy of the caller's work per set.
 [[gnu::noinline]] PlayedSetCore* set_reading(const ParamCollection& collection,
                                              std::initializer_list<PlayedSetCore*> sets) {
@@ -410,34 +370,17 @@ void SoundPlayer::pingponged(const ParamCollection& collection) {
 
 void SoundPlayer::apply(const PlayerCommand& command) {
 	with_set(
-	    *command.collection, [&](PlayedSetCore& set) { apply_to(set, command); }, unpatched_, patched_, cables_, arp_);
+	    *command.collection, [&](PlayedSetCore& set) { applyCommand(set, command); }, unpatched_, patched_, cables_,
+	    arp_);
 }
 
 void SoundPlayer::sought(const ParamCollection& collection, int32_t key, const lane_play::Context& where) {
-	with_set(
-	    collection,
-	    [&](PlayedSetCore& set) {
-		    if (const int32_t slot = set.slot_of(key); slot >= 0) {
-			    const int32_t before = set.value(slot);
-			    (void)lane_play::seek(set.source().lane(key), set.state(slot), where);
-			    set.set_synced(slot);
-			    set.report(slot, before);
-		    }
-	    },
-	    unpatched_, patched_, cables_, arp_);
+	with_set(collection, [&](PlayedSetCore& set) { seekSlot(set, key, where); }, unpatched_, patched_, cables_, arp_);
 }
 
 void SoundPlayer::grabbed(const ParamCollection& collection, int32_t key, int32_t pos, int32_t length) {
 	with_set(
-	    collection,
-	    [&](PlayedSetCore& set) {
-		    if (const int32_t slot = set.slot_of(key); slot >= 0) {
-			    const int32_t before = set.value(slot);
-			    (void)lane_play::grab(set.source().lane(key), set.state(slot), pos, length);
-			    set.report(slot, before);
-		    }
-	    },
-	    unpatched_, patched_, cables_, arp_);
+	    collection, [&](PlayedSetCore& set) { grabSlot(set, key, pos, length); }, unpatched_, patched_, cables_, arp_);
 }
 
 std::optional<int32_t> SoundPlayer::played(const ParamCollection& collection, int32_t key) const {
@@ -564,34 +507,15 @@ void TrackPlayer::pingponged(const ParamCollection& collection) {
 }
 
 void TrackPlayer::apply(const PlayerCommand& command) {
-	with_set(*command.collection, [&](PlayedSetCore& set) { apply_to(set, command); }, unpatched_, arp_);
+	with_set(*command.collection, [&](PlayedSetCore& set) { applyCommand(set, command); }, unpatched_, arp_);
 }
 
 void TrackPlayer::sought(const ParamCollection& collection, int32_t key, const lane_play::Context& where) {
-	with_set(
-	    collection,
-	    [&](PlayedSetCore& set) {
-		    if (const int32_t slot = set.slot_of(key); slot >= 0) {
-			    const int32_t before = set.value(slot);
-			    (void)lane_play::seek(set.source().lane(key), set.state(slot), where);
-			    set.set_synced(slot);
-			    set.report(slot, before);
-		    }
-	    },
-	    unpatched_, arp_);
+	with_set(collection, [&](PlayedSetCore& set) { seekSlot(set, key, where); }, unpatched_, arp_);
 }
 
 void TrackPlayer::grabbed(const ParamCollection& collection, int32_t key, int32_t pos, int32_t length) {
-	with_set(
-	    collection,
-	    [&](PlayedSetCore& set) {
-		    if (const int32_t slot = set.slot_of(key); slot >= 0) {
-			    const int32_t before = set.value(slot);
-			    (void)lane_play::grab(set.source().lane(key), set.state(slot), pos, length);
-			    set.report(slot, before);
-		    }
-	    },
-	    unpatched_, arp_);
+	with_set(collection, [&](PlayedSetCore& set) { grabSlot(set, key, pos, length); }, unpatched_, arp_);
 }
 
 std::optional<int32_t> TrackPlayer::played(const ParamCollection& collection, int32_t key) const {

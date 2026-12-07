@@ -68,6 +68,7 @@
 #include "playback/playhead_checks.h"
 #include "playback/render_requests.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/playing_value.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/edit_guard.h"
 #include "project/param_automation.h"
@@ -842,7 +843,8 @@ void printLine() {
 		else {
 			ModelStackWithAutoParam* expression = expressionLane(memory);
 			used += snprintf(line + used, sizeof(line) - used, " render_writes=%u stopped=%d played=%d base=%d", writes,
-			                 currentSong->isClipActive(g_clip) ? 0 : 1, expression->autoParam->played() == 0 ? 0 : 1,
+			                 currentSong->isClipActive(g_clip) ? 0 : 1,
+			                 deluge::players::shownValue(*expression) == 0 ? 0 : 1,
 			                 expression->doc()->current_value == 0 ? 0 : 1);
 		}
 	}

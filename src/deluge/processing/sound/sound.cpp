@@ -1612,6 +1612,7 @@ void Sound::playedValueChanged(deluge::players::SetKind kind, int32_t key, int32
 		}
 		break;
 	case SetKind::UNPATCHED:
+	case SetKind::EXPRESSION: // an expression set's player is its instrument's, which reacts itself
 		break;
 	}
 }

@@ -237,9 +237,8 @@ public:
 	ParamManagerForTimeline(ParamManagerForTimeline&&) noexcept = default;
 	ParamManagerForTimeline& operator=(ParamManagerForTimeline&&) noexcept = default;
 
-	/// @param only The one set to tick (its expression set, where a player ticks the others), or nullptr for all.
-	void tickSamples(int32_t numSamples, ModelStackWithThreeMainThings* modelStack,
-	                 ParamCollectionSummary* only = nullptr);
+	/// @param onlyUnplayed Tick only the sets no player is bound to (a player ticks its own).
+	void tickSamples(int32_t numSamples, ModelStackWithThreeMainThings* modelStack, bool onlyUnplayed = false);
 	void setPlayPos(uint32_t pos, ModelStackWithThreeMainThings* modelStack, bool reversed);
 	void expectNoFurtherTicks(ModelStackWithThreeMainThings* modelStack);
 	/// @brief Cut the countdown to its next event short, and the countdowns of the players playing its sets.
@@ -250,16 +249,15 @@ public:
 	void trimToLength(uint32_t newLength, ModelStackWithThreeMainThings* modelStack, Action* action,
 	                  bool maySetupPatching = true);
 
-	/// @param only The one set to step (its expression set, where a player steps the others), or nullptr for all.
+	/// @param onlyUnplayed Step only the sets no player is bound to (a player steps its own).
 	void processCurrentPos(ModelStackWithThreeMainThings* modelStack, int32_t ticksSinceLast, bool reversed,
-	                       bool didPingpong = false, bool mayInterpolate = true,
-	                       ParamCollectionSummary* only = nullptr);
-	/// @brief Its expression set's summary, or nullptr where it holds none.
-	[[nodiscard]] ParamCollectionSummary* expressionSummaryIfAny();
-	/// @brief Whether its expression set holds any automation (mightContainAutomation() of that set alone).
-	[[nodiscard]] bool expressionMightContainAutomation();
-	/// @brief Whether any of its expression set's params is interpolating.
-	[[nodiscard]] bool expressionInterpolating();
+	                       bool didPingpong = false, bool mayInterpolate = true, bool onlyUnplayed = false);
+	/// @brief Whether a set no player is bound to holds any automation.
+	[[nodiscard]] bool unplayedMightContainAutomation();
+	/// @brief Whether any param of a set no player is bound to is interpolating.
+	[[nodiscard]] bool unplayedInterpolating();
+	/// @brief Whether its expression set holds any automation and no player is bound to it (the probe's question).
+	[[nodiscard]] bool unplayedExpressionAutomated();
 	void expectEvent(TimelineCounter* timeline);
 
 	void shiftHorizontally(ModelStackWithThreeMainThings* modelStack, int32_t amount, int32_t effectiveLength);

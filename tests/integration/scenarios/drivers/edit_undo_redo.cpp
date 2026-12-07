@@ -6418,6 +6418,48 @@ void playerEventsTarget(Song* song) {
 	}
 }
 
+// One reaction per expression change: an edit to a playing synth clip's mono pitch bend reacts once, from the
+// instrument's expression player, never from the set's manager.
+void expressionReactsOnceTarget(Song* song) {
+	namespace players = deluge::players;
+	std::fprintf(io.out, "# target expression-reacts-once\n");
+	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+		if (output->type != OutputType::SYNTH || output->getActiveClip() == nullptr) {
+			continue;
+		}
+		auto& synth = *static_cast<SoundInstrument*>(output);
+		auto* clip = static_cast<InstrumentClip*>(output->getActiveClip());
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithAutoParam* lane = setupModelStackWithThreeMainThingsButNoNoteRow(
+		                                    memory, song, deluge::model::owner_of(synth), clip, &clip->paramManager)
+		                                    ->getExpressionAutoParamFromID(0);
+		if (lane == nullptr || lane->autoParam == nullptr || !lane->laneView().empty()) {
+			continue; // an unautomated lane: one edit is one value change
+		}
+		synth.expression_player().reserve_rows(static_cast<int32_t>(std::ssize(clip->noteRows)));
+		synth.expression_player().bind(clip); // a set created by the stack above joins the clip's player
+		check(lane->paramCollection->binding() == &synth.expression_player(),
+		      "expression-reacts-once: the clip's expression plays from its instrument");
+		const std::optional<deluge::project::ParamAddress> address = deluge::edits::addressFor(*lane);
+		if (!address) {
+			continue;
+		}
+		const int32_t value = players::shownValue(*lane) ^ 0x01000000;
+		const uint32_t managerBefore = players::expressionManagerReactions;
+		const uint32_t playerBefore = players::playerReactions;
+		deluge::edits::Context ctx{*song, song->project};
+		deluge::edits::SetParamValue edit{*address, value, 0, 0, deluge::edits::SetParamValue::Resolve::WRITE};
+		if (deluge::edits::apply(ctx, edit) != Error::NONE) {
+			continue;
+		}
+		check(players::expressionManagerReactions == managerBefore, "expression-reacts-once: no manager reaction");
+		check(players::playerReactions - playerBefore == 1, "expression-reacts-once: one reaction, the player's");
+		check(players::shownValue(*lane) == value, "expression-reacts-once: the player plays the edit");
+		actionLogger.deleteAllLogs();
+		return;
+	}
+}
+
 // One reaction per change: an edit to a playing sound's patched param reacts once, from its player.
 void playerReactionTarget(Song* song) {
 	namespace players = deluge::players;
@@ -8046,6 +8088,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	playerBindTarget(song);
 	playerSwitchTarget(song);
 	playerEventsTarget(song);
+	expressionReactsOnceTarget(song);
 	playerReactionTarget(song);
 	playerShownTarget(song);
 	playerCommandRaceTarget(song);
