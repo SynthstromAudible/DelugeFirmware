@@ -135,6 +135,13 @@ public:
 	GateDrum* getGateDrumForChannel(int32_t gateChannel);
 	void resetDrumTempValues();
 	void setupWithoutActiveClip(ModelStack* modelStack) override;
+	/// @brief The switch routine for the kit's own player and each sound drum's (see Output::bindPlayer).
+	void bindPlayer() override;
+	/// @brief The kit's own player's part of the switch routine.
+	void bindTrack();
+	/// @brief @p drum's part of the switch routine: bound to its row in the active clip, else its clipless set (none
+	///        while the clip has no row for it), its patching from its player.
+	void bindDrum(SoundDrum& drum);
 	[[nodiscard]] deluge::model::ReverbCandidate reverbCandidate(deluge::model::ReverbCandidate best) override;
 
 	bool isNoteRowStillAuditioningAsLinearRecordingEnded(NoteRow* noteRow) override;

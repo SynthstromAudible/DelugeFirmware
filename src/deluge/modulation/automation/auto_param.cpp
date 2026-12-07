@@ -415,11 +415,14 @@ getOut:
 		setBase(*deluge::bridge::doc_of(lane), value);
 		deluge::modulation::postLaneCommand(lane, {.kind = deluge::modulation::LaneCommand::Kind::BASE, .value = value},
 		                                    0);
-		// Over the lane's nodes, the value plays until the override ends: the snapshot does not hold that
-		if (isPlaying && !deluge::bridge::doc_of(lane)->nodes.empty()) {
-			deluge::players::postPlayed(*lane.collection, lane.param_id, deluge::players::PlayerCommand::Kind::OVERRIDE,
-			                            play_.value, play_.overriding);
-		}
+		// Played at the next block, as the render heard a manager's write; the snapshot brings the base at its
+		// publish. Over the lane's nodes while playing, the value plays until the override ends, which no snapshot
+		// holds
+		const bool overrides = isPlaying && !deluge::bridge::doc_of(lane)->nodes.empty();
+		deluge::players::postPlayed(*lane.collection, lane.param_id,
+		                            overrides ? deluge::players::PlayerCommand::Kind::OVERRIDE
+		                                      : deluge::players::PlayerCommand::Kind::TEMPORARY,
+		                            play_.value, overrides ? play_.overriding : 0);
 	}
 	bool automatedNow = recorded || isAutomated(*deluge::bridge::doc_of(lane));
 	lane.collection->notifyParamModifiedInSomeWay(lane, oldValue, automationChanged, automatedBefore, automatedNow);
@@ -524,10 +527,11 @@ void AutoParam::projectScalarFromStore(const deluge::bridge::LaneTarget& lane, i
 		overrideFromNow(lane);
 	}
 	playBase(*modelStack->doc());
-	if (isPlaying && !nodesRef.empty()) {
-		deluge::players::postPlayed(*lane.collection, lane.param_id, deluge::players::PlayerCommand::Kind::OVERRIDE,
-		                            play_.value, play_.overriding);
-	}
+	const bool overrides = isPlaying && !nodesRef.empty();
+	deluge::players::postPlayed(*lane.collection, lane.param_id,
+	                            overrides ? deluge::players::PlayerCommand::Kind::OVERRIDE
+	                                      : deluge::players::PlayerCommand::Kind::TEMPORARY,
+	                            play_.value, overrides ? play_.overriding : 0);
 	bool automatedNow = isAutomated(*modelStack->doc());
 	lane.collection->notifyParamModifiedInSomeWay(lane, oldValue, false, automatedNow, automatedNow);
 }

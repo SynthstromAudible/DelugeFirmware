@@ -253,8 +253,13 @@ public:
 	Sound();
 	/// @brief What this sound plays, held for the render: bound to its playing clip's (or row's) set, or its track set.
 	[[nodiscard]] deluge::players::SoundPlayer& player() { return player_; }
-	/// @brief What this sound plays from: @p manager's reads (the render reads its player once players play).
+	/// @brief What this sound plays from: on the render, its player when it plays @p manager's sets; else (the
+	///        interaction tier, or no player playing it: counted) @p manager's reads.
 	[[nodiscard]] const deluge::players::ParamReads& reads(const deluge::players::ManagerReads& manager) const {
+		if (deluge::players::onRenderTier() && player_.plays(manager.manager())) {
+			return player_;
+		}
+		deluge::players::noteManagerRead();
 		return manager;
 	}
 	~Sound() override {
@@ -587,7 +592,8 @@ public:
 	                                                             const deluge::players::ParamReads& reads);
 	[[nodiscard]] deluge::model::ReverbCandidate reverbCandidate(deluge::model::ReverbCandidate best,
 	                                                             ParamManagerForTimeline& paramManager) {
-		return reverbCandidate(best, deluge::players::ManagerReads{paramManager});
+		const deluge::players::ManagerReads managerReads{paramManager};
+		return reverbCandidate(best, reads(managerReads));
 	}
 	virtual bool readTagFromFile(Deserializer& reader, char const* tagName) = 0;
 	void detachSourcesFromAudioFiles();

@@ -60,6 +60,7 @@
 #include "playback/mode/playback_mode.h"
 #include "playback/mode/session.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/player_block.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/stem_export/stem_export.h"
 #include "project/topology/topology.h"
@@ -792,6 +793,7 @@ bool Kit::renderContent(ModelStackWithTimelineCounter* modelStack, std::span<Ste
 
 			// Just don't bother ticking other ones for now - their MPE doesn't need to interpolate.
 			if (thisNoteRow->drum && thisNoteRow->drum->type == DrumType::SOUND) {
+				static_cast<SoundDrum*>(thisNoteRow->drum)->player().tick_samples(static_cast<int32_t>(buffer.size()));
 
 				// No time to call the proper function and do error checking, sorry.
 				ParamCollectionSummary* patchedParamsSummary = &thisNoteRow->paramManager.summaries[1];
@@ -889,14 +891,16 @@ void Kit::renderOutput(ModelStack* modelStack, std::span<StereoSample> output, d
 	if (stemExport.processStarted && (stemExport.currentStemExportType == StemExportType::DRUM)
 	    && !stemExport.includeKitFX) [[unlikely]] {
 		const deluge::players::ManagerReads kitReads{*paramManager};
-		deluge::model::RenderAdjustments adjustments = channel_.bypassAdjustments(kitReads, reverbAmountAdjust);
+		deluge::model::RenderAdjustments adjustments =
+		    channel_.bypassAdjustments(track_reads(kitReads), reverbAmountAdjust);
 		channel_.rendered_last_time =
 		    renderContent(modelStackWithTimelineCounter, output, nullptr, reverbBuffer, adjustments,
 		                  sideChainHitPending, shouldLimitDelayFeedback, isClipActive, 134217728, 134217728);
 	}
 	// render kit row with kit affect entire FX
 	else {
-		channel_.render(modelStackWithTimelineCounter, *paramManager, output,
+		const deluge::players::ManagerReads kitReads{*paramManager};
+		channel_.render(modelStackWithTimelineCounter, track_reads(kitReads), *paramManager, output,
 		                {.reverb_buffer = reverbBuffer,
 		                 .reverb_amount_adjust = reverbAmountAdjust,
 		                 .side_chain_hit_pending = sideChainHitPending,
@@ -910,6 +914,9 @@ void Kit::renderOutput(ModelStack* modelStack, std::span<StereoSample> output, d
 			                                     *c.adjustments, c.side_chain_hit_pending,
 			                                     c.should_limit_delay_feedback, c.is_clip_active, 134217728, 134217728);
 		                });
+		if (playbackHandler.isEitherClockActive() && !playbackHandler.ticksLeftInCountIn && isClipActive) {
+			track_player().tick_samples(static_cast<int32_t>(output.size()));
+		}
 	}
 
 	// For Midi and Gate rows, we need to call the render method of the arpeggiator post-output
@@ -1124,11 +1131,9 @@ void Kit::setupWithoutActiveClip(ModelStack* modelStack) {
 			if (!paramManager) {
 				FREEZE_WITH_ERROR("E174");
 			}
-
-			soundDrum->performInitialPatching(
-			    soundDrum->matrixBlock(*(ParamManagerForTimeline*)paramManager, Sound::PresetGather::ALL));
 		}
 	}
+	bindPlayer();
 
 	Instrument::setupWithoutActiveClip(modelStack);
 }
@@ -1203,17 +1208,10 @@ bool Kit::setActiveClip(ModelStackWithTimelineCounter* modelStack, PgmChangeSend
 
 					thisNoteRow->drum->noteRowAssignedTemp = true;
 					thisNoteRow->drum->earlyNoteVelocity = 0;
-
-					if (thisNoteRow->drum->type == DrumType::SOUND) {
-
-						SoundDrum* soundDrum = (SoundDrum*)thisNoteRow->drum;
-
-						soundDrum->performInitialPatching(
-						    soundDrum->matrixBlock(thisNoteRow->paramManager, Sound::PresetGather::ALL));
-					}
 				}
 			}
 		}
+		bindPlayer();
 		for (Drum* thisDrum : drums()) {
 			if (!thisDrum->noteRowAssignedTemp) {
 				thisDrum->drumWontBeRenderedForAWhile();
@@ -1223,6 +1221,35 @@ bool Kit::setActiveClip(ModelStackWithTimelineCounter* modelStack, PgmChangeSend
 		AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
 	}
 	return clipChanged;
+}
+
+void Kit::bindPlayer() {
+	bindTrack();
+	for (Drum* drum : drums()) {
+		if (drum->type == DrumType::SOUND) {
+			bindDrum(*static_cast<SoundDrum*>(drum));
+		}
+	}
+	AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
+}
+
+void Kit::bindTrack() {
+	auto* sets = activeClip != nullptr
+	                 ? &activeClip->paramManager
+	                 : static_cast<ParamManagerForTimeline*>(deluge::bridge::held_params(*this, nullptr));
+	deluge::players::bindTo(track_player(), sets, activeClip != nullptr,
+	                        deluge::players::positionOf(activeClip, nullptr));
+}
+
+void Kit::bindDrum(SoundDrum& drum) {
+	NoteRow* row = activeClip != nullptr ? static_cast<InstrumentClip*>(activeClip)->getNoteRowForDrum(&drum) : nullptr;
+	ParamManagerForTimeline* sets = row != nullptr          ? &row->paramManager
+	                                : activeClip != nullptr ? nullptr
+	                                                        : drum.clipless_params();
+	deluge::players::bindTo(drum.player(), sets, row != nullptr, deluge::players::positionOf(activeClip, row));
+	if (drum.player().bound()) {
+		drum.performInitialPatching(drum.matrixBlock(drum.player(), Sound::PresetGather::ALL));
+	}
 }
 
 void Kit::prepareForHibernationOrDeletion() {
@@ -1546,7 +1573,8 @@ deluge::model::ReverbCandidate Kit::reverbCandidate(deluge::model::ReverbCandida
 		return best;
 	}
 	// The kit's own send first, then its drums', in note-row order.
-	best = channel_.reverbCandidate(best, activeClip->paramManager);
+	const deluge::players::ManagerReads kitReads{activeClip->paramManager};
+	best = channel_.reverbCandidate(best, track_reads(kitReads));
 	auto* clip = static_cast<InstrumentClip*>(activeClip);
 	for (int32_t i = 0; i < std::ssize(clip->noteRows); i++) {
 		NoteRow* thisNoteRow = &clip->noteRows[i];

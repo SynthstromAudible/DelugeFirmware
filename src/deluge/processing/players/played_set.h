@@ -98,6 +98,24 @@ public:
 	[[nodiscard]] lane_play::PlayState& state(int32_t slot) { return states_[slot]; }
 	[[nodiscard]] const lane_play::PlayState& state(int32_t slot) const { return states_[slot]; }
 	[[nodiscard]] bool float_interpolation(int32_t slot) const { return float_[slot]; }
+	/// @brief Whether slot @p slot's cursor has been stepped at a node (or taken) since a bind derived it: a seek after
+	///        a switch and a manager's grab differ until then.
+	[[nodiscard]] bool synced(int32_t slot) const { return synced_[slot]; }
+	void set_synced(int32_t slot) { synced_[slot] = true; }
+	/// @brief Take each slot's cursor from @p other's slot of the same key, where it has one.
+	/// @return How many slots took another value than they held.
+	int32_t keep_from(const PlayedSet& other) {
+		int32_t changed = 0;
+		for (int32_t s = 0; s < count_; s++) {
+			const int32_t o = other.slot_of(keys_[s]);
+			if (o >= 0) {
+				changed += states_[s].value != other.states_[o].value ? 1 : 0;
+				states_[s] = other.states_[o];
+				synced_[s] = true;
+			}
+		}
+		return changed;
+	}
 	/// @brief The slot lane @p key plays in, or -1.
 	[[nodiscard]] int32_t slot_of(int32_t key) const {
 		if (key >= 0 && key < count_ && keys_[key] == key) {
@@ -116,6 +134,7 @@ private:
 		const project::LaneView lane = source_.lane(keys_[s]);
 		lane_data_[s] = lane.empty() ? nullptr : lane.nodes.data();
 		lane_size_[s] = lane.size();
+		synced_[s] = lane.empty();
 		if (lane.empty()) {
 			states_[s] = lane_play::PlayState{.value = source_.base(keys_[s])};
 			return;
@@ -132,6 +151,7 @@ private:
 	std::array<const project::ParamNode*, N> lane_data_{};
 	std::array<int32_t, N> lane_size_{};
 	std::array<bool, N> float_{};
+	std::array<bool, N> synced_{};
 };
 
 /// @brief The kernel's context for slot @p s at @p at.

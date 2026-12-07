@@ -124,6 +124,11 @@ private:
 	ParamManager* manager_;
 };
 
+/// @brief A render read fell back to a manager: counted in alpha builds, on the render tier (playerManagerReads).
+void noteManagerRead();
+/// @brief Whether the caller is the render: it reads players; the interaction tier keeps reading its managers.
+[[nodiscard]] bool onRenderTier();
+
 /// @brief The routed destination of patched param @p p in @p routing (nullptr with none): the linear search the cable
 ///        set has always made.
 [[nodiscard]] const synth::RoutedDestination* destination_in(const modulation::CompiledRouting* routing, int32_t p);

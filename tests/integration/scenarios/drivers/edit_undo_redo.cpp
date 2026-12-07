@@ -103,6 +103,7 @@
 #include "playback/playback_handler.h"
 #include "playback/recording_pass.h"
 #include "processing/players/player_block.h"
+#include "processing/players/player_commands.h"
 #include "processing/players/sound_player.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
@@ -6222,6 +6223,68 @@ void playerBindTarget(Song* song) {
 	}
 }
 
+// The switch routine: a held override is gone from the player after the switch, and kept on the manager (which the
+// interaction tier reads); a playing kit row deleted leaves its drum's player bound to nothing it freed, and the next
+// block binds it to what the kit renders the drum from.
+void playerSwitchTarget(Song* song) {
+	namespace players = deluge::players;
+	std::fprintf(io.out, "# target player-switch\n");
+	deluge::modulation::publishDirtyLanes(true);
+	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+		if (output->type != OutputType::SYNTH || output->getActiveClip() == nullptr) {
+			continue;
+		}
+		auto& synth = *static_cast<SoundInstrument*>(output);
+		ParamManagerForTimeline& manager = output->getActiveClip()->paramManager;
+		synth.bindPlayer();
+		PatchedParamSet& patched = *manager.getPatchedParamSet();
+		constexpr int32_t kKey = deluge::modulation::params::LOCAL_LPF_FREQ;
+		(void)players::postPlayerCommand({.kind = players::PlayerCommand::Kind::OVERRIDE,
+		                                  .collection = &patched,
+		                                  .serial = patched.serial(),
+		                                  .key = kKey,
+		                                  .value = 12345,
+		                                  .overriding = 0x1000});
+		{
+			AudioExcludedSection section;
+			players::applyPlayerCommands(*song);
+		}
+		check(synth.player().patched(kKey) == 12345, "player-switch: the override reaches the player");
+		const uint32_t managerOverride = patched.params[kKey].overriding();
+		synth.bindPlayer();
+		check(synth.player().patched(kKey) != 12345 || patched.playedLane(kKey).empty(),
+		      "player-switch: the switch re-derives the overridden lane");
+		check(patched.params[kKey].overriding() == managerOverride, "player-switch: the manager keeps its override");
+		break;
+	}
+
+	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+		if (output->type != OutputType::KIT || output->getActiveClip() == nullptr) {
+			continue;
+		}
+		auto& kit = *static_cast<Kit*>(output);
+		auto* clip = static_cast<InstrumentClip*>(output->getActiveClip());
+		for (int32_t i = 0; i < std::ssize(clip->noteRows); i++) {
+			NoteRow& row = clip->noteRows[i];
+			if (row.drum == nullptr || row.drum->type != DrumType::SOUND) {
+				continue;
+			}
+			auto& drum = *static_cast<SoundDrum*>(row.drum);
+			kit.bindDrum(drum);
+			const ParamCollection* rowSet = row.paramManager.getPatchedParamSet();
+			check(drum.player().bound_to(*rowSet), "player-switch: the drum plays its row");
+			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+			clip->deleteNoteRow(setupModelStackWithTimelineCounter(memory, song, clip), i);
+			check(!drum.player().bound_to(*rowSet), "player-switch: a deleted row leaves its drum's player");
+			kit.bindDrum(drum);
+			check(!drum.player().bound() || drum.player().plays(*drum.clipless_params()),
+			      "player-switch: the drum binds to what the kit renders it from");
+			actionLogger.deleteAllLogs();
+			return;
+		}
+	}
+}
+
 // Every published snapshot holds every lane's base under the key its lanes use, nodes or not: a base edited with the
 // clock stopped on a lane without nodes is in the next snapshot, and a snapshot that cannot be built leaves the
 // published one in place until the next publish.
@@ -7499,6 +7562,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	workingCopiesTarget(song);
 	stagedSnapshotTarget(song);
 	playerBindTarget(song);
+	playerSwitchTarget(song);
 	basePublishedTarget(song);
 	routingPublishedTarget(song);
 	cliplessPublishedTarget(song);

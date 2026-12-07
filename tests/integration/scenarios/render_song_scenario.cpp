@@ -1790,8 +1790,15 @@ void report() {
 	if (deluge::modulation::laneRequestOverflows != 0) {
 		g_report.fail("SNAPSHOT a lane request the render made found the queue full");
 	}
-	printf("RS-PLAYER-SHADOW blocks=%u mismatches=%u\n", deluge::players::playerShadowBlocks,
-	       deluge::players::playerShadowMismatches);
+	printf("RS-PLAYER-SHADOW blocks=%u mismatches=%u switched=%u\n", deluge::players::playerShadowBlocks,
+	       deluge::players::playerShadowMismatches, deluge::players::playerShadowSwitched);
+	printf("RS-PLAYER-READS manager_reads=%u late_binds=%u\n", deluge::players::playerManagerReads,
+	       deluge::players::playerLateBinds);
+	printf("RS-PLAYER-TAKELOOP loops=%u kept=%u\n", deluge::players::playerTakeLoops,
+	       deluge::players::playerTakeLoopChanges);
+	if (deluge::players::playerManagerReads != 0) {
+		g_report.fail("PLAYER-READS the render read a sound-family instance's manager, no player playing it");
+	}
 	if (deluge::players::playerShadowMismatches != 0) {
 		const deluge::players::ShadowMismatch& first = deluge::players::playerShadowFirst;
 		printf("RS-PLAYER-SHADOW first block=%u automated=%d increments=%d/%d overriding=%u/%u\n", first.block,

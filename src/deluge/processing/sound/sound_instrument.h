@@ -64,6 +64,7 @@ public:
 	void beenEdited(bool shouldMoveToEmptySlot = true) override;
 	int32_t doTickForwardForArp(ModelStack* modelStack, int32_t currentPos) override;
 	void setupWithoutActiveClip(ModelStack* modelStack) override;
+	void bindPlayer() override;
 	[[nodiscard]] deluge::model::ReverbCandidate reverbCandidate(deluge::model::ReverbCandidate best) override;
 	ArpeggiatorBase* getArp() override;
 	char const* getXMLTag() override { return "sound"; }

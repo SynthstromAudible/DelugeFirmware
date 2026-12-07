@@ -352,6 +352,20 @@ private:
 public:
 	/// @brief What a kit's own FX and arp, or an audio track's chain, plays, held for the render.
 	[[nodiscard]] deluge::players::TrackPlayer& track_player() { return track_player_; }
+	/// @brief What this track's chain plays from: on the render, its player when it plays @p manager's sets; else
+	///        @p manager's reads.
+	[[nodiscard]] const deluge::players::ParamReads& track_reads(const deluge::players::ManagerReads& manager) const {
+		if (deluge::players::onRenderTier() && track_player_.plays(manager.manager())) {
+			return track_player_;
+		}
+		deluge::players::noteManagerRead();
+		return manager;
+	}
+	/// @brief [render], or [interaction] with the render held off. The switch routine: bind the players to the sets
+	///        this output now plays (its active clip's, a row's, else its clipless set), derive every value there (an
+	///        automated lane seeks to where the clip stands, any other takes its base; overrides cleared), then the
+	///        switch work from the players (patching, the reverb).
+	virtual void bindPlayer() {}
 
 private:
 	deluge::players::TrackPlayer track_player_; ///< see track_player()

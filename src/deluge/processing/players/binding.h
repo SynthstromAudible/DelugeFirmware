@@ -40,8 +40,6 @@ public:
 	///        player then takes the manager's cursor, @p manager, since one lane has one writer.
 	virtual void stepped(const ParamCollection& collection, int32_t key, const project::lane_play::Context& where,
 	                     bool plays_published, bool copy_written, const project::lane_play::PlayState& manager) = 0;
-	/// @brief [render] The manager ticked @p collection's interpolation by @p samples.
-	virtual void ticked_samples(const ParamCollection& collection, int32_t samples, int32_t time_per_tick_inverse) = 0;
 	/// @brief [render] The manager ticked @p collection's interpolation by @p ticks.
 	virtual void ticked_ticks(const ParamCollection& collection, int32_t ticks) = 0;
 

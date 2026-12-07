@@ -650,10 +650,6 @@ void ParamManagerForTimeline::tickSamples(int32_t numSamples, ModelStackWithThre
 		ModelStackWithParamCollection* modelStackWithParamCollection =
 		    modelStack->addParamCollection(summary->paramCollection, summary);
 		summary->paramCollection->tickSamples(numSamples, modelStackWithParamCollection);
-		if (deluge::players::Binding* binding = summary->paramCollection->binding()) {
-			binding->ticked_samples(*summary->paramCollection, numSamples,
-			                        playbackHandler.getTimePerInternalTickInverse());
-		}
 		summary++;
 	} while (summary->paramCollection);
 }

@@ -24,6 +24,7 @@
 #include "modulation/params/param_set.h"
 #include "modulation/patch/compiled_routing.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/player_commands.h"
 #include "synth/matrix/program.h"
@@ -120,9 +121,12 @@ void step_slot(PlayedSet<N>& set, int32_t key, const lane_play::Context& where, 
 	}
 	if (copy_written) {
 		set.state(s) = manager; // the manager wrote the lane: one writer
+		set.set_synced(s);
 		return;
 	}
-	(void)lane_play::step(set.source().lane(key), set.state(s), where, nullptr, plays_published);
+	if (lane_play::step(set.source().lane(key), set.state(s), where, nullptr, plays_published).at_node) {
+		set.set_synced(s);
+	}
 }
 
 template <std::size_t N>
@@ -148,12 +152,13 @@ void adopt_of(PlayedSet<N>& set) {
 	for (int32_t s = 0; s < set.count(); s++) {
 		if (const AutoParam* cursor = collection.cursorFor(set.key(s))) {
 			set.state(s) = cursor->play_state();
+			set.set_synced(s);
 		}
 	}
 }
 
 template <std::size_t N>
-int32_t mismatches_of(const PlayedSet<N>& set, ShadowMismatch* first) {
+int32_t mismatches_of(const PlayedSet<N>& set, ShadowMismatch* first, int32_t& switched) {
 	if (!set.bound()) {
 		return 0;
 	}
@@ -162,6 +167,10 @@ int32_t mismatches_of(const PlayedSet<N>& set, ShadowMismatch* first) {
 	for (int32_t s = 0; s < set.count(); s++) {
 		const AutoParam* cursor = collection.cursorFor(set.key(s));
 		if (cursor != nullptr && cursor->getCurrentValue() != set.value(s)) {
+			if (!set.synced(s)) {
+				switched++;
+				continue;
+			}
 			if (count == 0 && first != nullptr && first->collection == nullptr) {
 				*first = {.collection = &collection,
 				          .key = set.key(s),
@@ -385,12 +394,6 @@ void SoundPlayer::stepped(const ParamCollection& collection, int32_t key, const 
 	    patched_, cables_, arp_);
 }
 
-void SoundPlayer::ticked_samples(const ParamCollection& collection, int32_t samples, int32_t time_per_tick_inverse) {
-	with_set(
-	    collection, [&](auto& set) { tick_samples_of(set, samples, time_per_tick_inverse); }, unpatched_, patched_,
-	    cables_, arp_);
-}
-
 void SoundPlayer::ticked_ticks(const ParamCollection& collection, int32_t ticks) {
 	with_set(collection, [&](auto& set) { tick_ticks_of(set, ticks); }, unpatched_, patched_, cables_, arp_);
 }
@@ -410,9 +413,21 @@ void SoundPlayer::adopt_cursors() {
 	adopt_of(arp_);
 }
 
-int32_t SoundPlayer::mismatches(ShadowMismatch* first) const {
-	return mismatches_of(unpatched_, first) + mismatches_of(patched_, first) + mismatches_of(cables_, first)
-	       + mismatches_of(arp_, first);
+int32_t SoundPlayer::mismatches(ShadowMismatch* first, int32_t& switched) const {
+	return mismatches_of(unpatched_, first, switched) + mismatches_of(patched_, first, switched)
+	       + mismatches_of(cables_, first, switched) + mismatches_of(arp_, first, switched);
+}
+
+void SoundPlayer::tick_samples(int32_t samples) {
+	const int32_t inverse = playbackHandler.getTimePerInternalTickInverse();
+	tick_samples_of(unpatched_, samples, inverse);
+	tick_samples_of(patched_, samples, inverse);
+	tick_samples_of(cables_, samples, inverse);
+	tick_samples_of(arp_, samples, inverse);
+}
+
+bool SoundPlayer::plays(const ParamManager& manager) const {
+	return bound() && static_cast<const ParamManager*>(sources_.playing().manager) == &manager;
 }
 
 TrackPlayer::~TrackPlayer() {
@@ -455,6 +470,10 @@ arp::Values TrackPlayer::arp_values() const {
 	return values_of(arp_);
 }
 
+int32_t TrackPlayer::keep(const Kept& kept) {
+	return unpatched_.keep_from(kept.unpatched) + arp_.keep_from(kept.arp);
+}
+
 void TrackPlayer::sourceGone(const ParamCollection& /*collection*/) {
 	unbind();
 }
@@ -464,10 +483,6 @@ void TrackPlayer::stepped(const ParamCollection& collection, int32_t key, const 
 	with_set(
 	    collection, [&](auto& set) { step_slot(set, key, where, plays_published, copy_written, manager); }, unpatched_,
 	    arp_);
-}
-
-void TrackPlayer::ticked_samples(const ParamCollection& collection, int32_t samples, int32_t time_per_tick_inverse) {
-	with_set(collection, [&](auto& set) { tick_samples_of(set, samples, time_per_tick_inverse); }, unpatched_, arp_);
 }
 
 void TrackPlayer::ticked_ticks(const ParamCollection& collection, int32_t ticks) {
@@ -487,8 +502,18 @@ void TrackPlayer::adopt_cursors() {
 	adopt_of(arp_);
 }
 
-int32_t TrackPlayer::mismatches(ShadowMismatch* first) const {
-	return mismatches_of(unpatched_, first) + mismatches_of(arp_, first);
+int32_t TrackPlayer::mismatches(ShadowMismatch* first, int32_t& switched) const {
+	return mismatches_of(unpatched_, first, switched) + mismatches_of(arp_, first, switched);
+}
+
+void TrackPlayer::tick_samples(int32_t samples) {
+	const int32_t inverse = playbackHandler.getTimePerInternalTickInverse();
+	tick_samples_of(unpatched_, samples, inverse);
+	tick_samples_of(arp_, samples, inverse);
+}
+
+bool TrackPlayer::plays(const ParamManager& manager) const {
+	return bound() && static_cast<const ParamManager*>(sources_.playing().manager) == &manager;
 }
 
 } // namespace deluge::players

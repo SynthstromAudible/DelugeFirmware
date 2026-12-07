@@ -26,6 +26,7 @@
 #include "processing/players/played_set.h"
 #include <cstdint>
 
+class ParamManager;
 class ParamManagerForTimeline;
 namespace deluge::modulation {
 class CompiledRouting;
@@ -119,7 +120,6 @@ public:
 	void sourceGone(const ParamCollection& collection) override;
 	void stepped(const ParamCollection& collection, int32_t key, const lane_play::Context& where, bool plays_published,
 	             bool copy_written, const lane_play::PlayState& manager) override;
-	void ticked_samples(const ParamCollection& collection, int32_t samples, int32_t time_per_tick_inverse) override;
 	void ticked_ticks(const ParamCollection& collection, int32_t ticks) override;
 	/// @brief [render] Whether @p command is for a lane of a set this player is bound to.
 	[[nodiscard]] bool serves(const struct PlayerCommand& command) const;
@@ -127,6 +127,13 @@ public:
 	void apply(const struct PlayerCommand& command);
 	/// @brief [render] Take each bound lane's cursor from its collection's manager (the shadow's bind).
 	void adopt_cursors();
+	/// @brief [render] Move each lane's interpolation on by @p samples (the block's ticks).
+	void tick_samples(int32_t samples);
+	/// @brief Whether it plays @p manager's sets.
+	[[nodiscard]] bool plays(const ParamManager& manager) const;
+	/// @brief How many lanes play another value than their manager does since a bind moved them (switch) and not yet
+	///        stepped at a node, counted apart in @p switched.
+	[[nodiscard]] int32_t mismatches(ShadowMismatch* first, int32_t& switched) const;
 	/// @brief [render] How many bound lanes play another value than their manager does, the first noted in @p first.
 	[[nodiscard]] int32_t mismatches(struct ShadowMismatch* first) const;
 
@@ -180,7 +187,6 @@ public:
 	void sourceGone(const ParamCollection& collection) override;
 	void stepped(const ParamCollection& collection, int32_t key, const lane_play::Context& where, bool plays_published,
 	             bool copy_written, const lane_play::PlayState& manager) override;
-	void ticked_samples(const ParamCollection& collection, int32_t samples, int32_t time_per_tick_inverse) override;
 	void ticked_ticks(const ParamCollection& collection, int32_t ticks) override;
 	/// @brief [render] Whether @p command is for a lane of a set this player is bound to.
 	[[nodiscard]] bool serves(const struct PlayerCommand& command) const;
@@ -188,8 +194,26 @@ public:
 	void apply(const struct PlayerCommand& command);
 	/// @brief [render] Take each bound lane's cursor from its collection's manager (the shadow's bind).
 	void adopt_cursors();
+	/// @brief [render] Move each lane's interpolation on by @p samples (the block's ticks).
+	void tick_samples(int32_t samples);
+	/// @brief Whether it plays @p manager's sets.
+	[[nodiscard]] bool plays(const ParamManager& manager) const;
+	/// @brief How many lanes play another value than their manager does since a bind moved them (switch) and not yet
+	///        stepped at a node, counted apart in @p switched.
+	[[nodiscard]] int32_t mismatches(ShadowMismatch* first, int32_t& switched) const;
 	/// @brief [render] How many bound lanes play another value than their manager does, the first noted in @p first.
 	[[nodiscard]] int32_t mismatches(struct ShadowMismatch* first) const;
+
+	/// @brief Its played values, kept across a rebind.
+	struct Kept {
+		PlayedSet<modulation::params::kMaxNumUnpatchedParams> unpatched;
+		PlayedSet<arp::kParamCount> arp;
+	};
+	[[nodiscard]] Kept kept() const { return {unpatched_, arp_}; }
+	/// @brief [render] After a rebind that must not change what plays (the audio take loop's next take): each lane
+	///        plays on with the cursor it had in @p kept.
+	/// @return How many lanes the rebind had given another value.
+	int32_t keep(const Kept& kept);
 
 private:
 	Bound<TrackSources> sources_;
