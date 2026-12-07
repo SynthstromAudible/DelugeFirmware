@@ -335,6 +335,7 @@ void Sound::setupDefaultExpressionPatching(ParamManager* paramManager) {
 	PatchCableSet* patchCableSet = paramManager->getPatchCableSet();
 	for (auto [source, p, userAmount] : defaultExpressionCables(synthMode)) {
 		if (patchCableSet->numPatchCables >= kMaxNumPatchCables) {
+			display->displayError(Error::TOO_MANY_PATCH_CABLES);
 			return;
 		}
 		patchCableSet->patchCables[patchCableSet->numPatchCables++].setup(
