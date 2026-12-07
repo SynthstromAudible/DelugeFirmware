@@ -303,6 +303,7 @@ void reserveExpressionRoom(::Song& song) {
 	}
 	seen = changes;
 	seenSong = &song;
+	bool grew = false;
 	for (Clip* clip : AllClips::everywhere(&song)) {
 		if (clip->type != ClipType::INSTRUMENT || clip->output == nullptr) {
 			continue;
@@ -310,10 +311,16 @@ void reserveExpressionRoom(::Song& song) {
 		const OutputType type = clip->output->type;
 		if (type == OutputType::SYNTH || type == OutputType::KIT || type == OutputType::MIDI_OUT
 		    || type == OutputType::CV) {
-			static_cast<Instrument*>(clip->output)
-			    ->expression_player()
-			    .reserve_rows(static_cast<int32_t>(std::ssize(static_cast<InstrumentClip*>(clip)->noteRows)));
+			grew = static_cast<Instrument*>(clip->output)
+			           ->expression_player()
+			           .reserve_rows(static_cast<int32_t>(std::ssize(static_cast<InstrumentClip*>(clip)->noteRows)))
+			       || grew;
 		}
+	}
+	if (grew) {
+		// Rows a bind had no room for are taken at the render's next block start
+		ParamCollection::noteSetChanged();
+		seen = ParamCollection::anySetChanges();
 	}
 }
 
@@ -347,9 +354,7 @@ void playBlock(::Song& song) {
 		if (!player.plays(clip)) {
 			player.bind(&clip); // its rows changed: the same sets keep where they stand, new rows join
 		}
-		else {
-			player.follow();
-		}
+		player.follow(); // and what was published in the same window (a kept set's lanes may have moved)
 #ifdef DELUGE_HOST
 		player.poison();
 #endif

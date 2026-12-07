@@ -92,6 +92,8 @@ public:
 	[[nodiscard]] bool bound() const { return source_.bound(); }
 	[[nodiscard]] const PublishedSource& source() const { return source_; }
 	[[nodiscard]] int32_t count() const { return count_; }
+	/// @brief Whether it has followed every publish of its source (nothing published since it last looked).
+	[[nodiscard]] bool current() const { return !source_.bound() || source_.generation() == generation_; }
 	[[nodiscard]] int32_t key(int32_t slot) const { return slots_[slot].key; }
 
 	/// @brief Follow what the source plays now, if it changed since the last look: a lane whose nodes changed (newly

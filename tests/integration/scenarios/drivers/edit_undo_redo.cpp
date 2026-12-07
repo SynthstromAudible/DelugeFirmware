@@ -6491,6 +6491,163 @@ void releaseCancelsOnceTarget(Song* song) {
 	}
 }
 
+// A melodic clip's rows edited while it plays: each row's expression block reacts for its own row at once (an
+// interaction-tier command right after a row is inserted before it, before any block start), a publish in the same
+// window as a structure change is followed, and every row added, moved or put back plays from its instrument.
+void expressionRowsFollowEditsTarget(Song* song) {
+	namespace players = deluge::players;
+	std::fprintf(io.out, "# target expression-rows-follow-edits\n");
+	const auto block = [&] {
+		AudioExcludedSection section;
+		players::playBlock(*song);
+	};
+	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+		if (output->type != OutputType::SYNTH || output->getActiveClip() == nullptr) {
+			continue;
+		}
+		auto& synth = *static_cast<SoundInstrument*>(output);
+		auto* clip = static_cast<InstrumentClip*>(output->getActiveClip());
+		if (std::ssize(clip->noteRows) < 2) {
+			continue;
+		}
+		players::ExpressionPlayer& player = synth.expression_player();
+		const auto owner_of_set = [&](const ParamCollection* set) -> const NoteRow* {
+			for (const NoteRow& row : clip->noteRows) {
+				if (const_cast<NoteRow&>(row).paramManager.getExpressionParamSet() == set) {
+					return &row;
+				}
+			}
+			return nullptr;
+		};
+		const auto rows_paired = [&](const char* what) {
+			for (NoteRow& row : clip->noteRows) {
+				ExpressionParamSet* set = row.paramManager.getExpressionParamSet();
+				if (set != nullptr) {
+					check(set->binding() == &player && player.row_of(*set) == &row, what);
+				}
+			}
+		};
+		for (NoteRow& row : clip->noteRows) {
+			(void)row.paramManager.ensureExpressionParamSetExists();
+		}
+		player.reserve_rows(static_cast<int32_t>(std::ssize(clip->noteRows)) + 8);
+		block();
+		rows_paired("expression-rows: every row plays from its instrument");
+		ExpressionParamSet& kept = *clip->noteRows[std::ssize(clip->noteRows) - 1].paramManager.getExpressionParamSet();
+
+		// A row inserted below the others, and at once (no block start) a command on a row above it: its reaction is
+		// for its own row, which has moved
+		alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+		const int32_t lowest = clip->noteRows[0].y() - 1;
+		(void)clip->getOrCreateNoteRowForYNote(lowest, setupModelStackWithTimelineCounter(memory, song, clip));
+		players::postPlayed(kept, 1, players::PlayerCommand::Kind::OVERRIDE, 0x10000000, 0x1000);
+		check(player.row_of(kept) == owner_of_set(&kept), "expression-rows: a command reacts for its row as it now is");
+		kept.cancelAllOverriding();
+
+		// A publish of a kept row's lanes in the same window as a structure change: the kept row follows it
+		const auto keptNodes = kept.docForParam(1)->nodes;
+		{
+			deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+			(void)deluge::project::setNodeAtPos(*kept.docForParam(1), 0, 0x20000000, false);
+		}
+		(void)deluge::modulation::publishParamManager(
+		    *const_cast<NoteRow*>(owner_of_set(&kept))->paramManager.toForTimeline());
+		(void)clip->getOrCreateNoteRowForYNote(lowest - 1, setupModelStackWithTimelineCounter(memory, song, clip));
+		block();
+		check(player.current(kept), "expression-rows: a publish beside a structure change is followed");
+		rows_paired("expression-rows: rows added while playing play from their instrument");
+
+		// Rows moved: the last row to the front
+		const int32_t last = static_cast<int32_t>(std::ssize(clip->noteRows)) - 1;
+		clip->noteRows.swapRows(0, last);
+		block();
+		rows_paired("expression-rows: rows moved play their own rows");
+
+		// Put back as found, for the targets after: the swap, the two rows added, the lane
+		clip->noteRows.swapRows(0, last);
+		// A row detached and attached again (a scale change and its undo): it plays from its instrument again
+		{
+			NoteRow detached = clip->detachNoteRowAtIndex(last);
+			block();
+			(void)clip->attachNoteRow(std::move(detached));
+			block();
+			rows_paired("expression-rows: a row attached again plays from its instrument");
+		}
+
+		for (const int32_t y : {lowest - 1, lowest}) {
+			int32_t index = -1;
+			if (clip->getNoteRowForYNote(y, &index) != nullptr && index >= 0) {
+				clip->deleteNoteRow(setupModelStackWithTimelineCounter(memory, song, clip), index);
+			}
+		}
+		{
+			deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+			kept.docForParam(1)->nodes = keptNodes;
+		}
+		(void)deluge::modulation::publishParamManager(
+		    *const_cast<NoteRow*>(owner_of_set(&kept))->paramManager.toForTimeline());
+		block();
+		rows_paired("expression-rows: rows put back play their own rows");
+		actionLogger.deleteAllLogs();
+		return;
+	}
+}
+
+// Rows past an expression player's room stay on their managers until room is made off the render; making it
+// announces itself, so the next block start takes them.
+void expressionRoomTarget(Song* song) {
+	namespace players = deluge::players;
+	std::fprintf(io.out, "# target expression-room\n");
+	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+		if (output->type != OutputType::SYNTH || output->getActiveClip() == nullptr) {
+			continue;
+		}
+		auto& synth = *static_cast<SoundInstrument*>(output);
+		auto* clip = static_cast<InstrumentClip*>(output->getActiveClip());
+		if (clip->noteRows.empty()) {
+			continue;
+		}
+		players::ExpressionPlayer& player = synth.expression_player();
+		const auto block = [&] {
+			AudioExcludedSection section;
+			players::playBlock(*song);
+		};
+		alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+		const int32_t lowest = clip->noteRows[0].y();
+		(void)clip->noteRows[std::ssize(clip->noteRows) - 1].paramManager.ensureExpressionParamSetExists();
+		block();
+		ExpressionParamSet& kept = *clip->noteRows[std::ssize(clip->noteRows) - 1].paramManager.getExpressionParamSet();
+		players::postPlayed(kept, 1, players::PlayerCommand::Kind::OVERRIDE, 0x10000000, 0x1000);
+		const int32_t extra = player.row_capacity() - static_cast<int32_t>(std::ssize(clip->noteRows)) + 2;
+		for (int32_t k = 1; k <= extra; k++) {
+			(void)clip->getOrCreateNoteRowForYNote(lowest - k, setupModelStackWithTimelineCounter(memory, song, clip));
+		}
+		for (NoteRow& row : clip->noteRows) {
+			(void)row.paramManager.ensureExpressionParamSetExists();
+		}
+		block();
+		check(kept.binding() == &player && player.overriding(kept, 1),
+		      "expression-room: rows past the room take no bound row's block (its override kept)");
+		kept.cancelAllOverriding();
+		players::reserveExpressionRoom(*song); // as the app loop does after the job
+		block();
+		bool all = true;
+		for (NoteRow& row : clip->noteRows) {
+			all = all && row.paramManager.getExpressionParamSet()->binding() == &player;
+		}
+		check(all, "expression-room: rows past the room play once room is made");
+		for (int32_t k = 1; k <= extra; k++) {
+			int32_t index = -1;
+			if (clip->getNoteRowForYNote(lowest - k, &index) != nullptr && index >= 0) {
+				clip->deleteNoteRow(setupModelStackWithTimelineCounter(memory, song, clip), index);
+			}
+		}
+		block();
+		actionLogger.deleteAllLogs();
+		return;
+	}
+}
+
 // One reaction per change: an edit to a playing sound's patched param reacts once, from its player.
 void playerReactionTarget(Song* song) {
 	namespace players = deluge::players;
@@ -8121,6 +8278,8 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	playerEventsTarget(song);
 	expressionReactsOnceTarget(song);
 	releaseCancelsOnceTarget(song);
+	expressionRowsFollowEditsTarget(song);
+	expressionRoomTarget(song);
 	playerReactionTarget(song);
 	playerShownTarget(song);
 	playerCommandRaceTarget(song);

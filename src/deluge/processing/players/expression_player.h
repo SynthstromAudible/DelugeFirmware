@@ -46,7 +46,8 @@ public:
 
 	/// @brief [interaction, the render held off] Room for @p rows rows (grown, never shrunk): a bind on the render
 	///        plays only the rows it has room for.
-	void reserve_rows(int32_t rows);
+	/// @return Whether room was made.
+	bool reserve_rows(int32_t rows);
 	[[nodiscard]] int32_t row_capacity() const { return static_cast<int32_t>(rows_.size()); }
 	/// @brief [either tier] Play @p clip's expression (its mono set and its rows' sets that have one, within room);
 	///        @p clip null: play none.
@@ -63,6 +64,10 @@ public:
 	/// @brief Host test instrumentation: each bound set's manager cursors read the sentinel (see PlayedSetCore).
 	void poison() const;
 	[[nodiscard]] InstrumentClip* clip() const { return clip_; }
+	/// @brief The row the set played from @p collection reacts for (null: the clip's own set, or not played here).
+	[[nodiscard]] const NoteRow* row_of(const ParamCollection& collection) const;
+	/// @brief Whether the set played from @p collection has followed every publish of it.
+	[[nodiscard]] bool current(const ParamCollection& collection) const;
 
 	// Binding: a call names the collection it concerns, one of the sets played here.
 	void sourceGone(const ParamCollection& collection) override;
@@ -82,13 +87,18 @@ private:
 	/// One set played on its own schedule, reacting for its row (null: the clip's own set).
 	struct Block final : ChangeSink {
 		ExpressionPlayer* owner{};
-		NoteRow* row{};
+		NoteRow* row{}; ///< refreshed from the set after an announced change (repoint): rows move
+		bool is_row{};  ///< a row's set (row null then means the row is gone: it reacts to nothing)
 		PlayedSet<kNumExpressionDimensions> set;
 		LaneEngine engine;
 		void changed(SetKind kind, int32_t key, int32_t old_value, int32_t new_value) override;
 	};
 
 	void bind_block(Block& block, ParamCollection& collection, NoteRow* row);
+	/// Point each row block at the row holding its set, if a change was announced since it last looked: a row inserted,
+	/// deleted or moved moves the rows after it, and a reaction (on either tier) must not reach a moved row's
+	/// neighbour.
+	void repoint();
 	[[nodiscard]] Block* block_of(const ParamCollection& collection);
 	[[nodiscard]] const Block* block_of(const ParamCollection& collection) const;
 	template <class Fn>
@@ -99,6 +109,7 @@ private:
 	Block mono_;
 	std::vector<std::unique_ptr<Block>> rows_; ///< room made off the render; the first rows_bound_ are bound
 	int32_t rows_bound_{};
+	uint32_t pointed_{~0u}; ///< the announcement count the row pointers were last checked at
 };
 
 /// @brief Whether a row of @p clip has its expression played by its instrument's expression player: a melodic clip's

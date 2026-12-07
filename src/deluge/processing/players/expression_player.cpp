@@ -74,9 +74,9 @@ ExpressionPlayer::~ExpressionPlayer() {
 	unbind();
 }
 
-void ExpressionPlayer::reserve_rows(int32_t rows) {
+bool ExpressionPlayer::reserve_rows(int32_t rows) {
 	if (rows <= row_capacity()) {
-		return;
+		return false;
 	}
 	// Room is made off the render: the render may be stepping the blocks already there, which do not move
 	AudioExcludedSection section;
@@ -87,6 +87,7 @@ void ExpressionPlayer::reserve_rows(int32_t rows) {
 		block->set.listen(block.get(), SetKind::EXPRESSION);
 		rows_.push_back(std::move(block));
 	}
+	return true;
 }
 
 void ExpressionPlayer::bind_block(Block& block, ParamCollection& collection, NoteRow* row) {
@@ -95,6 +96,7 @@ void ExpressionPlayer::bind_block(Block& block, ParamCollection& collection, Not
 	}
 	block.owner = this;
 	block.row = row;
+	block.is_row = row != nullptr;
 	const Position at = positionOf(clip_, row);
 	block.engine.reset(at);
 	block.set.bind(PublishedSource{collection}, kKeys, at, {});
@@ -137,48 +139,27 @@ void ExpressionPlayer::bind(InstrumentClip* clip) {
 		mono_.set.unbind();
 	}
 	// The same clip again (its rows changed): a row whose set is played already keeps its block and where it stands,
-	// pointed at the row where it now is; a row gone frees its block; a new row takes a free one, where there is room
-	int32_t next = 0;
+	// pointed at the row where it now is; a block whose set is gone is freed; a new row takes a free block where there
+	// is room, and is otherwise left to its manager (never taking a bound row's block)
+	for (int32_t i = 0; i < rows_bound_; i++) {
+		rows_[i]->row = nullptr; // unseen until a row holds its set
+	}
 	for (NoteRow& row : clip_->noteRows) {
 		ParamCollection* set = rowExpressionPlayed(*clip_, row) ? expression_of(row.paramManager) : nullptr;
-		if (set == nullptr || next >= row_capacity()) {
+		if (set == nullptr) {
 			continue;
 		}
-		int32_t found = -1;
-		for (int32_t i = next; i < rows_bound_ && found < 0; i++) {
-			if (rows_[i]->set.source().collection() == set) {
-				found = i;
-			}
+		if (Block* block = block_of(*set)) {
+			block->row = &row;
 		}
-		if (found >= 0) {
-			std::swap(rows_[next], rows_[found]);
-			rows_[next]->row = &row;
-		}
-		else {
-			if (next < rows_bound_) {
-				std::swap(rows_[next], rows_[rows_bound_ < row_capacity() ? rows_bound_ : next]);
-				if (rows_bound_ < row_capacity()) {
-					rows_bound_++;
-				}
-			}
-			else {
-				rows_bound_ = next + 1;
-			}
-			Block& block = *rows_[next];
-			if (block.set.bound()) {
-				ParamCollection* old = block.set.source().collection();
-				if (old->binding() == this) {
-					old->setBinding(nullptr);
-				}
-				block.set.unbind();
-			}
-			bind_block(block, *set, &row);
-		}
-		next++;
 	}
-	// Blocks past the rows played are free
-	for (int32_t i = next; i < rows_bound_; i++) {
+	// Free the unseen: swap each to the end of the bound blocks
+	for (int32_t i = 0; i < rows_bound_;) {
 		Block& block = *rows_[i];
+		if (block.row != nullptr) {
+			i++;
+			continue;
+		}
 		if (block.set.bound()) {
 			ParamCollection* old = block.set.source().collection();
 			old->notePlayedTo(block.engine.at().pos, block.engine.at().length);
@@ -187,9 +168,43 @@ void ExpressionPlayer::bind(InstrumentClip* clip) {
 			}
 			block.set.unbind();
 		}
-		block.row = nullptr;
+		std::swap(rows_[i], rows_[rows_bound_ - 1]);
+		rows_bound_--;
 	}
-	rows_bound_ = next;
+	// New rows into free blocks, while there is room
+	for (NoteRow& row : clip_->noteRows) {
+		ParamCollection* set = rowExpressionPlayed(*clip_, row) ? expression_of(row.paramManager) : nullptr;
+		if (set == nullptr || block_of(*set) != nullptr) {
+			continue;
+		}
+		if (rows_bound_ >= row_capacity()) {
+			break; // no room: the rest stay on their managers until room is made (reserveExpressionRoom announces it)
+		}
+		bind_block(*rows_[rows_bound_], *set, &row);
+		rows_bound_++;
+	}
+	pointed_ = ParamCollection::anySetChanges();
+}
+
+void ExpressionPlayer::repoint() {
+	const uint32_t changes = ParamCollection::anySetChanges();
+	if (changes == pointed_ || clip_ == nullptr) {
+		return;
+	}
+	pointed_ = changes;
+	for (int32_t i = 0; i < rows_bound_; i++) {
+		Block& block = *rows_[i];
+		block.row = nullptr;
+		if (!block.set.bound()) {
+			continue;
+		}
+		for (NoteRow& row : clip_->noteRows) {
+			if (row.paramManager.getExpressionParamSet() == block.set.source().collection()) {
+				block.row = &row;
+				break;
+			}
+		}
+	}
 }
 
 void ExpressionPlayer::unbind() {
@@ -226,25 +241,30 @@ bool ExpressionPlayer::plays(const InstrumentClip& clip) const {
 	if (own != nullptr ? mono_.set.source().collection() != own : mono_.set.bound()) {
 		return false;
 	}
-	int32_t i = 0;
+	int32_t played = 0;
 	for (const NoteRow& row : clip.noteRows) {
 		ParamCollection* set =
 		    rowExpressionPlayed(clip, row) ? const_cast<NoteRow&>(row).paramManager.getExpressionParamSet() : nullptr;
 		if (set == nullptr) {
 			continue;
 		}
-		if (i >= row_capacity()) {
-			return true; // no room for the rest: what fits is played
+		const Block* block = block_of(*set);
+		if (block == nullptr) {
+			if (rows_bound_ < row_capacity()) {
+				return false; // a row with room for it that it does not play
+			}
+			continue; // no room: what fits is played
 		}
-		if (i >= rows_bound_ || rows_[i]->set.source().collection() != set || rows_[i]->row != &row) {
+		if (block->row != &row) {
 			return false;
 		}
-		i++;
+		played++;
 	}
-	return i == rows_bound_;
+	return played == rows_bound_;
 }
 
 std::optional<int32_t> ExpressionPlayer::row_value(const NoteRow& row, int32_t dimension) const {
+	const_cast<ExpressionPlayer*>(this)->repoint();
 	for (int32_t i = 0; i < rows_bound_; i++) {
 		if (rows_[i]->row == &row && rows_[i]->set.bound()) {
 			return rows_[i]->set.value(dimension);
@@ -260,7 +280,19 @@ void ExpressionPlayer::tick_samples(int32_t samples) {
 	});
 }
 
+const NoteRow* ExpressionPlayer::row_of(const ParamCollection& collection) const {
+	const_cast<ExpressionPlayer*>(this)->repoint();
+	const Block* block = block_of(collection);
+	return block != nullptr ? block->row : nullptr;
+}
+
+bool ExpressionPlayer::current(const ParamCollection& collection) const {
+	const Block* block = block_of(collection);
+	return block != nullptr && block->set.current();
+}
+
 void ExpressionPlayer::follow() {
+	repoint();
 	for_each_bound([&](Block& block) { block.set.follow(positionOf(clip_, block.row)); });
 }
 
@@ -366,8 +398,9 @@ void ExpressionPlayer::Block::changed(SetKind /*kind*/, int32_t key, int32_t old
 #if ALPHA_OR_BETA_VERSION
 	playerReactions++;
 #endif
+	owner->repoint(); // the row this set is now in, if rows moved since
 	InstrumentClip* clip = owner->clip_;
-	if (clip == nullptr || !clip->isActiveOnOutput()) {
+	if (clip == nullptr || !clip->isActiveOnOutput() || (is_row && row == nullptr)) {
 		return;
 	}
 	// The receiver the set's manager told, as ExpressionParamSet::notifyParamModifiedInSomeWay does

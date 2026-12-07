@@ -138,6 +138,15 @@ void SoundInstrument::renderOutput(ModelStack* modelStack, std::span<StereoSampl
 			deluge::players::tickParams(clipParams, *modelStackWithThreeMainThings,
 			                            static_cast<int32_t>(output.size()));
 		}
+		// A row its instrument's player has no room for yet is its manager's to tick
+		for (NoteRow& row : static_cast<InstrumentClip*>(activeClip)->noteRows) {
+			if (deluge::players::paramsToTick(row.paramManager)) {
+				modelStackWithThreeMainThings->setNoteRow(&row, row.y());
+				modelStackWithThreeMainThings->paramManager = &row.paramManager;
+				deluge::players::tickParams(row.paramManager, *modelStackWithThreeMainThings,
+				                            static_cast<int32_t>(output.size()));
+			}
+		}
 	}
 }
 
