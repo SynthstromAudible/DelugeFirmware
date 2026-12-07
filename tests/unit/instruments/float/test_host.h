@@ -83,8 +83,8 @@ struct TestHost {
 	std::vector<std::pair<std::size_t, std::size_t>> spills; ///< Each spill the instrument told: its layer and bytes.
 	void note_spill(std::size_t layer, std::size_t bytes) { spills.emplace_back(layer, bytes); }
 	[[nodiscard]] void* allocate(std::size_t bytes, std::size_t align, plugin::Placement where) {
-		if ((refuse_large && where == plugin::Placement::LARGE)
-		    || (refuse_render && where == plugin::Placement::RENDER)) {
+		if ((refuse_large && where == plugin::Placement::Large)
+		    || (refuse_render && where == plugin::Placement::Render)) {
 			return nullptr;
 		}
 		void* p = ::operator new(bytes, std::align_val_t{std::max<std::size_t>(align, 64)}, std::nothrow);
@@ -216,9 +216,9 @@ struct ClapRig {
 	                     plugin::NoteEnds<64>& ends) {
 		const clap_process_status s = hosted->process(kBlock, events, left, right, &ends, transport);
 		advance(transport);
-		return s == CLAP_PROCESS_SLEEP  ? plugin::Status::SLEEP
-		       : s == CLAP_PROCESS_TAIL ? plugin::Status::TAIL
-		                                : plugin::Status::CONTINUE;
+		return s == CLAP_PROCESS_SLEEP  ? plugin::Status::Sleep
+		       : s == CLAP_PROCESS_TAIL ? plugin::Status::Tail
+		                                : plugin::Status::Continue;
 	}
 	FloatInstrument<plugin::clap::ClapHost, WarpRow>& instrument() {
 		return plugin::clap::ClapPlugin<WarpInstrumentOver>::of(hosted->plugin()).instrument();

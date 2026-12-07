@@ -50,11 +50,11 @@ constexpr std::size_t kSustainSamples = 8192;
 /// @brief @p bytes from the app's heaps for @p where: FAST on-chip else SDRAM, LARGE SDRAM, RENDER on-chip only.
 [[nodiscard]] void* allocate_at(std::size_t bytes, std::size_t align, plugin::Placement where) {
 	switch (where) {
-	case plugin::Placement::FAST:
+	case plugin::Placement::Fast:
 		return memory::alloc_fast(bytes, align);
-	case plugin::Placement::RENDER:
+	case plugin::Placement::Render:
 		return memory::alloc_sram(bytes, align);
-	case plugin::Placement::LARGE:
+	case plugin::Placement::Large:
 		break;
 	}
 	return memory::alloc_sdram(bytes, align);

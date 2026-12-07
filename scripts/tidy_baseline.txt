@@ -154,11 +154,6 @@ src/music/scale_mapper.h	modernize-avoid-c-arrays	1
 src/music/scale_mapper.h	readability-identifier-naming	19
 src/music/spelling.h	readability-identifier-naming	1
 src/music/utils.h	readability-identifier-naming	1
-src/plugin/events.h	house-enumerator-case	3
-src/plugin/instrument.h	house-enumerator-case	6
-src/plugin/instrument.h	readability-identifier-naming	1
-src/plugin/plugin.h	house-enumerator-case	2
-src/plugin/plugin.h	readability-identifier-naming	5
 src/plugin/types/cull_kind.h	house-enumerator-case	1
 src/plugin/types/cull_kind.h	readability-identifier-naming	2
 src/plugin/types/display_mapping.h	house-enumerator-case	6

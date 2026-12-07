@@ -131,6 +131,7 @@ system = [
 name = "plugin"
 root = "src/plugin"
 prefix = "plugin/"
+clean = true
 may_include = [
     "serialization/",
     "base/panic.h",

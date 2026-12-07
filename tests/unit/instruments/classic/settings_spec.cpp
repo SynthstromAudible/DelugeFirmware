@@ -200,7 +200,7 @@ describe settings("the Deluge instrument's settings schema", ${
 				if (std::string_view{row.path}.ends_with("/type") && value == "dx7") {
 					// The type list keeps DX7's stored index, but no oscillator plays one: it is a sound's engine
 					expect(decode(withLeaf(encode(base, kContext), row.path, value), read, kContext).error())
-					    .to_equal(deluge::plugin::StateError::LEGACY_FORM);
+					    .to_equal(deluge::plugin::StateError::LegacyForm);
 					continue;
 				}
 				expect(decode(withLeaf(encode(base, kContext), row.path, value), read, kContext)).to_have_value();

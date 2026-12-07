@@ -38,7 +38,7 @@ struct FakeState {
 struct Fake {
 	using State = FakeState;
 	static constexpr plugin::PluginDescriptor descriptor() {
-		return {.id = plugin::PluginId{"test.fake"}, .version = 1, .kind = plugin::PluginKind::INSTRUMENT};
+		return {.id = plugin::PluginId{"test.fake"}, .version = 1, .kind = plugin::PluginKind::Instrument};
 	}
 	static serialization::Value encode(const State& /*state*/, const plugin::CodecContext& /*context*/) {
 		return serialization::Value::makeMap();

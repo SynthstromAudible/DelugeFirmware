@@ -28,8 +28,8 @@ namespace deluge::plugin::clap {
 
 inline constexpr const char* kMemoryExt = "com.synthstrom.deluge.memory/1";
 
-/// @brief The host's allocator, with a placement (a plugin::Placement: FAST on-chip SRAM falling back to SDRAM, or
-/// LARGE SDRAM).
+/// @brief The host's allocator, with a placement (a plugin::Placement: Fast on-chip SRAM falling back to SDRAM, or
+/// Large SDRAM).
 struct DelugeMemory {
 	/// @p bytes aligned to @p align (a power of two) at @p placement; null when there is none.
 	void* (*allocate)(const clap_host_t* host, size_t bytes, size_t align, uint8_t placement);

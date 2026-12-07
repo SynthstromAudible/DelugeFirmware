@@ -31,7 +31,7 @@ struct FakeHost {
 struct Silent {
 	struct State {};
 	static constexpr PluginDescriptor descriptor() {
-		return {.id = PluginId{"test.silent"}, .kind = PluginKind::INSTRUMENT};
+		return {.id = PluginId{"test.silent"}, .kind = PluginKind::Instrument};
 	}
 	static deluge::serialization::Value encode(const State& /*state*/, const CodecContext& /*context*/) {
 		return deluge::serialization::Value::makeMap();
@@ -49,7 +49,7 @@ struct Silent {
 	void start_processing() {}
 	void stop_processing() {}
 	void on_main_thread() {}
-	Status process(const ProcessIn& /*in*/, ProcessOut& /*out*/) { return Status::SLEEP; }
+	Status process(const ProcessIn& /*in*/, ProcessOut& /*out*/) { return Status::Sleep; }
 	[[nodiscard]] uint32_t marginal_cost() const { return 0; }
 	[[nodiscard]] std::optional<uint32_t> cull_rating(bool /*skip*/) const { return std::nullopt; }
 	void cull(CullKind /*kind*/) {}

@@ -206,7 +206,7 @@ struct Recorder {
 	};
 
 	static constexpr PluginDescriptor descriptor() {
-		return {.id = PluginId{"test.recorder"}, .kind = PluginKind::INSTRUMENT};
+		return {.id = PluginId{"test.recorder"}, .kind = PluginKind::Instrument};
 	}
 	static deluge::serialization::Value encode(const State& state, const CodecContext& /*context*/) {
 		auto map = deluge::serialization::Value::makeMap();
@@ -216,7 +216,7 @@ struct Recorder {
 	static std::expected<void, StateError> decode(const deluge::serialization::Value& value, State& out,
 	                                              const CodecContext& /*context*/) {
 		if (!value.isMap()) {
-			return std::unexpected(StateError::NOT_A_MAP);
+			return std::unexpected(StateError::NotAMap);
 		}
 		out.value = deluge::serialization::int_of(value.find("value")).value_or(out.value);
 		return {};
@@ -241,7 +241,7 @@ struct Recorder {
 	bool activate(const Activate& activate, H& host) {
 		host_ = &host;
 		max_block = activate.max_block;
-		memory = host.allocate(256, 16, Placement::FAST);
+		memory = host.allocate(256, 16, Placement::Fast);
 		return memory != nullptr;
 	}
 	void deactivate() {
@@ -272,7 +272,7 @@ struct Recorder {
 			std::ignore = out.note_ends->push(NoteEnd{.note_id = *end_next, .key = 60});
 			end_next.reset();
 		}
-		return Status::CONTINUE;
+		return Status::Continue;
 	}
 	[[nodiscard]] uint32_t marginal_cost() const { return 100; }
 	[[nodiscard]] std::optional<uint32_t> cull_rating(bool /*skip*/) const { return rating; }

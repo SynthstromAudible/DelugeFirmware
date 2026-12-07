@@ -69,7 +69,7 @@ public:
 	using State = fp::State<Rows...>;
 
 	static constexpr plugin::PluginDescriptor descriptor() {
-		return {.id = kFloatInstrument, .version = 1, .kind = plugin::PluginKind::INSTRUMENT};
+		return {.id = kFloatInstrument, .version = 1, .kind = plugin::PluginKind::Instrument};
 	}
 	static serialization::Value encode(const State& state, const plugin::CodecContext& /*context*/) {
 		return encode_state<Rows...>(state);
@@ -187,7 +187,7 @@ public:
 		latest_ = -1;
 		notes_ = NoteMap{};
 		effect_host_.reset();
-		chain_status_.fill(plugin::Status::SLEEP);
+		chain_status_.fill(plugin::Status::Sleep);
 		host_ = nullptr;
 	}
 
@@ -709,13 +709,13 @@ private:
 	void on(const plugin::NoteExpression& e, uint32_t /*offset*/) {
 		notes_.for_each_match(e.note_id, e.port, e.channel, e.key, [&](Note& n) {
 			switch (e.dim) {
-			case plugin::ExpressionDim::TUNING:
+			case plugin::ExpressionDim::Tuning:
 				n.tuning = e.value;
 				break;
-			case plugin::ExpressionDim::BRIGHTNESS:
+			case plugin::ExpressionDim::Brightness:
 				n.brightness = e.value;
 				break;
-			case plugin::ExpressionDim::PRESSURE:
+			case plugin::ExpressionDim::Pressure:
 				n.pressure = e.value;
 				break;
 			}
@@ -906,7 +906,7 @@ private:
 		Gen* g = current_ >= 0 ? &gens_[static_cast<std::size_t>(current_)] : nullptr;
 		Gen* f = fading_ >= 0 ? &gens_[static_cast<std::size_t>(fading_)] : nullptr;
 		std::array<bool, kMaxLayers> fading_done{};
-		chain_status_.fill(plugin::Status::SLEEP);
+		chain_status_.fill(plugin::Status::Sleep);
 		for (std::size_t l = 0; g != nullptr && l < g->layer_count; ++l) {
 			LayerRun<Rows...>& run = g->layers[l];
 			run.rebuild_if_dirty(g->state.layers[l], values_.row[l], context_);
@@ -1010,15 +1010,15 @@ private:
 
 	[[nodiscard]] plugin::Status status() const {
 		if (fading_ >= 0) {
-			return plugin::Status::CONTINUE;
+			return plugin::Status::Continue;
 		}
 		if (current_ >= 0 && gens_[static_cast<std::size_t>(current_)].live_parts() > 0) {
-			return plugin::Status::CONTINUE;
+			return plugin::Status::Continue;
 		}
 		// A chain still ringing after the last voice keeps the instrument live
 		const bool rings =
-		    std::ranges::any_of(chain_status_, [](plugin::Status s) { return s != plugin::Status::SLEEP; });
-		return rings ? plugin::Status::TAIL : plugin::Status::SLEEP;
+		    std::ranges::any_of(chain_status_, [](plugin::Status s) { return s != plugin::Status::Sleep; });
+		return rings ? plugin::Status::Tail : plugin::Status::Sleep;
 	}
 
 	H* host_ = nullptr;
@@ -1057,8 +1057,8 @@ private:
 	SlotHost slot_host_{};                                   ///< What generations build chains with.
 	plugin::Transport transport_{};                          ///< This block's, as the chains take it.
 	bool swapped_ = false;                                   ///< This block took a new generation.
-	std::array<plugin::Status, kMaxLayers> chain_status_{plugin::Status::SLEEP, plugin::Status::SLEEP,
-	                                                     plugin::Status::SLEEP, plugin::Status::SLEEP};
+	std::array<plugin::Status, kMaxLayers> chain_status_{plugin::Status::Sleep, plugin::Status::Sleep,
+	                                                     plugin::Status::Sleep, plugin::Status::Sleep};
 	std::array<float, kMaxBlock> layer_left_{};  ///< The layer buffer a chained layer renders into.
 	std::array<float, kMaxBlock> layer_right_{}; ///< Its right channel.
 	std::array<plugin::EventList<32>, effects::kMaxSlots> slot_lists_{}; ///< Each slot's events this block.

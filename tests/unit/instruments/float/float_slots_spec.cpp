@@ -132,17 +132,17 @@ describe float_slots("a float layer's post-sum slot chain", ${
 		expect(seen[5]).to_equal(52.0);
 	});
 
-	it("keeps a layer live while its ringing string slot rings after the last voice ends: TAIL, then SLEEP", _ {
+	it("keeps a layer live while its ringing string slot rings after the last voice ends: Tail, then Sleep", _ {
 		DirectRig rig{with_slots({slot(1, "deluge.fx.string")})};
 		const Run r = run(rig, {{0, {on(0, 1, 60), slot_param(1, 3, 0.3f)}}, {1, {off(0, 1)}}}, 4000);
-		const auto first_tail = std::ranges::find(r.status, plugin::Status::TAIL);
-		expect(std::ranges::count(r.status, plugin::Status::TAIL)).to_be_greater_than(0);
-		expect(r.status.back()).to_equal(plugin::Status::SLEEP);
+		const auto first_tail = std::ranges::find(r.status, plugin::Status::Tail);
+		expect(std::ranges::count(r.status, plugin::Status::Tail)).to_be_greater_than(0);
+		expect(r.status.back()).to_equal(plugin::Status::Sleep);
 		const auto tail_at = static_cast<std::size_t>(first_tail - r.status.begin());
 		expect(peak(r.left, tail_at * kBlock, (tail_at + 1) * kBlock)).to_be_greater_than(0.f);
 		DirectRig none{with_slots({})};
 		const Run plain = run(none, {{0, {on(0, 1, 60)}}, {1, {off(0, 1)}}}, 400);
-		expect(std::ranges::count(plain.status, plugin::Status::TAIL)).to_equal(0);
+		expect(std::ranges::count(plain.status, plugin::Status::Tail)).to_equal(0);
 	});
 
 	it("round-trips slots through the codec, an unknown kind's state and a slot cable included", _ {

@@ -201,7 +201,7 @@ struct LayerRun {
 	/// The slots' lines (capacity × line_stride), for an engine that keeps a line per voice; freed with `memory`.
 	void* lines = nullptr;
 	std::size_t line_bytes = 0; ///< The engine's bytes per slot the lines were made for.
-	bool lines_spilled = false; ///< RENDER had no room: the lines are LARGE (counted, never moved).
+	bool lines_spilled = false; ///< Render had no room: the lines are Large (counted, never moved).
 	uint8_t polyphony = 0;      ///< The pool's polyphony.
 	bool handed_on = false;     ///< A newer generation plays this pool: this one must not fade or free it.
 	bool inherited = false;     ///< The pool came from the generation this one was built from (its `source`).
@@ -1182,7 +1182,7 @@ private:
 				R::set_table(sound, k, nullptr);
 				if (R::reads_table(sound, k) && !layer.wavetables[k].empty()) {
 					layers[l].leases[k] =
-					    host.request(plugin::ResourceKind::FLOAT_WAVETABLE, layer.wavetables[k].view());
+					    host.request(plugin::ResourceKind::FloatWavetable, layer.wavetables[k].view());
 				}
 			}
 		});
@@ -1197,7 +1197,7 @@ private:
 		const std::size_t storage = Pool::storage_bytes(polyphony);
 		const std::size_t mod_at = kHead + ((storage + alignof(LayerMod) - 1) / alignof(LayerMod) * alignof(LayerMod));
 		const std::size_t bytes = mod_at + sizeof(LayerMod);
-		void* memory = host.allocate(bytes, kAlign, plugin::Placement::FAST);
+		void* memory = host.allocate(bytes, kAlign, plugin::Placement::Fast);
 		if (memory == nullptr) {
 			return false;
 		}
@@ -1206,7 +1206,7 @@ private:
 		// The allocation is raw bytes from the host: the pool object is made at its head, its storage after.
 		Pool* pool = std::construct_at(static_cast<Pool*>(memory), std::span<std::byte>{base + kHead, storage},
 		                               polyphony, R::costs_for(sound));
-		// The slots' lines, for an engine that keeps a line per voice: memory class R (RENDER), or LARGE when R has no
+		// The slots' lines, for an engine that keeps a line per voice: memory class R (Render), or Large when R has no
 		// room, the whole pool's together and counted. Each slot's region is a cache line past its bytes, rounded, so
 		// consecutive slots sit in different cache sets.
 		const std::size_t line_bytes = R::line_bytes(sound);
@@ -1217,9 +1217,9 @@ private:
 			const std::size_t stride = (((line_bytes + kLine - 1) / kLine) * kLine) + kLine;
 			const std::size_t slots = pool->capacity() * stride; // a multiple of kLine: the scratch follows aligned
 			const std::size_t total = slots + (synth::fp::kLineScratchFloats * sizeof(float));
-			lines = host.allocate(total, kLine, plugin::Placement::RENDER);
+			lines = host.allocate(total, kLine, plugin::Placement::Render);
 			if (lines == nullptr) {
-				lines = host.allocate(total, kLine, plugin::Placement::LARGE);
+				lines = host.allocate(total, kLine, plugin::Placement::Large);
 				spilled = true;
 			}
 			if (lines == nullptr) {

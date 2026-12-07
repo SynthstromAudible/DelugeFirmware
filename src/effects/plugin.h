@@ -17,7 +17,7 @@
 #pragma once
 
 /// @file
-/// @brief The Deluge effects as a plugin: a host chain's effect states and their codec, as plugin::InstrumentPlugin
+/// @brief The Deluge effects as a plugin: a host chain's effect states and their codec, as plugin::instrument_plugin
 /// names them, so a chain record can hold them through an plugin::StateHandle.
 
 #include "effects/codec.h"
@@ -31,7 +31,7 @@ struct DelugeEffects {
 	using State = EffectStates;
 	/// @brief Its id, state version and kind.
 	static constexpr plugin::PluginDescriptor descriptor() {
-		return {.id = plugin::kDelugeEffects, .version = 1, .kind = plugin::PluginKind::EFFECT};
+		return {.id = plugin::kDelugeEffects, .version = 1, .kind = plugin::PluginKind::Effect};
 	}
 	/// @brief The effect entries for @p state (effects::encode).
 	static serialization::Value encode(const State& state, const plugin::CodecContext& context) {
@@ -41,13 +41,13 @@ struct DelugeEffects {
 	static std::expected<void, plugin::StateError> decode(const serialization::Value& value, State& state,
 	                                                      const plugin::CodecContext& context) {
 		if (!value.isMap()) {
-			return std::unexpected(plugin::StateError::NOT_A_MAP);
+			return std::unexpected(plugin::StateError::NotAMap);
 		}
 		effects::decode(value, state, context);
 		return {};
 	}
 };
 
-static_assert(plugin::InstrumentPlugin<DelugeEffects>);
+static_assert(plugin::instrument_plugin<DelugeEffects>);
 
 } // namespace deluge::effects

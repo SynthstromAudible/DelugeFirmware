@@ -38,7 +38,7 @@ namespace deluge::effects::kinds {
 /// @brief A Karplus-Strong string (MI's string voicing over fp::String): the input's mono sum excites it; its out and
 /// aux are the left and right outputs; dry/wet mixes the input back.
 /// @details Its lines (the string's, long enough for 20 Hz at the activated rate, and the stiffness allpass's) come
-/// from the host, LARGE; its block buffers FAST. A pitch change is voiced in kGlideRun-sample runs across the next
+/// from the host, Large; its block buffers Fast. A pitch change is voiced in kGlideRun-sample runs across the next
 /// block; the other knobs are voiced once a block (the kernel ramps its period and filters within a block). The
 /// dispersion noise is a seeded xorshift, used only by DISPERSION voicings.
 template <class H>
@@ -63,7 +63,7 @@ public:
 	}
 
 	static constexpr plugin::PluginDescriptor descriptor() {
-		return {.id = plugin::PluginId{"deluge.fx.string"}, .version = 1, .kind = plugin::PluginKind::EFFECT};
+		return {.id = plugin::PluginId{"deluge.fx.string"}, .version = 1, .kind = plugin::PluginKind::Effect};
 	}
 	static serialization::Value encode(const State& /*state*/, const plugin::CodecContext& /*context*/) {
 		return encode_nothing();
@@ -91,10 +91,10 @@ public:
 		const std::size_t stretch_floats =
 		    dsp::fp::delay::storage_size<dsp::fp::delay::Layout::CONTIGUOUS, float>(kStretchLength);
 		lines_ = static_cast<float*>(
-		    host.allocate((string_floats + stretch_floats) * sizeof(float), alignof(float), plugin::Placement::LARGE));
+		    host.allocate((string_floats + stretch_floats) * sizeof(float), alignof(float), plugin::Placement::Large));
 		max_block_ = activate.max_block;
 		scratch_ = static_cast<float*>(
-		    host.allocate(std::size_t{4} * max_block_ * sizeof(float), alignof(float), plugin::Placement::FAST));
+		    host.allocate(std::size_t{4} * max_block_ * sizeof(float), alignof(float), plugin::Placement::Fast));
 		if (lines_ == nullptr || scratch_ == nullptr) {
 			deactivate();
 			return false;
@@ -126,7 +126,7 @@ public:
 	plugin::Status process(plugin::EffectBlock& block) {
 		values_.take(block.events);
 		if (block.frames == 0) {
-			return plugin::Status::CONTINUE; // a params flush: the values, nothing rendered, the glide kept for the
+			return plugin::Status::Continue; // a params flush: the values, nothing rendered, the glide kept for the
 			                                 // next block
 		}
 		const uint32_t n = block.frames;
@@ -163,7 +163,7 @@ public:
 			block.right[i] = mix_(dry_right[i], block.right[i], i);
 		}
 		const plugin::Status status = settle(block, input_peak, 1e-5f);
-		if (status == plugin::Status::SLEEP) {
+		if (status == plugin::Status::Sleep) {
 			mono_.reset();
 		}
 		return status;

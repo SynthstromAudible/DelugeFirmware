@@ -187,7 +187,7 @@ describe float_instrument("the float instrument", ${
 		const Run r = both(state_of(routed_sound()), {}, 2);
 		expect(r.paths_differ).to_equal(std::size_t{0});
 		expect(peak(r.left, 0, r.left.size())).to_equal(0.f);
-		expect(r.status.back() == plugin::Status::SLEEP).to_equal(true);
+		expect(r.status.back()).to_equal(plugin::Status::Sleep);
 	});
 
 	it("sounds a note and ends it after its release", _ {
@@ -200,7 +200,7 @@ describe float_instrument("the float instrument", ${
 		expect(r.ends.size()).to_equal(std::size_t{1});
 		expect(r.ends[0].note_id).to_equal(7);
 		expect(r.ends[0].key).to_equal(int16_t{60});
-		expect(r.status.back() == plugin::Status::SLEEP).to_equal(true);
+		expect(r.status.back()).to_equal(plugin::Status::Sleep);
 	});
 
 	it("releases by key when the note id is a wildcard", _ {
@@ -387,7 +387,7 @@ describe float_instrument("the float instrument", ${
 	it("frees all it allocated, and asked for fast memory", _ {
 		auto rig = std::make_unique<DirectRig>(state_of(routed_sound()));
 		expect(rig->host.allocations.size()).to_equal(std::size_t{1});
-		expect(rig->host.allocations.begin()->second.placement == plugin::Placement::FAST).to_equal(true);
+		expect(rig->host.allocations.begin()->second.placement).to_equal(plugin::Placement::Fast);
 		TestHost& host = rig->host;
 		rig->inst.deactivate();
 		expect(host.allocations.size()).to_equal(std::size_t{0});

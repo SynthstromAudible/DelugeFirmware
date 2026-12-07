@@ -42,7 +42,7 @@ namespace spec_fx {
 
 using namespace deluge::plugin;
 
-/// @brief The effect specs' host: counts every allocation and free, and can refuse LARGE ones.
+/// @brief The effect specs' host: counts every allocation and free, and can refuse Large ones.
 struct Host {
 	std::map<void*, std::pair<std::size_t, Placement>> live;
 	std::size_t allocations = 0;
@@ -54,7 +54,7 @@ struct Host {
 	[[nodiscard]] int32_t direness() const { return 0; }
 	[[nodiscard]] uint32_t clock() const { return 0; }
 	[[nodiscard]] void* allocate(std::size_t bytes, std::size_t align, Placement where) {
-		if (refuse_large && where == Placement::LARGE) {
+		if (refuse_large && where == Placement::Large) {
 			return nullptr;
 		}
 		void* p = ::operator new(bytes, std::align_val_t{std::max<std::size_t>(align, 64)}, std::nothrow);
@@ -101,7 +101,7 @@ public:
 	};
 	static constexpr ParamId kGain{0};
 
-	static constexpr PluginDescriptor descriptor() { return {.id = PluginId{"spec.gain"}, .kind = PluginKind::EFFECT}; }
+	static constexpr PluginDescriptor descriptor() { return {.id = PluginId{"spec.gain"}, .kind = PluginKind::Effect}; }
 	static deluge::serialization::Value encode(const State& state, const CodecContext& /*context*/) {
 		auto map = deluge::serialization::Value::makeMap();
 		map.set("gain", deluge::serialization::Value::makeNumber(std::bit_cast<uint32_t>(state.gain)));
@@ -111,7 +111,7 @@ public:
 	static std::expected<void, StateError> decode(const deluge::serialization::Value& value, State& out,
 	                                              const CodecContext& /*context*/) {
 		if (!value.isMap()) {
-			return std::unexpected(StateError::NOT_A_MAP);
+			return std::unexpected(StateError::NotAMap);
 		}
 		if (const auto bits = deluge::serialization::int_of(value.find("gain"))) {
 			out.gain = std::bit_cast<float>(static_cast<uint32_t>(*bits));
@@ -181,7 +181,7 @@ public:
 			}
 		}
 		applied_ = state_;
-		return input_silent ? Status::SLEEP : Status::CONTINUE;
+		return input_silent ? Status::Sleep : Status::Continue;
 	}
 	[[nodiscard]] uint32_t cost_per_sample() const { return 4; }
 	uint32_t blocks = 0; ///< Blocks of audio processed, for specs that look inside.
@@ -191,7 +191,7 @@ private:
 	State applied_; ///< The values the last block ended on.
 };
 
-/// @brief A one-pole feedback echo of kLength samples a channel, its line from the host (LARGE) in activate.
+/// @brief A one-pole feedback echo of kLength samples a channel, its line from the host (Large) in activate.
 template <class H>
 class Ringer {
 public:
@@ -203,7 +203,7 @@ public:
 	static constexpr float kFeedback = 0.5f;
 
 	static constexpr PluginDescriptor descriptor() {
-		return {.id = PluginId{"spec.ringer"}, .kind = PluginKind::EFFECT};
+		return {.id = PluginId{"spec.ringer"}, .kind = PluginKind::Effect};
 	}
 	static deluge::serialization::Value encode(const State& state, const CodecContext& /*context*/) {
 		auto map = deluge::serialization::Value::makeMap();
@@ -213,7 +213,7 @@ public:
 	static std::expected<void, StateError> decode(const deluge::serialization::Value& value, State& out,
 	                                              const CodecContext& /*context*/) {
 		if (!value.isMap()) {
-			return std::unexpected(StateError::NOT_A_MAP);
+			return std::unexpected(StateError::NotAMap);
 		}
 		if (const auto bits = deluge::serialization::int_of(value.find("mix"))) {
 			out.mix = std::bit_cast<float>(static_cast<uint32_t>(*bits));
@@ -235,7 +235,7 @@ public:
 	[[nodiscard]] const State& state() const { return state_; }
 	bool activate(const Activate& /*activate*/, H& host) {
 		host_ = &host;
-		line_ = static_cast<float*>(host.allocate(2 * kLength * sizeof(float), alignof(float), Placement::LARGE));
+		line_ = static_cast<float*>(host.allocate(2 * kLength * sizeof(float), alignof(float), Placement::Large));
 		if (line_ == nullptr) {
 			return false;
 		}
@@ -272,10 +272,10 @@ public:
 			at_ = (at_ + 1) % kLength;
 		}
 		if (!input_silent) {
-			return Status::CONTINUE;
+			return Status::Continue;
 		}
 		const bool rings = std::any_of(line_, line_ + (2 * kLength), [](float s) { return std::abs(s) > 1e-6f; });
-		return rings ? Status::TAIL : Status::SLEEP;
+		return rings ? Status::Tail : Status::Sleep;
 	}
 	[[nodiscard]] uint32_t cost_per_sample() const { return 10; }
 	/// The line's newest sample of the left channel, for specs that look inside.

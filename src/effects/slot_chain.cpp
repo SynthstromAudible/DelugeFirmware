@@ -43,15 +43,15 @@ constexpr std::size_t kFadePiece = 128;
 	switch (status) {
 	case CLAP_PROCESS_CONTINUE:
 	case CLAP_PROCESS_CONTINUE_IF_NOT_QUIET:
-		return plugin::Status::CONTINUE;
+		return plugin::Status::Continue;
 	case CLAP_PROCESS_TAIL:
-		return plugin::Status::TAIL;
+		return plugin::Status::Tail;
 	default:
-		return plugin::Status::SLEEP;
+		return plugin::Status::Sleep;
 	}
 }
 
-/// The more active of two statuses: CONTINUE over TAIL over SLEEP.
+/// The more active of two statuses: Continue over Tail over Sleep.
 [[nodiscard]] plugin::Status busier(plugin::Status a, plugin::Status b) {
 	return static_cast<uint8_t>(a) < static_cast<uint8_t>(b) ? a : b;
 }
@@ -62,7 +62,7 @@ constexpr std::size_t kFadePiece = 128;
 struct SlotChain::Slot {
 	explicit Slot(plugin::clap::Hosted&& hosted) : fx{std::move(hosted)} {}
 	plugin::clap::Hosted fx;
-	plugin::Status last = plugin::Status::CONTINUE; ///< Its last block's status (audio tier).
+	plugin::Status last = plugin::Status::Continue; ///< Its last block's status (audio tier).
 };
 
 /// What the audio tier writes: each position's pending params and one block's gathered events.
@@ -200,7 +200,7 @@ bool SlotChain::holds(const Slot* slot) const {
 plugin::Status SlotChain::run(std::span<float> left, std::span<float> right, const plugin::Transport& transport,
                               std::span<const SlotEvents> events, const SlotChain* skip, std::size_t begin,
                               std::size_t end) {
-	plugin::Status status = plugin::Status::SLEEP;
+	plugin::Status status = plugin::Status::Sleep;
 	const auto frames = static_cast<uint32_t>(left.size());
 	for (std::size_t pos = begin; pos < std::min<std::size_t>(end, state_.count); ++pos) {
 		Slot* slot = entries_[pos].slot;
@@ -226,7 +226,7 @@ plugin::Status SlotChain::run(std::span<float> left, std::span<float> right, con
 			std::ignore = slot->fx.start(); // CLAP's start_processing is an audio-thread call
 		}
 		const auto zero = [](float s) { return s == 0.f; };
-		if (slot->last == plugin::Status::SLEEP && std::ranges::all_of(left, zero)
+		if (slot->last == plugin::Status::Sleep && std::ranges::all_of(left, zero)
 		    && std::ranges::all_of(right, zero)) {
 			// Asleep and fed silence: it would give silence; its params still land, in a block of 0 frames
 			if (!block.events().empty()) {
@@ -277,7 +277,7 @@ plugin::Status crossfade(SlotChain* from, SlotChain* to, std::span<float> left, 
 	const std::size_t n = left.size();
 	std::array<float, kFadePiece> old_left{};
 	std::array<float, kFadePiece> old_right{};
-	plugin::Status status = plugin::Status::SLEEP;
+	plugin::Status status = plugin::Status::Sleep;
 	for (std::size_t start = 0; start < n; start += kFadePiece) {
 		const std::size_t m = std::min(kFadePiece, n - start);
 		const std::span<float> l = left.subspan(start, m);

@@ -30,7 +30,7 @@ struct Morph {
 	static std::expected<void, StateError> decode(const deluge::serialization::Value& value, State& out,
 	                                              const CodecContext& /*context*/) {
 		if (!value.isMap()) {
-			return std::unexpected(StateError::NOT_A_MAP);
+			return std::unexpected(StateError::NotAMap);
 		}
 		out.count = deluge::serialization::int_of(value.find("count")).value_or(out.count);
 		return {};
@@ -54,7 +54,7 @@ struct Morph {
 	void start_processing() {}
 	void stop_processing() {}
 	void on_main_thread() {}
-	Status process(const ProcessIn& /*in*/, ProcessOut& /*out*/) { return Status::SLEEP; }
+	Status process(const ProcessIn& /*in*/, ProcessOut& /*out*/) { return Status::Sleep; }
 	[[nodiscard]] uint32_t marginal_cost() const { return 0; }
 	[[nodiscard]] std::optional<uint32_t> cull_rating(bool /*skip*/) const { return std::nullopt; }
 	void cull(CullKind /*kind*/) {}
