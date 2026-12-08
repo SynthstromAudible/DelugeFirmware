@@ -97,7 +97,7 @@ struct Played {
 	pool_harness::Solo<Chain, kBlock> solo{Pool::Shared{},
 	                                       {ResonatorStage::SettingsT{.exciter = exciter, .resonator = resonator}},
 	                                       NoteOn{.note = note, .velocity = 1.f},
-	                                       kLineBytes};
+	                                       std::max(kLineBytes, ResonatorStage::line_bytes(resonator))};
 	Pool::Blocks b{};
 	controls(Pool::Part{.on = {.note = note}}, b);
 	Played p;
@@ -556,6 +556,111 @@ describe resonator_stage_spec_body("ResonatorStage", ${
 			h->block();
 		}
 		expect(h->mismatches).to_equal(std::size_t{0});
+	});
+
+	it("rings a struck Body at the note and decays", _ {
+		g_structure = 0.f; // every line the period
+		g_brightness = 0.9f;
+		g_decay = 1.f;
+		const Played p = play(ExciterKind::Mallet, 57.f, 1034, 1'000'000, ResonatorKind::Body);
+		double best = 0.0;
+		double best_cents = 0.0;
+		for (double c = -30.0; c <= 30.0; c += 0.05) {
+			const double m = bin(p.out, 2048, 8192, (220.0 / kRate) * std::exp2(c / 1200.0));
+			best_cents = m > best ? c : best_cents;
+			best = std::max(best, m);
+		}
+		to_be_at_most(expect(std::fabs(best_cents)), 1.0);
+		const std::size_t quarter = 11025;
+		to_be_at_most(expect(energy(p.out, p.out.size() - quarter, p.out.size())), 0.01 * energy(p.out, 0, quarter));
+	});
+
+	it("plays every pooled Body part as its solo render, across re-lays and Poly4", _ {
+		auto h = std::make_unique<Harness>(Pool::Shared{}, &controls<Pool::Part, Pool::Blocks>);
+		h->use_lines(ResonatorStage::line_bytes(ResonatorKind::Body));
+		h->set_settings({ResonatorStage::SettingsT{.exciter = ExciterKind::Mallet, .resonator = ResonatorKind::Body}});
+		uint32_t order = 0;
+		std::vector<Pool::VoiceId> v;
+		for (std::size_t k = 0; k < 6; ++k) {
+			g_structure = 0.2f * static_cast<f32>(k % 5); // each part its own shape, moving as it is re-laid
+			v.push_back(h->pool.note_on({.note = 48.f + (3.f * static_cast<f32>(k)), .velocity = 0.6f}, ++order));
+			h->block();
+			h->block();
+		}
+		for (std::size_t k = 0; k < 4; ++k) {
+			h->fade(v[k]);
+			h->block();
+			h->block();
+		}
+		expect(h->compared).to_be_greater_than(std::size_t{8000});
+		expect(h->mismatches).to_equal(std::size_t{0});
+	});
+
+	it("starts a Body part silent in a slot a String used", _ {
+		using Pool1 = OwnedPool<Chain, 1, kBlock>;
+		auto h = std::make_unique<pool_harness::Harness<Pool1, kBlock>>(Pool1::Shared{},
+		                                                                  &controls<Pool1::Part, Pool1::Blocks>);
+		h->use_lines(ResonatorStage::line_bytes(ResonatorKind::Body));
+		const auto first = h->pool.note_on({.note = 50.f, .velocity = 1.f}, 1);
+		for (int b = 0; b < 4; ++b) {
+			h->block();
+		}
+		h->fade(first);
+		for (int b = 0; b < 3; ++b) {
+			h->block();
+		}
+		h->set_settings({ResonatorStage::SettingsT{.exciter = ExciterKind::Mallet, .resonator = ResonatorKind::Body}});
+		std::ignore = h->pool.note_on({.note = 62.f, .velocity = 0.f}, 2); // struck at level 0
+		f32 heard = 0.f;
+		for (int b = 0; b < 4; ++b) {
+			h->block();
+			for (std::size_t i = 0; i < kBlock; ++i) {
+				heard = std::max(heard, std::fabs(h->pool.output(0, i)));
+			}
+		}
+		expect(heard).to_equal(0.f);
+		expect(h->mismatches).to_equal(std::size_t{0});
+	});
+
+	it("plays Bow into Body as Noise", _ {
+		const Played bow = play(ExciterKind::Bow, 57.f, 32, 1'000'000, ResonatorKind::Body);
+		const Played noise = play(ExciterKind::Noise, 57.f, 32, 1'000'000, ResonatorKind::Body);
+		std::size_t differ = 0;
+		for (std::size_t i = 0; i < bow.out.size(); ++i) {
+			differ += bow.out[i] != noise.out[i] ? 1 : 0;
+		}
+		expect(differ).to_equal(std::size_t{0});
+		expect(energy(bow.out, 0, bow.out.size())).to_be_greater_than(0.0);
+	});
+
+	it("rings Body's own modes below the note, where a string has none", _ {
+		g_structure = 1.f; // the lines at 1, 1.287, 1.589 and 1.913 periods: no line at half the period
+		g_brightness = 1.f;
+		g_decay = 3.f;
+		const Played body = play(ExciterKind::Mallet, 57.f, 96, 1'000'000, ResonatorKind::Body);
+		const Played string = play(ExciterKind::Mallet, 57.f, 96);
+		const double f = 220.0 / kRate;
+		// The body's longer lines (1.29 to 1.91 periods) ring below the note, where a string has nothing
+		const auto below = [&](const Played& p) {
+			double e = 0.0;
+			for (double r = 0.45; r <= 0.9; r += 0.005) {
+				e = std::max(e, bin(p.out, 2048, 8192, r * f));
+			}
+			return e / bin(p.out, 2048, 8192, f);
+		};
+		to_be_at_least(expect(below(body)), 4.0 * below(string));
+	});
+
+	it("damps a released Body and ends it once quiet", _ {
+		g_decay = 3.f;
+		g_damping = 1.f;
+		const Played p = play(ExciterKind::Mallet, 57.f, 700, 8, ResonatorKind::Body);
+		std::size_t ended = 0;
+		for (std::size_t k = 8; k < p.finished.size() && ended == 0; ++k) {
+			ended = p.finished[k] ? k : 0;
+		}
+		expect(ended).to_be_greater_than(std::size_t{8});
+		to_be_at_most(expect(ended), std::size_t{8 + 690});
 	});
 
 	it("hears nothing of its slot's previous part", _ {
