@@ -34,6 +34,7 @@
 #include "modulation/params/lane_publication.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/binding.h"
+#include "processing/players/playing_value.h"
 #include "project/edit_guard.h"
 #include "project/param_automation.h"
 #include "project/param_edit.h"
@@ -309,7 +310,7 @@ void MIDIParamCollection::grabValuesFromPos(uint32_t pos, ModelStackWithParamCol
 		// actually different
 		if (param->isAutomated(playedLane(params[i].cc))) {
 
-			int32_t oldValue = param->getCurrentValue();
+			const int32_t oldValue = deluge::players::shownValue(*this, params[i].cc); // what plays before the grab
 			ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(params[i].cc, param);
 			bool shouldSend = param->grabValueFromPos(pos, modelStackWithAutoParam);
 
@@ -345,7 +346,7 @@ void MIDIParamCollection::notifyParamModifiedInSomeWay(const deluge::bridge::Lan
 	auto* instrument =
 	    static_cast<MIDIInstrument*>(std::get<NonAudioInstrument*>(lane.owner)); // the collection's owner
 	if (lane.song->isOutputActiveInArrangement(instrument)) {
-		instrument->ccValueChanged(lane.param_id, oldValue, lane.auto_param->getCurrentValue());
+		instrument->ccValueChanged(lane.param_id, oldValue, deluge::players::shownValue(*this, lane.param_id));
 	}
 }
 

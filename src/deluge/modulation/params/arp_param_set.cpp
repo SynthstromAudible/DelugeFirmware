@@ -1,4 +1,5 @@
 #include "modulation/params/arp_param_set.h"
+#include "processing/players/playing_value.h"
 
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
@@ -84,7 +85,7 @@ void ArpParamSet::notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget&
 	}
 	// As a patched param's change reaches the matrix: only while the sound plays this clip (or there is no clip)
 	if ((lane.timeline == nullptr || static_cast<Clip*>(lane.timeline)->isActiveOnOutput())
-	    && lane.auto_param->getCurrentValue() != oldValue) {
+	    && deluge::players::shownValue(*this, lane.param_id) != oldValue) {
 		deluge::model::sound_of(lane.owner)
 		    .recalculatePatchingToParam(deluge::modulation::params::GLOBAL_ARP_RATE, lane.manager);
 	}

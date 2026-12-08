@@ -637,7 +637,7 @@ void PatchedParamSet::notifyParamModifiedInSomeWay(const deluge::bridge::LaneTar
 	}
 	// If the Clip is active (or there isn't one)...
 	if (lane.timeline == nullptr || static_cast<Clip*>(lane.timeline)->isActiveOnOutput()) {
-		int32_t current_value = lane.auto_param->getCurrentValue();
+		const int32_t current_value = deluge::players::shownValue(*this, lane.param_id); // what plays now
 		if (oldValue != current_value) {
 			(&deluge::model::sound_of(lane.owner))
 			    ->notifyValueChangeViaLPF(lane.param_id, true, lane, oldValue, current_value, false);
@@ -690,7 +690,7 @@ void ExpressionParamSet::notifyParamModifiedInSomeWay(const deluge::bridge::Lane
 #endif
 
 	NoteRow* noteRow = lane.note_row;
-	int32_t current_value = lane.auto_param->getCurrentValue();
+	const int32_t current_value = deluge::players::shownValue(*this, lane.param_id); // what plays now
 	deluge::model::ExpressionReceiver receiver = deluge::model::expressionReceiverOf(*clip, noteRow);
 	if (receiver.drum != nullptr) {
 		if (oldValue != current_value) {

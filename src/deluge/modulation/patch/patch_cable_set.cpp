@@ -640,7 +640,6 @@ void PatchCableSet::setPlayPos(uint32_t pos, ModelStackWithParamCollection* mode
 	int32_t paramId = getParamId(patchCables[c].destination, patchCables[c].from);
 	ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(paramId, param);
 
-	int32_t oldValue = param->getCurrentValue();
 	param->setPlayPos(pos, modelStackWithAutoParam, reversed);
 
 	FOR_EACH_PARAM_END
@@ -664,8 +663,8 @@ void PatchCableSet::grabValuesFromPos(uint32_t pos, ModelStackWithParamCollectio
 	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreAutomated)
 
 	AutoParam* param = &patchCables[c].param;
-	int32_t oldValue = param->getCurrentValue();
 	int32_t paramId = getParamId(patchCables[c].destination, patchCables[c].from);
+	const int32_t oldValue = deluge::players::shownValue(*this, paramId); // what plays before the grab
 	ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(paramId, param);
 	bool shouldNotify = param->grabValueFromPos(pos, modelStackWithAutoParam);
 	if (shouldNotify) {
@@ -948,7 +947,7 @@ void PatchCableSet::notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarge
 
 	// A set a player plays: the player recalculates the patching (Sound::playedValueChanged)
 	if (binding() == nullptr && (lane.timeline == nullptr || static_cast<Clip*>(lane.timeline)->isActiveOnOutput())) {
-		int32_t currentValue = lane.auto_param->getCurrentValue();
+		const int32_t currentValue = deluge::players::shownValue(*this, lane.param_id); // what plays now
 		bool currentValueChanged = (oldValue != currentValue);
 
 		PatchSource s;
