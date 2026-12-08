@@ -374,6 +374,18 @@ std::byte* resonator_lines() {
 	}();
 	return lines;
 }
+/// @return What strikes or drives a resonator pool case's kind: String a burst, Modal a mallet, Bowed its bow.
+constexpr synth::fp::ExciterKind resonator_pool_exciter(synth::fp::ResonatorKind kind) {
+	switch (kind) {
+	case synth::fp::ResonatorKind::Modal:
+		return synth::fp::ExciterKind::Mallet;
+	case synth::fp::ResonatorKind::Bowed:
+		return synth::fp::ExciterKind::Bow;
+	case synth::fp::ResonatorKind::String:
+		break;
+	}
+	return synth::fp::ExciterKind::Noise;
+}
 uint32_t resonator_block = 0; ///< Blocks rendered: a gliding case's vibrato phase.
 
 template <bool kGlide>
@@ -403,8 +415,8 @@ void resonator_pool_controls(const FloatResonatorPool::Part& part, FloatResonato
 }
 } // namespace
 
-template <std::size_t kParts, bool kGlide, bool kModal>
-void FloatResonatorPoolCase<kParts, kGlide, kModal>::setup(std::size_t n) {
+template <std::size_t kParts, bool kGlide, synth::fp::ResonatorKind kKind>
+void FloatResonatorPoolCase<kParts, kGlide, kKind>::setup(std::size_t n) {
 	flush_.enable();
 	dsp::fp::build_macro_curves();
 	FloatResonatorPool& pool = float_resonator_pool_storage.emplace();
@@ -415,12 +427,11 @@ void FloatResonatorPoolCase<kParts, kGlide, kModal>::setup(std::size_t n) {
 	pool.set_shared({synth::fp::ResonatorStage::Shared{},
 	                 synth::fp::ShaperStage::Shared{.kind = synth::fp::ShaperKind::NONE},
 	                 synth::fp::FilterAmpStage::Shared{.path = synth::fp::FilterAmpPath::SVF_AMP}});
-	pool.set_settings({synth::fp::ResonatorStage::SettingsT{
-	                       .exciter = kModal ? synth::fp::ExciterKind::Mallet : synth::fp::ExciterKind::Noise,
-	                       .resonator = kModal ? synth::fp::ResonatorKind::Modal : synth::fp::ResonatorKind::String},
-	                   synth::fp::NoSettings{},
-	                   synth::fp::FilterAmpStage::SettingsT{
-	                       .program = dsp::fp::Envelope::coefficients({.program = float_voice_program(0)})}});
+	pool.set_settings(
+	    {synth::fp::ResonatorStage::SettingsT{.exciter = resonator_pool_exciter(kKind), .resonator = kKind},
+	     synth::fp::NoSettings{},
+	     synth::fp::FilterAmpStage::SettingsT{
+	         .program = dsp::fp::Envelope::coefficients({.program = float_voice_program(0)})}});
 	pool.set_fade_samples(static_cast<dsp::f32>(n));
 	for (std::size_t p = 0; p < kParts; ++p) {
 		std::ignore = pool.note_on({.note = 45.f + (5.f * static_cast<dsp::f32>(p))}, static_cast<uint32_t>(p + 1));
@@ -433,25 +444,31 @@ void FloatResonatorPoolCase<kParts, kGlide, kModal>::setup(std::size_t n) {
 	}
 }
 
-template <std::size_t kParts, bool kGlide, bool kModal>
-void FloatResonatorPoolCase<kParts, kGlide, kModal>::block(std::size_t n) {
+template <std::size_t kParts, bool kGlide, synth::fp::ResonatorKind kKind>
+void FloatResonatorPoolCase<kParts, kGlide, kKind>::block(std::size_t n) {
 	[[maybe_unused]] const auto flush = flush_.scope();
 	float_resonator_pool_storage->render(n, resonator_pool_controls<kGlide>);
 	++resonator_block;
 }
 
-template class FloatResonatorPoolCase<1, false>;
-template class FloatResonatorPoolCase<2, false>;
-template class FloatResonatorPoolCase<4, false>;
-template class FloatResonatorPoolCase<1, true>;
-template class FloatResonatorPoolCase<2, true>;
-template class FloatResonatorPoolCase<4, true>;
-template class FloatResonatorPoolCase<1, false, true>;
-template class FloatResonatorPoolCase<2, false, true>;
-template class FloatResonatorPoolCase<4, false, true>;
-template class FloatResonatorPoolCase<1, true, true>;
-template class FloatResonatorPoolCase<2, true, true>;
-template class FloatResonatorPoolCase<4, true, true>;
+template class FloatResonatorPoolCase<1, false, synth::fp::ResonatorKind::String>;
+template class FloatResonatorPoolCase<2, false, synth::fp::ResonatorKind::String>;
+template class FloatResonatorPoolCase<4, false, synth::fp::ResonatorKind::String>;
+template class FloatResonatorPoolCase<1, true, synth::fp::ResonatorKind::String>;
+template class FloatResonatorPoolCase<2, true, synth::fp::ResonatorKind::String>;
+template class FloatResonatorPoolCase<4, true, synth::fp::ResonatorKind::String>;
+template class FloatResonatorPoolCase<1, false, synth::fp::ResonatorKind::Modal>;
+template class FloatResonatorPoolCase<2, false, synth::fp::ResonatorKind::Modal>;
+template class FloatResonatorPoolCase<4, false, synth::fp::ResonatorKind::Modal>;
+template class FloatResonatorPoolCase<1, true, synth::fp::ResonatorKind::Modal>;
+template class FloatResonatorPoolCase<2, true, synth::fp::ResonatorKind::Modal>;
+template class FloatResonatorPoolCase<4, true, synth::fp::ResonatorKind::Modal>;
+template class FloatResonatorPoolCase<1, false, synth::fp::ResonatorKind::Bowed>;
+template class FloatResonatorPoolCase<2, false, synth::fp::ResonatorKind::Bowed>;
+template class FloatResonatorPoolCase<4, false, synth::fp::ResonatorKind::Bowed>;
+template class FloatResonatorPoolCase<1, true, synth::fp::ResonatorKind::Bowed>;
+template class FloatResonatorPoolCase<2, true, synth::fp::ResonatorKind::Bowed>;
+template class FloatResonatorPoolCase<4, true, synth::fp::ResonatorKind::Bowed>;
 
 #define DELUGE_TONE_CASES(KIND, PATH)                                                                                  \
 	template class FloatTonePoolCase<1, synth::fp::ShaperKind::KIND, synth::fp::FilterAmpPath::PATH>;                  \

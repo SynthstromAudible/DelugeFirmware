@@ -2392,6 +2392,22 @@ voice-sample, with String's gliding figures from the same image beside them:
 - The engine books the gliding figures (`kResonatorModalCosts`, less `kToneChainCosts`). String's table was re-set
   from this image too: its figures moved about 1.5 % with the image's layout.
 
+**The Bowed resonator through the pool.** `fp_pool_resonator_bowed[_glide]_{1,2,4}` (the `resonator` list): a
+bowed string per part played by the Bow at the engine's defaults (its attack still rising, which costs nothing per
+sample), both lines in on-chip
+SRAM. Cycles a voice-sample:
+
+| Parts | Held | Gliding |
+|---|---:|---:|
+| 1 | 111.4 | 132.7 |
+| 2 | 97.0 | 118.5 |
+| 4 | 93.8 | 115.0 |
+
+- A Bowed voice costs about 1.25 String voices. The spike's junction alone was 44.5 cycles a sample, and the pool, the
+  glide's tap rebuilds, the masking test and the tone stages add the rest.
+- The engine books the gliding figures (`kResonatorBowedCosts`, less `kToneChainCosts`). String's and Modal's tables
+  were re-set from the same image (both moved under 1 %).
+
 ## Pool stages: shaper and filter/amp
 
 The `float_pool_stages` list (`DELUGE_DSP_BENCH_CASES=float_pool_stages`, `FloatTonePoolCase` in

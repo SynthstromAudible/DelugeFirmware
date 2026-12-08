@@ -61,6 +61,7 @@ f32 g_brightness = 0.2f;
 f32 g_position = 0.f;
 f32 g_structure = 0.4f; ///< Marimba.
 f32 g_character = 0.5f;
+f32 g_level = 1.f;    ///< The exciter's level: the Bow's speed.
 f32 g_shape = 0.665f; ///< 0 to 1, as each kind reads it: a burst's decay of 2,000 samples here.
 
 template <class Part, class Blocks>
@@ -73,7 +74,7 @@ void controls(const Part& part, Blocks& blocks) {
 	b.structure = g_structure;
 	b.character = g_character;
 	b.release_damping = g_damping;
-	b.exciter_level = 1.f;
+	b.exciter_level = g_level;
 	b.exciter_shape = g_shape;
 }
 
@@ -169,6 +170,7 @@ describe resonator_stage_spec_body("ResonatorStage", ${
 		g_position = 0.f;
 		g_structure = 0.4f;
 		g_character = 0.5f;
+		g_level = 1.f;
 		g_shape = 0.665f;
 	});
 
@@ -426,6 +428,134 @@ describe resonator_stage_spec_body("ResonatorStage", ${
 		}
 		expect(ended).to_be_greater_than(std::size_t{8});
 		to_be_at_most(expect(ended), std::size_t{8 + 690}); // within 2 s of its release
+	});
+
+	it("sustains a held Bowed note and rings out after release", _ {
+		g_damping = 0.5f;
+		const Played p = play(ExciterKind::Bow, 57.f, 1700, 600, ResonatorKind::Bowed);
+		const double first = energy(p.out, 300 * kBlock, 450 * kBlock);
+		const double second = energy(p.out, 450 * kBlock, 600 * kBlock);
+		to_be_at_least(expect(first), 1e-6);
+		to_be_at_most(expect(std::fabs(10.0 * std::log10(second / first))), 1.0);
+		std::size_t ended = 0;
+		for (std::size_t k = 600; k < p.finished.size() && ended == 0; ++k) {
+			ended = p.finished[k] ? k : 0;
+		}
+		expect(ended).to_be_greater_than(std::size_t{600});
+		to_be_at_most(expect(ended), std::size_t{600 + 1034}); // within 3 s of its release
+	});
+
+	it("keeps bowing a hard-played note at low pressure", _ {
+		g_character = 0.f; // the lightest bow
+		g_shape = 0.f;     // a 5 ms attack
+		const auto level = [](f32 speed) {
+			g_level = speed;
+			const Played p = play(ExciterKind::Bow, 57.f, 300, 1'000'000, ResonatorKind::Bowed);
+			return std::sqrt(energy(p.out, 200 * kBlock, 300 * kBlock) / (100.0 * kBlock));
+		};
+		const double soft = level(0.5f);
+		const double hard = level(1.f);
+		g_character = 0.5f;
+		const double mid_soft = level(0.5f);
+		const double mid_hard = level(1.f);
+		// A light bow played hard no longer slips into near silence (it measured −13.5 dB before the bow's top speed);
+		// at a middling pressure, harder is louder. A bowed string's level grows little with speed: pressure is its
+		// dynamics.
+		to_be_at_least(expect(hard), 0.01);
+		to_be_at_least(expect(20.0 * std::log10(hard / soft)), -3.0);
+		to_be_at_least(expect(mid_hard), mid_soft);
+	});
+
+	it("restarts a stolen bow mid-lift at rest", _ {
+		using Pool1 = OwnedPool<Chain, 1, kBlock>;
+		auto h = std::make_unique<pool_harness::Harness<Pool1, kBlock>>(Pool1::Shared{},
+		                                                                  &controls<Pool1::Part, Pool1::Blocks>);
+		h->use_lines(kLineBytes);
+		h->set_settings({ResonatorStage::SettingsT{.exciter = ExciterKind::Bow, .resonator = ResonatorKind::Bowed}});
+		const auto first = h->pool.note_on({.note = 55.f, .velocity = 0.8f}, 1);
+		for (int b = 0; b < 8; ++b) {
+			h->block();
+		}
+		h->release(first); // the bow lifts over 20 ms: about 7 blocks
+		h->block();
+		h->block();
+		std::ignore = h->pool.note_on({.note = 59.f, .velocity = 0.8f}, 2); // steals it mid-lift
+		for (int b = 0; b < 8; ++b) {
+			h->block();
+		}
+		expect(h->mismatches).to_equal(std::size_t{0});
+	});
+
+	it("rises slowly with a long attack", _ {
+		g_shape = 1.f; // the bow's attack: 1.5 s
+		const Played p = play(ExciterKind::Bow, 57.f, 560, 1'000'000, ResonatorKind::Bowed);
+		const double early = energy(p.out, 0, 34 * kBlock);           // the first 0.1 s
+		const double full = energy(p.out, 517 * kBlock, 551 * kBlock); // 1.5–1.6 s
+		to_be_at_most(expect(std::sqrt(early)), std::sqrt(full) / 5.0); // 14 dB under: a slow, light bow still sticks
+	});
+
+	it("plays Bow into String as Noise", _ {
+		const Played bow = play(ExciterKind::Bow, 57.f, 32);
+		const Played noise = play(ExciterKind::Noise, 57.f, 32);
+		std::size_t differ = 0;
+		for (std::size_t i = 0; i < bow.out.size(); ++i) {
+			differ += bow.out[i] != noise.out[i] ? 1 : 0;
+		}
+		expect(differ).to_equal(std::size_t{0});
+	});
+
+	it("rings a Mallet into Bowed and decays", _ {
+		const Played p = play(ExciterKind::Mallet, 57.f, 1034, 1'000'000, ResonatorKind::Bowed);
+		std::size_t finite = 0;
+		f32 top = 0.f;
+		for (const f32 v : p.out) {
+			finite += std::isfinite(v) ? 1 : 0;
+			top = std::max(top, std::fabs(v));
+		}
+		expect(finite).to_equal(p.out.size());
+		expect(top).to_be_greater_than(0.001f);
+		const std::size_t quarter = 11025;
+		to_be_at_most(expect(energy(p.out, p.out.size() - quarter, p.out.size())), 0.01 * energy(p.out, 0, quarter));
+	});
+
+	it("plays every pooled Bowed part as its solo render, across re-lays and Poly4", _ {
+		auto h = harness(ExciterKind::Bow, ResonatorKind::Bowed);
+		uint32_t order = 0;
+		std::vector<Pool::VoiceId> v;
+		for (std::size_t k = 0; k < 6; ++k) {
+			v.push_back(h->pool.note_on({.note = 48.f + (3.f * static_cast<f32>(k)), .velocity = 0.6f}, ++order));
+			h->block();
+			h->block();
+		}
+		for (std::size_t k = 0; k < 4; ++k) {
+			h->fade(v[k]);
+			h->block();
+			h->block();
+		}
+		expect(h->compared).to_be_greater_than(std::size_t{8000});
+		expect(h->mismatches).to_equal(std::size_t{0});
+	});
+
+	it("starts a Bowed part silent in a slot a Modal used, and restarts a stolen bow at rest", _ {
+		using Pool1 = OwnedPool<Chain, 1, kBlock>;
+		auto h = std::make_unique<pool_harness::Harness<Pool1, kBlock>>(Pool1::Shared{},
+		                                                                  &controls<Pool1::Part, Pool1::Blocks>);
+		h->use_lines(kLineBytes);
+		h->set_settings({ResonatorStage::SettingsT{.exciter = ExciterKind::Mallet, .resonator = ResonatorKind::Modal}});
+		std::ignore = h->pool.note_on({.note = 50.f, .velocity = 1.f}, 1);
+		for (int b = 0; b < 4; ++b) {
+			h->block();
+		}
+		h->set_settings({ResonatorStage::SettingsT{.exciter = ExciterKind::Bow, .resonator = ResonatorKind::Bowed}});
+		std::ignore = h->pool.note_on({.note = 55.f, .velocity = 0.8f}, 2); // steals the Modal note
+		for (int b = 0; b < 4; ++b) {
+			h->block();
+		}
+		std::ignore = h->pool.note_on({.note = 59.f, .velocity = 0.8f}, 3); // steals the bow while it plays
+		for (int b = 0; b < 6; ++b) {
+			h->block();
+		}
+		expect(h->mismatches).to_equal(std::size_t{0});
 	});
 
 	it("hears nothing of its slot's previous part", _ {

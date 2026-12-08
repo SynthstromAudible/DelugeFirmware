@@ -340,6 +340,16 @@ decay the reference mode's T60 (shortened up to 10× once released). A measured 
 loudness within about 1 dB across structure. Modal's line is much smaller than String's, so a switch between them
 builds a new pool and the ringing notes fade at the swap.
 
+**The Bowed resonator** (`dsp/float/physical/bowed_string.h`; design in
+`docs/superpowers/specs/2026-12-08-bowed-resonator-design.md`) is the third kind: Smith's bowed waveguide (as STK's
+Bowed), a nut line and a bridge line of 1024 samples each in the voice's slot line (so the lowest note is about
+43 Hz), meeting at the bow's friction junction, which steps four samples at a time. Its bow is the **Bow** exciter:
+the bow's speed (exciter level × velocity) rises over an attack (the exciter shape, 5 ms to 1.5 s) while the note is
+held, and its contact falls to nothing over 20 ms once released, so the string rings out; character is the bow's
+pressure, position the bow point, decay the bridge loss. Into String or Modal the Bow plays as Noise; a strike into
+Bowed drives the string with the bow off it. String and Bowed take the same line size, so a switch between them keeps
+the pool and the ringing notes ring on.
+
 **The resonator's params are macros** (`docs/superpowers/specs/2026-12-07-resonator-macros-design.md`): one set every
 resonator kind reads its own way, as Mutable Instruments' Rings does, so a param's id, saved value and cables mean the
 same control whatever the kind. They are exciter level and shape, decay (seconds to fall 60 dB, whatever the pitch:
