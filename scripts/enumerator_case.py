@@ -17,12 +17,19 @@ import re
 
 ALL_CAPS_ENUMERATOR = "house-enumerator-case"
 HOUSE_CHECKS: tuple[str, ...] = (ALL_CAPS_ENUMERATOR,)
+# The house checks whose rows are recorded: --adopt refuses them for good, so a check paid down to no rows cannot be
+# adopted again with new findings.
+ADOPTED_CHECKS: frozenset[str] = frozenset({ALL_CAPS_ENUMERATOR})
 
+_NUMBER = re.compile(r"\b\d[\w']*")
 _LITERAL_OR_COMMENT = re.compile(
-    r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'', re.DOTALL
+    r'(?:u8|u|U|L)?R"(?P<delim>[^()\\\s]{0,16})\(.*?\)(?P=delim)"'
+    r'|//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\''
+    r"|^[ \t]*#[^\n]*",
+    re.DOTALL | re.MULTILINE,
 )
 _ENUM_HEAD = re.compile(
-    r"\benum\b(?:\s+(?:class|struct)\b)?(?:\s+\w+)?(?:\s*:\s*[\w:\s]+?)?\s*([{;])"
+    r"\benum\b(?:\s+(?:class|struct)\b)?(?:\s*\[\[.*?\]\])*(?:\s+\w+)?(?:\s*:\s*[^{;]+?)?\s*([{;])"
 )
 _ATTRIBUTE = re.compile(r"\[\[.*?\]\]", re.DOTALL)
 _IDENTIFIER = re.compile(r"[A-Za-z_]\w*")
@@ -37,13 +44,17 @@ def _blank(match: re.Match[str]) -> str:
 
 def _items(body: str, start: int) -> list[tuple[int, str]]:
     """The body's enumerator items split on its top-level commas, each with its offset in the text."""
-    items, depth, begin = [], 0, 0
+    items, depth, angles, begin = [], 0, 0, 0
     for i, c in enumerate(body):
         if c in _OPEN:
             depth += 1
         elif c in _CLOSE:
             depth -= 1
-        elif c == "," and depth == 0:
+        elif c == "<" and i > 0 and (body[i - 1].isalnum() or body[i - 1] == "_"):
+            angles += 1  # a template argument list: `T<1, BIG>`, not `a < b`
+        elif c == ">" and angles > 0:
+            angles -= 1
+        elif c == "," and depth == 0 and angles == 0:
             items.append((start + begin, body[begin:i]))
             begin = i + 1
     items.append((start + begin, body[begin:]))
@@ -52,7 +63,10 @@ def _items(body: str, start: int) -> list[tuple[int, str]]:
 
 def all_caps_enumerators(text: str) -> list[tuple[int, str]]:
     """Each one-word ALL-CAPS enumerator in @p text (C or C++ source), with its 1-based line."""
-    code = _LITERAL_OR_COMMENT.sub(_blank, text)
+    code = _NUMBER.sub(
+        lambda m: m.group().replace("'", " "), text
+    )  # digit separators: 1'000
+    code = _LITERAL_OR_COMMENT.sub(_blank, code)
     found = []
     for head in _ENUM_HEAD.finditer(code):
         if head.group(1) != "{":

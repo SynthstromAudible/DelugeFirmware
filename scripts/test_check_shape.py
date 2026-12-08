@@ -16,6 +16,7 @@ import contextlib
 import io
 import subprocess
 import unittest
+from unittest import mock
 
 import check_shape as cs
 import tidy_scope as ts
@@ -296,6 +297,20 @@ class CommandLine(unittest.TestCase):
         self.assertEqual(rc, 2)
         self.assertIn(HOUSE, out)
         self.assertIn("already", out)
+
+    def test_adopt_refuses_an_adopted_check_even_with_no_rows(self):
+        self.baseline.write_text("# header\n")
+        rc, out = self.run_main_output("--all", "--update", "--adopt", HOUSE)
+        self.assertEqual(rc, 2)
+        self.assertIn("adopted", out)
+
+    def test_adopt_writes_a_new_house_checks_rows(self):
+        self.repo.plant("src/lib/a.h", LOUD_ENUM)
+        self.baseline.write_text("# header\n")
+        with mock.patch.object(cs, "ADOPTED_CHECKS", frozenset()):
+            rc, _ = self.run_main_output("--all", "--update", "--adopt", HOUSE)
+        self.assertEqual(rc, 0)
+        self.assertIn(f"src/lib/a.h\t{HOUSE}\t2", self.baseline.read_text())
 
     def test_adopt_refuses_a_clang_tidy_check(self):
         self.baseline.write_text("# header\n")

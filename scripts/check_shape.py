@@ -16,7 +16,8 @@ its counts, because no findings from it prove nothing.
 --update rewrites the baseline from a full sweep. It lowers rows and drops fixed ones; it refuses to raise a row, to
 write a row for a file that had none (unless the file is a rename of one that had it, or no baseline file exists yet:
 the first recording), and to write any row for a library the table marks clean. --adopt CHECK records a house check's
-rows once, as a first recording for that check alone, and only while the baseline holds none of them. A library marked
+rows once, as a first recording for that check alone, and only while the baseline holds none of them and the check
+is not in enumerator_case.ADOPTED_CHECKS, which names it for good once its rows are recorded. A library marked
 clean allows no
 finding at all, whatever rows remain. Rows of files that no longer exist fail the check; --prune drops them.
 
@@ -50,7 +51,12 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import check_layers
-from enumerator_case import ALL_CAPS_ENUMERATOR, HOUSE_CHECKS, all_caps_enumerators
+from enumerator_case import (
+    ADOPTED_CHECKS,
+    ALL_CAPS_ENUMERATOR,
+    HOUSE_CHECKS,
+    all_caps_enumerators,
+)
 from tidy_scope import (
     SHAPE_CHECKS,
     TIDY_VERSION,
@@ -258,6 +264,12 @@ def main(argv: list[str] | None = None, run: Runner | None = None) -> int:
     config = check_layers.load_config(repo / "scripts" / "layers.toml")
     baseline_path = args.baseline or repo / "scripts" / "tidy_baseline.txt"
     baseline = check_layers.load_baseline(baseline_path)
+    if args.adopt in ADOPTED_CHECKS:
+        print(
+            f"check_shape: {args.adopt} is already adopted (enumerator_case.ADOPTED_CHECKS); its rows only fall",
+            file=sys.stderr,
+        )
+        return 2
     if args.adopt is not None and any(check == args.adopt for _, check in baseline):
         print(
             f"check_shape: the baseline already holds {args.adopt} rows; --adopt records a check once",

@@ -77,6 +77,34 @@ class Scanning(unittest.TestCase):
     def test_an_identifier_containing_enum_is_not_a_keyword(self):
         self.assertEqual(all_caps_enumerators("int my_enum { LOUD };"), [])
 
+    def test_preprocessor_lines_in_a_body_are_not_enumerators(self):
+        text = "enum class E {\n#if X\n\tAA,\n#endif\n\tBB };"
+        self.assertEqual(all_caps_enumerators(text), [(3, "AA"), (5, "BB")])
+
+    def test_an_attribute_before_the_name(self):
+        self.assertEqual(
+            all_caps_enumerators("enum class [[nodiscard]] E { AA };"), [(1, "AA")]
+        )
+
+    def test_a_decltype_underlying_type(self):
+        self.assertEqual(
+            all_caps_enumerators("enum class E : decltype(x) { AA };"), [(1, "AA")]
+        )
+
+    def test_digit_separators_are_not_char_literals(self):
+        self.assertEqual(
+            all_caps_enumerators("enum E { Big = 1'000, CC = 2'000 };"), [(1, "CC")]
+        )
+
+    def test_a_multi_line_raw_string_is_not_code(self):
+        text = 'const char* s = R"(\nenum class E { AA };\n)";\nenum class F { BB };'
+        self.assertEqual(all_caps_enumerators(text), [(4, "BB")])
+
+    def test_template_argument_commas_do_not_split_an_item(self):
+        self.assertEqual(
+            all_caps_enumerators("enum E { First = T<1, BIG>::v, Lo };"), []
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

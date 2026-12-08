@@ -11,11 +11,16 @@ Gate gates-selftest:
 
 from __future__ import annotations
 
+import contextlib
+import io
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
-from rename_enumerators import Fix, apply, fixes
+import rename_enumerators
+from rename_enumerators import Fix, apply, fixes, main
 
 E = "deluge::plugin::Status"
 
@@ -65,6 +70,15 @@ class Parsing(unittest.TestCase):
         )
         self.assertEqual(set(found), {Fix("src/a.h", 3, 9, "TAIL", "Tail")})
 
+    def test_a_coloured_diagnostic_parses(self):
+        out = (
+            "\x1b[1ma.cpp:2:26: \x1b[0m\x1b[0;1;31merror: \x1b[0m\x1b[1mno member named 'TAIL' in "
+            "'deluge::plugin::Status'\x1b[0m\n"
+        )
+        self.assertEqual(
+            fixes(out, E, {"TAIL": "Tail"}), [Fix("a.cpp", 2, 26, "TAIL", "Tail")]
+        )
+
 
 class Applying(unittest.TestCase):
     def setUp(self):
@@ -105,6 +119,18 @@ class Applying(unittest.TestCase):
         self.assertEqual(problems, [])
         self.assertEqual(path.read_text(), "x = Status::Tail;\n")
 
+    def test_a_column_counts_bytes_as_clang_does(self):
+        path = self.plant('x = f("\u2014", Status::TAIL);\n')
+        self.assertEqual(apply([Fix("a.cpp", 1, 22, "TAIL", "Tail")], self.root), [])
+        self.assertEqual(path.read_text(), 'x = f("\u2014", Status::Tail);\n')
+
+    def test_apply_refuses_a_name_that_only_ends_with_the_old_one(self):
+        path = self.plant("x = Status::XTAIL;\n")
+        self.assertEqual(
+            len(apply([Fix("a.cpp", 1, 14, "TAIL", "Tail")], self.root)), 1
+        )
+        self.assertEqual(path.read_text(), "x = Status::XTAIL;\n")
+
     def test_apply_refuses_a_column_that_is_not_the_old_name(self):
         path = self.plant("x = Status::TAIL;\n")
         problems = apply(
@@ -117,6 +143,47 @@ class Applying(unittest.TestCase):
         self.assertEqual(len(problems), 1)
         self.assertIn("a.cpp:1:1", problems[0])
         self.assertEqual(path.read_text(), "x = Status::TAIL;\n")
+
+
+class CommandLine(unittest.TestCase):
+    def test_a_map_without_an_equals_is_a_usage_error(self):
+        with (
+            contextlib.redirect_stderr(io.StringIO()),
+            self.assertRaises(SystemExit) as raised,
+        ):
+            main(["--enum", E, "--map", "TAIL", "--tree", "build"])
+        self.assertEqual(raised.exception.code, 2)
+
+    def test_the_loop_fixes_then_builds_again_until_every_tree_builds(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "src").mkdir()
+            source = root / "src" / "a.cpp"
+            source.write_text("x = Status::TAIL;\n")
+            calls = []
+
+            def build(command, **kwargs):
+                calls.append(command)
+                broken = "TAIL" in source.read_text()
+                out = (
+                    "../src/a.cpp:1:13: error: no member named 'TAIL' in 'deluge::plugin::Status'\n"
+                    if broken
+                    else ""
+                )
+                return subprocess.CompletedProcess(command, 1 if broken else 0, out, "")
+
+            with (
+                mock.patch.object(rename_enumerators, "REPO", root),
+                mock.patch.object(rename_enumerators.subprocess, "run", build),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
+                rc = main(["--enum", E, "--map", "TAIL=Tail", "--tree", "build:Debug"])
+            self.assertEqual(rc, 0)
+            self.assertEqual(source.read_text(), "x = Status::Tail;\n")
+            self.assertEqual(len(calls), 2)
+            self.assertEqual(
+                calls[0][:5], ["cmake", "--build", "build", "--config", "Debug"]
+            )
 
 
 if __name__ == "__main__":

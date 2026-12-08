@@ -248,7 +248,7 @@ layer sources for resonators, `LAST_NOTE` and `LOWEST_HELD_NOTE` (semitones / 12
 pitch gives the note exactly), and hands each slot its changed values as `ParamValue` events. A kind change resets that
 slot's params to the new kind's defaults, drops the cables onto it, and changes the param list: on a CLAP host the
 instrument asks for a restart and rescans (`params()` is the instance's). A slot still ringing after the last voice
-keeps the instrument at TAIL. **Buses and sends are the song's**, not the instrument's: a return is a track with a
+keeps the instrument at `plugin::Status::Tail`. **Buses and sends are the song's**, not the instrument's: a return is a track with a
 chain and no instrument, a send a level on a track's channel (P5, reusing `SlotChain`); this supersedes the reverb send
 as an instrument's second output port.
 

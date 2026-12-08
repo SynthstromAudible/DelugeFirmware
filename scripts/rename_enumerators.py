@@ -35,6 +35,9 @@ NO_MEMBER = re.compile(
     r"^(?P<file>[^:\n]+):(?P<line>\d+):(?P<column>\d+): error: no member named '(?P<old>\w+)' in '(?P<enum>[\w:]+)'",
     re.MULTILINE,
 )
+COLOUR = re.compile(
+    r"\x1b\[[0-9;]*m"
+)  # a tree built with CMAKE_COLOR_DIAGNOSTICS colours its errors
 ERROR = re.compile(r"^[^:\n]+:\d+:\d+: error: .*$", re.MULTILINE)
 
 
@@ -53,7 +56,7 @@ def fixes(
     """Each place @p build_output says lacks one of @p mapping's old names in @p enum, once; a relative path is read
     from @p base, the directory the compiler ran in."""
     found: dict[Fix, None] = {}
-    for m in NO_MEMBER.finditer(build_output):
+    for m in NO_MEMBER.finditer(COLOUR.sub("", build_output)):
         if m.group("enum") == enum and m.group("old") in mapping:
             old = m.group("old")
             found[
@@ -75,28 +78,32 @@ def apply(fixes: list[Fix], repo: Path) -> list[str]:
         path = Path(os.path.realpath(repo / fix.file))
         by_file.setdefault(path, {})[(fix.line, fix.column, fix.old, fix.new)] = fix
     problems: list[str] = []
-    rewritten: dict[Path, str] = {}
+    rewritten: dict[Path, bytes] = {}
     for path, file_fixes in by_file.items():
         if not path.is_file():
             problems.append(f"{path}: no such file")
             continue
-        lines = path.read_text().splitlines(keepends=True)
+        # clang's columns count bytes, so the line is edited as UTF-8 bytes.
+        lines = path.read_bytes().splitlines(keepends=True)
         for fix in sorted(file_fixes.values(), key=lambda f: (f.line, -f.column)):
-            start = fix.column - 1
-            text = lines[fix.line - 1] if fix.line <= len(lines) else ""
-            if text[start : start + len(fix.old)] != fix.old or re.match(
-                r"\w", text[start + len(fix.old) : start + len(fix.old) + 1]
+            start, old = fix.column - 1, fix.old.encode()
+            end = start + len(old)
+            text = lines[fix.line - 1] if fix.line <= len(lines) else b""
+            if (
+                text[start:end] != old
+                or re.match(rb"\w", text[end : end + 1])
+                or (start > 0 and re.match(rb"\w", text[start - 1 : start]))
             ):
                 problems.append(
-                    f"{fix.file}:{fix.line}:{fix.column}: the text there is not {fix.old}"
+                    f"{fix.file}:{fix.line}:{fix.column}: the name there is not {fix.old}"
                 )
                 continue
-            lines[fix.line - 1] = text[:start] + fix.new + text[start + len(fix.old) :]
-        rewritten[path] = "".join(lines)
+            lines[fix.line - 1] = text[:start] + fix.new.encode() + text[end:]
+        rewritten[path] = b"".join(lines)
     if problems:
         return problems
     for path, text in rewritten.items():
-        path.write_text(text)
+        path.write_bytes(text)
     return []
 
 
@@ -110,6 +117,8 @@ def main(argv: list[str] | None = None) -> int:
         "--tree", action="append", required=True, metavar="DIR[:CONFIG]"
     )
     args = parser.parse_args(argv)
+    if bad := [pair for pair in args.map if "=" not in pair]:
+        parser.error(f"--map takes OLD=New, not {', '.join(bad)}")
     mapping = dict(pair.split("=", 1) for pair in args.map)
 
     while True:
@@ -125,7 +134,7 @@ def main(argv: list[str] | None = None) -> int:
                 text=True,
                 check=False,
             )
-            out = result.stdout + result.stderr
+            out = COLOUR.sub("", result.stdout + result.stderr)
             outputs.append(out)
             found.update(dict.fromkeys(fixes(out, args.enum, mapping, base=directory)))
             failed |= result.returncode != 0
