@@ -1,16 +1,17 @@
 ---
 title: Deluge Guidebook
-description: The Deluge Manual – Amadeus Edition (community firmware C1.0.0), converted for the web.
-banner:
-  content: Based on the Deluge Manual – Amadeus Edition (draft). Being updated for community firmware up to C1.3.
+description: The Deluge Manual – Amadeus Edition by Synthdawg, converted for the web and updated for community firmware C1.4.
 ---
 
-This is the Deluge Manual by Synthdawg, converted into searchable, linkable pages. The source for
-this website is the second draft of the edition for **community firmware C1.0.0**.
+import { Badge } from "@astrojs/starlight/components"
+import { GUIDEBOOK_FIRMWARE } from "../../../data/guidebook"
 
-Community firmware has changed and added more since C1.0.0; where a page here disagrees with the
-community documentation, the community documentation describes current behaviour. [Appendix E](/guidebook/appendix/e-community-guide-os-41) is
-still the OS 4.1 Guidebook's community guide until it is converted from this edition.
+This is the Deluge Manual by Synthdawg, converted into searchable, linkable pages and updated for
+**community firmware {GUIDEBOOK_FIRMWARE}**. Features added since C1.0 are marked with the version
+that added them, like this: <Badge text="C1.3" variant="tip" />.
+
+For a list of every feature and setting, see the [Feature Overview](/features/community_features). For what changed in each
+release, see the [changelog](/changelogs/changelog).
 
 ATTRIBUTION — All text and graphics originally created by Synthdawg.
 
@@ -64,4 +65,3 @@ ATTRIBUTION — All text and graphics originally created by Synthdawg.
 - B [Factory Library](/guidebook/appendix/b-factory-library)
 - C [Deluge Legacy Shortcuts 1.0](/guidebook/appendix/c-deluge-legacy-shortcuts-10)
 - D [Acknowledgments](/guidebook/appendix/d-acknowledgments)
-- E [Community Guide (OS 4.1)](/guidebook/appendix/e-community-guide-os-41)

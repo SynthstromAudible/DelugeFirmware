@@ -17,7 +17,6 @@ import {
 const DOCS = join(import.meta.dirname, "../../../content/docs")
 const ROOT = join(DOCS, "guidebook")
 const vocab = vocabJson as IndexVocab
-const LEGACY = "appendix/e-community-guide-os-41.mdx"
 
 /** Headings that aren't topics: examples, notes, reference tables. */
 export const NOT_TOPICS = [
@@ -38,8 +37,7 @@ export function readPages(): IndexPage[] {
     .filter((d) => d.isDirectory())
     .flatMap((d) =>
       readdirSync(join(ROOT, d.name))
-        // Appendix E is the OS 4.1 community guide, not indexed
-        .filter((f) => f.endsWith(".mdx") && `${d.name}/${f}` !== LEGACY)
+        .filter((f) => f.endsWith(".mdx"))
         .map((f) => {
           const src = readFileSync(join(ROOT, d.name, f), "utf8")
           const title = /^title:\s*"?(.*?)"?$/m.exec(src)?.[1] ?? f

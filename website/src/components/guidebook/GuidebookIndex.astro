@@ -19,10 +19,7 @@ const withBase = (href: string) =>
 
 const entries = await getCollection(
   "docs",
-  (e) =>
-    e.id.startsWith("guidebook/") &&
-    e.id !== "guidebook/appendix/e-community-guide-os-41" &&
-    Boolean(e.data.guidebook),
+  (e) => e.id.startsWith("guidebook/") && Boolean(e.data.guidebook),
 )
 const pages: IndexPage[] = await Promise.all(
   entries.map(async (e) => {
