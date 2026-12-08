@@ -160,8 +160,6 @@ public:
 	}
 
 	ModelStackWithAutoParam* getAutoParamFromId(ModelStackWithParamId* modelStack, bool allowCreation = true) final;
-	void notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& lane, int32_t oldValue, bool automationChanged,
-	                                  bool automatedBefore, bool automatedNow) override;
 
 	uint8_t topUintToRepParams;
 
@@ -200,8 +198,13 @@ public:
 	PatchedParamSet(ParamCollectionSummary* summary);
 	PatchedParamSet(PatchedParamSet const& other);
 	Error clone(ParamCollection*& result, bool copyAutomation, int32_t reverseDirectionWithLength = 0) const override;
-	void notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& lane, int32_t oldValue, bool automationChanged,
-	                                  bool automatedBefore, bool automatedNow) override;
+	[[nodiscard]] deluge::players::SetKind kind() const override { return deluge::players::SetKind::PATCHED; }
+	/// @brief A source's volume crossing silence (its automation appearing or going, or a value written across it):
+	/// only
+	///        this manager's patching changes. Seen for a set a player plays too: a player's report cannot see
+	///        automation appear.
+	void noteSilenceCrossing(const deluge::bridge::LaneTarget& lane, int32_t oldValue, bool automatedBefore,
+	                         bool automatedNow);
 	bool shouldParamIndicateMiddleValue(ModelStackWithParamId const* modelStack) override;
 	deluge::modulation::params::Kind getParamKind() override { return deluge::modulation::params::Kind::Patched; }
 
@@ -214,8 +217,7 @@ public:
 	ExpressionParamSet(ParamCollectionSummary* summary, bool forDrum = false);
 	ExpressionParamSet(ExpressionParamSet const& other);
 	Error clone(ParamCollection*& result, bool copyAutomation, int32_t reverseDirectionWithLength = 0) const override;
-	void notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& lane, int32_t oldValue, bool automationChanged,
-	                                  bool automatedBefore, bool automatedNow) override;
+	[[nodiscard]] deluge::players::SetKind kind() const override { return deluge::players::SetKind::EXPRESSION; }
 	bool mayParamInterpolate(int32_t paramId) override { return false; }
 	int32_t knobPosToParamValue(int32_t knobPos, ModelStackWithAutoParam* modelStack) override;
 	int32_t paramValueToKnobPos(int32_t paramValue, ModelStackWithAutoParam* modelStack) override;

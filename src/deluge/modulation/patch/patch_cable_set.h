@@ -161,8 +161,9 @@ public:
 
 	AutoParam* getParam(int32_t paramId);
 
-	void notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& lane, int32_t oldValue, bool automationChanged,
-	                                  bool automatedBefore, bool automatedNow) override;
+	[[nodiscard]] deluge::players::SetKind kind() const override { return deluge::players::SetKind::CABLES; }
+	/// @brief The summary's flags of the cable lane @p paramId: automated now, or neither automated nor interpolating.
+	void noteCableAutomation(ParamCollectionSummary& summary, int32_t paramId, bool automatedBefore, bool automatedNow);
 	void notifyPingpongOccurred(ModelStackWithParamCollection* modelStack) override;
 
 	int32_t paramValueToKnobPos(int32_t paramValue, ModelStackWithAutoParam* modelStack) override;

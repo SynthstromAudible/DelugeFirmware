@@ -77,18 +77,6 @@ void ArpParamSet::set_words(const deluge::arp::Values& values) {
 	}
 }
 
-void ArpParamSet::notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& lane, int32_t oldValue,
-                                               bool automationChanged, bool automatedBefore, bool automatedNow) {
-	ParamSet::notifyParamModifiedInSomeWay(lane, oldValue, automationChanged, automatedBefore, automatedNow);
-	if (owner_ != deluge::arp::Owner::SOUND || lane.param_id != static_cast<int32_t>(deluge::arp::param::kRate.value)
-	    || binding() != nullptr) { // a set a player plays: the player recalculates (Sound::playedValueChanged)
-		return;
-	}
-	// As a patched param's change reaches the matrix: through the players' code
-	deluge::players::reactUnplayed(lane, deluge::players::SetKind::ARP, lane.param_id, oldValue,
-	                               deluge::players::shownValue(*this, lane.param_id), automatedNow);
-}
-
 void ArpParamSet::set_word(deluge::plugin::ParamId id, int32_t word) {
 	params_[id.value].setBase(*docForParam(static_cast<int32_t>(id.value)), word);
 }

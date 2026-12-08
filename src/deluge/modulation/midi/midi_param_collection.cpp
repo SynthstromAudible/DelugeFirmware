@@ -334,21 +334,6 @@ void MIDIParamCollection::nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t o
 	}
 }
 
-void MIDIParamCollection::notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& lane, int32_t oldValue,
-                                                       bool automationChanged, bool automatedBefore,
-                                                       bool automatedNow) {
-
-	ParamCollection::notifyParamModifiedInSomeWay(lane, oldValue, automationChanged, automatedBefore, automatedNow);
-	// A set a player plays sends from its player (ClipPlayer), once per change it plays
-	if (binding() != nullptr) {
-		return;
-	}
-
-	// A set no player plays: its CC sent through the players' code
-	deluge::players::reactUnplayed(lane, deluge::players::SetKind::CCS, lane.param_id, oldValue,
-	                               deluge::players::shownValue(*this, lane.param_id), automatedNow);
-}
-
 bool MIDIParamCollection::mayParamInterpolate(int32_t paramId) {
 	return true;
 }

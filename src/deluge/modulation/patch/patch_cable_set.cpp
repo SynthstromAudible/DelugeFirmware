@@ -941,37 +941,6 @@ void PatchCableSet::dissectParamId(uint32_t paramId, deluge::synth::CableTarget*
 }
 
 // Watch the heck out! This might delete the PatchCable, and AutoParam, in question.
-void PatchCableSet::notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& lane, int32_t oldValue,
-                                                 bool automationChanged, bool automatedBefore, bool automatedNow) {
-
-	ParamCollection::notifyParamModifiedInSomeWay(lane, oldValue, automationChanged, automatedBefore, automatedNow);
-
-	// A set a player plays: the player recalculates the patching (Sound::playedValueChanged)
-	// (a set no player plays: through the players' code)
-	if (binding() == nullptr) {
-		deluge::players::reactUnplayed(lane, deluge::players::SetKind::CABLES, lane.param_id, oldValue,
-		                               deluge::players::shownValue(*this, lane.param_id), automatedNow);
-	}
-
-	if (automatedBefore != automatedNow) {
-		PatchSource s;
-		deluge::synth::CableTarget destination;
-		dissectParamId(lane.param_id, &destination, &s);
-		int32_t c = getPatchCableIndex(s, destination);
-
-		if (automatedNow) {
-			flagCable(lane.summary->whichParamsAreAutomated, c);
-		}
-		else {
-			unflagCable(lane.summary->whichParamsAreAutomated, c);
-			unflagCable(lane.summary->whichParamsAreInterpolating, c);
-		}
-	}
-
-	AudioEngine::mustUpdateReverbParamsBeforeNextRender = true; // Surely this could be more targeted?
-	DELUGE_COUNT_REACTION(reverb_flag);
-}
-
 void PatchCableSet::deleteAllAutomation(Action* action, ModelStackWithParamCollection* modelStack) {
 	deluge::modulation::endTake(*this); // a take ends for lanes edited all at once
 	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreAutomated)
@@ -1095,5 +1064,23 @@ void PatchCableSet::forEachStoredLane(
 		if (lane != nullptr) {
 			visit(paramId, *lane);
 		}
+	}
+}
+
+void PatchCableSet::noteCableAutomation(ParamCollectionSummary& summary, int32_t paramId, bool automatedBefore,
+                                        bool automatedNow) {
+	if (automatedBefore == automatedNow) {
+		return;
+	}
+	PatchSource s;
+	deluge::synth::CableTarget destination;
+	dissectParamId(paramId, &destination, &s);
+	const int32_t c = getPatchCableIndex(s, destination);
+	if (automatedNow) {
+		flagCable(summary.whichParamsAreAutomated, c);
+	}
+	else {
+		unflagCable(summary.whichParamsAreAutomated, c);
+		unflagCable(summary.whichParamsAreInterpolating, c);
 	}
 }

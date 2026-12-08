@@ -208,19 +208,6 @@ void ParamSet::copyOverridingFrom(ParamSet* otherParamSet) {
 	}
 }
 
-void ParamSet::notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& lane, int32_t oldValue,
-                                            bool automationChanged, bool automatedBefore, bool automatedNow) {
-	if (automatedBefore != automatedNow) {
-		if (automatedNow) {
-			paramHasAutomationNow(lane.summary, lane.param_id);
-		}
-		else {
-			paramHasNoAutomationNow(lane.summary, lane.param_id);
-		}
-	}
-	ParamCollection::notifyParamModifiedInSomeWay(lane, oldValue, automationChanged, automatedBefore, automatedNow);
-}
-
 void ParamSet::shiftParamValues(int32_t p, int32_t offset) {
 	deluge::modulation::endTake(*this); // a take ends for lanes edited all at once
 	params[p].shiftValues(*docForParam(p), offset, deluge::players::shownValue(*this, p));
@@ -600,47 +587,6 @@ PatchedParamSet::PatchedParamSet(ParamCollectionSummary* summary) : ParamSet(siz
 	topUintToRepParams = (numParams_ - 1) >> 5;
 }
 
-void PatchedParamSet::notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& lane, int32_t oldValue,
-                                                   bool automationChanged, bool automatedBefore, bool automatedNow) {
-	ParamSet::notifyParamModifiedInSomeWay(lane, oldValue, automationChanged, automatedBefore, automatedNow);
-
-	// Because some patch cables are marked as "unusable" under certain circumstances, see if those circumstances have
-	// changed. The model's crossing (its automation appearing or going, or a value written across silence), seen here
-	// for a set a player plays too: a player's report of its played value cannot see automation appear
-	switch (lane.param_id) {
-	case params::LOCAL_OSC_A_VOLUME:
-	case params::LOCAL_OSC_B_VOLUME:
-	case params::LOCAL_DX7_LEVEL:
-	case params::LOCAL_NOISE_VOLUME:
-	case params::LOCAL_MODULATOR_0_VOLUME:
-	case params::LOCAL_MODULATOR_1_VOLUME:
-	case params::LOCAL_CARRIER_0_FEEDBACK:
-	case params::LOCAL_CARRIER_1_FEEDBACK:
-	case params::LOCAL_MODULATOR_0_FEEDBACK:
-	case params::LOCAL_MODULATOR_1_FEEDBACK: {
-		constexpr uint32_t kSilent = static_cast<uint32_t>(std::numeric_limits<int32_t>::min());
-		const bool containsSomethingNow =
-		    automatedNow || static_cast<uint32_t>(deluge::players::shownValue(*this, lane.param_id)) != kSilent;
-		const bool containedSomethingBefore = AutoParam::containedSomethingBefore(automatedBefore, oldValue, kSilent);
-		if (containedSomethingBefore != containsSomethingNow) {
-			// Only this ParamManager's patching changes: its param preset value is the one that moved.
-			lane.manager->getPatchCableSet()->setupPatching(deluge::model::sound_of(lane.owner), *lane.manager);
-		}
-		break;
-	}
-	default:
-		break;
-	}
-
-	// A set a player plays: the player makes the Sound's reactions (Sound::playedValueChanged)
-	if (binding() != nullptr) {
-		return;
-	}
-	// A set no player plays: its reactions through the players' code
-	deluge::players::reactUnplayed(lane, deluge::players::SetKind::PATCHED, lane.param_id, oldValue,
-	                               deluge::players::shownValue(*this, lane.param_id), automatedNow);
-}
-
 bool PatchedParamSet::shouldParamIndicateMiddleValue(ModelStackWithParamId const* modelStack) {
 	return params::hasParamFlag(params::Kind::Patched, modelStack->paramId, deluge::plugin::ParamFlag::MiddleDetent);
 }
@@ -655,28 +601,6 @@ ExpressionParamSet::ExpressionParamSet(ParamCollectionSummary* summary, bool for
 
 	bendRanges[BEND_RANGE_FINGER_LEVEL] =
 	    forDrum ? bendRanges[BEND_RANGE_MAIN] : FlashStorage::defaultBendRange[BEND_RANGE_FINGER_LEVEL];
-}
-
-void ExpressionParamSet::notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& lane, int32_t oldValue,
-                                                      bool automationChanged, bool automatedBefore, bool automatedNow) {
-	ParamSet::notifyParamModifiedInSomeWay(lane, oldValue, automationChanged, automatedBefore, automatedNow);
-
-	if (lane.timeline == nullptr) {
-		// Expression lanes live only in a clip's or a note row's params.
-		FREEZE_WITH_ERROR("E476");
-		return;
-	}
-	auto* clip = static_cast<InstrumentClip*>(lane.timeline);
-	if (!clip->isActiveOnOutput()) {
-		return;
-	}
-	// A set a player plays reacts from its player (ClipPlayer), once per change it plays
-	if (binding() != nullptr) {
-		return;
-	}
-	// A set no player plays: its reaction through the players' code
-	deluge::players::reactUnplayed(lane, deluge::players::SetKind::EXPRESSION, lane.param_id, oldValue,
-	                               deluge::players::shownValue(*this, lane.param_id), automatedNow);
 }
 
 /// mono expression only - used just for knobs in midi clips currently. If mpe expression ever gets modified to call
@@ -828,5 +752,34 @@ void ParamSet::forEachStoredLane(
 		if (lane != nullptr) {
 			visit(p, *lane);
 		}
+	}
+}
+
+/// A source's volume crossing silence (its automation appearing or going, or a value written across it): only this
+/// manager's patching changes. Seen for a set a player plays too: a player's report cannot see automation appear.
+void PatchedParamSet::noteSilenceCrossing(const deluge::bridge::LaneTarget& lane, int32_t oldValue,
+                                          bool automatedBefore, bool automatedNow) {
+	switch (lane.param_id) {
+	case params::LOCAL_OSC_A_VOLUME:
+	case params::LOCAL_OSC_B_VOLUME:
+	case params::LOCAL_DX7_LEVEL:
+	case params::LOCAL_NOISE_VOLUME:
+	case params::LOCAL_MODULATOR_0_VOLUME:
+	case params::LOCAL_MODULATOR_1_VOLUME:
+	case params::LOCAL_CARRIER_0_FEEDBACK:
+	case params::LOCAL_CARRIER_1_FEEDBACK:
+	case params::LOCAL_MODULATOR_0_FEEDBACK:
+	case params::LOCAL_MODULATOR_1_FEEDBACK: {
+		constexpr auto kSilent = static_cast<uint32_t>(std::numeric_limits<int32_t>::min());
+		const bool containsSomethingNow =
+		    automatedNow || static_cast<uint32_t>(deluge::players::shownValue(*this, lane.param_id)) != kSilent;
+		const bool containedSomethingBefore = AutoParam::containedSomethingBefore(automatedBefore, oldValue, kSilent);
+		if (containedSomethingBefore != containsSomethingNow) {
+			lane.manager->getPatchCableSet()->setupPatching(deluge::model::sound_of(lane.owner), *lane.manager);
+		}
+		break;
+	}
+	default:
+		break;
 	}
 }

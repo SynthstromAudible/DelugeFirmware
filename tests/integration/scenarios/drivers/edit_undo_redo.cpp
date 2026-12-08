@@ -6814,6 +6814,67 @@ void unplayedReactionsTarget(Song* song) {
 	}
 }
 
+// A lane's change makes its effects once, from onLaneChanged (P5-4a2c1): an undo of a patched edit restores the
+// player's value with one LPF reaction; a source volume crossing silence from a render-tier write sets the patching up
+// with no allocation on the render.
+void laneChangedTarget(Song* song) {
+	namespace players = deluge::players;
+	std::fprintf(io.out, "# target lane-changed\n");
+	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+		if (output->type != OutputType::SYNTH || output->getActiveClip() == nullptr) {
+			continue;
+		}
+		Clip* clip = output->getActiveClip();
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithThreeMainThings* three = setupModelStackWithThreeMainThingsIncludingNoteRow(
+		    memory, song, clip, 0, nullptr, deluge::model::owner_of(*output), &clip->paramManager);
+		ModelStackWithAutoParam* lane = three->getPatchedAutoParamFromId(deluge::modulation::params::LOCAL_LPF_FREQ);
+		if (lane == nullptr || lane->autoParam == nullptr || !lane->laneView().empty()) {
+			break;
+		}
+		const std::optional<deluge::project::ParamAddress> address = deluge::edits::addressFor(*lane);
+		if (!address) {
+			break;
+		}
+		actionLogger.deleteAllLogs();
+		const int32_t before = players::shownValue(*lane);
+		deluge::edits::Context ctx{*song, song->project};
+		deluge::edits::SetParamValue e{*address, before ^ 0x10000000, 0, 0,
+		                               deluge::edits::SetParamValue::Resolve::WRITE};
+		if (deluge::edits::apply(ctx, e) == Error::NONE) {
+			actionLogger.closeAction(ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE);
+			const uint32_t lpf = players::reactionCounts().lpf;
+			if (actionLogger.revert(BEFORE, false, false)) {
+				check(players::shownValue(*lane) == before, "lane-changed: an undo restores the played value");
+				check(players::reactionCounts().lpf - lpf == 1u, "lane-changed: an undo's change reacts once");
+			}
+		}
+		actionLogger.deleteAllLogs();
+
+		// A source volume across silence and back, written from the render tier
+		alignas(ModelStackWithAutoParam) char volMemory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithThreeMainThings* volThree = setupModelStackWithThreeMainThingsIncludingNoteRow(
+		    volMemory, song, clip, 0, nullptr, deluge::model::owner_of(*output), &clip->paramManager);
+		ModelStackWithAutoParam* volume =
+		    volThree->getPatchedAutoParamFromId(deluge::modulation::params::LOCAL_OSC_A_VOLUME);
+		if (volume != nullptr && volume->autoParam != nullptr && volume->laneView().empty()) {
+			const int32_t level = players::shownValue(*volume);
+			const int32_t allocations = deluge::memory::audioTierAllocations();
+			{
+				AudioExcludedSection section;
+				deluge::memory::noteRenderBlock(true);
+				volume->autoParam->setCurrentValueWithNoReversionOrRecording(volume,
+				                                                             std::numeric_limits<int32_t>::min());
+				volume->autoParam->setCurrentValueWithNoReversionOrRecording(volume, level);
+				deluge::memory::noteRenderBlock(false);
+			}
+			check(deluge::memory::audioTierAllocations() == allocations,
+			      "lane-changed: a silence crossing written from the render allocates nothing");
+		}
+		return;
+	}
+}
+
 void songParamsTarget(Song* song) {
 	namespace players = deluge::players;
 	using deluge::modulation::params::UNPATCHED_DELAY_AMOUNT;
@@ -8604,6 +8665,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	drumRowsTarget(song);
 	songParamsTarget(song);
 	unplayedReactionsTarget(song);
+	laneChangedTarget(song);
 	playerReactionTarget(song);
 	playerShownTarget(song);
 	playerCommandRaceTarget(song);
