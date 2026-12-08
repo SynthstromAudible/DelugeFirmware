@@ -85,12 +85,8 @@ inline MultisampleRange* getRoundRobinRange(uint8_t sourceId) {
 /// learn than one that doesn't, and this keeps every zone reached the same way - through VARIANTS.
 /// On a single-zone source (and so on a kit drum) it reduces to exactly the original rule, "does
 /// this zone have alternates", so there is one rule everywhere.
-///
-/// Gated on the community feature: with it off the VARIANTS menu is hidden, and these items are then
-/// the only way to reach a zone's sample at all.
 inline bool sourceUsesVariants(Source& source) {
-	if (!runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::RoundRobinSampleVariants)
-	    || source.getOscType() != OscType::SAMPLE) {
+	if (source.getOscType() != OscType::SAMPLE) {
 		return false;
 	}
 	for (int32_t e = 0; e < source.ranges.getNumElements(); e++) {
@@ -197,10 +193,8 @@ inline void clearAlternateSlotFromMenu(uint8_t sourceId, uint8_t slotIndex) {
 /// AFFECT ENTIRE for TRANSPOSE in a kit: as on main, every sound drum gets the same transpose and cents, but
 /// on every slot it has loaded rather than only its own sample, and the notes already playing retune. A drum
 /// whose oscillator isn't a sample gets it on the oscillator itself, as on main. Kit drums only ever use
-/// their first zone, so that's the one written. With the variants feature off its alternates are left
-/// alone, like everything else about them.
+/// their first zone, so that's the one written.
 inline void applyTransposeToWholeKit(uint8_t sourceId, int32_t transpose, int32_t cents) {
-	const bool variantsOn = runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::RoundRobinSampleVariants);
 	Kit* kit = getCurrentKit();
 
 	for (Drum* thisDrum = kit->firstDrum; thisDrum != nullptr; thisDrum = thisDrum->next) {
@@ -214,7 +208,7 @@ inline void applyTransposeToWholeKit(uint8_t sourceId, int32_t transpose, int32_
 		    && source.oscType == OscType::SAMPLE) {
 			auto* range = static_cast<MultisampleRange*>(source.ranges.getElement(0));
 			for (uint8_t slot = 0; slot < kNumVariantSlots; slot++) {
-				if (slot > 0 && (!variantsOn || !range->hasAlternateLoaded(slot - 1))) {
+				if (slot > 0 && !range->hasAlternateLoaded(slot - 1)) {
 					continue;
 				}
 				if (SampleHolderForVoice* holder = range->getVariantHolder(slot); holder != nullptr) {
@@ -266,8 +260,7 @@ public:
 	}
 
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
-		if (!runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::RoundRobinSampleVariants)
-		    || !isSampleModeSample(modControllable, sourceId_)) {
+		if (!isSampleModeSample(modControllable, sourceId_)) {
 			return false;
 		}
 		// Variants are per-zone. On a multi-zone (key-split) instrument, entering this submenu first

@@ -1090,7 +1090,6 @@ Language english{
         {STRING_FOR_LISTENING, "Listening"},
         {STRING_FOR_NO_SPEAKERS_HEARD, "No speakers heard"},
         {STRING_FOR_SPEAKERS, "Speakers"},
-        {STRING_FOR_COMMUNITY_FEATURE_ROUND_ROBIN_VARIANTS, "Round-Robin Sample Variants"},
         {STRING_FOR_VARIANTS, "Variants"},
         {STRING_FOR_VARIANT_SLOT_1, "Slot 1"},
         {STRING_FOR_VARIANT_SLOT_2, "Slot 2"},

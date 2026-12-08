@@ -7,14 +7,6 @@ plus up to 3 alternates, played in rotation each time the zone is triggered. Thi
 multi-sample-per-pad workflow found on MPC-style samplers, and is especially useful for removing the "machine
 gun" effect that repeated hits of the same drum sample can produce.
 
-## Enabling the feature
-
-This feature is On by default and can be turned off via `SETTINGS > COMMUNITY FEATURES > ROUND-ROBIN SAMPLE
-VARIANTS (VARI)`. When off, the `VARIANTS` menu is hidden, playback always uses the primary sample, and bulk
-folder imports behave exactly as they did before this feature existed (extra same-note samples are skipped,
-not stored - see below). Turning the feature off does not delete any variant data already saved in a song -
-it simply stops being used until the feature is turned back on.
-
 ## Importing folders
 
 When importing a whole folder as a multisample synth, samples that land on the same note become round-robin
@@ -36,9 +28,6 @@ on the note is untagged, the zone stays in `CYCLE` with every slot on the full r
 as a velocity, since `Kick_v2.wav` usually means version 2. Nor is a `vel` inside a longer word, as in
 `Level 3.wav`: it has to start the name, follow a separator or a digit, or begin with a capital after a lower-case
 letter (`SnareVel100.wav`).
-
-With the community feature turned off, none of this happens: folder import keeps its original behaviour, one
-sample per note with duplicates skipped, and no variant data is created or saved.
 
 ## The Variants menu
 
@@ -130,7 +119,7 @@ zone's slots, drawn like the Variants screen, and the pad's own item opens for t
 - `TRANSPOSE` opens that slot's page with `TRANSPOSE` highlighted.
 
 `START`, `END` and `TRANSPOSE` skip the picker when only slot 1 has a sample, so zones without alternates behave as
-they always have. On oscillators without variants, and with the feature off, the pads are unchanged.
+they always have. On oscillators without variants the pads are unchanged.
 
 ## Auditioning a specific variant
 
@@ -141,6 +130,5 @@ hear exactly what you're editing, regardless of which mode is selected or where 
 ## Save format
 
 Variants are saved with the song/preset alongside the zone's existing sample data. Songs that don't use
-variants are unaffected. Songs that do use variants still load correctly on firmware without this feature (or
-with the community feature turned off) - the primary sample loads as normal and the variant data is simply
-not used until the feature is available and enabled again.
+variants are unaffected. Songs that do use variants still load correctly on firmware without this feature - the primary sample loads
+as normal and the variant data is simply not used.

@@ -251,8 +251,7 @@ bool Voice::noteOn(ModelStackWithSoundFlags* modelStack, int32_t newNoteCodeBefo
 				// holds elements of the other shape - and rrCount/alternates overlap the wavetable
 				// holder, so reading them off the wrong type gives garbage. Every other site that
 				// touches round-robin fields already checks this way.
-				if (sound.sources[s].hasMultisampleRanges()
-				    && runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::RoundRobinSampleVariants)) {
+				if (sound.sources[s].hasMultisampleRanges()) {
 					MultisampleRange* sampleRange = (MultisampleRange*)range;
 					SampleHolderForVoice* resolvedHolder;
 					if (noteMightBeConstant && sampleRange->rrCount > 0) {
@@ -1106,23 +1105,16 @@ skipAutoRelease: {}
 		// so this is a constant scale folded in here - once per source per render block - rather than
 		// anything per-sample. Attenuation only, so it can't push the amplitude past the headroom the
 		// limits above are protecting.
-		//
-		// Gated on the community feature like every other part of this: with it off the VOL menu is
-		// hidden, so a trim left over from when it was on would keep attenuating with no way for the
-		// user to see or undo it. Turning the feature off must leave playback exactly as it was before
-		// the feature existed. The stored value is untouched, so turning it back on restores the trim.
-		if (runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::RoundRobinSampleVariants)) {
-			for (int32_t s = 0; s < kNumSources; s++) {
-				// hasMultisampleRanges() as well as the type, as at note-on: it's what says the holder really is
-				// a sample's.
-				if (sound.sources[s].oscType != OscType::SAMPLE || !sound.sources[s].hasMultisampleRanges()
-				    || guides[s].audioFileHolder == nullptr) {
-					continue;
-				}
-				uint8_t trim = static_cast<SampleHolderForVoice*>(guides[s].audioFileHolder)->volume;
-				if (trim < kVariantVolumeUnity) {
-					sourceAmplitudes[s] = (int32_t)(((int64_t)sourceAmplitudes[s] * trim) / kVariantVolumeUnity);
-				}
+		for (int32_t s = 0; s < kNumSources; s++) {
+			// hasMultisampleRanges() as well as the type, as at note-on: it's what says the holder really is
+			// a sample's.
+			if (sound.sources[s].oscType != OscType::SAMPLE || !sound.sources[s].hasMultisampleRanges()
+			    || guides[s].audioFileHolder == nullptr) {
+				continue;
+			}
+			uint8_t trim = static_cast<SampleHolderForVoice*>(guides[s].audioFileHolder)->volume;
+			if (trim < kVariantVolumeUnity) {
+				sourceAmplitudes[s] = (int32_t)(((int64_t)sourceAmplitudes[s] * trim) / kVariantVolumeUnity);
 			}
 		}
 

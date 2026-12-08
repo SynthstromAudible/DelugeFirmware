@@ -1559,8 +1559,7 @@ removeReasonsFromSamplesAndGetOut:
 	// grouping below then stacks them into one zone deterministically, without relying on DSP pitch
 	// detection of e.g. drum transients to land every take on the same note.
 	bool allTaggedWithSameNote = (numSamples > 1 && commonMIDINote >= 0);
-	bool keepingTagsForRoundRobin = allTaggedWithSameNote && numSamples <= kMaxRoundRobinSlots
-	                                && runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::RoundRobinSampleVariants);
+	bool keepingTagsForRoundRobin = allTaggedWithSameNote && numSamples <= kMaxRoundRobinSlots;
 	bool discardingMIDINoteFromFile = allTaggedWithSameNote && !keepingTagsForRoundRobin;
 
 	Sample** sortArea = (Sample**)GeneralMemoryAllocator::get().allocMaxSpeed(numSamples * sizeof(Sample*) * 2);
@@ -1976,13 +1975,6 @@ skipOctaveCorrection:
 	// kMaxRoundRobinAlternates + 1 samples (one primary + up to 3 alternates); any further same-note
 	// sample is dropped, the same as every duplicate used to be before this existed.
 	constexpr int32_t kMaxGroupMembers = kMaxRoundRobinAlternates + 1;
-	// With the ROUND-ROBIN SAMPLE VARIANTS community feature off, a "group" holds just one sample:
-	// every additional same-note file is dropped exactly as before the feature existed, so no
-	// alternate data gets created here - and none gets persisted on save - that couldn't be seen,
-	// edited or heard while the feature is off. (Playback and the VARIANTS menu gate on this same
-	// setting; this closes the one remaining path that could create variant data while it's off.)
-	const int32_t maxGroupMembers =
-	    runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::RoundRobinSampleVariants) ? kMaxGroupMembers : 1;
 	Sample* groupMembers[kMaxGroupMembers];
 	uint8_t groupVelocities[kMaxGroupMembers];
 	bool groupHasVelocity[kMaxGroupMembers];
@@ -2117,14 +2109,14 @@ skipOctaveCorrection:
 			groupHasVelocity[0] = tryParseVelocityFromFilename(fileNameOnly, &groupVelocities[0]);
 			groupMemberCount = 1;
 		}
-		else if (groupMemberCount < maxGroupMembers) {
+		else if (groupMemberCount < kMaxGroupMembers) {
 			groupMembers[groupMemberCount] = thisSample;
 			groupHasVelocity[groupMemberCount] =
 			    tryParseVelocityFromFilename(fileNameOnly, &groupVelocities[groupMemberCount]);
 			groupMemberCount++;
 		}
 		else {
-			D_PRINTLN("dropping sample beyond the %d-deep round-robin slot limit for this note", maxGroupMembers);
+			D_PRINTLN("dropping sample beyond the %d-deep round-robin slot limit for this note", kMaxGroupMembers);
 			thisSample->removeReason("E394");
 		}
 	}

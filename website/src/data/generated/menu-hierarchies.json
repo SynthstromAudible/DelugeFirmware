@@ -3794,29 +3794,6 @@
               "tag": "c1.3"
             },
             {
-              "varName": "menuRoundRobinSampleVariants",
-              "token": "STRING_FOR_COMMUNITY_FEATURE_ROUND_ROBIN_VARIANTS",
-              "oled": "Round-Robin Sample Variants",
-              "code": "VARI",
-              "children": [
-                {
-                  "varName": "virtualSelector_menuRoundRobinSampleVariants_0",
-                  "token": "LITERAL_virtualSelector_menuRoundRobinSampleVariants_0",
-                  "oled": "Off",
-                  "code": "Off",
-                  "children": []
-                },
-                {
-                  "varName": "virtualSelector_menuRoundRobinSampleVariants_1",
-                  "token": "LITERAL_virtualSelector_menuRoundRobinSampleVariants_1",
-                  "oled": "On",
-                  "code": "On",
-                  "children": []
-                }
-              ],
-              "tag": "c1.4"
-            },
-            {
               "varName": "menuShortcutOverlay",
               "token": "STRING_FOR_COMMUNITY_FEATURE_SHORTCUT_OVERLAY",
               "oled": "Shortcut Overlay",
