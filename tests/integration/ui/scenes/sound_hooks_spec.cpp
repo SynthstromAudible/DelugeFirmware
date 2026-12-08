@@ -240,12 +240,12 @@ describe sound_hooks("the sound menu's hook-built items, by address", ${
 		const deluge::instruments::classic::SoundState* const b = state_at(synth_slot);
 		expect(a).not_().to_be_null();
 		if (a != nullptr) {
-			expect(deluge::instruments::classic::sample_playback(*a, deluge::instruments::classic::SourceId::A).interpolation).to_equal(deluge::plugin::InterpolationMode::LINEAR);
+			expect(deluge::instruments::classic::sample_playback(*a, deluge::instruments::classic::SourceId::A).interpolation).to_equal(deluge::plugin::InterpolationMode::Linear);
 		}
 		// A synth source takes no interpolation: legacy's per-drum setting write refuses it too.
 		expect(b).not_().to_be_null();
 		if (b != nullptr) {
-			expect(deluge::instruments::classic::sample_playback(*b, deluge::instruments::classic::SourceId::A).interpolation).to_equal(deluge::plugin::InterpolationMode::SMOOTH);
+			expect(deluge::instruments::classic::sample_playback(*b, deluge::instruments::classic::SourceId::A).interpolation).to_equal(deluge::plugin::InterpolationMode::Smooth);
 		}
 	});
 

@@ -259,7 +259,7 @@ describe tables_1_shape("scenes::menu sound-subtree tables: shape", $ {
 				continue;
 			}
 			std::optional<int32_t> index = spec::int_of(table().find(e.path, "param_index"));
-			if (index && spec::runtime_of(e.node->bind.param).kind == deluge::plugin::ParamKind::PATCHED) {
+			if (index && spec::runtime_of(e.node->bind.param).kind == deluge::plugin::ParamKind::Patched) {
 				index = spec::main_numbering::patched_index_of(*index);
 			}
 			const std::string at = e.path + " " + text_of(e.node->name);
@@ -267,7 +267,7 @@ describe tables_1_shape("scenes::menu sound-subtree tables: shape", $ {
 			    .to_equal(at + " index " + (index ? std::to_string(*index) : std::string{"<no row>"}));
 			const std::optional<int32_t> kind = spec::int_of(table().find(e.path, "param_kind"));
 			expect(at + (kind ? " has a kind" : " has none")).to_equal(at + " has a kind");
-			if (!kind || *kind == static_cast<int32_t>(deluge::modulation::params::Kind::NONE)) {
+			if (!kind || *kind == static_cast<int32_t>(deluge::modulation::params::Kind::None)) {
 				continue;
 			}
 			// The *index* is the item's own; the *kind* is not, for an unpatched item: main's
@@ -275,12 +275,12 @@ describe tables_1_shape("scenes::menu sound-subtree tables: shape", $ {
 			// no root UI open that is the song's. A `ParamRef` states one kind statically, so both spellings are
 			// accepted for an unpatched node.
 			const auto want = static_cast<deluge::modulation::params::Kind>(*kind);
-			const bool unpatched = want == deluge::modulation::params::Kind::UNPATCHED_SOUND
-			                       || want == deluge::modulation::params::Kind::UNPATCHED_GLOBAL;
+			const bool unpatched = want == deluge::modulation::params::Kind::UnpatchedSound
+			                       || want == deluge::modulation::params::Kind::UnpatchedGlobal;
 			if (unpatched) {
 				expect(spec::runtime_of(e.node->bind.param).kind).to_satisfy([](auto kind) {
 					using deluge::modulation::params::Kind;
-					return kind == Kind::UNPATCHED_SOUND || kind == Kind::UNPATCHED_GLOBAL;
+					return kind == Kind::UnpatchedSound || kind == Kind::UnpatchedGlobal;
 				});
 			}
 			else {

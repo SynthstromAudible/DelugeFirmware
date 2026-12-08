@@ -61,7 +61,7 @@ Scaling effective_scaling(const Node& node) {
 	                                         ? std::span<const ParamInfo>{deluge::host::chains::kParams}
 	                                         : std::span<const ParamInfo>{deluge::instruments::classic::kParams},
 	                                     param_id_of(node.bind.param));
-	if (node.hint == Hint::Pan || (info != nullptr && info->mapping == MappingKind::PAN)) {
+	if (node.hint == Hint::Pan || (info != nullptr && info->mapping == MappingKind::Pan)) {
 		return Scaling::Pan;
 	}
 	return Scaling::Standard;
@@ -69,13 +69,13 @@ Scaling effective_scaling(const Node& node) {
 
 std::string_view display_name(MappingKind display) {
 	switch (display) {
-	case MappingKind::STANDARD:
+	case MappingKind::Standard:
 		return "STANDARD";
-	case MappingKind::UNIPOLAR:
+	case MappingKind::Unipolar:
 		return "UNIPOLAR";
-	case MappingKind::PAN:
+	case MappingKind::Pan:
 		return "PAN";
-	case MappingKind::CABLE_DEPTH:
+	case MappingKind::CableDepth:
 		return "CABLE_DEPTH";
 	}
 	return "<unknown>";
@@ -84,13 +84,13 @@ std::string_view display_name(MappingKind display) {
 MappingKind display_of(Scaling s) {
 	switch (s) {
 	case Scaling::HalfPrecision:
-		return MappingKind::UNIPOLAR;
+		return MappingKind::Unipolar;
 	case Scaling::Pan:
-		return MappingKind::PAN;
+		return MappingKind::Pan;
 	case Scaling::Standard:
 		break;
 	}
-	return MappingKind::STANDARD;
+	return MappingKind::Standard;
 }
 
 /// @brief The table row of the param @p ref names, or nullptr where no engine table has one.
@@ -98,13 +98,13 @@ const ParamInfo* row_of(ParamRef ref) {
 	const ParamId id = deluge::bridge::paramIdOf(deluge::ui::scenes::spec::runtime_of(ref).kind,
 	                                             deluge::ui::scenes::spec::runtime_of(ref).index);
 	switch (deluge::ui::scenes::spec::runtime_of(ref).kind) {
-	case params::Kind::PATCHED:
-	case params::Kind::NONE:
-	case params::Kind::UNPATCHED_SOUND:
+	case params::Kind::Patched:
+	case params::Kind::None:
+	case params::Kind::UnpatchedSound:
 		return deluge::plugin::find_param(deluge::instruments::classic::kParams, id);
-	case params::Kind::UNPATCHED_GLOBAL:
+	case params::Kind::UnpatchedGlobal:
 		return deluge::plugin::find_param(deluge::host::chains::kParams, id);
-	case params::Kind::ARP:
+	case params::Kind::Arp:
 		return deluge::plugin::find_param(deluge::arp::kParamInfos, id);
 	default:
 		return nullptr;
@@ -139,7 +139,7 @@ std::vector<const Node*> param_nodes() {
 std::vector<std::string> non_standard(std::span<const ParamInfo> table) {
 	std::vector<std::string> out;
 	for (const ParamInfo& row : table) {
-		if (row.mapping != MappingKind::STANDARD) {
+		if (row.mapping != MappingKind::Standard) {
 			out.emplace_back(row.file_name);
 		}
 	}

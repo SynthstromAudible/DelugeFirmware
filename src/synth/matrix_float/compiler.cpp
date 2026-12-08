@@ -79,7 +79,7 @@ CompileError check_targets(const Layer& layer, const ModulatorScopes& scopes) {
 		if (error != CompileError::NONE) {
 			return error;
 		}
-		if (layer.dests[d].scope == ModScope::LAYER && is_part_source(cable.source, scopes)) {
+		if (layer.dests[d].scope == ModScope::Layer && is_part_source(cable.source, scopes)) {
 			return CompileError::PART_SOURCE_ON_LAYER;
 		}
 	}
@@ -128,7 +128,7 @@ void place(const Layer& layer, Program& out) {
 /// The PART pass's cable a per-note ENV 1 brings plainly onto the pool's gain, if it is the only ENV 1 cable there;
 /// and the envelopes every other cable onto that gain brings.
 void mark_pooled(const ModulatorScopes& scopes, Program& out) {
-	const Program::Pass& pass = out.pass[std::to_underlying(ModScope::PART)];
+	const Program::Pass& pass = out.pass[std::to_underlying(ModScope::Part)];
 	int candidate = -1;
 	int env1_cables = 0;
 	for (std::size_t c = pass.num_depth; c < pass.num_depth + pass.num_param; ++c) {
@@ -138,13 +138,13 @@ void mark_pooled(const ModulatorScopes& scopes, Program& out) {
 		}
 		++env1_cables;
 		const bool plain = pass.polarity[c] != Polarity::BIPOLAR && !pass.invert[c] && pass.exponent[c] == 1.f;
-		if (plain && scopes.envs[0] == ModScope::PART) {
+		if (plain && scopes.envs[0] == ModScope::Part) {
 			candidate = static_cast<int>(c);
 		}
 	}
 	if (env1_cables == 1 && candidate >= 0) {
 		// The pool's gain multiplies its cables: the evaluator leaves this one out by a factor of 1
-		assert(out.dests[pass.target[static_cast<std::size_t>(candidate)]].space.kind == ModSpace::SCALE);
+		assert(out.dests[pass.target[static_cast<std::size_t>(candidate)]].space.kind == ModSpace::Scale);
 		out.pooled = static_cast<int8_t>(candidate);
 		out.pooled_slot = pass.slot[static_cast<std::size_t>(candidate)];
 		int env1_reads = 0;
@@ -174,10 +174,10 @@ void mark_pooled(const ModulatorScopes& scopes, Program& out) {
 bool is_part_source(Source source, const ModulatorScopes& scopes) {
 	const auto s = std::to_underlying(source);
 	if (s >= std::to_underlying(Source::LFO_1) && s <= std::to_underlying(Source::LFO_4)) {
-		return scopes.lfos[s - std::to_underlying(Source::LFO_1)] == ModScope::PART;
+		return scopes.lfos[s - std::to_underlying(Source::LFO_1)] == ModScope::Part;
 	}
 	if (s >= std::to_underlying(Source::ENV_1) && s <= std::to_underlying(Source::ENV_4)) {
-		return scopes.envs[s - std::to_underlying(Source::ENV_1)] == ModScope::PART;
+		return scopes.envs[s - std::to_underlying(Source::ENV_1)] == ModScope::Part;
 	}
 	return part_source(source);
 }

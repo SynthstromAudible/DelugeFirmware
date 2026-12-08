@@ -31,55 +31,84 @@ namespace deluge::plugin {
 
 /// @brief How a menu's value relates to the stored value(s), beyond UserScale's linear map.
 enum class DisplayMappingKind : uint8_t {
-	LINEAR,        ///< UserScale (and its sentinels)
-	CLAMP_HIGH,    ///< LINEAR, but a stored value above the user scale's stored_max shows as `clamp_to`
-	CHOICE_ORDER,  ///< a CHOICE (or a small INTEGER) whose menu lists its values in another order or a subset of
-	               ///< them (menu index i → value order[i]); a value the order does not list shows as menu 0
-	INVERTED_BOOL, ///< a BOOL whose menu shows !stored (interpolation: menu 0 = LINEAR = stored 1)
-	COMBINED_SYNC, ///< one menu value 0..27 (or the row's user range) over a syncLevel row and its partner syncType row
-	TRANSPOSE_CENTS, ///< one menu value transpose*100+cents over a transpose row and its partner cents row
-	PHASE_DEGREES,   ///< a retrigger phase: −1 (0xFFFFFFFF) ↔ menu −1 (free), else degrees 0..360 ↔ phase/11930464
-	TABLE,           ///< a lookup table: `table[i] << table_shift` is the stored value for menu step i
-	STANDARD,        ///< a signed Q31 shown 0..50 (a param's standard menu): −2³¹ ↔ 0, 2³¹−1 ↔ 50
-	UNSIGNED,        ///< an unsigned 32-bit fraction, stored as a signed integer, shown 0..50
-	PAN,             ///< a signed Q31 shown −25..25 (a pan's menu)
-	FIFTIETHS,       ///< a Q31 fraction 0..2³¹−1 shown 0..50, rounded to the nearest (the sidechain send's menu)
-	KNOB_POSITION,   ///< a Q31 knob shown as its top seven bits 0..127 and 128; menu 128 stores `clamp_to`
-	FLOAT_FRACTION,  ///< a Q31 fraction a record holds as a float: shown as round(fraction × user_max) in float, stored
-	                 ///< through the user scale (the reverb's fiftieths)
+	Linear,       ///< UserScale (and its sentinels)
+	ClampHigh,    ///< Linear, but a stored value above the user scale's stored_max shows as `clamp_to`
+	ChoiceOrder,  ///< a Choice (or a small Integer) whose menu lists its values in another order or a subset of
+	              ///< them (menu index i → value order[i]); a value the order does not list shows as menu 0
+	InvertedBool, ///< a Bool whose menu shows !stored (interpolation: menu 0 = Linear = stored 1)
+	CombinedSync, ///< one menu value 0..27 (or the row's user range) over a syncLevel row and its partner syncType row
+	TransposeCents, ///< one menu value transpose*100+cents over a transpose row and its partner cents row
+	PhaseDegrees,   ///< a retrigger phase: −1 (0xFFFFFFFF) ↔ menu −1 (free), else degrees 0..360 ↔ phase/11930464
+	Table,          ///< a lookup table: `table[i] << table_shift` is the stored value for menu step i
+	Standard,       ///< a signed Q31 shown 0..50 (a param's standard menu): −2³¹ ↔ 0, 2³¹−1 ↔ 50
+	Unsigned,       ///< an unsigned 32-bit fraction, stored as a signed integer, shown 0..50
+	Pan,            ///< a signed Q31 shown −25..25 (a pan's menu)
+	Fiftieths,      ///< a Q31 fraction 0..2³¹−1 shown 0..50, rounded to the nearest (the sidechain send's menu)
+	KnobPosition,   ///< a Q31 knob shown as its top seven bits 0..127 and 128; menu 128 stores `clamp_to`
+	FloatFraction,  ///< a Q31 fraction a record holds as a float: shown as round(fraction × user_max) in float, stored
+	                ///< through the user scale (the reverb's fiftieths)
 };
+
+/// @brief Whether a mapping of @p kind reads one of DisplayMapping's shared fields.
+[[nodiscard]] constexpr bool reads_a_field(DisplayMappingKind kind) {
+	switch (kind) {
+	case DisplayMappingKind::ClampHigh:
+	case DisplayMappingKind::ChoiceOrder:
+	case DisplayMappingKind::CombinedSync:
+	case DisplayMappingKind::TransposeCents:
+	case DisplayMappingKind::Table:
+	case DisplayMappingKind::KnobPosition:
+		return true;
+	default:
+		return false;
+	}
+}
+
+/// @brief Never defined and never constexpr: DisplayMapping::of_kind calls it for a kind that reads a field, so
+/// constant evaluation of that call fails.
+void a_kind_that_reads_a_field_needs_its_field();
 
 /// @brief A setting row's menu mapping. Only the fields its kind names are read, and they share storage.
 struct DisplayMapping {
-	DisplayMappingKind kind{DisplayMappingKind::LINEAR};
-	uint8_t table_shift{0}; ///< TABLE: the left shift from a table value to the stored value
+	DisplayMappingKind kind{DisplayMappingKind::Linear};
+	uint8_t table_shift{0}; ///< Table: the left shift from a table value to the stored value
 	/// The one field the kind reads; the kinds that read none leave `partner` empty.
 	union {
-		std::string_view partner{};     ///< COMBINED_SYNC / TRANSPOSE_CENTS: the second row's path
-		std::span<const uint8_t> order; ///< CHOICE_ORDER: the stored value for each menu index
-		std::span<const int32_t> table; ///< TABLE: the table value for each menu step
-		int32_t clamp_to; ///< CLAMP_HIGH: what a stored value above the user range shows as; KNOB_POSITION: what the
+		std::string_view partner{};     ///< CombinedSync / TransposeCents: the second row's path
+		std::span<const uint8_t> order; ///< ChoiceOrder: the stored value for each menu index
+		std::span<const int32_t> table; ///< Table: the table value for each menu step
+		int32_t clamp_to; ///< ClampHigh: what a stored value above the user range shows as; KnobPosition: what the
 		                  ///< top menu step stores
 	};
 
+	/// @brief A mapping of a kind that reads no field: Linear, InvertedBool, PhaseDegrees and the fixed-scale kinds.
+	/// A kind that reads one (ClampHigh, ChoiceOrder, CombinedSync, TransposeCents, Table, KnobPosition) does not
+	/// compile here: it takes a designated initializer naming its field.
+	[[nodiscard]] static consteval DisplayMapping of_kind(DisplayMappingKind kind) {
+		if (reads_a_field(kind)) {
+			a_kind_that_reads_a_field_needs_its_field(); // not constexpr: constant evaluation stops here
+		}
+		return {.kind = kind, .partner = {}};
+	}
+
 	/// @brief The second row's path, for a two-row kind.
-	/// @return `partner` for COMBINED_SYNC and TRANSPOSE_CENTS, else empty.
+	/// @return `partner` for CombinedSync and TransposeCents, else empty.
 	[[nodiscard]] constexpr std::string_view partner_path() const {
-		return kind == DisplayMappingKind::COMBINED_SYNC || kind == DisplayMappingKind::TRANSPOSE_CENTS
+		return kind == DisplayMappingKind::CombinedSync || kind == DisplayMappingKind::TransposeCents
 		           ? partner
 		           : std::string_view{};
 	}
 };
 
 /// @name Each two-row or non-linear kind's conversion, on bare values.
-/// A CHOICE row's stored value is its choice index, so a sync type is 0 (even), 1 (triplet) or 2 (dotted).
+/// A Choice row's stored value is its choice index, so a sync type is 0 (even), 1 (triplet) or 2 (dotted).
 /// @{
 
 /// @brief The greatest combined sync menu value: the ninth dotted level.
-inline constexpr int32_t kMaxCombinedSync = std::to_underlying(SyncType::DOTTED) + kMaxSyncLevel - 1;
+inline constexpr int32_t kMaxCombinedSync = std::to_underlying(SyncType::Dotted) + kMaxSyncLevel - 1;
 
 /// @brief The sync types in their rows' choice order.
-inline constexpr std::array<SyncType, 3> kSyncTypeChoices{SyncType::EVEN, SyncType::TRIPLET, SyncType::DOTTED};
+inline constexpr std::array<SyncType, 3> kSyncTypeChoices{SyncType::Even, SyncType::Triplet, SyncType::Dotted};
 
 /// @brief The choice index of sync type @p type among kSyncTypeChoices.
 /// @param type A sync type.
@@ -96,8 +125,8 @@ inline constexpr std::array<SyncType, 3> kSyncTypeChoices{SyncType::EVEN, SyncTy
 ///         even list's last value, as the legacy menus place it).
 [[nodiscard]] constexpr int32_t combined_sync_menu(int32_t level, int32_t type_choice) {
 	const bool in_range = type_choice >= 0 && type_choice < static_cast<int32_t>(kSyncTypeChoices.size());
-	const SyncType type = in_range ? kSyncTypeChoices[static_cast<std::size_t>(type_choice)] : SyncType::EVEN;
-	return std::to_underlying(type) + level - (type != SyncType::EVEN ? 1 : 0);
+	const SyncType type = in_range ? kSyncTypeChoices[static_cast<std::size_t>(type_choice)] : SyncType::Even;
+	return std::to_underlying(type) + level - (type != SyncType::Even ? 1 : 0);
 }
 
 /// @brief How many combined sync values (level and type in one menu number) there are, 0 ("off") included.
@@ -106,9 +135,9 @@ inline constexpr int32_t kNumCombinedSyncValues = kMaxCombinedSync + 1;
 /// @brief The lowest sync level a swing interval may take (an index of SyncLevel; 0 would be "off").
 inline constexpr int32_t kMinSwingInterval = 1;
 /// @brief The highest sync level a swing interval may take: an even level (triplet swing is not supported).
-inline constexpr int32_t kMaxSwingInterval = std::to_underlying(SyncType::TRIPLET) - 1;
+inline constexpr int32_t kMaxSwingInterval = std::to_underlying(SyncType::Triplet) - 1;
 /// @brief How many sync levels a swing interval cycles through, "off" included.
-inline constexpr int32_t kNumSwingIntervals = std::to_underlying(SyncType::TRIPLET);
+inline constexpr int32_t kNumSwingIntervals = std::to_underlying(SyncType::Triplet);
 
 /// @brief @p value wrapped into the swing intervals, skipping 0 ("off"): one past the last wraps to the first.
 /// @param value A sync level, possibly out of range either way.
@@ -129,8 +158,8 @@ inline constexpr int32_t kNumSwingIntervals = std::to_underlying(SyncType::TRIPL
 /// @param menu A combined value, 0 to kMaxCombinedSync.
 /// @return {level, type choice index}.
 [[nodiscard]] constexpr std::pair<int32_t, int32_t> combined_sync_stored(int32_t menu) {
-	constexpr int32_t kTriplet = std::to_underlying(SyncType::TRIPLET);
-	constexpr int32_t kDotted = std::to_underlying(SyncType::DOTTED);
+	constexpr int32_t kTriplet = std::to_underlying(SyncType::Triplet);
+	constexpr int32_t kDotted = std::to_underlying(SyncType::Dotted);
 	if (menu < kTriplet) {
 		return {menu, 0};
 	}
@@ -210,21 +239,21 @@ inline constexpr int32_t kMaxPhaseDegrees = 360;
 	return closest;
 }
 
-/// @brief The greatest menu value of the STANDARD, UNSIGNED and FIFTIETHS kinds (the firmware's kMaxMenuValue).
+/// @brief The greatest menu value of the Standard, Unsigned and Fiftieths kinds (the firmware's kMaxMenuValue).
 inline constexpr int32_t kMaxMenuSteps = 50;
-/// @brief The greatest menu value of the PAN kind; its least is the negation.
+/// @brief The greatest menu value of the Pan kind; its least is the negation.
 inline constexpr int32_t kMaxPanSteps = kMaxMenuSteps / 2;
-/// @brief The greatest menu value of the KNOB_POSITION kind (the firmware's kMaxKnobPos).
+/// @brief The greatest menu value of the KnobPosition kind (the firmware's kMaxKnobPos).
 inline constexpr int32_t kMaxKnobPosition = 128;
 
-/// @brief The STANDARD menu's value for a signed Q31, rounded to the nearest step.
+/// @brief The Standard menu's value for a signed Q31, rounded to the nearest step.
 /// @param stored The Q31.
 /// @return 0..kMaxMenuSteps.
 [[nodiscard]] constexpr int32_t standard_menu(int32_t stored) {
 	return static_cast<int32_t>(((int64_t{stored} + 2147483648) * kMaxMenuSteps + 2147483648) >> 32);
 }
 
-/// @brief The signed Q31 STANDARD menu value @p menu stores: the extremes at either end, else steps of 2³²/50.
+/// @brief The signed Q31 Standard menu value @p menu stores: the extremes at either end, else steps of 2³²/50.
 /// @param menu 0..kMaxMenuSteps.
 /// @return The Q31.
 [[nodiscard]] constexpr int32_t standard_stored(int32_t menu) {
@@ -237,28 +266,28 @@ inline constexpr int32_t kMaxKnobPosition = 128;
 	return static_cast<int32_t>(static_cast<uint32_t>(menu) * 85899345u - 2147483648u);
 }
 
-/// @brief The UNSIGNED menu's value for a stored fraction, rounded to the nearest step.
+/// @brief The Unsigned menu's value for a stored fraction, rounded to the nearest step.
 /// @param stored The fraction's 32 bits as a signed integer.
 /// @return 0..kMaxMenuSteps.
 [[nodiscard]] constexpr int32_t unsigned_menu(int32_t stored) {
 	return static_cast<int32_t>((int64_t{static_cast<uint32_t>(stored)} * kMaxMenuSteps + 2147483648) >> 32);
 }
 
-/// @brief The fraction UNSIGNED menu value @p menu stores, in steps of 2³²/50 (the top step wraps, as legacy's does).
+/// @brief The fraction Unsigned menu value @p menu stores, in steps of 2³²/50 (the top step wraps, as legacy's does).
 /// @param menu 0..kMaxMenuSteps.
 /// @return The fraction's 32 bits as a signed integer.
 [[nodiscard]] constexpr int32_t unsigned_stored(int32_t menu) {
 	return static_cast<int32_t>(static_cast<uint32_t>(menu) * 85899345u);
 }
 
-/// @brief The PAN menu's value for a signed Q31, rounded to the nearest step.
+/// @brief The Pan menu's value for a signed Q31, rounded to the nearest step.
 /// @param stored The Q31.
 /// @return −kMaxPanSteps..kMaxPanSteps.
 [[nodiscard]] constexpr int32_t pan_menu(int32_t stored) {
 	return static_cast<int32_t>((int64_t{stored} * (kMaxPanSteps * 2) + 2147483648) >> 32);
 }
 
-/// @brief The signed Q31 PAN menu value @p menu stores: the extremes at either end, else steps of 2³¹/25.
+/// @brief The signed Q31 Pan menu value @p menu stores: the extremes at either end, else steps of 2³¹/25.
 /// @param menu −kMaxPanSteps..kMaxPanSteps.
 /// @return The Q31.
 [[nodiscard]] constexpr int32_t pan_stored(int32_t menu) {
@@ -271,28 +300,28 @@ inline constexpr int32_t kMaxKnobPosition = 128;
 	return static_cast<int32_t>(menu * (2147483648 / (kMaxPanSteps * 2)) * 2);
 }
 
-/// @brief The FIFTIETHS menu's value for a Q31 fraction, rounded to the nearest fiftieth of 2³¹.
+/// @brief The Fiftieths menu's value for a Q31 fraction, rounded to the nearest fiftieth of 2³¹.
 /// @param stored The fraction, 0..2³¹−1.
 /// @return 0..kMaxMenuSteps.
 [[nodiscard]] constexpr int32_t fiftieths_menu(int32_t stored) {
 	return static_cast<int32_t>((int64_t{stored} * kMaxMenuSteps + 1073741824) >> 31);
 }
 
-/// @brief The Q31 fraction FIFTIETHS menu value @p menu stores: 2³¹−1 at the top, else steps of ⌈2³¹/50⌉.
+/// @brief The Q31 fraction Fiftieths menu value @p menu stores: 2³¹−1 at the top, else steps of ⌈2³¹/50⌉.
 /// @param menu 0..kMaxMenuSteps.
 /// @return The fraction.
 [[nodiscard]] constexpr int32_t fiftieths_stored(int32_t menu) {
 	return menu == kMaxMenuSteps ? 2147483647 : menu * 42949673;
 }
 
-/// @brief The KNOB_POSITION menu's value for a Q31 knob: its top seven bits.
+/// @brief The KnobPosition menu's value for a Q31 knob: its top seven bits.
 /// @param stored The knob, 0..2³¹−1.
 /// @return 0..127.
 [[nodiscard]] constexpr int32_t knob_position_menu(int32_t stored) {
 	return stored >> 24;
 }
 
-/// @brief The Q31 knob KNOB_POSITION menu value @p menu stores.
+/// @brief The Q31 knob KnobPosition menu value @p menu stores.
 /// @param menu    0..kMaxKnobPosition.
 /// @param top     What the top step, kMaxKnobPosition, stores.
 /// @return `menu << 24`, or @p top for the top step.
@@ -300,7 +329,7 @@ inline constexpr int32_t kMaxKnobPosition = 128;
 	return menu >= kMaxKnobPosition ? top : menu << 24;
 }
 
-/// @brief The FLOAT_FRACTION menu's value: the fraction a record holds as a float, times @p steps, rounded half away
+/// @brief The FloatFraction menu's value: the fraction a record holds as a float, times @p steps, rounded half away
 /// from zero in float arithmetic, as the reverb menus' `std::round` does.
 /// @param stored The Q31 fraction, 0..2³¹−1.
 /// @param steps  The menu's greatest value.

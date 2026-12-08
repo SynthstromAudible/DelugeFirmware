@@ -111,6 +111,30 @@ class NoModControllable(unittest.TestCase):
         self.assertNotIn("no-mod-controllable", counts)
 
 
+class NoParamKindOutsideRuntime(unittest.TestCase):
+    counts = ScenesRows.counts
+
+    def test_a_kind_named_through_an_alias_is_counted_in_its_house_spelling(self):
+        for name in (
+            "Patched",
+            "UnpatchedSound",
+            "UnpatchedGlobal",
+            "PatchCable",
+            "Expression",
+            "Midi",
+            "Static",
+        ):
+            with self.subTest(name=name):
+                counts = self.counts(
+                    "src/ui/planted.cpp", f"bool b = k == Kind::{name};\n"
+                )
+                self.assertEqual(counts.get("no-param-kind-outside-runtime"), 1)
+
+    def test_another_enums_kind_is_not(self):
+        counts = self.counts("src/ui/planted.cpp", "bool b = k == Kind::Patchy;\n")
+        self.assertNotIn("no-param-kind-outside-runtime", counts)
+
+
 class NoNewModelStackInParams(unittest.TestCase):
     counts = ScenesRows.counts
 

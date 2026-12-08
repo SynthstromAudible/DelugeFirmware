@@ -27,12 +27,12 @@ namespace deluge::scenarios::driver {
 
 /// @brief The model store a manager's runtime unpatched set binds to (a sound's and a global effectable's alike).
 inline std::optional<deluge::project::DocParamSet>& unpatchedStore(deluge::project::DocParamManager& doc) {
-	return *deluge::bridge::storeFor(doc, deluge::modulation::params::Kind::UNPATCHED_SOUND);
+	return *deluge::bridge::storeFor(doc, deluge::modulation::params::Kind::UnpatchedSound);
 }
 
 /// @brief The model store a manager's runtime patched set binds to.
 inline std::optional<deluge::project::DocParamSet>& patchedStore(deluge::project::DocParamManager& doc) {
-	return *deluge::bridge::storeFor(doc, deluge::modulation::params::Kind::PATCHED);
+	return *deluge::bridge::storeFor(doc, deluge::modulation::params::Kind::Patched);
 }
 
 } // namespace deluge::scenarios::driver

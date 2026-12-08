@@ -86,7 +86,7 @@ protected:
 	inline ModelStackWithAutoParam*
 	getModelStackWithParamForClip(ModelStackWithTimelineCounter* modelStack, Clip* clip, bool forEdit,
 	                              int32_t paramID = deluge::modulation::params::kNoParamID,
-	                              deluge::modulation::params::Kind paramKind = deluge::modulation::params::Kind::NONE) {
+	                              deluge::modulation::params::Kind paramKind = deluge::modulation::params::Kind::None) {
 		return automationView.getModelStackWithParamForClip(modelStack, clip, forEdit, paramID, paramKind);
 	}
 };

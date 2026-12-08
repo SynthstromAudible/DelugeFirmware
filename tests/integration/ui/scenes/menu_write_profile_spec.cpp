@@ -82,7 +82,7 @@ private:
 
 /// The file form of stored value @p stored of @p row, as the sink makes it.
 std::optional<Value> value_of(const deluge::plugin::SettingInfo& row, int32_t stored) {
-	if (row.kind == deluge::plugin::SettingKind::CHOICE) {
+	if (row.kind == deluge::plugin::SettingKind::Choice) {
 		std::array<char, 1> unused{};
 		const auto word = deluge::plugin::stored_text(row, stored, unused);
 		return word ? std::optional{Value::makeScalar(std::string(*word))} : std::nullopt;

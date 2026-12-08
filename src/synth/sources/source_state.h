@@ -93,7 +93,7 @@ struct WavetableState {
 struct SamplePlayback {
 	SampleRepeatMode repeat_mode{SampleRepeatMode::CUT};
 	int8_t time_stretch_amount{0};
-	plugin::InterpolationMode interpolation{plugin::InterpolationMode::SMOOTH};
+	plugin::InterpolationMode interpolation{plugin::InterpolationMode::Smooth};
 	bool pitch_and_speed_independent{false};
 	bool reversed{false};
 	bool operator==(const SamplePlayback&) const = default;

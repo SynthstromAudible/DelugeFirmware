@@ -131,12 +131,12 @@ inline std::string readers_text(const in::SoundState& state) {
 /// default and middle values.
 inline std::vector<std::string> candidates_of(const plugin::SettingInfo& row) {
 	std::vector<std::string> candidates;
-	if (row.kind == plugin::SettingKind::CHOICE) {
+	if (row.kind == plugin::SettingKind::Choice) {
 		for (const std::string_view choice : row.choices) {
 			candidates.emplace_back(choice);
 		}
 	}
-	else if (row.kind == plugin::SettingKind::BOOL) {
+	else if (row.kind == plugin::SettingKind::Bool) {
 		candidates = {"0", "1"};
 	}
 	else {
@@ -247,7 +247,7 @@ inline std::string with_setting_text(const in::SoundState& state) {
 	const plugin::CodecContext context{.input_tick_magnitude = 1};
 	std::string text;
 	for (const plugin::SettingInfo& row : in::kSettings) {
-		if (row.kind == plugin::SettingKind::STRUCTURED || row.kind == plugin::SettingKind::TEXT) {
+		if (row.kind == plugin::SettingKind::Structured || row.kind == plugin::SettingKind::Text) {
 			continue;
 		}
 		const std::vector<std::string> candidates = candidates_of(row);
@@ -326,7 +326,7 @@ inline std::string change_to_text(const in::SoundState& state) {
 	answers.push_back({"as_blank_synth 1", text_of(in::as_blank_synth(sound, true))});
 	answers.push_back({"with_song_defaults", text_of(in::with_song_defaults(sound, effects::SongDefaults{}))});
 	for (const plugin::SettingInfo& row : in::kSettings) {
-		if (row.kind == plugin::SettingKind::STRUCTURED || row.kind == plugin::SettingKind::TEXT) {
+		if (row.kind == plugin::SettingKind::Structured || row.kind == plugin::SettingKind::Text) {
 			continue;
 		}
 		answers.push_back({std::format("setting {}", row.path), reference_detail::setting_text(sound, row)});

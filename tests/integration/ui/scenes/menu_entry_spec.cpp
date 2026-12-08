@@ -2063,7 +2063,7 @@ describe menu_entry_published_target("the menu's owner and params, which the aut
 		ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, k.f.song, k.f.clip);
 		ModelStackWithAutoParam* param = automationView.getModelStackWithParamForClip(
 		    stack, k.f.clip, /*forEdit=*/false, deluge::modulation::params::UNPATCHED_STUTTER_RATE,
-		    deluge::modulation::params::Kind::UNPATCHED_GLOBAL);
+		    deluge::modulation::params::Kind::UnpatchedGlobal);
 		expect(param).not_().to_be_null();
 		if (param != nullptr) {
 			expect(param->paramManager).to_equal(&static_cast<InstrumentClip*>(k.f.clip)->paramManager);

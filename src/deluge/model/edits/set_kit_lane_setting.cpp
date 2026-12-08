@@ -20,10 +20,10 @@ namespace {
 /// The context a lane's arp row is shown in: a KIT_LANE played by @p drum.
 plugin::SettingContext laneContext(const ::Drum& drum) {
 	using Instrument = plugin::SettingContext::Instrument;
-	return {.owner = plugin::SettingContext::Owner::KIT_LANE,
-	        .instrument = drum.type == DrumType::MIDI   ? Instrument::MIDI_DRUM
-	                      : drum.type == DrumType::GATE ? Instrument::GATE_DRUM
-	                                                    : Instrument::SOUND_DRUM};
+	return {.owner = plugin::SettingContext::Owner::KitLane,
+	        .instrument = drum.type == DrumType::MIDI   ? Instrument::MidiDrum
+	                      : drum.type == DrumType::GATE ? Instrument::GateDrum
+	                                                    : Instrument::SoundDrum};
 }
 
 /// Reads a lane's arp record for the row conditions.

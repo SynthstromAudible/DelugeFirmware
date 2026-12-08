@@ -39,7 +39,7 @@ struct ParamId {
 inline constexpr uint32_t kCableDepthFlag = 0x4000'0000;
 
 /// @brief Whether a param can take a different value in each voice, or has one value for the whole instance.
-enum class ParamScope : uint8_t { PER_VOICE, PER_SOUND };
+enum class ParamScope : uint8_t { PerVoice, PerSound };
 
 /// @brief The stored words a param can take. Values are signed 32-bit words; unless a row says otherwise a param
 /// spans all of them (for the Deluge's params, a knob position in Q31).
@@ -54,14 +54,14 @@ struct ParamInfo {
 	ParamId id;
 	/// The name files give the param where they name it (a cable's destination, a knob's target).
 	std::string_view file_name;
-	ParamScope scope{ParamScope::PER_SOUND};
+	ParamScope scope{ParamScope::PerSound};
 	/// What a menu's value counts, where it shows a unit.
-	SettingUnits units{SettingUnits::NONE};
+	SettingUnits units{SettingUnits::None};
 	/// The stored word a new instance starts with.
 	int32_t default_value{0};
 	ParamRange range{};
 	/// How hosts turn the word into knob and menu positions.
-	MappingKind mapping{MappingKind::STANDARD};
+	MappingKind mapping{MappingKind::Standard};
 	// The initializer lets a row leave the flags out
 	ParamFlags flags{}; // NOLINT(readability-redundant-member-init)
 };

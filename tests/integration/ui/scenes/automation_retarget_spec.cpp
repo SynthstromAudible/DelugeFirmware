@@ -70,7 +70,7 @@ void on_overview(InstrumentClip* clip) {
 
 /// The automation view's editor on @p clip's LPF frequency.
 void on_lpf_freq(InstrumentClip* clip) {
-	clip->selectedParam = deluge::bridge::pluginParamOf(params::Kind::PATCHED, params::LOCAL_LPF_FREQ);
+	clip->selectedParam = deluge::bridge::pluginParamOf(params::Kind::Patched, params::LOCAL_LPF_FREQ);
 }
 
 /// Whether the automation view is on @p clip's param (@p kind, @p id), in its editor.
@@ -222,9 +222,9 @@ describe automation_retarget("the automation view follows the menu's param", $ {
 		expect(menu_scene().focused_value()).to_equal(&nodes::lpf_mode);
 		expect(automationView.inAutomationEditor()).to_be_false();
 		r.press(kKitX, kKitY);
-		expect(view_on(r.song.clip, params::Kind::PATCHED, params::LOCAL_LPF_FREQ)).to_be_true();
+		expect(view_on(r.song.clip, params::Kind::Patched, params::LOCAL_LPF_FREQ)).to_be_true();
 		r.press(kMidiX, kMidiY);
-		expect(view_on(r.song.clip, params::Kind::PATCHED, params::LOCAL_LPF_RESONANCE)).to_be_true();
+		expect(view_on(r.song.clip, params::Kind::Patched, params::LOCAL_LPF_RESONANCE)).to_be_true();
 	});
 
 	it("returns the view to its overview on BACK from a param to a list", _ {
@@ -242,18 +242,18 @@ describe automation_retarget("the automation view follows the menu's param", $ {
 		Rig r;
 		r.open(nodes::sound_filters);
 		r.shortcut(8, 7);
-		expect(view_on(r.song.clip, params::Kind::PATCHED, params::LOCAL_LPF_FREQ)).to_be_true();
+		expect(view_on(r.song.clip, params::Kind::Patched, params::LOCAL_LPF_FREQ)).to_be_true();
 		on_lpf_freq(r.song.clip);
-		r.song.clip->selectedParam = deluge::bridge::pluginParamOf(params::Kind::PATCHED, params::LOCAL_HPF_FREQ); // the view moved on by itself
+		r.song.clip->selectedParam = deluge::bridge::pluginParamOf(params::Kind::Patched, params::LOCAL_HPF_FREQ); // the view moved on by itself
 		r.shortcut(8, 7);
-		expect(view_on(r.song.clip, params::Kind::PATCHED, params::LOCAL_LPF_FREQ)).to_be_true();
+		expect(view_on(r.song.clip, params::Kind::Patched, params::LOCAL_LPF_FREQ)).to_be_true();
 	});
 
 	it("selects a cable from its page", _ {
 		Rig r;
 		r.open(nodes::sound_filters);
 		r.shortcut(6, 2);
-		expect(view_on(r.song.clip, params::Kind::PATCH_CABLE, kVibratoCable)).to_be_true();
+		expect(view_on(r.song.clip, params::Kind::PatchCable, kVibratoCable)).to_be_true();
 		expect(r.song.clip->lastSelectedPatchSource).to_equal(PatchSource::LFO_GLOBAL_1);
 	});
 
@@ -262,19 +262,19 @@ describe automation_retarget("the automation view follows the menu's param", $ {
 		Rig r;
 		r.open(nodes::sound_filters);
 		r.shortcut(8, 7);
-		expect(view_on(r.song.clip, params::Kind::PATCHED, params::LOCAL_LPF_FREQ)).to_be_true();
+		expect(view_on(r.song.clip, params::Kind::Patched, params::LOCAL_LPF_FREQ)).to_be_true();
 		r.press(kBackX, kBackY);
 		expect(r.shell.stack().depth()).to_equal(size_t(0));
-		expect(view_on(r.song.clip, params::Kind::PATCHED, params::LOCAL_LPF_FREQ)).to_be_true();
+		expect(view_on(r.song.clip, params::Kind::Patched, params::LOCAL_LPF_FREQ)).to_be_true();
 	});
 
 	it("does not retarget on a select turn", _ {
 		Rig r;
 		r.open(nodes::sound_filters);
 		r.shortcut(8, 7);
-		r.song.clip->selectedParam = deluge::bridge::pluginParamOf(params::Kind::PATCHED, params::LOCAL_HPF_FREQ);
+		r.song.clip->selectedParam = deluge::bridge::pluginParamOf(params::Kind::Patched, params::LOCAL_HPF_FREQ);
 		r.turn(1);
-		expect(view_on(r.song.clip, params::Kind::PATCHED, params::LOCAL_HPF_FREQ)).to_be_true();
+		expect(view_on(r.song.clip, params::Kind::Patched, params::LOCAL_HPF_FREQ)).to_be_true();
 	});
 
 	it("does nothing over another root", _ {
@@ -299,7 +299,7 @@ describe automation_menu_view("CLIP, X_ENC and KEYBOARD reach the automation vie
 		expect(getRootUI()).to_equal(&automationView);
 		expect(automationView.onMenuView).to_be_true();
 		expect(automationView.previousUI).to_equal(&instrumentClipView);
-		expect(view_on(fx.clip, params::Kind::PATCHED, params::LOCAL_LPF_FREQ)).to_be_true();
+		expect(view_on(fx.clip, params::Kind::Patched, params::LOCAL_LPF_FREQ)).to_be_true();
 		expect(menu_scene().menu_context().root_is_automation).to_be_true();
 		(void)shellHostUI.buttonAction(deluge::hid::button::CLIP_VIEW, true);
 		expect(getRootUI()).to_equal(&instrumentClipView);
@@ -407,7 +407,7 @@ describe automation_encoders("the knobs and encoders under the menu", $ {
 		on_overview(fx.clip);
 		expect(open_shortcut_over_automation(fx.clip, 9, 7)).to_be_true();
 		view.setActiveModControllableTimelineCounter(fx.clip); // as the clip view leaves it
-		fx.clip->selectedParam = deluge::bridge::pluginParamOf(params::Kind::PATCHED, params::LOCAL_HPF_FREQ);
+		fx.clip->selectedParam = deluge::bridge::pluginParamOf(params::Kind::Patched, params::LOCAL_HPF_FREQ);
 		expect(deluge::gui::ui::automationEditorTakesKnobs()).to_be_true();
 		const int32_t before = fx.clip->paramManager.getPatchedParamSet()->getValue(params::LOCAL_HPF_FREQ);
 		shellHostUI.modEncoderAction(1, 8);

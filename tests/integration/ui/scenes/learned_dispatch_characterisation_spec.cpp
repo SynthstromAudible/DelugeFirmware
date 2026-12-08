@@ -91,7 +91,7 @@ Command source(uint8_t channel, uint8_t number) {
 /// @brief A patched param of a sound, as the table names it.
 deluge::project::ParamTarget patched(int32_t p) {
 	return deluge::project::engine_target(
-	    deluge::bridge::controlTargetOf(deluge::modulation::knobParam(p), params::Kind::UNPATCHED_SOUND).id.value);
+	    deluge::bridge::controlTargetOf(deluge::modulation::knobParam(p), params::Kind::UnpatchedSound).id.value);
 }
 
 /// @brief An unpatched param of @p kind, as the table names it.
@@ -105,7 +105,7 @@ deluge::project::ParamTarget depthOf(int32_t p, PatchSource source) {
 	return deluge::project::engine_target(
 	    deluge::bridge::controlTargetOf(
 	        deluge::modulation::knobTargetOf(deluge::synth::CableTarget::depth_of(static_cast<uint8_t>(p), source)),
-	        params::Kind::UNPATCHED_SOUND)
+	        params::Kind::UnpatchedSound)
 	        .id.value);
 }
 
@@ -304,14 +304,14 @@ World makeWorld() {
 ///        note-row order, the audio track; then the two that are not offered it.
 std::vector<Lane> lanesOf(const World& w) {
 	const auto lpf = patched(params::LOCAL_LPF_FREQ);
-	const auto globalLpf = unpatched(params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_LPF_FREQ);
+	const auto globalLpf = unpatched(params::Kind::UnpatchedGlobal, params::UNPATCHED_LPF_FREQ);
 	const auto instrument = [](const Output& o) { return OwnerId::instrument(*o.id()); };
 	const auto output = [](const Output& o) { return ControlsAddress{Kind::OUTPUT, *o.id()}; };
 	const auto row = [&](const char* name, const SoundDrum& d) {
 		return Lane{name, {{Kind::DRUM, *d.id()}, lpf}, addressOf(OwnerId::drum(*d.id()), lpf, w.kit.clip), ROWS};
 	};
 	std::vector<Lane> lanes;
-	const auto songVolume = unpatched(params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_VOLUME);
+	const auto songVolume = unpatched(params::Kind::UnpatchedGlobal, params::UNPATCHED_VOLUME);
 	lanes.push_back({"song", {{Kind::SONG, 0}, songVolume}, addressOf(OwnerId::song(), songVolume, nullptr), SONG});
 	lanes.push_back({"synth",
 	                 {output(*w.synth.instrument), lpf},
@@ -709,7 +709,7 @@ describe learned_pitch_bend("a learned pitch bend through PlaybackHandler::pitch
 
 	it("never offers the song a bend", _ {
 		Rig rig;
-		const OwnerParamTarget songVolume{{Kind::SONG, 0}, unpatched(params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_VOLUME)};
+		const OwnerParamTarget songVolume{{Kind::SONG, 0}, unpatched(params::Kind::UnpatchedGlobal, params::UNPATCHED_VOLUME)};
 		deluge::edits::learnMappingFor(source(kChannel, kBend), songVolume);
 		const ParamAddress volume = addressOf(OwnerId::song(), songVolume.param, nullptr);
 		const std::optional<int32_t> before = valueOf(*rig.f.song, volume);
@@ -727,7 +727,7 @@ describe learned_pitch_bend("a learned pitch bend through PlaybackHandler::pitch
 		addRow(kit, row);
 		activate(*kit.song, *kit.instrument, *kit.clip);
 		const auto bass = [](params::Kind kind) { return unpatched(kind, params::UNPATCHED_BASS); };
-		const OwnerParamTarget learned{{Kind::DRUM, *row->id()}, bass(params::Kind::UNPATCHED_SOUND)};
+		const OwnerParamTarget learned{{Kind::DRUM, *row->id()}, bass(params::Kind::UnpatchedSound)};
 		const OwnerParamTarget patchedTarget{{Kind::DRUM, *row->id()}, patched(params::LOCAL_LPF_FREQ)};
 		deluge::edits::learnMappingFor(source(kChannel, kBend), learned);
 		deluge::edits::learnMappingFor(source(1, kBend), patchedTarget);
@@ -735,7 +735,7 @@ describe learned_pitch_bend("a learned pitch bend through PlaybackHandler::pitch
 		const ParamAddress rowOwn = addressOf(OwnerId::drum(*row->id()), learned.param, kit.clip);
 		const ParamAddress rowLpf = addressOf(OwnerId::drum(*row->id()), patchedTarget.param, kit.clip);
 		const ParamAddress kitGlobal =
-		    addressOf(OwnerId::instrument(*kit.instrument->id()), bass(params::Kind::UNPATCHED_GLOBAL), kit.clip);
+		    addressOf(OwnerId::instrument(*kit.instrument->id()), bass(params::Kind::UnpatchedGlobal), kit.clip);
 		Takeover takeover{MIDITakeoverMode::JUMP};
 		RootView root;
 		putKnobAt(*kit.song, rowOwn, 0);

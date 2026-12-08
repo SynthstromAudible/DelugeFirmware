@@ -314,19 +314,19 @@ MenuContext context_for(const project::Song& model, const bind::Ports* ports, co
 		using Instrument = deluge::plugin::SettingContext::Instrument;
 		switch (view.kind) {
 		case TrackKind::SYNTH:
-			ctx.addresses.instrument = Instrument::SYNTH;
+			ctx.addresses.instrument = Instrument::Synth;
 			break;
 		case TrackKind::KIT:
-			ctx.addresses.instrument = Instrument::KIT;
+			ctx.addresses.instrument = Instrument::Kit;
 			break;
 		case TrackKind::MIDI_OUT:
-			ctx.addresses.instrument = Instrument::MIDI;
+			ctx.addresses.instrument = Instrument::Midi;
 			break;
 		case TrackKind::CV:
-			ctx.addresses.instrument = Instrument::CV;
+			ctx.addresses.instrument = Instrument::Cv;
 			break;
 		case TrackKind::AUDIO:
-			ctx.addresses.instrument = Instrument::AUDIO;
+			ctx.addresses.instrument = Instrument::Audio;
 			break;
 		}
 		if (ctx.is_drum && view.selected_row) {

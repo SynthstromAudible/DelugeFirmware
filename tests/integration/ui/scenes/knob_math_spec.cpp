@@ -99,7 +99,7 @@ describe knob_math("the gold knob's position, from the param's descriptor", ${
 		if (depth) {
 			const ParamAddress cable{.owner = synth, .space = ParamSpace::ENGINE, .id = *depth, .clip_id = f.clip->id()};
 			deluge::edits::Context ctx{*f.song, f.song->project};
-			deluge::edits::SetPatchCable make{cable, 1 << 28, Polarity::BIPOLAR};
+			deluge::edits::SetPatchCable make{cable, 1 << 28, Polarity::Bipolar};
 			expect(deluge::edits::apply(ctx, make)).to_equal(Error::NONE);
 			if (std::string why = disagreement(*f.song, cable, nullptr); !why.empty()) {
 				found.push_back("cable " + why);

@@ -14,10 +14,10 @@ describe remote_controls("remote controls pages", ${
 	it("starts a slot with no param and no press action", _{
 		const RemoteSlot slot{};
 		expect(slot.param.has_value()).to_be_false();
-		expect(slot.press).to_equal(PressAction::NONE);
+		expect(slot.press).to_equal(PressAction::None);
 	});
 	it("compares slots and pages field by field", _{
-		const RemoteSlot step{.param = ParamId{5}, .press = PressAction::STEP_SETTING, .press_param = ParamId{1024}};
+		const RemoteSlot step{.param = ParamId{5}, .press = PressAction::StepSetting, .press_param = ParamId{1024}};
 		RemoteSlot other = step;
 		expect(step).to_equal(other);
 		other.press_param = ParamId{1025};
@@ -33,9 +33,9 @@ describe remote_controls("remote controls pages", ${
 		expect(a).not_().to_equal(b, "a page with another first slot");
 	});
 	it("tells a setting from an automatable param by its flags", _{
-		const ParamFlags flags = ParamFlag::STEPPED | ParamFlag::ENUM | ParamFlag::SETTING;
-		expect(flags.has(ParamFlag::SETTING)).to_be_true();
-		expect(flags.has(ParamFlag::CENTRED)).to_be_false();
+		const ParamFlags flags = ParamFlag::Stepped | ParamFlag::Enum | ParamFlag::Setting;
+		expect(flags.has(ParamFlag::Setting)).to_be_true();
+		expect(flags.has(ParamFlag::Centred)).to_be_false();
 	});
 	it("starts a page leaving no stutter running", _{
 		expect(RemotePage{}.keeps_stutter).to_be_false();

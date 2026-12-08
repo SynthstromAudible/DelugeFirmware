@@ -75,7 +75,7 @@ public:
 		                       .min = 0.f,
 		                       .max = 1.f,
 		                       .default_value = 1.f,
-		                       .scope = plugin::ModScope::LAYER},
+		                       .scope = plugin::ModScope::Layer},
 		    kDryWet,
 		};
 		return kParams;

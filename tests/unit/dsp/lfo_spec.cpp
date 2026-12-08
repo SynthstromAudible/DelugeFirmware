@@ -120,7 +120,7 @@ describe lfo_spec_body("LFO", ${
 		deluge::synth::LfoState conf{.shape = LFOType::SAMPLE_AND_HOLD};
 		lfo.set_local_initial_phase(conf);
 		uint32_t local_phase = lfo.phase().raw();
-		conf.sync_level = deluge::plugin::SyncLevel::EIGHTH;
+		conf.sync_level = deluge::plugin::SyncLevel::Eighth;
 		lfo.set_global_initial_phase(conf);
 		expect(lfo.phase().raw()).to_equal(local_phase);
 		expect(lfo.phase().raw()).to_equal(0u);
@@ -149,7 +149,7 @@ describe lfo_spec_body("LFO", ${
 		LFO lfo;
 		deluge::synth::LfoState conf{.shape = LFOType::RANDOM_WALK};
 		lfo.set_local_initial_phase(conf);
-		conf.sync_level = deluge::plugin::SyncLevel::EIGHTH;
+		conf.sync_level = deluge::plugin::SyncLevel::Eighth;
 		lfo.set_global_initial_phase(conf);
 		expect(lfo.phase().raw()).to_equal(0u);
 

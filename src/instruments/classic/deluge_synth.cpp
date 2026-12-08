@@ -97,28 +97,28 @@ Parts DelugeSynth::changes(const State& before, const State& after) noexcept {
 	Parts parts;
 	const synth::VoicingState was_voicing = voicing(before);
 	const synth::VoicingState now_voicing = voicing(after);
-	mark(parts, Part::VOICING,
+	mark(parts, Part::Voicing,
 	     was_voicing.priority != now_voicing.priority || was_voicing.polyphony != now_voicing.polyphony
 	         || was_voicing.max_voices != now_voicing.max_voices);
-	mark(parts, Part::TUNING, was_voicing.master != now_voicing.master);
-	mark(parts, Part::UNISON_COUNT, was_voicing.unison.count != now_voicing.unison.count);
-	mark(parts, Part::UNISON_DETUNE, was_voicing.unison.detune != now_voicing.unison.detune);
-	mark(parts, Part::UNISON_SPREAD, was_voicing.unison.spread != now_voicing.unison.spread);
-	mark(parts, Part::MODE, synth_mode(before) != synth_mode(after));
-	mark(parts, Part::OSC_SYNC, oscillator_sync(before) != oscillator_sync(after));
+	mark(parts, Part::Tuning, was_voicing.master != now_voicing.master);
+	mark(parts, Part::UnisonCount, was_voicing.unison.count != now_voicing.unison.count);
+	mark(parts, Part::UnisonDetune, was_voicing.unison.detune != now_voicing.unison.detune);
+	mark(parts, Part::UnisonSpread, was_voicing.unison.spread != now_voicing.unison.spread);
+	mark(parts, Part::Mode, synth_mode(before) != synth_mode(after));
+	mark(parts, Part::OscSync, oscillator_sync(before) != oscillator_sync(after));
 	bool retrigger = false;
 	for (size_t s = 0; s < kNumSlots; s++) {
 		const auto id = static_cast<SourceId>(s);
-		mark(parts, slot_part(Part::SOURCE_A_TYPE, s), source_type(before, id) != source_type(after, id));
-		mark(parts, slot_part(Part::SOURCE_A_TUNING, s), source_tuning(before, id) != source_tuning(after, id));
-		mark(parts, slot_part(Part::SOURCE_A_PLAYBACK, s), sample_playback(before, id) != sample_playback(after, id));
-		mark(parts, slot_part(Part::SOURCE_A_RANGES, s), !same_ranges(before, after, id));
+		mark(parts, slot_part(Part::SourceAType, s), source_type(before, id) != source_type(after, id));
+		mark(parts, slot_part(Part::SourceATuning, s), source_tuning(before, id) != source_tuning(after, id));
+		mark(parts, slot_part(Part::SourceAPlayback, s), sample_playback(before, id) != sample_playback(after, id));
+		mark(parts, slot_part(Part::SourceARanges, s), !same_ranges(before, after, id));
 		retrigger = retrigger || source_retrigger(before, id) != source_retrigger(after, id);
 	}
 	const synth::Dx7State& was_dx7 = dx7_state(before);
 	const synth::Dx7State& now_dx7 = dx7_state(after);
-	mark(parts, Part::DX7_TUNING, was_dx7.pitch.tuning != now_dx7.pitch.tuning);
-	mark(parts, Part::DX7_PATCH, was_dx7.patch != now_dx7.patch);
+	mark(parts, Part::Dx7Tuning, was_dx7.pitch.tuning != now_dx7.pitch.tuning);
+	mark(parts, Part::Dx7Patch, was_dx7.patch != now_dx7.patch);
 	retrigger = retrigger || was_dx7.pitch.retrigger != now_dx7.pitch.retrigger;
 	const std::array<synth::Pitch, 2> was_mods = modulators(before);
 	const std::array<synth::Pitch, 2> now_mods = modulators(after);
@@ -127,9 +127,9 @@ Parts DelugeSynth::changes(const State& before, const State& after) noexcept {
 		retrigger = retrigger || was_mods[m].retrigger != now_mods[m].retrigger;
 		modulator_tuning = modulator_tuning || was_mods[m].tuning != now_mods[m].tuning;
 	}
-	mark(parts, Part::RETRIGGER, retrigger);
-	mark(parts, Part::MODULATOR_TUNING, modulator_tuning);
-	mark(parts, Part::MODULATOR_ROUTING,
+	mark(parts, Part::Retrigger, retrigger);
+	mark(parts, Part::ModulatorTuning, modulator_tuning);
+	mark(parts, Part::ModulatorRouting,
 	     instruments::classic::modulator1_to_modulator0(before)
 	         != instruments::classic::modulator1_to_modulator0(after));
 	bool lfo_wave = false;
@@ -140,9 +140,9 @@ Parts DelugeSynth::changes(const State& before, const State& after) noexcept {
 		lfo_wave = lfo_wave || was.shape != now.shape;
 		lfo_sync = lfo_sync || was.sync_type != now.sync_type || was.sync_level != now.sync_level;
 	}
-	mark(parts, Part::LFO_WAVE, lfo_wave);
-	mark(parts, Part::LFO_SYNC, lfo_sync);
-	mark(parts, Part::EFFECTS, sound_effects(before) != sound_effects(after));
+	mark(parts, Part::LfoWave, lfo_wave);
+	mark(parts, Part::LfoSync, lfo_sync);
+	mark(parts, Part::Effects, sound_effects(before) != sound_effects(after));
 	return parts;
 }
 

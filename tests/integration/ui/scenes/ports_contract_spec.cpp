@@ -502,7 +502,7 @@ describe ports_contract_host("the app's ports keep the contract their fakes keep
 		expect(static_cast<int>(p.device->write(device_path::kPatchCablePolarity, 0)))
 		    .to_equal(static_cast<int>(bind::DeviceWrite::STORED));
 		expect(static_cast<int>(FlashStorage::defaultPatchCablePolarity))
-		    .to_equal(static_cast<int>(deluge::instruments::classic::Polarity::UNIPOLAR));
+		    .to_equal(static_cast<int>(deluge::instruments::classic::Polarity::Unipolar));
 		FlashStorage::defaultPatchCablePolarity = polarity;
 		// The row's words are the cable's own.
 		const deluge::plugin::SettingInfo* polarity_row =
@@ -514,8 +514,8 @@ describe ports_contract_host("the app's ports keep the contract their fakes keep
 				words.emplace_back(word);
 			}
 			expect(words).to_equal(std::vector<std::string>{
-			    std::string{deluge::instruments::classic::to_string(deluge::instruments::classic::Polarity::UNIPOLAR)},
-			    std::string{deluge::instruments::classic::to_string(deluge::instruments::classic::Polarity::BIPOLAR)}});
+			    std::string{deluge::instruments::classic::to_string(deluge::instruments::classic::Polarity::Unipolar)},
+			    std::string{deluge::instruments::classic::to_string(deluge::instruments::classic::Polarity::Bipolar)}});
 		}
 		// A shortcut byte other than V1's reads as the current layout, as the shortcut lookups read it.
 		const uint8_t version = FlashStorage::shortcutsVersion;

@@ -344,7 +344,7 @@ private:
 	static constexpr uint32_t MIN_UPDATE_INTERVAL = kSampleRate / 22;   // ~45ms (minimum perceptible update frequency)
 
 	bool hasPendingModEncoderValuePopup = false;
-	deluge::modulation::params::Kind pendingPopupKind = deluge::modulation::params::Kind::NONE;
+	deluge::modulation::params::Kind pendingPopupKind = deluge::modulation::params::Kind::None;
 	int32_t pendingPopupParamID = -1;
 	int32_t pendingPopupKnobPos = 0;
 	PatchSource pendingPopupSource1 = PatchSource::NONE;

@@ -293,7 +293,7 @@ LEGACY_PORT_SEAMS = (
 PARAM_KIND_PATTERN = (
     r"\bParamKind\b|\bparams::Kind\b|\bparams::(LOCAL|GLOBAL|UNPATCHED)_\w+|\bruntime_index\("
     r"|\blastSelectedParam(Kind|ID)\b|\bparamInfoFor\("
-    r"|\bKind::(PATCHED|UNPATCHED_SOUND|UNPATCHED_GLOBAL|PATCH_CABLE|EXPRESSION|MIDI|STATIC)\b"
+    r"|\bKind::(Patched|UnpatchedSound|UnpatchedGlobal|PatchCable|Expression|Midi|Static)\b"
 )
 PARAM_KIND_HOMES = (
     "src/instruments/classic/**",

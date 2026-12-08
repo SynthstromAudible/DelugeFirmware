@@ -184,10 +184,10 @@ describe synth_voice_spec_body("synth::Voice", ${
 		auto rig = std::make_unique<Rig>();
 		const NoteSetup setup = note_setup(OscType::SAW);
 		expect(rig->voice.note_on(setup, snapshot(SynthMode::SUBTRACTIVE), note(60), rig->clock(), 1, rig->noise)).to_be_true();
-		expect(rig->voice.priority_rating(VoicePriority::MEDIUM, 3))
-		    .to_be_greater_than(rig->voice.priority_rating(VoicePriority::MEDIUM, 1));
-		expect(rig->voice.priority_rating(VoicePriority::LOW, 1))
-		    .to_be_greater_than(rig->voice.priority_rating(VoicePriority::HIGH, 7));
+		expect(rig->voice.priority_rating(VoicePriority::Medium, 3))
+		    .to_be_greater_than(rig->voice.priority_rating(VoicePriority::Medium, 1));
+		expect(rig->voice.priority_rating(VoicePriority::Low, 1))
+		    .to_be_greater_than(rig->voice.priority_rating(VoicePriority::High, 7));
 	});
 });
 // clang-format on

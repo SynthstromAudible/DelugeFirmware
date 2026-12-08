@@ -93,17 +93,17 @@ describe state_rules("what changes with a sound's engine, oscillator type and lo
 	});
 
 	it("takes the effect settings that follow the song from the song's defaults, and keeps the rest", _ {
-		const deluge::effects::SongDefaults song{.delay_sync_level = deluge::plugin::SyncLevel::EIGHTH,
+		const deluge::effects::SongDefaults song{.delay_sync_level = deluge::plugin::SyncLevel::Eighth,
 		                                          .sidechain = {.attack = 3, .release = 4,
-		                                                        .sync_type = deluge::plugin::SyncType::EVEN,
-		                                                        .sync_level = deluge::plugin::SyncLevel::QUARTER}};
+		                                                        .sync_type = deluge::plugin::SyncType::Even,
+		                                                        .sync_level = deluge::plugin::SyncLevel::Quarter}};
 		SoundState s;
 		sound_effects(s).delay.ping_pong = false;
 		const SoundState fresh = with_song_defaults(s, song);
-		expect(sound_effects(fresh).delay.sync_level).to_equal(deluge::plugin::SyncLevel::EIGHTH);
+		expect(sound_effects(fresh).delay.sync_level).to_equal(deluge::plugin::SyncLevel::Eighth);
 		expect(sound_effects(fresh).sidechain.attack).to_equal(3);
 		expect(sound_effects(fresh).sidechain.release).to_equal(4);
-		expect(sound_effects(fresh).sidechain.sync_level).to_equal(deluge::plugin::SyncLevel::QUARTER);
+		expect(sound_effects(fresh).sidechain.sync_level).to_equal(deluge::plugin::SyncLevel::Quarter);
 		expect(sound_effects(fresh).delay.ping_pong).to_be_false();
 	});
 

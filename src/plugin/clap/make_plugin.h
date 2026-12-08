@@ -623,11 +623,11 @@ private:
 		        *info = clap_param_info_t{};
 		        info->id = param.id.value;
 		        // A setting picks code (a kind): saved, stepped by hand, never automated
-		        info->flags = param.flags.has(ParamFlag::SETTING) ? 0U : CLAP_PARAM_IS_AUTOMATABLE;
-		        if (param.flags.has(ParamFlag::STEPPED)) {
+		        info->flags = param.flags.has(ParamFlag::Setting) ? 0U : CLAP_PARAM_IS_AUTOMATABLE;
+		        if (param.flags.has(ParamFlag::Stepped)) {
 			        info->flags |= CLAP_PARAM_IS_STEPPED;
 		        }
-		        if (param.flags.has(ParamFlag::ENUM)) {
+		        if (param.flags.has(ParamFlag::Enum)) {
 			        info->flags |= CLAP_PARAM_IS_ENUM; // a host can offer its named steps as a list
 		        }
 		        copy_name(param.name, info->name);

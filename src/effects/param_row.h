@@ -35,7 +35,7 @@ struct RowOverrides {
 	/// The word a new instance starts with.
 	int32_t default_value{0};
 	/// Per sound, or per voice for an instrument's patched rows.
-	plugin::ParamScope scope{plugin::ParamScope::PER_SOUND};
+	plugin::ParamScope scope{plugin::ParamScope::PerSound};
 	/// Flags the owner adds to the effect's (an instrument's smoothing).
 	plugin::ParamFlags extra_flags{}; // NOLINT(readability-redundant-member-init): an owner may leave them out
 };

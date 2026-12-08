@@ -34,7 +34,7 @@ inline constexpr std::size_t kMaxDestinations = 176; ///< A layer's modulatable 
 struct Destination {
 	uint16_t id = 0; ///< Its local id (the row's id, or the layer's own).
 	Space space{};
-	ModScope scope = ModScope::PART;
+	ModScope scope = ModScope::Part;
 	bool pool_gain = false; ///< The parts' gain: a plain cable from a per-note ENV 1 onto it is applied in the pool.
 };
 

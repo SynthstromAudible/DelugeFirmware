@@ -195,7 +195,7 @@ public:
 		return compiled_ != nullptr ? compiled_->sources_patched(globality) : 0;
 	}
 
-	deluge::modulation::params::Kind getParamKind() override { return deluge::modulation::params::Kind::PATCH_CABLE; }
+	deluge::modulation::params::Kind getParamKind() override { return deluge::modulation::params::Kind::PatchCable; }
 
 	/// @brief The cables, numPatchCables of them, in storage sized to fit; null when there are none.
 	///
@@ -257,5 +257,5 @@ private:
 [[nodiscard]] inline deluge::synth::CableRecord recordOf(const PatchCable& cable) {
 	return {cable.from, cable.destination, static_cast<deluge::synth::CablePolarity>(cable.polarity)};
 }
-static_assert(std::to_underlying(Polarity::UNIPOLAR) == std::to_underlying(deluge::synth::CablePolarity::UNIPOLAR));
-static_assert(std::to_underlying(Polarity::BIPOLAR) == std::to_underlying(deluge::synth::CablePolarity::BIPOLAR));
+static_assert(std::to_underlying(Polarity::Unipolar) == std::to_underlying(deluge::synth::CablePolarity::UNIPOLAR));
+static_assert(std::to_underlying(Polarity::Bipolar) == std::to_underlying(deluge::synth::CablePolarity::BIPOLAR));

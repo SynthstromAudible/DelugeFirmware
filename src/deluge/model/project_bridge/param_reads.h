@@ -55,12 +55,12 @@ namespace deluge::bridge {
 /// @param doc The owner's param manager.
 /// @return The store slot.
 [[nodiscard]] inline std::optional<project::DocParamSet>& globalEffectableStoreOf(project::DocParamManager& doc) {
-	return *storeFor(doc, modulation::params::Kind::UNPATCHED_GLOBAL);
+	return *storeFor(doc, modulation::params::Kind::UnpatchedGlobal);
 }
 /// @copydoc globalEffectableStoreOf(project::DocParamManager&)
 [[nodiscard]] inline const std::optional<project::DocParamSet>&
 globalEffectableStoreOf(const project::DocParamManager& doc) {
-	return *storeFor(doc, modulation::params::Kind::UNPATCHED_GLOBAL);
+	return *storeFor(doc, modulation::params::Kind::UnpatchedGlobal);
 }
 
 } // namespace deluge::bridge

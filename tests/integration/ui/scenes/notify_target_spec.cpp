@@ -159,7 +159,7 @@ describe notify_target("a param notify through a lane target", ${
 			spec::make_current(f.song);
 			make_clip_active(f);
 			const deluge::project::ParamAddress address =
-			    bridge::addressOf(deluge::project::OwnerId::instrument(*f.instrument->id()), params::Kind::PATCHED,
+			    bridge::addressOf(deluge::project::OwnerId::instrument(*f.instrument->id()), params::Kind::Patched,
 			                      params::GLOBAL_REVERB_AMOUNT, f.clip->id());
 			const std::optional<bridge::LaneTarget> lane = bridge::lane_exact(*f.song, address);
 			expect(lane.has_value()).to_be_true();

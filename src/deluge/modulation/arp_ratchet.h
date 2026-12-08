@@ -25,10 +25,10 @@
 /// @brief A ratchet's doublings (0 none, 1 two notes, 2 four, 3 eight) as a sync level allows them: the finer levels
 /// leave no room to divide, so 1/128 allows two notes at most and 1/64 four. A draw of no ratchet stays none.
 [[nodiscard]] constexpr uint32_t ratchet_doublings(deluge::plugin::SyncLevel level, uint32_t drawn) {
-	if (level == deluge::plugin::SyncLevel::ONE_HUNDRED_TWENTY_EIGHTH) {
+	if (level == deluge::plugin::SyncLevel::OneHundredTwentyEighth) {
 		return std::min(uint32_t{1}, drawn);
 	}
-	if (level == deluge::plugin::SyncLevel::SIXTY_FOURTH) {
+	if (level == deluge::plugin::SyncLevel::SixtyFourth) {
 		return std::min(uint32_t{2}, drawn);
 	}
 	return drawn;

@@ -35,7 +35,7 @@ const plugin::ParamInfo* paramInfoFor(Kind kind, int32_t paramId) {
 	if (paramId < 0) {
 		return nullptr;
 	}
-	if (kind == Kind::ARP) {
+	if (kind == Kind::Arp) {
 		return static_cast<std::size_t>(paramId) < arp::kParamCount ? &arp::kParams[paramId].info : nullptr;
 	}
 	return instruments::classic::param_row_at(kind, static_cast<uint32_t>(paramId));
@@ -51,7 +51,7 @@ bool isParamBipolar(Kind kind, int32_t paramID) {
 }
 
 bool isParamArpRhythm(Kind kind, int32_t paramID) {
-	return kind == Kind::ARP && paramID >= 0 && arp::is_rhythm(arp::id_at(static_cast<std::size_t>(paramID)));
+	return kind == Kind::Arp && paramID >= 0 && arp::is_rhythm(arp::id_at(static_cast<std::size_t>(paramID)));
 }
 
 bool isParamStutter(Kind kind, int32_t paramID) {
@@ -88,7 +88,7 @@ char const* getPatchedParamShortName(ParamType type, const deluge::model::Effect
 	if (owner == nullptr) {
 		return getPatchedParamShortName(type);
 	}
-	if (const auto name = envelopeParamName(Kind::PATCHED, type, *owner, /*brief=*/true)) {
+	if (const auto name = envelopeParamName(Kind::Patched, type, *owner, /*brief=*/true)) {
 		return name->data();
 	}
 	const auto& filter = owner->binding->renderEffects().filter;
@@ -122,8 +122,8 @@ char const* getParamDisplayName(Kind kind, int32_t p, deluge::effects::FilterMod
 bool paramNeedsLPF(ParamType p, bool fromAutomation) {
 	// Volumes and the like smooth a user's change so it doesn't step, but take a step of automation at once so the
 	// step lands at its value
-	return hasParamFlag(Kind::PATCHED, p, plugin::ParamFlag::SMOOTHED)
-	       || (!fromAutomation && hasParamFlag(Kind::PATCHED, p, plugin::ParamFlag::SMOOTHED_USER_ONLY));
+	return hasParamFlag(Kind::Patched, p, plugin::ParamFlag::Smoothed)
+	       || (!fromAutomation && hasParamFlag(Kind::Patched, p, plugin::ParamFlag::SmoothedUserOnly));
 }
 
 /// @brief The name the instrument's or the global effectable's table gives id @p param, or "none".
@@ -133,14 +133,13 @@ constexpr char const* tableName(std::span<const plugin::ParamInfo> table, ParamT
 }
 
 constexpr char const* paramNameForFileConst(Kind const kind, ParamType const param, bool forMidiFollowFile = false) {
-	using enum Kind;
 	// Patched params have one name whichever collection asks, the runtime index's param's
 	if (param < UNPATCHED_START) {
 		return param < kNumParams ? tableName(instruments::classic::kParams,
 		                                      static_cast<ParamType>(instruments::classic::flat_param_id(param).value))
 		                          : "none";
 	}
-	if (kind == UNPATCHED_GLOBAL) {
+	if (kind == Kind::UnpatchedGlobal) {
 		const auto unpatched = static_cast<UnpatchedGlobal>(param - UNPATCHED_START);
 		if (forMidiFollowFile && unpatched == UNPATCHED_VOLUME) {
 			return "volumePostFX"; // MIDIFollow.XML's vocabulary
@@ -156,7 +155,7 @@ constexpr char const* paramNameForFileConst(Kind const kind, ParamType const par
 		return tableName(host::chains::kParams, param);
 	}
 	// A sound's own unpatched params only for a sound's collection; the shared ones for any
-	if (kind == UNPATCHED_SOUND || param < UNPATCHED_START + UNPATCHED_NUM_SHARED) {
+	if (kind == Kind::UnpatchedSound || param < UNPATCHED_START + UNPATCHED_NUM_SHARED) {
 		return tableName(instruments::classic::kParams, param);
 	}
 	return "none";
@@ -183,7 +182,7 @@ ParamType fileStringToParam(Kind kind, char const* name, bool allowPatched) {
 }
 constexpr bool validateParams() {
 	bool m = true;
-	Kind kind = Kind::UNPATCHED_SOUND;
+	Kind kind = Kind::UnpatchedSound;
 	for (int32_t p = 0; p < kUnpatchedAndPatchedMaximum; ++p) {
 		auto name = paramNameForFileConst(kind, p);
 		auto paramFromName = fileStringToParamConst(kind, name, true);
@@ -191,7 +190,7 @@ constexpr bool validateParams() {
 			m = false;
 		}
 	}
-	kind = Kind::UNPATCHED_GLOBAL;
+	kind = Kind::UnpatchedGlobal;
 	for (int32_t p = UNPATCHED_START; p < kUnpatchedAndPatchedMaximum; ++p) {
 		auto name = paramNameForFileConst(kind, p);
 		auto paramFromName = fileStringToParamConst(kind, name, false);

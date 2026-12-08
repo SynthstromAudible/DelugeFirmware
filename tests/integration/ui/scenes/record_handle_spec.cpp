@@ -29,7 +29,7 @@ namespace {
 /// @brief The synth fixture's filter-frequency lane in its clip.
 std::optional<bridge::LaneTarget> filter_lane(spec::SongFixture& f) {
 	const deluge::project::ParamAddress address =
-	    bridge::addressOf(deluge::project::OwnerId::instrument(*f.instrument->id()), params::Kind::PATCHED,
+	    bridge::addressOf(deluge::project::OwnerId::instrument(*f.instrument->id()), params::Kind::Patched,
 	                      params::LOCAL_LPF_FREQ, f.clip->id());
 	return bridge::lane_exact(*f.song, address);
 }

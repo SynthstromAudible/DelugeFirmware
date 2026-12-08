@@ -34,7 +34,7 @@ constexpr bool is_local(PatchSource source) {
 /// Whether @p id is a param of each voice (its row's scope): the only params a voice's own source reaches.
 constexpr bool is_per_voice(plugin::ParamId id) {
 	const plugin::ParamInfo* row = plugin::find_param(kParams, id);
-	return row != nullptr && row->scope == plugin::ParamScope::PER_VOICE;
+	return row != nullptr && row->scope == plugin::ParamScope::PerVoice;
 }
 
 /// Whether @p source is one of the four envelopes.
@@ -98,10 +98,10 @@ bool allowed_by(PatchSource source, plugin::ParamId destination, const CableFact
 		return state.hpf_mode != effects::FilterMode::OFF;
 	}
 	if (is(param::kLfo1Rate)) {
-		return state.lfo1_sync == plugin::SyncLevel::NONE;
+		return state.lfo1_sync == plugin::SyncLevel::None;
 	}
 	if (is(param::kLfo3Rate)) {
-		return state.lfo3_sync == plugin::SyncLevel::NONE;
+		return state.lfo3_sync == plugin::SyncLevel::None;
 	}
 	if (is(param::kVolumePostFX)) {
 		return false;

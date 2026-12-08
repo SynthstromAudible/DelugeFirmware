@@ -30,7 +30,7 @@ namespace deluge::synth {
 /// @param cpu_direness    How far behind the engine's render is running, 0 when on time.
 [[nodiscard]] constexpr int32_t interpolation_buffer_size(InterpolationMode mode, int32_t phase_increment,
                                                           int32_t cpu_direness) {
-	if (mode == InterpolationMode::LINEAR) {
+	if (mode == InterpolationMode::Linear) {
 		return 2;
 	}
 	if (cpu_direness != 0) {

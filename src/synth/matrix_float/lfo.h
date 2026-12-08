@@ -56,7 +56,7 @@ inline constexpr std::array<std::string_view, 3> kLfoFeelNames{"straight", "trip
 
 /// @brief An LFO's kind.
 struct LfoSettings {
-	ModScope scope = ModScope::LAYER;
+	ModScope scope = ModScope::Layer;
 	LfoTrigger trigger = LfoTrigger::FREE;
 	LfoSync sync = LfoSync::FREE;
 	LfoFeel feel = LfoFeel::STRAIGHT;
@@ -233,7 +233,7 @@ void lfo_start(const LfoSettings& s, LfoBank<V>& b, uint32_t seed, const Clock& 
 	if (locks_to_beat(s, clock)) {
 		phase = detail::locked_phase(s, clock);
 	}
-	else if (s.scope == ModScope::PART && s.trigger == LfoTrigger::FREE) {
+	else if (s.scope == ModScope::Part && s.trigger == LfoTrigger::FREE) {
 		phase = phase + ((draw(seed, 0x5CA7U) + 1.f) * 0.5f);
 		phase = phase - static_cast<f32>(static_cast<int32_t>(phase));
 	}

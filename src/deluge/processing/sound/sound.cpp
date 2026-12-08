@@ -174,7 +174,7 @@ void takeKnobsOf(Sound& sound, std::span<const deluge::plugin::RemotePage> pages
 		for (uint8_t knob = 0; knob < kNumPhysicalModKnobs; knob++) {
 			if (const auto& param = page.slots[knob].param) {
 				sound.modKnobs[page.section][knob].target =
-				    deluge::bridge::knobOfControl(*param, params::Kind::UNPATCHED_SOUND);
+				    deluge::bridge::knobOfControl(*param, params::Kind::UnpatchedSound);
 			}
 		}
 	}
@@ -212,14 +212,14 @@ Sound::Sound()
 
 void Sound::initParams(ParamManager* paramManager) {
 
-	deluge::model::initSharedParams(paramManager, params::Kind::UNPATCHED_SOUND);
+	deluge::model::initSharedParams(paramManager, params::Kind::UnpatchedSound);
 
 	UnpatchedParamSet* unpatchedParams = paramManager->getUnpatchedParamSet();
-	unpatchedParams->kind = params::Kind::UNPATCHED_SOUND;
-	setParamsToDefaults(*unpatchedParams, params::Kind::UNPATCHED_SOUND, {params::UNPATCHED_PORTAMENTO});
+	unpatchedParams->kind = params::Kind::UnpatchedSound;
+	setParamsToDefaults(*unpatchedParams, params::Kind::UnpatchedSound, {params::UNPATCHED_PORTAMENTO});
 
 	// The params a new sound starts at; the rest keep their values
-	setParamsToDefaults(*paramManager->getPatchedParamSet(), params::Kind::PATCHED,
+	setParamsToDefaults(*paramManager->getPatchedParamSet(), params::Kind::Patched,
 	                    {params::LOCAL_VOLUME,
 	                     params::LOCAL_OSC_A_VOLUME,
 	                     params::LOCAL_OSC_B_VOLUME,
@@ -543,7 +543,7 @@ Error Sound::readTagFromFileOrError(Deserializer& reader, char const* tagName, P
 					if (!strcmp(tagName, "controlsParam")) {
 						char const* name = reader.readTagOrAttributeValue();
 						arp = deluge::arp::find_by_file_name(name);
-						p = params::fileStringToParam(params::Kind::UNPATCHED_SOUND, name, true);
+						p = params::fileStringToParam(params::Kind::UnpatchedSound, name, true);
 					}
 					else if (!strcmp(tagName, "patchAmountFromSource")) {
 						s = stringToSource(reader.readTagOrAttributeValue());
@@ -2228,7 +2228,7 @@ void Sound::ensureInaccessibleParamPresetValuesWithoutKnobsAreZero(Song* song) {
 
 bool Sound::learnedKnobTurns(Song* song, int32_t p) {
 	const deluge::project::ParamTarget param =
-	    deluge::bridge::controlTargetOf(deluge::modulation::knobParam(p), params::Kind::UNPATCHED_SOUND);
+	    deluge::bridge::controlTargetOf(deluge::modulation::knobParam(p), params::Kind::UnpatchedSound);
 	using Kind = deluge::project::ControlsAddress::Kind;
 	const std::optional<uint32_t> id =
 	    isDrum() ? static_cast<SoundDrum*>(this)->id() : static_cast<SoundInstrument*>(this)->id();
@@ -2519,8 +2519,8 @@ void Sound::writeParamsToFile(Serializer& writer, ParamManager* paramManager, bo
 	// the shared effects param block, the mid-block writeOpeningTagEnd, the <envelope*> groups, the
 	// <patchCables> block and the shared tags.
 	deluge::project::DocParamManager doc = deluge::bridge::toDocParamManagerFromStore(*paramManager);
-	deluge::bridge::serializeSoundParams(**deluge::bridge::storeFor(doc, params::Kind::PATCHED),
-	                                     **deluge::bridge::storeFor(doc, params::Kind::UNPATCHED_SOUND),
+	deluge::bridge::serializeSoundParams(**deluge::bridge::storeFor(doc, params::Kind::Patched),
+	                                     **deluge::bridge::storeFor(doc, params::Kind::UnpatchedSound),
 	                                     paramManager->getPatchCableSet()->records().records(), doc.cable_depths,
 	                                     writer, writeAutomation, doc.arp ? &*doc.arp : nullptr, mode);
 }
@@ -2735,7 +2735,7 @@ void Sound::writeToFile(Serializer& writer, bool savingSong, ParamManager* param
 			const deluge::synth::CableTarget word =
 			    live ? deluge::modulation::knobWord(target) : deluge::synth::CableTarget{};
 			writer.writeAttribute("controlsParam",
-			                      params::paramNameForFile(params::Kind::UNPATCHED_SOUND, word.param_index()), false);
+			                      params::paramNameForFile(params::Kind::UnpatchedSound, word.param_index()), false);
 			if (!word.is_param()) {
 				writer.writeAttribute("patchAmountFromSource", sourceToString(word.top_source()), false);
 

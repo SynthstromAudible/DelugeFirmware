@@ -1325,7 +1325,7 @@ void AudioClip::writeDataToFile(Serializer& writer, Song* song) {
 	// is the stored value (docAudioClip_->reversed); for an AudioClip invertReversed is only ever false
 	// (Voice/Sound/arp toggle it for sound sources, never clips), so this equals isCurrentlyReversed().
 	writer.writeAttribute("pitchSpeedIndependent", docAudioClip_->pitch_and_speed_independent);
-	if (docAudioClip_->interpolation_mode == InterpolationMode::LINEAR) {
+	if (docAudioClip_->interpolation_mode == InterpolationMode::Linear) {
 		writer.writeAttribute("linearInterpolation", 1);
 	}
 	if (docAudioClip_->reversed) {
@@ -1422,7 +1422,7 @@ someError:
 
 		else if (!strcmp(tagName, "linearInterpolation")) {
 			if (reader.readTagOrAttributeValueInt()) {
-				docAudioClip_->interpolation_mode = InterpolationMode::LINEAR;
+				docAudioClip_->interpolation_mode = InterpolationMode::Linear;
 			}
 		}
 

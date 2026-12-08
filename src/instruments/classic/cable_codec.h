@@ -36,7 +36,7 @@ struct CableState {
 	PatchSource source{PatchSource::NONE};
 	/// A param, another cable's depth, or kUnknownDestination.
 	plugin::ParamId destination{};
-	Polarity polarity{Polarity::BIPOLAR};
+	Polarity polarity{Polarity::Bipolar};
 	/// The cable's `amount`: the host's automation leaf, pointing into the decoded tree.
 	const serialization::Value* amount{nullptr};
 
@@ -55,10 +55,10 @@ using AmountTest = std::function<bool(const serialization::Value& amount)>;
 /// Drops what the runtime drops: a cable with no known source, no destination or an empty amount, `x` → `pitch`
 /// (a 3.2.0-alpha mistake), a cable repeating an earlier cable's source and destination, and a depth-controlling
 /// cable repeating a source among its siblings. An AFTERTOUCH cable defaults to unipolar.
-/// @param patchCables         The file's `patchCables` node.
+/// @param patch_cables       The file's `patchCables` node.
 /// @param contains_something The host's test of whether an `amount` leaf holds something.
 /// @return The kept cables, depth controllers before the cable they control.
-[[nodiscard]] std::vector<CableState> decode_cables(const serialization::Value& patchCables,
+[[nodiscard]] std::vector<CableState> decode_cables(const serialization::Value& patch_cables,
                                                     const AmountTest& contains_something);
 
 /// @brief A cable's depth lane as a file holds it: the depth's id, and its `amount` leaf.
@@ -78,11 +78,11 @@ struct CableDepthLeaf {
 /// of its record, whose depth lane the host renders as the cable's `amount`.
 struct EncodedCable {
 	CableRoute route;
-	Polarity polarity{Polarity::BIPOLAR};
+	Polarity polarity{Polarity::Bipolar};
 	size_t record{};
 	struct Controller {
 		PatchSource source{PatchSource::NONE};
-		Polarity polarity{Polarity::BIPOLAR};
+		Polarity polarity{Polarity::Bipolar};
 		size_t record{};
 	};
 	std::vector<Controller> depth_controllers;

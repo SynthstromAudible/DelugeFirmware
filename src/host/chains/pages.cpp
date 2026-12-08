@@ -41,7 +41,7 @@ using plugin::RemotePage;
 using plugin::RemoteSlot;
 
 /// A slot that turns the chain's param @p id.
-RemoteSlot knob(ParamId id, PressAction press = PressAction::NONE, std::optional<ParamId> press_param = std::nullopt) {
+RemoteSlot knob(ParamId id, PressAction press = PressAction::None, std::optional<ParamId> press_param = std::nullopt) {
 	return {.param = id, .press = press, .press_param = press_param};
 }
 
@@ -52,7 +52,7 @@ RemoteSlot comp_knob(ParamId id, PressAction press) {
 
 /// A slot that turns the chain's param @p id, and whose press steps setting @p setting_id.
 RemoteSlot step(ParamId id, ParamId setting_id) {
-	return knob(id, PressAction::STEP_SETTING, setting_id);
+	return knob(id, PressAction::StepSetting, setting_id);
 }
 
 /// Page @p page_id of mod button @p section, in group @p group: slot 0 the lower knob, slot 1 the upper.
@@ -81,7 +81,7 @@ RemotePage mod_fx_page(uint32_t mod_fx_param) {
 	constexpr std::array<ParamId, kModFxViews> kLower{hc::kModFXDepth, hc::kModFXFeedback, hc::kModFXOffset};
 	constexpr uint32_t kFeedback = 1;
 	const uint32_t view = mod_fx_param < kLower.size() ? mod_fx_param : kFeedback;
-	return page(kModFxSection, view, 0, knob(kLower[view], PressAction::NEXT_PAGE),
+	return page(kModFxSection, view, 0, knob(kLower[view], PressAction::NextPage),
 	            step(hc::kModFXRate, setting::kModFXType));
 }
 
@@ -100,14 +100,14 @@ std::optional<RemotePage> single_page(uint32_t section, const PageInputs& in) {
 		// A clip chain's stutter outlives a press of its reverb button (main's
 		// `GlobalEffectableForClip::modButtonAction`); the song's reverb button has its own pages (song_reverb_page),
 		// which do not keep it.
-		RemotePage out = page(kCompressorSection, 0, 0, knob(hc::kReverbAmount, PressAction::REVERB_PRESET),
+		RemotePage out = page(kCompressorSection, 0, 0, knob(hc::kReverbAmount, PressAction::ReverbPreset),
 		                      step(hc::kSidechainCompressorVolume, setting::kSidechainSyncLevel));
 		out.keeps_stutter = true;
 		return out;
 	}
 	case kStutterSection:
 		return page(kStutterSection, 0, 0, in.song ? RemoteSlot{} : knob(hc::kPitchAdjust),
-		            knob(hc::kStutterRate, PressAction::HOLD_STUTTER));
+		            knob(hc::kStutterRate, PressAction::HoldStutter));
 	case kLofiSection:
 		return page(kLofiSection, 0, 0, knob(hc::kBitcrushAmount), knob(hc::kSampleRateReduction));
 	default:
@@ -120,12 +120,12 @@ std::optional<RemotePage> filter_page(uint32_t page_id) {
 	switch (page_id) {
 	case 0:
 		return page(kFilterSection, 0, 0, step(hc::kLpfResonance, setting::kLpfMode),
-		            knob(hc::kLpfFrequency, PressAction::NEXT_PAGE));
+		            knob(hc::kLpfFrequency, PressAction::NextPage));
 	case 1:
 		return page(kFilterSection, 1, 0, step(hc::kHpfResonance, setting::kHpfMode),
-		            knob(hc::kHpfFrequency, PressAction::NEXT_PAGE));
+		            knob(hc::kHpfFrequency, PressAction::NextPage));
 	case 2:
-		return page(kFilterSection, 2, 0, knob(hc::kBass), knob(hc::kTreble, PressAction::NEXT_PAGE));
+		return page(kFilterSection, 2, 0, knob(hc::kBass), knob(hc::kTreble, PressAction::NextPage));
 	default:
 		return std::nullopt;
 	}
@@ -134,16 +134,16 @@ std::optional<RemotePage> filter_page(uint32_t page_id) {
 /// The song's reverb button's page @p page_id: the reverb page (group 0), then one page per compressor setting
 /// (group 1), the threshold knob toggling between the groups.
 std::optional<RemotePage> song_reverb_page(uint32_t page_id) {
-	const RemoteSlot threshold = comp_knob(setting::kCompThreshold, PressAction::TOGGLE_GROUP);
+	const RemoteSlot threshold = comp_knob(setting::kCompThreshold, PressAction::ToggleGroup);
 	if (page_id == 0) {
-		return page(kCompressorSection, 0, 0, knob(hc::kReverbAmount, PressAction::REVERB_PRESET), threshold);
+		return page(kCompressorSection, 0, 0, knob(hc::kReverbAmount, PressAction::ReverbPreset), threshold);
 	}
 	constexpr std::array<ParamId, kCompPages> kComp{setting::kCompRatio, setting::kCompAttack, setting::kCompRelease,
 	                                                setting::kCompHpf, setting::kCompBlend};
 	if (page_id > kComp.size()) {
 		return std::nullopt;
 	}
-	return page(kCompressorSection, page_id, 1, comp_knob(kComp[page_id - 1], PressAction::NEXT_PAGE), threshold);
+	return page(kCompressorSection, page_id, 1, comp_knob(kComp[page_id - 1], PressAction::NextPage), threshold);
 }
 
 } // namespace

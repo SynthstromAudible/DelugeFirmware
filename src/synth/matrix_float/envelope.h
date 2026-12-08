@@ -47,7 +47,7 @@ inline constexpr std::array<std::string_view, 2> kEnvRetriggerNames{"level", "ze
 /// @brief One envelope's kind and settings: a layer holds four.
 struct EnvSettings {
 	EnvKind kind = EnvKind::ADSR;
-	ModScope scope = ModScope::PART; ///< One per part (gated by its note), or one for the layer (by its held notes).
+	ModScope scope = ModScope::Part; ///< One per part (gated by its note), or one for the layer (by its held notes).
 	f32 attack_curve = 4.f;          ///< Octaves, as dsp::fp::Curves.
 	f32 decay_curve = 8.f;
 	f32 release_curve = 8.f;

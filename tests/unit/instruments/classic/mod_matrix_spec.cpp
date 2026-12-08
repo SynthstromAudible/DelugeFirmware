@@ -55,12 +55,12 @@ describe mod_matrix("the Deluge instrument's cable-editing extension", ${
 	it("knows which side of an edit has its cable", _ {
 		const CableRecords r = two_cables();
 		const auto add = begin_add(r, {PatchSource::RANDOM, kCutoff, CablePolarity::BIPOLAR});
-		expect(add->present_at(CableSide::BEFORE)).to_equal(false);
-		expect(add->present_at(CableSide::AFTER)).to_equal(true);
+		expect(add->present_at(CableSide::Before)).to_equal(false);
+		expect(add->present_at(CableSide::After)).to_equal(true);
 		const auto remove = begin_remove(r, 0);
-		expect(remove->present_at(CableSide::BEFORE)).to_equal(true);
-		expect(remove->present_at(CableSide::AFTER)).to_equal(false);
-		expect(begin_set_polarity(r, 0, CablePolarity::UNIPOLAR)->present_at(CableSide::AFTER)).to_equal(true);
+		expect(remove->present_at(CableSide::Before)).to_equal(true);
+		expect(remove->present_at(CableSide::After)).to_equal(false);
+		expect(begin_set_polarity(r, 0, CablePolarity::UNIPOLAR)->present_at(CableSide::After)).to_equal(true);
 	});
 
 	it("creates a cable for a depth write only when it is missing", _ {

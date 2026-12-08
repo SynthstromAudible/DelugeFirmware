@@ -40,19 +40,19 @@ constexpr std::array<plugin::FloatParam, 3> kPitchKind{
                        .min = 0.f,
                        .max = 127.f,
                        .default_value = 57.f,
-                       .scope = plugin::ModScope::LAYER},
+                       .scope = plugin::ModScope::Layer},
     plugin::FloatParam{.id = plugin::ParamId{1},
                        .name = "damping",
                        .min = 0.f,
                        .max = 1.f,
                        .default_value = 0.5f,
-                       .scope = plugin::ModScope::LAYER},
+                       .scope = plugin::ModScope::Layer},
     plugin::FloatParam{.id = plugin::kDryWetParam,
                        .name = "dry/wet",
                        .min = 0.f,
                        .max = 1.f,
                        .default_value = 1.f,
-                       .scope = plugin::ModScope::LAYER},
+                       .scope = plugin::ModScope::Layer},
 };
 
 [[nodiscard]] bool same_pass(const mf::Program::Pass& a, const mf::Program::Pass& b) {
@@ -111,7 +111,7 @@ describe float_notes("a layer's note sources and slot program", ${
 		const std::array<SlotParams, 1> chain{SlotParams{.slot = 3, .params = kPitchKind}};
 		mf::Program program;
 		expect(compile_slots(layer, chain, program)).to_equal(mf::CompileError::NONE);
-		expect(program.pass[std::to_underlying(mf::ModScope::LAYER)].num_param).to_equal(uint8_t{1});
+		expect(program.pass[std::to_underlying(mf::ModScope::Layer)].num_param).to_equal(uint8_t{1});
 		std::array<float, mf::kDepthSlots> depths{};
 		depths[1] = 1.f;
 		std::array<float, mf::kMaxDestinations> bases{};
@@ -119,7 +119,7 @@ describe float_notes("a layer's note sources and slot program", ${
 			mf::Sources sources{};
 			sources[std::to_underlying(mf::Source::LAST_NOTE)] = static_cast<float>(note) / 127.f;
 			std::array<float, mf::kMaxDestinations> values{};
-			mf::evaluate(program, mf::ModScope::LAYER, sources, depths, bases, values);
+			mf::evaluate(program, mf::ModScope::Layer, sources, depths, bases, values);
 			expect(values[0]).to_equal(static_cast<float>(note));
 		}
 	});
@@ -137,7 +137,7 @@ describe float_notes("a layer's note sources and slot program", ${
 		const std::array<SlotParams, 1> chain{SlotParams{.slot = 3, .params = kPitchKind}};
 		mf::Program slots;
 		expect(compile_slots(cabled, chain, slots)).to_equal(mf::CompileError::NONE);
-		const auto& pass = slots.pass[std::to_underlying(mf::ModScope::LAYER)];
+		const auto& pass = slots.pass[std::to_underlying(mf::ModScope::Layer)];
 		expect(pass.num_param).to_equal(uint8_t{1});
 		expect(pass.num_depth).to_equal(uint8_t{1});
 		expect(slots.dests[pass.cabled[0]].id).to_equal(static_cast<uint16_t>(slot_param_id(3, 31)));

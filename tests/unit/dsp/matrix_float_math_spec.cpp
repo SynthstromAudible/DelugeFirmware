@@ -108,9 +108,9 @@ describe matrix_float_math_spec_body("float mod matrix numbers", ${
 		expect(mf::sine(0.75f)).to_equal(-mf::sine(0.25f));
 	});
 	it("maps a value into each space and back, clamped, with each space's span", _ {
-		const mf::Space linear{.kind = ModSpace::LINEAR, .min = -48.f, .max = 48.f};
-		const mf::Space log{.kind = ModSpace::LOG, .min = 20.f, .max = 20000.f};
-		const mf::Space level{.kind = ModSpace::LEVEL, .min = 0.f, .max = 1.f};
+		const mf::Space linear{.kind = ModSpace::Linear, .min = -48.f, .max = 48.f};
+		const mf::Space log{.kind = ModSpace::Log, .min = 20.f, .max = 20000.f};
+		const mf::Space level{.kind = ModSpace::Level, .min = 0.f, .max = 1.f};
 		expect(linear.to_value(linear.to_mod(12.f))).to_equal(12.f);
 		expect(log.to_value(log.to_mod(1000.f))).to_be_within(1000.f * 1e-6f).of(1000.f);
 		expect(level.to_value(level.to_mod(0.25f))).to_equal(0.25f);

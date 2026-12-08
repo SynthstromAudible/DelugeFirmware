@@ -12,7 +12,7 @@ describe setting_params("effect setting params", ${
 		expect(find_setting(setting::kDelayPingPong)->file_name).to_equal(std::string_view{"delay/pingPong"});
 		expect(find_setting(setting::kLpfMode)->file_name).to_equal(std::string_view{"lpfMode"});
 		expect(find_setting(setting::kCompThreshold)->file_name).to_equal(std::string_view{"audioCompressor/thresh"});
-		expect(find_setting(setting::kDelayType)->flags.has(plugin::ParamFlag::SETTING)).to_be_true();
+		expect(find_setting(setting::kDelayType)->flags.has(plugin::ParamFlag::Setting)).to_be_true();
 	});
 	it("toggles the delay's ping-pong both ways", _{
 		EffectStates fx{};
@@ -26,8 +26,8 @@ describe setting_params("effect setting params", ${
 	});
 	it("cycles the delay's sync type from even through triplet and dotted, by its stored number", _{
 		EffectStates fx{};
-		fx.delay.sync_type = plugin::SyncType::EVEN;
-		for (const plugin::SyncType next : {plugin::SyncType::TRIPLET, plugin::SyncType::DOTTED, plugin::SyncType::EVEN}) {
+		fx.delay.sync_type = plugin::SyncType::Even;
+		for (const plugin::SyncType next : {plugin::SyncType::Triplet, plugin::SyncType::Dotted, plugin::SyncType::Even}) {
 			const auto s = step_setting(setting::kDelaySyncType, fx, {});
 			expect(std::to_underlying(s->after.delay.sync_type)).to_equal(std::to_underlying(next));
 			expect(s->value.str()).to_equal(std::to_string(std::to_underlying(next)));

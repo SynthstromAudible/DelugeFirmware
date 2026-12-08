@@ -47,7 +47,7 @@ static_assert(static_cast<std::size_t>(ExciterKind::Grains) + 1 == kExciterWords
 constexpr std::array<std::string_view, 3> kExciterNames{"Noise", "Mallet", "Grains"};
 constexpr std::array<std::string_view, 2> kResonatorNames{"String", "Modal"};
 static_assert(kExciterNames.size() == kExciterWords.size() && kResonatorNames.size() == kResonatorWords.size());
-constexpr plugin::ParamFlags kSetting = plugin::ParamFlags{ParamFlag::STEPPED} | ParamFlag::ENUM | ParamFlag::SETTING;
+constexpr plugin::ParamFlags kSetting = plugin::ParamFlags{ParamFlag::Stepped} | ParamFlag::Enum | ParamFlag::Setting;
 static_assert(static_cast<std::size_t>(ResonatorKind::Modal) + 1 == kResonatorWords.size());
 
 /// The kind @p words names at @p key of @p map: nullopt for a missing key (kept), false through @p ok for an unknown
@@ -77,7 +77,7 @@ constexpr std::array<FloatParam, kResonatorParamCount> kParams{{
      .min = 0.05f,
      .max = 30.f,
      .default_value = 2.f,
-     .space = ModSpace::LOG},
+     .space = ModSpace::Log},
     {.id = ParamId{kResonatorBrightness}, .name = "brightness", .default_value = 0.5f},
     {.id = ParamId{kResonatorPosition}, .name = "position", .default_value = 0.3f},
     {.id = ParamId{kResonatorStructure}, .name = "structure", .default_value = 0.4f}, // Modal: marimba
@@ -88,7 +88,7 @@ constexpr std::array<FloatParam, kResonatorParamCount> kParams{{
      .min = 20.f,
      .max = 20000.f,
      .default_value = 20000.f,
-     .space = ModSpace::LOG},
+     .space = ModSpace::Log},
     {.id = ParamId{kResonatorResonance}, .name = "resonance", .min = 0.5f, .max = 40.f, .default_value = 0.70710678f},
     {.id = ParamId{kResonatorShaperAmount}, .name = "shaperAmount", .default_value = 0.f},
     {.id = ParamId{kResonatorLpgLevel}, .name = "lpgLevel", .default_value = 1.f},

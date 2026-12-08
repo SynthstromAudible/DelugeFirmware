@@ -101,8 +101,8 @@ inline bool learns_as(const std::optional<deluge::project::OwnerParamTarget>& po
 	if (!legacy) {
 		return !port.has_value();
 	}
-	const auto unpatched = ctx.addresses.slot ? deluge::modulation::params::Kind::UNPATCHED_SOUND
-	                                          : deluge::modulation::params::Kind::UNPATCHED_GLOBAL;
+	const auto unpatched = ctx.addresses.slot ? deluge::modulation::params::Kind::UnpatchedSound
+	                                          : deluge::modulation::params::Kind::UnpatchedGlobal;
 	return port && port->owner == deluge::ui::scenes::menu::bindings::controls_owner(ctx)
 	       && port->param == deluge::bridge::controlTargetOf(legacy, unpatched);
 }

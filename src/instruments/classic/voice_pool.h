@@ -186,7 +186,7 @@ public:
 	/// @param increment The release increment, for FAST_RELEASE.
 	void cull(plugin::VoicePriority priority, synth::CullKind kind, uint32_t increment) {
 		const Exclusion excluded;
-		const bool skip = kind != synth::CullKind::IMMEDIATE;
+		const bool skip = kind != synth::CullKind::Immediate;
 		auto it = std::ranges::find(voices_, highest(priority, skip));
 		if (it == voices_.end()) {
 			return;
@@ -194,13 +194,13 @@ public:
 		Slot& slot = **it;
 		bool going = false;
 		switch (kind) {
-		case synth::CullKind::IMMEDIATE:
+		case synth::CullKind::Immediate:
 			going = slot.kernel.do_immediate_release(host_->clock());
 			break;
-		case synth::CullKind::FAST_RELEASE:
+		case synth::CullKind::FastRelease:
 			going = slot.kernel.do_fast_release(increment, host_->clock());
 			break;
-		case synth::CullKind::SPEED_UP:
+		case synth::CullKind::SpeedUp:
 			going = slot.kernel.speed_up_release(host_->clock());
 			break;
 		}
@@ -456,7 +456,7 @@ private:
 		const auto counts = [](const Slot* listed) { return !listed->kernel.is_cull_fading(); };
 		if (std::ranges::count_if(voices_, counts) >= config.voicing.max_voices) {
 			// A voice for a voice, so the block's cost stays
-			cull(config.voicing.priority, synth::CullKind::FAST_RELEASE, host_->steal_increment());
+			cull(config.voicing.priority, synth::CullKind::FastRelease, host_->steal_increment());
 		}
 		else {
 			host_->admit(spent);

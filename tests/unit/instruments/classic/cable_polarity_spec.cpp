@@ -18,10 +18,10 @@ describe cable_polarity("which cables have a polarity, and the polarity a new ca
 	});
 
 	it("fixes aftertouch unipolar and X, Y and the sidechain bipolar", _ {
-		expect(*fixed_polarity(PatchSource::AFTERTOUCH)).to_equal(Polarity::UNIPOLAR);
-		expect(*fixed_polarity(PatchSource::SIDECHAIN)).to_equal(Polarity::BIPOLAR);
-		expect(*fixed_polarity(PatchSource::X)).to_equal(Polarity::BIPOLAR);
-		expect(*fixed_polarity(PatchSource::Y)).to_equal(Polarity::BIPOLAR);
+		expect(*fixed_polarity(PatchSource::AFTERTOUCH)).to_equal(Polarity::Unipolar);
+		expect(*fixed_polarity(PatchSource::SIDECHAIN)).to_equal(Polarity::Bipolar);
+		expect(*fixed_polarity(PatchSource::X)).to_equal(Polarity::Bipolar);
+		expect(*fixed_polarity(PatchSource::Y)).to_equal(Polarity::Bipolar);
 	});
 
 	it("leaves every other source to the device's default", _ {
@@ -32,8 +32,8 @@ describe cable_polarity("which cables have a polarity, and the polarity a new ca
 	});
 
 	it("shows a polarity in four letters for the menu's column", _ {
-		expect(to_short_string(Polarity::BIPOLAR)).to_equal(std::string_view("BPLR"));
-		expect(to_short_string(Polarity::UNIPOLAR)).to_equal(std::string_view("UPLR"));
+		expect(to_short_string(Polarity::Bipolar)).to_equal(std::string_view("BPLR"));
+		expect(to_short_string(Polarity::Unipolar)).to_equal(std::string_view("UPLR"));
 	});
 });
 // clang-format on

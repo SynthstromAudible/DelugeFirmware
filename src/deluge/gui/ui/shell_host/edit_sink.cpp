@@ -70,7 +70,7 @@ using deluge::ui::scenes::bind::WriteRequest;
 /// @param stored The value, as the row stores it.
 /// @return The file value; none for a CHOICE value the row has no word for.
 std::optional<serialization::Value> value_of(const plugin::SettingInfo& row, int32_t stored) {
-	if (row.kind == plugin::SettingKind::CHOICE) {
+	if (row.kind == plugin::SettingKind::Choice) {
 		std::array<char, 1> unused{};
 		const std::optional<std::string_view> word = plugin::stored_text(row, stored, unused);
 		return word ? std::optional{serialization::Value::makeScalar(std::string(*word))} : std::nullopt;

@@ -255,10 +255,10 @@ bool reachable_by_children(const Node* target) {
 bool raises_reverb(const Node& node) {
 	namespace params = deluge::modulation::params;
 	const auto& p = node.bind.param;
-	return ((deluge::ui::scenes::spec::runtime_of(p).kind == params::Kind::UNPATCHED_SOUND
-	         || deluge::ui::scenes::spec::runtime_of(p).kind == params::Kind::UNPATCHED_GLOBAL)
+	return ((deluge::ui::scenes::spec::runtime_of(p).kind == params::Kind::UnpatchedSound
+	         || deluge::ui::scenes::spec::runtime_of(p).kind == params::Kind::UnpatchedGlobal)
 	        && deluge::ui::scenes::spec::runtime_of(p).index == params::UNPATCHED_SIDECHAIN_SHAPE)
-	       || (deluge::ui::scenes::spec::runtime_of(p).kind == params::Kind::UNPATCHED_GLOBAL
+	       || (deluge::ui::scenes::spec::runtime_of(p).kind == params::Kind::UnpatchedGlobal
 	           && deluge::ui::scenes::spec::runtime_of(p).index == params::UNPATCHED_SIDECHAIN_VOLUME);
 }
 
@@ -318,8 +318,8 @@ describe tables_2_shape("scenes::menu sound-editor tables: shape", $ {
 			// Main's unpatched indices, in this tree's numbering (support/main_numbering.h).
 			const auto runtime = spec::runtime_of(e.node->bind.param);
 			const deluge::plugin::ParamKind node_kind = runtime.kind;
-			const bool chain = node_kind == deluge::plugin::ParamKind::UNPATCHED_GLOBAL || (index && *index == 30);
-			if (index && node_kind == deluge::plugin::ParamKind::ARP) {
+			const bool chain = node_kind == deluge::plugin::ParamKind::UnpatchedGlobal || (index && *index == 30);
+			if (index && node_kind == deluge::plugin::ParamKind::Arp) {
 				// Main's unpatched arp index, or a sound's patched arp rate (no unpatched arp index is 54)
 				std::optional<uint32_t> arp = spec::main_numbering::arp_id_of_index(chain, *index);
 				if (!arp) {
@@ -327,15 +327,15 @@ describe tables_2_shape("scenes::menu sound-editor tables: shape", $ {
 				}
 				index = arp ? std::optional<int32_t>{static_cast<int32_t>(*arp)} : std::nullopt;
 			}
-			else if (index && (node_kind == deluge::plugin::ParamKind::UNPATCHED_SOUND || node_kind == deluge::plugin::ParamKind::UNPATCHED_GLOBAL)) {
+			else if (index && (node_kind == deluge::plugin::ParamKind::UnpatchedSound || node_kind == deluge::plugin::ParamKind::UnpatchedGlobal)) {
 				index = spec::main_numbering::index_of(*index);
 			}
-			else if (index && node_kind == deluge::plugin::ParamKind::PATCHED) {
+			else if (index && node_kind == deluge::plugin::ParamKind::Patched) {
 				index = spec::main_numbering::patched_index_of(*index);
 			}
 			expect(at + " index " + std::to_string(runtime.index))
 			    .to_equal(at + " index " + (index ? std::to_string(*index) : std::string{"<no row>"}));
-			if (node_kind == deluge::plugin::ParamKind::ARP) {
+			if (node_kind == deluge::plugin::ParamKind::Arp) {
 				// Main kept it in an unpatched set: its kind is not the node's, so its kind rows are read, not compared.
 				for (const char* fixture : {"synth", "kit row"}) {
 					(void)table().find(e.path, std::string{"param_kind@"} + fixture);
@@ -344,18 +344,18 @@ describe tables_2_shape("scenes::menu sound-editor tables: shape", $ {
 			}
 			for (const char* fixture : {"synth", "kit row"}) {
 				const std::optional<int32_t> kind = spec::int_of(table().find(e.path, std::string{"param_kind@"} + fixture));
-				if (!kind || *kind == static_cast<int32_t>(deluge::modulation::params::Kind::NONE)) {
+				if (!kind || *kind == static_cast<int32_t>(deluge::modulation::params::Kind::None)) {
 					continue;
 				}
 				// The *index* is the item's own; the *kind* is not, for an unpatched item: main's
 				// `UnpatchedParam::getParamKind` reports whatever collection the editor's model stack lands on.
 				const auto want = static_cast<deluge::modulation::params::Kind>(*kind);
-				const bool unpatched = want == deluge::modulation::params::Kind::UNPATCHED_SOUND
-				                       || want == deluge::modulation::params::Kind::UNPATCHED_GLOBAL;
+				const bool unpatched = want == deluge::modulation::params::Kind::UnpatchedSound
+				                       || want == deluge::modulation::params::Kind::UnpatchedGlobal;
 				if (unpatched) {
 					expect(spec::runtime_of(e.node->bind.param).kind).to_satisfy([](auto kind) {
 						using deluge::modulation::params::Kind;
-						return kind == Kind::UNPATCHED_SOUND || kind == Kind::UNPATCHED_GLOBAL;
+						return kind == Kind::UnpatchedSound || kind == Kind::UnpatchedGlobal;
 					});
 				}
 				else {
@@ -983,7 +983,7 @@ describe tables_2_patch_cables("scenes::menu sound-editor tables: the patch-cabl
 
 		// The page, in the polarity opposite to what a fresh cable would be given.
 		const Polarity fresh = PatchCable::getDefaultPolarity(kSource);
-		const Polarity chosen = fresh == Polarity::BIPOLAR ? Polarity::UNIPOLAR : Polarity::BIPOLAR;
+		const Polarity chosen = fresh == Polarity::Bipolar ? Polarity::Unipolar : Polarity::Bipolar;
 		expect(deluge::instruments::classic::has_polarity(kSource)).to_be_true();
 
 		menu::MenuState st{};
@@ -1055,7 +1055,7 @@ describe tables_2_patch_cables("scenes::menu sound-editor tables: the patch-cabl
 		st.path[0] = &nodes::sidechain; // a horizontal page, its columns custom items among them
 		st.walk.patching_param = deluge::modulation::params::LOCAL_HPF_MORPH;
 		st.walk.patch_source = kSource;
-		st.walk.patch_polarity = fresh == Polarity::BIPOLAR ? Polarity::UNIPOLAR : Polarity::BIPOLAR;
+		st.walk.patch_polarity = fresh == Polarity::Bipolar ? Polarity::Unipolar : Polarity::Bipolar;
 		st.edit_int = 1200;
 		nodes::kPatchCableStrengthRegularItem.commit(f.ctx, st);
 		PatchCableSet* set = spec::menu_engine(f.ctx, *f.song.song).params->getPatchCableSetAllowJibberish();
@@ -1075,8 +1075,8 @@ describe tables_2_patch_cables("scenes::menu sound-editor tables: the patch-cabl
 		deluge::synth::CableTarget destination = deluge::synth::CableTarget::param(deluge::modulation::params::LOCAL_OSC_A_PITCH_ADJUST);
 		const uint8_t index = set->getPatchCableIndex(kSource, destination);
 		expect(index).not_().to_equal(kNoSelection);
-		const Polarity flipped = set->patchCables[index].polarity == Polarity::BIPOLAR ? Polarity::UNIPOLAR
-		                                                                              : Polarity::BIPOLAR;
+		const Polarity flipped = set->patchCables[index].polarity == Polarity::Bipolar ? Polarity::Unipolar
+		                                                                              : Polarity::Bipolar;
 
 		menu::MenuState st{};
 		st.walk.patching_param = deluge::modulation::params::LOCAL_OSC_A_PITCH_ADJUST;
