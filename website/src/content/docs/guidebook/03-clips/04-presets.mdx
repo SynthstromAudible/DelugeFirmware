@@ -14,11 +14,10 @@ guidebook:
 ---
 
 import StepFocus from "../../../../components/guidebook/StepFocus.astro"
-import { Steps } from "@astrojs/starlight/components"
+import {Badge, Steps} from "@astrojs/starlight/components"
 import Figure from "../../../../components/guidebook/Figure.astro"
 import fig_fig_3_4_1 from "../../../../assets/guidebook/figs/03-clips__04-presets--1.svg?raw"
 import fig_fig_3_4_2 from "../../../../assets/guidebook/figs/03-clips__04-presets--2.svg?raw"
-import { Badge } from "@astrojs/starlight/components"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
@@ -28,11 +27,11 @@ import { Badge } from "@astrojs/starlight/components"
 
 <Steps>
 
-1. Press :key[Clip] to select clip view. This is indicated by the clip button illuminated blue.
-2. Press :key[Synth] button to select synth. Synth button illuminates red.
-3. Rotate the :key[Select] rotary control to select a synth preset. The selected preset is indicated by the number or name on the display.
-4. Press an :key[Audition Pad] to listen to the sound and the note played. This enables auditioning of the sounds for selection.
-5. Once selected, the sound displayed will be ready for use on the current clip. Synth presets are only the instrument - not a pattern.
+1. Press :key[Clip] to select clip view. The clip button illuminates blue.
+2. Press :key[Synth] if it isn't already lit red.
+3. :key[Turn Select] to step through the synth presets. The display shows the preset's number or name.
+4. Or press :key[Load + Synth] to open the file browser. Type a name to search or :key[Turn Select], then press :key[Load].
+5. Press an :key[Audition Pad] to hear the preset.
 
 </Steps>
 
@@ -49,41 +48,14 @@ import { Badge } from "@astrojs/starlight/components"
 
 <Steps>
 
-1. Press :key[Clip] to select clip view. This is indicated by the clip button illuminated blue.
-2. Press :key[Kit] button to select a kit. Kit button illuminates red.
-3. Rotate the :key[Select] rotary control to select a kit preset. The selected preset is indicated by the number on the display.
-4. Press an :key[Audition Pad] up / down the pad row plays out each sound from the kit collection. This enables the auditioning of the individual sounds on each row prior to selection.
-5. Once selected, the sound displayed will be ready for use on the current Clip. Kit presets are only the kit instrument and sounds / samples - not a pattern.
+1. Press :key[Clip] to select clip view. The clip button illuminates blue.
+2. Press :key[Kit] if it isn't already lit red.
+3. :key[Turn Select] to step through the kit presets. The display shows the kit's number or name.
+4. Or press :key[Load + Kit] to open the file browser. Type a name to search or :key[Turn Select], then press :key[Load].
+5. Press the :key[Audition Pad]s up and down the column to hear each sound in the kit.
 
 </Steps>
 
-## Selecting a synth preset with selection menu
-
-<Steps>
-
-1. Press :key[Clip] to select clip view. This is indicated by the clip button illuminated blue.
-2. Select synth by pressing :key[Synth] if not already selected. The synth button illuminates red.
-3. Press :key[Load + Synth] to open the load menu.
-4. The alphanumeric keyboard will appear to enable searching for a preset name or :key[Turn Select] to choose a preset.
-5. Press an :key[Audition Pad] to listen to the sound and the note played. This enables auditioning of the sounds for selection.
-6. Press :key[Load] to load the preset.
-7. Once selected, the sound displayed will be ready for use on the current clip. Synth presets are only the instrument - not a pattern.
-
-</Steps>
-
-## Selecting a kit preset
-
-<Steps>
-
-1. Press :key[Clip] to select clip view. This is indicated by the clip button illuminated blue.
-2. Press :key[Kit] button to select a kit. Kit button illuminates red.
-3. Press :key[Load + Kit] to open the load menu.
-4. The alphanumeric keyboard will appear to enable searching for a preset name or :key[Turn Select] to choose a preset.
-5. Press an :key[Audition Pad] up / down the pad row plays out each sound from the kit collection. This enables the auditioning of the individual sounds on each row prior to selection.
-6. Press :key[Load] to load the preset.
-7. Once selected, the sound displayed will be ready for use on the current Clip. Kit presets are only the kit instrument and sounds / samples - not a pattern.
-
-</Steps>
 
 ## Saving a synth preset in clip view / keyboard view
 
