@@ -6701,6 +6701,68 @@ void midiClipCCsTarget(Song* song) {
 	}
 }
 
+// A kit's MIDI and gate drum rows play their arp and expression sets from the kit's clip player, and keep doing so
+// when a row loses its drum and gets it back (a drum change announces itself).
+void drumRowsTarget(Song* song) {
+	namespace players = deluge::players;
+	std::fprintf(io.out, "# target drum-rows\n");
+	const auto block = [&] {
+		AudioExcludedSection section;
+		players::playBlock(*song);
+	};
+	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+		if (output->type != OutputType::KIT || output->getActiveClip() == nullptr) {
+			continue;
+		}
+		auto& kit = *static_cast<Kit*>(output);
+		auto* clip = static_cast<InstrumentClip*>(output->getActiveClip());
+		NoteRow* row = nullptr;
+		for (NoteRow& candidate : clip->noteRows) {
+			if (candidate.drum != nullptr
+			    && (candidate.drum->type == DrumType::MIDI || candidate.drum->type == DrumType::GATE)
+			    && candidate.paramManager.getArpParamSet() != nullptr && candidate.row_id()) {
+				row = &candidate;
+				break;
+			}
+		}
+		if (row == nullptr) {
+			continue;
+		}
+		(void)row->paramManager.ensureExpressionParamSetExists(true);
+		kit.clip_player().reserve_rows(2 * static_cast<int32_t>(std::ssize(clip->noteRows)));
+		block();
+		const auto paired = [&](NoteRow& r, const char* what) {
+			check(r.paramManager.getArpParamSet()->binding() == &kit.clip_player()
+			          && r.paramManager.getExpressionParamSet()->binding() == &kit.clip_player(),
+			      what);
+		};
+		paired(*row, "drum-rows: a MIDI or gate drum row's arp and expression play from the kit");
+		check(kit.clip_player().row_arp_values(*row).has_value(), "drum-rows: the kit's arpeggiator reads the player");
+
+		// The row loses its drum and gets it back: each step announced, the row's sets played again
+		deluge::edits::Context ctx{*song, song->project};
+		const deluge::project::ClipId clipId{clip->id()};
+		const deluge::project::NoteRowId rowId = *row->row_id();
+		const std::optional<deluge::project::KitRowId> kitRow = row->doc_kit_row();
+		deluge::edits::SetNoteRowKitRow unlink{clipId, rowId, std::nullopt};
+		if (kitRow && deluge::edits::apply(ctx, unlink, nullptr) == Error::NONE) {
+			block();
+			deluge::edits::SetNoteRowKitRow relink{clipId, rowId, kitRow};
+			check(deluge::edits::apply(ctx, relink, nullptr) == Error::NONE, "drum-rows: the row gets its drum back");
+			block();
+			for (NoteRow& r : clip->noteRows) {
+				if (r.row_id() == rowId && r.paramManager.getArpParamSet() != nullptr) {
+					(void)r.paramManager.ensureExpressionParamSetExists(true);
+					block();
+					paired(r, "drum-rows: a row given its drum back plays from the kit");
+				}
+			}
+		}
+		actionLogger.deleteAllLogs();
+		return;
+	}
+}
+
 // One reaction per change: an edit to a playing sound's patched param reacts once, from its player.
 void playerReactionTarget(Song* song) {
 	namespace players = deluge::players;
@@ -8334,6 +8396,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	expressionRowsFollowEditsTarget(song);
 	expressionRoomTarget(song);
 	midiClipCCsTarget(song);
+	drumRowsTarget(song);
 	playerReactionTarget(song);
 	playerShownTarget(song);
 	playerCommandRaceTarget(song);

@@ -23,6 +23,7 @@
 #include "processing/players/binding.h"
 #include "processing/players/lane_engine.h"
 #include "processing/players/played_set.h"
+#include <algorithm>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -55,6 +56,8 @@ extern const BlockKind kRowExpression;
 /// A MIDI clip's CC lanes (keyed by CC number; sent through its instrument) and a MIDI or CV clip's own arp set.
 extern const BlockKind kClipCCs;
 extern const BlockKind kClipArp;
+/// A kit's MIDI or gate drum row's arp set (read each block by the drum's arpeggiator).
+extern const BlockKind kRowArp;
 /// The most slots a CC block keys: every CC number the clip's lanes may name.
 inline constexpr std::size_t kCCSlots = CC_NUMBER_NONE + 1;
 
@@ -91,6 +94,8 @@ public:
 	[[nodiscard]] InstrumentClip* clip() const { return clip_; }
 	/// The values the clip's own arp set plays (a MIDI or CV clip's), where this player plays it.
 	[[nodiscard]] std::optional<arp::Values> arp_values() const;
+	/// @brief The values @p row's arp set plays (a kit's MIDI or gate drum row's), where this player plays it.
+	[[nodiscard]] std::optional<arp::Values> row_arp_values(const NoteRow& row) const;
 	/// @brief The row the set played from @p collection reacts for (null: the clip's own set, or not played here).
 	[[nodiscard]] const NoteRow* row_of(const ParamCollection& collection) const;
 	/// @brief Whether the set played from @p collection has followed every publish of it.
@@ -135,7 +140,7 @@ private:
 		PlayedSetCore& set() override { return storage; }
 	};
 	/// A row's block: room for the most slots a row's kinds key.
-	using RowBlock = SizedBlock<kNumExpressionDimensions>;
+	using RowBlock = SizedBlock<std::max<std::size_t>(kNumExpressionDimensions, arp::kParamCount)>;
 
 	void bind_block(Block& block, const BlockKind& kind, ParamCollection& collection, NoteRow* row);
 	/// Point each row block at the row holding its set, if a change was announced since it last looked: a row inserted,
@@ -160,8 +165,8 @@ private:
 	uint32_t pointed_{~0u}; ///< the announcement count the row pointers were last checked at
 };
 
-/// @brief Whether a row of @p clip has its expression played by its instrument's expression player: a melodic clip's
-///        row, or a kit row whose drum is a sound (a MIDI or gate drum's row stays on its manager until a2b2b2).
+/// @brief Whether a row of @p clip has its expression played by its instrument's clip player: a melodic clip's row,
+///        or a kit row with a drum.
 [[nodiscard]] bool rowExpressionPlayed(const InstrumentClip& clip, const NoteRow& row);
 
 } // namespace deluge::players

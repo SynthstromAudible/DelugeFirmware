@@ -978,8 +978,11 @@ void Kit::renderNonAudioArpPostOutput(std::span<StereoSample> output) {
 		}
 
 		NonAudioDrum* nonAudioDrum = (NonAudioDrum*)thisNoteRow->drum;
-		// The row's arp plays its own set's values.
-		if (const ArpParamSet* rowArp = thisNoteRow->paramManager.getArpParamSet()) {
+		// The row's arp plays its own set's values: the kit's clip player's, where it plays them
+		if (const std::optional<deluge::arp::Values> played = clip_player().row_arp_values(*thisNoteRow)) {
+			nonAudioDrum->arpSettings.values = *played;
+		}
+		else if (const ArpParamSet* rowArp = thisNoteRow->paramManager.getArpParamSet()) {
 			nonAudioDrum->arpSettings.values = rowArp->values();
 		}
 

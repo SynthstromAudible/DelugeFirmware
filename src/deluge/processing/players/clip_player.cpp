@@ -66,7 +66,7 @@ bool rowExpressionPlayed(const InstrumentClip& clip, const NoteRow& row) {
 	}
 	switch (clip.output->type) {
 	case OutputType::KIT:
-		return row.drum != nullptr && row.drum->type == DrumType::SOUND;
+		return row.drum != nullptr; // a sound, MIDI or gate drum's row: the receiver is its drum
 	case OutputType::SYNTH:
 	case OutputType::MIDI_OUT:
 	case OutputType::CV:
@@ -75,6 +75,27 @@ bool rowExpressionPlayed(const InstrumentClip& clip, const NoteRow& row) {
 		return false;
 	}
 }
+
+namespace {
+/// Call @p visit with each row set of @p clip a clip player plays, and its kind: each row's expression set, and a kit's
+/// MIDI or gate drum row's arp set.
+template <class Visit>
+void forEachRowSet(InstrumentClip& clip, Visit visit) {
+	const bool kit = clip.output != nullptr && clip.output->type == OutputType::KIT;
+	for (NoteRow& row : clip.noteRows) {
+		if (rowExpressionPlayed(clip, row)) {
+			if (ParamCollection* set = row.paramManager.getExpressionParamSet()) {
+				visit(row, *set, kRowExpression);
+			}
+		}
+		if (kit && row.drum != nullptr && (row.drum->type == DrumType::MIDI || row.drum->type == DrumType::GATE)) {
+			if (ParamCollection* set = row.paramManager.getArpParamSet()) {
+				visit(row, *set, kRowArp);
+			}
+		}
+	}
+}
+} // namespace
 
 ClipPlayer::~ClipPlayer() {
 	unbind();
@@ -241,15 +262,11 @@ void ClipPlayer::bind(InstrumentClip* clip) {
 	for (int32_t i = 0; i < rows_bound_; i++) {
 		rows_[i]->row = nullptr; // unseen until a row holds its set
 	}
-	for (NoteRow& row : clip_->noteRows) {
-		ParamCollection* set = rowExpressionPlayed(*clip_, row) ? expression_of(row.paramManager) : nullptr;
-		if (set == nullptr) {
-			continue;
-		}
-		if (Block* block = block_of(*set)) {
+	forEachRowSet(*clip_, [&](NoteRow& row, ParamCollection& set, const BlockKind& /*kind*/) {
+		if (Block* block = block_of(set)) {
 			block->row = &row;
 		}
-	}
+	});
 	// Free the unseen: swap each to the end of the bound blocks
 	for (int32_t i = 0; i < rows_bound_;) {
 		Block& block = *rows_[i];
@@ -269,17 +286,14 @@ void ClipPlayer::bind(InstrumentClip* clip) {
 		rows_bound_--;
 	}
 	// New rows into free blocks, while there is room
-	for (NoteRow& row : clip_->noteRows) {
-		ParamCollection* set = rowExpressionPlayed(*clip_, row) ? expression_of(row.paramManager) : nullptr;
-		if (set == nullptr || block_of(*set) != nullptr) {
-			continue;
+	forEachRowSet(*clip_, [&](NoteRow& row, ParamCollection& set, const BlockKind& kind) {
+		// No room: the rest stay on their managers until room is made (reserveExpressionRoom announces it)
+		if (block_of(set) != nullptr || rows_bound_ >= row_capacity()) {
+			return;
 		}
-		if (rows_bound_ >= row_capacity()) {
-			break; // no room: the rest stay on their managers until room is made (reserveExpressionRoom announces it)
-		}
-		bind_block(*rows_[rows_bound_], kRowExpression, *set, &row);
+		bind_block(*rows_[rows_bound_], kind, set, &row);
 		rows_bound_++;
-	}
+	});
 	pointed_ = ParamCollection::anySetChanges();
 }
 
@@ -296,7 +310,10 @@ void ClipPlayer::repoint() {
 			continue;
 		}
 		for (NoteRow& row : clip_->noteRows) {
-			if (row.paramManager.getExpressionParamSet() == block.set().source().collection()) {
+			ParamCollection* set = block.set().source().collection();
+			if (row.paramManager.getExpressionParamSet() == set
+			    || (row.drum != nullptr && row.drum->type != DrumType::SOUND
+			        && row.paramManager.getArpParamSet() == set)) {
 				block.row = &row;
 				break;
 			}
@@ -353,25 +370,18 @@ bool ClipPlayer::plays(const InstrumentClip& clip) const {
 		return false;
 	}
 	int32_t played = 0;
-	for (const NoteRow& row : clip.noteRows) {
-		ParamCollection* set =
-		    rowExpressionPlayed(clip, row) ? const_cast<NoteRow&>(row).paramManager.getExpressionParamSet() : nullptr;
-		if (set == nullptr) {
-			continue;
-		}
-		const Block* block = block_of(*set);
-		if (block == nullptr) {
-			if (rows_bound_ < row_capacity()) {
-				return false; // a row with room for it that it does not play
-			}
-			continue; // no room: what fits is played
-		}
-		if (block->row != &row) {
-			return false;
-		}
-		played++;
-	}
-	return played == rows_bound_;
+	bool pairs = true;
+	forEachRowSet(
+	    const_cast<InstrumentClip&>(clip), [&](NoteRow& row, ParamCollection& set, const BlockKind& /*kind*/) {
+		    const Block* block = block_of(set);
+		    if (block == nullptr) {
+			    pairs = pairs && rows_bound_ >= row_capacity(); // a set with room for it that it does not play
+			    return;
+		    }
+		    pairs = pairs && block->row == &row;
+		    played++;
+	    });
+	return pairs && played == rows_bound_;
 }
 
 std::optional<int32_t> ClipPlayer::row_value(const NoteRow& row, int32_t dimension) const {
@@ -401,6 +411,22 @@ std::optional<arp::Values> ClipPlayer::arp_values() const {
 		values.words[i] = slot >= 0 ? clip_arp_.set().value(slot) : 0;
 	}
 	return values;
+}
+
+std::optional<arp::Values> ClipPlayer::row_arp_values(const NoteRow& row) const {
+	const_cast<ClipPlayer*>(this)->repoint();
+	for (int32_t i = 0; i < rows_bound_; i++) {
+		const Block& block = *rows_[i];
+		if (block.kind == &kRowArp && block.row == &row && block.set().bound()) {
+			arp::Values values;
+			for (std::size_t p = 0; p < arp::kParamCount; p++) {
+				const int32_t slot = block.set().slot_of(static_cast<int32_t>(p));
+				values.words[p] = slot >= 0 ? block.set().value(slot) : 0;
+			}
+			return values;
+		}
+	}
+	return std::nullopt;
 }
 
 const NoteRow* ClipPlayer::row_of(const ParamCollection& collection) const {
@@ -603,5 +629,6 @@ const BlockKind kRowExpression{
     .kind = SetKind::EXPRESSION, .keys = &expression_keys, .react = &react_expression, .keeps_manager_schedule = false};
 const BlockKind kClipCCs{.kind = SetKind::CCS, .keys = &cc_keys, .react = &react_cc, .keeps_manager_schedule = true};
 const BlockKind kClipArp{.kind = SetKind::ARP, .keys = &arp_keys, .react = &react_arp, .keeps_manager_schedule = false};
+const BlockKind kRowArp{.kind = SetKind::ARP, .keys = &arp_keys, .react = &react_arp, .keeps_manager_schedule = false};
 
 } // namespace deluge::players

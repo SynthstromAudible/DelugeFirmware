@@ -329,9 +329,12 @@ void reserveExpressionRoom(::Song& song) {
 		const OutputType type = clip->output->type;
 		if (type == OutputType::SYNTH || type == OutputType::KIT || type == OutputType::MIDI_OUT
 		    || type == OutputType::CV) {
+			// A kit's row may give two sets (a MIDI or gate drum's arp and expression)
+			const int32_t perRow = type == OutputType::KIT ? 2 : 1;
 			grew = static_cast<Instrument*>(clip->output)
 			           ->clip_player()
-			           .reserve_rows(static_cast<int32_t>(std::ssize(static_cast<InstrumentClip*>(clip)->noteRows)))
+			           .reserve_rows(perRow
+			                         * static_cast<int32_t>(std::ssize(static_cast<InstrumentClip*>(clip)->noteRows)))
 			       || grew;
 		}
 	}
