@@ -66,7 +66,7 @@ std::string recorded_name(Song& song, deluge::project::SettingGroupId group, con
 deluge::project::ParamAddress audio_lpf(const spec::AudioSongFixture& audio) {
 	return {.owner = deluge::project::OwnerId::clip(audio.clip->id()),
 	        .space = deluge::project::ParamSpace::ENGINE,
-	        .id = deluge::bridge::paramIdOf(params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_LPF_FREQ)};
+	        .id = deluge::bridge::paramIdOf(params::Kind::UnpatchedGlobal, params::UNPATCHED_LPF_FREQ)};
 }
 
 } // namespace

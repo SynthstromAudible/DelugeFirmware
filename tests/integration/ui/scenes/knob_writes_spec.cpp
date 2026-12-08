@@ -113,7 +113,7 @@ describe knob_writes("a gold knob's write by address", ${
 		ParamManager* backed = deluge::bridge::held_params(*row, nullptr);
 		expect(backed).not_().to_be_null();
 		if (backed != nullptr) {
-			const std::optional<int32_t> index = deluge::bridge::runtimeIndexOf(deluge::modulation::params::Kind::PATCHED, lpf);
+			const std::optional<int32_t> index = deluge::bridge::runtimeIndexOf(deluge::modulation::params::Kind::Patched, lpf);
 			expect(index.has_value()).to_be_true();
 			if (index.has_value()) {
 				expect(backed->getPatchedParamSet()->getValue(*index)).to_equal(1 << 27);

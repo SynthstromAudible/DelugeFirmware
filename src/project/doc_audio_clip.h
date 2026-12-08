@@ -41,11 +41,11 @@ struct DocAudioClip {
 	uint64_t end_pos{0};
 	int16_t transpose{0};
 	int8_t cents{0};
-	plugin::InterpolationMode interpolation_mode{plugin::InterpolationMode::SMOOTH};
+	plugin::InterpolationMode interpolation_mode{plugin::InterpolationMode::Smooth};
 	bool pitch_and_speed_independent{true};
 	bool reversed{false};
 	int32_t attack{-2147483648};
-	plugin::VoicePriority voice_priority{plugin::VoicePriority::MEDIUM};
+	plugin::VoicePriority voice_priority{plugin::VoicePriority::Medium};
 	bool overdubs_should_clone{true};
 
 	bool operator==(const DocAudioClip&) const = default;

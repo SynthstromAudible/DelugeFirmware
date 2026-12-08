@@ -128,14 +128,14 @@ public:
 		               .min = 0.f,
 		               .max = 2.f,
 		               .default_value = 1.f,
-		               .space = ModSpace::LEVEL,
-		               .scope = ModScope::LAYER},
+		               .space = ModSpace::Level,
+		               .scope = ModScope::Layer},
 		    FloatParam{.id = kDryWetParam,
 		               .name = "dry/wet",
 		               .min = 0.f,
 		               .max = 1.f,
 		               .default_value = 1.f,
-		               .scope = ModScope::LAYER},
+		               .scope = ModScope::Layer},
 		};
 		return kParams;
 	}
@@ -227,7 +227,7 @@ public:
 		               .min = 0.f,
 		               .max = 1.f,
 		               .default_value = 1.f,
-		               .scope = ModScope::LAYER},
+		               .scope = ModScope::Layer},
 		};
 		return kParams;
 	}

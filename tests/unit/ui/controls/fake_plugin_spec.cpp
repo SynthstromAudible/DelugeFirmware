@@ -59,7 +59,7 @@ constexpr plugin::ParamId kShapeKind{21};
 constexpr plugin::ParamId kWidth{22};
 constexpr plugin::ParamId kRepeat{30};
 
-constexpr RemoteSlot knob(plugin::ParamId id, PressAction press = PressAction::NONE) {
+constexpr RemoteSlot knob(plugin::ParamId id, PressAction press = PressAction::None) {
 	return {.param = id, .press = press, .press_param = std::nullopt};
 }
 constexpr RemotePage fake_page(uint32_t section, uint32_t page_id, RemoteSlot lower, RemoteSlot upper,
@@ -73,12 +73,12 @@ constexpr RemotePage fake_page(uint32_t section, uint32_t page_id, RemoteSlot lo
 
 /// The fake's 3 sections: two pages on NEXT_PAGE, a STEP_SETTING slot, and a stutter its section keeps running.
 constexpr std::array<RemotePage, 4> kFakePages{
-    fake_page(0, 0, knob(kGain, PressAction::NEXT_PAGE), knob(kTone)),
-    fake_page(0, 1, knob(kDrive, PressAction::NEXT_PAGE), knob(kColour)),
+    fake_page(0, 0, knob(kGain, PressAction::NextPage), knob(kTone)),
+    fake_page(0, 1, knob(kDrive, PressAction::NextPage), knob(kColour)),
     fake_page(1, 0, RemoteSlot{.param = kShape,
-                               .press = PressAction::STEP_SETTING, .press_param = kShapeKind},
+                               .press = PressAction::StepSetting, .press_param = kShapeKind},
               knob(kWidth)),
-    fake_page(2, 0, knob(kRepeat, PressAction::HOLD_STUTTER), RemoteSlot{}, true),
+    fake_page(2, 0, knob(kRepeat, PressAction::HoldStutter), RemoteSlot{}, true),
 };
 
 /// The fake serves its pages only to its own state: a record reached with another plugin's state serves nothing.
@@ -163,7 +163,7 @@ describe fake_plugin("a second plugin's controls, on a second board", ${
 				const ui::controls::Page page = ui::controls::current_page(fake_song(0), kFake, sources(board));
 				expect(turned(page, 0)).to_equal(std::optional{kGain.value});
 				expect(turned(page, 1)).to_equal(std::optional{kTone.value});
-				expect(page.slots[0].press).to_equal(PressAction::NEXT_PAGE);
+				expect(page.slots[0].press).to_equal(PressAction::NextPage);
 			});
 			it("turns the fake's param on the fake's owner", _{
 				const project::Song song = fake_song(0);

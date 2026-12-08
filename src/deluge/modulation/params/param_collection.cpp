@@ -156,11 +156,11 @@ bool ParamCollection::mayParamInterpolate(int32_t paramId) {
 }
 
 int32_t ParamCollection::paramValueToKnobPos(int32_t paramValue, ModelStackWithAutoParam* modelStack) {
-	return deluge::plugin::to_knob(deluge::plugin::MappingKind::STANDARD, paramValue);
+	return deluge::plugin::to_knob(deluge::plugin::MappingKind::Standard, paramValue);
 }
 
 int32_t ParamCollection::knobPosToParamValue(int32_t knobPos, ModelStackWithAutoParam* modelStack) {
-	return deluge::plugin::from_knob(deluge::plugin::MappingKind::STANDARD, knobPos);
+	return deluge::plugin::from_knob(deluge::plugin::MappingKind::Standard, knobPos);
 }
 
 void ParamCollection::scheduleNow() {

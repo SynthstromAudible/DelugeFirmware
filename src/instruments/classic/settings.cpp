@@ -88,7 +88,7 @@ constexpr std::array<std::string_view, 4> kLoopModes{"0", "1", "2", "3"};
 static_assert(std::to_underlying(SampleRepeatMode::STRETCH) + 1 == kLoopModes.size());
 
 /// The owners a kit lane stands for.
-constexpr std::array<int32_t, 1> kKitLaneOwner{std::to_underlying(plugin::SettingContext::Owner::KIT_LANE)};
+constexpr std::array<int32_t, 1> kKitLaneOwner{std::to_underlying(plugin::SettingContext::Owner::KitLane)};
 /// A kit lane: it alone offers choke (which shares a kit's voices among its lanes).
 constexpr std::array kOnKitLane{plugin::owner_is(kKitLaneOwner)};
 constexpr std::array kPolyphonyWhen{
@@ -147,7 +147,7 @@ constexpr std::array kPolyConditions{plugin::setting_is("polyphonic", kPolyValue
 
 /// A stored limit past the menu's (none a menu writes) shows as off; the limit shows for a polyphonic sound alone.
 constexpr plugin::SettingDescriptorExtras kMaxVoicesExtras{
-    .mapping = {.kind = plugin::DisplayMappingKind::CLAMP_HIGH, .clamp_to = 0}, .applies_when = kPolyConditions};
+    .mapping = {.kind = plugin::DisplayMappingKind::ClampHigh, .clamp_to = 0}, .applies_when = kPolyConditions};
 
 /// An oscillator's sample playback rows: a subtractive sound's sample source with a file loaded.
 constexpr std::array<int32_t, 1> kSampleValue{std::to_underlying(OscType::SAMPLE)};
@@ -217,7 +217,8 @@ constexpr std::array<std::array<Alternatives, 2>, 2> kModulatorPhaseAny{
     {{kNotWavetable[0], kFileLoaded[0]}, {kNotWavetable[1], kFileLoaded[1]}}};
 
 /// A retrigger phase menu: degrees, or −1 for free-running.
-constexpr plugin::DisplayMapping kPhaseMapping{.kind = plugin::DisplayMappingKind::PHASE_DEGREES};
+constexpr plugin::DisplayMapping kPhaseMapping =
+    plugin::DisplayMapping::of_kind(plugin::DisplayMappingKind::PhaseDegrees);
 constexpr std::array kOscPhaseExtras{
     plugin::SettingDescriptorExtras{.mapping = kPhaseMapping, .applies_when = kNotDx7, .applies_any = kOscPhaseAny[0]},
     plugin::SettingDescriptorExtras{.mapping = kPhaseMapping, .applies_when = kNotDx7, .applies_any = kOscPhaseAny[1]}};
@@ -229,7 +230,8 @@ constexpr std::array kModulatorPhaseExtras{
     plugin::SettingDescriptorExtras{
         .mapping = kPhaseMapping, .applies_when = kFmConditions, .applies_any = kModulatorPhaseAny[1]}};
 /// The interpolation menu lists linear first: menu 0 stores 1.
-constexpr plugin::DisplayMapping kInterpolationMapping{.kind = plugin::DisplayMappingKind::INVERTED_BOOL};
+constexpr plugin::DisplayMapping kInterpolationMapping =
+    plugin::DisplayMapping::of_kind(plugin::DisplayMappingKind::InvertedBool);
 constexpr std::array kInterpolationExtras{
     plugin::SettingDescriptorExtras{
         .mapping = kInterpolationMapping, .applies_when = kSubtractiveConditions, .applies_any = kInterpolationAny[0]},
@@ -240,7 +242,7 @@ constexpr std::array kInterpolationExtras{
 constexpr plugin::SettingDescriptorExtras transpose_extras(std::string_view partner,
                                                            std::span<const plugin::SettingCondition> when = {},
                                                            std::span<const Alternatives> any = {}) {
-	return {.mapping = {.kind = plugin::DisplayMappingKind::TRANSPOSE_CENTS, .partner = partner},
+	return {.mapping = {.kind = plugin::DisplayMappingKind::TransposeCents, .partner = partner},
 	        .applies_when = when,
 	        .applies_any = any};
 }
@@ -266,19 +268,19 @@ constexpr int32_t kFreeRunning = -1;
 
 #define OSC_ROWS(n)                                                                                                    \
 	SettingInfo{.path = "osc" #n "/type",                                                                              \
-	            .kind = CHOICE,                                                                                        \
+	            .kind = Choice,                                                                                        \
 	            .choices = kOscTypes,                                                                                  \
 	            .default_value = std::to_underlying(OscType::SQUARE),                                                  \
 	            .extras = &kOscTypeExtras[n - 1]},                                                                     \
 	    SettingInfo{.path = "osc" #n "/transpose",                                                                     \
 	                .min = -kTransposeRange,                                                                           \
 	                .max = kTransposeRange,                                                                            \
-	                .units = plugin::SettingUnits::CENTS,                                                              \
+	                .units = plugin::SettingUnits::Cents,                                                              \
 	                .extras = &kOscTransposeExtras[n - 1]},                                                            \
 	    SettingInfo{.path = "osc" #n "/cents",                                                                         \
 	                .min = -kCentsRange,                                                                               \
 	                .max = kCentsRange,                                                                                \
-	                .units = plugin::SettingUnits::CENTS,                                                              \
+	                .units = plugin::SettingUnits::Cents,                                                              \
 	                .extras = &kOscCentsExtras[n - 1]},                                                                \
 	    SettingInfo{.path = "osc" #n "/retrigPhase",                                                                   \
 	                .min = kPhaseMin,                                                                                  \
@@ -286,23 +288,23 @@ constexpr int32_t kFreeRunning = -1;
 	                .default_value = kFreeRunning,                                                                     \
 	                .extras = &kOscPhaseExtras[n - 1]},                                                                \
 	    SettingInfo{.path = "osc" #n "/loopMode",                                                                      \
-	                .kind = CHOICE,                                                                                    \
+	                .kind = Choice,                                                                                    \
 	                .choices = kLoopModes,                                                                             \
-	                .extras = &kSamplePlaybackExtras[n - 1]},                                                          \
-	    SettingInfo{.path = "osc" #n "/reversed", .kind = BOOL, .extras = &kSamplePlaybackExtras[n - 1]},              \
-	    SettingInfo{.path = "osc" #n "/timeStretchEnable", .kind = BOOL, .extras = &kSamplePlaybackExtras[n - 1]},     \
+	                .extras = &kSamplePlaybackExtras[(n) - 1]},                                                        \
+	    SettingInfo{.path = "osc" #n "/reversed", .kind = Bool, .extras = &kSamplePlaybackExtras[(n) - 1]},            \
+	    SettingInfo{.path = "osc" #n "/timeStretchEnable", .kind = Bool, .extras = &kSamplePlaybackExtras[(n) - 1]},   \
 	    SettingInfo{                                                                                                   \
-	        .path = "osc" #n "/timeStretchAmount", .min = -48, .max = 48, .extras = &kSamplePlaybackExtras[n - 1]},    \
-	    SettingInfo{.path = "osc" #n "/linearInterpolation", .kind = BOOL, .extras = &kInterpolationExtras[n - 1]},    \
-	    SettingInfo{.path = "osc" #n "/sampleRanges", .kind = STRUCTURED},                                             \
-	    SettingInfo{.path = "osc" #n "/wavetableRanges", .kind = STRUCTURED},                                          \
-	    SettingInfo{.path = "osc" #n "/fileName", .kind = STRUCTURED}, SettingInfo {                                   \
-		.path = "osc" #n "/zone", .kind = STRUCTURED                                                                   \
+	        .path = "osc" #n "/timeStretchAmount", .min = -48, .max = 48, .extras = &kSamplePlaybackExtras[(n) - 1]},  \
+	    SettingInfo{.path = "osc" #n "/linearInterpolation", .kind = Bool, .extras = &kInterpolationExtras[(n) - 1]},  \
+	    SettingInfo{.path = "osc" #n "/sampleRanges", .kind = Structured},                                             \
+	    SettingInfo{.path = "osc" #n "/wavetableRanges", .kind = Structured},                                          \
+	    SettingInfo{.path = "osc" #n "/fileName", .kind = Structured}, SettingInfo {                                   \
+		.path = "osc" #n "/zone", .kind = Structured                                                                   \
 	}
 
 /// An LFO's sync menu: one value over its level and its type row, @p partner.
 constexpr plugin::SettingDescriptorExtras lfo_sync_extras(std::string_view partner) {
-	return {.mapping = {.kind = plugin::DisplayMappingKind::COMBINED_SYNC, .partner = partner}};
+	return {.mapping = {.kind = plugin::DisplayMappingKind::CombinedSync, .partner = partner}};
 }
 constexpr std::array kLfoSyncExtras{lfo_sync_extras("lfo1/syncType"), lfo_sync_extras("lfo2/syncType"),
                                     lfo_sync_extras("lfo3/syncType"), lfo_sync_extras("lfo4/syncType")};
@@ -312,16 +314,16 @@ constexpr std::array kLfoSyncExtras{lfo_sync_extras("lfo1/syncType"), lfo_sync_e
 // writes.
 #define LFO_ROWS(n)                                                                                                    \
 	SettingInfo{.path = "lfo" #n "/type",                                                                              \
-	            .kind = CHOICE,                                                                                        \
+	            .kind = Choice,                                                                                        \
 	            .choices = kLfoTypes,                                                                                  \
 	            .default_value = std::to_underlying(LFOType::TRIANGLE)},                                               \
 	    SettingInfo{.path = "lfo" #n "/syncLevel",                                                                     \
 	                .min = 0,                                                                                          \
 	                .max = plugin::kMaxSyncLevel,                                                                      \
-	                .units = plugin::SettingUnits::SYNC_LEVEL,                                                         \
+	                .units = plugin::SettingUnits::SyncLevel,                                                          \
 	                .extras = &kLfoSyncExtras[n - 1]},                                                                 \
 	    SettingInfo {                                                                                                  \
-		.path = "lfo" #n "/syncType", .kind = CHOICE, .choices = kSyncTypes                                            \
+		.path = "lfo" #n "/syncType", .kind = Choice, .choices = kSyncTypes                                            \
 	}
 
 /// The follow input shows for an MPE envelope alone.
@@ -339,14 +341,14 @@ constexpr std::array<plugin::SettingDescriptorExtras, 4> kEnvelopeFollowExtras{{
 // An envelope's settings are main's `envelopeNSettings` attributes: its mode, its one curve control (classic 32) and
 // what MPE mode follows.
 #define ENVELOPE_ROWS(n)                                                                                               \
-	SettingInfo{.path = "envelope" #n "Settings/mode", .kind = CHOICE, .choices = kEnvelopeModes},                     \
+	SettingInfo{.path = "envelope" #n "Settings/mode", .kind = Choice, .choices = kEnvelopeModes},                     \
 	    SettingInfo{.path = "envelope" #n "Settings/curve",                                                            \
 	                .choices = {},                                                                                     \
 	                .min = synth::kMinCurve,                                                                           \
 	                .max = synth::kMaxCurve,                                                                           \
 	                .default_value = synth::kClassicCurve},                                                            \
 	    SettingInfo {                                                                                                  \
-		.path = "envelope" #n "Settings/follow", .kind = CHOICE, .choices = kEnvelopeFollows,                          \
+		.path = "envelope" #n "Settings/follow", .kind = Choice, .choices = kEnvelopeFollows,                          \
 		.extras = &kEnvelopeFollowExtras[(n) - 1]                                                                      \
 	}
 
@@ -355,12 +357,12 @@ constexpr std::array<plugin::SettingDescriptorExtras, 4> kEnvelopeFollowExtras{{
 	            .min = -kTransposeRange,                                                                               \
 	            .max = kTransposeRange,                                                                                \
 	            .default_value = kDefaultModulatorTranspose[n - 1],                                                    \
-	            .units = plugin::SettingUnits::CENTS,                                                                  \
+	            .units = plugin::SettingUnits::Cents,                                                                  \
 	            .extras = &kModulatorTransposeExtras[n - 1]},                                                          \
 	    SettingInfo{.path = "modulator" #n "/cents",                                                                   \
 	                .min = -kCentsRange,                                                                               \
 	                .max = kCentsRange,                                                                                \
-	                .units = plugin::SettingUnits::CENTS,                                                              \
+	                .units = plugin::SettingUnits::Cents,                                                              \
 	                .extras = &kFmExtras},                                                                             \
 	    SettingInfo {                                                                                                  \
 		.path = "modulator" #n "/retrigPhase", .min = kPhaseMin, .max = kPhaseMax,                                     \
@@ -369,21 +371,21 @@ constexpr std::array<plugin::SettingDescriptorExtras, 4> kEnvelopeFollowExtras{{
 
 constexpr std::array kRows{
     SettingInfo{.path = "polyphonic",
-                .kind = CHOICE,
+                .kind = Choice,
                 .choices = kPolyphony,
                 .default_value = std::to_underlying(PolyphonyMode::POLY),
                 .extras = &kPolyphonyExtras},
     SettingInfo{.path = "voicePriority",
-                .kind = CHOICE,
+                .kind = Choice,
                 .choices = plugin::kVoicePriorityWords,
-                .default_value = std::to_underlying(plugin::VoicePriority::MEDIUM)},
-    SettingInfo{.path = "mode", .kind = CHOICE, .choices = kSynthModes, .extras = &kModeExtras},
+                .default_value = std::to_underlying(plugin::VoicePriority::Medium)},
+    SettingInfo{.path = "mode", .kind = Choice, .choices = kSynthModes, .extras = &kModeExtras},
     SettingInfo{.path = "transpose",
                 .min = -kTransposeRange,
                 .max = kTransposeRange,
-                .units = plugin::SettingUnits::CENTS,
+                .units = plugin::SettingUnits::Cents,
                 .extras = &kTransposeExtras},
-    SettingInfo{.path = "cents", .min = -kCentsRange, .max = kCentsRange, .units = plugin::SettingUnits::CENTS},
+    SettingInfo{.path = "cents", .min = -kCentsRange, .max = kCentsRange, .units = plugin::SettingUnits::Cents},
     // A file holds any limit 1–127; the menu offers 0 (off) to kMaxVoicesMenu.
     SettingInfo{.path = "maxVoices",
                 .min = 1,
@@ -397,18 +399,18 @@ constexpr std::array kRows{
                 .extras = &kMaxVoicesExtras},
     OSC_ROWS(1),
     OSC_ROWS(2),
-    SettingInfo{.path = "osc2/oscillatorSync", .kind = BOOL, .extras = &kOscSyncExtras},
+    SettingInfo{.path = "osc2/oscillatorSync", .kind = Bool, .extras = &kOscSyncExtras},
     SettingInfo{.path = "dx7/transpose",
                 .choices = {},
                 .min = -kTransposeRange,
                 .max = kTransposeRange,
-                .units = plugin::SettingUnits::CENTS,
+                .units = plugin::SettingUnits::Cents,
                 .extras = &kDx7TransposeExtras},
     SettingInfo{.path = "dx7/cents",
                 .choices = {},
                 .min = -kCentsRange,
                 .max = kCentsRange,
-                .units = plugin::SettingUnits::CENTS,
+                .units = plugin::SettingUnits::Cents,
                 .extras = &kDx7Extras},
     SettingInfo{.path = "dx7/retrigPhase",
                 .choices = {},
@@ -426,7 +428,7 @@ constexpr std::array kRows{
     ENVELOPE_ROWS(4),
     MODULATOR_ROWS(1),
     MODULATOR_ROWS(2),
-    SettingInfo{.path = "modulator2/toModulator1", .kind = BOOL, .extras = &kFmExtras},
+    SettingInfo{.path = "modulator2/toModulator1", .kind = Bool, .extras = &kFmExtras},
     SettingInfo{.path = "unison/num", .min = 1, .max = kMaxUnisonVoices, .default_value = 1},
     SettingInfo{.path = "unison/detune", .min = 0, .max = kMaxUnisonDetune, .default_value = kDefaultUnisonDetune},
     SettingInfo{.path = "unison/spread", .min = 0, .max = kMaxUnisonSpread},
@@ -483,7 +485,7 @@ std::optional<serialization::Value> canonical_setting(std::string_view path, con
 	if (!check_setting(path, value)) {
 		return std::nullopt;
 	}
-	if (plugin::find_setting(kSettings, path)->kind == INTEGER) {
+	if (plugin::find_setting(kSettings, path)->kind == Integer) {
 		return serialization::Value::makeNumber(*plugin::whole_number(*serialization::text_of(&value)));
 	}
 	return value;
@@ -543,7 +545,7 @@ Answer oscillator_value(const SoundState& state, std::string_view path, bool hel
 	const bool sample = held || type == OscType::SAMPLE;
 	const bool input = held || type == OscType::INPUT_L || type == OscType::INPUT_R || type == OscType::INPUT_STEREO;
 	if (rest == "linearInterpolation") {
-		return !fm && (sample || input) ? flag(playback.interpolation == plugin::InterpolationMode::LINEAR)
+		return !fm && (sample || input) ? flag(playback.interpolation == plugin::InterpolationMode::Linear)
 		                                : std::nullopt;
 	}
 	if (rest == "loopMode" || rest == "reversed" || rest == "timeStretchEnable" || rest == "timeStretchAmount") {
@@ -687,7 +689,7 @@ Answer unison_value(const SoundState& state, std::string_view path) {
 /// A row's answer, by the family its path's prefix names (an effect's row by the effects' own reader).
 Answer any_value(const SoundState& state, std::string_view path, bool held = false) {
 	const SettingInfo* row = plugin::find_setting(kSettings, path);
-	if (row == nullptr || row->kind == STRUCTURED) {
+	if (row == nullptr || row->kind == Structured) {
 		return std::nullopt;
 	}
 	if (plugin::find_setting(effects::kEffectSettings, path) != nullptr) {
@@ -780,7 +782,7 @@ bool write_oscillator(SoundState& state, std::string_view path, const serializat
 	}
 	synth::SamplePlayback& playback = sample_playback_of(state, *s);
 	if (rest == "linearInterpolation") {
-		playback.interpolation = n != 0 ? plugin::InterpolationMode::LINEAR : plugin::InterpolationMode::SMOOTH;
+		playback.interpolation = n != 0 ? plugin::InterpolationMode::Linear : plugin::InterpolationMode::Smooth;
 	}
 	else if (rest == "loopMode") {
 		playback.repeat_mode = static_cast<SampleRepeatMode>(n);
@@ -916,7 +918,7 @@ std::optional<int32_t> held_setting(const SoundState& state, std::string_view pa
 	if (!value) {
 		return std::nullopt;
 	}
-	if (row->kind == CHOICE) {
+	if (row->kind == Choice) {
 		return plugin::stored_value(*row, value->str());
 	}
 	const std::optional<int64_t> n = plugin::whole_number(value->str());
@@ -941,7 +943,7 @@ bool takes_setting(const SoundState& state, std::string_view path) {
 std::vector<std::string_view> write_setting(SoundState& state, std::string_view path,
                                             const serialization::Value& value) {
 	const SettingInfo* row = plugin::find_setting(kSettings, path);
-	if (row == nullptr || row->kind == STRUCTURED) {
+	if (row == nullptr || row->kind == Structured) {
 		return {};
 	}
 	const SoundState before = state;

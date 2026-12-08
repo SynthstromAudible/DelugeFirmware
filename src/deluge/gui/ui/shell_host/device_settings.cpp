@@ -752,7 +752,7 @@ std::optional<Value> load_features(const SettingInfo& row) {
 	// The file may hold any number: an on/off feature is on only at 1, as every reader of it tests
 	// (`RuntimeFeatureSettings::isOn`), and a value past a feature's choices reads clamped into them.
 	const uint32_t value = runtimeFeatureSettings.get(legacy_type(feature->id));
-	return row.kind == plugin::SettingKind::BOOL ? flag(value == RuntimeFeatureStateToggle::On) : choice(row, value);
+	return row.kind == plugin::SettingKind::Bool ? flag(value == RuntimeFeatureStateToggle::On) : choice(row, value);
 }
 
 /// @brief The community features' rows.

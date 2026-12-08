@@ -79,7 +79,7 @@ describe arp_params("arp/params.h", ${
 		for (std::size_t i = 0; i < arp::kParamCount; ++i) {
 			const ParamInfo& mine = arp::kParams[i].info;
 			expect(std::string{mine.file_name}).to_equal(std::string{kFileNames[i]});
-			expect(static_cast<int32_t>(mine.mapping)).to_equal(static_cast<int32_t>(deluge::plugin::MappingKind::STANDARD));
+			expect(static_cast<int32_t>(mine.mapping)).to_equal(static_cast<int32_t>(deluge::plugin::MappingKind::Standard));
 			expect(mine.flags == deluge::plugin::ParamFlags{}).to_equal(true);
 		}
 	});

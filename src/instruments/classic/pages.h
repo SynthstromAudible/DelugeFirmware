@@ -64,11 +64,11 @@ struct PressInputs {
 	namespace setting = effects::setting;
 	plugin::RemoteSlot slot{.param = target, .press_param = std::nullopt};
 	const auto step = [&slot](plugin::ParamId setting_id) {
-		slot.press = plugin::PressAction::STEP_SETTING;
+		slot.press = plugin::PressAction::StepSetting;
 		slot.press_param = setting_id;
 	};
 	if (target == param::kStutterRate) {
-		slot.press = plugin::PressAction::HOLD_STUTTER;
+		slot.press = plugin::PressAction::HoldStutter;
 	}
 	else if (target == param::kDelayRate) {
 		step(in.alt_delay ? setting::kDelaySyncType : setting::kDelayPingPong);
@@ -83,13 +83,13 @@ struct PressInputs {
 		step(setting::kHpfMode);
 	}
 	else if (target == param::kReverbAmount) {
-		slot.press = plugin::PressAction::REVERB_PRESET;
+		slot.press = plugin::PressAction::ReverbPreset;
 	}
 	else if (is_sidechain_cable(target)) {
 		step(setting::kSidechainSyncLevel);
 	}
 	else if ((target == param::kLpfFrequency || target == param::kHpfFrequency || target == param::kTreble) && !in.fm) {
-		slot.press = plugin::PressAction::NEXT_PAGE;
+		slot.press = plugin::PressAction::NextPage;
 	}
 	return slot;
 }

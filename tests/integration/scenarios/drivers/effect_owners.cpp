@@ -60,13 +60,13 @@ void check(bool ok, const char* what) {
 void checkOwner(deluge::model::LaneOwner owner, const char* name) {
 	using deluge::serialization::Value;
 	deluge::edits::changeEffect(owner, "delay/pingPong", Value::makeNumber(0));
-	deluge::edits::changeEffect(owner, "delay/syncLevel", Value::makeNumber(static_cast<int32_t>(SyncLevel::EIGHTH)));
+	deluge::edits::changeEffect(owner, "delay/syncLevel", Value::makeNumber(static_cast<int32_t>(SyncLevel::Eighth)));
 	deluge::edits::changeEffect(owner, "sidechain/release", Value::makeNumber(4242));
 	deluge::edits::changeEffect(owner, "audioCompressor/ratio", Value::makeNumber(7 << 24));
 	deluge::edits::changeEffect(owner, "stutter/reverse", Value::makeNumber(1));
 	deluge::edits::changeEffect(owner, "lpfMode", Value::makeScalar("SVF_Band"));
 	const deluge::effects::EffectStates& record = deluge::model::effects_owner_of(owner)->effects();
-	check(!record.delay.ping_pong && record.delay.sync_level == SyncLevel::EIGHTH && record.sidechain.release == 4242
+	check(!record.delay.ping_pong && record.delay.sync_level == SyncLevel::Eighth && record.sidechain.release == 4242
 	          && record.compressor.ratio == (7 << 24) && record.stutter.reversed
 	          && record.filter.lpf_mode == FilterMode::SVF_BAND,
 	      name);

@@ -16,9 +16,9 @@ describe sync_swing("swing intervals", ${
 		expect(clamp_swing_interval(1000)).to_equal(kMaxSwingInterval);
 	});
 	it("finds a sync type's choice index", _ {
-		expect(sync_type_choice(SyncType::EVEN)).to_equal(0);
-		expect(sync_type_choice(SyncType::TRIPLET)).to_equal(1);
-		expect(sync_type_choice(SyncType::DOTTED)).to_equal(2);
+		expect(sync_type_choice(SyncType::Even)).to_equal(0);
+		expect(sync_type_choice(SyncType::Triplet)).to_equal(1);
+		expect(sync_type_choice(SyncType::Dotted)).to_equal(2);
 	});
 	it("counts every combined sync value", _ {
 		expect(kNumCombinedSyncValues).to_equal(28);

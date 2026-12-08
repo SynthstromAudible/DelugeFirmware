@@ -191,7 +191,7 @@ std::optional<int32_t> held_effect_setting(const EffectStates& states, std::stri
 	if (row == nullptr || !value) {
 		return std::nullopt;
 	}
-	if (row->kind == plugin::SettingKind::CHOICE) {
+	if (row->kind == plugin::SettingKind::Choice) {
 		return plugin::stored_value(*row, value->str());
 	}
 	// Any other row's held text is a whole number (a BOOL's too), read without the row's bounds.

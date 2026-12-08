@@ -128,7 +128,7 @@ struct Addresses {
 	std::optional<project::LaneAddress> lane;        ///< the kit lane edited: its arp
 	std::optional<project::NoteRowAddress> note_row; ///< the note row edited: a kit row's bend range
 	/// What plays the track or clip, which the model does not hold: the host's root knows it.
-	plugin::SettingContext::Instrument instrument{plugin::SettingContext::Instrument::NONE};
+	plugin::SettingContext::Instrument instrument{plugin::SettingContext::Instrument::None};
 	/// The output a source-indexed target's `*` names: the menu's selector's choice (`MenuContext::source_index`); none
 	/// resolves a source-indexed target to nothing.
 	std::optional<uint8_t> source_index{};

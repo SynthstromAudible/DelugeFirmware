@@ -102,7 +102,7 @@ inline instruments::classic::SoundState plain_sound(instruments::classic::SynthM
 	detail::put(s, "modulator1/retrigPhase", "-1");
 	detail::put(s, "modulator2/retrigPhase", "7");
 	detail::put(s, "modulator2/toModulator1", "1");
-	detail::put(s, "lfo2/syncLevel", std::to_string(std::to_underlying(plugin::SyncLevel::EIGHTH)));
+	detail::put(s, "lfo2/syncLevel", std::to_string(std::to_underlying(plugin::SyncLevel::Eighth)));
 	if (mode == SynthMode::DX7) {
 		set_engine(s, mode); // the mode row offers the DX7 with its pages
 	}
@@ -177,9 +177,9 @@ inline std::vector<std::pair<std::string, instruments::classic::SoundState>> cor
 	states.emplace_back("wavetable", wavetable);
 
 	SoundState synced =
-	    with(SoundState{}, "lfo2/syncLevel", std::to_string(std::to_underlying(plugin::SyncLevel::EIGHTH)));
-	sound_effects(synced).delay.sync_level = plugin::SyncLevel::QUARTER;
-	sound_effects(synced).sidechain.sync_level = plugin::SyncLevel::SIXTEENTH;
+	    with(SoundState{}, "lfo2/syncLevel", std::to_string(std::to_underlying(plugin::SyncLevel::Eighth)));
+	sound_effects(synced).delay.sync_level = plugin::SyncLevel::Quarter;
+	sound_effects(synced).sidechain.sync_level = plugin::SyncLevel::Sixteenth;
 	states.emplace_back("synced", synced);
 
 	SoundState nonzero = SoundState{};

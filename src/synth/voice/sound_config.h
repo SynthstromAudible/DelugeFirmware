@@ -34,7 +34,7 @@ namespace deluge::synth {
 
 /// @brief How a sound's voices are allocated and tuned.
 struct Voicing {
-	VoicePriority priority{VoicePriority::MEDIUM}; ///< ranks the sound's voices for stealing
+	VoicePriority priority{VoicePriority::Medium}; ///< ranks the sound's voices for stealing
 	PolyphonyMode polyphony{PolyphonyMode::POLY};
 	uint8_t max_voices{8};
 	int16_t transpose{0};      ///< the master transpose, semitones
@@ -75,7 +75,7 @@ struct SourceConfig {
 	dsp::fixed::FineTune tune;         ///< the cents as a phase-increment multiplier
 	SampleRepeatMode repeat_mode{SampleRepeatMode::CUT};
 	int32_t time_stretch_amount{0}; ///< a stretched sample's speed offset
-	InterpolationMode interpolation_mode{InterpolationMode::LINEAR};
+	InterpolationMode interpolation_mode{InterpolationMode::Linear};
 	bool pitch_and_speed_independent{false};
 	bool reversed{false};
 	bool operator==(const SourceConfig&) const = default;

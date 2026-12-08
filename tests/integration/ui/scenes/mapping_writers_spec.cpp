@@ -97,7 +97,7 @@ bool fieldMatches(::Song& song, const MappingTarget& target, const ::LearnedMIDI
 /// @brief A patched param of a sound, as the table names it.
 deluge::project::ParamTarget patched(int32_t p) {
 	return deluge::project::engine_target(
-	    deluge::bridge::controlTargetOf(deluge::modulation::knobParam(p), params::Kind::UNPATCHED_SOUND).id.value);
+	    deluge::bridge::controlTargetOf(deluge::modulation::knobParam(p), params::Kind::UnpatchedSound).id.value);
 }
 
 /// @brief An unpatched param of @p kind, as the table names it.
@@ -302,7 +302,7 @@ describe mapping_writers("the mapping table through the runtime's structural ste
 	it("copies an audio track's knobs to its clone, device included", _ {
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
 		const OwnerParamTarget knob{{ControlsAddress::Kind::OUTPUT, *f.output->id()},
-		                       unpatched(params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_VOLUME)};
+		                       unpatched(params::Kind::UnpatchedGlobal, params::UNPATCHED_VOLUME)};
 		deluge::edits::learnMappingFor(fromAbsentDevice(knobCc(0, 7)), knob);
 		deluge::midi::takeoverStore().at(knob, fromAbsentDevice(knobCc(0, 7))).previous = 515;
 		AudioOutput* clone = f.song->createNewAudioOutput();
@@ -765,7 +765,7 @@ describe mapping_writers("the mapping table through the runtime's structural ste
 		expect(indexedKnobs(*f.song, owner, 2, 74).empty()).to_be_true();
 
 		const OwnerParamTarget songVolume{{ControlsAddress::Kind::SONG, 0},
-		                             unpatched(params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_VOLUME)};
+		                             unpatched(params::Kind::UnpatchedGlobal, params::UNPATCHED_VOLUME)};
 		deluge::edits::learnMappingFor(knobCc(0, 7), songVolume);
 		expect(indexPlays(*f.song, songVolume, 0, 7)).to_be_true();
 	});
@@ -774,12 +774,12 @@ describe mapping_writers("the mapping table through the runtime's structural ste
 		spec::SongFixture f = spec::make_kit_song();
 		SoundDrum* drum = spec::add_drum<SoundDrum>(f);
 		const OwnerParamTarget rowParam{{ControlsAddress::Kind::DRUM, *drum->id()},
-		                           unpatched(params::Kind::UNPATCHED_SOUND, params::UNPATCHED_PORTAMENTO)};
+		                           unpatched(params::Kind::UnpatchedSound, params::UNPATCHED_PORTAMENTO)};
 		deluge::edits::learnMappingFor(knobCc(1, 20), rowParam);
 		expect(indexPlays(*f.song, rowParam, 1, 20)).to_be_true();
 		auto* kit = static_cast<Kit*>(f.instrument);
 		const OwnerParamTarget kitParam{{ControlsAddress::Kind::OUTPUT, *kit->id()},
-		                           unpatched(params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_LPF_FREQ)};
+		                           unpatched(params::Kind::UnpatchedGlobal, params::UNPATCHED_LPF_FREQ)};
 		deluge::edits::learnMappingFor(knobCc(2, 21), kitParam);
 		expect(indexPlays(*f.song, kitParam, 2, 21)).to_be_true();
 		expect(indexedKnobs(*f.song, kitParam.owner, 2, 22).size()).to_equal(size_t{0}, "the kit's knobs on CC 22");
@@ -793,8 +793,8 @@ describe mapping_writers("the mapping table through the runtime's structural ste
 		const OwnerParamTarget volume{owner, patched(params::LOCAL_VOLUME)};
 		OwnerParamTarget outside = volume;
 		outside.param.space = deluge::project::ParamSpace::MIDI_CC;
-		expect(deluge::bridge::knobOfControl(volume.param, params::Kind::UNPATCHED_SOUND).has_value()).to_be_true();
-		expect(deluge::bridge::knobOfControl(outside.param, params::Kind::UNPATCHED_SOUND).has_value()).to_be_false();
+		expect(deluge::bridge::knobOfControl(volume.param, params::Kind::UnpatchedSound).has_value()).to_be_true();
+		expect(deluge::bridge::knobOfControl(outside.param, params::Kind::UnpatchedSound).has_value()).to_be_false();
 		deluge::edits::learnMappingFor(knobCc(1, 74), volume);
 		expect(indexPlays(*f.song, volume, 1, 74)).to_be_true();
 		f.song->project.mappings.learn(Mapping{.source = knobCc(1, 74), .target = outside});
@@ -846,7 +846,7 @@ describe mapping_writers("the mapping table through the runtime's structural ste
 	it("clears a knob's relative flag in the table when a CC between 16 and 111 shows it is absolute", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		const OwnerParamTarget knob{{ControlsAddress::Kind::SONG, 0},
-		                       unpatched(params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_VOLUME)};
+		                       unpatched(params::Kind::UnpatchedGlobal, params::UNPATCHED_VOLUME)};
 		Command source = knobCc(0, 7);
 		source.device = MidiDeviceRef{.port = MidiDeviceRef::Port::DIN};
 		deluge::edits::learnMappingFor(source, knob);
@@ -912,7 +912,7 @@ describe mapping_writers("the mapping table through the runtime's structural ste
 	it("gives a clone whose held copy the render lost its source's knobs and the position they last saw", _ {
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
 		const OwnerParamTarget knob{{ControlsAddress::Kind::OUTPUT, *f.output->id()},
-		                            unpatched(params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_VOLUME)};
+		                            unpatched(params::Kind::UnpatchedGlobal, params::UNPATCHED_VOLUME)};
 		deluge::edits::learnMappingFor(fromAbsentDevice(knobCc(0, 7)), knob);
 		deluge::midi::takeoverStore().at(knob, fromAbsentDevice(knobCc(0, 7))).previous = 321;
 		AudioOutput* clone = f.song->createNewAudioOutput();
@@ -940,7 +940,7 @@ describe mapping_writers("the mapping table through the runtime's structural ste
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
 		const uint32_t source = *f.output->id();
 		const OwnerParamTarget knob{{ControlsAddress::Kind::OUTPUT, source},
-		                            unpatched(params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_VOLUME)};
+		                            unpatched(params::Kind::UnpatchedGlobal, params::UNPATCHED_VOLUME)};
 		deluge::edits::learnMappingFor(knobCc(0, 7), knob);
 		AudioOutput* clone = f.song->createNewAudioOutput();
 		deluge::midi::refreshMappingIndex();
@@ -968,7 +968,7 @@ describe mapping_writers("the mapping table through the runtime's structural ste
 	it("copies a clone's knobs once when the render's held copy lands", _ {
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
 		const OwnerParamTarget knob{{ControlsAddress::Kind::OUTPUT, *f.output->id()},
-		                            unpatched(params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_VOLUME)};
+		                            unpatched(params::Kind::UnpatchedGlobal, params::UNPATCHED_VOLUME)};
 		deluge::edits::learnMappingFor(knobCc(0, 7), knob);
 		AudioOutput* clone = f.song->createNewAudioOutput();
 		deluge::memory::noteRenderBlock(true);
@@ -985,7 +985,7 @@ describe mapping_writers("the mapping table through the runtime's structural ste
 	it("copies nothing, and makes no device entry, for a clone that left the song before its held copy lands", _ {
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
 		const OwnerParamTarget knob{{ControlsAddress::Kind::OUTPUT, *f.output->id()},
-		                            unpatched(params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_VOLUME)};
+		                            unpatched(params::Kind::UnpatchedGlobal, params::UNPATCHED_VOLUME)};
 		Command source = knobCc(0, 7);
 		source.device = MidiDeviceRef{
 		    .port = MidiDeviceRef::Port::HOSTED, .name = "Gone Clone Device", .vendor_id = 0x4321, .product_id = 0x8765};

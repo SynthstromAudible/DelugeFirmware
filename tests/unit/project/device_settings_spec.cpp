@@ -39,10 +39,10 @@ describe device_settings("the DEVICE setting group", ${
 	it("gives every CHOICE row choices, and every row a default it can store", _ {
 		for (const SettingInfo& row : device_table()) {
 			const std::string at{row.path};
-			if (row.kind == SettingKind::CHOICE) {
+			if (row.kind == SettingKind::Choice) {
 				expect(row.choices.empty()).to_be_false(at + " has no choices");
 			}
-			if (row.kind == SettingKind::INTEGER) {
+			if (row.kind == SettingKind::Integer) {
 				to_be_at_least(expect(row.default_value), row.min);
 				to_be_at_least(expect(row.max), row.default_value);
 			}
@@ -61,7 +61,7 @@ describe device_settings("the DEVICE setting group", ${
 			const SettingInfo* row = deluge::plugin::find_setting(device_table(), path);
 			expect(row).not_().to_be_null(path);
 			if (row != nullptr) {
-				expect(row->kind).to_equal(SettingKind::BOOL);
+				expect(row->kind).to_equal(SettingKind::Bool);
 				expect(row->default_value).to_equal(0);
 			}
 			const std::optional<DevicePath> named = device_path::disabled_scale(static_cast<size_t>(scale));
@@ -77,9 +77,9 @@ describe device_settings("the DEVICE setting group", ${
 			int32_t default_value;
 		};
 		const Named named[] = {
-		    {device_path::kPatchCablePolarity, SettingKind::CHOICE, 1},
-		    {device_path::kShortcutsVersion, SettingKind::CHOICE, static_cast<int32_t>(ShortcutsVersion::V3)},
-		    {device_path::kPlayCursor, SettingKind::CHOICE, static_cast<int32_t>(FlashCursor::SLOW)},
+		    {device_path::kPatchCablePolarity, SettingKind::Choice, 1},
+		    {device_path::kShortcutsVersion, SettingKind::Choice, static_cast<int32_t>(ShortcutsVersion::V3)},
+		    {device_path::kPlayCursor, SettingKind::Choice, static_cast<int32_t>(FlashCursor::SLOW)},
 		};
 		for (const Named& want : named) {
 			const SettingInfo* row = deluge::plugin::find_setting(device_table(), want.path);
@@ -102,7 +102,7 @@ describe device_settings("the DEVICE setting group", ${
 		if (row == nullptr) {
 			return;
 		}
-		expect(row->kind).to_equal(SettingKind::CHOICE);
+		expect(row->kind).to_equal(SettingKind::Choice);
 		expect(row->default_value).to_equal(static_cast<int32_t>(std::to_underlying(Mode::DELUGE)));
 		struct Choice {
 			Mode mode;
@@ -190,9 +190,9 @@ describe device_settings("the DEVICE setting group", ${
 			if (row == nullptr) {
 				continue;
 			}
-			expect(row->kind).to_equal(is_toggle(info) ? SettingKind::BOOL : SettingKind::CHOICE);
+			expect(row->kind).to_equal(is_toggle(info) ? SettingKind::Bool : SettingKind::Choice);
 			expect(row->default_value).to_equal(static_cast<int32_t>(info.default_value));
-			if (row->kind == SettingKind::CHOICE) {
+			if (row->kind == SettingKind::Choice) {
 				expect(row->choices.data()).to_equal(info.choices.data());
 				expect(row->choices.size()).to_equal(info.choices.size());
 			}

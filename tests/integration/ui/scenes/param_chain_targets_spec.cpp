@@ -71,11 +71,11 @@ describe param_chain_targets("a param node a sound and a host chain share", ${
 		const MenuContext on_row = spec::ctx_of(*kit.song, deluge::gui::menuViewOf(kit.clip), 0, false, false, false, false);
 		const MenuContext on_fx = spec::ctx_of(*kit.song, deluge::gui::menuViewOf(kit.clip), 0, false, false, false, true);
 		const auto row_bass = [&] {
-			return playing(*kit.song, OwnerId::drum(*drum->id()), params::Kind::UNPATCHED_SOUND, params::UNPATCHED_BASS,
+			return playing(*kit.song, OwnerId::drum(*drum->id()), params::Kind::UnpatchedSound, params::UNPATCHED_BASS,
 			               kit.clip->id());
 		};
 		const auto kit_bass = [&] {
-			return playing(*kit.song, OwnerId::instrument(*kit.instrument->id()), params::Kind::UNPATCHED_GLOBAL,
+			return playing(*kit.song, OwnerId::instrument(*kit.instrument->id()), params::Kind::UnpatchedGlobal,
 			               params::UNPATCHED_BASS, kit.clip->id());
 		};
 		const auto fx_before = kit_bass();
@@ -93,11 +93,11 @@ describe param_chain_targets("a param node a sound and a host chain share", ${
 		audio.song->setCurrentClip(audio.clip);
 		const MenuContext on_audio = spec::ctx_of(*audio.song, deluge::gui::menuViewOf(audio.clip), 0, false, false, false, false);
 		const auto clip_bass = [&] {
-			return playing(*audio.song, OwnerId::clip(audio.clip->id()), params::Kind::UNPATCHED_GLOBAL,
+			return playing(*audio.song, OwnerId::clip(audio.clip->id()), params::Kind::UnpatchedGlobal,
 			               params::UNPATCHED_BASS, std::nullopt);
 		};
 		const auto song_bass = [&] {
-			return playing(*audio.song, OwnerId::song(), params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_BASS,
+			return playing(*audio.song, OwnerId::song(), params::Kind::UnpatchedGlobal, params::UNPATCHED_BASS,
 			               std::nullopt);
 		};
 		const auto song_before = song_bass();

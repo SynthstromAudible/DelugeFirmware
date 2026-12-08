@@ -372,44 +372,44 @@ inline SettingContext context_of(Where where, Family family) {
 	SettingContext shown{};
 	switch (where) {
 	case Where::KIT_LANE:
-		shown.instrument = Instrument::SOUND_DRUM;
+		shown.instrument = Instrument::SoundDrum;
 		break;
 	case Where::MIDI_DRUM:
-		shown.instrument = Instrument::MIDI_DRUM;
+		shown.instrument = Instrument::MidiDrum;
 		break;
 	case Where::GATE_DRUM:
-		shown.instrument = Instrument::GATE_DRUM;
+		shown.instrument = Instrument::GateDrum;
 		break;
 	case Where::KIT:
 	case Where::KIT_GATE_ROW:
-		shown.instrument = Instrument::KIT;
+		shown.instrument = Instrument::Kit;
 		break;
 	case Where::MIDI_CLIP:
-		shown.instrument = Instrument::MIDI;
+		shown.instrument = Instrument::Midi;
 		break;
 	case Where::CV_CLIP:
-		shown.instrument = Instrument::CV;
+		shown.instrument = Instrument::Cv;
 		break;
 	case Where::AUDIO_CLIP:
-		shown.instrument = Instrument::AUDIO;
+		shown.instrument = Instrument::Audio;
 		break;
 	case Where::SONG:
-		shown.instrument = Instrument::NONE;
+		shown.instrument = Instrument::None;
 		break;
 	default:
-		shown.instrument = Instrument::SYNTH;
+		shown.instrument = Instrument::Synth;
 		break;
 	}
 	switch (family) {
 	case Family::SONG:
-		shown.owner = Owner::SONG;
+		shown.owner = Owner::Song;
 		break;
 	case Family::EFFECT:
 		// A synth's or an audio track's effects are the track's; the whole kit's own are the kit's.
-		shown.owner = where == Where::SONG                                    ? Owner::SONG
-		              : is_kit_lane(where)                                    ? Owner::KIT_LANE
-		              : (where == Where::KIT || where == Where::KIT_GATE_ROW) ? Owner::KIT
-		                                                                      : Owner::TRACK;
+		shown.owner = where == Where::SONG                                    ? Owner::Song
+		              : is_kit_lane(where)                                    ? Owner::KitLane
+		              : (where == Where::KIT || where == Where::KIT_GATE_ROW) ? Owner::Kit
+		                                                                      : Owner::Track;
 		break;
 	case Family::INSTRUMENT:
 	case Family::SOUND_ROUTING:
@@ -418,18 +418,18 @@ inline SettingContext context_of(Where where, Family family) {
 	case Family::ARP_HOST:
 		// A kit row's own sound, routing, note row and arp are the lane's; a synth's sound and routing the track's; a
 		// synth's arp and the whole kit's are the clip's.
-		shown.owner = is_kit_lane(where)                                                ? Owner::KIT_LANE
-		              : family == Family::INSTRUMENT || family == Family::SOUND_ROUTING ? Owner::TRACK
-		                                                                                : Owner::CLIP;
+		shown.owner = is_kit_lane(where)                                                ? Owner::KitLane
+		              : family == Family::INSTRUMENT || family == Family::SOUND_ROUTING ? Owner::Track
+		                                                                                : Owner::Clip;
 		break;
 	case Family::AUDIO_CLIP:
 	case Family::CLIP_VALUES:
 	case Family::CLIP:
-		shown.owner = Owner::CLIP;
+		shown.owner = Owner::Clip;
 		break;
 	case Family::INSTRUMENT_DEVICE:
 	case Family::AUDIO_INPUT:
-		shown.owner = Owner::TRACK;
+		shown.owner = Owner::Track;
 		break;
 	}
 	shown.audio_inputs_present = AudioEngine::micPluggedIn || AudioEngine::lineInPluggedIn;
@@ -471,7 +471,7 @@ inline std::span<const SettingInfo> table_of(Family family) {
 
 /// @p stored in its file form: a CHOICE's word, else the number.
 inline Value file_form(const SettingInfo& row, int32_t stored) {
-	if (row.kind == SettingKind::CHOICE) {
+	if (row.kind == SettingKind::Choice) {
 		return Value::makeScalar(std::string(row.choices[static_cast<size_t>(stored)]));
 	}
 	return Value::makeNumber(stored);
@@ -480,7 +480,7 @@ inline Value file_form(const SettingInfo& row, int32_t stored) {
 /// @p value as the row stores it: a CHOICE's index, else the number.
 inline std::optional<int32_t> stored_form(const SettingInfo& row, const Value& value) {
 	const std::string text = value.str();
-	if (row.kind == SettingKind::CHOICE) {
+	if (row.kind == SettingKind::Choice) {
 		for (size_t i = 0; i < row.choices.size(); ++i) {
 			if (row.choices[i] == text) {
 				return static_cast<int32_t>(i);
@@ -1150,8 +1150,8 @@ inline void check_scaled(auto& self, const Case& c) {
 
 inline void check(auto& self, const Case& c, std::string_view variant = {}) {
 	const SettingInfo& row = row_of(c);
-	if (row.kind == SettingKind::CHOICE
-	    && deluge::plugin::mapping_of(row).kind == deluge::plugin::DisplayMappingKind::LINEAR) {
+	if (row.kind == SettingKind::Choice
+	    && deluge::plugin::mapping_of(row).kind == deluge::plugin::DisplayMappingKind::Linear) {
 		check_choices(self, c, variant);
 	}
 	else {

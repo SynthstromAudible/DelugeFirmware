@@ -5829,7 +5829,7 @@ void sweepCollections(Song* song, ModelStackWithThreeMainThings* owner, const ch
 	}
 	for (ParamCollectionSummary* summary = pm->summaries; summary->paramCollection != nullptr; summary++) {
 		std::vector<int32_t> ids{0, 1, 2};
-		if (summary->paramCollection->getParamKind() == params::Kind::PATCH_CABLE) {
+		if (summary->paramCollection->getParamKind() == params::Kind::PatchCable) {
 			ids.clear();
 			auto* cables = static_cast<PatchCableSet*>(summary->paramCollection);
 			for (int32_t c = 0; c < cables->numPatchCables; c++) {
@@ -7621,7 +7621,7 @@ ManagerPicture picture_of(ParamManager& manager, bool midi) {
 	}
 	picture.lanes = deluge::bridge::toDocParamManagerFromStore(manager);
 	if (ParamCollection* c = manager.summaries[2].paramCollection;
-	    c != nullptr && c->getParamKind() == deluge::modulation::params::Kind::PATCH_CABLE) {
+	    c != nullptr && c->getParamKind() == deluge::modulation::params::Kind::PatchCable) {
 		const auto records = static_cast<PatchCableSet*>(c)->records().records();
 		picture.cables.assign(records.begin(), records.end());
 	}
@@ -7671,7 +7671,7 @@ Clip* deletable_session_clip(Song* song, OutputType type, bool with_cables = fal
 		}
 		if (with_cables) {
 			ParamCollection* c = clip->paramManager.summaries[2].paramCollection;
-			if (c == nullptr || c->getParamKind() != deluge::modulation::params::Kind::PATCH_CABLE
+			if (c == nullptr || c->getParamKind() != deluge::modulation::params::Kind::PatchCable
 			    || static_cast<PatchCableSet*>(c)->records().empty()) {
 				continue;
 			}
@@ -7916,7 +7916,7 @@ bool plays_bases(ParamManager& manager) {
 			break;
 		}
 		const deluge::plugin::ParamKind kind = collection->getParamKind();
-		if (kind == deluge::plugin::ParamKind::MIDI || kind == deluge::plugin::ParamKind::PATCH_CABLE) {
+		if (kind == deluge::plugin::ParamKind::Midi || kind == deluge::plugin::ParamKind::PatchCable) {
 			continue; // their played values are checked through the picture's lanes
 		}
 		auto& set = *static_cast<ParamSet*>(collection);

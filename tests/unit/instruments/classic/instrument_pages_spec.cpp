@@ -66,26 +66,26 @@ describe instrument_pages("the Deluge instrument's pages", ${
 		    .to_equal(effects::setting::kDelaySyncLevel);
 	});
 	it("steps a filter's mode from its resonance", _{
-		expect(instruments::classic::slot_for(ip::kLpfResonance, {}).press).to_equal(plugin::PressAction::STEP_SETTING);
+		expect(instruments::classic::slot_for(ip::kLpfResonance, {}).press).to_equal(plugin::PressAction::StepSetting);
 		expect(*instruments::classic::slot_for(ip::kLpfResonance, {}).press_param).to_equal(effects::setting::kLpfMode);
 		expect(*instruments::classic::slot_for(ip::kHpfResonance, {}).press_param).to_equal(effects::setting::kHpfMode);
 	});
 	it("moves to the next reverb preset from the reverb amount", _{
-		expect(instruments::classic::slot_for(ip::kReverbAmount, {}).press).to_equal(plugin::PressAction::REVERB_PRESET);
+		expect(instruments::classic::slot_for(ip::kReverbAmount, {}).press).to_equal(plugin::PressAction::ReverbPreset);
 	});
 	it("cycles the filter page from each filter's frequency knob and the treble, but not in FM", _{
 		for (const plugin::ParamId id : {ip::kLpfFrequency, ip::kHpfFrequency, ip::kTreble}) {
-			expect(instruments::classic::slot_for(id, {}).press).to_equal(plugin::PressAction::NEXT_PAGE);
-			expect(instruments::classic::slot_for(id, {.fm = true}).press).to_equal(plugin::PressAction::NONE);
+			expect(instruments::classic::slot_for(id, {}).press).to_equal(plugin::PressAction::NextPage);
+			expect(instruments::classic::slot_for(id, {.fm = true}).press).to_equal(plugin::PressAction::None);
 		}
 	});
 	it("holds the stutter from the stutter rate", _{
-		expect(instruments::classic::slot_for(ip::kStutterRate, {}).press).to_equal(plugin::PressAction::HOLD_STUTTER);
+		expect(instruments::classic::slot_for(ip::kStutterRate, {}).press).to_equal(plugin::PressAction::HoldStutter);
 	});
 	it("names a cable's depth, a patched param and an unpatched one by their ids", _{
 		const auto depth = instruments::classic::cable_depth_id(instruments::classic::PatchSource::SIDECHAIN, ip::kVolumePostReverbSend);
 		expect(*instruments::classic::slot_for(*depth, {}).param).to_equal(*depth);
-		expect(instruments::classic::slot_for(*depth, {}).press).to_equal(plugin::PressAction::STEP_SETTING);
+		expect(instruments::classic::slot_for(*depth, {}).press).to_equal(plugin::PressAction::StepSetting);
 		expect(*instruments::classic::slot_for(ip::kPan, {}).param).to_equal(ip::kPan);
 		expect(*instruments::classic::slot_for(ip::kBitcrushAmount, {}).param).to_equal(ip::kBitcrushAmount);
 	});

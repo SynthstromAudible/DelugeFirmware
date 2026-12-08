@@ -103,7 +103,7 @@ std::optional<uint32_t> feedback_stamp(spec::SongFixture& synth, const std::func
 	view.setActiveModControllableTimelineCounter(synth.clip, false);
 	deluge::ui::scenes::spec::make_current(saved_song);
 	const std::optional<deluge::project::ParamTarget> target =
-	    deluge::bridge::targetOf(deluge::bridge::OwnerPlugin::INSTRUMENT, deluge::modulation::params::Kind::PATCHED,
+	    deluge::bridge::targetOf(deluge::bridge::OwnerPlugin::INSTRUMENT, deluge::modulation::params::Kind::Patched,
 	                             deluge::modulation::params::LOCAL_LPF_FREQ);
 	const std::optional<uint8_t> follows =
 	    target ? midiFollow.ccOf(deluge::bridge::OwnerPlugin::INSTRUMENT, *target) : std::nullopt;

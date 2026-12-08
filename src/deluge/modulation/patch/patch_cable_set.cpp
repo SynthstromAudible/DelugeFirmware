@@ -925,7 +925,7 @@ void PatchCableSet::writePatchCablesToFile(Serializer& writer, bool writeAutomat
 
 		writer.writeOpeningTagBeginning("patchCable", true);
 		writer.writeAttribute("source", sourceToString(patchCables[c].from));
-		writer.writeAttribute("destination", params::paramNameForFile(params::Kind::UNPATCHED_SOUND,
+		writer.writeAttribute("destination", params::paramNameForFile(params::Kind::UnpatchedSound,
 		                                                              patchCables[c].destination.param_index()));
 		writer.writeAttribute("polarity", polarityToString(patchCables[c].polarity).data());
 		writer.insertCommaIfNeeded();
@@ -1075,11 +1075,11 @@ void PatchCableSet::nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t offset,
 }
 
 int32_t PatchCableSet::paramValueToKnobPos(int32_t paramValue, ModelStackWithAutoParam* modelStack) {
-	return deluge::plugin::to_knob(deluge::plugin::MappingKind::CABLE_DEPTH, paramValue);
+	return deluge::plugin::to_knob(deluge::plugin::MappingKind::CableDepth, paramValue);
 }
 
 int32_t PatchCableSet::knobPosToParamValue(int32_t knobPos, ModelStackWithAutoParam* modelStack) {
-	return deluge::plugin::from_knob(deluge::plugin::MappingKind::CABLE_DEPTH, knobPos);
+	return deluge::plugin::from_knob(deluge::plugin::MappingKind::CableDepth, knobPos);
 }
 
 void PatchCableSet::notifyPingpongOccurred(ModelStackWithParamCollection* modelStack) {

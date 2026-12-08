@@ -192,7 +192,7 @@ inline bool param_comparable(const menu::Node& node) {
 /// @brief A node's param in the runtime's numbering, as main's reference rows record it: its collection's kind and its
 ///        index there.
 struct RuntimeParam {
-	plugin::ParamKind kind{plugin::ParamKind::NONE};
+	plugin::ParamKind kind{plugin::ParamKind::None};
 	uint8_t index{255};
 };
 
@@ -202,17 +202,17 @@ inline RuntimeParam runtime_of(const menu::ParamRef& p) {
 		return {};
 	}
 	if (p.table == deluge::ui::scenes::bind::ParamTable::CHAIN) {
-		return {plugin::ParamKind::UNPATCHED_GLOBAL, host::chains::find_runtime_index(*p.id).value_or(255)};
+		return {plugin::ParamKind::UnpatchedGlobal, host::chains::find_runtime_index(*p.id).value_or(255)};
 	}
 	if (p.table == deluge::ui::scenes::bind::ParamTable::ARP) { // an arp's set holds its params by their ids
-		return {plugin::ParamKind::ARP, static_cast<uint8_t>(p.id->value)};
+		return {plugin::ParamKind::Arp, static_cast<uint8_t>(p.id->value)};
 	}
 	const std::optional<instruments::classic::RuntimeSlot> slot = instruments::classic::runtime_slot(*p.id);
 	if (!slot) {
 		return {};
 	}
-	return {slot->set == instruments::classic::RuntimeSet::PATCHED ? plugin::ParamKind::PATCHED
-	                                                               : plugin::ParamKind::UNPATCHED_SOUND,
+	return {slot->set == instruments::classic::RuntimeSet::PATCHED ? plugin::ParamKind::Patched
+	                                                               : plugin::ParamKind::UnpatchedSound,
 	        slot->index};
 }
 

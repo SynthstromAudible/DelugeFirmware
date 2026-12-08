@@ -106,7 +106,7 @@ struct OracleOwner : public ParamCollection {
 	void deleteAllAutomation(Action*, ModelStackWithParamCollection*) override {}
 	void nudgeNonInterpolatingNodesAtPos(int32_t, int32_t, int32_t, Action*, ModelStackWithParamCollection*) override {}
 	ModelStackWithAutoParam* getAutoParamFromId(ModelStackWithParamId*, bool) override { return nullptr; }
-	deluge::modulation::params::Kind getParamKind() override { return deluge::modulation::params::Kind::NONE; }
+	deluge::modulation::params::Kind getParamKind() override { return deluge::modulation::params::Kind::None; }
 };
 
 ParamCollectionSummary g_oracleSummary{};

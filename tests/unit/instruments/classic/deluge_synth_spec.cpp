@@ -31,7 +31,7 @@ SoundState fm_state() {
 	// The engine switch turned the filters off; set them on, so a later switch of engine leaves them as they are.
 	sound_effects(s).filter.lpf_mode = deluge::effects::FilterMode::TRANSISTOR_24DB;
 	sound_effects(s).filter.hpf_mode = deluge::effects::FilterMode::HPLADDER;
-	test::set(s, "voicePriority", number(deluge::plugin::VoicePriority::HIGH));
+	test::set(s, "voicePriority", number(deluge::plugin::VoicePriority::High));
 	test::set(s, "polyphonic", to_string(PolyphonyMode::MONO));
 	test::set(s, "maxVoices", "3");
 	test::set(s, "transpose", "5");
@@ -50,7 +50,7 @@ SoundState fm_state() {
 	test::set(s, "modulator1/retrigPhase", "3");
 	test::set(s, "modulator2/retrigPhase", std::to_string(static_cast<int32_t>(kFreeRunningPhase)));
 	test::set(s, "lfo3/type", to_string(LFOType::SAW));
-	test::set(s, "lfo2/syncLevel", number(deluge::plugin::SyncLevel::EIGHTH));
+	test::set(s, "lfo2/syncLevel", number(deluge::plugin::SyncLevel::Eighth));
 	return s;
 }
 
@@ -73,7 +73,7 @@ describe deluge_synth("the Deluge synth's config and its changed parts", ${
 	it("derives every value its voices read from the state", _ {
 		const SoundState s = fm_state();
 		const deluge::synth::SoundConfig c = DelugeSynth::derive(s);
-		expect(c.voicing.priority).to_equal(deluge::plugin::VoicePriority::HIGH);
+		expect(c.voicing.priority).to_equal(deluge::plugin::VoicePriority::High);
 		expect(c.voicing.polyphony).to_equal(PolyphonyMode::MONO);
 		expect(int{c.voicing.max_voices}).to_equal(3);
 		expect(int{c.voicing.transpose}).to_equal(5);
@@ -90,7 +90,7 @@ describe deluge_synth("the Deluge synth's config and its changed parts", ${
 		expect(same_tune(c.engine.modulators[1].tune, FineTune::of_cents(-50))).to_equal(true);
 		expect(c.engine.modulators[1].retrigger_phase).to_equal(kFreeRunningPhase);
 		expect(c.lfos[2].shape).to_equal(LFOType::SAW);
-		expect(c.lfos[1].sync_level).to_equal(deluge::plugin::SyncLevel::EIGHTH);
+		expect(c.lfos[1].sync_level).to_equal(deluge::plugin::SyncLevel::Eighth);
 	});
 
 	it("marks nothing when the state is unchanged", _ {
@@ -101,7 +101,7 @@ describe deluge_synth("the Deluge synth's config and its changed parts", ${
 	it("marks exactly the part a single field belongs to", _ {
 		namespace test = deluge::test;
 		const std::vector<Change> changes{
-		    {"priority", [](SoundState& s) { test::set(s, "voicePriority", number(deluge::plugin::VoicePriority::LOW)); }, Part::VOICING},
+		    {"priority", [](SoundState& s) { test::set(s, "voicePriority", number(deluge::plugin::VoicePriority::Low)); }, Part::VOICING},
 		    {"cents", [](SoundState& s) { test::set(s, "cents", "3"); }, Part::TUNING},
 		    {"unison count", [](SoundState& s) { test::set(s, "unison/num", "2"); }, Part::UNISON_COUNT},
 		    {"unison detune", [](SoundState& s) { test::set(s, "unison/detune", "1"); }, Part::UNISON_DETUNE},
@@ -121,7 +121,7 @@ describe deluge_synth("the Deluge synth's config and its changed parts", ${
 		    {"modulator cents", [](SoundState& s) { test::set(s, "modulator1/cents", "1"); }, Part::MODULATOR_TUNING},
 		    {"modulator routing", [](SoundState& s) { test::set(s, "modulator2/toModulator1", "0"); }, Part::MODULATOR_ROUTING},
 		    {"lfo wave", [](SoundState& s) { test::set(s, "lfo1/type", to_string(LFOType::SQUARE)); }, Part::LFO_WAVE},
-		    {"lfo sync", [](SoundState& s) { test::set(s, "lfo4/syncType", number(deluge::plugin::SyncType::TRIPLET)); }, Part::LFO_SYNC},
+		    {"lfo sync", [](SoundState& s) { test::set(s, "lfo4/syncType", number(deluge::plugin::SyncType::Triplet)); }, Part::LFO_SYNC},
 		    {"effects", [](SoundState& s) { sound_effects(s).saturation.clipping_amount = 4; }, Part::EFFECTS},
 		};
 		const SoundState before = fm_state();

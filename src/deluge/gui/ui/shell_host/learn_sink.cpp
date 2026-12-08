@@ -83,7 +83,7 @@ public:
 		}
 		namespace params = modulation::params;
 		const modulation::KnobTarget knob = bridge::knobOfControl(
-		    target.param, effects->sound != nullptr ? params::Kind::UNPATCHED_SOUND : params::Kind::UNPATCHED_GLOBAL);
+		    target.param, effects->sound != nullptr ? params::Kind::UnpatchedSound : params::Kind::UnpatchedGlobal);
 		if (!knob) {
 			return false;
 		}

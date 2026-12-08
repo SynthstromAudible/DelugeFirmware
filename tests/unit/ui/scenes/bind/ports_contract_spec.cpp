@@ -107,7 +107,7 @@ class BackwardsClock final : public AudioFacts {
 	[[nodiscard]] bool line_in_plugged() const override { return false; }
 	[[nodiscard]] int32_t song_threshold_recording() const override { return 0; }
 	[[nodiscard]] deluge::plugin::SyncType reverb_sidechain_sync_type() const override {
-		return deluge::plugin::SyncType::EVEN;
+		return deluge::plugin::SyncType::Even;
 	}
 	[[nodiscard]] bool audio_busy() const override { return false; }
 	[[nodiscard]] ForegroundRecording foreground_recording() const override { return ForegroundRecording::NONE; }
@@ -224,7 +224,7 @@ describe ports_contract("the scenes' ports, as their fakes answer them", ${
 		host.audio.voices = 3;
 		host.audio.line_in = true;
 		host.audio.threshold = 2;
-		host.audio.sidechain_type = deluge::plugin::SyncType::DOTTED;
+		host.audio.sidechain_type = deluge::plugin::SyncType::Dotted;
 		host.card.sample_loading = true;
 		host.ui.performance = PerformanceEditing::Param;
 		host.ui.battery_mv = 3712;
@@ -235,7 +235,7 @@ describe ports_contract("the scenes' ports, as their fakes answer them", ${
 		expect(p.audio->line_in_plugged()).to_be_true();
 		expect(p.audio->song_threshold_recording()).to_equal(2);
 		expect(static_cast<int>(p.audio->reverb_sidechain_sync_type()))
-			.to_equal(static_cast<int>(deluge::plugin::SyncType::DOTTED));
+			.to_equal(static_cast<int>(deluge::plugin::SyncType::Dotted));
 		expect(contract::audio_runtime_facts_are_choices(*p.audio)).to_be_true();
 		expect(p.card->sample_load_in_flight()).to_be_true();
 		expect(p.card->output_may_be_replaced()).to_be_false();
@@ -392,14 +392,14 @@ describe ports_contract("the scenes' ports, as their fakes answer them", ${
 		expect(p.writes->write_text(name, where, "Lead")).to_be_true();
 		p.writes->set_default_audio_input_channel(3);
 		p.writes->set_song_threshold_recording(2);
-		p.writes->set_reverb_sidechain_sync_type(deluge::plugin::SyncType::TRIPLET);
+		p.writes->set_reverb_sidechain_sync_type(deluge::plugin::SyncType::Triplet);
 		expect(host.writes.gestures.size()).to_equal(size_t{4});
 		if (host.writes.gestures.size() == 4) {
 			expect(host.writes.gestures[2].kind).to_equal(test::RecordingWrites::Gesture::Kind::THRESHOLD_RECORDING);
 			expect(host.writes.gestures[2].value).to_equal(int64_t{2});
 			expect(host.writes.gestures[3].kind).to_equal(test::RecordingWrites::Gesture::Kind::SIDECHAIN_SYNC_TYPE);
 			expect(host.writes.gestures[3].value).to_equal(
-			    int64_t{std::to_underlying(deluge::plugin::SyncType::TRIPLET)});
+			    int64_t{std::to_underlying(deluge::plugin::SyncType::Triplet)});
 			const auto& text = host.writes.gestures[0];
 			expect(text.kind).to_equal(test::RecordingWrites::Gesture::Kind::TEXT);
 			expect(text.target).to_equal(name);

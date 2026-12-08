@@ -60,11 +60,11 @@ struct EnvStage {
 	plugin::ModSpace space;
 };
 inline constexpr std::array<EnvStage, 5> kEnvStages{{
-    {.min = 0.0005f, .max = 10.f, .default_value = 0.002f, .space = plugin::ModSpace::LOG},
-    {.min = 0.f, .max = 10.f, .default_value = 0.f, .space = plugin::ModSpace::LINEAR},
-    {.min = 0.0005f, .max = 10.f, .default_value = 0.3f, .space = plugin::ModSpace::LOG},
-    {.min = 0.f, .max = 1.f, .default_value = 1.f, .space = plugin::ModSpace::LEVEL},
-    {.min = 0.0005f, .max = 10.f, .default_value = 0.1f, .space = plugin::ModSpace::LOG},
+    {.min = 0.0005f, .max = 10.f, .default_value = 0.002f, .space = plugin::ModSpace::Log},
+    {.min = 0.f, .max = 10.f, .default_value = 0.f, .space = plugin::ModSpace::Linear},
+    {.min = 0.0005f, .max = 10.f, .default_value = 0.3f, .space = plugin::ModSpace::Log},
+    {.min = 0.f, .max = 1.f, .default_value = 1.f, .space = plugin::ModSpace::Level},
+    {.min = 0.0005f, .max = 10.f, .default_value = 0.1f, .space = plugin::ModSpace::Log},
 }};
 } // namespace detail
 
@@ -77,21 +77,21 @@ inline constexpr std::array<plugin::FloatParam, kLayerParamCount> kLayerParams =
 	        .min = 0.f,
 	        .max = 1.f,
 	        .default_value = 1.f,
-	        .space = plugin::ModSpace::SCALE};
+	        .space = plugin::ModSpace::Scale};
 	p[1] = {.id = plugin::ParamId{kPanParam},
 	        .name = "pan",
 	        .min = -1.f,
 	        .max = 1.f,
 	        .default_value = 0.f,
-	        .flags = plugin::ParamFlag::CENTRED};
+	        .flags = plugin::ParamFlag::Centred};
 	for (uint32_t k = 0; k < 16; ++k) {
 		p[2 + k] = {.id = plugin::ParamId{kDepthParam + k},
 		            .name = detail::kDepthNames[k],
 		            .min = -1.f,
 		            .max = 1.f,
 		            .default_value = k == 0 || k == 15 ? 1.f : 0.f, // slots 1 and 16 carry a new layer's two cables
-		            .flags = plugin::ParamFlag::CENTRED,
-		            .scope = plugin::ModScope::LAYER};
+		            .flags = plugin::ParamFlag::Centred,
+		            .scope = plugin::ModScope::Layer};
 	}
 	for (uint32_t k = 0; k < 4; ++k) {
 		p[18 + k] = {.id = plugin::ParamId{kMacroParam + k},
@@ -99,21 +99,21 @@ inline constexpr std::array<plugin::FloatParam, kLayerParamCount> kLayerParams =
 		             .min = 0.f,
 		             .max = 1.f,
 		             .default_value = 0.f,
-		             .scope = plugin::ModScope::LAYER};
+		             .scope = plugin::ModScope::Layer};
 		p[22 + k] = {.id = plugin::ParamId{kLfoRateParam + k},
 		             .name = detail::kLfoRateNames[k],
 		             .min = 0.01f,
 		             .max = 50.f,
 		             .default_value = (k % 2 == 0) ? 1.f : 5.f,
-		             .space = plugin::ModSpace::LOG,
-		             .scope = plugin::ModScope::LAYER};
+		             .space = plugin::ModSpace::Log,
+		             .scope = plugin::ModScope::Layer};
 	}
 	p[26] = {.id = plugin::ParamId{kGainParam},
 	         .name = "gain",
 	         .min = 0.f,
 	         .max = 1.f,
 	         .default_value = 1.f,
-	         .space = plugin::ModSpace::SCALE};
+	         .space = plugin::ModSpace::Scale};
 	for (uint32_t k = 0; k < 20; ++k) {
 		const detail::EnvStage& e = detail::kEnvStages[k % 5];
 		p[27 + k] = {.id = plugin::ParamId{kEnvParam + k},
@@ -153,12 +153,12 @@ struct LayerDestinations {
 			add(p, p.scope);
 		}
 		row_count = count; // NOLINT(cppcoreguidelines-prefer-member-initializer): the row's params counted
-		add(kLayerParams[0], plugin::ModScope::PART);
-		add(kLayerParams[1], plugin::ModScope::PART);
+		add(kLayerParams[0], plugin::ModScope::Part);
+		add(kLayerParams[1], plugin::ModScope::Part);
 		for (std::size_t k = 0; k < 4; ++k) {
 			add(kLayerParams[22 + k], lfos[k].scope);
 		}
-		add(kLayerParams[26], plugin::ModScope::PART);
+		add(kLayerParams[26], plugin::ModScope::Part);
 		dests[count - 1].pool_gain = true;
 		for (std::size_t k = 0; k < 20; ++k) {
 			add(kLayerParams[27 + k], envelopes[k / 5].scope);
@@ -266,7 +266,7 @@ struct SlotDestinations {
 				if (const std::optional<uint32_t> index = slot_index(p, i)) {
 					dests[count++] = {.id = static_cast<uint16_t>(slot_param_id(slot.slot, *index)),
 					                  .space = {.kind = p.space, .min = p.min, .max = p.max},
-					                  .scope = plugin::ModScope::LAYER};
+					                  .scope = plugin::ModScope::Layer};
 				}
 			}
 		}
@@ -642,7 +642,7 @@ template <class R, class Layer>
 	for (std::size_t c = 0; c < layer.cable_count; ++c) {
 		const mf::Cable& cable = layer.cables[c];
 		for (const plugin::FloatParam& p : R::params()) {
-			if (!cable.to_depth && p.id.value == cable.target && p.flags.has(plugin::ParamFlag::SETTING)) {
+			if (!cable.to_depth && p.id.value == cable.target && p.flags.has(plugin::ParamFlag::Setting)) {
 				return false;
 			}
 		}

@@ -16,18 +16,18 @@ describe sync_level("SyncLevel and SyncType", $ {
 	});
 
 	it("keeps the sync-level values songs save", _ {
-		expect(index_of(SyncLevel::NONE)).to_equal(0);
-		expect(index_of(SyncLevel::WHOLE)).to_equal(1);
-		expect(index_of(SyncLevel::EIGHTH)).to_equal(4);
-		expect(index_of(SyncLevel::SIXTEENTH)).to_equal(5);
-		expect(index_of(SyncLevel::TWO_HUNDRED_FIFTY_SIXTH)).to_equal(9);
+		expect(index_of(SyncLevel::None)).to_equal(0);
+		expect(index_of(SyncLevel::Whole)).to_equal(1);
+		expect(index_of(SyncLevel::Eighth)).to_equal(4);
+		expect(index_of(SyncLevel::Sixteenth)).to_equal(5);
+		expect(index_of(SyncLevel::TwoHundredFiftySixth)).to_equal(9);
 		expect(kMaxSyncLevel).to_equal(9);
 	});
 
 	it("keeps the sync-type values the menus and songs use", _ {
-		expect(std::to_underlying(SyncType::EVEN)).to_equal(0);
-		expect(std::to_underlying(SyncType::TRIPLET)).to_equal(10);
-		expect(std::to_underlying(SyncType::DOTTED)).to_equal(19);
+		expect(std::to_underlying(SyncType::Even)).to_equal(0);
+		expect(std::to_underlying(SyncType::Triplet)).to_equal(10);
+		expect(std::to_underlying(SyncType::Dotted)).to_equal(19);
 	});
 
 	it("round-trips every level through its index", _ {
@@ -37,15 +37,15 @@ describe sync_level("SyncLevel and SyncType", $ {
 	});
 
 	it("clamps out-of-range indices to the nearest level", _ {
-		expect(sync_level_from_index(-3)).to_equal(SyncLevel::NONE);
-		expect(sync_level_from_index(10)).to_equal(SyncLevel::TWO_HUNDRED_FIFTY_SIXTH);
-		expect(sync_level_from_index(200)).to_equal(SyncLevel::TWO_HUNDRED_FIFTY_SIXTH);
+		expect(sync_level_from_index(-3)).to_equal(SyncLevel::None);
+		expect(sync_level_from_index(10)).to_equal(SyncLevel::TwoHundredFiftySixth);
+		expect(sync_level_from_index(200)).to_equal(SyncLevel::TwoHundredFiftySixth);
 	});
 
 	it("computes the shift amounts the swing and LFO code computes today", _ {
 		// playback_handler: leftShift = 10 - swing_interval; Sound LFO: SYNC_LEVEL_256TH - level
-		expect(10 - index_of(SyncLevel::SIXTEENTH)).to_equal(5);
-		expect(index_of(SyncLevel::TWO_HUNDRED_FIFTY_SIXTH) - index_of(SyncLevel::EIGHTH)).to_equal(5);
+		expect(10 - index_of(SyncLevel::Sixteenth)).to_equal(5);
+		expect(index_of(SyncLevel::TwoHundredFiftySixth) - index_of(SyncLevel::Eighth)).to_equal(5);
 	});
 });
 

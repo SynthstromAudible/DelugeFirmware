@@ -170,7 +170,7 @@ void sample_entries(Value& map, const synth::SampleState& sample) {
 	map.set("reversed", number(p.reversed ? 1 : 0));
 	map.set("timeStretchEnable", number(p.pitch_and_speed_independent ? 1 : 0));
 	map.set("timeStretchAmount", number(p.time_stretch_amount));
-	if (p.interpolation == plugin::InterpolationMode::LINEAR) {
+	if (p.interpolation == plugin::InterpolationMode::Linear) {
 		map.set("linearInterpolation", number(1));
 	}
 	if (sample.ranges.size() == 1) {
@@ -696,7 +696,7 @@ std::expected<void, plugin::StateError> read_source(const Value& osc, FlatSoundS
 		}
 		else if (key == "linearInterpolation") {
 			if (intOf(value) != 0) {
-				src.interpolation_mode = plugin::InterpolationMode::LINEAR;
+				src.interpolation_mode = plugin::InterpolationMode::Linear;
 			}
 		}
 		else if (key == "retrigPhase") {
@@ -793,8 +793,8 @@ synth::EnvelopeState read_envelope(const Value& entry) {
 }
 
 void read_lfo(const Value& lfo, FlatSoundState& state, size_t l, const plugin::CodecContext& context) {
-	state.lfo_sync_type[l] = plugin::SyncType::EVEN;
-	state.lfo_sync_level[l] = plugin::SyncLevel::NONE;
+	state.lfo_sync_type[l] = plugin::SyncType::Even;
+	state.lfo_sync_level[l] = plugin::SyncLevel::None;
 	if (!lfo.isMap()) {
 		return;
 	}

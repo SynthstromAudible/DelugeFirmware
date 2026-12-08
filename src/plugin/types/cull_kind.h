@@ -23,9 +23,9 @@ namespace deluge::plugin {
 
 /// @brief How the host's cull takes the voice an instrument rates highest.
 enum class CullKind : uint8_t {
-	IMMEDIATE,    ///< Stopped within the block; may click.
-	FAST_RELEASE, ///< Released at a given increment.
-	SPEED_UP,     ///< Released, or its release sped up.
+	Immediate,   ///< Stopped within the block; may click.
+	FastRelease, ///< Released at a given increment.
+	SpeedUp,     ///< Released, or its release sped up.
 };
 
 } // namespace deluge::plugin

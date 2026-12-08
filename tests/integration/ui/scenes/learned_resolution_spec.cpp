@@ -86,7 +86,7 @@ project::ParamTarget depthOf(int32_t p, PatchSource source) {
 	return project::engine_target(
 	    deluge::bridge::controlTargetOf(
 	        deluge::modulation::knobTargetOf(deluge::synth::CableTarget::depth_of(static_cast<uint8_t>(p), source)),
-	        params::Kind::UNPATCHED_SOUND)
+	        params::Kind::UnpatchedSound)
 	        .id.value);
 }
 
@@ -399,13 +399,13 @@ describe learned_sink("the sink's learned members, as the app applies them", $ {
 		const ParamAddress lpf = filterOf(f, deluge::instruments::classic::param::kLpfFrequency, *f.clip);
 		const project::ParamTarget volume = project::engine_target(
 		    deluge::bridge::controlTargetOf(deluge::modulation::knobParam(params::UNPATCHED_START + params::UNPATCHED_VOLUME),
-		                                    params::Kind::UNPATCHED_GLOBAL).id.value);
+		                                    params::Kind::UnpatchedGlobal).id.value);
 		const ParamAddress songVolume{.owner = OwnerId::song(), .space = volume.space, .id = volume.id};
 		const auto lane = [&](const ParamAddress& address) {
 			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 			ModelStackWithAutoParam* stack = deluge::bridge::paramStackAt(*f.song, address, memory);
 			return stack != nullptr ? std::pair{stack->paramId, stack->paramCollection->getParamKind()}
-			                        : std::pair{-1, params::Kind::NONE};
+			                        : std::pair{-1, params::Kind::None};
 		};
 		const auto [lpfId, lpfKind] = lane(lpf);
 		const auto [volId, volKind] = lane(songVolume);

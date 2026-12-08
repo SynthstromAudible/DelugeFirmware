@@ -171,7 +171,7 @@ uint32_t cableWordOf(deluge::plugin::ParamId depth) {
 
 deluge::plugin::ParamId paramIdOf(params::Kind kind, int32_t index) {
 	const auto at = static_cast<uint32_t>(index);
-	if (kind == params::Kind::PATCH_CABLE) { // the index is the runtime's packed cable word
+	if (kind == params::Kind::PatchCable) { // the index is the runtime's packed cable word
 		return cableDepthIdOf(at);
 	}
 	// An unpatched set reports NONE until its owner's init names it; runtime_param_id numbers it as unpatched.
@@ -180,28 +180,28 @@ deluge::plugin::ParamId paramIdOf(params::Kind kind, int32_t index) {
 
 std::optional<int32_t> runtimeIndexOf(params::Kind kind, deluge::plugin::ParamId id) {
 	switch (kind) {
-	case params::Kind::PATCHED:
-	case params::Kind::UNPATCHED_SOUND: {
+	case params::Kind::Patched:
+	case params::Kind::UnpatchedSound: {
 		std::optional<instrument::RuntimeSlot> slot = instrument::runtime_slot(id);
 		const auto set =
-		    kind == params::Kind::PATCHED ? instrument::RuntimeSet::PATCHED : instrument::RuntimeSet::UNPATCHED;
+		    kind == params::Kind::Patched ? instrument::RuntimeSet::PATCHED : instrument::RuntimeSet::UNPATCHED;
 		if (!slot || slot->set != set) {
 			return std::nullopt;
 		}
 		return slot->index;
 	}
-	case params::Kind::NONE:
+	case params::Kind::None:
 		// An unpatched set its owner's init has not named yet may be either kind's; both number from the same first id.
-		if (std::optional<int32_t> index = runtimeIndexOf(params::Kind::UNPATCHED_SOUND, id)) {
+		if (std::optional<int32_t> index = runtimeIndexOf(params::Kind::UnpatchedSound, id)) {
 			return index;
 		}
-		return runtimeIndexOf(params::Kind::UNPATCHED_GLOBAL, id);
-	case params::Kind::UNPATCHED_GLOBAL:
+		return runtimeIndexOf(params::Kind::UnpatchedGlobal, id);
+	case params::Kind::UnpatchedGlobal:
 		if (std::optional<uint8_t> index = host_chain::find_runtime_index(id)) {
 			return *index;
 		}
 		return std::nullopt;
-	case params::Kind::PATCH_CABLE:
+	case params::Kind::PatchCable:
 		return static_cast<int32_t>(cableWordOf(id));
 	default:
 		return static_cast<int32_t>(id.value);
@@ -211,14 +211,14 @@ std::optional<int32_t> runtimeIndexOf(params::Kind kind, deluge::plugin::ParamId
 std::optional<RuntimeParam> runtimeParamOf(OwnerPlugin owner, deluge::project::ParamTarget target) {
 	switch (target.space) {
 	case deluge::project::ParamSpace::MIDI_CC:
-		return RuntimeParam{params::Kind::MIDI, static_cast<int32_t>(target.id.value)};
+		return RuntimeParam{params::Kind::Midi, static_cast<int32_t>(target.id.value)};
 	case deluge::project::ParamSpace::EXPRESSION:
-		return RuntimeParam{params::Kind::EXPRESSION, static_cast<int32_t>(target.id.value)};
+		return RuntimeParam{params::Kind::Expression, static_cast<int32_t>(target.id.value)};
 	case deluge::project::ParamSpace::ARP:
 		if (target.id.value >= deluge::arp::kParamCount) {
 			return std::nullopt;
 		}
-		return RuntimeParam{params::Kind::ARP, static_cast<int32_t>(target.id.value)};
+		return RuntimeParam{params::Kind::Arp, static_cast<int32_t>(target.id.value)};
 	case deluge::project::ParamSpace::ENGINE:
 		break;
 	}
@@ -227,48 +227,48 @@ std::optional<RuntimeParam> runtimeParamOf(OwnerPlugin owner, deluge::project::P
 		if (!index) {
 			return std::nullopt;
 		}
-		return RuntimeParam{params::Kind::UNPATCHED_GLOBAL, *index};
+		return RuntimeParam{params::Kind::UnpatchedGlobal, *index};
 	}
 	if (instrument::is_cable_depth(target.id)) {
-		return RuntimeParam{params::Kind::PATCH_CABLE, static_cast<int32_t>(cableWordOf(target.id))};
+		return RuntimeParam{params::Kind::PatchCable, static_cast<int32_t>(cableWordOf(target.id))};
 	}
 	std::optional<instrument::RuntimeSlot> slot = instrument::runtime_slot(target.id);
 	if (!slot) {
 		return std::nullopt;
 	}
-	return RuntimeParam{slot->set == instrument::RuntimeSet::PATCHED ? params::Kind::PATCHED
-	                                                                 : params::Kind::UNPATCHED_SOUND,
+	return RuntimeParam{slot->set == instrument::RuntimeSet::PATCHED ? params::Kind::Patched
+	                                                                 : params::Kind::UnpatchedSound,
 	                    slot->index};
 }
 
 std::optional<deluge::project::ParamTarget> targetOf(OwnerPlugin owner, params::Kind kind, int32_t index) {
-	if (kind == params::Kind::NONE) { // an unpatched set its owner's init has not named yet
-		kind = owner == OwnerPlugin::INSTRUMENT ? params::Kind::UNPATCHED_SOUND : params::Kind::UNPATCHED_GLOBAL;
+	if (kind == params::Kind::None) { // an unpatched set its owner's init has not named yet
+		kind = owner == OwnerPlugin::INSTRUMENT ? params::Kind::UnpatchedSound : params::Kind::UnpatchedGlobal;
 	}
 	const deluge::plugin::ParamId id = paramIdOf(kind, index);
 	deluge::project::PluginParam turned{.target = deluge::project::engine_target(id.value)};
 	switch (kind) {
-	case params::Kind::MIDI:
+	case params::Kind::Midi:
 		turned.target.space = deluge::project::ParamSpace::MIDI_CC;
 		break;
-	case params::Kind::EXPRESSION:
+	case params::Kind::Expression:
 		turned.target.space = deluge::project::ParamSpace::EXPRESSION;
 		break;
-	case params::Kind::ARP:
+	case params::Kind::Arp:
 		turned.target.space = deluge::project::ParamSpace::ARP;
 		break;
-	case params::Kind::PATCH_CABLE:
+	case params::Kind::PatchCable:
 		// A cable is the instrument's, and its depth is in no table: what the word names is the target as it stands.
 		return owner == OwnerPlugin::INSTRUMENT ? std::optional{turned.target} : std::nullopt;
-	case params::Kind::PATCHED:
-	case params::Kind::UNPATCHED_SOUND:
+	case params::Kind::Patched:
+	case params::Kind::UnpatchedSound:
 		turned.plugin = OwnerPlugin::INSTRUMENT;
 		break;
-	case params::Kind::UNPATCHED_GLOBAL:
+	case params::Kind::UnpatchedGlobal:
 		turned.plugin = OwnerPlugin::GLOBAL_EFFECTABLE;
 		break;
-	case params::Kind::NONE:
-	case params::Kind::STATIC:
+	case params::Kind::None:
+	case params::Kind::Static:
 	default: // a kind with no follow, or a value that is no kind
 		return std::nullopt;
 	}
@@ -288,11 +288,11 @@ deluge::plugin::ParamId firstParamId(params::Kind kind) {
 
 deluge::project::ParamSpace spaceOf(params::Kind kind) {
 	switch (kind) {
-	case params::Kind::EXPRESSION:
+	case params::Kind::Expression:
 		return deluge::project::ParamSpace::EXPRESSION;
-	case params::Kind::MIDI:
+	case params::Kind::Midi:
 		return deluge::project::ParamSpace::MIDI_CC;
-	case params::Kind::ARP:
+	case params::Kind::Arp:
 		return deluge::project::ParamSpace::ARP;
 	default:
 		return deluge::project::ParamSpace::ENGINE;
@@ -301,15 +301,15 @@ deluge::project::ParamSpace spaceOf(params::Kind kind) {
 
 std::optional<deluge::project::DocParamSet>* storeFor(deluge::project::DocParamManager& doc, params::Kind kind) {
 	switch (kind) {
-	case params::Kind::PATCHED:
+	case params::Kind::Patched:
 		return &doc.engine_params[0];
-	case params::Kind::NONE: // an unpatched set its owner's init has not named yet
-	case params::Kind::UNPATCHED_SOUND:
-	case params::Kind::UNPATCHED_GLOBAL:
+	case params::Kind::None: // an unpatched set its owner's init has not named yet
+	case params::Kind::UnpatchedSound:
+	case params::Kind::UnpatchedGlobal:
 		return &doc.engine_params[1];
-	case params::Kind::EXPRESSION:
+	case params::Kind::Expression:
 		return &doc.expression;
-	case params::Kind::ARP:
+	case params::Kind::Arp:
 		return &doc.arp;
 	default:
 		return nullptr;

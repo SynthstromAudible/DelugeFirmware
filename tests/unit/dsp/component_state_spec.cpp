@@ -43,13 +43,13 @@ describe component_states("what a sound's components save, as a new synth starts
 	it("starts an LFO as a free-running triangle", _ {
 		const LfoState lfo;
 		expect(lfo.shape).to_equal(LFOType::TRIANGLE);
-		expect(lfo.sync_level).to_equal(deluge::plugin::SyncLevel::NONE);
+		expect(lfo.sync_level).to_equal(deluge::plugin::SyncLevel::None);
 	});
 
 	it("starts a sample oscillator cutting, smooth, forwards", _ {
 		const SampleState sample;
 		expect(sample.playback.repeat_mode).to_equal(SampleRepeatMode::CUT);
-		expect(sample.playback.interpolation).to_equal(deluge::plugin::InterpolationMode::SMOOTH);
+		expect(sample.playback.interpolation).to_equal(deluge::plugin::InterpolationMode::Smooth);
 		expect(sample.playback.reversed).to_be_false();
 		expect(sample.ranges.empty()).to_be_true();
 	});

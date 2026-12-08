@@ -38,7 +38,7 @@ describe naming("the Deluge instrument's names for its params", ${
 		const deluge::plugin::ParamInfo* row = deluge::plugin::find_param(kParams, param::kArpRate);
 		expect(row).not_().to_be_null();
 		if (row != nullptr) {
-			expect(row->flags.has(deluge::plugin::ParamFlag::DESTINATION_ONLY)).to_be_true();
+			expect(row->flags.has(deluge::plugin::ParamFlag::DestinationOnly)).to_be_true();
 		}
 		expect(kNaming.id_of({"arpRate"})).not_().to_have_value();
 		expect(kNaming.id_of({"arpRate", "lfo1"})->value).to_equal(depth(PatchSource::LFO_GLOBAL_1, param::kArpRate));

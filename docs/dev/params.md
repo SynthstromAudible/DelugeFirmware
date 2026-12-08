@@ -455,7 +455,7 @@ the same as no focus (`std::monostate`): the focus still carries the track, drum
 `ui::controls::has_no_knobs` is true for both.
 
 The settings a press steps or the song's compressor knobs turn are setting params (`effects::kSettingParams`, ids from
-`effects::kFirstSettingId`, clear of both plugins' tables): each row carries `ParamFlag::SETTING` and its file name.
+`effects::kFirstSettingId`, clear of both plugins' tables): each row carries `ParamFlag::Setting` and its file name.
 The eight a press steps (the filter modes, the delay's type, ping-pong and sync, the sidechain's sync, the mod FX type)
 are also `STEPPED | ENUM` and have a stepper (`effects::step_setting`); the six compressor rows are `SETTING` only,
 continuous, with no stepper. Settings have no storage of their own yet: a stepped setting is written by its row's file
@@ -536,7 +536,7 @@ engine plays a per-block snapshot of the set (`ArpeggiatorSettings::values`).
 A sound's arp rate is its arp's `kRate` too, but the mod matrix computes the rate a sound's arp plays: its arp-rate
 destination (`GLOBAL_ARP_RATE`) takes its base from the arp set (`Sound::matrixBlock`), adds its cables and applies its
 curve, and an edit of the arp's rate repatches it (`ArpParamSet::notifyParamModifiedInSomeWay`). The instrument's row 54
-(`arpRate`) is that destination only (`ParamFlag::DESTINATION_ONLY`): cables name it, and a plain `arpRate` (a learned
+(`arpRate`) is that destination only (`ParamFlag::DestinationOnly`): cables name it, and a plain `arpRate` (a learned
 knob, a MIDI follow entry) names the arp's rate. Its slot in a patched set stays, unread, so the patched ids keep their
 places. A menu item's patch destination is its binding's own
 (`Binding::patch_destination`), so the arp-rate item patches to row 54 while it edits the arp's rate.

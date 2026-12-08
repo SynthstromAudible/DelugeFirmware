@@ -129,10 +129,10 @@ describe lane_target("a lane target", ${
 			ModelStackWithThreeMainThings* owner = setupModelStackWithThreeMainThingsButNoNoteRow(
 			    a, f.song, deluge::model::owner_of(*f.instrument), f.clip, &f.clip->paramManager);
 			ModelStackWithAutoParam* patched = owner->getPatchedAutoParamFromId(params::LOCAL_LPF_FREQ);
-			expect(int(bridge::target_of(*patched, std::nullopt).kind)).to_equal(int(params::Kind::PATCHED));
+			expect(int(bridge::target_of(*patched, std::nullopt).kind)).to_equal(int(params::Kind::Patched));
 			ModelStackWithAutoParam* unpatched = owner->getUnpatchedAutoParamFromId(params::UNPATCHED_STUTTER_RATE);
-			expect(int(unpatched->kind)).to_equal(int(params::Kind::UNPATCHED_SOUND), "the stack's own kind");
-			expect(int(bridge::target_of(*unpatched, std::nullopt).kind)).to_equal(int(params::Kind::UNPATCHED_SOUND));
+			expect(int(unpatched->kind)).to_equal(int(params::Kind::UnpatchedSound), "the stack's own kind");
+			expect(int(bridge::target_of(*unpatched, std::nullopt).kind)).to_equal(int(params::Kind::UnpatchedSound));
 			spec::make_current(nullptr);
 		});
 
@@ -174,7 +174,7 @@ describe lane_target("a lane target", ${
 			spec::SongFixture f = spec::make_synth_song();
 			spec::make_current(f.song);
 			const project::ParamAddress address = bridge::addressOf(
-			    project::OwnerId::instrument(*f.instrument->id()), params::Kind::PATCHED, params::LOCAL_LPF_FREQ,
+			    project::OwnerId::instrument(*f.instrument->id()), params::Kind::Patched, params::LOCAL_LPF_FREQ,
 			    f.clip->id());
 			alignas(ModelStackWithAutoParam) char a[MODEL_STACK_MAX_SIZE];
 			alignas(ModelStackWithAutoParam) char b[MODEL_STACK_MAX_SIZE];
@@ -193,7 +193,7 @@ describe lane_target("a lane target", ${
 			spec::SongFixture f = spec::make_synth_song();
 			spec::make_current(f.song);
 			const project::ParamAddress address =
-			    bridge::addressOf(project::OwnerId::song(), params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_VOLUME);
+			    bridge::addressOf(project::OwnerId::song(), params::Kind::UnpatchedGlobal, params::UNPATCHED_VOLUME);
 			const std::optional<bridge::LaneTarget> lane = bridge::lane_at(*f.song, address);
 			expect(lane.has_value()).to_be_true();
 			if (lane) {
@@ -208,7 +208,7 @@ describe lane_target("a lane target", ${
 			spec::make_current(f.song);
 			auto* drum = spec::add_drum<SoundDrum>(f);
 			const project::ParamAddress address = bridge::addressOf(
-			    project::OwnerId::drum(*drum->id()), params::Kind::PATCHED, params::LOCAL_LPF_FREQ, f.clip->id());
+			    project::OwnerId::drum(*drum->id()), params::Kind::Patched, params::LOCAL_LPF_FREQ, f.clip->id());
 			alignas(ModelStackWithAutoParam) char a[MODEL_STACK_MAX_SIZE];
 			alignas(ModelStackWithAutoParam) char b[MODEL_STACK_MAX_SIZE];
 			const std::optional<bridge::LaneTarget> lane = bridge::lane_exact(*f.song, address);
@@ -241,7 +241,7 @@ describe lane_target("a lane target", ${
 			spec::SongFixture f = spec::make_synth_song();
 			spec::make_current(f.song);
 			const project::ParamAddress address = bridge::addressOf(
-			    project::OwnerId::instrument(0xFFFF'FFF0U), params::Kind::PATCHED, params::LOCAL_LPF_FREQ,
+			    project::OwnerId::instrument(0xFFFF'FFF0U), params::Kind::Patched, params::LOCAL_LPF_FREQ,
 			    f.clip->id());
 			expect(bridge::lane_at(*f.song, address).has_value()).to_be_false();
 			spec::make_current(nullptr);
@@ -252,7 +252,7 @@ describe lane_target("a lane target", ${
 			spec::SongFixture f = spec::make_synth_song();
 			spec::make_current(f.song);
 			const project::ParamAddress address = bridge::addressOf(
-			    project::OwnerId::instrument(*f.instrument->id()), params::Kind::PATCHED, params::LOCAL_LPF_FREQ,
+			    project::OwnerId::instrument(*f.instrument->id()), params::Kind::Patched, params::LOCAL_LPF_FREQ,
 			    f.clip->id());
 			const std::optional<bridge::LaneTarget> lane = bridge::lane_exact(*f.song, address);
 			expect(lane.has_value()).to_be_true();
@@ -315,7 +315,7 @@ describe lane_target("a lane target", ${
 			if (drum->id()) {
 				alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 				const project::ParamAddress address = bridge::addressOf(
-				    project::OwnerId::drum(*drum->id()), params::Kind::PATCHED, params::LOCAL_LPF_FREQ, f.clip->id());
+				    project::OwnerId::drum(*drum->id()), params::Kind::Patched, params::LOCAL_LPF_FREQ, f.clip->id());
 				ModelStackWithAutoParam* stack = bridge::paramStackExact(*f.song, address, memory);
 				expect(stack).not_().to_be_null();
 				if (stack != nullptr) {
@@ -370,7 +370,7 @@ describe lane_target("a lane target", ${
 			spec::make_current(f.song);
 			auto* drum = spec::add_drum<SoundDrum>(f);
 			const project::ParamAddress address = bridge::addressOf(
-			    project::OwnerId::drum(*drum->id()), params::Kind::PATCHED, params::LOCAL_LPF_FREQ, f.clip->id());
+			    project::OwnerId::drum(*drum->id()), params::Kind::Patched, params::LOCAL_LPF_FREQ, f.clip->id());
 			const std::optional<bridge::LaneTarget> lane = bridge::lane_exact(*f.song, address);
 			expect(lane.has_value()).to_be_true();
 			if (lane && lane->note_row != nullptr) {

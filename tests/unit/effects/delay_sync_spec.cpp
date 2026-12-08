@@ -22,31 +22,31 @@ struct Case {
 // 2/3 truncating toward zero, clamped to INT32_MAX >> (level + 5), shifted up by level + 5 in 32 bits.
 // clang-format off
 constexpr std::array<Case, 20> kCases{{
-    {16777216, plugin::SyncType::EVEN, plugin::SyncLevel::WHOLE, 0x00012345U, 18624}, // each level, even
-    {16777216, plugin::SyncType::EVEN, plugin::SyncLevel::HALF, 0x00012345U, 37248},
-    {16777216, plugin::SyncType::EVEN, plugin::SyncLevel::QUARTER, 0x00012345U, 74496},
-    {16777216, plugin::SyncType::EVEN, plugin::SyncLevel::EIGHTH, 0x00012345U, 148992},
-    {16777216, plugin::SyncType::EVEN, plugin::SyncLevel::SIXTEENTH, 0x00012345U, 297984},
-    {16777216, plugin::SyncType::EVEN, plugin::SyncLevel::THIRTY_SECOND, 0x00012345U, 595968},
-    {16777216, plugin::SyncType::EVEN, plugin::SyncLevel::SIXTY_FOURTH, 0x00012345U, 1191936},
-    {16777216, plugin::SyncType::EVEN, plugin::SyncLevel::ONE_HUNDRED_TWENTY_EIGHTH, 0x00012345U, 2383872},
-    {16777216, plugin::SyncType::EVEN, plugin::SyncLevel::TWO_HUNDRED_FIFTY_SIXTH, 0x00012345U, 4767744},
-    {25165824, plugin::SyncType::EVEN, plugin::SyncLevel::SIXTEENTH, 0x00012345U, 447488}, // each sync type
-    {25165824, plugin::SyncType::TRIPLET, plugin::SyncLevel::SIXTEENTH, 0x00012345U, 670720},
-    {25165824, plugin::SyncType::DOTTED, plugin::SyncLevel::SIXTEENTH, 0x00012345U, 297984},
-    {-20995314, plugin::SyncType::EVEN, plugin::SyncLevel::SIXTEENTH, 0x00012345U, -373760}, // negative and odd: 3/2 and 2/3
-    {-20995314, plugin::SyncType::TRIPLET, plugin::SyncLevel::SIXTEENTH, 0x00012345U, -560128}, // truncate toward 0
-    {-20995314, plugin::SyncType::DOTTED, plugin::SyncLevel::SIXTEENTH, 0x00012345U, -248832},
-    {2147483647, plugin::SyncType::EVEN, plugin::SyncLevel::WHOLE, 0x7fffffffU, 2147483584}, // clamped
-    {2147483647, plugin::SyncType::TRIPLET, plugin::SyncLevel::TWO_HUNDRED_FIFTY_SIXTH, 0x7fffffffU, 2147467264},
-    {16777216, plugin::SyncType::EVEN, plugin::SyncLevel::SIXTEENTH, 0x80000000U, 0}, // the inverse is -1: -2^23 << 10
-    {16777216, plugin::SyncType::EVEN, plugin::SyncLevel::SIXTEENTH, 0x7fffffffU, 2147482624}, // the inverse at its top, clamped
-    {16777216, plugin::SyncType::EVEN, plugin::SyncLevel::WHOLE, 0x00000080U, 64}, // half an LSB rounds up to 1
+    {16777216, plugin::SyncType::Even, plugin::SyncLevel::Whole, 0x00012345U, 18624}, // each level, even
+    {16777216, plugin::SyncType::Even, plugin::SyncLevel::Half, 0x00012345U, 37248},
+    {16777216, plugin::SyncType::Even, plugin::SyncLevel::Quarter, 0x00012345U, 74496},
+    {16777216, plugin::SyncType::Even, plugin::SyncLevel::Eighth, 0x00012345U, 148992},
+    {16777216, plugin::SyncType::Even, plugin::SyncLevel::Sixteenth, 0x00012345U, 297984},
+    {16777216, plugin::SyncType::Even, plugin::SyncLevel::ThirtySecond, 0x00012345U, 595968},
+    {16777216, plugin::SyncType::Even, plugin::SyncLevel::SixtyFourth, 0x00012345U, 1191936},
+    {16777216, plugin::SyncType::Even, plugin::SyncLevel::OneHundredTwentyEighth, 0x00012345U, 2383872},
+    {16777216, plugin::SyncType::Even, plugin::SyncLevel::TwoHundredFiftySixth, 0x00012345U, 4767744},
+    {25165824, plugin::SyncType::Even, plugin::SyncLevel::Sixteenth, 0x00012345U, 447488}, // each sync type
+    {25165824, plugin::SyncType::Triplet, plugin::SyncLevel::Sixteenth, 0x00012345U, 670720},
+    {25165824, plugin::SyncType::Dotted, plugin::SyncLevel::Sixteenth, 0x00012345U, 297984},
+    {-20995314, plugin::SyncType::Even, plugin::SyncLevel::Sixteenth, 0x00012345U, -373760}, // negative and odd: 3/2 and 2/3
+    {-20995314, plugin::SyncType::Triplet, plugin::SyncLevel::Sixteenth, 0x00012345U, -560128}, // truncate toward 0
+    {-20995314, plugin::SyncType::Dotted, plugin::SyncLevel::Sixteenth, 0x00012345U, -248832},
+    {2147483647, plugin::SyncType::Even, plugin::SyncLevel::Whole, 0x7fffffffU, 2147483584}, // clamped
+    {2147483647, plugin::SyncType::Triplet, plugin::SyncLevel::TwoHundredFiftySixth, 0x7fffffffU, 2147467264},
+    {16777216, plugin::SyncType::Even, plugin::SyncLevel::Sixteenth, 0x80000000U, 0}, // the inverse is -1: -2^23 << 10
+    {16777216, plugin::SyncType::Even, plugin::SyncLevel::Sixteenth, 0x7fffffffU, 2147482624}, // the inverse at its top, clamped
+    {16777216, plugin::SyncType::Even, plugin::SyncLevel::Whole, 0x00000080U, 64}, // half an LSB rounds up to 1
 }};
 
 describe delay_sync("synced_delay_rate", ${
 	it("passes the rate through unsynced", _ {
-		expect(synced_delay_rate(1 << 24, DelayState{.sync_level = plugin::SyncLevel::NONE}, 0x40000000U))
+		expect(synced_delay_rate(1 << 24, DelayState{.sync_level = plugin::SyncLevel::None}, 0x40000000U))
 		    .to_equal(1 << 24);
 	});
 	it("scales the rate by the tick inverse at each level and type, clamped before the level's shift", _ {

@@ -64,7 +64,7 @@ std::vector<std::string> held_mismatches(const deluge::effects::EffectStates& st
 		const auto held = deluge::effects::held_effect_setting(states, row.path);
 		std::optional<int32_t> want;
 		if (value) {
-			if (row.kind == deluge::plugin::SettingKind::CHOICE) {
+			if (row.kind == deluge::plugin::SettingKind::Choice) {
 				want = deluge::plugin::stored_value(row, value->str());
 			}
 			else if (const auto n = deluge::plugin::whole_number(value->str())) {
@@ -134,12 +134,12 @@ describe bind_effect("an effect target on a sound or a chain", ${
 		const auto kit = setting_context(kKitChain, ChainOwner::Kit);
 		const auto audio = setting_context(kAudioChain, ChainOwner::AudioTrack);
 		const auto master = setting_context(kMasterChain, ChainOwner::Song);
-		expect(kit.owner).to_equal(Owner::KIT);
-		expect(kit.instrument).to_equal(Instrument::KIT);
-		expect(audio.owner).to_equal(Owner::TRACK);
-		expect(audio.instrument).to_equal(Instrument::AUDIO);
-		expect(master.owner).to_equal(Owner::SONG);
-		expect(master.instrument).to_equal(Instrument::NONE);
+		expect(kit.owner).to_equal(Owner::Kit);
+		expect(kit.instrument).to_equal(Instrument::Kit);
+		expect(audio.owner).to_equal(Owner::Track);
+		expect(audio.instrument).to_equal(Instrument::Audio);
+		expect(master.owner).to_equal(Owner::Song);
+		expect(master.instrument).to_equal(Instrument::None);
 		expect(deluge::plugin::context_is_coherent(kit)).to_be_true();
 		expect(deluge::plugin::context_is_coherent(audio)).to_be_true();
 		expect(deluge::plugin::context_is_coherent(master)).to_be_true();

@@ -151,7 +151,7 @@ describe float_resonator("the float instrument's resonator layers", ${
 		expect(decay.min).to_equal(0.05f);
 		expect(decay.max).to_equal(30.f);
 		expect(decay.default_value).to_equal(2.f);
-		expect(static_cast<int>(decay.space)).to_equal(static_cast<int>(plugin::ModSpace::LOG));
+		expect(static_cast<int>(decay.space)).to_equal(static_cast<int>(plugin::ModSpace::Log));
 		expect(params[kResonatorPosition].default_value).to_equal(0.3f);
 		expect(params[kResonatorStructure].default_value).to_equal(0.5f);
 		expect(params[kResonatorCharacter].default_value).to_equal(0.5f);
@@ -362,8 +362,8 @@ describe float_resonator("the float instrument's resonator layers", ${
 		const plugin::FloatParam& exciter = params[kResonatorExciter];
 		expect(std::string{exciter.name}).to_equal(std::string{"exciter"});
 		expect(exciter.max).to_equal(2.f);
-		expect(exciter.flags.has(plugin::ParamFlag::SETTING)).to_equal(true);
-		expect(exciter.flags.has(plugin::ParamFlag::ENUM)).to_equal(true);
+		expect(exciter.flags.has(plugin::ParamFlag::Setting)).to_equal(true);
+		expect(exciter.flags.has(plugin::ParamFlag::Enum)).to_equal(true);
 		expect(std::string{exciter.choices[2]}).to_equal(std::string{"Grains"});
 		const plugin::FloatParam& resonator = params[kResonatorResonator];
 		expect(std::string{resonator.name}).to_equal(std::string{"resonator"});

@@ -60,26 +60,26 @@ const Addresses kOnSong{.chain = kMasterChain, .chain_owner = ChainOwner::Song};
 // clang-format off
 describe bind_param("a param target", ${
 	it("converts each display's stored words and menu values as legacy's value scaling does", _ {
-		expect(menu_of(MappingKind::STANDARD, kMin)).to_equal(0);
-		expect(menu_of(MappingKind::STANDARD, 0)).to_equal(25);
-		expect(menu_of(MappingKind::STANDARD, kMax)).to_equal(50);
-		expect(stored_of(MappingKind::STANDARD, 0)).to_equal(kMin);
-		expect(stored_of(MappingKind::STANDARD, 25)).to_equal(-23);
-		expect(stored_of(MappingKind::STANDARD, 50)).to_equal(kMax);
-		expect(menu_of(MappingKind::UNIPOLAR, 0)).to_equal(0);
-		expect(menu_of(MappingKind::UNIPOLAR, kMax)).to_equal(50);
-		expect(stored_of(MappingKind::UNIPOLAR, 0)).to_equal(0);
-		expect(stored_of(MappingKind::UNIPOLAR, 25)).to_equal(1073741812);
-		expect(stored_of(MappingKind::UNIPOLAR, 50)).to_equal(kMax);
-		expect(menu_of(MappingKind::PAN, kMin)).to_equal(-25);
-		expect(menu_of(MappingKind::PAN, 0)).to_equal(0);
-		expect(menu_of(MappingKind::PAN, kMax)).to_equal(25);
-		expect(stored_of(MappingKind::PAN, -25)).to_equal(kMin);
-		expect(stored_of(MappingKind::PAN, 10)).to_equal(858993440);
-		expect(stored_of(MappingKind::PAN, 25)).to_equal(kMax);
-		expect(menu_range(MappingKind::STANDARD)).to_equal(std::pair{0, 50});
-		expect(menu_range(MappingKind::UNIPOLAR)).to_equal(std::pair{0, 50});
-		expect(menu_range(MappingKind::PAN)).to_equal(std::pair{-25, 25});
+		expect(menu_of(MappingKind::Standard, kMin)).to_equal(0);
+		expect(menu_of(MappingKind::Standard, 0)).to_equal(25);
+		expect(menu_of(MappingKind::Standard, kMax)).to_equal(50);
+		expect(stored_of(MappingKind::Standard, 0)).to_equal(kMin);
+		expect(stored_of(MappingKind::Standard, 25)).to_equal(-23);
+		expect(stored_of(MappingKind::Standard, 50)).to_equal(kMax);
+		expect(menu_of(MappingKind::Unipolar, 0)).to_equal(0);
+		expect(menu_of(MappingKind::Unipolar, kMax)).to_equal(50);
+		expect(stored_of(MappingKind::Unipolar, 0)).to_equal(0);
+		expect(stored_of(MappingKind::Unipolar, 25)).to_equal(1073741812);
+		expect(stored_of(MappingKind::Unipolar, 50)).to_equal(kMax);
+		expect(menu_of(MappingKind::Pan, kMin)).to_equal(-25);
+		expect(menu_of(MappingKind::Pan, 0)).to_equal(0);
+		expect(menu_of(MappingKind::Pan, kMax)).to_equal(25);
+		expect(stored_of(MappingKind::Pan, -25)).to_equal(kMin);
+		expect(stored_of(MappingKind::Pan, 10)).to_equal(858993440);
+		expect(stored_of(MappingKind::Pan, 25)).to_equal(kMax);
+		expect(menu_range(MappingKind::Standard)).to_equal(std::pair{0, 50});
+		expect(menu_range(MappingKind::Unipolar)).to_equal(std::pair{0, 50});
+		expect(menu_range(MappingKind::Pan)).to_equal(std::pair{-25, 25});
 	});
 
 	it("addresses the param on the owner each root names", _ {

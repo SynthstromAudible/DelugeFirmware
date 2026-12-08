@@ -595,7 +595,7 @@ private:
 				if constexpr (requires(const R::Sound& s) { R::setting_value(s, plugin::ParamId{}); }) {
 					const auto& sound = std::get<typename R::Sound>(state.layers[l].engine);
 					for (const plugin::FloatParam& param : R::params()) {
-						if (param.flags.has(plugin::ParamFlag::SETTING)) {
+						if (param.flags.has(plugin::ParamFlag::Setting)) {
 							shown_[l][param.id.value].store(R::setting_value(sound, param.id),
 							                                std::memory_order_relaxed);
 						}
@@ -803,7 +803,7 @@ private:
 		const plugin::FloatParam* found = nullptr;
 		with_row<Rows...>(static_cast<std::size_t>(settings_row_[layer].load(std::memory_order_acquire)), [&]<class R> {
 			for (const plugin::FloatParam& p : R::params()) {
-				found = p.id.value == local && p.flags.has(plugin::ParamFlag::SETTING) ? &p : found;
+				found = p.id.value == local && p.flags.has(plugin::ParamFlag::Setting) ? &p : found;
 			}
 		});
 		return found;

@@ -59,7 +59,7 @@ constexpr int32_t kSeeded = 1 << 26;
 /// @brief A patched param of a sound, as the table names it.
 deluge::project::ParamTarget patched(int32_t p) {
 	return deluge::project::engine_target(
-	    deluge::bridge::controlTargetOf(deluge::modulation::knobParam(p), params::Kind::UNPATCHED_SOUND).id.value);
+	    deluge::bridge::controlTargetOf(deluge::modulation::knobParam(p), params::Kind::UnpatchedSound).id.value);
 }
 
 /// @brief A knob on the sound pitch adjust, as a file reads it: its owner a placeholder.
@@ -170,7 +170,7 @@ describe learned_knob_load("a sound's learned knobs as a load reads them", ${
 		                  deluge::bridge::controlTargetOf(
 		                      deluge::modulation::knobTargetOf(deluge::synth::CableTarget::depth_of(
 		                          params::GLOBAL_VOLUME_POST_REVERB_SEND, PatchSource::SIDECHAIN)),
-		                      params::Kind::UNPATCHED_SOUND)
+		                      params::Kind::UnpatchedSound)
 		                      .id.value),
 		              "the second knob's param");
 		expect(paramOf(knobs[2])).to_equal(patched(params::LOCAL_PITCH_ADJUST), "the third knob's param");
@@ -280,7 +280,7 @@ describe learned_knob_load("a sound's learned knobs as a load reads them", ${
 		// The sound's own knobs
 		expect(synth->modKnobs[0][0].target.value_or(ParamTarget{})).to_equal(gate, "the sound's knob 0 0");
 		expect(synth->modKnobs[0][1].target.value_or(ParamTarget{})).to_equal(rate, "the sound's knob 0 1");
-		expect(deluge::bridge::controlTargetOf(synth->modKnobs[1][0].target, params::Kind::UNPATCHED_SOUND))
+		expect(deluge::bridge::controlTargetOf(synth->modKnobs[1][0].target, params::Kind::UnpatchedSound))
 		    .to_equal(cable, "the sound's knob 1 0");
 		// The model's
 		const std::vector<deluge::project::ControllerMapping>* controls =

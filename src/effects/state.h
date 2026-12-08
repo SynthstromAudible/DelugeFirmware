@@ -59,9 +59,9 @@ struct ModFxState {
 struct DelayState {
 	bool ping_pong{true};
 	DelayType type{DelayType::OFF};
-	plugin::SyncType sync_type{plugin::SyncType::EVEN};
+	plugin::SyncType sync_type{plugin::SyncType::Even};
 	/// The level itself (NONE = not synced); a file stores it relative to the song's input tick magnitude.
-	plugin::SyncLevel sync_level{plugin::SyncLevel::SIXTEENTH};
+	plugin::SyncLevel sync_level{plugin::SyncLevel::Sixteenth};
 	bool operator==(const DelayState&) const = default;
 };
 
@@ -94,10 +94,10 @@ struct SidechainState {
 	int32_t attack{0};
 	/// The envelope's release rate, likewise; set by the owner at construction.
 	int32_t release{0};
-	plugin::SyncType sync_type{plugin::SyncType::EVEN};
+	plugin::SyncType sync_type{plugin::SyncType::Even};
 	/// The level itself (NONE = not synced); a file stores it relative to the song's input tick magnitude. Its
 	/// default depends on the song and is set by the owner at construction.
-	plugin::SyncLevel sync_level{plugin::SyncLevel::NONE};
+	plugin::SyncLevel sync_level{plugin::SyncLevel::None};
 	bool operator==(const SidechainState&) const = default;
 };
 
@@ -116,7 +116,7 @@ struct EffectStates {
 /// @brief The effect settings a new owner takes from its song: the delay's sync level and the sidechain envelope both
 /// follow the song's tick magnitude, so no constant holds them. The host works them out once from the song.
 struct SongDefaults {
-	plugin::SyncLevel delay_sync_level{plugin::SyncLevel::SIXTEENTH};
+	plugin::SyncLevel delay_sync_level{plugin::SyncLevel::Sixteenth};
 	SidechainState sidechain;
 	bool operator==(const SongDefaults&) const = default;
 };

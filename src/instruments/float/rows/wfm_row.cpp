@@ -106,7 +106,7 @@ constexpr std::array<Name, kWfmParamCount> kNames = [] {
 		f.min = 1.f;
 		f.max = 10000.f;
 		f.default_value = 440.f;
-		f.space = ModSpace::LOG;
+		f.space = ModSpace::Log;
 		break;
 	case WfmOpParam::Detune:
 		f.min = -50.f;
@@ -116,33 +116,33 @@ constexpr std::array<Name, kWfmParamCount> kNames = [] {
 		break;
 	case WfmOpParam::Output:
 		f.default_value = k == 0 ? 1.f : 0.f;
-		f.space = ModSpace::LEVEL;
+		f.space = ModSpace::Level;
 		break;
 	case WfmOpParam::Mod:
 		f.default_value = 1.f;
-		f.space = ModSpace::LEVEL;
+		f.space = ModSpace::Level;
 		break;
 	case WfmOpParam::Attack:
 		f.min = 0.0005f;
 		f.max = 10.f;
 		f.default_value = 0.002f;
-		f.space = ModSpace::LOG;
+		f.space = ModSpace::Log;
 		break;
 	case WfmOpParam::Decay:
 		f.min = 0.0005f;
 		f.max = 10.f;
 		f.default_value = 0.3f;
-		f.space = ModSpace::LOG;
+		f.space = ModSpace::Log;
 		break;
 	case WfmOpParam::Sustain:
 		f.default_value = 1.f;
-		f.space = ModSpace::LEVEL;
+		f.space = ModSpace::Level;
 		break;
 	case WfmOpParam::Release:
 		f.min = 0.0005f;
 		f.max = 10.f;
 		f.default_value = 0.1f;
-		f.space = ModSpace::LOG;
+		f.space = ModSpace::Log;
 		break;
 	}
 	return f;
@@ -167,7 +167,7 @@ constexpr std::array<FloatParam, kWfmParamCount> kParams = [] {
 	                 .min = 20.f,
 	                 .max = 20000.f,
 	                 .default_value = 20000.f,
-	                 .space = ModSpace::LOG};
+	                 .space = ModSpace::Log};
 	p[kWfmResonance] = {.id = ParamId{kWfmResonance},
 	                    .name = std::string_view{kNames[kWfmResonance].data()},
 	                    .min = 0.5f,

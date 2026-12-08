@@ -192,13 +192,13 @@ bool stutter_quantize_allowed(const MenuContext& ctx) {
 bool bend_submenu(const MenuContext& ctx) {
 	using Instrument = deluge::plugin::SettingContext::Instrument;
 	const Instrument type = ctx.addresses.instrument;
-	return type == Instrument::SYNTH || type == Instrument::CV || type == Instrument::MIDI;
+	return type == Instrument::Synth || type == Instrument::Cv || type == Instrument::Midi;
 }
 
 // --- Settings root and the other roots -------------------------------------------------------------------------
 
 bool is_midi_out(const MenuContext& ctx) {
-	return ctx.addresses.instrument == deluge::plugin::SettingContext::Instrument::MIDI;
+	return ctx.addresses.instrument == deluge::plugin::SettingContext::Instrument::Midi;
 }
 
 bool audio_source_is_specific(const MenuContext& ctx) {

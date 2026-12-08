@@ -96,7 +96,7 @@ using Layout = std::array<std::string_view, 16>;
 /// @brief @p target named as a preset file names it: the param, then a cable's sources after `<`.
 std::string knob_name(const deluge::modulation::KnobTarget& target) {
 	const deluge::synth::CableTarget word = deluge::modulation::knobWord(target);
-	std::string name = params::paramNameForFile(params::Kind::UNPATCHED_SOUND, word.param_index());
+	std::string name = params::paramNameForFile(params::Kind::UnpatchedSound, word.param_index());
 	if (!word.is_param()) {
 		name += std::string{"<"} + sourceToString(word.top_source());
 		if (word.has_second_source()) {
@@ -265,7 +265,7 @@ void set_pair(auto& self, Sound& sound, Song& song, uint8_t button, deluge::modu
 	for (project::ControllerMapping& mapping : controls) {
 		if (mapping.control.button == button) {
 			mapping.target = deluge::bridge::controlTargetOf(mapping.control.knob == 0 ? lower : upper,
-			                                                 params::Kind::UNPATCHED_SOUND);
+			                                                 params::Kind::UnpatchedSound);
 		}
 	}
 	deluge::edits::Context ctx{song, song.project};
@@ -326,10 +326,10 @@ std::vector<int32_t> param_snapshot(ParamManager* pm) {
 			continue;
 		}
 		switch (collection->getParamKind()) {
-		case params::Kind::MIDI:
+		case params::Kind::Midi:
 			out.push_back(static_cast<int32_t>(std::ssize(static_cast<MIDIParamCollection*>(collection)->params)));
 			break;
-		case params::Kind::PATCH_CABLE:
+		case params::Kind::PatchCable:
 			out.push_back(static_cast<PatchCableSet*>(collection)->numPatchCables);
 			break;
 		default: {

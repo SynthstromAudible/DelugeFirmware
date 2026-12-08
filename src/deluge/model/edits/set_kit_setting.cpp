@@ -26,8 +26,8 @@ bool ruleHolds(std::span<const deluge::plugin::SettingCondition> rule, ::Sound& 
 			loaded |= static_cast<uint8_t>(1u << s);
 		}
 	}
-	const deluge::plugin::SettingContext context{.owner = deluge::plugin::SettingContext::Owner::KIT_LANE,
-	                                             .instrument = deluge::plugin::SettingContext::Instrument::SOUND_DRUM,
+	const deluge::plugin::SettingContext context{.owner = deluge::plugin::SettingContext::Owner::KitLane,
+	                                             .instrument = deluge::plugin::SettingContext::Instrument::SoundDrum,
 	                                             .audio_inputs_present =
 	                                                 AudioEngine::micPluggedIn || AudioEngine::lineInPluggedIn,
 	                                             .loaded_sources = loaded};

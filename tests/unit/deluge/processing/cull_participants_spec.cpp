@@ -94,10 +94,10 @@ describe cull_participants("the voice cull's participants", ${
 		CullParticipants p;
 		std::ignore = p.add(&f[0].plugin, &kTable);
 		std::ignore = p.add(&f[1].plugin, &kTable);
-		p.cull(*p.best(false), CullKind::SPEED_UP);
+		p.cull(*p.best(false), CullKind::SpeedUp);
 		expect(f[0].culled.size()).to_equal(std::size_t{0});
 		expect(f[1].culled.size()).to_equal(std::size_t{1});
-		expect(f[1].culled[0]).to_equal(static_cast<uint8_t>(CullKind::SPEED_UP));
+		expect(f[1].culled[0]).to_equal(static_cast<uint8_t>(CullKind::SpeedUp));
 	});
 });
 // clang-format on

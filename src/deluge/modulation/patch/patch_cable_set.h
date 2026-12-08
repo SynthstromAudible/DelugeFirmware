@@ -195,7 +195,7 @@ public:
 		return compiled_ != nullptr ? compiled_->sources_patched(globality) : 0;
 	}
 
-	deluge::modulation::params::Kind getParamKind() override { return deluge::modulation::params::Kind::PATCH_CABLE; }
+	deluge::modulation::params::Kind getParamKind() override { return deluge::modulation::params::Kind::PatchCable; }
 
 	/// @brief The cables, numPatchCables of them, in storage sized to fit; null when there are none.
 	///
