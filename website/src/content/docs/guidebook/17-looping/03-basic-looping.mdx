@@ -16,11 +16,9 @@ guidebook:
 ---
 
 import StepFocus from "../../../../components/guidebook/StepFocus.astro"
-import { Steps } from "@astrojs/starlight/components"
+import { Badge, Steps } from "@astrojs/starlight/components"
 import Figure from "../../../../components/guidebook/Figure.astro"
 import fig_fig_17_3_1 from "../../../../assets/guidebook/figs/17-looping__03-basic-looping--1.svg?raw"
-import { Badge } from "@astrojs/starlight/components"
-import Unwritten from "../../../../components/guidebook/Unwritten.astro"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
@@ -130,14 +128,36 @@ Overdub loops are technically individual audio clips and as such they can be mut
 
 ## Overdub in place <Badge text="C1.2" variant="tip" />
 
-{/* TODO(kate): CHANGELOG.mdx: L485 */}
+Normally each audio overdub is recorded into a new clip in the row below. An audio track can instead record overdubs into the same clip, on top of what is already there, like a traditional looper pedal. This keeps a whole loop in a single clip and doesn't fill the song with overdub rows. To use it, set the audio track's output mode to `LOOPER/FX`: open the clip and :key[Turn Select], or in song row view hold the clip's :key[Pad] and :key[Turn Select] (see [Output modes and monitoring](/guidebook/16-audio/05-audio-inputs)). In this mode you always hear the input, and every way of overdubbing an audio clip records in place:
 
-<Unwritten />
+- **Extending:** with the song playing, press :key[Record + Pad] on the row below the clip, or send the `LOOP` command. Overdubbing starts when the loop restarts. While you record, the clip keeps playing underneath and gets longer; when you stop, recording carries on to the end of the next multiple of the original length.
+- **Layering:** with the song playing, press :key[Record + Section Pad] on the row below, or send the `LAYERING LOOP` command. Each time the loop comes round a new layer is added to the same clip, which keeps its length. Press the clip's :key[Launch Pad] twice, or send `LAYERING LOOP` again, to stop.
+
+You can also start from an empty clip with the song stopped: `LAYERING LOOP` records the first pass, the second `LAYERING LOOP` closes the loop, and layering then carries straight on in the same clip until you send it a third time. In the other output modes, `PLAYER` and `SAMPLER`, overdubs still go into new clips.
 
 ## Grid loop pads <Badge text="C1.2" variant="tip" />
 
-{/* TODO(kate): Features page: /features/looping_in_grid_view; CHANGELOG.mdx: L638, L640 */}
+The `LOOP` and `LAYERING LOOP` global commands are normally sent from a MIDI footswitch (see [Using a Foot Controller](/guidebook/17-looping/04-using-a-foot-controller)). In song grid view you can trigger them from the pads instead.
 
-<Unwritten>
-  See [Looping in Grid View](/features/looping_in_grid_view).
-</Unwritten>
+<Steps>
+
+1. Press :key[Shift + Select] and turn on `COMMUNITY FEATURES > GRID VIEW LOOP LAYER PADS` (`LOOP` on 7SEG).
+2. In song grid view, two pads light in the right-hand sidebar column, below the green and blue mode pads: red for `LOOP` and magenta for `LAYERING LOOP`.
+3. Select the clip to record into by holding its :key[Pad], or open it.
+4. Press the red pad to record or overdub one pass, or the magenta pad to record continuous layers.
+
+</Steps>
+
+Each press does exactly what the MIDI command would do next, such as closing the first loop or stopping recording, and whether the overdubs go into new clips or the same clip depends on the audio track's output mode, as above. See [Recording and Looping in Grid View](/features/recording_looping_in_grid_view) for the details.
+
+## More recording workflows
+
+The procedures on this page cover the basics. [Recording and Looping in Session Row View](/features/recording_looping_in_row_view) explains every combination of the three settings that decide what happens when you record an audio clip in song row view:
+
+- **Output mode** (`PLAYER`, `SAMPLER` or `LOOPER/FX`): whether you hear the input, and whether overdubs go into the same clip or new ones.
+- **Arm colour**, set with :key[Record + Launch Pad]: flashing red records new takes and mutes the original clip; flashing magenta records new layers that play alongside it.
+- **Pad or section pad**: :key[Record + Pad] on the row below records one new clip or pass; :key[Record + Section Pad] keeps recording a new clip or layer every time the loop comes round.
+
+It also has step-by-step procedures for each combination, and a table of what the `LOOP` and `LAYERING LOOP` commands do in each case for hands-free recording.
+
+Recorded audio is saved with the song. Until you save, it is held in `SAMPLES/CLIPS/TEMP` (see [SD Card Layout](/guidebook/15-songs-and-files/03-sd-card-layout)).

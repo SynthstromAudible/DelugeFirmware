@@ -1,5 +1,6 @@
 ---
 title: "7.8 DX7 Synth"
+description: "The DX7 oscillator plays and edits Yamaha DX7 patches inside a Deluge synth."
 sidebar:
   order: 7
 guidebook:
@@ -13,9 +14,7 @@ guidebook:
 ---
 
 import StepFocus from "../../../../components/guidebook/StepFocus.astro"
-import { Badge } from "@astrojs/starlight/components"
-import Unwritten from "../../../../components/guidebook/Unwritten.astro"
-import VersionNote from "../../../../components/guidebook/VersionNote.astro"
+import { Badge, Steps } from "@astrojs/starlight/components"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
@@ -23,18 +22,64 @@ import VersionNote from "../../../../components/guidebook/VersionNote.astro"
 
 ## DX7 engine <Badge text="C1.2" variant="tip" />
 
-{/* TODO(kate): Features page: /features/dx_synth; community_features: 4.5.7; CHANGELOG.mdx: L477, L479 */}
+The DX7 synth plays patches made for the DX7 using a port of the Dexed engine. You can load the thousands of DX7 patch banks available online, or build your own sounds from scratch.
 
-<Unwritten>See [DX Synth](/features/dx_synth).</Unwritten>
+DX7 replaces oscillator 1 of a normal Deluge synth. Everything after the oscillator, such as the filters, envelopes, LFOs and effects, still works, so you can filter a DX7 patch or add Deluge modulation to it. Filters use more processing power and reduce the number of voices you can play.
 
-{/* TODO(kate): PRs: #5179; Not confirmed in the changelog: confirm before writing. */}
+Most of the editing tools need `SETTINGS > COMMUNITY FEATURES > DX7 ENGINE` turned on. The DX7 oscillator type itself can be chosen in oscillator 1's TYPE menu (DX7) either way.
 
-<VersionNote version="C1.3" label="Algorithm display" />
+### Loading DX7 patches
 
-{/* TODO(kate): PRs: #5171; Not confirmed in the changelog: confirm before writing. */}
+DX7 patches come in banks of 32, saved as .syx files. Put them in a folder called DX7 at the root of the SD card. Subfolders are allowed.
 
-<VersionNote version="C1.3" label="DX7 in kits" />
+<Steps>
 
-{/* TODO(kate): PRs: #5145; Not confirmed in the changelog: confirm before writing. */}
+1. In clip view, make a new synth with :key[Shift + Synth], or use an existing synth or kit row.
+2. Open TEMPLATE in the sound's MASTER menu. Its shortcut is the SYNTH MODE shortcut pad pressed twice.
+3. :key[Turn Select] to DX7 and press :key[Select]. This sets the sound up for DX7 and opens the DX7 menu.
+4. Choose LOAD DX7 .SYX FILE and press :key[Select]. Browse to a .syx file and press :key[Select] again.
+5. The 32 patches in the bank are listed. :key[Turn Select] to go through them. Turn on :key[Keyboard] first if you want to play each patch as you browse.
+6. Press :key[Select] to choose a patch. Save the synth as a preset to keep it, or save the song.
 
-<VersionNote version="C1.3" label="Parameter shortcut overlay" />
+</Steps>
+
+Use the DX7 template rather than just changing oscillator 1's TYPE, because the template sets up the envelope, filter and velocity so that the DX7's own envelopes and velocity settings shape the sound. It replaces the sound's envelope, filter and patch cable settings. In a kit, hold :key[AffectEntire] while pressing :key[Select] to apply it to every sound row.
+
+To get back to the DX7 menu later, press :key[Shift + Type Pad] for oscillator 1 and press :key[Select] while DX7 is showing. Besides loading patches, the menu has DX7 PARAMETERS, to edit the patch, and ENGINE VERSION:
+
+- **MODERN** offers more voices.
+- **VINTAGE** models the original DX7 more closely, with fewer voices. It only sounds different in certain algorithms with high feedback.
+- **AUTO** (the default) uses the modern engine, except for algorithms 4 and 6 with feedback turned up, which the modern engine doesn't reproduce correctly.
+
+### Editing a patch
+
+The DX7 has six operators, which are oscillators that either produce sound (carriers) or modulate other operators (modulators). The algorithm decides which is which. Each operator has its own envelope, level, tuning and sensitivity settings.
+
+Open the editor from the DX7 menu with DX7 PARAMETERS. While you're in it, :key[Turn Horizontal] moves between parameters and :key[Turn Select] changes the value. On OLED, a group of related parameters is shown together, such as all the rates and levels of one envelope. Press :key[Back] to leave the editor.
+
+<span id="algorithm-display"></span>
+
+<Badge text="C1.3" variant="tip" /> When you edit the algorithm on OLED, the
+display draws a diagram of it: carriers are filled boxes, modulators are
+outlined boxes, and the operator with feedback has a loop drawn around it.
+
+With `DX7 ENGINE` on, the grid pads become shortcuts to the DX7 parameters while you're in the editor. The top six rows are operators 6 to 1, from top to bottom. The second row from the bottom holds the pitch envelope, algorithm, feedback and oscillator sync, and the bottom row holds the LFO settings.
+
+<span id="parameter-shortcut-overlay"></span>
+
+<Badge text="C1.3" variant="tip" /> With the [shortcut
+overlay](/guidebook/07-synthesizers/05-sound-editor-synthesizer-parameters)
+turned on, hold :key[Shift] in the editor to see these shortcuts in colour,
+grouped by kind.
+
+### The DX7 keyboard sidebar
+
+In keyboard view, one sidebar column can show the operators of a DX7 patch. With `DX7 ENGINE` on it appears in the right column automatically, unless you have set that column to something else. You can also choose DX OPERATORS by holding the top pad of a column and turning :key[Horizontal] (see [Sidebar controls](/guidebook/05-keyboard-views/01-keyboard-view-chords#sidebar-controls)).
+
+The top six pads are operators 6 to 1. A carrier is lit blue, a modulator green, and an operator that is switched off red.
+
+- Tap an operator's pad to switch it on or off.
+- :key[Shift + Pad] opens the editor at that operator's level. Press it again to jump to its coarse tuning.
+- :key[Shift] and one of the bottom two pads opens the global parameters, starting with the algorithm and then feedback.
+
+See [DX7 Synth](/features/dx_synth) for the details, including a full table of the editor shortcuts and some sources of DX7 patches.

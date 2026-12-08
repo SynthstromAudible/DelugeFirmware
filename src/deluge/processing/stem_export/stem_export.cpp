@@ -1146,6 +1146,10 @@ bool StemExport::setWavFileNameForStemExport(StemExportType stemExportType, Outp
 	char noteName[kNoteCodeStringBufferSize];
 	int32_t isNatural = 1; // gets modified inside noteCodeToString to be 0 if sharp.
 	noteCodeToString(currentSong->key.rootNote, noteName, &isNatural, true, useSharpsForNoteNames());
+	// if the note is a flat, replace the flat character with 'b'
+	if (static_cast<uint8_t>(noteName[1]) == FLAT_CHAR) {
+		noteName[1] = 'b';
+	}
 
 	// get song scale
 	const char* scaleName = getScaleName(currentSong->getCurrentScale());

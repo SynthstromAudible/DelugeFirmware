@@ -18,7 +18,7 @@ guidebook:
 import PanelFigure from "../../../../components/guidebook/PanelFigure.astro"
 import Figure from "../../../../components/guidebook/Figure.astro"
 
-import { Steps } from "@astrojs/starlight/components"
+import { Badge, Steps } from "@astrojs/starlight/components"
 import StepFocus from "../../../../components/guidebook/StepFocus.astro"
 
 <div data-pagefind-filter="source:guidebook" hidden />
@@ -109,3 +109,15 @@ Custom 1, 2, and 3 are mapped based on the preset chosen. These custom controls 
 4. The 8 parameter buttons can be changed and the associated :key[Upper Gold] and :key[Lower Gold] controls adjusted while ever the :key[Pad] is held.
 
 </Steps>
+
+## Mod button pop-up <Badge text="C1.1" variant="tip" />
+
+Several parameter buttons have settings that change what their gold knobs do, such as which filter the cutoff knob controls. While you hold one of the eight parameter buttons, a pop-up shows the current settings for that button, so you can check them without opening a menu:
+
+- Cutoff / resonance: the filter being controlled (LPF, HPF or EQ) and, for the filters, its mode, such as the filter slope.
+- Delay: whether ping-pong is on, and the analog or digital delay type.
+- Sidechain / reverb: the sidechain sync and the reverb room size. In a kit with :key[AffectEntire] on, in audio clips and in session view, the compressor mode replaces the sidechain sync.
+- Mod rate / depth: in a kit with :key[AffectEntire] on, in audio clips and in session view, the mod FX type and which parameter the depth knob controls.
+- Other buttons: the names of the parameters on the upper and lower gold knobs.
+
+On OLED both settings appear together while you hold the button. On 7SEG the first setting appears when you press the button and the second when you release it. See [Mod Button Pop-up](/features/community_features#312---mod-button-pop-up) for the details.

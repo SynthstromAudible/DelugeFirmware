@@ -197,6 +197,12 @@ SECTIONS
 		*(.text.usb_hstd_suspend* .text.usb_hstd_susp_cont* .text.usb_hstd_resu_cont* .text.usb_hstd_mgr_suspend*)
 		*(.text.usb_hstd_mgr_resume* .text.usb_peri_devdefault* .text.usb_peri_configured* .text.hmidi_configured*)
 		*(.text.hmidi_detach*)
+		/* Mapping lists instantiate std::vector helpers whose owner is std, not the GUI.
+		 * Match their row type, plus the two string overloads used to format UI labels:
+		 * std::to_string(int) and operator+(std::string&&, std::string&&). */
+		*(.text.*4midi12LearnListRow*)
+		*(.text._ZNSt7__cxx119to_stringEi*)
+		*(.text._ZStplIcSt11char_traitsIcESaIcEENSt7__cxx1112basic_stringIT_T0_T1_EEOS8_S9_*)
 		/* C++ exception unwinding (only runs on a throw), strerror and strstr. */
 		*(.text._Unwind_* .text.___Unwind_* .text.__gnu_unwind_* .text.__gnu_Unwind_* .text.unwind_phase2*)
 		*(.text.__gxx_personality_v0 .text.__cxa_* .text._strerror_r .text.__xpg_strerror_r)

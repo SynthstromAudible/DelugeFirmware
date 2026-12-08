@@ -37,7 +37,7 @@ public:
 private:
 	int32_t getClosestQuantizedOptionIndex(int32_t value) const;
 	const char* getQuantizedOptionLabel();
-	bool isStutterQuantized();
+	bool usesQuantizedDivisions();
 	static std::vector<const char*> optionLabels;
 	static std::vector<int32_t> optionValues;
 };

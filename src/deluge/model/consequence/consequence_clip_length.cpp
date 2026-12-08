@@ -16,7 +16,7 @@
  */
 
 #include "model/consequence/consequence_clip_length.h"
-#include "model/clip/clip.h"
+#include "model/clip/audio_clip.h"
 #include "model/model_stack.h"
 #include "model/song/song.h"
 
@@ -33,7 +33,7 @@ Error ConsequenceClipLength::revert(TimeType time, ModelStack* modelStack) {
 	uint64_t markerValueBeforeRevert;
 	if (pointerToMarkerValue) {
 		markerValueBeforeRevert = *pointerToMarkerValue;
-		*pointerToMarkerValue = markerValueToRevertTo;
+		static_cast<AudioClip*>(clip)->setSampleMarker(*pointerToMarkerValue, markerValueToRevertTo);
 		markerValueToRevertTo = markerValueBeforeRevert;
 	}
 

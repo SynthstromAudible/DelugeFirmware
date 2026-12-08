@@ -16,12 +16,11 @@ guidebook:
 ---
 
 import StepFocus from "../../../../components/guidebook/StepFocus.astro"
-import { Steps } from "@astrojs/starlight/components"
+import { Badge, Steps } from "@astrojs/starlight/components"
 import Figure from "../../../../components/guidebook/Figure.astro"
 import fig_fig_7_5_1 from "../../../../assets/guidebook/figs/07-synthesizers__05-sound-editor-synthesizer-parameters--1.svg?raw"
 import fig_fig_7_5_2 from "../../../../assets/guidebook/figs/07-synthesizers__05-sound-editor-synthesizer-parameters--2.svg?raw"
 import fig_fig_7_5_3 from "../../../../assets/guidebook/figs/07-synthesizers__05-sound-editor-synthesizer-parameters--3.svg?raw"
-import VersionNote from "../../../../components/guidebook/VersionNote.astro"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
@@ -41,10 +40,6 @@ Nested menus provide access to the full parameter set available.
 />
 
 <StepFocus />
-
-{/* TODO(kate): PRs: #4881; Not confirmed in the changelog: confirm before writing. */}
-
-<VersionNote version="C1.3" label="Sound editor colours" />
 
 ## Sound editor: editing parameters in nested menus
 
@@ -98,6 +93,17 @@ Grid shortcuts are the quicker of the sound editing access options. Using these,
 :::note
 If the display indicates ‘FEATURE NOT (YET?) IMPLEMENTED’ when selecting a parameter with the shortcut pads, then this means a function is not implemented in this firmware version and is reserved for potential future implementation. If ‘CANT’ is displayed then the parameter isn't available for editing in the current mode or configuration.
 :::
+
+<span id="sound-editor-colours"></span>
+
+<Badge text="C1.3" variant="tip" /> While you are in the sound editor, holding
+:key[Shift] lights the shortcut pads in colours by section, so you can find a
+shortcut without the printed legend. Shortcuts that don't apply to the current
+sound, such as FM settings in a subtractive synth, stay dark. If the parameter
+you're editing can be modulated, the mod source pads in the last two columns
+that can be patched to it light blue.
+
+This is the `SETTINGS > COMMUNITY FEATURES > SHORTCUT OVERLAY` setting. `ON - MENU ONLY` (the default) shows the colours only while you're in the sound editor. `ON - MENU + CLIP` also shows them when you hold :key[Shift] in clip view. `OFF` turns them off.
 
 ### Sound Editor: Parameter Editing
 

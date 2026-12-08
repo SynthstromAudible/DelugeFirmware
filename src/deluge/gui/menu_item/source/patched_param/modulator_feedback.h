@@ -15,24 +15,35 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #pragma once
+#include "gui/menu_item/analog_sound.h"
 #include "gui/menu_item/formatted_title.h"
 #include "gui/menu_item/source/patched_param.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/synth_mode_traits.h"
 
 namespace deluge::gui::menu_item::source::patched_param {
+/// In SynthMode::VIRTUAL_ANALOG this is the warper's shape (an FM warper's feedback)
 class ModulatorFeedback final : public PatchedParam, public FormattedTitle {
 public:
 	ModulatorFeedback(l10n::String name, l10n::String title_format_str, int32_t newP, uint8_t source_id)
-	    : PatchedParam(name, newP, source_id), FormattedTitle(title_format_str, source_id + 1) {}
+	    : PatchedParam(name, newP, source_id), FormattedTitle(title_format_str, source_id + 1),
+	      analog_title_(l10n::String::STRING_FOR_MOD_SHAPE_MENU_TITLE, source_id + 1) {}
 
-	[[nodiscard]] std::string_view getTitle() const override { return FormattedTitle::title(); }
+	[[nodiscard]] std::string_view getName() const override {
+		return editingAnalogSound() ? l10n::getView(l10n::String::STRING_FOR_SHAPE) : PatchedParam::getName();
+	}
+	[[nodiscard]] std::string_view getTitle() const override {
+		return editingAnalogSound() ? analog_title_.title() : FormattedTitle::title();
+	}
 	[[nodiscard]] RenderingStyle getRenderingStyle() const override { return BAR; }
 
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
 		Sound* sound = static_cast<Sound*>(modControllable);
 		return synth_mode::hasModulators(sound->synthMode);
 	}
+
+private:
+	FormattedTitle analog_title_;
 };
 
 } // namespace deluge::gui::menu_item::source::patched_param

@@ -18,9 +18,8 @@ guidebook:
 import Figure from "../../../../components/guidebook/Figure.astro"
 import fig_fig_7_9_1 from "../../../../assets/guidebook/figs/07-synthesizers__09-deluge-voices--1.svg?raw"
 
-import { Steps } from "@astrojs/starlight/components"
+import { Badge, Steps } from "@astrojs/starlight/components"
 import StepFocus from "../../../../components/guidebook/StepFocus.astro"
-import VersionNote from "../../../../components/guidebook/VersionNote.astro"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
@@ -67,16 +66,17 @@ Multiple instances of polyphonic and unison clips are possible under powerful CP
 
 \* Warning: Do not use stereo spread with RING MOD synth type when UNISON NUMBER and NOISE are both values greater than 1. Extremely loud noise is produced. (Known Bug)
 
-{/* TODO(kate): community_features: 3.34; CHANGELOG.mdx: L721, L723, L724 */}
+### Maximum voices
 
-<VersionNote version="C1.1" label="Maximum voices">
-  See [Polyphony / Voice
-  Count](/features/community_features#334---polyphony--voice-count).
-</VersionNote>
+<Badge text="C1.1" variant="tip" /> A polyphonic sound can be limited to a maximum number of voices with `VOICE > MAX VOICES` (VCNT on 7SEG). Limiting a pad or a long-release sound keeps it from using up voices that other sounds need, and frees CPU.
 
-{/* TODO(kate): PRs: #5005; Not confirmed in the changelog: confirm before writing. */}
+The menu only appears when POLYPHONY is set to POLYPHONIC. You can also reach it by pressing :key[Shift + Polyphony Pad] a second time. Choose from 1 to 16 voices, or OFF for no limit. New synths start at 8 voices. In a kit, hold :key[AffectEntire] while changing it to set it for every polyphonic sound row.
 
-<VersionNote version="C1.3" label="Voice usage menu" />
+### Checking voice usage
+
+<span id="voice-usage-menu"></span>
+
+<Badge text="C1.3" variant="tip" /> To see how many voices a song is using, open `SETTINGS > VOICE USAGE` while it plays. It shows three numbers: LIVE, the voices playing right now; AVG, the average since you opened the menu; and MAX, the most at any one time since you opened the menu. Audio clip voices are counted as well as synth and kit voices. Use it to find out how close a song is to the limit, and whether limiting voices on some sounds would help.
 
 ## Setting the synth unison
 

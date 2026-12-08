@@ -281,20 +281,24 @@ std::array<MenuItem*, 16> child17 = {
     &sample1EndMenu,
 };
 submenu::ActualSource source1Menu{STRING_FOR_OSCILLATOR_2, child17, 1};
+modulator::WarpType modulator0WarpTypeMenu{STRING_FOR_TYPE, STRING_FOR_MOD_TYPE_MENU_TITLE, 0};
 modulator::Transpose modulator0TransposeMenu{STRING_FOR_TRANSPOSE, STRING_FOR_FM_MOD_TRAN_MENU_TITLE, params::LOCAL_MODULATOR_0_PITCH_ADJUST, 0};
 source::patched_param::ModulatorFeedback modulator0FeedbackMenu{STRING_FOR_FEEDBACK, STRING_FOR_FM_MOD_FBACK_MENU_TITLE, params::LOCAL_MODULATOR_0_FEEDBACK, 0};
 osc::RetriggerPhase modulator0PhaseMenu{STRING_FOR_RETRIGGER_PHASE, STRING_FOR_FM_MOD_RETRIG_MENU_TITLE, 0, true};
-std::array<MenuItem*, 3> child18 = {
+std::array<MenuItem*, 4> child18 = {
+    &modulator0WarpTypeMenu,
     &modulator0TransposeMenu,
     &modulator0FeedbackMenu,
     &modulator0PhaseMenu,
 };
 submenu::Modulator modulator0Menu{STRING_FOR_FM_MODULATOR_1, child18};
+modulator::WarpType modulator1WarpTypeMenu{STRING_FOR_TYPE, STRING_FOR_MOD_TYPE_MENU_TITLE, 1};
 modulator::Transpose modulator1TransposeMenu{STRING_FOR_TRANSPOSE, STRING_FOR_FM_MOD_TRAN_MENU_TITLE, params::LOCAL_MODULATOR_0_PITCH_ADJUST, 1};
 source::patched_param::ModulatorFeedback modulator1FeedbackMenu{STRING_FOR_FEEDBACK, STRING_FOR_FM_MOD_FBACK_MENU_TITLE, params::LOCAL_MODULATOR_0_FEEDBACK, 1};
 osc::RetriggerPhase modulator1PhaseMenu{STRING_FOR_RETRIGGER_PHASE, STRING_FOR_FM_MOD_RETRIG_MENU_TITLE, 1, true};
 modulator::Destination modulatorDestMenu{STRING_FOR_DESTINATION, STRING_FOR_FM_MOD2_DEST_MENU_TITLE};
-std::array<MenuItem*, 4> child19 = {
+std::array<MenuItem*, 5> child19 = {
+    &modulator1WarpTypeMenu,
     &modulator1TransposeMenu,
     &modulator1FeedbackMenu,
     &modulator1PhaseMenu,

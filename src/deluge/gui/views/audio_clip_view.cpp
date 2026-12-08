@@ -598,6 +598,29 @@ ActionResult AudioClipView::padAction(int32_t x, int32_t y, int32_t on) {
 	return ActionResult::DEALT_WITH;
 }
 
+static void setClipLengthWithMarker(AudioClip& clip, int32_t length, uint64_t& marker, uint64_t position) {
+	ActionType actionType =
+	    (length < clip.loopLength) ? ActionType::CLIP_LENGTH_DECREASE : ActionType::CLIP_LENGTH_INCREASE;
+	uint64_t oldPosition = marker;
+	clip.setSampleMarker(marker, position);
+	Action* action = actionLogger.getNewAction(actionType, ActionAddition::NOT_ALLOWED);
+	currentSong->setClipLength(&clip, length, action);
+	if (action) {
+		// Shortening the clip may also have added automation consequences.
+		for (auto* entry = action->firstConsequence; entry; entry = entry->next) {
+			if (entry->type == Consequence::CLIP_LENGTH) {
+				auto* consequence = static_cast<ConsequenceClipLength*>(entry);
+				if (consequence->clip == &clip) {
+					consequence->pointerToMarkerValue = &marker;
+					consequence->markerValueToRevertTo = oldPosition;
+					break;
+				}
+			}
+		}
+		actionLogger.closeAction(actionType);
+	}
+}
+
 // ----------- "End" pointer logic -----------
 void AudioClipView::changeUnderlyingSampleLength(AudioClip& clip, const Sample* sample, int32_t newLength,
                                                  int32_t oldLength, uint64_t oldLengthSamples) const {
@@ -635,24 +658,7 @@ void AudioClipView::changeUnderlyingSampleLength(AudioClip& clip, const Sample* 
 		}
 	}
 
-	ActionType actionType =
-	    (newLength < oldLength) ? ActionType::CLIP_LENGTH_DECREASE : ActionType::CLIP_LENGTH_INCREASE;
-
-	// Change sample end-pos value. Must do this before calling setClipLength(), which will end
-	// up reading this value.
-	uint64_t oldValue = *valueToChange;
-	*valueToChange = newEndPosSamples;
-
-	Action* action = actionLogger.getNewAction(actionType, ActionAddition::NOT_ALLOWED);
-	currentSong->setClipLength(&clip, newLength, action);
-	if (action) {
-		if (action->firstConsequence && action->firstConsequence->type == Consequence::CLIP_LENGTH) {
-			ConsequenceClipLength* consequence = (ConsequenceClipLength*)action->firstConsequence;
-			consequence->pointerToMarkerValue = valueToChange;
-			consequence->markerValueToRevertTo = oldValue;
-		}
-		actionLogger.closeAction(actionType);
-	}
+	setClipLengthWithMarker(clip, newLength, *valueToChange, newEndPosSamples);
 }
 
 // ----------- "Start" pointer logic -----------
@@ -667,46 +673,12 @@ void AudioClipView::changeUnderlyingSampleStart(AudioClip& clip, const Sample* s
 	    static_cast<uint64_t>(oldLengthSamples * newLengthTicks + (oldLength / 2)) / static_cast<uint32_t>(oldLength);
 
 	if (clip.sampleControls.isCurrentlyReversed()) {
-		uint64_t oldValue = clip.sampleHolder.endPos;
-		uint64_t newEndPos = clip.sampleHolder.startPos + newLengthSamples;
-		if (newEndPos > sample->lengthInSamples) {
-			newEndPos = sample->lengthInSamples;
-		}
-		clip.sampleHolder.endPos = newEndPos;
-
-		ActionType actionType =
-		    (newLengthTicks < oldLength) ? ActionType::CLIP_LENGTH_DECREASE : ActionType::CLIP_LENGTH_INCREASE;
-		Action* action = actionLogger.getNewAction(actionType, ActionAddition::NOT_ALLOWED);
-		currentSong->setClipLength(&clip, newLengthTicks, action);
-		if (action) {
-			if (action->firstConsequence && action->firstConsequence->type == Consequence::CLIP_LENGTH) {
-				ConsequenceClipLength* consequence = (ConsequenceClipLength*)action->firstConsequence;
-				consequence->pointerToMarkerValue = &clip.sampleHolder.endPos;
-				consequence->markerValueToRevertTo = oldValue;
-			}
-			actionLogger.closeAction(actionType);
-		}
+		uint64_t position = std::min(clip.sampleHolder.startPos + newLengthSamples, sample->lengthInSamples);
+		setClipLengthWithMarker(clip, newLengthTicks, clip.sampleHolder.endPos, position);
 	}
 	else {
-		uint64_t oldValue = clip.sampleHolder.startPos;
-		uint64_t newStartPos = clip.sampleHolder.endPos - newLengthSamples;
-		if ((int64_t)newStartPos < 0) {
-			newStartPos = 0;
-		}
-		clip.sampleHolder.startPos = newStartPos;
-
-		ActionType actionType =
-		    (newLengthTicks < oldLength) ? ActionType::CLIP_LENGTH_DECREASE : ActionType::CLIP_LENGTH_INCREASE;
-		Action* action = actionLogger.getNewAction(actionType, ActionAddition::NOT_ALLOWED);
-		currentSong->setClipLength(&clip, newLengthTicks, action);
-		if (action) {
-			if (action->firstConsequence && action->firstConsequence->type == Consequence::CLIP_LENGTH) {
-				ConsequenceClipLength* consequence = (ConsequenceClipLength*)action->firstConsequence;
-				consequence->pointerToMarkerValue = &clip.sampleHolder.startPos;
-				consequence->markerValueToRevertTo = oldValue;
-			}
-			actionLogger.closeAction(actionType);
-		}
+		uint64_t position = clip.sampleHolder.endPos - std::min(newLengthSamples, clip.sampleHolder.endPos);
+		setClipLengthWithMarker(clip, newLengthTicks, clip.sampleHolder.startPos, position);
 	}
 }
 

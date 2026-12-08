@@ -20,12 +20,8 @@ import fig_fig_11_3_1 from "../../../../assets/guidebook/figs/11-effects__03-sid
 import fig_fig_11_3_2 from "../../../../assets/guidebook/figs/11-effects__03-sidechain-compressor--2.svg?raw"
 import fig_fig_11_3_3 from "../../../../assets/guidebook/figs/11-effects__03-sidechain-compressor--3.svg?raw"
 import fig_fig_11_3_4 from "../../../../assets/guidebook/figs/11-effects__03-sidechain-compressor--4.svg?raw"
-
-import { Steps } from "@astrojs/starlight/components"
+import { Badge, Steps } from "@astrojs/starlight/components"
 import StepFocus from "../../../../components/guidebook/StepFocus.astro"
-import { Badge } from "@astrojs/starlight/components"
-import Unwritten from "../../../../components/guidebook/Unwritten.astro"
-import VersionNote from "../../../../components/guidebook/VersionNote.astro"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
@@ -127,16 +123,36 @@ Sidechain can be patched as a modulation source to various parameters. The amoun
 
 </Steps>
 
-{/* TODO(kate): community_features: 4.1.1; CHANGELOG.mdx: L489 */}
+<span id="compressor-blend"></span>
 
-<VersionNote version="C1.2" label="Compressor blend">
-  See [Compressors](/features/community_features#411---compressors).
-</VersionNote>
+<Badge text="C1.2" variant="tip" /> In 'Full' mode the :key[Lower Gold] cycle
+also includes BLEND, which mixes the compressed signal with the uncompressed one
+for parallel compression. It runs from 0% to 100%, and the default of 100% is
+fully compressed. While you hold :key[SidechainReverb], a popup shows the
+compressor mode and, in 'Full' mode, the selected parameter.
 
 ## Per-sound compressors <Badge text="C1.1" variant="tip" />
 
-{/* TODO(kate): community_features: 4.1.1; CHANGELOG.mdx: L716, L718, L719, L758 */}
+Synths, kits, kit rows and audio clips each have their own compressor, as well as the master compressor on the song.
+It has the same controls as the master compressor and is set up from the `COMPRESSOR` menu.
 
-<Unwritten>
-  See [Compressors](/features/community_features#411---compressors).
-</Unwritten>
+<Steps>
+
+1. In clip view, press :key[Select] to open the sound menu. For a kit row, select the row with its
+   :key[Audition Pad] first, with :key[AffectEntire] off.
+2. :key[Turn Select] to `COMPRESSOR` and press :key[Select].
+3. Set `THRESHOLD`. At 0 (the default) the compressor does nothing; turn it up for more compression.
+4. Adjust `RATIO`, `BLEND`, `ATTACK`, `RELEASE` and `HPF` (the sidechain high-pass filter) as needed. They have the
+   same ranges as on the master compressor.
+5. Press :key[Back] to leave the menu.
+
+</Steps>
+
+The compressor threshold also has a shortcut: hold :key[Shift] and press the pad between the DECIMATION and LPF dB/OCT
+shortcuts. Press the same pad again, still holding :key[Shift], to switch to `RATIO`.
+
+A kit has a compressor on each sound row and one for the whole kit. With :key[AffectEntire] off the `COMPRESSOR` menu
+edits the selected row's compressor. With :key[AffectEntire] on, press :key[Select] to open the `KIT FX` menu, where
+`COMPRESSOR` edits the kit compressor (see [9.3 Kit FX Menu & Affect
+Entire](/guidebook/09-kits/03-kit-fx-menu-affect-entire)). Only the master compressor is on the
+:key[SidechainReverb] gold knobs: in clips they keep their sidechain and reverb jobs.

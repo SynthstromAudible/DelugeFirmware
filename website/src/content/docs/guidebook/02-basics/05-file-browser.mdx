@@ -1,5 +1,6 @@
 ---
 title: "2.5 File Browser"
+description: "Browsing for files, favourites, the pinned keyboard and auto-loading samples."
 sidebar:
   order: 4
 guidebook:
@@ -14,38 +15,44 @@ guidebook:
 
 import StepFocus from "../../../../components/guidebook/StepFocus.astro"
 import { Badge } from "@astrojs/starlight/components"
-import Unwritten from "../../../../components/guidebook/Unwritten.astro"
-import VersionNote from "../../../../components/guidebook/VersionNote.astro"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
 <StepFocus />
 
+The file browser opens whenever you load or save a song, preset, sample or pattern. Turn :key[Select] to move through files and folders, press :key[Select] to open a folder or choose a file, and press :key[Back] to go up a folder (or, at the top, to leave the browser). The alphanumeric keyboard on the pads lets you jump to a name by typing it.
+
+On 7SEG, a dot in the lower-right corner of the display shows that the selected item is a folder <Badge text="C1.3" variant="tip" />.
+
 ## Favourites <Badge text="C1.3" variant="tip" />
 
-{/* TODO(kate): community_features: 2.4; CHANGELOG.mdx: L247, L249 */}
+Favourites give you one-press access to the files you use most. They appear on the pads above the alphanumeric keyboard, so you only see them while the keyboard is showing. Songs, samples, synth presets, kit presets, MIDI presets and patterns each have their own favourites.
 
-<Unwritten>
-  See [Favourites](/features/community_features#24---favourites).
-</Unwritten>
+Choose the layout with `SETTINGS > DEFAULTS > UI > KEYBOARD > FAVOURITES`:
+
+- `FAVOURITES ONLY` (the default): 16 favourites on the row above the keyboard.
+- `FAVOURITES AND BANKS`: 16 banks on the top row, each holding 16 favourites on the row below, for 256 in all.
+- `OFF`: no favourites.
+
+Empty favourite pads are lit dimly. If you're using banks, press a bank pad first to choose the bank.
+
+- To save a favourite, browse to the file (folders can't be favourites), then hold :key[Shift] and press an empty favourite pad.
+- To recall a favourite, press its pad. The browser jumps to that file.
+- To delete a favourite, hold :key[Shift] and press its pad.
+- To change a favourite's colour, press its pad, then :key[Shift + Turn Vertical].
+
+See [Favourites](/features/community_features#24---favourites) for the details.
 
 ## Pinned keyboard <Badge text="C1.3" variant="tip" />
 
-{/* TODO(kate): community_features: 2.4; CHANGELOG.mdx: L247, L249 */}
-
-<Unwritten>
-  See [Favourites](/features/community_features#24---favourites).
-</Unwritten>
+When you browse samples or songs, the keyboard (and your favourites) disappears as soon as you scroll, to make room for the sample waveform or song preview. Press :key[Keyboard] to pin the keyboard so it stays on screen while you scroll. The :key[Keyboard] LED lights while it's pinned. Press :key[Keyboard] again to unpin it.
 
 ## Auto-load samples while browsing <Badge text="C1.3" variant="tip" />
 
-{/* TODO(kate): community_features: 4.3.13; CHANGELOG.mdx: L306 */}
+When you're choosing a sample for a synth or kit row, auto-load loads each sample into the sound as soon as you scroll to it, as if you had pressed :key[Select], but keeps the browser open. This lets you hear each sample in place, in the pattern that's playing.
 
-<Unwritten>
-  See [Auto Load sample when
-  browsing](/features/community_features#4313---auto-load-sample-when-browsing).
-</Unwritten>
+Press :key[Load] while in the sample browser to turn auto-load on. The :key[Load] LED lights. Press :key[Load] again to turn it off. Auto-load is off each time you open the browser, and isn't available when browsing for an audio clip. See [Auto Load sample when browsing](/features/community_features#4313---auto-load-sample-when-browsing) for the details.
 
-{/* TODO(kate): PRs: #4987; Not confirmed in the changelog: confirm before writing. */}
+## Preview volume <Badge text="C1.3" variant="tip" />
 
-<VersionNote version="C1.3" label="Preview volume" />
+When you preview a sample for a synth or kit row, it plays at the level it will have in that sound.

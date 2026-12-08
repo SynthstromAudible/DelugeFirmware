@@ -15,24 +15,41 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #pragma once
+#include "gui/menu_item/analog_sound.h"
 #include "gui/menu_item/formatted_title.h"
 #include "gui/menu_item/source/patched_param.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/synth_mode_traits.h"
 
 namespace deluge::gui::menu_item::osc::source {
+/// In SynthMode::VIRTUAL_ANALOG this is the oscillator's shape: the saw's bend, the sine's own feedback. The square
+/// doesn't use it
 class Feedback final : public menu_item::source::PatchedParam, public FormattedTitle {
 public:
 	Feedback(l10n::String name, l10n::String title_format_str, int32_t newP, uint8_t source_id)
-	    : PatchedParam(name, newP, source_id), FormattedTitle(title_format_str, source_id + 1) {}
+	    : PatchedParam(name, newP, source_id), FormattedTitle(title_format_str, source_id + 1),
+	      analog_title_(l10n::String::STRING_FOR_OSC_SHAPE_MENU_TITLE, source_id + 1) {}
 
-	[[nodiscard]] std::string_view getTitle() const override { return FormattedTitle::title(); }
+	[[nodiscard]] std::string_view getName() const override {
+		return editingAnalogSound() ? l10n::getView(l10n::String::STRING_FOR_SHAPE) : PatchedParam::getName();
+	}
+	[[nodiscard]] std::string_view getTitle() const override {
+		return editingAnalogSound() ? analog_title_.title() : FormattedTitle::title();
+	}
 	[[nodiscard]] RenderingStyle getRenderingStyle() const override { return BAR; }
 
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
 		Sound* sound = static_cast<Sound*>(modControllable);
+		if (synth_mode::usesAnalogOscillators(sound->synthMode)) {
+			// The saw's shape and the sine's feedback; the square doesn't use it (voice_virtual_analog.cpp)
+			const OscType type = sound->sources[source_id_].oscType;
+			return type != OscType::SQUARE && type != OscType::ANALOG_SQUARE;
+		}
 		return synth_mode::hasCarrierFeedback(sound->synthMode) || sound->sources[source_id_].oscType == OscType::DX7;
 	}
+
+private:
+	FormattedTitle analog_title_;
 };
 
 } // namespace deluge::gui::menu_item::osc::source

@@ -43,7 +43,6 @@
 #include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
-#include "hid/encoder_input.h"
 #include "hid/encoders.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
@@ -596,7 +595,7 @@ void View::instrumentMidiLearnPadPressed(bool on, Instrument* instrument) {
 
 	else if (thingPressedForMidiLearn == MidiLearn::INSTRUMENT_INPUT) {
 		if (deleteMidiCommandOnRelease) {
-			clearMelodicInstrumentMonoExpressionIfPossible(); // In case it gets "stuck".
+			instrumentPressedForMIDILearn->clearMonoExpression(); // In case it gets "stuck".
 			learnedThing->clear();
 			instrument->beenEdited(false);
 		}
@@ -735,7 +734,7 @@ isMPEZone:
 
 			// We need to reset the expression params, in case they've gotten stuck. This was mostly prone to happening
 			// when doing the "learn MPE input" multi-finger trick.
-			clearMelodicInstrumentMonoExpressionIfPossible();
+			instrumentPressedForMIDILearn->clearMonoExpression();
 
 			learnedThing->channelOrZone = channelOrZone;
 			learnedThing->cable = &cable;
@@ -748,28 +747,6 @@ isMPEZone:
 			}
 
 			break;
-		}
-	}
-}
-
-void View::clearMelodicInstrumentMonoExpressionIfPossible() {
-
-	ParamManager* paramManager = instrumentPressedForMIDILearn->getParamManager(
-	    currentSong); // Could be NULL, e.g. for CVInstruments with no Clips
-
-	if (paramManager) {
-		ParamCollectionSummary* expressionParamsSummary = paramManager->getExpressionParamSetSummary();
-		ExpressionParamSet* expressionParams = (ExpressionParamSet*)expressionParamsSummary->paramCollection;
-		if (expressionParams) {
-
-			char modelStackMemory[MODEL_STACK_MAX_SIZE];
-			ModelStackWithParamCollection* modelStack =
-			    setupModelStackWithSong(modelStackMemory, currentSong)
-			        ->addTimelineCounter(instrumentPressedForMIDILearn->getActiveClip()) // Could be NULL
-			        ->addOtherTwoThingsButNoNoteRow(instrumentPressedForMIDILearn->toModControllable(), paramManager)
-			        ->addParamCollection(expressionParams, expressionParamsSummary);
-
-			expressionParams->clearValues(modelStack);
 		}
 	}
 }
@@ -885,7 +862,7 @@ void View::modEncoderAction_existentParam(int32_t whichModEncoder, int32_t offse
 	                              ? HeldPadEdit::AUTOMATING
 	                              : HeldPadEdit::NONE;
 	int32_t knobPos = modelStackWithParam->paramCollection->paramValueToKnobPos(value, modelStackWithParam);
-	int32_t newKnobPos = calculateKnobPosForModEncoderTurn(kind, knobPos, offset);
+	int32_t new_knob_pos = calculateKnobPosForModEncoderTurn(modelStackWithParam, knobPos, offset);
 
 	// if you had selected a parameter in performance view and the parameter name
 	// and current value is displayed on the screen, don't show pop-up as the display
@@ -895,7 +872,7 @@ void View::modEncoderAction_existentParam(int32_t whichModEncoder, int32_t offse
 	bool editingParamInPerformanceView = false;
 	if (getRootUI() == &performanceView) {
 		editingParamInPerformanceView =
-		    performanceView.possiblyRefreshPerformanceViewDisplay(kind, modelStackWithParam->paramId, newKnobPos);
+		    performanceView.possiblyRefreshPerformanceViewDisplay(kind, modelStackWithParam->paramId, new_knob_pos);
 	}
 
 	// let's see if we're editing the same param in the menu, if so, don't show pop-up
@@ -921,26 +898,26 @@ void View::modEncoderAction_existentParam(int32_t whichModEncoder, int32_t offse
 				source2 = paramDescriptor.getTopLevelSource();
 			}
 		}
-		displayModEncoderValuePopup(kind, modelStackWithParam->paramId, newKnobPos, source1, source2, heldPadEdit);
+		displayModEncoderValuePopup(kind, modelStackWithParam->paramId, new_knob_pos, source1, source2, heldPadEdit);
 	}
 
-	if (newKnobPos == knobPos) {
+	if (new_knob_pos == knobPos) {
 		return;
 	}
 
 	if (noteLock) {
 		instrumentClipView.noteLocks.setHeldValue(
 		    modelStackWithParam,
-		    modelStackWithParam->paramCollection->knobPosToParamValue(newKnobPos, modelStackWithParam));
-		sendMidiFollowFeedback(modelStackWithParam, newKnobPos);
+		    modelStackWithParam->paramCollection->knobPosToParamValue(new_knob_pos, modelStackWithParam));
+		sendMidiFollowFeedback(modelStackWithParam, new_knob_pos);
 		setKnobIndicatorLevel(whichModEncoder);
-		potentiallyMakeItHarderToTurnKnob(whichModEncoder, modelStackWithParam, newKnobPos);
+		potentiallyMakeItHarderToTurnKnob(whichModEncoder, modelStackWithParam, new_knob_pos);
 		return;
 	}
 
 	// midi follow and midi feedback enabled
 	// re-send midi cc because learned parameter value has changed
-	sendMidiFollowFeedback(modelStackWithParam, newKnobPos);
+	sendMidiFollowFeedback(modelStackWithParam, new_knob_pos);
 
 	char newModelStackMemory[MODEL_STACK_MAX_SIZE];
 
@@ -952,10 +929,10 @@ void View::modEncoderAction_existentParam(int32_t whichModEncoder, int32_t offse
 		modelStackWithParam->setTimelineCounter(nullptr);
 	}
 
-	int32_t newValue = modelStackWithParam->paramCollection->knobPosToParamValue(newKnobPos, modelStackWithParam);
+	int32_t new_value = modelStackWithParam->paramCollection->knobPosToParamValue(new_knob_pos, modelStackWithParam);
 
 	// Perform the actual change
-	modelStackWithParam->autoParam->setValuePossiblyForRegion(newValue, modelStackWithParam, modPos, modLength);
+	modelStackWithParam->autoParam->setValuePossiblyForRegion(new_value, modelStackWithParam, modPos, modLength);
 
 	if (activeModControllableModelStack.timelineCounterIsSet()) {
 		bool noteTailsAllowedAfter =
@@ -968,10 +945,7 @@ void View::modEncoderAction_existentParam(int32_t whichModEncoder, int32_t offse
 		}
 	}
 
-	// if the newKnobPos == 0, and we're dealing with a param that param that should
-	// indicate (blink) middle value
-	// then blink that middle value and make it harder to turn the knob past middle
-	potentiallyMakeItHarderToTurnKnob(whichModEncoder, modelStackWithParam, newKnobPos);
+	potentiallyMakeItHarderToTurnKnob(whichModEncoder, modelStackWithParam, new_knob_pos);
 
 	// if you're updating a param's value while in the sound editor menu
 	// and it's the same param displayed in the automation editor open underneath
@@ -981,7 +955,15 @@ void View::modEncoderAction_existentParam(int32_t whichModEncoder, int32_t offse
 	}
 }
 
-int32_t View::calculateKnobPosForModEncoderTurn(params::Kind kind, int32_t knobPos, int32_t offset) {
+// Patch cable amounts encode zero at knob position -64.
+static constexpr int32_t middleKnobPos(deluge::modulation::params::Kind kind) {
+	return kind == params::Kind::PATCH_CABLE ? -kKnobPosOffset : 0;
+}
+
+int32_t View::calculateKnobPosForModEncoderTurn(ModelStackWithAutoParam* modelStackWithParam, int32_t knobPos,
+                                                int32_t offset) {
+	auto* collection = modelStackWithParam->paramCollection;
+	auto kind = collection->getParamKind();
 	int32_t lowerLimit;
 	int32_t upperLimit = 64_i32;
 
@@ -995,10 +977,11 @@ int32_t View::calculateKnobPosForModEncoderTurn(params::Kind kind, int32_t knobP
 			upperLimit = 63;
 		}
 	}
-	int32_t newKnobPos = knobPos + offset;
-	newKnobPos = std::clamp(newKnobPos, lowerLimit, upperLimit);
-
-	return newKnobPos;
+	int32_t new_knob_pos = std::clamp(knobPos + offset, lowerLimit, upperLimit);
+	if (collection->shouldParamIndicateMiddleValue(modelStackWithParam)) {
+		return encoders::ContinuousEncoder::stopAtCenter(knobPos, new_knob_pos, middleKnobPos(kind));
+	}
+	return new_knob_pos;
 }
 
 // get's modelStackWithParam for use with Gold Knobs and ModEncoderAction above
@@ -1107,22 +1090,16 @@ void View::potentiallyMakeItHarderToTurnKnob(int32_t whichModEncoder, ModelStack
                                              int32_t newKnobPos) {
 	params::Kind kind = modelStackWithParam->paramCollection->getParamKind();
 
-	// if you're dealing with a patch cable which has a -128 to +128 range
-	// we'll need to convert it to a 0 - 128 range for purpose of rendering on knob indicators
-	if (kind == params::Kind::PATCH_CABLE) {
-		newKnobPos = view.convertPatchCableKnobPosToIndicatorLevel(newKnobPos + kKnobPosOffset) - kKnobPosOffset;
-	}
-
 	bool shouldParamIndicateMiddleValue =
 	    modelStackWithParam->paramCollection->shouldParamIndicateMiddleValue(modelStackWithParam);
 
-	if (newKnobPos == 0 && shouldParamIndicateMiddleValue) {
+	if (newKnobPos == middleKnobPos(kind) && shouldParamIndicateMiddleValue) {
 		bool isBipolar = isParamBipolar(kind, modelStackWithParam->paramId);
 
 		indicator_leds::blinkKnobIndicator(whichModEncoder, isBipolar);
 
 		// Make it harder to turn that knob away from its centred position
-		deluge::hid::encoders::timeModEncoderLastTurned[whichModEncoder] = AudioEngine::audioSampleTimer - kSampleRate;
+		encoders::modEncoderAt(whichModEncoder).holdAtCenter();
 	}
 	else {
 		indicator_leds::stopBlinkingKnobIndicator(whichModEncoder);
@@ -1616,7 +1593,7 @@ void View::modButtonAction(uint8_t whichButton, bool on) {
 		}
 	}
 
-	pretendModKnobsUntouchedForAWhile();
+	clearModEncoderCenterHolds();
 
 	if (activeModControllableModelStack.modControllable) {
 		if (on) {
@@ -1997,7 +1974,7 @@ void View::setActiveModControllableTimelineCounter(TimelineCounter* timelineCoun
 	if (timelineCounter) {
 		timelineCounter = timelineCounter->getTimelineCounterToRecordTo();
 	}
-	pretendModKnobsUntouchedForAWhile();
+	clearModEncoderCenterHolds();
 
 	ModelStackWithTimelineCounter* modelStack =
 	    setupModelStackWithSong(&activeModControllableModelStack, currentSong)->addTimelineCounter(timelineCounter);
@@ -2029,7 +2006,7 @@ void View::setActiveModControllableTimelineCounter(TimelineCounter* timelineCoun
 void View::setActiveModControllableWithoutTimelineCounter(ModControllable* modControllable,
                                                           ParamManager* paramManager) {
 
-	pretendModKnobsUntouchedForAWhile(); // Why again?
+	clearModEncoderCenterHolds();
 
 	setupModelStackWithSong(&activeModControllableModelStack, currentSong)
 	    ->addTimelineCounter(nullptr)
@@ -2055,7 +2032,7 @@ void View::setModRegion(uint32_t pos, uint32_t length, int32_t noteRowId) {
 	modLength = length;
 	modNoteRowId = noteRowId;
 
-	pretendModKnobsUntouchedForAWhile();
+	clearModEncoderCenterHolds();
 
 	// If holding down a note and not playing, permanently grab values from pos
 	if (length && activeModControllableModelStack.timelineCounterIsSet()
@@ -2077,9 +2054,9 @@ void View::setModRegion(uint32_t pos, uint32_t length, int32_t noteRowId) {
 	}
 }
 
-void View::pretendModKnobsUntouchedForAWhile() {
-	encoders::timeModEncoderLastTurned[0] = encoders::timeModEncoderLastTurned[1] =
-	    AudioEngine::audioSampleTimer - kSampleRate;
+void View::clearModEncoderCenterHolds() {
+	encoders::mod0.clearCenterHold();
+	encoders::mod1.clearCenterHold();
 }
 
 void View::cycleThroughReverbPresets() {

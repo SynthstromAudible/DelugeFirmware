@@ -18,7 +18,6 @@ guidebook:
 import fig_fig_7_6_5_b from "../../../../assets/guidebook/figs/07-synthesizers__06-oscillators--5-b.svg?raw"
 import fig_fig_7_6_5_c from "../../../../assets/guidebook/figs/07-synthesizers__06-oscillators--5-c.svg?raw"
 import fig_fig_7_6_5_d from "../../../../assets/guidebook/figs/07-synthesizers__06-oscillators--5-d.svg?raw"
-
 import StepFocus from "../../../../components/guidebook/StepFocus.astro"
 import { Badge, Steps } from "@astrojs/starlight/components"
 import Figure from "../../../../components/guidebook/Figure.astro"
@@ -82,6 +81,30 @@ See also [Supersaw Oscillator](/features/community_features#4513---supersaw-osci
 7. For an even wider sound, add unison voices with some UNISON STEREO SPREAD, or a little chorus. Patch an LFO or envelope to WAVE-INDEX to make the spread move.
 
 </Steps>
+
+## Complex synth mode <Badge text="C1.4" variant="tip" />
+
+COMPLEX (COMP on 7SEG) is a fourth synth mode, alongside subtractive, ring mod and FM. It is modelled on the west coast "complex oscillator": each of the two oscillators is paired with a modulator of its own that bends or reshapes its wave.
+
+Switching to complex sets both oscillators to SAW and both modulators to FM at a ratio of 1.00
+
+Each oscillator's TYPE is SINE, SQUARE or SAW, and up to three settings change the shape of its wave. Settings that a wave doesn't use are hidden.
+
+- **TIMBRE** (:key[Pulse Width Pad]): Moves where the wave jumps within its cycle, sweeping a set of notches through its harmonics
+- **COLOUR** (:key[Wavetable Pad]): Adds or takes away a smooth harmonic, changing the body of the sound without adding brightness
+- **SHAPE** (:key[Feedback Pad]): Bends the wave between its jumps
+
+Each modulator has a TYPE of OFF, FM, SYNC or RINGMOD, and these settings:
+
+- **RATIO** (:key[Pitch Pad]): the modulator's pitch as a multiple of its oscillator's. 1.00 is the same pitch, 2.00 an octave up and 1.50 a fifth up. Whole-number ratios give harmonic sounds, others give inharmonic, bell-like ones.
+- **Level** (:key[Level Pad]): how strongly the modulator works on its oscillator.
+- **SHAPE** (:key[Feedback Pad]): Same as for oscillators
+
+FM phase modulates the oscillator, adding harmonics as the level rises. SYNC is hard sync: the oscillator restarts at the note's pitch and RATIO sets how fast it runs in between, which gives the classic sync sweep when RATIO is modulated. RINGMOD multiplies the oscillator by a sine at RATIO times its pitch for metallic tones.
+
+The OSCILLATOR SYNC pad isn't used in this mode: set a modulator to SYNC instead.
+
+See [Complex Synth Mode](/features/complex_synth) for the details, with pictures of the waveforms.
 
 ## Audio / Inputs as an Oscillator Waveform
 

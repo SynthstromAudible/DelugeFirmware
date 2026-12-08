@@ -18,6 +18,7 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
+#include "hid/encoder_acceleration.h"
 #include "model/scale/preset_scales.h"
 #include <bitset>
 #include <cstdint>
@@ -32,6 +33,17 @@ namespace deluge::usb_audio {
 enum class Mode : uint8_t;
 }
 namespace FlashStorage {
+
+// Acceleration caps in hundredths of a step per encoder edge.
+inline constexpr uint16_t kMinEncoderMultiplier = 100;
+inline constexpr uint16_t kMaxGoldEncoderMultiplier = 300;
+inline constexpr uint16_t kMaxBlackEncoderMultiplier = 500;
+inline constexpr uint16_t kDefaultGoldEncoderMultiplier =
+    deluge::hid::encoders::kGoldEncoderAcceleration.max_multiplier * 100;
+inline constexpr uint16_t kDefaultBlackEncoderMultiplier =
+    deluge::hid::encoders::kHorizontalMenuAcceleration.max_multiplier * 100;
+inline constinit uint16_t gold_encoder_multiplier = kDefaultGoldEncoderMultiplier;
+inline constinit uint16_t black_encoder_multiplier = kDefaultBlackEncoderMultiplier;
 
 extern uint8_t defaultScale;
 extern bool audioClipRecordMargins;

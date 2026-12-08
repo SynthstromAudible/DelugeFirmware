@@ -28,10 +28,10 @@ In Synth, any audition / row pressed assigns all. In Kit, only the pressed instr
 #OFFICIAL #SESSION
 
 ```shortcut
-hold(LEARN) + hold(AUDITION) + press(EXTERNAL)
+hold(LEARN) + hold(LAUNCH) + press(EXTERNAL)
 ```
 
-Can trigger clip mutes from Song mode via an external MIDI controller. Deluge uses MIDI notes, not CC values, for mapping.
+Hold Learn and a clip's launch (mute) pad in Song view, then send a MIDI note from the external controller. That note then toggles the clip's mute. Deluge uses MIDI notes, not CC values, for mapping.
 
 # External controller to trigger play (from song mode)
 
@@ -58,34 +58,40 @@ Can trigger Record from Song mode via an external MIDI controller. Deluge uses M
 #OFFICIAL #SYNTH #KIT #MIDI #CV
 
 ```shortcut
-hold(SHIFT) + hold(LEARN) + press(AUDITION)
+hold(LEARN) + press(AUDITION)
 ```
 
-Any already learned MIDI functions flash when the Learn/Input button alone is held.
+Hold Learn and press the audition pad without sending any MIDI to clear its learned input. Any already learned MIDI functions flash when the Learn/Input button alone is held.
 
 # Unlearn external controller to trigger clip (from song mode)
 
 #OFFICIAL #SESSION
 
 ```shortcut
-hold(SHIFT) + hold(LEARN) + hold(AUDITION)
+hold(LEARN) + press(LAUNCH)
 ```
+
+Hold Learn and press the clip's launch (mute) pad without sending any MIDI to clear its learned note.
 
 # Unlearn external controller to trigger play (from song mode)
 
 #OFFICIAL #SESSION
 
 ```shortcut
-hold(SHIFT) + hold(LEARN) + hold(PLAY)
+hold(LEARN) + press(PLAY)
 ```
+
+Hold Learn and press Play without sending any MIDI to clear its learned note.
 
 # Unlearn external controller to trigger record (from song mode)
 
 #OFFICIAL #SESSION
 
 ```shortcut
-hold(SHIFT) + hold(LEARN) + hold(RECORD)
+hold(LEARN) + press(RECORD)
 ```
+
+Hold Learn and press Record without sending any MIDI to clear its learned note.
 
 # External control of parameter - first select parameter
 
@@ -102,8 +108,10 @@ Learns external control of the selected Deluge parameter.
 #OFFICIAL #SYNTH #KIT
 
 ```shortcut
-hold(SHIFT) + hold(LEARN)
+hold(SHIFT) + press(LEARN)
 ```
+
+With the parameter's menu open, hold Shift and press Learn to clear its learned MIDI control.
 
 # Mute by external MIDI for individual kit rows - in kit mode
 
@@ -124,3 +132,13 @@ hold(SHIFT) + press(LEARN)
 ```
 
 Unlearns a MIDI Follow channel or device from the current MIDI Follow submenu.
+
+# Learn global MIDI command (e.g. LOOP, LAYERING LOOP, RESTART)
+
+#OFFICIAL #COMMUNITY #MENU #MENU_SETTINGS
+
+```shortcut
+hold(SHIFT) + press(SELECT), turn(SELECT), press(SELECT), hold(LEARN) + press(EXTERNAL)
+```
+
+Open SETTINGS > MIDI > LEARN > COMMANDS, scroll to a command, then hold Learn and send the MIDI note / CC (for example from a footswitch). Turning Select or pressing Shift + Learn on the command clears it.

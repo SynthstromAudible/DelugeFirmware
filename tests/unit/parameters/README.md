@@ -6,6 +6,9 @@ collections, `AutoParam`, parameter vectors, containers, and sorter from
 as `SmallPointerTests`. No manager or collection lifecycle algorithm is copied
 into the tests.
 
+`StringTests` copies the firmware's `String` on the tests' allocator, which checks each
+block it's asked the size of is one it gave out.
+
 The manager tests cover:
 
 - One shared main allocation, correct concrete-type alignment, and non-overlapping collections.

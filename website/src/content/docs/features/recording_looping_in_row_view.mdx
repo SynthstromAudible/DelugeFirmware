@@ -1,0 +1,316 @@
+---
+title: Recording and Looping in Session Row View
+---
+
+import LinkPreviewCard from "../../../components/LinkPreviewCard.astro"
+import { Badge } from "@astrojs/starlight/components"
+import recordTakeDemoVideo from "./assets/looping_in_grid_view/Record_Take_Demo.mov?url"
+import recordTakeDemoPoster from "./assets/looping_in_grid_view/posters/Record_Take_Demo.jpg?url"
+import loopPadsDemoVideo from "./assets/looping_in_grid_view/Loop_Pads_Demo.mov?url"
+import loopPadsDemoPoster from "./assets/looping_in_grid_view/posters/Loop_Pads_Demo.png?url"
+
+The Synthstrom Deluge offers several different workflows for recording and looping audio and sequences. This page focuses on recording and looping in Session Row View.
+
+## Video Tutorials
+
+<LinkPreviewCard
+  youtubeId="0o8omWxdk_E"
+  title="The Deluge is a Looping Beast – Here’s Why! (Looper Series Ep.4)"
+  description="The Perfect Workflow"
+/>
+<LinkPreviewCard
+  youtubeId="qr-Jb6XAGB4"
+  title="Deluge Looper Explained"
+  description="Ollie Loops"
+/>
+<LinkPreviewCard
+  youtubeId="ko5woAo1xkM"
+  title="Audio Looping in Row View"
+  description="Sean Good Vibes"
+/>
+
+## Audio Recording 101
+
+_Credit: OneSpaceTwo (originally posted on Reddit/Discord)._
+
+The community firmware enables really flexible recording options. However, the workflow and the meaning of the recording settings are not always obvious, so this section documents exactly how to record and loop in the standard Session Row View.
+
+### Set-Up and Configuration
+
+- **Create New Audio Clip:** In an empty row, hold :key[Pad + Select].
+  - Be aware that the current view size sets the initial length of the audio clip. The clip length is not set in stone (it can get automatically extended during recording), but the original clip length determines the final end/loop point of the recording. After stopping, recording will continue until the end of the next multiple of the original clip length.
+- **Select Input Source:** Hold :key[LearnInput + Pad] and :key[Turn Select]. This selects which audio source and format will be recorded to the track.
+  - **Disabled**
+  - **Left** = Line In left channel (mono)
+  - **Right** = Line In right channel (mono)
+  - **Stereo** = Line In both channels (stereo)
+  - **Balanced** = Line In (mono)
+  - **Deluge Mix (No FX)** = Pre-FX mix (stereo)
+  - **Deluge Output (FX)** = Post-FX mix (stereo)
+  - **Specific Track** = Another track. After selecting this, press a :key[Pad] on the track you want to record from.
+- **Select Input Monitoring Mode:** Hold :key[Pad + Turn Select]. This determines whether or not you can hear the audio being input to the track. It also determines certain recording overdub/looping behaviours, described later.
+  - **Player:** No audio input monitoring. Record with this mode when you already have an external monitoring chain set up, e.g. you are monitoring input with an external mixer. This mode can also be useful after you are done recording on a track and you want to prevent accidentally monitoring its input.
+  - **Sampler:** Monitoring is ON during recording and when you have selected an _empty_ audio clip. Monitoring is OFF when an audio clip containing audio is selected. This is the mode to use when recording without overdubbing/layering into a single audio clip.
+  - **Looper:** Monitoring is ON at all times when an audio clip is selected. This is the mode to use when overdubbing or continuously layering audio in a single audio clip.
+- **Select Recording Mode:** Hold :key[Record] to see the current recording mode of every track, shown by the colour and flashing status of its :key[Launch Pad]. Press the :key[Launch Pad] of any row to cycle through its setting. This determines whether a track is armed for recording (flashing = armed), and the colour determines its play/mute behaviour when recording to new clips.
+  - **Flashing** = Armed for recording
+    - **Red** = Alternate Performances/Takes: Record to new clips while muting the original clip.
+    - **Magenta** = Layers: Record to new clips while keeping the original clip playing in parallel (unmuted).
+- **Other:**
+  - The `SETTINGS` menu contains additional recording settings such as Count-In (bars), Quantization, Loop Margins, Sampling Monitoring, and Threshold Recording.
+  - **Saving:** Audio recordings are saved when you save the song. If the song has not been saved, recorded audio files are temporarily stored in the TEMP folder in the root directory of the SD card.
+
+### Basic Recording/Overdubbing from a Stopped Sequencer
+
+Basic recording and overdubbing operations can be initiated from a stopped sequencer.
+
+1. If recording a new audio clip, create the new audio clip (:key[Pad + Select]) and choose an input source (:key[LearnInput + Pad]).
+2. Set the Input Monitoring Mode (:key[Pad + Turn Select]).
+   - If recording to an empty audio clip, any mode will work.
+   - If overdubbing to an existing audio clip, set it to Looper.
+3. Set the Recording Mode (:key[Record + Launch Pad]). Any flashing mode will work (magenta or red).
+4. Press :key[Record] so it turns red.
+5. Press :key[Play] and begin recording/overdubbing.
+   - The audio clip will extend in length until recording is stopped.
+   - You can abort recording by pressing :key[Play] again.
+   - If overdubbing, the pre-existing audio will play underneath the new audio being overdubbed.
+6. Complete recording by pressing the :key[Launch Pad].
+   - Recording will stop at the end of the next multiple of the original clip length.
+
+### Recording/Overdubbing while the Sequencer is Playing
+
+The workflow for recording audio when the sequencer is already playing is slightly different than when the sequencer is stopped.
+
+While the sequencer is playing, pressing :key[Record] doesn't do anything by itself, even for armed tracks. You typically need to press :key[Record + Pad] or :key[Record + Audition Pad] on the row below the audio clip to trigger recording.
+
+This workflow is also the only way to use more advanced recording features like continuous layering in a clip or seamless recording across multiple clips. All of these can be done with empty audio clips and with clips that already contain audio.
+
+There are three main variables that control recording behaviour: the Input Monitoring Mode, the Recording Mode, and whether you use a :key[Pad] or the :key[Audition Pad] to trigger recording. Here is a simple way to think about it:
+
+- **Input Monitoring Mode**
+  - **Looper** = Recording overdubs/layers into a single clip.
+  - **Sampler/Player** = Everything else. Use Sampler mode as the default unless you are monitoring inputs via external tools outside of the Deluge (e.g. a mixer), in which case use Player mode.
+- **Recording Mode**
+  - **Red flashing** = Alternate clips. Record alternative performances/takes in real time while muting the original clip.
+  - **Magenta flashing** = Layering clips. Record new layers into clips while still hearing the original clip.
+- **Trigger with :key[Pad] vs :key[Audition Pad]**
+  - **:key[Pad]** creates a single new clip/layer.
+  - **:key[Audition Pad]** creates multiple new clips/layers.
+
+#### Recording/Overdubbing from a Playing Sequencer
+
+1. If recording a new audio clip, create the new audio clip (:key[Pad + Select]) and choose an input source (:key[LearnInput + Pad]).
+2. Set the Input Monitoring Mode (:key[Pad + Turn Select]).
+   - If recording to an empty audio clip, any mode will work.
+   - If overdubbing to an existing audio clip, set it to Looper.
+3. Set the Recording Mode to flashing (magenta or red).
+4. Press :key[Play] to start the sequencer if it's not already playing.
+5. Press :key[Record + Pad] _on the row directly below the current row_. Recording/overdubbing begins at the next loop restart.
+6. Press :key[Launch Pad] to stop recording.
+
+#### Continuous Layering in a Single Audio Clip
+
+1. If recording a new audio clip, create the new audio clip (:key[Pad + Select]) and choose an input source (:key[LearnInput + Pad]).
+2. Set the Input Monitoring Mode to Looper.
+3. Set the Recording Mode to flashing (magenta or red).
+4. Press :key[Play] to start the sequencer if it's not already playing.
+5. Press :key[Record + Audition Pad] _on the row directly below the current row_. Continuous overdubbing begins at the next loop restart (the :key[Launch Pad] should be flashing green).
+   - When recording begins, existing audio in the clip will play and recorded audio will be layered on top of it. Each time the loop restarts, additional audio is layered onto everything previously recorded.
+   - The audio clip will keep its original length while continuously looping and layering.
+6. There are two ways to complete recording:
+   - **Finish recording:** Press :key[Launch Pad] twice to stop recording altogether. At the next loop end point the track loops and plays without any new layers being recorded. The final audio clip keeps its original length.
+   - **Continue overdubbing _without_ continuous layering:** Press :key[Launch Pad] once (the :key[Launch Pad] stops flashing green). Regular overdub recording continues on top of the layered audio clip. The clip will extend in length until the :key[Launch Pad] is pressed again. The final recording contains the layered audio along with the full overdub pass.
+
+#### Recording Alternate Performances ("Takes") into Additional Clips
+
+If you want to record alternate performances (or "takes") to new audio clips while muting the original clip, use this workflow:
+
+1. If recording a new audio clip, create the new audio clip (:key[Pad + Select]) and choose an input source (:key[LearnInput + Pad]).
+2. Set the Input Monitoring Mode to Sampler or Player.
+3. Set the Recording Mode to flashing red.
+4. Press :key[Play] to start the sequencer.
+5. **To record to a single new clip while muting the original clip:**
+   - Press :key[Record + Pad] _on the row directly below the current row_. Recording begins at the next loop restart.
+     - When recording begins, the original clip gets muted so it cannot be heard.
+     - The audio clip will extend in length until recording is stopped.
+   - Press :key[Launch Pad] to stop recording.
+     - After recording completes, the new clip will be heard while the original clip is automatically muted. Both clips retain the original input monitoring setting (Sampler or Player).
+6. **To record a sequence of performances into multiple new clips:**
+   - Press :key[Record + Audition Pad] _on the row directly below the current row_. The pads in the row below the current clip all turn red to show where the new clip will be added (to abort recording, press these red pads). Recording begins at the next loop restart.
+     - When recording begins, the original clip gets muted so it cannot be heard. Each time the loop restarts, a new clip is created in the next row and the previously recorded clip is muted.
+   - There are two ways to complete recording:
+     - **Finish recording:** Press the flashing red :key[Launch Pad] in the row _below_ the current recording row (i.e. the row with all red pads). Recording will stop when the current loop reaches its end point. The new audio clips all have the same length as the original clip. All clips retain the original input monitoring setting (Sampler or Player).
+     - **Extend recording:** Press the flashing green :key[Launch Pad] in the current recording row. Recording will continue in the current row and the clip will extend in length until the :key[Launch Pad] is pressed again. Any previously recorded clips will have the same length as the original clip, while the final recorded clip may be extended in length. All clips retain the original input monitoring setting (Sampler or Player).
+
+#### Recording New Layers into Additional Clips
+
+If you want to record additional layers of audio into new clips to play alongside the original clip, use this workflow:
+
+1. If recording a new audio clip, create the new audio clip (:key[Pad + Select]) and choose an input source (:key[LearnInput + Pad]).
+2. Set the Input Monitoring Mode to Sampler or Player.
+3. Set the Recording Mode to flashing magenta.
+4. Press :key[Play] to start the sequencer.
+5. **To record a single layer into a new clip while the original clip continues to play:**
+   - Press :key[Record + Pad] _on the row directly below the current row_. Recording begins at the next loop restart.
+     - When recording begins, the original clip continues to be heard (unmuted).
+     - The audio clip will extend in length until recording is stopped.
+   - Press :key[Launch Pad] to stop recording.
+     - After recording completes, both clips continue to play in parallel. The original clip will have its input monitoring automatically changed to Player, while the new clip keeps the original setting (Sampler or Player).
+6. **To record multiple layers into new clips:**
+   - Press :key[Record + Audition Pad] _on the row directly below the current row_. The pads in the row below the current clip all turn red to show where the new clip will be added (to abort recording, press these red pads). Recording begins at the next loop restart.
+     - When recording begins, the original clip continues to be heard (unmuted). Each time the loop restarts, a new clip is created in the next row, creating another audio layer with all clips continuing to play in parallel.
+   - There are two ways to complete recording:
+     - **Finish recording:** Press the flashing red :key[Launch Pad] in the row _below_ the current recording row (i.e. the row with all red pads). Recording will stop when the current loop reaches its end point. The new audio clips all have the same length as the original clip. The original clip and subsequently recorded clips will have their input monitoring automatically changed to Player, while the final clip keeps the original setting (Sampler or Player).
+     - **Extend recording:** Press the flashing green :key[Launch Pad] in the current recording row. Recording will continue in the current row and the clip will extend in length until the :key[Launch Pad] is pressed again. Any previously recorded clips will have the same length as the original clip, while the final recorded clip may be extended in length. The original clip and subsequently recorded clips will have their input monitoring automatically changed to Player, while the final clip keeps the original setting (Sampler or Player).
+
+## Hands-Free Recording & Looping 101
+
+_Credit: OneSpaceTwo._
+
+Recording audio into the Deluge usually requires using your hands to press buttons (or button combinations). Fortunately, the Deluge provides [Global MIDI Commands](/guidebook/18-midi/04-global-midi-commands) that let an external controller, such as a MIDI-enabled footswitch, trigger recording. This section describes exactly how these MIDI commands work for hands-free recording. You will need a MIDI-enabled footswitch or other MIDI controller to trigger these commands.
+
+See also [Using a Foot Controller](/guidebook/17-looping/04-using-a-foot-controller).
+
+### MIDI Setup: Assigning MIDI Commands
+
+You will need to assign your MIDI controller (e.g. footswitch) to the Deluge's built-in recording commands.
+
+1. Press :key[Shift + Select] to open the `SETTINGS` menu, then go to `MIDI > LEARN > COMMANDS`.
+2. Select the LOOP or LAYERING LOOP command.
+3. Hold :key[LearnInput] and press the external footswitch button (or other MIDI trigger).
+
+In this section, "pressing the footswitch" is shorthand for using your external MIDI controller to trigger the MIDI command (LOOP or LAYERING LOOP). A footswitch is the common way to do this because it allows hands-free operation, but the commands can be triggered by any MIDI message that is mapped to them.
+
+The procedures below use the button shortcuts and modes described in [Set-Up and Configuration](#set-up-and-configuration) above.
+
+### Recording with MIDI Commands
+
+There are two main MIDI commands to control recording on the Deluge:
+
+- **LOOP**: The standard MIDI command to trigger audio recording to a clip or to record a new layer of audio. This is the most straightforward hands-free recording command and enables several different recording workflows:
+  - Record/Overdub in a Single Clip
+    - Record audio to an empty audio clip (extending clip length).
+    - Record a single overdub pass into an existing clip (extending clip length).
+  - Record/Overdub into a Second Clip
+    - Record a new clip as a layer alongside an existing clip (extending clip length).
+    - Record a new clip as an alternative performance or "take" from an existing clip (extending clip length).
+- **LAYERING LOOP**: This command is used specifically for recording _multiple_ new layers of audio sequentially with no pauses, i.e. _continuous layering_. This command enables the following workflows:
+  - Record Multiple Overdubs in a Single Clip
+    - Record audio to an empty audio clip (extending clip length), then continue overdubbing multiple new layers within the same clip (fixed clip length).
+    - Record a series of overdub layers into an existing clip (fixed clip length).
+  - Record Multiple Overdubs into New Clips
+    - Record audio into an empty audio clip (extending clip length), then continue recording multiple new clips as layers (fixed clip length).
+    - Record a series of clips as new layers from an existing audio clip (fixed clip length).
+
+This table summarizes the different workflows and the recording settings that should be used for each of them:
+
+| Command       | Workflow                                                                                                                         | Clip State | Monitoring Mode | Recording Mode |
+| :------------ | :------------------------------------------------------------------------------------------------------------------------------- | :--------- | :-------------- | :------------- |
+| LOOP          | Record audio to an empty audio clip (extending clip length).                                                                     | Empty      | (any)           | (any)          |
+| LOOP          | Record a single overdub pass into an existing clip (extending clip length).                                                      | Has audio  | Looper          | (any)          |
+| LOOP          | Record a new clip as a layer alongside an existing clip (extending clip length).                                                 | Has audio  | Sampler/Player  | Magenta        |
+| LOOP          | Record a new clip as an alternative performance or "take" from an existing clip (extending clip length).                         | Has audio  | Sampler/Player  | Red            |
+| LAYERING LOOP | Record audio to an empty audio clip (extending clip length), then continue overdubbing multiple new layers within the same clip. | Empty      | Looper          | (any)          |
+| LAYERING LOOP | Record a series of overdub layers into an existing clip (fixed clip length).                                                     | Has audio  | Looper          | (any)          |
+| LAYERING LOOP | Record audio into an empty audio clip (extending clip length), then continue recording multiple new clips as layers.             | Empty      | Sampler/Player  | (any)          |
+| LAYERING LOOP | Record a series of clips as new layers from an existing audio clip (fixed clip length).                                          | Has audio  | Sampler/Player  | (any)          |
+
+### LOOP Command: Record/Overdub in a Single Clip
+
+#### Record audio to an empty audio clip (extending clip length)
+
+1. Select an empty audio clip (or create a new one with :key[Pad + Select]).
+2. Use any monitoring mode: Sampler, Player, or Looper.
+3. Set the recording mode to any flashing mode (magenta or red).
+4. Trigger the LOOP command to begin recording.
+   - If the sequencer is stopped, recording will begin immediately (or after the count-in). If the sequencer is playing, recording will begin at the next loop restart.
+   - During recording, the clip will extend in length indefinitely.
+5. Trigger the LOOP command again to stop recording at the end of the next multiple of the original clip length. The sequencer will continue playing and looping with no further recording.
+
+:::tip
+After recording into an empty clip, while the sequencer is still playing, you can press the footswitch again to continue recording in different ways. What happens next depends on which monitoring and recording modes you've chosen.
+:::
+
+#### Record a single overdub pass into an existing clip (extending clip length)
+
+1. Select a clip containing audio.
+2. Use Looper monitoring mode.
+3. Set the recording mode to any flashing mode (magenta or red).
+4. Trigger the LOOP command to start recording.
+   - If the sequencer is stopped, overdubbing will begin immediately (or after the count-in). If the sequencer is playing, overdubbing will begin at the next loop restart.
+   - During overdubbing, the original clip audio can be heard playing beneath the new recorded audio. The clip will extend in length, with the original audio looping beneath the overdubbed audio, until recording is stopped.
+5. Trigger the LOOP command again to stop overdubbing at the end of the next multiple of the original clip length. The sequencer will continue to play and loop.
+
+:::tip
+Pressing the footswitch again will restart the process, beginning a new overdub at the next loop restart. Note that the clip may extend in length again because you've started a new overdubbing operation.
+:::
+
+### LOOP Command: Record/Overdub into a Second Clip
+
+#### Record a new clip as a layer alongside an existing clip (extending clip length)
+
+1. Select a clip containing audio.
+2. Use Sampler or Player monitoring mode.
+3. Set the recording mode to flashing magenta.
+4. Start the sequencer if it's not already playing.
+5. Trigger the LOOP command to start recording.
+   - Recording will begin at the next loop restart. A new clip is automatically created below the selected clip. When recording begins, the original clip continues to play (unmuted) while the new clip is recorded as a new layer. The new audio clip will extend in length until recording is stopped.
+6. Trigger the LOOP command again to stop recording at the end of the next multiple of the original clip length. Both clips will continue to play in parallel as two different layers.
+
+#### Record a new clip as an alternative performance or "take" from an existing clip (extending clip length)
+
+1. Select a clip containing audio.
+2. Use Sampler or Player monitoring mode.
+3. Set the recording mode to flashing red.
+4. Start the sequencer if it's not already playing.
+5. Trigger the LOOP command to start recording.
+   - Recording will begin at the next loop restart. A new clip is automatically created below the selected clip. When recording begins, the original clip gets muted so it cannot be heard while recording. The new audio clip will extend in length until recording is stopped.
+6. Trigger the LOOP command again to stop recording at the end of the next multiple of the original clip length. The original clip stays muted and its monitoring mode is automatically switched to Player.
+
+### LAYERING LOOP Command: Record Multiple Overdubs in a Single Clip
+
+#### Record audio to an empty audio clip (extending clip length), then continue overdubbing multiple new layers within the same clip (fixed clip length)
+
+1. Select an empty audio clip (or create a new one with :key[Pad + Select]).
+2. Use Looper monitoring mode.
+3. Set the recording mode to any flashing mode (magenta or red).
+4. Stop the sequencer if it's not already stopped.
+5. Trigger the LAYERING LOOP command to start recording.
+   - Recording begins immediately (or after the count-in) and the clip will extend in length indefinitely during recording.
+6. Trigger LAYERING LOOP again to set the end of the clip and trigger a loop restart. The row's :key[Launch Pad] will start flashing green.
+   - Once the loop restarts, overdubbing continues in the same clip. The clip length becomes fixed, so the clip will not extend any further. Each time the loop restarts, a new layer is created within the same audio clip.
+7. Trigger LAYERING LOOP again to stop recording. The sequencer will continue to play and loop without further recording.
+
+#### Record a series of overdub layers into an existing clip (fixed clip length)
+
+1. Select a clip containing audio.
+2. Use Looper monitoring mode.
+3. Set the recording mode to any flashing mode (magenta or red).
+4. Start the sequencer if it's not already playing.
+5. Trigger the LAYERING LOOP command to start recording.
+   - Overdubbing will begin at the next loop restart. The clip length will be fixed to the length of the original audio clip; it will not extend. Each time the loop restarts, a new layer is created within the same audio clip.
+6. Trigger LAYERING LOOP again to stop recording. The sequencer will continue to play and loop without further recording.
+
+### LAYERING LOOP Command: Record Multiple Overdubs into New Clips
+
+#### Record audio into an empty audio clip (extending clip length), then continue recording multiple new clips as layers (fixed clip length)
+
+1. Select an empty audio clip (or create a new one with :key[Pad + Select]).
+2. Use Sampler or Player monitoring mode.
+3. Set the recording mode to any flashing mode (magenta or red).
+4. Stop the sequencer if it's not already stopped.
+5. Trigger the LAYERING LOOP command to start recording.
+   - Recording begins immediately (or after the count-in) and the clip will extend in length indefinitely during recording.
+6. Trigger LAYERING LOOP again to set the end of the clip and trigger a loop restart. The row's :key[Launch Pad] will start flashing green.
+   - Once the loop restarts, recording continues in a new clip in the next row. The clip length becomes fixed, so the clip will not extend any further. Each time the loop restarts, a new clip is created below the previously recorded clip. All recorded clips play as separate layers in parallel (unmuted).
+7. Trigger LAYERING LOOP again to stop recording. The sequencer will continue to play and loop without further recording.
+
+#### Record a series of clips as new layers from an existing audio clip (fixed clip length)
+
+1. Select a clip containing audio.
+2. Use Sampler or Player monitoring mode.
+3. Set the recording mode to any flashing mode (magenta or red).
+4. Start the sequencer if it's not already playing.
+5. Trigger the LAYERING LOOP command to start recording.
+   - Recording will begin at the next loop restart. Once the loop restarts, recording begins in a new clip in the next row. The clip length will be fixed to the length of the original audio clip; it will not extend. Each time the loop restarts, a new clip is created below the previously recorded clip. All recorded clips play as separate layers in parallel (unmuted).
+6. Trigger LAYERING LOOP again to stop recording. The sequencer will continue to play and loop without further recording.

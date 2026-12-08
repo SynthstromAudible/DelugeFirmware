@@ -44,7 +44,7 @@ public:
 					auto* soundDrum = static_cast<SoundDrum*>(thisDrum);
 
 					// Note: we need to apply the same filtering as stated in the isRelevant() function
-					if (synth_mode::hasModulators(soundDrum->synthMode)) {
+					if (synth_mode::allowsModulatorRouting(soundDrum->synthMode)) {
 						soundDrum->modulator1ToModulator0 = current_value;
 					}
 				}
@@ -66,7 +66,7 @@ public:
 	}
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
 		Sound* sound = static_cast<Sound*>(modControllable);
-		return synth_mode::hasModulators(sound->synthMode);
+		return synth_mode::allowsModulatorRouting(sound->synthMode);
 	}
 };
 
