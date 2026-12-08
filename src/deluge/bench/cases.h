@@ -2858,7 +2858,8 @@ private:
 };
 
 /// @brief The resonator voice (ResonatorRow's chain) through fp::VoicePool, a part per voice of @p kKind: a
-/// burst-struck FIR string, a mallet-struck modal voice (16 modes, marimba) or a bowed string (the Bow), its line in
+/// burst-struck FIR string, a mallet-struck modal voice (16 modes, marimba), a bowed string (the Bow) or a
+/// mallet-struck body (the four-line FDN), its line in
 /// on-chip SRAM as the pool's RENDER placement gives it, the shaper at NONE and the SVF and amp.
 using FloatResonatorPool = synth::fp::OwnedPool<synth::fp::ResonatorToneChain, 4, kMaxBlock>;
 /// @details **Timed state:** kParts parts held into sustain, each rendering its exciter (String's a 2,000-sample burst,

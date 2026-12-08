@@ -19,6 +19,7 @@
 
 #include "dsp/core/pack_f32.h"
 #include "dsp/core/sample.h"
+#include "dsp/float/physical/mode_tables.h"
 
 #include <algorithm>
 #include <array>
@@ -233,12 +234,22 @@ private:
 	void set_pitch(f32 period, f32 structure) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		constexpr f32 kLog2Of1000 = 9.965784f; // 3·log2(10)
+		// The four lines' ratios and gains a pack at a time through a fast exp2 (no libm): a glide rebuilds the taps
+		// every kGlideRate samples, and eight library exp2 calls a rebuild cost the gliding voice ~150 cycles a sample
+		using dsp::fp::modes::exp2_fast;
 		const f32 s = held(structure, 0.f, 1.f);
-		const f32 p = fitted(period, s);
+		const P ratios = exp2_fast(P{s} * P::of(kSpread[0], kSpread[1], kSpread[2], kSpread[3]));
+		const f32 p = std::clamp(period, kShortest, kLongest / ratios.get(kLines - 1));
+		const P lengths = min(max(P{p} * ratios, P{kShortest}), P{kLongest});
+		const P gains = exp2_fast(lengths * P{-kLog2Of1000 / decay_});
+		alignas(16) std::array<f32, kLines> length_of{};
+		alignas(16) std::array<f32, kLines> gain_of{};
+		lengths.store(length_of.data());
+		gains.store(gain_of.data());
 		const f32 b = brightness_;
 		for (std::size_t l = 0; l < kLines; ++l) {
-			const f32 length = std::clamp(p * std::exp2(s * kSpread[l]), kShortest, kLongest);
-			const f32 gain = std::exp2(-kLog2Of1000 * length / decay_);
+			const f32 length = length_of[l];
+			const f32 gain = gain_of[l];
 			const f32 read = length - 1.f;
 			const auto whole = static_cast<std::size_t>(read);
 			const f32 t = read - static_cast<f32>(whole);

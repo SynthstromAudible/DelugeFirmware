@@ -1417,10 +1417,10 @@ std::span<const Case> physical_list() {
 	return physical.cases();
 }
 
-/// @brief The resonator list: the resonator voice through the pool, String, Modal and Bowed.
+/// @brief The resonator list: the resonator voice through the pool, String, Modal, Bowed and Body.
 std::span<const Case> resonator_list() {
 	static const auto resonator = [] {
-		CaseArray<19> list;
+		CaseArray<25> list;
 		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
 		DELUGE_BENCH_CASE(list, fp_pool_resonator_1,
 		                  FloatResonatorPoolCase<1, false, synth::fp::ResonatorKind::String>{});
@@ -1458,6 +1458,18 @@ std::span<const Case> resonator_list() {
 		                  FloatResonatorPoolCase<2, true, synth::fp::ResonatorKind::Bowed>{});
 		DELUGE_BENCH_CASE(list, fp_pool_resonator_bowed_glide_4,
 		                  FloatResonatorPoolCase<4, true, synth::fp::ResonatorKind::Bowed>{});
+		DELUGE_BENCH_CASE(list, fp_pool_resonator_body_1,
+		                  FloatResonatorPoolCase<1, false, synth::fp::ResonatorKind::Body>{});
+		DELUGE_BENCH_CASE(list, fp_pool_resonator_body_2,
+		                  FloatResonatorPoolCase<2, false, synth::fp::ResonatorKind::Body>{});
+		DELUGE_BENCH_CASE(list, fp_pool_resonator_body_4,
+		                  FloatResonatorPoolCase<4, false, synth::fp::ResonatorKind::Body>{});
+		DELUGE_BENCH_CASE(list, fp_pool_resonator_body_glide_1,
+		                  FloatResonatorPoolCase<1, true, synth::fp::ResonatorKind::Body>{});
+		DELUGE_BENCH_CASE(list, fp_pool_resonator_body_glide_2,
+		                  FloatResonatorPoolCase<2, true, synth::fp::ResonatorKind::Body>{});
+		DELUGE_BENCH_CASE(list, fp_pool_resonator_body_glide_4,
+		                  FloatResonatorPoolCase<4, true, synth::fp::ResonatorKind::Body>{});
 		return list;
 	}();
 	return resonator.cases();

@@ -374,13 +374,16 @@ std::byte* resonator_lines() {
 	}();
 	return lines;
 }
-/// @return What strikes or drives a resonator pool case's kind: String a burst, Modal a mallet, Bowed its bow.
+/// @return What strikes or drives a resonator pool case's kind: String a burst, Modal and Body a mallet, Bowed its
+/// bow.
 constexpr synth::fp::ExciterKind resonator_pool_exciter(synth::fp::ResonatorKind kind) {
 	switch (kind) {
 	case synth::fp::ResonatorKind::Modal:
 		return synth::fp::ExciterKind::Mallet;
 	case synth::fp::ResonatorKind::Bowed:
 		return synth::fp::ExciterKind::Bow;
+	case synth::fp::ResonatorKind::Body:
+		return synth::fp::ExciterKind::Mallet;
 	case synth::fp::ResonatorKind::String:
 		break;
 	}
@@ -469,6 +472,12 @@ template class FloatResonatorPoolCase<4, false, synth::fp::ResonatorKind::Bowed>
 template class FloatResonatorPoolCase<1, true, synth::fp::ResonatorKind::Bowed>;
 template class FloatResonatorPoolCase<2, true, synth::fp::ResonatorKind::Bowed>;
 template class FloatResonatorPoolCase<4, true, synth::fp::ResonatorKind::Bowed>;
+template class FloatResonatorPoolCase<1, false, synth::fp::ResonatorKind::Body>;
+template class FloatResonatorPoolCase<2, false, synth::fp::ResonatorKind::Body>;
+template class FloatResonatorPoolCase<4, false, synth::fp::ResonatorKind::Body>;
+template class FloatResonatorPoolCase<1, true, synth::fp::ResonatorKind::Body>;
+template class FloatResonatorPoolCase<2, true, synth::fp::ResonatorKind::Body>;
+template class FloatResonatorPoolCase<4, true, synth::fp::ResonatorKind::Body>;
 
 #define DELUGE_TONE_CASES(KIND, PATH)                                                                                  \
 	template class FloatTonePoolCase<1, synth::fp::ShaperKind::KIND, synth::fp::FilterAmpPath::PATH>;                  \
