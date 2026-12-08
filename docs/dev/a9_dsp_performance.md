@@ -2370,6 +2370,24 @@ pickup at 0.3), lines in on-chip SRAM. Cycles a voice-sample (the pickup off, be
 - Against the spike's figures (FIR string 24.4 held, 42.4 gliding, burst 9.0), the rest is the SVF and amp and the
   pool. That is about a sixth of a warp voice.
 
+**The Modal resonator through the pool.** `fp_pool_resonator_modal[_glide]_{1,2,4}` (the `resonator` list, which
+also holds the String cases, so both kinds are measured in one image): a mallet-struck 16-mode voice per part at the
+engine's defaults (marimba, a 2 s decay, character 0.5, position 0.3), its state in on-chip SRAM. Cycles a
+voice-sample, with String's gliding figures from the same image beside them:
+
+| Parts | Held | Gliding | String, gliding |
+|---|---:|---:|---:|
+| 1 | 261.5 | 320.5 | 106.4 |
+| 2 | 228.1 | 279.6 | 90.9 |
+| 4 | 213.8 | 261.6 | 86.9 |
+
+- A Modal voice costs about three String voices. The 16 modes alone cost 236 cycles a sample in the spike, and the
+  pool, the exciter, the voicing and the tone stages add the rest.
+- Gliding adds about 55 cycles: each group's poles turn by a complex step every sample (the spike measured the same
+  ratio). A held note's groups take the plain loop, because its poles don't move.
+- The engine books the gliding figures (`kResonatorModalCosts`, less `kToneChainCosts`). String's table was re-set
+  from this image too: its figures moved about 1.5 % with the image's layout.
+
 ## Pool stages: shaper and filter/amp
 
 The `float_pool_stages` list (`DELUGE_DSP_BENCH_CASES=float_pool_stages`, `FloatTonePoolCase` in
