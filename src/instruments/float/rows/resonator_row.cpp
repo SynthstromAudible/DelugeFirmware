@@ -41,15 +41,15 @@ using synth::fp::ResonatorKind;
 
 /// The words a state writes for each kind, in the enum's order.
 constexpr std::array<std::string_view, 4> kExciterWords{"noise", "mallet", "grains", "bow"};
-constexpr std::array<std::string_view, 3> kResonatorWords{"string", "modal", "bowed"};
+constexpr std::array<std::string_view, 4> kResonatorWords{"string", "modal", "bowed", "body"};
 static_assert(static_cast<std::size_t>(ExciterKind::Bow) + 1 == kExciterWords.size());
 /// The names each kind shows, in the enum's order; the 7-segment display's, when the device UI comes: NOIS, MALL, GRAN,
-/// BOW; STRG, MODL, BOWD (a name cut to four letters would read BOWE).
+/// BOW; STRG, MODL, BOWD, BODY (a name cut to four letters would read BOWE).
 constexpr std::array<std::string_view, 4> kExciterNames{"Noise", "Mallet", "Grains", "Bow"};
-constexpr std::array<std::string_view, 3> kResonatorNames{"String", "Modal", "Bowed"};
+constexpr std::array<std::string_view, 4> kResonatorNames{"String", "Modal", "Bowed", "Body"};
 static_assert(kExciterNames.size() == kExciterWords.size() && kResonatorNames.size() == kResonatorWords.size());
 constexpr plugin::ParamFlags kSetting = plugin::ParamFlags{ParamFlag::Stepped} | ParamFlag::Enum | ParamFlag::Setting;
-static_assert(static_cast<std::size_t>(ResonatorKind::Bowed) + 1 == kResonatorWords.size());
+static_assert(static_cast<std::size_t>(ResonatorKind::Body) + 1 == kResonatorWords.size());
 
 /// The kind @p words names at @p key of @p map: nullopt for a missing key (kept), false through @p ok for an unknown
 /// word.
@@ -163,6 +163,9 @@ synth::fp::CostTable ResonatorRow::costs_for(const Sound& sound) {
 	}
 	else if (sound.resonator == ResonatorKind::Bowed) {
 		resonator = &synth::fp::kResonatorBowedCosts;
+	}
+	else if (sound.resonator == ResonatorKind::Body) {
+		resonator = &synth::fp::kResonatorBodyCosts;
 	}
 	return *resonator + synth::fp::tone_costs(sound.tone);
 }

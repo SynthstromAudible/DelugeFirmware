@@ -350,6 +350,15 @@ pressure, position the bow point, decay the bridge loss. Into String or Modal th
 Bowed drives the string with the bow off it. String and Bowed take the same line size, so a switch between them keeps
 the pool and the ringing notes ring on.
 
+**The Body resonator** (`dsp/float/physical/fdn.h`; design in
+`docs/superpowers/specs/2026-12-08-body-resonator-design.md`) is the fourth kind: a pitched four-line feedback delay
+network, a box, a tank or a plate ringing. Its lines (1024 samples each, 16 KB a voice in the slot line) sit at the
+note's period times ratios 2^(structure·k): every line the period at structure 0, an inharmonic 1 : 1.29 : 1.59 :
+1.91 at 1, the period clamped so the longest fits (the lowest note about 83 Hz at structure 1, 43 Hz at 0). The mix's
+two butterfly stages rotate by character·π/4 (four combs at 0, fully diffuse at 1, orthogonal at every angle), and
+position sets where the strike enters and the ring is heard; the macros stay live, glided and ramped per block. Its
+lines are a size of their own, so a switch to or from Body fades the ringing notes.
+
 **The resonator's params are macros** (`docs/superpowers/specs/2026-12-07-resonator-macros-design.md`): one set every
 resonator kind reads its own way, as Mutable Instruments' Rings does, so a param's id, saved value and cables mean the
 same control whatever the kind. They are exciter level and shape, decay (seconds to fall 60 dB, whatever the pitch:

@@ -21,6 +21,7 @@
 #include "dsp/float/osc/u32_pack.h"
 #include "dsp/float/physical/bowed_string.h"
 #include "dsp/float/physical/exciters.h"
+#include "dsp/float/physical/fdn.h"
 #include "dsp/float/physical/fir_string.h"
 #include "dsp/float/physical/modal_voice.h"
 #include "dsp/float/physical/mode_tables.h"
@@ -53,6 +54,7 @@ enum class ResonatorKind : uint8_t {
 	String, ///< fp::FirString: a plucked string, its loop FIR only, its line the delay.
 	Modal,  ///< fp::ModalVoice: 16 modes voiced from the shape tables (fp::modes), its line the modes' state.
 	Bowed,  ///< fp::BowedString: a bowed waveguide string, its line the nut and bridge lines.
+	Body,   ///< fp::Fdn: a pitched four-line feedback delay network (a box, a tank, a plate), its line the four lines.
 };
 
 /// @brief An exciter into a resonator, per part: a block-only pool stage with a line per part (has_lines).
@@ -75,6 +77,9 @@ struct ResonatorStage {
 	[[nodiscard]] static constexpr std::size_t line_bytes(ResonatorKind kind) {
 		if (kind == ResonatorKind::Modal) {
 			return (sizeof(dsp::fp::ModalVoiceState) + 31) & ~std::size_t{31};
+		}
+		if (kind == ResonatorKind::Body) {
+			return dsp::fp::Fdn<true>::kLinesFloats * sizeof(f32);
 		}
 		// String and Bowed take the same: a switch between them keeps the pool, the ringing notes their kind
 		return std::max(dsp::fp::FirString<true>::kLineFloats, dsp::fp::BowedString<true>::kLinesFloats) * sizeof(f32);
@@ -140,6 +145,17 @@ struct ResonatorStage {
 		V bow{};          ///< The bow's envelope, 0 to 1: it rises over the attack while the note is held.
 		V bow_velocity{}; ///< BowedStringState: the bow's speed and contact where the last block left them.
 		V bow_contact{};
+		V body_structure{}; ///< FdnState: the lines' ratios' spread, the mix's rotation and the taps where the last
+		V body_cosine{};    ///< block left them.
+		V body_sine{};
+		V body_in0{};
+		V body_in1{};
+		V body_in2{};
+		V body_in3{};
+		V body_out0{};
+		V body_out1{};
+		V body_out2{};
+		V body_out3{};
 		U<V> released{}; ///< The part's note is off.
 		U<V> quiet{};    ///< Blocks since its release with its output under kQuietFloor.
 		// NOLINTNEXTLINE(readability-identifier-naming)
@@ -163,6 +179,17 @@ struct ResonatorStage {
 		                                          &StateT::bow,
 		                                          &StateT::bow_velocity,
 		                                          &StateT::bow_contact,
+		                                          &StateT::body_structure,
+		                                          &StateT::body_cosine,
+		                                          &StateT::body_sine,
+		                                          &StateT::body_in0,
+		                                          &StateT::body_in1,
+		                                          &StateT::body_in2,
+		                                          &StateT::body_in3,
+		                                          &StateT::body_out0,
+		                                          &StateT::body_out1,
+		                                          &StateT::body_out2,
+		                                          &StateT::body_out3,
 		                                          &StateT::released,
 		                                          &StateT::quiet};
 	};
@@ -318,6 +345,9 @@ private:
 		if (resonator == ResonatorKind::Modal) {
 			render_modal(b, l, first, released, at, out, n, lines);
 		}
+		else if (resonator == ResonatorKind::Body) {
+			render_body(b, st, l, first, released, at, out, n);
+		}
 		else if (resonator == ResonatorKind::Bowed) {
 			render_bowed(b, st, l, {.first = first, .released = released, .bowing = bowing}, level, shape, at, out, n);
 		}
@@ -445,6 +475,63 @@ private:
 		put_lane(st.bow_velocity, l, s.velocity);
 		put_lane(st.bow_contact, l, s.contact);
 		put_lane(st.bow, l, envelope);
+	}
+
+	/// Lane @p l's body over its four lines at @p at, @p out (the exciter's) rung in place: its period from the
+	/// block's pitch, its lines' ratios, mix and taps from structure, character and position (live, glided and ramped),
+	/// each line falling 60 dB in the decay (shortened by the release damping once released).
+	template <class V>
+	static void render_body(const BlockT<V>& b, StateT<V>& st, std::size_t l, bool first, bool released, std::byte* at,
+	                        f32* out, std::size_t n) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		using dsp::fp::lane_of;
+		using dsp::fp::put_lane;
+		using Body = dsp::fp::Fdn<true>;
+		const f32 frequency = lane_of(b.frequency, l);
+		const f32 structure = lane_of(b.structure, l);
+		const f32 character = lane_of(b.character, l);
+		const f32 position = lane_of(b.position, l);
+		dsp::fp::FdnState s = first ? Body::start(frequency, structure, character, position)
+		                            : dsp::fp::FdnState{.period = lane_of(st.period, l),
+		                                                .write = lane_of(st.write, l),
+		                                                .filled = lane_of(st.filled, l),
+		                                                .structure = lane_of(st.body_structure, l),
+		                                                .cosine = lane_of(st.body_cosine, l),
+		                                                .sine = lane_of(st.body_sine, l),
+		                                                .in = {lane_of(st.body_in0, l), lane_of(st.body_in1, l),
+		                                                       lane_of(st.body_in2, l), lane_of(st.body_in3, l)},
+		                                                .out = {lane_of(st.body_out0, l), lane_of(st.body_out1, l),
+		                                                        lane_of(st.body_out2, l), lane_of(st.body_out3, l)}};
+		const f32 damping = released ? 1.f - std::clamp(lane_of(b.release_damping, l), 0.f, 0.999f) : 1.f;
+		auto* lines = reinterpret_cast<f32*>(at); // NOLINT(*-reinterpret-cast): the slot's region holds the lines
+		Body body{std::span<f32, Body::kLinesFloats>{lines, Body::kLinesFloats}, s};
+		// The decay shortened as each line's gain falls by the release damping's share: gain^(1/x) for the T60 / x
+		body.set_tone(lane_of(b.decay, l) * damping, (1.f - std::clamp(lane_of(b.brightness, l), 0.f, 1.f)) * 0.25f);
+		body.set_shape(structure, character, position);
+		if (!first) {
+			body.glide_to(frequency);
+		}
+		body.render(out, out, n); // a group's input is read before its output is written
+		// Level with String: the four lines' unit-power taps leave a strike under a string's, 2.7 dB at the defaults
+		// and 6.2 at structure and character 0 (every line the period, unmixed); 4 sits between, +1.4 and −2.1 dB
+		constexpr f32 kBodyLevel = 4.f;
+		for (std::size_t i = 0; i < n; ++i) {
+			out[i] = out[i] * kBodyLevel;
+		}
+		put_lane(st.period, l, s.period);
+		put_lane(st.write, l, s.write);
+		put_lane(st.filled, l, s.filled);
+		put_lane(st.body_structure, l, s.structure);
+		put_lane(st.body_cosine, l, s.cosine);
+		put_lane(st.body_sine, l, s.sine);
+		put_lane(st.body_in0, l, s.in[0]);
+		put_lane(st.body_in1, l, s.in[1]);
+		put_lane(st.body_in2, l, s.in[2]);
+		put_lane(st.body_in3, l, s.in[3]);
+		put_lane(st.body_out0, l, s.out[0]);
+		put_lane(st.body_out1, l, s.out[1]);
+		put_lane(st.body_out2, l, s.out[2]);
+		put_lane(st.body_out3, l, s.out[3]);
 	}
 };
 
