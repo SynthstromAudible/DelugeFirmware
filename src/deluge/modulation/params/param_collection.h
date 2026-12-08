@@ -20,6 +20,7 @@
 #include "base/function_ref.h"
 #include "modulation/params/cable_structure.h"
 #include "modulation/params/param.h"
+#include "processing/players/set_kind.h"
 #include "project/lane_view.h"
 
 #include <atomic>
@@ -127,10 +128,14 @@ public:
 	virtual void deleteAllAutomation(Action* action, ModelStackWithParamCollection* modelStack) = 0;
 	virtual void nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t offset, int32_t lengthBeforeLoop, Action* action,
 	                                             ModelStackWithParamCollection* modelStack) = 0;
-	virtual void
-	notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& lane, int32_t oldValue, bool automationChanged,
-	                             bool automatedBefore,
-	                             bool automatedNow); // Watch the heck out! This might delete the AutoParam in question.
+	/// @brief A lane of this set changed: forwards to deluge::model::onLaneChanged, which makes what follows. Watch the
+	///        heck out! This might delete the AutoParam in question.
+	void notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& lane, int32_t oldValue, bool automationChanged,
+	                                  bool automatedBefore, bool automatedNow);
+	/// @brief Which kind of set this is (a player's slot layout and a change's reactions follow it).
+	[[nodiscard]] virtual deluge::players::SetKind kind() const { return deluge::players::SetKind::UNPATCHED; }
+	/// @brief Whether this is a ParamSet (whose summary bits a change sets); a collection that is not has none.
+	[[nodiscard]] virtual bool isParamSet() const { return false; }
 	virtual ModelStackWithAutoParam* getAutoParamFromId(
 	    ModelStackWithParamId* modelStack,
 	    bool allowCreation = false) = 0; // You must not pass this any child class of ModelStackWithThreeMoreThings

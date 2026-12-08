@@ -19,6 +19,7 @@
 #include "modulation/automation/auto_param.h"
 #include "modulation/params/arp_param_set.h"
 #include "modulation/params/param.h"
+#include "processing/players/playing_value.h"
 #include "processing/sound/sound_drum.h"
 #include "project/param_address.h"
 #include "storage/storage_manager.h"
@@ -46,7 +47,7 @@ std::optional<int32_t> lpf_of(Song& song, Clip& clip, Drum& drum) {
 	                                            .clip_id = clip.id()};
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithAutoParam* stack = deluge::bridge::paramStackAt(song, address, memory);
-	return stack != nullptr ? std::optional{stack->autoParam->getCurrentValue()} : std::nullopt;
+	return stack != nullptr ? std::optional{deluge::players::shownValue(*stack)} : std::nullopt;
 }
 
 /// The word @p drum's arp gate plays in @p clip, or nullopt where its row has no arp set.

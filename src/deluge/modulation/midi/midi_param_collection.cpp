@@ -34,6 +34,8 @@
 #include "modulation/params/lane_publication.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/binding.h"
+#include "processing/players/playing_value.h"
+#include "processing/players/unplayed_reactions.h"
 #include "project/edit_guard.h"
 #include "project/param_automation.h"
 #include "project/param_edit.h"
@@ -190,8 +192,9 @@ void MIDIParamCollection::stripAutomation() {
 	for (int32_t i = 0; i < std::ssize(params); i++) {
 		deluge::project::DocAutoParam& lane = *docForParam(i);
 		if (!lane.nodes.empty()) {
+			const int32_t playing = deluge::players::shownValue(*this, params[i].cc); // the value it plays, read first
 			lane.nodes.clear();
-			deluge::project::set_base(lane, params[i].param.played()); // it keeps the value it plays
+			deluge::project::set_base(lane, playing);
 		}
 	}
 }
@@ -309,7 +312,7 @@ void MIDIParamCollection::grabValuesFromPos(uint32_t pos, ModelStackWithParamCol
 		// actually different
 		if (param->isAutomated(playedLane(params[i].cc))) {
 
-			int32_t oldValue = param->getCurrentValue();
+			const int32_t oldValue = param->getCurrentValue(); // the cursor the grab writes (the notify's old value)
 			ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(params[i].cc, param);
 			bool shouldSend = param->grabValueFromPos(pos, modelStackWithAutoParam);
 
@@ -329,23 +332,6 @@ void MIDIParamCollection::nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t o
 		ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(midiParam.cc, param);
 
 		param->nudgeNonInterpolatingNodesAtPos(pos, offset, lengthBeforeLoop, action, modelStackWithAutoParam);
-	}
-}
-
-void MIDIParamCollection::notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& lane, int32_t oldValue,
-                                                       bool automationChanged, bool automatedBefore,
-                                                       bool automatedNow) {
-
-	ParamCollection::notifyParamModifiedInSomeWay(lane, oldValue, automationChanged, automatedBefore, automatedNow);
-	// A set a player plays sends from its player (ClipPlayer), once per change it plays
-	if (binding() != nullptr) {
-		return;
-	}
-
-	auto* instrument =
-	    static_cast<MIDIInstrument*>(std::get<NonAudioInstrument*>(lane.owner)); // the collection's owner
-	if (lane.song->isOutputActiveInArrangement(instrument)) {
-		instrument->ccValueChanged(lane.param_id, oldValue, lane.auto_param->getCurrentValue());
 	}
 }
 

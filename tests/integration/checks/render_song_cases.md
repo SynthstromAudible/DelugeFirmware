@@ -715,3 +715,12 @@ moves its render is seen beside the render-song re-records; it needs the backup.
 
 Cordae, its 19 sampled drums rebuilt from their records (RENDER_REBUILD_DRUMS=1, as render-kit-fx-rebuilt), compared
 with render-song-corpus's record: the sample-backed proof that a drum built from its record plays as the loaded one.
+
+## render-kit-midi-rows
+
+a kit's MIDI and gate drum rows, arpeggiating, their arp rate and expression automated, send the MIDI and voltages
+recorded: a generated song (tests/golden/render/songs/make_render_song.py --song RS_KIT_MIDI_ROWS) whose kit holds a MIDI
+drum and a gate drum, both with their arpeggiator on, the MIDI row's pressure stepping (a MIDI drum sends expression as
+polyphonic aftertouch alone) and its arp rate stepping, the gate row's arp rate ramping (a gate drum sends no
+expression). The gate records its outputs against the record made on next. Its dry twin RS_KIT_MIDI_ROWS_DRY has no row
+automation and must send differently.

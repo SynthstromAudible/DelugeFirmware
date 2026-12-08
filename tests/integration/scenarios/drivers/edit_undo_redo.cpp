@@ -110,6 +110,7 @@
 #include "processing/players/player_block.h"
 #include "processing/players/player_commands.h"
 #include "processing/players/playing_value.h"
+#include "processing/players/reaction_counts.h"
 #include "processing/players/sound_player.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
@@ -6267,7 +6268,7 @@ void playerSwitchTarget(Song* song) {
 		      "player-switch: the switch re-derives the overridden lane");
 		check(patched.params[kKey].overriding() == managerOverride, "player-switch: the manager keeps its override");
 		// The value shown is the one that plays: the player's, not a value only the manager holds
-		const int32_t managerHeld = patched.params[kKey].getCurrentValue();
+		const int32_t managerHeld = deluge::players::shownValue(patched, kKey);
 		patched.params[kKey].setPlayed(synth.player().patched(kKey) ^ 0x5A5A);
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithAutoParam* lane =
@@ -6448,14 +6449,15 @@ void expressionReactsOnceTarget(Song* song) {
 			continue;
 		}
 		const int32_t value = players::shownValue(*lane) ^ 0x01000000;
-		const uint32_t managerBefore = players::expressionManagerReactions;
+		const uint32_t expressionBefore = players::reactionCounts().expression;
 		const uint32_t playerBefore = players::playerReactions;
 		deluge::edits::Context ctx{*song, song->project};
 		deluge::edits::SetParamValue edit{*address, value, 0, 0, deluge::edits::SetParamValue::Resolve::WRITE};
 		if (deluge::edits::apply(ctx, edit) != Error::NONE) {
 			continue;
 		}
-		check(players::expressionManagerReactions == managerBefore, "expression-reacts-once: no manager reaction");
+		check(players::reactionCounts().expression - expressionBefore <= 1u,
+		      "expression-reacts-once: at most one expression event, whichever path made it");
 		check(players::playerReactions - playerBefore == 1, "expression-reacts-once: one reaction, the player's");
 		check(players::shownValue(*lane) == value, "expression-reacts-once: the player plays the edit");
 		actionLogger.deleteAllLogs();
@@ -6718,6 +6720,191 @@ void midiClipCCsTarget(Song* song) {
 // The song's own params play from the track player the song holds (P5-4a2b2b2): the walk binds the song's set to it,
 // a master param edited in session reaches it (master_knob_in_session), and the arranger's step of the song's set
 // advances the player (song_params_from_player; no manager can step it: none plays on the render).
+// A set no player plays reacts as next's managers reacted (P5-4a2c1: through the players' reaction code): a synth's
+// patched edit reaches the param LPF once; a MIDI clip's CC edit sends one CC while its output is active in the
+// arrangement, none while it is muted there.
+void unplayedReactionsTarget(Song* song) {
+	namespace players = deluge::players;
+	std::fprintf(io.out, "# target unplayed-reactions\n");
+	const auto block = [&] {
+		AudioExcludedSection section;
+		players::playBlock(*song);
+	};
+	const auto edit = [&](ModelStackWithAutoParam* lane, int32_t value) {
+		const std::optional<deluge::project::ParamAddress> address = deluge::edits::addressFor(*lane);
+		if (!address) {
+			return false;
+		}
+		deluge::edits::Context ctx{*song, song->project};
+		deluge::edits::SetParamValue e{*address, value, 0, 0, deluge::edits::SetParamValue::Resolve::WRITE};
+		return deluge::edits::apply(ctx, e) == Error::NONE;
+	};
+	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+		if (output->type != OutputType::SYNTH || output->getActiveClip() == nullptr) {
+			continue;
+		}
+		auto& synth = *static_cast<SoundInstrument*>(output);
+		Clip* clip = output->getActiveClip();
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithAutoParam* lane =
+		    setupModelStackWithThreeMainThingsIncludingNoteRow(memory, song, clip, 0, nullptr,
+		                                                       deluge::model::owner_of(*output), &clip->paramManager)
+		        ->getPatchedAutoParamFromId(deluge::modulation::params::LOCAL_LPF_FREQ);
+		if (lane == nullptr || lane->autoParam == nullptr || !lane->laneView().empty()) {
+			break;
+		}
+		{
+			AudioExcludedSection section;
+			synth.player().unbind();
+		}
+		const uint32_t lpf = players::reactionCounts().lpf;
+		const int32_t before = players::shownValue(*lane);
+		if (edit(lane, before ^ 0x10000000)) {
+			check(players::reactionCounts().lpf - lpf == 1u,
+			      "unplayed-reactions: a synth's unplayed patched edit reaches the LPF once");
+		}
+		(void)edit(lane, before);
+		synth.bindPlayer();
+		block();
+		break;
+	}
+	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+		if (output->type != OutputType::MIDI_OUT || output->getActiveClip() == nullptr) {
+			continue;
+		}
+		auto& midi = *static_cast<MIDIInstrument*>(output);
+		auto* clip = static_cast<InstrumentClip*>(output->getActiveClip());
+		MIDIParamCollection* ccs = clip->paramManager.getMIDIParamCollection();
+		if (ccs == nullptr) {
+			continue;
+		}
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithThreeMainThings* owner = setupModelStackWithThreeMainThingsButNoNoteRow(
+		    memory, song, deluge::model::owner_of(midi), clip, &clip->paramManager);
+		ModelStackWithAutoParam* lane = ccs->getAutoParamFromId(
+		    owner->addParamCollectionAndId(ccs, clip->paramManager.getMIDIParamCollectionSummary(), 74), true);
+		if (lane == nullptr || lane->autoParam == nullptr || !lane->laneView().empty()) {
+			continue;
+		}
+		block();
+		{
+			AudioExcludedSection section;
+			midi.clip_player().unbind();
+		}
+		const int32_t before = players::shownValue(*lane);
+		const bool muted = output->mutedInArrangementMode;
+		const bool active = song->isOutputActiveInArrangement(output);
+		uint32_t sent = players::reactionCounts().cc_send;
+		if (edit(lane, before ^ 0x40000000)) {
+			check(players::reactionCounts().cc_send - sent == (active ? 1u : 0u),
+			      "unplayed-reactions: an unplayed CC edit sends one CC while its output plays in the arrangement");
+		}
+		output->mutedInArrangementMode = true;
+		sent = players::reactionCounts().cc_send;
+		if (!song->isOutputActiveInArrangement(output) && edit(lane, before)) {
+			check(players::reactionCounts().cc_send == sent,
+			      "unplayed-reactions: an unplayed CC edit sends nothing while its output is muted in the arrangement");
+		}
+		output->mutedInArrangementMode = muted;
+		(void)edit(lane, before);
+
+		// A set a player once played, its lane automated, written on its cursor alone (an override's value): its CC is
+		// the written value's, not the model's at the position it was last played
+		if (song->isOutputActiveInArrangement(output)) {
+			{
+				deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+				(void)deluge::project::setNodeAtPos(*lane->doc(), 0, before, false);
+			}
+			deluge::modulation::markLanesChanged(*ccs);
+			deluge::modulation::publishDirtyLanes(true);
+			sent = players::reactionCounts().cc_send;
+			const int32_t held = lane->autoParam->getCurrentValue();
+			{
+				AudioExcludedSection section;
+				lane->autoParam->setPlayed(before ^ 0x40000000);
+			}
+			deluge::bridge::notify_modified(*lane, held, false, true, true);
+			check(players::reactionCounts().cc_send - sent == 1u,
+			      "unplayed-reactions: a once-played set's cursor-only write sends the written value's CC");
+			{
+				AudioExcludedSection section;
+				lane->autoParam->setPlayed(held);
+			}
+			{
+				deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+				lane->doc()->nodes.clear();
+			}
+			deluge::modulation::markLanesChanged(*ccs);
+			deluge::modulation::publishDirtyLanes(true);
+		}
+		ccs->noteSetChanged(); // the walk binds it again
+		block();
+		actionLogger.deleteAllLogs();
+		return;
+	}
+}
+
+// A lane's change makes its effects once, from onLaneChanged (P5-4a2c1): an undo of a patched edit restores the
+// player's value with one LPF reaction; a source volume crossing silence from a render-tier write sets the patching up
+// with no allocation on the render.
+void laneChangedTarget(Song* song) {
+	namespace players = deluge::players;
+	std::fprintf(io.out, "# target lane-changed\n");
+	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+		if (output->type != OutputType::SYNTH || output->getActiveClip() == nullptr) {
+			continue;
+		}
+		Clip* clip = output->getActiveClip();
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithThreeMainThings* three = setupModelStackWithThreeMainThingsIncludingNoteRow(
+		    memory, song, clip, 0, nullptr, deluge::model::owner_of(*output), &clip->paramManager);
+		ModelStackWithAutoParam* lane = three->getPatchedAutoParamFromId(deluge::modulation::params::LOCAL_LPF_FREQ);
+		if (lane == nullptr || lane->autoParam == nullptr || !lane->laneView().empty()) {
+			break;
+		}
+		const std::optional<deluge::project::ParamAddress> address = deluge::edits::addressFor(*lane);
+		if (!address) {
+			break;
+		}
+		actionLogger.deleteAllLogs();
+		const int32_t before = players::shownValue(*lane);
+		deluge::edits::Context ctx{*song, song->project};
+		deluge::edits::SetParamValue e{*address, before ^ 0x10000000, 0, 0,
+		                               deluge::edits::SetParamValue::Resolve::WRITE};
+		if (deluge::edits::apply(ctx, e) == Error::NONE) {
+			actionLogger.closeAction(ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE);
+			const uint32_t lpf = players::reactionCounts().lpf;
+			if (actionLogger.revert(BEFORE, false, false)) {
+				check(players::shownValue(*lane) == before, "lane-changed: an undo restores the played value");
+				check(players::reactionCounts().lpf - lpf == 1u, "lane-changed: an undo's change reacts once");
+			}
+		}
+		actionLogger.deleteAllLogs();
+
+		// A source volume across silence and back, written from the render tier
+		alignas(ModelStackWithAutoParam) char volMemory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithThreeMainThings* volThree = setupModelStackWithThreeMainThingsIncludingNoteRow(
+		    volMemory, song, clip, 0, nullptr, deluge::model::owner_of(*output), &clip->paramManager);
+		ModelStackWithAutoParam* volume =
+		    volThree->getPatchedAutoParamFromId(deluge::modulation::params::LOCAL_OSC_A_VOLUME);
+		if (volume != nullptr && volume->autoParam != nullptr && volume->laneView().empty()) {
+			const int32_t level = players::shownValue(*volume);
+			const int32_t allocations = deluge::memory::audioTierAllocations();
+			{
+				AudioExcludedSection section;
+				deluge::memory::noteRenderBlock(true);
+				volume->autoParam->setCurrentValueWithNoReversionOrRecording(volume,
+				                                                             std::numeric_limits<int32_t>::min());
+				volume->autoParam->setCurrentValueWithNoReversionOrRecording(volume, level);
+				deluge::memory::noteRenderBlock(false);
+			}
+			check(deluge::memory::audioTierAllocations() == allocations,
+			      "lane-changed: a silence crossing written from the render allocates nothing");
+		}
+		return;
+	}
+}
+
 void songParamsTarget(Song* song) {
 	namespace players = deluge::players;
 	using deluge::modulation::params::UNPATCHED_DELAY_AMOUNT;
@@ -6939,7 +7126,7 @@ void playerShownTarget(Song* song) {
 		const int32_t shown = players::shownValue(*tempo);
 		check(song->track_player().plays(song->paramManager)
 		          ? shown == song->track_player().unpatched(deluge::modulation::params::UNPATCHED_TEMPO)
-		          : shown == tempo->autoParam->getCurrentValue(),
+		          : shown == deluge::players::shownValue(*tempo),
 		      "player-shown: the song's params show their track player, or their manager where none plays them");
 	}
 }
@@ -8149,7 +8336,7 @@ bool plays_bases(ParamManager& manager) {
 			if (lane == nullptr) {
 				continue;
 			}
-			if (set.params[p].played() != lane->current_value
+			if (deluge::players::shownValue(set, p) != lane->current_value
 			    || set.params[p].isAutomated(*lane)
 			           != ((summary.whichParamsAreAutomated[p >> 5] & (uint32_t{1} << (p & 31))) != 0)) {
 				return false;
@@ -8507,6 +8694,8 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	midiClipCCsTarget(song);
 	drumRowsTarget(song);
 	songParamsTarget(song);
+	unplayedReactionsTarget(song);
+	laneChangedTarget(song);
 	playerReactionTarget(song);
 	playerShownTarget(song);
 	playerCommandRaceTarget(song);

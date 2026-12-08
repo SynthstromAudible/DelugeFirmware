@@ -19,6 +19,7 @@
 #include "definitions_cxx.hpp"
 #include "libdeluge/system.h"
 #include "memory/heaps.h"
+#include "model/lane_changes.h"
 #include "model/mod_controllable/delay_type.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/lane_target.h"
@@ -30,6 +31,7 @@
 #include "playback/move_section.h"
 #include "plugin/types/param_mapping.h"
 #include "processing/players/binding.h"
+#include "processing/players/played_set.h"
 #include "processing/players/player_commands.h"
 #include "project/param_edit.h"
 #include <algorithm>
@@ -118,36 +120,7 @@ ParamCollection::~ParamCollection() {
 
 void ParamCollection::notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& lane, int32_t oldValue,
                                                    bool automationChanged, bool automatedBefore, bool automatedNow) {
-
-	bool currentValueChanged = (oldValue != lane.auto_param->getCurrentValue());
-	// An interaction-tier write (an edit, an undo's restore, a menu): the player playing this set plays what the
-	// manager now does, from its next block, and the interaction tier's next read sees it
-	if (binding_ != nullptr && currentValueChanged && !deluge::memory::onRenderTier()) {
-		const deluge::project::lane_play::PlayState& cursor = lane.auto_param->play_state();
-		deluge::players::postPlayed(*this, lane.param_id, deluge::players::PlayerCommand::Kind::TEMPORARY, cursor.value,
-		                            0, cursor.interpolating());
-	}
-	if (currentValueChanged || automationChanged) {
-		lane.manager->notifyParamModifiedInSomeWay(lane, currentValueChanged, automationChanged, automatedNow);
-	}
-
-	if (automationChanged && automatedNow) {
-		scheduleNow();
-	}
-
-	// The interaction tier's writes only: a render writer (automation playback) never lifts a delay from OFF, and an
-	// Edit made from the render would allocate there. The host renders on a thread its audio-context check does not
-	// see, so the render block is checked too.
-	if (!deluge_in_audio_context() && !deluge::memory::inRenderBlock()) {
-		// A playhead move holds the render off, and the delay's reaction may grow its reserve or log an Edit: it runs
-		// once the move's section ends.
-		if (deluge::playback::MoveEffects::collecting()
-		    && deluge::model::delayParamRole(lane) != deluge::model::DelayParamRole::NONE
-		    && deluge::playback::MoveEffects::defer({lane, oldValue, automatedBefore})) {
-			return;
-		}
-		deluge::model::onDelayParamModified(lane, oldValue, automatedBefore);
-	}
+	deluge::model::onLaneChanged(lane, oldValue, automationChanged, automatedBefore, automatedNow);
 }
 
 bool ParamCollection::mayParamInterpolate(int32_t paramId) {

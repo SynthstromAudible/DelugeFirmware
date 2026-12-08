@@ -35,6 +35,8 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/players/player_block.h"
 #include "processing/players/playing_value.h"
+#include "processing/players/reaction_counts.h"
+#include "processing/players/unplayed_reactions.h"
 #include "processing/sound/mod_matrix_host.h"
 #include "processing/sound/sound.h"
 #include "project/edit_guard.h"
@@ -217,7 +219,9 @@ bool PatchCableSet::replaceRecords(Sound& sound, ParamManager& paramManager,
 	std::vector<Kept> kept;
 	kept.reserve(numPatchCables + 1);
 	for (int32_t c = 0; c < numPatchCables; c++) {
-		kept.push_back({records_[c], patchCables[c].param.played(), *docForParam(c)});
+		kept.push_back({records_[c],
+		                deluge::players::shownValue(*this, getParamId(patchCables[c].destination, patchCables[c].from)),
+		                *docForParam(c)});
 	}
 	if (restore != nullptr) {
 		kept.push_back({restore->cable, restore->lane.current_value, restore->lane});
@@ -639,7 +643,6 @@ void PatchCableSet::setPlayPos(uint32_t pos, ModelStackWithParamCollection* mode
 	int32_t paramId = getParamId(patchCables[c].destination, patchCables[c].from);
 	ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(paramId, param);
 
-	int32_t oldValue = param->getCurrentValue();
 	param->setPlayPos(pos, modelStackWithAutoParam, reversed);
 
 	FOR_EACH_PARAM_END
@@ -663,8 +666,9 @@ void PatchCableSet::grabValuesFromPos(uint32_t pos, ModelStackWithParamCollectio
 	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreAutomated)
 
 	AutoParam* param = &patchCables[c].param;
-	int32_t oldValue = param->getCurrentValue();
 	int32_t paramId = getParamId(patchCables[c].destination, patchCables[c].from);
+	const int32_t oldValue =
+	    param->getCurrentValue(); // the cursor the grab writes (the notify's old value, until a2c2)
 	ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(paramId, param);
 	bool shouldNotify = param->grabValueFromPos(pos, modelStackWithAutoParam);
 	if (shouldNotify) {
@@ -850,8 +854,11 @@ void PatchCableSet::stripAutomation() {
 	for (int32_t c = 0; c < numUsablePatchCables; c++) {
 		deluge::project::DocAutoParam& lane = *docForParam(c);
 		if (!lane.nodes.empty()) {
+			// it keeps the depth it plays, read before its nodes go
+			const int32_t playing =
+			    deluge::players::shownValue(*this, getParamId(patchCables[c].destination, patchCables[c].from));
 			lane.nodes.clear();
-			deluge::project::set_base(lane, patchCables[c].param.played()); // it keeps the depth it plays
+			deluge::project::set_base(lane, playing);
 		}
 	}
 }
@@ -940,47 +947,6 @@ void PatchCableSet::dissectParamId(uint32_t paramId, deluge::synth::CableTarget*
 }
 
 // Watch the heck out! This might delete the PatchCable, and AutoParam, in question.
-void PatchCableSet::notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& lane, int32_t oldValue,
-                                                 bool automationChanged, bool automatedBefore, bool automatedNow) {
-
-	ParamCollection::notifyParamModifiedInSomeWay(lane, oldValue, automationChanged, automatedBefore, automatedNow);
-
-	// A set a player plays: the player recalculates the patching (Sound::playedValueChanged)
-	if (binding() == nullptr && (lane.timeline == nullptr || static_cast<Clip*>(lane.timeline)->isActiveOnOutput())) {
-		int32_t currentValue = lane.auto_param->getCurrentValue();
-		bool currentValueChanged = (oldValue != currentValue);
-
-		PatchSource s;
-		deluge::synth::CableTarget destination;
-		dissectParamId(lane.param_id, &destination, &s);
-
-		if (currentValueChanged) {
-			int32_t p =
-			    destination.param_index(); // Yes also do it if we've altered the "range" of a cable to p.... Although,
-			                               // would the call below actually cause all of that to get recalculated?
-			(&deluge::model::sound_of(lane.owner))
-			    ->recalculatePatchingToParam(p, (ParamManagerForTimeline*)lane.manager);
-		}
-	}
-
-	if (automatedBefore != automatedNow) {
-		PatchSource s;
-		deluge::synth::CableTarget destination;
-		dissectParamId(lane.param_id, &destination, &s);
-		int32_t c = getPatchCableIndex(s, destination);
-
-		if (automatedNow) {
-			flagCable(lane.summary->whichParamsAreAutomated, c);
-		}
-		else {
-			unflagCable(lane.summary->whichParamsAreAutomated, c);
-			unflagCable(lane.summary->whichParamsAreInterpolating, c);
-		}
-	}
-
-	AudioEngine::mustUpdateReverbParamsBeforeNextRender = true; // Surely this could be more targeted?
-}
-
 void PatchCableSet::deleteAllAutomation(Action* action, ModelStackWithParamCollection* modelStack) {
 	deluge::modulation::endTake(*this); // a take ends for lanes edited all at once
 	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreAutomated)
@@ -1104,5 +1070,23 @@ void PatchCableSet::forEachStoredLane(
 		if (lane != nullptr) {
 			visit(paramId, *lane);
 		}
+	}
+}
+
+void PatchCableSet::noteCableAutomation(ParamCollectionSummary& summary, int32_t paramId, bool automatedBefore,
+                                        bool automatedNow) {
+	if (automatedBefore == automatedNow) {
+		return;
+	}
+	PatchSource s;
+	deluge::synth::CableTarget destination;
+	dissectParamId(paramId, &destination, &s);
+	const int32_t c = getPatchCableIndex(s, destination);
+	if (automatedNow) {
+		flagCable(summary.whichParamsAreAutomated, c);
+	}
+	else {
+		unflagCable(summary.whichParamsAreAutomated, c);
+		unflagCable(summary.whichParamsAreInterpolating, c);
 	}
 }

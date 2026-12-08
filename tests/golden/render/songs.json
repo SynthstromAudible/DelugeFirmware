@@ -2,132 +2,154 @@
  "Cordae": {
   "frames": 384000,
   "peak": 2147483392,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -17.58,
   "sha256": "f51662a09f1dff110b37c5c0786334ce839370bd8c38fe3d3fe90e19a706044e"
  },
  "RS_AUDIO_CENTS": {
   "frames": 384000,
   "peak": 1150896896,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -14.83,
   "sha256": "9109bc5c9be639e4dbfcd86e9768a2b34a2c921ba61f06be5c742aca1e60f644"
  },
  "RS_AUDIO_COMP_BLEND": {
   "frames": 384000,
   "peak": 2147483648,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -1.27,
   "sha256": "824b295e2664e0f4ee9cb6e86d19a2c42abffc8b7517f22e92d92d6e166cc143"
  },
  "RS_AUDIO_COMP_ONSET": {
   "frames": 384000,
   "peak": 1175881728,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -17.16,
   "sha256": "c92f84f146681b79d29b272c51f41aa5dd6d79c68a1e54095907589f80642598"
  },
  "RS_AUDIO_COMP_RESET": {
   "frames": 384000,
   "peak": 1274270976,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -17.9,
   "sha256": "0ac4b32753be055b9b21c18cdfb6dc543c9c99b7fc5134c8eede735be32a157f"
  },
  "RS_AUDIO_DELAY": {
   "frames": 384000,
   "peak": 1206974976,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -14.34,
   "sha256": "a1b70ff1269b7b95bb2382b056a39cf83b931c7ad2058928a139ca96bfce7b26"
  },
  "RS_AUDIO_DELAY_EXTREMES": {
   "frames": 384000,
   "peak": 1147578624,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -14.71,
   "sha256": "2dd68b46ac28e0416c7876041fb4fc0123383393ada1b4516ea40fa3a13aa50d"
  },
  "RS_AUDIO_DELAY_SWITCH": {
   "frames": 384000,
   "peak": 1517807360,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -11.93,
   "sha256": "6a0cc7ea92ff865a996c173b6054ebe02c84af8a85f6f59d59e7e4b0501179ec"
  },
  "RS_AUDIO_DELAY_TOGGLE": {
   "frames": 384000,
   "peak": 1596100096,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -11.88,
   "sha256": "3d24d51e345e1449f946f70afdce6cb1edc2452c9ff983f3736c9e3382471893"
  },
  "RS_AUDIO_DRIVE": {
   "frames": 384000,
   "peak": 739579648,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -18.78,
   "sha256": "3bb769e822bcc77eb8219c5d20374701085420a162a24a1e94e2e4438bbcc102"
  },
  "RS_AUDIO_DUCKED": {
   "frames": 384000,
   "peak": 1585221376,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -14.17,
   "sha256": "3e9aa9cd7e87d4cfe097fca6e21634f558f2bf3e5dbed4e00271304592a120f9"
  },
  "RS_AUDIO_FILTERS": {
   "frames": 384000,
   "peak": 2110064896,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -8.94,
   "sha256": "7d8e9c13317f459652eb87cc06e36b38439bf4191ec1a0014136edd92428f145"
  },
  "RS_AUDIO_FILTER_FADE": {
   "frames": 384000,
   "peak": 1125287936,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -15.31,
   "sha256": "5cbb186a7653c7a75014a94d1fcb342aa57ab37adaccbeb277d9b8d222a60224"
  },
  "RS_AUDIO_FX": {
   "frames": 384000,
   "peak": 946030592,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -22.6,
   "sha256": "6d543e45fd8048150274f1eb5691930b240fd4bf2fe9833a54f1227093246ed2"
  },
  "RS_AUDIO_STRETCH": {
   "frames": 384000,
   "peak": 563078400,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -24.66,
   "sha256": "0127efcc2055dc187660978289623765f14677527426f0778bef412074ae6d5b"
  },
  "RS_AUDIO_STRETCH_ARRANGED": {
   "frames": 384000,
   "peak": 282598656,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -30.76,
   "sha256": "e2c0d49e6c5ac088f06cf82419a1f154d9f9fd480fd8f889d4dff808ebcb5d5f"
  },
  "RS_AUDIO_STRETCH_EDGES": {
   "frames": 384000,
   "peak": 1456987392,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -15.43,
   "sha256": "95ca1103b9d2ad6a7311b7748906a60c459e9b378430c72b9c7d04a8b412a801"
  },
  "RS_AUDIO_STRETCH_LATE": {
   "frames": 384000,
   "peak": 213103872,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -30.89,
   "sha256": "3a21629f77b6449bf1b79feefad27b2039d7e24ff089f5fbcd813bcfc9b489b3"
  },
  "RS_AUDIO_STRETCH_LENGTH": {
   "frames": 384000,
   "peak": 83661056,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -50.47,
   "sha256": "f7fabc830d7daf0251f8a3b6b24993be902dcf503477e7115da67824baa36e19"
  },
  "RS_AUDIO_STRETCH_MARKER": {
   "frames": 384000,
   "peak": 87173376,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -51.11,
   "sha256": "d2c798bc1c19df40193bd1f0a70de94ba4d54c6eca3fdf2b87df83a3aa3be232"
  },
  "RS_AUDIO_STRETCH_NATIVE": {
   "frames": 384000,
   "peak": 218768384,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -30.22,
   "sha256": "6999321f6b2e0bdf12ba752b9bc6135dc378a8838a20c5661bbe111f71b5f000"
  },
  "RS_BITCRUSH": {
   "frames": 384000,
   "peak": 313873408,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -19.6,
   "sha256": "6a826bc4f7e7aebbe42ec9e90e203d90522f76a935816e44dcda3d5441d6cf4c"
  },
@@ -136,6 +158,7 @@
   "frames": 384000,
   "midi": "420:fe8a0cb4a5860247",
   "peak": 142080256,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -31.24,
   "sha256": "8b419d0eb4b25734b337cf59161f2a169347ee8b92abe2e576411e5e6dafefc6"
  },
@@ -144,156 +167,191 @@
   "frames": 384000,
   "midi": "420:fe8a0cb4a5860247",
   "peak": 142080256,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=1677 cc_send=0",
   "rms_db": -31.24,
   "sha256": "950dd1eb8765db9388bd2fad4e1c88fcbd8099f941bb948ff665c5ca15b0d9db"
  },
  "RS_DELAY_OWNERS": {
   "frames": 384000,
   "peak": 285767168,
+  "reactions": "lpf=8 patching=8 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -27.96,
   "sha256": "d105607909163ff8a485f407370cf2321a6732373b5dbb0c289f4a0b58ef09b8"
  },
  "RS_DUCK_SHAPES": {
   "frames": 384000,
   "peak": 1478030336,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -14.45,
   "sha256": "ce57630832dcaa1f1256fd7f57e0108b8c1be646bf106176e14aa82b6173bd5e"
  },
  "RS_EQ_BANDS": {
   "frames": 384000,
   "peak": 1140162816,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -14.76,
   "sha256": "fa0bd3265ffc58c70db1141f332b24a9b61406cc63c429dc2f5dcc94c9460e20"
  },
  "RS_GRAIN_MASTER": {
   "frames": 384000,
   "peak": 144390912,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -37.03,
   "sha256": "d86fcb80c297dee405f49f9cf3f09c653a7fe21e22939037f4049daad5b0b86c"
  },
  "RS_GRAIN_MONO": {
   "frames": 384000,
   "peak": 1074154240,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -19.72,
   "sha256": "62db10c2984d74b8816929a8a338383e3e73bf1359cd2e6e0415f41c60e01ec6"
  },
  "RS_GRAIN_OWNERS": {
   "frames": 384000,
   "peak": 206661888,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -35.44,
   "sha256": "7f6ef10031941364a0ce6f5a1c3c54ab58e410fc2d5a0907c67ce3553a9302d5"
  },
  "RS_GRAIN_RESTART": {
   "frames": 512000,
   "peak": 1104357120,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -19.71,
   "sha256": "e88e7b626ec6be5c0926715bce710f0f09a186b8169ac091bb3b19563e6bbc44"
  },
  "RS_GRAIN_STEREO": {
   "frames": 384000,
   "peak": 719656704,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -25.14,
   "sha256": "5e464a90ecabfdb4a481ff9aa751ff28d03ac0b7d0782f522011d44e240818ad"
  },
  "RS_GRAIN_SWITCH": {
   "frames": 384000,
   "peak": 949310720,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -21.25,
   "sha256": "317a288442ff126930554b10817d51a85fe4385cf05c3eccc5a9aca28821e78a"
  },
  "RS_KIT_ARP": {
   "frames": 384000,
   "peak": 194266368,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -30.64,
   "sha256": "652acd9b49c26ca1458282462c48826369a983192192f0d2cb69a53cc8bfc66b"
  },
  "RS_KIT_COMP": {
   "frames": 384000,
   "peak": 844851968,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -26.26,
   "sha256": "2d8a1c966550b720f033a5a42e6d361df545d9be21e75ae096868f177a7c4365"
  },
  "RS_KIT_DELAY": {
   "frames": 384000,
   "peak": 182435584,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -29.21,
   "sha256": "093bdae3190b3351decbdf1e213133457454e6bade078cdf6b83da7dc40b4358"
  },
  "RS_KIT_FILTERS": {
   "frames": 384000,
   "peak": 367291904,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -27.39,
   "sha256": "b91e81600b0fdc02ae6833f5686802843bf2091e4c2ede2b0aae1788f1be9aac"
  },
  "RS_KIT_FILTER_FADE": {
   "frames": 384000,
   "peak": 222946816,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -27.2,
   "sha256": "d2b4b7407717af786bf4085ed3a049b5e8f178dc03ee16d9c5722cff9ecbf3d2"
  },
  "RS_KIT_FX": {
   "frames": 384000,
   "peak": 759232512,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -23.59,
   "sha256": "41e60de3b744f49fada10be74de2ca6c5c6b13d39c73fa599816d095ad7d7edf"
+ },
+ "RS_KIT_MIDI_ROWS": {
+  "cv": "0:cbf29ce484222325",
+  "frames": 384000,
+  "midi": "982:1d428c705cdbbfe0",
+  "peak": 142080256,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=3 cc_send=0",
+  "rms_db": -31.24,
+  "sha256": "950dd1eb8765db9388bd2fad4e1c88fcbd8099f941bb948ff665c5ca15b0d9db"
  },
  "RS_KIT_PINGPONG": {
   "frames": 384000,
   "peak": 286423808,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -29.69,
   "sha256": "3874ee34958eccb1bb167b2e9c11a8bb10763befc6e80d77936eb9ce904528ad"
  },
  "RS_KIT_SVF_MORPH": {
   "frames": 384000,
   "peak": 191429632,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -31.2,
   "sha256": "cd561c4c6dca2e6855a38b25b155e3d244b0e577ab877dd0d8885edfb1783c8e"
  },
  "RS_LAUNCH_SEEK": {
   "frames": 384000,
   "peak": 424908800,
+  "reactions": "lpf=246 patching=245 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -29.13,
   "sha256": "5f9ed687cc784e75839c3e46cfaa7b427d58a15403a4aad830005c0437c36049"
  },
  "RS_LOW_CLIP": {
   "frames": 384000,
   "peak": 316588800,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -24.25,
   "sha256": "662d5eb4f8064d3b2c3d4251d276c0c0d50c25f2571b2997c917d54374b5cefb"
  },
  "RS_MASTER_ARRANGER": {
   "frames": 384000,
   "peak": 2147483648,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -13.16,
   "sha256": "17f7d11cc2f5992cea7a0e84e57ce3edebc25a631c2ce7c48cc798b2574fa2b2"
  },
  "RS_MASTER_FILTERS": {
   "frames": 384000,
   "peak": 177530112,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -30.75,
   "sha256": "cdc050aa44dcdcb7b33884755be46f164de598923c5fc77ba6e1b20b806f85ea"
  },
  "RS_MASTER_FX": {
   "frames": 384000,
   "peak": 2147483648,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -17.05,
   "sha256": "ab4901aeeec92ea4f88a2ff61afa6d4ec531b1d7eb66c3cc72b9d75c645e3f95"
  },
  "RS_MASTER_GRAIN_OFF": {
   "frames": 384000,
   "peak": 2147483648,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -16.75,
   "sha256": "ba2aad5361930bfae2a907070355719909add104bedbc9e5b4c1a7ade8f477f6"
  },
  "RS_MASTER_PAN": {
   "frames": 384000,
   "peak": 2147483648,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -17.79,
   "sha256": "e1db725364cd7603c91fb2fcf361c8e54e248eb500ad94cb7eb8af2864460186"
  },
  "RS_METRONOME": {
   "frames": 384000,
   "peak": 177762560,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -31.16,
   "sha256": "03d894119f5a50fd0e489427ced66f9ae45e5ada31c955fef0ed78b2db42e73a"
  },
@@ -302,6 +360,7 @@
   "frames": 384000,
   "midi": "534:5ef40f20f8a8a653",
   "peak": 142080256,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=110",
   "rms_db": -31.24,
   "sha256": "950dd1eb8765db9388bd2fad4e1c88fcbd8099f941bb948ff665c5ca15b0d9db"
  },
@@ -310,138 +369,161 @@
   "frames": 384000,
   "midi": "2278:6821b607f8f94f80",
   "peak": 142080256,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=1843 cc_send=0",
   "rms_db": -31.24,
   "sha256": "950dd1eb8765db9388bd2fad4e1c88fcbd8099f941bb948ff665c5ca15b0d9db"
  },
  "RS_MODFX_CLEAR": {
   "frames": 384000,
   "peak": 1622404864,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -22.63,
   "sha256": "758bd53bc985c567852b0075b5baff9b0a302bd3bff1eccde270900e9a90e3db"
  },
  "RS_MODFX_MONO": {
   "frames": 384000,
   "peak": 1563918080,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -12.02,
   "sha256": "8565dda81a8ab06d80fc5970d1054e9be2f0164d3e04dc45eb3652508de09f23"
  },
  "RS_MODFX_SOFT_OFF": {
   "frames": 384000,
   "peak": 1641864192,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -22.03,
   "sha256": "0db5ea6f88df9d98b9174b7773fbebe7057ec1694f9ea410eb799a71ac783600"
  },
  "RS_MODFX_STEREO_A": {
   "frames": 384000,
   "peak": 1535791616,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -27.0,
   "sha256": "9beb5d4edb58b8ed140dce361888b8fe43452a4002a6c538769330364502392a"
  },
  "RS_MODFX_STEREO_B": {
   "frames": 384000,
   "peak": 862461184,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -18.29,
   "sha256": "12d277c4779315b2f2a78ddee2e044719128cf5d44ad6b6538dd3546b188824f"
  },
  "RS_MODFX_SWITCH": {
   "frames": 384000,
   "peak": 1806309888,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -11.96,
   "sha256": "c90ae82fbe300bae22997359a1d13a28039cc677547e79ce2c2dbb314f5dce8e"
  },
  "RS_MPE_AUTOMATION": {
   "frames": 384000,
   "peak": 396019712,
+  "reactions": "lpf=3034 patching=3033 arp_rate=0 reverb_flag=0 expression=3037 cc_send=0",
   "rms_db": -28.75,
   "sha256": "a13e54f9c86f5bfe88e52e677362fb30cc11547d41eab5cad1f21b08481412bf"
  },
  "RS_PINGPONG_SWEEP": {
   "frames": 384000,
   "peak": 1187418368,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -14.56,
   "sha256": "1c3ef11ae521f0f54213e0835c65421cec6855e3ddfe4d0585bdf82fad3c93a5"
  },
  "RS_REVERB_DIGITAL": {
   "frames": 384000,
   "peak": 423072000,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -25.12,
   "sha256": "8e388441d5635b3596ae4c6af074c300953d358ce3416e3ca2d519194352a7c8"
  },
  "RS_REVERB_DUCK_OVERRIDE": {
   "frames": 384000,
   "peak": 1832257536,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -14.28,
   "sha256": "08c0f8a35d63cb87161b0796f477720835a95100530deaacc00bd9a7326056a3"
  },
  "RS_REVERB_DUCK_OVERRIDE_TRACK": {
   "frames": 384000,
   "peak": 1949652224,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -13.44,
   "sha256": "410bcc739ac96a3fb7a82a75536bc840b87ff2c0c2a1342aef03d7a279852d01"
  },
  "RS_REVERB_FREEVERB": {
   "frames": 384000,
   "peak": 507427840,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -25.81,
   "sha256": "f0ceeff32c52390624575f9d77de7dfd8e04730455b97adfa6bca5e664877e28"
  },
  "RS_REVERB_MUTABLE": {
   "frames": 384000,
   "peak": 729239808,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -21.63,
   "sha256": "dbe2871794755798e763f11ced2afdd2d8586ea5cdc6d25a99d9c08b9bb765f9"
  },
  "RS_REVERB_SWITCH": {
   "frames": 384000,
   "peak": 653888000,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -22.79,
   "sha256": "cda794d58a09f6ad324a995f903645d967d680b8bcfb5a34411918e2c9e357be"
  },
  "RS_STREAM": {
   "frames": 384000,
   "peak": 142074112,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -31.24,
   "sha256": "56c9a9e7333d6a81544204c03d64ef8e9977c76cd125f67a86dd4d065b514492"
  },
  "RS_STUTTER_AUDIO": {
   "frames": 384000,
   "peak": 1154312704,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -14.4,
   "sha256": "c169d544673f534c41ba70d56c95a8cd5e5980d706c6842177cd6f36da5b7b81"
  },
  "RS_STUTTER_HANDOFF": {
   "frames": 384000,
   "peak": 1140162816,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -14.84,
   "sha256": "735ccdf52c541393b71918cb6c04e72b6389882f15a9bf0e0d640cd1c280e3b2"
  },
  "RS_STUTTER_KIT": {
   "frames": 384000,
   "peak": 177563648,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -30.99,
   "sha256": "e6455288103fbef698c9a1c9a0e52578429645d8dbf08a384cdf79ba2fb93ac1"
  },
  "RS_STUTTER_MASTER": {
   "frames": 384000,
   "peak": 1154312704,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -13.88,
   "sha256": "0a00ef3415b04da68f8739ff00c488bd6f5384667ef53a88e96689d2742df079"
  },
  "RS_STUTTER_RATE": {
   "frames": 384000,
   "peak": 1154312704,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -13.85,
   "sha256": "d4d3f27b8f76308cbe7ebd7bd60ae6b33a0dee0257dd072c9004d0f85f54d451"
  },
  "RS_STUTTER_SYNTH": {
   "frames": 384000,
   "peak": 1154312704,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -14.65,
   "sha256": "8acbb10755bb3ca22a6c4b7e3c10c20d0f56b3a99c6d38ab8b4c7a02ac001c16"
  },
  "RS_TEMPO_DELAYS": {
   "frames": 384000,
   "peak": 360412160,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=0",
   "rms_db": -25.63,
   "sha256": "c48d5bf297cf7ca3d4ce57e40882322d2fadc4bdc466e924792dc4f92b1e6389"
  }

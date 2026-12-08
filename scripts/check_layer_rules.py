@@ -433,6 +433,18 @@ RULES = [
         "2026-11-25-modelstack-stage1-design.md",
     ),
     (
+        # Tests read what plays (players::shownValue) or the model's base, not a manager's cursor: a2c2 stops the
+        # interaction tier writing cursors, so an oracle on one would stop meaning "what plays". Counted per file, the
+        # count may only fall; what is left reads the cursor on purpose (the notify's write-carrying contract, a cable's
+        # cursor across a relayout, the engine's cursor sync itself; a marker record's played() is counted too, as noise
+        # the baseline holds) and goes with the cursors in a2c2/a2c3.
+        "no-cursor-oracle-in-tests",
+        "tests/**",
+        "symbol",
+        r"(->|\.)\s*(played|getCurrentValue)\(\)",
+        "2026-12-08-p5-4a2c-managers-gone-design.md",
+    ),
+    (
         # The engine stack names left in the param path, counted per file: the count may only fall. modulation/ still
         # threads stacks through playback and recording (ModelStack stage 2); it moves out of src/deluge once its
         # count is zero. The delay hook and the playhead move's deferred notify take a lane (bridge::LaneTarget) and

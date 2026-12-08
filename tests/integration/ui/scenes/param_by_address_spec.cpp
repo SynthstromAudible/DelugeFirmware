@@ -25,6 +25,7 @@
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/playing_value.h"
 #include "processing/sound/sound_drum.h"
 #include "project/param_address.h"
 
@@ -53,7 +54,7 @@ ParamAddress address_of(OwnerId owner, params::Kind kind, int32_t index, std::op
 std::optional<int32_t> engine_value(Song& song, const ParamAddress& address) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithAutoParam* stack = deluge::bridge::paramStackAt(song, address, memory);
-	return stack != nullptr && stack->autoParam != nullptr ? std::optional{stack->autoParam->getCurrentValue()}
+	return stack != nullptr && stack->autoParam != nullptr ? std::optional{deluge::players::shownValue(*stack)}
 	                                                       : std::nullopt;
 }
 

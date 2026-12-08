@@ -21,6 +21,7 @@
 #include "model/project_bridge/param_held.h"
 #include "modulation/params/arp_param_set.h"
 #include "processing/players/player_block.h"
+#include "processing/players/reaction_counts.h"
 
 #include "bench/render_profile.h"
 #include "definitions_cxx.hpp"
@@ -467,6 +468,10 @@ void Sound::recalculatePatchingToParam(uint8_t p, ParamManager* paramManager) {
 }
 
 void Sound::recalculatePatchingToParam(uint8_t p, const deluge::players::ParamReads& reads) {
+	DELUGE_COUNT_REACTION(patching);
+	if (p == params::GLOBAL_ARP_RATE) {
+		DELUGE_COUNT_REACTION(arp_rate);
+	}
 	const deluge::synth::RoutedDestination* destination = reads.destination(p);
 	if (destination != nullptr) {
 		// Pretend those sources have changed, and the param will update - for
@@ -1533,6 +1538,7 @@ void Sound::notifyValueChangeViaLPF(int32_t p, bool shouldDoParamLPF,
 #if ALPHA_OR_BETA_VERSION
 	deluge::players::soundLpfReactions++;
 #endif
+	DELUGE_COUNT_REACTION(lpf);
 
 	if (skippingRendering) {
 		goto dontDoLPF;
@@ -1580,35 +1586,49 @@ dontDoLPF:
 }
 
 void Sound::playedValueChanged(deluge::players::SetKind kind, int32_t key, int32_t old_value, int32_t new_value) {
-	using deluge::players::SetKind;
 	ParamManagerForTimeline* manager = player_.sources().playing().manager;
 	if (manager == nullptr) {
 		return;
 	}
 	manager->tellViewPlayedValueChanged();
+	// Whether the param is automated is asked of a patched slot alone (the reverb send's): a cable's or an arp's key is
+	// no patched slot
+	const bool automated = kind == deluge::players::SetKind::PATCHED && player_.automated(key);
+	reactToValueChange(kind, key, old_value, new_value, *manager, automated,
+	                   [&](void* memory) { return playerOwnerStack(memory, manager); });
+	if (kind == deluge::players::SetKind::CABLES) {
+		AudioEngine::mustUpdateReverbParamsBeforeNextRender = true; // as the cable set's notify did on every change
+		DELUGE_COUNT_REACTION(reverb_flag);
+	}
+}
+
+void Sound::reactToValueChange(deluge::players::SetKind kind, int32_t key, int32_t old_value, int32_t new_value,
+                               ParamManager& manager, bool automated,
+                               deluge::base::function_ref<ModelStackWithThreeMainThings*(void*)> ownerStack) {
+	using deluge::players::SetKind;
 	switch (kind) {
-	case SetKind::PATCHED: {
-		notifyValueChangeViaLPF(
-		    key, true, [&](void* memory) { return playerOwnerStack(memory, manager); }, old_value, new_value, false);
-		const bool automated = player_.automated(key);
+	case SetKind::PATCHED:
+		if (old_value != new_value) {
+			notifyValueChangeViaLPF(key, true, ownerStack, old_value, new_value, false);
+		}
 		if (key == params::GLOBAL_REVERB_AMOUNT && !automated) {
 			AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
+			DELUGE_COUNT_REACTION(reverb_flag);
 		}
 		// A source crossing silence is the model's to see (PatchedParamSet's notify: its automation appearing or
 		// going), so it never runs setupPatching from the render
 		break;
-	}
-	case SetKind::CABLES: {
-		PatchSource source;
-		deluge::synth::CableTarget destination;
-		PatchCableSet::dissectParamId(key, &destination, &source);
-		recalculatePatchingToParam(destination.param_index(), manager);
-		AudioEngine::mustUpdateReverbParamsBeforeNextRender = true; // as the cable set's notify did on every change
+	case SetKind::CABLES:
+		if (old_value != new_value) {
+			PatchSource source;
+			deluge::synth::CableTarget destination;
+			PatchCableSet::dissectParamId(key, &destination, &source);
+			recalculatePatchingToParam(destination.param_index(), &manager);
+		}
 		break;
-	}
 	case SetKind::ARP:
-		if (key == static_cast<int32_t>(deluge::arp::param::kRate.value)) {
-			recalculatePatchingToParam(params::GLOBAL_ARP_RATE, manager);
+		if (key == static_cast<int32_t>(deluge::arp::param::kRate.value) && old_value != new_value) {
+			recalculatePatchingToParam(params::GLOBAL_ARP_RATE, &manager);
 		}
 		break;
 	case SetKind::UNPATCHED:

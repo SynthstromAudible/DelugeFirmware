@@ -3,6 +3,7 @@
 // where the chain's filter is on, and a kit's own-effects write reaches no drum.
 
 #include "gui/ui/menu_view_of.h"
+#include "processing/players/playing_value.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/nodes/roots.h"
@@ -48,7 +49,7 @@ std::optional<int32_t> playing(Song& song, OwnerId owner, params::Kind kind, int
 	                           .clip_id = clip};
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithAutoParam* stack = deluge::bridge::paramStackAt(song, address, memory);
-	return stack != nullptr ? std::optional{stack->autoParam->getCurrentValue()} : std::nullopt;
+	return stack != nullptr ? std::optional{deluge::players::shownValue(*stack)} : std::nullopt;
 }
 
 /// Writes the menu's greatest value (or its least, when it holds that already) through @p node at @p ctx; the value

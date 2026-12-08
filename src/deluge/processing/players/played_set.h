@@ -18,6 +18,7 @@
 #pragma once
 
 #include "processing/players/published_source.h"
+#include "processing/players/set_kind.h"
 #include "project/lane_play.h"
 #include <algorithm>
 #include <array>
@@ -39,9 +40,6 @@ struct Position {
 	bool pingponged{};
 	bool may_interpolate{true};
 };
-
-/// @brief Which of an instance's sets a slot is in, for whoever reacts to its changes.
-enum class SetKind : uint8_t { UNPATCHED, PATCHED, CABLES, ARP, EXPRESSION, CCS };
 
 /// @brief Told when a slot's played value changes (not at a bind, whose switch work covers it).
 class ChangeSink {

@@ -43,7 +43,6 @@ namespace deluge::players {
 uint32_t playerLateBinds = 0;
 uint32_t playerDemandBinds = 0;
 uint32_t playerManagerReads = 0;
-uint32_t expressionManagerReactions = 0;
 uint32_t playerReactions = 0;
 uint32_t soundLpfReactions = 0;
 uint32_t playerTakeLoops = 0;

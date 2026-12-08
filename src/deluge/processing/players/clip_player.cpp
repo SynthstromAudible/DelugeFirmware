@@ -35,6 +35,8 @@
 #include "processing/players/player_block.h"
 #include "processing/players/player_commands.h"
 #include "processing/players/playing_value.h"
+#include "processing/players/reaction_counts.h"
+#include "processing/players/unplayed_reactions.h"
 #include <array>
 #include <optional>
 
@@ -580,9 +582,8 @@ std::span<const int32_t> cc_keys(const ParamCollection& collection, std::span<in
 /// A CC change is sent as the collection's notify sent it: through its instrument, while its output plays.
 void react_cc(ClipPlayer& player, NoteRow* /*row*/, int32_t key, int32_t old_value, int32_t new_value) {
 	InstrumentClip& clip = *player.clip();
-	auto* instrument = static_cast<MIDIInstrument*>(clip.output);
-	if (currentSong != nullptr && currentSong->isOutputActiveInArrangement(instrument)) {
-		instrument->ccValueChanged(key, old_value, new_value);
+	if (currentSong != nullptr) {
+		ccReaction(*currentSong, *static_cast<MIDIInstrument*>(clip.output), key, old_value, new_value);
 	}
 	clip.paramManager.tellViewPlayedValueChanged();
 }
@@ -610,21 +611,7 @@ void react_arp(ClipPlayer& player, NoteRow* row, int32_t /*key*/, int32_t /*old_
 /// the clip's instrument (a row's per-note event, or the clip's mono event).
 void react_expression(ClipPlayer& player, NoteRow* row, int32_t key, int32_t old_value, int32_t new_value) {
 	InstrumentClip& clip = *player.clip();
-	const model::ExpressionReceiver receiver = model::expressionReceiverOf(clip, row);
-	if (receiver.drum != nullptr) {
-		if (old_value != new_value) {
-			receiver.drum->polyphonicExpressionEventOnChannelOrNote(new_value, key, row->y(), MIDICharacteristic::NOTE);
-		}
-	}
-	else if (receiver.melodic != nullptr && receiver.melodic->expressionChangeMatters(old_value, new_value, key)) {
-		if (row != nullptr) {
-			receiver.melodic->polyphonicExpressionEventOnChannelOrNote(new_value, key, row->y(),
-			                                                           MIDICharacteristic::NOTE);
-		}
-		else {
-			receiver.melodic->monophonicExpressionEvent(new_value, key);
-		}
-	}
+	expressionReaction(clip, row, key, old_value, new_value);
 	(row != nullptr ? row->paramManager : clip.paramManager).tellViewPlayedValueChanged();
 }
 } // namespace

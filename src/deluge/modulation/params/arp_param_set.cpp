@@ -1,4 +1,6 @@
 #include "modulation/params/arp_param_set.h"
+#include "processing/players/playing_value.h"
+#include "processing/players/unplayed_reactions.h"
 
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
@@ -60,33 +62,18 @@ void ArpParamSet::set_to_defaults() {
 deluge::arp::Values ArpParamSet::values() const {
 	deluge::arp::Values v;
 	for (std::size_t i = 0; i < deluge::arp::kParamCount; ++i) {
-		v.words[i] = params_[i].getCurrentValue();
+		v.words[i] = deluge::players::shownValue(*this, static_cast<int32_t>(i)); // what plays
 	}
 	return v;
 }
 
 int32_t ArpParamSet::word(deluge::plugin::ParamId id) const {
-	return params_[id.value].getCurrentValue();
+	return deluge::players::shownValue(*this, static_cast<int32_t>(id.value)); // what plays
 }
 
 void ArpParamSet::set_words(const deluge::arp::Values& values) {
 	for (std::size_t i = 0; i < deluge::arp::kParamCount; ++i) {
 		set_word(deluge::arp::id_at(i), values.words[i]);
-	}
-}
-
-void ArpParamSet::notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& lane, int32_t oldValue,
-                                               bool automationChanged, bool automatedBefore, bool automatedNow) {
-	ParamSet::notifyParamModifiedInSomeWay(lane, oldValue, automationChanged, automatedBefore, automatedNow);
-	if (owner_ != deluge::arp::Owner::SOUND || lane.param_id != static_cast<int32_t>(deluge::arp::param::kRate.value)
-	    || binding() != nullptr) { // a set a player plays: the player recalculates (Sound::playedValueChanged)
-		return;
-	}
-	// As a patched param's change reaches the matrix: only while the sound plays this clip (or there is no clip)
-	if ((lane.timeline == nullptr || static_cast<Clip*>(lane.timeline)->isActiveOnOutput())
-	    && lane.auto_param->getCurrentValue() != oldValue) {
-		deluge::model::sound_of(lane.owner)
-		    .recalculatePatchingToParam(deluge::modulation::params::GLOBAL_ARP_RATE, lane.manager);
 	}
 }
 

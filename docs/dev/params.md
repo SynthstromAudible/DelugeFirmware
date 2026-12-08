@@ -286,7 +286,7 @@ structural-edit probe's `PARAM_STORE` render count gates the render's store chan
 param-record-diff per block, edit-undo-redo). edit-undo-redo checks over the corpus, before and after its targets'
 mutations, that every unpatched and patched lane the render's lookup finds is the one the owner's address resolves to.
 
-## The players (P5-4a2b1b, P5-4a2b2a, P5-4a2b2b1, P5-4a2b2b2)
+## The players (P5-4a2b1b, P5-4a2b2a, P5-4a2b2b1, P5-4a2b2b2, P5-4a2c1)
 
 The render plays each sound-family instance from its player (`processing/players/`): a `SoundPlayer` for each sound
 (a synth, each sound drum: its unpatched, patched, cable and arp sets) and a `TrackPlayer` for each output's own
@@ -339,15 +339,21 @@ render: `AutoParam` has no render step or tick (P5-4a2b2b2), and every set the r
   follows the managers' seeks and grabs (a playhead move, `Binding::sought`/`grabbed`). While recording it writes the
   drift-back into the lane's working copy, with the checks around it: the stray trailing node, the latch with no copy,
   E483. It ticks at the block's tick sites (the clip player once per block for all its sets). A lane whose nodes change keeps its cursor and meets them at the next node, as a manager's does.
-- **The reactions.** A change to a value a player plays (a step, a tick, a seek or grab, a command, a follow) is
-  reported to its owner (`ChangeSink`): a `SoundPlayer`'s Sound runs `playedValueChanged` (the param LPF,
-  `recalculatePatchingToParam`, the arp rate, the reverb flag, `setupPatching` on a source crossing silence, the view
-  flag), a `TrackPlayer`'s output the view flag, an expression block the clip's or row's receiver
-  (`expressionReceiverOf`: the instrument's poly or mono expression event, or the row's drum), as
-  `ExpressionParamSet`'s notify did, which stands aside for a bound set. A note-on takes its MPE values from what plays
-  (`NoteRow::getMPEValues` through `shownValue`), and a note's release cancels its row's overrides on the player too.
-  The managers' notifies keep what is not the Sound's (the view flag,
-  `expectEvent`, the automation summaries): no change reacts twice.
+- **The reactions: one owner each.** A change to a value a player plays (a step, a tick, a seek or grab, a command, a
+  follow) is reported to its owner (`ChangeSink`): a `SoundPlayer`'s Sound runs `playedValueChanged` (the view flag,
+  then `Sound::reactToValueChange`: the param LPF and reverb flag of a patched param, a cable's patching, the arp rate),
+  a `TrackPlayer`'s output the view flag, a clip player's block its kind's reaction (`ccReaction`, through the
+  instrument while its output plays in the arrangement; `expressionReaction`, to `expressionReceiverOf`: the
+  instrument's poly or mono event, or the row's drum). A set no player plays reacts through the same bodies
+  (`players::reactUnplayed`, behind the gates the managers kept: the clip active on its output, the output active in
+  the arrangement). What the interface shows or schedules comes from the lane's change in the model:
+  `model::onLaneChanged`, to which every lane write's notify forwards, makes, in the order the managers' notifies made
+  them per set kind (`ParamCollection::kind`), the automation summary, the written value posted to a player that plays
+  the set, the view flag and next event (`expectEvent`, `scheduleNow`), the delay's reaction (deferred inside a playhead
+  move), a source volume's silence crossing (`PatchedParamSet::noteSilenceCrossing`, the model's to see: a player
+  cannot see automation appear), the cable summary and reverb flag, and `reactUnplayed`. No collection overrides the
+  notify any more; no change reacts twice. A note-on takes its MPE values from what plays (`NoteRow::getMPEValues`
+  through `shownValue`), and a note's release cancels its row's overrides on the player too.
 - **What the snapshot does not carry** reaches the player as a `PlayerCommand` (`OVERRIDE`, `LATCH`, `TEMPORARY`,
   `CANCEL_OVERRIDES`): every interaction-tier write of a played value, applied at once with the render held off (the
   binding found from the collection), the command first following any publish the render has not followed yet, so the
@@ -360,7 +366,13 @@ render: `AutoParam` has no render step or tick (P5-4a2b2b2), and every set the r
   through the host poison (`PlayedSetCore::adopt_cursors`). An interaction write still writes the manager's cursor (until
   P5-4a2c); nothing reads it back as a played value.
 - **The checks.** No manager steps or ticks a set on the render: those paths are gone (P5-4a2b2b2), so every set the
-  render plays has a player; `RS-MIDI-OUT` and `RS-CV` pin what a MIDI or CV instrument sends, in order. Host builds
+  render plays has a player; `RS-MIDI-OUT` and `RS-CV` pin what a MIDI or CV instrument sends, in order, and
+  `RS-REACTIONS` the reactions by kind (LPF, patching, arp rate, reverb flag, expression event, CC sent) whichever path
+  made them, recorded with every render-song record; the layer rule `no-cursor-oracle-in-tests` keeps tests reading what
+  plays rather than a manager's cursor. What still reads a cursor: a notify's changed test and post (the write's own
+  value, until P5-4a2c2 makes the writes carry it), `shownValue`'s last fallback for a set no player ever played (cursor-
+  only writers leave it away from its base until P5-4a2c2), and the bend ranges (the expression sets', until P5-4a2c3).
+  Host builds
   write `players::kPoison` into a bound set's manager cursors at each bind and block (restored at an unbind), so a reader left reading a manager reads that, not a played value.
   Device builds do neither.
 

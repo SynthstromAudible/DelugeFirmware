@@ -635,6 +635,15 @@ public:
 	///        param LPF, the patching, the arp rate, the reverb, the view), which the managers no longer make for the
 	///        sets a player plays. [render], or [interaction] with the render held off (a command).
 	void playedValueChanged(deluge::players::SetKind kind, int32_t key, int32_t old_value, int32_t new_value);
+	/// @brief The sound's reactions to a value of @p manager's sets changing from @p old_value to @p new_value (the
+	/// param
+	///        LPF and the reverb flag of a patched param, the patching of a cable, the arp rate): the one body both a
+	///        player (playedValueChanged) and a set no player plays (players::reactUnplayed) run.
+	/// @param automated  Whether the param is automated (a reverb send automated leaves the reverb to its lane).
+	/// @param ownerStack Builds the sound's owner stack with @p manager's params into the memory given.
+	void reactToValueChange(deluge::players::SetKind kind, int32_t key, int32_t old_value, int32_t new_value,
+	                        ParamManager& manager, bool automated,
+	                        deluge::base::function_ref<ModelStackWithThreeMainThings*(void*)> ownerStack);
 	/// @brief The stack of this sound as its owner plays it, with @p manager's params, in @p memory
 	/// (MODEL_STACK_MAX_SIZE).
 	[[nodiscard]] virtual ModelStackWithThreeMainThings* playerOwnerStack(void* memory, ParamManager* manager) = 0;

@@ -412,6 +412,47 @@ GATE_DRUM = """\
 """
 
 
+# A kit with a MIDI drum and a gate drum, both arpeggiating, each row holding its note with its own automation: the MIDI
+# row's pressure stepping (a MIDI drum sends its expression as polyphonic aftertouch alone) and its arp rate stepping, the
+# gate row's arp rate ramping (a gate drum sends no expression) — so the rows' arp and expression sets are played and
+# what they play reaches the outputs.
+MIDI_DRUM_ARP = """\
+				<midiOutput name="{name}" id="{id}" channel="3" note="{note}">
+					{arp}
+				</midiOutput>
+"""
+GATE_DRUM_ARP = """\
+				<gateOutput name="{name}" id="{id}" channel="0">
+					{arp}
+				</gateOutput>
+"""
+
+
+def kit_midi_rows_song(voices: list[tuple[str, str, int]], dry: bool = False) -> str:
+    """The kit and its clip (no row automation, when @p dry)."""
+    drums = MIDI_DRUM_ARP.format(
+        name="RSM", id=1, note=60, arp=KIT_ARP
+    ) + GATE_DRUM_ARP.format(name="RSG", id=2, arp=KIT_ARP)
+
+    def row(drum_id: int, rate: str, expression: str = "") -> str:
+        params = ""
+        if not dry:
+            params = f'\t\t\t\t\t<soundParams arpeggiatorRate="{rate}" />\n'
+            if expression:
+                params += f"\t\t\t\t\t<expressionData {expression} />\n"
+        return KIT_ROW.format(
+            drum_id=drum_id, position=0, length=CLIP_TICKS, params=params
+        )
+
+    rows = row(
+        1,
+        _stepped(0x00000000, 0x40000000, 192),
+        f'pressure="{_stepped(0x10000000, 0x60000000, 96)}"',
+    ) + row(2, _ramped(0x20000000, 0x60000000, 576))
+    clip = KIT_CLIP.format(ticks=CLIP_TICKS, rows=rows, **DRY)
+    return song_xml(voices, instruments=KIT.format(drums=drums, **DRY), clips=clip)
+
+
 def kit_arp_song(voices: list[tuple[str, str, int]], arp: bool = True) -> str:
     """A kit whose clip's arpeggiator is on: three sample drums and a gate drum, each row holding one note over the
     whole clip, so the arpeggiator holds all four and steps up through the rows in the clip's order. With @p arp
@@ -1817,6 +1858,8 @@ SONGS = {
     "RS_KIT_FX": lambda v: kit_song(v, FX),
     "RS_KIT_DRY": lambda v: kit_song(v, DRY),
     "RS_KIT_ARP": lambda v: kit_arp_song(v),
+    "RS_KIT_MIDI_ROWS": lambda v: kit_midi_rows_song(v),
+    "RS_KIT_MIDI_ROWS_DRY": lambda v: kit_midi_rows_song(v, dry=True),
     "RS_KIT_ARP_DRY": lambda v: kit_arp_song(v, arp=False),
     "RS_AUDIO_FX": lambda v: audio_song(v, FX),
     "RS_AUDIO_DRY": lambda v: audio_song(v, DRY),
