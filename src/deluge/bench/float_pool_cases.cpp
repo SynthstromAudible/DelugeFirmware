@@ -361,7 +361,15 @@ namespace {
 /// strides them (a cache line past the line's bytes, rounded), from the on-chip heap (RENDER), else SDRAM.
 HeapPool<FloatResonatorPool> float_resonator_pool_storage;
 constexpr std::size_t kResonatorStride =
-    (((synth::fp::ResonatorStage::line_bytes(synth::fp::ResonatorKind::String) + 31) / 32) * 32) + 32;
+    (((std::max(synth::fp::ResonatorStage::line_bytes(synth::fp::ResonatorKind::String),
+                synth::fp::ResonatorStage::line_bytes(synth::fp::ResonatorKind::Body))
+       + 31)
+      / 32)
+     * 32)
+    + 32; // the largest kind's line, as the generation sizes a slot
+// Every kind's line fits a slot: a stride under one kind's line would run its parts' lines into each other
+static_assert(kResonatorStride >= synth::fp::ResonatorStage::line_bytes(synth::fp::ResonatorKind::Body)
+              && kResonatorStride >= synth::fp::ResonatorStage::line_bytes(synth::fp::ResonatorKind::String));
 std::byte* resonator_lines() {
 	static std::byte* lines = [] {
 		const std::size_t bytes = ((4 + synth::fp::kFadeSlots) * kResonatorStride) // the pool's capacity

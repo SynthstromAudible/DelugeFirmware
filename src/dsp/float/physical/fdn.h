@@ -19,7 +19,7 @@
 
 #include "dsp/core/pack_f32.h"
 #include "dsp/core/sample.h"
-#include "dsp/float/physical/mode_tables.h"
+#include "dsp/float/math/exp2_fast.h"
 
 #include <algorithm>
 #include <array>
@@ -70,17 +70,16 @@ public:
 	static constexpr std::size_t kLinesFloats = kLines * kLineFloats; ///< The four lines, back to back.
 	static constexpr std::size_t kTaps = 6;                           ///< A line's read taps.
 	static constexpr std::size_t kGlideRate = 8;                      ///< Samples between a glide's tap rebuilds.
-	static constexpr f32 kShortest = 7.f;                             ///< The shortest line, in samples.
+	static constexpr f32 kShortest = 6.f;                             ///< The shortest line, in samples.
 	static constexpr f32 kLongest = static_cast<f32>(kLength - 8);    ///< The longest line, in samples.
 	/// log₂ of each line's ratio to the period at structure 1.
 	static constexpr std::array<f32, kLines> kSpread{0.f, 0.364f, 0.668f, 0.936f};
 
-	/// @brief A view of @p lines and @p state, at the state's period, structure, rotation and taps.
+	/// @brief A view of @p lines and @p state, at the state's period, structure, rotation and taps; set_tone builds its
+	/// taps before a render.
 	Fdn(std::span<f32, kLinesFloats> lines, FdnState& state)
 	    : lines_{lines.data()}, state_{&state}, structure_{state.structure}, cosine_{state.cosine}, sine_{state.sine},
-	      in_{state.in}, out_{state.out} {
-		set_pitch(state_->period, state_->structure);
-	}
+	      in_{state.in}, out_{state.out} {}
 
 	/// @return A body's start at @p frequency (f/fs) with the shape given: silent, nothing written.
 	[[nodiscard]] static FdnState start(f32 frequency, f32 structure, f32 character, f32 position) {
@@ -200,33 +199,30 @@ private:
 		cosine = std::cos(theta);
 		sine = std::sin(theta);
 	}
-	/// The taps for @p position: into line l cos(π·p·(l + ½)), out of it (−1)ˡ·sin(π·(1 − p)·(l + ½)), each set of
-	/// unit power (an even ½ each where a set vanishes).
+	/// The taps for @p position: the strike enters line l with cos(π·p·(l + ½)) and the ring is heard at the mirrored
+	/// point, cos(π·(1 − p)·(l + ½)) (the same taps at the middle, apart elsewhere), each set of unit power. p is held
+	/// to [0.001, 0.999]: at either end one set's cosines all vanish (p = 1 for the strike, 0 for the output), and
+	/// near there each set tends to a fixed shape rather than a jump.
 	static void taps(f32 position, std::array<f32, kLines>& in, std::array<f32, kLines>& out) {
-		const f32 p = held(position, 0.f, 1.f);
+		const f32 p = held(position, 0.001f, 0.999f);
 		const f32 pi = std::numbers::pi_v<f32>;
 		f32 in_power = 0.f;
 		f32 out_power = 0.f;
 		for (std::size_t l = 0; l < kLines; ++l) {
 			const f32 at = static_cast<f32>(l) + 0.5f;
 			in[l] = std::cos(pi * p * at);
-			out[l] = (l % 2 == 0 ? 1.f : -1.f) * std::sin(pi * (1.f - p) * at);
+			out[l] = std::cos(pi * (1.f - p) * at);
 			in_power = in_power + (in[l] * in[l]);
 			out_power = out_power + (out[l] * out[l]);
 		}
-		// Where a set vanishes, an even ½ each (the strike in phase, the output alternating, as the spike's)
-		const auto normalise = [](std::array<f32, kLines>& g, f32 power, const std::array<f32, kLines>& even) {
-			if (power < 1e-6f) {
-				g = even;
-				return;
-			}
-			const f32 scale = 1.f / std::sqrt(power);
+		const auto normalise = [](std::array<f32, kLines>& g, f32 power) {
+			const f32 scale = 1.f / std::sqrt(power); // power ≥ ~2e-4 with p held off the ends
 			for (f32& v : g) {
 				v = v * scale;
 			}
 		};
-		normalise(in, in_power, {0.5f, 0.5f, 0.5f, 0.5f});
-		normalise(out, out_power, {0.5f, -0.5f, 0.5f, -0.5f});
+		normalise(in, in_power);
+		normalise(out, out_power);
 	}
 
 	/// Every line's taps for @p period and @p structure: the Catmull-Rom read at its length less one convolved with the
@@ -236,7 +232,6 @@ private:
 		constexpr f32 kLog2Of1000 = 9.965784f; // 3·log2(10)
 		// The four lines' ratios and gains a pack at a time through a fast exp2 (no libm): a glide rebuilds the taps
 		// every kGlideRate samples, and eight library exp2 calls a rebuild cost the gliding voice ~150 cycles a sample
-		using dsp::fp::modes::exp2_fast;
 		const f32 s = held(structure, 0.f, 1.f);
 		const P ratios = exp2_fast(P{s} * P::of(kSpread[0], kSpread[1], kSpread[2], kSpread[3]));
 		const f32 p = std::clamp(period, kShortest, kLongest / ratios.get(kLines - 1));

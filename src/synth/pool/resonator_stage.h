@@ -512,8 +512,9 @@ private:
 			body.glide_to(frequency);
 		}
 		body.render(out, out, n); // a group's input is read before its output is written
-		// Level with String at the defaults: the four lines' unit-power taps leave a strike 8 dB under a string's
-		constexpr f32 kBodyLevel = 2.5f;
+		// Level with String: the four lines' unit-power taps leave a strike under a string's, 2.7 dB at the defaults
+		// and 6.2 at structure and character 0 (every line the period, unmixed); 4 sits between, +1.4 and −2.1 dB
+		constexpr f32 kBodyLevel = 4.f;
 		for (std::size_t i = 0; i < n; ++i) {
 			out[i] = out[i] * kBodyLevel;
 		}

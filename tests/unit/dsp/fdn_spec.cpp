@@ -374,6 +374,47 @@ describe fdn_spec_body("Fdn", ${
 		to_be_at_most(expect(top(y.size() - 44100, y.size())), top(0, 44100));
 	});
 
+	it("keeps sounding as position reaches its top", _ {
+		// Four identical, unmixed combs: the level is the in and out taps' overlap, which must not fall away at the end
+		const std::vector<f32> in = burst(22050);
+		const auto level = [&](f32 position) {
+			return rms(rung<true>({.structure = 0.f, .character = 0.f, .position = position}, in), 2048, 22050);
+		};
+		const double near = level(0.999f);
+		const double top = level(1.f);
+		to_be_at_least(expect(near), 1e-4);
+		to_be_at_most(expect(std::fabs(20.0 * std::log10(top / near))), 1.0);
+	});
+
+	it("hears the ring at the mirrored point, apart from the strike", _ {
+		const fp::FdnState apart = fp::Fdn<true>::start(220.f / kRate, 0.4f, 0.5f, 0.2f);
+		double differ = 0.0;
+		for (std::size_t l = 0; l < 4; ++l) {
+			differ = std::max(differ, std::fabs(static_cast<double>(apart.in[l]) - apart.out[l]));
+		}
+		to_be_at_least(expect(differ), 0.1);
+		const fp::FdnState middle = fp::Fdn<true>::start(220.f / kRate, 0.4f, 0.5f, 0.5f);
+		for (std::size_t l = 0; l < 4; ++l) {
+			to_be_at_most(expect(std::fabs(static_cast<double>(middle.in[l]) - middle.out[l])), 1e-6);
+		}
+	});
+
+	it("plays its top note at a period of 6 samples", _ {
+		const fp::FdnState top = fp::Fdn<true>::start(1.f / 6.f, 0.f, 0.5f, 0.5f);
+		expect(top.period).to_equal(6.f);
+		const std::vector<f32> in = burst(127 * 8);
+		const std::vector<f32> neon = rung<true>({.frequency = 1.f / 6.f, .structure = 0.f}, in, 127);
+		const std::vector<f32> scalar = rung<false>({.frequency = 1.f / 6.f, .structure = 0.f}, in, 127);
+		double worst = 0.0;
+		std::size_t finite = 0;
+		for (std::size_t i = 0; i < neon.size(); ++i) {
+			worst = std::max(worst, std::fabs(static_cast<double>(neon[i]) - scalar[i]));
+			finite += std::isfinite(neon[i]) ? 1 : 0;
+		}
+		expect(finite).to_equal(neon.size());
+		to_be_at_most(expect(worst), 1e-5);
+	});
+
 	it("clamps its settings, NaN included", _ {
 		const f32 nan = std::numeric_limits<f32>::quiet_NaN();
 		for (const f32 v : {-1.f, 2.f, nan}) {

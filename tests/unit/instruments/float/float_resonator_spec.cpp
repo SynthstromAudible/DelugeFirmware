@@ -597,6 +597,22 @@ describe float_resonator("the float instrument's resonator layers", ${
 		to_be_at_most(expect(std::fabs(20.0 * std::log10(body / string))), 6.0);
 	});
 
+	it("plays Body near String's level with every line the period and unmixed", _ {
+		const auto loudest = [](const sfp::ResonatorSound& sound, bool corner) {
+			ResRig rig{resonator_state(sound)};
+			Script s;
+			s[0] = {note_on(1, 57)};
+			if (corner) {
+				s[0].insert(s[0].begin(), {setting(kResonatorStructure, 0.f), setting(kResonatorCharacter, 0.f)});
+			}
+			const std::vector<float> y = run(rig, s, 700).left;
+			return peak(y, 0, y.size());
+		};
+		const float string = loudest({}, false);
+		const float body = loudest({.resonator = sfp::ResonatorKind::Body}, true);
+		to_be_at_most(expect(std::fabs(20.0 * std::log10(body / string))), 6.0);
+	});
+
 	it("books the Body costs for a Body sound", _ {
 		const sfp::ResonatorSound body{.resonator = sfp::ResonatorKind::Body};
 		const sfp::CostTable want = sfp::kResonatorBodyCosts + sfp::tone_costs(body.tone);

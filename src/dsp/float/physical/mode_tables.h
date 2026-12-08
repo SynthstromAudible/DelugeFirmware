@@ -19,6 +19,7 @@
 
 #include "dsp/core/pack_f32.h"
 #include "dsp/core/sample.h"
+#include "dsp/float/math/exp2_fast.h"
 #include "dsp/float/math/sine.h"
 #include "dsp/float/osc/u32_pack.h"
 #include "dsp/float/physical/modal_voice.h"
@@ -103,22 +104,7 @@ inline constexpr std::array<f32, kShapes> kShapeLevel{0.9898f, 0.7962f, 0.7299f,
 	return kShapeLevel[i0] + (t * (kShapeLevel[i0 + 1] - kShapeLevel[i0]));
 }
 
-/// @brief 2^@p x for x in [−60, 60], within 4e-6 relative: the nearest whole exponent into the float's exponent bits,
-/// a quintic on the rest, in [−½, ½]. No libm.
-[[nodiscard, gnu::always_inline]] inline Pack<f32, 4> exp2_fast(Pack<f32, 4> x) {
-#pragma clang fp contract(off) reassociate(off) reciprocal(off)
-	using P = Pack<f32, 4>;
-	using U = U32Pack<4>;
-	const P c = min(max(x, P{-60.f}), P{60.f});
-	const U whole = to_int_bits(c + P{60.5f}) - U{60U}; // floor(c + ½): the conversion truncates a positive
-	const P f = c - from_int_bits(whole);
-	const P p =
-	    P{1.f}
-	    + (f
-	       * (P{std::numbers::ln2_v<f32>}
-	          + (f * (P{0.24022651f} + (f * (P{0.05550411f} + (f * (P{0.00961813f} + (f * P{0.00133336f})))))))));
-	return from_bits(bits(p) + (whole << 23));
-}
+using fp::exp2_fast; // dsp/float/math/exp2_fast.h
 
 /// @brief What the voicing takes.
 struct Knobs {
