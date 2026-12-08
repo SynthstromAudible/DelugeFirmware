@@ -354,20 +354,20 @@ std::optional<project::ParamAddress> param_address(const Target& target, const A
 		return std::nullopt;
 	}
 	switch (where.chain_owner) {
-	case ChainOwner::KIT:
+	case ChainOwner::Kit:
 		if (!where.clip) {
 			return std::nullopt;
 		}
 		address.owner = OwnerId::instrument(where.chain->id);
 		address.clip_id = where.clip->clip_id;
 		return address;
-	case ChainOwner::AUDIO_TRACK:
+	case ChainOwner::AudioTrack:
 		if (!where.clip) {
 			return std::nullopt;
 		}
 		address.owner = OwnerId::clip(where.clip->clip_id); // an audio clip holds its own params
 		return address;
-	case ChainOwner::SONG:
+	case ChainOwner::Song:
 		address.owner = OwnerId::song();
 		return address;
 	}

@@ -173,7 +173,7 @@ describe knob_assignment("what a gold knob moves, from the records", ${
 		auto* kit = static_cast<Kit*>(f.instrument);
 		const bind::KnobFocus focus{.owner = bind::ChainFocus{
 		    .chain = {deluge::project::ChainAddress::Kind::OUTPUT, *kit->id()},
-		    .owner = bind::ChainOwner::KIT,
+		    .owner = bind::ChainOwner::Kit,
 		    .clip = deluge::project::ClipAddress{f.clip->id()}}};
 		size_t next = 0;
 		const auto found = over_views(kit, [&](const std::string& view) {
@@ -194,7 +194,7 @@ describe knob_assignment("what a gold knob moves, from the records", ${
 		AudioOutput* audio = f.output;
 		const bind::KnobFocus focus{.owner = bind::ChainFocus{
 		    .chain = {deluge::project::ChainAddress::Kind::OUTPUT, *audio->id()},
-		    .owner = bind::ChainOwner::AUDIO_TRACK,
+		    .owner = bind::ChainOwner::AudioTrack,
 		    .clip = deluge::project::ClipAddress{f.clip->id()}}};
 		size_t next = 0;
 		const auto found = over_views(audio, [&](const std::string& view) {

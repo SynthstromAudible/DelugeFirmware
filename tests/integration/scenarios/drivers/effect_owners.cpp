@@ -230,7 +230,7 @@ int effect_owners_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		const deluge::ui::scenes::bind::KnobFocus focus{
 		    .owner =
 		        deluge::ui::scenes::bind::ChainFocus{.chain = {deluge::project::ChainAddress::Kind::OUTPUT, *kit->id()},
-		                                             .owner = deluge::ui::scenes::bind::ChainOwner::KIT}};
+		                                             .owner = deluge::ui::scenes::bind::ChainOwner::Kit}};
 		// The sidechain sync step (7 to 9), the mod-FX type (none to the first type) and the filter view (low-pass to
 		// high-pass) are recorded from main's `GlobalEffectableForClip::modEncoderButtonAction` and
 		// `GlobalEffectable::modEncoderButtonAction` on the same kit. The compressor setting columns are not from the

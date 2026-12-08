@@ -514,7 +514,7 @@ struct RecordingControlsSink final : ui::controls::Sink {
 		int32_t value{0};                                                    ///< its value
 		int32_t pos{0};                                                      ///< the position written at
 		int32_t length{0};                                                   ///< the length of the region written
-		ui::controls::Resolution resolution{ui::controls::Resolution::KNOB}; ///< how its address resolves
+		ui::controls::Resolution resolution{ui::controls::Resolution::Knob}; ///< how its address resolves
 	};
 	/// @brief One of the knobs' other requests, as recorded.
 	struct Gesture {

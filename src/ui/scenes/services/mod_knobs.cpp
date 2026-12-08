@@ -189,8 +189,9 @@ Result ModKnobs::handle(const deluge::ui::shell::UiEvent& event, const deluge::u
 		const int32_t which = static_cast<int32_t>(event.button) - static_cast<int32_t>(ButtonId::Mod0);
 		if (which >= 0 && event.button <= ButtonId::Mod7) {
 			// Claimed even when the board has no such section: the button is a mod button all the same.
-			if (const std::optional<ui::controls::Logical> section = ui::controls::map_input(
-			        board_, {ui::controls::Physical::Kind::SECTION_BUTTON, static_cast<uint8_t>(which)})) {
+			if (const std::optional<ui::controls::Logical> section =
+			        ui::controls::map_input(board_, {.kind = ui::controls::Physical::Kind::SectionButton,
+			                                         .index = static_cast<uint8_t>(which)})) {
 				section_button(section->index, event.on, guest_);
 			}
 			Result r = guest_.take_result();
@@ -207,8 +208,8 @@ Result ModKnobs::handle(const deluge::ui::shell::UiEvent& event, const deluge::u
 			const int32_t current = mode();
 			const bool mode_held =
 			    current >= 0 && ctx.held.has(static_cast<ButtonId>(static_cast<uint8_t>(ButtonId::Mod0) + current));
-			if (const std::optional<ui::controls::Logical> slot =
-			        ui::controls::map_input(board_, {ui::controls::Physical::Kind::SLOT_PRESS, physical})) {
+			if (const std::optional<ui::controls::Logical> slot = ui::controls::map_input(
+			        board_, {.kind = ui::controls::Physical::Kind::SlotPress, .index = physical})) {
 				push(slot->index, event.on,
 				     {.shift = ctx.shift, .learn = ctx.held.has(ButtonId::Learn), .mode_held = mode_held}, guest_);
 			}
@@ -242,7 +243,7 @@ Result ModKnobs::handle(const deluge::ui::shell::UiEvent& event, const deluge::u
 	const int32_t offset = static_cast<int8_t>(static_cast<double>(event.delta) * speed);
 	// Legacy consumes a gold-knob turn unconditionally.
 	if (const std::optional<ui::controls::Logical> slot =
-	        ui::controls::map_input(board_, {ui::controls::Physical::Kind::SLOT_ENCODER, physical})) {
+	        ui::controls::map_input(board_, {.kind = ui::controls::Physical::Kind::SlotEncoder, .index = physical})) {
 		turn(slot->index, offset, ctx.now_ms, guest_);
 	}
 	Result r = guest_.take_result();
@@ -318,7 +319,7 @@ void ModKnobs::turn_knob(int32_t which_encoder, int32_t offset, uint32_t now_ms,
 	const int32_t pos = at_region ? static_cast<int32_t>(focus_->region.pos) : 0;
 	if (sink == nullptr
 	    || !sink->write_param(*address, new_value, pos, static_cast<int32_t>(focus_->region.length),
-	                          ui::controls::Resolution::KNOB)) {
+	                          ui::controls::Resolution::Knob)) {
 		return; // refused: nothing changed, so nothing is fed back
 	}
 	out.value_written();

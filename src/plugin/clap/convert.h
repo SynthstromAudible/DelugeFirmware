@@ -44,11 +44,11 @@ union ClapEvent {
 /// @return The expression our dimension is, as CLAP numbers it.
 [[nodiscard]] constexpr clap_note_expression clap_expression_of(ExpressionDim dim) {
 	switch (dim) {
-	case ExpressionDim::TUNING:
+	case ExpressionDim::Tuning:
 		return CLAP_NOTE_EXPRESSION_TUNING;
-	case ExpressionDim::BRIGHTNESS:
+	case ExpressionDim::Brightness:
 		return CLAP_NOTE_EXPRESSION_BRIGHTNESS;
-	case ExpressionDim::PRESSURE:
+	case ExpressionDim::Pressure:
 		return CLAP_NOTE_EXPRESSION_PRESSURE;
 	}
 	return CLAP_NOTE_EXPRESSION_TUNING;
@@ -58,11 +58,11 @@ union ClapEvent {
 [[nodiscard]] constexpr std::optional<ExpressionDim> dim_of(clap_note_expression id) {
 	switch (id) {
 	case CLAP_NOTE_EXPRESSION_TUNING:
-		return ExpressionDim::TUNING;
+		return ExpressionDim::Tuning;
 	case CLAP_NOTE_EXPRESSION_BRIGHTNESS:
-		return ExpressionDim::BRIGHTNESS;
+		return ExpressionDim::Brightness;
 	case CLAP_NOTE_EXPRESSION_PRESSURE:
-		return ExpressionDim::PRESSURE;
+		return ExpressionDim::Pressure;
 	default:
 		return std::nullopt;
 	}

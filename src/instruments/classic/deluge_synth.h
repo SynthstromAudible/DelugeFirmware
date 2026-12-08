@@ -72,7 +72,7 @@ struct DelugeSynth {
 	using State = SoundState;
 	/// @brief Its id, state version and kind.
 	static constexpr plugin::PluginDescriptor descriptor() {
-		return {.id = plugin::kDelugeInstrument, .version = 1, .kind = plugin::PluginKind::INSTRUMENT};
+		return {.id = plugin::kDelugeInstrument, .version = 1, .kind = plugin::PluginKind::Instrument};
 	}
 	/// @brief The instrument's entries for @p state (instruments::classic::encode).
 	static serialization::Value encode(const State& state, const plugin::CodecContext& context) {
@@ -125,6 +125,6 @@ struct DelugeSynth {
 	};
 };
 
-static_assert(plugin::InstrumentPlugin<DelugeSynth>);
+static_assert(plugin::instrument_plugin<DelugeSynth>);
 
 } // namespace deluge::instruments::classic

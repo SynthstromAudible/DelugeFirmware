@@ -77,14 +77,14 @@ struct ProcessOut {
 
 /// @brief What the instrument needs next (CLAP's process status).
 enum class Status : uint8_t {
-	CONTINUE, ///< Sounding: call again next block.
-	TAIL,     ///< Only tails sound: call again until SLEEP.
-	SLEEP,    ///< Silent until the next event: the host may skip it.
+	Continue, ///< Sounding: call again next block.
+	Tail,     ///< Only tails sound: call again until Sleep.
+	Sleep,    ///< Silent until the next event: the host may skip it.
 };
 
 /// @brief What a resource is, and so what a view of it points at.
 enum class ResourceKind : uint8_t {
-	FLOAT_WAVETABLE, ///< A view is a `const dsp::fp::wavetable::View*`.
+	FloatWavetable, ///< A view is a `const dsp::fp::wavetable::View*`.
 };
 /// @brief A lease on one resource.
 using ResourceHandle = uint32_t;
@@ -92,10 +92,10 @@ inline constexpr ResourceHandle kNoResource = 0; ///< No lease: its view is null
 
 /// @brief Where memory should live.
 enum class Placement : uint8_t {
-	FAST,   ///< On-chip SRAM, else SDRAM.
-	LARGE,  ///< SDRAM.
-	RENDER, ///< On-chip SRAM only, null when there is none: the render's working set (memory class R). The caller
-	        ///< decides what a refusal means (a float pool spills its lines to LARGE and counts it).
+	Fast,   ///< On-chip SRAM, else SDRAM.
+	Large,  ///< SDRAM.
+	Render, ///< On-chip SRAM only, null when there is none: the render's working set (memory class R). The caller
+	        ///< decides what a refusal means (a float pool spills its lines to Large and counts it).
 };
 
 /// @brief What a host gives an instrument: the budget, the voice clock, memory and resources. allocate, free,
@@ -135,7 +135,7 @@ concept budgeted = requires(I& inst, const I& rated, CullKind kind, bool skip) {
 /// valid on either tier, active or not, while no block is processing. params() is the instance's: a state may change
 /// the list (set_state on the interaction tier), and its host then reads it again.
 template <class I, class H>
-concept instrument = InstrumentPlugin<I> && instrument_host<H> && budgeted<I>
+concept instrument = instrument_plugin<I> && instrument_host<H> && budgeted<I>
                      && requires(I& inst, const I& c, const I::State& state, const Activate& activate, H& host,
                                  const ProcessIn& in, ProcessOut& out, ParamId id) {
 	                        { c.params() } -> std::same_as<std::span<const FloatParam>>;

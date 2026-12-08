@@ -48,9 +48,9 @@ bool half_word(const project::ParamAddress& address, const plugin::ParamInfo* in
 
 KnobKind knob_kind(const project::ParamAddress& address) {
 	if (cable(address)) {
-		return KnobKind::CABLE;
+		return KnobKind::Cable;
 	}
-	return address.space == project::ParamSpace::MIDI_CC ? KnobKind::MIDI_CC : KnobKind::PARAM;
+	return address.space == project::ParamSpace::MIDI_CC ? KnobKind::MidiCc : KnobKind::Param;
 }
 
 int32_t knob_pos_of(const project::ParamAddress& address, const plugin::ParamInfo* info, int32_t value) {
@@ -101,8 +101,8 @@ bool bipolar(const project::ParamAddress& address, const plugin::ParamInfo* info
 }
 
 int32_t turn(KnobKind kind, int32_t knob_pos, int32_t offset) {
-	const int32_t lower = std::min(kind == KnobKind::CABLE ? -192 : -64, knob_pos);
-	const int32_t upper = kind == KnobKind::MIDI_CC ? 63 : 64;
+	const int32_t lower = std::min(kind == KnobKind::Cable ? -192 : -64, knob_pos);
+	const int32_t upper = kind == KnobKind::MidiCc ? 63 : 64;
 	return std::clamp(knob_pos + offset, lower, upper);
 }
 

@@ -10,7 +10,7 @@
 // clang-format off
 describe deluge_instrument_plugin("the Deluge instrument as a plugin", ${
 	it("satisfies the engine contract, and its state round-trips through a handle", _ {
-		static_assert(deluge::plugin::InstrumentPlugin<deluge::instruments::classic::DelugeSynth>);
+		static_assert(deluge::plugin::instrument_plugin<deluge::instruments::classic::DelugeSynth>);
 		deluge::instruments::classic::SoundState state;
 		deluge::test::set(state, "transpose", "5");
 		const auto handle = deluge::plugin::StateHandle::of<deluge::instruments::classic::DelugeSynth>(std::move(state));

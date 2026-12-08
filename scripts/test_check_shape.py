@@ -16,12 +16,15 @@ import contextlib
 import io
 import subprocess
 import unittest
+from unittest import mock
 
 import check_shape as cs
 import tidy_scope as ts
 from test_check_layers import TABLE, Repo
 
 NAMING = "readability-identifier-naming"
+HOUSE = "house-enumerator-case"
+LOUD_ENUM = "enum class S { CONTINUE, TAIL };\n"
 ARRAYS = "modernize-avoid-c-arrays"
 
 
@@ -46,6 +49,18 @@ class Counting(unittest.TestCase):
 
     def test_a_check_outside_the_five_is_not_counted(self):
         self.assertEqual(cs.shape_counts([f("a.h", "modernize-use-nodiscard")]), {})
+
+    def test_house_counts_count_all_caps_enumerators_per_file(self):
+        repo = Repo()
+        try:
+            repo.plant("src/lib/a.h", LOUD_ENUM)
+            repo.plant("src/lib/b.h", "enum class Fine { Quiet };\n")
+            self.assertEqual(
+                cs.house_counts(repo.root, ["src/lib/a.h", "src/lib/b.h"]),
+                {("src/lib/a.h", HOUSE): 2},
+            )
+        finally:
+            repo.close()
 
 
 class Comparing(unittest.TestCase):
@@ -130,6 +145,34 @@ class Updating(unittest.TestCase):
     def test_drops_rows_of_deleted_files(self):
         new, refused = cs.updated({}, {("gone.h", NAMING): 2}, {}, set())
         self.assertEqual((new, refused), ({}, []))
+
+    def test_adopt_records_a_new_house_checks_rows(self):
+        new, refused = cs.updated(
+            {("a.h", NAMING): 1, ("a.h", HOUSE): 3, ("b.h", HOUSE): 1},
+            {("a.h", NAMING): 2},
+            {},
+            set(),
+            adopt=HOUSE,
+        )
+        self.assertEqual(
+            (new, refused),
+            ({("a.h", NAMING): 1, ("a.h", HOUSE): 3, ("b.h", HOUSE): 1}, []),
+        )
+
+    def test_adopt_never_raises_another_checks_row(self):
+        _, refused = cs.updated(
+            {("a.h", NAMING): 3, ("a.h", HOUSE): 1},
+            {("a.h", NAMING): 2},
+            {},
+            set(),
+            adopt=HOUSE,
+        )
+        self.assertEqual(len(refused), 1)
+        self.assertIn(NAMING, refused[0])
+
+    def test_adopt_still_refuses_a_clean_library(self):
+        _, refused = cs.updated({("a.h", HOUSE): 1}, {}, {}, {"a.h"}, adopt=HOUSE)
+        self.assertEqual(len(refused), 1)
 
 
 class CommandLine(unittest.TestCase):
@@ -225,6 +268,59 @@ class CommandLine(unittest.TestCase):
 
     def test_update_needs_all(self):
         self.assertEqual(self.run_main("src/lib/a.h", "--update"), 2)
+
+    def run_main_output(self, *args: str) -> tuple[int, str]:
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            rc = cs.main(
+                ["--repo", str(self.repo.root), *args], run=lambda path: ([], [])
+            )
+        return rc, out.getvalue()
+
+    def test_an_all_caps_enumerator_fails_with_no_row(self):
+        self.repo.plant("src/lib/a.h", LOUD_ENUM)
+        self.baseline.write_text("# header\n")
+        rc, out = self.run_main_output("src/lib/a.h")
+        self.assertEqual(rc, 1)
+        self.assertIn(f"{HOUSE} count 2 > baseline 0", out)
+
+    def test_list_prints_house_counts(self):
+        self.repo.plant("src/lib/a.h", LOUD_ENUM)
+        self.baseline.write_text("# header\n")
+        rc, out = self.run_main_output("--all", "--list")
+        self.assertEqual(rc, 0)
+        self.assertIn(f"src/lib/a.h\t{HOUSE}\t2", out)
+
+    def test_adopt_refuses_a_check_that_already_has_rows(self):
+        self.baseline.write_text(f"# header\nsrc/lib/a.h\t{HOUSE}\t1\n")
+        rc, out = self.run_main_output("--all", "--update", "--adopt", HOUSE)
+        self.assertEqual(rc, 2)
+        self.assertIn(HOUSE, out)
+        self.assertIn("already", out)
+
+    def test_adopt_refuses_an_adopted_check_even_with_no_rows(self):
+        self.baseline.write_text("# header\n")
+        rc, out = self.run_main_output("--all", "--update", "--adopt", HOUSE)
+        self.assertEqual(rc, 2)
+        self.assertIn("adopted", out)
+
+    def test_adopt_writes_a_new_house_checks_rows(self):
+        self.repo.plant("src/lib/a.h", LOUD_ENUM)
+        self.baseline.write_text("# header\n")
+        with mock.patch.object(cs, "ADOPTED_CHECKS", frozenset()):
+            rc, _ = self.run_main_output("--all", "--update", "--adopt", HOUSE)
+        self.assertEqual(rc, 0)
+        self.assertIn(f"src/lib/a.h\t{HOUSE}\t2", self.baseline.read_text())
+
+    def test_adopt_refuses_a_clang_tidy_check(self):
+        self.baseline.write_text("# header\n")
+        rc, _ = self.run_main_output("--all", "--update", "--adopt", NAMING)
+        self.assertEqual(rc, 2)
+
+    def test_adopt_needs_all_and_update(self):
+        self.baseline.write_text("# header\n")
+        self.assertEqual(self.run_main_output("--all", "--adopt", HOUSE)[0], 2)
+        self.assertEqual(self.run_main_output("--update", "--adopt", HOUSE)[0], 2)
 
 
 class Renames(unittest.TestCase):

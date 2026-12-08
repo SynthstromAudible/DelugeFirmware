@@ -74,7 +74,7 @@ struct SlotHost {
 /// its gate-off (block-rate envelopes on the gain end the part), or a gate that ends a block after its note. The hold
 /// and the gate number their stages as an ADSR does (0 to 2 held, 3 the release), so a part moves between them, and to
 /// ENV 1's, from the stage it is in.
-enum class AmpMode : uint8_t { NONE, POOLED, HOLD, GATE };
+enum class AmpMode : uint8_t { None, Pooled, Hold, Gate };
 
 /// @brief A part's own modulation state, over V (a lane per part: f32 for one, a Pack for a bank's): its part LFOs and
 /// envelopes (LFO k, envelope k of every lane in one bank), what later blocks read of its modulated values (its mix,
@@ -92,7 +92,7 @@ struct PartModT {
 	V mix{};                                     ///< Its level times its gain, from the last pass.
 	V pan{};                                     ///< Its pan, from the last pass.
 	V amp_mode{};                                ///< The AmpMode its pool lane runs.
-	std::array<V, 5> amp_params{};               ///< ENV 1's params its POOLED program was built from.
+	std::array<V, 5> amp_params{};               ///< ENV 1's params its Pooled program was built from.
 	std::array<U, 4> amp_stamp{};                ///< ENV 1's settings it was built from (env_stamp()).
 	V amp_depth{};                               ///< The pool's ENV 1 cable's depth this block (0: none).
 	V started{}; ///< 1 once its part's first pass has run (the pool starts a new part's state at 0).
@@ -157,11 +157,11 @@ struct LayerMod {
 
 /// @brief Where a generation is in its life.
 enum class Phase : uint8_t {
-	FREE,    ///< Holds nothing.
-	BUILT,   ///< Built and handed over; not yet taken.
-	CURRENT, ///< Playing.
-	FADING,  ///< Replaced at this block's edge: renders it faded.
-	RETIRED, ///< Done: the interaction tier frees it.
+	Free,    ///< Holds nothing.
+	Built,   ///< Built and handed over; not yet taken.
+	Current, ///< Playing.
+	Fading,  ///< Replaced at this block's edge: renders it faded.
+	Retired, ///< Done: the interaction tier frees it.
 };
 
 /// @brief What a cull reads of one voice: its first part's.
@@ -201,7 +201,7 @@ struct LayerRun {
 	/// The slots' lines (capacity × line_stride), for an engine that keeps a line per voice; freed with `memory`.
 	void* lines = nullptr;
 	std::size_t line_bytes = 0; ///< The engine's bytes per slot the lines were made for.
-	bool lines_spilled = false; ///< RENDER had no room: the lines are LARGE (counted, never moved).
+	bool lines_spilled = false; ///< Render had no room: the lines are Large (counted, never moved).
 	uint8_t polyphony = 0;      ///< The pool's polyphony.
 	bool handed_on = false;     ///< A newer generation plays this pool: this one must not fade or free it.
 	bool inherited = false;     ///< The pool came from the generation this one was built from (its `source`).
@@ -226,7 +226,7 @@ struct LayerRun {
 	/// What the amp program new parts start from was last built from: ENV 1's base params and settings (audio tier).
 	std::array<float, 5> amp_base_params{};
 	std::array<uint32_t, 4> amp_base_stamp{};
-	AmpMode amp_base_mode = AmpMode::NONE;
+	AmpMode amp_base_mode = AmpMode::None;
 	/// The sound changed (rebuild_shared): the pool's settings are rebuilt at the next block whatever ENV 1 does, as
 	/// settings_for reads the sound's per-part choices (a resonator's kinds).
 	bool settings_stale = true;
@@ -562,7 +562,7 @@ struct LayerRun {
 	template <class Part, class V>
 	void note_ending(const Part& part, const PartModT<V>& state, std::size_t k, std::size_t& num_resting,
 	                 std::size_t& num_sounding) {
-		if (static_cast<AmpMode>(static_cast<int>(dsp::fp::lane_of(state.amp_mode, k))) != AmpMode::HOLD) {
+		if (static_cast<AmpMode>(static_cast<int>(dsp::fp::lane_of(state.amp_mode, k))) != AmpMode::Hold) {
 			return;
 		}
 		const bool done = part.released && gain_envelopes_rest(state, k);
@@ -577,21 +577,21 @@ struct LayerRun {
 	/// envelope (ENV 1 too, then the evaluator's) is on the gain; else a gate.
 	[[nodiscard]] AmpMode amp_mode_at(float depth) const {
 		if (program.pooled >= 0 && depth == 1.f) {
-			return AmpMode::POOLED;
+			return AmpMode::Pooled;
 		}
-		return program.gain_envs != 0 || program.pooled >= 0 ? AmpMode::HOLD : AmpMode::GATE;
+		return program.gain_envs != 0 || program.pooled >= 0 ? AmpMode::Hold : AmpMode::Gate;
 	}
 	/// The amp stage's program for @p mode, from ENV 1's five params for ENV 1's.
 	[[nodiscard]] dsp::fp::Program amp_program(AmpMode mode, std::span<const float, 5> env1,
 	                                           const RowContext& context) const {
-		if (mode == AmpMode::POOLED) {
+		if (mode == AmpMode::Pooled) {
 			return env_program_from(0, env1, context);
 		}
 		dsp::fp::Program p;
 		for (dsp::fp::Segment<float>& g : p.segments) {
 			g = dsp::fp::detail::hold_segment(1.f);
 		}
-		if (mode == AmpMode::GATE) {
+		if (mode == AmpMode::Gate) {
 			p.segments[3] = dsp::fp::detail::segment(0.f, static_cast<float>(context.max_block), 0.f, dsp::fp::kOff);
 			p.release = 3.f;
 		}
@@ -611,7 +611,7 @@ struct LayerRun {
 		for (std::size_t j = 0; j < 5; ++j) {
 			env1[j] = dsp::fp::lane_of(modulated[row_count + 7 + j], k);
 		}
-		if (mode == AmpMode::POOLED) {
+		if (mode == AmpMode::Pooled) {
 			const std::array<uint32_t, 4> stamp = env_stamp(envelopes[0]);
 			bool same = was == mode && holds_stamp(state.amp_stamp, k, stamp);
 			for (std::size_t j = 0; j < 5; ++j) {
@@ -630,7 +630,7 @@ struct LayerRun {
 		}
 		settings.settings = R::settings_for(sound, amp_program(mode, env1, context), context);
 		settings.changed = true;
-		settings.release = released && was != AmpMode::NONE && was != mode && mode != AmpMode::HOLD;
+		settings.release = released && was != AmpMode::None && was != mode && mode != AmpMode::Hold;
 	}
 	/// Whether every envelope on lane @p k 's gain the evaluator applies rests (ENV 1's block copy too, when its pool
 	/// cable is not at depth 1): a part one released and done, a layer one done.
@@ -978,7 +978,7 @@ struct Generation {
 	LayerRun<Rows...> matrix_scratch_{};
 	std::size_t layer_count = 0;
 	int source = -1; ///< The generation it was built from (its inherited pools' source), or −1.
-	std::atomic<Phase> phase{Phase::FREE};
+	std::atomic<Phase> phase{Phase::Free};
 
 	/// @brief Builds this generation for @p s (interaction tier): each layer keeps the pool of generation @p from_index
 	/// (@p from) where its row and polyphony are unchanged (marking that layer of @p from handed on), else gets a new
@@ -1137,7 +1137,7 @@ struct Generation {
 		}
 		layer_count = 0;
 		source = -1;
-		phase.store(Phase::FREE, std::memory_order_relaxed);
+		phase.store(Phase::Free, std::memory_order_relaxed);
 	}
 
 	/// @return The live parts of every pool it plays.
@@ -1182,7 +1182,7 @@ private:
 				R::set_table(sound, k, nullptr);
 				if (R::reads_table(sound, k) && !layer.wavetables[k].empty()) {
 					layers[l].leases[k] =
-					    host.request(plugin::ResourceKind::FLOAT_WAVETABLE, layer.wavetables[k].view());
+					    host.request(plugin::ResourceKind::FloatWavetable, layer.wavetables[k].view());
 				}
 			}
 		});
@@ -1197,7 +1197,7 @@ private:
 		const std::size_t storage = Pool::storage_bytes(polyphony);
 		const std::size_t mod_at = kHead + ((storage + alignof(LayerMod) - 1) / alignof(LayerMod) * alignof(LayerMod));
 		const std::size_t bytes = mod_at + sizeof(LayerMod);
-		void* memory = host.allocate(bytes, kAlign, plugin::Placement::FAST);
+		void* memory = host.allocate(bytes, kAlign, plugin::Placement::Fast);
 		if (memory == nullptr) {
 			return false;
 		}
@@ -1206,7 +1206,7 @@ private:
 		// The allocation is raw bytes from the host: the pool object is made at its head, its storage after.
 		Pool* pool = std::construct_at(static_cast<Pool*>(memory), std::span<std::byte>{base + kHead, storage},
 		                               polyphony, R::costs_for(sound));
-		// The slots' lines, for an engine that keeps a line per voice: memory class R (RENDER), or LARGE when R has no
+		// The slots' lines, for an engine that keeps a line per voice: memory class R (Render), or Large when R has no
 		// room, the whole pool's together and counted. Each slot's region is a cache line past its bytes, rounded, so
 		// consecutive slots sit in different cache sets.
 		const std::size_t line_bytes = R::line_bytes(sound);
@@ -1217,9 +1217,9 @@ private:
 			const std::size_t stride = (((line_bytes + kLine - 1) / kLine) * kLine) + kLine;
 			const std::size_t slots = pool->capacity() * stride; // a multiple of kLine: the scratch follows aligned
 			const std::size_t total = slots + (synth::fp::kLineScratchFloats * sizeof(float));
-			lines = host.allocate(total, kLine, plugin::Placement::RENDER);
+			lines = host.allocate(total, kLine, plugin::Placement::Render);
 			if (lines == nullptr) {
-				lines = host.allocate(total, kLine, plugin::Placement::LARGE);
+				lines = host.allocate(total, kLine, plugin::Placement::Large);
 				spilled = true;
 			}
 			if (lines == nullptr) {

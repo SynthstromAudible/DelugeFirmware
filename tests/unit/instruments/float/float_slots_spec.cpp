@@ -132,17 +132,17 @@ describe float_slots("a float layer's post-sum slot chain", ${
 		expect(seen[5]).to_equal(52.0);
 	});
 
-	it("keeps a layer live while its ringing string slot rings after the last voice ends: TAIL, then SLEEP", _ {
+	it("keeps a layer live while its ringing string slot rings after the last voice ends: Tail, then Sleep", _ {
 		DirectRig rig{with_slots({slot(1, "deluge.fx.string")})};
 		const Run r = run(rig, {{0, {on(0, 1, 60), slot_param(1, 3, 0.3f)}}, {1, {off(0, 1)}}}, 4000);
-		const auto first_tail = std::ranges::find(r.status, plugin::Status::TAIL);
-		expect(std::ranges::count(r.status, plugin::Status::TAIL)).to_be_greater_than(0);
-		expect(r.status.back()).to_equal(plugin::Status::SLEEP);
+		const auto first_tail = std::ranges::find(r.status, plugin::Status::Tail);
+		expect(std::ranges::count(r.status, plugin::Status::Tail)).to_be_greater_than(0);
+		expect(r.status.back()).to_equal(plugin::Status::Sleep);
 		const auto tail_at = static_cast<std::size_t>(first_tail - r.status.begin());
 		expect(peak(r.left, tail_at * kBlock, (tail_at + 1) * kBlock)).to_be_greater_than(0.f);
 		DirectRig none{with_slots({})};
 		const Run plain = run(none, {{0, {on(0, 1, 60)}}, {1, {off(0, 1)}}}, 400);
-		expect(std::ranges::count(plain.status, plugin::Status::TAIL)).to_equal(0);
+		expect(std::ranges::count(plain.status, plugin::Status::Tail)).to_equal(0);
 	});
 
 	it("round-trips slots through the codec, an unknown kind's state and a slot cable included", _ {
@@ -238,7 +238,7 @@ describe float_slots("a float layer's post-sum slot chain", ${
 
 	it("refuses a depth slot that a part cable and a slot cable both use", _ {
 		Direct::State st = with_slots({slot(1, "deluge.fx.svf")});
-		st.layers[0].cables[st.layers[0].cable_count++] = {.source = mf::Source::MACRO_1, .target = static_cast<uint16_t>(WarpParam::CUTOFF), .slot = 3};
+		st.layers[0].cables[st.layers[0].cable_count++] = {.source = mf::Source::MACRO_1, .target = static_cast<uint16_t>(WarpParam::Cutoff), .slot = 3};
 		st.layers[0].cables[st.layers[0].cable_count++] = {.source = mf::Source::MACRO_2, .target = static_cast<uint16_t>(slot_param_id(1, 1)), .slot = 3};
 		auto inst = std::make_unique<Direct>();
 		expect(inst->set_state(st)).to_be_false();

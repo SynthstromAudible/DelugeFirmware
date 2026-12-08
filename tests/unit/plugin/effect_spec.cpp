@@ -78,28 +78,28 @@ describe effect("an effect", ${
 		}
 	});
 
-	it("reports TAIL after its input stops, SLEEP once it has decayed, and frees its line", _ {
+	it("reports Tail after its input stops, Sleep once it has decayed, and frees its line", _ {
 		Host host;
 		{
 			Ringer<Host> fx;
 			expect(fx.activate({.sample_rate = 44100.f, .max_block = 64}, host)).to_be_true();
 			expect(host.allocations).to_equal(std::size_t{1});
-			expect(static_cast<int>(host.live.begin()->second.second)).to_equal(static_cast<int>(Placement::LARGE));
+			expect(static_cast<int>(host.live.begin()->second.second)).to_equal(static_cast<int>(Placement::Large));
 			Block loud{64};
 			auto view = loud.view();
-			expect(static_cast<int>(fx.process(view))).to_equal(static_cast<int>(Status::CONTINUE));
+			expect(static_cast<int>(fx.process(view))).to_equal(static_cast<int>(Status::Continue));
 			Block quiet{64, 0.f};
 			view = quiet.view();
-			expect(static_cast<int>(fx.process(view))).to_equal(static_cast<int>(Status::TAIL));
-			Status status = Status::TAIL;
+			expect(static_cast<int>(fx.process(view))).to_equal(static_cast<int>(Status::Tail));
+			Status status = Status::Tail;
 			int blocks = 0;
-			while (status == Status::TAIL && blocks < 100000) {
+			while (status == Status::Tail && blocks < 100000) {
 				Block silence{64, 0.f};
 				view = silence.view();
 				status = fx.process(view);
 				++blocks;
 			}
-			expect(static_cast<int>(status)).to_equal(static_cast<int>(Status::SLEEP));
+			expect(static_cast<int>(status)).to_equal(static_cast<int>(Status::Sleep));
 			expect(blocks).to_be_greater_than(10);
 			fx.deactivate();
 		}

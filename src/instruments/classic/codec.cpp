@@ -636,7 +636,7 @@ std::expected<void, plugin::StateError> readRanges(const Value& list, SourceStat
 		}
 		auto at = std::ranges::upper_bound(src.ranges, range.top_note, {}, &RangeState::top_note);
 		if (refuseDuplicates && at != src.ranges.begin() && std::prev(at)->top_note == range.top_note) {
-			return std::unexpected(plugin::StateError::DUPLICATE_RANGE);
+			return std::unexpected(plugin::StateError::DuplicateRange);
 		}
 		src.ranges.insert(at, std::move(range));
 	}
@@ -669,7 +669,7 @@ std::expected<void, plugin::StateError> read_source(const Value& osc, FlatSoundS
 			const OscType type = parse_osc_type(textOf(value));
 			if (type == OscType::DX7) {
 				// The DX7 is a sound's engine, not an oscillator: tools/deluge-upgrade converts the released form
-				return std::unexpected(plugin::StateError::LEGACY_FORM);
+				return std::unexpected(plugin::StateError::LegacyForm);
 			}
 			setOscType(src, reading, type);
 		}
@@ -834,7 +834,7 @@ namespace {
 std::expected<void, plugin::StateError> decode_impl(const Value& element, FlatSoundState& state,
                                                     const plugin::CodecContext& context, bool file_read) {
 	if (!element.isMap()) {
-		return std::unexpected(plugin::StateError::NOT_A_MAP);
+		return std::unexpected(plugin::StateError::NotAMap);
 	}
 	// What reading a sound always starts with, whatever the file holds.
 	state.modulator_transpose[1] = 0;

@@ -222,7 +222,7 @@ describe menu_write_cost("a menu write's cost through the app's sink", ${
 		    .id = deluge::instruments::classic::param::kLpfFrequency,
 		    .clip_id = f.clip->id()};
 		report("synth-region", 0, "lpfFrequency", time_requests([&](int32_t i) {
-			       (void)deluge::gui::shell_host::host_ports().controls_sink->write_param(lpf, (i % 2) != 0 ? 0x40000000 : -0x40000000, 0, 24, deluge::ui::controls::Resolution::KNOB);
+			       (void)deluge::gui::shell_host::host_ports().controls_sink->write_param(lpf, (i % 2) != 0 ? 0x40000000 : -0x40000000, 0, 24, deluge::ui::controls::Resolution::Knob);
 		       }));
 		nullifyUIs();
 	});

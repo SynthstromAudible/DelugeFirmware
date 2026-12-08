@@ -37,9 +37,9 @@ inline constexpr int16_t kAnyKey = -1; ///< Every key, channel or port.
 
 /// @brief The note expressions the Deluge sends (CLAP's tuning, brightness and pressure).
 enum class ExpressionDim : uint8_t {
-	TUNING,     ///< MPE X: semitones, −128 to 128, added to the key.
-	BRIGHTNESS, ///< MPE Y: 0 to 1.
-	PRESSURE,   ///< MPE Z: 0 to 1.
+	Tuning,     ///< MPE X: semitones, −128 to 128, added to the key.
+	Brightness, ///< MPE Y: 0 to 1.
+	Pressure,   ///< MPE Z: 0 to 1.
 };
 
 /// @brief A note starts.
@@ -71,7 +71,7 @@ struct NoteExpression {
 	int16_t port = kAnyKey;                    ///< Its port, or kAnyKey.
 	int16_t channel = kAnyKey;                 ///< Its channel, or kAnyKey.
 	int16_t key = kAnyKey;                     ///< Its key, or kAnyKey.
-	ExpressionDim dim = ExpressionDim::TUNING; ///< Which expression.
+	ExpressionDim dim = ExpressionDim::Tuning; ///< Which expression.
 	float value = 0.f;                         ///< In the dimension's range.
 };
 /// @brief A param's value.

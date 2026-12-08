@@ -649,7 +649,7 @@ void checkChainKnobs(Checker& check) {
 		bind::KnobFocus focus;
 		if (clip) {
 			focus.owner = bind::ChainFocus{.chain = {.kind = project::ChainAddress::Kind::OUTPUT, .id = kKit},
-			                               .owner = deluge::ui::controls::ChainOwner::KIT,
+			                               .owner = deluge::ui::controls::ChainOwner::Kit,
 			                               .clip = project::ClipAddress{.clip_id = kClip}};
 		}
 		else {

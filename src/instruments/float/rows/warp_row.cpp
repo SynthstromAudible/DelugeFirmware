@@ -46,49 +46,49 @@ using plugin::ParamId;
 }
 
 constexpr std::array<FloatParam, kWarpParamCount> kParams{{
-    {.id = id_of(WarpParam::OSC1_LEVEL),
+    {.id = id_of(WarpParam::Osc1Level),
      .name = "osc1Level",
      .min = 0.f,
      .max = 1.f,
      .default_value = 0.7f,
      .space = plugin::ModSpace::LEVEL},
-    {.id = id_of(WarpParam::OSC2_LEVEL),
+    {.id = id_of(WarpParam::Osc2Level),
      .name = "osc2Level",
      .min = 0.f,
      .max = 1.f,
      .default_value = 0.f,
      .space = plugin::ModSpace::LEVEL},
-    {.id = id_of(WarpParam::NOISE_LEVEL),
+    {.id = id_of(WarpParam::NoiseLevel),
      .name = "noiseLevel",
      .min = 0.f,
      .max = 1.f,
      .default_value = 0.f,
      .space = plugin::ModSpace::LEVEL},
-    {.id = id_of(WarpParam::OSC2_TRANSPOSE),
+    {.id = id_of(WarpParam::Osc2Transpose),
      .name = "osc2Transpose",
      .min = -48.f,
      .max = 48.f,
      .default_value = 0.f,
      .flags = plugin::ParamFlags{ParamFlag::STEPPED} | ParamFlag::CENTRED},
-    {.id = id_of(WarpParam::SLOT1A_DEPTH), .name = "slot1ADepth", .min = 0.f, .max = 1.f, .default_value = 0.f},
-    {.id = id_of(WarpParam::SLOT1B_DEPTH), .name = "slot1BDepth", .min = 0.f, .max = 1.f, .default_value = 0.f},
-    {.id = id_of(WarpParam::SLOT2A_DEPTH), .name = "slot2ADepth", .min = 0.f, .max = 1.f, .default_value = 0.f},
-    {.id = id_of(WarpParam::SLOT2B_DEPTH), .name = "slot2BDepth", .min = 0.f, .max = 1.f, .default_value = 0.f},
-    {.id = id_of(WarpParam::SLOT1A_WET), .name = "slot1AWet", .min = 0.f, .max = 1.f, .default_value = 1.f},
-    {.id = id_of(WarpParam::SLOT1B_WET), .name = "slot1BWet", .min = 0.f, .max = 1.f, .default_value = 1.f},
-    {.id = id_of(WarpParam::SLOT2A_WET), .name = "slot2AWet", .min = 0.f, .max = 1.f, .default_value = 1.f},
-    {.id = id_of(WarpParam::SLOT2B_WET), .name = "slot2BWet", .min = 0.f, .max = 1.f, .default_value = 1.f},
-    {.id = id_of(WarpParam::CUTOFF),
+    {.id = id_of(WarpParam::Slot1aDepth), .name = "slot1ADepth", .min = 0.f, .max = 1.f, .default_value = 0.f},
+    {.id = id_of(WarpParam::Slot1bDepth), .name = "slot1BDepth", .min = 0.f, .max = 1.f, .default_value = 0.f},
+    {.id = id_of(WarpParam::Slot2aDepth), .name = "slot2ADepth", .min = 0.f, .max = 1.f, .default_value = 0.f},
+    {.id = id_of(WarpParam::Slot2bDepth), .name = "slot2BDepth", .min = 0.f, .max = 1.f, .default_value = 0.f},
+    {.id = id_of(WarpParam::Slot1aWet), .name = "slot1AWet", .min = 0.f, .max = 1.f, .default_value = 1.f},
+    {.id = id_of(WarpParam::Slot1bWet), .name = "slot1BWet", .min = 0.f, .max = 1.f, .default_value = 1.f},
+    {.id = id_of(WarpParam::Slot2aWet), .name = "slot2AWet", .min = 0.f, .max = 1.f, .default_value = 1.f},
+    {.id = id_of(WarpParam::Slot2bWet), .name = "slot2BWet", .min = 0.f, .max = 1.f, .default_value = 1.f},
+    {.id = id_of(WarpParam::Cutoff),
      .name = "cutoff",
      .min = 20.f,
      .max = 20000.f,
      .default_value = 20000.f,
      .space = plugin::ModSpace::LOG},
-    {.id = id_of(WarpParam::RESONANCE), .name = "resonance", .min = 0.5f, .max = 40.f, .default_value = 0.70710678f},
-    {.id = id_of(WarpParam::SHAPER_AMOUNT), .name = "shaperAmount", .min = 0.f, .max = 1.f, .default_value = 0.f},
-    {.id = id_of(WarpParam::LPG_LEVEL), .name = "lpgLevel", .min = 0.f, .max = 1.f, .default_value = 1.f},
-    {.id = id_of(WarpParam::LPG_COLOUR), .name = "lpgColour", .min = 0.f, .max = 1.f, .default_value = 0.5f},
-    {.id = id_of(WarpParam::LPG_DECAY), .name = "lpgDecay", .min = 0.f, .max = 1.f, .default_value = 0.5f},
+    {.id = id_of(WarpParam::Resonance), .name = "resonance", .min = 0.5f, .max = 40.f, .default_value = 0.70710678f},
+    {.id = id_of(WarpParam::ShaperAmount), .name = "shaperAmount", .min = 0.f, .max = 1.f, .default_value = 0.f},
+    {.id = id_of(WarpParam::LpgLevel), .name = "lpgLevel", .min = 0.f, .max = 1.f, .default_value = 1.f},
+    {.id = id_of(WarpParam::LpgColour), .name = "lpgColour", .min = 0.f, .max = 1.f, .default_value = 0.5f},
+    {.id = id_of(WarpParam::LpgDecay), .name = "lpgDecay", .min = 0.f, .max = 1.f, .default_value = 0.5f},
 }};
 
 template <class V>
@@ -141,20 +141,20 @@ synth::fp::WarpPartControlsT<V> detail::warp_controls(std::span<const V> values,
 	for (std::size_t l = 0; l < parts.size(); ++l) {
 		const float note = parts[l].on.note + parts[l].tuning;
 		const float f1 = 440.f * std::exp2((note - 69.f) / 12.f) / context.sample_rate;
-		const float transpose = dsp::fp::lane_of(at(values, WarpParam::OSC2_TRANSPOSE), l);
+		const float transpose = dsp::fp::lane_of(at(values, WarpParam::Osc2Transpose), l);
 		dsp::fp::put_lane(c.osc[0].frequency, l, f1);
 		dsp::fp::put_lane(c.osc[1].frequency, l, f1 * std::exp2(transpose / 12.f));
 	}
 	for (std::size_t k = 0; k < 2; ++k) {
 		for (std::size_t s = 0; s < 2; ++s) {
 			const auto i = static_cast<uint32_t>((2 * k) + s);
-			c.slots[k][s].depth = values[static_cast<uint32_t>(WarpParam::SLOT1A_DEPTH) + i];
-			c.slots[k][s].wet = values[static_cast<uint32_t>(WarpParam::SLOT1A_WET) + i];
+			c.slots[k][s].depth = values[static_cast<uint32_t>(WarpParam::Slot1aDepth) + i];
+			c.slots[k][s].wet = values[static_cast<uint32_t>(WarpParam::Slot1aWet) + i];
 		}
 	}
-	c.level1 = at(values, WarpParam::OSC1_LEVEL);
-	c.level2 = at(values, WarpParam::OSC2_LEVEL);
-	c.noise_level = at(values, WarpParam::NOISE_LEVEL);
+	c.level1 = at(values, WarpParam::Osc1Level);
+	c.level2 = at(values, WarpParam::Osc2Level);
+	c.noise_level = at(values, WarpParam::NoiseLevel);
 	return c;
 }
 
@@ -256,12 +256,12 @@ void WarpRow::controls(const Shared& shared, std::span<const V> values,
 	    synth::fp::WarpStage::block(std::get<0>(shared), detail::warp_controls<V>(values, parts, context));
 	const auto id = [](WarpParam p) { return static_cast<uint32_t>(p); };
 	tone_controls<V>(std::get<2>(shared).path,
-	                 {.cutoff = id(WarpParam::CUTOFF),
-	                  .resonance = id(WarpParam::RESONANCE),
-	                  .shaper_amount = id(WarpParam::SHAPER_AMOUNT),
-	                  .lpg_level = id(WarpParam::LPG_LEVEL),
-	                  .lpg_colour = id(WarpParam::LPG_COLOUR),
-	                  .lpg_decay = id(WarpParam::LPG_DECAY)},
+	                 {.cutoff = id(WarpParam::Cutoff),
+	                  .resonance = id(WarpParam::Resonance),
+	                  .shaper_amount = id(WarpParam::ShaperAmount),
+	                  .lpg_level = id(WarpParam::LpgLevel),
+	                  .lpg_colour = id(WarpParam::LpgColour),
+	                  .lpg_decay = id(WarpParam::LpgDecay)},
 	                 values, parts, context, std::get<1>(blocks), std::get<2>(blocks));
 }
 

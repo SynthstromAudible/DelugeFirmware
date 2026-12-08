@@ -269,7 +269,7 @@ describe clap_adapter("an instrument behind CLAP's ABI", ${
 		auto rig = std::make_unique<Rig>();
 		expect(rig->host.allocations.size()).to_equal(std::size_t{1});
 		expect(rig->host.allocations.begin()->second.bytes).to_equal(std::size_t{256});
-		expect(rig->host.allocations.begin()->second.placement).to_equal(static_cast<uint8_t>(Placement::FAST));
+		expect(rig->host.allocations.begin()->second.placement).to_equal(static_cast<uint8_t>(Placement::Fast));
 		rig->plugin->destroy(rig->plugin);
 		expect(rig->host.allocations.size()).to_equal(std::size_t{0});
 		rig->plugin = nullptr;

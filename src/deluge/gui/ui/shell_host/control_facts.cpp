@@ -193,17 +193,17 @@ std::span<const deluge::ui::controls::PlayingOutput> HostControlFacts::playing_o
 		if (active == nullptr || !output->id()) {
 			continue;
 		}
-		Kind kind = Kind::OTHER;
+		Kind kind = Kind::Other;
 		deluge::project::OwnerId param_owner = deluge::project::OwnerId::instrument(*output->id());
 		switch (output->type) {
 		case OutputType::SYNTH:
-			kind = Kind::SYNTH;
+			kind = Kind::Synth;
 			break;
 		case OutputType::KIT:
-			kind = Kind::KIT;
+			kind = Kind::Kit;
 			break;
 		case OutputType::AUDIO:
-			kind = Kind::AUDIO;
+			kind = Kind::Audio;
 			param_owner = deluge::project::OwnerId::clip(active->id());
 			break;
 		default:

@@ -185,7 +185,8 @@ The legacy tree's destinations:
 4. **One dependency table, one checker.** `scripts/layers.toml` lists every library and what it may include; one
    path-based checker reads it. Every library-boundary rule is a row in that table, and allowlists only shrink. The
    shape gate (`scripts/check_shape.py`) holds every library outside `src/deluge` to the principle-3 checks over whole
-   files, on a baseline that only falls.
+   files (clang-tidy's, plus a house check for the one-word ALL-CAPS enumerators its CamelCase lets through), on a
+   baseline that only falls.
 5. **No new top-level directories.** The checker refuses a `src/<dir>` the table does not name, and any file at the
    `src/` root.
 6. **No include path resolves under both roots.** Legacy code includes relative to `src/deluge/`, which precedes

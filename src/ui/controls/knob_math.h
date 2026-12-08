@@ -28,7 +28,7 @@
 namespace deluge::ui::controls {
 
 /// @brief How far a gold knob turns: a cable's depth reaches further down, a MIDI CC stops short of the top.
-enum class KnobKind : uint8_t { PARAM, CABLE, MIDI_CC };
+enum class KnobKind : uint8_t { Param, Cable, MidiCc };
 
 /// @brief The kind of knob @p address is turned by.
 [[nodiscard]] KnobKind knob_kind(const project::ParamAddress& address);

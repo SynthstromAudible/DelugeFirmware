@@ -94,19 +94,19 @@ template <std::size_t N>
 		parts[l] = all[l * (4 / N)];
 		lanes[l] = defaults();
 		const auto t = static_cast<float>(l * (4 / N)) / 3.f;
-		set(lanes[l], WarpParam::OSC2_TRANSPOSE, -7.f + (19.f * t));
-		set(lanes[l], WarpParam::SLOT1A_DEPTH, t);
-		set(lanes[l], WarpParam::SLOT1B_DEPTH, 1.f - t);
-		set(lanes[l], WarpParam::SLOT2A_DEPTH, 0.2f + (0.5f * t));
-		set(lanes[l], WarpParam::SLOT2B_DEPTH, 0.9f * t);
-		set(lanes[l], WarpParam::SLOT2A_WET, 1.f - (0.5f * t));
-		set(lanes[l], WarpParam::OSC2_LEVEL, 0.3f * t);
-		set(lanes[l], WarpParam::CUTOFF, 200.f + (15000.f * t * t));
-		set(lanes[l], WarpParam::RESONANCE, 0.6f + (20.f * t));
-		set(lanes[l], WarpParam::SHAPER_AMOUNT, t);
-		set(lanes[l], WarpParam::LPG_LEVEL, 1.f - (0.5f * t));
-		set(lanes[l], WarpParam::LPG_COLOUR, 0.2f + (0.6f * t));
-		set(lanes[l], WarpParam::LPG_DECAY, 0.9f * t);
+		set(lanes[l], WarpParam::Osc2Transpose, -7.f + (19.f * t));
+		set(lanes[l], WarpParam::Slot1aDepth, t);
+		set(lanes[l], WarpParam::Slot1bDepth, 1.f - t);
+		set(lanes[l], WarpParam::Slot2aDepth, 0.2f + (0.5f * t));
+		set(lanes[l], WarpParam::Slot2bDepth, 0.9f * t);
+		set(lanes[l], WarpParam::Slot2aWet, 1.f - (0.5f * t));
+		set(lanes[l], WarpParam::Osc2Level, 0.3f * t);
+		set(lanes[l], WarpParam::Cutoff, 200.f + (15000.f * t * t));
+		set(lanes[l], WarpParam::Resonance, 0.6f + (20.f * t));
+		set(lanes[l], WarpParam::ShaperAmount, t);
+		set(lanes[l], WarpParam::LpgLevel, 1.f - (0.5f * t));
+		set(lanes[l], WarpParam::LpgColour, 0.2f + (0.6f * t));
+		set(lanes[l], WarpParam::LpgDecay, 0.9f * t);
 	}
 	std::vector<PN> values(lanes[0].size());
 	for (std::size_t id = 0; id < values.size(); ++id) {
@@ -147,8 +147,8 @@ describe warp_row("the warp engine row", ${
 	});
 	it("builds the warp stage's block from its params and the note, at unit gain (velocity comes by the matrix)", _ {
 		auto values = defaults();
-		set(values, WarpParam::OSC1_LEVEL, 0.25f);
-		set(values, WarpParam::SLOT1A_DEPTH, 0.5f);
+		set(values, WarpParam::Osc1Level, 0.25f);
+		set(values, WarpParam::Slot1aDepth, 0.5f);
 		const RowContext rc{};
 		const WarpRow::Shared shared = WarpRow::shared_for(sound(), values, rc);
 		const PartInput part{.on = {.note = 60.f, .velocity = 0.5f}};
@@ -179,7 +179,7 @@ describe warp_row("the warp engine row", ${
 
 	it("puts osc 2 its transpose above osc 1", _ {
 		auto values = defaults();
-		set(values, WarpParam::OSC2_TRANSPOSE, 12.f);
+		set(values, WarpParam::Osc2Transpose, 12.f);
 		const auto c = controls_for(values, PartInput{.on = {.note = 60.f}}, RowContext{});
 		expect(c.osc[1].frequency).to_be_within(c.osc[0].frequency * 1e-6f).of(c.osc[0].frequency * 2.f);
 	});
@@ -201,12 +201,12 @@ describe warp_row("the warp engine row", ${
 
 	it("builds the shaper and filter/amp blocks from its params and the note", _ {
 		auto values = defaults();
-		set(values, WarpParam::SHAPER_AMOUNT, 0.3f);
-		set(values, WarpParam::LPG_LEVEL, 0.8f);
-		set(values, WarpParam::LPG_COLOUR, 0.25f);
-		set(values, WarpParam::LPG_DECAY, 0.6f);
-		set(values, WarpParam::CUTOFF, 1200.f);
-		set(values, WarpParam::RESONANCE, 3.f);
+		set(values, WarpParam::ShaperAmount, 0.3f);
+		set(values, WarpParam::LpgLevel, 0.8f);
+		set(values, WarpParam::LpgColour, 0.25f);
+		set(values, WarpParam::LpgDecay, 0.6f);
+		set(values, WarpParam::Cutoff, 1200.f);
+		set(values, WarpParam::Resonance, 3.f);
 		const RowContext rc{.sample_rate = 48000.f};
 		sfp::WarpSound lpg = sound();
 		lpg.tone.filter_amp = sfp::FilterAmpPath::LPG_FOLLOW;

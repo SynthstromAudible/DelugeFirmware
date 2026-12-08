@@ -36,19 +36,19 @@ namespace deluge::instruments::fp {
 
 /// @brief An operator's params, in its block of kWfmOpParams.
 enum class WfmOpParam : uint32_t {
-	COARSE,   ///< Ratio to the note, 0.5 to 32, snapped to 0.5, 1, 2, 3 … 32.
-	FINE,     ///< Semitones on the ratio, −1 to 1.
-	FIXED_HZ, ///< A fixed operator's pitch, 1 Hz to 10 kHz.
-	DETUNE,   ///< Cents, −50 to 50 (ratio or fixed).
-	POSITION, ///< Frame position, 0 to 1.
-	OUTPUT,   ///< Output level, 0 to 1.
-	MOD,      ///< Mod amount, 0 to 1.
-	ATTACK,   ///< Envelope times in seconds, sustain a level.
-	DECAY,
-	SUSTAIN,
-	RELEASE,
+	Coarse,   ///< Ratio to the note, 0.5 to 32, snapped to 0.5, 1, 2, 3 … 32.
+	Fine,     ///< Semitones on the ratio, −1 to 1.
+	FixedHz,  ///< A fixed operator's pitch, 1 Hz to 10 kHz.
+	Detune,   ///< Cents, −50 to 50 (ratio or fixed).
+	Position, ///< Frame position, 0 to 1.
+	Output,   ///< Output level, 0 to 1.
+	Mod,      ///< Mod amount, 0 to 1.
+	Attack,   ///< Envelope times in seconds, sustain a level.
+	Decay,
+	Sustain,
+	Release,
 };
-inline constexpr uint32_t kWfmOpParams = static_cast<uint32_t>(WfmOpParam::RELEASE) + 1; ///< An operator's params.
+inline constexpr uint32_t kWfmOpParams = static_cast<uint32_t>(WfmOpParam::Release) + 1; ///< An operator's params.
 inline constexpr uint32_t kWfmPhaseDepthBase = 66;     ///< Phase depths: + 6·from + to, 0 to 1.
 inline constexpr uint32_t kWfmPositionDepthBase = 102; ///< Position depths: + 6·from + to, −1 to 1.
 inline constexpr uint32_t kWfmCutoff = 138;            ///< The SVF's cutoff, Hz, 20 to 20000.

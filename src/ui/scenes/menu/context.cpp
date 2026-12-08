@@ -343,9 +343,15 @@ MenuContext context_for(const project::Song& model, const bind::Ports* ports, co
 	// The chain an effect target edits when no sound is: the whole kit's, an audio track's or the master's.
 	if (ctx.resolved && !ctx.addresses.slot && chain) {
 		ctx.addresses.chain = chain;
-		ctx.addresses.chain_owner = ctx.is_song_view    ? bind::ChainOwner::SONG
-		                            : ctx.is_audio_clip ? bind::ChainOwner::AUDIO_TRACK
-		                                                : bind::ChainOwner::KIT;
+		if (ctx.is_song_view) {
+			ctx.addresses.chain_owner = bind::ChainOwner::Song;
+		}
+		else if (ctx.is_audio_clip) {
+			ctx.addresses.chain_owner = bind::ChainOwner::AudioTrack;
+		}
+		else {
+			ctx.addresses.chain_owner = bind::ChainOwner::Kit;
+		}
 	}
 
 	return ctx;

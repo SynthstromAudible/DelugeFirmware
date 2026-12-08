@@ -31,17 +31,17 @@ deluge::ui::controls::KnobFocus outputFocus(::Output& output, const ::Clip* clip
 		            deluge::ui::controls::SoundFocus{.slot = {project::SlotAddress::Kind::OUTPUT, id}, .clip = at}};
 	case OutputType::KIT:
 		return {.owner = deluge::ui::controls::ChainFocus{.chain = {project::ChainAddress::Kind::OUTPUT, id},
-		                                                  .owner = deluge::ui::controls::ChainOwner::KIT,
+		                                                  .owner = deluge::ui::controls::ChainOwner::Kit,
 		                                                  .clip = at}};
 	case OutputType::AUDIO:
 		return {.owner = deluge::ui::controls::ChainFocus{.chain = {project::ChainAddress::Kind::OUTPUT, id},
-		                                                  .owner = deluge::ui::controls::ChainOwner::AUDIO_TRACK,
+		                                                  .owner = deluge::ui::controls::ChainOwner::AudioTrack,
 		                                                  .clip = at}};
 	case OutputType::MIDI_OUT:
 		return {.owner = deluge::ui::controls::MidiFocus{.track = project::TrackAddress{id}, .clip = at}};
 	case OutputType::CV:
 		return {.owner =
-		            deluge::ui::controls::NoControlsFocus{.kind = deluge::ui::controls::NoControlsFocus::Kind::CV_TRACK,
+		            deluge::ui::controls::NoControlsFocus{.kind = deluge::ui::controls::NoControlsFocus::Kind::CvTrack,
 		                                                  .track = project::TrackAddress{id},
 		                                                  .clip_id = at ? std::optional{at->clip_id} : std::nullopt}};
 	default:
@@ -75,8 +75,8 @@ deluge::ui::controls::KnobFocus nonAudioDrumFocus(::Kit& kit, const ::Drum& drum
 	}
 	const bool gate = drum.type == DrumType::GATE;
 	return {.owner = deluge::ui::controls::NoControlsFocus{
-	            .kind = gate ? deluge::ui::controls::NoControlsFocus::Kind::GATE_DRUM
-	                         : deluge::ui::controls::NoControlsFocus::Kind::MIDI_DRUM,
+	            .kind = gate ? deluge::ui::controls::NoControlsFocus::Kind::GateDrum
+	                         : deluge::ui::controls::NoControlsFocus::Kind::MidiDrum,
 	            .track = project::TrackAddress{*kit.id()},
 	            .drum = project::KitRowAddress{*kit.id(), *drum.id()},
 	            .clip_id = clip != nullptr ? std::optional{clip->id()} : std::nullopt}};

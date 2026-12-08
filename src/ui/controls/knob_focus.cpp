@@ -70,7 +70,7 @@ std::optional<project::ParamAddress> knob_owner(const KnobFocus& focus) {
 		                             .clip_id = clip_id(sound->clip)};
 	}
 	if (const auto* chain = std::get_if<ChainFocus>(&focus.owner)) {
-		if (chain->owner == ChainOwner::AUDIO_TRACK) {
+		if (chain->owner == ChainOwner::AudioTrack) {
 			return project::ParamAddress{.owner = chain->clip ? project::OwnerId::clip(chain->clip->clip_id)
 			                                                  : project::OwnerId::instrument(chain->chain.id)};
 		}
