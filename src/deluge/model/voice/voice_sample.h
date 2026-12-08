@@ -96,14 +96,14 @@ public:
 	SampleCache* cache = nullptr;
 	bool doneFirstRenderYet = false;
 	bool fudging = false;
-	bool forAudioClip = false;     // This is a wee bit of a hack - but we need to be able to know this
-	bool writingToCache = false;   // Value is only valid if cache assigned
-	bool pingpongReversed = false; // Each unison part bounces on its own, but they share one guide
+	bool writingToCache = false; // Value is only valid if cache assigned
+	// These three share one byte, so VoiceSample stays the same size with ping-pong (each new bool would otherwise
+	// push the members after them along by 4 bytes, and the whole object up to the next 16)
+	bool forAudioClip : 1 = false;     // This is a wee bit of a hack - but we need to be able to know this
+	bool pingpongReversed : 1 = false; // Each unison part bounces on its own, but they share one guide
 
 private:
-	// The loop crossfade's incoming pass runs the other way (ping-pong). Kept with the bools above, where it fits in
-	// their padding
-	bool loopIncomingTurned = false;
+	bool loopIncomingTurned : 1 = false; // The loop crossfade's incoming pass runs the other way (ping-pong)
 
 	// Out of line so it doesn't bloat render() and push its hot path out of the instruction cache
 	[[gnu::noinline]] void considerStartingLoopCrossfade(SamplePlaybackGuide* guide, Sample* sample,
