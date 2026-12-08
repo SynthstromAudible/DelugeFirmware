@@ -164,7 +164,7 @@ Instrument* knob_instrument_of(::Song& song, const deluge::ui::controls::KnobFoc
 		id = sound->kit ? sound->kit : std::optional{sound->slot.id};
 	}
 	else if (const auto* chain = std::get_if<bind::ChainFocus>(&focus.owner);
-	         chain && chain->owner == bind::ChainOwner::KIT) {
+	         chain && chain->owner == bind::ChainOwner::Kit) {
 		id = chain->chain.id;
 	}
 	Output* output = id ? bridge::outputWithId(song, *id) : nullptr;
@@ -276,7 +276,7 @@ bool HostEditSink::write_param(const project::ParamAddress& address, int32_t val
 	// instrument edited, a learned knob's does not.
 	using Resolve = edits::SetParamValue::Resolve;
 	edits::SetParamValue edit{address, value, pos, length,
-	                          resolution == deluge::ui::controls::Resolution::LEARNED ? Resolve::LEARNED
+	                          resolution == deluge::ui::controls::Resolution::Learned ? Resolve::LEARNED
 	                                                                                  : Resolve::WRITE};
 	return counted_apply(edit);
 }

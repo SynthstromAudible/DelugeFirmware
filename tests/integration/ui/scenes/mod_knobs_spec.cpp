@@ -669,9 +669,9 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 			for (const int32_t pos : positions) {
 				for (const int32_t offset : offsets) {
 					const int32_t legacy = view.calculateKnobPosForModEncoderTurn(kind, pos, offset);
-					const auto knob = kind == Kind::PATCH_CABLE ? deluge::ui::controls::KnobKind::CABLE
-					                  : kind == Kind::MIDI      ? deluge::ui::controls::KnobKind::MIDI_CC
-					                                            : deluge::ui::controls::KnobKind::PARAM;
+					const auto knob = kind == Kind::PATCH_CABLE ? deluge::ui::controls::KnobKind::Cable
+					                  : kind == Kind::MIDI      ? deluge::ui::controls::KnobKind::MidiCc
+					                                            : deluge::ui::controls::KnobKind::Param;
 					const int32_t port = deluge::ui::controls::turn(knob, pos, offset);
 					if (legacy != port) {
 						// Name the disagreeing triple rather than just "false is not true".

@@ -20,11 +20,11 @@ plugin::SettingContext setting_context(project::ChainAddress /*chain*/, ChainOwn
 	using Owner = plugin::SettingContext::Owner;
 	using Instrument = plugin::SettingContext::Instrument;
 	switch (owner) {
-	case ChainOwner::KIT:
+	case ChainOwner::Kit:
 		return {.owner = Owner::KIT, .instrument = Instrument::KIT};
-	case ChainOwner::AUDIO_TRACK:
+	case ChainOwner::AudioTrack:
 		return {.owner = Owner::TRACK, .instrument = Instrument::AUDIO};
-	case ChainOwner::SONG:
+	case ChainOwner::Song:
 		break;
 	}
 	return {.owner = Owner::SONG, .instrument = Instrument::NONE};

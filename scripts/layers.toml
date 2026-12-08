@@ -300,6 +300,7 @@ may_include = ["plugin/", "synth/", "dsp/", "base/", "serialization/", "effects/
 name = "ui-controls"
 root = "src/ui/controls"
 prefix = "ui/controls/"
+clean = true
 may_include = [
     "project/",
     "plugin/",

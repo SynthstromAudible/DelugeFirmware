@@ -116,9 +116,9 @@ Target resolve_press(const KnobFocus& focus, const SectionPages& pages, int32_t 
 	if (!on) {
 		switch (at->press) {
 		case PressAction::HOLD_STUTTER:
-			return HostCommand::STUTTER_END;
+			return HostCommand::StutterEnd;
 		case PressAction::MIDI_CC_SELECT:
-			return HostCommand::MIDI_CC_SELECT_OFF;
+			return HostCommand::MidiCcSelectOff;
 		default:
 			return {};
 		}
@@ -134,11 +134,11 @@ Target resolve_press(const KnobFocus& focus, const SectionPages& pages, int32_t 
 		        owner->owner, {.space = project::ParamSpace::ENGINE, .id = *at->press_param}, owner->clip_id)};
 	}
 	case PressAction::HOLD_STUTTER:
-		return HostCommand::STUTTER_BEGIN;
+		return HostCommand::StutterBegin;
 	case PressAction::MIDI_CC_SELECT:
-		return HostCommand::MIDI_CC_SELECT_ON;
+		return HostCommand::MidiCcSelectOn;
 	case PressAction::REVERB_PRESET:
-		return HostCommand::REVERB_PRESET;
+		return HostCommand::ReverbPreset;
 	case PressAction::NEXT_PAGE:
 		return next_page(pages, static_cast<size_t>(slot));
 	case PressAction::TOGGLE_GROUP:

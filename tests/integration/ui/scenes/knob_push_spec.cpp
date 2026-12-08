@@ -408,7 +408,7 @@ Side kit_chain_side(deluge::ui::scenes::spec::SongFixture& f) {
 	Side side;
 	side.song = f.song;
 	side.focus = {.owner = bind::ChainFocus{.chain = {deluge::project::ChainAddress::Kind::OUTPUT, *kit->id()},
-	                                        .owner = bind::ChainOwner::KIT,
+	                                        .owner = bind::ChainOwner::Kit,
 	                                        .clip = deluge::project::ClipAddress{f.clip->id()}}};
 	side.mode_owner = deluge::project::TrackAddress{*kit->id()};
 	return side;
@@ -419,7 +419,7 @@ Side audio_side(deluge::ui::scenes::spec::AudioSongFixture& f) {
 	Side side;
 	side.song = f.song;
 	side.focus = {.owner = bind::ChainFocus{.chain = {deluge::project::ChainAddress::Kind::OUTPUT, *f.output->id()},
-	                                        .owner = bind::ChainOwner::AUDIO_TRACK,
+	                                        .owner = bind::ChainOwner::AudioTrack,
 	                                        .clip = deluge::project::ClipAddress{f.clip->id()}}};
 	side.mode_owner = deluge::project::TrackAddress{*f.output->id()};
 	return side;

@@ -314,16 +314,6 @@ src/synth/types/osc_type.h	readability-identifier-naming	5
 src/synth/types/polyphony_mode.h	house-enumerator-case	5
 src/synth/types/sample_repeat_mode.h	house-enumerator-case	4
 src/synth/types/synth_mode.h	house-enumerator-case	4
-src/ui/controls/board.h	house-enumerator-case	2
-src/ui/controls/board.h	readability-identifier-naming	4
-src/ui/controls/facts.h	house-enumerator-case	4
-src/ui/controls/knob_focus.h	house-enumerator-case	2
-src/ui/controls/knob_focus.h	readability-identifier-naming	4
-src/ui/controls/knob_math.h	house-enumerator-case	2
-src/ui/controls/knob_math.h	readability-identifier-naming	1
-src/ui/controls/resolve.h	readability-identifier-naming	5
-src/ui/controls/sink.h	house-enumerator-case	2
-src/ui/controls/takeover.h	house-enumerator-case	4
 src/ui/gfx/contract.h	cppcoreguidelines-macro-usage	1
 src/ui/gfx/grid/exp_table.cpp	modernize-avoid-c-arrays	1
 src/ui/gfx/grid/exp_table.h	modernize-avoid-c-arrays	1

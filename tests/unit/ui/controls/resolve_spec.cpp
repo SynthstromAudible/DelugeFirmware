@@ -89,9 +89,9 @@ describe resolve("resolving a control", ${
 		p.slots[1].press = plugin::PressAction::HOLD_STUTTER;
 		const SectionPages pages{.current = p};
 		expect(std::get<HostCommand>(resolve_press(KnobFocus{.owner = SongFocus{}}, pages, 1, true)))
-		    .to_equal(HostCommand::STUTTER_BEGIN);
+		    .to_equal(HostCommand::StutterBegin);
 		expect(std::get<HostCommand>(resolve_press(KnobFocus{.owner = SongFocus{}}, pages, 1, false)))
-		    .to_equal(HostCommand::STUTTER_END);
+		    .to_equal(HostCommand::StutterEnd);
 	});
 	it("does nothing on a release except to end a hold or a CC select", _{
 		const SectionPages pages{.current = page(1, 0, 11, 24, plugin::PressAction::NEXT_PAGE)};
@@ -123,13 +123,13 @@ describe resolve("resolving a control", ${
 		Page p = page(0, 0, std::nullopt, 74);
 		p.slots[1].press = plugin::PressAction::MIDI_CC_SELECT;
 		const SectionPages pages{.current = p};
-		expect(std::get<HostCommand>(resolve_press(focus, pages, 1, true))).to_equal(HostCommand::MIDI_CC_SELECT_ON);
-		expect(std::get<HostCommand>(resolve_press(focus, pages, 1, false))).to_equal(HostCommand::MIDI_CC_SELECT_OFF);
+		expect(std::get<HostCommand>(resolve_press(focus, pages, 1, true))).to_equal(HostCommand::MidiCcSelectOn);
+		expect(std::get<HostCommand>(resolve_press(focus, pages, 1, false))).to_equal(HostCommand::MidiCcSelectOff);
 	});
 	it("moves to the next reverb preset", _{
 		const KnobFocus song{.owner = SongFocus{}};
 		expect(std::get<HostCommand>(resolve_press(song, comp_section(0, 1), 0, true)))
-		    .to_equal(HostCommand::REVERB_PRESET);
+		    .to_equal(HostCommand::ReverbPreset);
 	});
 	it("walks a group's pages, skipping another group's", _{
 		const KnobFocus song{.owner = SongFocus{}};
@@ -149,7 +149,7 @@ describe resolve("resolving a control", ${
 		expect(std::holds_alternative<std::monostate>(resolve_turn(KnobFocus{.owner = SongFocus{}}, pages, -1))).to_be_true();
 		expect(std::holds_alternative<std::monostate>(resolve_turn(KnobFocus{.owner = MidiFocus{.track = {5}}}, pages, 0))).to_be_true();
 		expect(std::holds_alternative<std::monostate>(resolve_turn(KnobFocus{}, pages, 0))).to_be_true();
-		const KnobFocus cv{.owner = NoControlsFocus{.kind = NoControlsFocus::Kind::CV_TRACK, .track = {5}, .clip_id = 3}};
+		const KnobFocus cv{.owner = NoControlsFocus{.kind = NoControlsFocus::Kind::CvTrack, .track = {5}, .clip_id = 3}};
 		expect(std::holds_alternative<std::monostate>(resolve_turn(cv, pages, 0))).to_be_true();
 		expect(std::holds_alternative<std::monostate>(resolve_press(cv, pages, 1, false))).to_be_true();
 	});

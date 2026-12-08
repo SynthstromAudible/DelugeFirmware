@@ -81,10 +81,10 @@ class FakeFacts final : public Facts {
 public:
 	explicit FakeFacts(World& world) : world_{world} {
 		outputs_ = {
-		    {kSynth, OwnerId::instrument(1), PlayingOutput::Kind::SYNTH, 11},
-		    {kKit, OwnerId::instrument(2), PlayingOutput::Kind::KIT, 12},
-		    {kAudio, OwnerId::clip(13), PlayingOutput::Kind::AUDIO, 13},
-		    {kMidi, OwnerId::instrument(4), PlayingOutput::Kind::OTHER, 14},
+		    {kSynth, OwnerId::instrument(1), PlayingOutput::Kind::Synth, 11},
+		    {kKit, OwnerId::instrument(2), PlayingOutput::Kind::Kit, 12},
+		    {kAudio, OwnerId::clip(13), PlayingOutput::Kind::Audio, 13},
+		    {kMidi, OwnerId::instrument(4), PlayingOutput::Kind::Other, 14},
 		};
 	}
 	[[nodiscard]] std::optional<int32_t> param_value(const ParamAddress& address) const override {
@@ -156,7 +156,7 @@ public:
 		if (length != 0) {
 			line += " [" + std::to_string(pos) + "+" + std::to_string(length) + "]";
 		}
-		if (resolution != Resolution::LEARNED) {
+		if (resolution != Resolution::Learned) {
 			line += " not learned";
 		}
 		world_.writes.push_back(line);
@@ -350,7 +350,7 @@ context("move_by_cc", _{
 		World world;
 		FakeFacts facts{world};
 		FakeSink sink{world};
-		world.inputs.mode = TakeoverMode::PICKUP;
+		world.inputs.mode = TakeoverMode::Pickup;
 		const ParamAddress address = ParamAddress::of(OwnerId::song(), project::engine_target(kParam));
 		const auto moved = [&](CcMove move) {
 			TakeoverState state{.previous = -30};
@@ -451,7 +451,7 @@ context("dispatch_song_cc and dispatch_output_cc", _{
 
 	it("jumps at a held step region in PICKUP mode, writing over the region", _{
 		Rig rig;
-		rig.world.inputs.mode = TakeoverMode::PICKUP;
+		rig.world.inputs.mode = TakeoverMode::Pickup;
 		rig.world.region_clip = 11;
 		rig.hits.add(kSynth, kParam);
 		rig.at("I1@11#7", 20);
@@ -501,7 +501,7 @@ context("dispatch_song_cc and dispatch_output_cc", _{
 
 	it("keeps each knob's takeover state in the store, by its target and source", _{
 		Rig rig;
-		rig.world.inputs.mode = TakeoverMode::PICKUP;
+		rig.world.inputs.mode = TakeoverMode::Pickup;
 		rig.hits.add(kSynth, kParam);
 		rig.cc(64); // the controller's first value, where the param is: it seeds the state, and nothing moves
 		rig.at("I1@11#7", 20);
@@ -588,7 +588,7 @@ context("dispatch_song_cc and dispatch_output_cc", _{
 context("dispatch_output_bend", _{
 	it("writes (v << 18) - 2^31, with no takeover, no relative flag and no UI follow", _{
 		Rig rig;
-		rig.world.inputs.mode = TakeoverMode::PICKUP;
+		rig.world.inputs.mode = TakeoverMode::Pickup;
 		rig.hits.add(kSynth, kParam, kBend, /*relative=*/true);
 		for (const uint16_t value : {0, 8192, 16383}) {
 			(void)rig.bend(value);

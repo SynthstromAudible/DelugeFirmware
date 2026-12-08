@@ -195,7 +195,7 @@ describe fake_plugin("a second plugin's controls, on a second board", ${
 				const project::Song song = fake_song(2);
 				const ui::controls::Target t =
 				    ui::controls::resolve_press(kFake, ui::controls::section_pages(song, kFake, sources(board)), 0, true);
-				expect(std::get<ui::controls::HostCommand>(t)).to_equal(ui::controls::HostCommand::STUTTER_BEGIN);
+				expect(std::get<ui::controls::HostCommand>(t)).to_equal(ui::controls::HostCommand::StutterBegin);
 				const bool keeps = ui::controls::section_keeps_stutter(song, kFake, 2, sources(board));
 				expect(keeps).to_be_true();
 				expect(ui::controls::resolve_section(kFake, 2, 2, true, {.keeps_stutter = keeps}).end_stutter).to_be_false();
@@ -206,9 +206,9 @@ describe fake_plugin("a second plugin's controls, on a second board", ${
 		});
 	}
 	it("refuses a section past the 3-section board's last", _{
-		expect(ui::controls::map_input(kSmallBoard, {ui::controls::Physical::Kind::SECTION_BUTTON, 3}).has_value()).to_be_false();
-		expect(ui::controls::map_input(kSmallBoard, {ui::controls::Physical::Kind::SECTION_BUTTON, 2}).has_value()).to_be_true();
-		expect(ui::controls::map_input(kSmallBoard, {ui::controls::Physical::Kind::SLOT_ENCODER, 1}).has_value()).to_be_false();
+		expect(ui::controls::map_input(kSmallBoard, {ui::controls::Physical::Kind::SectionButton, 3}).has_value()).to_be_false();
+		expect(ui::controls::map_input(kSmallBoard, {ui::controls::Physical::Kind::SectionButton, 2}).has_value()).to_be_true();
+		expect(ui::controls::map_input(kSmallBoard, {ui::controls::Physical::Kind::SlotEncoder, 1}).has_value()).to_be_false();
 		// A mode saved past the board's last section is its last section.
 		const project::Song song = fake_song(5);
 		expect(int{ui::controls::knob_mode(song, kFake, kSmallBoard)}).to_equal(2);

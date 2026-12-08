@@ -160,13 +160,13 @@ describe param_sink("a param menu's writes and reads through the app", ${
 		expect(sink_lands(*kit.song, kChainLpf,
 		                  {.chain = deluge::project::ChainAddress{deluge::project::ChainAddress::Kind::OUTPUT,
 		                                                          *kit.instrument->id()},
-		                   .chain_owner = ChainOwner::KIT,
+		                   .chain_owner = ChainOwner::Kit,
 		                   .clip = kitClip},
 		                  0x33333333))
 		    .to_be_true();
 		expect(sink_lands(*kit.song, kChainLpf,
 		                  {.chain = deluge::project::ChainAddress{deluge::project::ChainAddress::Kind::SONG},
-		                   .chain_owner = ChainOwner::SONG},
+		                   .chain_owner = ChainOwner::Song},
 		                  0x44444444))
 		    .to_be_true();
 
@@ -174,7 +174,7 @@ describe param_sink("a param menu's writes and reads through the app", ${
 		expect(sink_lands(*audio.song, kChainLpf,
 		                  {.chain = deluge::project::ChainAddress{deluge::project::ChainAddress::Kind::OUTPUT,
 		                                                          *audio.output->id()},
-		                   .chain_owner = ChainOwner::AUDIO_TRACK,
+		                   .chain_owner = ChainOwner::AudioTrack,
 		                   .clip = deluge::project::ClipAddress{audio.clip->id()}},
 		                  0x55555555))
 		    .to_be_true();
@@ -249,7 +249,7 @@ describe param_sink("a param menu's writes and reads through the app", ${
 		const ParamAddress lpf = synth_lpf(synth);
 		bool taken = false;
 		const std::optional<uint32_t> sent =
-		    feedback_stamp(synth, [&] { taken = deluge::gui::shell_host::host_ports().controls_sink->write_param(lpf, 0x10000000, 0, 24, deluge::ui::controls::Resolution::KNOB); });
+		    feedback_stamp(synth, [&] { taken = deluge::gui::shell_host::host_ports().controls_sink->write_param(lpf, 0x10000000, 0, 24, deluge::ui::controls::Resolution::Knob); });
 		expect(taken).to_be_true();
 		expect(sent).to_equal(std::optional{0u});
 		const deluge::project::DocAutoParam* record = synth.song->project.resolveParam(lpf);
@@ -262,7 +262,7 @@ describe param_sink("a param menu's writes and reads through the app", ${
 	it("deletes a param's automation by address, one undo step", _ {
 		spec::SongFixture synth = spec::make_synth_song();
 		const ParamAddress lpf = synth_lpf(synth);
-		expect(deluge::gui::shell_host::host_ports().controls_sink->write_param(lpf, 0x10000000, 0, 24, deluge::ui::controls::Resolution::KNOB)).to_be_true();
+		expect(deluge::gui::shell_host::host_ports().controls_sink->write_param(lpf, 0x10000000, 0, 24, deluge::ui::controls::Resolution::Knob)).to_be_true();
 		changeRootUI(&sessionView); // an undo step opens only with a view as the current UI
 		actionLogger.deleteAllLogs();
 		expect(deluge::gui::shell_host::host_ports().writes->delete_automation(lpf)).to_be_true();
@@ -286,7 +286,7 @@ describe param_sink("a param menu's writes and reads through the app", ${
 		lpf.owner.id += 1000;
 		const Target cable = cable_target(PatchSource::ENVELOPE_1, deluge::modulation::params::LOCAL_LPF_RESONANCE);
 		expect(deluge::gui::shell_host::host_ports().writes->write({.target = cable, .where = nowhere, .param_value = 1})).to_be_false();
-		expect(deluge::gui::shell_host::host_ports().controls_sink->write_param(lpf, 0x10000000, 0, 0, deluge::ui::controls::Resolution::KNOB)).to_be_false();
+		expect(deluge::gui::shell_host::host_ports().controls_sink->write_param(lpf, 0x10000000, 0, 0, deluge::ui::controls::Resolution::Knob)).to_be_false();
 		expect(deluge::gui::shell_host::host_ports().writes->delete_automation(lpf)).to_be_false();
 	});
 

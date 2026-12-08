@@ -301,10 +301,10 @@ describe learned_sink("the sink's learned members, as the app applies them", $ {
 		const ParamAddress cable = cableOf(f, *f.clip);
 		RootView root;
 		controls::Sink& sink = *deluge::gui::shell_host::host_ports().controls_sink;
-		expect(sink.write_param(cable, 1 << 26, 0, 0, controls::Resolution::LEARNED)).to_be_true();
+		expect(sink.write_param(cable, 1 << 26, 0, 0, controls::Resolution::Learned)).to_be_true();
 		expect(valueOf(*f.song, cable)).to_equal(std::optional<int32_t>{1 << 26}, "the cable depth");
 		expect(static_cast<Instrument*>(f.instrument)->editedByUser).to_be_false();
-		expect(sink.write_param(lpf, 1 << 26, 0, 0, controls::Resolution::KNOB)).to_be_true();
+		expect(sink.write_param(lpf, 1 << 26, 0, 0, controls::Resolution::Knob)).to_be_true();
 		expect(static_cast<Instrument*>(f.instrument)->editedByUser).to_be_true();
 		deluge::ui::scenes::spec::make_current(saved);
 	});
@@ -487,17 +487,17 @@ describe learned_facts("the facts a learned dispatch reads", $ {
 			using PlayingOutput = controls::PlayingOutput;
 			expect(outputs[0]).to_equal(PlayingOutput{.owner = ControlsAddress{Kind::OUTPUT, *w.synth.instrument->id()},
 			                                          .param_owner = OwnerId::instrument(*w.synth.instrument->id()),
-			                                          .kind = PlayingOutput::Kind::SYNTH,
+			                                          .kind = PlayingOutput::Kind::Synth,
 			                                          .clip_id = w.synth.clip->id()},
 			                            "the first output");
 			expect(outputs[1]).to_equal(PlayingOutput{.owner = ControlsAddress{Kind::OUTPUT, *w.kit.instrument->id()},
 			                                          .param_owner = OwnerId::instrument(*w.kit.instrument->id()),
-			                                          .kind = PlayingOutput::Kind::KIT,
+			                                          .kind = PlayingOutput::Kind::Kit,
 			                                          .clip_id = w.kit.clip->id()},
 			                            "the second output");
 			expect(outputs[2]).to_equal(PlayingOutput{.owner = ControlsAddress{Kind::OUTPUT, *w.audio->id()},
 			                                          .param_owner = OwnerId::clip(w.audioClip->id()),
-			                                          .kind = PlayingOutput::Kind::AUDIO,
+			                                          .kind = PlayingOutput::Kind::Audio,
 			                                          .clip_id = w.audioClip->id()},
 			                            "the third output");
 		}
@@ -536,7 +536,7 @@ describe learned_facts("the facts a learned dispatch reads", $ {
 		for (const controls::PlayingOutput& output : outputs) {
 			const auto rows = facts.sound_rows(output.clip_id);
 			rowCount += rows.size();
-			if (output.kind == controls::PlayingOutput::Kind::KIT) {
+			if (output.kind == controls::PlayingOutput::Kind::Kit) {
 				kitRows.assign(rows.begin(), rows.end());
 			}
 		}
@@ -570,7 +570,7 @@ describe learned_facts("the facts a learned dispatch reads", $ {
 			TakeoverSetting mode{MIDITakeoverMode::SCALE};
 			Transport transport{RecordingMode::NORMAL};
 			const controls::TakeoverInputs inputs = facts.takeover_inputs(true);
-			expect(int(inputs.mode)).to_equal(int(controls::TakeoverMode::SCALE), "the takeover mode");
+			expect(int(inputs.mode)).to_equal(int(controls::TakeoverMode::Scale), "the takeover mode");
 			expect(inputs.cable_relative).to_be_true("the cable's relative flag");
 			expect(inputs.recording).to_be_true("the recording flag");
 			expect(inputs.step_editing).to_be_false("the step editing flag");
@@ -580,7 +580,7 @@ describe learned_facts("the facts a learned dispatch reads", $ {
 			TakeoverSetting mode{MIDITakeoverMode::PICKUP};
 			Transport transport{RecordingMode::OFF};
 			const controls::TakeoverInputs inputs = facts.takeover_inputs(false);
-			expect(int(inputs.mode)).to_equal(int(controls::TakeoverMode::PICKUP), "the takeover mode");
+			expect(int(inputs.mode)).to_equal(int(controls::TakeoverMode::Pickup), "the takeover mode");
 			expect(inputs.cable_relative).to_be_false("the cable's relative flag");
 			expect(inputs.recording).to_be_false("the recording flag");
 		}

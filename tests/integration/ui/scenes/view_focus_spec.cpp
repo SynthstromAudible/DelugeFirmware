@@ -211,7 +211,7 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		view.setActiveModControllableTimelineCounter(f.clip, false);
 		const ui::controls::KnobFocus chain{.owner = ui::controls::ChainFocus{
 		    .chain = {project::ChainAddress::Kind::OUTPUT, *kit->id()},
-		    .owner = ui::controls::ChainOwner::KIT,
+		    .owner = ui::controls::ChainOwner::Kit,
 		    .clip = project::ClipAddress{f.clip->id()}}};
 		expect(focus().owner).to_equal(chain.owner);
 		view.releaseActiveModControllable();
@@ -224,7 +224,7 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		view.setActiveModControllableTimelineCounter(f.clip, false);
 		const ui::controls::KnobFocus want{.owner = ui::controls::ChainFocus{
 		    .chain = {project::ChainAddress::Kind::OUTPUT, *f.output->id()},
-		    .owner = ui::controls::ChainOwner::AUDIO_TRACK,
+		    .owner = ui::controls::ChainOwner::AudioTrack,
 		    .clip = project::ClipAddress{f.clip->id()}}};
 		expect(focus().owner).to_equal(want.owner);
 		view.releaseActiveModControllable();
@@ -251,7 +251,7 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		deluge::ui::scenes::spec::make_current(cv.song);
 		view.setActiveModControllableTimelineCounter(cv.clip, false);
 		const ui::controls::KnobFocus empty{.owner = ui::controls::NoControlsFocus{
-		    .kind = ui::controls::NoControlsFocus::Kind::CV_TRACK,
+		    .kind = ui::controls::NoControlsFocus::Kind::CvTrack,
 		    .track = project::TrackAddress{*cv.instrument->id()},
 		    .clip_id = cv.clip->id()}};
 		expect(focus().owner).to_equal(empty.owner);
@@ -278,13 +278,13 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		};
 		const ui::controls::KnobFocus midi_in_clip = focus_on(*midi, true);
 		const ui::controls::KnobFocus want_midi{.owner = ui::controls::NoControlsFocus{
-		    .kind = ui::controls::NoControlsFocus::Kind::MIDI_DRUM,
+		    .kind = ui::controls::NoControlsFocus::Kind::MidiDrum,
 		    .track = project::TrackAddress{kit},
 		    .drum = project::KitRowAddress{kit, *midi->id()},
 		    .clip_id = f.clip->id()}};
 		expect(midi_in_clip.owner).to_equal(want_midi.owner);
 		const ui::controls::KnobFocus want_gate{.owner = ui::controls::NoControlsFocus{
-		    .kind = ui::controls::NoControlsFocus::Kind::GATE_DRUM,
+		    .kind = ui::controls::NoControlsFocus::Kind::GateDrum,
 		    .track = project::TrackAddress{kit},
 		    .drum = project::KitRowAddress{kit, *gate->id()}}};
 		const ui::controls::KnobFocus gate_no_clip = focus_on(*gate, false);
