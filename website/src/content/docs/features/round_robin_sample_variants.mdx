@@ -103,9 +103,8 @@ exactly one slot ever matches and this is the straightforward velocity switch it
 Velocities that fall in a gap between configured ranges play slot 1, so a zone always makes a sound.
 
 This differs from an MPC, where overlapping layers sound _together_ - a Deluge voice plays one sample per
-oscillator, so the overlap alternates instead of stacking. The cycle position is carried across bands rather
-than kept per band, so alternating hard and soft hits keeps working through each band's takes instead of
-sticking on the first one.
+oscillator, so the overlap alternates instead of stacking. Each band keeps its own place in the cycle, so
+alternating hard and soft hits steps through each band's takes in turn.
 
 ## Shortcuts
 

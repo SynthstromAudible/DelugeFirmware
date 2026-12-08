@@ -135,10 +135,10 @@ TEST(MultisampleRangeVariantSlots, noAlternatesLoadedWhenCountIsZero) {
 }
 
 TEST(MultisampleRangeVariantSlots, hasAlternateLoadedRequiresNonNullPointerInSlot) {
-	RoundRobinAlternates alts{};
+	SampleTable alts{};
 	CHECK_FALSE(MultisampleRange::hasAlternateLoaded(0, 1, &alts)); // slot ptr is null
 
-	alts.slots[0] = reinterpret_cast<SampleHolderForVoice*>(1); // fake non-null
+	alts.slots[1] = reinterpret_cast<SampleHolderForVoice*>(1); // fake non-null
 	CHECK_TRUE(MultisampleRange::hasAlternateLoaded(0, 1, &alts));
 	CHECK_FALSE(MultisampleRange::hasAlternateLoaded(1, 1, &alts)); // idx >= count
 }
@@ -146,7 +146,7 @@ TEST(MultisampleRangeVariantSlots, hasAlternateLoadedRequiresNonNullPointerInSlo
 TEST(MultisampleRangeVariantSlots, nextSlotToPopulateStartsAtZeroAndCapsAtMax) {
 	CHECK_EQUAL(0u, MultisampleRange::getNextAlternateSlotToPopulate(0));
 	CHECK_EQUAL(2u, MultisampleRange::getNextAlternateSlotToPopulate(2));
-	CHECK_EQUAL(3u, MultisampleRange::getNextAlternateSlotToPopulate(3)); // caps at kMaxRoundRobinAlternates
+	CHECK_EQUAL(3u, MultisampleRange::getNextAlternateSlotToPopulate(3)); // caps at kMaxSampleTable
 }
 
 TEST(MultisampleRangeVariantSlots, canPopulateSlotEnforcesSequentialFill) {
@@ -201,7 +201,7 @@ TEST(MultisampleRoundRobinVelocityMode, allDefaultFullRangeCyclesEverySlot) {
 	// Every slot defaults to the full 1-127 range, so every slot matches at any velocity and the
 	// whole pool round-robins - the same thing an MPC pad does before you narrow any layer, except
 	// it stacks them where we alternate.
-	RoundRobinAlternates alts{};
+	SampleTable alts{};
 	uint8_t rrIndex = 0;
 	CHECK_EQUAL(0, MultisampleRange::resolveVelocitySlotIndex(3, 1, &alts, rrIndex));
 	CHECK_EQUAL(1, MultisampleRange::resolveVelocitySlotIndex(3, 64, &alts, rrIndex));
@@ -211,7 +211,7 @@ TEST(MultisampleRoundRobinVelocityMode, allDefaultFullRangeCyclesEverySlot) {
 }
 
 TEST(MultisampleRoundRobinVelocityMode, velocityInsideExactlyOneSlotRangeMatchesThatSlot) {
-	RoundRobinAlternates alts{};
+	SampleTable alts{};
 	alts.velocityRangeMin[0] = 1;
 	alts.velocityRangeMax[0] = 40;
 	alts.velocityRangeMin[1] = 41;
@@ -230,7 +230,7 @@ TEST(MultisampleRoundRobinVelocityMode, velocityInsideExactlyOneSlotRangeMatches
 
 TEST(MultisampleRoundRobinVelocityMode, velocityInGapFallsBackToSlotZero) {
 	// Slots cover 1-40 and 61-127; 41-60 is an unconfigured gap.
-	RoundRobinAlternates alts{};
+	SampleTable alts{};
 	alts.velocityRangeMin[0] = 1;
 	alts.velocityRangeMax[0] = 40;
 	alts.velocityRangeMin[1] = 61;
@@ -241,7 +241,7 @@ TEST(MultisampleRoundRobinVelocityMode, velocityInGapFallsBackToSlotZero) {
 }
 
 TEST(MultisampleRoundRobinVelocityMode, overlappingRangesCycleBetweenTheMatchingSlots) {
-	RoundRobinAlternates alts{};
+	SampleTable alts{};
 	alts.velocityRangeMin[0] = 1;
 	alts.velocityRangeMax[0] = 100;
 	alts.velocityRangeMin[1] = 50;
@@ -262,7 +262,7 @@ TEST(MultisampleRoundRobinVelocityMode, overlappingRangesCycleBetweenTheMatching
 TEST(MultisampleRoundRobinVelocityMode, velocityLayersEachRoundRobinTheirOwnTakes) {
 	// The combination this buys us over a plain velocity switch: two layers of two takes each.
 	// Slots 0-1 cover soft, slots 2-3 cover hard.
-	RoundRobinAlternates alts{};
+	SampleTable alts{};
 	alts.velocityRangeMin[0] = 1;
 	alts.velocityRangeMax[0] = 64;
 	alts.velocityRangeMin[1] = 1;
@@ -282,23 +282,62 @@ TEST(MultisampleRoundRobinVelocityMode, velocityLayersEachRoundRobinTheirOwnTake
 	CHECK_EQUAL(1, soft2);
 	CHECK_EQUAL(0, soft3);
 
-	// ...and hard hits stay inside the hard pair, which is the guarantee that matters. Which of the
-	// two you land on first depends on where the cycle had got to, since rrIndex is a position
-	// carried across bands rather than per-band state. That is the useful way round: alternating
-	// soft and hard hits keeps walking through each band's takes, where resetting per band would
-	// pin you to the first take of each forever.
+	// ...and hard hits cycle through the hard pair, from its first take, whatever the soft band did.
 	uint8_t hard1 = MultisampleRange::resolveVelocitySlotIndex(3, 100, &alts, rrIndex);
 	uint8_t hard2 = MultisampleRange::resolveVelocitySlotIndex(3, 100, &alts, rrIndex);
 	uint8_t hard3 = MultisampleRange::resolveVelocitySlotIndex(3, 100, &alts, rrIndex);
-	CHECK_EQUAL(3, hard1);
-	CHECK_EQUAL(2, hard2);
-	CHECK_EQUAL(3, hard3);
+	CHECK_EQUAL(2, hard1);
+	CHECK_EQUAL(3, hard2);
+	CHECK_EQUAL(2, hard3);
+}
+
+TEST(MultisampleRoundRobinVelocityMode, alternatingSoftAndHardHitsEachCycleTheirOwnTakes) {
+	// Soft, hard, soft, hard...: each band keeps its own place, so neither gets stuck on one take.
+	SampleTable alts{};
+	alts.velocityRangeMin[0] = 1;
+	alts.velocityRangeMax[0] = 64;
+	alts.velocityRangeMin[1] = 1;
+	alts.velocityRangeMax[1] = 64;
+	alts.velocityRangeMin[2] = 65;
+	alts.velocityRangeMax[2] = 127;
+	alts.velocityRangeMin[3] = 65;
+	alts.velocityRangeMax[3] = 127;
+
+	uint8_t rrIndex = 0;
+	const uint8_t expected[] = {0, 2, 1, 3, 0, 2, 1, 3};
+	for (uint8_t hit = 0; hit < 8; hit++) {
+		uint8_t velocity = (hit % 2 == 0) ? 30 : 100;
+		CHECK_EQUAL(expected[hit], MultisampleRange::resolveVelocitySlotIndex(3, velocity, &alts, rrIndex));
+	}
+}
+
+TEST(MultisampleRoundRobinVelocityMode, cycleSurvivesThePlayClockWrapping) {
+	// Hundreds of hits wrap the per-slot play stamps; each band must keep alternating throughout.
+	SampleTable alts{};
+	alts.velocityRangeMin[0] = 1;
+	alts.velocityRangeMax[0] = 64;
+	alts.velocityRangeMin[1] = 1;
+	alts.velocityRangeMax[1] = 64;
+	alts.velocityRangeMin[2] = 65;
+	alts.velocityRangeMax[2] = 127;
+	uint8_t rrIndex = 0;
+	uint8_t lastSoft = 255;
+	for (int32_t hit = 0; hit < 1000; hit++) {
+		uint8_t slot = MultisampleRange::resolveVelocitySlotIndex(2, (hit % 3 == 0) ? 100 : 30, &alts, rrIndex);
+		if (hit % 3 == 0) {
+			CHECK_EQUAL(2, slot);
+		}
+		else {
+			CHECK(slot != lastSoft);
+			lastSoft = slot;
+		}
+	}
 }
 
 TEST(MultisampleRoundRobinVelocityMode, sentinel128ClampsToMaxVelocity) {
 	// voice.cpp treats velocity == 128 as an internal "max" sentinel, never a real pad-hit
 	// velocity. It must clamp to 127 rather than fail to match any slot's (max-127) range.
-	RoundRobinAlternates alts{};
+	SampleTable alts{};
 	alts.velocityRangeMin[0] = 1;
 	alts.velocityRangeMax[0] = 100;
 	alts.velocityRangeMin[1] = 101;
@@ -323,7 +362,7 @@ TEST_GROUP(MultisampleVelocityRangeCompaction){};
 
 namespace {
 /// The bands a folder import of vel20/vel50/vel90/vel127 produces.
-void setUpFourVelocityLayers(RoundRobinAlternates& alts) {
+void setUpFourVelocityLayers(SampleTable& alts) {
 	const uint8_t mins[kMaxRoundRobinSlots] = {1, 36, 71, 109};
 	const uint8_t maxs[kMaxRoundRobinSlots] = {35, 70, 108, 127};
 	for (int i = 0; i < kMaxRoundRobinSlots; i++) {
@@ -334,7 +373,7 @@ void setUpFourVelocityLayers(RoundRobinAlternates& alts) {
 } // namespace
 
 TEST(MultisampleVelocityRangeCompaction, bandsFollowTheSamplesThatMovedDown) {
-	RoundRobinAlternates alts;
+	SampleTable alts;
 	setUpFourVelocityLayers(alts);
 
 	// Clear UI "SLOT 2" - alternate index 0 - out of a full four-slot zone.
@@ -354,7 +393,7 @@ TEST(MultisampleVelocityRangeCompaction, bandsFollowTheSamplesThatMovedDown) {
 }
 
 TEST(MultisampleVelocityRangeCompaction, everyVelocityStillResolvesToALoadedSlot) {
-	RoundRobinAlternates alts;
+	SampleTable alts;
 	setUpFourVelocityLayers(alts);
 	MultisampleRange::compactVelocityRangesAfterClear(alts, 0, 3);
 
@@ -371,7 +410,7 @@ TEST(MultisampleVelocityRangeCompaction, everyVelocityStillResolvesToALoadedSlot
 }
 
 TEST(MultisampleVelocityRangeCompaction, clearingTheTopSlotOnlyResetsThatSlot) {
-	RoundRobinAlternates alts;
+	SampleTable alts;
 	setUpFourVelocityLayers(alts);
 
 	// Clear UI "SLOT 4" - the last alternate. Nothing shifts; only its band resets.

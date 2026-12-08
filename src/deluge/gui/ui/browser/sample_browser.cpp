@@ -1968,13 +1968,13 @@ skipOctaveCorrection:
 	// from earlier manual use (only ranges[1..] got deleted above) - the loop below is about to
 	// repopulate it from the folder's contents, so start from a clean slate rather than mixing stale
 	// alternate data with the newly imported set.
-	static_cast<MultisampleRange*>(soundEditor.currentMultiRange)->clearAllAlternates();
+	static_cast<MultisampleRange*>(soundEditor.currentMultiRange)->clearAllAlternates(*soundEditor.currentSound);
 
 	// Samples that share a note become round-robin alternates of one shared range instead of each
 	// getting - or, as used to happen, silently losing - their own range. A group holds at most
-	// kMaxRoundRobinAlternates + 1 samples (one primary + up to 3 alternates); any further same-note
+	// kMaxSampleTable + 1 samples (one primary + up to 3 alternates); any further same-note
 	// sample is dropped, the same as every duplicate used to be before this existed.
-	constexpr int32_t kMaxGroupMembers = kMaxRoundRobinAlternates + 1;
+	constexpr int32_t kMaxGroupMembers = kMaxSampleTable + 1;
 	Sample* groupMembers[kMaxGroupMembers];
 	uint8_t groupVelocities[kMaxGroupMembers];
 	bool groupHasVelocity[kMaxGroupMembers];
@@ -2239,7 +2239,7 @@ getOut:
 				// This drum is reused for the first sample of the new kit. Any round-robin variants it had
 				// would otherwise stay, and it would alternate between the new sample and them.
 				if (source->hasMultisampleRanges()) {
-					static_cast<MultisampleRange*>(range)->clearAllAlternates();
+					static_cast<MultisampleRange*>(range)->clearAllAlternates(*drum);
 				}
 			}
 

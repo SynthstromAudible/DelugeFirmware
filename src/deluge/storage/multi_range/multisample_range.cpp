@@ -17,6 +17,7 @@
 
 #include "storage/multi_range/multisample_range.h"
 #include "memory/general_memory_allocator.h"
+#include "processing/sound/sound.h"
 #include "util/functions.h"
 #include <cstddef>
 #include <new>
@@ -35,17 +36,16 @@ static_assert(offsetof(MultisampleRange, rrIndex) == offsetof(MultisampleRange, 
 // Per-zone overhead when no alternates are loaded: pointer (4) + rrCount (1) + rrIndex (1) + rrMode (1)
 // + lastResolvedSlotIndex (1) = 8 bytes (no padding needed). This bound also guarantees the
 // baseline-zero-cost property RRMode::Velocity depends on: per-slot velocity ranges live in
-// RoundRobinAlternates (see below), not as new fields here, so a zone that never touches
+// SampleTable (see below), not as new fields here, so a zone that never touches
 // round-robin at all - Velocity mode included - pays nothing beyond this unchanged 8 bytes.
 static_assert(sizeof(MultisampleRange) <= sizeof(MultiRange) + sizeof(SampleHolderForVoice) + sizeof(void*) + 8,
               "MultisampleRange grew unexpectedly — check for unintended member additions");
-// RoundRobinAlternates itself is only allocated once a zone actually uses round-robin (first
+// The SampleTable itself is only allocated once a zone actually uses round-robin (first
 // alternate load, or first velocity-range edit); this bound just guards against unintended growth
-// of that allocation. kMaxRoundRobinAlternates pointers for slots[], plus one uint8_t per slot
-// (kMaxRoundRobinSlots) for each of velocityRangeMin/velocityRangeMax - no padding, since the
-// pointer array's own size is already pointer-aligned before the trailing uint8_t arrays begin.
-static_assert(sizeof(RoundRobinAlternates) == sizeof(void*) * kMaxRoundRobinAlternates + 2 * kMaxRoundRobinSlots,
-              "RoundRobinAlternates grew unexpectedly — check for unintended member additions");
+// of that allocation: a pointer per slot, then a byte per slot for each of velocityRangeMin, velocityRangeMax and
+// lastPlayed, and playClock, plus padding up to the pointer alignment.
+static_assert(sizeof(SampleTable) <= sizeof(void*) * kMaxRoundRobinSlots + 3 * kMaxRoundRobinSlots + alignof(void*),
+              "SampleTable grew unexpectedly — check for unintended member additions");
 
 MultisampleRange::MultisampleRange()
     : alternates(nullptr), rrCount(0), rrIndex(0), rrMode(RRMode::Cycle), lastResolvedSlotIndex(0) {
@@ -53,7 +53,7 @@ MultisampleRange::MultisampleRange()
 
 MultisampleRange::~MultisampleRange() {
 	if (alternates != nullptr) {
-		for (int32_t i = 0; i < kMaxRoundRobinAlternates; i++) {
+		for (int32_t i = 1; i < kMaxRoundRobinSlots; i++) {
 			if (alternates->slots[i] != nullptr) {
 				alternates->slots[i]->~SampleHolderForVoice();
 				GeneralMemoryAllocator::get().dealloc(alternates->slots[i]);
@@ -72,7 +72,7 @@ Error MultisampleRange::loadAllAudioFiles(bool reversed, bool mayActuallyReadFil
 	// report the first error encountered.
 	Error error = sampleHolder.loadFile(reversed, false, mayActuallyReadFiles, CLUSTER_ENQUEUE, nullptr, true);
 	if (alternates != nullptr) {
-		for (int32_t i = 0; i < rrCount; i++) {
+		for (int32_t i = 1; i <= rrCount; i++) {
 			if (alternates->slots[i] != nullptr) {
 				Error alternateError = alternates->slots[i]->loadFile(reversed, false, mayActuallyReadFiles,
 				                                                      CLUSTER_ENQUEUE, nullptr, true);
@@ -88,7 +88,7 @@ Error MultisampleRange::loadAllAudioFiles(bool reversed, bool mayActuallyReadFil
 void MultisampleRange::detachAllAudioFiles() {
 	sampleHolder.setAudioFile(nullptr);
 	if (alternates != nullptr) {
-		for (int32_t i = 0; i < rrCount; i++) {
+		for (int32_t i = 1; i <= rrCount; i++) {
 			if (alternates->slots[i] != nullptr) {
 				alternates->slots[i]->setAudioFile(nullptr);
 			}
@@ -96,36 +96,36 @@ void MultisampleRange::detachAllAudioFiles() {
 	}
 }
 
-RoundRobinAlternates* MultisampleRange::ensureAlternates() {
+SampleTable* MultisampleRange::ensureAlternates() {
 	if (alternates == nullptr) {
-		void* mem = GeneralMemoryAllocator::get().allocLowSpeed(sizeof(RoundRobinAlternates));
+		void* mem = GeneralMemoryAllocator::get().allocLowSpeed(sizeof(SampleTable));
 		if (mem == nullptr) {
 			return nullptr;
 		}
-		alternates = new (mem) RoundRobinAlternates;
+		alternates = new (mem) SampleTable;
 	}
 	return alternates;
 }
 
 SampleHolderForVoice* MultisampleRange::ensureAlternateHolder(uint8_t alternateSlotIndex) {
-	if (alternateSlotIndex >= kMaxRoundRobinAlternates) {
+	if (alternateSlotIndex >= kMaxSampleTable) {
 		return nullptr;
 	}
 
-	RoundRobinAlternates* alternateTable = ensureAlternates();
+	SampleTable* alternateTable = ensureAlternates();
 	if (alternateTable == nullptr) {
 		return nullptr;
 	}
 
-	if (alternateTable->slots[alternateSlotIndex] == nullptr) {
+	if (alternateTable->slots[alternateSlotIndex + 1] == nullptr) {
 		void* mem = GeneralMemoryAllocator::get().allocLowSpeed(sizeof(SampleHolderForVoice));
 		if (mem == nullptr) {
 			return nullptr;
 		}
-		alternateTable->slots[alternateSlotIndex] = new (mem) SampleHolderForVoice();
+		alternateTable->slots[alternateSlotIndex + 1] = new (mem) SampleHolderForVoice();
 	}
 
-	return alternateTable->slots[alternateSlotIndex];
+	return alternateTable->slots[alternateSlotIndex + 1];
 }
 
 void MultisampleRange::clearAlternateSlot(uint8_t alternateSlotIndex) {
@@ -133,17 +133,17 @@ void MultisampleRange::clearAlternateSlot(uint8_t alternateSlotIndex) {
 		return;
 	}
 
-	SampleHolderForVoice* holderToDelete = alternates->slots[alternateSlotIndex];
+	SampleHolderForVoice* holderToDelete = alternates->slots[alternateSlotIndex + 1];
 	holderToDelete->~SampleHolderForVoice();
 	GeneralMemoryAllocator::get().dealloc(holderToDelete);
 
-	for (uint8_t i = alternateSlotIndex; i + 1 < rrCount; i++) {
+	for (uint8_t i = alternateSlotIndex + 1; i < rrCount; i++) {
 		alternates->slots[i] = alternates->slots[i + 1];
 	}
 
 	compactVelocityRangesAfterClear(*alternates, alternateSlotIndex, rrCount);
 
-	alternates->slots[rrCount - 1] = nullptr;
+	alternates->slots[rrCount] = nullptr;
 	rrCount--;
 
 	uint8_t poolSize = rrCount + 1;
@@ -155,7 +155,8 @@ void MultisampleRange::clearAlternateSlot(uint8_t alternateSlotIndex) {
 	}
 }
 
-void MultisampleRange::clearAllAlternates() {
+void MultisampleRange::clearAllAlternates(Sound& sound) {
+	sound.killAllVoices();
 	while (rrCount > 0) {
 		clearAlternateSlot(0);
 	}
@@ -173,7 +174,7 @@ SampleHolderForVoice* MultisampleRange::getVariantHolder(uint8_t slotIndex) {
 		return &sampleHolder;
 	}
 	if (slotIndex <= rrCount && alternates != nullptr) {
-		return alternates->slots[slotIndex - 1];
+		return alternates->slots[slotIndex];
 	}
 	return nullptr;
 }
@@ -245,7 +246,7 @@ bool MultisampleRange::setVelocityRange(uint8_t slotIndex, uint8_t min, uint8_t 
 	if (slotIndex >= kMaxRoundRobinSlots) {
 		return false;
 	}
-	RoundRobinAlternates* alts = ensureAlternates();
+	SampleTable* alts = ensureAlternates();
 	if (alts == nullptr) {
 		return false;
 	}
