@@ -17,7 +17,9 @@
 
 #pragma once
 
+#include "dsp/core/pack_f32.h"
 #include "dsp/float/math/detail.h"
+#include "dsp/float/math/exp2_fast.h"
 #include "dsp/float/physical/fir_string.h"
 #include "effects/kinds/kind_support.h"
 #include "plugin/effect.h"
@@ -47,6 +49,7 @@ namespace deluge::effects::kinds {
 template <class H>
 class SympatheticFx {
 	using String = dsp::fp::FirString<true>;
+	using P = dsp::Pack<dsp::f32, 4>;
 
 public:
 	using State = NoState;
@@ -139,8 +142,9 @@ public:
 	}
 	void start_processing() {}
 	void stop_processing() {}
-	/// Eight strings at ~25 cycles a sample and their mixing; measured on the A9 in docs/dev/a9_dsp_performance.md.
-	[[nodiscard]] uint32_t cost_per_sample() const { return 220; }
+	/// The held cost at a 128 block on the A9 (fp_sympathetic, 406.9 cycles a frame; gliding 544.2): docs/dev/
+	/// a9_dsp_performance.md, "The sympathetic strings slot".
+	[[nodiscard]] uint32_t cost_per_sample() const { return 410; }
 
 	plugin::Status process(plugin::EffectBlock& block) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
@@ -154,31 +158,46 @@ public:
 		float* rung = scratch_ + max_block_;
 		float* wet_left = scratch_ + (2 * max_block_);
 		float* wet_right = scratch_ + (3 * max_block_);
-		const float coupling = values_[kCoupling] * kDriveScale;
-		for (uint32_t i = 0; i < n; ++i) {
-			drive[i] = ((block.left[i] + block.right[i]) * 0.5f) * coupling;
+		const float coupling = values_[kCoupling] * kDriveScale * 0.5f;
+		const uint32_t groups = n & ~uint32_t{3};
+		{
+			const P k{coupling};
+			for (uint32_t i = 0; i < groups; i += 4) {
+				((P::load(&block.left[i]) + P::load(&block.right[i])) * k).store(drive + i);
+			}
+			for (uint32_t i = groups; i < n; ++i) {
+				drive[i] = (block.left[i] + block.right[i]) * coupling;
+			}
 		}
-		std::fill_n(wet_left, n, 0.f);
-		std::fill_n(wet_right, n, 0.f);
 		const float root = values_[kPitch];
 		const auto tuning = static_cast<uint32_t>(std::lround(values_[kTuning]));
-		const float decay_samples = values_[kDecay] * sample_rate_;
 		const float b = (1.f - values_[kBrightness]) * 0.25f; // the FIR's b: 0.25 the darkest
+		alignas(16) std::array<float, kStrings> frequencies{};
+		alignas(16) std::array<float, kStrings> gains{};
+		voice(tuning, root, values_[kDecay] * sample_rate_, frequencies, gains);
 		for (std::size_t s = 0; s < kStrings; ++s) {
-			const float frequency = pitch_hz(root + interval(tuning, s)) / sample_rate_;
+			const float frequency = frequencies[s];
 			if (fresh_) {
 				states_[s] = String::start(frequency);
 			}
 			String string{
 			    std::span<float, String::kLineFloats>{lines_ + (s * String::kLineFloats), String::kLineFloats},
 			    states_[s]};
-			string.set_tone(loop_gain(frequency, decay_samples), b);
+			string.set_tone(gains[s], b);
 			if (!fresh_) {
 				string.glide_to(frequency);
 			}
-			string.render(drive, rung, n);
+			// The first string of each side renders straight into its sum; the rest add theirs
 			float* wet = s % 2 == 0 ? wet_left : wet_right;
-			for (uint32_t i = 0; i < n; ++i) {
+			if (s < 2) {
+				string.render(drive, wet, n);
+				continue;
+			}
+			string.render(drive, rung, n);
+			for (uint32_t i = 0; i < groups; i += 4) {
+				(P::load(wet + i) + P::load(rung + i)).store(wet + i);
+			}
+			for (uint32_t i = groups; i < n; ++i) {
 				wet[i] = wet[i] + rung[i];
 			}
 		}
@@ -186,10 +205,23 @@ public:
 		// The level ramps across the block; the wet path's soft clip bounds a held note's bloom at a long decay
 		const float level = values_[kLevel];
 		const float step = (level - level_) / static_cast<float>(n);
-		for (uint32_t i = 0; i < n; ++i) {
-			const float at = level_ + (step * static_cast<float>(i + 1));
-			block.left[i] = block.left[i] + dsp::fp::detail::soft_clip(wet_left[i] * at);
-			block.right[i] = block.right[i] + dsp::fp::detail::soft_clip(wet_right[i] * at);
+		{
+			// The ramp a vector across the groups: no scalar-to-vector move per group (an A9 stall)
+			alignas(16) static constexpr std::array<float, 4> kOffsets{1.f, 2.f, 3.f, 4.f};
+			P at = P{level_} + (P{step} * P::load(kOffsets.data()));
+			const P advance{step * 4.f};
+			for (uint32_t i = 0; i < groups; i += 4) {
+				(P::load(&block.left[i]) + dsp::fp::detail::soft_clip(P::load(wet_left + i) * at))
+				    .store(&block.left[i]);
+				(P::load(&block.right[i]) + dsp::fp::detail::soft_clip(P::load(wet_right + i) * at))
+				    .store(&block.right[i]);
+				at = at + advance;
+			}
+			for (uint32_t i = groups; i < n; ++i) {
+				const float g = level_ + (step * static_cast<float>(i + 1));
+				block.left[i] = block.left[i] + dsp::fp::detail::soft_clip(wet_left[i] * g);
+				block.right[i] = block.right[i] + dsp::fp::detail::soft_clip(wet_right[i] * g);
+			}
 		}
 		level_ = level;
 		const plugin::Status status = settle(block, input_peak, 1e-5f);
@@ -200,13 +232,24 @@ public:
 	}
 
 private:
-	/// @return The loop gain a pass that falls 60 dB in @p decay samples at @p frequency's period (clamped as the
-	/// string clamps it), at most the string's 0.9999.
-	[[nodiscard]] static float loop_gain(float frequency, float decay) {
+	/// @brief Each string's frequency (cycles a sample) for @p tuning at @p root, and its loop gain: a pass that falls
+	/// 60 dB in @p decay samples at its period (clamped as the string clamps it), at most the string's 0.9999. Four
+	/// strings a pack through the fast exp2 (4e-6 relative: well inside a cent), no libm in the block.
+	void voice(uint32_t tuning, float root, float decay, std::array<float, kStrings>& frequencies,
+	           std::array<float, kStrings>& gains) const {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		constexpr float kLog2Of1000 = 9.965784f; // 3·log2(10)
-		const float period = std::clamp(1.f / std::max(frequency, 1e-6f), 6.f, static_cast<float>(String::kLength - 8));
-		return std::clamp(std::exp2(-kLog2Of1000 * period / std::max(decay, 1.f)), 0.f, 0.9999f);
+		const auto& intervals = kIntervals[std::min<std::size_t>(tuning, kIntervals.size() - 1)];
+		const P semitones{root - 69.f};
+		const P hz{440.f / sample_rate_};
+		const P per_period{-kLog2Of1000 / std::max(decay, 1.f)};
+		for (std::size_t s = 0; s < kStrings; s += 4) {
+			const P frequency = hz * dsp::fp::exp2_fast((semitones + P::load(&intervals[s])) * P{1.f / 12.f});
+			const P period =
+			    dsp::clamp_lanes(reciprocal(max(frequency, P{1e-6f})), 6.f, static_cast<float>(String::kLength - 8));
+			frequency.store(&frequencies[s]);
+			dsp::clamp_lanes(dsp::fp::exp2_fast(per_period * period), 0.f, 0.9999f).store(&gains[s]);
+		}
 	}
 
 	H* host_ = nullptr;

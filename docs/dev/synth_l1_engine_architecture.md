@@ -231,10 +231,17 @@ part.
 **The slot chain** (`src/effects/slot_chain.{h,cpp}`, `src/effects/kinds/`). A layer's post-sum chain holds up to
 eight effects by stable slot id (`effects::ChainState` in the layer's state: each slot's id, its kind's CLAP id and the
 effect's own state, which may nest a rack's chains). Each kind is a C++ effect (`plugin/effect.h`, concept `effect`:
-CLAP's plugin without notes, a stereo block processed in place, a dry/wet param of the same id in every kind, each
-param gliding across a block) made a `clap_plugin_t` by the same adapter as the instrument, with an in-place audio port
+CLAP's plugin without notes, a stereo block processed in place, a dry/wet param of the same id in every kind that mixes
+(the sympathetic strings add to the dry signal and have none), each param gliding across a block) made a `clap_plugin_t` by the same adapter as the instrument, with an in-place audio port
 pair and CLAP's tail extension; the kinds are a compile-time list made a runtime table (`kinds.h`: `deluge.fx.svf`,
-`.ladder`, `.string`, `.modal`), and they build as a desktop `deluge-fx.clap`. `SlotChain::build` (interaction tier)
+`.ladder`, `.string`, `.modal`, `.sympathetic`), and they build as a desktop `deluge-fx.clap`. **The sympathetic
+strings** (`kinds/sympathetic.h`) are a sitar's tarabs or a tanpura shared by the layer: eight undamped
+`fp::FirString`s excited by the layer's mono sum times a coupling (at most 0.1), tuned to a root plus a tuning's
+intervals (Octaves, the four doubled 5 cents sharp; Fifths; Major; Minor; Scale), each falling 60 dB in the decay at its
+own period; even strings left and odd right, times the level, through the soft clip (a held note at a 30 s decay blooms
+toward 2000×; the clip keeps it under 2), added to the dry signal. A root or tuning change glides the strings over a
+block; the lines (64 KB) are Large, once per layer. A drone that follows the bass: pitch 0 and `LOWEST_HELD_NOTE` cabled
+into it at depth 1. `SlotChain::build` (interaction tier)
 keeps every slot whose id and kind match from the chain it replaces, its instance, memory and state handed on as a kept
 pool is; a new slot is created, given its state and activated, and a slot that cannot be is a refused build, nothing
 changed; a kind the list does not know is an empty slot whose state is kept and written back. The instrument is its

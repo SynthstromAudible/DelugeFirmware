@@ -2162,6 +2162,33 @@ compiler's `vmla` keeps device output equal, bit for bit, to the host's.
 pays; forcing `vmla` everywhere through inline asm would overrule that choice and hide the operation from the
 scheduler, and is not measured.
 
+## The sympathetic strings slot (2026-12-08)
+
+`deluge.fx.sympathetic` timed alone (the physical list's `fp_sympathetic` and `fp_sympathetic_glide`): the kind at
+its defaults over the noise stream, a stereo block in place, its eight lines in SDRAM (its Large placement), its
+scratch on-chip; the glide case moves the root a semitone every block, so every string glides. The `float_instrument`
+image, where the other slot kinds were measured, no longer links: it overflows on-chip RAM by 58 KB even with only the
+direct-4 slot cases. Cycles a frame, three rounds, every spread under 2.5 cycles (captures
+`.superpowers/estate/symp-bench/`):
+
+| case | n | first build | as built |
+|---|---|---:|---:|
+| `fp_sympathetic` | 32 / 64 / 128 | 857.8 / 672.0 / 579.6 | 657.4 / 491.8 / 406.9 |
+| `fp_sympathetic_glide` | 32 / 64 / 128 | 1029.3 / 819.5 / 717.0 | 827.5 / 637.1 / 544.2 |
+| 8 × `fp_fir_lines_sdram_4` / 4 | 32 / 64 / 128 | 485.2 / 341.7 / 269.0 | — |
+
+- **The first build** spent ~215 cycles a frame beyond its strings in scalar loops (the drive, eight sums, two soft
+  clips a frame) and 16 libm `exp2f` a block (each string's pitch and loop gain). As built, the drive, the sums and
+  the soft-clipped mix run four frames a pack, the first string of each side renders straight into its sum, and the
+  pitches and gains come four strings a pack from `fp::exp2_fast`.
+- **What is left** at 128 is the strings (~269, eight of `FirString` at ~33 each) and ~138 of mixing, the two peak
+  scans (the input's and `settle`'s) and the per-block voicing. The ~10.7 k cycles a block that the n = 32 figures
+  carry are mostly `FirString`'s own per-render setup (~1.15 k a string, as the FIR-line cases show).
+- **A glide** adds ~137 a frame: `FirString`'s gliding loop, in every string at once.
+- **The budget's figure:** `cost_per_sample()` is 410, the held cost at a 128 block, as the string slot's 540 was set
+  from its held case. A root cabled from `LOWEST_HELD_NOTE` glides only on the blocks the note changes.
+- **Against the design's ~220:** that figure was the spike's strings alone; the strings are ~269 in SDRAM.
+
 ## Wavetable FM
 
 The Wavetable FM engine row (`docs/superpowers/specs/2026-12-04-wavetable-fm-engine-design.md`) publishes 140 params,
