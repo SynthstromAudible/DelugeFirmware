@@ -27,9 +27,9 @@ class Sample;
 class Cluster;
 
 /// Maximum number of round-robin alternate samples per zone (slot 0 is sampleHolder, slots 1-3 are alternates).
-static constexpr uint8_t kMaxSampleTable = 3;
+static constexpr uint8_t kMaxRoundRobinAlternates = 3;
 /// Number of round-robin slots including the primary (slot 0) and up to 3 alternates (slots 1-3).
-static constexpr uint8_t kMaxRoundRobinSlots = kMaxSampleTable + 1;
+static constexpr uint8_t kMaxRoundRobinSlots = kMaxRoundRobinAlternates + 1;
 
 /// Lazily-allocated per-zone table for the round-robin slots. Allocated when the first alternate is loaded, or
 /// when a velocity range is first edited away from its default (see MultisampleRange::setVelocityRange()); each
@@ -75,9 +75,9 @@ public:
 	static bool hasAlternateLoaded(uint8_t alternateSlotIndex, uint8_t count, const SampleTable* alts) {
 		return alternateSlotIndex < count && alts != nullptr && alts->slots[alternateSlotIndex + 1] != nullptr;
 	}
-	static uint8_t getNextAlternateSlotToPopulate(uint8_t count) { return (std::min)(count, kMaxSampleTable); }
+	static uint8_t getNextAlternateSlotToPopulate(uint8_t count) { return (std::min)(count, kMaxRoundRobinAlternates); }
 	static bool canPopulateAlternateSlot(uint8_t alternateSlotIndex, uint8_t count) {
-		return alternateSlotIndex < kMaxSampleTable && alternateSlotIndex <= count;
+		return alternateSlotIndex < kMaxRoundRobinAlternates && alternateSlotIndex <= count;
 	}
 
 	bool hasAlternateLoaded(uint8_t alternateSlotIndex) const {

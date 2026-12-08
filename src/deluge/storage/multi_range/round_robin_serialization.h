@@ -37,7 +37,7 @@
 /// file that was written perfectly correctly. A backwards pair already fails safe: it matches no
 /// velocity, and resolveVelocitySlotIndex() falls back to slot 1.
 ///
-/// Templated on the deserializer for the same host-testability reason as readSampleTable()
+/// Templated on the deserializer for the same host-testability reason as readRoundRobinAlternates()
 /// below - see tests/unit/round_robin_parser_tests.cpp.
 template <typename DeserializerT>
 uint8_t readVelocityRangeFromFile(DeserializerT& reader, char const* tagName, uint8_t defaultValue) {
@@ -89,7 +89,7 @@ uint8_t readVariantVolumeFromFile(DeserializerT& reader, char const* tagName) {
 /// host with lightweight fakes (see tests/unit/round_robin_parser_tests.cpp). Firmware code
 /// instantiates it with Deserializer and MultisampleRange.
 template <typename DeserializerT, typename RangeT>
-Error readSampleTable(DeserializerT& reader, RangeT* range) {
+Error readRoundRobinAlternates(DeserializerT& reader, RangeT* range) {
 	char const* tagName;
 
 	range->rrCount = 0;
@@ -100,7 +100,7 @@ Error readSampleTable(DeserializerT& reader, RangeT* range) {
 
 		if (!strcmp(tagName, "alternate")) {
 			decltype(range->ensureAlternateHolder(0)) alternateHolder = nullptr;
-			if (range->rrCount < kMaxSampleTable) {
+			if (range->rrCount < kMaxRoundRobinAlternates) {
 				alternateHolder = range->ensureAlternateHolder(range->rrCount);
 				if (!alternateHolder) {
 					return Error::INSUFFICIENT_RAM;

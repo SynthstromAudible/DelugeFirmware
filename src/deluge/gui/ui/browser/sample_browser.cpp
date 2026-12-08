@@ -1846,6 +1846,118 @@ allSorted:
 	return true;
 }
 
+namespace {
+/// Folder import: the samples of one note, waiting to become one zone - the first as its sample, the rest as its
+/// round-robin variants - once the next note shows where the zone ends.
+struct SampleGroup {
+	static constexpr int32_t kMaxMembers = kMaxRoundRobinAlternates + 1;
+	Sample* members[kMaxMembers];
+	uint8_t velocities[kMaxMembers];
+	bool hasVelocity[kMaxMembers];
+	int32_t count = 0;
+};
+
+/// Folder import: what the primary samples add up to, for choosing the repeat mode afterwards.
+struct FolderImportTotals {
+	int32_t totalMSec = 0;
+	int32_t numWithFileLoopPoints = 0;
+	int32_t numWithResultingLoopEndPoints = 0;
+};
+
+/// Finalizes the currently-buffered group into one MultisampleRange (+ alternates for any extra
+/// members), now that `finalTopNote` - the true boundary against the *next* distinct group,
+/// exactly like the single-sample-per-note topNote this replaces - is known. No-op if no group is
+/// pending (e.g. immediately before the very first sample is seen).
+void flushSampleGroup(SampleGroup& group, int32_t finalTopNote, bool doingSingleCycle, int32_t& rangeIndex,
+                      int32_t& previousGroupTopNote, FolderImportTotals& totals) {
+	if (group.count == 0) {
+		return;
+	}
+
+	MultisampleRange* range;
+	if (rangeIndex == 0) {
+		range = (MultisampleRange*)soundEditor.currentMultiRange;
+	}
+	else {
+		if (soundEditor.currentSource->ranges.elementSize != sizeof(MultisampleRange)) {
+			FREEZE_WITH_ERROR("E431");
+		}
+		range = (MultisampleRange*)soundEditor.currentSource->ranges.insertMultiRange(
+		    rangeIndex); // We know it's gonna succeed
+	}
+
+	D_PRINT("top note:  %d", finalTopNote);
+
+	range->topNote = finalTopNote;
+	bool rangeCoversJustOneNote = (finalTopNote == previousGroupTopNote + 1);
+
+	for (int32_t m = 0; m < group.count; m++) {
+		Sample* memberSample = group.members[m];
+
+		SampleHolderForVoice* holder = (m == 0) ? &range->sampleHolder : range->ensureAlternateHolder(range->rrCount);
+		if (holder == nullptr) {
+			// Out of memory partway through a group - drop this one, same as any other dropped sample.
+			memberSample->removeReason("E394");
+			continue;
+		}
+		if (m > 0) {
+			range->rrCount++;
+		}
+
+		holder->filePath.set(&memberSample->filePath);
+		holder->setAudioFile(memberSample, soundEditor.currentSource->sampleControls.isCurrentlyReversed(), true);
+		holder->setTransposeAccordingToSamplePitch(false, doingSingleCycle, rangeCoversJustOneNote, finalTopNote);
+
+		// Only the primary feeds the folder-wide length/loop-point stats used below to guess a
+		// sensible repeat mode - matching how only one sample per note ever fed them before.
+		if (m == 0) {
+			totals.totalMSec += memberSample->getLengthInMSec();
+			if (memberSample->fileLoopEndSamples) {
+				totals.numWithFileLoopPoints++;
+			}
+			if (holder->loopEndPos) {
+				totals.numWithResultingLoopEndPoints++;
+			}
+		}
+
+		if (ALPHA_OR_BETA_VERSION && memberSample->numReasonsToBeLoaded <= 0) {
+			FREEZE_WITH_ERROR("E216"); // I put this here to try and catch an E004 Luc got
+		}
+		memberSample->removeReason("E394"); // Remove that temporary reason we added above
+	}
+
+	// If every member of a multi-sample group carries an explicit "velNNN"-style velocity tag,
+	// split the full 1-127 range between them - boundaries at the midpoints between consecutive
+	// parsed values, mirroring how topNote boundaries above are derived from adjacent MIDI notes
+	// - and switch this zone to Velocity mode. A group with any untagged member is left at the
+	// Cycle default with every slot's velocity range at its own 1-127 default: a missing tag
+	// means "assume full velocity" for that one slot, which would match every velocity and make
+	// any split meaningless anyway, so there's no useful partial case to handle here.
+	if (group.count > 1) {
+		bool allHaveVelocity = true;
+		for (int32_t m = 0; m < group.count; m++) {
+			allHaveVelocity = allHaveVelocity && group.hasVelocity[m];
+		}
+
+		if (allHaveVelocity) {
+			uint8_t rangeMin[SampleGroup::kMaxMembers];
+			uint8_t rangeMax[SampleGroup::kMaxMembers];
+			// Files sharing a tag are takes of one layer and share its band. If they all share one, there
+			// is only the one layer and nothing for velocity to choose between: leave the zone cycling.
+			if (computeVelocityLayerBoundaries(group.velocities, group.count, rangeMin, rangeMax) > 1) {
+				for (int32_t m = 0; m < group.count; m++) {
+					range->setVelocityRange(m, rangeMin[m], rangeMax[m]);
+				}
+				range->rrMode = MultisampleRange::RRMode::Velocity;
+			}
+		}
+	}
+
+	rangeIndex++;
+	previousGroupTopNote = finalTopNote;
+}
+} // namespace
+
 bool SampleBrowser::importFolderAsMultisamples() {
 
 	AudioEngine::stopAnyPreviewing();
@@ -1953,9 +2065,7 @@ skipOctaveCorrection:
 	int32_t rangeIndex = 0; // Keep this different to the sample index, since several samples sharing a note become
 	                        // round-robin alternates of one range rather than each getting their own.
 
-	int32_t totalMSec = 0;
-	int32_t numWithFileLoopPoints = 0;
-	int32_t numWithResultingLoopEndPoints = 0;
+	FolderImportTotals totals;
 
 	if (soundEditor.currentSource->oscType != OscType::SAMPLE) {
 		soundEditor.currentSound->killAllVoices();
@@ -1972,109 +2082,12 @@ skipOctaveCorrection:
 
 	// Samples that share a note become round-robin alternates of one shared range instead of each
 	// getting - or, as used to happen, silently losing - their own range. A group holds at most
-	// kMaxSampleTable + 1 samples (one primary + up to 3 alternates); any further same-note
+	// kMaxRoundRobinAlternates + 1 samples (one primary + up to 3 alternates); any further same-note
 	// sample is dropped, the same as every duplicate used to be before this existed.
-	constexpr int32_t kMaxGroupMembers = kMaxSampleTable + 1;
-	Sample* groupMembers[kMaxGroupMembers];
-	uint8_t groupVelocities[kMaxGroupMembers];
-	bool groupHasVelocity[kMaxGroupMembers];
-	int32_t groupMemberCount = 0;
-	int32_t groupNote = 0;         // this group's own rounded note - valid once groupMemberCount > 0
+	SampleGroup group;
+	int32_t groupNote = 0;         // this group's own rounded note - valid once group.count > 0
 	float groupPrimaryNote = 0.0f; // the group's primary's own raw detected note, for boundary math
 	int32_t previousGroupTopNote = MIDI_NOTE_ERROR;
-
-	// Finalizes the currently-buffered group into one MultisampleRange (+ alternates for any extra
-	// members), now that `finalTopNote` - the true boundary against the *next* distinct group,
-	// exactly like the single-sample-per-note topNote this replaces - is known. No-op if no group is
-	// pending (e.g. immediately before the very first sample is seen).
-	auto flushGroup = [&](int32_t finalTopNote) {
-		if (groupMemberCount == 0) {
-			return;
-		}
-
-		MultisampleRange* range;
-		if (rangeIndex == 0) {
-			range = (MultisampleRange*)soundEditor.currentMultiRange;
-		}
-		else {
-			if (soundEditor.currentSource->ranges.elementSize != sizeof(MultisampleRange)) {
-				FREEZE_WITH_ERROR("E431");
-			}
-			range = (MultisampleRange*)soundEditor.currentSource->ranges.insertMultiRange(
-			    rangeIndex); // We know it's gonna succeed
-		}
-
-		D_PRINT("top note:  %d", finalTopNote);
-
-		range->topNote = finalTopNote;
-		bool rangeCoversJustOneNote = (finalTopNote == previousGroupTopNote + 1);
-
-		for (int32_t m = 0; m < groupMemberCount; m++) {
-			Sample* memberSample = groupMembers[m];
-
-			SampleHolderForVoice* holder =
-			    (m == 0) ? &range->sampleHolder : range->ensureAlternateHolder(range->rrCount);
-			if (holder == nullptr) {
-				// Out of memory partway through a group - drop this one, same as any other dropped sample.
-				memberSample->removeReason("E394");
-				continue;
-			}
-			if (m > 0) {
-				range->rrCount++;
-			}
-
-			holder->filePath.set(&memberSample->filePath);
-			holder->setAudioFile(memberSample, soundEditor.currentSource->sampleControls.isCurrentlyReversed(), true);
-			holder->setTransposeAccordingToSamplePitch(false, doingSingleCycle, rangeCoversJustOneNote, finalTopNote);
-
-			// Only the primary feeds the folder-wide length/loop-point stats used below to guess a
-			// sensible repeat mode - matching how only one sample per note ever fed them before.
-			if (m == 0) {
-				totalMSec += memberSample->getLengthInMSec();
-				if (memberSample->fileLoopEndSamples) {
-					numWithFileLoopPoints++;
-				}
-				if (holder->loopEndPos) {
-					numWithResultingLoopEndPoints++;
-				}
-			}
-
-			if (ALPHA_OR_BETA_VERSION && memberSample->numReasonsToBeLoaded <= 0) {
-				FREEZE_WITH_ERROR("E216"); // I put this here to try and catch an E004 Luc got
-			}
-			memberSample->removeReason("E394"); // Remove that temporary reason we added above
-		}
-
-		// If every member of a multi-sample group carries an explicit "velNNN"-style velocity tag,
-		// split the full 1-127 range between them - boundaries at the midpoints between consecutive
-		// parsed values, mirroring how topNote boundaries above are derived from adjacent MIDI notes
-		// - and switch this zone to Velocity mode. A group with any untagged member is left at the
-		// Cycle default with every slot's velocity range at its own 1-127 default: a missing tag
-		// means "assume full velocity" for that one slot, which would match every velocity and make
-		// any split meaningless anyway, so there's no useful partial case to handle here.
-		if (groupMemberCount > 1) {
-			bool allHaveVelocity = true;
-			for (int32_t m = 0; m < groupMemberCount; m++) {
-				allHaveVelocity = allHaveVelocity && groupHasVelocity[m];
-			}
-
-			if (allHaveVelocity) {
-				uint8_t rangeMin[kMaxGroupMembers];
-				uint8_t rangeMax[kMaxGroupMembers];
-				// Files sharing a tag are takes of one layer and share its band. If they all share one, there
-				// is only the one layer and nothing for velocity to choose between: leave the zone cycling.
-				if (computeVelocityLayerBoundaries(groupVelocities, groupMemberCount, rangeMin, rangeMax) > 1) {
-					for (int32_t m = 0; m < groupMemberCount; m++) {
-						range->setVelocityRange(m, rangeMin[m], rangeMax[m]);
-					}
-					range->rrMode = MultisampleRange::RRMode::Velocity;
-				}
-			}
-		}
-
-		rangeIndex++;
-		previousGroupTopNote = finalTopNote;
-	};
 
 	for (int32_t s = 0; s < numSamples; s++) {
 
@@ -2091,37 +2104,38 @@ skipOctaveCorrection:
 		}
 
 		int32_t thisNoteRounded = (int32_t)roundf(thisSample->midiNote);
-		bool startsNewGroup = (groupMemberCount == 0) || (thisNoteRounded != groupNote);
+		bool startsNewGroup = (group.count == 0) || (thisNoteRounded != groupNote);
 
 		char const* fileNameOnly = getFileNameFromEndOfPath(thisSample->filePath.get());
 
 		if (startsNewGroup) {
-			if (groupMemberCount > 0) {
+			if (group.count > 0) {
 				// The previous group now knows its true extent: up to the midpoint with this sample,
 				// exactly the boundary a single-sample-per-note zone would have gotten before.
 				int32_t finalTopNote = (int32_t)((groupPrimaryNote + thisSample->midiNote) * 0.5f);
-				flushGroup(finalTopNote);
+				flushSampleGroup(group, finalTopNote, doingSingleCycle, rangeIndex, previousGroupTopNote, totals);
 			}
 
 			groupNote = thisNoteRounded;
 			groupPrimaryNote = thisSample->midiNote;
-			groupMembers[0] = thisSample;
-			groupHasVelocity[0] = tryParseVelocityFromFilename(fileNameOnly, &groupVelocities[0]);
-			groupMemberCount = 1;
+			group.members[0] = thisSample;
+			group.hasVelocity[0] = tryParseVelocityFromFilename(fileNameOnly, &group.velocities[0]);
+			group.count = 1;
 		}
-		else if (groupMemberCount < kMaxGroupMembers) {
-			groupMembers[groupMemberCount] = thisSample;
-			groupHasVelocity[groupMemberCount] =
-			    tryParseVelocityFromFilename(fileNameOnly, &groupVelocities[groupMemberCount]);
-			groupMemberCount++;
+		else if (group.count < SampleGroup::kMaxMembers) {
+			group.members[group.count] = thisSample;
+			group.hasVelocity[group.count] = tryParseVelocityFromFilename(fileNameOnly, &group.velocities[group.count]);
+			group.count++;
 		}
 		else {
-			D_PRINTLN("dropping sample beyond the %d-deep round-robin slot limit for this note", kMaxGroupMembers);
+			D_PRINTLN("dropping sample beyond the %d-deep round-robin slot limit for this note",
+			          SampleGroup::kMaxMembers);
 			thisSample->removeReason("E394");
 		}
 	}
 
-	flushGroup(32767); // The very last group always extends to the top, same as a lone final sample did before.
+	flushSampleGroup(group, 32767, doingSingleCycle, rangeIndex, previousGroupTopNote,
+	                 totals); // The very last group always extends to the top, same as a lone final sample did before.
 
 	numSamples = rangeIndex;
 
@@ -2137,14 +2151,14 @@ skipOctaveCorrection:
 
 	audioFileIsNowSet();
 
-	int32_t averageMSec = totalMSec / numSamples;
+	int32_t averageMSec = totals.totalMSec / numSamples;
 
 	// If source files had loop points set...
-	if (numWithFileLoopPoints * 2 >= numSamples) {
+	if (totals.numWithFileLoopPoints * 2 >= numSamples) {
 
 		// If this led to an actual loop end pos, with more waveform after it, and the sample's not too long, we can do
 		// a ONCE
-		if (numWithResultingLoopEndPoints * 2 >= numSamples && averageMSec < 2002) {
+		if (totals.numWithResultingLoopEndPoints * 2 >= numSamples && averageMSec < 2002) {
 			soundEditor.currentSource->repeatMode = SampleRepeatMode::ONCE;
 		}
 		else {
