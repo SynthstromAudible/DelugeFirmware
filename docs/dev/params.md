@@ -457,7 +457,7 @@ the same as no focus (`std::monostate`): the focus still carries the track, drum
 The settings a press steps or the song's compressor knobs turn are setting params (`effects::kSettingParams`, ids from
 `effects::kFirstSettingId`, clear of both plugins' tables): each row carries `ParamFlag::Setting` and its file name.
 The eight a press steps (the filter modes, the delay's type, ping-pong and sync, the sidechain's sync, the mod FX type)
-are also `STEPPED | ENUM` and have a stepper (`effects::step_setting`); the six compressor rows are `SETTING` only,
+are also `Stepped | Enum` and have a stepper (`effects::step_setting`); the six compressor rows are `Setting` only,
 continuous, with no stepper. Settings have no storage of their own yet: a stepped setting is written by its row's file
 name through `ui::controls::Sink::write_effect`, as a menu writes it, and a compressor knob's turn by its path.
 
@@ -529,7 +529,7 @@ combine.
 An arp's sixteen values (gate, rate, rhythm, sequence length, chord polyphony, ratchet amount, the probabilities, the
 spreads) are its own params: one table, `arp::kParams` (`src/arp/params.h`), for every owner. A param is
 `ParamTarget{ParamSpace::ARP, id}` on a sound, a kit, a kit row, or a MIDI or CV clip alike; at run time it is
-`Kind::ARP` in the owner's `ArpParamSet` (`modulation/params/arp_param_set.h`), the last main collection of the owner's
+`Kind::Arp` in the owner's `ArpParamSet` (`modulation/params/arp_param_set.h`), the last main collection of the owner's
 `ParamManager` (a MIDI or gate kit row's and a CV clip's manager holds it alone, which counts as no main collection).
 The owner's starting values differ only for a kit's own arp, whose gate starts fully open (`arp::default_value`). The
 engine plays a per-block snapshot of the set (`ArpeggiatorSettings::values`).

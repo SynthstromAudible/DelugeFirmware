@@ -49,6 +49,25 @@ enum class DisplayMappingKind : uint8_t {
 	                ///< through the user scale (the reverb's fiftieths)
 };
 
+/// @brief Whether a mapping of @p kind reads one of DisplayMapping's shared fields.
+[[nodiscard]] constexpr bool reads_a_field(DisplayMappingKind kind) {
+	switch (kind) {
+	case DisplayMappingKind::ClampHigh:
+	case DisplayMappingKind::ChoiceOrder:
+	case DisplayMappingKind::CombinedSync:
+	case DisplayMappingKind::TransposeCents:
+	case DisplayMappingKind::Table:
+	case DisplayMappingKind::KnobPosition:
+		return true;
+	default:
+		return false;
+	}
+}
+
+/// @brief Never defined and never constexpr: DisplayMapping::of_kind calls it for a kind that reads a field, so
+/// constant evaluation of that call fails.
+void a_kind_that_reads_a_field_needs_its_field();
+
 /// @brief A setting row's menu mapping. Only the fields its kind names are read, and they share storage.
 struct DisplayMapping {
 	DisplayMappingKind kind{DisplayMappingKind::Linear};
@@ -63,7 +82,12 @@ struct DisplayMapping {
 	};
 
 	/// @brief A mapping of a kind that reads no field: Linear, InvertedBool, PhaseDegrees and the fixed-scale kinds.
-	[[nodiscard]] static constexpr DisplayMapping of_kind(DisplayMappingKind kind) {
+	/// A kind that reads one (ClampHigh, ChoiceOrder, CombinedSync, TransposeCents, Table, KnobPosition) does not
+	/// compile here: it takes a designated initializer naming its field.
+	[[nodiscard]] static consteval DisplayMapping of_kind(DisplayMappingKind kind) {
+		if (reads_a_field(kind)) {
+			a_kind_that_reads_a_field_needs_its_field(); // not constexpr: constant evaluation stops here
+		}
 		return {.kind = kind, .partner = {}};
 	}
 

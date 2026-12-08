@@ -138,6 +138,16 @@ class Applying(unittest.TestCase):
         self.assertEqual(problems, [])
         self.assertEqual(path.read_text(), "x = Instrument::Cv;\n")
 
+    def test_a_column_at_a_nested_qualifier_follows_it_to_the_name(self):
+        path = self.plant("x = hid::button::CV;\n")
+        self.assertEqual(apply([Fix("a.cpp", 1, 5, "CV", "Cv")], self.root), [])
+        self.assertEqual(path.read_text(), "x = hid::button::Cv;\n")
+
+    def test_a_template_qualifier_is_refused(self):
+        path = self.plant("x = Foo<int>::CV;\n")
+        self.assertEqual(len(apply([Fix("a.cpp", 1, 5, "CV", "Cv")], self.root)), 1)
+        self.assertEqual(path.read_text(), "x = Foo<int>::CV;\n")
+
     def test_a_qualifier_followed_by_another_name_is_refused(self):
         path = self.plant("x = Instrument::KIT;\n")
         self.assertEqual(len(apply([Fix("a.cpp", 1, 5, "CV", "Cv")], self.root)), 1)

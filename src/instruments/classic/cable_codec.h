@@ -55,7 +55,7 @@ using AmountTest = std::function<bool(const serialization::Value& amount)>;
 /// Drops what the runtime drops: a cable with no known source, no destination or an empty amount, `x` → `pitch`
 /// (a 3.2.0-alpha mistake), a cable repeating an earlier cable's source and destination, and a depth-controlling
 /// cable repeating a source among its siblings. An AFTERTOUCH cable defaults to unipolar.
-/// @param patch_cables         The file's `patchCables` node.
+/// @param patch_cables       The file's `patchCables` node.
 /// @param contains_something The host's test of whether an `amount` leaf holds something.
 /// @return The kept cables, depth controllers before the cable they control.
 [[nodiscard]] std::vector<CableState> decode_cables(const serialization::Value& patch_cables,

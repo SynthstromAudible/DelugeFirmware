@@ -39,14 +39,14 @@ plugin::SettingContext setting_context(const project::Song& model, const project
 	const auto lane_of = [&](uint32_t drum_id) -> plugin::SettingContext {
 		const project::DocDrum* drum = model.drum_structure.find(drum_id);
 		const project::DrumType type = drum != nullptr ? drum->drum_type : project::DrumType::SOUND;
-		Instrument instrument = Instrument::SoundDrum;
+		Instrument drum_instrument = Instrument::SoundDrum;
 		if (type == project::DrumType::MIDI) {
-			instrument = Instrument::MidiDrum;
+			drum_instrument = Instrument::MidiDrum;
 		}
 		else if (type == project::DrumType::GATE) {
-			instrument = Instrument::GateDrum;
+			drum_instrument = Instrument::GateDrum;
 		}
-		return {.owner = Owner::KitLane, .instrument = instrument};
+		return {.owner = Owner::KitLane, .instrument = drum_instrument};
 	};
 	plugin::SettingContext context{.owner = Owner::Clip, .instrument = instrument};
 	switch (address.group) {

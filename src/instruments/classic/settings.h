@@ -62,11 +62,11 @@ extern const std::span<const plugin::SettingInfo> kClipScopedSettings;
 [[nodiscard]] std::optional<serialization::Value> setting_value(const SoundState& state, std::string_view path);
 
 /// @brief The value @p state holds at @p path whether or not the path applies to the state (an oscillator's type in
-/// FM included), as the row stores it: a CHOICE row's index, else the number. The read
+/// FM included), as the row stores it: a Choice row's index, else the number. The read
 /// path of a sound's SettingReader (see plugin::SettingContext's host contract).
 /// @param state The sound's state.
 /// @param path  The setting's path.
-/// @return The stored value, or nullopt for a structured path, one the schema does not hold, a CHOICE row whose held
+/// @return The stored value, or nullopt for a structured path, one the schema does not hold, a Choice row whose held
 ///         word is none of its choices, or another row whose held text is not a whole number (both states the schema
 ///         cannot describe).
 [[nodiscard]] std::optional<int32_t> held_setting(const SoundState& state, std::string_view path);

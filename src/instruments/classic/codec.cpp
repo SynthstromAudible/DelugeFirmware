@@ -543,17 +543,17 @@ std::string_view text_of(const Value& value) {
 /// What the reader knows of a source beyond its state: whether its ranges are wavetable ranges, and whether two of them
 /// on one top note are refused (a file's) or kept in order (a slot's, whose runtime holds them).
 struct SourceReading {
-	bool wavetableRanges{false};
+	bool wavetable_ranges{false};
 	bool refuse_duplicates{true};
 };
 
 /// A source's ranges become @p wavetable ranges, keeping only their top notes, and there is at least one, as switching
 /// a source to a sample or wavetable oscillator does when its ranges were the other kind.
 void change_range_kind(SourceState& src, SourceReading& reading, bool wavetable) {
-	if (reading.wavetableRanges == wavetable) {
+	if (reading.wavetable_ranges == wavetable) {
 		return;
 	}
-	reading.wavetableRanges = wavetable;
+	reading.wavetable_ranges = wavetable;
 	for (RangeState& range : src.ranges) {
 		range = RangeState{.top_note = range.top_note};
 	}
