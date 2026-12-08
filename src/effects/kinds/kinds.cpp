@@ -21,6 +21,7 @@
 #include "effects/kinds/modal.h"
 #include "effects/kinds/string.h"
 #include "effects/kinds/svf.h"
+#include "effects/kinds/sympathetic.h"
 #include "plugin/clap/clap_host.h"
 #include "plugin/clap/make_plugin.h"
 
@@ -55,6 +56,9 @@ constexpr std::array<clap_plugin_descriptor_t, kKindIds.size()> kDescriptors{
     make_descriptor("deluge.fx.string", "Deluge String", "A Karplus-Strong string excited by its input.",
                     kResonatorFeatures),
     make_descriptor("deluge.fx.modal", "Deluge Modal", "A 64-mode resonator excited by its input.", kResonatorFeatures),
+    make_descriptor("deluge.fx.sympathetic", "Deluge Sympathetic",
+                    "Eight sympathetic strings, tuned by a root and a set, ringing with everything played.",
+                    kResonatorFeatures),
 };
 
 } // namespace
@@ -77,6 +81,8 @@ const clap_plugin_t* create_kind(const clap_host_t* host, std::string_view id) {
 		return plugin::clap::make_plugin<StringFx>(host, &kDescriptors[2]);
 	case 3:
 		return plugin::clap::make_plugin<ModalFx>(host, &kDescriptors[3]);
+	case 4:
+		return plugin::clap::make_plugin<SympatheticFx>(host, &kDescriptors[4]);
 	default:
 		return nullptr;
 	}
@@ -95,6 +101,9 @@ std::span<const plugin::FloatParam> kind_params(std::string_view id) {
 	}
 	if (id == kKindIds[3]) {
 		return ModalFx<Host>::params();
+	}
+	if (id == kKindIds[4]) {
+		return SympatheticFx<Host>::params();
 	}
 	return {};
 }

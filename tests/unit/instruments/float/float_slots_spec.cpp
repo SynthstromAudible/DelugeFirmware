@@ -145,6 +145,20 @@ describe float_slots("a float layer's post-sum slot chain", ${
 		expect(std::ranges::count(plain.status, plugin::Status::Tail)).to_equal(0);
 	});
 
+	it("rings a sympathetic slot on after the voices end, its params published", _ {
+		DirectRig rig{with_slots({slot(1, "deluge.fx.sympathetic")})};
+		const Run r = run(rig, {{0, {on(0, 1, 50)}}, {2, {off(0, 1)}}}, 1500);
+		DirectRig none{with_slots({})};
+		const Run plain = run(none, {{0, {on(0, 1, 50)}}, {2, {off(0, 1)}}}, 1500);
+		// A second in, the voice long gone, the strings still ring
+		expect(peak(r.left, 750 * kBlock, 800 * kBlock)).to_be_greater_than(10.f * peak(plain.left, 750 * kBlock, 800 * kBlock) + 1e-5f);
+		const auto has = [&](uint32_t id, std::string_view name) {
+			return std::ranges::any_of(rig.inst.params(), [&](const plugin::FloatParam& p) { return p.id.value == id && p.name == name; });
+		};
+		expect(has(slot_param_id(1, 1), "tuning")).to_be_true();
+		expect(has(slot_param_id(1, 5), "level")).to_be_true();
+	});
+
 	it("round-trips slots through the codec, an unknown kind's state and a slot cable included", _ {
 		auto unknown = serialization::Value::makeMap();
 		unknown.set("knob", serialization::Value::makeNumber(3));
