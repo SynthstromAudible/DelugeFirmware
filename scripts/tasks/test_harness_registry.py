@@ -1091,6 +1091,40 @@ class BuildsTest(unittest.TestCase):
         self.assertIsNotNone(cases["fails"].find("failure"))
         self.assertIn("is not built", cases["blocked"].find("failure").get("message"))
 
+    def test_host_app_builds_take_the_build_parallel_level(self):
+        # A bare ninja builds on every core, which no memory cap fits: the host-app trees take the width cmake --build
+        # takes, CMAKE_BUILD_PARALLEL_LEVEL, and ninja's own default without it
+        root = Path("/repo")
+        names = ["host-app", "host-app-asan", "host-app-arm"]
+        with mock.patch.dict(os.environ, {"CMAKE_BUILD_PARALLEL_LEVEL": "6"}):
+            for name in names:
+                build = next(
+                    s for s in tb.products(root)[name].steps(root) if s.what == "build"
+                )
+                self.assertEqual(
+                    build.argv[:5],
+                    ["ninja", "-C", str(root / f"build/{name}"), "-j", "6"],
+                    name,
+                )
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("CMAKE_BUILD_PARALLEL_LEVEL", None)
+            for name in names:
+                build = next(
+                    s for s in tb.products(root)[name].steps(root) if s.what == "build"
+                )
+                self.assertNotIn("-j", build.argv, name)
+
+    def test_host_app_builds_ignore_a_parallel_level_not_a_count(self):
+        root = Path("/repo")
+        for bad in ["", "0", "-2", "lots"]:
+            with mock.patch.dict(os.environ, {"CMAKE_BUILD_PARALLEL_LEVEL": bad}):
+                build = next(
+                    s
+                    for s in tb.products(root)["host-app"].steps(root)
+                    if s.what == "build"
+                )
+                self.assertNotIn("-j", build.argv, bad)
+
     def test_order_puts_dependencies_first_and_each_once(self):
         known = tb.products(Path("/repo"))
         self.assertEqual(

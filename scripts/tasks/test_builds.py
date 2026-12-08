@@ -7,6 +7,7 @@ its ninja step, which is a no-op when nothing changed, before anything links its
 A ctest entry's own tree is not a product here: its runner configures and builds it.
 """
 
+import os
 import re
 import shutil
 from dataclasses import dataclass, field
@@ -140,6 +141,15 @@ class Product:
         return []
 
 
+def ninja_build(tree: Path) -> list[str]:
+    """ninja's command for the host-app targets in `tree`, as wide as CMAKE_BUILD_PARALLEL_LEVEL says when it is a
+    positive count (the width `cmake --build` takes from it), else ninja's own default (every core, which a memory-capped
+    build can't fit)."""
+    level = os.environ.get("CMAKE_BUILD_PARALLEL_LEVEL", "")
+    jobs = ["-j", level] if level.isdigit() and int(level) > 0 else []
+    return ["ninja", "-C", str(tree), *jobs, *HOST_APP_TARGETS]
+
+
 class HostApp(Product):
     def steps(self, root: Path) -> list[Step]:
         tree = root / HOST_APP_TREE
@@ -164,7 +174,7 @@ class HostApp(Product):
                     root,
                 )
             )
-        steps.append(Step("build", ["ninja", "-C", str(tree), *HOST_APP_TARGETS], root))
+        steps.append(Step("build", ninja_build(tree), root))
         return steps
 
 
@@ -193,7 +203,7 @@ class HostAppAsan(Product):
                     root,
                 )
             )
-        steps.append(Step("build", ["ninja", "-C", str(tree), *HOST_APP_TARGETS], root))
+        steps.append(Step("build", ninja_build(tree), root))
         return steps
 
 
@@ -220,7 +230,7 @@ class HostAppArm(Product):
                     root,
                 )
             )
-        steps.append(Step("build", ["ninja", "-C", str(tree), *HOST_APP_TARGETS], root))
+        steps.append(Step("build", ninja_build(tree), root))
         return steps
 
 
