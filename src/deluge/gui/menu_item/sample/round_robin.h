@@ -51,7 +51,7 @@ namespace deluge::gui::menu_item::sample {
 inline constexpr int32_t kVariantFileNameRenderLength = 60;
 
 /// A zone's slots: its own sample and its alternates.
-inline constexpr uint8_t kNumVariantSlots = kMaxRoundRobinAlternates + 1;
+inline constexpr uint8_t kNumVariantSlots = kMaxSampleTable + 1;
 
 /// Returns the MultisampleRange currently targeted by the variants menus for the given source,
 /// or nullptr when it doesn't apply (audio clip, non-sample source, no ranges). On a multi-zone

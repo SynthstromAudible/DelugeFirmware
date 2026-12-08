@@ -3899,7 +3899,7 @@ Error Sound::readSourceFromFile(Deserializer& reader, int32_t s, ParamManagerFor
 					return Error::INSUFFICIENT_RAM;
 				}
 
-				Error error = readRoundRobinAlternates(reader, range);
+				Error error = readSampleTable(reader, range);
 				if (error != Error::NONE) {
 					return error;
 				}
@@ -4029,7 +4029,7 @@ Error Sound::readSourceFromFile(Deserializer& reader, int32_t s, ParamManagerFor
 								((SampleHolderForVoice*)holder)->volume = readVariantVolumeFromFile(reader, tagName);
 							}
 							else if (!strcmp(tagName, "roundRobinAlternates")) {
-								Error error = readRoundRobinAlternates(reader, (MultisampleRange*)tempRange);
+								Error error = readSampleTable(reader, (MultisampleRange*)tempRange);
 								if (error != Error::NONE) {
 									tempRange->~MultiRange();
 									return error;

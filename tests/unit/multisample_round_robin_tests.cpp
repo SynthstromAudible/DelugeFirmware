@@ -146,7 +146,7 @@ TEST(MultisampleRangeVariantSlots, hasAlternateLoadedRequiresNonNullPointerInSlo
 TEST(MultisampleRangeVariantSlots, nextSlotToPopulateStartsAtZeroAndCapsAtMax) {
 	CHECK_EQUAL(0u, MultisampleRange::getNextAlternateSlotToPopulate(0));
 	CHECK_EQUAL(2u, MultisampleRange::getNextAlternateSlotToPopulate(2));
-	CHECK_EQUAL(3u, MultisampleRange::getNextAlternateSlotToPopulate(3)); // caps at kMaxRoundRobinAlternates
+	CHECK_EQUAL(3u, MultisampleRange::getNextAlternateSlotToPopulate(3)); // caps at kMaxSampleTable
 }
 
 TEST(MultisampleRangeVariantSlots, canPopulateSlotEnforcesSequentialFill) {

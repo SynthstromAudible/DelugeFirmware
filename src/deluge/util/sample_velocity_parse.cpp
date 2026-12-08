@@ -101,9 +101,9 @@ int32_t computeVelocityLayerBoundaries(const uint8_t* velocities, int32_t count,
 		return count;
 	}
 
-	// count is at most kMaxRoundRobinAlternates + 1 (4) - a plain insertion sort is simplest and
+	// count is at most kMaxSampleTable + 1 (4) - a plain insertion sort is simplest and
 	// plenty fast for an array this small.
-	int32_t order[kMaxRoundRobinAlternates + 1];
+	int32_t order[kMaxSampleTable + 1];
 	for (int32_t i = 0; i < count; i++) {
 		order[i] = i;
 	}

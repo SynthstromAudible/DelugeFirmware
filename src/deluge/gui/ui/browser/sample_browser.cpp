@@ -1850,7 +1850,7 @@ namespace {
 /// Folder import: the samples of one note, waiting to become one zone - the first as its sample, the rest as its
 /// round-robin variants - once the next note shows where the zone ends.
 struct SampleGroup {
-	static constexpr int32_t kMaxMembers = kMaxRoundRobinAlternates + 1;
+	static constexpr int32_t kMaxMembers = kMaxSampleTable + 1;
 	Sample* members[kMaxMembers];
 	uint8_t velocities[kMaxMembers];
 	bool hasVelocity[kMaxMembers];
@@ -2082,7 +2082,7 @@ skipOctaveCorrection:
 
 	// Samples that share a note become round-robin alternates of one shared range instead of each
 	// getting - or, as used to happen, silently losing - their own range. A group holds at most
-	// kMaxRoundRobinAlternates + 1 samples (one primary + up to 3 alternates); any further same-note
+	// kMaxSampleTable + 1 samples (one primary + up to 3 alternates); any further same-note
 	// sample is dropped, the same as every duplicate used to be before this existed.
 	SampleGroup group;
 	int32_t groupNote = 0;         // this group's own rounded note - valid once group.count > 0

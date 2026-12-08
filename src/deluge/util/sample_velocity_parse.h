@@ -38,7 +38,7 @@
 /// found before the next non-digit), "Level 3.wav" (the "vel" is inside a word).
 bool tryParseVelocityFromFilename(char const* filename, uint8_t* outVelocity);
 
-/// Given `count` (1..kMaxRoundRobinAlternates + 1) velocity values - one per round-robin slot, in
+/// Given `count` (1..kMaxSampleTable + 1) velocity values - one per round-robin slot, in
 /// slot order - fills outMin/outMax (each `count` entries, indexed the same as `velocities`) with
 /// each slot's band, and returns how many distinct layers there are.
 ///

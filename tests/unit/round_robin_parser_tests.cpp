@@ -8,7 +8,7 @@
 namespace {
 
 // Lightweight stand-ins for SampleHolderForVoice / MultisampleRange, exposing exactly the members
-// readRoundRobinAlternates() touches.
+// readSampleTable() touches.
 struct FakeHolder {
 	std::string filePath;
 	int32_t transpose = 0;
@@ -26,13 +26,13 @@ struct FakeRange {
 	uint8_t rrCount = 0;
 	uint8_t rrIndex = 0;
 	uint8_t rrMode = 0;
-	FakeHolder holders[kMaxRoundRobinAlternates];
+	FakeHolder holders[kMaxSampleTable];
 	bool failAllocation = false;
 	uint8_t velocityRangeMin[kMaxRoundRobinSlots] = {1, 1, 1, 1};
 	uint8_t velocityRangeMax[kMaxRoundRobinSlots] = {127, 127, 127, 127};
 
 	FakeHolder* ensureAlternateHolder(uint8_t alternateSlotIndex) {
-		if (failAllocation || alternateSlotIndex >= kMaxRoundRobinAlternates) {
+		if (failAllocation || alternateSlotIndex >= kMaxSampleTable) {
 			return nullptr;
 		}
 		return &holders[alternateSlotIndex];
@@ -194,7 +194,7 @@ TEST(RoundRobinParser, parsesTwoFullAlternates) {
 	range.rrCount = 3; // Stale values must be reset by the parser.
 	range.rrIndex = 2;
 
-	CHECK_TRUE(readRoundRobinAlternates(reader, &range) == Error::NONE);
+	CHECK_TRUE(readSampleTable(reader, &range) == Error::NONE);
 
 	CHECK_EQUAL(2, range.rrCount);
 	CHECK_EQUAL(0, range.rrIndex);
@@ -219,7 +219,7 @@ TEST(RoundRobinParser, doesNotTouchRrMode) {
 	FakeRange range;
 	range.rrMode = 2; // NoRepeat
 
-	CHECK_TRUE(readRoundRobinAlternates(reader, &range) == Error::NONE);
+	CHECK_TRUE(readSampleTable(reader, &range) == Error::NONE);
 	CHECK_EQUAL(2, range.rrMode);
 }
 
@@ -235,7 +235,7 @@ TEST(RoundRobinParser, reinitialisesReusedHolders) {
 	range.holders[0].cents = -3;
 	range.holders[0].endPos = 12345;
 
-	CHECK_TRUE(readRoundRobinAlternates(reader, &range) == Error::NONE);
+	CHECK_TRUE(readSampleTable(reader, &range) == Error::NONE);
 	CHECK_EQUAL(0, range.holders[0].transpose);
 	CHECK_EQUAL(0, range.holders[0].cents);
 	CHECK_EQUAL(0, range.holders[0].endPos);
@@ -253,7 +253,7 @@ TEST(RoundRobinParser, capsAtMaxAlternatesAndSkipsExtras) {
 	reader.strings = {"1.wav", "2.wav", "3.wav", "4.wav"};
 
 	FakeRange range;
-	CHECK_TRUE(readRoundRobinAlternates(reader, &range) == Error::NONE);
+	CHECK_TRUE(readSampleTable(reader, &range) == Error::NONE);
 
 	CHECK_EQUAL(3, range.rrCount);
 	// The 4th file name must NOT have been consumed into any holder.
@@ -272,7 +272,7 @@ TEST(RoundRobinParser, skipsUnknownTagsWithoutDesync) {
 	reader.strings = {"a.wav"};
 
 	FakeRange range;
-	CHECK_TRUE(readRoundRobinAlternates(reader, &range) == Error::NONE);
+	CHECK_TRUE(readSampleTable(reader, &range) == Error::NONE);
 
 	CHECK_EQUAL(1, range.rrCount);
 	STRCMP_EQUAL("a.wav", range.holders[0].filePath.c_str());
@@ -288,7 +288,7 @@ TEST(RoundRobinParser, propagatesAllocationFailure) {
 	FakeRange range;
 	range.failAllocation = true;
 
-	CHECK_TRUE(readRoundRobinAlternates(reader, &range) == Error::INSUFFICIENT_RAM);
+	CHECK_TRUE(readSampleTable(reader, &range) == Error::INSUFFICIENT_RAM);
 	CHECK_EQUAL(0, range.rrCount);
 }
 
@@ -301,7 +301,7 @@ TEST(RoundRobinParser, parsesVelocityRangeOnAlternate) {
 	reader.ints = {40, 90};
 
 	FakeRange range;
-	CHECK_TRUE(readRoundRobinAlternates(reader, &range) == Error::NONE);
+	CHECK_TRUE(readSampleTable(reader, &range) == Error::NONE);
 
 	CHECK_EQUAL(1, range.rrCount);
 	CHECK_EQUAL(40, range.getVelocityRangeMin(1));
@@ -314,7 +314,7 @@ TEST(RoundRobinParser, alternateWithoutVelocityRangeKeepsDefaults) {
 	reader.strings = {"a.wav"};
 
 	FakeRange range;
-	CHECK_TRUE(readRoundRobinAlternates(reader, &range) == Error::NONE);
+	CHECK_TRUE(readSampleTable(reader, &range) == Error::NONE);
 
 	CHECK_EQUAL(1, range.getVelocityRangeMin(1));
 	CHECK_EQUAL(127, range.getVelocityRangeMax(1));
@@ -327,7 +327,7 @@ TEST(RoundRobinParser, emptyArrayYieldsNoAlternates) {
 	FakeRange range;
 	range.rrCount = 2;
 
-	CHECK_TRUE(readRoundRobinAlternates(reader, &range) == Error::NONE);
+	CHECK_TRUE(readSampleTable(reader, &range) == Error::NONE);
 	CHECK_EQUAL(0, range.rrCount);
 }
 
@@ -340,7 +340,7 @@ TEST(RoundRobinParser, alternateWithOutOfRangeVelocityFallsBackToDefaults) {
 	reader.ints = {300, -1};
 
 	FakeRange range;
-	CHECK_TRUE(readRoundRobinAlternates(reader, &range) == Error::NONE);
+	CHECK_TRUE(readSampleTable(reader, &range) == Error::NONE);
 
 	CHECK_EQUAL(1, range.rrCount);
 	CHECK_EQUAL(1, range.getVelocityRangeMin(1));
@@ -357,7 +357,7 @@ TEST(RoundRobinParser, backwardsVelocityPairIsLeftAlone) {
 	reader.ints = {100, 60};
 
 	FakeRange range;
-	CHECK_TRUE(readRoundRobinAlternates(reader, &range) == Error::NONE);
+	CHECK_TRUE(readSampleTable(reader, &range) == Error::NONE);
 
 	CHECK_EQUAL(100, range.getVelocityRangeMin(1));
 	CHECK_EQUAL(60, range.getVelocityRangeMax(1));
@@ -367,7 +367,7 @@ TEST(RoundRobinParser, backwardsVelocityPairIsLeftAlone) {
 //
 // Velocity bands are the only round-robin numbers a song file can carry that the menu itself can't
 // produce out of range, so they're the ones worth guarding. Tested directly rather than only
-// through readRoundRobinAlternates() because the same helper backs four more read sites in
+// through readSampleTable() because the same helper backs four more read sites in
 // sound.cpp (the primary sample's band, at source level and per zone).
 
 TEST_GROUP(VelocityRangeParser){};
@@ -439,7 +439,7 @@ TEST(RoundRobinParser, jsonLeavesReaderAfterTheArray) {
 	}
 
 	FakeRange range;
-	CHECK_TRUE(readRoundRobinAlternates(reader, &range) == Error::NONE);
+	CHECK_TRUE(readSampleTable(reader, &range) == Error::NONE);
 
 	CHECK_EQUAL(2, range.rrCount);
 	STRCMP_EQUAL("a.wav", range.holders[0].filePath.c_str());
@@ -456,7 +456,7 @@ TEST(RoundRobinParser, jsonSkipsAlternatesPastTheCap) {
 	// reader must come out in the same place as for one it kept.
 	JsonTokenDeserializer reader;
 	reader.tokens = {"["};
-	for (int32_t i = 0; i < kMaxRoundRobinAlternates + 1; i++) {
+	for (int32_t i = 0; i < kMaxSampleTable + 1; i++) {
 		appendJsonAlternate(reader.tokens, std::to_string(i) + ".wav", i);
 	}
 	for (std::string token : {"]", "key:rrMode", "int:1", "}"}) {
@@ -464,9 +464,9 @@ TEST(RoundRobinParser, jsonSkipsAlternatesPastTheCap) {
 	}
 
 	FakeRange range;
-	CHECK_TRUE(readRoundRobinAlternates(reader, &range) == Error::NONE);
+	CHECK_TRUE(readSampleTable(reader, &range) == Error::NONE);
 
-	CHECK_EQUAL(kMaxRoundRobinAlternates, range.rrCount);
+	CHECK_EQUAL(kMaxSampleTable, range.rrCount);
 	STRCMP_EQUAL("rrMode", reader.readNextTagOrAttributeName());
 	CHECK_EQUAL(1, reader.readTagOrAttributeValueInt());
 }

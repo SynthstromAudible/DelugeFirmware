@@ -108,7 +108,7 @@ SampleTable* MultisampleRange::ensureAlternates() {
 }
 
 SampleHolderForVoice* MultisampleRange::ensureAlternateHolder(uint8_t alternateSlotIndex) {
-	if (alternateSlotIndex >= kMaxRoundRobinAlternates) {
+	if (alternateSlotIndex >= kMaxSampleTable) {
 		return nullptr;
 	}
 
