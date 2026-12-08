@@ -61,7 +61,8 @@ public:
 	/// A part alone, with @p line_bytes of line of its own for a chain with a line stage: it starts as slot 0, so its
 	/// line stages find that line wherever the pool put the part.
 	Solo(const Shared& shared, const Settings& settings, NoteOn on, std::size_t line_bytes = 0)
-	    : shared_{shared}, lines_(line_bytes), line_bytes_{line_bytes} {
+	    : shared_{shared}, lines_(line_bytes), scratch_(deluge::synth::fp::kLineScratchFloats),
+	      line_bytes_{line_bytes} {
 		on.slot = 0;
 		each([&]<std::size_t I, class S>() {
 			std::get<I>(coefficients_) =
@@ -136,9 +137,10 @@ public:
 		std::array<f32, kBlock> io{};
 		each([&]<std::size_t I, class S>() {
 			if constexpr (deluge::synth::fp::has_lines<S>) {
-				S::render_block(std::get<I>(shared_), std::get<I>(coefficients_), std::get<I>(blocks),
-				                std::get<I>(state_), std::span<f32>{io}.first(length),
-				                deluge::synth::fp::Lines{.base = lines_.data(), .stride = line_bytes_});
+				S::render_block(
+				    std::get<I>(shared_), std::get<I>(coefficients_), std::get<I>(blocks), std::get<I>(state_),
+				    std::span<f32>{io}.first(length),
+				    deluge::synth::fp::Lines{.base = lines_.data(), .stride = line_bytes_, .scratch = scratch_.data()});
 			}
 			else {
 				S::render_block(std::get<I>(shared_), std::get<I>(coefficients_), std::get<I>(blocks),
@@ -164,6 +166,7 @@ private:
 
 	Shared shared_;
 	std::vector<std::byte> lines_; ///< The part's own line, for a chain with a line stage (a copy has its own).
+	std::vector<f32> scratch_;     ///< Its line scratch, as a pool's.
 	std::size_t line_bytes_ = 0;
 	std::tuple<typename Stages::template CoefficientsT<f32>...> coefficients_{};
 	std::tuple<typename Stages::template StateT<f32>...> state_{};

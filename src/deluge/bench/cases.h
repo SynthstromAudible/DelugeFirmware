@@ -2857,13 +2857,14 @@ private:
 	FloatBenchFlush flush_;
 };
 
-/// @brief The resonator voice (ResonatorRow's chain) through fp::VoicePool: a burst-struck FIR string per part, its
-/// line in on-chip SRAM as the pool's RENDER placement gives it, the shaper at NONE and the SVF and amp.
+/// @brief The resonator voice (ResonatorRow's chain) through fp::VoicePool: a burst-struck FIR string per part, or
+/// with @p kModal a mallet-struck modal voice (16 modes, marimba), its line in on-chip SRAM as the pool's RENDER
+/// placement gives it, the shaper at NONE and the SVF and amp.
 using FloatResonatorPool = synth::fp::OwnedPool<synth::fp::ResonatorToneChain, 4, kMaxBlock>;
 /// @details **Timed state:** kParts parts held into sustain, each rendering its exciter (a 2,000-sample burst) and its
 /// string; with @p kGlide every part's pitch moves each block (vibrato), so the string glides as any pitch movement
 /// makes it. Cycles are per voice-sample: the engine's per-bank costs are these times the bank's parts.
-template <std::size_t kParts, bool kGlide>
+template <std::size_t kParts, bool kGlide, bool kModal = false>
 class FloatResonatorPoolCase {
 public:
 	static constexpr std::size_t kLanes = kParts; ///< The parts per block.
@@ -3076,6 +3077,9 @@ enum class CaseList : uint8_t {
 	/// cost tables' recipes (WfmPoolRecipe) at 1, 2 and 4 parts, then the feedback chain's two cases from the chain
 	/// list, as in the delay list.
 	WFM,
+	/// The calibration loop, then the resonator voice through the pool, String and Modal, at 1, 2 and 4 parts, held
+	/// and gliding: the resonator engine's cost tables.
+	RESONATOR,
 };
 
 /// @brief The case list a bench image runs: DELUGE_DSP_BENCH_CASES, as src/deluge/CMakeLists.txt defines it.
@@ -3139,6 +3143,8 @@ inline constexpr CaseList kBenchCaseList = CaseList::LAYERED_DRUM;
 inline constexpr CaseList kBenchCaseList = CaseList::ANALOG_DRUM;
 #elif defined(DELUGE_DSP_BENCH_WFM)
 inline constexpr CaseList kBenchCaseList = CaseList::WFM;
+#elif defined(DELUGE_DSP_BENCH_RESONATOR)
+inline constexpr CaseList kBenchCaseList = CaseList::RESONATOR;
 #else
 inline constexpr CaseList kBenchCaseList = CaseList::KERNELS;
 #endif

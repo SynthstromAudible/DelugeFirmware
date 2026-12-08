@@ -585,14 +585,25 @@ const std::vector<std::string_view> kPhysicalCaseNames{
     "fp_fir_lines_sdram_1",
     "fp_fir_lines_sdram_4",
     "fp_fir_lines_sdram_16",
+    "delay_feedback_chain_analog",
+    "delay_feedback_chain_digital",
+};
+
+/// The resonator list's names, in order: String, then Modal.
+const std::vector<std::string_view> kResonatorCaseNames{
+    "calibration_loop",
     "fp_pool_resonator_1",
     "fp_pool_resonator_2",
     "fp_pool_resonator_4",
     "fp_pool_resonator_glide_1",
     "fp_pool_resonator_glide_2",
     "fp_pool_resonator_glide_4",
-    "delay_feedback_chain_analog",
-    "delay_feedback_chain_digital",
+    "fp_pool_resonator_modal_1",
+    "fp_pool_resonator_modal_2",
+    "fp_pool_resonator_modal_4",
+    "fp_pool_resonator_modal_glide_1",
+    "fp_pool_resonator_modal_glide_2",
+    "fp_pool_resonator_modal_glide_4",
 };
 
 /// The pool stages list's names, in order: the warp voice on today's chain, then on the tone chain per tone.
@@ -1515,7 +1526,8 @@ describe bench_runner("The DSP benchmark runner", ${
 		                                     std::pair{CaseList::FLOAT_POOL_STAGES, kFloatPoolStagesCaseNames},
 		                                     std::pair{CaseList::LAYERED_DRUM, kLayeredDrumCaseNames},
 		                                     std::pair{CaseList::ANALOG_DRUM, kAnalogDrumCaseNames},
-		                                     std::pair{CaseList::WFM, kWfmCaseNames}}) {
+		                                     std::pair{CaseList::WFM, kWfmCaseNames},
+		                                     std::pair{CaseList::RESONATOR, kResonatorCaseNames}}) {
 				std::vector<std::string_view> names;
 				for (const Case& c : cases(list)) {
 					names.push_back(c.name);
@@ -1635,7 +1647,8 @@ describe bench_runner("The DSP benchmark runner", ${
 		                                     std::pair{CaseList::FLOAT_POOL_STAGES, kFloatPoolStagesCaseNames},
 		                                     std::pair{CaseList::LAYERED_DRUM, kLayeredDrumCaseNames},
 		                                     std::pair{CaseList::ANALOG_DRUM, kAnalogDrumCaseNames},
-		                                     std::pair{CaseList::WFM, kWfmCaseNames}}) {
+		                                     std::pair{CaseList::WFM, kWfmCaseNames},
+		                                     std::pair{CaseList::RESONATOR, kResonatorCaseNames}}) {
 				lines.clear();
 				counters.reset();
 				const RunConfig config{.block_sizes = kBlockSizes};
