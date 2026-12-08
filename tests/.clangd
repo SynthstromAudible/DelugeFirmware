@@ -1,0 +1,4 @@
+# The tests are their own CMake project, built in build/tests (`cmake -S tests -B build/tests`), not part of the
+# firmware's build whose compile database the root .clangd's search finds. The root .clangd's flags still apply.
+CompileFlags:
+  CompilationDatabase: ../build/tests

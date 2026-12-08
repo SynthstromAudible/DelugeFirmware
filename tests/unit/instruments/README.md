@@ -26,9 +26,21 @@ value tests are for.
 
 The value tests read a parameter as the sound engine reads it, not as an edit stores it (`render_values.h`): a
 patched parameter through the sound's patcher, or a voice's as a note starts, with each route's source at a fixed
-value; an unpatched parameter as rendering reads it; a MIDI clip's CC as its output sends it. Their values were
-recorded from main. A change to the parameter code should leave each one as recorded. A fix which changes one updates
-its table, and the diff shows which values changed.
+value; a MIDI clip's CC as its output sends it; and an unpatched parameter through the function rendering converts it
+with, where it has one:
+
+- a sound's or a kit's arp parameters, as the arpeggiator reads them
+  (`ArpeggiatorSettings::updateParamsFromUnpatchedParamSet()`);
+- a kit's or an audio output's volume and pitch, as its render does (`GlobalEffectableForClip::RenderAdjustments`);
+- the delay's amount and rate of a kit, an audio output or the song, as the delay's working state has them
+  (`GlobalEffectable::createDelayWorkingState()`);
+- the filters' frequencies, resonances and morphs of a kit, an audio output or the song, as its filters are configured
+  with them (`GlobalEffectable::setupFilterSetConfig()`, read back through `FilterSet::lastConfig()`);
+- anything's stutter rate, as a stutter plays at it at the song's tempo (`Stutterer::getStutterRate()`).
+
+Rendering converts the other unpatched parameters inline, where a test can't call it, and those are read as they're
+stored (see below). Their values were recorded from main. A change to the parameter code should leave each one as
+recorded.
 
 | Test | Shows |
 | --- | --- |
@@ -36,10 +48,26 @@ its table, and the diff shows which values changed.
 | `AKitsDrumsKnobsAndItsOwnRenderAsRecorded` | The same for a kit's selected drum, then, with affect-entire, the kit's own |
 | `AnAudioOutputsAndTheSongsKnobsRenderAsRecorded` | The same for an audio output, and for the song with affect-entire on |
 | `AMidiClipsKnobsSendAsRecorded` | The same for a MIDI clip's knobs, each assigned a CC |
-| `AbsoluteCCsRenderAsRecorded` | A CC learned to a parameter of each kind (a synth's and a drum's patched parameters, linear, exponential, of volume, of a voice and of the whole sound; a sound's own and the shared unpatched parameters; a route; a kit's and an audio output's unpatched parameters), at CC 0, 1, 32, 63, 64, 65, 96, 126 and 127 |
+| `AbsoluteCCsRenderAsRecorded` | A CC learned to every parameter of each instrument: each patched and unpatched parameter of a synth and of a drum, a route from LFO 1 to each of the synth's patched parameters, and each unpatched parameter of a kit and of an audio output, at CC 0, 1, 32, 63, 64, 65, 96, 126 and 127 |
 | `RelativeCCsRenderAsRecorded` | The same, from a relative controller's steps |
 | `OneNumberIsPortamentoToASoundAndTheModFXRateToAKitOrAudioOutput` | Portamento and the mod FX rate share a number: one CC learned to it on a synth, a kit and an audio output reaches each one's own parameter, renders there, and changes nothing else; each has its own name |
 | `EveryParameterLoadsBackAsSaved` | A song with a synth, a kit with a drum, an audio output and a MIDI clip, every parameter of each set apart, with routes, CCs, expression and automation, saved through `Song::writeToFile()` and loaded through `Song::readFromFile()`, loads back with each value, route and node as it was. A sound's volumes which only routes reach are fixed at 0 and aren't saved; the song's tempo is set as its knob sets it. |
+
+### Recorded values
+
+Each value test's values are in a text file of its own in `recorded/`, a line for each thing it reads: a key, then
+`: `, then what it read. A gold knob's key is its owner, mode and knob, and its line names the kind of parameter and
+the parameter it reaches; a learned CC's key is its owner and parameter. Parameters are named as a song file names
+them, so a line keeps its key when parameters are renumbered. The test (`recording.h`) fails on a line which differs,
+a key read with no line and a line no longer read, showing each as `-` recorded and `+` read.
+
+A fix which changes values re-records them, and the files' diff shows which changed:
+
+```sh
+DELUGE_RECORD=1 build/tests/unit/instruments/InstrumentTests -g LearnedCCValueTests
+```
+
+Recording passes whatever's read, so a re-recorded diff is what review checks; CI never records.
 
 ## How it's built
 
@@ -49,6 +77,12 @@ On the firmware above its hardware, as the parameter tests are: see `../firmware
 
 - No audio is rendered and no note is played. The value tests read what rendering reads, before the DSP turns it
   into sound.
+- The conversions rendering does inline, which a test can't reach without the firmware moving each into a function
+  of its own: the mod FX, EQ, bitcrushing and sample rate reduction, the sidechain and compressor, reverb send and
+  pan, a sound's portamento, the arp's gate and a kit's arp rate, and the song's volume. Those are read as they're
+  stored, which checks the CC or knob that sets them but not how they render. A kit's arp also clears its chord
+  polyphony, chord probability and spread octave after converting them (`Kit::render()`): the tests read them as
+  converted.
 - Automation's values during playback, and note locks.
 - MIDI and CV instruments, and MPE. A member channel's CC to an instrument goes through the same check as the mod
   wheel's test covers, but no test sends one.
