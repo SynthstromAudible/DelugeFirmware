@@ -19,6 +19,7 @@
 #include "dsp/core/pack_f32.h"
 #include "dsp/core/sample.h"
 #include "dsp/float/osc/u32_pack.h"
+#include "dsp/float/physical/bowed_string.h"
 #include "dsp/float/physical/exciters.h"
 #include "dsp/float/physical/fir_string.h"
 #include "dsp/float/physical/modal_voice.h"
@@ -44,12 +45,14 @@ enum class ExciterKind : uint8_t {
 	Noise,  ///< White noise falling 60 dB over its shape (samples).
 	Mallet, ///< A smooth strike its shape (samples) wide.
 	Grains, ///< Dust: impulses with its shape the chance a sample.
+	Bow, ///< The Bowed resonator's own bow, its speed rising over its shape (an attack); elsewhere it plays as Noise.
 };
 
 /// @brief What rings.
 enum class ResonatorKind : uint8_t {
 	String, ///< fp::FirString: a plucked string, its loop FIR only, its line the delay.
 	Modal,  ///< fp::ModalVoice: 16 modes voiced from the shape tables (fp::modes), its line the modes' state.
+	Bowed,  ///< fp::BowedString: a bowed waveguide string, its line the nut and bridge lines.
 };
 
 /// @brief An exciter into a resonator, per part: a block-only pool stage with a line per part (has_lines).
@@ -73,7 +76,8 @@ struct ResonatorStage {
 		if (kind == ResonatorKind::Modal) {
 			return (sizeof(dsp::fp::ModalVoiceState) + 31) & ~std::size_t{31};
 		}
-		return dsp::fp::FirString<true>::kLineFloats * sizeof(f32);
+		// String and Bowed take the same: a switch between them keeps the pool, the ringing notes their kind
+		return std::max(dsp::fp::FirString<true>::kLineFloats, dsp::fp::BowedString<true>::kLinesFloats) * sizeof(f32);
 	}
 
 	struct Shared {
@@ -133,6 +137,9 @@ struct ResonatorStage {
 		U<V> mallet_left{};
 		U<V> chance{}; ///< ParticlesState.
 		U<V> height{};
+		V bow{};          ///< The bow's envelope, 0 to 1: it rises over the attack while the note is held.
+		V bow_velocity{}; ///< BowedStringState: the bow's speed and contact where the last block left them.
+		V bow_contact{};
 		U<V> released{}; ///< The part's note is off.
 		U<V> quiet{};    ///< Blocks since its release with its output under kQuietFloor.
 		// NOLINTNEXTLINE(readability-identifier-naming)
@@ -153,6 +160,9 @@ struct ResonatorStage {
 		                                          &StateT::mallet_left,
 		                                          &StateT::chance,
 		                                          &StateT::height,
+		                                          &StateT::bow,
+		                                          &StateT::bow_velocity,
+		                                          &StateT::bow_contact,
 		                                          &StateT::released,
 		                                          &StateT::quiet};
 	};
@@ -168,6 +178,8 @@ struct ResonatorStage {
 			return 4.f * std::exp2(7.f * s);
 		case ExciterKind::Grains:
 			break;
+		case ExciterKind::Bow:
+			return 220.5f * std::pow(300.f, s); // samples: 5 ms to 1.5 s at 44.1 kHz
 		}
 		return 1e-4f * std::pow(10.f, 3.f * s);
 	}
@@ -231,11 +243,11 @@ struct ResonatorStage {
 
 	/// @return The loop gain a pass that falls 60 dB in @p decay samples at @p frequency's period (clamped as the
 	/// string clamps it): 10^(−3·P / decay), at most the string's 0.9999 (a top note's longest ring, ~9 s at P = 6).
-	[[nodiscard]] static f32 loop_gain(f32 frequency, f32 decay) {
+	[[nodiscard]] static f32 loop_gain(f32 frequency, f32 decay, f32 shortest = 6.f,
+	                                   f32 longest = static_cast<f32>(dsp::fp::FirString<true>::kLength - 8)) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		constexpr f32 kLog2Of1000 = 9.965784f; // 3·log2(10)
-		const f32 period =
-		    std::clamp(1.f / std::max(frequency, 1e-6f), 6.f, static_cast<f32>(dsp::fp::FirString<true>::kLength - 8));
+		const f32 period = std::clamp(1.f / std::max(frequency, 1e-6f), shortest, longest);
 		return std::clamp(std::exp2(-kLog2Of1000 * period / std::max(decay, 1.f)), 0.f, 0.9999f);
 	}
 
@@ -254,7 +266,10 @@ private:
 		}
 		const bool first = lane_of(st.started, l) == 0;
 		const f32 level = lane_of(b.exciter_level, l) * lane_of(c.velocity, l);
-		const auto kind = static_cast<ExciterKind>(lane_of(c.exciter, l));
+		const auto resonator = static_cast<ResonatorKind>(lane_of(c.resonator, l));
+		auto kind = static_cast<ExciterKind>(lane_of(c.exciter, l));
+		const bool bowing = kind == ExciterKind::Bow && resonator == ResonatorKind::Bowed;
+		kind = kind == ExciterKind::Bow && !bowing ? ExciterKind::Noise : kind; // the bow is the Bowed string's own
 		const f32 shape = exciter_scale(kind, lane_of(b.exciter_shape, l));
 		switch (kind) {
 		case ExciterKind::Noise: {
@@ -295,10 +310,16 @@ private:
 			put_lane(st.height, l, e.height);
 			break;
 		}
+		case ExciterKind::Bow:
+			std::fill_n(out, n, 0.f); // the bow acts at the string's junction, not as its input
+			break;
 		}
 		const bool released = lane_of(st.released, l) != 0;
-		if (static_cast<ResonatorKind>(lane_of(c.resonator, l)) == ResonatorKind::Modal) {
+		if (resonator == ResonatorKind::Modal) {
 			render_modal(b, l, first, released, at, out, n, lines);
+		}
+		else if (resonator == ResonatorKind::Bowed) {
+			render_bowed(b, st, l, {.first = first, .released = released, .bowing = bowing}, level, shape, at, out, n);
 		}
 		else {
 			render_string(b, st, l, first, released, at, out, n);
@@ -372,6 +393,55 @@ private:
 		assert(lines.scratch != nullptr && n <= kColumn);
 		auto* acc = reinterpret_cast<dsp::Pack<f32, 4>*>(lines.scratch + kModalAt); // NOLINT(*-reinterpret-cast)
 		voice.render(out, out, n, acc); // the input is read in full before the output is written
+	}
+
+	/// Where a part is in its life, for render_bowed.
+	struct PartAt {
+		bool first;    ///< Its first block.
+		bool released; ///< Its note is off.
+		bool bowing;   ///< Played by the Bow: otherwise a strike drives the string, the bow off it.
+	};
+
+	/// Lane @p l's bowed string over its two lines at @p at. Bowing, the bow's speed is @p level times its envelope,
+	/// which rises over @p attack samples while held; its contact is full while held and falls to 0 over kBowLift
+	/// samples once released, so the string then rings out. A strike (@p out, the exciter's) drives it with no bow.
+	template <class V>
+	static void render_bowed(const BlockT<V>& b, StateT<V>& st, std::size_t l, PartAt part, f32 level, f32 attack,
+	                         std::byte* at, f32* out, std::size_t n) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		using dsp::fp::lane_of;
+		using dsp::fp::put_lane;
+		using Bowed = dsp::fp::BowedString<true>;
+		constexpr f32 kBowLift = 882.f; // 20 ms at 44.1 kHz
+		const f32 frequency = lane_of(b.frequency, l);
+		dsp::fp::BowedStringState s = part.first ? Bowed::start(frequency)
+		                                         : dsp::fp::BowedStringState{.period = lane_of(st.period, l),
+		                                                                     .write = lane_of(st.write, l),
+		                                                                     .filled = lane_of(st.filled, l),
+		                                                                     .velocity = lane_of(st.bow_velocity, l),
+		                                                                     .contact = lane_of(st.bow_contact, l)};
+		f32 envelope = part.first ? 0.f : lane_of(st.bow, l);
+		f32 contact = 0.f;
+		if (part.bowing) {
+			envelope = part.released ? envelope : std::min(1.f, envelope + (static_cast<f32>(n) / attack));
+			contact = part.released ? std::max(0.f, s.contact - (static_cast<f32>(n) / kBowLift)) : 1.f;
+		}
+		const f32 gain = loop_gain(frequency, lane_of(b.decay, l), Bowed::kShortest, Bowed::kLongest);
+		const f32 loss = part.released ? gain * (1.f - lane_of(b.release_damping, l)) : gain;
+		auto* lines = reinterpret_cast<f32*>(at); // NOLINT(*-reinterpret-cast): the slot's region holds both lines
+		Bowed string{std::span<f32, Bowed::kLinesFloats>{lines, Bowed::kLinesFloats}, s};
+		string.set_tone(loss, (1.f - std::clamp(lane_of(b.brightness, l), 0.f, 1.f)) * 0.25f);
+		string.set_bow(lane_of(b.position, l), lane_of(b.character, l), level * envelope, contact);
+		if (!part.first) {
+			string.glide_to(frequency);
+		}
+		string.render(out, out, n); // a group's input is read before its output is written
+		put_lane(st.period, l, s.period);
+		put_lane(st.write, l, s.write);
+		put_lane(st.filled, l, s.filled);
+		put_lane(st.bow_velocity, l, s.velocity);
+		put_lane(st.bow_contact, l, s.contact);
+		put_lane(st.bow, l, envelope);
 	}
 };
 
