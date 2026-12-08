@@ -166,6 +166,7 @@ public:
 			for (uint32_t i = 0; i < groups; i += 4) {
 				((P::load(&block.left[i]) + P::load(&block.right[i])) * k).store(drive + i);
 			}
+#pragma clang loop vectorize(disable) interleave(disable) // the tail: at most three frames
 			for (uint32_t i = groups; i < n; ++i) {
 				drive[i] = (block.left[i] + block.right[i]) * coupling;
 			}
@@ -198,6 +199,7 @@ public:
 			for (uint32_t i = 0; i < groups; i += 4) {
 				(P::load(wet + i) + P::load(rung + i)).store(wet + i);
 			}
+#pragma clang loop vectorize(disable) interleave(disable) // the tail: at most three frames
 			for (uint32_t i = groups; i < n; ++i) {
 				wet[i] = wet[i] + rung[i];
 			}
@@ -223,6 +225,7 @@ public:
 				    .store(&block.right[i]);
 				at = at + advance;
 			}
+#pragma clang loop vectorize(disable) interleave(disable) // the tail: at most three frames
 			for (uint32_t i = groups; i < n; ++i) {
 				const float g = level_ + (step * static_cast<float>(i + 1));
 				block.left[i] = block.left[i] + dsp::fp::detail::soft_clip(wet_left[i] * g);
