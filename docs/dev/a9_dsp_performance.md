@@ -2414,15 +2414,18 @@ on-chip SRAM. Cycles a voice-sample:
 
 | Parts | Held | Gliding |
 |---|---:|---:|
-| 1 | 214.7 | 305.3 |
-| 2 | 202.2 | 292.2 |
-| 4 | 202.6 | 292.7 |
+| 1 | 209.3 | 299.9 |
+| 2 | 199.3 | 289.7 |
+| 4 | 199.8 | 290.0 |
 
 - A held Body voice costs about two String voices. The spike's network alone was 104 cycles a sample. The rotating
   mix's multiplies, the ramped taps (eight vectors a group), the pool and the tone stages add the rest.
 - **Gliding adds about 90.** A glide rebuilds the four lines' taps every 8 samples. The first form took eight libm
   `exp2` a rebuild and cost 158 more (373 gliding); the ratios and gains through `modes::exp2_fast` a pack at a time
   took 68 off. What remains is the rebuild's per-line convolution and its scalar/vector moves (untraced).
+- These figures come from the cases with each part's lines in a slot of their own: the first runs used String's
+  stride, half Body's line, so the parts' lines overlapped (the review's finding). The fix and the view's dropped
+  extra tap rebuild moved them by under 3 %.
 - The engine books the gliding figures (`kResonatorBodyCosts`, less `kToneChainCosts`). String's, Modal's and Bowed's
   tables were re-set from the same image (all within 1 %).
 
