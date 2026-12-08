@@ -21,6 +21,8 @@
 #include "dsp/float/osc/u32_pack.h"
 #include "dsp/float/physical/exciters.h"
 #include "dsp/float/physical/fir_string.h"
+#include "dsp/float/physical/modal_voice.h"
+#include "dsp/float/physical/mode_tables.h"
 #include "synth/pool/stage.h"
 
 #include <algorithm>
@@ -39,14 +41,15 @@ namespace deluge::synth::fp {
 
 /// @brief What strikes or drives the resonator.
 enum class ExciterKind : uint8_t {
-	NOISE,  ///< Noise: white noise falling 60 dB over its shape (samples).
-	MALLET, ///< Mallet: a smooth strike its shape (samples) wide.
-	GRAINS, ///< Grains: dust, impulses with its shape the chance a sample.
+	Noise,  ///< White noise falling 60 dB over its shape (samples).
+	Mallet, ///< A smooth strike its shape (samples) wide.
+	Grains, ///< Dust: impulses with its shape the chance a sample.
 };
 
 /// @brief What rings.
 enum class ResonatorKind : uint8_t {
-	STRING, ///< String: fp::FirString, a plucked string, its loop FIR only.
+	String, ///< fp::FirString: a plucked string, its loop FIR only, its line the delay.
+	Modal,  ///< fp::ModalVoice: 16 modes voiced from the shape tables (fp::modes), its line the modes' state.
 };
 
 /// @brief An exciter into a resonator, per part: a block-only pool stage with a line per part (has_lines).
@@ -61,9 +64,15 @@ struct ResonatorStage {
 	static constexpr f32 kQuietFloor = 1e-5f;   ///< About −100 dBFS: a released part under it is quiet.
 	static constexpr uint32_t kQuietBlocks = 4; ///< Quiet blocks after its release before a part has finished.
 	static constexpr std::size_t kColumn = 128; ///< The longest block a Poly bank renders (a pool's kMaxBlock).
+	/// The modal voice's accumulator, after a Poly4 bank's columns in the pool's scratch: a vector a sample.
+	static constexpr std::size_t kModalScratch = 4 * kColumn;
+	static constexpr std::size_t kModalAt = kLineScratchFloats - kModalScratch;
 
-	/// @return A part's line for a resonator kind, in bytes: the FIR string's, the only kind so far.
-	[[nodiscard]] static constexpr std::size_t line_bytes(ResonatorKind /*kind*/) {
+	/// @return A part's line for a resonator kind, in bytes: the FIR string's delay, or the modal voice's state.
+	[[nodiscard]] static constexpr std::size_t line_bytes(ResonatorKind kind) {
+		if (kind == ResonatorKind::Modal) {
+			return (sizeof(dsp::fp::ModalVoiceState) + 31) & ~std::size_t{31};
+		}
 		return dsp::fp::FirString<true>::kLineFloats * sizeof(f32);
 	}
 
@@ -72,8 +81,8 @@ struct ResonatorStage {
 	};
 	/// @brief The sound's kinds, taken by each part at its start.
 	struct SettingsT {
-		ExciterKind exciter = ExciterKind::NOISE;
-		ResonatorKind resonator = ResonatorKind::STRING;
+		ExciterKind exciter = ExciterKind::Noise;
+		ResonatorKind resonator = ResonatorKind::String;
 		bool operator==(const SettingsT&) const = default;
 	};
 	template <class V>
@@ -92,14 +101,17 @@ struct ResonatorStage {
 	struct BlockT {
 		V frequency{};       ///< f0/fs, the part's pitch this block: the string glides to it.
 		V decay{};           ///< Samples to fall 60 dB: each part's loop gain comes from it and its own period.
-		V brightness{};      ///< The damping FIR's b, [0, 0.25].
-		V position{};        ///< The pickup's position along the string, 0 to 1 (0 and 1: none).
+		V brightness{};      ///< 0 (darkest) to 1: the string's damping FIR, the modes' tilt.
+		V position{};        ///< 0 to 1: the string's pickup (0 and 1: none), the modes' strike point.
+		V structure{};       ///< 0 to 1: the modes' shape (fp::modes::Knobs::structure); the string reads none.
+		V character{};       ///< 0 to 1: the modes' material; the string reads none.
 		V release_damping{}; ///< Once released, the loop's gain falls by this share, [0, 1].
 		V exciter_level{};   ///< The exciter's level (times the velocity).
 		V exciter_shape{};   ///< 0 to 1, read by each part's exciter kind (exciter_scale).
 		// NOLINTNEXTLINE(readability-identifier-naming)
 		static constexpr auto fields =
-		    std::tuple{&BlockT::frequency,       &BlockT::decay,         &BlockT::brightness,   &BlockT::position,
+		    std::tuple{&BlockT::frequency,       &BlockT::decay,         &BlockT::brightness,
+		               &BlockT::position,        &BlockT::structure,     &BlockT::character,
 		               &BlockT::release_damping, &BlockT::exciter_level, &BlockT::exciter_shape};
 	};
 	template <class V>
@@ -150,11 +162,11 @@ struct ResonatorStage {
 	[[nodiscard]] static f32 exciter_scale(ExciterKind kind, f32 shape) {
 		const f32 s = std::clamp(shape, 0.f, 1.f);
 		switch (kind) {
-		case ExciterKind::NOISE:
+		case ExciterKind::Noise:
 			return 50.f * std::exp2(8.f * s);
-		case ExciterKind::MALLET:
+		case ExciterKind::Mallet:
 			return 4.f * std::exp2(7.f * s);
-		case ExciterKind::GRAINS:
+		case ExciterKind::Grains:
 			break;
 		}
 		return 1e-4f * std::pow(10.f, 3.f * s);
@@ -192,7 +204,7 @@ struct ResonatorStage {
 		else {
 			// The pool's own scratch, not a static: pools on other threads (a desktop host's) render at once.
 			assert(n <= kColumn && lines.scratch != nullptr);
-			static_assert(kN * kColumn <= kLineScratchFloats);
+			static_assert((kN * kColumn) + kModalScratch <= kLineScratchFloats);
 			const auto column = [&](std::size_t l) { return lines.scratch + (l * kColumn); };
 			for (std::size_t l = 0; l < kN; ++l) {
 				render_part(c, b, st, l, column(l), n, lines);
@@ -235,19 +247,17 @@ private:
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		using dsp::fp::lane_of;
 		using dsp::fp::put_lane;
-		using String = dsp::fp::FirString<true>;
 		std::byte* at = lines.at(lane_of(st.line, l));
 		if (at == nullptr) {
 			std::fill_n(out, n, 0.f);
 			return;
 		}
 		const bool first = lane_of(st.started, l) == 0;
-		const f32 frequency = lane_of(b.frequency, l);
 		const f32 level = lane_of(b.exciter_level, l) * lane_of(c.velocity, l);
 		const auto kind = static_cast<ExciterKind>(lane_of(c.exciter, l));
 		const f32 shape = exciter_scale(kind, lane_of(b.exciter_shape, l));
 		switch (kind) {
-		case ExciterKind::NOISE: {
+		case ExciterKind::Noise: {
 			dsp::fp::exciter::NoiseBurstState e{
 			    .noise = lane_of(st.noise, l), .level = lane_of(st.burst_level, l), .step = lane_of(st.burst_step, l)};
 			dsp::fp::exciter::NoiseBurst<true> exciter{e};
@@ -260,7 +270,7 @@ private:
 			put_lane(st.burst_step, l, e.step);
 			break;
 		}
-		case ExciterKind::MALLET: {
+		case ExciterKind::Mallet: {
 			dsp::fp::exciter::MalletState e{.level = lane_of(st.mallet_level, l),
 			                                .inv_width = lane_of(st.mallet_inv_width, l),
 			                                .phase = lane_of(st.mallet_phase, l),
@@ -276,7 +286,7 @@ private:
 			put_lane(st.mallet_left, l, e.left);
 			break;
 		}
-		case ExciterKind::GRAINS: {
+		case ExciterKind::Grains: {
 			dsp::fp::exciter::ParticlesState e{.chance = lane_of(st.chance, l), .height = lane_of(st.height, l)};
 			dsp::fp::exciter::Particles<true> exciter{e};
 			exciter.configure(shape, level);
@@ -286,6 +296,33 @@ private:
 			break;
 		}
 		}
+		const bool released = lane_of(st.released, l) != 0;
+		if (static_cast<ResonatorKind>(lane_of(c.resonator, l)) == ResonatorKind::Modal) {
+			render_modal(b, l, first, released, at, out, n, lines);
+		}
+		else {
+			render_string(b, st, l, first, released, at, out, n);
+		}
+		put_lane(st.started, l, uint32_t{1});
+		if (released) {
+			f32 peak = 0.f;
+			for (std::size_t i = 0; i < n; ++i) {
+				peak = std::max(peak, std::fabs(out[i]));
+			}
+			const uint32_t quiet = lane_of(st.quiet, l);
+			put_lane(st.quiet, l, peak < kQuietFloor ? quiet + 1 : 0U);
+		}
+	}
+
+	/// Lane @p l's string over its line at @p at, @p out (the exciter's) rung in place.
+	template <class V>
+	static void render_string(const BlockT<V>& b, StateT<V>& st, std::size_t l, bool first, bool released,
+	                          std::byte* at, f32* out, std::size_t n) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		using dsp::fp::lane_of;
+		using dsp::fp::put_lane;
+		using String = dsp::fp::FirString<true>;
+		const f32 frequency = lane_of(b.frequency, l);
 		dsp::fp::FirStringState s = first ? String::start(frequency)
 		                                  : dsp::fp::FirStringState{.period = lane_of(st.period, l),
 		                                                            .last_y = lane_of(st.last_y, l),
@@ -293,12 +330,11 @@ private:
 		                                                            .write = lane_of(st.write, l),
 		                                                            .filled = lane_of(st.filled, l),
 		                                                            .pickup = lane_of(st.pickup, l)};
-		const bool released = lane_of(st.released, l) != 0;
 		const f32 gain = loop_gain(frequency, lane_of(b.decay, l));
 		const f32 feedback = released ? gain * (1.f - lane_of(b.release_damping, l)) : gain;
 		auto* line = reinterpret_cast<f32*>(at); // NOLINT(*-reinterpret-cast): the slot's region holds the line
 		String string{std::span<f32, String::kLineFloats>{line, String::kLineFloats}, s};
-		string.set_tone(feedback, lane_of(b.brightness, l));
+		string.set_tone(feedback, (1.f - std::clamp(lane_of(b.brightness, l), 0.f, 1.f)) * 0.25f); // b: 0.25 darkest
 		string.set_pickup(lane_of(b.position, l));
 		if (!first) {
 			string.glide_to(frequency);
@@ -310,18 +346,36 @@ private:
 		put_lane(st.write, l, s.write);
 		put_lane(st.filled, l, s.filled);
 		put_lane(st.pickup, l, s.pickup);
-		put_lane(st.started, l, uint32_t{1});
-		if (released) {
-			f32 peak = 0.f;
-			for (std::size_t i = 0; i < n; ++i) {
-				peak = std::max(peak, std::fabs(out[i]));
-			}
-			const uint32_t quiet = lane_of(st.quiet, l);
-			put_lane(st.quiet, l, peak < kQuietFloor ? quiet + 1 : 0U);
+	}
+
+	/// Lane @p l's modes, their state in its line at @p at (zeroed at the part's start: a dirty line is silent),
+	/// voiced from the block's macros, @p out (the exciter's) rung in place; the accumulator in the pool's scratch.
+	template <class V>
+	static void render_modal(const BlockT<V>& b, std::size_t l, bool first, bool released, std::byte* at, f32* out,
+	                         std::size_t n, const Lines& lines) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		using dsp::fp::lane_of;
+		auto* state = reinterpret_cast<dsp::fp::ModalVoiceState*>(at); // NOLINT(*-reinterpret-cast): the line
+		if (first) {
+			*state = {};
 		}
+		// Released, every mode's T60 shortens by up to 10×, so a damped release still decays rather than cutting
+		const f32 damping = released ? 1.f - (0.9f * std::clamp(lane_of(b.release_damping, l), 0.f, 1.f)) : 1.f;
+		const dsp::fp::ModalVoiceSettings settings = dsp::fp::modes::voice({.frequency = lane_of(b.frequency, l),
+		                                                                    .structure = lane_of(b.structure, l),
+		                                                                    .decay = lane_of(b.decay, l) * damping,
+		                                                                    .material = lane_of(b.character, l),
+		                                                                    .brightness = lane_of(b.brightness, l),
+		                                                                    .position = lane_of(b.position, l)});
+		dsp::fp::ModalVoice voice{*state};
+		voice.configure(settings, dsp::fp::TermChange::GLIDE); // at once on its first block
+		assert(lines.scratch != nullptr && n <= kColumn);
+		auto* acc = reinterpret_cast<dsp::Pack<f32, 4>*>(lines.scratch + kModalAt); // NOLINT(*-reinterpret-cast)
+		voice.render(out, out, n, acc); // the input is read in full before the output is written
 	}
 };
 
 static_assert(pool_stage<ResonatorStage> && has_lines<ResonatorStage>);
+static_assert(ResonatorStage::line_bytes(ResonatorKind::Modal) <= ResonatorStage::line_bytes(ResonatorKind::String));
 
 } // namespace deluge::synth::fp

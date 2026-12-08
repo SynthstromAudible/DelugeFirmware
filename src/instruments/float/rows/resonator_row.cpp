@@ -41,14 +41,14 @@ using synth::fp::ResonatorKind;
 
 /// The words a state writes for each kind, in the enum's order.
 constexpr std::array<std::string_view, 3> kExciterWords{"noise", "mallet", "grains"};
-constexpr std::array<std::string_view, 1> kResonatorWords{"string"};
-static_assert(static_cast<std::size_t>(ExciterKind::GRAINS) + 1 == kExciterWords.size());
+constexpr std::array<std::string_view, 2> kResonatorWords{"string", "modal"};
+static_assert(static_cast<std::size_t>(ExciterKind::Grains) + 1 == kExciterWords.size());
 /// The names each kind shows, in the enum's order (the 7-segment display's: NOIS, MALL, GRAN; STRG).
 constexpr std::array<std::string_view, 3> kExciterNames{"Noise", "Mallet", "Grains"};
-constexpr std::array<std::string_view, 1> kResonatorNames{"String"};
+constexpr std::array<std::string_view, 2> kResonatorNames{"String", "Modal"};
 static_assert(kExciterNames.size() == kExciterWords.size() && kResonatorNames.size() == kResonatorWords.size());
 constexpr plugin::ParamFlags kSetting = plugin::ParamFlags{ParamFlag::Stepped} | ParamFlag::Enum | ParamFlag::Setting;
-static_assert(static_cast<std::size_t>(ResonatorKind::STRING) + 1 == kResonatorWords.size());
+static_assert(static_cast<std::size_t>(ResonatorKind::Modal) + 1 == kResonatorWords.size());
 
 /// The kind @p words names at @p key of @p map: nullopt for a missing key (kept), false through @p ok for an unknown
 /// word.
@@ -80,7 +80,7 @@ constexpr std::array<FloatParam, kResonatorParamCount> kParams{{
      .space = ModSpace::Log},
     {.id = ParamId{kResonatorBrightness}, .name = "brightness", .default_value = 0.5f},
     {.id = ParamId{kResonatorPosition}, .name = "position", .default_value = 0.3f},
-    {.id = ParamId{kResonatorStructure}, .name = "structure", .default_value = 0.5f},
+    {.id = ParamId{kResonatorStructure}, .name = "structure", .default_value = 0.4f}, // Modal: marimba
     {.id = ParamId{kResonatorCharacter}, .name = "character", .default_value = 0.5f},
     {.id = ParamId{kResonatorReleaseDamping}, .name = "releaseDamping", .default_value = 0.5f},
     {.id = ParamId{kResonatorCutoff},
@@ -156,7 +156,9 @@ float ResonatorRow::setting_value(const Sound& sound, ParamId id) {
 }
 
 synth::fp::CostTable ResonatorRow::costs_for(const Sound& sound) {
-	return synth::fp::kResonatorCosts + synth::fp::tone_costs(sound.tone);
+	const synth::fp::CostTable& resonator =
+	    sound.resonator == ResonatorKind::Modal ? synth::fp::kResonatorModalCosts : synth::fp::kResonatorCosts;
+	return resonator + synth::fp::tone_costs(sound.tone);
 }
 
 serialization::Value ResonatorRow::encode_sound(const Sound& sound) {
@@ -198,7 +200,9 @@ void ResonatorRow::controls(const Shared& shared, std::span<const V> values,
 	source.exciter_shape = values[kResonatorExciterShape]; // each part's kind reads it (ResonatorStage::exciter_scale)
 	source.decay = values[kResonatorDecay] * V{context.sample_rate}; // seconds to samples: each part's gain from it
 	source.position = values[kResonatorPosition];
-	source.brightness = (V{1.f} - values[kResonatorBrightness]) * V{0.25f}; // the FIR's b: 0.25 the darkest
+	source.structure = values[kResonatorStructure];
+	source.character = values[kResonatorCharacter];
+	source.brightness = values[kResonatorBrightness]; // each kind reads it: the string's damping, the modes' tilt
 	source.release_damping = values[kResonatorReleaseDamping];
 	source.exciter_level = values[kResonatorExciterLevel];
 	tone_controls<V>(std::get<2>(shared).path,
