@@ -589,7 +589,7 @@ const std::vector<std::string_view> kPhysicalCaseNames{
     "delay_feedback_chain_digital",
 };
 
-/// The resonator list's names, in order: String, then Modal.
+/// The resonator list's names, in order: String, then Modal, then Bowed.
 const std::vector<std::string_view> kResonatorCaseNames{
     "calibration_loop",
     "fp_pool_resonator_1",
@@ -604,6 +604,12 @@ const std::vector<std::string_view> kResonatorCaseNames{
     "fp_pool_resonator_modal_glide_1",
     "fp_pool_resonator_modal_glide_2",
     "fp_pool_resonator_modal_glide_4",
+    "fp_pool_resonator_bowed_1",
+    "fp_pool_resonator_bowed_2",
+    "fp_pool_resonator_bowed_4",
+    "fp_pool_resonator_bowed_glide_1",
+    "fp_pool_resonator_bowed_glide_2",
+    "fp_pool_resonator_bowed_glide_4",
 };
 
 /// The pool stages list's names, in order: the warp voice on today's chain, then on the tone chain per tone.
