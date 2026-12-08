@@ -62,6 +62,7 @@ protected:
 	deluge::project::DocParamSet* domStoreRef_ = nullptr;
 
 public:
+	[[nodiscard]] bool isParamSet() const final { return true; }
 	AutoParam* params;
 	ParamSet(int32_t newObjectSize, ParamCollectionSummary* summary);
 	/// @brief Copy-construct a set; a bound source's DOM store is deep-copied, so two sets never alias one store.

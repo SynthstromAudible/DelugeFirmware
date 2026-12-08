@@ -667,7 +667,8 @@ void PatchCableSet::grabValuesFromPos(uint32_t pos, ModelStackWithParamCollectio
 
 	AutoParam* param = &patchCables[c].param;
 	int32_t paramId = getParamId(patchCables[c].destination, patchCables[c].from);
-	const int32_t oldValue = deluge::players::shownValue(*this, paramId); // what plays before the grab
+	const int32_t oldValue =
+	    param->getCurrentValue(); // the cursor the grab writes (the notify's old value, until a2c2)
 	ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(paramId, param);
 	bool shouldNotify = param->grabValueFromPos(pos, modelStackWithAutoParam);
 	if (shouldNotify) {

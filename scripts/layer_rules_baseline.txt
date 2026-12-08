@@ -98,10 +98,15 @@ src/deluge/storage/audio/blocking_sample_load.cpp	model-calls-display	1
 src/deluge/storage/audio/blocking_sample_load.cpp	model-calls-ui	1
 src/deluge/storage/flash_storage.cpp	model-calls-ui	3
 src/deluge/util/functions.h	model-calls-ui	1
-tests/integration/scenarios/drivers/param_projection.cpp	no-cursor-oracle-in-tests	13
-tests/integration/scenarios/drivers/song_edit_roundtrip.cpp	no-cursor-oracle-in-tests	2
+tests/integration/scenarios/drivers/edit_substrate.cpp	no-cursor-oracle-in-tests	18
+tests/integration/scenarios/drivers/edit_undo_redo.cpp	no-cursor-oracle-in-tests	1
+tests/integration/scenarios/drivers/param_clone.cpp	no-cursor-oracle-in-tests	2
+tests/integration/scenarios/drivers/param_projection.cpp	no-cursor-oracle-in-tests	14
+tests/integration/scenarios/drivers/song_edit_roundtrip.cpp	no-cursor-oracle-in-tests	4
+tests/integration/scenarios/playhead_moves_scenario.cpp	no-cursor-oracle-in-tests	2
 tests/integration/ui/scenes/cable_edits_spec.cpp	no-cursor-oracle-in-tests	3
 tests/integration/ui/scenes/knob_records_spec.cpp	no-cursor-oracle-in-tests	1
+tests/integration/ui/scenes/marker_scene_spec.cpp	no-cursor-oracle-in-tests	11
 tests/integration/ui/scenes/menu_scripts_spec.cpp	no-cursor-oracle-in-tests	4
 tests/integration/ui/scenes/notify_target_spec.cpp	no-cursor-oracle-in-tests	3
 tests/integration/ui/scenes/param_sink_spec.cpp	no-cursor-oracle-in-tests	2

@@ -1603,7 +1603,7 @@ void Sound::playedValueChanged(deluge::players::SetKind kind, int32_t key, int32
 }
 
 void Sound::reactToValueChange(deluge::players::SetKind kind, int32_t key, int32_t old_value, int32_t new_value,
-                               ParamManagerForTimeline& manager, bool automated,
+                               ParamManager& manager, bool automated,
                                deluge::base::function_ref<ModelStackWithThreeMainThings*(void*)> ownerStack) {
 	using deluge::players::SetKind;
 	switch (kind) {

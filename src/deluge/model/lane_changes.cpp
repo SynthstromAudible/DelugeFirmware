@@ -29,7 +29,7 @@ using players::SetKind;
 
 /// The set's summary of which of its params are automated (a param set's: its cables keep their own).
 void noteAutomatedSummary(const bridge::LaneTarget& lane, bool automatedBefore, bool automatedNow) {
-	if (automatedBefore == automatedNow) {
+	if (automatedBefore == automatedNow || !lane.collection->isParamSet()) {
 		return;
 	}
 	auto& set = static_cast<ParamSet&>(*lane.collection);
@@ -77,8 +77,9 @@ void commonEffects(const bridge::LaneTarget& lane, int32_t oldValue, bool automa
 /// A set no player plays: its reactions through the players' code.
 void reactIfUnplayed(const bridge::LaneTarget& lane, SetKind kind, int32_t oldValue, bool automatedNow) {
 	if (lane.collection->binding() == nullptr) {
-		players::reactUnplayed(lane, kind, lane.param_id, oldValue,
-		                       players::shownValue(*lane.collection, lane.param_id), automatedNow);
+		// The write's own value (the cursor just written; a set a player once played shows its model lane instead,
+		// which a cursor-only write leaves behind): a2c2 makes the write carry it
+		players::reactUnplayed(lane, kind, lane.param_id, oldValue, lane.auto_param->getCurrentValue(), automatedNow);
 	}
 }
 

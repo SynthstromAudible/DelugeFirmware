@@ -134,6 +134,8 @@ public:
 	                                  bool automatedBefore, bool automatedNow);
 	/// @brief Which kind of set this is (a player's slot layout and a change's reactions follow it).
 	[[nodiscard]] virtual deluge::players::SetKind kind() const { return deluge::players::SetKind::UNPATCHED; }
+	/// @brief Whether this is a ParamSet (whose summary bits a change sets); a collection that is not has none.
+	[[nodiscard]] virtual bool isParamSet() const { return false; }
 	virtual ModelStackWithAutoParam* getAutoParamFromId(
 	    ModelStackWithParamId* modelStack,
 	    bool allowCreation = false) = 0; // You must not pass this any child class of ModelStackWithThreeMoreThings

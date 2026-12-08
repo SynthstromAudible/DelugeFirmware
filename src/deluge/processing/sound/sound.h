@@ -642,7 +642,7 @@ public:
 	/// @param automated  Whether the param is automated (a reverb send automated leaves the reverb to its lane).
 	/// @param ownerStack Builds the sound's owner stack with @p manager's params into the memory given.
 	void reactToValueChange(deluge::players::SetKind kind, int32_t key, int32_t old_value, int32_t new_value,
-	                        ParamManagerForTimeline& manager, bool automated,
+	                        ParamManager& manager, bool automated,
 	                        deluge::base::function_ref<ModelStackWithThreeMainThings*(void*)> ownerStack);
 	/// @brief The stack of this sound as its owner plays it, with @p manager's params, in @p memory
 	/// (MODEL_STACK_MAX_SIZE).

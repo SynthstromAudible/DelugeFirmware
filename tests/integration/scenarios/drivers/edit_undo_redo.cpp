@@ -6807,6 +6807,36 @@ void unplayedReactionsTarget(Song* song) {
 		}
 		output->mutedInArrangementMode = muted;
 		(void)edit(lane, before);
+
+		// A set a player once played, its lane automated, written on its cursor alone (an override's value): its CC is
+		// the written value's, not the model's at the position it was last played
+		if (song->isOutputActiveInArrangement(output)) {
+			{
+				deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+				(void)deluge::project::setNodeAtPos(*lane->doc(), 0, before, false);
+			}
+			deluge::modulation::markLanesChanged(*ccs);
+			deluge::modulation::publishDirtyLanes(true);
+			sent = players::reactionCounts().cc_send;
+			const int32_t held = lane->autoParam->getCurrentValue();
+			{
+				AudioExcludedSection section;
+				lane->autoParam->setPlayed(before ^ 0x40000000);
+			}
+			deluge::bridge::notify_modified(*lane, held, false, true, true);
+			check(players::reactionCounts().cc_send - sent == 1u,
+			      "unplayed-reactions: a once-played set's cursor-only write sends the written value's CC");
+			{
+				AudioExcludedSection section;
+				lane->autoParam->setPlayed(held);
+			}
+			{
+				deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+				lane->doc()->nodes.clear();
+			}
+			deluge::modulation::markLanesChanged(*ccs);
+			deluge::modulation::publishDirtyLanes(true);
+		}
 		ccs->noteSetChanged(); // the walk binds it again
 		block();
 		actionLogger.deleteAllLogs();
