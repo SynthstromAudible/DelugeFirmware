@@ -19,7 +19,7 @@ namespace deluge::ui::scenes::spec {
 /// @return The plugin param; an ENGINE id 0 where the pair names nothing.
 inline project::PluginParam plugin_param(plugin::ParamKind kind, int32_t index) {
 	return bridge::pluginParamOf(kind, index)
-	    .value_or(project::PluginParam{.plugin = kind == plugin::ParamKind::UNPATCHED_GLOBAL
+	    .value_or(project::PluginParam{.plugin = kind == plugin::ParamKind::UnpatchedGlobal
 	                                                 ? project::OwnerPlugin::GLOBAL_EFFECTABLE
 	                                                 : project::OwnerPlugin::INSTRUMENT});
 }

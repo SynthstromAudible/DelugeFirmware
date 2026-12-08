@@ -300,7 +300,7 @@ void Voice::note_off(const deluge::synth::ReleaseInfo& release, bool allow_relea
 
 dsp::UQ<32> Voice::get_local_lfo_phase_increment(const LfoState& config, deluge::modulation::params::Local param,
                                                  dsp::UQ<32> synced_phase_increment) {
-	if (config.sync_level == deluge::plugin::SyncLevel::NONE) {
+	if (config.sync_level == deluge::plugin::SyncLevel::None) {
 		// The LFO rate params' words are phase increments (param_format.h)
 		return dsp::UQ<32>::from_raw(static_cast<uint32_t>(params_.param_final_values[param]));
 	}

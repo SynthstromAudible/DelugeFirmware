@@ -92,7 +92,7 @@ std::optional<Resolved> resolve_device(const Target& target, const Ports& ports)
 	using Instrument = plugin::SettingContext::Instrument;
 	return Resolved{row,
 	                Reader{DeviceReader{*ports.device}},
-	                {.owner = Owner::DEVICE, .instrument = Instrument::NONE},
+	                {.owner = Owner::Device, .instrument = Instrument::None},
 	                project::SettingGroupId::DEVICE};
 }
 
@@ -290,7 +290,7 @@ std::optional<project::SettingAddress> setting_address(const Target& target, con
 	using project::SettingGroupId;
 	if (target.kind == Target::Kind::SOUND) {
 		if (where.slot || target.audio_clip_path.empty() || !where.clip
-		    || where.instrument != plugin::SettingContext::Instrument::AUDIO) {
+		    || where.instrument != plugin::SettingContext::Instrument::Audio) {
 			return std::nullopt;
 		}
 		return project::SettingAddress{SettingGroupId::AUDIO_CLIP, *where.clip};
@@ -404,7 +404,7 @@ std::optional<View> view_of(const Target& target, const project::Song* model, co
 	}
 	View shown{.applies = plugin::setting_applies(row, resolved->context, resolved->reader.reader())
 	                      && target_conditions_hold(target, resolved->context, resolved->reader.reader())};
-	if (row.kind == plugin::SettingKind::CHOICE) {
+	if (row.kind == plugin::SettingKind::Choice) {
 		const Entries entries = entries_of(*resolved, *stored);
 		shown.value = static_cast<int32_t>(entries.current);
 		shown.greatest = static_cast<int32_t>(entries.count) - 1;
@@ -436,7 +436,7 @@ size_t choice_names_of(const Target& target, const project::Song* model, const A
 	if (names == nullptr) {
 		return 0;
 	}
-	if (resolved->row->kind != plugin::SettingKind::CHOICE) {
+	if (resolved->row->kind != plugin::SettingKind::Choice) {
 		// A BOOL or INTEGER row a menu lists: the table names each menu value of its range, in order.
 		const auto [least, greatest] = plugin::menu_range(*resolved->row);
 		size_t written = 0;
@@ -487,7 +487,7 @@ std::optional<WriteRequest> request_of(const Target& target, const project::Song
 		return std::nullopt;
 	}
 	const plugin::SettingInfo& row = *resolved->row;
-	if (row.kind == plugin::SettingKind::CHOICE) {
+	if (row.kind == plugin::SettingKind::Choice) {
 		const std::optional<int32_t> stored = resolved->reader.read(row.path);
 		if (!stored) {
 			return std::nullopt;

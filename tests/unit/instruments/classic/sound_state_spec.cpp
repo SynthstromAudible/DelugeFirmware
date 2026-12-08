@@ -26,7 +26,7 @@ describe sound_state("the Deluge instrument's state for a sound", ${
 
 	it("is a new synth by default", _ {
 		const SoundState s{};
-		expect(voicing(s).priority).to_equal(deluge::plugin::VoicePriority::MEDIUM);
+		expect(voicing(s).priority).to_equal(deluge::plugin::VoicePriority::Medium);
 		expect(voicing(s).max_voices).to_equal(uint8_t{8});
 		expect(oscillator_sync(s)).to_equal(false);
 		expect(voicing(s).polyphony).to_equal(PolyphonyMode::POLY);
@@ -54,7 +54,7 @@ describe sound_state("the Deluge instrument's state for a sound", ${
 			expect(source_tuning(s, id).cents).to_equal(int8_t{0});
 			expect(sample_playback(s, id).repeat_mode).to_equal(SampleRepeatMode::CUT);
 			expect(sample_playback(s, id).time_stretch_amount).to_equal(int8_t{0});
-			expect(sample_playback(s, id).interpolation).to_equal(deluge::plugin::InterpolationMode::SMOOTH);
+			expect(sample_playback(s, id).interpolation).to_equal(deluge::plugin::InterpolationMode::Smooth);
 			expect(sample_playback(s, id).pitch_and_speed_independent).to_equal(false);
 			expect(sample_playback(s, id).reversed).to_equal(false);
 			expect(source_ranges(s, id).size()).to_equal(size_t{0});
@@ -78,7 +78,7 @@ describe sound_state("the Deluge instrument's state for a sound", ${
 		}
 		for (const SourceId id : {SourceId::A, SourceId::B}) {
 			expect(source_type(s, id)).to_equal(OscType::SQUARE);
-			expect(sample_playback(s, id).interpolation).to_equal(deluge::plugin::InterpolationMode::SMOOTH);
+			expect(sample_playback(s, id).interpolation).to_equal(deluge::plugin::InterpolationMode::Smooth);
 		}
 	});
 });

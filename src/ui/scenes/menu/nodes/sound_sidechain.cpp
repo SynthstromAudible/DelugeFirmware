@@ -57,7 +57,7 @@ int32_t lookup_index(int32_t value, const int32_t* table, int32_t max_index) {
 
 int32_t sidechain_attack_to_menu(int32_t attack) {
 	// `sidechain::Attack::readCurrentValue` (`origin/main:src/deluge/gui/menu_item/sidechain/attack.h`).
-	return lookup_index(attack >> 2, deluge::plugin::kSidechainAttackRates, 50);
+	return lookup_index(attack >> 2, deluge::plugin::kSidechainAttackRates.data(), 50);
 }
 int32_t sidechain_attack_from_menu(int32_t menu_value) {
 	// `sidechain::Attack::writeCurrentValue` (`origin/main:src/deluge/gui/menu_item/sidechain/attack.h`).
@@ -66,7 +66,7 @@ int32_t sidechain_attack_from_menu(int32_t menu_value) {
 
 int32_t sidechain_release_to_menu(int32_t release) {
 	// `sidechain::Release::readCurrentValue` (`origin/main:src/deluge/gui/menu_item/sidechain/release.h`).
-	return lookup_index(release >> 3, deluge::plugin::kSidechainReleaseRates, 50);
+	return lookup_index(release >> 3, deluge::plugin::kSidechainReleaseRates.data(), 50);
 }
 int32_t sidechain_release_from_menu(int32_t menu_value) {
 	return deluge::plugin::kSidechainReleaseRates[std::clamp<int32_t>(menu_value, 0, 50)]

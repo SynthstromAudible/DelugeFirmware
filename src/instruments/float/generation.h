@@ -295,8 +295,8 @@ struct LayerRun {
 			    std::clamp(values.slot[l][t.position][t.index] + values.slot_mod[l][t.position][t.index], t.min, t.max);
 		}
 		std::array<float, mf::kMaxDestinations> now = bases;
-		if (slot_program.pass[std::to_underlying(mf::ModScope::LAYER)].num_param > 0) {
-			mf::evaluate(slot_program, mf::ModScope::LAYER, slot_sources, slot_depths, bases, now);
+		if (slot_program.pass[std::to_underlying(mf::ModScope::Layer)].num_param > 0) {
+			mf::evaluate(slot_program, mf::ModScope::Layer, slot_sources, slot_depths, bases, now);
 		}
 		for (std::size_t d = 0; d < slot_target_count; ++d) {
 			const SlotTarget& t = slot_targets[d];
@@ -641,7 +641,7 @@ struct LayerRun {
 			if ((envs & (1U << e)) == 0) {
 				continue;
 			}
-			const bool part = envelopes[e].scope == mf::ModScope::PART;
+			const bool part = envelopes[e].scope == mf::ModScope::Part;
 			if (!(part ? dsp::fp::env_resting(state.envs[e], k) : dsp::fp::env_resting(layer_mod->envs, e))) {
 				return false;
 			}
@@ -667,7 +667,7 @@ struct LayerRun {
 	}
 	/// Whether layer envelope @p k runs: a layer-wide one a cable reads.
 	[[nodiscard]] bool layer_envelope_runs(std::size_t k) const {
-		return envelopes[k].scope == mf::ModScope::LAYER && reads_env(k);
+		return envelopes[k].scope == mf::ModScope::Layer && reads_env(k);
 	}
 	/// Whether a cable reads envelope @p k: one no cable reads is neither started nor moved on.
 	[[nodiscard]] bool reads_env(std::size_t k) const {
@@ -722,7 +722,7 @@ struct LayerRun {
 		bool any_layer_lfo = false;
 		for (std::size_t k = 0; k < 4; ++k) {
 			const mf::LfoSettings& lfo = lfos[k];
-			if (lfo.scope != mf::ModScope::LAYER || !reads_lfo(k)) {
+			if (lfo.scope != mf::ModScope::Layer || !reads_lfo(k)) {
 				continue;
 			}
 			any_layer_lfo = true;
@@ -736,7 +736,7 @@ struct LayerRun {
 		if (any_layer_lfo) {
 			const std::array<float, 4> v = mf::lfo_values(lfos, mod.lfos);
 			for (std::size_t k = 0; k < 4; ++k) {
-				if (lfos[k].scope == mf::ModScope::LAYER && reads_lfo(k)) {
+				if (lfos[k].scope == mf::ModScope::Layer && reads_lfo(k)) {
 					pass.sources[std::to_underlying(mf::Source::LFO_1) + k] = v[k];
 				}
 			}
@@ -746,7 +746,7 @@ struct LayerRun {
 		slot_sources = pass.sources;
 		slot_depths = pass.depths;
 		layer_values = pass.bases;
-		mf::evaluate(program, mf::ModScope::LAYER, pass.sources, pass.depths, pass.bases, layer_values);
+		mf::evaluate(program, mf::ModScope::Layer, pass.sources, pass.depths, pass.bases, layer_values);
 		std::copy_n(layer_values.begin() + static_cast<std::ptrdiff_t>(row_count + 7), mod.env_values.size(),
 		            mod.env_values.begin());
 		mod.env_values_known = true;
@@ -756,7 +756,7 @@ struct LayerRun {
 			                  / (60.0 * static_cast<double>(context.sample_rate));
 		}
 		for (std::size_t k = 0; k < 4; ++k) {
-			if (lfos[k].scope == mf::ModScope::LAYER && reads_lfo(k)) {
+			if (lfos[k].scope == mf::ModScope::Layer && reads_lfo(k)) {
 				const float hz = mf::lfo_hz(lfos[k], layer_values[row_count + 2 + k], clock);
 				mf::lfo_advance(lfos[k], mod.lfos, hz, n, context.sample_rate, pass.next, k);
 			}
@@ -828,7 +828,7 @@ struct LayerRun {
 		for (std::size_t d = 0; d < program.num_dests; ++d) {
 			modulated[d] = V{layer_values[d]};
 		}
-		mf::evaluate_lanes<V>(program, mf::ModScope::PART, sources, pass.depths, pass.bases, modulated,
+		mf::evaluate_lanes<V>(program, mf::ModScope::Part, sources, pass.depths, pass.bases, modulated,
 		                      &state.amp_depth);
 		// What later blocks read: the mix, the envelopes' params
 		state.mix = modulated[row_count] * modulated[row_count + 6];
@@ -871,7 +871,7 @@ struct LayerRun {
 	void start_part_lfos(std::span<const LaneInput, N> lanes, PartModT<V>& state, const mf::Clock& clock,
 	                     mf::SourcesT<V>& sources) const {
 		for (std::size_t e = 0; e < 4; ++e) {
-			if (lfos[e].scope != mf::ModScope::PART || !reads_lfo(e)) {
+			if (lfos[e].scope != mf::ModScope::Part || !reads_lfo(e)) {
 				continue;
 			}
 			const std::array<uint32_t, 3> stamp = lfo_stamp(lfos[e]);
@@ -897,7 +897,7 @@ struct LayerRun {
 	                       const std::array<V, mf::kMaxDestinations>& modulated, uint32_t n, const RowContext& context,
 	                       const mf::Clock& next, const mf::Clock& clock) const {
 		for (std::size_t e = 0; e < 4; ++e) {
-			if (lfos[e].scope != mf::ModScope::PART || !reads_lfo(e)) {
+			if (lfos[e].scope != mf::ModScope::Part || !reads_lfo(e)) {
 				continue;
 			}
 			for (std::size_t k = 0; k < N; ++k) {
@@ -918,7 +918,7 @@ struct LayerRun {
 		// While the pool applies ENV 1 alone (its cable at depth 1, no other reader), its block copy is not needed
 		const bool env1_pooled = program.pooled_alone && pass_depth_one;
 		for (std::size_t e = 0; e < 4; ++e) {
-			if (envelopes[e].scope != mf::ModScope::PART || !reads_env(e) || (e == 0 && env1_pooled)) {
+			if (envelopes[e].scope != mf::ModScope::Part || !reads_env(e) || (e == 0 && env1_pooled)) {
 				continue;
 			}
 			std::array<dsp::fp::Program, N> programs{};

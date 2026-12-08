@@ -35,7 +35,7 @@ struct EffectParam {
 	std::optional<dsp::fixed::ParamCurve> curve{}; // NOLINT(readability-redundant-member-init): may be left out
 	/// The curve's value at a centred word.
 	int32_t neutral{0};
-	plugin::MappingKind mapping{plugin::MappingKind::STANDARD};
+	plugin::MappingKind mapping{plugin::MappingKind::Standard};
 	plugin::ParamFlags flags{}; // NOLINT(readability-redundant-member-init): a fragment may leave the flags out
 };
 

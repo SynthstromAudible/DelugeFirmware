@@ -77,7 +77,7 @@ struct SourceState {
 	int8_t cents{0};      ///< non-sample types only
 	SampleRepeatMode repeat_mode{SampleRepeatMode::CUT};
 	int8_t time_stretch_amount{0};
-	plugin::InterpolationMode interpolation_mode{plugin::InterpolationMode::SMOOTH};
+	plugin::InterpolationMode interpolation_mode{plugin::InterpolationMode::Smooth};
 	bool pitch_and_speed_independent{false};
 	bool reversed{false};
 	std::vector<RangeState> ranges; ///< ordered by top_note
@@ -97,7 +97,7 @@ struct Dx7FileState {
 /// the codec reads and writes them. The record (SoundState) composes it into what the sound plays and what it keeps. A
 /// default is a new synth's, but for the two effect settings that follow the song (with_song_defaults).
 struct FlatSoundState {
-	plugin::VoicePriority voice_priority{plugin::VoicePriority::MEDIUM};
+	plugin::VoicePriority voice_priority{plugin::VoicePriority::Medium};
 	uint8_t max_voice_count{8};
 	bool oscillator_sync{false};
 	PolyphonyMode polyphonic{PolyphonyMode::POLY};

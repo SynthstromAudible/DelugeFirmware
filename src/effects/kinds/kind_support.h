@@ -88,7 +88,7 @@ inline constexpr plugin::FloatParam kDryWet{.id = plugin::kDryWetParam,
                                             .min = 0.f,
                                             .max = 1.f,
                                             .default_value = 1.f,
-                                            .scope = plugin::ModScope::LAYER};
+                                            .scope = plugin::ModScope::Layer};
 
 /// @brief Equal-power dry/wet: dry·cos(m·π/2) + wet·sin(m·π/2), its two gains moving linearly across a block from
 /// the last block's mix to the new one. At 0 throughout it passes the dry signal exactly, at 1 the wet.
@@ -203,31 +203,31 @@ inline constexpr std::array<plugin::FloatParam, 5> kResonatorParams{
                        .min = 0.f,
                        .max = 127.f,
                        .default_value = 57.f,
-                       .scope = plugin::ModScope::LAYER},
+                       .scope = plugin::ModScope::Layer},
     plugin::FloatParam{.id = plugin::ParamId{1},
                        .name = "structure",
                        .min = 0.f,
                        .max = 1.f,
                        .default_value = 0.25f,
-                       .scope = plugin::ModScope::LAYER},
+                       .scope = plugin::ModScope::Layer},
     plugin::FloatParam{.id = plugin::ParamId{2},
                        .name = "brightness",
                        .min = 0.f,
                        .max = 1.f,
                        .default_value = 0.5f,
-                       .scope = plugin::ModScope::LAYER},
+                       .scope = plugin::ModScope::Layer},
     plugin::FloatParam{.id = plugin::ParamId{3},
                        .name = "damping",
                        .min = 0.f,
                        .max = 1.f,
                        .default_value = 0.5f,
-                       .scope = plugin::ModScope::LAYER},
+                       .scope = plugin::ModScope::Layer},
     plugin::FloatParam{.id = plugin::ParamId{4},
                        .name = "position",
                        .min = 0.f,
                        .max = 1.f,
                        .default_value = 0.5f,
-                       .scope = plugin::ModScope::LAYER},
+                       .scope = plugin::ModScope::Layer},
 };
 
 /// @brief A kind whose state holds nothing: its params are its host's to keep.

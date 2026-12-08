@@ -41,7 +41,7 @@ bool half_word(const project::ParamAddress& address, const plugin::ParamInfo* in
 	if (address.space == project::ParamSpace::EXPRESSION) {
 		return address.id.value != kPitchBend;
 	}
-	return info != nullptr && info->mapping == plugin::MappingKind::UNIPOLAR;
+	return info != nullptr && info->mapping == plugin::MappingKind::Unipolar;
 }
 
 } // namespace
@@ -87,7 +87,7 @@ bool indicates_middle(const project::ParamAddress& address, const plugin::ParamI
 	if (info->file_name == "stutterRate") {
 		return !stutter_quantized || stuttering;
 	}
-	return info->flags.has(plugin::ParamFlag::MIDDLE_DETENT);
+	return info->flags.has(plugin::ParamFlag::MiddleDetent);
 }
 
 bool bipolar(const project::ParamAddress& address, const plugin::ParamInfo* info) {
@@ -97,7 +97,7 @@ bool bipolar(const project::ParamAddress& address, const plugin::ParamInfo* info
 	if (address.space == project::ParamSpace::EXPRESSION) {
 		return address.id.value == kPitchBend;
 	}
-	return info != nullptr && info->flags.has(plugin::ParamFlag::CENTRED);
+	return info != nullptr && info->flags.has(plugin::ParamFlag::Centred);
 }
 
 int32_t turn(KnobKind kind, int32_t knob_pos, int32_t offset) {

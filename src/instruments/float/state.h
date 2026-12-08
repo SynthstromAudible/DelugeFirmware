@@ -73,12 +73,12 @@ inline constexpr std::array<synth::matrix_float::EnvSettings, 4> kDefaultEnvelop
 /// @brief A new layer's LFOs: 1 and 3 one for the layer, free-running sines; 2 and 4 one per part, restarted by
 /// its note, triangles.
 inline constexpr std::array<synth::matrix_float::LfoSettings, 4> kDefaultLfos{{
-    {.scope = plugin::ModScope::LAYER},
-    {.scope = plugin::ModScope::PART,
+    {.scope = plugin::ModScope::Layer},
+    {.scope = plugin::ModScope::Part,
      .trigger = synth::matrix_float::LfoTrigger::NOTE,
      .shape = synth::matrix_float::LfoShape::TRIANGLE},
-    {.scope = plugin::ModScope::LAYER},
-    {.scope = plugin::ModScope::PART,
+    {.scope = plugin::ModScope::Layer},
+    {.scope = plugin::ModScope::Part,
      .trigger = synth::matrix_float::LfoTrigger::NOTE,
      .shape = synth::matrix_float::LfoShape::TRIANGLE},
 }};
@@ -131,7 +131,7 @@ struct State {
 	};
 	std::array<Layer, kMaxLayers> layers{};
 	uint8_t layer_count = 1; ///< 1 to kMaxLayers.
-	plugin::VoicePriority priority = plugin::VoicePriority::MEDIUM;
+	plugin::VoicePriority priority = plugin::VoicePriority::Medium;
 };
 
 } // namespace deluge::instruments::fp

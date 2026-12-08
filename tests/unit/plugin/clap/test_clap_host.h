@@ -81,7 +81,7 @@ struct TestClapHost {
 			}
 		}
 		if (best != nullptr) {
-			best->budget->cull(best->plugin, static_cast<uint8_t>(CullKind::FAST_RELEASE));
+			best->budget->cull(best->plugin, static_cast<uint8_t>(CullKind::FastRelease));
 		}
 	}
 
@@ -231,7 +231,7 @@ struct Recorder {
 		               .min = 0.f,
 		               .max = 2.f,
 		               .default_value = 0.f,
-		               .flags = ParamFlags{ParamFlag::STEPPED} | ParamFlag::ENUM | ParamFlag::SETTING,
+		               .flags = ParamFlags{ParamFlag::Stepped} | ParamFlag::Enum | ParamFlag::Setting,
 		               .choices = kKinds},
 		};
 		return kParams;

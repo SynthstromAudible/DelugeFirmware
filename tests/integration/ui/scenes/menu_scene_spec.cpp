@@ -2631,7 +2631,7 @@ describe menu_scene_editing("scenes::menu::MenuScene leaf editing", $ {
 			return deluge::project::ParamAddress{
 			    .owner = deluge::project::OwnerId::instrument(*s.instrument->id()),
 			    .space = deluge::project::ParamSpace::ENGINE,
-			    .id = deluge::bridge::paramIdOf(deluge::modulation::params::Kind::PATCHED,
+			    .id = deluge::bridge::paramIdOf(deluge::modulation::params::Kind::Patched,
 			                                    deluge::modulation::params::LOCAL_LPF_FREQ),
 			    .clip_id = s.clip->id()};
 		};

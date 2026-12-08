@@ -20,7 +20,7 @@ public:
 	ArpParamSet(ArpParamSet const& other);
 	Error clone(ParamCollection*& result, bool copy_automation,
 	            int32_t reverse_direction_with_length = 0) const override;
-	deluge::modulation::params::Kind getParamKind() override { return deluge::modulation::params::Kind::ARP; }
+	deluge::modulation::params::Kind getParamKind() override { return deluge::modulation::params::Kind::Arp; }
 
 	/// @brief Besides the collection's bookkeeping: a sound's rate is the base of the matrix's arp-rate destination, so
 	///        a change to it repatches that destination while the sound plays the clip.

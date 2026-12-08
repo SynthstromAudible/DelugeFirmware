@@ -97,7 +97,7 @@ bool set_setting(Sound& sound, Song& song, deluge::project::SlotAddress slot, st
 /// Syncs @p sound's LFO @p lfo (1–4) evenly to @p level, through its slot's Edits.
 void set_lfo_sync(Sound& sound, Song& song, deluge::project::SlotAddress slot, int32_t lfo, SyncLevel level) {
 	const std::string prefix = "lfo" + std::to_string(lfo) + "/";
-	set_setting(sound, song, slot, prefix + "syncType", std::to_string(std::to_underlying(SyncType::EVEN)));
+	set_setting(sound, song, slot, prefix + "syncType", std::to_string(std::to_underlying(SyncType::Even)));
 	set_setting(sound, song, slot, prefix + "syncLevel", std::to_string(std::to_underlying(level)));
 }
 
@@ -123,9 +123,9 @@ int32_t disagreements_everywhere(Sound& sound, Song& song, ParamManager& manager
 			for (const FilterMode hpf : {FilterMode::HPLADDER, FilterMode::OFF}) {
 				deluge::model::changeEffects(*sound.effectsOwner(),
 				                             [&](deluge::effects::EffectStates& e) { e.filter.hpf_mode = hpf; });
-				for (const SyncLevel lfo1 : {SyncLevel::NONE, SyncLevel::QUARTER}) {
+				for (const SyncLevel lfo1 : {SyncLevel::None, SyncLevel::Quarter}) {
 					set_lfo_sync(sound, song, slot, 1, lfo1);
-					for (const SyncLevel lfo3 : {SyncLevel::NONE, SyncLevel::QUARTER}) {
+					for (const SyncLevel lfo3 : {SyncLevel::None, SyncLevel::Quarter}) {
 						set_lfo_sync(sound, song, slot, 3, lfo3);
 						std::string here;
 						const int32_t n = disagreements(sound, manager, slot, is_drum, here);

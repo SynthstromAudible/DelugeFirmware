@@ -28,15 +28,15 @@ namespace deluge::plugin {
 /// @brief How readily a plugin's voices are stolen when the host's voice budget runs out; higher keeps them longer.
 /// Saved as the integer `priority` attribute.
 enum class VoicePriority : uint8_t {
-	LOW,
-	MEDIUM,
-	HIGH,
+	Low,
+	Medium,
+	High,
 };
 
 /// @brief The words a file writes for each VoicePriority, in its order: the stored numbers.
 inline constexpr std::array<std::string_view, 3> kVoicePriorityWords{"0", "1", "2"};
 
-static_assert(std::to_underlying(VoicePriority::HIGH) + 1 == kVoicePriorityWords.size());
+static_assert(std::to_underlying(VoicePriority::High) + 1 == kVoicePriorityWords.size());
 static_assert(
     [] {
 	    for (std::size_t i = 0; i < kVoicePriorityWords.size(); ++i) {

@@ -32,9 +32,9 @@ describe param_facts("a param's facts by plugin and id", ${
 		for (const plugin::ParamInfo& row : classic::kParams) {
 			const std::optional<classic::RuntimeSlot> slot = classic::runtime_slot(row.id);
 			expect(slot.has_value()).to_be_true();
-			const ParamKind kind = slot->set == classic::RuntimeSet::PATCHED ? ParamKind::PATCHED : ParamKind::UNPATCHED_SOUND;
+			const ParamKind kind = slot->set == classic::RuntimeSet::Patched ? ParamKind::Patched : ParamKind::UnpatchedSound;
 			const PluginParam p = engine(OwnerPlugin::INSTRUMENT, row.id);
-			expect(bind::is_patched(p)).to_equal(kind == ParamKind::PATCHED);
+			expect(bind::is_patched(p)).to_equal(kind == ParamKind::Patched);
 			expect(bind::is_cable(p)).to_be_false();
 			expect(bind::is_bipolar(p)).to_equal(classic::is_bipolar_at(kind, slot->index));
 			expect(bind::is_stutter_rate(p)).to_equal(classic::is_stutter_rate_at(kind, slot->index));
@@ -49,10 +49,10 @@ describe param_facts("a param's facts by plugin and id", ${
 			const PluginParam p = engine(OwnerPlugin::GLOBAL_EFFECTABLE, row.id);
 			expect(bind::is_patched(p)).to_be_false();
 			expect(bind::is_cable(p)).to_be_false();
-			expect(bind::is_bipolar(p)).to_equal(classic::is_bipolar_at(ParamKind::UNPATCHED_GLOBAL, *index));
-			expect(bind::is_stutter_rate(p)).to_equal(classic::is_stutter_rate_at(ParamKind::UNPATCHED_GLOBAL, *index));
+			expect(bind::is_bipolar(p)).to_equal(classic::is_bipolar_at(ParamKind::UnpatchedGlobal, *index));
+			expect(bind::is_stutter_rate(p)).to_equal(classic::is_stutter_rate_at(ParamKind::UnpatchedGlobal, *index));
 			expect(bind::is_arp_rhythm(p)).to_be_false();
-			expect(bind::info_of(p)).to_equal(classic::param_row_at(ParamKind::UNPATCHED_GLOBAL, *index));
+			expect(bind::info_of(p)).to_equal(classic::param_row_at(ParamKind::UnpatchedGlobal, *index));
 		}
 	});
 	it("answers an arp param on either owner from the arp's table", _ {
@@ -75,7 +75,7 @@ describe param_facts("a param's facts by plugin and id", ${
 		expect(bind::is_bipolar(p)).to_be_true();
 		expect(bind::is_patched(p)).to_be_false();
 		expect(bind::info_of(p)).to_be_null();
-		expect(classic::is_bipolar_at(ParamKind::PATCH_CABLE, classic::cable_word_of(depth))).to_be_true();
+		expect(classic::is_bipolar_at(ParamKind::PatchCable, classic::cable_word_of(depth))).to_be_true();
 	});
 	it("names a cable onto a patched param by the param's runtime index", _ {
 		for (uint32_t i = 0; i < classic::kParamBlocks[0].count; i++) {
@@ -86,7 +86,7 @@ describe param_facts("a param's facts by plugin and id", ${
 	it("holds the expression axes and a CC to the kind-keyed answers", _ {
 		for (uint32_t axis = 0; axis < 3; axis++) {
 			const PluginParam p{.plugin = OwnerPlugin::INSTRUMENT, .target = {.space = ParamSpace::EXPRESSION, .id = ParamId{axis}}};
-			expect(bind::is_bipolar(p)).to_equal(classic::is_bipolar_at(ParamKind::EXPRESSION, axis));
+			expect(bind::is_bipolar(p)).to_equal(classic::is_bipolar_at(ParamKind::Expression, axis));
 			expect(bind::info_of(p)).to_be_null();
 			expect(bind::is_patched(p)).to_be_false();
 		}

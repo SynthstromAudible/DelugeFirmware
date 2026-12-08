@@ -140,7 +140,7 @@ describe arp_rate_matrix("a sound's arp rate, from its arp's set", ${
 			                         .id = *depth,
 			                         .clip_id = f.clip->id()};
 			deluge::edits::Context ctx{*f.song, f.song->project};
-			deluge::edits::SetPatchCable make{cable, 1 << 28, Polarity::BIPOLAR};
+			deluge::edits::SetPatchCable make{cable, 1 << 28, Polarity::Bipolar};
 			expect(deluge::edits::apply(ctx, make)).to_equal(Error::NONE);
 			const deluge::synth::RoutedDestination* destination =
 			    f.clip->paramManager.getPatchCableSet()->getDestinationForParam(params::GLOBAL_ARP_RATE);

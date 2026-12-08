@@ -288,7 +288,7 @@ void testParamEditsByAddressUndo(deluge::edits::Context& ctx) {
 	const deluge::project::ParamAddress address{
 	    .owner = deluge::project::OwnerId::song(),
 	    .space = deluge::project::ParamSpace::ENGINE,
-	    .id = deluge::bridge::paramIdOf(params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_LPF_FREQ)};
+	    .id = deluge::bridge::paramIdOf(params::Kind::UnpatchedGlobal, params::UNPATCHED_LPF_FREQ)};
 	actionLogger.firstAction[BEFORE] = nullptr;
 	actionLogger.firstAction[AFTER] = nullptr;
 	deluge::edits::SetParamValue turn{address, 0x12345678};
@@ -361,7 +361,7 @@ void testParamUndoDedupByAddress(deluge::edits::Context& ctx) {
 void testSetupWrite(deluge::edits::Context& ctx) {
 	namespace params = deluge::modulation::params;
 	const deluge::project::ParamAddress address = deluge::bridge::addressOf(
-	    deluge::project::OwnerId::song(), params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_VOLUME);
+	    deluge::project::OwnerId::song(), params::Kind::UnpatchedGlobal, params::UNPATCHED_VOLUME);
 	actionLogger.firstAction[BEFORE] = nullptr;
 	actionLogger.firstAction[AFTER] = nullptr;
 	deluge::edits::SetParamValue edit{address,
@@ -625,7 +625,7 @@ void testSetEngineSetting(deluge::edits::Context& ctx) {
 
 	deluge::edits::SetEngineSetting edit{*slot, "voicePriority", Value::makeNumber(2)};
 	check(deluge::edits::apply(ctx, edit) == Error::NONE, "setting: a mapped path is applied");
-	check(sound.config().voicing.priority == VoicePriority::HIGH, "setting: the sound takes the value");
+	check(sound.config().voicing.priority == VoicePriority::High, "setting: the sound takes the value");
 	const Value slotNow = *deluge::harness::encodedSlot(ctx.song, *slot);
 	const std::string* held = deluge::serialization::text_of(slotNow.find("voicePriority"));
 	check(held != nullptr && *held == "2", "setting: the slot holds the value");
@@ -639,7 +639,7 @@ void testSetEngineSetting(deluge::edits::Context& ctx) {
 	check(deluge::edits::apply(ctx, outOfRange) != Error::NONE, "setting: a value out of range is refused");
 	check(deluge::serialization::first_difference((*deluge::harness::encodedSlot(ctx.song, *slot)), before).empty(),
 	      "setting: a refused Edit leaves the slot");
-	check(sound.config().voicing.priority == VoicePriority::HIGH, "setting: a refused Edit leaves the sound");
+	check(sound.config().voicing.priority == VoicePriority::High, "setting: a refused Edit leaves the sound");
 
 	// An LFO's sync level is the level itself, whatever the song's tick magnitude: every level the sync menu offers
 	// is taken and lands as chosen.
@@ -676,7 +676,7 @@ void testSetEngineSetting(deluge::edits::Context& ctx) {
 	check(deluge::edits::apply(ctx, input) == Error::NONE, "setting: an oscillator becomes live input");
 	deluge::edits::SetEngineSetting linear{*slot, "osc1/linearInterpolation", Value::makeNumber(1)};
 	check(deluge::edits::apply(ctx, linear) == Error::NONE
-	          && sound.config().sources[0].interpolation_mode == InterpolationMode::LINEAR,
+	          && sound.config().sources[0].interpolation_mode == InterpolationMode::Linear,
 	      "setting: a live-input oscillator takes linear interpolation");
 }
 
@@ -1044,16 +1044,16 @@ void testKnobTargets(deluge::edits::Context& /*ctx*/) {
 	for (int32_t button = 0; button < kNumModButtons; button++) {
 		for (int32_t knob = 0; knob < kNumPhysicalModKnobs; knob++) {
 			const deluge::modulation::KnobTarget d = sound.modKnobs[button][knob].target;
-			check(deluge::bridge::knobOfControl(deluge::bridge::controlTargetOf(d, params::Kind::UNPATCHED_SOUND),
-			                                    params::Kind::UNPATCHED_SOUND)
+			check(deluge::bridge::knobOfControl(deluge::bridge::controlTargetOf(d, params::Kind::UnpatchedSound),
+			                                    params::Kind::UnpatchedSound)
 			          == d,
 			      "knobs: a default knob's target leads back to its descriptor");
 		}
 	}
 	const deluge::modulation::KnobTarget cable = deluge::modulation::knobTargetOf(
 	    deluge::synth::CableTarget::depth_of(params::LOCAL_LPF_FREQ, PatchSource::LFO_LOCAL_1));
-	check(deluge::bridge::knobOfControl(deluge::bridge::controlTargetOf(cable, params::Kind::UNPATCHED_SOUND),
-	                                    params::Kind::UNPATCHED_SOUND)
+	check(deluge::bridge::knobOfControl(deluge::bridge::controlTargetOf(cable, params::Kind::UnpatchedSound),
+	                                    params::Kind::UnpatchedSound)
 	          == cable,
 	      "knobs: a cable depth's target leads back to its descriptor");
 }
@@ -1081,12 +1081,12 @@ void testSetControls(deluge::edits::Context& ctx) {
 	std::vector<ControllerMapping> controls = *record;
 	for (ControllerMapping& mapping : controls) {
 		if (mapping.control.button == 2 && mapping.control.knob == 1) {
-			mapping.target = deluge::bridge::controlTargetOf(resonance, params::Kind::UNPATCHED_SOUND);
+			mapping.target = deluge::bridge::controlTargetOf(resonance, params::Kind::UnpatchedSound);
 		}
 	}
 	const deluge::project::OwnerParamTarget knobTarget{
 	    address, deluge::project::engine_target(
-	                 deluge::bridge::controlTargetOf(resonance, params::Kind::UNPATCHED_SOUND).id.value)};
+	                 deluge::bridge::controlTargetOf(resonance, params::Kind::UnpatchedSound).id.value)};
 	const deluge::project::MidiCommand knobSource{.channel_or_zone = 0, .note_or_cc = 74};
 	deluge::edits::LearnMapping learnKnob{deluge::project::Mapping{.source = knobSource, .target = knobTarget}};
 	check(deluge::edits::apply(ctx, learnKnob) == Error::NONE, "controls: a MIDI knob is learned into the table");
@@ -1097,12 +1097,12 @@ void testSetControls(deluge::edits::Context& ctx) {
 	const std::vector<deluge::project::Mapping> knobs = ctx.model.mappings.params_of(address);
 	check(knobs.size() == 1 && knobs[0].source.note_or_cc == 74 && knobs[0].relative
 	          && std::get<deluge::project::OwnerParamTarget>(knobs[0].target).param
-	                 == deluge::bridge::controlTargetOf(resonance, params::Kind::UNPATCHED_SOUND),
+	                 == deluge::bridge::controlTargetOf(resonance, params::Kind::UnpatchedSound),
 	      "controls: the table holds the learned knob");
 
 	deluge::midi::takeoverStore().at(knobTarget, knobSource).previous = 77;
 	const deluge::modulation::KnobTarget cutoff = deluge::modulation::knobParam(params::LOCAL_LPF_FREQ);
-	controls[2 * 2 + 1].target = deluge::bridge::controlTargetOf(cutoff, params::Kind::UNPATCHED_SOUND);
+	controls[2 * 2 + 1].target = deluge::bridge::controlTargetOf(cutoff, params::Kind::UnpatchedSound);
 	deluge::edits::SetControls other{address, controls};
 	check(deluge::edits::apply(ctx, other) == Error::NONE, "controls: another knob's edit is applied");
 	const deluge::ui::controls::TakeoverState* kept =
@@ -1189,7 +1189,7 @@ void testPresetChangeHandsOverKnobs(deluge::edits::Context& ctx) {
 	    .source = {.channel_or_zone = 0, .note_or_cc = 71},
 	    .target = deluge::project::OwnerParamTarget{
 	        *oldAddress, deluge::project::engine_target(
-	                         deluge::bridge::controlTargetOf(resonance, params::Kind::UNPATCHED_SOUND).id.value)}}};
+	                         deluge::bridge::controlTargetOf(resonance, params::Kind::UnpatchedSound).id.value)}}};
 	check(deluge::edits::apply(ctx, learn) == Error::NONE && ctx.model.mappings.params_of(*oldAddress).size() == 1,
 	      "handover: the old synth learns a knob");
 
@@ -1232,7 +1232,7 @@ void testClonedAudioTrackRecordsKnobs(deluge::edits::Context& ctx) {
 	    .source = {.channel_or_zone = 0, .note_or_cc = 72},
 	    .target = deluge::project::OwnerParamTarget{
 	        *address, deluge::project::engine_target(
-	                      deluge::bridge::controlTargetOf(volume, params::Kind::UNPATCHED_GLOBAL).id.value)}}};
+	                      deluge::bridge::controlTargetOf(volume, params::Kind::UnpatchedGlobal).id.value)}}};
 	check(deluge::edits::apply(ctx, learn) == Error::NONE && ctx.model.mappings.params_of(*address).size() == 1,
 	      "clone: the source track learns a knob");
 	const auto cloneAddress = deluge::bridge::controlsAddressOf(clone, ctx.song);
@@ -1633,7 +1633,7 @@ void testReshapingWrites(deluge::edits::Context& ctx) {
 				continue;
 			}
 			std::array<char, 16> scratch{};
-			const auto word = row.kind == deluge::plugin::SettingKind::CHOICE
+			const auto word = row.kind == deluge::plugin::SettingKind::Choice
 			                      ? deluge::plugin::stored_text(row, stored->first, scratch)
 			                      : std::nullopt;
 			found.push_back(word ? Value::makeScalar(std::string(*word)) : Value::makeNumber(stored->first));

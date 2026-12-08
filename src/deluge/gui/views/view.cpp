@@ -770,13 +770,13 @@ int32_t View::calculateKnobPosForModEncoderTurn(params::Kind kind, int32_t knobP
 	int32_t lowerLimit;
 	int32_t upperLimit = 64_i32;
 
-	if (kind == params::Kind::PATCH_CABLE) {
+	if (kind == params::Kind::PatchCable) {
 		lowerLimit = std::min(-192_i32, knobPos);
 	}
 	else {
 		lowerLimit = std::min(-64_i32, knobPos);
 
-		if (kind == params::Kind::MIDI) {
+		if (kind == params::Kind::Midi) {
 			upperLimit = 63;
 		}
 	}
@@ -793,7 +793,7 @@ void View::potentiallyMakeItHarderToTurnKnob(int32_t whichModEncoder, ModelStack
 
 	// if you're dealing with a patch cable which has a -128 to +128 range
 	// we'll need to convert it to a 0 - 128 range for purpose of rendering on knob indicators
-	if (kind == params::Kind::PATCH_CABLE) {
+	if (kind == params::Kind::PatchCable) {
 		newKnobPos = view.convertPatchCableKnobPosToIndicatorLevel(newKnobPos + kKnobPosOffset) - kKnobPosOffset;
 	}
 
@@ -815,14 +815,14 @@ namespace {
 /// @brief What the mod-encoder value popup last drew, and which param holds the display.
 struct ModEncoderPopupState {
 	// Cache last displayed values to avoid unnecessary notifications
-	params::Kind last_param_kind = params::Kind::NONE;
+	params::Kind last_param_kind = params::Kind::None;
 	int32_t last_param_id = -1;
 	int32_t last_display_value = INT32_MIN;
 	PatchSource last_source1 = PatchSource::NONE;
 	PatchSource last_source2 = PatchSource::NONE;
 
 	// Display arbitration for multiple mod encoders ("juggling ball" system)
-	params::Kind display_owner_kind = params::Kind::NONE;
+	params::Kind display_owner_kind = params::Kind::None;
 	int32_t display_owner_param_id = -1;
 	PatchSource display_owner_source1 = PatchSource::NONE;
 	PatchSource display_owner_source2 = PatchSource::NONE;
@@ -883,7 +883,7 @@ void View::displayModEncoderValuePopup(params::Kind kind, int32_t paramID, int32
 			output = static_cast<Clip*>(knobs->getTimelineCounter())->output;
 		}
 
-		if (kind == params::Kind::PATCH_CABLE) {
+		if (kind == params::Kind::PatchCable) {
 			parameter_name.append(sourceToStringShort(source1));
 			parameter_name.append("->");
 			if (source2 != PatchSource::NONE && source2 != PatchSource::NOT_AVAILABLE) {
@@ -893,9 +893,9 @@ void View::displayModEncoderValuePopup(params::Kind kind, int32_t paramID, int32
 			parameter_name.append(modulation::params::getPatchedParamShortName(paramID, knobOwner));
 		}
 		else if (output != nullptr && output->type == OutputType::MIDI_OUT
-		         && (kind == params::Kind::MIDI || kind == params::Kind::EXPRESSION)) {
+		         && (kind == params::Kind::Midi || kind == params::Kind::Expression)) {
 			auto* midiInstrument = static_cast<MIDIInstrument*>(output);
-			if (kind == params::Kind::EXPRESSION) {
+			if (kind == params::Kind::Expression) {
 				if (paramID == X_PITCH_BEND) {
 					parameter_name.append(deluge::l10n::get(deluge::l10n::String::STRING_FOR_PITCH_BEND));
 				}
@@ -1074,7 +1074,7 @@ void View::flushPendingModEncoderValuePopup() {
 
 // convert deluge internal knobPos range to same range as used by menu's.
 int32_t View::calculateKnobPosForDisplay(params::Kind kind, int32_t paramID, int32_t knobPos) {
-	if (kind == params::Kind::MIDI) {
+	if (kind == params::Kind::Midi) {
 		return knobPos;
 	}
 	const deluge::plugin::ParamInfo* info = params::paramInfoFor(kind, paramID);
@@ -1307,7 +1307,7 @@ void View::sendMidiFollowFeedback(ModelStackWithAutoParam* modelStackWithParam, 
 				                                              ? deluge::bridge::OwnerPlugin::GLOBAL_EFFECTABLE
 				                                              : deluge::bridge::OwnerPlugin::INSTRUMENT;
 				std::optional<deluge::project::ParamTarget> target =
-				    kind == params::Kind::NONE ? std::nullopt
+				    kind == params::Kind::None ? std::nullopt
 				                               : deluge::bridge::targetOf(owner, kind, modelStackWithParam->paramId);
 				std::optional<uint8_t> ccNumber = target ? midiFollow.ccOf(owner, *target) : std::nullopt;
 				if (ccNumber) {

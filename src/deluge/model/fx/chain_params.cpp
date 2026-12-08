@@ -57,8 +57,8 @@ void setRowsToDefaults(UnpatchedParamSet& set, std::span<const plugin::ParamInfo
 
 void initSharedParams(ParamManager* paramManager, params::Kind defaults) {
 	const std::span<const plugin::ParamInfo> table =
-	    defaults == params::Kind::UNPATCHED_SOUND ? std::span<const plugin::ParamInfo>{instruments::classic::kParams}
-	                                              : std::span<const plugin::ParamInfo>{host::chains::kParams};
+	    defaults == params::Kind::UnpatchedSound ? std::span<const plugin::ParamInfo>{instruments::classic::kParams}
+	                                             : std::span<const plugin::ParamInfo>{host::chains::kParams};
 	setRowsToDefaults(*paramManager->getUnpatchedParamSet(), table, kFirstSharedId, kLastSharedId, {});
 	// A sound's or a kit's arp starts at its owner's values too.
 	if (ArpParamSet* arp = paramManager->getArpParamSet()) {
@@ -67,10 +67,10 @@ void initSharedParams(ParamManager* paramManager, params::Kind defaults) {
 }
 
 void initGlobalParams(ParamManager* paramManager) {
-	initSharedParams(paramManager, params::Kind::UNPATCHED_GLOBAL);
+	initSharedParams(paramManager, params::Kind::UnpatchedGlobal);
 
 	UnpatchedParamSet* unpatchedParams = paramManager->getUnpatchedParamSet();
-	unpatchedParams->kind = params::Kind::UNPATCHED_GLOBAL;
+	unpatchedParams->kind = params::Kind::UnpatchedGlobal;
 	setRowsToDefaults(*unpatchedParams, host::chains::kParams, kLastSharedId + 1,
 	                  host::chains::kParamBlock.first.value + host::chains::kParamBlock.count - 1,
 	                  host::chains::kNotInitialised);

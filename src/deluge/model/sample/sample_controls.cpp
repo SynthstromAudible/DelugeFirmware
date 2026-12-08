@@ -21,7 +21,7 @@
 #include "synth/sources/interpolation_buffer_size.h"
 
 SampleControls::SampleControls() {
-	interpolationMode = InterpolationMode::SMOOTH;
+	interpolationMode = InterpolationMode::Smooth;
 	pitchAndSpeedAreIndependent = false;
 	reversed = false;
 	invertReversed = false;

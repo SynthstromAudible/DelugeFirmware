@@ -338,10 +338,10 @@ describe warp_row("the warp engine row", ${
 			const std::string_view n = p.name;
 			const bool log = n == "cutoff";
 			const bool level = n == "osc1Level" || n == "osc2Level" || n == "noiseLevel";
-			const auto want = log ? deluge::plugin::ModSpace::LOG
-			                      : (level ? deluge::plugin::ModSpace::LEVEL : deluge::plugin::ModSpace::LINEAR);
+			const auto want = log ? deluge::plugin::ModSpace::Log
+			                      : (level ? deluge::plugin::ModSpace::Level : deluge::plugin::ModSpace::Linear);
 			expect(static_cast<int>(p.space)).to_equal(static_cast<int>(want));
-			expect(static_cast<int>(p.scope)).to_equal(static_cast<int>(deluge::plugin::ModScope::PART));
+			expect(static_cast<int>(p.scope)).to_equal(static_cast<int>(deluge::plugin::ModScope::Part));
 			if (log) {
 				expect(p.min).to_be_greater_than(0.f);
 			}

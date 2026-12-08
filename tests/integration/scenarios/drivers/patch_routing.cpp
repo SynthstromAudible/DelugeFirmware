@@ -137,7 +137,7 @@ Topology randomTopology(uint32_t seed) {
 		if (exists(from, target)) {
 			continue;
 		}
-		t.cables.push_back({from, target, rng.below(2) != 0 ? Polarity::BIPOLAR : Polarity::UNIPOLAR});
+		t.cables.push_back({from, target, rng.below(2) != 0 ? Polarity::Bipolar : Polarity::Unipolar});
 	}
 	for (TopologyCable& c : t.cables) {
 		c.target = runtimeTarget(c.target);

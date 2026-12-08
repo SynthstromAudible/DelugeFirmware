@@ -129,10 +129,10 @@ public:
 	///        param_id/@p knob_pos/@p source1/@p source2 and run the display-ownership
 	///        arbitration, updating the shown text (and re-arming the popup's lifetime) only when
 	///        the arbitration says this call may.
-	/// @param kind     The param's kind; `Kind::PATCH_CABLE` selects the "src->[src->]name" form.
+	/// @param kind     The param's kind; `Kind::PatchCable` selects the "src->[src->]name" form.
 	/// @param param_id The param id within @p kind.
 	/// @param knob_pos The raw knob position (legacy's pre-offset `newKnobPos`).
-	/// @param source1  The first patch source, for `Kind::PATCH_CABLE`.
+	/// @param source1  The first patch source, for `Kind::PatchCable`.
 	/// @param source2  The second patch source (a double patch cable), or `PatchSource::NONE`.
 	/// @param now_ms   The tick's wall clock, exactly as `UiContext::now_ms` reaches `handle()`.
 	/// @param context  The model context legacy reads off `View` and the current output; see

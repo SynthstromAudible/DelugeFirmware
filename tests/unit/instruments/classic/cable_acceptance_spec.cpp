@@ -72,10 +72,10 @@ describe cable_acceptance("which sources a Deluge sound lets patch to which para
 	});
 
 	it("lets a synced LFO's rate take no cable", _ {
-		SoundState synced = deluge::test::with(subtractive(), "lfo1/syncLevel", std::to_string(std::to_underlying(SyncLevel::QUARTER)));
+		SoundState synced = deluge::test::with(subtractive(), "lfo1/syncLevel", std::to_string(std::to_underlying(SyncLevel::Quarter)));
 		expect(allowed(PatchSource::LFO_GLOBAL_2, param::kLfo1Rate, synced)).to_be_false();
 		expect(allowed(PatchSource::LFO_GLOBAL_2, param::kLfo3Rate, synced)).to_be_true();
-		deluge::test::set(synced, "lfo3/syncLevel", std::to_string(std::to_underlying(SyncLevel::QUARTER)));
+		deluge::test::set(synced, "lfo3/syncLevel", std::to_string(std::to_underlying(SyncLevel::Quarter)));
 		expect(allowed(PatchSource::LFO_GLOBAL_1, param::kLfo3Rate, synced)).to_be_false();
 	});
 

@@ -46,8 +46,8 @@ inline constexpr std::array<EffectParam, 6> kFilterParams{kLpfFrequency, kLpfRes
                                                           kHpfFrequency, kHpfResonance, kHpfMorph};
 
 // The EQ, in EqualizerParams order: their words are used as stored.
-inline constexpr EffectParam kBass{.name = "bass", .flags = plugin::ParamFlag::MIDDLE_DETENT};
-inline constexpr EffectParam kTreble{.name = "treble", .flags = plugin::ParamFlag::MIDDLE_DETENT};
+inline constexpr EffectParam kBass{.name = "bass", .flags = plugin::ParamFlag::MiddleDetent};
+inline constexpr EffectParam kTreble{.name = "treble", .flags = plugin::ParamFlag::MiddleDetent};
 inline constexpr EffectParam kBassFrequency{.name = "bassFreq"};
 inline constexpr EffectParam kTrebleFrequency{.name = "trebleFreq"};
 /// @brief The EQ's params, in EqualizerParams order.
@@ -73,12 +73,12 @@ inline constexpr std::array<EffectParam, 4> kModFxParams{kModFxRate, kModFxDepth
 inline constexpr EffectParam kDelayRate{.name = "delayRate",
                                         .curve = dsp::fixed::ParamCurve::EXPONENTIAL,
                                         .neutral = 16777216,
-                                        .flags = plugin::ParamFlag::MIDDLE_DETENT};
+                                        .flags = plugin::ParamFlag::MiddleDetent};
 /// @brief The delay's feedback param. Neutral: 2^30 (Q31 feedback).
 inline constexpr EffectParam kDelayFeedback{.name = "delayFeedback",
                                             .curve = dsp::fixed::ParamCurve::LINEAR,
                                             .neutral = 1073741824,
-                                            .flags = plugin::ParamFlag::MIDDLE_DETENT};
+                                            .flags = plugin::ParamFlag::MiddleDetent};
 
 /// @brief An owner's reverb send param. Neutral: 2^27, Q31 send; a clip's owner builds it around its own amount.
 inline constexpr EffectParam kReverbSend{
@@ -90,7 +90,7 @@ inline constexpr EffectParam kStutterRate{
 
 /// @brief The compressor's threshold param: its word, used as stored, is non-negative.
 inline constexpr EffectParam kCompressorThreshold{.name = "compressorThreshold",
-                                                  .mapping = plugin::MappingKind::UNIPOLAR};
+                                                  .mapping = plugin::MappingKind::Unipolar};
 
 /// @brief The sidechain's shape param, Q31: the release's curve, used as stored.
 inline constexpr EffectParam kSidechainShape{.name = "compressorShape"};

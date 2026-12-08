@@ -122,24 +122,24 @@ std::vector<Value> legalValues(const deluge::plugin::SettingInfo& row, const std
 	using Kind = deluge::plugin::SettingKind;
 	std::vector<Value> values;
 	switch (row.kind) {
-	case Kind::INTEGER:
+	case Kind::Integer:
 		values.push_back(Value::makeNumber(row.min));
 		values.push_back(Value::makeNumber(row.max));
 		if (current) {
 			values.push_back(*current);
 		}
 		break;
-	case Kind::CHOICE:
+	case Kind::Choice:
 		for (std::string_view name : row.choices) {
 			values.push_back(Value::makeScalar(std::string(name)));
 		}
 		break;
-	case Kind::BOOL:
+	case Kind::Bool:
 		values.push_back(Value::makeNumber(0));
 		values.push_back(Value::makeNumber(1));
 		break;
-	case Kind::STRUCTURED:
-	case Kind::TEXT:
+	case Kind::Structured:
+	case Kind::Text:
 		break;
 	}
 	return values;

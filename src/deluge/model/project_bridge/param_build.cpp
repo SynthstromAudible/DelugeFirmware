@@ -163,12 +163,12 @@ bool build_from_model(project::Song& project, const ParamOwner& owner, const Par
 		}
 		bool built = true;
 		switch (collection->getParamKind()) {
-		case params::Kind::EXPRESSION: // a clip's or a row's own: it stays with the clip, and is never built here
+		case params::Kind::Expression: // a clip's or a row's own: it stays with the clip, and is never built here
 			break;
-		case params::Kind::PATCH_CABLE:
+		case params::Kind::PatchCable:
 			built = build_cables(slot, *static_cast<PatchCableSet*>(collection));
 			break;
-		case params::Kind::MIDI:
+		case params::Kind::Midi:
 			built = build_ccs(slot, *static_cast<MIDIParamCollection*>(collection));
 			break;
 		default:

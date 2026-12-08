@@ -273,7 +273,7 @@ std::vector<Value> legalValues(const deluge::plugin::SettingInfo& row, const std
 	using Kind = deluge::plugin::SettingKind;
 	std::vector<Value> values;
 	switch (row.kind) {
-	case Kind::INTEGER: {
+	case Kind::Integer: {
 		values.push_back(Value::makeNumber(row.min));
 		values.push_back(Value::makeNumber(row.max));
 		int64_t now = 0;
@@ -284,7 +284,7 @@ std::vector<Value> legalValues(const deluge::plugin::SettingInfo& row, const std
 		}
 		break;
 	}
-	case Kind::CHOICE:
+	case Kind::Choice:
 		for (std::string_view name : row.choices) {
 			// The type list keeps DX7's stored index, but no oscillator holds a DX7: it is a sound's engine
 			if (std::string_view{row.path}.ends_with("/type") && name == "dx7") {
@@ -293,12 +293,12 @@ std::vector<Value> legalValues(const deluge::plugin::SettingInfo& row, const std
 			values.push_back(Value::makeScalar(std::string(name)));
 		}
 		break;
-	case Kind::BOOL:
+	case Kind::Bool:
 		values.push_back(Value::makeNumber(0));
 		values.push_back(Value::makeNumber(1));
 		break;
-	case Kind::STRUCTURED:
-	case Kind::TEXT:
+	case Kind::Structured:
+	case Kind::Text:
 		break;
 	}
 	return values;

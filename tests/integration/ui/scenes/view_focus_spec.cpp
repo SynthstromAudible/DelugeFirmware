@@ -998,7 +998,7 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 			    *f.song,
 			    {.owner = project::OwnerId::instrument(*f.instrument->id()),
 			     .space = project::ParamSpace::ENGINE,
-			     .id = deluge::bridge::paramIdOf(params::Kind::PATCHED, id),
+			     .id = deluge::bridge::paramIdOf(params::Kind::Patched, id),
 			     .clip_id = f.clip->id()},
 			    memory);
 			expect(stack).not_().to_be_null("the param's stack");

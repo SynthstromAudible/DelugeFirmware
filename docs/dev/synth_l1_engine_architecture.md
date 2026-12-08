@@ -357,7 +357,7 @@ each part's loop gain is 10^(−3·P / decay) from its own period), brightness, 
 release damping, then the tone six. The String reads position as a pickup: its output combs the line with its sample
 position·period back, the level held, position 0 the plain string. Structure and character wait for the kinds that
 read them (Modal's shape and material, Bowed's bow pressure). **The kinds are settings**: `exciter` and `resonator`,
-row params flagged `STEPPED | ENUM | SETTING` with named steps (`FloatParam::choices`). A host steps them by name and
+row params flagged `Stepped | Enum | Setting` with named steps (`FloatParam::choices`). A host steps them by name and
 never automates them; a value for one doesn't land in the layer's values but goes to the interaction tier
 (`request_main`), where the instrument writes it into the newest state through the row's `set_setting` and
 `set_state`. So a kind edit reaches the next notes, and one that changes the line size gets its new pool there.

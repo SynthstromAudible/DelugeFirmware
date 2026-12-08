@@ -77,16 +77,16 @@ namespace reference_predicates {
 using namespace params;
 
 bool isParamPan(Kind kind, int32_t paramID) {
-	return (kind == Kind::PATCHED && paramID == LOCAL_PAN)
-	       || (kind == Kind::UNPATCHED_GLOBAL && paramID == UNPATCHED_PAN);
+	return (kind == Kind::Patched && paramID == LOCAL_PAN)
+	       || (kind == Kind::UnpatchedGlobal && paramID == UNPATCHED_PAN);
 }
 bool isParamPitch(Kind kind, int32_t paramID) {
-	if (kind == Kind::PATCHED) {
+	if (kind == Kind::Patched) {
 		return (paramID == LOCAL_PITCH_ADJUST) || (paramID == LOCAL_OSC_A_PITCH_ADJUST)
 		       || (paramID == LOCAL_OSC_B_PITCH_ADJUST) || (paramID == LOCAL_MODULATOR_0_PITCH_ADJUST)
 		       || (paramID == LOCAL_MODULATOR_1_PITCH_ADJUST) || (paramID == LOCAL_DX7_PITCH_ADJUST);
 	}
-	if (kind == Kind::UNPATCHED_GLOBAL) {
+	if (kind == Kind::UnpatchedGlobal) {
 		return static_cast<UnpatchedGlobal>(paramID) == UNPATCHED_PITCH_ADJUST;
 	}
 	return false;
@@ -125,7 +125,7 @@ bool unpatchedIndicatesMiddle(Kind kind, int32_t paramId) {
 	case UNPATCHED_TREBLE:
 		return true;
 	}
-	if (kind == Kind::UNPATCHED_GLOBAL) {
+	if (kind == Kind::UnpatchedGlobal) {
 		switch (paramId) {
 		case UNPATCHED_DELAY_RATE:
 		case UNPATCHED_DELAY_AMOUNT:
@@ -162,29 +162,29 @@ deluge::plugin::ParamFlags flagsOf(Kind kind, int32_t index) {
 			flags = flags | flag;
 		}
 	};
-	const bool patched = kind == Kind::PATCHED;
-	add(isParamPan(kind, index) || isParamPitch(kind, index), ParamFlag::CENTRED);
-	add(patched ? patchedIndicatesMiddle(index) : unpatchedIndicatesMiddle(kind, index), ParamFlag::MIDDLE_DETENT);
-	add(!patched && index == UNPATCHED_TEMPO, ParamFlag::NO_UNDO);
-	add(kind == Kind::UNPATCHED_GLOBAL && index == UNPATCHED_TEMPO, ParamFlag::FLOAT_INTERPOLATION);
-	add(patched && paramNeedsLPF(index, true), ParamFlag::SMOOTHED);
-	add(patched && paramNeedsLPF(index, false) && !paramNeedsLPF(index, true), ParamFlag::SMOOTHED_USER_ONLY);
+	const bool patched = kind == Kind::Patched;
+	add(isParamPan(kind, index) || isParamPitch(kind, index), ParamFlag::Centred);
+	add(patched ? patchedIndicatesMiddle(index) : unpatchedIndicatesMiddle(kind, index), ParamFlag::MiddleDetent);
+	add(!patched && index == UNPATCHED_TEMPO, ParamFlag::NoUndo);
+	add(kind == Kind::UnpatchedGlobal && index == UNPATCHED_TEMPO, ParamFlag::FloatInterpolation);
+	add(patched && paramNeedsLPF(index, true), ParamFlag::Smoothed);
+	add(patched && paramNeedsLPF(index, false) && !paramNeedsLPF(index, true), ParamFlag::SmoothedUserOnly);
 	return flags;
 }
 /// The mapping the reference knob overrides (UnpatchedParamSet's compressor threshold, PatchedParamSet's phase widths)
 /// and pan menus (patched_param::Pan on LOCAL_PAN, unpatched_param::Pan on UNPATCHED_PAN) give the param.
 deluge::plugin::MappingKind mappingOf(Kind kind, int32_t index) {
 	using deluge::plugin::MappingKind;
-	if (kind == Kind::PATCHED) {
+	if (kind == Kind::Patched) {
 		if (index == LOCAL_OSC_A_PHASE_WIDTH || index == LOCAL_OSC_B_PHASE_WIDTH || index == LOCAL_DX7_AMP_MOD) {
-			return MappingKind::UNIPOLAR;
+			return MappingKind::Unipolar;
 		}
-		return index == LOCAL_PAN ? MappingKind::PAN : MappingKind::STANDARD;
+		return index == LOCAL_PAN ? MappingKind::Pan : MappingKind::Standard;
 	}
 	if (index == UNPATCHED_COMPRESSOR_THRESHOLD) {
-		return MappingKind::UNIPOLAR;
+		return MappingKind::Unipolar;
 	}
-	return kind == Kind::UNPATCHED_GLOBAL && index == UNPATCHED_PAN ? MappingKind::PAN : MappingKind::STANDARD;
+	return kind == Kind::UnpatchedGlobal && index == UNPATCHED_PAN ? MappingKind::Pan : MappingKind::Standard;
 }
 } // namespace reference_predicates
 
@@ -200,7 +200,7 @@ struct Checker {
 
 	/// One row against the runtime's name, scope and bipolarity for (@p kind, @p index).
 	void row(const char* table, const ParamInfo& info, params::Kind kind, int32_t index, bool perVoice) {
-		const int32_t named = kind == params::Kind::PATCHED ? index : params::UNPATCHED_START + index;
+		const int32_t named = kind == params::Kind::Patched ? index : params::UNPATCHED_START + index;
 		std::string_view name = params::paramNameForFile(kind, static_cast<params::ParamType>(named));
 		const bool unnamed = name == "none";
 		if (!unnamed && name != info.file_name) {
@@ -209,16 +209,16 @@ struct Checker {
 		if (unnamed && info.id != deluge::host::chains::param::kTempo) {
 			fail(table, info, "the runtime has no name for it");
 		}
-		if ((info.scope == ParamScope::PER_VOICE) != perVoice) {
+		if ((info.scope == ParamScope::PerVoice) != perVoice) {
 			fail(table, info, "its scope is not the runtime's");
 		}
 		// Main's flags, and on main's patched arp rate the one ours adds: its row is the matrix's destination alone.
 		// Main numbers a patched param by its id.
 		const bool destination_only =
-		    kind == params::Kind::PATCHED
+		    kind == params::Kind::Patched
 		    && deluge::ui::scenes::spec::main_numbering::arp_id_of_patched(info.id.value).has_value();
 		const deluge::plugin::ParamFlags flags =
-		    destination_only ? reference_predicates::flagsOf(kind, index) | deluge::plugin::ParamFlag::DESTINATION_ONLY
+		    destination_only ? reference_predicates::flagsOf(kind, index) | deluge::plugin::ParamFlag::DestinationOnly
 		                     : reference_predicates::flagsOf(kind, index);
 		if (info.flags != flags) {
 			std::fprintf(io.err, "%s %u: flags %#x, the runtime's predicates give %#x\n", table, info.id.value,
@@ -228,11 +228,11 @@ struct Checker {
 		if (info.mapping != reference_predicates::mappingOf(kind, index)) {
 			fail(table, info, "its mapping is not the runtime's knob and menu arithmetic");
 		}
-		const bool centred = info.flags.has(deluge::plugin::ParamFlag::CENTRED);
+		const bool centred = info.flags.has(deluge::plugin::ParamFlag::Centred);
 		if (centred != params::isParamBipolar(kind, index)) {
 			fail(table, info, "the runtime's isParamBipolar disagrees with CENTRED");
 		}
-		if (kind == params::Kind::PATCHED
+		if (kind == params::Kind::Patched
 		    && (params::paramNeedsLPF(index, true) != reference_predicates::paramNeedsLPF(index, true)
 		        || params::paramNeedsLPF(index, false) != reference_predicates::paramNeedsLPF(index, false))) {
 			fail(table, info, "the runtime's paramNeedsLPF disagrees with the smoothing flags");
@@ -243,7 +243,7 @@ struct Checker {
 		if (deluge::bridge::runtimeIndexOf(kind, info.id) != index) {
 			fail(table, info, "the boundary map gives the id another runtime index");
 		}
-		const deluge::plugin::ParamNaming& naming = kind == params::Kind::UNPATCHED_GLOBAL
+		const deluge::plugin::ParamNaming& naming = kind == params::Kind::UnpatchedGlobal
 		                                                ? deluge::host::chains::kNaming
 		                                                : deluge::instruments::classic::kNaming;
 		// A destination-only row's plain name is its base's param, not the row
@@ -304,7 +304,7 @@ void checkNames(Checker& check) {
 		const int32_t main = ours <= 10 ? ours : (ours <= 14 ? ours + 15 : ours + 16);
 		return main_name(kind, midiFollow, params::UNPATCHED_START + main);
 	};
-	for (int32_t kind = 0; kind <= static_cast<int32_t>(params::Kind::EXPRESSION); ++kind) {
+	for (int32_t kind = 0; kind <= static_cast<int32_t>(params::Kind::Expression); ++kind) {
 		for (bool midiFollow : {false, true}) {
 			for (int32_t p = 0; p < params::kUnpatchedAndPatchedMaximum; ++p) {
 				std::string_view live = params::paramNameForFile(static_cast<params::Kind>(kind), p, midiFollow);
@@ -336,7 +336,7 @@ void checkNames(Checker& check) {
 			++check.disagreements;
 		}
 	};
-	for (int32_t kind = 0; kind <= static_cast<int32_t>(params::Kind::EXPRESSION); ++kind) {
+	for (int32_t kind = 0; kind <= static_cast<int32_t>(params::Kind::Expression); ++kind) {
 		for (bool allowPatched : {false, true}) {
 			for (const param_names_reference::Name& n : param_names_reference::kNames) {
 				readBack(kind, allowPatched, n.name);
@@ -399,7 +399,7 @@ void checkDefaults(Checker& check) {
 	Sound::initParams(&sound);
 	for (const ParamInfo& info : deluge::instruments::classic::kParams) {
 		auto slot = *deluge::instruments::classic::runtime_slot(info.id);
-		ParamSet* set = slot.set == deluge::instruments::classic::RuntimeSet::PATCHED
+		ParamSet* set = slot.set == deluge::instruments::classic::RuntimeSet::Patched
 		                    ? static_cast<ParamSet*>(sound.getPatchedParamSet())
 		                    : static_cast<ParamSet*>(sound.getUnpatchedParamSet());
 		int32_t value = set->docForParam(slot.index)->current_value;
@@ -486,17 +486,17 @@ void checkInitState(Checker& check) {
 	ParamManagerForTimeline sound;
 	sound.setupWithPatching();
 	Sound::initParams(&sound);
-	check_set("sound", *sound.getUnpatchedParamSet(), params::Kind::UNPATCHED_SOUND, kRecordedStoreFirst);
+	check_set("sound", *sound.getUnpatchedParamSet(), params::Kind::UnpatchedSound, kRecordedStoreFirst);
 
 	ParamManagerForTimeline global;
 	global.setupUnpatched();
 	deluge::model::initGlobalParams(&global);
-	check_set("host chain", *global.getUnpatchedParamSet(), params::Kind::UNPATCHED_GLOBAL, kRecordedStoreFirst);
+	check_set("host chain", *global.getUnpatchedParamSet(), params::Kind::UnpatchedGlobal, kRecordedStoreFirst);
 
 	ParamManagerForTimeline clip;
 	clip.setupUnpatched();
 	deluge::model::initAudioClipParams(&clip);
-	check_set("audio clip", *clip.getUnpatchedParamSet(), params::Kind::UNPATCHED_GLOBAL, kRecordedStoreFirst);
+	check_set("audio clip", *clip.getUnpatchedParamSet(), params::Kind::UnpatchedGlobal, kRecordedStoreFirst);
 	if (clip.getUnpatchedParamSet()->getValue(params::UNPATCHED_VOLUME) != -536870912) {
 		std::fprintf(check.io.err, "init audio clip: volume %d, recorded -536870912\n",
 		             clip.getUnpatchedParamSet()->getValue(params::UNPATCHED_VOLUME));
@@ -509,13 +509,13 @@ int param_table_check_main(int /*argc*/, char** /*argv*/, Io io) {
 	using namespace deluge::instruments::classic;
 	for (const ParamInfo& info : kParams) {
 		RuntimeSlot slot = *runtime_slot(info.id);
-		const bool patched = slot.set == RuntimeSet::PATCHED;
-		check.row("instrument", info, patched ? params::Kind::PATCHED : params::Kind::UNPATCHED_SOUND, slot.index,
+		const bool patched = slot.set == RuntimeSet::Patched;
+		check.row("instrument", info, patched ? params::Kind::Patched : params::Kind::UnpatchedSound, slot.index,
 		          patched && slot.index < params::FIRST_GLOBAL);
 	}
 	for (const ParamInfo& info : deluge::host::chains::kParams) {
-		check.row("host-chain", info, params::Kind::UNPATCHED_GLOBAL,
-		          *deluge::host::chains::find_runtime_index(info.id), false);
+		check.row("host-chain", info, params::Kind::UnpatchedGlobal, *deluge::host::chains::find_runtime_index(info.id),
+		          false);
 	}
 	// Every runtime param has a row.
 	auto cover = [&](const char* table, std::span<const ParamInfo> rows, params::Kind kind, int32_t count) {
@@ -526,10 +526,9 @@ int param_table_check_main(int /*argc*/, char** /*argv*/, Io io) {
 			}
 		}
 	};
-	cover("instrument", kParams, params::Kind::PATCHED, params::kNumParams);
-	cover("instrument", kParams, params::Kind::UNPATCHED_SOUND, params::UNPATCHED_SOUND_MAX_NUM);
-	cover("host-chain", deluge::host::chains::kParams, params::Kind::UNPATCHED_GLOBAL,
-	      params::UNPATCHED_GLOBAL_MAX_NUM);
+	cover("instrument", kParams, params::Kind::Patched, params::kNumParams);
+	cover("instrument", kParams, params::Kind::UnpatchedSound, params::UNPATCHED_SOUND_MAX_NUM);
+	cover("host-chain", deluge::host::chains::kParams, params::Kind::UnpatchedGlobal, params::UNPATCHED_GLOBAL_MAX_NUM);
 	checkCables(check);
 	checkNames(check);
 	checkEffectFragments(check);

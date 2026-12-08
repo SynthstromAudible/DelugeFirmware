@@ -90,7 +90,7 @@ using deluge::modulation::params::Kind;
 // first is projected here. The unpatched set's own `kind` is often still NONE (the owner sets UNPATCHED_SOUND/GLOBAL
 // later), so identify it positionally: present and neither of the others.
 bool isUnpatchedSetSlot(ParamCollection* c) {
-	return c != nullptr && c->getParamKind() != Kind::MIDI && c->getParamKind() != Kind::ARP;
+	return c != nullptr && c->getParamKind() != Kind::Midi && c->getParamKind() != Kind::Arp;
 }
 
 // Recompute a collection summary's automation flags from the live params after projection. The flags are
@@ -117,8 +117,8 @@ DocParamManager toDocParamManager(ParamManager& paramManager) {
 		*storeFor(doc, c->getParamKind()) = toDocParamSet(*static_cast<ParamSet*>(c));
 	}
 	if (ParamCollection* c = paramManager.summaries[1].paramCollection;
-	    c != nullptr && c->getParamKind() == Kind::PATCHED) {
-		*storeFor(doc, Kind::PATCHED) = toDocParamSet(*static_cast<ParamSet*>(c));
+	    c != nullptr && c->getParamKind() == Kind::Patched) {
+		*storeFor(doc, Kind::Patched) = toDocParamSet(*static_cast<ParamSet*>(c));
 	}
 	if (paramManager.getExpressionParamSetOffset() != 0) {
 		if (ExpressionParamSet* e = paramManager.getExpressionParamSet(); e != nullptr) {
@@ -130,7 +130,7 @@ DocParamManager toDocParamManager(ParamManager& paramManager) {
 	}
 	// Slot [2]: patch cables.
 	if (ParamCollection* c = paramManager.summaries[2].paramCollection;
-	    c != nullptr && c->getParamKind() == Kind::PATCH_CABLE) {
+	    c != nullptr && c->getParamKind() == Kind::PatchCable) {
 		doc.cable_depths = static_cast<PatchCableSet*>(c)->depthStore();
 	}
 	return doc;
@@ -145,8 +145,8 @@ DocParamManager toDocParamManagerFromStore(ParamManager& paramManager) {
 		*storeFor(doc, c->getParamKind()) = toDocParamSetFromStore(*static_cast<ParamSet*>(c));
 	}
 	if (ParamCollection* c = paramManager.summaries[1].paramCollection;
-	    c != nullptr && c->getParamKind() == Kind::PATCHED) {
-		*storeFor(doc, Kind::PATCHED) = toDocParamSetFromStore(*static_cast<ParamSet*>(c));
+	    c != nullptr && c->getParamKind() == Kind::Patched) {
+		*storeFor(doc, Kind::Patched) = toDocParamSetFromStore(*static_cast<ParamSet*>(c));
 	}
 	if (paramManager.getExpressionParamSetOffset() != 0) {
 		if (ExpressionParamSet* e = paramManager.getExpressionParamSet(); e != nullptr) {
@@ -157,7 +157,7 @@ DocParamManager toDocParamManagerFromStore(ParamManager& paramManager) {
 		doc.arp = toDocParamSetFromStore(*arp);
 	}
 	if (ParamCollection* c = paramManager.summaries[2].paramCollection;
-	    c != nullptr && c->getParamKind() == Kind::PATCH_CABLE) {
+	    c != nullptr && c->getParamKind() == Kind::PatchCable) {
 		doc.cable_depths = static_cast<PatchCableSet*>(c)->depthStore();
 	}
 	return doc;
@@ -190,9 +190,9 @@ void fromDocParamManager(const DocParamManager& doc, ParamManager& paramManager)
 			refreshAutomationFlags(set, paramManager.summaries[0]);
 		}
 	}
-	if (const std::optional<DocParamSet>& patched = *storeFor(doc, Kind::PATCHED)) {
+	if (const std::optional<DocParamSet>& patched = *storeFor(doc, Kind::Patched)) {
 		if (ParamCollection* c = paramManager.summaries[1].paramCollection;
-		    c != nullptr && c->getParamKind() == Kind::PATCHED) {
+		    c != nullptr && c->getParamKind() == Kind::Patched) {
 			ParamSet& set = *static_cast<ParamSet*>(c);
 			fromDocParamSet(*patched, set);
 			refreshAutomationFlags(set, paramManager.summaries[1]);
@@ -214,7 +214,7 @@ void fromDocParamManager(const DocParamManager& doc, ParamManager& paramManager)
 	}
 	// Cable depths: the topology is the instrument's records; the projection carries the depth lanes.
 	if (ParamCollection* c = paramManager.summaries[2].paramCollection;
-	    c != nullptr && c->getParamKind() == Kind::PATCH_CABLE) {
+	    c != nullptr && c->getParamKind() == Kind::PatchCable) {
 		PatchCableSet* pcs = static_cast<PatchCableSet*>(c);
 		for (int32_t i = 0; i < pcs->numPatchCables; i++) {
 			const deluge::plugin::ParamId id = cable_depth(pcs->patchCables[i].from, pcs->patchCables[i].destination);
@@ -230,7 +230,7 @@ void fromDocParamManager(const DocParamManager& doc, ParamManager& paramManager)
 }
 
 bool setUnpatchedValueDomFirst(DocParamManager& store, int32_t p, int32_t value, AutoParam& engineParam) {
-	std::optional<DocParamSet>& unpatched = *storeFor(store, Kind::UNPATCHED_GLOBAL);
+	std::optional<DocParamSet>& unpatched = *storeFor(store, Kind::UnpatchedGlobal);
 	if (!unpatched || p < 0 || p >= static_cast<int32_t>(unpatched->params.size())) {
 		return false;
 	}

@@ -784,9 +784,9 @@ void checkPreviewPlays() {
 	if (!derived
 	    || deluge::instruments::classic::source_type(state, deluge::instruments::classic::SourceId::A)
 	           != OscType::SAMPLE
-	    || osc.interpolation_mode != InterpolationMode::SMOOTH) {
+	    || osc.interpolation_mode != InterpolationMode::Smooth) {
 		g_report.fail("PREVIEW leg=%s the preview does not play its sample sound's config (derived=%d smooth=%d)",
-		              legName(g_leg), derived ? 1 : 0, osc.interpolation_mode == InterpolationMode::SMOOTH ? 1 : 0);
+		              legName(g_leg), derived ? 1 : 0, osc.interpolation_mode == InterpolationMode::Smooth ? 1 : 0);
 	}
 }
 
@@ -888,7 +888,7 @@ bool openOsc2Claim() {
 /// @p target named as a preset file names a knob: the param, then a cable's sources after `<`.
 std::string knobName(const deluge::modulation::KnobTarget& target) {
 	const deluge::synth::CableTarget word = deluge::modulation::knobWord(target);
-	std::string name = deluge::modulation::params::paramNameForFile(deluge::modulation::params::Kind::UNPATCHED_SOUND,
+	std::string name = deluge::modulation::params::paramNameForFile(deluge::modulation::params::Kind::UnpatchedSound,
 	                                                                word.param_index());
 	if (!word.is_param()) {
 		name += std::string{"<"} + sourceToString(word.top_source());

@@ -220,20 +220,20 @@ DelayParamRole delayParamRole(const deluge::bridge::LaneTarget& lane) {
 	if (deluge::model::is_none(lane.owner)) {
 		return DelayParamRole::NONE;
 	}
-	const bool rate = (lane.kind == params::Kind::PATCHED && lane.param_id == params::GLOBAL_DELAY_RATE)
-	                  || (lane.kind == params::Kind::UNPATCHED_GLOBAL && lane.param_id == params::UNPATCHED_DELAY_RATE);
+	const bool rate = (lane.kind == params::Kind::Patched && lane.param_id == params::GLOBAL_DELAY_RATE)
+	                  || (lane.kind == params::Kind::UnpatchedGlobal && lane.param_id == params::UNPATCHED_DELAY_RATE);
 	if (rate) {
 		return DelayParamRole::RATE;
 	}
 	bool reaches = false;
 	switch (lane.kind) {
-	case params::Kind::PATCHED:
+	case params::Kind::Patched:
 		reaches = lane.param_id == params::GLOBAL_DELAY_FEEDBACK;
 		break;
-	case params::Kind::UNPATCHED_GLOBAL:
+	case params::Kind::UnpatchedGlobal:
 		reaches = lane.param_id == params::UNPATCHED_DELAY_AMOUNT;
 		break;
-	case params::Kind::PATCH_CABLE: {
+	case params::Kind::PatchCable: {
 		deluge::synth::CableTarget destination;
 		PatchSource source{};
 		PatchCableSet::dissectParamId(lane.param_id, &destination, &source);

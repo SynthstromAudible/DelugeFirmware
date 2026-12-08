@@ -54,7 +54,7 @@ std::vector<std::string> with_setting_disagreements() {
 		for (const auto& [name, state] : deluge::test::corner_sounds()) {
 			const Value whole = encode(state, codec);
 			for (const deluge::plugin::SettingInfo& row : kSettings) {
-				if (row.kind == deluge::plugin::SettingKind::STRUCTURED || reshapes(row.path)) {
+				if (row.kind == deluge::plugin::SettingKind::Structured || reshapes(row.path)) {
 					continue;
 				}
 				const auto [least, greatest] = deluge::plugin::menu_range(row);
@@ -64,7 +64,7 @@ std::vector<std::string> with_setting_disagreements() {
 						continue;
 					}
 					std::array<char, 16> scratch{};
-					const auto word = row.kind == deluge::plugin::SettingKind::CHOICE
+					const auto word = row.kind == deluge::plugin::SettingKind::Choice
 					                      ? deluge::plugin::stored_text(row, stored->first, scratch)
 					                      : std::nullopt;
 					const Value given = word ? Value::makeScalar(std::string(*word)) : Value::makeNumber(stored->first);
@@ -138,7 +138,7 @@ std::vector<std::string> write_setting_disagreements() {
 		const deluge::plugin::CodecContext codec{.input_tick_magnitude = magnitude};
 		for (const auto& [name, state] : deluge::test::corner_sounds()) {
 			for (const deluge::plugin::SettingInfo& row : kSettings) {
-				if (row.kind == deluge::plugin::SettingKind::STRUCTURED || reshapes(row.path)) {
+				if (row.kind == deluge::plugin::SettingKind::Structured || reshapes(row.path)) {
 					continue;
 				}
 				const auto [least, greatest] = deluge::plugin::menu_range(row);
@@ -148,7 +148,7 @@ std::vector<std::string> write_setting_disagreements() {
 						continue;
 					}
 					std::array<char, 16> scratch{};
-					const auto word = row.kind == deluge::plugin::SettingKind::CHOICE
+					const auto word = row.kind == deluge::plugin::SettingKind::Choice
 					                      ? deluge::plugin::stored_text(row, stored->first, scratch)
 					                      : std::nullopt;
 					const Value given = word ? Value::makeScalar(std::string(*word)) : Value::makeNumber(stored->first);
@@ -207,7 +207,7 @@ SoundState sampled() {
 
 /// The file text of the high voice priority.
 std::string high_priority() {
-	return std::to_string(std::to_underlying(deluge::plugin::VoicePriority::HIGH));
+	return std::to_string(std::to_underlying(deluge::plugin::VoicePriority::High));
 }
 
 } // namespace
@@ -256,7 +256,7 @@ describe decoding_onto("a slot decoded onto a sound's current state", ${
 		SoundState written = state;
 		deluge::test::set(written, "voicePriority", high_priority());
 		const auto decoded = decode_onto(encode(written, kContext), state, kContext);
-		expect(voicing(*decoded).priority).to_equal(deluge::plugin::VoicePriority::HIGH);
+		expect(voicing(*decoded).priority).to_equal(deluge::plugin::VoicePriority::High);
 	});
 
 	it("keeps a sample source's own transpose and cents, which a file holds only as its ranges'", _ {

@@ -155,7 +155,7 @@ describe envelope_param_names("an envelope param's name", ${
 		const auto at = [](uint32_t param, EnvelopeMode mode, bool brief) {
 			deluge::l10n::EnvelopeModes modes{};
 			modes[1] = mode;
-			const auto got = deluge::l10n::envelope_param_name_at(ParamKind::PATCHED, param, modes, brief);
+			const auto got = deluge::l10n::envelope_param_name_at(ParamKind::Patched, param, modes, brief);
 			return got ? std::string{*got} : std::string{"(usual)"};
 		};
 		const uint32_t decay = uint32_t{classic::runtime_index(classic::param::kEnv1Decay)} + 1;
@@ -164,7 +164,7 @@ describe envelope_param_names("an envelope param's name", ${
 		expect(at(decay, EnvelopeMode::ADSR, false)).to_equal(std::string{"(usual)"});
 		expect(at(decay, EnvelopeMode::AHD, false)).to_equal(std::string{"Env2 hold"});
 		expect(at(release, EnvelopeMode::AHD, false))
-		    .to_equal(std::string{deluge::l10n::param_name_at(ParamKind::PATCHED, decay)});
+		    .to_equal(std::string{deluge::l10n::param_name_at(ParamKind::Patched, decay)});
 		expect(at(release, EnvelopeMode::AHD, true)).to_equal(std::string{"Env2 decay"});
 		expect(at(sustain, EnvelopeMode::AHD, false)).to_equal(std::string{"(usual)"});
 		for (const EnvelopeMode mode : {EnvelopeMode::AR, EnvelopeMode::MPE}) {

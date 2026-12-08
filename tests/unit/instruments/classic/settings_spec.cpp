@@ -92,7 +92,7 @@ bool covered(const std::string& path) {
 		if (row.path == path) {
 			return true;
 		}
-		if (row.kind == SettingKind::STRUCTURED && path.starts_with(std::string(row.path) + "/")) {
+		if (row.kind == SettingKind::Structured && path.starts_with(std::string(row.path) + "/")) {
 			return true;
 		}
 	}
@@ -153,9 +153,9 @@ SoundState baseFor(std::string_view path) {
 /// scale's stored ends, the value past them and each sentinel's stored value), or both bools.
 std::vector<std::string> edges(const deluge::plugin::SettingInfo& row) {
 	switch (row.kind) {
-	case SettingKind::CHOICE:
+	case SettingKind::Choice:
 		return {row.choices.begin(), row.choices.end()};
-	case SettingKind::INTEGER: {
+	case SettingKind::Integer: {
 		std::vector<std::string> values{std::to_string(row.min), std::to_string(row.max)};
 		if (!row.user.identity()) {
 			for (const int64_t v :
@@ -170,10 +170,10 @@ std::vector<std::string> edges(const deluge::plugin::SettingInfo& row) {
 		}
 		return values;
 	}
-	case SettingKind::BOOL:
+	case SettingKind::Bool:
 		return {"0", "1"};
-	case SettingKind::STRUCTURED:
-	case SettingKind::TEXT:
+	case SettingKind::Structured:
+	case SettingKind::Text:
 		break;
 	}
 	return {};
@@ -243,9 +243,9 @@ describe settings("the Deluge instrument's settings schema", ${
 
 	it("offers voice priority as a choice whose words are the numbers a file writes, in the engine's order", _ {
 		const deluge::plugin::SettingInfo* row = deluge::plugin::find_setting(kSettings, "voicePriority");
-		expect(row->kind).to_equal(SettingKind::CHOICE);
-		for (const auto priority : {deluge::plugin::VoicePriority::LOW, deluge::plugin::VoicePriority::MEDIUM,
-		                            deluge::plugin::VoicePriority::HIGH}) {
+		expect(row->kind).to_equal(SettingKind::Choice);
+		for (const auto priority : {deluge::plugin::VoicePriority::Low, deluge::plugin::VoicePriority::Medium,
+		                            deluge::plugin::VoicePriority::High}) {
 			const std::string word = std::to_string(std::to_underlying(priority));
 			const size_t at = std::to_underlying(priority);
 			expect(at < row->choices.size() ? std::string(row->choices[at]) : std::string()).to_equal(word);
@@ -281,11 +281,11 @@ describe settings("the Deluge instrument's settings schema", ${
 		const auto choke = static_cast<size_t>(PolyphonyMode::CHOKE);
 		const auto mono = static_cast<size_t>(PolyphonyMode::MONO);
 		expect(std::string(row.choices[choke])).to_equal(std::string("choke"));
-		expect(deluge::plugin::setting_choice_applies(row, {.owner = SettingContext::Owner::KIT_LANE}, {}, choke))
+		expect(deluge::plugin::setting_choice_applies(row, {.owner = SettingContext::Owner::KitLane}, {}, choke))
 		    .to_be_true();
-		expect(deluge::plugin::setting_choice_applies(row, {.owner = SettingContext::Owner::TRACK}, {}, choke))
+		expect(deluge::plugin::setting_choice_applies(row, {.owner = SettingContext::Owner::Track}, {}, choke))
 		    .to_be_false();
-		expect(deluge::plugin::setting_choice_applies(row, {.owner = SettingContext::Owner::TRACK}, {}, mono)).to_be_true();
+		expect(deluge::plugin::setting_choice_applies(row, {.owner = SettingContext::Owner::Track}, {}, mono)).to_be_true();
 	});
 
 	it("lists the oscillator types by the owner's synth mode, read by path, its owner and its inputs", _ {
@@ -295,10 +295,10 @@ describe settings("the Deluge instrument's settings schema", ${
 		const auto input_r = static_cast<size_t>(OscType::INPUT_R);
 		using Owner = SettingContext::Owner;
 		using Instrument = SettingContext::Instrument;
-		const SettingContext track{.owner = Owner::TRACK, .instrument = Instrument::SYNTH};
-		const SettingContext lane{.owner = Owner::KIT_LANE, .instrument = Instrument::SOUND_DRUM};
-		const SettingContext whole_kit{.owner = Owner::KIT, .instrument = Instrument::KIT};
-		const SettingContext plugged{.owner = Owner::TRACK, .instrument = Instrument::SYNTH, .audio_inputs_present = true};
+		const SettingContext track{.owner = Owner::Track, .instrument = Instrument::Synth};
+		const SettingContext lane{.owner = Owner::KitLane, .instrument = Instrument::SoundDrum};
+		const SettingContext whole_kit{.owner = Owner::Kit, .instrument = Instrument::Kit};
+		const SettingContext plugged{.owner = Owner::Track, .instrument = Instrument::Synth, .audio_inputs_present = true};
 		for (const SettingContext& shown : {track, lane, whole_kit, plugged}) {
 			expect(deluge::plugin::context_is_coherent(shown)).to_be_true();
 		}
@@ -322,7 +322,7 @@ describe settings("the Deluge instrument's settings schema", ${
 
 	it("offers DX7 as the fourth synth mode", _ {
 		const deluge::plugin::SettingInfo& row = *deluge::plugin::find_setting(kSettings, "mode");
-		const SettingContext track{.owner = SettingContext::Owner::TRACK, .instrument = SettingContext::Instrument::SYNTH};
+		const SettingContext track{.owner = SettingContext::Owner::Track, .instrument = SettingContext::Instrument::Synth};
 		const SoundState squares;
 		const deluge::plugin::SettingReader held{.read =
 		                                             [](const void* self, std::string_view path) {
@@ -335,7 +335,7 @@ describe settings("the Deluge instrument's settings schema", ${
 
 	it("shows the mode menu on every sound, offering ring mod only where both oscillators can be rung", _ {
 		const deluge::plugin::SettingInfo& row = *deluge::plugin::find_setting(kSettings, "mode");
-		const SettingContext track{.owner = SettingContext::Owner::TRACK, .instrument = SettingContext::Instrument::SYNTH};
+		const SettingContext track{.owner = SettingContext::Owner::Track, .instrument = SettingContext::Instrument::Synth};
 		const auto ring = static_cast<size_t>(SynthMode::RINGMOD);
 		const auto dx7_mode = static_cast<size_t>(SynthMode::DX7);
 		const auto held_read = +[](const void* self, std::string_view path) {
@@ -364,7 +364,7 @@ describe settings("the Deluge instrument's settings schema", ${
 		expect(setting_value(SoundState{}, "dx7/transpose")).not_().to_have_value();
 		expect(held_setting(SoundState{}, "dx7/transpose")).to_have_value();
 		const ModeReader dx7{static_cast<int32_t>(SynthMode::DX7)};
-		const SettingContext track{.owner = SettingContext::Owner::TRACK, .instrument = SettingContext::Instrument::SYNTH};
+		const SettingContext track{.owner = SettingContext::Owner::Track, .instrument = SettingContext::Instrument::Synth};
 		for (const std::string_view path : {"osc1/type", "osc1/transpose", "osc1/cents", "osc1/retrigPhase", "osc2/type",
 		                                    "osc2/transpose", "osc2/oscillatorSync"}) {
 			expect(std::string{path} + (deluge::plugin::setting_applies(*deluge::plugin::find_setting(kSettings, path),
@@ -383,7 +383,7 @@ describe settings("the Deluge instrument's settings schema", ${
 
 	it("maps a filtered choice row between its stored index and its menu position", _ {
 		const deluge::plugin::SettingInfo& row = *deluge::plugin::find_setting(kSettings, "osc2/type");
-		const SettingContext track{.owner = SettingContext::Owner::TRACK, .instrument = SettingContext::Instrument::SYNTH};
+		const SettingContext track{.owner = SettingContext::Owner::Track, .instrument = SettingContext::Instrument::Synth};
 		expect(deluge::plugin::context_is_coherent(track)).to_be_true();
 		const ModeReader subtractive{static_cast<int32_t>(SynthMode::SUBTRACTIVE)};
 		const auto reader = subtractive.reader();
@@ -421,14 +421,14 @@ describe settings("the Deluge instrument's settings schema", ${
 		for (const std::string lfo : {"lfo1", "lfo2", "lfo3", "lfo4"}) {
 			const deluge::plugin::SettingInfo& row = *deluge::plugin::find_setting(kSettings, lfo + "/syncLevel");
 			const deluge::plugin::DisplayMapping& mapping = deluge::plugin::mapping_of(row);
-			expect(mapping.kind).to_equal(DisplayMappingKind::COMBINED_SYNC);
+			expect(mapping.kind).to_equal(DisplayMappingKind::CombinedSync);
 			expect(std::string(mapping.partner)).to_equal(lfo + "/syncType");
 			const deluge::plugin::SettingInfo* partner = deluge::plugin::find_setting(kSettings, mapping.partner);
 			expect(partner).not_().to_be_null();
 			if (partner != nullptr) {
-				expect(partner->kind).to_equal(SettingKind::CHOICE);
+				expect(partner->kind).to_equal(SettingKind::Choice);
 			}
-			expect(row.units).to_equal(SettingUnits::SYNC_LEVEL);
+			expect(row.units).to_equal(SettingUnits::SyncLevel);
 			expect(deluge::plugin::to_menu(row, 3, 1)).to_equal(12); // the third triplet level
 			expect(deluge::plugin::from_menu(row, deluge::plugin::kMaxCombinedSync).value_or(kNone))
 			    .to_equal(std::pair<int32_t, int32_t>{9, 2});
@@ -450,7 +450,7 @@ describe settings("the Deluge instrument's settings schema", ${
 		const SoundState dx7 = deluge::test::with(SoundState{}, "mode", to_string(SynthMode::DX7));
 		for (const SoundState& state : {SoundState{}, fmState(), sample, dx7}) {
 			for (const deluge::plugin::SettingInfo& row : kSettings) {
-				if (row.kind == SettingKind::STRUCTURED
+				if (row.kind == SettingKind::Structured
 				    || deluge::plugin::find_setting(deluge::effects::kEffectSettings, row.path) != nullptr) {
 					continue;
 				}
@@ -464,7 +464,7 @@ describe settings("the Deluge instrument's settings schema", ${
 					continue;
 				}
 				int32_t stored = 0;
-				if (row.kind == SettingKind::CHOICE) {
+				if (row.kind == SettingKind::Choice) {
 					for (size_t i = 0; i < row.choices.size(); ++i) {
 						if (row.choices[i] == value->str()) {
 							stored = static_cast<int32_t>(i);
@@ -493,7 +493,7 @@ describe settings("the Deluge instrument's settings schema", ${
 	it("turns every stored value of every row into its file text and back", _ {
 		std::array<char, 16> scratch{};
 		for (const deluge::plugin::SettingInfo& row : kSettings) {
-			if (row.kind == SettingKind::STRUCTURED || row.kind == SettingKind::TEXT) {
+			if (row.kind == SettingKind::Structured || row.kind == SettingKind::Text) {
 				continue;
 			}
 			const auto [least, greatest] = deluge::plugin::stored_bounds(row);

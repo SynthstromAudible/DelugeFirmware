@@ -68,9 +68,9 @@ describe structure_codec("the structure records", ${
 
 	it("round-trips an audio clip, its sample positions as the int32 the file holds", _ {
 		DocAudioClip a{.file_path = "SAMPLES/A \"b\".WAV", .start_pos = 10, .end_pos = 0x90000000u, .transpose = -3,
-		               .cents = 7, .interpolation_mode = deluge::plugin::InterpolationMode::LINEAR,
+		               .cents = 7, .interpolation_mode = deluge::plugin::InterpolationMode::Linear,
 		               .pitch_and_speed_independent = false, .reversed = true, .attack = 5,
-		               .voice_priority = deluge::plugin::VoicePriority::HIGH, .overdubs_should_clone = false};
+		               .voice_priority = deluge::plugin::VoicePriority::High, .overdubs_should_clone = false};
 		DocAudioClip back;
 		(void)decode(encode(a), back);
 		expect(back.end_pos).to_equal(uint64_t{0xFFFFFFFF90000000}); // sign-extended, as the reader does

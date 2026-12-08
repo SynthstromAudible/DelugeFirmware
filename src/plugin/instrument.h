@@ -45,8 +45,8 @@ struct FloatParam {
 	float default_value = 0.f; ///< A new instance's value.
 	// The initializer lets a row leave the flags out
 	ParamFlags flags{};                // NOLINT(readability-redundant-member-init)
-	ModSpace space = ModSpace::LINEAR; ///< Where modulation adds.
-	ModScope scope = ModScope::PART;   ///< Per part or per layer.
+	ModSpace space = ModSpace::Linear; ///< Where modulation adds.
+	ModScope scope = ModScope::Part;   ///< Per part or per layer.
 	/// An ENUM param's step names, step k at the value min + k (shown and typed by them); empty: a number.
 	std::span<const std::string_view> choices{}; // NOLINT(readability-redundant-member-init): a row leaves it out
 };

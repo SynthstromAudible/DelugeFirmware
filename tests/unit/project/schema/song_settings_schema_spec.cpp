@@ -43,7 +43,7 @@ describe song_settings_schema("the song's settings", ${
 	it("clamp a swing past its range", _ {
 		const auto back = sch::decode(kGrooveSchema, *parseJson(R"({"swingAmount": 60, "swingInterval": 4})"));
 		expect(back->value.swing_amount).to_equal(int8_t{49});
-		expect(back->value.swing_interval).to_equal(deluge::plugin::SyncLevel::EIGHTH);
+		expect(back->value.swing_interval).to_equal(deluge::plugin::SyncLevel::Eighth);
 		expect(back->report.notes).to_equal(std::vector<sch::LoadNote>{{sch::LoadNote::Kind::CLAMPED, "swingAmount"}});
 	});
 
@@ -63,7 +63,7 @@ describe song_settings_schema("the song's settings", ${
 		reverb.room_size = 0.123F;
 		reverb.width = 1.0F / 3.0F;
 		reverb.model = ReverbModel::DIGITAL;
-		reverb.sidechain_sync = deluge::plugin::SyncLevel::SIXTEENTH;
+		reverb.sidechain_sync = deluge::plugin::SyncLevel::Sixteenth;
 		expect(sch::encode(kReverbSchema, reverb).find("model")->str()).to_equal(std::string{"digital"});
 		expect(through_json(kReverbSchema, reverb)).to_equal(reverb);
 	});

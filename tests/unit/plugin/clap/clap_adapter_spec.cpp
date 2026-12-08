@@ -285,9 +285,9 @@ describe clap_adapter("an instrument behind CLAP's ABI", ${
 		rig.recorder().rating = 7;
 		expect(budget->cull_rating(rig.plugin, false, &rating)).to_equal(true);
 		expect(rating).to_equal(7U);
-		budget->cull(rig.plugin, static_cast<uint8_t>(CullKind::SPEED_UP));
+		budget->cull(rig.plugin, static_cast<uint8_t>(CullKind::SpeedUp));
 		expect(rig.recorder().culled.size()).to_equal(std::size_t{1});
-		expect(rig.recorder().culled[0] == CullKind::SPEED_UP).to_equal(true);
+		expect(rig.recorder().culled[0]).to_equal(CullKind::SpeedUp);
 	});
 
 	it("is driven by Hosted with our events, and applies a flushed param", _ {

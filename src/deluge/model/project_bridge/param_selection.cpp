@@ -29,21 +29,21 @@ using deluge::project::PluginParam;
 
 namespace {
 
-constexpr RuntimeParam kNoRuntimeParam{params::Kind::NONE, static_cast<int32_t>(params::kNoParamID)};
+constexpr RuntimeParam kNoRuntimeParam{params::Kind::None, static_cast<int32_t>(params::kNoParamID)};
 
 /// Whether @p value is one of params::Kind's values.
 bool isKind(int32_t value) {
-	return value >= util::to_underlying(params::Kind::NONE) && value <= util::to_underlying(params::Kind::ARP);
+	return value >= util::to_underlying(params::Kind::None) && value <= util::to_underlying(params::Kind::Arp);
 }
 
 } // namespace
 
 std::optional<PluginParam> pluginParamOf(params::Kind kind, int32_t index) {
-	if (kind == params::Kind::NONE) {
+	if (kind == params::Kind::None) {
 		return std::nullopt;
 	}
 	const OwnerPlugin plugin =
-	    kind == params::Kind::UNPATCHED_GLOBAL ? OwnerPlugin::GLOBAL_EFFECTABLE : OwnerPlugin::INSTRUMENT;
+	    kind == params::Kind::UnpatchedGlobal ? OwnerPlugin::GLOBAL_EFFECTABLE : OwnerPlugin::INSTRUMENT;
 	const std::optional<deluge::project::ParamTarget> target = targetOf(plugin, kind, index);
 	if (!target) {
 		return std::nullopt;
@@ -64,7 +64,7 @@ std::optional<PluginParam> clipSelectionOfFile(int32_t kind, int32_t id) {
 		return std::nullopt;
 	}
 	const auto read = static_cast<params::Kind>(kind);
-	if (read == params::Kind::NONE || (read == params::Kind::EXPRESSION && id >= kNumExpressionDimensions)) {
+	if (read == params::Kind::None || (read == params::Kind::Expression && id >= kNumExpressionDimensions)) {
 		return deluge::project::midi_cc_param(id);
 	}
 	return pluginParamOf(read, id);
@@ -84,16 +84,16 @@ ModelStackWithAutoParam* autoParamOf(ModelStackWithThreeMainThings* stack, Owner
 		return nullptr;
 	}
 	switch (runtime->kind) {
-	case params::Kind::PATCHED:
+	case params::Kind::Patched:
 		return stack->getPatchedAutoParamFromId(runtime->index);
-	case params::Kind::UNPATCHED_SOUND:
-	case params::Kind::UNPATCHED_GLOBAL:
+	case params::Kind::UnpatchedSound:
+	case params::Kind::UnpatchedGlobal:
 		return stack->getUnpatchedAutoParamFromId(runtime->index);
-	case params::Kind::PATCH_CABLE:
+	case params::Kind::PatchCable:
 		return stack->getPatchCableAutoParamFromId(runtime->index, forEdit);
-	case params::Kind::EXPRESSION:
+	case params::Kind::Expression:
 		return stack->getExpressionAutoParamFromID(runtime->index);
-	case params::Kind::ARP:
+	case params::Kind::Arp:
 		return stack->getArpAutoParamFromId(runtime->index);
 	default:
 		return nullptr;
@@ -101,7 +101,7 @@ ModelStackWithAutoParam* autoParamOf(ModelStackWithThreeMainThings* stack, Owner
 }
 
 bool isCableCollection(ParamCollection* collection) {
-	return collection != nullptr && collection->getParamKind() == params::Kind::PATCH_CABLE;
+	return collection != nullptr && collection->getParamKind() == params::Kind::PatchCable;
 }
 
 } // namespace deluge::bridge

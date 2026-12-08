@@ -307,7 +307,7 @@ describe automation_entry_group("scenes::bind RootViews, the clip views' switche
 		}
 		const PatchCable& cable = set->patchCables[0];
 		const std::optional<deluge::project::PluginParam> depth = deluge::bridge::pluginParamOf(
-		    deluge::modulation::params::Kind::PATCH_CABLE, PatchCableSet::getParamId(cable.destination, cable.from));
+		    deluge::modulation::params::Kind::PatchCable, PatchCableSet::getParamId(cable.destination, cable.from));
 		expect(depth.has_value()).to_be_truthy();
 		if (!depth) {
 			return;

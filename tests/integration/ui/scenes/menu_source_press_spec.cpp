@@ -288,11 +288,11 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 		Rig r;
 		r.open_velocity_cable();
 		r.press(kCvX, kCvY);
-		expect(r.st().walk.patch_polarity).to_equal(Polarity::UNIPOLAR);
+		expect(r.st().walk.patch_polarity).to_equal(Polarity::Unipolar);
 		expect(r.led(kCvLed)).to_be_true();
 		expect(r.led(kMidiLed)).to_be_false();
 		r.press(kMidiX, kMidiY);
-		expect(r.st().walk.patch_polarity).to_equal(Polarity::BIPOLAR);
+		expect(r.st().walk.patch_polarity).to_equal(Polarity::Bipolar);
 		expect(r.led(kMidiLed)).to_be_true();
 		expect(r.led(kCvLed)).to_be_false();
 		expect(menu_scene().focused()).to_equal(&nodes::patch_cable_strength_regular);
@@ -333,7 +333,7 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 		const int32_t strength = r.st().edit_int;
 		r.button(kSelectEncButtonX, kSelectEncButtonY, true);
 		r.turn(2);
-		expect(r.st().walk.patch_polarity).to_equal(Polarity::UNIPOLAR);
+		expect(r.st().walk.patch_polarity).to_equal(Polarity::Unipolar);
 		expect(r.st().edit_int).to_equal(strength);
 		r.button(kSelectEncButtonX, kSelectEncButtonY, false);
 		r.tick();
@@ -342,7 +342,7 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 		r.turn(-2);
 		r.button(kSelectEncButtonX, kSelectEncButtonY, false);
 		r.tick();
-		expect(r.st().walk.patch_polarity).to_equal(Polarity::BIPOLAR);
+		expect(r.st().walk.patch_polarity).to_equal(Polarity::Bipolar);
 		expect(r.st().edit_int).to_equal(strength);
 		expect(menu_scene().focused()).to_equal(&nodes::patch_cable_strength_regular);
 	});
@@ -386,7 +386,7 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 		expect(int32_t{m.stage_count}).to_equal(2);
 		expect(m.stages[0].empty()).to_be_false();
 		expect(m.polarised).to_be_true();
-		expect(m.unipolar).to_equal(r.st().walk.patch_polarity == Polarity::UNIPOLAR);
+		expect(m.unipolar).to_equal(r.st().walk.patch_polarity == Polarity::Unipolar);
 		expect(m.value).to_equal(r.st().edit_int);
 		expect(int32_t{m.edit_pos}).to_equal(int32_t{r.st().decimal_pos});
 		expect(m.tick.cursor_moved).to_be_true();
@@ -415,7 +415,7 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 		const PatchCable* cable = volume_cable(r, PatchSource::VELOCITY);
 		expect(cable).not_().to_be_null();
 		if (cable != nullptr) {
-			expect(cable->polarity).to_equal(Polarity::UNIPOLAR);
+			expect(cable->polarity).to_equal(Polarity::Unipolar);
 		}
 		expect(r.st().edit_int).to_equal(strength);
 		r.button(kSelectEncButtonX, kSelectEncButtonY, false);
@@ -429,7 +429,7 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 		const PatchCable* cable = volume_cable(r, PatchSource::VELOCITY);
 		expect(cable).not_().to_be_null();
 		if (cable != nullptr) {
-			expect(cable->polarity).to_equal(Polarity::UNIPOLAR);
+			expect(cable->polarity).to_equal(Polarity::Unipolar);
 		}
 	});
 
@@ -442,12 +442,12 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 		if (cable == nullptr) {
 			return;
 		}
-		expect(cable->polarity).not_().to_equal(Polarity::UNIPOLAR);
+		expect(cable->polarity).not_().to_equal(Polarity::Unipolar);
 		render_held_turn(1);
-		expect(r.st().walk.patch_polarity).to_equal(Polarity::UNIPOLAR);
-		expect(volume_cable(r, PatchSource::VELOCITY)->polarity).not_().to_equal(Polarity::UNIPOLAR);
+		expect(r.st().walk.patch_polarity).to_equal(Polarity::Unipolar);
+		expect(volume_cable(r, PatchSource::VELOCITY)->polarity).not_().to_equal(Polarity::Unipolar);
 		(void)menu_scene().after_render();
-		expect(volume_cable(r, PatchSource::VELOCITY)->polarity).to_equal(Polarity::UNIPOLAR);
+		expect(volume_cable(r, PatchSource::VELOCITY)->polarity).to_equal(Polarity::Unipolar);
 	});
 
 	it("a Select-held turn then BACK on the same tick writes the polarity to the page's cable", _ {
@@ -459,7 +459,7 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 		const PatchCable* cable = volume_cable(r, PatchSource::VELOCITY);
 		expect(cable).not_().to_be_null();
 		if (cable != nullptr) {
-			expect(cable->polarity).to_equal(Polarity::UNIPOLAR);
+			expect(cable->polarity).to_equal(Polarity::Unipolar);
 		}
 	});
 
@@ -472,7 +472,7 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 		for (const deluge::ui::shell::Action& a : result.actions) {
 			expect(static_cast<int>(a.kind)).not_().to_equal(static_cast<int>(deluge::ui::shell::Action::Kind::RepaintAll));
 		}
-		expect(volume_cable(r, PatchSource::VELOCITY)->polarity).to_equal(Polarity::UNIPOLAR);
+		expect(volume_cable(r, PatchSource::VELOCITY)->polarity).to_equal(Polarity::Unipolar);
 	});
 
 	it("writes a staged polarity even on a tick that leaves the menu at once", _ {
@@ -485,7 +485,7 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 		(void)menu_scene().after_render();
 		expect(cable).not_().to_be_null();
 		if (cable != nullptr) {
-			expect(cable->polarity).to_equal(Polarity::UNIPOLAR);
+			expect(cable->polarity).to_equal(Polarity::Unipolar);
 		}
 	});
 
@@ -499,7 +499,7 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 		const PatchCable* cable = volume_cable(r, PatchSource::VELOCITY);
 		expect(cable).not_().to_be_null();
 		if (cable != nullptr) {
-			expect(cable->polarity).to_equal(Polarity::UNIPOLAR);
+			expect(cable->polarity).to_equal(Polarity::Unipolar);
 		}
 	});
 
@@ -543,7 +543,7 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 		const PatchCable* made = volume_cable(r, source);
 		expect(made).not_().to_be_null();
 		if (made != nullptr) {
-			expect(made->polarity).to_equal(Polarity::UNIPOLAR);
+			expect(made->polarity).to_equal(Polarity::Unipolar);
 		}
 	});
 
@@ -559,7 +559,7 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 		r.turn(-1);
 		r.shift(false);
 		expect(r.st().edit_int).to_equal(std::max(strength - 500, int32_t{kMinMenuPatchCableValue}));
-		expect(r.st().walk.patch_polarity).to_equal(Polarity::UNIPOLAR);
+		expect(r.st().walk.patch_polarity).to_equal(Polarity::Unipolar);
 	});
 });
 // clang-format on

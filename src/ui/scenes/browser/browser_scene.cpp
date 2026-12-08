@@ -205,7 +205,7 @@ constexpr std::string_view kMidiDeviceDir = "MIDI_DEVICES/DEFINITION";
 
 /// @brief The MIDI track's remembered device definition file, as its record holds it, or nullopt off a MIDI track.
 std::optional<std::string> midi_device_file(const menu::MenuContext& ctx) {
-	if (ctx.addresses.instrument != deluge::plugin::SettingContext::Instrument::MIDI || !ctx.addresses.track
+	if (ctx.addresses.instrument != deluge::plugin::SettingContext::Instrument::Midi || !ctx.addresses.track
 	    || ctx.model == nullptr) {
 		return std::nullopt;
 	}

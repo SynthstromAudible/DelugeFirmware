@@ -8,8 +8,8 @@ using namespace deluge::plugin;
 namespace {
 constexpr std::array<std::string_view, 2> kModes{"poly", "mono"};
 constexpr std::array<SettingInfo, 2> kTable{{
-    {.path = "polyphonic", .kind = SettingKind::CHOICE, .choices = kModes},
-    {.path = "unison/num", .kind = SettingKind::INTEGER, .min = 1, .max = 8},
+    {.path = "polyphonic", .kind = SettingKind::Choice, .choices = kModes},
+    {.path = "unison/num", .kind = SettingKind::Integer, .min = 1, .max = 8},
 }};
 } // namespace
 

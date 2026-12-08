@@ -118,11 +118,11 @@ inline constexpr bind::Target kArpOn{.kind = bind::Target::Kind::MODEL,
                                      .applies_when = kArpOnCondition};
 /// A sound's own: a synth's or a sound drum's, not a kit's affect-entire chain.
 inline constexpr std::array<int32_t, 2> kSoundInstruments{
-    static_cast<int32_t>(plugin::SettingContext::Instrument::SYNTH),
-    static_cast<int32_t>(plugin::SettingContext::Instrument::SOUND_DRUM)};
+    static_cast<int32_t>(plugin::SettingContext::Instrument::Synth),
+    static_cast<int32_t>(plugin::SettingContext::Instrument::SoundDrum)};
 inline constexpr std::array<int32_t, 1> kSynthInstrument{
-    static_cast<int32_t>(plugin::SettingContext::Instrument::SYNTH)};
-inline constexpr std::array<int32_t, 1> kKitOwner{static_cast<int32_t>(plugin::SettingContext::Owner::KIT)};
+    static_cast<int32_t>(plugin::SettingContext::Instrument::Synth)};
+inline constexpr std::array<int32_t, 1> kKitOwner{static_cast<int32_t>(plugin::SettingContext::Owner::Kit)};
 inline constexpr std::array kOnKitChain{plugin::owner_is(kKitOwner)};
 inline constexpr std::array kOnSound{plugin::instrument_is(kSoundInstruments)};
 inline constexpr std::array kOnSynth{plugin::instrument_is(kSynthInstrument)};

@@ -39,19 +39,19 @@ inline constexpr std::size_t kDepthSlots = 16; ///< Depth-slot params in one lay
 
 /// @brief A destination's range and the space modulation adds in.
 struct Space {
-	ModSpace kind = ModSpace::LINEAR;
+	ModSpace kind = ModSpace::Linear;
 	f32 min = 0.f; ///< The lowest value (> 0 for LOG, >= 0 for LEVEL).
 	f32 max = 1.f; ///< The highest value.
 
 	/// @brief @p v into the space.
 	[[nodiscard]] f32 to_mod(f32 v) const {
 		switch (kind) {
-		case ModSpace::LOG:
+		case ModSpace::Log:
 			return log2(v);
-		case ModSpace::LEVEL:
+		case ModSpace::Level:
 			return root(v);
-		case ModSpace::LINEAR:
-		case ModSpace::SCALE:
+		case ModSpace::Linear:
+		case ModSpace::Scale:
 			break;
 		}
 		return v;
@@ -65,10 +65,10 @@ struct Space {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		using dsp::select;
 		V v = m;
-		if (kind == ModSpace::LOG) {
+		if (kind == ModSpace::Log) {
 			v = exp2(m);
 		}
-		else if (kind == ModSpace::LEVEL) {
+		else if (kind == ModSpace::Level) {
 			v = select(m > V{0.f}, m * m, V{0.f});
 		}
 		return clamp_lanes(v, min, max);
@@ -77,13 +77,13 @@ struct Space {
 	[[nodiscard]] f32 span() const {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		switch (kind) {
-		case ModSpace::LOG:
+		case ModSpace::Log:
 			return log2(max) - log2(min);
-		case ModSpace::LEVEL:
+		case ModSpace::Level:
 			return root(max) - root(min);
-		case ModSpace::SCALE:
+		case ModSpace::Scale:
 			return 1.f; // a factor's depth is its own
-		case ModSpace::LINEAR:
+		case ModSpace::Linear:
 			break;
 		}
 		return max - min;

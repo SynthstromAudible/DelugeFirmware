@@ -36,15 +36,15 @@ PLUGIN_WORDS = (
     "SampleRepeatMode",
     # The runtime's param collections: the model addresses params by their plugin's id.
     "ParamKind",
-    "PATCHED",
-    "UNPATCHED_SOUND",
-    "UNPATCHED_GLOBAL",
+    "Patched",
+    "UnpatchedSound",
+    "UnpatchedGlobal",
     "patched",
     "unpatched",
     # The runtime's cable words: the model names a cable by its depth's id.
     "DocPatchCable",
     "patch_cable_param_id",
-    "PATCH_CABLE",
+    "PatchCable",
     "PatchSource",
     "ParamDescriptor",
     # The effects' state: the model keeps a chain's slots as values it does not interpret.

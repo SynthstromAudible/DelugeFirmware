@@ -659,8 +659,8 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 	it("clamps a turn exactly as View::calculateKnobPosForModEncoderTurn does", _ {
 		// The pure half, compared against the live legacy function for every kind that branches in
 		// it and every edge the clamp has. Both sides are mutation-proved.
-		const Kind kinds[] = {Kind::PATCH_CABLE, Kind::MIDI, Kind::PATCHED, Kind::UNPATCHED_SOUND,
-		                      Kind::UNPATCHED_GLOBAL, Kind::EXPRESSION, Kind::NONE};
+		const Kind kinds[] = {Kind::PatchCable, Kind::Midi, Kind::Patched, Kind::UnpatchedSound,
+		                      Kind::UnpatchedGlobal, Kind::Expression, Kind::None};
 		const int32_t positions[] = {-256, -192, -193, -64, -65, -1, 0, 1, 62, 63, 64, 65};
 		const int32_t offsets[] = {-40, -5, -1, 0, 1, 5, 40};
 
@@ -669,8 +669,8 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 			for (const int32_t pos : positions) {
 				for (const int32_t offset : offsets) {
 					const int32_t legacy = view.calculateKnobPosForModEncoderTurn(kind, pos, offset);
-					const auto knob = kind == Kind::PATCH_CABLE ? deluge::ui::controls::KnobKind::Cable
-					                  : kind == Kind::MIDI      ? deluge::ui::controls::KnobKind::MidiCc
+					const auto knob = kind == Kind::PatchCable ? deluge::ui::controls::KnobKind::Cable
+					                  : kind == Kind::Midi      ? deluge::ui::controls::KnobKind::MidiCc
 					                                            : deluge::ui::controls::KnobKind::Param;
 					const int32_t port = deluge::ui::controls::turn(knob, pos, offset);
 					if (legacy != port) {
@@ -1048,7 +1048,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 			return deluge::project::ParamAddress{
 			    .owner = deluge::project::OwnerId::instrument(*f.instrument->id()),
 			    .space = deluge::project::ParamSpace::ENGINE,
-			    .id = deluge::bridge::paramIdOf(Kind::PATCHED, id),
+			    .id = deluge::bridge::paramIdOf(Kind::Patched, id),
 			    .clip_id = f.clip->id()};
 		};
 		const auto set_value = [&](int32_t id, int32_t value) {
@@ -1121,7 +1121,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 			    *f.song,
 			    deluge::project::ParamAddress{.owner = deluge::project::OwnerId::instrument(*synth->id()),
 			                                  .space = deluge::project::ParamSpace::ENGINE,
-			                                  .id = deluge::bridge::paramIdOf(Kind::PATCHED, id),
+			                                  .id = deluge::bridge::paramIdOf(Kind::Patched, id),
 			                                  .clip_id = clip.id()},
 			    memory);
 			expect(stack).not_().to_be_null("the param's stack");
@@ -1353,7 +1353,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		const deluge::project::ParamAddress stutter{
 		    .owner = deluge::project::OwnerId::instrument(*f.instrument->id()),
 		    .space = deluge::project::ParamSpace::ENGINE,
-		    .id = deluge::bridge::paramIdOf(Kind::UNPATCHED_SOUND, deluge::modulation::params::UNPATCHED_STUTTER_RATE),
+		    .id = deluge::bridge::paramIdOf(Kind::UnpatchedSound, deluge::modulation::params::UNPATCHED_STUTTER_RATE),
 		    .clip_id = f.clip->id()};
 
 		KnobRig rig;
@@ -1389,7 +1389,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		const deluge::project::ParamAddress lpf{
 		    .owner = deluge::project::OwnerId::instrument(*f.instrument->id()),
 		    .space = deluge::project::ParamSpace::ENGINE,
-		    .id = deluge::bridge::paramIdOf(Kind::PATCHED, deluge::modulation::params::LOCAL_LPF_FREQ),
+		    .id = deluge::bridge::paramIdOf(Kind::Patched, deluge::modulation::params::LOCAL_LPF_FREQ),
 		    .clip_id = f.clip->id()};
 		KnobRig rig;
 		rig.set_song(f.song);
@@ -1467,7 +1467,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		const deluge::project::ParamAddress pan{
 		    .owner = deluge::project::OwnerId::instrument(*f.instrument->id()),
 		    .space = deluge::project::ParamSpace::ENGINE,
-		    .id = deluge::bridge::paramIdOf(Kind::PATCHED, deluge::modulation::params::LOCAL_PAN),
+		    .id = deluge::bridge::paramIdOf(Kind::Patched, deluge::modulation::params::LOCAL_PAN),
 		    .clip_id = f.clip->id()};
 		KnobRig rig;
 		rig.set_song(f.song);
@@ -1555,7 +1555,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 			return deluge::project::ParamAddress{
 			    .owner = deluge::project::OwnerId::instrument(*f.instrument->id()),
 			    .space = deluge::project::ParamSpace::ENGINE,
-			    .id = deluge::bridge::paramIdOf(Kind::PATCHED, deluge::modulation::params::LOCAL_LPF_FREQ),
+			    .id = deluge::bridge::paramIdOf(Kind::Patched, deluge::modulation::params::LOCAL_LPF_FREQ),
 			    .clip_id = clip.id()};
 		};
 		const auto value_at = [&](const deluge::project::ParamAddress& address) -> std::optional<int32_t> {
@@ -1962,7 +1962,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		// Legacy, with the context it reads off `View`'s knobs.
 		AudioEngine::audioSampleTimer = 0;
 		view.setActiveModControllableTimelineCounter(f.clip, false);
-		view.displayModEncoderValuePopup(Kind::PATCHED, kMorph, 0);
+		view.displayModEncoderValuePopup(Kind::Patched, kMorph, 0);
 		const std::string banner = popups.last(deluge::ui::scenes::spec::PopupEvent::Kind::NOTIFICATION).value_or("");
 		const std::string legacy_named = banner.substr(0, banner.find('\n'));
 
@@ -1974,14 +1974,14 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		deluge::effects::EffectStates effects;
 		effects.filter.lpf_mode = FilterMode::TRANSISTOR_24DB;
 		popup_context.filter = effects.filter;
-		overlay::param_popup_scene().show(deluge::ui::scenes::spec::plugin_param(Kind::PATCHED, kMorph), 0, PatchSource::NONE, PatchSource::NONE, 60000,
+		overlay::param_popup_scene().show(deluge::ui::scenes::spec::plugin_param(Kind::Patched, kMorph), 0, PatchSource::NONE, PatchSource::NONE, 60000,
 		                                  popup_context);
 		const std::string port_named{overlay::param_popup_scene().shown_name()};
 
 		// And with NO context -- the shape that cannot reach the context-aware arms.
 		overlay::param_popup_scene().tick(0); // the tick after a show takes nothing off its lifetime
 		overlay::param_popup_scene().tick(10000);
-		overlay::param_popup_scene().show(deluge::ui::scenes::spec::plugin_param(Kind::PATCHED, kMorph), 0, PatchSource::NONE, PatchSource::NONE, 120000);
+		overlay::param_popup_scene().show(deluge::ui::scenes::spec::plugin_param(Kind::Patched, kMorph), 0, PatchSource::NONE, PatchSource::NONE, 120000);
 		const std::string port_unnamed{overlay::param_popup_scene().shown_name()};
 
 		expect(legacy_named.empty()).to_be_false();

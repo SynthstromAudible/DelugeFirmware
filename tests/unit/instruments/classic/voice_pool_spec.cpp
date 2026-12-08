@@ -17,7 +17,7 @@ using Log = std::vector<std::string>;
 
 namespace {
 
-constexpr VoicePriority kPriority = VoicePriority::MEDIUM;
+constexpr VoicePriority kPriority = VoicePriority::Medium;
 constexpr int32_t kContext = 7;
 constexpr std::array<int16_t, 3> kMpe{};
 
@@ -154,30 +154,30 @@ describe voice_pool("a sound's voices", ${
 	it("names the first voice of the highest rating, by a strict comparison", _{
 		Rig rig({5, 9, 9, 3});
 		expect(rig.pool.cull_rating(kPriority, true)).to_equal(std::optional<uint32_t>{9});
-		rig.pool.cull(kPriority, CullKind::IMMEDIATE, 0);
+		rig.pool.cull(kPriority, CullKind::Immediate, 0);
 		expect(rig.ids()).to_equal(std::vector<int32_t>{0, 2, 3});
 	});
 
 	it("passes over cull-fading voices for terminate and force-release, not for kill", _{
 		const std::vector<bool> fading{false, true, false};
 		Rig kill({5, 10, 7}, fading);
-		kill.pool.cull(kPriority, CullKind::IMMEDIATE, 0);
+		kill.pool.cull(kPriority, CullKind::Immediate, 0);
 		expect(kill.ids()).to_equal(std::vector<int32_t>{0, 2});
 
 		Rig terminate({5, 10, 7}, fading);
 		expect(terminate.pool.cull_rating(kPriority, true)).to_equal(std::optional<uint32_t>{7});
-		terminate.pool.cull(kPriority, CullKind::FAST_RELEASE, 512);
+		terminate.pool.cull(kPriority, CullKind::FastRelease, 512);
 		expect(terminate.ids()).to_equal(std::vector<int32_t>{0, 1});
 
 		Rig release({5, 10, 7}, fading);
-		release.pool.cull(kPriority, CullKind::SPEED_UP, 0);
+		release.pool.cull(kPriority, CullKind::SpeedUp, 0);
 		expect(release.ids()).to_equal(std::vector<int32_t>{0, 1});
 	});
 
 	it("culls the voice it named with the release asked for, freeing it only when that stops it", _{
 		Rig rig({5, 9});
 		rig.pool.for_each([](FakeHost::Slot& slot) { slot.kernel.releases_to_stop = 2; });
-		rig.pool.cull(kPriority, CullKind::FAST_RELEASE, 512);
+		rig.pool.cull(kPriority, CullKind::FastRelease, 512);
 		expect(rig.ids()).to_equal(std::vector<int32_t>{0, 1});
 		std::string kind;
 		rig.pool.for_each([&](FakeHost::Slot& slot) {
@@ -186,13 +186,13 @@ describe voice_pool("a sound's voices", ${
 			}
 		});
 		expect(kind).to_equal(std::string{"fast 512"});
-		rig.pool.cull(kPriority, CullKind::FAST_RELEASE, 512);
+		rig.pool.cull(kPriority, CullKind::FastRelease, 512);
 		expect(rig.ids()).to_equal(std::vector<int32_t>{0});
 	});
 
 	it("frees the voice a cull stops while it is still listed, its slot released before the list shrinks", _{
 		Rig rig({5, 9});
-		rig.pool.cull(kPriority, CullKind::IMMEDIATE, 0);
+		rig.pool.cull(kPriority, CullKind::Immediate, 0);
 		expect(rig.host.log).to_equal(
 		    std::vector<std::string>{"unassign 1 listed 2", "edit depth 2", "release 1 listed 2"});
 		expect(rig.ids()).to_equal(std::vector<int32_t>{0});
@@ -201,7 +201,7 @@ describe voice_pool("a sound's voices", ${
 	it("answers none with no voices, and with only cull-fading ones when passing over them", _{
 		Rig none;
 		expect(none.pool.cull_rating(kPriority, false)).to_equal(std::optional<uint32_t>{});
-		none.pool.cull(kPriority, CullKind::IMMEDIATE, 0);
+		none.pool.cull(kPriority, CullKind::Immediate, 0);
 		expect(none.host.log).to_equal(std::vector<std::string>{});
 
 		Rig fading({4, 8}, {true, true});

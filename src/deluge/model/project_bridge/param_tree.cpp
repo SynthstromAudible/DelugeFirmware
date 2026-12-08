@@ -90,11 +90,11 @@ void bind_to_tree(project::Song& project, const ParamOwnerKey& key, ParamManager
 			break;
 		}
 		switch (collection->getParamKind()) {
-		case params::Kind::PATCH_CABLE:
+		case params::Kind::PatchCable:
 			cables = static_cast<PatchCableSet*>(collection);
 			slot.cables.reserve(kMaxNumPatchCables);
 			break;
-		case params::Kind::MIDI:
+		case params::Kind::Midi:
 			midi = static_cast<MIDIParamCollection*>(collection);
 			if (midi->domMidi() != &slot.midi_params) {
 				ccs = toDocMidiParams(*midi);
@@ -137,10 +137,10 @@ void unbind_from_tree(ParamManager& manager) {
 			break;
 		}
 		switch (collection->getParamKind()) {
-		case params::Kind::PATCH_CABLE:
+		case params::Kind::PatchCable:
 			static_cast<PatchCableSet*>(collection)->ownExternalStores();
 			break;
-		case params::Kind::MIDI: // keyed by its clip, which always has an id
+		case params::Kind::Midi: // keyed by its clip, which always has an id
 			break;
 		default:
 			static_cast<ParamSet*>(collection)->ownExternalStore();
@@ -218,7 +218,7 @@ void release_owner_lanes(::Song& song, const project::OwnerId& owner) {
 }
 
 bool binds_on_first_touch(ParamCollection& collection) {
-	return collection.getParamKind() == params::Kind::EXPRESSION;
+	return collection.getParamKind() == params::Kind::Expression;
 }
 
 bool bound_to_tree(const ParamManager& manager) {
@@ -231,7 +231,7 @@ bool bound_to_tree(const ParamManager& manager) {
 		if (!collection->domStoreIsExternal() && !binds_on_first_touch(*collection)) {
 			return false;
 		}
-		if (collection->getParamKind() == params::Kind::PATCH_CABLE
+		if (collection->getParamKind() == params::Kind::PatchCable
 		    && !static_cast<PatchCableSet*>(collection)->recordsRelocated()) {
 			return false;
 		}
