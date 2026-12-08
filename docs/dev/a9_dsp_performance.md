@@ -2408,6 +2408,24 @@ SRAM. Cycles a voice-sample:
 - The engine books the gliding figures (`kResonatorBowedCosts`, less `kToneChainCosts`). String's and Modal's tables
   were re-set from the same image (both moved under 1 %).
 
+**The Body resonator through the pool.** `fp_pool_resonator_body[_glide]_{1,2,4}` (the `resonator` list): a
+mallet-struck body per part at the engine's defaults (structure 0.4, character 0.5, position 0.3), its four lines in
+on-chip SRAM. Cycles a voice-sample:
+
+| Parts | Held | Gliding |
+|---|---:|---:|
+| 1 | 214.7 | 305.3 |
+| 2 | 202.2 | 292.2 |
+| 4 | 202.6 | 292.7 |
+
+- A held Body voice costs about two String voices. The spike's network alone was 104 cycles a sample. The rotating
+  mix's multiplies, the ramped taps (eight vectors a group), the pool and the tone stages add the rest.
+- **Gliding adds about 90.** A glide rebuilds the four lines' taps every 8 samples. The first form took eight libm
+  `exp2` a rebuild and cost 158 more (373 gliding); the ratios and gains through `modes::exp2_fast` a pack at a time
+  took 68 off. What remains is the rebuild's per-line convolution and its scalar/vector moves (untraced).
+- The engine books the gliding figures (`kResonatorBodyCosts`, less `kToneChainCosts`). String's, Modal's and Bowed's
+  tables were re-set from the same image (all within 1 %).
+
 ## Pool stages: shaper and filter/amp
 
 The `float_pool_stages` list (`DELUGE_DSP_BENCH_CASES=float_pool_stages`, `FloatTonePoolCase` in

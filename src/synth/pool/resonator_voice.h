@@ -42,15 +42,15 @@ using ResonatorToneChain = std::tuple<ResonatorStage, ShaperStage, FilterAmpStag
 /// voices' costs) and before tone_costs adds its tone chain: the FIR string gliding (any pitch movement glides), struck
 /// by a burst, its line in on-chip SRAM: fp_pool_resonator_glide_{1,2,4} times the bank's parts, less kToneChainCosts
 /// (docs/dev/a9_dsp_performance.md, "Per-voice lines").
-inline constexpr CostTable kResonatorCosts{.mono = 103.63f, .poly2 = 179.02f, .poly4 = 344.88f};
+inline constexpr CostTable kResonatorCosts{.mono = 104.62f, .poly2 = 180.88f, .poly4 = 347.4f};
 /// @brief The Bowed resonator's bank costs (before the tone stages): the gliding fp_pool_resonator_bowed_glide_N
 /// cases times the bank's parts, less kToneChainCosts, as the string's.
-inline constexpr CostTable kResonatorBowedCosts{.mono = 130.47f, .poly2 = 233.08f, .poly4 = 455.2f};
-/// @brief The Body resonator's bank costs (before the tone stages): provisional, 1.6 times the string's, until the rig
-/// measures them.
-inline constexpr CostTable kResonatorBodyCosts{.mono = 165.81f, .poly2 = 286.43f, .poly4 = 551.81f};
+inline constexpr CostTable kResonatorBowedCosts{.mono = 131.36f, .poly2 = 234.8f, .poly4 = 458.48f};
+/// @brief The Body resonator's bank costs (before the tone stages): the gliding fp_pool_resonator_body_glide_N cases
+/// times the bank's parts, less kToneChainCosts, as the string's.
+inline constexpr CostTable kResonatorBodyCosts{.mono = 303.05f, .poly2 = 580.62f, .poly4 = 1166.12f};
 /// @brief The Modal resonator's bank costs (before the tone stages): the gliding fp_pool_resonator_modal_glide_N
 /// cases times the bank's parts, less kToneChainCosts, as the string's.
-inline constexpr CostTable kResonatorModalCosts{.mono = 318.86f, .poly2 = 557.1f, .poly4 = 1044.76f};
+inline constexpr CostTable kResonatorModalCosts{.mono = 319.06f, .poly2 = 557.84f, .poly4 = 1046.36f};
 
 } // namespace deluge::synth::fp
