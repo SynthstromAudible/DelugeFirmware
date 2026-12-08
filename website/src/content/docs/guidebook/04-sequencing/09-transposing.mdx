@@ -1,5 +1,6 @@
 ---
 title: "4.9 Transposing"
+description: "Moving a clip's notes up or down, transposing every scale mode clip at once, and transposing from MIDI."
 sidebar:
   order: 8
 guidebook:
@@ -13,8 +14,7 @@ guidebook:
 ---
 
 import StepFocus from "../../../../components/guidebook/StepFocus.astro"
-import { Badge } from "@astrojs/starlight/components"
-import Unwritten from "../../../../components/guidebook/Unwritten.astro"
+import { Badge, Steps } from "@astrojs/starlight/components"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
@@ -22,30 +22,51 @@ import Unwritten from "../../../../components/guidebook/Unwritten.astro"
 
 ## Nudging notes vertically <Badge text="C1.1" variant="tip" />
 
-{/* TODO(kate): community_features: 4.3.7; CHANGELOG.mdx: L825 */}
+To move all of a clip's notes up or down, use :key[Shift] + press & :key[Turn Vertical] in clip view. In scale mode, the notes move one step of the scale at a time; with scale mode off, they move a semitone. Only this clip changes: the song's root note and scale, and the other clips, stay as they are.
 
-<Unwritten>
-  See [Shorcut for "Transpose clip" is now "Nudge notes vertically for
-  clip"](/features/community_features#437---shorcut-for-transpose-clip-is-now-nudge-notes-vertically-for-clip).
-</Unwritten>
+To move the notes by a whole octave, press & :key[Turn Vertical] without :key[Shift].
+
+Nudging clears the undo history, so it can't be undone: nudge back the other way if you change your mind. Nothing moves if a note would go out of range.
+
+See [Shortcut for "Transpose clip" is now "Nudge notes vertically for clip"](/features/community_features#437---shorcut-for-transpose-clip-is-now-nudge-notes-vertically-for-clip) for the details.
 
 ## Transposing every clip <Badge text="C1.1" variant="tip" />
 
-{/* TODO(kate): community_features: 4.1.7; CHANGELOG.mdx: L799, L801 */}
+From song view, arranger view, arranger automation view or performance view you can transpose the whole song: every synth, MIDI and CV clip in scale mode moves together, and the song's root note changes with them. Kit clips, audio clips and clips not in scale mode aren't changed.
 
-<Unwritten>
-  See [Added Master Chromatic Transpose of All Scale Mode Instrument
-  Clips](/features/community_features#417---added-master-chromatic-transpose-of-all-scale-mode-instrument-clips).
-</Unwritten>
+<Steps>
+
+1. In song view, press & :key[Turn Vertical] to transpose all scale mode clips up or down by a semitone.
+2. To transpose by a larger interval with each click, hold :key[Shift] and press & :key[Turn Vertical] to set the interval in semitones. The default, `ENCODER`, moves one semitone per click.
+
+</Steps>
+
+See [Added Master Chromatic Transpose of All Scale Mode Instrument Clips](/features/community_features#417---added-master-chromatic-transpose-of-all-scale-mode-instrument-clips) for the details.
 
 ## MIDI-controlled transpose <Badge text="C1.1" variant="tip" />
 
-{/* TODO(kate): community_features: 3.3; CHANGELOG.mdx: L799, L801, L910, L912, L913, L914 */}
+You can also transpose the song by playing notes, either from an external MIDI keyboard or from a MIDI clip on the Deluge. Like transposing from the encoder, this changes only clips in scale mode.
 
-<Unwritten>See [MIDI](/features/community_features#33---midi).</Unwritten>
+- **From an external controller**: go to `SETTINGS > MIDI > COMMANDS > TRANSPOSE` and learn your controller. It learns the whole MIDI channel, not a single note.
+- **From a MIDI clip**: in a MIDI clip, turn :key[Select] past the last channel and the MPE zones to `TRANSPOSE`. Notes in this clip then transpose the song as it plays, so you can sequence key changes.
+
+Choose how notes transpose in `SETTINGS > MIDI > TRANSPOSE`:
+
+- `IN KEY`: a note that's in the scale sets the root note and rotates the scale onto it, keeping its notes. For example, starting in C major, a D gives D Dorian. Notes outside the scale are ignored.
+- `CHROMATIC`: each note sets the root note, and every scale mode clip is transposed by semitones, keeping its scale.
+
+See [MIDI](/features/community_features#33---midi) for the details.
 
 ## Screen transpose <Badge text="C1.3" variant="tip" />
 
-{/* TODO(kate): CHANGELOG.mdx: L287 */}
+Screen transpose moves only the notes on the current screen, leaving the rest of the clip alone. It's a quick way to try a phrase in a different position, for example moving one bar of a chord progression up a step.
 
-<Unwritten />
+<Steps>
+
+1. In a synth, MIDI or CV clip, scroll and zoom so that the notes you want to move are on screen.
+2. Hold :key[Horizontal] and :key[Turn Vertical]. Every note in the time range on screen, including notes in rows scrolled out of view, moves up or down by one step of the scale (or a semitone with scale mode off).
+3. To keep the notes in their own octave, hold :key[Horizontal] and press & :key[Turn Vertical]. Notes that would go past the top of the octave wrap round to the bottom, which gives a simple kind of voice leading: the chord changes but stays in the same range.
+
+</Steps>
+
+Screen transpose doesn't work in kit clips. Nothing moves if a note would go out of range.
