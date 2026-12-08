@@ -153,7 +153,7 @@ describe float_resonator("the float instrument's resonator layers", ${
 		expect(decay.default_value).to_equal(2.f);
 		expect(static_cast<int>(decay.space)).to_equal(static_cast<int>(plugin::ModSpace::LOG));
 		expect(params[kResonatorPosition].default_value).to_equal(0.3f);
-		expect(params[kResonatorStructure].default_value).to_equal(0.5f);
+		expect(params[kResonatorStructure].default_value).to_equal(0.4f); // marimba, the Modal design
 		expect(params[kResonatorCharacter].default_value).to_equal(0.5f);
 	});
 
@@ -368,6 +368,62 @@ describe float_resonator("the float instrument's resonator layers", ${
 		const plugin::FloatParam& resonator = params[kResonatorResonator];
 		expect(std::string{resonator.name}).to_equal(std::string{"resonator"});
 		expect(std::string{resonator.choices[0]}).to_equal(std::string{"String"});
+	});
+
+	it("publishes Modal as the resonator's second step", _ {
+		const plugin::FloatParam& resonator = ResonatorRow::params()[kResonatorResonator];
+		expect(resonator.max).to_equal(1.f);
+		expect(std::string{resonator.choices[1]}).to_equal(std::string{"Modal"});
+		expect(ResonatorRow::params()[kResonatorStructure].default_value).to_equal(0.4f);
+	});
+
+	it("saves Modal as its word", _ {
+		const auto value = ResonatorRow::encode_sound({.resonator = sfp::ResonatorKind::Modal});
+		expect(*deluge::serialization::text_of(value.find("resonator"))).to_equal(std::string{"modal"});
+		sfp::ResonatorSound back;
+		expect(ResonatorRow::decode_sound(value, back)).to_equal(true);
+		expect(static_cast<int>(back.resonator)).to_equal(static_cast<int>(sfp::ResonatorKind::Modal));
+	});
+
+	it("plays the next note as Modal after the setting", _ {
+		ResRig edited{resonator_state()};
+		Script set;
+		set[0] = {setting(kResonatorResonator, 1.f)};
+		std::ignore = run(edited, set, 2);
+		edited.inst.on_main_thread();
+		ResRig fresh{resonator_state({.resonator = sfp::ResonatorKind::Modal})};
+		std::ignore = run(fresh, {}, 2);
+		Script s;
+		s[0] = {note_on(1, 57)};
+		const std::vector<float> a = run(edited, s, 8).left;
+		const std::vector<float> b = run(fresh, s, 8).left;
+		std::size_t differ = 0;
+		for (std::size_t i = 0; i < a.size(); ++i) {
+			differ += a[i] != b[i] ? 1 : 0;
+		}
+		expect(differ).to_equal(std::size_t{0});
+		expect(peak(a, 0, a.size())).to_be_greater_than(0.001f);
+	});
+
+	it("fades a ringing String note when the resonator turns Modal", _ {
+		ResRig rig{resonator_state()};
+		Script s;
+		s[0] = {note_on(1, 57)};
+		s[6] = {setting(kResonatorResonator, 1.f)};
+		const std::vector<float> before = run(rig, s, 8).left;
+		rig.inst.on_main_thread(); // the new pool, taken at the next block
+		const std::vector<float> after = run(rig, {}, 6).left;
+		const float ringing = peak(before, 4 * kBlock, 8 * kBlock);
+		expect(ringing).to_be_greater_than(0.001f);
+		to_be_at_most(expect(peak(after, 0, after.size())), ringing * 1.122f); // no click: at most 1 dB over
+		expect(peak(after, 2 * kBlock, after.size())).to_equal(0.f);           // gone within two blocks
+	});
+
+	it("books the Modal costs for a Modal sound", _ {
+		const sfp::ResonatorSound modal{.resonator = sfp::ResonatorKind::Modal};
+		const sfp::CostTable want = sfp::kResonatorModalCosts + sfp::tone_costs(modal.tone);
+		expect(ResonatorRow::costs_for(modal).mono).to_equal(want.mono);
+		expect(ResonatorRow::costs_for(modal).poly4).to_equal(want.poly4);
 	});
 
 	it("keeps a ringing note as it was across an exciter edit", _ {

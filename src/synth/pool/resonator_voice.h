@@ -43,5 +43,8 @@ using ResonatorToneChain = std::tuple<ResonatorStage, ShaperStage, FilterAmpStag
 /// by a burst, its line in on-chip SRAM: fp_pool_resonator_glide_{1,2,4} times the bank's parts, less kToneChainCosts
 /// (docs/dev/a9_dsp_performance.md, "Per-voice lines").
 inline constexpr CostTable kResonatorCosts{.mono = 105.83f, .poly2 = 181.08f, .poly4 = 349.76f};
+/// @brief The Modal resonator's bank costs (before the tone stages): provisional, four times the string's, until the
+/// rig measures them.
+inline constexpr CostTable kResonatorModalCosts{.mono = 423.32f, .poly2 = 724.32f, .poly4 = 1399.04f};
 
 } // namespace deluge::synth::fp
