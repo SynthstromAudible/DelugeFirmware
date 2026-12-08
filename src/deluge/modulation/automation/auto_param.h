@@ -104,17 +104,11 @@ public:
 	/// @param result          The region kernel's result.
 	void projectRegionFromStore(const deluge::bridge::LaneTarget& lane, int32_t oldValue, bool automatedBefore,
 	                            deluge::project::RegionWriteResult result);
-	int32_t processCurrentPos(ModelStackWithAutoParam const* modelStack, bool reversed, bool didPinpong,
-	                          bool mayInterpolate = true, bool mustUpdateValueAtEveryNode = false);
 	void setValueForRegion(uint32_t pos, uint32_t length, int32_t value, const deluge::bridge::LaneTarget& lane,
 	                       ActionType actionType = ActionType::NOTE_EDIT);
 	void setValuePossiblyForRegion(int32_t value, const deluge::bridge::LaneTarget& lane, int32_t pos, int32_t length,
 	                               bool mayDeleteNodesInLinearRun = true);
 	int32_t getValueAtPos(uint32_t pos, ModelStackWithAutoParam const* modelStack, bool reversed = false);
-	/// tick the interolator by a number of samples - used for internal synths
-	bool tickSamples(int32_t numSamples);
-	/// tick the interpolator by a number of ticks - used for midi
-	bool tickTicks(int32_t numTicks);
 	void setPlayPos(uint32_t pos, ModelStackWithAutoParam const* modelStack, bool reversed);
 	bool grabValueFromPos(uint32_t pos, ModelStackWithAutoParam const* modelStack);
 	void generateRepeats(deluge::project::DocAutoParam& doc, uint32_t oldLength, uint32_t newLength,
@@ -200,6 +194,8 @@ public:
 	/// @brief Play @p value without touching the base: a transient effect (stutter, a sample preview's adopted
 	/// volume), or what a lane played carried across a rebuild of its owner.
 	void setPlayed(int32_t value) { play_.value = value; }
+	/// @brief The whole cursor (value, interpolation, override), as a player that played the lane hands it back.
+	void setPlayState(const deluge::project::lane_play::PlayState& state) { play_ = state; }
 
 	inline bool isAutomated(const deluge::project::DocAutoParam& doc) { return std::ssize(doc.nodes) != 0; }
 	inline bool isAutomated(deluge::project::LaneView lane) { return !lane.empty(); }

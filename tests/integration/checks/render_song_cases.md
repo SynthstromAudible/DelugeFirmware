@@ -385,8 +385,7 @@ a synth whose cutoff its player steps and whose clip expression its manager step
 (tests/golden/render/songs/make_render_song.py --song RS_MPE_AUTOMATION) holding one synth note for the whole clip, its
 low-pass cutoff ramping over the first half bar and its clip's pitch bend ramping and pressure stepping beside it. The
 cutoff is the synth's player's to step and the expression its manager's, so the clip comes back at the earlier of their
-next events; the record was made on the managers' stepping, so a player that came back late, or a manager left stepping
-the player's sets (RS-PLAYER-MANAGERS), changes the render. Its dry twin RS_MPE_AUTOMATION_DRY holds the cutoff where
+next events; the record was made on the managers' stepping, so a player that came back late changes the render. Its dry twin RS_MPE_AUTOMATION_DRY holds the cutoff where
 it starts, with no expression.
 
 ## render-midi-mpe
@@ -398,6 +397,22 @@ pressure, then a second clip of it (RENDER_LAUNCH) with its own row and pressure
 audio, so the gate records its outputs (RENDER_RECORD_OUTPUTS): RS-MIDI-OUT, every message sent in order, against the
 record made on next, where the managers stepped the expression; a message sent twice, late or reordered changes it. Its
 dry twin RS_MIDI_MPE_DRY has no expression and must send differently.
+
+## render-midi-cc
+
+a MIDI clip's CC lanes, stepped and interpolated across a launch between its clips, send the CCs recorded: a generated
+song (tests/golden/render/songs/make_render_song.py --song RS_MIDI_CC) whose MIDI instrument plays a clip with CC 74
+ramping and CC 1 stepping, then a second clip of it (RENDER_LAUNCH) whose lanes sit at other values, so the launch's
+seek sends each CC that differs at the new position, as next does. The gate records its outputs
+(RENDER_RECORD_OUTPUTS, RS-MIDI-OUT) against the record made on next. Its dry twin RS_MIDI_CC_DRY has no CC lanes and
+must send differently.
+
+## render-cv-arp
+
+a CV clip's arpeggiator, reading its clip's arp set, sets the voltages recorded: a generated song
+(tests/golden/render/songs/make_render_song.py --song RS_CV_ARP) whose CV instrument's clip holds two notes under its
+arpeggiator. The gate records its outputs (RS-CV) against the record made on next. Its dry twin RS_CV_ARP_DRY has the
+arpeggiator off and must write differently.
 
 ## render-cv-expression
 

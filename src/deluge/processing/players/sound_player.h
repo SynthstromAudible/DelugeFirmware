@@ -153,6 +153,11 @@ class TrackPlayer final : public Binding, public ParamReads, public ChangeSink {
 public:
 	/// @param owner The output whose chain it plays (its changes reach the view).
 	explicit TrackPlayer(Output& owner);
+	/// @brief A track player with no output: the song's own params (the master's chain).
+	TrackPlayer();
+	/// @brief Carry on from the bound sets' manager cursors as they stand (the song: its manager is stepped only in
+	///        the arranger and while recording to it, so its cursors hold what plays elsewhere).
+	void adopt_manager_cursors();
 	TrackPlayer(const TrackPlayer&) = delete;
 	TrackPlayer& operator=(const TrackPlayer&) = delete;
 	~TrackPlayer();
@@ -218,7 +223,7 @@ public:
 	int32_t keep(const Kept& kept);
 
 private:
-	Output* owner_;
+	Output* owner_{};
 	Bound<TrackSources> sources_;
 	PlayedSet<modulation::params::kMaxNumUnpatchedParams> unpatched_;
 	PlayedSet<arp::kParamCount> arp_;

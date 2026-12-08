@@ -138,6 +138,9 @@ void PlayedSetCore::recount_automation() {
 }
 
 bool PlayedSetCore::interpolating_low() const {
+	if (interpolating_flag_ >= 0) {
+		return interpolating_flag_ != 0;
+	}
 	for (const PlayedSlot& slot : slots_.first(static_cast<std::size_t>(std::min(count_, 32)))) {
 		if (slot.state.interpolating()) {
 			return true;
@@ -166,13 +169,14 @@ void PlayedSetCore::tick_moving(Tick tick) {
 	}
 }
 
-#ifdef DELUGE_HOST
 namespace {
-/// The manager's cursor of lane @p key of @p source's collection, to write (host test instrumentation only).
+/// The manager's cursor of lane @p key of @p source's collection, to write (a released set's hand-back; host poison).
 AutoParam* manager_cursor(const PublishedSource& source, int32_t key) {
 	return const_cast<AutoParam*>(source.collection()->cursorFor(key));
 }
 } // namespace
+
+#ifdef DELUGE_HOST
 
 void PlayedSetCore::poison_cursors() const {
 	if (!source_.bound()) {
@@ -181,8 +185,58 @@ void PlayedSetCore::poison_cursors() const {
 	for (const PlayedSlot& slot : slots_.first(static_cast<std::size_t>(count_))) {
 		if (source_.base_held(slot.key)) {
 			if (AutoParam* cursor = manager_cursor(source_, slot.key)) {
+				if (cursor->play_state().value != kPoison) {
+					slot.unpoisoned = cursor->play_state().value; // what a device's cursor holds (an interaction write)
+					slot.poisoned = true;
+				}
 				cursor->setPlayed(kPoison);
 			}
+		}
+	}
+}
+
+#endif
+
+void PlayedSetCore::adopt_cursors() {
+	if (!source_.bound()) {
+		return;
+	}
+	for (PlayedSlot& slot : slots_.first(static_cast<std::size_t>(count_))) {
+		if (const AutoParam* cursor = source_.collection()->cursorFor(slot.key)) {
+			slot.state = cursor->play_state();
+#ifdef DELUGE_HOST
+			if (slot.poisoned && slot.state.value == kPoison) {
+				slot.state.value = slot.unpoisoned; // the poison is host instrumentation: the device's cursor held this
+			}
+#endif
+		}
+	}
+}
+
+void PlayedSetCore::return_cursors() const {
+	if (!source_.bound()) {
+		return;
+	}
+	for (const PlayedSlot& slot : slots_.first(static_cast<std::size_t>(count_))) {
+		if (AutoParam* cursor = manager_cursor(source_, slot.key)) {
+			cursor->setPlayState(slot.state);
+		}
+	}
+}
+
+#ifdef DELUGE_HOST
+
+void PlayedSetCore::restore_cursors() const {
+	if (!source_.bound()) {
+		return;
+	}
+	for (const PlayedSlot& slot : slots_.first(static_cast<std::size_t>(count_))) {
+		if (slot.poisoned) {
+			if (AutoParam* cursor = manager_cursor(source_, slot.key);
+			    cursor != nullptr && cursor->play_state().value == kPoison) {
+				cursor->setPlayed(slot.unpoisoned);
+			}
+			slot.poisoned = false;
 		}
 	}
 }

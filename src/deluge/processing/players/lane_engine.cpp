@@ -123,6 +123,7 @@ std::optional<int32_t> advance_sets(Schedule& schedule, const Advance& advance, 
 					step_lane(*set, s, advance);
 				}
 			}
+			set->note_stepped();
 		}
 		// A node that just started an interpolation brings it back every few ticks to move it on
 		if (by_ticks && set->interpolating_low()) {

@@ -631,25 +631,6 @@ void PatchCableSet::removeAllPatchingToParam(ModelStackWithParamCollection* mode
 	}                                                                                                                  \
 	}
 
-void PatchCableSet::tickSamples(int32_t numSamples, ModelStackWithParamCollection* modelStack) {
-
-	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreInterpolating)
-
-	AutoParam* param = &patchCables[c].param;
-	int32_t paramId = getParamId(patchCables[c].destination, patchCables[c].from);
-
-	ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(paramId, param);
-
-	deluge::players::noteManagerTick(*this);
-	int32_t oldValue = param->getCurrentValue();
-	bool shouldNotify = param->tickSamples(numSamples);
-	if (shouldNotify) { // Should always actually be true...
-		deluge::bridge::notify_modified(*modelStackWithAutoParam, oldValue, false, true, true);
-	}
-
-	FOR_EACH_PARAM_END
-}
-
 void PatchCableSet::setPlayPos(uint32_t pos, ModelStackWithParamCollection* modelStack, bool reversed) {
 
 	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreAutomated)
@@ -771,33 +752,6 @@ const AutoParam* PatchCableSet::cursorFor(int32_t key) const {
 		}
 	}
 	return nullptr;
-}
-
-void PatchCableSet::processCurrentPos(ModelStackWithParamCollection* modelStack, int32_t ticksSkipped, bool reversed,
-                                      bool didPingpong, bool mayInterpolate) {
-
-	ticksTilNextEvent -= ticksSkipped;
-
-	if (ticksTilNextEvent <= 0) {
-
-		modelStack->summary->resetInterpolationRecord(kNumUnsignedIntegersToRepPatchCables
-		                                              - 1); // We'll repopulate this.
-
-		ticksTilNextEvent = 2147483647;
-
-		FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreAutomated)
-		int32_t paramId = getParamId(patchCables[c].destination, patchCables[c].from);
-		AutoParam* param = &patchCables[c].param;
-		ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(paramId, param);
-
-		int32_t ticksTilNextEventThisCable = param->processCurrentPos(modelStackWithAutoParam, reversed, didPingpong);
-		ticksTilNextEvent = std::min(ticksTilNextEvent, ticksTilNextEventThisCable);
-
-		if (param->hasInterpolationIncrement()) {
-			flagCable(modelStack->summary->whichParamsAreInterpolating, c);
-		}
-		FOR_EACH_PARAM_END
-	}
 }
 
 PatchCableSet::PatchCableSet(PatchCableSet const& other)

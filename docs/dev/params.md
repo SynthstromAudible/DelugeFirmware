@@ -286,22 +286,27 @@ structural-edit probe's `PARAM_STORE` render count gates the render's store chan
 param-record-diff per block, edit-undo-redo). edit-undo-redo checks over the corpus, before and after its targets'
 mutations, that every unpatched and patched lane the render's lookup finds is the one the owner's address resolves to.
 
-## The players (P5-4a2b1b, P5-4a2b2a, P5-4a2b2b1)
+## The players (P5-4a2b1b, P5-4a2b2a, P5-4a2b2b1, P5-4a2b2b2)
 
 The render plays each sound-family instance from its player (`processing/players/`): a `SoundPlayer` for each sound
 (a synth, each sound drum: its unpatched, patched, cable and arp sets) and a `TrackPlayer` for each output's own
-chain (a kit's FX and arp, an audio track's). A player holds a `lane_play::PlayState` per param, in fixed arrays sized
+chain (a kit's FX and arp, an audio track's), and the song holds a `TrackPlayer` for its own params, the master's
+chain (`Song::track_player()`; `Song::reads()` gives it on the render). A player holds a `lane_play::PlayState` per param, in fixed arrays sized
 by the engine's counts, stepped over the lanes of the sets it is bound to through `PublishedSource` handles: lanes as
 `playedLane()` gives them (the working copy while recording, the published snapshot, or in record mode the model's),
 bases from the published bases, a cable set's records and routing from its snapshot (the routing held while bound).
-Each instrument (a synth, a MIDI or CV track, a kit) also holds an `ExpressionPlayer` for its active clip: a block per
-expression set it plays (a melodic clip's own mono set, each melodic row's, each sound-drum row's), each on its own
-schedule since a row may play from its own position. Every player steps on one `LaneEngine` (its countdowns, the step
+Each instrument (a synth, a MIDI or CV track, a kit) also holds a `ClipPlayer` for its active clip: a block per set
+it plays outside the sound family, each on its own schedule since a row may play from its own position. A block's
+kind is data, the sink it reports to and how its slots are keyed: `kMonoExpression` (a clip's own expression),
+`kRowExpression` (each melodic row's and each kit row's, the receiver the row's drum), `kClipCCs` (a MIDI clip's CC
+lanes, keyed by CC number with room for every CC, sending each change through `MIDIInstrument::ccValueChanged` and
+taking the manager's schedule at its bind), `kClipArp` (a MIDI or CV clip's own arp set, which
+`NonAudioInstrument::renderOutput` reads) and `kRowArp` (a MIDI or gate drum row's arp set, which the kit's per-row arp
+reads). Every player steps on one `LaneEngine` (its countdowns, the step
 of each due lane, the tick interpolation, the drift-back): an owner differs only in its sets, how it indexes their
 slots and what it does with their changes. Each collection records the player bound to it (`ParamCollection::binding()`,
-and `playedByPlayers()` once one ever was); a collection that goes unbinds it first. A manager steps and ticks only the
-sets no player is bound to (`processCurrentPos`/`tickSamples` with `onlyUnplayed`): a MIDI clip's CCs and MIDI and gate
-drum rows' sets until P5-4a2b2b2.
+and `playedByPlayers()` once one ever was); a collection that goes unbinds it first. No manager steps or ticks a set on the
+render: `AutoParam` has no render step or tick (P5-4a2b2b2), and every set the render plays is bound to a player.
 
 - **What reads it.** Every render reader takes `players::ParamReads` (`unpatched(p)`, `patched(p)`, `depth(c)`, the arp
   values, the routing's program and destinations, ...). `Sound::reads()` and `Output::track_reads()` give the player on
@@ -316,25 +321,24 @@ drum rows' sets until P5-4a2b2b2.
   a clip or row whose player no switch has bound binds it when it next steps. Players bind on events, not by polling:
   a row inserted, deleted or swapped (`NoteRowVector`'s primitives), an expression set created and a publish each
   announce themselves (`ParamCollection::noteSetChanged`), and only a block that follows an announcement walks the
-  players (`players::playBlock`: late binds, counted as `playerLateBinds`; re-points; follows; the expression players
+  players (`players::playBlock`: late binds, counted as `playerLateBinds`; re-points; follows; the clip players
   refreshed, each row keeping where it stands). Host builds re-check the old walk every block and count a player left
   on sets nobody announced (`RS-PLAYER-BINDINGS`). A player plays a set, not a manager: a row added, deleted or moved
-  moves its manager, and the player only re-points to it, keeping its cursors. An expression player's room for rows
+  moves its manager, and the player only re-points to it, keeping its cursors. A clip player's room for rows
   is made off the render (`players::reserveExpressionRoom`, the most rows of any of the instrument's clips), so a launch
   on the render binds into it with no allocation. The audio take loop keeps every played value across its rebind (`TrackPlayer::keep`), and a
   cable relayout (a cable added, removed or re-polarised) each surviving cable's cursor.
 - **Stepping.** A clip's or row's `processCurrentPos` hands its player what its manager took (`players::stepParams`,
-  an `Advance`): the player keeps the manager's schedule, its own countdown and each set's, and steps each automated
-  lane due, reporting its next event; the expression set's player steps that set (`Binding::advance_set`), the manager
-  steps what no player plays, and the clip comes back at the earliest. Every site that cuts a manager's or a collection's countdown short (an
+  an `Advance`): each binding of the manager's sets steps (an instance's player once for all it plays, the clip player
+  each of its sets: `Binding::advance_set`), keeping its own countdown, stepping each automated lane due and reporting
+  its next event, and the clip comes back at the earliest. The song's set steps where the song's manager stepped (the
+  arranger; in session only while recording to the arrangement) and ticks at the song's tick. Every site that cuts a manager's or a collection's countdown short (an
   automation edit, a seek, a publish, a staged repeat) calls `scheduleNow()`, which tells the player
   (`Binding::schedule_now` / `schedule_all_now`); a ping-pong turns its interpolations (`Binding::pingponged`); a set
   read from the model recounts its automated lanes before each advance (a recording changes them with no publish). It
   follows the managers' seeks and grabs (a playhead move, `Binding::sought`/`grabbed`). While recording it writes the
   drift-back into the lane's working copy, with the checks around it: the stray trailing node, the latch with no copy,
-  E483. It ticks at the block's tick sites (the expression player once per block for all its sets), where the manager
-  ticks what no player plays (`players::paramsToTick`). A
-  lane whose nodes change keeps its cursor and meets them at the next node, as a manager's does.
+  E483. It ticks at the block's tick sites (the clip player once per block for all its sets). A lane whose nodes change keeps its cursor and meets them at the next node, as a manager's does.
 - **The reactions.** A change to a value a player plays (a step, a tick, a seek or grab, a command, a follow) is
   reported to its owner (`ChangeSink`): a `SoundPlayer`'s Sound runs `playedValueChanged` (the param LPF,
   `recalculatePatchingToParam`, the arp rate, the reverb flag, `setupPatching` on a source crossing silence, the view
@@ -351,12 +355,13 @@ drum rows' sets until P5-4a2b2b2.
 - **The value playing now** (`players::shownValue`, `playingValue`): every interaction reader of a played value — the
   shown facts, the knob's old value, the automation editor, an edit's old value and its consequence, the delay and
   stutter reactions, a clone's values (`takePlayedValuesFrom`), the old values `AutoParam`'s edits notify with — reads
-  the player playing the lane, else the manager. An interaction write still writes the manager's cursor (until
+  the player playing the lane, else the manager (the song's included: its volume, tempo and reverb reads, the
+  performance view's knob positions, the arranger's tempo at a position). Adopting a manager's cursors at a bind sees
+  through the host poison (`PlayedSetCore::adopt_cursors`). An interaction write still writes the manager's cursor (until
   P5-4a2c); nothing reads it back as a played value.
-- **The checks.** Render songs and the drivers count every manager step or tick of a set a player plays, and every
-  manager step of an expression set a player should play (`RS-PLAYER-MANAGERS steps= ticks= expression=`, all zero);
-  `RS-MIDI-OUT` and `RS-CV` pin what a MIDI or CV instrument sends, in order. Host builds write `players::kPoison` into a bound set's manager cursors
-  at each bind and block (restored at an unbind), so a reader left reading a manager reads that, not a played value.
+- **The checks.** No manager steps or ticks a set on the render: those paths are gone (P5-4a2b2b2), so every set the
+  render plays has a player; `RS-MIDI-OUT` and `RS-CV` pin what a MIDI or CV instrument sends, in order. Host builds
+  write `players::kPoison` into a bound set's manager cursors at each bind and block (restored at an unbind), so a reader left reading a manager reads that, not a played value.
   Device builds do neither.
 
 Still the managers': a MIDI clip's CCs and MIDI and gate drum rows (P5-4a2b2b2); bend ranges, read from the expression

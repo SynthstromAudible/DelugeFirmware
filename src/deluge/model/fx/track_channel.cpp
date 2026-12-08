@@ -81,13 +81,12 @@ TrackChannel::~TrackChannel() {
 	const bool stuttering = currentSong != nullptr && currentSong->live.stutter.isStuttering(core());
 	if (skipping_) {
 		if (!rendered && !recording && !stuttering) {
-			// Still nothing to process: the chain stays off, and only the params move on
+			// Still nothing to process: the chain stays off (its player moves the params on)
 			rendered_last_time = false;
 			if (!compressor_reset_while_skipping_) {
 				core().compressor().dsp().reset();
 				compressor_reset_while_skipping_ = true;
 			}
-			tickParamAutomation(modelStack, paramManager, output.size(), block);
 			return;
 		}
 		stopSkipping(reads);
@@ -123,22 +122,7 @@ TrackChannel::~TrackChannel() {
 	// Add the channel's audio to the output
 	std::ranges::transform(channel_audio, output, output.begin(), std::plus{});
 
-	tickParamAutomation(modelStack, paramManager, output.size(), block);
-
 	reassessSkipping(reads, recording || stuttering);
-}
-
-void TrackChannel::tickParamAutomation(ModelStackWithTimelineCounter* modelStack, ParamManager& paramManager,
-                                       size_t frames, const ChannelBlock& block) {
-	if (playbackHandler.isEitherClockActive() && (playbackHandler.ticksLeftInCountIn == 0) && block.is_clip_active) {
-		// The track's sets are its player's to tick: its manager ticks what is left
-		ParamManagerForTimeline& params = *paramManager.toForTimeline();
-		if (deluge::players::paramsToTick(params)) {
-			ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
-			    modelStack->addOtherTwoThingsButNoNoteRow(block.tick_owner, &paramManager);
-			deluge::players::tickParams(params, *modelStackWithThreeMainThings, static_cast<int32_t>(frames));
-		}
-	}
 }
 
 int32_t TrackChannel::samplesUntilTailsEnd(const players::ParamReads& reads) {

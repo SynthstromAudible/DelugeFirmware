@@ -95,6 +95,8 @@
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/engines/cv_engine.h"
+#include "processing/players/player_commands.h"
+#include "processing/players/playing_value.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "processing/stem_export/stem_export.h"
@@ -2603,9 +2605,9 @@ void Song::deleteSoundsWhichWontSound() {
 deluge::effects::MasterChainInputs Song::renderAudio(std::span<StereoSample> outputBuffer,
                                                      deluge::dsp::Q<31>* reverbBuffer, int32_t sideChainHitPending) {
 
+	const deluge::players::ManagerReads songParams{paramManager}; // what plays: the song's track player
 	const deluge::dsp::Q<27> volumePostFX = live.master_channel.conversions().volume(
-	    paramManager.getUnpatchedParamSet()->getKnob(
-	        deluge::bridge::unpatchedIndex(deluge::host::chains::param::kVolume)),
+	    reads(songParams).knob(deluge::bridge::unpatchedIndex(deluge::host::chains::param::kVolume)),
 	    deluge::model::volume_from_knob);
 	// The outputs take the halved volume's word as their reverb adjust
 	const int32_t reverbAmountAdjust = halve_floor(volumePostFX).raw();
@@ -2658,14 +2660,8 @@ deluge::effects::MasterChainInputs Song::renderAudio(std::span<StereoSample> out
 
 	if (playbackHandler.isEitherClockActive() && !playbackHandler.ticksLeftInCountIn
 	    && currentPlaybackMode == &arrangement) {
-		const bool result = params::kMaxNumUnpatchedParams > 32
-		                        ? paramManager.getUnpatchedParamSetSummary()->whichParamsAreInterpolating[0]
-		                              || paramManager.getUnpatchedParamSetSummary()->whichParamsAreInterpolating[1]
-		                        : paramManager.getUnpatchedParamSetSummary()->whichParamsAreInterpolating[0];
-		if (result) {
-			ModelStackWithThreeMainThings* modelStackWithThreeMainThings = addToModelStack(modelStack);
-			paramManager.tickSamples(outputBuffer.size(), modelStackWithThreeMainThings);
-		}
+		// The song's track player ticks its params
+		trackPlayer_.tick_samples(static_cast<int32_t>(outputBuffer.size()));
 	}
 	AudioEngine::logAction("done render");
 	return master;
@@ -4829,7 +4825,7 @@ void Song::setParamsInAutomationMode(bool newState) {
 
 		// Back up the unautomated values
 		for (int32_t p = 0; p < params::kMaxNumUnpatchedParams; p++) {
-			live.unautomated_param_values[p] = unpatchedParams->params[p].getCurrentValue();
+			live.unautomated_param_values[p] = deluge::players::shownValue(*unpatchedParams, p); // what plays
 		}
 	}
 
@@ -4840,6 +4836,9 @@ void Song::setParamsInAutomationMode(bool newState) {
 		for (int32_t p = 0; p < params::kMaxNumUnpatchedParams; p++) {
 			if (unpatchedParams->params[p].isAutomated(*unpatchedParams->docForParam(p))) {
 				unpatchedParams->params[p].setPlayed(live.unautomated_param_values[p]);
+				// ...and where the song's player plays it, as an interaction write reaches it
+				deluge::players::postPlayed(*unpatchedParams, p, deluge::players::PlayerCommand::Kind::TEMPORARY,
+				                            live.unautomated_param_values[p]);
 			}
 		}
 	}
@@ -6317,8 +6316,10 @@ ModelStackWithAutoParam* Song::getModelStackWithParam(ModelStackWithThreeMainThi
 void Song::updateBPMFromAutomation() {
 	// There seems to be a param manager bug where it occasionally reports unautomated params as 0 so just ignore
 	// that
-	int32_t currentTempo = currentSong->paramManager.getUnpatchedParamSet()->getValue(
-	    deluge::bridge::unpatchedIndex(deluge::host::chains::param::kTempo));
+	// What plays: the song's track player where it plays the song's params
+	const deluge::players::ManagerReads manager{currentSong->paramManager};
+	int32_t currentTempo =
+	    currentSong->reads(manager).unpatched(deluge::bridge::unpatchedIndex(deluge::host::chains::param::kTempo));
 	if (currentTempo && currentTempo != intBPM) {
 		setBPMInner((float)currentTempo / 100, false);
 		intBPM = currentTempo;

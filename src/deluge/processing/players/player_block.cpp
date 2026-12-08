@@ -29,7 +29,7 @@
 #include "playback/playback_handler.h"
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
-#include "processing/players/expression_player.h"
+#include "processing/players/clip_player.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 
@@ -43,9 +43,6 @@ namespace deluge::players {
 uint32_t playerLateBinds = 0;
 uint32_t playerDemandBinds = 0;
 uint32_t playerManagerReads = 0;
-uint32_t soundFamilyManagerSteps = 0;
-uint32_t soundFamilyManagerTicks = 0;
-uint32_t expressionManagerSteps = 0;
 uint32_t expressionManagerReactions = 0;
 uint32_t playerReactions = 0;
 uint32_t soundLpfReactions = 0;
@@ -64,30 +61,6 @@ void noteManagerRead() {
 #endif
 }
 
-namespace {
-[[maybe_unused]] bool soundFamilySet(ParamCollection& collection) {
-	// Any tier: a playback step is the render's work, which a host harness may run outside its render block. Only a
-	// player's sets are ever played by one: an expression set never is
-	return collection.playedByPlayers();
-}
-} // namespace
-
-void noteManagerStep([[maybe_unused]] ParamCollection& collection) {
-#if ALPHA_OR_BETA_VERSION && defined(DELUGE_HOST)
-	if (soundFamilySet(collection)) {
-		soundFamilyManagerSteps++;
-	}
-#endif
-}
-
-void noteManagerTick([[maybe_unused]] ParamCollection& collection) {
-#if ALPHA_OR_BETA_VERSION && defined(DELUGE_HOST)
-	if (soundFamilySet(collection)) {
-		soundFamilyManagerTicks++;
-	}
-#endif
-}
-
 bool onRenderTier() {
 	return memory::onRenderTier();
 }
@@ -98,32 +71,6 @@ Binding* playerOf(ParamManagerForTimeline& manager) {
 	return first != nullptr && first != manager.getExpressionParamSet() ? first->binding() : nullptr;
 }
 
-namespace {
-/// Whether the expression set @p stack's manager holds is one a player plays (a2b2b1): a melodic instrument's clip or
-/// row, or a sound drum's row; a MIDI or gate drum's row is not (a2b2b2).
-[[maybe_unused]] bool expressionIsPlayers(const ModelStackWithThreeMainThings& stack) {
-	if (const NoteRow* row = stack.getNoteRowAllowNull(); row != nullptr && row->drum != nullptr) {
-		return row->drum->type == DrumType::SOUND;
-	}
-	const auto* clip = static_cast<const Clip*>(stack.getTimelineCounterAllowNull());
-	if (clip == nullptr || clip->output == nullptr) {
-		return false;
-	}
-	const OutputType type = clip->output->type;
-	return type == OutputType::SYNTH || type == OutputType::MIDI_OUT || type == OutputType::CV;
-}
-
-/// The probe: @p manager is about to step its expression set itself, where a player should play it.
-void noteExpressionStep([[maybe_unused]] ParamManagerForTimeline& manager,
-                        [[maybe_unused]] const ModelStackWithThreeMainThings& stack) {
-#if ALPHA_OR_BETA_VERSION && defined(DELUGE_HOST)
-	if (manager.unplayedExpressionAutomated() && expressionIsPlayers(stack)) {
-		expressionManagerSteps++;
-	}
-#endif
-}
-} // namespace
-
 std::optional<int32_t> stepParams(ParamManagerForTimeline& manager, ModelStackWithThreeMainThings& stack,
                                   int32_t ticksSinceLast, bool reversed, bool didPingpong, bool mayInterpolate) {
 	std::optional<int32_t> next;
@@ -132,33 +79,30 @@ std::optional<int32_t> stepParams(ParamManagerForTimeline& manager, ModelStackWi
 			next = std::min(next.value_or(*ticks), *ticks);
 		}
 	};
-	Binding* player = playerOf(manager);
-	ParamCollection* expression = manager.getExpressionParamSet();
-	Binding* expressionPlayer = expression != nullptr ? expression->binding() : nullptr;
-	if (player != nullptr || expressionPlayer != nullptr) {
-		const Advance advance = advanceAt(stack, ticksSinceLast, reversed, didPingpong, mayInterpolate);
-		if (player != nullptr) {
-			earliest(player->advance(advance));
+	// Each binding of the manager's sets: an instance's player steps once for all it plays; a binding that keeps a
+	// schedule per set (the clip player) steps each of its sets
+	std::optional<Advance> advance;
+	const auto advanceNow = [&]() -> const Advance& {
+		if (!advance) {
+			advance = advanceAt(stack, ticksSinceLast, reversed, didPingpong, mayInterpolate);
 		}
-		if (expressionPlayer != nullptr && expressionPlayer != player) {
-			earliest(expressionPlayer->advance_set(*expression, advance));
+		return *advance;
+	};
+	Binding* stepped = nullptr;
+	for (ParamCollectionSummary* summary = manager.summaries; summary->paramCollection != nullptr; summary++) {
+		Binding* binding = summary->paramCollection->binding();
+		if (binding == nullptr) {
+			continue;
 		}
-	}
-	// What no player plays, its manager steps (a MIDI clip's CCs, a MIDI drum row's sets, until a2b2b2)
-	if (manager.unplayedMightContainAutomation()) {
-		noteExpressionStep(manager, stack);
-		manager.processCurrentPos(&stack, ticksSinceLast, reversed, didPingpong, mayInterpolate, true);
-		earliest(manager.ticksTilNextEvent);
+		if (binding->schedules_per_set()) {
+			earliest(binding->advance_set(*summary->paramCollection, advanceNow()));
+		}
+		else if (binding != stepped) {
+			stepped = binding;
+			earliest(binding->advance(advanceNow()));
+		}
 	}
 	return next;
-}
-
-bool paramsToTick(ParamManagerForTimeline& manager) {
-	return manager.unplayedInterpolating();
-}
-
-void tickParams(ParamManagerForTimeline& manager, ModelStackWithThreeMainThings& stack, int32_t samples) {
-	manager.tickSamples(samples, &stack, true);
 }
 
 project::lane_play::Recording recordingAt(const ModelStackWithNoteRow& stack) {
@@ -271,7 +215,7 @@ void forEachPlayer(::Song& song, Visit visit) {
 
 /// Call @p visit with each instrument's expression player and the clip it should play (its active instrument clip).
 template <class Visit>
-void forEachExpressionPlayer(::Song& song, Visit visit) {
+void forEachClipPlayer(::Song& song, Visit visit) {
 	for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
 		if (output->type != OutputType::SYNTH && output->type != OutputType::KIT && output->type != OutputType::MIDI_OUT
 		    && output->type != OutputType::CV) {
@@ -279,7 +223,7 @@ void forEachExpressionPlayer(::Song& song, Visit visit) {
 		}
 		auto& instrument = *static_cast<Instrument*>(output);
 		if (auto* clip = static_cast<InstrumentClip*>(output->getActiveClip())) {
-			visit(instrument.expression_player(), *clip);
+			visit(instrument.clip_player(), *clip);
 		}
 	}
 }
@@ -311,9 +255,12 @@ void reserveExpressionRoom(::Song& song) {
 		const OutputType type = clip->output->type;
 		if (type == OutputType::SYNTH || type == OutputType::KIT || type == OutputType::MIDI_OUT
 		    || type == OutputType::CV) {
+			// A kit's row may give two sets (a MIDI or gate drum's arp and expression)
+			const int32_t perRow = type == OutputType::KIT ? 2 : 1;
 			grew = static_cast<Instrument*>(clip->output)
-			           ->expression_player()
-			           .reserve_rows(static_cast<int32_t>(std::ssize(static_cast<InstrumentClip*>(clip)->noteRows)))
+			           ->clip_player()
+			           .reserve_rows(perRow
+			                         * static_cast<int32_t>(std::ssize(static_cast<InstrumentClip*>(clip)->noteRows)))
 			       || grew;
 		}
 	}
@@ -330,6 +277,15 @@ void playBlock(::Song& song) {
 	const uint32_t changes = ParamCollection::anySetChanges();
 	const bool changed = changes != followed;
 	followed = changes;
+	// The song's own params: its track player, bound to the song's manager (adopting its cursors: the song's manager
+	// is stepped only in the arranger, so they hold what plays elsewhere). Checked every block, as nothing may announce
+	// a song swapped in (a load publishes before an armed swap, whose old song's blocks take the announcements)
+	if (song.paramManager.containsAnyMainParamCollections() && !song.track_player().plays(song.paramManager)) {
+		song.track_player().unbind(); // its cursors back first (host: what the poison covered), then adopted
+		bindTo(song.track_player(), &song.paramManager, false,
+		       Position{.pos = song.getLastProcessedPos(), .length = song.getLoopLength()});
+		song.track_player().adopt_manager_cursors();
+	}
 	if (!changed) {
 		// Nothing was published and no structure changed (a row, a drum, a clip's sets: each edit announces itself
 		// through ParamCollection::noteSetChanged): every player already plays what it should, so no walk
@@ -341,7 +297,8 @@ void playBlock(::Song& song) {
 			}
 			player.poison(); // a reader left reading the manager reads the sentinel, every block
 		});
-		forEachExpressionPlayer(song, [&](ExpressionPlayer& player, InstrumentClip& clip) {
+		song.track_player().poison();
+		forEachClipPlayer(song, [&](ClipPlayer& player, InstrumentClip& clip) {
 			if (!player.plays(clip)) {
 				playerStaleBindings++;
 			}
@@ -350,7 +307,8 @@ void playBlock(::Song& song) {
 #endif
 		return;
 	}
-	forEachExpressionPlayer(song, [&](ExpressionPlayer& player, InstrumentClip& clip) {
+	song.track_player().follow(Position{.pos = song.getLastProcessedPos(), .length = song.getLoopLength()});
+	forEachClipPlayer(song, [&](ClipPlayer& player, InstrumentClip& clip) {
 		if (!player.plays(clip)) {
 			player.bind(&clip); // its rows changed: the same sets keep where they stand, new rows join
 		}

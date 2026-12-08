@@ -41,7 +41,7 @@ struct Position {
 };
 
 /// @brief Which of an instance's sets a slot is in, for whoever reacts to its changes.
-enum class SetKind : uint8_t { UNPATCHED, PATCHED, CABLES, ARP, EXPRESSION };
+enum class SetKind : uint8_t { UNPATCHED, PATCHED, CABLES, ARP, EXPRESSION, CCS };
 
 /// @brief Told when a slot's played value changes (not at a bind, whose switch work covers it).
 class ChangeSink {
@@ -61,6 +61,10 @@ struct PlayedSlot {
 	int32_t base{};             ///< the published base when last looked at
 	bool float_interpolation{}; ///< the lane interpolates in float
 	bool stale{}; ///< derived by a bind and not yet stepped at a node (or taken); all-zero, so a set clears by memset
+#ifdef DELUGE_HOST
+	mutable int32_t unpoisoned{}; ///< host: the manager cursor's value the poison last covered (restored at unbind)
+	mutable bool poisoned{};
+#endif
 };
 
 /// @brief Each slot's key and cursor, kept across a rebind.
@@ -85,6 +89,9 @@ public:
 	          std::span<const bool> float_slots = {});
 	/// @brief Bind to nothing: the slots keep their values and are no longer stepped.
 	void unbind() {
+#ifdef DELUGE_HOST
+		restore_cursors(); // a set no player plays again holds what a device's cursor would (never the sentinel)
+#endif
 		source_ = {};
 		count_ = 0;
 		automated_ = 0;
@@ -144,6 +151,16 @@ public:
 	[[nodiscard]] bool any_automated() const { return automated_ != 0; }
 	/// @brief Whether any of the first 32 slots is interpolating: the manager's check before it ticks by ticks.
 	[[nodiscard]] bool interpolating_low() const;
+	/// @brief Mirror a manager's interpolating flag (as its summary kept it: set at a step's end, read before the
+	///        next step's tick by ticks) instead of reading the slots: @p now is the flag as it stands.
+	void mirror_interpolating(bool now) { interpolating_flag_ = now ? 1 : 0; }
+	/// @brief A step of the set ended: a mirrored flag takes what its slots now hold, as the manager's summary did.
+	void note_stepped() {
+		if (interpolating_flag_ >= 0) {
+			interpolating_flag_ = -1;
+			interpolating_flag_ = interpolating_low() ? 1 : 0;
+		}
+	}
 	/// @brief [render] Count @p ticks off the countdown to the set's next event, as a manager's set does.
 	/// @return Whether it ran out: the set steps now, and its steps bring the countdown in (bring_in).
 	bool due(int32_t ticks) {
@@ -163,7 +180,16 @@ public:
 	/// @brief Host test instrumentation: the manager's cursor of each slot whose base is held apart from it takes
 	///        kPoison, so an interaction reader left reading a bound set's manager reads that, not a played value.
 	void poison_cursors() const;
+	/// @brief Host test instrumentation: put back what the poison covered in each manager cursor (an unbind).
+	void restore_cursors() const;
 #endif
+	/// @brief Each slot carries on from its manager cursor as it stands (on host, what the poison covered where the
+	///        cursor holds the sentinel).
+	void adopt_cursors();
+	/// @brief Each manager cursor takes its slot's state, the reverse of adopt_cursors(): a set released by a player
+	///        whose switch work reads its manager (a MIDI clip's CCs: a later seek sends what differs from it) leaves
+	///        it where it played, as next's manager, which stepped it, did.
+	void return_cursors() const;
 	/// @brief Turn each interpolating cursor round (a ping-pong), as a manager's set turns its interpolating params.
 	void reverse_interpolations();
 	/// @brief Move each interpolating cursor on by @p samples (or @p ticks), looking only at slots that may be moving.
@@ -185,6 +211,7 @@ private:
 	ChangeSink* sink_{};
 	SetKind kind_{SetKind::UNPATCHED};
 	PublishedSource source_;
+	int8_t interpolating_flag_{-1}; ///< a mirrored manager flag (-1: read the slots)
 	uint32_t generation_{};
 	int32_t count_{};
 	int32_t automated_{};      ///< slots whose lane has nodes

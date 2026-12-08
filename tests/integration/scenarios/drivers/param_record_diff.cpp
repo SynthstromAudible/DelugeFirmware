@@ -211,16 +211,6 @@ void renderBlockStart() {
 		std::fprintf(io.err, "the render's unheld lane was written\n");
 		probeFailed = true;
 	}
-	if (deluge::players::soundFamilyManagerSteps != 0 || deluge::players::soundFamilyManagerTicks != 0) {
-		std::fprintf(io.err, "managers stepped %u and ticked %u lanes of sets players play\n",
-		             deluge::players::soundFamilyManagerSteps, deluge::players::soundFamilyManagerTicks);
-		probeFailed = true;
-	}
-	if (deluge::players::expressionManagerSteps != 0) {
-		std::fprintf(io.err, "managers stepped %u expression sets players play\n",
-		             deluge::players::expressionManagerSteps);
-		probeFailed = true;
-	}
 	if (deluge::players::playerStaleBindings != 0) {
 		std::fprintf(io.err, "%u blocks found a player playing sets no event announced\n",
 		             deluge::players::playerStaleBindings);
@@ -269,17 +259,19 @@ uint32_t renderUndoCallsNow() {
 #endif
 }
 
-// Step @p lane at its clip's position as the render's block steps it: its start (the players follow what changed),
-// then the player playing its set, where one does (its lanes all due now), else its manager.
+// Step @p lane at its clip's position as the render's block steps it: its start (the players bind and follow what
+// changed), then the player playing its set (its lanes all due now). No manager steps a lane on the render.
 void stepLane(ModelStackWithAutoParam* lane, bool reversed) {
-	if (deluge::players::Binding* player = lane->paramCollection->binding()) {
-		deluge::players::playBlock(*currentSong); // the block's start: the player follows what changed, as the render's
-		player->schedule_all_now();
-		player->schedule_now(*lane->paramCollection);
-		(void)player->advance(deluge::players::advanceAt(*lane, 0, reversed, false, true));
+	deluge::players::playBlock(*currentSong); // the block's start: the player follows what changed, as the render's
+	deluge::players::Binding* player = lane->paramCollection->binding();
+	if (player == nullptr) {
+		std::fprintf(io.err, "a lane the render steps plays from no player\n");
+		probeFailed = true;
 		return;
 	}
-	lane->autoParam->processCurrentPos(lane, reversed, false, true, false);
+	player->schedule_all_now();
+	player->schedule_now(*lane->paramCollection);
+	(void)player->advance(deluge::players::advanceAt(*lane, 0, reversed, false, true));
 }
 
 // Run the script through the live-record path. With @p loopLength non-zero the positions scale to 0..5/6 of the loop,
@@ -740,6 +732,12 @@ void clipCases(Song* song) {
 	for (InstrumentClip* clip : {synth, kit, midi}) {
 		if (clip != nullptr) {
 			arm(clip);
+			// Recorded as the render records it: the clip its output plays, whose sets its player binds (only a clip
+			// its output plays is stepped on the render)
+			if (clip->output->getActiveClip() != clip) {
+				alignas(ModelStackWithTimelineCounter) char active[MODEL_STACK_MAX_SIZE];
+				(void)clip->output->setActiveClip(setupModelStackWithTimelineCounter(active, song, clip));
+			}
 		}
 	}
 

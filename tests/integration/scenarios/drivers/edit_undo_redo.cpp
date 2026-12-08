@@ -75,6 +75,7 @@
 #include "model/instrument/kit.h"
 #include "model/instrument/live_note.h"
 #include "model/instrument/melodic_instrument.h"
+#include "model/instrument/midi_instrument.h"
 #include "model/model_stack.h"
 #include "model/note/copied_note_row.h"
 #include "model/note/note.h"
@@ -95,6 +96,7 @@
 #include "modulation/automation/auto_param.h"
 #include "modulation/automation/record_events.h"
 #include "modulation/automation/working_copies.h"
+#include "modulation/midi/midi_param_collection.h"
 #include "modulation/params/arp_param_set.h"
 #include "modulation/params/lane_publication.h"
 #include "modulation/params/lane_snapshot.h"
@@ -122,6 +124,7 @@
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
 #include "ui/scenes/bind/ports/note_writes.h"
+#include "util/output_trace.h"
 #include "util/render_model_writes.h"
 #include "util/structural_edit_probe.h"
 
@@ -6436,9 +6439,9 @@ void expressionReactsOnceTarget(Song* song) {
 		if (lane == nullptr || lane->autoParam == nullptr || !lane->laneView().empty()) {
 			continue; // an unautomated lane: one edit is one value change
 		}
-		synth.expression_player().reserve_rows(static_cast<int32_t>(std::ssize(clip->noteRows)));
-		synth.expression_player().bind(clip); // a set created by the stack above joins the clip's player
-		check(lane->paramCollection->binding() == &synth.expression_player(),
+		synth.clip_player().reserve_rows(static_cast<int32_t>(std::ssize(clip->noteRows)));
+		synth.clip_player().bind(clip); // a set created by the stack above joins the clip's player
+		check(lane->paramCollection->binding() == &synth.clip_player(),
 		      "expression-reacts-once: the clip's expression plays from its instrument");
 		const std::optional<deluge::project::ParamAddress> address = deluge::edits::addressFor(*lane);
 		if (!address) {
@@ -6479,9 +6482,9 @@ void releaseCancelsOnceTarget(Song* song) {
 			continue;
 		}
 		ExpressionParamSet& set = *row.paramManager.getExpressionParamSet();
-		synth.expression_player().reserve_rows(static_cast<int32_t>(std::ssize(clip->noteRows)));
-		synth.expression_player().bind(clip);
-		check(set.binding() == &synth.expression_player(), "release-cancels-once: the row plays from its instrument");
+		synth.clip_player().reserve_rows(static_cast<int32_t>(std::ssize(clip->noteRows)));
+		synth.clip_player().bind(clip);
+		check(set.binding() == &synth.clip_player(), "release-cancels-once: the row plays from its instrument");
 		players::postPlayed(set, 1, players::PlayerCommand::Kind::OVERRIDE, 0x10000000, 0x1000);
 		check(set.binding()->overriding(set, 1), "release-cancels-once: the note-on overrides the row's lane");
 		set.cancelAllOverriding(); // the release
@@ -6510,7 +6513,7 @@ void expressionRowsFollowEditsTarget(Song* song) {
 		if (std::ssize(clip->noteRows) < 2) {
 			continue;
 		}
-		players::ExpressionPlayer& player = synth.expression_player();
+		players::ClipPlayer& player = synth.clip_player();
 		const auto owner_of_set = [&](const ParamCollection* set) -> const NoteRow* {
 			for (const NoteRow& row : clip->noteRows) {
 				if (const_cast<NoteRow&>(row).paramManager.getExpressionParamSet() == set) {
@@ -6607,7 +6610,7 @@ void expressionRoomTarget(Song* song) {
 		if (clip->noteRows.empty()) {
 			continue;
 		}
-		players::ExpressionPlayer& player = synth.expression_player();
+		players::ClipPlayer& player = synth.clip_player();
 		const auto block = [&] {
 			AudioExcludedSection section;
 			players::playBlock(*song);
@@ -6643,6 +6646,223 @@ void expressionRoomTarget(Song* song) {
 			}
 		}
 		block();
+		actionLogger.deleteAllLogs();
+		return;
+	}
+}
+
+// A playing MIDI clip's CC lanes play from its instrument's clip player: an edit to one sends one CC, from the
+// player, none from the collection's notify; a CC lane made while it plays is played from the next block start.
+void midiClipCCsTarget(Song* song) {
+	namespace players = deluge::players;
+	std::fprintf(io.out, "# target midi-clip-ccs\n");
+	const auto block = [&] {
+		AudioExcludedSection section;
+		players::playBlock(*song);
+	};
+	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+		if (output->type != OutputType::MIDI_OUT || output->getActiveClip() == nullptr) {
+			continue;
+		}
+		auto& midi = *static_cast<MIDIInstrument*>(output);
+		auto* clip = static_cast<InstrumentClip*>(output->getActiveClip());
+		MIDIParamCollection* ccs = clip->paramManager.getMIDIParamCollection();
+		if (ccs == nullptr) {
+			continue;
+		}
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithThreeMainThings* owner = setupModelStackWithThreeMainThingsButNoNoteRow(
+		    memory, song, deluge::model::owner_of(midi), clip, &clip->paramManager);
+		ParamCollectionSummary* summary = clip->paramManager.getMIDIParamCollectionSummary();
+		ModelStackWithAutoParam* lane =
+		    ccs->getAutoParamFromId(owner->addParamCollectionAndId(ccs, summary, 74), true); // made if absent
+		if (lane == nullptr || lane->autoParam == nullptr) {
+			continue;
+		}
+		block();
+		check(ccs->binding() == &midi.clip_player() && midi.clip_player().played(*ccs, 74).has_value(),
+		      "midi-clip-ccs: a CC lane made while playing plays from its instrument");
+		const std::optional<deluge::project::ParamAddress> address = deluge::edits::addressFor(*lane);
+		if (!address || !lane->laneView().empty()) {
+			continue; // an unautomated lane: one edit is one value change
+		}
+		const int32_t value = players::shownValue(*lane) ^ 0x40000000;
+		const uint32_t sentBefore = deluge::output_trace::midi.count;
+		deluge::edits::Context ctx{*song, song->project};
+		deluge::edits::SetParamValue edit{*address, value, 0, 0, deluge::edits::SetParamValue::Resolve::WRITE};
+		if (deluge::edits::apply(ctx, edit) != Error::NONE) {
+			continue;
+		}
+		check(deluge::output_trace::midi.count - sentBefore == (song->isOutputActiveInArrangement(&midi) ? 1u : 0u),
+		      "midi-clip-ccs: one CC sent for one edit");
+		check(players::shownValue(*lane) == value, "midi-clip-ccs: the player plays the edit");
+		// Released (a launch of another clip), the CC set's manager cursor holds what played: a later launch's seek
+		// compares against it to decide which CCs to send, as next's cursor, which the manager stepped, did
+		// (the cursor made stale, as a device's is once the player steps the lane and no manager does)
+		block();
+		const int32_t played = midi.clip_player().played(*ccs, 74).value_or(value);
+		{
+			AudioExcludedSection section;
+			lane->autoParam->setPlayed(played ^ 0x1000);
+			midi.clip_player().unbind();
+		}
+		check(lane->autoParam->play_state().value == played,
+		      "midi-clip-ccs: a released CC block leaves its manager cursor where it played");
+		ccs->noteSetChanged(); // the walk binds it again
+		block();
+		actionLogger.deleteAllLogs();
+		return;
+	}
+}
+
+// The song's own params play from the track player the song holds (P5-4a2b2b2): the walk binds the song's set to it,
+// a master param edited in session reaches it (master_knob_in_session), and the arranger's step of the song's set
+// advances the player (song_params_from_player; no manager can step it: none plays on the render).
+void songParamsTarget(Song* song) {
+	namespace players = deluge::players;
+	using deluge::modulation::params::UNPATCHED_DELAY_AMOUNT;
+	std::fprintf(io.out, "# target song-params\n");
+	const auto block = [&] {
+		AudioExcludedSection section;
+		players::playBlock(*song);
+	};
+	if (!song->paramManager.containsAnyMainParamCollections()) {
+		return;
+	}
+	block();
+	check(song->track_player().plays(song->paramManager), "song-params: the song's set plays from its track player");
+	// A song swapped in with nothing announced after it (a load publishes before an armed swap, whose old song's blocks
+	// take the announcements) is bound at the next block all the same
+	{
+		AudioExcludedSection section;
+		song->track_player().unbind();
+	}
+	block();
+	block();
+	check(song->track_player().plays(song->paramManager),
+	      "song-params: the song's player binds at the next block with nothing announced (a song swap)");
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithAutoParam* lane =
+	    song->setupModelStackWithSongAsTimelineCounter(memory)->getUnpatchedAutoParamFromId(UNPATCHED_DELAY_AMOUNT);
+	if (lane == nullptr || lane->autoParam == nullptr || !lane->laneView().empty()) {
+		return; // an unautomated lane: one edit is one value
+	}
+	const std::optional<deluge::project::ParamAddress> address = deluge::edits::addressFor(*lane);
+	if (!address) {
+		return;
+	}
+	const int32_t before = players::shownValue(*lane);
+	const int32_t value = before ^ 0x20000000;
+	deluge::edits::Context ctx{*song, song->project};
+	deluge::edits::SetParamValue edit{*address, value, 0, 0, deluge::edits::SetParamValue::Resolve::WRITE};
+	if (deluge::edits::apply(ctx, edit) != Error::NONE) {
+		return;
+	}
+	block();
+	const players::ManagerReads manager{song->paramManager};
+	check(song->track_player().unpatched(UNPATCHED_DELAY_AMOUNT) == value,
+	      "song-params: a master param edited in session reaches the song's track player");
+	check(song->reads(manager).unpatched(UNPATCHED_DELAY_AMOUNT) == value,
+	      "song-params: the render's reads of the master take the track player's value");
+	alignas(ModelStackWithThreeMainThings) char stepMemory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithThreeMainThings* stack =
+	    setupModelStackWithSong(stepMemory, song)
+	        ->addTimelineCounter(song)
+	        ->addOtherTwoThingsButNoNoteRow(&song->live.master_channel, &song->paramManager);
+	{
+		AudioExcludedSection section;
+		(void)players::stepParams(song->paramManager, *stack, 1, false, false, true);
+	}
+	check(song->track_player().unpatched(UNPATCHED_DELAY_AMOUNT) == value,
+	      "song-params: the step keeps the player's unautomated value");
+	deluge::edits::SetParamValue back{*address, before, 0, 0, deluge::edits::SetParamValue::Resolve::WRITE};
+	(void)deluge::edits::apply(ctx, back);
+	block();
+
+	// Leaving automation mode (the arranger stopped, session played) puts the master's unautomated values back where
+	// the player plays them, not only in the manager's cursor
+	song->setParamsInAutomationMode(true); // backs up `before`
+	ParamCollection& globals = *lane->paramCollection;
+	{
+		deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+		(void)deluge::project::setNodeAtPos(*lane->doc(), 0, before ^ 0x10000000, false);
+	}
+	deluge::modulation::markLanesChanged(globals);
+	deluge::modulation::publishDirtyLanes(true);
+	block();
+	players::postPlayed(globals, UNPATCHED_DELAY_AMOUNT, players::PlayerCommand::Kind::TEMPORARY,
+	                    before ^ 0x10000000); // where the arranger's automation left it
+	song->setParamsInAutomationMode(false);
+	block();
+	check(song->track_player().unpatched(UNPATCHED_DELAY_AMOUNT) == before,
+	      "song-params: leaving automation mode puts the master's unautomated value back in its player");
+	{
+		deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+		lane->doc()->nodes.clear();
+	}
+	deluge::modulation::markLanesChanged(globals);
+	deluge::modulation::publishDirtyLanes(true);
+	block();
+	actionLogger.deleteAllLogs();
+}
+
+// A kit's MIDI and gate drum rows play their arp and expression sets from the kit's clip player, and keep doing so
+// when a row loses its drum and gets it back (a drum change announces itself).
+void drumRowsTarget(Song* song) {
+	namespace players = deluge::players;
+	std::fprintf(io.out, "# target drum-rows\n");
+	const auto block = [&] {
+		AudioExcludedSection section;
+		players::playBlock(*song);
+	};
+	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+		if (output->type != OutputType::KIT || output->getActiveClip() == nullptr) {
+			continue;
+		}
+		auto& kit = *static_cast<Kit*>(output);
+		auto* clip = static_cast<InstrumentClip*>(output->getActiveClip());
+		NoteRow* row = nullptr;
+		for (NoteRow& candidate : clip->noteRows) {
+			if (candidate.drum != nullptr
+			    && (candidate.drum->type == DrumType::MIDI || candidate.drum->type == DrumType::GATE)
+			    && candidate.paramManager.getArpParamSet() != nullptr && candidate.row_id()) {
+				row = &candidate;
+				break;
+			}
+		}
+		if (row == nullptr) {
+			continue;
+		}
+		(void)row->paramManager.ensureExpressionParamSetExists(true);
+		kit.clip_player().reserve_rows(2 * static_cast<int32_t>(std::ssize(clip->noteRows)));
+		block();
+		const auto paired = [&](NoteRow& r, const char* what) {
+			check(r.paramManager.getArpParamSet()->binding() == &kit.clip_player()
+			          && r.paramManager.getExpressionParamSet()->binding() == &kit.clip_player(),
+			      what);
+		};
+		paired(*row, "drum-rows: a MIDI or gate drum row's arp and expression play from the kit");
+		check(kit.clip_player().row_arp_values(*row).has_value(), "drum-rows: the kit's arpeggiator reads the player");
+
+		// The row loses its drum and gets it back: each step announced, the row's sets played again
+		deluge::edits::Context ctx{*song, song->project};
+		const deluge::project::ClipId clipId{clip->id()};
+		const deluge::project::NoteRowId rowId = *row->row_id();
+		const std::optional<deluge::project::KitRowId> kitRow = row->doc_kit_row();
+		deluge::edits::SetNoteRowKitRow unlink{clipId, rowId, std::nullopt};
+		if (kitRow && deluge::edits::apply(ctx, unlink, nullptr) == Error::NONE) {
+			block();
+			deluge::edits::SetNoteRowKitRow relink{clipId, rowId, kitRow};
+			check(deluge::edits::apply(ctx, relink, nullptr) == Error::NONE, "drum-rows: the row gets its drum back");
+			block();
+			for (NoteRow& r : clip->noteRows) {
+				if (r.row_id() == rowId && r.paramManager.getArpParamSet() != nullptr) {
+					(void)r.paramManager.ensureExpressionParamSetExists(true);
+					block();
+					paired(r, "drum-rows: a row given its drum back plays from the kit");
+				}
+			}
+		}
 		actionLogger.deleteAllLogs();
 		return;
 	}
@@ -6715,8 +6935,12 @@ void playerShownTarget(Song* song) {
 	    song->setupModelStackWithSongAsTimelineCounter(memory)->getUnpatchedAutoParamFromId(
 	        deluge::modulation::params::UNPATCHED_TEMPO);
 	if (tempo != nullptr && tempo->autoParam != nullptr) {
-		check(players::shownValue(*tempo) == tempo->autoParam->getCurrentValue(),
-		      "player-shown: a set no player plays shows its manager");
+		// The song's params play from its track player (P5-4a2b2b2) where it plays them; else its manager's
+		const int32_t shown = players::shownValue(*tempo);
+		check(song->track_player().plays(song->paramManager)
+		          ? shown == song->track_player().unpatched(deluge::modulation::params::UNPATCHED_TEMPO)
+		          : shown == tempo->autoParam->getCurrentValue(),
+		      "player-shown: the song's params show their track player, or their manager where none plays them");
 	}
 }
 
@@ -8280,6 +8504,9 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	releaseCancelsOnceTarget(song);
 	expressionRowsFollowEditsTarget(song);
 	expressionRoomTarget(song);
+	midiClipCCsTarget(song);
+	drumRowsTarget(song);
+	songParamsTarget(song);
 	playerReactionTarget(song);
 	playerShownTarget(song);
 	playerCommandRaceTarget(song);
@@ -8304,12 +8531,6 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	// The interaction tier's lanes are the render's, after every target's mutations too.
 	laneAgreementTarget(song);
 	check(deluge::modulation::laneSplits == 0, "every lane the interaction tier resolved is the render's");
-	if (deluge::players::soundFamilyManagerSteps != 0 || deluge::players::soundFamilyManagerTicks != 0) {
-		std::fprintf(io.out, "# sound-family managers steps=%u ticks=%u\n", deluge::players::soundFamilyManagerSteps,
-		             deluge::players::soundFamilyManagerTicks);
-	}
-	check(deluge::players::soundFamilyManagerSteps == 0 && deluge::players::soundFamilyManagerTicks == 0,
-	      "no manager stepped or ticked a set a player plays");
 	check(deluge::players::playerStaleBindings == 0, "every change to what a player plays was announced");
 #endif
 	clipListsTarget(song);

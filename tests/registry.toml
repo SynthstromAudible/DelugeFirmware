@@ -43,7 +43,7 @@ runner = "scenario"
 kind = "property"
 status = "gate"
 scenario = "render_song"
-markers = ["RS-LOADED", "RS-RENDER", "RS-VOICES", "RS-TIER-SYNC-AUDIO", "RS-STREAM", "RS-UNDERRUN", "RS-CAPTURE", "RS-PLAYER-MANAGERS"]
+markers = ["RS-LOADED", "RS-RENDER", "RS-VOICES", "RS-TIER-SYNC-AUDIO", "RS-STREAM", "RS-UNDERRUN", "RS-CAPTURE"]
 result = "RS-RESULT failures=0"
 check = "tests/integration/checks/render_song.py"
 builds = ["golden-vt-render"]
@@ -1273,6 +1273,20 @@ areas = ["platform", "host-app", "storage", "model", "dsp", "synth", "effects", 
 env = { RENDER_GENERATED = "RS_MIDI_MPE", RENDER_LAUNCH = "300:3", RENDER_RECORD_OUTPUTS = "1" }
 
 [[harness]]
+name = "render-midi-cc"
+template = "render-song"
+gates = "a MIDI clip's CC lanes, stepped and interpolated across a launch between its clips, send the CCs recorded"
+areas = ["platform", "host-app", "storage", "model", "dsp", "synth", "effects", "ui-browser", "render-data"]
+env = { RENDER_GENERATED = "RS_MIDI_CC", RENDER_LAUNCH = "300:3", RENDER_RECORD_OUTPUTS = "1" }
+
+[[harness]]
+name = "render-cv-arp"
+template = "render-song"
+gates = "a CV clip's arpeggiator, reading its clip's arp set, sets the voltages and gates recorded"
+areas = ["platform", "host-app", "storage", "model", "dsp", "synth", "effects", "ui-browser", "render-data"]
+env = { RENDER_GENERATED = "RS_CV_ARP", RENDER_RECORD_OUTPUTS = "1" }
+
+[[harness]]
 name = "render-cv-expression"
 template = "render-song"
 gates = "a CV instrument's mono pitch bend and row Y set the voltages recorded"
@@ -2174,7 +2188,7 @@ kind = "regression"
 gates = "a knob turned over a kit row's automation while playing overrides it in the row's player at once"
 areas = ["platform", "host-app", "storage", "model", "dsp", "synth", "effects", "ui-browser", "render-data"]
 scenario = "render_song"
-markers = ["RS-LOADED", "RS-RENDER", "RS-SOURCE-EDIT", "RS-KNOB", "RS-PLAYER-MANAGERS"]
+markers = ["RS-LOADED", "RS-RENDER", "RS-SOURCE-EDIT", "RS-KNOB"]
 result = "RS-RESULT failures=0"
 check = "tests/integration/checks/player_override.py"
 env = { RENDER_SOURCE_EDIT = "50", RENDER_KNOB = "300:row:lpf:536870912,700:row:lpf:-536870912" }

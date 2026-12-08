@@ -54,6 +54,12 @@ public:
 	[[nodiscard]] bool has_automation(std::span<PlayedSetCore* const> sets);
 	/// @brief A bind at @p at: the sets step at the next advance.
 	void reset(const Position& at);
+	/// @brief A bind that takes a manager's schedule as it stands (its countdown and the ticks it skipped), so the
+	/// owner
+	///        steps when that manager would have.
+	void take_schedule(const Position& at, int32_t ticks_til_next, int32_t ticks_skipped) {
+		schedule_ = {.ticks_til_next = ticks_til_next, .ticks_skipped = ticks_skipped, .at = at};
+	}
 	/// @brief The owner steps at its next advance (a countdown cut short).
 	void schedule_now() { schedule_.ticks_til_next = 0; }
 	/// @brief Where the owner last played: its bind, or its last advance.

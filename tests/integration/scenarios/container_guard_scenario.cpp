@@ -1097,7 +1097,6 @@ void editLeg() {
 			}
 		}
 		params->paramHasAutomationNow(summary, kVolume);
-		params->ticksTilNextEvent = 0;
 		ModelStackWithThreeMainThings* three =
 		    setupModelStackWithThreeMainThingsButNoNoteRow(memory, currentSong, synth, g_clip, &g_clip->paramManager);
 		g_clip->paramManager.expectEvent(three->getTimelineCounterAllowNull());

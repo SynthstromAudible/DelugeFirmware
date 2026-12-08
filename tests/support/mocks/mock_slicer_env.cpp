@@ -88,8 +88,6 @@ public:
 	Error clone(ParamCollection*& result, bool copyAutomation, int32_t reverseDirectionWithLength) const override {
 		return Error::INSUFFICIENT_RAM;
 	}
-	void tickSamples(int32_t numSamples, ModelStackWithParamCollection* modelStack) override {}
-	void tickTicks(int32_t numSamples, ModelStackWithParamCollection* modelStack) override {}
 	void playbackHasEnded(ModelStackWithParamCollection* modelStack) override {}
 	void grabValuesFromPos(uint32_t pos, ModelStackWithParamCollection* modelStack) override {}
 	void generateRepeats(ModelStackWithParamCollection* modelStack, uint32_t oldLength, uint32_t newLength,
@@ -98,8 +96,6 @@ public:
 	                  bool maySetupPatching) override {}
 	void shiftHorizontally(ModelStackWithParamCollection* modelStack, int32_t amount,
 	                       int32_t effectiveLength) override {}
-	void processCurrentPos(ModelStackWithParamCollection* modelStack, int32_t ticksSinceLast, bool reversed,
-	                       bool didPingpong, bool mayInterpolate) override {}
 	void deleteAllAutomation(Action* action, ModelStackWithParamCollection* modelStack) override {}
 	void nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t offset, int32_t lengthBeforeLoop, Action* action,
 	                                     ModelStackWithParamCollection* modelStack) override {}
