@@ -44,6 +44,7 @@ add_subdirectory(unit)
 if (UNIX AND NOT APPLE)
     add_subdirectory(unit/firmware)
     add_subdirectory(unit/instruments)
+    add_subdirectory(unit/parameters)
 endif ()
 add_subdirectory(hardware)
 
