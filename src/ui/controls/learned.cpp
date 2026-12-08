@@ -66,7 +66,7 @@ bool turns_param(const project::ParamTarget& param) {
 /// The plugin whose descriptor rows a playing output's own params have: a synth's are a sound's, a kit's and an audio
 /// track's are their effects'.
 plugin::PluginId plugin_of(PlayingOutput::Kind kind) {
-	return kind == PlayingOutput::Kind::SYNTH ? plugin::kDelugeInstrument : plugin::kGlobalEffectable;
+	return kind == PlayingOutput::Kind::Synth ? plugin::kDelugeInstrument : plugin::kGlobalEffectable;
 }
 
 /// Move the param of one learned knob @p hit as the CC @p message says. @p playing is the output (none for the song).
@@ -124,7 +124,7 @@ bool move_bend(const LearnedHit& hit, const Owner& owner, Playing& playing, cons
 	}
 	const auto word = static_cast<int32_t>((uint32_t{message.value} << kBendShift) - kBendCentre);
 	const auto [pos, length] = region.value_or(StepRegion{0, 0});
-	return sink.write_param(*address, word, pos, length, Resolution::LEARNED);
+	return sink.write_param(*address, word, pos, length, Resolution::Learned);
 }
 
 /// Offer @p message to @p output's owners in order: its own knobs, then, for a kit, each sound row's on the clip its
@@ -134,7 +134,7 @@ void offer_output(const PlayingOutput& output, HitsOf& hits, const Facts& facts,
                   const Offer& offer) {
 	offer(Owner{.knobs = output.owner, .param_owner = output.param_owner, .plugin = plugin_of(output.kind)},
 	      hits.of(output.owner));
-	if (output.kind != PlayingOutput::Kind::KIT) {
+	if (output.kind != PlayingOutput::Kind::Kit) {
 		return;
 	}
 	for (const KitRow& row : facts.sound_rows(playing.clip_id)) {
@@ -149,7 +149,7 @@ void offer_output(const PlayingOutput& output, HitsOf& hits, const Facts& facts,
 std::optional<PlayingOutput> learnable(uint32_t output_id, const Facts& facts) {
 	for (const PlayingOutput& output : facts.playing_outputs()) {
 		if (output.owner.id == output_id) {
-			return output.kind != PlayingOutput::Kind::OTHER ? std::optional{output} : std::nullopt;
+			return output.kind != PlayingOutput::Kind::Other ? std::optional{output} : std::nullopt;
 		}
 	}
 	return std::nullopt;
@@ -173,7 +173,7 @@ std::optional<int32_t> move_by_cc(const CcMove& move, TakeoverState& state, cons
 	}
 	const auto [pos, length] = move.region.value_or(StepRegion{0, 0});
 	(void)sink.write_param(move.address, value_of_knob(move.address, move.info, new_pos), pos, length,
-	                       Resolution::LEARNED);
+	                       Resolution::Learned);
 	return new_pos;
 }
 

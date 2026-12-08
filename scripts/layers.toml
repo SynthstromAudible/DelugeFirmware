@@ -131,6 +131,7 @@ system = [
 name = "plugin"
 root = "src/plugin"
 prefix = "plugin/"
+clean = true
 may_include = [
     "serialization/",
     "base/panic.h",
@@ -293,12 +294,14 @@ may_include = [
 name = "instruments-float"
 root = "src/instruments/float"
 prefix = "instruments/float/"
+clean = true
 may_include = ["plugin/", "synth/", "dsp/", "base/", "serialization/", "effects/"]
 
 [[library]]
 name = "ui-controls"
 root = "src/ui/controls"
 prefix = "ui/controls/"
+clean = true
 may_include = [
     "project/",
     "plugin/",

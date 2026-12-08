@@ -37,7 +37,7 @@ namespace deluge::effects::kinds {
 
 /// @brief A 64-mode resonator (MI's modal voicing over fp::ModalResonator, four lanes of 16 modes): the input's mono
 /// sum excites it; the spread places its modes between the left and right outputs; dry/wet mixes the input back.
-/// @details Its state is the resonator's (no line memory); its block buffers come from the host, FAST. It is voiced
+/// @details Its state is the resonator's (no line memory); its block buffers come from the host, Fast. It is voiced
 /// once a block, at the block's knobs: a block whose knobs (pitch included) moved glides to them, the resonator ramping
 /// its modes' filter terms and gains across the block.
 template <class H>
@@ -54,7 +54,7 @@ public:
 	static constexpr plugin::ParamId kSpread{5};
 
 	static constexpr plugin::PluginDescriptor descriptor() {
-		return {.id = plugin::PluginId{"deluge.fx.modal"}, .version = 1, .kind = plugin::PluginKind::EFFECT};
+		return {.id = plugin::PluginId{"deluge.fx.modal"}, .version = 1, .kind = plugin::PluginKind::Effect};
 	}
 	static serialization::Value encode(const State& /*state*/, const plugin::CodecContext& /*context*/) {
 		return encode_nothing();
@@ -89,7 +89,7 @@ public:
 		sample_rate_ = activate.sample_rate;
 		max_block_ = activate.max_block;
 		scratch_ = static_cast<float*>(
-		    host.allocate(std::size_t{3} * max_block_ * sizeof(float), alignof(float), plugin::Placement::FAST));
+		    host.allocate(std::size_t{3} * max_block_ * sizeof(float), alignof(float), plugin::Placement::Fast));
 		if (scratch_ == nullptr) {
 			return false;
 		}
@@ -115,7 +115,7 @@ public:
 	plugin::Status process(plugin::EffectBlock& block) {
 		values_.take(block.events);
 		if (block.frames == 0) {
-			return plugin::Status::CONTINUE; // a params flush: the values, nothing rendered, the glide kept for the
+			return plugin::Status::Continue; // a params flush: the values, nothing rendered, the glide kept for the
 			                                 // next block
 		}
 		const uint32_t n = block.frames;
@@ -158,7 +158,7 @@ public:
 			block.right[i] = mix_(dry_right[i], block.right[i], i);
 		}
 		const plugin::Status status = settle(block, input_peak, 1e-5f);
-		if (status == plugin::Status::SLEEP) {
+		if (status == plugin::Status::Sleep) {
 			resonator_.reset();
 		}
 		return status;

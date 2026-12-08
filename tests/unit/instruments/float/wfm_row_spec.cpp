@@ -107,13 +107,13 @@ template <std::size_t N>
 		lanes[l] = defaults();
 		const auto t = static_cast<float>(l * (4 / N)) / 3.f;
 		for (std::size_t k = 0; k < sfp::kWfmOps; ++k) {
-			set(lanes[l], k, WfmOpParam::COARSE, 1.f + (3.f * t) + static_cast<float>(k));
-			set(lanes[l], k, WfmOpParam::FINE, -0.5f + t);
-			set(lanes[l], k, WfmOpParam::DETUNE, 20.f * t);
-			set(lanes[l], k, WfmOpParam::POSITION, t);
-			set(lanes[l], k, WfmOpParam::OUTPUT, 1.f - t);
-			set(lanes[l], k, WfmOpParam::MOD, 0.2f + (0.5f * t));
-			set(lanes[l], k, WfmOpParam::ATTACK, 0.001f + t);
+			set(lanes[l], k, WfmOpParam::Coarse, 1.f + (3.f * t) + static_cast<float>(k));
+			set(lanes[l], k, WfmOpParam::Fine, -0.5f + t);
+			set(lanes[l], k, WfmOpParam::Detune, 20.f * t);
+			set(lanes[l], k, WfmOpParam::Position, t);
+			set(lanes[l], k, WfmOpParam::Output, 1.f - t);
+			set(lanes[l], k, WfmOpParam::Mod, 0.2f + (0.5f * t));
+			set(lanes[l], k, WfmOpParam::Attack, 0.001f + t);
 		}
 		lanes[l][kWfmPhaseDepthBase + 6] = t;
 		lanes[l][kWfmPositionDepthBase + 19] = -t;
@@ -256,7 +256,7 @@ describe wfm_row_spec_body("the Wavetable FM engine row", ${
 		const f32 f1 = 440.f / kContext.sample_rate;
 		for (const auto& [coarse, ratio] : {std::pair{2.4f, 2.f}, std::pair{2.6f, 3.f}, std::pair{0.6f, 0.5f}}) {
 			std::vector<float> v = defaults();
-			set(v, 0, WfmOpParam::COARSE, coarse);
+			set(v, 0, WfmOpParam::Coarse, coarse);
 			const auto c = detail::wfm_controls<f32>(std::get<0>(WfmRow::shared_for(busy_sound(), v, kContext)), v,
 			                                         std::span<const PartInput, 1>{&part, 1}, kContext);
 			expect(c.op[0].frequency).to_equal(f1 * ratio);
@@ -273,8 +273,8 @@ describe wfm_row_spec_body("the Wavetable FM engine row", ${
 
 	it("clamps note 127 at coarse 32 and fine +1 to the band of its clamped pitch", _ {
 		std::vector<float> v = defaults();
-		set(v, 1, WfmOpParam::COARSE, 32.f);
-		set(v, 1, WfmOpParam::FINE, 1.f);
+		set(v, 1, WfmOpParam::Coarse, 32.f);
+		set(v, 1, WfmOpParam::Fine, 1.f);
 		const PartInput part{.on = {.note = 127.f}};
 		sfp::WfmSound s = busy_sound();
 		static const std::vector<int16_t> samples(dfp::wavetable::table_samples(2), 0);

@@ -93,52 +93,52 @@ constexpr std::array<Name, kWfmParamCount> kNames = [] {
 	                      .name = std::string_view{kNames[wfm_op_param(k, p)].data()}};
 	FloatParam f = base;
 	switch (p) {
-	case WfmOpParam::COARSE:
+	case WfmOpParam::Coarse:
 		f.min = 0.5f;
 		f.max = 32.f;
 		f.default_value = 1.f;
 		break;
-	case WfmOpParam::FINE:
+	case WfmOpParam::Fine:
 		f.min = -1.f;
 		f.max = 1.f;
 		break;
-	case WfmOpParam::FIXED_HZ:
+	case WfmOpParam::FixedHz:
 		f.min = 1.f;
 		f.max = 10000.f;
 		f.default_value = 440.f;
 		f.space = ModSpace::LOG;
 		break;
-	case WfmOpParam::DETUNE:
+	case WfmOpParam::Detune:
 		f.min = -50.f;
 		f.max = 50.f;
 		break;
-	case WfmOpParam::POSITION:
+	case WfmOpParam::Position:
 		break;
-	case WfmOpParam::OUTPUT:
+	case WfmOpParam::Output:
 		f.default_value = k == 0 ? 1.f : 0.f;
 		f.space = ModSpace::LEVEL;
 		break;
-	case WfmOpParam::MOD:
+	case WfmOpParam::Mod:
 		f.default_value = 1.f;
 		f.space = ModSpace::LEVEL;
 		break;
-	case WfmOpParam::ATTACK:
+	case WfmOpParam::Attack:
 		f.min = 0.0005f;
 		f.max = 10.f;
 		f.default_value = 0.002f;
 		f.space = ModSpace::LOG;
 		break;
-	case WfmOpParam::DECAY:
+	case WfmOpParam::Decay:
 		f.min = 0.0005f;
 		f.max = 10.f;
 		f.default_value = 0.3f;
 		f.space = ModSpace::LOG;
 		break;
-	case WfmOpParam::SUSTAIN:
+	case WfmOpParam::Sustain:
 		f.default_value = 1.f;
 		f.space = ModSpace::LEVEL;
 		break;
-	case WfmOpParam::RELEASE:
+	case WfmOpParam::Release:
 		f.min = 0.0005f;
 		f.max = 10.f;
 		f.default_value = 0.1f;
@@ -264,29 +264,29 @@ detail::wfm_controls(const synth::fp::WfmStage::Shared& shared, std::span<const 
 		const float f1 = 440.f * std::exp2((note - 69.f) / 12.f) / context.sample_rate;
 		for (std::size_t k = 0; k < kWfmOps; ++k) {
 			const auto lane = [&](WfmOpParam p) { return dsp::fp::lane_of(at(values, wfm_op_param(k, p)), l); };
-			const float fine = std::clamp(std::isnan(lane(WfmOpParam::FINE)) ? 0.f : lane(WfmOpParam::FINE), -1.f, 1.f);
+			const float fine = std::clamp(std::isnan(lane(WfmOpParam::Fine)) ? 0.f : lane(WfmOpParam::Fine), -1.f, 1.f);
 			const float hz =
-			    std::clamp(std::isnan(lane(WfmOpParam::FIXED_HZ)) ? 440.f : lane(WfmOpParam::FIXED_HZ), 1.f, 10000.f);
+			    std::clamp(std::isnan(lane(WfmOpParam::FixedHz)) ? 440.f : lane(WfmOpParam::FixedHz), 1.f, 10000.f);
 			const float detune =
-			    std::clamp(std::isnan(lane(WfmOpParam::DETUNE)) ? 0.f : lane(WfmOpParam::DETUNE), -50.f, 50.f);
+			    std::clamp(std::isnan(lane(WfmOpParam::Detune)) ? 0.f : lane(WfmOpParam::Detune), -50.f, 50.f);
 			// A ratio's frequency is exact (a power of two, or an integer, times f1) until fine moves it
 			float f = hz / context.sample_rate;
 			if (!shared.fixed[k]) {
-				f = f1 * snapped_ratio(lane(WfmOpParam::COARSE));
+				f = f1 * snapped_ratio(lane(WfmOpParam::Coarse));
 				f = fine == 0.f ? f : f * std::exp2(fine / 12.f);
 			}
 			dsp::fp::put_lane(c.op[k].frequency, l, detune == 0.f ? f : f * std::exp2(detune / 1200.f));
 		}
 	}
 	for (std::size_t k = 0; k < kWfmOps; ++k) {
-		c.op[k].position = at(values, wfm_op_param(k, WfmOpParam::POSITION));
-		c.op[k].out = at(values, wfm_op_param(k, WfmOpParam::OUTPUT));
-		c.op[k].mod = at(values, wfm_op_param(k, WfmOpParam::MOD));
+		c.op[k].position = at(values, wfm_op_param(k, WfmOpParam::Position));
+		c.op[k].out = at(values, wfm_op_param(k, WfmOpParam::Output));
+		c.op[k].mod = at(values, wfm_op_param(k, WfmOpParam::Mod));
 		// Seconds to samples at the output rate (the stage's envelopes step in output samples)
-		c.op[k].attack = at(values, wfm_op_param(k, WfmOpParam::ATTACK)) * V{context.sample_rate};
-		c.op[k].decay = at(values, wfm_op_param(k, WfmOpParam::DECAY)) * V{context.sample_rate};
-		c.op[k].sustain = at(values, wfm_op_param(k, WfmOpParam::SUSTAIN));
-		c.op[k].release = at(values, wfm_op_param(k, WfmOpParam::RELEASE)) * V{context.sample_rate};
+		c.op[k].attack = at(values, wfm_op_param(k, WfmOpParam::Attack)) * V{context.sample_rate};
+		c.op[k].decay = at(values, wfm_op_param(k, WfmOpParam::Decay)) * V{context.sample_rate};
+		c.op[k].sustain = at(values, wfm_op_param(k, WfmOpParam::Sustain));
+		c.op[k].release = at(values, wfm_op_param(k, WfmOpParam::Release)) * V{context.sample_rate};
 		for (std::size_t i = 0; i < kWfmOps; ++i) {
 			const auto pair = static_cast<uint32_t>((k * kWfmOps) + i);
 			c.phase_depth[k][i] = at(values, kWfmPhaseDepthBase + pair);

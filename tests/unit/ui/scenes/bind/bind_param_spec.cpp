@@ -51,9 +51,9 @@ constexpr Target kChainLpfOn{.kind = Target::Kind::PARAM,
 
 const Addresses kOnSynth{.slot = kSynth, .clip = kSynthClip};
 const Addresses kOnKitRow{.slot = kDrum, .clip = kKitClip};
-const Addresses kOnKitFx{.chain = kKitChain, .chain_owner = ChainOwner::KIT, .clip = kKitClip};
-const Addresses kOnAudio{.chain = kAudioChain, .chain_owner = ChainOwner::AUDIO_TRACK, .clip = kAudioClip};
-const Addresses kOnSong{.chain = kMasterChain, .chain_owner = ChainOwner::SONG};
+const Addresses kOnKitFx{.chain = kKitChain, .chain_owner = ChainOwner::Kit, .clip = kKitClip};
+const Addresses kOnAudio{.chain = kAudioChain, .chain_owner = ChainOwner::AudioTrack, .clip = kAudioClip};
+const Addresses kOnSong{.chain = kMasterChain, .chain_owner = ChainOwner::Song};
 
 } // namespace
 

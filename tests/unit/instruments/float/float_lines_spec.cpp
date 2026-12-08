@@ -84,9 +84,9 @@ describe float_lines("the float instrument's per-voice lines", ${
 		g_line_bytes = 256;
 		auto rig = std::make_unique<LineRig>();
 		expect(rig->activate(line_state(8))).to_be_true();
-		expect(count(rig->host, plugin::Placement::RENDER, lines_of(12, 288))).to_equal(std::size_t{1}); // 8 + 4 fade slots
+		expect(count(rig->host, plugin::Placement::Render, lines_of(12, 288))).to_equal(std::size_t{1}); // 8 + 4 fade slots
 		for (const auto& [p, a] : rig->host.allocations) {
-			if (a.placement == plugin::Placement::RENDER) {
+			if (a.placement == plugin::Placement::Render) {
 				expect(reinterpret_cast<std::uintptr_t>(p) % 32).to_equal(std::uintptr_t{0}); // NOLINT(*-reinterpret-cast)
 			}
 		}
@@ -99,8 +99,8 @@ describe float_lines("the float instrument's per-voice lines", ${
 		auto rig = std::make_unique<LineRig>();
 		rig->host.refuse_render = true;
 		expect(rig->activate(line_state(8))).to_be_true();
-		expect(count(rig->host, plugin::Placement::RENDER, lines_of(12, 288))).to_equal(std::size_t{0});
-		expect(count(rig->host, plugin::Placement::LARGE, lines_of(12, 288))).to_equal(std::size_t{1});
+		expect(count(rig->host, plugin::Placement::Render, lines_of(12, 288))).to_equal(std::size_t{0});
+		expect(count(rig->host, plugin::Placement::Large, lines_of(12, 288))).to_equal(std::size_t{1});
 		expect(rig->inst.lines_spilled(0)).to_be_true();
 		expect(rig->host.spills.size()).to_equal(std::size_t{1}); // and told its host, which can log or report it
 		expect(rig->host.spills[0].first).to_equal(std::size_t{0});
@@ -122,7 +122,7 @@ describe float_lines("the float instrument's per-voice lines", ${
 		expect(rig->activate(line_state(8))).to_be_true();
 		g_line_bytes = 512;
 		expect(rig->inst.set_state(line_state(8))).to_be_true();
-		expect(count(rig->host, plugin::Placement::RENDER, lines_of(12, 544))).to_equal(std::size_t{1});
+		expect(count(rig->host, plugin::Placement::Render, lines_of(12, 544))).to_equal(std::size_t{1});
 	});
 
 	it("refuses a state whose lines cannot be allocated, keeping nothing of it", _ {

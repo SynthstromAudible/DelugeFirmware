@@ -70,7 +70,7 @@ public:
 	~SlotChain();
 
 	/// @brief One block in place (audio tier): each slot in order, with its pending params and its @p events.
-	/// @return The most active of its slots' statuses: TAIL while any slot rings and none plays on; SLEEP when it has
+	/// @return The most active of its slots' statuses: Tail while any slot rings and none plays on; Sleep when it has
 	/// none.
 	plugin::Status process(std::span<float> left, std::span<float> right, const plugin::Transport& transport,
 	                       std::span<const SlotEvents> events);
@@ -119,7 +119,7 @@ private:
 /// @details Equal gain over the block (the two outputs come from one input, so they are correlated): the new chain
 /// alone at the block's last sample. The slots both chains hold at their head, in the same order, run once and feed
 /// both; a slot @p to took from @p from anywhere else runs once, in @p to. @p events are @p to's.
-/// @return @p to's status (SLEEP without one).
+/// @return @p to's status (Sleep without one).
 plugin::Status crossfade(SlotChain* from, SlotChain* to, std::span<float> left, std::span<float> right,
                          const plugin::Transport& transport, std::span<const SlotEvents> events = {});
 

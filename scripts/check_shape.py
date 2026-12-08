@@ -7,13 +7,18 @@
 
 Principle 3 of docs/dev/code_layout_north_star.md says code outside src/deluge is modern, idiomatic C++23: house
 names, no C arrays, no mutable globals, no macros, no unscoped enums. This script runs those checks
-(tidy_scope.SHAPE_CHECKS) over whole files and counts them per file and check against scripts/tidy_baseline.txt. A
+(tidy_scope.SHAPE_CHECKS) over whole files, adds the house checks clang-tidy cannot express (enumerator_case: a
+one-word ALL-CAPS enumerator, which its CamelCase accepts), and counts them per file and check against
+scripts/tidy_baseline.txt. A
 count may not rise above its row; a file with no row allows none. A file clang-tidy could not parse fails, whatever
 its counts, because no findings from it prove nothing.
 
 --update rewrites the baseline from a full sweep. It lowers rows and drops fixed ones; it refuses to raise a row, to
 write a row for a file that had none (unless the file is a rename of one that had it, or no baseline file exists yet:
-the first recording), and to write any row for a library the table marks clean. A library marked clean allows no
+the first recording), and to write any row for a library the table marks clean. --adopt CHECK records a house check's
+rows once, as a first recording for that check alone, and only while the baseline holds none of them and the check
+is not in enumerator_case.ADOPTED_CHECKS, which names it for good once its rows are recorded. A library marked
+clean allows no
 finding at all, whatever rows remain. Rows of files that no longer exist fail the check; --prune drops them.
 
 Needs build/compile_commands.json (`./dbt configure`) and clang-tidy at tidy_scope.TIDY_VERSION ($CLANG_TIDY, else
@@ -24,11 +29,12 @@ Usage:
     scripts/check_shape.py --all            # check every file in scope
     scripts/check_shape.py --all --update   # rewrite the baseline
     scripts/check_shape.py --all --list     # print every count as file<TAB>check<TAB>count
+    scripts/check_shape.py --all --update --adopt house-enumerator-case   # record a new house check's rows once
     scripts/check_shape.py --prune          # drop the rows of files that no longer exist
 
 Gate shape:
-    every library outside the legacy tree, checked whole file by whole file with clang-tidy's principle-3 checks,
-    has no more findings per file and check than scripts/tidy_baseline.txt holds; a file clang-tidy cannot parse, a
+    every library outside the legacy tree, checked whole file by whole file with clang-tidy's principle-3 checks and
+    the house checks (one-word ALL-CAPS enumerators), has no more findings per file and check than scripts/tidy_baseline.txt holds; a file clang-tidy cannot parse, a
     row for a file that no longer exists, and any finding in a library marked clean all fail
 """
 
@@ -45,6 +51,12 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import check_layers
+from enumerator_case import (
+    ADOPTED_CHECKS,
+    ALL_CAPS_ENUMERATOR,
+    HOUSE_CHECKS,
+    all_caps_enumerators,
+)
 from tidy_scope import (
     SHAPE_CHECKS,
     TIDY_VERSION,
@@ -87,6 +99,16 @@ def shape_counts(findings: Iterable[Finding]) -> Counts:
     return dict(counts)
 
 
+def house_counts(repo: Path, files: Iterable[str]) -> Counts:
+    """The house checks' counts per file: what the shape needs that clang-tidy cannot see."""
+    counts: Counts = {}
+    for file in files:
+        text = (repo / file).read_text(errors="replace")
+        if found := all_caps_enumerators(text):
+            counts[(file, ALL_CAPS_ENUMERATOR)] = len(found)
+    return counts
+
+
 def problems(
     counts: Counts, baseline: Counts, checked: set[str], clean: set[str] = frozenset()
 ) -> list[str]:
@@ -120,12 +142,13 @@ def updated(
     renames: dict[str, str],
     clean: set[str],
     first: bool = False,
+    adopt: str | None = None,
 ) -> tuple[Counts, list[str]]:
     """The baseline a full sweep's @p counts make, and what it refuses to record.
 
     @p renames maps a renamed file's new path to its old one; @p clean is the files of libraries marked clean;
     @p first records everything, and is true only when no baseline file exists (an empty one holds every file at
-    none).
+    none); @p adopt names a house check whose rows are all recorded, as a first recording for that check alone.
     """
     new: Counts = {}
     refused: list[str] = []
@@ -140,7 +163,7 @@ def updated(
         allowed = baseline.get((file, check))
         if allowed is None and file in renames:
             allowed = baseline.get((renames[file], check))
-        if first or (allowed is not None and count <= allowed):
+        if first or check == adopt or (allowed is not None and count <= allowed):
             new[(file, check)] = count
         else:
             refused.append(
@@ -216,17 +239,43 @@ def main(argv: list[str] | None = None, run: Runner | None = None) -> int:
         action="store_true",
         help="drop the baseline rows of files that no longer exist (runs no clang-tidy)",
     )
+    parser.add_argument(
+        "--adopt",
+        metavar="CHECK",
+        help="record a house check's rows once (with --all --update)",
+    )
     parser.add_argument("--repo", type=Path, default=REPO, help=argparse.SUPPRESS)
     parser.add_argument("--baseline", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     if (args.update or args.list) and not args.all:
         print("check_shape: --update and --list need --all", file=sys.stderr)
         return 2
+    if args.adopt is not None and not (args.all and args.update):
+        print("check_shape: --adopt needs --all --update", file=sys.stderr)
+        return 2
+    if args.adopt is not None and args.adopt not in HOUSE_CHECKS:
+        print(
+            f"check_shape: --adopt takes a house check ({', '.join(HOUSE_CHECKS)}), not {args.adopt}",
+            file=sys.stderr,
+        )
+        return 2
 
     repo = args.repo
     config = check_layers.load_config(repo / "scripts" / "layers.toml")
     baseline_path = args.baseline or repo / "scripts" / "tidy_baseline.txt"
     baseline = check_layers.load_baseline(baseline_path)
+    if args.adopt in ADOPTED_CHECKS:
+        print(
+            f"check_shape: {args.adopt} is already adopted (enumerator_case.ADOPTED_CHECKS); its rows only fall",
+            file=sys.stderr,
+        )
+        return 2
+    if args.adopt is not None and any(check == args.adopt for _, check in baseline):
+        print(
+            f"check_shape: the baseline already holds {args.adopt} rows; --adopt records a check once",
+            file=sys.stderr,
+        )
+        return 2
     stale = stale_rows(baseline, repo)
     if args.prune:
         write_baseline(
@@ -259,6 +308,7 @@ def main(argv: list[str] | None = None, run: Runner | None = None) -> int:
         results = list(pool.map(run, files))
     errors = [error for _, file_errors in results for error in file_errors]
     counts = shape_counts(finding for findings, _ in results for finding in findings)
+    counts.update(house_counts(repo, files))
     if errors:
         print("\n".join(errors))
         print(
@@ -280,7 +330,12 @@ def main(argv: list[str] | None = None, run: Runner | None = None) -> int:
     if args.update:
         first = not baseline_path.exists()
         new, refused = updated(
-            counts, baseline, {} if first else staged_renames(repo), clean, first=first
+            counts,
+            baseline,
+            {} if first else staged_renames(repo),
+            clean,
+            first=first,
+            adopt=args.adopt,
         )
         if refused:
             print("\n".join(refused))

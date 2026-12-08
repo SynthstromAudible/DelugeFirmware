@@ -120,7 +120,7 @@ struct Addresses {
 	std::optional<project::SlotAddress> slot; ///< the sound edited
 	std::optional<project::ChainAddress>
 	    chain; ///< the chain edited when no sound is: a kit's, an audio track's, the master's
-	ChainOwner chain_owner{ChainOwner::SONG};        ///< which kind of output holds chain
+	ChainOwner chain_owner{ChainOwner::Song};        ///< which kind of output holds chain
 	std::optional<uint32_t> kit_output;              ///< the kit whose drums an affect-entire write fans out over
 	bool affect_entire{false};                       ///< affect-entire is held on a kit
 	std::optional<project::ClipAddress> clip;        ///< the clip edited: its values, arp, direction or audio

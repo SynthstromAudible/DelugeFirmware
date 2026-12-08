@@ -15,7 +15,7 @@ struct CounterPlugin {
 	static constexpr deluge::plugin::PluginDescriptor descriptor() {
 		return {.id = deluge::plugin::PluginId{"test.counter"},
 		        .version = 1,
-		        .kind = deluge::plugin::PluginKind::INSTRUMENT};
+		        .kind = deluge::plugin::PluginKind::Instrument};
 	}
 	static deluge::serialization::Value encode(const State& s, const deluge::plugin::CodecContext&) {
 		auto map = deluge::serialization::Value::makeMap();
@@ -25,7 +25,7 @@ struct CounterPlugin {
 	static std::expected<void, deluge::plugin::StateError> decode(const deluge::serialization::Value& v, State& s,
 	                                                              const deluge::plugin::CodecContext&) {
 		if (!v.isMap()) {
-			return std::unexpected(deluge::plugin::StateError::NOT_A_MAP);
+			return std::unexpected(deluge::plugin::StateError::NotAMap);
 		}
 		s.value = deluge::serialization::int_of(v.find("value")).value_or(s.value);
 		return {};
@@ -35,7 +35,7 @@ struct CounterPlugin {
 struct OtherPlugin : CounterPlugin {
 	static constexpr deluge::plugin::PluginDescriptor descriptor() {
 		return {
-		    .id = deluge::plugin::PluginId{"test.other"}, .version = 1, .kind = deluge::plugin::PluginKind::INSTRUMENT};
+		    .id = deluge::plugin::PluginId{"test.other"}, .version = 1, .kind = deluge::plugin::PluginKind::Instrument};
 	}
 };
 using deluge::plugin::StateHandle;

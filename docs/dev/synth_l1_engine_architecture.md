@@ -248,7 +248,7 @@ layer sources for resonators, `LAST_NOTE` and `LOWEST_HELD_NOTE` (semitones / 12
 pitch gives the note exactly), and hands each slot its changed values as `ParamValue` events. A kind change resets that
 slot's params to the new kind's defaults, drops the cables onto it, and changes the param list: on a CLAP host the
 instrument asks for a restart and rescans (`params()` is the instance's). A slot still ringing after the last voice
-keeps the instrument at TAIL. **Buses and sends are the song's**, not the instrument's: a return is a track with a
+keeps the instrument at `plugin::Status::Tail`. **Buses and sends are the song's**, not the instrument's: a return is a track with a
 chain and no instrument, a send a level on a track's channel (P5, reusing `SlotChain`); this supersedes the reverb send
 as an instrument's second output port.
 
@@ -312,7 +312,7 @@ survives every lane move with no copy; the pool sets `NoteOn::slot` when the par
 the slot plus one in its state, so a parked lane (value-initialised) touches no line. A line stage renders whole blocks,
 before any fused tail, and keeps nothing in `Shared`: the crossfade's copy and the bank then step it alike over the same
 line (asserted). An engine declares its bytes per slot (`line_bytes(sound)`); the generation allocates the pool's lines
-with `plugin::Placement::RENDER`, on-chip SRAM only (memory class R in the memory layout design), and when there is no
+with `plugin::Placement::Render`, on-chip SRAM only (memory class R in the memory layout design), and when there is no
 room takes the whole pool's lines from SDRAM and counts the spill (`FloatInstrument::lines_spilled`), never moving them
 while the pool lives. A pool is kept across states only while its engine, polyphony and bytes per slot are unchanged. A
 line nobody cleared is never heard: the kernel reads anything older than what it has written since its start as

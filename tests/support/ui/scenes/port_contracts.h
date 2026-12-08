@@ -160,7 +160,7 @@ namespace deluge::ui::scenes::bind::contract {
 ///        refuses only with `accept` false, so set that first.
 [[nodiscard]] inline bool unknown_param_write_is_refused(ui::controls::Sink& sink,
                                                          const project::ParamAddress& nowhere) {
-	return !sink.write_param(nowhere, 1, 0, 0, ui::controls::Resolution::KNOB) && !sink.make_param(nowhere);
+	return !sink.write_param(nowhere, 1, 0, 0, ui::controls::Resolution::Knob) && !sink.make_param(nowhere);
 }
 
 /// @brief Every connected device has a name and settings, and no device names none.

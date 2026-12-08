@@ -45,13 +45,13 @@ inline constexpr ParamId kDryWetParam{0xFFFF};
 
 /// @brief An effect over host H: activation, state, params and the block, as CLAP's plugin has them.
 /// @details activate, deactivate and set_state run on the interaction tier and may allocate through the host (delay
-/// lines LARGE, hot state FAST), returning false, nothing changed, when memory runs out; start_processing,
-/// stop_processing and process run on the audio tier and never allocate. process returns CONTINUE, TAIL (its input is
-/// silent and it still rings) or SLEEP (silent). A param changed between blocks glides across the next block, never
+/// lines Large, hot state Fast), returning false, nothing changed, when memory runs out; start_processing,
+/// stop_processing and process run on the audio tier and never allocate. process returns Continue, Tail (its input is
+/// silent and it still rings) or Sleep (silent). A param changed between blocks glides across the next block, never
 /// stepping at its edge. A kind's params are fixed, so params() is static. The concept requires no note port: a kind
 /// may declare one later through CLAP's note-ports extension.
 template <class E, class H>
-concept effect = InstrumentPlugin<E> && instrument_host<H>
+concept effect = instrument_plugin<E> && instrument_host<H>
                  && requires(E& fx, const E& c, const E::State& state, const Activate& activate, H& host,
                              EffectBlock& block, ParamId id) {
 	                    { E::params() } -> std::same_as<std::span<const FloatParam>>;

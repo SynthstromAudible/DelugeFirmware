@@ -182,7 +182,7 @@ bool stutter_quantize_allowed(const MenuContext& ctx) {
 	if (!ctx.addresses.chain) {
 		return false;
 	}
-	if (ctx.addresses.chain_owner == bind::ChainOwner::SONG) {
+	if (ctx.addresses.chain_owner == bind::ChainOwner::Song) {
 		return true;
 	}
 	const deluge::effects::EffectStates* effects = ctx.ports.tracks->chain_effects(*ctx.addresses.chain);

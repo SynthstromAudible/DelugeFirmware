@@ -50,11 +50,11 @@ constexpr std::size_t kSustainSamples = 8192;
 /// @brief @p bytes from the app's heaps for @p where: FAST on-chip else SDRAM, LARGE SDRAM, RENDER on-chip only.
 [[nodiscard]] void* allocate_at(std::size_t bytes, std::size_t align, plugin::Placement where) {
 	switch (where) {
-	case plugin::Placement::FAST:
+	case plugin::Placement::Fast:
 		return memory::alloc_fast(bytes, align);
-	case plugin::Placement::RENDER:
+	case plugin::Placement::Render:
 		return memory::alloc_sram(bytes, align);
-	case plugin::Placement::LARGE:
+	case plugin::Placement::Large:
 		break;
 	}
 	return memory::alloc_sdram(bytes, align);
@@ -141,20 +141,20 @@ using Direct = WarpInstrument<BenchHost>;
 	Direct::State state = plain_state();
 	auto& layer = state.layers[0];
 	const std::array<mf::Cable, 14> cables{{
-	    {.source = mf::Source::LFO_1, .target = param(WarpParam::CUTOFF), .slot = 1},
+	    {.source = mf::Source::LFO_1, .target = param(WarpParam::Cutoff), .slot = 1},
 	    {.source = mf::Source::LFO_2, .target = static_cast<uint16_t>(ifp::kLevelParam), .slot = 2},
-	    {.source = mf::Source::LFO_3, .target = param(WarpParam::SLOT1A_DEPTH), .slot = 3},
+	    {.source = mf::Source::LFO_3, .target = param(WarpParam::Slot1aDepth), .slot = 3},
 	    {.source = mf::Source::LFO_4, .target = static_cast<uint16_t>(ifp::kPanParam), .slot = 4},
 	    {.source = mf::Source::MACRO_1, .to_depth = true, .target = 1, .slot = 5},
-	    {.source = mf::Source::NOTE, .target = param(WarpParam::CUTOFF), .slot = 6},
-	    {.source = mf::Source::MPE_X, .target = param(WarpParam::OSC2_TRANSPOSE), .slot = 7},
-	    {.source = mf::Source::RANDOM, .target = param(WarpParam::SLOT1B_DEPTH), .slot = 8},
+	    {.source = mf::Source::NOTE, .target = param(WarpParam::Cutoff), .slot = 6},
+	    {.source = mf::Source::MPE_X, .target = param(WarpParam::Osc2Transpose), .slot = 7},
+	    {.source = mf::Source::RANDOM, .target = param(WarpParam::Slot1bDepth), .slot = 8},
 	    {.source = mf::Source::MACRO_2, .target = static_cast<uint16_t>(ifp::kLfoRateParam), .slot = 9},
-	    {.source = mf::Source::VELOCITY, .target = param(WarpParam::RESONANCE), .slot = 10},
+	    {.source = mf::Source::VELOCITY, .target = param(WarpParam::Resonance), .slot = 10},
 	    {.source = mf::Source::MPE_Z, .target = static_cast<uint16_t>(ifp::kLevelParam), .slot = 11},
 	    {.source = mf::Source::UNISON, .target = static_cast<uint16_t>(ifp::kPanParam), .slot = 12},
-	    {.source = mf::Source::MACRO_3, .target = param(WarpParam::NOISE_LEVEL), .slot = 13},
-	    {.source = mf::Source::LFO_1, .target = param(WarpParam::OSC1_LEVEL), .slot = 14, .curve = 0.5f},
+	    {.source = mf::Source::MACRO_3, .target = param(WarpParam::NoiseLevel), .slot = 13},
+	    {.source = mf::Source::LFO_1, .target = param(WarpParam::Osc1Level), .slot = 14, .curve = 0.5f},
 	}};
 	for (const mf::Cable& c : cables) {
 		layer.cables[layer.cable_count++] = c;
@@ -170,8 +170,8 @@ using Direct = WarpInstrument<BenchHost>;
 	Direct::State state = plain_state();
 	auto& layer = state.layers[0];
 	const std::array<mf::Cable, 4> cables{{
-	    {.source = mf::Source::ENV_2, .target = static_cast<uint16_t>(WarpParam::CUTOFF), .slot = 1},
-	    {.source = mf::Source::ENV_3, .target = static_cast<uint16_t>(WarpParam::SLOT1A_DEPTH), .slot = 2},
+	    {.source = mf::Source::ENV_2, .target = static_cast<uint16_t>(WarpParam::Cutoff), .slot = 1},
+	    {.source = mf::Source::ENV_3, .target = static_cast<uint16_t>(WarpParam::Slot1aDepth), .slot = 2},
 	    {.source = mf::Source::ENV_4, .target = static_cast<uint16_t>(ifp::kPanParam), .slot = 3},
 	    {.source = mf::Source::VELOCITY, .target = static_cast<uint16_t>(ifp::kEnvParam), .slot = 4},
 	}};
@@ -211,8 +211,8 @@ using Direct = WarpInstrument<BenchHost>;
 		return plugin::Event{.offset = 0,
 		                     .body = plugin::ParamValue{.id = plugin::ParamId{static_cast<uint32_t>(p)}, .value = v}};
 	};
-	return {value(ifp::WarpParam::SLOT1A_DEPTH, 0.6f), value(ifp::WarpParam::SLOT1B_DEPTH, 0.3f),
-	        value(ifp::WarpParam::OSC1_LEVEL, 0.6f), value(ifp::WarpParam::OSC2_LEVEL, 0.4f)};
+	return {value(ifp::WarpParam::Slot1aDepth, 0.6f), value(ifp::WarpParam::Slot1bDepth, 0.3f),
+	        value(ifp::WarpParam::Osc1Level, 0.6f), value(ifp::WarpParam::Osc2Level, 0.4f)};
 }
 
 /// The plain state with one post-sum slot of @p kind, id 1.

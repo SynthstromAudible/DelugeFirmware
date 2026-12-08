@@ -135,7 +135,7 @@ describe codec_decode("the Deluge instrument reads every format a sound was save
 		SoundState state;
 		auto decoded = decode(*doc->find("sound"), state, kNewSong);
 		expect(decoded).to_have_error();
-		expect(decoded.error_or(deluge::plugin::StateError::NOT_A_MAP)).to_equal(deluge::plugin::StateError::DUPLICATE_RANGE);
+		expect(decoded.error_or(deluge::plugin::StateError::NotAMap)).to_equal(deluge::plugin::StateError::DuplicateRange);
 	});
 });
 

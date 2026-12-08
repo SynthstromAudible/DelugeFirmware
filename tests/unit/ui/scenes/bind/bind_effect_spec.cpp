@@ -119,7 +119,7 @@ describe bind_effect("an effect target on a sound or a chain", ${
 		expect(audio.read("clippingAmount").value_or(-1)).to_equal(9);
 		expect(master.read("delay/pingPong").value_or(-1)).to_equal(0);
 		expect(kit.read("osc1/type").has_value()).to_be_false();
-		const auto shown = view(effect("clippingAmount"), &fixture.song, on_chain(kAudioChain, ChainOwner::AUDIO_TRACK),
+		const auto shown = view(effect("clippingAmount"), &fixture.song, on_chain(kAudioChain, ChainOwner::AudioTrack),
 		                        fixture.ports());
 		expect(shown.has_value()).to_be_true();
 		if (shown.has_value()) {
@@ -131,9 +131,9 @@ describe bind_effect("an effect target on a sound or a chain", ${
 	it("gives each kind of chain its owner's context", _ {
 		using Owner = deluge::plugin::SettingContext::Owner;
 		using Instrument = deluge::plugin::SettingContext::Instrument;
-		const auto kit = setting_context(kKitChain, ChainOwner::KIT);
-		const auto audio = setting_context(kAudioChain, ChainOwner::AUDIO_TRACK);
-		const auto master = setting_context(kMasterChain, ChainOwner::SONG);
+		const auto kit = setting_context(kKitChain, ChainOwner::Kit);
+		const auto audio = setting_context(kAudioChain, ChainOwner::AudioTrack);
+		const auto master = setting_context(kMasterChain, ChainOwner::Song);
 		expect(kit.owner).to_equal(Owner::KIT);
 		expect(kit.instrument).to_equal(Instrument::KIT);
 		expect(audio.owner).to_equal(Owner::TRACK);
@@ -147,15 +147,15 @@ describe bind_effect("an effect target on a sound or a chain", ${
 
 	it("does not apply saturation on a kit's chain, nor the sidechain on the master's", _ {
 		ModelFixture fixture;
-		const auto clipping = view(effect("clippingAmount"), &fixture.song, on_chain(kKitChain, ChainOwner::KIT),
+		const auto clipping = view(effect("clippingAmount"), &fixture.song, on_chain(kKitChain, ChainOwner::Kit),
 		                           fixture.ports());
 		expect(clipping.has_value()).to_be_true();
 		expect(clipping->applies).to_be_false();
-		const auto attack = view(effect("sidechain/attack"), &fixture.song, on_chain(kMasterChain, ChainOwner::SONG),
+		const auto attack = view(effect("sidechain/attack"), &fixture.song, on_chain(kMasterChain, ChainOwner::Song),
 		                         fixture.ports());
 		expect(attack.has_value()).to_be_true();
 		expect(attack->applies).to_be_false();
-		const auto kit_attack = view(effect("sidechain/attack"), &fixture.song, on_chain(kKitChain, ChainOwner::KIT),
+		const auto kit_attack = view(effect("sidechain/attack"), &fixture.song, on_chain(kKitChain, ChainOwner::Kit),
 		                             fixture.ports());
 		expect(kit_attack.has_value()).to_be_true();
 		if (kit_attack.has_value()) {
@@ -165,9 +165,9 @@ describe bind_effect("an effect target on a sound or a chain", ${
 
 	it("names a chain's choices from the host chains' table and a sound's from the instrument's", _ {
 		ModelFixture fixture;
-		const auto chain = names_at(fixture, "lpfMode", on_chain(kKitChain, ChainOwner::KIT));
+		const auto chain = names_at(fixture, "lpfMode", on_chain(kKitChain, ChainOwner::Kit));
 		expect(chain).to_equal(table_names(deluge::plugin::kGlobalEffectable, "lpfMode",
-		                                   setting_context(kKitChain, ChainOwner::KIT)));
+		                                   setting_context(kKitChain, ChainOwner::Kit)));
 		expect(chain.empty()).to_be_false();
 		const auto sound = names_at(fixture, "lpfMode", {.slot = kDrum});
 		expect(sound).to_equal(table_names(deluge::plugin::kDelugeInstrument, "lpfMode",
@@ -177,7 +177,7 @@ describe bind_effect("an effect target on a sound or a chain", ${
 	it("resolves nothing for a chain the song does not hold, or with no address", _ {
 		ModelFixture fixture;
 		const ChainAddress gone{ChainAddress::Kind::OUTPUT, 77};
-		expect(view(effect("lpfMode"), &fixture.song, on_chain(gone, ChainOwner::KIT), fixture.ports()).has_value())
+		expect(view(effect("lpfMode"), &fixture.song, on_chain(gone, ChainOwner::Kit), fixture.ports()).has_value())
 		    .to_be_false();
 		expect(view(effect("lpfMode"), &fixture.song, {}, fixture.ports()).has_value()).to_be_false();
 		expect(ChainReader(fixture.song, gone, fixture.host.tracks).resolved()).to_be_false();
@@ -186,7 +186,7 @@ describe bind_effect("an effect target on a sound or a chain", ${
 	it("does not resolve a sound target on a chain", _ {
 		ModelFixture fixture;
 		const Target sound{.kind = Target::Kind::SOUND, .path = "lpfMode"};
-		expect(view(sound, &fixture.song, on_chain(kKitChain, ChainOwner::KIT), fixture.ports()).has_value())
+		expect(view(sound, &fixture.song, on_chain(kKitChain, ChainOwner::Kit), fixture.ports()).has_value())
 		    .to_be_false();
 	});
 });

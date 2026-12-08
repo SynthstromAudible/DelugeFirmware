@@ -231,17 +231,17 @@ template <class... Rows>
 [[nodiscard]] std::expected<void, plugin::StateError> decode_state(const serialization::Value& value,
                                                                    State<Rows...>& out) {
 	if (!value.isMap()) {
-		return std::unexpected(plugin::StateError::NOT_A_MAP);
+		return std::unexpected(plugin::StateError::NotAMap);
 	}
 	if (const serialization::Value* layers = value.find("layers"); layers != nullptr && layers->isArray()) {
 		const std::size_t n = std::min(layers->items().size(), kMaxLayers);
 		for (std::size_t l = 0; l < n; ++l) {
 			const serialization::Value& v = layers->items()[l];
 			if (!v.isMap()) {
-				return std::unexpected(plugin::StateError::NOT_A_MAP);
+				return std::unexpected(plugin::StateError::NotAMap);
 			}
 			if (!decode_layer<Rows...>(v, out.layers[l])) {
-				return std::unexpected(plugin::StateError::BAD_VALUE);
+				return std::unexpected(plugin::StateError::BadValue);
 			}
 		}
 		out.layer_count = static_cast<uint8_t>(std::max<std::size_t>(n, 1));

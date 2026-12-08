@@ -69,7 +69,7 @@ public:
 	using State = fp::State<Rows...>;
 
 	static constexpr plugin::PluginDescriptor descriptor() {
-		return {.id = kFloatInstrument, .version = 1, .kind = plugin::PluginKind::INSTRUMENT};
+		return {.id = kFloatInstrument, .version = 1, .kind = plugin::PluginKind::Instrument};
 	}
 	static serialization::Value encode(const State& state, const plugin::CodecContext& /*context*/) {
 		return encode_state<Rows...>(state);
@@ -165,7 +165,7 @@ public:
 			host_ = nullptr;
 			return false;
 		}
-		g.phase.store(Phase::CURRENT, std::memory_order_relaxed);
+		g.phase.store(Phase::Current, std::memory_order_relaxed);
 		current_ = 0;
 		latest_ = 0;
 		start_layers(g);
@@ -178,7 +178,7 @@ public:
 		}
 		pending_.store(-1, std::memory_order_relaxed);
 		for (Gen& g : gens_) {
-			if (g.phase.load(std::memory_order_relaxed) != Phase::FREE) {
+			if (g.phase.load(std::memory_order_relaxed) != Phase::Free) {
 				g.free(*host_);
 			}
 		}
@@ -187,7 +187,7 @@ public:
 		latest_ = -1;
 		notes_ = NoteMap{};
 		effect_host_.reset();
-		chain_status_.fill(plugin::Status::SLEEP);
+		chain_status_.fill(plugin::Status::Sleep);
 		host_ = nullptr;
 	}
 
@@ -235,7 +235,7 @@ public:
 			publish(state_);
 			return false;
 		}
-		g.phase.store(Phase::BUILT, std::memory_order_relaxed);
+		g.phase.store(Phase::Built, std::memory_order_relaxed);
 		pending_.store(slot, std::memory_order_release);
 		latest_ = slot;
 		state_ = state;
@@ -297,7 +297,7 @@ public:
 						notes_.drop_pool(f.layers[l].pool_address(), [&](const Note& n) { report(n); });
 					}
 				}
-				f.phase.store(Phase::RETIRED, std::memory_order_release);
+				f.phase.store(Phase::Retired, std::memory_order_release);
 				fading_ = -1;
 				host_->request_main(); // to free it
 			}
@@ -436,10 +436,10 @@ private:
 		current_ = p;
 		swapped_ = true;
 		Gen& next = gens_[static_cast<std::size_t>(p)];
-		next.phase.store(Phase::CURRENT, std::memory_order_relaxed);
+		next.phase.store(Phase::Current, std::memory_order_relaxed);
 		if (fading_ >= 0) {
 			Gen& old = gens_[static_cast<std::size_t>(fading_)];
-			old.phase.store(Phase::FADING, std::memory_order_relaxed);
+			old.phase.store(Phase::Fading, std::memory_order_relaxed);
 			for (std::size_t l = 0; l < kMaxLayers; ++l) {
 				if (!old.layers[l].handed_on) {
 					old.layers[l].fade_all();
@@ -633,14 +633,14 @@ private:
 	/// Frees the generations the audio tier retired (interaction tier).
 	void reclaim() {
 		for (Gen& g : gens_) {
-			if (g.phase.load(std::memory_order_acquire) == Phase::RETIRED) {
+			if (g.phase.load(std::memory_order_acquire) == Phase::Retired) {
 				g.free(*host_);
 			}
 		}
 	}
 	[[nodiscard]] int free_generation() const {
 		for (std::size_t i = 0; i < gens_.size(); ++i) {
-			if (gens_[i].phase.load(std::memory_order_acquire) == Phase::FREE && static_cast<int>(i) != latest_) {
+			if (gens_[i].phase.load(std::memory_order_acquire) == Phase::Free && static_cast<int>(i) != latest_) {
 				return static_cast<int>(i);
 			}
 		}
@@ -709,13 +709,13 @@ private:
 	void on(const plugin::NoteExpression& e, uint32_t /*offset*/) {
 		notes_.for_each_match(e.note_id, e.port, e.channel, e.key, [&](Note& n) {
 			switch (e.dim) {
-			case plugin::ExpressionDim::TUNING:
+			case plugin::ExpressionDim::Tuning:
 				n.tuning = e.value;
 				break;
-			case plugin::ExpressionDim::BRIGHTNESS:
+			case plugin::ExpressionDim::Brightness:
 				n.brightness = e.value;
 				break;
-			case plugin::ExpressionDim::PRESSURE:
+			case plugin::ExpressionDim::Pressure:
 				n.pressure = e.value;
 				break;
 			}
@@ -906,7 +906,7 @@ private:
 		Gen* g = current_ >= 0 ? &gens_[static_cast<std::size_t>(current_)] : nullptr;
 		Gen* f = fading_ >= 0 ? &gens_[static_cast<std::size_t>(fading_)] : nullptr;
 		std::array<bool, kMaxLayers> fading_done{};
-		chain_status_.fill(plugin::Status::SLEEP);
+		chain_status_.fill(plugin::Status::Sleep);
 		for (std::size_t l = 0; g != nullptr && l < g->layer_count; ++l) {
 			LayerRun<Rows...>& run = g->layers[l];
 			run.rebuild_if_dirty(g->state.layers[l], values_.row[l], context_);
@@ -1010,15 +1010,15 @@ private:
 
 	[[nodiscard]] plugin::Status status() const {
 		if (fading_ >= 0) {
-			return plugin::Status::CONTINUE;
+			return plugin::Status::Continue;
 		}
 		if (current_ >= 0 && gens_[static_cast<std::size_t>(current_)].live_parts() > 0) {
-			return plugin::Status::CONTINUE;
+			return plugin::Status::Continue;
 		}
 		// A chain still ringing after the last voice keeps the instrument live
 		const bool rings =
-		    std::ranges::any_of(chain_status_, [](plugin::Status s) { return s != plugin::Status::SLEEP; });
-		return rings ? plugin::Status::TAIL : plugin::Status::SLEEP;
+		    std::ranges::any_of(chain_status_, [](plugin::Status s) { return s != plugin::Status::Sleep; });
+		return rings ? plugin::Status::Tail : plugin::Status::Sleep;
 	}
 
 	H* host_ = nullptr;
@@ -1057,8 +1057,8 @@ private:
 	SlotHost slot_host_{};                                   ///< What generations build chains with.
 	plugin::Transport transport_{};                          ///< This block's, as the chains take it.
 	bool swapped_ = false;                                   ///< This block took a new generation.
-	std::array<plugin::Status, kMaxLayers> chain_status_{plugin::Status::SLEEP, plugin::Status::SLEEP,
-	                                                     plugin::Status::SLEEP, plugin::Status::SLEEP};
+	std::array<plugin::Status, kMaxLayers> chain_status_{plugin::Status::Sleep, plugin::Status::Sleep,
+	                                                     plugin::Status::Sleep, plugin::Status::Sleep};
 	std::array<float, kMaxBlock> layer_left_{};  ///< The layer buffer a chained layer renders into.
 	std::array<float, kMaxBlock> layer_right_{}; ///< Its right channel.
 	std::array<plugin::EventList<32>, effects::kMaxSlots> slot_lists_{}; ///< Each slot's events this block.

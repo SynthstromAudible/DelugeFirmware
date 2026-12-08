@@ -2459,8 +2459,7 @@ Error Sound::readFromFile(Deserializer& reader, ModelStackWithModControllable* m
 	                                                       song_firmware_version);
 	    !read) {
 		// A form only released firmware wrote (a DX7 on an oscillator) is the upgrader's to convert
-		return read.error() == deluge::plugin::StateError::LEGACY_FORM ? Error::FILE_UNSUPPORTED
-		                                                               : Error::FILE_CORRUPTED;
+		return read.error() == deluge::plugin::StateError::LegacyForm ? Error::FILE_UNSUPPORTED : Error::FILE_CORRUPTED;
 	}
 	effectsBinding_.delay_type_pending = !deluge::effects::saves_delay_type(*element);
 	const deluge::project::SoundRouting routing = deluge::project::decode_routing(*element, *routing_);

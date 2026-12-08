@@ -60,7 +60,7 @@ public:
 	static constexpr dsp::f32 kDriftTime = 32.f;
 
 	static constexpr plugin::PluginDescriptor descriptor() {
-		return {.id = plugin::PluginId{"deluge.fx.ladder"}, .version = 1, .kind = plugin::PluginKind::EFFECT};
+		return {.id = plugin::PluginId{"deluge.fx.ladder"}, .version = 1, .kind = plugin::PluginKind::Effect};
 	}
 	static serialization::Value encode(const State& /*state*/, const plugin::CodecContext& /*context*/) {
 		return encode_nothing();
@@ -140,7 +140,7 @@ public:
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		values_.take(block.events);
 		if (block.frames == 0) {
-			return plugin::Status::CONTINUE; // a params flush: the values, nothing rendered, the glide kept for the
+			return plugin::Status::Continue; // a params flush: the values, nothing rendered, the glide kept for the
 			                                 // next block
 		}
 		const auto response = static_cast<Ladder::Response>(std::lround(values_[kResponse]));
@@ -192,7 +192,7 @@ public:
 		}
 		now_ = target;
 		const plugin::Status status = settle(block, input_peak, 1e-6f);
-		if (status == plugin::Status::SLEEP) {
+		if (status == plugin::Status::Sleep) {
 			filter_ = {};
 		}
 		return status;

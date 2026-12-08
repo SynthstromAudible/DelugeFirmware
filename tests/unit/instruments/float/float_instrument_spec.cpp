@@ -187,7 +187,7 @@ describe float_instrument("the float instrument", ${
 		const Run r = both(state_of(routed_sound()), {}, 2);
 		expect(r.paths_differ).to_equal(std::size_t{0});
 		expect(peak(r.left, 0, r.left.size())).to_equal(0.f);
-		expect(r.status.back() == plugin::Status::SLEEP).to_equal(true);
+		expect(r.status.back()).to_equal(plugin::Status::Sleep);
 	});
 
 	it("sounds a note and ends it after its release", _ {
@@ -200,7 +200,7 @@ describe float_instrument("the float instrument", ${
 		expect(r.ends.size()).to_equal(std::size_t{1});
 		expect(r.ends[0].note_id).to_equal(7);
 		expect(r.ends[0].key).to_equal(int16_t{60});
-		expect(r.status.back() == plugin::Status::SLEEP).to_equal(true);
+		expect(r.status.back()).to_equal(plugin::Status::Sleep);
 	});
 
 	it("releases by key when the note id is a wildcard", _ {
@@ -215,9 +215,9 @@ describe float_instrument("the float instrument", ${
 
 	it("plays a centred note as the pool alone, bit for bit", _ {
 		auto values = defaults();
-		values[static_cast<uint32_t>(WarpParam::OSC2_LEVEL)] = 0.4f;
+		values[static_cast<uint32_t>(WarpParam::Osc2Level)] = 0.4f;
 		Script s;
-		s[0] = {param(WarpParam::OSC2_LEVEL, 0.4f), note_on(0, 1, 60)};
+		s[0] = {param(WarpParam::Osc2Level, 0.4f), note_on(0, 1, 60)};
 		const Run r = both(state_of(routed_sound()), s, 8);
 		expect(r.paths_differ).to_equal(std::size_t{0});
 
@@ -247,7 +247,7 @@ describe float_instrument("the float instrument", ${
 	it("applies a param on the next block", _ {
 		Script s;
 		s[0] = {note_on(0, 1, 60)};
-		s[4] = {param(WarpParam::OSC1_LEVEL, 0.f), param(WarpParam::OSC2_LEVEL, 0.f), param(WarpParam::NOISE_LEVEL, 0.f)};
+		s[4] = {param(WarpParam::Osc1Level, 0.f), param(WarpParam::Osc2Level, 0.f), param(WarpParam::NoiseLevel, 0.f)};
 		const Run r = both(state_of(routed_sound()), s, 10);
 		expect(r.paths_differ).to_equal(std::size_t{0});
 		expect(peak(r.left, 3 * kBlock, 4 * kBlock)).to_be_greater_than(0.01f);
@@ -387,7 +387,7 @@ describe float_instrument("the float instrument", ${
 	it("frees all it allocated, and asked for fast memory", _ {
 		auto rig = std::make_unique<DirectRig>(state_of(routed_sound()));
 		expect(rig->host.allocations.size()).to_equal(std::size_t{1});
-		expect(rig->host.allocations.begin()->second.placement == plugin::Placement::FAST).to_equal(true);
+		expect(rig->host.allocations.begin()->second.placement).to_equal(plugin::Placement::Fast);
 		TestHost& host = rig->host;
 		rig->inst.deactivate();
 		expect(host.allocations.size()).to_equal(std::size_t{0});
@@ -429,19 +429,19 @@ describe float_instrument("the float instrument", ${
 		Direct inst;
 		std::ignore = inst.set_state(state_of(routed_sound()));
 		plugin::ProcessOut none{};
-		const std::array<plugin::Event, 1> early{param(WarpParam::OSC1_LEVEL, 0.2f)};
+		const std::array<plugin::Event, 1> early{param(WarpParam::Osc1Level, 0.2f)};
 		std::ignore = inst.process({.frames = 0, .events = early}, none);
 		std::ignore = inst.activate({.sample_rate = 44100.f, .max_block = kBlock}, host);
-		expect(inst.value(plugin::ParamId{static_cast<uint32_t>(WarpParam::OSC1_LEVEL)})).to_equal(0.2f);
+		expect(inst.value(plugin::ParamId{static_cast<uint32_t>(WarpParam::Osc1Level)})).to_equal(0.2f);
 		inst.deactivate();
 	});
 
 	it("clamps a row param to its range", _ {
 		DirectRig rig{state_of(routed_sound())};
 		Script s;
-		s[0] = {param(WarpParam::RESONANCE, 0.f)};
+		s[0] = {param(WarpParam::Resonance, 0.f)};
 		std::ignore = run(rig, s, 1);
-		expect(rig.inst.value(plugin::ParamId{static_cast<uint32_t>(WarpParam::RESONANCE)})).to_equal(0.5f);
+		expect(rig.inst.value(plugin::ParamId{static_cast<uint32_t>(WarpParam::Resonance)})).to_equal(0.5f);
 	});
 
 	it("ends a note no layer plays at once, booking nothing", _ {
@@ -658,9 +658,9 @@ describe float_instrument("the float instrument", ${
 
 	it("opens the cutoff by velocity in octaves, exactly as the param set there", _ {
 		namespace mf = deluge::synth::matrix_float;
-		const uint16_t cutoff = static_cast<uint16_t>(WarpParam::CUTOFF);
+		const uint16_t cutoff = static_cast<uint16_t>(WarpParam::Cutoff);
 		Script s;
-		s[0] = {param(WarpParam::CUTOFF, 200.f), own(kDepthParam + 1, 0.5f), note_on(0, 1, 60)};
+		s[0] = {param(WarpParam::Cutoff, 200.f), own(kDepthParam + 1, 0.5f), note_on(0, 1, 60)};
 		const Run r = both(with_cables({{.source = mf::Source::VELOCITY, .target = cutoff, .slot = 1}}), s, 6);
 		expect(r.paths_differ).to_equal(std::size_t{0});
 		const mf::Space space{.kind = deluge::plugin::ModSpace::LOG, .min = 20.f, .max = 20000.f};
@@ -674,9 +674,9 @@ describe float_instrument("the float instrument", ${
 
 	it("moves a macro's destination from the block its value arrives", _ {
 		namespace mf = deluge::synth::matrix_float;
-		const auto st = with_cables({{.source = mf::Source::MACRO_1, .target = static_cast<uint16_t>(WarpParam::CUTOFF), .slot = 1}});
+		const auto st = with_cables({{.source = mf::Source::MACRO_1, .target = static_cast<uint16_t>(WarpParam::Cutoff), .slot = 1}});
 		Script still;
-		still[0] = {param(WarpParam::CUTOFF, 200.f), own(kDepthParam + 1, 0.5f), note_on(0, 1, 60)};
+		still[0] = {param(WarpParam::Cutoff, 200.f), own(kDepthParam + 1, 0.5f), note_on(0, 1, 60)};
 		Script moved = still;
 		moved[3] = {own(kMacroParam, 1.f)};
 		const Run a = both(st, still, 6);
@@ -692,16 +692,16 @@ describe float_instrument("the float instrument", ${
 
 	it("runs a layer LFO at its rate, which a macro can raise an octave", _ {
 		namespace mf = deluge::synth::matrix_float;
-		const uint16_t cutoff = static_cast<uint16_t>(WarpParam::CUTOFF);
+		const uint16_t cutoff = static_cast<uint16_t>(WarpParam::Cutoff);
 		const mf::Cable lfo{.source = mf::Source::LFO_1, .target = cutoff, .slot = 1};
 		const float octave = 1.f / (mf::log2(50.f) - mf::log2(0.01f));
 		Script fast;
-		fast[0] = {param(WarpParam::CUTOFF, 800.f), own(kDepthParam + 1, 0.2f), own(kLfoRateParam, 8.f), note_on(0, 1, 60)};
+		fast[0] = {param(WarpParam::Cutoff, 800.f), own(kDepthParam + 1, 0.2f), own(kLfoRateParam, 8.f), note_on(0, 1, 60)};
 		Script raised;
-		raised[0] = {param(WarpParam::CUTOFF, 800.f), own(kDepthParam + 1, 0.2f), own(kLfoRateParam, 4.f),
+		raised[0] = {param(WarpParam::Cutoff, 800.f), own(kDepthParam + 1, 0.2f), own(kLfoRateParam, 4.f),
 		             own(kDepthParam + 2, octave), own(kMacroParam, 1.f), note_on(0, 1, 60)};
 		Script slow;
-		slow[0] = {param(WarpParam::CUTOFF, 800.f), own(kDepthParam + 1, 0.2f), own(kLfoRateParam, 4.f), note_on(0, 1, 60)};
+		slow[0] = {param(WarpParam::Cutoff, 800.f), own(kDepthParam + 1, 0.2f), own(kLfoRateParam, 4.f), note_on(0, 1, 60)};
 		const Run a = both(with_cables({lfo}), fast, 60);
 		const Run b = both(with_cables({lfo, {.source = mf::Source::MACRO_1,
 		                                      .target = static_cast<uint16_t>(kLfoRateParam), .slot = 2}}),
@@ -714,11 +714,11 @@ describe float_instrument("the float instrument", ${
 
 	it("syncs an LFO to the host's tempo and beat", _ {
 		namespace mf = deluge::synth::matrix_float;
-		const uint16_t cutoff = static_cast<uint16_t>(WarpParam::CUTOFF);
+		const uint16_t cutoff = static_cast<uint16_t>(WarpParam::Cutoff);
 		auto synced_lfos = kDefaultLfos;
 		synced_lfos[0].sync = mf::LfoSync::D4;
 		Script s;
-		s[0] = {param(WarpParam::CUTOFF, 800.f), own(kDepthParam + 1, 0.2f), note_on(0, 1, 60)};
+		s[0] = {param(WarpParam::Cutoff, 800.f), own(kDepthParam + 1, 0.2f), note_on(0, 1, 60)};
 		DirectRig synced{with_cables({{.source = mf::Source::LFO_1, .target = cutoff, .slot = 1}}, synced_lfos)};
 		// Half a beat in: a quarter-note LFO locked to the beat is half a cycle on
 		synced.transport = {.tempo = 60.f, .beat = 0.5, .playing = true, .valid = true, .beat_valid = true};
@@ -743,9 +743,9 @@ describe float_instrument("the float instrument", ${
 
 	it("restarts a part LFO with each note", _ {
 		namespace mf = deluge::synth::matrix_float;
-		const mf::Cable lfo{.source = mf::Source::LFO_2, .target = static_cast<uint16_t>(WarpParam::CUTOFF), .slot = 1};
+		const mf::Cable lfo{.source = mf::Source::LFO_2, .target = static_cast<uint16_t>(WarpParam::Cutoff), .slot = 1};
 		Script first;
-		first[0] = {param(WarpParam::CUTOFF, 800.f), own(kEnvParam + 4, 0.005f), own(kDepthParam + 1, 0.3f),
+		first[0] = {param(WarpParam::Cutoff, 800.f), own(kEnvParam + 4, 0.005f), own(kDepthParam + 1, 0.3f),
 		            note_on(0, 1, 60)};
 		Script later = first;
 		later[0].back() = note_on(0, 2, 48);
@@ -764,9 +764,9 @@ describe float_instrument("the float instrument", ${
 		namespace mf = deluge::synth::matrix_float;
 		auto lfos = kDefaultLfos;
 		lfos[0].trigger = mf::LfoTrigger::NOTE;
-		const mf::Cable lfo{.source = mf::Source::LFO_1, .target = static_cast<uint16_t>(WarpParam::CUTOFF), .slot = 1};
+		const mf::Cable lfo{.source = mf::Source::LFO_1, .target = static_cast<uint16_t>(WarpParam::Cutoff), .slot = 1};
 		Script first;
-		first[0] = {param(WarpParam::CUTOFF, 800.f), own(kEnvParam + 4, 0.005f), own(kDepthParam + 1, 0.3f),
+		first[0] = {param(WarpParam::Cutoff, 800.f), own(kEnvParam + 4, 0.005f), own(kDepthParam + 1, 0.3f),
 		            own(kLfoRateParam, 3.f), note_on(0, 1, 60)};
 		Script later = first;
 		later[0].back() = note_on(0, 2, 48);
@@ -1008,11 +1008,11 @@ describe float_instrument("the float instrument", ${
 	it("runs four notes in one bank as each note alone, lane by lane", _ {
 		namespace mf = deluge::synth::matrix_float;
 		// Per-note modulation that differs by lane: velocity and a part LFO onto the cutoff, ENV 2 onto the gain
-		const auto st = with_cables({{.source = mf::Source::VELOCITY, .target = static_cast<uint16_t>(WarpParam::CUTOFF), .slot = 1},
-		                             {.source = mf::Source::LFO_2, .target = static_cast<uint16_t>(WarpParam::CUTOFF), .slot = 2},
+		const auto st = with_cables({{.source = mf::Source::VELOCITY, .target = static_cast<uint16_t>(WarpParam::Cutoff), .slot = 1},
+		                             {.source = mf::Source::LFO_2, .target = static_cast<uint16_t>(WarpParam::Cutoff), .slot = 2},
 		                             {.source = mf::Source::ENV_2, .target = static_cast<uint16_t>(kGainParam), .slot = 3}});
 		const auto setup = [](Script& s) {
-			s[0] = {param(WarpParam::CUTOFF, 600.f), own(kDepthParam + 1, 0.3f), own(kDepthParam + 2, 0.2f),
+			s[0] = {param(WarpParam::Cutoff, 600.f), own(kDepthParam + 1, 0.3f), own(kDepthParam + 2, 0.2f),
 			        own(kDepthParam + 3, 1.f), own(kEnvParam + 5, 0.01f), own(kEnvParam + 8, 0.4f)};
 		};
 		const std::array<float, 4> velocities{0.3f, 0.55f, 0.8f, 1.f};
@@ -1042,18 +1042,18 @@ describe float_instrument("the float instrument", ${
 
 	it("moves a part LFO through a held note, and restarts it when a new state changes its kind", _ {
 		namespace mf = deluge::synth::matrix_float;
-		const mf::Cable lfo{.source = mf::Source::LFO_2, .target = static_cast<uint16_t>(WarpParam::CUTOFF), .slot = 1};
+		const mf::Cable lfo{.source = mf::Source::LFO_2, .target = static_cast<uint16_t>(WarpParam::Cutoff), .slot = 1};
 		const auto st = with_cables({lfo});
 		const auto at_rate = [&](float hz) {
 			Script s;
-			s[0] = {param(WarpParam::CUTOFF, 800.f), own(kDepthParam + 1, 0.3f), own(kLfoRateParam + 1, hz), note_on(0, 1, 60)};
+			s[0] = {param(WarpParam::Cutoff, 800.f), own(kDepthParam + 1, 0.3f), own(kLfoRateParam + 1, hz), note_on(0, 1, 60)};
 			return run(*std::make_unique<DirectRig>(st), s, 30);
 		};
 		// Its rate matters only if it moves
 		expect(relative_gap(at_rate(4.f).left, at_rate(0.05f).left, 30 * kBlock)).to_be_greater_than(1e-2f);
 		// A new state with the same LFOs keeps it running; one whose LFO 2 starts elsewhere restarts it there
 		Script s;
-		s[0] = {param(WarpParam::CUTOFF, 800.f), own(kDepthParam + 1, 0.3f), own(kLfoRateParam + 1, 4.f), note_on(0, 1, 60)};
+		s[0] = {param(WarpParam::Cutoff, 800.f), own(kDepthParam + 1, 0.3f), own(kLfoRateParam + 1, 4.f), note_on(0, 1, 60)};
 		DirectRig plain{st};
 		DirectRig same{st};
 		DirectRig moved{st};
@@ -1074,9 +1074,9 @@ describe float_instrument("the float instrument", ${
 
 	it("keeps a layer LFO running through a new state that keeps its pool", _ {
 		namespace mf = deluge::synth::matrix_float;
-		const auto st = with_cables({{.source = mf::Source::LFO_1, .target = static_cast<uint16_t>(WarpParam::CUTOFF), .slot = 1}});
+		const auto st = with_cables({{.source = mf::Source::LFO_1, .target = static_cast<uint16_t>(WarpParam::Cutoff), .slot = 1}});
 		Script s;
-		s[0] = {param(WarpParam::CUTOFF, 800.f), own(kDepthParam + 1, 0.3f), own(kLfoRateParam, 0.7f), note_on(0, 1, 60)};
+		s[0] = {param(WarpParam::Cutoff, 800.f), own(kDepthParam + 1, 0.3f), own(kLfoRateParam, 0.7f), note_on(0, 1, 60)};
 		DirectRig plain{st};
 		DirectRig edited{st};
 		const Run a = run(plain, s, 30);
@@ -1089,11 +1089,11 @@ describe float_instrument("the float instrument", ${
 
 	it("lets the host modulate a macro and a depth as it modulates any param", _ {
 		namespace mf = deluge::synth::matrix_float;
-		const auto st = with_cables({{.source = mf::Source::MACRO_1, .target = static_cast<uint16_t>(WarpParam::CUTOFF), .slot = 1}});
+		const auto st = with_cables({{.source = mf::Source::MACRO_1, .target = static_cast<uint16_t>(WarpParam::Cutoff), .slot = 1}});
 		Script set;
-		set[0] = {param(WarpParam::CUTOFF, 200.f), own(kDepthParam + 1, 0.5f), own(kMacroParam, 0.75f), note_on(0, 1, 60)};
+		set[0] = {param(WarpParam::Cutoff, 200.f), own(kDepthParam + 1, 0.5f), own(kMacroParam, 0.75f), note_on(0, 1, 60)};
 		Script modulated;
-		modulated[0] = {param(WarpParam::CUTOFF, 200.f), own(kDepthParam + 1, 0.25f), own(kMacroParam, 0.25f),
+		modulated[0] = {param(WarpParam::Cutoff, 200.f), own(kDepthParam + 1, 0.25f), own(kMacroParam, 0.25f),
 		                {.offset = 0, .body = plugin::ParamMod{.id = plugin::ParamId{kMacroParam}, .amount = 0.5f}},
 		                {.offset = 0, .body = plugin::ParamMod{.id = plugin::ParamId{kDepthParam + 1}, .amount = 0.25f}},
 		                note_on(0, 1, 60)};
@@ -1117,11 +1117,11 @@ describe float_instrument("the float instrument", ${
 
 	it("adds the host's modulation to a param as a knob moved", _ {
 		Script set;
-		set[0] = {param(WarpParam::CUTOFF, 1000.f), note_on(0, 1, 60)};
+		set[0] = {param(WarpParam::Cutoff, 1000.f), note_on(0, 1, 60)};
 		Script modulated;
-		modulated[0] = {param(WarpParam::CUTOFF, 500.f),
+		modulated[0] = {param(WarpParam::Cutoff, 500.f),
 		                {.offset = 0,
-		                 .body = plugin::ParamMod{.id = plugin::ParamId{static_cast<uint32_t>(WarpParam::CUTOFF)},
+		                 .body = plugin::ParamMod{.id = plugin::ParamId{static_cast<uint32_t>(WarpParam::Cutoff)},
 		                                          .amount = 500.f}},
 		                note_on(0, 1, 60)};
 		const Run a = both(state_of(routed_sound()), set, 6);
@@ -1133,7 +1133,7 @@ describe float_instrument("the float instrument", ${
 
 	it("scales a cable by a depth cable, and spreads unison parts", _ {
 		namespace mf = deluge::synth::matrix_float;
-		const uint16_t transpose = static_cast<uint16_t>(WarpParam::OSC2_TRANSPOSE);
+		const uint16_t transpose = static_cast<uint16_t>(WarpParam::Osc2Transpose);
 		Direct::State::Layer layer;
 		layer.engine = routed_sound();
 		layer.cables[1] = {.source = mf::Source::VELOCITY, .target = transpose, .slot = 1};
@@ -1194,7 +1194,7 @@ describe float_instrument("the float instrument", ${
 	it("round-trips a layer's cables and LFOs by name", _ {
 		namespace mf = deluge::synth::matrix_float;
 		Direct::State st = state_of(routed_sound());
-		const uint16_t cutoff = static_cast<uint16_t>(WarpParam::CUTOFF);
+		const uint16_t cutoff = static_cast<uint16_t>(WarpParam::Cutoff);
 		st.layers[0].cables[1] = {.source = mf::Source::LFO_1, .target = cutoff, .slot = 2,
 		                          .polarity = mf::Polarity::UNIPOLAR, .invert = true, .curve = 0.5f};
 		st.layers[0].cables[2] = {.source = mf::Source::MACRO_1, .to_depth = true, .target = 2, .slot = 3};

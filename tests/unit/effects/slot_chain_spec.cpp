@@ -153,7 +153,7 @@ describe slot_chain("a slot chain", ${
 		expect(ba->slot(2)).to_equal(ringer);
 		expect(rig.host.allocations).to_equal(std::size_t{1});
 		Block quiet{0.f};
-		expect(static_cast<int>(run(*ba, quiet))).to_equal(static_cast<int>(plugin::Status::TAIL));
+		expect(static_cast<int>(run(*ba, quiet))).to_equal(static_cast<int>(plugin::Status::Tail));
 		bool echoed = false; // the loud block comes back once the ringer's line has gone round
 		for (std::size_t samples = kBlock; samples <= DirectRinger::kLength + kBlock; samples += kBlock) {
 			Block silence{0.f};
@@ -201,19 +201,19 @@ describe slot_chain("a slot chain", ${
 		}
 	});
 
-	it("reports TAIL while a slot rings, SLEEP after", _ {
+	it("reports Tail while a slot rings, Sleep after", _ {
 		Rig rig;
 		std::optional<SlotChain> chain = rig.build(chain_of({gain_slot(1, 1.f), ringer_slot(2)}));
 		Block loud;
-		expect(static_cast<int>(run(*chain, loud))).to_equal(static_cast<int>(plugin::Status::CONTINUE));
+		expect(static_cast<int>(run(*chain, loud))).to_equal(static_cast<int>(plugin::Status::Continue));
 		Block quiet{0.f};
-		expect(static_cast<int>(run(*chain, quiet))).to_equal(static_cast<int>(plugin::Status::TAIL));
-		plugin::Status status = plugin::Status::TAIL;
-		for (int i = 0; i < 100000 && status == plugin::Status::TAIL; ++i) {
+		expect(static_cast<int>(run(*chain, quiet))).to_equal(static_cast<int>(plugin::Status::Tail));
+		plugin::Status status = plugin::Status::Tail;
+		for (int i = 0; i < 100000 && status == plugin::Status::Tail; ++i) {
 			Block silence{0.f};
 			status = run(*chain, silence);
 		}
-		expect(static_cast<int>(status)).to_equal(static_cast<int>(plugin::Status::SLEEP));
+		expect(static_cast<int>(status)).to_equal(static_cast<int>(plugin::Status::Sleep));
 	});
 
 	it("round-trips a nested state", _ {
@@ -284,8 +284,8 @@ describe slot_chain("a slot chain", ${
 				std::ignore = effects::crossfade(&*off, nullptr, outof.left, outof.right, {});
 			}
 			else {
-				std::ignore = b == 2 ? run(*off, into) : plugin::Status::SLEEP;
-				std::ignore = b == 0 ? run(*off, outof) : plugin::Status::SLEEP;
+				std::ignore = b == 2 ? run(*off, into) : plugin::Status::Sleep;
+				std::ignore = b == 0 ? run(*off, outof) : plugin::Status::Sleep;
 			}
 			in_out.insert(in_out.end(), into.left.begin(), into.left.end());
 			out_in.insert(out_in.end(), outof.left.begin(), outof.left.end());
@@ -355,7 +355,7 @@ describe slot_chain("a slot chain", ${
 		Block loud;
 		std::ignore = run(*chain, loud);
 		Block quiet{0.f};
-		expect(run(*chain, quiet)).to_equal(plugin::Status::SLEEP);
+		expect(run(*chain, quiet)).to_equal(plugin::Status::Sleep);
 		const uint32_t before = gain.blocks;
 		const std::array<plugin::Event, 1> half{plugin::Event{.offset = 0, .body = plugin::ParamValue{.id = DirectGain::kGain, .value = 0.5f}}};
 		const std::array<effects::SlotEvents, 1> events{effects::SlotEvents{.slot = 1, .events = half}};

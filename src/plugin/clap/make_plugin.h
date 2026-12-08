@@ -196,7 +196,7 @@ private:
 		float* right = process.audio_outputs[0].data32[1];
 		const std::span<const Event> all = events_.events();
 		std::size_t next = 0;
-		Status status = Status::SLEEP;
+		Status status = Status::Sleep;
 		for (uint32_t start = 0; start < process.frames_count; start += piece_) {
 			const uint32_t n = std::min(piece_, process.frames_count - start);
 			piece_events_.clear();
@@ -225,11 +225,11 @@ private:
 
 	static clap_process_status to_clap_status(Status status) {
 		switch (status) {
-		case Status::CONTINUE:
+		case Status::Continue:
 			return CLAP_PROCESS_CONTINUE;
-		case Status::TAIL:
+		case Status::Tail:
 			return CLAP_PROCESS_TAIL;
-		case Status::SLEEP:
+		case Status::Sleep:
 			return CLAP_PROCESS_SLEEP;
 		}
 		return CLAP_PROCESS_CONTINUE;
@@ -263,7 +263,7 @@ private:
 		}
 		const std::span<const Event> all = events_.events();
 		std::size_t next = 0;
-		Status status = Status::SLEEP;
+		Status status = Status::Sleep;
 		for (uint32_t start = 0; start < process.frames_count; start += piece_) {
 			const uint32_t n = std::min(piece_, process.frames_count - start);
 			piece_events_.clear();
@@ -732,11 +732,11 @@ private:
 		};
 		return &kEffectCost;
 	}
-	/// An effect's tail: endless while its last block rang (TAIL), else none.
+	/// An effect's tail: endless while its last block rang (Tail), else none.
 	static constexpr clap_plugin_tail_t kTail{
 	    .get =
 	        [](const clap_plugin_t* p) {
-		        return self(p).last_status_.load(std::memory_order_relaxed) == Status::TAIL
+		        return self(p).last_status_.load(std::memory_order_relaxed) == Status::Tail
 		                   ? static_cast<uint32_t>(INT32_MAX)
 		                   : 0U;
 	        },
@@ -803,7 +803,7 @@ private:
 	std::vector<FloatParam> frozen_params_; ///< The list the host was told, while rescan_all_due_ (main thread).
 	EventList<kMaxBlockEvents> flushed_;    ///< A params flush's events (main thread; never while processing).
 	NoteEnds<64> ends_;
-	std::atomic<Status> last_status_{Status::SLEEP}; ///< An effect's last block's, for the tail extension.
+	std::atomic<Status> last_status_{Status::Sleep}; ///< An effect's last block's, for the tail extension.
 	uint32_t dropped_ = 0;                           ///< Events past kMaxBlockEvents, for a debugger.
 };
 

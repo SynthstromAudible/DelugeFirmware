@@ -91,7 +91,7 @@ describe menu_context("scenes::menu::context_for", $ {
 		expect(deluge::model::is_none(deluge::ui::scenes::spec::menu_engine(ctx, *f.song).mod)).to_be_false();
 		expect(ctx.addresses.slot.has_value()).to_be_false();
 		expect(ctx.addresses.chain.has_value()).to_be_true();
-		expect(ctx.addresses.chain_owner).to_equal(bind::ChainOwner::KIT);
+		expect(ctx.addresses.chain_owner).to_equal(bind::ChainOwner::Kit);
 	});
 
 	it("edits the selected row when kit_global_fx is false, even with affect-entire on", _ {
@@ -126,7 +126,7 @@ describe menu_context("scenes::menu::context_for", $ {
 		expect(ctx.is_drum).to_be_false();
 		expect(ctx.addresses.slot.has_value()).to_be_false();
 		expect(ctx.addresses.chain.has_value()).to_be_true();
-		expect(ctx.addresses.chain_owner).to_equal(bind::ChainOwner::KIT);
+		expect(ctx.addresses.chain_owner).to_equal(bind::ChainOwner::Kit);
 
 		// A MIDI row selected: the MIDI drum's root, still over the kit's own chain.
 		auto m = spec::make_kit_song();
@@ -203,7 +203,7 @@ describe menu_context("scenes::menu::context_for", $ {
 		expect(ctx.is_performance).to_be_true();
 		expect(ctx.is_song_view).to_be_true();
 		expect(ctx.addresses.chain.has_value()).to_be_true();
-		expect(ctx.addresses.chain_owner).to_equal(bind::ChainOwner::SONG);
+		expect(ctx.addresses.chain_owner).to_equal(bind::ChainOwner::Song);
 		expect(deluge::model::is_none(deluge::ui::scenes::spec::menu_engine(ctx, *f.song).mod)).to_be_false();
 	});
 
@@ -213,7 +213,7 @@ describe menu_context("scenes::menu::context_for", $ {
 
 		expect(root_of(ctx)).to_equal(static_cast<int>(Root::Song));
 		expect(ctx.addresses.chain.has_value()).to_be_true();
-		expect(ctx.addresses.chain_owner).to_equal(bind::ChainOwner::SONG);
+		expect(ctx.addresses.chain_owner).to_equal(bind::ChainOwner::Song);
 	});
 
 	it("keeps the wide and narrow root-UI facts on separate fields, and picks the root from the wide one", _ {

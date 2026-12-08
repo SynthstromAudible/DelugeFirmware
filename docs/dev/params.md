@@ -499,7 +499,7 @@ message itself, so a hit's take is made before the output reads its active clip.
 rows come from `ui::controls::Facts::playing_outputs` and `sound_rows`: an output with no active clip hears nothing.
 `ui::controls::resolve_learned` turns a knob's target into the `ParamAddress` on the owner that plays it (a target outside
 the owner's engine params moves nothing), and `ui::controls::move_by_cc` turns the knob through takeover and writes through
-`ui::controls::Sink::write_param` with `Resolution::LEARNED` (`SetParamValue::Resolve::LEARNED`). As with a gold knob's
+`ui::controls::Sink::write_param` with `Resolution::Learned` (`SetParamValue::Resolve::LEARNED`). As with a gold knob's
 write, the take is made while the arrangement records and a missing cable is made; unlike a gold knob's write, no
 instrument or drum is marked edited. The write keeps the default `Write::USER`, so it makes an undo step and records
 automation. The app reaches the dispatch through `learnedCcToSong`, `learnedCcToOutput` and `learnedPitchBendToOutput`

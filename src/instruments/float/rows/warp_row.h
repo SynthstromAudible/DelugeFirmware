@@ -35,26 +35,26 @@ namespace deluge::instruments::fp {
 
 /// @brief The warp row's params, by id.
 enum class WarpParam : uint32_t {
-	OSC1_LEVEL,     ///< Osc 1 in the mix, 0 to 1.
-	OSC2_LEVEL,     ///< Osc 2 in the mix, 0 to 1.
-	NOISE_LEVEL,    ///< Noise in the mix, 0 to 1.
-	OSC2_TRANSPOSE, ///< Osc 2's pitch over osc 1's, semitones, −48 to 48.
-	SLOT1A_DEPTH,   ///< Osc 1 slot A's depth, 0 to 1.
-	SLOT1B_DEPTH,   ///< Osc 1 slot B's depth, 0 to 1.
-	SLOT2A_DEPTH,   ///< Osc 2 slot A's depth, 0 to 1.
-	SLOT2B_DEPTH,   ///< Osc 2 slot B's depth, 0 to 1.
-	SLOT1A_WET,     ///< Osc 1 slot A's dry/wet, 0 to 1.
-	SLOT1B_WET,     ///< Osc 1 slot B's dry/wet, 0 to 1.
-	SLOT2A_WET,     ///< Osc 2 slot A's dry/wet, 0 to 1.
-	SLOT2B_WET,     ///< Osc 2 slot B's dry/wet, 0 to 1.
-	CUTOFF,         ///< The SVF's cutoff, Hz, 20 to 20000.
-	RESONANCE,      ///< The SVF's Q, 0.5 to 40.
-	SHAPER_AMOUNT,  ///< The shaper slot's amount, 0 to 1.
-	LPG_LEVEL,      ///< The LPG's level: its vactrol's target (FOLLOW) or strike (STRIKE), 0 to 1.
-	LPG_COLOUR,     ///< The LPG's colour, 0 to 1.
-	LPG_DECAY,      ///< The LPG's decay, 0 to 1.
+	Osc1Level,     ///< Osc 1 in the mix, 0 to 1.
+	Osc2Level,     ///< Osc 2 in the mix, 0 to 1.
+	NoiseLevel,    ///< Noise in the mix, 0 to 1.
+	Osc2Transpose, ///< Osc 2's pitch over osc 1's, semitones, −48 to 48.
+	Slot1aDepth,   ///< Osc 1 slot A's depth, 0 to 1.
+	Slot1bDepth,   ///< Osc 1 slot B's depth, 0 to 1.
+	Slot2aDepth,   ///< Osc 2 slot A's depth, 0 to 1.
+	Slot2bDepth,   ///< Osc 2 slot B's depth, 0 to 1.
+	Slot1aWet,     ///< Osc 1 slot A's dry/wet, 0 to 1.
+	Slot1bWet,     ///< Osc 1 slot B's dry/wet, 0 to 1.
+	Slot2aWet,     ///< Osc 2 slot A's dry/wet, 0 to 1.
+	Slot2bWet,     ///< Osc 2 slot B's dry/wet, 0 to 1.
+	Cutoff,        ///< The SVF's cutoff, Hz, 20 to 20000.
+	Resonance,     ///< The SVF's Q, 0.5 to 40.
+	ShaperAmount,  ///< The shaper slot's amount, 0 to 1.
+	LpgLevel,      ///< The LPG's level: its vactrol's target (FOLLOW) or strike (STRIKE), 0 to 1.
+	LpgColour,     ///< The LPG's colour, 0 to 1.
+	LpgDecay,      ///< The LPG's decay, 0 to 1.
 };
-inline constexpr uint32_t kWarpParamCount = static_cast<uint32_t>(WarpParam::LPG_DECAY) + 1;
+inline constexpr uint32_t kWarpParamCount = static_cast<uint32_t>(WarpParam::LpgDecay) + 1;
 
 namespace detail {
 /// @brief The warp controls of each lane of V from the row's @p values (by id, a lane per part) and each lane's note

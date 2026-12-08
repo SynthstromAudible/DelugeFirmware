@@ -150,13 +150,13 @@ describe effect_clap("an effect behind CLAP's ABI", ${
 			std::optional<Hosted> fx = hosted(make_plugin<spec_fx::Ringer>(effect_host.host(), &kRingerDescriptor));
 			expect(fx.has_value()).to_be_true();
 			expect(host.allocations).to_equal(std::size_t{1});
-			expect(static_cast<int>(host.live.begin()->second.second)).to_equal(static_cast<int>(plugin::Placement::LARGE));
+			expect(static_cast<int>(host.live.begin()->second.second)).to_equal(static_cast<int>(plugin::Placement::Large));
 		}
 		expect(host.frees).to_equal(std::size_t{1});
 		expect(host.live.empty()).to_be_true();
 	});
 
-	it("reports its tail: TAIL while ringing, then SLEEP", _ {
+	it("reports its tail: Tail while ringing, then Sleep", _ {
 		spec_fx::Host host;
 		EffectHost<spec_fx::Host> effect_host{host};
 		std::optional<Hosted> fx = hosted(make_plugin<spec_fx::Ringer>(effect_host.host(), &kRingerDescriptor));

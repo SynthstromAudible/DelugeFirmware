@@ -21,19 +21,19 @@ namespace deluge::ui::controls {
 
 std::optional<Logical> map_input(const Board& board, Physical input) {
 	switch (input.kind) {
-	case Physical::Kind::SECTION_BUTTON:
+	case Physical::Kind::SectionButton:
 		if (input.index < board.sections) {
-			return Logical{.kind = Logical::Kind::SECTION, .index = input.index};
+			return Logical{.kind = Logical::Kind::Section, .index = input.index};
 		}
 		break;
-	case Physical::Kind::SLOT_ENCODER:
+	case Physical::Kind::SlotEncoder:
 		if (input.index < board.slots) {
-			return Logical{.kind = Logical::Kind::SLOT, .index = input.index};
+			return Logical{.kind = Logical::Kind::Slot, .index = input.index};
 		}
 		break;
-	case Physical::Kind::SLOT_PRESS:
+	case Physical::Kind::SlotPress:
 		if (board.slot_press && input.index < board.slots) {
-			return Logical{.kind = Logical::Kind::SLOT_PRESS, .index = input.index};
+			return Logical{.kind = Logical::Kind::SlotPress, .index = input.index};
 		}
 		break;
 	}

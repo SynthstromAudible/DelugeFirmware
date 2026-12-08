@@ -290,7 +290,7 @@ std::array<std::vector<float>, 2> knob_by_hand(Hand& hand, std::size_t blocks, f
 	return out;
 }
 
-/// Plucks @p fx with one loud block, then counts the blocks it reports TAIL before SLEEP.
+/// Plucks @p fx with one loud block, then counts the blocks it reports Tail before Sleep.
 template <class Fx>
 std::pair<int, plugin::Status> ring_out(Fx& fx, const Params& params) {
 	std::vector<float> l(kBlock, 0.f), r(kBlock, 0.f);
@@ -300,13 +300,13 @@ std::pair<int, plugin::Status> ring_out(Fx& fx, const Params& params) {
 	plugin::EffectBlock pluck{.frames = kBlock, .events = events, .transport = {}, .left = l, .right = r};
 	std::ignore = fx.process(pluck);
 	int tails = 0;
-	plugin::Status status = plugin::Status::TAIL;
-	while (status == plugin::Status::TAIL && tails < 200000) {
+	plugin::Status status = plugin::Status::Tail;
+	while (status == plugin::Status::Tail && tails < 200000) {
 		std::ranges::fill(l, 0.f);
 		std::ranges::fill(r, 0.f);
 		plugin::EffectBlock quiet{.frames = kBlock, .events = {}, .transport = {}, .left = l, .right = r};
 		status = fx.process(quiet);
-		tails += status == plugin::Status::TAIL ? 1 : 0;
+		tails += status == plugin::Status::Tail ? 1 : 0;
 	}
 	return {tails, status};
 }
@@ -417,22 +417,22 @@ describe fx_kinds("the slot kinds", ${
 		expect(bitwise_equal(ladder_passed[1], in[1])).to_be_true();
 	});
 
-	it("settles to exact silence when its tail has decayed: no subnormal output, SLEEP", _ {
+	it("settles to exact silence when its tail has decayed: no subnormal output, Sleep", _ {
 		auto settles = [&]<class Fx>(Fx& fx, const Params& params) {
 			std::vector<float> l(kBlock, 0.5f), r(kBlock, -0.5f);
 			const std::vector<plugin::Event> events = events_of(params);
 			plugin::EffectBlock loud{.frames = kBlock, .events = events, .transport = {}, .left = l, .right = r};
 			std::ignore = fx.process(loud);
-			plugin::Status status = plugin::Status::TAIL;
+			plugin::Status status = plugin::Status::Tail;
 			bool subnormal = false;
-			for (int b = 0; b < 20000 && status != plugin::Status::SLEEP; ++b) {
+			for (int b = 0; b < 20000 && status != plugin::Status::Sleep; ++b) {
 				std::ranges::fill(l, 0.f);
 				std::ranges::fill(r, 0.f);
 				plugin::EffectBlock quiet{.frames = kBlock, .events = {}, .transport = {}, .left = l, .right = r};
 				status = fx.process(quiet);
 				subnormal = subnormal || std::ranges::any_of(l, [](float s) { return s != 0.f && !std::isnormal(s); });
 			}
-			expect(status).to_equal(plugin::Status::SLEEP);
+			expect(status).to_equal(plugin::Status::Sleep);
 			expect(subnormal).to_be_false();
 			expect(std::ranges::all_of(l, [](float s) { return s == 0.f; })).to_be_true();
 		};
@@ -500,7 +500,7 @@ describe fx_kinds("the slot kinds", ${
 	it("takes the modal bank's terms at once on its first block after it sleeps, a knob changed meanwhile", _ {
 		Running<ModalFx> fx;
 		const auto [tails, end] = ring_out(fx.fx, {{ModalFx::kDamping, 0.2f}});
-		expect(end).to_equal(plugin::Status::SLEEP);
+		expect(end).to_equal(plugin::Status::Sleep);
 		std::ignore = tails;
 		const auto in = input(1);
 		std::vector<float> l = in[0], r = in[1];
@@ -550,15 +550,15 @@ describe fx_kinds("the slot kinds", ${
 		expect(fx.fx.value(Svf::kCutoff)).to_equal(2000.f);
 	});
 
-	it("rings on after a pluck stops (TAIL), then sleeps, string and modal", _ {
+	it("rings on after a pluck stops (Tail), then sleeps, string and modal", _ {
 		Running<StringFx> string;
 		const auto [string_tails, string_end] = ring_out(string.fx, {{StringFx::kDamping, 0.2f}});
 		expect(string_tails).to_be_greater_than(10);
-		expect(string_end).to_equal(plugin::Status::SLEEP);
+		expect(string_end).to_equal(plugin::Status::Sleep);
 		Running<ModalFx> modal;
 		const auto [modal_tails, modal_end] = ring_out(modal.fx, {{ModalFx::kDamping, 0.2f}});
 		expect(modal_tails).to_be_greater_than(10);
-		expect(modal_end).to_equal(plugin::Status::SLEEP);
+		expect(modal_end).to_equal(plugin::Status::Sleep);
 	});
 
 	it("takes the string's lines from the host, LARGE, and frees them", _ {
@@ -568,7 +568,7 @@ describe fx_kinds("the slot kinds", ${
 			expect(fx.activate(kActivate, host)).to_be_true();
 			std::size_t large = 0;
 			for (const auto& [p, a] : host.live) {
-				large += a.second == plugin::Placement::LARGE ? a.first : 0;
+				large += a.second == plugin::Placement::Large ? a.first : 0;
 			}
 			expect(large + 1).to_be_greater_than(dsp::fp::delay::storage_size<dsp::fp::delay::Layout::CONTIGUOUS, float>(StringFx::line_length(kRate)) * sizeof(float));
 			fx.deactivate();

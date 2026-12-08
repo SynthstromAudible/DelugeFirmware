@@ -18,10 +18,10 @@ std::vector<int32_t> walk(int32_t knob_pos, TakeoverInputs inputs, TakeoverState
 	return seen;
 }
 using Positions = std::vector<int32_t>;
-constexpr TakeoverInputs kJump{.mode = TakeoverMode::JUMP};
-constexpr TakeoverInputs kPickup{.mode = TakeoverMode::PICKUP};
-constexpr TakeoverInputs kScale{.mode = TakeoverMode::SCALE};
-constexpr TakeoverInputs kRelative{.mode = TakeoverMode::RELATIVE};
+constexpr TakeoverInputs kJump{.mode = TakeoverMode::Jump};
+constexpr TakeoverInputs kPickup{.mode = TakeoverMode::Pickup};
+constexpr TakeoverInputs kScale{.mode = TakeoverMode::Scale};
+constexpr TakeoverInputs kRelative{.mode = TakeoverMode::Relative};
 } // namespace
 
 describe takeover("MIDI takeover as a pure function", ${
@@ -29,7 +29,7 @@ describe takeover("MIDI takeover as a pure function", ${
 		expect(walk(0, kJump, {}, {0, 127, 64, 100})).to_equal(Positions{-64, 64, 0, 36});
 	});
 	it("follows a relative reading by its offset, from the cable, the knob or the mode, in every mode", _{
-		for (const TakeoverMode mode : {TakeoverMode::JUMP, TakeoverMode::PICKUP, TakeoverMode::SCALE}) {
+		for (const TakeoverMode mode : {TakeoverMode::Jump, TakeoverMode::Pickup, TakeoverMode::Scale}) {
 			expect(walk(0, {.mode = mode, .cable_relative = true}, {}, {1, 127, 10, 100})).to_equal(Positions{1, 0, 10, -18});
 			expect(walk(0, {.mode = mode, .knob_relative = true}, {}, {1, 127, 10, 100})).to_equal(Positions{1, 0, 10, -18});
 		}
@@ -42,7 +42,7 @@ describe takeover("MIDI takeover as a pure function", ${
 		expect(walk(-100, kRelative, {}, {100, 5})).to_equal(Positions{-100, -95});
 	});
 	it("jumps while recording or step editing, in PICKUP and SCALE modes", _{
-		for (const TakeoverMode mode : {TakeoverMode::PICKUP, TakeoverMode::SCALE}) {
+		for (const TakeoverMode mode : {TakeoverMode::Pickup, TakeoverMode::Scale}) {
 			expect(walk(20, {.mode = mode, .recording = true}, {}, {0})).to_equal(Positions{-64});
 			expect(walk(20, {.mode = mode, .step_editing = true}, {}, {0})).to_equal(Positions{-64});
 			expect(walk(20, {.mode = mode}, {}, {0})).to_equal(Positions{20});

@@ -386,16 +386,16 @@ void host_command_push(KnobPush& out, const project::Song& song, const bind::Kno
                        ui::controls::HostCommand command, const Reads& inputs) {
 	using ui::controls::HostCommand;
 	switch (command) {
-	case HostCommand::STUTTER_BEGIN:
-	case HostCommand::STUTTER_END:
-		out.stutter = command == HostCommand::STUTTER_BEGIN;
+	case HostCommand::StutterBegin:
+	case HostCommand::StutterEnd:
+		out.stutter = command == HostCommand::StutterBegin;
 		return;
-	case HostCommand::MIDI_CC_SELECT_ON:
-	case HostCommand::MIDI_CC_SELECT_OFF:
+	case HostCommand::MidiCcSelectOn:
+	case HostCommand::MidiCcSelectOff:
 		out.midi_cc_select = true;
-		out.edited = command == HostCommand::MIDI_CC_SELECT_ON;
+		out.edited = command == HostCommand::MidiCcSelectOn;
 		return;
-	case HostCommand::REVERB_PRESET:
+	case HostCommand::ReverbPreset:
 		push_reverb(out, song);
 		if (std::holds_alternative<bind::SongFocus>(focus.owner)) {
 			say(out, inputs, std::string{"Comp Mode: ONE\n"} + pushed_reverb_name(song), pushed_reverb_name(song));

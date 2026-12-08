@@ -146,20 +146,20 @@ private:
 	return p;
 }
 
-/// @brief A block's status from its input's and output's peaks: CONTINUE while there is input, TAIL while the output
-/// still sounds above @p floor after it stops, else SLEEP.
+/// @brief A block's status from its input's and output's peaks: Continue while there is input, Tail while the output
+/// still sounds above @p floor after it stops, else Sleep.
 [[nodiscard]] inline plugin::Status tail_status(float input_peak, float output_peak, float floor) {
 	if (input_peak > 0.f) {
-		return plugin::Status::CONTINUE;
+		return plugin::Status::Continue;
 	}
-	return output_peak > floor ? plugin::Status::TAIL : plugin::Status::SLEEP;
+	return output_peak > floor ? plugin::Status::Tail : plugin::Status::Sleep;
 }
 
-/// @brief Ends a block with its status: on SLEEP (silent input, the output decayed below @p floor) the block is
+/// @brief Ends a block with its status: on Sleep (silent input, the output decayed below @p floor) the block is
 /// written as exact silence, so a decaying tail never leaves subnormal samples; the caller resets its own state then.
 [[nodiscard]] inline plugin::Status settle(plugin::EffectBlock& block, float input_peak, float floor) {
 	const plugin::Status status = tail_status(input_peak, block_peak(block.left, block.right), floor);
-	if (status == plugin::Status::SLEEP) {
+	if (status == plugin::Status::Sleep) {
 		std::ranges::fill(block.left, 0.f);
 		std::ranges::fill(block.right, 0.f);
 	}
@@ -240,7 +240,7 @@ struct NoState {
 }
 [[nodiscard]] inline std::expected<void, plugin::StateError> decode_nothing(const serialization::Value& value) {
 	if (!value.isMap()) {
-		return std::unexpected(plugin::StateError::NOT_A_MAP);
+		return std::unexpected(plugin::StateError::NotAMap);
 	}
 	return {};
 }
