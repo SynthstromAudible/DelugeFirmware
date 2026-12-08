@@ -6703,7 +6703,7 @@ void midiClipCCsTarget(Song* song) {
 
 // The song's own params play from the track player the song holds (P5-4a2b2b2): the walk binds the song's set to it,
 // a master param edited in session reaches it (master_knob_in_session), and the arranger's step of the song's set
-// advances the player, no manager stepping it (song_params_from_player).
+// advances the player (song_params_from_player; no manager can step it: none plays on the render).
 void songParamsTarget(Song* song) {
 	namespace players = deluge::players;
 	using deluge::modulation::params::UNPATCHED_DELAY_AMOUNT;
@@ -6745,12 +6745,10 @@ void songParamsTarget(Song* song) {
 	    setupModelStackWithSong(stepMemory, song)
 	        ->addTimelineCounter(song)
 	        ->addOtherTwoThingsButNoNoteRow(&song->live.master_channel, &song->paramManager);
-	const uint32_t managerSteps = players::managerRenderSteps;
 	{
 		AudioExcludedSection section;
 		(void)players::stepParams(song->paramManager, *stack, 1, false, false, true);
 	}
-	check(players::managerRenderSteps == managerSteps, "song-params: the arranger's step steps no manager");
 	check(song->track_player().unpatched(UNPATCHED_DELAY_AMOUNT) == value,
 	      "song-params: the step keeps the player's unautomated value");
 	deluge::edits::SetParamValue back{*address, before, 0, 0, deluge::edits::SetParamValue::Resolve::WRITE};
@@ -8484,12 +8482,6 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	// The interaction tier's lanes are the render's, after every target's mutations too.
 	laneAgreementTarget(song);
 	check(deluge::modulation::laneSplits == 0, "every lane the interaction tier resolved is the render's");
-	if (deluge::players::soundFamilyManagerSteps != 0 || deluge::players::soundFamilyManagerTicks != 0) {
-		std::fprintf(io.out, "# sound-family managers steps=%u ticks=%u\n", deluge::players::soundFamilyManagerSteps,
-		             deluge::players::soundFamilyManagerTicks);
-	}
-	check(deluge::players::soundFamilyManagerSteps == 0 && deluge::players::soundFamilyManagerTicks == 0,
-	      "no manager stepped or ticked a set a player plays");
 	check(deluge::players::playerStaleBindings == 0, "every change to what a player plays was announced");
 #endif
 	clipListsTarget(song);

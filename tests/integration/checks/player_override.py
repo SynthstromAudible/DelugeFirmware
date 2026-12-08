@@ -5,11 +5,11 @@ the session kit clip's first row's low-pass cutoff early on (RENDER_SOURCE_EDIT)
 while playing, not recording (RENDER_KNOB `row`): over the lane's nodes the knob overrides them until a node, which the
 lane's snapshot does not hold and reaches the row's player as a command. The scenario prints:
     RS-KNOB            each turn, whether its Edit applied, and the value the row's player plays at once.
-    RS-PLAYER-MANAGERS the lanes a manager stepped or ticked in a set a player plays: the scenario fails a run with any.
 
 Gate player-override:
     a knob turned over a kit row's automation while playing overrides it in the row's player: every knob turn applies
-    and the row's player plays its value at once (RS-KNOB), and no manager steps the row's sets (RS-PLAYER-MANAGERS)
+    and the row's player plays its value at once (RS-KNOB); no manager can step the row's sets, as none plays on the
+    render (P5-4a2b2b2)
 """
 
 import importlib.util
@@ -50,6 +50,3 @@ def run(gate):
             gate.fail(
                 f"RS-KNOB — the row's player does not play the turn's value: {line}"
             )
-    managers = result.starting("RS-PLAYER-MANAGERS steps=")
-    if not managers:
-        gate.fail("RS-PLAYER-MANAGERS — the scenario printed no manager count")

@@ -95,14 +95,11 @@ struct OracleOwner : public ParamCollection {
 	explicit OracleOwner(ParamCollectionSummary* s) : ParamCollection(sizeof(OracleOwner), s) {}
 	deluge::project::DocAutoParam* docParamForId(int32_t) override { return target; }
 	Error clone(ParamCollection*&, bool, int32_t) const override { return Error::NONE; }
-	void tickSamples(int32_t, ModelStackWithParamCollection*) override {}
-	void tickTicks(int32_t, ModelStackWithParamCollection*) override {}
 	void playbackHasEnded(ModelStackWithParamCollection*) override {}
 	void grabValuesFromPos(uint32_t, ModelStackWithParamCollection*) override {}
 	void generateRepeats(ModelStackWithParamCollection*, uint32_t, uint32_t, bool) override {}
 	void trimToLength(uint32_t, ModelStackWithParamCollection*, Action*, bool) override {}
 	void shiftHorizontally(ModelStackWithParamCollection*, int32_t, int32_t) override {}
-	void processCurrentPos(ModelStackWithParamCollection*, int32_t, bool, bool, bool) override {}
 	void deleteAllAutomation(Action*, ModelStackWithParamCollection*) override {}
 	void nudgeNonInterpolatingNodesAtPos(int32_t, int32_t, int32_t, Action*, ModelStackWithParamCollection*) override {}
 	ModelStackWithAutoParam* getAutoParamFromId(ModelStackWithParamId*, bool) override { return nullptr; }

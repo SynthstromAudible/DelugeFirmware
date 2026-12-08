@@ -353,8 +353,8 @@ drum rows' sets until P5-4a2b2b2.
   stutter reactions, a clone's values (`takePlayedValuesFrom`), the old values `AutoParam`'s edits notify with — reads
   the player playing the lane, else the manager. An interaction write still writes the manager's cursor (until
   P5-4a2c); nothing reads it back as a played value.
-- **The checks.** Render songs and the drivers count every manager step or tick of a set a player plays, and every
-  manager step of an expression set a player should play (`RS-PLAYER-MANAGERS steps= ticks= expression=`, all zero);
+- **The checks.** No manager steps or ticks a set on the render: those paths are gone (P5-4a2b2b2), so every set the
+  render plays has a player;
   `RS-MIDI-OUT` and `RS-CV` pin what a MIDI or CV instrument sends, in order. Host builds write `players::kPoison` into a bound set's manager cursors
   at each bind and block (restored at an unbind), so a reader left reading a manager reads that, not a played value.
   Device builds do neither.

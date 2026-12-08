@@ -47,9 +47,8 @@ struct ChannelBlock {
 	int32_t side_chain_hit_pending{};           ///< The sidechain hit pending this block, Q31; 0 for none.
 	bool should_limit_delay_feedback{};         ///< Whether the delay's feedback is capped below self-oscillation.
 	bool is_clip_active{};                      ///< Whether the track's active clip plays (its automation ticks).
-	OutputType output_type{};            ///< KIT or AUDIO: the volume headroom factor and the delay's saturation.
-	SampleRecorder* recorder{nullptr};   ///< The recorder taking the track's audio, or null.
-	deluge::model::LaneOwner tick_owner; ///< The track, which the param tick's model stack names.
+	OutputType output_type{};          ///< KIT or AUDIO: the volume headroom factor and the delay's saturation.
+	SampleRecorder* recorder{nullptr}; ///< The recorder taking the track's audio, or null.
 };
 
 /// @brief A channel's volume and pitch adjust for one block, and the reverb send scaling its content renders with,
@@ -171,9 +170,6 @@ public:
 	bool rendered_last_time = false;
 
 private:
-	/// @brief The clip's param automation moves on by @p frames while the clock runs and the clip is active.
-	void tickParamAutomation(ModelStackWithTimelineCounter* modelStack, ParamManager& paramManager, size_t frames,
-	                         const ChannelBlock& block);
 	/// @brief How long the mod FX and the compressor keep sounding once their input is silent, in samples; 0 when
 	///        neither is on.
 	[[nodiscard]] int32_t samplesUntilTailsEnd(const players::ParamReads& reads);

@@ -493,79 +493,6 @@ void ParamManagerForTimeline::ensureSomeParamCollections() {
 	summary++;                                                                                                         \
 	}
 
-// You'll usually want to call mightContainAutomation() before bothering with this, to save time.
-void ParamManagerForTimeline::processCurrentPos(ModelStackWithThreeMainThings* modelStack, int32_t ticksSinceLast,
-                                                bool reversed, bool didPingpong, bool mayInterpolate,
-                                                bool onlyUnplayed) {
-	ensureSomeParamCollections(); // the walk below needs at least one
-
-	ticksSkipped += ticksSinceLast;
-	ticksTilNextEvent -= ticksSinceLast;
-
-	if (ticksTilNextEvent > 0) {
-		return;
-	}
-	ticksTilNextEvent = 2147483647;
-
-	for (ParamCollectionSummary* summary = summaries; summary->paramCollection != nullptr; summary++) {
-		if (onlyUnplayed && summary->paramCollection->binding() != nullptr) {
-			continue; // a player steps it
-		}
-		if (summary->containsAutomation()) {
-			auto* modelStackWithParamCollection = modelStack->addParamCollectionSummary(summary);
-			// If we can't interpolate by samples then we'll interpolate by ticks instead. This has to happen *before*
-			// processCurrentPos(), because that may reach a node and set up a new increment for the span we're about
-			// to begin - whereas the ticks we've skipped belong to the span we've just finished. Applying them to the
-			// new increment sends the value far past its target (a whole inter-node gap's worth of a few-tick ramp),
-			// which for MIDI output means expression values well outside 0-127.
-			if (!mayInterpolate && (summary->whichParamsAreInterpolating[0] != 0u)) {
-				summary->paramCollection->tickTicks(ticksSkipped, modelStackWithParamCollection);
-			}
-
-			summary->paramCollection->processCurrentPos(modelStackWithParamCollection, ticksSkipped, reversed,
-			                                            didPingpong, true);
-			// Re-check after processCurrentPos(): if a node has just started some interpolation, we need to come back
-			// every tick (or every few at very fast tempos) to advance it. The min below still brings us back for the
-			// next node.
-			if (!mayInterpolate && (summary->whichParamsAreInterpolating[0] != 0u)) {
-				ticksTilNextEvent = std::min(ticksTilNextEvent,
-				                             ticksTilNextTickInterpolation(playbackHandler.getTimePerInternalTick()));
-			}
-			ticksTilNextEvent = std::min(ticksTilNextEvent, summary->paramCollection->ticksTilNextEvent);
-		}
-	}
-
-	ticksSkipped = 0;
-}
-
-bool ParamManagerForTimeline::unplayedMightContainAutomation() {
-	for (ParamCollectionSummary* summary = summaries; summary->paramCollection != nullptr; summary++) {
-		if (summary->paramCollection->binding() == nullptr && summary->containsAutomation()) {
-			return true;
-		}
-	}
-	return false;
-}
-
-bool ParamManagerForTimeline::unplayedInterpolating() {
-	for (ParamCollectionSummary* summary = summaries; summary->paramCollection != nullptr; summary++) {
-		if (summary->paramCollection->binding() == nullptr
-		    && std::ranges::any_of(summary->whichParamsAreInterpolating, [](uint32_t word) { return word != 0u; })) {
-			return true;
-		}
-	}
-	return false;
-}
-
-bool ParamManagerForTimeline::unplayedExpressionAutomated() {
-	if (getExpressionParamSetOffset() == 0) {
-		return false;
-	}
-	ParamCollectionSummary* summary = getExpressionParamSetSummary();
-	return summary->paramCollection != nullptr && summary->paramCollection->binding() == nullptr
-	       && summary->containsAutomation();
-}
-
 void ParamManagerForTimeline::tellViewPlayedValueChanged() {
 	view.notifyParamAutomationOccurred(this);
 }
@@ -673,24 +600,6 @@ void ParamManagerForTimeline::generateRepeats(ModelStackWithThreeMainThings* mod
 	summary->paramCollection->generateRepeats(modelStackWithParamCollection, oldLength, newLength, shouldPingpong);
 
 	FOR_EACH_AUTOMATED_PARAM_COLLECTION_IF_ANY_END
-}
-
-// Note: you must only call this if playbackHandler.isEitherClockActive()
-void ParamManagerForTimeline::tickSamples(int32_t numSamples, ModelStackWithThreeMainThings* modelStack,
-                                          bool onlyUnplayed) {
-	ensureSomeParamCollections(); // If you're going to delete this and allow none, make sure you replace the "do" below
-	                              // with its "while".
-
-	// Beware - for efficiency, the caller of this sometimes pre-checks whether to even call this at all
-
-	ParamCollectionSummary* summary = summaries;
-	do {
-		if (!onlyUnplayed || summary->paramCollection->binding() == nullptr) {
-			auto* modelStackWithParamCollection = modelStack->addParamCollection(summary->paramCollection, summary);
-			summary->paramCollection->tickSamples(numSamples, modelStackWithParamCollection);
-		}
-		summary++;
-	} while (summary->paramCollection);
 }
 
 void ParamManagerForTimeline::nudgeAutomationHorizontallyAtPos(int32_t pos, int32_t offset, int32_t lengthBeforeLoop,

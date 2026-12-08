@@ -52,31 +52,18 @@ void bindTo(TrackPlayer& player, ParamManagerForTimeline* manager, bool of_clip,
 
 /// @brief The player playing @p manager's sets, or nullptr.
 [[nodiscard]] Binding* playerOf(ParamManagerForTimeline& manager);
-/// @brief [render] Step the sets @p manager holds at @p stack, as its processCurrentPos() did: a player playing them
-///        advances them, the manager stepping its expression set alone; else the manager steps them all.
-/// @return The ticks to the earlier next event, or nothing when neither has automation to step.
+/// @brief [render] Step the sets @p manager holds at @p stack: each binding of them advances (an instance's player once
+///        for all it plays; the clip player each of its sets). No manager steps a set on the render.
+/// @return The ticks to the earliest next event, or nothing when none has automation to step.
 [[nodiscard]] std::optional<int32_t> stepParams(ParamManagerForTimeline& manager, ModelStackWithThreeMainThings& stack,
                                                 int32_t ticksSinceLast, bool reversed, bool didPingpong,
                                                 bool mayInterpolate);
 
-/// @brief Whether @p manager has params to tick this block: its expression set's, where a player plays its other sets
-///        (which the player ticks); else any of its sets'.
-[[nodiscard]] bool paramsToTick(ParamManagerForTimeline& manager);
-/// @brief [render] Tick @p manager's params by @p samples at @p stack (see paramsToTick).
-void tickParams(ParamManagerForTimeline& manager, ModelStackWithThreeMainThings& stack, int32_t samples);
-
-/// @brief The recording facts a lane stepped at @p stack takes (as AutoParam::processCurrentPos took them).
+/// @brief The recording facts a lane stepped at @p stack takes.
 [[nodiscard]] project::lane_play::Recording recordingAt(const ModelStackWithNoteRow& stack);
 /// @brief What a clip or row at @p stack hands its player: the arguments its manager took, and the recording facts.
 [[nodiscard]] Advance advanceAt(const ModelStackWithNoteRow& stack, int32_t ticksSinceLast, bool reversed,
                                 bool didPingpong, bool mayInterpolate);
-
-/// @brief A manager stepped (or ticked) a lane of @p collection in playback: counted (host) when a player plays the
-///        set, an expression set aside.
-void noteManagerStep(ParamCollection& collection);
-/// The probe (host): a manager stepped an automated lane or a tick moved one, whatever its set.
-void noteManagerPlayback();
-void noteManagerTick(ParamCollection& collection);
 
 #if ALPHA_OR_BETA_VERSION
 /// Binds a clip's or row's step made because no switch routine had bound its player.
@@ -85,14 +72,6 @@ extern uint32_t playerDemandBinds;
 extern uint32_t playerLateBinds;
 /// Render reads that fell back to a manager for want of a player playing it.
 extern uint32_t playerManagerReads;
-/// Lanes a manager stepped, and ticked, on the render in a set a player plays (host builds): each should be the
-/// player's alone.
-extern uint32_t soundFamilyManagerSteps;
-extern uint32_t soundFamilyManagerTicks;
-/// Manager steps of an expression set a player plays (a melodic instrument's clip or row, a sound drum's row): host.
-extern uint32_t expressionManagerSteps;
-/// Every manager step and tick of a lane during playback, whatever its set (host): zero once no manager plays.
-extern uint32_t managerRenderSteps;
 /// Reactions an expression set's manager made to a change (each one its player should have made, once bound).
 extern uint32_t expressionManagerReactions;
 /// Value changes a player dispatched to its owner (the Sound's reactions, the view flag).

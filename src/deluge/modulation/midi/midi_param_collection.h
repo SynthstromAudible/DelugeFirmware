@@ -46,11 +46,6 @@ public:
 	/// @param other The collection to copy.
 	MIDIParamCollection(MIDIParamCollection const& other);
 	~MIDIParamCollection() override;
-	/// to avoid spamming midi we interpolate in ticks instead of in samples like internal synths. This is mostly
-	/// unnoticeable but limits the amount of data sent
-	void tickTicks(int32_t numSamples, ModelStackWithParamCollection* modelStack) override;
-
-	void tickSamples(int32_t numSamples, ModelStackWithParamCollection* modelStack) override {};
 	void setPlayPos(uint32_t pos, ModelStackWithParamCollection* modelStack, bool reversed) override;
 	void playbackHasEnded(ModelStackWithParamCollection* modelStack) override {}
 	void generateRepeats(ModelStackWithParamCollection* modelStack, uint32_t oldLength, uint32_t newLength,
@@ -58,8 +53,6 @@ public:
 	void trimToLength(uint32_t newLength, ModelStackWithParamCollection* modelStack, Action* action,
 	                  bool maySetupPatching) override;
 	void shiftHorizontally(ModelStackWithParamCollection* modelStack, int32_t amount, int32_t effectiveLength) override;
-	void processCurrentPos(ModelStackWithParamCollection* modelStack, int32_t ticksSkipped, bool reversed,
-	                       bool didPingpong, bool mayInterpolate) override;
 	void deleteAllAutomation(Action* action, ModelStackWithParamCollection* modelStack) override;
 	Error makeInterpolatedCCsGoodAgain(int32_t clipLength);
 	void grabValuesFromPos(uint32_t pos, ModelStackWithParamCollection* modelStack) override;

@@ -132,21 +132,6 @@ void SoundInstrument::renderOutput(ModelStack* modelStack, std::span<StereoSampl
 		player().tick_samples(static_cast<int32_t>(output.size()));
 		// The clip's and its rows' expression: the instrument's expression player ticks it
 		clip_player().tick_samples(static_cast<int32_t>(output.size()));
-		// Whatever no player plays, its manager ticks
-		ParamManagerForTimeline& clipParams = *modelStackWithThreeMainThings->paramManager->toForTimeline();
-		if (deluge::players::paramsToTick(clipParams)) {
-			deluge::players::tickParams(clipParams, *modelStackWithThreeMainThings,
-			                            static_cast<int32_t>(output.size()));
-		}
-		// A row its instrument's player has no room for yet is its manager's to tick
-		for (NoteRow& row : static_cast<InstrumentClip*>(activeClip)->noteRows) {
-			if (deluge::players::paramsToTick(row.paramManager)) {
-				modelStackWithThreeMainThings->setNoteRow(&row, row.y());
-				modelStackWithThreeMainThings->paramManager = &row.paramManager;
-				deluge::players::tickParams(row.paramManager, *modelStackWithThreeMainThings,
-				                            static_cast<int32_t>(output.size()));
-			}
-		}
 	}
 }
 

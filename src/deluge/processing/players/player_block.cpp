@@ -43,10 +43,6 @@ namespace deluge::players {
 uint32_t playerLateBinds = 0;
 uint32_t playerDemandBinds = 0;
 uint32_t playerManagerReads = 0;
-uint32_t soundFamilyManagerSteps = 0;
-uint32_t soundFamilyManagerTicks = 0;
-uint32_t expressionManagerSteps = 0;
-uint32_t managerRenderSteps = 0;
 uint32_t expressionManagerReactions = 0;
 uint32_t playerReactions = 0;
 uint32_t soundLpfReactions = 0;
@@ -65,36 +61,6 @@ void noteManagerRead() {
 #endif
 }
 
-namespace {
-[[maybe_unused]] bool soundFamilySet(ParamCollection& collection) {
-	// Any tier: a playback step is the render's work, which a host harness may run outside its render block. Only a
-	// player's sets are ever played by one: an expression set never is
-	return collection.playedByPlayers();
-}
-} // namespace
-
-void noteManagerStep([[maybe_unused]] ParamCollection& collection) {
-#if ALPHA_OR_BETA_VERSION && defined(DELUGE_HOST)
-	if (soundFamilySet(collection)) {
-		soundFamilyManagerSteps++;
-	}
-#endif
-}
-
-void noteManagerTick([[maybe_unused]] ParamCollection& collection) {
-#if ALPHA_OR_BETA_VERSION && defined(DELUGE_HOST)
-	if (soundFamilySet(collection)) {
-		soundFamilyManagerTicks++;
-	}
-#endif
-}
-
-void noteManagerPlayback() {
-#if ALPHA_OR_BETA_VERSION && defined(DELUGE_HOST)
-	managerRenderSteps++; // every manager step or moving tick of a lane, whatever its set
-#endif
-}
-
 bool onRenderTier() {
 	return memory::onRenderTier();
 }
@@ -104,32 +70,6 @@ Binding* playerOf(ParamManagerForTimeline& manager) {
 	ParamCollection* first = manager.summaries[0].paramCollection;
 	return first != nullptr && first != manager.getExpressionParamSet() ? first->binding() : nullptr;
 }
-
-namespace {
-/// Whether the expression set @p stack's manager holds is one a player plays (a2b2b1): a melodic instrument's clip or
-/// row, or a sound drum's row; a MIDI or gate drum's row is not (a2b2b2).
-[[maybe_unused]] bool expressionIsPlayers(const ModelStackWithThreeMainThings& stack) {
-	if (const NoteRow* row = stack.getNoteRowAllowNull(); row != nullptr && row->drum != nullptr) {
-		return row->drum->type == DrumType::SOUND;
-	}
-	const auto* clip = static_cast<const Clip*>(stack.getTimelineCounterAllowNull());
-	if (clip == nullptr || clip->output == nullptr) {
-		return false;
-	}
-	const OutputType type = clip->output->type;
-	return type == OutputType::SYNTH || type == OutputType::MIDI_OUT || type == OutputType::CV;
-}
-
-/// The probe: @p manager is about to step its expression set itself, where a player should play it.
-void noteExpressionStep([[maybe_unused]] ParamManagerForTimeline& manager,
-                        [[maybe_unused]] const ModelStackWithThreeMainThings& stack) {
-#if ALPHA_OR_BETA_VERSION && defined(DELUGE_HOST)
-	if (manager.unplayedExpressionAutomated() && expressionIsPlayers(stack)) {
-		expressionManagerSteps++;
-	}
-#endif
-}
-} // namespace
 
 std::optional<int32_t> stepParams(ParamManagerForTimeline& manager, ModelStackWithThreeMainThings& stack,
                                   int32_t ticksSinceLast, bool reversed, bool didPingpong, bool mayInterpolate) {
@@ -162,21 +102,7 @@ std::optional<int32_t> stepParams(ParamManagerForTimeline& manager, ModelStackWi
 			earliest(binding->advance(advanceNow()));
 		}
 	}
-	// What no player plays, its manager steps (a MIDI clip's CCs, a MIDI drum row's sets, until a2b2b2)
-	if (manager.unplayedMightContainAutomation()) {
-		noteExpressionStep(manager, stack);
-		manager.processCurrentPos(&stack, ticksSinceLast, reversed, didPingpong, mayInterpolate, true);
-		earliest(manager.ticksTilNextEvent);
-	}
 	return next;
-}
-
-bool paramsToTick(ParamManagerForTimeline& manager) {
-	return manager.unplayedInterpolating();
-}
-
-void tickParams(ParamManagerForTimeline& manager, ModelStackWithThreeMainThings& stack, int32_t samples) {
-	manager.tickSamples(samples, &stack, true);
 }
 
 project::lane_play::Recording recordingAt(const ModelStackWithNoteRow& stack) {

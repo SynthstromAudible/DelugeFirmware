@@ -115,11 +115,6 @@ public:
 	/// @param reverseDirectionWithLength The loop length to reverse within.
 	virtual void flattenReverseAutomation(int32_t reverseDirectionWithLength) {}
 
-	/// tick interpolation by a number of ticks
-	virtual void tickSamples(int32_t numSamples, ModelStackWithParamCollection* modelStack) = 0;
-
-	/// tick interpolation by a number of ticks
-	virtual void tickTicks(int32_t numSamples, ModelStackWithParamCollection* modelStack) = 0;
 	virtual void setPlayPos(uint32_t pos, ModelStackWithParamCollection* modelStack, bool reversed);
 	virtual void playbackHasEnded(ModelStackWithParamCollection* modelStack) = 0;
 	virtual void grabValuesFromPos(uint32_t pos, ModelStackWithParamCollection* modelStack) = 0;
@@ -129,8 +124,6 @@ public:
 	                          bool maySetupPatching) = 0;
 	virtual void shiftHorizontally(ModelStackWithParamCollection* modelStack, int32_t amount,
 	                               int32_t effectiveLength) = 0;
-	virtual void processCurrentPos(ModelStackWithParamCollection* modelStack, int32_t ticksSinceLast, bool reversed,
-	                               bool didPingpong, bool mayInterpolate) = 0;
 	virtual void deleteAllAutomation(Action* action, ModelStackWithParamCollection* modelStack) = 0;
 	virtual void nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t offset, int32_t lengthBeforeLoop, Action* action,
 	                                             ModelStackWithParamCollection* modelStack) = 0;
@@ -237,7 +230,6 @@ public:
 	[[nodiscard]] uint32_t workingCopyChanges() const { return workingCopyChanges_; }
 
 	const int32_t objectSize;
-	int32_t ticksTilNextEvent{};
 
 private:
 	friend class deluge::modulation::LanePublication;

@@ -252,63 +252,6 @@ inline void ParamSet::checkWhetherParamHasInterpolationNow(ModelStackWithParamCo
 	}
 }
 
-void ParamSet::processCurrentPos(ModelStackWithParamCollection* modelStack, int32_t posIncrement, bool reversed,
-                                 bool didPingpong, bool mayInterpolate) {
-
-	ticksTilNextEvent -= posIncrement;
-
-	if (ticksTilNextEvent <= 0) {
-		ticksTilNextEvent = 2147483647;
-
-		modelStack->summary->resetInterpolationRecord(topUintToRepParams);
-
-		FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreAutomated);
-
-		AutoParam* param = &params[p];
-		ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(p, param);
-		int32_t ticksTilNextEventThisParam =
-		    param->processCurrentPos(modelStackWithAutoParam, reversed, didPingpong, mayInterpolate);
-		ticksTilNextEvent = std::min(ticksTilNextEvent, ticksTilNextEventThisParam);
-
-		checkWhetherParamHasInterpolationNow(modelStack, p);
-
-		FOR_EACH_PARAM_END
-	}
-}
-
-void ParamSet::tickSamples(int32_t numSamples, ModelStackWithParamCollection* modelStack) {
-
-	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreInterpolating);
-
-	AutoParam* param = &params[p];
-
-	deluge::players::noteManagerTick(*this);
-	int32_t oldValue = param->getCurrentValue();
-	bool shouldNotify = param->tickSamples(numSamples);
-	if (shouldNotify) { // Should always actually be true...
-		ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(p, param);
-		deluge::bridge::notify_modified(*modelStackWithAutoParam, oldValue, false, true, true);
-	}
-
-	FOR_EACH_PARAM_END
-}
-void ParamSet::tickTicks(int32_t numTicks, ModelStackWithParamCollection* modelStack) {
-
-	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreInterpolating);
-
-	AutoParam* param = &params[p];
-
-	deluge::players::noteManagerTick(*this);
-	int32_t oldValue = param->getCurrentValue();
-	bool shouldNotify = param->tickTicks(numTicks);
-	if (shouldNotify) { // Should always actually be true...
-		ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(p, param);
-		deluge::bridge::notify_modified(*modelStackWithAutoParam, oldValue, false, true, true);
-	}
-
-	FOR_EACH_PARAM_END
-}
-
 void ParamSet::setPlayPos(uint32_t pos, ModelStackWithParamCollection* modelStack, bool reversed) {
 	modelStack->summary->resetInterpolationRecord(topUintToRepParams);
 

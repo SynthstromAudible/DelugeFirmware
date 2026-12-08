@@ -797,15 +797,6 @@ bool Kit::renderContent(ModelStackWithTimelineCounter* modelStack, std::span<Ste
 			// Just don't bother ticking other ones for now - their MPE doesn't need to interpolate.
 			if (thisNoteRow->drum && thisNoteRow->drum->type == DrumType::SOUND) {
 				static_cast<SoundDrum*>(thisNoteRow->drum)->player().tick_samples(static_cast<int32_t>(buffer.size()));
-				// The row's other sets are the drum's player's and the kit's expression player's: its manager ticks
-				// what no player plays
-				if (deluge::players::paramsToTick(thisNoteRow->paramManager)) {
-					ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
-					    modelStack->addNoteRow(i, thisNoteRow)
-					        ->addOtherTwoThings((SoundDrum*)thisNoteRow->drum, &thisNoteRow->paramManager);
-					deluge::players::tickParams(thisNoteRow->paramManager, *modelStackWithThreeMainThings,
-					                            static_cast<int32_t>(buffer.size()));
-				}
 			}
 		}
 	}
@@ -845,8 +836,7 @@ void Kit::renderOutput(ModelStack* modelStack, std::span<StereoSample> output, d
 		                 .should_limit_delay_feedback = shouldLimitDelayFeedback,
 		                 .is_clip_active = isClipActive,
 		                 .output_type = OutputType::KIT,
-		                 .recorder = recorder,
-		                 .tick_owner = this},
+		                 .recorder = recorder},
 		                [&](const deluge::model::ContentBlock& c) {
 			                return renderContent(modelStackWithTimelineCounter, c.buffer, nullptr, c.reverb_buffer,
 			                                     *c.adjustments, c.side_chain_hit_pending,

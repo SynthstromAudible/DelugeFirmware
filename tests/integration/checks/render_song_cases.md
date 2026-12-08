@@ -385,8 +385,7 @@ a synth whose cutoff its player steps and whose clip expression its manager step
 (tests/golden/render/songs/make_render_song.py --song RS_MPE_AUTOMATION) holding one synth note for the whole clip, its
 low-pass cutoff ramping over the first half bar and its clip's pitch bend ramping and pressure stepping beside it. The
 cutoff is the synth's player's to step and the expression its manager's, so the clip comes back at the earlier of their
-next events; the record was made on the managers' stepping, so a player that came back late, or a manager left stepping
-the player's sets (RS-PLAYER-MANAGERS), changes the render. Its dry twin RS_MPE_AUTOMATION_DRY holds the cutoff where
+next events; the record was made on the managers' stepping, so a player that came back late changes the render. Its dry twin RS_MPE_AUTOMATION_DRY holds the cutoff where
 it starts, with no expression.
 
 ## render-midi-mpe

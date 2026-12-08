@@ -68,9 +68,6 @@
 ///     (the check requires none), the regions it holds at the end, and how often its job maintained it.
 ///   - `RS-PLAYER-BINDINGS stale=<n>`: blocks in which a player played other sets than its instance renders from with
 ///     no event announced, the walk playBlock no longer makes (host); a failure on any.
-///   - `RS-PLAYER-MANAGERS steps=<n> ticks=<m> expression=<e> any=<a>` (any: every manager step or tick, any set): the
-///   lanes a manager stepped and ticked in a set a player plays (host
-///     builds; the check requires none: a sound family's sets are its players' alone).
 ///   - `RS-STUTTER block=<b> begin|end owner=<o>` and `RS-STUTTER block=<b> rate=<v> owner=<o>`: a stutter begun or
 ///     ended, or its rate turned (RENDER_STUTTER, RENDER_STUTTER_RATE). After the run,
 ///     `RS-STUTTER applied=<n> asked=<m> stuttered=<k>`: a failure unless every begin and end was made, an owner
@@ -1806,13 +1803,6 @@ void report() {
 	       deluge::players::playerLateBinds);
 	printf("RS-PLAYER-TAKELOOP loops=%u kept=%u\n", deluge::players::playerTakeLoops,
 	       deluge::players::playerTakeLoopChanges);
-	printf("RS-PLAYER-MANAGERS steps=%u ticks=%u expression=%u any=%u\n", deluge::players::soundFamilyManagerSteps,
-	       deluge::players::soundFamilyManagerTicks, deluge::players::expressionManagerSteps,
-	       deluge::players::managerRenderSteps);
-	if (deluge::players::soundFamilyManagerSteps != 0 || deluge::players::soundFamilyManagerTicks != 0
-	    || deluge::players::expressionManagerSteps != 0) {
-		g_report.fail("PLAYER-MANAGERS a manager stepped or ticked a set a player plays");
-	}
 	printf("RS-PLAYER-BINDINGS stale=%u\n", deluge::players::playerStaleBindings);
 	if (deluge::players::playerStaleBindings != 0) {
 		g_report.fail("PLAYER-BINDINGS an edit changed what a player should play without announcing it");

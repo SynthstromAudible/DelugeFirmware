@@ -151,21 +151,6 @@ void MIDIParamCollection::deleteAllParams(Action* action, bool deleteStorageToo)
 	params.clear(); // Destructs the params (the deleteStorageToo distinction is moot now this does both)
 }
 
-void MIDIParamCollection::tickTicks(int32_t numTicks, ModelStackWithParamCollection* modelStack) {
-	for (MIDIParam& midiParam : params) {
-		AutoParam* param = &midiParam.param;
-
-		if (param->hasInterpolationIncrement()) {
-			int32_t oldValue = param->getCurrentValue();
-			bool shouldNotify = param->tickTicks(numTicks);
-			if (shouldNotify) { // Should always actually be true...
-				ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(midiParam.cc, param);
-				deluge::bridge::notify_modified(*modelStackWithAutoParam, oldValue, false, true, true);
-			}
-		}
-	}
-}
-
 Error MIDIParamCollection::clone(ParamCollection*& result, bool copyAutomation,
                                  int32_t reverseDirectionWithLength) const {
 	// params is a value member (MIDIParamVector), so the copy ctor deep-copies it (and each embedded AutoParam);
@@ -250,7 +235,6 @@ void MIDIParamCollection::trimToLength(uint32_t newLength, ModelStackWithParamCo
 
 		param->trimToLength(newLength, action, modelStackWithAutoParam);
 	}
-	ticksTilNextEvent = 0;
 }
 
 void MIDIParamCollection::shiftHorizontally(ModelStackWithParamCollection* modelStack, int32_t amount,
@@ -258,31 +242,6 @@ void MIDIParamCollection::shiftHorizontally(ModelStackWithParamCollection* model
 	deluge::modulation::endTake(*this); // a take ends for lanes edited all at once
 	for (int32_t i = 0; i < std::ssize(params); i++) {
 		params[i].param.shiftHorizontally(*docForParam(i), amount, effectiveLength);
-	}
-}
-
-void MIDIParamCollection::processCurrentPos(ModelStackWithParamCollection* modelStack, int32_t ticksSkipped,
-                                            bool reversed, bool didPingpong, bool mayInterpolate) {
-
-	ticksTilNextEvent -= ticksSkipped;
-	if (ticksTilNextEvent <= 0) {
-		bool interpolating = false;
-
-		ticksTilNextEvent = 2147483647;
-
-		for (MIDIParam& midiParam : params) {
-			AutoParam* param = &midiParam.param;
-			ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(midiParam.cc, param);
-
-			// Interpolation is set up here but applied by tickTicks(), since MIDI can't interpolate per sample
-			int32_t ticksTilNextEventThisParam =
-			    param->processCurrentPos(modelStackWithAutoParam, reversed, didPingpong, true, true);
-			ticksTilNextEvent = std::min(ticksTilNextEvent, ticksTilNextEventThisParam);
-			if (param->hasInterpolationIncrement()) {
-				interpolating = true;
-			}
-		}
-		modelStack->summary->whichParamsAreInterpolating[0] = static_cast<uint32_t>(interpolating);
 	}
 }
 

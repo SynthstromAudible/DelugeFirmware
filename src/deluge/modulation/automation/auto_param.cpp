@@ -614,70 +614,6 @@ void AutoParam::deleteAutomationBasicForSetup(deluge::project::DocAutoParam& doc
 	play_.overriding = 0;
 }
 
-int32_t AutoParam::processCurrentPos(ModelStackWithAutoParam const* modelStack, bool reversed, bool didPinpong,
-                                     bool mayInterpolate, bool mustUpdateValueAtEveryNode) {
-	namespace lane_play = deluge::project::lane_play;
-	const deluge::project::LaneView lane = modelStack->laneView();
-	if (lane.empty()) {
-		return lane_play::kNoNextNode;
-	}
-	deluge::players::noteManagerPlayback(); // a manager stepping an automated lane (the probe: zero once none does)
-
-	// While recording, the lane plays (and the latch writes) its working copy; otherwise the render plays the published
-	// lane, which it cannot change
-	deluge::project::DocAutoParam* recordingCopy =
-	    deluge::memory::onRenderTier()
-	        ? deluge::modulation::workingCopy(*modelStack->paramCollection, modelStack->paramId)
-	        : nullptr;
-	const bool playsPublished = deluge::memory::onRenderTier() && recordingCopy == nullptr;
-	const int32_t effectiveLength = modelStack->getLoopLength();
-	const lane_play::Context where{
-	    .pos = modelStack->getLastProcessedPos(),
-	    .length = effectiveLength,
-	    .reversed = reversed,
-	    .pingponged = didPinpong,
-	    .may_interpolate = mayInterpolate,
-	    .must_update_at_every_node = mustUpdateValueAtEveryNode,
-	    .float_interpolation = useFloatInterpolation(modelStack),
-	    .now = AudioEngine::audioSampleTimer,
-	    .recording = deluge::players::recordingAt(*modelStack),
-	};
-	// The kernel indexes the lane it is handed into the copy it writes: while recording they are one lane
-	if constexpr (ALPHA_OR_BETA_VERSION) {
-		if (recordingCopy != nullptr && lane.nodes.data() != recordingCopy->nodes.data()) {
-			FREEZE_WITH_ERROR("E483");
-		}
-	}
-	deluge::players::noteManagerStep(*modelStack->paramCollection);
-	const lane_play::Step step = lane_play::step(lane, play_, where, recordingCopy, playsPublished);
-	if (step.stray) {
-		deluge::modulation::requestStrayNodeErased(*modelStack->paramCollection, modelStack->paramId,
-		                                           lane[lane.size() - 1].pos);
-	}
-	if (step.copy_written) {
-		deluge::modulation::noteWorkingCopyWritten(*recordingCopy);
-	}
-	if (step.latched_without_copy) {
-		deluge::modulation::noteLatchWithoutCopy();
-	}
-	if (step.old_value.has_value()) {
-		deluge::bridge::notify_modified(*modelStack, *step.old_value, false, true, true);
-	}
-
-	// No node should be at or past the length: a lane it can change (the model's, or a working copy) loses it here
-	if (step.at_node && !playsPublished) {
-		deluge::project::DocAutoParam& repaired = (recordingCopy != nullptr) ? *recordingCopy : *modelStack->doc();
-		auto& nodesRef = repaired.nodes;
-		if (!nodesRef.empty() && nodesRef[std::ssize(nodesRef) - 1].pos >= effectiveLength) {
-			nodesRef.erase(nodesRef.begin() + (std::ssize(nodesRef) - 1));
-			if (recordingCopy != nullptr) {
-				deluge::modulation::noteWorkingCopyWritten(*recordingCopy);
-			}
-		}
-	}
-	return step.ticks_to_next;
-}
-
 namespace {
 /// @brief Run @p write, a write of the render's cursor state: as it is on the render, else with the render held off.
 template <typename Write>
@@ -715,23 +651,6 @@ void AutoParam::reverseInterpolationIncrement() {
 /// Whether the param interpolates in float (tempo): those that need more accuracy or have a small value range.
 bool AutoParam::useFloatInterpolation(ModelStackWithAutoParam const* modelStack) {
 	return modelStack->paramCollection->shouldInterpolateWithFloat(modelStack);
-}
-
-bool AutoParam::tickSamples(int32_t numSamples) {
-	const bool moved =
-	    deluge::project::lane_play::tick_samples(play_, numSamples, playbackHandler.getTimePerInternalTickInverse());
-	if (moved) {
-		deluge::players::noteManagerPlayback();
-	}
-	return moved;
-}
-
-bool AutoParam::tickTicks(int32_t numTicks) {
-	const bool moved = deluge::project::lane_play::tick_ticks(play_, numTicks);
-	if (moved) {
-		deluge::players::noteManagerPlayback();
-	}
-	return moved;
 }
 
 void AutoParam::setValuePossiblyForRegion(int32_t value, const deluge::bridge::LaneTarget& lane, int32_t pos,

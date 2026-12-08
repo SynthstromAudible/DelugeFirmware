@@ -192,8 +192,7 @@ void AudioOutput::renderOutput(ModelStack* modelStack, std::span<StereoSample> o
 	                 .should_limit_delay_feedback = shouldLimitDelayFeedback,
 	                 .is_clip_active = isClipActive,
 	                 .output_type = OutputType::AUDIO,
-	                 .recorder = recorder,
-	                 .tick_owner = this},
+	                 .recorder = recorder},
 	                [&](const deluge::model::ContentBlock& c) {
 		                return renderContent(modelStackWithTimelineCounter, c.buffer, nullptr, c.reverb_buffer,
 		                                     *c.adjustments, c.side_chain_hit_pending, c.should_limit_delay_feedback,

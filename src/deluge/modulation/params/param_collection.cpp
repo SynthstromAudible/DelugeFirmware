@@ -53,8 +53,7 @@ ParamCollection::ParamCollection(int32_t newObjectSize, ParamCollectionSummary* 
 }
 
 ParamCollection::ParamCollection(const ParamCollection& other)
-    : objectSize(other.objectSize), ticksTilNextEvent(other.ticksTilNextEvent),
-      serial_(g_nextSerial.fetch_add(1, std::memory_order_relaxed)) {
+    : objectSize(other.objectSize), serial_(g_nextSerial.fetch_add(1, std::memory_order_relaxed)) {
 	deluge::modulation::LanePublication::made(*this);
 }
 
@@ -164,7 +163,6 @@ int32_t ParamCollection::knobPosToParamValue(int32_t knobPos, ModelStackWithAuto
 }
 
 void ParamCollection::scheduleNow() {
-	ticksTilNextEvent = 0;
 	if (binding_ != nullptr) {
 		binding_->schedule_now(*this);
 	}

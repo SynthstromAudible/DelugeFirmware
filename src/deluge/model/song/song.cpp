@@ -2659,13 +2659,8 @@ deluge::effects::MasterChainInputs Song::renderAudio(std::span<StereoSample> out
 
 	if (playbackHandler.isEitherClockActive() && !playbackHandler.ticksLeftInCountIn
 	    && currentPlaybackMode == &arrangement) {
-		// The song's track player ticks its params; the manager what no player plays
+		// The song's track player ticks its params
 		trackPlayer_.tick_samples(static_cast<int32_t>(outputBuffer.size()));
-		if (deluge::players::paramsToTick(paramManager)) {
-			ModelStackWithThreeMainThings* modelStackWithThreeMainThings = addToModelStack(modelStack);
-			deluge::players::tickParams(paramManager, *modelStackWithThreeMainThings,
-			                            static_cast<int32_t>(outputBuffer.size()));
-		}
 	}
 	AudioEngine::logAction("done render");
 	return master;
