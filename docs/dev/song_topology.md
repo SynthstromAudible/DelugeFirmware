@@ -470,7 +470,7 @@ publish walk takes in the tracks' and sound drums' clipless sets and the sample 
 (`docs/dev/params.md`, "How the render reaches a lane"). The players play from them (below), and the interaction
 tier's played-value writes stop with the per-clip managers (P5-4a2c).
 
-## The players (P5-4a2b1b, P5-4a2b2a, P5-4a2b2b1, P5-4a2b2b2)
+## The players (P5-4a2b1b, P5-4a2b2a, P5-4a2b2b1, P5-4a2b2b2, P5-4a2c1)
 
 The render plays each sound-family instance — a synth, each sound drum, a kit's own chain, an audio track, the song's
 own chain (the master) — from a player bound to the published sets its instance plays (`docs/dev/params.md`, "The players"): the executor, owning
@@ -479,7 +479,9 @@ only ephemeral state (cursors, overrides, the latch), its values derived from th
 command; the value shown and an edit's old value are its. It steps and schedules itself, writes the recording's
 drift-back and dispatches the Sound's reactions. Each instrument's clip player plays what its active clip holds outside
 the sound family (the clip's and its rows' expression, a MIDI clip's CCs, a MIDI or CV clip's arp, a MIDI or gate drum
-row's arp), so no manager steps or ticks anything on the render. Players bind on events (a row or set change announced,
+row's arp), so no manager steps or ticks anything on the render. Each reaction has one owner: what changes the sound runs through the players' reaction code (a set no player plays
+too), what the interface shows comes from the model's lane change (`model::onLaneChanged`); the managers' notifies are
+gone. Players bind on events (a row or set change announced,
 a publish), not by walking every row each block. The binding is shaped
 `Bound{track, clip}` and holds published-set handles, so P5-4b's track-plus-clip resolution and P5-4a2c's table of
 published sets do not change the player.
