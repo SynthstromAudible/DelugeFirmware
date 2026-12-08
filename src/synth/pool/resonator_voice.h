@@ -46,6 +46,9 @@ inline constexpr CostTable kResonatorCosts{.mono = 103.63f, .poly2 = 179.02f, .p
 /// @brief The Bowed resonator's bank costs (before the tone stages): the gliding fp_pool_resonator_bowed_glide_N
 /// cases times the bank's parts, less kToneChainCosts, as the string's.
 inline constexpr CostTable kResonatorBowedCosts{.mono = 130.47f, .poly2 = 233.08f, .poly4 = 455.2f};
+/// @brief The Body resonator's bank costs (before the tone stages): provisional, 1.6 times the string's, until the rig
+/// measures them.
+inline constexpr CostTable kResonatorBodyCosts{.mono = 165.81f, .poly2 = 286.43f, .poly4 = 551.81f};
 /// @brief The Modal resonator's bank costs (before the tone stages): the gliding fp_pool_resonator_modal_glide_N
 /// cases times the bank's parts, less kToneChainCosts, as the string's.
 inline constexpr CostTable kResonatorModalCosts{.mono = 318.86f, .poly2 = 557.1f, .poly4 = 1044.76f};
