@@ -59,6 +59,40 @@ TEST_GROUP(EncoderAccelerationTest) {
 	EncoderAcceleration acceleration;
 };
 
+// CppUTest owns and deletes the test objects allocated by its TEST macro.
+// NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
+TEST(EncoderAccelerationTest, AcceleratedTurnsLandOnCenterFromEitherSide) {
+	for (int32_t center : {0, -64}) { // Pan and patch cable amount in knob coordinates.
+		LONGS_EQUAL(center, ContinuousEncoder::stopAtCenter(center - 1, center + 2, center));
+		LONGS_EQUAL(center, ContinuousEncoder::stopAtCenter(center + 1, center - 2, center));
+		LONGS_EQUAL(center, ContinuousEncoder::stopAtCenter(center - 1, center, center));
+		LONGS_EQUAL(center + 3, ContinuousEncoder::stopAtCenter(center, center + 3, center));
+		LONGS_EQUAL(center - 5, ContinuousEncoder::stopAtCenter(center - 2, center - 5, center));
+	}
+}
+
+// NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
+TEST(EncoderAccelerationTest, CenterHoldConsumesOnePhysicalEdge) {
+	for (int8_t direction : {-1, 1}) {
+		ContinuousEncoder encoder;
+		encoder.holdAtCenter();
+		LONGS_EQUAL(0, encoder.take());
+		encoder.apply_edges(direction);
+		LONGS_EQUAL(0, encoder.take());
+		encoder.apply_edges(direction);
+		LONGS_EQUAL(direction, encoder.take());
+
+		encoder.holdAtCenter();
+		encoder.apply_edges(3 * direction);
+		LONGS_EQUAL(2 * direction, encoder.take());
+
+		encoder.holdAtCenter();
+		encoder.clearCenterHold();
+		encoder.apply_edges(direction);
+		LONGS_EQUAL(direction, encoder.take());
+	}
+}
+
 // A movement after idle must remain precise and apply no acceleration.
 TEST(EncoderAccelerationTest, FirstMovementUsesUnitMultiplier) {
 	DOUBLES_EQUAL(1.0, acceleration.advance(1, 1.0), 0.000001);
@@ -113,14 +147,42 @@ TEST(EncoderAccelerationTest, EncodersHaveIndependentAccelerationHistory) {
 	DOUBLES_EQUAL(2.85, acceleration.advance(1, 1.02), 0.000001);
 }
 
-// Gold encoders must retain their 3x cap while horizontal-menu editing retains its 5x cap.
+// NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
+TEST(EncoderAccelerationTest, GoldKnobStaysPreciseAtFortyMillisecondIntervals) {
+	for (int direction : {-1, 1}) {
+		EncoderAcceleration gold;
+		for (int edge = 0; edge < 80; ++edge) {
+			DOUBLES_EQUAL(1.0, gold.advance(direction, 1.0 + edge * 0.040, kGoldEncoderAcceleration), 0.000001);
+		}
+	}
+}
+
+// NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
+TEST(EncoderAccelerationTest, FastGoldTurnBuildsSpeedAndSlowingDownRestoresPrecision) {
+	for (int direction : {-1, 1}) {
+		EncoderAcceleration gold;
+		double time = 1.0;
+		double multiplier;
+		for (int edge = 0; edge < 40; ++edge) {
+			time += 0.020;
+			multiplier = gold.advance(direction, time, kGoldEncoderAcceleration);
+			if (edge < 6) {
+				CHECK(multiplier < 2.0);
+			}
+		}
+		DOUBLES_EQUAL(2.0, multiplier, 0.000001);
+		DOUBLES_EQUAL(1.0, gold.advance(direction, time + 0.100, kGoldEncoderAcceleration), 0.000001);
+	}
+}
+
+// Fast gold turns allow two steps per edge; horizontal-menu editing allows five.
 TEST(EncoderAccelerationTest, TuningProfilesPreserveDifferentMaximums) {
 	EncoderAcceleration gold;
 	EncoderAcceleration horizontalMenu;
 	gold.advance(1, 1.0, kGoldEncoderAcceleration);
 	horizontalMenu.advance(1, 1.0, kHorizontalMenuAcceleration);
 
-	DOUBLES_EQUAL(3.0, gold.advance(1, 1.001, kGoldEncoderAcceleration), 0.000001);
+	DOUBLES_EQUAL(2.0, gold.advance(1, 1.001, kGoldEncoderAcceleration), 0.000001);
 	DOUBLES_EQUAL(5.0, horizontalMenu.advance(1, 1.001, kHorizontalMenuAcceleration), 0.000001);
 }
 

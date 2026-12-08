@@ -107,15 +107,39 @@ public:
 	/// True if any ticks are waiting to be consumed.
 	bool pending() const { return pos.load(std::memory_order_relaxed) != 0; }
 
-	/// Returns the accumulated tick count and resets pos to 0.
-	int8_t take() { return pos.exchange(0, std::memory_order_relaxed); }
+	/// Drain accumulated movement, applying any center resistance before acceleration.
+	int8_t take() {
+		int8_t offset = pos.exchange(0, std::memory_order_relaxed);
+		if (hold_at_center_ && offset != 0) {
+			// Spend one physical edge leaving center, before applying acceleration.
+			offset += offset > 0 ? -1 : 1;
+			clearCenterHold();
+		}
+		return offset;
+	}
 
-	/// Returns multiplier for encoder offset
-	double calcNextKnobSpeed(int8_t offset);
+	/// Stop an accelerated turn at a parameter's center on the way across.
+	static constexpr int32_t stopAtCenter(int32_t previous, int32_t target, int32_t center) {
+		if ((previous < center && target > center) || (previous > center && target < center)) {
+			return center;
+		}
+		return target;
+	}
+
+	void holdAtCenter() {
+		hold_at_center_ = true;
+		acceleration_.reset();
+	}
+
+	void clearCenterHold() { hold_at_center_ = false; }
+
+	/// Apply gold-knob acceleration to the drained movement.
+	int32_t scaledOffset(int8_t offset);
 
 private:
 	std::atomic_int8_t pos = 0; ///< Written by the IRQ (apply_edges), drained by the encoder task.
 	EncoderAcceleration acceleration_;
+	bool hold_at_center_ = false;
 };
 
 // ── Named encoder globals ─────────────────────────────────────────────────
@@ -134,12 +158,6 @@ constexpr size_t kNumModEncoders = 2;
 
 DetentedEncoder& functionEncoderAt(size_t i); ///< 0=scrollY 1=scrollX 2=tempo 3=select
 ContinuousEncoder& modEncoderAt(size_t i);    ///< 0=mod0 1=mod1
-
-// ── Shared timestamp ──────────────────────────────────────────────────────
-
-/// Last AudioEngine::audioSampleTimer tick at which we noticed a change on one of the mod encoders.
-/// Defined in encoder_input.cpp; also written by view.cpp.
-extern uint32_t timeModEncoderLastTurned[];
 
 // ── Lifecycle ─────────────────────────────────────────────────────────────
 
