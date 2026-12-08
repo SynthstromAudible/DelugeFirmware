@@ -85,17 +85,17 @@ struct Played {
 
 /// @p in through @p fx, blocks of kBlock, @p params_at(b) the params for block b.
 template <class F, class P>
-Played play(F& fx, const std::vector<float>& in, const P& params_at) {
+Played play(F& fx, const std::vector<float>& in, const P& params_at, uint32_t frames = kBlock) {
 	Played out;
-	for (std::size_t at = 0, b = 0; at + kBlock <= in.size(); at += kBlock, ++b) {
+	for (std::size_t at = 0, b = 0; at + frames <= in.size(); at += frames, ++b) {
 		std::vector<float> l(in.begin() + static_cast<std::ptrdiff_t>(at),
-		                     in.begin() + static_cast<std::ptrdiff_t>(at + kBlock));
+		                     in.begin() + static_cast<std::ptrdiff_t>(at + frames));
 		std::vector<float> r = l;
 		std::vector<plugin::Event> events;
 		for (const auto& [id, value] : params_at(b)) {
 			events.push_back({.offset = 0, .body = plugin::ParamValue{.id = id, .value = value}});
 		}
-		plugin::EffectBlock block{.frames = kBlock, .events = events, .transport = {}, .left = l, .right = r};
+		plugin::EffectBlock block{.frames = frames, .events = events, .transport = {}, .left = l, .right = r};
 		out.status.push_back(fx.process(block));
 		out.left.insert(out.left.end(), l.begin(), l.end());
 		out.right.insert(out.right.end(), r.begin(), r.end());
@@ -114,6 +114,12 @@ Played play(F& fx, const std::vector<float>& in, const P& params_at) {
 		e += static_cast<double>(x[i]) * x[i];
 	}
 	return std::sqrt(e / static_cast<double>(to - from));
+}
+
+/// The samples of both channels that are finite numbers, against their count.
+[[nodiscard]] std::size_t finite(const Played& p) {
+	return static_cast<std::size_t>(std::ranges::count_if(p.left, [](float v) { return std::isfinite(v); })
+	                                + std::ranges::count_if(p.right, [](float v) { return std::isfinite(v); }));
 }
 
 [[nodiscard]] double peak(const std::vector<float>& x) {
@@ -233,6 +239,70 @@ describe sympathetic("deluge.fx.sympathetic", ${
 		to_be_at_most(expect(std::fabs(fall - 30.0) / 30.0), 0.1);
 	});
 
+	it("decays its top strings in the decay too, the damping's loss at their pitch made up", _ {
+		Running<Fx> r;
+		// Scale on A4: the 880 Hz string (12) on the right shares no harmonic with the others there (2, 5, 9). At the
+		// default brightness its damping alone would take ~13 dB a second more than a 2 s decay's 30
+		const Played p = play(r.fx, burst(0.5f, 1.5f),
+		                      always({{Fx::kPitch, 69.f}, {Fx::kTuning, 4.f}, {Fx::kDecay, 2.f}, {Fx::kCoupling, 1.f},
+		                              {Fx::kLevel, 1.f}}));
+		const double f = 880.0 / kRate;
+		const double fall = 20.0 * std::log10(bin(p.right, 12000, 8192, f) / bin(p.right, 36000, 8192, f));
+		to_be_at_most(expect(std::fabs(fall - 15.0) / 15.0), 0.1);
+	});
+
+	it("tunes each string to its interval within a cent", _ {
+		Running<Fx> r;
+		const Played p = play(r.fx, burst(0.5f, 1.5f),
+		                      always({{Fx::kPitch, 69.f}, {Fx::kTuning, 4.f}, {Fx::kDecay, 30.f}, {Fx::kCoupling, 1.f},
+		                              {Fx::kLevel, 1.f}}));
+		double best = 0.0;
+		double at = 0.0;
+		for (double hz = 870.0; hz <= 890.0; hz += 0.05) {
+			const double m = bin(p.right, 4800, 65536, hz / kRate);
+			if (m > best) {
+				best = m;
+				at = hz;
+			}
+		}
+		to_be_at_most(expect(std::fabs(1200.0 * std::log2(at / 880.0))), 1.0);
+	});
+
+	it("renders blocks of any size alike: 61 frames (the scalar tails) against 64", _ {
+		const std::vector<float> in = saw(110.f, 0.3f, 0.3f, 1.f);
+		const Params params{{Fx::kPitch, 45.f}, {Fx::kCoupling, 1.f}, {Fx::kLevel, 1.f}};
+		Running<Fx> a;
+		Running<Fx> b;
+		const Played whole = play(a.fx, in, always(params));
+		const Played odd = play(b.fx, in, [&](std::size_t blk) { return blk == 0 ? params : Params{}; }, 61);
+		const std::size_t n = std::min(whole.left.size(), odd.left.size());
+		double worst = 0.0;
+		for (std::size_t i = 0; i < n; ++i) {
+			worst = std::max({worst, std::fabs(static_cast<double>(whole.left[i]) - odd.left[i]),
+			                  std::fabs(static_cast<double>(whole.right[i]) - odd.right[i])});
+		}
+		to_be_at_most(expect(worst), 1e-4);
+	});
+
+	it("passes the dry signal untouched from its first block at level 0", _ {
+		Running<Fx> r;
+		const std::vector<float> in = burst(0.5f, 0.1f);
+		const Played p = play(r.fx, in, always({{Fx::kLevel, 0.f}, {Fx::kCoupling, 1.f}}));
+		double worst = 0.0;
+		for (std::size_t i = 0; i < p.left.size(); ++i) {
+			worst = std::max(worst, std::fabs(static_cast<double>(p.left[i]) - in[i]));
+		}
+		expect(worst).to_equal(0.0);
+	});
+
+	it("round-trips its state: nothing, as a map", _ {
+		const auto value = Fx::encode(Fx::State{}, {});
+		expect(value.isMap()).to_be_true();
+		Fx::State back{};
+		expect(Fx::decode(value, back, {}).has_value()).to_be_true();
+		expect(Fx::decode(deluge::serialization::Value::makeNumber(1), back, {}).has_value()).to_be_false();
+	});
+
 	it("glides a root moved every block without a click", _ {
 		const std::vector<float> in = saw(110.f, 0.2f, 3.f, 3.f);
 		const auto run = [&](bool moving) {
@@ -267,11 +337,7 @@ describe sympathetic("deluge.fx.sympathetic", ${
 		}
 		Running<Fx> r;
 		const Played p = play(r.fx, in, always({{Fx::kPitch, 45.f}, {Fx::kCoupling, 1.f}, {Fx::kDecay, 30.f}, {Fx::kLevel, 1.f}}));
-		std::size_t finite = 0;
-		for (const float v : p.left) {
-			finite += std::isfinite(v) ? 1 : 0;
-		}
-		expect(finite).to_equal(p.left.size());
+		expect(finite(p)).to_equal(2 * p.left.size());
 		to_be_at_most(expect(std::max(peak(p.left), peak(p.right))), 2.0);
 	});
 
@@ -285,11 +351,7 @@ describe sympathetic("deluge.fx.sympathetic", ${
 		for (const float root : {0.f, 127.f}) {
 			Running<Fx> r;
 			const Played p = play(r.fx, burst(0.5f, 0.5f), always({{Fx::kPitch, root}}));
-			std::size_t finite = 0;
-			for (const float v : p.left) {
-				finite += std::isfinite(v) ? 1 : 0;
-			}
-			expect(finite).to_equal(p.left.size());
+			expect(finite(p)).to_equal(2 * p.left.size());
 		}
 	});
 

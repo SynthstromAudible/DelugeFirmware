@@ -29,6 +29,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <numbers>
 #include <span>
 #include <string_view>
 
@@ -174,7 +175,7 @@ public:
 		const float b = (1.f - values_[kBrightness]) * 0.25f; // the FIR's b: 0.25 the darkest
 		alignas(16) std::array<float, kStrings> frequencies{};
 		alignas(16) std::array<float, kStrings> gains{};
-		voice(tuning, root, values_[kDecay] * sample_rate_, frequencies, gains);
+		voice(tuning, root, values_[kDecay] * sample_rate_, b, frequencies, gains);
 		for (std::size_t s = 0; s < kStrings; ++s) {
 			const float frequency = frequencies[s];
 			if (fresh_) {
@@ -201,9 +202,14 @@ public:
 				wet[i] = wet[i] + rung[i];
 			}
 		}
+		const bool starting = fresh_;
 		fresh_ = false;
-		// The level ramps across the block; the wet path's soft clip bounds a held note's bloom at a long decay
+		// The level ramps across the block from where the last ended (a fresh bank, silent, starts at it: no ramp from
+		// a stale level); the wet path's soft clip bounds a held note's bloom at a long decay
 		const float level = values_[kLevel];
+		if (starting) {
+			level_ = level;
+		}
 		const float step = (level - level_) / static_cast<float>(n);
 		{
 			// The ramp a vector across the groups: no scalar-to-vector move per group (an A9 stall)
@@ -233,9 +239,11 @@ public:
 
 private:
 	/// @brief Each string's frequency (cycles a sample) for @p tuning at @p root, and its loop gain: a pass that falls
-	/// 60 dB in @p decay samples at its period (clamped as the string clamps it), at most the string's 0.9999. Four
-	/// strings a pack through the fast exp2 (4e-6 relative: well inside a cent), no libm in the block.
-	void voice(uint32_t tuning, float root, float decay, std::array<float, kStrings>& frequencies,
+	/// 60 dB in @p decay samples at its period (clamped as the string clamps it), divided by what the damping FIR
+	/// [b, 1 − 2b, b] (@p b) takes from the fundamental each pass, 1 − 2b(1 − cos 2πf), so the fundamental's T60 is
+	/// the decay at any pitch and brightness; at most the string's 0.9999. Four strings a pack through the fast exp2
+	/// (4e-6 relative: well inside a cent), no libm in the block.
+	void voice(uint32_t tuning, float root, float decay, float b, std::array<float, kStrings>& frequencies,
 	           std::array<float, kStrings>& gains) const {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		constexpr float kLog2Of1000 = 9.965784f; // 3·log2(10)
@@ -248,7 +256,13 @@ private:
 			const P period =
 			    dsp::clamp_lanes(reciprocal(max(frequency, P{1e-6f})), 6.f, static_cast<float>(String::kLength - 8));
 			frequency.store(&frequencies[s]);
-			dsp::clamp_lanes(dsp::fp::exp2_fast(per_period * period), 0.f, 0.9999f).store(&gains[s]);
+			// 1 − cos x to x⁶ (x = 2πf ≤ π/3 at the shortest period: 3e-5 off at most)
+			const P x = P{2.f * std::numbers::pi_v<float>} * reciprocal(period);
+			const P x2 = x * x;
+			const P one_less_cos = x2 * (P{0.5f} - (x2 * (P{1.f / 24.f} - (x2 * P{1.f / 720.f}))));
+			const P damping = P{1.f} - (P{2.f * b} * one_less_cos);
+			const P gain = dsp::fp::exp2_fast(per_period * period) * reciprocal(damping);
+			dsp::clamp_lanes(gain, 0.f, 0.9999f).store(&gains[s]);
 		}
 	}
 

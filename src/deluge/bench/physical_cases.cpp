@@ -27,6 +27,7 @@
 #include <algorithm>
 #include <array>
 #include <bit>
+#include <cassert>
 #include <cstddef>
 #include <cstdint>
 
@@ -354,7 +355,7 @@ namespace {
 /// The sympathetic case's host: Large from the FIR cases' SDRAM lines (16 lines, the kind takes 8), Fast from a static
 /// on-chip scratch; nothing freed (the case lives for the image).
 struct SympatheticHost {
-	alignas(16) static inline std::array<f32, 4 * 128> scratch{};
+	alignas(16) static inline std::array<f32, 4 * kMaxBlock> scratch{};
 	[[nodiscard]] void* allocate(std::size_t bytes, std::size_t /*align*/, plugin::Placement where) {
 		if (where == plugin::Placement::Large) {
 			return bytes <= sizeof(fir_lines_sdram) ? fir_lines_sdram.data() : nullptr;
@@ -365,8 +366,8 @@ struct SympatheticHost {
 };
 SympatheticHost sympathetic_host;
 effects::kinds::SympatheticFx<SympatheticHost> sympathetic_fx;
-alignas(16) std::array<f32, 128> sympathetic_left{};
-alignas(16) std::array<f32, 128> sympathetic_right{};
+alignas(16) std::array<f32, kMaxBlock> sympathetic_left{};
+alignas(16) std::array<f32, kMaxBlock> sympathetic_right{};
 
 } // namespace
 
@@ -374,8 +375,10 @@ template <bool Glide>
 void SympatheticCase<Glide>::setup(std::size_t n) {
 	prepare_list();
 	sympathetic_fx.deactivate();
-	std::ignore =
+	assert(n <= kMaxBlock);
+	[[maybe_unused]] const bool active =
 	    sympathetic_fx.activate({.sample_rate = kRate, .max_block = static_cast<uint32_t>(n)}, sympathetic_host);
+	assert(active); // the host's arrays hold a kMaxBlock block and all 16 FIR lines
 	blocks_ = 0;
 }
 
