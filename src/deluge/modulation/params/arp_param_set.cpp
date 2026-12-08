@@ -1,5 +1,6 @@
 #include "modulation/params/arp_param_set.h"
 #include "processing/players/playing_value.h"
+#include "processing/players/unplayed_reactions.h"
 
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
@@ -83,12 +84,9 @@ void ArpParamSet::notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget&
 	    || binding() != nullptr) { // a set a player plays: the player recalculates (Sound::playedValueChanged)
 		return;
 	}
-	// As a patched param's change reaches the matrix: only while the sound plays this clip (or there is no clip)
-	if ((lane.timeline == nullptr || static_cast<Clip*>(lane.timeline)->isActiveOnOutput())
-	    && deluge::players::shownValue(*this, lane.param_id) != oldValue) {
-		deluge::model::sound_of(lane.owner)
-		    .recalculatePatchingToParam(deluge::modulation::params::GLOBAL_ARP_RATE, lane.manager);
-	}
+	// As a patched param's change reaches the matrix: through the players' code
+	deluge::players::reactUnplayed(lane, deluge::players::SetKind::ARP, lane.param_id, oldValue,
+	                               deluge::players::shownValue(*this, lane.param_id), automatedNow);
 }
 
 void ArpParamSet::set_word(deluge::plugin::ParamId id, int32_t word) {

@@ -110,6 +110,7 @@
 #include "processing/players/player_block.h"
 #include "processing/players/player_commands.h"
 #include "processing/players/playing_value.h"
+#include "processing/players/reaction_counts.h"
 #include "processing/players/sound_player.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
@@ -6448,14 +6449,15 @@ void expressionReactsOnceTarget(Song* song) {
 			continue;
 		}
 		const int32_t value = players::shownValue(*lane) ^ 0x01000000;
-		const uint32_t managerBefore = players::expressionManagerReactions;
+		const uint32_t expressionBefore = players::reactionCounts().expression;
 		const uint32_t playerBefore = players::playerReactions;
 		deluge::edits::Context ctx{*song, song->project};
 		deluge::edits::SetParamValue edit{*address, value, 0, 0, deluge::edits::SetParamValue::Resolve::WRITE};
 		if (deluge::edits::apply(ctx, edit) != Error::NONE) {
 			continue;
 		}
-		check(players::expressionManagerReactions == managerBefore, "expression-reacts-once: no manager reaction");
+		check(players::reactionCounts().expression - expressionBefore <= 1u,
+		      "expression-reacts-once: at most one expression event, whichever path made it");
 		check(players::playerReactions - playerBefore == 1, "expression-reacts-once: one reaction, the player's");
 		check(players::shownValue(*lane) == value, "expression-reacts-once: the player plays the edit");
 		actionLogger.deleteAllLogs();
@@ -6718,6 +6720,100 @@ void midiClipCCsTarget(Song* song) {
 // The song's own params play from the track player the song holds (P5-4a2b2b2): the walk binds the song's set to it,
 // a master param edited in session reaches it (master_knob_in_session), and the arranger's step of the song's set
 // advances the player (song_params_from_player; no manager can step it: none plays on the render).
+// A set no player plays reacts as next's managers reacted (P5-4a2c1: through the players' reaction code): a synth's
+// patched edit reaches the param LPF once; a MIDI clip's CC edit sends one CC while its output is active in the
+// arrangement, none while it is muted there.
+void unplayedReactionsTarget(Song* song) {
+	namespace players = deluge::players;
+	std::fprintf(io.out, "# target unplayed-reactions\n");
+	const auto block = [&] {
+		AudioExcludedSection section;
+		players::playBlock(*song);
+	};
+	const auto edit = [&](ModelStackWithAutoParam* lane, int32_t value) {
+		const std::optional<deluge::project::ParamAddress> address = deluge::edits::addressFor(*lane);
+		if (!address) {
+			return false;
+		}
+		deluge::edits::Context ctx{*song, song->project};
+		deluge::edits::SetParamValue e{*address, value, 0, 0, deluge::edits::SetParamValue::Resolve::WRITE};
+		return deluge::edits::apply(ctx, e) == Error::NONE;
+	};
+	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+		if (output->type != OutputType::SYNTH || output->getActiveClip() == nullptr) {
+			continue;
+		}
+		auto& synth = *static_cast<SoundInstrument*>(output);
+		Clip* clip = output->getActiveClip();
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithAutoParam* lane =
+		    setupModelStackWithThreeMainThingsIncludingNoteRow(memory, song, clip, 0, nullptr,
+		                                                       deluge::model::owner_of(*output), &clip->paramManager)
+		        ->getPatchedAutoParamFromId(deluge::modulation::params::LOCAL_LPF_FREQ);
+		if (lane == nullptr || lane->autoParam == nullptr || !lane->laneView().empty()) {
+			break;
+		}
+		{
+			AudioExcludedSection section;
+			synth.player().unbind();
+		}
+		const uint32_t lpf = players::reactionCounts().lpf;
+		const int32_t before = players::shownValue(*lane);
+		if (edit(lane, before ^ 0x10000000)) {
+			check(players::reactionCounts().lpf - lpf == 1u,
+			      "unplayed-reactions: a synth's unplayed patched edit reaches the LPF once");
+		}
+		(void)edit(lane, before);
+		synth.bindPlayer();
+		block();
+		break;
+	}
+	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+		if (output->type != OutputType::MIDI_OUT || output->getActiveClip() == nullptr) {
+			continue;
+		}
+		auto& midi = *static_cast<MIDIInstrument*>(output);
+		auto* clip = static_cast<InstrumentClip*>(output->getActiveClip());
+		MIDIParamCollection* ccs = clip->paramManager.getMIDIParamCollection();
+		if (ccs == nullptr) {
+			continue;
+		}
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithThreeMainThings* owner = setupModelStackWithThreeMainThingsButNoNoteRow(
+		    memory, song, deluge::model::owner_of(midi), clip, &clip->paramManager);
+		ModelStackWithAutoParam* lane = ccs->getAutoParamFromId(
+		    owner->addParamCollectionAndId(ccs, clip->paramManager.getMIDIParamCollectionSummary(), 74), true);
+		if (lane == nullptr || lane->autoParam == nullptr || !lane->laneView().empty()) {
+			continue;
+		}
+		block();
+		{
+			AudioExcludedSection section;
+			midi.clip_player().unbind();
+		}
+		const int32_t before = players::shownValue(*lane);
+		const bool muted = output->mutedInArrangementMode;
+		const bool active = song->isOutputActiveInArrangement(output);
+		uint32_t sent = players::reactionCounts().cc_send;
+		if (edit(lane, before ^ 0x40000000)) {
+			check(players::reactionCounts().cc_send - sent == (active ? 1u : 0u),
+			      "unplayed-reactions: an unplayed CC edit sends one CC while its output plays in the arrangement");
+		}
+		output->mutedInArrangementMode = true;
+		sent = players::reactionCounts().cc_send;
+		if (!song->isOutputActiveInArrangement(output) && edit(lane, before)) {
+			check(players::reactionCounts().cc_send == sent,
+			      "unplayed-reactions: an unplayed CC edit sends nothing while its output is muted in the arrangement");
+		}
+		output->mutedInArrangementMode = muted;
+		(void)edit(lane, before);
+		ccs->noteSetChanged(); // the walk binds it again
+		block();
+		actionLogger.deleteAllLogs();
+		return;
+	}
+}
+
 void songParamsTarget(Song* song) {
 	namespace players = deluge::players;
 	using deluge::modulation::params::UNPATCHED_DELAY_AMOUNT;
@@ -8507,6 +8603,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	midiClipCCsTarget(song);
 	drumRowsTarget(song);
 	songParamsTarget(song);
+	unplayedReactionsTarget(song);
 	playerReactionTarget(song);
 	playerShownTarget(song);
 	playerCommandRaceTarget(song);

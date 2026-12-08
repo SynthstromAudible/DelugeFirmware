@@ -36,6 +36,7 @@
 #include "processing/players/player_block.h"
 #include "processing/players/playing_value.h"
 #include "processing/players/reaction_counts.h"
+#include "processing/players/unplayed_reactions.h"
 #include "processing/sound/mod_matrix_host.h"
 #include "processing/sound/sound.h"
 #include "project/edit_guard.h"
@@ -946,21 +947,10 @@ void PatchCableSet::notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarge
 	ParamCollection::notifyParamModifiedInSomeWay(lane, oldValue, automationChanged, automatedBefore, automatedNow);
 
 	// A set a player plays: the player recalculates the patching (Sound::playedValueChanged)
-	if (binding() == nullptr && (lane.timeline == nullptr || static_cast<Clip*>(lane.timeline)->isActiveOnOutput())) {
-		const int32_t currentValue = deluge::players::shownValue(*this, lane.param_id); // what plays now
-		bool currentValueChanged = (oldValue != currentValue);
-
-		PatchSource s;
-		deluge::synth::CableTarget destination;
-		dissectParamId(lane.param_id, &destination, &s);
-
-		if (currentValueChanged) {
-			int32_t p =
-			    destination.param_index(); // Yes also do it if we've altered the "range" of a cable to p.... Although,
-			                               // would the call below actually cause all of that to get recalculated?
-			(&deluge::model::sound_of(lane.owner))
-			    ->recalculatePatchingToParam(p, (ParamManagerForTimeline*)lane.manager);
-		}
+	// (a set no player plays: through the players' code)
+	if (binding() == nullptr) {
+		deluge::players::reactUnplayed(lane, deluge::players::SetKind::CABLES, lane.param_id, oldValue,
+		                               deluge::players::shownValue(*this, lane.param_id), automatedNow);
 	}
 
 	if (automatedBefore != automatedNow) {

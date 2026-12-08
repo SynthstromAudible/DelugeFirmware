@@ -45,6 +45,7 @@
 #include "processing/players/player_commands.h"
 #include "processing/players/playing_value.h"
 #include "processing/players/reaction_counts.h"
+#include "processing/players/unplayed_reactions.h"
 #include "processing/sound/sound.h"
 #include "project/edit_guard.h"
 #include "project/param_automation.h"
@@ -635,21 +636,9 @@ void PatchedParamSet::notifyParamModifiedInSomeWay(const deluge::bridge::LaneTar
 	if (binding() != nullptr) {
 		return;
 	}
-	// If the Clip is active (or there isn't one)...
-	if (lane.timeline == nullptr || static_cast<Clip*>(lane.timeline)->isActiveOnOutput()) {
-		const int32_t current_value = deluge::players::shownValue(*this, lane.param_id); // what plays now
-		if (oldValue != current_value) {
-			(&deluge::model::sound_of(lane.owner))
-			    ->notifyValueChangeViaLPF(lane.param_id, true, lane, oldValue, current_value, false);
-		}
-
-		if (!automatedNow) {
-			if (lane.param_id == params::GLOBAL_REVERB_AMOUNT) {
-				AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
-				DELUGE_COUNT_REACTION(reverb_flag);
-			}
-		}
-	}
+	// A set no player plays: its reactions through the players' code
+	deluge::players::reactUnplayed(lane, deluge::players::SetKind::PATCHED, lane.param_id, oldValue,
+	                               deluge::players::shownValue(*this, lane.param_id), automatedNow);
 }
 
 bool PatchedParamSet::shouldParamIndicateMiddleValue(ModelStackWithParamId const* modelStack) {
@@ -685,32 +674,9 @@ void ExpressionParamSet::notifyParamModifiedInSomeWay(const deluge::bridge::Lane
 	if (binding() != nullptr) {
 		return;
 	}
-#if ALPHA_OR_BETA_VERSION
-	deluge::players::expressionManagerReactions++;
-#endif
-
-	NoteRow* noteRow = lane.note_row;
-	const int32_t current_value = deluge::players::shownValue(*this, lane.param_id); // what plays now
-	deluge::model::ExpressionReceiver receiver = deluge::model::expressionReceiverOf(*clip, noteRow);
-	if (receiver.drum != nullptr) {
-		if (oldValue != current_value) {
-			DELUGE_COUNT_REACTION(expression);
-			receiver.drum->polyphonicExpressionEventOnChannelOrNote(current_value, lane.param_id, noteRow->y(),
-			                                                        MIDICharacteristic::NOTE);
-		}
-	}
-	else if (receiver.melodic != nullptr
-	         && receiver.melodic->expressionChangeMatters(oldValue, current_value, lane.param_id)) {
-		if (noteRow != nullptr) {
-			DELUGE_COUNT_REACTION(expression);
-			receiver.melodic->polyphonicExpressionEventOnChannelOrNote(current_value, lane.param_id, noteRow->y(),
-			                                                           MIDICharacteristic::NOTE);
-		}
-		else {
-			DELUGE_COUNT_REACTION(expression);
-			receiver.melodic->monophonicExpressionEvent(current_value, lane.param_id);
-		}
-	}
+	// A set no player plays: its reaction through the players' code
+	deluge::players::reactUnplayed(lane, deluge::players::SetKind::EXPRESSION, lane.param_id, oldValue,
+	                               deluge::players::shownValue(*this, lane.param_id), automatedNow);
 }
 
 /// mono expression only - used just for knobs in midi clips currently. If mpe expression ever gets modified to call

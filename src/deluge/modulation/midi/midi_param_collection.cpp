@@ -35,6 +35,7 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/players/binding.h"
 #include "processing/players/playing_value.h"
+#include "processing/players/unplayed_reactions.h"
 #include "project/edit_guard.h"
 #include "project/param_automation.h"
 #include "project/param_edit.h"
@@ -343,11 +344,9 @@ void MIDIParamCollection::notifyParamModifiedInSomeWay(const deluge::bridge::Lan
 		return;
 	}
 
-	auto* instrument =
-	    static_cast<MIDIInstrument*>(std::get<NonAudioInstrument*>(lane.owner)); // the collection's owner
-	if (lane.song->isOutputActiveInArrangement(instrument)) {
-		instrument->ccValueChanged(lane.param_id, oldValue, deluge::players::shownValue(*this, lane.param_id));
-	}
+	// A set no player plays: its CC sent through the players' code
+	deluge::players::reactUnplayed(lane, deluge::players::SetKind::CCS, lane.param_id, oldValue,
+	                               deluge::players::shownValue(*this, lane.param_id), automatedNow);
 }
 
 bool MIDIParamCollection::mayParamInterpolate(int32_t paramId) {

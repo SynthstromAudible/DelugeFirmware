@@ -72,8 +72,6 @@ extern uint32_t playerDemandBinds;
 extern uint32_t playerLateBinds;
 /// Render reads that fell back to a manager for want of a player playing it.
 extern uint32_t playerManagerReads;
-/// Reactions an expression set's manager made to a change (each one its player should have made, once bound).
-extern uint32_t expressionManagerReactions;
 /// Value changes a player dispatched to its owner (the Sound's reactions, the view flag).
 extern uint32_t playerReactions;
 /// Param LPF reactions the Sound made (notifyValueChangeViaLPF), whoever asked.
