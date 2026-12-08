@@ -44,6 +44,7 @@ class ModelStackWithThreeMainThings;
 
 class Instrument : public Output {
 public:
+	void clearMonoExpression();
 	Instrument(OutputType newType) : Output(newType) {}
 	// This needs to be initialized / defaulted to "SYNTHS" or "KITS" (for those Instrument types). The constructor does
 	// not do this, partly because I don't want it doing memory allocation, and also because in many cases, the function
@@ -69,7 +70,6 @@ public:
 	virtual void setupPatching(ModelStackWithTimelineCounter* modelStack) {
 	} // You must call this when an Instrument comes into existence or something... for every Clip, not just for the
 	  // activeClip
-	void deleteAnyInstancesOfClip(InstrumentClip* clip);
 
 	// virtual void writeInstrumentDataToFile(bool savingSong, char const* slotName = "presetSlot", char const*
 	// subSlotName = "presetSubSlot");

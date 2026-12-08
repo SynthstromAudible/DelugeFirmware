@@ -21,6 +21,8 @@
 #include "gui/ui/browser/slot_browser.h"
 #include "hid/button.h"
 
+namespace deluge::gui {
+
 class SaveUI : public SlotBrowser {
 public:
 	SaveUI();
@@ -40,5 +42,10 @@ public:
 protected:
 	// void displayText(bool blinkImmediately) final;
 	void enterKeyPress() final;
+	bool showsTextCursorOn7Seg() const override { return true; }
 	static bool currentFolderIsEmpty;
 };
+
+} // namespace deluge::gui
+
+using deluge::gui::SaveUI;

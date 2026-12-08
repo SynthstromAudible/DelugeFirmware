@@ -60,9 +60,9 @@ Comes with an XML file (`SETTINGS/MIDIFollow.XML`) with default CC to Deluge par
 
 ### Set Master MIDI Follow Channel(s), Set Kit Root Note, Enable/Disable Pop-ups and Enable/Disable MIDI Feedback
 
-To use MIDI follow mode, you will need to configure the various MIDI Follow Mode settings by entering the settings menu and going to the sub menu for `MIDI > MIDI-Follow`
+To configure MIDI Follow, open `Settings > MIDI > Learn > Follow`.
 
-- In the `MIDI-Follow > Channel` submenu, set the channel between 1 and 16 for Non-MPE or MPE Lower/Upper for MPE.
+- In the `Follow > Channel` submenu, set the channel between 1 and 16 for Non-MPE or MPE Lower/Upper for MPE.
   - There are three regular channel's (A/B/C) available to accomodate learning multiple devices / channels to MIDI Follow Mode.
     - These channels will always control the selected / active clip context
   - <Badge text="c1.3" variant="tip" /> There are sixteen specific track
@@ -72,14 +72,19 @@ To use MIDI follow mode, you will need to configure the various MIDI Follow Mode
   - You can quickly learn a Channel (and Device) by pressing :key[LEARN] and sending a MIDI CC/Note while in the Channel submenu
   - You can quickly unlearn a Channel by pressing :key[SHIFT] + :key[LEARN] while in the Channel submenu
     - Note: if no Channel has been set, MIDI Follow Mode will be Disabled
-- In the `MIDI-Follow > Kit Root Note` submenu, set the root note for kits between 1 and 127 in order to map MIDI Notes received to Kit rows. The root note corresponds to the bottom row in a Kit.
-- In the `MIDI-Follow > Display Param` submenu, enable or disable param pop-ups
-- In the `MIDI-Follow > Feedback > Channel` submenu, Enable or Disable MIDI follow feedback by setting a MIDI Follow Feedback Channel.
-  - You can choose MIDI Follow Channel A/B/C or NONE. Thus, when you update MIDI Follow Channel A/B/C it will automatically update the channel used for MIDI Feedback.
+- In the `Follow > Kit Root Note` submenu, set the root note for kits between 1 and 127 in order to map MIDI Notes received to Kit rows. The root note corresponds to the bottom row in a Kit.
+- In the `Follow > Display Param` submenu, enable or disable param pop-ups
+- In the `Follow > Feedback > Channel` submenu, Enable or Disable MIDI follow feedback by setting a MIDI Follow Feedback Channel.
+  - You can choose MIDI Follow Channel A/B/C, Track, Track + A/B/C, or NONE.
+    Thus, when you update MIDI Follow Channel A/B/C or a configured Track
+    channel it will automatically update the channel used for MIDI Feedback.
+  - Track + A/B/C feedback modes send Track feedback first when the
+    selected clip belongs to a configured track, then send the selected A/B/C
+    feedback channel if it is configured and is not the same MIDI channel.
     - Note: if no Channel has been set, MIDI Feedback will be Disabled
-- In the `MIDI-Follow > Feedback > Automation Feedback` submenu, Enable or Disable MIDI follow feedback for automated parameters and set the rate at which feedback for automated parameters is sent
+- In the `Follow > Feedback > Automation Feedback` submenu, Enable or Disable MIDI follow feedback for automated parameters and set the rate at which feedback for automated parameters is sent
   - With Automation Feedback enabled, the Deluge will also send feedback while you are holding a note (e.g. step editing automation). This will override the sending of automation feedback until you release the note.
-- In the `MIDI-Follow > Feedback > Filter Responses` submenu, Enable or Disable filtering of responses received within 1 second of sending a MIDI feedback value update.
+- In the `Follow > Feedback > Filter Responses` submenu, Enable or Disable filtering of responses received within 1 second of sending a MIDI feedback value update.
 
 ### **Input Device Differentiation**
 
@@ -89,11 +94,11 @@ To enable Input Differentiation, go to `SETTINGS > MIDI > Differentiate Inputs (
 
 To learn the device, you need to enter the MIDI Follow Channel submenu, hold :key[LEARN] and then send a MIDI Note or CC.
 
-For example, if you enter the channel submenu (e.g. `MIDI-Follow > Channel > Channel A` or `MIDI-Follow > Channel > Channel B`) and then `press and and hold the Learn button` and then send a Note to the deluge, the Deluge will update the the Synth channel to match the device and, if you are using an OLED Deluge, it will display the Device that has been learned on the screen.
+For example, open `Follow > Channel > Channel A`, hold :key[LEARN], and send a note from your controller. Channel A takes the channel of the incoming note. On OLED, the screen also shows the learned device.
 
 ### **Learning a Channel / Root Note**
 
-As explained above, in the MIDI-Follow Channel submenu's you can hold learn to learn a device for input differentiation. You can also use this same functionality with input differentiation off to quickly update the MIDI-Follow channel's to match the channel used by your device. Simply hold Learn and send a Note or CC for any of the channels.
+As explained above, in the `Follow > Channel` submenu you can hold learn to learn a device for input differentiation. You can also use this same functionality with input differentiation off to quickly update the Follow channels to match the channel used by your device. Simply hold Learn and send a Note or CC for any of the channels.
 
 You can also use this method for updating the Kit Root Note. In the Kit Root Note menu, hold :key[LEARN] and send a MIDI note from your device to update the Kit Root Note.
 
@@ -135,6 +140,10 @@ In <Badge text="c1.3" variant="tip" /> the above functionality has been expanded
   - Track 1 corresponds to bottom track in `ARRANGER VIEW` or left track in `GRID VIEW`.
   - You can also now configure the Channel `TRACK` for MIDI Follow Feedback. If a specific track is selected and has been configured
     for MIDI Follow control, the Deluge will send feedback of the CC values for that specific track.
+  - You can choose `TRACK + A`, `TRACK + B`, or `TRACK + C` to send feedback
+    to both the selected clip's configured Track channel and the configured
+    A/B/C channel. If both resolve to the same MIDI channel, feedback is only
+    sent once.
 
 #### Default MIDI CC Mappings
 
@@ -209,13 +218,14 @@ Note: if the MIDI CC being received is for a Parameter that cannot be controlled
 
 ## Re-cap of functionality
 
-1. Added new MIDI submenu for MIDI-Follow where you can:
+1. In `Settings > MIDI > Learn > Follow`, you can:
 
 - Set up to three MIDI Follow Channels and Devices
 - Set up to sixteen MIDI Follow Channels and Devices for controlling up to 16 Specific Tracks <Badge text="c1.3" variant="tip" />
 - Set the MIDI Follow Root Note for Kits
 - Enable or Disable MIDI Follow Param Pop-up's
-- Enable or Disable MIDI Follow Feedback by setting/unsetting the MIDI Follow Feedback Channel
+- Enable or Disable MIDI Follow Feedback by setting/unsetting the MIDI Follow
+  Feedback Channel, including paired Track + A/B/C feedback modes
 - Enable or Disable MIDI Follow Feedback for Automated Parameters and set the MIDI Feedback Update Rate
 - Enable or Disable MIDI Follow Feedback Filtering of MIDI CC responses received within 1 second of sending feedback
 
@@ -229,23 +239,29 @@ Note: if the MIDI CC being received is for a Parameter that cannot be controlled
 
 ## Troubleshooting
 
+### MIDI Follow is unresponsive to MIDI controller input
+
+As of <Badge text="c1.3" variant="tip" /> MIDI Follow settings are no longer stored in Flash Memory. They are now saved in the MIDIFollow.XML file found in SD CARD/Settings/MIDIFollow.XML
+
+If you are updating to <Badge text="c1.3" variant="tip" /> from an earlier firmware, please delete all existing MIDIFollow.XML files from your SD card so that the file can be re-generated with the new file format.
+
 ### When using MIDI Follow, you experience MIDI stutter (lag)
 
 If you experience MIDI stutter / lag while using MIDI follow mode, you may need to adjust your MIDI Feedback settings.
 
 Things you can try:
 
-1. Disable MIDI Feedback altogether by setting the MIDI Feedback Channel to NONE in the following sub-menu: `MIDI > MIDI-FOLLOW > FEEDBACK > CHANNEL`
+1. Disable MIDI Feedback altogether by setting the MIDI Feedback Channel to NONE in the following sub-menu: `MIDI > LEARN > FOLLOW > FEEDBACK > CHANNEL`
 
-2. Disable MIDI Automation Feedback. Set the following menu to Disabled: `MIDI > MIDI-FOLLOW > FEEDBACK > AUTOMATION FEEDBACK`
+2. Disable MIDI Automation Feedback. Set the following menu to Disabled: `MIDI > LEARN > FOLLOW > FEEDBACK > AUTOMATION FEEDBACK`
 
-3. Slow down MIDI Automation Feedback. Choose a slower Automation Feedback speed (e.g. Low vs High) in the following menu: `MIDI > MIDI-FOLLOW > FEEDBACK > AUTOMATION FEEDBACK`
+3. Slow down MIDI Automation Feedback. Choose a slower Automation Feedback speed (e.g. Low vs High) in the following menu: `MIDI > LEARN > FOLLOW > FEEDBACK > AUTOMATION FEEDBACK`
 
 ### When using MIDI Follow, you are unable to record Automation
 
 If you notice that the Deluge's parameter values don't respond to your MIDI controller while trying to record automation when Deluge playback is running, this may be because the Deluge is sending Automation Feedback to your controller and also filtering out (ignoring) the responses received.
 
-To control the Deluge with MIDI Follow with a controller while also receiving Automation Feedback from the Deluge, Filter Responses needs to be disabled in this menu: `MIDI > MIDI-FOLLOW > FEEDBACK > FILTER RESPONSES`
+To control the Deluge with MIDI Follow with a controller while also receiving Automation Feedback from the Deluge, Filter Responses needs to be disabled in this menu: `MIDI > LEARN > FOLLOW > FEEDBACK > FILTER RESPONSES`
 
 If your device requires Filter Responses to be enabled to avoid a MIDI Feedback loop (see below), you cannot use that same device to control the Deluge while Automation Feedback is being received. Your device will only be able to display the Automation Feedback.
 
@@ -253,7 +269,7 @@ If your device requires Filter Responses to be enabled to avoid a MIDI Feedback 
 
 If you notice that your MIDI controller's values get stuck while sending MIDI CC's to the Deluge or the Deluge's parameter values get stuck while receiving MIDI CC's from your controller, it is possible that you got stuck in a MIDI feedback loop. This is known to happen with Drambo app for example as this application always respond to the Deluge's MIDI feedback.
 
-In this case, you will need to ensure that MIDI Feedback Filter Responses is set to Enabled in the following menu: `MIDI > MIDI-FOLLOW > FEEDBACK > FILTER RESPONSES`
+In this case, you will need to ensure that MIDI Feedback Filter Responses is set to Enabled in the following menu: `MIDI > LEARN > FOLLOW > FEEDBACK > FILTER RESPONSES`
 
 ## Appendix A - List of Deluge Parameters with Default Mapped CC's
 
@@ -281,7 +297,7 @@ For users of Touch OSC, you will find a MIDI Follow template in this folder: [MI
 <img
   width="560"
   alt="image"
-  src="https://github.com/SynthstromAudible/DelugeFirmware/blob/4cc496a5ca06616e9c75a334f08deead837cbf29/contrib/midi_follow/touch_osc/touch_osc.png"
+  src="https://raw.githubusercontent.com/SynthstromAudible/DelugeFirmware/refs/heads/main/contrib/midi_follow/touch_osc/touch_osc.png"
 />
 
 ## Appendix D - Electra One Template for Deluge MIDI Follow Mode
@@ -306,7 +322,22 @@ For users of the Electra One, you will find a MIDI Follow template in the Electr
 
 For users of Melbourne Instruments' Roto-Control, you will find MIDI Follow templates in this folder: [MIDI Follow Mode Roto-Control Templates]
 
+## Appendix F - Neuzeit Instruments' Drop Templates for Deluge MIDI Follow Mode
+
+For users of Neuzeit Instruments' [Drop MIDI Control Center](https://www.neuzeit-instruments.com/Drop), you will find a MIDI Follow project file in this folder: [MIDI Follow Mode Neuzeit Instruments Drop Project Template]
+
+This project assumes each track has been set to the came channel number. (e.g. Track 6 is MIDI channel 6)
+This project also assumes the Drop is running firmware version 2.01 or later (in order to use eight layers)
+
+- Layer 1 is a mixer layer controlling the first eight tracks of the song
+- Layers 2-8 are details controls for each track
+- Layer 2 controlling track one is configured for a kit track
+- Layers 3-8 controlling tracks 2-7 are conifgured for synths
+
+Thanks to James Macaulay for the [Drop Editor](https://jamesmacaulay.github.io/dropedit/) to allow easy copying parameters and settings between layers.
+
 [MIDI Follow Mode Loopy Pro Template]: https://github.com/SynthstromAudible/DelugeFirmware/tree/main/contrib/midi_follow/loopy_pro
 [MIDI Follow Mode Touch OSC Template]: https://github.com/SynthstromAudible/DelugeFirmware/tree/main/contrib/midi_follow/touch_osc
 [MIDI Follow Mode Electra One Preset]: https://app.electra.one/preset/vZ6WBYb4xDpMGcpChejY
 [MIDI Follow Mode Roto-Control Templates]: https://github.com/SynthstromAudible/DelugeFirmware/tree/main/contrib/midi_follow/roto_control
+[MIDI Follow Mode Neuzeit Instruments Drop Project Template]: https://github.com/SynthstromAudible/DelugeFirmware/tree/main/contrib/midi_follow/neuzeit_drop

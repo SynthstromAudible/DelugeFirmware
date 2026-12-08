@@ -22,6 +22,7 @@
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
 #include "hid/buttons.h"
+#include "hid/display/screensaver.h"
 #include "hid/encoders.h"
 #include "hid/led/pad_leds.h"
 #include "hid/matrix/matrix_driver.h"
@@ -35,17 +36,14 @@
 
 namespace deluge::hid::encoders {
 
-uint32_t timeModEncoderLastTurned[2];
-static int8_t modEncoderInitialTurnDirection[2];
-
 static uint32_t timeNextSDTestAction = 0;
 static int32_t nextSDTestDirection = 1;
 
 static uint32_t encodersWaitingForCardRoutineEnd;
 
 void interpretEncodersTask() {
+	poll_encoder_pins();
 	interpretEncoders(false);
-	blockTask(EncoderTaskID);
 }
 
 bool interpretEncoders(bool skipActioning) {
@@ -174,21 +172,13 @@ checkResult:
 			if (offset != 0) {
 				anything = true;
 
-				// Do it, only if
-				if (offset + modEncoderInitialTurnDirection[e] != 0) {
-					int8_t offset_accelerated = offset * encoder.calcNextKnobSpeed(offset);
-
-					getCurrentUI()->modEncoderAction(e, offset_accelerated);
-
-					modEncoderInitialTurnDirection[e] = 0;
-				}
-
-				// Otherwise, write this off as an accidental wiggle
-				else {
-					modEncoderInitialTurnDirection[e] = offset;
-				}
+				getCurrentUI()->modEncoderAction(e, encoder.scaledOffset(offset));
 			}
 		}
+	}
+
+	if (anything) {
+		deluge::hid::display::Screensaver::noteActivity();
 	}
 
 	return anything;

@@ -56,7 +56,9 @@ extern uint8_t currentlyAccessingCard;
 
 using namespace deluge::gui;
 
-PLACE_SDRAM_BSS AudioClipView audioClipView{};
+namespace deluge::gui {
+
+AudioClipView audioClipView{};
 
 inline Sample* getSample() {
 	AudioClip& clip = *getCurrentAudioClip();
@@ -103,6 +105,9 @@ bool AudioClipView::renderMainPads(uint32_t whichRows, RGB image[][kDisplayWidth
 	}
 
 	if (isUIModeActive(UI_MODE_INSTRUMENT_CLIP_COLLAPSING) || isUIModeActive(UI_MODE_IMPLODE_ANIMATION)) {
+		return true;
+	}
+	if (maybeRenderShortcutsOverview(whichRows, image, occupancyMask, drawUndefinedArea)) {
 		return true;
 	}
 
@@ -251,6 +256,10 @@ bool AudioClipView::renderSidebar(uint32_t whichRows, RGB image[][kDisplayWidth 
 		if (isUIModeActive(UI_MODE_HOLDING_SONG_BUTTON)) {
 			armed |= view.renderMacros(macroColumn, y, -1, image, occupancyMask);
 		}
+
+		if (occupancyMask) {
+			PadLEDs::refreshSidebarOccupancy(image[y], occupancyMask[y]);
+		}
 	}
 	if (armed) {
 		view.flashPlayEnable();
@@ -324,6 +333,7 @@ void AudioClipView::needsRenderingDependingOnSubMode() {
 ActionResult AudioClipView::buttonAction(deluge::hid::Button b, bool on, bool inCardRoutine) {
 	using namespace deluge::hid::button;
 
+	maybeStartShortcutOverview(b, on);
 	ActionResult result;
 
 	// Song view button
@@ -588,6 +598,29 @@ ActionResult AudioClipView::padAction(int32_t x, int32_t y, int32_t on) {
 	return ActionResult::DEALT_WITH;
 }
 
+static void setClipLengthWithMarker(AudioClip& clip, int32_t length, uint64_t& marker, uint64_t position) {
+	ActionType actionType =
+	    (length < clip.loopLength) ? ActionType::CLIP_LENGTH_DECREASE : ActionType::CLIP_LENGTH_INCREASE;
+	uint64_t oldPosition = marker;
+	clip.setSampleMarker(marker, position);
+	Action* action = actionLogger.getNewAction(actionType, ActionAddition::NOT_ALLOWED);
+	currentSong->setClipLength(&clip, length, action);
+	if (action) {
+		// Shortening the clip may also have added automation consequences.
+		for (auto* entry = action->firstConsequence; entry; entry = entry->next) {
+			if (entry->type == Consequence::CLIP_LENGTH) {
+				auto* consequence = static_cast<ConsequenceClipLength*>(entry);
+				if (consequence->clip == &clip) {
+					consequence->pointerToMarkerValue = &marker;
+					consequence->markerValueToRevertTo = oldPosition;
+					break;
+				}
+			}
+		}
+		actionLogger.closeAction(actionType);
+	}
+}
+
 // ----------- "End" pointer logic -----------
 void AudioClipView::changeUnderlyingSampleLength(AudioClip& clip, const Sample* sample, int32_t newLength,
                                                  int32_t oldLength, uint64_t oldLengthSamples) const {
@@ -625,24 +658,7 @@ void AudioClipView::changeUnderlyingSampleLength(AudioClip& clip, const Sample* 
 		}
 	}
 
-	ActionType actionType =
-	    (newLength < oldLength) ? ActionType::CLIP_LENGTH_DECREASE : ActionType::CLIP_LENGTH_INCREASE;
-
-	// Change sample end-pos value. Must do this before calling setClipLength(), which will end
-	// up reading this value.
-	uint64_t oldValue = *valueToChange;
-	*valueToChange = newEndPosSamples;
-
-	Action* action = actionLogger.getNewAction(actionType, ActionAddition::NOT_ALLOWED);
-	currentSong->setClipLength(&clip, newLength, action);
-	if (action) {
-		if (action->firstConsequence && action->firstConsequence->type == Consequence::CLIP_LENGTH) {
-			ConsequenceClipLength* consequence = (ConsequenceClipLength*)action->firstConsequence;
-			consequence->pointerToMarkerValue = valueToChange;
-			consequence->markerValueToRevertTo = oldValue;
-		}
-		actionLogger.closeAction(actionType);
-	}
+	setClipLengthWithMarker(clip, newLength, *valueToChange, newEndPosSamples);
 }
 
 // ----------- "Start" pointer logic -----------
@@ -657,46 +673,12 @@ void AudioClipView::changeUnderlyingSampleStart(AudioClip& clip, const Sample* s
 	    static_cast<uint64_t>(oldLengthSamples * newLengthTicks + (oldLength / 2)) / static_cast<uint32_t>(oldLength);
 
 	if (clip.sampleControls.isCurrentlyReversed()) {
-		uint64_t oldValue = clip.sampleHolder.endPos;
-		uint64_t newEndPos = clip.sampleHolder.startPos + newLengthSamples;
-		if (newEndPos > sample->lengthInSamples) {
-			newEndPos = sample->lengthInSamples;
-		}
-		clip.sampleHolder.endPos = newEndPos;
-
-		ActionType actionType =
-		    (newLengthTicks < oldLength) ? ActionType::CLIP_LENGTH_DECREASE : ActionType::CLIP_LENGTH_INCREASE;
-		Action* action = actionLogger.getNewAction(actionType, ActionAddition::NOT_ALLOWED);
-		currentSong->setClipLength(&clip, newLengthTicks, action);
-		if (action) {
-			if (action->firstConsequence && action->firstConsequence->type == Consequence::CLIP_LENGTH) {
-				ConsequenceClipLength* consequence = (ConsequenceClipLength*)action->firstConsequence;
-				consequence->pointerToMarkerValue = &clip.sampleHolder.endPos;
-				consequence->markerValueToRevertTo = oldValue;
-			}
-			actionLogger.closeAction(actionType);
-		}
+		uint64_t position = std::min(clip.sampleHolder.startPos + newLengthSamples, sample->lengthInSamples);
+		setClipLengthWithMarker(clip, newLengthTicks, clip.sampleHolder.endPos, position);
 	}
 	else {
-		uint64_t oldValue = clip.sampleHolder.startPos;
-		uint64_t newStartPos = clip.sampleHolder.endPos - newLengthSamples;
-		if ((int64_t)newStartPos < 0) {
-			newStartPos = 0;
-		}
-		clip.sampleHolder.startPos = newStartPos;
-
-		ActionType actionType =
-		    (newLengthTicks < oldLength) ? ActionType::CLIP_LENGTH_DECREASE : ActionType::CLIP_LENGTH_INCREASE;
-		Action* action = actionLogger.getNewAction(actionType, ActionAddition::NOT_ALLOWED);
-		currentSong->setClipLength(&clip, newLengthTicks, action);
-		if (action) {
-			if (action->firstConsequence && action->firstConsequence->type == Consequence::CLIP_LENGTH) {
-				ConsequenceClipLength* consequence = (ConsequenceClipLength*)action->firstConsequence;
-				consequence->pointerToMarkerValue = &clip.sampleHolder.startPos;
-				consequence->markerValueToRevertTo = oldValue;
-			}
-			actionLogger.closeAction(actionType);
-		}
+		uint64_t position = clip.sampleHolder.endPos - std::min(newLengthSamples, clip.sampleHolder.endPos);
+		setClipLengthWithMarker(clip, newLengthTicks, clip.sampleHolder.startPos, position);
 	}
 }
 
@@ -785,6 +767,7 @@ doReRender:
 }
 
 ActionResult AudioClipView::horizontalEncoderAction(int32_t offset) {
+	stopShortcutOverview();
 	// Shift and x pressed - edit length of clip without timestretching
 	if (isNoUIModeActive() && Buttons::isButtonPressed(deluge::hid::button::X_ENC) && Buttons::isShiftButtonPressed()) {
 		return editClipLengthWithoutTimestretching(offset);
@@ -835,6 +818,7 @@ ActionResult AudioClipView::editClipLengthWithoutTimestretching(int32_t offset) 
 }
 
 ActionResult AudioClipView::verticalEncoderAction(int32_t offset, bool inCardRoutine) {
+	stopShortcutOverview();
 	if (!currentUIMode && Buttons::isShiftButtonPressed() && !Buttons::isButtonPressed(deluge::hid::button::Y_ENC)) {
 		if (inCardRoutine && !allowSomeUserActionsEvenWhenInCardRoutine) {
 			return ActionResult::REMIND_ME_OUTSIDE_CARD_ROUTINE; // Allow sometimes.
@@ -854,10 +838,6 @@ bool AudioClipView::setupScroll(uint32_t oldScroll) {
 	return ClipView::setupScroll(oldScroll);
 }
 
-void AudioClipView::tellMatrixDriverWhichRowsContainSomethingZoomable() {
-	memset(PadLEDs::transitionTakingPlaceOnRow, 1, sizeof(PadLEDs::transitionTakingPlaceOnRow));
-}
-
 uint32_t AudioClipView::getMaxLength() {
 	if (endMarkerVisible) {
 		return getCurrentClip()->loopLength + 1;
@@ -872,3 +852,5 @@ uint32_t AudioClipView::getMaxZoom() {
 	}
 	return maxZoom;
 }
+
+} // namespace deluge::gui

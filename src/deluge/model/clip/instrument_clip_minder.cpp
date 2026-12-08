@@ -45,6 +45,7 @@
 #include "model/instrument/cv_instrument.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/scale/preset_scales.h"
+#include "model/song/note_spelling.h"
 #include "model/song/song.h"
 #include "modulation/midi/midi_param.h"
 #include "modulation/midi/midi_param_collection.h"
@@ -131,52 +132,9 @@ void InstrumentClipMinder::drawMIDIControlNumber(int32_t controlNumber, bool aut
 
 	DEF_STACK_STRING_BUF(buffer, 30);
 
-	bool doScroll = false;
-
-	if (controlNumber == CC_NUMBER_NONE) {
-		buffer.append(deluge::l10n::get(deluge::l10n::String::STRING_FOR_NO_PARAM));
-	}
-	else if (controlNumber == CC_NUMBER_PITCH_BEND) {
-		buffer.append(deluge::l10n::get(deluge::l10n::String::STRING_FOR_PITCH_BEND));
-	}
-	else if (controlNumber == CC_NUMBER_AFTERTOUCH) {
-		buffer.append(deluge::l10n::get(deluge::l10n::String::STRING_FOR_CHANNEL_PRESSURE));
-	}
-	else if (controlNumber == CC_NUMBER_Y_AXIS) {
-		// in mono expression this is mod wheel, and y-axis is not directly controllable
-		buffer.append(deluge::l10n::get(deluge::l10n::String::STRING_FOR_MOD_WHEEL));
-	}
-	else {
-		MIDIInstrument* midiInstrument = (MIDIInstrument*)getCurrentOutput();
-		bool appendedName = false;
-
-		if (controlNumber >= 0 && controlNumber < kNumRealCCNumbers) {
-			std::string_view name = midiInstrument->getNameFromCC(controlNumber);
-			// if we have a name for this midi cc set by the user, display that instead of the cc number
-			if (!name.empty()) {
-				buffer.append(name.data());
-				doScroll = name.size() > 4;
-				appendedName = true;
-			}
-		}
-
-		// if we don't have a midi cc name set, draw CC number instead
-		if (!appendedName) {
-			if (display->haveOLED()) {
-				buffer.append("CC ");
-				buffer.appendInt(controlNumber);
-			}
-			else {
-				if (controlNumber < 100) {
-					buffer.append("CC");
-				}
-				else {
-					buffer.append("C");
-				}
-				buffer.appendInt(controlNumber);
-			}
-		}
-	}
+	MIDIInstrument* midiInstrument = (MIDIInstrument*)getCurrentOutput();
+	bool usedCustomName = midiInstrument->appendCCName(buffer, controlNumber);
+	bool doScroll = usedCustomName && buffer.size() > 4;
 
 	if (display->haveOLED()) {
 		if (automationExists) {
@@ -470,7 +428,8 @@ ActionResult InstrumentClipMinder::buttonAction(deluge::hid::Button b, bool on, 
 	// Select button, without shift
 	else if (b == SELECT_ENC && !Buttons::isShiftButtonPressed()) {
 		if (on && currentUIMode == UI_MODE_NONE) {
-			if ((getCurrentOutputType() == OutputType::KIT) && (getCurrentInstrumentClip()->affectEntire)) {
+			// todo: this should probably be inside the sound editor but I don't want to deal with it right now
+			if (SoundEditor::shouldEditKitAffectEntire()) {
 				soundEditor.setupKitGlobalFXMenu = true;
 			}
 
@@ -587,15 +546,9 @@ bool InstrumentClipMinder::changeOutputType(OutputType newOutputType) {
 }
 
 void InstrumentClipMinder::calculateDefaultRootNote() {
-	// If there are any other Clips in scale-mode, we use their root note
-	if (currentSong->anyScaleModeClips()) {
-		defaultRootNote = currentSong->key.rootNote;
-
-		// Otherwise, intelligently guess the root note
-	}
-	else {
-		defaultRootNote = getCurrentInstrumentClip()->guessRootNote(currentSong, currentSong->key.rootNote);
-	}
+	// Entering scale mode keeps the song's key: the root only changes when the user picks one (audition pad + scale).
+	// Guessing it from the clip's notes would let notes outside the scale (accidentals) change the key.
+	defaultRootNote = currentSong->key.rootNote;
 }
 
 void InstrumentClipMinder::drawActualNoteCode(int16_t noteCode) {
@@ -607,9 +560,9 @@ void InstrumentClipMinder::drawActualNoteCode(int16_t noteCode) {
 		return;
 	}
 
-	char noteName[5];
+	char noteName[kNoteCodeStringBufferSize];
 	int32_t isNatural = 1; // gets modified inside noteCodeToString to be 0 if sharp.
-	noteCodeToString(noteCode, noteName, &isNatural);
+	noteCodeToString(noteCode, noteName, &isNatural, true, useSharpsForNoteNames());
 
 	if (display->haveOLED()) {
 		display->popupTextTemporary(noteName);

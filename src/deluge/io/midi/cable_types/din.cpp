@@ -24,6 +24,7 @@ extern "C" {
 #include "gui/l10n/l10n.h"
 #include "io/midi/midi_engine.h"
 #include "storage/storage_manager.h"
+#include "timers_interrupts/timers_interrupts.h"
 
 void MIDICableDINPorts::writeReferenceAttributesToFile(Serializer& writer) {
 	// Same line. Usually the user wouldn't have default velocity sensitivity set
@@ -39,6 +40,8 @@ char const* MIDICableDINPorts::getDisplayName() {
 }
 
 void MIDICableDINPorts::sendMessage(MIDIMessage message) {
+	// The MIDI/gate output timer ISR writes to this buffer too
+	CriticalSectionGuard guard;
 	midiEngine.sendSerialMidi(message);
 }
 
@@ -51,7 +54,12 @@ void MIDICableDINPorts::sendSysex(const uint8_t* data, int32_t len) {
 		return;
 	}
 
-	// NB: beware of MIDI_TX_BUFFER_SIZE
+	// The MIDI/gate output timer ISR writes to this buffer too. If the whole message doesn't fit, drop it: writing
+	// it anyway would wrap round over bytes not yet sent, e.g. note-offs
+	CriticalSectionGuard guard;
+	if (uartGetTxBufferSpace(UART_ITEM_MIDI) <= len) {
+		return;
+	}
 	for (int32_t i = 0; i < len; i++) {
 		bufferMIDIUart(data[i]);
 	}

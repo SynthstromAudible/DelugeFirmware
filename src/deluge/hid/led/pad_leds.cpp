@@ -88,6 +88,7 @@ uint8_t flashCursor;
 
 uint8_t slowFlashSquares[kDisplayHeight];
 uint8_t slowFlashColours[kDisplayHeight];
+uint8_t slowFlashExtraColumn = 255; // A second cursor, the full height of the grid. 255 means none
 
 int32_t explodeAnimationYOriginBig;
 int32_t explodeAnimationXStartBig;
@@ -105,6 +106,11 @@ bool sampleReversed;
 // Same for InstrumentClips
 int32_t clipLength;
 RGB clipMuteSquareColour;
+// Keyboard view has no mute / section columns of its own, so its two sidebar columns morph between the keyboard
+// colours and the Session colours of the row they collapse into (or expand out of). Both destination colours are
+// needed; the mute one is clipMuteSquareColour above.
+RGB clipSectionSquareColour;
+bool morphKeyboardSidebar;
 
 bool renderingLock;
 
@@ -114,8 +120,11 @@ uint32_t transitionStartTime;
 uint32_t greyoutCols;
 uint32_t greyoutRows;
 
+constexpr uint32_t kClipExpandCollapseRefreshMs = 25;
+
 void init() {
 	memset(slowFlashSquares, 255, sizeof(slowFlashSquares));
+	slowFlashExtraColumn = 255;
 }
 
 bool shouldNotRenderDuringTimerRoutine() {
@@ -137,15 +146,21 @@ void clearTickSquares(bool shouldSend) {
 				colsToSend |= (1 << (slowFlashSquares[y] >> 1));
 			}
 		}
+		if (slowFlashExtraColumn != 255) {
+			colsToSend |= (1 << (slowFlashExtraColumn >> 1));
+		}
 	}
 
 	memset(slowFlashSquares, 255, sizeof(slowFlashSquares));
+	slowFlashExtraColumn = 255;
 
 	if (shouldSend && flashCursor == FLASH_CURSOR_SLOW && !shouldNotRenderDuringTimerRoutine()) {
 		if (colsToSend) {
 			for (int32_t x = 0; x < 8; x++) {
 				if (colsToSend & (1 << x)) {
 					if (uartGetTxBufferSpace(UART_ITEM_PIC_PADS) <= kNumBytesInColUpdateMessage) {
+						// Cursor state has already changed; retry any unsent columns later.
+						sendOutMainPadColoursSoon();
 						break;
 					}
 
@@ -157,7 +172,7 @@ void clearTickSquares(bool shouldSend) {
 	}
 }
 
-void setTickSquares(const uint8_t* squares, const uint8_t* colours) {
+void setTickSquares(const uint8_t* squares, const uint8_t* colours, uint8_t extraColumn) {
 
 	uint32_t colsToSend = 0;
 
@@ -175,6 +190,14 @@ void setTickSquares(const uint8_t* squares, const uint8_t* colours) {
 					if (slowFlashSquares[y] != 255) {
 						colsToSend |= (1 << (slowFlashSquares[y] >> 1));
 					}
+				}
+			}
+			if (extraColumn != slowFlashExtraColumn) {
+				if (extraColumn != 255) {
+					colsToSend |= (1 << (extraColumn >> 1));
+				}
+				if (slowFlashExtraColumn != 255) {
+					colsToSend |= (1 << (slowFlashExtraColumn >> 1));
 				}
 			}
 		}
@@ -203,10 +226,18 @@ void setTickSquares(const uint8_t* squares, const uint8_t* colours) {
 				PadLEDs::flashMainPad(squares[y], y, colour);
 			}
 		}
+		if (extraColumn != slowFlashExtraColumn && extraColumn != 255) {
+			for (int32_t y = 0; y < kDisplayHeight; y++) {
+				if (squares[y] != extraColumn) {
+					PadLEDs::flashMainPad(extraColumn, y, 0);
+				}
+			}
+		}
 	}
 
 	memcpy(slowFlashSquares, squares, kDisplayHeight);
 	memcpy(slowFlashColours, colours, kDisplayHeight);
+	slowFlashExtraColumn = extraColumn;
 
 	if (flashCursor == FLASH_CURSOR_SLOW && !shouldNotRenderDuringTimerRoutine()) {
 		// Actually send everything, if there was a change
@@ -214,6 +245,8 @@ void setTickSquares(const uint8_t* squares, const uint8_t* colours) {
 			for (int32_t x = 0; x < 8; x++) {
 				if (colsToSend & (1 << x)) {
 					if (uartGetTxBufferSpace(UART_ITEM_PIC_PADS) <= kNumBytesInColUpdateMessage) {
+						// Cursor state has already changed; retry any unsent columns later.
+						sendOutMainPadColoursSoon();
 						break;
 					}
 					sortLedsForCol(x << 1);
@@ -283,6 +316,10 @@ RGB prepareColour(int32_t x, int32_t y, RGB colourSource) {
 			colourSource = flashColours[slowFlashColours[y]];
 		}
 	}
+	else if (flashCursor == FLASH_CURSOR_SLOW && slowFlashExtraColumn == x
+	         && currentUIMode != UI_MODE_HORIZONTAL_SCROLL) {
+		colourSource = flashColours[0];
+	}
 
 	if ((greyoutRows || greyoutCols)
 	    && ((greyoutRows & (1 << y)) || (greyoutCols & (1 << (kDisplayWidth + kSideBarWidth - 1 - x))))) {
@@ -299,13 +336,40 @@ void writeToSideBar(uint8_t sideBarX, uint8_t yDisplay, uint8_t red, uint8_t gre
 	image[yDisplay][sideBarX + kDisplayWidth] = RGB(red, green, blue);
 }
 
+void refreshSidebarOccupancy(RGB rowImage[], uint8_t rowOccupancyMask[]) {
+	for (int32_t x = kDisplayWidth; x < kDisplayWidth + kSideBarWidth; x++) {
+		rowOccupancyMask[x] = (rowImage[x] == gui::colours::black) ? 0 : 64;
+	}
+}
+
+void clearTransitionStoreOffScreenRows() {
+	for (int32_t storeRow : {int32_t{0}, int32_t{kDisplayHeight + 1}}) {
+		std::fill_n(imageStore[storeRow], kDisplayWidth + kSideBarWidth, gui::colours::black);
+		memset(occupancyMaskStore[storeRow], 0, kDisplayWidth + kSideBarWidth);
+	}
+}
+
 void setupInstrumentClipCollapseAnimation(bool collapsingOutOfClipMinder) {
 	clipLength = getCurrentClip()->loopLength;
+	morphKeyboardSidebar = false;
 
 	if (collapsingOutOfClipMinder) {
 		// This shouldn't have to be done every time
 		clipMuteSquareColour = view.getClipMuteSquareColour(getCurrentClip(), clipMuteSquareColour);
 	}
+}
+
+void enableKeyboardSidebarMorph(RGB sessionSectionColour) {
+	morphKeyboardSidebar = true;
+	clipSectionSquareColour = sessionSectionColour;
+}
+
+// Smoothstep, in 16.16. Avoids harsh colour changes on the sidebar while rows are moving quickly.
+uint16_t smoothProgress(uint16_t progress) {
+	uint32_t p = progress;
+	uint32_t pSquared = (p * p) >> 16;
+	uint32_t pCubed = (pSquared * p) >> 16;
+	return static_cast<uint16_t>(std::min<uint32_t>((3 * pSquared) - (2 * pCubed), 65535));
 }
 
 void renderInstrumentClipCollapseAnimation(int32_t xStart, int32_t xEndOverall, int32_t progress) {
@@ -324,15 +388,30 @@ void renderInstrumentClipCollapseAnimation(int32_t xStart, int32_t xEndOverall, 
 	// Do some pre figuring out, which applies to all columns
 	uint16_t* intensity1Array = (uint16_t*)miscStringBuffer;
 	uint16_t* intensity2Array = (uint16_t*)&miscStringBuffer[kMaxNumAnimatedRows * sizeof(uint16_t)];
+	// Full precision row positions are needed for keyboard sidebar colour blends, which depend on proximity to
+	// the destination session row.
+	int32_t newRowPositionArray[kMaxNumAnimatedRows];
 	int8_t newRowPosition1Array[kMaxNumAnimatedRows];
 
 	for (int32_t i = 0; i < numAnimatedRows; i++) {
 		int32_t newRowPosition = (int32_t)animatedRowGoingFrom[i] * 65536
 		                         + ((int32_t)animatedRowGoingTo[i] - animatedRowGoingFrom[i]) * (65536 - progress);
+		newRowPositionArray[i] = newRowPosition;
 		newRowPosition1Array[i] = newRowPosition >> 16;
 		intensity2Array[i] = newRowPosition; // & 65535;
 		intensity1Array[i] = 65535 - intensity2Array[i];
 	}
+
+	// Blend amounts for the two sidebar columns. They don't vary per column, so work them out once.
+	bool expanding = isUIModeActive(UI_MODE_INSTRUMENT_CLIP_EXPANDING);
+	bool transitioning = expanding || isUIModeActive(UI_MODE_INSTRUMENT_CLIP_COLLAPSING);
+	bool keyboardSidebarMorphing = morphKeyboardSidebar && transitioning;
+	uint16_t clippedProgress = std::min<int32_t>(progress, 65535);
+	uint16_t muteBlendProgress = expanding ? smoothProgress(clippedProgress) : clippedProgress;
+	// How much of the Session sidebar colour to show. `progress` already runs backwards for a collapse, so this
+	// single expression covers both directions: it starts at the Session colours and ends at the keyboard ones when
+	// expanding, and does the reverse when collapsing.
+	uint16_t keyboardSessionBlend = keyboardSidebarMorphing ? smoothProgress(65535 - clippedProgress) : 0;
 
 	int32_t greyStart =
 	    instrumentClipView.getSquareFromPos(clipLength - 1, NULL, currentSong->xScroll[NAVIGATION_CLIP]) + 1;
@@ -384,28 +463,72 @@ void renderInstrumentClipCollapseAnimation(int32_t xStart, int32_t xEndOverall, 
 			}
 		}
 
+		bool expandingMuteColumn = expanding && col == kDisplayWidth;
+		bool keyboardSidebarColumn =
+		    keyboardSidebarMorphing && col >= kDisplayWidth && col < kDisplayWidth + kSideBarWidth;
+
+		if (expandingMuteColumn && animatedRowGoingTo[0] >= 0 && animatedRowGoingTo[0] < kDisplayHeight) {
+			int32_t sessionMuteIntensity = 65535 - muteBlendProgress;
+			PadLEDs::image[animatedRowGoingTo[0]][col] =
+			    drawSquare(clipMuteSquareColour, sessionMuteIntensity, PadLEDs::image[animatedRowGoingTo[0]][col],
+			               &occupancyMask[animatedRowGoingTo[0]][col], 64);
+		}
+
 		for (int32_t i = 0; i < numAnimatedRows; i++) {
 			if (!occupancyMaskStore[i][col]) {
 				continue; // Nothing to do if there was nothing in this square
 			}
 
-			RGB& squareColours = imageStore[i][col];
+			// Work on a local copy so per-row colour morphs do not alter the stored source frame.
+			RGB squareColours = imageStore[i][col];
 
 			int32_t intensity1 = intensity1Array[i];
 			int32_t intensity2 = intensity2Array[i];
 
-			if (isUIModeActive(UI_MODE_INSTRUMENT_CLIP_COLLAPSING)
-			    || isUIModeActive(UI_MODE_INSTRUMENT_CLIP_EXPANDING)) {
+			if (transitioning) {
 
-				// If the audition column, fade it out as we go
-				if (col == kDisplayWidth + kSideBarWidth - 1) {
+				// Keyboard's sidebar columns morph between their keyboard colours and the Session colours of the row
+				// they collapse into / expand out of, in whichever direction we're going.
+				if (keyboardSidebarColumn) {
+					RGB sessionColour = (col == kDisplayWidth) ? clipMuteSquareColour : clipSectionSquareColour;
+					uint16_t sessionBlend = keyboardSessionBlend;
+					if (animatedRowGoingTo[i] >= 0 && animatedRowGoingTo[i] < kDisplayHeight) {
+						constexpr int32_t kKeyboardColourBlendDistance = 3 * 65536;
+						// Cap the morph by how far this row still is from the Session row, so pads hold their keyboard
+						// colours until they're visually close to it rather than changing colour across the display.
+						int32_t distanceFromDestination =
+						    newRowPositionArray[i] - ((int32_t)animatedRowGoingTo[i] * 65536);
+						if (distanceFromDestination < 0) {
+							distanceFromDestination = -distanceFromDestination;
+						}
+						uint16_t proximityBlend = 0;
+						if (distanceFromDestination < kKeyboardColourBlendDistance) {
+							// 64-bit intermediate: the numerator reaches 3 * 65536 * 65535, well past INT32_MAX.
+							uint32_t proximityProgress =
+							    ((uint64_t)(kKeyboardColourBlendDistance - distanceFromDestination) * 65535)
+							    / kKeyboardColourBlendDistance;
+							proximityBlend = smoothProgress(std::min<uint32_t>(proximityProgress, 65535));
+						}
+						sessionBlend = std::min(sessionBlend, proximityBlend);
+					}
+					squareColours = RGB::blend(sessionColour, squareColours, sessionBlend);
+				}
+
+				// The clip's audition column has nowhere to go in Session view, so fade it as we go: `progress` runs
+				// forwards when expanding and backwards when collapsing, so this fades it in and out respectively.
+				else if (col == kDisplayWidth + kSideBarWidth - 1) {
 					intensity1 = ((uint32_t)intensity1 * progress) >> 16;
 					intensity2 = ((uint32_t)intensity2 * progress) >> 16;
 				}
 
 				// If the mute-col, we want to alter the colour
-				if (col == kDisplayWidth) {
-					squareColours = RGB::blend(squareColours, clipMuteSquareColour, progress);
+				else if (col == kDisplayWidth) {
+					if (expandingMuteColumn) {
+						// Fade in the session mute pad underneath as the clip mute column expands out of it.
+						intensity1 = ((uint32_t)intensity1 * muteBlendProgress) >> 16;
+						intensity2 = ((uint32_t)intensity2 * muteBlendProgress) >> 16;
+					}
+					squareColours = RGB::blend(squareColours, clipMuteSquareColour, muteBlendProgress);
 				}
 			}
 
@@ -435,8 +558,17 @@ void setupAudioClipCollapseOrExplodeAnimation(AudioClip* clip) {
 
 	Sample* sample = (Sample*)clip->sampleHolder.audioFile;
 
-	if (ALPHA_OR_BETA_VERSION && !sample) {
-		FREEZE_WITH_ERROR("E311");
+	// No Sample (e.g. an empty AudioClip) - animate a flat waveform rather than dereference null
+	if (!sample) {
+		if (ALPHA_OR_BETA_VERSION) {
+			FREEZE_WITH_ERROR("E311");
+		}
+		// Peak and span are divisors in the waveform renderer, so must not be 0
+		sampleMaxPeakFromZero = 1;
+		sampleValueCentrePoint = 0;
+		sampleValueSpan = 1;
+		waveformRenderData = clip->renderData;
+		return;
 	}
 
 	sampleMaxPeakFromZero = sample->getMaxPeakFromZero();
@@ -530,8 +662,13 @@ void renderAudioClipExplodeAnimation(int32_t explodedness, bool shouldSendOut) {
 		}
 
 		// Ok, we need the max values between xSourceLeftEdge and xSourceRightEdge
+		// The source columns are 0..kDisplayWidth - 1, and renderOneColForCollapseAnimationZoomedOut() includes both
+		// edges
 		int32_t xSourceLeftEdgeLimited = std::max(xSourceLeftEdge, 0_i32);
-		int32_t xSourceRightEdgeLimited = std::min(xSourceRightEdge, kDisplayWidth);
+		int32_t xSourceRightEdgeLimited = std::min(xSourceRightEdge, kDisplayWidth - 1);
+		if (xSourceLeftEdgeLimited > xSourceRightEdgeLimited) {
+			continue;
+		}
 
 		int32_t xDest = xDestSquareRightEdge - 1;
 		waveformRenderer.renderOneColForCollapseAnimationZoomedOut(
@@ -951,6 +1088,17 @@ void sendOutMainPadColoursSoon() {
 	setTimerForSoon();
 }
 
+// Sends just the pair of columns holding column x, when nothing else on the grid has changed: an eighth of the bytes
+// of sendOutMainPadColours(). Anything already waiting to go out still goes with the next full send.
+void sendOutMainPadColoursForColumn(int32_t x) {
+	if (x < 0 || x >= kDisplayWidth || uartGetTxBufferSpace(UART_ITEM_PIC_PADS) <= kNumBytesInColUpdateMessage) {
+		sendOutMainPadColoursSoon();
+		return;
+	}
+	sortLedsForCol(x);
+	PIC::flush();
+}
+
 void sendOutSidebarColours() {
 
 	if (uartGetTxBufferSpace(UART_ITEM_PIC_PADS) <= kNumBytesInSidebarRedraw) {
@@ -1058,7 +1206,8 @@ void renderClipExpandOrCollapse() {
 
 	renderInstrumentClipCollapseAnimation(0, kDisplayWidth + kSideBarWidth, progress);
 
-	uiTimerManager.setTimer(TimerName::MATRIX_DRIVER, UI_MS_PER_REFRESH);
+	// The sidebar rows move a long way over this short transition, so keep the samples close to one row apart.
+	uiTimerManager.setTimer(TimerName::MATRIX_DRIVER, kClipExpandCollapseRefreshMs);
 }
 
 void renderNoteRowExpandOrCollapse() {
@@ -1280,6 +1429,10 @@ void renderZoomedSquare(int32_t outputSquareStartOnSourceImage, int32_t outputSq
 			output[colour] += (int32_t)inputImageRow[xSource * 3 + colour] * intensity;
 		}
 	}
+}
+
+bool horizontal::isSidebarScrolling() {
+	return areaToScroll > kDisplayWidth;
 }
 
 void horizontal::renderScroll() {

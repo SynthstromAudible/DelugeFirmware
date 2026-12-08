@@ -1,0 +1,111 @@
+---
+title: "16.9 Quick Editing Audio in Clip View"
+description: "Audio clips are displayed on the grid in clip view as a graphical waveforms."
+sidebar:
+  order: 8
+banner:
+  content: "Based on the Deluge Manual \u2013 Amadeus Edition (draft). Being updated for community firmware up to C1.3."
+guidebook:
+  section: "16.9"
+  chapter: 16
+  pdfPages: [211, 212]
+  printedPages: [205, 206]
+  firmware: "C1.0.0"
+  communityEquivalent: null
+  mergeStatus: "unreviewed"
+---
+
+import Figure from "../../../../components/guidebook/Figure.astro"
+import fig_fig_16_9_1 from "../../../../assets/guidebook/figs/16-audio__09-quick-editing-audio-in-clip-view--1.svg?raw"
+
+import { Badge, Steps } from "@astrojs/starlight/components"
+import StepFocus from "../../../../components/guidebook/StepFocus.astro"
+
+<div data-pagefind-filter="source:guidebook" hidden />
+
+Audio clips are displayed on the grid in clip view as a graphical waveforms. A number of basic editing options are available.
+
+<StepFocus />
+
+## Shift the waveform in view
+
+<Steps>
+
+1. With the waveform in view, press and hold :key[Vertical] and :key[Turn Horizontal] to shift the audio left or right within the clip.
+
+</Steps>
+
+Holding :key[Clip] and pressing and turning :key[Horizontal] does the same. Pressing and turning :key[Horizontal] on its own zooms.
+
+## Quick editing of audio length - time stretch
+
+<Steps>
+
+1. Within :key[Clip] view and an audio clip selected. Select from SONG by pressing :key[Pad] for clip or in ARRANGER pressing the :key[Pad] tail.
+2. Press :key[Shift + Turn Horizontal] Clockwise to ‘stretch’ the audio length longer.
+3. Press :key[Shift + Turn Horizontal] anti-clockwise to ‘shrink’ the audio length shorter.
+4. :key[Turn Horizontal] to navigate across the sample width.
+5. The audio will be time stretched and press :key[Play] to hear the clip loop.
+
+</Steps>
+
+## Quick editing of audio loop length - trim / extend
+
+<Steps>
+
+1. Within :key[Clip] view and the audio clip selected.
+2. Ensure the end of the waveform is in view. :key[Turn Horizontal] to navigate across the sample width.
+3. Press :key[Pad] of the last column showing the waveform. The column will illuminate flashing red which represents the loop point.
+4. Press :key[Pad] of the column to where the loop point should be relocated.
+5. To the right of the original ‘end’ position will add silence. To the left of the original ‘end’ point will trim the audio.
+6. :key[Turn Horizontal] to navigate across the sample width.
+7. Pressing a red column pad will remove the red loop point cursor / editor.
+8. The audio will NOT be time-stretched when changing loop end point.
+9. Press :key[Play] to hear the clip loop.
+
+</Steps>
+
+### Audio Clip View - Quick Editing
+
+Audio clips are created in song or arrangement view. Once audio is recorded or loaded in they can be displayed on the grid as a graphical waveform with quick editing options available. Pressing a :key[Pad] for the clip row or ‘tail’ in song and arranger view respectively selects the audio clip in clip view. The waveform length on display matches the timing and synchronisation to the grid. Example, an audio waveform may fill one page as it is 1 bar in length. More precise options for editing are available in the waveform editor although this does not sync to grid timing.
+
+<Figure
+  id="fig-16.9-1"
+  animate="playhead"
+  src={fig_fig_16_9_1}
+  alt={
+    "Pad grid: Time-stretch Use [SHIFT] + (SCROLL◄►) to adjust the clip length by time stretching or shrinking. + Audio waveform Loop edit Indicated…"
+  }
+  page={206}
+/>
+
+:::note
+Grid pads will display the audio on coloured pads as opposed to white pads in waveform view.
+:::
+
+## Clip length from the sample <Badge text="C1.2" variant="tip" />
+
+Changing an audio clip's length with :key[Shift + Turn Horizontal] time-stretches the audio to fit, and so does changing the tempo. To undo the stretch, set the clip's length back to the length of its sample at the current tempo: press and hold :key[Vertical], then press :key[Horizontal]. The same action is in the clip's menu: press :key[Select] and go to `ACTIONS > SET CLIP LENGTH EQUAL TO SAMPLE LENGTH`.
+
+The audio then plays at its original speed until you change the clip length or the tempo again.
+
+To change the clip length without time-stretching, hold :key[Shift] and press and turn :key[Horizontal]. The clip gets longer or shorter by the same steps as with :key[Shift + Turn Horizontal], but the audio keeps its speed: shortening cuts the end off, and lengthening plays more of the sample, then silence once the sample runs out.
+
+See [Set Audio Clip Length Equal to Sample Length](/features/community_features#318---set-audio-clip-length-equal-to-sample-length) for the details.
+
+## Trimming from the start <Badge text="C1.3" variant="tip" />
+
+You can trim audio off the start of a clip the same way as off the end, without reversing it first.
+
+<Steps>
+
+1. Open the audio clip in clip view and scroll to the start, so the first column shows the start of the waveform.
+2. Press a :key[Pad] in the first column. The column flashes green.
+3. Press a :key[Pad] in the column where the clip should start. The audio before it is cut off and the clip gets shorter by the same amount. The new start moves to the first column.
+4. Press a :key[Pad] in the green column again to stop editing.
+
+</Steps>
+
+As with the end point, this doesn't time-stretch the audio. You can only trim inwards from the start; press :key[BackUndo] to undo a trim. It is on by default and can be turned off with `SETTINGS > COMMUNITY FEATURES > TRIM FROM START OF AUDIO CLIPS` (`TRIM` on 7SEG).
+
+See [Trim from the start of the clip](/features/community_features#492---trim-from-the-start-of-the-clip) for the details.

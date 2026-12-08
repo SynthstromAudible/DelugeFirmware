@@ -47,6 +47,8 @@ class PatchCableSet;
 class Sound;
 class SoundDrum;
 
+namespace deluge::gui {
+
 class AutomationView final : public ClipView, public InstrumentClipMinder {
 public:
 	AutomationView();
@@ -84,6 +86,7 @@ public:
 	                         TimelineView* timelineView, bool tripletsOnHere, int32_t xDisplay);
 	bool renderSidebar(uint32_t whichRows, RGB image[][kDisplayWidth + kSideBarWidth],
 	                   uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth]) override;
+	void clipNeedsReRendering(Clip* clip) override;
 	void renderDisplay(int32_t knobPosLeft = kNoSelection, int32_t knobPosRight = kNoSelection,
 	                   bool modEncoderAction = false);
 	void displayAutomation(bool padSelected = false, bool updateDisplay = true);
@@ -172,7 +175,10 @@ public:
 	int32_t rightPadSelectedY;
 	int32_t lastPadSelectedKnobPos;
 
+	bool isNoteVelocityEditorShortcut(int32_t x, int32_t y);
+
 private:
+	void endAutomationEditPadPresses();
 	// button action functions
 	void handleSessionButtonAction(Clip* clip, bool on);
 	void handleKeyboardButtonAction(bool on);
@@ -234,12 +240,14 @@ private:
 	bool selectPatchCable(int32_t offset, Clip* clip);
 	bool selectPatchCableAtIndex(Clip* clip, PatchCableSet* set, int32_t patchCableIndex, bool& foundCurrentPatchCable);
 	void selectMIDICC(int32_t offset, Clip* clip);
+	void selectExpressionParam(int32_t offset, Clip* clip);
 	int32_t getNextSelectedParamArrayPosition(int32_t offset, int32_t lastSelectedParamArrayPosition,
 	                                          int32_t numParams);
 	void getLastSelectedNonGlobalParamArrayPosition(Clip* clip);
 	void getLastSelectedGlobalParamArrayPosition(Clip* clip);
 
 	void blinkShortcuts();
+	void endNoteEditorPadPresses();
 	void resetParameterShortcutBlinking();
 	bool parameterShortcutBlinking;
 	bool interpolationShortcutBlinking;
@@ -251,9 +259,15 @@ private:
 	void initMIDICCShortcutsForAutomation();
 	uint32_t midiCCShortcutsForAutomation[kDisplayWidth][kDisplayHeight];
 	bool midiCCShortcutsLoaded;
+	uint32_t getMIDICCForAutomation(int32_t x, int32_t y) const;
 
 	bool probabilityChanged;
 	uint32_t timeSelectKnobLastReleased;
 };
 
 extern AutomationView automationView;
+
+} // namespace deluge::gui
+
+using deluge::gui::AutomationView;
+using deluge::gui::automationView;

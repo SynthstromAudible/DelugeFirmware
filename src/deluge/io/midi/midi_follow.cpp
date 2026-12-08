@@ -30,7 +30,6 @@
 #include "io/midi/midi_takeover.h"
 #include "model/clip/clip_instance.h"
 #include "model/clip/instrument_clip.h"
-#include "model/clip/instrument_clip_minder.h"
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
 #include "model/instrument/melodic_instrument.h"
@@ -40,6 +39,7 @@
 #include "modulation/params/param_set.h"
 #include "playback/mode/session.h"
 #include "processing/engines/audio_engine.h"
+#include "storage/flash_storage.h"
 #include "storage/storage_manager.h"
 #include "util/d_string.h"
 #include <cstdlib>
@@ -77,8 +77,6 @@ EnumStringMap<MIDIFollowChannelType, kNumMIDIFollowChannelTypesIncludingTracks> 
     {{{MIDIFollowChannelType::A, "a"},
       {MIDIFollowChannelType::B, "b"},
       {MIDIFollowChannelType::C, "c"},
-      {MIDIFollowChannelType::NONE, "none"},
-      {MIDIFollowChannelType::Track, "track"},
       {MIDIFollowChannelType::Track1, "track_1"},
       {MIDIFollowChannelType::Track2, "track_2"},
       {MIDIFollowChannelType::Track3, "track_3"},
@@ -96,6 +94,16 @@ EnumStringMap<MIDIFollowChannelType, kNumMIDIFollowChannelTypesIncludingTracks> 
       {MIDIFollowChannelType::Track15, "track_15"},
       {MIDIFollowChannelType::Track16, "track_16"}}}};
 
+EnumStringMap<MIDIFollowFeedbackChannelType, kNumMIDIFollowFeedbackChannelTypes> feedbackChannelTypeMap = {
+    {{{MIDIFollowFeedbackChannelType::NONE, "none"},
+      {MIDIFollowFeedbackChannelType::A, "a"},
+      {MIDIFollowFeedbackChannelType::B, "b"},
+      {MIDIFollowFeedbackChannelType::C, "c"},
+      {MIDIFollowFeedbackChannelType::Track, "track"},
+      {MIDIFollowFeedbackChannelType::TrackAndA, "track_a"},
+      {MIDIFollowFeedbackChannelType::TrackAndB, "track_b"},
+      {MIDIFollowFeedbackChannelType::TrackAndC, "track_c"}}}};
+
 EnumStringMap<MIDIFollowFeedbackAutomationMode, kNumMIDIFollowFeedbackAutomationModes> feedbackAutomationModeMap = {
     {{{MIDIFollowFeedbackAutomationMode::DISABLED, "disabled"},
       {MIDIFollowFeedbackAutomationMode::LOW, "low"},
@@ -112,6 +120,25 @@ MidiFollow::MidiFollow() {
 void MidiFollow::init() {
 	initState();
 	initDefaultMappings();
+}
+
+void MidiFollow::factoryReset(bool showPopup) {
+	if (showPopup) {
+		display->displayPopup(display->haveOLED() ? l10n::get(l10n::String::STRING_FOR_RESET_MIDI_FOLLOW)
+		                                          : l10n::get(l10n::String::STRING_FOR_FACTORY_RESET));
+	}
+
+	f_unlink(MIDI_FOLLOW_XML);
+	for (auto& midiChannelType : midiEngine.midiFollowChannelType) {
+		midiChannelType.clear();
+	}
+	midiEngine.midiFollowKitRootNote = 36;
+	midiEngine.midiFollowDisplayParam = false;
+	midiEngine.midiFollowFeedbackChannelType = MIDIFollowFeedbackChannelType::NONE;
+	midiEngine.midiFollowFeedbackAutomation = MIDIFollowFeedbackAutomationMode::DISABLED;
+	midiEngine.midiFollowFeedbackFilter = false;
+	successfullyReadDefaultsFromFile = false;
+	readDefaultsFromFile();
 }
 
 void MidiFollow::initState() {
@@ -370,9 +397,9 @@ Clip* MidiFollow::getSelectedOrActiveClip() {
 
 	clip = getSelectedClip();
 
-	// if the clip is null, it means you're in a song view and you aren't holding a clip
-	// in that case, we want to control the active clip
-	if (!clip) {
+	// Fall back only when no arranger row is held. A selected row without a clip must not control another output.
+	if (!clip && !isUIModeActive(UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION)
+	    && !isUIModeActive(UI_MODE_HOLDING_ARRANGEMENT_ROW)) {
 		clip = getCurrentClip();
 		if (clip) {
 			Output* output = clip->output;
@@ -430,49 +457,52 @@ Clip* MidiFollow::getSelectedClip() {
 /// special case for note and performance data where you want to let notes,
 /// midi modulation sources (e.g. mod wheel), and MPE through to the active clip
 Clip* MidiFollow::getActiveClip(ModelStack* modelStack) {
-	// If you have an output for which no clip is active,
-	// when auditioning a clip for that output,
-	// the active clip for that output should be set to the current clip.
-	Clip* currentClip = getCurrentClip();
-	if (currentClip && (currentClip->type == ClipType::INSTRUMENT)) {
-		if (currentClip->output) {
-			InstrumentClipMinder::makeCurrentClipActiveOnInstrumentIfPossible(modelStack);
-			return currentClip->output->getActiveClip();
-		}
+	// Arranger audition pads select an output without changing the current clip. Use the same selection as CCs.
+	Clip* clip = getSelectedClip();
+	if (!clip && !isUIModeActive(UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION)
+	    && !isUIModeActive(UI_MODE_HOLDING_ARRANGEMENT_ROW)) {
+		clip = getCurrentClip();
 	}
-	return nullptr;
+	if (!clip || clip->type != ClipType::INSTRUMENT || !clip->output) {
+		return nullptr;
+	}
+
+	Output* output = clip->output;
+	// Activate the selected clip only if its output is available; do not replace a clip that is playing.
+	if (!clip->isActiveOnOutput() && currentPlaybackMode->isOutputAvailable(output)) {
+		output->setActiveClip(modelStack->addTimelineCounter(clip));
+	}
+	return output->getActiveClip();
 }
 
-/// used to forward midi messages to specific tracks
-const size_t MidiFollow::getTrackCount() const {
+/// The outputs that the Track1-16 channels forward messages to, in channel order: each output with an active clip,
+/// counting back from the end of the song's list, so Track1 is the last one. Returns how many there are, up to 16
+size_t MidiFollow::getTracks(Tracks& tracks) const {
+	// Keep the last kNumMIDIFollowChannelTrackTypes outputs with an active clip, in one walk of the list
+	Tracks lastOutputs;
 	size_t count = 0;
-	Output* currentTrack = currentSong->firstOutput;
-	while (currentTrack != nullptr) {
-		if (currentTrack->getActiveClip() != nullptr) {
+	for (Output* output = currentSong->firstOutput; output != nullptr; output = output->next) {
+		if (output->getActiveClip() != nullptr) {
+			lastOutputs[count % kNumMIDIFollowChannelTrackTypes] = output;
 			++count;
 		}
-		currentTrack = currentTrack->next;
 	}
 
-	return count;
+	size_t numTracks = std::min<size_t>(count, kNumMIDIFollowChannelTrackTypes);
+	for (size_t i = 0; i < numTracks; ++i) {
+		tracks[i] = lastOutputs[(count - 1 - i) % kNumMIDIFollowChannelTrackTypes];
+	}
+	return numTracks;
 }
 
-/// used to forward midi messages to specific tracks
-Output* MidiFollow::getTrackFromIndex(uint32_t track_index, uint32_t maxTrack) {
-	uint32_t count = 0;
-	Output* currentTrack = currentSong->firstOutput;
-	while (currentTrack != nullptr) {
-		if (currentTrack->getActiveClip() != nullptr) {
-			if (((maxTrack - 1) - count) == track_index) {
-				return currentTrack;
-			}
-
-			++count;
+/// Whether a message on this cable and channel is on any of the Track1-16 channels
+bool MidiFollow::anyTrackChannelMatches(MIDICable& cable, int32_t channel) {
+	for (int32_t i = kNumMIDIFollowChannelTypes; i < kNumMIDIFollowChannelTypesIncludingTracks; ++i) {
+		if (midiEngine.midiFollowChannelType[i].checkMatch(&cable, channel) != MIDIMatchType::NO_MATCH) {
+			return true;
 		}
-		currentTrack = currentTrack->next;
 	}
-
-	return nullptr;
+	return false;
 }
 
 /// based on the current context, as determined by clip returned from the getSelectedClip function
@@ -713,24 +743,20 @@ void MidiFollow::noteMessageReceived(MIDICable& cable, bool on, int32_t channel,
 	Output* selected_track = noteMessageReceivedForSelectedOrActiveClip(
 	    cable, on, channel, note, velocity, doingMidiThru, shouldRecordNotesNowNow, modelStack);
 
-	// logic for forwarding message to specific track
-	// get number of tracks
-	auto track_count = getTrackCount();
-
-	if (track_count != 0) {
-		// iterate through all the instruments
-		for (int32_t track_index = 0; track_index < track_count; ++track_index) {
-			// ignore track outputs > maximum number of midi follow track channels we have
-			if (track_index >= kNumMIDIFollowChannelTrackTypes) {
-				break;
-			}
-			Output* track = getTrackFromIndex(track_index, track_count);
-			// if track is not null and we did not already send message to this track above
-			if (track != nullptr && track != selected_track) {
-				// next try to process note received through track midi follow channels (Track1-16)
-				noteMessageReceivedForSpecificTrack(cable, on, channel, note, velocity, doingMidiThru,
-				                                    shouldRecordNotesNowNow, modelStack, track, track_index);
-			}
+	// logic for forwarding message to specific tracks, through the Track1-16 channels. Most messages aren't on
+	// one of those, so check before walking the song's outputs
+	if (!anyTrackChannelMatches(cable, channel)) {
+		return;
+	}
+	Tracks tracks;
+	size_t track_count = getTracks(tracks);
+	for (int32_t track_index = 0; track_index < track_count; ++track_index) {
+		Output* track = tracks[track_index];
+		// if we did not already send message to this track above
+		if (track != selected_track) {
+			// next try to process note received through track midi follow channels (Track1-16)
+			noteMessageReceivedForSpecificTrack(cable, on, channel, note, velocity, doingMidiThru,
+			                                    shouldRecordNotesNowNow, modelStack, track, track_index);
 		}
 	}
 }
@@ -805,8 +831,13 @@ Output* MidiFollow::sendNoteToClip(MIDICable& cable, Clip* clip, MIDIMatchType m
 	if (clip && (!on || currentSong->isOutputActiveInArrangement(clip->output))) {
 		selected_track = clip->output;
 
+		// ensure output is a kit or melodic instrument
+		if (clip->type != ClipType::INSTRUMENT) {
+			// if it's an audio clip, return the track so it can be skipped by specific track processing
+			return selected_track;
+		}
+
 		ModelStackWithTimelineCounter* modelStackWithTimelineCounter = modelStack->addTimelineCounter(clip);
-		// Output is a kit or melodic instrument
 		if (modelStackWithTimelineCounter) {
 			// Definitely don't record if muted in arrangement
 			bool shouldRecordNotes = shouldRecordNotesNowNow && currentSong->isOutputActiveInArrangement(clip->output);
@@ -846,24 +877,20 @@ void MidiFollow::midiCCReceived(MIDICable& cable, uint8_t channel, uint8_t ccNum
 	Output* selected_track =
 	    midiCCReceivedForSelectedOrActiveClip(cable, channel, ccNumber, ccValue, doingMidiThru, modelStack);
 
-	// logic for forwarding message to specific track
-	// get number of tracks
-	auto track_count = getTrackCount();
-
-	if (track_count != 0) {
-		// iterate through all the instruments
-		for (int32_t track_index = 0; track_index < track_count; ++track_index) {
-			// ignore track outputs > maximum number of midi follow track channels we have
-			if (track_index >= kNumMIDIFollowChannelTrackTypes) {
-				break;
-			}
-			Output* track = getTrackFromIndex(track_index, track_count);
-			// if track is not null and we did not already send message to this track above
-			if (track != nullptr && track != selected_track) {
-				// next try to process cc received through track midi follow channels (Track1-16)
-				midiCCReceivedForSpecificTrack(cable, channel, ccNumber, ccValue, doingMidiThru, modelStack, track,
-				                               track_index);
-			}
+	// logic for forwarding message to specific tracks, through the Track1-16 channels. Most messages aren't on
+	// one of those, so check before walking the song's outputs
+	if (!anyTrackChannelMatches(cable, channel)) {
+		return;
+	}
+	Tracks tracks;
+	size_t track_count = getTracks(tracks);
+	for (int32_t track_index = 0; track_index < track_count; ++track_index) {
+		Output* track = tracks[track_index];
+		// if we did not already send message to this track above
+		if (track != selected_track) {
+			// next try to process cc received through track midi follow channels (Track1-16)
+			midiCCReceivedForSpecificTrack(cable, channel, ccNumber, ccValue, doingMidiThru, modelStack, track,
+			                               track_index);
 		}
 	}
 }
@@ -919,7 +946,8 @@ Output* MidiFollow::midiCCReceivedForSelectedOrActiveClip(MIDICable& cable, uint
 		}
 		// for these cc's, always use the active clip for the output selected
 		clip = getActiveClip(modelStack);
-		if (clip) {
+		// these cc's are only relevant for instrument clips
+		if (clip && clip->type == ClipType::INSTRUMENT) {
 			ModelStackWithTimelineCounter* modelStackWithTimelineCounter = modelStack->addTimelineCounter(clip);
 			if (modelStackWithTimelineCounter) {
 				if (clip->output->type == OutputType::KIT) {
@@ -1052,9 +1080,18 @@ void MidiFollow::handleReceivedCC(MIDICable& cable, ModelStackWithTimelineCounte
 	// check if model stack is valid
 	if (modelStackWithParam && modelStackWithParam->autoParam) {
 		int32_t currentValue;
+		// Holding note pads in the clip view locks a local param on those notes instead of step-automating it
+		HeldNoteLock held = isStepEditing
+		                        ? instrumentClipView.noteLocks.getHeldValue(modelStackWithParam, &currentValue)
+		                        : HeldNoteLock::NONE;
+		if (held == HeldNoteLock::NO_NOTE) {
+			return; // No held note plays this param's Sound
+		}
+		bool noteLock = (held == HeldNoteLock::LOCK);
 
 		// get current value
-		if (isStepEditing) {
+		if (noteLock) {}
+		else if (isStepEditing) {
 			currentValue = modelStackWithParam->autoParam->getValuePossiblyAtPos(modPos, modelStackWithParam);
 		}
 		else {
@@ -1075,7 +1112,13 @@ void MidiFollow::handleReceivedCC(MIDICable& cable, ModelStackWithTimelineCounte
 			    modelStackWithParam->paramCollection->knobPosToParamValue(newKnobPos, modelStackWithParam);
 
 			// Set the new Parameter Value for the MIDI Learned Parameter
-			modelStackWithParam->autoParam->setValuePossiblyForRegion(newValue, modelStackWithParam, modPos, modLength);
+			if (noteLock) {
+				instrumentClipView.noteLocks.setHeldValue(modelStackWithParam, newValue);
+			}
+			else {
+				modelStackWithParam->autoParam->setValuePossiblyForRegion(newValue, modelStackWithParam, modPos,
+				                                                          modLength);
+			}
 
 			// check if you're currently editing the same learned param in automation view or
 			// performance view if so, you will need to refresh the automation editor grid or the
@@ -1103,52 +1146,134 @@ void MidiFollow::handleReceivedCC(MIDICable& cable, ModelStackWithTimelineCounte
 			// mode don't display popup if you're currently editing the same param
 			if (midiEngine.midiFollowDisplayParam && !editingParamInAutomationOrPerformanceView) {
 				params::Kind kind = modelStackWithParam->paramCollection->getParamKind();
-				view.displayModEncoderValuePopup(kind, modelStackWithParam->paramId, newKnobPos);
+				view.displayModEncoderValuePopup(
+				    kind, modelStackWithParam->paramId, newKnobPos, PatchSource::NONE, PatchSource::NONE,
+				    noteLock ? View::HeldPadEdit::NOTE_LOCK
+				    : isStepEditing && instrumentClipView.noteLocks.automatesHeldNotes(modelStackWithParam)
+				        ? View::HeldPadEdit::AUTOMATING
+				        : View::HeldPadEdit::NONE);
 			}
 		}
 	}
 }
 
-MIDIFollowChannelType MidiFollow::getChannelTypeForFeedback() {
-	MIDIFollowChannelType feedbackChannelType = midiEngine.midiFollowFeedbackChannelType;
+MIDIFollowChannelType MidiFollow::getChannelTypeForTrackFeedback() {
+	// obtain clip for active context
+	Clip* clip = getSelectedOrActiveClip();
 
-	if (feedbackChannelType == MIDIFollowChannelType::Track) {
-		feedbackChannelType = MIDIFollowChannelType::NONE;
+	// check if clip is valid
+	if (clip) {
+		// get track
+		Output* selected_track = clip->output;
 
-		// obtain clip for active context
-		Clip* clip = getSelectedOrActiveClip();
-
-		// check if clip is valid
-		if (clip) {
-			// get track
-			Output* selected_track = clip->output;
-
-			// get number of tracks
-			auto track_count = getTrackCount();
-
-			if (track_count != 0) {
-				// iterate through all the instruments
-				for (int32_t track_index = 0; track_index < track_count; ++track_index) {
-					// ignore track outputs > maximum number of midi follow track channels we have
-					if (track_index >= kNumMIDIFollowChannelTrackTypes) {
-						break;
-					}
-					Output* track = getTrackFromIndex(track_index, track_count);
-					// if track is not null and track is the selected track
-					if (track != nullptr && track == selected_track) {
-						auto i = kNumMIDIFollowChannelTypes + track_index;
-						if (i < kNumMIDIFollowChannelTypesIncludingTracks) {
-							feedbackChannelType = static_cast<MIDIFollowChannelType>(i);
-							int32_t channel = midiEngine.midiFollowChannelType[util::to_underlying(feedbackChannelType)]
-							                      .channelOrZone;
-							break;
-						}
-					}
+		Tracks tracks;
+		size_t track_count = getTracks(tracks);
+		for (int32_t track_index = 0; track_index < track_count; ++track_index) {
+			if (tracks[track_index] == selected_track) {
+				auto i = kNumMIDIFollowChannelTypes + track_index;
+				if (i < kNumMIDIFollowChannelTypesIncludingTracks) {
+					return static_cast<MIDIFollowChannelType>(i);
 				}
 			}
 		}
 	}
-	return feedbackChannelType;
+	return MIDIFollowChannelType::NONE;
+}
+
+/// Add a configured MIDI Follow channel type to the feedback target list.
+/// Returns false when the type is not a real feedback target, has not been learned, is a duplicate MIDI channel,
+/// or would exceed the fixed feedback target list.
+bool MidiFollow::addChannelTypeForFeedback(FeedbackChannelTypes& feedbackChannelTypes, size_t& numChannelTypes,
+                                           MIDIFollowChannelType feedbackChannelType) {
+	// Track feedback returns NONE when the selected clip does not belong to a configured track channel.
+	if (feedbackChannelType == MIDIFollowChannelType::NONE) {
+		return false;
+	}
+
+	auto channelTypeIndex = util::to_underlying(feedbackChannelType);
+	// Only A/B/C and Track1-16 have LearnedMIDI slots.
+	if (channelTypeIndex >= kNumMIDIFollowChannelTypesIncludingTracks) {
+		return false;
+	}
+
+	LearnedMIDI& midiInput = midiEngine.midiFollowChannelType[channelTypeIndex];
+	// A channel type with no learned MIDI channel cannot receive feedback.
+	if (midiInput.channelOrZone == MIDI_CHANNEL_NONE) {
+		return false;
+	}
+
+	// Combined feedback modes can resolve to the same MIDI channel through Track and A/B/C; send once.
+	for (size_t i = 0; i < numChannelTypes; i++) {
+		LearnedMIDI& existingMidiInput = midiEngine.midiFollowChannelType[util::to_underlying(feedbackChannelTypes[i])];
+		if (existingMidiInput.channelOrZone == midiInput.channelOrZone) {
+			return false;
+		}
+	}
+
+	// Keep writes inside the fixed-size feedback target buffer.
+	if (numChannelTypes >= feedbackChannelTypes.size()) {
+		return false;
+	}
+
+	feedbackChannelTypes[numChannelTypes] = feedbackChannelType;
+	numChannelTypes++;
+	return true;
+}
+
+/// Resolve the configured MIDI Follow feedback mode into one or more learned channel types.
+/// Combined Track + A/B/C modes add Track first, then the regular channel, so duplicate gating happens in order.
+size_t MidiFollow::getChannelTypesForFeedback(FeedbackChannelTypes& feedbackChannelTypes) {
+	feedbackChannelTypes.fill(MIDIFollowChannelType::NONE);
+
+	size_t numChannelTypes = 0;
+	MIDIFollowFeedbackChannelType feedbackChannelType = midiEngine.midiFollowFeedbackChannelType;
+
+	switch (feedbackChannelType) {
+	case MIDIFollowFeedbackChannelType::A:
+		// Feedback is sent only to regular follow channel A when it is configured.
+		addChannelTypeForFeedback(feedbackChannelTypes, numChannelTypes, MIDIFollowChannelType::A);
+		break;
+
+	case MIDIFollowFeedbackChannelType::B:
+		// Feedback is sent only to regular follow channel B when it is configured.
+		addChannelTypeForFeedback(feedbackChannelTypes, numChannelTypes, MIDIFollowChannelType::B);
+		break;
+
+	case MIDIFollowFeedbackChannelType::C:
+		// Feedback is sent only to regular follow channel C when it is configured.
+		addChannelTypeForFeedback(feedbackChannelTypes, numChannelTypes, MIDIFollowChannelType::C);
+		break;
+
+	case MIDIFollowFeedbackChannelType::Track:
+		// Feedback follows the configured track channel for the selected clip.
+		addChannelTypeForFeedback(feedbackChannelTypes, numChannelTypes, getChannelTypeForTrackFeedback());
+		break;
+
+	case MIDIFollowFeedbackChannelType::TrackAndA:
+		// Track feedback has priority; channel A is added only if configured and not the same MIDI channel.
+		addChannelTypeForFeedback(feedbackChannelTypes, numChannelTypes, getChannelTypeForTrackFeedback());
+		addChannelTypeForFeedback(feedbackChannelTypes, numChannelTypes, MIDIFollowChannelType::A);
+		break;
+
+	case MIDIFollowFeedbackChannelType::TrackAndB:
+		// Track feedback has priority; channel B is added only if configured and not the same MIDI channel.
+		addChannelTypeForFeedback(feedbackChannelTypes, numChannelTypes, getChannelTypeForTrackFeedback());
+		addChannelTypeForFeedback(feedbackChannelTypes, numChannelTypes, MIDIFollowChannelType::B);
+		break;
+
+	case MIDIFollowFeedbackChannelType::TrackAndC:
+		// Track feedback has priority; channel C is added only if configured and not the same MIDI channel.
+		addChannelTypeForFeedback(feedbackChannelTypes, numChannelTypes, getChannelTypeForTrackFeedback());
+		addChannelTypeForFeedback(feedbackChannelTypes, numChannelTypes, MIDIFollowChannelType::C);
+		break;
+
+	case MIDIFollowFeedbackChannelType::NONE:
+	case MIDIFollowFeedbackChannelType::INVALID:
+		// Feedback is disabled, or the saved setting was not recognized.
+		break;
+	}
+
+	return numChannelTypes;
 }
 
 /// called when updating the context,
@@ -1158,7 +1283,13 @@ MIDIFollowChannelType MidiFollow::getChannelTypeForFeedback() {
 /// 2) sets up the model stack for that context
 /// 3) checks what parameters have been learned and obtains the model stack for those params
 /// 4) sends midi feedback of the current parameter value to the cc numbers learned to those parameters
-void MidiFollow::sendCCWithoutModelStackForMidiFollowFeedback(int32_t channel, bool isAutomation) {
+void MidiFollow::sendCCWithoutModelStackForMidiFollowFeedback(bool isAutomation) {
+	FeedbackChannelTypes feedbackChannelTypes;
+	size_t numChannelTypes = getChannelTypesForFeedback(feedbackChannelTypes);
+	if (numChannelTypes == 0) {
+		return;
+	}
+
 	char modelStackMemory[MODEL_STACK_MAX_SIZE];
 
 	ModelStackWithTimelineCounter* modelStackWithTimelineCounter = nullptr;
@@ -1209,7 +1340,12 @@ void MidiFollow::sendCCWithoutModelStackForMidiFollowFeedback(int32_t channel, b
 				if (!isAutomation || (isAutomation && modelStackWithParam->autoParam->isAutomated())) {
 					int32_t currentValue;
 					// obtain current value of the learned parameter
-					if (isStepEditing) {
+					if (isStepEditing
+					    && instrumentClipView.noteLocks.getHeldValue(modelStackWithParam, &currentValue)
+					           != HeldNoteLock::NONE) {
+						// A held note's parameter lock
+					}
+					else if (isStepEditing) {
 						currentValue =
 						    modelStackWithParam->autoParam->getValuePossiblyAtPos(modPos, modelStackWithParam);
 					}
@@ -1223,29 +1359,48 @@ void MidiFollow::sendCCWithoutModelStackForMidiFollowFeedback(int32_t channel, b
 
 					// send midi feedback to the ccNumber learned to the param with the current knob
 					// position
-					sendCCForMidiFollowFeedback(channel, ccNumber, knobPos);
+					sendCCForMidiFollowFeedback(feedbackChannelTypes, numChannelTypes, ccNumber, knobPos);
 				}
 			}
 		}
 	}
 }
 
-/// called when updating parameter values using mod (gold) encoders or the select encoder in the soundEditor menu
-void MidiFollow::sendCCForMidiFollowFeedback(int32_t channel, int32_t ccNumber, int32_t knobPos) {
-	MIDIFollowChannelType feedbackChannelType = midiFollow.getChannelTypeForFeedback();
-	if (feedbackChannelType != MIDIFollowChannelType::NONE) {
-		LearnedMIDI& midiInput = midiEngine.midiFollowChannelType[util::to_underlying(feedbackChannelType)];
+/// Resolve the current MIDI Follow feedback configuration, then send this learned CC value to each target.
+/// Called when updating parameter values using mod (gold) encoders or the select encoder in the soundEditor menu.
+/// Also called when updating the context, e.g. switching from song to clip, changing instruments presets, peeking a
+/// clip in song view.
+void MidiFollow::sendCCForMidiFollowFeedback(int32_t ccNumber, int32_t knobPos) {
+	FeedbackChannelTypes feedbackChannelTypes;
+	size_t numChannelTypes = getChannelTypesForFeedback(feedbackChannelTypes);
+	sendCCForMidiFollowFeedback(feedbackChannelTypes, numChannelTypes, ccNumber, knobPos);
+}
 
-		if (midiInput.isForMPEZone()) {
-			channel = midiInput.getMasterChannel();
-		}
-
-		int32_t midiOutputFilter = midiInput.channelOrZone;
-
-		midiEngine.sendCC(this, channel, ccNumber, knobPos + kKnobPosOffset, midiOutputFilter);
-
-		timeLastCCSent[ccNumber] = AudioEngine::audioSampleTimer;
+/// Send this learned CC value to each resolved feedback target.
+/// The target list is expected to have already been filtered for configured channels and duplicate MIDI channels.
+void MidiFollow::sendCCForMidiFollowFeedback(FeedbackChannelTypes const& feedbackChannelTypes, size_t numChannelTypes,
+                                             int32_t ccNumber, int32_t knobPos) {
+	for (size_t i = 0; i < numChannelTypes; i++) {
+		sendCCForMidiFollowFeedback(feedbackChannelTypes[i], ccNumber, knobPos);
 	}
+}
+
+/// Send this learned CC value to a single MIDI Follow feedback target.
+/// MPE zones send on their master channel while keeping the original channel/zone as the output filter.
+void MidiFollow::sendCCForMidiFollowFeedback(MIDIFollowChannelType feedbackChannelType, int32_t ccNumber,
+                                             int32_t knobPos) {
+	LearnedMIDI& midiInput = midiEngine.midiFollowChannelType[util::to_underlying(feedbackChannelType)];
+
+	int32_t channel = midiInput.channelOrZone;
+	if (midiInput.isForMPEZone()) {
+		channel = midiInput.getMasterChannel();
+	}
+
+	int32_t midiOutputFilter = midiInput.channelOrZone;
+
+	midiEngine.sendCC(this, channel, ccNumber, knobPos + kKnobPosOffset, midiOutputFilter);
+
+	timeLastCCSent[ccNumber] = AudioEngine::audioSampleTimer;
 }
 
 /// called from playback handler
@@ -1258,24 +1413,20 @@ void MidiFollow::pitchBendReceived(MIDICable& cable, uint8_t channel, uint8_t da
 	Output* selected_track =
 	    pitchBendReceivedForSelectedOrActiveClip(cable, channel, data1, data2, doingMidiThru, modelStack);
 
-	// logic for forwarding message to specific track
-	// get number of tracks
-	auto track_count = getTrackCount();
-
-	if (track_count != 0) {
-		// iterate through all the instruments
-		for (int32_t track_index = 0; track_index < track_count; ++track_index) {
-			// ignore track outputs > maximum number of midi follow track channels we have
-			if (track_index >= kNumMIDIFollowChannelTrackTypes) {
-				break;
-			}
-			Output* track = getTrackFromIndex(track_index, track_count);
-			// if track is not null and we did not already send message to this track above
-			if (track != nullptr && track != selected_track) {
-				// next try to process pitch bend received through track midi follow channels (Track1-16)
-				pitchBendReceivedForSpecificTrack(cable, channel, data1, data2, doingMidiThru, modelStack, track,
-				                                  track_index);
-			}
+	// logic for forwarding message to specific tracks, through the Track1-16 channels. Most messages aren't on
+	// one of those, so check before walking the song's outputs
+	if (!anyTrackChannelMatches(cable, channel)) {
+		return;
+	}
+	Tracks tracks;
+	size_t track_count = getTracks(tracks);
+	for (int32_t track_index = 0; track_index < track_count; ++track_index) {
+		Output* track = tracks[track_index];
+		// if we did not already send message to this track above
+		if (track != selected_track) {
+			// next try to process pitch bend received through track midi follow channels (Track1-16)
+			pitchBendReceivedForSpecificTrack(cable, channel, data1, data2, doingMidiThru, modelStack, track,
+			                                  track_index);
 		}
 	}
 }
@@ -1293,6 +1444,12 @@ Output* MidiFollow::pitchBendReceivedForSelectedOrActiveClip(MIDICable& cable, u
 		Clip* clip = getActiveClip(modelStack);
 		if (clip) {
 			selected_track = clip->output;
+
+			// ensure output is a kit or melodic instrument
+			if (clip->type != ClipType::INSTRUMENT) {
+				// if it's an audio clip, return the track so it can be skipped by specific track processing
+				return selected_track;
+			}
 
 			ModelStackWithTimelineCounter* modelStackWithTimelineCounter = modelStack->addTimelineCounter(clip);
 
@@ -1351,24 +1508,20 @@ void MidiFollow::aftertouchReceived(MIDICable& cable, int32_t channel, int32_t v
 	Output* selected_track =
 	    aftertouchReceivedForSelectedOrActiveClip(cable, channel, value, noteCode, doingMidiThru, modelStack);
 
-	// logic for forwarding message to specific track
-	// get number of tracks
-	auto track_count = getTrackCount();
-
-	if (track_count != 0) {
-		// iterate through all the instruments
-		for (int32_t track_index = 0; track_index < track_count; ++track_index) {
-			// ignore track outputs > maximum number of midi follow track channels we have
-			if (track_index >= kNumMIDIFollowChannelTrackTypes) {
-				break;
-			}
-			Output* track = getTrackFromIndex(track_index, track_count);
-			// if track is not null and we did not already send message to this track above
-			if (track != nullptr && track != selected_track) {
-				// next try to process after touch received through track midi follow channels (Track1-16)
-				aftertouchReceivedForSpecificTrack(cable, channel, value, noteCode, doingMidiThru, modelStack, track,
-				                                   track_index);
-			}
+	// logic for forwarding message to specific tracks, through the Track1-16 channels. Most messages aren't on
+	// one of those, so check before walking the song's outputs
+	if (!anyTrackChannelMatches(cable, channel)) {
+		return;
+	}
+	Tracks tracks;
+	size_t track_count = getTracks(tracks);
+	for (int32_t track_index = 0; track_index < track_count; ++track_index) {
+		Output* track = tracks[track_index];
+		// if we did not already send message to this track above
+		if (track != selected_track) {
+			// next try to process after touch received through track midi follow channels (Track1-16)
+			aftertouchReceivedForSpecificTrack(cable, channel, value, noteCode, doingMidiThru, modelStack, track,
+			                                   track_index);
 		}
 	}
 }
@@ -1386,6 +1539,12 @@ Output* MidiFollow::aftertouchReceivedForSelectedOrActiveClip(MIDICable& cable, 
 		Clip* clip = getActiveClip(modelStack);
 		if (clip) {
 			selected_track = clip->output;
+
+			// ensure output is a kit or melodic instrument
+			if (clip->type != ClipType::INSTRUMENT) {
+				// if it's an audio clip, return the track so it can be skipped by specific track processing
+				return selected_track;
+			}
 
 			ModelStackWithTimelineCounter* modelStackWithTimelineCounter = modelStack->addTimelineCounter(clip);
 
@@ -1465,23 +1624,17 @@ MIDIMatchType MidiFollow::checkMidiFollowMatchForSpecificTrack(MIDICable& cable,
 }
 
 bool MidiFollow::isFeedbackEnabled() {
-	MIDIFollowChannelType feedbackChannelType = midiFollow.getChannelTypeForFeedback();
-	if (feedbackChannelType != MIDIFollowChannelType::NONE) {
-		uint8_t channel = midiEngine.midiFollowChannelType[util::to_underlying(feedbackChannelType)].channelOrZone;
-		if (channel != MIDI_CHANNEL_NONE) {
-			return true;
-		}
-	}
-	return false;
+	FeedbackChannelTypes feedbackChannelTypes;
+	return getChannelTypesForFeedback(feedbackChannelTypes) != 0;
 }
 
 /// create default XML file and write defaults
 /// I should check if file exists before creating one
-void MidiFollow::writeDefaultsToFile() {
+bool MidiFollow::writeDefaultsToFile() {
 	// MidiFollow.xml
 	Error error = StorageManager::createXMLFile(MIDI_FOLLOW_XML, smSerializer, true);
 	if (error != Error::NONE) {
-		return;
+		return false;
 	}
 	Serializer& writer = GetSerializer();
 
@@ -1503,7 +1656,7 @@ void MidiFollow::writeDefaultsToFile() {
 
 	writer.writeClosingTag(MIDI_DEFAULTS_TAG);
 
-	writer.closeFileAfterWriting();
+	return writer.closeFileAfterWriting() == Error::NONE;
 }
 
 /// convert paramID to a paramName to write to XML
@@ -1634,7 +1787,7 @@ void MidiFollow::writeKitRootNoteSettingToFile(Serializer& writer) {
 /// Write Feedback settings to XML
 void MidiFollow::writeFeedbackSettingsToFile(Serializer& writer) {
 	writer.writeTag(MIDI_DEFAULTS_SETTINGS_CHANNEL_TAG,
-	                getNameFromChannelType(midiEngine.midiFollowFeedbackChannelType));
+	                getNameFromFeedbackChannelType(midiEngine.midiFollowFeedbackChannelType));
 	writer.writeTag(MIDI_DEFAULTS_SETTINGS_FEEDBACK_AUTOMATION_TAG,
 	                getNameFromFeedbackAutomationMode(midiEngine.midiFollowFeedbackAutomation));
 	writer.writeTag(MIDI_DEFAULTS_SETTINGS_FEEDBACK_FILTER_TAG, getNameFromBool(midiEngine.midiFollowFeedbackFilter));
@@ -1643,6 +1796,21 @@ void MidiFollow::writeFeedbackSettingsToFile(Serializer& writer) {
 /// Write Display Param setting to XML
 void MidiFollow::writeDisplayParamSettingToFile(Serializer& writer) {
 	writer.writeTag(MIDI_DEFAULTS_SETTINGS_DISPLAYPARAM_POPUP_TAG, getNameFromBool(midiEngine.midiFollowDisplayParam));
+}
+
+/// Close out the pre-c1.3 flash migration started by FlashStorage::readSettings().
+///
+/// Stamping this firmware's version into flash is what stops readSettings() migrating again on the next boot - it is
+/// not otherwise written until the user happens to exit the settings menu, so without this the migration would repeat
+/// on every boot and keep overwriting the <settings> block of MIDIFollow.XML. That same write zeroes the legacy bytes
+/// 126-145, so it must not happen until the recovered values are safely on the card: if the XML write failed (no card,
+/// card full, write-protected) we leave both the flash bytes and the pending flag alone and retry next boot.
+void MidiFollow::completeLegacyFlashMigration(bool defaultsWereWritten) {
+	if (!FlashStorage::areLegacyMidiFollowSettingsPending() || !defaultsWereWritten) {
+		return;
+	}
+	FlashStorage::clearLegacyMidiFollowSettingsPending();
+	FlashStorage::writeSettings();
 }
 
 /// read defaults from XML
@@ -1662,7 +1830,8 @@ void MidiFollow::readDefaultsFromFile() {
 		FRESULT result = f_mkdir(SETTINGS_FOLDER);
 		if (result == FR_OK || result == FR_EXIST) {
 			// folder eixsts now, write defaults
-			writeDefaultsToFile();
+			// (this also persists any settings migrated out of flash by FlashStorage::readSettings())
+			completeLegacyFlashMigration(writeDefaultsToFile());
 			successfullyReadDefaultsFromFile = true;
 			return;
 		}
@@ -1671,7 +1840,7 @@ void MidiFollow::readDefaultsFromFile() {
 	//<defaults>
 	Error error = StorageManager::openXMLFile(&fp, smDeserializer, MIDI_DEFAULTS_TAG);
 	if (error != Error::NONE) {
-		writeDefaultsToFile();
+		completeLegacyFlashMigration(writeDefaultsToFile());
 		successfullyReadDefaultsFromFile = true;
 		return;
 	}
@@ -1687,13 +1856,22 @@ void MidiFollow::readDefaultsFromFile() {
 			readDefaultMappingsFromFile(reader);
 		}
 		// step into the <settings> tag
+		// (skipped while migrating a pre-c1.3 save - back then these settings lived in flash, so whatever this file
+		// says about them is either absent or a default we wrote over the top of the real values)
 		else if (!strcmp(tag_name, MIDI_DEFAULTS_SETTINGS_TAG)) {
-			readDefaultSettingsFromFile(reader);
+			if (!FlashStorage::areLegacyMidiFollowSettingsPending()) {
+				readDefaultSettingsFromFile(reader);
+			}
 		}
 		reader.exitTag();
 	}
 	activeDeserializer->closeWriter();
 	successfullyReadDefaultsFromFile = true;
+
+	// Write the migrated settings back out over the <settings> block we just skipped
+	if (FlashStorage::areLegacyMidiFollowSettingsPending()) {
+		completeLegacyFlashMigration(writeDefaultsToFile());
+	}
 }
 
 /// compares param name tag to the list of params available are midi controllable
@@ -1704,11 +1882,19 @@ void MidiFollow::readDefaultMappingsFromFile(Deserializer& reader) {
 	while (*(tag_name = reader.readNextTagOrAttributeName())) {
 		foundParam = false;
 		int32_t value = reader.readTagOrAttributeValueInt();
+		// The value indexes the ccTo arrays, so anything that isn't a CC number (e.g. 255 for unmapped, or from a
+		// damaged file) leaves the param unmapped
+		bool validCC = (value >= 0 && value <= kMaxMIDIValue);
+		if (!validCC) {
+			value = MIDI_CC_NONE;
+		}
 		// Loop through patched sound params
 		for (uint8_t paramId = 0; paramId < params::GLOBAL_NONE; paramId++) {
 			if (!strcmp(tag_name, params::paramNameForFile(params::Kind::PATCHED, paramId, true))) {
 				soundParamToCC[paramId] = value;
-				ccToSoundParam[value] = paramId;
+				if (validCC) {
+					ccToSoundParam[value] = paramId;
+				}
 				foundParam = true;
 				break;
 			}
@@ -1719,7 +1905,9 @@ void MidiFollow::readDefaultMappingsFromFile(Deserializer& reader) {
 				if (!strcmp(tag_name, params::paramNameForFile(params::Kind::UNPATCHED_SOUND,
 				                                               params::UNPATCHED_START + paramId, true))) {
 					soundParamToCC[params::UNPATCHED_START + paramId] = value;
-					ccToSoundParam[value] = params::UNPATCHED_START + paramId;
+					if (validCC) {
+						ccToSoundParam[value] = params::UNPATCHED_START + paramId;
+					}
 					foundParam = true;
 					break;
 				}
@@ -1730,7 +1918,9 @@ void MidiFollow::readDefaultMappingsFromFile(Deserializer& reader) {
 			if (!strcmp(tag_name, params::paramNameForFile(params::Kind::UNPATCHED_GLOBAL,
 			                                               params::UNPATCHED_START + paramId, true))) {
 				globalParamToCC[paramId] = value;
-				ccToGlobalParam[value] = paramId;
+				if (validCC) {
+					ccToGlobalParam[value] = paramId;
+				}
 				break;
 			}
 		}
@@ -1790,7 +1980,8 @@ void MidiFollow::readSpecificChannelSettingsFromFile(Deserializer& reader, MIDIF
 		}
 		// step into <device> tag
 		else if (!strcmp(tag_name, MIDI_DEFAULTS_SETTINGS_DEVICE_TAG)) {
-			MIDICable* cable = MIDIDeviceManager::readDeviceReferenceFromFile(reader);
+			midiEngine.midiFollowChannelType[util::to_underlying(type)].cable =
+			    MIDIDeviceManager::readDeviceReferenceFromFile(reader);
 		}
 		// exit so we can step into next tag
 		reader.exitTag();
@@ -1820,8 +2011,8 @@ void MidiFollow::readFeedbackSettingsFromFile(Deserializer& reader) {
 		// step into <channel> tag
 		if (!strcmp(tag_name, MIDI_DEFAULTS_SETTINGS_CHANNEL_TAG)) {
 			char const* value = reader.readTagOrAttributeValue();
-			MIDIFollowChannelType type = getChannelTypeFromName(value);
-			if (type != MIDIFollowChannelType::INVALID) {
+			MIDIFollowFeedbackChannelType type = getFeedbackChannelTypeFromName(value);
+			if (type != MIDIFollowFeedbackChannelType::INVALID) {
 				midiEngine.midiFollowFeedbackChannelType = type;
 			}
 		}
@@ -1864,7 +2055,15 @@ char const* MidiFollow::getNameFromChannelType(MIDIFollowChannelType type) {
 }
 
 MIDIFollowChannelType MidiFollow::getChannelTypeFromName(char const* name) {
-	return channelTypeMap(name);
+	return channelTypeMap(name, MIDIFollowChannelType::INVALID);
+}
+
+char const* MidiFollow::getNameFromFeedbackChannelType(MIDIFollowFeedbackChannelType type) {
+	return feedbackChannelTypeMap(type);
+}
+
+MIDIFollowFeedbackChannelType MidiFollow::getFeedbackChannelTypeFromName(char const* name) {
+	return feedbackChannelTypeMap(name, MIDIFollowFeedbackChannelType::INVALID);
 }
 
 char const* MidiFollow::getNameFromFeedbackAutomationMode(MIDIFollowFeedbackAutomationMode mode) {

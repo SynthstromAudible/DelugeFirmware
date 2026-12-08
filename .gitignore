@@ -23,6 +23,7 @@ __pycache__
 /tests/RunAllTests
 /tests/_deps/*
 /tests/build
+/tests/unit/build
 *.a
 *.jdebug.user
 .idea
@@ -31,7 +32,11 @@ __pycache__
 .*.swo
 .session.vim
 
+# script scratch area
+/scratch*
+
 .idea
+.junie
 *.srctrl*
 
 .deluge_hex_key

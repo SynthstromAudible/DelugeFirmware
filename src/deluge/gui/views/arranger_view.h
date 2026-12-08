@@ -34,8 +34,12 @@ class Drum;
 class ModelStack;
 class ModelStackWithNoteRow;
 
+namespace deluge::gui {
+
 class ArrangerView final : public TimelineView {
 public:
+	// For a ClipInstance inserted at index into output->clipInstances by something other than the arranger itself
+	void clipInstanceInsertedElsewhere(Output* output, int32_t index);
 	ArrangerView();
 	bool opened() override;
 	void focusRegained() override;
@@ -172,3 +176,8 @@ private:
 };
 
 extern ArrangerView arrangerView;
+
+} // namespace deluge::gui
+
+using deluge::gui::ArrangerView;
+using deluge::gui::arrangerView;

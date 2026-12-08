@@ -40,6 +40,8 @@
 
 using namespace deluge;
 
+namespace deluge::gui {
+
 SaveKitRowUI saveKitRowUI{};
 
 SaveKitRowUI::SaveKitRowUI() {
@@ -162,3 +164,5 @@ fail:
 	close();
 	return true;
 }
+
+} // namespace deluge::gui

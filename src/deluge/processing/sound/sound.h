@@ -18,10 +18,13 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
+#include "model/clip/deferred_note_ons.h"
 #include "model/mod_controllable/mod_controllable_audio.h"
 #include "model/sample/sample_recorder.h"
+#include "model/voice/virtual_analog_controls.h"
 #include "model/voiced.h"
 #include "modulation/arpeggiator.h"
+#include "modulation/envelope_curve.h"
 #include "modulation/knob.h"
 #include "modulation/lfo.h"
 #include "modulation/params/param.h"
@@ -30,6 +33,7 @@
 #include "modulation/patch/patcher.h"
 #include "modulation/sidechain/sidechain.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/sound/sound_template.h"
 #include "processing/source.h"
 #include "util/misc.h"
 #include <bitset>
@@ -68,12 +72,21 @@ struct ParamLPF {
  * Drum - one of the many items in a Kit, normally associated with a row of notes.
  */
 
+/// The default volume every Sound gets from Sound::initParams(), as a user value (0-50).
+constexpr int32_t kDefaultSoundVolumeUserValue = 40;
+/// The depth of the VELOCITY -> LOCAL_VOLUME patch cable that Sound::setupAsSample() installs, as a user value.
+constexpr int32_t kSampleDrumVelocityCableUserValue = 50;
+constexpr int8_t kDefaultUnisonDetune = 8;
+
 class Sound : public ModControllableAudio, public virtual Voiced {
 public:
 	using ActiveVoice = AudioEngine::VoicePool::pointer_type;
 
 	Sound();
-	~Sound() override { std::erase(AudioEngine::sounds, this); }
+	~Sound() override {
+		DeferredNoteOns::forgetSound(this);
+		std::erase(AudioEngine::sounds, this);
+	}
 
 	Patcher patcher;
 
@@ -89,9 +102,19 @@ public:
 
 	uint32_t sourcesChanged{}; // Applies from first source up to FIRST_UNCHANGEABLE_SOURCE
 
+	/// Set when a voice starts with parameter locks; render() clears it once no voice has any. Lets render() skip
+	/// looking at voices' locks entirely in the usual case.
+	bool voicesMayHaveNoteLocks{false};
+
+	/// Sets one parameter lock on the voices started from a held pad's live (uncommitted) lock edits (those with
+	/// that VoiceNoteLocks::liveEditTag) and re-patches them, so the edit is heard while the note sounds. UI context
+	/// only.
+	void updateLiveNoteLocks(uint16_t tag, int32_t param, int32_t value, ModelStackWithSoundFlags* modelStack);
+
 	LFO globalLFO1;
 	LFO globalLFO3;
 	LFOConfig lfoConfig[LFO_COUNT];
+	std::array<deluge::modulation::EnvelopeConfig, kNumEnvelopes> envelopeConfig{};
 
 	bool invertReversed{}; // Used by the arpeggiator to invert the reverse flag just for the current voice
 
@@ -116,9 +139,11 @@ public:
 	uint8_t maxVoiceCount = 8;
 
 	int16_t transpose = 0;
+	int8_t cents = 0;
+	PhaseIncrementFineTuner fineTuner;
 
 	uint8_t numUnison = 1;
-	int8_t unisonDetune = 8;
+	int8_t unisonDetune = kDefaultUnisonDetune;
 	uint8_t unisonStereoSpread = 0;
 
 	// For sending MIDI notes for SoundDrums
@@ -132,9 +157,22 @@ public:
 
 	PhaseIncrementFineTuner unisonDetuners[kMaxNumVoicesUnison];
 	int32_t unisonPan[kMaxNumVoicesUnison]{};
+	// shouldDoPanning(unisonPan[u]) amplitudes, kept in sync by setupUnisonStereoSpread()
+	int32_t unisonAmplitudeL[kMaxNumVoicesUnison] = {1073741823, 1073741823, 1073741823, 1073741823,
+	                                                 1073741823, 1073741823, 1073741823, 1073741823};
+	int32_t unisonAmplitudeR[kMaxNumVoicesUnison] = {1073741823, 1073741823, 1073741823, 1073741823,
+	                                                 1073741823, 1073741823, 1073741823, 1073741823};
+	static_assert(kMaxNumVoicesUnison == 8, "update the unison amplitude initialisers");
 
 	SynthMode synthMode = SynthMode::SUBTRACTIVE;
 	bool modulator1ToModulator0 = false;
+	/// SynthMode::VIRTUAL_ANALOG: what each modulator's warper does
+	std::array<AnalogWarpType, kNumModulators> analogWarpTypes{AnalogWarpType::FM, AnalogWarpType::FM};
+	/// SynthMode::VIRTUAL_ANALOG: each modulator's pitch as a ratio of its target's, in hundredths (warpRatio()). 0
+	/// until it's set (older saves): then it's the modulator's transpose as a ratio
+	std::array<int32_t, kNumModulators> analogWarpRatios{0, 0};
+	/// SynthMode::VIRTUAL_ANALOG: what its voices share this block, set as it starts rendering them
+	VirtualAnalogBlock analogBlock{};
 
 	int32_t volumeNeutralValueForUnison{0};
 
@@ -167,6 +205,7 @@ public:
 
 	ModFXType getModFXType() override;
 	bool setModFXType(ModFXType newType) final;
+	[[nodiscard]] bool offersLowpassGate() const final { return true; } // its voices run it
 
 	void patchedParamPresetValueChanged(uint8_t p, ModelStackWithSoundFlags* modelStack, int32_t oldValue,
 	                                    int32_t newValue);
@@ -183,7 +222,7 @@ public:
 
 	PatchCableAcceptance maySourcePatchToParam(PatchSource s, uint8_t p, ParamManager* paramManager);
 
-	void resyncGlobalLFOs();
+	void resyncGlobalLFOs(bool reset_state = false);
 
 	int8_t getKnobPos(uint8_t p, ParamManagerForTimeline* paramManager, uint32_t timePos, TimelineCounter* counter);
 	int32_t getKnobPosBig(int32_t p, ParamManagerForTimeline* paramManager, uint32_t timePos, TimelineCounter* counter);
@@ -227,17 +266,29 @@ public:
 	int16_t getMinOscTranspose();
 	void setSynthMode(SynthMode value, Song* song);
 	[[nodiscard]] SynthMode getSynthMode() const { return synthMode; }
+	/// Sets the sound up as `soundTemplate`, whatever it was before: envelope 1 and 2 modes, curves and params, the
+	/// default expression cables (removed for MPE, where the envelopes do their job), and for SAMPLE the oscillators,
+	/// filter, tuning and cables a new kit row has. Uses the param manager in `modelStack`. You must update mod knob
+	/// levels after calling this
+	void applyTemplate(deluge::SoundTemplate soundTemplate, ModelStackWithThreeMainThings* modelStack);
 
 	virtual bool isDrum() { return false; }
 	void setupAsSample(ParamManagerForTimeline* paramManager);
+	/// The non-param part of what a new kit row gets, shared by setupAsSample() and the Sample template
+	void setupSampleRowModes();
 	void recalculateAllVoicePhaseIncrements(ModelStackWithSoundFlags* modelStack);
+	void set_cents(int8_t new_cents);
 	Error loadAllAudioFiles(bool mayActuallyReadFiles);
-	bool envelopeHasSustainCurrently(int32_t e, ParamManagerForTimeline* paramManager);
-	bool envelopeHasSustainEver(int32_t e, ParamManagerForTimeline* paramManager);
+	/// `locks`: a voice's note locks, which take the place of the knob values of the params they lock
+	bool envelopeHasSustainCurrently(int32_t e, ParamManagerForTimeline* paramManager,
+	                                 const deluge::note_locks::LockSet* locks = nullptr);
+	bool envelopeHasSustainEver(int32_t e, ParamManagerForTimeline* paramManager,
+	                            const deluge::note_locks::LockSet* locks = nullptr);
 	bool renderingOscillatorSyncCurrently(ParamManagerForTimeline* paramManager);
 	bool renderingOscillatorSyncEver(ParamManager* paramManager);
 	void setupAsBlankSynth(ParamManager* paramManager, bool is_dx = false);
-	void setupAsDefaultSynth(ParamManager* paramManager);
+	/// A supersaw with a square an octave down, the filter at 40, and the ADSR template for the rest. For new synths
+	void setupAsNewSynth(ParamManager* paramManager);
 	void modButtonAction(uint8_t whichModButton, bool on, ParamManagerForTimeline* paramManager) final;
 	bool modEncoderButtonAction(uint8_t whichModEncoder, bool on, ModelStackWithThreeMainThings* modelStack) final;
 	static void writeParamsToFile(Serializer& writer, ParamManager* paramManager, bool writeAutomation);
@@ -320,13 +371,14 @@ public:
 	bool anyNoteIsOn() override;
 	bool allowNoteTails(ModelStackWithSoundFlags* modelStack, bool disregardSampleLoop = false) override;
 	void prepareForHibernation() override;
-	void process_postarp_notes(ModelStackWithSoundFlags* modelStackWithSoundFlags, ArpeggiatorSettings* arpSettings,
-	                           ArpReturnInstruction instruction);
+	/// Start (or queue, see DeferredNoteOns) the voices for the note-ons an arpeggiator returned
+	void startArpNoteOns(ModelStackWithSoundFlags* modelStack, ArpReturnInstruction const& instruction);
 
 	virtual const char* getName() { return nullptr; }
 
 private:
 	uint32_t getGlobalLFOPhaseIncrement(LFO_ID lfoId, deluge::modulation::params::Global param);
+	void recalculateFineTuner();
 	void recalculateModulatorTransposer(uint8_t m, ModelStackWithSoundFlags* modelStack);
 	void setupUnisonDetuners(ModelStackWithSoundFlags* modelStack);
 	void setupUnisonStereoSpread();

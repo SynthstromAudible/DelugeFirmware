@@ -20,6 +20,7 @@
 #include "extern.h"
 #include "fatfs.hpp"
 #include "gui/colour/colour.h"
+#include "gui/context_menu/select_scale.h"
 #include "gui/context_menu/stem_export/cancel_stem_export.h"
 #include "gui/l10n/l10n.h"
 #include "gui/menu_item/colour.h"
@@ -68,6 +69,7 @@
 #include "model/model_stack.h"
 #include "model/note/copied_note_row.h"
 #include "model/note/note.h"
+#include "model/note/note_lock_playback.h"
 #include "model/note/note_row.h"
 #include "model/scale/utils.h"
 #include "model/settings/runtime_feature_settings.h"
@@ -90,6 +92,7 @@
 #include "storage/multi_range/multi_range.h"
 #include "storage/storage_manager.h"
 #include "util/comparison.h"
+#include "util/finally.h"
 #include "util/functions.h"
 #include "util/lookuptables/lookuptables.h"
 #include "util/try.h"
@@ -101,10 +104,9 @@ extern "C" {}
 
 using namespace deluge::gui;
 
-constexpr uint8_t kVelocityShortcutX = 15;
-constexpr uint8_t kVelocityShortcutY = 1;
+namespace deluge::gui {
 
-PLACE_SDRAM_DATA InstrumentClipView instrumentClipView{};
+InstrumentClipView instrumentClipView{};
 
 InstrumentClipView::InstrumentClipView() : numEditPadPresses(0) {
 
@@ -125,9 +127,6 @@ InstrumentClipView::InstrumentClipView() : numEditPadPresses(0) {
 
 	noteRowBlinking = false;
 	noteRowFlashOn = false;
-
-	lastSelectedNoteXDisplay = kNoSelection;
-	lastSelectedNoteYDisplay = kNoSelection;
 }
 
 bool InstrumentClipView::opened() {
@@ -165,6 +164,8 @@ void InstrumentClipView::focusRegained() {
 	ClipView::focusRegained();
 
 	auditioningSilently = false; // Necessary?
+	// The Session button release that would normally clear this can be missed if the view changed while it was held.
+	sessionMacroSidebarActive = false;
 
 	InstrumentClipMinder::focusRegained();
 
@@ -185,7 +186,7 @@ ActionResult InstrumentClipView::commandLearnUserScale() {
 	if (!clip->inScaleMode) {
 		commandEnterScaleMode();
 	}
-	NoteSet notes = currentSong->notesInScaleModeClips();
+	NoteSet notes = currentSong->anchorsInScaleModeClips(currentSong->key);
 	currentSong->setScaleNotes(notes);
 	recalculateColours();
 	uiNeedsRendering(this);
@@ -195,13 +196,19 @@ ActionResult InstrumentClipView::commandLearnUserScale() {
 	return ActionResult::DEALT_WITH;
 }
 
-ActionResult InstrumentClipView::commandCycleThroughScales() {
-	cycleThroughScales();
+ActionResult InstrumentClipView::commandSelectScale() {
+	using namespace deluge::gui::context_menu;
+	if (selectScale.setupAndCheckAvailability()) {
+		openUI(&selectScale);
+	}
+	return ActionResult::DEALT_WITH;
+}
+
+void InstrumentClipView::onScaleChanged() {
 	recalculateColours();
 	uiNeedsRendering(this);
 	// Hook point for specificMidiDevice
 	iterateAndCallSpecificDeviceHook(MIDICableUSBHosted::Hook::HOOK_ON_CHANGE_SCALE);
-	return ActionResult::DEALT_WITH;
 }
 
 ActionResult InstrumentClipView::commandFlashRootNote() {
@@ -252,6 +259,8 @@ ActionResult InstrumentClipView::commandExitScaleMode() {
 ActionResult InstrumentClipView::buttonAction(deluge::hid::Button b, bool on, bool inCardRoutine) {
 	using namespace deluge::hid::button;
 
+	maybeStartShortcutOverview(b, on);
+
 	// Scale mode button
 	if (b == SCALE_MODE && currentUIMode != UI_MODE_HOLDING_LOAD_BUTTON) {
 		return handleScaleButtonAction(on, inCardRoutine);
@@ -263,21 +272,31 @@ ActionResult InstrumentClipView::buttonAction(deluge::hid::Button b, bool on, bo
 			if (currentUIMode == UI_MODE_NONE) {
 				currentUIMode = UI_MODE_HOLDING_SONG_BUTTON;
 				timeSongButtonPressed = AudioEngine::audioSampleTimer;
+				// The macro sidebar colours are only drawn once the press passes the long-press threshold, so a short
+				// press can transition straight to Session without flashing them. Macro pad presses still work
+				// immediately, as they always have.
+				sessionMacroSidebarActive = false;
 				indicator_leds::setLedState(IndicatorLED::SESSION_VIEW, true);
-				uiNeedsRendering(this, 0, 0xFFFFFFFF);
+				uiTimerManager.setTimerSamples(TimerName::UI_SPECIFIC, kShortPressTime);
 			}
 		}
 		else {
 			if (!isUIModeActive(UI_MODE_HOLDING_SONG_BUTTON)) {
 				return ActionResult::DEALT_WITH;
 			}
+			uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
 			if (inCardRoutine) {
 				return ActionResult::REMIND_ME_OUTSIDE_CARD_ROUTINE;
 			}
 			exitUIMode(UI_MODE_HOLDING_SONG_BUTTON);
 
-			if ((int32_t)(AudioEngine::audioSampleTimer - timeSongButtonPressed) > kShortPressTime) {
-				uiNeedsRendering(this, 0, 0xFFFFFFFF);
+			bool sidebarNeedsClearing = sessionMacroSidebarActive;
+			sessionMacroSidebarActive = false;
+
+			if ((int32_t)(AudioEngine::audioSampleTimer - timeSongButtonPressed) >= (int32_t)kShortPressTime) {
+				if (sidebarNeedsClearing) {
+					uiNeedsRendering(this, 0, 0xFFFFFFFF);
+				}
 				indicator_leds::setLedState(IndicatorLED::SESSION_VIEW, false);
 				return ActionResult::DEALT_WITH;
 			}
@@ -567,8 +586,16 @@ ActionResult InstrumentClipView::buttonAction(deluge::hid::Button b, bool on, bo
 		}
 	}
 	else if (b == SAVE && currentUIMode == UI_MODE_AUDITIONING) {
+		// Saving an auditioned row is for kit rows with a sound drum. In other clips there may be no NoteRow on that
+		// row, and kit rows can have no Drum.
+		if (!on || getCurrentOutputType() != OutputType::KIT) {
+			return ActionResult::DEALT_WITH;
+		}
+		if (inCardRoutine) {
+			return ActionResult::REMIND_ME_OUTSIDE_CARD_ROUTINE;
+		}
 		NoteRow* noteRow = getCurrentInstrumentClip()->getNoteRowOnScreen(lastAuditionedYDisplay, currentSong, nullptr);
-		if (noteRow->drum->type == DrumType::SOUND) {
+		if (noteRow && noteRow->drum && noteRow->drum->type == DrumType::SOUND) {
 			saveKitRowUI.setup((SoundDrum*)noteRow->drum, &noteRow->paramManager);
 			AudioEngine::stopAnyPreviewing();
 			cancelAllAuditioning();
@@ -598,9 +625,12 @@ ActionResult InstrumentClipView::buttonAction(deluge::hid::Button b, bool on, bo
 
 					int32_t noteRowIndex = yDisplay + clip->yScroll;
 
-					if (ALPHA_OR_BETA_VERSION
-					    && (noteRowIndex < 0 || noteRowIndex >= clip->noteRows.getNumElements())) {
-						FREEZE_WITH_ERROR("E323");
+					// Deleting a NoteRow outside the array would corrupt memory - skip this press instead
+					if (noteRowIndex < 0 || noteRowIndex >= clip->noteRows.getNumElements()) {
+						if (ALPHA_OR_BETA_VERSION) {
+							FREEZE_WITH_ERROR("E323");
+						}
+						continue;
 					}
 
 					if (clip->isActiveOnOutput()) {
@@ -852,6 +882,19 @@ passToOthers:
 	return ActionResult::DEALT_WITH;
 }
 
+ActionResult InstrumentClipView::timerCallback() {
+	using namespace deluge::hid::button;
+
+	// Reveal the macro sidebar only once the Session button has been held past the long-press threshold.
+	if (isUIModeActive(UI_MODE_HOLDING_SONG_BUTTON) && !sessionMacroSidebarActive
+	    && Buttons::isButtonPressed(SESSION_VIEW)) {
+		sessionMacroSidebarActive = true;
+		uiNeedsRendering(this, 0, 0xFFFFFFFF);
+	}
+
+	return ActionResult::DEALT_WITH;
+}
+
 ActionResult InstrumentClipView::handleScaleButtonAction(bool on, bool inCardRoutine) {
 	if (inCardRoutine) {
 		return ActionResult::REMIND_ME_OUTSIDE_CARD_ROUTINE;
@@ -863,6 +906,12 @@ ActionResult InstrumentClipView::handleScaleButtonAction(bool on, bool inCardRou
 			indicator_leds::indicateAlertOnLed(IndicatorLED::KIT);
 		}
 		return ActionResult::DEALT_WITH;
+	}
+
+	// Held grid pads are tied to their notes by screen row and changing the scale moves notes to other rows
+	// just end the presses for sanity
+	if (on && numEditPadPresses > 0) {
+		endAllEditPadPresses();
 	}
 
 	actionLogger.deleteAllLogs(); // Can't undo past this!
@@ -878,7 +927,7 @@ ActionResult InstrumentClipView::handleScaleButtonAction(bool on, bool inCardRou
 	else if (on && inScaleMode && Buttons::isShiftButtonPressed()) {
 		// If we're note in scale mode, we defer to commands that
 		// will instead enter the scale mode.
-		return commandCycleThroughScales();
+		return commandSelectScale();
 	}
 	else if (on && oneNoteAuditioning()) {
 		if (inScaleMode) {
@@ -900,9 +949,7 @@ ActionResult InstrumentClipView::handleScaleButtonAction(bool on, bool inCardRou
 	}
 	else {
 		// Button release
-		if (currentUIMode == UI_MODE_SCALE_MODE_BUTTON_PRESSED) {
-			currentUIMode = UI_MODE_NONE;
-		}
+		exitUIMode(UI_MODE_SCALE_MODE_BUTTON_PRESSED);
 		if (toggleScaleModeOnButtonRelease && isShortPress(scaleButtonPressTime)) {
 			toggleScaleModeOnButtonRelease = false;
 			if (inScaleMode) {
@@ -1034,15 +1081,13 @@ ramError:
 
 void InstrumentClipView::modEncoderButtonAction(uint8_t whichModEncoder, bool on) {
 
-	// If they want to copy or paste automation...
-	if (Buttons::isButtonPressed(deluge::hid::button::LEARN)) {
-		if (on) {
-			if (Buttons::isShiftButtonPressed()) {
-				pasteAutomation(whichModEncoder);
-			}
-			else {
-				copyAutomation(whichModEncoder);
-			}
+	// Copy / paste uses presses; releases must still reach the sound to stop stutter.
+	if (on && Buttons::isButtonPressed(deluge::hid::button::LEARN)) {
+		if (Buttons::isShiftButtonPressed()) {
+			pasteAutomation(whichModEncoder);
+		}
+		else {
+			copyAutomation(whichModEncoder);
 		}
 	}
 	else {
@@ -1139,15 +1184,20 @@ void InstrumentClipView::copyNotes(Serializer* writer, bool selectedDrumOnly) {
 		   considered isNoteRowAuditioning but that required a modelstack and this was leaner
 		*/
 		int32_t noteRowYDisplay;
+		int32_t accidentalOffset = 0;
 		if (getCurrentOutputType() == OutputType::KIT) { // yDisplay for Kits
 			noteRowYDisplay = i - getCurrentInstrumentClip()->yScroll;
 		}
 		else { // Or for non-Kits
-			int32_t yVisual = currentSong->getYVisualFromYNote(thisNoteRow->y, getCurrentInstrumentClip()->inScaleMode);
+			// An accidental is copied along with the in-scale row it is displayed on
+			accidentalOffset =
+			    thisNoteRow->y - getCurrentInstrumentClip()->getDisplayAnchorYNote(thisNoteRow->y, currentSong);
+			int32_t yVisual = currentSong->getYVisualFromYNote(thisNoteRow->y - accidentalOffset,
+			                                                   getCurrentInstrumentClip()->inScaleMode);
 			noteRowYDisplay = yVisual - getCurrentInstrumentClip()->yScroll;
 		}
 		if (isFilteredCopy) {
-			if (!auditionPadIsPressed[noteRowYDisplay])
+			if (noteRowYDisplay < 0 || noteRowYDisplay >= kDisplayHeight || !auditionPadIsPressed[noteRowYDisplay])
 				continue;
 		}
 		if (getCurrentOutputType() == OutputType::KIT && thisNoteRow->drum != getCurrentKit()->selectedDrum
@@ -1196,6 +1246,7 @@ ramError:
 				newCopiedNoteRow->numNotes = numNotes;
 				newCopiedNoteRow->yNote = thisNoteRow->y;
 				newCopiedNoteRow->yDisplay = noteRowYDisplay;
+				newCopiedNoteRow->accidentalOffset = accidentalOffset;
 
 				if (copyToFile) {
 					writer->writeOpeningTagBeginning("noteRow");
@@ -1223,6 +1274,9 @@ ramError:
 					newNote->lift = noteToCopy->lift;
 					newNote->iterance = noteToCopy->iterance;
 					newNote->fill = noteToCopy->fill;
+					// Out of memory: the note is copied without its locks
+					newNote->lockSet =
+					    newCopiedNoteRow->locks.intern(currentSong->noteLocks.get(noteToCopy->lockSet)).value_or(0);
 
 					if (copyToFile) {
 
@@ -1431,7 +1485,12 @@ ramError:
 				break;
 			}
 			if (selectedDrumOnly) {
-				noteRowId = getCurrentKit()->getDrumIndex(getCurrentKit()->selectedDrum);
+				// Paste into the selected drum's NoteRow. Its index in the Kit's drum list is not a NoteRow index
+				// (the two orders differ, and it's -1 with no drum selected).
+				Drum* selectedDrum = getCurrentKit()->selectedDrum;
+				if (!selectedDrum || !getCurrentInstrumentClip()->getNoteRowForDrum(selectedDrum, &noteRowId)) {
+					break;
+				}
 			}
 
 			NoteRow* thisNoteRow = getCurrentInstrumentClip()->noteRows.getElement(noteRowId);
@@ -1466,11 +1525,12 @@ ramError:
 				        - copiedYNoteOfBottomRow;
 			}
 			else {
-				yNote = getCurrentInstrumentClip()->getYNoteFromYDisplay(thisCopiedNoteRow->yDisplay, currentSong);
+				yNote = getCurrentInstrumentClip()->getYNoteFromYDisplay(thisCopiedNoteRow->yDisplay, currentSong)
+				        + thisCopiedNoteRow->accidentalOffset;
 			}
 
 			ModelStackWithNoteRow* modelStackWithNoteRow =
-			    getCurrentInstrumentClip()->getOrCreateNoteRowForYNote(yNote, modelStack, action, nullptr);
+			    getCurrentInstrumentClip()->getOrCreateNoteRowForYNote(yNote, modelStack);
 			NoteRow* thisNoteRow = modelStackWithNoteRow->getNoteRowAllowNull();
 			if (!thisNoteRow) {
 				goto ramError;
@@ -1590,12 +1650,25 @@ ramError:
 
 							int32_t numNotes = reader.readTagOrAttributeValueInt();
 
-							newCopiedNoteRow->numNotes = numNotes;
-
-							newCopiedNoteRow->notes =
-							    (Note*)GeneralMemoryAllocator::get().allocLowSpeed(sizeof(Note) * numNotes);
-
+							// The file is untrusted: a repeated tag mustn't leak, and the size mustn't wrap (0 would
+							// ask the allocator for its biggest block)
+							if (newCopiedNoteRow->notes) {
+								delugeDealloc(newCopiedNoteRow->notes);
+								newCopiedNoteRow->notes = nullptr;
+							}
+							newCopiedNoteRow->numNotes = 0;
 							currentNote = 0;
+
+							if (numNotes > 0 && numNotes <= INT32_MAX / (int32_t)sizeof(Note)) {
+								newCopiedNoteRow->notes =
+								    (Note*)GeneralMemoryAllocator::get().allocLowSpeed(sizeof(Note) * numNotes);
+								if (!newCopiedNoteRow->notes) {
+									deleteCopiedNoteRows();
+									display->displayError(Error::INSUFFICIENT_RAM);
+									return Error::INSUFFICIENT_RAM;
+								}
+								newCopiedNoteRow->numNotes = numNotes;
+							}
 						}
 						else if (!strcmp(tagName, "yNote")) {
 							int16_t yNote = reader.readTagOrAttributeValueInt();
@@ -1630,6 +1703,12 @@ ramError:
 									goto getOut;
 								}
 
+								// Never write past what numNotes allocated (or at all, if it hasn't been read). Keep
+								// reading so the rest of the value is consumed.
+								if (currentNote >= newCopiedNoteRow->numNotes) {
+									continue;
+								}
+
 								Note* newNote = &newCopiedNoteRow->notes[currentNote];
 
 								int32_t pos = hexToIntFixedLength(hexChars, 8);
@@ -1652,12 +1731,16 @@ ramError:
 								newNote->lift = lift;
 								newNote->iterance = iterance;
 								newNote->fill = fill;
+								newNote->lockSet = 0; // Locks aren't in the clipboard file format
 
 								currentNote++;
 							}
 getOut: {}
 						}
 					}
+
+					// Only paste notes that were actually read - the rest of the allocation is uninitialised
+					newCopiedNoteRow->numNotes = std::min(newCopiedNoteRow->numNotes, currentNote);
 				}
 			}
 		}
@@ -1747,6 +1830,8 @@ bool InstrumentClipView::changeOutputType(OutputType newOutputType) {
 
 void InstrumentClipView::selectEncoderAction(int8_t offset) {
 
+	exitedShortcutOverview = true;
+	uiNeedsRendering(this);
 	// User may be trying to edit noteCode...
 	if (currentUIMode == UI_MODE_AUDITIONING) {
 		if (Buttons::isButtonPressed(deluge::hid::button::SELECT_ENC)) {
@@ -1864,7 +1949,7 @@ ActionResult InstrumentClipView::padAction(int32_t x, int32_t y, int32_t velocit
 		if (velocity && (!isUIModeActive(UI_MODE_AUDITIONING) || !editedAnyPerNoteRowStuffSinceAuditioningBegan)) {
 			// are we trying to enter the automation view velocity note editor
 			// by pressing audition pad + velocity shortcut?
-			if (isUIModeActive(UI_MODE_AUDITIONING) && (x == kVelocityShortcutX && y == kVelocityShortcutY)) {
+			if (isUIModeActive(UI_MODE_AUDITIONING) && automationView.isNoteVelocityEditorShortcut(x, y)) {
 				return commandEnterNoteVelocityEditor(x, y);
 			}
 			// otherwise let's check for another shortcut pad action
@@ -2083,19 +2168,24 @@ ActionResult InstrumentClipView::potentiallyRandomizeDrumSample(Kit* kit, Drum* 
 	if (path == &nothing) {
 		return ActionResult::NOT_DEALT_WITH;
 	}
-	char* slashAddress = strrchr(path, '/');
+	char const* slashAddress = strrchr(path, '/');
 	if (slashAddress == nullptr) {
 		return ActionResult::NOT_DEALT_WITH;
 	}
 
+	// This allocation avoids shenanigans with trying to terminate in place to get a subpath.
+	// I think the afh filepath can get changed in this process so putting it back could later crash.
+	String dirPath;
+	if (dirPath.set(path, slashAddress - path) != Error::NONE) {
+		display->displayError(Error::INSUFFICIENT_RAM);
+		return ActionResult::DEALT_WITH;
+	}
+
 	// Open directory of current audio file
-	*slashAddress = 0;
-	staticDIR = D_TRY_CATCH(FatFS::Directory::open(path), error, {
-		*slashAddress = '/';
+	staticDIR = D_TRY_CATCH(FatFS::Directory::open(dirPath.get()), error, {
 		display->displayError(Error::SD_CARD);
 		return ActionResult::DEALT_WITH;
 	});
-	*slashAddress = '/';
 
 	// Select random audio file from directory
 	int32_t fileCount = 0;
@@ -2115,10 +2205,7 @@ ActionResult InstrumentClipView::potentiallyRandomizeDrumSample(Kit* kit, Drum* 
 		soundDrum->killAllVoices();
 
 		afh->setAudioFile(nullptr);
-		// set the slash to 0 again
-		*slashAddress = 0;
-		afh->filePath.set(path);
-
+		afh->filePath.set(&dirPath);
 		afh->filePath.concatenate("/");
 		afh->filePath.concatenate(chosenFilename);
 		afh->loadFile(false, true, true, 1, nullptr, false);
@@ -2130,7 +2217,6 @@ ActionResult InstrumentClipView::potentiallyRandomizeDrumSample(Kit* kit, Drum* 
 		}
 		soundDrum->drumName = chosenFilename;
 		kit->beenEdited();
-		*slashAddress = '/';
 
 		// we've randomized a drum sample
 		return ActionResult::ACTIONED_AND_CAUSED_CHANGE;
@@ -2142,16 +2228,13 @@ ActionResult InstrumentClipView::potentiallyRandomizeDrumSample(Kit* kit, Drum* 
 
 ActionResult InstrumentClipView::commandEnterNoteVelocityEditor(int32_t x, int32_t y) {
 	Clip* clip = getCurrentClip();
-	// don't enter if you're in a kit with affect entire on
-	if (!(clip->output->type == OutputType::KIT && automationView.getAffectEntire())) {
-		if (automationView.inAutomationEditor()) {
-			automationView.initParameterSelection(false);
-		}
-		automationView.automationParamType = AutomationParamType::NOTE_VELOCITY;
-		clip->lastSelectedParamShortcutX = x;
-		clip->lastSelectedParamShortcutY = y;
-		changeRootUI(&automationView);
+	if (automationView.inAutomationEditor()) {
+		automationView.initParameterSelection(false);
 	}
+	automationView.automationParamType = AutomationParamType::NOTE_VELOCITY;
+	clip->lastSelectedParamShortcutX = x;
+	clip->lastSelectedParamShortcutY = y;
+	changeRootUI(&automationView);
 	return ActionResult::DEALT_WITH;
 }
 
@@ -2266,6 +2349,58 @@ void InstrumentClipView::editPadAction(bool state, uint8_t yDisplay, uint8_t xDi
 		// Get existing NoteRow if there was one
 		ModelStackWithNoteRow* modelStackWithNoteRow = clip->getNoteRowOnScreen(yDisplay, modelStack);
 
+		// In a scale-mode clip, the pad may be showing an accidental (a note outside the scale, drawn on this row).
+		// If so, the press goes to that hidden row.
+		std::optional<int16_t> yNoteOverride;
+		if (auto hidden = AccidentalRows::Layout().hiddenYNotes(yDisplay)) {
+			bool routed = false;
+
+			// A second press to the right of a held accidental is a note-length edit of that accidental
+			if (numEditPadPressesPerNoteRowOnScreen[yDisplay] == 1
+			    && static_cast<int32_t>(timeLastEditPadPress + kEditPadHoldTime - AudioEngine::audioSampleTimer) < 0) {
+				for (int32_t p = 0; p < kEditPadPressBufferSize; p++) {
+					if (editPadPresses[p].isActive && editPadPresses[p].yDisplay == yDisplay) {
+						if (editPadPresses[p].xDisplay < xDisplay) {
+							// Length edit of the held press's own row, accidental or not. Don't probe the hidden rows,
+							// or the edit would be applied to one of them.
+							routed = true;
+							if (editPadPresses[p].yNoteOverride) {
+								yNoteOverride = editPadPresses[p].yNoteOverride;
+								modelStackWithNoteRow = clip->getNoteRowForYNote(*yNoteOverride, modelStack);
+							}
+						}
+						break;
+					}
+				}
+			}
+
+			// Otherwise, if the in-scale row has no note here, look for an accidental here
+			if (!routed) {
+				SquareInfo squareInfo;
+				NoteRow* inScaleRow = modelStackWithNoteRow->getNoteRowAllowNull();
+				if (inScaleRow) {
+					inScaleRow->getSquareInfo(xDisplay, modelStackWithNoteRow->getLoopLength(), squareInfo);
+				}
+				if (!inScaleRow || squareInfo.numNotes == 0) {
+					for (int32_t hiddenY = hidden->first; hiddenY <= hidden->last; hiddenY++) {
+						NoteRow* hiddenRow = clip->getNoteRowForYNote(hiddenY);
+						if (!hiddenRow) {
+							continue;
+						}
+						hiddenRow->getSquareInfo(xDisplay,
+						                         hiddenRow->loopLengthIfIndependent ? hiddenRow->loopLengthIfIndependent
+						                                                            : clip->loopLength,
+						                         squareInfo);
+						if (squareInfo.numNotes > 0) {
+							yNoteOverride = static_cast<int16_t>(hiddenY);
+							modelStackWithNoteRow = clip->getNoteRowForYNote(hiddenY, modelStack);
+							break;
+						}
+					}
+				}
+			}
+		}
+
 		// If no NoteRow yet...
 		if (!modelStackWithNoteRow->getNoteRowAllowNull()) {
 
@@ -2316,10 +2451,12 @@ void InstrumentClipView::editPadAction(bool state, uint8_t yDisplay, uint8_t xDi
 			paramManager = &noteRow->paramManager;
 		}
 
-		// If this is a note-length-edit press...
-		if (numEditPadPressesPerNoteRowOnScreen[yDisplay] == 1
-		    && (int32_t)(timeLastEditPadPress + 80 * 44 - AudioEngine::audioSampleTimer) < 0
-		    && clip->allowNoteTails(modelStackWithNoteRow) && getEditPadPressXDisplayOnScreen(yDisplay) < xDisplay) {
+		// If this is a note-length-edit press...and you're not in the note editor
+		if (!(getCurrentUI() == &soundEditor && soundEditor.inNoteEditor())
+		    && numEditPadPressesPerNoteRowOnScreen[yDisplay] == 1
+		    && (int32_t)(timeLastEditPadPress + kEditPadHoldTime - AudioEngine::audioSampleTimer) < 0
+		    && (clip->allowNoteTails(modelStackWithNoteRow) || noteLocks.heldNoteLocksSustain(yDisplay))
+		    && getEditPadPressXDisplayOnScreen(yDisplay) < xDisplay) {
 
 			// Find that original press
 			int32_t i;
@@ -2407,8 +2544,6 @@ void InstrumentClipView::editPadAction(bool state, uint8_t yDisplay, uint8_t xDi
 					}
 
 					noteRow->getRowSquareInfo(effectiveLength, gridSquareInfo[yDisplay]);
-					lastSelectedNoteXDisplay = xDisplay;
-					lastSelectedNoteYDisplay = yDisplay;
 				}
 			}
 		}
@@ -2442,7 +2577,7 @@ void InstrumentClipView::editPadAction(bool state, uint8_t yDisplay, uint8_t xDi
 						yNote = 60;
 					}
 					else {
-						yNote = getCurrentInstrumentClip()->getYNoteFromYDisplay(yDisplay, currentSong);
+						yNote = noteRow->y;
 					}
 
 					// If a time-synced sample...
@@ -2550,6 +2685,7 @@ void InstrumentClipView::editPadAction(bool state, uint8_t yDisplay, uint8_t xDi
 					editPadPresses[i].isActive = true;
 					editPadPresses[i].yDisplay = yDisplay;
 					editPadPresses[i].xDisplay = xDisplay;
+					editPadPresses[i].yNoteOverride = yNoteOverride;
 					editPadPresses[i].deleteOnScroll = true;
 					editPadPresses[i].mpeCachedYet = false;
 					for (int32_t m = 0; m < kNumExpressionDimensions; m++) {
@@ -2571,6 +2707,11 @@ void InstrumentClipView::editPadAction(bool state, uint8_t yDisplay, uint8_t xDi
 							if (error != Error::NONE) {
 								display->displayError(Error::INSUFFICIENT_RAM);
 							}
+
+							// addCorrespondingNotes() rebuilds the note array and can free the old one, so firstNote
+							// and lastNote (the new note at squareStart) must be found again in the new array
+							firstNote = lastNote =
+							    noteRow->notes.getElement(noteRow->notes.search(squareStart, GREATER_OR_EQUAL));
 						}
 					}
 
@@ -2588,6 +2729,11 @@ void InstrumentClipView::editPadAction(bool state, uint8_t yDisplay, uint8_t xDi
 					    std::max((uint32_t)distanceToNextNote + lastNote->pos - firstNote->pos, squareWidth),
 					    modelStackWithNoteRow->noteRowId);
 
+					// Knob turns while this is held can lock the note's params; arm its slot before the audition
+					// below, so the auditioned voice can be found and updated as they come in
+					editPadPresses[i].intendedLockSet = 0; // Only meaningful once a vertical drag lifts the note
+					noteLocks.arm(i);
+
 					// Now that we're holding a note down, get set up for if the user wants to edit its MPE values.
 					for (int32_t t = 0; t < MPE_RECORD_LENGTH_FOR_NOTE_EDITING; t++) {
 						mpeValuesAtHighestPressure[t][0] = 0;
@@ -2600,8 +2746,6 @@ void InstrumentClipView::editPadAction(bool state, uint8_t yDisplay, uint8_t xDi
 					reassessAuditionStatus(yDisplay);
 
 					noteRow->getRowSquareInfo(effectiveLength, gridSquareInfo[yDisplay]);
-					lastSelectedNoteXDisplay = xDisplay;
-					lastSelectedNoteYDisplay = yDisplay;
 				}
 
 				// Might need to re-render row, if it was changed
@@ -2646,7 +2790,7 @@ void InstrumentClipView::editPadAction(bool state, uint8_t yDisplay, uint8_t xDi
 			    && AudioEngine::audioSampleTimer - timeLastEditPadPress < kShortPressTime) {
 
 				ModelStackWithNoteRow* modelStackWithNoteRow =
-				    getCurrentInstrumentClip()->getNoteRowOnScreen(yDisplay, modelStack);
+				    accidentalRows.noteRowForPress(editPadPresses[i], modelStack);
 
 				Action* action = actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED);
 
@@ -2702,6 +2846,10 @@ Sound* InstrumentClipView::getSoundForNoteRow(NoteRow* noteRow, ParamManagerForT
 }
 
 void InstrumentClipView::endEditPadPress(uint8_t i) {
+	// Every way a press ends comes through here: commit its pending parameter-lock edits now (no-op if none)
+	noteLocks.commit(i);
+
+	gridSquareInfo[editPadPresses[i].yDisplay][editPadPresses[i].xDisplay].isValid = false;
 	editPadPresses[i].isActive = false;
 	numEditPadPresses--;
 	numEditPadPressesPerNoteRowOnScreen[editPadPresses[i].yDisplay]--;
@@ -2709,6 +2857,10 @@ void InstrumentClipView::endEditPadPress(uint8_t i) {
 	for (int32_t m = 0; m < kNumExpressionDimensions; m++) {
 		if (editPadPresses[i].stolenMPE[m].num) {
 			delugeDealloc(editPadPresses[i].stolenMPE[m].nodes);
+			// Not every place that reuses this slot resets it (the automation editor's pad presses don't), so leave it
+			// empty rather than pointing at freed memory
+			editPadPresses[i].stolenMPE[m].nodes = nullptr;
+			editPadPresses[i].stolenMPE[m].num = 0;
 		}
 	}
 }
@@ -2732,17 +2884,14 @@ void InstrumentClipView::checkIfAllEditPadPressesEnded(bool mayRenderSidebar) {
 		exitUIMode(UI_MODE_NOTES_PRESSED);
 		actionLogger.closeAction(ActionType::NOTE_EDIT);
 		quantizeAmount = 0;
-		if (lastSelectedNoteXDisplay != kNoSelection && lastSelectedNoteYDisplay != kNoSelection) {
-			gridSquareInfo[lastSelectedNoteYDisplay][lastSelectedNoteXDisplay].isValid = false;
-			lastSelectedNoteXDisplay = kNoSelection;
-			lastSelectedNoteYDisplay = kNoSelection;
-		}
 	}
 }
 
 // adjust a note's velocity when pressing and holding a pad with a note in it and turning the horizontal encoder <>
 // this function is also called from the automation velocity editing view
-void InstrumentClipView::adjustVelocity(int32_t velocityChange) {
+void InstrumentClipView::adjustVelocity(int32_t velocityChange, bool display_value) {
+	// adjust velocity of note's pressed or remembered (if you're in note editor menu)
+	auto edit_targets = get_note_edit_targets();
 	int32_t velocityValue = 0;
 
 	UI* currentUI = getCurrentUI();
@@ -2763,26 +2912,22 @@ void InstrumentClipView::adjustVelocity(int32_t velocityChange) {
 	char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
 
-	for (int32_t i = 0; i < kEditPadPressBufferSize; i++) {
-		if (editPadPresses[i].isActive) {
-			editPadPresses[i].deleteOnDepress = false;
+	for (int32_t i = 0; i < edit_targets.size(); i++) {
+		if (edit_targets[i].isActive) {
+			edit_targets[i].deleteOnDepress = false;
 
-			int32_t noteRowIndex;
-			NoteRow* noteRow =
-			    getCurrentInstrumentClip()->getNoteRowOnScreen(editPadPresses[i].yDisplay, currentSong, &noteRowIndex);
-			int32_t noteRowId = getCurrentInstrumentClip()->getNoteRowId(noteRow, noteRowIndex);
-
-			ModelStackWithNoteRow* modelStackWithNoteRow = modelStack->addNoteRow(noteRowId, noteRow);
+			ModelStackWithNoteRow* modelStackWithNoteRow = get_note_edit_row(modelStack, edit_targets[i]);
+			NoteRow* noteRow = modelStackWithNoteRow->getNoteRow();
 
 			// Multiple notes in square
-			if (editPadPresses[i].isBlurredSquare) {
+			if (edit_targets[i].isBlurredSquare) {
 
 				uint32_t velocitySumThisSquare = 0;
 				uint32_t numNotesThisSquare = 0;
 
-				int32_t noteI = noteRow->notes.search(editPadPresses[i].intendedPos, GREATER_OR_EQUAL);
+				int32_t noteI = noteRow->notes.search(edit_targets[i].intendedPos, GREATER_OR_EQUAL);
 				Note* note = noteRow->notes.getElement(noteI);
-				while (note && note->pos - editPadPresses[i].intendedPos < editPadPresses[i].intendedLength) {
+				while (note && note->pos - edit_targets[i].intendedPos < edit_targets[i].intendedLength) {
 					// Sean: check for pop-up so that you don't change encoder turn (cause you may just want to see the
 					// value) in automation view we change it right away because you see the value on the display when
 					// pressing pad
@@ -2802,7 +2947,7 @@ void InstrumentClipView::adjustVelocity(int32_t velocityChange) {
 
 				// Sean: We're adjusting the intendedVelocity here because this is the velocity that is used to audition
 				// the pad press note so you can hear the velocity changes as you're holding the note down
-				editPadPresses[i].intendedVelocity = velocitySumThisSquare / numNotesThisSquare;
+				edit_targets[i].intendedVelocity = velocitySumThisSquare / numNotesThisSquare;
 			}
 
 			// Only one note in square
@@ -2810,25 +2955,57 @@ void InstrumentClipView::adjustVelocity(int32_t velocityChange) {
 				if (display->hasPopup() || inAutomationView || inSoundEditor) {
 					// Sean: We're adjusting the intendedVelocity here because this is the velocity that is used to
 					// audition the pad press note so you can hear the velocity changes as you're holding the note down
-					editPadPresses[i].intendedVelocity =
-					    std::clamp<int32_t>((int32_t)editPadPresses[i].intendedVelocity + velocityChange, 1, 127);
-					noteRow->changeNotesAcrossAllScreens(editPadPresses[i].intendedPos, modelStackWithNoteRow, action,
+					edit_targets[i].intendedVelocity =
+					    std::clamp<int32_t>((int32_t)edit_targets[i].intendedVelocity + velocityChange, 1, 127);
+					noteRow->changeNotesAcrossAllScreens(edit_targets[i].intendedPos, modelStackWithNoteRow, action,
 					                                     CORRESPONDING_NOTES_ADJUST_VELOCITY, velocityChange);
 				}
 
-				updateVelocityValue(velocityValue, editPadPresses[i].intendedVelocity);
+				updateVelocityValue(velocityValue, edit_targets[i].intendedVelocity);
 			}
 
-			gridSquareInfo[editPadPresses[i].yDisplay][editPadPresses[i].xDisplay].averageVelocity =
-			    editPadPresses[i].intendedVelocity;
-			uiNeedsRendering(this, 1 << editPadPresses[i].yDisplay, 0);
+			// grid square info is only valid when we're pressing pads
+			if (numEditPadPresses) {
+				gridSquareInfo[edit_targets[i].yDisplay][edit_targets[i].xDisplay].averageVelocity =
+				    edit_targets[i].intendedVelocity;
+			}
+			uiNeedsRendering(this, 0xFFFFFFFF, 0);
 		}
 	}
 
-	bool inNoteEditor = inSoundEditor && soundEditor.inNoteEditor();
+	// the only time this is false is if you're calling this function from the note editor
+	// so we don't want to refresh menu twice
+	if (display_value) {
+		bool velocity_menu_displayed = false; // default is to show velocity change as a popup
 
-	if (!inNoteEditor) {
-		displayVelocity(velocityValue, velocityChange);
+		// check if we're currently in the sound editor
+		if (inSoundEditor) {
+			// check if we're in the note editor menu or note velocity menu
+
+			// get the current menu item
+			MenuItem* current_item = soundEditor.getCurrentMenuItem();
+
+			// is the velocity menu currently displayed?
+			// it is displayed if the current item is the note editor velocity menu or the note editor horizontal menu
+			velocity_menu_displayed = (current_item == &noteVelocityMenu)
+			                          || (current_item == &noteEditorRootMenu
+			                              && noteEditorRootMenu.renderingStyle() == menu_item::Submenu::HORIZONTAL);
+
+			if (velocity_menu_displayed) {
+				current_item->readValueAgain();
+			}
+		}
+
+		// if velocity menu is not displayed, then you're on 7seg or in oled vertical menu
+		// so display popup
+		if (!velocity_menu_displayed) {
+			displayVelocity(velocityValue, velocityChange);
+		}
+	}
+
+	// update instrument default velocity value
+	if (velocityValue != 255) {
+		getCurrentInstrument()->defaultVelocity = velocityValue;
 	}
 
 	reassessAllAuditionStatus();
@@ -2875,11 +3052,10 @@ void InstrumentClipView::displayVelocity(int32_t velocityValue, int32_t velocity
 			// updated when user releases last press.
 		}
 		else {
-			UI* currentUI = getCurrentUI();
-			bool inAutomationView = currentUI == &automationView;
-			bool inNoteEditor = currentUI == &soundEditor && soundEditor.inNoteEditor();
-			getCurrentInstrument()->defaultVelocity = velocityValue;
-			if (!inAutomationView && !inNoteEditor) {
+			// if we're not in automation view, show popup
+			// automation view is currently only used in this context with velocity view
+			// which takes care of drawing velocity changes on the display
+			if (getCurrentUI() != &automationView) {
 				if (display->haveOLED()) {
 					strcpy(buffer, "Velocity: ");
 					intToString(velocityValue, buffer + strlen(buffer));
@@ -2926,16 +3102,20 @@ void InstrumentClipView::adjustNoteFillWithOffset(int32_t offset) {
 // used with the note probability, iterance and fill note editing menu
 // when adjusting multiple notes, the value displayed is the value of the left most note
 Note* InstrumentClipView::getLeftMostNotePressed() {
+	// if we're not currently pressing notes and we're in note editor, get remembered note instead
+	if (numEditPadPresses == 0 && getCurrentUI() == &soundEditor && soundEditor.inNoteEditor()) {
+		return get_remembered_note();
+	}
 	Note* leftMostNote = nullptr;
+	// are we pressing any notes
 	if (numEditPadPresses != 0) {
 		int32_t leftMostPos = 2147483647;
 		for (int32_t i = 0; i < kEditPadPressBufferSize; i++) {
 			if (editPadPresses[i].isActive) {
-				int32_t xDisplay = editPadPresses[i].xDisplay;
-				int32_t yDisplay = editPadPresses[i].yDisplay;
-				bool isValid = gridSquareInfo[yDisplay][xDisplay].isValid;
-				if (isValid) {
-					Note* firstNote = gridSquareInfo[yDisplay][xDisplay].firstNote;
+				NoteRow* row = accidentalRows.noteRowForPress(editPadPresses[i]);
+				if (row) {
+					int32_t index = row->notes.search(editPadPresses[i].intendedPos, GREATER_OR_EQUAL);
+					Note* firstNote = row->notes.getElement(index);
 					if (firstNote && firstNote->pos < leftMostPos) {
 						leftMostPos = firstNote->pos;
 						leftMostNote = firstNote;
@@ -2957,6 +3137,17 @@ Note* InstrumentClipView::getLeftMostNotePressed() {
 void InstrumentClipView::adjustNoteParameterValue(int32_t withOffset, int32_t withFinalValue, int32_t changeType,
                                                   int32_t parameterMinValue, int32_t parameterMaxValue,
                                                   bool allowTogglingBetweenPresetsAndCustom) {
+	// check if we're pressing any notes or, if we're in the note editor, have any remembered note presses
+	auto edit_targets = get_note_edit_targets();
+	int32_t num_edit_targets = 0;
+	// count the number of active presses (either physical or remembered)
+	for (const auto& target : edit_targets) {
+		num_edit_targets += target.isActive;
+	}
+	// if we don't have any active targets, then return early
+	if (!num_edit_targets) {
+		return;
+	}
 	// ensure offset is valid (offset acceleration not permitted here)
 	if (withOffset < 0) {
 		withOffset = -1;
@@ -2977,13 +3168,13 @@ void InstrumentClipView::adjustNoteParameterValue(int32_t withOffset, int32_t wi
 	                || display->hasPopupOfType(PopupType::FILL);
 
 	// If just one press...
-	if (numEditPadPresses == 1) {
+	if (num_edit_targets == 1) {
 		// Find it
-		for (int32_t i = 0; i < kEditPadPressBufferSize; i++) {
-			if (editPadPresses[i].isActive) {
-				editPadPresses[i].deleteOnDepress = false;
+		for (int32_t i = 0; i < edit_targets.size(); i++) {
+			if (edit_targets[i].isActive) {
+				edit_targets[i].deleteOnDepress = false;
 
-				if (editPadPresses[i].isBlurredSquare) {
+				if (edit_targets[i].isBlurredSquare) {
 					goto multiplePresses;
 				}
 
@@ -2992,30 +3183,30 @@ void InstrumentClipView::adjustNoteParameterValue(int32_t withOffset, int32_t wi
 
 				if (withOffset != 0) {
 					if (changeType == CORRESPONDING_NOTES_SET_PROBABILITY) {
-						originalParameter = editPadPresses[i].intendedProbability;
+						originalParameter = edit_targets[i].intendedProbability;
 						parameterValue = originalParameter & 127; // probability param is 8 bits
 						prevBase = (originalParameter & 128);
 					}
 					else if (changeType == CORRESPONDING_NOTES_SET_ITERANCE) {
-						originalParameter = editPadPresses[i].intendedIterance.toInt();
+						originalParameter = edit_targets[i].intendedIterance.toInt();
 						parameterValue = originalParameter; // iterance param is 16 bits
 						// transform into preset index temporarily, to inc/dec offset
 						parameterValue = Iterance::fromInt(parameterValue).toPresetIndex();
 					}
 					else if (changeType == CORRESPONDING_NOTES_SET_FILL) {
-						originalParameter = editPadPresses[i].intendedFill;
+						originalParameter = edit_targets[i].intendedFill;
 						parameterValue = originalParameter & 127; // fill param is 8 bits
 					}
 				}
 				else if (withFinalValue >= 0) {
 					if (changeType == CORRESPONDING_NOTES_SET_PROBABILITY) {
-						originalParameter = editPadPresses[i].intendedProbability;
+						originalParameter = edit_targets[i].intendedProbability;
 					}
 					else if (changeType == CORRESPONDING_NOTES_SET_ITERANCE) {
-						originalParameter = editPadPresses[i].intendedIterance.toInt();
+						originalParameter = edit_targets[i].intendedIterance.toInt();
 					}
 					else if (changeType == CORRESPONDING_NOTES_SET_FILL) {
-						originalParameter = editPadPresses[i].intendedFill;
+						originalParameter = edit_targets[i].intendedFill;
 					}
 					parameterValue = withFinalValue;
 					parameterHasBeenEdited = originalParameter != withFinalValue;
@@ -3044,7 +3235,7 @@ void InstrumentClipView::adjustNoteParameterValue(int32_t withOffset, int32_t wi
 										// previous notes with the same probability
 										if (parameterValue < parameterMaxValue
 										    && getCurrentInstrumentClip()->doesProbabilityExist(
-										        editPadPresses[i].intendedPos, parameterValue,
+										        edit_targets[i].intendedPos, parameterValue,
 										        parameterMaxValue - parameterValue)) {
 											prevBase = true;
 											parameterHasBeenEdited = true;
@@ -3088,7 +3279,7 @@ void InstrumentClipView::adjustNoteParameterValue(int32_t withOffset, int32_t wi
 										// previous notes with the same probability
 										prevBase = (parameterValue < parameterMaxValue
 										            && getCurrentInstrumentClip()->doesProbabilityExist(
-										                editPadPresses[i].intendedPos, parameterValue,
+										                edit_targets[i].intendedPos, parameterValue,
 										                parameterMaxValue - parameterValue));
 										parameterHasBeenEdited = true;
 									}
@@ -3111,7 +3302,7 @@ void InstrumentClipView::adjustNoteParameterValue(int32_t withOffset, int32_t wi
 							if (prevBase) {
 								parameterValue |= 128;
 							}
-							editPadPresses[i].intendedProbability = parameterValue;
+							edit_targets[i].intendedProbability = parameterValue;
 						}
 						else if (changeType == CORRESPONDING_NOTES_SET_ITERANCE) {
 							// transform back from preset to real value (only if not CUSTOM)
@@ -3122,10 +3313,10 @@ void InstrumentClipView::adjustNoteParameterValue(int32_t withOffset, int32_t wi
 								// Respect the original iterance (could be a Custom one)
 								parameterValue = originalParameter;
 							}
-							editPadPresses[i].intendedIterance = Iterance::fromInt(parameterValue);
+							edit_targets[i].intendedIterance = Iterance::fromInt(parameterValue);
 						}
 						else if (changeType == CORRESPONDING_NOTES_SET_FILL) {
-							editPadPresses[i].intendedFill = parameterValue;
+							edit_targets[i].intendedFill = parameterValue;
 						}
 					}
 					// Covers probability, iterance, and fill (set based on final value)
@@ -3134,24 +3325,27 @@ void InstrumentClipView::adjustNoteParameterValue(int32_t withOffset, int32_t wi
 							if (prevBase) {
 								parameterValue |= 128;
 							}
-							editPadPresses[i].intendedProbability = parameterValue;
+							edit_targets[i].intendedProbability = parameterValue;
 						}
 						else if (changeType == CORRESPONDING_NOTES_SET_ITERANCE) {
-							editPadPresses[i].intendedIterance = Iterance::fromInt(parameterValue);
+							edit_targets[i].intendedIterance = Iterance::fromInt(parameterValue);
 						}
 						else if (changeType == CORRESPONDING_NOTES_SET_FILL) {
-							editPadPresses[i].intendedFill = parameterValue;
+							edit_targets[i].intendedFill = parameterValue;
 						}
 					}
 
-					int32_t noteRowIndex;
-					NoteRow* noteRow = getCurrentInstrumentClip()->getNoteRowOnScreen(editPadPresses[i].yDisplay,
-					                                                                  currentSong, &noteRowIndex);
-					int32_t noteRowId = getCurrentInstrumentClip()->getNoteRowId(noteRow, noteRowIndex);
-					ModelStackWithNoteRow* modelStackWithNoteRow = modelStack->addNoteRow(noteRowId, noteRow);
+					ModelStackWithNoteRow* modelStackWithNoteRow = get_note_edit_row(modelStack, edit_targets[i]);
+					NoteRow* noteRow = modelStackWithNoteRow->getNoteRow();
 
-					noteRow->changeNotesAcrossAllScreens(editPadPresses[i].intendedPos, modelStackWithNoteRow, action,
+					noteRow->changeNotesAcrossAllScreens(edit_targets[i].intendedPos, modelStackWithNoteRow, action,
 					                                     changeType, parameterValue);
+
+					// if we're in the note editor, refresh grid to show edited note(s)
+					if (getCurrentUI() == &soundEditor && soundEditor.inNoteEditor()) {
+						// we may have edited multiple notes across multiple rows, so refresh the whole grid
+						uiNeedsRendering(this, 0xFFFFFFFF, 0);
+					}
 				}
 				else {
 					// In the case the operation didn't change anything, we need to transform Iterance back from preset
@@ -3170,28 +3364,27 @@ void InstrumentClipView::adjustNoteParameterValue(int32_t withOffset, int32_t wi
 multiplePresses:
 
 		int32_t leftMostPos = 2147483647;
-		int32_t leftMostIndex;
+		int32_t leftMostIndex = -1;
 		// Find the leftmost one. There may be more than one...
-		for (int32_t i = 0; i < kEditPadPressBufferSize; i++) {
-			if (editPadPresses[i].isActive) {
-				editPadPresses[i].deleteOnDepress = false;
+		for (int32_t i = 0; i < edit_targets.size(); i++) {
+			if (edit_targets[i].isActive) {
+				edit_targets[i].deleteOnDepress = false;
 
 				// "blurred square" with multiple notes
-				if (editPadPresses[i].isBlurredSquare) {
-					NoteRow* noteRow =
-					    getCurrentInstrumentClip()->getNoteRowOnScreen(editPadPresses[i].yDisplay, currentSong);
-					int32_t noteI = noteRow->notes.search(editPadPresses[i].intendedPos, GREATER_OR_EQUAL);
+				if (edit_targets[i].isBlurredSquare) {
+					NoteRow* noteRow = get_note_edit_row(modelStack, edit_targets[i])->getNoteRow();
+					int32_t noteI = noteRow->notes.search(edit_targets[i].intendedPos, GREATER_OR_EQUAL);
 					Note* note = noteRow->notes.getElement(noteI);
 					if (note) {
 						// re-get parameters as they might not have been grabbed properly initially
 						if (changeType == CORRESPONDING_NOTES_SET_PROBABILITY) {
-							editPadPresses[i].intendedProbability = note->getProbability();
+							edit_targets[i].intendedProbability = note->getProbability();
 						}
 						else if (changeType == CORRESPONDING_NOTES_SET_ITERANCE) {
-							editPadPresses[i].intendedIterance = note->getIterance();
+							edit_targets[i].intendedIterance = note->getIterance();
 						}
 						else if (changeType == CORRESPONDING_NOTES_SET_FILL) {
-							editPadPresses[i].intendedFill = note->getFill();
+							edit_targets[i].intendedFill = note->getFill();
 						}
 
 						if (note->pos < leftMostPos) {
@@ -3204,12 +3397,18 @@ multiplePresses:
 				// Or, just 1 note in square
 				else {
 
-					if (editPadPresses[i].intendedPos < leftMostPos) {
-						leftMostPos = editPadPresses[i].intendedPos;
+					if (edit_targets[i].intendedPos < leftMostPos) {
+						leftMostPos = edit_targets[i].intendedPos;
 						leftMostIndex = i;
 					}
 				}
 			}
+		}
+
+		// A blurred square whose notes can't be found sets no index; with no leftmost note there's nothing to base the
+		// edit on
+		if (leftMostIndex < 0) {
+			return;
 		}
 
 		int32_t originalParameter = 0;
@@ -3218,30 +3417,30 @@ multiplePresses:
 		// decide the parameter value, based on the existing parameter value of the leftmost note
 		if (withOffset != 0) {
 			if (changeType == CORRESPONDING_NOTES_SET_PROBABILITY) {
-				originalParameter = editPadPresses[leftMostIndex].intendedProbability;
+				originalParameter = edit_targets[leftMostIndex].intendedProbability;
 				parameterValue = originalParameter & 127; // probability param is 8 bits
 				prevBase = (originalParameter & 128);
 			}
 			else if (changeType == CORRESPONDING_NOTES_SET_ITERANCE) {
-				originalParameter = editPadPresses[leftMostIndex].intendedIterance.toInt();
+				originalParameter = edit_targets[leftMostIndex].intendedIterance.toInt();
 				parameterValue = originalParameter; // iterance param is 16 bits
 				// transform into preset index temporarily, to inc/dec offset
 				parameterValue = Iterance::fromInt(parameterValue).toPresetIndex();
 			}
 			else if (changeType == CORRESPONDING_NOTES_SET_FILL) {
-				originalParameter = editPadPresses[leftMostIndex].intendedFill;
+				originalParameter = edit_targets[leftMostIndex].intendedFill;
 				parameterValue = originalParameter & 127; // fill param is 8 bits
 			}
 		}
 		else if (withFinalValue >= 0) {
 			if (changeType == CORRESPONDING_NOTES_SET_PROBABILITY) {
-				originalParameter = editPadPresses[leftMostIndex].intendedProbability;
+				originalParameter = edit_targets[leftMostIndex].intendedProbability;
 			}
 			else if (changeType == CORRESPONDING_NOTES_SET_ITERANCE) {
-				originalParameter = editPadPresses[leftMostIndex].intendedIterance.toInt();
+				originalParameter = edit_targets[leftMostIndex].intendedIterance.toInt();
 			}
 			else if (changeType == CORRESPONDING_NOTES_SET_FILL) {
-				originalParameter = editPadPresses[leftMostIndex].intendedFill;
+				originalParameter = edit_targets[leftMostIndex].intendedFill;
 			}
 			parameterValue = withFinalValue;
 			parameterHasBeenEdited = originalParameter != withFinalValue;
@@ -3329,38 +3528,34 @@ multiplePresses:
 			}
 
 			// Set the parameter value of the other presses, and update all parameter values with the actual notes
-			for (int32_t i = 0; i < kEditPadPressBufferSize; i++) {
-				if (editPadPresses[i].isActive) {
+			for (int32_t i = 0; i < edit_targets.size(); i++) {
+				if (edit_targets[i].isActive) {
 					if (changeType == CORRESPONDING_NOTES_SET_PROBABILITY) {
-						editPadPresses[i].intendedProbability = parameterValueForMultipleNotes;
+						edit_targets[i].intendedProbability = parameterValueForMultipleNotes;
 					}
 					else if (changeType == CORRESPONDING_NOTES_SET_ITERANCE) {
-						editPadPresses[i].intendedIterance = Iterance::fromInt(parameterValueForMultipleNotes);
+						edit_targets[i].intendedIterance = Iterance::fromInt(parameterValueForMultipleNotes);
 					}
 					else if (changeType == CORRESPONDING_NOTES_SET_FILL) {
-						editPadPresses[i].intendedFill = parameterValueForMultipleNotes;
+						edit_targets[i].intendedFill = parameterValueForMultipleNotes;
 					}
 
-					int32_t noteRowIndex;
-					NoteRow* noteRow = getCurrentInstrumentClip()->getNoteRowOnScreen(editPadPresses[i].yDisplay,
-					                                                                  currentSong, &noteRowIndex);
-					int32_t noteRowId = getCurrentInstrumentClip()->getNoteRowId(noteRow, noteRowIndex);
-
-					ModelStackWithNoteRow* modelStackWithNoteRow = modelStack->addNoteRow(noteRowId, noteRow);
+					ModelStackWithNoteRow* modelStackWithNoteRow = get_note_edit_row(modelStack, edit_targets[i]);
+					NoteRow* noteRow = modelStackWithNoteRow->getNoteRow();
 
 					// "blurred square" with multiple notes
-					if (editPadPresses[i].isBlurredSquare) {
+					if (edit_targets[i].isBlurredSquare) {
 
-						int32_t noteI = noteRow->notes.search(editPadPresses[i].intendedPos, GREATER_OR_EQUAL);
+						int32_t noteI = noteRow->notes.search(edit_targets[i].intendedPos, GREATER_OR_EQUAL);
 						Note* note = noteRow->notes.getElement(noteI);
-						while (note && note->pos - editPadPresses[i].intendedPos < editPadPresses[i].intendedLength) {
+						while (note && note->pos - edit_targets[i].intendedPos < edit_targets[i].intendedLength) {
 							int32_t changeValue = parameterValueForMultipleNotes;
 							if (changeType == CORRESPONDING_NOTES_SET_PROBABILITY) {
 								// And if not one of the leftmost notes, make it a prev-base one - if we're doing actual
 								// percentage probabilities
 								if (parameterValue < parameterMaxValue && note->pos != leftMostPos) {
-									editPadPresses[i].intendedProbability |= 128;
-									changeValue = editPadPresses[i].intendedProbability;
+									edit_targets[i].intendedProbability |= 128;
+									changeValue = edit_targets[i].intendedProbability;
 								}
 							}
 							noteRow->changeNotesAcrossAllScreens(note->pos, modelStackWithNoteRow, action, changeType,
@@ -3376,13 +3571,13 @@ multiplePresses:
 						if (changeType == CORRESPONDING_NOTES_SET_PROBABILITY) {
 							// And if not one of the leftmost notes, make it a prev-base one - if we're doing actual
 							// percentage probabilities
-							if (parameterValue < parameterMaxValue && editPadPresses[i].intendedPos != leftMostPos) {
-								editPadPresses[i].intendedProbability |= 128;
-								changeValue = editPadPresses[i].intendedProbability;
+							if (parameterValue < parameterMaxValue && edit_targets[i].intendedPos != leftMostPos) {
+								edit_targets[i].intendedProbability |= 128;
+								changeValue = edit_targets[i].intendedProbability;
 							}
 						}
-						noteRow->changeNotesAcrossAllScreens(editPadPresses[i].intendedPos, modelStackWithNoteRow,
-						                                     action, changeType, changeValue);
+						noteRow->changeNotesAcrossAllScreens(edit_targets[i].intendedPos, modelStackWithNoteRow, action,
+						                                     changeType, changeValue);
 					}
 				}
 			}
@@ -3435,28 +3630,13 @@ void InstrumentClipView::displayProbability(uint8_t probability, bool prevBase) 
 }
 
 void InstrumentClipView::displayIterance(Iterance iterance) {
-	char buffer[(display->haveOLED()) ? 29 : 5];
-
-	// Iteration dependence
-	int32_t iterancePreset = iterance.toPresetIndex();
-
-	if (iterancePreset == kDefaultIterancePreset) {
-		strcpy(buffer, display->haveOLED() ? "Iterance: OFF" : "OFF");
-	}
-	else if (iterancePreset == kCustomIterancePreset) {
-		strcpy(buffer, display->haveOLED() ? "Iterance: CUSTOM" : "CUSTOM");
-	}
-	else {
-		Iterance iterance = iterancePresets[iterancePreset - 1];
-		int32_t i = iterance.divisor;
-		for (; i >= 0; i--) {
-			// try to find which iteration step index is active
-			if (iterance.iteranceStep[i]) {
-				break;
-			}
-		}
-		sprintf(buffer, display->haveOLED() ? "Iterance: %d of %d" : "%dof%d", i + 1, iterance.divisor);
-	}
+	// 7-segment: room for the longest label, "CUSTOM", plus the terminator
+	char buffer[(display->haveOLED()) ? 29 : 8];
+	iterance.format_display_value(
+	    buffer, sizeof(buffer),
+	    {.step_format = display->haveOLED() ? "%d of %d" : "%dof%d",
+	     .prefix = display->haveOLED() ? "Iterance: " : "",
+	     .label_type = display->haveOLED() ? Iterance::DisplayLabelType::LONG : Iterance::DisplayLabelType::SHORT});
 
 	if (display->haveOLED()) {
 		display->popupText(buffer, PopupType::ITERANCE);
@@ -3467,9 +3647,12 @@ void InstrumentClipView::displayIterance(Iterance iterance) {
 }
 
 void InstrumentClipView::displayFill(uint8_t mode) {
-	char buffer[(display->haveOLED()) ? 29 : 5];
+	auto buffer_length = display->haveOLED() ? 29 : 5;
+	char buffer[buffer_length];
 
-	strcpy(buffer, getFillString(mode));
+	// strncpy doesn't terminate a truncated string ("NOT FILL" on 7-segment), so terminate it ourselves
+	strncpy(buffer, getFillString(mode), buffer_length - 1);
+	buffer[buffer_length - 1] = '\0';
 
 	if (display->haveOLED()) {
 		display->popupText(buffer, PopupType::FILL);
@@ -3496,14 +3679,153 @@ const char* InstrumentClipView::getFillString(uint8_t fill) {
 
 #pragma gcc pop
 
-// if you've selected a single note and pressed the select encoder, you can enter the note editor menu
+/// used with note editor to get remembered notes
+Note* InstrumentClipView::get_remembered_note(int32_t selection_index) {
+	// if we're not looking for a specific remembered note
+	// return the left most remembered one
+	if (selection_index < 0) {
+		Note* leftmost_note = nullptr;
+		// iterate through all remembered notes
+		for (int32_t index = 0; index < remembered_note_count; ++index) {
+			Note* note = get_remembered_note(index);
+			// is this note left of the previous note found?
+			if (note && (!leftmost_note || note->pos < leftmost_note->pos)) {
+				// note is further left, store it
+				leftmost_note = note;
+			}
+		}
+		// return leftmost remembered note found
+		return leftmost_note;
+	}
+
+	// if we're trying to get a note at an index which is greater than number of notes remembered
+	// return nullptr (no remembered note found)
+	if (selection_index >= remembered_note_count) {
+		return nullptr;
+	}
+
+	// if we're here we're trying to get a specific remembered square
+	// get the remembered square and its corresponding note row id
+	auto& remembered_note = remembered_notes[selection_index];
+	int32_t remembered_note_row_id = remembered_note_row_ids[selection_index];
+
+	auto* clip = getCurrentInstrumentClip();
+	NoteRow* row = nullptr;
+	// get note row for the remembered note
+	if (clip->output->type == OutputType::KIT) {
+		// make sure that the remembered note row id is valid
+		if (remembered_note_row_id >= 0 && remembered_note_row_id < clip->noteRows.getNumElements()) {
+			row = clip->noteRows.getElement(remembered_note_row_id);
+		}
+	}
+	else {
+		row = clip->getNoteRowForYNote(remembered_note_row_id);
+	}
+
+	// if we don't have a valid note row, return nullptr
+	if (!row) {
+		return nullptr;
+	}
+
+	// check if any note still exists starting from the remembered squares position
+	int32_t index = row->notes.search(remembered_note.intendedPos, GREATER_OR_EQUAL);
+	Note* note = row->notes.getElement(index);
+	// no note found, return nullptr
+	if (!note) {
+		return nullptr;
+	}
+
+	// ok we found a note either at the started of the remembered note square or somewhere ahead
+	// now we want to check if the note we found falls within the square we pressed
+
+	// if it's a blurred square, it means there could be one or more notes within the square pressed
+	// check if this note falls within the remembered note square's length
+	if (remembered_note.isBlurredSquare) {
+		// if note we found doesn't fall within the remembered square, return nullptr
+		// it means the note is passed the remembered notes square
+		return note->pos - remembered_note.intendedPos < remembered_note.intendedLength ? note : nullptr;
+	}
+	// if it's not a blurred square, it means there's a single note
+	// so check that the note we found is that note (e.g. position is the same)
+	return note->pos == remembered_note.intendedPos ? note : nullptr;
+}
+
+/// used with
+std::span<EditPadPress> InstrumentClipView::get_note_edit_targets() {
+	// if no note pads are currently being pressed and we're in the note editor, return the remembered note edit targets
+	if (!numEditPadPresses && getCurrentUI() == &soundEditor && soundEditor.inNoteEditor()) {
+		// iterate through all the remember note pad presses
+		for (int32_t selection_index = 0; selection_index < remembered_note_count; ++selection_index) {
+			auto& remembered_note = remembered_notes[selection_index];
+			int32_t remembered_note_row_id = remembered_note_row_ids[selection_index];
+			// try to find a note within the remembered note pad square
+			Note* note = get_remembered_note(selection_index);
+			// if we didn't find a note, mark the remembered ntoe pad square is inactive
+			remembered_note.isActive = note != nullptr;
+			// if we didn't find a note, continue
+			if (!note) {
+				continue;
+			}
+			// ok we found a left most note within the remembered note square
+			// now store parameter info about that note
+
+			// for velocity, if there's just one note, get that notes velocity,
+			// but if there's more than one note with a square, calculate the average
+			remembered_note.intendedVelocity = note->getVelocity();
+			if (remembered_note.isBlurredSquare) {
+				NoteRow* row = getCurrentInstrumentClip()->getNoteRowFromId(remembered_note_row_id);
+				int32_t index = row->notes.search(remembered_note.intendedPos, GREATER_OR_EQUAL);
+				uint32_t velocity_sum = 0;
+				uint32_t note_count = 0;
+				while (note && note->pos - remembered_note.intendedPos < remembered_note.intendedLength) {
+					velocity_sum += note->getVelocity();
+					++note_count;
+					note = row->notes.getElement(++index);
+				}
+				// calculate average velocity
+				remembered_note.intendedVelocity = velocity_sum / note_count;
+				// restore left most remembered note
+				note = get_remembered_note(selection_index);
+			}
+			// for other note parameters we just store the left most notes parameters
+			remembered_note.intendedProbability = note->getProbability();
+			remembered_note.intendedIterance = note->getIterance();
+			remembered_note.intendedFill = note->getFill();
+		}
+		// return the remembered note pad press info
+		return {remembered_notes, static_cast<size_t>(remembered_note_count)};
+	}
+	// if we're actively pressing note pads, return edit pad presses so we can edit notes corresponding with those
+	// presses
+	return editPadPresses;
+}
+
+ModelStackWithNoteRow* InstrumentClipView::get_note_edit_row(ModelStackWithTimelineCounter* model_stack,
+                                                             const EditPadPress& target) {
+	// if we have remembered any note presses, get the note row corresponding to that press
+	// that note row may be off screen now so we need to use the note row index
+	for (int32_t index = 0; index < remembered_note_count; ++index) {
+		if (&target == &remembered_notes[index]) {
+			int32_t remembered_note_row_id = remembered_note_row_ids[index];
+			return model_stack->addNoteRow(remembered_note_row_id,
+			                               getCurrentInstrumentClip()->getNoteRowFromId(remembered_note_row_id));
+		}
+	}
+	// no remembered note presses, so we're getting a note row corresponding with an active press
+	// so that note row will be on screen, get it
+	return accidentalRows.noteRowForPress(target, model_stack);
+}
+
 bool InstrumentClipView::enterNoteEditor() {
-	if (numEditPadPresses == 1 && lastSelectedNoteXDisplay != kNoSelection
-	    && lastSelectedNoteYDisplay != kNoSelection) {
+	// check if you're holding one or more notes and we have a valid left-most note pressed
+	if (numEditPadPresses > 0 && getLeftMostNotePressed()) {
 		dontDeleteNotesOnDepress();
 		display->setNextTransitionDirection(1);
 		InstrumentClip* clip = getCurrentInstrumentClip();
 		if (soundEditor.setup(clip, &noteEditorRootMenu)) {
+			// if you're entering the note editor, you're currently holding one or more notes
+			// so there are no note pad selections to "remember" yet
+			remembered_note_count = 0;
 			// if it's a kit with affect entire enabled, toggle it off when entering note editor
 			if (clip->output->type == OutputType::KIT) {
 				if (clip->affectEntire) {
@@ -3512,87 +3834,127 @@ bool InstrumentClipView::enterNoteEditor() {
 				}
 			}
 			openUI(&soundEditor);
-			blinkSelectedNote();
+			stopSelectedNotePulsing();
+			// refresh grid to potentially highlight already edited notes
+			uiNeedsRendering(this, 0xFFFFFFFF, 0);
 			return true;
 		}
 	}
 	else {
-		display->displayPopup("Please select only one note");
+		display->displayPopup("Select Note");
 	}
 	return false;
 }
 
 void InstrumentClipView::exitNoteEditor() {
-	if (lastSelectedNoteXDisplay != kNoSelection && lastSelectedNoteYDisplay != kNoSelection) {
-		if (isUIModeActive(UI_MODE_NOTES_PRESSED)) {
-			editPadAction(0, lastSelectedNoteYDisplay, lastSelectedNoteXDisplay, currentSong->xZoom[NAVIGATION_CLIP]);
-		}
-		gridSquareInfo[lastSelectedNoteYDisplay][lastSelectedNoteXDisplay].isValid = false;
-		lastSelectedNoteXDisplay = kNoSelection;
-		lastSelectedNoteYDisplay = kNoSelection;
-	}
-	resetSelectedNoteBlinking();
+	// if you're exiting the note editor, clear all remembered note edit targets
+	remembered_note_count = 0;
+	// also end all edit pad presses to avoid any stuck notes
+	endAllEditPadPresses();
+	// stop selected note pulsing timer
+	stopSelectedNotePulsing();
+	// refresh grid to potentially unhighlight edited notes
+	uiNeedsRendering(this, 0xFFFFFFFF, 0);
 }
 
 void InstrumentClipView::handleNoteEditorEditPadAction(int32_t x, int32_t y, int32_t on) {
-	if (on) {
-		// did you press a different pad?
-		// if no, we'll toggle auditioning the note on / off
-		if (x != lastSelectedNoteXDisplay || y != lastSelectedNoteYDisplay) {
-			char modelStackMemory[MODEL_STACK_MAX_SIZE];
-			ModelStackWithTimelineCounter* modelStackWithTimelineCounter =
-			    currentSong->setupModelStackWithCurrentClip(modelStackMemory);
-			ModelStackWithNoteRow* modelStackWithNoteRow =
-			    getCurrentInstrumentClip()->getNoteRowOnScreen(y,
-			                                                   modelStackWithTimelineCounter); // don't create
-			// does note row exist?
-			// if it doesn't exist, ignore press because there's no notes there
-			if (modelStackWithNoteRow->getNoteRowAllowNull()) {
-				int32_t effectiveLength = modelStackWithNoteRow->getLoopLength();
-				NoteRow* noteRow = modelStackWithNoteRow->getNoteRow();
-				SquareInfo squareInfo;
-				noteRow->getSquareInfo(x, effectiveLength, squareInfo);
-				// are there any notes where we are pressing?
-				// if no, ignore press
-				if (squareInfo.numNotes) {
-					// if there are notes, update note selection and refresh menu
-					// but first, release previous press and make new press
-					exitNoteEditor();
-
-					// now make new press for new note selection
-					editPadAction(1, y, x, currentSong->xZoom[NAVIGATION_CLIP]);
-					dontDeleteNotesOnDepress();
-
-					// update menu selection
-					soundEditor.getCurrentMenuItem()->readValueAgain();
-					blinkSelectedNote();
-				}
-			}
+	// A lock value being edited in the menu belongs to the notes selected now: write it before the selection changes
+	if (soundEditor.getCurrentMenuItem() == &noteParamLockValueMenu) {
+		noteParamLockValueMenu.commit();
+	}
+	char model_stack_memory[MODEL_STACK_MAX_SIZE];
+	auto* model_stack = currentSong->setupModelStackWithCurrentClip(model_stack_memory);
+	// The pad may be holding an accidental hidden behind this row
+	ModelStackWithNoteRow* row_stack = nullptr;
+	for (const auto& press : editPadPresses) {
+		if (press.isActive && press.xDisplay == x && press.yDisplay == y) {
+			row_stack = accidentalRows.noteRowForPress(press, model_stack);
+			break;
 		}
-		// pressing the same pad as the note selected toggles auditioning on / off
-		else {
-			// Switch note off if it was on
-			if (lastAuditionedVelocityOnScreen[y] != 255) {
-				sendAuditionNote(false, y, 127, 0);
-				lastAuditionedVelocityOnScreen[y] = 255;
-				// set the intendedVelocity to 255 as well so that if reassessAuditionStatus gets called elsewhere
-				// it won't send another note on
-				editPadPresses[0].intendedVelocity = 255;
-			}
-			// Switch note on if it was off
-			else {
-				// intendedVelocity is used by reassessAuditionStatus so if we turned the note off previously
-				// then we need to reset intendedVelocity to the velocity of the left most note in the pad we selected
-				if (editPadPresses[0].intendedVelocity == 255) {
-					Note* leftMostNotePressed = getLeftMostNotePressed();
-					if (leftMostNotePressed) {
-						editPadPresses[0].intendedVelocity = leftMostNotePressed->getVelocity();
+	}
+	if (!row_stack) {
+		row_stack = getCurrentInstrumentClip()->getNoteRowOnScreen(y, model_stack);
+	}
+	NoteRow* row = row_stack->getNoteRowAllowNull();
+	// when pressing down, check if we're pressing on a valid note pad square
+	if (on) {
+		// did we press in a valid note row?
+		if (!row) {
+			// there can't be any notes if there's no note row, so return
+			return;
+		}
+		// ok there's a note row, so there's notes somewhere
+		// check if we're pressing on a square that has notes in it
+		SquareInfo square;
+		row->getSquareInfo(x, row_stack->getLoopLength(), square);
+		if (!square.numNotes) {
+			// we pressed on a square which as no notes, so no selection return
+			return;
+		}
+		// ok we're pressing on a valid note square
+		// if we previously selected that square and it is pulsing,
+		// stop pulsing while holding down on that square
+		stopSelectedNotePulsing();
+	}
+	// on release, we want to release previous presses but remember them so we can continue editing
+	else if (row) {
+		// find the presses we are releasing
+		for (const auto& press : editPadPresses) {
+			// does this press we found corresponding to the pad we are letting go of?
+			if (press.isActive && press.xDisplay == x && press.yDisplay == y) {
+				// we found the edit pad press we're releasing
+				// now find the note's within that square
+				int32_t index = row->notes.search(press.intendedPos, GREATER_OR_EQUAL);
+				Note* note = row->notes.getElement(index);
+				int32_t selection_index = 0;
+				// find an existing or unused slot to save this released note pad info into
+				while (selection_index < remembered_note_count) {
+					const auto& target = remembered_notes[selection_index];
+					if (remembered_note_row_ids[selection_index] == row_stack->noteRowId
+					    && target.intendedPos == press.intendedPos && target.intendedLength == press.intendedLength
+					    && target.isBlurredSquare == press.isBlurredSquare) {
+						break;
 					}
+					++selection_index;
 				}
-				reassessAuditionStatus(y);
+				// if we have a note and we haven't maxed out the number of remembered notes
+				// then we'll store info about the note pad we're releasing
+				if (note && selection_index < kEditPadPressBufferSize) {
+					auto& remembered_note = remembered_notes[selection_index];
+					remembered_note = {};
+					remembered_note.isActive = true;
+					remembered_note.intendedPos = press.intendedPos;
+					remembered_note.intendedLength = press.intendedLength;
+					remembered_note.isBlurredSquare = press.isBlurredSquare;
+					remembered_note_row_ids[selection_index] = row_stack->noteRowId;
+					remembered_note_count = std::max(remembered_note_count, selection_index + 1);
+					note_pulse_progress = 1;
+					note_pulse_increasing = true;
+				}
+				// exit out of the edit pad press search
+				// we either stored the remembered note info or we didn't
+				break;
 			}
 		}
 	}
+	// remember if this is a new note pad selection press
+	bool starting_selection = on && !numEditPadPresses;
+	// forward edit pad press to instrument clip view
+	editPadAction(on, y, x, currentSong->xZoom[NAVIGATION_CLIP]);
+	// if we just selected a note, initialize the remember note count
+	// because we'll want to refresh it entirely when we let go of current selection
+	if (starting_selection && numEditPadPresses) {
+		remembered_note_count = 0;
+	}
+	// because we're forwarding note presses to instrument clip view
+	// we want to make sure notes don't get deleted
+	// the note editor is used for quickly selecting notes and not for deleting them
+	dontDeleteNotesOnDepress();
+	// after updating note selection, we want to update the parameter values shown in the menu
+	soundEditor.getCurrentMenuItem()->readValueAgain();
+	// refresh grid in case selection has changed
+	uiNeedsRendering(this, 0xFFFFFFFF, 0);
+	pulseSelectedNote();
 }
 
 // before scrolling, we need to reset the note selection
@@ -3605,18 +3967,10 @@ void InstrumentClipView::deselectNoteAndGoUpOneLevel() {
 }
 
 ActionResult InstrumentClipView::handleNoteEditorVerticalEncoderAction(int32_t offset, bool inCardRoutine) {
-	// if you're holding down vertical encoder, don't de-select because that lets you edit
-	// note repeats
-	if (!Buttons::isButtonPressed(deluge::hid::button::Y_ENC)) {
-		deselectNoteAndGoUpOneLevel();
-	}
-
 	return verticalEncoderAction(offset, inCardRoutine);
 }
 
 ActionResult InstrumentClipView::handleNoteEditorHorizontalEncoderAction(int32_t offset) {
-	deselectNoteAndGoUpOneLevel();
-
 	return horizontalEncoderAction(offset);
 }
 
@@ -3626,6 +3980,11 @@ ActionResult InstrumentClipView::handleNoteEditorButtonAction(deluge::hid::Butto
 	// to allow you to switch between items in horizontal menu
 	if (util::one_of<hid::Button>(b, {SYNTH, KIT, MIDI, CV})) {
 		return soundEditor.getCurrentMenuItem()->buttonAction(b, on, inCardRoutine);
+	}
+	// and between its pages (Param locks is on the second). Never on to the clip view (scale / wrap edit toggles).
+	if (b == CROSS_SCREEN_EDIT || b == SCALE_MODE) {
+		soundEditor.getCurrentMenuItem()->buttonAction(b, on, inCardRoutine);
+		return ActionResult::DEALT_WITH;
 	}
 
 	// to allow you to zoom in / out
@@ -3738,8 +4097,17 @@ bool InstrumentClipView::handleNoteRowEditorMainPadAction(int32_t x, int32_t y, 
 	// if we selected a note / created a note
 	// update the row selection
 	// so that menu can be potentially refreshed
-	if (lastSelectedNoteYDisplay != kNoSelection) {
-		handleNoteRowEditorAuditionPadAction(lastSelectedNoteYDisplay);
+	int32_t selected_y = kNoSelection;
+	int32_t preferred_y = on ? y : lastAuditionedYDisplay;
+	for (const auto& press : editPadPresses) {
+		if (press.isActive) {
+			if (selected_y == kNoSelection || press.yDisplay == preferred_y) {
+				selected_y = press.yDisplay;
+			}
+		}
+	}
+	if (selected_y != kNoSelection) {
+		handleNoteRowEditorAuditionPadAction(selected_y);
 	}
 
 	if (toggleMenu) {
@@ -3794,7 +4162,7 @@ void InstrumentClipView::handleNoteRowEditorAuditionPadAction(int32_t y) {
 
 ActionResult InstrumentClipView::handleNoteRowEditorVerticalEncoderAction(int32_t offset, bool inCardRoutine) {
 	bool isHoldingVerticalEncoder = Buttons::isButtonPressed(deluge::hid::button::Y_ENC);
-	bool isInHorizontalMenu = runtimeFeatureSettings.get(HorizontalMenus) == On;
+	bool isInHorizontalMenu = display->haveOLED() && runtimeFeatureSettings.get(HorizontalMenus) == On;
 
 	// if you haven't selected a row and you are holding down vertical encoder
 	// ignore this action because it makes it too easy to transpose by mistake
@@ -4284,6 +4652,14 @@ ActionResult InstrumentClipView::scrollVertical(int32_t scrollAmount, bool inCar
 		// If any presses happening, grab those Notes...
 		if (draggingNote) {
 			scrollVertical_grabNotesPressed(modelStack, clip);
+
+			// Held notes land on the in-scale row under the pad after the scroll, even if they were accidentals. Forget
+			// the overrides now, so the audition switch-on below doesn't sound the old hidden pitch.
+			for (int32_t i = 0; i < kEditPadPressBufferSize; i++) {
+				if (editPadPresses[i].isActive) {
+					editPadPresses[i].yNoteOverride.reset();
+				}
+			}
 		}
 
 		// Shift the selected NoteRow, if that's what we're doing. We know we're in Kit mode then
@@ -4430,10 +4806,22 @@ void InstrumentClipView::scrollVertical_grabNotesPressed(ModelStackWithTimelineC
 			}
 			else {
 				if (editPadPresses[i].deleteOnScroll) {
+					// Pending lock edits go into the note before it's lifted, and its locks travel with it
+					noteLocks.commit(i);
 					int32_t pos = editPadPresses[i].intendedPos;
 					ModelStackWithNoteRow* modelStackWithNoteRow =
-					    clip->getNoteRowOnScreen(editPadPresses[i].yDisplay, modelStack);
-					NoteRow* thisNoteRow = modelStackWithNoteRow->getNoteRow();
+					    accidentalRows.noteRowForPress(editPadPresses[i], modelStack);
+					NoteRow* thisNoteRow = modelStackWithNoteRow->getNoteRowAllowNull();
+					// If the row has gone from under the press, there's no note to carry along - let go of it
+					if (thisNoteRow == nullptr) {
+						endEditPadPress(i);
+						checkIfAllEditPadPressesEnded(false);
+						reassessAuditionStatus(editPadPresses[i].yDisplay);
+						continue;
+					}
+					Note* liftedNote = thisNoteRow->notes.getElement(thisNoteRow->notes.search(pos, GREATER_OR_EQUAL));
+					editPadPresses[i].intendedLockSet =
+					    (liftedNote && liftedNote->pos == pos) ? liftedNote->lockSet : 0;
 					thisNoteRow->deleteNoteByPos(modelStackWithNoteRow, pos, action);
 
 					ParamCollectionSummary* mpeParamsSummary = thisNoteRow->paramManager.getExpressionParamSetSummary();
@@ -4477,8 +4865,13 @@ void InstrumentClipView::scrollVertical_dragSelectedNoteRow(InstrumentClip* clip
 	// If the Kit arpeggiator is active and playback is stopped, we must reset it so notes are reassigned
 	// If playback is active, the rendering will take care of it
 	if (isKit && !playbackHandler.isEitherClockActive()) {
-		clip->noteRows.getElement(noteRowToShiftI)->drum->arpeggiator.reset();
-		clip->noteRows.getElement(noteRowToSwapWithI)->drum->arpeggiator.reset();
+		// Kit NoteRows can have no Drum
+		for (int32_t i : {noteRowToShiftI, noteRowToSwapWithI}) {
+			Drum* drum = clip->noteRows.getElement(i)->drum;
+			if (drum) {
+				drum->arpeggiator.reset();
+			}
+		}
 		((Kit*)output)->arpeggiator.reset();
 	}
 }
@@ -4549,8 +4942,9 @@ void InstrumentClipView::scrollVertical_potentiallySwitchOnAuditionedNotes(
 
 				if (outputType == OutputType::SYNTH) {
 					if (inSoundEditor && soundEditor.getCurrentMenuItem() == &menu_item::multiRangeMenu) {
-						menu_item::multiRangeMenu.noteOnToChangeRange(clip->getYNoteFromYDisplay(yDisplay, currentSong)
-						                                              + ((SoundInstrument*)output)->transpose);
+						menu_item::multiRangeMenu.noteOnToChangeRange(
+						    clip->getYNoteFromYDisplay(yDisplay, currentSong)
+						    + static_cast<SoundInstrument&>(*output).transpose);
 					}
 				}
 
@@ -4564,18 +4958,25 @@ void InstrumentClipView::scrollVertical_potentiallySwitchOnAuditionedNotes(
 }
 
 void InstrumentClipView::scrollVertical_placeNotesPressed(ModelStackWithTimelineCounter* modelStack,
-                                                          InstrumentClip* clip, bool isKit) {
+                                                          InstrumentClip* clip, bool isKit, bool keepYNoteOverride) {
 	Action* action = actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED);
-	// if (!action) return; // Couldn't happen?
-
-	action->updateYScrollClipViewAfter(clip);
+	// getNewAction() returns null e.g. while recording to the arrangement, or if out of memory
+	if (action) {
+		action->updateYScrollClipViewAfter(clip);
+	}
 
 	for (int32_t i = 0; i < kEditPadPressBufferSize; i++) {
 		if (editPadPresses[i].isActive) {
 
+			// After a vertical scroll, the note is placed on the in-scale row now under the pad, even if it was an
+			// accidental
+			if (!keepYNoteOverride) {
+				editPadPresses[i].yNoteOverride.reset();
+			}
+
 			// Try getting existing NoteRow. If none...
 			ModelStackWithNoteRow* modelStackWithNoteRow =
-			    clip->getNoteRowOnScreen(editPadPresses[i].yDisplay, modelStack);
+			    accidentalRows.noteRowForPress(editPadPresses[i], modelStack);
 			if (!modelStackWithNoteRow->getNoteRowAllowNull()) {
 
 				// don't create note row if you're in a kit
@@ -4584,7 +4985,13 @@ void InstrumentClipView::scrollVertical_placeNotesPressed(ModelStackWithTimeline
 				}
 
 				// Try creating NoteRow
-				modelStackWithNoteRow = createNoteRowForYDisplay(modelStack, editPadPresses[i].yDisplay);
+				if (editPadPresses[i].yNoteOverride) {
+					modelStackWithNoteRow =
+					    clip->getOrCreateNoteRowForYNote(*editPadPresses[i].yNoteOverride, modelStack);
+				}
+				else {
+					modelStackWithNoteRow = createNoteRowForYDisplay(modelStack, editPadPresses[i].yDisplay);
+				}
 
 				if (!modelStackWithNoteRow->getNoteRowAllowNull()) {
 					display->displayError(Error::INSUFFICIENT_RAM);
@@ -4598,13 +5005,16 @@ cancelPress:
 
 			int32_t pos = editPadPresses[i].intendedPos;
 
-			bool success =
-			    noteRow->attemptNoteAdd(pos, editPadPresses[i].intendedLength, editPadPresses[i].intendedVelocity,
-			                            editPadPresses[i].intendedProbability, editPadPresses[i].intendedIterance,
-			                            editPadPresses[i].intendedFill, modelStackWithNoteRow, action);
+			bool success = noteRow->attemptNoteAdd(
+			    pos, editPadPresses[i].intendedLength, editPadPresses[i].intendedVelocity,
+			    editPadPresses[i].intendedProbability, editPadPresses[i].intendedIterance,
+			    editPadPresses[i].intendedFill, modelStackWithNoteRow, action, editPadPresses[i].intendedLockSet);
 
 			editPadPresses[i].deleteOnDepress = false;
 			editPadPresses[i].deleteOnScroll = success;
+			// Further lock edits go to the note in its new row. Same press: the voice it's sounding keeps hearing them,
+			// and edits made while it couldn't be placed (floating) are kept for when it is.
+			noteLocks.arm(i, true);
 
 			if (success) {
 				if (editPadPresses[i].mpeCachedYet) {
@@ -4679,6 +5089,11 @@ void InstrumentClipView::sendAuditionNote(bool on, uint8_t yDisplay, uint8_t vel
 	char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, currentSong);
 
+	// A held note pad auditions its note with the note's parameter locks, plus any edits pending on the pad (the
+	// voices get the pad's tag, so further knob turns reach them)
+	NoteLockEditor::HeldNote heldNote = on ? noteLocks.getHeldNote(yDisplay) : NoteLockEditor::HeldNote{};
+	deluge::note_locks::PendingScope locks(currentSong->noteLocks, heldNote.lockSet, heldNote.live);
+
 	if (instrument->type == OutputType::KIT) {
 		ModelStackWithTimelineCounter* modelStackWithTimelineCounter =
 		    modelStack->addTimelineCounter(getCurrentInstrumentClip());
@@ -4719,7 +5134,9 @@ void InstrumentClipView::sendAuditionNote(bool on, uint8_t yDisplay, uint8_t vel
 		}
 	}
 	else {
-		int32_t yNote = getCurrentInstrumentClip()->getYNoteFromYDisplay(yDisplay, currentSong);
+		// If the pad is holding an accidental hidden behind this row, that is the pitch to audition
+		int32_t yNote = accidentalRows.auditionYNote(
+		    on, yDisplay, getCurrentInstrumentClip()->getYNoteFromYDisplay(yDisplay, currentSong), editPadPresses);
 
 		if (on) {
 			((MelodicInstrument*)instrument)
@@ -4747,11 +5164,11 @@ uint8_t InstrumentClipView::getVelocityForAudition(uint8_t yDisplay, uint32_t* s
 
 		if (makeCurrentClipActiveOnInstrumentIfPossible(modelStack)) { // Should always be true, cos playback is stopped
 
-			for (int32_t i = 0; i < kEditPadPressBufferSize; i++) {
-				if (editPadPresses[i].isActive && editPadPresses[i].yDisplay == yDisplay) {
-					sum += editPadPresses[i].intendedVelocity;
+			for (const auto& press : editPadPresses) {
+				if (press.isActive && press.yDisplay == yDisplay) {
+					sum += press.intendedVelocity;
 					numInstances++;
-					*sampleSyncLength = editPadPresses[i].intendedLength;
+					*sampleSyncLength = press.intendedLength;
 				}
 			}
 		}
@@ -4828,6 +5245,10 @@ void InstrumentClipView::offsetNoteCodeAction(int32_t newOffset) {
 				getCurrentInstrumentClip()->yScroll += newOffset;
 			}
 			recalculateColour(lastAuditionedYDisplay); // RGB will have changed slightly
+
+			// Accidentals are drawn on a neighbouring row, and which one can change with the scale (and with whether
+			// the new key is spelled with sharps or flats), so the other rows need redrawing too
+			uiNeedsRendering(this, 0xFFFFFFFF, 0);
 
 doRenderRow:
 			uiNeedsRendering(this, 1 << lastAuditionedYDisplay, 0);
@@ -5263,7 +5684,7 @@ void InstrumentClipView::potentiallyUpdateMultiRangeMenu(int32_t velocity, int32
 		if (getCurrentUI() == &soundEditor && soundEditor.getCurrentMenuItem() == &menu_item::multiRangeMenu) {
 			menu_item::multiRangeMenu.noteOnToChangeRange(
 			    getCurrentInstrumentClip()->getYNoteFromYDisplay(yDisplay, currentSong)
-			    + ((SoundInstrument*)instrument)->transpose);
+			    + static_cast<SoundInstrument&>(*instrument).transpose);
 		}
 	}
 }
@@ -5323,23 +5744,27 @@ bool InstrumentClipView::startAuditioningRow(int32_t velocity, int32_t yDisplay,
 		}
 	}
 
-	// If won't be actually sounding Instrument...
-	if (shiftButtonDown || Buttons::isButtonPressed(deluge::hid::button::Y_ENC)) {
+	// if we aren't auditioning silently due to sequenced notes, check if we should be auditioning silently
+	// because of shortcut presses (shift or euclidean)
+	if (!doSilentAudition) {
+		// If won't be actually sounding Instrument...
+		if (shiftButtonDown || Buttons::isButtonPressed(deluge::hid::button::Y_ENC)) {
+			fileBrowserShouldNotPreview = true;
 
-		fileBrowserShouldNotPreview = true;
+			doSilentAudition = true;
+		}
+		else {
+			if (!auditioningSilently) {
+				fileBrowserShouldNotPreview = false;
 
-		doSilentAudition = true;
-	}
-	else {
-		if (!auditioningSilently) {
-			fileBrowserShouldNotPreview = false;
+				sendAuditionNote(true, yDisplay, velocityToSound, 0);
 
-			sendAuditionNote(true, yDisplay, velocityToSound, 0);
-
-			lastAuditionedVelocityOnScreen[yDisplay] = velocityToSound;
+				lastAuditionedVelocityOnScreen[yDisplay] = velocityToSound;
+			}
 		}
 	}
 
+	// if we are auditioning silently
 	if (doSilentAudition) {
 		auditioningSilently = true;
 		reassessAllAuditionStatus();
@@ -5402,20 +5827,23 @@ void InstrumentClipView::potentiallyRefreshNoteRowMenu() {
 // sub-function of AuditionPadAction
 // pad is released, end previous audition pad press
 void InstrumentClipView::finishAuditioningRow(int32_t yDisplay, ModelStackWithNoteRow* modelStack,
-                                              NoteRow* noteRowOnActiveClip) {
+                                              NoteRow* noteRowOnActiveClip, bool changeRowSelection) {
 	if (auditionPadIsPressed[yDisplay]) {
+		bool auditionNoteWasSounding = lastAuditionedVelocityOnScreen[yDisplay] != 255;
 		auditionPadIsPressed[yDisplay] = 0;
 		lastAuditionedVelocityOnScreen[yDisplay] = 255;
 
-		// Stop the note sounding - but only if a sequenced note isn't in fact being played here.
+		// Stop the note sounding - but only if we previously auditioned the note
+		// and only if a sequenced note isn't in fact being played here.
 		// Or if it's drone note, end auditioning to transfer the note's sustain to the sequencer
-		if (!noteRowOnActiveClip || !noteRowOnActiveClip->sequenced
-		    || noteRowOnActiveClip->isDroning(modelStack->getLoopLength())) {
+		if (auditionNoteWasSounding
+		    && (!noteRowOnActiveClip || !noteRowOnActiveClip->sequenced
+		        || noteRowOnActiveClip->isDroning(modelStack->getLoopLength()))) {
 			sendAuditionNote(false, yDisplay, 64, 0);
 		}
 	}
-	display->cancelPopup();        // In case euclidean stuff was being edited etc
-	someAuditioningHasEnded(true); // lastAuditionedYDisplay == yDisplay);
+	display->cancelPopup(); // In case euclidean stuff was being edited etc
+	someAuditioningHasEnded(changeRowSelection);
 	actionLogger.closeAction(ActionType::EUCLIDEAN_NUM_EVENTS_EDIT);
 	actionLogger.closeAction(ActionType::NOTEROW_ROTATE);
 }
@@ -5485,10 +5913,16 @@ doDisplayError:
 
 	setSelectedDrum(newDrum); // Does this really need to render?
 
-	// Can't fail because we just set the selected Drum
-	// TODO: what if fail because no RAM
-	bool success = soundEditor.setup(getCurrentInstrumentClip(), &menu_item::file0SelectorMenu, 0);
+	// This operation targets the new drum, even if a previous grid-pad action left
+	// the editor configured for kit-global FX while Affect Entire was enabled.
+	soundEditor.setupKitGlobalFXMenu = false;
+	if (!soundEditor.setup(getCurrentInstrumentClip(), &menu_item::file0SelectorMenu, 0)) {
+		// The new drum stays in the kit as an ordinary empty drum, but say why the browser didn't open
+		display->displayError(Error::UNSPECIFIED);
+		return;
+	}
 
+	bool success;
 	if (doRecording) {
 		success = openUI(&audioRecorder);
 		if (success) {
@@ -5507,6 +5941,37 @@ doDisplayError:
 	if (!success) {
 		openUI(&soundEditor);
 	}
+}
+
+ModControllableAudio* InstrumentClipView::getModControllableAudioOrNone() {
+	InstrumentClip* clip = getCurrentInstrumentClip();
+	auto output = clip->output;
+	auto type = output->type;
+
+	switch (type) {
+		using enum OutputType;
+
+	case SYNTH:
+		return static_cast<SoundInstrument*>(output);
+	case KIT: {
+		if (getAffectEntire()) {
+			return static_cast<ModControllableAudio*>(output->toModControllable());
+		}
+		// Use the same selected drum as the sound editor when checking shortcut relevance.
+		Drum* drum = static_cast<Kit*>(output)->selectedDrum;
+		if (drum != nullptr && drum->type == DrumType::SOUND) {
+			return static_cast<SoundDrum*>(drum);
+		}
+		break;
+	}
+	case MIDI_OUT:
+	case CV:
+	case AUDIO:
+	case NONE:
+		break;
+	}
+
+	return nullptr;
 }
 
 void InstrumentClipView::deleteDrum(SoundDrum* drum) {
@@ -5680,7 +6145,7 @@ doneLookingForRootNoteOnScreen:
 	// Need to figure out the scale first...
 	getCurrentInstrumentClip()->inScaleMode = true;
 	// Computation to find out what notes in scale
-	currentSong->setRootNote(newRootNote, getCurrentInstrumentClip());
+	currentSong->setRootNoteForClipEnteringScaleMode(newRootNote, getCurrentInstrumentClip());
 
 	int32_t yVisual = getCurrentInstrumentClip()->getYVisualFromYNote(pinAnimationToYNote, currentSong);
 
@@ -5742,7 +6207,7 @@ void InstrumentClipView::enterScaleMode(uint8_t yDisplay) {
 				    this, mainColour, tailColour, blurColour, PadLEDs::imageStore[PadLEDs::numAnimatedRows],
 				    PadLEDs::occupancyMaskStore[PadLEDs::numAnimatedRows], true, modelStackWithNoteRow->getLoopLength(),
 				    clip->allowNoteTails(modelStackWithNoteRow), kDisplayWidth, currentSong->xScroll[NAVIGATION_CLIP],
-				    currentSong->xZoom[NAVIGATION_CLIP]);
+				    currentSong->xZoom[NAVIGATION_CLIP], 0, kDisplayWidth, false, thisNoteRow->locksTakeEffect(clip));
 				drawMuteSquare(thisNoteRow, PadLEDs::imageStore[PadLEDs::numAnimatedRows],
 				               PadLEDs::occupancyMaskStore[PadLEDs::numAnimatedRows]);
 				PadLEDs::numAnimatedRows++;
@@ -5842,7 +6307,7 @@ void InstrumentClipView::exitScaleMode() {
 				    this, mainColour, tailColour, blurColour, PadLEDs::imageStore[PadLEDs::numAnimatedRows],
 				    PadLEDs::occupancyMaskStore[PadLEDs::numAnimatedRows], true, modelStackWithNoteRow->getLoopLength(),
 				    clip->allowNoteTails(modelStackWithNoteRow), kDisplayWidth, currentSong->xScroll[NAVIGATION_CLIP],
-				    currentSong->xZoom[NAVIGATION_CLIP]);
+				    currentSong->xZoom[NAVIGATION_CLIP], 0, kDisplayWidth, false, thisNoteRow->locksTakeEffect(clip));
 				drawMuteSquare(thisNoteRow, PadLEDs::imageStore[PadLEDs::numAnimatedRows],
 				               PadLEDs::occupancyMaskStore[PadLEDs::numAnimatedRows]);
 				PadLEDs::numAnimatedRows++;
@@ -5895,7 +6360,8 @@ bool InstrumentClipView::renderSidebar(uint32_t whichRows, RGB image[][kDisplayW
 	bool armed = false;
 	for (int32_t i = 0; i < kDisplayHeight; i++) {
 		if (whichRows & (1 << i)) {
-			if (isUIModeActive(UI_MODE_HOLDING_SONG_BUTTON)) {
+			if (sessionMacroSidebarActive) {
+				// Only long-press Session mode draws macro colours into the mute column.
 				armed |= view.renderMacros(macroColumn, i, -1, image, occupancyMask);
 			}
 			else {
@@ -5903,6 +6369,8 @@ bool InstrumentClipView::renderSidebar(uint32_t whichRows, RGB image[][kDisplayW
 				               occupancyMask[i]);
 			}
 			drawAuditionSquare(i, image[i]);
+
+			PadLEDs::refreshSidebarOccupancy(image[i], occupancyMask[i]);
 		}
 	}
 	if (armed) {
@@ -5920,7 +6388,6 @@ void InstrumentClipView::drawMuteSquare(NoteRow* thisNoteRow, RGB thisImage[], u
 	if (view.midiLearnFlashOn && thisNoteRow && thisNoteRow->drum
 	    && thisNoteRow->drum->muteMIDICommand.containsSomething()) {
 		thisColour = colours::midi_command;
-		*thisOccupancy = 64;
 	}
 
 	else if (thisNoteRow == nullptr || !thisNoteRow->muted) {
@@ -5933,15 +6400,16 @@ void InstrumentClipView::drawMuteSquare(NoteRow* thisNoteRow, RGB thisImage[], u
 	}
 	else {
 		thisColour = menu_item::mutedColourMenu.getRGB();
-		*thisOccupancy = 64;
 	}
 
 	// If user assigning MIDI controls and has this Clip selected, flash to half brightness
 	if (view.midiLearnFlashOn && thisNoteRow != nullptr && view.thingPressedForMidiLearn == MidiLearn::NOTEROW_MUTE
 	    && thisNoteRow->drum && &thisNoteRow->drum->muteMIDICommand == view.learnedThing) {
 		thisColour = thisColour.dim();
-		*thisOccupancy = 64;
 	}
+
+	// Keep the occupancy mask in sync with the final colour, including kit rows with no note row.
+	*thisOccupancy = (thisColour == colours::black) ? 0 : 64;
 }
 
 bool InstrumentClipView::isRowAuditionedByInstrument(int32_t yDisplay) {
@@ -6111,6 +6579,7 @@ static const uint32_t verticalScrollUIModes[] = {
 
 ActionResult InstrumentClipView::verticalEncoderAction(int32_t offset, bool inCardRoutine) {
 
+	exitedShortcutOverview = true;
 	if (inCardRoutine && !allowSomeUserActionsEvenWhenInCardRoutine) {
 		return ActionResult::REMIND_ME_OUTSIDE_CARD_ROUTINE; // Allow sometimes.
 	}
@@ -6150,7 +6619,14 @@ ActionResult InstrumentClipView::verticalEncoderAction(int32_t offset, bool inCa
 	// Or, if shift key is pressed
 	// no colour shifting in note row editor
 	else if (Buttons::isShiftButtonPressed() && !inNoteRowEditor) {
-		commandShiftColour(offset);
+		// Holding note(s) in a scale-mode clip: move them by a semitone, which may leave the scale
+		if (isUIModeActiveExclusively(UI_MODE_NOTES_PRESSED) && getCurrentOutputType() != OutputType::KIT
+		    && getCurrentInstrumentClip()->isScaleModeClip()) {
+			nudgeHeldNotesBySemitone(offset);
+		}
+		else {
+			commandShiftColour(offset);
+		}
 	}
 
 	// If neither button is pressed, we'll do vertical scrolling
@@ -6167,19 +6643,111 @@ ActionResult InstrumentClipView::verticalEncoderAction(int32_t offset, bool inCa
 	return ActionResult::DEALT_WITH;
 }
 
+// Hold note pad(s) + SHIFT + turn the vertical encoder in a scale-mode clip: move the held notes by a semitone, onto
+// a row outside the scale (an accidental) if need be. Does nothing if any note couldn't move.
+void InstrumentClipView::nudgeHeldNotesBySemitone(int32_t offset) {
+	offset = std::clamp<int32_t>(offset, -1, 1);
+	if (!offset) {
+		return;
+	}
+
+	InstrumentClip* clip = getCurrentInstrumentClip();
+	char modelStackMemory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
+
+	// Check every note can move before touching anything. Presses on squares with several notes can't be moved.
+	int32_t destYNotes[kEditPadPressBufferSize];
+	for (int32_t i = 0; i < kEditPadPressBufferSize; i++) {
+		if (!editPadPresses[i].isActive) {
+			continue;
+		}
+		if (editPadPresses[i].isBlurredSquare || !editPadPresses[i].deleteOnScroll) {
+			return;
+		}
+		NoteRow* sourceRow = accidentalRows.noteRowForPress(editPadPresses[i]);
+		if (!sourceRow) {
+			return;
+		}
+		int32_t destY = sourceRow->y + offset;
+		if (destY < 0 || destY >= 128) {
+			return;
+		}
+		destYNotes[i] = destY;
+
+		// Would the note collide with one on the destination row?
+		NoteRow* destRow = clip->getNoteRowForYNote(destY);
+		if (destRow && destRow->notes.getNumElements()) {
+			int32_t loopLength = destRow->loopLengthIfIndependent ? destRow->loopLengthIfIndependent : clip->loopLength;
+			int32_t pos = editPadPresses[i].intendedPos;
+			int32_t iLeft = destRow->notes.search(pos + 1, GREATER_OR_EQUAL) - 1;
+			bool wrapping = (iLeft == -1);
+			if (wrapping) {
+				iLeft = destRow->notes.getNumElements() - 1;
+			}
+			Note* noteLeft = destRow->notes.getElement(iLeft);
+			int32_t noteLeftEnd = noteLeft->pos + noteLeft->length;
+			if (wrapping) {
+				noteLeftEnd -= loopLength;
+			}
+			if (noteLeftEnd > pos) {
+				return;
+			}
+		}
+	}
+
+	// Stop auditioning the old pitches
+	for (int32_t i = 0; i < kEditPadPressBufferSize; i++) {
+		if (editPadPresses[i].isActive) {
+			uint8_t yDisplay = editPadPresses[i].yDisplay;
+			if (lastAuditionedVelocityOnScreen[yDisplay] != 255) {
+				sendAuditionNote(false, yDisplay, 127, 0);
+				lastAuditionedVelocityOnScreen[yDisplay] = 255;
+			}
+		}
+	}
+
+	scrollVertical_grabNotesPressed(modelStack, clip);
+
+	int32_t lastDestY = -1;
+	for (int32_t i = 0; i < kEditPadPressBufferSize; i++) {
+		if (editPadPresses[i].isActive) {
+			int32_t destY = destYNotes[i];
+			bool underPad = (destY == clip->getYNoteFromYDisplay(editPadPresses[i].yDisplay, currentSong));
+			editPadPresses[i].yNoteOverride = underPad ? std::nullopt : std::optional(static_cast<int16_t>(destY));
+			lastDestY = destY;
+		}
+	}
+
+	scrollVertical_placeNotesPressed(modelStack, clip, false, true);
+
+	for (int32_t i = 0; i < kEditPadPressBufferSize; i++) {
+		if (editPadPresses[i].isActive) {
+			reassessAuditionStatus(editPadPresses[i].yDisplay);
+		}
+	}
+
+	uiNeedsRendering(this, 0xFFFFFFFF, 0);
+	if (lastDestY >= 0) {
+		drawActualNoteCode(lastDestY);
+	}
+}
+
 ActionResult InstrumentClipView::commandTransposeKey(int32_t offset, bool inCardRoutine) {
 	if (inCardRoutine) {
 		return ActionResult::REMIND_ME_OUTSIDE_CARD_ROUTINE;
 	}
-
-	actionLogger.deleteAllLogs();
 
 	char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
 
 	InstrumentClip* clip = getCurrentInstrumentClip();
 	auto nudgeType = Buttons::isShiftButtonPressed() ? VerticalNudgeType::ROW : VerticalNudgeType::OCTAVE;
-	clip->nudgeNotesVertically(offset, nudgeType, modelStack);
+	if (!clip->nudgeNotesVertically(offset, nudgeType, modelStack)) {
+		// Out of range, so nothing changed - leave the undo history alone.
+		return ActionResult::DEALT_WITH;
+	}
+
+	actionLogger.deleteAllLogs(); // Can't undo past this
 
 	recalculateColours();
 	uiNeedsRendering(getRootUI(), 0xFFFFFFFF, 0xFFFFFFFF);
@@ -6198,6 +6766,47 @@ void InstrumentClipView::commandTransposeScreen(int32_t offset, bool inOctave) {
 	int32_t screenStartPos = xScroll;
 	int32_t screenEndPos = xScroll + (xZoom * kDisplayWidth);
 
+	auto num_note_rows = clip->getNumNoteRows();
+
+	// A row only moves if it has at least one note on the current screen.
+	auto rowHasNoteOnScreen = [&](NoteRow* noteRow) {
+		for (int32_t i = 0; i < noteRow->notes.getNumElements(); i++) {
+			Note* note = noteRow->notes.getElement(i);
+			if (note->pos >= screenStartPos && note->pos < screenEndPos) {
+				return true;
+			}
+		}
+		return false;
+	};
+
+	// Where a row goes. An accidental keeps its place relative to the in-scale row it is displayed on, instead of
+	// snapping into the scale.
+	auto destYNoteFor = [&](int32_t yNote) {
+		int32_t anchor = clip->getDisplayAnchorYNote(yNote, currentSong);
+		return currentSong->incrementYNoteInKey(anchor, offset, inOctave, clip->inScaleMode) + (yNote - anchor);
+	};
+
+	// Reject the whole transpose if it would push any note out of the playable range, matching the
+	// limit that vertical scrolling and key transposition enforce. It's all-or-nothing so that the
+	// intervals between the moved notes are preserved. Do this before touching anything, since the
+	// collection pass below already steals MPE data.
+	for (int32_t index = 0; index < num_note_rows; index++) {
+		NoteRow* noteRow = clip->noteRows.getElement(index);
+		if (!noteRow || noteRow->hasNoNotes()) {
+			continue;
+		}
+		int32_t currentYNote = noteRow->y;
+		int32_t destYNote = destYNoteFor(currentYNote);
+		if (destYNote == currentYNote) {
+			continue;
+		}
+		// Rows can move in either direction regardless of `offset` - keeping within the octave wraps
+		// some of them the other way - so ask about the direction this row is actually travelling.
+		if (rowHasNoteOnScreen(noteRow) && !clip->isScrollWithinRange(destYNote - currentYNote, destYNote)) {
+			return;
+		}
+	}
+
 	// Collect all notes from visible rows that need to be moved
 	struct NoteToMove {
 		int32_t sourceYNote;
@@ -6209,6 +6818,7 @@ void InstrumentClipView::commandTransposeScreen(int32_t offset, bool inOctave) {
 		uint8_t probability;
 		Iterance iterance;
 		uint8_t fill;
+		uint16_t lockSet;
 		StolenParamNodes stolenMPE[kNumExpressionDimensions]{0};
 	};
 
@@ -6218,14 +6828,14 @@ void InstrumentClipView::commandTransposeScreen(int32_t offset, bool inOctave) {
 	// First pass: collect all notes from visible rows within screen bounds
 	Action* action = actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED);
 
-	auto num_note_rows = clip->getNumNoteRows();
 	for (int32_t index = 0; index < num_note_rows; index++) {
 		NoteRow* noteRow = clip->noteRows.getElement(index);
 		ModelStackWithNoteRow* modelStackWithNoteRow = modelStack->addNoteRow(noteRow->y, noteRow);
 
 		if (noteRow && !noteRow->hasNoNotes()) {
 			int32_t currentYNote = noteRow->y;
-			auto destYNote = currentSong->incrementYNoteInKey(currentYNote, offset, inOctave);
+			// what if it's not in key?
+			auto destYNote = destYNoteFor(currentYNote);
 			D_PRINTLN("Moving note from row %i to %i", currentYNote, destYNote);
 
 			// Skip if note would stay in same row
@@ -6249,6 +6859,7 @@ void InstrumentClipView::commandTransposeScreen(int32_t offset, bool inOctave) {
 					ntm.probability = note->probability;
 					ntm.iterance = note->iterance;
 					ntm.fill = note->fill;
+					ntm.lockSet = note->lockSet;
 
 					// Steal expression/MPE parameter data
 					ParamCollectionSummary* mpeParamsSummary = noteRow->paramManager.getExpressionParamSetSummary();
@@ -6288,13 +6899,13 @@ void InstrumentClipView::commandTransposeScreen(int32_t offset, bool inOctave) {
 	// Third pass: add notes to destination rows
 	for (auto& ntm : notesToMove) {
 		// Get or create destination row
-		ModelStackWithNoteRow* destModelStack = clip->getOrCreateNoteRowForYNote(ntm.destYNote, modelStack, action);
+		ModelStackWithNoteRow* destModelStack = clip->getOrCreateNoteRowForYNote(ntm.destYNote, modelStack);
 		if (destModelStack) {
 			NoteRow* destRow = destModelStack->getNoteRowAllowNull();
 			if (destRow) {
 				// Use attemptNoteAdd like scrollVertical_placeNotesPressed does
 				bool success = destRow->attemptNoteAdd(ntm.pos, ntm.length, ntm.velocity, ntm.probability, ntm.iterance,
-				                                       ntm.fill, destModelStack, action);
+				                                       ntm.fill, destModelStack, action, ntm.lockSet);
 
 				if (success) {
 					// Check if there are any MPE nodes to restore
@@ -6329,6 +6940,16 @@ void InstrumentClipView::commandTransposeScreen(int32_t offset, bool inOctave) {
 						}
 					}
 				}
+			}
+		}
+	}
+
+	// insertStolenNodes() copies the nodes, so the stolen arrays are ours to free - including for any note that
+	// couldn't be placed
+	for (NoteToMove& ntm : notesToMove) {
+		for (StolenParamNodes& stolen : ntm.stolenMPE) {
+			if (stolen.num) {
+				delugeDealloc(stolen.nodes);
 			}
 		}
 	}
@@ -6389,6 +7010,8 @@ shiftAllColour:
 static const uint32_t noteNudgeUIModes[] = {UI_MODE_NOTES_PRESSED, UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON, 0};
 
 ActionResult InstrumentClipView::horizontalEncoderAction(int32_t offset) {
+	exitedShortcutOverview = true;
+	uiNeedsRendering(this);
 	if (sdRoutineLock) {
 		return ActionResult::REMIND_ME_OUTSIDE_CARD_ROUTINE; // Just be safe - maybe not necessary
 	}
@@ -6468,6 +7091,7 @@ void InstrumentClipView::rotateNoteRowHorizontally(int32_t offset) {
 }
 
 void InstrumentClipView::tempoEncoderAction(int8_t offset, bool encoderButtonPressed, bool shiftButtonPressed) {
+	exitedShortcutOverview = true;
 	auto quantizeType = encoderButtonPressed ? NudgeMode::QUANTIZE_ALL : NudgeMode::QUANTIZE;
 	if (isUIModeActive(UI_MODE_QUANTIZE)) {
 		commandQuantizeNotes(offset, quantizeType);
@@ -6515,8 +7139,8 @@ void InstrumentClipView::commandStartQuantize(int8_t offset, NudgeMode mode) {
 
 ActionResult InstrumentClipView::commandStopQuantize(int32_t y) {
 	ActionResult res;
-	bool inNoteEditor = getRootUI() == &automationView && automationView.inNoteEditor();
-	if (inNoteEditor) {
+	// Automation View owns the audition release even if a shortcut changed its editor.
+	if (getRootUI() == &automationView) {
 		InstrumentClip* clip = getCurrentInstrumentClip();
 		Output* output = clip->output;
 		OutputType outputType = output->type;
@@ -6694,8 +7318,7 @@ void InstrumentClipView::editNoteRepeat(int32_t offset) {
 
 	InstrumentClip* currentClip = (InstrumentClip*)modelStack->getTimelineCounter();
 
-	ModelStackWithNoteRow* modelStackWithNoteRow =
-	    currentClip->getNoteRowOnScreen(editPadPresses[i].yDisplay, modelStack);
+	ModelStackWithNoteRow* modelStackWithNoteRow = accidentalRows.noteRowForPress(editPadPresses[i], modelStack);
 
 	int32_t squareStart = getPosFromSquare(editPadPresses[i].xDisplay);
 	int32_t squareWidth = getSquareWidth(editPadPresses[i].xDisplay, modelStackWithNoteRow->getLoopLength());
@@ -6798,6 +7421,8 @@ void InstrumentClipView::nudgeNotes(int32_t offset) {
 	Action* action = nullptr;
 
 	if (offset) {
+		// Pending lock edits go into the notes before they move (their locks move with them)
+		noteLocks.commitAll();
 		action = actionLogger.getNewAction(ActionType::NOTE_NUDGE, ActionAddition::ALLOWED);
 		if (action) {
 			action->offset = offset;
@@ -6816,7 +7441,7 @@ void InstrumentClipView::nudgeNotes(int32_t offset) {
 			}
 
 			int32_t noteRowIndex;
-			noteRow = currentClip->getNoteRowOnScreen(editPadPresses[i].yDisplay, currentSong, &noteRowIndex);
+			noteRow = accidentalRows.noteRowForPress(editPadPresses[i], &noteRowIndex);
 			noteRowId = currentClip->getNoteRowId(noteRow, noteRowIndex);
 
 			ModelStackWithNoteRow* modelStackWithNoteRow =
@@ -6943,6 +7568,10 @@ doCompareNote:
 				newPos = editPadPresses[i].intendedPos;
 			}
 		}
+	}
+
+	if (offset) {
+		noteLocks.rearmAll(); // Further lock edits go to the notes where they are now
 	}
 
 	// Now, decide what message to display ---------------------------------------------------
@@ -7139,7 +7768,7 @@ void InstrumentClipView::fillOffScreenImageStores() {
 	uint32_t xZoom = currentSong->xZoom[NAVIGATION_CLIP];
 	uint32_t xScroll = currentSong->xScroll[NAVIGATION_CLIP];
 
-	// We're also going to fill up an extra, currently-offscreen imageStore row, with all notes currently offscreen
+	// Fill the rows just above and below the visible clip so collapse / expand animations have real source data.
 
 	int32_t noteRowIndexBottom, noteRowIndexTop;
 	if (getCurrentOutputType() == OutputType::KIT) {
@@ -7156,20 +7785,44 @@ void InstrumentClipView::fillOffScreenImageStores() {
 	char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
 
+	// Render as the clip editor, not as whatever root UI is currently up: this is also called from Session and
+	// Arranger while they are still the root UI, and ArrangerView::supportsTriplets() is false, which would place
+	// the offscreen notes on different squares than the visible rows.
 	getCurrentClip()->renderAsSingleRow(modelStack, this, xScroll, xZoom, PadLEDs::imageStore[0],
 	                                    PadLEDs::occupancyMaskStore[0], false, 0, noteRowIndexBottom, 0, kDisplayWidth,
 	                                    true, false);
-	getCurrentClip()->renderAsSingleRow(modelStack, this, xScroll, xZoom, PadLEDs::imageStore[kDisplayHeight],
-	                                    PadLEDs::occupancyMaskStore[kDisplayHeight], false, noteRowIndexTop, 2147483647,
-	                                    0, kDisplayWidth, true, false);
+	// Visible rows live in store rows 1..kDisplayHeight during clip transitions, so the top offscreen row is +1.
+	getCurrentClip()->renderAsSingleRow(modelStack, this, xScroll, xZoom, PadLEDs::imageStore[kDisplayHeight + 1],
+	                                    PadLEDs::occupancyMaskStore[kDisplayHeight + 1], false, noteRowIndexTop,
+	                                    2147483647, 0, kDisplayWidth, true, false);
 
-	// Clear sidebar pads from offscreen image stores
-	for (int32_t x = kDisplayWidth; x < kDisplayWidth + kSideBarWidth; x++) {
-		PadLEDs::imageStore[0][x] = colours::black;
-		PadLEDs::imageStore[kDisplayHeight][x] = colours::black;
-		PadLEDs::occupancyMaskStore[0][x] = 0;
-		PadLEDs::occupancyMaskStore[kDisplayHeight][x] = 0;
-	}
+	// Fill in each offscreen row's sidebar the same way an onscreen row's would be, so the sidebar columns have real
+	// content to animate from top to bottom.
+	auto fillOffScreenSidebar = [this](int32_t yDisplay, int32_t storeRow) {
+		RGB* rowImage = PadLEDs::imageStore[storeRow];
+		uint8_t* rowOccupancy = PadLEDs::occupancyMaskStore[storeRow];
+
+		rowImage[kDisplayWidth + 1] = colours::black;
+
+		drawMuteSquare(getCurrentInstrumentClip()->getNoteRowOnScreen(yDisplay, currentSong), rowImage, rowOccupancy);
+		// The root-note audition pad can sit just offscreen. drawAuditionSquare() can't be reused here: it depends on
+		// state that only exists for onscreen rows.
+		if (getCurrentOutputType() != OutputType::KIT) {
+			int32_t yNote = getCurrentInstrumentClip()->getYNoteFromYDisplay(yDisplay, currentSong);
+			if (isSameNote(yNote, currentSong->key.rootNote)) {
+				int32_t colourOffset = 0;
+				if (NoteRow* noteRow = getCurrentInstrumentClip()->getNoteRowOnScreen(yDisplay, currentSong)) {
+					colourOffset = noteRow->getColourOffset(getCurrentInstrumentClip());
+				}
+				rowImage[kDisplayWidth + 1] = getCurrentInstrumentClip()->getMainColourFromY(yNote, colourOffset);
+			}
+		}
+
+		PadLEDs::refreshSidebarOccupancy(rowImage, rowOccupancy);
+	};
+
+	fillOffScreenSidebar(-1, 0);
+	fillOffScreenSidebar(kDisplayHeight, kDisplayHeight + 1);
 }
 
 uint32_t InstrumentClipView::getSquareWidth(int32_t square, int32_t effectiveLength) {
@@ -7179,7 +7832,8 @@ uint32_t InstrumentClipView::getSquareWidth(int32_t square, int32_t effectiveLen
 
 void InstrumentClipView::flashDefaultRootNote() {
 	flashDefaultRootNoteOn = !flashDefaultRootNoteOn;
-	uiNeedsRendering(this, 0, 0xFFFFFFFF);
+	// Automation view can be the root UI while this timer owns the flash state.
+	uiNeedsRendering(getRootUI(), 0, 0xFFFFFFFF);
 	uiTimerManager.setTimer(TimerName::DEFAULT_ROOT_NOTE, kFlashTime);
 }
 
@@ -7190,8 +7844,11 @@ void InstrumentClipView::noteRowChanged(InstrumentClip* clip, NoteRow* noteRow) 
 	}
 
 	if (clip == getCurrentInstrumentClip()) {
+		// In a scale mode clip that isn't a kit, the changed row may be an accidental, which is drawn on a
+		// neighbouring row - one that needn't have a NoteRow of its own. So redraw every row.
+		bool mayHaveHiddenRows = AccidentalRows::Layout().mayHaveHiddenRows();
 		for (int32_t yDisplay = 0; yDisplay < kDisplayHeight; yDisplay++) {
-			if (getCurrentInstrumentClip()->getNoteRowOnScreen(yDisplay, currentSong)) {
+			if (mayHaveHiddenRows || getCurrentInstrumentClip()->getNoteRowOnScreen(yDisplay, currentSong)) {
 				// use getRootUI() in case it is called from automation view
 				uiNeedsRendering(getRootUI(), 1 << yDisplay, 0);
 			}
@@ -7221,13 +7878,6 @@ bool InstrumentClipView::getAffectEntire() {
 	return getCurrentInstrumentClip()->affectEntire;
 }
 
-void InstrumentClipView::tellMatrixDriverWhichRowsContainSomethingZoomable() {
-	for (int32_t yDisplay = 0; yDisplay < kDisplayHeight; yDisplay++) {
-		NoteRow* noteRow = getCurrentInstrumentClip()->getNoteRowOnScreen(yDisplay, currentSong);
-		PadLEDs::transitionTakingPlaceOnRow[yDisplay] = (noteRow && !noteRow->hasNoNotes());
-	}
-}
-
 void InstrumentClipView::notifyPlaybackBegun() {
 	reassessAllAuditionStatus();
 }
@@ -7243,10 +7893,15 @@ bool InstrumentClipView::renderMainPads(uint32_t whichRows, RGB image[][kDisplay
 		return true;
 	}
 
+	if (maybeRenderShortcutsOverview(whichRows, image, occupancyMask, drawUndefinedArea)) {
+		return true;
+	}
+
 	PadLEDs::renderingLock = true;
 	performActualRender(whichRows, image[0], occupancyMask, currentSong->xScroll[NAVIGATION_CLIP],
 	                    currentSong->xZoom[NAVIGATION_CLIP], kDisplayWidth, kDisplayWidth + kSideBarWidth,
 	                    drawUndefinedArea);
+	render_selected_note_pulse(whichRows, image);
 	PadLEDs::renderingLock = false;
 
 	return true;
@@ -7262,6 +7917,9 @@ void InstrumentClipView::performActualRender(uint32_t whichRows, RGB* image,
 	char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
 
+	// Worked out once for all the rows
+	AccidentalRows::Layout accidentalLayout;
+
 	for (int32_t yDisplay = 0; yDisplay < kDisplayHeight; yDisplay++) {
 
 		if (whichRows & (1 << yDisplay)) {
@@ -7275,10 +7933,17 @@ void InstrumentClipView::performActualRender(uint32_t whichRows, RGB* image,
 				occupancyMaskOfRow = occupancyMask[yDisplay];
 			}
 
+			// Accidentals are drawn on a neighbouring in-scale row, so we need that row's occupancy
+			std::optional<YNoteRange> hiddenYNotes = accidentalLayout.hiddenYNotes(yDisplay);
+			uint8_t localMask[kDisplayWidth + kSideBarWidth];
+			if (hiddenYNotes && !occupancyMaskOfRow) {
+				occupancyMaskOfRow = localMask;
+			}
+
 			// If row doesn't have a NoteRow, wipe it empty
 			if (!noteRow) {
 				std::fill(image, &image[renderWidth], colours::black);
-				if (occupancyMask) {
+				if (occupancyMaskOfRow) {
 					memset(occupancyMaskOfRow, 0, renderWidth);
 				}
 			}
@@ -7288,7 +7953,12 @@ void InstrumentClipView::performActualRender(uint32_t whichRows, RGB* image,
 				noteRow->renderRow(this, rowColour[yDisplay], rowTailColour[yDisplay], rowBlurColour[yDisplay], image,
 				                   occupancyMaskOfRow, true, modelStackWithNoteRow->getLoopLength(),
 				                   clip->allowNoteTails(modelStackWithNoteRow), renderWidth, xScroll, xZoom, 0,
-				                   renderWidth, false);
+				                   renderWidth, false, noteRow->locksTakeEffect(clip));
+			}
+
+			if (hiddenYNotes) {
+				AccidentalRows::render(*hiddenYNotes, rowColour[yDisplay], clip->allowNoteTails(modelStackWithNoteRow),
+				                       this, image, occupancyMaskOfRow, renderWidth, xScroll, xZoom);
 			}
 
 			if (drawUndefinedArea) {
@@ -7348,8 +8018,10 @@ void InstrumentClipView::modEncoderAction(int32_t whichModEncoder, int32_t offse
 
 		if (kit->selectedDrum && kit->selectedDrum->type != DrumType::SOUND) {
 
-			if (ALPHA_OR_BETA_VERSION && !kit->getActiveClip()) {
+			// The active Clip gets dereferenced below
+			if (!kit->getActiveClip()) {
 				FREEZE_WITH_ERROR("E381");
+				return;
 			}
 
 			ModelStackWithTimelineCounter* modelStackWithTimelineCounter =
@@ -7657,7 +8329,11 @@ displayMessage:
 	}
 }
 
+} // namespace deluge::gui
+
 extern bool shouldResumePlaybackOnNoteRowLengthSet;
+
+namespace deluge::gui {
 
 // Check UI mode is appropriate before calling this.
 // Can handle being given a NULL NoteRow, in which case it'll do nothing.
@@ -7906,14 +8582,149 @@ void InstrumentClipView::resetSelectedNoteRowBlinking() {
 	noteRowFlashOn = false;
 }
 
-void InstrumentClipView::blinkSelectedNote(int32_t whichMainRows) {
-	soundEditor.setupShortcutBlink(lastSelectedNoteXDisplay, lastSelectedNoteYDisplay, 10);
-	soundEditor.blinkShortcut();
+void InstrumentClipView::pulseSelectedNote() {
+	auto setup_timer = util::finally([] { uiTimerManager.setTimer(TimerName::SELECTED_NOTE_PULSE, 50); });
+
+	// check if we should stop pulsing
+	if (getCurrentUI() != &soundEditor || !soundEditor.inNoteEditor() || numEditPadPresses || !get_remembered_note()) {
+		stopSelectedNotePulsing();
+		setup_timer.disable();
+		return;
+	}
+
+	// don't pulse when UI is already rendering or you're in an incompatible UI mode
+	if (PadLEDs::renderingLock || isUIModeActive(UI_MODE_HORIZONTAL_SCROLL)
+	    || isUIModeActive(UI_MODE_INSTRUMENT_CLIP_COLLAPSING) || isUIModeActive(UI_MODE_IMPLODE_ANIMATION)
+	    || isUIModeActive(UI_MODE_EXPLODE_ANIMATION)) {
+		return;
+	}
+
+	// calculate pulse progression, direction and colour for rendering
+	constexpr int32_t max_progress = (65535 / 100) * 60;
+	note_pulse_progress =
+	    std::clamp<int32_t>(note_pulse_progress + (note_pulse_increasing ? 3000 : -3000), 1, max_progress);
+	if (note_pulse_progress == 1 || note_pulse_progress == max_progress) {
+		note_pulse_increasing = !note_pulse_increasing;
+	}
+	updating_note_pulse_directly = true;
+	render_selected_note_pulse(0xFFFFFFFF, PadLEDs::image);
+	updating_note_pulse_directly = false;
+
+	PadLEDs::sendOutMainPadColours();
+}
+
+void InstrumentClipView::render_selected_note_pulse(uint32_t which_rows, RGB image[][kDisplayWidth + kSideBarWidth]) {
+	// this function also gets called from renderMainPads
+	// so make sure we're actually in the note editor
+	if (getCurrentUI() != &soundEditor || !soundEditor.inNoteEditor()) {
+		return;
+	}
+
+	// if we're not updating the note pulse directly, store the current image as the base colours
+	if (!updating_note_pulse_directly) {
+		for (int32_t row = 0; row < kDisplayHeight; ++row) {
+			if (which_rows & (1u << row)) {
+				std::copy_n(image[row], kDisplayWidth, note_pulse_base_colours[row]);
+			}
+		}
+	}
+
+	uint32_t pulsed_columns[kDisplayHeight]{};
+
+	// are we pressing any note pads?
+	if (numEditPadPresses) {
+		// iterate through all pressed pads
+		for (const auto& press : editPadPresses) {
+			// find the active pressed pads
+			if (!press.isActive || press.yDisplay >= kDisplayHeight || press.xDisplay >= kDisplayWidth
+			    || !(which_rows & (1u << press.yDisplay))) {
+				continue;
+			}
+			// if we're pressing notes, render them as blurred squares to indicate selection on press
+			image[press.yDisplay][press.xDisplay] = rowColour[press.yDisplay].forBlur();
+		}
+		// when we're pressing notes, we don't pulse, so just return
+		return;
+	}
+
+	// we're not pressing any notes, so now we'll pulse the previously pressed and remembered
+	// selected note squares
+	for (int32_t index = 0; index < remembered_note_count; ++index) {
+		render_selected_square_pulse(index, which_rows, image, pulsed_columns);
+	}
+}
+
+void InstrumentClipView::render_selected_square_pulse(int32_t selection_index, uint32_t which_rows,
+                                                      RGB image[][kDisplayWidth + kSideBarWidth],
+                                                      uint32_t* pulsed_columns) {
+	// if we don't have any remembered notes, then we don't pulse
+	if (!get_remembered_note(selection_index)) {
+		return;
+	}
+
+	// get remembered note and note row id
+	auto& remembered_note = remembered_notes[selection_index];
+	int32_t remembered_note_row_id = remembered_note_row_ids[selection_index];
+
+	// is the remembered note on screen?
+	auto* clip = getCurrentInstrumentClip();
+
+	// calculate y display corresponding with current screen
+	int32_t y_display =
+	    (clip->output->type == OutputType::KIT
+	         ? remembered_note_row_id
+	         : clip->getYVisualFromYNote(clip->getDisplayAnchorYNote(remembered_note_row_id, currentSong), currentSong))
+	    - clip->yScroll;
+
+	// if remembered note is off screen, then we don't pulse
+	if (y_display < 0 || y_display >= kDisplayHeight || !(which_rows & (1u << y_display))) {
+		return;
+	}
+
+	// remembered note is on screen, find it
+	NoteRow* row = clip->getNoteRowFromId(remembered_note_row_id);
+	int32_t index = row->notes.search(remembered_note.intendedPos, GREATER_OR_EQUAL);
+	Note* note = row->notes.getElement(index);
+	int32_t previous_column = -1;
+
+	// while we have a valid note on screen, pulse it
+	while (note) {
+		// if it's a blurred square, check if the note we found is within it
+		if (remembered_note.isBlurredSquare) {
+			// is the note within our remembered note square?
+			if (note->pos - remembered_note.intendedPos >= remembered_note.intendedLength) {
+				// note is not in our remembered square, don't pulse, exit
+				break;
+			}
+		}
+		// if we're looking for a single note, does it align with our remembered note square?
+		else if (note->pos != remembered_note.intendedPos) {
+			// note doesn't align, don't pulse, exit
+			break;
+		}
+
+		// note falls within our remembered square
+		// get the square on screen from the note position
+		int32_t column = getSquareFromPos(note->pos);
+
+		// is the square on screen and is it a square we haven't already blended for pulsing?
+		if (column >= 0 && column < kDisplayWidth && column != previous_column
+		    && !(pulsed_columns[y_display] & (1u << column))) {
+			pulsed_columns[y_display] |= 1u << column;
+			RGB base_colour = note_pulse_base_colours[y_display][column];
+			int32_t brightness_adjustment = rowColour[y_display] == colours::red ? 4 : 3;
+			image[y_display][column] = RGB::blend(base_colour.adjust(255, brightness_adjustment),
+			                                      rowColour[y_display].forBlur(), 65536 - note_pulse_progress);
+			previous_column = column;
+		}
+		// get next note
+		note = row->notes.getElement(++index);
+	}
 }
 
 // used to blink selected note when using the note menu
-void InstrumentClipView::resetSelectedNoteBlinking() {
-	uiTimerManager.unsetTimer(TimerName::SHORTCUT_BLINK);
+void InstrumentClipView::stopSelectedNotePulsing() {
+	uiTimerManager.unsetTimer(TimerName::SELECTED_NOTE_PULSE);
 }
 
 void InstrumentClipView::blinkSelectedNoteRow(int32_t whichMainRows) {
@@ -7922,3 +8733,5 @@ void InstrumentClipView::blinkSelectedNoteRow(int32_t whichMainRows) {
 	uiNeedsRendering(getRootUI(), whichMainRows, 0xFFFFFFFF);
 	uiTimerManager.setTimer(TimerName::NOTE_ROW_BLINK, 180);
 }
+
+} // namespace deluge::gui

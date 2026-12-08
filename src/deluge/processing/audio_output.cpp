@@ -18,6 +18,7 @@
 #include "processing/audio_output.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
+#include "drivers/usb/usb_audio.h"
 #include "dsp/stereo_sample.h"
 #include "gui/views/view.h"
 #include "memory/general_memory_allocator.h"
@@ -59,9 +60,7 @@ AudioOutput::AudioOutput() : Output(OutputType::AUDIO) {
 }
 
 AudioOutput::~AudioOutput() {
-	if (outputRecordingFrom) {
-		outputRecordingFrom->setRenderingToAudioOutput(false, nullptr);
-	}
+	releaseMonitoringClaim();
 }
 
 void AudioOutput::cloneFrom(ModControllableAudio* other) {
@@ -88,9 +87,7 @@ void AudioOutput::cloneFrom(ModControllableAudio* other) {
 	if (inputChannel == AudioInputChannel::SPECIFIC_OUTPUT) {
 		outputRecordingFrom = ao->outputRecordingFrom;
 		// now steal the monitoring of the original track if necessary (i.e. we're a looper or sampler)
-		if (mode != AudioOutputMode::player) {
-			outputRecordingFrom->setRenderingToAudioOutput(true, this);
-		}
+		updateMonitoringClaim();
 	}
 }
 
@@ -112,7 +109,7 @@ void AudioOutput::resetEnvelope() {
 		AudioClip* activeAudioClip = (AudioClip*)activeClip;
 
 		bool directlyToDecay = (activeAudioClip->attack == -2147483648);
-		envelope.noteOn(directlyToDecay);
+		envelope.noteOn(directlyToDecay, 2147483647);
 	}
 	amplitudeLastTime = 0;
 	overrideAmplitudeEnvelopeReleaseRate = 0;
@@ -123,6 +120,11 @@ bool AudioOutput::modeAllowsMonitoring() const {
 		return false;
 	}
 	if (mode == AudioOutputMode::sampler) {
+		// Reachable with a null activeClip via the SPECIFIC_OUTPUT branch, which renders a record-source output
+		// directly and so bypasses the inValidState guard in Song::renderAudio.
+		if (!activeClip) {
+			return false;
+		}
 		auto& activeAudioClip = static_cast<AudioClip&>(*activeClip);
 		return activeAudioClip.isEmpty();
 	}
@@ -135,10 +137,9 @@ bool AudioOutput::modeAllowsMonitoring() const {
 // Beware - unlike usual, modelStack, a ModelStackWithThreeMainThings*,  might have a NULL timelineCounter
 bool AudioOutput::renderGlobalEffectableForClip(ModelStackWithTimelineCounter* modelStack,
                                                 std::span<StereoSample> render, int32_t* bufferToTransferTo,
-                                                int32_t* reverbBuffer, int32_t reverbAmountAdjust,
+                                                int32_t* reverbBuffer, RenderAdjustments& adjustments,
                                                 int32_t sideChainHitPending, bool shouldLimitDelayFeedback,
-                                                bool isClipActive, int32_t pitchAdjust, int32_t amplitudeAtStart,
-                                                int32_t amplitudeAtEnd) {
+                                                bool isClipActive, int32_t amplitudeAtStart, int32_t amplitudeAtEnd) {
 	bool rendered = false;
 	// audio outputs can have an activeClip while being muted
 	if (isClipActive) {
@@ -149,8 +150,10 @@ bool AudioOutput::renderGlobalEffectableForClip(ModelStackWithTimelineCounter* m
 			int32_t attack = getExp(attackNeutralValue, -(activeAudioClip.attack / 4));
 
 renderEnvelope:
-			int32_t amplitudeLocal =
-			    (envelope.render(render.size(), attack, 8388608, 2147483647, 0, decayTableSmall4) >> 1) + 1073741824;
+			int32_t amplitudeLocal = (envelope.render(render.size(), attack, 8388608, 2147483647, 0,
+			                                          deluge::modulation::kAudioClipEnvelopeConfig)
+			                          >> 1)
+			                         + 1073741824;
 
 			if (envelope.state >= EnvelopeStage::OFF) {
 				if (activeAudioClip.doingLateStart) {
@@ -181,7 +184,7 @@ renderEnvelope:
 
 				std::span render_mono{reinterpret_cast<q31_t*>(render.data()), render.size()};
 				activeAudioClip.render(modelStack, render_mono, amplitudeEffectiveStart, amplitudeIncrementEffective,
-				                       pitchAdjust);
+				                       adjustments.pitch());
 				rendered = true;
 				amplitudeLastTime = amplitudeLocal;
 
@@ -207,20 +210,36 @@ renderEnvelope:
 	                                     ? std::span{reinterpret_cast<StereoSample*>(bufferToTransferTo), render.size()}
 	                                     : render;
 
-	// add in the monitored audio if in sampler or looper mode
-	if (modeAllowsMonitoring() && modelStack->song->isOutputActiveInArrangement(this)
+	// add in the monitored audio if in sampler or looper mode. Suppress until the codec ADC has settled after
+	// power-on, then fade it in (issue #4517) - otherwise its power-on transient gets passed straight through to the
+	// output.
+	q31_t const monitoring_gain_end = AudioEngine::getInputMonitoringGain(render.size());
+	if (monitoring_gain_end != 0 && modeAllowsMonitoring() && modelStack->song->isOutputActiveInArrangement(this)
 	    && inputChannel != AudioInputChannel::SPECIFIC_OUTPUT) {
 		rendered = true;
-		int32_t const* __restrict__ input_ptr = (int32_t const*)AudioEngine::i2sRXBufferPos;
+		int32_t const* __restrict__ input_ptr = AudioEngine::getInputReadPos(inputChannel);
+		int32_t const* const input_end = AudioEngine::getInputBufferEnd(inputChannel);
 
 		AudioInputChannel input_channel = this->inputChannel;
+		if (AudioEngine::isUSBInput(input_channel)) {
+			AudioEngine::usbInputsMonitoredByTrack |=
+			    1 << deluge::usb_audio::resolveInput(AudioEngine::usbInputNumber(input_channel));
+			input_channel = AudioInputChannel::STEREO; // Just a stereo input, from a different buffer
+		}
 		if (input_channel == AudioInputChannel::STEREO && !AudioEngine::renderInStereo) {
 			input_channel = AudioInputChannel::NONE; // 0 means combine channels
 		}
 
-		auto amplitude_increment = static_cast<int32_t>((static_cast<double>(amplitudeAtEnd - amplitudeAtStart) //
+		int32_t amplitude_start = amplitudeAtStart;
+		int32_t amplitude_end = amplitudeAtEnd;
+		if (!AudioEngine::inputMonitoringWarmedUp) {
+			amplitude_start = multiply_32x32_rshift32(amplitude_start, AudioEngine::getInputMonitoringGain(0)) << 1;
+			amplitude_end = multiply_32x32_rshift32(amplitude_end, monitoring_gain_end) << 1;
+		}
+
+		auto amplitude_increment = static_cast<int32_t>((static_cast<double>(amplitude_end - amplitude_start) //
 		                                                 / static_cast<double>(render.size())));
-		int32_t amplitude = amplitudeAtStart;
+		int32_t amplitude = amplitude_start;
 
 		for (StereoSample& output_sample : output) {
 			amplitude += amplitude_increment;
@@ -255,18 +274,21 @@ renderEnvelope:
 			}
 
 			input_ptr += NUM_MONO_INPUT_CHANNELS;
-			if (input_ptr >= getRxBufferEnd()) {
+			if (input_ptr >= input_end) {
 				input_ptr -= SSI_RX_BUFFER_NUM_SAMPLES * NUM_MONO_INPUT_CHANNELS;
 			}
 		}
 	}
+	// Only render the record-source if it has an active clip: Output::renderOutput is documented to be called only
+	// when there's an activeClip, but this branch bypasses the inValidState guard in Song::renderAudio.
 	else if (modeAllowsMonitoring() && modelStack->song->isOutputActiveInArrangement(this)
-	         && inputChannel == AudioInputChannel::SPECIFIC_OUTPUT && (outputRecordingFrom != nullptr)) {
+	         && inputChannel == AudioInputChannel::SPECIFIC_OUTPUT && (outputRecordingFrom != nullptr)
+	         && (outputRecordingFrom->getActiveClip() != nullptr)) {
 		rendered = true;
 		std::byte modelStackMemory[MODEL_STACK_MAX_SIZE];
 		ModelStack* songModelStack = setupModelStackWithSong(modelStackMemory, currentSong);
-		outputRecordingFrom->renderOutput(songModelStack, output, reverbBuffer, reverbAmountAdjust, sideChainHitPending,
-		                                  shouldLimitDelayFeedback, isClipActive);
+		outputRecordingFrom->renderOutput(songModelStack, output, reverbBuffer, adjustments.reverbAmount(),
+		                                  sideChainHitPending, shouldLimitDelayFeedback, isClipActive);
 	}
 	return rendered;
 }
@@ -298,7 +320,13 @@ bool AudioOutput::writeDataToFile(Serializer& writer, Clip* clipForSavingOutputO
 	writer.writeAttribute("mode", aoModeToString(mode));
 
 	writer.writeAttribute("inputChannel", inputChannelToString(inputChannel));
-	writer.writeAttribute("outputRecordingIndex", currentSong->getOutputIndex(outputRecordingFrom));
+	// getOutputIndex() returns 0 for an output that isn't in the song, which would reload as recording from the first
+	// track - possibly one that records from us. Save -1 (no source) instead.
+	int32_t outputRecordingIndex = currentSong->getOutputIndex(outputRecordingFrom);
+	if (!outputRecordingFrom || currentSong->getOutputFromIndex(outputRecordingIndex) != outputRecordingFrom) {
+		outputRecordingIndex = -1;
+	}
+	writer.writeAttribute("outputRecordingIndex", outputRecordingIndex);
 	Output::writeDataToFile(writer, clipForSavingOutputOnly, song);
 
 	GlobalEffectableForClip::writeAttributesToFile(writer, clipForSavingOutputOnly == nullptr);
@@ -382,13 +410,20 @@ Clip* AudioOutput::createNewClipForArrangementRecording(ModelStack* modelStack) 
 	}
 
 	AudioClip* newClip = new (clipMemory) AudioClip();
-	newClip->setOutput(modelStack->addTimelineCounter(newClip), this);
+	Error error = newClip->setOutput(modelStack->addTimelineCounter(newClip), this);
 
-#if ALPHA_OR_BETA_VERSION
-	if (!newClip->paramManager.summaries[0].paramCollection) {
-		FREEZE_WITH_ERROR("E422"); // Trying to diversify Leo's E410
+	// A Clip without param collections would crash as soon as its params are accessed. Bail in all builds - the
+	// caller handles NULL as insufficient RAM.
+	if (error != Error::NONE || !newClip->paramManager.summaries[0].paramCollection) {
+		if constexpr (ALPHA_OR_BETA_VERSION) {
+			if (error == Error::NONE) {
+				FREEZE_WITH_ERROR("E422"); // Trying to diversify Leo's E410
+			}
+		}
+		newClip->~AudioClip();
+		delugeDealloc(clipMemory);
+		return nullptr;
 	}
-#endif
 
 	return newClip;
 }

@@ -1,0 +1,153 @@
+---
+title: "21.1 System Settings"
+description: "A number of parameter exist that are considered ‘system’ wide."
+sidebar:
+  order: 0
+banner:
+  content: "Based on the Deluge Manual \u2013 Amadeus Edition (draft). Being updated for community firmware up to C1.3."
+guidebook:
+  section: "21.1"
+  chapter: 21
+  pdfPages: [312, 313, 314, 315]
+  printedPages: [306, 307, 308, 309]
+  firmware: "C1.0.0"
+  communityEquivalent: null
+  mergeStatus: "unreviewed"
+---
+
+import { Badge, Steps } from "@astrojs/starlight/components"
+import StepFocus from "../../../../components/guidebook/StepFocus.astro"
+
+<div data-pagefind-filter="source:guidebook" hidden />
+
+A number of parameter exist that are considered ‘system’ wide. These are accessible from the SETTINGS menu :key[Shift + Select]. Navigating the menu follows the same principle as the sound editor.
+
+| Function                                                                                                              | Sub Category       | Setting Options                                                                                          |
+| --------------------------------------------------------------------------------------------------------------------- | ------------------ | -------------------------------------------------------------------------------------------------------- |
+| CV                                                                                                                    | CV OUTPUT 1&2      | Volts per octave.                                                                                        |
+|                                                                                                                       |                    | Transpose                                                                                                |
+| GATE                                                                                                                  | GATE OUTPUT 1 to 4 | Sets gate output type.                                                                                   |
+|                                                                                                                       | MINIMUM OFF -TIME  | Minimum switching time between gate notes.                                                               |
+| TRIGGER CLOCK Trigger Clock                                                                                           | INPUT              | PPQN - sync pulses. Pulses per quarter note.                                                             |
+|                                                                                                                       |                    | AUTO-START - ON/OFF. On the presence of a trigger clock.                                                 |
+|                                                                                                                       | OUTPUT             | PPQN - sync pulses. Pulses per quarter note.                                                             |
+| MIDI<br />MIDI Settings                                                                                               | CLOCK              | INPUT - MIDI beat clock input ON or OFF.                                                                 |
+|                                                                                                                       |                    | OUTPUT - MIDI beat clock output ON or OFF.                                                               |
+|                                                                                                                       |                    | TEMPO MAGNITUDE MATCHING - tempo magnitude matching set to ON or OFF.                                    |
+|                                                                                                                       | MIDI-THRU          | MIDI Thru, ON or OFF.                                                                                    |
+|                                                                                                                       | COMMANDS           | PLAY                                                                                                     |
+|                                                                                                                       |                    | RESTART - restart playback if already playing.                                                           |
+|                                                                                                                       |                    | RECORD                                                                                                   |
+|                                                                                                                       |                    | TAP TEMPO                                                                                                |
+|                                                                                                                       |                    | UNDO                                                                                                     |
+|                                                                                                                       |                    | REDO                                                                                                     |
+|                                                                                                                       |                    | LOOP                                                                                                     |
+|                                                                                                                       |                    | LAYERING LOOP - Same as loop but with overdubs layers.                                                   |
+| DEFAULTS :key[Horizontal] within tempo, swing & key, sets a min & max range where a random value is automatically set | UI                 | Song and Keyboard default user interface view options                                                    |
+|                                                                                                                       | TEMPO              | Applied to a new blank song upon creation.                                                               |
+|                                                                                                                       | SWING              | Applied to a new blank song upon creation.                                                               |
+|                                                                                                                       | SWING INTERVAL     | Swing interval for new songs (16th notes unless changed). Each song keeps its own, set in the song menu. |
+|                                                                                                                       | KEY                | Applied to a new blank song upon creation.                                                               |
+|                                                                                                                       | SCALE              | None, major, minor, Dorian, Phrygian, Lydian, Mixolydian, Locrian & rand - dedicated random setting      |
+|                                                                                                                       | VELOCITY           | Sets the default velocity for newly entered notes between 1-127. Default is 64                           |
+|                                                                                                                       | RESOLUTION         | Resolution for new songs. Options are 96, 192, 384, 768, 1536, 3072, 6144. Default is 384                |
+|                                                                                                                       | BEND RANGE         | Global pitch bend range in semitones. Range is 0- 96 semitones (default 12).                             |
+|                                                                                                                       | METRONOME          | Sets the default metronome volume relative to song volume. Range 1-50, default is 50.                    |
+
+System Settings (Continued)
+
+| Function                                 | Sub Category                                                                                                           | Setting Options                                                                                                                                                                                                                                                                                 |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ENCODERS                                 | ACCELERATION                                                                                                           | Gold Multiplier sets the maximum for the gold knobs (1.00–3.00, default 2.00). Black Multiplier sets the maximum for Select when editing horizontal-menu values (1.00–5.00, default 5.00). Turn Horizontal to choose a digit and Select to edit it. A multiplier of 1.00 disables acceleration. |
+| PADS<br />Shortcut / Alphanumeric layout | SHORTCUTS VERSION                                                                                                      | 1.0 or 3.0 shortcut options to match the software version and Deluge overlay.                                                                                                                                                                                                                   |
+|                                          | KEYBOARD FOR TEXT                                                                                                      | Style of alphanumeric keyboard, QWERTY, AZERTY, QWERTZ.                                                                                                                                                                                                                                         |
+|                                          | COLOURS                                                                                                                | Set mute / launch pad colours for rows as:                                                                                                                                                                                                                                                      |
+|                                          |                                                                                                                        | ACTIVE; Green, Blue, Yellow, Cyan, Purple, Amber, White, Pink, Red.                                                                                                                                                                                                                             |
+|                                          |                                                                                                                        | MUTED; Green, Blue, Yellow, Cyan, Purple, Amber, White, Pink, Red.                                                                                                                                                                                                                              |
+|                                          |                                                                                                                        | STOPPED; Green, Blue, Yellow, Cyan, Purple, Amber, White, Pink, Red.                                                                                                                                                                                                                            |
+|                                          |                                                                                                                        | SOLOED; Green, Blue, Yellow, Cyan, Purple, Amber, White, Pink, Red.                                                                                                                                                                                                                             |
+|                                          | MIC VELOCITY                                                                                                           | Pads play at the velocity they're tapped with. See [Mic velocity](#mic-velocity) below.                                                                                                                                                                                                         |
+| SAMPLE PREVIEW                           | ON / OFF/ CONDITIONAL: Refers to the previewing of sounds from the SD card. Conditional is based on the playback mode. |                                                                                                                                                                                                                                                                                                 |
+| PLAY-CURSOR                              | Controls appearance of the play cursor. FAST (short sharp blinks) or SLOW (solid white squares) or OFF                 |                                                                                                                                                                                                                                                                                                 |
+| RECORDING                                | COUNT-IN BARS                                                                                                          | Count-in before recording starts: OFF or 1 to 4 bars.                                                                                                                                                                                                                                           |
+|                                          | QUANTIZATION                                                                                                           | Sets the level at which recorded notes are quantized. OFF (192nd notes).                                                                                                                                                                                                                        |
+|                                          | LOOP MARGINS                                                                                                           | Sets a fade margin to avoid clicks at the loop point in an audio clip. Feature is set ON or OFF.                                                                                                                                                                                                |
+|                                          | SAMPLING MONITORING                                                                                                    | Sampling options: ON / OFF/ CONDITIONAL : monitor on = headphones in + mic recording. monitoring always on = line in.                                                                                                                                                                           |
+
+System Settings (Continued)
+
+| Function           | Sub Category   | Setting Options                                                                                                                                                                                                                            |
+| ------------------ | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| ACTIONS            | RESET SETTINGS | Resets one group of settings, or all of them. See [Reset-settings workflow](#reset-settings-workflow) below.                                                                                                                               |
+| COMMUNITY FEATURES |                | Turns community features on and off, for example the drum randomizer, sticky shift and horizontal menus. See [21.2 Community Features Menu](/guidebook/21-settings-and-system/02-community-features-menu) for every entry and its default. |
+| BATTERY LEVEL      |                | Shows the battery charge and voltage. Hidden when `COMMUNITY FEATURES > SHOW BATTERY LEVEL` is off.                                                                                                                                        |
+| VOICE USAGE        |                | Shows how many voices are sounding: `LIVE` (now), `AVG` (average) and `MAX` (highest) since you opened it. See [21.5 Deluge CPU Performance](/guidebook/21-settings-and-system/05-deluge-cpu-performance).                                 |
+| FIRMWARE VERSION   |                | Displays the current OS firmware version.                                                                                                                                                                                                  |
+
+<span id="fig-21.1-1"></span>
+
+<StepFocus />
+
+## Changing a system parameter setting
+
+<Steps>
+
+1. Press :key[Shift + Select] to access the general settings configuration menu.
+2. :key[Turn Select] and scroll to the desired parameter. Press :key[Select]
+3. :key[Turn Select] when the parameter is in-focus to change its value or change its setting.
+4. Press :key[BackUndo] to back up out of the menu at any time.
+
+</Steps>
+
+## Performing a factory reset
+
+<Steps>
+
+1. Ensure Deluge is switched OFF / powered down.
+2. Press & hold :key[Select] and switch power ON to Deluge.
+3. The display will show ‘FACTORY RESET’ to confirm reset is complete.
+
+</Steps>
+
+## Reset-settings workflow <Badge text="C1.3" variant="tip" />
+
+`SETTINGS > ACTIONS > RESET SETTINGS` resets one group of settings at a time, so you can start again with, say, your MIDI device settings without losing everything else.
+
+- `RESET FLASH`: the settings kept in the Deluge's own memory, which is most of the `SETTINGS` menu: CV, gate, trigger clock, MIDI clock, thru, takeover and commands, `DEFAULTS`, pad colours, recording and so on.
+- `RESET COMMUNITY FEATURES`: everything in `COMMUNITY FEATURES` (see [21.2 Community Features Menu](/guidebook/21-settings-and-system/02-community-features-menu)), saved in `SETTINGS/CommunityFeatures.XML`.
+- `RESET MIDI FOLLOW`: the MIDI follow channels, kit root note, feedback settings and CC mappings, saved in `SETTINGS/MIDIFollow.XML`.
+- `RESET MIDI DEVICES`: the settings of every MIDI device under `MIDI > DEVICES`, saved in `SETTINGS/MIDIDevices.XML`.
+- `FACTORY RESET`: all four of the above.
+
+<Steps>
+
+1. Press :key[Shift + Select] and go to `ACTIONS > RESET SETTINGS`.
+2. :key[Turn Select] to the reset you want and press :key[Select].
+3. The Deluge asks `Are you sure?`. Press :key[Select] on `OK` (`SURE` on 7SEG) to reset, or :key[Back] to cancel.
+
+</Steps>
+
+The power-on factory reset described above resets all four groups as well. Songs, presets and samples on the SD card are not touched by any of these.
+
+<span id="battery-display"></span>
+
+The `SETTINGS` menu also shows the battery level <Badge text="C1.3" variant="tip" />, after `COMMUNITY FEATURES`. Select `BATTERY LEVEL` to see the charge as a percentage and the battery voltage in millivolts, updated every half second. It adds `CHG` while the battery is charging and `FULL` when it is full. If you don't want this item in the menu, turn off `SETTINGS > COMMUNITY FEATURES > SHOW BATTERY LEVEL`. See [Battery Level Display in System Menu](/features/community_features#337---battery-level-display-in-system-menu) for the details.
+
+## Mic velocity <Badge text="C1.4" variant="tip" />
+
+With mic velocity, the pads in keyboard view and the audition pads play at the velocity they're tapped with: the
+Deluge hears each tap through its built-in microphone. It needs nothing plugged into the `MIC` or `LINE IN` sockets.
+
+<Steps>
+
+1. Press :key[Shift + Select] and go to `PADS > MIC VELOCITY > CALIBRATE`.
+2. Tap each pad that lights up, twice softly while it's blue and twice hard while it's red: the centre pad, then each
+   corner.
+3. Tap any pad to try it out; the display shows its velocity.
+4. Press :key[Select] to save. Mic velocity is now on.
+
+</Steps>
+
+`MIN VELOCITY`, `MAX VELOCITY` and `CURVE` in the same menu set how tap strength maps onto velocity, and `ENABLED`
+turns it off and on. If you play through speakers on the line outputs, run `CALIBRATE SPEAKERS` with them where
+you'll play. See [Mic Velocity](/features/mic_velocity) for the details.

@@ -84,8 +84,12 @@ Error AudioFile::loadFile(AudioFileReader* reader, bool isAiff, bool makeWaveTab
 
 		uint32_t bytePosOfThisChunkData = reader->getBytePos();
 
-		// Move on for next RIFF chunk
-		bytePos = bytePosOfThisChunkData + thisChunk.length;
+		// Move on for next RIFF chunk. In 64 bits: a chunk length near 4 GB from a damaged file would otherwise wrap
+		// round to before this chunk, which we'd then read again forever. A chunk can't go past the end of the file
+		bytePos = (uint32_t)std::min<uint64_t>((uint64_t)bytePosOfThisChunkData + thisChunk.length, reader->fileSize);
+		if (thisChunk.length == 0 && bytesCurrentChunkNotRoundedUp != 0) {
+			bytePos = reader->fileSize; // 0xFFFFFFFF rounded up to 0
+		}
 
 		// ------ WAV ------
 		if (!isAiff) {
@@ -96,7 +100,9 @@ Error AudioFile::loadFile(AudioFileReader* reader, bool isAiff, bool makeWaveTab
 			case charsToIntegerConstant('d', 'a', 't', 'a'): {
 				foundDataChunk = true;
 				audioDataStartPosBytes = bytePosOfThisChunkData;
-				audioDataLengthBytes = bytesCurrentChunkNotRoundedUp;
+				// No more data than is in the file
+				audioDataLengthBytes =
+				    std::min(bytesCurrentChunkNotRoundedUp, reader->fileSize - bytePosOfThisChunkData);
 				if (type == AudioFileType::WAVETABLE) {
 doSetupWaveTable:
 					if (byteDepth == 255) {
@@ -293,10 +299,20 @@ doSetupWaveTable:
 					return error;
 				}
 				offset = swapEndianness32(offset);
+				// The offset and block size fields (8 bytes) and the offset itself have to fit in the chunk, and the
+				// data in the file
+				if (bytesCurrentChunkNotRoundedUp < 8 || offset > bytesCurrentChunkNotRoundedUp - 8) {
+					return Error::FILE_CORRUPTED;
+				}
 				audioDataLengthBytes = bytesCurrentChunkNotRoundedUp - offset - 8;
 
 				// If we're here, we found the data! Take note of where it starts
-				audioDataStartPosBytes = reader->getBytePos() + 4 + offset;
+				uint64_t dataStart = (uint64_t)reader->getBytePos() + 4 + offset;
+				if (dataStart > reader->fileSize) {
+					return Error::FILE_CORRUPTED;
+				}
+				audioDataStartPosBytes = (uint32_t)dataStart;
+				audioDataLengthBytes = std::min(audioDataLengthBytes, reader->fileSize - audioDataStartPosBytes);
 
 				if (type == AudioFileType::WAVETABLE) {
 					goto doSetupWaveTable;

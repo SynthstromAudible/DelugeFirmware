@@ -23,17 +23,23 @@
 #include "gui/colour/colour.h" // IWYU pragma: export todo: this probably shouldn't be exported from here
 #include "util/cfunctions.h"   // IWYU pragma: export - minimal set of functions which need c linkage
 #include "util/d_string.h"
+#include "util/db_shift.h"
+#include "util/fast_pythag.h"
 #include "util/fixedpoint.h"
 #include "util/lookuptables/lookuptables.h"
+#include "util/name_compare.h" // IWYU pragma: export - strcmpspecial and friends used to live here
 #include "util/waves.h"
 #include <bit>
 #include <cstdint>
 #include <cstring>
 #include <string>
 
+namespace deluge::gui {
 class UI;
-
-extern UI* getCurrentUI();
+UI* getCurrentUI();
+} // namespace deluge::gui
+using deluge::gui::getCurrentUI;
+using deluge::gui::UI;
 
 extern const uint8_t modButtonX[];
 extern const uint8_t modButtonY[];
@@ -232,7 +238,6 @@ char const* sourceToString(PatchSource source);
 PatchSource stringToSource(char const* string);
 char const* sourceToStringShort(PatchSource source);
 
-int32_t shiftVolumeByDB(int32_t oldValue, float offset);
 int32_t quickLog(uint32_t input);
 
 int32_t interpolateTable(uint32_t input, int32_t numBitsInInput, const uint16_t* table, int32_t numBitsInTableSize = 8);
@@ -327,15 +332,10 @@ inline q31_t sampleTriangleDistribution() {
 
 void seedRandom();
 
-extern bool shouldInterpretNoteNames;
-extern bool octaveStartsFromA;
-
 int32_t random(int32_t upperLimit);
 bool shouldDoPanning(int32_t panAmount, int32_t* amplitudeL, int32_t* amplitudeR);
 
 uint32_t getOscInitialPhaseForZero(OscType waveType);
-int32_t fastPythag(int32_t x, int32_t y);
-int32_t strcmpspecial(char const* first, char const* second);
 int32_t doLanczos(int32_t* data, int32_t pos, uint32_t posWithinPos, int32_t memoryNumElements);
 int32_t doLanczosCircular(int32_t* data, int32_t pos, uint32_t posWithinPos, int32_t memoryNumElements);
 
@@ -381,8 +381,13 @@ inline RGB drawSquare(const RGB& squareColour, int32_t intensity, const RGB& squ
 }
 
 int32_t howMuchMoreMagnitude(uint32_t to, uint32_t from);
-void noteCodeToString(int32_t noteCode, char* buffer, int32_t* getLengthWithoutDot = nullptr,
-                      bool appendOctaveNo = true);
+/// Fits noteCodeToString() output for any int32_t note code (e.g. "A#-178956973"). Transposition isn't clamped, so
+/// note codes can reach octaves needing more than one digit.
+constexpr size_t kNoteCodeStringBufferSize = 13;
+/// Pass useSharpsForNoteNames() (model/song/note_spelling.h) for useSharps to follow the song key. Nothing is
+/// defaulted, so that no caller gets a spelling it didn't choose.
+void noteCodeToString(int32_t noteCode, char* buffer, int32_t* getLengthWithoutDot, bool appendOctaveNo,
+                      bool useSharps);
 void concatenateLines(const char* lines[], size_t numLines, char* resultString);
 double ConvertFromIeeeExtended(unsigned char* bytes /* LCN */);
 int32_t divide_round_negative(int32_t dividend, int32_t divisor);

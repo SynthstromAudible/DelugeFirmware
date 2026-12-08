@@ -1,0 +1,188 @@
+---
+title: USB Audio
+---
+
+import { Aside, Badge } from "@astrojs/starlight/components"
+
+<Badge text="c1.4 Feature" variant="tip" />
+
+The Deluge can act as a USB audio interface. When it's connected to a computer over its USB type-B port, it shows up
+as a class-compliant audio device alongside its existing USB MIDI ports, so no driver is needed. You can:
+
+- play audio from your computer through the Deluge's outputs
+- record the Deluge's output into your computer
+- record and monitor audio from your computer in an audio clip, just like the line input
+- with the optional multitrack mode, record up to three stereo groups of tracks into your computer separately, as well
+  as the main mix, and send the Deluge two stereo streams back
+
+## Format
+
+USB audio has two modes, chosen with `SETTINGS > USB AUDIO > MODE`:
+
+|             | Stereo (default)            | Multitrack                          |
+| ----------- | --------------------------- | ----------------------------------- |
+| To Deluge   | 2 channels (stereo), 24-bit | 4 channels (2 stereo pairs), 16-bit |
+| To computer | 2 channels (stereo), 24-bit | 8 channels (4 stereo pairs), 16-bit |
+| Sample rate | 44.1 kHz                    | 44.1 kHz                            |
+
+Multitrack uses 16-bit samples because the Deluge's USB port runs at full speed (12 Mbit/s), which only has room for
+8 channels to the computer and 4 back at 16-bit. See [Multitrack](#multitrack) below.
+
+The Deluge's own sample clock sets the rate for audio going to the computer. For audio coming from the computer, the
+Deluge offers two modes, and the computer picks whichever it supports:
+
+- **Following the Deluge's clock.** Computers that support this (such as macOS) send audio at exactly the Deluge's
+  rate, so it's passed straight through.
+- **Following the computer's clock.** Computers that can't follow the Deluge's clock, such as Windows, send at their
+  own rate instead. The Deluge occasionally drops or repeats a single sample to stay in step, which isn't normally
+  audible.
+
+<Aside type="caution">Windows support hasn't been confirmed yet.</Aside>
+
+## Setting up
+
+1. Connect the Deluge to your computer with a USB cable.
+2. Choose the Deluge as an audio input and/or output device in your computer's sound settings or your DAW. On macOS
+   it's listed in Audio MIDI Setup.
+
+The Deluge's USB MIDI ports keep working as before.
+
+## Settings
+
+USB audio's settings are in `SETTINGS > USB AUDIO` (`USBA` on 7SEG):
+
+| Setting  | 7SEG   | Options                                                              |
+| -------- | ------ | -------------------------------------------------------------------- |
+| `MODE`   | `MODE` | `OFF`, `STEREO` (default, `STER`), `MULTITRACK` (`MULT`) - see below |
+| `INPUT`  | `IN`   | On (default), off - see below                                        |
+| `OUTPUT` | `OUT`  | `MAIN MIX` (default, `MIX`), `LINE IN` (`LINE`) - see below          |
+
+## Turning USB audio off, or switching mode
+
+USB audio is on, in stereo, by default. To turn it off, set `SETTINGS > USB AUDIO > MODE` to `OFF`. The Deluge then
+connects to your computer as a USB MIDI device only, exactly as it did before USB audio was added.
+
+The setting takes effect the next time the Deluge is turned on, since your computer only finds out what kind of
+device the Deluge is when it first connects.
+
+<Aside>
+  If you've used the Deluge over USB MIDI before, your computer may treat it as
+  a new device the first time you connect it with this firmware, since it now
+  describes itself differently. Unplugging and reconnecting it should sort out
+  any problems with it not appearing.
+</Aside>
+
+## Playing audio from your computer
+
+Audio from the computer is mixed straight into the Deluge's main outputs and headphones, after the song's master
+volume and effects. This is on by default, and can be turned off with `SETTINGS > USB AUDIO > INPUT`. When it's off,
+you'll only hear the computer's audio through an audio clip that's monitoring it, or while sampling it.
+
+This audio is **not** sent back to the computer as part of the Deluge's output, so you won't get an echo. To put the
+computer's audio through the Deluge's effects, monitor it with an audio clip instead (see below).
+
+When an audio clip is monitoring the USB input (see below), the computer's audio is heard through that track instead,
+with its volume and effects. The Deluge stops mixing it straight to the outputs while that's happening, so you never
+hear it twice. Mixing straight to the outputs comes back by itself once nothing's monitoring the USB input, for example
+when a sampler clip has finished recording.
+
+### Volume
+
+The computer's own volume and mute controls work for the Deluge: it tells the Deluge the level it wants, and the
+Deluge turns the computer's audio down itself as it arrives. At full volume the audio is passed through untouched.
+
+The volume is applied before the Deluge does anything else with the computer's audio, so it sets the level of
+**everything** that uses the USB input, not only what you hear from the outputs. An audio clip or the sampler
+recording the USB input records it at the level the computer's volume is set to, and muting the Deluge on the
+computer records silence. For recordings at full level, turn the computer's volume for the Deluge all the way up.
+
+<Aside>
+  The computer decides the volume, and remembers it for the Deluge. The first
+  time you connect the Deluge with this firmware it may not choose full volume,
+  so if the computer's audio is quieter than it was with older firmware, check
+  the computer's volume setting for the Deluge.
+</Aside>
+
+## Recording the Deluge into your computer
+
+`SETTINGS > USB AUDIO > OUTPUT` sets what the computer receives:
+
+- **`MAIN MIX`** (the default) is the Deluge's final stereo output: the same audio that goes to the main outputs,
+  including any monitored inputs, but not the computer's own audio when it's mixed straight to the outputs.
+- **`LINE IN`** is the Deluge's line input (or mic) as it arrives, before any of the Deluge's processing. This turns
+  the Deluge into a simple audio interface for whatever's plugged into it. The internal mic only has one channel, so
+  it's sent to both sides.
+
+## Recording audio from your computer in an audio clip
+
+USB can be chosen as the source for an audio clip, like the line input or another track:
+
+1. In an audio clip, open the Audio Clip Sound Menu (:key[Shift + Select]).
+2. Go to `AUDIO SOURCE` and select `USB INPUT` (`USB` on 7SEG).
+
+USB is always a stereo source. Unlike the line input, it isn't normalized after recording, since the computer's audio
+already arrives at the level it was meant to be. That level includes the computer's volume setting for the Deluge, so
+turn it all the way up to record at full level (see [Volume](#volume)).
+
+Monitoring follows the audio output mode, as for any other source (see
+[Select Audio Clip Source and Monitoring](/features/community_features#317---select-audio-clip-source-and-monitoring)):
+`SAMPLER` and `LOOPER` monitor the USB input, while `PLAYER` doesn't.
+
+<Aside type="caution">
+  If an audio clip is monitoring the USB input, the computer's audio becomes
+  part of the Deluge's output, which is sent back to the computer when `OUTPUT`
+  is `MAIN MIX`. If your DAW is also playing its Deluge input back out to the
+  Deluge, that makes a feedback loop. Turn off input monitoring in the DAW, or
+  use the `PLAYER` mode on the clip.
+</Aside>
+
+Recording a sample from a synth or kit's sample menu still uses the line input only.
+
+## Multitrack
+
+With `SETTINGS > USB AUDIO > MODE` set to `MULTITRACK` (and the Deluge restarted), the computer receives 8 channels
+from the Deluge instead of 2:
+
+| Channels | What                                                                         |
+| -------- | ---------------------------------------------------------------------------- |
+| 1/2      | Whatever `SETTINGS > USB AUDIO > OUTPUT` is set to: the main mix, or line in |
+| 3/4      | USB bus 1: the tracks routed to `USB 3/4`                                    |
+| 5/6      | USB bus 2: the tracks routed to `USB 5/6`                                    |
+| 7/8      | USB bus 3: the tracks routed to `USB 7/8`                                    |
+
+The computer can also send the Deluge 4 channels instead of 2: two stereo inputs. Channels 1/2 are the usual USB
+input, and work exactly as in stereo mode. Channels 3/4 are a second one, `USB INPUT 3/4` (`USB2` on 7SEG), which an
+audio clip can choose as its `AUDIO SOURCE` too. `INPUT` mixes both straight into the Deluge's outputs, each unless an
+audio clip is monitoring it. A computer that only plays stereo to the Deluge sends just channels 1/2. The computer's
+[volume](#volume) and mute apply to both inputs.
+
+`USB INPUT 3/4` is only in the `AUDIO SOURCE` menu in multitrack mode. A song using it, loaded in stereo mode, gets
+the stereo USB input instead.
+
+To route a track, open its menu - the synth's sound menu, the audio clip's sound menu, or, for a kit, the kit menu
+with affect entire on - and set `USB BUS` (`USBB` on 7SEG) at the end of it. It's only in the menu while the Deluge
+is in multitrack mode. It's set per track, so all of a track's clips share it, and it's saved with the song:
+
+- **`MAIN MIX`** (the default, `MIX`): the track plays through the Deluge as usual.
+- **`USB 3/4`**, **`USB 5/6`** or **`USB 7/8`** (`U34`, `U56`, `U78`): the track goes to that pair of channels
+  instead, and is taken out of the Deluge's main mix. Several tracks routed to the same bus are mixed together there.
+
+A track sent to a bus has its own volume, pan and effects, but not the song's effects or master volume - its level is
+the same as when recording the song's mix. A few more things to know:
+
+- A routed track's reverb send still goes to the Deluge's reverb, which is in the main mix. So the track arrives on
+  its bus dry, and its reverb arrives on channels 1/2.
+- A routed track isn't heard from the Deluge's own outputs. To hear it, monitor its channels in your DAW, or send them
+  back to the Deluge.
+- A routed track isn't in resampling or recordings of the Deluge's mix or output.
+- Stem export includes every track, wherever it's routed.
+- Songs remember each track's bus even in stereo mode, where it has no effect.
+- On Windows, multitrack shows up as an ordinary 8-channel (7.1) input and a 4-channel (quadraphonic) output. The
+  channels are really the stereo pairs above, whatever Windows calls them.
+
+## Latency
+
+Audio from the computer is buffered by about 6 ms (256 samples) on the Deluge before it's played or recorded, which
+keeps it smooth when the Deluge is busy. Audio going to the computer is buffered by about 3 ms, which includes a
+spare packet that covers the Deluge being too busy to send one in time. Your computer adds its
+own buffering on top of both, which you can usually set in your DAW.

@@ -21,6 +21,8 @@
 
 // namespace deluge::gui::views::automation {
 
+namespace deluge::gui {
+
 class AutomationEditorLayout {
 public:
 	AutomationEditorLayout() = default;
@@ -90,5 +92,9 @@ protected:
 		return automationView.getModelStackWithParamForClip(modelStack, clip, paramID, paramKind);
 	}
 };
+
+} // namespace deluge::gui
+
+using deluge::gui::AutomationEditorLayout;
 
 // }; // namespace deluge::gui::views::automation

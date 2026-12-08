@@ -25,18 +25,18 @@
 #include "modulation/midi/midi_param_collection.h"
 #include "modulation/params/param_collection.h"
 #include "modulation/params/param_set.h"
+#include "modulation/params/tick_interpolation.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
+#include <cstddef>
 #include <new>
 
 ParamManager::ParamManager() {
 	summaries[0] = {0};
-#if ALPHA_OR_BETA_VERSION
 	summaries[1] = {0};
 	summaries[2] = {0};
 	summaries[3] = {0};
 	summaries[4] = {0};
-#endif
 	expressionParamSetOffset = 0;
 
 	resonanceBackwardsCompatibilityProcessed = false;
@@ -46,7 +46,6 @@ ParamManager::~ParamManager() {
 	destructAndForgetParamCollections();
 }
 
-#if ALPHA_OR_BETA_VERSION
 ParamManagerForTimeline* ParamManager::toForTimeline() {
 	FREEZE_WITH_ERROR("E407");
 	return nullptr;
@@ -55,7 +54,13 @@ ParamManagerForTimeline* ParamManager::toForTimeline() {
 ParamManagerForTimeline* ParamManagerForTimeline::toForTimeline() {
 	return this;
 }
-#endif
+
+namespace {
+// Offsets of collections sharing an allocation.
+constexpr uint32_t alignCollection(uint32_t size) {
+	return (size + alignof(std::max_align_t) - 1) & ~(alignof(std::max_align_t) - 1);
+}
+} // namespace
 
 Error ParamManager::setupMIDI() {
 	void* memory = GeneralMemoryAllocator::get().allocMaxSpeed(sizeof(MIDIParamCollection));
@@ -63,7 +68,8 @@ Error ParamManager::setupMIDI() {
 		return Error::INSUFFICIENT_RAM;
 	}
 
-	summaries[1] = summaries[0]; // Potentially shuffle the expression params over.
+	destructAndForgetMainParamCollections(); // Don't leak a previous setup. Leaves any expression params in slot 0
+	summaries[1] = summaries[0];             // Shuffle the expression params over.
 	summaries[0].paramCollection = new (memory) MIDIParamCollection(&summaries[0]);
 	summaries[2] = {0};
 	expressionParamSetOffset = 1;
@@ -71,55 +77,69 @@ Error ParamManager::setupMIDI() {
 }
 
 Error ParamManager::setupUnpatched() {
-	void* memoryUnpatched = GeneralMemoryAllocator::get().allocMaxSpeed(sizeof(UnpatchedParamSet));
-	if (!memoryUnpatched) {
+	void* memory_unpatched = GeneralMemoryAllocator::get().allocMaxSpeed(sizeof(UnpatchedParamSet));
+	if (memory_unpatched == nullptr) {
 		return Error::INSUFFICIENT_RAM;
 	}
 
-	summaries[0].paramCollection = new (memoryUnpatched) UnpatchedParamSet(&summaries[0]);
-	summaries[1] = {0};
+	destructAndForgetMainParamCollections(); // Don't leak a previous setup. Leaves any expression params in slot 0
+	summaries[1] = summaries[0];             // Shuffle the expression params over, rather than overwriting them
+	// ParamManager owns these placement-constructed collections and destroys them before deallocation.
+	// NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
+	summaries[0].paramCollection = new (memory_unpatched) UnpatchedParamSet(&summaries[0]);
+	summaries[2] = {0};
 	expressionParamSetOffset = 1;
 	return Error::NONE;
 }
 
 Error ParamManager::setupWithPatching() {
-	void* memoryUnpatched = GeneralMemoryAllocator::get().allocMaxSpeed(sizeof(UnpatchedParamSet));
-	if (!memoryUnpatched) {
+	// The main collections are always allocated, moved and freed together, so they share one
+	// allocation: one block in the allocator's size classes rather than three.
+	constexpr uint32_t patched_offset = alignCollection(sizeof(UnpatchedParamSet));
+	constexpr uint32_t patch_cables_offset = patched_offset + alignCollection(sizeof(PatchedParamSet));
+	auto* memory =
+	    static_cast<char*>(GeneralMemoryAllocator::get().allocMaxSpeed(patch_cables_offset + sizeof(PatchCableSet)));
+	if (memory == nullptr) {
 		return Error::INSUFFICIENT_RAM;
 	}
+	void* memory_unpatched = memory;
+	void* memory_patched = memory + patched_offset;
+	void* memory_patch_cables = memory + patch_cables_offset;
 
-	void* memoryPatched = GeneralMemoryAllocator::get().allocMaxSpeed(sizeof(PatchedParamSet));
-	if (!memoryPatched) {
-ramError2:
-		delugeDealloc(memoryUnpatched);
-		return Error::INSUFFICIENT_RAM;
-	}
-
-	void* memoryPatchCables = GeneralMemoryAllocator::get().allocMaxSpeed(sizeof(PatchCableSet));
-	if (!memoryPatchCables) {
-		delugeDealloc(memoryPatched);
-		goto ramError2;
-	}
-
-	summaries[0].paramCollection = new (memoryUnpatched) UnpatchedParamSet(&summaries[0]);
-	summaries[1].paramCollection = new (memoryPatched) PatchedParamSet(&summaries[1]);
-	summaries[2].paramCollection = new (memoryPatchCables) PatchCableSet(&summaries[2]);
-	summaries[3] = {0};
+	destructAndForgetMainParamCollections(); // Don't leak a previous setup. Leaves any expression params in slot 0
+	summaries[3] = summaries[0];             // Shuffle the expression params over, rather than overwriting them
+	// ParamManager owns these placement-constructed collections and destroys them before deallocation.
+	// NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
+	summaries[0].paramCollection = new (memory_unpatched) UnpatchedParamSet(&summaries[0]);
+	// NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
+	summaries[1].paramCollection = new (memory_patched) PatchedParamSet(&summaries[1]);
+	// NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
+	summaries[2].paramCollection = new (memory_patch_cables) PatchCableSet(&summaries[2]);
+	summaries[4] = {0};
 	expressionParamSetOffset = 3;
 	return Error::NONE;
 }
 
 // Make sure other isn't NULL before you call this, you muppet.
 void ParamManager::stealParamCollectionsFrom(ParamManager* other, bool stealExpressionParams) {
-#if ALPHA_OR_BETA_VERSION
 	if (!other) {
 		FREEZE_WITH_ERROR("E413");
 	}
-#endif
+	// don't steal from ourselves
+	if (other == this) {
+		return;
+	}
 
 	int32_t mpeParamsOffsetOther = other->getExpressionParamSetOffset();
 	int32_t mpeParamsOffsetHere = getExpressionParamSetOffset();
 	int32_t stopAtOther = mpeParamsOffsetOther;
+
+	// Main collections already owned by the destination are about to be
+	// overwritten. Release them while retaining its expression collection.
+	releaseMainParamCollections();
+	for (int32_t i = 0; i < mpeParamsOffsetHere; i++) {
+		summaries[i] = ParamCollectionSummary{};
+	}
 
 	// If we're planning to steal expression params, and yes "other" does in fact have them...
 	if (stealExpressionParams && other->summaries[stopAtOther].paramCollection) {
@@ -142,6 +162,7 @@ void ParamManager::stealParamCollectionsFrom(ParamManager* other, bool stealExpr
 	int32_t i;
 	for (i = 0; i < stopAtOther; i++) {
 		summaries[i] = other->summaries[i];
+		other->summaries[i] = {0};
 	}
 
 	summaries[stopAtOther] = hereMpeParamsOrNull; // Could the expression params, or NULL
@@ -153,11 +174,9 @@ void ParamManager::stealParamCollectionsFrom(ParamManager* other, bool stealExpr
 
 	other->summaries[0] = other->summaries[stopAtOther];
 	other->summaries[1] = {0};
-#if ALPHA_OR_BETA_VERSION
 	other->summaries[2] = {0};
 	other->summaries[3] = {0};
 	other->summaries[4] = {0};
-#endif
 	other->expressionParamSetOffset = 0;
 }
 
@@ -187,21 +206,48 @@ Error ParamManager::cloneParamCollectionsFrom(ParamManager const* other, bool co
 		otherStopAt++;
 	}
 
+	// The main collections share one allocation, as when set up; expression params have their own.
+	ParamCollectionSummary const* other_main_end = &other->summaries[other->expressionParamSetOffset];
+	uint32_t main_size = 0;
+	for (auto const* summary = otherSummary; summary != other_main_end; summary++) {
+		main_size += alignCollection(summary->paramCollection->objectSize);
+	}
+	char* main_memory = nullptr;
 	while (otherSummary != otherStopAt) {
 		// To cut corners, we store this currently blank/undefined memory in our array of type ParamCollectionSummary
-		newSummary->paramCollection =
-		    (ParamCollection*)GeneralMemoryAllocator::get().allocMaxSpeed(otherSummary->paramCollection->objectSize);
+		if (otherSummary == other_main_end) {
+			newSummary->paramCollection = static_cast<ParamCollection*>(
+			    GeneralMemoryAllocator::get().allocMaxSpeed(otherSummary->paramCollection->objectSize));
+		}
+		else {
+			if (main_memory == nullptr) {
+				main_memory = static_cast<char*>(GeneralMemoryAllocator::get().allocMaxSpeed(main_size));
+				main_size = 0;
+			}
+			newSummary->paramCollection = nullptr;
+			if (main_memory != nullptr) {
+				// The collection is constructed in its part of the shared block.
+				// NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
+				newSummary->paramCollection = reinterpret_cast<ParamCollection*>(main_memory + main_size);
+			}
+			main_size += alignCollection(otherSummary->paramCollection->objectSize);
+		}
 
-		// If that failed, deallocate all the previous memories
+		// If that failed, deallocate the previous memory
 		if (!newSummary->paramCollection) {
-			while (newSummary != newSummaries) {
-				newSummary--;
-				delugeDealloc(newSummary->paramCollection);
+			if (main_memory != nullptr) {
+				delugeDealloc(main_memory);
 			}
 
-			// Mark that there's nothing here
-			summaries[0] = mpeParamsOrNullHere;
-			summaries[1] = {0};
+			if (this == other) {
+				// beenCloned() runs on a shallow copy of a NoteRow, so none of these pointers - expression included -
+				// belong to us yet. Keeping any of them would free the original's collections when we're destructed.
+				for (auto& summary : summaries) {
+					summary = {0};
+				}
+				expressionParamSetOffset = 0;
+			}
+			// Otherwise leave our existing collections untouched, rather than forgetting (and leaking) them
 			return Error::INSUFFICIENT_RAM;
 		}
 
@@ -238,6 +284,12 @@ Error ParamManager::cloneParamCollectionsFrom(ParamManager const* other, bool co
 		}
 	}
 
+	// Any main collections we already owned are about to be overwritten - free them (keeping our expression params,
+	// which were captured above). When cloning from self, the pointers aren't ours to free.
+	if (this != other) {
+		destructAndForgetMainParamCollections();
+	}
+
 	// And finally, copy the pointers and flags from newSummaries to our permanent summaries array.
 	newSummary = newSummaries;
 	ParamCollectionSummary* destSummaries = summaries;
@@ -248,6 +300,10 @@ Error ParamManager::cloneParamCollectionsFrom(ParamManager const* other, bool co
 		}
 		destSummaries++;
 		newSummary++;
+	}
+	// Clear anything left past the terminator from a previous, longer layout
+	for (destSummaries++; destSummaries != &summaries[PARAM_COLLECTIONS_STORAGE_NUM]; destSummaries++) {
+		*destSummaries = {0};
 	}
 
 	expressionParamSetOffset = other->expressionParamSetOffset;
@@ -262,27 +318,44 @@ Error ParamManager::beenCloned(int32_t reverseDirectionWithLength) {
 
 // Does *not* forget MPE params
 void ParamManager::forgetParamCollections() {
-	summaries[0].paramCollection = getExpressionParamSet();
+	// Copy the whole summary, not just the pointer - otherwise the expression set inherits the automated/interpolating
+	// flags of whatever main collection was in slot 0, and FOR_EACH_FLAGGED_PARAM would index past its params
+	summaries[0] = *getExpressionParamSetSummary();
 	summaries[1] = {0};
 	expressionParamSetOffset = 0;
-#if ALPHA_OR_BETA_VERSION
 	summaries[2] = {0};
 	summaries[3] = {0};
 	summaries[4] = {0};
-#endif
 }
 
 // This one deletes MPE params too
 void ParamManager::destructAndForgetParamCollections() {
-	ParamCollectionSummary* summary = summaries;
-	while (summary->paramCollection) {
-		summary->paramCollection->~ParamCollection();
-		delugeDealloc(summary->paramCollection);
-		summary++;
+	releaseMainParamCollections();
+	ParamCollection* expression = summaries[expressionParamSetOffset].paramCollection;
+	if (expression != nullptr) {
+		expression->~ParamCollection();
+		delugeDealloc(expression);
 	}
 
 	summaries[0] = {0};
 	expressionParamSetOffset = 0;
+}
+
+// The main collections share the allocation that starts with the first of them.
+void ParamManager::releaseMainParamCollections() {
+	for (int32_t i = 0; i < expressionParamSetOffset; i++) {
+		if (summaries[i].paramCollection) {
+			summaries[i].paramCollection->~ParamCollection();
+		}
+	}
+	if (expressionParamSetOffset > 0 && summaries[0].paramCollection != nullptr) {
+		delugeDealloc(summaries[0].paramCollection);
+	}
+}
+
+void ParamManager::destructAndForgetMainParamCollections() {
+	releaseMainParamCollections();
+	forgetParamCollections(); // Shuffles any expression params down to the start
 }
 
 // Returns whether there is one / one could be created.
@@ -310,11 +383,9 @@ ExpressionParamSet* ParamManager::getOrCreateExpressionParamSet(bool forDrum) {
 }
 
 ModelStackWithParamCollection* ParamManager::getPatchCableSet(ModelStackWithThreeMainThings const* modelStack) {
-#if ALPHA_OR_BETA_VERSION
 	if (!summaries[2].paramCollection) {
 		FREEZE_WITH_ERROR("E412");
 	}
-#endif
 	return modelStack->addParamCollection(summaries[2].paramCollection, &summaries[2]);
 }
 
@@ -325,11 +396,9 @@ ParamManagerForTimeline::ParamManagerForTimeline() {
 
 // Even if it's just expression params.
 void ParamManagerForTimeline::ensureSomeParamCollections() {
-#if ALPHA_OR_BETA_VERSION
 	if (!summaries[0].paramCollection) {
 		FREEZE_WITH_ERROR("E408");
 	}
-#endif
 }
 
 #define FOR_EACH_AUTOMATED_PARAM_COLLECTION_DEFINITELY_SOME_START                                                      \
@@ -364,10 +433,8 @@ void ParamManagerForTimeline::ensureSomeParamCollections() {
 void ParamManagerForTimeline::processCurrentPos(ModelStackWithThreeMainThings* modelStack, int32_t ticksSinceLast,
                                                 bool reversed, bool didPingpong, bool mayInterpolate) {
 
-#if ALPHA_OR_BETA_VERSION
 	ensureSomeParamCollections(); // If you're going to delete this and allow none, make sure you replace the "do" below
 	                              // with its "while".
-#endif
 
 	ticksSkipped += ticksSinceLast;
 	ticksTilNextEvent -= ticksSinceLast;
@@ -378,12 +445,22 @@ void ParamManagerForTimeline::processCurrentPos(ModelStackWithThreeMainThings* m
 
 		FOR_EACH_AUTOMATED_PARAM_COLLECTION_DEFINITELY_SOME_START
 
-		summary->paramCollection->processCurrentPos(modelStackWithParamCollection, ticksSkipped, reversed, didPingpong,
-		                                            true);
-		// if we can't interpolate by samples then we'll interpolate by ticks here instead
+		// If we can't interpolate by samples then we'll interpolate by ticks instead. This has to happen *before*
+		// processCurrentPos(), because that may reach a node and set up a new increment for the span we're about to
+		// begin - whereas the ticks we've skipped belong to the span we've just finished. Applying them to the new
+		// increment sends the value far past its target (a whole inter-node gap's worth of a few-tick ramp), which for
+		// MIDI output means expression values well outside 0-127.
 		if (!mayInterpolate && (summary->whichParamsAreInterpolating[0] != 0u)) {
 			summary->paramCollection->tickTicks(ticksSkipped, modelStackWithParamCollection);
-			ticksTilNextEvent = 0;
+		}
+
+		summary->paramCollection->processCurrentPos(modelStackWithParamCollection, ticksSkipped, reversed, didPingpong,
+		                                            true);
+		// Re-check after processCurrentPos(): if a node has just started some interpolation, we need to come back every
+		// tick (or every few at very fast tempos) to advance it. The min below still brings us back for the next node.
+		if (!mayInterpolate && (summary->whichParamsAreInterpolating[0] != 0u)) {
+			ticksTilNextEvent =
+			    std::min(ticksTilNextEvent, ticksTilNextTickInterpolation(playbackHandler.getTimePerInternalTick()));
 		}
 		ticksTilNextEvent = std::min(ticksTilNextEvent, summary->paramCollection->ticksTilNextEvent);
 
@@ -420,10 +497,8 @@ bool ParamManagerForTimeline::mightContainAutomation() {
 
 // You'll usually want to call mightContainAutomation() before bothering with this, to save time.
 void ParamManagerForTimeline::setPlayPos(uint32_t pos, ModelStackWithThreeMainThings* modelStack, bool reversed) {
-#if ALPHA_OR_BETA_VERSION
 	ensureSomeParamCollections(); // If you're going to delete this and allow none, make sure you replace the "do" below
 	                              // with its "while".
-#endif
 
 	FOR_EACH_AUTOMATED_PARAM_COLLECTION_DEFINITELY_SOME_START
 
@@ -437,10 +512,8 @@ void ParamManagerForTimeline::setPlayPos(uint32_t pos, ModelStackWithThreeMainTh
 
 void ParamManagerForTimeline::grabValuesFromPos(uint32_t pos, ModelStackWithThreeMainThings* modelStack) {
 
-#if ALPHA_OR_BETA_VERSION
 	ensureSomeParamCollections(); // If you're going to delete this and allow none, make sure you replace the "do" below
 	                              // with its "while".
-#endif
 
 	FOR_EACH_AUTOMATED_PARAM_COLLECTION_DEFINITELY_SOME_START
 
@@ -462,10 +535,8 @@ void ParamManager::notifyParamModifiedInSomeWay(ModelStackWithAutoParam const* m
 
 void ParamManagerForTimeline::shiftHorizontally(ModelStackWithThreeMainThings* modelStack, int32_t amount,
                                                 int32_t effectiveLength) {
-#if ALPHA_OR_BETA_VERSION
 	ensureSomeParamCollections(); // If you're going to delete this and allow none, make sure you replace the "do" below
 	                              // with its "while".
-#endif
 
 	FOR_EACH_AUTOMATED_PARAM_COLLECTION_DEFINITELY_SOME_START
 
@@ -475,10 +546,8 @@ void ParamManagerForTimeline::shiftHorizontally(ModelStackWithThreeMainThings* m
 }
 
 void ParamManagerForTimeline::deleteAllAutomation(Action* action, ModelStackWithThreeMainThings* modelStack) {
-#if ALPHA_OR_BETA_VERSION
 	ensureSomeParamCollections(); // If you're going to delete this and allow none, make sure you replace the "do" below
 	                              // with its "while".
-#endif
 
 	FOR_EACH_AUTOMATED_PARAM_COLLECTION_DEFINITELY_SOME_START
 
@@ -510,13 +579,11 @@ void ParamManagerForTimeline::generateRepeats(ModelStackWithThreeMainThings* mod
 void ParamManagerForTimeline::appendParamManager(ModelStackWithThreeMainThings* modelStack,
                                                  ModelStackWithThreeMainThings* otherModelStack, int32_t oldLength,
                                                  int32_t reverseThisRepeatWithLength, bool pingpongingGenerally) {
-#if ALPHA_OR_BETA_VERSION
 	ensureSomeParamCollections(); // If you're going to delete this and allow none, make sure you replace the "do" below
 	                              // with its "while".
 	otherModelStack->paramManager->toForTimeline()
 	    ->ensureSomeParamCollections(); // If you're going to delete this and allow none, make sure you replace the "do"
 	                                    // below with its "while".
-#endif
 
 	ParamCollectionSummary* otherSummary = otherModelStack->paramManager->summaries;
 	FOR_EACH_AUTOMATED_PARAM_COLLECTION_DEFINITELY_SOME_START
@@ -538,10 +605,8 @@ ticksTilNextEvent = 0; // Should probably really call expectEvent(), but we're o
 
 // Note: you must only call this if playbackHandler.isEitherClockActive()
 void ParamManagerForTimeline::tickSamples(int32_t numSamples, ModelStackWithThreeMainThings* modelStack) {
-#if ALPHA_OR_BETA_VERSION
 	ensureSomeParamCollections(); // If you're going to delete this and allow none, make sure you replace the "do" below
 	                              // with its "while".
-#endif
 
 	// Beware - for efficiency, the caller of this sometimes pre-checks whether to even call this at all
 
@@ -591,10 +656,8 @@ void ParamManagerForTimeline::nudgeAutomationHorizontallyAtPos(int32_t pos, int3
 }
 
 void ParamManagerForTimeline::notifyPingpongOccurred(ModelStackWithThreeMainThings* modelStack) {
-#if ALPHA_OR_BETA_VERSION
 	ensureSomeParamCollections(); // If you're going to delete this and allow none, make sure you replace the "do" below
 	                              // with its "while".
-#endif
 
 	FOR_EACH_AUTOMATED_PARAM_COLLECTION_DEFINITELY_SOME_START
 	summary->paramCollection->notifyPingpongOccurred(modelStackWithParamCollection);
@@ -604,10 +667,8 @@ void ParamManagerForTimeline::notifyPingpongOccurred(ModelStackWithThreeMainThin
 }
 
 void ParamManagerForTimeline::expectNoFurtherTicks(ModelStackWithThreeMainThings* modelStack) {
-#if ALPHA_OR_BETA_VERSION
 	ensureSomeParamCollections(); // If you're going to delete this and allow none, make sure you replace the "do" below
 	                              // with its "while".
-#endif
 
 	FOR_EACH_AUTOMATED_PARAM_COLLECTION_DEFINITELY_SOME_START
 

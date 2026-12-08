@@ -3,6 +3,8 @@
 
 #include <cstdint>
 
+namespace deluge::gui {
+
 int32_t computeCurrentValueForStandardMenuItem(int32_t value) {
 	return (((int64_t)value + 2147483648) * kMaxMenuValue + 2147483648) >> 32;
 }
@@ -71,3 +73,5 @@ void computeFinalValuesForTranspose(int32_t value, int32_t* transpose, int32_t* 
 	*cents = currentValue - semitones * 100;
 	*transpose = semitones - 256;
 }
+
+} // namespace deluge::gui

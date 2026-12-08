@@ -26,6 +26,8 @@
 
 using deluge::hid::display::OLED;
 
+namespace deluge::gui {
+
 UI::UI() {
 	oledShowsUIUnderneath = false;
 }
@@ -43,8 +45,15 @@ void UI::modEncoderButtonAction(uint8_t whichModEncoder, bool on) {
 }
 
 void UI::graphicsRoutine() {
-	if (getRootUI() && canSeeViewUnderneath()) {
-		getRootUI()->graphicsRoutine();
+	RootUI* rootUI = getRootUI();
+	if (rootUI && canSeeViewUnderneath()) {
+		rootUI->graphicsRoutine();
+	}
+}
+
+void UI::displayOrLanguageChanged() {
+	if (display->haveOLED()) {
+		renderUIsForOled();
 	}
 }
 
@@ -268,14 +277,30 @@ void renderUIsForOled() {
 
 uint32_t whichMainRowsNeedRendering = 0;
 uint32_t whichSideRowsNeedRendering = 0;
+static uint32_t whichMainRowsNeedRefinement = 0;
 
 void clearPendingUIRendering() {
 	whichMainRowsNeedRendering = whichSideRowsNeedRendering = 0;
+	whichMainRowsNeedRefinement = 0;
+}
+
+void retryMainPadRendering(uint32_t whichRows) {
+	whichMainRowsNeedRefinement |= whichRows;
 }
 
 void renderingNeededRegardlessOfUI(uint32_t whichMainRows, uint32_t whichSideRows) {
 	whichMainRowsNeedRendering |= whichMainRows;
 	whichSideRowsNeedRendering |= whichSideRows;
+}
+
+UI* getUIShowingColumn(int32_t x) {
+	for (int32_t u = numUIsOpen - 1; u >= 0; u--) {
+		UI* thisUI = uiNavigationHierarchy[u];
+		if (x < kDisplayWidth ? thisUI->renderMainPads() : thisUI->renderSidebar()) {
+			return thisUI;
+		}
+	}
+	return nullptr;
 }
 
 void uiNeedsRendering(UI* ui, uint32_t whichMainRows, uint32_t whichSideRows) {
@@ -306,19 +331,24 @@ void uiNeedsRendering(UI* ui, uint32_t whichMainRows, uint32_t whichSideRows) {
 
 void doAnyPendingGridRendering() {
 
-	if (!whichMainRowsNeedRendering && !whichSideRowsNeedRendering) {
+	if (!whichMainRowsNeedRendering && !whichSideRowsNeedRendering && !whichMainRowsNeedRefinement) {
 		return;
 	}
 
-	if (currentUIMode == UI_MODE_HORIZONTAL_SCROLL || currentUIMode == UI_MODE_HORIZONTAL_ZOOM) {
+	bool horizontalScroll = currentUIMode == UI_MODE_HORIZONTAL_SCROLL;
+	if (currentUIMode == UI_MODE_HORIZONTAL_ZOOM || (horizontalScroll && PadLEDs::horizontal::isSidebarScrolling())) {
 		return;
 	}
 	// Make a local copy of our instructions
-	uint32_t mainRowsNow = whichMainRowsNeedRendering;
+	// A timeline scroll animates only the main pads; the stationary sidebar must
+	// still render clip-launch flashes. Leave main-pad redraws pending until it ends.
+	uint32_t mainRowsNow = horizontalScroll ? 0 : (whichMainRowsNeedRendering | whichMainRowsNeedRefinement);
 	uint32_t sideRowsNow = whichSideRowsNeedRendering;
 
-	// Clear the overall instructions - so it may now be written to again during this function call
-	clearPendingUIRendering();
+	// Clear only the requests being handled, so renders can enqueue more work.
+	whichMainRowsNeedRendering &= ~mainRowsNow;
+	whichMainRowsNeedRefinement &= ~mainRowsNow;
+	whichSideRowsNeedRendering = 0;
 
 	for (int32_t u = numUIsOpen - 1; u >= 0; u--) {
 
@@ -331,6 +361,7 @@ void doAnyPendingGridRendering() {
 		if (mainRowsNow) {
 			bool usedUp = thisUI->renderMainPads(mainRowsNow, PadLEDs::image, PadLEDs::occupancyMask);
 			if (usedUp) {
+				// Refinement requests leave a usable frame. Ordinary redraw requests still invalidate it.
 				if (!whichMainRowsNeedRendering) {
 					PadLEDs::sendOutMainPadColours();
 				}
@@ -384,7 +415,6 @@ void doAnyPendingUIRendering() {
 	}
 
 	pendingUIRenderingLock = true;
-
 	doAnyPendingGridRendering();
 	doAnyPendingOLEDRendering();
 
@@ -470,6 +500,7 @@ EnumStringMap<UIType, util::to_underlying(UIType::UI_TYPE_COUNT)> uiTypeMap = {
       {UIType::LOAD_MIDI_DEVICE_DEFINITION, "load_midi_device_definition"},
       {UIType::LOAD_PATTERN, "load_pattern"},
       {UIType::LOAD_SONG, "load_song"},
+      {UIType::MIC_VELOCITY, "mic_velocity"},
       {UIType::PERFORMANCE, "performance"},
       {UIType::RENAME, "rename"},
       {UIType::SAMPLE_BROWSER, "sample_browser"},
@@ -487,3 +518,5 @@ const char* UI::getUIName() {
 	return uiTypeMap(getUIType());
 }
 #endif
+
+} // namespace deluge::gui

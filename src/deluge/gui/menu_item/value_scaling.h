@@ -71,6 +71,8 @@
 /// needing specialized code to handle existing saves -- or at least have
 /// unit tests for the conversion code if it is needed.
 
+namespace deluge::gui {
+
 /** Scales INT32_MIN-INT32_MAX range to 0-50 for display.
  */
 int32_t computeCurrentValueForStandardMenuItem(int32_t value);
@@ -120,3 +122,16 @@ uint32_t computeFinalValueForUnsignedMenuItem(int32_t value);
 
 int32_t computeCurrentValueForTranspose(int32_t transpose, int32_t cents);
 void computeFinalValuesForTranspose(int32_t current, int32_t* transpose, int32_t* cents);
+
+} // namespace deluge::gui
+
+using deluge::gui::computeCurrentValueForHalfPrecisionMenuItem;
+using deluge::gui::computeCurrentValueForPan;
+using deluge::gui::computeCurrentValueForStandardMenuItem;
+using deluge::gui::computeCurrentValueForTranspose;
+using deluge::gui::computeCurrentValueForUnsignedMenuItem;
+using deluge::gui::computeFinalValueForHalfPrecisionMenuItem;
+using deluge::gui::computeFinalValueForPan;
+using deluge::gui::computeFinalValueForStandardMenuItem;
+using deluge::gui::computeFinalValueForUnsignedMenuItem;
+using deluge::gui::computeFinalValuesForTranspose;

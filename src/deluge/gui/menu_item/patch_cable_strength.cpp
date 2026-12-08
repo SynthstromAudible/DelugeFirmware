@@ -119,7 +119,8 @@ void PatchCableStrength::renderOLED() {
 		}
 
 		// Draw the destination name
-		image.drawString(modulation::params::getPatchedParamShortName(destinationDescriptor.getJustTheParam()),
+		image.drawString(modulation::params::getPatchedParamShortName(destinationDescriptor.getJustTheParam(),
+		                                                              soundEditor.currentModControllable),
 		                 leftPadding, y, kTextSpacingX, kTextSizeYUpdated);
 	}
 
@@ -233,6 +234,10 @@ void PatchCableStrength::writeCurrentValue() {
 	char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithAutoParam* modelStackWithParam = getModelStack(modelStackMemory, true);
 	if (!modelStackWithParam->autoParam) {
+		readCurrentValue();
+		if (modelStackWithParam->paramManager->getPatchCableSet()->numPatchCables >= kMaxNumPatchCables) {
+			display->displayError(Error::TOO_MANY_PATCH_CABLES);
+		}
 		return;
 	}
 

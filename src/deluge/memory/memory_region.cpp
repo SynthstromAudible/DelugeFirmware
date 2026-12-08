@@ -68,8 +68,15 @@ uint32_t MemoryRegion::padSize(uint32_t requiredSize) {
 			extraSize += maxAlign_;
 			requiredSize -= maxAlign_;
 		}
+		// What's left after taking off whole maxAlign_ chunks can be 1, 2 or 4: a power of 2, so it would be kept
+		// below, but not a multiple of 8, which would leave the total unaligned. Round those up to 8 and no further:
+		// 8, 16 and 32 are fine as they are, and padding them out to minAlign_ would stop exact multiples of
+		// maxAlign_ from packing
+		if (requiredSize < 8) {
+			requiredSize = 8;
+		}
 		// if it's not a power of 2 go up to the next power of 2
-		if (!((requiredSize & (requiredSize - 1)) == 0)) {
+		else if (!((requiredSize & (requiredSize - 1)) == 0)) {
 			int magnitude = 32 - clz(requiredSize);
 			requiredSize = 1 << magnitude;
 		}
@@ -415,6 +422,14 @@ noEmptySpace:
 		}
 	}
 
+	// Check before writing the header/footer, which would otherwise land outside our region
+	if (allocatedAddress < start || allocatedAddress > end) {
+		// trying to allocate outside our region
+		D_PRINTLN("Memory region out of bounds at %x, start is %x and end is %x", allocatedAddress, start, end);
+		FREEZE_WITH_ERROR("M002");
+		return nullptr; // Our empty-space records are corrupt - report allocation failure rather than hand this out
+	}
+
 	uint32_t* __restrict__ header = (uint32_t*)(allocatedAddress - 4);
 	uint32_t* __restrict__ footer = (uint32_t*)(allocatedAddress + allocatedSize);
 
@@ -424,13 +439,6 @@ noEmptySpace:
 
 	numAllocations_++;
 
-#if ALPHA_OR_BETA_VERSION
-	if (allocatedAddress < start || allocatedAddress > end) {
-		// trying to allocate outside our region
-		D_PRINTLN("Memory region out of bounds at %x, start is %x and end is %x", allocatedAddress, start, end);
-		FREEZE_WITH_ERROR("M002");
-	}
-#endif
 	return (void*)allocatedAddress;
 }
 
@@ -833,16 +841,16 @@ void MemoryRegion::dealloc(void* address) {
 
 	uint32_t spaceSize = (*header & SPACE_SIZE_MASK);
 
-#if ALPHA_OR_BETA_VERSION
 	if ((uint32_t)address < start || (uint32_t)address > end) {
 		// deallocating outside our region
 		FREEZE_WITH_ERROR("M001");
+		return; // Not ours - marking it empty would corrupt our empty-space records
 	}
 	if ((*header & SPACE_TYPE_MASK) == SPACE_HEADER_EMPTY) {
 		// double free
 		FREEZE_WITH_ERROR("M000");
+		return; // Already empty - freeing again would corrupt our empty-space records
 	}
-#endif
 
 	markSpaceAsEmpty((uint32_t)address, spaceSize);
 

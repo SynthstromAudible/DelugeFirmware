@@ -19,6 +19,8 @@
 
 #include "gui/ui/browser/slot_browser.h"
 
+namespace deluge::gui {
+
 class LoadUI : public SlotBrowser {
 public:
 	LoadUI() = default;
@@ -28,3 +30,7 @@ public:
 protected:
 	virtual void searchMemoryForBetterFile(int32_t offset, char* bestFilenameFound) {}
 };
+
+} // namespace deluge::gui
+
+using deluge::gui::LoadUI;

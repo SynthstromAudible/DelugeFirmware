@@ -20,6 +20,8 @@
 
 class Song;
 
+namespace deluge::gui {
+
 class SaveMidiDeviceDefinitionUI final : public SaveUI {
 public:
 	SaveMidiDeviceDefinitionUI();
@@ -41,3 +43,8 @@ public:
 };
 
 extern SaveMidiDeviceDefinitionUI saveMidiDeviceDefinitionUI;
+
+} // namespace deluge::gui
+
+using deluge::gui::SaveMidiDeviceDefinitionUI;
+using deluge::gui::saveMidiDeviceDefinitionUI;

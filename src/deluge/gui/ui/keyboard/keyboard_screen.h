@@ -57,7 +57,14 @@ public:
 
 	inline void requestRendering() { uiNeedsRendering(this, 0xFFFFFFFF, 0xFFFFFFFF); }
 
+	/// The song's scale was changed: redraw with its notes and colours
+	void onScaleChanged();
+
 	void killColumnSwitchKey(int32_t column);
+
+	/// Whether a press on (x, y) plays at the velocity it was pressed with (mic velocity): main pads, in a layout that
+	/// uses it
+	[[nodiscard]] bool padUsesVelocity(int32_t x, int32_t y) const;
 
 	// ui
 	UIType getUIType() override { return UIType::KEYBOARD_SCREEN; }
@@ -102,5 +109,11 @@ private:
 };
 }; // namespace deluge::gui::ui::keyboard
 
+namespace deluge::gui {
+
 // TODO: should get moved into namespace once project namespacing is complete
 extern deluge::gui::ui::keyboard::KeyboardScreen keyboardScreen;
+
+} // namespace deluge::gui
+
+using deluge::gui::keyboardScreen;

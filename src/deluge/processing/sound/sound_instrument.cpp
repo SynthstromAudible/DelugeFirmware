@@ -219,8 +219,8 @@ Error SoundInstrument::loadAllAudioFiles(bool mayActuallyReadFiles) {
 	return error;
 }
 
-void SoundInstrument::resyncLFOs() {
-	resyncGlobalLFOs();
+void SoundInstrument::resyncLFOs(bool reset_state) {
+	resyncGlobalLFOs(reset_state);
 }
 
 ModControllable* SoundInstrument::toModControllable() {
@@ -450,7 +450,7 @@ int32_t SoundInstrument::doTickForwardForArp(ModelStack* modelStack, int32_t cur
 	if (atLeastOneOff) {
 		invertReversed = false;
 	}
-	process_postarp_notes(modelStackWithSoundFlags, arpSettings, instruction);
+	startArpNoteOns(modelStackWithSoundFlags, instruction);
 
 	return ticksTilNextArpEvent;
 }

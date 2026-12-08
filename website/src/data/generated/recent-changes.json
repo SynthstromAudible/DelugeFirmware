@@ -1,0 +1,187 @@
+{
+  "branch": "main",
+  "generatedAt": "2026-10-26T17:17:41+00:00",
+  "head": "4d38a676b8514df7da5613da6eb4a93fdda71bfa",
+  "scannedCommitCount": 120,
+  "detectedRevertCount": 1,
+  "summary": "The latest activity includes 1 feature, 16 fixes, and 1 other change.",
+  "categories": [
+    {
+      "name": "Features",
+      "commits": [
+        {
+          "hash": "9c33b60b176e74bf729b5ad72c69e922cdf92369",
+          "shortHash": "9c33b60b",
+          "date": "2026-10-26T02:53:06+00:00",
+          "title": "Add dx7 param editor shortcut overlay",
+          "category": "Features",
+          "url": "https://github.com/SynthstromAudible/DelugeFirmware/pull/5124",
+          "pullRequest": 5124
+        }
+      ]
+    },
+    {
+      "name": "Fixes",
+      "commits": [
+        {
+          "hash": "4d38a676b8514df7da5613da6eb4a93fdda71bfa",
+          "shortHash": "4d38a676",
+          "date": "2026-10-26T17:17:41+00:00",
+          "title": "Service OLED handshakes independently of UI input",
+          "category": "Fixes",
+          "url": "https://github.com/SynthstromAudible/DelugeFirmware/pull/5151",
+          "pullRequest": 5151
+        },
+        {
+          "hash": "e372b0385a42fe4766f767d756f83a54ac330d7a",
+          "shortHash": "e372b038",
+          "date": "2026-10-26T16:33:45+00:00",
+          "title": "Let CV bypass OLED selection while pad redraws drain",
+          "category": "Fixes",
+          "url": "https://github.com/SynthstromAudible/DelugeFirmware/pull/5150",
+          "pullRequest": 5150
+        },
+        {
+          "hash": "d35056c7cb549b27f123b95a31f6c3d03c6b518a",
+          "shortHash": "d35056c7",
+          "date": "2026-10-26T16:32:24+00:00",
+          "title": "Fix redundant OLED countdown frame on section launch",
+          "category": "Fixes",
+          "url": "https://github.com/SynthstromAudible/DelugeFirmware/pull/5149",
+          "pullRequest": 5149
+        },
+        {
+          "hash": "0d8abeb24e162e1d13f6652eee839ccd4240fb1a",
+          "shortHash": "0d8abeb2",
+          "date": "2026-10-26T02:36:33+00:00",
+          "title": "Perf/analog delay",
+          "category": "Fixes",
+          "url": "https://github.com/SynthstromAudible/DelugeFirmware/pull/5143",
+          "pullRequest": 5143
+        },
+        {
+          "hash": "76ce31accb6dfc8a566287eebac4886836cd2f29",
+          "shortHash": "76ce31ac",
+          "date": "2026-10-26T01:56:25+00:00",
+          "title": "Bugfix/usb detach",
+          "category": "Fixes",
+          "url": "https://github.com/SynthstromAudible/DelugeFirmware/pull/5138",
+          "pullRequest": 5138
+        },
+        {
+          "hash": "2b5965d033f216ba7e785205109b2461b16d7f0e",
+          "shortHash": "2b5965d0",
+          "date": "2026-10-26T01:15:41+00:00",
+          "title": "Fix OLED launch countdown update frequency",
+          "category": "Fixes",
+          "url": "https://github.com/SynthstromAudible/DelugeFirmware/pull/5127",
+          "pullRequest": 5127
+        },
+        {
+          "hash": "a4512d370cc1ead9ba4bfb325182c16b505a397c",
+          "shortHash": "a4512d37",
+          "date": "2026-10-26T01:13:30+00:00",
+          "title": "Fix session row view audio clip waveform rendering",
+          "category": "Fixes",
+          "url": "https://github.com/SynthstromAudible/DelugeFirmware/pull/5132",
+          "pullRequest": 5132
+        },
+        {
+          "hash": "1fd7b616ced308e4b886d266d5f06aceab3be357",
+          "shortHash": "1fd7b616",
+          "date": "2026-10-26T01:13:02+00:00",
+          "title": "This is only needed as a host",
+          "category": "Fixes",
+          "url": "https://github.com/SynthstromAudible/DelugeFirmware/pull/5137",
+          "pullRequest": 5137
+        },
+        {
+          "hash": "f5503c811d92ac46887ae51e619e9e6c191d6c1a",
+          "shortHash": "f5503c81",
+          "date": "2026-10-26T00:03:52+00:00",
+          "title": "Fix automation undo action memory consumption",
+          "category": "Fixes",
+          "url": "https://github.com/SynthstromAudible/DelugeFirmware/pull/5123",
+          "pullRequest": 5123
+        },
+        {
+          "hash": "0e0e682399fb258c8c264a334a5801cb9b120fca",
+          "shortHash": "0e0e6823",
+          "date": "2026-10-25T23:44:56+00:00",
+          "title": "Fix session view clip flashing pausing",
+          "category": "Fixes",
+          "url": "https://github.com/SynthstromAudible/DelugeFirmware/pull/5126",
+          "pullRequest": 5126
+        },
+        {
+          "hash": "d76411b7d4d9c8e7d1738f6e625b0a5d2dce9e85",
+          "shortHash": "d76411b7",
+          "date": "2026-10-25T23:44:03+00:00",
+          "title": "Avoid unchanged OLED transfers while text scrolling is paused",
+          "category": "Fixes",
+          "url": "https://github.com/SynthstromAudible/DelugeFirmware/pull/5128",
+          "pullRequest": 5128
+        },
+        {
+          "hash": "91a1e1f4dcb4a85216db14f3fc14754de8d6d37c",
+          "shortHash": "91a1e1f4",
+          "date": "2026-10-25T23:42:51+00:00",
+          "title": "Deduplicate composed OLED frames with stable DMA storage",
+          "category": "Fixes",
+          "url": "https://github.com/SynthstromAudible/DelugeFirmware/pull/5131",
+          "pullRequest": 5131
+        },
+        {
+          "hash": "53ee89f47a67c52036ed32b4db81de157f2c935f",
+          "shortHash": "53ee89f4",
+          "date": "2026-10-25T15:42:17+00:00",
+          "title": "Midi cc interp fast tempo",
+          "category": "Fixes",
+          "url": "https://github.com/SynthstromAudible/DelugeFirmware/pull/5120",
+          "pullRequest": 5120
+        },
+        {
+          "hash": "13c7aee92a505e9bd84a07d528faae8cee3e225b",
+          "shortHash": "13c7aee9",
+          "date": "2026-10-25T04:40:25+00:00",
+          "title": "Fix String refcount underflow when concatenate runs out of memory",
+          "category": "Fixes",
+          "url": "https://github.com/SynthstromAudible/DelugeFirmware/pull/5095",
+          "pullRequest": 5095
+        },
+        {
+          "hash": "52104d730ff04ecc615d85c46d1fb8170046ebba",
+          "shortHash": "52104d73",
+          "date": "2026-10-25T03:22:23+00:00",
+          "title": "Fix audio tracks recording from a stale or cyclic source",
+          "category": "Fixes",
+          "url": "https://github.com/SynthstromAudible/DelugeFirmware/pull/5096",
+          "pullRequest": 5096
+        },
+        {
+          "hash": "1b7e9f9820260b4f44e3367f7e8f17eaba2af3d4",
+          "shortHash": "1b7e9f98",
+          "date": "2026-10-25T03:19:21+00:00",
+          "title": "Don't let deleting clips leave a song with no session clips",
+          "category": "Fixes",
+          "url": "https://github.com/SynthstromAudible/DelugeFirmware/pull/5097",
+          "pullRequest": 5097
+        }
+      ]
+    },
+    {
+      "name": "Other changes",
+      "commits": [
+        {
+          "hash": "2be4338436eb13f872a5d71b86eb2936d32784a4",
+          "shortHash": "2be43384",
+          "date": "2026-10-25T03:19:56+00:00",
+          "title": "Clear reg cache after loading",
+          "category": "Other changes",
+          "url": "https://github.com/SynthstromAudible/DelugeFirmware/pull/5114",
+          "pullRequest": 5114
+        }
+      ]
+    }
+  ]
+}

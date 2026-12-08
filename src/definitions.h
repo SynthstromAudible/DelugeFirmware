@@ -3,7 +3,10 @@
 #include "RZA1/cpu_specific.h"
 #include "RZA1/system/r_typedefs.h"
 
-#define ALPHA_OR_BETA_VERSION 1 // Whether to compile with additional error-checking
+// Whether to compile with additional error-checking. The build sets this to 0 for rc/release builds.
+#ifndef ALPHA_OR_BETA_VERSION
+#define ALPHA_OR_BETA_VERSION 1
+#endif
 
 #if !defined(NDEBUG)
 #define ENABLE_SEQUENTIALITY_TESTS 1
@@ -26,7 +29,7 @@ extern void freezeWithError(char const* errmsg);
 		uint32_t regSP = 0;                                                                                            \
 		asm volatile("MOV %0, LR\n" : "=r"(regLR));                                                                    \
 		asm volatile("MOV %0, SP\n" : "=r"(regSP));                                                                    \
-		fault_handler_print_freeze_pointers(0, 0, regLR, regSP);                                                       \
+		fault_handler_print_freeze_pointers(regLR, regSP);                                                             \
 		freezeWithError(error);                                                                                        \
 	})
 #else
@@ -76,8 +79,16 @@ extern void freezeWithError(char const* errmsg);
 // Paul: It seems this area is not executable, could not find a reason in the datasheet, marked NOLOAD now
 #define PLACE_INTERNAL_FRUNK __attribute__((__section__(".frunk_bss")))
 
+#ifndef IN_UNIT_TESTS
 #define PLACE_SDRAM_BSS __attribute__((__section__(".sdram_bss")))
 #define PLACE_SDRAM_DATA __attribute__((__section__(".sdram_data")))
 #define PLACE_SDRAM_RODATA __attribute__((__section__(".sdram_rodata")))
-// #define PLACE_SDRAM_TEXT __attribute__((__section__(".sdram_text"))) // Paul: I had problems with execution from
-// SDRAM, maybe timing?
+// Cold code only (load/save, boot, UI): an instruction miss to SDRAM costs several times an SRAM one.
+// Never use on render, ISR or anything that runs before resetprg relocates the SDRAM sections.
+#define PLACE_SDRAM_TEXT __attribute__((__section__(".sdram_text")))
+#else
+#define PLACE_SDRAM_BSS
+#define PLACE_SDRAM_DATA
+#define PLACE_SDRAM_RODATA
+#define PLACE_SDRAM_TEXT
+#endif

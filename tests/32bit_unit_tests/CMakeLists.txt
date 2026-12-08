@@ -68,7 +68,8 @@ set_target_properties(MemoryManagerTests
         LINK_FLAGS -m32
 )
 
-target_link_libraries(MemoryManagerTests CppUTest CppUTestExt etl::etl)
+target_link_libraries(MemoryManagerTests CppUTest CppUTestExt etl::etl argon)
+target_include_directories(MemoryManagerTests PRIVATE ${simde_SOURCE_DIR}/simde)
 
 # strchr is seemingly different in x86
 target_compile_options(MemoryManagerTests PUBLIC
@@ -81,6 +82,8 @@ target_compile_options(MemoryManagerTests PUBLIC
 add_executable(SmallPointerTests
         RunAllTests.cpp
         container/open_addressing_hash_table.cpp
+        container/lazy_param_node_vector.cpp
+        ../../src/deluge/modulation/params/param_node_vector.cpp
 )
 
 add_test(NAME SmallPointerTests COMMAND SmallPointerTests)
@@ -107,7 +110,8 @@ set_target_properties(SmallPointerTests
         LINK_FLAGS -m32
 )
 
-target_link_libraries(SmallPointerTests CppUTest CppUTestExt etl::etl)
+target_link_libraries(SmallPointerTests CppUTest CppUTestExt etl::etl argon)
+target_include_directories(SmallPointerTests PRIVATE ${simde_SOURCE_DIR}/simde)
 
 # strchr is seemingly different in x86
 target_compile_options(SmallPointerTests PUBLIC

@@ -30,29 +30,51 @@
 #include "deluge/processing/engines/cv_engine_c_interface.h"
 #include "deluge/util/cfunctions.h"
 
+// Keep the drain reservation through CV preemption: otherwise pad producers could
+// refill the UART each time CV temporarily cancels SELECT.
+static volatile bool oled_waiting_for_pic_tx_drain = false;
+
+bool oledIsWaitingForPicTxDrain()
+{
+    return oled_waiting_for_pic_tx_drain;
+}
+
+static bool cancelUnsentOledSelect();
+
 void setupSPIInterrupts()
 {
     setupAndEnableInterrupt(cvSPITransferComplete, INTC_ID_SPRI0 + SPI_CHANNEL_CV * 3, 5);
 }
 
-// Priority CV channel: CV words bypass the OLED frame queue so gate timing isn't held
-// hostage by OLED refreshes on the shared SPI bus. A single latest-wins slot matches the queue's
-// previous coalescing of unsent CV words.
-volatile bool cvPriorityPending  = false;
-volatile uint32_t cvPriorityData = 0;
+// Coalesce updates only within the same DAC channel. Both channels must survive
+// an OLED transfer, and round-robin service prevents a busy channel starving the other.
+static volatile uint8_t cv_pending_channels = 0;
+static volatile uint32_t cv_pending_data[NUM_PHYSICAL_CV_CHANNELS];
+static uint8_t cv_next_channel    = 0;
+static uint8_t cv_sending_channel = 0;
+
+static inline bool isCVChannelPending(uint8_t channel)
+{
+    return cv_pending_channels & (1u << channel);
+}
+
+static inline uint8_t nextCVChannel(uint8_t channel)
+{
+    return (channel + 1) % NUM_PHYSICAL_CV_CHANNELS;
+}
 
 void sendCVWord(uint32_t message);
 bool sendPriorityCVIfPending();
+static void finishOledSettling();
 
 void enqueueCVMessage(int channel, uint32_t message)
 {
     ENTER_CRITICAL_SECTION();
-    // Latest value wins (matches the queue's old coalescing of unsent CV words).
-    cvPriorityData    = message;
-    cvPriorityPending = true;
+    cv_pending_data[channel] = message;
+    cv_pending_channels |= 1u << channel;
     // If the bus is idle, kick it off now; otherwise it gets drained at the next inter-transfer
     // boundary, ahead of any queued OLED frames.
-    if (!spiBusCurrentlySending)
+    if (cancelUnsentOledSelect() || !spiBusCurrentlySending)
     {
         spiBusCurrentlySending = true;
         sendPriorityCVIfPending();
@@ -71,32 +93,93 @@ bool oledDmaWatchdogArmed = false;
 bool oled_sending = false;
 bool cv_sending   = false;
 
+static bool oled_settling = false;
+static uint16_t oled_settle_time;
+
 static void armOledDmaWatchdog()
 {
     oledDmaWatchdogArmed = true;
     oledDmaWatchdogTime  = *TCNT[TIMER_SYSTEM_SLOW] + msToSlowTimerCount(50);
 }
 
+// Keep the existing PIC settling interval, but measure it with the hardware clock
+// rather than waiting for the low-priority UI timer task (and its audio render clock).
+void oledAcknowledgementReceived(uint8_t message)
+{
+    if (message != oledWaitingForMessage || oled_settling)
+    {
+        return;
+    }
+    oled_settling    = true;
+    oled_settle_time = *TCNT[TIMER_SYSTEM_SLOW] + msToSlowTimerCount(3);
+}
+
+static void serviceOledAcknowledgement()
+{
+    // Reclaim DMA space even while idle, retaining panel input in its own queue.
+    uint8_t message = oledWaitingForMessage == OLED_MESSAGE_NONE ? OLED_MESSAGE_ACK_CONSUMED : oledWaitingForMessage;
+    bool received   = uartReplacePendingByte(UART_ITEM_PIC, message, OLED_MESSAGE_ACK_CONSUMED);
+    if (oledWaitingForMessage != OLED_MESSAGE_NONE)
+    {
+        if (received)
+        {
+            oledAcknowledgementReceived(message);
+        }
+        if (oled_settling && (int16_t)(*TCNT[TIMER_SYSTEM_SLOW] - oled_settle_time) >= 0)
+        {
+            finishOledSettling();
+        }
+    }
+}
+
 // Call this before you routinely call uartFlushIfNotSending().
 void oledRoutine()
 {
+    serviceOledAcknowledgement();
+
+    // Staging backpressure only applies before SELECT is committed. DESELECT
+    // and retries must proceed so deferred panel input cannot hold CV hostage.
+    if (oledPendingMessageToSend == OLED_MESSAGE_SELECT && uartGetRxBufferSpace(UART_ITEM_PIC) < 8)
+    {
+        // An unsent SELECT does not own the physical bus. Keep CV moving
+        // while panel input is deferred; CV completion will retry the frame.
+        ENTER_CRITICAL_SECTION();
+        if (oledPendingMessageToSend == OLED_MESSAGE_SELECT && sendPriorityCVIfPending())
+        {
+            oledPendingMessageToSend = 0;
+            oled_sending             = false;
+        }
+        EXIT_CRITICAL_SECTION();
+        return;
+    }
+
     if (oledPendingMessageToSend)
     {
+        // Keep SELECT cancellable while pad bytes drain. DESELECT must not be
+        // postponed: CV is already blocked until that handshake completes.
+        if (oledPendingMessageToSend == OLED_MESSAGE_SELECT && uartGetTxBufferFullnessByItem(UART_ITEM_PIC))
+        {
+            return;
+        }
+        // Error recovery may abandon a settling wait. A fresh request needs
+        // its own acknowledgement and a new settling deadline.
+        oled_settling            = false;
         oledWaitingForMessage    = oledPendingMessageToSend; // We'll wait to hear back from the PIC.
         oledPendingMessageToSend = 0;
-sendMessageToPIC:
-        last_message_sent      = oledWaitingForMessage;
-        oledMessageTimeoutTime = *TCNT[TIMER_SYSTEM_SLOW] + msToSlowTimerCount(50);
+        last_message_sent        = oledWaitingForMessage;
+        oledMessageTimeoutTime   = *TCNT[TIMER_SYSTEM_SLOW] + msToSlowTimerCount(50);
+        // Discard acknowledgements left from an earlier transaction before sending
+        // this request. Deferred UI input may have kept them in the receive ring.
+        uartReplacePendingByte(UART_ITEM_PIC, oledWaitingForMessage, OLED_MESSAGE_ACK_CONSUMED);
         bufferPICUart(oledWaitingForMessage);
+        oled_waiting_for_pic_tx_drain = false;
     }
 
     else if (oledWaitingForMessage != OLED_MESSAGE_NONE)
     {
-        int16_t howLate = *TCNT[TIMER_SYSTEM_SLOW] - oledMessageTimeoutTime;
-        if (howLate >= 0)
+        int16_t how_late = (int16_t)(*TCNT[TIMER_SYSTEM_SLOW] - oledMessageTimeoutTime);
+        if (!oled_settling && how_late >= 0)
         {
-            // oledLowLevelTimerCallback(); // No need to actually set the delay timer - we've already waited for ages -
-            // any further delay would be pointless.
             oledMessageTimeoutTime = *TCNT[TIMER_SYSTEM_SLOW] + msToSlowTimerCount(50);
             last_message_sent      = oledWaitingForMessage;
             bufferPICUart(oledWaitingForMessage);
@@ -186,18 +269,25 @@ void sendCVWord(uint32_t message)
 }
 
 // Drains the priority CV slot if one is waiting. Must only be called at an inter-transfer boundary
-// (nothing currently on the bus). Returns true if a CV word was sent. Sends the word then calls
-// cvSent() so any gate waiting on this CV is released on schedule.
+// (nothing currently on the bus). Gates are released by the completion ISR, after the DAC is deselected.
 bool sendPriorityCVIfPending()
 {
-    if (!cvPriorityPending)
+    if (!cv_pending_channels)
     {
         return false;
     }
-    cvPriorityPending = false;
-    cv_sending        = true;
-    sendCVWord(cvPriorityData);
-    cvSent();
+    // Round-robin: starting from the channel whose turn it is, send the first one with a word waiting,
+    // so a busy channel can't starve the other. Always terminates since at least one channel is pending.
+    uint8_t channel = cv_next_channel;
+    while (!isCVChannelPending(channel))
+    {
+        channel = nextCVChannel(channel);
+    }
+    cv_next_channel = nextCVChannel(channel);
+    cv_pending_channels &= ~(1u << channel);
+    cv_sending         = true;
+    cv_sending_channel = channel;
+    sendCVWord(cv_pending_data[channel]);
     return true;
 }
 
@@ -210,7 +300,8 @@ void initiateSelectingOled()
         FREEZE_WITH_ERROR("OLED message already pending");
     }
 #endif
-    oledPendingMessageToSend = OLED_MESSAGE_SELECT;
+    oledPendingMessageToSend      = OLED_MESSAGE_SELECT;
+    oled_waiting_for_pic_tx_drain = true;
 
     // Actual queue position gets moved along in oledSelectingComplete() when that gets called.
 }
@@ -236,13 +327,26 @@ void sendSPITransferFromQueue()
     initiateSelectingOled();
 }
 
+// Called under the CV enqueue critical section. Cancelling SELECT keeps its
+// frame queued, so it resumes after CV without touching the CV queue format.
+static bool cancelUnsentOledSelect()
+{
+    if (oledPendingMessageToSend != OLED_MESSAGE_SELECT || oledWaitingForMessage != OLED_MESSAGE_NONE || cv_sending)
+    {
+        return false;
+    }
+    oledPendingMessageToSend = 0;
+    oled_sending             = false;
+    return true;
+}
+
 void oledTransferComplete(uint32_t int_sense)
 {
     oledDmaWatchdogArmed = false;
 
     // If there's another frame queued, just go ahead - unless a CV word is waiting, in which case we
     // deselect so the CV can slip in ahead of the next frame.
-    if (!cvPriorityPending && oledFrameQueueWritePos != oledFrameQueueReadPos
+    if (!cv_pending_channels && oledFrameQueueWritePos != oledFrameQueueReadPos
         && last_message_sent == OLED_MESSAGE_SELECT)
     {
         oledSelectingComplete();
@@ -269,8 +373,14 @@ void cvSPITransferComplete(uint32_t sense)
     RSPI(SPI_CHANNEL_OLED_MAIN).SPBFCR.BYTE |=
         1 << 6; // Reset RX buffer. Slightly weird that we have to do it here, after the transfer? Or not weird?
 
-    // Another CV word turned up while this one was sending? Send it before returning to OLED frames
-    //.
+    // A newer voltage for this channel supersedes the word that just finished.
+    // Keep its gate held until the latest word has actually reached the DAC.
+    if (!(cv_pending_channels & (1u << cv_sending_channel)))
+    {
+        cvSent(cv_sending_channel);
+    }
+
+    // Drain pending CV before returning to OLED frames.
     if (sendPriorityCVIfPending())
     {
         return;
@@ -296,7 +406,7 @@ void oledDeselectionComplete()
     spiBusCurrentlySending = false;
     oled_sending           = false;
     // A waiting CV word goes out before any more OLED frames.
-    if (cvPriorityPending)
+    if (cv_pending_channels)
     {
         spiBusCurrentlySending = true;
         sendPriorityCVIfPending();
@@ -309,10 +419,15 @@ void oledDeselectionComplete()
     }
 }
 
-void oledLowLevelTimerCallback()
+static void finishOledSettling()
 {
+    oled_settling = false;
     if (oledWaitingForMessage == OLED_MESSAGE_SELECT)
+    {
         oledSelectingComplete();
-    else
+    }
+    else if (oledWaitingForMessage == OLED_MESSAGE_DESELECT)
+    {
         oledDeselectionComplete();
+    }
 }

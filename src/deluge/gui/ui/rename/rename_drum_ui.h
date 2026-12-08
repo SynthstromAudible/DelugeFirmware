@@ -22,6 +22,8 @@
 
 class SoundDrum;
 
+namespace deluge::gui {
+
 class RenameDrumUI final : public RenameUI {
 public:
 	RenameDrumUI(const char* title_) : RenameUI(title_) {};
@@ -33,3 +35,8 @@ protected:
 };
 
 extern RenameDrumUI renameDrumUI;
+
+} // namespace deluge::gui
+
+using deluge::gui::RenameDrumUI;
+using deluge::gui::renameDrumUI;

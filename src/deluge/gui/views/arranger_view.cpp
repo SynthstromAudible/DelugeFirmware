@@ -89,7 +89,9 @@ extern uint8_t currentlyAccessingCard;
 using namespace deluge;
 using namespace gui;
 
-PLACE_SDRAM_BSS ArrangerView arrangerView{};
+namespace deluge::gui {
+
+ArrangerView arrangerView{};
 
 ArrangerView::ArrangerView() {
 	doingAutoScrollNow = false;
@@ -838,7 +840,7 @@ Instrument* ArrangerView::createNewInstrument(OutputType newOutputType, bool* in
 
 	if (!newInstrument) {
 		String newPresetName;
-		fileItem->getDisplayNameWithoutExtension(&newPresetName);
+		fileItem->getFilenameWithoutExtension(&newPresetName);
 		error = StorageManager::loadInstrumentFromFile(currentSong, nullptr, newOutputType, false, &newInstrument,
 		                                               &fileItem->filePointer, &newPresetName, &Browser::currentDir);
 	}
@@ -1247,6 +1249,20 @@ void ArrangerView::interactWithClipInstance(Output* output, int32_t yDisplay, Cl
 	view.setActiveModControllableTimelineCounter(clip);
 }
 
+// While a pad is held, the arranger keeps the pressed ClipInstance by index (pressedClipInstanceIndex) and by pointer
+// (lastInteractedClipInstance). Arrangement recording starting (playback started while the pad is held) inserts a
+// ClipInstance into the same array, which shifts the ones after it and can move the whole array.
+void ArrangerView::clipInstanceInsertedElsewhere(Output* output, int32_t index) {
+	if (output == pressedClipInstanceOutput && pressedClipInstanceIndex >= index) {
+		pressedClipInstanceIndex++;
+	}
+	if (lastInteractedClipInstance && output == currentSong->getOutputFromIndex(lastInteractedOutputIndex)) {
+		ClipInstance* clipInstance =
+		    output->clipInstances.getElement(output->clipInstances.search(lastInteractedPos, GREATER_OR_EQUAL));
+		lastInteractedClipInstance = (clipInstance && clipInstance->pos == lastInteractedPos) ? clipInstance : nullptr;
+	}
+}
+
 void ArrangerView::rememberInteractionWithClipInstance(int32_t yDisplay, ClipInstance* clipInstance) {
 	lastInteractedOutputIndex = yDisplay + currentSong->arrangementYScroll;
 	lastInteractedPos = clipInstance->pos;
@@ -1397,6 +1413,9 @@ void ArrangerView::createNewClipInstance(Output* output, int32_t x, int32_t y, i
 				// To the right is allowed
 				else {
 					clipInstance = createClipInstance(output, y, squareStart);
+					if (!clipInstance) {
+						return; // Out of memory (createClipInstance() has shown the error)
+					}
 				}
 			}
 		}
@@ -1420,6 +1439,10 @@ void ArrangerView::createNewClipInstance(Output* output, int32_t x, int32_t y, i
 	// Or, if no ClipInstance anywhere to the left, make a new one
 	else {
 		clipInstance = createClipInstance(output, y, squareStart);
+	}
+
+	if (!clipInstance) {
+		return; // createClipInstance() ran out of memory (and has shown the error)
 	}
 
 	recordEditPadPress(output, clipInstance, x, y, xScroll);
@@ -1838,8 +1861,19 @@ void ArrangerView::transitionToClipView(ClipInstance* clipInstance) {
 	if (clip->onAutomationClipView && !onKeyboardScreen) {
 		PadLEDs::explodeAnimationYOriginBig = yPressedEffective << 16;
 
+		// Transition pre-render can happen before AutomationView::opened(). Force clip context so we don't
+		// accidentally render stale arranger automation state into the animation store.
+		automationView.onArrangerView = false;
+		automationView.navSysId = automationView.getNavSysId();
+		automationView.setAutomationParamType();
+
 		if (clip->type == ClipType::INSTRUMENT) {
 			instrumentClipView.recalculateColours();
+			// Automation view reuses instrument clip offscreen rows during explode animations.
+			instrumentClipView.fillOffScreenImageStores();
+		}
+		else {
+			PadLEDs::clearTransitionStoreOffScreenRows();
 		}
 
 		automationView.renderMainPads(0xFFFFFFFF, &PadLEDs::imageStore[1], &PadLEDs::occupancyMaskStore[1], false);
@@ -1949,7 +1983,9 @@ bool ArrangerView::transitionToArrangementEditor() {
 
 	memcpy(PadLEDs::imageStore[1], PadLEDs::image, (kDisplayWidth + kSideBarWidth) * kDisplayHeight * sizeof(RGB));
 	memcpy(PadLEDs::occupancyMaskStore[1], PadLEDs::occupancyMask, (kDisplayWidth + kSideBarWidth) * kDisplayHeight);
-	if (getCurrentUI() == &instrumentClipView) {
+	// Both instrument and automation views need the offscreen instrument rows for a complete collapse into Arranger.
+	if (getCurrentClip()->type == ClipType::INSTRUMENT
+	    && (getCurrentUI() == &instrumentClipView || getCurrentUI() == &automationView)) {
 		instrumentClipView.fillOffScreenImageStores();
 	}
 
@@ -2122,14 +2158,20 @@ itsInvalid:
 
 	// Or if it has...
 	else {
+		// The ClipInstance is taken out of its old place before it's inserted in the new one, so make sure that insert
+		// can't fail first (and don't let the delete give memory back, in case it's the same array)
+		if (!newOutputToDragInto->clipInstances.ensureEnoughSpaceAllocated(1)) {
+			display->displayError(Error::INSUFFICIENT_RAM);
+			goto itsInvalid;
+		}
+
 		if (action) {
 			action->recordClipInstanceExistenceChange(pressedClipInstanceOutput, clipInstance,
 			                                          ExistenceChangeType::DELETE);
 		}
-		pressedClipInstanceOutput->clipInstances.deleteAtIndex(pressedClipInstanceIndex);
+		pressedClipInstanceOutput->clipInstances.deleteAtIndex(pressedClipInstanceIndex, 1, false);
 
-		pressedClipInstanceIndex = newOutputToDragInto->clipInstances.insertAtKey(newStartPos);
-		// TODO: error check
+		pressedClipInstanceIndex = newOutputToDragInto->clipInstances.insertAtKey(newStartPos); // Can't fail now
 		clipInstance = newOutputToDragInto->clipInstances.getElement(pressedClipInstanceIndex);
 		clipInstance->clip = clip;
 		clipInstance->length = length;
@@ -2642,6 +2684,7 @@ cant:
 	}
 
 	InstrumentClip* instrumentClip = (InstrumentClip*)currentSong->getClipWithOutput(oldOutput);
+	int32_t clipIndex = -1;
 
 	if (instrumentClip) {
 		if (instrumentClip->containsAnyNotes()) {
@@ -2649,6 +2692,16 @@ cant:
 		}
 		if (currentSong->getClipWithOutput(oldOutput, false, instrumentClip)) {
 			goto cant; // Make sure not more than 1 Clip
+		}
+
+		// replaceInstrumentClipWithAudioClip() swaps it in place in sessionClips, so it has to be in there. An
+		// arrangement-only Clip isn't, and would otherwise be written to index -1.
+		clipIndex = currentSong->sessionClips.getIndexForClip(instrumentClip);
+		if (clipIndex == -1) {
+			if (ALPHA_OR_BETA_VERSION) {
+				FREEZE_WITH_ERROR("E266");
+			}
+			goto cant;
 		}
 
 		// We'll do some other specific stuff below
@@ -2664,10 +2717,6 @@ cant:
 
 	// If the old Output had a Clip that we're going to replace too...
 	if (instrumentClip) {
-		int32_t clipIndex = currentSong->sessionClips.getIndexForClip(instrumentClip);
-		if (ALPHA_OR_BETA_VERSION && clipIndex == -1) {
-			FREEZE_WITH_ERROR("E266");
-		}
 		newClip = currentSong->replaceInstrumentClipWithAudioClip(instrumentClip, clipIndex);
 
 		if (!newClip) {
@@ -3111,9 +3160,7 @@ void ArrangerView::graphicsRoutine() {
 
 	sessionView.potentiallyUpdateCompressorLEDs();
 
-	if (view.potentiallyRenderVUMeter(PadLEDs::image)) {
-		PadLEDs::sendOutSidebarColours();
-	}
+	view.potentiallyRenderAndSendVUMeter();
 
 	if (display->haveOLED()) {
 		sessionView.displayPotentialTempoChange(this);
@@ -3185,8 +3232,8 @@ void ArrangerView::graphicsRoutine() {
 				if (arrangement.hasPlaybackActive() && currentUIMode != UI_MODE_EXPLODE_ANIMATION
 				    && currentUIMode != UI_MODE_IMPLODE_ANIMATION) {
 
-					// If linear recording to this Output, re-render it
-					if (output->recordingInArrangement) {
+					// If linear recording to this Output, re-render it (rows above or below the outputs have none)
+					if (output && output->recordingInArrangement) {
 						uiNeedsRendering(ui, (1 << yDisplay), 0);
 					}
 				}
@@ -3408,3 +3455,5 @@ void ArrangerView::requestRendering(UI* ui, uint32_t whichMainRows, uint32_t whi
 		uiNeedsRendering(ui, whichMainRows, whichSideRows);
 	}
 }
+
+} // namespace deluge::gui

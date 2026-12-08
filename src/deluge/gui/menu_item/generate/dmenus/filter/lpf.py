@@ -1,4 +1,4 @@
-from dmui.dsl import Menu, Submenu, MultiModeMenu, MultiModeMenuMode
+from dmui.dsl import Menu, MultiModeMenu, MultiModeMenuMode, Submenu
 
 freq = Menu(
     "filter::FilterParam",
@@ -15,7 +15,7 @@ freq = Menu(
     title="STRING_FOR_LPF_FREQUENCY",
 )
 
-res = Menu(
+res = MultiModeMenu(
     "filter::FilterParam",
     "lpfResMenu",
     [
@@ -25,7 +25,16 @@ res = Menu(
         "filter::FilterSlot::LPF",
         "filter::FilterParamType::RESONANCE",
     ],
-    "filter/lpf/resonance.md",
+    [
+        MultiModeMenuMode(
+            "STRING_FOR_RESONANCE",
+            "LPF is not a lowpass gate",
+            "filter/lpf/resonance.md",
+        ),
+        MultiModeMenuMode(
+            "STRING_FOR_SPEED", "LPF is a lowpass gate", "filter/lpf/speed.md"
+        ),
+    ],
     name="STRING_FOR_RESONANCE",
     title="STRING_FOR_LPF_RESONANCE",
 )
@@ -58,6 +67,9 @@ morph = MultiModeMenu(
         ),
         MultiModeMenuMode(
             "STRING_FOR_MORPH", "LPF is in an SVF mode", "filter/lpf/morph.md"
+        ),
+        MultiModeMenuMode(
+            "STRING_FOR_COMBO", "LPF is a lowpass gate", "filter/lpf/combo.md"
         ),
     ],
     name="STRING_FOR_MORPH",

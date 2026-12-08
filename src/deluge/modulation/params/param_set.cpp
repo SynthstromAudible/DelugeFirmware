@@ -35,6 +35,7 @@
 #include "storage/flash_storage.h"
 #include "storage/storage_manager.h"
 #include "util/functions.h"
+#include <algorithm>
 
 namespace params = deluge::modulation::params;
 
@@ -103,7 +104,7 @@ void ParamSet::paramHasNoAutomationNow(ModelStackWithParamCollection const* mode
 	}
 
 inline void ParamSet::checkWhetherParamHasInterpolationNow(ModelStackWithParamCollection const* modelStack, int32_t p) {
-	if (params[p].hasInterpolationIncrement()) {
+	if (params[p].hasInterpolationIncrement(shouldInterpolateWithFloat(modelStack->addParamId(p)))) {
 		modelStack->summary->whichParamsAreInterpolating[p >> 5] |= ((uint32_t)1 << (p & 31));
 	}
 }
@@ -139,7 +140,7 @@ void ParamSet::tickSamples(int32_t numSamples, ModelStackWithParamCollection* mo
 	AutoParam* param = &params[p];
 
 	int32_t oldValue = param->getCurrentValue();
-	bool shouldNotify = param->tickSamples(numSamples);
+	bool shouldNotify = param->tickSamples(numSamples, shouldInterpolateWithFloat(modelStack->addParamId(p)));
 	if (shouldNotify) { // Should always actually be true...
 		ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(p, param);
 		notifyParamModifiedInSomeWay(modelStackWithAutoParam, oldValue, false, true, true);
@@ -154,7 +155,7 @@ void ParamSet::tickTicks(int32_t numTicks, ModelStackWithParamCollection* modelS
 	AutoParam* param = &params[p];
 
 	int32_t oldValue = param->getCurrentValue();
-	bool shouldNotify = param->tickTicks(numTicks);
+	bool shouldNotify = param->tickTicks(numTicks, shouldInterpolateWithFloat(modelStack->addParamId(p)));
 	if (shouldNotify) { // Should always actually be true...
 		ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(p, param);
 		notifyParamModifiedInSomeWay(modelStackWithAutoParam, oldValue, false, true, true);
@@ -365,6 +366,10 @@ void ParamSet::backUpParamToAction(int32_t p, Action* action, ModelStackWithPara
 }
 
 ModelStackWithAutoParam* ParamSet::getAutoParamFromId(ModelStackWithParamId* modelStack, bool allowCreation) {
+	// An ID meant for another kind of collection (or a stale one) mustn't index past params - return "no param"
+	if (modelStack->paramId < 0 || modelStack->paramId >= numParams_) {
+		return modelStack->addAutoParam(nullptr);
+	}
 	return modelStack->addAutoParam(&params[modelStack->paramId]);
 }
 
@@ -374,7 +379,7 @@ void ParamSet::notifyPingpongOccurred(ModelStackWithParamCollection* modelStack)
 
 	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreInterpolating);
 
-	params[p].notifyPingpongOccurred();
+	params[p].notifyPingpongOccurred(shouldInterpolateWithFloat(modelStack->addParamId(p)));
 
 	FOR_EACH_PARAM_END
 }
@@ -529,11 +534,33 @@ void PatchedParamSet::notifyParamModifiedInSomeWay(ModelStackWithAutoParam const
 	}
 }
 
+/// Whether the gold knobs (and automation) turn @p modelStack's param over the upper half of its range only, 0 to its
+/// top: a pulse width, and a virtual analog sine's colour, whose menu goes one way (analogColourIsOneWay())
+static bool knobTurnsUpperHalf(ModelStackWithAutoParam const* modelStack) {
+	if (modelStack == nullptr) {
+		return false;
+	}
+	switch (modelStack->paramId) {
+	case params::LOCAL_OSC_A_PHASE_WIDTH:
+	case params::LOCAL_OSC_B_PHASE_WIDTH:
+		return true;
+	case params::LOCAL_OSC_A_WAVE_INDEX:
+	case params::LOCAL_OSC_B_WAVE_INDEX: {
+		const auto* sound = static_cast<Sound const*>(modelStack->modControllable);
+		return sound != nullptr
+		       && analogColourIsOneWay(sound->synthMode,
+		                               sound->sources[modelStack->paramId - params::LOCAL_OSC_A_WAVE_INDEX].oscType);
+	}
+	default:
+		return false;
+	}
+}
+
 int32_t PatchedParamSet::paramValueToKnobPos(int32_t paramValue, ModelStackWithAutoParam* modelStack) {
-	if (modelStack
-	    && (modelStack->paramId == params::LOCAL_OSC_A_PHASE_WIDTH
-	        || modelStack->paramId == params::LOCAL_OSC_B_PHASE_WIDTH)) {
-		return (paramValue >> 24) - 64;
+	if (knobTurnsUpperHalf(modelStack)) {
+		// (Below 0 only in the virtual analog mode, from a bipolar menu or a sine's colour left negative by a square's:
+		// the knob's bottom, as the menu shows it)
+		return std::max<int32_t>((paramValue >> 24) - 64, -64);
 	}
 	else {
 		return ParamSet::paramValueToKnobPos(paramValue, modelStack);
@@ -541,9 +568,7 @@ int32_t PatchedParamSet::paramValueToKnobPos(int32_t paramValue, ModelStackWithA
 }
 
 int32_t PatchedParamSet::knobPosToParamValue(int32_t knobPos, ModelStackWithAutoParam* modelStack) {
-	if (modelStack
-	    && (modelStack->paramId == params::LOCAL_OSC_A_PHASE_WIDTH
-	        || modelStack->paramId == params::LOCAL_OSC_B_PHASE_WIDTH)) {
+	if (knobTurnsUpperHalf(modelStack)) {
 		int32_t paramValue = 2147483647;
 		if (knobPos < 64) {
 			paramValue = (knobPos + 64) << 24;

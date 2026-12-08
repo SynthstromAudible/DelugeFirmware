@@ -34,11 +34,19 @@ class SoundDrum;
 class NumericLayerScrollingText;
 class Source;
 class Sample;
+namespace deluge::gui {
+
 class MenuItem;
+
+} // namespace deluge::gui
+
+using deluge::gui::MenuItem;
 
 namespace deluge::gui::menu_item {
 class HorizontalMenu;
 }
+
+namespace deluge::gui {
 
 class SampleBrowser final : public Browser {
 public:
@@ -65,9 +73,14 @@ public:
 
 	String lastFilePathLoaded;
 
-	// menus to open when a sample file is selected
+	// menus to open when a sample file is selected. Only valid for one browser session.
+	// should be cleared on exit or failure
 	deluge::gui::menu_item::HorizontalMenu* parentMenuHeadingTo{nullptr};
 	MenuItem* menuItemHeadingTo{nullptr};
+	void clearMenuHeadingTo() {
+		parentMenuHeadingTo = nullptr;
+		menuItemHeadingTo = nullptr;
+	}
 
 	// ui
 	UIType getUIType() override { return UIType::SAMPLE_BROWSER; }
@@ -100,3 +113,8 @@ private:
 };
 
 extern SampleBrowser sampleBrowser;
+
+} // namespace deluge::gui
+
+using deluge::gui::SampleBrowser;
+using deluge::gui::sampleBrowser;

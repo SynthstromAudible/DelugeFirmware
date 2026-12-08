@@ -24,6 +24,8 @@
 #include "storage/multi_range/multisample_range.h"
 #include "util/misc.h"
 
+namespace deluge::gui {
+
 WaveformBasicNavigator waveformBasicNavigator{};
 
 WaveformBasicNavigator::WaveformBasicNavigator() {
@@ -254,3 +256,5 @@ void WaveformBasicNavigator::potentiallyAdjustScrollPosition(bool shouldAllowExt
 		}
 	}
 }
+
+} // namespace deluge::gui

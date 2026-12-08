@@ -70,14 +70,19 @@ public:
 			    l10n::getView(STRING_FOR_OFF),
 			};
 		}
-		return {
+		// In FilterMode's order, Off last (see lpfModeToOption). The lowpass gate only where there are voices to run it
+		deluge::vector<std::string_view> options{
 		    l10n::getView(shortOpt ? STRING_FOR_12DB_LADDER_SHORT : STRING_FOR_12DB_LADDER),
 		    l10n::getView(shortOpt ? STRING_FOR_24DB_LADDER_SHORT : STRING_FOR_24DB_LADDER),
 		    l10n::getView(STRING_FOR_DRIVE),
-		    l10n::getView(shortOpt ? STRING_FOR_SVF_BAND_SHORT : STRING_FOR_SVF_BAND),
-		    l10n::getView(shortOpt ? STRING_FOR_SVF_NOTCH_SHORT : STRING_FOR_SVF_NOTCH),
-		    l10n::getView(STRING_FOR_OFF),
 		};
+		if (soundEditor.currentModControllable->offersLowpassGate()) {
+			options.push_back(l10n::getView(shortOpt ? STRING_FOR_LPG_SHORT : STRING_FOR_LPG));
+		}
+		options.push_back(l10n::getView(shortOpt ? STRING_FOR_SVF_BAND_SHORT : STRING_FOR_SVF_BAND));
+		options.push_back(l10n::getView(shortOpt ? STRING_FOR_SVF_NOTCH_SHORT : STRING_FOR_SVF_NOTCH));
+		options.push_back(l10n::getView(STRING_FOR_OFF));
+		return options;
 	}
 
 private:

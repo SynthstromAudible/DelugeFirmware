@@ -78,9 +78,7 @@ public:
 
 	void setCV2Mode(CVMode mode);
 
-private:
-	void updatePitchBendOutput(bool outputToo = true);
-	// returns -1 if  no pitch
+	// The CV channel that carries pitch. In "both" mode (channel 2) that's CV 1.
 	int32_t getPitchChannel() {
 		auto c = getChannel();
 		if (c > 1) {
@@ -88,16 +86,21 @@ private:
 		}
 		return c;
 	}
+
+private:
+	void updatePitchBendOutput(bool outputToo = true);
 	void setMode(CVInstrumentMode channel) {
 		clearModes();
 		switch (channel) {
 		case CVInstrumentMode::one: {
 			gateMode[0] = GateMode::gate;
 			cvmode[0] = CVMode::pitch;
+			break;
 		}
 		case CVInstrumentMode::two: {
 			gateMode[1] = GateMode::gate;
 			cvmode[1] = CVMode::pitch;
+			break;
 		}
 		case CVInstrumentMode::both: {
 			gateMode[0] = GateMode::gate;
@@ -106,6 +109,7 @@ private:
 			if (cvmode[1] == CVMode::off) {
 				cvmode[1] = CVMode::aftertouch;
 			}
+			break;
 		}
 		}
 	}

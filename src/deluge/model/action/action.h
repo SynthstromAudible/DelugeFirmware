@@ -19,6 +19,8 @@
 
 #include "definitions_cxx.hpp"
 #include "model/scale/note_set.h"
+#include "util/container/enum_to_string_map.hpp"
+
 #include <cstdint>
 
 class Consequence;
@@ -29,7 +31,10 @@ class AutoParam;
 class ConsequenceParamChange;
 class Note;
 class ActionClipState;
-class UI;
+namespace deluge::gui {
+class RootUI;
+} // namespace deluge::gui
+using deluge::gui::RootUI;
 class Instrument;
 class ClipInstance;
 class Song;
@@ -70,6 +75,7 @@ enum class ActionType {
 	NOTEROW_ROTATE,
 	NOTEROW_LENGTH_EDIT,
 	NOTEROW_HORIZONTAL_SHIFT,
+	SECTION_REORDER,
 };
 
 class Action {
@@ -98,6 +104,9 @@ public:
 
 	ActionType type;
 	bool openForAdditions;
+	/// Set by ActionLogger::invalidateLogs(): what this Action recorded may no longer match the song, so it (and every
+	/// older Action in its list) must be deleted instead of reverted.
+	bool stale = false;
 
 	// A bunch of snapshot-things here store their state both before or after the action - because the action could have
 	// changed these
@@ -121,7 +130,8 @@ public:
 
 	// bool inKeyboardView;
 
-	UI* view;
+	// Grouping and navigation use the root view, including for edits made in an overlay.
+	RootUI* view;
 
 	Clip* currentClip; // Watch out - this might get set to NULL
 

@@ -87,6 +87,11 @@ public:
 
 	ClipInstanceVector clipInstances;
 	[[nodiscard]] Clip* getActiveClip() const;
+	/// Which multitrack USB bus this track goes to instead of the main mix: 0 for none (the main mix), or 1 to
+	/// usb_audio::kNumTrackBuses for channels 3/4, 5/6 and 7/8. Shared by all its clips, saved with the song, and only
+	/// acted on while multitrack USB audio is on
+	[[nodiscard]] uint8_t getUSBBus() const { return usbBus_; }
+	void setUSBBus(uint8_t bus) { usbBus_ = bus; }
 	String name; // Contains the display name as the user sees it.
 	             // E.g. on numeric Deluge, SYNT000 will be just "0". Definitely no leading zeros, so not "000".
 	             // On OLED Deluge I thiiink SYNT000 would be "SYNT000"?
@@ -105,8 +110,8 @@ public:
 	uint8_t modKnobMode;
 
 	// Temp stuff for doLaunch()
-	bool alreadyGotItsNewClip;
-	bool isGettingSoloingClip;
+	bool alreadyGotItsNewClip{false};
+	bool isGettingSoloingClip{false};
 
 	bool nextClipFoundShouldGetArmed; // Temp thing for Session::armClipsToStartOrSoloWithQuantization
 
@@ -130,6 +135,7 @@ public:
 	virtual ModControllable* toModControllable() { return nullptr; }
 	virtual bool isSkippingRendering() { return true; } // Not valid for Kits
 	bool clipHasInstance(Clip* clip);
+	void deleteAnyInstancesOfClip(Clip* clip);
 	bool isEmpty(bool displayPopup = true);
 	void clipLengthChanged(Clip* clip, int32_t oldLength);
 	virtual void cutAllSound() {}
@@ -163,7 +169,7 @@ public:
 	virtual void loadCrucialAudioFilesOnly() {} // Caller must check that there is an activeClip.
 
 	// No activeClip needed. Call anytime the Instrument comes into existence on the main list thing
-	virtual void resyncLFOs() {};
+	virtual void resyncLFOs(bool reset_state = false) {};
 
 	virtual void sendMIDIPGM() {};
 	virtual void deleteBackedUpParamManagers(Song* song) {}
@@ -222,14 +228,19 @@ public:
 		return false;
 	}
 	Output* getOutputRecordingThis() { return outputRecordingThisOutput; }
+	// only for audio outputs, will be used for instruments when I implement routing notes between clips
+	virtual void clearRecordingFrom() {}
+	/// Which output this one records from, or nullptr. Only audio outputs ever record from another output.
+	virtual Output* getOutputRecordingFrom() { return nullptr; }
 
 protected:
 	virtual Clip* createNewClipForArrangementRecording(ModelStack* modelStack) = 0;
 	bool recorderIsEchoing{false};
 	// for clearing pointers when this output is deleted
 	Output* outputRecordingThisOutput{nullptr};
-	// only for audio outputs, will be used for instruments when I implement routing notes between clips
-	virtual void clearRecordingFrom() {}
 	Clip* activeClip{nullptr};
 	SampleRecorder* recorder{nullptr};
+
+private:
+	uint8_t usbBus_{0};
 };

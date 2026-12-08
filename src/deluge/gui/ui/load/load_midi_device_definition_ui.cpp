@@ -35,6 +35,8 @@ using namespace deluge;
 
 #define MIDI_DEVICES_DEFINITION_DEFAULT_FOLDER "MIDI_DEVICES/DEFINITION"
 
+namespace deluge::gui {
+
 LoadMidiDeviceDefinitionUI loadMidiDeviceDefinitionUI{};
 
 bool LoadMidiDeviceDefinitionUI::getGreyoutColsAndRows(uint32_t* cols, uint32_t* rows) {
@@ -240,3 +242,5 @@ Error LoadMidiDeviceDefinitionUI::performLoad(bool doClone) {
 
 	return Error::NONE;
 }
+
+} // namespace deluge::gui

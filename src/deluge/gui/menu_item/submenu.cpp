@@ -62,6 +62,12 @@ void Submenu::renderInHorizontalMenu(const SlotPosition& slot) {
 }
 
 void Submenu::drawPixelsForOled() {
+	// The walks below only stop if current_item_ points into our own items. A HorizontalMenuGroup points it into its
+	// child menus' items, so if one is ever drawn vertically, draw nothing rather than walking off through memory
+	if (current_item_ < items.begin() || current_item_ > items.end()) {
+		return;
+	}
+
 	// Collect items before the current item, this is possibly more than we need.
 	etl::vector<MenuItem*, kOLEDMenuNumOptionsVisible> before = {};
 	for (auto it = current_item_ - 1; it != items.begin() - 1 && before.size() < before.capacity(); it--) {
@@ -186,16 +192,21 @@ void Submenu::selectEncoderAction(int32_t offset) {
 
 bool Submenu::shouldForwardButtons() {
 	// Should we deliver buttons to selected menu item instead?
-	return (*current_item_)->isSubmenu() == false && renderingStyle() == RenderingStyle::HORIZONTAL;
+	return renderingStyle() == RenderingStyle::HORIZONTAL && current_item_ != items.end()
+	       && (*current_item_)->isSubmenu() == false;
 }
 
 MenuItem* Submenu::selectButtonPress() {
 	if (shouldForwardButtons()) {
+		// In horizontal menus, some items (e.g. patch cable menus like vibrato)
+		// should enter their own full-screen session before handling SELECT.
+		if ((*current_item_)->allowToBeginSessionFromHorizontalMenu()) {
+			return *current_item_;
+		}
 		return (*current_item_)->selectButtonPress();
 	}
-	else {
-		return *current_item_;
-	}
+
+	return *current_item_;
 }
 
 ActionResult Submenu::buttonAction(deluge::hid::Button b, bool on, bool inCardRoutine) {
@@ -273,6 +284,13 @@ bool Submenu::usesAffectEntire() {
 		return (*current_item_)->usesAffectEntire();
 	}
 	return false;
+}
+
+PatchingSourceShortcutTarget Submenu::getPatchingSourceShortcutTarget(bool previous_press_still_active) const {
+	if (renderingStyle() == RenderingStyle::HORIZONTAL && current_item_ != items.end()) {
+		return (*current_item_)->getPatchingSourceShortcutTarget(previous_press_still_active);
+	}
+	return MenuItem::getPatchingSourceShortcutTarget(previous_press_still_active);
 }
 
 MenuItem* Submenu::patchingSourceShortcutPress(PatchSource s, bool previousPressStillActive) {

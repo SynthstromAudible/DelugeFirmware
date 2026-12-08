@@ -26,6 +26,7 @@
 #include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
+#include "hid/display/screensaver.h"
 #include "hid/hid_sysex.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
@@ -41,15 +42,23 @@ extern "C" {
 #include "RZA1/oled/oled_low_level.h"
 }
 
+namespace deluge::gui {
+
 UITimerManager uiTimerManager{};
+
+} // namespace deluge::gui
+
 extern void inputRoutine();
 extern void batteryLEDBlink();
+
+namespace deluge::gui {
 
 UITimerManager::UITimerManager() {
 	timeNextEvent = 2147483647;
 }
 
 void UITimerManager::routine() {
+	view.handleParamAutomationNotice();
 
 	int32_t timeTilNextEvent = (uint32_t)(timeNextEvent - AudioEngine::audioSampleTimer);
 	if (timeTilNextEvent >= 0) {
@@ -110,6 +119,10 @@ void UITimerManager::routine() {
 
 					break;
 
+				case TimerName::MOD_ENCODER_POPUP_FLUSH:
+					view.flushPendingModEncoderValuePopup();
+					break;
+
 				case TimerName::LED_BLINK:
 				case TimerName::LED_BLINK_TYPE_1:
 					indicator_leds::ledBlinkTimeout(i - util::to_underlying(TimerName::LED_BLINK));
@@ -137,6 +150,10 @@ void UITimerManager::routine() {
 
 				case TimerName::SELECTED_CLIP_PULSE:
 					sessionView.gridPulseSelectedClip();
+					break;
+
+				case TimerName::SELECTED_NOTE_PULSE:
+					instrumentClipView.pulseSelectedNote();
 					break;
 
 				case TimerName::MATRIX_DRIVER:
@@ -221,12 +238,6 @@ void UITimerManager::routine() {
 					setTimer(TimerName::GRAPHICS_ROUTINE, 15);
 					break;
 
-				case TimerName::OLED_LOW_LEVEL:
-					if (deluge::hid::display::have_oled_screen) {
-						oledLowLevelTimerCallback();
-					}
-					break;
-
 				case TimerName::OLED_CONSOLE:
 					if (display->haveOLED()) {
 						auto* oled = static_cast<deluge::hid::display::OLED*>(display);
@@ -237,6 +248,12 @@ void UITimerManager::routine() {
 				case TimerName::OLED_SCROLLING_AND_BLINKING:
 					if (display->haveOLED()) {
 						deluge::hid::display::OLED::scrollingAndBlinkingTimerEvent();
+					}
+					break;
+
+				case TimerName::SCREENSAVER:
+					if (display->haveOLED()) {
+						deluge::hid::display::Screensaver::timerEvent();
 					}
 					break;
 
@@ -300,3 +317,5 @@ void UITimerManager::workOutNextEventTime() {
 
 	timeNextEvent = AudioEngine::audioSampleTimer + (uint32_t)timeTilNextEvent;
 }
+
+} // namespace deluge::gui

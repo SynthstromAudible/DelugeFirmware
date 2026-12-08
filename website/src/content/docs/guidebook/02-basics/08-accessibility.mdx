@@ -1,0 +1,39 @@
+---
+title: "2.8 Accessibility"
+description: "Settings that make the Deluge easier to use with restricted mobility or limited sight."
+sidebar:
+  order: 7
+guidebook:
+  section: "2.8"
+  chapter: 2
+  pdfPages: []
+  printedPages: []
+  firmware: "C1.3.0"
+  communityEquivalent: null
+  mergeStatus: "unreviewed"
+---
+
+import StepFocus from "../../../../components/guidebook/StepFocus.astro"
+import { Badge } from "@astrojs/starlight/components"
+
+<div data-pagefind-filter="source:guidebook" hidden />
+
+<StepFocus />
+
+<Badge text="C1.3" variant="tip" />
+
+The `SETTINGS > DEFAULTS > UI > ACCESSIBILITY` menu changes parts of the Deluge interface to make it easier to use if you have restricted mobility or find the display hard to read.
+
+## Shortcuts
+
+Some shortcuts need you to press an encoder and a button together, which can be awkward with one hand. With `SHORTCUTS` on, the shortcut for restarting playback (or starting it from the current screen) changes from :key[Horizontal + Play] to :key[CrossScreen + Play]. `SHORTCUTS` is off by default.
+
+## Menu highlighting
+
+On OLED, `MENU HIGHLIGHTING` sets how the selected item is marked in menus:
+
+- `FULL INVERSION`: the selected item is shown inverted, light on dark, in every menu.
+- `PARTIAL INVERSION` (the default): as full inversion, but horizontal menus underline the selected setting instead.
+- `NO INVERSION`: nothing is inverted. A vertical bar `|` on the left edge of the display marks the selected item, and horizontal menus underline the selected setting.
+
+See [UI Accessibility Defaults Menu](/features/community_features#329---ui-accessibility-defaults-menu) for the details.

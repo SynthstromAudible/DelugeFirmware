@@ -19,6 +19,7 @@
 
 #include "definitions_cxx.hpp"
 #include "dsp/filter/hpladder.h"
+#include "dsp/filter/lpg.h"
 #include "dsp/filter/lpladder.h"
 #include "dsp/filter/svf.h"
 #include "model/mod_controllable/filters/filter_config.h"
@@ -31,6 +32,7 @@ namespace deluge::dsp::filter {
 
 union LowPass {
 	LpLadderFilter ladder;
+	LpgFilter lpg;
 	SVFilter svf;
 	LowPass() {}
 };
@@ -43,15 +45,23 @@ union HighPass {
 
 class FilterSet {
 public:
-	void reset();
+	FilterSet() { reset(); }
+	void reset() { memset(this, 0, sizeof(FilterSet)); }
+
 	int32_t setConfig(q31_t lpfFrequency, q31_t lpfResonance, FilterMode lpfmode, q31_t lpfMorph, q31_t hpfFrequency,
 	                  q31_t hpfResonance, FilterMode hpfmode, q31_t hpfMorph, q31_t filterGain, FilterRoute routing,
 	                  bool adjustVolumeForHPFResonance, q31_t* overallOscAmplitude);
 
+	/// A lowpass gate in the LPF slot is left out: voices run it in their output loops (see lpg())
 	void renderLong(q31_t* startSample, q31_t* endSample, int32_t numSamples, int32_t sampleIncrememt = 1);
 
 	// expects to receive an interleaved stereo stream
 	void renderLongStereo(q31_t* startSample, q31_t* endSample);
+
+	/// Whether the LPF slot is running the lowpass gate, which only a voice can run: it steps the gate's cell, runs its
+	/// stages in its output loop and takes its level for the VCA (Voice::render), through lpg()
+	[[nodiscard]] bool isLPGOn() const { return LPFOn && lpfMode_ == FilterMode::LPG; }
+	LpgFilter& lpg() { return lpfilter.lpg; }
 
 	// used to check whether the filter is used at all
 	inline bool isLPFOn() { return LPFOn; }
@@ -79,5 +89,25 @@ private:
 
 	bool LPFOn;
 	bool HPFOn;
+
+	// What setConfig() was last given, and returned. The filters only need configuring again when that changes, and
+	// reset() zeroes configValid_, so the first setConfig() after it always configures.
+	struct ConfigArgs {
+		q31_t lpfFrequency;
+		q31_t lpfResonance;
+		q31_t lpfMorph;
+		q31_t hpfFrequency;
+		q31_t hpfResonance;
+		q31_t hpfMorph;
+		q31_t filterGain;
+		FilterMode lpfMode;
+		FilterMode hpfMode;
+		FilterRoute routing;
+		bool driveMayOversample; // The hot ladder's oversampling also depends on AudioEngine::cpuDireness
+		bool operator==(const ConfigArgs&) const = default;
+	};
+	ConfigArgs lastConfig_;
+	q31_t lastFilterGain_;
+	bool configValid_;
 };
 } // namespace deluge::dsp::filter

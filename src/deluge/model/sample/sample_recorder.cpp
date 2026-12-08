@@ -57,7 +57,10 @@ SampleRecorder::~SampleRecorder() {
 	if (sample != nullptr) {
 		detachSample();
 	}
-	outputRecordingFrom->removeRecorder();
+	// Only set when recording from a specific track
+	if (outputRecordingFrom != nullptr) {
+		outputRecordingFrom->removeRecorder();
+	}
 }
 
 // This can be called when this SampleRecorder is destructed routinely - or earlier if we've aborted and the sample file
@@ -108,9 +111,10 @@ void SampleRecorder::detachSample() {
 	sample->removeReason("E400");
 }
 
+// config stuff
 Error SampleRecorder::setup(int32_t newNumChannels, AudioInputChannel newMode, bool newKeepingReasons,
                             bool shouldRecordExtraMargins, AudioRecordingFolder newFolderID, int32_t buttonPressLatency,
-                            Output* outputRecordingFrom_) {
+                            Output* outputRecordingFrom_, RecorderConfig config) {
 
 	outputRecordingFrom = outputRecordingFrom_;
 	keepingReasonsForFirstClusters = newKeepingReasons;
@@ -118,7 +122,7 @@ Error SampleRecorder::setup(int32_t newNumChannels, AudioInputChannel newMode, b
 	folderID = newFolderID;
 
 	// Didn't seem to make a difference forcing this into local RAM
-	void* sample_memory = GeneralMemoryAllocator::get().allocStealable(sizeof(Sample));
+	void* sample_memory = GeneralMemoryAllocator::get().allocStealable<Sample>();
 	if (sample_memory == nullptr) {
 		return Error::INSUFFICIENT_RAM;
 	}
@@ -130,6 +134,7 @@ Error SampleRecorder::setup(int32_t newNumChannels, AudioInputChannel newMode, b
 gotError:
 		sample->~Sample();
 		delugeDealloc(sample_memory);
+		sample = nullptr; // The caller destroys this recorder next, and ~SampleRecorder() detaches any sample
 		return error;
 	}
 
@@ -175,7 +180,7 @@ gotError:
 	// External sources
 	if (mode < AUDIO_INPUT_CHANNEL_FIRST_INTERNAL_OPTION) {
 
-		sourcePos = (int32_t*)AudioEngine::i2sRXBufferPos;
+		sourcePos = AudioEngine::getInputReadPos(mode);
 
 		numSamplesToRunBeforeBeginningCapturing -=
 		    buttonPressLatency; // Compensate for button press latency. We only do this for external sources
@@ -192,7 +197,7 @@ gotError:
 			sourcePos += (SSI_TX_BUFFER_NUM_SAMPLES
 			              << (NUM_MONO_INPUT_CHANNELS_MAGNITUDE + 1)); // I think the +1 was just because it needs to
 			                                                           // move two tx buffers' length for some reason...
-			if (sourcePos >= getRxBufferEnd()) {
+			if (sourcePos >= AudioEngine::getInputBufferEnd(mode)) {
 				sourcePos -= SSI_RX_BUFFER_NUM_SAMPLES << NUM_MONO_INPUT_CHANNELS_MAGNITUDE;
 			}
 		}
@@ -206,7 +211,7 @@ gotError:
 
 				sourcePos +=
 				    numSamplesToRunBeforeBeginningCapturing * NUM_MONO_INPUT_CHANNELS; // This might be negative!
-				if (sourcePos < getRxBufferStart()) {
+				if (sourcePos < AudioEngine::getInputBufferStart(mode)) {
 					sourcePos += SSI_RX_BUFFER_NUM_SAMPLES * NUM_MONO_INPUT_CHANNELS;
 				}
 
@@ -243,7 +248,7 @@ gotError:
 	int32_t lengthSamples = lengthSec * sample->sampleRate;
 	audioDataLengthBytesAsWrittenToFile = lengthSamples * 3 * recordingNumChannels;
 
-	setRecordingThreshold();
+	setRecordingThreshold(config);
 
 	// Riff chunk -------------------------------------------------------
 	writeInt32(&writePos, 0x46464952);                                                               // "RIFF"
@@ -293,12 +298,38 @@ gotError:
 	return Error::NONE;
 }
 
-void SampleRecorder::setRecordingThreshold() {
+StereoFloatSample SampleRecorder::getInputLevels() {
+	// The audio routine only touches the pending levels between calls to this (it isn't run from an interrupt), so
+	// there's no need to guard against it updating them part-way through
+	if (pendingLevelNumSamples > 0) {
+		approxRMSLevel =
+		    envelopeFollower.calcApproxRMSFromMeans(pendingPeakMeanL, pendingPeakMeanR, pendingLevelNumSamples);
+		pendingPeakMeanL = 0;
+		pendingPeakMeanR = 0;
+		pendingLevelNumSamples = 0;
+	}
+	return approxRMSLevel;
+}
+
+void SampleRecorder::setRecordingThreshold(RecorderConfig config) {
+	// reset threshold recording RMS level for both channels
+	approxRMSLevel = {0.0f, 0.0f};
+	pendingPeakMeanL = 0;
+	pendingPeakMeanR = 0;
+	pendingLevelNumSamples = 0;
+
+	if (config.neverUseThreshold) {
+		D_PRINTLN("ignoring threshold");
+	}
+	else {
+		D_PRINTLN("following settings");
+	}
 	// don't use threshold recording if we're resampling internal input
-	if (currentSong->thresholdRecordingMode == ThresholdRecordingMode::OFF
+	if (config.neverUseThreshold || currentSong->thresholdRecordingMode == ThresholdRecordingMode::OFF
 	    || mode >= AUDIO_INPUT_CHANNEL_FIRST_INTERNAL_OPTION) {
 		startValueThreshold = 0;
 		thresholdRecording = false;
+		minThresholdMargin = 0;
 	}
 	else {
 		// max possible sample value = 1 << kBitDepth = 16777216
@@ -328,6 +359,7 @@ void SampleRecorder::setRecordingThreshold() {
 		}
 
 		thresholdRecording = true;
+		minThresholdMargin = std::max<uint32_t>(sample->fileLoopStartSamples, 256);
 	}
 }
 
@@ -354,16 +386,19 @@ aborted:
 
 			detachSample(); // Does not set sample to NULL - we do that below
 
-#if ALPHA_OR_BETA_VERSION
 			// It should be impossible that anyone else still holds a "reason" to this Sample, as we can only be
 			// "aborted" before AudioClip::finishLinearRecording() is called, and it's only then at the AudioClip
 			// becomes a "reason".
-			if (sample->numReasonsToBeLoaded) {
+			bool sampleStillInUse = (sample->numReasonsToBeLoaded != 0);
+#if ALPHA_OR_BETA_VERSION
+			if (sampleStillInUse) {
 				FREEZE_WITH_ERROR("E282");
 			}
 #endif
 
-			if (haveAddedSampleToArray) { // We only add it to the array when the file is created.
+			// If something does still hold a reason, don't delete the Sample out from under it - it'll get freed
+			// through the normal stealable path once its last reason is removed.
+			if (haveAddedSampleToArray && !sampleStillInUse) { // We only add it to the array when the file is created.
 				audioFileManager.deleteUnusedAudioFileFromMemoryIndexUnknown(*sample);
 			}
 
@@ -430,7 +465,7 @@ aborted:
 			}
 			else {
 				const char* name;
-				if (mode < AUDIO_INPUT_CHANNEL_FIRST_INTERNAL_OPTION && !AudioEngine::lineInPluggedIn) {
+				if (AudioEngine::isCodecInput(mode) && !AudioEngine::lineInPluggedIn) {
 					if (AudioEngine::micPluggedIn) {
 						name = "ExtMic";
 					}
@@ -439,9 +474,9 @@ aborted:
 					}
 				}
 				else if (mode == AudioInputChannel::SPECIFIC_OUTPUT) {
-					if (outputRecordingFrom) {
-						name = outputRecordingFrom->name.get();
-					}
+					// The source output can already have let go of this recorder (outputRecordingFrom is then null)
+					// if capture finished before the file got created
+					name = outputRecordingFrom ? outputRecordingFrom->name.get() : inputChannelToString(mode);
 				}
 				else {
 					name = inputChannelToString(mode);
@@ -671,8 +706,7 @@ Error SampleRecorder::finalizeRecordedFile() {
 			}
 
 			// Or, if R is the differential signal of L, do that
-			else if (mode < AUDIO_INPUT_CHANNEL_FIRST_INTERNAL_OPTION && AudioEngine::lineInPluggedIn
-			         && inputLooksDifferential()) {
+			else if (AudioEngine::isCodecInput(mode) && AudioEngine::lineInPluggedIn && inputLooksDifferential()) {
 				D_PRINTLN("subtracting right channel");
 				action = MonitoringAction::SUBTRACT_RIGHT_CHANNEL;
 			}
@@ -703,7 +737,6 @@ Error SampleRecorder::finalizeRecordedFile() {
 
 	// If some processing of the recorded audio data needs to happen...
 	if (lshiftAmount || action != MonitoringAction::NONE) {
-
 		auto closed = this->file->close();
 		if (!closed) {
 			return Error::SD_CARD;
@@ -929,8 +962,9 @@ doFinishCapturing:
 
 				numSamplesThisCycle = std::min(numSamplesThisCycle, samplesLeft);
 			}
-			if (ALPHA_OR_BETA_VERSION && numSamplesThisCycle <= 0) {
+			if (numSamplesThisCycle <= 0) {
 				FREEZE_WITH_ERROR("bbbb");
+				return; // Otherwise numSamples never decreases and we loop forever
 			}
 
 			int32_t bytesPerSample = recordingNumChannels * 3;
@@ -960,11 +994,20 @@ doFinishCapturing:
 				numSamplesThisCycle = std::min(numSamplesThisCycle, samplesTilClusterEnd);
 			}
 
-			if (ALPHA_OR_BETA_VERSION && numSamplesThisCycle <= 0) {
+			if (numSamplesThisCycle <= 0) {
 				FREEZE_WITH_ERROR("aaaa");
+				return; // Otherwise numSamples never decreases and we loop forever
 			}
 
 			std::byte* __restrict__ writePosNow = reinterpret_cast<std::byte*>(writePos);
+
+			// Audio clips only need levels while waiting; the standalone OLED meter also needs them after triggering.
+			// The levels are summed in the loops below, rather than in a second pass over the input, since the input
+			// is usually the codec's uncached RX buffer.
+			const bool measureLevels = thresholdRecording || monitorInputLevels;
+			uint64_t levelSumL = 0;
+			uint64_t levelSumR = 0;
+
 			// Balanced input. For this, we skip a bunch of stat-grabbing, cos we know this is just for AudioClips.
 			// We also know that applyGain is false - that's just for the MIX option
 			if (mode == AudioInputChannel::BALANCED) {
@@ -973,11 +1016,22 @@ doFinishCapturing:
 
 					// Copy the last 24 bits (lower 3 bytes) to writePosNow
 					writePosNow = std::copy_n(&reinterpret_cast<std::byte*>(&rxBalanced)[1], 3, writePosNow);
+
+					if (measureLevels) [[unlikely]] {
+						levelSumL += (sample.l >= 0) ? sample.l : -1 - sample.l;
+						levelSumR += (sample.r >= 0) ? sample.r : -1 - sample.r;
+					}
 				}
 			}
 
 			// Or, all other, non-balanced input types
 			else {
+				// recordSumL / recordSumR already accumulate the absolute values, so take this cycle's levels from
+				// them. They're post-gain, but gain is only applied to internal sources, which never use the threshold
+				// or the level meter.
+				const uint64_t recordSumLBefore = recordSumL;
+				const uint64_t recordSumRBefore = recordSumR;
+
 				for (auto [rxL, rxR] : input.first(numSamplesThisCycle)) {
 					if (applyGain) {
 						rxL = lshiftAndSaturateUnknown(rxL, gainToApply);
@@ -1040,21 +1094,52 @@ doFinishCapturing:
 						}
 					}
 				}
+
+				levelSumL = recordSumL - recordSumLBefore;
+				// mono recordings only measure the channel being recorded
+				levelSumR = (recordingNumChannels == 2) ? recordSumR - recordSumRBefore : levelSumL;
+			}
+			writePos = reinterpret_cast<char*>(writePosNow);
+			numSamplesCaptured += numSamplesThisCycle;
+
+			if (measureLevels) [[unlikely]] {
+				const float numSamplesFloat = numSamplesThisCycle;
+				const float meanL = levelSumL / numSamplesFloat;
+				const float meanR = levelSumR / numSamplesFloat;
+				if (thresholdRecording) {
+					// needed right away, to decide whether to trigger
+					approxRMSLevel = envelopeFollower.calcApproxRMSFromMeans(meanL, meanR, numSamplesThisCycle);
+				}
+				else {
+					// only needed for display, so leave the envelope maths to getInputLevels()
+					pendingPeakMeanL = std::max(pendingPeakMeanL, meanL);
+					pendingPeakMeanR = std::max(pendingPeakMeanR, meanR);
+					pendingLevelNumSamples += numSamplesThisCycle;
+				}
 			}
 
-			// if we're not threshold recording or we're threshold recording and detected audio
-			if (!thresholdRecording || sample->audioStartDetected) {
-				writePos = reinterpret_cast<char*>(writePosNow);
-				numSamplesCaptured += numSamplesThisCycle;
-			}
 			// if we're threshold recording and didn't detect audio in previous cycles
 			// check if there's any audio in this cycle
-			else {
-				StereoFloatSample approxRMSLevel = envelopeFollower.calcApproxRMS(input);
+			if (thresholdRecording) [[unlikely]] {
+				size_t samples_to_copy = minThresholdMargin;
 				if (std::max(approxRMSLevel.l, approxRMSLevel.r) > startValueThreshold) {
-					writePos = reinterpret_cast<char*>(writePosNow);
-					numSamplesCaptured += numSamplesThisCycle;
-					sample->audioStartDetected = true;
+					thresholdRecording = false;
+					samples_to_copy += numSamplesThisCycle;
+				}
+
+				// is this overkill? yes, we could  let the cluster fill up before doing the copy
+				// is there a downside? no - threshold recording only occurs when a single audio clip is being recorded
+				// or the standalone sampler is being used so whatever this is simple
+				if (numSamplesCaptured > minThresholdMargin) {
+					auto* endpos = (char*)writePosNow;
+					ptrdiff_t num_bytes = samples_to_copy * 3 * recordingNumChannels;
+					char* audio_start_pos = endpos - num_bytes;
+					char* cluster_start_pos = &currentRecordCluster->data[sample->audioDataStartPosBytes];
+					if (audio_start_pos > cluster_start_pos) {
+						memcpy(cluster_start_pos, audio_start_pos, num_bytes);
+						writePos = cluster_start_pos + num_bytes;
+						numSamplesCaptured = samples_to_copy;
+					}
 				}
 			}
 
@@ -1069,23 +1154,27 @@ doFinishCapturing:
 }
 
 void SampleRecorder::endSyncedRecording(int32_t buttonLatencyForTempolessRecording) {
+	// Already ending / ended (and once aborted, sample is null), so there's nothing for us to do
+	if (status != RecorderStatus::CAPTURING_DATA) {
 #if ALPHA_OR_BETA_VERSION
-	if (status == RecorderStatus::CAPTURING_DATA_WAITING_TO_STOP) {
-		FREEZE_WITH_ERROR("E272");
-	}
-	else if (status == RecorderStatus::FINISHED_CAPTURING_BUT_STILL_WRITING) {
-		FREEZE_WITH_ERROR("E288");
-	}
-	else if (status == RecorderStatus::COMPLETE) {
-		FREEZE_WITH_ERROR("E289");
-	}
-	else if (status == RecorderStatus::ABORTED) {
-		FREEZE_WITH_ERROR("E290");
-	}
-	else if (status == RecorderStatus::AWAITING_DELETION) {
-		FREEZE_WITH_ERROR("E291");
-	}
+		if (status == RecorderStatus::CAPTURING_DATA_WAITING_TO_STOP) {
+			FREEZE_WITH_ERROR("E272");
+		}
+		else if (status == RecorderStatus::FINISHED_CAPTURING_BUT_STILL_WRITING) {
+			FREEZE_WITH_ERROR("E288");
+		}
+		else if (status == RecorderStatus::COMPLETE) {
+			FREEZE_WITH_ERROR("E289");
+		}
+		else if (status == RecorderStatus::ABORTED) {
+			FREEZE_WITH_ERROR("E290");
+		}
+		else if (status == RecorderStatus::AWAITING_DELETION) {
+			FREEZE_WITH_ERROR("E291");
+		}
 #endif
+		return;
+	}
 
 	if (numSamplesCaptured) {
 		int32_t numMoreSamplesTilEndLoopPoint =
@@ -1123,7 +1212,6 @@ void SampleRecorder::totalSampleLengthNowKnown(uint32_t totalLengthSamples, uint
 
 	sample->lengthInSamples = totalLengthSamples;
 	sample->audioDataLengthBytes = totalLengthSamples * sample->byteDepth * sample->numChannels;
-
 	// when stem recording is done, we want to update the sample loop end position in the sample holder
 	// so that that loop end marker is available right away if you want to load that sample into a kit
 	if (stemExport.writeLoopEndPos()) {
@@ -1138,8 +1226,9 @@ void SampleRecorder::totalSampleLengthNowKnown(uint32_t totalLengthSamples, uint
 		SampleCluster* firstSampleCluster = sample->clusters.getElement(0);
 		Cluster* cluster =
 		    firstSampleCluster->cluster; // It should still be there, cos it hasn't been written to card yet
-		if (ALPHA_OR_BETA_VERSION && !cluster) {
+		if (!cluster) {
 			FREEZE_WITH_ERROR("E274");
+			return; // updateDataLengthInFirstCluster() would dereference it
 		}
 
 		audioDataLengthBytesAsWrittenToFile = sample->audioDataLengthBytes;
@@ -1188,8 +1277,14 @@ Error SampleRecorder::alterFile(MonitoringAction action, int32_t lshiftAmount, u
 	currentReadCluster->numReasonsHeldBySampleRecorder++;
 
 	int32_t numClustersBeforeAction = ((idealFileSizeBeforeAction - 1) >> Cluster::size_magnitude) + 1; // Rounds up
-	if (ALPHA_OR_BETA_VERSION && numClustersBeforeAction > sample->clusters.getNumElements()) {
+	if (numClustersBeforeAction > sample->clusters.getNumElements()) {
+#if ALPHA_OR_BETA_VERSION
 		FREEZE_WITH_ERROR("E286");
+#endif
+		// We'd walk off the end of sample->clusters below, so give back the reason we just took and bail
+		currentReadCluster->numReasonsHeldBySampleRecorder--;
+		audioFileManager.removeReasonFromCluster(*currentReadCluster, "E017");
+		return Error::BUG;
 	}
 
 	Cluster* nextReadCluster = nullptr;

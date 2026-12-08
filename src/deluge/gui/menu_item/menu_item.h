@@ -24,6 +24,10 @@
 #include "model/mod_controllable/mod_controllable_audio.h"
 #include <span>
 
+namespace deluge::gui {
+
+enum class PatchingSourceShortcutTarget { PARAMETER, RANGE, PARENT };
+
 enum class MenuPermission {
 	NO,
 	YES,
@@ -37,6 +41,12 @@ struct SlotPosition {
 	uint8_t height{0};
 };
 
+} // namespace deluge::gui
+
+using deluge::gui::MenuPermission;
+using deluge::gui::PatchingSourceShortcutTarget;
+using deluge::gui::SlotPosition;
+
 class Sound;
 class MultiRange;
 class MIDICable;
@@ -45,6 +55,8 @@ namespace deluge::gui::menu_item {
 class Submenu;
 class HorizontalMenu;
 } // namespace deluge::gui::menu_item
+
+namespace deluge::gui {
 
 /// Base class for all menu items.
 class MenuItem {
@@ -153,6 +165,11 @@ public:
 	///
 	/// @return Blink time period (higher means more delay between flashes), or 255 if we shouldn't blink.
 	virtual uint8_t shouldBlinkPatchingSourceShortcut(PatchSource s, uint8_t* colour) { return 255; }
+	/// Describe shortcut routing without changing the selected source or destination.
+	[[nodiscard]] virtual PatchingSourceShortcutTarget
+	getPatchingSourceShortcutTarget(bool previous_press_still_active) const {
+		return PatchingSourceShortcutTarget::PARAMETER;
+	}
 
 	/// @brief Action to take when a source shortcut is pressed.
 	///
@@ -261,7 +278,7 @@ public:
 	/// @param sound Sound we would edit if we were to be entered.
 	/// @param whichThing Source index within the sound. Usually ignored, but matters for e.g. oscillator and FM
 	/// modulator parameters.
-	virtual bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) { return true; }
+	virtual bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const { return true; }
 
 	/// Internal helper which can draw the standard deluge::gui::menu_item::Submenu layout.
 	static void drawItemsForOled(std::span<std::string_view> options, int32_t selectedOption, int32_t offset = 0);
@@ -319,6 +336,14 @@ public:
 
 	virtual void renderInHorizontalMenu(const SlotPosition& slot) {};
 
+	/// Called on each item of a horizontal menu when that menu closes. Items in a horizontal menu get no session of
+	/// their own, so this is where one can drop state it only keeps while the menu is open
+	virtual void parentMenuClosed() {}
+
+	/// In a horizontal menu, pressing the column button of the item that already has focus acts like SELECT, unless
+	/// this returns false
+	virtual bool columnButtonActsAsSelect() { return true; }
+
 	deluge::gui::menu_item::HorizontalMenu* parent{nullptr};
 
 	virtual bool selectEncoderActionIsPermitted() { return true; }
@@ -331,3 +356,8 @@ public:
 /// @brief  Returns true if the item is relevant using current soundEditor
 /// modControllable and sourceIndex.
 bool isItemRelevant(MenuItem* item);
+
+} // namespace deluge::gui
+
+using deluge::gui::isItemRelevant;
+using deluge::gui::MenuItem;

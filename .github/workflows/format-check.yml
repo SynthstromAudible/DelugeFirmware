@@ -12,8 +12,15 @@ on:
   workflow_dispatch:
 
 jobs:
+  changes:
+    uses: ./.github/workflows/changes.yml
+    permissions:
+      pull-requests: read
+
   formatting-check:
     name: Formatting Check
+    needs: changes
+    if: needs.changes.outputs.firmware == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -30,10 +37,12 @@ jobs:
       - name: Run Ruff format check for Python code
         uses: astral-sh/ruff-action@v3
         with:
+          version: "0.16.0"
           args: "format --check"
           src: "./scripts/ ./contrib ./tests ./src"
 
       - name: Run Ruff lint check for Python code
         uses: astral-sh/ruff-action@v3
         with:
+          version: "0.16.0"
           src: "./scripts/ ./contrib ./tests ./src"

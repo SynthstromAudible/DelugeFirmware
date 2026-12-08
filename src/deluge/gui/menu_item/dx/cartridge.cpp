@@ -33,6 +33,8 @@
 #include <etl/vector.h>
 #include <memory>
 
+namespace deluge::gui {
+
 static bool openFile(std::string_view path, DX7Cartridge* data) {
 	using namespace deluge;
 	using enum deluge::l10n::String;
@@ -80,12 +82,40 @@ static bool openFile(std::string_view path, DX7Cartridge* data) {
 
 	return true;
 }
+
+} // namespace deluge::gui
+
 namespace deluge::gui::menu_item {
 
 DxCartridge dxCartridge{l10n::String::STRING_FOR_DX_CARTRIDGE};
 
 void DxCartridge::beginSession(MenuItem* navigatedBackwardFrom) {
+	loadPatch();
 	readValueAgain();
+}
+
+// Unpacks the currently-selected program into the live DX patch and hard-cuts any sounding voices.
+// Only call this when the selected patch actually changes - NOT from a plain redraw, otherwise an
+// audition note gets cut every time the menu refreshes (e.g. mod-encoder press, display change).
+void DxCartridge::loadPatch() {
+	if (pd == nullptr) {
+		return;
+	}
+
+	DxPatch* patch = soundEditor.currentSource->ensureDxPatch();
+	if (patch == nullptr) {
+		return;
+	}
+	pd->unpackProgram(patch->params, currentValue);
+	soundEditor.currentSound->killAllVoices();
+	Instrument* instrument = getCurrentInstrument();
+	if (instrument->type == OutputType::SYNTH && !instrument->mightExistOnCard) {
+		char name[11];
+		pd->getProgramName(currentValue, name);
+		if (name[0] != 0) {
+			instrument->name.set(name);
+		}
+	}
 }
 
 void DxCartridge::readValueAgain() {
@@ -97,18 +127,6 @@ void DxCartridge::readValueAgain() {
 	}
 	else {
 		drawValue();
-	}
-
-	DxPatch* patch = soundEditor.currentSource->ensureDxPatch();
-	pd->unpackProgram(patch->params, currentValue);
-	soundEditor.currentSound->killAllVoices();
-	Instrument* instrument = getCurrentInstrument();
-	if (instrument->type == OutputType::SYNTH && !instrument->mightExistOnCard) {
-		char name[11];
-		pd->getProgramName(currentValue, name);
-		if (name[0] != 0) {
-			instrument->name.set(name);
-		}
 	}
 }
 
@@ -159,12 +177,13 @@ void DxCartridge::selectEncoderAction(int32_t offset) {
 		scrollPos = std::clamp<int>(newValue - 1, 0, numValues - kOLEDMenuNumOptionsVisible);
 	}
 
+	loadPatch();
 	readValueAgain(); // redraw
 }
 
 MenuItem* DxCartridge::selectButtonPress() {
 	soundEditor.exitCompletely();
-	return nullptr;
+	return NO_NAVIGATION;
 }
 
 } // namespace deluge::gui::menu_item

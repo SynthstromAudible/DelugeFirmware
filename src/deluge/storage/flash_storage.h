@@ -18,6 +18,7 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
+#include "hid/encoder_acceleration.h"
 #include "model/scale/preset_scales.h"
 #include <bitset>
 #include <cstdint>
@@ -28,7 +29,21 @@
 #define PREVIEW_ON 2
 
 enum class Polarity : uint8_t;
+namespace deluge::usb_audio {
+enum class Mode : uint8_t;
+}
 namespace FlashStorage {
+
+// Acceleration caps in hundredths of a step per encoder edge.
+inline constexpr uint16_t kMinEncoderMultiplier = 100;
+inline constexpr uint16_t kMaxGoldEncoderMultiplier = 300;
+inline constexpr uint16_t kMaxBlackEncoderMultiplier = 500;
+inline constexpr uint16_t kDefaultGoldEncoderMultiplier =
+    deluge::hid::encoders::kGoldEncoderAcceleration.max_multiplier * 100;
+inline constexpr uint16_t kDefaultBlackEncoderMultiplier =
+    deluge::hid::encoders::kHorizontalMenuAcceleration.max_multiplier * 100;
+inline constinit uint16_t gold_encoder_multiplier = kDefaultGoldEncoderMultiplier;
+inline constinit uint16_t black_encoder_multiplier = kDefaultBlackEncoderMultiplier;
 
 extern uint8_t defaultScale;
 extern bool audioClipRecordMargins;
@@ -78,19 +93,32 @@ extern MenuHighlighting accessibilityMenuHighlighting;
 
 extern OutputType defaultNewClipType;
 extern bool defaultUseLastClipType;
+/// What the screensaver shows, or OFF to disable it entirely.
+extern ScreensaverMode screensaverMode;
+/// Minutes without physical input before the screensaver appears, kMinScreensaverTimeoutMinutes to
+/// kMaxScreensaverTimeoutMinutes.
+extern uint8_t screensaverTimeoutMinutes;
 
 extern ThresholdRecordingMode defaultThresholdRecordingMode;
 
 extern Polarity defaultPatchCablePolarity;
 
-extern GlobalMIDICommand defaultLoopRecordingCommand;
-
-extern bool defaultUseSharps;
+/// Whether the Deluge offers USB audio to a computer, alongside USB MIDI, and in which configuration. Read when USB
+/// starts up as a peripheral, at power-on - changing it takes effect after a restart
+extern deluge::usb_audio::Mode usbAudioMode;
 
 void readSettings();
 void writeSettings();
 void resetSettings();
-void resetMidiFollowSettings();
+void factoryReset(bool showPopup = true);
 void resetAutomationSettings();
+
+/// True when readSettings() recovered MIDI-follow settings from a pre-c1.3 save, where they lived in flash rather
+/// than in SETTINGS/MIDIFollow.XML. While this holds, the recovered values take precedence over the <settings> block
+/// of any MIDIFollow.XML on the card, and MidiFollow::readDefaultsFromFile() is responsible for persisting them.
+bool areLegacyMidiFollowSettingsPending();
+
+/// Called by MidiFollow::readDefaultsFromFile() once the recovered settings have actually reached the card.
+void clearLegacyMidiFollowSettingsPending();
 
 } // namespace FlashStorage

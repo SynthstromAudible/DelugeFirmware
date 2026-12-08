@@ -27,6 +27,7 @@
 #include "model/clip/clip.h"
 #include "model/song/song.h"
 #include "processing/sound/sound.h"
+#include "processing/sound/synth_mode_traits.h"
 #include "storage/audio/audio_file.h"
 #include "storage/multi_range/multi_range.h"
 
@@ -41,6 +42,7 @@ void FileSelector::beginSession(MenuItem* navigatedBackwardFrom) {
 	}
 
 	if (!openUI(&sampleBrowser)) {
+		sampleBrowser.clearMenuHeadingTo();
 		uiTimerManager.unsetTimer(TimerName::SHORTCUT_BLINK);
 	}
 }
@@ -50,7 +52,7 @@ MenuItem* FileSelector::selectButtonPress() {
 	return NO_NAVIGATION;
 }
 
-bool FileSelector::isRelevant(ModControllableAudio* modControllable, int32_t whichThing) {
+bool FileSelector::isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const {
 	if (getCurrentClip()->type == ClipType::AUDIO) {
 		return true;
 	}
@@ -58,11 +60,9 @@ bool FileSelector::isRelevant(ModControllableAudio* modControllable, int32_t whi
 	const auto sound = static_cast<Sound*>(modControllable);
 	const Source& source = sound->sources[sourceId_];
 
-	if (source.oscType == OscType::WAVETABLE) {
-		return sound->getSynthMode() != SynthMode::FM;
-	}
-
-	return sound->getSynthMode() == SynthMode::SUBTRACTIVE && source.oscType == OscType::SAMPLE;
+	// Browsing can load a sample even when the oscillator currently uses a synth waveform.
+	return synth_mode::allowsSampleOscillators(sound->synthMode)
+	       || (synth_mode::limitsToRingmoddableOscTypes(sound->synthMode) && source.oscType == OscType::WAVETABLE);
 }
 MenuPermission FileSelector::checkPermissionToBeginSession(ModControllableAudio* modControllable, int32_t whichThing,
                                                            ::MultiRange** currentRange) {
@@ -73,11 +73,7 @@ MenuPermission FileSelector::checkPermissionToBeginSession(ModControllableAudio*
 
 	Sound* sound = static_cast<Sound*>(modControllable);
 
-	bool can =
-	    (sound->getSynthMode() == SynthMode::SUBTRACTIVE
-	     || (sound->getSynthMode() == SynthMode::RINGMOD && sound->sources[sourceId_].oscType == OscType::WAVETABLE));
-
-	if (!can) {
+	if (!isRelevant(modControllable, whichThing)) {
 		return MenuPermission::NO;
 	}
 
@@ -92,18 +88,24 @@ void FileSelector::renderInHorizontalMenu(const SlotPosition& slot) {
 void FileSelector::getColumnLabel(StringBuf& label) {
 	if (const auto audioClip = getCurrentAudioClip(); audioClip != nullptr) {
 		if (const auto audioFile = audioClip->sampleHolder.audioFile; audioFile != nullptr) {
-			return label.append(getLastFolderFromPath(audioFile->filePath));
+			label.append(getLastFolderFromPath(audioFile->filePath));
+			return;
 		}
-		return MenuItem::getColumnLabel(label);
+		MenuItem::getColumnLabel(label);
+		return;
 	}
-
+	if (!soundEditor.currentSound) {
+		return;
+	}
 	auto& source = soundEditor.currentSound->sources[sourceId_];
 	if (!source.hasAtLeastOneAudioFileLoaded()) {
-		return MenuItem::getColumnLabel(label);
+		MenuItem::getColumnLabel(label);
+		return;
 	}
 
 	if (source.ranges.getNumElements() > 1) {
-		return label.append("Mult");
+		label.append("Mult");
+		return;
 	}
 
 	auto path = source.ranges.getElement(0)->getAudioFileHolder()->filePath;

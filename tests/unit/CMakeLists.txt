@@ -46,6 +46,7 @@ file(GLOB_RECURSE deluge_SOURCES
         # For value scaling
         ../../src/deluge/gui/menu_item/value_scaling.cpp
         # For scale tests
+        ../../src/deluge/model/scale/accidentals.cpp
         ../../src/deluge/model/scale/musical_key.cpp
         ../../src/deluge/model/scale/note_set.cpp
         ../../src/deluge/model/scale/preset_scales.cpp
@@ -53,6 +54,7 @@ file(GLOB_RECURSE deluge_SOURCES
         ../../src/deluge/model/scale/preset_scales.cpp
         ../../src/deluge/model/scale/scale_change.cpp
         ../../src/deluge/model/scale/scale_mapper.cpp
+        ../../src/deluge/model/scale/scale_degrees.cpp
         # For clip iterator tests
         ../../src/deluge/model/song/clip_iterators.cpp
         # For sync tests
@@ -61,6 +63,27 @@ file(GLOB_RECURSE deluge_SOURCES
         ../../src/deluge/gui/ui/keyboard/chords.cpp
         # For clock output scheduler tests
         ../../src/deluge/playback/clock_output_scheduler.cpp
+        # For name comparison / default naming tests
+        ../../src/deluge/util/name_compare.cpp
+        ../../src/deluge/gui/ui/browser/default_name.cpp
+        # For iterance migration tests (links against the real iterancePresets[]
+        # from lookuptables.cpp, already included above)
+        ../../src/deluge/model/iterance/iterance_migration.cpp
+        # For waveform peak math tests
+        ../../src/deluge/gui/waveform/waveform_peak_math.cpp
+        # For MIDI message / queue tests
+        ../../src/deluge/model/midi/message.cpp
+        ../../src/deluge/io/midi/midi_queue.cpp
+        # For FFT magnitude tests
+        ../../src/deluge/util/fast_pythag.cpp
+        # For note parameter lock tests
+        ../../src/deluge/model/note/note_locks.cpp
+        ../../src/deluge/model/note/note_lock_playback.cpp
+        # For mic velocity's thump detector and echo canceller
+        ../../src/deluge/dsp/mic_velocity/thump_detector.cpp
+        ../../src/deluge/dsp/mic_velocity/echo_canceller.cpp
+        ../../src/deluge/dsp/mic_velocity/velocity_map.cpp
+        ../../src/deluge/dsp/mic_velocity/delay_finder.cpp
 )
 
 add_executable(UnitTests
@@ -68,13 +91,34 @@ add_executable(UnitTests
         scheduler_tests.cpp
         lfo_tests.cpp
         scale_tests.cpp
+        accidentals_tests.cpp
         value_scaling_tests.cpp
         clip_iterator_tests.cpp
         function_tests.cpp
+        volume_param_gain_tests.cpp
+        db_shift_tests.cpp
         sync_tests.cpp
         chord_tests.cpp
         time_tests.cpp
         clock_output_scheduler_tests.cpp
+        name_compare_tests.cpp
+        default_name_tests.cpp
+        encoder_acceleration_tests.cpp
+        rgb_tests.cpp
+        notes_state_tests.cpp
+        iterance_migration_tests.cpp
+        waveform_peak_math_tests.cpp
+        midi_queue_tests.cpp
+        fast_pythag_tests.cpp
+        fast_divide_tests.cpp
+        tick_interpolation_tests.cpp
+        envelope_curve_tests.cpp
+        note_locks_tests.cpp
+        mic_velocity_detector_tests.cpp
+        mic_velocity_echo_tests.cpp
+        mic_velocity_map_tests.cpp
+        mic_velocity_delay_tests.cpp
+        sample_folder_index_tests.cpp
 )
 add_test(NAME UnitTests
         COMMAND UnitTests)
@@ -97,7 +141,12 @@ set_target_properties(UnitTests
 
 target_link_libraries(UnitTests CppUTestExt etl::etl)
 
+# Recordings from a Deluge's internal mic, for the mic velocity tests
+target_compile_definitions(UnitTests PRIVATE MIC_VELOCITY_TEST_DATA="${CMAKE_CURRENT_LIST_DIR}/data/mic_velocity")
+
 # strchr is seemingly different in x86
 target_compile_options(UnitTests PUBLIC
         $<$<COMPILE_LANGUAGE:CXX>:-fpermissive>
 )
+
+add_subdirectory(parameters)

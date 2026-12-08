@@ -24,6 +24,8 @@
 
 class AudioClip;
 
+namespace deluge::gui {
+
 class AudioClipView final : public ClipView, public ClipMinder {
 public:
 	AudioClipView() = default;
@@ -35,7 +37,6 @@ public:
 	bool renderSidebar(uint32_t whichRows, RGB image[][kDisplayWidth + kSideBarWidth],
 	                   uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth]) override;
 	bool setupScroll(uint32_t oldScroll) override;
-	void tellMatrixDriverWhichRowsContainSomethingZoomable() override;
 	[[nodiscard]] bool supportsTriplets() const override { return false; }
 	ClipMinder* toClipMinder() override { return this; }
 
@@ -80,3 +81,8 @@ private:
 };
 
 extern AudioClipView audioClipView;
+
+} // namespace deluge::gui
+
+using deluge::gui::AudioClipView;
+using deluge::gui::audioClipView;

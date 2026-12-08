@@ -18,6 +18,7 @@
 #include "modulation/patch/patch_cable_set.h"
 #include "definitions_cxx.hpp"
 #include "gui/views/view.h"
+#include "hid/display/display.h"
 #include "io/midi/midi_device.h"
 #include "memory/general_memory_allocator.h"
 #include "model/action/action_logger.h"
@@ -299,19 +300,23 @@ goAgainWithoutIncrement:
 				// cable we're looking at right now) also cause the cable whose range/depth we're adjusting (and so also
 				// the param that that goes to) to recompute.
 				Destination* thatDestination = destination + 1;
-				while (thatDestination->destinationParamDescriptor != cableDestination) {
+				Destination* const destinationsEnd = &destinations[globality][numDestinations[globality]];
+				while (thatDestination < destinationsEnd
+				       && thatDestination->destinationParamDescriptor != cableDestination) {
 					thatDestination++;
+				}
 
-#if ALPHA_OR_BETA_VERSION
-					// If getting crashes here, well I previously fixed a bug where sometimes the range-adjust*ed* cable
-					// was not "allowed", so was not present here, but the adjust*ing* cable still was here, which this
-					// code can't handle. So check that again?
-					if (thatDestination >= (&destinations[globality][numDestinations[globality]])) {
+				// If getting here, well I previously fixed a bug where sometimes the range-adjust*ed* cable was not
+				// "allowed", so was not present here, but the adjust*ing* cable still was here, which this code can't
+				// handle. Don't write past the end of the array - just skip linking it.
+				if (thatDestination >= destinationsEnd) {
+					if constexpr (ALPHA_OR_BETA_VERSION) {
 						FREEZE_WITH_ERROR("E434");
 					}
-#endif
 				}
-				thatDestination->sources |= destination->sources;
+				else {
+					thatDestination->sources |= destination->sources;
+				}
 
 				// And, any time the cable whose range we're adjusting recomputes, we need to also recompute its range
 				// so that that value is handy.
@@ -335,7 +340,9 @@ goAgainWithoutIncrement:
 		if (patchCables[c].param.isAutomated()) {
 			flagCable(modelStack->summary->whichParamsAreAutomated, c);
 
-			if (patchCables[c].param.hasInterpolationIncrement()) {
+			int32_t paramId = getParamId(patchCables[c].destinationParamDescriptor, patchCables[c].from);
+			if (patchCables[c].param.hasInterpolationIncrement(
+			        shouldInterpolateWithFloat(modelStack->addParamId(paramId)))) {
 				flagCable(modelStack->summary->whichParamsAreInterpolating, c);
 			}
 		}
@@ -469,6 +476,8 @@ void PatchCableSet::deletePatchCable(ModelStackWithParamCollection const* modelS
 	for (int32_t c = numUsablePatchCables; c < numPatchCables - 1; c++) {
 		if (patchCables[c].destinationParamDescriptor.isNull()) {
 			memcpy(&patchCables[c], &patchCables[numPatchCables - 1], sizeof(PatchCable));
+			// The moved cable's automation now belongs to slot c - don't let the old slot free it too
+			patchCables[numPatchCables - 1].param.nodes.init();
 			break;
 		}
 	}
@@ -575,7 +584,7 @@ void PatchCableSet::tickSamples(int32_t numSamples, ModelStackWithParamCollectio
 	ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(paramId, param);
 
 	int32_t oldValue = param->getCurrentValue();
-	bool shouldNotify = param->tickSamples(numSamples);
+	bool shouldNotify = param->tickSamples(numSamples, shouldInterpolateWithFloat(modelStackWithAutoParam));
 	if (shouldNotify) { // Should always actually be true...
 		notifyParamModifiedInSomeWay(modelStackWithAutoParam, oldValue, false, true, true);
 	}
@@ -670,7 +679,7 @@ void PatchCableSet::trimToLength(uint32_t newLength, ModelStackWithParamCollecti
 	ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(paramId, param);
 	param->trimToLength(newLength, action, modelStackWithAutoParam);
 
-	if (!param->hasInterpolationIncrement()) {
+	if (!param->hasInterpolationIncrement(shouldInterpolateWithFloat(modelStackWithAutoParam))) {
 		unflagCable(modelStack->summary->whichParamsAreInterpolating, c);
 
 		bool stillAutomated = param->isAutomated();
@@ -736,7 +745,7 @@ void PatchCableSet::processCurrentPos(ModelStackWithParamCollection* modelStack,
 		int32_t ticksTilNextEventThisCable = param->processCurrentPos(modelStackWithAutoParam, reversed, didPingpong);
 		ticksTilNextEvent = std::min(ticksTilNextEvent, ticksTilNextEventThisCable);
 
-		if (param->hasInterpolationIncrement()) {
+		if (param->hasInterpolationIncrement(shouldInterpolateWithFloat(modelStackWithAutoParam))) {
 			flagCable(modelStack->summary->whichParamsAreInterpolating, c);
 		}
 		FOR_EACH_PARAM_END
@@ -806,6 +815,7 @@ done:
 
 void PatchCableSet::readPatchCablesFromFile(Deserializer& reader, int32_t readAutomationUpToPos) {
 	numPatchCables = 0;
+	bool skippedCables = false;
 
 	// These are for loading in old-format presets, back when only one "range adjustable cable" was allowed.
 	PatchSource rangeAdjustableCableS = PatchSource::NOT_AVAILABLE;
@@ -813,11 +823,11 @@ void PatchCableSet::readPatchCablesFromFile(Deserializer& reader, int32_t readAu
 
 	char const* tagName;
 	reader.match('[');
-	while (reader.match('{') && *(tagName = reader.readNextTagOrAttributeName())
-	       && numPatchCables < kMaxNumPatchCables) { // box and name.
+	while (reader.match('{') && *(tagName = reader.readNextTagOrAttributeName())) { // box and name.
 		if (!strcmp(tagName, "patchCable")) {
 			reader.match('{'); // inner object value.
 			int32_t numCablesAtStartOfThing = numPatchCables;
+			bool skippedDepthCable = false;
 
 			PatchSource source = PatchSource::NONE;
 			ParamDescriptor destinationParamDescriptor;
@@ -847,8 +857,7 @@ void PatchCableSet::readPatchCablesFromFile(Deserializer& reader, int32_t readAu
 				}
 				else if (!strcmp(tagName, "depthControlledBy")) {
 					reader.match('[');
-					while (reader.match('{') && *(tagName = reader.readNextTagOrAttributeName())
-					       && numPatchCables < kMaxNumPatchCables - 1) {
+					while (reader.match('{') && *(tagName = reader.readNextTagOrAttributeName())) {
 						if (!strcmp(tagName, "patchCable")) {
 							reader.match('{');
 							PatchSource rangeSource = PatchSource::NONE;
@@ -874,6 +883,12 @@ void PatchCableSet::readPatchCablesFromFile(Deserializer& reader, int32_t readAu
 									if (patchCables[c].from == rangeSource) {
 										goto doneWithThisRangeCable;
 									}
+								}
+
+								// Reserve a slot for the cable whose depth this one controls.
+								if (numPatchCables >= kMaxNumPatchCables - 1) {
+									skippedDepthCable = true;
+									goto doneWithThisRangeCable;
 								}
 
 								// And write this range-adjusting cable's details
@@ -911,6 +926,12 @@ doneWithThisRangeCable:
 						goto abandonThisCable;
 					}
 				}
+
+				if (numPatchCables >= kMaxNumPatchCables) {
+					skippedCables = true;
+					goto abandonThisCable;
+				}
+				skippedCables |= skippedDepthCable;
 
 				if (rangeAdjustable) {
 					rangeAdjustableCableS = source;
@@ -953,6 +974,10 @@ abandonThisCable:
 				                                                                  rangeAdjustableCableS);
 			}
 		}
+	}
+
+	if (skippedCables) {
+		display->displayError(Error::TOO_MANY_PATCH_CABLES);
 	}
 }
 
@@ -998,7 +1023,7 @@ void PatchCableSet::writePatchCablesToFile(Serializer& writer, bool writeAutomat
 
 				writer.writeOpeningTagBeginning("patchCable", true);
 				writer.writeAttribute("source", sourceToString(patchCables[d].from));
-				writer.writeAttribute("polarity", polarityToString(patchCables[c].polarity).data());
+				writer.writeAttribute("polarity", polarityToString(patchCables[d].polarity).data());
 				writer.insertCommaIfNeeded();
 				writer.write("\n");
 				writer.printIndents();
@@ -1139,7 +1164,7 @@ void PatchCableSet::nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t offset,
 
 	param->nudgeNonInterpolatingNodesAtPos(pos, offset, lengthBeforeLoop, action, modelStackWithParam);
 
-	if (!param->hasInterpolationIncrement()) {
+	if (!param->hasInterpolationIncrement(shouldInterpolateWithFloat(modelStackWithParam))) {
 		unflagCable(modelStack->summary->whichParamsAreInterpolating, c);
 
 		bool stillAutomated = param->isAutomated();
@@ -1175,7 +1200,8 @@ void PatchCableSet::notifyPingpongOccurred(ModelStackWithParamCollection* modelS
 	ParamCollection::notifyPingpongOccurred(modelStack);
 
 	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreInterpolating)
-	patchCables[c].param.notifyPingpongOccurred();
+	int32_t paramId = getParamId(patchCables[c].destinationParamDescriptor, patchCables[c].from);
+	patchCables[c].param.notifyPingpongOccurred(shouldInterpolateWithFloat(modelStack->addParamId(paramId)));
 	FOR_EACH_PARAM_END
 }
 

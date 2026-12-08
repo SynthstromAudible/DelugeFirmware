@@ -29,7 +29,7 @@ void KeyboardLayoutInKey::evaluatePads(PressedPad presses[kMaxNumKeyboardPadPres
 	for (int32_t idxPress = 0; idxPress < kMaxNumKeyboardPadPresses; ++idxPress) {
 		auto pressed = presses[idxPress];
 		if (pressed.active && pressed.x < kDisplayWidth) {
-			enableNote(noteFromCoords(pressed.x, pressed.y), velocity);
+			enableNote(noteFromCoords(pressed.x, pressed.y), velocityFor(pressed));
 		}
 	}
 
@@ -117,6 +117,7 @@ void KeyboardLayoutInKey::renderPads(RGB image[][kDisplayWidth + kSideBarWidth])
 			// If highlighting notes is active, do it
 			else if (runtimeFeatureSettings.get(RuntimeFeatureSettingType::HighlightIncomingNotes)
 			             == RuntimeFeatureStateToggle::On
+			         && note < kHighestKeyboardNote // The top pads can go past the end of the highlight array
 			         && getHighlightedNotes()[note] != 0) {
 				image[y][x] = colourSource.adjust(getHighlightedNotes()[note], 1);
 			}

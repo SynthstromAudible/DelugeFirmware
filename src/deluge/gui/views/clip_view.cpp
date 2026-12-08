@@ -23,6 +23,7 @@
 #include "gui/views/view.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
+#include "hid/led/pad_leds.h"
 #include "memory/general_memory_allocator.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
@@ -31,6 +32,8 @@
 #include "playback/mode/playback_mode.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
+
+namespace deluge::gui {
 
 uint32_t ClipView::getMaxZoom() {
 	return getCurrentClip()->getMaxZoom();
@@ -42,10 +45,16 @@ uint32_t ClipView::getMaxLength() {
 
 void ClipView::focusRegained() {
 	ClipNavigationTimelineView::focusRegained();
+	// Returning from a shortcut menu starts a fresh overview if Shift is still active (including sticky Shift).
+	exitedShortcutOverview = false;
+	// Browsers can draw directly onto the pad image, even without a waveform preview.
+	uiNeedsRendering(this);
 }
 
 ActionResult ClipView::buttonAction(deluge::hid::Button b, bool on, bool inCardRoutine) {
 	using namespace deluge::hid::button;
+
+	maybeStartShortcutOverview(b, on);
 
 	// Horizontal encoder button press-down - don't let it do its zoom level thing if zooming etc not currently
 	// accessible
@@ -69,7 +78,11 @@ ActionResult ClipView::buttonAction(deluge::hid::Button b, bool on, bool inCardR
 	return ActionResult::DEALT_WITH;
 }
 
+} // namespace deluge::gui
+
 extern bool allowResyncingDuringClipLengthChange;
+
+namespace deluge::gui {
 
 // Check newLength valid before calling this
 Action* ClipView::lengthenClip(int32_t newLength) {
@@ -94,8 +107,9 @@ Action* ClipView::lengthenClip(int32_t newLength) {
 		ActionType actionType = (newLength < getCurrentClip()->loopLength) ? ActionType::CLIP_LENGTH_DECREASE
 		                                                                   : ActionType::CLIP_LENGTH_INCREASE;
 
-		// If we are in middle of PATTERN_PASTE Action -> Resize need to be part of preview Pattern
-		if (actionLogger.firstAction[BEFORE]->type == ActionType::PATTERN_PASTE) {
+		// If we are in middle of PATTERN_PASTE Action -> Resize need to be part of preview Pattern. (The undo log can
+		// be empty - e.g. after the revert above, or on a fresh song.)
+		if (actionLogger.firstAction[BEFORE] && actionLogger.firstAction[BEFORE]->type == ActionType::PATTERN_PASTE) {
 			actionType = ActionType::PATTERN_PASTE;
 		}
 
@@ -125,8 +139,8 @@ Action* ClipView::shortenClip(int32_t newLength) {
 
 	Action* action = nullptr;
 
-	// If we are in middle of pasting Pattern ACtion -> Resize is part of preview Pattern
-	if (actionLogger.firstAction[BEFORE]->type == ActionType::PATTERN_PASTE) {
+	// If we are in middle of pasting Pattern ACtion -> Resize is part of preview Pattern (the undo log can be empty)
+	if (actionLogger.firstAction[BEFORE] && actionLogger.firstAction[BEFORE]->type == ActionType::PATTERN_PASTE) {
 		action = actionLogger.getNewAction(ActionType::PATTERN_PASTE, ActionAddition::ALLOWED);
 	}
 	else {
@@ -145,6 +159,7 @@ Action* ClipView::shortenClip(int32_t newLength) {
 
 ActionResult ClipView::horizontalEncoderAction(int32_t offset) {
 
+	stopShortcutOverview();
 	// Shift button pressed - edit length
 	if (isNoUIModeActive() && !Buttons::isButtonPressed(deluge::hid::button::Y_ENC)
 	    && Buttons::isShiftButtonPressed()) {
@@ -387,3 +402,77 @@ int32_t ClipView::getTickSquare() {
 
 	return newTickSquare;
 }
+
+void ClipView::maybeStartShortcutOverview(deluge::hid::Button b, bool on) {
+	// Instrument changes keep the Shift overview active and refresh it for the new instrument.
+	const bool changingInstrument =
+	    Buttons::isShiftButtonPressed()
+	    && (b == hid::button::SYNTH || b == hid::button::KIT || b == hid::button::MIDI || b == hid::button::CV);
+	// Handle both Shift edges because releasing physical Shift can leave sticky Shift active.
+	if ((b == hid::button::SHIFT || changingInstrument)
+	    && runtimeFeatureSettings.get(RuntimeFeatureSettingType::ShortcutOverlay)
+	           == static_cast<uint32_t>(RuntimeFeatureStateShortcutOverlay::MenuAndClip)) {
+		exitedShortcutOverview = false;
+		uiNeedsRendering(this);
+	}
+	else if (on) {
+		// A release may belong to the button that closed a menu; keep the restored overview visible.
+		stopShortcutOverview();
+	}
+}
+
+void ClipView::stopShortcutOverview() {
+	exitedShortcutOverview = true;
+
+	if (renderedShortcutOverview) {
+		uiNeedsRendering(this);
+	}
+}
+
+bool ClipView::getGreyoutColsAndRows(uint32_t* cols, uint32_t* rows) {
+	if (getCurrentUI() == this && (getUIType() == UIType::INSTRUMENT_CLIP || getUIType() == UIType::AUDIO_CLIP)
+	    && shouldRenderShortcutsOverview()) {
+		*cols = 0xFFFFFFFF;
+		*rows = 0;
+		return true;
+	}
+	return false;
+}
+
+bool ClipView::shouldRenderShortcutsOverview() const {
+	return getCurrentUI() == this
+	       && runtimeFeatureSettings.get(RuntimeFeatureSettingType::ShortcutOverlay)
+	              == static_cast<uint32_t>(RuntimeFeatureStateShortcutOverlay::MenuAndClip)
+	       && Buttons::isShiftButtonPressed() && !exitedShortcutOverview;
+}
+
+bool ClipView::maybeRenderShortcutsOverview(uint32_t whichRows, RGB image[][kDisplayWidth + kSideBarWidth],
+                                            uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth],
+                                            bool drawUndefinedArea) {
+	// Restore the underlying UI grey-out when the overlay disappears.
+	if (renderedShortcutOverview && !shouldRenderShortcutsOverview()) {
+		PadLEDs::reassessGreyout();
+	}
+	if (shouldRenderShortcutsOverview()) {
+		renderedShortcutOverview = true;
+		D_PRINTLN("rendering shortcuts for %x", getModControllableAudioOrNone());
+		SoundEditor::renderMainShortcutsOnly(getModControllableAudioOrNone(), image, occupancyMask,
+		                                     SoundEditor::shouldEditKitAffectEntire());
+		return true;
+	}
+	if (renderedShortcutOverview) {
+		for (int32_t yDisplay = 0; yDisplay < kDisplayHeight; yDisplay++) {
+			if (whichRows & (1 << yDisplay)) {
+				// clear this row of the pad image
+				std::fill(image[yDisplay], image[yDisplay] + kDisplayWidth + kSideBarWidth, gui::colours::black);
+				if (occupancyMask) {
+					memset(occupancyMask[yDisplay], 0, kDisplayWidth + kSideBarWidth);
+				}
+			}
+		}
+		renderedShortcutOverview = false;
+	}
+	return false;
+}
+
+} // namespace deluge::gui

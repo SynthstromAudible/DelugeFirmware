@@ -26,6 +26,8 @@
 #include "processing/engines/audio_engine.h"
 #include "storage/audio/audio_file_manager.h"
 #include "storage/storage_manager.h"
+#include <array>
+#include <cstddef>
 #include <cstring>
 #include <new>
 
@@ -39,20 +41,6 @@ Instrument::~Instrument() {
 // Returns whether subslot changed
 void Instrument::beenEdited(bool shouldMoveToEmptySlot) {
 	editedByUser = true;
-}
-
-void Instrument::deleteAnyInstancesOfClip(InstrumentClip* clip) {
-	int32_t i = 0;
-
-	while (i < clipInstances.getNumElements()) {
-		ClipInstance* instance = clipInstances.getElement(i);
-		if (instance->clip == clip) {
-			clipInstances.deleteAtIndex(i);
-		}
-		else {
-			i++;
-		}
-	}
 }
 
 bool Instrument::writeDataToFile(Serializer& writer, Clip* clipForSavingOutputOnly, Song* song) {
@@ -86,7 +74,7 @@ bool Instrument::writeDataToFile(Serializer& writer, Clip* clipForSavingOutputOn
 		if (!name.isEmpty()) {
 			writer.writeAttribute("presetName", name.get());
 		}
-		else if (type == OutputType::CV) {
+		if (type == OutputType::CV) {
 			char const* slotXMLTag = getSlotXMLTag();
 
 			writer.writeAttribute(slotXMLTag, ((NonAudioInstrument*)this)->getChannel());
@@ -195,4 +183,21 @@ Error Instrument::setupDefaultAudioFileDir() {
 	// TODO: (Kate) Why is OutputType getting converted to ThingType here???
 	audioFileManager.thingBeginningLoading(static_cast<ThingType>(type));
 	return Error::NONE;
+}
+
+PLACE_SDRAM_TEXT void Instrument::clearMonoExpression() {
+	auto* manager = getParamManager(currentSong);
+	if (manager == nullptr) { // A CV instrument may have no clips.
+		return;
+	}
+	auto* expression = manager->getExpressionParamSet();
+	if (expression == nullptr) {
+		return;
+	}
+	alignas(ModelStackWithAutoParam) std::array<std::byte, MODEL_STACK_MAX_SIZE> memory{};
+	auto* stack = setupModelStackWithSong(memory.data(), currentSong)
+	                  ->addTimelineCounter(getActiveClip())
+	                  ->addOtherTwoThingsButNoNoteRow(toModControllable(), manager)
+	                  ->addParamCollection(expression, manager->getExpressionParamSetSummary());
+	expression->clearValues(stack);
 }

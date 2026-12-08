@@ -21,6 +21,8 @@
 #include "hid/button.h"
 #include "model/clip/clip.h"
 
+namespace deluge::gui {
+
 class RenameClipUI final : public RenameUI {
 public:
 	RenameClipUI(const char* title_) : RenameUI(title_) {};
@@ -32,3 +34,8 @@ protected:
 };
 
 extern RenameClipUI renameClipUI;
+
+} // namespace deluge::gui
+
+using deluge::gui::RenameClipUI;
+using deluge::gui::renameClipUI;

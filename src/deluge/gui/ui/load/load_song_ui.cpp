@@ -20,6 +20,7 @@
 #include "extern.h"
 #include "gui/colour/colour.h"
 #include "gui/l10n/l10n.h"
+#include "gui/ui/audio_recorder.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/session_view.h"
@@ -40,6 +41,7 @@
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/stem_export/stem_export.h"
 #include "scheduler_api.h"
 #include "storage/audio/audio_file_manager.h"
 #include "storage/file_item.h"
@@ -48,7 +50,11 @@
 #include "util/try.h"
 #include <string.h>
 
+namespace deluge::gui {
+
 LoadSongUI loadSongUI{};
+
+} // namespace deluge::gui
 
 extern void songLoaded(Song* song);
 extern void setUIForLoadedSong(Song* song);
@@ -59,6 +65,8 @@ extern void setupBlankSong();
 
 using namespace deluge::gui;
 namespace encoders = deluge::hid::encoders;
+
+namespace deluge::gui {
 
 LoadSongUI::LoadSongUI() {
 	qwertyAlwaysVisible = false;
@@ -164,8 +172,7 @@ void LoadSongUI::enterKeyPress() {
 	}
 
 	else {
-		LoadUI::enterKeyPress(); // Converts name to numeric-only if it was typed as text
-		performLoad();           // May fail
+		performLoad(); // May fail
 		if (FlashStorage::defaultStartupSongMode == StartupSongMode::LASTOPENED) {
 			runtimeFeatureSettings.writeSettingsToFile();
 		}
@@ -258,6 +265,12 @@ void LoadSongUI::queueLoadNextSongIfAvailable(int8_t offset) {
 	}
 	if (fileIndexSelected == -1) {
 		// If no song is loaded/selected yet, we have nothing to do
+		return;
+	}
+	if (stemExport.processStarted || isUIOpen(&audioRecorder)) {
+		// These wait in a yield() - which runs the MIDI task that called us - while holding pointers into the current
+		// song (the clip, output or drum being exported; the sound being recorded into). Swapping in the next song
+		// would free them.
 		return;
 	}
 	doQueueLoadNextSongIfAvailable(offset);
@@ -449,11 +462,11 @@ gotErrorAfterCreatingSong:
 		preLoadedSong->loadAllSamples(true);
 	}
 
-	// Ensure all AudioFile Clusters needed for new song are loaded
+	// Ensure the first Clusters of the new song's Samples are loaded, so they can start instantly
 #ifdef USE_TASK_MANAGER
-	yieldWithTimeout([]() { return !(audioFileManager.loadingQueueHasAnyLowestPriorityElements()); }, 5);
+	yieldWithTimeout([]() { return !(audioFileManager.loadingQueueHasAnySampleStarts()); }, 5);
 #else
-	while (audioFileManager.loadingQueueHasAnyLowestPriorityElements() && count < 1024) {
+	while (audioFileManager.loadingQueueHasAnySampleStarts() && count < 1024) {
 		audioFileManager.loadAnyEnqueuedClusters();
 		routineForSD();
 		count++;
@@ -461,6 +474,11 @@ gotErrorAfterCreatingSong:
 #endif
 
 	preLoadedSong->name.set(&enteredText);
+
+	// The Song is complete now, so a launch event may swap it in from here on. After that preLoadedSong is null, so
+	// keep our own pointer for loading the rest of its samples below.
+	Song* newSong = preLoadedSong;
+	preLoadedSongIsComplete = true;
 
 	Song* toDelete = currentSong;
 
@@ -501,7 +519,7 @@ gotErrorAfterCreatingSong:
 		// rest of the samples which weren't needed right away. (though we might run out of RAM cos we haven't discarded
 		// all the old samples yet)
 		AudioEngine::logAction("asking for samples");
-		preLoadedSong->loadAllSamples(true);
+		newSong->loadAllSamples(true);
 		AudioEngine::logAction("waiting for samples");
 #ifdef USE_TASK_MANAGER
 		// make sure we don't get stuck
@@ -939,3 +957,5 @@ ActionResult LoadSongUI::padAction(int32_t x, int32_t y, int32_t on) {
 	}
 	return ActionResult::DEALT_WITH;
 }
+
+} // namespace deluge::gui
