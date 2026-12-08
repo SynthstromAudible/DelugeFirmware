@@ -194,6 +194,8 @@ public:
 	/// @brief Play @p value without touching the base: a transient effect (stutter, a sample preview's adopted
 	/// volume), or what a lane played carried across a rebuild of its owner.
 	void setPlayed(int32_t value) { play_.value = value; }
+	/// @brief The whole cursor (value, interpolation, override), as a player that played the lane hands it back.
+	void setPlayState(const deluge::project::lane_play::PlayState& state) { play_ = state; }
 
 	inline bool isAutomated(const deluge::project::DocAutoParam& doc) { return std::ssize(doc.nodes) != 0; }
 	inline bool isAutomated(deluge::project::LaneView lane) { return !lane.empty(); }

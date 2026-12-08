@@ -6696,6 +6696,20 @@ void midiClipCCsTarget(Song* song) {
 		check(deluge::output_trace::midi.count - sentBefore == (song->isOutputActiveInArrangement(&midi) ? 1u : 0u),
 		      "midi-clip-ccs: one CC sent for one edit");
 		check(players::shownValue(*lane) == value, "midi-clip-ccs: the player plays the edit");
+		// Released (a launch of another clip), the CC set's manager cursor holds what played: a later launch's seek
+		// compares against it to decide which CCs to send, as next's cursor, which the manager stepped, did
+		// (the cursor made stale, as a device's is once the player steps the lane and no manager does)
+		block();
+		const int32_t played = midi.clip_player().played(*ccs, 74).value_or(value);
+		{
+			AudioExcludedSection section;
+			lane->autoParam->setPlayed(played ^ 0x1000);
+			midi.clip_player().unbind();
+		}
+		check(lane->autoParam->play_state().value == played,
+		      "midi-clip-ccs: a released CC block leaves its manager cursor where it played");
+		ccs->noteSetChanged(); // the walk binds it again
+		block();
 		actionLogger.deleteAllLogs();
 		return;
 	}
@@ -6717,6 +6731,16 @@ void songParamsTarget(Song* song) {
 	}
 	block();
 	check(song->track_player().plays(song->paramManager), "song-params: the song's set plays from its track player");
+	// A song swapped in with nothing announced after it (a load publishes before an armed swap, whose old song's blocks
+	// take the announcements) is bound at the next block all the same
+	{
+		AudioExcludedSection section;
+		song->track_player().unbind();
+	}
+	block();
+	block();
+	check(song->track_player().plays(song->paramManager),
+	      "song-params: the song's player binds at the next block with nothing announced (a song swap)");
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithAutoParam* lane =
 	    song->setupModelStackWithSongAsTimelineCounter(memory)->getUnpatchedAutoParamFromId(UNPATCHED_DELAY_AMOUNT);
@@ -6753,6 +6777,31 @@ void songParamsTarget(Song* song) {
 	      "song-params: the step keeps the player's unautomated value");
 	deluge::edits::SetParamValue back{*address, before, 0, 0, deluge::edits::SetParamValue::Resolve::WRITE};
 	(void)deluge::edits::apply(ctx, back);
+	block();
+
+	// Leaving automation mode (the arranger stopped, session played) puts the master's unautomated values back where
+	// the player plays them, not only in the manager's cursor
+	song->setParamsInAutomationMode(true); // backs up `before`
+	ParamCollection& globals = *lane->paramCollection;
+	{
+		deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+		(void)deluge::project::setNodeAtPos(*lane->doc(), 0, before ^ 0x10000000, false);
+	}
+	deluge::modulation::markLanesChanged(globals);
+	deluge::modulation::publishDirtyLanes(true);
+	block();
+	players::postPlayed(globals, UNPATCHED_DELAY_AMOUNT, players::PlayerCommand::Kind::TEMPORARY,
+	                    before ^ 0x10000000); // where the arranger's automation left it
+	song->setParamsInAutomationMode(false);
+	block();
+	check(song->track_player().unpatched(UNPATCHED_DELAY_AMOUNT) == before,
+	      "song-params: leaving automation mode puts the master's unautomated value back in its player");
+	{
+		deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+		lane->doc()->nodes.clear();
+	}
+	deluge::modulation::markLanesChanged(globals);
+	deluge::modulation::publishDirtyLanes(true);
 	block();
 	actionLogger.deleteAllLogs();
 }

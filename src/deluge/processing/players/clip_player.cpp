@@ -177,6 +177,9 @@ void ClipPlayer::bind_clip_block(Block& block, const BlockKind& kind, ParamColle
 		}
 		ParamCollection* old = block.set().source().collection();
 		old->notePlayedTo(block.engine.at().pos, block.engine.at().length);
+		if (block.kind != nullptr && block.kind->keeps_manager_schedule) {
+			block.set().return_cursors(); // a later seek sends what differs from where it played
+		}
 		if (old->binding() == this) {
 			old->setBinding(nullptr);
 		}
@@ -191,9 +194,13 @@ void ClipPlayer::bind_clip_block(Block& block, const BlockKind& kind, ParamColle
 		bind_block(block, kind, *set, nullptr);
 		return;
 	}
+	rekey_clip_block(block, kind, *set);
+}
+
+void ClipPlayer::rekey_clip_block(Block& block, const BlockKind& kind, ParamCollection& set) {
 	// The same set: re-keyed where its lanes changed (a CC lane made while playing), each kept slot where it stands
 	std::array<int32_t, kCCSlots> scratch{};
-	const std::span<const int32_t> keys = kind.keys(*set, scratch);
+	const std::span<const int32_t> keys = kind.keys(set, scratch);
 	bool same = std::cmp_equal(keys.size(), block.set().count());
 	for (std::size_t k = 0; same && k < keys.size(); k++) {
 		same = block.set().key(static_cast<int32_t>(k)) == keys[k];
@@ -206,7 +213,7 @@ void ClipPlayer::bind_clip_block(Block& block, const BlockKind& kind, ParamColle
 	const auto keptCount = static_cast<std::size_t>(block.set().count());
 	block.set().copy_cursors(keptKeys, keptStates);
 	const Position at = block.engine.at();
-	block.set().bind(PublishedSource{*set}, keys, at, {});
+	block.set().bind(PublishedSource{set}, keys, at, {});
 	(void)block.set().keep_from(std::span{keptKeys}.first(keptCount), std::span{keptStates}.first(keptCount));
 }
 
@@ -328,6 +335,9 @@ void ClipPlayer::unbind() {
 		}
 		ParamCollection* collection = block.set().source().collection();
 		collection->notePlayedTo(block.engine.at().pos, block.engine.at().length);
+		if (block.kind != nullptr && block.kind->keeps_manager_schedule) {
+			block.set().return_cursors(); // a later seek sends what differs from where it played
+		}
 		if (collection->binding() == this) {
 			collection->setBinding(nullptr);
 		}

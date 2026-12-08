@@ -3171,8 +3171,13 @@ void NoteRow::setDrum(Drum* newDrum, Kit* kit, ModelStackWithNoteRow* modelStack
                       InstrumentClip* favourClipForCloningParamManager, ParamManager* newParamManager,
                       bool backupOldParamManager) {
 	// The row's sets change with its drum (a MIDI or gate drum's arp set, a sound's): its kit's players take them at
-	// the render's next block start
-	ParamCollection::noteSetChanged();
+	// the render's next block start, announced once the change is made (on every way out)
+	struct AnnounceOnExit {
+		AnnounceOnExit() = default;
+		AnnounceOnExit(const AnnounceOnExit&) = delete;
+		AnnounceOnExit& operator=(const AnnounceOnExit&) = delete;
+		~AnnounceOnExit() { ParamCollection::noteSetChanged(); }
+	} announce;
 
 	if (backupOldParamManager && paramManager.containsAnyMainParamCollections()) {
 		// Its lanes stay in the model under (old drum, clip); its expression params stay here with this NoteRow

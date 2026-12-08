@@ -160,6 +160,9 @@ private:
 	/// Bind @p block to @p set as @p kind (a clip-level block): a new set binds afresh; the same set with other keys
 	/// (a lane made or gone) is re-keyed, each kept slot keeping where it stands.
 	void bind_clip_block(Block& block, const BlockKind& kind, ParamCollection* set);
+	/// @brief Re-key @p block, bound to @p set, where its lanes changed, each kept slot where it stands. Apart from
+	///        bind_clip_block so its CC-sized scratch is on the stack only when a re-key may be due.
+	[[gnu::noinline]] void rekey_clip_block(Block& block, const BlockKind& kind, ParamCollection& set);
 	std::vector<std::unique_ptr<RowBlock>> rows_; ///< room made off the render; the first rows_bound_ are bound
 	int32_t rows_bound_{};
 	uint32_t pointed_{~0u}; ///< the announcement count the row pointers were last checked at

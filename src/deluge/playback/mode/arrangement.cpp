@@ -141,7 +141,7 @@ void Arrangement::doTickForward(int32_t posIncrement) {
 		        ->addOtherTwoThingsButNoNoteRow(&modelStack->song->live.master_channel,
 		                                        &modelStack->song->paramManager);
 
-		// The song's params play from its track player (its manager steps what no player plays)
+		// The song's params play from its track player
 		songParamsNext = deluge::players::stepParams(currentSong->paramManager, *modelStackStackWithThreeMainThing,
 		                                             posIncrement, false, false, true);
 		currentSong->updateBPMFromAutomation();

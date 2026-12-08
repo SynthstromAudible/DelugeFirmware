@@ -69,6 +69,7 @@
 #include "playback/move_section.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/engines/cv_engine.h"
+#include "processing/players/param_reads.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/colour_key.h"
@@ -1977,8 +1978,9 @@ Error InstrumentClip::changeInstrument(ModelStackWithTimelineCounter* modelStack
 	const auto isNonAudio = [](OutputType type) { return type == OutputType::MIDI_OUT || type == OutputType::CV; };
 	std::optional<deluge::arp::Values> carriedArp;
 	if (isNonAudio(oldInstrument->type) && isNonAudio(newInstrument->type)) {
-		if (const ArpParamSet* arp = paramManager.getArpParamSet()) {
-			carriedArp = arp->values();
+		if (paramManager.getArpParamSet() != nullptr) {
+			carriedArp =
+			    deluge::players::ManagerReads{paramManager}.arp_values(); // what plays, the player's where bound
 		}
 	}
 

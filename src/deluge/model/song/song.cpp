@@ -95,6 +95,7 @@
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/engines/cv_engine.h"
+#include "processing/players/player_commands.h"
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
@@ -4835,6 +4836,9 @@ void Song::setParamsInAutomationMode(bool newState) {
 		for (int32_t p = 0; p < params::kMaxNumUnpatchedParams; p++) {
 			if (unpatchedParams->params[p].isAutomated(*unpatchedParams->docForParam(p))) {
 				unpatchedParams->params[p].setPlayed(live.unautomated_param_values[p]);
+				// ...and where the song's player plays it, as an interaction write reaches it
+				deluge::players::postPlayed(*unpatchedParams, p, deluge::players::PlayerCommand::Kind::TEMPORARY,
+				                            live.unautomated_param_values[p]);
 			}
 		}
 	}

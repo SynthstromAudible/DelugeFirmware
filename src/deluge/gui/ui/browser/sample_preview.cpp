@@ -76,7 +76,8 @@ AudioEngine::PreviewVolume targetPreviewVolume(const PreviewSound& target) {
 	// its volume - about -6 dB at neutral song volume.
 	int32_t outputGainPos = kVolumeParamUnityPos;
 	if (currentSong != nullptr) {
-		int32_t songVolumeParam = currentSong->paramManager.getUnpatchedParamSet()->getValue(params::UNPATCHED_VOLUME);
+		int32_t songVolumeParam =
+		    deluge::players::shownValue(*currentSong->paramManager.getUnpatchedParamSet(), params::UNPATCHED_VOLUME);
 		outputGainPos = multiplyGainPos(volumeParamToGainPos(songVolumeParam), songOutputStageGainPos());
 	}
 

@@ -2611,7 +2611,7 @@ void Session::doTickForward(int32_t posIncrement) {
 		ModelStackWithThreeMainThings* modelStackWithThreeMainThings = currentSong->addToModelStack(modelStack);
 
 		if (currentSong->paramManager.mightContainAutomation()) {
-			// The song's params play from its track player (its manager steps what no player plays)
+			// The song's params play from its track player
 			if (const std::optional<int32_t> next = deluge::players::stepParams(
 			        currentSong->paramManager, *modelStackWithThreeMainThings, posIncrement, false, false, true)) {
 				playbackHandler.swungTicksTilNextEvent = std::min(playbackHandler.swungTicksTilNextEvent, *next);

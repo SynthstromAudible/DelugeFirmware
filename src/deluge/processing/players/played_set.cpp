@@ -169,13 +169,14 @@ void PlayedSetCore::tick_moving(Tick tick) {
 	}
 }
 
-#ifdef DELUGE_HOST
 namespace {
-/// The manager's cursor of lane @p key of @p source's collection, to write (host test instrumentation only).
+/// The manager's cursor of lane @p key of @p source's collection, to write (a released set's hand-back; host poison).
 AutoParam* manager_cursor(const PublishedSource& source, int32_t key) {
 	return const_cast<AutoParam*>(source.collection()->cursorFor(key));
 }
 } // namespace
+
+#ifdef DELUGE_HOST
 
 void PlayedSetCore::poison_cursors() const {
 	if (!source_.bound()) {
@@ -208,6 +209,17 @@ void PlayedSetCore::adopt_cursors() {
 				slot.state.value = slot.unpoisoned; // the poison is host instrumentation: the device's cursor held this
 			}
 #endif
+		}
+	}
+}
+
+void PlayedSetCore::return_cursors() const {
+	if (!source_.bound()) {
+		return;
+	}
+	for (const PlayedSlot& slot : slots_.first(static_cast<std::size_t>(count_))) {
+		if (AutoParam* cursor = manager_cursor(source_, slot.key)) {
+			cursor->setPlayState(slot.state);
 		}
 	}
 }

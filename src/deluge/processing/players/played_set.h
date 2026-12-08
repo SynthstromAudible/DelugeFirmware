@@ -186,8 +186,10 @@ public:
 	/// @brief Each slot carries on from its manager cursor as it stands (on host, what the poison covered where the
 	///        cursor holds the sentinel).
 	void adopt_cursors();
-#ifdef DELUGE_HOST
-#endif
+	/// @brief Each manager cursor takes its slot's state, the reverse of adopt_cursors(): a set released by a player
+	///        whose switch work reads its manager (a MIDI clip's CCs: a later seek sends what differs from it) leaves
+	///        it where it played, as next's manager, which stepped it, did.
+	void return_cursors() const;
 	/// @brief Turn each interpolating cursor round (a ping-pong), as a manager's set turns its interpolating params.
 	void reverse_interpolations();
 	/// @brief Move each interpolating cursor on by @p samples (or @p ticks), looking only at slots that may be moving.
