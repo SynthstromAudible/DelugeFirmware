@@ -128,6 +128,15 @@ uint32_t GeneralMemoryAllocator::shortenRight(void* /*address*/, uint32_t /*newS
 extern "C" void delugeDealloc(void* address) {
 	GeneralMemoryAllocator::get().dealloc(address);
 }
+
+// The firmware's String takes its memory from here, and checks a string it copies is in it.
+void* GeneralMemoryAllocator::allocExternal(uint32_t size) {
+	return alloc(size, false, false, nullptr);
+}
+// NOLINTNEXTLINE(readability-convert-member-functions-to-static)
+int32_t GeneralMemoryAllocator::getRegion(void* /*address*/) {
+	return MEMORY_REGION_EXTERNAL;
+}
 extern "C" void freezeWithError(char const* errmsg) {
 	std::fputs("Firmware invariant failed: ", stderr);
 	std::fputs(errmsg, stderr);
