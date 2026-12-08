@@ -16,7 +16,6 @@ guidebook:
 ---
 
 import { Badge } from "@astrojs/starlight/components"
-import Unwritten from "../../../../components/guidebook/Unwritten.astro"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
@@ -32,6 +31,11 @@ Handling of MPE expression when collapsed to a single MIDI channel operates slig
 
 ## MPE collapse <Badge text="C1.1" variant="tip" />
 
-{/* TODO(kate): community_features: 3.2; CHANGELOG.mdx: L719, L860, L884, L886, L888, L914 */}
+A MIDI clip that sends on an ordinary MIDI channel can still play MPE recordings, or be played from an MPE controller, by collapsing the per-note expression into channel-wide messages that any synth understands. Press :key[Select] in the MIDI clip and open `POLY EXPRESSION TO MONO`:
 
-<Unwritten>See [MPE](/features/community_features#32---mpe).</Unwritten>
+- `MPE` (on by default): per-note pitch bend becomes channel pitch bend, averaged over the notes held, and per-note Y becomes the mod wheel (CC 1), using the highest value of the notes held.
+- `AFTERTOUCH` (off by default): per-note pressure (MPE Z or polyphonic aftertouch) becomes channel aftertouch, using the highest value of the notes held. When it's off, pressure is sent as polyphonic aftertouch.
+
+These settings have no effect when the clip is sending to an MPE zone.
+
+Some synths accept MPE but expect the Y axis on the mod wheel rather than CC 74, for example the Micromonsta and the Dreadbox Nymphes. For these, turn on `SEND Y AS CC1` <Badge text="C1.2" variant="tip" /> (`Y->M` on 7SEG) in the same menu, and the clip sends Y as CC 1 on each member channel. All three settings are saved with the MIDI preset and the song. See [MPE](/features/community_features#32---mpe) for the details.

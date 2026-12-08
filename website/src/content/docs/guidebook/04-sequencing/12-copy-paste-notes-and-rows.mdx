@@ -1,5 +1,6 @@
 ---
 title: "4.12 Copy & Paste Notes and Rows"
+description: "what it says on the tin"
 sidebar:
   order: 11
 guidebook:
@@ -13,25 +14,38 @@ guidebook:
 ---
 
 import StepFocus from "../../../../components/guidebook/StepFocus.astro"
-import { Badge } from "@astrojs/starlight/components"
-import Unwritten from "../../../../components/guidebook/Unwritten.astro"
+import { Badge, Steps } from "@astrojs/starlight/components"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
 <StepFocus />
 
+Copy and paste works on the notes in the current view, as described in [Copying / pasting note range](/guidebook/04-sequencing/05-note-characteristics#copying--pasting-note-range). You can also copy only a subset of notes, and paste without clearing the screen of existing notes.
+
 ## Copying rows <Badge text="C1.1" variant="tip" />
 
-{/* TODO(kate): community_features: 4.5.4; CHANGELOG.mdx: L877 */}
+<Steps>
 
-<Unwritten>
-  See [Copy row(s)](/features/community_features#454---copy-rows).
-</Unwritten>
+1. Hold the :key[Audition Pad]s of the rows you want to copy.
+2. While holding them, press :key[LearnInput + Horizontal] to copy. Only the held rows are copied, over the time range on screen.
+3. Paste as usual with :key[Shift + LearnInput + Horizontal].
+
+</Steps>
+
+A normal paste still clears the notes on the other rows in the destination range. Use paste gently (below) to keep them.
 
 ## Paste gently <Badge text="C1.1" variant="tip" />
 
-{/* TODO(kate): community_features: 4.5.5; CHANGELOG.mdx: L878 */}
+A normal paste replaces the notes in the destination range. Paste gently adds the copied notes to the ones already there, which is useful for layering a copied row or pattern on top of an existing one.
 
-<Unwritten>
-  See [Paste gently](/features/community_features#455---paste-gently).
-</Unwritten>
+<Steps>
+
+1. Copy notes as usual with :key[LearnInput + Horizontal].
+2. Go to where you want to paste.
+3. Press :key[Shift + CrossScreen + Horizontal].
+
+</Steps>
+
+Paste gently also works with patterns loaded from the SD card (see [4.15 Save & Load Patterns](/guidebook/04-sequencing/15-save-load-patterns)).
+
+See [Copy row(s)](/features/community_features#454---copy-rows) and [Paste gently](/features/community_features#455---paste-gently) for the details.
