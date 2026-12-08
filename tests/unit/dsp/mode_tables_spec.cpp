@@ -250,6 +250,35 @@ describe mode_tables_spec_body("the mode tables", ${
 		to_be_at_most(expect(*hi - *lo), 3.0);
 	});
 
+	it("keeps the level within 6 dB across structure at other pitches and strikes", _ {
+		for (const f32 hz : {110.f, 440.f}) {
+			for (const f32 width : {10.f, 120.f}) {
+				fp::exciter::MalletState st{};
+				fp::exciter::Mallet<true> m{st};
+				m.trigger(1.f, width);
+				std::vector<f32> in(8192);
+				for (std::size_t i = 0; i < in.size(); i += kBlock) {
+					m.render(in.data() + i, kBlock);
+				}
+				std::vector<double> levels;
+				for (std::size_t s = 0; s <= 10; ++s) {
+					modes::Knobs k = knobs(hz);
+					k.structure = static_cast<f32>(s) / 10.f;
+					const std::vector<f32> y = ring(k, in);
+					double e = 0.0;
+					for (const f32 v : y) {
+						e += static_cast<double>(v) * v;
+					}
+					levels.push_back(10.0 * std::log10(e / static_cast<double>(y.size())));
+				}
+				const auto [lo, hi] = std::minmax_element(levels.begin(), levels.end());
+				// Measured 1.0–1.2 dB, but 5.1 at 440 Hz with a 120-sample mallet: a soft strike on a high note excites
+				// only the lowest modes, and the shapes differ in how much of their gain sits there. A guard, not a target.
+				to_be_at_most(expect(*hi - *lo), 6.0);
+			}
+		}
+	});
+
 	it("silences every mode at or above 0.49 of the rate", _ {
 		modes::Knobs k = knobs(2000.f);
 		const fp::ModalVoiceSettings s = modes::voice(k);

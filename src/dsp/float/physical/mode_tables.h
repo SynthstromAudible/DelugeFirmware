@@ -66,8 +66,6 @@ inline constexpr std::array<std::array<f32, kTableModes>, kShapes> kLog2Ratio{{
      2.764686f, 3.038261f, 3.268135f, 3.466366f, 3.640621f, 3.796079f},
 }};
 
-/// @brief Each shape's modes' relative strengths before the brightness and position: 1/√n, the bell's from its
-/// strong hum, prime, tierce and nominal.
 /// @brief Each shape's modes' strengths before the brightness and the strike point: 1/√n, the bell's from its strong
 /// hum, prime, tierce and nominal.
 inline constexpr std::array<std::array<f32, kTableModes>, kShapes> kAmplitude = [] {

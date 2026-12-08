@@ -242,6 +242,131 @@ describe modal_voice_spec_body("ModalVoice", ${
 		to_be_at_most(expect(peak(y, y.size() - 44100, y.size())), peak(y, 0, 44100));
 	});
 
+	it("brings a group in mid-note that never sounded, at its own pole", _ {
+		// Four modes for three blocks, then all sixteen gliding: groups 1–3 were never rendered (their stored radius 0).
+		// Their first block must match a fresh voice's, not glide from nothing.
+		fp::ModalVoiceSettings four = one_mode(0.01f, 200.f);
+		for (std::size_t i = 1; i < 4; ++i) {
+			four.frequency[i] = 0.01f * static_cast<f32>(i + 1);
+			four.q[i] = 200.f;
+		}
+		four.active = 4;
+		fp::ModalVoiceSettings later{};
+		for (std::size_t i = 4; i < fp::kModalModes; ++i) { // the first group silent: only the new groups are heard
+			later.frequency[i] = 0.003f * static_cast<f32>(i + 1);
+			later.q[i] = 300.f;
+			later.gain[i] = 0.1f;
+		}
+		later.active = fp::kModalModes;
+		fp::ModalVoiceState state{};
+		std::array<Pack<f32, 4>, kBlock> acc{};
+		std::vector<f32> out(kBlock);
+		const std::vector<f32> zero(kBlock, 0.f);
+		for (int b = 0; b < 3; ++b) {
+			fp::ModalVoice voice{state};
+			voice.configure(four, fp::TermChange::GLIDE);
+			voice.render(zero.data(), out.data(), kBlock, acc.data());
+		}
+		fp::ModalVoice voice{state};
+		voice.configure(later, fp::TermChange::GLIDE);
+		const std::vector<f32> in = impulse(kBlock);
+		voice.render(in.data(), out.data(), kBlock, acc.data());
+		fp::ModalVoiceState fresh_state{};
+		fp::ModalVoice fresh{fresh_state};
+		fresh.configure(later, fp::TermChange::JUMP);
+		std::vector<f32> want(kBlock);
+		fresh.render(in.data(), want.data(), kBlock, acc.data());
+		std::size_t differ = 0;
+		for (std::size_t i = 0; i < kBlock; ++i) {
+			differ += out[i] != want[i] ? 1 : 0;
+		}
+		expect(differ).to_equal(std::size_t{0});
+	});
+
+	it("brings a rested group back at its new pole, not turning from its old one", _ {
+		fp::ModalVoiceSettings all{};
+		for (std::size_t i = 0; i < fp::kModalModes; ++i) {
+			all.frequency[i] = 0.004f * static_cast<f32>(i + 1);
+			all.q[i] = 150.f;
+		}
+		all.active = fp::kModalModes;
+		fp::ModalVoiceSettings twelve = all;
+		twelve.active = 12;
+		fp::ModalVoiceSettings back{}; // only the last group heard, at new frequencies
+		for (std::size_t i = 12; i < fp::kModalModes; ++i) {
+			back.frequency[i] = 0.007f * static_cast<f32>(i + 1);
+			back.q[i] = 150.f;
+			back.gain[i] = 0.1f;
+		}
+		back.active = fp::kModalModes;
+		fp::ModalVoiceState state{};
+		std::array<Pack<f32, 4>, kBlock> acc{};
+		std::vector<f32> out(kBlock);
+		const std::vector<f32> zero(kBlock, 0.f);
+		for (const fp::ModalVoiceSettings* s : {&all, &twelve}) {
+			fp::ModalVoice voice{state};
+			voice.configure(*s, fp::TermChange::GLIDE);
+			voice.render(zero.data(), out.data(), kBlock, acc.data());
+		}
+		fp::ModalVoice voice{state};
+		voice.configure(back, fp::TermChange::GLIDE);
+		const std::vector<f32> in = impulse(kBlock);
+		voice.render(in.data(), out.data(), kBlock, acc.data());
+		fp::ModalVoiceState fresh_state{};
+		fp::ModalVoice fresh{fresh_state};
+		fresh.configure(back, fp::TermChange::JUMP);
+		std::vector<f32> want(kBlock);
+		fresh.render(in.data(), want.data(), kBlock, acc.data());
+		std::size_t differ = 0;
+		for (std::size_t i = 0; i < kBlock; ++i) {
+			differ += out[i] != want[i] ? 1 : 0;
+		}
+		expect(differ).to_equal(std::size_t{0});
+	});
+
+	it("keeps a modulated mode's decay: vibrato or a moving Q", _ {
+		// A 20 s T60 at 0.01: over 2 s it falls 6 dB, whether the pitch wobbles (a vibrato's turn) or the Q does
+		const f32 q = std::numbers::pi_v<f32> * 0.01f * 20.f * 44100.f / 6.9077553f;
+		for (const bool vibrato : {true, false}) {
+			fp::ModalVoiceState state{};
+			std::array<Pack<f32, 4>, kBlock> acc{};
+			std::vector<f32> y(44100 * 2);
+			std::vector<f32> in(y.size(), 0.f);
+			in[0] = 1.f;
+			for (std::size_t at = 0, b = 0; at + kBlock <= y.size(); at += kBlock, ++b) {
+				const f32 wobble = b % 2 == 0 ? 1.f : -1.f;
+				const f32 f = vibrato ? 0.01f * (1.f + (1e-4f * wobble)) : 0.01f;
+				const f32 mode_q = vibrato ? q : q * (1.f + (0.01f * wobble));
+				fp::ModalVoice voice{state};
+				voice.configure(one_mode(f, mode_q), fp::TermChange::GLIDE);
+				voice.render(in.data() + at, y.data() + at, kBlock, acc.data());
+			}
+			const double fall = 20.0 * std::log10(peak(y, 1024, 1024 + 4410) / peak(y, 88200 - 4410 - 256, 88200 - 256));
+			const double want = 60.0 * ((88200.0 - 4410.0 - 256.0 - 1024.0) / 44100.0) / 20.0;
+			to_be_at_most(expect(std::fabs(fall - want)), 0.1 * want);
+		}
+	});
+
+	it("tunes its low modes to the pole's exact angle", _ {
+		for (const f32 hz : {10.f, 20.f, 30.f}) {
+			const double f = hz / 48000.0;
+			constexpr double kQ = 100.0;
+			const double g = std::tan(std::numbers::pi * f);
+			const double k = 1.0 / kQ;
+			const double c0 = 1.0 + (g * (g + k));
+			const double b = g * std::sqrt(4.0 - (k * k)) / c0; // r·sin θ, exactly
+			fp::ModalVoiceState state{};
+			fp::ModalVoice voice{state};
+			voice.configure(one_mode(static_cast<f32>(f), static_cast<f32>(kQ)), fp::TermChange::JUMP);
+			std::array<Pack<f32, 4>, kBlock> acc{};
+			std::vector<f32> out(kBlock);
+			const std::vector<f32> zero(kBlock, 0.f);
+			voice.render(zero.data(), out.data(), kBlock, acc.data());
+			// θ ≈ b/r for these: 1 cent is 0.058 % of the angle
+			to_be_at_most(expect(std::fabs((static_cast<double>(state.b[0]) / b) - 1.0)), 2e-4);
+		}
+	});
+
 	it("starts at rest from a zeroed state", _ {
 		fp::ModalVoiceSettings s{};
 		for (std::size_t i = 0; i < fp::kModalModes; ++i) {

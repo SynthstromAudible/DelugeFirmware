@@ -118,7 +118,7 @@ public:
 private:
 	/// The pole the trapezoidal SVF band-pass has at frequency @p f and quality @p q: with g = tan(π·f), k = 1/q,
 	/// c0 = 1 + g(g + k), a = r·cos θ = (1 − g²)/c0, r² = 1 − 2gk/c0 (1 − r² kept exact however near 1 r is) and
-	/// b = r·sin θ = √(r² − a²); the peak scale is 2Q(1 − r).
+	/// b = r·sin θ = g·√(4 − k²)/c0; the peak scale is 2Q(1 − r).
 	[[gnu::always_inline]] static void pole(V f, V q, V& a, V& b, V& radius, V& scale) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		const V g = detail::fast_tan_pi(f);
@@ -127,8 +127,10 @@ private:
 		a = (V{1.f} - (g * g)) * inv_c0;
 		const V one_less_r2 = ((g * k) * V{2.f}) * inv_c0;
 		const V r2 = V{1.f} - one_less_r2;
-		const V b2 = max(r2 - (a * a), V{0.f});
-		b = b2 * rsqrt(max(b2, V{1e-30f}));
+		// r² − a² = g²(4 − k²)/c0², exactly: the difference itself cancels to a float's precision for a low mode (a
+		// 20 Hz mode 8–15 cents sharp), so b = g·√(4 − k²)/c0
+		const V four_less_k2 = max(V{4.f} - (k * k), V{0.f});
+		b = (g * (four_less_k2 * rsqrt(max(four_less_k2, V{1e-30f})))) * inv_c0;
 		radius = r2 * rsqrt(max(r2, V{1e-30f}));
 		scale = (q * V{2.f}) * (one_less_r2 * reciprocal(V{1.f} + radius)); // 1 − r = (1 − r²)/(1 + r)
 	}
@@ -152,19 +154,28 @@ private:
 		const V step = (target - gain) * V{1.f / static_cast<f32>(n)};
 		bool moving = false;
 		if constexpr (Glide) {
-			// A group whose poles didn't move takes the plain loop: the step's rotation is a polynomial's, a hair off
-			// unity, and would add decay to a held note
-			const V moved = abs(freq - V::load(s_->frequency.data() + at)) + abs(r1 - V::load(s_->radius.data() + at));
-			moving = sum(moved) > 0.f;
+			// Only a group whose pitch moves audibly (over 0.1 %, 1.7 cents, in a block) turns its poles sample by
+			// sample: the coupled form keeps a mode's energy when its pole jumps, and a step's magnitude, a hair off
+			// its target in float, compounds through the block into extra decay. A held note's vibrato, or a moving
+			// decay, material or Q, takes the plain loop at its new pole.
+			const V drift = abs(freq - V::load(s_->frequency.data() + at)) - (freq * V{1e-3f});
+			moving = sum(max(drift, V{0.f})) > 0.f;
 		}
 		if (moving) {
 			// The step q = ρ·e^(iΔ) a sample: the radius geometric, the angle linear, from the last pole to this one
+			// A lane at rest (never rendered, or rested since) has no last pole to turn from: it starts at its new pole
+			// and stays there, the step 1
 			const V inv{1.f / static_cast<f32>(n)};
-			const V last_radius = V::load(s_->radius.data() + at);
+			const V last_radius = select(at_rest, r1, V::load(s_->radius.data() + at));
 			const V rho = V{1.f} + (((r1 * reciprocal(max(last_radius, V{1e-30f}))) - V{1.f}) * inv);
-			const V turn = (freq - V::load(s_->frequency.data() + at)) * inv;
-			const V qa = rho * sine_unit(turn + V{0.25f});
-			const V qb = rho * sine_unit(turn);
+			const V turn = select(at_rest, V{0.f}, (freq - V::load(s_->frequency.data() + at)) * inv);
+			// The step's angle from the polynomial sine and cosine, its magnitude made ρ exactly: their magnitude is a
+			// hair off 1, which compounded through a block shortened every modulated note's decay (1.6–3.2 dB/s)
+			const V sa = sine_unit(turn + V{0.25f});
+			const V sb = sine_unit(turn);
+			const V unit = rsqrt(max((sa * sa) + (sb * sb), V{1e-30f}));
+			const V qa = select(at_rest, V{1.f}, rho * (sa * unit));
+			const V qb = select(at_rest, V{0.f}, rho * (sb * unit));
 			V a = select(at_rest, a1, V::load(s_->a.data() + at));
 			V b = select(at_rest, b1, V::load(s_->b.data() + at));
 			for (std::size_t t = 0; t < n; ++t) {

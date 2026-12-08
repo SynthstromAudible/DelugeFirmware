@@ -332,6 +332,31 @@ describe resonator_stage_spec_body("ResonatorStage", ${
 		to_be_at_least(expect(second), 30.0 * octave);
 	});
 
+	it("moves a ringing Modal note's structure without losing it", _ {
+		// Marimba at 220 Hz voices 10 modes, membrane more: the new group comes in mid-note
+		pool_harness::Solo<Chain, kBlock> solo{Pool::Shared{},
+		                                       {ResonatorStage::SettingsT{.exciter = ExciterKind::Mallet,
+		                                                                  .resonator = ResonatorKind::Modal}},
+		                                       NoteOn{.note = 57.f, .velocity = 1.f},
+		                                       kLineBytes};
+		Pool::Blocks b{};
+		std::size_t finite = 0;
+		std::size_t samples = 0;
+		f32 last = 0.f;
+		for (std::size_t k = 0; k < 64; ++k) {
+			g_structure = 0.4f + (0.2f * std::min(static_cast<f32>(k) / 32.f, 1.f)); // to membrane, a block at a time
+			controls(Pool::Part{.on = {.note = 57.f}}, b);
+			const auto y = solo.block(b);
+			for (const f32 v : y) {
+				finite += std::isfinite(v) ? 1 : 0;
+				++samples;
+				last = std::fabs(v) > 0.f ? std::fabs(v) : last;
+			}
+		}
+		expect(finite).to_equal(samples);
+		expect(last).to_be_greater_than(0.f);
+	});
+
 	it("plays every pooled Modal part as its solo render, across re-lays and Poly4", _ {
 		auto h = harness(ExciterKind::Mallet, ResonatorKind::Modal);
 		uint32_t order = 0;
