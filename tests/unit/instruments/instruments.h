@@ -12,6 +12,7 @@
 #include "model/clip/instrument_clip.h"
 #include "model/global_effectable/global_effectable.h"
 #include "model/instrument/kit.h"
+#include "model/instrument/midi_instrument.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/output.h"
@@ -163,6 +164,24 @@ public:
 
 	ModelStack* stack(std::array<char, MODEL_STACK_MAX_SIZE>& memory) const {
 		return setupModelStackWithSong(memory.data(), song);
+	}
+
+	// A MIDI clip, on a MIDI output, as the session view makes a new one
+	// (SessionView::createNewTrackForInstrumentClip()), after the song's other clips.
+	InstrumentClip* addMidiClip() {
+		auto* clip = create<InstrumentClip>(song);
+		clip->loopLength = 96;
+		bool already_in_song = false;
+		auto* midi = static_cast<MIDIInstrument*>(song->getNonAudioInstrumentToSwitchTo(
+		    OutputType::MIDI_OUT, Availability::INSTRUMENT_UNUSED, 0, -1, &already_in_song));
+		CHECK(midi != nullptr);
+		clip->output = midi;
+		CHECK(clip->setNonAudioInstrument(midi, song) == Error::NONE);
+		CHECK(song->sessionClips.insertClipAtIndex(clip, song->sessionClips.getNumElements()) == Error::NONE);
+		song->addOutput(midi);
+		std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+		midi->setActiveClip(stack(memory)->addTimelineCounter(clip), PgmChangeSend::NEVER);
+		return clip;
 	}
 
 	// MIDI input as the MIDI engine hands it to the firmware.

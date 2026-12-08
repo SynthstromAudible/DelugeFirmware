@@ -3,7 +3,9 @@
 # tested includes how each passes MIDI input on.
 add_executable(InstrumentTests
   RunAllTests.cpp
-  instrument_input_tests.cpp)
+  instrument_input_tests.cpp
+  knob_value_tests.cpp
+  song_round_trip_tests.cpp)
 target_compile_options(InstrumentTests PRIVATE -ffunction-sections -fdata-sections)
 target_link_libraries(InstrumentTests PRIVATE FirmwareHost)
 target_link_options(InstrumentTests PRIVATE -Wl,--gc-sections)
