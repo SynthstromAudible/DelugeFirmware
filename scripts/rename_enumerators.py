@@ -35,6 +35,7 @@ NO_MEMBER = re.compile(
     r"^(?P<file>[^:\n]+):(?P<line>\d+):(?P<column>\d+): error: no member named '(?P<old>\w+)' in '(?P<enum>[\w:]+)'",
     re.MULTILINE,
 )
+QUALIFIER = re.compile(rb"(?:\w+::)+")
 COLOUR = re.compile(
     r"\x1b\[[0-9;]*m"
 )  # a tree built with CMAKE_COLOR_DIAGNOSTICS colours its errors
@@ -85,10 +86,15 @@ def apply(fixes: list[Fix], repo: Path) -> list[str]:
             continue
         # clang's columns count bytes, so the line is edited as UTF-8 bytes.
         lines = path.read_bytes().splitlines(keepends=True)
-        for fix in sorted(file_fixes.values(), key=lambda f: (f.line, -f.column)):
+        # Resolve each fix to the name's own column on the unedited line, then make each place's edit once.
+        places: dict[tuple[int, int], Fix] = {}
+        for fix in file_fixes.values():
             start, old = fix.column - 1, fix.old.encode()
-            end = start + len(old)
             text = lines[fix.line - 1] if fix.line <= len(lines) else b""
+            # Typo correction (`; did you mean 'other::NAME'?`) points at the qualifier: follow it to the name.
+            if qualified := QUALIFIER.match(text, start):
+                start = qualified.end()
+            end = start + len(old)
             if (
                 text[start:end] != old
                 or re.match(rb"\w", text[end : end + 1])
@@ -98,7 +104,14 @@ def apply(fixes: list[Fix], repo: Path) -> list[str]:
                     f"{fix.file}:{fix.line}:{fix.column}: the name there is not {fix.old}"
                 )
                 continue
-            lines[fix.line - 1] = text[:start] + fix.new.encode() + text[end:]
+            places[(fix.line, start)] = fix
+        for (line, start), fix in sorted(
+            places.items(), key=lambda p: (p[0][0], -p[0][1])
+        ):
+            text = lines[line - 1]
+            lines[line - 1] = (
+                text[:start] + fix.new.encode() + text[start + len(fix.old.encode()) :]
+            )
         rewritten[path] = b"".join(lines)
     if problems:
         return problems

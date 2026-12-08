@@ -124,6 +124,25 @@ class Applying(unittest.TestCase):
         self.assertEqual(apply([Fix("a.cpp", 1, 22, "TAIL", "Tail")], self.root), [])
         self.assertEqual(path.read_text(), 'x = f("\u2014", Status::Tail);\n')
 
+    def test_a_column_at_the_qualifier_follows_it_to_the_name(self):
+        # clang's typo correction ("did you mean 'hid::button::CV'?") points at the qualifier, not the name
+        path = self.plant("x = Instrument::CV;\n")
+        self.assertEqual(apply([Fix("a.cpp", 1, 5, "CV", "Cv")], self.root), [])
+        self.assertEqual(path.read_text(), "x = Instrument::Cv;\n")
+
+    def test_one_place_reported_at_its_qualifier_and_its_name_is_fixed_once(self):
+        path = self.plant("x = Instrument::CV;\n")
+        problems = apply(
+            [Fix("a.cpp", 1, 17, "CV", "Cv"), Fix("a.cpp", 1, 5, "CV", "Cv")], self.root
+        )
+        self.assertEqual(problems, [])
+        self.assertEqual(path.read_text(), "x = Instrument::Cv;\n")
+
+    def test_a_qualifier_followed_by_another_name_is_refused(self):
+        path = self.plant("x = Instrument::KIT;\n")
+        self.assertEqual(len(apply([Fix("a.cpp", 1, 5, "CV", "Cv")], self.root)), 1)
+        self.assertEqual(path.read_text(), "x = Instrument::KIT;\n")
+
     def test_apply_refuses_a_name_that_only_ends_with_the_old_one(self):
         path = self.plant("x = Status::XTAIL;\n")
         self.assertEqual(
