@@ -137,12 +137,15 @@ void* GeneralMemoryAllocator::allocExternal(uint32_t size) {
 int32_t GeneralMemoryAllocator::getRegion(void* /*address*/) {
 	return MEMORY_REGION_EXTERNAL;
 }
+#ifndef TEST_BUILDS_WHOLE_FIRMWARE
+// The instrument tests build the firmware above its hardware, whose freezeWithError() reaches the test's display.
 extern "C" void freezeWithError(char const* errmsg) {
 	std::fputs("Firmware invariant failed: ", stderr);
 	std::fputs(errmsg, stderr);
 	std::fputc('\n', stderr);
 	std::abort();
 }
-// Matches the production extern array declaration.
+// Matches the production extern array declaration. The instrument tests build its definition (util/functions.cpp).
 // NOLINTNEXTLINE(cppcoreguidelines-avoid-c-arrays)
 alignas(CACHE_LINE_SIZE) char miscStringBuffer[kFilenameBufferSize];
+#endif

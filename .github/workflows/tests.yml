@@ -63,8 +63,9 @@ jobs:
         working-directory: build/results
         run: |
           ../unit/UnitTests -ojunit
-          # Give the parameter suite's reports their own package name, so its test groups can't collide with
-          # another suite's.
+          # Give the instrument and parameter suites' reports their own package names, so their test groups can't
+          # collide with another suite's.
+          ../unit/instruments/InstrumentTests -ojunit -k InstrumentTests
           ../unit/parameters/ParameterTests -ojunit -k ParameterTests
 
       - name: Upload Test Results
