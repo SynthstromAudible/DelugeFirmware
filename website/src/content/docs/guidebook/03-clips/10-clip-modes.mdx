@@ -1,5 +1,6 @@
 ---
 title: "3.10 Clip Modes"
+description: "Infinite, fill and once clips, and the Clip Settings menu in session view."
 sidebar:
   order: 9
 banner:
@@ -19,7 +20,6 @@ import Figure from "../../../../components/guidebook/Figure.astro"
 import fig_fig_3_10_1 from "../../../../assets/guidebook/figs/03-clips__10-clip-modes--1.svg?raw"
 import { Steps } from "@astrojs/starlight/components"
 import { Badge } from "@astrojs/starlight/components"
-import Unwritten from "../../../../components/guidebook/Unwritten.astro"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
@@ -51,19 +51,25 @@ A clip can operate in default mode or be set as a fill clip. Instead of aligning
 
 ## Once clips <Badge text="C1.1" variant="tip" />
 
-{/* TODO(kate): community_features: 4.1.3; CHANGELOG.mdx: L869, L893 */}
+A once clip plays through a single time and then stops. When you launch it, it waits for the start of the next loop, plays once, and then mutes itself. This suits one-off events such as a fill, a riser or a spoken phrase that shouldn't repeat. Soloing a once clip works the same way: it solos for one loop and then unsolos.
 
-<Unwritten>
-  See [Fill Clips and Once
-  Clips](/features/community_features#413---fill-clips-and-once-clips).
-</Unwritten>
+To make a clip a once clip, set its `CLIP MODE` to `ONCE` in the `CLIP SETTINGS` menu (see below). Like fill clips, once clips are subject to the one clip per instrument rule, and a once clip can take the instrument over from an ordinary clip on the same track while it plays. See [Fill Clips and Once Clips](/features/community_features#413---fill-clips-and-once-clips) for the details.
 
 ## Clip Settings menu <Badge text="C1.2" variant="tip" />
 
-{/* TODO(kate): community_features: 3.28; CHANGELOG.mdx: L608, L610, L636 */}
+The `CLIP SETTINGS` menu collects a clip's mode, its name and, for instrument clips, conversion to an audio clip. It's also where you make a clip a fill clip.
 
-<Unwritten>
-  See [Add Clip Settings Menu in Session View to set Clip Mode and Clip Name and
-  convert Instrument Clips to Audio
-  Clips](/features/community_features#328---add-clip-settings-menu-in-session-view-to-set-clip-mode-and-clip-name-and-convert-instrument-clips-to-audio-clips).
-</Unwritten>
+<Steps>
+
+1. Press :key[Song] to go to session view.
+2. In grid view, hold the clip's pad. In row view, hold the clip's :key[Launch Pad], in the first column to the right of the main grid.
+3. Press :key[Select] to open `CLIP SETTINGS`.
+4. Turn :key[Select] to choose an option and press :key[Select] to open it.
+
+</Steps>
+
+- `CONVERT TO AUDIO`: turns an empty instrument clip into an audio clip. It only works if the clip has no notes and is the only clip on its track.
+- `CLIP MODE`: sets how the clip launches: `INFINITE` (the default, the clip loops until stopped), `FILL` or `ONCE`.
+- `CLIP NAME`: opens the keyboard to name the clip. See [Clip names](/guidebook/03-clips/06-naming-clips-tracks#clip-names).
+
+See [Add Clip Settings Menu in Session View](/features/community_features#328---add-clip-settings-menu-in-session-view-to-set-clip-mode-and-clip-name-and-convert-instrument-clips-to-audio-clips) for the details.
