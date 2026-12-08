@@ -2,11 +2,12 @@
   "headwords": [
     {
       "head": "Accessibility",
-      "match": ["accessibility"]
+      "match": ["accessibility"],
+      "sections": ["2.8"]
     },
     {
       "head": "Accidentals",
-      "match": ["sharps", "flats"],
+      "match": ["sharps", "flats", "accidentals"],
       "refs": [
         {
           "label": "Sharps or flats",
@@ -66,7 +67,8 @@
     },
     {
       "head": "Audio export",
-      "match": ["audio export"]
+      "match": ["audio export"],
+      "sections": ["15.4"]
     },
     {
       "head": "Audio input",
@@ -107,6 +109,11 @@
           "section": "21.1"
         }
       ]
+    },
+    {
+      "head": "Bipolar",
+      "match": ["bipolar", "unipolar"],
+      "also": ["Patch cables"]
     },
     {
       "head": "Bitcrush",
@@ -190,7 +197,9 @@
         "controls",
         "operating controls",
         "custom parameter",
-        "affect controls"
+        "affect controls",
+        "mod button",
+        "mod buttons"
       ]
     },
     {
@@ -264,7 +273,8 @@
           "href": "/guidebook/07-synthesizers/08-dx7-synth#dx7-in-kits",
           "section": "7.8"
         }
-      ]
+      ],
+      "sections": ["7.8"]
     },
     {
       "head": "Effects",
@@ -319,11 +329,16 @@
     },
     {
       "head": "Folder",
-      "match": ["folder"]
+      "match": ["folder", "folders"]
     },
     {
       "head": "Foot controller",
       "match": ["foot controller", "foot switch"]
+    },
+    {
+      "head": "Gold knobs",
+      "match": ["gold knob", "gold knobs", "gold encoder", "gold encoders"],
+      "also": ["Controls"]
     },
     {
       "head": "Grain",
@@ -363,7 +378,7 @@
     },
     {
       "head": "Iteration",
-      "match": ["iteration"]
+      "match": ["iteration", "iterance"]
     },
     {
       "head": "Keyboard view",
@@ -425,7 +440,7 @@
     },
     {
       "head": "Macros",
-      "match": ["macro pads", "song macros"],
+      "match": ["macro pads", "song macros", "macros"],
       "refs": [
         {
           "label": "Bright and dim macro pads",
@@ -617,7 +632,8 @@
     },
     {
       "head": "Performance view",
-      "match": ["performance view"]
+      "match": ["performance view"],
+      "sections": ["13.1"]
     },
     {
       "head": "Pitch",
@@ -716,7 +732,8 @@
           "href": "/guidebook/09-kits/04-kit-presets-samples#new-drum-randomizer-shortcuts",
           "section": "9.4"
         }
-      ]
+      ],
+      "sections": ["A"]
     },
     {
       "head": "Randomize",
@@ -869,6 +886,10 @@
       ]
     },
     {
+      "head": "Shift",
+      "match": ["shift button", "sticky shift"]
+    },
+    {
       "head": "Slicing",
       "match": ["chop", "lazy chop", "slice", "slicing"],
       "refs": [
@@ -926,6 +947,11 @@
       ]
     },
     {
+      "head": "Sound templates",
+      "match": ["sound template", "sound templates"],
+      "also": ["Envelope"]
+    },
+    {
       "head": "Stutter",
       "match": ["stutter"]
     },
@@ -977,6 +1003,10 @@
       ]
     },
     {
+      "head": "Track",
+      "match": ["track", "tracks"]
+    },
+    {
       "head": "Trimming",
       "match": ["trimming"]
     },
@@ -1007,7 +1037,7 @@
     },
     {
       "head": "USB",
-      "match": ["usb", "usb host"]
+      "match": ["usb", "usb host", "multitrack"]
     },
     {
       "head": "Velocity",
@@ -1018,7 +1048,8 @@
           "href": "/guidebook/04-sequencing/05-note-characteristics#velocity-shown-as-brightness",
           "section": "4.5"
         }
-      ]
+      ],
+      "sections": ["6.3"]
     },
     {
       "head": "Views",
