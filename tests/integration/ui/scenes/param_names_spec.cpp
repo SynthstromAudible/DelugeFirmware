@@ -53,7 +53,7 @@ describe param_names_cases("param display names", ${
 		select_language();
 		for (const plugin::ParamInfo& row : instruments::classic::kParams) {
 			const auto slot = instruments::classic::runtime_slot(row.id);
-			const ParamKind kind = slot->set == instruments::classic::RuntimeSet::PATCHED ? ParamKind::Patched : ParamKind::UnpatchedSound;
+			const ParamKind kind = slot->set == instruments::classic::RuntimeSet::Patched ? ParamKind::Patched : ParamKind::UnpatchedSound;
 			expect(text(l10n::param_name(project::OwnerPlugin::INSTRUMENT, row.id))).to_equal(text(l10n::param_name_at(kind, slot->index)));
 			for (const effects::FilterMode lpf : {effects::FilterMode::TRANSISTOR_24DB, effects::FilterMode::SVF_BAND}) {
 				for (const effects::FilterMode hpf : {effects::FilterMode::HPLADDER, effects::FilterMode::SVF_NOTCH}) {

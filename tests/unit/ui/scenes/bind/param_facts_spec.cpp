@@ -32,7 +32,7 @@ describe param_facts("a param's facts by plugin and id", ${
 		for (const plugin::ParamInfo& row : classic::kParams) {
 			const std::optional<classic::RuntimeSlot> slot = classic::runtime_slot(row.id);
 			expect(slot.has_value()).to_be_true();
-			const ParamKind kind = slot->set == classic::RuntimeSet::PATCHED ? ParamKind::Patched : ParamKind::UnpatchedSound;
+			const ParamKind kind = slot->set == classic::RuntimeSet::Patched ? ParamKind::Patched : ParamKind::UnpatchedSound;
 			const PluginParam p = engine(OwnerPlugin::INSTRUMENT, row.id);
 			expect(bind::is_patched(p)).to_equal(kind == ParamKind::Patched);
 			expect(bind::is_cable(p)).to_be_false();

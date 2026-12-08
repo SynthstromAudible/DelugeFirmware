@@ -6293,7 +6293,7 @@ void playerSwitchTarget(Song* song) {
 			                                          .id = *depth,
 			                                          .clip_id = output->getActiveClip()->id()};
 			deluge::edits::Context ctx{*song, song->project};
-			deluge::edits::SetPatchCable make{cable, 1 << 28, Polarity::BIPOLAR};
+			deluge::edits::SetPatchCable make{cable, 1 << 28, Polarity::Bipolar};
 			if (deluge::edits::apply(ctx, make) == Error::NONE) {
 				deluge::modulation::publishDirtyLanes(true);
 				{

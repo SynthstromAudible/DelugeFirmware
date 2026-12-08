@@ -683,7 +683,7 @@ PatchCableStrengthItem::present(const MenuContext& ctx, const MenuState& state,
 	}
 	m.stages[m.stage_count++] = destination_short_name(ctx, static_cast<uint8_t>(destination.param_index()));
 	m.polarised = instruments::classic::has_polarity(source);
-	m.unipolar = state.walk.patch_polarity == instruments::classic::Polarity::UNIPOLAR;
+	m.unipolar = state.walk.patch_polarity == instruments::classic::Polarity::Unipolar;
 	m.only_polarity = instruments::classic::to_string(default_polarity(ctx, source));
 	m.value = state.edit_int;
 	m.edit_pos = state.decimal_pos;
@@ -715,7 +715,7 @@ deluge::ui::widgets::core::Response PatchCableStrengthItem::draw(deluge::ui::wid
 	if (turn != 0 && f.select_held() && instruments::classic::has_polarity(source)) {
 		// Staged, not written: `after_render` writes it (`commit_pending`), as no draw writes the model.
 		const instruments::classic::Polarity polarity =
-		    turn > 0 ? instruments::classic::Polarity::UNIPOLAR : instruments::classic::Polarity::BIPOLAR;
+		    turn > 0 ? instruments::classic::Polarity::Unipolar : instruments::classic::Polarity::Bipolar;
 		stage_polarity(state, polarity);
 		state.walk.pending_polarity = polarity;
 		state.tick.use_up_select = true;
@@ -814,8 +814,8 @@ deluge::ui::shell::Result PatchCableStrengthItem::handle(const deluge::ui::shell
 	}
 	// An event handler is a commit point (legacy's `buttonAction`): the buttons write at once.
 	const instruments::classic::Polarity polarity = event.button == ButtonId::Midi
-	                                                    ? instruments::classic::Polarity::BIPOLAR
-	                                                    : instruments::classic::Polarity::UNIPOLAR;
+	                                                    ? instruments::classic::Polarity::Bipolar
+	                                                    : instruments::classic::Polarity::Unipolar;
 	stage_polarity(state, polarity);
 	(void)write_polarity(ctx, state, polarity);
 	return deluge::ui::shell::Result{.handled = true};
@@ -829,9 +829,9 @@ void PatchCableStrengthItem::leds(deluge::ui::widgets::core::LedFrame& f, const 
 	constexpr deluge::ui::widgets::core::LedState kOn{deluge::ui::widgets::core::LedState::Kind::On, 0, 0};
 	const bool polarised = instruments::classic::has_polarity(strength_source(state, which_));
 	(void)f.set(static_cast<deluge::ui::widgets::core::LedId>(deluge::ui::shell::ButtonId::Midi),
-	            polarised && state.walk.patch_polarity == instruments::classic::Polarity::BIPOLAR ? kOn : kOff);
+	            polarised && state.walk.patch_polarity == instruments::classic::Polarity::Bipolar ? kOn : kOff);
 	(void)f.set(static_cast<deluge::ui::widgets::core::LedId>(deluge::ui::shell::ButtonId::Cv),
-	            polarised && state.walk.patch_polarity == instruments::classic::Polarity::UNIPOLAR ? kOn : kOff);
+	            polarised && state.walk.patch_polarity == instruments::classic::Polarity::Unipolar ? kOn : kOff);
 }
 
 // ---------------------------------------------------------------------------------------------

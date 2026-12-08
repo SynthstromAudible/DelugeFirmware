@@ -23,7 +23,7 @@ struct WriteRequest {
 	int32_t param_value{0};
 	/// CABLE only: the polarity a new cable takes, or, with @ref polarity_only, the polarity an existing cable is set
 	/// to.
-	instruments::classic::Polarity polarity{instruments::classic::Polarity::UNIPOLAR};
+	instruments::classic::Polarity polarity{instruments::classic::Polarity::Unipolar};
 	/// CABLE only: set an existing cable's polarity and leave its strength.
 	bool polarity_only{false};
 	bool operator==(const WriteRequest&) const = default;

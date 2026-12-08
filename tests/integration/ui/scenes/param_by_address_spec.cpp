@@ -288,7 +288,7 @@ describe param_by_address("a param set by its address", ${
 		spec::SongFixture f = spec::make_synth_song();
 		const PatchSource source = PatchSource::ENVELOPE_1;
 		const Polarity asked =
-		    PatchCable::getDefaultPolarity(source) == Polarity::BIPOLAR ? Polarity::UNIPOLAR : Polarity::BIPOLAR;
+		    PatchCable::getDefaultPolarity(source) == Polarity::Bipolar ? Polarity::Unipolar : Polarity::Bipolar;
 		const ParamAddress address =
 		    cable_address(OwnerId::instrument(*f.instrument->id()), source, params::LOCAL_LPF_RESONANCE, f.clip->id());
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
@@ -320,14 +320,14 @@ describe param_by_address("a param set by its address", ${
 			for (int32_t p = 0; set->numPatchCables < kMaxNumPatchCables && p < params::kNumParams; ++p) {
 				alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 				(void)deluge::bridge::cableStackAt(*f.song, cable_address(owner, source, p, f.clip->id()),
-				                                   Polarity::UNIPOLAR, memory);
+				                                   Polarity::Unipolar, memory);
 			}
 		}
 		expect(set->numPatchCables).to_equal(static_cast<uint8_t>(kMaxNumPatchCables));
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		const ParamAddress one_more =
 		    cable_address(owner, PatchSource::AFTERTOUCH, params::LOCAL_LPF_FREQ, f.clip->id());
-		expect(deluge::bridge::cableStackAt(*f.song, one_more, Polarity::UNIPOLAR, memory)).to_be_null();
+		expect(deluge::bridge::cableStackAt(*f.song, one_more, Polarity::Unipolar, memory)).to_be_null();
 		expect(set->numPatchCables).to_equal(static_cast<uint8_t>(kMaxNumPatchCables));
 	});
 

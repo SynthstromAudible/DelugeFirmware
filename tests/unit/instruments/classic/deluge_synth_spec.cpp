@@ -101,28 +101,28 @@ describe deluge_synth("the Deluge synth's config and its changed parts", ${
 	it("marks exactly the part a single field belongs to", _ {
 		namespace test = deluge::test;
 		const std::vector<Change> changes{
-		    {"priority", [](SoundState& s) { test::set(s, "voicePriority", number(deluge::plugin::VoicePriority::Low)); }, Part::VOICING},
-		    {"cents", [](SoundState& s) { test::set(s, "cents", "3"); }, Part::TUNING},
-		    {"unison count", [](SoundState& s) { test::set(s, "unison/num", "2"); }, Part::UNISON_COUNT},
-		    {"unison detune", [](SoundState& s) { test::set(s, "unison/detune", "1"); }, Part::UNISON_DETUNE},
-		    {"unison spread", [](SoundState& s) { test::set(s, "unison/spread", "1"); }, Part::UNISON_SPREAD},
-		    {"mode", [](SoundState& s) { test::set(s, "mode", to_string(SynthMode::RINGMOD)); }, Part::MODE},
-		    {"sync", [](SoundState& s) { test::set(s, "osc2/oscillatorSync", "0"); }, Part::OSC_SYNC},
-		    {"osc2 type", [](SoundState& s) { test::set(s, "osc2/type", to_string(OscType::SAW)); }, Part::SOURCE_B_TYPE},
-		    {"osc1 transpose", [](SoundState& s) { test::set(s, "osc1/transpose", "2"); }, Part::SOURCE_A_TUNING},
-		    {"osc2 reversed", [](SoundState& s) { test::set(s, "osc2/reversed", "1"); }, Part::SOURCE_B_PLAYBACK},
+		    {"priority", [](SoundState& s) { test::set(s, "voicePriority", number(deluge::plugin::VoicePriority::Low)); }, Part::Voicing},
+		    {"cents", [](SoundState& s) { test::set(s, "cents", "3"); }, Part::Tuning},
+		    {"unison count", [](SoundState& s) { test::set(s, "unison/num", "2"); }, Part::UnisonCount},
+		    {"unison detune", [](SoundState& s) { test::set(s, "unison/detune", "1"); }, Part::UnisonDetune},
+		    {"unison spread", [](SoundState& s) { test::set(s, "unison/spread", "1"); }, Part::UnisonSpread},
+		    {"mode", [](SoundState& s) { test::set(s, "mode", to_string(SynthMode::RINGMOD)); }, Part::Mode},
+		    {"sync", [](SoundState& s) { test::set(s, "osc2/oscillatorSync", "0"); }, Part::OscSync},
+		    {"osc2 type", [](SoundState& s) { test::set(s, "osc2/type", to_string(OscType::SAW)); }, Part::SourceBType},
+		    {"osc1 transpose", [](SoundState& s) { test::set(s, "osc1/transpose", "2"); }, Part::SourceATuning},
+		    {"osc2 reversed", [](SoundState& s) { test::set(s, "osc2/reversed", "1"); }, Part::SourceBPlayback},
 		    {"osc2 ranges", [](SoundState& s) {
 			    std::vector<deluge::synth::SourceRange> ranges = source_ranges(s, SourceId::B);
 			    ranges.push_back({.top_note = 60});
 			    s = with_ranges(std::move(s), SourceId::B, std::move(ranges));
-		    }, Part::SOURCE_B_RANGES},
-		    {"dx7 patch", [](SoundState& s) { s = with_dx7_patch(std::move(s), DxPatchState{.engine_mode = 1}); }, Part::DX7_PATCH},
-		    {"retrigger", [](SoundState& s) { test::set(s, "osc1/retrigPhase", "9"); }, Part::RETRIGGER},
-		    {"modulator cents", [](SoundState& s) { test::set(s, "modulator1/cents", "1"); }, Part::MODULATOR_TUNING},
-		    {"modulator routing", [](SoundState& s) { test::set(s, "modulator2/toModulator1", "0"); }, Part::MODULATOR_ROUTING},
-		    {"lfo wave", [](SoundState& s) { test::set(s, "lfo1/type", to_string(LFOType::SQUARE)); }, Part::LFO_WAVE},
-		    {"lfo sync", [](SoundState& s) { test::set(s, "lfo4/syncType", number(deluge::plugin::SyncType::Triplet)); }, Part::LFO_SYNC},
-		    {"effects", [](SoundState& s) { sound_effects(s).saturation.clipping_amount = 4; }, Part::EFFECTS},
+		    }, Part::SourceBRanges},
+		    {"dx7 patch", [](SoundState& s) { s = with_dx7_patch(std::move(s), DxPatchState{.engine_mode = 1}); }, Part::Dx7Patch},
+		    {"retrigger", [](SoundState& s) { test::set(s, "osc1/retrigPhase", "9"); }, Part::Retrigger},
+		    {"modulator cents", [](SoundState& s) { test::set(s, "modulator1/cents", "1"); }, Part::ModulatorTuning},
+		    {"modulator routing", [](SoundState& s) { test::set(s, "modulator2/toModulator1", "0"); }, Part::ModulatorRouting},
+		    {"lfo wave", [](SoundState& s) { test::set(s, "lfo1/type", to_string(LFOType::SQUARE)); }, Part::LfoWave},
+		    {"lfo sync", [](SoundState& s) { test::set(s, "lfo4/syncType", number(deluge::plugin::SyncType::Triplet)); }, Part::LfoSync},
+		    {"effects", [](SoundState& s) { sound_effects(s).saturation.clipping_amount = 4; }, Part::Effects},
 		};
 		const SoundState before = fm_state();
 		for (const Change& change : changes) {

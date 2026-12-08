@@ -399,7 +399,7 @@ void checkDefaults(Checker& check) {
 	Sound::initParams(&sound);
 	for (const ParamInfo& info : deluge::instruments::classic::kParams) {
 		auto slot = *deluge::instruments::classic::runtime_slot(info.id);
-		ParamSet* set = slot.set == deluge::instruments::classic::RuntimeSet::PATCHED
+		ParamSet* set = slot.set == deluge::instruments::classic::RuntimeSet::Patched
 		                    ? static_cast<ParamSet*>(sound.getPatchedParamSet())
 		                    : static_cast<ParamSet*>(sound.getUnpatchedParamSet());
 		int32_t value = set->docForParam(slot.index)->current_value;
@@ -509,7 +509,7 @@ int param_table_check_main(int /*argc*/, char** /*argv*/, Io io) {
 	using namespace deluge::instruments::classic;
 	for (const ParamInfo& info : kParams) {
 		RuntimeSlot slot = *runtime_slot(info.id);
-		const bool patched = slot.set == RuntimeSet::PATCHED;
+		const bool patched = slot.set == RuntimeSet::Patched;
 		check.row("instrument", info, patched ? params::Kind::Patched : params::Kind::UnpatchedSound, slot.index,
 		          patched && slot.index < params::FIRST_GLOBAL);
 	}

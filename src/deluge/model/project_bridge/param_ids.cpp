@@ -158,8 +158,8 @@ static_assert(instrument::kParamBlocks.size() <= deluge::project::kEngineParamBl
 // An unpatched set not yet named (kind NONE) is numbered and stored the same whichever kind it becomes.
 static_assert(instrument::kUnpatchedFirstId == host_chain::kFirstId);
 
-static_assert(static_cast<int>(instrument::Polarity::UNIPOLAR) == static_cast<int>(::Polarity::UNIPOLAR));
-static_assert(static_cast<int>(instrument::Polarity::BIPOLAR) == static_cast<int>(::Polarity::BIPOLAR));
+static_assert(static_cast<int>(instrument::Polarity::Unipolar) == static_cast<int>(::Polarity::Unipolar));
+static_assert(static_cast<int>(instrument::Polarity::Bipolar) == static_cast<int>(::Polarity::Bipolar));
 
 deluge::plugin::ParamId cableDepthIdOf(uint32_t word) {
 	return instrument::cable_depth_of_word(word);
@@ -184,7 +184,7 @@ std::optional<int32_t> runtimeIndexOf(params::Kind kind, deluge::plugin::ParamId
 	case params::Kind::UnpatchedSound: {
 		std::optional<instrument::RuntimeSlot> slot = instrument::runtime_slot(id);
 		const auto set =
-		    kind == params::Kind::Patched ? instrument::RuntimeSet::PATCHED : instrument::RuntimeSet::UNPATCHED;
+		    kind == params::Kind::Patched ? instrument::RuntimeSet::Patched : instrument::RuntimeSet::Unpatched;
 		if (!slot || slot->set != set) {
 			return std::nullopt;
 		}
@@ -236,7 +236,7 @@ std::optional<RuntimeParam> runtimeParamOf(OwnerPlugin owner, deluge::project::P
 	if (!slot) {
 		return std::nullopt;
 	}
-	return RuntimeParam{slot->set == instrument::RuntimeSet::PATCHED ? params::Kind::Patched
+	return RuntimeParam{slot->set == instrument::RuntimeSet::Patched ? params::Kind::Patched
 	                                                                 : params::Kind::UnpatchedSound,
 	                    slot->index};
 }

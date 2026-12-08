@@ -54,8 +54,8 @@ static_assert(std::to_underlying(FlashCursor::OFF) == FLASH_CURSOR_OFF);
 static_assert(std::to_underlying(FlashCursor::SLOW) == FLASH_CURSOR_SLOW);
 static_assert(std::to_underlying(ShortcutsVersion::V1) == FlashStorage::kShortcutsVersion1);
 static_assert(std::to_underlying(ShortcutsVersion::V3) == FlashStorage::kShortcutsVersion3);
-static_assert(std::to_underlying(instruments::classic::Polarity::UNIPOLAR) == 0
-              && std::to_underlying(instruments::classic::Polarity::BIPOLAR) == 1);
+static_assert(std::to_underlying(instruments::classic::Polarity::Unipolar) == 0
+              && std::to_underlying(instruments::classic::Polarity::Bipolar) == 1);
 static_assert(std::to_underlying(StartupSongMode::LASTSAVED) == 3 && kNumStartupSongMode == 4);
 static_assert(std::to_underlying(SampleRepeatMode::STRETCH) == 3);
 static_assert(std::to_underlying(ThresholdRecordingMode::OFF) == 0 && kLastThresholdRecordingMode == 3);

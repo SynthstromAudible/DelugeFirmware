@@ -983,7 +983,7 @@ describe tables_2_patch_cables("scenes::menu sound-editor tables: the patch-cabl
 
 		// The page, in the polarity opposite to what a fresh cable would be given.
 		const Polarity fresh = PatchCable::getDefaultPolarity(kSource);
-		const Polarity chosen = fresh == Polarity::BIPOLAR ? Polarity::UNIPOLAR : Polarity::BIPOLAR;
+		const Polarity chosen = fresh == Polarity::Bipolar ? Polarity::Unipolar : Polarity::Bipolar;
 		expect(deluge::instruments::classic::has_polarity(kSource)).to_be_true();
 
 		menu::MenuState st{};
@@ -1055,7 +1055,7 @@ describe tables_2_patch_cables("scenes::menu sound-editor tables: the patch-cabl
 		st.path[0] = &nodes::sidechain; // a horizontal page, its columns custom items among them
 		st.walk.patching_param = deluge::modulation::params::LOCAL_HPF_MORPH;
 		st.walk.patch_source = kSource;
-		st.walk.patch_polarity = fresh == Polarity::BIPOLAR ? Polarity::UNIPOLAR : Polarity::BIPOLAR;
+		st.walk.patch_polarity = fresh == Polarity::Bipolar ? Polarity::Unipolar : Polarity::Bipolar;
 		st.edit_int = 1200;
 		nodes::kPatchCableStrengthRegularItem.commit(f.ctx, st);
 		PatchCableSet* set = spec::menu_engine(f.ctx, *f.song.song).params->getPatchCableSetAllowJibberish();
@@ -1075,8 +1075,8 @@ describe tables_2_patch_cables("scenes::menu sound-editor tables: the patch-cabl
 		deluge::synth::CableTarget destination = deluge::synth::CableTarget::param(deluge::modulation::params::LOCAL_OSC_A_PITCH_ADJUST);
 		const uint8_t index = set->getPatchCableIndex(kSource, destination);
 		expect(index).not_().to_equal(kNoSelection);
-		const Polarity flipped = set->patchCables[index].polarity == Polarity::BIPOLAR ? Polarity::UNIPOLAR
-		                                                                              : Polarity::BIPOLAR;
+		const Polarity flipped = set->patchCables[index].polarity == Polarity::Bipolar ? Polarity::Unipolar
+		                                                                              : Polarity::Bipolar;
 
 		menu::MenuState st{};
 		st.walk.patching_param = deluge::modulation::params::LOCAL_OSC_A_PITCH_ADJUST;

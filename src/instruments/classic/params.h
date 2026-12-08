@@ -316,11 +316,11 @@ inline constexpr std::array<plugin::ParamBlock, 2> kParamBlocks{{
 }};
 
 /// @brief Which of the runtime's two param sets holds a param.
-enum class RuntimeSet : uint8_t { PATCHED, UNPATCHED };
+enum class RuntimeSet : uint8_t { Patched, Unpatched };
 
 /// @brief Where the runtime keeps a param: its set and its index there.
 struct RuntimeSlot {
-	RuntimeSet set{RuntimeSet::PATCHED};
+	RuntimeSet set{RuntimeSet::Patched};
 	uint8_t index{0};
 	[[nodiscard]] constexpr bool operator==(const RuntimeSlot&) const = default;
 };
@@ -349,10 +349,10 @@ inline constexpr uint32_t kDx7Count = 3;
 		else if (id.value >= detail::kSoundWideFirstId) {
 			index = id.value + detail::kDx7Count;
 		}
-		return RuntimeSlot{.set = RuntimeSet::PATCHED, .index = static_cast<uint8_t>(index)};
+		return RuntimeSlot{.set = RuntimeSet::Patched, .index = static_cast<uint8_t>(index)};
 	}
 	if (kParamBlocks[1].contains(id)) {
-		return RuntimeSlot{RuntimeSet::UNPATCHED, static_cast<uint8_t>(id.value - kUnpatchedFirstId)};
+		return RuntimeSlot{.set = RuntimeSet::Unpatched, .index = static_cast<uint8_t>(id.value - kUnpatchedFirstId)};
 	}
 	return std::nullopt;
 }
@@ -361,7 +361,7 @@ inline constexpr uint32_t kDx7Count = 3;
 /// @param slot A runtime slot.
 /// @return The param's id.
 [[nodiscard]] constexpr plugin::ParamId param_id(RuntimeSlot slot) {
-	if (slot.set == RuntimeSet::UNPATCHED) {
+	if (slot.set == RuntimeSet::Unpatched) {
 		return plugin::ParamId{kUnpatchedFirstId + slot.index};
 	}
 	if (slot.index < detail::kSoundWideFirstId) {
@@ -388,7 +388,7 @@ inline constexpr uint32_t kDx7Count = 3;
 /// @return The flat index.
 [[nodiscard]] constexpr uint32_t flat_index(plugin::ParamId id) {
 	const std::optional<RuntimeSlot> slot = runtime_slot(id);
-	return slot && slot->set == RuntimeSet::PATCHED ? slot->index : id.value;
+	return slot && slot->set == RuntimeSet::Patched ? slot->index : id.value;
 }
 
 /// @brief The id the runtime's packed words name by the flat index @p flat: the inverse of @c flat_index.
@@ -396,7 +396,7 @@ inline constexpr uint32_t kDx7Count = 3;
 /// @return The param's id, or @p flat as it is where no patched param has that index.
 [[nodiscard]] constexpr plugin::ParamId flat_param_id(uint32_t flat) {
 	return flat < kParamBlocks[0].count
-	           ? param_id(RuntimeSlot{.set = RuntimeSet::PATCHED, .index = static_cast<uint8_t>(flat)})
+	           ? param_id(RuntimeSlot{.set = RuntimeSet::Patched, .index = static_cast<uint8_t>(flat)})
 	           : plugin::ParamId{flat};
 }
 
@@ -413,7 +413,7 @@ consteval bool runtime_order_holds() {
 		if (!slot || param_id(*slot) != row.id) {
 			return false;
 		}
-		if (slot->set == RuntimeSet::PATCHED
+		if (slot->set == RuntimeSet::Patched
 		    && (slot->index < first_sound_wide) != (row.scope == plugin::ParamScope::PerVoice)) {
 			return false;
 		}
@@ -478,7 +478,7 @@ inline constexpr plugin::ParamId kFirstGlobalParam = param::kVolumePostFX;
 		if (index >= kParamBlocks[0].count) {
 			return plugin::ParamId{index};
 		}
-		return param_id(RuntimeSlot{.set = RuntimeSet::PATCHED, .index = static_cast<uint8_t>(index)});
+		return param_id(RuntimeSlot{.set = RuntimeSet::Patched, .index = static_cast<uint8_t>(index)});
 	case plugin::ParamKind::Static:
 	case plugin::ParamKind::Midi:
 	case plugin::ParamKind::Expression:
@@ -587,7 +587,7 @@ inline constexpr plugin::ParamId kFirstGlobalParam = param::kVolumePostFX;
 		return true;
 	case plugin::ParamKind::Patched: {
 		const std::optional<RuntimeSlot> slot = runtime_slot(id);
-		return slot && slot->set == RuntimeSet::PATCHED && is_bipolar_at(kind, slot->index);
+		return slot && slot->set == RuntimeSet::Patched && is_bipolar_at(kind, slot->index);
 	}
 	case plugin::ParamKind::Static:
 	case plugin::ParamKind::Midi:

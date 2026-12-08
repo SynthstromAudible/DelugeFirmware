@@ -181,6 +181,7 @@ system = [
 name = "instruments-classic"
 root = "src/instruments/classic"
 prefix = "instruments/classic/"
+clean = true
 may_include = [
     "plugin/",
     "effects/",

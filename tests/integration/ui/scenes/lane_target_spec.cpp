@@ -281,22 +281,22 @@ describe lane_target("a lane target", ${
 			                                    .id = bridge::cable_depth(PatchSource::LFO_GLOBAL_1, pitch),
 			                                    .clip_id = f.clip->id()};
 			deluge::edits::Context ctx{*f.song, f.song->project};
-			deluge::edits::SetPatchCable made{address, 0x01000000, Polarity::BIPOLAR};
+			deluge::edits::SetPatchCable made{address, 0x01000000, Polarity::Bipolar};
 			expect(deluge::edits::apply(ctx, made)).to_equal(Error::NONE);
 			changeRootUI(&sessionView); // an undo step opens only with a view as the current UI
 			actionLogger.deleteAllLogs();
-			deluge::edits::SetCablePolarity flip{address, Polarity::UNIPOLAR};
+			deluge::edits::SetCablePolarity flip{address, Polarity::Unipolar};
 			expect(deluge::edits::apply(ctx, flip)).to_equal(Error::NONE);
 			PatchCableSet& set = *f.clip->getNoteRowForDrum(drum)->paramManager.getPatchCableSet();
 			const uint8_t index = set.getPatchCableIndex(PatchSource::LFO_GLOBAL_1, pitch);
 			expect(index).not_().to_equal(uint8_t{255});
 			if (index != 255) {
-				expect(set.patchCables[index].polarity).to_equal(Polarity::UNIPOLAR);
+				expect(set.patchCables[index].polarity).to_equal(Polarity::Unipolar);
 				expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
 				const uint8_t after = set.getPatchCableIndex(PatchSource::LFO_GLOBAL_1, pitch);
 				expect(after).not_().to_equal(uint8_t{255});
 				if (after != 255) {
-					expect(set.patchCables[after].polarity).to_equal(Polarity::BIPOLAR);
+					expect(set.patchCables[after].polarity).to_equal(Polarity::Bipolar);
 				}
 			}
 			actionLogger.deleteAllLogs();

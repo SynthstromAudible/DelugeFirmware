@@ -39,33 +39,33 @@ namespace deluge::instruments::classic {
 
 /// @brief A part of a sound's state whose change has a runtime effect of its own.
 enum class Part : uint8_t {
-	VOICING, ///< priority, polyphony, max voices
-	TUNING,  ///< the master transpose and cents
-	UNISON_COUNT,
-	UNISON_DETUNE,
-	UNISON_SPREAD,
-	MODE, ///< which engine
-	OSC_SYNC,
-	SOURCE_A_TYPE,
-	SOURCE_B_TYPE,
-	SOURCE_A_TUNING, ///< an oscillator's own transpose and cents
-	SOURCE_B_TUNING,
-	SOURCE_A_PLAYBACK, ///< loop mode, reversed, time stretch, interpolation
-	SOURCE_B_PLAYBACK,
-	SOURCE_A_RANGES,
-	SOURCE_B_RANGES,
-	DX7_TUNING,        ///< the DX7 engine's transpose and cents
-	DX7_PATCH,         ///< the DX7 engine's voice
-	RETRIGGER,         ///< the oscillators', modulators' and DX7's retrigger phases
-	MODULATOR_TUNING,  ///< FM's modulators' transposes and cents
-	MODULATOR_ROUTING, ///< modulator 1 into modulator 0
-	LFO_WAVE,
-	LFO_SYNC,
-	EFFECTS,
+	Voicing, ///< priority, polyphony, max voices
+	Tuning,  ///< the master transpose and cents
+	UnisonCount,
+	UnisonDetune,
+	UnisonSpread,
+	Mode, ///< which engine
+	OscSync,
+	SourceAType,
+	SourceBType,
+	SourceATuning, ///< an oscillator's own transpose and cents
+	SourceBTuning,
+	SourceAPlayback, ///< loop mode, reversed, time stretch, interpolation
+	SourceBPlayback,
+	SourceARanges,
+	SourceBRanges,
+	Dx7Tuning,        ///< the DX7 engine's transpose and cents
+	Dx7Patch,         ///< the DX7 engine's voice
+	Retrigger,        ///< the oscillators', modulators' and DX7's retrigger phases
+	ModulatorTuning,  ///< FM's modulators' transposes and cents
+	ModulatorRouting, ///< modulator 1 into modulator 0
+	LfoWave,
+	LfoSync,
+	Effects,
 };
 
 /// @brief The parts an edit changed.
-using Parts = std::bitset<std::to_underlying(Part::EFFECTS) + 1>;
+using Parts = std::bitset<std::to_underlying(Part::Effects) + 1>;
 
 /// @brief The Deluge synth: a sound's settings (SoundState), its codec, and what the settings make of the sound.
 struct DelugeSynth {

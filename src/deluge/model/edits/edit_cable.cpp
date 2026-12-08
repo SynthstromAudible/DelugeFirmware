@@ -89,37 +89,37 @@ void settleCableDepth(const bridge::LaneTarget& lane) {
 }
 
 EditCable EditCable::add(ModelStackWithThreeMainThings* modelStack, deluge::synth::CableRecord cable) {
-	return {modelStack, deluge::instruments::classic::CableDelta::Op::ADD, cable, 0};
+	return {modelStack, deluge::instruments::classic::CableDelta::Op::Add, cable, 0};
 }
 
 EditCable EditCable::remove(ModelStackWithThreeMainThings* modelStack, size_t index) {
-	return {modelStack, deluge::instruments::classic::CableDelta::Op::REMOVE, {}, index};
+	return {modelStack, deluge::instruments::classic::CableDelta::Op::Remove, {}, index};
 }
 
 EditCable EditCable::setPolarity(ModelStackWithThreeMainThings* modelStack, size_t index,
                                  deluge::synth::CablePolarity polarity) {
-	return {modelStack, deluge::instruments::classic::CableDelta::Op::SET_POLARITY, {.polarity = polarity}, index};
+	return {modelStack, deluge::instruments::classic::CableDelta::Op::SetPolarity, {.polarity = polarity}, index};
 }
 
 EditCable EditCable::reroute(ModelStackWithThreeMainThings* modelStack, size_t index,
                              deluge::synth::CableTarget target) {
-	return {modelStack, deluge::instruments::classic::CableDelta::Op::REROUTE, {.target = target}, index};
+	return {modelStack, deluge::instruments::classic::CableDelta::Op::Reroute, {.target = target}, index};
 }
 
 Error EditCable::apply(Context& /*ctx*/) {
 	ModMatrixHost matrix{deluge::model::sound_of(modelStack_->owner), *modelStack_->paramManager};
 	std::optional<CableEdit> edit;
 	switch (op_) {
-	case deluge::instruments::classic::CableDelta::Op::ADD:
+	case deluge::instruments::classic::CableDelta::Op::Add:
 		edit = matrix.addCable(cable_);
 		break;
-	case deluge::instruments::classic::CableDelta::Op::REMOVE:
+	case deluge::instruments::classic::CableDelta::Op::Remove:
 		edit = matrix.removeCable(index_);
 		break;
-	case deluge::instruments::classic::CableDelta::Op::SET_POLARITY:
+	case deluge::instruments::classic::CableDelta::Op::SetPolarity:
 		edit = matrix.setPolarity(index_, cable_.polarity);
 		break;
-	case deluge::instruments::classic::CableDelta::Op::REROUTE:
+	case deluge::instruments::classic::CableDelta::Op::Reroute:
 		edit = matrix.reroute(index_, cable_.target);
 		break;
 	}

@@ -458,7 +458,7 @@ Answer phase(uint32_t value) {
 }
 
 /// The digit after a family's prefix as an index from 0, or nothing when @p path has no `<digit>/` there.
-std::optional<size_t> indexAfter(std::string_view path, size_t at, char last) {
+std::optional<size_t> index_after(std::string_view path, size_t at, char last) {
 	if (path.size() <= at + 1 || path[at] < '1' || path[at] > last || path[at + 1] != '/') {
 		return std::nullopt;
 	}
@@ -493,7 +493,7 @@ std::optional<serialization::Value> canonical_setting(std::string_view path, con
 
 namespace {
 
-int32_t intOf(const serialization::Value& value) {
+int32_t int_or_zero(const serialization::Value& value) {
 	return serialization::int_of(&value).value_or(0);
 }
 
@@ -533,7 +533,7 @@ Answer top_level_value(const SoundState& state, std::string_view path) {
 // One branch per oscillator key, each read where the source's kind and the engine say it applies:
 // NOLINTNEXTLINE(readability-function-cognitive-complexity)
 Answer oscillator_value(const SoundState& state, std::string_view path, bool held) {
-	const std::optional<size_t> s = indexAfter(path, 3, '2');
+	const std::optional<size_t> s = index_after(path, 3, '2');
 	if (!s) {
 		return std::nullopt;
 	}
@@ -583,7 +583,7 @@ Answer oscillator_value(const SoundState& state, std::string_view path, bool hel
 }
 
 Answer lfo_value(const SoundState& state, std::string_view path) {
-	const std::optional<size_t> l = indexAfter(path, 3, '4');
+	const std::optional<size_t> l = index_after(path, 3, '4');
 	if (!l) {
 		return std::nullopt;
 	}
@@ -631,7 +631,7 @@ Answer envelope_value(const SoundState& state, std::string_view path) {
 }
 
 Answer modulator_value(const SoundState& state, std::string_view path, bool held) {
-	const std::optional<size_t> m = indexAfter(path, 9, '2');
+	const std::optional<size_t> m = index_after(path, 9, '2');
 	if (!m || (!held && synth_mode(state) != SynthMode::FM)) {
 		return std::nullopt; // only FM writes its modulators
 	}
@@ -717,7 +717,7 @@ Answer any_value(const SoundState& state, std::string_view path, bool held = fal
 }
 
 bool write_top_level(SoundState& state, std::string_view path, const serialization::Value& value) {
-	const int32_t n = intOf(value);
+	const int32_t n = int_or_zero(value);
 	synth::VoicingState& v = state.plays.voicing;
 	if (path == "polyphonic") {
 		v.polyphony = parse_polyphony_mode(value.str());
@@ -747,12 +747,12 @@ bool write_top_level(SoundState& state, std::string_view path, const serializati
 // whole source:
 // NOLINTNEXTLINE(readability-function-cognitive-complexity)
 bool write_oscillator(SoundState& state, std::string_view path, const serialization::Value& value) {
-	const std::optional<size_t> s = indexAfter(path, 3, '2');
+	const std::optional<size_t> s = index_after(path, 3, '2');
 	if (!s) {
 		return false;
 	}
 	const std::string_view rest = path.substr(5);
-	const int32_t n = intOf(value);
+	const int32_t n = int_or_zero(value);
 	constexpr std::array<std::string_view, 9> kSlotKeys{
 	    "linearInterpolation", "loopMode", "reversed",   "timeStretchEnable", "timeStretchAmount", "type",
 	    "transpose",           "cents",    "retrigPhase"};
@@ -800,7 +800,7 @@ bool write_oscillator(SoundState& state, std::string_view path, const serializat
 }
 
 bool write_lfo(SoundState& state, std::string_view path, const serialization::Value& value) {
-	const std::optional<size_t> l = indexAfter(path, 3, '4');
+	const std::optional<size_t> l = index_after(path, 3, '4');
 	if (!l) {
 		return false;
 	}
@@ -810,10 +810,10 @@ bool write_lfo(SoundState& state, std::string_view path, const serialization::Va
 		lfo_state.shape = parse_lfo_type(value.str());
 	}
 	else if (rest == "syncLevel") {
-		lfo_state.sync_level = plugin::sync_level_from_index(intOf(value));
+		lfo_state.sync_level = plugin::sync_level_from_index(int_or_zero(value));
 	}
 	else if (rest == "syncType") {
-		lfo_state.sync_type = static_cast<plugin::SyncType>(intOf(value));
+		lfo_state.sync_type = static_cast<plugin::SyncType>(int_or_zero(value));
 	}
 	else {
 		return false;
@@ -831,7 +831,7 @@ bool write_envelope(SoundState& state, std::string_view path, const serializatio
 		e.mode = synth::envelope_mode_from(value.str());
 	}
 	else if (at->second == "curve") {
-		e.curve = synth::EnvelopeState::clamped_curve(intOf(value));
+		e.curve = synth::EnvelopeState::clamped_curve(int_or_zero(value));
 	}
 	else if (at->second == "follow") {
 		e.follow = synth::envelope_follow_from(value.str());
@@ -843,13 +843,13 @@ bool write_envelope(SoundState& state, std::string_view path, const serializatio
 }
 
 bool write_modulator(SoundState& state, std::string_view path, const serialization::Value& value) {
-	const std::optional<size_t> m = indexAfter(path, 9, '2');
+	const std::optional<size_t> m = index_after(path, 9, '2');
 	if (!m) {
 		return false;
 	}
 	synth::Pitch& pitch = modulators_of(state)[*m];
 	const std::string_view rest = path.substr(11);
-	const int32_t n = intOf(value);
+	const int32_t n = int_or_zero(value);
 	if (rest == "transpose") {
 		pitch.tuning.transpose = static_cast<int16_t>(n);
 	}
@@ -871,7 +871,7 @@ bool write_modulator(SoundState& state, std::string_view path, const serializati
 bool write_dx7(SoundState& state, std::string_view path, const serialization::Value& value) {
 	synth::Pitch& pitch = dx7_pitch_of(state);
 	const std::string_view rest = path.substr(4);
-	const int32_t n = intOf(value);
+	const int32_t n = int_or_zero(value);
 	if (rest == "transpose") {
 		pitch.tuning.transpose = static_cast<int16_t>(n);
 	}
@@ -890,7 +890,7 @@ bool write_dx7(SoundState& state, std::string_view path, const serialization::Va
 bool write_unison(SoundState& state, std::string_view path, const serialization::Value& value) {
 	synth::UnisonState& u = state.plays.voicing.unison;
 	const std::string_view rest = path.substr(7);
-	const int32_t n = intOf(value);
+	const int32_t n = int_or_zero(value);
 	if (rest == "num") {
 		u.count = static_cast<uint8_t>(n);
 	}

@@ -182,13 +182,13 @@ describe params("the Deluge instrument's param table", ${
 				want = row.id + 3;
 			}
 			expect(static_cast<int>(slot->set))
-			    .to_equal(static_cast<int>(row.id < kUnpatchedFirstId ? RuntimeSet::PATCHED : RuntimeSet::UNPATCHED));
+			    .to_equal(static_cast<int>(row.id < kUnpatchedFirstId ? RuntimeSet::Patched : RuntimeSet::Unpatched));
 			expect(static_cast<uint32_t>(slot->index)).to_equal(want);
 			expect(param_id(*slot).value).to_equal(row.id);
 		}
-		expect(*runtime_slot(param::kVolumePostFX)).to_equal(RuntimeSlot{RuntimeSet::PATCHED, 48});
-		expect(*runtime_slot(param::kDx7Level)).to_equal(RuntimeSlot{RuntimeSet::PATCHED, 45});
-		expect(*runtime_slot(param::kArpRate)).to_equal(RuntimeSlot{RuntimeSet::PATCHED, 57});
+		expect(*runtime_slot(param::kVolumePostFX)).to_equal(RuntimeSlot{RuntimeSet::Patched, 48});
+		expect(*runtime_slot(param::kDx7Level)).to_equal(RuntimeSlot{RuntimeSet::Patched, 45});
+		expect(*runtime_slot(param::kArpRate)).to_equal(RuntimeSlot{RuntimeSet::Patched, 57});
 		expect(runtime_slot(ParamId{58})).not_().to_have_value();
 		expect(runtime_slot(ParamId{89})).not_().to_have_value();
 		expect(runtime_slot(ParamId{117})).not_().to_have_value();

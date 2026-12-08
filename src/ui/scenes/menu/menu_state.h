@@ -187,7 +187,7 @@ struct MenuWalkState {
 	/// buttons set it, and `commit` applies it to a cable it has just created -- which is legacy's `getModelStack(...,
 	/// allowCreation = true)` doing `setPatchCablePolarity` on the `!patch_cable_exists_` path
 	/// (`PatchCableStrength::getModelStack` in `origin/main:src/deluge/gui/menu_item/patch_cable_strength.cpp`).
-	instruments::classic::Polarity patch_polarity = instruments::classic::Polarity::BIPOLAR;
+	instruments::classic::Polarity patch_polarity = instruments::classic::Polarity::Bipolar;
 	/// @brief A polarity a SELECT-held turn staged on the strength page this tick, for `after_render` to write
 	///        (`CustomItem::commit_pending`). It carries its own value so the drain does not depend on `patch_polarity`
 	///        staying put until then (the buttons and `on_focus` also set that field).

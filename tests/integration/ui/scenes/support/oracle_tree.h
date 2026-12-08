@@ -211,7 +211,7 @@ inline RuntimeParam runtime_of(const menu::ParamRef& p) {
 	if (!slot) {
 		return {};
 	}
-	return {slot->set == instruments::classic::RuntimeSet::PATCHED ? plugin::ParamKind::Patched
+	return {slot->set == instruments::classic::RuntimeSet::Patched ? plugin::ParamKind::Patched
 	                                                               : plugin::ParamKind::UnpatchedSound,
 	        slot->index};
 }
