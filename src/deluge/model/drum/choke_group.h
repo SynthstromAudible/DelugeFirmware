@@ -21,8 +21,8 @@
 
 namespace deluge::drum {
 
-/// The valid range of choke group numbers. Shared by the CHOKE GROUP menu item (polyphony.h) and
-/// the choke-group stem export granularity (stem_export.cpp) so both stay in sync with each other.
+/// The valid range of choke group numbers, shared by the CHOKE GROUP menu item (polyphony.h), song
+/// loading below and drum stem export (stem_export.cpp).
 constexpr uint8_t kMinChokeGroup = 1;
 constexpr uint8_t kMaxChokeGroup = 8;
 
@@ -60,39 +60,11 @@ uint8_t readChokeGroupFromFile(DeserializerT& reader) {
 	reader.exitTag("chokeGroup");
 	// An out-of-range value can only come from a hand-edited or corrupted file. Fall back to group
 	// 1 - the same group every pre-feature CHOKE drum lands in on load - so untrusted data behaves
-	// like legacy data. An unvalidated group would choke like a private group but silently vanish
-	// from choke-group stem export, whose arming loop only scans groups 1-8.
+	// like legacy data, rather than leaving the drum in a group the CHOKE GROUP menu can't show.
 	if (chokeGroup < kMinChokeGroup || chokeGroup > kMaxChokeGroup) {
 		return 1;
 	}
 	return (uint8_t)chokeGroup;
-}
-
-/// Counts how many of the 8 groups actually bundle drums together - hold more than one exportable
-/// drum. Only those are worth rendering as a single stem: a group of one has nothing to choke it,
-/// so its drum is exported on its own like any other, and rendering it "as a group" would produce
-/// exactly the same audio under a more confusing name.
-///
-/// This is the count that decides both whether choke-group export is worth offering at all and how
-/// the kit is divided up when it runs. Note what the caller's predicate has to count: only drums
-/// actually in CHOKE mode belong to a group. Every drum carries a chokeGroup, defaulting to 1
-/// whether or not it is in CHOKE mode, so counting stored numbers alone would sweep every Poly,
-/// Mono and Auto drum in the kit into group 1.
-///
-/// Templated on a counting predicate rather than taking a collection directly, so the caller
-/// doesn't need to materialize a list of every drum's group into a buffer first: stem_export.cpp
-/// passes a closure that scans its own NoteRows for a given group number. This also keeps the
-/// counting itself host-testable with a trivial fake, without needing a live
-/// Kit/InstrumentClip/NoteRow - see tests/unit/choke_group_tests.cpp.
-template <typename CountDrumsInGroupFn>
-uint8_t countBundlingChokeGroups(CountDrumsInGroupFn countDrumsInGroup) {
-	uint8_t count = 0;
-	for (uint8_t group = kMinChokeGroup; group <= kMaxChokeGroup; group++) {
-		if (countDrumsInGroup(group) > 1) {
-			count++;
-		}
-	}
-	return count;
 }
 
 } // namespace deluge::drum

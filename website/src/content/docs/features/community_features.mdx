@@ -540,14 +540,8 @@ Here is a list of general improvements that have been made, ordered from newest 
     every `Choke`-mode drum in the kit at once.
   - New drums default to choke group `1`. Since every drum that was already using `Choke` mode before this feature
     existed also defaults to group `1`, old kits keep behaving exactly as before with no manual changes required.
-  - This feature is `ON` by default and can be set to `ON` or `OFF` via `SETTINGS > COMMUNITY FEATURES`. When `OFF`,
-    the `CHOKE GROUP` menu is hidden and every `Choke`-mode drum in a kit chokes every other one, matching the
-    original single-group behaviour; any group numbers already saved in a song are preserved either way and take
-    effect again if the feature is re-enabled.
-  - With this feature on, Kit Instrument Clip View's `EXPORT AUDIO` menu also gains an `EXPORT CHOKE GROUPS` option.
-    With it enabled, drums sharing a choke group are exported together into one file - they have to sound together
-    for the choking to happen - while every other drum is still exported on its own. See the
-    [Audio Export Documentation](/features/audio_export#export-choke-groups) for details.
+  - Kit drum exports record drums that share a choke group together into one file, so they still choke each other in
+    the exported audio. See the [Audio Export Documentation](/features/audio_export#choke-groups) for details.
 
 ## 4. New Features Added
 
@@ -1613,12 +1607,6 @@ Note: these settings are saved to `SETTINGS/CommunityFeatures.XML` on your SD ca
   - `Off` disables the coloured shortcut overlay.
   - `On - Menu only (MENU)` (default) shows it while holding Shift in a sound editing menu.
   - `On - Menu + Clip (FULL)` also shows it while holding Shift in instrument and audio clip views.
-- `Choke Groups (CGRP)` <Badge text="c1.4" variant="tip" />
-  - When On, enables the `CHOKE GROUP` menu for kit drums set to `Choke` polyphony, letting you assign each drum to
-    one of 8 numbered groups so only drums sharing a group choke each other. See
-    [3.38 - Numbered Choke Groups](#338---numbered-choke-groups). When Off, the menu is hidden and every `Choke`-mode
-    drum in a kit chokes every other one, as before this feature existed; group numbers already saved in songs are
-    preserved either way.
 
 ## 6. Sysex Handling
 

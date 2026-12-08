@@ -19,10 +19,8 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/l10n/strings.h"
-#include "model/drum/choke_group.h"
 #include "processing/sound/sound_drum.h"
 #include "util/d_string.h"
-#include <array>
 #include <cstdint>
 
 class Output;
@@ -56,7 +54,6 @@ public:
 	bool includeKitFX;
 	bool renderOffline;
 	bool exportMixdown;
-	bool exportChokeGroups;
 
 	// export instruments
 	int32_t disarmAllInstrumentsForStemExport(StemExportType stemExportType);
@@ -79,39 +76,9 @@ public:
 	int32_t exportDrumStems(StemExportType stemExportType);
 	void restoreAllDrumMutes(int32_t totalNumNoteRows);
 
-	// export choke groups
-	int32_t disarmAllChokeGroupsForStemExport();
-	int32_t exportChokeGroupStems(StemExportType stemExportType);
-	static uint8_t findBundlingChokeGroups(InstrumentClip* clip, int32_t totalNumNoteRows,
-	                                       std::array<bool, deluge::drum::kMaxChokeGroup + 1>& groupBundles);
-	static bool chokeGroupIsBundled(const std::array<bool, deluge::drum::kMaxChokeGroup + 1>& groupBundles,
-	                                uint8_t chokeGroup);
-	static bool armChokeGroupRows(InstrumentClip* clip, int32_t totalNumNoteRows, uint8_t group,
-	                              int32_t* groupLoopLength);
-	static void muteChokeGroupRows(InstrumentClip* clip, int32_t totalNumNoteRows, uint8_t group);
-	static int32_t noteRowLoopLength(InstrumentClip* clip, NoteRow* noteRow);
-	bool recordOneChokeGroupStem(StemExportType stemExportType, InstrumentClip* clip, Output* output, SoundDrum* drum,
-	                             uint8_t chokeGroup, int32_t fileIndex, int32_t loopLength);
-	int32_t exportBundledChokeGroups(StemExportType stemExportType, InstrumentClip* clip, Output* output,
-	                                 int32_t totalNumNoteRows,
-	                                 const std::array<bool, deluge::drum::kMaxChokeGroup + 1>& groupBundles,
-	                                 int32_t fileIndex);
-	int32_t exportUngroupedDrums(StemExportType stemExportType, InstrumentClip* clip, Output* output,
-	                             int32_t totalNumNoteRows,
-	                             const std::array<bool, deluge::drum::kMaxChokeGroup + 1>& groupBundles,
-	                             int32_t fileIndex);
-	/// read-only check for whether choke-group export would actually produce more than one file for
-	/// the kit clip currently open - used to decide whether to surface the option in the UI at all.
-	/// Unlike disarmAllChokeGroupsForStemExport(), this does not touch NoteRow mute state.
-	bool currentKitHasBundlingChokeGroup();
-	/// CHOKE_GROUP when EXPORT CHOKE GROUPS is on and would change the output, DRUM otherwise.
-	StemExportType kitStemExportType();
-
 	// start exporting
-	/// chokeGroup is only meaningful for StemExportType::CHOKE_GROUP, where it names the group in the
-	/// file name. It is deliberately separate from fileNumber: a group export still counts its files
-	/// from 000 like every other export type, and the scroll position must not be driven by a group
-	/// number that has nothing to do with any row.
+	/// a DRUM stem is either one drum, passed as `drum`, or the drums of choke group `chokeGroup` (1-8)
+	/// recorded together, with `drum` null
 	bool startCurrentStemExport(StemExportType stemExportType, Output* output, bool& muteState, int32_t fileNumber,
 	                            bool exportStem, SoundDrum* drum = nullptr, uint8_t chokeGroup = 0);
 

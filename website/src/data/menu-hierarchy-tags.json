@@ -132,7 +132,6 @@
   "menuTrimFromStartOfAudioClip": "c1.3",
   "menuShowBatteryLevel": "c1.3",
   "menuShortcutOverlay": "c1.3",
-  "menuChokeGroups": "c1.4",
 
   "__subsection_01_07_batteryLevelMenu": "Subsection: Battery level",
   "batteryLevelMenu": "c1.3",
@@ -341,7 +340,6 @@
   "kitGlobalFXConfigureStemExportMenu": "c1.3",
   "configureKitFXMenu": "c1.3",
   "configureNormalizationForDrumsMenu": "c1.3",
-  "configureExportChokeGroupsMenu": "c1.4",
 
   "__subsection_06_02_kitArpMenu": "Subsection: Kit Arpeggiator",
   "kitArpMenu": "c1.3",

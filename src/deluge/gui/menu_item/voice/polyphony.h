@@ -23,7 +23,6 @@
 #include "model/drum/choke_group.h"
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
-#include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
@@ -138,8 +137,7 @@ public:
 
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
 		Sound* sound = static_cast<Sound*>(modControllable);
-		return runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::ChokeGroups) && soundEditor.editingKit()
-		       && sound->polyphonic == PolyphonyMode::CHOKE;
+		return soundEditor.editingKit() && sound->polyphonic == PolyphonyMode::CHOKE;
 	}
 
 	void getColumnLabel(StringBuf& label) override {
@@ -202,8 +200,7 @@ public:
 		if (this->getValue<PolyphonyMode>() == PolyphonyMode::POLY) {
 			return &polyphonicVoiceCountMenu;
 		}
-		else if (this->getValue<PolyphonyMode>() == PolyphonyMode::CHOKE
-		         && runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::ChokeGroups)) {
+		else if (this->getValue<PolyphonyMode>() == PolyphonyMode::CHOKE) {
 			return &chokeGroupMenu;
 		}
 		return Selection::selectButtonPress();

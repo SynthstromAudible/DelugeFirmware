@@ -415,7 +415,7 @@ ActionResult InstrumentClipView::buttonAction(deluge::hid::Button b, bool on, bo
 				display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_CANT_EXPORT_STEMS));
 			}
 			else {
-				stemExport.startStemExportProcess(stemExport.kitStemExportType());
+				stemExport.startStemExportProcess(StemExportType::DRUM);
 				return ActionResult::DEALT_WITH;
 			}
 		}

@@ -25,7 +25,6 @@
 #include "model/clip/clip.h"
 #include "model/drum/choke_group.h"
 #include "model/instrument/kit.h"
-#include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "model/voice/voice.h"
 #include "processing/engines/audio_engine.h"
@@ -58,16 +57,12 @@ void SoundDrum::resetTimeEnteredState() {
 	}
 }
 
-uint8_t SoundDrum::effectiveChokeGroup(uint8_t storedChokeGroup) {
-	return runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::ChokeGroups) ? storedChokeGroup : 1;
-}
-
 void SoundDrum::noteOn(ModelStackWithThreeMainThings* modelStack, uint8_t velocity, int16_t const* mpeValues,
                        int32_t fromMIDIChannel, uint32_t sampleSyncLength, int32_t ticksLate, uint32_t samplesLate) {
 
 	// If part of a Kit, and in choke mode, choke other drums in the same choke group
 	if (polyphonic == PolyphonyMode::CHOKE && (kit != nullptr)) {
-		kit->choke(effectiveChokeGroup(chokeGroup));
+		kit->choke(chokeGroup);
 	}
 
 	Sound::noteOn(modelStack, &arpeggiator, kNoteForDrum, mpeValues, sampleSyncLength, ticksLate, samplesLate, velocity,
@@ -161,7 +156,7 @@ Error SoundDrum::readFromFile(Deserializer& reader, Song* song, Clip* clip, int3
 
 // modelStack may be NULL
 void SoundDrum::choke(ModelStackWithSoundFlags* modelStack, uint8_t triggeringChokeGroup) {
-	if (deluge::drum::shouldChoke(polyphonic, effectiveChokeGroup(chokeGroup), triggeringChokeGroup)) {
+	if (deluge::drum::shouldChoke(polyphonic, chokeGroup, triggeringChokeGroup)) {
 
 		// Don't choke it if it's auditioned
 		if ((getRootUI() == &instrumentClipView || getRootUI() == &automationView)
