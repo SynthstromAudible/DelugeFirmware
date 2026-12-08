@@ -287,8 +287,8 @@ describe float_resonator("the float instrument's resonator layers", ${
 
 	it("rounds and clamps a setting value, and ignores one not a number", _ {
 		ResRig rig{resonator_state()};
-		for (const auto& [sent, kept] : {std::pair{1.4f, 1.f}, std::pair{-3.f, 0.f}, std::pair{7.f, 2.f},
-		                                 std::pair{std::nanf(""), 2.f}}) {
+		for (const auto& [sent, kept] : {std::pair{1.4f, 1.f}, std::pair{-3.f, 0.f}, std::pair{7.f, 3.f},
+		                                 std::pair{std::nanf(""), 3.f}}) { // 3: the top step, Bow
 			Script s;
 			s[0] = {setting(kResonatorExciter, sent)};
 			std::ignore = run(rig, s, 1);
@@ -361,7 +361,7 @@ describe float_resonator("the float instrument's resonator layers", ${
 		expect(params.size()).to_equal(std::size_t{16});
 		const plugin::FloatParam& exciter = params[kResonatorExciter];
 		expect(std::string{exciter.name}).to_equal(std::string{"exciter"});
-		expect(exciter.max).to_equal(2.f);
+		expect(exciter.max).to_equal(3.f);
 		expect(exciter.flags.has(plugin::ParamFlag::SETTING)).to_equal(true);
 		expect(exciter.flags.has(plugin::ParamFlag::ENUM)).to_equal(true);
 		expect(std::string{exciter.choices[2]}).to_equal(std::string{"Grains"});
@@ -372,7 +372,7 @@ describe float_resonator("the float instrument's resonator layers", ${
 
 	it("publishes Modal as the resonator's second step", _ {
 		const plugin::FloatParam& resonator = ResonatorRow::params()[kResonatorResonator];
-		expect(resonator.max).to_equal(1.f);
+		expect(resonator.max).to_equal(2.f); // Bowed came after
 		expect(std::string{resonator.choices[1]}).to_equal(std::string{"Modal"});
 		expect(ResonatorRow::params()[kResonatorStructure].default_value).to_equal(0.4f);
 	});
@@ -424,6 +424,80 @@ describe float_resonator("the float instrument's resonator layers", ${
 		const sfp::CostTable want = sfp::kResonatorModalCosts + sfp::tone_costs(modal.tone);
 		expect(ResonatorRow::costs_for(modal).mono).to_equal(want.mono);
 		expect(ResonatorRow::costs_for(modal).poly4).to_equal(want.poly4);
+	});
+
+	it("publishes Bow and Bowed as steps", _ {
+		const plugin::FloatParam& exciter = ResonatorRow::params()[kResonatorExciter];
+		expect(exciter.max).to_equal(3.f);
+		expect(std::string{exciter.choices[3]}).to_equal(std::string{"Bow"});
+		const plugin::FloatParam& resonator = ResonatorRow::params()[kResonatorResonator];
+		expect(resonator.max).to_equal(2.f);
+		expect(std::string{resonator.choices[2]}).to_equal(std::string{"Bowed"});
+	});
+
+	it("saves Bow and Bowed as their words", _ {
+		const auto value =
+		    ResonatorRow::encode_sound({.exciter = sfp::ExciterKind::Bow, .resonator = sfp::ResonatorKind::Bowed});
+		expect(*deluge::serialization::text_of(value.find("exciter"))).to_equal(std::string{"bow"});
+		expect(*deluge::serialization::text_of(value.find("resonator"))).to_equal(std::string{"bowed"});
+		sfp::ResonatorSound back;
+		expect(ResonatorRow::decode_sound(value, back)).to_equal(true);
+		expect(static_cast<int>(back.exciter)).to_equal(static_cast<int>(sfp::ExciterKind::Bow));
+		expect(static_cast<int>(back.resonator)).to_equal(static_cast<int>(sfp::ResonatorKind::Bowed));
+	});
+
+	it("keeps a ringing String note through a switch to Bowed", _ {
+		const auto played = [](bool edit) {
+			ResRig rig{resonator_state()};
+			Script s;
+			s[0] = {note_on(1, 57)};
+			if (edit) {
+				s[3] = {setting(kResonatorResonator, 2.f)};
+			}
+			std::vector<float> out = run(rig, s, 4).left;
+			rig.inst.on_main_thread();
+			const std::vector<float> more = run(rig, {}, 8).left;
+			out.insert(out.end(), more.begin(), more.end());
+			return out;
+		};
+		const std::vector<float> plain = played(false);
+		const std::vector<float> edited = played(true);
+		std::size_t differ = 0;
+		for (std::size_t i = 0; i < plain.size(); ++i) {
+			differ += plain[i] != edited[i] ? 1 : 0;
+		}
+		expect(differ).to_equal(std::size_t{0});
+	});
+
+	it("plays the next note as Bowed after the setting, sustaining while held", _ {
+		const sfp::ResonatorSound bowed{.exciter = sfp::ExciterKind::Bow, .resonator = sfp::ResonatorKind::Bowed};
+		ResRig edited{resonator_state({.exciter = sfp::ExciterKind::Bow})};
+		Script set;
+		set[0] = {setting(kResonatorResonator, 2.f)};
+		std::ignore = run(edited, set, 2);
+		edited.inst.on_main_thread();
+		ResRig fresh{resonator_state(bowed)};
+		std::ignore = run(fresh, {}, 2);
+		Script s;
+		s[0] = {note_on(1, 57)};
+		const std::vector<float> a = run(edited, s, 600).left;
+		const std::vector<float> b = run(fresh, s, 600).left;
+		std::size_t differ = 0;
+		for (std::size_t i = 0; i < a.size(); ++i) {
+			differ += a[i] != b[i] ? 1 : 0;
+		}
+		expect(differ).to_equal(std::size_t{0});
+		const float early = peak(a, 300 * kBlock, 450 * kBlock); // 64-sample blocks: 0.44–0.65 s, then 0.65–0.87 s
+		const float late = peak(a, 450 * kBlock, 600 * kBlock);
+		expect(early).to_be_greater_than(0.001f);
+		to_be_at_most(expect(std::fabs(20.0 * std::log10(late / early))), 1.0);
+	});
+
+	it("books the Bowed costs for a Bowed sound", _ {
+		const sfp::ResonatorSound bowed{.resonator = sfp::ResonatorKind::Bowed};
+		const sfp::CostTable want = sfp::kResonatorBowedCosts + sfp::tone_costs(bowed.tone);
+		expect(ResonatorRow::costs_for(bowed).mono).to_equal(want.mono);
+		expect(ResonatorRow::costs_for(bowed).poly4).to_equal(want.poly4);
 	});
 
 	it("keeps a ringing note as it was across an exciter edit", _ {

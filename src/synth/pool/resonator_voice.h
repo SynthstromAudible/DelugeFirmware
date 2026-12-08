@@ -45,6 +45,9 @@ using ResonatorToneChain = std::tuple<ResonatorStage, ShaperStage, FilterAmpStag
 inline constexpr CostTable kResonatorCosts{.mono = 104.08f, .poly2 = 178.8f, .poly4 = 343.64f};
 /// @brief The Modal resonator's bank costs (before the tone stages): the gliding fp_pool_resonator_modal_glide_N
 /// cases times the bank's parts, less kToneChainCosts, as the string's.
+/// @brief The Bowed resonator's bank costs (before the tone stages): provisional, 1.3 times the string's, until the
+/// rig measures them.
+inline constexpr CostTable kResonatorBowedCosts{.mono = 135.3f, .poly2 = 232.44f, .poly4 = 446.73f};
 inline constexpr CostTable kResonatorModalCosts{.mono = 318.6f, .poly2 = 556.46f, .poly4 = 1043.4f};
 
 } // namespace deluge::synth::fp

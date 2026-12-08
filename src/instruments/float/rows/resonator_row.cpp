@@ -40,15 +40,15 @@ using synth::fp::ExciterKind;
 using synth::fp::ResonatorKind;
 
 /// The words a state writes for each kind, in the enum's order.
-constexpr std::array<std::string_view, 3> kExciterWords{"noise", "mallet", "grains"};
-constexpr std::array<std::string_view, 2> kResonatorWords{"string", "modal"};
-static_assert(static_cast<std::size_t>(ExciterKind::Grains) + 1 == kExciterWords.size());
+constexpr std::array<std::string_view, 4> kExciterWords{"noise", "mallet", "grains", "bow"};
+constexpr std::array<std::string_view, 3> kResonatorWords{"string", "modal", "bowed"};
+static_assert(static_cast<std::size_t>(ExciterKind::Bow) + 1 == kExciterWords.size());
 /// The names each kind shows, in the enum's order (the 7-segment display's: NOIS, MALL, GRAN; STRG).
-constexpr std::array<std::string_view, 3> kExciterNames{"Noise", "Mallet", "Grains"};
-constexpr std::array<std::string_view, 2> kResonatorNames{"String", "Modal"};
+constexpr std::array<std::string_view, 4> kExciterNames{"Noise", "Mallet", "Grains", "Bow"};
+constexpr std::array<std::string_view, 3> kResonatorNames{"String", "Modal", "Bowed"};
 static_assert(kExciterNames.size() == kExciterWords.size() && kResonatorNames.size() == kResonatorWords.size());
 constexpr plugin::ParamFlags kSetting = plugin::ParamFlags{ParamFlag::STEPPED} | ParamFlag::ENUM | ParamFlag::SETTING;
-static_assert(static_cast<std::size_t>(ResonatorKind::Modal) + 1 == kResonatorWords.size());
+static_assert(static_cast<std::size_t>(ResonatorKind::Bowed) + 1 == kResonatorWords.size());
 
 /// The kind @p words names at @p key of @p map: nullopt for a missing key (kept), false through @p ok for an unknown
 /// word.
@@ -156,9 +156,14 @@ float ResonatorRow::setting_value(const Sound& sound, ParamId id) {
 }
 
 synth::fp::CostTable ResonatorRow::costs_for(const Sound& sound) {
-	const synth::fp::CostTable& resonator =
-	    sound.resonator == ResonatorKind::Modal ? synth::fp::kResonatorModalCosts : synth::fp::kResonatorCosts;
-	return resonator + synth::fp::tone_costs(sound.tone);
+	const synth::fp::CostTable* resonator = &synth::fp::kResonatorCosts;
+	if (sound.resonator == ResonatorKind::Modal) {
+		resonator = &synth::fp::kResonatorModalCosts;
+	}
+	else if (sound.resonator == ResonatorKind::Bowed) {
+		resonator = &synth::fp::kResonatorBowedCosts;
+	}
+	return *resonator + synth::fp::tone_costs(sound.tone);
 }
 
 serialization::Value ResonatorRow::encode_sound(const Sound& sound) {
