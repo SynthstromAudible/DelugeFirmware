@@ -43,7 +43,8 @@ using synth::fp::ResonatorKind;
 constexpr std::array<std::string_view, 4> kExciterWords{"noise", "mallet", "grains", "bow"};
 constexpr std::array<std::string_view, 3> kResonatorWords{"string", "modal", "bowed"};
 static_assert(static_cast<std::size_t>(ExciterKind::Bow) + 1 == kExciterWords.size());
-/// The names each kind shows, in the enum's order (the 7-segment display's: NOIS, MALL, GRAN; STRG).
+/// The names each kind shows, in the enum's order; the 7-segment display's, when the device UI comes: NOIS, MALL, GRAN,
+/// BOW; STRG, MODL, BOWD (a name cut to four letters would read BOWE).
 constexpr std::array<std::string_view, 4> kExciterNames{"Noise", "Mallet", "Grains", "Bow"};
 constexpr std::array<std::string_view, 3> kResonatorNames{"String", "Modal", "Bowed"};
 static_assert(kExciterNames.size() == kExciterWords.size() && kResonatorNames.size() == kResonatorWords.size());

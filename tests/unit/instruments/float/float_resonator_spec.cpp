@@ -469,6 +469,42 @@ describe float_resonator("the float instrument's resonator layers", ${
 		expect(differ).to_equal(std::size_t{0});
 	});
 
+	it("keeps a ringing Bowed note through a switch to String", _ {
+		const auto played = [](bool edit) {
+			ResRig rig{resonator_state({.exciter = sfp::ExciterKind::Bow, .resonator = sfp::ResonatorKind::Bowed})};
+			Script s;
+			s[0] = {note_on(1, 57)};
+			if (edit) {
+				s[20] = {setting(kResonatorResonator, 0.f)};
+			}
+			std::vector<float> out = run(rig, s, 21).left;
+			rig.inst.on_main_thread();
+			const std::vector<float> more = run(rig, {}, 8).left;
+			out.insert(out.end(), more.begin(), more.end());
+			return out;
+		};
+		const std::vector<float> plain = played(false);
+		const std::vector<float> edited = played(true);
+		std::size_t differ = 0;
+		for (std::size_t i = 0; i < plain.size(); ++i) {
+			differ += plain[i] != edited[i] ? 1 : 0;
+		}
+		expect(differ).to_equal(std::size_t{0});
+	});
+
+	it("plays Bowed near String's level at the defaults", _ {
+		const auto loudest = [](const sfp::ResonatorSound& sound) {
+			ResRig rig{resonator_state(sound)};
+			Script s;
+			s[0] = {note_on(1, 57)};
+			const std::vector<float> y = run(rig, s, 700).left; // 1 s
+			return peak(y, 0, y.size());
+		};
+		const float string = loudest({});
+		const float bowed = loudest({.exciter = sfp::ExciterKind::Bow, .resonator = sfp::ResonatorKind::Bowed});
+		to_be_at_most(expect(std::fabs(20.0 * std::log10(bowed / string))), 6.0);
+	});
+
 	it("plays the next note as Bowed after the setting, sustaining while held", _ {
 		const sfp::ResonatorSound bowed{.exciter = sfp::ExciterKind::Bow, .resonator = sfp::ResonatorKind::Bowed};
 		ResRig edited{resonator_state({.exciter = sfp::ExciterKind::Bow})};

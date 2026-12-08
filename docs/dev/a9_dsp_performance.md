@@ -2393,7 +2393,8 @@ voice-sample, with String's gliding figures from the same image beside them:
   from this image too: its figures moved about 1.5 % with the image's layout.
 
 **The Bowed resonator through the pool.** `fp_pool_resonator_bowed[_glide]_{1,2,4}` (the `resonator` list): a
-bowed string per part played by the Bow at the engine's defaults (its attack held through), both lines in on-chip
+bowed string per part played by the Bow at the engine's defaults (its attack still rising, which costs nothing per
+sample), both lines in on-chip
 SRAM. Cycles a voice-sample:
 
 | Parts | Held | Gliding |

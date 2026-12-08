@@ -2861,9 +2861,11 @@ private:
 /// burst-struck FIR string, a mallet-struck modal voice (16 modes, marimba) or a bowed string (the Bow), its line in
 /// on-chip SRAM as the pool's RENDER placement gives it, the shaper at NONE and the SVF and amp.
 using FloatResonatorPool = synth::fp::OwnedPool<synth::fp::ResonatorToneChain, 4, kMaxBlock>;
-/// @details **Timed state:** kParts parts held into sustain, each rendering its exciter (a 2,000-sample burst) and its
-/// string; with @p kGlide every part's pitch moves each block (vibrato), so the string glides as any pitch movement
-/// makes it. Cycles are per voice-sample: the engine's per-bank costs are these times the bank's parts.
+/// @details **Timed state:** kParts parts held into sustain, each rendering its exciter (String's a 2,000-sample burst,
+/// Modal's a mallet, Bowed's bow, whose ~9,800-sample attack is still rising when timing starts after the 8,192-sample
+/// warm-up: it is a per-block value, so the cost doesn't depend on it) and its resonator; with @p kGlide every part's
+/// pitch moves each block (vibrato), so the string glides as any pitch movement makes it. Cycles are per voice-sample:
+/// the engine's per-bank costs are these times the bank's parts.
 template <std::size_t kParts, bool kGlide, synth::fp::ResonatorKind kKind = synth::fp::ResonatorKind::String>
 class FloatResonatorPoolCase {
 public:

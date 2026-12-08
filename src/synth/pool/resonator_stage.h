@@ -103,15 +103,15 @@ struct ResonatorStage {
 	};
 	template <class V>
 	struct BlockT {
-		V frequency{};       ///< f0/fs, the part's pitch this block: the string glides to it.
-		V decay{};           ///< Samples to fall 60 dB: each part's loop gain comes from it and its own period.
-		V brightness{};      ///< 0 (darkest) to 1: the string's damping FIR, the modes' tilt.
-		V position{};        ///< 0 to 1: the string's pickup (0 and 1: none), the modes' strike point.
-		V structure{};       ///< 0 to 1: the modes' shape (fp::modes::Knobs::structure); the string reads none.
-		V character{};       ///< 0 to 1: the modes' material; the string reads none.
-		V release_damping{}; ///< Once released, the loop's gain falls by this share, [0, 1].
-		V exciter_level{};   ///< The exciter's level (times the velocity).
-		V exciter_shape{};   ///< 0 to 1, read by each part's exciter kind (exciter_scale).
+		V frequency{};       ///< f0/fs, the part's pitch this block: the strings glide to it, the modes too.
+		V decay{};           ///< Samples to fall 60 dB: the strings' loop or bridge loss, the modes' reference T60.
+		V brightness{};      ///< 0 (darkest) to 1: the strings' damping FIR, the modes' tilt.
+		V position{};        ///< 0 to 1: String's pickup (0 and 1: none), the modes' strike point, the bow point.
+		V structure{};       ///< 0 to 1: the modes' shape (fp::modes::Knobs::structure); the strings read none.
+		V character{};       ///< 0 to 1: the modes' material, the bow's pressure; String reads none.
+		V release_damping{}; ///< Once released, the loop's gain (or the bridge loss) falls by this share, [0, 1].
+		V exciter_level{};   ///< The exciter's level (times the velocity); the Bow's speed.
+		V exciter_shape{};   ///< 0 to 1, read by each part's exciter kind (exciter_scale): the Bow's attack.
 		// NOLINTNEXTLINE(readability-identifier-naming)
 		static constexpr auto fields =
 		    std::tuple{&BlockT::frequency,       &BlockT::decay,         &BlockT::brightness,
@@ -413,6 +413,9 @@ private:
 		using dsp::fp::put_lane;
 		using Bowed = dsp::fp::BowedString<true>;
 		constexpr f32 kBowLift = 882.f; // 20 ms at 44.1 kHz
+		// The bow's top speed (STK's): faster, a light bow can't hold the string in stick-slip and it slips to near
+		// silence, so a harder-played note would come out quieter
+		constexpr f32 kBowSpeed = 0.25f;
 		const f32 frequency = lane_of(b.frequency, l);
 		dsp::fp::BowedStringState s = part.first ? Bowed::start(frequency)
 		                                         : dsp::fp::BowedStringState{.period = lane_of(st.period, l),
@@ -431,7 +434,7 @@ private:
 		auto* lines = reinterpret_cast<f32*>(at); // NOLINT(*-reinterpret-cast): the slot's region holds both lines
 		Bowed string{std::span<f32, Bowed::kLinesFloats>{lines, Bowed::kLinesFloats}, s};
 		string.set_tone(loss, (1.f - std::clamp(lane_of(b.brightness, l), 0.f, 1.f)) * 0.25f);
-		string.set_bow(lane_of(b.position, l), lane_of(b.character, l), level * envelope, contact);
+		string.set_bow(lane_of(b.position, l), lane_of(b.character, l), kBowSpeed * level * envelope, contact);
 		if (!part.first) {
 			string.glide_to(frequency);
 		}

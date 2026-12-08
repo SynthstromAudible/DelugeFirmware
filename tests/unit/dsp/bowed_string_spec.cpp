@@ -231,6 +231,22 @@ describe bowed_string_spec_body("BowedString", ${
 		}
 	});
 
+	it("agrees NEON and scalar at the top note, the bow at either end", _ {
+		for (const f32 position : {0.f, 0.5f, 1.f}) {
+			const Bow b{.frequency = 1.f / 12.f, .position = position};
+			const std::vector<f32> neon = bowed<true>(b, 0.25f, 1e9f, 127);
+			const std::vector<f32> scalar = bowed<false>(b, 0.25f, 1e9f, 127);
+			double worst = 0.0;
+			double top = 0.0;
+			for (std::size_t i = 0; i < neon.size(); ++i) {
+				worst = std::max(worst, std::fabs(static_cast<double>(neon[i]) - scalar[i]));
+				top = std::max(top, std::fabs(static_cast<double>(neon[i])));
+			}
+			to_be_at_most(expect(worst), 1e-5);
+			to_be_at_most(expect(top), 4.0);
+		}
+	});
+
 	it("clamps its settings, NaN included", _ {
 		const f32 nan = std::numeric_limits<f32>::quiet_NaN();
 		for (const f32 v : {-1.f, 2.f, nan}) {
