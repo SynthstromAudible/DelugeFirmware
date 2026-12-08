@@ -33,8 +33,8 @@
 namespace deluge::effects::kinds {
 
 /// @brief Every kind's CLAP id, in the list's order.
-inline constexpr std::array<std::string_view, 4> kKindIds{"deluge.fx.svf", "deluge.fx.ladder", "deluge.fx.string",
-                                                          "deluge.fx.modal"};
+inline constexpr std::array<std::string_view, 5> kKindIds{"deluge.fx.svf", "deluge.fx.ladder", "deluge.fx.string",
+                                                          "deluge.fx.modal", "deluge.fx.sympathetic"};
 
 /// @return The CLAP descriptor of the kind at @p index of kKindIds, or null past the end.
 [[nodiscard]] const clap_plugin_descriptor_t* descriptor(std::size_t index);

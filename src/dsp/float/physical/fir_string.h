@@ -333,6 +333,8 @@ private:
 			const f32 c = (y - tap) * k.g;
 			return mul_add(x * k.keep, c, k.w);
 		};
+		// Scalar on purpose: each sample gathers its taps at a moving offset (no gather on the A9's NEON)
+#pragma clang loop vectorize(disable) interleave(disable)
 		for (; i < n; ++i) {
 			const std::size_t at = first + i;
 			const auto age = static_cast<std::size_t>(filled) + i;

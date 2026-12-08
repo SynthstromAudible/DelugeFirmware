@@ -171,6 +171,19 @@ private:
 	std::array<dsp::fp::FirStringState, N> states_{};
 };
 
+/// @brief deluge.fx.sympathetic at its defaults over the noise stream, a stereo block processed in place: its eight
+/// strings' lines in SDRAM (the Large placement it asks), its scratch on-chip; with @p Glide the root moves every block
+/// (a cabled LOWEST_HELD_NOTE moving), so every string glides. Cycles per frame: the kind's cost_per_sample.
+template <bool Glide>
+class SympatheticCase {
+public:
+	void setup(std::size_t n);
+	void block(std::size_t n);
+
+private:
+	std::size_t blocks_ = 0;
+};
+
 /// @brief 1/x over Pack<f32, 4>, a block of four-lane frames: NEON's estimate refined twice (@p Hardware, the
 /// library's `reciprocal`), or a portable form written here, a bit-trick seed refined three times, to confirm the
 /// choice. Cycles per channel-sample.

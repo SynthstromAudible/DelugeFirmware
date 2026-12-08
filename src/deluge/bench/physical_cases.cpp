@@ -22,10 +22,12 @@
 #include "dsp/fixed/noise/noise.h"
 #include "dsp/float/osc/u32_pack.h"
 #include "dsp/float/physical/voicing.h"
+#include "effects/kinds/sympathetic.h"
 
 #include <algorithm>
 #include <array>
 #include <bit>
+#include <cassert>
 #include <cstddef>
 #include <cstdint>
 
@@ -348,6 +350,65 @@ template class FirLinesCase<false, 16>;
 template class FirLinesCase<true, 1>;
 template class FirLinesCase<true, 4>;
 template class FirLinesCase<true, 16>;
+namespace {
+
+/// The sympathetic case's host: Large from the FIR cases' SDRAM lines (16 lines, the kind takes 8), Fast from a static
+/// on-chip scratch; nothing freed (the case lives for the image).
+struct SympatheticHost {
+	alignas(16) static inline std::array<f32, 4 * kMaxBlock> scratch{};
+	[[nodiscard]] void* allocate(std::size_t bytes, std::size_t /*align*/, plugin::Placement where) {
+		if (where == plugin::Placement::Large) {
+			return bytes <= sizeof(fir_lines_sdram) ? fir_lines_sdram.data() : nullptr;
+		}
+		return bytes <= sizeof(scratch) ? scratch.data() : nullptr;
+	}
+	void free(void* /*p*/) {}
+};
+SympatheticHost sympathetic_host;
+effects::kinds::SympatheticFx<SympatheticHost> sympathetic_fx;
+alignas(16) std::array<f32, kMaxBlock> sympathetic_left{};
+alignas(16) std::array<f32, kMaxBlock> sympathetic_right{};
+
+} // namespace
+
+template <bool Glide>
+void SympatheticCase<Glide>::setup(std::size_t n) {
+	prepare_list();
+	sympathetic_fx.deactivate();
+	assert(n <= kMaxBlock);
+	[[maybe_unused]] const bool active =
+	    sympathetic_fx.activate({.sample_rate = kRate, .max_block = static_cast<uint32_t>(n)}, sympathetic_host);
+	assert(active); // the host's arrays hold a kMaxBlock block and all 16 FIR lines
+	blocks_ = 0;
+}
+
+template <bool Glide>
+void SympatheticCase<Glide>::block(std::size_t n) {
+	[[maybe_unused]] const auto flush = physical_flush.scope();
+	const dsp::fp::Signal in = excitation_stream(0, n);
+	std::copy_n(in.data(), n, sympathetic_left.data());
+	std::copy_n(in.data(), n, sympathetic_right.data());
+	using Fx = effects::kinds::SympatheticFx<SympatheticHost>;
+	std::array<plugin::Event, 1> events{};
+	std::size_t count = 0;
+	if constexpr (Glide) {
+		// The root walks 45 → 52 and back a semitone each block
+		const auto step = static_cast<f32>(blocks_ % 14);
+		events[0] = {.offset = 0,
+		             .body = plugin::ParamValue{.id = Fx::kPitch, .value = 45.f + std::min(step, 14.f - step)}};
+		count = 1;
+	}
+	++blocks_;
+	plugin::EffectBlock block{.frames = static_cast<uint32_t>(n),
+	                          .events = std::span{events.data(), count},
+	                          .transport = {},
+	                          .left = std::span{sympathetic_left.data(), n},
+	                          .right = std::span{sympathetic_right.data(), n}};
+	std::ignore = sympathetic_fx.process(block);
+}
+
+template class SympatheticCase<false>;
+template class SympatheticCase<true>;
 template class ReciprocalCase<true>;
 template class ReciprocalCase<false>;
 
