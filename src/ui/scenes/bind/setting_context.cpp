@@ -10,8 +10,8 @@ plugin::SettingContext setting_context(const project::Song& /*model*/, project::
 	using Owner = plugin::SettingContext::Owner;
 	using Instrument = plugin::SettingContext::Instrument;
 	const bool lane = slot.kind == project::SlotAddress::Kind::DRUM;
-	return {.owner = lane ? Owner::KIT_LANE : Owner::TRACK,
-	        .instrument = lane ? Instrument::SOUND_DRUM : Instrument::SYNTH,
+	return {.owner = lane ? Owner::KitLane : Owner::Track,
+	        .instrument = lane ? Instrument::SoundDrum : Instrument::Synth,
 	        .audio_inputs_present = audio.audio_inputs_present(),
 	        .loaded_sources = sound.loaded_sources(slot)};
 }
@@ -21,13 +21,13 @@ plugin::SettingContext setting_context(project::ChainAddress /*chain*/, ChainOwn
 	using Instrument = plugin::SettingContext::Instrument;
 	switch (owner) {
 	case ChainOwner::Kit:
-		return {.owner = Owner::KIT, .instrument = Instrument::KIT};
+		return {.owner = Owner::Kit, .instrument = Instrument::Kit};
 	case ChainOwner::AudioTrack:
-		return {.owner = Owner::TRACK, .instrument = Instrument::AUDIO};
+		return {.owner = Owner::Track, .instrument = Instrument::Audio};
 	case ChainOwner::Song:
 		break;
 	}
-	return {.owner = Owner::SONG, .instrument = Instrument::NONE};
+	return {.owner = Owner::Song, .instrument = Instrument::None};
 }
 
 plugin::SettingContext setting_context(const project::Song& model, const project::SettingAddress& address,
@@ -39,20 +39,24 @@ plugin::SettingContext setting_context(const project::Song& model, const project
 	const auto lane_of = [&](uint32_t drum_id) -> plugin::SettingContext {
 		const project::DocDrum* drum = model.drum_structure.find(drum_id);
 		const project::DrumType type = drum != nullptr ? drum->drum_type : project::DrumType::SOUND;
-		return {.owner = Owner::KIT_LANE,
-		        .instrument = type == project::DrumType::MIDI   ? Instrument::MIDI_DRUM
-		                      : type == project::DrumType::GATE ? Instrument::GATE_DRUM
-		                                                        : Instrument::SOUND_DRUM};
+		Instrument drum_instrument = Instrument::SoundDrum;
+		if (type == project::DrumType::MIDI) {
+			drum_instrument = Instrument::MidiDrum;
+		}
+		else if (type == project::DrumType::GATE) {
+			drum_instrument = Instrument::GateDrum;
+		}
+		return {.owner = Owner::KitLane, .instrument = drum_instrument};
 	};
-	plugin::SettingContext context{.owner = Owner::CLIP, .instrument = instrument};
+	plugin::SettingContext context{.owner = Owner::Clip, .instrument = instrument};
 	switch (address.group) {
 	case SettingGroupId::SONG:
-		context = {.owner = Owner::SONG, .instrument = Instrument::NONE};
+		context = {.owner = Owner::Song, .instrument = Instrument::None};
 		break;
 	case SettingGroupId::TRACK:
 	case SettingGroupId::INSTRUMENT_DEVICE:
 	case SettingGroupId::AUDIO_INPUT:
-		context = {.owner = Owner::TRACK, .instrument = instrument};
+		context = {.owner = Owner::Track, .instrument = instrument};
 		break;
 	case SettingGroupId::LANE:
 	case SettingGroupId::LANE_ARP:
@@ -70,7 +74,7 @@ plugin::SettingContext setting_context(const project::Song& model, const project
 		}
 		break;
 	case SettingGroupId::AUDIO_CLIP:
-		context = {.owner = Owner::CLIP, .instrument = Instrument::AUDIO};
+		context = {.owner = Owner::Clip, .instrument = Instrument::Audio};
 		break;
 	case SettingGroupId::CLIP:
 	case SettingGroupId::CLIP_VALUES:
@@ -81,11 +85,11 @@ plugin::SettingContext setting_context(const project::Song& model, const project
 			context = lane_of(lane->drum_id);
 		}
 		else {
-			context = {.owner = Owner::TRACK, .instrument = instrument};
+			context = {.owner = Owner::Track, .instrument = instrument};
 		}
 		break;
 	case SettingGroupId::DEVICE:
-		context = {.owner = Owner::DEVICE, .instrument = Instrument::NONE};
+		context = {.owner = Owner::Device, .instrument = Instrument::None};
 		break;
 	}
 	context.audio_inputs_present = audio.audio_inputs_present();

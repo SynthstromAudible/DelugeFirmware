@@ -33,10 +33,10 @@ describe cable_codec("the Deluge instrument's cable decoder", ${
 		const ParamId cutoff = param::kLpfFrequency;
 		const ParamId depth = *cable_depth_id(PatchSource::ENVELOPE_0, cutoff);
 		const std::vector<CableState> records{
-		    {PatchSource::X, depth, Polarity::BIPOLAR, nullptr},
-		    {PatchSource::ENVELOPE_0, cutoff, Polarity::BIPOLAR, nullptr},
-		    {PatchSource::VELOCITY, param::kVolume, Polarity::UNIPOLAR, nullptr},
-		    {PatchSource::Y, depth, Polarity::UNIPOLAR, nullptr},
+		    {PatchSource::X, depth, Polarity::Bipolar, nullptr},
+		    {PatchSource::ENVELOPE_0, cutoff, Polarity::Bipolar, nullptr},
+		    {PatchSource::VELOCITY, param::kVolume, Polarity::Unipolar, nullptr},
+		    {PatchSource::Y, depth, Polarity::Unipolar, nullptr},
 		};
 		const std::vector<EncodedCable> encoded = encode_cables(records);
 		expect(encoded.size()).to_equal(size_t{2});
@@ -45,14 +45,14 @@ describe cable_codec("the Deluge instrument's cable decoder", ${
 		expect(encoded[0].depth_controllers.size()).to_equal(size_t{2});
 		expect(encoded[0].depth_controllers[0].record).to_equal(size_t{0});
 		expect(encoded[0].depth_controllers[1].source).to_equal(PatchSource::Y);
-		expect(encoded[0].depth_controllers[1].polarity).to_equal(Polarity::UNIPOLAR);
-		expect(encoded[1].polarity).to_equal(Polarity::UNIPOLAR);
+		expect(encoded[0].depth_controllers[1].polarity).to_equal(Polarity::Unipolar);
+		expect(encoded[1].polarity).to_equal(Polarity::Unipolar);
 		expect(encoded[1].depth_controllers.empty()).to_equal(true);
 	});
 
 	it("writes no depth cable whose cable is absent", _ {
 		const ParamId depth = *cable_depth_id(PatchSource::ENVELOPE_0, param::kLpfFrequency);
-		const std::vector<CableState> records{{PatchSource::X, depth, Polarity::BIPOLAR, nullptr}};
+		const std::vector<CableState> records{{PatchSource::X, depth, Polarity::Bipolar, nullptr}};
 		expect(encode_cables(records).empty()).to_equal(true);
 	});
 

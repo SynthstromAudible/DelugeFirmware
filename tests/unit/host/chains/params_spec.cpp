@@ -53,8 +53,8 @@ namespace plugin = deluge::plugin;
 constexpr std::array<plugin::ParamInfo, 27> kRecordedRows{{
 
     {.id = param::kStutterRate, .file_name = "stutterRate"},
-    {.id = param::kBass, .file_name = "bass", .flags = plugin::ParamFlag::MIDDLE_DETENT},
-    {.id = param::kTreble, .file_name = "treble", .flags = plugin::ParamFlag::MIDDLE_DETENT},
+    {.id = param::kBass, .file_name = "bass", .flags = plugin::ParamFlag::MiddleDetent},
+    {.id = param::kTreble, .file_name = "treble", .flags = plugin::ParamFlag::MiddleDetent},
     {.id = param::kBassFreq, .file_name = "bassFreq"},
     {.id = param::kTrebleFreq, .file_name = "trebleFreq"},
     {.id = param::kSampleRateReduction,
@@ -64,18 +64,18 @@ constexpr std::array<plugin::ParamInfo, 27> kRecordedRows{{
     {.id = param::kModFXOffset, .file_name = "modFXOffset"},
     {.id = param::kModFXFeedback, .file_name = "modFXFeedback", .default_value = std::numeric_limits<int32_t>::min()},
     {.id = param::kCompressorShape, .file_name = "compressorShape", .default_value = -601295438},
-    {.id = param::kCompressorThreshold, .file_name = "compressorThreshold", .mapping = plugin::MappingKind::UNIPOLAR},
+    {.id = param::kCompressorThreshold, .file_name = "compressorThreshold", .mapping = plugin::MappingKind::Unipolar},
     {.id = param::kModFXRate, .file_name = "modFXRate", .default_value = -536870912},
     {.id = param::kModFXDepth, .file_name = "modFXDepth"},
-    {.id = param::kDelayRate, .file_name = "delayRate", .flags = plugin::ParamFlag::MIDDLE_DETENT},
+    {.id = param::kDelayRate, .file_name = "delayRate", .flags = plugin::ParamFlag::MiddleDetent},
     {.id = param::kDelayFeedback,
      .file_name = "delayFeedback",
      .default_value = std::numeric_limits<int32_t>::min(),
-     .flags = plugin::ParamFlag::MIDDLE_DETENT},
+     .flags = plugin::ParamFlag::MiddleDetent},
     {.id = param::kPan,
      .file_name = "pan",
-     .mapping = plugin::MappingKind::PAN,
-     .flags = plugin::ParamFlag::CENTRED | plugin::ParamFlag::MIDDLE_DETENT},
+     .mapping = plugin::MappingKind::Pan,
+     .flags = plugin::ParamFlag::Centred | plugin::ParamFlag::MiddleDetent},
     {.id = param::kLpfFrequency, .file_name = "lpfFrequency", .default_value = std::numeric_limits<int32_t>::max()},
     {.id = param::kLpfResonance, .file_name = "lpfResonance", .default_value = std::numeric_limits<int32_t>::min()},
     {.id = param::kLpfMorph, .file_name = "lpfMorph", .default_value = std::numeric_limits<int32_t>::min()},
@@ -89,10 +89,10 @@ constexpr std::array<plugin::ParamInfo, 27> kRecordedRows{{
      .default_value = std::numeric_limits<int32_t>::min()},
     {.id = param::kPitchAdjust,
      .file_name = "pitchAdjust",
-     .flags = plugin::ParamFlag::CENTRED | plugin::ParamFlag::MIDDLE_DETENT},
+     .flags = plugin::ParamFlag::Centred | plugin::ParamFlag::MiddleDetent},
     {.id = param::kTempo,
      .file_name = "tempo",
-     .flags = plugin::ParamFlag::NO_UNDO | plugin::ParamFlag::FLOAT_INTERPOLATION},
+     .flags = plugin::ParamFlag::NoUndo | plugin::ParamFlag::FloatInterpolation},
 }};
 
 /// Every field of @p row as text, so a failing comparison names the row and shows the field that differs.
@@ -131,8 +131,8 @@ describe params("the host chain's param table", ${
 
 	it("marks pan and pitch centred, and nothing else", _ {
 		for (const auto& row : kParams) {
-			expect(row.flags.has(deluge::plugin::ParamFlag::CENTRED)).to_equal(row.id.value == 105 || row.id.value == 115);
-			expect(static_cast<int>(row.scope)).to_equal(static_cast<int>(ParamScope::PER_SOUND));
+			expect(row.flags.has(deluge::plugin::ParamFlag::Centred)).to_equal(row.id.value == 105 || row.id.value == 115);
+			expect(static_cast<int>(row.scope)).to_equal(static_cast<int>(ParamScope::PerSound));
 		}
 	});
 

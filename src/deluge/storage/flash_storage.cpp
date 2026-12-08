@@ -277,7 +277,7 @@ bool defaultUseLastClipType = true;
 
 ThresholdRecordingMode defaultThresholdRecordingMode = ThresholdRecordingMode::OFF;
 
-Polarity defaultPatchCablePolarity = Polarity::BIPOLAR;
+Polarity defaultPatchCablePolarity = Polarity::Bipolar;
 
 uint8_t shortcutsVersion = kShortcutsVersion3;
 
@@ -861,9 +861,9 @@ void readSettings() {
 		defaultFavouritesLayout = static_cast<FavouritesDefaultLayout>(buffer[185]);
 	}
 
-	if (buffer[189] != util::to_underlying(Polarity::BIPOLAR)
-	    && buffer[189] != util::to_underlying(Polarity::UNIPOLAR)) {
-		defaultPatchCablePolarity = Polarity::BIPOLAR;
+	if (buffer[189] != util::to_underlying(Polarity::Bipolar)
+	    && buffer[189] != util::to_underlying(Polarity::Unipolar)) {
+		defaultPatchCablePolarity = Polarity::Bipolar;
 	}
 	else {
 		defaultPatchCablePolarity = static_cast<Polarity>(buffer[189]);

@@ -25,7 +25,7 @@ describe cables("the Deluge instrument's patch-cable words and depth ids", ${
 	it("reads a polarity, unknown as bipolar", _ {
 		expect(to_string(parse_polarity("unipolar"))).to_equal(std::string_view("unipolar"));
 		expect(to_string(parse_polarity("x"))).to_equal(std::string_view("bipolar"));
-		expect(to_string(Polarity::UNIPOLAR)).to_equal(std::string_view("unipolar"));
+		expect(to_string(Polarity::Unipolar)).to_equal(std::string_view("unipolar"));
 	});
 
 	it("pins the depth id of a cable to a param, and of cables controlling depths", _ {

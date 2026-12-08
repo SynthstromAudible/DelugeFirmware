@@ -206,13 +206,13 @@ Error applyChange(::Sound& sound, const deluge::instruments::classic::SoundState
 	};
 
 	// Voices stop first, as each setting's menu stops them before it changes anything.
-	bool stopVoices = changed(Part::MODE);
+	bool stopVoices = changed(Part::Mode);
 	bool reshapesRanges = false;
 	for (int32_t s = 0; s < kNumSources; s++) {
 		const auto id = static_cast<deluge::instruments::classic::SourceId>(s);
 		// A source that becomes a sample or a wavetable gets a ranges array of that kind: the old one is freed.
 		reshapesRanges = reshapesRanges
-		                 || (changed(slotPart(Part::SOURCE_A_TYPE, s))
+		                 || (changed(slotPart(Part::SourceAType, s))
 		                     && util::one_of(deluge::instruments::classic::source_type(after, id),
 		                                     {OscType::SAMPLE, OscType::WAVETABLE}));
 		const deluge::instruments::classic::SamplePlayback was =
@@ -221,7 +221,7 @@ Error applyChange(::Sound& sound, const deluge::instruments::classic::SoundState
 		    deluge::instruments::classic::sample_playback(after, id);
 		stopVoices =
 		    stopVoices
-		    || (changed(slotPart(Part::SOURCE_A_TYPE, s))
+		    || (changed(slotPart(Part::SourceAType, s))
 		        && (playsFiles(deluge::instruments::classic::source_type(before, id))
 		            || playsFiles(deluge::instruments::classic::source_type(after, id))))
 		    || was.reversed != now.reversed
@@ -245,7 +245,7 @@ Error applyChange(::Sound& sound, const deluge::instruments::classic::SoundState
 		SourceResources& source = sound.sourceResources[s];
 		const auto id = static_cast<deluge::instruments::classic::SourceId>(s);
 		const bool reversedNow = deluge::instruments::classic::sample_playback(after, id).reversed;
-		if (changed(slotPart(Part::SOURCE_A_TYPE, s))) {
+		if (changed(slotPart(Part::SourceAType, s))) {
 			const OscType type = deluge::instruments::classic::source_type(after, id);
 			squareCameOrWent = squareCameOrWent
 			                   || deluge::instruments::classic::source_type(before, id) == OscType::SQUARE
@@ -269,24 +269,24 @@ Error applyChange(::Sound& sound, const deluge::instruments::classic::SoundState
 		// The render sees the new config with its voices already retuned and re-voiced.
 		AudioExcludedSection section;
 		sound.deriveConfig();
-		if (changed(Part::TUNING) || changed(Part::UNISON_COUNT) || changed(Part::UNISON_DETUNE)
-		    || changed(Part::MODULATOR_TUNING) || changed(Part::SOURCE_A_TUNING) || changed(Part::SOURCE_B_TUNING)
-		    || changed(Part::DX7_TUNING)) {
+		if (changed(Part::Tuning) || changed(Part::UnisonCount) || changed(Part::UnisonDetune)
+		    || changed(Part::ModulatorTuning) || changed(Part::SourceATuning) || changed(Part::SourceBTuning)
+		    || changed(Part::Dx7Tuning)) {
 			sound.recalculateAllVoicePhaseIncrements(modelStack);
 		}
-		if (changed(Part::UNISON_COUNT)) {
+		if (changed(Part::UnisonCount)) {
 			// After the retune: a new part plays on from its neighbour, increment included
 			sound.revoiceUnison(deluge::instruments::classic::unison(before).count,
 			                    deluge::instruments::classic::unison(after).count, modelStack);
 		}
 	}
-	if (changed(Part::EFFECTS)) {
+	if (changed(Part::Effects)) {
 		deluge::model::storeEffects(*sound.effectsOwner(), deluge::instruments::classic::sound_effects(after));
 	}
-	if (changed(Part::MODE) || squareCameOrWent || changed(Part::LFO_SYNC)) {
+	if (changed(Part::Mode) || squareCameOrWent || changed(Part::LfoSync)) {
 		sound.setupPatchingForAllParamManagers(&song);
 	}
-	if (changed(Part::LFO_WAVE) || changed(Part::LFO_SYNC)) {
+	if (changed(Part::LfoWave) || changed(Part::LfoSync)) {
 		sound.resyncGlobalLFOs();
 	}
 
@@ -295,7 +295,7 @@ Error applyChange(::Sound& sound, const deluge::instruments::classic::SoundState
 	// the runtime holds, in the record too.
 	for (int32_t s = 0; s < kNumSources; s++) {
 		const auto id = static_cast<deluge::instruments::classic::SourceId>(s);
-		const bool retyped = changed(slotPart(Part::SOURCE_A_TYPE, s));
+		const bool retyped = changed(slotPart(Part::SourceAType, s));
 		// Ranges are copied only when they may differ: a retyped slot's runtime reshaped its own
 		const bool rangesDiffer =
 		    retyped ? sound.sourceResources[s].heldRanges() != deluge::instruments::classic::source_ranges(after, id)

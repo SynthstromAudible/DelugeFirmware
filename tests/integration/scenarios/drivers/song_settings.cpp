@@ -94,18 +94,18 @@ const SettingInfo& rowOf(SettingGroupId group, std::string_view path) {
 std::vector<Value> valuesOf(Song& song, const SettingAddress& address, const SettingInfo& row) {
 	std::vector<Value> values;
 	switch (row.kind) {
-	case SettingKind::BOOL:
+	case SettingKind::Bool:
 		values = {Value::makeNumber(0), Value::makeNumber(1)};
 		break;
-	case SettingKind::CHOICE:
+	case SettingKind::Choice:
 		for (std::string_view choice : row.choices) {
 			values.push_back(Value::makeScalar(std::string{choice}));
 		}
 		break;
-	case SettingKind::TEXT:
+	case SettingKind::Text:
 		values = {Value::makeScalar("SONG SETTINGS")};
 		break;
-	case SettingKind::INTEGER: {
+	case SettingKind::Integer: {
 		// An id names another clip or track: none, or one the song holds.
 		if (row.path == "syncScalingClip") {
 			values.push_back(Value::makeNumber(-1));
@@ -153,7 +153,7 @@ std::vector<Value> valuesOf(Song& song, const SettingAddress& address, const Set
 		}
 		break;
 	}
-	case SettingKind::STRUCTURED:
+	case SettingKind::Structured:
 		break;
 	}
 	return values;
@@ -296,7 +296,7 @@ deluge::project::ParamTarget knobParam(int32_t p, std::optional<params::Kind> un
 	    deluge::synth::CableTarget::param(unpatchedKind ? params::UNPATCHED_START + p : p);
 	return deluge::project::engine_target(
 	    deluge::bridge::controlTargetOf(deluge::modulation::knobTargetOf(descriptor),
-	                                    unpatchedKind.value_or(params::Kind::UNPATCHED_SOUND))
+	                                    unpatchedKind.value_or(params::Kind::UnpatchedSound))
 	        .id.value);
 }
 
@@ -373,7 +373,7 @@ int32_t mappingsLeg(Song& song, deluge::scenarios::driver::Io io) {
 	    {.source = {.channel_or_zone = 4, .note_or_cc = 21},
 	     .target = deluge::project::OwnerParamTarget{{ControlsAddress::Kind::SONG, 0},
 	                                                 knobParam(params::UNPATCHED_DELAY_AMOUNT,
-	                                                           params::Kind::UNPATCHED_GLOBAL)}},
+	                                                           params::Kind::UnpatchedGlobal)}},
 	    {.source = {.channel_or_zone = 3,
 	                .note_or_cc = 36,
 	                .device = MidiDeviceRef{.port = MidiDeviceRef::Port::UPSTREAM_USB_2}},
@@ -386,7 +386,7 @@ int32_t mappingsLeg(Song& song, deluge::scenarios::driver::Io io) {
 		learned.push_back({.source = {.channel_or_zone = 5, .note_or_cc = 22},
 		                   .target = deluge::project::OwnerParamTarget{
 		                       {ControlsAddress::Kind::OUTPUT, *audio->id()},
-		                       knobParam(params::UNPATCHED_LPF_FREQ, params::Kind::UNPATCHED_GLOBAL)}});
+		                       knobParam(params::UNPATCHED_LPF_FREQ, params::Kind::UnpatchedGlobal)}});
 	}
 	bool set = true;
 	for (const Mapping& mapping : learned) {

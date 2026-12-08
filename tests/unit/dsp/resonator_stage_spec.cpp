@@ -46,7 +46,7 @@ constexpr std::size_t kBlock = 128;
 constexpr f32 kRate = 44100.f;
 using Chain = std::tuple<ResonatorStage>;
 using Pool = OwnedPool<Chain, 16, kBlock>;
-constexpr std::size_t kLineBytes = ResonatorStage::line_bytes(ResonatorKind::STRING);
+constexpr std::size_t kLineBytes = ResonatorStage::line_bytes(ResonatorKind::String);
 
 /// The decay, in seconds, that gives the loop gain @p gain a pass at @p note: T60 = −3·P / (fs·log10 g).
 [[nodiscard]] f32 decay_for(f32 gain, f32 note) {
@@ -59,6 +59,8 @@ f32 g_decay = 5.27f; ///< Seconds: a gain of 0.995 a pass at note 60.
 f32 g_damping = 0.f;
 f32 g_brightness = 0.2f;
 f32 g_position = 0.f;
+f32 g_structure = 0.4f; ///< Marimba.
+f32 g_character = 0.5f;
 f32 g_shape = 0.665f; ///< 0 to 1, as each kind reads it: a burst's decay of 2,000 samples here.
 
 template <class Part, class Blocks>
@@ -68,16 +70,19 @@ void controls(const Part& part, Blocks& blocks) {
 	b.decay = g_decay * kRate;
 	b.brightness = g_brightness;
 	b.position = g_position;
+	b.structure = g_structure;
+	b.character = g_character;
 	b.release_damping = g_damping;
 	b.exciter_level = 1.f;
 	b.exciter_shape = g_shape;
 }
 
 using Harness = pool_harness::Harness<Pool, kBlock>;
-[[nodiscard]] std::unique_ptr<Harness> harness(ExciterKind exciter = ExciterKind::NOISE) {
+[[nodiscard]] std::unique_ptr<Harness> harness(ExciterKind exciter = ExciterKind::Noise,
+                                               ResonatorKind resonator = ResonatorKind::String) {
 	auto h = std::make_unique<Harness>(Pool::Shared{}, &controls<Pool::Part, Pool::Blocks>);
 	h->use_lines(kLineBytes);
-	h->set_settings({ResonatorStage::SettingsT{.exciter = exciter, .resonator = ResonatorKind::STRING}});
+	h->set_settings({ResonatorStage::SettingsT{.exciter = exciter, .resonator = resonator}});
 	return h;
 }
 
@@ -86,9 +91,10 @@ struct Played {
 	std::vector<f32> out;
 	std::vector<bool> finished;
 };
-[[nodiscard]] Played play(ExciterKind exciter, f32 note, std::size_t blocks, std::size_t release_at = 1'000'000) {
+[[nodiscard]] Played play(ExciterKind exciter, f32 note, std::size_t blocks, std::size_t release_at = 1'000'000,
+                          ResonatorKind resonator = ResonatorKind::String) {
 	pool_harness::Solo<Chain, kBlock> solo{Pool::Shared{},
-	                                       {ResonatorStage::SettingsT{.exciter = exciter}},
+	                                       {ResonatorStage::SettingsT{.exciter = exciter, .resonator = resonator}},
 	                                       NoteOn{.note = note, .velocity = 1.f},
 	                                       kLineBytes};
 	Pool::Blocks b{};
@@ -161,23 +167,25 @@ describe resonator_stage_spec_body("ResonatorStage", ${
 		g_damping = 0.f;
 		g_brightness = 0.2f;
 		g_position = 0.f;
+		g_structure = 0.4f;
+		g_character = 0.5f;
 		g_shape = 0.665f;
 	});
 
 	it("rings at the note's pitch", _ {
 		g_decay = decay_for(0.999f, 57.f);
-		const Played p = play(ExciterKind::NOISE, 57.f, 64); // A3, 220 Hz
+		const Played p = play(ExciterKind::Noise, 57.f, 64); // A3, 220 Hz
 		const double expected = kRate / 220.0;
 		const double cents = 1200.0 * std::log2(expected / period(p.out, 2048, 2048, expected));
 		to_be_at_most(expect(std::fabs(cents)), 1.0);
 	});
 
 	it("plays every pooled part as its solo render, kinds per part, across re-lays and Poly4's transpose", _ {
-		auto h = harness(ExciterKind::NOISE);
+		auto h = harness(ExciterKind::Noise);
 		uint32_t order = 0;
 		std::vector<Pool::VoiceId> v;
 		for (std::size_t k = 0; k < 6; ++k) {
-			h->set_settings({ResonatorStage::SettingsT{.exciter = k % 2 == 0 ? ExciterKind::NOISE : ExciterKind::MALLET}});
+			h->set_settings({ResonatorStage::SettingsT{.exciter = k % 2 == 0 ? ExciterKind::Noise : ExciterKind::Mallet}});
 			v.push_back(h->pool.note_on({.note = 48.f + (3.f * static_cast<f32>(k)), .velocity = 0.6f}, ++order));
 			h->block();
 			h->block();
@@ -193,9 +201,9 @@ describe resonator_stage_spec_body("ResonatorStage", ${
 
 	it("damps a released string", _ {
 		g_decay = decay_for(0.999f, 57.f);
-		const Played held = play(ExciterKind::NOISE, 57.f, 48, 8);
+		const Played held = play(ExciterKind::Noise, 57.f, 48, 8);
 		g_damping = 0.5f;
-		const Played damped = play(ExciterKind::NOISE, 57.f, 48, 8);
+		const Played damped = play(ExciterKind::Noise, 57.f, 48, 8);
 		const std::size_t from = 8 * kBlock;
 		const std::size_t to = from + 4096;
 		to_be_at_most(expect(energy(damped.out, from, to)), 0.1 * energy(held.out, from, to));
@@ -203,7 +211,7 @@ describe resonator_stage_spec_body("ResonatorStage", ${
 
 	it("ends a released voice once quiet, and never before its release", _ {
 		g_decay = decay_for(0.9f, 69.f);
-		const Played p = play(ExciterKind::NOISE, 69.f, 200, 40);
+		const Played p = play(ExciterKind::Noise, 69.f, 200, 40);
 		for (std::size_t k = 0; k < 40; ++k) {
 			expect(p.finished[k]).to_equal(false);
 		}
@@ -221,10 +229,10 @@ describe resonator_stage_spec_body("ResonatorStage", ${
 
 	it("rings 60 dB down in the decay whatever the pitch", _ {
 		g_decay = 1.f;
-		g_brightness = 0.f; // the FIR [0, 1, 0]: the loop loses only its gain
+		g_brightness = 1.f; // the FIR [0, 1, 0]: the loop loses only its gain
 		g_shape = 0.f;      // a 50-sample burst
 		for (const f32 note : {45.f, 69.f}) {
-			const Played p = play(ExciterKind::NOISE, note, 420);
+			const Played p = play(ExciterKind::Noise, note, 420);
 			// The fundamental's level half a second apart: the decay is its T60 (the high harmonics, which the read's
 			// interpolation damps each pass, die sooner)
 			const double f = 440.0 * std::exp2((note - 69.0) / 12.0) / kRate;
@@ -235,7 +243,7 @@ describe resonator_stage_spec_body("ResonatorStage", ${
 
 	it("caps the gain on a top note at a long decay", _ {
 		g_decay = 30.f;
-		const Played p = play(ExciterKind::NOISE, 117.7f, 64); // a period of 6 samples
+		const Played p = play(ExciterKind::Noise, 117.7f, 64); // a period of 6 samples
 		std::size_t finite = 0;
 		for (const f32 y : p.out) {
 			finite += std::isfinite(y) ? 1 : 0;
@@ -246,7 +254,7 @@ describe resonator_stage_spec_body("ResonatorStage", ${
 
 	it("falls silent quickly at the shortest decay", _ {
 		g_decay = 0.05f;
-		const Played p = play(ExciterKind::NOISE, 33.f, 200, 4);
+		const Played p = play(ExciterKind::Noise, 33.f, 200, 4);
 		std::size_t finite = 0;
 		for (const f32 y : p.out) {
 			finite += std::isfinite(y) ? 1 : 0;
@@ -256,9 +264,9 @@ describe resonator_stage_spec_body("ResonatorStage", ${
 	});
 
 	it("reaches the pickup", _ {
-		const Played off = play(ExciterKind::NOISE, 57.f, 16);
+		const Played off = play(ExciterKind::Noise, 57.f, 16);
 		g_position = 0.5f;
-		const Played on = play(ExciterKind::NOISE, 57.f, 16);
+		const Played on = play(ExciterKind::Noise, 57.f, 16);
 		std::size_t differ = 0;
 		for (std::size_t i = 0; i < off.out.size(); ++i) {
 			differ += off.out[i] != on.out[i] ? 1 : 0;
@@ -268,19 +276,19 @@ describe resonator_stage_spec_body("ResonatorStage", ${
 
 	it("does not end a held note in a silent block", _ {
 		g_shape = 0.f; // particles at 1e-4 a sample: most blocks are silent
-		const Played p = play(ExciterKind::GRAINS, 60.f, 64);
+		const Played p = play(ExciterKind::Grains, 60.f, 64);
 		for (const bool f : p.finished) {
 			expect(f).to_equal(false);
 		}
 	});
 
 	it("reaches the next note with a kind edit and leaves the ringing one", _ {
-		auto h = harness(ExciterKind::NOISE);
+		auto h = harness(ExciterKind::Noise);
 		std::ignore = h->pool.note_on({.note = 52.f, .velocity = 0.8f}, 1);
 		for (int b = 0; b < 3; ++b) {
 			h->block();
 		}
-		h->set_settings({ResonatorStage::SettingsT{.exciter = ExciterKind::MALLET}});
+		h->set_settings({ResonatorStage::SettingsT{.exciter = ExciterKind::Mallet}});
 		g_shape = 0.475f; // a mallet 40 samples wide
 		std::ignore = h->pool.note_on({.note = 59.f, .velocity = 0.8f}, 2);
 		for (int b = 0; b < 4; ++b) {
@@ -298,6 +306,126 @@ describe resonator_stage_spec_body("ResonatorStage", ${
 			h->block();
 		}
 		expect(h->mismatches).to_equal(std::size_t{0});
+	});
+
+	it("rings Modal's reference mode at the note's pitch", _ {
+		g_decay = 2.f;
+		const Played p = play(ExciterKind::Mallet, 57.f, 96, 1'000'000, ResonatorKind::Modal); // marimba: 1, 4, 10 …
+		// The marimba's upper modes are inharmonic, so the reference mode is found as the windowed DFT's peak near it,
+		// scanned in 0.05-cent steps
+		double best = 0.0;
+		double best_cents = 0.0;
+		for (double c = -20.0; c <= 20.0; c += 0.05) {
+			const double m = bin(p.out, 2048, 8192, (220.0 / kRate) * std::exp2(c / 1200.0));
+			best_cents = m > best ? c : best_cents;
+			best = std::max(best, m);
+		}
+		to_be_at_most(expect(std::fabs(best_cents)), 1.0);
+	});
+
+	it("rings Modal as its shape's modes, not a string's harmonics", _ {
+		g_brightness = 1.f;
+		const Played p = play(ExciterKind::Mallet, 57.f, 96, 1'000'000, ResonatorKind::Modal); // marimba: 1, 4, 10 …
+		const double f = 220.0 / kRate;
+		const double second = bin(p.out, 2048, 8192, 4.0 * f); // the marimba's second mode
+		const double octave = bin(p.out, 2048, 8192, 2.0 * f); // a string's second harmonic: no mode there
+		to_be_at_least(expect(second), 30.0 * octave);
+	});
+
+	it("moves a ringing Modal note's structure without losing it", _ {
+		// Marimba at 220 Hz voices 10 modes, membrane more: the new group comes in mid-note
+		pool_harness::Solo<Chain, kBlock> solo{Pool::Shared{},
+		                                       {ResonatorStage::SettingsT{.exciter = ExciterKind::Mallet,
+		                                                                  .resonator = ResonatorKind::Modal}},
+		                                       NoteOn{.note = 57.f, .velocity = 1.f},
+		                                       kLineBytes};
+		Pool::Blocks b{};
+		std::size_t finite = 0;
+		std::size_t samples = 0;
+		f32 last = 0.f;
+		for (std::size_t k = 0; k < 64; ++k) {
+			g_structure = 0.4f + (0.2f * std::min(static_cast<f32>(k) / 32.f, 1.f)); // to membrane, a block at a time
+			controls(Pool::Part{.on = {.note = 57.f}}, b);
+			const auto y = solo.block(b);
+			for (const f32 v : y) {
+				finite += std::isfinite(v) ? 1 : 0;
+				++samples;
+				last = std::fabs(v) > 0.f ? std::fabs(v) : last;
+			}
+		}
+		expect(finite).to_equal(samples);
+		expect(last).to_be_greater_than(0.f);
+	});
+
+	it("plays every pooled Modal part as its solo render, across re-lays and Poly4", _ {
+		auto h = harness(ExciterKind::Mallet, ResonatorKind::Modal);
+		uint32_t order = 0;
+		std::vector<Pool::VoiceId> v;
+		for (std::size_t k = 0; k < 6; ++k) {
+			v.push_back(h->pool.note_on({.note = 48.f + (3.f * static_cast<f32>(k)), .velocity = 0.6f}, ++order));
+			h->block();
+			h->block();
+		}
+		for (std::size_t k = 0; k < 4; ++k) {
+			h->fade(v[k]);
+			h->block();
+			h->block();
+		}
+		expect(h->compared).to_be_greater_than(std::size_t{8000});
+		expect(h->mismatches).to_equal(std::size_t{0});
+	});
+
+	it("starts a Modal part silent in a slot a String used", _ {
+		auto h = harness();
+		const auto first = h->pool.note_on({.note = 50.f, .velocity = 1.f}, 1);
+		for (int b = 0; b < 4; ++b) {
+			h->block();
+		}
+		h->fade(first);
+		for (int b = 0; b < 3; ++b) {
+			h->block();
+		}
+		h->set_settings({ResonatorStage::SettingsT{.exciter = ExciterKind::Mallet, .resonator = ResonatorKind::Modal}});
+		std::ignore = h->pool.note_on({.note = 62.f, .velocity = 0.f}, 2); // struck at level 0
+		f32 heard = 0.f;
+		for (int b = 0; b < 4; ++b) {
+			h->block();
+			for (std::size_t i = 0; i < kBlock; ++i) {
+				heard = std::max(heard, std::fabs(h->pool.output(0, i)));
+			}
+		}
+		expect(heard).to_equal(0.f);
+		expect(h->mismatches).to_equal(std::size_t{0});
+	});
+
+	it("restarts a stolen slot's modes at rest", _ {
+		auto h = std::make_unique<pool_harness::Harness<OwnedPool<Chain, 1, kBlock>, kBlock>>(
+		    OwnedPool<Chain, 1, kBlock>::Shared{}, &controls<OwnedPool<Chain, 1, kBlock>::Part, OwnedPool<Chain, 1, kBlock>::Blocks>);
+		h->use_lines(kLineBytes);
+		h->set_settings({ResonatorStage::SettingsT{.exciter = ExciterKind::Mallet, .resonator = ResonatorKind::Modal}});
+		for (uint32_t k = 0; k < 4; ++k) { // each steals the last; after the first steal the slots come round again
+			std::ignore = h->pool.note_on({.note = 55.f + static_cast<f32>(4 * k), .velocity = 0.7f}, k + 1);
+			for (int b = 0; b < 3; ++b) {
+				h->block();
+			}
+		}
+		expect(h->mismatches).to_equal(std::size_t{0});
+	});
+
+	it("damps a released Modal voice and ends it once quiet", _ {
+		g_decay = 3.f;
+		const Played held = play(ExciterKind::Mallet, 57.f, 700, 1'000'000, ResonatorKind::Modal);
+		g_damping = 1.f; // every T60 a tenth: 0.3 s
+		const Played damped = play(ExciterKind::Mallet, 57.f, 700, 8, ResonatorKind::Modal);
+		const std::size_t from = 8 * kBlock;
+		const std::size_t to = from + 8192;
+		to_be_at_most(expect(energy(damped.out, from, to)), 0.25 * energy(held.out, from, to));
+		std::size_t ended = 0;
+		for (std::size_t k = 8; k < damped.finished.size() && ended == 0; ++k) {
+			ended = damped.finished[k] ? k : 0;
+		}
+		expect(ended).to_be_greater_than(std::size_t{8});
+		to_be_at_most(expect(ended), std::size_t{8 + 690}); // within 2 s of its release
 	});
 
 	it("hears nothing of its slot's previous part", _ {

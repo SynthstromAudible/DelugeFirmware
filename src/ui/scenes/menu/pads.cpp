@@ -101,7 +101,7 @@ bool is_randomizer_pad(uint8_t x, uint8_t y) {
 	return x == kShortcutCols - 1 && y >= 1 && y <= 3;
 }
 
-/// `getParamKind() == Kind::PATCH_CABLE` for @p node.
+/// `getParamKind() == Kind::PatchCable` for @p node.
 bool is_patch_cable_item(const Node* node) {
 	return node != nullptr && node->custom != nullptr && node->custom->is_patch_cable();
 }

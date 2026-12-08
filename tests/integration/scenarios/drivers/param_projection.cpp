@@ -103,7 +103,7 @@ struct OracleOwner : public ParamCollection {
 	void deleteAllAutomation(Action*, ModelStackWithParamCollection*) override {}
 	void nudgeNonInterpolatingNodesAtPos(int32_t, int32_t, int32_t, Action*, ModelStackWithParamCollection*) override {}
 	ModelStackWithAutoParam* getAutoParamFromId(ModelStackWithParamId*, bool) override { return nullptr; }
-	deluge::modulation::params::Kind getParamKind() override { return deluge::modulation::params::Kind::NONE; }
+	deluge::modulation::params::Kind getParamKind() override { return deluge::modulation::params::Kind::None; }
 };
 
 ParamCollectionSummary g_oracleSummary{};
@@ -855,7 +855,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		check(pcs2->numPatchCables == 1, "pm2 patch cable count");
 		check(pcs2->patchCables[0].from == PatchSource::ENVELOPE_0, "pm2 cable source");
 		check(pcs2->patchCables[0].destination.word == pcs->patchCables[0].destination.word, "pm2 cable destination");
-		check(pcs2->patchCables[0].polarity == Polarity::BIPOLAR, "pm2 cable polarity");
+		check(pcs2->patchCables[0].polarity == Polarity::Bipolar, "pm2 cable polarity");
 		check(pcs2->patchCables[0].param.played() == pcs->patchCables[0].param.played(), "pm2 cable amount value");
 		{
 			const auto& n2 = pcs2->docForParam(0)->nodes;

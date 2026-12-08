@@ -36,7 +36,7 @@ constexpr uint32_t kParam = 7;
 constexpr uint8_t kCc = 1;
 constexpr uint8_t kBend = 128;
 
-const plugin::ParamInfo kUnipolarRow{.id = plugin::ParamId{kUnipolar}, .mapping = plugin::MappingKind::UNIPOLAR};
+const plugin::ParamInfo kUnipolarRow{.id = plugin::ParamId{kUnipolar}, .mapping = plugin::MappingKind::Unipolar};
 
 /// A short name for @p address: owner kind and id, "@clip", "#param".
 std::string name(const ParamAddress& address) {

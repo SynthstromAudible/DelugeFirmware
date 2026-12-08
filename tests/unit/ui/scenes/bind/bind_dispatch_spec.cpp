@@ -121,7 +121,7 @@ describe bind_dispatch("a sound target's value, range, choices, names and applic
 		deluge::test::set(state, "transpose", "-3");
 		deluge::test::set(state, "cents", "25");
 		deluge::test::set(state, "lfo1/syncLevel", "4");
-		deluge::test::set(state, "lfo1/syncType", std::to_string(std::to_underlying(deluge::plugin::SyncType::TRIPLET)));
+		deluge::test::set(state, "lfo1/syncType", std::to_string(std::to_underlying(deluge::plugin::SyncType::Triplet)));
 		fixture.set_state(kSynth, state);
 		const SlotReader reader{fixture.song, kSynth, fixture.host.sound};
 		expect(view(sound("transpose"), &fixture.song, at(kSynth), fixture.ports())->value).to_equal(-275);
@@ -145,7 +145,7 @@ describe bind_dispatch("a sound target's value, range, choices, names and applic
 		ModelFixture fixture;
 		std::string unresolved;
 		for (const deluge::plugin::SettingInfo& row : deluge::instruments::classic::kSettings) {
-			if (row.kind == deluge::plugin::SettingKind::STRUCTURED || row.kind == deluge::plugin::SettingKind::TEXT) {
+			if (row.kind == deluge::plugin::SettingKind::Structured || row.kind == deluge::plugin::SettingKind::Text) {
 				continue;
 			}
 			if (!view(sound(row.path), &fixture.song, at(kSynth), fixture.ports())) {

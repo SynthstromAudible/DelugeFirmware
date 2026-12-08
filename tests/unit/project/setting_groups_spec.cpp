@@ -25,16 +25,16 @@ namespace {
 ///        middle value; one name for a text row.
 std::vector<std::string> legal_values(const SettingInfo& row) {
 	switch (row.kind) {
-	case SettingKind::CHOICE: {
+	case SettingKind::Choice: {
 		std::vector<std::string> out;
 		for (std::string_view choice : row.choices) {
 			out.emplace_back(choice);
 		}
 		return out;
 	}
-	case SettingKind::BOOL:
+	case SettingKind::Bool:
 		return {"0", "1"};
-	case SettingKind::INTEGER:
+	case SettingKind::Integer:
 		if (!row.user.identity()) {
 			// What a menu writes: its user range's ends and middle, through the row's mapping.
 			const int32_t mid = row.user.user_min + (row.user.user_max - row.user.user_min) / 2;
@@ -44,9 +44,9 @@ std::vector<std::string> legal_values(const SettingInfo& row) {
 		}
 		return {std::to_string(row.min), std::to_string(row.max),
 		        std::to_string(row.min + (int64_t{row.max} - row.min) / 2)};
-	case SettingKind::TEXT:
+	case SettingKind::Text:
 		return {"NAME1"};
-	case SettingKind::STRUCTURED:
+	case SettingKind::Structured:
 		break;
 	}
 	return {};
@@ -132,12 +132,12 @@ describe setting_groups_owners("the owner setting groups", $ {
 		const SettingInfo* row = deluge::plugin::find_setting(table_of(SettingGroupId::CLIP), "sequenceDirection");
 		expect(row).not_().to_be_null();
 		const auto on = [&](SettingContext::Instrument instrument) {
-			return deluge::plugin::setting_applies(*row, {.owner = SettingContext::Owner::CLIP, .instrument = instrument},
+			return deluge::plugin::setting_applies(*row, {.owner = SettingContext::Owner::Clip, .instrument = instrument},
 			                                       {});
 		};
-		expect(on(SettingContext::Instrument::KIT)).to_be_true();
-		expect(on(SettingContext::Instrument::SYNTH)).to_be_true();
-		expect(on(SettingContext::Instrument::AUDIO)).to_be_false();
+		expect(on(SettingContext::Instrument::Kit)).to_be_true();
+		expect(on(SettingContext::Instrument::Synth)).to_be_true();
+		expect(on(SettingContext::Instrument::Audio)).to_be_false();
 	});
 
 	it("refuses an owner that does not resolve, reading and writing", _ {
@@ -362,7 +362,7 @@ describe setting_groups_owners("the owner setting groups", $ {
 
 	it("offers an audio clip's priority as the sound's voice priority menu does: the numbers a file writes", _ {
 		const SettingInfo* row = deluge::plugin::find_setting(table_of(SettingGroupId::AUDIO_CLIP), "priority");
-		expect(row->kind).to_equal(SettingKind::CHOICE);
+		expect(row->kind).to_equal(SettingKind::Choice);
 		std::vector<std::string> words;
 		for (std::string_view choice : row->choices) {
 			words.emplace_back(choice);

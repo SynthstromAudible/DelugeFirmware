@@ -292,7 +292,7 @@ constexpr int32_t kMaxNumPatchCables = (kNumUnsignedIntegersToRepPatchCables * 3
 
 using deluge::plugin::VoicePriority;
 
-constexpr size_t kNumVoicePriorities = util::to_underlying(VoicePriority::HIGH) + 1;
+constexpr size_t kNumVoicePriorities = util::to_underlying(VoicePriority::High) + 1;
 
 using deluge::synth::PatchSource;
 constexpr PatchSource kLastPatchSource = PatchSource::NONE;

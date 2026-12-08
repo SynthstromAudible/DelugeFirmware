@@ -73,7 +73,7 @@ describe float_budget("the float instrument in the host's budget", ${
 		expect(rig.inst.voice_count()).to_equal(3U);
 		// Notes 1, 2, 3 started at clock ticks 1, 2, 3.
 		expect(rig.inst.cull_rating(false).value_or(0)).to_equal(rating(3, true, 2));
-		rig.inst.cull(plugin::CullKind::SPEED_UP);
+		rig.inst.cull(plugin::CullKind::SpeedUp);
 		expect(rig.inst.voice_count()).to_equal(2U);
 		const Run after = run(rig, {}, 2);
 		expect(after.ends.size()).to_equal(std::size_t{1});
@@ -92,8 +92,8 @@ describe float_budget("the float instrument in the host's budget", ${
 		}
 		// The hosts stand for one host: each culls through both instruments.
 		const auto participants = std::vector<TestHost::Participant>{
-		    {.rating = [&] { return a.inst.cull_rating(false); }, .cull = [&] { a.inst.cull(plugin::CullKind::FAST_RELEASE); }},
-		    {.rating = [&] { return b.inst.cull_rating(false); }, .cull = [&] { b.inst.cull(plugin::CullKind::FAST_RELEASE); }}};
+		    {.rating = [&] { return a.inst.cull_rating(false); }, .cull = [&] { a.inst.cull(plugin::CullKind::FastRelease); }},
+		    {.rating = [&] { return b.inst.cull_rating(false); }, .cull = [&] { b.inst.cull(plugin::CullKind::FastRelease); }}};
 		a.host.participants = participants;
 		b.host.participants = participants;
 		Script s;

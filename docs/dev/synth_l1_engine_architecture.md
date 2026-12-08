@@ -329,6 +329,17 @@ swap fades the held notes. The string glides to each block's pitch; once release
 damping, and the part finishes when its output has stayed under −100 dBFS for four blocks after its release. The noise
 seeds from the note, not the slot, so a pooled part is its solo render bit for bit.
 
+**The Modal resonator** (`dsp/float/physical/modal_voice.h`, `mode_tables.h`; design in
+`docs/superpowers/specs/2026-12-07-modal-resonator-design.md`) is the second resonator kind: 16 modes a voice, each a
+rotating complex one-pole on the trapezoidal SVF band-pass's pole, four to a vector, their state (complex state,
+ramped gain, pole and last pole for the glide) in the voice's slot line in place of String's delay, zeroed at a
+part's start. The voicing reads the macros every block: structure is the shape across six mode tables (string, bar,
+marimba, membrane, plate, bell, at structure k/5, the default 0.4 marimba), their log ratios interpolated between;
+character the material (each mode's T60 shortened up the modes); position the strike point; brightness the tilt;
+decay the reference mode's T60 (shortened up to 10× once released). A measured per-shape level holds a strike's
+loudness within about 1 dB across structure. Modal's line is much smaller than String's, so a switch between them
+builds a new pool and the ringing notes fade at the swap.
+
 **The resonator's params are macros** (`docs/superpowers/specs/2026-12-07-resonator-macros-design.md`): one set every
 resonator kind reads its own way, as Mutable Instruments' Rings does, so a param's id, saved value and cables mean the
 same control whatever the kind. They are exciter level and shape, decay (seconds to fall 60 dB, whatever the pitch:
@@ -336,7 +347,7 @@ each part's loop gain is 10^(−3·P / decay) from its own period), brightness, 
 release damping, then the tone six. The String reads position as a pickup: its output combs the line with its sample
 position·period back, the level held, position 0 the plain string. Structure and character wait for the kinds that
 read them (Modal's shape and material, Bowed's bow pressure). **The kinds are settings**: `exciter` and `resonator`,
-row params flagged `STEPPED | ENUM | SETTING` with named steps (`FloatParam::choices`). A host steps them by name and
+row params flagged `Stepped | Enum | Setting` with named steps (`FloatParam::choices`). A host steps them by name and
 never automates them; a value for one doesn't land in the layer's values but goes to the interaction tier
 (`request_main`), where the instrument writes it into the newest state through the row's `set_setting` and
 `set_state`. So a kind edit reaches the next notes, and one that changes the line size gets its new pool there.

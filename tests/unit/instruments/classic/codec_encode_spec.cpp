@@ -145,7 +145,7 @@ describe codec_encode("the Deluge instrument writes its state", ${
 		SoundState s;
 		deluge::test::set(s, "osc1/retrigPhase", "-1");
 		deluge::test::set(s, "lfo2/syncLevel",
-		                  std::to_string(std::to_underlying(deluge::plugin::SyncLevel::QUARTER)));
+		                  std::to_string(std::to_underlying(deluge::plugin::SyncLevel::Quarter)));
 		SoundPieces p = encode_pieces(s, {.input_tick_magnitude = 3});
 		expect(text(*p.body.find("osc1"), "retrigPhase")).to_equal(std::string("-1"));
 		expect(text(*p.body.find("lfo2"), "syncLevel")).to_equal(std::string("5"));

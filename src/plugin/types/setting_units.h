@@ -22,6 +22,6 @@
 namespace deluge::plugin {
 
 /// @brief What a setting's or a param's menu value counts.
-enum class SettingUnits : uint8_t { NONE, SEMITONES, CENTS, MILLISECONDS, SYNC_LEVEL };
+enum class SettingUnits : uint8_t { None, Semitones, Cents, Milliseconds, SyncLevel };
 
 } // namespace deluge::plugin

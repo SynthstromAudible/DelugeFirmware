@@ -37,7 +37,7 @@ struct UnisonState {
 struct VoicingState {
 	PolyphonyMode polyphony{PolyphonyMode::POLY};
 	uint8_t max_voices{8};
-	plugin::VoicePriority priority{plugin::VoicePriority::MEDIUM};
+	plugin::VoicePriority priority{plugin::VoicePriority::Medium};
 	Tuning master;
 	UnisonState unison;
 	bool operator==(const VoicingState&) const = default;

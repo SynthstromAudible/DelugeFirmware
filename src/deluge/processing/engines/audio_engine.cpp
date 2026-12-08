@@ -713,14 +713,14 @@ const deluge::plugin::clap::DelugeBudget kLegacyBudget{
 			        return;
 		        }
 		        switch (static_cast<deluge::plugin::CullKind>(kind)) {
-		        case deluge::plugin::CullKind::IMMEDIATE:
-			        sound->cull(deluge::synth::CullKind::IMMEDIATE);
+		        case deluge::plugin::CullKind::Immediate:
+			        sound->cull(deluge::synth::CullKind::Immediate);
 			        break;
-		        case deluge::plugin::CullKind::FAST_RELEASE:
-			        sound->cull(deluge::synth::CullKind::FAST_RELEASE, 2 * kSoftCullIncrement);
+		        case deluge::plugin::CullKind::FastRelease:
+			        sound->cull(deluge::synth::CullKind::FastRelease, 2 * kSoftCullIncrement);
 			        break;
-		        case deluge::plugin::CullKind::SPEED_UP:
-			        sound->cull(deluge::synth::CullKind::SPEED_UP);
+		        case deluge::plugin::CullKind::SpeedUp:
+			        sound->cull(deluge::synth::CullKind::SpeedUp);
 			        break;
 		        }
 	        });
@@ -771,7 +771,7 @@ void unregisterBudgetParticipant(const clap_plugin_t* plugin) {
 /// same render. Will stop an audio clip if there are no voices to kill
 void killOneVoice(size_t num_samples) {
 	logAction("kill");
-	if (!cullOne(false, deluge::plugin::CullKind::IMMEDIATE)) {
+	if (!cullOne(false, deluge::plugin::CullKind::Immediate)) {
 		// no active voices found, try to cull an audio clip instead
 		if (currentSong) {
 			currentSong->cullAudioClipVoice();
@@ -787,7 +787,7 @@ void terminateOneVoice(size_t numSamples) {
 	logAction("terminate");
 	// Voices already fading at the cull rate are passed over, so one already fast-releasing does not absorb every cull
 	// in the window.
-	if (!cullOne(true, deluge::plugin::CullKind::FAST_RELEASE)) {
+	if (!cullOne(true, deluge::plugin::CullKind::FastRelease)) {
 		return;
 	}
 	D_PRINTLN("terminated 1 voice.  numSamples:  %d. Voices left: %d. Audio clips left: %d", numSamples, getNumVoices(),
@@ -801,7 +801,7 @@ void forceReleaseOneVoice(size_t num_samples) {
 	// high priority rating, so without this filter repeated soft culls can chase the same fading voice while long
 	// musical-release tails keep stacking up. A voice fading more slowly than the cull rate stays eligible: its release
 	// is sped up toward that rate, so a slow fade does not linger under load.
-	if (!cullOne(true, deluge::plugin::CullKind::SPEED_UP)) {
+	if (!cullOne(true, deluge::plugin::CullKind::SpeedUp)) {
 		return;
 	}
 	D_PRINTLN("force released or sped up the release of 1 voice.  numSamples:  %d. Voices left: %d. Audio clips "

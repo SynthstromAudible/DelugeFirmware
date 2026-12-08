@@ -66,12 +66,12 @@ std::vector<SettingCase> settingCases() {
 	    {"clippingAmount", Value::makeNumber(7), [](E& e) { e.saturation.clipping_amount = 7; }},
 	    {"delay/pingPong", Value::makeNumber(0), [](E& e) { e.delay.ping_pong = false; }},
 	    {"delay/type", word(fx::to_string(fx::DelayType::ANALOG)), [](E& e) { e.delay.type = fx::DelayType::ANALOG; }},
-	    {"delay/syncType", Value::makeNumber(10), [](E& e) { e.delay.sync_type = SyncType::TRIPLET; }},
+	    {"delay/syncType", Value::makeNumber(10), [](E& e) { e.delay.sync_type = SyncType::Triplet; }},
 	    {"delay/syncLevel", Value::makeNumber(5),
 	     [](E& e) { e.delay.sync_level = deluge::plugin::sync_level_from_index(5); }},
 	    {"sidechain/attack", Value::makeNumber(12345), [](E& e) { e.sidechain.attack = 12345; }},
 	    {"sidechain/release", Value::makeNumber(23456), [](E& e) { e.sidechain.release = 23456; }},
-	    {"sidechain/syncType", Value::makeNumber(19), [](E& e) { e.sidechain.sync_type = SyncType::DOTTED; }},
+	    {"sidechain/syncType", Value::makeNumber(19), [](E& e) { e.sidechain.sync_type = SyncType::Dotted; }},
 	    {"sidechain/syncLevel", Value::makeNumber(3),
 	     [](E& e) { e.sidechain.sync_level = deluge::plugin::sync_level_from_index(3); }},
 	    {"audioCompressor/attack", Value::makeNumber(9 << 24), [](E& e) { e.compressor.attack = 9 << 24; }},
@@ -100,7 +100,7 @@ describe effects_owner("an owner's EffectsOwner", ${
 			expect(owner->core).to_equal(&synth.core(), "the synth owner's chain core");
 			expect(owner->sound).to_equal(static_cast<Sound*>(&synth), "the synth owner's sound");
 			expect(owner->view).to_be_null("the synth owner's view");
-			expect(int(owner->unpatchedKind())).to_equal(int(params::Kind::UNPATCHED_SOUND), "the synth owner's unpatched kind");
+			expect(int(owner->unpatchedKind())).to_equal(int(params::Kind::UnpatchedSound), "the synth owner's unpatched kind");
 		});
 
 		it("names a kit's and an audio track's channel, with its view", _ {
@@ -111,7 +111,7 @@ describe effects_owner("an owner's EffectsOwner", ${
 			expect(ofKit->binding).to_equal(&k.channel().binding(), "the kit owner's binding");
 			expect(ofKit->view).to_equal(&k.channel().view(), "the kit owner's view");
 			expect(ofKit->sound).to_be_null("the kit owner's sound");
-			expect(int(ofKit->unpatchedKind())).to_equal(int(params::Kind::UNPATCHED_GLOBAL), "the kit owner's unpatched kind");
+			expect(int(ofKit->unpatchedKind())).to_equal(int(params::Kind::UnpatchedGlobal), "the kit owner's unpatched kind");
 
 			spec::AudioSongFixture audio = spec::make_audio_clip_song();
 			const std::optional<EffectsOwner> ofAudio = audio.output->effectsOwner();

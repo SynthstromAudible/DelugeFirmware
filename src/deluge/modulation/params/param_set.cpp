@@ -61,7 +61,7 @@ namespace {
 deluge::plugin::MappingKind knobMapping(ParamSet& set, ModelStackWithAutoParam const* modelStack) {
 	const deluge::plugin::ParamInfo* info =
 	    modelStack != nullptr ? params::paramInfoFor(set.getParamKind(), modelStack->paramId) : nullptr;
-	return info != nullptr ? info->mapping : deluge::plugin::MappingKind::STANDARD;
+	return info != nullptr ? info->mapping : deluge::plugin::MappingKind::Standard;
 }
 } // namespace
 
@@ -575,7 +575,7 @@ bool UnpatchedParamSet::shouldInterpolateWithFloat(ModelStackWithParamId const* 
 }
 
 bool UnpatchedParamSet::interpolatesWithFloat(int32_t key) {
-	return params::hasParamFlag(getParamKind(), key, deluge::plugin::ParamFlag::FLOAT_INTERPOLATION);
+	return params::hasParamFlag(getParamKind(), key, deluge::plugin::ParamFlag::FloatInterpolation);
 }
 
 bool UnpatchedParamSet::shouldParamIndicateMiddleValue(ModelStackWithParamId const* modelStack) {
@@ -583,11 +583,11 @@ bool UnpatchedParamSet::shouldParamIndicateMiddleValue(ModelStackWithParamId con
 		return deluge::model::stutterRateIndicatesMiddle(
 		    deluge::model::effects_owner_of(modelStack->owner)->effects().stutter, isUIModeActive(UI_MODE_STUTTERING));
 	}
-	return params::hasParamFlag(getParamKind(), modelStack->paramId, deluge::plugin::ParamFlag::MIDDLE_DETENT);
+	return params::hasParamFlag(getParamKind(), modelStack->paramId, deluge::plugin::ParamFlag::MiddleDetent);
 }
 
 bool UnpatchedParamSet::shouldRecordUnautomatedParamChange(ModelStackWithParamId const* modelStack) {
-	return !params::hasParamFlag(getParamKind(), modelStack->paramId, deluge::plugin::ParamFlag::NO_UNDO);
+	return !params::hasParamFlag(getParamKind(), modelStack->paramId, deluge::plugin::ParamFlag::NoUndo);
 }
 
 // PatchedParamSet --------------------------------------------------------------------------------------------
@@ -651,7 +651,7 @@ void PatchedParamSet::notifyParamModifiedInSomeWay(const deluge::bridge::LaneTar
 }
 
 bool PatchedParamSet::shouldParamIndicateMiddleValue(ModelStackWithParamId const* modelStack) {
-	return params::hasParamFlag(params::Kind::PATCHED, modelStack->paramId, deluge::plugin::ParamFlag::MIDDLE_DETENT);
+	return params::hasParamFlag(params::Kind::Patched, modelStack->paramId, deluge::plugin::ParamFlag::MiddleDetent);
 }
 
 // ExpressionParamSet --------------------------------------------------------------------------------------------
@@ -716,7 +716,7 @@ int32_t ExpressionParamSet::knobPosToParamValue(int32_t knobPos, ModelStackWithA
 		return ParamSet::knobPosToParamValue(knobPos, modelStack);
 	}
 
-	return deluge::plugin::from_knob(deluge::plugin::MappingKind::UNIPOLAR, knobPos);
+	return deluge::plugin::from_knob(deluge::plugin::MappingKind::Unipolar, knobPos);
 }
 
 /// mono expression only - used just for knobs in midi clips currently. If mpe expression ever gets modified to call
@@ -727,7 +727,7 @@ int32_t ExpressionParamSet::paramValueToKnobPos(int32_t paramValue, ModelStackWi
 		return ParamSet::paramValueToKnobPos(paramValue, modelStack);
 	}
 
-	return deluge::plugin::to_knob(deluge::plugin::MappingKind::UNIPOLAR, paramValue);
+	return deluge::plugin::to_knob(deluge::plugin::MappingKind::Unipolar, paramValue);
 }
 
 bool ExpressionParamSet::writeToFile(Serializer& writer, bool mustWriteOpeningTagEndFirst) {

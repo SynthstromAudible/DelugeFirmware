@@ -79,7 +79,7 @@ public:
 	void writeToFile(Serializer& writer);
 	int32_t moveAutomationToDifferentCC(int32_t oldCC, int32_t newCC, ModelStackWithParamCollection* modelStack);
 
-	deluge::modulation::params::Kind getParamKind() override { return deluge::modulation::params::Kind::MIDI; }
+	deluge::modulation::params::Kind getParamKind() override { return deluge::modulation::params::Kind::Midi; }
 
 	MIDIParamVector params;
 

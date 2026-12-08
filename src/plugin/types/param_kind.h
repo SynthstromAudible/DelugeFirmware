@@ -24,23 +24,23 @@ namespace deluge::plugin {
 /// @brief Which of an instrument's parameter collections a parameter id belongs to; with the id, it is how the host
 /// and a plugin name one parameter.
 enum class ParamKind : int32_t {
-	NONE,
+	None,
 	/// Voice-local parameters which can be modulated via the mod matrix
-	PATCHED,
+	Patched,
 	/// Parameters which apply to the internal sound engine specifically
-	UNPATCHED_SOUND,
+	UnpatchedSound,
 	/// Parameters which can not be modulated and apply to the whole Output
-	UNPATCHED_GLOBAL,
+	UnpatchedGlobal,
 	/// Unused
-	STATIC,
+	Static,
 	/// Internal representation for MIDI CCs
-	MIDI,
+	Midi,
 	/// Modulates the strength of the modulation between a mod source and another param
-	PATCH_CABLE,
+	PatchCable,
 	/// Parameter connected to an MPE expression axis
-	EXPRESSION,
+	Expression,
 	/// An arpeggiator's params (arp/params.h), whoever holds the arp
-	ARP,
+	Arp,
 };
 
 } // namespace deluge::plugin

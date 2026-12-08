@@ -563,7 +563,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		automationView.onArrangerView = false;
-		fx.clip->selectedParam = deluge::bridge::pluginParamOf(params::Kind::PATCHED, params::LOCAL_LPF_FREQ);
+		fx.clip->selectedParam = deluge::bridge::pluginParamOf(params::Kind::Patched, params::LOCAL_LPF_FREQ);
 		open_menu_node(*fx.song, fx.clip, param_node);
 		setRootUILowLevel(&automationView);
 		currentUIMode = UI_MODE_NONE;
@@ -577,7 +577,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		automationView.onArrangerView = false;
-		fx.clip->selectedParam = deluge::bridge::pluginParamOf(params::Kind::UNPATCHED_SOUND, params::UNPATCHED_BASS);
+		fx.clip->selectedParam = deluge::bridge::pluginParamOf(params::Kind::UnpatchedSound, params::UNPATCHED_BASS);
 		open_menu_node(*fx.song, fx.clip, param_node);
 		setRootUILowLevel(&automationView);
 		currentUIMode = UI_MODE_NONE;
@@ -592,7 +592,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		automationView.onArrangerView = false;
-		fx.clip->selectedParam = deluge::bridge::pluginParamOf(params::Kind::PATCHED, params::LOCAL_LPF_FREQ);
+		fx.clip->selectedParam = deluge::bridge::pluginParamOf(params::Kind::Patched, params::LOCAL_LPF_FREQ);
 		expect(open_shortcut_over_automation(fx.clip, 8, 7)).to_be_true();
 		expect(menu_scene().focused()).to_equal(&nodes::filters_group);
 		currentUIMode = UI_MODE_NONE;
@@ -607,7 +607,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		automationView.onArrangerView = false;
-		fx.clip->selectedParam = deluge::bridge::pluginParamOf(params::Kind::PATCH_CABLE, kVibratoCableId);
+		fx.clip->selectedParam = deluge::bridge::pluginParamOf(params::Kind::PatchCable, kVibratoCableId);
 		expect(open_shortcut_over_automation(fx.clip, 6, 2)).to_be_true();
 		expect(menu_scene().focused_value()).to_equal(&nodes::vibrato);
 		currentUIMode = UI_MODE_NONE;
@@ -619,7 +619,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		automationView.onArrangerView = false;
-		fx.clip->selectedParam = deluge::bridge::pluginParamOf(params::Kind::PATCH_CABLE, static_cast<int32_t>(
+		fx.clip->selectedParam = deluge::bridge::pluginParamOf(params::Kind::PatchCable, static_cast<int32_t>(
 		    deluge::synth::CableTarget::depth_of(params::LOCAL_PITCH_ADJUST, PatchSource::LFO_GLOBAL_2).word));
 		expect(open_shortcut_over_automation(fx.clip, 6, 2)).to_be_true();
 		currentUIMode = UI_MODE_NONE;
@@ -634,7 +634,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		automationView.onArrangerView = false;
-		fx.clip->selectedParam = deluge::bridge::pluginParamOf(params::Kind::PATCHED, params::LOCAL_LPF_FREQ);
+		fx.clip->selectedParam = deluge::bridge::pluginParamOf(params::Kind::Patched, params::LOCAL_LPF_FREQ);
 		expect(open_shortcut_over_automation(fx.clip, 8, 7)).to_be_true();
 		currentUIMode = UI_MODE_NONE;
 		ShiftHeld shift;
@@ -652,7 +652,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		automationView.onArrangerView = false;
-		fx.clip->selectedParam = deluge::bridge::pluginParamOf(params::Kind::UNPATCHED_SOUND, params::UNPATCHED_BASS);
+		fx.clip->selectedParam = deluge::bridge::pluginParamOf(params::Kind::UnpatchedSound, params::UNPATCHED_BASS);
 		expect(open_shortcut_over_automation(fx.clip, 8, 7)).to_be_true();
 		currentUIMode = UI_MODE_NONE;
 		ShiftHeld shift;

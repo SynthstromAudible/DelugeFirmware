@@ -663,7 +663,7 @@ describe float_instrument("the float instrument", ${
 		s[0] = {param(WarpParam::Cutoff, 200.f), own(kDepthParam + 1, 0.5f), note_on(0, 1, 60)};
 		const Run r = both(with_cables({{.source = mf::Source::VELOCITY, .target = cutoff, .slot = 1}}), s, 6);
 		expect(r.paths_differ).to_equal(std::size_t{0});
-		const mf::Space space{.kind = deluge::plugin::ModSpace::LOG, .min = 20.f, .max = 20000.f};
+		const mf::Space space{.kind = deluge::plugin::ModSpace::Log, .min = 20.f, .max = 20000.f};
 		auto opened = defaults();
 		opened[cutoff] = space.to_value(space.to_mod(200.f) + ((0.5f * space.span()) * 1.f));
 		auto closed = defaults();
@@ -816,7 +816,7 @@ describe float_instrument("the float instrument", ${
 		namespace mf = deluge::synth::matrix_float;
 		for (const bool legato : {false, true}) {
 			auto st = with_cables({{.source = mf::Source::ENV_2, .target = static_cast<uint16_t>(kLevelParam), .slot = 1}});
-			st.layers[0].envelopes[1] = {.scope = deluge::plugin::ModScope::LAYER, .legato = legato};
+			st.layers[0].envelopes[1] = {.scope = deluge::plugin::ModScope::Layer, .legato = legato};
 			Script s;
 			s[0] = {own(kEnvParam + 4, 2.f), own(kDepthParam + 1, 1.f), own(kEnvParam + 5, 0.005f),
 			        own(kEnvParam + 7, 0.05f), own(kEnvParam + 8, 0.3f), own(kEnvParam + 9, 0.02f), note_on(0, 1, 60)};
@@ -942,7 +942,7 @@ describe float_instrument("the float instrument", ${
 	it("keeps a layer-wide envelope running, at its params, through a new state that keeps its pool", _ {
 		namespace mf = deluge::synth::matrix_float;
 		auto st = with_cables({{.source = mf::Source::ENV_2, .target = static_cast<uint16_t>(kLevelParam), .slot = 1}});
-		st.layers[0].envelopes[1].scope = deluge::plugin::ModScope::LAYER;
+		st.layers[0].envelopes[1].scope = deluge::plugin::ModScope::Layer;
 		Script s;
 		s[0] = {own(kDepthParam + 1, 1.f), own(kEnvParam + 5, 0.02f), own(kEnvParam + 7, 0.05f), own(kEnvParam + 8, 0.4f),
 		        note_on(0, 1, 60)};
@@ -1186,8 +1186,8 @@ describe float_instrument("the float instrument", ${
 		expect(st.layers[0].envelopes == kDefaultEnvelopes).to_equal(true);
 		expect(kLayerParams[2 + 15].default_value).to_equal(1.f); // depth slot 16, ENV 1's
 		expect(st.layers[0].lfos == kDefaultLfos).to_equal(true);
-		expect(static_cast<int>(st.layers[0].lfos[0].scope)).to_equal(static_cast<int>(deluge::plugin::ModScope::LAYER));
-		expect(static_cast<int>(st.layers[0].lfos[1].scope)).to_equal(static_cast<int>(deluge::plugin::ModScope::PART));
+		expect(static_cast<int>(st.layers[0].lfos[0].scope)).to_equal(static_cast<int>(deluge::plugin::ModScope::Layer));
+		expect(static_cast<int>(st.layers[0].lfos[1].scope)).to_equal(static_cast<int>(deluge::plugin::ModScope::Part));
 		expect(kLayerParams[2].default_value).to_equal(1.f); // depth slot 1, the velocity cable's
 	});
 
@@ -1199,7 +1199,7 @@ describe float_instrument("the float instrument", ${
 		                          .polarity = mf::Polarity::UNIPOLAR, .invert = true, .curve = 0.5f};
 		st.layers[0].cables[2] = {.source = mf::Source::MACRO_1, .to_depth = true, .target = 2, .slot = 3};
 		st.layers[0].cable_count = 3;
-		st.layers[0].lfos[0] = {.scope = deluge::plugin::ModScope::LAYER, .sync = mf::LfoSync::D8,
+		st.layers[0].lfos[0] = {.scope = deluge::plugin::ModScope::Layer, .sync = mf::LfoSync::D8,
 		                        .feel = mf::LfoFeel::TRIPLET, .shape = mf::LfoShape::WARBLER, .phase = 0.25f};
 		const auto value = Direct::encode(st, {});
 		Direct::State back;
@@ -1217,7 +1217,7 @@ describe float_instrument("the float instrument", ${
 		namespace mf = deluge::synth::matrix_float;
 		Direct::State st = state_of(routed_sound());
 		const mf::EnvSettings want{.kind = mf::EnvKind::AHD,
-		                           .scope = deluge::plugin::ModScope::LAYER,
+		                           .scope = deluge::plugin::ModScope::Layer,
 		                           .attack_curve = 2.f,
 		                           .decay_curve = 6.f,
 		                           .release_curve = 7.f,
@@ -1249,7 +1249,7 @@ describe float_instrument("the float instrument", ${
 			}
 			if (p.id.value == kEnvParam) {
 				expect(p.name).to_equal(std::string_view{"env1Attack"});
-				expect(static_cast<int>(p.space)).to_equal(static_cast<int>(deluge::plugin::ModSpace::LOG));
+				expect(static_cast<int>(p.space)).to_equal(static_cast<int>(deluge::plugin::ModSpace::Log));
 			}
 			if (p.id.value == kEnvParam + 19) {
 				expect(p.name).to_equal(std::string_view{"env4Release"});
@@ -1257,7 +1257,7 @@ describe float_instrument("the float instrument", ${
 			}
 			if (p.id.value == kEnvParam + 8) {
 				expect(p.name).to_equal(std::string_view{"env2Sustain"});
-				expect(static_cast<int>(p.space)).to_equal(static_cast<int>(deluge::plugin::ModSpace::LEVEL));
+				expect(static_cast<int>(p.space)).to_equal(static_cast<int>(deluge::plugin::ModSpace::Level));
 			}
 		}
 		expect(found).to_equal(std::size_t{20});
@@ -1317,15 +1317,15 @@ describe float_instrument("the float instrument", ${
 				++found;
 			}
 			if (p.id.value == kLevelParam) {
-				expect(static_cast<int>(p.space)).to_equal(static_cast<int>(deluge::plugin::ModSpace::SCALE));
+				expect(static_cast<int>(p.space)).to_equal(static_cast<int>(deluge::plugin::ModSpace::Scale));
 			}
 			if (p.id.value == kDepthParam + 15) {
 				expect(p.name).to_equal(std::string_view{"depth16"});
-				expect(static_cast<int>(p.scope)).to_equal(static_cast<int>(deluge::plugin::ModScope::LAYER));
+				expect(static_cast<int>(p.scope)).to_equal(static_cast<int>(deluge::plugin::ModScope::Layer));
 			}
 			if (p.id.value == kLfoRateParam + 1) {
 				expect(p.default_value).to_equal(5.f);
-				expect(static_cast<int>(p.space)).to_equal(static_cast<int>(deluge::plugin::ModSpace::LOG));
+				expect(static_cast<int>(p.space)).to_equal(static_cast<int>(deluge::plugin::ModSpace::Log));
 			}
 		}
 		expect(found).to_equal(kLayerParamCount);

@@ -1375,7 +1375,7 @@ std::span<const Case> float_instrument_list() {
 /// @brief The physical-modelling list.
 std::span<const Case> physical_list() {
 	static const auto physical = [] {
-		CaseArray<34> list;
+		CaseArray<28> list;
 		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
 		DELUGE_BENCH_CASE(list, fp_modal_16_mono, ModalMonoCase<16>{});
 		DELUGE_BENCH_CASE(list, fp_modal_32_mono, ModalMonoCase<32>{});
@@ -1410,17 +1410,33 @@ std::span<const Case> physical_list() {
 		DELUGE_BENCH_CASE(list, fp_fir_lines_sdram_1, FirLinesCase<true, 1>{});
 		DELUGE_BENCH_CASE(list, fp_fir_lines_sdram_4, FirLinesCase<true, 4>{});
 		DELUGE_BENCH_CASE(list, fp_fir_lines_sdram_16, FirLinesCase<true, 16>{});
+		DELUGE_BENCH_CASE(list, delay_feedback_chain_analog, DelayFeedbackChainAnalogCase{});
+		DELUGE_BENCH_CASE(list, delay_feedback_chain_digital, DelayFeedbackChainDigitalCase{});
+		return list;
+	}();
+	return physical.cases();
+}
+
+/// @brief The resonator list: the resonator voice through the pool, String and Modal.
+std::span<const Case> resonator_list() {
+	static const auto resonator = [] {
+		CaseArray<13> list;
+		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
 		DELUGE_BENCH_CASE(list, fp_pool_resonator_1, FloatResonatorPoolCase<1, false>{});
 		DELUGE_BENCH_CASE(list, fp_pool_resonator_2, FloatResonatorPoolCase<2, false>{});
 		DELUGE_BENCH_CASE(list, fp_pool_resonator_4, FloatResonatorPoolCase<4, false>{});
 		DELUGE_BENCH_CASE(list, fp_pool_resonator_glide_1, FloatResonatorPoolCase<1, true>{});
 		DELUGE_BENCH_CASE(list, fp_pool_resonator_glide_2, FloatResonatorPoolCase<2, true>{});
 		DELUGE_BENCH_CASE(list, fp_pool_resonator_glide_4, FloatResonatorPoolCase<4, true>{});
-		DELUGE_BENCH_CASE(list, delay_feedback_chain_analog, DelayFeedbackChainAnalogCase{});
-		DELUGE_BENCH_CASE(list, delay_feedback_chain_digital, DelayFeedbackChainDigitalCase{});
+		DELUGE_BENCH_CASE(list, fp_pool_resonator_modal_1, FloatResonatorPoolCase<1, false, true>{});
+		DELUGE_BENCH_CASE(list, fp_pool_resonator_modal_2, FloatResonatorPoolCase<2, false, true>{});
+		DELUGE_BENCH_CASE(list, fp_pool_resonator_modal_4, FloatResonatorPoolCase<4, false, true>{});
+		DELUGE_BENCH_CASE(list, fp_pool_resonator_modal_glide_1, FloatResonatorPoolCase<1, true, true>{});
+		DELUGE_BENCH_CASE(list, fp_pool_resonator_modal_glide_2, FloatResonatorPoolCase<2, true, true>{});
+		DELUGE_BENCH_CASE(list, fp_pool_resonator_modal_glide_4, FloatResonatorPoolCase<4, true, true>{});
 		return list;
 	}();
-	return physical.cases();
+	return resonator.cases();
 }
 
 /// @brief The Macro primitives list.
@@ -1637,6 +1653,9 @@ std::span<const Case> list_cases() {
 	else if constexpr (L == CaseList::WFM) {
 		return wfm_list();
 	}
+	else if constexpr (L == CaseList::RESONATOR) {
+		return resonator_list();
+	}
 	else if constexpr (L == CaseList::GRANULAR) {
 		return granular_list();
 	}
@@ -1732,6 +1751,8 @@ std::span<const Case> cases(CaseList list) {
 		return list_cases<CaseList::ANALOG_DRUM>();
 	case CaseList::WFM:
 		return list_cases<CaseList::WFM>();
+	case CaseList::RESONATOR:
+		return list_cases<CaseList::RESONATOR>();
 	case CaseList::KERNELS:
 		break;
 	}

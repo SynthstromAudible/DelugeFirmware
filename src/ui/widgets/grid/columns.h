@@ -365,7 +365,7 @@ struct AutomationData {
 	/// ordinary parameter; for a patch cable the offset lands it on a -128..128 range whose middle
 	/// is 0.
 	int32_t knob_pos = 0;
-	/// `kind == params::Kind::PATCH_CABLE` (mod_controllable.cpp). Chooses the patch-cable
+	/// `kind == params::Kind::PatchCable` (mod_controllable.cpp). Chooses the patch-cable
 	/// tables *and* moves the bipolar middle from 64 to 0.
 	bool patch_cable = false;
 	/// The `isBipolar` argument (mod_controllable.cpp) -- pan, pitch and patch cables render

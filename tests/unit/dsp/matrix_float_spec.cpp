@@ -48,14 +48,14 @@ constexpr uint16_t kCutoff = 12;
 constexpr uint16_t kLevel = 0x100;
 constexpr uint16_t kRate = 0x116;
 const std::array<mf::Destination, 4> kDests{{
-    {.id = kTranspose, .space = {.kind = ModSpace::LINEAR, .min = -48.f, .max = 48.f}, .scope = ModScope::PART},
-    {.id = kCutoff, .space = {.kind = ModSpace::LOG, .min = 20.f, .max = 20000.f}, .scope = ModScope::PART},
-    {.id = kLevel, .space = {.kind = ModSpace::LEVEL, .min = 0.f, .max = 1.f}, .scope = ModScope::PART},
-    {.id = kRate, .space = {.kind = ModSpace::LOG, .min = 0.01f, .max = 50.f}, .scope = ModScope::LAYER},
+    {.id = kTranspose, .space = {.kind = ModSpace::Linear, .min = -48.f, .max = 48.f}, .scope = ModScope::Part},
+    {.id = kCutoff, .space = {.kind = ModSpace::Log, .min = 20.f, .max = 20000.f}, .scope = ModScope::Part},
+    {.id = kLevel, .space = {.kind = ModSpace::Level, .min = 0.f, .max = 1.f}, .scope = ModScope::Part},
+    {.id = kRate, .space = {.kind = ModSpace::Log, .min = 0.01f, .max = 50.f}, .scope = ModScope::Layer},
 }};
 const std::array<f32, 4> kBases{0.f, 1000.f, 0.25f, 2.f};
-const mf::ModulatorScopes kLfoScopes{.lfos = {ModScope::LAYER, ModScope::PART, ModScope::LAYER, ModScope::PART},
-                                     .envs = {ModScope::PART, ModScope::LAYER, ModScope::PART, ModScope::PART}};
+const mf::ModulatorScopes kLfoScopes{.lfos = {ModScope::Layer, ModScope::Part, ModScope::Layer, ModScope::Part},
+                                     .envs = {ModScope::Part, ModScope::Layer, ModScope::Part, ModScope::Part}};
 
 struct Run {
 	CompileError error = CompileError::NONE;
@@ -64,7 +64,7 @@ struct Run {
 
 /// Compiles @p cables and evaluates @p scope with @p sources and @p depths.
 Run run(const std::vector<Cable>& cables, const mf::Sources& sources, const std::array<f32, 16>& depths,
-        ModScope scope = ModScope::PART) {
+        ModScope scope = ModScope::Part) {
 	Run r;
 	mf::Program program;
 	r.error = mf::compile(cables, kDests, kLfoScopes, program);
@@ -98,7 +98,7 @@ struct ScaleCable {
 /// A SCALE destination (0 to 1) at @p base with @p cables, each on its own slot.
 f32 eval_scale(f32 base, std::vector<ScaleCable> cables) {
 	const std::array<mf::Destination, 1> dests{
-	    {{.id = 0x11A, .space = {.kind = ModSpace::SCALE, .min = 0.f, .max = 1.f}, .scope = ModScope::PART}}};
+	    {{.id = 0x11A, .space = {.kind = ModSpace::Scale, .min = 0.f, .max = 1.f}, .scope = ModScope::Part}}};
 	std::vector<Cable> cs;
 	mf::Sources sources{};
 	std::array<f32, 16> depths{};
@@ -118,7 +118,7 @@ f32 eval_scale(f32 base, std::vector<ScaleCable> cables) {
 	}
 	const std::array<f32, 1> bases{base};
 	std::array<f32, 1> values{base};
-	mf::evaluate(program, ModScope::PART, sources, depths, bases, values);
+	mf::evaluate(program, ModScope::Part, sources, depths, bases, values);
 	return values[0];
 }
 } // namespace
@@ -185,17 +185,17 @@ describe matrix_float_spec_body("float mod matrix", ${
 		std::array<f32, 16> depths{};
 		depths[0] = 1.f / (mf::log2(50.f) - mf::log2(0.01f)); // an octave
 		depths[1] = 0.125f;
-		const Run layer = run(cables, s, depths, ModScope::LAYER);
+		const Run layer = run(cables, s, depths, ModScope::Layer);
 		expect(layer.values[3]).to_be_within(4.f * 1e-5f).of(4.f);
 		expect(layer.values[0]).to_equal(kBases[0]); // a part destination, untouched by the layer pass
-		const Run part = run(cables, s, depths, ModScope::PART);
+		const Run part = run(cables, s, depths, ModScope::Part);
 		expect(part.values[0]).to_equal(12.f);
 		expect(part.values[3]).to_equal(kBases[3]);
 	});
 	it("pools a plain per-note ENV 1 cable on the pool's gain at depth 1, not a shaped one, and reports its depth", _ {
 		const std::array<mf::Destination, 2> dests{{
-		    {.id = 0x11A, .space = {.kind = ModSpace::SCALE, .min = 0.f, .max = 1.f}, .scope = ModScope::PART, .pool_gain = true},
-		    {.id = kCutoff, .space = {.kind = ModSpace::LOG, .min = 20.f, .max = 20000.f}, .scope = ModScope::PART},
+		    {.id = 0x11A, .space = {.kind = ModSpace::Scale, .min = 0.f, .max = 1.f}, .scope = ModScope::Part, .pool_gain = true},
+		    {.id = kCutoff, .space = {.kind = ModSpace::Log, .min = 20.f, .max = 20000.f}, .scope = ModScope::Part},
 		}};
 		const auto pooled = [&](Cable env1) {
 			mf::Program p;
@@ -225,12 +225,12 @@ describe matrix_float_spec_body("float mod matrix", ${
 		const std::array<f32, 2> bases{0.5f, 1000.f};
 		std::array<f32, 2> values = bases;
 		f32 depth = -1.f;
-		mf::evaluate(p, ModScope::PART, s, depths, bases, values, &depth);
+		mf::evaluate(p, ModScope::Part, s, depths, bases, values, &depth);
 		expect(values[0]).to_equal(0.5f * ((0.75f * 0.25f) + (1.f - 0.75f))); // below 1, the evaluator's
 		expect(depth).to_equal(0.75f);
 		depths[5] = 1.f;
 		values = bases;
-		mf::evaluate(p, ModScope::PART, s, depths, bases, values, &depth);
+		mf::evaluate(p, ModScope::Part, s, depths, bases, values, &depth);
 		expect(values[0]).to_equal(0.5f); // at 1, the pool's: left out
 		expect(depth).to_equal(1.f);
 		expect(p.pooled_alone).to_equal(true);
@@ -245,11 +245,11 @@ describe matrix_float_spec_body("float mod matrix", ${
 	it("evaluates four parts as four scalar evaluations, bit for bit", _ {
 		using P4 = deluge::dsp::Pack<f32, 4>;
 		const std::array<mf::Destination, 5> dests{{
-		    {.id = kTranspose, .space = {.kind = ModSpace::LINEAR, .min = -48.f, .max = 48.f}, .scope = ModScope::PART},
-		    {.id = kCutoff, .space = {.kind = ModSpace::LOG, .min = 20.f, .max = 20000.f}, .scope = ModScope::PART},
-		    {.id = kLevel, .space = {.kind = ModSpace::LEVEL, .min = 0.f, .max = 1.f}, .scope = ModScope::PART},
-		    {.id = 0x11A, .space = {.kind = ModSpace::SCALE, .min = 0.f, .max = 1.f}, .scope = ModScope::PART, .pool_gain = true},
-		    {.id = kRate, .space = {.kind = ModSpace::LOG, .min = 0.01f, .max = 50.f}, .scope = ModScope::LAYER},
+		    {.id = kTranspose, .space = {.kind = ModSpace::Linear, .min = -48.f, .max = 48.f}, .scope = ModScope::Part},
+		    {.id = kCutoff, .space = {.kind = ModSpace::Log, .min = 20.f, .max = 20000.f}, .scope = ModScope::Part},
+		    {.id = kLevel, .space = {.kind = ModSpace::Level, .min = 0.f, .max = 1.f}, .scope = ModScope::Part},
+		    {.id = 0x11A, .space = {.kind = ModSpace::Scale, .min = 0.f, .max = 1.f}, .scope = ModScope::Part, .pool_gain = true},
+		    {.id = kRate, .space = {.kind = ModSpace::Log, .min = 0.01f, .max = 50.f}, .scope = ModScope::Layer},
 		}};
 		const std::vector<Cable> cables{
 		    {.source = Source::NOTE, .target = kTranspose, .slot = 0},
@@ -285,11 +285,11 @@ describe matrix_float_spec_body("float mod matrix", ${
 				values[d] = P4{bases[d]};
 			}
 			P4 pooled{};
-			mf::evaluate_lanes<P4>(p, ModScope::PART, lanes, depths, bases, values, &pooled);
+			mf::evaluate_lanes<P4>(p, ModScope::Part, lanes, depths, bases, values, &pooled);
 			for (std::size_t k = 0; k < 4; ++k) {
 				std::array<f32, 5> one = bases;
 				f32 pooled_one = 0.f;
-				mf::evaluate(p, ModScope::PART, each[k], depths, bases, one, &pooled_one);
+				mf::evaluate(p, ModScope::Part, each[k], depths, bases, one, &pooled_one);
 				for (std::size_t d = 0; d < 5; ++d) {
 					differ += std::bit_cast<uint32_t>(values[d].get(k)) != std::bit_cast<uint32_t>(one[d]) ? 1 : 0;
 				}

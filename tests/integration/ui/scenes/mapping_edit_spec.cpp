@@ -73,7 +73,7 @@ Command held(::Song& song, const MappingTarget& target) {
 /// @brief A patched param of a sound, as the table names it.
 deluge::project::ParamTarget patched(int32_t p) {
 	return deluge::project::engine_target(
-	    deluge::bridge::controlTargetOf(deluge::modulation::knobParam(p), params::Kind::UNPATCHED_SOUND).id.value);
+	    deluge::bridge::controlTargetOf(deluge::modulation::knobParam(p), params::Kind::UnpatchedSound).id.value);
 }
 
 /// @brief An unpatched param of @p kind (UNPATCHED_SOUND or UNPATCHED_GLOBAL), as the table names it.
@@ -105,7 +105,7 @@ describe mapping_edit("LearnMapping", $ {
 		deluge::edits::learnMappingFor(cc(2, 74), target);
 		expect(held(*f.song, target)).to_equal(cc(2, 74));
 		expect(indexPlays(*f.song, target, 2 + IS_A_CC, 74)).to_be_true();
-		expect(deluge::bridge::knobOfControl(target.param, params::Kind::UNPATCHED_SOUND))
+		expect(deluge::bridge::knobOfControl(target.param, params::Kind::UnpatchedSound))
 		    .to_equal(deluge::modulation::knobParam(params::LOCAL_VOLUME));
 	});
 
@@ -240,11 +240,11 @@ describe mapping_edit("LearnMapping", $ {
 		spec::SongFixture f = spec::make_kit_song();
 		SoundDrum* drum = spec::add_drum<SoundDrum>(f);
 		const ControlsAddress owner{ControlsAddress::Kind::DRUM, *drum->id()};
-		const OwnerParamTarget target{owner, unpatched(params::Kind::UNPATCHED_SOUND, params::UNPATCHED_PORTAMENTO)};
+		const OwnerParamTarget target{owner, unpatched(params::Kind::UnpatchedSound, params::UNPATCHED_PORTAMENTO)};
 		deluge::edits::learnMappingFor(cc(1, 20), target);
 		expect(held(*f.song, target)).to_equal(cc(1, 20));
 		expect(indexPlays(*f.song, target, 1 + IS_A_CC, 20)).to_be_true();
-		expect(deluge::bridge::knobOfControl(target.param, params::Kind::UNPATCHED_SOUND))
+		expect(deluge::bridge::knobOfControl(target.param, params::Kind::UnpatchedSound))
 		    .to_equal(deluge::modulation::knobParam(params::UNPATCHED_START + params::UNPATCHED_PORTAMENTO));
 		const ControlsAddress kit{ControlsAddress::Kind::OUTPUT, *f.instrument->id()};
 		expect(static_cast<int>(indexedKnobs(*f.song, kit, 1 + IS_A_CC, 20).size())).to_equal(0, "the kit's knobs");
@@ -255,13 +255,13 @@ describe mapping_edit("LearnMapping", $ {
 		const ControlsAddress owner{ControlsAddress::Kind::SONG, 0};
 		// Some indices are shared by a sound's and a global's param (their ids coincide); the LPF frequency is a
 		// global's alone, so a sound's reading of its id finds no param.
-		const OwnerParamTarget target{owner, unpatched(params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_LPF_FREQ)};
-		expect(deluge::bridge::runtimeIndexOf(params::Kind::UNPATCHED_SOUND, target.param.id).has_value()).to_be_false();
+		const OwnerParamTarget target{owner, unpatched(params::Kind::UnpatchedGlobal, params::UNPATCHED_LPF_FREQ)};
+		expect(deluge::bridge::runtimeIndexOf(params::Kind::UnpatchedSound, target.param.id).has_value()).to_be_false();
 		deluge::edits::learnMappingFor(cc(2, 7), target);
 		expect(held(*f.song, target)).to_equal(cc(2, 7));
 		expect(indexPlays(*f.song, target, 2 + IS_A_CC, 7)).to_be_true();
 		// Read as the global's, the entry names the LPF frequency.
-		expect(deluge::bridge::knobOfControl(target.param, params::Kind::UNPATCHED_GLOBAL))
+		expect(deluge::bridge::knobOfControl(target.param, params::Kind::UnpatchedGlobal))
 		    .to_equal(deluge::modulation::knobParam(params::UNPATCHED_START + params::UNPATCHED_LPF_FREQ));
 	});
 

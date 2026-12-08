@@ -33,7 +33,7 @@ SoundState wavetableState() {
 /// The first non-structured row whose answer for @p state is one check_setting refuses, or empty.
 std::string firstUncheckedAnswer(const SoundState& state) {
 	for (const deluge::plugin::SettingInfo& row : kSettings) {
-		if (row.kind == SettingKind::STRUCTURED) {
+		if (row.kind == SettingKind::Structured) {
 			continue;
 		}
 		if (const std::optional<Value> value = setting_value(state, row.path)) {

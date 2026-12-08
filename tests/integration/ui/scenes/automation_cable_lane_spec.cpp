@@ -79,7 +79,7 @@ void on_overview(InstrumentClip* clip) {
 /// The automation view on @p clip's vibrato cable, as its overview shortcut selects it.
 void on_vibrato(InstrumentClip* clip) {
 	on_overview(clip);
-	clip->selectedParam = deluge::bridge::pluginParamOf(params::Kind::PATCH_CABLE, kVibratoCable);
+	clip->selectedParam = deluge::bridge::pluginParamOf(params::Kind::PatchCable, kVibratoCable);
 	clip->lastSelectedPatchSource = PatchSource::LFO_GLOBAL_1;
 }
 

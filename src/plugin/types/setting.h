@@ -36,7 +36,7 @@ namespace deluge::plugin {
 
 /// @brief What a setting holds: one of an enum's names, an integer in a range, a bool, free text (a name), or a
 /// structured value only its own Edit changes.
-enum class SettingKind : uint8_t { CHOICE, INTEGER, BOOL, STRUCTURED, TEXT };
+enum class SettingKind : uint8_t { Choice, Integer, Bool, Structured, Text };
 
 /// @brief A menu value that stands for a stored value outside the linear mapping: max voices' "off" is user 0, stored
 /// 127.
@@ -61,38 +61,38 @@ struct UserScale {
 /// @brief Who a setting is shown for: the facts about the owner that no setting of it holds.
 ///
 /// Owner and Instrument overlap but say different things: Owner is the scope a menu edits, Instrument what plays the
-/// notes there. A condition that turns on what plays the notes uses INSTRUMENT, so it holds whichever scope a host
-/// passes; one that turns on the scope uses OWNER.
+/// notes there. A condition that turns on what plays the notes uses Instrument, so it holds whichever scope a host
+/// passes; one that turns on the scope uses Owner.
 ///
 /// @par Host contract
 /// The one statement of what a host passes and answers; every other doc of a context or a reader points here.
 ///  - The pairs, per scope (context_is_coherent checks them):
-///      - the song's own settings and effects: Owner SONG, Instrument NONE;
+///      - the song's own settings and effects: Owner Song, Instrument None;
 ///      - a track (a synth's sound, its effects, its name, a MIDI or CV track's device settings, an audio track's
-///        input): Owner TRACK, Instrument the track's (SYNTH, KIT, MIDI, CV or AUDIO);
-///      - a clip (its identity, its values, its arp, an audio clip's descriptor): Owner CLIP, Instrument the track's
-///        (AUDIO for an audio clip, KIT for the whole kit's clip values and arp);
-///      - one kit lane (its sound, name, note row, arp): Owner KIT_LANE, Instrument the lane's drum (SOUND_DRUM,
-///        MIDI_DRUM or GATE_DRUM);
-///      - the whole kit's own effects: Owner KIT, Instrument KIT;
-///      - the device's own settings, which no song holds: Owner DEVICE, Instrument NONE.
-///    SONG and DEVICE go with NONE alone and a drum with KIT_LANE alone.
-///  - `instrument` is required for every owner but SONG and DEVICE. A condition on what plays reads it, and NONE off
+///        input): Owner Track, Instrument the track's (Synth, Kit, Midi, Cv or Audio);
+///      - a clip (its identity, its values, its arp, an audio clip's descriptor): Owner Clip, Instrument the track's
+///        (Audio for an audio clip, Kit for the whole kit's clip values and arp);
+///      - one kit lane (its sound, name, note row, arp): Owner KitLane, Instrument the lane's drum (SoundDrum,
+///        MidiDrum or GateDrum);
+///      - the whole kit's own effects: Owner Kit, Instrument Kit;
+///      - the device's own settings, which no song holds: Owner Device, Instrument None.
+///    Song and Device go with None alone and a drum with KitLane alone.
+///  - `instrument` is required for every owner but Song and Device. A condition on what plays reads it, and None off
 ///    the song passes the kit gates (DX7, saturation) as if no kit played, so rows show where they should not.
 ///  - A SettingReader answers every path its owner's table holds, applicable or not, and never nullopt for one of
-///    them: a SETTING condition on a nullopt fails closed, which hides a row that should show. It answers nullopt only
+///    them: a Setting condition on a nullopt fails closed, which hides a row that should show. It answers nullopt only
 ///    for a path the owner does not hold.
 ///  - A reader answers with the held value whether or not the path applies: a plugin's applicable-only read would
 ///    hide a row's own gate (an oscillator's type in FM). Each plugin names its held read beside its table.
 struct SettingContext {
 	/// @brief The menu's editing scope: a track, one kit lane, the whole kit (its own effects), a clip, the song, or
 	/// the device's own settings.
-	enum class Owner : uint8_t { TRACK, KIT_LANE, KIT, CLIP, SONG, DEVICE };
-	/// @brief What plays the owner's notes: its track's instrument, or on a kit lane, the lane's drum. NONE for the
+	enum class Owner : uint8_t { Track, KitLane, Kit, Clip, Song, Device };
+	/// @brief What plays the owner's notes: its track's instrument, or on a kit lane, the lane's drum. None for the
 	/// song and the device.
-	enum class Instrument : uint8_t { NONE, SYNTH, KIT, SOUND_DRUM, MIDI_DRUM, GATE_DRUM, MIDI, CV, AUDIO };
-	Owner owner{Owner::TRACK};
-	Instrument instrument{Instrument::NONE}; ///< required but for SONG and DEVICE; see the host contract
+	enum class Instrument : uint8_t { None, Synth, Kit, SoundDrum, MidiDrum, GateDrum, Midi, Cv, Audio };
+	Owner owner{Owner::Track};
+	Instrument instrument{Instrument::None}; ///< required but for Song and Device; see the host contract
 	bool audio_inputs_present{false};        ///< any audio input is plugged in
 	/// The owner's sound sources that hold a loaded audio file, a bit each (bit 0 the first source); 0 off a sound.
 	uint8_t loaded_sources{0};
@@ -100,25 +100,25 @@ struct SettingContext {
 
 /// @brief Whether @p context pairs its Owner with an Instrument the host contract allows.
 /// @param context The context a host passes.
-/// @return True when SONG and DEVICE have NONE alone, KIT_LANE a drum alone (SOUND_DRUM, MIDI_DRUM or GATE_DRUM),
-///         KIT has KIT, and TRACK and CLIP the track's instrument (SYNTH, KIT, MIDI, CV or AUDIO).
+/// @return True when Song and Device have None alone, KitLane a drum alone (SoundDrum, MidiDrum or GateDrum),
+///         Kit has Kit, and Track and Clip the track's instrument (Synth, Kit, Midi, Cv or Audio).
 [[nodiscard]] constexpr bool context_is_coherent(const SettingContext& context) {
 	using Owner = SettingContext::Owner;
 	using Instrument = SettingContext::Instrument;
 	switch (context.owner) {
-	case Owner::SONG:
-	case Owner::DEVICE:
-		return context.instrument == Instrument::NONE;
-	case Owner::KIT:
-		return context.instrument == Instrument::KIT;
-	case Owner::KIT_LANE:
-		return context.instrument == Instrument::SOUND_DRUM || context.instrument == Instrument::MIDI_DRUM
-		       || context.instrument == Instrument::GATE_DRUM;
-	case Owner::TRACK:
-	case Owner::CLIP:
-		return context.instrument == Instrument::SYNTH || context.instrument == Instrument::KIT
-		       || context.instrument == Instrument::MIDI || context.instrument == Instrument::CV
-		       || context.instrument == Instrument::AUDIO;
+	case Owner::Song:
+	case Owner::Device:
+		return context.instrument == Instrument::None;
+	case Owner::Kit:
+		return context.instrument == Instrument::Kit;
+	case Owner::KitLane:
+		return context.instrument == Instrument::SoundDrum || context.instrument == Instrument::MidiDrum
+		       || context.instrument == Instrument::GateDrum;
+	case Owner::Track:
+	case Owner::Clip:
+		return context.instrument == Instrument::Synth || context.instrument == Instrument::Kit
+		       || context.instrument == Instrument::Midi || context.instrument == Instrument::Cv
+		       || context.instrument == Instrument::Audio;
 	}
 	return false;
 }
@@ -130,12 +130,12 @@ namespace setting_context_detail {
 [[nodiscard]] constexpr bool names_owner(SettingContext::Owner owner) {
 	using Owner = SettingContext::Owner;
 	switch (owner) {
-	case Owner::TRACK:
-	case Owner::KIT_LANE:
-	case Owner::KIT:
-	case Owner::CLIP:
-	case Owner::SONG:
-	case Owner::DEVICE:
+	case Owner::Track:
+	case Owner::KitLane:
+	case Owner::Kit:
+	case Owner::Clip:
+	case Owner::Song:
+	case Owner::Device:
 		return true;
 	}
 	return false;
@@ -145,15 +145,15 @@ namespace setting_context_detail {
 [[nodiscard]] constexpr bool names_instrument(SettingContext::Instrument instrument) {
 	using Instrument = SettingContext::Instrument;
 	switch (instrument) {
-	case Instrument::NONE:
-	case Instrument::SYNTH:
-	case Instrument::KIT:
-	case Instrument::SOUND_DRUM:
-	case Instrument::MIDI_DRUM:
-	case Instrument::GATE_DRUM:
-	case Instrument::MIDI:
-	case Instrument::CV:
-	case Instrument::AUDIO:
+	case Instrument::None:
+	case Instrument::Synth:
+	case Instrument::Kit:
+	case Instrument::SoundDrum:
+	case Instrument::MidiDrum:
+	case Instrument::GateDrum:
+	case Instrument::Midi:
+	case Instrument::Cv:
+	case Instrument::Audio:
 		return true;
 	}
 	return false;
@@ -188,20 +188,22 @@ static_assert(kOwnerCount > 0 && kInstrumentCount > 0, "Owner's and Instrument's
 /// @brief The sources a sound has, and so the bits SettingContext::loaded_sources uses.
 inline constexpr std::size_t kMaxSoundSources = 2;
 
-/// @brief One fact a setting's menu depends on. A condition holds when its subject's value is one of `values` (IS),
-/// none of them (IS_NOT), or at least its one value (AT_LEAST, a SETTING's alone). Build one with setting_is,
+/// @brief One fact a setting's menu depends on. A condition holds when its subject's value is one of `values` (Is),
+/// none of them (IsNot), or at least its one value (AtLeast, a Setting's alone). Build one with setting_is,
 /// setting_is_not, setting_at_least, owner_is, owner_is_not, instrument_is, instrument_is_not, inputs_are,
 /// source_loaded or never.
 struct SettingCondition {
-	/// @brief What the condition reads. NEVER reads nothing and holds for no one.
-	enum class Subject : uint8_t { SETTING, OWNER, INSTRUMENT, INPUTS_PRESENT, LOADED_SOURCES, NEVER };
-	enum class Test : uint8_t { IS, IS_NOT, AT_LEAST };
-	Subject subject{Subject::SETTING};
-	Test test{Test::IS};
-	std::string_view path; ///< SETTING: a row of the same owner (its stored value; a CHOICE row's index)
-	/// SETTING: stored values; OWNER: SettingContext::Owner values; INSTRUMENT: SettingContext::Instrument values;
-	/// INPUTS_PRESENT: {1} or {0}; LOADED_SOURCES: SettingContext::loaded_sources masks. Never empty but for NEVER.
-	std::span<const int32_t> values;
+	/// @brief What the condition reads. Never reads nothing and holds for no one.
+	enum class Subject : uint8_t { Setting, Owner, Instrument, InputsPresent, LoadedSources, Never };
+	enum class Test : uint8_t { Is, IsNot, AtLeast };
+	Subject subject{Subject::Setting};
+	Test test{Test::Is};
+	// NOLINTNEXTLINE(readability-redundant-member-init): a condition on no row leaves it out
+	std::string_view path{}; ///< Setting: a row of the same owner (its stored value; a Choice row's index)
+	/// Setting: stored values; Owner: SettingContext::Owner values; Instrument: SettingContext::Instrument values;
+	/// InputsPresent: {1} or {0}; LoadedSources: SettingContext::loaded_sources masks. Never empty but for Never.
+	// NOLINTNEXTLINE(readability-redundant-member-init): a Never condition leaves it out
+	std::span<const int32_t> values{};
 };
 
 /// @brief The values inputs_are tests against.
@@ -225,63 +227,74 @@ inline constexpr auto kSourceLoadedMasks = [] {
 
 /// @brief A condition that holds when the owner's setting @p path stores one of @p values.
 [[nodiscard]] constexpr SettingCondition setting_is(std::string_view path, std::span<const int32_t> values) {
-	return {SettingCondition::Subject::SETTING, SettingCondition::Test::IS, path, values};
+	return {.subject = SettingCondition::Subject::Setting,
+	        .test = SettingCondition::Test::Is,
+	        .path = path,
+	        .values = values};
 }
 /// @brief A condition that holds when the owner's setting @p path stores at least @p least, a span of one value.
 [[nodiscard]] constexpr SettingCondition setting_at_least(std::string_view path, std::span<const int32_t> least) {
-	return {SettingCondition::Subject::SETTING, SettingCondition::Test::AT_LEAST, path, least};
+	return {.subject = SettingCondition::Subject::Setting,
+	        .test = SettingCondition::Test::AtLeast,
+	        .path = path,
+	        .values = least};
 }
 /// @brief A condition that holds when the owner's setting @p path stores none of @p values.
 [[nodiscard]] constexpr SettingCondition setting_is_not(std::string_view path, std::span<const int32_t> values) {
-	return {SettingCondition::Subject::SETTING, SettingCondition::Test::IS_NOT, path, values};
+	return {.subject = SettingCondition::Subject::Setting,
+	        .test = SettingCondition::Test::IsNot,
+	        .path = path,
+	        .values = values};
 }
 /// @brief A condition that holds when the owner is one of @p values (SettingContext::Owner values).
 [[nodiscard]] constexpr SettingCondition owner_is(std::span<const int32_t> values) {
-	return {SettingCondition::Subject::OWNER, SettingCondition::Test::IS, {}, values};
+	return {.subject = SettingCondition::Subject::Owner, .test = SettingCondition::Test::Is, .values = values};
 }
 /// @brief A condition that holds when the owner is none of @p values (SettingContext::Owner values).
 [[nodiscard]] constexpr SettingCondition owner_is_not(std::span<const int32_t> values) {
-	return {SettingCondition::Subject::OWNER, SettingCondition::Test::IS_NOT, {}, values};
+	return {.subject = SettingCondition::Subject::Owner, .test = SettingCondition::Test::IsNot, .values = values};
 }
 /// @brief A condition that holds when what plays the owner's notes is one of @p values (SettingContext::Instrument
 /// values).
 [[nodiscard]] constexpr SettingCondition instrument_is(std::span<const int32_t> values) {
-	return {SettingCondition::Subject::INSTRUMENT, SettingCondition::Test::IS, {}, values};
+	return {.subject = SettingCondition::Subject::Instrument, .test = SettingCondition::Test::Is, .values = values};
 }
 /// @brief A condition that holds when what plays the owner's notes is none of @p values (SettingContext::Instrument
 /// values).
 [[nodiscard]] constexpr SettingCondition instrument_is_not(std::span<const int32_t> values) {
-	return {SettingCondition::Subject::INSTRUMENT, SettingCondition::Test::IS_NOT, {}, values};
+	return {.subject = SettingCondition::Subject::Instrument, .test = SettingCondition::Test::IsNot, .values = values};
 }
 /// @brief A condition that holds when the owner's sound source @p source (0 the first) holds a loaded audio file.
 /// @pre @p source < kMaxSoundSources.
 [[nodiscard]] constexpr SettingCondition source_loaded(std::size_t source) {
-	return {SettingCondition::Subject::LOADED_SOURCES, SettingCondition::Test::IS, {}, kSourceLoadedMasks[source]};
+	return {.subject = SettingCondition::Subject::LoadedSources,
+	        .test = SettingCondition::Test::Is,
+	        .values = kSourceLoadedMasks[source]};
 }
 /// @brief A condition that holds when audio inputs are present (@p present true) or absent (false).
 [[nodiscard]] constexpr SettingCondition inputs_are(bool present) {
-	return {SettingCondition::Subject::INPUTS_PRESENT,
-	        SettingCondition::Test::IS,
-	        {},
-	        present ? std::span<const int32_t>{kInputsPresentValue} : std::span<const int32_t>{kInputsAbsentValue}};
+	return {.subject = SettingCondition::Subject::InputsPresent,
+	        .test = SettingCondition::Test::Is,
+	        .values =
+	            present ? std::span<const int32_t>{kInputsPresentValue} : std::span<const int32_t>{kInputsAbsentValue}};
 }
 /// @brief A condition that holds for no owner, no setting and no context: a choice or row a menu never offers.
 [[nodiscard]] constexpr SettingCondition never() {
-	return {SettingCondition::Subject::NEVER, SettingCondition::Test::IS, {}, {}};
+	return {.subject = SettingCondition::Subject::Never, .test = SettingCondition::Test::Is};
 }
 
-/// @brief The conditions under which one choice of a CHOICE row applies; every condition must hold.
+/// @brief The conditions under which one choice of a Choice row applies; every condition must hold.
 struct ChoiceCondition {
 	std::size_t choice;
 	std::span<const SettingCondition> when;
 };
 
-/// @brief Reads the owner's settings by path, for evaluating SETTING conditions. A function pointer plus its object;
+/// @brief Reads the owner's settings by path, for evaluating Setting conditions. A function pointer plus its object;
 /// host-side only, never part of a descriptor. What it must answer is SettingContext's host contract. A value it
-/// cannot give (a path its owner does not hold, or no `read` at all) makes a SETTING condition fail closed: the
+/// cannot give (a path its owner does not hold, or no `read` at all) makes a Setting condition fail closed: the
 /// condition does not hold, whichever its test.
 struct SettingReader {
-	/// The stored value at a path (a CHOICE row's index), or nullopt where the owner holds none.
+	/// The stored value at a path (a Choice row's index), or nullopt where the owner holds none.
 	std::optional<int32_t> (*read)(const void* self, std::string_view path){nullptr};
 	const void* self{nullptr}; ///< passed to read
 	/// @param path The slash path of a setting.
@@ -291,7 +304,7 @@ struct SettingReader {
 	}
 };
 
-/// @brief What only a few rows set: a display mapping other than LINEAR, and when the setting or its choices apply.
+/// @brief What only a few rows set: a display mapping other than Linear, and when the setting or its choices apply.
 /// A row points at a static one, so the rows that need none pay one pointer.
 struct SettingDescriptorExtras {
 	DisplayMapping mapping{}; ///< how a menu's value maps onto what the row (and a partner) stores
@@ -300,7 +313,7 @@ struct SettingDescriptorExtras {
 	/// Alternatives, one of which must hold besides applies_when: the setting applies where every condition of some
 	/// alternative holds. Empty adds nothing.
 	std::span<const std::span<const SettingCondition>> applies_any{};
-	/// The conditions under which a CHOICE row's choices apply; a choice not listed applies everywhere.
+	/// The conditions under which a Choice row's choices apply; a choice not listed applies everywhere.
 	std::span<const ChoiceCondition> choice_when{};
 };
 
@@ -308,14 +321,15 @@ struct SettingDescriptorExtras {
 /// element, with what a menu needs to show and edit it.
 struct SettingInfo {
 	std::string_view path;
-	SettingKind kind{SettingKind::INTEGER};
-	std::span<const std::string_view> choices; ///< CHOICE: the names a file writes
-	int32_t min{0};                            ///< INTEGER: the least stored value
-	int32_t max{0};                            ///< INTEGER: the greatest stored value
-	UserScale user{};                          ///< INTEGER: how a menu's value maps onto the stored one
-	int32_t default_value{0};                  ///< the stored value a new owner starts with
-	SettingUnits units{SettingUnits::NONE};    ///< what a menu's value counts
-	/// The row's mapping and applicability; nullptr is LINEAR, applying everywhere.
+	SettingKind kind{SettingKind::Integer};
+	// NOLINTNEXTLINE(readability-redundant-member-init): a row of another kind leaves it out
+	std::span<const std::string_view> choices{}; ///< Choice: the names a file writes
+	int32_t min{0};                              ///< Integer: the least stored value
+	int32_t max{0};                              ///< Integer: the greatest stored value
+	UserScale user{};                            ///< Integer: how a menu's value maps onto the stored one
+	int32_t default_value{0};                    ///< the stored value a new owner starts with
+	SettingUnits units{SettingUnits::None};      ///< what a menu's value counts
+	/// The row's mapping and applicability; nullptr is Linear, applying everywhere.
 	const SettingDescriptorExtras* extras{nullptr};
 };
 
@@ -323,7 +337,7 @@ struct SettingInfo {
 // many times its size; a row that grows on the 32-bit target fails here first.
 static_assert(sizeof(void*) != 4 || sizeof(SettingInfo) == 64, "SettingInfo is 64 B on a 32-bit target");
 
-/// @brief The LINEAR mapping a row without extras has.
+/// @brief The Linear mapping a row without extras has.
 inline constexpr DisplayMapping kLinearMapping{};
 
 /// @brief @p row's display mapping.
@@ -336,14 +350,14 @@ inline constexpr DisplayMapping kLinearMapping{};
 /// @brief Whether @p condition holds.
 /// @param condition What to test.
 /// @param context   Who the setting is shown for.
-/// @param reader    The owner's settings, read for a SETTING condition.
-/// @return Whether the subject's value is one of the condition's values (IS), none of them (IS_NOT) or at least its
-///         value (AT_LEAST). A SETTING the reader gives no value for does not hold; NEVER never holds.
+/// @param reader    The owner's settings, read for a Setting condition.
+/// @return Whether the subject's value is one of the condition's values (Is), none of them (IsNot) or at least its
+///         value (AtLeast). A Setting the reader gives no value for does not hold; Never never holds.
 [[nodiscard]] constexpr bool condition_holds(const SettingCondition& condition, const SettingContext& context,
                                              SettingReader reader) {
 	int32_t subject = 0;
 	switch (condition.subject) {
-	case SettingCondition::Subject::SETTING: {
+	case SettingCondition::Subject::Setting: {
 		const std::optional<int32_t> value = reader(condition.path);
 		if (!value) {
 			return false;
@@ -351,26 +365,26 @@ inline constexpr DisplayMapping kLinearMapping{};
 		subject = *value;
 		break;
 	}
-	case SettingCondition::Subject::OWNER:
+	case SettingCondition::Subject::Owner:
 		subject = static_cast<int32_t>(context.owner);
 		break;
-	case SettingCondition::Subject::INSTRUMENT:
+	case SettingCondition::Subject::Instrument:
 		subject = static_cast<int32_t>(context.instrument);
 		break;
-	case SettingCondition::Subject::INPUTS_PRESENT:
+	case SettingCondition::Subject::InputsPresent:
 		subject = context.audio_inputs_present ? 1 : 0;
 		break;
-	case SettingCondition::Subject::LOADED_SOURCES:
+	case SettingCondition::Subject::LoadedSources:
 		subject = context.loaded_sources;
 		break;
-	case SettingCondition::Subject::NEVER:
+	case SettingCondition::Subject::Never:
 		return false;
 	}
-	if (condition.test == SettingCondition::Test::AT_LEAST) {
+	if (condition.test == SettingCondition::Test::AtLeast) {
 		return !condition.values.empty() && subject >= condition.values.front();
 	}
 	const bool among = std::ranges::find(condition.values, subject) != condition.values.end();
-	return among == (condition.test == SettingCondition::Test::IS);
+	return among == (condition.test == SettingCondition::Test::Is);
 }
 
 /// @brief Whether every condition of @p conditions holds.
@@ -389,7 +403,7 @@ inline constexpr DisplayMapping kLinearMapping{};
 /// @param context Who the setting is shown for.
 /// @param reader  The owner's settings.
 /// @return Whether its applies_when conditions all hold and, where it lists alternatives (applies_any), every
-///         condition of one of them; true when it has neither. A SETTING condition the reader cannot read does not
+///         condition of one of them; true when it has neither. A Setting condition the reader cannot read does not
 ///         hold.
 [[nodiscard]] constexpr bool setting_applies(const SettingInfo& row, const SettingContext& context,
                                              SettingReader reader) {
@@ -420,7 +434,7 @@ inline constexpr DisplayMapping kLinearMapping{};
 }
 
 /// @brief How many of @p row's choices apply in @p context.
-/// @param row     A CHOICE row.
+/// @param row     A Choice row.
 /// @param context Who the setting is shown for.
 /// @param reader  The owner's settings.
 /// @return The count of applicable choices.
@@ -433,8 +447,8 @@ inline constexpr DisplayMapping kLinearMapping{};
 	return count;
 }
 
-/// @brief A CHOICE row's menu value: the position of choice @p stored among the choices that apply.
-/// @param row     A CHOICE row.
+/// @brief A Choice row's menu value: the position of choice @p stored among the choices that apply.
+/// @param row     A Choice row.
 /// @param context Who the setting is shown for.
 /// @param reader  The owner's settings.
 /// @param stored  The stored choice index.
@@ -452,8 +466,8 @@ inline constexpr DisplayMapping kLinearMapping{};
 	return position;
 }
 
-/// @brief The stored choice index a CHOICE row's menu @p position stands for.
-/// @param row      A CHOICE row.
+/// @brief The stored choice index a Choice row's menu @p position stands for.
+/// @param row      A Choice row.
 /// @param context  Who the setting is shown for.
 /// @param reader   The owner's settings.
 /// @param position A position among the choices that apply.
@@ -520,18 +534,18 @@ inline constexpr DisplayMapping kLinearMapping{};
 /// @brief Whether @p value is one @p row can store.
 /// @param row   The setting's row.
 /// @param value A stored value.
-/// @return Whether it is a choice index (CHOICE), within min..max (INTEGER) or 0 or 1 (BOOL); false for a TEXT or
-///         STRUCTURED row.
+/// @return Whether it is a choice index (Choice), within min..max (Integer) or 0 or 1 (Bool); false for a Text or
+///         Structured row.
 [[nodiscard]] constexpr bool stores_value(const SettingInfo& row, int32_t value) {
 	switch (row.kind) {
-	case SettingKind::CHOICE:
+	case SettingKind::Choice:
 		return value >= 0 && static_cast<std::size_t>(value) < row.choices.size();
-	case SettingKind::INTEGER:
+	case SettingKind::Integer:
 		return value >= row.min && value <= row.max;
-	case SettingKind::BOOL:
+	case SettingKind::Bool:
 		return value == 0 || value == 1;
-	case SettingKind::STRUCTURED:
-	case SettingKind::TEXT:
+	case SettingKind::Structured:
+	case SettingKind::Text:
 		break;
 	}
 	return false;
@@ -540,11 +554,11 @@ inline constexpr DisplayMapping kLinearMapping{};
 /// @brief Whether @p condition is well formed against the table @p rows.
 /// @param rows      The owner's table.
 /// @param condition The condition.
-/// @return For every subject but NEVER, at least one value (an empty IS holds for no one, which is NEVER's to say). For
-///         SETTING: its path names a row of @p rows that is not STRUCTURED or TEXT, and each value is one that row can
-///         store. For OWNER and INSTRUMENT: no path, and each value is one of the enum's. For INPUTS_PRESENT: IS, no
-///         path, and each value is 0 or 1. For LOADED_SOURCES: no path, and each value is a mask of kMaxSoundSources
-///         bits. For NEVER: IS, no path and no values. AT_LEAST only on a SETTING whose row is INTEGER, with exactly
+/// @return For every subject but Never, at least one value (an empty Is holds for no one, which is Never's to say). For
+///         Setting: its path names a row of @p rows that is not Structured or Text, and each value is one that row can
+///         store. For Owner and Instrument: no path, and each value is one of the enum's. For InputsPresent: Is, no
+///         path, and each value is 0 or 1. For LoadedSources: no path, and each value is a mask of kMaxSoundSources
+///         bits. For Never: Is, no path and no values. AtLeast only on a Setting whose row is Integer, with exactly
 ///         one value.
 [[nodiscard]] constexpr bool condition_is_valid(std::span<const SettingInfo> rows, const SettingCondition& condition) {
 	const auto values_within = [&](int32_t least, int32_t greatest) {
@@ -552,31 +566,31 @@ inline constexpr DisplayMapping kLinearMapping{};
 			       return value >= least && value <= greatest;
 		       });
 	};
-	if (condition.subject != SettingCondition::Subject::NEVER && condition.values.empty()) {
+	if (condition.subject != SettingCondition::Subject::Never && condition.values.empty()) {
 		return false;
 	}
-	if (condition.test == SettingCondition::Test::AT_LEAST) {
+	if (condition.test == SettingCondition::Test::AtLeast) {
 		const SettingInfo* target =
-		    condition.subject == SettingCondition::Subject::SETTING ? find_setting(rows, condition.path) : nullptr;
-		return target != nullptr && target->kind == SettingKind::INTEGER && condition.values.size() == 1
+		    condition.subject == SettingCondition::Subject::Setting ? find_setting(rows, condition.path) : nullptr;
+		return target != nullptr && target->kind == SettingKind::Integer && condition.values.size() == 1
 		       && stores_value(*target, condition.values.front());
 	}
 	switch (condition.subject) {
-	case SettingCondition::Subject::SETTING: {
+	case SettingCondition::Subject::Setting: {
 		const SettingInfo* target = find_setting(rows, condition.path);
 		return target != nullptr
 		       && std::ranges::all_of(condition.values, [&](int32_t value) { return stores_value(*target, value); });
 	}
-	case SettingCondition::Subject::OWNER:
+	case SettingCondition::Subject::Owner:
 		return values_within(0, kOwnerCount - 1);
-	case SettingCondition::Subject::INSTRUMENT:
+	case SettingCondition::Subject::Instrument:
 		return values_within(0, kInstrumentCount - 1);
-	case SettingCondition::Subject::INPUTS_PRESENT:
-		return condition.test == SettingCondition::Test::IS && values_within(0, 1);
-	case SettingCondition::Subject::LOADED_SOURCES:
+	case SettingCondition::Subject::InputsPresent:
+		return condition.test == SettingCondition::Test::Is && values_within(0, 1);
+	case SettingCondition::Subject::LoadedSources:
 		return values_within(0, (1 << kMaxSoundSources) - 1);
-	case SettingCondition::Subject::NEVER:
-		return condition.test == SettingCondition::Test::IS && condition.path.empty() && condition.values.empty();
+	case SettingCondition::Subject::Never:
+		return condition.test == SettingCondition::Test::Is && condition.path.empty() && condition.values.empty();
 	}
 	return false;
 }
@@ -643,42 +657,42 @@ inline constexpr DisplayMapping kLinearMapping{};
 		return false;
 	}
 	switch (row->kind) {
-	case SettingKind::CHOICE:
+	case SettingKind::Choice:
 		return std::ranges::find(row->choices, text) != row->choices.end();
-	case SettingKind::INTEGER: {
+	case SettingKind::Integer: {
 		const std::optional<int64_t> n = whole_number(text);
 		return n && *n >= row->min && *n <= row->max;
 	}
-	case SettingKind::BOOL:
+	case SettingKind::Bool:
 		return text == "0" || text == "1";
-	case SettingKind::TEXT:
+	case SettingKind::Text:
 		return true; // any text; the owner checks what it allows (a duplicate name)
-	case SettingKind::STRUCTURED:
+	case SettingKind::Structured:
 		break;
 	}
 	return false;
 }
 
-/// @brief The stored value @p text stands for in @p row: a CHOICE row's word gives its index, a BOOL's "0" or "1" its
-/// value, an INTEGER's whole number itself.
+/// @brief The stored value @p text stands for in @p row: a Choice row's word gives its index, a Bool's "0" or "1" its
+/// value, an Integer's whole number itself.
 /// @param row  The setting's row.
 /// @param text The value as a file writes it.
-/// @return The stored value, or nullopt for text the row cannot hold or a TEXT or STRUCTURED row.
+/// @return The stored value, or nullopt for text the row cannot hold or a Text or Structured row.
 [[nodiscard]] inline std::optional<int32_t> stored_value(const SettingInfo& row, std::string_view text) {
 	switch (row.kind) {
-	case SettingKind::CHOICE: {
+	case SettingKind::Choice: {
 		const auto found = std::ranges::find(row.choices, text);
 		return found != row.choices.end() ? std::optional<int32_t>{static_cast<int32_t>(found - row.choices.begin())}
 		                                  : std::nullopt;
 	}
-	case SettingKind::BOOL:
+	case SettingKind::Bool:
 		return text == "0" ? std::optional<int32_t>{0} : text == "1" ? std::optional<int32_t>{1} : std::nullopt;
-	case SettingKind::INTEGER: {
+	case SettingKind::Integer: {
 		const std::optional<int64_t> n = whole_number(text);
 		return n ? std::optional<int32_t>{static_cast<int32_t>(*n)} : std::nullopt;
 	}
-	case SettingKind::TEXT:
-	case SettingKind::STRUCTURED:
+	case SettingKind::Text:
+	case SettingKind::Structured:
 		break;
 	}
 	return std::nullopt;
@@ -687,44 +701,44 @@ inline constexpr DisplayMapping kLinearMapping{};
 /// @brief The text a file writes for stored value @p stored of @p row; the inverse of stored_value.
 /// @param row     The setting's row.
 /// @param stored  The stored value.
-/// @param scratch Where an INTEGER's digits are written; 12 characters hold any int32_t.
-/// @return The text (a CHOICE's word, "0"/"1", or the digits in @p scratch), or nullopt for a choice index the row
-///         does not have, a BOOL other than 0 or 1, a @p scratch too small, or a TEXT or STRUCTURED row.
+/// @param scratch Where an Integer's digits are written; 12 characters hold any int32_t.
+/// @return The text (a Choice's word, "0"/"1", or the digits in @p scratch), or nullopt for a choice index the row
+///         does not have, a Bool other than 0 or 1, a @p scratch too small, or a Text or Structured row.
 [[nodiscard]] inline std::optional<std::string_view> stored_text(const SettingInfo& row, int32_t stored,
                                                                  std::span<char> scratch) {
 	switch (row.kind) {
-	case SettingKind::CHOICE:
+	case SettingKind::Choice:
 		return stored >= 0 && static_cast<size_t>(stored) < row.choices.size()
 		           ? std::optional<std::string_view>{row.choices[static_cast<size_t>(stored)]}
 		           : std::nullopt;
-	case SettingKind::BOOL:
+	case SettingKind::Bool:
 		return stored == 0   ? std::optional<std::string_view>{"0"}
 		       : stored == 1 ? std::optional<std::string_view>{"1"}
 		                     : std::nullopt;
-	case SettingKind::INTEGER: {
+	case SettingKind::Integer: {
 		const auto [end, error] = std::to_chars(scratch.data(), scratch.data() + scratch.size(), stored);
 		return error == std::errc{} ? std::optional<std::string_view>{std::string_view(scratch.data(), end)}
 		                            : std::nullopt;
 	}
-	case SettingKind::TEXT:
-	case SettingKind::STRUCTURED:
+	case SettingKind::Text:
+	case SettingKind::Structured:
 		break;
 	}
 	return std::nullopt;
 }
 
-/// @brief The least and greatest value @p row stores: a CHOICE's indices, a BOOL's 0 and 1, an INTEGER's range.
+/// @brief The least and greatest value @p row stores: a Choice's indices, a Bool's 0 and 1, an Integer's range.
 /// @param row The setting's row.
 /// @return {least, greatest}.
 [[nodiscard]] constexpr std::pair<int32_t, int32_t> stored_bounds(const SettingInfo& row) {
 	switch (row.kind) {
-	case SettingKind::CHOICE:
+	case SettingKind::Choice:
 		return {0, static_cast<int32_t>(row.choices.size()) - 1};
-	case SettingKind::BOOL:
+	case SettingKind::Bool:
 		return {0, 1};
-	case SettingKind::INTEGER:
-	case SettingKind::STRUCTURED:
-	case SettingKind::TEXT:
+	case SettingKind::Integer:
+	case SettingKind::Structured:
+	case SettingKind::Text:
 		break;
 	}
 	return {row.min, row.max};
@@ -777,18 +791,18 @@ inline constexpr DisplayMapping kLinearMapping{};
 }
 
 /// @brief @p stored as the row's menu shows it, through the row's display mapping.
-/// @param row            The setting's row. A CHOICE row's stored value is its choice index.
+/// @param row            The setting's row. A Choice row's stored value is its choice index.
 /// @param stored         The row's stored value.
-/// @param partner_stored The partner row's stored value, for COMBINED_SYNC (the sync type's choice index) and
-///                       TRANSPOSE_CENTS (the cents); ignored by the other kinds.
-/// @return The menu's value. For a CHOICE row it is the choice index; a menu that filters choices uses
-///         choice_position. CHOICE_ORDER gives 0 for a choice its order does not list.
+/// @param partner_stored The partner row's stored value, for CombinedSync (the sync type's choice index) and
+///                       TransposeCents (the cents); ignored by the other kinds.
+/// @return The menu's value. For a Choice row it is the choice index; a menu that filters choices uses
+///         choice_position. ChoiceOrder gives 0 for a choice its order does not list.
 [[nodiscard]] constexpr int32_t to_menu(const SettingInfo& row, int32_t stored, int32_t partner_stored = 0) {
 	const DisplayMapping& mapping = mapping_of(row);
 	switch (mapping.kind) {
-	case DisplayMappingKind::LINEAR:
+	case DisplayMappingKind::Linear:
 		break;
-	case DisplayMappingKind::CLAMP_HIGH:
+	case DisplayMappingKind::ClampHigh:
 		for (const SettingSentinel& sentinel : row.user.sentinels) {
 			if (sentinel.stored == stored) {
 				return sentinel.user;
@@ -798,79 +812,79 @@ inline constexpr DisplayMapping kLinearMapping{};
 			return mapping.clamp_to;
 		}
 		break;
-	case DisplayMappingKind::CHOICE_ORDER:
+	case DisplayMappingKind::ChoiceOrder:
 		for (std::size_t i = 0; i < mapping.order.size(); ++i) {
 			if (mapping.order[i] == stored) {
 				return static_cast<int32_t>(i);
 			}
 		}
 		return 0;
-	case DisplayMappingKind::INVERTED_BOOL:
+	case DisplayMappingKind::InvertedBool:
 		return stored != 0 ? 0 : 1;
-	case DisplayMappingKind::COMBINED_SYNC:
+	case DisplayMappingKind::CombinedSync:
 		return combined_sync_menu(stored, partner_stored);
-	case DisplayMappingKind::TRANSPOSE_CENTS:
+	case DisplayMappingKind::TransposeCents:
 		return transpose_cents_menu(stored, partner_stored);
-	case DisplayMappingKind::PHASE_DEGREES:
+	case DisplayMappingKind::PhaseDegrees:
 		return phase_degrees_menu(stored);
-	case DisplayMappingKind::TABLE:
+	case DisplayMappingKind::Table:
 		return table_menu(stored, mapping.table, mapping.table_shift);
-	case DisplayMappingKind::STANDARD:
+	case DisplayMappingKind::Standard:
 		return standard_menu(stored);
-	case DisplayMappingKind::UNSIGNED:
+	case DisplayMappingKind::Unsigned:
 		return unsigned_menu(stored);
-	case DisplayMappingKind::PAN:
+	case DisplayMappingKind::Pan:
 		return pan_menu(stored);
-	case DisplayMappingKind::FIFTIETHS:
+	case DisplayMappingKind::Fiftieths:
 		return fiftieths_menu(stored);
-	case DisplayMappingKind::KNOB_POSITION:
+	case DisplayMappingKind::KnobPosition:
 		return knob_position_menu(stored);
-	case DisplayMappingKind::FLOAT_FRACTION:
+	case DisplayMappingKind::FloatFraction:
 		return float_fraction_menu(stored, row.user.user_max);
 	}
 	return to_user(row, stored);
 }
 
-/// @brief The least and greatest value @p row's menu offers, through its display mapping. For a CHOICE row they bound
+/// @brief The least and greatest value @p row's menu offers, through its display mapping. For a Choice row they bound
 /// the choice index; a menu that filters choices counts them with applicable_choice_count.
 /// @param row The setting's row.
-/// @return {least, greatest}: the user range and its sentinels (LINEAR, CLAMP_HIGH, FLOAT_FRACTION; with no user
-///         scale, the stored bounds), the order's or table's indices, 0..1 (INVERTED_BOOL), 0..kMaxCombinedSync or the
-///         row's own user range within it (COMBINED_SYNC), the row's range ×100 (TRANSPOSE_CENTS), kPhaseFreeMenu to
-///         kMaxPhaseDegrees (PHASE_DEGREES), 0..kMaxMenuSteps (STANDARD, UNSIGNED, FIFTIETHS), ±kMaxPanSteps (PAN) or
-///         0..kMaxKnobPosition (KNOB_POSITION).
+/// @return {least, greatest}: the user range and its sentinels (Linear, ClampHigh, FloatFraction; with no user
+///         scale, the stored bounds), the order's or table's indices, 0..1 (InvertedBool), 0..kMaxCombinedSync or the
+///         row's own user range within it (CombinedSync), the row's range ×100 (TransposeCents), kPhaseFreeMenu to
+///         kMaxPhaseDegrees (PhaseDegrees), 0..kMaxMenuSteps (Standard, Unsigned, Fiftieths), ±kMaxPanSteps (Pan) or
+///         0..kMaxKnobPosition (KnobPosition).
 [[nodiscard]] constexpr std::pair<int32_t, int32_t> menu_range(const SettingInfo& row) {
 	const DisplayMapping& mapping = mapping_of(row);
 	const auto last_index = [](std::size_t size) {
 		return std::pair<int32_t, int32_t>{0, static_cast<int32_t>(size) - 1};
 	};
 	switch (mapping.kind) {
-	case DisplayMappingKind::LINEAR:
-	case DisplayMappingKind::CLAMP_HIGH:
-	case DisplayMappingKind::FLOAT_FRACTION:
+	case DisplayMappingKind::Linear:
+	case DisplayMappingKind::ClampHigh:
+	case DisplayMappingKind::FloatFraction:
 		break;
-	case DisplayMappingKind::CHOICE_ORDER:
+	case DisplayMappingKind::ChoiceOrder:
 		return last_index(mapping.order.size());
-	case DisplayMappingKind::INVERTED_BOOL:
+	case DisplayMappingKind::InvertedBool:
 		return {0, 1};
-	case DisplayMappingKind::COMBINED_SYNC:
+	case DisplayMappingKind::CombinedSync:
 		if (row.user.identity()) {
 			return {0, kMaxCombinedSync};
 		}
 		return {std::max(row.user.user_min, 0), std::min(row.user.user_max, kMaxCombinedSync)};
-	case DisplayMappingKind::TRANSPOSE_CENTS:
+	case DisplayMappingKind::TransposeCents:
 		return {row.min * 100, row.max * 100};
-	case DisplayMappingKind::PHASE_DEGREES:
+	case DisplayMappingKind::PhaseDegrees:
 		return {kPhaseFreeMenu, kMaxPhaseDegrees};
-	case DisplayMappingKind::TABLE:
+	case DisplayMappingKind::Table:
 		return last_index(mapping.table.size());
-	case DisplayMappingKind::STANDARD:
-	case DisplayMappingKind::UNSIGNED:
-	case DisplayMappingKind::FIFTIETHS:
+	case DisplayMappingKind::Standard:
+	case DisplayMappingKind::Unsigned:
+	case DisplayMappingKind::Fiftieths:
 		return {0, kMaxMenuSteps};
-	case DisplayMappingKind::PAN:
+	case DisplayMappingKind::Pan:
 		return {-kMaxPanSteps, kMaxPanSteps};
-	case DisplayMappingKind::KNOB_POSITION:
+	case DisplayMappingKind::KnobPosition:
 		return {0, kMaxKnobPosition};
 	}
 	std::pair<int32_t, int32_t> range =
@@ -891,21 +905,21 @@ inline constexpr DisplayMapping kLinearMapping{};
 	const DisplayMapping& mapping = mapping_of(row);
 	const auto index_within = [menu](std::size_t size) { return menu >= 0 && static_cast<std::size_t>(menu) < size; };
 	switch (mapping.kind) {
-	case DisplayMappingKind::LINEAR:
-	case DisplayMappingKind::CLAMP_HIGH:
-	case DisplayMappingKind::FLOAT_FRACTION:
+	case DisplayMappingKind::Linear:
+	case DisplayMappingKind::ClampHigh:
+	case DisplayMappingKind::FloatFraction:
 		break;
-	case DisplayMappingKind::CHOICE_ORDER:
+	case DisplayMappingKind::ChoiceOrder:
 		if (!index_within(mapping.order.size())) {
 			return std::nullopt;
 		}
 		return Stored{mapping.order[static_cast<std::size_t>(menu)], 0};
-	case DisplayMappingKind::INVERTED_BOOL:
+	case DisplayMappingKind::InvertedBool:
 		if (menu != 0 && menu != 1) {
 			return std::nullopt;
 		}
 		return Stored{1 - menu, 0};
-	case DisplayMappingKind::COMBINED_SYNC: {
+	case DisplayMappingKind::CombinedSync: {
 		// A row's own user range narrows its menu (the sidechain's offers off and the nine levels, with no triplet or
 		// dotted).
 		const auto [least, greatest] = menu_range(row);
@@ -914,45 +928,45 @@ inline constexpr DisplayMapping kLinearMapping{};
 		}
 		return combined_sync_stored(menu);
 	}
-	case DisplayMappingKind::TRANSPOSE_CENTS:
+	case DisplayMappingKind::TransposeCents:
 		if (int64_t{menu} < int64_t{row.min} * 100 || int64_t{menu} > int64_t{row.max} * 100) {
 			return std::nullopt;
 		}
 		return transpose_cents_stored(menu);
-	case DisplayMappingKind::PHASE_DEGREES:
+	case DisplayMappingKind::PhaseDegrees:
 		if (menu < kPhaseFreeMenu || menu > kMaxPhaseDegrees) {
 			return std::nullopt;
 		}
 		return Stored{phase_degrees_stored(menu), 0};
-	case DisplayMappingKind::TABLE:
+	case DisplayMappingKind::Table:
 		if (!index_within(mapping.table.size())) {
 			return std::nullopt;
 		}
 		return Stored{mapping.table[static_cast<std::size_t>(menu)] << mapping.table_shift, 0};
-	case DisplayMappingKind::STANDARD:
-	case DisplayMappingKind::UNSIGNED:
-	case DisplayMappingKind::PAN:
-	case DisplayMappingKind::FIFTIETHS:
-	case DisplayMappingKind::KNOB_POSITION: {
+	case DisplayMappingKind::Standard:
+	case DisplayMappingKind::Unsigned:
+	case DisplayMappingKind::Pan:
+	case DisplayMappingKind::Fiftieths:
+	case DisplayMappingKind::KnobPosition: {
 		const auto [least, greatest] = menu_range(row);
 		if (menu < least || menu > greatest) {
 			return std::nullopt;
 		}
 		int32_t stored = 0;
 		switch (mapping.kind) {
-		case DisplayMappingKind::STANDARD:
+		case DisplayMappingKind::Standard:
 			stored = standard_stored(menu);
 			break;
-		case DisplayMappingKind::UNSIGNED:
+		case DisplayMappingKind::Unsigned:
 			stored = unsigned_stored(menu);
 			break;
-		case DisplayMappingKind::PAN:
+		case DisplayMappingKind::Pan:
 			stored = pan_stored(menu);
 			break;
-		case DisplayMappingKind::FIFTIETHS:
+		case DisplayMappingKind::Fiftieths:
 			stored = fiftieths_stored(menu);
 			break;
-		default: // KNOB_POSITION: the only other kind that reaches here
+		default: // KnobPosition: the only other kind that reaches here
 			stored = knob_position_stored(menu, mapping.clamp_to);
 			break;
 		}
@@ -971,40 +985,40 @@ inline constexpr DisplayMapping kLinearMapping{};
 /// of it at compile time, where a device would read the wrong member.
 /// @param rows The owner's table.
 /// @param row  The row to check.
-/// @return For CLAMP_HIGH: `clamp_to` within the row's menu range. For KNOB_POSITION: `clamp_to` (what the top
-///         step stores) within the row's stored bounds and at or above the step below it. For CHOICE_ORDER: a non-empty
-///         order of values the row stores. For TABLE: a non-empty table. For COMBINED_SYNC and TRANSPOSE_CENTS: a
+/// @return For ClampHigh: `clamp_to` within the row's menu range. For KnobPosition: `clamp_to` (what the top
+///         step stores) within the row's stored bounds and at or above the step below it. For ChoiceOrder: a non-empty
+///         order of values the row stores. For Table: a non-empty table. For CombinedSync and TransposeCents: a
 ///         partner that names a row of @p rows. True for the other kinds.
 [[nodiscard]] constexpr bool mapping_is_valid(std::span<const SettingInfo> rows, const SettingInfo& row) {
 	const DisplayMapping& mapping = mapping_of(row);
 	switch (mapping.kind) {
-	case DisplayMappingKind::CLAMP_HIGH: {
+	case DisplayMappingKind::ClampHigh: {
 		const auto [least, greatest] = menu_range(row);
 		const int32_t clamp = mapping.clamp_to;
 		return clamp >= least && clamp <= greatest;
 	}
-	case DisplayMappingKind::KNOB_POSITION: {
+	case DisplayMappingKind::KnobPosition: {
 		// The top step stores clamp_to: a value the row holds, at or above the step below it, so the menu never falls.
 		const auto [least, greatest] = stored_bounds(row);
 		const int32_t below_top = knob_position_stored(kMaxKnobPosition - 1, mapping.clamp_to);
 		return mapping.clamp_to >= least && mapping.clamp_to <= greatest && mapping.clamp_to >= below_top;
 	}
-	case DisplayMappingKind::CHOICE_ORDER:
+	case DisplayMappingKind::ChoiceOrder:
 		return !mapping.order.empty()
 		       && std::ranges::all_of(mapping.order, [&](uint8_t value) { return stores_value(row, value); });
-	case DisplayMappingKind::TABLE:
+	case DisplayMappingKind::Table:
 		return !mapping.table.empty();
-	case DisplayMappingKind::COMBINED_SYNC:
-	case DisplayMappingKind::TRANSPOSE_CENTS:
+	case DisplayMappingKind::CombinedSync:
+	case DisplayMappingKind::TransposeCents:
 		return find_setting(rows, mapping.partner) != nullptr;
-	case DisplayMappingKind::LINEAR:
-	case DisplayMappingKind::INVERTED_BOOL:
-	case DisplayMappingKind::PHASE_DEGREES:
-	case DisplayMappingKind::STANDARD:
-	case DisplayMappingKind::UNSIGNED:
-	case DisplayMappingKind::PAN:
-	case DisplayMappingKind::FIFTIETHS:
-	case DisplayMappingKind::FLOAT_FRACTION:
+	case DisplayMappingKind::Linear:
+	case DisplayMappingKind::InvertedBool:
+	case DisplayMappingKind::PhaseDegrees:
+	case DisplayMappingKind::Standard:
+	case DisplayMappingKind::Unsigned:
+	case DisplayMappingKind::Pan:
+	case DisplayMappingKind::Fiftieths:
+	case DisplayMappingKind::FloatFraction:
 		break;
 	}
 	return true;

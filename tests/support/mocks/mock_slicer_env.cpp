@@ -99,7 +99,7 @@ public:
 	void deleteAllAutomation(Action* action, ModelStackWithParamCollection* modelStack) override {}
 	void nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t offset, int32_t lengthBeforeLoop, Action* action,
 	                                     ModelStackWithParamCollection* modelStack) override {}
-	deluge::modulation::params::Kind getParamKind() override { return deluge::modulation::params::Kind::PATCHED; }
+	deluge::modulation::params::Kind getParamKind() override { return deluge::modulation::params::Kind::Patched; }
 };
 
 FakeParamCollection* g_paramCollection = nullptr;

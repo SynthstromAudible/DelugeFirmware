@@ -46,7 +46,7 @@ SongDocument song_with_clips() {
 	sample.file_path = "SAMPLES/loop.wav";
 	sample.end_pos = 44100;
 	sample.reversed = true;
-	sample.voice_priority = deluge::plugin::VoicePriority::HIGH;
+	sample.voice_priority = deluge::plugin::VoicePriority::High;
 	song.clip_order.push_back({.id = 9, .audio = true, .arrangement_only = true});
 	return song;
 }

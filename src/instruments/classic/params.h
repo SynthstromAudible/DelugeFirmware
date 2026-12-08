@@ -122,170 +122,170 @@ inline constexpr int32_t kMin = std::numeric_limits<int32_t>::min();
 inline constexpr std::array<plugin::ParamInfo, 70> kParams{{
     {.id = param::kOscAVolume,
      .file_name = "oscAVolume",
-     .scope = plugin::ParamScope::PER_VOICE,
+     .scope = plugin::ParamScope::PerVoice,
      .default_value = std::numeric_limits<int32_t>::max(),
-     .flags = plugin::ParamFlag::SMOOTHED_USER_ONLY},
+     .flags = plugin::ParamFlag::SmoothedUserOnly},
     {.id = param::kOscBVolume,
      .file_name = "oscBVolume",
-     .scope = plugin::ParamScope::PER_VOICE,
+     .scope = plugin::ParamScope::PerVoice,
      .default_value = std::numeric_limits<int32_t>::max(),
-     .flags = plugin::ParamFlag::SMOOTHED_USER_ONLY},
+     .flags = plugin::ParamFlag::SmoothedUserOnly},
     {.id = param::kVolume,
      .file_name = "volume",
-     .scope = plugin::ParamScope::PER_VOICE,
-     .flags = plugin::ParamFlag::SMOOTHED_USER_ONLY},
+     .scope = plugin::ParamScope::PerVoice,
+     .flags = plugin::ParamFlag::SmoothedUserOnly},
     {.id = param::kNoiseVolume,
      .file_name = "noiseVolume",
-     .scope = plugin::ParamScope::PER_VOICE,
+     .scope = plugin::ParamScope::PerVoice,
      .default_value = std::numeric_limits<int32_t>::min()},
     {.id = param::kModulator1Volume,
      .file_name = "modulator1Volume",
-     .scope = plugin::ParamScope::PER_VOICE,
+     .scope = plugin::ParamScope::PerVoice,
      .default_value = std::numeric_limits<int32_t>::min(),
-     .flags = plugin::ParamFlag::SMOOTHED},
+     .flags = plugin::ParamFlag::Smoothed},
     {.id = param::kModulator2Volume,
      .file_name = "modulator2Volume",
-     .scope = plugin::ParamScope::PER_VOICE,
+     .scope = plugin::ParamScope::PerVoice,
      .default_value = std::numeric_limits<int32_t>::min(),
-     .flags = plugin::ParamFlag::SMOOTHED},
+     .flags = plugin::ParamFlag::Smoothed},
     {.id = param::kWaveFold,
      .file_name = "waveFold",
-     .scope = plugin::ParamScope::PER_VOICE,
+     .scope = plugin::ParamScope::PerVoice,
      .default_value = std::numeric_limits<int32_t>::min()},
     {.id = param::kModulator1Feedback,
      .file_name = "modulator1Feedback",
-     .scope = plugin::ParamScope::PER_VOICE,
+     .scope = plugin::ParamScope::PerVoice,
      .default_value = std::numeric_limits<int32_t>::min(),
-     .flags = plugin::ParamFlag::SMOOTHED},
+     .flags = plugin::ParamFlag::Smoothed},
     {.id = param::kModulator2Feedback,
      .file_name = "modulator2Feedback",
-     .scope = plugin::ParamScope::PER_VOICE,
+     .scope = plugin::ParamScope::PerVoice,
      .default_value = std::numeric_limits<int32_t>::min(),
-     .flags = plugin::ParamFlag::SMOOTHED},
+     .flags = plugin::ParamFlag::Smoothed},
     {.id = param::kCarrier1Feedback,
      .file_name = "carrier1Feedback",
-     .scope = plugin::ParamScope::PER_VOICE,
+     .scope = plugin::ParamScope::PerVoice,
      .default_value = std::numeric_limits<int32_t>::min(),
-     .flags = plugin::ParamFlag::SMOOTHED},
+     .flags = plugin::ParamFlag::Smoothed},
     {.id = param::kCarrier2Feedback,
      .file_name = "carrier2Feedback",
-     .scope = plugin::ParamScope::PER_VOICE,
+     .scope = plugin::ParamScope::PerVoice,
      .default_value = std::numeric_limits<int32_t>::min(),
-     .flags = plugin::ParamFlag::SMOOTHED},
-    effects::row(param::kLpfResonance, effects::params::kLpfResonance, {.scope = plugin::ParamScope::PER_VOICE}),
+     .flags = plugin::ParamFlag::Smoothed},
+    effects::row(param::kLpfResonance, effects::params::kLpfResonance, {.scope = plugin::ParamScope::PerVoice}),
     effects::row(param::kHpfResonance, effects::params::kHpfResonance,
-                 {.default_value = detail::kMin, .scope = plugin::ParamScope::PER_VOICE}),
-    {.id = param::kEnv1Sustain, .file_name = "env1Sustain", .scope = plugin::ParamScope::PER_VOICE},
+                 {.default_value = detail::kMin, .scope = plugin::ParamScope::PerVoice}),
+    {.id = param::kEnv1Sustain, .file_name = "env1Sustain", .scope = plugin::ParamScope::PerVoice},
     {.id = param::kEnv2Sustain,
      .file_name = "env2Sustain",
-     .scope = plugin::ParamScope::PER_VOICE,
+     .scope = plugin::ParamScope::PerVoice,
      .default_value = -23},
-    {.id = param::kEnv3Sustain, .file_name = "env3Sustain", .scope = plugin::ParamScope::PER_VOICE},
-    {.id = param::kEnv4Sustain, .file_name = "env4Sustain", .scope = plugin::ParamScope::PER_VOICE},
+    {.id = param::kEnv3Sustain, .file_name = "env3Sustain", .scope = plugin::ParamScope::PerVoice},
+    {.id = param::kEnv4Sustain, .file_name = "env4Sustain", .scope = plugin::ParamScope::PerVoice},
     effects::row(param::kLpfMorph, effects::params::kLpfMorph,
-                 {.default_value = detail::kMin, .scope = plugin::ParamScope::PER_VOICE}),
+                 {.default_value = detail::kMin, .scope = plugin::ParamScope::PerVoice}),
     effects::row(param::kHpfMorph, effects::params::kHpfMorph,
-                 {.default_value = detail::kMin, .scope = plugin::ParamScope::PER_VOICE}),
+                 {.default_value = detail::kMin, .scope = plugin::ParamScope::PerVoice}),
     {.id = param::kOscAPhaseWidth,
      .file_name = "oscAPhaseWidth",
-     .scope = plugin::ParamScope::PER_VOICE,
-     .mapping = plugin::MappingKind::UNIPOLAR},
+     .scope = plugin::ParamScope::PerVoice,
+     .mapping = plugin::MappingKind::Unipolar},
     {.id = param::kOscBPhaseWidth,
      .file_name = "oscBPhaseWidth",
-     .scope = plugin::ParamScope::PER_VOICE,
-     .mapping = plugin::MappingKind::UNIPOLAR},
+     .scope = plugin::ParamScope::PerVoice,
+     .mapping = plugin::MappingKind::Unipolar},
     {.id = param::kOscAWavetablePosition,
      .file_name = "oscAWavetablePosition",
-     .scope = plugin::ParamScope::PER_VOICE,
-     .flags = plugin::ParamFlag::SMOOTHED_USER_ONLY},
+     .scope = plugin::ParamScope::PerVoice,
+     .flags = plugin::ParamFlag::SmoothedUserOnly},
     {.id = param::kOscBWavetablePosition,
      .file_name = "oscBWavetablePosition",
-     .scope = plugin::ParamScope::PER_VOICE,
-     .flags = plugin::ParamFlag::SMOOTHED_USER_ONLY},
+     .scope = plugin::ParamScope::PerVoice,
+     .flags = plugin::ParamFlag::SmoothedUserOnly},
     {.id = param::kPan,
      .file_name = "pan",
-     .scope = plugin::ParamScope::PER_VOICE,
-     .mapping = plugin::MappingKind::PAN,
-     .flags = plugin::ParamFlag::CENTRED | plugin::ParamFlag::MIDDLE_DETENT | plugin::ParamFlag::SMOOTHED_USER_ONLY},
+     .scope = plugin::ParamScope::PerVoice,
+     .mapping = plugin::MappingKind::Pan,
+     .flags = plugin::ParamFlag::Centred | plugin::ParamFlag::MiddleDetent | plugin::ParamFlag::SmoothedUserOnly},
     effects::row(param::kLpfFrequency, effects::params::kLpfFrequency,
-                 {.scope = plugin::ParamScope::PER_VOICE, .extra_flags = plugin::ParamFlag::SMOOTHED_USER_ONLY}),
+                 {.scope = plugin::ParamScope::PerVoice, .extra_flags = plugin::ParamFlag::SmoothedUserOnly}),
     {.id = param::kPitch,
      .file_name = "pitch",
-     .scope = plugin::ParamScope::PER_VOICE,
-     .flags = plugin::ParamFlag::CENTRED | plugin::ParamFlag::MIDDLE_DETENT},
+     .scope = plugin::ParamScope::PerVoice,
+     .flags = plugin::ParamFlag::Centred | plugin::ParamFlag::MiddleDetent},
     {.id = param::kOscAPitch,
      .file_name = "oscAPitch",
-     .scope = plugin::ParamScope::PER_VOICE,
-     .flags = plugin::ParamFlag::CENTRED | plugin::ParamFlag::MIDDLE_DETENT},
+     .scope = plugin::ParamScope::PerVoice,
+     .flags = plugin::ParamFlag::Centred | plugin::ParamFlag::MiddleDetent},
     {.id = param::kOscBPitch,
      .file_name = "oscBPitch",
-     .scope = plugin::ParamScope::PER_VOICE,
-     .flags = plugin::ParamFlag::CENTRED | plugin::ParamFlag::MIDDLE_DETENT},
+     .scope = plugin::ParamScope::PerVoice,
+     .flags = plugin::ParamFlag::Centred | plugin::ParamFlag::MiddleDetent},
     {.id = param::kModulator1Pitch,
      .file_name = "modulator1Pitch",
-     .scope = plugin::ParamScope::PER_VOICE,
-     .flags = plugin::ParamFlag::CENTRED | plugin::ParamFlag::MIDDLE_DETENT},
+     .scope = plugin::ParamScope::PerVoice,
+     .flags = plugin::ParamFlag::Centred | plugin::ParamFlag::MiddleDetent},
     {.id = param::kModulator2Pitch,
      .file_name = "modulator2Pitch",
-     .scope = plugin::ParamScope::PER_VOICE,
-     .flags = plugin::ParamFlag::CENTRED | plugin::ParamFlag::MIDDLE_DETENT},
+     .scope = plugin::ParamScope::PerVoice,
+     .flags = plugin::ParamFlag::Centred | plugin::ParamFlag::MiddleDetent},
     effects::row(param::kHpfFrequency, effects::params::kHpfFrequency,
                  {.default_value = detail::kMin,
-                  .scope = plugin::ParamScope::PER_VOICE,
-                  .extra_flags = plugin::ParamFlag::SMOOTHED_USER_ONLY}),
-    {.id = param::kLfo2Rate, .file_name = "lfo2Rate", .scope = plugin::ParamScope::PER_VOICE},
-    {.id = param::kLfo4Rate, .file_name = "lfo4Rate", .scope = plugin::ParamScope::PER_VOICE},
-    {.id = param::kEnv1Attack, .file_name = "env1Attack", .scope = plugin::ParamScope::PER_VOICE},
+                  .scope = plugin::ParamScope::PerVoice,
+                  .extra_flags = plugin::ParamFlag::SmoothedUserOnly}),
+    {.id = param::kLfo2Rate, .file_name = "lfo2Rate", .scope = plugin::ParamScope::PerVoice},
+    {.id = param::kLfo4Rate, .file_name = "lfo4Rate", .scope = plugin::ParamScope::PerVoice},
+    {.id = param::kEnv1Attack, .file_name = "env1Attack", .scope = plugin::ParamScope::PerVoice},
     {.id = param::kEnv2Attack,
      .file_name = "env2Attack",
-     .scope = plugin::ParamScope::PER_VOICE,
+     .scope = plugin::ParamScope::PerVoice,
      .default_value = -429496748},
-    {.id = param::kEnv3Attack, .file_name = "env3Attack", .scope = plugin::ParamScope::PER_VOICE},
-    {.id = param::kEnv4Attack, .file_name = "env4Attack", .scope = plugin::ParamScope::PER_VOICE},
-    {.id = param::kEnv1Decay, .file_name = "env1Decay", .scope = plugin::ParamScope::PER_VOICE},
+    {.id = param::kEnv3Attack, .file_name = "env3Attack", .scope = plugin::ParamScope::PerVoice},
+    {.id = param::kEnv4Attack, .file_name = "env4Attack", .scope = plugin::ParamScope::PerVoice},
+    {.id = param::kEnv1Decay, .file_name = "env1Decay", .scope = plugin::ParamScope::PerVoice},
     {.id = param::kEnv2Decay,
      .file_name = "env2Decay",
-     .scope = plugin::ParamScope::PER_VOICE,
+     .scope = plugin::ParamScope::PerVoice,
      .default_value = -429496748},
-    {.id = param::kEnv3Decay, .file_name = "env3Decay", .scope = plugin::ParamScope::PER_VOICE},
-    {.id = param::kEnv4Decay, .file_name = "env4Decay", .scope = plugin::ParamScope::PER_VOICE},
-    {.id = param::kEnv1Release, .file_name = "env1Release", .scope = plugin::ParamScope::PER_VOICE},
+    {.id = param::kEnv3Decay, .file_name = "env3Decay", .scope = plugin::ParamScope::PerVoice},
+    {.id = param::kEnv4Decay, .file_name = "env4Decay", .scope = plugin::ParamScope::PerVoice},
+    {.id = param::kEnv1Release, .file_name = "env1Release", .scope = plugin::ParamScope::PerVoice},
     {.id = param::kEnv2Release,
      .file_name = "env2Release",
-     .scope = plugin::ParamScope::PER_VOICE,
+     .scope = plugin::ParamScope::PerVoice,
      .default_value = -429496748},
-    {.id = param::kEnv3Release, .file_name = "env3Release", .scope = plugin::ParamScope::PER_VOICE},
-    {.id = param::kEnv4Release, .file_name = "env4Release", .scope = plugin::ParamScope::PER_VOICE},
+    {.id = param::kEnv3Release, .file_name = "env3Release", .scope = plugin::ParamScope::PerVoice},
+    {.id = param::kEnv4Release, .file_name = "env4Release", .scope = plugin::ParamScope::PerVoice},
     {.id = param::kVolumePostFX,
      .file_name = "volumePostFX",
      .default_value = 1288490152,
-     .flags = plugin::ParamFlag::SMOOTHED_USER_ONLY},
+     .flags = plugin::ParamFlag::SmoothedUserOnly},
     {.id = param::kVolumePostReverbSend,
      .file_name = "volumePostReverbSend",
-     .flags = plugin::ParamFlag::SMOOTHED_USER_ONLY},
+     .flags = plugin::ParamFlag::SmoothedUserOnly},
     effects::row(param::kReverbAmount, effects::params::kReverbSend,
-                 {.default_value = detail::kMin, .extra_flags = plugin::ParamFlag::SMOOTHED_USER_ONLY}),
-    effects::row(param::kModFXDepth, effects::params::kModFxDepth, {.extra_flags = plugin::ParamFlag::SMOOTHED}),
+                 {.default_value = detail::kMin, .extra_flags = plugin::ParamFlag::SmoothedUserOnly}),
+    effects::row(param::kModFXDepth, effects::params::kModFxDepth, {.extra_flags = plugin::ParamFlag::Smoothed}),
     effects::row(param::kDelayFeedback, effects::params::kDelayFeedback,
-                 {.default_value = detail::kMin, .extra_flags = plugin::ParamFlag::SMOOTHED}),
+                 {.default_value = detail::kMin, .extra_flags = plugin::ParamFlag::Smoothed}),
     effects::row(param::kDelayRate, effects::params::kDelayRate),
     effects::row(param::kModFXRate, effects::params::kModFxRate),
     {.id = param::kLfo1Rate, .file_name = "lfo1Rate", .default_value = 429496702},
     {.id = param::kLfo3Rate, .file_name = "lfo3Rate", .default_value = 429496702},
-    {.id = param::kArpRate, .file_name = "arpRate", .flags = plugin::ParamFlag::DESTINATION_ONLY},
+    {.id = param::kArpRate, .file_name = "arpRate", .flags = plugin::ParamFlag::DestinationOnly},
     {.id = param::kDx7Level,
      .file_name = "dx7Level",
-     .scope = plugin::ParamScope::PER_VOICE,
+     .scope = plugin::ParamScope::PerVoice,
      .default_value = std::numeric_limits<int32_t>::max(),
-     .flags = plugin::ParamFlag::SMOOTHED_USER_ONLY},
+     .flags = plugin::ParamFlag::SmoothedUserOnly},
     {.id = param::kDx7AmpMod,
      .file_name = "dx7AmpMod",
-     .scope = plugin::ParamScope::PER_VOICE,
-     .mapping = plugin::MappingKind::UNIPOLAR},
+     .scope = plugin::ParamScope::PerVoice,
+     .mapping = plugin::MappingKind::Unipolar},
     {.id = param::kDx7Pitch,
      .file_name = "dx7PitchAdjust",
-     .scope = plugin::ParamScope::PER_VOICE,
-     .flags = plugin::ParamFlag::CENTRED | plugin::ParamFlag::MIDDLE_DETENT},
+     .scope = plugin::ParamScope::PerVoice,
+     .flags = plugin::ParamFlag::Centred | plugin::ParamFlag::MiddleDetent},
     effects::row(param::kStutterRate, effects::params::kStutterRate),
     effects::row(param::kBass, effects::params::kBass),
     effects::row(param::kTreble, effects::params::kTreble),
@@ -316,11 +316,11 @@ inline constexpr std::array<plugin::ParamBlock, 2> kParamBlocks{{
 }};
 
 /// @brief Which of the runtime's two param sets holds a param.
-enum class RuntimeSet : uint8_t { PATCHED, UNPATCHED };
+enum class RuntimeSet : uint8_t { Patched, Unpatched };
 
 /// @brief Where the runtime keeps a param: its set and its index there.
 struct RuntimeSlot {
-	RuntimeSet set{RuntimeSet::PATCHED};
+	RuntimeSet set{RuntimeSet::Patched};
 	uint8_t index{0};
 	[[nodiscard]] constexpr bool operator==(const RuntimeSlot&) const = default;
 };
@@ -349,10 +349,10 @@ inline constexpr uint32_t kDx7Count = 3;
 		else if (id.value >= detail::kSoundWideFirstId) {
 			index = id.value + detail::kDx7Count;
 		}
-		return RuntimeSlot{.set = RuntimeSet::PATCHED, .index = static_cast<uint8_t>(index)};
+		return RuntimeSlot{.set = RuntimeSet::Patched, .index = static_cast<uint8_t>(index)};
 	}
 	if (kParamBlocks[1].contains(id)) {
-		return RuntimeSlot{RuntimeSet::UNPATCHED, static_cast<uint8_t>(id.value - kUnpatchedFirstId)};
+		return RuntimeSlot{.set = RuntimeSet::Unpatched, .index = static_cast<uint8_t>(id.value - kUnpatchedFirstId)};
 	}
 	return std::nullopt;
 }
@@ -361,7 +361,7 @@ inline constexpr uint32_t kDx7Count = 3;
 /// @param slot A runtime slot.
 /// @return The param's id.
 [[nodiscard]] constexpr plugin::ParamId param_id(RuntimeSlot slot) {
-	if (slot.set == RuntimeSet::UNPATCHED) {
+	if (slot.set == RuntimeSet::Unpatched) {
 		return plugin::ParamId{kUnpatchedFirstId + slot.index};
 	}
 	if (slot.index < detail::kSoundWideFirstId) {
@@ -378,7 +378,7 @@ inline constexpr uint32_t kDx7Count = 3;
 /// @return True for a sound-wide row; false for a per-voice one and for an id with no row.
 [[nodiscard]] constexpr bool is_sound_wide(plugin::ParamId id) {
 	const plugin::ParamInfo* row = plugin::find_param(kParams, id);
-	return row != nullptr && row->scope == plugin::ParamScope::PER_SOUND;
+	return row != nullptr && row->scope == plugin::ParamScope::PerSound;
 }
 
 /// @brief The index the runtime's packed words name the param @p id by: a cable word's destination byte, a mod
@@ -388,7 +388,7 @@ inline constexpr uint32_t kDx7Count = 3;
 /// @return The flat index.
 [[nodiscard]] constexpr uint32_t flat_index(plugin::ParamId id) {
 	const std::optional<RuntimeSlot> slot = runtime_slot(id);
-	return slot && slot->set == RuntimeSet::PATCHED ? slot->index : id.value;
+	return slot && slot->set == RuntimeSet::Patched ? slot->index : id.value;
 }
 
 /// @brief The id the runtime's packed words name by the flat index @p flat: the inverse of @c flat_index.
@@ -396,7 +396,7 @@ inline constexpr uint32_t kDx7Count = 3;
 /// @return The param's id, or @p flat as it is where no patched param has that index.
 [[nodiscard]] constexpr plugin::ParamId flat_param_id(uint32_t flat) {
 	return flat < kParamBlocks[0].count
-	           ? param_id(RuntimeSlot{.set = RuntimeSet::PATCHED, .index = static_cast<uint8_t>(flat)})
+	           ? param_id(RuntimeSlot{.set = RuntimeSet::Patched, .index = static_cast<uint8_t>(flat)})
 	           : plugin::ParamId{flat};
 }
 
@@ -413,8 +413,8 @@ consteval bool runtime_order_holds() {
 		if (!slot || param_id(*slot) != row.id) {
 			return false;
 		}
-		if (slot->set == RuntimeSet::PATCHED
-		    && (slot->index < first_sound_wide) != (row.scope == plugin::ParamScope::PER_VOICE)) {
+		if (slot->set == RuntimeSet::Patched
+		    && (slot->index < first_sound_wide) != (row.scope == plugin::ParamScope::PerVoice)) {
 			return false;
 		}
 	}
@@ -468,21 +468,21 @@ inline constexpr plugin::ParamId kFirstGlobalParam = param::kVolumePostFX;
 		return std::nullopt;
 	}
 	switch (kind) {
-	case plugin::ParamKind::NONE:
-	case plugin::ParamKind::UNPATCHED_SOUND:
-	case plugin::ParamKind::UNPATCHED_GLOBAL:
+	case plugin::ParamKind::None:
+	case plugin::ParamKind::UnpatchedSound:
+	case plugin::ParamKind::UnpatchedGlobal:
 		return plugin::ParamId{kUnpatchedFirstId + index};
-	case plugin::ParamKind::PATCH_CABLE:
+	case plugin::ParamKind::PatchCable:
 		return std::nullopt;
-	case plugin::ParamKind::PATCHED:
+	case plugin::ParamKind::Patched:
 		if (index >= kParamBlocks[0].count) {
 			return plugin::ParamId{index};
 		}
-		return param_id(RuntimeSlot{.set = RuntimeSet::PATCHED, .index = static_cast<uint8_t>(index)});
-	case plugin::ParamKind::STATIC:
-	case plugin::ParamKind::MIDI:
-	case plugin::ParamKind::EXPRESSION:
-	case plugin::ParamKind::ARP:
+		return param_id(RuntimeSlot{.set = RuntimeSet::Patched, .index = static_cast<uint8_t>(index)});
+	case plugin::ParamKind::Static:
+	case plugin::ParamKind::Midi:
+	case plugin::ParamKind::Expression:
+	case plugin::ParamKind::Arp:
 		break;
 	}
 	return plugin::ParamId{index};
@@ -495,18 +495,18 @@ inline constexpr plugin::ParamId kFirstGlobalParam = param::kVolumePostFX;
 /// @return The row, or nullptr when the collection has no such param (a host space has no rows).
 [[nodiscard]] constexpr const plugin::ParamInfo* param_row(plugin::ParamKind kind, plugin::ParamId id) {
 	switch (kind) {
-	case plugin::ParamKind::PATCHED:
+	case plugin::ParamKind::Patched:
 		return plugin::find_param(kParams, id);
-	case plugin::ParamKind::NONE:
-	case plugin::ParamKind::UNPATCHED_SOUND:
+	case plugin::ParamKind::None:
+	case plugin::ParamKind::UnpatchedSound:
 		return kParamBlocks[1].contains(id) ? plugin::find_param(kParams, id) : nullptr;
-	case plugin::ParamKind::UNPATCHED_GLOBAL:
+	case plugin::ParamKind::UnpatchedGlobal:
 		return host::chains::kParamBlock.contains(id) ? plugin::find_param(host::chains::kParams, id) : nullptr;
-	case plugin::ParamKind::STATIC:
-	case plugin::ParamKind::MIDI:
-	case plugin::ParamKind::PATCH_CABLE:
-	case plugin::ParamKind::EXPRESSION:
-	case plugin::ParamKind::ARP:
+	case plugin::ParamKind::Static:
+	case plugin::ParamKind::Midi:
+	case plugin::ParamKind::PatchCable:
+	case plugin::ParamKind::Expression:
+	case plugin::ParamKind::Arp:
 		break;
 	}
 	return nullptr;
@@ -525,21 +525,21 @@ inline constexpr plugin::ParamId kFirstGlobalParam = param::kVolumePostFX;
 	std::span<const plugin::ParamInfo> table{kParams};
 	std::size_t at = index;
 	switch (kind) {
-	case plugin::ParamKind::PATCHED:
+	case plugin::ParamKind::Patched:
 		at = id->value;
 		break;
-	case plugin::ParamKind::NONE:
-	case plugin::ParamKind::UNPATCHED_SOUND:
+	case plugin::ParamKind::None:
+	case plugin::ParamKind::UnpatchedSound:
 		at += kParamBlocks[0].count;
 		break;
-	case plugin::ParamKind::UNPATCHED_GLOBAL:
+	case plugin::ParamKind::UnpatchedGlobal:
 		table = host::chains::kParams;
 		break;
-	case plugin::ParamKind::STATIC:
-	case plugin::ParamKind::MIDI:
-	case plugin::ParamKind::PATCH_CABLE:
-	case plugin::ParamKind::EXPRESSION:
-	case plugin::ParamKind::ARP:
+	case plugin::ParamKind::Static:
+	case plugin::ParamKind::Midi:
+	case plugin::ParamKind::PatchCable:
+	case plugin::ParamKind::Expression:
+	case plugin::ParamKind::Arp:
 		return nullptr;
 	}
 	if (at < table.size() && table[at].id == *id) {
@@ -553,24 +553,24 @@ inline constexpr plugin::ParamId kFirstGlobalParam = param::kVolumePostFX;
 /// @param id   The param id, as @c runtime_param_id numbers it.
 /// @return True for the stutter rate of an unpatched set.
 [[nodiscard]] constexpr bool is_stutter_rate(plugin::ParamKind kind, plugin::ParamId id) {
-	return (kind == plugin::ParamKind::UNPATCHED_GLOBAL || kind == plugin::ParamKind::UNPATCHED_SOUND)
+	return (kind == plugin::ParamKind::UnpatchedGlobal || kind == plugin::ParamKind::UnpatchedSound)
 	       && id == host::chains::param::kStutterRate;
 }
 
 /// @brief Does the param's knob swing both ways around a middle value? Every patch cable's depth does, as does the
-/// pitch-bend expression axis and any param whose row is flagged @c ParamFlag::CENTRED.
+/// pitch-bend expression axis and any param whose row is flagged @c ParamFlag::Centred.
 /// @param kind  The runtime collection kind.
 /// @param index The param's index in its collection; a patch cable's packed word needs no id.
 /// @return True for a bipolar param.
 [[nodiscard]] constexpr bool is_bipolar_at(plugin::ParamKind kind, uint32_t index) {
-	if (kind == plugin::ParamKind::PATCH_CABLE) {
+	if (kind == plugin::ParamKind::PatchCable) {
 		return true;
 	}
-	if (kind == plugin::ParamKind::EXPRESSION) {
+	if (kind == plugin::ParamKind::Expression) {
 		return runtime_param_id(kind, index) == kExpressionPitchBend;
 	}
 	const plugin::ParamInfo* row = param_row_at(kind, index);
-	return row != nullptr && row->flags.has(plugin::ParamFlag::CENTRED);
+	return row != nullptr && row->flags.has(plugin::ParamFlag::Centred);
 }
 
 /// @brief @c is_bipolar_at for the param @p id: the index @c runtime_param_id gives @p id in a @p kind collection.
@@ -579,20 +579,20 @@ inline constexpr plugin::ParamId kFirstGlobalParam = param::kVolumePostFX;
 /// @return True for a bipolar param.
 [[nodiscard]] constexpr bool is_bipolar(plugin::ParamKind kind, plugin::ParamId id) {
 	switch (kind) {
-	case plugin::ParamKind::NONE:
-	case plugin::ParamKind::UNPATCHED_SOUND:
-	case plugin::ParamKind::UNPATCHED_GLOBAL:
+	case plugin::ParamKind::None:
+	case plugin::ParamKind::UnpatchedSound:
+	case plugin::ParamKind::UnpatchedGlobal:
 		return id.value >= kUnpatchedFirstId && is_bipolar_at(kind, id.value - kUnpatchedFirstId);
-	case plugin::ParamKind::PATCH_CABLE:
+	case plugin::ParamKind::PatchCable:
 		return true;
-	case plugin::ParamKind::PATCHED: {
+	case plugin::ParamKind::Patched: {
 		const std::optional<RuntimeSlot> slot = runtime_slot(id);
-		return slot && slot->set == RuntimeSet::PATCHED && is_bipolar_at(kind, slot->index);
+		return slot && slot->set == RuntimeSet::Patched && is_bipolar_at(kind, slot->index);
 	}
-	case plugin::ParamKind::STATIC:
-	case plugin::ParamKind::MIDI:
-	case plugin::ParamKind::EXPRESSION:
-	case plugin::ParamKind::ARP:
+	case plugin::ParamKind::Static:
+	case plugin::ParamKind::Midi:
+	case plugin::ParamKind::Expression:
+	case plugin::ParamKind::Arp:
 		break;
 	}
 	return is_bipolar_at(kind, id.value);
@@ -615,12 +615,12 @@ inline constexpr plugin::ParamId kFirstGlobalParam = param::kVolumePostFX;
 }
 
 /// @brief Does the instrument's param @p id swing both ways around a middle value: is its row flagged
-/// @c ParamFlag::CENTRED? A cable's depth is no row; its owner asks @c is_cable_depth first.
+/// @c ParamFlag::Centred? A cable's depth is no row; its owner asks @c is_cable_depth first.
 /// @param id A param id of the instrument.
 /// @return True for a bipolar param.
 [[nodiscard]] constexpr bool is_bipolar(plugin::ParamId id) {
 	const plugin::ParamInfo* row = plugin::find_param(kParams, id);
-	return row != nullptr && row->flags.has(plugin::ParamFlag::CENTRED);
+	return row != nullptr && row->flags.has(plugin::ParamFlag::Centred);
 }
 
 /// @brief Is the instrument's param @p id the stutter rate?

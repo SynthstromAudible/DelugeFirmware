@@ -214,7 +214,7 @@ describe menu_write_cost("a menu write's cost through the app's sink", ${
 			       (void)deluge::gui::shell_host::host_ports().writes->write({.target = cable,
 			                                            .where = ctx.addresses,
 			                                            .param_value = (i % 2) != 0 ? 0x08000000 : 0x10000000,
-			                                            .polarity = deluge::instruments::classic::Polarity::BIPOLAR});
+			                                            .polarity = deluge::instruments::classic::Polarity::Bipolar});
 		       }));
 		const deluge::project::ParamAddress lpf{
 		    .owner = deluge::project::OwnerId::instrument(*f.instrument->id()),

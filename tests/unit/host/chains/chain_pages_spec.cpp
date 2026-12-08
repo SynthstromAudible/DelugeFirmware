@@ -24,13 +24,13 @@ describe chain_pages("the host chains' pages", ${
 	it("cycles low-pass, high-pass, EQ from the upper knob, the lower stepping the mode", _{
 		const auto pages = section_pages(1, {});
 		expect(pages.size()).to_equal(size_t{3});
-		expect(pages[0].slots[1].press).to_equal(PressAction::NEXT_PAGE);
+		expect(pages[0].slots[1].press).to_equal(PressAction::NextPage);
 		expect(*pages[0].slots[0].press_param).to_equal(st::kLpfMode);
 		expect(*pages[1].slots[0].press_param).to_equal(st::kHpfMode);
-		expect(pages[2].slots[0].press).to_equal(PressAction::NONE);
+		expect(pages[2].slots[0].press).to_equal(PressAction::None);
 		expect(*pages[2].slots[1].param).to_equal(hc::kTreble);
 		for (const auto& page : pages) {
-			expect(page.slots[1].press).to_equal(PressAction::NEXT_PAGE);
+			expect(page.slots[1].press).to_equal(PressAction::NextPage);
 		}
 		expect(*pages[1].slots[1].param).to_equal(hc::kHpfFrequency);
 	});
@@ -49,7 +49,7 @@ describe chain_pages("the host chains' pages", ${
 		const auto pages = section_pages(4, {});
 		expect(pages.size()).to_equal(size_t{1});
 		expect(*pages[0].slots[0].param).to_equal(hc::kReverbAmount);
-		expect(pages[0].slots[0].press).to_equal(PressAction::REVERB_PRESET);
+		expect(pages[0].slots[0].press).to_equal(PressAction::ReverbPreset);
 		expect(*pages[0].slots[1].param).to_equal(hc::kSidechainCompressorVolume);
 		expect(*pages[0].slots[1].press_param).to_equal(st::kSidechainSyncLevel);
 	});
@@ -58,8 +58,8 @@ describe chain_pages("the host chains' pages", ${
 		expect(pages.size()).to_equal(size_t{6});
 		expect(pages[0].group).to_equal(uint8_t{0});
 		expect(*pages[0].slots[1].param).to_equal(st::kCompThreshold);
-		expect(pages[0].slots[1].press).to_equal(PressAction::TOGGLE_GROUP);
-		expect(pages[0].slots[0].press).to_equal(PressAction::REVERB_PRESET);
+		expect(pages[0].slots[1].press).to_equal(PressAction::ToggleGroup);
+		expect(pages[0].slots[0].press).to_equal(PressAction::ReverbPreset);
 		expect(pages[0].page_id).to_equal(0u);
 		for (uint32_t i = 1; i <= 5; i++) {
 			expect(pages[i].group).to_equal(uint8_t{1});
@@ -67,8 +67,8 @@ describe chain_pages("the host chains' pages", ${
 		}
 		expect(*pages[1].slots[0].param).to_equal(st::kCompRatio);
 		expect(*pages[5].slots[0].param).to_equal(st::kCompBlend);
-		expect(pages[5].slots[0].press).to_equal(PressAction::NEXT_PAGE);
-		expect(pages[5].slots[1].press).to_equal(PressAction::TOGGLE_GROUP);
+		expect(pages[5].slots[0].press).to_equal(PressAction::NextPage);
+		expect(pages[5].slots[1].press).to_equal(PressAction::ToggleGroup);
 	});
 	it("gives the mod FX button the params its type has", _{
 		auto pages = section_pages(5, {.mod_fx_type = effects::ModFXType::FLANGER});
@@ -77,7 +77,7 @@ describe chain_pages("the host chains' pages", ${
 		expect(*pages[0].slots[0].param).to_equal(hc::kModFXFeedback);
 		expect(*pages[0].slots[1].param).to_equal(hc::kModFXRate);
 		expect(*pages[0].slots[1].press_param).to_equal(st::kModFXType);
-		expect(pages[0].slots[0].press).to_equal(PressAction::NEXT_PAGE);
+		expect(pages[0].slots[0].press).to_equal(PressAction::NextPage);
 		pages = section_pages(5, {.mod_fx_type = effects::ModFXType::CHORUS});
 		expect(pages.size()).to_equal(size_t{2});
 		expect(pages[1].page_id).to_equal(2u);
@@ -85,7 +85,7 @@ describe chain_pages("the host chains' pages", ${
 		expect(host::chains::mod_fx_page_valid(effects::ModFXType::FLANGER, 0)).to_be_false();
 	});
 	it("holds the stutter from the upper knob, and the clip's chain has the pitch below it", _{
-		expect(section_pages(6, {})[0].slots[1].press).to_equal(PressAction::HOLD_STUTTER);
+		expect(section_pages(6, {})[0].slots[1].press).to_equal(PressAction::HoldStutter);
 		expect(*section_pages(6, {})[0].slots[0].param).to_equal(hc::kPitchAdjust);
 		expect(section_pages(6, {.song = true})[0].slots[0].param.has_value()).to_be_false();
 	});

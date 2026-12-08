@@ -38,7 +38,7 @@ struct FakeAudioFacts final : AudioFacts {
 	int32_t voices{0};                                         ///< what `live_voice_count` answers
 	bool line_in{false};                                       ///< what `line_in_plugged` answers
 	int32_t threshold{0};                                      ///< what `song_threshold_recording` answers
-	plugin::SyncType sidechain_type{plugin::SyncType::EVEN};   ///< what `reverb_sidechain_sync_type` answers
+	plugin::SyncType sidechain_type{plugin::SyncType::Even};   ///< what `reverb_sidechain_sync_type` answers
 	bool busy{false};                                          ///< what `audio_busy` answers
 	ForegroundRecording foreground{ForegroundRecording::NONE}; ///< what `foreground_recording` answers
 	bool resample{false};                                      ///< what `resampling` answers

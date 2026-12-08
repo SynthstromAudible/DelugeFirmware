@@ -73,8 +73,8 @@ constexpr std::array<std::string_view, 12> kTypes{"a", "b", "c", "d", "e", "f", 
 
 constexpr std::array<int32_t, 1> kRing{2};
 constexpr std::array<int32_t, 2> kFmOrRing{1, 2};
-constexpr std::array<int32_t, 1> kKitLane{static_cast<int32_t>(Owner::KIT_LANE)};
-constexpr std::array<int32_t, 2> kTrackOrClip{static_cast<int32_t>(Owner::TRACK), static_cast<int32_t>(Owner::CLIP)};
+constexpr std::array<int32_t, 1> kKitLane{static_cast<int32_t>(Owner::KitLane)};
+constexpr std::array<int32_t, 2> kTrackOrClip{static_cast<int32_t>(Owner::Track), static_cast<int32_t>(Owner::Clip)};
 
 constexpr std::array kNotRing{setting_is_not("mode", kRing)};
 constexpr std::array kNotKitLaneAndNotRing{
@@ -100,9 +100,9 @@ constexpr std::array kTypeWhenNoEight{
     ChoiceCondition{10, kWithInputs}, ChoiceCondition{11, kWithInputs},
 };
 constexpr SettingDescriptorExtras kTypeExtrasNoEight{.choice_when = kTypeWhenNoEight};
-constexpr SettingInfo kType{.path = "type", .kind = SettingKind::CHOICE, .choices = kTypes, .extras = &kTypeExtras};
+constexpr SettingInfo kType{.path = "type", .kind = SettingKind::Choice, .choices = kTypes, .extras = &kTypeExtras};
 constexpr SettingInfo kTypeNoEight{
-    .path = "type2", .kind = SettingKind::CHOICE, .choices = kTypes, .extras = &kTypeExtrasNoEight};
+    .path = "type2", .kind = SettingKind::Choice, .choices = kTypes, .extras = &kTypeExtrasNoEight};
 
 constexpr SettingDescriptorExtras kRowIs{.applies_when = kNotRing};
 constexpr SettingInfo kGatedRow{.path = "gated", .extras = &kRowIs};
@@ -112,11 +112,11 @@ constexpr SettingDescriptorExtras kRowSet{.applies_when = kInSet};
 constexpr std::array kMissing{setting_is("moed", kRing)};
 constexpr SettingDescriptorExtras kMisspeltExtras{.applies_when = kMissing};
 constexpr std::array kGoodRows{
-    SettingInfo{.path = "mode", .kind = SettingKind::CHOICE, .choices = kTypes},
+    SettingInfo{.path = "mode", .kind = SettingKind::Choice, .choices = kTypes},
     kGatedRow,
 };
 constexpr std::array kBadRows{
-    SettingInfo{.path = "mode", .kind = SettingKind::CHOICE, .choices = kTypes},
+    SettingInfo{.path = "mode", .kind = SettingKind::Choice, .choices = kTypes},
     SettingInfo{.path = "gated", .extras = &kMisspeltExtras},
 };
 /// A row gated on "mode" in a table that holds no "mode".
@@ -126,8 +126,8 @@ constexpr std::array kUnheldRows{
 
 // Each bad table breaks one rule of conditions_are_valid, against a "mode" CHOICE row of twelve choices and a "name"
 // TEXT row.
-constexpr SettingInfo kMode{.path = "mode", .kind = SettingKind::CHOICE, .choices = kTypes};
-constexpr SettingInfo kName{.path = "name", .kind = SettingKind::TEXT};
+constexpr SettingInfo kMode{.path = "mode", .kind = SettingKind::Choice, .choices = kTypes};
+constexpr SettingInfo kName{.path = "name", .kind = SettingKind::Text};
 constexpr std::array<int32_t, 1> kPastChoices{12};
 constexpr std::array<int32_t, 1> kNotAnOwner{deluge::plugin::kOwnerCount}; // one past the last Owner
 constexpr std::array<int32_t, 1> kNotABool{2};
@@ -137,16 +137,16 @@ constexpr std::array kOutOfRange{setting_is("mode", kPastChoices)};
 constexpr std::array kOnText{setting_is("name", kSomeValue)};
 constexpr std::array kBadOwner{owner_is(kNotAnOwner)};
 constexpr std::array kBadInputs{
-    SettingCondition{SettingCondition::Subject::INPUTS_PRESENT, SettingCondition::Test::IS, {}, kNotABool}};
+    SettingCondition{SettingCondition::Subject::InputsPresent, SettingCondition::Test::Is, {}, kNotABool}};
 constexpr std::array kNeverWithValues{
-    SettingCondition{SettingCondition::Subject::NEVER, SettingCondition::Test::IS, {}, kSomeValue}};
+    SettingCondition{SettingCondition::Subject::Never, SettingCondition::Test::Is, {}, kSomeValue}};
 constexpr std::array kNeverWithPath{
-    SettingCondition{SettingCondition::Subject::NEVER, SettingCondition::Test::IS, "mode", {}}};
+    SettingCondition{SettingCondition::Subject::Never, SettingCondition::Test::Is, "mode", {}}};
 constexpr std::array<int32_t, 1> kNotAnInstrument{9};
 constexpr std::array<int32_t, 1> kPastTheMasks{4};
 constexpr std::array kBadInstrument{instrument_is(kNotAnInstrument)};
 constexpr std::array kBadMask{
-    SettingCondition{SettingCondition::Subject::LOADED_SOURCES, SettingCondition::Test::IS, {}, kPastTheMasks}};
+    SettingCondition{SettingCondition::Subject::LoadedSources, SettingCondition::Test::Is, {}, kPastTheMasks}};
 // An empty IS holds for no one: NEVER says that, so an empty list is refused on every other subject.
 constexpr std::array kEmptyOwners{owner_is({})};
 constexpr std::array kEmptySetting{setting_is("mode", {})};
@@ -179,7 +179,7 @@ constexpr std::array kAtLeastTwo{setting_at_least("level", kZeroAndOne)};
 constexpr std::array kAtLeastPast{setting_at_least("level", kPastLevel)};
 constexpr std::array kAtLeastChoice{setting_at_least("mode", kZero)};
 constexpr std::array kAtLeastOwner{
-    SettingCondition{SettingCondition::Subject::OWNER, SettingCondition::Test::AT_LEAST, {}, kZero}};
+    SettingCondition{SettingCondition::Subject::Owner, SettingCondition::Test::AtLeast, {}, kZero}};
 constexpr SettingDescriptorExtras kAtLeastTwoExtras{.applies_when = kAtLeastTwo};
 constexpr SettingDescriptorExtras kAtLeastPastExtras{.applies_when = kAtLeastPast};
 constexpr SettingDescriptorExtras kAtLeastChoiceExtras{.applies_when = kAtLeastChoice};
@@ -224,12 +224,12 @@ constexpr std::array kEmptyOwnersRows{SettingInfo{.path = "x", .extras = &kEmpty
 constexpr std::array kEmptySettingRows{kMode, SettingInfo{.path = "x", .extras = &kEmptySettingExtras}};
 constexpr std::array kEmptyInstrumentsRows{SettingInfo{.path = "x", .extras = &kEmptyInstrumentsExtras}};
 constexpr std::array kPastEndRows{
-    kMode, SettingInfo{.path = "type", .kind = SettingKind::CHOICE, .choices = kTypes, .extras = &kPastEndExtras}};
+    kMode, SettingInfo{.path = "type", .kind = SettingKind::Choice, .choices = kTypes, .extras = &kPastEndExtras}};
 constexpr std::array kTwiceRows{
-    kMode, SettingInfo{.path = "type", .kind = SettingKind::CHOICE, .choices = kTypes, .extras = &kTwiceExtras}};
+    kMode, SettingInfo{.path = "type", .kind = SettingKind::Choice, .choices = kTypes, .extras = &kTwiceExtras}};
 constexpr std::array kChoicesOnPlainRow{SettingInfo{.path = "plain", .extras = &kPastEndExtras}};
 constexpr std::array kGoodChoiceRows{
-    kMode, SettingInfo{.path = "type", .kind = SettingKind::CHOICE, .choices = kTypes, .extras = &kTypeExtras}};
+    kMode, SettingInfo{.path = "type", .kind = SettingKind::Choice, .choices = kTypes, .extras = &kTypeExtras}};
 
 static_assert(deluge::plugin::conditions_are_valid(kGoodRows));
 static_assert(deluge::plugin::conditions_are_valid(kGoodChoiceRows));
@@ -251,9 +251,9 @@ static_assert(!deluge::plugin::conditions_are_valid(kTwiceRows));         // a c
 static_assert(!deluge::plugin::conditions_are_valid(kChoicesOnPlainRow)); // choice conditions on a row with no choices
 
 // NEVER and INPUTS_PRESENT are spelled with IS alone, as never() and inputs_are() build them.
-constexpr std::array kNeverIsNot{SettingCondition{SettingCondition::Subject::NEVER, SettingCondition::Test::IS_NOT}};
+constexpr std::array kNeverIsNot{SettingCondition{SettingCondition::Subject::Never, SettingCondition::Test::IsNot}};
 constexpr std::array kInputsIsNot{
-    SettingCondition{SettingCondition::Subject::INPUTS_PRESENT, SettingCondition::Test::IS_NOT, {}, kSomeValue}};
+    SettingCondition{SettingCondition::Subject::InputsPresent, SettingCondition::Test::IsNot, {}, kSomeValue}};
 constexpr SettingDescriptorExtras kNeverIsNotExtras{.applies_when = kNeverIsNot};
 constexpr SettingDescriptorExtras kInputsIsNotExtras{.applies_when = kInputsIsNot};
 constexpr std::array kNeverIsNotRows{SettingInfo{.path = "x", .extras = &kNeverIsNotExtras}};
@@ -311,8 +311,8 @@ describe setting_condition("A setting's applicability as data", $ {
 	it("requires every condition of a list to hold", _ {
 		const Held fm{{{"mode", 1}}};
 		const Held ring{{{"mode", 2}}};
-		const SettingContext lane{.owner = Owner::KIT_LANE};
-		const SettingContext track{.owner = Owner::TRACK};
+		const SettingContext lane{.owner = Owner::KitLane};
+		const SettingContext track{.owner = Owner::Track};
 		expect(deluge::plugin::setting_choice_applies(kType, track, fm.reader(), 8)).to_be_true();
 		expect(deluge::plugin::setting_choice_applies(kType, lane, fm.reader(), 8)).to_be_false();
 		expect(deluge::plugin::setting_choice_applies(kType, track, ring.reader(), 8)).to_be_false();
@@ -324,10 +324,10 @@ describe setting_condition("A setting's applicability as data", $ {
 		const SettingDescriptorExtras extras{.applies_when = only};
 		const SettingInfo row{.path = "owned", .extras = &extras};
 		const Held none{};
-		expect(deluge::plugin::setting_applies(row, {.owner = Owner::TRACK}, none.reader())).to_be_true();
-		expect(deluge::plugin::setting_applies(row, {.owner = Owner::CLIP}, none.reader())).to_be_true();
-		expect(deluge::plugin::setting_applies(row, {.owner = Owner::KIT_LANE}, none.reader())).to_be_false();
-		expect(deluge::plugin::setting_applies(row, {.owner = Owner::SONG}, none.reader())).to_be_false();
+		expect(deluge::plugin::setting_applies(row, {.owner = Owner::Track}, none.reader())).to_be_true();
+		expect(deluge::plugin::setting_applies(row, {.owner = Owner::Clip}, none.reader())).to_be_true();
+		expect(deluge::plugin::setting_applies(row, {.owner = Owner::KitLane}, none.reader())).to_be_false();
+		expect(deluge::plugin::setting_applies(row, {.owner = Owner::Song}, none.reader())).to_be_false();
 		expect(none.unknown.empty()).to_be_true();
 	});
 
@@ -347,9 +347,9 @@ describe setting_condition("A setting's applicability as data", $ {
 
 	it("tests what plays the owner's notes against a set of instruments", _ {
 		constexpr std::array<int32_t, 4> kNonSound{
-		    static_cast<int32_t>(Instrument::MIDI), static_cast<int32_t>(Instrument::CV),
-		    static_cast<int32_t>(Instrument::MIDI_DRUM), static_cast<int32_t>(Instrument::GATE_DRUM)};
-		constexpr std::array<int32_t, 1> kGate{static_cast<int32_t>(Instrument::GATE_DRUM)};
+		    static_cast<int32_t>(Instrument::Midi), static_cast<int32_t>(Instrument::Cv),
+		    static_cast<int32_t>(Instrument::MidiDrum), static_cast<int32_t>(Instrument::GateDrum)};
+		constexpr std::array<int32_t, 1> kGate{static_cast<int32_t>(Instrument::GateDrum)};
 		const std::array conditions{instrument_is(kNonSound), instrument_is_not(kGate)};
 		const SettingDescriptorExtras extras{.applies_when = conditions};
 		const SettingInfo row{.path = "played", .extras = &extras};
@@ -357,13 +357,13 @@ describe setting_condition("A setting's applicability as data", $ {
 		const auto applies = [&](Instrument instrument) {
 			return deluge::plugin::setting_applies(row, {.instrument = instrument}, none.reader());
 		};
-		expect(applies(Instrument::MIDI)).to_equal(true);
-		expect(applies(Instrument::CV)).to_equal(true);
-		expect(applies(Instrument::MIDI_DRUM)).to_equal(true);
-		expect(applies(Instrument::GATE_DRUM)).to_equal(false);
-		expect(applies(Instrument::SYNTH)).to_equal(false);
-		expect(applies(Instrument::SOUND_DRUM)).to_equal(false);
-		expect(applies(Instrument::NONE)).to_equal(false);
+		expect(applies(Instrument::Midi)).to_equal(true);
+		expect(applies(Instrument::Cv)).to_equal(true);
+		expect(applies(Instrument::MidiDrum)).to_equal(true);
+		expect(applies(Instrument::GateDrum)).to_equal(false);
+		expect(applies(Instrument::Synth)).to_equal(false);
+		expect(applies(Instrument::SoundDrum)).to_equal(false);
+		expect(applies(Instrument::None)).to_equal(false);
 		expect(none.unknown.empty()).to_equal(true);
 	});
 
@@ -399,26 +399,26 @@ describe setting_condition("A setting's applicability as data", $ {
 	it("leaves a choice with no entry applying everywhere", _ {
 		const Held ring{{{"mode", 2}}};
 		for (std::size_t choice = 0; choice < 7; ++choice) {
-			expect(deluge::plugin::setting_choice_applies(kType, {.owner = Owner::KIT_LANE}, ring.reader(), choice)).to_be_true();
+			expect(deluge::plugin::setting_choice_applies(kType, {.owner = Owner::KitLane}, ring.reader(), choice)).to_be_true();
 		}
 	});
 
 	it("lists a filtered choice row's applicable choices in order", _ {
 		const Held fm{{{"mode", 1}}};
 		const Held ring{{{"mode", 2}}};
-		expect(offered(kType, {.owner = Owner::TRACK}, fm.reader()))
+		expect(offered(kType, {.owner = Owner::Track}, fm.reader()))
 		    .to_equal(std::vector<int32_t>{0, 1, 2, 3, 4, 5, 6, 7, 8, 9});
-		expect(offered(kType, {.owner = Owner::TRACK, .audio_inputs_present = true}, fm.reader()))
+		expect(offered(kType, {.owner = Owner::Track, .audio_inputs_present = true}, fm.reader()))
 		    .to_equal(std::vector<int32_t>{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11});
-		expect(offered(kType, {.owner = Owner::KIT_LANE}, fm.reader()))
+		expect(offered(kType, {.owner = Owner::KitLane}, fm.reader()))
 		    .to_equal(std::vector<int32_t>{0, 1, 2, 3, 4, 5, 6, 7, 9});
-		expect(offered(kType, {.owner = Owner::TRACK, .audio_inputs_present = true}, ring.reader()))
+		expect(offered(kType, {.owner = Owner::Track, .audio_inputs_present = true}, ring.reader()))
 		    .to_equal(std::vector<int32_t>{0, 1, 2, 3, 4, 5, 6});
 	});
 
 	it("maps a choice to its position among the applicable ones and back", _ {
 		const Held fm{{{"mode", 1}}};
-		const SettingContext track{.owner = Owner::TRACK};
+		const SettingContext track{.owner = Owner::Track};
 		// A row that never offers choice 8: choice 9 is position 8
 		expect(deluge::plugin::choice_position(kTypeNoEight, track, fm.reader(), 9).value_or(-1)).to_equal(8);
 		expect(deluge::plugin::choice_at_position(kTypeNoEight, track, fm.reader(), 8).value_or(-1)).to_equal(9);
@@ -447,8 +447,8 @@ describe setting_condition("A setting's applicability as data", $ {
 		const Held fm{{{"mode", 1}}};
 		const SettingDescriptorExtras extras{.applies_when = kNever};
 		const SettingInfo row{.path = "never", .extras = &extras};
-		expect(deluge::plugin::setting_applies(row, {.owner = Owner::TRACK, .audio_inputs_present = true}, fm.reader())).to_be_false();
-		expect(deluge::plugin::setting_choice_applies(kTypeNoEight, {.owner = Owner::TRACK}, fm.reader(), 8)).to_be_false();
+		expect(deluge::plugin::setting_applies(row, {.owner = Owner::Track, .audio_inputs_present = true}, fm.reader())).to_be_false();
+		expect(deluge::plugin::setting_choice_applies(kTypeNoEight, {.owner = Owner::Track}, fm.reader(), 8)).to_be_false();
 		expect(fm.unknown.empty()).to_be_true();
 	});
 
@@ -469,24 +469,24 @@ describe setting_condition("A setting's applicability as data", $ {
 		const auto coherent = [](Owner owner, Instrument instrument) {
 			return context_is_coherent({.owner = owner, .instrument = instrument});
 		};
-		expect(coherent(Owner::SONG, Instrument::NONE)).to_be_true();
-		expect(coherent(Owner::DEVICE, Instrument::NONE)).to_be_true();
-		expect(coherent(Owner::TRACK, Instrument::SYNTH)).to_be_true();
-		expect(coherent(Owner::TRACK, Instrument::AUDIO)).to_be_true();
-		expect(coherent(Owner::CLIP, Instrument::KIT)).to_be_true();
-		expect(coherent(Owner::KIT, Instrument::KIT)).to_be_true();
-		expect(coherent(Owner::KIT_LANE, Instrument::SOUND_DRUM)).to_be_true();
-		expect(coherent(Owner::KIT_LANE, Instrument::GATE_DRUM)).to_be_true();
+		expect(coherent(Owner::Song, Instrument::None)).to_be_true();
+		expect(coherent(Owner::Device, Instrument::None)).to_be_true();
+		expect(coherent(Owner::Track, Instrument::Synth)).to_be_true();
+		expect(coherent(Owner::Track, Instrument::Audio)).to_be_true();
+		expect(coherent(Owner::Clip, Instrument::Kit)).to_be_true();
+		expect(coherent(Owner::Kit, Instrument::Kit)).to_be_true();
+		expect(coherent(Owner::KitLane, Instrument::SoundDrum)).to_be_true();
+		expect(coherent(Owner::KitLane, Instrument::GateDrum)).to_be_true();
 		// A kit lane with no drum fails open: NONE passes the kit gates as if no kit played.
-		expect(coherent(Owner::KIT_LANE, Instrument::NONE)).to_be_false();
-		expect(coherent(Owner::TRACK, Instrument::NONE)).to_be_false();
-		expect(coherent(Owner::CLIP, Instrument::NONE)).to_be_false();
-		expect(coherent(Owner::SONG, Instrument::SYNTH)).to_be_false();
-		expect(coherent(Owner::DEVICE, Instrument::SYNTH)).to_be_false();
-		expect(coherent(Owner::DEVICE, Instrument::KIT)).to_be_false();
-		expect(coherent(Owner::KIT, Instrument::SOUND_DRUM)).to_be_false();
-		expect(coherent(Owner::KIT_LANE, Instrument::SYNTH)).to_be_false();
-		expect(coherent(Owner::TRACK, Instrument::MIDI_DRUM)).to_be_false();
+		expect(coherent(Owner::KitLane, Instrument::None)).to_be_false();
+		expect(coherent(Owner::Track, Instrument::None)).to_be_false();
+		expect(coherent(Owner::Clip, Instrument::None)).to_be_false();
+		expect(coherent(Owner::Song, Instrument::Synth)).to_be_false();
+		expect(coherent(Owner::Device, Instrument::Synth)).to_be_false();
+		expect(coherent(Owner::Device, Instrument::Kit)).to_be_false();
+		expect(coherent(Owner::Kit, Instrument::SoundDrum)).to_be_false();
+		expect(coherent(Owner::KitLane, Instrument::Synth)).to_be_false();
+		expect(coherent(Owner::Track, Instrument::MidiDrum)).to_be_false();
 		// A bare context is the track's, with nothing playing.
 		expect(context_is_coherent(SettingContext{})).to_be_false();
 	});

@@ -108,7 +108,7 @@ void open_midi(Rig& r, deluge::ui::scenes::bind::test::ModelFixture& f,
 	MenuContext ctx{};
 	ctx.model = &f.song;
 	ctx.addresses.track = deluge::ui::scenes::bind::test::kMidiTrack;
-	ctx.addresses.instrument = deluge::plugin::SettingContext::Instrument::MIDI;
+	ctx.addresses.instrument = deluge::plugin::SettingContext::Instrument::Midi;
 	ctx.ports = f.ports();
 	browser_scene().open(ctx);
 	r.shell.init(SceneId{kBrowserSceneKind, static_cast<uint16_t>(BrowserId::MidiDeviceDefinition)});
@@ -163,7 +163,7 @@ describe browser_fakes("the browser, the context menu and the rename scene over 
 			MenuContext ctx{};
 		ctx.model = &f.song;
 		ctx.addresses.track = deluge::ui::scenes::bind::test::kMidiTrack;
-		ctx.addresses.instrument = deluge::plugin::SettingContext::Instrument::MIDI;
+		ctx.addresses.instrument = deluge::plugin::SettingContext::Instrument::Midi;
 		ctx.ports = f.ports();
 		Rig r;
 			browser_scene().open(ctx);
@@ -184,7 +184,7 @@ describe browser_fakes("the browser, the context menu and the rename scene over 
 			MenuContext ctx{};
 		ctx.model = &f.song;
 		ctx.addresses.track = deluge::ui::scenes::bind::test::kMidiTrack;
-		ctx.addresses.instrument = deluge::plugin::SettingContext::Instrument::MIDI;
+		ctx.addresses.instrument = deluge::plugin::SettingContext::Instrument::Midi;
 		ctx.ports = f.ports();
 		Rig r;
 			browser_scene().open(ctx);

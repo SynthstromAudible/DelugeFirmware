@@ -44,10 +44,10 @@ using serialization::Value;
 constexpr UserScale kFiftyths{.user_min = 0, .user_max = 50, .stored_min = 0, .stored_max = INT32_MAX};
 
 constexpr SettingInfo integer(std::string_view path, int32_t min, int32_t max, int32_t default_value = 0,
-                              UserScale user = {}, SettingUnits units = SettingUnits::NONE,
+                              UserScale user = {}, SettingUnits units = SettingUnits::None,
                               const plugin::SettingDescriptorExtras* extras = nullptr) {
 	return SettingInfo{.path = path,
-	                   .kind = SettingKind::INTEGER,
+	                   .kind = SettingKind::Integer,
 	                   .min = min,
 	                   .max = max,
 	                   .user = user,
@@ -58,33 +58,34 @@ constexpr SettingInfo integer(std::string_view path, int32_t min, int32_t max, i
 
 /// A fiftieths menu over a fraction the record holds as a float: it rounds the float, and stores through the scale.
 constexpr plugin::SettingDescriptorExtras kFloatFractionExtras{
-    .mapping = {.kind = plugin::DisplayMappingKind::FLOAT_FRACTION}};
+    .mapping = plugin::DisplayMapping::of_kind(plugin::DisplayMappingKind::FloatFraction)};
 /// A param-style menu over a signed Q31, 0..50.
-constexpr plugin::SettingDescriptorExtras kStandardExtras{.mapping = {.kind = plugin::DisplayMappingKind::STANDARD}};
+constexpr plugin::SettingDescriptorExtras kStandardExtras{
+    .mapping = plugin::DisplayMapping::of_kind(plugin::DisplayMappingKind::Standard)};
 constexpr SettingInfo boolean(std::string_view path, int32_t default_value = 0,
                               const plugin::SettingDescriptorExtras* extras = nullptr) {
-	return SettingInfo{.path = path, .kind = SettingKind::BOOL, .default_value = default_value, .extras = extras};
+	return SettingInfo{.path = path, .kind = SettingKind::Bool, .default_value = default_value, .extras = extras};
 }
 constexpr SettingInfo text(std::string_view path, const plugin::SettingDescriptorExtras* extras = nullptr) {
-	return SettingInfo{.path = path, .kind = SettingKind::TEXT, .extras = extras};
+	return SettingInfo{.path = path, .kind = SettingKind::Text, .extras = extras};
 }
 
 using Instrument = plugin::SettingContext::Instrument;
 /// A MIDI track: what has programs, a Y-axis CC, MPE collapsing and a device definition.
-constexpr std::array<int32_t, 1> kMidiInstrument{std::to_underlying(Instrument::MIDI)};
+constexpr std::array<int32_t, 1> kMidiInstrument{std::to_underlying(Instrument::Midi)};
 constexpr std::array kOnMidi{plugin::instrument_is(kMidiInstrument)};
 constexpr plugin::SettingDescriptorExtras kOnMidiExtras{.applies_when = kOnMidi};
 /// A synth, MIDI or CV track: its clip bends and plays in a direction as a whole (a kit's rows have their own bend
 /// and direction, and an audio clip neither).
 constexpr std::array<int32_t, 3> kMelodicTracks{
-    std::to_underlying(Instrument::SYNTH), std::to_underlying(Instrument::MIDI), std::to_underlying(Instrument::CV)};
+    std::to_underlying(Instrument::Synth), std::to_underlying(Instrument::Midi), std::to_underlying(Instrument::Cv)};
 constexpr std::array kOnMelodicTrack{plugin::instrument_is(kMelodicTracks)};
 constexpr plugin::SettingDescriptorExtras kOnMelodicTrackExtras{.applies_when = kOnMelodicTrack};
 /// A clip that plays in a direction as a whole: a melodic track's, and a kit's, whose row shortcut sets the kit clip's
 /// direction while affect-entire is on (an audio clip has none).
 constexpr std::array<int32_t, 4> kDirectedClips{
-    std::to_underlying(Instrument::SYNTH), std::to_underlying(Instrument::MIDI), std::to_underlying(Instrument::CV),
-    std::to_underlying(Instrument::KIT)};
+    std::to_underlying(Instrument::Synth), std::to_underlying(Instrument::Midi), std::to_underlying(Instrument::Cv),
+    std::to_underlying(Instrument::Kit)};
 constexpr std::array kOnDirectedClip{plugin::instrument_is(kDirectedClips)};
 constexpr plugin::SettingDescriptorExtras kOnDirectedClipExtras{.applies_when = kOnDirectedClip};
 
@@ -120,23 +121,26 @@ constexpr std::array<int32_t, 2> kFilteredReverbModels{std::to_underlying(Reverb
                                                        std::to_underlying(ReverbModel::DIGITAL)};
 constexpr std::array kReverbHasFilters{plugin::setting_is("reverb/model", kFilteredReverbModels)};
 constexpr plugin::SettingDescriptorExtras kReverbFilterExtras{
-    .mapping = {.kind = plugin::DisplayMappingKind::FLOAT_FRACTION}, .applies_when = kReverbHasFilters};
+    .mapping = plugin::DisplayMapping::of_kind(plugin::DisplayMappingKind::FloatFraction),
+    .applies_when = kReverbHasFilters};
 /// The reverb sidechain's menus show while it ducks at a set volume: a negative volume is automatic (the menu's -1
 /// stores -21474836, a song's default another negative). Its attack and release menus are a step of the sidechain's
 /// rate table, the stored rate the entry shifted.
 constexpr std::array<int32_t, 1> kSetVolume{0};
 constexpr std::array kReverbDucksAtSetVolume{plugin::setting_at_least("reverb/compressor/volume", kSetVolume)};
 constexpr plugin::SettingDescriptorExtras kReverbSidechainAttackExtras{
-    .mapping = {.kind = plugin::DisplayMappingKind::TABLE, .table_shift = 2, .table = plugin::kSidechainAttackRates},
+    .mapping = {.kind = plugin::DisplayMappingKind::Table, .table_shift = 2, .table = plugin::kSidechainAttackRates},
     .applies_when = kReverbDucksAtSetVolume};
 constexpr plugin::SettingDescriptorExtras kReverbSidechainReleaseExtras{
-    .mapping = {.kind = plugin::DisplayMappingKind::TABLE, .table_shift = 3, .table = plugin::kSidechainReleaseRates},
+    .mapping = {.kind = plugin::DisplayMappingKind::Table, .table_shift = 3, .table = plugin::kSidechainReleaseRates},
     .applies_when = kReverbDucksAtSetVolume};
 constexpr plugin::SettingDescriptorExtras kReverbSidechainShapeExtras{
-    .mapping = {.kind = plugin::DisplayMappingKind::STANDARD}, .applies_when = kReverbDucksAtSetVolume};
+    .mapping = plugin::DisplayMapping::of_kind(plugin::DisplayMappingKind::Standard),
+    .applies_when = kReverbDucksAtSetVolume};
 constexpr plugin::SettingDescriptorExtras kReverbSidechainSyncExtras{.applies_when = kReverbDucksAtSetVolume};
 /// The reverb's pan menu, −25..25.
-constexpr plugin::SettingDescriptorExtras kPanExtras{.mapping = {.kind = plugin::DisplayMappingKind::PAN}};
+constexpr plugin::SettingDescriptorExtras kPanExtras{
+    .mapping = plugin::DisplayMapping::of_kind(plugin::DisplayMappingKind::Pan)};
 
 /// The song table: the fixed rows, then one `scales/disabled/<i>` row per preset scale. The scale paths are built
 /// once, so the table's views stay valid for the program's life.
@@ -150,36 +154,36 @@ std::span<const SettingInfo> song_table() {
 	}();
 	static const std::vector<SettingInfo> rows = [] {
 		std::vector<SettingInfo> out{
-		    integer("reverb/roomSize", 0, INT32_MAX, q31_of(30.0f / 50), kFiftyths, SettingUnits::NONE,
+		    integer("reverb/roomSize", 0, INT32_MAX, q31_of(30.0f / 50), kFiftyths, SettingUnits::None,
 		            &kFloatFractionExtras),
-		    integer("reverb/dampening", 0, INT32_MAX, q31_of(36.0f / 50), kFiftyths, SettingUnits::NONE,
+		    integer("reverb/dampening", 0, INT32_MAX, q31_of(36.0f / 50), kFiftyths, SettingUnits::None,
 		            &kFloatFractionExtras),
-		    integer("reverb/width", 0, INT32_MAX, INT32_MAX, kFiftyths, SettingUnits::NONE, &kFloatFractionExtras),
-		    integer("reverb/hpf", 0, INT32_MAX, 0, kFiftyths, SettingUnits::NONE, &kReverbFilterExtras),
-		    integer("reverb/lpf", 0, INT32_MAX, INT32_MAX, kFiftyths, SettingUnits::NONE, &kReverbFilterExtras),
+		    integer("reverb/width", 0, INT32_MAX, INT32_MAX, kFiftyths, SettingUnits::None, &kFloatFractionExtras),
+		    integer("reverb/hpf", 0, INT32_MAX, 0, kFiftyths, SettingUnits::None, &kReverbFilterExtras),
+		    integer("reverb/lpf", 0, INT32_MAX, INT32_MAX, kFiftyths, SettingUnits::None, &kReverbFilterExtras),
 		    SettingInfo{.path = "reverb/pan",
-		                .kind = SettingKind::INTEGER,
+		                .kind = SettingKind::Integer,
 		                .min = INT32_MIN,
 		                .max = INT32_MAX,
 		                .extras = &kPanExtras},
 		    integer("reverb/model", 0, 2, 1),
 		    SettingInfo{.path = "reverb/compressor/attack",
-		                .kind = SettingKind::INTEGER,
+		                .kind = SettingKind::Integer,
 		                .min = 0,
 		                .max = INT32_MAX,
 		                .extras = &kReverbSidechainAttackExtras},
 		    SettingInfo{.path = "reverb/compressor/release",
-		                .kind = SettingKind::INTEGER,
+		                .kind = SettingKind::Integer,
 		                .min = 0,
 		                .max = INT32_MAX,
 		                .extras = &kReverbSidechainReleaseExtras},
 		    // The volume (with -1 = automatic) truncates onto its menu; its menu keeps that mapping.
 		    integer("reverb/compressor/volume", INT32_MIN, INT32_MAX),
-		    integer("reverb/compressor/shape", INT32_MIN, INT32_MAX, -601295438, {}, SettingUnits::NONE,
+		    integer("reverb/compressor/shape", INT32_MIN, INT32_MAX, -601295438, {}, SettingUnits::None,
 		            &kReverbSidechainShapeExtras),
-		    integer("reverb/compressor/syncLevel", 0, plugin::kMaxSyncLevel, 0, {}, SettingUnits::SYNC_LEVEL,
+		    integer("reverb/compressor/syncLevel", 0, plugin::kMaxSyncLevel, 0, {}, SettingUnits::SyncLevel,
 		            &kReverbSidechainSyncExtras),
-		    integer("swingInterval", 0, plugin::kMaxSyncLevel, 0, {}, SettingUnits::SYNC_LEVEL),
+		    integer("swingInterval", 0, plugin::kMaxSyncLevel, 0, {}, SettingUnits::SyncLevel),
 		    // A clip's durable id; -1 = none.
 		    integer("syncScalingClip", -1, INT32_MAX, -1),
 		};
@@ -318,22 +322,22 @@ constexpr int32_t kMaxChannelWord = 55;
 constexpr std::array<uint8_t, 4> kCv2SourceModes{0, 2, 3, 4};
 /// The CV instrument's channel word for both channels: the second channel is free for a source only then.
 constexpr std::array<int32_t, 1> kBothCvChannels{2};
-constexpr std::array<int32_t, 1> kCvInstrument{std::to_underlying(Instrument::CV)};
+constexpr std::array<int32_t, 1> kCvInstrument{std::to_underlying(Instrument::Cv)};
 constexpr std::array kCv2SourceConditions{plugin::instrument_is(kCvInstrument),
                                           plugin::setting_is("channel", kBothCvChannels)};
 /// A mode the menu does not list (pitch) shows as the first step, off.
 constexpr plugin::SettingDescriptorExtras kCv2SourceExtras{
-    .mapping = {.kind = plugin::DisplayMappingKind::CHOICE_ORDER, .order = kCv2SourceModes},
+    .mapping = {.kind = plugin::DisplayMappingKind::ChoiceOrder, .order = kCv2SourceModes},
     .applies_when = kCv2SourceConditions};
 
 constexpr SettingInfo kInstrumentDeviceTable[] = {
     integer("channel", 0, kMaxChannelWord),
     integer("channelSuffix", -1, 25, -1),
     text("deviceDefinitionFileName", &kOnMidiExtras),
-    SettingInfo{.path = "outputMpeY", .kind = SettingKind::CHOICE, .choices = kMpeYChoices, .extras = &kOnMidiExtras},
+    SettingInfo{.path = "outputMpeY", .kind = SettingKind::Choice, .choices = kMpeYChoices, .extras = &kOnMidiExtras},
     boolean("collapseAftertouch", 0, &kOnMidiExtras),
     boolean("collapseMpe", 1, &kOnMidiExtras),
-    integer("cv2Source", 0, 4, 0, {}, SettingUnits::NONE, &kCv2SourceExtras),
+    integer("cv2Source", 0, 4, 0, {}, SettingUnits::None, &kCv2SourceExtras),
 };
 static_assert(plugin::conditions_are_valid(kInstrumentDeviceTable));
 static_assert(plugin::mappings_are_valid(kInstrumentDeviceTable));
@@ -463,22 +467,22 @@ static_assert(kMidiChannels[kNoMidiChannel] == "255" && SoundRouting::kNone == 2
 /// The MIDI output channel menu lists none first, then channels 1–16 (stored 0–15).
 constexpr std::array<uint8_t, 17> kMidiChannelOrder{16, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15};
 constexpr plugin::SettingDescriptorExtras kMidiChannelExtras{
-    .mapping = {.kind = plugin::DisplayMappingKind::CHOICE_ORDER, .order = kMidiChannelOrder}};
+    .mapping = {.kind = plugin::DisplayMappingKind::ChoiceOrder, .order = kMidiChannelOrder}};
 /// The send and the note show on a kit lane alone.
-constexpr std::array<int32_t, 1> kKitLaneOwner{std::to_underlying(plugin::SettingContext::Owner::KIT_LANE)};
+constexpr std::array<int32_t, 1> kKitLaneOwner{std::to_underlying(plugin::SettingContext::Owner::KitLane)};
 constexpr std::array kOnKitLane{plugin::owner_is(kKitLaneOwner)};
 /// The sidechain send menu: fiftieths of the whole send, rounded to the nearest.
-constexpr plugin::SettingDescriptorExtras kSendExtras{.mapping = {.kind = plugin::DisplayMappingKind::FIFTIETHS},
-                                                      .applies_when = kOnKitLane};
+constexpr plugin::SettingDescriptorExtras kSendExtras{
+    .mapping = plugin::DisplayMapping::of_kind(plugin::DisplayMappingKind::Fiftieths), .applies_when = kOnKitLane};
 /// An unset note shows as the one a kit row plays at its own pitch.
 constexpr int32_t kUnsetDrumNoteShownAs = 60;
 constexpr plugin::SettingDescriptorExtras kNoteForDrumExtras{
-    .mapping = {.kind = plugin::DisplayMappingKind::CLAMP_HIGH, .clamp_to = kUnsetDrumNoteShownAs},
+    .mapping = {.kind = plugin::DisplayMappingKind::ClampHigh, .clamp_to = kUnsetDrumNoteShownAs},
     .applies_when = kOnKitLane};
 constexpr SettingInfo kSoundRoutingTable[] = {
     SettingInfo{.path = "sideChainSend", .min = 0, .max = SoundRouting::kFullSend, .extras = &kSendExtras},
     SettingInfo{.path = "midiOutput/channel",
-                .kind = plugin::SettingKind::CHOICE,
+                .kind = plugin::SettingKind::Choice,
                 .choices = kMidiChannels,
                 .default_value = kNoMidiChannel,
                 .extras = &kMidiChannelExtras},
@@ -545,14 +549,14 @@ constexpr int32_t kDefaultBendRange = 2;
 constexpr int32_t kDefaultBendRangeMpe = 48;
 
 /// A sound kit row's bend: the MIDI and gate rows' menus have none.
-constexpr std::array<int32_t, 1> kSoundDrum{std::to_underlying(Instrument::SOUND_DRUM)};
+constexpr std::array<int32_t, 1> kSoundDrum{std::to_underlying(Instrument::SoundDrum)};
 constexpr std::array kOnSoundDrum{plugin::instrument_is(kSoundDrum)};
 constexpr plugin::SettingDescriptorExtras kOnSoundDrumExtras{.applies_when = kOnSoundDrum};
 
 constexpr SettingInfo kNoteRowTable[] = {
-    SettingInfo{.path = "sequenceDirection", .kind = SettingKind::CHOICE, .choices = kDirectionChoices},
+    SettingInfo{.path = "sequenceDirection", .kind = SettingKind::Choice, .choices = kDirectionChoices},
     // A kit row's finger bend; a melodic row has none of its own.
-    integer("bendRange", 0, kMaxBendRange, kDefaultBendRangeMpe, {}, SettingUnits::SEMITONES, &kOnSoundDrumExtras),
+    integer("bendRange", 0, kMaxBendRange, kDefaultBendRangeMpe, {}, SettingUnits::Semitones, &kOnSoundDrumExtras),
 };
 static_assert(plugin::conditions_are_valid(kNoteRowTable));
 static_assert(plugin::mappings_are_valid(kNoteRowTable));
@@ -576,10 +580,10 @@ constexpr std::array kRecordsATrack{plugin::setting_is("inputChannel", kSpecific
 constexpr plugin::SettingDescriptorExtras kRecordingFromExtras{.applies_when = kRecordsATrack};
 
 constexpr SettingInfo kAudioInputTable[] = {
-    SettingInfo{.path = "mode", .kind = SettingKind::CHOICE, .choices = kAudioModeWords},
-    SettingInfo{.path = "inputChannel", .kind = SettingKind::CHOICE, .choices = kInputChannelWords, .default_value = 1},
+    SettingInfo{.path = "mode", .kind = SettingKind::Choice, .choices = kAudioModeWords},
+    SettingInfo{.path = "inputChannel", .kind = SettingKind::Choice, .choices = kInputChannelWords, .default_value = 1},
     // Another track's durable id; -1 = none.
-    integer("outputRecordingFrom", -1, INT32_MAX, -1, {}, SettingUnits::NONE, &kRecordingFromExtras),
+    integer("outputRecordingFrom", -1, INT32_MAX, -1, {}, SettingUnits::None, &kRecordingFromExtras),
 };
 static_assert(plugin::conditions_are_valid(kAudioInputTable));
 static_assert(plugin::mappings_are_valid(kAudioInputTable));
@@ -613,7 +617,7 @@ void write_audio_input(DocOutput& o, std::string_view path, const Value& value) 
 constexpr SettingInfo kClipTable[] = {
     text("name"),
     SettingInfo{.path = "sequenceDirection",
-                .kind = SettingKind::CHOICE,
+                .kind = SettingKind::Choice,
                 .choices = kClipDirectionChoices,
                 .extras = &kOnDirectedClipExtras},
 };
@@ -621,11 +625,11 @@ static_assert(plugin::conditions_are_valid(kClipTable));
 static_assert(plugin::mappings_are_valid(kClipTable));
 
 constexpr SettingInfo kClipValuesTable[] = {
-    integer("midiBank", 0, kNoMidiProgram, kNoMidiProgram, {}, SettingUnits::NONE, &kOnMidiExtras),
-    integer("midiSub", 0, kNoMidiProgram, kNoMidiProgram, {}, SettingUnits::NONE, &kOnMidiExtras),
-    integer("midiPGM", 0, kNoMidiProgram, kNoMidiProgram, {}, SettingUnits::NONE, &kOnMidiExtras),
-    integer("bendRange", 0, kMaxBendRange, kDefaultBendRange, {}, SettingUnits::SEMITONES, &kOnMelodicTrackExtras),
-    integer("bendRangeMPE", 0, kMaxBendRange, kDefaultBendRangeMpe, {}, SettingUnits::SEMITONES,
+    integer("midiBank", 0, kNoMidiProgram, kNoMidiProgram, {}, SettingUnits::None, &kOnMidiExtras),
+    integer("midiSub", 0, kNoMidiProgram, kNoMidiProgram, {}, SettingUnits::None, &kOnMidiExtras),
+    integer("midiPGM", 0, kNoMidiProgram, kNoMidiProgram, {}, SettingUnits::None, &kOnMidiExtras),
+    integer("bendRange", 0, kMaxBendRange, kDefaultBendRange, {}, SettingUnits::Semitones, &kOnMelodicTrackExtras),
+    integer("bendRangeMPE", 0, kMaxBendRange, kDefaultBendRangeMpe, {}, SettingUnits::Semitones,
             &kOnMelodicTrackExtras),
 };
 static_assert(plugin::conditions_are_valid(kClipValuesTable));
@@ -636,10 +640,10 @@ static_assert(plugin::mappings_are_valid(kClipValuesTable));
 
 /// The transpose menu: one value in cents over the semitones and the cents row.
 constexpr plugin::SettingDescriptorExtras kTransposeExtras{
-    .mapping = {.kind = plugin::DisplayMappingKind::TRANSPOSE_CENTS, .partner = "cents"}};
+    .mapping = {.kind = plugin::DisplayMappingKind::TransposeCents, .partner = "cents"}};
 /// The interpolation menu lists linear first: menu 0 stores 1.
 constexpr plugin::SettingDescriptorExtras kInterpolationExtras{
-    .mapping = {.kind = plugin::DisplayMappingKind::INVERTED_BOOL}};
+    .mapping = plugin::DisplayMapping::of_kind(plugin::DisplayMappingKind::InvertedBool)};
 
 constexpr SettingInfo kAudioClipTable[] = {
     // A row's range is int32: a marker past 2^31 frames (an 8-bit file over 2 GB) is refused, though the record holds
@@ -647,20 +651,20 @@ constexpr SettingInfo kAudioClipTable[] = {
     integer("startSamplePos", 0, INT32_MAX),
     integer("endSamplePos", 0, INT32_MAX),
     SettingInfo{.path = "transpose",
-                .kind = SettingKind::INTEGER,
+                .kind = SettingKind::Integer,
                 .min = -96,
                 .max = 96,
-                .units = SettingUnits::CENTS,
+                .units = SettingUnits::Cents,
                 .extras = &kTransposeExtras},
-    integer("cents", -50, 50, 0, {}, SettingUnits::CENTS),
-    SettingInfo{.path = "linearInterpolation", .kind = SettingKind::BOOL, .extras = &kInterpolationExtras},
+    integer("cents", -50, 50, 0, {}, SettingUnits::Cents),
+    SettingInfo{.path = "linearInterpolation", .kind = SettingKind::Bool, .extras = &kInterpolationExtras},
     boolean("pitchSpeedIndependent", 1),
     boolean("reversed"),
-    integer("attack", INT32_MIN, INT32_MAX, INT32_MIN, {}, SettingUnits::NONE, &kStandardExtras),
+    integer("attack", INT32_MIN, INT32_MAX, INT32_MIN, {}, SettingUnits::None, &kStandardExtras),
     SettingInfo{.path = "priority",
-                .kind = SettingKind::CHOICE,
+                .kind = SettingKind::Choice,
                 .choices = plugin::kVoicePriorityWords,
-                .default_value = std::to_underlying(plugin::VoicePriority::MEDIUM)},
+                .default_value = std::to_underlying(plugin::VoicePriority::Medium)},
     boolean("overdubsShouldCloneAudioTrack", 1),
 };
 static_assert(plugin::conditions_are_valid(kAudioClipTable));
@@ -680,7 +684,7 @@ std::optional<Value> read_audio_clip(const DocAudioClip& c, std::string_view pat
 		return number(c.cents);
 	}
 	if (path == "linearInterpolation") {
-		return number(c.interpolation_mode == plugin::InterpolationMode::LINEAR ? 1 : 0);
+		return number(c.interpolation_mode == plugin::InterpolationMode::Linear ? 1 : 0);
 	}
 	if (path == "pitchSpeedIndependent") {
 		return number(c.pitch_and_speed_independent ? 1 : 0);
@@ -714,7 +718,7 @@ void write_audio_clip(DocAudioClip& c, std::string_view path, int32_t v) {
 		c.cents = static_cast<int8_t>(v);
 	}
 	else if (path == "linearInterpolation") {
-		c.interpolation_mode = v != 0 ? plugin::InterpolationMode::LINEAR : plugin::InterpolationMode::SMOOTH;
+		c.interpolation_mode = v != 0 ? plugin::InterpolationMode::Linear : plugin::InterpolationMode::Smooth;
 	}
 	else if (path == "pitchSpeedIndependent") {
 		c.pitch_and_speed_independent = v != 0;
@@ -779,7 +783,7 @@ std::optional<Value> read_arp(const ArpRecord& record, std::string_view path) {
 		return std::nullopt;
 	}
 	const SettingInfo* row = plugin::find_setting(plugin::kArpSettingRows, path);
-	if (row->kind == SettingKind::CHOICE && path != "arpeggiator/syncType") {
+	if (row->kind == SettingKind::Choice && path != "arpeggiator/syncType") {
 		return word(row->choices, *field);
 	}
 	return number(*field);
@@ -805,7 +809,7 @@ void write_arp(ArpRecord& record, std::string_view path, const Value& value) {
 		*flag = v != 0;
 	}
 	else if (uint8_t* field = serialization::schema::member_at<uint8_t>(schema::kArpSchema, record, arp_key(path))) {
-		*field = row->kind == SettingKind::CHOICE && path != "arpeggiator/syncType" ? index() : static_cast<uint8_t>(v);
+		*field = row->kind == SettingKind::Choice && path != "arpeggiator/syncType" ? index() : static_cast<uint8_t>(v);
 	}
 }
 

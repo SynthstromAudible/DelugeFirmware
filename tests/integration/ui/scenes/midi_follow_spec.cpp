@@ -81,7 +81,7 @@ MIDICable& din() {
 /// The target of the sound param @p p, as follow's sound table names it.
 project::ParamTarget soundParam(int32_t p) {
 	return project::engine_target(
-	    deluge::bridge::controlTargetOf(deluge::modulation::knobParam(p), params::Kind::UNPATCHED_SOUND).id.value);
+	    deluge::bridge::controlTargetOf(deluge::modulation::knobParam(p), params::Kind::UnpatchedSound).id.value);
 }
 
 /// The target of the unpatched param @p p of @p kind, as the tables name it.
@@ -244,7 +244,7 @@ struct Songs {
 	}
 	[[nodiscard]] ParamAddress kitLpf() const {
 		return addressOf(OwnerId::instrument(*kit.instrument->id()),
-		                 unpatched(params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_LPF_FREQ), kit.clip);
+		                 unpatched(params::Kind::UnpatchedGlobal, params::UNPATCHED_LPF_FREQ), kit.clip);
 	}
 	void zero(const ParamAddress& address) const { putKnobAt(*song, address, 0); }
 };
@@ -310,7 +310,7 @@ describe midi_follow("a followed CC through PlaybackHandler::midiCCReceived", $ 
 		Songs s;
 		RootView root;
 		midiFollow.ccToSoundTarget[kCc] = soundParam(params::LOCAL_LPF_FREQ);
-		midiFollow.ccToGlobalTarget[kCc] = unpatched(params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_LPF_FREQ);
+		midiFollow.ccToGlobalTarget[kCc] = unpatched(params::Kind::UnpatchedGlobal, params::UNPATCHED_LPF_FREQ);
 		for (const ParamAddress& lane : {s.rowLpf(*s.rowA), s.rowLpf(*s.rowB), s.kitLpf()}) {
 			s.zero(lane);
 		}
@@ -333,7 +333,7 @@ describe midi_follow("a followed CC through PlaybackHandler::midiCCReceived", $ 
 		FollowWorld follow;
 		Songs s;
 		RootView root;
-		midiFollow.ccToSoundTarget[kCc] = unpatched(params::Kind::UNPATCHED_SOUND, params::UNPATCHED_PORTAMENTO);
+		midiFollow.ccToSoundTarget[kCc] = unpatched(params::Kind::UnpatchedSound, params::UNPATCHED_PORTAMENTO);
 		const ParamAddress synthPorta =
 		    addressOf(OwnerId::instrument(*s.synth.instrument->id()), *midiFollow.ccToSoundTarget[kCc], s.synth.clip);
 		const ParamAddress rowPorta =
@@ -479,7 +479,7 @@ describe midi_follow_feedback("the feedback scan sends the CCs of the params the
 
 	it("sends a kit's chain params under affect-entire and a row's otherwise", _ {
 		Scanned w;
-		midiFollow.ccToGlobalTarget[7] = unpatched(params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_LPF_FREQ);
+		midiFollow.ccToGlobalTarget[7] = unpatched(params::Kind::UnpatchedGlobal, params::UNPATCHED_LPF_FREQ);
 		const int32_t chain = knobPosOf(*w.s.song, w.s.kitLpf());
 		w.s.useKit(true);
 		expect(fed(false)).to_equal(std::string{"7:"} + std::to_string(chain));
@@ -573,9 +573,9 @@ describe midi_follow_descriptors("the controls' knob arithmetic for every param 
 				}
 			}
 		};
-		each(deluge::bridge::OwnerPlugin::INSTRUMENT, params::Kind::PATCHED, params::GLOBAL_NONE);
-		each(deluge::bridge::OwnerPlugin::INSTRUMENT, params::Kind::UNPATCHED_SOUND, params::UNPATCHED_SOUND_MAX_NUM);
-		each(deluge::bridge::OwnerPlugin::GLOBAL_EFFECTABLE, params::Kind::UNPATCHED_GLOBAL,
+		each(deluge::bridge::OwnerPlugin::INSTRUMENT, params::Kind::Patched, params::GLOBAL_NONE);
+		each(deluge::bridge::OwnerPlugin::INSTRUMENT, params::Kind::UnpatchedSound, params::UNPATCHED_SOUND_MAX_NUM);
+		each(deluge::bridge::OwnerPlugin::GLOBAL_EFFECTABLE, params::Kind::UnpatchedGlobal,
 		     params::UNPATCHED_GLOBAL_MAX_NUM);
 		expect(params_checked).to_be_greater_than(60, "the params checked");
 		expect(compared).to_be_greater_than(10000, "the values compared");
@@ -584,14 +584,14 @@ describe midi_follow_descriptors("the controls' knob arithmetic for every param 
 
 	it("maps no cable depth: a CC's targets are the sound's patched and unpatched params and the global effectable's", _ {
 		for (int32_t index = 0; index < params::GLOBAL_NONE; index++) {
-			const auto target = deluge::bridge::targetOf(deluge::bridge::OwnerPlugin::INSTRUMENT, params::Kind::PATCHED, index);
+			const auto target = deluge::bridge::targetOf(deluge::bridge::OwnerPlugin::INSTRUMENT, params::Kind::Patched, index);
 			if (target) {
 				expect(deluge::instruments::classic::is_cable_depth(target->id)).to_be_false("param " + std::to_string(index) + "'s target");
 			}
 		}
 		for (int32_t index = 0; index < params::UNPATCHED_SOUND_MAX_NUM; index++) {
 			const auto target =
-			    deluge::bridge::targetOf(deluge::bridge::OwnerPlugin::INSTRUMENT, params::Kind::UNPATCHED_SOUND, index);
+			    deluge::bridge::targetOf(deluge::bridge::OwnerPlugin::INSTRUMENT, params::Kind::UnpatchedSound, index);
 			if (target) {
 				expect(deluge::instruments::classic::is_cable_depth(target->id)).to_be_false("param " + std::to_string(index) + "'s target");
 			}

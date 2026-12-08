@@ -486,7 +486,7 @@ void setHostWord(const ArpOwner& owner, ::Song& song, plugin::ParamId id, int32_
 /// @brief The index of @p value among the choices of arp row @p path, or nullopt.
 std::optional<int32_t> arpChoice(std::string_view path, const Value& value) {
 	const plugin::SettingInfo* row = plugin::find_setting(plugin::kArpSettingRows, path);
-	if (row == nullptr || row->kind != plugin::SettingKind::CHOICE) {
+	if (row == nullptr || row->kind != plugin::SettingKind::Choice) {
 		return std::nullopt;
 	}
 	const auto at = std::ranges::find(row->choices, value.str());
@@ -702,7 +702,7 @@ Error applyAudioClipSetting(::AudioClip& clip, ::Song& song, std::string_view pa
 		clip.sampleHolder.recalculateNeutralPhaseIncrement();
 	}
 	else if (path == "linearInterpolation") {
-		clip.setInterpolationMode(v != 0 ? InterpolationMode::LINEAR : InterpolationMode::SMOOTH);
+		clip.setInterpolationMode(v != 0 ? InterpolationMode::Linear : InterpolationMode::Smooth);
 	}
 	else if (path == "pitchSpeedIndependent") {
 		clip.setPitchAndSpeedIndependent(v != 0);
@@ -867,7 +867,7 @@ std::optional<Value> engineAudioClipValue(::AudioClip& clip, std::string_view pa
 		return number(clip.sampleHolder.cents);
 	}
 	if (path == "linearInterpolation") {
-		return number(clip.sampleControls.interpolationMode == InterpolationMode::LINEAR ? 1 : 0);
+		return number(clip.sampleControls.interpolationMode == InterpolationMode::Linear ? 1 : 0);
 	}
 	if (path == "pitchSpeedIndependent") {
 		return number(clip.sampleControls.pitchAndSpeedAreIndependent ? 1 : 0);

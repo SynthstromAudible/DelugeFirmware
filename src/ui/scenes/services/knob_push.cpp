@@ -153,9 +153,9 @@ const char* delay_type_name(effects::DelayType type) {
 
 const char* sync_type_name(plugin::SyncType type) {
 	switch (type) {
-	case plugin::SyncType::TRIPLET:
+	case plugin::SyncType::Triplet:
 		return "Triplet";
-	case plugin::SyncType::DOTTED:
+	case plugin::SyncType::Dotted:
 		return "Dotted";
 	default:
 		return "Even";

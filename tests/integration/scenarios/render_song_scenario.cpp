@@ -1076,7 +1076,7 @@ int32_t g_playedMismatched = 0;
 /// @brief How RS-TAKE lines number lane @p index of a collection of @p kind: a patched lane by its param id, which
 /// the order of the runtime's patched set does not move; any other lane by its index.
 int32_t laneNumber(deluge::modulation::params::Kind kind, int32_t index) {
-	if (kind != deluge::modulation::params::Kind::PATCHED) {
+	if (kind != deluge::modulation::params::Kind::Patched) {
 		return index;
 	}
 	return static_cast<int32_t>(deluge::bridge::paramIdOf(kind, index).value);

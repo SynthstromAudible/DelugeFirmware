@@ -22,7 +22,7 @@ namespace deluge::ui::scenes::bind {
 [[nodiscard]] bool is_patched(const project::PluginParam& p);
 
 /// @brief Does @p p's knob swing both ways around a middle value? Every cable's depth does, as does the pitch-bend
-///        expression axis and any param whose row is flagged @c ParamFlag::CENTRED.
+///        expression axis and any param whose row is flagged @c ParamFlag::Centred.
 [[nodiscard]] bool is_bipolar(const project::PluginParam& p);
 
 /// @brief Is @p p the stutter rate, of a sound or of a chain?

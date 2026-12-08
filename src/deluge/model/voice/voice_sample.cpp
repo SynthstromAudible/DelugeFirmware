@@ -610,7 +610,7 @@ bool VoiceSample::render(SamplePlaybackGuide* guide, deluge::dsp::Q<31>* __restr
 		// described
 		if (phaseIncrement != cache->phaseIncrement || timeStretchRatio != cache->timeStretchRatio
 		    || (phaseIncrement != kMaxSampleValue
-		        && (desiredInterpolationMode != InterpolationMode::SMOOTH
+		        && (desiredInterpolationMode != InterpolationMode::Smooth
 		            || (interpolationBufferSize <= 2 && writingToCache)))) {
 
 			bool needToAvoidClick = (!writingToCache && cache->timeStretchRatio != kMaxSampleValue);
@@ -1581,7 +1581,7 @@ bool VoiceSample::possiblySetUpCache(InterpolationMode interpolationMode, Sample
 	if (guide->sequenceSyncLengthTicks && (playbackHandler.isExternalClockActive())) {
 		return true; // No syncing to external clock
 	}
-	if (interpolationMode != InterpolationMode::SMOOTH) {
+	if (interpolationMode != InterpolationMode::Smooth) {
 		return true;
 	}
 

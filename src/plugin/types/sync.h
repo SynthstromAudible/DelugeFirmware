@@ -26,37 +26,37 @@ namespace deluge::plugin {
 /// @brief The rhythmic flavour of a synced rate. Each value is the index of that flavour's first option in the sync
 /// menus, which list nine levels per flavour.
 enum class SyncType : uint8_t {
-	EVEN = 0,
-	TRIPLET = 10,
-	DOTTED = 19,
+	Even = 0,
+	Triplet = 10,
+	Dotted = 19,
 };
 
 /// @brief A synced rate as a note length. The names hold at the default resolution; the song's tick magnitude
 /// shifts the actual length. Saved as integers 0–9, converted relative to the magnitude by the song.
 enum class SyncLevel : uint8_t {
-	NONE,                      ///< not synced
-	WHOLE,                     ///< whole note
-	HALF,                      ///< half note
-	QUARTER,                   ///< quarter note
-	EIGHTH,                    ///< eighth note
-	SIXTEENTH,                 ///< sixteenth note
-	THIRTY_SECOND,             ///< 1/32
-	SIXTY_FOURTH,              ///< 1/64
-	ONE_HUNDRED_TWENTY_EIGHTH, ///< 1/128
-	TWO_HUNDRED_FIFTY_SIXTH,   ///< 1/256
+	None,                   ///< not synced
+	Whole,                  ///< whole note
+	Half,                   ///< half note
+	Quarter,                ///< quarter note
+	Eighth,                 ///< eighth note
+	Sixteenth,              ///< sixteenth note
+	ThirtySecond,           ///< 1/32
+	SixtyFourth,            ///< 1/64
+	OneHundredTwentyEighth, ///< 1/128
+	TwoHundredFiftySixth,   ///< 1/256
 };
 
 /// @brief The highest SyncLevel index.
-inline constexpr int32_t kMaxSyncLevel = std::to_underlying(SyncLevel::TWO_HUNDRED_FIFTY_SIXTH);
+inline constexpr int32_t kMaxSyncLevel = std::to_underlying(SyncLevel::TwoHundredFiftySixth);
 
-/// @brief @p level as its index, 0 (NONE) to kMaxSyncLevel, for the arithmetic sync rates are computed with.
+/// @brief @p level as its index, 0 (None) to kMaxSyncLevel, for the arithmetic sync rates are computed with.
 /// @param level The sync level.
 /// @return The level's index.
 [[nodiscard]] constexpr int32_t index_of(SyncLevel level) noexcept {
 	return std::to_underlying(level);
 }
 
-/// @brief The SyncLevel at @p index, clamped to [NONE, TWO_HUNDRED_FIFTY_SIXTH].
+/// @brief The SyncLevel at @p index, clamped to [None, TwoHundredFiftySixth].
 /// @param index A level index; out-of-range values are clamped.
 /// @return The level at the clamped index.
 [[nodiscard]] constexpr SyncLevel sync_level_from_index(int32_t index) noexcept {

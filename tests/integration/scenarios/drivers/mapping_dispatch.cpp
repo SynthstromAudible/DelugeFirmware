@@ -305,7 +305,7 @@ deluge::project::ParamTarget knobParam(int32_t p, std::optional<params::Kind> un
 	    deluge::synth::CableTarget::param(unpatchedKind ? params::UNPATCHED_START + p : p);
 	return deluge::project::engine_target(
 	    deluge::bridge::controlTargetOf(deluge::modulation::knobTargetOf(descriptor),
-	                                    unpatchedKind.value_or(params::Kind::UNPATCHED_SOUND))
+	                                    unpatchedKind.value_or(params::Kind::UnpatchedSound))
 	        .id.value);
 }
 
@@ -507,7 +507,7 @@ MappingTable randomTable(std::mt19937& rng, const Fixture& f) {
 			const deluge::project::ParamTarget param =
 			    f.ownerIsSound[o] ? (rng() % 2 ? knobParam(params::LOCAL_PAN) : knobParam(params::LOCAL_LPF_FREQ))
 			                      : knobParam(rng() % 2 ? params::UNPATCHED_DELAY_AMOUNT : params::UNPATCHED_LPF_FREQ,
-			                                  params::Kind::UNPATCHED_GLOBAL);
+			                                  params::Kind::UnpatchedGlobal);
 			mapping.target = deluge::project::OwnerParamTarget{f.owners[o], param};
 			break;
 		}
@@ -746,7 +746,7 @@ std::string anyDeviceLeg(Stage& s) {
 	                   .target = deluge::project::ClipMuteTarget{s.song.live.clips.session_clips[0]->id()}};
 	const Mapping knob{.source = {.channel_or_zone = 9, .note_or_cc = 10},
 	                   .target = deluge::project::OwnerParamTarget{
-	                       kitKnobs, knobParam(params::UNPATCHED_LPF_FREQ, params::Kind::UNPATCHED_GLOBAL)}};
+	                       kitKnobs, knobParam(params::UNPATCHED_LPF_FREQ, params::Kind::UnpatchedGlobal)}};
 	for (const Mapping& mapping : {section, clip, knob}) {
 		if (!learn(s.song, mapping)) {
 			return "a learn was refused";
@@ -796,7 +796,7 @@ std::string hibernationLeg(Stage& s) {
 	    .target = deluge::project::LaneInputTarget{*static_cast<Kit*>(kit)->drum_at(0)->id()}};
 	const Mapping knob{.source = {.channel_or_zone = 11, .note_or_cc = 20},
 	                   .target = deluge::project::OwnerParamTarget{
-	                       knobs, knobParam(params::UNPATCHED_DELAY_AMOUNT, params::Kind::UNPATCHED_GLOBAL)}};
+	                       knobs, knobParam(params::UNPATCHED_DELAY_AMOUNT, params::Kind::UnpatchedGlobal)}};
 	if (!learn(s.song, rowInput) || !learn(s.song, knob)) {
 		return "a learn was refused";
 	}
@@ -926,12 +926,11 @@ std::string cloneLeg(Stage& s) {
 	                            .name = "MAPPING DISPATCH CLONE",
 	                            .vendor_id = 0x1209,
 	                            .product_id = 0x0de3};
-	if (!learn(s.song,
-	           Mapping{.source = {.channel_or_zone = 14,
-	                              .note_or_cc = 31,
-	                              .device = MidiDeviceRef{.port = MidiDeviceRef::Port::DIN}},
-	                   .target = deluge::project::OwnerParamTarget{
-	                       fromKnobs, knobParam(params::UNPATCHED_LPF_FREQ, params::Kind::UNPATCHED_GLOBAL)}})) {
+	if (!learn(s.song, Mapping{.source = {.channel_or_zone = 14,
+	                                      .note_or_cc = 31,
+	                                      .device = MidiDeviceRef{.port = MidiDeviceRef::Port::DIN}},
+	                           .target = deluge::project::OwnerParamTarget{
+	                               fromKnobs, knobParam(params::UNPATCHED_LPF_FREQ, params::Kind::UnpatchedGlobal)}})) {
 		return "a learn was refused";
 	}
 	// A knob naming a device the Deluge does not know, written to the table alone as a load reads it before anything
@@ -939,7 +938,7 @@ std::string cloneLeg(Stage& s) {
 	s.song.project.mappings.learn(
 	    Mapping{.source = {.channel_or_zone = 14, .note_or_cc = 30, .device = unknown},
 	            .target = deluge::project::OwnerParamTarget{
-	                fromKnobs, knobParam(params::UNPATCHED_DELAY_AMOUNT, params::Kind::UNPATCHED_GLOBAL)}});
+	                fromKnobs, knobParam(params::UNPATCHED_DELAY_AMOUNT, params::Kind::UnpatchedGlobal)}});
 	std::string what;
 	refresh(what);
 
@@ -966,7 +965,7 @@ std::string cloneLeg(Stage& s) {
 	if (what.empty()
 	    && !hitOn(knobHits(fromKnobs, *s.cables[0], 14, 31),
 	              deluge::project::OwnerParamTarget{
-	                  fromKnobs, knobParam(params::UNPATCHED_LPF_FREQ, params::Kind::UNPATCHED_GLOBAL)})) {
+	                  fromKnobs, knobParam(params::UNPATCHED_LPF_FREQ, params::Kind::UnpatchedGlobal)})) {
 		what = "the source's knob stopped matching";
 	}
 	if (what.empty() && !deluge::mappingIndexStale()) {
@@ -986,13 +985,13 @@ std::string cloneLeg(Stage& s) {
 	if (what.empty() && made != nullptr
 	    && !hitOn(knobHits(toKnobs, *made, 14, 30),
 	              deluge::project::OwnerParamTarget{
-	                  toKnobs, knobParam(params::UNPATCHED_DELAY_AMOUNT, params::Kind::UNPATCHED_GLOBAL)})) {
+	                  toKnobs, knobParam(params::UNPATCHED_DELAY_AMOUNT, params::Kind::UnpatchedGlobal)})) {
 		what = "the index does not offer the clone's knob on the device's entry";
 	}
 	if (what.empty()
 	    && !hitOn(knobHits(toKnobs, *s.cables[0], 14, 31),
 	              deluge::project::OwnerParamTarget{
-	                  toKnobs, knobParam(params::UNPATCHED_LPF_FREQ, params::Kind::UNPATCHED_GLOBAL)})) {
+	                  toKnobs, knobParam(params::UNPATCHED_LPF_FREQ, params::Kind::UnpatchedGlobal)})) {
 		what = "the index does not offer the clone's knob";
 	}
 
@@ -1067,7 +1066,7 @@ std::string renderWritesLeg(Stage& s) {
 	        || !learn(s.song, Mapping{.source = {.channel_or_zone = 15, .note_or_cc = 71},
 	                                  .target = deluge::project::OwnerParamTarget{
 	                                      {ControlsAddress::Kind::OUTPUT, *from->id()},
-	                                      knobParam(params::UNPATCHED_LPF_FREQ, params::Kind::UNPATCHED_GLOBAL)}}))) {
+	                                      knobParam(params::UNPATCHED_LPF_FREQ, params::Kind::UnpatchedGlobal)}}))) {
 		what = "no audio track learned a knob";
 	}
 	Output* to = from != nullptr ? audioClone(s.song, *from) : nullptr;
@@ -1148,7 +1147,7 @@ std::string appLoopCloneLeg(Stage& s) {
 	}
 	const ControlsAddress fromKnobs{ControlsAddress::Kind::OUTPUT, *from->id()};
 	const deluge::project::OwnerParamTarget knob{fromKnobs,
-	                                             knobParam(params::UNPATCHED_LPF_FREQ, params::Kind::UNPATCHED_GLOBAL)};
+	                                             knobParam(params::UNPATCHED_LPF_FREQ, params::Kind::UnpatchedGlobal)};
 	if (!learn(s.song, Mapping{.source = {.channel_or_zone = 13, .note_or_cc = 40}, .target = knob})) {
 		return "a learn was refused";
 	}
@@ -1494,7 +1493,7 @@ std::string kitKnobLeg(Stage& s) {
 	return ccMovesParam(
 	    s,
 	    deluge::project::OwnerParamTarget{{ControlsAddress::Kind::OUTPUT, *s.kit.id()},
-	                                      knobParam(params::UNPATCHED_LPF_FREQ, params::Kind::UNPATCHED_GLOBAL)},
+	                                      knobParam(params::UNPATCHED_LPF_FREQ, params::Kind::UnpatchedGlobal)},
 	    31, [&] { return c->kit->paramManager.getUnpatchedParamSet()->getValue(params::UNPATCHED_LPF_FREQ); });
 }
 
@@ -1503,7 +1502,7 @@ std::string songKnobLeg(Stage& s) {
 	return ccMovesParam(
 	    s,
 	    deluge::project::OwnerParamTarget{{ControlsAddress::Kind::SONG, 0},
-	                                      knobParam(params::UNPATCHED_LPF_FREQ, params::Kind::UNPATCHED_GLOBAL)},
+	                                      knobParam(params::UNPATCHED_LPF_FREQ, params::Kind::UnpatchedGlobal)},
 	    32, [&] { return s.song.paramManager.getUnpatchedParamSet()->getValue(params::UNPATCHED_LPF_FREQ); });
 }
 

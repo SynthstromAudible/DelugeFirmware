@@ -75,7 +75,7 @@ void evaluate_lanes(const Program& program, ModScope scope, const SourcesT<V>& s
 		const uint8_t d = pass.cabled[k];
 		m[d] = V{program.dests[d].space.to_mod(bases[d])}; // a base is every lane's
 	}
-	const int pooled = scope == ModScope::PART ? program.pooled : -1;
+	const int pooled = scope == ModScope::Part ? program.pooled : -1;
 	if (pooled_depth != nullptr) {
 		*pooled_depth = program.pooled >= 0 ? depth[program.pooled_slot] : V{0.f};
 	}
@@ -83,7 +83,7 @@ void evaluate_lanes(const Program& program, ModScope scope, const SourcesT<V>& s
 		const uint8_t d = pass.target[c];
 		const V s = shaped(c);
 		const V dc = depth[pass.slot[c]];
-		if (program.dests[d].space.kind == ModSpace::SCALE) {
+		if (program.dests[d].space.kind == ModSpace::Scale) {
 			// A factor; (depth·s) + (1 − depth) is s exactly at depth 1
 			const V factor = pass.bipolar_shaped[c] ? V{1.f} + (dc * s) : (dc * s) + (V{1.f} - dc);
 			// The pool applies its cable in a lane whose depth is exactly 1 (a depth is at most 1): a factor of 1 there

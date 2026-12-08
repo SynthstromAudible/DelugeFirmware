@@ -42,7 +42,7 @@ struct FakeConfig {
 	struct {
 		PolyphonyMode polyphony{PolyphonyMode::POLY};
 		uint8_t max_voices{8};
-		plugin::VoicePriority priority{plugin::VoicePriority::MEDIUM};
+		plugin::VoicePriority priority{plugin::VoicePriority::Medium};
 		struct {
 			int32_t count{1};
 		} unison;

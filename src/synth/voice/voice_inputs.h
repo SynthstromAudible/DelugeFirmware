@@ -119,7 +119,7 @@ struct ReleaseInfo {
 	std::array<OscType, kNumSources> osc_types{}; ///< Each source's type as set
 	SynthMode synth_mode{SynthMode::SUBTRACTIVE};
 	uint8_t num_unison{1};
-	VoicePriority voice_priority{VoicePriority::MEDIUM}; ///< With @ref num_active_voices, ranks the voice to cull
+	VoicePriority voice_priority{VoicePriority::Medium}; ///< With @ref num_active_voices, ranks the voice to cull
 	size_t num_active_voices{};                          ///< The sound's voice count
 };
 

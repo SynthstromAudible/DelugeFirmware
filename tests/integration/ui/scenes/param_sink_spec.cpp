@@ -103,7 +103,7 @@ std::optional<uint32_t> feedback_stamp(spec::SongFixture& synth, const std::func
 	view.setActiveModControllableTimelineCounter(synth.clip, false);
 	deluge::ui::scenes::spec::make_current(saved_song);
 	const std::optional<deluge::project::ParamTarget> target =
-	    deluge::bridge::targetOf(deluge::bridge::OwnerPlugin::INSTRUMENT, deluge::modulation::params::Kind::PATCHED,
+	    deluge::bridge::targetOf(deluge::bridge::OwnerPlugin::INSTRUMENT, deluge::modulation::params::Kind::Patched,
 	                             deluge::modulation::params::LOCAL_LPF_FREQ);
 	const std::optional<uint8_t> follows =
 	    target ? midiFollow.ccOf(deluge::bridge::OwnerPlugin::INSTRUMENT, *target) : std::nullopt;
@@ -213,12 +213,12 @@ describe param_sink("a param menu's writes and reads through the app", ${
 		expect(deluge::gui::shell_host::host_ports().writes->write({.target = cable,
 		                                      .where = on_synth(synth),
 		                                      .param_value = 0x12345678,
-		                                      .polarity = deluge::instruments::classic::Polarity::BIPOLAR}))
+		                                      .polarity = deluge::instruments::classic::Polarity::Bipolar}))
 		    .to_be_true();
 		PatchCable* made = engine_cable(synth, PatchSource::ENVELOPE_1, deluge::modulation::params::LOCAL_LPF_RESONANCE);
 		expect(made).not_().to_be_null();
 		if (made != nullptr) {
-			expect(made->polarity).to_equal(Polarity::BIPOLAR);
+			expect(made->polarity).to_equal(Polarity::Bipolar);
 			expect(made->param.getCurrentValue()).to_equal(0x12345678);
 		}
 	});
@@ -229,17 +229,17 @@ describe param_sink("a param menu's writes and reads through the app", ${
 		(void)deluge::gui::shell_host::host_ports().writes->write({.target = cable,
 		                                     .where = on_synth(synth),
 		                                     .param_value = 0x12345678,
-		                                     .polarity = deluge::instruments::classic::Polarity::BIPOLAR});
+		                                     .polarity = deluge::instruments::classic::Polarity::Bipolar});
 		expect(deluge::gui::shell_host::host_ports().writes->write({.target = cable,
 		                                      .where = on_synth(synth),
-		                                      .polarity = deluge::instruments::classic::Polarity::UNIPOLAR,
+		                                      .polarity = deluge::instruments::classic::Polarity::Unipolar,
 		                                      .polarity_only = true}))
 		    .to_be_true();
 		PatchCable* existing =
 		    engine_cable(synth, PatchSource::ENVELOPE_1, deluge::modulation::params::LOCAL_LPF_RESONANCE);
 		expect(existing).not_().to_be_null();
 		if (existing != nullptr) {
-			expect(existing->polarity).to_equal(Polarity::UNIPOLAR);
+			expect(existing->polarity).to_equal(Polarity::Unipolar);
 			expect(existing->param.getCurrentValue()).to_equal(0x12345678);
 		}
 	});

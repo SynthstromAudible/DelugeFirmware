@@ -25,7 +25,7 @@ std::string reads_unlike_state(ModelFixture& fixture, deluge::project::SlotAddre
 	const deluge::instruments::classic::SoundState& state = fixture.host.sound.states.at(slot.id);
 	std::string unlike;
 	for (const deluge::plugin::SettingInfo& row : deluge::instruments::classic::kSettings) {
-		if (row.kind == SettingKind::STRUCTURED || row.kind == SettingKind::TEXT) {
+		if (row.kind == SettingKind::Structured || row.kind == SettingKind::Text) {
 			continue;
 		}
 		const auto want = deluge::instruments::classic::held_setting(state, row.path);
@@ -67,7 +67,7 @@ describe bind_reader("a sound's settings read through its slot's address", ${
 			const SlotReader reader{fixture.song, slot, fixture.host.sound};
 			std::string missing;
 			for (const deluge::plugin::SettingInfo& row : deluge::instruments::classic::kSettings) {
-				if (row.kind != SettingKind::STRUCTURED && row.kind != SettingKind::TEXT && !reader.read(row.path)) {
+				if (row.kind != SettingKind::Structured && row.kind != SettingKind::Text && !reader.read(row.path)) {
 					missing += std::string(row.path) + " ";
 				}
 			}
@@ -95,12 +95,12 @@ describe bind_reader("a sound's settings read through its slot's address", ${
 		fixture.host.audio.inputs = true;
 		fixture.host.sound.loaded[kDrum.id] = 0b10;
 		const SettingContext synth = setting_context(fixture.song, kSynth, fixture.host.sound, fixture.host.audio);
-		expect(synth.owner).to_equal(SettingContext::Owner::TRACK);
-		expect(synth.instrument).to_equal(SettingContext::Instrument::SYNTH);
+		expect(synth.owner).to_equal(SettingContext::Owner::Track);
+		expect(synth.instrument).to_equal(SettingContext::Instrument::Synth);
 		expect(synth.audio_inputs_present).to_be_true();
 		const SettingContext lane = setting_context(fixture.song, kDrum, fixture.host.sound, fixture.host.audio);
-		expect(lane.owner).to_equal(SettingContext::Owner::KIT_LANE);
-		expect(lane.instrument).to_equal(SettingContext::Instrument::SOUND_DRUM);
+		expect(lane.owner).to_equal(SettingContext::Owner::KitLane);
+		expect(lane.instrument).to_equal(SettingContext::Instrument::SoundDrum);
 		expect(static_cast<int32_t>(lane.loaded_sources)).to_equal(0b10);
 		expect(deluge::plugin::context_is_coherent(synth)).to_be_true();
 		expect(deluge::plugin::context_is_coherent(lane)).to_be_true();

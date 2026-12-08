@@ -49,8 +49,9 @@ struct NoteOn {
 	uint32_t slot = 0;         ///< The part's pool slot, set by the pool when the part takes it.
 };
 
-/// @brief A pool's line scratch, in floats: a block of four lanes' columns (a Poly4 bank's parts rendered alone).
-inline constexpr std::size_t kLineScratchFloats = 4 * 128;
+/// @brief A pool's line scratch, in floats: a block of four lanes' columns (a Poly4 bank's parts rendered alone),
+/// then a line stage's own per-block work (the modal voice's accumulator).
+inline constexpr std::size_t kLineScratchFloats = 1024;
 
 /// @brief The lines a pool's slots own, one region of @p stride bytes each, for stages that keep a per-part line (a
 /// delay line): a region belongs to the slot, not the lane, so a part's line survives its lane moves untouched.

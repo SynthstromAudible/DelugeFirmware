@@ -158,7 +158,7 @@ void check_names(auto& self, const Case& c, std::string_view variant = {}) {
 		// other row's is its menu values.
 		std::vector<int32_t> choices = main_choices(
 		    c.path, c.where, applicable(row, context_of(c.where, c.family), enter(c.where, c.source), c.where));
-		if (row.kind != SettingKind::CHOICE || named_only(c)) {
+		if (row.kind != SettingKind::Choice || named_only(c)) {
 			choices.clear();
 			for (size_t i = 0; i < full->size(); ++i) {
 				choices.push_back(static_cast<int32_t>(i));
@@ -205,10 +205,10 @@ struct Legacy {
 	int32_t index;
 };
 Legacy legacy_of(deluge::plugin::ParamId id, plugin::PluginId which) {
-	params::Kind kind = params::Kind::UNPATCHED_GLOBAL;
+	params::Kind kind = params::Kind::UnpatchedGlobal;
 	if (which == plugin::kDelugeInstrument) {
-		kind = id.value < deluge::instruments::classic::kUnpatchedFirstId ? params::Kind::PATCHED
-		                                                                  : params::Kind::UNPATCHED_SOUND;
+		kind = id.value < deluge::instruments::classic::kUnpatchedFirstId ? params::Kind::Patched
+		                                                                  : params::Kind::UnpatchedSound;
 	}
 	return {kind, deluge::bridge::runtimeIndexOf(kind, id).value_or(-1)};
 }
@@ -319,7 +319,7 @@ describe setting_names_spec_body("The host's name table", $ {
 	it("gives a CHOICE row with a list one name per choice", _ {
 		for (const Case* c : all_name_cases()) {
 			const SettingInfo& row = row_of(*c);
-			if (row.kind != SettingKind::CHOICE || !has_options(*c)) {
+			if (row.kind != SettingKind::Choice || !has_options(*c)) {
 				continue;
 			}
 			for (const NamesOwner& owner : owners_of(c->family)) {

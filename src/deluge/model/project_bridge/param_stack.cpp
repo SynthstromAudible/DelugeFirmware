@@ -59,7 +59,7 @@ ModelStackWithAutoParam* paramIn(ModelStackWithThreeMainThings* stack, plugin::P
 		if (!index) {
 			continue;
 		}
-		ModelStackWithAutoParam* found = kind == params::Kind::PATCHED ? stack->getPatchedAutoParamFromId(*index)
+		ModelStackWithAutoParam* found = kind == params::Kind::Patched ? stack->getPatchedAutoParamFromId(*index)
 		                                                               : stack->getUnpatchedAutoParamFromId(*index);
 		return found != nullptr && found->autoParam != nullptr ? found : nullptr;
 	}
@@ -209,9 +209,9 @@ ModelStackWithAutoParam* paramInOwner(const OwnerStack& owner, const project::Pa
 		if (owner.holder == Holder::SOUND) {
 			return instruments::classic::is_cable_depth(address.id)
 			           ? cableIn(owner.stack, address.id, create && make_cable)
-			           : paramIn(owner.stack, address.id, {params::Kind::PATCHED, params::Kind::UNPATCHED_SOUND});
+			           : paramIn(owner.stack, address.id, {params::Kind::Patched, params::Kind::UnpatchedSound});
 		}
-		return owner.holder == Holder::EFFECTABLE ? paramIn(owner.stack, address.id, {params::Kind::UNPATCHED_GLOBAL})
+		return owner.holder == Holder::EFFECTABLE ? paramIn(owner.stack, address.id, {params::Kind::UnpatchedGlobal})
 		                                          : nullptr;
 	case project::ParamSpace::MIDI_CC:
 		return owner.holder == Holder::MIDI_CLIP
