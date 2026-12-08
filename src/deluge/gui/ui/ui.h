@@ -195,6 +195,8 @@ void changeRootUI(UI* newUI);
 bool changeUISideways(UI* newUI);
 bool changeUIAtLevel(UI* newUI, int32_t level);
 bool isUIOpen(UI* ui);
+/// The UI whose pads are showing in column x (the topmost one that draws that part of the grid)
+UI* getUIShowingColumn(int32_t x);
 void setRootUILowLevel(UI* newUI);
 void swapOutRootUILowLevel(UI* newUI);
 void nullifyUIs();
@@ -237,6 +239,7 @@ using deluge::gui::exitUIMode;
 using deluge::gui::getCurrentUI;
 using deluge::gui::getRootUI;
 using deluge::gui::getUIGreyoutColsAndRows;
+using deluge::gui::getUIShowingColumn;
 using deluge::gui::getUIUpOneLevel;
 using deluge::gui::isNoUIModeActive;
 using deluge::gui::isUIModeActive;
