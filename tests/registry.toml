@@ -967,6 +967,13 @@ gates = "a song must play as the device plays it"
 areas = ["platform", "host-app", "storage", "model", "dsp", "synth", "effects", "ui-browser", "render-data"]
 
 [[harness]]
+name = "render-kit-midi-rows"
+template = "render-song"
+gates = "a kit's MIDI and gate drum rows, arpeggiating, their arp rate and expression automated, send the MIDI and voltages recorded"
+areas = ["platform", "host-app", "storage", "model", "dsp", "synth", "effects", "ui-browser", "render-data"]
+env = { RENDER_GENERATED = "RS_KIT_MIDI_ROWS", RENDER_RECORD_OUTPUTS = "1" }
+
+[[harness]]
 name = "render-kit-fx"
 template = "render-song"
 gates = "a kit's effect chain renders as recorded"

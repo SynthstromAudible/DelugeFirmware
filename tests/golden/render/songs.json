@@ -276,6 +276,15 @@
   "rms_db": -23.59,
   "sha256": "41e60de3b744f49fada10be74de2ca6c5c6b13d39c73fa599816d095ad7d7edf"
  },
+ "RS_KIT_MIDI_ROWS": {
+  "cv": "0:cbf29ce484222325",
+  "frames": 384000,
+  "midi": "982:1d428c705cdbbfe0",
+  "peak": 142080256,
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=3 cc_send=0",
+  "rms_db": -31.24,
+  "sha256": "950dd1eb8765db9388bd2fad4e1c88fcbd8099f941bb948ff665c5ca15b0d9db"
+ },
  "RS_KIT_PINGPONG": {
   "frames": 384000,
   "peak": 286423808,
