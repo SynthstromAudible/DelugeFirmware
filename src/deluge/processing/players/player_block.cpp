@@ -139,16 +139,27 @@ std::optional<int32_t> stepParams(ParamManagerForTimeline& manager, ModelStackWi
 			next = std::min(next.value_or(*ticks), *ticks);
 		}
 	};
-	Binding* player = playerOf(manager);
-	ParamCollection* expression = manager.getExpressionParamSet();
-	Binding* expressionPlayer = expression != nullptr ? expression->binding() : nullptr;
-	if (player != nullptr || expressionPlayer != nullptr) {
-		const Advance advance = advanceAt(stack, ticksSinceLast, reversed, didPingpong, mayInterpolate);
-		if (player != nullptr) {
-			earliest(player->advance(advance));
+	// Each binding of the manager's sets: an instance's player steps once for all it plays; a binding that keeps a
+	// schedule per set (the clip player) steps each of its sets
+	std::optional<Advance> advance;
+	const auto advanceNow = [&]() -> const Advance& {
+		if (!advance) {
+			advance = advanceAt(stack, ticksSinceLast, reversed, didPingpong, mayInterpolate);
 		}
-		if (expressionPlayer != nullptr && expressionPlayer != player) {
-			earliest(expressionPlayer->advance_set(*expression, advance));
+		return *advance;
+	};
+	Binding* stepped = nullptr;
+	for (ParamCollectionSummary* summary = manager.summaries; summary->paramCollection != nullptr; summary++) {
+		Binding* binding = summary->paramCollection->binding();
+		if (binding == nullptr) {
+			continue;
+		}
+		if (binding->schedules_per_set()) {
+			earliest(binding->advance_set(*summary->paramCollection, advanceNow()));
+		}
+		else if (binding != stepped) {
+			stepped = binding;
+			earliest(binding->advance(advanceNow()));
 		}
 	}
 	// What no player plays, its manager steps (a MIDI clip's CCs, a MIDI drum row's sets, until a2b2b2)

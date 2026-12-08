@@ -48,6 +48,11 @@ public:
 	virtual std::optional<int32_t> advance_set(const ParamCollection& /*collection*/, const struct Advance& advance) {
 		return this->advance(advance);
 	}
+	/// @brief [interaction] @p collection's lanes changed (a lane made): a binding that keys its slots by lane re-keys
+	///        at once, so a write in the same edit reaches it.
+	virtual void keys_changed(const ParamCollection& /*collection*/) {}
+	/// @brief Whether it keeps a schedule per set (the clip player): a step asks it for each set it plays, not once.
+	[[nodiscard]] virtual bool schedules_per_set() const { return false; }
 	/// @brief [render] Whether any lane it plays is automated (advance() would step something): a clip or row with
 	///        none, and no automated expression, is not stepped, as a manager with no automation was not.
 	[[nodiscard]] virtual bool has_automation() = 0;

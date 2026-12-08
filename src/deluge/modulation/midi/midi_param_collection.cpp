@@ -33,6 +33,7 @@
 #include "modulation/midi/midi_param.h"
 #include "modulation/params/lane_publication.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/binding.h"
 #include "project/edit_guard.h"
 #include "project/param_automation.h"
 #include "project/param_edit.h"
@@ -299,7 +300,11 @@ void MIDIParamCollection::deleteAllAutomation(Action* action, ModelStackWithPara
 ModelStackWithAutoParam* MIDIParamCollection::getAutoParamFromId(ModelStackWithParamId* modelStack,
                                                                  bool allowCreation) {
 	int32_t defaultValue = 0;
+	const std::size_t lanesBefore = params.size();
 	MIDIParam* midiParam = params.getOrCreateParamFromCC(modelStack->paramId, defaultValue, allowCreation);
+	if (params.size() != lanesBefore && binding() != nullptr) {
+		binding()->keys_changed(*this); // a lane made while a player plays the set: it plays it from now
+	}
 	AutoParam* param = NULL;
 	if (midiParam) {
 		param = &midiParam->param;
@@ -373,6 +378,10 @@ void MIDIParamCollection::notifyParamModifiedInSomeWay(const deluge::bridge::Lan
                                                        bool automatedNow) {
 
 	ParamCollection::notifyParamModifiedInSomeWay(lane, oldValue, automationChanged, automatedBefore, automatedNow);
+	// A set a player plays sends from its player (ClipPlayer), once per change it plays
+	if (binding() != nullptr) {
+		return;
+	}
 
 	auto* instrument =
 	    static_cast<MIDIInstrument*>(std::get<NonAudioInstrument*>(lane.owner)); // the collection's owner

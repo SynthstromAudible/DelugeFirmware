@@ -17,6 +17,8 @@
 
 #pragma once
 
+#include "arp/params.h"
+#include "arp/values.h"
 #include "definitions_cxx.hpp"
 #include "processing/players/binding.h"
 #include "processing/players/lane_engine.h"
@@ -37,17 +39,24 @@ class ClipPlayer;
 
 /// @brief What a clip player's block plays and how it reacts, as data: its set kind, the keys of its slots for a
 ///        collection, its reaction to a change it plays (the clip's or row's receiver, a CC send, ...), and whether a
-///        bind or seek reports what it changes (the CCs do: a launch sends each that differs, as their notify did).
+///        bind takes its manager's schedule as it stands (the CCs: the step after a launch, and the CC it sends, come
+///        when the manager's would have).
 struct BlockKind {
 	SetKind kind;
-	std::span<const int32_t> (*keys)(const ParamCollection& collection);
+	/// The keys of @p collection's slots, written into @p scratch where they are not fixed.
+	std::span<const int32_t> (*keys)(const ParamCollection& collection, std::span<int32_t> scratch);
 	void (*react)(ClipPlayer& player, NoteRow* row, int32_t key, int32_t old_value, int32_t new_value);
-	bool reports_seek;
+	bool keeps_manager_schedule;
 };
 
 /// The clip's own expression set (mono expression) and a row's (per-note expression).
 extern const BlockKind kMonoExpression;
 extern const BlockKind kRowExpression;
+/// A MIDI clip's CC lanes (keyed by CC number; sent through its instrument) and a MIDI or CV clip's own arp set.
+extern const BlockKind kClipCCs;
+extern const BlockKind kClipArp;
+/// The most slots a CC block keys: every CC number the clip's lanes may name.
+inline constexpr std::size_t kCCSlots = CC_NUMBER_NONE + 1;
 
 /// @brief What an instrument's active clip plays of its expression: the clip's own set (mono expression, a melodic
 ///        clip's) and each note row's (per-note expression: a melodic row's, a kit's sound-drum row's), each on its own
@@ -80,6 +89,8 @@ public:
 	/// @brief Host test instrumentation: each bound set's manager cursors read the sentinel (see PlayedSetCore).
 	void poison() const;
 	[[nodiscard]] InstrumentClip* clip() const { return clip_; }
+	/// The values the clip's own arp set plays (a MIDI or CV clip's), where this player plays it.
+	[[nodiscard]] std::optional<arp::Values> arp_values() const;
 	/// @brief The row the set played from @p collection reacts for (null: the clip's own set, or not played here).
 	[[nodiscard]] const NoteRow* row_of(const ParamCollection& collection) const;
 	/// @brief Whether the set played from @p collection has followed every publish of it.
@@ -89,6 +100,8 @@ public:
 	void sourceGone(const ParamCollection& collection) override;
 	std::optional<int32_t> advance(const Advance& advance) override;
 	std::optional<int32_t> advance_set(const ParamCollection& collection, const Advance& advance) override;
+	[[nodiscard]] bool schedules_per_set() const override { return true; }
+	void keys_changed(const ParamCollection& collection) override;
 	[[nodiscard]] bool has_automation() override;
 	void schedule_now(const ParamCollection& collection) override;
 	void pingponged(const ParamCollection& collection) override;
@@ -137,6 +150,11 @@ private:
 	Instrument& owner_;
 	InstrumentClip* clip_{};
 	SizedBlock<kNumExpressionDimensions> mono_;
+	SizedBlock<kCCSlots> ccs_;
+	SizedBlock<arp::kParamCount> clip_arp_;
+	/// Bind @p block to @p set as @p kind (a clip-level block): a new set binds afresh; the same set with other keys
+	/// (a lane made or gone) is re-keyed, each kept slot keeping where it stands.
+	void bind_clip_block(Block& block, const BlockKind& kind, ParamCollection* set);
 	std::vector<std::unique_ptr<RowBlock>> rows_; ///< room made off the render; the first rows_bound_ are bound
 	int32_t rows_bound_{};
 	uint32_t pointed_{~0u}; ///< the announcement count the row pointers were last checked at

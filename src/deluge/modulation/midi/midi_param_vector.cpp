@@ -16,6 +16,7 @@
  */
 
 #include "modulation/midi/midi_param_vector.h"
+#include "modulation/params/param_collection.h"
 #include <iterator>
 
 MIDIParam* MIDIParamVector::getParamFromCC(int32_t cc) {
@@ -33,6 +34,7 @@ MIDIParam* MIDIParamVector::getOrCreateParamFromCC(int32_t cc, int32_t defaultVa
 	}
 	MIDIParam* param = insertParam(i);
 	if (param != nullptr) {
+		ParamCollection::noteSetChanged(); // a lane to play: its clip's player re-keys at the next block start
 		param->cc = cc;
 		// Write the store (the CC's inline nodes_) too, so a learned-then-saved CC persists this value from the
 		// store, not the engine cursor.

@@ -138,6 +138,9 @@ void PlayedSetCore::recount_automation() {
 }
 
 bool PlayedSetCore::interpolating_low() const {
+	if (interpolating_flag_ >= 0) {
+		return interpolating_flag_ != 0;
+	}
 	for (const PlayedSlot& slot : slots_.first(static_cast<std::size_t>(std::min(count_, 32)))) {
 		if (slot.state.interpolating()) {
 			return true;
@@ -181,8 +184,27 @@ void PlayedSetCore::poison_cursors() const {
 	for (const PlayedSlot& slot : slots_.first(static_cast<std::size_t>(count_))) {
 		if (source_.base_held(slot.key)) {
 			if (AutoParam* cursor = manager_cursor(source_, slot.key)) {
+				if (cursor->play_state().value != kPoison) {
+					slot.unpoisoned = cursor->play_state().value; // what a device's cursor holds (an interaction write)
+					slot.poisoned = true;
+				}
 				cursor->setPlayed(kPoison);
 			}
+		}
+	}
+}
+
+void PlayedSetCore::restore_cursors() const {
+	if (!source_.bound()) {
+		return;
+	}
+	for (const PlayedSlot& slot : slots_.first(static_cast<std::size_t>(count_))) {
+		if (slot.poisoned) {
+			if (AutoParam* cursor = manager_cursor(source_, slot.key);
+			    cursor != nullptr && cursor->play_state().value == kPoison) {
+				cursor->setPlayed(slot.unpoisoned);
+			}
+			slot.poisoned = false;
 		}
 	}
 }

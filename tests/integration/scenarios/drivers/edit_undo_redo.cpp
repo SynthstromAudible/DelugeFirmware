@@ -75,6 +75,7 @@
 #include "model/instrument/kit.h"
 #include "model/instrument/live_note.h"
 #include "model/instrument/melodic_instrument.h"
+#include "model/instrument/midi_instrument.h"
 #include "model/model_stack.h"
 #include "model/note/copied_note_row.h"
 #include "model/note/note.h"
@@ -95,6 +96,7 @@
 #include "modulation/automation/auto_param.h"
 #include "modulation/automation/record_events.h"
 #include "modulation/automation/working_copies.h"
+#include "modulation/midi/midi_param_collection.h"
 #include "modulation/params/arp_param_set.h"
 #include "modulation/params/lane_publication.h"
 #include "modulation/params/lane_snapshot.h"
@@ -122,6 +124,7 @@
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
 #include "ui/scenes/bind/ports/note_writes.h"
+#include "util/output_trace.h"
 #include "util/render_model_writes.h"
 #include "util/structural_edit_probe.h"
 
@@ -6648,6 +6651,56 @@ void expressionRoomTarget(Song* song) {
 	}
 }
 
+// A playing MIDI clip's CC lanes play from its instrument's clip player: an edit to one sends one CC, from the
+// player, none from the collection's notify; a CC lane made while it plays is played from the next block start.
+void midiClipCCsTarget(Song* song) {
+	namespace players = deluge::players;
+	std::fprintf(io.out, "# target midi-clip-ccs\n");
+	const auto block = [&] {
+		AudioExcludedSection section;
+		players::playBlock(*song);
+	};
+	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+		if (output->type != OutputType::MIDI_OUT || output->getActiveClip() == nullptr) {
+			continue;
+		}
+		auto& midi = *static_cast<MIDIInstrument*>(output);
+		auto* clip = static_cast<InstrumentClip*>(output->getActiveClip());
+		MIDIParamCollection* ccs = clip->paramManager.getMIDIParamCollection();
+		if (ccs == nullptr) {
+			continue;
+		}
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithThreeMainThings* owner = setupModelStackWithThreeMainThingsButNoNoteRow(
+		    memory, song, deluge::model::owner_of(midi), clip, &clip->paramManager);
+		ParamCollectionSummary* summary = clip->paramManager.getMIDIParamCollectionSummary();
+		ModelStackWithAutoParam* lane =
+		    ccs->getAutoParamFromId(owner->addParamCollectionAndId(ccs, summary, 74), true); // made if absent
+		if (lane == nullptr || lane->autoParam == nullptr) {
+			continue;
+		}
+		block();
+		check(ccs->binding() == &midi.clip_player() && midi.clip_player().played(*ccs, 74).has_value(),
+		      "midi-clip-ccs: a CC lane made while playing plays from its instrument");
+		const std::optional<deluge::project::ParamAddress> address = deluge::edits::addressFor(*lane);
+		if (!address || !lane->laneView().empty()) {
+			continue; // an unautomated lane: one edit is one value change
+		}
+		const int32_t value = players::shownValue(*lane) ^ 0x40000000;
+		const uint32_t sentBefore = deluge::output_trace::midi.count;
+		deluge::edits::Context ctx{*song, song->project};
+		deluge::edits::SetParamValue edit{*address, value, 0, 0, deluge::edits::SetParamValue::Resolve::WRITE};
+		if (deluge::edits::apply(ctx, edit) != Error::NONE) {
+			continue;
+		}
+		check(deluge::output_trace::midi.count - sentBefore == (song->isOutputActiveInArrangement(&midi) ? 1u : 0u),
+		      "midi-clip-ccs: one CC sent for one edit");
+		check(players::shownValue(*lane) == value, "midi-clip-ccs: the player plays the edit");
+		actionLogger.deleteAllLogs();
+		return;
+	}
+}
+
 // One reaction per change: an edit to a playing sound's patched param reacts once, from its player.
 void playerReactionTarget(Song* song) {
 	namespace players = deluge::players;
@@ -8280,6 +8333,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	releaseCancelsOnceTarget(song);
 	expressionRowsFollowEditsTarget(song);
 	expressionRoomTarget(song);
+	midiClipCCsTarget(song);
 	playerReactionTarget(song);
 	playerShownTarget(song);
 	playerCommandRaceTarget(song);

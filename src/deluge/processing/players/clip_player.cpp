@@ -23,12 +23,18 @@
 #include "model/instrument/expression_receiver.h"
 #include "model/instrument/instrument.h"
 #include "model/instrument/melodic_instrument.h"
+#include "model/instrument/midi_instrument.h"
 #include "model/note/note_row.h"
+#include "model/song/song.h"
+#include "modulation/automation/auto_param.h"
+#include "modulation/midi/midi_param_collection.h"
+#include "modulation/params/arp_param_set.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "playback/playback_handler.h"
 #include "processing/players/player_block.h"
 #include "processing/players/player_commands.h"
+#include "processing/players/playing_value.h"
 #include <array>
 #include <optional>
 
@@ -91,6 +97,8 @@ bool ClipPlayer::reserve_rows(int32_t rows) {
 }
 
 void ClipPlayer::bind_block(Block& block, const BlockKind& kind, ParamCollection& collection, NoteRow* row) {
+	std::array<int32_t, kCCSlots> scratch{};
+	const std::span<const int32_t> keys = kind.keys(collection, scratch);
 	if (Binding* previous = collection.binding(); previous != nullptr && previous != this) {
 		previous->sourceGone(collection); // one player per set
 	}
@@ -99,9 +107,31 @@ void ClipPlayer::bind_block(Block& block, const BlockKind& kind, ParamCollection
 	block.row = row;
 	block.is_row = row != nullptr;
 	const Position at = positionOf(clip_, row);
-	block.engine.reset(at);
+	if (ParamManagerForTimeline& manager = row != nullptr ? row->paramManager : clip_->paramManager;
+	    kind.keeps_manager_schedule) {
+		block.engine.take_schedule(at, manager.ticksTilNextEvent, manager.ticksSkipped);
+	}
+	else {
+		block.engine.reset(at);
+	}
 	block.set().listen(&block, kind.kind);
-	block.set().bind(PublishedSource{collection}, kind.keys(collection), at, {});
+	block.set().bind(PublishedSource{collection}, keys, at, {});
+	if (kind.keeps_manager_schedule) {
+		// The manager's interpolating flag as its summary holds it: the next step's tick by ticks follows it
+		ParamManagerForTimeline& manager = row != nullptr ? row->paramManager : clip_->paramManager;
+		for (ParamCollectionSummary* summary = manager.summaries; summary->paramCollection != nullptr; summary++) {
+			if (summary->paramCollection == &collection) {
+				block.set().mirror_interpolating(summary->whichParamsAreInterpolating[0] != 0u);
+			}
+		}
+		// It carries on from the manager's cursors as they stand (a launch's seek has just set them, the set still
+		// unbound), as the manager would have: no step reports a change the manager would not have made
+		for (int32_t slot = 0; slot < block.set().count(); slot++) {
+			if (const AutoParam* cursor = collection.cursorFor(block.set().key(slot))) {
+				block.set().state(slot) = cursor->play_state();
+			}
+		}
+	}
 	collection.setBinding(this);
 }
 
@@ -110,11 +140,69 @@ void ClipPlayer::for_each_bound(Fn fn) {
 	if (mono_.set().bound()) {
 		fn(mono_);
 	}
+	if (ccs_.set().bound()) {
+		fn(ccs_);
+	}
+	if (clip_arp_.set().bound()) {
+		fn(clip_arp_);
+	}
 	for (int32_t i = 0; i < rows_bound_; i++) {
 		if (rows_[i]->set().bound()) {
 			fn(*rows_[i]);
 		}
 	}
+}
+
+void ClipPlayer::bind_clip_block(Block& block, const BlockKind& kind, ParamCollection* set) {
+	const auto release = [&] {
+		if (!block.set().bound()) {
+			return;
+		}
+		ParamCollection* old = block.set().source().collection();
+		old->notePlayedTo(block.engine.at().pos, block.engine.at().length);
+		if (old->binding() == this) {
+			old->setBinding(nullptr);
+		}
+		block.set().unbind();
+	};
+	if (set == nullptr) {
+		release();
+		return;
+	}
+	if (block.set().source().collection() != set) {
+		release();
+		bind_block(block, kind, *set, nullptr);
+		return;
+	}
+	// The same set: re-keyed where its lanes changed (a CC lane made while playing), each kept slot where it stands
+	std::array<int32_t, kCCSlots> scratch{};
+	const std::span<const int32_t> keys = kind.keys(*set, scratch);
+	bool same = std::cmp_equal(keys.size(), block.set().count());
+	for (std::size_t k = 0; same && k < keys.size(); k++) {
+		same = block.set().key(static_cast<int32_t>(k)) == keys[k];
+	}
+	if (same) {
+		return;
+	}
+	std::array<int32_t, kCCSlots> keptKeys{};
+	std::array<project::lane_play::PlayState, kCCSlots> keptStates{};
+	const auto keptCount = static_cast<std::size_t>(block.set().count());
+	block.set().copy_cursors(keptKeys, keptStates);
+	const Position at = block.engine.at();
+	block.set().bind(PublishedSource{*set}, keys, at, {});
+	(void)block.set().keep_from(std::span{keptKeys}.first(keptCount), std::span{keptStates}.first(keptCount));
+}
+
+void ClipPlayer::keys_changed(const ParamCollection& collection) {
+	Block* block = block_of(collection);
+	if (block == nullptr || block->kind == nullptr) {
+		return;
+	}
+	std::optional<AudioExcludedSection> section;
+	if (!memory::onRenderTier()) {
+		section.emplace();
+	}
+	bind_clip_block(*block, *block->kind, const_cast<ParamCollection*>(&collection));
 }
 
 void ClipPlayer::bind(InstrumentClip* clip) {
@@ -140,6 +228,13 @@ void ClipPlayer::bind(InstrumentClip* clip) {
 	else if (mono_.set().bound()) {
 		mono_.set().unbind();
 	}
+	// A MIDI clip's CCs, a MIDI or CV clip's own arp set
+	const OutputType type = clip_->output != nullptr ? clip_->output->type : OutputType::NONE;
+	bind_clip_block(ccs_, kClipCCs,
+	                type == OutputType::MIDI_OUT ? clip_->paramManager.getMIDIParamCollection() : nullptr);
+	bind_clip_block(clip_arp_, kClipArp,
+	                type == OutputType::MIDI_OUT || type == OutputType::CV ? clip_->paramManager.getArpParamSet()
+	                                                                       : nullptr);
 	// The same clip again (its rows changed): a row whose set is played already keeps its block and where it stands,
 	// pointed at the row where it now is; a block whose set is gone is freed; a new row takes a free block where there
 	// is room, and is otherwise left to its manager (never taking a bound row's block)
@@ -227,6 +322,8 @@ void ClipPlayer::unbind() {
 		block.row = nullptr;
 	};
 	release(mono_);
+	release(ccs_);
+	release(clip_arp_);
 	for (int32_t i = 0; i < rows_bound_; i++) {
 		release(*rows_[i]);
 	}
@@ -241,6 +338,18 @@ bool ClipPlayer::plays(const InstrumentClip& clip) const {
 	ParamCollection* own =
 	    clipExpressionPlayed(clip) ? const_cast<InstrumentClip&>(clip).paramManager.getExpressionParamSet() : nullptr;
 	if (own != nullptr ? mono_.set().source().collection() != own : mono_.set().bound()) {
+		return false;
+	}
+	auto& manager = const_cast<InstrumentClip&>(clip).paramManager;
+	const OutputType type = clip.output != nullptr ? clip.output->type : OutputType::NONE;
+	MIDIParamCollection* ccs = type == OutputType::MIDI_OUT ? manager.getMIDIParamCollection() : nullptr;
+	if (ccs != nullptr ? (ccs_.set().source().collection() != ccs
+	                      || std::cmp_not_equal(std::min(ccs->params.size(), kCCSlots), ccs_.set().count()))
+	                   : ccs_.set().bound()) {
+		return false; // its CC lanes changed (made or gone) since it bound them
+	}
+	ParamCollection* arp = type == OutputType::MIDI_OUT || type == OutputType::CV ? manager.getArpParamSet() : nullptr;
+	if (arp != nullptr ? clip_arp_.set().source().collection() != arp : clip_arp_.set().bound()) {
 		return false;
 	}
 	int32_t played = 0;
@@ -282,6 +391,18 @@ void ClipPlayer::tick_samples(int32_t samples) {
 	});
 }
 
+std::optional<arp::Values> ClipPlayer::arp_values() const {
+	if (!clip_arp_.set().bound()) {
+		return std::nullopt;
+	}
+	arp::Values values;
+	for (std::size_t i = 0; i < arp::kParamCount; i++) {
+		const int32_t slot = clip_arp_.set().slot_of(static_cast<int32_t>(i));
+		values.words[i] = slot >= 0 ? clip_arp_.set().value(slot) : 0;
+	}
+	return values;
+}
+
 const NoteRow* ClipPlayer::row_of(const ParamCollection& collection) const {
 	const_cast<ClipPlayer*>(this)->repoint();
 	const Block* block = block_of(collection);
@@ -305,8 +426,10 @@ void ClipPlayer::poison() const {
 }
 
 ClipPlayer::Block* ClipPlayer::block_of(const ParamCollection& collection) {
-	if (mono_.set().bound() && mono_.set().source().collection() == &collection) {
-		return &mono_;
+	for (Block* block : {static_cast<Block*>(&mono_), static_cast<Block*>(&ccs_), static_cast<Block*>(&clip_arp_)}) {
+		if (block->set().bound() && block->set().source().collection() == &collection) {
+			return block;
+		}
 	}
 	for (int32_t i = 0; i < rows_bound_; i++) {
 		if (rows_[i]->set().bound() && rows_[i]->set().source().collection() == &collection) {
@@ -408,8 +531,47 @@ void ClipPlayer::Block::changed(SetKind /*kind*/, int32_t key, int32_t old_value
 }
 
 namespace {
-std::span<const int32_t> expression_keys(const ParamCollection& /*collection*/) {
+std::span<const int32_t> expression_keys(const ParamCollection& /*collection*/, std::span<int32_t> /*scratch*/) {
 	return kKeys;
+}
+
+/// A MIDI clip's CC lanes, keyed by their CC numbers (those past the room are left out).
+std::span<const int32_t> cc_keys(const ParamCollection& collection, std::span<int32_t> scratch) {
+	const auto& ccs = static_cast<const MIDIParamCollection&>(collection);
+	const std::size_t count = std::min(ccs.params.size(), scratch.size());
+	for (std::size_t i = 0; i < count; i++) {
+		scratch[i] = ccs.params[i].cc;
+	}
+	return scratch.first(count);
+}
+
+/// A CC change is sent as the collection's notify sent it: through its instrument, while its output plays.
+void react_cc(ClipPlayer& player, NoteRow* /*row*/, int32_t key, int32_t old_value, int32_t new_value) {
+	InstrumentClip& clip = *player.clip();
+	auto* instrument = static_cast<MIDIInstrument*>(clip.output);
+	if (currentSong != nullptr && currentSong->isOutputActiveInArrangement(instrument)) {
+		instrument->ccValueChanged(key, old_value, new_value);
+	}
+	clip.paramManager.tellViewPlayedValueChanged();
+}
+
+constexpr std::array<int32_t, arp::kParamCount> kArpKeys = [] {
+	std::array<int32_t, arp::kParamCount> keys{};
+	for (std::size_t i = 0; i < arp::kParamCount; i++) {
+		keys[i] = static_cast<int32_t>(i);
+	}
+	return keys;
+}();
+
+std::span<const int32_t> arp_keys(const ParamCollection& collection, std::span<int32_t> /*scratch*/) {
+	const auto count =
+	    static_cast<std::size_t>(const_cast<ParamSet&>(static_cast<const ParamSet&>(collection)).getNumParams());
+	return std::span<const int32_t>{kArpKeys}.first(std::min(count, kArpKeys.size()));
+}
+
+/// A clip's arp set is read each block by its arpeggiator: a change raises the view flag alone.
+void react_arp(ClipPlayer& player, NoteRow* row, int32_t /*key*/, int32_t /*old_value*/, int32_t /*new_value*/) {
+	(row != nullptr ? row->paramManager : player.clip()->paramManager).tellViewPlayedValueChanged();
 }
 
 /// The receiver the set's manager told, as ExpressionParamSet::notifyParamModifiedInSomeWay does: the row's drum, or
@@ -436,8 +598,10 @@ void react_expression(ClipPlayer& player, NoteRow* row, int32_t key, int32_t old
 } // namespace
 
 const BlockKind kMonoExpression{
-    .kind = SetKind::EXPRESSION, .keys = &expression_keys, .react = &react_expression, .reports_seek = false};
+    .kind = SetKind::EXPRESSION, .keys = &expression_keys, .react = &react_expression, .keeps_manager_schedule = false};
 const BlockKind kRowExpression{
-    .kind = SetKind::EXPRESSION, .keys = &expression_keys, .react = &react_expression, .reports_seek = false};
+    .kind = SetKind::EXPRESSION, .keys = &expression_keys, .react = &react_expression, .keeps_manager_schedule = false};
+const BlockKind kClipCCs{.kind = SetKind::CCS, .keys = &cc_keys, .react = &react_cc, .keeps_manager_schedule = true};
+const BlockKind kClipArp{.kind = SetKind::ARP, .keys = &arp_keys, .react = &react_arp, .keeps_manager_schedule = false};
 
 } // namespace deluge::players
