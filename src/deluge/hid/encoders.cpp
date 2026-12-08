@@ -29,8 +29,8 @@ namespace deluge::hid::encoders {
 
 TaskID EncoderTaskID = -1;
 
-double ContinuousEncoder::calcNextKnobSpeed(int8_t offset) {
-	return acceleration_.advance(offset, getSystemTime(), kGoldEncoderAcceleration);
+int32_t ContinuousEncoder::scaledOffset(int8_t offset) {
+	return static_cast<int32_t>(offset * acceleration_.advance(offset, getSystemTime(), kGoldEncoderAcceleration));
 }
 
 // ── Named encoder globals ──────────────────────────────────────────────────

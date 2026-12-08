@@ -17,13 +17,7 @@
 
 #pragma once
 
-#include <cstdint>
-
 namespace deluge::hid::encoders {
-
-/// Last AudioEngine::audioSampleTimer tick at which a mod encoder changed.
-/// Written here and by view.cpp to reset the "turned recently" window.
-extern uint32_t timeModEncoderLastTurned[];
 
 /// Translate accumulated encoder ticks into UI actions.
 ///
