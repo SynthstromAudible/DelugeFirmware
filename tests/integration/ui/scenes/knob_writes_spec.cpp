@@ -4,6 +4,7 @@
 
 #include "model/edits/set_param_value.h"
 #include "model/project_bridge/param_held.h"
+#include "processing/players/playing_value.h"
 
 #include "gui/ui/shell_host/host_ports.h"
 #include "instruments/classic/cables.h"
@@ -53,7 +54,7 @@ bool turn(::Song& song, const ParamAddress& address, int32_t value) {
 std::optional<int32_t> value_at(::Song& song, const ParamAddress& address) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithAutoParam* stack = deluge::bridge::paramStackAt(song, address, memory);
-	return stack != nullptr ? std::optional{stack->autoParam->getCurrentValue()} : std::nullopt;
+	return stack != nullptr ? std::optional{deluge::players::shownValue(*stack)} : std::nullopt;
 }
 
 } // namespace

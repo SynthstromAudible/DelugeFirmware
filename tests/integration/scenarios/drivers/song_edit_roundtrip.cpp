@@ -807,7 +807,7 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 		auto setScalarOk = [](ParamManagerForTimeline& pm) {
 			auto ok = [](ParamSet* s) {
 				for (int32_t p = 0; p < s->getNumParams(); p++) {
-					if (s->docForParam(p)->current_value != s->params[p].played()) {
+					if (s->docForParam(p)->current_value != deluge::players::shownValue(*s, p)) {
 						return false;
 					}
 				}

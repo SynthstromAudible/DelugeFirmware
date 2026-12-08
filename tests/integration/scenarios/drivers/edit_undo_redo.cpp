@@ -6268,7 +6268,7 @@ void playerSwitchTarget(Song* song) {
 		      "player-switch: the switch re-derives the overridden lane");
 		check(patched.params[kKey].overriding() == managerOverride, "player-switch: the manager keeps its override");
 		// The value shown is the one that plays: the player's, not a value only the manager holds
-		const int32_t managerHeld = patched.params[kKey].getCurrentValue();
+		const int32_t managerHeld = deluge::players::shownValue(patched, kKey);
 		patched.params[kKey].setPlayed(synth.player().patched(kKey) ^ 0x5A5A);
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithAutoParam* lane =
@@ -7096,7 +7096,7 @@ void playerShownTarget(Song* song) {
 		const int32_t shown = players::shownValue(*tempo);
 		check(song->track_player().plays(song->paramManager)
 		          ? shown == song->track_player().unpatched(deluge::modulation::params::UNPATCHED_TEMPO)
-		          : shown == tempo->autoParam->getCurrentValue(),
+		          : shown == deluge::players::shownValue(*tempo),
 		      "player-shown: the song's params show their track player, or their manager where none plays them");
 	}
 }
@@ -8306,7 +8306,7 @@ bool plays_bases(ParamManager& manager) {
 			if (lane == nullptr) {
 				continue;
 			}
-			if (set.params[p].played() != lane->current_value
+			if (deluge::players::shownValue(set, p) != lane->current_value
 			    || set.params[p].isAutomated(*lane)
 			           != ((summary.whichParamsAreAutomated[p >> 5] & (uint32_t{1} << (p & 31))) != 0)) {
 				return false;

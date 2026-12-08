@@ -27,6 +27,7 @@
 #include "playback/move_section.h"
 #include "playback/playback_handler.h"
 #include "processing/audio_output.h"
+#include "processing/players/playing_value.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 
@@ -257,14 +258,14 @@ describe lane_target("a lane target", ${
 			const std::optional<bridge::LaneTarget> lane = bridge::lane_exact(*f.song, address);
 			expect(lane.has_value()).to_be_true();
 			if (lane) {
-				const int32_t before = lane->auto_param->getCurrentValue();
+				const int32_t before = deluge::players::shownValue(*lane->collection, lane->param_id);
 				AutoParamState state;
 				state.value = before + 1000;
 				state.base = before + 1000;
 				lane->auto_param->swapState(&state, *lane);
-				expect(lane->auto_param->getCurrentValue()).to_equal(before + 1000);
+				expect(deluge::players::shownValue(*lane->collection, lane->param_id)).to_equal(before + 1000);
 				lane->auto_param->swapState(&state, *lane);
-				expect(lane->auto_param->getCurrentValue()).to_equal(before);
+				expect(deluge::players::shownValue(*lane->collection, lane->param_id)).to_equal(before);
 			}
 			spec::make_current(nullptr);
 		});

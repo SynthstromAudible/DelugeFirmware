@@ -4,6 +4,7 @@
 // plays where automation moves it.
 
 #include "gui/ui/shell_host/host_ports.h"
+#include "processing/players/playing_value.h"
 #include "ui/scenes/bind/dispatch.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
@@ -63,7 +64,7 @@ constexpr Target kChainLpf{.kind = Target::Kind::PARAM,
 std::optional<int32_t> playing(Song& song, const ParamAddress& address) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithAutoParam* stack = deluge::bridge::paramStackAt(song, address, memory);
-	return stack != nullptr ? std::optional{stack->autoParam->getCurrentValue()} : std::nullopt;
+	return stack != nullptr ? std::optional{deluge::players::shownValue(*stack)} : std::nullopt;
 }
 
 /// Writes @p word through the app's sink at @p where; whether the engine and the record then hold it.

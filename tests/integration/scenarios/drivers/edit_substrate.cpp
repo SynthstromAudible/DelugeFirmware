@@ -21,6 +21,7 @@
 #include "model/edits/edit.h"
 #include "model/fx/chain_params.h"
 #include "model/project_bridge/param_held.h"
+#include "processing/players/playing_value.h"
 #include <cstdio>
 
 #include "memory/general_memory_allocator.h"
@@ -172,7 +173,7 @@ void testSetParamValuePilot(deluge::edits::Context& ctx) {
 	alignas(ModelStackWithAutoParam) char buf[MODEL_STACK_MAX_SIZE]{};
 	ModelStackWithAutoParam* ms = songStack(buf, ctx.song, kParam);
 
-	int32_t oldValue = ms->autoParam->getCurrentValue();
+	int32_t oldValue = deluge::players::shownValue(*ms);
 	int32_t newValue = oldValue + 100;
 
 	// 1. Mutation: engine value + owner store scalar both updated; scalar path (length 0).
@@ -181,7 +182,7 @@ void testSetParamValuePilot(deluge::edits::Context& ctx) {
 		                                  deluge::edits::SetParamValue::Resolve::EXACT};
 		check(deluge::edits::apply(ctx, edit) == Error::NONE, "pilot: apply succeeds");
 	}
-	check(ms->autoParam->getCurrentValue() == newValue, "pilot: engine currentValue updated");
+	check(deluge::players::shownValue(*ms) == newValue, "pilot: engine currentValue updated");
 	check(ms->doc()->current_value == newValue, "pilot: DOM store scalar updated");
 
 	// 2. Undo record: one open Action of the right type, holding a param Consequence.
@@ -204,7 +205,7 @@ void testSetParamValuePilot(deluge::edits::Context& ctx) {
 	check(actionLogger.firstAction[BEFORE] == action, "pilot: second turn coalesced into same Action");
 	check(action->nextAction == nullptr, "pilot: still exactly one Action");
 	check(action->firstConsequence == firstCons, "pilot: before-state not re-snapshotted");
-	check(ms->autoParam->getCurrentValue() == newValue + 100, "pilot: second value applied");
+	check(deluge::players::shownValue(*ms) == newValue + 100, "pilot: second value applied");
 	// Invariant: the Edit's pre-log recorded exactly one ConsequenceParamChange, and the
 	// interior log at auto_param.cpp did NOT add a second (containsConsequenceParamChange dedupe).
 	// This is why the interior log is redundant for every Edit path — only the recorded-input MPE
@@ -221,7 +222,7 @@ void testSetParamValuePilot(deluge::edits::Context& ctx) {
 	// ConsequenceParamChange::revert, which swaps back the engine value + automation nodes; it does not
 	// restore the DOM store scalar (step 1 pins the forward store sync).
 	actionLogger.revert(BEFORE, /*updateVisually=*/false, /*doNavigation=*/false);
-	check(ms->autoParam->getCurrentValue() == oldValue, "pilot: undo restores engine value");
+	check(deluge::players::shownValue(*ms) == oldValue, "pilot: undo restores engine value");
 	check(actionLogger.firstAction[BEFORE] == nullptr, "pilot: undo emptied the do-queue");
 
 	// 5. No-op guard: re-applying the restored current value changes nothing, so no interior
@@ -229,7 +230,7 @@ void testSetParamValuePilot(deluge::edits::Context& ctx) {
 	//    pumps AudioEngine::routine, which this bare unit harness does not initialise; the redo-queue
 	//    Action is simply left to leak at process exit.)
 	{
-		deluge::edits::SetParamValue edit{*deluge::edits::addressFor(*ms), ms->autoParam->getCurrentValue(), 0, 0,
+		deluge::edits::SetParamValue edit{*deluge::edits::addressFor(*ms), deluge::players::shownValue(*ms), 0, 0,
 		                                  deluge::edits::SetParamValue::Resolve::EXACT};
 		deluge::edits::apply(ctx, edit);
 	}
@@ -248,11 +249,11 @@ void testSetParamValueRegionAndFlag(deluge::edits::Context& ctx) {
 	alignas(ModelStackWithAutoParam) char buf[MODEL_STACK_MAX_SIZE]{};
 	ModelStackWithAutoParam* ms = songStack(buf, ctx.song, kParam);
 
-	int32_t target = ms->autoParam->getCurrentValue() + 250;
+	int32_t target = deluge::players::shownValue(*ms) + 250;
 	deluge::edits::SetParamValue edit{
 	    *deluge::edits::addressFor(*ms), target, 0, 0, deluge::edits::SetParamValue::Resolve::EXACT, false};
 	check(deluge::edits::apply(ctx, edit) == Error::NONE, "region/flag: apply succeeds");
-	check(ms->autoParam->getCurrentValue() == target, "region/flag: value applied");
+	check(deluge::players::shownValue(*ms) == target, "region/flag: value applied");
 }
 
 // DeleteParamAutomation funnels the AUTOMATION_DELETE sites. Seed automation, delete via the Edit,
@@ -299,7 +300,7 @@ void testParamEditsByAddressUndo(deluge::edits::Context& ctx) {
 	// The bare song's own params have no record yet: the engine's view of the lane (doc()) holds what it plays.
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithAutoParam* lane = deluge::bridge::paramStackAt(ctx.song, address, memory);
-	check(lane != nullptr && lane->autoParam->getCurrentValue() == 0x12345678, "by address: the param plays the turn");
+	check(lane != nullptr && deluge::players::shownValue(*lane) == 0x12345678, "by address: the param plays the turn");
 	if (lane == nullptr) {
 		return;
 	}
@@ -375,7 +376,7 @@ void testSetupWrite(deluge::edits::Context& ctx) {
 	check(actionLogger.firstAction[BEFORE] == nullptr, "setup: no undo step");
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithAutoParam* lane = deluge::bridge::paramStackExact(ctx.song, address, memory);
-	check(lane != nullptr && lane->autoParam->getCurrentValue() == 123456789, "setup: the value is written");
+	check(lane != nullptr && deluge::players::shownValue(*lane) == 123456789, "setup: the value is written");
 	check(lane != nullptr && lane->doc()->nodes.empty(), "setup: no automation");
 }
 
@@ -433,7 +434,7 @@ void testInlinePokeCharacterization(deluge::edits::Context& ctx) {
 		                                  deluge::edits::SetParamValue::Resolve::EXACT};
 		check(deluge::edits::apply(ctx, edit) == Error::NONE, "characterize/scalar: apply succeeds");
 	}
-	check(ms->autoParam->getCurrentValue() == 0x40000000, "characterize/scalar: engine cursor == value");
+	check(deluge::players::shownValue(*ms) == 0x40000000, "characterize/scalar: engine cursor == value");
 	// FINDING: the in-line SCALAR poke keeps the model store's current_value in sync (also asserted by the
 	// SetParamValue edit's step 1). So applyPatch's scalar path is a plain current_value write; no nodes are created
 	// for an unautomated param.
@@ -452,7 +453,7 @@ void testInlinePokeCharacterization(deluge::edits::Context& ctx) {
 		check(deluge::edits::apply(ctx, edit) == Error::NONE, "characterize/region: apply succeeds");
 	}
 	deluge::project::DocAutoParam* doc = ms->doc();
-	check(ms->autoParam->getCurrentValue() == 0x20000000, "characterize/region: engine cursor == value");
+	check(deluge::players::shownValue(*ms) == 0x20000000, "characterize/region: engine cursor == value");
 	check(doc->current_value == 0x20000000, "characterize/region: model current_value synced");
 	// Region write homogenizes [0,96) to a flat segment. PIN the exact node vector the event-patch must reproduce
 	// (values below filled from the actual run — this spec locks the true current transition).
@@ -513,11 +514,11 @@ void testParamSnapshotEquivalence(deluge::edits::Context& ctx, ::Song* engineSon
 	// projectScalarFromStore derives the engine cursor from the store. Clear the nodes so
 	// this is the scalar shape, write a fresh store current_value, then project — the engine cursor must track it.
 	store->nodes.erase(store->nodes.begin(), store->nodes.end());
-	int32_t prev = ms->autoParam->getCurrentValue();
+	int32_t prev = deluge::players::shownValue(*ms);
 	store->current_value = 0x33333333;
 	ms->autoParam->projectScalarFromStore(deluge::bridge::target_of(*ms, addr), prev,
 	                                      /*isPlaying=*/false);
-	check(ms->autoParam->getCurrentValue() == 0x33333333, "projectScalarFromStore: engine cursor synced from store");
+	check(deluge::players::shownValue(*ms) == 0x33333333, "projectScalarFromStore: engine cursor synced from store");
 }
 
 // SetParamValue::apply writes the STOPPED-TRANSPORT region store model-first: it
@@ -553,12 +554,12 @@ void testRegionFlipViaApply(deluge::edits::Context& ctx, ::Song* engineSong, Tim
 	check(store->nodes[0].pos == 0 && store->nodes[0].value == 0x20000000, "region-flip: node0 == value");
 	check(store->nodes[1].pos == 96 && store->nodes[1].value == 0x40000000, "region-flip: node1 == pre-region value");
 	check(store->current_value == 0x20000000, "region-flip: model current_value synced");
-	check(ms->autoParam->getCurrentValue() == 0x20000000, "region-flip: engine cursor synced");
+	check(deluge::players::shownValue(*ms) == 0x20000000, "region-flip: engine cursor synced");
 
 	// Undo restores the pre-mutation state (the snapshot was captured before applyPatch): nodes cleared.
 	actionLogger.revert(BEFORE, /*updateVisually=*/false, /*doNavigation=*/false);
 	check(store->nodes.empty(), "region-flip: undo cleared the nodes");
-	check(ms->autoParam->getCurrentValue() == 0x40000000, "region-flip: undo restored engine value");
+	check(deluge::players::shownValue(*ms) == 0x40000000, "region-flip: undo restored engine value");
 }
 
 // SetParamValue::apply writes the SCALAR store model-first: on a resolvable lane it calls
@@ -580,7 +581,7 @@ void testScalarFlipViaApply(deluge::edits::Context& ctx, ::Song* engineSong, Tim
 	deluge::project::DocAutoParam* store = ms->doc(); // relocate the lane into the model tree
 	check(store != nullptr && ctx.model.resolveParam(addr) == store, "scalar-flip: store resolves (model-first path)");
 
-	int32_t oldValue = ms->autoParam->getCurrentValue();
+	int32_t oldValue = deluge::players::shownValue(*ms);
 	int32_t newValue = oldValue + 12345;
 
 	{
@@ -590,12 +591,12 @@ void testScalarFlipViaApply(deluge::edits::Context& ctx, ::Song* engineSong, Tim
 	// Model-first: applyPatch wrote the store; projectScalarFromStore synced the engine cursor from it.
 	check(store->current_value == newValue,
 	      "scalar-flip: model store current_value updated (applyPatch is the writer)");
-	check(ms->autoParam->getCurrentValue() == newValue, "scalar-flip: engine cursor synced (projectScalarFromStore)");
+	check(deluge::players::shownValue(*ms) == newValue, "scalar-flip: engine cursor synced (projectScalarFromStore)");
 	check(store->nodes.empty(), "scalar-flip: unautomated scalar -> no nodes");
 
 	// Undo path: the Edit's pre-log recorded the before-state, so revert restores the engine value.
 	actionLogger.revert(BEFORE, /*updateVisually=*/false, /*doNavigation=*/false);
-	check(ms->autoParam->getCurrentValue() == oldValue, "scalar-flip: undo restores engine value");
+	check(deluge::players::shownValue(*ms) == oldValue, "scalar-flip: undo restores engine value");
 }
 
 } // namespace

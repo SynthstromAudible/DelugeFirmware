@@ -5,6 +5,7 @@
 
 #include "gui/ui/shell_host/host_ports.h"
 #include "instruments/classic/cable_acceptance.h"
+#include "processing/players/playing_value.h"
 
 #include "instruments/classic/params.h"
 #include "instruments/classic/settings.h"
@@ -198,13 +199,13 @@ describe cable_acceptance_coherence("a sound's cable acceptance, against the run
 		                                         deluge::synth::CableTarget::param(params::LOCAL_DX7_LEVEL),
 		                                         deluge::synth::CablePolarity::BIPOLAR});
 		// Parked: kept, but no cable reaches it
-		expect(patched->params[params::LOCAL_OSC_A_VOLUME].played()).to_equal(0x12345678);
+		expect(deluge::players::shownValue(*patched, params::LOCAL_OSC_A_VOLUME)).to_equal(0x12345678);
 		expect(holds_cable(manager, PatchSource::LFO_GLOBAL_1, params::LOCAL_OSC_A_VOLUME)).to_equal(true);
 		expect(sound.maySourcePatchToParam(PatchSource::LFO_GLOBAL_1, params::LOCAL_OSC_A_VOLUME, &manager)
 		       == PatchCableAcceptance::DISALLOWED)
 		    .to_equal(true);
 		expect(mode(SynthMode::SUBTRACTIVE)).to_equal(true);
-		expect(patched->params[params::LOCAL_DX7_LEVEL].played()).to_equal(0x23456789);
+		expect(deluge::players::shownValue(*patched, params::LOCAL_DX7_LEVEL)).to_equal(0x23456789);
 		expect(holds_cable(manager, PatchSource::LFO_GLOBAL_2, params::LOCAL_DX7_LEVEL)).to_equal(true);
 		expect(sound.maySourcePatchToParam(PatchSource::LFO_GLOBAL_2, params::LOCAL_DX7_LEVEL, &manager)
 		       == PatchCableAcceptance::DISALLOWED)
@@ -213,8 +214,8 @@ describe cable_acceptance_coherence("a sound's cable acceptance, against the run
 		       == PatchCableAcceptance::DISALLOWED)
 		    .to_equal(false);
 		expect(mode(SynthMode::DX7)).to_equal(true);
-		expect(patched->params[params::LOCAL_OSC_A_VOLUME].played()).to_equal(0x12345678);
-		expect(patched->params[params::LOCAL_DX7_LEVEL].played()).to_equal(0x23456789);
+		expect(deluge::players::shownValue(*patched, params::LOCAL_OSC_A_VOLUME)).to_equal(0x12345678);
+		expect(deluge::players::shownValue(*patched, params::LOCAL_DX7_LEVEL)).to_equal(0x23456789);
 		expect(sound.maySourcePatchToParam(PatchSource::LFO_GLOBAL_2, params::LOCAL_DX7_LEVEL, &manager)
 		       == PatchCableAcceptance::DISALLOWED)
 		    .to_equal(false);

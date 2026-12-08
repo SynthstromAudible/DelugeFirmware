@@ -302,7 +302,7 @@ void automateVolume(InstrumentClip* clip) {
 	for (int32_t eighth = 1; eighth < 8; eighth += 2) {
 		(void)deluge::project::setNodeAtPos(*doc, loop * eighth / 8, (eighth - 4) << 27, eighth == 3);
 	}
-	deluge::bridge::notify_modified(*volume, volume->autoParam->getCurrentValue(), true, false, true);
+	deluge::bridge::notify_modified(*volume, deluge::players::shownValue(*volume), true, false, true);
 }
 
 /// A row of four notes in @p clip.
@@ -712,7 +712,7 @@ void move() {
 		// The move positioned the cursor on the shifted lane, not the one published before the shift
 		alignas(ModelStackWithAutoParam) char laneMemory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithAutoParam* volume = volumeLane(laneMemory);
-		g_cursorOnShiftedLane = volume->autoParam->played()
+		g_cursorOnShiftedLane = deluge::players::shownValue(*volume)
 		                        == deluge::project::getValueAtPos(
 		                            *volume->doc(), static_cast<uint32_t>(g_clip->getLivePos()), g_clip->loopLength());
 		break;

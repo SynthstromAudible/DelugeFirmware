@@ -35,6 +35,7 @@
 #include "modulation/params/param_set.h"
 #include "playback/playback_handler.h"
 #include "processing/audio_output.h"
+#include "processing/players/playing_value.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/mapping_table.h"
@@ -127,7 +128,7 @@ ModelStackWithAutoParam* stackOf(Song& song, const ParamAddress& address, void* 
 std::optional<int32_t> valueOf(Song& song, const ParamAddress& address) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	const ModelStackWithAutoParam* stack = stackOf(song, address, memory);
-	return stack != nullptr ? std::optional<int32_t>{stack->autoParam->getCurrentValue()} : std::nullopt;
+	return stack != nullptr ? std::optional<int32_t>{deluge::players::shownValue(*stack)} : std::nullopt;
 }
 
 /// @brief The lane's value as automation reads it at @p pos, or none where the song holds no such lane.
@@ -142,7 +143,7 @@ std::optional<int32_t> valueAtPos(Song& song, const ParamAddress& address, int32
 int32_t knobPosOf(Song& song, const ParamAddress& address) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithAutoParam* stack = stackOf(song, address, memory);
-	return stack != nullptr ? stack->paramCollection->paramValueToKnobPos(stack->autoParam->getCurrentValue(), stack)
+	return stack != nullptr ? stack->paramCollection->paramValueToKnobPos(deluge::players::shownValue(*stack), stack)
 	                        : INT32_MIN;
 }
 
@@ -424,7 +425,7 @@ struct Rig {
 ///        where the clip holds no expression.
 int32_t expression(Clip& clip, int32_t dimension) {
 	ExpressionParamSet* set = clip.paramManager.getExpressionParamSet();
-	return set != nullptr ? set->params[dimension].getCurrentValue() : 0;
+	return set != nullptr ? deluge::players::shownValue(*set, dimension) : 0;
 }
 
 /// @brief Hear MIDI on DIN channel 0 as @p output's own input, so it is offered what no knob consumes.

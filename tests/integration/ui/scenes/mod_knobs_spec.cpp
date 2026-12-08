@@ -37,6 +37,7 @@
 #include "model/project_bridge/param_held.h"
 #include "modulation/automation/record_events.h"
 #include "modulation/params/arp_param_set.h"
+#include "processing/players/playing_value.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node.h"
@@ -1421,7 +1422,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		const auto value_at = [](Song& song, const deluge::project::ParamAddress& address) -> std::optional<int32_t> {
 			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 			ModelStackWithAutoParam* stack = deluge::bridge::paramStackAt(song, address, memory);
-			return stack != nullptr ? std::optional{stack->autoParam->getCurrentValue()} : std::nullopt;
+			return stack != nullptr ? std::optional{deluge::players::shownValue(*stack)} : std::nullopt;
 		};
 		const std::optional<int32_t> vibrato_before = value_at(*synth.song, vibrato);
 		{
@@ -1561,7 +1562,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		const auto value_at = [&](const deluge::project::ParamAddress& address) -> std::optional<int32_t> {
 			alignas(ModelStackWithAutoParam) char at[MODEL_STACK_MAX_SIZE];
 			ModelStackWithAutoParam* stack = deluge::bridge::paramStackAt(*f.song, address, at);
-			return stack != nullptr ? std::optional{stack->autoParam->getCurrentValue()} : std::nullopt;
+			return stack != nullptr ? std::optional{deluge::players::shownValue(*stack)} : std::nullopt;
 		};
 		const std::optional<int32_t> session_before = value_at(lpf_on(*f.clip));
 		const std::optional<int32_t> recording_before = value_at(lpf_on(*recording));

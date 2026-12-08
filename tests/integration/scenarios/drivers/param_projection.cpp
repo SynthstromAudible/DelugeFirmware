@@ -33,6 +33,7 @@
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "processing/players/playing_value.h"
 #include "processing/sound/sound_drum.h"
 #include "project/backed_params.h"
 #include "project/param_automation.h"
@@ -160,7 +161,7 @@ void expectSameDoc(const deluge::project::DocAutoParam& a, const deluge::project
 // Compare a param at index `idx` across two ParamSets — the RT cursor (currentValue) plus the owner-resolved
 // node store. Replaces expectSameNodes for params that live in a set.
 void expectSameParamInSet(ParamSet* a, ParamSet* b, int32_t idx, const char* name) {
-	check(a->params[idx].played() == b->params[idx].played(), name);
+	check(deluge::players::shownValue(*a, idx) == deluge::players::shownValue(*b, idx), name);
 	expectSameDoc(*a->docForParam(idx), *b->docForParam(idx), name);
 }
 
@@ -192,7 +193,7 @@ void roundTrip(const char* name, int32_t currentValue, const std::vector<Node>& 
 // the store to match — exactly as a real read/edit does. (docForParam resolves the set's own store here.)
 void authorStoreFromEngine(ParamSet& s) {
 	for (int32_t p = 0; p < s.getNumParams(); p++) {
-		s.docForParam(p)->current_value = s.params[p].played();
+		s.docForParam(p)->current_value = deluge::players::shownValue(s, p);
 	}
 }
 void authorStoreFromEngine(ParamManagerForTimeline& pm) {
@@ -1285,7 +1286,8 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 				legacyReader.exitTag();
 			}
 		}
-		check(unp3->params[params::UNPATCHED_LPF_MORPH].played() != 0x5A5A, "ge-rt nested <lpf morph> is not read");
+		check(deluge::players::shownValue(*unp3, params::UNPATCHED_LPF_MORPH) != 0x5A5A,
+		      "ge-rt nested <lpf morph> is not read");
 	}
 
 	// The ExpressionParamSet (MPE) block serializes byte-identical to the engine's
@@ -1378,7 +1380,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		XMLDeserializer legacyReader(reinterpret_cast<uint8_t*>(legacyBuf), legacyLen);
 		legacyReader.openXMLFile("expressionData");
 		e3->readFromFile(legacyReader, esum3, 2147483647);
-		check(e3->params[2].played() == 0x00001A2B, "expr-rt legacy channelPressure loads");
+		check(deluge::players::shownValue(*e3, 2) == 0x00001A2B, "expr-rt legacy channelPressure loads");
 	}
 
 	// The Sound param block serializes byte-identical to the engine's Sound::writeParamsToFile
@@ -1511,9 +1513,9 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 			}
 		}
 		PatchedParamSet* set = pm.getPatchedParamSet();
-		check(set->params[params::LOCAL_DX7_LEVEL].played() == 0x40000000, "dx7Level read");
-		check(set->params[params::LOCAL_DX7_AMP_MOD].played() == 0x20000000, "dx7AmpMod read");
-		check(set->params[params::LOCAL_DX7_PITCH_ADJUST].played() == 0x10000000, "dx7PitchAdjust read");
+		check(deluge::players::shownValue(*set, params::LOCAL_DX7_LEVEL) == 0x40000000, "dx7Level read");
+		check(deluge::players::shownValue(*set, params::LOCAL_DX7_AMP_MOD) == 0x20000000, "dx7AmpMod read");
+		check(deluge::players::shownValue(*set, params::LOCAL_DX7_PITCH_ADJUST) == 0x10000000, "dx7PitchAdjust read");
 
 		ParamManagerForTimeline pmDoc;
 		check(pmDoc.setupWithPatching() == Error::NONE, "dx7 doc read setup");
