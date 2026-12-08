@@ -491,6 +491,7 @@ const config = defineConfig({
         ),
       ],
       customCss: ["./src/styles/global.css"],
+      routeMiddleware: "./src/routeData.ts",
       credits: true,
       components: {
         SocialIcons: "./src/components/SocialIcons.astro",
