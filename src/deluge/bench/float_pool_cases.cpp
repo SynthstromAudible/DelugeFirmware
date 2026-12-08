@@ -361,7 +361,7 @@ namespace {
 /// strides them (a cache line past the line's bytes, rounded), from the on-chip heap (RENDER), else SDRAM.
 HeapPool<FloatResonatorPool> float_resonator_pool_storage;
 constexpr std::size_t kResonatorStride =
-    (((synth::fp::ResonatorStage::line_bytes(synth::fp::ResonatorKind::STRING) + 31) / 32) * 32) + 32;
+    (((synth::fp::ResonatorStage::line_bytes(synth::fp::ResonatorKind::String) + 31) / 32) * 32) + 32;
 std::byte* resonator_lines() {
 	static std::byte* lines = [] {
 		const std::size_t bytes = ((4 + synth::fp::kFadeSlots) * kResonatorStride) // the pool's capacity
@@ -384,7 +384,7 @@ void resonator_pool_controls(const FloatResonatorPool::Part& part, FloatResonato
 	auto& s = std::get<0>(blocks);
 	s.frequency = (440.f * std::exp2(((part.on.note + vibrato) - 69.f) / 12.f)) / kRate;
 	s.decay = 2.f * kRate; // the engine's defaults: a 2 s ring, the pickup at 0.3
-	s.brightness = 0.125f;
+	s.brightness = 0.5f;   // the FIR's b = 0.125
 	s.position = 0.3f;
 	s.release_damping = 0.5f;
 	s.exciter_level = 0.8f;

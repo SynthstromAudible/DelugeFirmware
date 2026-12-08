@@ -119,7 +119,7 @@ describe float_resonator("the float instrument's resonator layers", ${
 	});
 
 	it("saves and reads its kinds", _ {
-		Resonant::State st = resonator_state({.exciter = sfp::ExciterKind::MALLET});
+		Resonant::State st = resonator_state({.exciter = sfp::ExciterKind::Mallet});
 		const auto value = Resonant::encode(st, {});
 		expect(*deluge::serialization::text_of(value.find("layers")->items()[0].find("engine")))
 		    .to_equal(std::string{"resonator"});
@@ -127,7 +127,7 @@ describe float_resonator("the float instrument's resonator layers", ${
 		expect(Resonant::decode(value, back, {}).has_value()).to_equal(true);
 		expect(deluge::serialization::first_difference(Resonant::encode(back, {}), value)).to_equal(std::string{});
 		expect(static_cast<int>(std::get<sfp::ResonatorSound>(back.layers[0].engine).exciter))
-		    .to_equal(static_cast<int>(sfp::ExciterKind::MALLET));
+		    .to_equal(static_cast<int>(sfp::ExciterKind::Mallet));
 	});
 
 	it("refuses an exciter it doesn't know", _ {
@@ -158,17 +158,17 @@ describe float_resonator("the float instrument's resonator layers", ${
 	});
 
 	it("saves the kinds as their new words", _ {
-		const auto value = ResonatorRow::encode_sound({.exciter = sfp::ExciterKind::MALLET, .resonator = sfp::ResonatorKind::STRING});
+		const auto value = ResonatorRow::encode_sound({.exciter = sfp::ExciterKind::Mallet, .resonator = sfp::ResonatorKind::String});
 		expect(*deluge::serialization::text_of(value.find("exciter"))).to_equal(std::string{"mallet"});
 		expect(*deluge::serialization::text_of(value.find("resonator"))).to_equal(std::string{"string"});
-		for (const sfp::ExciterKind kind : {sfp::ExciterKind::NOISE, sfp::ExciterKind::GRAINS}) {
-			sfp::ResonatorSound back{.exciter = sfp::ExciterKind::MALLET};
+		for (const sfp::ExciterKind kind : {sfp::ExciterKind::Noise, sfp::ExciterKind::Grains}) {
+			sfp::ResonatorSound back{.exciter = sfp::ExciterKind::Mallet};
 			expect(ResonatorRow::decode_sound(ResonatorRow::encode_sound({.exciter = kind}), back)).to_equal(true);
 			expect(static_cast<int>(back.exciter)).to_equal(static_cast<int>(kind));
 		}
-		expect(*deluge::serialization::text_of(ResonatorRow::encode_sound({.exciter = sfp::ExciterKind::NOISE}).find("exciter")))
+		expect(*deluge::serialization::text_of(ResonatorRow::encode_sound({.exciter = sfp::ExciterKind::Noise}).find("exciter")))
 		    .to_equal(std::string{"noise"});
-		expect(*deluge::serialization::text_of(ResonatorRow::encode_sound({.exciter = sfp::ExciterKind::GRAINS}).find("exciter")))
+		expect(*deluge::serialization::text_of(ResonatorRow::encode_sound({.exciter = sfp::ExciterKind::Grains}).find("exciter")))
 		    .to_equal(std::string{"grains"});
 	});
 
@@ -221,10 +221,10 @@ describe float_resonator("the float instrument's resonator layers", ${
 
 	it("plays the next note with the new exciter after an edit", _ {
 		const auto played = [](bool edited) {
-			ResRig rig{resonator_state(edited ? sfp::ResonatorSound{} : sfp::ResonatorSound{.exciter = sfp::ExciterKind::MALLET})};
+			ResRig rig{resonator_state(edited ? sfp::ResonatorSound{} : sfp::ResonatorSound{.exciter = sfp::ExciterKind::Mallet})};
 			std::ignore = run(rig, {}, 2);
 			if (edited) {
-				std::ignore = rig.inst.set_state(resonator_state({.exciter = sfp::ExciterKind::MALLET}));
+				std::ignore = rig.inst.set_state(resonator_state({.exciter = sfp::ExciterKind::Mallet}));
 			}
 			Script s;
 			s[0] = {note_on(1, 57)};
@@ -248,8 +248,8 @@ describe float_resonator("the float instrument's resonator layers", ${
 		edited.inst.on_main_thread();
 		expect(edited.inst.value(plugin::ParamId{kResonatorExciter})).to_equal(1.f);
 		expect(static_cast<int>(std::get<sfp::ResonatorSound>(edited.inst.state().layers[0].engine).exciter))
-		    .to_equal(static_cast<int>(sfp::ExciterKind::MALLET));
-		ResRig fresh{resonator_state({.exciter = sfp::ExciterKind::MALLET})};
+		    .to_equal(static_cast<int>(sfp::ExciterKind::Mallet));
+		ResRig fresh{resonator_state({.exciter = sfp::ExciterKind::Mallet})};
 		std::ignore = run(fresh, {}, 2);
 		Script s;
 		s[0] = {note_on(1, 57)};
@@ -311,7 +311,7 @@ describe float_resonator("the float instrument's resonator layers", ${
 		rig.inst.on_main_thread();
 		expect(static_cast<int>(rig.inst.state().layers[0].polyphony)).to_equal(5);
 		expect(static_cast<int>(std::get<sfp::ResonatorSound>(rig.inst.state().layers[0].engine).exciter))
-		    .to_equal(static_cast<int>(sfp::ExciterKind::GRAINS));
+		    .to_equal(static_cast<int>(sfp::ExciterKind::Grains));
 	});
 
 	it("applies a setting edit made while inactive to the sound the host loaded", _ {
@@ -321,7 +321,7 @@ describe float_resonator("the float instrument's resonator layers", ${
 		plugin::ProcessOut out{};
 		std::ignore = inst->process({.frames = 0, .events = events}, out);
 		expect(static_cast<int>(std::get<sfp::ResonatorSound>(inst->state().layers[0].engine).exciter))
-		    .to_equal(static_cast<int>(sfp::ExciterKind::MALLET));
+		    .to_equal(static_cast<int>(sfp::ExciterKind::Mallet));
 	});
 
 	it("applies a setting edit to a resonator state not yet taken over a warp one", _ {
@@ -333,7 +333,7 @@ describe float_resonator("the float instrument's resonator layers", ${
 		std::ignore = rig.inst.process({.frames = 0, .events = events}, out);
 		rig.inst.on_main_thread();
 		expect(static_cast<int>(std::get<sfp::ResonatorSound>(rig.inst.state().layers[0].engine).exciter))
-		    .to_equal(static_cast<int>(sfp::ExciterKind::GRAINS));
+		    .to_equal(static_cast<int>(sfp::ExciterKind::Grains));
 	});
 
 	it("lets a state the host loads win over a setting edit taken before it", _ {
@@ -341,10 +341,10 @@ describe float_resonator("the float instrument's resonator layers", ${
 		Script s;
 		s[0] = {setting(kResonatorExciter, 1.f)};
 		std::ignore = run(rig, s, 1);
-		expect(rig.inst.set_state(resonator_state({.exciter = sfp::ExciterKind::GRAINS}))).to_equal(true);
+		expect(rig.inst.set_state(resonator_state({.exciter = sfp::ExciterKind::Grains}))).to_equal(true);
 		rig.inst.on_main_thread();
 		expect(static_cast<int>(std::get<sfp::ResonatorSound>(rig.inst.state().layers[0].engine).exciter))
-		    .to_equal(static_cast<int>(sfp::ExciterKind::GRAINS));
+		    .to_equal(static_cast<int>(sfp::ExciterKind::Grains));
 	});
 
 	it("refuses a cable onto a setting", _ {
@@ -378,7 +378,7 @@ describe float_resonator("the float instrument's resonator layers", ${
 			std::vector<float> out;
 			for (std::size_t b = 0; b < 12; ++b) {
 				if (edited && b == 4) {
-					expect(rig.inst.set_state(resonator_state({.exciter = sfp::ExciterKind::MALLET}))).to_equal(true);
+					expect(rig.inst.set_state(resonator_state({.exciter = sfp::ExciterKind::Mallet}))).to_equal(true);
 				}
 				Script one;
 				if (s.contains(b)) {
