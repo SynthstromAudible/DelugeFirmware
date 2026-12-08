@@ -123,10 +123,6 @@ void ParamCollection::notifyParamModifiedInSomeWay(const deluge::bridge::LaneTar
 	deluge::model::onLaneChanged(lane, oldValue, automationChanged, automatedBefore, automatedNow);
 }
 
-deluge::players::SetKind ParamCollection::kind() const {
-	return deluge::players::SetKind::UNPATCHED;
-}
-
 bool ParamCollection::mayParamInterpolate(int32_t paramId) {
 	return true;
 }

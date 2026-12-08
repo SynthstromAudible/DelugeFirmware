@@ -62,13 +62,13 @@ void ArpParamSet::set_to_defaults() {
 deluge::arp::Values ArpParamSet::values() const {
 	deluge::arp::Values v;
 	for (std::size_t i = 0; i < deluge::arp::kParamCount; ++i) {
-		v.words[i] = params_[i].getCurrentValue();
+		v.words[i] = deluge::players::shownValue(*this, static_cast<int32_t>(i)); // what plays
 	}
 	return v;
 }
 
 int32_t ArpParamSet::word(deluge::plugin::ParamId id) const {
-	return params_[id.value].getCurrentValue();
+	return deluge::players::shownValue(*this, static_cast<int32_t>(id.value)); // what plays
 }
 
 void ArpParamSet::set_words(const deluge::arp::Values& values) {

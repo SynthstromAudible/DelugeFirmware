@@ -192,8 +192,9 @@ void MIDIParamCollection::stripAutomation() {
 	for (int32_t i = 0; i < std::ssize(params); i++) {
 		deluge::project::DocAutoParam& lane = *docForParam(i);
 		if (!lane.nodes.empty()) {
+			const int32_t playing = deluge::players::shownValue(*this, params[i].cc); // the value it plays, read first
 			lane.nodes.clear();
-			deluge::project::set_base(lane, params[i].param.played()); // it keeps the value it plays
+			deluge::project::set_base(lane, playing);
 		}
 	}
 }

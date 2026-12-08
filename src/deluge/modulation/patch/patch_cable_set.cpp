@@ -219,7 +219,9 @@ bool PatchCableSet::replaceRecords(Sound& sound, ParamManager& paramManager,
 	std::vector<Kept> kept;
 	kept.reserve(numPatchCables + 1);
 	for (int32_t c = 0; c < numPatchCables; c++) {
-		kept.push_back({records_[c], patchCables[c].param.played(), *docForParam(c)});
+		kept.push_back({records_[c],
+		                deluge::players::shownValue(*this, getParamId(patchCables[c].destination, patchCables[c].from)),
+		                *docForParam(c)});
 	}
 	if (restore != nullptr) {
 		kept.push_back({restore->cable, restore->lane.current_value, restore->lane});
@@ -851,8 +853,11 @@ void PatchCableSet::stripAutomation() {
 	for (int32_t c = 0; c < numUsablePatchCables; c++) {
 		deluge::project::DocAutoParam& lane = *docForParam(c);
 		if (!lane.nodes.empty()) {
+			// it keeps the depth it plays, read before its nodes go
+			const int32_t playing =
+			    deluge::players::shownValue(*this, getParamId(patchCables[c].destination, patchCables[c].from));
 			lane.nodes.clear();
-			deluge::project::set_base(lane, patchCables[c].param.played()); // it keeps the depth it plays
+			deluge::project::set_base(lane, playing);
 		}
 	}
 }

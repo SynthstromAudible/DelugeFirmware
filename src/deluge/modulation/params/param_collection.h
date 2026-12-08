@@ -133,7 +133,7 @@ public:
 	void notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& lane, int32_t oldValue, bool automationChanged,
 	                                  bool automatedBefore, bool automatedNow);
 	/// @brief Which kind of set this is (a player's slot layout and a change's reactions follow it).
-	[[nodiscard]] virtual deluge::players::SetKind kind() const;
+	[[nodiscard]] virtual deluge::players::SetKind kind() const { return deluge::players::SetKind::UNPATCHED; }
 	virtual ModelStackWithAutoParam* getAutoParamFromId(
 	    ModelStackWithParamId* modelStack,
 	    bool allowCreation = false) = 0; // You must not pass this any child class of ModelStackWithThreeMoreThings
