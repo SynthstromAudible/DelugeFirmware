@@ -44,6 +44,7 @@
 #include "processing/players/player_block.h"
 #include "processing/players/player_commands.h"
 #include "processing/players/playing_value.h"
+#include "processing/players/reaction_counts.h"
 #include "processing/sound/sound.h"
 #include "project/edit_guard.h"
 #include "project/param_automation.h"
@@ -645,6 +646,7 @@ void PatchedParamSet::notifyParamModifiedInSomeWay(const deluge::bridge::LaneTar
 		if (!automatedNow) {
 			if (lane.param_id == params::GLOBAL_REVERB_AMOUNT) {
 				AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
+				DELUGE_COUNT_REACTION(reverb_flag);
 			}
 		}
 	}
@@ -692,6 +694,7 @@ void ExpressionParamSet::notifyParamModifiedInSomeWay(const deluge::bridge::Lane
 	deluge::model::ExpressionReceiver receiver = deluge::model::expressionReceiverOf(*clip, noteRow);
 	if (receiver.drum != nullptr) {
 		if (oldValue != current_value) {
+			DELUGE_COUNT_REACTION(expression);
 			receiver.drum->polyphonicExpressionEventOnChannelOrNote(current_value, lane.param_id, noteRow->y(),
 			                                                        MIDICharacteristic::NOTE);
 		}
@@ -699,10 +702,12 @@ void ExpressionParamSet::notifyParamModifiedInSomeWay(const deluge::bridge::Lane
 	else if (receiver.melodic != nullptr
 	         && receiver.melodic->expressionChangeMatters(oldValue, current_value, lane.param_id)) {
 		if (noteRow != nullptr) {
+			DELUGE_COUNT_REACTION(expression);
 			receiver.melodic->polyphonicExpressionEventOnChannelOrNote(current_value, lane.param_id, noteRow->y(),
 			                                                           MIDICharacteristic::NOTE);
 		}
 		else {
+			DELUGE_COUNT_REACTION(expression);
 			receiver.melodic->monophonicExpressionEvent(current_value, lane.param_id);
 		}
 	}

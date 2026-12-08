@@ -66,6 +66,8 @@
 ///     in (deluge::effects::delay_off_silenced_blocks); the check requires none.
 ///   - `RS-DELAY-ARENA shortfalls=<n> regions=<r> jobs=<j>`: tapes the render could not take from the delay arena
 ///     (the check requires none), the regions it holds at the end, and how often its job maintained it.
+///   - `RS-REACTIONS lpf=<n> patching=<n> arp_rate=<n> reverb_flag=<n> expression=<n> cc_send=<n>`: the reactions to
+///     played values' changes, counted by kind whichever path made them; recorded with the render (`reactions`).
 ///   - `RS-PLAYER-BINDINGS stale=<n>`: blocks in which a player played other sets than its instance renders from with
 ///     no event announced, the walk playBlock no longer makes (host); a failure on any.
 ///   - `RS-STUTTER block=<b> begin|end owner=<o>` and `RS-STUTTER block=<b> rate=<v> owner=<o>`: a stutter begun or
@@ -162,6 +164,7 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/players/player_block.h"
 #include "processing/players/playing_value.h"
+#include "processing/players/reaction_counts.h"
 #include "scenarios/slot_coherence.h"
 #include "util/output_trace.h"
 #include "util/structural_edit_probe.h"
@@ -1803,6 +1806,11 @@ void report() {
 	       deluge::players::playerLateBinds);
 	printf("RS-PLAYER-TAKELOOP loops=%u kept=%u\n", deluge::players::playerTakeLoops,
 	       deluge::players::playerTakeLoopChanges);
+	{
+		const deluge::players::ReactionCounts& r = deluge::players::reactionCounts();
+		printf("RS-REACTIONS lpf=%u patching=%u arp_rate=%u reverb_flag=%u expression=%u cc_send=%u\n", r.lpf,
+		       r.patching, r.arp_rate, r.reverb_flag, r.expression, r.cc_send);
+	}
 	printf("RS-PLAYER-BINDINGS stale=%u\n", deluge::players::playerStaleBindings);
 	if (deluge::players::playerStaleBindings != 0) {
 		g_report.fail("PLAYER-BINDINGS an edit changed what a player should play without announcing it");

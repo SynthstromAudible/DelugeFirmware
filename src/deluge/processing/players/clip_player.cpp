@@ -35,6 +35,7 @@
 #include "processing/players/player_block.h"
 #include "processing/players/player_commands.h"
 #include "processing/players/playing_value.h"
+#include "processing/players/reaction_counts.h"
 #include <array>
 #include <optional>
 
@@ -613,15 +614,18 @@ void react_expression(ClipPlayer& player, NoteRow* row, int32_t key, int32_t old
 	const model::ExpressionReceiver receiver = model::expressionReceiverOf(clip, row);
 	if (receiver.drum != nullptr) {
 		if (old_value != new_value) {
+			DELUGE_COUNT_REACTION(expression);
 			receiver.drum->polyphonicExpressionEventOnChannelOrNote(new_value, key, row->y(), MIDICharacteristic::NOTE);
 		}
 	}
 	else if (receiver.melodic != nullptr && receiver.melodic->expressionChangeMatters(old_value, new_value, key)) {
 		if (row != nullptr) {
+			DELUGE_COUNT_REACTION(expression);
 			receiver.melodic->polyphonicExpressionEventOnChannelOrNote(new_value, key, row->y(),
 			                                                           MIDICharacteristic::NOTE);
 		}
 		else {
+			DELUGE_COUNT_REACTION(expression);
 			receiver.melodic->monophonicExpressionEvent(new_value, key);
 		}
 	}

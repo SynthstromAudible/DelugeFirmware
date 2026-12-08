@@ -21,6 +21,7 @@
 #include "model/project_bridge/param_held.h"
 #include "modulation/params/arp_param_set.h"
 #include "processing/players/player_block.h"
+#include "processing/players/reaction_counts.h"
 
 #include "bench/render_profile.h"
 #include "definitions_cxx.hpp"
@@ -467,6 +468,10 @@ void Sound::recalculatePatchingToParam(uint8_t p, ParamManager* paramManager) {
 }
 
 void Sound::recalculatePatchingToParam(uint8_t p, const deluge::players::ParamReads& reads) {
+	DELUGE_COUNT_REACTION(patching);
+	if (p == params::GLOBAL_ARP_RATE) {
+		DELUGE_COUNT_REACTION(arp_rate);
+	}
 	const deluge::synth::RoutedDestination* destination = reads.destination(p);
 	if (destination != nullptr) {
 		// Pretend those sources have changed, and the param will update - for
@@ -1533,6 +1538,7 @@ void Sound::notifyValueChangeViaLPF(int32_t p, bool shouldDoParamLPF,
 #if ALPHA_OR_BETA_VERSION
 	deluge::players::soundLpfReactions++;
 #endif
+	DELUGE_COUNT_REACTION(lpf);
 
 	if (skippingRendering) {
 		goto dontDoLPF;
@@ -1593,6 +1599,7 @@ void Sound::playedValueChanged(deluge::players::SetKind kind, int32_t key, int32
 		const bool automated = player_.automated(key);
 		if (key == params::GLOBAL_REVERB_AMOUNT && !automated) {
 			AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
+			DELUGE_COUNT_REACTION(reverb_flag);
 		}
 		// A source crossing silence is the model's to see (PatchedParamSet's notify: its automation appearing or
 		// going), so it never runs setupPatching from the render
@@ -1604,6 +1611,7 @@ void Sound::playedValueChanged(deluge::players::SetKind kind, int32_t key, int32
 		PatchCableSet::dissectParamId(key, &destination, &source);
 		recalculatePatchingToParam(destination.param_index(), manager);
 		AudioEngine::mustUpdateReverbParamsBeforeNextRender = true; // as the cable set's notify did on every change
+		DELUGE_COUNT_REACTION(reverb_flag);
 		break;
 	}
 	case SetKind::ARP:

@@ -60,6 +60,9 @@ adds what depends on the song, and why each check is here:
     RS-MIDI-OUT/RS-CV a gate that records its outputs (RENDER_RECORD_OUTPUTS=1) only: every MIDI message and CV
                       voltage the firmware sent while playing, as a count and an order-sensitive digest, kept in the
                       same record (midi, cv). A MIDI or CV instrument renders no audio, so its PCM alone pins nothing.
+    RS-REACTIONS      the reactions to played values' changes, counted by kind whichever path made them (lpf, patching,
+                      arp_rate, reverb_flag, expression, cc_send), kept in the same record (reactions): a reaction
+                      that runs twice, or not at all, is a finding even where the sound does not show it.
 
 By default the song is generated for each run by tests/golden/render/songs/make_render_song.py, so the card holds
 exactly the bytes the record was made from. An entry that names its own RENDER_SONG plays that song from its
@@ -585,6 +588,11 @@ def run(gate):
             )
 
     record = _pcm_record(pcm)
+    reactions = result.last("RS-REACTIONS ")
+    if reactions is None:
+        gate.fail("RS-REACTIONS — the scenario printed no reaction counts")
+        return
+    record["reactions"] = reactions.split(" ", 1)[1].strip()
     gate.say(
         f"RS-PCM sha256={record['sha256']} frames={record['frames']} peak={record['peak']} rms_db={record['rms_db']}"
     )
@@ -606,7 +614,14 @@ def run(gate):
         gate.fail(
             f"RS-PCM — no record for {record_name}; ./dbt test --update {gate.name} records one"
         )
-    elif expected != record:
-        gate.fail(
-            f"RS-PCM — the rendered output changed: recorded {expected}, rendered {record}"
-        )
+    else:
+        sound = {k: v for k, v in record.items() if k != "reactions"}
+        expected_sound = {k: v for k, v in expected.items() if k != "reactions"}
+        if expected_sound != sound:
+            gate.fail(
+                f"RS-PCM — the rendered output changed: recorded {expected_sound}, rendered {sound}"
+            )
+        elif expected.get("reactions") != record["reactions"]:
+            gate.fail(
+                f"RS-REACTIONS — the reactions changed: recorded {expected.get('reactions')}, made {record['reactions']}"
+            )

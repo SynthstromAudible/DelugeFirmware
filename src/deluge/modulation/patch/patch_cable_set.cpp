@@ -35,6 +35,7 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/players/player_block.h"
 #include "processing/players/playing_value.h"
+#include "processing/players/reaction_counts.h"
 #include "processing/sound/mod_matrix_host.h"
 #include "processing/sound/sound.h"
 #include "project/edit_guard.h"
@@ -979,6 +980,7 @@ void PatchCableSet::notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarge
 	}
 
 	AudioEngine::mustUpdateReverbParamsBeforeNextRender = true; // Surely this could be more targeted?
+	DELUGE_COUNT_REACTION(reverb_flag);
 }
 
 void PatchCableSet::deleteAllAutomation(Action* action, ModelStackWithParamCollection* modelStack) {
