@@ -362,6 +362,10 @@ void playBlock(::Song& song) {
 			}
 			player.poison(); // a reader left reading the manager reads the sentinel, every block
 		});
+		if (song.paramManager.containsAnyMainParamCollections() && !song.track_player().plays(song.paramManager)) {
+			playerStaleBindings++;
+		}
+		song.track_player().poison();
 		forEachClipPlayer(song, [&](ClipPlayer& player, InstrumentClip& clip) {
 			if (!player.plays(clip)) {
 				playerStaleBindings++;
@@ -370,6 +374,17 @@ void playBlock(::Song& song) {
 		});
 #endif
 		return;
+	}
+	// The song's own params: its track player, bound to the song's manager (adopting its cursors: the song's manager
+	// is stepped only in the arranger, so they hold what plays elsewhere)
+	if (song.paramManager.containsAnyMainParamCollections() && !song.track_player().plays(song.paramManager)) {
+		song.track_player().unbind(); // its cursors back first (host: what the poison covered), then adopted
+		bindTo(song.track_player(), &song.paramManager, false,
+		       Position{.pos = song.getLastProcessedPos(), .length = song.getLoopLength()});
+		song.track_player().adopt_manager_cursors();
+	}
+	else if (changed) {
+		song.track_player().follow(Position{.pos = song.getLastProcessedPos(), .length = song.getLoopLength()});
 	}
 	forEachClipPlayer(song, [&](ClipPlayer& player, InstrumentClip& clip) {
 		if (!player.plays(clip)) {

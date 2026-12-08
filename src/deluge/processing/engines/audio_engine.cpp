@@ -1280,8 +1280,9 @@ deluge::dsp::Q<27> metronomeVolumePostFx() {
 	if (currentSong == nullptr) {
 		return deluge::dsp::q<27>(1.0); // playback triggers the click only with a song, so this is defensive
 	}
-	return deluge::model::volume_from_knob(currentSong->paramManager.getUnpatchedParamSet()->getKnob(
-	    deluge::bridge::unpatchedIndex(deluge::host::chains::param::kVolume)));
+	const deluge::players::ManagerReads manager{currentSong->paramManager}; // what plays: the song's track player
+	return deluge::model::volume_from_knob(
+	    currentSong->reads(manager).knob(deluge::bridge::unpatchedIndex(deluge::host::chains::param::kVolume)));
 }
 
 } // namespace
@@ -2040,9 +2041,10 @@ void updateReverbParams() {
 
 		// The song's own send starts the search: the sidechain can't duck it, so if nothing sends more, the reverb
 		// isn't ducked.
+		const deluge::players::ManagerReads songParams{currentSong->paramManager}; // the song's track player plays them
 		deluge::model::ReverbCandidate best{
-		    .amount = currentSong->paramManager.getUnpatchedParamSet()->getValue(
-		        deluge::bridge::unpatchedIndex(deluge::host::chains::param::kReverbAmount))};
+		    .amount = currentSong->reads(songParams)
+		                  .unpatched(deluge::bridge::unpatchedIndex(deluge::host::chains::param::kReverbAmount))};
 		deluge::model::for_each_output(*currentSong, [&](Output& output) { best = output.reverbCandidate(best); });
 
 		deluge::effects::ReturnDuck duck{};

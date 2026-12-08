@@ -405,7 +405,7 @@ void AutoParam::setCurrentValueInResponseToUserInput(int32_t value, const deluge
 	//
 	// If still unautomated (or not currently playing), record value change. A recorded value automates the lane.
 	if ((!recorded && nodesRef.empty()) || !isPlaying) {
-		if (value != play_.value) {
+		if (value != oldValue) { // against what plays, as the Edit's pre-log compares
 			actionLogger.recordUnautomatedParamChange(stack);
 		}
 	}

@@ -39,6 +39,7 @@
 #include "playback/playback_handler.h"
 #include "playback/render_requests.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/player_block.h"
 #include "processing/recording/foreground_recording.h"
 #include "util/functions.h"
 #include "util/notify.h"
@@ -132,6 +133,7 @@ void Arrangement::doTickForward(int32_t posIncrement) {
 	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, currentSong);
 
 	bool songParamManagerMightContainAutomation = currentSong->paramManager.mightContainAutomation();
+	std::optional<int32_t> songParamsNext;
 
 	if (songParamManagerMightContainAutomation) {
 		ModelStackWithThreeMainThings* modelStackStackWithThreeMainThing =
@@ -139,7 +141,9 @@ void Arrangement::doTickForward(int32_t posIncrement) {
 		        ->addOtherTwoThingsButNoNoteRow(&modelStack->song->live.master_channel,
 		                                        &modelStack->song->paramManager);
 
-		currentSong->paramManager.processCurrentPos(modelStackStackWithThreeMainThing, posIncrement, false);
+		// The song's params play from its track player (its manager steps what no player plays)
+		songParamsNext = deluge::players::stepParams(currentSong->paramManager, *modelStackStackWithThreeMainThing,
+		                                             posIncrement, false, false, true);
 		currentSong->updateBPMFromAutomation();
 	}
 
@@ -348,9 +352,8 @@ justDoArp:
 	// Make sure we come back at right time for any song-level param automation. Must only do these after checking above
 	// for (playbackHandler.swungTicksTilNextEvent == 2147483647)
 	playbackHandler.swungTicksTilNextEvent = std::min(playbackHandler.swungTicksTilNextEvent, nearestArpTickTime);
-	if (songParamManagerMightContainAutomation) {
-		playbackHandler.swungTicksTilNextEvent =
-		    std::min(playbackHandler.swungTicksTilNextEvent, currentSong->paramManager.ticksTilNextEvent);
+	if (songParamsNext) {
+		playbackHandler.swungTicksTilNextEvent = std::min(playbackHandler.swungTicksTilNextEvent, *songParamsNext);
 		// Yes we could only do that if songParamManagerMightContainAutomation, which means that we did call
 		// processCurrentPos() on that paramManager above. Because otherwise, its ticksTilNextEvent would be an invalid
 		// value - often 0, which causes a freeze / infinite loop.

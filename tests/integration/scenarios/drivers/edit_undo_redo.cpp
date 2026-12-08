@@ -6701,6 +6701,64 @@ void midiClipCCsTarget(Song* song) {
 	}
 }
 
+// The song's own params play from the track player the song holds (P5-4a2b2b2): the walk binds the song's set to it,
+// a master param edited in session reaches it (master_knob_in_session), and the arranger's step of the song's set
+// advances the player, no manager stepping it (song_params_from_player).
+void songParamsTarget(Song* song) {
+	namespace players = deluge::players;
+	using deluge::modulation::params::UNPATCHED_DELAY_AMOUNT;
+	std::fprintf(io.out, "# target song-params\n");
+	const auto block = [&] {
+		AudioExcludedSection section;
+		players::playBlock(*song);
+	};
+	if (!song->paramManager.containsAnyMainParamCollections()) {
+		return;
+	}
+	block();
+	check(song->track_player().plays(song->paramManager), "song-params: the song's set plays from its track player");
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithAutoParam* lane =
+	    song->setupModelStackWithSongAsTimelineCounter(memory)->getUnpatchedAutoParamFromId(UNPATCHED_DELAY_AMOUNT);
+	if (lane == nullptr || lane->autoParam == nullptr || !lane->laneView().empty()) {
+		return; // an unautomated lane: one edit is one value
+	}
+	const std::optional<deluge::project::ParamAddress> address = deluge::edits::addressFor(*lane);
+	if (!address) {
+		return;
+	}
+	const int32_t before = players::shownValue(*lane);
+	const int32_t value = before ^ 0x20000000;
+	deluge::edits::Context ctx{*song, song->project};
+	deluge::edits::SetParamValue edit{*address, value, 0, 0, deluge::edits::SetParamValue::Resolve::WRITE};
+	if (deluge::edits::apply(ctx, edit) != Error::NONE) {
+		return;
+	}
+	block();
+	const players::ManagerReads manager{song->paramManager};
+	check(song->track_player().unpatched(UNPATCHED_DELAY_AMOUNT) == value,
+	      "song-params: a master param edited in session reaches the song's track player");
+	check(song->reads(manager).unpatched(UNPATCHED_DELAY_AMOUNT) == value,
+	      "song-params: the render's reads of the master take the track player's value");
+	alignas(ModelStackWithThreeMainThings) char stepMemory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithThreeMainThings* stack =
+	    setupModelStackWithSong(stepMemory, song)
+	        ->addTimelineCounter(song)
+	        ->addOtherTwoThingsButNoNoteRow(&song->live.master_channel, &song->paramManager);
+	const uint32_t managerSteps = players::managerRenderSteps;
+	{
+		AudioExcludedSection section;
+		(void)players::stepParams(song->paramManager, *stack, 1, false, false, true);
+	}
+	check(players::managerRenderSteps == managerSteps, "song-params: the arranger's step steps no manager");
+	check(song->track_player().unpatched(UNPATCHED_DELAY_AMOUNT) == value,
+	      "song-params: the step keeps the player's unautomated value");
+	deluge::edits::SetParamValue back{*address, before, 0, 0, deluge::edits::SetParamValue::Resolve::WRITE};
+	(void)deluge::edits::apply(ctx, back);
+	block();
+	actionLogger.deleteAllLogs();
+}
+
 // A kit's MIDI and gate drum rows play their arp and expression sets from the kit's clip player, and keep doing so
 // when a row loses its drum and gets it back (a drum change announces itself).
 void drumRowsTarget(Song* song) {
@@ -6830,8 +6888,12 @@ void playerShownTarget(Song* song) {
 	    song->setupModelStackWithSongAsTimelineCounter(memory)->getUnpatchedAutoParamFromId(
 	        deluge::modulation::params::UNPATCHED_TEMPO);
 	if (tempo != nullptr && tempo->autoParam != nullptr) {
-		check(players::shownValue(*tempo) == tempo->autoParam->getCurrentValue(),
-		      "player-shown: a set no player plays shows its manager");
+		// The song's params play from its track player (P5-4a2b2b2) where it plays them; else its manager's
+		const int32_t shown = players::shownValue(*tempo);
+		check(song->track_player().plays(song->paramManager)
+		          ? shown == song->track_player().unpatched(deluge::modulation::params::UNPATCHED_TEMPO)
+		          : shown == tempo->autoParam->getCurrentValue(),
+		      "player-shown: the song's params show their track player, or their manager where none plays them");
 	}
 }
 
@@ -8397,6 +8459,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	expressionRoomTarget(song);
 	midiClipCCsTarget(song);
 	drumRowsTarget(song);
+	songParamsTarget(song);
 	playerReactionTarget(song);
 	playerShownTarget(song);
 	playerCommandRaceTarget(song);

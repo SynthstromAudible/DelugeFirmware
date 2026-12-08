@@ -147,11 +147,7 @@ void ClipPlayer::bind_block(Block& block, const BlockKind& kind, ParamCollection
 		}
 		// It carries on from the manager's cursors as they stand (a launch's seek has just set them, the set still
 		// unbound), as the manager would have: no step reports a change the manager would not have made
-		for (int32_t slot = 0; slot < block.set().count(); slot++) {
-			if (const AutoParam* cursor = collection.cursorFor(block.set().key(slot))) {
-				block.set().state(slot) = cursor->play_state();
-			}
-		}
+		block.set().adopt_cursors();
 	}
 	collection.setBinding(this);
 }

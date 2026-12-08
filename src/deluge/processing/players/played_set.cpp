@@ -194,6 +194,26 @@ void PlayedSetCore::poison_cursors() const {
 	}
 }
 
+#endif
+
+void PlayedSetCore::adopt_cursors() {
+	if (!source_.bound()) {
+		return;
+	}
+	for (PlayedSlot& slot : slots_.first(static_cast<std::size_t>(count_))) {
+		if (const AutoParam* cursor = source_.collection()->cursorFor(slot.key)) {
+			slot.state = cursor->play_state();
+#ifdef DELUGE_HOST
+			if (slot.poisoned && slot.state.value == kPoison) {
+				slot.state.value = slot.unpoisoned; // the poison is host instrumentation: the device's cursor held this
+			}
+#endif
+		}
+	}
+}
+
+#ifdef DELUGE_HOST
+
 void PlayedSetCore::restore_cursors() const {
 	if (!source_.bound()) {
 		return;

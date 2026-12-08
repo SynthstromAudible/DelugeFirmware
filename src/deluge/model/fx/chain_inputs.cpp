@@ -159,7 +159,8 @@ effects::TrackChainInputs trackChainInputs(const TrackChannel& channel, const pl
 
 effects::MasterChainInputs masterChainInputs(Song& song, dsp::Q<27> volumePostFX) {
 	MasterChannel& master = song.live.master_channel;
-	const players::ManagerReads reads{song.paramManager};
+	const players::ManagerReads manager{song.paramManager};
+	const players::ParamReads& reads = song.reads(manager); // the song's track player on the render
 	const EffectsBinding& binding = master.binding();
 	const effects::Delay::State delay = delayWorkingState(reads, master.core().delay(), binding.renderEffects().delay,
 	                                                      false, true, master.conversions());
@@ -176,7 +177,8 @@ effects::MasterChainInputs masterChainInputs(Song& song, dsp::Q<27> volumePostFX
 }
 
 effects::MasterPostInputs masterPostInputs(Song& song) {
-	const players::ManagerReads reads{song.paramManager};
+	const players::ManagerReads manager{song.paramManager};
+	const players::ParamReads& reads = song.reads(manager); // the song's track player on the render
 	MasterChannel& master = song.live.master_channel;
 	const StutterInput stutter = stutterInput(master.core(), reads, &song.paramManager);
 

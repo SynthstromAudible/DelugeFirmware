@@ -37,6 +37,9 @@
 #include "music/preset_scales.h"
 #include "music/scale_change.h"
 #include "music/scale_mapper.h"
+#include "processing/players/param_reads.h"
+#include "processing/players/player_block.h"
+#include "processing/players/sound_player.h"
 #include "project/owner_plugin.h"
 #include "project/song.h"
 #include "storage/flash_storage.h"
@@ -88,6 +91,17 @@ class Song final : public TimelineCounter {
 public:
 	Song();
 	~Song() override;
+
+	/// @brief What plays the song's own params (the master's chain): a track player bound to the song's manager.
+	[[nodiscard]] deluge::players::TrackPlayer& track_player() { return trackPlayer_; }
+	/// @brief What the master's chain plays from: on the render, the song's track player when it plays @p manager's
+	///        sets; else @p manager's reads.
+	[[nodiscard]] const deluge::players::ParamReads& reads(const deluge::players::ManagerReads& manager) const {
+		if (deluge::players::onRenderTier() && trackPlayer_.plays(manager.manager())) {
+			return trackPlayer_;
+		}
+		return manager;
+	}
 
 	/// @brief How many Songs have been destroyed while the render could still reach them, since boot: the Song was
 	///        still currentSong, or a Sound of one of its outputs (a synth, or a kit's sound drum) was still in the
@@ -605,6 +619,9 @@ private:
 	/// The drum ids this song's read has given out so far: a second drum the file names with one gets its own.
 	std::vector<uint32_t> drumIdsRead_;
 	uint32_t drumIdCounter_{1};
+
+private:
+	deluge::players::TrackPlayer trackPlayer_; ///< plays the song's own params (P5-4a2b2b2)
 };
 
 extern Song* currentSong;

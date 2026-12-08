@@ -40,6 +40,7 @@
 #include "playback/render_requests.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/engines/cv_engine.h"
+#include "processing/players/player_block.h"
 #include "processing/recording/foreground_recording.h"
 #include "processing/sound/sound_instrument.h"
 #include "processing/stem_export/stem_export.h"
@@ -2610,9 +2611,11 @@ void Session::doTickForward(int32_t posIncrement) {
 		ModelStackWithThreeMainThings* modelStackWithThreeMainThings = currentSong->addToModelStack(modelStack);
 
 		if (currentSong->paramManager.mightContainAutomation()) {
-			currentSong->paramManager.processCurrentPos(modelStackWithThreeMainThings, posIncrement, false);
-			playbackHandler.swungTicksTilNextEvent =
-			    std::min(playbackHandler.swungTicksTilNextEvent, currentSong->paramManager.ticksTilNextEvent);
+			// The song's params play from its track player (its manager steps what no player plays)
+			if (const std::optional<int32_t> next = deluge::players::stepParams(
+			        currentSong->paramManager, *modelStackWithThreeMainThings, posIncrement, false, false, true)) {
+				playbackHandler.swungTicksTilNextEvent = std::min(playbackHandler.swungTicksTilNextEvent, *next);
+			}
 		}
 	}
 

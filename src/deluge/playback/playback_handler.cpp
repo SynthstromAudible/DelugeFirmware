@@ -81,6 +81,7 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/engines/cv_engine.h"
 #include "processing/metronome/metronome.h"
+#include "processing/players/playing_value.h"
 #include "processing/recording/foreground_recording.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
@@ -2604,7 +2605,7 @@ float PlaybackHandler::getTempoBPMAtArrangementPos(int32_t pos) {
 	    model_stack, deluge::project::engine_target(deluge::host::chains::param::kTempo.value));
 
 	if (tempo_param && tempo_param->autoParam) {
-		return tempo_param->autoParam->getValuePossiblyAtPos(pos, tempo_param) / 100.0f;
+		return deluge::players::valuePossiblyAtPos(*tempo_param, pos) / 100.0f; // what plays, or the lane at pos
 	}
 
 	return calculateBPM(currentSong->getTimePerTimerTickFloat());

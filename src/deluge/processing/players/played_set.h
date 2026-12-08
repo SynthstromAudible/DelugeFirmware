@@ -183,6 +183,11 @@ public:
 	/// @brief Host test instrumentation: put back what the poison covered in each manager cursor (an unbind).
 	void restore_cursors() const;
 #endif
+	/// @brief Each slot carries on from its manager cursor as it stands (on host, what the poison covered where the
+	///        cursor holds the sentinel).
+	void adopt_cursors();
+#ifdef DELUGE_HOST
+#endif
 	/// @brief Turn each interpolating cursor round (a ping-pong), as a manager's set turns its interpolating params.
 	void reverse_interpolations();
 	/// @brief Move each interpolating cursor on by @p samples (or @p ticks), looking only at slots that may be moving.
